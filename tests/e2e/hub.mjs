@@ -11,8 +11,9 @@ const url = `http://127.0.0.1:${srv.address().port}/index.html`
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
-async function run(name, opts, hash, fn) {
+async function run(name, opts, hash, fn, spiel = 'schrott-derby') {
   const ctx = await browser.newContext(opts); const page = await ctx.newPage()
+  await page.addInitScript(k => { try { localStorage.setItem('spielwerk-spiel', k) } catch { } }, spiel)
   const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
   await page.route('https://fonts.googleapis.com/**', r => r.abort())
   await page.goto(url + hash)
@@ -53,5 +54,13 @@ await run('Handy Touch', { viewport: { width: 390, height: 780 }, hasTouch: true
 await run('Ohne WebGPU', { viewport: { width: 800, height: 450 } }, '', async page => {
   const b = await page.evaluate(() => window.__hub.backend); check(b === 'webgl2' || b === 'webgpu', `Rückfall klappt (${b})`)
 })
+await run('Dreckflug MX', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
+  check(await page.evaluate(() => document.getElementById('gameTitle').textContent) !== 'Schrott-Derby', 'Motocross-Spiel geladen')
+  const p0 = await page.evaluate(() => window.__hub.state().player.p)
+  await page.evaluate(() => window.__hub.stepFrames(180, { throttle: 1 }))
+  const p1 = await page.evaluate(() => window.__hub.state().player.p)
+  const d = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]); check(d > 3, `Motorrad fährt (${d.toFixed(1)} m in 3 s)`)
+  await page.screenshot({ path: 'dist/shot-moto.png' })
+}, 'dreckflug-mx')
 await browser.close(); srv.close()
 console.log(fail ? `\n${fail} FEHLER` : '\nALLES GRÜN'); process.exit(fail ? 1 : 0)

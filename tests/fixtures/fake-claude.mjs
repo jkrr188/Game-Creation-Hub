@@ -13,6 +13,11 @@ process.stdin.on('end', async () => {
   out({ type: 'system', subtype: 'init', session_id: 'sess-1' })
   out({ type: 'system', subtype: 'status', status: 'requesting', session_id: 'sess-1' })
   out({ type: 'system', subtype: 'task_summary', detail: 'Baut die Testaufgabe', session_id: 'sess-1' })
+  if (input.startsWith('ultracode')) {
+    out({ type: 'system', subtype: 'task_started', task_id: 'w1', description: 'Baut 2 Varianten' })
+    out({ type: 'system', subtype: 'task_progress', task_id: 'w1', description: 'Write: variante-a games/a.js', usage: { total_tokens: 4000 } })
+    out({ type: 'system', subtype: 'task_progress', task_id: 'w1', description: 'Write: variante-b games/b.js', usage: { total_tokens: 8000 } })
+  }
   se({ type: 'content_block_start', index: 0, content_block: { type: 'thinking' } })
   out({ type: 'system', subtype: 'thinking_tokens', estimated_tokens: 1234, session_id: 'sess-1' })
   await wait(input.includes('LANGSAM') ? 300 : 50)
@@ -24,7 +29,7 @@ process.stdin.on('end', async () => {
   if (input.includes('DATEI')) { mkdirSync('games', { recursive: true }); writeFileSync(file, 'hi'); writeFileSync('games/__größe__.txt', 'ü') }
   out({ type: 'user', session_id: 'sess-1', message: { content: [{ type: 'tool_result', tool_use_id: 'tw1', content: 'ok' }] } })
   se({ type: 'content_block_start', index: 2, content_block: { type: 'text', text: '' } })
-  const text = `Echo: ${input.trim()} | resume=${arg('--resume')} | model=${arg('--model')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}`
+  const text = `Echo: ${input.trim()} | resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')} | ultra=${input.startsWith('ultracode')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}`
   for (const part of [text.slice(0, 10), text.slice(10)]) { se({ type: 'content_block_delta', index: 2, delta: { type: 'text_delta', text: part } }); await wait(30) }
   out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'text', text }] } })
   out({ type: 'result', subtype: 'success', is_error: false, result: 'x', session_id: 'sess-1' })

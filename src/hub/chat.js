@@ -57,15 +57,21 @@ export function startChat() {
   el.innerHTML = `
     <div class="chat-head">
       <div class="who"><b>Claude</b><span id="chatState" class="state"></span></div>
-      <label class="model"><span class="sr">Modell</span><select id="chatModel" aria-label="Modell" title="Standard: wie in Claude Code eingestellt. Sonnet: schnell. Opus: am stärksten, für große Umbauten. Haiku: sehr schnell, für Kleinigkeiten."></select></label>
       <button id="chatNew" class="ghost sm" title="Neues Gespräch beginnen. Das Spiel bleibt, wie es ist.">Neu</button>
       <button id="chatSave" class="ghost sm strong" title="Speichern und auf GitHub hochladen">Speichern</button>
     </div>
+    <div class="power" role="group" aria-label="Rechenkraft">
+      <label class="pick" title="Standard: wie in Claude Code eingestellt. Sonnet: schnell. Opus: am stärksten, für große Umbauten. Haiku: sehr schnell, für Kleinigkeiten."><span>Modell</span><select id="chatModel"></select></label>
+      <label class="pick" title="Wie gründlich Claude nachdenkt. Höher = bessere Ergebnisse bei schweren Aufgaben, dauert länger und braucht mehr von deinem Limit."><span>Denken</span><select id="chatEffort"></select></label>
+      <button id="chatUltra" class="ultra" type="button" aria-pressed="false" title="Ultracode: Claude verteilt große Aufgaben auf mehrere Agenten (Entwürfe vergleichen, parallel bauen, gegenprüfen).">Ultracode</button>
+    </div>
+    <p id="powerHint" class="power-hint" hidden></p>
     <ol id="chatLog" class="chat-log"></ol>
     <section id="live" class="live" hidden aria-live="polite">
       <div class="tape" aria-hidden="true"></div>
       <div class="live-row"><span id="liveLabel" class="live-label">startet …</span><span id="liveTime" class="live-time">0:00</span></div>
       <div id="liveSub" class="live-sub"></div>
+      <div id="liveBg" class="live-bg" hidden><span class="bg-desc"></span><span class="bg-last"></span></div>
       <div id="liveTask" class="live-task"></div>
       <div id="liveWarn" class="live-warn" hidden></div>
       <div class="live-foot"><span id="liveTotal" class="live-total"></span><button id="chatStop" class="ghost sm danger" type="button">Stopp</button></div>
@@ -85,12 +91,21 @@ export function startChat() {
 
   const $ = id => document.getElementById(id)
   const log = $('chatLog'), input = $('chatIn')
-  let busy = false, act = null, offset = 0, liveBubble = null, steps = null, models = {}, baseTitle = document.title
+  let busy = false, act = null, offset = 0, liveBubble = null, steps = null, models = {}, efforts = {}, ultra = false, baseTitle = document.title
   try { input.value = sessionStorage.getItem(DRAFT) || ''; sessionStorage.removeItem(DRAFT) } catch { }
 
   // Am Ende „kleben“, außer Joni hat selbst hochgescrollt (vor dem Anhängen gemessen).
   let pinned = true
   log.addEventListener('scroll', () => { pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 40 })
+  const powerText = o => [o.model ? models[o.model] || o.model : '', o.effort ? 'Denken ' + (efforts[o.effort] || o.effort).toLowerCase() : '', o.ultracode ? 'Ultracode' : ''].filter(Boolean).join(' · ')
+  function showSettings(o) {
+    $('chatModel').value = o.model || ''; $('chatEffort').value = o.effort || ''
+    ultra = !!o.ultracode; $('chatUltra').setAttribute('aria-pressed', ultra)
+    const heavy = o.effort === 'max' || o.effort === 'xhigh'
+    const hint = ultra ? 'Ultracode an: große Aufträge werden auf mehrere Agenten verteilt. Gründlicher, dauert länger und braucht deutlich mehr von deinem Claude-Limit.'
+      : heavy ? 'Hohe Denkstufe: besser bei schweren Aufgaben, aber langsamer und teurer fürs Limit.' : ''
+    $('powerHint').textContent = hint; $('powerHint').hidden = !hint
+  }
   const scroll = () => { if (pinned) log.scrollTop = log.scrollHeight }
   const send = async text => { const r = await api('/api/chat', { text }); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
 
@@ -110,10 +125,12 @@ export function startChat() {
     }
     if (m.role === 'claude' && liveBubble) { liveBubble.remove(); liveBubble = null }
     const li = h('li', 'm ' + m.role)
+    if (m.role === 'user' && powerText(m)) { li.textContent = m.text; li.append(h('span', 'badge', powerText(m))); log.append(li); return scroll() }
     if (m.role === 'claude') li.append(markdown(m.text))
     else if (m.role === 'done') {
       li.classList.add(m.stopped ? 'stopped' : m.ok ? 'ok' : 'failed')
       const parts = [m.stopped ? `Gestoppt nach ${mmss(m.secs)}` : m.ok ? `Fertig nach ${mmss(m.secs)}` : `Abgebrochen nach ${mmss(m.secs)}`]
+      if (m.agents) parts.push(m.agents === 1 ? '1 Agent' : `${m.agents} Agenten`)
       if (m.files?.length) parts.push(m.files.length === 1 ? '1 Datei geändert' : `${m.files.length} Dateien geändert`)
       li.append(h('div', 'done-line', parts.join(' – ')))
       if (m.files?.length) { const ul = h('ul', 'files'); for (const f of m.files) ul.append(h('li', null, f)); li.append(ul) }
@@ -144,10 +161,10 @@ export function startChat() {
   // ---------- Live-Anzeige ----------
   // kind: 'run' = Claude arbeitet (Live-Anzeige), 'save' / 'undo' = kurz beschäftigt
   function setBusy(v, kind = 'run') {
-    busy = v; for (const id of ['chatSend', 'chatNew', 'chatSave', 'chatModel']) $(id).disabled = v
+    busy = v; for (const id of ['chatSend', 'chatNew', 'chatSave', 'chatModel', 'chatEffort', 'chatUltra']) $(id).disabled = v
     for (const b of log.querySelectorAll('button')) b.disabled = v || b.dataset.used === '1'
     const running = v && kind === 'run'
-    if (running && $('live').hidden) { for (const id of ['liveSub', 'liveTask', 'liveTotal']) $(id).textContent = ''; $('liveLabel').textContent = 'Startet Claude …'; $('liveTime').textContent = '0:00'; $('liveWarn').hidden = true }
+    if (running && $('live').hidden) { $('liveBg').hidden = true; for (const id of ['liveSub', 'liveTask', 'liveTotal']) $(id).textContent = ''; $('liveLabel').textContent = 'Startet Claude …'; $('liveTime').textContent = '0:00'; $('liveWarn').hidden = true }
     $('live').hidden = !running; el.classList.toggle('busy', running); btn.classList.toggle('busy', running)
     if (!v) { act = null; if (liveBubble) { liveBubble.remove(); liveBubble = null } status() }
     else $('chatState').textContent = running ? 'arbeitet' : kind === 'save' ? 'speichert …' : 'setzt zurück …'
@@ -170,7 +187,12 @@ export function startChat() {
     if (act.phase === 'denkt' && act.think) sub.push(`etwa ${act.think.toLocaleString('de-DE')} Denk-Tokens`)
     $('liveSub').textContent = sub.join(' ')
     $('liveTask').textContent = act.task ? 'Aufgabe: ' + act.task : ''
-    $('liveTotal').textContent = `${act.steps ? (act.steps === 1 ? '1 Schritt in ' : act.steps + ' Schritte in ') : 'läuft seit '}${mmss(total)}${act.model ? ' mit ' + (models[act.model] || act.model) : ''}`
+    $('liveTotal').textContent = `${act.steps ? (act.steps === 1 ? '1 Schritt in ' : act.steps + ' Schritte in ') : 'läuft seit '}${mmss(total)}${powerText(act) ? ' · ' + powerText(act) : ''}`
+    const bg = act.bg; $('liveBg').hidden = !bg
+    if (bg) {
+      $('liveBg').querySelector('.bg-desc').textContent = bg.done ? `Workflow fertig – Claude wertet aus` : `Workflow: ${bg.desc} · ${act.agents === 1 ? '1 Agent' : `${act.agents || 0} Agenten`} · ${mmss((now - bg.started) / 1000)}`
+      $('liveBg').querySelector('.bg-last').textContent = bg.done ? '' : bg.last
+    }
     const w = $('liveWarn')
     const at = act.limit?.resetsAt ? new Date(act.limit.resetsAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : ''
     if (act.limit?.status === 'rejected') { w.hidden = false; w.textContent = `Dein Claude-Limit ist erreicht${at ? `, wieder frei um ${at}` : ''}.` }
@@ -193,8 +215,9 @@ export function startChat() {
       const ev = JSON.parse(e.data)
       if (ev.type === 'hello') {
         log.textContent = ''; steps = null; liveBubble = null
-        models = ev.models || {}
-        $('chatModel').replaceChildren(...Object.entries(models).map(([k, v]) => { const o = h('option', null, v); o.value = k; o.selected = k === ev.model; return o }))
+        models = ev.models || {}; efforts = ev.efforts || {}
+        const opts = (sel, map) => $(sel).replaceChildren(...Object.entries(map).map(([k, v]) => { const o = h('option', null, v); o.value = k; return o }))
+        opts('chatModel', models); opts('chatEffort', efforts); showSettings(ev)
         if (!ev.history.length) empty()
         ev.history.forEach(add); setBusy(ev.busy, ev.kind || 'run'); pinned = true; log.scrollTop = log.scrollHeight
         if (ev.activity) showActivity(ev.activity, ev.live)
@@ -203,7 +226,7 @@ export function startChat() {
       } else if (ev.type === 'msg') { add(ev.m); if (ev.m.role === 'done' && document.hidden) document.title = '✓ Fertig – ' + baseTitle }
       else if (ev.type === 'busy') setBusy(ev.v, ev.kind)
       else if (ev.type === 'activity') { if (busy) showActivity(ev.a, ev.live) }
-      else if (ev.type === 'settings') $('chatModel').value = ev.model
+      else if (ev.type === 'settings') showSettings(ev)
       else if (ev.type === 'build' && !ev.ok) errorCard('Das Spiel lässt sich gerade nicht bauen. Die Vorschau zeigt den letzten guten Stand:\n' + ev.err, 'Der Bau ist fehlgeschlagen. Bitte repariere das:\n' + ev.err)
       else if (ev.type === 'reload') { saveDraft(); window.__hotSnapshot?.(); location.reload() }
     }
@@ -236,6 +259,8 @@ export function startChat() {
   input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('chatForm').requestSubmit() } })
   $('chatStop').onclick = () => api('/api/stop', {})
   $('chatModel').onchange = e => api('/api/settings', { model: e.target.value })
+  $('chatEffort').onchange = e => api('/api/settings', { effort: e.target.value })
+  $('chatUltra').onclick = () => api('/api/settings', { ultracode: !ultra })
   $('chatNew').onclick = async () => { if (confirm('Neues Gespräch beginnen? Das Spiel bleibt, wie es ist.')) await api('/api/new', {}) }
   $('chatSave').onclick = async () => { $('chatState').textContent = 'speichert …'; const r = await api('/api/save', {}); if (r.error) add({ role: 'error', text: r.error }); status() }
   syncInert()
