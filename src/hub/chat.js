@@ -76,7 +76,11 @@ export function startChat() {
     </form>`
   app.append(el)
   const btn = h('button', 'ghost', 'Chat'); btn.id = 'chatBtn'; btn.setAttribute('aria-controls', 'chat')
-  btn.onclick = () => { const o = el.classList.toggle('open'); btn.setAttribute('aria-expanded', o) }
+  // Geschlossene Schublade (schmale Fenster) darf keinen Fokus bekommen.
+  const drawer = matchMedia('(max-width:1240px)')
+  const syncInert = () => { el.inert = drawer.matches && !el.classList.contains('open') }
+  btn.onclick = () => { const o = el.classList.toggle('open'); btn.setAttribute('aria-expanded', o); syncInert(); if (o) document.getElementById('chatIn').focus() }
+  drawer.addEventListener('change', syncInert)
   document.querySelector('.top').append(btn)
 
   const $ = id => document.getElementById(id)
@@ -84,7 +88,10 @@ export function startChat() {
   let busy = false, act = null, offset = 0, liveBubble = null, steps = null, models = {}, baseTitle = document.title
   try { input.value = sessionStorage.getItem(DRAFT) || ''; sessionStorage.removeItem(DRAFT) } catch { }
 
-  const scroll = () => { if (log.scrollHeight - log.scrollTop - log.clientHeight < 160) log.scrollTop = log.scrollHeight }
+  // Am Ende „kleben“, außer Joni hat selbst hochgescrollt (vor dem Anhängen gemessen).
+  let pinned = true
+  log.addEventListener('scroll', () => { pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 40 })
+  const scroll = () => { if (pinned) log.scrollTop = log.scrollHeight }
   const send = async text => { const r = await api('/api/chat', { text }); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
 
   // ---------- Einträge ----------
@@ -114,13 +121,13 @@ export function startChat() {
     } else {
       li.textContent = m.text
       if (m.redo && m.snap) { const b = h('button', 'ghost sm', 'Doch wiederherstellen'); b.onclick = () => undo(m.snap, b); li.append(' ', b) }
-      if (m.fix) { const b = h('button', 'ghost sm', 'Claude reparieren lassen'); b.onclick = () => { b.disabled = true; send(m.fix) }; li.append(h('br'), b) }
+      if (m.fix) { const b = h('button', 'ghost sm fix', 'Claude reparieren lassen'); b.onclick = async () => { if (busy) return; b.disabled = true; if (!(await send(m.fix))) b.disabled = false }; li.append(h('br'), b) }
     }
     log.append(li); scroll()
   }
   async function undo(snap, b) {
     if (busy || !confirm('Alle Spiel-Dateien auf diesen Stand zurücksetzen?')) return
-    b.disabled = true; const r = await api('/api/undo', { snap }); if (r.error) { add({ role: 'error', text: r.error }); b.disabled = false }
+    b.disabled = true; b.dataset.used = '1'; const r = await api('/api/undo', { snap }); if (r.error) { add({ role: 'error', text: r.error }); b.disabled = false; b.dataset.used = '' }
   }
   function empty() {
     const li = h('li', 'm welcome')
@@ -135,11 +142,15 @@ export function startChat() {
   }
 
   // ---------- Live-Anzeige ----------
-  function setBusy(v) {
-    busy = v; $('chatSend').disabled = v; $('chatNew').disabled = v; $('chatSave').disabled = v; $('chatModel').disabled = v
-    $('live').hidden = !v; el.classList.toggle('busy', v); btn.classList.toggle('busy', v)
+  // kind: 'run' = Claude arbeitet (Live-Anzeige), 'save' / 'undo' = kurz beschäftigt
+  function setBusy(v, kind = 'run') {
+    busy = v; for (const id of ['chatSend', 'chatNew', 'chatSave', 'chatModel']) $(id).disabled = v
+    for (const b of log.querySelectorAll('button')) b.disabled = v || b.dataset.used === '1'
+    const running = v && kind === 'run'
+    if (running && $('live').hidden) { for (const id of ['liveSub', 'liveTask', 'liveTotal']) $(id).textContent = ''; $('liveLabel').textContent = 'Startet Claude …'; $('liveTime').textContent = '0:00'; $('liveWarn').hidden = true }
+    $('live').hidden = !running; el.classList.toggle('busy', running); btn.classList.toggle('busy', running)
     if (!v) { act = null; if (liveBubble) { liveBubble.remove(); liveBubble = null } status() }
-    else $('chatState').textContent = 'arbeitet'
+    else $('chatState').textContent = running ? 'arbeitet' : kind === 'save' ? 'speichert …' : 'setzt zurück …'
   }
   function showActivity(a, live) {
     act = a; offset = Date.now() - a.now
@@ -161,7 +172,9 @@ export function startChat() {
     $('liveTask').textContent = act.task ? 'Aufgabe: ' + act.task : ''
     $('liveTotal').textContent = `${act.steps ? (act.steps === 1 ? '1 Schritt in ' : act.steps + ' Schritte in ') : 'läuft seit '}${mmss(total)}${act.model ? ' mit ' + (models[act.model] || act.model) : ''}`
     const w = $('liveWarn')
-    if (act.limit) { w.hidden = false; w.textContent = `Claude-Limit erreicht${act.limit.resetsAt ? `, wieder frei um ${new Date(act.limit.resetsAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : ''}.` }
+    const at = act.limit?.resetsAt ? new Date(act.limit.resetsAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : ''
+    if (act.limit?.status === 'rejected') { w.hidden = false; w.textContent = `Dein Claude-Limit ist erreicht${at ? `, wieder frei um ${at}` : ''}.` }
+    else if (act.limit) { w.hidden = false; w.textContent = `Dein Claude-Limit ist bald erreicht${at ? ` (setzt sich um ${at} zurück)` : ''}. Claude arbeitet weiter.` }
     else if (quiet > 90) { w.hidden = false; w.textContent = `Seit ${mmss(quiet)} keine Rückmeldung von Claude. Bei großen Schritten ist das normal. Wenn es weiter hängt, drück Stopp und teil die Aufgabe auf.` }
     else w.hidden = true
   }
@@ -183,12 +196,12 @@ export function startChat() {
         models = ev.models || {}
         $('chatModel').replaceChildren(...Object.entries(models).map(([k, v]) => { const o = h('option', null, v); o.value = k; o.selected = k === ev.model; return o }))
         if (!ev.history.length) empty()
-        ev.history.forEach(add); setBusy(ev.busy)
+        ev.history.forEach(add); setBusy(ev.busy, ev.kind || 'run'); pinned = true; log.scrollTop = log.scrollHeight
         if (ev.activity) showActivity(ev.activity, ev.live)
         if (ev.build && !ev.build.ok && ev.build.err !== 'noch nicht gebaut') errorCard('Das Spiel lässt sich gerade nicht bauen:\n' + ev.build.err, 'Der Bau ist fehlgeschlagen. Bitte repariere das:\n' + ev.build.err)
         if (ev.watchOk === false) add({ role: 'error', text: 'Automatisches Neuladen geht nicht (Node.js zu alt?). Lade die Seite nach Änderungen selbst neu.' })
       } else if (ev.type === 'msg') { add(ev.m); if (ev.m.role === 'done' && document.hidden) document.title = '✓ Fertig – ' + baseTitle }
-      else if (ev.type === 'busy') setBusy(ev.v)
+      else if (ev.type === 'busy') setBusy(ev.v, ev.kind)
       else if (ev.type === 'activity') { if (busy) showActivity(ev.a, ev.live) }
       else if (ev.type === 'settings') $('chatModel').value = ev.model
       else if (ev.type === 'build' && !ev.ok) errorCard('Das Spiel lässt sich gerade nicht bauen. Die Vorschau zeigt den letzten guten Stand:\n' + ev.err, 'Der Bau ist fehlgeschlagen. Bitte repariere das:\n' + ev.err)
@@ -199,7 +212,16 @@ export function startChat() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = baseTitle })
 
   // Fehler im Spiel selbst: als Karte zeigen, mit „reparieren lassen“.
-  const gameError = msg => { if (msg && !/ResizeObserver|fonts/i.test(msg)) errorCard('Fehler im Spiel: ' + msg, `Im Spiel tritt dieser Fehler auf. Finde die Ursache und repariere sie:\n${msg}`) }
+  // Höchstens eine Karte für Laufzeitfehler; weitere zählen nur hoch.
+  let errCard = null, errCount = 0
+  const gameError = msg => {
+    if (!msg || /ResizeObserver/i.test(msg)) return
+    msg = String(msg).slice(0, 1500)
+    if (errCard?.isConnected) { errCount++; errCard.querySelector('.more').textContent = `(+${errCount} weitere Fehler seitdem)`; return }
+    errCount = 0
+    add({ role: 'error', text: 'Fehler beim Ausführen: ' + msg, fix: `Beim Ausführen von Spielwerk tritt dieser Fehler auf. Finde die Ursache und repariere sie:\n${msg}` })
+    errCard = log.lastChild; errCard.append(h('div', 'more'))
+  }
   addEventListener('error', e => gameError(e.error?.stack || e.message))
   addEventListener('unhandledrejection', e => gameError(String(e.reason?.stack || e.reason)))
   const startErr = setInterval(() => { if (window.__hub?.error) { gameError(window.__hub.error); clearInterval(startErr) } else if (window.__hub?.ready) clearInterval(startErr) }, 1000)
@@ -216,5 +238,6 @@ export function startChat() {
   $('chatModel').onchange = e => api('/api/settings', { model: e.target.value })
   $('chatNew').onclick = async () => { if (confirm('Neues Gespräch beginnen? Das Spiel bleibt, wie es ist.')) await api('/api/new', {}) }
   $('chatSave').onclick = async () => { $('chatState').textContent = 'speichert …'; const r = await api('/api/save', {}); if (r.error) add({ role: 'error', text: r.error }); status() }
+  syncInert()
   connect()
 }

@@ -20,9 +20,9 @@ process.stdin.on('end', async () => {
   se({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', name: 'Write', input: {} } })
   se({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: `{"file_path": "${file}", "content": "` + 'x'.repeat(3000) } })
   if (input.includes('LANGSAM')) await wait(20000)
-  out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'tool_use', name: 'Write', input: { file_path: file, content: 'hi' } }] } })
-  if (input.includes('DATEI')) { mkdirSync('games', { recursive: true }); writeFileSync(file, 'hi') }
-  out({ type: 'user', session_id: 'sess-1', message: { content: [{ type: 'tool_result', content: 'ok' }] } })
+  out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'tool_use', id: 'tw1', name: 'Write', input: { file_path: file, content: 'hi' } }] } })
+  if (input.includes('DATEI')) { mkdirSync('games', { recursive: true }); writeFileSync(file, 'hi'); writeFileSync('games/__größe__.txt', 'ü') }
+  out({ type: 'user', session_id: 'sess-1', message: { content: [{ type: 'tool_result', tool_use_id: 'tw1', content: 'ok' }] } })
   se({ type: 'content_block_start', index: 2, content_block: { type: 'text', text: '' } })
   const text = `Echo: ${input.trim()} | resume=${arg('--resume')} | model=${arg('--model')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}`
   for (const part of [text.slice(0, 10), text.slice(10)]) { se({ type: 'content_block_delta', index: 2, delta: { type: 'text_delta', text: part } }); await wait(30) }

@@ -113,7 +113,7 @@ async function startRun(text) {
   push({ role: 'user', text })
   run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), snap: null }
   liveText = ''
-  send({ type: 'busy', v: true }); sendActivity()
+  send({ type: 'busy', v: true, kind: 'run' }); sendActivity()
   run.snap = await snapshot().catch(() => null)   // Stand vor Claudes Änderungen (für „Rückgängig“)
   if (run.stopped) return finishRun(null)
   const child = spawn(CLAUDE, claudeArgs(), { cwd: ROOT, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -145,6 +145,10 @@ function finishRun(code) {
   if (pendingReload) { pendingReload = false; rebuildAndReload() }
 }
 
+const gitStdin = (env, input, ...a) => new Promise(res => {
+  const c = execFile('git', a, { cwd: ROOT, env: { ...process.env, ...env }, timeout: 60000 }, (err, out, e) => res({ ok: !err, out: (out || '').trim(), err: (e || err?.message || '').trim() }))
+  c.stdin.end(input)
+})
 // ---------- Rückgängig: Schnappschüsse der Spiel-Dateien als Git-Baum (ohne Commit) ----------
 const SNAP_PATHS = ['games', 'src', 'docs', 'CREDITS.md']
 async function snapshot() {
@@ -156,22 +160,26 @@ async function snapshot() {
   if (!t.ok || !/^[0-9a-f]{40,64}$/.test(t.out)) throw new Error(t.err)
   return t.out
 }
+// Gibt den Stand vor dem Zurücksetzen zurück (für „Doch wiederherstellen“) – auch wenn etwas schiefgeht.
 async function restore(tree) {
   if (!/^[0-9a-f]{40,64}$/.test(tree) || (await git('cat-file', '-t', tree)).out !== 'tree') throw new Error('Unbekannter Stand')
   const now = await snapshot()
-  const added = await git('diff-tree', '-r', '--name-only', '--diff-filter=A', tree, now)
-  for (const f of added.out.split('\n').filter(Boolean)) {
-    const abs = resolve(ROOT, f)
-    if (SNAP_PATHS.some(x => abs === join(ROOT, x) || abs.startsWith(join(ROOT, x) + sep))) rmSync(abs, { force: true })
-  }
-  // Nur geänderte/gelöschte Dateien zurückschreiben (unveränderte bleiben unangetastet).
-  const changed = (await git('diff-tree', '-r', '--name-only', '--diff-filter=MDT', tree, now)).out.split('\n').filter(Boolean)
-  if (changed.length) {
-    const idx = join(STATE, 'restore.idx'); rmSync(idx, { force: true })
-    const rt = await git({ GIT_INDEX_FILE: idx }, 'read-tree', tree)
-    const co = rt.ok && await git({ GIT_INDEX_FILE: idx }, 'checkout-index', '-f', '--', ...changed)
-    if (!rt.ok || !co.ok) throw new Error((rt.err || co.err || '').slice(-300))
-  }
+  const names = async filter => (await git('diff-tree', '-r', '-z', '--name-only', '--no-renames', `--diff-filter=${filter}`, tree, now)).out.split('\0').filter(Boolean)
+  try {
+    // Erst geänderte/gelöschte Dateien zurückschreiben, dann neu dazugekommene entfernen.
+    const changed = await names('MDT')
+    if (changed.length) {
+      const idx = join(STATE, 'restore.idx'); rmSync(idx, { force: true })
+      const rt = await git({ GIT_INDEX_FILE: idx }, 'read-tree', tree)
+      if (!rt.ok) throw new Error(rt.err.slice(-300))
+      const co = await gitStdin({ GIT_INDEX_FILE: idx }, changed.join('\0') + '\0', 'checkout-index', '-f', '-z', '--stdin')
+      if (!co.ok) throw new Error(co.err.slice(-300))
+    }
+    for (const f of await names('A')) {
+      const abs = resolve(ROOT, f)
+      if (SNAP_PATHS.some(x => abs === join(ROOT, x) || abs.startsWith(join(ROOT, x) + sep))) rmSync(abs, { force: true })
+    }
+  } catch (e) { e.redo = now; throw e }
   return now
 }
 
@@ -217,7 +225,7 @@ async function saveWork() {
 }
 
 // ---------- HTTP ----------
-const hello = () => ({ type: 'hello', history, busy: !!run || saving, build: lastBuild, watchOk, models: MODELS, model: settings.model, activity: run ? { ...run.tracker.state(), now: Date.now(), model: settings.model } : null, live: liveText })
+const hello = () => ({ type: 'hello', history, busy: !!run || saving, kind: run ? 'run' : saving ? 'save' : null, build: lastBuild, watchOk, models: MODELS, model: settings.model, activity: run ? { ...run.tracker.state(), now: Date.now(), model: settings.model } : null, live: liveText })
 function json(res, code, v) { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 function body(req) {
   return new Promise((res, rej) => { let b = ''; req.on('data', d => { b += d; if (b.length > 100000) { rej(new Error('zu groß')); req.destroy() } }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}) } catch (e) { rej(e) } }) })
@@ -283,9 +291,9 @@ async function handle(req, res) {
       if (run || saving) return json(res, 409, { error: 'Claude arbeitet noch' })
       const { snap } = await body(req)
       if (!history.some(m => m.snap === snap)) return json(res, 400, { error: 'Diesen Stand kenne ich nicht' })
-      saving = true; send({ type: 'busy', v: true })
+      saving = true; send({ type: 'busy', v: true, kind: 'undo' })
       try { const back = await restore(snap); push({ role: 'info', text: 'Zurückgesetzt auf den Stand davor. Die Vorschau lädt gleich neu.', snap: back, redo: true }) }
-      catch (e) { push({ role: 'error', text: 'Rückgängig ging nicht: ' + e.message }) }
+      catch (e) { push(e.redo ? { role: 'error', text: 'Rückgängig ging nur teilweise: ' + e.message + ' Mit dem Knopf holst du den Stand von vorher zurück.', snap: e.redo, redo: true } : { role: 'error', text: 'Rückgängig ging nicht: ' + e.message }) }
       finally { saving = false; send({ type: 'busy', v: false }) }
       return json(res, 200, { ok: true })
     }
@@ -296,7 +304,7 @@ async function handle(req, res) {
     }
     if (p === '/api/save') {
       if (run || saving) return json(res, 409, { error: saving ? 'Speichere gerade' : 'Claude arbeitet noch' })
-      saving = true; send({ type: 'busy', v: true })
+      saving = true; send({ type: 'busy', v: true, kind: 'save' })
       let r
       try { r = await saveWork() } finally { saving = false; send({ type: 'busy', v: false }) }
       push({ role: r.ok ? 'info' : 'error', text: r.text })

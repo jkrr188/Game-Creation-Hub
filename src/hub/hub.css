@@ -28,8 +28,8 @@ button{cursor:pointer}
 .ghost.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent)}
 button:disabled{opacity:.45;cursor:default}
 #panelBtn,#chatBtn{display:none}
-#chatBtn.busy{background:repeating-linear-gradient(-45deg,var(--sig) 0 8px,var(--chip) 8px 16px);border-color:var(--sig-deep);font-weight:700}
-:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+#chatBtn.busy{background:var(--sig);color:var(--sig-ink);border-color:var(--sig-deep);font-weight:700;box-shadow:inset 0 -4px 0 0 var(--sig-ink)}
+:focus-visible{outline:3px solid light-dark(var(--sig-ink),var(--sig));outline-offset:2px}
 
 /* Werkstatt-Leiste */
 .side{overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);padding:4px 16px 24px}
@@ -134,6 +134,7 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .m.info{font-size:13px;color:var(--mute);border-left:3px solid var(--line);padding-left:10px}
 .m.error{font-size:13px;white-space:pre-wrap;border-left:3px solid var(--red);background:color-mix(in srgb,var(--red) 9%,transparent);border-radius:0 8px 8px 0;padding:8px 10px;max-height:220px;overflow:auto}
 .m.error button{margin-top:6px}
+.m.error .more{font-size:12px;color:var(--mute)}
 .m.welcome p{margin:0 0 10px;color:var(--mute)}
 .suggest{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .suggest .chip{min-height:34px;padding:5px 11px;font-size:13.5px;text-align:left;font-weight:400;border-color:var(--line);background:transparent}

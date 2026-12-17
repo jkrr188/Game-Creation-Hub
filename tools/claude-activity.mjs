@@ -2,13 +2,13 @@
 // und macht daraus (a) Chat-Einträge und (b) eine Live-Anzeige: was Claude gerade tut und seit wann.
 import { sep } from 'node:path'
 
-const VERB = { Write: 'schreibt', Edit: 'ändert', MultiEdit: 'ändert', Read: 'liest', Glob: 'sucht Dateien', Grep: 'durchsucht', Bash: 'führt aus', TodoWrite: 'plant', Task: 'gibt ab' }
+const VERB = { Write: 'schreibt', Edit: 'ändert', MultiEdit: 'ändert', Read: 'liest', Glob: 'sucht Dateien', Grep: 'durchsucht', Bash: 'führt aus', TodoWrite: 'plant', Task: 'gibt eine Teilaufgabe ab', Agent: 'gibt eine Teilaufgabe ab' }
 const ICON = { Write: '✎', Edit: '✎', MultiEdit: '✎', Read: '◉', Glob: '⌕', Grep: '⌕', Bash: '›' }
 
 export function createTracker(root, now = Date.now) {
   const rel = s => String(s ?? '').split(root + sep).join('').slice(0, 140)
   const a = { phase: 'start', label: 'startet Claude …', file: '', bytes: 0, think: 0, task: '', since: now(), last: now(), started: now(), limit: null, steps: 0 }
-  const files = new Set()
+  const files = new Set(), pending = new Map()   // tool_use_id → Datei, bis das Ergebnis da ist
   let live = '', tool = null, json = ''
 
   function set(phase, label, extra = {}) {
@@ -33,10 +33,12 @@ export function createTracker(root, now = Date.now) {
         break
       case 'rate_limit_event': {
         const r = ev.rate_limit_info || {}
-        a.limit = r.status && r.status !== 'allowed' ? { status: r.status, resetsAt: r.resetsAt ? r.resetsAt * 1000 : null } : null
+        // 'rejected' = Limit erreicht, 'allowed_warning' = bald erreicht, 'allowed' = alles gut
+        a.limit = r.status === 'rejected' || r.status === 'allowed_warning' ? { status: r.status, resetsAt: r.resetsAt ? r.resetsAt * 1000 : null } : null
         break
       }
       case 'stream_event': {
+        if (ev.parent_tool_use_id) break   // Hilfs-Agent: nur seine fertigen Schritte zählen
         const e = ev.event || {}
         if (e.type === 'content_block_start') {
           const b = e.content_block || {}
@@ -49,6 +51,7 @@ export function createTracker(root, now = Date.now) {
           else if (d.type === 'input_json_delta' && tool) {
             json += d.partial_json || ''
             const f = json.match(/"(?:file_path|path|pattern|command)"\s*:\s*"((?:[^"\\]|\\.)*)"/)?.[1]
+            if (a.phase !== 'werkzeug') { a.phase = 'werkzeug'; a.since = now() }
             a.label = `${VERB[tool] || 'nutzt ' + tool} ${f ? rel(f.replace(/\\(.)/g, '$1')) : '…'}`
             a.file = f ? rel(f) : ''
             a.bytes = json.length
@@ -56,22 +59,28 @@ export function createTracker(root, now = Date.now) {
         }
         break
       }
-      case 'assistant':
+      case 'assistant': {
+        const sub = !!ev.parent_tool_use_id   // Nachricht eines Hilfs-Agenten: kein Chat-Text, nur Schritte
         for (const c of ev.message?.content || []) {
-          if (c.type === 'text' && c.text?.trim()) { out.msgs.push({ role: 'claude', text: c.text.trim() }); live = ''; out.live = '' }
+          if (c.type === 'text' && c.text?.trim()) { if (!sub) { out.msgs.push({ role: 'claude', text: c.text.trim() }); live = ''; out.live = '' } }
           else if (c.type === 'tool_use') {
             a.steps++
             const target = toolTarget(c.name, c.input)
-            if (/^(Write|Edit|MultiEdit)$/.test(c.name) && c.input?.file_path) files.add(rel(c.input.file_path))
-            out.msgs.push({ role: 'tool', text: `${ICON[c.name] || '•'} ${VERB[c.name] || c.name} ${target}`.trim() })
-            set('werkzeug', `${VERB[c.name] || 'nutzt ' + c.name} ${target}`.trim(), { file: target })
+            if (/^(Write|Edit|MultiEdit|NotebookEdit)$/.test(c.name) && c.input?.file_path) pending.set(c.id, rel(c.input.file_path))
+            out.msgs.push({ role: 'tool', text: `${sub ? '  ↳ ' : ''}${ICON[c.name] || '•'} ${VERB[c.name] || c.name} ${target}`.trim() })
+            if (!sub) set('werkzeug', `${VERB[c.name] || 'nutzt ' + c.name} ${target}`.trim(), { file: target })
           }
         }
-        tool = null
+        if (!sub) tool = null
         break
-      case 'user':
-        if ((ev.message?.content || []).some(c => c.type === 'tool_result')) set('wartet', 'wartet auf Antwort von Claude')
+      }
+      case 'user': {
+        const results = (ev.message?.content || []).filter(c => c.type === 'tool_result')
+        for (const r of results) { const f = pending.get(r.tool_use_id); if (f && !r.is_error) files.add(f); pending.delete(r.tool_use_id) }
+        // Läuft schon das nächste Werkzeug (paralleler Aufruf), Anzeige nicht zurücksetzen.
+        if (results.length && !ev.parent_tool_use_id && !tool) set('wartet', 'wartet auf Antwort von Claude')
         break
+      }
     }
     return out
   }

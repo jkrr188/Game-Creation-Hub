@@ -73,7 +73,12 @@ try {
   check(existsSync('games/__probe__.txt'), 'Claude-Datei angelegt')
   await page.locator('.m.done').last().locator('button:has-text("Rückgängig")').click()
   await page.waitForSelector('.m.info:has-text("Zurückgesetzt")', { timeout: 15000 })
-  check(!existsSync('games/__probe__.txt'), 'Rückgängig entfernt die Datei wieder')
+  check(!existsSync('games/__probe__.txt') && !existsSync('games/__größe__.txt'), 'Rückgängig entfernt die Dateien wieder (auch mit Umlaut)')
+  await page.waitForFunction(() => !document.getElementById('chatSend').disabled)
+  await page.locator('.m.info button:has-text("Doch wiederherstellen")').last().click()
+  await page.waitForFunction(() => document.querySelectorAll('.m.info').length >= 2, null, { timeout: 15000 })
+  check(existsSync('games/__probe__.txt') && existsSync('games/__größe__.txt'), 'Doch wiederherstellen holt sie zurück')
+  rmSync('games/__probe__.txt', { force: true }); rmSync('games/__größe__.txt', { force: true })
   // Fehler: nicht angemeldet
   await page.waitForFunction(() => !document.getElementById('chatSend').disabled)
   await page.fill('#chatIn', 'FEHLER'); await page.click('#chatSend')
@@ -109,6 +114,6 @@ try {
   await browser.close()
 } catch (e) { check(false, 'Ausnahme: ' + e.message) }
 srv.kill()
-rmSync('games/__probe__.txt', { force: true })
+rmSync('games/__probe__.txt', { force: true }); rmSync('games/__größe__.txt', { force: true })
 rmSync(STATE, { recursive: true, force: true })
 console.log(fail ? `${fail} FEHLER` : 'DIENST GRÜN'); process.exit(fail ? 1 : 0)
