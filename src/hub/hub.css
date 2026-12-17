@@ -88,3 +88,31 @@ kbd{font:600 12px Rubik,sans-serif;background:var(--chip);border:1px solid var(-
   .score{font-size:26px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Lokaler Chat mit Claude (nur über den Starter) */
+#chatBtn{display:none}
+#app.local{grid-template-columns:300px minmax(0,1fr) 360px}
+.chat{grid-column:3;grid-row:2;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);min-height:0}
+.chat-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.chat-head b{font-size:16px}.chat-head .small{flex:1;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ghost.sm{min-height:34px;padding:4px 10px;font-size:13px}
+.play.sm{min-height:40px;padding:8px 18px;font-size:15px;box-shadow:0 3px 0 #c2361d}
+.play:disabled,.ghost:disabled{opacity:.5;cursor:default}
+.chat-log{list-style:none;margin:0;padding:12px;flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.chat-log .m{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.45;border-radius:12px;padding:8px 11px;max-width:92%}
+.m.user{align-self:flex-end;background:light-dark(#fff1ee,#2d1a16);border:1px solid light-dark(#ffd2c8,#4a2a22)}
+.m.claude{align-self:flex-start;background:var(--chip)}
+.m.tool{align-self:flex-start;font-size:12px;color:var(--mute);padding:2px 8px;font-family:ui-monospace,monospace}
+.m.info{align-self:center;font-size:13px;color:var(--sup);text-align:center}
+.m.error{align-self:stretch;background:light-dark(#fdecea,#3a1714);color:light-dark(#9b1c10,#ffb4a8);font-size:13px}
+.chat.busy .chat-log::after{content:'Claude arbeitet …';align-self:flex-start;font-size:13px;color:var(--mute);animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.35}}
+.chat-form{padding:10px 12px;border-top:1px solid var(--line);display:grid;gap:8px}
+.chat-form textarea{width:100%;font:inherit;font-size:15px;resize:vertical;min-height:64px;max-height:40vh;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink)}
+.chat-form textarea:focus-visible{outline:3px solid var(--sup);outline-offset:1px}
+@media (max-width:1200px){
+  #app.local{grid-template-columns:300px minmax(0,1fr)}
+  #chatBtn{display:block}
+  .chat{position:absolute;z-index:5;top:56px;bottom:0;right:0;width:min(400px,94vw);transform:translateX(102%);transition:transform .2s;box-shadow:-10px 0 30px rgba(0,0,0,.25)}
+  .chat.open{transform:none}
+}
+@media (max-width:900px){#app.local{grid-template-columns:minmax(0,1fr)}.chat{top:52px}.local .ver{display:none}}

@@ -5,6 +5,7 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 ## Befehle
 - `npm run build` → `dist/hub/` (Hub + aktives Spiel, Engine-Chunks gehasht)
 - `npm run check` → Selbsttest headless (WebGL2/SwiftShader): fahren, schießen, Stile, Handy-Touch, Fotos `dist/shot-*.png`
+- Lokal (Joni, Ubuntu): `start-spielwerk.sh` / Desktop-Symbol → `tools/hub-server.mjs` auf localhost:5178, Chat ruft `claude -p` auf. Anleitung `LOKAL-STARTEN.md`.
 - Vorschau: `dist/hub/*` per `publish_files` auf das Artifact aus `artifact.json` (Slug + Version). Nach jedem Veröffentlichen `version` dort aktualisieren.
 
 ## Aufbau

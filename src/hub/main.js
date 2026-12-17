@@ -166,4 +166,6 @@ async function boot() {
   })
 }
 window.__hub = { ready: false, manual: false }
+// Lokaler Starter: Chat mit Claude Code einblenden (unabhängig vom Spiel, damit er auch bei Fehlern geht).
+if (document.querySelector('meta[name=spielwerk-token]')) import('./chat.js').then(m => m.startChat()).catch(e => console.error('Chat', e))
 boot().catch(e => { console.error(e); $('loadTxt').textContent = 'Fehler beim Start: ' + (e?.message || e); window.__hub.error = String(e?.stack || e) })
