@@ -20,6 +20,29 @@ const CAM_NAMES = { chase: 'Verfolger', topdown: 'Top-Down', ego: 'Ego' }
 const Q_NAMES = { low: 'Niedrig', medium: 'Mittel', high: 'Hoch' }
 
 let api = null, running = false, wantedState = null
+// „Sofort anwenden“ aus dem Assets-Reiter: Boden/Himmel live im laufenden Spiel, bleibt bis zum Neuladen
+// (auch über „Neustart“). Fest wird es erst, wenn Claude es in game.js einträgt („Behalten“).
+const liveWorld = {}
+const liveAssets = {
+  async apply(kind, file, target) {
+    if (!api) throw new Error('Das Spiel läuft noch nicht.')
+    if (kind === 'sky') { const v = { hdri: file }; await api.setSky(v); liveWorld.sky = v }
+    else if (target === 'track') { if (!api.setTrackSurface) throw new Error('Dieses Spiel hat keine Fahrbahn.'); const v = { texture: file }; await api.setTrackSurface(v); liveWorld.trackSurface = v }
+    else {
+      const v = { texture: file }
+      // Auf einer Modell-Strecke (world.model) gibt es keinen eigenen Boden – nichts anwenden, nichts „behalten“
+      if (!(await api.setGround(v))) throw new Error('Auf einer Modell-Strecke gibt es keinen eigenen Boden – der Boden kommt aus dem Modell.')
+      liveWorld.ground = v
+    }
+  },
+  onModel: () => !!api?.world?.()?.onModel,
+  async revert(kind, target) {
+    const k = kind === 'sky' ? 'sky' : target === 'track' ? 'trackSurface' : 'ground'
+    delete liveWorld[k]
+    const orig = k === 'sky' ? game.world?.sky : k === 'ground' ? game.world?.ground : game.track?.surface
+    if (k === 'sky') await api?.setSky(orig || null); else if (k === 'ground') await api?.setGround(orig || null); else await api?.setTrackSurface?.(orig || null)
+  },
+}
 
 // ---------- Oberfläche ----------
 const tuneRows = loadTune(slug, game) // gespeicherte Regler-Werte vor dem Start anwenden
@@ -100,7 +123,7 @@ function setupUI(spec) {
   for (const k of ['', ...kinds]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip'; b.dataset.k = k; b.textContent = k || 'Alle'; b.setAttribute('aria-pressed', k === catKind); $('catKinds').append(b) }
   $('catKinds').onclick = e => { const b = e.target.closest('button'); if (!b) return; catKind = b.dataset.k; for (const x of $('catKinds').children) x.setAttribute('aria-pressed', x === b); renderCatalog() }
   renderCatalog(); $('catSearch').addEventListener('input', renderCatalog)
-  mountAssets({ slug, game })
+  mountAssets({ slug, game, live: liveAssets })
   renderMetrics()
   const narrow = matchMedia('(max-width:900px)')
   const syncSide = () => { $('side').inert = narrow.matches && !$('side').classList.contains('open') }
@@ -214,7 +237,8 @@ async function boot() {
   async function startGameWithHooks(restore) {
     api?.dispose(); api = null // Hauptschleife wartet, bis das neue Spiel fertig ist
     $('overOv').classList.add('hidden')
-    liveSpec = { ...game, slug, camera: [...game.camera], world: { ...game.world } }
+    const { trackSurface, ...lw } = liveWorld
+    liveSpec = { ...game, slug, camera: [...game.camera], world: { ...game.world, ...lw }, ...(trackSurface ? { track: { ...game.track, surface: trackSurface } } : {}) }
     tuneUI?.started() // Neustart-Hinweis zurücksetzen: das neue Spiel nutzt die aktuellen Werte
     const next = runGame({ R, scene, camera, renderer, spec: liveSpec, audio, hud })
     await next.init(restore)
@@ -274,6 +298,7 @@ async function boot() {
     game: () => api,
     metrics: () => ({ ...metrics }),
     loadModel: (url, o) => import('../kit/assets.js').then(m => m.loadModel(url, { spec: liveSpec, ...o })),
+    live: liveAssets, restart: () => restartGame(), gameDef: () => game,
   })
 }
 window.__hub = { ready: false, manual: false }

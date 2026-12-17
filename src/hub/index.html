@@ -61,17 +61,18 @@
     <div class="pane" id="pv-assets" role="tabpanel" aria-labelledby="tab-assets" hidden>
       <div class="pane-scroll" id="assetsMain">
         <section class="blk find" aria-labelledby="findTitle">
-          <h2 class="cap" id="findTitle">Modelle suchen</h2>
-          <p id="findOff" class="small" hidden>Nur im lokalen Spielwerk verfügbar. Starte Spielwerk per Doppelklick, dann sucht die KI hier freie 3D-Modelle für dein Spiel.</p>
+          <h2 class="cap" id="findTitle">Assets suchen</h2>
+          <p id="findOff" class="small" hidden>Nur im lokalen Spielwerk verfügbar. Starte Spielwerk per Doppelklick, dann sucht die KI hier freie 3D-Modelle, Strecken, Böden und Himmel für dein Spiel.</p>
+          <div id="findCats" class="filters cats" role="group" aria-label="Kategorie"></div>
           <form id="findForm" class="find-form" role="search">
-            <label for="findQ" class="sr">Begriff für 3D-Modelle</label>
+            <label for="findQ" class="sr">Suchbegriff</label>
             <input id="findQ" type="search" autocomplete="off" enterkeyhint="search" maxlength="80">
             <button id="findGo" class="go" type="submit">Suchen</button>
           </form>
           <div id="findIdeas" class="filters ideas" role="group" aria-label="Vorschläge"></div>
           <p id="findNote" class="find-note" hidden></p>
           <p id="findStatus" class="small find-status" role="status" aria-live="polite"></p>
-          <ul id="findGrid" class="mgrid" aria-label="Gefundene Modelle"></ul>
+          <ul id="findGrid" class="mgrid" aria-label="Treffer"></ul>
         </section>
         <section class="blk">
           <h2 class="cap">Eingebaute Teile</h2>

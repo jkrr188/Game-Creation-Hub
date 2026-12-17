@@ -8,8 +8,8 @@ export default defineGame({
   title: 'Dreckflug MX',
   pitch: 'Motocross aus der Helmsicht: Anlauf treffen, sauber abheben, im Landehang aufkommen und den Flow halten.',
   runtime: 'moto',
-  // Vorschläge für „Modelle suchen“ im Hub (Assets)
-  assetIdeas: ['Motocross-Bike', 'Helm', 'Rampe', 'Zuschauer'],
+  // Vorschläge für „Assets suchen“ im Hub, je Kategorie (all = Alles)
+  assetIdeas: { all: ['Motocross-Bike', 'Helm', 'Rampe', 'Zuschauer'], places: ['Motocross-Strecke', 'Steinbruch', 'Scheune', 'Tribüne'], ground: ['Erde', 'Schlamm', 'Gras', 'Sand'], sky: ['Sonnenuntergang', 'Bewölkt', 'Klarer Himmel', 'Gewitter'] },
   style: 'realistic', quality: 'high',
   camera: ['ego', 'chase'],
   touchLabels: ['🦸', 'VOLL', '↺'],

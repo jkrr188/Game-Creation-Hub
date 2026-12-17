@@ -1,21 +1,52 @@
 // Selbsttest: Hub headless laden (WebGL2/SwiftShader), fahren, schießen, Foto machen.
 import { createServer } from 'node:http'
 import { readFileSync, existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
-import { makeGlb } from '../fixtures/asset-server.mjs'
+import { makeGlb, makeWorldGlb, makeHdr } from '../fixtures/asset-server.mjs'
 import { join, extname } from 'node:path'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
-const root = 'dist/hub', types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary' }
+const root = 'dist/hub', types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.json': 'application/json', '.hdr': 'application/octet-stream' }
 // Test-Modell für loadModel (wird am Ende wieder gelöscht)
 const TEST_GLB = 'dist/hub/games/dreckflug-mx/assets/__test__'
 mkdirSync(TEST_GLB, { recursive: true }); writeFileSync(TEST_GLB + '/model.glb', makeGlb())
+// Test-Welt (Strecke zum Drauffahren), Himmel (HDR) und Boden (JPEGs, unten im Browser gemalt) für beide Spiele
+const TEST_DIRS = []
+for (const g of ['schrott-derby', 'dreckflug-mx']) {
+  const a = `dist/hub/games/${g}/assets`
+  for (const d of ['__welt__', '__himmel__', '__boden__']) { mkdirSync(`${a}/${d}`, { recursive: true }); TEST_DIRS.push(`${a}/${d}`) }
+  writeFileSync(`${a}/__welt__/model.glb`, makeWorldGlb()); writeFileSync(`${a}/__himmel__/sky.hdr`, makeHdr(256, 128))
+}
 const srv = createServer((q, s) => { const f = join(root, decodeURIComponent(q.url.split('?')[0].split('#')[0]).replace(/^\/$/, '/index.html')); if (!existsSync(f)) { s.writeHead(404); return s.end() } s.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); s.end(readFileSync(f)) }).listen(0)
 const url = `http://127.0.0.1:${srv.address().port}/index.html`
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
-async function run(name, opts, hash, fn, spiel = 'schrott-derby') {
+{
+  // Boden-Bilder wie von Poly Haven/ambientCG: Asphalt mit Flecken und Linien, flache Normal-Map, Rauheit
+  const pg = await browser.newPage()
+  const jpgs = await pg.evaluate(() => {
+    const make = (draw, n = 256) => { const c = document.createElement('canvas'); c.width = c.height = n; draw(c.getContext('2d'), n); return c.toDataURL('image/jpeg', 0.85).split(',')[1] }
+    let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647
+    return {
+      color: make((g, n) => {
+        g.fillStyle = '#4b4d4f'; g.fillRect(0, 0, n, n)
+        for (let i = 0; i < 9000; i++) { const v = 50 + r() * 70 | 0; g.fillStyle = `rgba(${v},${v},${v + 3},.6)`; g.fillRect(r() * n, r() * n, 1 + r() * 2, 1 + r() * 2) }
+        for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(20,20,22,${0.1 + r() * 0.15})`; g.beginPath(); g.ellipse(r() * n, r() * n, 8 + r() * 30, 5 + r() * 18, r() * 3, 0, 7); g.fill() }
+        g.strokeStyle = 'rgba(235,235,225,.85)'; g.lineWidth = 6; g.setLineDash([40, 24]); g.beginPath(); g.moveTo(n / 2, 0); g.lineTo(n / 2, n); g.stroke()
+      }),
+      normal: make((g, n) => { g.fillStyle = 'rgb(128,128,255)'; g.fillRect(0, 0, n, n) }, 64),
+      rough: make((g, n) => { g.fillStyle = 'rgb(210,210,210)'; g.fillRect(0, 0, n, n) }, 64),
+    }
+  })
+  for (const g of ['schrott-derby', 'dreckflug-mx']) {
+    const d = `dist/hub/games/${g}/assets/__boden__`
+    for (const [k, b64] of Object.entries(jpgs)) writeFileSync(`${d}/${k}.jpg`, Buffer.from(b64, 'base64'))
+    writeFileSync(`${d}/herkunft.json`, JSON.stringify({ name: 'Test-Asphalt', kind: 'ground', maps: ['color', 'normal', 'rough'] }))
+  }
+  await pg.close()
+}
+async function run(name, opts, hash, fn, spiel = 'schrott-derby', allowErr = null) {
   const ctx = await browser.newContext(opts); const page = await ctx.newPage()
   await page.addInitScript(k => { try { localStorage.setItem('spielwerk-spiel', k) } catch { } }, spiel)
   const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
@@ -25,7 +56,8 @@ async function run(name, opts, hash, fn, spiel = 'schrott-derby') {
   const err = await page.evaluate(() => window.__hub?.error)
   check(!err, `${name}: startet ohne Fehler ${err ? err.slice(0, 300) : ''}`)
   if (!err) await fn(page)
-  check(errors.filter(e => !/fonts|ERR_FAILED/.test(e)).length === 0, `${name}: keine Seitenfehler ${errors.slice(0, 3).join(' | ').slice(0, 400)}`)
+  const left = errors.filter(e => !/fonts|ERR_FAILED/.test(e) && !(allowErr && allowErr.test(e)))
+  check(left.length === 0, `${name}: keine Seitenfehler ${left.slice(0, 3).join(' | ').slice(0, 400)}`)
   await ctx.close()
 }
 await run('Desktop WebGL', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
@@ -109,5 +141,74 @@ await run('Dreckflug MX', { viewport: { width: 1280, height: 720 } }, '#webgl', 
   const fast = await page.evaluate(() => { const h = window.__hub, b = h.game().player(); h.stepFrames(200, { throttle: 1 }); return b.speed })
   check(fast > 0, `Motorrad fährt mit neuen Werten (${fast.toFixed(1)} m/s)`)
 }, 'dreckflug-mx')
+// ---------- Strecken & Orte, Böden, Himmel ----------
+await run('Derby auf Modell-Welt', { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 }, '#webgl', async page => {
+  // Welt-Modell aus dem Spec: Platte 100 × 100 m, 5 m hoch gelegt – fährt das Auto auf dem Trimesh statt auf dem Standard-Boden?
+  await page.evaluate(() => { const w = window.__hub.gameDef().world; w.model = { url: 'assets/__welt__/model.glb', size: 100, y: 5 }; w.sky = { hdri: 'assets/__himmel__/sky.hdr' } })
+  await page.evaluate(() => window.__hub.restart())
+  const w0 = await page.evaluate(() => { const w = window.__hub.game().world(); return { onModel: w.onModel, spawn: w.spawn, bounds: w.bounds, sky: w.sky } })
+  check(w0.onModel && Math.abs(w0.spawn.y - 6.3) < 0.2 && Math.abs(w0.bounds.maxX - 50) < 0.5, `world.model geladen, Start auf der Oberfläche (${JSON.stringify(w0.spawn)})`)
+  check(w0.sky, 'world.sky (HDRI) geladen')
+  await page.evaluate(() => window.__hub.stepFrames(90))
+  const p0 = await page.evaluate(() => window.__hub.state().player.p)
+  check(p0[1] > 5.2 && p0[1] < 6.5, `Auto steht auf der Modell-Platte (y ${p0[1].toFixed(2)}, Platte bei 5)`)
+  const ys = await page.evaluate(() => { const h = window.__hub, out = []; for (let i = 0; i < 6; i++) { h.stepFrames(30, { throttle: 1 }); out.push(h.state().player.p[1]) } return out })
+  const p1 = await page.evaluate(() => window.__hub.state().player.p)
+  const d = Math.hypot(p1[0] - p0[0], p1[2] - p0[2])
+  check(d > 5 && Math.min(...ys) > 5.1, `Auto fährt auf dem Trimesh (${d.toFixed(1)} m, tiefstes y ${Math.min(...ys).toFixed(2)})`)
+  const en = await page.evaluate(() => window.__hub.game().g.enemies().map(e => e.body.translation().y))
+  check(en.length >= 2 && en.every(y => y > 5), `Gegner stehen auf der Modell-Oberfläche (${en.map(y => y.toFixed(1)).join(', ')})`)
+  check(await page.evaluate(() => window.__hub.game().world().surface(25, 25)?.y > 6.9), 'Block auf der Platte ist fest (Strahl trifft 2 m höher)')
+  for (const st of ['realistic', 'toon']) {
+    await page.evaluate(s => window.__hub.game().setStyle(s), st); await page.evaluate(() => window.__hub.stepFrames(2))
+    await page.screenshot({ path: `dist/shot-world-derby-${st}.png` })
+  }
+  // Boden + Himmel live (wie „Sofort anwenden“) auf der eingebauten Arena
+  await page.evaluate(() => { const w = window.__hub.gameDef().world; delete w.model; delete w.sky })
+  await page.evaluate(() => window.__hub.restart())
+  check(!(await page.evaluate(() => window.__hub.game().world().onModel)), 'Ohne world.model wieder die eingebaute Arena')
+  await page.evaluate(() => window.__hub.live.apply('ground', 'assets/__boden__/'))
+  await page.evaluate(() => window.__hub.live.apply('sky', 'assets/__himmel__/sky.hdr'))
+  const gw = await page.evaluate(() => { const w = window.__hub.game().world(); return { ground: w.ground, sky: w.sky } })
+  check(/__boden__\/$/.test(gw.ground || '') && gw.sky, `Boden + Himmel live angewendet (${JSON.stringify(gw)})`)
+  await page.evaluate(() => window.__hub.game().setStyle('realistic')); await page.evaluate(() => window.__hub.stepFrames(30, { throttle: 0.5 }))
+  await page.screenshot({ path: 'dist/shot-world-ground.png' })
+  await page.evaluate(() => window.__hub.restart())
+  check(await page.evaluate(() => { const w = window.__hub.game().world(); return !!w.ground && w.sky }), 'Live-Boden/Himmel überstehen Neustart')
+  await page.evaluate(() => window.__hub.live.revert('ground')); await page.evaluate(() => window.__hub.live.revert('sky'))
+  check(await page.evaluate(() => { const w = window.__hub.game().world(); return !w.ground && !w.sky }), 'Zurücknehmen: wieder Standard-Boden und -Himmel')
+  await page.evaluate(() => window.__hub.stepFrames(5))
+})
+await run('Welt-Datei fehlt', { viewport: { width: 800, height: 450 } }, '#webgl', async page => {
+  const errs = []; page.on('console', m => { if (m.type() === 'error') errs.push(m.text()) })
+  await page.evaluate(() => { const w = window.__hub.gameDef().world; w.sky = { hdri: 'assets/__fehlt__/sky.hdr' }; w.model = { url: 'assets/__fehlt__/model.glb' } })
+  const errCard = page.evaluate(() => new Promise(r => addEventListener('error', e => r(e.message), { once: true })))
+  await page.evaluate(() => { window.__toasts = []; new MutationObserver(() => window.__toasts.push(document.getElementById('toast').textContent)).observe(document.getElementById('toast'), { childList: true, characterData: true, subtree: true }) })
+  await page.evaluate(() => window.__hub.restart())
+  const w = await page.evaluate(() => window.__hub.game().world()), toasts = await page.evaluate(() => window.__toasts.join(' | '))
+  check(!w.onModel && !w.sky && /Strecke fehlt|Himmel fehlt/.test(toasts), `Fehlende Dateien: Standard bleibt, Meldung (${toasts})`)
+  check(/__fehlt__/.test(await errCard), 'Fehler geht an die Fehlerkarte (Claude reparieren lassen)')
+  await page.evaluate(() => window.__hub.stepFrames(60, { throttle: 1 }))
+  await page.evaluate(() => { const w = window.__hub.gameDef().world; delete w.sky; delete w.model })
+}, 'schrott-derby', /404|__fehlt__|nicht gefunden|fehlt/i)
+await run('Motocross Boden + Himmel + Deko', { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 }, '#webgl', async page => {
+  await page.evaluate(() => {
+    const g = window.__hub.gameDef()
+    g.world = { ground: { texture: 'assets/__boden__/', tile: 6 }, sky: { hdri: 'assets/__himmel__/sky.hdr', intensity: 1.2 }, scenery: [{ url: 'assets/__welt__/model.glb', size: 30, along: 40, side: 30 }] }
+    g.track.surface = { texture: 'assets/__boden__/', tile: 3 }
+  })
+  await page.evaluate(() => window.__hub.restart())
+  const w = await page.evaluate(() => window.__hub.game().world())
+  check(/__boden__/.test(w.ground) && /__boden__/.test(w.track) && w.sky && w.ribbon && w.scenery.length === 1, `Moto: Gelände, Fahrbahn, Himmel, Deko (${JSON.stringify(w)})`)
+  const p0 = await page.evaluate(() => window.__hub.state().player.p)
+  await page.evaluate(() => window.__hub.stepFrames(150, { throttle: 1 }))
+  const p1 = await page.evaluate(() => window.__hub.state().player.p)
+  check(Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) > 3, 'Moto fährt weiter normal')
+  await page.evaluate(() => window.__hub.game().setCamera('chase')); await page.evaluate(() => window.__hub.stepFrames(20, { throttle: 1 }))
+  await page.screenshot({ path: 'dist/shot-world-moto.png' })
+  for (const st of ['toon', 'lowpoly']) { await page.evaluate(s => window.__hub.game().setStyle(s), st); await page.evaluate(() => window.__hub.stepFrames(2)); await page.screenshot({ path: `dist/shot-world-moto-${st}.png` }) }
+  await page.evaluate(() => { const g = window.__hub.gameDef(); delete g.world; delete g.track.surface })
+}, 'dreckflug-mx')
 await browser.close(); srv.close(); rmSync('dist/hub/games/dreckflug-mx/assets/__test__', { recursive: true, force: true })
+for (const d of TEST_DIRS) rmSync(d, { recursive: true, force: true })
 console.log(fail ? `\n${fail} FEHLER` : '\nALLES GRÜN'); process.exit(fail ? 1 : 0)

@@ -9,20 +9,39 @@ import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
+import { inflateRawSync } from 'node:zlib'
+
 const UA = 'Spielwerk/0.1 (lokaler Spiele-Baukasten)'
 const MAX_MODEL = 50 * 1048576   // GitHub-sicher
 const MAX_THUMB = 2 * 1048576
+const MAX_MAP = 32 * 1048576     // eine entpackte Textur
 const LICENSES = { cc0: 'CC0', by: 'CC-BY 4.0' }
+
+// Kategorien der Suche: steuern KI-Suchwörter, Sketchfab-Filter und welche Quellen gefragt werden.
+// kind: model = Modell, world = Strecke/Ort zum Drauffahren, ground = Boden-Textur, sky = HDRI-Himmel
+export const CATEGORIES = {
+  all: { label: 'Alles', kind: 'model', hint: 'any free 3D model that fits the game' },
+  vehicles: { label: 'Fahrzeuge', kind: 'model', sf: ['cars-vehicles'], hint: 'vehicles: cars, bikes, trucks, karts, boats' },
+  characters: { label: 'Figuren', kind: 'model', sf: ['characters-creatures', 'people'], hint: 'characters, people, riders, creatures, animals' },
+  weapons: { label: 'Waffen', kind: 'model', sf: ['weapons-military'], hint: 'weapons and weapon attachments (rifles, pistols, scopes, red dot sights, suppressors, grips, magazines)' },
+  places: { label: 'Strecken & Orte', kind: 'world', sf: ['places-travel', 'architecture'], hint: 'whole environments or levels the player drives or walks on: race tracks, drift parking lots, industrial yards, warehouses, streets, arenas, motocross tracks (e.g. "drift" → drift parking lot, race track, industrial yard, warehouse)' },
+  props: { label: 'Requisiten', kind: 'model', hint: 'small props: barrels, crates, traffic cones, tires, signs, fences, furniture' },
+  ground: { label: 'Böden', kind: 'ground', hint: 'tileable ground surface materials: asphalt, concrete, dirt, mud, gravel, sand, grass, cobblestone (1-2 words, e.g. "asphalt", "gravel road", "mud")' },
+  sky: { label: 'Himmel', kind: 'sky', hint: 'HDRI skies and outdoor environments: sunset, overcast, clear sky, night, desert, forest (1-2 words)' },
+}
 
 export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env }) {
   if (CLAUDE.includes('/')) CLAUDE = resolve(ROOT, CLAUDE) // Hilfs-Aufruf läuft in einem leeren Ordner
   const SF = (env.SPIELWERK_SKETCHFAB_API || 'https://api.sketchfab.com/v3').replace(/\/$/, '')
   const PH = (env.SPIELWERK_POLYHAVEN_API || 'https://api.polyhaven.com').replace(/\/$/, '')
   const PHCDN = (env.SPIELWERK_POLYHAVEN_CDN || 'https://cdn.polyhaven.com').replace(/\/$/, '')
+  const ACG = (env.SPIELWERK_AMBIENTCG_API || 'https://ambientcg.com').replace(/\/$/, '')
   // Test-Server (Umgebungsvariablen) dürfen auch http sein; echte Quellen nur https.
-  const testHosts = new Set(['SPIELWERK_SKETCHFAB_API', 'SPIELWERK_POLYHAVEN_API', 'SPIELWERK_POLYHAVEN_CDN'].filter(k => env[k]).map(k => { try { return new URL(env[k]).host } catch { return null } }).filter(Boolean))
-  const THUMB_HOSTS = new Set(['media.sketchfab.com', 'cdn.polyhaven.com', ...testHosts])
+  const testHosts = new Set(['SPIELWERK_SKETCHFAB_API', 'SPIELWERK_POLYHAVEN_API', 'SPIELWERK_POLYHAVEN_CDN', 'SPIELWERK_AMBIENTCG_API'].filter(k => env[k]).map(k => { try { return new URL(env[k]).host } catch { return null } }).filter(Boolean))
+  // ambientCG: Vorschaubilder und Downloads liegen auf acg-*.struffelproductions.com (ambientcg.com/get leitet dorthin um)
+  const THUMB_HOSTS = new Set(['media.sketchfab.com', 'cdn.polyhaven.com', 'acg-media.struffelproductions.com', ...testHosts])
   const DL_HOSTS_PH = new Set(['dl.polyhaven.org', 'cdn.polyhaven.com', ...testHosts])
+  const DL_HOSTS_ACG = new Set(['ambientcg.com', 'acg-download.struffelproductions.com', ...testHosts])
   // Sketchfab gibt signierte Links auf seinen S3-Speicher bzw. eigene Server (*.sketchfab.com) heraus.
   const DL_HOSTS_SF = new Set(['sketchfab-prod-media.s3.amazonaws.com', '.sketchfab.com', ...testHosts])
   const TOKEN_FILE = join(STATE, 'sketchfab-token')
@@ -72,10 +91,11 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
   // ---------- KI: Begriff → englische Suchwörter ----------
   const EXPAND_SYS = 'You turn a short search term (often German) for free 3D game models into English search phrases for Sketchfab and Poly Haven. ' +
     'Use the game context to pick what the player most likely means (e.g. "Aufsätze" in a shooter = weapon attachments like rifle scope, suppressor, red dot sight; "motocross" in a motocross game = dirt bike, motocross bike, motocross helmet, enduro). ' +
+    'A category tells you what kind of asset is wanted; stay inside it (e.g. category places + "drift" = drift parking lot, race track, industrial yard, warehouse; category ground = material names like asphalt, gravel, mud; category sky = HDRI sky words like sunset, overcast). ' +
     'Answer ONLY with JSON, no prose: {"queries":["3 to 5 short English phrases, 1-3 words each, most important first"],"note":"one short German sentence what you search for"}'
-  function expand(term, game) {
-    const info = gameInfo(game)
-    const prompt = `Game: ${info.title || 'unknown'} – ${info.pitch || ''}\nSearch term: ${term}`
+  function expand(term, game, cat = 'all') {
+    const info = gameInfo(game), c = CATEGORIES[cat] || CATEGORIES.all
+    const prompt = `Game: ${info.title || 'unknown'} – ${info.pitch || ''}\nCategory: ${cat} – ${c.hint}\nSearch term: ${term}`
     const args = ['-p', '--model', 'haiku', '--tools', '', '--strict-mcp-config', '--no-session-persistence', '--output-format', 'json', '--system-prompt', EXPAND_SYS]
     const fallback = why => ({ queries: [term], note: `${why} Suche direkt nach „${term}“.`, ai: false })
     return new Promise(done => {
@@ -127,51 +147,95 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
       faces: Number(m.faceCount) || null, thumb: img?.url || null, size: Number(m.archives?.glb?.size) || null,
     }
   }
-  async function searchSketchfab(q) {
+  // cat = Sketchfab-Kategorie (Slug). Kennt Sketchfab sie nicht (Fehler 4xx), wird ohne Filter gesucht.
+  async function searchSketchfab(q, cat, kind = 'model') {
     const u = `${SF}/search?type=models&q=${encodeURIComponent(q)}&downloadable=true&count=24&archives_flavours=false`
-    const j = await getJson(u)
-    return (Array.isArray(j?.results) ? j.results : []).map(sfItem).filter(Boolean)
+    let j
+    try { j = await getJson(cat ? `${u}&categories=${encodeURIComponent(cat)}` : u) }
+    catch (e) { if (!cat || !(e.status >= 400 && e.status < 500)) throw e; j = await getJson(u) }
+    return (Array.isArray(j?.results) ? j.results : []).map(sfItem).filter(Boolean).map(it => ({ ...it, kind }))
   }
 
   // ---------- Poly Haven ----------
-  let phCache = null
-  async function phList() {
-    if (phCache && Date.now() - phCache.t < 3600000) return phCache.list
-    const j = await getJson(`${PH}/assets?t=models`)
-    const list = Object.entries(j && typeof j === 'object' ? j : {}).filter(([id]) => /^[A-Za-z0-9_-]{1,80}$/.test(id)).map(([id, a]) => ({ id, a, hay: [id.replace(/_/g, ' '), a.name, ...(a.tags || []), ...(a.categories || [])].join(' ').toLowerCase() }))
-    phCache = { t: Date.now(), list }
+  // Poly Haven: t = models | textures | hdris (je eine Liste, eine Stunde zwischengespeichert)
+  const phCache = {}
+  async function phList(t = 'models') {
+    const c = phCache[t]
+    if (c && Date.now() - c.t < 3600000) return c.list
+    const j = await getJson(`${PH}/assets?t=${t}`)
+    const arr = v => Array.isArray(v) ? v.map(String) : []
+    const list = Object.entries(j && typeof j === 'object' ? j : {}).filter(([id, a]) => /^[A-Za-z0-9_-]{1,80}$/.test(id) && a && typeof a === 'object').map(([id, a]) => ({ id, a, hay: [id.replace(/_/g, ' '), a.name, ...arr(a.tags), ...arr(a.categories)].join(' ').toLowerCase() }))
+    phCache[t] = { t: Date.now(), list }
     return list
   }
   const stem = w => w.replace(/(ies)$/, 'y').replace(/([^s])s$/, '$1')
-  function phMatch(list, q) {
+  function phMatch(list, q, kind = 'model') {
     const words = q.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3).map(stem)
     if (!words.length) return []
     return list.map(x => ({ x, n: words.filter(w => x.hay.includes(w)).length }))
       .filter(r => r.n === words.length).sort((a, b) => (b.x.a.download_count || 0) - (a.x.a.download_count || 0))
       .map(({ x: { id, a } }) => ({
-        source: 'polyhaven', id, name: clean(a.name || id).slice(0, 120) || id, author: clean(Object.keys(a.authors || {}).join(', ')).slice(0, 80) || 'Poly Haven',
-        license: 'CC0', lic: 'cc0', url: `https://polyhaven.com/a/${id}`, faces: Number(a.polycount) || null,
+        source: 'polyhaven', kind, id, name: clean(a.name || id).slice(0, 120) || id, author: clean(Object.keys(a.authors || {}).join(', ')).slice(0, 80) || 'Poly Haven',
+        license: 'CC0', lic: 'cc0', url: `https://polyhaven.com/a/${id}`, faces: kind === 'model' || kind === 'world' ? Number(a.polycount) || null : null,
         thumb: `${PHCDN}/asset_img/thumbs/${id}.png?width=400`, size: null,
       }))
   }
 
-  async function search(term, game) {
+  // ---------- ambientCG (alles CC0) ----------
+  const acgId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(id)
+  function acgZip(a) {
+    const dl = a?.downloadFolders?.default?.downloadFiletypeCategories?.zip?.downloads
+    return (Array.isArray(dl) ? dl : []).find(d => d && d.attribute === '1K-JPG' && typeof d.downloadLink === 'string') || null
+  }
+  function acgItem(a) {
+    if (!a || !acgId(a.assetId) || (a.dataType && a.dataType !== 'Material')) return null
+    const img = a.previewImage || {}
+    const thumb = ['512-JPG-242424', '512-JPG-FFFFFF', '512-PNG', '256-PNG'].map(k => img[k]).find(u => typeof u === 'string') || null
+    const zip = acgZip(a)
+    return {
+      source: 'ambientcg', kind: 'ground', id: a.assetId, name: clean(a.displayName || a.assetId).slice(0, 120) || a.assetId, author: 'ambientCG',
+      license: 'CC0', lic: 'cc0', url: `https://ambientcg.com/a/${a.assetId}`, faces: null, thumb, size: Number(zip?.size) || null,
+    }
+  }
+  async function searchAmbientCG(q) {
+    const j = await getJson(`${ACG}/api/v2/full_json?type=Material&q=${encodeURIComponent(q)}&limit=12&sort=Popular&include=downloadData,imageData`)
+    return (Array.isArray(j?.foundAssets) ? j.foundAssets : []).map(acgItem).filter(Boolean)
+  }
+
+  async function search(term, game, category) {
     term = String(term || '').replace(/\s+/g, ' ').trim().slice(0, 80)
     if (!term) throw Object.assign(new Error('Bitte einen Suchbegriff eingeben.'), { status: 400 })
-    const ex = await expand(term, game)
+    const cat = Object.hasOwn(CATEGORIES, category || '') ? category : 'all', C = CATEGORIES[cat], kind = C.kind
+    const ex = await expand(term, game, cat)
     const qs = ex.queries.slice(0, 4)
-    const sf = { id: 'sketchfab', name: 'Sketchfab', ok: true, count: 0 }, ph = { id: 'polyhaven', name: 'Poly Haven', ok: true, count: 0 }
-    const sfLists = await Promise.all(qs.map(q => searchSketchfab(q).catch(e => { sf.ok = false; sf.error = errText(e); return [] })))
-    if (sfLists.some(l => l.length)) { sf.ok = true; delete sf.error }
-    let phLists = []
-    try { const list = await phList(); phLists = qs.map(q => phMatch(list, q)) } catch (e) { ph.ok = false; ph.error = errText(e) }
+    // Welche Quellen? Modelle/Orte: Sketchfab + Poly-Haven-Modelle; Böden: Poly-Haven-Texturen + ambientCG; Himmel: Poly-Haven-HDRIs
+    const providers = []
+    const prov = (id, name, run) => { const p = { id, name, ok: true, count: 0 }; providers.push(p); return { p, run } }
+    const runs = []
+    if (kind === 'model' || kind === 'world') {
+      const sf = C.sf || [null]
+      runs.push(prov('sketchfab', 'Sketchfab', q => searchSketchfab(q.q, sf[q.i % sf.length], kind)))
+      runs.push(prov('polyhaven', 'Poly Haven', async q => phMatch(await phList('models'), q.q, kind)))
+    } else if (kind === 'ground') {
+      runs.push(prov('polyhaven', 'Poly Haven', async q => phMatch(await phList('textures'), q.q, 'ground')))
+      runs.push(prov('ambientcg', 'ambientCG', q => searchAmbientCG(q.q)))
+    } else {
+      runs.push(prov('polyhaven', 'Poly Haven', async q => phMatch(await phList('hdris'), q.q, 'sky')))
+    }
+    // Je Quelle alle Suchwörter parallel; eine Quelle gilt als erreichbar, wenn mindestens ein Aufruf ging.
+    const perProv = await Promise.all(runs.map(async ({ p, run }) => {
+      let anyOk = false, err = null
+      const lists = await Promise.all(qs.map((q, i) => Promise.resolve().then(() => run({ q, i })).then(l => { anyOk = true; return l }, e => { err = e; return [] })))
+      if (!anyOk && err) { p.ok = false; p.error = errText(err) }
+      return lists
+    }))
     // Abwechselnd je Suchwort und Quelle, doppelte raus, höchstens 36.
-    const lists = qs.flatMap((_, i) => [sfLists[i] || [], phLists[i] || []]), seen = new Set(), results = []
+    const lists = qs.flatMap((_, i) => perProv.map(l => l[i] || [])), seen = new Set(), results = []
     for (let k = 0; results.length < 36 && lists.some(l => l.length > k); k++) {
       for (const l of lists) { const it = l[k]; if (!it) continue; const key = it.source + ':' + it.id; if (seen.has(key)) continue; seen.add(key); results.push(it); if (results.length >= 36) break }
     }
-    sf.count = results.filter(r => r.source === 'sketchfab').length; ph.count = results.filter(r => r.source === 'polyhaven').length
-    return { term, queries: qs, note: ex.note, ai: ex.ai, providers: [sf, ph], results }
+    for (const p of providers) p.count = results.filter(r => r.source === p.id).length
+    return { term, category: cat, kind, queries: qs, note: ex.note, ai: ex.ai, providers, results }
   }
   const errText = e => e?.name === 'TimeoutError' ? 'antwortet nicht' : e?.status ? `Fehler ${e.status}` : 'nicht erreichbar'
 
@@ -204,7 +268,8 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
   const fail = (msg, code = 400, extra) => Object.assign(new Error(msg), { status: code, ...extra })
   // Lädt nur von erlaubten Servern; jede Umleitung wird erneut geprüft. maxBytes = noch freies Budget.
   async function download(url, file, maxBytes, md5, hosts) {
-    if (maxBytes <= 0) throw fail(`Das Modell ist größer als ${Math.round(MAX_MODEL / 1048576)} MB.`, 413)
+    const big = () => fail(`Der Download ist größer als ${Math.round(MAX_MODEL / 1048576)} MB.`, 413)
+    if (maxBytes <= 0) throw big()
     let cur = okUrl(url, hosts), r
     if (!cur) throw fail('Unsicherer Download-Link.', 502)
     const signal = AbortSignal.timeout(180000)
@@ -217,9 +282,9 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
       cur = next
     }
     if (!r.ok) throw fail(`Download ging nicht (HTTP ${r.status}).`, 502)
-    if (Number(r.headers.get('content-length')) > maxBytes) throw fail(`Das Modell ist größer als ${Math.round(MAX_MODEL / 1048576)} MB.`, 413)
+    if (Number(r.headers.get('content-length')) > maxBytes) throw big()
     let n = 0; const h = createHash('md5')
-    const limit = async function* (src) { for await (const c of src) { n += c.length; if (n > maxBytes) throw fail(`Das Modell ist größer als ${Math.round(MAX_MODEL / 1048576)} MB.`, 413); h.update(c); yield c } }
+    const limit = async function* (src) { for await (const c of src) { n += c.length; if (n > maxBytes) throw big(); h.update(c); yield c } }
     mkdirSync(dirname(file), { recursive: true })
     await pipeline(Readable.fromWeb(r.body), limit, createWriteStream(file))
     if (md5 && /^[a-f0-9]{32}$/.test(md5) && h.digest('hex') !== md5) throw fail('Download war beschädigt (Prüfsumme). Bitte nochmal versuchen.', 502)
@@ -248,16 +313,65 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
     } finally { closeSync(fd) }
   }
 
+  // ---------- ZIP lesen (ambientCG) ----------
+  // Kleiner, sicherer Leser: zentrales Verzeichnis, nur „stored“/„deflate“, kein ZIP64, keine Verschlüsselung.
+  // Jeder Eintragsname wird geprüft (kein ../, kein absoluter Pfad → ganzes Archiv abgelehnt), Größe vor und beim Entpacken begrenzt.
+  function readZip(buf) {
+    const bad = m => fail(m || 'Das ZIP-Archiv ist beschädigt.', 422)
+    let eocd = -1
+    for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break }
+    if (eocd < 0) throw bad()
+    const n = buf.readUInt16LE(eocd + 10), cdSize = buf.readUInt32LE(eocd + 12), cdOff = buf.readUInt32LE(eocd + 16)
+    if (n === 0xffff || cdOff === 0xffffffff || cdOff + cdSize > eocd || n > 2000) throw bad()
+    const entries = []
+    for (let k = 0, p = cdOff; k < n; k++) {
+      if (p + 46 > eocd || buf.readUInt32LE(p) !== 0x02014b50) throw bad()
+      const flags = buf.readUInt16LE(p + 8), method = buf.readUInt16LE(p + 10), csize = buf.readUInt32LE(p + 20), usize = buf.readUInt32LE(p + 24)
+      const nl = buf.readUInt16LE(p + 28), el = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), off = buf.readUInt32LE(p + 42)
+      const name = buf.toString(flags & 0x800 ? 'utf8' : 'latin1', p + 46, p + 46 + nl)
+      if (!name || name.includes('\\') || name.includes('\0') || name.startsWith('/') || /^[a-z]:/i.test(name) || name.split('/').some(x => x === '..')) throw bad('Das ZIP-Archiv enthält ungültige Dateipfade.')
+      entries.push({ name, base: name.split('/').pop(), method, csize, usize, off, flags })
+      p += 46 + nl + el + cl
+    }
+    function read(e, max) {
+      if (e.flags & 1) throw bad('Das ZIP-Archiv ist verschlüsselt.')
+      if (e.usize > max || e.csize === 0xffffffff || e.usize === 0xffffffff) throw fail('Eine Datei im ZIP ist zu groß.', 413)
+      if (e.off + 30 > buf.length || buf.readUInt32LE(e.off) !== 0x04034b50) throw bad()
+      const start = e.off + 30 + buf.readUInt16LE(e.off + 26) + buf.readUInt16LE(e.off + 28)
+      if (start + e.csize > buf.length) throw bad()
+      const raw = buf.subarray(start, start + e.csize)
+      let out
+      if (e.method === 0) out = raw
+      else if (e.method === 8) { try { out = inflateRawSync(raw, { maxOutputLength: max }) } catch (er) { throw er?.code === 'ERR_BUFFER_TOO_LARGE' || er instanceof RangeError ? fail('Eine Datei im ZIP ist zu groß.', 413) : bad() } }
+      else throw bad('Unbekannte ZIP-Kompression.')
+      if (out.length !== e.usize) throw bad()
+      return out
+    }
+    return { entries, read }
+  }
+  const isJpeg = b => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
+  const isHdr = b => /^#\?(RADIANCE|RGBE)/.test(b.toString('latin1', 0, 12))
+  function checkFile(file, test, what) {
+    const fd = openSync(file, 'r'), head = Buffer.alloc(16)
+    try { readSync(fd, head, 0, 16, 0) } finally { closeSync(fd) }
+    if (!test(head)) throw fail(`Die heruntergeladene Datei ist kein gültiges ${what}.`, 422)
+  }
+  // Was wohin darf: Art → erlaubte Quellen
+  const KINDS = { model: ['sketchfab', 'polyhaven'], world: ['sketchfab', 'polyhaven'], ground: ['polyhaven', 'ambientcg'], sky: ['polyhaven'] }
+  const MAIN = { ground: 'color.jpg', sky: 'sky.hdr' }
+  const MAP_NAMES = ['color', 'normal', 'rough', 'ao']
+
   let importing = false
-  async function importAsset({ source, id, game, name }, onStep = () => { }) {
+  async function importAsset({ source, id, game, name, kind = 'model' }, onStep = () => { }) {
     const gd = gameDir(game); if (!gd) throw fail('Unbekanntes Spiel.')
-    if (source !== 'sketchfab' && source !== 'polyhaven') throw fail('Unbekannte Quelle.')
-    if (source === 'sketchfab' ? !/^[a-f0-9]{32}$/i.test(id || '') : !/^[A-Za-z0-9_-]{1,80}$/.test(id || '')) throw fail('Ungültige Modell-ID.')
-    if (importing) throw fail('Es wird gerade schon ein Modell geladen.', 409)
+    if (!Object.hasOwn(KINDS, kind || '')) throw fail('Unbekannte Art.')
+    if (!KINDS[kind].includes(source)) throw fail('Unbekannte Quelle.')
+    if (source === 'sketchfab' ? !/^[a-f0-9]{32}$/i.test(id || '') : source === 'ambientcg' ? !acgId(id) : !/^[A-Za-z0-9_-]{1,80}$/.test(id || '')) throw fail('Ungültige ID.')
+    if (importing) throw fail('Es wird gerade schon etwas geladen.', 409)
     importing = true
     const assets = join(gd, 'assets'), tmp = join(assets, `.laden-${randomBytes(4).toString('hex')}`)
     try {
-      let meta, main
+      let meta, main = MAIN[kind], maps
       if (source === 'sketchfab') {
         const token = readToken(); if (!token) throw fail('Für Sketchfab fehlt noch dein Token.', 401, { needToken: true })
         const auth = { authorization: `Token ${token}` }
@@ -276,8 +390,66 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
         onStep('lädt herunter'); main = 'model.glb'
         await download(glb.url, join(tmp, main), MAX_MODEL, null, DL_HOSTS_SF)
         checkGlb(join(tmp, main))
+      } else if (source === 'ambientcg') {
+        // Boden von ambientCG: 1K-JPG-ZIP laden, nur Farbe/Normal/Rauheit/AO entpacken
+        onStep('prüft Lizenz')
+        let j; try { j = await getJson(`${ACG}/api/v2/full_json?id=${encodeURIComponent(id)}&include=downloadData`) } catch { throw fail('ambientCG ist gerade nicht erreichbar.', 502) }
+        const a = (Array.isArray(j?.foundAssets) ? j.foundAssets : []).find(x => x?.assetId === id)
+        if (!a) throw fail('Diesen Boden gibt es bei ambientCG nicht (mehr).', 404)
+        if (a.dataType && a.dataType !== 'Material') throw fail('Das ist kein Boden-Material.', 422)
+        const zip = acgZip(a)
+        if (!zip) throw fail('Für diesen Boden gibt es keine 1K-JPG-Datei.', 422)
+        if (Number(zip.size) > MAX_MODEL) throw fail(`Der Boden ist zu groß (${Math.round(zip.size / 1048576)} MB).`, 413)
+        if (!okUrl(zip.downloadLink, DL_HOSTS_ACG)) throw fail('Unsicherer Download-Link.', 502)
+        meta = { source, id, name: clean(a.displayName || name || id).slice(0, 120) || id, author: 'ambientCG', license: 'CC0', url: `https://ambientcg.com/a/${id}` }
+        onStep('lädt herunter')
+        const zf = join(tmp, '.archiv.zip')
+        await download(zip.downloadLink, zf, MAX_MODEL, null, DL_HOSTS_ACG)
+        onStep('entpackt')
+        const z = readZip(readFileSync(zf))
+        const want = { color: /_(Color|Albedo|Diffuse|BaseColor)\.jpe?g$/i, normal: /_NormalGL\.jpe?g$/i, rough: /_Roughness\.jpe?g$/i, ao: /_AmbientOcclusion\.jpe?g$/i }
+        maps = []
+        for (const k of MAP_NAMES) {
+          const e = z.entries.find(x => want[k].test(x.base)); if (!e) continue
+          const data = z.read(e, MAX_MAP)
+          if (!isJpeg(data)) throw fail('Im Archiv ist ein kaputtes Bild.', 422)
+          writeFileSync(join(tmp, k + '.jpg'), data); maps.push(k)
+        }
+        rmSync(zf, { force: true })
+        if (!maps.includes('color')) throw fail('Im Archiv fehlt das Farbbild.', 422)
+      } else if (kind === 'ground' || kind === 'sky') {
+        // Poly Haven: Textur (1k-JPGs) oder HDRI (.hdr)
+        const t = kind === 'ground' ? 'textures' : 'hdris'
+        let list; try { list = await phList(t) } catch { throw fail('Poly Haven ist gerade nicht erreichbar.', 502) }
+        const a = list.find(x => x.id === id)?.a
+        if (!a) throw fail(kind === 'ground' ? 'Diesen Boden gibt es bei Poly Haven nicht (mehr).' : 'Diesen Himmel gibt es bei Poly Haven nicht (mehr).', 404)
+        meta = { source, id, name: clean(a.name || name || id).slice(0, 120) || id, author: clean(Object.keys(a.authors || {}).join(', ')).slice(0, 80) || 'Poly Haven', license: 'CC0', url: `https://polyhaven.com/a/${id}` }
+        let f; try { f = await getJson(`${PH}/files/${encodeURIComponent(id)}`) } catch { throw fail('Poly Haven ist gerade nicht erreichbar.', 502) }
+        onStep('lädt herunter')
+        if (kind === 'ground') {
+          const pick = (...keys) => { for (const k of keys) { const r = f?.[k]?.['1k']?.jpg; if (r?.url) return r } return null }
+          const src = { color: pick('Diffuse', 'diffuse', 'diff', 'Color', 'col'), normal: pick('nor_gl', 'Normal', 'normal'), rough: pick('Rough', 'rough', 'Roughness'), ao: pick('AO', 'ao') }
+          if (!src.color) throw fail('Für diesen Boden gibt es kein Farbbild.', 422)
+          for (const r of Object.values(src)) if (r && !okUrl(r.url, DL_HOSTS_PH)) throw fail('Unsicherer Download-Link.', 502)
+          maps = []; let used = 0
+          for (const k of MAP_NAMES) {
+            if (!src[k]) continue
+            const file = join(tmp, k + '.jpg')
+            used += await download(src[k].url, file, Math.min(MAX_MAP, MAX_MODEL - used), src[k].md5, DL_HOSTS_PH)
+            checkFile(file, isJpeg, 'Bild'); maps.push(k)
+          }
+        } else {
+          const h1 = f?.hdri?.['1k']?.hdr, h2 = f?.hdri?.['2k']?.hdr
+          // 2k sieht als Hintergrund deutlich besser aus; nur wenn es klein genug ist
+          const h = h2?.url && Number(h2.size) > 0 && Number(h2.size) <= 8 * 1048576 ? h2 : h1
+          if (!h?.url) throw fail('Für diesen Himmel gibt es keine .hdr-Datei.', 422)
+          if (Number(h.size) > MAX_MODEL) throw fail('Der Himmel ist zu groß.', 413)
+          if (!okUrl(h.url, DL_HOSTS_PH)) throw fail('Unsicherer Download-Link.', 502)
+          await download(h.url, join(tmp, main), MAX_MODEL, h.md5, DL_HOSTS_PH)
+          checkFile(join(tmp, main), isHdr, 'HDR-Bild')
+        }
       } else {
-        const list = await phList().catch(() => [])
+        const list = await phList('models').catch(() => [])
         const a = list.find(x => x.id === id)?.a || {}
         meta = { source, id, name: clean(a.name || name || id).slice(0, 120) || id, author: clean(Object.keys(a.authors || {}).join(', ')).slice(0, 80) || 'Poly Haven', license: 'CC0', url: `https://polyhaven.com/a/${id}` }
         let f; try { f = await getJson(`${PH}/files/${encodeURIComponent(id)}`) } catch { throw fail('Poly Haven ist gerade nicht erreichbar.', 502) }
@@ -305,7 +477,7 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
         try { const h = JSON.parse(readFileSync(join(d, 'herkunft.json'), 'utf8')); if (h.source === source && h.id === id) { rmSync(d, { recursive: true, force: true }); break } } catch { }
         slug = `${base}-${i}`
       }
-      writeFileSync(join(tmp, 'herkunft.json'), JSON.stringify({ ...meta, file: main, geladen: new Date().toISOString() }, null, 2) + '\n')
+      writeFileSync(join(tmp, 'herkunft.json'), JSON.stringify({ ...meta, kind, file: main, ...(maps ? { maps } : {}), geladen: new Date().toISOString() }, null, 2) + '\n')
       const final = join(assets, slug)
       if (!final.startsWith(resolve(ROOT, 'games') + sep)) throw fail('Ungültiger Pfad.')
       renameSync(tmp, final)
@@ -315,20 +487,21 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
       let credits = ''; try { credits = readFileSync(cf, 'utf8') } catch { }
       if (!credits.includes(`→ ${rel}\n`) && !credits.endsWith(`→ ${rel}`)) appendFileSync(cf, (credits && !credits.endsWith('\n') ? '\n' : '') + line + '\n')
       else writeFileSync(cf, credits.split('\n').map(l => l.endsWith(`→ ${rel}`) ? line : l).join('\n'))
-      return { path: rel + main, file: `assets/${slug}/${main}`, slug, name: meta.name, author: meta.author, license: meta.license, url: meta.url, source }
+      // Boden = ganzer Ordner (color/normal/rough/ao), sonst die Hauptdatei
+      return { path: rel + main, file: kind === 'ground' ? `assets/${slug}/` : `assets/${slug}/${main}`, slug, kind, maps, name: meta.name, author: meta.author, license: meta.license, url: meta.url, source }
     } finally {
       rmSync(tmp, { recursive: true, force: true })
       importing = false
     }
   }
 
-  return { search, thumb, importAsset, setToken, clearToken, status, expand, gameDir, get importing() { return importing } }
+  return { search, thumb, importAsset, setToken, clearToken, status, expand, gameDir, readZip, get importing() { return importing } }
 }
 
-// Direkt aufrufen für einen schnellen Test: node tools/asset-search.mjs "motocross" dreckflug-mx
+// Direkt aufrufen für einen schnellen Test: node tools/asset-search.mjs "motocross" dreckflug-mx [kategorie]
 if (process.argv[1] && import.meta.url === new URL('file://' + resolve(process.argv[1])).href) {
   const ROOT = resolve(dirname(new URL(import.meta.url).pathname), '..')
   const a = createAssets({ ROOT, STATE: join(ROOT, '.spielwerk') })
-  const r = await a.search(process.argv[2] || 'barrel', process.argv[3] || 'schrott-derby')
+  const r = await a.search(process.argv[2] || 'barrel', process.argv[3] || 'schrott-derby', process.argv[4] || 'all')
   console.log(JSON.stringify({ ...r, results: r.results.slice(0, 8) }, null, 1), '\nTreffer:', r.results.length)
 }

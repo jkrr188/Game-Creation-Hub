@@ -52,6 +52,18 @@ function noiseTex(style, base, line) {
   return (texCache[key] = t)
 }
 
+// Gekachelte Kopien einmal je (Bild, Wiederholung) anlegen und teilen: jede Kopie ist für die GPU eine
+// eigene Textur (volle Größe + Mipmaps). Ohne Teilen lädt jedes Gelände-Stück und jeder Stilwechsel das
+// Bild neu hoch – Material.dispose() gibt die Bilder nicht frei, der Speicher wüchse mit jedem Wechsel.
+const repCache = new WeakMap()
+function repeated(t, r) {
+  let m = repCache.get(t)
+  if (!m) repCache.set(t, (m = new Map()))
+  let c = m.get(r)
+  if (!c) { c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(r, r); c.needsUpdate = true; m.set(r, c) }
+  return c
+}
+
 export function makeMaterial(style, role, opts = {}) {
   const pal = PALETTES[style] || PALETTES.toon
   const color = opts.color ?? pal[role] ?? 0xff00ff
@@ -63,13 +75,25 @@ export function makeMaterial(style, role, opts = {}) {
   } else {
     m = new THREE.MeshPhysicalMaterial({ color, roughness: ROUGH[role] ?? 0.7, metalness: METAL[role] ?? 0, clearcoat: ['player', 'enemy', 'boss'].includes(role) ? 0.8 : 0, clearcoatRoughness: 0.15 })
   }
-  if (role === 'ground') {
-    const t = noiseTex(style, pal.ground, pal.groundLine).clone(); t.needsUpdate = true
-    t.repeat.set(opts.repeat ?? 30, opts.repeat ?? 30)
-    m.map = t; m.color = new THREE.Color(0xffffff)
+  if (opts.texSet) {
+    // Heruntergeladener Boden (world.ground): Realistisch mit Normal-, Rauheits- und AO-Bild,
+    // Toon/Low-Poly nur das Farbbild, leicht in der Stil-Farbe getönt (damit es zum Look passt).
+    const T = opts.texSet, r = opts.texRepeat ?? 1
+    const rep = t => repeated(t, r)
+    m.map = rep(T.map)
+    m.color = new THREE.Color(0xffffff)
+    if (style === 'realistic') {
+      if (T.normalMap) m.normalMap = rep(T.normalMap)
+      if (T.roughnessMap) { m.roughnessMap = rep(T.roughnessMap); m.roughness = 1 }
+      if (T.aoMap) m.aoMap = rep(T.aoMap)
+    } else if (!opts.vertexColors) m.color.lerp(new THREE.Color(pal[role] ?? 0xffffff), style === 'toon' ? 0.25 : 0.15)
+  } else if (role === 'ground') {
+    m.map = repeated(noiseTex(style, pal.ground, pal.groundLine), opts.repeat ?? 30)
+    m.color = new THREE.Color(0xffffff)
   }
   if (opts.vertexColors) m.vertexColors = true
-  if (opts.map) m.map = opts.map
+  if (opts.map && !opts.texSet) m.map = opts.map
+  if (opts.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4 }
   if (opts.metalness != null && 'metalness' in m) m.metalness = opts.metalness
   if (role === 'glass' && style !== 'toon') { m.transparent = true; m.opacity = 0.75 }
   if (opts.emissive) { m.emissive = new THREE.Color(opts.emissive); m.emissiveIntensity = opts.emissiveIntensity ?? 2 }
@@ -138,7 +162,18 @@ export function applyStyle(ctx, style, quality = 'high') {
     scene.environment = skyTexture('realistic'); scene.environmentIntensity = 0.9
     scene.fog = new THREE.FogExp2(pal.fog, 0.006)
   }
-  scene.background = skyTexture(style)
+  // Heruntergeladener Himmel (world.sky, HDRI): Hintergrund in jedem Stil; Licht/Spiegelungen nur in
+  // Realistisch (voll) und Low-Poly (gedämpft) – Toon-Materialien nutzen keine Umgebung.
+  const sky = ctx.sky
+  if (sky?.tex) {
+    const k = sky.intensity ?? 1
+    if (style !== 'toon') { scene.environment = sky.tex; scene.environmentIntensity = k * (style === 'realistic' ? 1 : 0.5) }
+    if (style === 'realistic') hemi.intensity = 0.2
+    scene.background = sky.background === false ? skyTexture(style) : sky.tex
+    scene.backgroundIntensity = sky.background === false ? 1 : k * (style === 'toon' ? 0.8 : 1)
+    // Nebel in der Himmelsfarbe am Horizont wäre schöner; hier einfach etwas weiter weg, damit das HDRI wirkt
+    if (scene.fog?.isFogExp2) scene.fog.density *= 0.6; else if (scene.fog) { scene.fog.near *= 1.5; scene.fog.far *= 1.5 }
+  } else { scene.background = skyTexture(style); scene.backgroundIntensity = 1 }
   scene.backgroundBlurriness = 0
   lights.push(sun, sun.target, hemi)
   for (const l of lights) scene.add(l)

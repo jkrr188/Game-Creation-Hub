@@ -12,6 +12,7 @@
 [![Claude Code](https://img.shields.io/badge/built_with-Claude_Code-D97757?logo=anthropic&logoColor=white)](https://claude.com/claude-code)
 [![Node](https://img.shields.io/badge/node-%E2%89%A520-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 ![Status](https://img.shields.io/badge/status-prototype-yellow)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 <img src="docs/images/hero.jpg" alt="Spielwerk hub: tuning sliders on the left, the motocross game Dreckflug MX in realistic style from the helmet cam on the right" width="100%">
 
@@ -273,7 +274,7 @@ flowchart LR
 
 ## License
 
-No license has been chosen for this repository yet. Until one is added, all rights are reserved by the author. Please open an issue if you would like to use the code.
+[MIT](LICENSE). Use it, fork it, build your own games with it. Third-party assets keep their own licenses (see [CREDITS.md](CREDITS.md)).
 
 ## Contributing
 
