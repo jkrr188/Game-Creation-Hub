@@ -174,7 +174,8 @@ input[type=search]{width:100%;font-size:14px;padding:6px 10px;min-height:34px;bo
 .bar i.low{background:linear-gradient(#ff8a7a,#e2432b)}
 .bar span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px}
 .ammo{margin-top:8px;display:flex;gap:8px;font-size:14px}
-.ammo b{background:rgba(0,0,0,.45);border-radius:7px;padding:3px 8px}
+.ammo{flex-wrap:wrap}
+.ammo b{white-space:nowrap;background:rgba(0,0,0,.45);border-radius:7px;padding:3px 8px}
 .hud-r{position:absolute;right:16px;top:10px;text-align:right}
 .score{font-size:34px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
 .wave{font-size:15px;opacity:.9}.combo{font-size:22px;color:var(--sig)}
