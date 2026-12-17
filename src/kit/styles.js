@@ -68,6 +68,7 @@ export function makeMaterial(style, role, opts = {}) {
     t.repeat.set(opts.repeat ?? 30, opts.repeat ?? 30)
     m.map = t; m.color = new THREE.Color(0xffffff)
   }
+  if (opts.vertexColors) m.vertexColors = true
   if (role === 'glass' && style !== 'toon') { m.transparent = true; m.opacity = 0.75 }
   if (opts.emissive) { m.emissive = new THREE.Color(opts.emissive); m.emissiveIntensity = opts.emissiveIntensity ?? 2 }
   m.userData.role = role
