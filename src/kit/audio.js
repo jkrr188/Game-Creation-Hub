@@ -1,6 +1,6 @@
 // Klang aus Code (WebAudio), keine Dateien. Nur nach Klick/Tipp freischalten.
 export function createAudio() {
-  let ctx = null, master = null, engine = null, engineGain = null, noiseBuf = null, muted = false
+  let ctx = null, master = null, engine = null, engineGain = null, noiseBuf = null, muted = false, volume = 1
   const ok = () => ctx && ctx.state === 'running' && !muted
   function noise() {
     if (noiseBuf) return noiseBuf
@@ -44,7 +44,7 @@ export function createAudio() {
       try {
         if (!ctx) {
           ctx = new (window.AudioContext || window.webkitAudioContext)()
-          master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination)
+          master = ctx.createGain(); master.gain.value = 0.7 * volume; master.connect(ctx.destination)
           engine = ctx.createOscillator(); engine.type = 'sawtooth'; engine.frequency.value = 45
           const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500
           engineGain = ctx.createGain(); engineGain.gain.value = 0
@@ -68,6 +68,8 @@ export function createAudio() {
       engine.frequency.setTargetAtTime(freq, t, 0.05)
       engineGain.gain.setTargetAtTime(vol, t, 0.08)
     },
+    // Lautstärke 0…1 (geht auch vor dem Freischalten)
+    setVolume(v) { volume = Math.max(0, Math.min(1, +v || 0)); if (master) master.gain.value = 0.7 * volume },
     setMuted(m) { muted = m; if (engineGain && ctx) engineGain.gain.value = 0 },
     get running() { return ok() },
   }

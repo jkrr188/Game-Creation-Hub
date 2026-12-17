@@ -93,6 +93,13 @@ export function startChat() {
   const log = $('chatLog'), input = $('chatIn')
   let busy = false, act = null, offset = 0, liveBubble = null, steps = null, models = {}, efforts = {}, ultra = false, baseTitle = document.title
   try { input.value = sessionStorage.getItem(DRAFT) || ''; sessionStorage.removeItem(DRAFT) } catch { }
+  // Werte aus dem Hub („An Claude geben“): ins Feld schreiben, nicht selbst senden
+  addEventListener('spielwerk:draft', e => {
+    const t = String(e.detail || '').trim(); if (!t) return
+    input.value = input.value.trim() ? input.value.trimEnd() + '\n\n' + t : t
+    if (drawer.matches && !el.classList.contains('open')) { el.classList.add('open'); btn.setAttribute('aria-expanded', true); syncInert() }
+    input.focus(); input.setSelectionRange(input.value.length, input.value.length); input.scrollTop = input.scrollHeight
+  })
 
   // Am Ende „kleben“, außer Joni hat selbst hochgescrollt (vor dem Anhängen gemessen).
   let pinned = true

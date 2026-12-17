@@ -30,6 +30,7 @@ const SYSTEM = [
   'Antworte auf Deutsch, kurz und klar. Ändere das Spiel direkt in den Dateien.',
   'Die Vorschau baut und lädt nach deiner Antwort automatisch neu; du musst nichts veröffentlichen und nichts pushen.',
   'Speichern und Hochladen macht Joni mit dem Knopf „Speichern“.',
+  'Regler: Jedes neue Spiel bekommt in game.js eine Liste tune: [...] mit 6–12 passenden Reglern in 2–4 Gruppen ({ group, key: Pfad im Spec, label, min, max, step, show?, unit?, hint?, type?: toggle/choice, restart? }), z. B. Motorrad: Leistung, Spitze, Gewicht; Shooter: Waffen-Schaden, Feuerrate, Magazin und Modifikationen als Schalter; Auto: Motor, Grip, Lenkung. Die Laufzeit muss jeden Wert live lesen (oder per api.retune nachziehen), sonst restart: true setzen. Steht im Auftrag „Übernimm diese Werte fest“, trag die Zahlen als neue Standardwerte in game.js ein.',
   'Du darfst nur Dateien in games/, src/, docs/ und CREDITS.md ändern; Bash nur für git status/diff. Bau-Skripte, Pakete und Tests sind gesperrt – wenn dafür etwas nötig wäre, sag Joni, dass er es in einer Claude-Code-Sitzung machen lassen soll.',
 ].join(' ')
 

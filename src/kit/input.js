@@ -8,7 +8,10 @@ export function createInput(el, { touch = isCoarsePointer(), touchRoot, labels =
   const st = { fire: false, alt: false, camNext: false, flip: false, pause: false }
   let stick = { x: 0, y: 0 }, touchFire = false, touchAlt = false
   const kd = e => {
-    if (e.target?.closest?.('input,textarea,select')) return
+    const t = e.target
+    if (t?.closest?.('input,textarea,select,[contenteditable]')) return
+    // Fokus auf Knopf, Reiter, Schalter usw.: Navigations- und Bedientasten gehören der Oberfläche, nicht dem Spiel.
+    if (t?.closest?.('button,a[href],[role=tab],[role=radio],[role=switch],[role=slider]') && ['Space', 'Enter', 'NumpadEnter', 'Escape', 'KeyP', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.code)) return
     keys.add(e.code)
     if (e.code === 'KeyC') st.camNext = true
     if (e.code === 'KeyR') st.flip = true

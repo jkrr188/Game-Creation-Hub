@@ -1,6 +1,6 @@
 // Spiel-Laufzeit: liest ein game.js (Spec + Hooks) und macht daraus ein spielbares Spiel.
 import * as THREE from 'three/webgpu'
-import { createWorld, createCar, DT, rotate, CAR_DIMS } from './physics.js'
+import { createWorld, createCar, DT, rotate, CAR_DIMS, HANDLING } from './physics.js'
 import { buildCar, buildRoofGun, buildBarrel, buildCrate, buildRamp, buildRock, buildTree, buildPickup } from './models.js'
 import { applyStyle } from './styles.js'
 import { createFx } from './fx.js'
@@ -97,12 +97,20 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
 
   // ---------- Spieler ----------
   const P = spec.player || {}
+  // Waffenwerte pro Spiel: spec.weaponStats[id] überschreibt die Tabelle (nur für den Spieler).
+  const weapon = id => WEAPONS[id] && { ...WEAPONS[id], ...spec.weaponStats?.[id] }
+  // Eigenes Fahrverhalten für den Spieler: Preset + spec.player.car. Gegner-Presets bleiben unberührt.
+  // Preset und Magazin gelten ab Neustart: beim Bauen merken, damit Live-Regler sie nicht halb übernehmen.
+  let handlingBase = HANDLING.arcade, ammoMax = {}
+  const playerHandling = () => ({ ...handlingBase, ...P.car })
   let player
   function makePlayer(state) {
-    const car = createCar(R, world, { pos: { x: 0, y: 1.3, z: -half + 18 }, yaw: 0, handling: P.handling || 'arcade' })
+    handlingBase = HANDLING[P.handling] || HANDLING.arcade
+    ammoMax = Object.fromEntries((P.weapons || []).map(w => [w, weapon(w)?.ammo]))
+    const car = createCar(R, world, { pos: { x: 0, y: 1.3, z: -half + 18 }, yaw: 0, handling: playerHandling() })
     const mesh = buildCar('muscle', 'player'); root.add(mesh)
     const gun = buildRoofGun(); mesh.getObjectByName('roof_mount').add(gun)
-    player = { type: 'player', car, body: car.body, mesh, gun, hp: 100, maxHp: 100, alive: true, ammo: { ...Object.fromEntries((P.weapons || []).map(w => [w, WEAPONS[w]?.ammo ?? Infinity])) }, cd: {}, hurtT: 0, upsideT: 0 }
+    player = { type: 'player', car, body: car.body, mesh, gun, hp: 100, maxHp: 100, alive: true, ammo: { ...Object.fromEntries((P.weapons || []).map(w => [w, weapon(w)?.ammo ?? Infinity])) }, cd: {}, hurtT: 0, upsideT: 0 }
     byCollider.set(car.collider.handle, player); ents.add(player)
     if (state) {
       car.body.setTranslation({ x: state.p[0], y: state.p[1], z: state.p[2] }, true)
@@ -326,7 +334,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     if (player.alive) {
       player.car.setInput({ throttle: inp.throttle || 0, steer: inp.steer || 0, brake: inp.brake || 0, boost: inp.boost || 0 })
       for (const [i, wid] of (P.weapons || []).entries()) {
-        const w = WEAPONS[wid]; if (!w) continue
+        const w = weapon(wid); if (!w) continue
         player.cd[wid] = (player.cd[wid] || 0) - dt
         const pressed = i === 0 ? inp.fire : inp.alt
         if (pressed && player.cd[wid] <= 0 && player.ammo[wid] > 0) {
@@ -370,7 +378,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
       const k = pickups[i]; k.t += dt
       if (player.alive && k.m.position.distanceTo(new THREE.Vector3(pp.x, 1, pp.z)) < 2.6) {
         if (k.kind === 'health') { player.hp = Math.min(player.maxHp, player.hp + 35); hud.toast('+35 Leben', 800) }
-        else { for (const w of P.weapons || []) if (WEAPONS[w].ammo) player.ammo[w] = Math.min(WEAPONS[w].ammo * 2, player.ammo[w] + 5); hud.toast('+5 Raketen', 800) }
+        else { for (const w of P.weapons || []) { const max = ammoMax[w]; if (max) player.ammo[w] = Math.min(max * 2, player.ammo[w] + 5) }; hud.toast('+5 Raketen', 800) }
         audio.play('pickup'); root.remove(k.m); pickups.splice(i, 1); call('pickup', k.kind)
       } else if (k.t > 20) { root.remove(k.m); pickups.splice(i, 1) }
     }
@@ -429,6 +437,8 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
       const p = player.body.translation(), r = player.body.rotation(), v = player.body.linvel()
       return { style, quality, cam: cams[camIndex % cams.length], wave: g.wave, score: g.score, player: { p: [p.x, p.y, p.z], q: [r.x, r.y, r.z, r.w], v: [v.x, v.y, v.z], hp: player.hp, ammo: player.ammo } }
     },
+    // Hub-Regler: Werte, die nicht live gelesen werden, hier nachziehen.
+    retune(key) { if (key.startsWith('player.') && player) Object.assign(player.car.handling, playerHandling()) },
     g, player: () => player,
     dispose() { fx.clear(); scene.remove(root); for (const r of rockets) scene.remove(r.mesh); world.free() },
   }
