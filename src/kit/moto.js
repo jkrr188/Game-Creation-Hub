@@ -39,7 +39,8 @@ function featHeight(f, u, d) {
 }
 
 // Längsbeschleunigung: Gasstellung bestimmt Kraft und Endtempo (Gas weg = Motorbremse), dazu Hangabtrieb, Luft- und Rollwiderstand (auch für die Streckenplanung)
-const accel = (B, v, thr, pitch, top, roll) => Math.max(-3, B.accel * (thr - v / top)) - B.gravity * Math.sin(pitch) - v * Math.abs(v) * 0.001 - clamp(v, -1, 1) * roll
+const wt = B => 175 / (B.weight || 175) // Gewicht: schwerer = zieht langsamer hoch
+const accel = (B, v, thr, pitch, top, roll) => Math.max(-3, B.accel * wt(B) * (thr - v / top)) - B.gravity * Math.sin(pitch) - v * Math.abs(v) * 0.001 - clamp(v, -1, 1) * roll
 
 // Streckenplaner: fährt jede Gerade mit normalem Gas (oder f.gas) durch und setzt jede Landung dorthin, wo man wirklich ankommt.
 function design(def, B) {
@@ -530,17 +531,11 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if (front > 1.1) { if (b.speed > 8) return crash('wall'); b.speed = Math.min(b.speed, -1.5) }
       const gp = slope(b.x, b.z, b.hd, -0.35, 0.35)
       const top = onTrack ? B.topSpeed : B.topSpeed * 0.65
-<<<<<<< HEAD
       // Radlast: in Senken und Rampen viel Druck auf dem Reifen, über Kuppen fast keiner – dann greift weder Gas noch Lenkung
-      const lost = 1 - clamp(b.n * 1.3, 0, 1), engine = Math.max(-3, B.accel * (b.gas - b.speed / top))
+      const lost = 1 - clamp(b.n * 1.3, 0, 1), engine = Math.max(-3, B.accel * wt(B) * (b.gas - b.speed / top))
       const push = accel(B, b.speed, b.gas, gp, top, onTrack ? 0.3 : 2) - engine * lost + (thr < 0 ? (b.speed > 0.5 ? -b.brk * B.brake : b.speed > -4 ? -5 : 0) : 0)
       b.speed += push * dt
       b.wh += (clamp(push * 0.009, -0.07, 0.09) - b.wh) * Math.min(1, dt * 7) // Vorderrad wird beim Gasgeben leicht, taucht beim Bremsen
-=======
-      let a = thr > 0 ? thr * B.accel * (175 / (B.weight || 175)) * Math.max(0, 1 - b.speed / top) : thr < 0 ? (b.speed > 0.5 ? thr * 20 : b.speed > -4 ? -5 : 0) : 0
-      a -= B.gravity * Math.sin(gp) + b.speed * Math.abs(b.speed) * 0.001 + clamp(b.speed, -1, 1) * (onTrack ? 0.3 : 2)
-      b.speed += a * dt
->>>>>>> f6b1c49f4ce7619116935e419950319975e6c3ff
       const rate = Math.min(B.turn, Math.abs(b.speed) * 0.35) / (1 + Math.abs(b.speed) * 0.02)
       b.yaw += b.steer * rate * dt * (b.speed < 0 ? -1 : 1)
       if (idx >= 0 && onTrack && b.speed > 4) { // leichte Spurhilfe: Anlieger tragen einen mit
