@@ -51,6 +51,12 @@
         <section class="blk">
           <h2 class="cap">Grafikstufe</h2>
           <div id="quality" class="seg" role="radiogroup" aria-label="Grafikstufe"></div>
+          <p id="qualityHint" class="small"></p>
+        </section>
+        <section class="blk">
+          <h2 class="cap">Fotomodus</h2>
+          <button id="photoBtn" class="ghost sm wide" type="button" title="Fotomodus (F)">Fotomodus starten <kbd>F</kbd></button>
+          <p class="small">Spiel hält an, Kamera frei, Tiefenunschärfe und Kino-Looks, Foto in doppelter Auflösung.</p>
         </section>
         <section class="blk">
           <h2 class="cap">Bild &amp; Ton <button id="viewReset" class="link" type="button">Zurücksetzen</button></h2>
@@ -60,6 +66,12 @@
     </div>
     <div class="pane" id="pv-assets" role="tabpanel" aria-labelledby="tab-assets" hidden>
       <div class="pane-scroll" id="assetsMain">
+        <section class="blk lib" aria-labelledby="libTitle">
+          <h2 class="cap" id="libTitle">Bibliothek <span id="libCount" class="count"></span></h2>
+          <div id="libGroups" class="filters cats" role="group" aria-label="Gruppe"></div>
+          <div id="libPanel" class="lpanel" hidden></div>
+          <ul id="libGrid" class="lgrid" aria-label="Materialien"></ul>
+        </section>
         <section class="blk find" aria-labelledby="findTitle">
           <h2 class="cap" id="findTitle">Assets suchen</h2>
           <p id="findOff" class="small" hidden>Nur im lokalen Spielwerk verfügbar. Starte Spielwerk per Doppelklick, dann sucht die KI hier freie 3D-Modelle, Strecken, Böden und Himmel für dein Spiel.</p>
@@ -105,6 +117,14 @@
   </aside>
   <main class="stage" id="stage">
     <canvas id="c" aria-label="Spielfläche"></canvas>
+    <div id="gpuBanner" class="gpu-banner" role="status" hidden></div>
+    <div id="photoUi" class="photo-ui" hidden role="dialog" aria-label="Fotomodus">
+      <div class="ph-head"><b>Fotomodus</b><span class="small">Ziehen = drehen · Rad = Abstand · WASD/QE = fliegen · Shift = schnell</span></div>
+      <div id="phRows" class="rows"></div>
+      <div id="phGrades" class="seg" role="radiogroup" aria-label="Look"></div>
+      <div class="ph-btns"><button id="phShot" class="go" type="button">Foto speichern</button><button id="phExit" class="ghost sm" type="button">Fertig (Esc)</button></div>
+      <p id="phMsg" class="small" aria-live="polite"></p>
+    </div>
     <div class="hud" id="hud" aria-live="polite">
       <div class="hud-l">
         <div class="bar"><i id="hpBar"></i><span id="hpTxt">100</span></div>

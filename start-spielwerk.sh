@@ -15,7 +15,57 @@ export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$HOME/bin:/snap/bin:$PATH"
 say() { echo "$1"; command -v notify-send >/dev/null && notify-send -i "$DIR/tools/spielwerk.svg" "Spielwerk" "$1" || true; }
 fail() { say "$1"; command -v zenity >/dev/null && zenity --error --title=Spielwerk --text="$1" 2>/dev/null; exit 1; }
 alive() { node -e "fetch('http://127.0.0.1:$PORT/api/ping').then(r=>r.json()).then(j=>process.exit(j.app==='spielwerk'?0:1)).catch(()=>process.exit(1))" 2>/dev/null; }
-open_browser() { xdg-open "$URL" >/dev/null 2>&1 & }
+# Browser: eigenes App-Fenster in Chrome/Chromium mit WebGPU + Vulkan, auf NVIDIA-Laptops über die NVIDIA-Karte.
+# Eigenes Profil (.spielwerk/browser) → Flags greifen, normales Surfen bleibt unberührt. Sonst xdg-open.
+# Test ohne Starten: SPIELWERK_DRYRUN=1 ./start-spielwerk.sh   (zeigt nur den Befehl)
+find_chrome() {
+  local b
+  for b in google-chrome-stable google-chrome chromium chromium-browser microsoft-edge-stable; do
+    command -v "$b" >/dev/null 2>&1 && { echo "$b"; return 0; }
+  done
+  return 1
+}
+is_snap() {
+  local p real
+  p="$(command -v "$1" 2>/dev/null)" || return 1
+  real="$(readlink -f "$p" 2>/dev/null)"
+  case "$p" in /snap/*) return 0 ;; esac
+  case "$real" in /snap/* | /usr/bin/snap) return 0 ;; esac
+  # Wrapper-Skript (#!…), das Snap startet
+  if [ -f "$real" ] && [ "$(head -c 2 "$real" 2>/dev/null)" = '#!' ] && grep -qs '/snap' "$real"; then return 0; fi
+  return 1
+}
+has_nvidia() { command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; }
+open_browser() {
+  local chrome profile flags run
+  chrome="$(find_chrome || true)"
+  if [ -z "$chrome" ] || [ "${SPIELWERK_BROWSER:-}" = "xdg" ]; then
+    if [ "${SPIELWERK_DRYRUN:-}" = 1 ]; then echo "xdg-open $URL"; else xdg-open "$URL" >/dev/null 2>&1 & fi
+    return 0
+  fi
+  # Snap-Chromium darf nur in seinen eigenen Ordner schreiben
+  # (/snap/bin/chromium ist ein Link auf /usr/bin/snap, /usr/bin/chromium-browser bei Ubuntu ein Snap-Wrapper-Skript)
+  profile="$DIR/.spielwerk/browser"
+  if is_snap "$chrome"; then profile="$HOME/snap/chromium/common/spielwerk-browser"; fi
+  flags="--enable-unsafe-webgpu --enable-features=Vulkan --ignore-gpu-blocklist ${SPIELWERK_BROWSER_FLAGS:-}"
+  run=""
+  if has_nvidia; then run="__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only"; fi
+  if [ "${SPIELWERK_DRYRUN:-}" = 1 ]; then
+    echo "${run:+$run }$chrome --app=$URL --user-data-dir=$profile --no-first-run --no-default-browser-check $flags"
+    return 0
+  fi
+  # Fenster läuft schon (gleiches Profil)? Nur nach vorne holen.
+  if pgrep -f -- "--user-data-dir=$profile" >/dev/null 2>&1 && command -v wmctrl >/dev/null 2>&1 && wmctrl -a Spielwerk 2>/dev/null; then return 0; fi
+  mkdir -p "$profile"
+  # shellcheck disable=SC2086
+  if [ -n "$run" ]; then
+    env __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only \
+      "$chrome" --app="$URL" --user-data-dir="$profile" --no-first-run --no-default-browser-check $flags >/dev/null 2>&1 &
+  else
+    "$chrome" --app="$URL" --user-data-dir="$profile" --no-first-run --no-default-browser-check $flags >/dev/null 2>&1 &
+  fi
+}
+if [ "${SPIELWERK_DRYRUN:-}" = 1 ]; then open_browser; exit 0; fi
 
 command -v node >/dev/null || fail "Node.js fehlt. Bitte einmal tools/install-ubuntu.sh im Terminal ausführen."
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ] || fail "Node.js $(node -v) ist zu alt (mindestens 20). Siehe LOKAL-STARTEN.md."

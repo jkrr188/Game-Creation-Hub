@@ -15,7 +15,7 @@ export default defineGame({
     'weapon/roof-mg': { dmg: 7, cooldown: 0.09 },
     'weapon/rocket-pod': { dmg: 70, splash: 7, ammo: 10 },
   },
-  world: { generator: 'arena', size: 120, seed: 7, props: [['prop/ramp', 5], ['prop/barrel-explosive', 22], ['prop/crate', 14], ['nature/rock', 8]] },
+  world: { generator: 'arena', size: 120, seed: 7, ground: { texture: 'lib:asphalt_alt', tile: 6, styles: ['realistic'] }, sky: { hdri: 'lib:abendrot', intensity: 0.55, rotateY: 95, styles: ['realistic'] }, light: { elevation: 16, azimuth: 35, color: 0xffb070, intensity: 4.6, exposure: 0.85, fog: 0.35 }, props: [['prop/ramp', 5], ['prop/barrel-explosive', 22], ['prop/crate', 14], ['nature/rock', 8]] },
   enemies: [
     { prefab: 'vehicle/pickup', ai: 'rammer', count: '2+wave' },
     { prefab: 'vehicle/buggy', ai: 'gunner', count: '0+wave' },

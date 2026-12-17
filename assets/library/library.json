@@ -1,0 +1,1411 @@
+[
+ {
+  "id": "erde_trocken",
+  "group": "gelaende",
+  "name_de": "Erde, trocken",
+  "tags_de": [
+   "erde",
+   "boden",
+   "trocken",
+   "feldweg"
+  ],
+  "source": "Poly Haven",
+  "source_id": "dirt",
+  "url": "https://polyhaven.com/a/dirt",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "schlamm_nass",
+  "group": "gelaende",
+  "name_de": "Schlamm, nass",
+  "tags_de": [
+   "schlamm",
+   "matsch",
+   "nass",
+   "erde",
+   "motocross"
+  ],
+  "source": "Poly Haven",
+  "source_id": "brown_mud_03",
+  "url": "https://polyhaven.com/a/brown_mud_03",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 1.3,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "schlamm_reifenspuren",
+  "group": "gelaende",
+  "name_de": "Schlamm mit Reifenspuren",
+  "tags_de": [
+   "schlamm",
+   "reifenspuren",
+   "motocross",
+   "offroad",
+   "nass"
+  ],
+  "source": "Poly Haven",
+  "source_id": "muddy_tracks",
+  "url": "https://polyhaven.com/a/muddy_tracks",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "license": "CC0",
+  "scale_m": 2.25,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "piste_steinig",
+  "group": "gelaende",
+  "name_de": "Piste, steinig",
+  "tags_de": [
+   "feldweg",
+   "steine",
+   "motocross",
+   "trail",
+   "erde"
+  ],
+  "source": "Poly Haven",
+  "source_id": "rocky_trail",
+  "url": "https://polyhaven.com/a/rocky_trail",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "kies",
+  "group": "gelaende",
+  "name_de": "Kies, grau",
+  "tags_de": [
+   "kies",
+   "schotter",
+   "weg",
+   "steine",
+   "grau"
+  ],
+  "source": "Poly Haven",
+  "source_id": "gravel_stones",
+  "url": "https://polyhaven.com/a/gravel_stones",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "waldboden",
+  "group": "gelaende",
+  "name_de": "Waldboden mit Laub",
+  "tags_de": [
+   "wald",
+   "laub",
+   "blätter",
+   "boden",
+   "herbst"
+  ],
+  "source": "Poly Haven",
+  "source_id": "forest_leaves_02",
+  "url": "https://polyhaven.com/a/forest_leaves_02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 3.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "gras_kurz",
+  "group": "gelaende",
+  "name_de": "Rasen, kurz",
+  "tags_de": [
+   "gras",
+   "rasen",
+   "grün",
+   "park",
+   "garten"
+  ],
+  "source": "Poly Haven",
+  "source_id": "grass_ground",
+  "url": "https://polyhaven.com/a/grass_ground",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "license": "CC0",
+  "scale_m": 2.51,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "gras_wild",
+  "group": "gelaende",
+  "name_de": "Gras, wild",
+  "tags_de": [
+   "gras",
+   "wiese",
+   "wild",
+   "hoch",
+   "grün"
+  ],
+  "source": "Poly Haven",
+  "source_id": "leafy_grass",
+  "url": "https://polyhaven.com/a/leafy_grass",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "sand",
+  "group": "gelaende",
+  "name_de": "Sand",
+  "tags_de": [
+   "sand",
+   "strand",
+   "wüste",
+   "düne"
+  ],
+  "source": "Poly Haven",
+  "source_id": "sand_01",
+  "url": "https://polyhaven.com/a/sand_01",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 1.5,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "fels",
+  "group": "gelaende",
+  "name_de": "Felswand",
+  "tags_de": [
+   "fels",
+   "stein",
+   "klippe",
+   "berg",
+   "felsen"
+  ],
+  "source": "Poly Haven",
+  "source_id": "rock_face_03",
+  "url": "https://polyhaven.com/a/rock_face_03",
+  "authors": [
+   "Dario Barresi",
+   "Rico Cilliers"
+  ],
+  "license": "CC0",
+  "scale_m": 2.7,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "lehm_rissig",
+  "group": "gelaende",
+  "name_de": "Lehm, trocken und rissig",
+  "tags_de": [
+   "lehm",
+   "ton",
+   "rissig",
+   "trocken",
+   "dürre"
+  ],
+  "source": "Poly Haven",
+  "source_id": "mud_cracked_dry_03",
+  "url": "https://polyhaven.com/a/mud_cracked_dry_03",
+  "authors": [
+   "Dario Barresi",
+   "Dimitrios Savva"
+  ],
+  "license": "CC0",
+  "scale_m": 1.5,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "schnee",
+  "group": "gelaende",
+  "name_de": "Schnee",
+  "tags_de": [
+   "schnee",
+   "winter",
+   "weiß",
+   "eis"
+  ],
+  "source": "Poly Haven",
+  "source_id": "snow_02",
+  "url": "https://polyhaven.com/a/snow_02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "fels_bemoost",
+  "group": "gelaende",
+  "name_de": "Fels, bemoost",
+  "tags_de": [
+   "moos",
+   "fels",
+   "grün",
+   "wald",
+   "feucht"
+  ],
+  "source": "Poly Haven",
+  "source_id": "mossy_rock",
+  "url": "https://polyhaven.com/a/mossy_rock",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 3.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "asphalt_neu",
+  "group": "stadt",
+  "name_de": "Asphalt, neu",
+  "tags_de": [
+   "asphalt",
+   "straße",
+   "neu",
+   "teer",
+   "glatt"
+  ],
+  "source": "Poly Haven",
+  "source_id": "clean_asphalt",
+  "url": "https://polyhaven.com/a/clean_asphalt",
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "license": "CC0",
+  "scale_m": 2.1,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "asphalt_alt",
+  "group": "stadt",
+  "name_de": "Asphalt, alt und rissig",
+  "tags_de": [
+   "asphalt",
+   "straße",
+   "alt",
+   "risse",
+   "teer"
+  ],
+  "source": "Poly Haven",
+  "source_id": "asphalt_02",
+  "url": "https://polyhaven.com/a/asphalt_02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 3.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "asphalt_nass",
+  "group": "stadt",
+  "name_de": "Asphalt, nass (Regen)",
+  "tags_de": [
+   "asphalt",
+   "nass",
+   "regen",
+   "dunkel",
+   "nacht"
+  ],
+  "source": "Poly Haven",
+  "source_id": "asphalt_02",
+  "url": "https://polyhaven.com/a/asphalt_02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 3.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ],
+  "note": "Abgeleitet von Poly Haven asphalt_02: abgedunkelt, Rauheit stark reduziert, Pfützen in Senken (glatt, Normal flach)."
+ },
+ {
+  "id": "strasse_flicken",
+  "group": "stadt",
+  "name_de": "Straße, geflickt mit Schlaglöchern",
+  "tags_de": [
+   "straße",
+   "schlagloch",
+   "flicken",
+   "asphalt",
+   "kaputt"
+  ],
+  "source": "Poly Haven",
+  "source_id": "road_damaged",
+  "url": "https://polyhaven.com/a/road_damaged",
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "license": "CC0",
+  "scale_m": 2.2,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "beton_glatt",
+  "group": "stadt",
+  "name_de": "Beton, glatt",
+  "tags_de": [
+   "beton",
+   "boden",
+   "glatt",
+   "grau",
+   "parkhaus",
+   "halle"
+  ],
+  "source": "Poly Haven",
+  "source_id": "concrete_floor_worn_001",
+  "url": "https://polyhaven.com/a/concrete_floor_worn_001",
+  "authors": [
+   "Dimitrios Savva",
+   "Rico Cilliers"
+  ],
+  "license": "CC0",
+  "scale_m": 3.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "beton_roh",
+  "group": "stadt",
+  "name_de": "Beton, roh und fleckig",
+  "tags_de": [
+   "beton",
+   "wand",
+   "roh",
+   "fleckig",
+   "rissig",
+   "alt"
+  ],
+  "source": "Poly Haven",
+  "source_id": "concrete_wall_008",
+  "url": "https://polyhaven.com/a/concrete_wall_008",
+  "authors": [
+   "Dario Barresi",
+   "Charlotte Baglioni"
+  ],
+  "license": "CC0",
+  "scale_m": 2.71,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "gehwegplatten",
+  "group": "stadt",
+  "name_de": "Gehwegplatten",
+  "tags_de": [
+   "gehweg",
+   "bürgersteig",
+   "platten",
+   "beton",
+   "pflaster"
+  ],
+  "source": "Poly Haven",
+  "source_id": "concrete_pavement",
+  "url": "https://polyhaven.com/a/concrete_pavement",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "license": "CC0",
+  "scale_m": 1.8,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "betonpflaster",
+  "group": "stadt",
+  "name_de": "Verbundpflaster (Beton)",
+  "tags_de": [
+   "pflaster",
+   "verbundstein",
+   "beton",
+   "hof",
+   "einfahrt",
+   "bordstein"
+  ],
+  "source": "Poly Haven",
+  "source_id": "concrete_pavers",
+  "url": "https://polyhaven.com/a/concrete_pavers",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "license": "CC0",
+  "scale_m": 1.92,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "kopfstein",
+  "group": "stadt",
+  "name_de": "Kopfsteinpflaster",
+  "tags_de": [
+   "kopfstein",
+   "pflaster",
+   "altstadt",
+   "straße",
+   "stein"
+  ],
+  "source": "Poly Haven",
+  "source_id": "cobblestone_floor_04",
+  "url": "https://polyhaven.com/a/cobblestone_floor_04",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 1.5,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "klinkerpflaster",
+  "group": "stadt",
+  "name_de": "Klinkerpflaster",
+  "tags_de": [
+   "klinker",
+   "pflaster",
+   "ziegel",
+   "fußgängerzone"
+  ],
+  "source": "Poly Haven",
+  "source_id": "brick_pavement_02",
+  "url": "https://polyhaven.com/a/brick_pavement_02",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "riffelblech",
+  "group": "stadt",
+  "name_de": "Riffelblech, grün lackiert, abgenutzt",
+  "tags_de": [
+   "abgenutzt",
+   "grün",
+   "industrie",
+   "lackiert",
+   "metall",
+   "platte",
+   "rampe",
+   "riffelblech"
+  ],
+  "source": "Poly Haven",
+  "source_id": "metal_plate",
+  "url": "https://polyhaven.com/a/metal_plate",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 0.5,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ],
+  "metal": 0.6
+ },
+ {
+  "id": "kies_parkplatz",
+  "group": "stadt",
+  "name_de": "Kiesfläche, hell (Parkplatz)",
+  "tags_de": [
+   "kies",
+   "schotter",
+   "parkplatz",
+   "weg"
+  ],
+  "source": "Poly Haven",
+  "source_id": "gravel_floor_02",
+  "url": "https://polyhaven.com/a/gravel_floor_02",
+  "authors": [
+   "Jenelle van Heerden",
+   "Dimitrios Savva"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "beton_gestrichen",
+  "group": "stadt",
+  "name_de": "Betonboden, grau gestrichen",
+  "tags_de": [
+   "beton",
+   "boden",
+   "lack",
+   "garage",
+   "halle",
+   "werkstatt"
+  ],
+  "source": "Poly Haven",
+  "source_id": "painted_concrete_02",
+  "url": "https://polyhaven.com/a/painted_concrete_02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 4.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "backstein_rot",
+  "group": "aussen",
+  "name_de": "Backstein, rot",
+  "tags_de": [
+   "backstein",
+   "ziegel",
+   "mauer",
+   "rot",
+   "fassade"
+  ],
+  "source": "Poly Haven",
+  "source_id": "red_brick",
+  "url": "https://polyhaven.com/a/red_brick",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 1.4,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "backstein_hell",
+  "group": "aussen",
+  "name_de": "Backstein, hell verwittert",
+  "tags_de": [
+   "backstein",
+   "hell",
+   "alt",
+   "verwittert",
+   "mauer",
+   "fassade"
+  ],
+  "source": "Poly Haven",
+  "source_id": "white_bricks",
+  "url": "https://polyhaven.com/a/white_bricks",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 1.5,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "putz_sauber",
+  "group": "aussen",
+  "name_de": "Putz, weiß, sauber",
+  "tags_de": [
+   "putz",
+   "fassade",
+   "weiß",
+   "wand",
+   "sauber"
+  ],
+  "source": "Poly Haven",
+  "source_id": "white_stucco",
+  "url": "https://polyhaven.com/a/white_stucco",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "putz_schmutzig",
+  "group": "aussen",
+  "name_de": "Putz, verwittert (ocker)",
+  "tags_de": [
+   "putz",
+   "alt",
+   "schmutzig",
+   "verwittert",
+   "ocker",
+   "gelb",
+   "wand",
+   "fassade"
+  ],
+  "source": "Poly Haven",
+  "source_id": "yellow_plaster",
+  "url": "https://polyhaven.com/a/yellow_plaster",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "holz_fassade",
+  "group": "aussen",
+  "name_de": "Holzfassade (Bretter)",
+  "tags_de": [
+   "holz",
+   "fassade",
+   "bretter",
+   "scheune",
+   "hütte"
+  ],
+  "source": "Poly Haven",
+  "source_id": "weathered_plank_siding",
+  "url": "https://polyhaven.com/a/weathered_plank_siding",
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "license": "CC0",
+  "scale_m": 1.57,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "wellblech",
+  "group": "aussen",
+  "name_de": "Wellblech",
+  "tags_de": [
+   "wellblech",
+   "metall",
+   "dach",
+   "schuppen",
+   "halle"
+  ],
+  "source": "Poly Haven",
+  "source_id": "corrugated_iron_02",
+  "url": "https://polyhaven.com/a/corrugated_iron_02",
+  "authors": [
+   "Jenelle van Heerden",
+   "Sergej Majboroda"
+  ],
+  "license": "CC0",
+  "scale_m": 2.7,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ],
+  "metal": 0.7
+ },
+ {
+  "id": "dachziegel",
+  "group": "aussen",
+  "name_de": "Dachziegel, Ton",
+  "tags_de": [
+   "dach",
+   "ziegel",
+   "rot",
+   "ton"
+  ],
+  "source": "Poly Haven",
+  "source_id": "clay_roof_tiles_02",
+  "url": "https://polyhaven.com/a/clay_roof_tiles_02",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "license": "CC0",
+  "scale_m": 2.5,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "schieferdach",
+  "group": "aussen",
+  "name_de": "Schieferdach",
+  "tags_de": [
+   "dach",
+   "schiefer",
+   "grau",
+   "altbau"
+  ],
+  "source": "Poly Haven",
+  "source_id": "roof_slates_02",
+  "url": "https://polyhaven.com/a/roof_slates_02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 3.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "betonstein_wand",
+  "group": "aussen",
+  "name_de": "Betonsteinwand",
+  "tags_de": [
+   "beton",
+   "steine",
+   "wand",
+   "garage",
+   "rohbau"
+  ],
+  "source": "Poly Haven",
+  "source_id": "concrete_block_wall",
+  "url": "https://polyhaven.com/a/concrete_block_wall",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "steinmauer",
+  "group": "aussen",
+  "name_de": "Natursteinmauer",
+  "tags_de": [
+   "stein",
+   "mauer",
+   "natur",
+   "alt",
+   "burg"
+  ],
+  "source": "Poly Haven",
+  "source_id": "stone_wall",
+  "url": "https://polyhaven.com/a/stone_wall",
+  "authors": [
+   "Dario Barresi",
+   "Charlotte Baglioni"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "metall_fassade",
+  "group": "aussen",
+  "name_de": "Trapezblech-Fassade, rot",
+  "tags_de": [
+   "metall",
+   "fassade",
+   "trapezblech",
+   "halle",
+   "industrie"
+  ],
+  "source": "Poly Haven",
+  "source_id": "box_profile_metal_sheet",
+  "url": "https://polyhaven.com/a/box_profile_metal_sheet",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "rost",
+  "group": "aussen",
+  "name_de": "Rostiges Metall",
+  "tags_de": [
+   "rost",
+   "metall",
+   "alt",
+   "industrie",
+   "verfallen"
+  ],
+  "source": "Poly Haven",
+  "source_id": "rusty_metal_02",
+  "url": "https://polyhaven.com/a/rusty_metal_02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 1.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ],
+  "metal": 0.4
+ },
+ {
+  "id": "eiche_dielen",
+  "group": "innen",
+  "name_de": "Holzdielen, Eiche",
+  "tags_de": [
+   "holz",
+   "boden",
+   "dielen",
+   "eiche",
+   "wohnung"
+  ],
+  "source": "Poly Haven",
+  "source_id": "wood_floor",
+  "url": "https://polyhaven.com/a/wood_floor",
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "license": "CC0",
+  "scale_m": 1.7,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "parkett",
+  "group": "innen",
+  "name_de": "Fischgrät-Parkett",
+  "tags_de": [
+   "parkett",
+   "holz",
+   "boden",
+   "fischgrät",
+   "altbau"
+  ],
+  "source": "Poly Haven",
+  "source_id": "herringbone_parquet",
+  "url": "https://polyhaven.com/a/herringbone_parquet",
+  "authors": [
+   "Jenelle van Heerden",
+   "Sergej Majboroda"
+  ],
+  "license": "CC0",
+  "scale_m": 3.4,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "laminat",
+  "group": "innen",
+  "name_de": "Laminat",
+  "tags_de": [
+   "laminat",
+   "holz",
+   "boden",
+   "wohnung",
+   "büro"
+  ],
+  "source": "Poly Haven",
+  "source_id": "laminate_floor_02",
+  "url": "https://polyhaven.com/a/laminate_floor_02",
+  "authors": [
+   "Dario Barresi",
+   "Charlotte Baglioni"
+  ],
+  "license": "CC0",
+  "scale_m": 1.7,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "bodenfliesen",
+  "group": "innen",
+  "name_de": "Bodenfliesen",
+  "tags_de": [
+   "fliesen",
+   "boden",
+   "küche",
+   "flur"
+  ],
+  "source": "Poly Haven",
+  "source_id": "floor_tiles_06",
+  "url": "https://polyhaven.com/a/floor_tiles_06",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 3.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "badfliesen",
+  "group": "innen",
+  "name_de": "Badfliesen (Wand)",
+  "tags_de": [
+   "fliesen",
+   "bad",
+   "wand",
+   "küche",
+   "dusche"
+  ],
+  "source": "Poly Haven",
+  "source_id": "rounded_square_tiled_wall",
+  "url": "https://polyhaven.com/a/rounded_square_tiled_wall",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "fliesen_weiss",
+  "group": "innen",
+  "name_de": "Wandfliesen, weiß (länglich)",
+  "tags_de": [
+   "fliesen",
+   "weiß",
+   "bad",
+   "küche",
+   "wand",
+   "sauber",
+   "metro"
+  ],
+  "source": "Poly Haven",
+  "source_id": "long_white_tiles",
+  "url": "https://polyhaven.com/a/long_white_tiles",
+  "authors": [
+   "Jenelle van Heerden",
+   "Sergej Majboroda"
+  ],
+  "license": "CC0",
+  "scale_m": 1.27,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "teppich",
+  "group": "innen",
+  "name_de": "Teppich, abgenutzt (Büro)",
+  "tags_de": [
+   "teppich",
+   "boden",
+   "büro",
+   "hotel",
+   "flur"
+  ],
+  "source": "Poly Haven",
+  "source_id": "dirty_carpet",
+  "url": "https://polyhaven.com/a/dirty_carpet",
+  "authors": [
+   "Rohit Seervi"
+  ],
+  "license": "CC0",
+  "scale_m": 0.6,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "wand_gestrichen",
+  "group": "innen",
+  "name_de": "Wand, gestrichen",
+  "tags_de": [
+   "wand",
+   "putz",
+   "farbe",
+   "innen",
+   "zimmer"
+  ],
+  "source": "Poly Haven",
+  "source_id": "beige_wall_001",
+  "url": "https://polyhaven.com/a/beige_wall_001",
+  "authors": [
+   "Dimitrios Savva",
+   "Rico Cilliers"
+  ],
+  "license": "CC0",
+  "scale_m": 3.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "tapete_alt",
+  "group": "innen",
+  "name_de": "Tapete, alt und abblätternd",
+  "tags_de": [
+   "tapete",
+   "alt",
+   "verfallen",
+   "lost place",
+   "horror",
+   "wand"
+  ],
+  "source": "Poly Haven",
+  "source_id": "decrepit_wallpaper",
+  "url": "https://polyhaven.com/a/decrepit_wallpaper",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 2.5,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "moebelholz",
+  "group": "innen",
+  "name_de": "Möbelholz, fein",
+  "tags_de": [
+   "holz",
+   "möbel",
+   "tisch",
+   "schrank",
+   "edel"
+  ],
+  "source": "Poly Haven",
+  "source_id": "fine_grained_wood",
+  "url": "https://polyhaven.com/a/fine_grained_wood",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 0.6,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "holz_dunkel",
+  "group": "innen",
+  "name_de": "Holz, dunkel (Mahagoni)",
+  "tags_de": [
+   "holz",
+   "dunkel",
+   "möbel",
+   "mahagoni",
+   "schrank"
+  ],
+  "source": "Poly Haven",
+  "source_id": "dark_wood",
+  "url": "https://polyhaven.com/a/dark_wood",
+  "authors": [
+   "Dario Barresi",
+   "Dimitrios Savva",
+   "Rico Cilliers"
+  ],
+  "license": "CC0",
+  "scale_m": 2.0,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "marmor",
+  "group": "innen",
+  "name_de": "Marmorfliesen, beige",
+  "tags_de": [
+   "marmor",
+   "stein",
+   "boden",
+   "edel",
+   "bad",
+   "lobby"
+  ],
+  "source": "Poly Haven",
+  "source_id": "marble_01",
+  "url": "https://polyhaven.com/a/marble_01",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 1.5,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "polsterstoff",
+  "group": "innen",
+  "name_de": "Samt, rot (Polster, Vorhang)",
+  "tags_de": [
+   "stoff",
+   "samt",
+   "polster",
+   "sofa",
+   "sessel",
+   "vorhang",
+   "kino",
+   "theater"
+  ],
+  "source": "Poly Haven",
+  "source_id": "velour_velvet",
+  "url": "https://polyhaven.com/a/velour_velvet",
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "license": "CC0",
+  "scale_m": 0.28,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ],
+  "note": "Quelle ist leicht rechteckig (0,284 x 0,273 m), Bild 1024x985 px; scale_m gilt für die Breite."
+ },
+ {
+  "id": "leder",
+  "group": "innen",
+  "name_de": "Leder, braun",
+  "tags_de": [
+   "leder",
+   "sofa",
+   "sessel",
+   "autositz",
+   "braun"
+  ],
+  "source": "Poly Haven",
+  "source_id": "brown_leather",
+  "url": "https://polyhaven.com/a/brown_leather",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "license": "CC0",
+  "scale_m": 0.4,
+  "maps": [
+   "color",
+   "normal",
+   "rough",
+   "ao"
+  ]
+ },
+ {
+  "id": "metall_gebuerstet",
+  "group": "innen",
+  "name_de": "Edelstahl, gebürstet",
+  "tags_de": [
+   "metall",
+   "edelstahl",
+   "gebürstet",
+   "küche",
+   "aufzug",
+   "gerät"
+  ],
+  "source": "Eigenbau (prozedural)",
+  "source_id": "procedural_brushed_steel",
+  "url": "",
+  "authors": [
+   "Game Creation Hub (prozedural erzeugt)"
+  ],
+  "license": "CC0",
+  "scale_m": 0.5,
+  "maps": [
+   "color",
+   "normal",
+   "rough"
+  ],
+  "note": "Prozedural erzeugt, nahtlos kachelbar. Metallic=1 im Material setzen.",
+  "metal": 1
+ }
+]

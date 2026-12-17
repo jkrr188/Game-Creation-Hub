@@ -369,3 +369,35 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
   .kbd-hint{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Bibliothek (eingebaute CC0-Materialien) */
+.lib h2 .count{font-weight:550;letter-spacing:0;text-transform:none}
+.lgrid{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
+.lcard{position:relative;display:grid;width:100%;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);overflow:hidden;text-align:left;font-size:11px;line-height:1.25}
+.lcard img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--chip);transition:transform .2s}
+.lcard:hover{border-color:var(--mute)}.lcard:hover img{transform:scale(1.06)}
+.lcard[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.lname{padding:4px 5px 5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lon{position:absolute;z-index:1;left:4px;top:4px;font-size:10px;font-weight:750;color:#fff;background:#2e8b57;border-radius:4px;padding:0 5px;line-height:1.5}
+.lpanel{margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+.lpanel .lp-name{margin:0;font-weight:700}
+.lpanel .small{margin:2px 0 8px}
+.lpanel .md-btns{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-bottom:6px}
+
+/* GPU-Hinweis oben im Spielbild */
+.gpu-banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:6;width:min(760px,calc(100% - 20px));background:rgba(20,25,28,.92);color:#e8edef;border:1px solid rgba(255,194,26,.55);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.4;box-shadow:0 6px 24px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+.gb-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gb-ic{color:var(--sig);font-size:16px}
+.gb-tx{flex:1 1 260px}
+.gb-btn{border:0;border-radius:6px;padding:4px 10px;background:var(--sig);color:var(--sig-ink);font-weight:700;font-size:12.5px}
+.gb-btn.ghost{background:transparent;color:#e8edef;border:1px solid rgba(255,255,255,.25)}
+.gb-x{border:0;background:transparent;color:#e8edef;font-size:18px;line-height:1;padding:2px 6px}
+.gb-steps{margin:8px 0 2px;padding-left:22px}.gb-steps li{margin:2px 0}
+/* Fotomodus */
+.stage.photo .hud,.stage.photo #touchRoot,.stage.photo .fps-ov{display:none}
+.stage.photo canvas{cursor:grab}.stage.photo canvas:active{cursor:grabbing}
+.photo-ui{position:absolute;right:12px;top:12px;z-index:7;width:min(340px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:rgba(20,25,28,.9);color:#e8edef;border-radius:12px;padding:12px;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.4);backdrop-filter:blur(8px);color-scheme:dark}
+.photo-ui.min{opacity:.25}.photo-ui.min:hover{opacity:1}
+.ph-head{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}.ph-head .small{color:#97a5ab}
+.photo-ui .seg{margin:8px 0;flex-wrap:wrap}.photo-ui .seg .chip{flex:1 1 auto;text-overflow:clip}
+.ph-btns{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:6px}
+.wide{width:100%}

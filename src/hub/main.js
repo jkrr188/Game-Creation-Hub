@@ -5,6 +5,9 @@ import { CATALOG } from '../kit/models.js'
 import { isCoarsePointer } from '../kit/input.js'
 import { loadTune, mountTune, control, segmented, store } from './tune.js'
 import { mountAssets } from './assets.js'
+import { mountLibrary } from './library.js'
+import { TIER_NAMES, TIER_HINT, TIERS, tierPixelRatio } from '../kit/tiers.js'
+import { classifyGpu, autoTier, mountGpuBanner, KIND_NAMES } from './gpu.js'
 import derby from '../../games/schrott-derby/game.js'
 import moto from '../../games/dreckflug-mx/game.js'
 
@@ -15,9 +18,12 @@ const game = GAMES[slug]
 
 const $ = id => document.getElementById(id)
 const t0 = performance.now()
-const metrics = { backend: '…', gpu: '…', fps: 0, p95: 0, ladezeit: '…', engine: '…', cache: '…', zustand: 'neu', touch: isCoarsePointer() ? 'ja' : 'nein', audio: 'aus' }
+const metrics = { backend: '…', gpu: '…', gpuArt: '…', stufe: '…', effekte: '…', fps: 0, p95: 0, ladezeit: '…', engine: '…', cache: '…', zustand: 'neu', touch: isCoarsePointer() ? 'ja' : 'nein', audio: 'aus' }
 const CAM_NAMES = { chase: 'Verfolger', topdown: 'Top-Down', ego: 'Ego' }
-const Q_NAMES = { low: 'Niedrig', medium: 'Mittel', high: 'Hoch' }
+// Grafikstufe: #q=ultra (Tests) > Jonis Wahl (gespeichert) > automatisch nach Grafikkarte
+const hashTier = (location.hash.match(/q=(low|medium|high|ultra)/) || [])[1] || null
+let tier = hashTier || null, tierDowngraded = false
+const webglForced = /webgl/.test(location.hash)
 
 let api = null, running = false, wantedState = null
 // „Sofort anwenden“ aus dem Assets-Reiter: Boden/Himmel live im laufenden Spiel, bleibt bis zum Neuladen
@@ -58,6 +64,7 @@ const VIEW_ROWS = [
 const view = Object.fromEntries(VIEW_ROWS.map(r => [r.key, r.def]))
 { const sv = store.get('spielwerk-ansicht', {}); for (const r of VIEW_ROWS) if (typeof sv[r.key] === typeof r.def) view[r.key] = sv[r.key] }
 let applyView = () => { }
+let post = null, photo = null
 
 function renderCatalog() {
   const words = $('catSearch').value.toLowerCase().split(/\s+/).filter(Boolean), kind = catKind
@@ -76,7 +83,7 @@ function renderCatalog() {
 let catKind = ''
 function renderMetrics() {
   const dl = $('metrics'); dl.textContent = ''
-  const label = { backend: 'Grafik-Backend', gpu: 'GPU', fps: 'fps', p95: 'p95 Frame (ms)', ladezeit: 'Ladezeit bis Bild', engine: 'Engine geladen', cache: 'Engine aus Cache', zustand: 'Zustand', touch: 'Touch', audio: 'Klang' }
+  const label = { backend: 'Grafik-Backend', gpu: 'GPU', gpuArt: 'GPU-Art', stufe: 'Grafikstufe', effekte: 'Effekte', fps: 'fps', p95: 'p95 Frame (ms)', ladezeit: 'Ladezeit bis Bild', engine: 'Engine geladen', cache: 'Engine aus Cache', zustand: 'Zustand', touch: 'Touch', audio: 'Klang' }
   for (const [k, v] of Object.entries(metrics)) { const dt = document.createElement('dt'); dt.textContent = label[k]; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd) }
 }
 const seg = {}
@@ -110,7 +117,8 @@ function setupUI(spec) {
   segInto('styles', Object.entries(STYLES).map(([k, v]) => [k, v.name]), spec.style, k => { api?.setStyle(k); $('styleHint').textContent = STYLES[k].hint })
   $('styleHint').textContent = STYLES[spec.style].hint
   segInto('cams', spec.camera.map(c => [c, CAM_NAMES[c] || c]), spec.camera[0], k => api?.setCamera(k))
-  segInto('quality', Object.entries(Q_NAMES), spec.quality, k => api?.setQuality(k))
+  segInto('quality', Object.entries(TIER_NAMES), spec.quality, k => { setTier(k); store.set('spielwerk-grafik', k) })
+  $('photoBtn').onclick = () => photo?.enter()
   const vctl = {}
   const setView = (k, v) => { view[k] = v; vctl[k].set(v); store.set('spielwerk-ansicht', view); applyView(k) }
   for (const r of VIEW_ROWS) { vctl[r.key] = control(r, view[r.key], v => setView(r.key, v)); $('view').append(vctl[r.key].el) }
@@ -123,6 +131,7 @@ function setupUI(spec) {
   for (const k of ['', ...kinds]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip'; b.dataset.k = k; b.textContent = k || 'Alle'; b.setAttribute('aria-pressed', k === catKind); $('catKinds').append(b) }
   $('catKinds').onclick = e => { const b = e.target.closest('button'); if (!b) return; catKind = b.dataset.k; for (const x of $('catKinds').children) x.setAttribute('aria-pressed', x === b); renderCatalog() }
   renderCatalog(); $('catSearch').addEventListener('input', renderCatalog)
+  mountLibrary({ slug, game, live: liveAssets })
   mountAssets({ slug, game, live: liveAssets })
   renderMetrics()
   const narrow = matchMedia('(max-width:900px)')
@@ -134,8 +143,8 @@ function setupUI(spec) {
     try { await navigator.clipboard.writeText(txt); $('copyMsg').textContent = 'Kopiert – einfach in den Chat einfügen.' }
     catch { $('copyMsg').textContent = 'Kopieren blockiert. Bitte die Werte oben abtippen oder einen Screenshot schicken.' }
   }
-  $('forceWebgl').onclick = () => { location.hash = location.hash === '#webgl' ? '' : '#webgl'; location.reload() }
-  $('forceWebgl').textContent = location.hash === '#webgl' ? 'WebGPU erlauben' : 'WebGL erzwingen'
+  $('forceWebgl').onclick = () => { location.hash = webglForced ? '' : '#webgl'; location.reload() }
+  $('forceWebgl').textContent = webglForced ? 'WebGPU erlauben' : 'WebGL erzwingen'
   // Transport
   // Vollbild: Standard-API, sonst WebKit-Variante (älteres Safari); iPhone kann das nicht – dann Knopf ausblenden.
   const stage = $('stage'), fsEl = () => document.fullscreenElement || document.webkitFullscreenElement
@@ -159,6 +168,13 @@ function syncPause() {
 function syncChips() {
   if (!api) return
   seg.styles?.set(api.style); seg.cams?.set(api.camera); seg.quality?.set(api.quality)
+  $('qualityHint').textContent = TIER_HINT[api.quality] || ''
+}
+// Stufe wechseln: Spiel (Schatten, Details), Nachbearbeitung und Pixeldichte ziehen nach
+function setTier(k) {
+  if (!TIERS.includes(k)) return
+  tier = k; api?.setQuality(k); applyView('res'); syncChips()
+  metrics.stufe = TIER_NAMES[k]
 }
 
 // ---------- HUD ----------
@@ -186,14 +202,21 @@ const hud = {
 async function boot() {
   setupUI(game)
   $('loadTxt').textContent = 'Lade Engine …'
-  const [{ createRenderer, createStats }, THREE, { initPhysics }, runGame, { createInput }, { createAudio }] = await Promise.all([
-    import('../kit/render.js'), import('three/webgpu'), import('../kit/physics.js'), game.runtime === 'moto' ? import('../kit/moto.js').then(m => m.runMoto) : import('../kit/runtime.js').then(m => m.runGame), import('../kit/input.js'), import('../kit/audio.js'),
+  const [{ createRenderer, createStats }, THREE, { initPhysics }, runGame, { createInput }, { createAudio }, { createPost }, { createPhoto }] = await Promise.all([
+    import('../kit/render.js'), import('three/webgpu'), import('../kit/physics.js'), game.runtime === 'moto' ? import('../kit/moto.js').then(m => m.runMoto) : import('../kit/runtime.js').then(m => m.runGame), import('../kit/input.js'), import('../kit/audio.js'), import('../kit/post.js'), import('./photo.js'),
   ])
   $('loadTxt').textContent = 'Starte Physik …'
   const R = await initPhysics()
   const canvas = $('c')
-  const { renderer, backend, adapter } = await createRenderer(canvas, location.hash === '#webgl' ? 'webgl' : 'auto')
-  metrics.backend = backend; metrics.gpu = adapter
+  const { renderer, backend, adapter } = await createRenderer(canvas, webglForced ? 'webgl' : 'auto')
+  metrics.backend = backend === 'webgpu' ? 'WebGPU' : 'WebGL2'; metrics.gpu = adapter
+  // Grafikkarte einordnen, Stufe wählen, Hinweis zeigen, wenn die starke GPU nicht genutzt wird
+  const gpu = { backend, name: adapter, kind: classifyGpu(adapter, backend) }
+  metrics.gpuArt = KIND_NAMES[gpu.kind] || gpu.kind
+  const autoT = autoTier(gpu.kind, adapter)
+  { const saved = store.get('spielwerk-grafik', ''); tier = tier || (TIERS.includes(saved) ? saved : autoT) }
+  metrics.stufe = TIER_NAMES[tier] + (hashTier ? ' (fest)' : store.get('spielwerk-grafik', '') ? ' (deine Wahl)' : ' (automatisch)')
+  gpu.banner = mountGpuBanner($('gpuBanner'), gpu)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 600)
   const stats = createStats()
@@ -202,18 +225,27 @@ async function boot() {
   const resize = () => { const r = $('stage').getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix() }
   new ResizeObserver(resize).observe($('stage')); resize()
   applyView = k => {
-    if (!k || k === 'res') { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * view.res / 100); resize() }
+    if (!k || k === 'res') { renderer.setPixelRatio(tierPixelRatio(api?.quality || tier, devicePixelRatio) * view.res / 100); resize() }
     if (!k || k === 'vol') audio.setVolume(view.vol / 100)
     if (!k || k === 'fps') $('fpsOv').hidden = !view.fps
   }
   applyView()
-  // Bild malen: Sichtfeld-Zusatz nur für dieses Bild aufschlagen (Spiele setzen fov selbst)
-  const draw = () => {
-    const off = view.fov
+  // Bild malen: Sichtfeld-Zusatz nur für dieses Bild aufschlagen (Spiele setzen fov selbst).
+  // Nachbearbeitung (post.js) je Stil + Stufe; Bewegungsunschärfe wächst mit dem Kamera-Tempo.
+  post = createPost(renderer, scene, camera)
+  const lastCam = new THREE.Vector3(); let motion = 0, shownFx = ''
+  const draw = (dt = 1 / 60) => {
+    const off = photo?.on ? 0 : view.fov
     if (off) { camera.fov = Math.max(10, Math.min(150, camera.fov + off)); camera.updateProjectionMatrix() }
-    renderer.render(scene, camera)
+    const v = camera.position.distanceTo(lastCam) / Math.max(dt, 1e-3); lastCam.copy(camera.position)
+    // Sprünge (Neustart, Test-Schritte, Kamerawechsel) sind kein Tempo → keine Unschärfe
+    const want = photo?.on || window.__hub.manual || v > 120 ? 0 : Math.min(1, Math.max(0, (v - 15) / 40)) * 0.45 * Math.min(1, 1 / 60 / Math.max(dt, 1e-3))
+    motion = want === 0 ? 0 : motion + (want - motion) * 0.1
+    post.render(api?.style || 'toon', api?.quality || tier, motion)
     if (off) { camera.fov -= off; camera.updateProjectionMatrix() }
+    const fx = post.info.effects.join(' · '); if (fx !== shownFx) { shownFx = fx; metrics.effekte = fx || 'keine' }
   }
+  photo = createPhoto({ stage: $('stage'), canvas, camera, post, renderer, resize, draw: () => draw(), getApi: () => api, hud, onChange: on => { if (!on) input.read() } })
 
   bootWithHot({
     schema: 1,
@@ -238,7 +270,7 @@ async function boot() {
     api?.dispose(); api = null // Hauptschleife wartet, bis das neue Spiel fertig ist
     $('overOv').classList.add('hidden')
     const { trackSurface, ...lw } = liveWorld
-    liveSpec = { ...game, slug, camera: [...game.camera], world: { ...game.world, ...lw }, ...(trackSurface ? { track: { ...game.track, surface: trackSurface } } : {}) }
+    liveSpec = { ...game, slug, quality: tier, camera: [...game.camera], world: { ...game.world, ...lw }, ...(trackSurface ? { track: { ...game.track, surface: trackSurface } } : {}) }
     tuneUI?.started() // Neustart-Hinweis zurücksetzen: das neue Spiel nutzt die aktuellen Werte
     const next = runGame({ R, scene, camera, renderer, spec: liveSpec, audio, hud })
     await next.init(restore)
@@ -262,7 +294,8 @@ async function boot() {
   function frame(now) {
     const realDt = Math.min(0.1, (now - last) / 1000); last = now
     const t = performance.now()
-    if (api) {
+    if (api && photo.on) { photo.update(realDt); draw(realDt) }
+    else if (api) {
       const i = input.read()
       if (i.pause && running) { api.g.paused = !api.g.paused; hud.toast(api.g.paused ? 'Pause' : 'Weiter', 700) }
       syncPause()
@@ -273,14 +306,22 @@ async function boot() {
         while (acc >= DT) { api.step(DT); acc -= DT }
       }
       api.render(realDt)
-      draw()
+      draw(realDt)
     }
     stats.frame(performance.now() - t + 0)
     metricT += realDt
     fpsT += realDt
     if (view.fps && fpsT > 0.5) { fpsT = 0; const s = createSnap(); $('fpsOv').textContent = `${s.fps} fps · p95 ${s.p95} ms${view.speed !== 1 ? ` · ${String(view.speed).replace('.', ',')}×` : ''}` }
-    if (metricT > 1) { metricT = 0; const s = createSnap(); metrics.fps = s.fps; metrics.p95 = s.p95; if (!$('pv-system').hidden) renderMetrics() }
+    if (metricT > 1) { metricT = 0; const s = createSnap(); metrics.fps = s.fps; metrics.p95 = s.p95; adapt(s.fps); if (!$('pv-system').hidden) renderMetrics() }
     if (!window.__hub.manual) requestAnimationFrame(frame)
+  }
+  // Sicherheitsnetz: auf Hoch/Ultra 5 s lang unter 40 fps → einmal eine Stufe runter (nicht bei fester oder eigener Wahl)
+  let slow = 0
+  function adapt(fps) {
+    if (tierDowngraded || hashTier || window.__hub.manual || photo.on || !running || document.hidden || !api || api.g.paused) { slow = 0; return }
+    if (!['high', 'ultra'].includes(api.quality) || store.get('spielwerk-grafik', '')) return
+    slow = fps < 40 ? slow + 1 : 0
+    if (slow >= 5) { tierDowngraded = true; const k = api.quality === 'ultra' ? 'high' : 'medium'; setTier(k); metrics.stufe = TIER_NAMES[k] + ' (automatisch gesenkt)'; hud.toast(`Grafik auf ${TIER_NAMES[k]} – für flüssiges Spiel`, 2200) }
   }
   // fps aus echten Frame-Abständen
   const gaps = []; let lastF = performance.now()
@@ -291,8 +332,9 @@ async function boot() {
 
   // Testschnittstelle für den Selbsttest (Headless)
   Object.assign(window.__hub, {
-    backend, adapter,
-    stepFrames(n, inp = {}) { running = true; $('startOv').classList.add('hidden'); for (let k = 0; k < n; k++) { api.setInput({ throttle: 0, steer: 0, ...inp }); api.step(DT) } api.render(DT); draw() },
+    backend, adapter, gpu,
+    post: () => ({ ...post.info }), photo, setTier: k => setTier(k), tier: () => api?.quality,
+    stepFrames(n, inp = {}) { lastCam.set(1e9, 0, 0); running = true; $('startOv').classList.add('hidden'); for (let k = 0; k < n; k++) { api.setInput({ throttle: 0, steer: 0, ...inp }); api.step(DT) } api.render(DT); draw() },
     state: () => api?.state(),
     spec: () => liveSpec,
     game: () => api,

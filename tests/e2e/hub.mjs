@@ -47,8 +47,10 @@ const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fa
   await pg.close()
 }
 async function run(name, opts, hash, fn, spiel = 'schrott-derby', allowErr = null) {
+  if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return // z. B. ONLY=Kino node tests/e2e/hub.mjs
   const ctx = await browser.newContext(opts); const page = await ctx.newPage()
-  await page.addInitScript(k => { try { localStorage.setItem('spielwerk-spiel', k) } catch { } }, spiel)
+  // GPU-Hinweis (SwiftShader = Software) nur im eigenen Test zeigen, sonst verdeckt er die Fotos
+  await page.addInitScript(([k, gb]) => { try { localStorage.setItem('spielwerk-spiel', k); if (!gb) localStorage.setItem('spielwerk-gpu-hinweis', '"aus"') } catch { } }, [spiel, /GPU-Hinweis/.test(name)])
   const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
   await page.route('https://fonts.googleapis.com/**', r => r.abort())
   await page.goto(url + hash)
@@ -62,6 +64,10 @@ async function run(name, opts, hash, fn, spiel = 'schrott-derby', allowErr = nul
 }
 await run('Desktop WebGL', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
   const b = await page.evaluate(() => window.__hub.backend); check(b === 'webgl2', `Backend ist webgl2 (${b})`)
+  const gr = await page.evaluate(() => window.__hub.game().world().ground); check(/library\/stadt\/asphalt_alt\/$/.test(gr || ''), `Derby: Arena-Boden aus der Bibliothek (${gr})`)
+  await page.evaluate(() => window.__hub.live.apply('ground', 'lib:beton_roh'))
+  const gr2 = await page.evaluate(() => window.__hub.game().world().ground); check(/beton_roh/.test(gr2 || ''), `Derby: lib:beton_roh live angewendet (${gr2})`)
+  await page.evaluate(() => window.__hub.live.revert('ground', 'ground'))
   const p0 = await page.evaluate(() => window.__hub.state().player.p)
   await page.evaluate(() => window.__hub.stepFrames(180, { throttle: 1 }))
   const p1 = await page.evaluate(() => window.__hub.state().player.p)
@@ -110,6 +116,17 @@ await run('Dreckflug MX', { viewport: { width: 1280, height: 720 } }, '#webgl', 
   // Modelle: Ohne lokalen Dienst keine Suche; loadModel lädt GLB aus dem Spiel-Ordner und skaliert es
   await page.click('#tab-assets')
   check(await page.isVisible('#findOff') && await page.isHidden('#findForm'), 'Vorschau ohne Dienst: „Nur im lokalen Spielwerk verfügbar“')
+  // Bibliothek (eingebaut, geht ohne Dienst): Raster, lib:-Kürzel aus dem Spec, Klick → live als Streckenbelag
+  check(await page.locator('#libGrid .lcard img').count() >= 10, `Bibliothek: Raster mit Vorschaubildern (${await page.locator('#libGrid .lcard').count()})`)
+  const w0 = await page.evaluate(() => window.__hub.game().world())
+  check(/library\/gelaende\/gras_wild\/$/.test(w0.ground) && /schlamm_reifenspuren/.test(w0.track) && w0.ribbon, `lib:-Kürzel im Spec aufgelöst (${w0.ground} · ${w0.track})`)
+  await page.click('#libGrid .lcard[data-id="schlamm_nass"]'); await page.click('#libPanel button:has-text("Als Streckenbelag")')
+  await page.waitForFunction(() => /schlamm_nass/.test(window.__hub.game().world().track || ''), null, { timeout: 15000 }).catch(() => { })
+  check(/schlamm_nass/.test((await page.evaluate(() => window.__hub.game().world())).track || '') && await page.isVisible('#libPanel button:has-text("Behalten")'), 'Bibliothek: „Als Streckenbelag“ wirkt live, „Behalten“ erscheint')
+  await page.click('#libPanel button:has-text("Zurücknehmen")'); await page.waitForTimeout(300)
+  check(/schlamm_reifenspuren/.test((await page.evaluate(() => window.__hub.game().world())).track || ''), 'Bibliothek: Zurücknehmen stellt Spec-Belag wieder her')
+  const badLib = await page.evaluate(() => window.__hub.live.apply('ground', 'lib:gibtsnicht').then(() => 'ok', e => e.message))
+  check(/Unbekanntes Material/.test(badLib), `Unbekanntes lib:-Material meldet Fehler (${badLib})`)
   const dims = await page.evaluate(() => window.__hub.loadModel('assets/__test__/model.glb', { size: 2.1 }).then(g => g.userData.model.dims))
   check(Math.abs(Math.max(...dims) - 2.1) < 0.01 && Math.abs(dims[1] - 0.84) < 0.01, `loadModel skaliert auf 2,1 m (${dims.map(d => d.toFixed(2))})`)
   const bad = await page.evaluate(() => window.__hub.loadModel('https://evil.example/x.glb').then(() => 'geladen', e => e.message))
@@ -176,7 +193,7 @@ await run('Derby auf Modell-Welt', { viewport: { width: 1280, height: 720 }, dev
   await page.evaluate(() => window.__hub.restart())
   check(await page.evaluate(() => { const w = window.__hub.game().world(); return !!w.ground && w.sky }), 'Live-Boden/Himmel überstehen Neustart')
   await page.evaluate(() => window.__hub.live.revert('ground')); await page.evaluate(() => window.__hub.live.revert('sky'))
-  check(await page.evaluate(() => { const w = window.__hub.game().world(); return !w.ground && !w.sky }), 'Zurücknehmen: wieder Standard-Boden und -Himmel')
+  check(await page.evaluate(() => { const w = window.__hub.game().world(); return /library\/stadt\/asphalt_alt\/$/.test(w.ground || '') && !w.sky }), 'Zurücknehmen: wieder Spec-Boden (Bibliothek) und Standard-Himmel')
   await page.evaluate(() => window.__hub.stepFrames(5))
 })
 await run('Welt-Datei fehlt', { viewport: { width: 800, height: 450 } }, '#webgl', async page => {
@@ -209,6 +226,78 @@ await run('Motocross Boden + Himmel + Deko', { viewport: { width: 1280, height: 
   for (const st of ['toon', 'lowpoly']) { await page.evaluate(s => window.__hub.game().setStyle(s), st); await page.evaluate(() => window.__hub.stepFrames(2)); await page.screenshot({ path: `dist/shot-world-moto-${st}.png` }) }
   await page.evaluate(() => { const g = window.__hub.gameDef(); delete g.world; delete g.track.surface })
 }, 'dreckflug-mx')
+// ---------- Kino-Grafik: GPU-Erkennung, Hinweis, Stufen, Nachbearbeitung, Fotomodus ----------
+await run('GPU-Hinweis', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
+  const g = await page.evaluate(() => ({ kind: window.__hub.gpu.kind, tier: window.__hub.tier(), fx: window.__hub.post(), m: window.__hub.metrics() }))
+  check(g.kind === 'software' && g.tier === 'low' && g.fx.effects.join() === 'MSAA', `SwiftShader erkannt → automatisch Niedrig (${g.kind}, ${g.tier}, ${g.m.gpuArt}, ${g.m.stufe})`)
+  check(await page.isVisible('#gpuBanner') && /Grafikkarte ist aus/.test(await page.textContent('#gpuBanner')), 'GPU-Hinweis sichtbar bei Software-Grafik')
+  await page.click('#gpuBanner .gb-btn'); const steps = await page.$$eval('#gpuBanner li', l => l.map(x => x.textContent))
+  check(steps.length >= 2 && steps.some(t => /chrome:\/\/|Spielwerk-Symbol/.test(t)), `„So geht’s“ zeigt Schritte (${steps.length})`)
+  await page.click('#gpuBannerOff')
+  check(!(await page.isVisible('#gpuBanner')), 'Hinweis weg nach „Nicht mehr zeigen“')
+  await page.reload(); await page.waitForFunction(() => window.__hub?.ready, null, { timeout: 60000 })
+  check(!(await page.isVisible('#gpuBanner')), 'Hinweis bleibt nach Neuladen weg')
+  await page.click('#tab-system'); const sys = await page.textContent('#metrics')
+  check(/GPU-Art/.test(sys) && /Grafikstufe/.test(sys) && /SwiftShader/.test(sys), 'System zeigt GPU, Art und Stufe')
+  // Joni wählt eine Stufe → bleibt gespeichert und schlägt die Automatik
+  await page.click('#tab-ansicht'); await page.click('#quality [role=radio]:has-text("Hoch")')
+  await page.reload(); await page.waitForFunction(() => window.__hub?.ready, null, { timeout: 60000 })
+  check(await page.evaluate(() => window.__hub.tier()) === 'high', 'Eigene Grafikstufe bleibt nach Neuladen')
+})
+for (const [spiel, short] of [['schrott-derby', 'derby'], ['dreckflug-mx', 'moto']]) {
+  await run(`Kino-Grafik ${short}`, { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 }, '#webgl&q=ultra', async page => {
+    await page.evaluate(() => window.__hub.game().setStyle('realistic'))
+    if (short === 'moto') await page.evaluate(() => window.__hub.game().setCamera('chase'))
+    await page.waitForTimeout(1500) // Bibliothek + Himmel laden
+    await page.evaluate(() => window.__hub.stepFrames(140, { throttle: 1 })); await page.waitForTimeout(600)
+    // Ab hier nur noch auf Anfrage malen: Ultra bei doppelter Pixeldichte ist für SwiftShader sehr langsam
+    await page.evaluate(() => { window.__hub.manual = true }); await page.waitForTimeout(300); await page.evaluate(() => window.__hub.stepFrames(1))
+    const fx = await page.evaluate(() => window.__hub.post())
+    check(fx.tier === 'ultra' && ['AO', 'Glühen', 'Farblook', 'SMAA', 'Bewegungsunschärfe'].every(e => fx.effects.includes(e)) && !fx.error, `${short}: Ultra-Kette läuft (${fx.effects.join(' · ')})`)
+    check(await page.evaluate(() => window.__hub.game().world().sky), `${short}: eingebauter HDRI-Himmel (lib:) geladen`)
+    await page.screenshot({ path: `dist/shot-cine-${short}.png` })
+    if (short === 'moto') {
+      // Staub hinter dem Motorrad darf auf Ultra (AO) keine dunklen Kästen machen: Strecke hinterm Bike gleich hell wie auf Mittel
+      const lum = async () => page.evaluate(async b64 => {
+        const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob())
+        const c = new OffscreenCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0)
+        const d = x.getImageData(0, 0, img.width, img.height).data; let s = 0
+        for (let i = 0; i < d.length; i += 4) s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
+        return s / (d.length / 4)
+      }, (await page.screenshot({ clip: { x: 690, y: 430, width: 190, height: 280 } })).toString('base64'))
+      const lu = await lum()
+      await page.evaluate(() => window.__hub.setTier('medium')); await page.evaluate(() => window.__hub.stepFrames(1))
+      const lm = await lum()
+      check(lu > lm * 0.8, `moto: Staub auf Ultra ohne dunkle Kästen (Helligkeit hinterm Bike ${lu.toFixed(0)} vs. Mittel ${lm.toFixed(0)})`)
+    }
+    if (short === 'derby') {
+      for (const t of ['high', 'medium']) { await page.evaluate(t => window.__hub.setTier(t), t); await page.evaluate(() => window.__hub.stepFrames(2)) }
+      const fm = await page.evaluate(() => window.__hub.post())
+      check(fm.tier === 'medium' && fm.effects.includes('FXAA') && !fm.effects.includes('AO'), `Stufenwechsel Hoch → Mittel (${fm.effects.join(' · ')})`)
+      await page.evaluate(() => { window.__hub.game().setStyle('toon'); window.__hub.setTier('high') }); await page.evaluate(() => window.__hub.stepFrames(2))
+      await page.screenshot({ path: 'dist/shot-cine-derby-toon.png' })
+    }
+  }, spiel)
+}
+// Fotomodus klein und auf Mittel (SwiftShader rechnet Tiefenunschärfe + SMAA sehr langsam)
+await run('Fotomodus', { viewport: { width: 960, height: 540 } }, '#webgl&q=medium', async page => {
+  await page.evaluate(() => window.__hub.game().setStyle('realistic')); await page.evaluate(() => window.__hub.stepFrames(30, { throttle: 1 }))
+  // Fotomodus: F an, Kamera frei, Foto in doppelter Auflösung, Esc raus
+  const cw = await page.evaluate(() => document.getElementById('c').width)
+  await page.click('#c', { position: { x: 400, y: 300 } }).catch(() => { }); await page.keyboard.press('KeyF')
+  const on = await page.evaluate(() => ({ on: window.__hub.photo.on, ui: !document.getElementById('photoUi').hidden, paused: window.__hub.game().g.paused, hud: getComputedStyle(document.getElementById('hud')).display }))
+  check(on.on && on.ui && on.paused && on.hud === 'none', `Fotomodus an: Pause, Regler, HUD weg (${JSON.stringify(on)})`)
+  await page.mouse.move(700, 400); await page.mouse.down(); await page.mouse.move(820, 360, { steps: 5 }); await page.mouse.up()
+  await page.waitForTimeout(400)
+  const pf = await page.evaluate(() => window.__hub.post())
+  check(pf.effects.includes('Tiefenunschärfe'), `Fotomodus: Tiefenunschärfe aktiv (${pf.effects.join(' · ')})`)
+  await page.screenshot({ path: 'dist/shot-cine-foto.png' })
+  const snap = await page.evaluate(async () => { const r = await window.__hub.photo.snapshot(); return { w: r.w, size: r.blob?.size || 0 } })
+  check(snap.size > 50000 && snap.w >= cw * 1.9, `Foto in doppelter Auflösung (${snap.w} px statt ${cw}, ${(snap.size / 1024).toFixed(0)} KB)`)
+  await page.keyboard.press('Escape')
+  const off = await page.evaluate(() => ({ on: window.__hub.photo.on, ui: !document.getElementById('photoUi').hidden, paused: window.__hub.game().g.paused, fx: window.__hub.post().effects }))
+  check(!off.on && !off.ui && !off.paused && !off.fx.includes('Tiefenunschärfe'), `Esc beendet Fotomodus, Spiel läuft weiter (${JSON.stringify(off)})`)
+})
 await browser.close(); srv.close(); rmSync('dist/hub/games/dreckflug-mx/assets/__test__', { recursive: true, force: true })
 for (const d of TEST_DIRS) rmSync(d, { recursive: true, force: true })
 console.log(fail ? `\n${fail} FEHLER` : '\nALLES GRÜN'); process.exit(fail ? 1 : 0)

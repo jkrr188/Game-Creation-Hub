@@ -60,10 +60,13 @@ function repeated(t, r) {
   let m = repCache.get(t)
   if (!m) repCache.set(t, (m = new Map()))
   let c = m.get(r)
-  if (!c) { c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(r, r); c.needsUpdate = true; m.set(r, c) }
+  if (!c) { c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(r, r); if (t.image) c.needsUpdate = true; m.set(r, c) }
   return c
 }
+// Bild kam nach dem Kopieren an (Bibliothek lädt im Hintergrund): Kopien neu hochladen
+export function refreshRepeats(t) { for (const c of repCache.get(t)?.values() || []) c.needsUpdate = true }
 
+export const texFor = (set, style) => !set?.styles || set.styles.includes(style)
 export function makeMaterial(style, role, opts = {}) {
   const pal = PALETTES[style] || PALETTES.toon
   const color = opts.color ?? pal[role] ?? 0xff00ff
@@ -75,10 +78,12 @@ export function makeMaterial(style, role, opts = {}) {
   } else {
     m = new THREE.MeshPhysicalMaterial({ color, roughness: ROUGH[role] ?? 0.7, metalness: METAL[role] ?? 0, clearcoat: ['player', 'enemy', 'boss'].includes(role) ? 0.8 : 0, clearcoatRoughness: 0.15 })
   }
-  if (opts.texSet) {
+  // Bildsatz nur in den Stilen, für die er gedacht ist (texSet.styles, z. B. ['realistic']), sonst Stil-Standard
+  const T = opts.texSet && texFor(opts.texSet, style) ? opts.texSet : null
+  if (T) {
     // Heruntergeladener Boden (world.ground): Realistisch mit Normal-, Rauheits- und AO-Bild,
     // Toon/Low-Poly nur das Farbbild, leicht in der Stil-Farbe getönt (damit es zum Look passt).
-    const T = opts.texSet, r = opts.texRepeat ?? 1
+    const r = opts.texRepeat ?? 1
     const rep = t => repeated(t, r)
     m.map = rep(T.map)
     m.color = new THREE.Color(0xffffff)
@@ -86,13 +91,15 @@ export function makeMaterial(style, role, opts = {}) {
       if (T.normalMap) m.normalMap = rep(T.normalMap)
       if (T.roughnessMap) { m.roughnessMap = rep(T.roughnessMap); m.roughness = 1 }
       if (T.aoMap) m.aoMap = rep(T.aoMap)
+      if (T.metal != null) { m.metalness = T.metal; if (T.metal > 0.5) m.envMapIntensity = 1.2 }
     } else if (!opts.vertexColors) m.color.lerp(new THREE.Color(pal[role] ?? 0xffffff), style === 'toon' ? 0.25 : 0.15)
+    if (T.tint != null) m.color.multiply(new THREE.Color(T.tint))
   } else if (role === 'ground') {
     m.map = repeated(noiseTex(style, pal.ground, pal.groundLine), opts.repeat ?? 30)
     m.color = new THREE.Color(0xffffff)
   }
   if (opts.vertexColors) m.vertexColors = true
-  if (opts.map && !opts.texSet) m.map = opts.map
+  if (opts.map && !T) m.map = opts.map
   if (opts.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4 }
   if (opts.metalness != null && 'metalness' in m) m.metalness = opts.metalness
   if (role === 'glass' && style !== 'toon') { m.transparent = true; m.opacity = 0.75 }
@@ -131,19 +138,25 @@ function skyTexture(style) {
 }
 
 // Licht und Umgebung. quality: low | medium | high
+// Zuletzt gesetzter Art-Style (für mat()/applyMat() ohne style)
+let activeStyle = 'realistic'
+export const currentStyle = () => activeStyle
 export function applyStyle(ctx, style, quality = 'high') {
   const { scene, renderer, lights } = ctx
   const pal = PALETTES[style]
-  for (const l of lights) scene.remove(l)
+  activeStyle = style
+  // Alte Lichter samt Schattenkarte (Ultra: 4096²) sofort freigeben, nicht erst beim GC
+  for (const l of lights) { scene.remove(l); l.dispose?.() } // DirectionalLight.dispose() gibt auch shadow.map frei
   lights.length = 0
   const shadows = quality !== 'low'
   renderer.shadowMap.enabled = shadows
-  renderer.shadowMap.type = style === 'toon' ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = style === 'toon' ? THREE.BasicShadowMap : THREE.PCFShadowMap
   const sun = new THREE.DirectionalLight(0xffffff, 1)
   sun.position.set(30, 50, 20)
   sun.castShadow = shadows
-  const size = quality === 'high' ? 2048 : 1024
+  const size = { ultra: 4096, high: 2048 }[quality] || 1024
   sun.shadow.mapSize.set(size, size)
+  sun.shadow.radius = quality === 'ultra' ? 3 : 2
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 })
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03
   sun.target.position.set(0, 0, 0)
@@ -158,13 +171,13 @@ export function applyStyle(ctx, style, quality = 'high') {
     scene.fog = new THREE.Fog(pal.fog, 60, 180)
   } else {
     sun.intensity = 3.2; sun.color.set(0xffe8c8); hemi.intensity = 0.35; hemi.color.set(0xbcd4ee); hemi.groundColor.set(0x3a352f)
-    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0
+    renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25
     scene.environment = skyTexture('realistic'); scene.environmentIntensity = 0.9
-    scene.fog = new THREE.FogExp2(pal.fog, 0.006)
+    scene.fog = new THREE.FogExp2(pal.fog, 0.0035)
   }
   // Heruntergeladener Himmel (world.sky, HDRI): Hintergrund in jedem Stil; Licht/Spiegelungen nur in
   // Realistisch (voll) und Low-Poly (gedämpft) – Toon-Materialien nutzen keine Umgebung.
-  const sky = ctx.sky
+  const sky = ctx.sky && (!ctx.sky.styles || ctx.sky.styles.includes(style)) ? ctx.sky : null // styles: nur in diesen Art-Styles
   if (sky?.tex) {
     const k = sky.intensity ?? 1
     if (style !== 'toon') { scene.environment = sky.tex; scene.environmentIntensity = k * (style === 'realistic' ? 1 : 0.5) }
@@ -172,9 +185,21 @@ export function applyStyle(ctx, style, quality = 'high') {
     scene.background = sky.background === false ? skyTexture(style) : sky.tex
     scene.backgroundIntensity = sky.background === false ? 1 : k * (style === 'toon' ? 0.8 : 1)
     // Nebel in der Himmelsfarbe am Horizont wäre schöner; hier einfach etwas weiter weg, damit das HDRI wirkt
+    const hz = sky.tex.userData?.horizon
+    if (hz && scene.fog && style !== 'toon') { const c = hz.clone().multiplyScalar(k); const m = Math.max(c.r, c.g, c.b); if (m > 0.85) c.multiplyScalar(0.85 / m); scene.fog.color.copy(c) }
     if (scene.fog?.isFogExp2) scene.fog.density *= 0.6; else if (scene.fog) { scene.fog.near *= 1.5; scene.fog.far *= 1.5 }
-  } else { scene.background = skyTexture(style); scene.backgroundIntensity = 1 }
+    // rotateY (Grad): Himmel drehen, damit das Sonnenleuchten im HDRI zur Sonne (world.light.azimuth) passt
+    const ry = (sky.rotateY || 0) * Math.PI / 180
+    scene.backgroundRotation?.set(0, ry, 0); scene.environmentRotation?.set(0, ry, 0)
+  } else { scene.background = skyTexture(style); scene.backgroundIntensity = 1; scene.backgroundRotation?.set(0, 0, 0); scene.environmentRotation?.set(0, 0, 0) }
   scene.backgroundBlurriness = 0
+  // Sonnenstand in Realistisch (world.light: { elevation: 30, azimuth: 40, color, intensity }) – flach = lange Schatten, warmes Licht
+  const L = (style === 'realistic' && ctx.light) || {} // Toon/Low-Poly: fester, hoher Sonnenstand (kurze, saubere Schatten)
+  const el = (L.elevation ?? 52) * Math.PI / 180, az = (L.azimuth ?? 56) * Math.PI / 180
+  ctx.sunOff = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).multiplyScalar(62)
+  sun.position.copy(ctx.sunOff)
+  if (style === 'realistic') { if (L.color) sun.color.set(L.color); if (L.intensity) sun.intensity = L.intensity; if (L.sky) hemi.color.set(L.sky); if (L.exposure) renderer.toneMappingExposure = L.exposure
+    if (L.fog != null && scene.fog) { if (scene.fog.isFogExp2) scene.fog.density *= L.fog; else { scene.fog.near /= Math.max(0.05, L.fog); scene.fog.far /= Math.max(0.05, L.fog) } } } // fog: Faktor Nebeldichte (0.5 = halb so dicht)
   lights.push(sun, sun.target, hemi)
   for (const l of lights) scene.add(l)
   ctx.sun = sun
