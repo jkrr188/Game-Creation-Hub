@@ -9,6 +9,15 @@ process.stdin.on('end', async () => {
   const out = o => process.stdout.write(JSON.stringify(o) + '\n')
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const se = event => out({ type: 'stream_event', event, session_id: 'sess-1' })
+  // Modell-Suche: KI-Helfer (Haiku, ohne Werkzeuge) soll JSON mit Suchwörtern liefern
+  if (args.includes('--tools') && arg('--tools') === '' && arg('--output-format') === 'json') {
+    const ok = arg('--model') === 'haiku' && args.includes('--no-session-persistence') && !args.includes('--allowedTools')
+    const game = (input.match(/^Game: (.*?) –/m) || [])[1] || '?'
+    if (input.includes('KAPUTT') || !ok) { process.stdout.write('das ist kein JSON'); return }
+    const result = '```json\n' + JSON.stringify({ queries: ['dirt bike', 'Motocross Helmet!', 'dirt bike', 'enduro'], note: `Sucht Geländemotorräder und Helme für ${game}.` }) + '\n```'
+    process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result }))
+    return
+  }
   if (input.includes('FEHLER')) { process.stderr.write('Please run /login'); process.exit(1) }
   out({ type: 'system', subtype: 'init', session_id: 'sess-1' })
   out({ type: 'system', subtype: 'status', status: 'requesting', session_id: 'sess-1' })

@@ -4,6 +4,7 @@ import { STYLES } from '../kit/styles.js'
 import { CATALOG } from '../kit/models.js'
 import { isCoarsePointer } from '../kit/input.js'
 import { loadTune, mountTune, control, segmented, store } from './tune.js'
+import { mountAssets } from './assets.js'
 import derby from '../../games/schrott-derby/game.js'
 import moto from '../../games/dreckflug-mx/game.js'
 
@@ -99,6 +100,7 @@ function setupUI(spec) {
   for (const k of ['', ...kinds]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip'; b.dataset.k = k; b.textContent = k || 'Alle'; b.setAttribute('aria-pressed', k === catKind); $('catKinds').append(b) }
   $('catKinds').onclick = e => { const b = e.target.closest('button'); if (!b) return; catKind = b.dataset.k; for (const x of $('catKinds').children) x.setAttribute('aria-pressed', x === b); renderCatalog() }
   renderCatalog(); $('catSearch').addEventListener('input', renderCatalog)
+  mountAssets({ slug, game })
   renderMetrics()
   const narrow = matchMedia('(max-width:900px)')
   const syncSide = () => { $('side').inert = narrow.matches && !$('side').classList.contains('open') }
@@ -212,7 +214,7 @@ async function boot() {
   async function startGameWithHooks(restore) {
     api?.dispose(); api = null // Hauptschleife wartet, bis das neue Spiel fertig ist
     $('overOv').classList.add('hidden')
-    liveSpec = { ...game, camera: [...game.camera], world: { ...game.world } }
+    liveSpec = { ...game, slug, camera: [...game.camera], world: { ...game.world } }
     tuneUI?.started() // Neustart-Hinweis zurücksetzen: das neue Spiel nutzt die aktuellen Werte
     const next = runGame({ R, scene, camera, renderer, spec: liveSpec, audio, hud })
     await next.init(restore)
@@ -271,6 +273,7 @@ async function boot() {
     spec: () => liveSpec,
     game: () => api,
     metrics: () => ({ ...metrics }),
+    loadModel: (url, o) => import('../kit/assets.js').then(m => m.loadModel(url, { spec: liveSpec, ...o })),
   })
 }
 window.__hub = { ready: false, manual: false }
