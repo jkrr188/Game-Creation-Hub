@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
-    "check": "node tests/e2e/hub.mjs && node tests/server.mjs",
+    "check": "node tests/activity.mjs && node tests/e2e/hub.mjs && node tests/server.mjs",
     "start": "node tools/hub-server.mjs"
   },
   "dependencies": {

@@ -4,7 +4,8 @@
 import { createServer } from 'node:http'
 import { spawn, execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { readFileSync, writeFileSync, existsSync, mkdirSync, watch, statSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, watch, statSync, rmSync } from 'node:fs'
+import { createTracker } from './claude-activity.mjs'
 import { join, extname, resolve, sep, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -74,64 +75,112 @@ function onChange() {
 for (const d of ['src', 'games']) { try { watch(join(ROOT, d), { recursive: true }, onChange) } catch (e) { watchOk = false; console.error('watch', d, e.message) } }
 
 // ---------- Claude ----------
+const MODELS = { '': 'Standard', sonnet: 'Sonnet', opus: 'Opus', haiku: 'Haiku' }
+let settings = { model: '', ...load('settings.json', {}) }
+if (!(settings.model in MODELS)) settings.model = ''
 function claudeArgs() {
-  const a = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'default',
+  const a = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-mode', 'default',
     '--allowedTools', ...ALLOWED_TOOLS, '--disallowedTools', ...DENIED_TOOLS, '--append-system-prompt', SYSTEM]
+  if (settings.model) a.push('--model', settings.model)
   if (sessionId) a.push('--resume', sessionId)
   return a
 }
-const short = s => String(s ?? '').replace(ROOT + sep, '').slice(0, 120)
-function toolLabel(name, inp = {}) {
-  const icon = { Edit: '✎', Write: '✎', Read: '👁', Glob: '🔎', Grep: '🔎', Bash: '⚙' }[name] || '•'
-  const what = inp.file_path || inp.command || inp.pattern || inp.path || ''
-  return `${icon} ${name} ${short(what)}`.trim()
+const LOGIN_MSG = 'Claude ist nicht angemeldet. Einmal im Terminal „claude auth login“ ausführen.'
+const isLoginErr = t => /\/login|log ?in|not authenticated|unauthori|credential/i.test(t)
+const isLimitErr = t => /usage limit|rate limit|limit reached|hit your limit/i.test(t)
+
+// Live-Anzeige höchstens 4× pro Sekunde senden.
+let actTimer = null, liveText = ''
+function sendActivity() {
+  if (actTimer || !run) return
+  actTimer = setTimeout(() => { actTimer = null; if (run) send({ type: 'activity', a: { ...run.tracker.state(), now: Date.now(), model: settings.model }, live: liveText }) }, 250)
 }
 function handleEvent(ev) {
   if (ev.session_id && ev.session_id !== sessionId) { sessionId = ev.session_id; save('session.json', { id: sessionId }) }
-  if (ev.type === 'assistant') {
-    for (const c of ev.message?.content || []) {
-      if (c.type === 'text' && c.text?.trim()) push({ role: 'claude', text: c.text.trim() })
-      else if (c.type === 'tool_use') push({ role: 'tool', text: toolLabel(c.name, c.input) })
-    }
-  } else if (ev.type === 'result' && ev.is_error) {
-    if (run) run.errShown = true
+  if (ev.type === 'result' && ev.is_error) {
+    run.errShown = true
     const t = String(ev.result || ev.subtype || 'Fehler')
-    if (/no conversation found|session.*not found/i.test(t)) { sessionId = null; save('session.json', {}); push({ role: 'error', text: 'Altes Gespräch nicht mehr da – bitte Nachricht nochmal senden (neues Gespräch).' }) }
-    else push({ role: 'error', text: isLoginErr(t) ? LOGIN_MSG : t })
+    if (/no conversation found|session.*not found/i.test(t)) { sessionId = null; save('session.json', {}); push({ role: 'error', text: 'Das alte Gespräch gibt es nicht mehr. Schick die Nachricht noch einmal, dann beginnt ein neues.' }) }
+    else push({ role: 'error', text: isLoginErr(t) ? LOGIN_MSG : isLimitErr(t) ? 'Dein Claude-Limit ist gerade erreicht. Später nochmal versuchen.' : t })
+    return
   }
+  const { msgs, live } = run.tracker.feed(ev)
+  if (live !== undefined) liveText = live
+  for (const m of msgs) push(m)
+  sendActivity()
 }
-const LOGIN_MSG = 'Claude ist nicht angemeldet. Einmal im Terminal „claude“ starten und anmelden.'
-const isLoginErr = t => /\/login|log ?in|not authenticated|unauthori|credential/i.test(t)
-function startRun(text) {
+async function startRun(text) {
   push({ role: 'user', text })
+  run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), snap: null }
+  liveText = ''
+  send({ type: 'busy', v: true }); sendActivity()
+  run.snap = await snapshot().catch(() => null)   // Stand vor Claudes Änderungen (für „Rückgängig“)
+  if (run.stopped) return finishRun(null)
   const child = spawn(CLAUDE, claudeArgs(), { cwd: ROOT, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] })
-  run = { child, stopped: false, errShown: false }
+  run.child = child
   child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8')
-  send({ type: 'busy', v: true })
   let buf = '', errBuf = ''
   child.stdout.on('data', d => {
     buf += d; let i
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1)
       if (!line) continue
-      try { handleEvent(JSON.parse(line)) } catch { }
+      let ev; try { ev = JSON.parse(line) } catch { continue }
+      try { handleEvent(ev) } catch (e) { console.error('Ereignis', e) }
     }
   })
   child.stderr.on('data', d => { errBuf = (errBuf + d).slice(-3000) })
   child.on('error', e => { errBuf += e.code === 'ENOENT' ? 'Claude Code (Befehl „claude“) wurde nicht gefunden.' : e.message })
   child.on('close', code => {
-    const { stopped, errShown } = run || {}
-    run = null
-    if (stopped) push({ role: 'info', text: 'Gestoppt.' })
-    else if (code !== 0 && !errShown) push({ role: 'error', text: isLoginErr(errBuf) ? LOGIN_MSG : `Claude ist abgebrochen (Code ${code}). ${errBuf.trim().slice(-600)}` })
-    send({ type: 'busy', v: false })
-    if (pendingReload) { pendingReload = false; rebuildAndReload() }
+    if (!run?.stopped && code !== 0 && !run?.errShown) push({ role: 'error', text: isLoginErr(errBuf) ? LOGIN_MSG : isLimitErr(errBuf) ? 'Dein Claude-Limit ist gerade erreicht. Später nochmal versuchen.' : `Claude ist abgebrochen (Code ${code}). ${errBuf.trim().slice(-600)}` })
+    finishRun(code)
   })
   child.stdin.end(text)
 }
+function finishRun(code) {
+  const r = run; run = null; clearTimeout(actTimer); actTimer = null; liveText = ''
+  const files = r.tracker.files(), secs = Math.round((Date.now() - r.tracker.state().started) / 1000)
+  push({ role: 'done', ok: !r.stopped && code === 0, stopped: r.stopped, secs, steps: r.tracker.state().steps, files, snap: files.length && r.snap ? r.snap : null })
+  send({ type: 'busy', v: false })
+  if (pendingReload) { pendingReload = false; rebuildAndReload() }
+}
+
+// ---------- Rückgängig: Schnappschüsse der Spiel-Dateien als Git-Baum (ohne Commit) ----------
+const SNAP_PATHS = ['games', 'src', 'docs', 'CREDITS.md']
+async function snapshot() {
+  const idx = join(STATE, 'snap.idx'); rmSync(idx, { force: true })
+  const paths = SNAP_PATHS.filter(x => existsSync(join(ROOT, x)))
+  const add = await git({ GIT_INDEX_FILE: idx }, 'add', '-A', '--', ...paths)
+  if (!add.ok) throw new Error(add.err)
+  const t = await git({ GIT_INDEX_FILE: idx }, 'write-tree')
+  if (!t.ok || !/^[0-9a-f]{40,64}$/.test(t.out)) throw new Error(t.err)
+  return t.out
+}
+async function restore(tree) {
+  if (!/^[0-9a-f]{40,64}$/.test(tree) || (await git('cat-file', '-t', tree)).out !== 'tree') throw new Error('Unbekannter Stand')
+  const now = await snapshot()
+  const added = await git('diff-tree', '-r', '--name-only', '--diff-filter=A', tree, now)
+  for (const f of added.out.split('\n').filter(Boolean)) {
+    const abs = resolve(ROOT, f)
+    if (SNAP_PATHS.some(x => abs === join(ROOT, x) || abs.startsWith(join(ROOT, x) + sep))) rmSync(abs, { force: true })
+  }
+  // Nur geänderte/gelöschte Dateien zurückschreiben (unveränderte bleiben unangetastet).
+  const changed = (await git('diff-tree', '-r', '--name-only', '--diff-filter=MDT', tree, now)).out.split('\n').filter(Boolean)
+  if (changed.length) {
+    const idx = join(STATE, 'restore.idx'); rmSync(idx, { force: true })
+    const rt = await git({ GIT_INDEX_FILE: idx }, 'read-tree', tree)
+    const co = rt.ok && await git({ GIT_INDEX_FILE: idx }, 'checkout-index', '-f', '--', ...changed)
+    if (!rt.ok || !co.ok) throw new Error((rt.err || co.err || '').slice(-300))
+  }
+  return now
+}
 
 // ---------- Git ----------
-const git = (...a) => new Promise(res => execFile('git', a, { cwd: ROOT, timeout: 60000 }, (err, out, e) => res({ ok: !err, out: (out || '').trim(), err: (e || err?.message || '').trim() })))
+// git(...args) oder git({ENV}, ...args)
+const git = (...a) => {
+  const env = typeof a[0] === 'object' ? { ...process.env, ...a.shift() } : process.env
+  return new Promise(res => execFile('git', a, { cwd: ROOT, env, timeout: 60000, maxBuffer: 8 << 20 }, (err, out, e) => res({ ok: !err, out: (out || '').trim(), err: (e || err?.message || '').trim() })))
+}
 async function gitStatus() {
   const b = await git('rev-parse', '--abbrev-ref', 'HEAD'), s = await git('status', '--porcelain')
   return { branch: b.ok ? b.out : null, changes: s.ok ? s.out.split('\n').filter(Boolean).length : null }
@@ -168,6 +217,7 @@ async function saveWork() {
 }
 
 // ---------- HTTP ----------
+const hello = () => ({ type: 'hello', history, busy: !!run || saving, build: lastBuild, watchOk, models: MODELS, model: settings.model, activity: run ? { ...run.tracker.state(), now: Date.now(), model: settings.model } : null, live: liveText })
 function json(res, code, v) { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 function body(req) {
   return new Promise((res, rej) => { let b = ''; req.on('data', d => { b += d; if (b.length > 100000) { rej(new Error('zu groß')); req.destroy() } }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}) } catch (e) { rej(e) } }) })
@@ -207,7 +257,7 @@ async function handle(req, res) {
   try {
     if (p === '/api/events' && req.method === 'GET') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
-      res.write(`data: ${JSON.stringify({ type: 'hello', history, busy: !!run, build: lastBuild, watchOk })}\n\n`)
+      res.write(`data: ${JSON.stringify(hello())}\n\n`)
       clients.add(res)
       const ka = setInterval(() => res.write(': ka\n\n'), 20000)
       req.on('close', () => { clearInterval(ka); clients.delete(res); lastActive = Date.now() })
@@ -222,10 +272,26 @@ async function handle(req, res) {
       startRun(text.trim().slice(0, 20000))
       return json(res, 200, { ok: true })
     }
-    if (p === '/api/stop') { if (run) { run.stopped = true; run.child.kill('SIGTERM') } return json(res, 200, { ok: true }) }
+    if (p === '/api/stop') { if (run) { run.stopped = true; run.child?.kill('SIGTERM') } return json(res, 200, { ok: true }) }
+    if (p === '/api/settings') {
+      const { model } = await body(req)
+      if (!(model in MODELS)) return json(res, 400, { error: 'Unbekanntes Modell' })
+      settings.model = model; save('settings.json', settings); send({ type: 'settings', model })
+      return json(res, 200, { ok: true })
+    }
+    if (p === '/api/undo') {
+      if (run || saving) return json(res, 409, { error: 'Claude arbeitet noch' })
+      const { snap } = await body(req)
+      if (!history.some(m => m.snap === snap)) return json(res, 400, { error: 'Diesen Stand kenne ich nicht' })
+      saving = true; send({ type: 'busy', v: true })
+      try { const back = await restore(snap); push({ role: 'info', text: 'Zurückgesetzt auf den Stand davor. Die Vorschau lädt gleich neu.', snap: back, redo: true }) }
+      catch (e) { push({ role: 'error', text: 'Rückgängig ging nicht: ' + e.message }) }
+      finally { saving = false; send({ type: 'busy', v: false }) }
+      return json(res, 200, { ok: true })
+    }
     if (p === '/api/new') {
       if (run || saving) return json(res, 409, { error: 'Claude arbeitet noch' })
-      sessionId = null; save('session.json', {}); history = []; save('chat.json', history); send({ type: 'hello', history, busy: false, build: lastBuild })
+      sessionId = null; save('session.json', {}); history = []; save('chat.json', history); send(hello())
       return json(res, 200, { ok: true })
     }
     if (p === '/api/save') {

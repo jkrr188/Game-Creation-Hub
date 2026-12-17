@@ -1,83 +1,220 @@
 // Chat mit Claude Code – nur wenn der Hub über den lokalen Starter läuft (tools/hub-server.mjs).
+// Zeigt live, was Claude tut, fasst Arbeitsschritte zusammen und bietet „Rückgängig“ pro Auftrag.
 const TOKEN = document.querySelector('meta[name=spielwerk-token]')?.content
 const DRAFT = 'spielwerk-draft'
+const SUGGEST = ['Mach die Gegner schneller und aggressiver', 'Neue Waffe: Flammenwerfer mit kurzer Reichweite', 'Füge eine Nacht-Arena mit Scheinwerfern hinzu', 'Erklär mir kurz, wie das Spiel aufgebaut ist']
+
 async function api(path, data) {
   try {
     const r = await fetch(path, { method: data ? 'POST' : 'GET', headers: { 'x-spielwerk-token': TOKEN, 'content-type': 'application/json' }, body: data ? JSON.stringify(data) : undefined })
-    if (r.status === 403) { waitAndReload(); return { error: 'Spielwerk wurde neu gestartet – Seite lädt neu …' } }
+    if (r.status === 403) { waitAndReload(); return { error: 'Spielwerk wurde neu gestartet. Die Seite lädt gleich neu.' } }
     return await r.json().catch(() => ({ error: 'HTTP ' + r.status }))
-  } catch { waitAndReload(); return { error: 'Spielwerk-Dienst nicht erreichbar. Läuft der Starter noch? (Doppelklick auf Spielwerk)' } }
+  } catch { waitAndReload(); return { error: 'Der Spielwerk-Dienst antwortet nicht. Starte Spielwerk mit Doppelklick neu.' } }
 }
 // Dienst neu gestartet (neuer Schlüssel) oder kurz weg: warten, bis er antwortet, dann Seite neu laden.
 let waiting = false
 function waitAndReload() {
   if (waiting) return; waiting = true
-  const tick = async () => { try { if ((await fetch('/api/ping')).ok) { window.__hotSnapshot?.(); return location.reload() } } catch { } setTimeout(tick, 2000) }
+  const tick = async () => { try { if ((await fetch('/api/ping')).ok) { saveDraft(); window.__hotSnapshot?.(); return location.reload() } } catch { } setTimeout(tick, 2000) }
   setTimeout(tick, 1500)
+}
+function saveDraft() { try { const v = document.getElementById('chatIn')?.value; if (v) sessionStorage.setItem(DRAFT, v) } catch { } }
+
+// ---------- kleine Helfer ----------
+const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+const kb = n => n < 1024 ? `${n} Zeichen` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`
+// Sehr kleines Markdown: Absätze, Listen, **fett**, `code`, ```Blöcke``` – sicher über DOM statt innerHTML.
+function inline(el, text) {
+  for (const part of text.split(/(\*\*[^*]+\*\*|`[^`]+`)/)) {
+    if (!part) continue
+    if (part.startsWith('**') && part.endsWith('**')) el.append(h('strong', null, part.slice(2, -2)))
+    else if (part.startsWith('`') && part.endsWith('`')) el.append(h('code', null, part.slice(1, -1)))
+    else el.append(part)
+  }
+}
+function markdown(text) {
+  const box = h('div', 'md'); let list = null, code = null
+  for (const line of text.split('\n')) {
+    if (line.trim().startsWith('```')) { if (code) { box.append(code); code = null } else code = h('pre'); continue }
+    if (code) { code.textContent += (code.textContent ? '\n' : '') + line; continue }
+    const li = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/)
+    if (li) { if (!list) { list = h(/^\s*\d/.test(line) ? 'ol' : 'ul'); box.append(list) } const item = h('li'); inline(item, li[1]); list.append(item); continue }
+    list = null
+    if (!line.trim()) continue
+    const hd = line.match(/^#{1,4}\s+(.*)/)
+    const p = h(hd ? 'h4' : 'p'); inline(p, hd ? hd[1] : line); box.append(p)
+  }
+  if (code) box.append(code)
+  return box
 }
 
 export function startChat() {
   if (!TOKEN) return
-  document.getElementById('app').classList.add('local')
-  const el = document.createElement('aside')
-  el.id = 'chat'; el.className = 'chat'; el.setAttribute('aria-label', 'Chat mit Claude')
+  const app = document.getElementById('app')
+  app.classList.add('local')
+  const el = h('aside', 'chat'); el.id = 'chat'; el.setAttribute('aria-label', 'Chat mit Claude')
   el.innerHTML = `
-    <div class="chat-head"><b>Claude</b><span id="chatState" class="small"></span>
-      <button id="chatNew" class="ghost sm" title="Neues Gespräch">Neu</button>
-      <button id="chatSave" class="ghost sm" title="Speichern und auf GitHub hochladen">Speichern</button></div>
-    <ol id="chatLog" class="chat-log" aria-live="polite"></ol>
+    <div class="chat-head">
+      <div class="who"><b>Claude</b><span id="chatState" class="state"></span></div>
+      <label class="model"><span class="sr">Modell</span><select id="chatModel" aria-label="Modell" title="Standard: wie in Claude Code eingestellt. Sonnet: schnell. Opus: am stärksten, für große Umbauten. Haiku: sehr schnell, für Kleinigkeiten."></select></label>
+      <button id="chatNew" class="ghost sm" title="Neues Gespräch beginnen. Das Spiel bleibt, wie es ist.">Neu</button>
+      <button id="chatSave" class="ghost sm strong" title="Speichern und auf GitHub hochladen">Speichern</button>
+    </div>
+    <ol id="chatLog" class="chat-log"></ol>
+    <section id="live" class="live" hidden aria-live="polite">
+      <div class="tape" aria-hidden="true"></div>
+      <div class="live-row"><span id="liveLabel" class="live-label">startet …</span><span id="liveTime" class="live-time">0:00</span></div>
+      <div id="liveSub" class="live-sub"></div>
+      <div id="liveTask" class="live-task"></div>
+      <div id="liveWarn" class="live-warn" hidden></div>
+      <div class="live-foot"><span id="liveTotal" class="live-total"></span><button id="chatStop" class="ghost sm danger" type="button">Stopp</button></div>
+    </section>
     <form id="chatForm" class="chat-form">
-      <textarea id="chatIn" rows="3" placeholder="Was soll sich ändern? z. B. „Mach die Gegner schneller und gib dem Auto einen Turbo-Sprung“" aria-label="Nachricht an Claude"></textarea>
-      <div class="row"><button id="chatSend" class="play sm" type="submit">Senden</button><button id="chatStop" class="ghost sm" type="button" hidden>Stopp</button></div>
+      <textarea id="chatIn" rows="3" placeholder="Was soll sich am Spiel ändern?" aria-label="Nachricht an Claude"></textarea>
+      <div class="form-row"><span class="kbd-hint">Enter sendet · Shift+Enter neue Zeile</span><button id="chatSend" class="send" type="submit">Senden</button></div>
     </form>`
-  document.getElementById('app').append(el)
-  const btn = document.createElement('button'); btn.id = 'chatBtn'; btn.className = 'ghost'; btn.textContent = 'Chat'
-  btn.onclick = () => el.classList.toggle('open')
+  app.append(el)
+  const btn = h('button', 'ghost', 'Chat'); btn.id = 'chatBtn'; btn.setAttribute('aria-controls', 'chat')
+  btn.onclick = () => { const o = el.classList.toggle('open'); btn.setAttribute('aria-expanded', o) }
   document.querySelector('.top').append(btn)
 
   const $ = id => document.getElementById(id)
   const log = $('chatLog'), input = $('chatIn')
-  let busy = false
+  let busy = false, act = null, offset = 0, liveBubble = null, steps = null, models = {}, baseTitle = document.title
   try { input.value = sessionStorage.getItem(DRAFT) || ''; sessionStorage.removeItem(DRAFT) } catch { }
 
-  function add(m) {
-    const li = document.createElement('li'); li.className = 'm ' + m.role; li.textContent = m.text
-    log.append(li); log.scrollTop = log.scrollHeight
-  }
-  function setBusy(v) {
-    busy = v; $('chatSend').disabled = v; $('chatStop').hidden = !v; $('chatNew').disabled = v; $('chatSave').disabled = v
-    $('chatState').textContent = v ? 'arbeitet …' : ''
-    el.classList.toggle('busy', v)
-  }
-  async function status() { const s = await api('/api/status'); if (s.branch) $('chatState').textContent = busy ? 'arbeitet …' : `Zweig ${s.branch}${s.changes ? ` · ${s.changes} Änderungen` : ''}` }
+  const scroll = () => { if (log.scrollHeight - log.scrollTop - log.clientHeight < 160) log.scrollTop = log.scrollHeight }
+  const send = async text => { const r = await api('/api/chat', { text }); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
 
+  // ---------- Einträge ----------
+  function add(m) {
+    if (m.role !== 'tool') steps = null
+    if (m.role === 'tool') {
+      if (!steps) {
+        steps = h('details', 'steps'); const sum = h('summary'); sum.append(h('span', 'n'), h('span', 'last'))
+        steps.append(sum, h('ol')); const li = h('li', 'm steps-wrap'); li.append(steps); log.append(li)
+      }
+      const row = h('li', m.denied ? 'denied' : '', m.text); steps.querySelector('ol').append(row)
+      const n = steps.querySelector('ol').children.length
+      steps.querySelector('.n').textContent = n === 1 ? '1 Schritt' : `${n} Schritte`
+      steps.querySelector('.last').textContent = m.text
+      return scroll()
+    }
+    if (m.role === 'claude' && liveBubble) { liveBubble.remove(); liveBubble = null }
+    const li = h('li', 'm ' + m.role)
+    if (m.role === 'claude') li.append(markdown(m.text))
+    else if (m.role === 'done') {
+      li.classList.add(m.stopped ? 'stopped' : m.ok ? 'ok' : 'failed')
+      const parts = [m.stopped ? `Gestoppt nach ${mmss(m.secs)}` : m.ok ? `Fertig nach ${mmss(m.secs)}` : `Abgebrochen nach ${mmss(m.secs)}`]
+      if (m.files?.length) parts.push(m.files.length === 1 ? '1 Datei geändert' : `${m.files.length} Dateien geändert`)
+      li.append(h('div', 'done-line', parts.join(' – ')))
+      if (m.files?.length) { const ul = h('ul', 'files'); for (const f of m.files) ul.append(h('li', null, f)); li.append(ul) }
+      if (m.snap) { const b = h('button', 'ghost sm', 'Rückgängig'); b.title = 'Alle Dateien auf den Stand vor diesem Auftrag zurücksetzen'; b.onclick = () => undo(m.snap, b); li.append(b) }
+    } else {
+      li.textContent = m.text
+      if (m.redo && m.snap) { const b = h('button', 'ghost sm', 'Doch wiederherstellen'); b.onclick = () => undo(m.snap, b); li.append(' ', b) }
+      if (m.fix) { const b = h('button', 'ghost sm', 'Claude reparieren lassen'); b.onclick = () => { b.disabled = true; send(m.fix) }; li.append(h('br'), b) }
+    }
+    log.append(li); scroll()
+  }
+  async function undo(snap, b) {
+    if (busy || !confirm('Alle Spiel-Dateien auf diesen Stand zurücksetzen?')) return
+    b.disabled = true; const r = await api('/api/undo', { snap }); if (r.error) { add({ role: 'error', text: r.error }); b.disabled = false }
+  }
+  function empty() {
+    const li = h('li', 'm welcome')
+    li.append(h('p', null, 'Beschreib, was sich am Spiel ändern soll. Claude arbeitet direkt in deinem Repo, die Vorschau lädt danach neu.'))
+    const row = h('div', 'suggest')
+    for (const s of SUGGEST) { const b = h('button', 'chip', s); b.type = 'button'; b.onclick = () => { input.value = s; input.focus() }; row.append(b) }
+    li.append(row); log.append(li)
+  }
+  function errorCard(text, fix) {
+    if ([...log.querySelectorAll('.m.error')].some(e => e.dataset.k === text.slice(0, 200))) return
+    add({ role: 'error', text, fix }); log.lastChild.dataset.k = text.slice(0, 200)
+  }
+
+  // ---------- Live-Anzeige ----------
+  function setBusy(v) {
+    busy = v; $('chatSend').disabled = v; $('chatNew').disabled = v; $('chatSave').disabled = v; $('chatModel').disabled = v
+    $('live').hidden = !v; el.classList.toggle('busy', v); btn.classList.toggle('busy', v)
+    if (!v) { act = null; if (liveBubble) { liveBubble.remove(); liveBubble = null } status() }
+    else $('chatState').textContent = 'arbeitet'
+  }
+  function showActivity(a, live) {
+    act = a; offset = Date.now() - a.now
+    if (live) {
+      if (!liveBubble) { liveBubble = h('li', 'm claude streaming'); log.append(liveBubble) }
+      liveBubble.replaceChildren(markdown(live)); scroll()
+    } else if (liveBubble && live === '') { liveBubble.remove(); liveBubble = null }
+    tick()
+  }
+  function tick() {
+    if (!act) return
+    const now = Date.now() - offset, phase = (now - act.since) / 1000, total = (now - act.started) / 1000, quiet = (now - act.last) / 1000
+    $('liveLabel').textContent = act.label.charAt(0).toUpperCase() + act.label.slice(1)
+    $('liveTime').textContent = mmss(phase)
+    const sub = []
+    if (act.phase === 'werkzeug' && act.bytes > 200) sub.push(`bisher ${kb(act.bytes)} geschrieben`)
+    if (act.phase === 'denkt' && act.think) sub.push(`etwa ${act.think.toLocaleString('de-DE')} Denk-Tokens`)
+    $('liveSub').textContent = sub.join(' ')
+    $('liveTask').textContent = act.task ? 'Aufgabe: ' + act.task : ''
+    $('liveTotal').textContent = `${act.steps ? (act.steps === 1 ? '1 Schritt in ' : act.steps + ' Schritte in ') : 'läuft seit '}${mmss(total)}${act.model ? ' mit ' + (models[act.model] || act.model) : ''}`
+    const w = $('liveWarn')
+    if (act.limit) { w.hidden = false; w.textContent = `Claude-Limit erreicht${act.limit.resetsAt ? `, wieder frei um ${new Date(act.limit.resetsAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : ''}.` }
+    else if (quiet > 90) { w.hidden = false; w.textContent = `Seit ${mmss(quiet)} keine Rückmeldung von Claude. Bei großen Schritten ist das normal. Wenn es weiter hängt, drück Stopp und teil die Aufgabe auf.` }
+    else w.hidden = true
+  }
+  setInterval(tick, 1000)
+
+  async function status() {
+    if (busy) return
+    const s = await api('/api/status')
+    if (!busy && s.branch) { $('chatState').textContent = `${s.changes ? `${s.changes} ungespeichert · ` : ''}${s.branch}`; $('chatState').title = `Zweig ${s.branch}` }
+  }
+
+  // ---------- Verbindung ----------
   function connect() {
     const es = new EventSource('/api/events?t=' + TOKEN)
     es.onmessage = e => {
       const ev = JSON.parse(e.data)
       if (ev.type === 'hello') {
-        log.textContent = ''
-        if (!ev.history.length) add({ role: 'info', text: 'Hallo! Beschreib, was du am Spiel ändern willst. Claude arbeitet direkt in deinem Repo, die Vorschau lädt danach neu.' })
-        ev.history.forEach(add); setBusy(ev.busy); if (!ev.busy) status()
-        if (ev.build && !ev.build.ok && ev.build.err !== 'noch nicht gebaut') add({ role: 'error', text: 'Bau-Fehler: ' + ev.build.err })
-        if (ev.watchOk === false) add({ role: 'error', text: 'Automatisches Neuladen geht nicht (Node.js zu alt?). Nach Änderungen die Seite selbst neu laden.' })
-      } else if (ev.type === 'msg') add(ev.m)
-      else if (ev.type === 'busy') { setBusy(ev.v); if (!ev.v) status() }
-      else if (ev.type === 'build' && !ev.ok) add({ role: 'error', text: 'Bau-Fehler (Vorschau bleibt alt): ' + ev.err })
-      else if (ev.type === 'reload') { try { if (input.value) sessionStorage.setItem(DRAFT, input.value) } catch { } window.__hotSnapshot?.(); location.reload() }
+        log.textContent = ''; steps = null; liveBubble = null
+        models = ev.models || {}
+        $('chatModel').replaceChildren(...Object.entries(models).map(([k, v]) => { const o = h('option', null, v); o.value = k; o.selected = k === ev.model; return o }))
+        if (!ev.history.length) empty()
+        ev.history.forEach(add); setBusy(ev.busy)
+        if (ev.activity) showActivity(ev.activity, ev.live)
+        if (ev.build && !ev.build.ok && ev.build.err !== 'noch nicht gebaut') errorCard('Das Spiel lässt sich gerade nicht bauen:\n' + ev.build.err, 'Der Bau ist fehlgeschlagen. Bitte repariere das:\n' + ev.build.err)
+        if (ev.watchOk === false) add({ role: 'error', text: 'Automatisches Neuladen geht nicht (Node.js zu alt?). Lade die Seite nach Änderungen selbst neu.' })
+      } else if (ev.type === 'msg') { add(ev.m); if (ev.m.role === 'done' && document.hidden) document.title = '✓ Fertig – ' + baseTitle }
+      else if (ev.type === 'busy') setBusy(ev.v)
+      else if (ev.type === 'activity') { if (busy) showActivity(ev.a, ev.live) }
+      else if (ev.type === 'settings') $('chatModel').value = ev.model
+      else if (ev.type === 'build' && !ev.ok) errorCard('Das Spiel lässt sich gerade nicht bauen. Die Vorschau zeigt den letzten guten Stand:\n' + ev.err, 'Der Bau ist fehlgeschlagen. Bitte repariere das:\n' + ev.err)
+      else if (ev.type === 'reload') { saveDraft(); window.__hotSnapshot?.(); location.reload() }
     }
-    es.onerror = () => { $('chatState').textContent = 'Verbindung weg – warte auf Spielwerk …'; if (es.readyState === EventSource.CLOSED) waitAndReload() }
+    es.onerror = () => { $('chatState').textContent = 'Verbindung weg, warte …'; if (es.readyState === EventSource.CLOSED) waitAndReload() }
   }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = baseTitle })
 
+  // Fehler im Spiel selbst: als Karte zeigen, mit „reparieren lassen“.
+  const gameError = msg => { if (msg && !/ResizeObserver|fonts/i.test(msg)) errorCard('Fehler im Spiel: ' + msg, `Im Spiel tritt dieser Fehler auf. Finde die Ursache und repariere sie:\n${msg}`) }
+  addEventListener('error', e => gameError(e.error?.stack || e.message))
+  addEventListener('unhandledrejection', e => gameError(String(e.reason?.stack || e.reason)))
+  const startErr = setInterval(() => { if (window.__hub?.error) { gameError(window.__hub.error); clearInterval(startErr) } else if (window.__hub?.ready) clearInterval(startErr) }, 1000)
+
+  // ---------- Bedienung ----------
   $('chatForm').onsubmit = async e => {
     e.preventDefault()
     const text = input.value.trim(); if (!text || busy) return
-    const r = await api('/api/chat', { text })
-    if (r.error) add({ role: 'error', text: r.error }); else input.value = ''
+    input.value = ''
+    if (!(await send(text))) input.value = text
   }
   input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('chatForm').requestSubmit() } })
   $('chatStop').onclick = () => api('/api/stop', {})
+  $('chatModel').onchange = e => api('/api/settings', { model: e.target.value })
   $('chatNew').onclick = async () => { if (confirm('Neues Gespräch beginnen? Das Spiel bleibt, wie es ist.')) await api('/api/new', {}) }
-  $('chatSave').onclick = async () => { $('chatState').textContent = 'speichere …'; const r = await api('/api/save', {}); if (r.error) add({ role: 'error', text: r.error }); status() }
+  $('chatSave').onclick = async () => { $('chatState').textContent = 'speichert …'; const r = await api('/api/save', {}); if (r.error) add({ role: 'error', text: r.error }); status() }
   connect()
 }
