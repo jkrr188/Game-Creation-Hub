@@ -13,6 +13,12 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 - `src/kit/`: fertige Systeme (physics, runtime mit Waffen/KI/Wellen/Kameras, styles, models, fx, audio, input, hot). Nur lesen, wenn ein Spiel etwas braucht, das es noch nicht gibt.
 - `src/hub/`: Oberfläche (Werkstatt-Leiste + Vorschau).
 
+## Regler (tune)
+- Jedes Spiel hat in `game.js` eine Liste `tune: [...]` mit 6–12 Reglern in 2–4 Gruppen. Der Hub zeigt sie links unter „Werte“.
+- Eintrag: `{ group, key: 'bike.topSpeed', label, min, max, step, show?, unit?, hint?, type?: 'toggle'|'choice', options?, invert?, restart? }`. `key` = Pfad im Spec, `min/max/step` in Rohwerten, Anzeige = Wert × `show` (bei `invert`: `show / Wert`, dann min/max in Anzeige-Einheit).
+- Die Laufzeit muss den Wert live lesen oder in `api.retune(key, value)` nachziehen; sonst `restart: true`.
+- Joni-Werte liegen im Browser (`spielwerk-tune:<slug>`) und verfallen, sobald sich der Standard in `game.js` ändert. „An Claude geben“ schickt „Übernimm diese Werte fest …“ → Zahlen als neue Standardwerte eintragen.
+
 ## Regeln
 - Nichts per CDN laden, alles bündeln. Keine fetch-Aufrufe an fremde Hosts.
 - Audio/Pointer-Lock nur aus Klick-Handlern. `localStorage` immer in try/catch.

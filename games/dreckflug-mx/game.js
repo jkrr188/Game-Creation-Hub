@@ -18,9 +18,28 @@ export default defineGame({
     ['C', 'Kamera · R zurück auf Strecke · P Pause'],
   ],
 
+<<<<<<< HEAD
   // Motorrad: Tempo in m/s (W allein: rund 108 km/h, Vollgas: rund 134 km/h). cruise = Gasstellung bei W allein (Leertaste = 1.0)
   // grip = Seitenhalt der Reifen, assist = Ausricht-Hilfe in der Luft
   bike: { topSpeed: 40, accel: 24, cruise: 0.8, brake: 22, turn: 1.6, grip: 16, gravity: 9.81, airPitch: 11, airSpin: 5, assist: 2.2 },
+=======
+  // Motorrad: Tempo in m/s (24 m/s ≈ 86 km/h). grip = Seitenhalt der Reifen, assist = Ausricht-Hilfe in der Luft
+  // weight = Gewicht in kg (schwerer = zieht langsamer hoch)
+  bike: { topSpeed: 24, accel: 12, weight: 175, turn: 1.6, grip: 12.5, gravity: 9.81, airPitch: 9, airSpin: 5, assist: 2.2 },
+
+  // Regler links im Hub („Werte“). show = Anzeige-Faktor (m/s × 3,6 = km/h). Joni kann sie live verstellen.
+  tune: [
+    { group: 'Motor', key: 'bike.accel', label: 'Leistung', min: 4, max: 30, step: 0.5, show: 4.5, unit: 'PS', hint: 'Wie stark das Motorrad hochzieht' },
+    { group: 'Motor', key: 'bike.topSpeed', label: 'Spitze', min: 12, max: 45, step: 0.5, show: 3.6, unit: 'km/h' },
+    { group: 'Motor', key: 'bike.weight', label: 'Gewicht', min: 90, max: 300, step: 5, unit: 'kg', hint: 'Schwerer = zieht langsamer hoch' },
+    { group: 'Fahrwerk', key: 'bike.grip', label: 'Grip', min: 4, max: 30, step: 0.5, hint: 'Seitenhalt der Reifen in Kurven' },
+    { group: 'Fahrwerk', key: 'bike.turn', label: 'Lenkung', min: 0.6, max: 3.5, step: 0.05, hint: 'Wie schnell das Motorrad einlenkt' },
+    { group: 'Luft', key: 'bike.gravity', label: 'Schwerkraft', min: 1.6, max: 20, step: 0.01, unit: 'm/s²', hint: 'Erde 9,81 · Mond 1,6' },
+    { group: 'Luft', key: 'bike.airPitch', label: 'Rotation', min: 2, max: 20, step: 0.5, hint: 'Vor/zurück drehen in der Luft (Salto)' },
+    { group: 'Luft', key: 'bike.airSpin', label: 'Whip', min: 1, max: 12, step: 0.5, hint: 'Seitlich drehen in der Luft' },
+    { group: 'Luft', key: 'bike.assist', label: 'Landehilfe', min: 0, max: 6, step: 0.1, hint: 'Richtet das Motorrad von selbst zur Landung aus' },
+  ],
+>>>>>>> f6b1c49f4ce7619116935e419950319975e6c3ff
 
   // Strecke: ['S', Länge, [Hindernisse]] = Gerade, ['L'/'R', Grad, Radius] = Kurve (Anlieger)
   // Die Runde schließt sich von selbst, solange die Kurven zusammen 360 Grad ergeben (rechts minus links).

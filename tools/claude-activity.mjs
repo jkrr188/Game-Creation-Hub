@@ -7,7 +7,8 @@ const ICON = { Write: '✎', Edit: '✎', MultiEdit: '✎', Read: '◉', Glob: '
 
 export function createTracker(root, now = Date.now) {
   const rel = s => String(s ?? '').split(root + sep).join('').slice(0, 140)
-  const a = { phase: 'start', label: 'startet Claude …', file: '', bytes: 0, think: 0, task: '', since: now(), last: now(), started: now(), limit: null, steps: 0 }
+  const a = { phase: 'start', label: 'startet Claude …', file: '', bytes: 0, think: 0, task: '', since: now(), last: now(), started: now(), limit: null, steps: 0, agents: 0, bg: null }
+  const agentNames = new Set()
   const files = new Set(), pending = new Map()   // tool_use_id → Datei, bis das Ergebnis da ist
   let live = '', tool = null, json = ''
 
@@ -29,6 +30,15 @@ export function createTracker(root, now = Date.now) {
         else if (ev.subtype === 'thinking_tokens') { a.think = ev.estimated_tokens || a.think; set('denkt', 'denkt nach', { think: a.think }) }
         else if (ev.subtype === 'task_summary' && ev.detail) a.task = String(ev.detail).slice(0, 200)
         else if (ev.subtype === 'permission_denied') out.msgs.push({ role: 'tool', denied: true, text: `⊘ nicht erlaubt: ${ev.tool_name} ${rel(String(ev.message || '').match(/\/[^\s,]+/)?.[0] || '')}`.trim() })
+        // Workflows / Hintergrund-Aufgaben (Ultracode): eigene Zeile in der Live-Anzeige
+        else if (ev.subtype === 'task_started') a.bg = { desc: String(ev.description || 'Workflow').slice(0, 160), started: now(), last: '', updates: 0, tokens: 0, done: false }
+        else if (ev.subtype === 'task_progress' && a.bg) {
+          const d = String(ev.description || '')
+          a.bg = { ...a.bg, last: d.slice(0, 160), updates: a.bg.updates + 1, tokens: ev.usage?.total_tokens || a.bg.tokens }
+          const name = d.includes(': ') ? d.slice(d.indexOf(': ') + 2) : d
+          if (name) { agentNames.add(name.split(/\s/)[0]); a.agents = agentNames.size }
+        }
+        else if ((ev.subtype === 'task_notification' || ev.subtype === 'task_updated') && a.bg && /completed|failed|killed|stopped/.test(ev.status || ev.patch?.status || '')) a.bg = { ...a.bg, done: true, status: ev.status || ev.patch?.status }
         else if (/retry/i.test(ev.subtype || '')) set('wartet', `Claude ist ausgelastet – neuer Versuch${ev.attempt ? ` (${ev.attempt})` : ''}`)
         break
       case 'rate_limit_event': {

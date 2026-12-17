@@ -3,6 +3,7 @@ import { bootWithHot } from '../kit/hot.js'
 import { STYLES } from '../kit/styles.js'
 import { CATALOG } from '../kit/models.js'
 import { isCoarsePointer } from '../kit/input.js'
+import { loadTune, mountTune, control, segmented, store } from './tune.js'
 import derby from '../../games/schrott-derby/game.js'
 import moto from '../../games/dreckflug-mx/game.js'
 
@@ -20,13 +21,23 @@ const Q_NAMES = { low: 'Niedrig', medium: 'Mittel', high: 'Hoch' }
 let api = null, running = false, wantedState = null
 
 // ---------- Oberfläche ----------
-function chips(el, items, current, onPick) {
-  el.innerHTML = items.map(([k, label]) => `<button class="chip" role="radio" aria-checked="${k === current}" data-k="${k}">${label}</button>`).join('')
-  el.onclick = e => { const b = e.target.closest('.chip'); if (!b) return; for (const c of el.children) c.setAttribute('aria-checked', c === b); onPick(b.dataset.k) }
-}
-function renderCatalog(q = '') {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-  const rows = CATALOG.filter(a => words.every(w => (a.id + ' ' + a.tags + ' ' + a.kind).toLowerCase().includes(w)))
+const tuneRows = loadTune(slug, game) // gespeicherte Regler-Werte vor dem Start anwenden
+let liveSpec = null, restartGame = null, tuneUI = null
+// Ansicht-Einstellungen (für jedes Spiel gleich), gespeichert im Browser
+const VIEW_ROWS = [
+  { key: 'fov', label: 'Sichtfeld-Zusatz', min: -20, max: 30, step: 1, unit: '°', def: 0, hint: 'Mehr = weiter Blick, mehr Tempo-Gefühl' },
+  { key: 'res', label: 'Render-Auflösung', min: 50, max: 100, step: 5, unit: '%', def: 100, hint: 'Weniger = flüssiger auf schwachen Geräten' },
+  { key: 'speed', label: 'Spieltempo', min: 0.25, max: 2, step: 0.05, unit: '×', def: 1, digits: 2, hint: 'Zeitlupe oder Zeitraffer (Physik bleibt genau)' },
+  { key: 'vol', label: 'Lautstärke', min: 0, max: 100, step: 5, unit: '%', def: 100 },
+  { key: 'fps', label: 'FPS-Anzeige', type: 'toggle', def: false, hint: 'Kleine Bildrate-Anzeige im Spiel' },
+]
+const view = Object.fromEntries(VIEW_ROWS.map(r => [r.key, r.def]))
+{ const sv = store.get('spielwerk-ansicht', {}); for (const r of VIEW_ROWS) if (typeof sv[r.key] === typeof r.def) view[r.key] = sv[r.key] }
+let applyView = () => { }
+
+function renderCatalog() {
+  const words = $('catSearch').value.toLowerCase().split(/\s+/).filter(Boolean), kind = catKind
+  const rows = CATALOG.filter(a => (!kind || a.kind === kind) && words.every(w => (a.id + ' ' + a.tags + ' ' + a.kind).toLowerCase().includes(w)))
   const ul = $('catalog'); ul.textContent = ''
   for (const a of rows) {
     const li = document.createElement('li')
@@ -35,24 +46,59 @@ function renderCatalog(q = '') {
     const t = document.createElement('span'); t.className = 't'; t.textContent = `${a.tags} · ${a.license}`
     li.append(k, id, t); ul.append(li)
   }
-  $('catCount').textContent = `${rows.length} von ${CATALOG.length}`
+  if (!rows.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Nichts gefunden.'; ul.append(li) }
+  $('catCount').textContent = `${rows.length} von ${CATALOG.length} Teilen`
 }
+let catKind = ''
 function renderMetrics() {
   const dl = $('metrics'); dl.textContent = ''
   const label = { backend: 'Grafik-Backend', gpu: 'GPU', fps: 'fps', p95: 'p95 Frame (ms)', ladezeit: 'Ladezeit bis Bild', engine: 'Engine geladen', cache: 'Engine aus Cache', zustand: 'Zustand', touch: 'Touch', audio: 'Klang' }
   for (const [k, v] of Object.entries(metrics)) { const dt = document.createElement('dt'); dt.textContent = label[k]; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd) }
 }
+const seg = {}
+function setupTabs() {
+  const tabs = [...document.querySelectorAll('#side [role=tab]')]
+  const pick = (t, focus) => {
+    for (const x of tabs) { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $(x.getAttribute('aria-controls')).hidden = !on }
+    if (focus) t.focus(); store.set('spielwerk-tab', t.id); if (t.id === 'tab-system') renderMetrics()
+  }
+  for (const t of tabs) {
+    t.onclick = () => pick(t)
+    t.onkeydown = e => {
+      const i = tabs.indexOf(t), n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]
+      if (n === undefined) return; e.preventDefault(); pick(tabs[(n + tabs.length) % tabs.length], true)
+    }
+  }
+  const saved = tabs.find(t => t.id === store.get('spielwerk-tab', ''))
+  if (saved) pick(saved)
+}
 function setupUI(spec) {
   $('gameTitle').textContent = spec.title; $('ovTitle').textContent = spec.title
-  $('pitch').textContent = spec.pitch; $('ovPitch').textContent = spec.pitch
+  $('pitch').textContent = spec.pitch; $('pitch').title = spec.pitch; $('ovPitch').textContent = spec.pitch
   if (spec.keys) $('keys').innerHTML = spec.keys.map(([k, t]) => `<li><kbd>${k}</kbd> ${t}</li>`).join('')
-  $('games').innerHTML = Object.entries(GAMES).map(([k, v]) => `<li class="${k === slug ? 'on' : ''}"><b>${v.title}</b><button class="ghost" data-k="${k}">${k === slug ? 'läuft' : 'spielen'}</button></li>`).join('')
-  $('games').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k || k === slug) return; try { localStorage.setItem('spielwerk-spiel', k) } catch { } location.reload() }
-  chips($('styles'), Object.entries(STYLES).map(([k, v]) => [k, v.name]), spec.style, k => { api?.setStyle(k); $('styleHint').textContent = STYLES[k].hint })
+  // Spiel-Umschalter
+  const sel = $('games'); sel.textContent = ''
+  for (const [k, v] of Object.entries(GAMES)) { const o = document.createElement('option'); o.value = k; o.textContent = v.title; o.selected = k === slug; sel.append(o) }
+  sel.onchange = () => { const k = sel.value; if (k === slug) return; window.__hotSnapshot?.(); try { localStorage.setItem('spielwerk-spiel', k) } catch { } location.reload() }
+  setupTabs()
+  // Ansicht
+  const segInto = (id, items, cur, fn) => { const s = segmented(items, cur, fn, $(id).getAttribute('aria-label')); $(id).replaceWith(s.el); s.el.id = id; seg[id] = s }
+  segInto('styles', Object.entries(STYLES).map(([k, v]) => [k, v.name]), spec.style, k => { api?.setStyle(k); $('styleHint').textContent = STYLES[k].hint })
   $('styleHint').textContent = STYLES[spec.style].hint
-  chips($('cams'), spec.camera.map(c => [c, CAM_NAMES[c] || c]), spec.camera[0], k => api?.setCamera(k))
-  chips($('quality'), Object.entries(Q_NAMES), spec.quality, k => api?.setQuality(k))
-  renderCatalog(); $('catSearch').addEventListener('input', e => renderCatalog(e.target.value))
+  segInto('cams', spec.camera.map(c => [c, CAM_NAMES[c] || c]), spec.camera[0], k => api?.setCamera(k))
+  segInto('quality', Object.entries(Q_NAMES), spec.quality, k => api?.setQuality(k))
+  const vctl = {}
+  const setView = (k, v) => { view[k] = v; vctl[k].set(v); store.set('spielwerk-ansicht', view); applyView(k) }
+  for (const r of VIEW_ROWS) { vctl[r.key] = control(r, view[r.key], v => setView(r.key, v)); $('view').append(vctl[r.key].el) }
+  $('viewReset').onclick = () => { for (const r of VIEW_ROWS) if (view[r.key] !== r.def) setView(r.key, r.def) }
+  // Spiel-Werte
+  tuneUI = mountTune($('tune'), $('tuneFoot'), tuneRows, { slug, game, live: () => liveSpec, api: () => api, restart: () => restartGame?.() })
+  // Assets
+  const kinds = [...new Set(CATALOG.map(a => a.kind))]
+  $('catKinds').innerHTML = ''
+  for (const k of ['', ...kinds]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip'; b.dataset.k = k; b.textContent = k || 'Alle'; b.setAttribute('aria-pressed', k === catKind); $('catKinds').append(b) }
+  $('catKinds').onclick = e => { const b = e.target.closest('button'); if (!b) return; catKind = b.dataset.k; for (const x of $('catKinds').children) x.setAttribute('aria-pressed', x === b); renderCatalog() }
+  renderCatalog(); $('catSearch').addEventListener('input', renderCatalog)
   renderMetrics()
   const narrow = matchMedia('(max-width:900px)')
   const syncSide = () => { $('side').inert = narrow.matches && !$('side').classList.contains('open') }
@@ -65,10 +111,29 @@ function setupUI(spec) {
   }
   $('forceWebgl').onclick = () => { location.hash = location.hash === '#webgl' ? '' : '#webgl'; location.reload() }
   $('forceWebgl').textContent = location.hash === '#webgl' ? 'WebGPU erlauben' : 'WebGL erzwingen'
+  // Transport
+  // Vollbild: Standard-API, sonst WebKit-Variante (älteres Safari); iPhone kann das nicht – dann Knopf ausblenden.
+  const stage = $('stage'), fsEl = () => document.fullscreenElement || document.webkitFullscreenElement
+  const canFs = document.fullscreenEnabled || document.webkitFullscreenEnabled
+  if (!canFs) { $('fullBtn').hidden = true; $('fullBtn').parentElement.classList.add('two') }
+  $('fullBtn').onclick = () => {
+    if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)
+    else if (stage.requestFullscreen) stage.requestFullscreen().catch(() => hud.toast('Vollbild geht hier nicht', 1200))
+    else stage.webkitRequestFullscreen?.()
+  }
+  const syncFs = () => { $('fullBtn').querySelector('span').textContent = fsEl() ? 'Fenster' : 'Vollbild' }
+  document.addEventListener('fullscreenchange', syncFs); document.addEventListener('webkitfullscreenchange', syncFs)
+  $('restartBtn').onclick = () => restartGame?.()
+  $('pauseBtn').onclick = () => { if (!api) return; api.g.paused = !api.g.paused; syncPause() }
+}
+let shownPause = null
+function syncPause() {
+  const p = !!api?.g.paused; if (p === shownPause) return; shownPause = p
+  const b = $('pauseBtn'); b.classList.toggle('on', p); b.querySelector('span').textContent = p ? 'Weiter' : 'Pause'
 }
 function syncChips() {
   if (!api) return
-  for (const [el, v] of [[$('styles'), api.style], [$('cams'), api.camera], [$('quality'), api.quality]]) for (const c of el.children) c.setAttribute('aria-checked', c.dataset.k === v)
+  seg.styles?.set(api.style); seg.cams?.set(api.camera); seg.quality?.set(api.quality)
 }
 
 // ---------- HUD ----------
@@ -111,6 +176,19 @@ async function boot() {
   const input = createInput(canvas, { touchRoot: $('touchRoot'), labels: game.touchLabels })
   const resize = () => { const r = $('stage').getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix() }
   new ResizeObserver(resize).observe($('stage')); resize()
+  applyView = k => {
+    if (!k || k === 'res') { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * view.res / 100); resize() }
+    if (!k || k === 'vol') audio.setVolume(view.vol / 100)
+    if (!k || k === 'fps') $('fpsOv').hidden = !view.fps
+  }
+  applyView()
+  // Bild malen: Sichtfeld-Zusatz nur für dieses Bild aufschlagen (Spiele setzen fov selbst)
+  const draw = () => {
+    const off = view.fov
+    if (off) { camera.fov = Math.max(10, Math.min(150, camera.fov + off)); camera.updateProjectionMatrix() }
+    renderer.render(scene, camera)
+    if (off) { camera.fov -= off; camera.updateProjectionMatrix() }
+  }
 
   bootWithHot({
     schema: 1,
@@ -132,18 +210,28 @@ async function boot() {
     },
   })
   async function startGameWithHooks(restore) {
-    api?.dispose()
+    api?.dispose(); api = null // Hauptschleife wartet, bis das neue Spiel fertig ist
     $('overOv').classList.add('hidden')
-    api = runGame({ R, scene, camera, renderer, spec: { ...game, camera: [...game.camera], world: { ...game.world } }, audio, hud })
-    await api.init(restore)
-    syncChips()
+    liveSpec = { ...game, camera: [...game.camera], world: { ...game.world } }
+    tuneUI?.started() // Neustart-Hinweis zurücksetzen: das neue Spiel nutzt die aktuellen Werte
+    const next = runGame({ R, scene, camera, renderer, spec: liveSpec, audio, hud })
+    await next.init(restore)
+    api = next
+    syncChips(); syncPause()
+  }
+  // Neustart behält Stil, Grafik und Kamera aus der Ansicht
+  restartGame = async () => {
+    const prev = api && { s: api.style, q: api.quality, c: api.camera }
+    await startGameWithHooks(null)
+    if (prev) { if (prev.s !== api.style) api.setStyle(prev.s); if (prev.q !== api.quality) api.setQuality(prev.q); api.setCamera(prev.c); syncChips() }
+    hud.toast('Neustart', 700)
   }
 
   $('playBtn').onclick = async () => { const ok = await audio.unlock(); metrics.audio = ok ? 'an' : 'blockiert'; running = true; $('startOv').classList.add('hidden'); canvas.focus?.(); renderMetrics() }
   $('againBtn').onclick = async () => { await startGameWithHooks(null); running = true }
 
   // Hauptschleife
-  let last = performance.now(), acc = 0, metricT = 0
+  let last = performance.now(), acc = 0, metricT = 0, fpsT = 0
   const DT = 1 / 60
   function frame(now) {
     const realDt = Math.min(0.1, (now - last) / 1000); last = now
@@ -151,18 +239,21 @@ async function boot() {
     if (api) {
       const i = input.read()
       if (i.pause && running) { api.g.paused = !api.g.paused; hud.toast(api.g.paused ? 'Pause' : 'Weiter', 700) }
+      syncPause()
       if (i.camNext) setTimeout(syncChips)
       api.setInput(running ? i : { throttle: 0, steer: 0 })
       if (running) {
-        acc = Math.min(acc + realDt * api.g.fx.timeScale(), 5 * DT)
+        acc = Math.min(acc + realDt * api.g.fx.timeScale() * view.speed, 5 * DT)
         while (acc >= DT) { api.step(DT); acc -= DT }
       }
       api.render(realDt)
-      renderer.render(scene, camera)
+      draw()
     }
     stats.frame(performance.now() - t + 0)
     metricT += realDt
-    if (metricT > 1) { metricT = 0; const s = createSnap(); metrics.fps = s.fps; metrics.p95 = s.p95; renderMetrics() }
+    fpsT += realDt
+    if (view.fps && fpsT > 0.5) { fpsT = 0; const s = createSnap(); $('fpsOv').textContent = `${s.fps} fps · p95 ${s.p95} ms${view.speed !== 1 ? ` · ${String(view.speed).replace('.', ',')}×` : ''}` }
+    if (metricT > 1) { metricT = 0; const s = createSnap(); metrics.fps = s.fps; metrics.p95 = s.p95; if (!$('pv-system').hidden) renderMetrics() }
     if (!window.__hub.manual) requestAnimationFrame(frame)
   }
   // fps aus echten Frame-Abständen
@@ -175,8 +266,9 @@ async function boot() {
   // Testschnittstelle für den Selbsttest (Headless)
   Object.assign(window.__hub, {
     backend, adapter,
-    stepFrames(n, inp = {}) { running = true; $('startOv').classList.add('hidden'); for (let k = 0; k < n; k++) { api.setInput({ throttle: 0, steer: 0, ...inp }); api.step(DT) } api.render(DT); renderer.render(scene, camera) },
+    stepFrames(n, inp = {}) { running = true; $('startOv').classList.add('hidden'); for (let k = 0; k < n; k++) { api.setInput({ throttle: 0, steer: 0, ...inp }); api.step(DT) } api.render(DT); draw() },
     state: () => api?.state(),
+    spec: () => liveSpec,
     game: () => api,
     metrics: () => ({ ...metrics }),
   })

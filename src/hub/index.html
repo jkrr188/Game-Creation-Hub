@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spielwerk</title>
-<meta name="claude:search" content="Spielwerk ist eine Werkstatt zum Spielebauen: links wählt man Art-Style, Perspektive und Grafikstufe, sieht den Asset-Katalog und die eigenen Spiele, rechts läuft das Spiel live. Das erste Spiel ist ein 3D-Autospiel mit Waffen in einer Arena, mit Wellen von Gegnern, Raketen und explodierenden Fässern. Ähnlich einem Game-Editor oder Level-Baukasten im Browser.">
+<meta name="claude:search" content="Spielwerk ist eine Werkstatt zum Spielebauen: links stellt man Spielwerte wie Motorleistung, Gewicht oder Waffenschaden mit Reglern live ein, wählt Art-Style, Kamera und Grafikstufe, sieht den Asset-Katalog und wechselt zwischen den eigenen Spielen, rechts läuft das Spiel live. Das erste Spiel ist ein 3D-Autospiel mit Waffen in einer Arena, mit Wellen von Gegnern, Raketen und explodierenden Fässern. Ähnlich einem Game-Editor oder Level-Baukasten im Browser.">
 <link rel="stylesheet" href="hub.css">
 </head>
 <body>
@@ -14,40 +14,74 @@
     <div class="gtitle"><span id="gameTitle">Schrott-Derby</span></div>
     <button id="panelBtn" class="ghost" aria-expanded="false" aria-controls="side">Werkstatt</button>
   </header>
-  <aside id="side" class="side">
-    <section>
-      <h2>Spiel</h2>
+  <aside id="side" class="side" aria-label="Werkstatt">
+    <div class="side-head">
+      <div class="switcher">
+        <label for="games" class="cap">Spiel</label>
+        <div class="select"><select id="games"></select></div>
+      </div>
       <p id="pitch" class="pitch"></p>
-      <div class="hint">Änderungen beschreibst du im Chat mit Claude. Hier siehst du sie live.</div>
-    </section>
-    <section>
-      <h2>Art-Style</h2>
-      <div id="styles" class="chips" role="radiogroup" aria-label="Art-Style"></div>
-      <p id="styleHint" class="small"></p>
-    </section>
-    <section>
-      <h2>Perspektive</h2>
-      <div id="cams" class="chips" role="radiogroup" aria-label="Perspektive"></div>
-    </section>
-    <section>
-      <h2>Grafik</h2>
-      <div id="quality" class="chips" role="radiogroup" aria-label="Grafikstufe"></div>
-    </section>
-    <section>
-      <h2>Katalog <span id="catCount" class="count"></span></h2>
-      <input id="catSearch" type="search" placeholder="Suchen: auto, fass, boss …" aria-label="Katalog durchsuchen">
-      <ul id="catalog" class="catalog"></ul>
-    </section>
-    <section>
-      <h2>Spiele</h2>
-      <ul class="games" id="games"></ul>
-    </section>
-    <section>
-      <h2>Messwerte</h2>
-      <dl id="metrics" class="metrics"></dl>
-      <div class="row"><button id="copyMetrics" class="ghost">Messwerte kopieren</button><button id="forceWebgl" class="ghost">WebGL erzwingen</button></div>
-      <p id="copyMsg" class="small" aria-live="polite"></p>
-    </section>
+      <div class="transport" role="group" aria-label="Spiel steuern">
+        <button id="pauseBtn" class="tbtn" type="button" title="Pause (P)"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-pause" d="M4.5 3v10M11.5 3v10"/><path class="i-play" d="M4.5 2.8v10.4L13 8z"/></svg><span>Pause</span></button>
+        <button id="restartBtn" class="tbtn" type="button" title="Spiel neu starten"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3"/><path d="M2.5 2.5v3.2h3.2"/></svg><span>Neustart</span></button>
+        <button id="fullBtn" class="tbtn" type="button" title="Spiel im Vollbild"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg><span>Vollbild</span></button>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Werkstatt-Bereiche">
+        <button role="tab" id="tab-werte" aria-controls="pv-werte" aria-selected="true">Werte</button>
+        <button role="tab" id="tab-ansicht" aria-controls="pv-ansicht" aria-selected="false" tabindex="-1">Ansicht</button>
+        <button role="tab" id="tab-assets" aria-controls="pv-assets" aria-selected="false" tabindex="-1">Assets</button>
+        <button role="tab" id="tab-system" aria-controls="pv-system" aria-selected="false" tabindex="-1">System</button>
+      </div>
+    </div>
+    <div class="pane" id="pv-werte" role="tabpanel" aria-labelledby="tab-werte">
+      <div class="pane-scroll" id="tune"></div>
+      <div class="pane-foot" id="tuneFoot"></div>
+    </div>
+    <div class="pane" id="pv-ansicht" role="tabpanel" aria-labelledby="tab-ansicht" hidden>
+      <div class="pane-scroll">
+        <section class="blk">
+          <h2 class="cap">Art-Style</h2>
+          <div id="styles" class="seg" role="radiogroup" aria-label="Art-Style"></div>
+          <p id="styleHint" class="small"></p>
+        </section>
+        <section class="blk">
+          <h2 class="cap">Kamera</h2>
+          <div id="cams" class="seg" role="radiogroup" aria-label="Kamera"></div>
+        </section>
+        <section class="blk">
+          <h2 class="cap">Grafikstufe</h2>
+          <div id="quality" class="seg" role="radiogroup" aria-label="Grafikstufe"></div>
+        </section>
+        <section class="blk">
+          <h2 class="cap">Bild &amp; Ton <button id="viewReset" class="link" type="button">Zurücksetzen</button></h2>
+          <div id="view" class="rows"></div>
+        </section>
+      </div>
+    </div>
+    <div class="pane" id="pv-assets" role="tabpanel" aria-labelledby="tab-assets" hidden>
+      <div class="pane-scroll">
+        <section class="blk">
+          <div class="search"><input id="catSearch" type="search" placeholder="Suchen: auto, fass, boss …" aria-label="Katalog durchsuchen"></div>
+          <div id="catKinds" class="filters" role="group" aria-label="Art filtern"></div>
+          <p class="small"><span id="catCount" class="count"></span></p>
+          <ul id="catalog" class="catalog"></ul>
+        </section>
+      </div>
+    </div>
+    <div class="pane" id="pv-system" role="tabpanel" aria-labelledby="tab-system" hidden>
+      <div class="pane-scroll">
+        <section class="blk">
+          <h2 class="cap">Messwerte</h2>
+          <dl id="metrics" class="metrics"></dl>
+          <div class="row"><button id="copyMetrics" class="ghost sm" type="button">Messwerte kopieren</button><button id="forceWebgl" class="ghost sm" type="button">WebGL erzwingen</button></div>
+          <p id="copyMsg" class="small" aria-live="polite"></p>
+        </section>
+        <section class="blk">
+          <h2 class="cap">So geht’s</h2>
+          <p class="hint">Größere Änderungen beschreibst du im Chat mit Claude. Unter „Werte“ probierst du Zahlen live aus und gibst sie dann an Claude.</p>
+        </section>
+      </div>
+    </div>
   </aside>
   <main class="stage" id="stage">
     <canvas id="c" aria-label="Spielfläche"></canvas>
@@ -81,6 +115,7 @@
       </div>
     </div>
     <div class="loading" id="loading"><div class="spin"></div><p id="loadTxt">Lade Engine …</p></div>
+    <div id="fpsOv" class="fps-ov" hidden aria-hidden="true"></div>
     <div id="touchRoot"></div>
   </main>
 </div>

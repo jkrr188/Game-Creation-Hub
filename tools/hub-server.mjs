@@ -22,13 +22,15 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 // Claude darf nur Spielcode und Oberfläche ändern – nicht Bau-Skripte, Pakete, Tests oder .git
 // (die führt der Dienst selbst aus). Modus „default“: alles Nicht-Erlaubte wird abgelehnt.
 const EDITABLE = ['./games/**', './src/**', './CREDITS.md', './docs/**']
-const ALLOWED_TOOLS = ['Read(./**)', 'Glob', 'Grep', ...EDITABLE.flatMap(p => [`Edit(${p})`, `Write(${p})`]), 'Bash(git status)', 'Bash(git diff)', 'Bash(git diff --stat)', 'Bash(git log --oneline -20)']
+const ALLOWED_TOOLS = ['Read(./**)', 'Glob', 'Grep', 'Workflow', 'Skill', 'TodoWrite', ...EDITABLE.flatMap(p => [`Edit(${p})`, `Write(${p})`]), 'Bash(git status)', 'Bash(git diff)', 'Bash(git diff --stat)', 'Bash(git log --oneline -20)']
 const DENIED_TOOLS = ['Edit(./package.json)', 'Write(./package.json)', 'Edit(./package-lock.json)', 'Write(./package-lock.json)', 'Edit(./tools/**)', 'Write(./tools/**)', 'Edit(./tests/**)', 'Write(./tests/**)', 'Edit(./.git/**)', 'Write(./.git/**)', 'WebFetch', 'WebSearch']
 const SYSTEM = [
+  'Wenn der Auftrag mit „ultracode“ beginnt, hat Joni die Mehr-Agenten-Arbeit eingeschaltet: nutze dann das Workflow-Werkzeug für größere Aufgaben (z. B. Entwurf mit mehreren Ansätzen, paralleles Umsetzen, Prüfen), bei Kleinigkeiten nicht.',
   'Du arbeitest in Spielwerk über den lokalen Chat im Browser. Joni sieht das Spiel live daneben.',
   'Antworte auf Deutsch, kurz und klar. Ändere das Spiel direkt in den Dateien.',
   'Die Vorschau baut und lädt nach deiner Antwort automatisch neu; du musst nichts veröffentlichen und nichts pushen.',
   'Speichern und Hochladen macht Joni mit dem Knopf „Speichern“.',
+  'Regler: Jedes neue Spiel bekommt in game.js eine Liste tune: [...] mit 6–12 passenden Reglern in 2–4 Gruppen ({ group, key: Pfad im Spec, label, min, max, step, show?, unit?, hint?, type?: toggle/choice, restart? }), z. B. Motorrad: Leistung, Spitze, Gewicht; Shooter: Waffen-Schaden, Feuerrate, Magazin und Modifikationen als Schalter; Auto: Motor, Grip, Lenkung. Die Laufzeit muss jeden Wert live lesen (oder per api.retune nachziehen), sonst restart: true setzen. Steht im Auftrag „Übernimm diese Werte fest“, trag die Zahlen als neue Standardwerte in game.js ein.',
   'Du darfst nur Dateien in games/, src/, docs/ und CREDITS.md ändern; Bash nur für git status/diff. Bau-Skripte, Pakete und Tests sind gesperrt – wenn dafür etwas nötig wäre, sag Joni, dass er es in einer Claude-Code-Sitzung machen lassen soll.',
 ].join(' ')
 
@@ -76,12 +78,17 @@ for (const d of ['src', 'games']) { try { watch(join(ROOT, d), { recursive: true
 
 // ---------- Claude ----------
 const MODELS = { '': 'Standard', sonnet: 'Sonnet', opus: 'Opus', haiku: 'Haiku' }
-let settings = { model: '', ...load('settings.json', {}) }
+const EFFORTS = { '': 'Standard', low: 'Niedrig', medium: 'Mittel', high: 'Hoch', xhigh: 'Sehr hoch', max: 'Maximal' }
+let settings = { model: '', effort: '', ultracode: false, ...load('settings.json', {}) }
 if (!(settings.model in MODELS)) settings.model = ''
+if (!(settings.effort in EFFORTS)) settings.effort = ''
+settings.ultracode = settings.ultracode === true
+const view = () => ({ model: settings.model, effort: settings.effort, ultracode: settings.ultracode })
 function claudeArgs() {
   const a = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-mode', 'default',
     '--allowedTools', ...ALLOWED_TOOLS, '--disallowedTools', ...DENIED_TOOLS, '--append-system-prompt', SYSTEM]
   if (settings.model) a.push('--model', settings.model)
+  if (settings.effort) a.push('--effort', settings.effort)
   if (sessionId) a.push('--resume', sessionId)
   return a
 }
@@ -93,7 +100,7 @@ const isLimitErr = t => /usage limit|rate limit|limit reached|hit your limit/i.t
 let actTimer = null, liveText = ''
 function sendActivity() {
   if (actTimer || !run) return
-  actTimer = setTimeout(() => { actTimer = null; if (run) send({ type: 'activity', a: { ...run.tracker.state(), now: Date.now(), model: settings.model }, live: liveText }) }, 250)
+  actTimer = setTimeout(() => { actTimer = null; if (run) send({ type: 'activity', a: { ...run.tracker.state(), now: Date.now(), ...run.opts }, live: liveText }) }, 250)
 }
 function handleEvent(ev) {
   if (ev.session_id && ev.session_id !== sessionId) { sessionId = ev.session_id; save('session.json', { id: sessionId }) }
@@ -110,8 +117,9 @@ function handleEvent(ev) {
   sendActivity()
 }
 async function startRun(text) {
-  push({ role: 'user', text })
-  run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), snap: null }
+  const opts = view()
+  push({ role: 'user', text, ...opts })
+  run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), snap: null, opts }
   liveText = ''
   send({ type: 'busy', v: true, kind: 'run' }); sendActivity()
   run.snap = await snapshot().catch(() => null)   // Stand vor Claudes Änderungen (für „Rückgängig“)
@@ -135,12 +143,23 @@ async function startRun(text) {
     if (!run?.stopped && code !== 0 && !run?.errShown) push({ role: 'error', text: isLoginErr(errBuf) ? LOGIN_MSG : isLimitErr(errBuf) ? 'Dein Claude-Limit ist gerade erreicht. Später nochmal versuchen.' : `Claude ist abgebrochen (Code ${code}). ${errBuf.trim().slice(-600)}` })
     finishRun(code)
   })
-  child.stdin.end(text)
+  // „ultracode“ im Auftrag schaltet bei Claude Code die Mehr-Agenten-Arbeit (Workflows) frei.
+  child.stdin.end(opts.ultracode ? `ultracode\n\n${text}` : text)
 }
-function finishRun(code) {
-  const r = run; run = null; clearTimeout(actTimer); actTimer = null; liveText = ''
-  const files = r.tracker.files(), secs = Math.round((Date.now() - r.tracker.state().started) / 1000)
-  push({ role: 'done', ok: !r.stopped && code === 0, stopped: r.stopped, secs, steps: r.tracker.state().steps, files, snap: files.length && r.snap ? r.snap : null })
+async function finishRun(code) {
+  const r = run, st = r.tracker.state()
+  clearTimeout(actTimer); actTimer = null
+  // Geänderte Dateien über Vorher/Nachher-Vergleich – erfasst auch Änderungen von Hilfs-Agenten (Ultracode).
+  let files = r.tracker.files()
+  if (r.snap) {
+    try {
+      const after = await snapshot()
+      files = (await git('diff-tree', '-r', '-z', '--name-only', '--no-renames', r.snap, after)).out.split('\0').filter(Boolean)
+    } catch (e) { console.error('Vergleich', e.message) }
+  }
+  run = null; liveText = ''
+  const secs = Math.round((Date.now() - st.started) / 1000)
+  push({ role: 'done', ok: !r.stopped && code === 0, stopped: r.stopped, secs, steps: st.steps, agents: st.agents, files, snap: files.length && r.snap ? r.snap : null, ...r.opts })
   send({ type: 'busy', v: false })
   if (pendingReload) { pendingReload = false; rebuildAndReload() }
 }
@@ -225,7 +244,7 @@ async function saveWork() {
 }
 
 // ---------- HTTP ----------
-const hello = () => ({ type: 'hello', history, busy: !!run || saving, kind: run ? 'run' : saving ? 'save' : null, build: lastBuild, watchOk, models: MODELS, model: settings.model, activity: run ? { ...run.tracker.state(), now: Date.now(), model: settings.model } : null, live: liveText })
+const hello = () => ({ type: 'hello', history, busy: !!run || saving, kind: run ? 'run' : saving ? 'save' : null, build: lastBuild, watchOk, models: MODELS, efforts: EFFORTS, ...view(), activity: run ? { ...run.tracker.state(), now: Date.now(), ...run.opts } : null, live: liveText })
 function json(res, code, v) { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 function body(req) {
   return new Promise((res, rej) => { let b = ''; req.on('data', d => { b += d; if (b.length > 100000) { rej(new Error('zu groß')); req.destroy() } }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}) } catch (e) { rej(e) } }) })
@@ -282,9 +301,11 @@ async function handle(req, res) {
     }
     if (p === '/api/stop') { if (run) { run.stopped = true; run.child?.kill('SIGTERM') } return json(res, 200, { ok: true }) }
     if (p === '/api/settings') {
-      const { model } = await body(req)
-      if (!(model in MODELS)) return json(res, 400, { error: 'Unbekanntes Modell' })
-      settings.model = model; save('settings.json', settings); send({ type: 'settings', model })
+      const b = await body(req)
+      if ('model' in b) { if (!(b.model in MODELS)) return json(res, 400, { error: 'Unbekanntes Modell' }); settings.model = b.model }
+      if ('effort' in b) { if (!(b.effort in EFFORTS)) return json(res, 400, { error: 'Unbekannte Denkstufe' }); settings.effort = b.effort }
+      if ('ultracode' in b) settings.ultracode = b.ultracode === true
+      save('settings.json', settings); send({ type: 'settings', ...view() })
       return json(res, 200, { ok: true })
     }
     if (p === '/api/undo') {
