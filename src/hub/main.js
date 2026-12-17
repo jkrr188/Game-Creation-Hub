@@ -54,7 +54,10 @@ function setupUI(spec) {
   chips($('quality'), Object.entries(Q_NAMES), spec.quality, k => api?.setQuality(k))
   renderCatalog(); $('catSearch').addEventListener('input', e => renderCatalog(e.target.value))
   renderMetrics()
-  $('panelBtn').onclick = () => { const o = $('side').classList.toggle('open'); $('panelBtn').setAttribute('aria-expanded', o) }
+  const narrow = matchMedia('(max-width:900px)')
+  const syncSide = () => { $('side').inert = narrow.matches && !$('side').classList.contains('open') }
+  $('panelBtn').onclick = () => { const o = $('side').classList.toggle('open'); $('panelBtn').setAttribute('aria-expanded', o); syncSide() }
+  narrow.addEventListener('change', syncSide); syncSide()
   $('copyMetrics').onclick = async () => {
     const txt = 'Spielwerk Messwerte\n' + Object.entries(metrics).map(([k, v]) => `${k}: ${v}`).join('\n') + `\nUA: ${navigator.userAgent}\nBildschirm: ${innerWidth}x${innerHeight} @${devicePixelRatio}`
     try { await navigator.clipboard.writeText(txt); $('copyMsg').textContent = 'Kopiert – einfach in den Chat einfügen.' }
