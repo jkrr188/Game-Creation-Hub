@@ -40,6 +40,8 @@ try {
   check(await page.isVisible('#chatIn'), 'Chat-Feld sichtbar')
   check(await page.locator('.suggest .chip').count() >= 3, 'Leerer Chat zeigt Vorschläge')
   check(await page.locator('#chatModel option').count() >= 3, 'Modell-Auswahl da')
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('spielwerk:draft', { detail: 'Übernimm diese Werte fest in game.js: x 1 → 2' })))
+  check((await page.inputValue('#chatIn')).startsWith('Übernimm diese Werte fest'), 'Regler-Werte landen im Chat-Feld (nicht gesendet)')
   await page.fill('#chatIn', 'Mach die Gegner schneller')
   await page.keyboard.press('Enter')
   await page.waitForSelector('.m.done', { timeout: 15000 })

@@ -313,7 +313,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if (front > 1.1) { if (b.speed > 8) return crash('wall'); b.speed = Math.min(b.speed, -1.5) }
       const gp = front < back - 0.3 ? back : (back + front) / 2 // Kante: Schwung der Rampe behalten
       const top = onTrack ? B.topSpeed : B.topSpeed * 0.65
-      let a = thr > 0 ? thr * B.accel * Math.max(0, 1 - b.speed / top) : thr < 0 ? (b.speed > 0.5 ? thr * 20 : b.speed > -4 ? -5 : 0) : 0
+      let a = thr > 0 ? thr * B.accel * (175 / (B.weight || 175)) * Math.max(0, 1 - b.speed / top) : thr < 0 ? (b.speed > 0.5 ? thr * 20 : b.speed > -4 ? -5 : 0) : 0
       a -= B.gravity * Math.sin(gp) + b.speed * Math.abs(b.speed) * 0.001 + clamp(b.speed, -1, 1) * (onTrack ? 0.3 : 2)
       b.speed += a * dt
       const rate = Math.min(B.turn, Math.abs(b.speed) * 0.35) / (1 + Math.abs(b.speed) * 0.02)

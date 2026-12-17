@@ -31,6 +31,10 @@ Danach liegt **Spielwerk** im App-Menü und auf dem Schreibtisch. Beim ersten Ma
 - **Neu** → neues Gespräch, das Spiel bleibt.
 - Der Dienst beendet sich selbst, wenn 45 Minuten kein Spielwerk-Tab offen ist.
 
+## Neue Version holen
+
+Einfach das **Spielwerk-Symbol doppelklicken**. Es holt den neuesten Stand von GitHub und startet bei Bedarf neu. Deine eigenen Änderungen aus dem Chat sichert es vorher, es geht nichts verloren.
+
 ## Wenn was hakt
 
 - Protokoll: `.spielwerk/server.log` im Repo-Ordner.
