@@ -19,6 +19,12 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 - Die Laufzeit muss den Wert live lesen oder in `api.retune(key, value)` nachziehen; sonst `restart: true`.
 - Joni-Werte liegen im Browser (`spielwerk-tune:<slug>`) und verfallen, sobald sich der Standard in `game.js` ändert. „An Claude geben“ schickt „Übernimm diese Werte fest …“ → Zahlen als neue Standardwerte eintragen.
 
+## Modelle (3D-Assets)
+- Hub → Assets → „Modelle suchen“ (nur lokal): KI (Haiku, ohne Werkzeuge) macht aus Jonis Begriff englische Suchwörter, `tools/asset-search.mjs` sucht auf Sketchfab + Poly Haven, nur CC0/CC-BY. Bilder laufen über `/api/assets/thumb`.
+- „Einbauen lassen“ lädt nach `games/<slug>/assets/<name>/` (`model.glb` oder `model.gltf`, `herkunft.json`), schreibt eine Zeile in `CREDITS.md` und schickt Claude den Auftrag. Sketchfab-Token liegt in `.spielwerk/sketchfab-token` (nie ausgeben).
+- Einbauen: im Spec `bike: { model: 'assets/<name>/model.glb' }` (Motorrad) bzw. `player: { model: … }` (Auto), auch als `{ url, size, rotateY, y, keepWheels, rider }`. Sonst `loadModel(url, { spec, size, rotateY })` aus `src/kit/assets.js`. Pfade relativ zu `games/<slug>/`, keine fremden Adressen, kein Draco/Meshopt.
+- `npm run build` kopiert `games/*/assets/**` nach `dist/hub/games/…`. Neue Modelle lösen kein Neuladen aus, erst die Code-Änderung.
+
 ## Regeln
 - Nichts per CDN laden, alles bündeln. Keine fetch-Aufrufe an fremde Hosts.
 - Audio/Pointer-Lock nur aus Klick-Handlern. `localStorage` immer in try/catch.

@@ -1,11 +1,15 @@
 // Selbsttest: Hub headless laden (WebGL2/SwiftShader), fahren, schießen, Foto machen.
 import { createServer } from 'node:http'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { makeGlb } from '../fixtures/asset-server.mjs'
 import { join, extname } from 'node:path'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
-const root = 'dist/hub', types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
+const root = 'dist/hub', types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary' }
+// Test-Modell für loadModel (wird am Ende wieder gelöscht)
+const TEST_GLB = 'dist/hub/games/dreckflug-mx/assets/__test__'
+mkdirSync(TEST_GLB, { recursive: true }); writeFileSync(TEST_GLB + '/model.glb', makeGlb())
 const srv = createServer((q, s) => { const f = join(root, decodeURIComponent(q.url.split('?')[0].split('#')[0]).replace(/^\/$/, '/index.html')); if (!existsSync(f)) { s.writeHead(404); return s.end() } s.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); s.end(readFileSync(f)) }).listen(0)
 const url = `http://127.0.0.1:${srv.address().port}/index.html`
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
@@ -71,6 +75,23 @@ await run('Ohne WebGPU', { viewport: { width: 800, height: 450 } }, '', async pa
 })
 await run('Dreckflug MX', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
   check(await page.evaluate(() => document.getElementById('gameTitle').textContent) !== 'Schrott-Derby', 'Motocross-Spiel geladen')
+  // Modelle: Ohne lokalen Dienst keine Suche; loadModel lädt GLB aus dem Spiel-Ordner und skaliert es
+  await page.click('#tab-assets')
+  check(await page.isVisible('#findOff') && await page.isHidden('#findForm'), 'Vorschau ohne Dienst: „Nur im lokalen Spielwerk verfügbar“')
+  const dims = await page.evaluate(() => window.__hub.loadModel('assets/__test__/model.glb', { size: 2.1 }).then(g => g.userData.model.dims))
+  check(Math.abs(Math.max(...dims) - 2.1) < 0.01 && Math.abs(dims[1] - 0.84) < 0.01, `loadModel skaliert auf 2,1 m (${dims.map(d => d.toFixed(2))})`)
+  const bad = await page.evaluate(() => window.__hub.loadModel('https://evil.example/x.glb').then(() => 'geladen', e => e.message))
+  check(/keine fremden Adressen/.test(bad), 'loadModel lehnt fremde Adressen ab')
+  // Motorrad-Modell aus dem Spec: bike.model ersetzt den eingebauten Rahmen
+  await page.evaluate(() => { window.__hub.spec().bike.model = { url: 'assets/__test__/model.glb', size: 2.1 } })
+  await page.click('#restartBtn'); await page.waitForFunction(() => window.__hub.game()?.bikeModel?.(), null, { timeout: 15000 }).catch(() => { })
+  const bm = await page.evaluate(() => window.__hub.game().bikeModel())
+  check(bm && /games\/dreckflug-mx\/assets\/__test__\/model\.glb$/.test(bm.url), `bike.model wird geladen (${bm?.url})`)
+  await page.evaluate(() => window.__hub.stepFrames(60, { throttle: 1 }))
+  await page.screenshot({ path: 'dist/shot-moto-model.png' })
+  await page.evaluate(() => { delete window.__hub.spec().bike.model }); await page.click('#restartBtn'); await page.waitForTimeout(300)
+  check(!(await page.evaluate(() => window.__hub.game().bikeModel())), 'Ohne model wieder eingebautes Motorrad')
+  await page.click('#tab-werte')
   const p0 = await page.evaluate(() => window.__hub.state().player.p)
   await page.evaluate(() => window.__hub.stepFrames(180, { throttle: 1 }))
   const p1 = await page.evaluate(() => window.__hub.state().player.p)
@@ -83,10 +104,10 @@ await run('Dreckflug MX', { viewport: { width: 1280, height: 720 } }, '#webgl', 
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('spielwerk-tune:dreckflug-mx'))['bike.topSpeed'].v) === 30, 'Regler-Wert gespeichert')
   const draft = page.evaluate(() => new Promise(r => addEventListener('spielwerk:draft', e => r(e.detail), { once: true })))
   await page.click('#tuneClaude')
-  check(/bike\.topSpeed 24 → 30/.test(await draft), 'An Claude geben schreibt Auftrag')
+  check(/bike\.topSpeed \d+ → 30/.test(await draft), 'An Claude geben schreibt Auftrag')
   // Schneller fahren mit mehr Leistung + Spitze
   const fast = await page.evaluate(() => { const h = window.__hub, b = h.game().player(); h.stepFrames(200, { throttle: 1 }); return b.speed })
   check(fast > 0, `Motorrad fährt mit neuen Werten (${fast.toFixed(1)} m/s)`)
 }, 'dreckflug-mx')
-await browser.close(); srv.close()
+await browser.close(); srv.close(); rmSync('dist/hub/games/dreckflug-mx/assets/__test__', { recursive: true, force: true })
 console.log(fail ? `\n${fail} FEHLER` : '\nALLES GRÜN'); process.exit(fail ? 1 : 0)

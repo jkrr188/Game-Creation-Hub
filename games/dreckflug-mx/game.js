@@ -8,6 +8,8 @@ export default defineGame({
   title: 'Dreckflug MX',
   pitch: 'Motocross aus der Helmsicht: Anlauf treffen, sauber abheben, im Landehang aufkommen und den Flow halten.',
   runtime: 'moto',
+  // Vorschläge für „Modelle suchen“ im Hub (Assets)
+  assetIdeas: ['Motocross-Bike', 'Helm', 'Rampe', 'Zuschauer'],
   style: 'realistic', quality: 'high',
   camera: ['ego', 'chase'],
   touchLabels: ['🦸', 'VOLL', '↺'],

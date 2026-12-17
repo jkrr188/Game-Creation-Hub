@@ -6,6 +6,7 @@ import { spawn, execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readFileSync, writeFileSync, existsSync, mkdirSync, watch, statSync, rmSync } from 'node:fs'
 import { createTracker } from './claude-activity.mjs'
+import { createAssets } from './asset-search.mjs'
 import { join, extname, resolve, sep, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -18,7 +19,7 @@ const IDLE_MS = Number(process.env.SPIELWERK_IDLE_MIN || 45) * 60000
 const TOKEN = randomBytes(24).toString('hex')
 const ORIGINS = new Set([`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`])
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`])
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ktx2': 'image/ktx2' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ktx2': 'image/ktx2', '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.jpeg': 'image/jpeg' }
 // Claude darf nur Spielcode und Oberfläche ändern – nicht Bau-Skripte, Pakete, Tests oder .git
 // (die führt der Dienst selbst aus). Modus „default“: alles Nicht-Erlaubte wird abgelehnt.
 const EDITABLE = ['./games/**', './src/**', './CREDITS.md', './docs/**']
@@ -31,6 +32,7 @@ const SYSTEM = [
   'Die Vorschau baut und lädt nach deiner Antwort automatisch neu; du musst nichts veröffentlichen und nichts pushen.',
   'Speichern und Hochladen macht Joni mit dem Knopf „Speichern“.',
   'Regler: Jedes neue Spiel bekommt in game.js eine Liste tune: [...] mit 6–12 passenden Reglern in 2–4 Gruppen ({ group, key: Pfad im Spec, label, min, max, step, show?, unit?, hint?, type?: toggle/choice, restart? }), z. B. Motorrad: Leistung, Spitze, Gewicht; Shooter: Waffen-Schaden, Feuerrate, Magazin und Modifikationen als Schalter; Auto: Motor, Grip, Lenkung. Die Laufzeit muss jeden Wert live lesen (oder per api.retune nachziehen), sonst restart: true setzen. Steht im Auftrag „Übernimm diese Werte fest“, trag die Zahlen als neue Standardwerte in game.js ein.',
+  'Modelle: Heruntergeladene 3D-Modelle liegen in games/<spiel>/assets/<name>/ (model.glb oder model.gltf, Herkunft in herkunft.json, Zeile in CREDITS.md – die Zeile muss bleiben). Einbauen: im Spec model: \'assets/<name>/model.glb\' (Motorrad: bike.model, Auto des Spielers: player.model, optional als Objekt { url, size, rotateY, y }) oder im Code loadModel(url, { spec, size, rotateY }) aus src/kit/assets.js (lädt, skaliert auf size Meter, stellt auf den Boden). Größe sinnvoll wählen (Motorrad ~2,1 m, Auto ~4,5 m, Helm ~0,3 m), Ausrichtung mit rotateY korrigieren, keine fremden Adressen laden.',
   'Du darfst nur Dateien in games/, src/, docs/ und CREDITS.md ändern; Bash nur für git status/diff. Bau-Skripte, Pakete und Tests sind gesperrt – wenn dafür etwas nötig wäre, sag Joni, dass er es in einer Claude-Code-Sitzung machen lassen soll.',
 ].join(' ')
 
@@ -44,6 +46,7 @@ let run = null            // laufender Claude-Aufruf
 let pendingReload = false
 let building = null, buildAgain = false, lastBuild = { ok: false, err: 'noch nicht gebaut' }
 let saving = false
+const assets = createAssets({ ROOT, STATE, CLAUDE })
 let watchOk = true
 const clients = new Set()
 let lastActive = Date.now()
@@ -74,7 +77,8 @@ function onChange() {
   clearTimeout(watchTimer)
   watchTimer = setTimeout(() => { if (run) pendingReload = true; else rebuildAndReload() }, 350)
 }
-for (const d of ['src', 'games']) { try { watch(join(ROOT, d), { recursive: true }, onChange) } catch (e) { watchOk = false; console.error('watch', d, e.message) } }
+// Heruntergeladene Modelle lösen kein Neuladen aus (kommt mit der nächsten Code-Änderung)
+for (const d of ['src', 'games']) { try { watch(join(ROOT, d), { recursive: true }, (ev, f) => { if (d === 'games' && f && /(^|[\\/])assets([\\/]|$)/.test(String(f))) return; onChange() }) } catch (e) { watchOk = false; console.error('watch', d, e.message) } }
 
 // ---------- Claude ----------
 const MODELS = { '': 'Standard', sonnet: 'Sonnet', opus: 'Opus', haiku: 'Haiku' }
@@ -290,6 +294,7 @@ async function handle(req, res) {
       req.on('close', () => { clearInterval(ka); clients.delete(res); lastActive = Date.now() })
       return
     }
+    if (p.startsWith('/api/assets/')) return await assetRoute(req, res, p, url)
     if (req.method !== 'POST' && p !== '/api/status') return json(res, 405, { error: 'POST erwartet' })
     if (p === '/api/status') return json(res, 200, { ...(await gitStatus()), busy: !!run, session: !!sessionId, build: lastBuild })
     if (p === '/api/chat') {
@@ -333,6 +338,42 @@ async function handle(req, res) {
     }
     json(res, 404, { error: 'Unbekannt' })
   } catch (e) { json(res, 400, { error: e.message }) }
+}
+
+// ---------- Modelle suchen + herunterladen ----------
+async function assetRoute(req, res, p, url) {
+  const m = req.method
+  try {
+    if (p === '/api/assets/status' && m === 'GET') return json(res, 200, assets.status())
+    if (p === '/api/assets/thumb' && m === 'GET') {
+      const t = await assets.thumb(url.searchParams.get('u') || '')
+      res.writeHead(200, { 'content-type': t.type, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" })
+      return res.end(t.data)
+    }
+    if (p === '/api/assets/token') {
+      if (m === 'DELETE') { assets.clearToken(); return json(res, 200, assets.status()) }
+      if (m === 'POST') { const { token } = await body(req); assets.setToken(token); return json(res, 200, assets.status()) }
+    }
+    if (p === '/api/assets/search' && m === 'POST') {
+      const { q, game } = await body(req)
+      return json(res, 200, await assets.search(q, game))
+    }
+    if (p === '/api/assets/import' && m === 'POST') {
+      const b = await body(req)
+      send({ type: 'import', state: 'start', name: String(b.name || '').slice(0, 120) })
+      try {
+        const r = await assets.importAsset(b, step => send({ type: 'import', state: step, name: String(b.name || '').slice(0, 120) }))
+        send({ type: 'import', state: 'done', name: r.name, path: r.path })
+        push({ role: 'info', text: `Modell „${r.name}“ (${r.license}, ${r.author}) geladen: ${r.path}` })
+        build() // Datei in die Vorschau kopieren, ohne die Seite neu zu laden
+        return json(res, 200, r)
+      } catch (e) { send({ type: 'import', state: 'error', name: String(b.name || '').slice(0, 120), error: e.message }); throw e }
+    }
+    return json(res, 404, { error: 'Unbekannt' })
+  } catch (e) {
+    if (!e.status) console.error('Modelle', e.message)
+    return json(res, e.status && e.status >= 400 && e.status < 600 ? e.status : 500, { error: e.status ? e.message : 'Da ging etwas schief: ' + e.message, needToken: e.needToken || undefined })
+  }
 }
 
 // Beendet sich selbst, wenn lange kein Browser mehr offen ist.

@@ -4,6 +4,7 @@ import { createWorld, createCar, DT, rotate, CAR_DIMS, HANDLING } from './physic
 import { buildCar, buildRoofGun, buildBarrel, buildCrate, buildRamp, buildRock, buildTree, buildPickup } from './models.js'
 import { applyStyle } from './styles.js'
 import { createFx } from './fx.js'
+import { loadModel, modelSpec, reportModelError } from './assets.js'
 
 export const defineGame = spec => spec
 
@@ -103,13 +104,18 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
   // Preset und Magazin gelten ab Neustart: beim Bauen merken, damit Live-Regler sie nicht halb übernehmen.
   let handlingBase = HANDLING.arcade, ammoMax = {}
   const playerHandling = () => ({ ...handlingBase, ...P.car })
-  let player
+  let player, playerModel = null
   function makePlayer(state) {
     handlingBase = HANDLING[P.handling] || HANDLING.arcade
     ammoMax = Object.fromEntries((P.weapons || []).map(w => [w, weapon(w)?.ammo]))
     const car = createCar(R, world, { pos: { x: 0, y: 1.3, z: -half + 18 }, yaw: 0, handling: playerHandling() })
     const mesh = buildCar('muscle', 'player'); root.add(mesh)
     const gun = buildRoofGun(); mesh.getObjectByName('roof_mount').add(gun)
+    // Eigenes Auto-Modell (spec.player.model): eingebaute Karosserie ausblenden, Waffe bleibt auf dem Dach
+    if (playerModel) {
+      for (const c of mesh.children) if (c.name !== 'roof_mount' && !(playerModel.keep?.wheels && c.name.startsWith('wheel_'))) c.visible = false
+      mesh.add(playerModel.obj); mesh.userData.custom = playerModel.obj
+    }
     player = { type: 'player', car, body: car.body, mesh, gun, hp: 100, maxHp: 100, alive: true, ammo: { ...Object.fromEntries((P.weapons || []).map(w => [w, weapon(w)?.ammo ?? Infinity])) }, cd: {}, hurtT: 0, upsideT: 0 }
     byCollider.set(car.collider.handle, player); ents.add(player)
     if (state) {
@@ -420,6 +426,8 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     async init(restore) {
       const { makeMaterial } = await import('./styles.js')
       makeMat = o => makeMaterial(style, o.userData.role, o.userData.matOpts)
+      const pm = modelSpec(P.model, { size: CAR_DIMS.l + 0.2, y: CAR_DIMS.wheelY - CAR_DIMS.wheelR })
+      if (pm) { try { playerModel = { obj: await loadModel(pm.url, { spec, ...pm }), keep: { wheels: !!pm.keepWheels } } } catch (e) { reportModelError(e, hud) } }
       makePlayer(restore?.player)
       if (restore) { g.score = restore.score || 0; style = restore.style || style; quality = restore.quality || quality; camIndex = Math.max(0, cams.indexOf(restore.cam)); g.wave = Math.max(0, (restore.wave || 1) - 1) }
       applyStyle(ctx, style, quality)

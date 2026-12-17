@@ -101,6 +101,18 @@ export function startChat() {
     input.focus(); input.setSelectionRange(input.value.length, input.value.length); input.scrollTop = input.scrollHeight
   })
 
+  // Auftrag von außen (z. B. „Einbauen lassen“ im Assets-Reiter): Joni hat ausdrücklich geklickt → direkt senden.
+  // Arbeitet Claude gerade, landet er im Feld und wird nicht gesendet.
+  addEventListener('spielwerk:send', async e => {
+    const d = e.detail || {}, t = String(typeof d === 'string' ? d : d.text || '').trim(), done = typeof d.done === 'function' ? d.done : () => { }
+    if (!t) return done('leer')
+    if (drawer.matches && !el.classList.contains('open')) { el.classList.add('open'); btn.setAttribute('aria-expanded', true); syncInert() }
+    if (busy) { dispatchEvent(new CustomEvent('spielwerk:draft', { detail: t })); return done('draft') }
+    const r = await api('/api/chat', { text: t })
+    if (r.error) { if (/arbeitet|Speichere/.test(r.error)) { dispatchEvent(new CustomEvent('spielwerk:draft', { detail: t })); return done('draft') } add({ role: 'error', text: r.error }); return done(r.error) }
+    done('sent')
+  })
+
   // Am Ende „kleben“, außer Joni hat selbst hochgescrollt (vor dem Anhängen gemessen).
   let pinned = true
   log.addEventListener('scroll', () => { pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 40 })
@@ -220,6 +232,7 @@ export function startChat() {
     const es = new EventSource('/api/events?t=' + TOKEN)
     es.onmessage = e => {
       const ev = JSON.parse(e.data)
+      dispatchEvent(new CustomEvent('spielwerk:server', { detail: ev }))
       if (ev.type === 'hello') {
         log.textContent = ''; steps = null; liveBubble = null
         models = ev.models || {}; efforts = ev.efforts || {}
