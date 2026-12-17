@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { applyStyle } from './styles.js'
 import { createFx } from './fx.js'
+import { loadModel, modelSpec, reportModelError } from './assets.js'
 
 const DS = 0.5, SIDE = 14, BASE = 6, FACE = 1.8, BANK = 0.46, LAND = 5 // FACE: Krümmung der Absprungrampe, BANK: Neigung der Anlieger, LAND: Länge des Landehangs je Meter Höhe
 const COLORS = {
@@ -718,7 +719,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     model.wf.position.y = 0.35 + b.sus * 0.6 - b.wh * 0.75; model.wr.position.y = 0.35 + b.sus * 0.6 + b.wh * 0.7
     stepPuffs(dt); for (const [i, q] of balloons.entries()) q.b.position.y = q.y + Math.sin(clock * 0.4 + i) * 1.5
     const r = model.rider
-    r.visible = !ego && !b.crash || !!b.crash && !ego
+    r.visible = (!ego && !b.crash || !!b.crash && !ego) && !model.noRider
     if (rider) { // Fahrer fliegt getrennt vom Motorrad
       if (r.parent !== root) root.add(r)
       r.position.set(rider.x, rider.y - 0.5, rider.z); r.rotation.set(rider.rot, b.yaw, 0)
@@ -786,6 +787,15 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
         quality = restore.quality || quality; camIndex = Math.max(0, cams.indexOf(restore.cam)); g.score = restore.score || 0
         lastS = (restore.s || 0) % T.L; if (lastS > 5) { respawn(); lapOk = false }
       }
+      // Eigenes Motorrad-Modell (spec.bike.model): ersetzt den eingebauten Rahmen, Fahrer bleibt (rider: false blendet ihn aus)
+      const bm = modelSpec(B.model, { size: 2.1 })
+      if (bm) {
+        try {
+          const obj = await loadModel(bm.url, { spec, ...bm })
+          for (const c of model.bike.children) if (c !== model.rider && !(bm.keepWheels && (c === model.wf || c === model.wr))) c.visible = false
+          model.bike.add(obj); model.custom = obj; model.noRider = bm.rider === false
+        } catch (e) { reportModelError(e, hud) }
+      }
       paint(); showDetail(); applyStyle(ctx, style, quality); camera.position.set(b.x, b.y + 3, b.z - 6); render(0, true); call('start')
     },
     setInput(i) { inp = i; if (i.camNext) camIndex++ },
@@ -795,7 +805,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     setCamera(c) { camIndex = Math.max(0, cams.indexOf(c)) },
     get style() { return style }, get quality() { return quality }, get camera() { return cams[camIndex % cams.length] }, get cameras() { return cams },
     state: () => ({ v: 3, style, quality, cam: cams[camIndex % cams.length], score: g.score, s: lastS, player: { p: [b.x, b.y, b.z], hp: 100, ammo: {} } }),
-    g, player: () => b,
+    g, player: () => b, bikeModel: () => model.custom?.userData.model || null,
     dispose() { fx.clear(); scene.remove(root); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },
   }
 }

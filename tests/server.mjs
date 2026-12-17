@@ -1,6 +1,7 @@
 // Selbsttest lokaler Dienst: Schutz, Chat-Ablauf mit Ersatz-Claude, Chat-Feld im Browser.
 import { spawn } from 'node:child_process'
-import { rmSync, existsSync } from 'node:fs'
+import { rmSync, existsSync, readFileSync, writeFileSync, statSync, readdirSync } from 'node:fs'
+import { startAssetFixture, SF_TOKEN, UID } from './fixtures/asset-server.mjs'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
@@ -9,7 +10,16 @@ let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
 const STATE = 'dist/test-state'
 rmSync(STATE, { recursive: true, force: true })
-const srv = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, SPIELWERK_PORT: PORT, SPIELWERK_STATE: STATE, CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_SKIP_BUILD: existsSync('dist/hub/index.html') ? '1' : '' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'pipe', 'inherit'] })
+const fx = await startAssetFixture()
+// Was der Test anlegt, wird am Ende wieder entfernt
+const CREDITS0 = readFileSync('CREDITS.md', 'utf8'), ASSETS = 'games/schrott-derby/assets', assetsBefore = existsSync(ASSETS) ? readdirSync(ASSETS) : null
+function cleanAssets() {
+  writeFileSync('CREDITS.md', CREDITS0)
+  if (!existsSync(ASSETS)) return
+  if (!assetsBefore) rmSync(ASSETS, { recursive: true, force: true })
+  else for (const f of readdirSync(ASSETS)) if (!assetsBefore.includes(f)) rmSync(`${ASSETS}/${f}`, { recursive: true, force: true })
+}
+const srv = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: PORT, SPIELWERK_STATE: STATE, CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_SKIP_BUILD: existsSync('dist/hub/index.html') ? '1' : '' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'pipe', 'inherit'] })
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 for (let i = 0; i < 240; i++) { try { if ((await fetch(BASE + '/api/ping')).ok) break } catch { } await sleep(250) }
 try {
@@ -27,6 +37,64 @@ try {
   check(!/immutable/.test((await fetch(BASE + '/hub.css')).headers.get('cache-control')), 'hub.css wird nicht dauerhaft gecacht')
   const st = await (await fetch(BASE + '/api/status', { headers: H })).json()
   check(st.branch !== undefined && st.busy === false, `Status (${st.branch})`)
+
+  // ---------- Modelle suchen + herunterladen (gegen Ersatz-Sketchfab/Poly-Haven) ----------
+  const api = (path, data, method) => fetch(BASE + path, { method: method || (data ? 'POST' : 'GET'), headers: H, body: data ? JSON.stringify(data) : undefined })
+  check((await (await api('/api/assets/status')).json()).sketchfabToken === false, 'Modelle: noch kein Sketchfab-Token')
+  check((await fetch(BASE + '/api/assets/status')).status === 403, 'Modelle: API ohne Schlüssel gesperrt')
+  const sr = await (await api('/api/assets/search', { q: 'motocross', game: 'schrott-derby' })).json()
+  check(sr.ai === true && sr.queries.join() === 'dirt bike,motocross helmet,enduro', `KI macht Suchwörter (bereinigt, ohne Doppelte): ${sr.queries}`)
+  check(/Schrott-Derby/.test(sr.note), `KI bekommt das Spiel als Zusammenhang (${sr.note})`)
+  const ids = sr.results.map(r => r.id)
+  check(ids.includes(UID.cc0) && ids.includes(UID.by) && ids.includes('dirt_bike_test'), `Treffer aus Sketchfab und Poly Haven (${sr.results.length})`)
+  check(!ids.includes(UID.nc) && !ids.includes(UID.sa), 'Nicht freie Lizenzen (by-nc, by-sa) fliegen raus')
+  check(new Set(sr.results.map(r => r.source + r.id)).size === sr.results.length, 'Keine doppelten Treffer')
+  const bike = sr.results.find(r => r.id === UID.cc0), helm = sr.results.find(r => r.id === UID.by)
+  check(bike.license === 'CC0' && helm.license === 'CC-BY 4.0' && bike.faces === 12400 && /-480\.png$/.test(bike.thumb), 'Lizenz, Dreiecke und passendes Vorschaubild gelesen')
+  check(sr.providers.every(p => p.ok), 'Beide Quellen erreichbar')
+  const sr2 = await (await api('/api/assets/search', { q: 'KAPUTT', game: 'schrott-derby' })).json()
+  check(sr2.ai === false && sr2.queries[0] === 'KAPUTT' && /unbrauchbar/.test(sr2.note), `KI-Fehler: sucht direkt nach dem Wort (${sr2.note})`)
+  check((await api('/api/assets/search', { q: '  ', game: 'schrott-derby' })).status === 400, 'Leere Suche abgelehnt')
+  // Vorschaubilder nur über den Dienst und nur von erlaubten Servern
+  const th = await fetch(`${BASE}/api/assets/thumb?t=${token}&u=${encodeURIComponent(bike.thumb)}`)
+  check(th.status === 200 && th.headers.get('content-type') === 'image/png', 'Vorschaubild über den Dienst')
+  for (const bad of ['https://evil.example/x.png', `http://127.0.0.1:${PORT}/api/ping`, 'file:///etc/passwd', 'http://media.sketchfab.com/x.png'])
+    check((await fetch(`${BASE}/api/assets/thumb?t=${token}&u=${encodeURIComponent(bad)}`)).status === 403, `Bild von fremdem Server abgelehnt (${bad})`)
+  check((await fetch(`${BASE}/api/assets/thumb?t=${token}&u=${encodeURIComponent(fx.base + '/media/seite.html')}`)).status === 415, 'Nur echte Bilder werden durchgereicht')
+  check((await fetch(`${BASE}/api/assets/thumb?u=${encodeURIComponent(bike.thumb)}`)).status === 403, 'Vorschaubild ohne Schlüssel gesperrt')
+  // Sketchfab-Token: wird gespeichert, aber nie zurückgegeben
+  const noTok = await api('/api/assets/import', { source: 'sketchfab', id: UID.cc0, game: 'schrott-derby', name: 'x' })
+  check(noTok.status === 401 && (await noTok.json()).needToken === true, 'Sketchfab ohne Token: freundlich abgelehnt')
+  check((await api('/api/assets/token', { token: 'kurz' })).status === 400, 'Unsinniger Token abgelehnt')
+  const tr = await api('/api/assets/token', { token: SF_TOKEN }), trText = await tr.text()
+  check(tr.ok && !trText.includes(SF_TOKEN) && JSON.parse(trText).sketchfabToken === true, 'Token gespeichert, Antwort ohne Token')
+  const stText = await (await api('/api/assets/status')).text()
+  check(!stText.includes(SF_TOKEN) && JSON.parse(stText).sketchfabToken === true, 'Status verrät den Token nicht')
+  check((statSync(`${STATE}/sketchfab-token`).mode & 0o777) === 0o600, 'Token-Datei nur für dich lesbar (600)')
+  // Pfad-Tricks
+  for (const [b, why] of [[{ source: 'polyhaven', id: 'dirt_bike_test', game: '../tools' }, 'Spiel ../tools'], [{ source: 'polyhaven', id: 'dirt_bike_test', game: 'schrott-derby/../..' }, 'Spiel mit ..'], [{ source: 'polyhaven', id: '../../etc', game: 'schrott-derby' }, 'ID mit ..'], [{ source: 'file', id: 'x', game: 'schrott-derby' }, 'fremde Quelle'], [{ source: 'sketchfab', id: UID.cc0 + '/../x', game: 'schrott-derby' }, 'Sketchfab-ID mit ..']])
+    check((await api('/api/assets/import', { name: 'x', ...b })).status === 400, `Abgelehnt: ${why}`)
+  const evil = await api('/api/assets/import', { source: 'polyhaven', id: 'evil_asset', game: 'schrott-derby', name: '../../böse' })
+  check(evil.status === 422 && !existsSync('games/schrott-derby/evil.txt') && !existsSync(`${ASSETS}/evil.txt`), 'Poly Haven mit ../-Dateipfad abgelehnt, nichts geschrieben')
+  check((await api('/api/assets/import', { source: 'sketchfab', id: UID.nc, game: 'schrott-derby', name: 'x' })).status === 403, 'Sketchfab: Lizenz wird vor dem Download nochmal geprüft')
+  const ng = await api('/api/assets/import', { source: 'sketchfab', id: UID.noglb, game: 'schrott-derby', name: 'x' })
+  check(ng.status === 422 && /keine GLB/.test((await ng.json()).error), 'Ohne GLB: klare Meldung')
+  const rd = await api('/api/assets/import', { source: 'polyhaven', id: 'redirect_asset', game: 'schrott-derby', name: 'x' })
+  check(rd.status === 502 && /Umleitung/.test((await rd.json()).error), 'Download-Umleitung auf fremden Server abgelehnt')
+  const br = await api('/api/assets/import', { source: 'polyhaven', id: 'broken_asset', game: 'schrott-derby', name: 'x' })
+  check(br.status === 422 && /kein gültiges Modell/.test((await br.json()).error), 'Kaputte Modelldatei: klare Meldung statt Absturz')
+  // Echte Downloads
+  const im = await (await api('/api/assets/import', { source: 'sketchfab', id: UID.cc0, game: 'schrott-derby', name: 'egal' })).json()
+  check(im.path === 'games/schrott-derby/assets/dirt-bike-enduro-450/model.glb' && readFileSync(im.path).subarray(0, 4).toString() === 'glTF', `Sketchfab-GLB gespeichert (${im.path || im.error})`)
+  const cr = readFileSync('CREDITS.md', 'utf8')
+  check(cr.includes('- Dirt Bike Enduro 450 von Moto Lena (CC0, https://sketchfab.com/3d-models/test-' + UID.cc0 + ') → games/schrott-derby/assets/dirt-bike-enduro-450/'), 'CREDITS-Zeile ergänzt')
+  const im2 = await (await api('/api/assets/import', { source: 'sketchfab', id: UID.cc0, game: 'schrott-derby', name: 'egal' })).json()
+  check(im2.path === im.path && readFileSync('CREDITS.md', 'utf8').split('dirt-bike-enduro-450/').length === 2, 'Gleiches Modell nochmal: gleicher Ordner, keine doppelte Zeile')
+  const ph = await (await api('/api/assets/import', { source: 'polyhaven', id: 'dirt_bike_test', game: 'schrott-derby', name: 'x' })).json()
+  check(ph.path === 'games/schrott-derby/assets/dirt-bike-test/model.gltf' && existsSync(`${ASSETS}/dirt-bike-test/dirt_bike_test.bin`) && existsSync(`${ASSETS}/dirt-bike-test/textures/dirt_bike_test_diff.png`), `Poly-Haven-glTF mit allen Teilen gespeichert (${ph.path || ph.error})`)
+  check(/Dirt Bike Test von Test Autorin \(CC0, https:\/\/polyhaven\.com\/a\/dirt_bike_test\)/.test(readFileSync('CREDITS.md', 'utf8')), 'CREDITS-Zeile für Poly Haven')
+  check(!readdirSync(ASSETS).some(f => f.startsWith('.')), 'Keine halbfertigen Download-Ordner übrig')
+  await api('/api/new', {}) // Download-Meldungen aus dem Chat räumen
 
   // Chat im Browser
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -119,6 +187,71 @@ try {
   await page.evaluate(() => setTimeout(() => { throw new Error('Testfehler im Spiel') }))
   await page.waitForSelector('.m.error:has-text("Testfehler im Spiel") button', { timeout: 5000 })
   check(true, 'Spielfehler mit Reparieren-Knopf')
+  // ---------- Assets-Reiter: suchen, Details, Einbauen lassen ----------
+  await page.evaluate(() => document.getElementById('chatLog').scrollTop = 1e6)
+  await page.click('#tab-assets')
+  check(/Muscle-Car/.test(await page.getAttribute('#findQ', 'placeholder')) && await page.locator('#findIdeas .fchip').count() === 4, 'Suchfeld mit Vorschlägen aus dem Spiel')
+  check(await page.isVisible('#catalog') && await page.isVisible('text=Eingebaute Teile'), 'Eingebaute Teile weiter darunter')
+  await page.fill('#findQ', 'motocross'); await page.press('#findQ', 'Enter')
+  await page.waitForSelector('#findGrid .mcard', { timeout: 15000 })
+  const cards = await page.locator('#findGrid .mcard').allTextContents()
+  check(cards.length >= 4 && !cards.some(t => /nicht frei/.test(t)), `Karten ohne nicht-freie Lizenzen (${cards.length})`)
+  check(/KI sucht nach: dirt bike · motocross helmet · enduro/.test(await page.textContent('#findNote')), 'Zeigt, wonach die KI sucht')
+  check(/freie Modelle · Sketchfab: \d+ · Poly Haven: \d+/.test(await page.textContent('#findStatus')), `Anzahl + Quellen angesagt (${await page.textContent('#findStatus')})`)
+  check(/12,4 k Dreiecke/.test(cards.join()) && /CC0/.test(cards.join()) && /CC-BY/.test(cards.join()), 'Karte: Dreiecke, Lizenz-Abzeichen')
+  await page.waitForFunction(() => [...document.querySelectorAll('#findGrid img')].slice(0, 4).every(i => i.complete && i.naturalWidth > 0), null, { timeout: 10000 }).catch(() => { })
+  const srcs = await page.$$eval('#findGrid img', a => a.map(i => i.getAttribute('src')))
+  check(srcs.length && srcs.every(s => s.startsWith('/api/assets/thumb?')), 'Seite lädt Bilder nur über den Dienst')
+  check(await page.$$eval('#findGrid img', a => a.filter(i => i.naturalWidth > 0).length) >= 4, 'Vorschaubilder sichtbar')
+  await page.evaluate(() => document.getElementById('assetsMain').scrollTop = 0)
+  for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await page.screenshot({ path: `dist/shot-assets-${scheme}.png` }) }
+  await page.emulateMedia({ colorScheme: 'light' })
+  // Detailansicht per Tastatur, Esc zurück
+  await page.locator('#findGrid .mcard').first().focus(); await page.keyboard.press('Enter')
+  await page.waitForSelector('#assetDetail:not([hidden])')
+  check(await page.evaluate(() => document.activeElement?.id) === 'mdName', 'Detail: Fokus springt auf den Namen')
+  check(await page.getAttribute('.md-ext', 'target') === '_blank' && /noopener/.test(await page.getAttribute('.md-ext', 'rel')), 'Link zu Sketchfab öffnet sicher in neuem Tab')
+  await page.keyboard.press('Escape')
+  check(await page.isHidden('#assetDetail') && await page.evaluate(() => document.activeElement?.classList.contains('mcard')), 'Esc: zurück zur Liste, Fokus auf der Karte')
+  // Ohne Token: Einrichtung direkt im Detail
+  await api('/api/assets/token', null, 'DELETE')
+  await page.click('#tab-system'); await page.click('#tab-assets')
+  await page.reload(); await page.waitForSelector('#chat'); await page.click('#tab-assets')
+  await page.fill('#findQ', 'motocross'); await page.click('#findGo')
+  await page.waitForSelector('#findGrid .mcard')
+  await page.locator('#findGrid .mcard', { hasText: 'Dirt Bike Enduro' }).click()
+  await page.waitForSelector('#assetDetail .tokenbox')
+  check(/kostenloses Konto/.test(await page.textContent('#assetDetail .tokenbox')) && await page.isDisabled('#assetDetail .go'), 'Ohne Token: Anleitung, Einbauen gesperrt')
+  check(await page.getAttribute('#assetDetail .tok-link', 'href') === 'https://sketchfab.com/settings/password' && await page.getAttribute('#assetDetail .tok-link', 'target') === '_blank', 'Token-Link öffnet Sketchfab-Einstellungen in neuem Tab')
+  check(await page.getAttribute('#assetDetail .tokenbox input', 'type') === 'password', 'Token-Feld verdeckt')
+  for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await page.screenshot({ path: `dist/shot-assets-token-${scheme}.png` }) }
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.fill('#assetDetail .tokenbox input', SF_TOKEN); await page.click('#assetDetail .tokenbox button')
+  await page.waitForSelector('#assetDetail .tokenbox', { state: 'detached' })
+  check(await page.isEnabled('#assetDetail .go'), 'Token gespeichert: Einbauen möglich')
+  await page.fill('#mdFor', 'als mein Auto')
+  for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await page.screenshot({ path: `dist/shot-assets-detail-${scheme}.png` }) }
+  await page.emulateMedia({ colorScheme: 'light' })
+  check(/Token gespeichert/.test(await page.evaluate(() => document.getElementById('sysToken').textContent)), 'System-Reiter zeigt Token-Status')
+  const doneBefore = await page.locator('.m.done').count()
+  await page.click('#assetDetail .go')
+  await page.waitForSelector('.m.user:has-text("Bau das Modell games/schrott-derby/assets/dirt-bike-enduro-450/model.glb")', { timeout: 15000 })
+  const sent = await page.locator('.m.user').last().textContent()
+  check(/„Dirt Bike Enduro 450“, CC0 von Moto Lena\) ins Spiel ein: als mein Auto\. Nutze loadModel aus src\/kit\/assets\.js/.test(sent), `Einbauen lassen schickt Auftrag an Claude (${sent.slice(0, 160)})`)
+  check(await page.locator('.m.info', { hasText: 'Modell „Dirt Bike Enduro 450“' }).count() >= 1, 'Chat meldet den Download')
+  await page.waitForFunction(n => document.querySelectorAll('.m.done').length > n, doneBefore, { timeout: 15000 })
+  check(/an Claude geschickt/.test(await page.textContent('#assetDetail .md-msg')), 'Detail sagt: an Claude geschickt')
+  check(await page.isDisabled('#assetDetail .go') && /An Claude geschickt/.test(await page.textContent('#assetDetail .go')), 'Nach dem Senden: Einbauen gesperrt (kein Doppel-Auftrag)')
+  // Claude arbeitet gerade → Auftrag landet im Feld statt gesendet
+  await page.fill('#chatIn', 'LANGSAM'); await page.click('#chatSend'); await page.waitForSelector('#live:not([hidden])')
+  await page.fill('#chatIn', '')
+  await page.click('#assetDetail .md-back'); await page.locator('#findGrid .mcard', { hasText: 'Dirt Bike Enduro' }).click()
+  await page.waitForSelector('#assetDetail .go:not([disabled])')
+  await page.click('#assetDetail .go')
+  await page.waitForFunction(() => /im Chat-Feld/.test(document.querySelector('#assetDetail .md-msg')?.textContent || ''), null, { timeout: 15000 })
+  check((await page.inputValue('#chatIn')).startsWith('Bau das Modell'), 'Während Claude arbeitet: Auftrag steht im Chat-Feld')
+  await page.click('#chatStop'); await page.waitForSelector('#live', { state: 'hidden', timeout: 10000 }).catch(() => { })
+  await page.fill('#chatIn', '')
   const mob = await browser.newPage({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true })
   await mob.goto(`http://localhost:${PORT}/`); await mob.waitForSelector('#chatBtn')
   await mob.click('#chatBtn')
@@ -130,4 +263,6 @@ try {
 srv.kill()
 rmSync('games/__probe__.txt', { force: true }); rmSync('games/__größe__.txt', { force: true })
 rmSync(STATE, { recursive: true, force: true })
+cleanAssets(); fx.close()
+check(readFileSync('CREDITS.md', 'utf8') === CREDITS0, 'CREDITS.md wieder wie vorher')
 console.log(fail ? `${fail} FEHLER` : 'DIENST GRÜN'); process.exit(fail ? 1 : 0)

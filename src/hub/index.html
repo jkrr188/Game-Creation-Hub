@@ -59,14 +59,29 @@
       </div>
     </div>
     <div class="pane" id="pv-assets" role="tabpanel" aria-labelledby="tab-assets" hidden>
-      <div class="pane-scroll">
+      <div class="pane-scroll" id="assetsMain">
+        <section class="blk find" aria-labelledby="findTitle">
+          <h2 class="cap" id="findTitle">Modelle suchen</h2>
+          <p id="findOff" class="small" hidden>Nur im lokalen Spielwerk verfügbar. Starte Spielwerk per Doppelklick, dann sucht die KI hier freie 3D-Modelle für dein Spiel.</p>
+          <form id="findForm" class="find-form" role="search">
+            <label for="findQ" class="sr">Begriff für 3D-Modelle</label>
+            <input id="findQ" type="search" autocomplete="off" enterkeyhint="search" maxlength="80">
+            <button id="findGo" class="go" type="submit">Suchen</button>
+          </form>
+          <div id="findIdeas" class="filters ideas" role="group" aria-label="Vorschläge"></div>
+          <p id="findNote" class="find-note" hidden></p>
+          <p id="findStatus" class="small find-status" role="status" aria-live="polite"></p>
+          <ul id="findGrid" class="mgrid" aria-label="Gefundene Modelle"></ul>
+        </section>
         <section class="blk">
-          <div class="search"><input id="catSearch" type="search" placeholder="Suchen: auto, fass, boss …" aria-label="Katalog durchsuchen"></div>
+          <h2 class="cap">Eingebaute Teile</h2>
+          <div class="search"><input id="catSearch" type="search" placeholder="Suchen: auto, fass, boss …" aria-label="Eingebaute Teile durchsuchen"></div>
           <div id="catKinds" class="filters" role="group" aria-label="Art filtern"></div>
           <p class="small"><span id="catCount" class="count"></span></p>
           <ul id="catalog" class="catalog"></ul>
         </section>
       </div>
+      <div class="pane-scroll mdetail" id="assetDetail" hidden role="region" aria-labelledby="mdName"></div>
     </div>
     <div class="pane" id="pv-system" role="tabpanel" aria-labelledby="tab-system" hidden>
       <div class="pane-scroll">
@@ -75,6 +90,10 @@
           <dl id="metrics" class="metrics"></dl>
           <div class="row"><button id="copyMetrics" class="ghost sm" type="button">Messwerte kopieren</button><button id="forceWebgl" class="ghost sm" type="button">WebGL erzwingen</button></div>
           <p id="copyMsg" class="small" aria-live="polite"></p>
+        </section>
+        <section class="blk" id="sysModels" hidden>
+          <h2 class="cap">Sketchfab-Zugang</h2>
+          <div id="sysToken"></div>
         </section>
         <section class="blk">
           <h2 class="cap">So geht’s</h2>
