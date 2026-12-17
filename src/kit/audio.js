@@ -31,6 +31,13 @@ export function createAudio() {
     pickup: () => { tone({ f0: 520, f1: 1040, dur: 0.12, vol: 0.12, type: 'triangle' }); setTimeout(() => tone({ f0: 780, f1: 1560, dur: 0.12, vol: 0.1, type: 'triangle' }), 70) },
     wave: () => { [0, 120, 240].forEach((t, i) => setTimeout(() => tone({ f0: 330 * (i + 2) / 2, f1: 330 * (i + 2) / 2, dur: 0.18, vol: 0.12, type: 'square' }), t)) },
     hurt: () => tone({ f0: 220, f1: 90, dur: 0.18, vol: 0.18, type: 'sawtooth' }),
+    land: () => { burst({ dur: 0.18, freq: 300, q: 0.6, vol: 0.35, type: 'lowpass', sweep: 0.3 }); tone({ f0: 110, f1: 50, dur: 0.15, vol: 0.2, type: 'sine' }) },
+    hard: () => { burst({ dur: 0.3, freq: 500, q: 0.5, vol: 0.45, sweep: 0.3 }); tone({ f0: 160, f1: 40, dur: 0.25, vol: 0.25, type: 'square' }) },
+    perfect: () => { [0, 70, 140].forEach((t, i) => setTimeout(() => tone({ f0: 660 * (1 + i * 0.26), f1: 660 * (1 + i * 0.26), dur: 0.12, vol: 0.09, type: 'triangle' }), t)) },
+    ring: () => { tone({ f0: 990, f1: 1980, dur: 0.18, vol: 0.1, type: 'triangle' }); setTimeout(() => tone({ f0: 1320, f1: 2640, dur: 0.2, vol: 0.08, type: 'triangle' }), 80) },
+    moo: () => { tone({ f0: 170, f1: 120, dur: 0.9, vol: 0.16, type: 'sawtooth' }); tone({ f0: 340, f1: 230, dur: 0.8, vol: 0.05, type: 'triangle' }) },
+    boing: () => tone({ f0: 180, f1: 700, dur: 0.35, vol: 0.14, type: 'sine' }),
+    turbo: () => burst({ dur: 0.5, freq: 1500, q: 0.6, vol: 0.2, sweep: 3 }),
   }
   return {
     async unlock() {
@@ -53,6 +60,13 @@ export function createAudio() {
       const t = ctx.currentTime
       engine.frequency.setTargetAtTime(40 + Math.abs(speed) * 4.5 + Math.abs(throttle) * 12, t, 0.08)
       engineGain.gain.setTargetAtTime(0.035 + Math.abs(throttle) * 0.05, t, 0.1)
+    },
+    // Motorrad: Frequenz + Lautstärke direkt (Spiel rechnet Drehzahl selbst)
+    motor(freq, vol) {
+      if (!ok()) return
+      const t = ctx.currentTime
+      engine.frequency.setTargetAtTime(freq, t, 0.05)
+      engineGain.gain.setTargetAtTime(vol, t, 0.08)
     },
     setMuted(m) { muted = m; if (engineGain && ctx) engineGain.gain.value = 0 },
     get running() { return ok() },

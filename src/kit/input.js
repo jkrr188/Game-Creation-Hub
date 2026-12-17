@@ -3,7 +3,7 @@ import nipplejs from 'nipplejs'
 
 export const isCoarsePointer = () => { try { return matchMedia('(pointer: coarse)').matches } catch { return false } }
 
-export function createInput(el, { touch = isCoarsePointer(), touchRoot } = {}) {
+export function createInput(el, { touch = isCoarsePointer(), touchRoot, labels = ['MG', '🚀', '↺'] } = {}) {
   const keys = new Set()
   const st = { fire: false, alt: false, camNext: false, flip: false, pause: false }
   let stick = { x: 0, y: 0 }, touchFire = false, touchAlt = false
@@ -31,7 +31,8 @@ export function createInput(el, { touch = isCoarsePointer(), touchRoot } = {}) {
     joy.on('move', (_, d) => { if (d?.vector) stick = { x: d.vector.x * Math.min(1, d.force), y: d.vector.y * Math.min(1, d.force) } })
     joy.on('end', () => { stick = { x: 0, y: 0 } })
     btns = document.createElement('div'); btns.className = 'touch-btns'
-    btns.innerHTML = '<button class="tb fire" aria-label="Feuer">MG</button><button class="tb alt" aria-label="Rakete">🚀</button><button class="tb flip" aria-label="Aufrichten">↺</button>'
+    btns.innerHTML = `<button class="tb fire" aria-label="${labels[0]}">${labels[0]}</button><button class="tb alt" aria-label="${labels[1]}">${labels[1]}</button><button class="tb flip" aria-label="${labels[2]}">${labels[2]}</button>`
+    labels.forEach((l, i) => { if (!l) btns.children[i].hidden = true })
     touchRoot.appendChild(btns)
     const hold = (sel, on, off) => { const b = btns.querySelector(sel); b.addEventListener('touchstart', e => { e.preventDefault(); on() }, { passive: false }); b.addEventListener('touchend', e => { e.preventDefault(); off() }, { passive: false }) }
     hold('.fire', () => touchFire = true, () => touchFire = false)

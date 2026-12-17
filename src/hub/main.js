@@ -3,7 +3,13 @@ import { bootWithHot } from '../kit/hot.js'
 import { STYLES } from '../kit/styles.js'
 import { CATALOG } from '../kit/models.js'
 import { isCoarsePointer } from '../kit/input.js'
-import game from '../../games/schrott-derby/game.js'
+import derby from '../../games/schrott-derby/game.js'
+import moto from '../../games/dreckflug-mx/game.js'
+
+const GAMES = { 'dreckflug-mx': moto, 'schrott-derby': derby }
+let slug = 'dreckflug-mx'
+try { const s = localStorage.getItem('spielwerk-spiel'); if (Object.hasOwn(GAMES, s)) slug = s } catch { }
+const game = GAMES[slug]
 
 const $ = id => document.getElementById(id)
 const t0 = performance.now()
@@ -39,6 +45,9 @@ function renderMetrics() {
 function setupUI(spec) {
   $('gameTitle').textContent = spec.title; $('ovTitle').textContent = spec.title
   $('pitch').textContent = spec.pitch; $('ovPitch').textContent = spec.pitch
+  if (spec.keys) $('keys').innerHTML = spec.keys.map(([k, t]) => `<li><kbd>${k}</kbd> ${t}</li>`).join('')
+  $('games').innerHTML = Object.entries(GAMES).map(([k, v]) => `<li class="${k === slug ? 'on' : ''}"><b>${v.title}</b><button class="ghost" data-k="${k}">${k === slug ? 'läuft' : 'spielen'}</button></li>`).join('')
+  $('games').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k || k === slug) return; try { localStorage.setItem('spielwerk-spiel', k) } catch { } location.reload() }
   chips($('styles'), Object.entries(STYLES).map(([k, v]) => [k, v.name]), spec.style, k => { api?.setStyle(k); $('styleHint').textContent = STYLES[k].hint })
   $('styleHint').textContent = STYLES[spec.style].hint
   chips($('cams'), spec.camera.map(c => [c, CAM_NAMES[c] || c]), spec.camera[0], k => api?.setCamera(k))
@@ -69,12 +78,15 @@ const hud = {
   pop(t) { const d = document.createElement('div'); d.textContent = t; $('pops').append(d); setTimeout(() => d.remove(), 1000) },
   hurt() { const h = $('hurt'); h.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => h.classList.remove('on'))) },
   update(s) {
-    const pct = Math.max(0, s.hp / s.maxHp * 100)
-    $('hpBar').style.width = pct + '%'; $('hpBar').classList.toggle('low', pct < 30); $('hpTxt').textContent = Math.max(0, Math.ceil(s.hp))
-    $('score').textContent = s.score.toLocaleString('de-DE'); $('wave').textContent = `Welle ${s.wave} · ${s.enemies} Gegner`
+    $('hpBar').parentElement.style.display = s.hp == null ? 'none' : ''
+    if (s.hp != null) {
+      const pct = Math.max(0, s.hp / s.maxHp * 100)
+      $('hpBar').style.width = pct + '%'; $('hpBar').classList.toggle('low', pct < 30); $('hpTxt').textContent = Math.max(0, Math.ceil(s.hp))
+    }
+    $('score').textContent = s.score.toLocaleString('de-DE'); $('wave').textContent = s.info ?? `Welle ${s.wave} · ${s.enemies} Gegner`
     $('combo').textContent = s.combo > 1 ? `×${s.combo} Combo` : ''
     $('speed').textContent = `${Math.round(s.speed)} km/h`
-    const a = s.ammo.map(x => x.n === Infinity ? '<b>MG ∞</b>' : `<b>🚀 ${x.n}</b>`).join('')
+    const a = s.chips ?? s.ammo.map(x => x.n === Infinity ? '<b>MG ∞</b>' : `<b>🚀 ${x.n}</b>`).join('')
     if ($('ammo').innerHTML !== a) $('ammo').innerHTML = a
   },
   gameOver(score, wave) { $('overTxt').textContent = `${score.toLocaleString('de-DE')} Punkte · bis Welle ${wave}`; $('overOv').classList.remove('hidden') },
@@ -84,8 +96,8 @@ const hud = {
 async function boot() {
   setupUI(game)
   $('loadTxt').textContent = 'Lade Engine …'
-  const [{ createRenderer, createStats }, THREE, { initPhysics }, { runGame }, { createInput }, { createAudio }] = await Promise.all([
-    import('../kit/render.js'), import('three/webgpu'), import('../kit/physics.js'), import('../kit/runtime.js'), import('../kit/input.js'), import('../kit/audio.js'),
+  const [{ createRenderer, createStats }, THREE, { initPhysics }, runGame, { createInput }, { createAudio }] = await Promise.all([
+    import('../kit/render.js'), import('three/webgpu'), import('../kit/physics.js'), game.runtime === 'moto' ? import('../kit/moto.js').then(m => m.runMoto) : import('../kit/runtime.js').then(m => m.runGame), import('../kit/input.js'), import('../kit/audio.js'),
   ])
   $('loadTxt').textContent = 'Starte Physik …'
   const R = await initPhysics()
@@ -96,14 +108,15 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 600)
   const stats = createStats()
   const audio = createAudio()
-  const input = createInput(canvas, { touchRoot: $('touchRoot') })
+  const input = createInput(canvas, { touchRoot: $('touchRoot'), labels: game.touchLabels })
   const resize = () => { const r = $('stage').getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix() }
   new ResizeObserver(resize).observe($('stage')); resize()
 
   bootWithHot({
     schema: 1,
-    getState: () => api ? { ...api.state(), running } : null,
+    getState: () => api ? { ...api.state(), running, game: slug } : null,
     start: async (restored) => {
+      if (restored?.game !== slug) restored = null // Stand gehört zu einem anderen Spiel
       metrics.zustand = restored ? 'wiederhergestellt' : 'neu'
       wantedState = restored
       await startGameWithHooks(restored)
