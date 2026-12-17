@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { applyStyle } from './styles.js'
 import { createFx } from './fx.js'
-import { loadModel, modelSpec, reportModelError } from './assets.js'
+import { loadModel, modelSpec, reportModelError, loadTextureSet, groundSpec, loadSky } from './assets.js'
 
 const DS = 0.5, SIDE = 14, BASE = 6, FACE = 1.8, BANK = 0.46, LAND = 5 // FACE: Krümmung der Absprungrampe, BANK: Neigung der Anlieger, LAND: Länge des Landehangs je Meter Höhe
 const COLORS = {
@@ -289,10 +289,12 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2))
     geo.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); geo.setIndex(I)
     const m = mesh(geo, 0xffffff, null, null, 'rock'); m.userData.matOpts = { color: 0xffffff, vertexColors: true, map: grain }; m.userData.castShadow = false
-    root.add(m); chunks.push({ geo, cells })
+    root.add(m); chunks.push({ geo, cells, m })
   }
   function paint() {
     const pal = COLORS[style] || COLORS.toon, a = new THREE.Color(pal.grass), b = new THREE.Color(pal.dirt), c = new THREE.Color()
+    // Mit heruntergeladenem Gelände-Boden: Bild in Originalfarbe, Fahrbahn nur leicht erdig getönt
+    if (groundTex) { a.set(0xffffff); b.lerp(WHITE, 0.45) }
     for (const ch of chunks) {
       const at = ch.geo.attributes.color
       ch.cells.forEach((k, i) => {
@@ -303,6 +305,59 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
         c.multiplyScalar(patch * rut * (0.92 + ((k * 7919) % 97) / 97 * 0.16)); at.setXYZ(i, c.r, c.g, c.b)
       })
       at.needsUpdate = true
+    }
+  }
+
+  // ---------- Heruntergeladene Böden: world.ground = Gelände, track.surface = Fahrbahn (eigenes Band über der Strecke) ----------
+  const W = spec.world || {}
+  let groundTex = null, trackTex = null, ribbon = null
+  const tileOf = gs => gs.tile > 0 ? gs.tile : gs.repeat > 0 ? 120 / gs.repeat : 4
+  function applyTerrain() {
+    for (const ch of chunks) {
+      const o = ch.m.userData.matOpts
+      if (groundTex) { o.texSet = groundTex.set; o.texRepeat = 5 / tileOf(groundTex.spec) } else { delete o.texSet; delete o.texRepeat }
+    }
+    paint()
+  }
+  function buildRibbon() {
+    // Band entlang der Mittellinie (je 1 m eine Reihe, 8 Streifen quer), folgt Höhe, Anliegern und Sprüngen
+    const hw = T.W + 1, n = 8, cols = n + 1, P = [], Nn = [], UV = [], I = []
+    const rows = []; for (let i = 0; i < T.N; i += 2) rows.push(T.pts[i]); rows.push({ ...T.pts[0], s: T.L })
+    for (const p of rows) for (let j = 0; j < cols; j++) {
+      const d = -hw + 2 * hw * j / n, x = p.x + Math.cos(p.yaw) * d, z = p.z - Math.sin(p.yaw) * d
+      const gx = T.height(x - 1, z) - T.height(x + 1, z), gz = T.height(x, z - 1) - T.height(x, z + 1), q = Math.hypot(gx, 2, gz)
+      P.push(x, T.height(x, z) + 0.05, z); Nn.push(gx / q, 2 / q, gz / q); UV.push(d, p.s)
+    }
+    // Über Bussen (Lücke eines Doubles mit bus) kein Band, sonst läge es auf den Dächern
+    const overBus = s => T.feats.some(f => f.bus && s > f.s + f.up + 1 && s < f.s + f.up + 4 + f.bus * 4 + 1)
+    for (let r = 0; r + 1 < rows.length; r++) {
+      if (overBus(rows[r].s) || overBus(rows[r + 1].s)) continue
+      for (let j = 0; j < n; j++) { const a = r * cols + j, b = a + cols; I.push(a, b, a + 1, a + 1, b, b + 1) }
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); geo.setIndex(I)
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); m.userData.role = 'rock'; m.userData.castShadow = false; m.name = 'fahrbahn'
+    root.add(m); return m
+  }
+  function applyTrack() {
+    if (trackTex && !ribbon) ribbon = buildRibbon()
+    if (!ribbon) return
+    ribbon.visible = !!trackTex
+    ribbon.userData.matOpts = trackTex ? { color: 0xffffff, texSet: trackTex.set, texRepeat: 1 / tileOf(trackTex.spec), polygonOffset: true } : { color: 0xffffff }
+  }
+  // Deko-Modelle um die Strecke (ohne Kollision): world.scenery: [{ url, size, along, side, rotateY } | { url, size, pos: [x, y, z] }]
+  const scenery = []
+  async function loadScenery(list) {
+    for (const it of (Array.isArray(list) ? list : []).slice(0, 40)) {
+      const ms = modelSpec(it, { size: 10 }); if (!ms) continue
+      try {
+        const obj = await loadModel(ms.url, { spec, ...ms })
+        let x, z, yaw = 0
+        if (Array.isArray(it.pos)) { x = Number(it.pos[0]) || 0; z = Number(it.pos[2]) || 0 }
+        else { const p = side(Number(it.along) || 0, Number(it.side) || 0); x = p.x; z = p.z; yaw = p.yaw }
+        const y = Array.isArray(it.pos) && Number.isFinite(it.pos[1]) ? it.pos[1] : T.height(x, z)
+        obj.position.set(x, y, z); obj.rotation.y = yaw; obj.name = 'deko:' + ms.url; root.add(obj); scenery.push(obj)
+      } catch (e) { reportModelError(e, hud, 'Deko-Modell fehlt') }
     }
   }
 
@@ -678,6 +733,13 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
           model.bike.add(obj); model.custom = obj; model.noRider = bm.rider === false
         } catch (e) { reportModelError(e, hud) }
       }
+      // Boden, Fahrbahn, Himmel, Deko aus dem Spec; fehlt etwas, bleibt der Standard (Meldung + Fehlerkarte)
+      const gs = groundSpec(W.ground), ts = groundSpec(spec.track?.surface)
+      if (gs) { try { groundTex = { set: await loadTextureSet(gs.texture, { spec }), spec: gs } } catch (e) { reportModelError(e, hud, 'Boden fehlt – Standard genommen') } }
+      if (ts) { try { trackTex = { set: await loadTextureSet(ts.texture, { spec }), spec: ts } } catch (e) { reportModelError(e, hud, 'Fahrbahn fehlt – Standard genommen') } }
+      if (W.sky) { try { ctx.sky = await loadSky(W.sky, { spec }) } catch (e) { reportModelError(e, hud, 'Himmel fehlt – Standard genommen') } }
+      if (W.scenery) await loadScenery(W.scenery)
+      applyTerrain(); applyTrack()
       paint(); showDetail(); applyStyle(ctx, style, quality); camera.position.set(b.x, b.y + 3, b.z - 6); render(0, true); call('start')
     },
     setInput(i) { inp = i; if (i.camNext) camIndex++ },
@@ -688,6 +750,11 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     get style() { return style }, get quality() { return quality }, get camera() { return cams[camIndex % cams.length] }, get cameras() { return cams },
     state: () => ({ v: 3, style, quality, cam: cams[camIndex % cams.length], score: g.score, s: lastS, player: { p: [b.x, b.y, b.z], hp: 100, ammo: {} } }),
     g, player: () => b, bikeModel: () => model.custom?.userData.model || null,
+    // Hub „Sofort anwenden“: Gelände-Boden, Fahrbahn und Himmel live tauschen (null = Standard)
+    async setGround(v) { const gs = groundSpec(v); groundTex = gs ? { set: await loadTextureSet(gs.texture, { spec }), spec: gs } : null; applyTerrain(); applyStyle(ctx, style, quality); return true },
+    async setTrackSurface(v) { const ts = groundSpec(v); trackTex = ts ? { set: await loadTextureSet(ts.texture, { spec }), spec: ts } : null; applyTrack(); applyStyle(ctx, style, quality); return true },
+    async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyStyle(ctx, style, quality); return true },
+    world: () => ({ ground: groundTex?.set.dir || null, track: trackTex?.set.dir || null, sky: !!ctx.sky, scenery: scenery.map(o => o.userData.model?.url), ribbon: !!ribbon?.visible }),
     dispose() { fx.clear(); scene.remove(root); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },
   }
 }

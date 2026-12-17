@@ -14,7 +14,9 @@ process.stdin.on('end', async () => {
     const ok = arg('--model') === 'haiku' && args.includes('--no-session-persistence') && !args.includes('--allowedTools')
     const game = (input.match(/^Game: (.*?) –/m) || [])[1] || '?'
     if (input.includes('KAPUTT') || !ok) { process.stdout.write('das ist kein JSON'); return }
-    const result = '```json\n' + JSON.stringify({ queries: ['dirt bike', 'Motocross Helmet!', 'dirt bike', 'enduro'], note: `Sucht Geländemotorräder und Helme für ${game}.` }) + '\n```'
+    const cat = (input.match(/^Category: (\w+)/m) || [])[1] || '?'
+    const queries = { ground: ['asphalt', 'gravel road'], sky: ['sunset', 'clear sky'], places: ['drift parking lot', 'race track', 'dirt bike'] }[cat] || ['dirt bike', 'Motocross Helmet!', 'dirt bike', 'enduro']
+    const result = '```json\n' + JSON.stringify({ queries, note: `Sucht Geländemotorräder und Helme für ${game} [${cat}].` }) + '\n```'
     process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result }))
     return
   }

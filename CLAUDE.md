@@ -19,11 +19,18 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 - Die Laufzeit muss den Wert live lesen oder in `api.retune(key, value)` nachziehen; sonst `restart: true`.
 - Joni-Werte liegen im Browser (`spielwerk-tune:<slug>`) und verfallen, sobald sich der Standard in `game.js` ändert. „An Claude geben“ schickt „Übernimm diese Werte fest …“ → Zahlen als neue Standardwerte eintragen.
 
-## Modelle (3D-Assets)
-- Hub → Assets → „Modelle suchen“ (nur lokal): KI (Haiku, ohne Werkzeuge) macht aus Jonis Begriff englische Suchwörter, `tools/asset-search.mjs` sucht auf Sketchfab + Poly Haven, nur CC0/CC-BY. Bilder laufen über `/api/assets/thumb`.
-- „Einbauen lassen“ lädt nach `games/<slug>/assets/<name>/` (`model.glb` oder `model.gltf`, `herkunft.json`), schreibt eine Zeile in `CREDITS.md` und schickt Claude den Auftrag. Sketchfab-Token liegt in `.spielwerk/sketchfab-token` (nie ausgeben).
-- Einbauen: im Spec `bike: { model: 'assets/<name>/model.glb' }` (Motorrad) bzw. `player: { model: … }` (Auto), auch als `{ url, size, rotateY, y, keepWheels, rider }`. Sonst `loadModel(url, { spec, size, rotateY })` aus `src/kit/assets.js`. Pfade relativ zu `games/<slug>/`, keine fremden Adressen, kein Draco/Meshopt.
-- `npm run build` kopiert `games/*/assets/**` nach `dist/hub/games/…`. Neue Modelle lösen kein Neuladen aus, erst die Code-Änderung.
+## Modelle, Strecken, Böden, Himmel (Assets)
+- Hub → Assets → „Assets suchen“ (nur lokal): Kategorie wählen (Alles · Fahrzeuge · Figuren · Waffen · Strecken & Orte · Requisiten · Böden · Himmel). KI (Haiku, ohne Werkzeuge) macht aus Jonis Begriff + Kategorie englische Suchwörter, `tools/asset-search.mjs` sucht: Modelle/Orte auf Sketchfab (mit Kategorie-Filter) + Poly Haven, Böden auf Poly Haven (Texturen) + ambientCG, Himmel auf Poly Haven (HDRIs). Nur CC0/CC-BY. Bilder laufen über `/api/assets/thumb`. Vorschläge je Kategorie: `assetIdeas: { all: [...], places: [...], ground: [...], sky: [...] }` in `game.js`.
+- Download nach `games/<slug>/assets/<name>/` + `herkunft.json` (mit `kind`) + Zeile in `CREDITS.md` (muss bleiben): Modell/Ort `model.glb`/`model.gltf`, Boden `color.jpg` (+ `normal.jpg`, `rough.jpg`, `ao.jpg`), Himmel `sky.hdr`. Sketchfab-Token liegt in `.spielwerk/sketchfab-token` (nie ausgeben).
+- „Einbauen lassen“ schickt Claude den Auftrag. Böden und Himmel auch „Sofort anwenden“ (live, ohne Claude, bis zum Neuladen); „Behalten“ schickt Claude die eine Spec-Zeile.
+- Einbauen im Spec (Pfade relativ zu `games/<slug>/`, keine fremden Adressen, kein Draco/Meshopt):
+  - Fahrzeug: `bike: { model: 'assets/<name>/model.glb' }` (Motorrad) bzw. `player: { model: … }` (Auto), auch `{ url, size, rotateY, y, keepWheels, rider }`. Sonst `loadModel(url, { spec, size | scale, rotateY })` aus `src/kit/assets.js`.
+  - Strecke/Ort (Auto-Arena): `world.model: { url, size: 120 | scale, y, rotateY, collide: true, spawn?: [x, y, z], spawnYaw?, walls?: false }`. Auto fährt auf dem Modell (fester Rapier-Trimesh, höchstens 300 k Dreiecke, sonst Arena + Meldung), Gegner/Requisiten/Pickups landen per Strahl auf der Oberfläche, Rausfallen → zurück zum Start. `collide: false` = nur Deko in der normalen Arena. Ohne `world.model` bleibt alles wie bisher.
+  - Boden: `world.ground: { texture: 'assets/<name>/', tile: 4 }` (tile = Meter je Kachel; Derby auch `repeat` = Kacheln über die Arena). Motocross: `world.ground` = Gelände, `track.surface: { texture, tile }` = Fahrbahn (Band über der Strecke). Realistisch: Farbe + Normal + Rauheit + AO; Toon/Low-Poly: nur Farbbild, leicht in Stil-Farbe getönt.
+  - Himmel: `world.sky: { hdri: 'assets/<name>/sky.hdr', intensity: 1, background: true }` → Hintergrund in allen Stilen, Licht/Spiegelungen in Realistisch (voll) und Low-Poly (halb), Toon nur Hintergrund. Ohne `sky` der eingebaute Himmel.
+  - Motocross-Deko: `world.scenery: [{ url, size, along, side, rotateY } | { url, size, pos: [x, y, z] }]` (ohne Kollision). Eine ganze Modell-Strecke zum Fahren gibt es fürs Motorrad nicht – die Strecke bleibt prozedural.
+  - Fehlt eine Datei: Standard bleibt, Meldung im Spiel + Fehlerkarte im Chat.
+- `npm run build` kopiert `games/*/assets/**` nach `dist/hub/games/…`; der lokale Dienst liefert frisch geladene Assets auch vorher schon aus. Neue Assets lösen kein Neuladen aus, erst die Code-Änderung.
 
 ## Regeln
 - Nichts per CDN laden, alles bündeln. Keine fetch-Aufrufe an fremde Hosts.

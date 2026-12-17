@@ -19,7 +19,7 @@ const IDLE_MS = Number(process.env.SPIELWERK_IDLE_MIN || 45) * 60000
 const TOKEN = randomBytes(24).toString('hex')
 const ORIGINS = new Set([`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`])
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`])
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ktx2': 'image/ktx2', '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.jpeg': 'image/jpeg' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ktx2': 'image/ktx2', '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.jpeg': 'image/jpeg', '.hdr': 'application/octet-stream' }
 // Claude darf nur Spielcode und Oberfläche ändern – nicht Bau-Skripte, Pakete, Tests oder .git
 // (die führt der Dienst selbst aus). Modus „default“: alles Nicht-Erlaubte wird abgelehnt.
 const EDITABLE = ['./games/**', './src/**', './CREDITS.md', './docs/**']
@@ -33,6 +33,7 @@ const SYSTEM = [
   'Speichern und Hochladen macht Joni mit dem Knopf „Speichern“.',
   'Regler: Jedes neue Spiel bekommt in game.js eine Liste tune: [...] mit 6–12 passenden Reglern in 2–4 Gruppen ({ group, key: Pfad im Spec, label, min, max, step, show?, unit?, hint?, type?: toggle/choice, restart? }), z. B. Motorrad: Leistung, Spitze, Gewicht; Shooter: Waffen-Schaden, Feuerrate, Magazin und Modifikationen als Schalter; Auto: Motor, Grip, Lenkung. Die Laufzeit muss jeden Wert live lesen (oder per api.retune nachziehen), sonst restart: true setzen. Steht im Auftrag „Übernimm diese Werte fest“, trag die Zahlen als neue Standardwerte in game.js ein.',
   'Modelle: Heruntergeladene 3D-Modelle liegen in games/<spiel>/assets/<name>/ (model.glb oder model.gltf, Herkunft in herkunft.json, Zeile in CREDITS.md – die Zeile muss bleiben). Einbauen: im Spec model: \'assets/<name>/model.glb\' (Motorrad: bike.model, Auto des Spielers: player.model, optional als Objekt { url, size, rotateY, y }) oder im Code loadModel(url, { spec, size, rotateY }) aus src/kit/assets.js (lädt, skaliert auf size Meter, stellt auf den Boden). Größe sinnvoll wählen (Motorrad ~2,1 m, Auto ~4,5 m, Helm ~0,3 m), Ausrichtung mit rotateY korrigieren, keine fremden Adressen laden.',
+  'Welt: Strecke/Ort (Auto-Arena): world.model: { url: \'assets/<name>/model.glb\', size: 120, collide: true, spawn?: [x, y, z], walls?: false, y?, rotateY? } – Auto fährt auf dem Modell (Kollision aus den Dreiecken, höchstens 300 k), Gegner und Pickups landen auf der Oberfläche; ohne world.model bleibt die eingebaute Arena. Boden: world.ground: { texture: \'assets/<name>/\', tile: 4 } (Ordner mit color.jpg, normal.jpg, rough.jpg; tile = Meter je Kachel, Derby auch repeat = Kacheln über die Arena). Motocross: world.ground = Gelände, track.surface: { texture, tile } = Fahrbahn. Himmel: world.sky: { hdri: \'assets/<name>/sky.hdr\', intensity: 1, background: true }. Motocross-Deko: world.scenery: [{ url, size, along: Meter entlang der Strecke, side: Meter seitlich, rotateY }] oder pos: [x, y, z] – ohne Kollision; eine ganze Modell-Strecke fürs Motorrad gibt es nicht.',
   'Du darfst nur Dateien in games/, src/, docs/ und CREDITS.md ändern; Bash nur für git status/diff. Bau-Skripte, Pakete und Tests sind gesperrt – wenn dafür etwas nötig wäre, sag Joni, dass er es in einer Claude-Code-Sitzung machen lassen soll.',
 ].join(' ')
 
@@ -253,10 +254,22 @@ function json(res, code, v) { res.writeHead(code, { 'content-type': 'application
 function body(req) {
   return new Promise((res, rej) => { let b = ''; req.on('data', d => { b += d; if (b.length > 100000) { rej(new Error('zu groß')); req.destroy() } }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}) } catch (e) { rej(e) } }) })
 }
+// Frisch geladene Assets gibt es sofort, auch bevor der nächste Bau sie nach dist kopiert hat („Sofort anwenden“).
+const GAMES_DIR = join(ROOT, 'games')
+function assetFallback(rel) {
+  if (!/^\/games\/[a-z0-9][a-z0-9-]{0,40}\/assets\//.test(rel) || /(^|\/)\./.test(rel)) return null
+  const f = resolve(ROOT, '.' + rel)
+  return f.startsWith(GAMES_DIR + sep) && f.split(sep).includes('assets') ? f : null
+}
 function serveFile(res, rel) {
-  const f = resolve(DIST, '.' + rel)
+  let f = resolve(DIST, '.' + rel)
   let data
-  try { if (!f.startsWith(DIST + sep) || !statSync(f).isFile()) throw 0; data = readFileSync(f) } catch { res.writeHead(404); return res.end('Nicht gefunden') }
+  try {
+    if (!f.startsWith(DIST + sep)) throw 0
+    if (!existsSync(f)) f = assetFallback(rel) || f
+    if (!statSync(f).isFile()) throw 0
+    data = readFileSync(f)
+  } catch { res.writeHead(404); return res.end('Nicht gefunden') }
   const hashed = /^(engine|hub)\.[A-Z0-9]{6,}\.js$/i.test(basename(f))
   const headers = { 'content-type': TYPES[extname(f)] || 'application/octet-stream', 'cache-control': hashed ? 'max-age=31536000, immutable' : 'no-store' }
   if (f.endsWith('index.html')) data = data.toString().replace('<head>', `<head>\n<meta name="spielwerk-token" content="${TOKEN}">`)
@@ -355,8 +368,8 @@ async function assetRoute(req, res, p, url) {
       if (m === 'POST') { const { token } = await body(req); assets.setToken(token); return json(res, 200, assets.status()) }
     }
     if (p === '/api/assets/search' && m === 'POST') {
-      const { q, game } = await body(req)
-      return json(res, 200, await assets.search(q, game))
+      const { q, game, category } = await body(req)
+      return json(res, 200, await assets.search(q, game, category))
     }
     if (p === '/api/assets/import' && m === 'POST') {
       const b = await body(req)
@@ -364,7 +377,8 @@ async function assetRoute(req, res, p, url) {
       try {
         const r = await assets.importAsset(b, step => send({ type: 'import', state: step, name: String(b.name || '').slice(0, 120) }))
         send({ type: 'import', state: 'done', name: r.name, path: r.path })
-        push({ role: 'info', text: `Modell „${r.name}“ (${r.license}, ${r.author}) geladen: ${r.path}` })
+        const what = { ground: 'Boden', sky: 'Himmel', world: 'Strecke/Ort' }[r.kind] || 'Modell'
+        push({ role: 'info', text: `${what} „${r.name}“ (${r.license}, ${r.author}) geladen: ${r.path}` })
         build() // Datei in die Vorschau kopieren, ohne die Seite neu zu laden
         return json(res, 200, r)
       } catch (e) { send({ type: 'import', state: 'error', name: String(b.name || '').slice(0, 120), error: e.message }); throw e }

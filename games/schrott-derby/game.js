@@ -5,8 +5,8 @@ export default defineGame({
   title: 'Schrott-Derby',
   pitch: 'Autospiel mit Waffen: Überlebe Welle um Welle in der Arena. Rammen, ballern, Fässer hochjagen.',
   style: 'toon', quality: 'high',
-  // Vorschläge für „Modelle suchen“ im Hub (Assets)
-  assetIdeas: ['Muscle-Car', 'Monstertruck', 'Raketenwerfer', 'Ölfass'],
+  // Vorschläge für „Assets suchen“ im Hub, je Kategorie (all = Alles)
+  assetIdeas: { all: ['Muscle-Car', 'Monstertruck', 'Raketenwerfer', 'Ölfass'], places: ['Drift-Platz', 'Parkplatz', 'Schrottplatz', 'Industriehof'], ground: ['Asphalt', 'Beton', 'Schotter', 'Sand'], sky: ['Sonnenuntergang', 'Bewölkt', 'Wüste', 'Nacht'] },
   camera: ['chase', 'topdown', 'ego'],
   // car = Feinwerte über dem Fahrverhalten (engine = Motorkraft, maxSteer = Lenkwinkel in rad)
   player: { prefab: 'vehicle/muscle-car', handling: 'arcade', car: { engine: 2600, grip: 2.4, maxSteer: 0.55, brake: 40 }, weapons: ['weapon/roof-mg', 'weapon/rocket-pod'] },

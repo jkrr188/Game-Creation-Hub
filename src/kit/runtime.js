@@ -4,7 +4,7 @@ import { createWorld, createCar, DT, rotate, CAR_DIMS, HANDLING } from './physic
 import { buildCar, buildRoofGun, buildBarrel, buildCrate, buildRamp, buildRock, buildTree, buildPickup } from './models.js'
 import { applyStyle } from './styles.js'
 import { createFx } from './fx.js'
-import { loadModel, modelSpec, reportModelError } from './assets.js'
+import { loadModel, modelSpec, reportModelError, loadTextureSet, groundSpec, loadSky, collectTriangles } from './assets.js'
 
 export const defineGame = spec => spec
 
@@ -52,49 +52,143 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
   const call = (name, ...a) => { try { on[name]?.(g, ...a) } catch (e) { console.error('Hook', name, e); hud.toast('Fehler im Hook ' + name) } }
 
   // ---------- Welt ----------
+  // Standard: eingebaute Arena (Boden, Mauern, Bäume, Requisiten). Mit world.model fährt man auf einem
+  // geladenen Modell (Strecke/Ort): fester Trimesh-Körper aus allen Dreiecken, Mauern nur mit walls: true.
   const W = spec.world || {}, size = W.size || 120, half = size / 2
-  {
-    const body = world.createRigidBody(R.RigidBodyDesc.fixed())
-    world.createCollider(R.ColliderDesc.cuboid(half + 20, 0.5, half + 20).setTranslation(0, -0.5, 0).setFriction(1.0), body)
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(size + 40, size + 40), new THREE.MeshBasicMaterial())
-    ground.rotation.x = -Math.PI / 2; ground.userData.role = 'ground'; ground.userData.matOpts = { repeat: (size + 40) / 8 }; ground.userData.castShadow = false
-    root.add(ground)
-    // Mauern
-    const wallH = 2.4
-    for (const [x, z, w, l] of [[0, half, size, 1.5], [0, -half, size, 1.5], [half, 0, 1.5, size], [-half, 0, 1.5, size]]) {
-      world.createCollider(R.ColliderDesc.cuboid(w / 2, wallH / 2, l / 2).setTranslation(x, wallH / 2, z).setRestitution(0.3), body)
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, l), new THREE.MeshBasicMaterial()); m.userData.role = 'wall'; m.position.set(x, wallH / 2, z); root.add(m)
-      // Streifen oben
-      const s = new THREE.Mesh(new THREE.BoxGeometry(w + 0.05, 0.25, l + 0.05), new THREE.MeshBasicMaterial()); s.userData.role = 'barrel'; s.position.set(x, wallH - 0.15, z); root.add(s)
+  let worldModel = null          // { obj, spec } – geladenes Strecken-/Orts-Modell
+  let groundMesh = null, groundTex = null // eingebauter Boden + heruntergeladene Textur (world.ground)
+  let spawnPos = null, bounds = { minX: -half, maxX: half, minZ: -half, maxZ: half, minY: 0, maxY: 0 }
+  let floorY = null // Höhe der befahrbaren Hauptfläche auf einem Modell (Dächer/Container zählen nicht)
+  const down = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
+  // Höhe der festen Welt unter (x, z): { y, ny } oder null (nur feste Körper, keine Autos/Fässer)
+  function surface(x, z) {
+    down.origin = { x, y: bounds.maxY + 50, z }
+    const hit = world.castRayAndGetNormal(down, bounds.maxY - bounds.minY + 100, true, R.QueryFilterFlags.EXCLUDE_DYNAMIC)
+    return hit ? { y: bounds.maxY + 50 - hit.timeOfImpact, ny: hit.normal.y } : null
+  }
+  // Befahrbare Hauptfläche finden: Raster abtasten, ebene Treffer nach Höhe (0,5-m-Stufen) sammeln,
+  // die Höhe mit den meisten Treffern gewinnt (bei Gleichstand die tiefere). Flache Dächer, Container
+  // und Vordächer sind meist kleiner als der Platz selbst und fallen so raus.
+  function findFloor() {
+    const n = 16, w = bounds.maxX - bounds.minX, l = bounds.maxZ - bounds.minZ, bins = new Map()
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const s = surface(bounds.minX + w * (i + 0.5) / n, bounds.minZ + l * (j + 0.5) / n)
+      if (!s || s.ny < 0.9) continue
+      const k = Math.round(s.y * 2), b = bins.get(k) || { n: 0, sum: 0 }
+      b.n++; b.sum += s.y; bins.set(k, b)
     }
-    // Deko außerhalb
-    for (let i = 0; i < 40; i++) {
-      const a = rnd() * Math.PI * 2, d = half + 8 + rnd() * 14
-      const t = buildTree(0.8 + rnd() * 0.8); t.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); root.add(t)
+    let best = null
+    for (const [k, b] of bins) {
+      const c = b.n + (bins.get(k - 1)?.n || 0) * 0.5 + (bins.get(k + 1)?.n || 0) * 0.5 // leichte Schräge zählt mit
+      if (!best || c > best.c || (c === best.c && k < best.k)) best = { k, c, y: b.sum / b.n }
+    }
+    return best ? best.y : null
+  }
+  // Zufälliger ebener Punkt auf der Welt (für Gegner, Requisiten), optional weit weg von (ax, az).
+  // Nur auf Höhe der Hauptfläche (refY, sonst floorY ± tol), damit nichts auf Dächern landet.
+  function surfaceSpot(far = 0, ax = 0, az = 0, margin = 0.1, refY = floorY, tol = 2) {
+    const w = bounds.maxX - bounds.minX, l = bounds.maxZ - bounds.minZ
+    let best = null
+    for (let k = 0; k < 40; k++) {
+      const x = bounds.minX + w * (margin + rnd() * (1 - 2 * margin)), z = bounds.minZ + l * (margin + rnd() * (1 - 2 * margin)), s = surface(x, z)
+      if (!s || s.ny < 0.8) continue
+      if (refY != null && Math.abs(s.y - refY) > tol) continue
+      const p = { x, y: s.y, z }
+      if (Math.hypot(x - ax, z - az) >= far) return p
+      best ||= p
+    }
+    return best
+  }
+  function groundRepeat() { const gs = groundTex?.spec || {}; return gs.repeat > 0 ? gs.repeat : (size + 40) / (gs.tile > 0 ? gs.tile : 4) }
+  function applyGround() {
+    if (!groundMesh) return
+    const o = groundMesh.userData.matOpts
+    if (groundTex) { o.texSet = groundTex.set; o.texRepeat = groundRepeat() } else { delete o.texSet; delete o.texRepeat }
+    const old = groundMesh.material; groundMesh.material = makeMat(groundMesh); old?.dispose?.()
+  }
+  function buildWorld() {
+    const body = world.createRigidBody(R.RigidBodyDesc.fixed())
+    const M = worldModel && W.model?.collide !== false ? worldModel : null
+    if (M) {
+      // Strecke/Ort als Untergrund: Kollision aus den Dreiecken (fest)
+      root.add(M.obj); M.obj.updateMatrixWorld(true)
+      const { vertices, indices } = collectTriangles(M.obj, W.model?.maxTriangles || 300000)
+      world.createCollider(R.ColliderDesc.trimesh(vertices, indices).setFriction(1.0), body)
+      const box = new THREE.Box3().setFromObject(M.obj)
+      bounds = { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z, minY: box.min.y, maxY: box.max.y }
+      world.step() // neue Körper für Strahl-Abfragen bekannt machen (noch nichts Bewegliches da)
+      floorY = findFloor()
+      const onFloor = s => floorY == null || Math.abs(s.y - floorY) < 2
+      const sp = Array.isArray(W.model.spawn) && W.model.spawn.length === 3 && W.model.spawn.every(Number.isFinite) ? W.model.spawn : null
+      if (sp) spawnPos = { x: sp[0], y: sp[1], z: sp[2] }
+      else {
+        // Sicherer Startpunkt: Mitte, sonst in Ringen nach außen, auf ebener Fläche
+        const cx = (bounds.minX + bounds.maxX) / 2, cz = (bounds.minZ + bounds.maxZ) / 2, r = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2
+        for (let ring = 0; ring <= 8 && !spawnPos; ring++) for (let a = 0; a < (ring ? 12 : 1) && !spawnPos; a++) {
+          const x = cx + Math.cos(a / 12 * Math.PI * 2) * r * ring / 9, z = cz + Math.sin(a / 12 * Math.PI * 2) * r * ring / 9, s = surface(x, z)
+          if (s && s.ny > 0.85 && onFloor(s)) spawnPos = { x, y: s.y + 1.3, z }
+        }
+        spawnPos ||= { x: cx, y: bounds.maxY + 2, z: cz }
+      }
+      if (W.model.walls === true) M.walls = true
+    } else {
+      if (worldModel) { root.add(worldModel.obj) } // nur Deko (collide: false)
+      world.createCollider(R.ColliderDesc.cuboid(half + 20, 0.5, half + 20).setTranslation(0, -0.5, 0).setFriction(1.0), body)
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(size + 40, size + 40), new THREE.MeshBasicMaterial())
+      ground.rotation.x = -Math.PI / 2; ground.userData.role = 'ground'; ground.userData.matOpts = { repeat: (size + 40) / 8 }; ground.userData.castShadow = false
+      root.add(ground); groundMesh = ground
+      if (groundTex) { ground.userData.matOpts.texSet = groundTex.set; ground.userData.matOpts.texRepeat = groundRepeat() }
+    }
+    if (!M || M.walls) {
+      // Mauern
+      // Auf dem Modell an dessen Rändern (nicht quadratisch, evtl. verschoben), Fuß auf der Hauptfläche
+      const wallH = 2.4, y0 = M ? floorY ?? bounds.minY : 0
+      const cx = M ? (bounds.minX + bounds.maxX) / 2 : 0, cz = M ? (bounds.minZ + bounds.maxZ) / 2 : 0
+      const hx = M ? (bounds.maxX - bounds.minX) / 2 : half, hz = M ? (bounds.maxZ - bounds.minZ) / 2 : half
+      for (const [x, z, w, l] of [[cx, cz + hz, hx * 2, 1.5], [cx, cz - hz, hx * 2, 1.5], [cx + hx, cz, 1.5, hz * 2], [cx - hx, cz, 1.5, hz * 2]]) {
+        world.createCollider(R.ColliderDesc.cuboid(w / 2, wallH / 2, l / 2).setTranslation(x, y0 + wallH / 2, z).setRestitution(0.3), body)
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, l), new THREE.MeshBasicMaterial()); m.userData.role = 'wall'; m.position.set(x, y0 + wallH / 2, z); root.add(m)
+        // Streifen oben
+        const s = new THREE.Mesh(new THREE.BoxGeometry(w + 0.05, 0.25, l + 0.05), new THREE.MeshBasicMaterial()); s.userData.role = 'barrel'; s.position.set(x, y0 + wallH - 0.15, z); root.add(s)
+      }
+    }
+    if (!M) {
+      // Deko außerhalb
+      for (let i = 0; i < 40; i++) {
+        const a = rnd() * Math.PI * 2, d = half + 8 + rnd() * 14
+        const t = buildTree(0.8 + rnd() * 0.8); t.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); root.add(t)
+      }
     }
     const placed = []
-    const freeSpot = (minD = 6) => { for (let k = 0; k < 40; k++) { const p = { x: (rnd() - 0.5) * (size - 16), z: (rnd() - 0.5) * (size - 16) }; if (Math.hypot(p.x, p.z) > 14 && placed.every(q => Math.hypot(q.x - p.x, q.z - p.z) > minD)) { placed.push(p); return p } } return { x: 0, z: 30 } }
+    const freeSpot = (minD = 6) => {
+      if (M) { for (let k = 0; k < 10; k++) { const p = surfaceSpot(14, spawnPos.x, spawnPos.z); if (p && placed.every(q => Math.hypot(q.x - p.x, q.z - p.z) > minD)) { placed.push(p); return p } } return null }
+      for (let k = 0; k < 40; k++) { const p = { x: (rnd() - 0.5) * (size - 16), z: (rnd() - 0.5) * (size - 16) }; if (Math.hypot(p.x, p.z) > 14 && placed.every(q => Math.hypot(q.x - p.x, q.z - p.z) > minD)) { placed.push(p); return p } } return { x: 0, z: 30 }
+    }
     for (const [id, n] of W.props || []) for (let i = 0; i < n; i++) {
       const p = freeSpot(id === 'prop/ramp' ? 14 : 4)
+      if (!p) continue // auf dem Modell kein Platz gefunden
+      const y = p.y ?? 0
       if (id === 'prop/ramp') {
-        const yaw = rnd() * Math.PI * 2, m = buildRamp(6, 8, 1.8); m.position.set(p.x, 0, p.z); m.rotation.y = yaw; root.add(m)
-        const rb = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(p.x, 0, p.z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }))
+        const yaw = rnd() * Math.PI * 2, m = buildRamp(6, 8, 1.8); m.position.set(p.x, y, p.z); m.rotation.y = yaw; root.add(m)
+        const rb = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(p.x, y, p.z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }))
         const geo = m.children[0].geometry.clone(); const pos = geo.attributes.position.array
         world.createCollider(R.ColliderDesc.convexHull(new Float32Array(pos)), rb)
       } else if (id === 'nature/rock') {
-        const s = 1.5 + rnd() * 2, m = buildRock(i + 1, s); m.position.set(p.x, 0, p.z); root.add(m)
-        const rb = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(p.x, 0, p.z))
+        const s = 1.5 + rnd() * 2, m = buildRock(i + 1, s); m.position.set(p.x, y, p.z); root.add(m)
+        const rb = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(p.x, y, p.z))
         world.createCollider(R.ColliderDesc.convexHull(new Float32Array(m.children[0].geometry.attributes.position.array)), rb)
       } else if (id === 'prop/barrel-explosive' || id === 'prop/crate') {
         const isB = id !== 'prop/crate', m = isB ? buildBarrel() : buildCrate()
-        const rb = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x, isB ? 0.56 : 0.61, p.z).setLinearDamping(0.4).setAngularDamping(0.5))
+        const rb = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x, y + (isB ? 0.56 : 0.61), p.z).setLinearDamping(0.4).setAngularDamping(0.5))
         const c = world.createCollider(isB ? R.ColliderDesc.cylinder(0.55, 0.45).setMass(60) : R.ColliderDesc.cuboid(0.6, 0.6, 0.6).setMass(80), rb)
         root.add(m)
         const e = { type: isB ? 'barrel' : 'crate', hp: isB ? 14 : 9999, body: rb, mesh: m, alive: true }
         byCollider.set(c.handle, e); ents.add(e)
       }
     }
+    return !!M
   }
+  const onModel = () => !!(worldModel && spawnPos)
 
   // ---------- Spieler ----------
   const P = spec.player || {}
@@ -108,7 +202,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
   function makePlayer(state) {
     handlingBase = HANDLING[P.handling] || HANDLING.arcade
     ammoMax = Object.fromEntries((P.weapons || []).map(w => [w, weapon(w)?.ammo]))
-    const car = createCar(R, world, { pos: { x: 0, y: 1.3, z: -half + 18 }, yaw: 0, handling: playerHandling() })
+    const car = createCar(R, world, { pos: spawnPos ? { ...spawnPos } : { x: 0, y: 1.3, z: -half + 18 }, yaw: THREE.MathUtils.degToRad(W.model?.spawnYaw || 0) * (spawnPos ? 1 : 0), handling: playerHandling() })
     const mesh = buildCar('muscle', 'player'); root.add(mesh)
     const gun = buildRoofGun(); mesh.getObjectByName('roof_mount').add(gun)
     // Eigenes Auto-Modell (spec.player.model): eingebaute Karosserie ausblenden, Waffe bleibt auf dem Dach
@@ -118,21 +212,31 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     }
     player = { type: 'player', car, body: car.body, mesh, gun, hp: 100, maxHp: 100, alive: true, ammo: { ...Object.fromEntries((P.weapons || []).map(w => [w, weapon(w)?.ammo ?? Infinity])) }, cd: {}, hurtT: 0, upsideT: 0 }
     byCollider.set(car.collider.handle, player); ents.add(player)
-    if (state) {
+    // Gespeicherte Lage nur übernehmen, wenn sie in diese Welt passt (z. B. nicht nach dem Einbau einer
+    // neuen Strecke: alte Arena-Position läge im Gebäude oder neben dem Modell)
+    if (state && onModel()) {
+      const s = (state.world === undefined || state.world === (W.model?.url || null)) && surface(state.p[0], state.p[2]), dy = s ? state.p[1] - s.y : -1
+      if (!(dy >= 0 && dy < 2.5)) state = { ...state, p: null }
+    }
+    if (state?.p) {
       car.body.setTranslation({ x: state.p[0], y: state.p[1], z: state.p[2] }, true)
       car.body.setRotation({ x: state.q[0], y: state.q[1], z: state.q[2], w: state.q[3] }, true)
       car.body.setLinvel({ x: state.v[0], y: state.v[1], z: state.v[2] }, true)
-      player.hp = state.hp ?? 100; Object.assign(player.ammo, state.ammo || {})
     }
+    if (state) { player.hp = state.hp ?? 100; Object.assign(player.ammo, state.ammo || {}) }
   }
 
   // ---------- Gegner ----------
   function spawnEnemy(def) {
     const kind = ENEMY[def.prefab] || ENEMY['vehicle/pickup']
-    const a = rnd() * Math.PI * 2, r = half - 10
-    let pos = { x: Math.cos(a) * r, y: 1.4, z: Math.sin(a) * r }
     const pp = player.body.translation()
-    if (Math.hypot(pos.x - pp.x, pos.z - pp.z) < 30) pos = { x: -pos.x, y: 1.4, z: -pos.z }
+    let pos
+    if (onModel()) { const p = surfaceSpot(30, pp.x, pp.z, 0.1, spawnPos.y - 1.3, 3) || spawnPos; pos = { x: p.x, y: (p === spawnPos ? p.y : p.y + 1.4) + 0.2, z: p.z } }
+    else {
+      const a = rnd() * Math.PI * 2, r = half - 10
+      pos = { x: Math.cos(a) * r, y: 1.4, z: Math.sin(a) * r }
+      if (Math.hypot(pos.x - pp.x, pos.z - pp.z) < 30) pos = { x: -pos.x, y: 1.4, z: -pos.z }
+    }
     const s = kind.scale || 1
     const dims = { ...CAR_DIMS, w: CAR_DIMS.w * s, l: CAR_DIMS.l * s, h: CAR_DIMS.h * s, wheelX: CAR_DIMS.wheelX * s, wheelZ: CAR_DIMS.wheelZ * s, wheelR: CAR_DIMS.wheelR * s }
     const yaw = Math.atan2(pp.x - pos.x, pp.z - pos.z)
@@ -259,7 +363,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
       const stepLen = r.w.speed * dt
       ray.origin = { x: r.pos.x, y: r.pos.y, z: r.pos.z }; ray.dir = { x: r.dir.x, y: r.dir.y, z: r.dir.z }
       const hit = world.castRay(ray, stepLen, true, undefined, undefined, undefined, r.owner.body)
-      if (hit || r.t > 3 || r.pos.y < 0) {
+      if (hit || r.t > 3 || r.pos.y < (onModel() ? bounds.minY - 5 : 0)) {
         const t = hit ? hit.timeOfImpact : 0
         const p = { x: r.pos.x + r.dir.x * t, y: r.pos.y + r.dir.y * t, z: r.pos.z + r.dir.z * t }
         const target = hit && byCollider.get(hit.collider.handle)
@@ -276,8 +380,9 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
   const pickups = []
   function spawnPickup(id, pos) {
     const kind = id === 'pickup/health' ? 'health' : 'ammo'
-    const m = buildPickup(kind); m.position.set(pos.x, 1, pos.z); root.add(m); applyMaterialsTo(m)
-    pickups.push({ kind, m, t: 0 })
+    const y0 = (onModel() ? surface(pos.x, pos.z)?.y ?? pos.y ?? 0 : 0) + 1
+    const m = buildPickup(kind); m.position.set(pos.x, y0, pos.z); root.add(m); applyMaterialsTo(m)
+    pickups.push({ kind, m, t: 0, y0 })
   }
 
   // ---------- KI ----------
@@ -307,7 +412,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
       e.cd -= dt
       if (e.cd <= 0 && dist < 50 && Math.abs(ang) < 0.35) { e.cd = e.ai.fireCd; fireHitscan(e, WEAPONS['weapon/roof-mg'], e.ai.dmg) }
     }
-    if (p.y < -10) { e.car.flip(); e.body.setTranslation({ x: 0, y: 3, z: 0 }, true) }
+    if (p.y < bounds.minY - 10) { e.car.flip(); const q = onModel() ? surfaceSpot(0, 0, 0) || spawnPos : { x: 0, y: 0, z: 0 }; e.body.setTranslation({ x: q.x, y: q.y + 3, z: q.z }, true) }
   }
 
   // ---------- Kameras ----------
@@ -351,7 +456,9 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
       }
       if (inp.flip) player.car.flip()
       if (player.car.up().y < 0.25 && Math.abs(player.car.speed()) < 3) { player.upsideT += dt; if (player.upsideT > 1.2) { player.car.flip(); player.upsideT = 0; hud.toast('Aufgerichtet!', 700) } } else player.upsideT = 0
-      if (player.body.translation().y < -10) player.car.flip()
+      if (player.body.translation().y < bounds.minY - 10) {
+        if (onModel()) { player.car.flip(); player.body.setTranslation({ ...spawnPos }, true); hud.toast('Zurück zum Start', 900) } else player.car.flip()
+      }
     } else player.car.setInput({ throttle: 0, steer: 0, brake: 1 })
     for (const e of ents) if (e.type === 'enemy') stepAI(e, dt)
     for (const e of ents) if (e.car) e.car.update(dt)
@@ -382,7 +489,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     // Pickups
     for (let i = pickups.length - 1; i >= 0; i--) {
       const k = pickups[i]; k.t += dt
-      if (player.alive && k.m.position.distanceTo(new THREE.Vector3(pp.x, 1, pp.z)) < 2.6) {
+      if (player.alive && Math.hypot(k.m.position.x - pp.x, k.m.position.z - pp.z) < 2.6 && Math.abs(pp.y - k.y0 + 1) < 3) {
         if (k.kind === 'health') { player.hp = Math.min(player.maxHp, player.hp + 35); hud.toast('+35 Leben', 800) }
         else { for (const w of P.weapons || []) { const max = ammoMax[w]; if (max) player.ammo[w] = Math.min(max * 2, player.ammo[w] + 5) }; hud.toast('+5 Raketen', 800) }
         audio.play('pickup'); root.remove(k.m); pickups.splice(i, 1); call('pickup', k.kind)
@@ -413,7 +520,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
         }
       }
     }
-    for (const k of pickups) { k.m.rotation.y += dt * 2; k.m.position.y = 1 + Math.sin(k.t * 3) * 0.2 }
+    for (const k of pickups) { k.m.rotation.y += dt * 2; k.m.position.y = k.y0 + Math.sin(k.t * 3) * 0.2 }
     updateCamera(dt)
     audio.engine(player.car.speed(), inp.throttle || 0)
     hud.update({ hp: player.hp, maxHp: player.maxHp, score: g.score, wave: g.wave, combo: g.combo, ammo: (P.weapons || []).map(w => ({ id: w, n: player.ammo[w] })), speed: Math.abs(player.car.speed() * 3.6), cam: cams[camIndex % cams.length], enemies: g.enemies().length })
@@ -426,6 +533,19 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     async init(restore) {
       const { makeMaterial } = await import('./styles.js')
       makeMat = o => makeMaterial(style, o.userData.role, o.userData.matOpts)
+      // Welt-Dateien (Strecke/Ort, Boden, Himmel): fehlt etwas, bleibt der Standard und es gibt eine Meldung
+      const wm = modelSpec(W.model, { size })
+      if (wm) { try { worldModel = { obj: await loadModel(wm.url, { spec, ...wm, ground: true, shadows: true }), spec: wm } } catch (e) { reportModelError(e, hud, 'Strecke fehlt – Arena genommen') } }
+      const gs = groundSpec(W.ground)
+      if (gs) { try { groundTex = { set: await loadTextureSet(gs.texture, { spec }), spec: gs } } catch (e) { reportModelError(e, hud, 'Boden fehlt – Standard genommen') } }
+      if (W.sky) { try { ctx.sky = await loadSky(W.sky, { spec }) } catch (e) { reportModelError(e, hud, 'Himmel fehlt – Standard genommen') } }
+      try { buildWorld() } catch (e) {
+        // z. B. zu viele Dreiecke: Modell raus, eingebaute Arena bauen
+        reportModelError(e, hud, 'Strecke geht nicht – Arena genommen')
+        if (worldModel) root.remove(worldModel.obj)
+        worldModel = null; spawnPos = null; floorY = null; bounds = { minX: -half, maxX: half, minZ: -half, maxZ: half, minY: 0, maxY: 0 }
+        buildWorld()
+      }
       const pm = modelSpec(P.model, { size: CAR_DIMS.l + 0.2, y: CAR_DIMS.wheelY - CAR_DIMS.wheelR })
       if (pm) { try { playerModel = { obj: await loadModel(pm.url, { spec, ...pm }), keep: { wheels: !!pm.keepWheels } } } catch (e) { reportModelError(e, hud) } }
       makePlayer(restore?.player)
@@ -443,10 +563,18 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     get style() { return style }, get quality() { return quality }, get camera() { return cams[camIndex % cams.length] }, get cameras() { return cams },
     state() {
       const p = player.body.translation(), r = player.body.rotation(), v = player.body.linvel()
-      return { style, quality, cam: cams[camIndex % cams.length], wave: g.wave, score: g.score, player: { p: [p.x, p.y, p.z], q: [r.x, r.y, r.z, r.w], v: [v.x, v.y, v.z], hp: player.hp, ammo: player.ammo } }
+      return { style, quality, cam: cams[camIndex % cams.length], wave: g.wave, score: g.score, player: { p: [p.x, p.y, p.z], q: [r.x, r.y, r.z, r.w], v: [v.x, v.y, v.z], hp: player.hp, ammo: player.ammo, world: W.model?.url || null } }
     },
     // Hub-Regler: Werte, die nicht live gelesen werden, hier nachziehen.
     retune(key) { if (key.startsWith('player.') && player) Object.assign(player.car.handling, playerHandling()) },
+    // Hub „Sofort anwenden“: Boden/Himmel live tauschen (null = zurück zum Standard)
+    async setGround(v) {
+      const gs = groundSpec(v)
+      groundTex = gs ? { set: await loadTextureSet(gs.texture, { spec }), spec: gs } : null
+      applyGround(); return !!groundMesh
+    },
+    async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyStyle(ctx, style, quality); return true },
+    world: () => ({ model: worldModel?.obj.userData.model || null, onModel: onModel(), spawn: spawnPos && { ...spawnPos }, bounds: { ...bounds }, ground: groundTex?.set.dir || null, sky: !!ctx.sky, surface: (x, z) => surface(x, z) }),
     g, player: () => player,
     dispose() { fx.clear(); scene.remove(root); for (const r of rockets) scene.remove(r.mesh); world.free() },
   }
