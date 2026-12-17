@@ -89,8 +89,10 @@ export default defineGame({
 ```
 
 - **Spec-Block (ca. 25–60 Zeilen):** benennt fertige Teile und Presets.
-- **Hooks (`on:`, ca. 0–80 Zeilen):** nur die Regeln, die genau dieses Spiel lustig machen.
-- **Obergrenze 200 Zeilen.** Was darüber hinausgeht, kommt nach `rules.js`.
+- **Hooks (`on:`):** die Regeln, die genau dieses Spiel lustig machen.
+- **Keine feste Obergrenze** (Jonis Entscheidung). `game.js` bleibt die Übersicht mit Spec und Haupt-Hooks. Je mehr das Spiel wächst, desto mehr eigener Code kommt in weitere Dateien im Spielordner, z. B. `rules.js`, `levels.js`, `bosses.js`, `story.js`. Ein ausgebautes Spiel darf auch über 1000 Zeilen eigenen Code haben.
+- **Dateigröße:** `check` warnt erst ab ca. 400 Zeilen pro Datei, damit Änderungen klein und billig bleiben.
+- **Was ins Kit gehört:** Was eigentlich in jedes Spiel gehört, wandert ins Kit (siehe 6) und kommt nicht in den Spielordner.
 - **Prüfung:** zod mit „Meintest du …?“-Fehlern, dazu `tsc --checkJs` gegen die Typen des Kits. Spiele bleiben einfaches JS.
 - **Optional `tune.json`:** Feineinstellungen per Pfad, z. B. `handling.arcade.grip: 1.2`.
 - **Grafik umstellen:** Für „Super-Grafik“ ändert man `style` und `quality`. Die Hooks bleiben, wie sie sind.
@@ -217,7 +219,7 @@ styles/<stil>/style.json
 catalog/assets/<art>/<id>/...
 catalog/index.tsv  (generiert)
 templates/<genre>/game.js
-games/<slug>/{game.js,tune.json?,artifact.json}
+games/<slug>/{game.js,*.js?,tune.json?,artifact.json}
 blender/{lib/hubgen.py,gen/*.py}
 tools/hub.mjs
 ```
