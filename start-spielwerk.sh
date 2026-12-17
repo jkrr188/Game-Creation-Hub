@@ -25,6 +25,11 @@ exec 9>.spielwerk/launch.lock
 if ! flock -n 9; then for i in $(seq 1 120); do alive && { open_browser; exit 0; }; sleep 0.5; done; exit 0; fi
 
 # Neuesten Stand holen. Eigene Änderungen aus dem Hub werden vorher lokal gesichert (Commit), nichts geht verloren.
+# Halb fertiges Zusammenführen nie festschreiben.
+if [ -f .git/MERGE_HEAD ] || [ -n "$(git diff --name-only --diff-filter=U 2>/dev/null)" ]; then git merge --abort >/dev/null 2>&1; fi
+if git grep -qE '^(<<<<<<<|>>>>>>>) ' -- games src tools 2>/dev/null; then
+  fail "Konflikt-Reste in den Dateien (<<<<<<<). Bitte Claude Code fragen – Spielwerk startet so nicht."
+fi
 OLD="$(git rev-parse HEAD 2>/dev/null)"
 if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
   git add -A >>"$LOG" 2>&1 && git commit -q -m "Stand aus dem Hub (automatisch vor Update)" >>"$LOG" 2>&1
