@@ -1,0 +1,60 @@
+// Klang aus Code (WebAudio), keine Dateien. Nur nach Klick/Tipp freischalten.
+export function createAudio() {
+  let ctx = null, master = null, engine = null, engineGain = null, noiseBuf = null, muted = false
+  const ok = () => ctx && ctx.state === 'running' && !muted
+  function noise() {
+    if (noiseBuf) return noiseBuf
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    return noiseBuf
+  }
+  function burst({ dur = 0.08, freq = 1800, q = 0.8, vol = 0.25, type = 'bandpass', sweep = 0 }) {
+    if (!ok()) return
+    const s = ctx.createBufferSource(); s.buffer = noise()
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q
+    if (sweep) f.frequency.exponentialRampToValueAtTime(Math.max(40, freq * sweep), ctx.currentTime + dur)
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur)
+    s.connect(f).connect(g).connect(master); s.start(); s.stop(ctx.currentTime + dur + 0.02)
+  }
+  function tone({ f0 = 440, f1 = 220, dur = 0.15, vol = 0.15, type = 'square' }) {
+    if (!ok()) return
+    const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, ctx.currentTime); o.frequency.exponentialRampToValueAtTime(f1, ctx.currentTime + dur)
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur)
+    o.connect(g).connect(master); o.start(); o.stop(ctx.currentTime + dur + 0.02)
+  }
+  const sounds = {
+    mg: () => { burst({ dur: 0.07, freq: 2200, q: 0.7, vol: 0.18 }); tone({ f0: 180, f1: 60, dur: 0.06, vol: 0.12, type: 'sawtooth' }) },
+    rocket: () => burst({ dur: 0.45, freq: 900, q: 0.5, vol: 0.25, sweep: 0.2 }),
+    boom: () => { burst({ dur: 0.9, freq: 400, q: 0.4, vol: 0.6, type: 'lowpass', sweep: 0.1 }); tone({ f0: 90, f1: 30, dur: 0.6, vol: 0.35, type: 'sine' }) },
+    hit: () => tone({ f0: 900, f1: 500, dur: 0.05, vol: 0.08 }),
+    crash: () => burst({ dur: 0.25, freq: 600, q: 0.6, vol: 0.35, sweep: 0.4 }),
+    pickup: () => { tone({ f0: 520, f1: 1040, dur: 0.12, vol: 0.12, type: 'triangle' }); setTimeout(() => tone({ f0: 780, f1: 1560, dur: 0.12, vol: 0.1, type: 'triangle' }), 70) },
+    wave: () => { [0, 120, 240].forEach((t, i) => setTimeout(() => tone({ f0: 330 * (i + 2) / 2, f1: 330 * (i + 2) / 2, dur: 0.18, vol: 0.12, type: 'square' }), t)) },
+    hurt: () => tone({ f0: 220, f1: 90, dur: 0.18, vol: 0.18, type: 'sawtooth' }),
+  }
+  return {
+    async unlock() {
+      try {
+        if (!ctx) {
+          ctx = new (window.AudioContext || window.webkitAudioContext)()
+          master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination)
+          engine = ctx.createOscillator(); engine.type = 'sawtooth'; engine.frequency.value = 45
+          const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500
+          engineGain = ctx.createGain(); engineGain.gain.value = 0
+          engine.connect(lp).connect(engineGain).connect(master); engine.start()
+        }
+        if (ctx.state !== 'running') await ctx.resume()
+        return ctx.state === 'running'
+      } catch { return false }
+    },
+    play(name) { try { sounds[name]?.() } catch { } },
+    engine(speed, throttle) {
+      if (!ok()) return
+      const t = ctx.currentTime
+      engine.frequency.setTargetAtTime(40 + Math.abs(speed) * 4.5 + Math.abs(throttle) * 12, t, 0.08)
+      engineGain.gain.setTargetAtTime(0.035 + Math.abs(throttle) * 0.05, t, 0.1)
+    },
+    setMuted(m) { muted = m; if (engineGain && ctx) engineGain.gain.value = 0 },
+    get running() { return ok() },
+  }
+}

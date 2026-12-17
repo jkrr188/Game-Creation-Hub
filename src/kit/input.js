@@ -1,0 +1,67 @@
+// Eingabe: Tastatur, Maus, Gamepad, Touch (nipplejs). Liefert einen einheitlichen Zustand.
+import nipplejs from 'nipplejs'
+
+export const isCoarsePointer = () => { try { return matchMedia('(pointer: coarse)').matches } catch { return false } }
+
+export function createInput(el, { touch = isCoarsePointer(), touchRoot } = {}) {
+  const keys = new Set()
+  const st = { fire: false, alt: false, camNext: false, flip: false, pause: false }
+  let stick = { x: 0, y: 0 }, touchFire = false, touchAlt = false
+  const kd = e => {
+    if (e.target?.closest?.('input,textarea,select')) return
+    keys.add(e.code)
+    if (e.code === 'KeyC') st.camNext = true
+    if (e.code === 'KeyR') st.flip = true
+    if (e.code === 'Escape' || e.code === 'KeyP') st.pause = true
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault()
+  }
+  const ku = e => keys.delete(e.code)
+  const md = e => { if (e.button === 0) st.fire = true; if (e.button === 2) st.alt = true }
+  const mu = e => { if (e.button === 0) st.fire = false; if (e.button === 2) st.alt = false }
+  const cm = e => e.preventDefault()
+  addEventListener('keydown', kd); addEventListener('keyup', ku)
+  el.addEventListener('mousedown', md); addEventListener('mouseup', mu); el.addEventListener('contextmenu', cm)
+  const blur = () => { keys.clear(); st.fire = st.alt = false }
+  addEventListener('blur', blur)
+
+  let joy = null, btns = null
+  if (touch && touchRoot) {
+    const zone = document.createElement('div'); zone.className = 'touch-zone'; touchRoot.appendChild(zone)
+    joy = nipplejs.create({ zone, mode: 'dynamic', color: 'white', size: 120 })
+    joy.on('move', (_, d) => { if (d?.vector) stick = { x: d.vector.x * Math.min(1, d.force), y: d.vector.y * Math.min(1, d.force) } })
+    joy.on('end', () => { stick = { x: 0, y: 0 } })
+    btns = document.createElement('div'); btns.className = 'touch-btns'
+    btns.innerHTML = '<button class="tb fire" aria-label="Feuer">MG</button><button class="tb alt" aria-label="Rakete">🚀</button><button class="tb flip" aria-label="Aufrichten">↺</button>'
+    touchRoot.appendChild(btns)
+    const hold = (sel, on, off) => { const b = btns.querySelector(sel); b.addEventListener('touchstart', e => { e.preventDefault(); on() }, { passive: false }); b.addEventListener('touchend', e => { e.preventDefault(); off() }, { passive: false }) }
+    hold('.fire', () => touchFire = true, () => touchFire = false)
+    hold('.alt', () => touchAlt = true, () => touchAlt = false)
+    hold('.flip', () => st.flip = true, () => { })
+  }
+
+  return {
+    touch: !!joy,
+    read() {
+      const k = c => keys.has(c)
+      let throttle = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0)
+      let steer = (k('KeyA') || k('ArrowLeft') ? 1 : 0) - (k('KeyD') || k('ArrowRight') ? 1 : 0)
+      let fire = st.fire || k('KeyJ') || touchFire, alt = st.alt || k('KeyK') || k('KeyQ') || touchAlt
+      const brake = k('Space') ? 1 : 0, boost = k('ShiftLeft') || k('ShiftRight') ? 1 : 0
+      if (stick.x || stick.y) { steer = -stick.x; throttle = Math.abs(stick.y) > 0.15 ? Math.sign(stick.y) * Math.min(1, Math.abs(stick.y) * 1.4) : (Math.abs(stick.x) > 0.3 ? 0.6 : 0) }
+      try {
+        const gp = navigator.getGamepads?.()[0]
+        if (gp) {
+          const ax = gp.axes[0] || 0; if (Math.abs(ax) > 0.15) steer = -ax
+          const rt = gp.buttons[7]?.value || 0, lt = gp.buttons[6]?.value || 0
+          if (rt || lt) throttle = rt - lt
+          if (gp.buttons[0]?.pressed || gp.buttons[5]?.pressed) fire = true
+          if (gp.buttons[2]?.pressed || gp.buttons[4]?.pressed) alt = true
+        }
+      } catch { }
+      const out = { throttle, steer, brake, boost, fire, alt, camNext: st.camNext, flip: st.flip, pause: st.pause }
+      st.camNext = st.flip = st.pause = false
+      return out
+    },
+    dispose() { removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', blur); el.removeEventListener('mousedown', md); removeEventListener('mouseup', mu); el.removeEventListener('contextmenu', cm); joy?.destroy(); btns?.remove() },
+  }
+}

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spielwerk</title>
+<meta name="claude:search" content="Spielwerk ist eine Werkstatt zum Spielebauen: links wählt man Art-Style, Perspektive und Grafikstufe, sieht den Asset-Katalog und die eigenen Spiele, rechts läuft das Spiel live. Das erste Spiel ist ein 3D-Autospiel mit Waffen in einer Arena, mit Wellen von Gegnern, Raketen und explodierenden Fässern. Ähnlich einem Game-Editor oder Level-Baukasten im Browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="hub.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><b>Spielwerk</b><span class="ver">Prototyp</span></div>
+    <div class="gtitle"><span id="gameTitle">Schrott-Derby</span></div>
+    <button id="panelBtn" class="ghost" aria-expanded="false" aria-controls="side">Werkstatt</button>
+  </header>
+  <aside id="side" class="side">
+    <section>
+      <h2>Spiel</h2>
+      <p id="pitch" class="pitch"></p>
+      <div class="hint">Beschreib Änderungen einfach im Chat mit Claude. Hier siehst du sie live.</div>
+    </section>
+    <section>
+      <h2>Art-Style</h2>
+      <div id="styles" class="chips" role="radiogroup" aria-label="Art-Style"></div>
+      <p id="styleHint" class="small"></p>
+    </section>
+    <section>
+      <h2>Perspektive</h2>
+      <div id="cams" class="chips" role="radiogroup" aria-label="Perspektive"></div>
+    </section>
+    <section>
+      <h2>Grafik</h2>
+      <div id="quality" class="chips" role="radiogroup" aria-label="Grafikstufe"></div>
+    </section>
+    <section>
+      <h2>Katalog <span id="catCount" class="count"></span></h2>
+      <input id="catSearch" type="search" placeholder="Suchen: auto, fass, boss …" aria-label="Katalog durchsuchen">
+      <ul id="catalog" class="catalog"></ul>
+    </section>
+    <section>
+      <h2>Spiele</h2>
+      <ul class="games"><li class="on"><b>Schrott-Derby</b><span>Autos + Waffen · Wellen</span></li><li class="soon"><b>Neues Spiel</b><span>im Chat beschreiben</span></li></ul>
+    </section>
+    <section>
+      <h2>Messwerte</h2>
+      <dl id="metrics" class="metrics"></dl>
+      <div class="row"><button id="copyMetrics" class="ghost">Messwerte kopieren</button><button id="forceWebgl" class="ghost">WebGL erzwingen</button></div>
+      <p id="copyMsg" class="small" aria-live="polite"></p>
+    </section>
+  </aside>
+  <main class="stage" id="stage">
+    <canvas id="c" aria-label="Spielfläche"></canvas>
+    <div class="hud" id="hud" aria-live="polite">
+      <div class="hud-l">
+        <div class="bar"><i id="hpBar"></i><span id="hpTxt">100</span></div>
+        <div id="ammo" class="ammo"></div>
+      </div>
+      <div class="hud-r"><div class="score" id="score">0</div><div class="wave" id="wave">Welle 1</div><div class="combo" id="combo"></div></div>
+      <div class="speed" id="speed">0 km/h</div>
+      <div class="toast" id="toast"></div>
+      <div class="pops" id="pops"></div>
+      <div class="hurt" id="hurt"></div>
+    </div>
+    <div class="overlay" id="startOv">
+      <div class="card">
+        <h1 id="ovTitle">Schrott-Derby</h1>
+        <p id="ovPitch"></p>
+        <button id="playBtn" class="play">Klicken zum Spielen</button>
+        <ul class="keys" id="keys">
+          <li><kbd>W A S D</kbd> fahren</li><li><kbd>Maus links</kbd>/<kbd>J</kbd> MG</li><li><kbd>Maus rechts</kbd>/<kbd>K</kbd> Rakete</li>
+          <li><kbd>Leertaste</kbd> Handbremse</li><li><kbd>Shift</kbd> Nitro</li><li><kbd>C</kbd> Kamera · <kbd>R</kbd> aufrichten · <kbd>P</kbd> Pause</li>
+        </ul>
+      </div>
+    </div>
+    <div class="overlay hidden" id="overOv">
+      <div class="card">
+        <h1>Wrack!</h1>
+        <p id="overTxt"></p>
+        <button id="againBtn" class="play">Nochmal</button>
+      </div>
+    </div>
+    <div class="loading" id="loading"><div class="spin"></div><p id="loadTxt">Lade Engine …</p></div>
+    <div id="touchRoot"></div>
+  </main>
+</div>
+<script type="module" src="__MAIN__"></script>
+</body>
+</html>

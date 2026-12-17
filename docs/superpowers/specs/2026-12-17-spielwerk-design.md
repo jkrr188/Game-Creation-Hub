@@ -89,8 +89,10 @@ export default defineGame({
 ```
 
 - **Spec-Block (ca. 25–60 Zeilen):** benennt fertige Teile und Presets.
-- **Hooks (`on:`, ca. 0–80 Zeilen):** nur die Regeln, die genau dieses Spiel lustig machen.
-- **Obergrenze 200 Zeilen.** Was darüber hinausgeht, kommt nach `rules.js`.
+- **Hooks (`on:`):** die Regeln, die genau dieses Spiel lustig machen.
+- **Keine feste Obergrenze** (Jonis Entscheidung). `game.js` bleibt die Übersicht mit Spec und Haupt-Hooks. Je mehr das Spiel wächst, desto mehr eigener Code kommt in weitere Dateien im Spielordner, z. B. `rules.js`, `levels.js`, `bosses.js`, `story.js`. Ein ausgebautes Spiel darf auch über 1000 Zeilen eigenen Code haben.
+- **Dateigröße:** `check` warnt erst ab ca. 400 Zeilen pro Datei, damit Änderungen klein und billig bleiben.
+- **Was ins Kit gehört:** Was eigentlich in jedes Spiel gehört, wandert ins Kit (siehe 6) und kommt nicht in den Spielordner.
 - **Prüfung:** zod mit „Meintest du …?“-Fehlern, dazu `tsc --checkJs` gegen die Typen des Kits. Spiele bleiben einfaches JS.
 - **Optional `tune.json`:** Feineinstellungen per Pfad, z. B. `handling.arcade.grip: 1.2`.
 - **Grafik umstellen:** Für „Super-Grafik“ ändert man `style` und `quality`. Die Hooks bleiben, wie sie sind.
@@ -164,7 +166,9 @@ Plan B, falls der WebGL2-Rückfall am Handy zu langsam ist: WebGLRenderer mit po
 - bevorzugte Asset-Variante, sonst Umfärben
 - UI-Thema
 
-Stile in v1: **toon**, **lowpoly-flat**, **realistic**. Später kommen retro-pixel, neon und dark-horror (die Schacht-9-Stimmung).
+Stile in v1: **toon**, **lowpoly-flat**, **realistic**.
+
+**„realistic“ in M1** (Jonis Entscheidung): dieselben stilisierten Modelle wie bei toon, aber mit realistischem Licht (HDRI), PBR-Materialien und Texturen von ambientCG und Poly Haven sowie Effekten (Schatten, Umgebungsverdeckung, Bloom, Tonemapping). Echt aussehende Autos, Waffen und Figuren kommen später. Dafür braucht es weitere Quellen, z. B. CC-BY von Sketchfab mit Lizenzprüfung pro Modell und einer weiteren Netzfreigabe, oder aufwendigere Blender-Generatoren. Später kommen retro-pixel, neon und dark-horror (die Schacht-9-Stimmung).
 
 ## 9. Vorschau und Arbeitsablauf
 
@@ -215,7 +219,7 @@ styles/<stil>/style.json
 catalog/assets/<art>/<id>/...
 catalog/index.tsv  (generiert)
 templates/<genre>/game.js
-games/<slug>/{game.js,tune.json?,artifact.json}
+games/<slug>/{game.js,*.js?,tune.json?,artifact.json}
 blender/{lib/hubgen.py,gen/*.py}
 tools/hub.mjs
 ```
@@ -280,7 +284,7 @@ Danach fällt die Entscheidung über WebGPU oder Plan B. Falls 3D im Seitenfenst
 1. **3D im echten Seitenfenster und am Handy ist ungetestet.** Dafür gibt es M0.
 2. **Spaß kommt nicht automatisch.** Das Feintuning braucht Joni am echten PC. Zeit dafür ist in M1 eingeplant.
 3. **„Alle Systeme fertig“ ist viel Arbeit.** Deshalb wird nur gebaut, was die aktuelle Vorlage braucht. Was mehrfach vorkommt, wandert ins Kit, und `check --all` schützt alte Spiele.
-4. **Realistische Menschen** gibt es frei kaum. Figuren bleiben vorerst stilisiert.
+4. **Echt aussehende Modelle** gibt es frei kaum, vor allem keine Menschen. Bis zu einer späteren Quellen-Entscheidung bleibt „realistic“ realistisches Licht auf stilisierten Modellen.
 5. **Engine-Größe und neue Versionen:** Lädt eine neue Version die 5 MB Engine jedes Mal neu? Gegenmittel: externe .wasm und mehrere Änderungen pro Veröffentlichung bündeln.
 6. **Token-Kriechen:** Wenn die Spec zu eng ist, liest Claude doch den Kit-Code. Gegenmittel: `hub api`, die Nie-lesen-Liste und Muster ins Kit befördern.
 7. **three.js ändert sich oft (TSL/WebGPU).** Gegenmittel: Versionen pinnen, Updates quartalsweise hinter Tests.

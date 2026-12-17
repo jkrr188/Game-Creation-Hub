@@ -1,0 +1,142 @@
+// Art-Styles: ein Stil = Licht + Material-Regel + Himmel + Nebel. Wechsel per Zeile, Spiel bleibt gleich.
+import * as THREE from 'three/webgpu'
+
+// Rollen-Farben pro Stil. Spiele nennen nur Rollen, nie Materialien.
+const PALETTES = {
+  toon: { ground: 0xe9c46a, groundLine: 0xd4a94a, wall: 0xe76f51, ramp: 0xf4a261, player: 0x2a9df4, enemy: 0xe63946, boss: 0x7b2cbf, wheel: 0x22223b, glass: 0xa8dadc, barrel: 0xd62828, crate: 0xb5835a, metal: 0x8d99ae, rock: 0x9c8f7a, tree: 0x52b788, trunk: 0x7f5539, sky: 0x8ecae6, fog: 0xbde0fe },
+  lowpoly: { ground: 0x8aa66b, groundLine: 0x7a965b, wall: 0xc9b79c, ramp: 0xd9c5a0, player: 0x3d5a80, enemy: 0xee6c4d, boss: 0x6d597a, wheel: 0x293241, glass: 0x98c1d9, barrel: 0xc8553d, crate: 0xa98467, metal: 0x9a8c98, rock: 0x8d8178, tree: 0x588157, trunk: 0x6f4e37, sky: 0xc6dbe8, fog: 0xd8e6ee },
+  realistic: { ground: 0x4a4a48, groundLine: 0x3a3a38, wall: 0x7d7468, ramp: 0x6b6258, player: 0x1d4e89, enemy: 0x8c1c13, boss: 0x2b2d42, wheel: 0x141414, glass: 0x223344, barrel: 0x8a2a1a, crate: 0x6e5137, metal: 0x777b80, rock: 0x6c665d, tree: 0x2f4f2f, trunk: 0x3b2a1e, sky: 0x9fb4c7, fog: 0xa9b7c2 },
+}
+const ROUGH = { ground: 0.92, wall: 0.85, ramp: 0.8, player: 0.32, enemy: 0.35, boss: 0.3, wheel: 0.9, glass: 0.05, barrel: 0.55, crate: 0.85, metal: 0.35, rock: 0.95, tree: 0.9, trunk: 0.95 }
+const METAL = { player: 0.55, enemy: 0.5, boss: 0.6, metal: 0.9, barrel: 0.4, glass: 0.2 }
+
+export const STYLES = {
+  toon: { name: 'Toon', hint: 'knallige Farben, weiche Stufen-Schatten' },
+  lowpoly: { name: 'Low-Poly', hint: 'flache Flächen, Pastell, ruhiges Licht' },
+  realistic: { name: 'Realistisch', hint: 'echtes Licht, Spiegelungen, harte Schatten' },
+}
+
+let gradientMap
+function toonGradient() {
+  if (gradientMap) return gradientMap
+  const d = new Uint8Array([70, 150, 255])
+  gradientMap = new THREE.DataTexture(d, 3, 1, THREE.RedFormat)
+  gradientMap.minFilter = gradientMap.magFilter = THREE.NearestFilter
+  gradientMap.needsUpdate = true
+  return gradientMap
+}
+
+// Prozedurale Textur für Boden (Asphalt/Sand) ohne Download.
+const texCache = {}
+function noiseTex(style, base, line) {
+  const key = style + base
+  if (texCache[key]) return texCache[key]
+  const c = document.createElement('canvas'); c.width = c.height = 256
+  const g = c.getContext('2d')
+  const col = new THREE.Color(base), col2 = new THREE.Color(line)
+  g.fillStyle = '#' + col.getHexString(); g.fillRect(0, 0, 256, 256)
+  let s = 1234567
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
+  const n = style === 'realistic' ? 9000 : style === 'lowpoly' ? 0 : 2500
+  for (let i = 0; i < n; i++) {
+    const k = rnd() * 0.18 - 0.09
+    g.fillStyle = `rgba(${k > 0 ? 255 : 0},${k > 0 ? 255 : 0},${k > 0 ? 255 : 0},${Math.abs(k)})`
+    g.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1 + rnd() * 2)
+  }
+  g.strokeStyle = '#' + col2.getHexString(); g.lineWidth = style === 'realistic' ? 2 : 4
+  g.strokeRect(0, 0, 256, 256)
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return (texCache[key] = t)
+}
+
+export function makeMaterial(style, role, opts = {}) {
+  const pal = PALETTES[style] || PALETTES.toon
+  const color = opts.color ?? pal[role] ?? 0xff00ff
+  let m
+  if (style === 'toon') {
+    m = new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() })
+  } else if (style === 'lowpoly') {
+    m = new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.95, metalness: 0 })
+  } else {
+    m = new THREE.MeshPhysicalMaterial({ color, roughness: ROUGH[role] ?? 0.7, metalness: METAL[role] ?? 0, clearcoat: ['player', 'enemy', 'boss'].includes(role) ? 0.8 : 0, clearcoatRoughness: 0.15 })
+  }
+  if (role === 'ground') {
+    const t = noiseTex(style, pal.ground, pal.groundLine).clone(); t.needsUpdate = true
+    t.repeat.set(opts.repeat ?? 30, opts.repeat ?? 30)
+    m.map = t; m.color = new THREE.Color(0xffffff)
+  }
+  if (role === 'glass' && style !== 'toon') { m.transparent = true; m.opacity = 0.75 }
+  if (opts.emissive) { m.emissive = new THREE.Color(opts.emissive); m.emissiveIntensity = opts.emissiveIntensity ?? 2 }
+  m.userData.role = role
+  return m
+}
+
+function skyTexture(style) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256
+  const g = c.getContext('2d'), grd = g.createLinearGradient(0, 0, 0, 256)
+  if (style === 'realistic') { grd.addColorStop(0, '#3d6ea5'); grd.addColorStop(0.45, '#a9c3dc'); grd.addColorStop(0.5, '#e8dcc8'); grd.addColorStop(0.52, '#55524c'); grd.addColorStop(1, '#2a2926') }
+  else if (style === 'lowpoly') { grd.addColorStop(0, '#9cc3dd'); grd.addColorStop(0.5, '#e6eef2'); grd.addColorStop(1, '#8aa66b') }
+  else { grd.addColorStop(0, '#48b5f0'); grd.addColorStop(0.5, '#cdeffd'); grd.addColorStop(1, '#e9c46a') }
+  g.fillStyle = grd; g.fillRect(0, 0, 512, 256)
+  if (style === 'realistic') { // Sonne für Spiegelungen
+    const s = g.createRadialGradient(370, 95, 0, 370, 95, 40); s.addColorStop(0, 'rgba(255,250,235,1)'); s.addColorStop(1, 'rgba(255,250,235,0)')
+    g.fillStyle = s; g.fillRect(300, 40, 140, 110)
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
+// Licht und Umgebung. quality: low | medium | high
+export function applyStyle(ctx, style, quality = 'high') {
+  const { scene, renderer, lights } = ctx
+  const pal = PALETTES[style]
+  for (const l of lights) scene.remove(l)
+  lights.length = 0
+  const shadows = quality !== 'low'
+  renderer.shadowMap.enabled = shadows
+  renderer.shadowMap.type = style === 'toon' ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap
+  const sun = new THREE.DirectionalLight(0xffffff, 1)
+  sun.position.set(30, 50, 20)
+  sun.castShadow = shadows
+  const size = quality === 'high' ? 2048 : 1024
+  sun.shadow.mapSize.set(size, size)
+  Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 })
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03
+  sun.target.position.set(0, 0, 0)
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1)
+  if (style === 'toon') {
+    sun.intensity = 2.2; sun.color.set(0xfff4e0); hemi.intensity = 1.4; hemi.color.set(0xcdeffd); hemi.groundColor.set(0xe9c46a)
+    renderer.toneMapping = THREE.NoToneMapping; scene.environment = null
+    scene.fog = new THREE.Fog(pal.fog, 90, 220)
+  } else if (style === 'lowpoly') {
+    sun.intensity = 2.0; sun.color.set(0xfff1dc); hemi.intensity = 1.1; hemi.color.set(0xe6eef2); hemi.groundColor.set(0x6b7f52)
+    renderer.toneMapping = THREE.NeutralToneMapping; scene.environment = null
+    scene.fog = new THREE.Fog(pal.fog, 60, 180)
+  } else {
+    sun.intensity = 3.2; sun.color.set(0xffe8c8); hemi.intensity = 0.35; hemi.color.set(0xbcd4ee); hemi.groundColor.set(0x3a352f)
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0
+    scene.environment = skyTexture('realistic'); scene.environmentIntensity = 0.9
+    scene.fog = new THREE.FogExp2(pal.fog, 0.006)
+  }
+  scene.background = skyTexture(style)
+  scene.backgroundBlurriness = style === 'realistic' ? 0.02 : 0
+  lights.push(sun, sun.target, hemi)
+  for (const l of lights) scene.add(l)
+  ctx.sun = sun
+  // Alle Materialien neu nach Rolle setzen
+  scene.traverse(o => {
+    if (o.isMesh && o.userData.role) {
+      const old = o.material
+      o.material = makeMaterial(style, o.userData.role, o.userData.matOpts)
+      old?.dispose?.()
+      o.castShadow = shadows && o.userData.castShadow !== false
+      o.receiveShadow = shadows
+    }
+  })
+}
+
+export function paletteColor(style, role) { return (PALETTES[style] || PALETTES.toon)[role] }
