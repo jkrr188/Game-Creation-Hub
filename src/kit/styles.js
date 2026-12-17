@@ -70,6 +70,7 @@ export function makeMaterial(style, role, opts = {}) {
   }
   if (opts.vertexColors) m.vertexColors = true
   if (opts.map) m.map = opts.map
+  if (opts.bump && style === 'realistic') { m.bumpMap = opts.bump; m.bumpScale = opts.bumpScale ?? 1 } // Körnung wirft echtes Licht
   if (opts.metalness != null && 'metalness' in m) m.metalness = opts.metalness
   if (role === 'glass' && style !== 'toon') { m.transparent = true; m.opacity = 0.75 }
   if (opts.emissive) { m.emissive = new THREE.Color(opts.emissive); m.emissiveIntensity = opts.emissiveIntensity ?? 2 }
@@ -86,8 +87,9 @@ function skyTexture(style) {
   else { grd.addColorStop(0, '#48b5f0'); grd.addColorStop(0.5, '#cdeffd'); grd.addColorStop(1, '#e9c46a') }
   g.fillStyle = grd; g.fillRect(0, 0, 512, 256)
   if (style === 'realistic') { // Sonne für Spiegelungen
-    const s = g.createRadialGradient(370, 95, 0, 370, 95, 40); s.addColorStop(0, 'rgba(255,250,235,1)'); s.addColorStop(1, 'rgba(255,250,235,0)')
-    g.fillStyle = s; g.fillRect(300, 40, 140, 110)
+    // Steht genau dort, wo das Sonnenlicht herkommt, damit Schatten und Himmel zusammenpassen
+    const s = g.createRadialGradient(304, 51, 0, 304, 51, 48); s.addColorStop(0, 'rgba(255,252,240,1)'); s.addColorStop(0.1, 'rgba(255,250,235,1)'); s.addColorStop(0.2, 'rgba(255,246,225,.45)'); s.addColorStop(1, 'rgba(255,250,235,0)')
+    g.fillStyle = s; g.fillRect(256, 3, 96, 96)
     // Wolken aus weichen Tupfern, unten flacher und grauer
     let n = 4242; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647
     for (let i = 0; i < 30; i++) {

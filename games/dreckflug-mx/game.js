@@ -34,7 +34,12 @@ export default defineGame({
     { group: 'Luft', key: 'bike.airPitch', label: 'Rotation', min: 2, max: 20, step: 0.5, hint: 'Vor/zurück drehen in der Luft (Salto)' },
     { group: 'Luft', key: 'bike.airSpin', label: 'Whip', min: 1, max: 12, step: 0.5, hint: 'Seitlich drehen in der Luft' },
     { group: 'Luft', key: 'bike.assist', label: 'Landehilfe', min: 0, max: 6, step: 0.1, hint: 'Richtet das Motorrad von selbst zur Landung aus' },
+    { group: 'Extras', key: 'extras.ghost', label: 'Geist', type: 'toggle', hint: 'Zeigt deine schnellste Runde als durchsichtigen Fahrer' },
+    { group: 'Extras', key: 'extras.look', label: 'Kurvenblick', min: 0, max: 1, step: 0.05, show: 100, unit: '%', hint: 'Wie weit der Kopf in die Kurve schaut' },
   ],
+  extras: { ghost: true, look: 0.4 },
+  // Medaillen: nötiges Durchschnittstempo der Runde in m/s für Gold, Silber, Bronze
+  medals: [28, 25, 21],
 
   // Strecke: ['S', Länge, [Hindernisse]] = Gerade, ['L'/'R', Grad, Radius] = Kurve (Anlieger)
   // Die Runde schließt sich von selbst, solange die Kurven zusammen 360 Grad ergeben (rechts minus links).
@@ -102,6 +107,6 @@ export default defineGame({
     hard(g) { g.toast(pick(g, g.text.hard), 900) },
     bus(g) { g.toast('Busdach-Landung! 🚌', 1400) },
     cow(g) { g.toast('MUUUH! 🐄', 1000) },
-    lap(g, l) { g.toast(l.best ? `Neue Bestzeit! ${l.time}` : `Runde ${l.lap} · ${l.time}`, 2200) },
+    lap(g, l) { g.toast(`${l.medal ? l.medal + ' ' : ''}${l.best ? 'Neue Bestzeit!' : `Runde ${l.lap} ·`} ${l.time}`, 2600) },
   },
 })
