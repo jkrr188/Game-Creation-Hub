@@ -20,17 +20,27 @@ open_browser() { xdg-open "$URL" >/dev/null 2>&1 & }
 command -v node >/dev/null || fail "Node.js fehlt. Bitte einmal tools/install-ubuntu.sh im Terminal ausführen."
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ] || fail "Node.js $(node -v) ist zu alt (mindestens 20). Siehe LOKAL-STARTEN.md."
 
-if alive; then open_browser; exit 0; fi
-
 # Nur ein Start gleichzeitig (doppelter Doppelklick).
 exec 9>.spielwerk/launch.lock
 if ! flock -n 9; then for i in $(seq 1 120); do alive && { open_browser; exit 0; }; sleep 0.5; done; exit 0; fi
 
-# Neuesten Stand holen, aber nur wenn nichts Ungespeichertes da ist.
+# Neuesten Stand holen. Eigene Änderungen aus dem Hub werden vorher lokal gesichert (Commit), nichts geht verloren.
+OLD="$(git rev-parse HEAD 2>/dev/null)"
 if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
-  echo "git pull übersprungen: ungespeicherte Änderungen" >>"$LOG"
-elif ! git pull --ff-only --quiet >>"$LOG" 2>&1; then
-  say "Neuester Stand konnte nicht geholt werden (offline oder anderer Zweig). Spielwerk startet mit dem lokalen Stand."
+  git add -A >>"$LOG" 2>&1 && git commit -q -m "Stand aus dem Hub (automatisch vor Update)" >>"$LOG" 2>&1
+fi
+if ! git pull --no-rebase --no-edit --quiet >>"$LOG" 2>&1; then
+  git merge --abort >/dev/null 2>&1
+  say "Neuester Stand konnte nicht geholt werden (offline oder Konflikt). Spielwerk startet mit dem lokalen Stand."
+fi
+NEW="$(git rev-parse HEAD 2>/dev/null)"
+
+# Läuft schon? Bei neuem Stand neu starten, sonst nur Browser öffnen.
+if alive; then
+  if [ "$OLD" = "$NEW" ]; then open_browser; exit 0; fi
+  say "Neue Version – starte Spielwerk neu …"
+  pkill -f "node tools/hub-server.mjs" 2>/dev/null
+  for i in $(seq 1 20); do alive || break; sleep 0.25; done
 fi
 
 # Pakete nur installieren, wenn nötig.
