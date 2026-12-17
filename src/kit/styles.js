@@ -69,6 +69,8 @@ export function makeMaterial(style, role, opts = {}) {
     m.map = t; m.color = new THREE.Color(0xffffff)
   }
   if (opts.vertexColors) m.vertexColors = true
+  if (opts.map) m.map = opts.map
+  if (opts.metalness != null && 'metalness' in m) m.metalness = opts.metalness
   if (role === 'glass' && style !== 'toon') { m.transparent = true; m.opacity = 0.75 }
   if (opts.emissive) { m.emissive = new THREE.Color(opts.emissive); m.emissiveIntensity = opts.emissiveIntensity ?? 2 }
   m.userData.role = role
@@ -76,8 +78,9 @@ export function makeMaterial(style, role, opts = {}) {
 }
 
 function skyTexture(style) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256
-  const g = c.getContext('2d'), grd = g.createLinearGradient(0, 0, 0, 256)
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024
+  const g = c.getContext('2d'); g.scale(4, 4)
+  const grd = g.createLinearGradient(0, 0, 0, 256)
   if (style === 'realistic') { grd.addColorStop(0, '#3d6ea5'); grd.addColorStop(0.45, '#a9c3dc'); grd.addColorStop(0.5, '#e8dcc8'); grd.addColorStop(0.52, '#55524c'); grd.addColorStop(1, '#2a2926') }
   else if (style === 'lowpoly') { grd.addColorStop(0, '#9cc3dd'); grd.addColorStop(0.5, '#e6eef2'); grd.addColorStop(1, '#8aa66b') }
   else { grd.addColorStop(0, '#48b5f0'); grd.addColorStop(0.5, '#cdeffd'); grd.addColorStop(1, '#e9c46a') }
@@ -85,6 +88,18 @@ function skyTexture(style) {
   if (style === 'realistic') { // Sonne für Spiegelungen
     const s = g.createRadialGradient(370, 95, 0, 370, 95, 40); s.addColorStop(0, 'rgba(255,250,235,1)'); s.addColorStop(1, 'rgba(255,250,235,0)')
     g.fillStyle = s; g.fillRect(300, 40, 140, 110)
+    // Wolken aus weichen Tupfern, unten flacher und grauer
+    let n = 4242; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647
+    for (let i = 0; i < 30; i++) {
+      const cx = rnd() * 512, cy = 62 + rnd() * 50, w = 12 + rnd() * 30
+      for (let k = 0; k < 22; k++) {
+        const x = cx + (rnd() - 0.5) * w * 2, y = cy - rnd() * w * 0.22, r = 3 + rnd() * w * 0.22, v = 225 + Math.floor((cy - y) * 5)
+        for (const o of [-512, 0, 512]) {
+          const p = g.createRadialGradient(x + o, y, 0, x + o, y, r); p.addColorStop(0, `rgba(${v},${v},${Math.min(255, v + 4)},.3)`); p.addColorStop(1, `rgba(${v},${v},${v},0)`)
+          g.fillStyle = p; g.fillRect(x + o - r, y - r, r * 2, r * 2)
+        }
+      }
+    }
   }
   const t = new THREE.CanvasTexture(c)
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace
@@ -124,7 +139,7 @@ export function applyStyle(ctx, style, quality = 'high') {
     scene.fog = new THREE.FogExp2(pal.fog, 0.006)
   }
   scene.background = skyTexture(style)
-  scene.backgroundBlurriness = style === 'realistic' ? 0.02 : 0
+  scene.backgroundBlurriness = 0
   lights.push(sun, sun.target, hemi)
   for (const l of lights) scene.add(l)
   ctx.sun = sun

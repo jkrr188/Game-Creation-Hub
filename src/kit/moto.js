@@ -3,12 +3,13 @@ import * as THREE from 'three/webgpu'
 import { applyStyle } from './styles.js'
 import { createFx } from './fx.js'
 
-const DS = 0.5, SIDE = 14, BASE = 6
+const DS = 0.5, SIDE = 14, BASE = 6, FACE = 1.8, BANK = 0.46, LAND = 5 // FACE: Krümmung der Absprungrampe, BANK: Neigung der Anlieger, LAND: Länge des Landehangs je Meter Höhe
 const COLORS = {
   toon: { dirt: 0xc07f45, grass: 0x76bf63 },
   lowpoly: { dirt: 0xb0895c, grass: 0x8aa66b },
   realistic: { dirt: 0x6e4f35, grass: 0x4c6a36 },
 }
+const WHITE = new THREE.Color(0xffffff)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
@@ -25,7 +26,7 @@ function featHeight(f, u, d) {
   if (f.type === 'whoops' || f.type === 'rollers') return f.h * 0.5 * (1 - Math.cos(2 * Math.PI * u / f.len))
   if (f.type === 'table') return u < f.up ? f.h * (u / f.up) ** 1.4 : u < f.up + f.top ? f.h : f.h * (1 - smooth(0, f.down, u - f.up - f.top))
   if (f.type === 'double') {
-    if (u <= f.up) return f.h * (u / f.up) ** 1.6
+    if (u <= f.up) return f.h * (u / f.up) ** FACE
     const v = u - f.up, back = f.landH * 1.8
     if (v < f.gap) {
       if (f.fill) return f.h + (f.landH - f.h) * v / f.gap // Table: Lücke aufgefüllt, verzeiht zu kurze Sprünge
@@ -35,6 +36,51 @@ function featHeight(f, u, d) {
     return f.landH * (1 - (v - f.gap) / f.land) ** 1.3
   }
   return 0
+}
+
+// Längsbeschleunigung: Gasstellung bestimmt Kraft und Endtempo (Gas weg = Motorbremse), dazu Hangabtrieb, Luft- und Rollwiderstand (auch für die Streckenplanung)
+const accel = (B, v, thr, pitch, top, roll) => Math.max(-3, B.accel * (thr - v / top)) - B.gravity * Math.sin(pitch) - v * Math.abs(v) * 0.001 - clamp(v, -1, 1) * roll
+
+// Streckenplaner: fährt jede Gerade mit normalem Gas (oder f.gas) durch und setzt jede Landung dorthin, wo man wirklich ankommt.
+function design(def, B) {
+  const segs = def.segments.map(([t, a, b]) => t === 'S' ? [t, a, (b || []).map(f => ({ ...f }))] : [t, a, b])
+  const straights = segs.filter(s => s[0] === 'S')
+  for (const seg of straights) {
+    let u = 0, v = def.cornerSpeed, gas = B.cruise
+    const drive = (len, pitch) => { for (let x = 0; x < len; x += 0.25) v = Math.sqrt(Math.max(25, v * v + 0.5 * accel(B, v, gas, pitch(x), B.topSpeed, 0.3))) }
+    for (const f of seg[2]) {
+      if (f.type === 'start') continue
+      gas = f.gas ?? B.cruise; drive(f.run, () => 0); u += f.run; f.at = u; f.v0 = v
+      if (f.type === 'double') {
+        const face = x => Math.atan(FACE * f.h / f.up * (x / f.up) ** (FACE - 1))
+        drive(f.up, face)
+        f.theta = face(f.up * 0.93); f.vLip = v
+        // Kurze Lücke, langer Landehang: ab rund 65 % des möglichen Tempos kommt man rüber, und wer voll
+        // durchzieht, landet immer noch im Hang. landH höher als h = Step-up, niedriger = Step-down
+        f.landH ??= f.h
+        const range = q => { const w = v * q, vy = w * Math.sin(f.theta); return w * Math.cos(f.theta) * (vy + Math.sqrt(Math.max(0, vy * vy - 2 * B.gravity * (f.landH - f.h)))) / B.gravity }
+        const need = f.fill ? 0.66 : 0.6
+        f.gap = Math.round(Math.max(range(need), f.bus ? f.bus * 4 + 2 + f.landH * 1.8 : 0))
+        f.land = Math.max(f.landH * LAND, range(1) * 1.2 - f.gap)
+        f.min = Math.sqrt((v * need) ** 2 + 2 * B.gravity * f.h) // Mindesttempo am Rampenfuß
+        // Tempo nach der Landung: Fallhöhe gibt Schwung, Luftwiderstand (rund 14 % Energie) und Aufprall kosten welchen
+        v = 0.95 * Math.sqrt(v * v * 0.86 + 2 * B.gravity * (f.h - f.landH * 0.65))
+        gas = Math.min(gas, B.cruise); drive(f.land * 0.62, () => -Math.atan(0.65 * f.landH / (0.62 * f.land)))
+      }
+      u += featLen(f)
+    }
+    seg[1] = Math.max(seg[1], u + def.runout)
+  }
+  // Runde schließen: Strecke im Kopf abfahren und eine passend ausgerichtete Gerade um den Rest verlängern
+  let x = 0, z = 0, yaw = 0
+  const dirs = []
+  for (const s of segs) {
+    if (s[0] === 'S') { dirs.push({ s, x: Math.sin(yaw), z: Math.cos(yaw) }); x += Math.sin(yaw) * s[1]; z += Math.cos(yaw) * s[1]; continue }
+    const sg = s[0] === 'L' ? 1 : -1, y1 = yaw + sg * s[1] * Math.PI / 180
+    x += sg * s[2] * (Math.cos(yaw) - Math.cos(y1)); z += sg * s[2] * (Math.sin(y1) - Math.sin(yaw)); yaw = y1
+  }
+  for (const [axis, e] of [['x', x], ['z', z]]) { const d = dirs.findLast(d => -Math.sign(e) * d[axis] > 0.99); if (d) d.s[1] += Math.abs(e) }
+  return { ...def, segments: segs }
 }
 
 function buildTrack(def) {
@@ -60,7 +106,7 @@ function buildTrack(def) {
   }
   const raw = pts.map(p => ambient(p.x, p.z))
   const avg = (get, r) => pts.map((_, i) => { let a = 0, c = 0; for (let j = -r; j <= r; j += 4) { a += get((i + j + N) % N); c++ } return a / c })
-  const base = avg(i => raw[i], 60), bank = avg(i => -clamp(pts[i].k * 12, -0.35, 0.35), 20)
+  const base = avg(i => raw[i], 60), bank = avg(i => -clamp(pts[i].k * 20, -BANK, BANK), 20)
   const featAt = s => feats.find(f => s >= f.s && s < f.end)
   const near = new Int32Array(nx * nz).fill(-1), best = new Float32Array(nx * nz).fill(1e9)
   const R = Math.ceil(W + SIDE)
@@ -96,6 +142,7 @@ function buildTrack(def) {
 function mesh(geo, color, pos, rot, role = 'metal') {
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial())
   m.userData.role = role; if (color != null) m.userData.matOpts = { color }
+  if (role === 'player' && color != null) m.userData.matOpts.metalness = 0 // glänzender Kunststoff statt Metalliclack
   if (pos) m.position.set(...pos); if (rot) m.rotation.set(...rot)
   return m
 }
@@ -103,21 +150,98 @@ const box = (w, h, l, color, pos, rot, role) => mesh(new THREE.BoxGeometry(w, h,
 
 function buildBike() {
   const bike = new THREE.Group(), bars = new THREE.Group(), rider = new THREE.Group()
-  const wheelGeo = new THREE.TorusGeometry(0.28, 0.07, 8, 20).rotateY(Math.PI / 2), hub = new THREE.BoxGeometry(0.05, 0.5, 0.05)
-  const wheel = () => { const g = new THREE.Group(); g.add(mesh(wheelGeo, null, null, null, 'wheel'), mesh(hub, 0xdddddd), mesh(hub, 0xdddddd, null, [Math.PI / 2, 0, 0])); return g }
-  const wf = wheel(), wr = wheel(); wr.position.set(0, 0.35, -0.7)
-  bike.add(wr, box(0.22, 0.35, 0.6, 0x333a44, [0, 0.6, 0]), box(0.3, 0.2, 0.5, 0xff5a1f, [0, 0.92, 0.12], [0.15, 0, 0], 'player'),
-    box(0.22, 0.1, 0.75, 0x22223b, [0, 0.95, -0.4]), box(0.2, 0.05, 0.5, 0xff5a1f, [0, 0.95, -0.85], [0.25, 0, 0], 'player'), box(0.1, 0.1, 0.7, 0xb8c0cc, [-0.18, 0.7, -0.5], [0.15, 0, 0]))
+  const BLUE = 0x1747c9, NEON = 0xd8f21d, WHITE = 0xf2f4f7, BLACK = 0x16181d, STEEL = 0xb9c0c9, GOLD = 0xd9a520
+  const Y = new THREE.Vector3(0, 1, 0)
+  // Rohr zwischen zwei Punkten
+  const rod = (a, b, r, color, role = 'metal', r2 = r) => {
+    const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), m = mesh(new THREE.CylinderGeometry(r2, r, d.length(), 10), color, null, null, role)
+    m.position.copy(A).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(Y, d.normalize()); return m
+  }
+  const ball = (p, r, color, role = 'crate', scale = [1, 1, 1]) => { const m = mesh(new THREE.SphereGeometry(r, 16, 12), color, p, null, role); m.scale.set(...scale); return m }
+  // Verkleidungsteil: Seitenansicht als [z, y]-Punkte, Breite w, um x versetzt
+  const panel = (pts, w, color, x = 0, role = 'player') => {
+    const s = new THREE.Shape(pts.map(p => new THREE.Vector2(...p)))
+    const geo = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 })
+    return mesh(geo.translate(0, 0, -w / 2).rotateY(-Math.PI / 2), color, [x, 0, 0], null, role)
+  }
+  const wheel = (r, t) => {
+    const g = new THREE.Group(), turned = geo => geo.rotateY(Math.PI / 2)
+    g.add(mesh(turned(new THREE.TorusGeometry(r - t, t, 10, 32)), BLACK, null, null, 'wheel'), mesh(turned(new THREE.TorusGeometry(r - t * 2, 0.016, 8, 32)), BLUE, null, null, 'player'),
+      rod([-0.07, 0, 0], [0.07, 0, 0], 0.045, STEEL), mesh(turned(new THREE.TorusGeometry(0.1, 0.012, 6, 24)), STEEL, [0.08, 0, 0]))
+    // Speichen und Stollen als je ein Instanz-Mesh
+    const M = new THREE.Matrix4(), R = new THREE.Matrix4()
+    const ring = (geo, n, y, color, role, xs) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial(), n); m.userData.role = role; m.userData.matOpts = { color }; for (let i = 0; i < n; i++) m.setMatrixAt(i, M.makeRotationX(i / n * Math.PI * 2).multiply(R.makeTranslation(xs[i % xs.length], y, 0))); g.add(m) }
+    ring(new THREE.BoxGeometry(0.007, r - t * 2, 0.007), 18, (r - t * 2) / 2, STEEL, 'metal', [-0.025, 0.025])
+    ring(new THREE.BoxGeometry(0.045, 0.035, 0.04), 48, r, BLACK, 'wheel', [-0.045, 0, 0.045])
+    return g
+  }
+  const wf = wheel(0.35, 0.05), wr = wheel(0.34, 0.062); wr.position.set(0, 0.35, -0.7)
+  bike.add(wr,
+    // Motor mit Kühlrippen, Rahmen, Schwinge
+    box(0.2, 0.22, 0.36, 0x3a3f47, [0, 0.46, 0.02]), rod([-0.14, 0.47, -0.02], [0.14, 0.47, -0.02], 0.1, 0x2a2e35),
+    ...[0, 1, 2, 3, 4].map(i => box(0.2, 0.014, 0.2, STEEL, [0, 0.6 + i * 0.035, 0.08], [0.2, 0, 0])), box(0.15, 0.2, 0.15, 0x3a3f47, [0, 0.67, 0.08], [0.2, 0, 0]),
+    rod([0, 1.02, 0.36], [0, 0.4, 0.27], 0.028, STEEL), rod([0, 1, 0.34], [0, 0.82, -0.3], 0.03, STEEL), rod([0, 0.84, -0.22], [0, 0.4, -0.22], 0.035, STEEL),
+    rod([0, 0.85, -0.26], [0, 0.5, -0.38], 0.04, NEON, 'player'),
+    ...[-0.1, 0.1].flatMap(x => [rod([x, 0.42, -0.2], [x, 0.35, -0.72], 0.028, STEEL), rod([x * 1.1, 0.34, -0.08], [x * 2.2, 0.34, -0.08], 0.02, STEEL)]),
+    rod([0.1, 0.5, -0.04], [0.1, 0.41, -0.7], 0.009, GOLD), rod([0.1, 0.39, -0.04], [0.1, 0.29, -0.7], 0.009, GOLD),
+    // Krümmer und Endtopf
+    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.7, 0.16], [-0.06, 0.66, 0.3], [-0.14, 0.48, 0.22], [-0.16, 0.58, -0.1], [-0.15, 0.74, -0.38]].map(p => new THREE.Vector3(...p))), 28, 0.024, 8), 0xa9793f),
+    rod([-0.15, 0.73, -0.36], [-0.15, 0.87, -0.82], 0.05, STEEL, 'metal', 0.058), rod([-0.15, 0.868, -0.81], [-0.15, 0.885, -0.86], 0.052, BLACK, 'wheel', 0.04),
+    // Verkleidung: Tank, Kühler-Spoiler, Sitzbank, Seitenteile, Heck
+    panel([[0.36, 1.02], [0.3, 0.86], [-0.1, 0.84], [-0.16, 0.96], [0.08, 1.06], [0.28, 1.07]], 0.2, BLUE), rod([0, 1.06, 0.2], [0, 1.1, 0.2], 0.035, BLACK),
+    panel([[0.2, 1.05], [-0.15, 0.97], [-0.8, 0.99], [-0.84, 0.94], [-0.2, 0.87], [0.12, 0.96]], 0.15, BLACK, 0, 'crate'),
+    ...[-0.13, 0.13].flatMap(x => [
+      panel([[0.5, 1.0], [0.46, 0.84], [0.16, 0.6], [0.04, 0.68], [0.0, 0.9], [0.22, 1.02]], 0.035, BLUE, x), panel([[0.44, 0.93], [0.38, 0.83], [0.12, 0.68], [0.1, 0.75]], 0.045, NEON, x),
+      panel([[-0.14, 0.9], [-0.2, 0.7], [-0.42, 0.66], [-0.66, 0.9], [-0.62, 0.95]], 0.025, WHITE, x * 0.85)]),
+    panel([[-0.5, 0.93], [-0.8, 0.95], [-1.16, 1.05], [-1.17, 1.02], [-0.82, 0.9], [-0.5, 0.88]], 0.17, BLUE))
+
   bars.position.set(0, 0, 0.42); wf.position.set(0, 0.35, 0.33)
-  for (const x of [-0.11, 0.11]) bars.add(box(0.05, 0.85, 0.05, 0xd4af37, [x, 0.72, 0.17], [-0.38, 0, 0]))
-  bars.add(wf, box(0.17, 0.04, 0.65, 0xff5a1f, [0, 0.8, 0.36], [0.1, 0, 0], 'player'), box(0.26, 0.26, 0.04, 0xffffff, [0, 1.02, 0.13], [-0.4, 0, 0]),
-    box(0.8, 0.04, 0.04, 0x30343c, [0, 1.15, 0]), box(0.3, 0.07, 0.07, 0x2a9df4, [0, 1.19, 0]))
-  for (const x of [-0.36, 0.36]) bars.add(box(0.15, 0.1, 0.13, 0x2a9df4, [x, 1.17, -0.01]), box(0.1, 0.1, 0.34, 0x1d4e89, [x * 1.08, 1.15, -0.2], [0.2, 0, 0]))
+  for (const x of [-0.105, 0.105]) bars.add(rod([x, 0.35, 0.33], [x, 0.74, 0.17], 0.03, BLACK), rod([x, 0.7, 0.187], [x, 1.1, 0.02], 0.025, GOLD), panel([[0.34, 0.36], [0.4, 0.4], [0.24, 0.72], [0.19, 0.7]], 0.02, WHITE, x * 1.3))
+  bars.add(wf, box(0.27, 0.035, 0.1, BLACK, [0, 1.07, 0.03]), box(0.26, 0.035, 0.1, BLACK, [0, 0.82, 0.14]),
+    // Hoher Kotflügel und Startnummer-Tafel
+    panel([[-0.12, 0.8], [0.1, 0.85], [0.4, 0.86], [0.68, 0.77], [0.69, 0.74], [0.4, 0.82], [0.1, 0.81], [-0.12, 0.76]], 0.17, BLUE), panel([[0.12, 0.865], [0.4, 0.875], [0.6, 0.815], [0.4, 0.865]], 0.05, NEON),
+    panel([[0.13, 1.16], [0.19, 0.9], [0.17, 0.89], [0.1, 1.15]], 0.2, WHITE),
+    // Lenker mit Strebe und Polster
+    rod([-0.13, 1.1, 0.02], [0.13, 1.1, 0.02], 0.014, NEON, 'player'), rod([-0.2, 1.19, 0], [0.2, 1.19, 0], 0.011, STEEL), rod([-0.12, 1.195, 0], [0.12, 1.195, 0], 0.032, BLUE, 'crate'))
+  for (const q of [-1, 1]) {
+    bars.add(rod([q * 0.13, 1.1, 0.02], [q * 0.24, 1.2, 0], 0.014, NEON, 'player'), rod([q * 0.24, 1.2, 0], [q * 0.42, 1.21, -0.05], 0.013, NEON, 'player'), rod([q * 0.3, 1.205, -0.02], [q * 0.43, 1.212, -0.052], 0.02, BLACK, 'wheel'),
+      rod([q * 0.27, 1.2, 0.03], [q * 0.41, 1.19, 0.05], 0.007, STEEL), rod([q * 0.25, 1.2, 0.02], [q * 0.08, 1.0, 0.1], 0.006, BLACK, 'wheel'),
+      // Handschuh mit Fingern, Unterarm
+      ball([q * 0.36, 1.23, -0.055], 0.052, BLACK, 'crate', [1.1, 0.75, 1]), ...[0, 1, 2, 3].map(i => rod([q * (0.32 + i * 0.027), 1.245, -0.03], [q * (0.32 + i * 0.027), 1.215, 0.015], 0.013, i % 2 ? BLUE : BLACK, 'crate')),
+      rod([q * 0.37, 1.225, -0.09], [q * 0.4, 1.23, -0.15], 0.037, NEON, 'crate'), rod([q * 0.4, 1.23, -0.14], [q * 0.48, 1.27, -0.4], 0.04, BLUE, 'crate', 0.055))
+  }
+  // Handschützer, Startnummern, Bremsen, Kühler, Motorschutz
+  const tube = (pts, r, color, role = 'player') => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 20, r, 8), color, null, null, role)
+  const num = textTex(128, 128, c => { c.fillStyle = '#f2f4f7'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#16181d'; c.font = 'italic 900 112px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('7', 60, 70) })
+  const plate = (w, h, pos, rot) => { const m = mesh(new THREE.PlaneGeometry(w, h), 0xffffff, pos, rot, 'player'); m.userData.matOpts.map = num; return m }
+  bars.add(plate(0.17, 0.2, [0, 1.02, 0.187], [-0.23, 0, 0]), mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.008, 28).rotateZ(Math.PI / 2), STEEL, [-0.075, 0.35, 0.33]), box(0.04, 0.1, 0.07, NEON, [-0.085, 0.42, 0.24], null, 'player'))
+  for (const q of [-1, 1]) {
+    bars.add(tube([[q * 0.22, 1.2, 0.03], [q * 0.28, 1.2, 0.1], [q * 0.38, 1.2, 0.1], [q * 0.46, 1.21, 0.02], [q * 0.45, 1.212, -0.05]], 0.016, BLACK), tube([[q * 0.26, 1.23, 0.1], [q * 0.34, 1.235, 0.125], [q * 0.43, 1.23, 0.075]], 0.026, BLUE), tube([[q * 0.27, 1.19, 0.105], [q * 0.34, 1.19, 0.13], [q * 0.43, 1.19, 0.08]], 0.02, NEON))
+    bike.add(plate(0.17, 0.15, [q * 0.139, 0.82, -0.43], [0, q * Math.PI / 2, 0]), box(0.07, 0.26, 0.12, 0x23272e, [q * 0.11, 0.78, 0.3], [-0.2, 0, 0]), ...[0, 1, 2, 3].map(i => box(0.075, 0.008, 0.125, STEEL, [q * 0.11, 0.69 + i * 0.055, 0.315 - i * 0.011], [-0.2, 0, 0])))
+  }
+  bike.add(panel([[0.33, 0.5], [0.28, 0.33], [-0.12, 0.28], [-0.14, 0.31], [0.24, 0.37], [0.3, 0.51]], 0.22, BLACK, 0, 'wheel'))
+  // Digital-Tacho am Lenker
+  const dc = document.createElement('canvas'); dc.width = 192; dc.height = 96
+  const dg = dc.getContext('2d'), dt = new THREE.CanvasTexture(dc); dt.colorSpace = THREE.SRGBColorSpace
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.065), new THREE.MeshBasicMaterial({ map: dt }))
+  screen.position.set(0, 1.262, 0.045); screen.rotation.set(0.75, Math.PI, 0)
+  bars.add(box(0.15, 0.085, 0.02, BLACK, [0, 1.253, 0.056], [0.75, 0, 0], 'wheel'), screen)
+  let shown = -1
+  const dash = (kmh, gas) => {
+    const key = kmh * 100 + Math.round(gas * 10); if (key === shown) return; shown = key
+    dg.fillStyle = '#0b1220'; dg.fillRect(0, 0, 192, 96); dg.fillStyle = '#d8f21d'; dg.font = '900 62px sans-serif'; dg.textAlign = 'right'; dg.textBaseline = 'alphabetic'; dg.fillText(kmh, 132, 62)
+    dg.font = '700 20px sans-serif'; dg.fillText('km/h', 186, 62); dg.fillStyle = gas > 0.95 ? '#ff4d2e' : '#37a7ff'; dg.fillRect(8, 76, 176 * gas, 12); dt.needsUpdate = true
+  }
   bike.add(bars)
-  rider.add(box(0.4, 0.6, 0.26, 0x2a9df4, [0, 1.35, -0.25], [0.35, 0, 0]), mesh(new THREE.SphereGeometry(0.19, 12, 10), 0xffd166, [0, 1.8, -0.1]), box(0.28, 0.1, 0.12, 0x222222, [0, 1.8, 0.07]))
-  for (const x of [-0.19, 0.19]) rider.add(box(0.14, 0.14, 0.5, 0xffffff, [x, 1.0, -0.1]), box(0.13, 0.5, 0.15, 0x22223b, [x, 0.72, 0.1]), box(0.1, 0.1, 0.5, 0x2a9df4, [x * 1.5, 1.4, 0.1], [0.5, 0, 0]))
+
+  rider.add(rod([0, 1.04, -0.36], [0, 1.52, -0.16], 0.15, BLUE, 'crate', 0.2), ball([0, 1.52, -0.15], 0.2, BLUE, 'crate', [1.05, 0.6, 0.8]), rod([0, 1.22, -0.29], [0, 1.3, -0.255], 0.18, NEON, 'crate', 0.186),
+    ball([0, 1.79, -0.06], 0.165, WHITE, 'player', [0.92, 1, 1.12]), ball([0, 1.69, 0.08], 0.09, WHITE, 'player', [1, 0.7, 1.2]), ball([0, 1.79, 0.055], 0.11, BLACK, 'glass', [1.05, 0.62, 0.75]),
+    panel([[-0.02, 1.94], [0.22, 1.95], [0.22, 1.935], [0.04, 1.89]], 0.2, BLUE))
+  for (const q of [-1, 1]) rider.add(rod([q * 0.2, 1.52, -0.14], [q * 0.46, 1.34, 0.02], 0.065, BLUE, 'crate', 0.052),
+    rod([q * 0.1, 1.04, -0.36], [q * 0.2, 0.86, 0.04], 0.095, WHITE, 'crate', 0.07), ball([q * 0.2, 0.86, 0.04], 0.075, NEON, 'crate'),
+    rod([q * 0.2, 0.86, 0.04], [q * 0.19, 0.42, -0.1], 0.07, BLACK, 'crate', 0.06), box(0.1, 0.08, 0.27, BLACK, [q * 0.19, 0.4, -0.04], null, 'wheel'))
   bike.add(rider)
-  return { bike, bars, rider, wf, wr }
+  return { bike, bars, rider, wf, wr, dash }
 }
 
 function buildCow() {
@@ -133,26 +257,36 @@ function textTex(w, h, draw) {
 }
 
 export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
-  const T = buildTrack(spec.track), B = spec.bike, rnd = seeded(7)
+  const B = spec.bike, T = buildTrack(design(spec.track, B)), rnd = seeded(7)
   const ctx = { scene, renderer, lights: [] }, fx = createFx(scene), root = new THREE.Group(); scene.add(root)
   const cams = spec.camera; let camIndex = 0, style = spec.style, quality = spec.quality, inp = {}
   const g = { score: 0, combo: 1, over: false, paused: false, fx, rnd, text: spec.text || {}, toast: (t, ms = 1400) => hud.toast(t, ms), enemies: () => [] }
   const call = (n, ...a) => { try { spec.on?.[n]?.(g, ...a) } catch (e) { console.error('Hook', n, e) } }
 
   // ---------- Landschaft ----------
+  const grain = textTex(256, 256, c => {
+    c.fillStyle = '#e8e8e8'; c.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 5000; i++) { const v = 150 + Math.floor(rnd() * 105), s = 1 + rnd() * 3; c.fillStyle = `rgba(${v},${v},${v},.55)`; c.fillRect(rnd() * 256, rnd() * 256, s, s) }
+  })
+  grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.anisotropy = 8
   const chunks = [], CH = 60
   for (let cz = 0; cz < T.nz - 1; cz += CH) for (let cx = 0; cx < T.nx - 1; cx += CH) {
-    const w = Math.min(CH, T.nx - 1 - cx), l = Math.min(CH, T.nz - 1 - cz), P = [], Nn = [], cells = [], I = []
-    for (let j = 0; j <= l; j++) for (let i = 0; i <= w; i++) {
+    const w = Math.min(CH, T.nx - 1 - cx), l = Math.min(CH, T.nz - 1 - cz), P = [], Nn = [], UV = [], cells = [], I = []
+    // Fern der Strecke reicht ein grobes Netz: spart bei der großen Karte den Großteil der Dreiecke
+    let close = false
+    for (let j = 0; j <= l && !close; j++) for (let i = 0; i <= w; i++) if (T.lat[(cz + j) * T.nx + cx + i] < 900) { close = true; break }
+    const st = close ? 1 : 4, steps = n => { const a = []; for (let i = 0; i < n; i += st) a.push(i); a.push(n); return a }, xs = steps(w), zs = steps(l)
+    for (const [jj, j] of zs.entries()) for (const [ii, i] of xs.entries()) {
       const X = cx + i + T.x0, Z = cz + j + T.z0, gx = T.height(X - 1, Z) - T.height(X + 1, Z), gz = T.height(X, Z - 1) - T.height(X, Z + 1), q = Math.hypot(gx, 2, gz)
       const c = (cz + j) * T.nx + cx + i
-      P.push(X, T.H[c], Z); Nn.push(gx / q, 2 / q, gz / q); cells.push(c)
-      if (i < w && j < l) { const a = j * (w + 1) + i, b = a + w + 1; I.push(a, b, a + 1, a + 1, b, b + 1) }
+      P.push(X, T.H[c], Z); UV.push((cx + i) / 5, (cz + j) / 5);Nn.push(gx / q, 2 / q, gz / q); cells.push(c)
+      if (i < w && j < l) { const a = jj * xs.length + ii, b = a + xs.length; I.push(a, b, a + 1, a + 1, b, b + 1) }
     }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3))
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); geo.setIndex(I)
-    const m = mesh(geo, 0xffffff, null, null, 'rock'); m.userData.matOpts = { color: 0xffffff, vertexColors: true }; m.userData.castShadow = false
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2))
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); geo.setIndex(I)
+    const m = mesh(geo, 0xffffff, null, null, 'rock'); m.userData.matOpts = { color: 0xffffff, vertexColors: true, map: grain }; m.userData.castShadow = false
     root.add(m); chunks.push({ geo, cells })
   }
   function paint() {
@@ -161,29 +295,73 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       const at = ch.geo.attributes.color
       ch.cells.forEach((k, i) => {
         c.copy(a).lerp(b, T.dirt[k])
-        const rut = T.lat[k] > 1 && T.lat[k] < 2.2 ? 0.86 : 1
-        c.multiplyScalar(rut * (0.92 + ((k * 7919) % 97) / 97 * 0.16)); at.setXYZ(i, c.r, c.g, c.b)
+        const rut = T.lat[k] > 1 && T.lat[k] < 2.2 ? 0.8 : 1, X = k % T.nx, Z = Math.floor(k / T.nx)
+        // große Flecken: feuchte und trockene Erde, sattes und helles Gras
+        const patch = 1 + 0.1 * Math.sin(X * 0.13 + Math.sin(Z * 0.09) * 2) * Math.sin(Z * 0.11 + 1) + 0.06 * Math.sin(X * 0.37 + Z * 0.29)
+        c.multiplyScalar(patch * rut * (0.92 + ((k * 7919) % 97) / 97 * 0.16)); at.setXYZ(i, c.r, c.g, c.b)
       })
       at.needsUpdate = true
     }
   }
 
   // ---------- Deko ----------
-  const M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3()
+  const M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
   function instanced(geo, color, role, list) {
     const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial(), list.length)
     m.userData.role = role; if (color != null) m.userData.matOpts = { color }; m.frustumCulled = false
-    list.forEach((t, i) => m.setMatrixAt(i, M.compose(V.set(t.x, t.y, t.z), Q.identity(), S.setScalar(t.s || 1))))
+    const tint = new THREE.Color()
+    list.forEach((t, i) => {
+      m.setMatrixAt(i, M.compose(V.set(t.x, t.y, t.z), Q.setFromAxisAngle(UP, t.r || 0), S.setScalar(t.s || 1)))
+      if (t.c) m.setColorAt(i, tint.setRGB(t.c, t.c, t.c * 0.92))
+    })
     root.add(m); return m
   }
-  const trees = []
-  for (let k = 0; k < 1500 && trees.length < 170; k++) {
-    const x = T.x0 + 6 + rnd() * (T.nx - 12), z = T.z0 + 6 + rnd() * (T.nz - 12)
-    if (T.lat[T.cell(x, z)] > 17) trees.push({ x, z, y: T.height(x, z), s: 0.9 + rnd() * 1.1 })
+  // Zufallspunkte, deren Abstand zur Streckenmitte zwischen a und b liegt
+  const scatter = (n, a, b, make) => {
+    const out = []
+    for (let k = 0; k < n * 12 && out.length < n; k++) {
+      const p = T.pts[Math.floor(rnd() * T.N)], d = (rnd() < 0.5 ? -1 : 1) * (a + rnd() * (b - a)), x = p.x + Math.cos(p.yaw) * d, z = p.z - Math.sin(p.yaw) * d, l = T.lat[T.cell(x, z)]
+      if (l >= a - 0.5) out.push({ x, z, y: T.height(x, z), r: rnd() * 6.3, c: 0.75 + rnd() * 0.45, ...make() })
+    }
+    return out
   }
-  instanced(new THREE.CylinderGeometry(0.2, 0.3, 2, 6).translate(0, 1, 0), null, 'trunk', trees)
-  instanced(new THREE.ConeGeometry(1.5, 3.2, 7).translate(0, 3.2, 0), null, 'tree', trees)
-  instanced(new THREE.ConeGeometry(1.1, 2.4, 7).translate(0, 4.6, 0), null, 'tree', trees)
+  const trees = []
+  for (let k = 0; k < 5000 && trees.length < 420; k++) {
+    const x = T.x0 + 6 + rnd() * (T.nx - 12), z = T.z0 + 6 + rnd() * (T.nz - 12)
+    if (T.lat[T.cell(x, z)] > 17) trees.push({ x, z, y: T.height(x, z) - 0.1, s: 0.9 + rnd() * 1.2, r: rnd() * 6.3, c: 0.75 + rnd() * 0.5 })
+  }
+  instanced(new THREE.CylinderGeometry(0.14, 0.28, 2.6, 8).translate(0, 1.3, 0), null, 'trunk', trees)
+  // Nadelbäume aus vier Etagen, Laubbäume aus drei Kronen-Ballen
+  const firs = trees.filter((_, i) => i % 3), leafy = trees.filter((_, i) => !(i % 3))
+  for (const [r, h, y] of [[1.7, 2, 2.2], [1.4, 1.9, 3.2], [1.05, 1.7, 4.2], [0.65, 1.5, 5.1]]) instanced(new THREE.ConeGeometry(r, h, 10).translate(0, y, 0), null, 'tree', firs)
+  for (const [r, x, y, z] of [[1.5, 0, 3.6, 0], [1.1, 0.9, 3.1, 0.4], [1.05, -0.8, 3.2, -0.5]]) instanced(new THREE.IcosahedronGeometry(r, 2).scale(1, 0.85, 1).translate(x, y, z), 0x587a34, 'tree', leafy)
+  // Grasbüschel, Steine, Erdklumpen, Strohballen: Kleinkram macht Tempo spürbar
+  const detail = []
+  {
+    const P = [], Nn = []
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.26, x = Math.cos(a) * 0.12, z = Math.sin(a) * 0.12, w = 0.035, dx = -Math.sin(a) * w, dz = Math.cos(a) * w, tip = [x * 2.6, 0.32 + (i % 3) * 0.1, z * 2.6]
+      const l = [x - dx, 0, z - dz], r = [x + dx, 0, z + dz]
+      P.push(...l, ...r, ...tip, ...r, ...l, ...tip); for (let n = 0; n < 6; n++) Nn.push(0, 1, 0)
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3))
+    detail.push(instanced(geo, 0x6f8f42, 'tree', scatter(11000, T.W + 2.5, T.W + 13, () => ({ s: 0.7 + rnd() }))))
+    detail.push(instanced(new THREE.DodecahedronGeometry(0.1), 0x5d4330, 'rock', scatter(3200, 2.4, T.W + 2, () => ({ s: 0.3 + rnd() * 1.1 }))))
+    instanced(new THREE.DodecahedronGeometry(0.7, 1).scale(1.2, 0.7, 1), null, 'rock', scatter(200, T.W + 5, T.W + 16, () => ({ s: 0.4 + rnd() * 1.3 })))
+    for (const m of detail) m.userData.castShadow = false
+    const hay = []
+    T.pts.forEach((p, i) => { if (p.k && i % 4 === 0) { const d = -Math.sign(p.k) * (T.W + 1.9), x = p.x + Math.cos(p.yaw) * d, z = p.z - Math.sin(p.yaw) * d; hay.push({ x, z, y: T.height(x, z) + 0.3, r: p.yaw, c: 0.85 + rnd() * 0.25 }) } })
+    instanced(new THREE.BoxGeometry(0.85, 0.8, 1.9), 0xd2ab52, 'crate', hay)
+  }
+  const showDetail = () => { for (const m of detail) m.visible = quality !== 'low' }
+  // Heißluftballons am Himmel
+  const balloons = []
+  for (let i = 0; i < 5; i++) {
+    const p = T.at(T.L * (i + 0.5) / 5), b = new THREE.Group(), col = [0xe63946, 0xffb703, 0x2a9df4, 0x8ac926, 0xff6b9d][i]
+    b.add(mesh(new THREE.SphereGeometry(6, 20, 14), col, [0, 9, 0], null, 'crate'), mesh(new THREE.CylinderGeometry(5.1, 1.2, 5, 20, 1, true), 0xffffff, [0, 3.6, 0], null, 'crate'), box(1.6, 1.2, 1.6, 0x8a5a2b, [0, -1.6, 0], null, 'crate'))
+    for (const x of [-0.7, 0.7]) for (const z of [-0.7, 0.7]) b.add(box(0.05, 2.4, 0.05, 0x333333, [x, 0.1, z]))
+    b.position.set(p.x + Math.cos(p.yaw) * (i % 2 ? 35 : -35), 34 + rnd() * 18, p.z - Math.sin(p.yaw) * (i % 2 ? 35 : -35)); root.add(b); balloons.push({ b, y: b.position.y })
+  }
   const side = (s, d) => { const p = T.at(s), x = p.x + Math.cos(p.yaw) * d, z = p.z - Math.sin(p.yaw) * d; return { x, z, y: T.height(x, z), yaw: p.yaw } }
   const poles = [[], []]
   for (let s = 0, i = 0; s < T.L; s += 10, i++) for (const d of [-1, 1]) poles[i % 2].push(side(s, d * (T.W + 0.8)))
@@ -203,7 +381,15 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     if (f.type === 'start') { decal(f.s, 2.5, checker); sign(f.s, spec.title.toUpperCase()) }
     if (f.type === 'turbo') decal(f.s + 2, 4, arrows)
     if (f.name) sign(f.s - 2, f.name)
+    if (f.v0) { // Tempo-Tafel am Rand: rot = Vollgas-Sprung
+      const p = side(f.s - 12, -(T.W + 2.2)), grp = new THREE.Group(); grp.position.set(p.x, p.y, p.z); grp.rotation.y = p.yaw
+      const tex = textTex(256, 160, (c, w, h) => { c.fillStyle = f.gas ? '#d62828' : '#1747c9'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '900 92px sans-serif'; c.fillText(Math.round((f.min || f.v0) * 3.6) + '+', w / 2, 92); c.font = '700 36px sans-serif'; c.fillText('km/h', w / 2, 140) })
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), new THREE.MeshBasicMaterial({ map: tex })); b.position.y = 2.2; b.rotation.y = Math.PI
+      grp.add(b, box(0.1, 2.6, 0.1, 0x30343c, [0, 1.2, 0.06])); root.add(grp)
+    }
     if (f.type !== 'double') continue
+    // Markierungen: rot = Absprungkante, gelb = ab hier beginnt der Landehang
+    for (const [s, col] of [[f.s + f.up - 0.6, 0xe63946], [f.s + f.up + f.gap + 0.4, 0xffd60a]]) for (const d of [-1, 1]) { const p = side(s, d * (T.W - 0.6)); root.add(box(1.2, 0.5, 0.25, col, [p.x, p.y + 0.15, p.z], [0, p.yaw, 0])) }
     for (let i = 0; i < (f.bus || 0); i++) {
       const p = side(f.s + f.up + 4 + i * 4, 0), bus = new THREE.Group(); bus.position.set(p.x, T.base[T.near[T.cell(p.x, p.z)]], p.z); bus.rotation.y = p.yaw
       bus.add(box(11.4, 2.5, 2.7, i % 2 ? 0x2a9df4 : 0xffc21a, [0, 1.6, 0]))
@@ -213,32 +399,53 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     for (let i = 0; i < (f.cows || 0); i++) { const p = side(f.s + f.up + 4 + i * 4, (i % 2 ? 1 : -1) * (1.5 + rnd() * 2.5)), c = buildCow(); c.position.set(p.x, p.y, p.z); c.rotation.y = rnd() * 6; root.add(c); cows.push(c) }
     if (f.ring) {
       // Ring dort, wo man bei gutem Tempo den höchsten Punkt erreicht
-      const a = Math.atan(1.6 * f.h / f.up), v = f.ringSpeed || 18, t = v * Math.sin(a) / B.gravity, p = side(f.s + f.up + v * Math.cos(a) * t, 0), lip = side(f.s + f.up - 1, 0)
+      const a = f.theta, v = f.vLip * 0.97, t = v * Math.sin(a) / B.gravity, p = side(f.s + f.up + v * Math.cos(a) * t, 0), lip = side(f.s + f.up - 1, 0)
       const m = new THREE.Mesh(new THREE.TorusGeometry(3, 0.2, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffd60a })); m.position.set(p.x, lip.y + 1.2 + v * Math.sin(a) * t / 2, p.z); m.rotation.y = p.yaw; root.add(m); rings.push(m)
     }
     for (let i = 0; i < 16; i++) { const p = side(f.s + f.up + rnd() * f.gap, (i % 2 ? 1 : -1) * (T.W + 6 + rnd() * 5)); fans.push({ ...p, ph: rnd() * 6 }) }
   }
   const fanMesh = instanced(new THREE.CapsuleGeometry(0.3, 0.9, 3, 8).translate(0, 0.75, 0), 0xffffff, 'crate', fans)
   fans.forEach((_, i) => fanMesh.setColorAt(i, new THREE.Color().setHSL(rnd(), 0.8, 0.6)))
+  const fanHeads = instanced(new THREE.SphereGeometry(0.2, 10, 8).translate(0, 1.72, 0), 0xd9a47e, 'crate', fans)
   let cheer = 0
+
+  // Weiche Staubwolken (feste Anzahl, wird wiederverwendet)
+  const soft = textTex(64, 64, c => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.8)'); r.addColorStop(0.5, 'rgba(255,255,255,.3)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64) })
+  const puffs = Array.from({ length: 70 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, depthWrite: false, opacity: 0 })); m.visible = false; root.add(m); return { m, t: 1, life: 1, vx: 0, vy: 0, vz: 0, s: 1 } })
+  let puffI = 0
+  function puff(x, y, z, s, vx, vz) {
+    const p = puffs[puffI++ % puffs.length], r = () => Math.random() - 0.5
+    p.m.material.color.set((COLORS[style] || COLORS.toon).dirt).lerp(WHITE, 0.3); p.m.position.set(x + r() * 0.5, y + 0.2, z + r() * 0.5); p.m.visible = true
+    p.t = 0; p.life = 0.8 + Math.random() * 0.7; p.s = s * (0.7 + Math.random() * 0.6); p.vx = vx + r() * 2; p.vy = 0.6 + Math.random(); p.vz = vz + r() * 2
+  }
+  function stepPuffs(dt) {
+    for (const p of puffs) {
+      if (!p.m.visible) continue
+      p.t += dt; const q = p.t / p.life
+      if (q >= 1) { p.m.visible = false; continue }
+      p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt
+      p.m.scale.setScalar(p.s * (0.5 + q * 2)); p.m.material.opacity = 0.45 * (1 - q) * Math.min(1, q * 8)
+    }
+  }
 
   // ---------- Motorrad ----------
   const model = buildBike(); root.add(model.bike)
   const b = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, pv: 0, yv: 0, speed: 0, steer: 0, lean: 0, ground: true, crash: 0, trick: 0, hd: 0, gp: 0, sus: 0, sv: 0 } // hd = Fahrtrichtung, sus = Federweg
   let air = null, rider = null, lapT = 0, lap = 1, cp = 0, comboT = 0, best = null, clock = 0, mooT = 0
-  try { best = +localStorage.getItem('dreckflug-best-2') || null } catch { }
+  try { best = +localStorage.getItem('dreckflug-best-8') || null } catch { }
   const H = T.height
   const slope = (x, z, yaw, d0, d1) => Math.atan((H(x + Math.sin(yaw) * d1, z + Math.cos(yaw) * d1) - H(x + Math.sin(yaw) * d0, z + Math.cos(yaw) * d0)) / (d1 - d0))
 
   function place(s, speed) {
-    const p = T.at(s); Object.assign(b, { x: p.x, z: p.z, y: H(p.x, p.z), yaw: p.yaw, pv: 0, yv: 0, speed, ground: true, crash: 0, trick: 0, vx: 0, vy: 0, vz: 0, hd: p.yaw, sus: 0, sv: 0 })
+    const p = T.at(s); Object.assign(b, { x: p.x, z: p.z, y: H(p.x, p.z), yaw: p.yaw, pv: 0, yv: 0, speed, ground: true, crash: 0, trick: 0, vx: 0, vy: 0, vz: 0, hd: p.yaw, hv: speed, sus: 0, sv: 0, gas: speed ? B.cruise : 0, brk: 0, wh: 0, n: 1, side: 0 })
     b.gp = b.pitch = slope(b.x, b.z, b.yaw, -0.7, 0.7); air = null; rider = null
   }
   let lastS = 0
   function respawn() {
-    let s = lastS - 4
-    for (let k = 0; k < 300 && T.feats.some(f => f.end > f.s && f.type !== 'turbo' && s + 22 > f.s && s < f.end + 2); k++) s -= 1
-    place(s, 17) // genug Anlauf für den nächsten Sprung
+    // Direkt vor dem verpatzten (oder nächsten) Sprung einsetzen, mit genau dem Tempo, das er braucht
+    const jumps = T.feats.filter(f => f.v0), cur = jumps.findLast(f => f.s <= lastS), next = jumps.find(f => f.s > lastS)
+    const t = cur && lastS < cur.end + 2 ? cur : next && next.s - lastS < 30 ? next : null
+    if (t) place(t.s - Math.min(t.run, 22) + 1, t.v0); else place(lastS - 4, spec.track.cornerSpeed)
   }
   function crash(why) {
     if (b.crash) return
@@ -248,10 +455,15 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     b.vx *= 0.4; b.vz *= 0.4; b.vy = 4
     audio.play('crash'); audio.play('boing'); fx.shake(0.7); fx.slowmo(0.35); dust(25); call('crash', why)
   }
-  const dust = (n, o = {}) => fx.spawn(new THREE.Vector3(b.x - Math.sin(b.yaw) * 0.8, b.y + 0.15, b.z - Math.cos(b.yaw) * 0.8), { n, color: (COLORS[style] || COLORS.toon).dirt, speed: 3, size: 0.22, life: 0.6, up: 2, glow: false, ...o })
+  const dust = (n, o = {}) => { for (let i = 0; i < Math.min(8, Math.ceil(n / 2)); i++) puff(b.x - Math.sin(b.yaw) * 0.8, b.y, b.z - Math.cos(b.yaw) * 0.8, n > 5 ? 1.3 : 0.8, b.vx * 0.2, b.vz * 0.2); clods(Math.max(1, Math.round(n / 3)), { size: 0.09, ...o }) }
+  const clods = (n, o = {}) => fx.spawn(new THREE.Vector3(b.x - Math.sin(b.yaw) * 0.8, b.y + 0.15, b.z - Math.cos(b.yaw) * 0.8), { n, color: (COLORS[style] || COLORS.toon).dirt, speed: 3, size: 0.22, life: 0.6, up: 2, glow: false, ...o })
   // Beim Abheben dreht das Motorrad so weiter, wie die Flugbahn sich krümmt
   const arcRate = () => { const h = Math.hypot(b.vx, b.vz), v2 = h * h + b.vy * b.vy; return v2 > 9 ? -B.gravity * h / v2 : 0 }
-  function takeoff() { b.ground = false; b.pv = arcRate(); b.yv = 0; air = { t: 0, pitch: 0, yaw: 0, trick: 0, whip: 0, armP: !inp.throttle, armY: !inp.steer } }
+  function takeoff() {
+    // Flammen an der Kante der Vollgas-Sprünge
+    const f = T.feats.find(f => f.gas && Math.abs(lastS - f.s - f.up) < 3)
+    if (f) { for (const d of [-1, 1]) { const p = side(f.s + f.up, d * (T.W + 1)); fx.spawn(new THREE.Vector3(p.x, p.y + 0.5, p.z), { n: 26, color: 0xff7b00, speed: 2.5, size: 0.4, life: 0.8, up: 8 }) } audio.play('turbo'); cheer = 2 }
+    b.ground = false; b.pv = arcRate(); b.yv = 0; air = { t: 0, pitch: 0, yaw: 0, trick: 0, whip: 0, armP: !(inp.throttle > 0), armY: !inp.steer } }
 
   function land(dt) {
     const gp = slope(b.x, b.z, b.yaw, -0.7, 0.7), hd = Math.atan2(b.vx, b.vz)
@@ -265,16 +477,17 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     // Entscheidend ist der Aufprall senkrecht zum Boden: im Landehang weich, im Flachen hart
     const hv = Math.hypot(b.vx, b.vz), gs = hv > 2 ? slope(b.x, b.z, hd, -0.7, 0.7) : gp
     const sp = hv * Math.cos(gs) + b.vy * Math.sin(gs), impact = Math.max(0, hv * Math.sin(gs) - b.vy * Math.cos(gs))
-    if (impact > 15) return crash('crash')
-    b.ground = true; b.y = H(b.x, b.z); b.gp = gs; b.pv = b.yv = 0; b.speed = sp; b.hd = hv > 2 ? hd : b.yaw; b.sv += impact * 0.5; air = null
+    if (impact > 20) return crash('crash')
+    b.ground = true; b.y = H(b.x, b.z); b.gp = gs; b.pv *= 0.4; b.yv = 0; b.n = 1.6; b.speed = sp; b.hd = hv > 2 ? hd : b.yaw; b.sv += impact * 0.5; air = null
+    b.hv = sp * Math.cos(gs); b.vy = sp * Math.sin(gs)
     if (a.t < 0.35) return
-    const q = bad < 0.22 && impact < 5 ? 2 : bad < 0.5 && impact < 9 ? 1 : 0
-    b.speed *= [0.75, 0.96, 1][q]; dust(6 + impact); fx.shake(q ? 0.15 : 0.5)
+    const q = bad < 0.24 && impact < 7.5 ? 2 : bad < 0.55 && impact < 13 ? 1 : 0
+    b.speed *= [0.86, 0.98, 1][q]; dust(6 + impact); fx.shake(q ? 0.15 : 0.5)
     audio.play(q ? 'land' : 'hard'); if (q === 2) audio.play('perfect')
     const flips = Math.floor((Math.abs(a.pitch) + 0.9) / (2 * Math.PI)), spins = Math.floor((Math.abs(a.yaw) + 0.7) / (2 * Math.PI)), names = []
     if (flips) names.push((flips > 1 ? flips + '× ' : '') + (a.pitch > 0 ? 'BACKFLIP' : 'FRONTFLIP'))
     if (spins) names.push(spins * 360 + 'er'); else if (a.whip > 0.45) names.push('WHIP')
-    if (a.trick > 0.3) names.push('SUPERMAN')
+    if (a.trick > 0.3) names.push(b.side ? 'NAC-NAC' : 'SUPERMAN')
     let pts = a.t * 100 + flips * 1000 + spins * 800 + (a.whip > 0.45 && !spins ? 300 : 0) + a.trick * 600
     if (a.t > 0.7 || names.length) {
       pts = Math.round(pts * [0.5, 1, 1.5][q] * g.combo / 10) * 10; g.score += pts; hud.pop('+' + pts)
@@ -291,7 +504,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   function step(dt) {
     if (g.paused) return
     clock += dt; lapT += dt; cheer = Math.max(0, cheer - dt); mooT -= dt
-    b.sv += (-b.sus * 180 - b.sv * 14) * dt; b.sus = clamp(b.sus + b.sv * dt, -0.08, 0.3) // Feder + Dämpfer
+    b.sv += (((b.ground ? 0.03 : -0.07) - b.sus) * 180 - b.sv * 14) * dt; // in der Luft federn die Räder aus
+ b.sus = clamp(b.sus + b.sv * dt, -0.08, 0.3) // Feder + Dämpfer
     if (comboT > 0 && (comboT -= dt) <= 0) g.combo = 1
     if (b.crash) {
       b.crash -= dt
@@ -306,53 +520,68 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     }
     if (inp.flip) return respawn()
     const thr = inp.throttle || 0, st = inp.steer || 0, trick = inp.boost || inp.fire
+    // Gas und Bremse wandern weich: kurz antippen = dosieren. Normales Gas ist Reisetempo, Leertaste dreht voll auf.
+    const move = (from, to, up, down) => from + clamp(to - from, -down * dt, up * dt)
+    b.gas = move(b.gas, inp.brake || inp.alt ? 1 : Math.max(0, thr) * B.cruise, 3, 5); b.brk = move(b.brk, Math.max(0, -thr), 5, 10)
     const c = T.cell(b.x, b.z), idx = T.near[c], onTrack = T.lat[c] < T.W + 1.5
     b.steer += (st - b.steer) * Math.min(1, dt * 9)
     if (b.ground) {
-      const back = slope(b.x, b.z, b.hd, -1, 0), front = slope(b.x, b.z, b.hd, 0, 1)
+      const front = slope(b.x, b.z, b.hd, 0, 1)
       if (front > 1.1) { if (b.speed > 8) return crash('wall'); b.speed = Math.min(b.speed, -1.5) }
-      const gp = front < back - 0.3 ? back : (back + front) / 2 // Kante: Schwung der Rampe behalten
+      const gp = slope(b.x, b.z, b.hd, -0.35, 0.35)
       const top = onTrack ? B.topSpeed : B.topSpeed * 0.65
-      let a = thr > 0 ? thr * B.accel * Math.max(0, 1 - b.speed / top) : thr < 0 ? (b.speed > 0.5 ? thr * 20 : b.speed > -4 ? -5 : 0) : 0
-      a -= B.gravity * Math.sin(gp) + b.speed * Math.abs(b.speed) * 0.001 + clamp(b.speed, -1, 1) * (onTrack ? 0.3 : 2)
-      b.speed += a * dt
+      // Radlast: in Senken und Rampen viel Druck auf dem Reifen, über Kuppen fast keiner – dann greift weder Gas noch Lenkung
+      const lost = 1 - clamp(b.n * 1.3, 0, 1), engine = Math.max(-3, B.accel * (b.gas - b.speed / top))
+      const push = accel(B, b.speed, b.gas, gp, top, onTrack ? 0.3 : 2) - engine * lost + (thr < 0 ? (b.speed > 0.5 ? -b.brk * B.brake : b.speed > -4 ? -5 : 0) : 0)
+      b.speed += push * dt
+      b.wh += (clamp(push * 0.009, -0.07, 0.09) - b.wh) * Math.min(1, dt * 7) // Vorderrad wird beim Gasgeben leicht, taucht beim Bremsen
       const rate = Math.min(B.turn, Math.abs(b.speed) * 0.35) / (1 + Math.abs(b.speed) * 0.02)
       b.yaw += b.steer * rate * dt * (b.speed < 0 ? -1 : 1)
       if (idx >= 0 && onTrack && b.speed > 4) { // leichte Spurhilfe: Anlieger tragen einen mit
-        const d = wrap(T.pts[idx].yaw - b.yaw)
+        const tp = T.pts[idx], off = (b.x - tp.x) * Math.cos(tp.yaw) - (b.z - tp.z) * Math.sin(tp.yaw)
+        const d = wrap(tp.yaw - off * 0.025 - b.yaw) // zieht ganz leicht zur Ideallinie
         if (Math.abs(d) < 1) b.yaw += T.pts[idx].k * b.speed * dt * 0.8 + (Math.abs(st) < 0.1 ? d * 1.6 * dt : 0)
       }
       for (const f of T.feats) if (f.type === 'turbo' && onTrack && lastS >= f.s && lastS < f.end && b.speed > 2 && b.speed < f.speed) { b.speed = f.speed; audio.play('turbo'); fx.shake(0.2); dust(12) }
       // Reifen: Fahrtrichtung folgt dem Lenker nur, soweit der Grip reicht. Zu schnell = Hinterrad rutscht.
       let turn = 0
       if (Math.abs(b.speed) > 2) {
-        const bank = onTrack && idx >= 0 ? Math.min(0.35, Math.abs(T.pts[idx].k) * 12) * B.gravity : 0
-        const max = (onTrack ? B.grip + bank : B.grip * 0.6) / Math.abs(b.speed), slip = clamp(wrap(b.yaw - b.hd), -0.6, 0.6)
+        const bank = onTrack && idx >= 0 ? Math.min(BANK, Math.abs(T.pts[idx].k) * 20) * B.gravity : 0
+        // Vollgas kostet Seitenhalt: in der Kurve bricht das Heck aus
+        const max = (onTrack ? B.grip + bank : B.grip * 0.6) * (1 - clamp(b.gas - B.cruise, 0, 1)) * clamp(b.n, 0.3, 1.25) / Math.abs(b.speed), slip = clamp(wrap(b.yaw - b.hd), -0.6, 0.6)
         b.yaw = b.hd + slip; turn = clamp(slip * 12, -max, max); b.hd += turn * dt
         b.speed -= Math.sign(b.speed) * Math.max(0, Math.abs(slip) - 0.08) * 12 * dt
         if (Math.abs(slip) > 0.2 && Math.random() < 0.6) dust(2)
       } else b.hd = b.yaw
       b.lat = turn * b.speed
-      b.sv += clamp(wrap(gp - b.gp) / dt * b.speed, -10, 40) * 0.6 * dt; b.gp = gp // Rampe drückt in die Federung
-      b.vx = Math.sin(b.hd) * Math.cos(gp) * b.speed; b.vz = Math.cos(b.hd) * Math.cos(gp) * b.speed; b.vy = Math.sin(gp) * b.speed
+      const press = wrap(gp - b.gp) / dt * b.speed
+      b.n += (clamp(Math.cos(gp) + press / B.gravity, 0, 2.2) - b.n) * Math.min(1, dt * 10)
+      b.sv += clamp(press, -10, 40) * 0.6 * dt; b.gp = gp // Rampe drückt in die Federung
+      // Der Boden kann nur drücken, nie ziehen: Fällt er schneller weg als die Schwerkraft zieht, fliegt das Motorrad
+      // mit genau dem Schwung weiter, den die Rampe ihm gegeben hat.
+      const free = b.vy - B.gravity * dt, surf = Math.sin(gp) * b.speed, flying = b.speed > 3 && free > surf + 0.12
+      if (flying) { b.vy = free; b.speed = Math.hypot(b.hv, free) } else { b.vy = surf; b.hv = Math.cos(gp) * b.speed }
+      b.vx = Math.sin(b.hd) * b.hv; b.vz = Math.cos(b.hd) * b.hv
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt
-      b.pitch += wrap(gp - b.pitch) * Math.min(1, dt * 25)
+      // Setzt ein Rad zuerst auf, klappt das andere mit Masse und Dämpfung nach statt sofort zu kleben
+      if (!flying) { b.pv += (wrap(gp - b.pitch) * 900 - b.pv * 50) * dt; b.pitch += b.pv * dt }
       const h = H(b.x, b.z)
-      if (b.y - h > (Math.abs(b.speed) > 6 ? 0.06 : 0.3)) takeoff()
-      else b.y = h
-      if (thr > 0 && b.speed > 3 && Math.random() < 0.35) dust(1)
+      if (b.y - h > (flying ? 0.1 : 0.3)) takeoff()
+      else if (!flying || b.y < h) b.y = h
+      if (b.gas > 0.1 && b.speed > 3 && Math.random() < b.gas * b.gas * 0.6) dust(1)
     } else {
-      air.t += dt; b.vy -= B.gravity * dt
-      if (!thr) air.armP = true; if (!st) air.armY = true
+      air.t += dt; b.vy -= B.gravity * dt; b.wh *= 1 - Math.min(1, dt * 5)
+      if (thr <= 0) air.armP = true; if (!st) air.armY = true
       const p = air.armP ? thr : 0, y = air.armY ? st : 0, hv = Math.hypot(b.vx, b.vz), hd = hv > 1 ? Math.atan2(b.vx, b.vz) : b.yaw
       const drag = 1 - 0.0015 * Math.hypot(hv, b.vy) * dt; b.vx *= drag; b.vy *= drag; b.vz *= drag
-      // Gewicht verlagern dreht träge; ohne Eingabe folgt die Nase der Flugkurve
-      if (Math.abs(p) > 0.1) b.pv = clamp(b.pv - p * B.airPitch * dt, -4.6, 4.6)
+      // Wie beim echten Motorrad: Gas dreht nach hinten (Nase hoch), Bremse nach vorne. Ohne Eingabe folgt die Nase der Flugkurve
+      if (Math.abs(p) > 0.1) b.pv = clamp(b.pv + p * B.airPitch * dt, -5.2, 5.2)
       else b.pv += (wrap(Math.atan2(b.vy, Math.max(hv, 1)) - b.pitch) * B.assist - (b.pv - arcRate()) * 3) * dt
       if (Math.abs(y) > 0.1) b.yv = clamp(b.yv + y * B.airSpin * dt, -2.2, 2.2); else b.yv += (wrap(hd - b.yaw) * B.assist * 2 - b.yv * 3) * dt
       b.pitch += b.pv * dt; b.yaw += b.yv * dt; air.pitch += b.pv * dt; air.yaw += b.yv * dt
       air.whip = Math.max(air.whip, Math.abs(wrap(b.yaw - hd)))
-      if (trick) air.trick += dt
+      if (inp.brake || inp.alt) b.pv += 2.5 * dt // Vollgas in der Luft: das schneller drehende Hinterrad hebt die Nase
+      if (trick) { if (!air.trick) b.side = Math.sign(st); air.trick += dt }
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt
       for (const r of rings) if (r.visible && Math.hypot(r.position.x - b.x, r.position.y - b.y - 1.2, r.position.z - b.z) < 3) { r.visible = false; g.score += 500 * g.combo; hud.pop('RING +' + 500 * g.combo); audio.play('ring'); fx.spawn(r.position, { n: 20, color: 0xffd60a }) }
       if (b.y <= H(b.x, b.z)) land(dt)
@@ -368,7 +597,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       const s = T.pts[i].s, q = s / T.L
       if (cp < 3 && q > (cp + 1) * 0.25 && q < (cp + 2) * 0.25) cp++
       if (cp === 3 && q < 0.1) {
-        const isBest = !best || lapT < best; if (isBest) { best = lapT; try { localStorage.setItem('dreckflug-best-2', String(best)) } catch { } }
+        const isBest = !best || lapT < best; if (isBest) { best = lapT; try { localStorage.setItem('dreckflug-best-8', String(best)) } catch { } }
         audio.play('wave'); call('lap', { lap, time: fmt(lapT), best: isBest }); g.score += 1000; lap++; lapT = 0; cp = 0; for (const r of rings) r.visible = true
       }
       lastS = s
@@ -381,8 +610,12 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   function render(dt, snap) {
     fx.update(dt)
     const m = model.bike, ego = cams[camIndex % cams.length] === 'ego'
-    m.position.set(b.x, b.y - Math.max(0, b.sus) * 0.3, b.z); m.quaternion.setFromEuler(E.set(-b.pitch, b.yaw, b.lean))
+    m.position.set(b.x, b.y - b.sus * 0.6, b.z); m.quaternion.setFromEuler(E.set(-b.pitch - b.wh, b.yaw, b.lean))
     model.bars.rotation.y = b.steer * 0.3; model.wf.rotation.x += b.speed * dt * 3; model.wr.rotation.x += b.speed * dt * 3
+    model.dash(Math.round(Math.hypot(b.vx, b.vy, b.vz) * 3.6), b.gas)
+    // Räder bleiben am Boden, der Rest taucht in Gabel und Dämpfer ein
+    model.wf.position.y = 0.35 + b.sus * 0.6 - b.wh * 0.75; model.wr.position.y = 0.35 + b.sus * 0.6 + b.wh * 0.7
+    stepPuffs(dt); for (const [i, q] of balloons.entries()) q.b.position.y = q.y + Math.sin(clock * 0.4 + i) * 1.5
     const r = model.rider
     r.visible = !ego && !b.crash || !!b.crash && !ego
     if (rider) { // Fahrer fliegt getrennt vom Motorrad
@@ -390,7 +623,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       r.position.set(rider.x, rider.y - 0.5, rider.z); r.rotation.set(rider.rot, b.yaw, 0)
     } else {
       if (r.parent !== m) m.add(r)
-      r.position.set(0, b.trick * 0.9, -b.trick * 0.5); r.rotation.set(b.trick * 1.1, 0, 0)
+      if (b.side) { r.position.set(b.side * b.trick * 0.5, b.trick * 0.3, 0); r.rotation.set(b.trick * 0.2, 0, b.side * b.trick * 0.45) }
+      else { r.position.set(0, b.trick * 0.9, -b.trick * 0.5); r.rotation.set(b.trick * 1.1, 0, 0) }
     }
     const spd = Math.hypot(b.vx, b.vz), k = t => snap ? 1 : 1 - Math.exp(-dt * t)
     if (rider) {
@@ -399,8 +633,10 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if (ego) look.set(b.x + Math.sin(b.yaw) * 2, b.y + 0.8, b.z + Math.cos(b.yaw) * 2); else look.set(rider.x, rider.y, rider.z)
       camera.lookAt(look); camQ.copy(camera.quaternion)
     } else if (ego) {
-      want.copy(m.quaternion).multiply(FLIP); camQ.slerp(want, k(b.ground ? 16 : 30))
-      cp3.set(0, 1.58 - b.sus * 0.8 + b.trick * 0.35 + (b.ground ? Math.sin(clock * 32) * spd * 0.0006 : 0), -0.25 - b.trick * 0.5).applyQuaternion(m.quaternion)
+      // Kopf gleicht Neigung aus und schaut Richtung Landung; erst beim Salto dreht der Blick voll mit
+      const wp = wrap(b.pitch), full = smooth(0.7, 1.4, Math.abs(wp))
+      want.setFromEuler(E.set(-wp * (0.5 + 0.5 * full), b.yaw, b.lean * 0.6)).multiply(FLIP); camQ.slerp(want, k(b.ground ? 16 : 30))
+      cp3.set(b.side * b.trick * 0.35, 1.58 - b.sus * 0.8 + b.trick * 0.35 + (b.ground ? Math.sin(clock * 32) * spd * 0.0006 : 0), -0.25 - b.trick * 0.5).applyQuaternion(m.quaternion)
       camera.position.copy(m.position).add(cp3); camera.quaternion.copy(camQ)
     } else {
       const hd = spd > 2 ? Math.atan2(b.vx, b.vz) : b.yaw
@@ -411,30 +647,35 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     camera.fov += ((ego ? 78 : 62) + spd * 0.5 - camera.fov) * k(5); camera.updateProjectionMatrix()
     if (ctx.sun) { ctx.sun.position.set(b.x + 30, b.y + 50, b.z + 20); ctx.sun.target.position.set(b.x, b.y, b.z) }
     for (const r of rings) r.scale.setScalar(1 + Math.sin(clock * 4) * 0.04)
-    fans.forEach((f, i) => fanMesh.setMatrixAt(i, M.makeTranslation(f.x, f.y + Math.abs(Math.sin(clock * (cheer ? 10 : 3) + f.ph)) * (cheer ? 1 : 0.12), f.z))); fanMesh.instanceMatrix.needsUpdate = true
+    fans.forEach((f, i) => { M.makeTranslation(f.x, f.y + Math.abs(Math.sin(clock * (cheer ? 10 : 3) + f.ph)) * (cheer ? 1 : 0.12), f.z); fanMesh.setMatrixAt(i, M); fanHeads.setMatrixAt(i, M) }); fanHeads.instanceMatrix.needsUpdate = fanMesh.instanceMatrix.needsUpdate = true
     // Motorklang mit Gängen
-    const gear = [0, 7, 13, 19, 25, 40], gi = Math.max(1, gear.findIndex(x => x > Math.abs(b.speed))), thr = Math.max(0, inp.throttle || 0)
+    const gear = [0, 8, 15, 22, 29, 36, 70], gi = Math.max(1, gear.findIndex(x => x > Math.abs(b.speed))), thr = b.gas
+    // Anzeige: Gasstellung und Tempo-Ampel für den nächsten Sprung
+    const next = T.feats.find(f => f.v0 && f.s > lastS && f.s - lastS < 45), min = next ? next.min || next.v0 : 0, bars = Math.round(b.gas * 8)
+    const gasChip = `<b>${b.gas > 0.95 ? 'VOLLGAS' : 'Gas'} ${'▮'.repeat(bars)}${'▯'.repeat(8 - bars)}</b>`
+    const goal = next && b.ground ? `<b>${b.speed < min ? '🟡' : '🟢'} Sprung ab ${Math.round(min * 3.6)} km/h</b>` : ''
     const rpm = b.ground ? 0.35 + 0.65 * (Math.abs(b.speed) - gear[gi - 1]) / (gear[gi] - gear[gi - 1]) : 0.5 + thr * 0.6
     audio.motor(55 + rpm * 120, b.crash || g.paused ? 0.01 : 0.04 + thr * 0.05)
-    hud.update({ score: g.score, info: `Runde ${lap} · ${fmt(lapT)}${best ? ' · Beste ' + fmt(best) : ''}`, combo: g.combo, speed: Math.hypot(spd, b.vy) * 3.6, chips: air && air.t > 0.3 ? `<b>Luft ${air.t.toFixed(1)} s</b>` : '' })
+    hud.update({ score: g.score, info: `Runde ${lap} · ${fmt(lapT)}${best ? ' · Beste ' + fmt(best) : ''}`, combo: g.combo, speed: Math.hypot(spd, b.vy) * 3.6, chips: gasChip + goal + (air && air.t > 0.3 ? `<b>Luft ${air.t.toFixed(1)} s</b>` : '') })
   }
 
   return {
     async init(restore) {
       place(0, 0)
       if (restore) {
-        style = restore.style || style; quality = restore.quality || quality; camIndex = Math.max(0, cams.indexOf(restore.cam)); g.score = restore.score || 0
+        if (restore.v === 3) style = restore.style || style
+        quality = restore.quality || quality; camIndex = Math.max(0, cams.indexOf(restore.cam)); g.score = restore.score || 0
         lastS = (restore.s || 0) % T.L; if (lastS > 5) respawn()
       }
-      paint(); applyStyle(ctx, style, quality); camera.position.set(b.x, b.y + 3, b.z - 6); render(0, true); call('start')
+      paint(); showDetail(); applyStyle(ctx, style, quality); camera.position.set(b.x, b.y + 3, b.z - 6); render(0, true); call('start')
     },
     setInput(i) { inp = i; if (i.camNext) camIndex++ },
     step, render,
     setStyle(s) { style = s; paint(); applyStyle(ctx, style, quality) },
-    setQuality(q) { quality = q; applyStyle(ctx, style, quality) },
+    setQuality(q) { quality = q; showDetail(); applyStyle(ctx, style, quality) },
     setCamera(c) { camIndex = Math.max(0, cams.indexOf(c)) },
     get style() { return style }, get quality() { return quality }, get camera() { return cams[camIndex % cams.length] }, get cameras() { return cams },
-    state: () => ({ style, quality, cam: cams[camIndex % cams.length], score: g.score, s: lastS, player: { p: [b.x, b.y, b.z], hp: 100, ammo: {} } }),
+    state: () => ({ v: 3, style, quality, cam: cams[camIndex % cams.length], score: g.score, s: lastS, player: { p: [b.x, b.y, b.z], hp: 100, ammo: {} } }),
     g, player: () => b,
     dispose() { fx.clear(); scene.remove(root); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },
   }
