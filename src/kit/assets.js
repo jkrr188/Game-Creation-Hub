@@ -2,6 +2,7 @@
 // Pfade sind relativ zum Spiel-Ordner: loadModel('assets/dirt-bike/model.glb', { spec, size: 2.1 })
 // Nur eigene Dateien, keine fremden Adressen. Draco/Meshopt-komprimierte Modelle gehen nicht (kein Decoder per CDN).
 import * as THREE from 'three/webgpu'
+import { isLib, libEntry, libSet, forgetLib, texReady, texSetFrom } from './materials.js'
 
 const cache = new Map()
 
@@ -80,15 +81,21 @@ export function reportModelError(e, hud, msg = 'Modell fehlt – eingebautes gen
 // ---------- Böden (Texturen) ----------
 // Ordner mit color.jpg (+ normal.jpg, rough.jpg, ao.jpg), so wie „Modelle suchen“ ihn anlegt.
 // Welche Bilder es gibt, steht in herkunft.json (maps); ohne die Datei wird nur color.jpg geladen.
+// 'lib:<id>' = Material aus der eingebauten Bibliothek (assets/library, siehe materials.js).
 const texCache = new Map()
-function loadImageTex(url, srgb) {
-  return new Promise((res, rej) => new THREE.TextureLoader().load(url, t => {
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
-    res(t)
-  }, undefined, () => rej(new Error(`Bild fehlt: ${url}`))))
+// tint = Farbe zum Abtönen, metal = Metallanteil, styles = nur in diesen Art-Styles (z. B. ['realistic']), sonst Stil-Boden
+const withExtra = (set, gs) => {
+  if (!gs || (gs.tint == null && gs.metal == null && !gs.styles)) return set
+  const styles = gs.styles == null ? undefined : [].concat(gs.styles)
+  return { ...set, tint: gs.tint, metal: gs.metal ?? set.metal, styles }
 }
-export async function loadTextureSet(path, { spec } = {}) {
+async function whenLoaded(set) { await Promise.all([set.map, set.normalMap, set.roughnessMap, set.aoMap].filter(Boolean).map(texReady)); return set }
+export async function loadTextureSet(path, { spec, gs } = {}) {
+  if (isLib(path)) {
+    const set = libSet(path)
+    try { await whenLoaded(set) } catch (e) { forgetLib(path); throw new Error(`Bibliothek ${path} ließ sich nicht laden: ${e.message}`) }
+    return withExtra(set, gs)
+  }
   let dir = assetUrl(path, spec)
   if (/\.(jpe?g|png|webp)$/i.test(dir)) dir = dir.slice(0, dir.lastIndexOf('/') + 1)
   if (!dir.endsWith('/')) dir += '/'
@@ -96,17 +103,19 @@ export async function loadTextureSet(path, { spec } = {}) {
     let maps = ['color']
     try { const r = await fetch(dir + 'herkunft.json'); if (r.ok) { const h = await r.json(); if (Array.isArray(h.maps)) maps = h.maps.filter(m => ['color', 'normal', 'rough', 'ao'].includes(m)) } } catch { }
     if (!maps.includes('color')) throw new Error(`Boden ${dir} hat kein Farbbild (color.jpg)`)
-    const [map, normalMap, roughnessMap, aoMap] = await Promise.all(['color', 'normal', 'rough', 'ao'].map(k => maps.includes(k) ? loadImageTex(dir + k + '.jpg', k === 'color') : null))
-    return { dir, map, normalMap, roughnessMap, aoMap }
+    return whenLoaded(texSetFrom(dir, maps))
   })().catch(e => { texCache.delete(dir); throw new Error(`Boden ${dir} ließ sich nicht laden: ${e.message}`) }))
-  return texCache.get(dir)
+  return withExtra(await texCache.get(dir), gs)
 }
 // Spec-Eintrag lesen: 'assets/x/' oder { texture, tile, repeat }
+// 'lib:gras_kurz' oder { texture: 'lib:gras_kurz', tile, tint, metal }: ohne tile/repeat gilt die echte Kachelgröße.
 export function groundSpec(v) {
   if (!v) return null
-  if (typeof v === 'string') return { texture: v }
-  if (typeof v === 'object' && (v.texture || v.url)) return { ...v, texture: v.texture || v.url }
-  return null
+  let g = null
+  if (typeof v === 'string') g = { texture: v }
+  else if (typeof v === 'object' && (v.texture || v.url)) g = { ...v, texture: v.texture || v.url }
+  if (g && isLib(g.texture) && !(g.tile > 0) && !(g.repeat > 0)) g.tile = libEntry(g.texture).scale
+  return g
 }
 
 // ---------- Himmel (HDRI) ----------
@@ -121,7 +130,8 @@ export function skySpec(v) {
 }
 export async function loadSky(v, { spec } = {}) {
   const s = skySpec(v); if (!s) return null
-  const url = assetUrl(s.hdri, spec)
+  // 'lib:abendrot' / 'lib:mittag_wolken' = eingebauter Himmel (assets/library/himmel/<id>/sky.hdr, CC0)
+  const url = isLib(s.hdri) ? `assets/library/himmel/${s.hdri.slice(4).replace(/[^a-z0-9_-]/gi, '')}/sky.hdr` : assetUrl(s.hdri, spec)
   if (!skyCache.has(url)) skyCache.set(url, (async () => {
     const r = await fetch(url)
     if (!r.ok) throw new Error(`Himmel nicht gefunden: ${url} (HTTP ${r.status})`)
@@ -131,9 +141,13 @@ export async function loadSky(v, { spec } = {}) {
     const t = new THREE.DataTexture(d.data, d.width, d.height, THREE.RGBAFormat, d.type)
     t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = true
     t.mapping = THREE.EquirectangularReflectionMapping; t.needsUpdate = true
+    // Horizont-Farbe (Mittel knapp über dem Horizont) → Nebelfarbe passt zum Himmel
+    const half = d.type === THREE.HalfFloatType, f = half ? THREE.DataUtils.fromHalfFloat : v => v, c = [0, 0, 0]; let n = 0
+    for (let y = Math.floor(d.height * 0.46); y < Math.floor(d.height * 0.5); y++) for (let x = 0; x < d.width; x += 4) { const i = (y * d.width + x) * 4; c[0] += f(d.data[i]); c[1] += f(d.data[i + 1]); c[2] += f(d.data[i + 2]); n++ }
+    t.userData.horizon = new THREE.Color(c[0] / n, c[1] / n, c[2] / n)
     return t
   })().catch(e => { skyCache.delete(url); throw new Error(`Himmel ${url} ließ sich nicht laden: ${e.message}`) }))
-  return { tex: await skyCache.get(url), intensity: Number(s.intensity) > 0 ? Number(s.intensity) : 1, background: s.background !== false }
+  return { tex: await skyCache.get(url), intensity: Number(s.intensity) > 0 ? Number(s.intensity) : 1, background: s.background !== false, styles: s.styles == null ? null : [].concat(s.styles), rotateY: Number(s.rotateY) || 0 }
 }
 
 // ---------- Kollision aus einem Modell ----------

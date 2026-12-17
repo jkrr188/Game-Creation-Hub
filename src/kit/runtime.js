@@ -29,7 +29,7 @@ function evalCount(expr, wave) { if (typeof expr === 'number') return expr; cons
 
 export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} }) {
   const world = createWorld(R)
-  const ctx = { scene, renderer, lights: [] }
+  const ctx = { scene, renderer, lights: [], light: spec.world?.light }
   const fx = createFx(scene)
   const root = new THREE.Group(); scene.add(root)
   const byCollider = new Map()
@@ -431,7 +431,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     camera.position.set(camPos.x + (Math.random() - 0.5) * s, camPos.y + (Math.random() - 0.5) * s, camPos.z + (Math.random() - 0.5) * s)
     camera.lookAt(camLook); camera.updateProjectionMatrix()
     player.mesh.visible = mode !== 'ego' || true
-    if (ctx.sun) { ctx.sun.position.set(p.x + 30, 50, p.z + 20); ctx.sun.target.position.set(p.x, 0, p.z) }
+    if (ctx.sun) { ctx.sun.position.set(p.x + ctx.sunOff.x, ctx.sunOff.y, p.z + ctx.sunOff.z); ctx.sun.target.position.set(p.x, 0, p.z) }
   }
 
   // ---------- Hauptschritt ----------
@@ -537,7 +537,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
       const wm = modelSpec(W.model, { size })
       if (wm) { try { worldModel = { obj: await loadModel(wm.url, { spec, ...wm, ground: true, shadows: true }), spec: wm } } catch (e) { reportModelError(e, hud, 'Strecke fehlt – Arena genommen') } }
       const gs = groundSpec(W.ground)
-      if (gs) { try { groundTex = { set: await loadTextureSet(gs.texture, { spec }), spec: gs } } catch (e) { reportModelError(e, hud, 'Boden fehlt – Standard genommen') } }
+      if (gs) { try { groundTex = { set: await loadTextureSet(gs.texture, { spec, gs }), spec: gs } } catch (e) { reportModelError(e, hud, 'Boden fehlt – Standard genommen') } }
       if (W.sky) { try { ctx.sky = await loadSky(W.sky, { spec }) } catch (e) { reportModelError(e, hud, 'Himmel fehlt – Standard genommen') } }
       try { buildWorld() } catch (e) {
         // z. B. zu viele Dreiecke: Modell raus, eingebaute Arena bauen
@@ -570,7 +570,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     // Hub „Sofort anwenden“: Boden/Himmel live tauschen (null = zurück zum Standard)
     async setGround(v) {
       const gs = groundSpec(v)
-      groundTex = gs ? { set: await loadTextureSet(gs.texture, { spec }), spec: gs } : null
+      groundTex = gs ? { set: await loadTextureSet(gs.texture, { spec, gs }), spec: gs } : null
       applyGround(); return !!groundMesh
     },
     async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyStyle(ctx, style, quality); return true },

@@ -6,6 +6,70 @@
 - nipplejs 1.0.4 – MIT
 - esbuild 0.28 – MIT
 
+## Textur-Bibliothek (`assets/library/`, alle CC0)
+Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com), CC0, auf 1024 px verkleinert, Vorschaubilder 256 px.
+### Gelände
+- `erde_trocken` „Erde, trocken“ – Poly Haven `dirt` von Charlotte Baglioni – CC0 – https://polyhaven.com/a/dirt
+- `schlamm_nass` „Schlamm, nass“ – Poly Haven `brown_mud_03` von Rob Tuytel – CC0 – https://polyhaven.com/a/brown_mud_03
+- `schlamm_reifenspuren` „Schlamm mit Reifenspuren“ – Poly Haven `muddy_tracks` von Amal Kumar – CC0 – https://polyhaven.com/a/muddy_tracks
+- `piste_steinig` „Piste, steinig“ – Poly Haven `rocky_trail` von Amal Kumar – CC0 – https://polyhaven.com/a/rocky_trail
+- `kies` „Kies, grau“ – Poly Haven `gravel_stones` von Amal Kumar – CC0 – https://polyhaven.com/a/gravel_stones
+- `waldboden` „Waldboden mit Laub“ – Poly Haven `forest_leaves_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/forest_leaves_02
+- `gras_kurz` „Rasen, kurz“ – Poly Haven `grass_ground` von Charlotte Baglioni – CC0 – https://polyhaven.com/a/grass_ground
+- `gras_wild` „Gras, wild“ – Poly Haven `leafy_grass` von Charlotte Baglioni – CC0 – https://polyhaven.com/a/leafy_grass
+- `sand` „Sand“ – Poly Haven `sand_01` von Rob Tuytel – CC0 – https://polyhaven.com/a/sand_01
+- `fels` „Felswand“ – Poly Haven `rock_face_03` von Dario Barresi, Rico Cilliers – CC0 – https://polyhaven.com/a/rock_face_03
+- `lehm_rissig` „Lehm, trocken und rissig“ – Poly Haven `mud_cracked_dry_03` von Dario Barresi, Dimitrios Savva – CC0 – https://polyhaven.com/a/mud_cracked_dry_03
+- `schnee` „Schnee“ – Poly Haven `snow_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/snow_02
+- `fels_bemoost` „Fels, bemoost“ – Poly Haven `mossy_rock` von Rob Tuytel – CC0 – https://polyhaven.com/a/mossy_rock
+### Stadt
+- `asphalt_neu` „Asphalt, neu“ – Poly Haven `clean_asphalt` von Dimitrios Savva – CC0 – https://polyhaven.com/a/clean_asphalt
+- `asphalt_alt` „Asphalt, alt und rissig“ – Poly Haven `asphalt_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/asphalt_02
+- `asphalt_nass` „Asphalt, nass (Regen)“ – Poly Haven `asphalt_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/asphalt_02 – abgeleitet (eigene Bearbeitung): Abgeleitet von Poly Haven asphalt_02: abgedunkelt, Rauheit stark reduziert, Pfützen in Senken (glatt, Normal flach).
+- `strasse_flicken` „Straße, geflickt mit Schlaglöchern“ – Poly Haven `road_damaged` von Dimitrios Savva – CC0 – https://polyhaven.com/a/road_damaged
+- `beton_glatt` „Beton, glatt“ – Poly Haven `concrete_floor_worn_001` von Dimitrios Savva, Rico Cilliers – CC0 – https://polyhaven.com/a/concrete_floor_worn_001
+- `beton_roh` „Beton, roh und fleckig“ – Poly Haven `concrete_wall_008` von Dario Barresi, Charlotte Baglioni – CC0 – https://polyhaven.com/a/concrete_wall_008
+- `gehwegplatten` „Gehwegplatten“ – Poly Haven `concrete_pavement` von Charlotte Baglioni – CC0 – https://polyhaven.com/a/concrete_pavement
+- `betonpflaster` „Verbundpflaster (Beton)“ – Poly Haven `concrete_pavers` von Amal Kumar – CC0 – https://polyhaven.com/a/concrete_pavers
+- `kopfstein` „Kopfsteinpflaster“ – Poly Haven `cobblestone_floor_04` von Rob Tuytel – CC0 – https://polyhaven.com/a/cobblestone_floor_04
+- `klinkerpflaster` „Klinkerpflaster“ – Poly Haven `brick_pavement_02` von Charlotte Baglioni – CC0 – https://polyhaven.com/a/brick_pavement_02
+- `riffelblech` „Riffelblech, grün lackiert, abgenutzt“ – Poly Haven `metal_plate` von Rob Tuytel – CC0 – https://polyhaven.com/a/metal_plate
+- `kies_parkplatz` „Kiesfläche, hell (Parkplatz)“ – Poly Haven `gravel_floor_02` von Jenelle van Heerden, Dimitrios Savva – CC0 – https://polyhaven.com/a/gravel_floor_02
+- `beton_gestrichen` „Betonboden, grau gestrichen“ – Poly Haven `painted_concrete_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/painted_concrete_02
+### Außen
+- `backstein_rot` „Backstein, rot“ – Poly Haven `red_brick` von Rob Tuytel – CC0 – https://polyhaven.com/a/red_brick
+- `backstein_hell` „Backstein, hell verwittert“ – Poly Haven `white_bricks` von Rob Tuytel – CC0 – https://polyhaven.com/a/white_bricks
+- `putz_sauber` „Putz, weiß, sauber“ – Poly Haven `white_stucco` von Amal Kumar – CC0 – https://polyhaven.com/a/white_stucco
+- `putz_schmutzig` „Putz, verwittert (ocker)“ – Poly Haven `yellow_plaster` von Rob Tuytel – CC0 – https://polyhaven.com/a/yellow_plaster
+- `holz_fassade` „Holzfassade (Bretter)“ – Poly Haven `weathered_plank_siding` von Dimitrios Savva – CC0 – https://polyhaven.com/a/weathered_plank_siding
+- `wellblech` „Wellblech“ – Poly Haven `corrugated_iron_02` von Jenelle van Heerden, Sergej Majboroda – CC0 – https://polyhaven.com/a/corrugated_iron_02
+- `dachziegel` „Dachziegel, Ton“ – Poly Haven `clay_roof_tiles_02` von Amal Kumar – CC0 – https://polyhaven.com/a/clay_roof_tiles_02
+- `schieferdach` „Schieferdach“ – Poly Haven `roof_slates_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/roof_slates_02
+- `betonstein_wand` „Betonsteinwand“ – Poly Haven `concrete_block_wall` von Charlotte Baglioni – CC0 – https://polyhaven.com/a/concrete_block_wall
+- `steinmauer` „Natursteinmauer“ – Poly Haven `stone_wall` von Dario Barresi, Charlotte Baglioni – CC0 – https://polyhaven.com/a/stone_wall
+- `metall_fassade` „Trapezblech-Fassade, rot“ – Poly Haven `box_profile_metal_sheet` von Amal Kumar – CC0 – https://polyhaven.com/a/box_profile_metal_sheet
+- `rost` „Rostiges Metall“ – Poly Haven `rusty_metal_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/rusty_metal_02
+### Innen
+- `eiche_dielen` „Holzdielen, Eiche“ – Poly Haven `wood_floor` von Dimitrios Savva – CC0 – https://polyhaven.com/a/wood_floor
+- `parkett` „Fischgrät-Parkett“ – Poly Haven `herringbone_parquet` von Jenelle van Heerden, Sergej Majboroda – CC0 – https://polyhaven.com/a/herringbone_parquet
+- `laminat` „Laminat“ – Poly Haven `laminate_floor_02` von Dario Barresi, Charlotte Baglioni – CC0 – https://polyhaven.com/a/laminate_floor_02
+- `bodenfliesen` „Bodenfliesen“ – Poly Haven `floor_tiles_06` von Rob Tuytel – CC0 – https://polyhaven.com/a/floor_tiles_06
+- `badfliesen` „Badfliesen (Wand)“ – Poly Haven `rounded_square_tiled_wall` von Charlotte Baglioni – CC0 – https://polyhaven.com/a/rounded_square_tiled_wall
+- `fliesen_weiss` „Wandfliesen, weiß (länglich)“ – Poly Haven `long_white_tiles` von Jenelle van Heerden, Sergej Majboroda – CC0 – https://polyhaven.com/a/long_white_tiles
+- `teppich` „Teppich, abgenutzt (Büro)“ – Poly Haven `dirty_carpet` von Rohit Seervi – CC0 – https://polyhaven.com/a/dirty_carpet
+- `wand_gestrichen` „Wand, gestrichen“ – Poly Haven `beige_wall_001` von Dimitrios Savva, Rico Cilliers – CC0 – https://polyhaven.com/a/beige_wall_001
+- `tapete_alt` „Tapete, alt und abblätternd“ – Poly Haven `decrepit_wallpaper` von Rob Tuytel – CC0 – https://polyhaven.com/a/decrepit_wallpaper
+- `moebelholz` „Möbelholz, fein“ – Poly Haven `fine_grained_wood` von Rob Tuytel – CC0 – https://polyhaven.com/a/fine_grained_wood
+- `holz_dunkel` „Holz, dunkel (Mahagoni)“ – Poly Haven `dark_wood` von Dario Barresi, Dimitrios Savva, Rico Cilliers – CC0 – https://polyhaven.com/a/dark_wood
+- `marmor` „Marmorfliesen, beige“ – Poly Haven `marble_01` von Rob Tuytel – CC0 – https://polyhaven.com/a/marble_01
+- `polsterstoff` „Samt, rot (Polster, Vorhang)“ – Poly Haven `velour_velvet` von colormass, Rico Cilliers – CC0 – https://polyhaven.com/a/velour_velvet
+- `leder` „Leder, braun“ – Poly Haven `brown_leather` von Rob Tuytel – CC0 – https://polyhaven.com/a/brown_leather
+- `metall_gebuerstet` „Edelstahl, gebürstet“ – eigene Arbeit (prozedural erzeugt in diesem Projekt) – CC0
+
+## Himmel (`assets/library/himmel/`, CC0, 1k-HDRI von Poly Haven)
+- `mittag_wolken` „Kloofendal 48d Partly Cloudy (Pure Sky)“ – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+- `abendrot` „Belfast Sunset (Pure Sky)“ – Dimitrios Savva, Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/belfast_sunset_puresky
+
 ## Assets
 - Alle Modelle im Prototyp sind prozedural (Code in `src/kit/models.js`), MIT.
 - Schrift: Rubik (Google Fonts) – OFL.

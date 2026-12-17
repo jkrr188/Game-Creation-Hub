@@ -11,6 +11,9 @@ export default defineGame({
   // Vorschläge für „Assets suchen“ im Hub, je Kategorie (all = Alles)
   assetIdeas: { all: ['Motocross-Bike', 'Helm', 'Rampe', 'Zuschauer'], places: ['Motocross-Strecke', 'Steinbruch', 'Scheune', 'Tribüne'], ground: ['Erde', 'Schlamm', 'Gras', 'Sand'], sky: ['Sonnenuntergang', 'Bewölkt', 'Klarer Himmel', 'Gewitter'] },
   style: 'realistic', quality: 'high',
+  // Böden aus der eingebauten Bibliothek (assets/library, CC0): Realistisch echte Fotos, Toon/Low-Poly bleibt gemalt
+  // Himmel (HDRI) + Sonne nur in Realistisch: echter Wolkenhimmel, Spiegelungen, lange Schatten am Vormittag
+  world: { ground: { texture: 'lib:gras_wild', tile: 3, styles: ['realistic'] }, sky: { hdri: 'lib:mittag_wolken', styles: ['realistic'] }, light: { elevation: 34, azimuth: 150, color: 0xfff0dc, intensity: 3.4 } },
   camera: ['ego', 'chase'],
   touchLabels: ['🦸', 'VOLL', '↺'],
   keys: [
@@ -43,6 +46,7 @@ export default defineGame({
   // Hindernis-Typen: start, table, double (Extras: fill = Lücke aufgefüllt, bus, cows, ring, name), whoops, rollers, turbo
   track: {
     width: 6,
+    surface: { texture: 'lib:schlamm_reifenspuren', tile: 4, styles: ['realistic'] }, // Fahrbahn-Belag (Band über der Strecke)
     cornerSpeed: 22, // angenommenes Tempo am Kurvenausgang (niedriger = leichtere Sprünge)
     runout: 30,     // Platz zum Bremsen vor der Kurve
     // run = Anlauf davor, up = Rampenlänge, h = Höhe, gas: 1 = für Vollgas gebaut (sonst normales Gas).

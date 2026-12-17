@@ -25,9 +25,15 @@ for (const g of existsSync('games') ? readdirSync('games') : []) {
   const walk = d => { for (const f of readdirSync(d)) { const p = join(d, f), s = statSync(p); if (s.isDirectory()) walk(p); else assetBytes += s.size } }
   walk(join(out, 'games', g, 'assets'))
 }
+// Textur-Bibliothek (CC0): assets/library/** → dist/hub/assets/library/** (Bilder kommen nicht ins JS)
+if (existsSync('assets/library')) {
+  cpSync('assets/library', join(out, 'assets', 'library'), { recursive: true, filter: f => !/(^|[\\/])\./.test(f.slice('assets/library'.length)) && !/contact\.jpg$/.test(f) })
+  let b = 0; const walk = d => { for (const f of readdirSync(d)) { const p = join(d, f), s = statSync(p); if (s.isDirectory()) walk(p); else b += s.size } }
+  walk(join(out, 'assets', 'library')); console.log('bibliothek'.padEnd(28), (b / 1024).toFixed(0).padStart(6), 'KB')
+}
 if (assetBytes) console.log('modelle'.padEnd(28), (assetBytes / 1024).toFixed(0).padStart(6), 'KB')
 let total = 0
-for (const f of readdirSync(out)) { if (f === 'games') continue; const s = statSync(join(out, f)).size; total += s; console.log(f.padEnd(28), (s / 1024).toFixed(0).padStart(6), 'KB') }
+for (const f of readdirSync(out)) { if (f === 'games' || f === 'assets') continue; const s = statSync(join(out, f)).size; total += s; console.log(f.padEnd(28), (s / 1024).toFixed(0).padStart(6), 'KB') }
 console.log('gesamt', (total / 1048576).toFixed(2), 'MB')
 const old = `dist/hub.old-${process.pid}`
 if (existsSync(final)) renameSync(final, old)
