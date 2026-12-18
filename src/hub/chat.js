@@ -2,6 +2,14 @@
 // Zeigt live, was Claude tut, fasst Arbeitsschritte zusammen und bietet „Rückgängig“ pro Auftrag.
 const TOKEN = document.querySelector('meta[name=spielwerk-token]')?.content
 const DRAFT = 'spielwerk-draft'
+const MODE_KEY = 'spielwerk-modus'
+const MODES = { schnell: 'Schnell', normal: 'Normal', gruendlich: 'Gründlich', meisterwerk: 'Meisterwerk' }
+const MODE_HINT = {
+  schnell: 'Sonnet, wenig Denken: für Kleinigkeiten. Schont dein Limit.',
+  normal: 'Opus, mittleres Denken: gut für die meisten Aufträge.',
+  gruendlich: 'Opus, viel Denken: für schwere Umbauten. Dauert länger, braucht mehr Limit.',
+  meisterwerk: 'Opus, sehr viel Denken + mehrere Agenten. Gilt nur für den nächsten Auftrag, danach wieder Normal. Braucht viel Limit.',
+}
 const SUGGEST = ['Mach die Gegner schneller und aggressiver', 'Neue Waffe: Flammenwerfer mit kurzer Reichweite', 'Füge eine Nacht-Arena mit Scheinwerfern hinzu', 'Erklär mir kurz, wie das Spiel aufgebaut ist']
 
 async function api(path, data) {
@@ -23,6 +31,8 @@ function saveDraft() { try { const v = document.getElementById('chatIn')?.value;
 // ---------- kleine Helfer ----------
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
 const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+const ktok = n => n >= 1e6 ? `${(n / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Mio. Tokens` : n >= 1000 ? `${Math.round(n / 1000)}k Tokens` : `${n} Tokens`
+const pct = v => `${Math.round(v * 100)} %`
 const kb = n => n < 1024 ? `${n} Zeichen` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`
 // Sehr kleines Markdown: Absätze, Listen, **fett**, `code`, ```Blöcke``` – sicher über DOM statt innerHTML.
 function inline(el, text) {
@@ -57,15 +67,22 @@ export function startChat() {
   el.innerHTML = `
     <div class="chat-head">
       <div class="who"><b>Claude</b><span id="chatState" class="state"></span></div>
+      <button id="chatAmpel" class="ampel" type="button" aria-expanded="false" aria-controls="ampelInfo" hidden><span class="dot" aria-hidden="true"></span><span class="pct"></span></button>
       <button id="chatNew" class="ghost sm" title="Neues Gespräch beginnen. Das Spiel bleibt, wie es ist.">Neu</button>
       <button id="chatSave" class="ghost sm strong" title="Speichern und auf GitHub hochladen">Speichern</button>
     </div>
-    <div class="power" role="group" aria-label="Rechenkraft">
-      <label class="pick" title="Standard: wie in Claude Code eingestellt. Sonnet: schnell. Opus: am stärksten, für große Umbauten. Haiku: sehr schnell, für Kleinigkeiten."><span>Modell</span><select id="chatModel"></select></label>
-      <label class="pick" title="Wie gründlich Claude nachdenkt. Höher = bessere Ergebnisse bei schweren Aufgaben, dauert länger und braucht mehr von deinem Limit."><span>Denken</span><select id="chatEffort"></select></label>
-      <button id="chatUltra" class="ultra" type="button" aria-pressed="false" title="Ultracode: Claude verteilt große Aufgaben auf mehrere Agenten (Entwürfe vergleichen, parallel bauen, gegenprüfen).">Ultracode</button>
+    <p id="ampelInfo" class="ampel-info" hidden></p>
+    <div class="power">
+      <div id="chatModes" class="modes" role="radiogroup" aria-label="Modus">${Object.entries(MODES).map(([k, v]) => `<button type="button" role="radio" class="mode" data-mode="${k}" aria-checked="false">${v}</button>`).join('')}</div>
+      <p id="powerHint" class="power-hint"></p>
+      <details id="chatAdv" class="adv"><summary>Erweitert</summary>
+        <div class="adv-row">
+          <label class="pick" title="Standard: wie in Claude Code eingestellt. Sonnet: schnell. Opus: am stärksten. Haiku: sehr schnell, für Kleinigkeiten."><span>Modell</span><select id="chatModel"></select></label>
+          <label class="pick" title="Wie gründlich Claude nachdenkt. Höher = bessere Ergebnisse bei schweren Aufgaben, dauert länger und braucht mehr von deinem Limit."><span>Denken</span><select id="chatEffort"></select></label>
+          <button id="chatUltra" class="ultra" type="button" aria-pressed="false" title="Ultracode: Claude verteilt große Aufgaben auf mehrere Agenten (Entwürfe vergleichen, parallel bauen, gegenprüfen).">Ultracode</button>
+        </div>
+      </details>
     </div>
-    <p id="powerHint" class="power-hint" hidden></p>
     <ol id="chatLog" class="chat-log"></ol>
     <section id="live" class="live" hidden aria-live="polite">
       <div class="tape" aria-hidden="true"></div>
@@ -91,7 +108,7 @@ export function startChat() {
 
   const $ = id => document.getElementById(id)
   const log = $('chatLog'), input = $('chatIn')
-  let busy = false, act = null, offset = 0, liveBubble = null, steps = null, models = {}, efforts = {}, ultra = false, baseTitle = document.title
+  let busy = false, act = null, offset = 0, liveBubble = null, steps = null, models = {}, efforts = {}, ultra = false, mode = 'normal', limits = null, baseTitle = document.title
   try { input.value = sessionStorage.getItem(DRAFT) || ''; sessionStorage.removeItem(DRAFT) } catch { }
   // Werte aus dem Hub („An Claude geben“): ins Feld schreiben, nicht selbst senden
   addEventListener('spielwerk:draft', e => {
@@ -116,15 +133,36 @@ export function startChat() {
   // Am Ende „kleben“, außer Joni hat selbst hochgescrollt (vor dem Anhängen gemessen).
   let pinned = true
   log.addEventListener('scroll', () => { pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 40 })
-  const powerText = o => [o.model ? models[o.model] || o.model : '', o.effort ? 'Denken ' + (efforts[o.effort] || o.effort).toLowerCase() : '', o.ultracode ? 'Ultracode' : ''].filter(Boolean).join(' · ')
+  const fineText = o => [o.model ? models[o.model] || o.model : '', o.effort ? 'Denken ' + (efforts[o.effort] || o.effort).toLowerCase() : '', o.ultracode ? 'Ultracode' : ''].filter(Boolean).join(' · ')
+  const powerText = o => o.mode in MODES ? MODES[o.mode] : fineText(o)
   function showSettings(o) {
     $('chatModel').value = o.model || ''; $('chatEffort').value = o.effort || ''
     ultra = !!o.ultracode; $('chatUltra').setAttribute('aria-pressed', ultra)
-    const heavy = o.effort === 'max' || o.effort === 'xhigh'
-    const hint = ultra ? 'Ultracode an: große Aufträge werden auf mehrere Agenten verteilt. Gründlicher, dauert länger und braucht deutlich mehr von deinem Claude-Limit.'
-      : heavy ? 'Hohe Denkstufe: besser bei schweren Aufgaben, aber langsamer und teurer fürs Limit.' : ''
-    $('powerHint').textContent = hint; $('powerHint').hidden = !hint
+    mode = o.mode || 'eigen'
+    for (const b of $('chatModes').children) { const on = b.dataset.mode === mode; b.setAttribute('aria-checked', on); b.tabIndex = on || (!(mode in MODES) && b.dataset.mode === 'normal') ? 0 : -1 }
+    let hint = MODE_HINT[mode] || `Eigene Einstellung: ${fineText(o) || 'Standard'}.`
+    if (o.reset === 'meisterwerk') hint = 'Meisterwerk läuft für diesen Auftrag. Danach ist wieder Normal eingestellt.'
+    $('powerHint').textContent = hint
+    $('powerHint').classList.toggle('heavy', mode === 'meisterwerk' || mode === 'gruendlich' || o.reset === 'meisterwerk')
+    if (mode !== 'meisterwerk') { try { localStorage.setItem(MODE_KEY, mode) } catch { } }
   }
+  // Limit-Ampel: grün < 60 %, gelb < 85 %, rot ab 85 % (höheres der beiden Fenster).
+  // Werte älter als 5 Stunden zählen nicht mehr (Fenster ist inzwischen neu).
+  const OLD = 5 * 3600e3
+  const fresh = k => limits?.[k] != null && !(limits[k + 'At'] && Date.now() - limits[k + 'At'] > OLD) ? limits[k] : null
+  const limitMax = () => Math.max(fresh('five') ?? -1, fresh('week') ?? -1)
+  const limitLevel = () => { const v = limitMax(); return v < 0 ? null : v < 0.6 ? 'gruen' : v < 0.85 ? 'gelb' : 'rot' }
+  const limitText = () => [fresh('five') != null ? `5 Std: ${pct(fresh('five'))}` : '', fresh('week') != null ? `Woche: ${pct(fresh('week'))}` : ''].filter(Boolean).join(' · ')
+  const LEVEL = { gruen: 'im grünen Bereich', gelb: 'halb verbraucht', rot: 'fast aufgebraucht' }
+  function showLimits(l) {
+    if (l) limits = l
+    const a = $('chatAmpel'), lv = limitLevel()
+    a.hidden = !lv; if (!lv) { $('ampelInfo').hidden = true; a.setAttribute('aria-expanded', false); return }
+    a.dataset.level = lv; a.title = limitText(); a.querySelector('.pct').textContent = pct(limitMax())
+    a.setAttribute('aria-label', `Claude-Limit ${LEVEL[lv]}: ${limitText()}`)
+    $('ampelInfo').textContent = `Dein Claude-Limit ist ${LEVEL[lv]}: ${limitText()}. Gründlich und Meisterwerk brauchen am meisten.`
+  }
+  setInterval(() => showLimits(), 60000) // alte Werte ausblenden
   const scroll = () => { if (pinned) log.scrollTop = log.scrollHeight }
   const send = async text => { const r = await api('/api/chat', { text }); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
 
@@ -148,10 +186,19 @@ export function startChat() {
     if (m.role === 'claude') li.append(markdown(m.text))
     else if (m.role === 'done') {
       li.classList.add(m.stopped ? 'stopped' : m.ok ? 'ok' : 'failed')
+      const stats = [`${mmss(m.secs)} min`]
+      if (m.usage?.tokens) stats.push(ktok(m.usage.tokens))
+      if (m.mode in MODES) stats.push(MODES[m.mode])
+      // Ausweich-Modell: Opus gewählt, aber nur Sonnet hat gearbeitet
+      const used = m.usage?.models || []
+      if (m.model === 'opus' && used.some(x => /sonnet/i.test(x)) && !used.some(x => /opus/i.test(x))) stats.push('Opus war ausgelastet, lief mit Sonnet')
       const parts = [m.stopped ? `Gestoppt nach ${mmss(m.secs)}` : m.ok ? `Fertig nach ${mmss(m.secs)}` : `Abgebrochen nach ${mmss(m.secs)}`]
       if (m.agents) parts.push(m.agents === 1 ? '1 Agent' : `${m.agents} Agenten`)
       if (m.files?.length) parts.push(m.files.length === 1 ? '1 Datei geändert' : `${m.files.length} Dateien geändert`)
       li.append(h('div', 'done-line', parts.join(' – ')))
+      const sl = h('div', 'job-stats', 'Dieser Auftrag: ' + stats.join(' · '))
+      if (m.usage?.cost != null) sl.title = `Entspricht etwa ${m.usage.cost.toLocaleString('de-DE', { minimumFractionDigits: 2 })} $ API-Preis (bei deinem Abo nur zur Orientierung)`
+      li.append(sl)
       if (m.files?.length) { const ul = h('ul', 'files'); for (const f of m.files) ul.append(h('li', null, f)); li.append(ul) }
       if (m.snap) { const b = h('button', 'ghost sm', 'Rückgängig'); b.title = 'Alle Dateien auf den Stand vor diesem Auftrag zurücksetzen'; b.onclick = () => undo(m.snap, b); li.append(b) }
     } else {
@@ -181,6 +228,7 @@ export function startChat() {
   // kind: 'run' = Claude arbeitet (Live-Anzeige), 'save' / 'undo' = kurz beschäftigt
   function setBusy(v, kind = 'run') {
     busy = v; for (const id of ['chatSend', 'chatNew', 'chatSave', 'chatModel', 'chatEffort', 'chatUltra']) $(id).disabled = v
+    for (const b of $('chatModes').children) b.disabled = v
     for (const b of log.querySelectorAll('button')) b.disabled = v || b.dataset.used === '1'
     const running = v && kind === 'run'
     if (running && $('live').hidden) { $('liveBg').hidden = true; for (const id of ['liveSub', 'liveTask', 'liveTotal']) $(id).textContent = ''; $('liveLabel').textContent = 'Startet Claude …'; $('liveTime').textContent = '0:00'; $('liveWarn').hidden = true }
@@ -237,7 +285,11 @@ export function startChat() {
         log.textContent = ''; steps = null; liveBubble = null
         models = ev.models || {}; efforts = ev.efforts || {}
         const opts = (sel, map) => $(sel).replaceChildren(...Object.entries(map).map(([k, v]) => { const o = h('option', null, v); o.value = k; return o }))
-        opts('chatModel', models); opts('chatEffort', efforts); showSettings(ev)
+        // Gemerkten Modus vor showSettings lesen (das schreibt den aktuellen Modus in den Speicher)
+        let savedMode = null; try { savedMode = localStorage.getItem(MODE_KEY) } catch { }
+        opts('chatModel', models); opts('chatEffort', efforts); showSettings(ev); showLimits(ev.limits)
+        // Dienst ohne gespeicherte Einstellung (z. B. neuer Ordner): zuletzt gewählten Modus übernehmen
+        if (!ev.modeSaved && !ev.busy && savedMode && savedMode !== ev.mode && savedMode in MODES && savedMode !== 'meisterwerk') api('/api/settings', { mode: savedMode })
         if (!ev.history.length) empty()
         ev.history.forEach(add); setBusy(ev.busy, ev.kind || 'run'); pinned = true; log.scrollTop = log.scrollHeight
         if (ev.activity) showActivity(ev.activity, ev.live)
@@ -247,6 +299,7 @@ export function startChat() {
       else if (ev.type === 'busy') setBusy(ev.v, ev.kind)
       else if (ev.type === 'activity') { if (busy) showActivity(ev.a, ev.live) }
       else if (ev.type === 'settings') showSettings(ev)
+      else if (ev.type === 'limits') showLimits(ev)
       else if (ev.type === 'build' && !ev.ok) errorCard('Das Spiel lässt sich gerade nicht bauen. Die Vorschau zeigt den letzten guten Stand:\n' + ev.err, 'Der Bau ist fehlgeschlagen. Bitte repariere das:\n' + ev.err)
       else if (ev.type === 'reload') { saveDraft(); window.__hotSnapshot?.(); location.reload() }
     }
@@ -273,6 +326,8 @@ export function startChat() {
   $('chatForm').onsubmit = async e => {
     e.preventDefault()
     const text = input.value.trim(); if (!text || busy) return
+    if ((mode === 'meisterwerk' || mode === 'gruendlich') && limitLevel() === 'rot' &&
+      !confirm(`Dein Claude-Limit ist fast aufgebraucht (${limitText()}). ${MODES[mode]} braucht viel davon. Trotzdem senden?\n\nTipp: Mit „Normal“ oder „Schnell“ reicht es länger.`)) return
     input.value = ''
     if (!(await send(text))) input.value = text
   }
@@ -281,6 +336,16 @@ export function startChat() {
   $('chatModel').onchange = e => api('/api/settings', { model: e.target.value })
   $('chatEffort').onchange = e => api('/api/settings', { effort: e.target.value })
   $('chatUltra').onclick = () => api('/api/settings', { ultracode: !ultra })
+  for (const b of $('chatModes').children) b.onclick = () => api('/api/settings', { mode: b.dataset.mode })
+  // Pfeiltasten wandern nur zwischen den Modi, Leertaste/Enter wählt (kein Meisterwerk aus Versehen)
+  $('chatModes').addEventListener('keydown', e => {
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return
+    e.preventDefault(); const bs = [...$('chatModes').children], at = bs.indexOf(document.activeElement)
+    const i = ((at < 0 ? Math.max(0, bs.findIndex(b => b.dataset.mode === mode)) : at) + d + bs.length) % bs.length
+    for (const b of bs) b.tabIndex = b === bs[i] ? 0 : -1
+    bs[i].focus()
+  })
+  $('chatAmpel').onclick = () => { const o = $('ampelInfo').hidden; $('ampelInfo').hidden = !o; $('chatAmpel').setAttribute('aria-expanded', o) }
   $('chatNew').onclick = async () => { if (confirm('Neues Gespräch beginnen? Das Spiel bleibt, wie es ist.')) await api('/api/new', {}) }
   $('chatSave').onclick = async () => { $('chatState').textContent = 'speichert …'; const r = await api('/api/save', {}); if (r.error) add({ role: 'error', text: r.error }); status() }
   syncInert()

@@ -1,6 +1,7 @@
 // Motocross-Laufzeit: Strecke aus Segmenten -> Höhenkarte, Arcade-Motorrad, Tricks, Ego-Kamera.
 import * as THREE from 'three/webgpu'
-import { applyStyle, texFor } from './styles.js'
+import { applyStyle, texFor, makeMaterial } from './styles.js'
+import { BUILD } from './models.js'
 import { createFx } from './fx.js'
 import { loadModel, modelSpec, reportModelError, loadTextureSet, groundSpec, loadSky } from './assets.js'
 
@@ -262,8 +263,18 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   const B = spec.bike, T = buildTrack(design(spec.track, B)), rnd = seeded(7)
   const ctx = { scene, renderer, lights: [], light: spec.world?.light }, fx = createFx(scene), root = new THREE.Group(); scene.add(root)
   const cams = spec.camera; let camIndex = 0, style = spec.style, quality = spec.quality, inp = {}
-  const g = { score: 0, combo: 1, over: false, paused: false, fx, rnd, text: spec.text || {}, toast: (t, ms = 1400) => hud.toast(t, ms), enemies: () => [] }
+  const g = { score: 0, combo: 1, over: false, paused: false, fx, rnd, text: spec.text || {}, toast: (t, ms = 1400) => hud.toast(t, ms), enemies: () => [], get bike() { return b }, // bike: x/y/z, speed (m/s), ground, crash …
+    add: (obj, o) => addObject(obj, o), remove: obj => obj?.parent?.remove(obj), build: BUILD, THREE, get scene() { return root } }
   const call = (n, ...a) => { try { spec.on?.[n]?.(g, ...a) } catch (e) { console.error('Hook', n, e) } }
+  // Eigene Objekte (g.add): nur Deko, ohne Kollision. Ohne y: auf das Gelände bei (x, z).
+  function addObject(obj, o = {}) {
+    if (!obj?.isObject3D) throw new Error('g.add braucht ein 3D-Objekt (z. B. g.build.gate())')
+    if (o.x != null || o.z != null) { const x = o.x ?? 0, z = o.z ?? 0; obj.position.set(x, o.y ?? T.height(x, z), z) }
+    if (o.yaw != null) obj.rotation.y = o.yaw * Math.PI / 180
+    root.add(obj)
+    obj.traverse(m => { if (m.isMesh && m.userData.role) { m.material = makeMaterial(style, m.userData.role, m.userData.matOpts); m.castShadow = quality !== 'low' && m.userData.castShadow !== false; m.receiveShadow = quality !== 'low' } })
+    return obj
+  }
 
   // ---------- Landschaft ----------
   const grain = textTex(256, 256, c => {
@@ -489,7 +500,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   const model = buildBike(); root.add(model.bike)
   const b = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, pv: 0, yv: 0, speed: 0, steer: 0, lean: 0, ground: true, crash: 0, trick: 0, hd: 0, gp: 0, sus: 0, sv: 0 } // hd = Fahrtrichtung, sus = Federweg
   let air = null, rider = null, lapT = 0, lap = 1, cp = 0, comboT = 0, best = null, clock = 0, mooT = 0
-  try { best = +localStorage.getItem('dreckflug-best-8') || null } catch { }
+  // Bestzeit je Spiel (spec.slug); Dreckflug übernimmt die alte Bestzeit einmal
+  const BEST_KEY = 'spielwerk-best:' + (spec.slug || spec.title || 'moto')
+  try { best = +localStorage.getItem(BEST_KEY) || (spec.slug === 'dreckflug-mx' ? +localStorage.getItem('dreckflug-best-8') : 0) || null } catch { }
   const H = T.height
   const slope = (x, z, yaw, d0, d1) => Math.atan((H(x + Math.sin(yaw) * d1, z + Math.cos(yaw) * d1) - H(x + Math.sin(yaw) * d0, z + Math.cos(yaw) * d0)) / (d1 - d0))
 
@@ -561,6 +574,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   function step(dt) {
     if (g.paused) return
     clock += dt; lapT += dt; cheer = Math.max(0, cheer - dt); mooT -= dt
+    if (spec.on?.tick) call('tick', dt) // eigene Regeln je Schritt (1/60 s)
     b.sv += (((b.ground ? 0.03 : -0.07) - b.sus) * 180 - b.sv * 14) * dt; // in der Luft federn die Räder aus
  b.sus = clamp(b.sus + b.sv * dt, -0.08, 0.3) // Feder + Dämpfer
     if (comboT > 0 && (comboT -= dt) <= 0) g.combo = 1
@@ -654,7 +668,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       const s = T.pts[i].s, q = s / T.L
       if (cp < 3 && q > (cp + 1) * 0.25 && q < (cp + 2) * 0.25) cp++
       if (cp === 3 && q < 0.1) {
-        const isBest = !best || lapT < best; if (isBest) { best = lapT; try { localStorage.setItem('dreckflug-best-8', String(best)) } catch { } }
+        const isBest = !best || lapT < best; if (isBest) { best = lapT; try { localStorage.setItem(BEST_KEY, String(best)) } catch { } }
         audio.play('wave'); call('lap', { lap, time: fmt(lapT), best: isBest }); g.score += 1000; lap++; lapT = 0; cp = 0; for (const r of rings) r.visible = true
       }
       lastS = s

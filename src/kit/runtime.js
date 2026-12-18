@@ -1,7 +1,7 @@
 // Spiel-Laufzeit: liest ein game.js (Spec + Hooks) und macht daraus ein spielbares Spiel.
 import * as THREE from 'three/webgpu'
 import { createWorld, createCar, DT, rotate, CAR_DIMS, HANDLING } from './physics.js'
-import { buildCar, buildRoofGun, buildBarrel, buildCrate, buildRamp, buildRock, buildTree, buildPickup } from './models.js'
+import { buildCar, buildRoofGun, buildBarrel, buildCrate, buildRamp, buildRock, buildTree, buildPickup, BUILD } from './models.js'
 import { applyStyle } from './styles.js'
 import { createFx } from './fx.js'
 import { loadModel, modelSpec, reportModelError, loadTextureSet, groundSpec, loadSky, collectTriangles } from './assets.js'
@@ -47,8 +47,12 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     get player() { return player },
     enemies: () => [...ents].filter(e => e.type === 'enemy' && e.alive),
     damage: (e, n, src) => damage(e, n, src),
+    // Eigene Objekte in die Welt: g.add(obj, { x, y, z, yaw (Grad), solid }) – solid = feste Kollision je Mesh
+    add: (obj, o) => addObject(obj, o), remove: obj => removeObject(obj),
+    build: BUILD, THREE, get scene() { return root },
   }
   const on = spec.on || {}
+  const free = spec.rules?.mode === 'free' // ohne Gegner-Wellen; g.info = eigene Zeile oben (z. B. 'Drift 1200')
   const call = (name, ...a) => { try { on[name]?.(g, ...a) } catch (e) { console.error('Hook', name, e); hud.toast('Fehler im Hook ' + name) } }
 
   // ---------- Welt ----------
@@ -164,12 +168,11 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
       if (M) { for (let k = 0; k < 10; k++) { const p = surfaceSpot(14, spawnPos.x, spawnPos.z); if (p && placed.every(q => Math.hypot(q.x - p.x, q.z - p.z) > minD)) { placed.push(p); return p } } return null }
       for (let k = 0; k < 40; k++) { const p = { x: (rnd() - 0.5) * (size - 16), z: (rnd() - 0.5) * (size - 16) }; if (Math.hypot(p.x, p.z) > 14 && placed.every(q => Math.hypot(q.x - p.x, q.z - p.z) > minD)) { placed.push(p); return p } } return { x: 0, z: 30 }
     }
-    for (const [id, n] of W.props || []) for (let i = 0; i < n; i++) {
-      const p = freeSpot(id === 'prop/ramp' ? 14 : 4)
-      if (!p) continue // auf dem Modell kein Platz gefunden
+    // Requisiten: [id, anzahl] = zufällig verteilt, { id, pos: [x, z], yaw } = feste Stelle (yaw in Grad)
+    const placeProp = (id, p, yaw, i) => {
       const y = p.y ?? 0
       if (id === 'prop/ramp') {
-        const yaw = rnd() * Math.PI * 2, m = buildRamp(6, 8, 1.8); m.position.set(p.x, y, p.z); m.rotation.y = yaw; root.add(m)
+        const m = buildRamp(6, 8, 1.8); m.position.set(p.x, y, p.z); m.rotation.y = yaw; root.add(m)
         const rb = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(p.x, y, p.z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }))
         const geo = m.children[0].geometry.clone(); const pos = geo.attributes.position.array
         world.createCollider(R.ColliderDesc.convexHull(new Float32Array(pos)), rb)
@@ -179,16 +182,60 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
         world.createCollider(R.ColliderDesc.convexHull(new Float32Array(m.children[0].geometry.attributes.position.array)), rb)
       } else if (id === 'prop/barrel-explosive' || id === 'prop/crate') {
         const isB = id !== 'prop/crate', m = isB ? buildBarrel() : buildCrate()
-        const rb = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x, y + (isB ? 0.56 : 0.61), p.z).setLinearDamping(0.4).setAngularDamping(0.5))
+        const rb = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x, y + (isB ? 0.56 : 0.61), p.z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }).setLinearDamping(0.4).setAngularDamping(0.5))
         const c = world.createCollider(isB ? R.ColliderDesc.cylinder(0.55, 0.45).setMass(60) : R.ColliderDesc.cuboid(0.6, 0.6, 0.6).setMass(80), rb)
         root.add(m)
         const e = { type: isB ? 'barrel' : 'crate', hp: isB ? 14 : 9999, body: rb, mesh: m, alive: true }
         byCollider.set(c.handle, e); ents.add(e)
       }
     }
+    // Feste Stellen zuerst (zufällige halten Abstand davon)
+    for (const [k, entry] of (W.props || []).entries()) {
+      if (Array.isArray(entry) || !Array.isArray(entry?.pos)) continue
+      const [x, z] = entry.pos, s = M ? surface(x, z) : null
+      placed.push({ x, z }); placeProp(entry.id, { x, z, y: s ? s.y : 0 }, (entry.yaw || 0) * Math.PI / 180, k)
+    }
+    for (const entry of W.props || []) {
+      if (!Array.isArray(entry)) continue
+      const [id, n] = entry
+      for (let i = 0; i < n; i++) {
+        const p = freeSpot(id === 'prop/ramp' ? 14 : 4)
+        if (p) placeProp(id, p, id === 'prop/ramp' ? rnd() * Math.PI * 2 : 0, i) // auf dem Modell evtl. kein Platz
+      }
+    }
     return !!M
   }
   const onModel = () => !!(worldModel && spawnPos)
+
+  // ---------- Eigene Objekte (g.add) ----------
+  // Platziert obj (Group/Mesh, z. B. aus g.build.*), gibt Meshes mit userData.role das Stil-Material.
+  // Ohne y: auf den Boden (auf einer Modell-Strecke: Oberfläche darunter). solid: feste Hülle je Mesh.
+  function addObject(obj, o = {}) {
+    if (!obj?.isObject3D) throw new Error('g.add braucht ein 3D-Objekt (z. B. g.build.gate())')
+    if (o.x != null || o.z != null) {
+      const x = o.x ?? 0, z = o.z ?? 0
+      obj.position.set(x, o.y ?? (onModel() ? surface(x, z)?.y ?? 0 : 0), z)
+    }
+    if (o.yaw != null) obj.rotation.y = o.yaw * Math.PI / 180
+    root.add(obj); applyMaterialsTo(obj)
+    if (o.solid) {
+      obj.updateMatrixWorld(true)
+      const rb = world.createRigidBody(R.RigidBodyDesc.fixed()), v = new THREE.Vector3()
+      obj.traverse(m => {
+        const pa = m.isMesh && m.geometry?.attributes.position; if (!pa) return
+        const pts = new Float32Array(pa.count * 3)
+        for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld); pts.set([v.x, v.y, v.z], i * 3) }
+        const d = R.ColliderDesc.convexHull(pts); if (d) world.createCollider(d.setFriction(0.8), rb)
+      })
+      obj.userData.body = rb
+    }
+    return obj
+  }
+  function removeObject(obj) {
+    if (!obj) return
+    if (obj.userData.body) { world.removeRigidBody(obj.userData.body); delete obj.userData.body }
+    obj.parent?.remove(obj)
+  }
 
   // ---------- Spieler ----------
   const P = spec.player || {}
@@ -284,7 +331,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     if (e.type === 'player') {
       explode(p, 6, 0, e); g.over = true; fx.slowmo(2)
       call('gameOver', g.score)
-      setTimeout(() => hud.gameOver(g.score, g.wave), 900)
+      setTimeout(() => hud.gameOver(g.score, free ? 0 : g.wave), 900) // ohne Wellen: kein „bis Welle“
     }
   }
   function removeEnt(e) {
@@ -440,6 +487,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
   function step(dt) {
     if (g.paused) return
     g.time += dt
+    if (on.tick) call('tick', dt) // eigene Regeln je Schritt (1/60 s)
     if (g.comboT > 0) g.comboT -= dt; else g.combo = 1
     // Spieler-Eingabe
     if (player.alive) {
@@ -495,8 +543,8 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
         audio.play('pickup'); root.remove(k.m); pickups.splice(i, 1); call('pickup', k.kind)
       } else if (k.t > 20) { root.remove(k.m); pickups.splice(i, 1) }
     }
-    // Welle geschafft?
-    if (!g.over && g.enemies().length === 0 && g.wave > 0) {
+    // Welle geschafft? (rules.mode: 'free' = ohne Wellen, z. B. Drift-Platz oder Rennstrecke)
+    if (!free && !g.over && g.enemies().length === 0 && g.wave > 0) {
       g.waveDelay = (g.waveDelay ?? 2.2) - dt
       if (g.waveDelay <= 0) { call('waveCleared', g.wave); g.waveDelay = undefined; startWave() }
     }
@@ -523,7 +571,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     for (const k of pickups) { k.m.rotation.y += dt * 2; k.m.position.y = k.y0 + Math.sin(k.t * 3) * 0.2 }
     updateCamera(dt)
     audio.engine(player.car.speed(), inp.throttle || 0)
-    hud.update({ hp: player.hp, maxHp: player.maxHp, score: g.score, wave: g.wave, combo: g.combo, ammo: (P.weapons || []).map(w => ({ id: w, n: player.ammo[w] })), speed: Math.abs(player.car.speed() * 3.6), cam: cams[camIndex % cams.length], enemies: g.enemies().length })
+    hud.update({ hp: player.hp, maxHp: player.maxHp, score: g.score, wave: g.wave, info: g.info ?? (free ? '' : undefined), combo: g.combo, ammo: (P.weapons || []).map(w => ({ id: w, n: player.ammo[w] })), speed: Math.abs(player.car.speed() * 3.6), cam: cams[camIndex % cams.length], enemies: g.enemies().length })
   }
 
   function applyMaterialsTo(obj) { const tmp = new THREE.Scene(); /* Materialien für neue Objekte */ obj.traverse(o => { if (o.isMesh && o.userData.role) { o.material = makeMat(o) ; o.castShadow = quality !== 'low'; o.receiveShadow = quality !== 'low' } }) }
@@ -553,7 +601,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
       applyStyle(ctx, style, quality)
       updateCamera(0, true)
       call('start')
-      startWave()
+      if (!free) startWave()
     },
     setInput(i) { inp = i; if (i.camNext) camIndex++ },
     step, render,

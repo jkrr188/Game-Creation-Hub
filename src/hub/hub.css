@@ -285,14 +285,31 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .who{flex:1;display:grid;line-height:1.2}
 .who b{font-size:16px}
 .state{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.power{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);align-items:end;flex-wrap:wrap}
+.power{display:grid;gap:0;border-bottom:1px solid var(--line)}
+.modes{display:grid;grid-template-columns:1fr 1fr 1.1fr 1.25fr;gap:4px;padding:8px 12px 6px}
+.mode{min-height:36px;padding:4px 1px;border-radius:8px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mode[aria-checked=true]{background:var(--sig);color:var(--sig-ink);border-color:var(--sig-deep);font-weight:700;box-shadow:inset 0 -2px 0 var(--sig-deep)}
+.mode[data-mode=meisterwerk][aria-checked=true]{background:var(--sig-ink);color:var(--sig);border-color:var(--sig-ink);box-shadow:inset 0 -2px 0 var(--sig)}
+.mode:disabled{opacity:.6}
+.power-hint{margin:0;padding:0 12px 6px;font-size:12.5px;color:var(--mute);line-height:1.35}
+.power-hint.heavy{color:var(--ink);background:color-mix(in srgb,var(--sig) 16%,transparent);padding:5px 12px;margin-bottom:4px}
+.adv{padding:0 12px 6px;font-size:12.5px}
+.adv summary{cursor:pointer;color:var(--mute);min-height:24px;display:inline-flex;align-items:center}
+.adv-row{display:flex;gap:6px;align-items:end;flex-wrap:wrap;padding-top:4px}
 .pick{display:grid;gap:1px;font-size:11.5px;color:var(--mute)}
 .pick select{background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:3px 6px;min-height:32px;font-size:13px;color:var(--ink)}
 .ultra{margin-left:auto;min-height:32px;padding:4px 12px;border-radius:8px;border:1px solid var(--line);background:var(--chip);font-size:13px;font-weight:600}
 .ultra::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;border:2px solid var(--mute);vertical-align:-1px}
 .ultra[aria-pressed=true]{background:var(--sig-ink);color:var(--sig);border-color:var(--sig-ink)}
 .ultra[aria-pressed=true]::before{border-color:var(--sig);background:repeating-linear-gradient(-45deg,var(--sig) 0 2px,var(--sig-ink) 2px 4px)}
-.power-hint{margin:0;padding:6px 12px;font-size:12.5px;background:color-mix(in srgb,var(--sig) 16%,transparent);border-bottom:1px solid var(--line)}
+.ampel{display:inline-flex;align-items:center;gap:5px;flex:none;min-height:32px;padding:0 8px;margin-right:2px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;cursor:pointer}
+.ampel[hidden]{display:none}
+.ampel .dot{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 2px color-mix(in srgb,var(--ink) 18%,transparent)}
+.ampel[data-level=gruen] .dot{background:light-dark(#1f9d55,#3fd27f)}
+.ampel[data-level=gelb] .dot{background:var(--sig)}
+.ampel[data-level=rot] .dot{background:var(--red)}
+.ampel-info{margin:0;padding:6px 12px;font-size:12.5px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--sig) 10%,transparent)}
+.job-stats{font-size:12px;color:var(--mute);margin-top:2px;font-variant-numeric:tabular-nums}
 .m.user .badge{display:block;margin-top:3px;font-size:11.5px;opacity:.7}
 .live-bg{display:grid;font-size:13px;border-left:3px solid var(--sig);padding:2px 0 2px 8px;margin-top:2px}
 .live-bg .bg-desc{font-weight:600}.live-bg .bg-last{color:var(--mute);font-family:var(--mono);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -363,6 +380,7 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
   .side{position:absolute;z-index:5;top:52px;bottom:0;left:0;width:min(340px,92vw);transform:translateX(-102%);transition:transform .2s;box-shadow:10px 0 30px rgba(0,0,0,.25)}
   .side.open{transform:none}
   .chat{top:52px}
+  .mode{font-size:12px;min-height:40px}
   .stage{grid-column:1}
   .keys{display:none}
   .score{font-size:26px}

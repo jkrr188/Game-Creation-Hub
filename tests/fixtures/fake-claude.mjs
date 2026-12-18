@@ -22,6 +22,14 @@ process.stdin.on('end', async () => {
   }
   if (input.includes('FEHLER')) { process.stderr.write('Please run /login'); process.exit(1) }
   out({ type: 'system', subtype: 'init', session_id: 'sess-1' })
+  // Limit-Auslastung wie bei Claude Code (Werte 0..1); LIMITROT = fast aufgebraucht
+  const rot = input.includes('LIMITROT')
+  const now = Math.floor(Date.now() / 1000)
+  // Übliche flache Form (ein Fenster pro Meldung, resetsAt in Sekunden): Limit erreicht / wieder frei / Fenster abgelaufen
+  if (input.includes('LIMITSTOP')) out({ type: 'rate_limit_event', session_id: 'sess-1', rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour', resetsAt: now + 3600 } })
+  else if (input.includes('LIMITFREI')) out({ type: 'rate_limit_event', session_id: 'sess-1', rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour', resetsAt: now + 18000 } })
+  else if (input.includes('LIMITALT')) out({ type: 'rate_limit_event', session_id: 'sess-1', rate_limit_info: { status: 'allowed_warning', rateLimitType: 'seven_day', utilization: 0.9, resetsAt: now - 10 } })
+  else out({ type: 'rate_limit_event', session_id: 'sess-1', rate_limit_info: { status: rot ? 'allowed_warning' : 'allowed', unifiedWindows: { five_hour: { utilization: rot ? 0.91 : 0.56 }, seven_day: { utilization: 0.65 } } } })
   out({ type: 'system', subtype: 'status', status: 'requesting', session_id: 'sess-1' })
   out({ type: 'system', subtype: 'task_summary', detail: 'Baut die Testaufgabe', session_id: 'sess-1' })
   if (input.startsWith('ultracode')) {
@@ -40,8 +48,12 @@ process.stdin.on('end', async () => {
   if (input.includes('DATEI')) { mkdirSync('games', { recursive: true }); writeFileSync(file, 'hi'); writeFileSync('games/__größe__.txt', 'ü') }
   out({ type: 'user', session_id: 'sess-1', message: { content: [{ type: 'tool_result', tool_use_id: 'tw1', content: 'ok' }] } })
   se({ type: 'content_block_start', index: 2, content_block: { type: 'text', text: '' } })
-  const text = `Echo: ${input.trim()} | resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')} | ultra=${input.startsWith('ultracode')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}`
+  const text = `Echo: ${input.trim()} | resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')} | fallback=${arg('--fallback-model')} | ultra=${input.startsWith('ultracode')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}`
   for (const part of [text.slice(0, 10), text.slice(10)]) { se({ type: 'content_block_delta', index: 2, delta: { type: 'text_delta', text: part } }); await wait(30) }
   out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'text', text }] } })
-  out({ type: 'result', subtype: 'success', is_error: false, result: 'x', session_id: 'sess-1' })
+  // modelUsage: Ultracode = Haupt-Agent + Hilfs-Agenten (zählen mit), AUSWEICH = Opus ausgelastet, nur Sonnet lief
+  const mu = (i, o, c) => ({ inputTokens: i, outputTokens: o, cacheCreationInputTokens: c, cacheReadInputTokens: 400000 })
+  const modelUsage = input.startsWith('ultracode') ? { 'claude-opus-x': mu(1200, 9800, 30000), 'claude-sonnet-y': mu(5000, 20000, 25000) }
+    : input.includes('AUSWEICH') ? { 'claude-sonnet-y': mu(1200, 9800, 30000) } : { 'claude-opus-x': {} }
+  out({ type: 'result', subtype: 'success', is_error: false, result: 'x', session_id: 'sess-1', duration_ms: 1200, total_cost_usd: 0.4213, usage: { input_tokens: 1200, cache_creation_input_tokens: 30000, cache_read_input_tokens: 500000, output_tokens: 9800 }, modelUsage })
 })
