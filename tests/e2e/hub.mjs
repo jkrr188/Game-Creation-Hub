@@ -152,6 +152,7 @@ await run('Dreckflug MX', { viewport: { width: 1280, height: 720 } }, '#webgl', 
   await page.evaluate(() => { delete window.__hub.spec().bike.model }); await page.click('#restartBtn'); await page.waitForTimeout(300)
   check(!(await page.evaluate(() => window.__hub.game().bikeModel())), 'Ohne model wieder eingebautes Motorrad')
   await page.click('#tab-werte')
+  await page.evaluate(() => window.__hub.game().moto.skipStart()) // Rennen: Startgatter überspringen
   const p0 = await page.evaluate(() => window.__hub.state().player.p)
   await page.evaluate(() => window.__hub.stepFrames(180, { throttle: 1 }))
   const p1 = await page.evaluate(() => window.__hub.state().player.p)
@@ -228,6 +229,7 @@ await run('Motocross Boden + Himmel + Deko', { viewport: { width: 1280, height: 
   await page.evaluate(() => window.__hub.restart())
   const w = await page.evaluate(() => window.__hub.game().world())
   check(/__boden__/.test(w.ground) && /__boden__/.test(w.track) && w.sky && w.ribbon && w.scenery.length === 1, `Moto: Gelände, Fahrbahn, Himmel, Deko (${JSON.stringify(w)})`)
+  await page.evaluate(() => window.__hub.game().moto.skipStart())
   const p0 = await page.evaluate(() => window.__hub.state().player.p)
   await page.evaluate(() => window.__hub.stepFrames(150, { throttle: 1 }))
   const p1 = await page.evaluate(() => window.__hub.state().player.p)
@@ -258,7 +260,7 @@ await run('GPU-Hinweis', { viewport: { width: 1280, height: 720 } }, '#webgl', a
 for (const [spiel, short] of [['schrott-derby', 'derby'], ['dreckflug-mx', 'moto']]) {
   await run(`Kino-Grafik ${short}`, { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 }, '#webgl&q=ultra', async page => {
     await page.evaluate(() => window.__hub.game().setStyle('realistic'))
-    if (short === 'moto') await page.evaluate(() => window.__hub.game().setCamera('chase'))
+    if (short === 'moto') await page.evaluate(() => { window.__hub.game().setCamera('chase'); window.__hub.game().moto.skipStart() })
     await page.waitForTimeout(1500) // Bibliothek + Himmel laden
     await page.evaluate(() => window.__hub.stepFrames(140, { throttle: 1 })); await page.waitForTimeout(600)
     // Ab hier nur noch auf Anfrage malen: Ultra bei doppelter Pixeldichte ist für SwiftShader sehr langsam

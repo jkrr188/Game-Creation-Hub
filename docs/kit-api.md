@@ -13,7 +13,7 @@ export default defineGame({ title, pitch, runtime?, style, quality, camera, …,
 - `defineGame(spec)` gibt nur den Spec zurück. Der Hub lädt ihn über `src/hub/main.js` (`import` + Eintrag in `GAMES`).
 - Vier Laufzeiten:
   - **Auto** (Standard, `runGame` in `runtime.js`): Rapier-Autophysik, Waffen, KI-Gegner, Wellen, Arena oder Modell-Strecke.
-  - **Motorrad** (`runtime: 'moto'`, `runMoto` in `moto.js`): prozedurale Motocross-Strecke, Sprünge, Tricks, Runden.
+  - **Motorrad** (`runtime: 'moto'`, `runMoto` in `moto.js`): prozedurale Motocross-Strecke, Sprünge, Tricks, Rennen gegen KI-Fahrer mit Startgatter, TV-Wiederholung (Teile in `moto/`: `bike.js` Motorrad + Fahrer, `deko.js` Streckenrand/Tribünen/Fahrerlager, `race.js` KI + Aufzeichnung + Regie, `hud.js`).
   - **Zu Fuß / Ego-Shooter** (`runtime: 'foot'`, `runFoot` in `foot/index.js`): Laufen, Waffen mit Aufsätzen, Soldaten-KI, Stadtviertel + begehbare Häuser (Bau-Kit §11).
   - **Hüpfspiel / 3D-Jump'n'Run** (`runtime: 'huepf'`, `runHuepf` in `huepf/index.js`): Spielfigur Pip, Doppel-/Wandsprung, Dash, Stampfer, Level aus Bausteinen (Inseln, Plattformen, Sterne, Checkpoints, Ziel-Portal), Bestzeit + Geist.
 - Vorlage: `games/_vorlage/game.js` (Auto, ohne Wellen). Neues Spiel: `docs/rezepte/neues-spiel.md`.
@@ -67,6 +67,7 @@ bike: { topSpeed: 40, accel: 24, cruise: 0.8, brake: 22, turn: 1.6, grip: 16, gr
 track: { width: 6, cornerSpeed: 22, runout: 30, surface?: 'lib:…' | { texture, tile, styles },
          segments: [ ['S', länge, [hindernisse]], ['L'|'R', grad, radius], … ] },
 world: { ground, sky, light, scenery?: [{ url, size, along, side, rotateY } | { url, size, pos: [x,y,z] }] },
+race: { opponents: 4, laps: 3 },   // 0 Gegner = freie Fahrt ohne Gatter (Regler „Gegner“/„Runden“ mit restart: true)
 ```
 - Alle `bike.*` werden jeden Schritt live gelesen (Regler ohne `restart`). `track.*` wird beim Start geplant → Regler mit `restart: true`.
 - Runde schließt sich selbst, wenn Kurven netto 360° ergeben (R minus L). Geraden-Länge `0` = automatisch so lang wie nötig.
@@ -75,6 +76,8 @@ world: { ground, sky, light, scenery?: [{ url, size, along, side, rotateY } | { 
   - `{ run, type: 'double', up, h, landH?, fill?, gas?, bus?, cows?, ring?, name? }` – Weite/Landehang rechnet der Planer aus. `landH > h` Step-up, `< h` Step-down; `fill: true` = Table; `gas: 1` = für Vollgas; `bus: 2` = Busse in der Lücke; `cows: 3`; `ring: true` = Punkte-Ring; `name` = Schild.
   - `{ run, type: 'table', up, top, down, h }`, `{ run, type: 'whoops'|'rollers', n, len, h }`, `{ run, type: 'turbo', speed }` (Schub auf `speed` m/s).
 - Eingabe: W Gas (dosiert), Leertaste Vollgas, S Bremse, A/D lenken; in der Luft W/S Salto, A/D Whip, Shift Superman (+A/D Nac-Nac), R zurück auf die Strecke.
+- Rennen (`race.opponents` 1–5): Startgatter mit Ampel 3·2·1 (Gas halten = guter Start, Drehzahl-Balken, Holeshot +500), KI mit eigener Linie, Können ±6 %, Fahrfehlern, sanftem Gummiband und Abstand zueinander, Stürze (Motorrad überschlägt sich) + Aufsteigen, Rempler; HUD Platz x/n, Runde, Zeit, Bestrunde (Browser), TV-Rangliste. Ziel → `finish`-Hook → TV-Wiederholung der letzten Runde (Kinobalken, Zeitlupe in der Luft, Leertaste/Tippen = weiter) → Ende-Karte mit Zeiten, „Wiederholung ansehen“ + „Nochmal“. R in der Pause = Wiederholung bis jetzt.
+- Rückgabe zusätzlich `moto`: `skipStart()`, `race()` (Phase `'start'|'race'|'ziel'|'frei'`, Platz, Gegner, Ergebnis), `finishNow()`, `replay` (`start/stop/on/t/range/shot/seek(t)`), `recorded()`, `view({ x,y,z,tx,ty,tz,fov } | null)` feste Kamera, `autopilot(on)`, `spots()` (Gatter, Ziel, Fahrerlager, Kameras, Sprünge).
 
 ### Zu Fuß (`runFoot`, `runtime: 'foot'`) – Ego-Shooter, Stadt, Häuser
 ```js
@@ -137,12 +140,13 @@ Fehler in Hooks werden abgefangen (Meldung im Spiel), das Spiel läuft weiter.
 | `jump(g, { air, flips, spins, name, quality: 0..2, points })` | – | ✔ | – | – |
 | `crash(g, why)` (`'crash'·'wall'·'hands'·'tree'`) · `hard(g)` · `bus(g)` · `cow(g)` | – | ✔ | – | – |
 | `lap(g, { lap, time: '1:23.4', best })` – `best`: `true`/`false` = neue Bestzeit (je Spiel gespeichert) | – | ✔ | – | – |
+| `finish(g, { place, total, time, best })` – Rennen fertig; darf `{ title, text }` fürs Ende-Bild zurückgeben | – | ✔ | – | – |
 | `jump(g, 'boden'|'doppel'|'wand')` · `bounce(g, teil)` · `pound(g, teil)` · `star(g, n)` · `coin(g, n)` · `checkpoint(g, i)` · `fall(g, why)` | – | – | – | ✔ |
 | `goal(g, { time, stars, best, neu })` – darf `{ title, text }` fürs Ende-Bild zurückgeben | – | – | – | ✔ |
 
 `g` (alle): `score`, `combo` (1–8), `over`, `paused`, `rnd()` (Zufall mit Seed), `toast(text, ms)`, `fx`, `enemies()`.
 - Auto zusätzlich: `wave`, `time` (s), `info` (eigene HUD-Zeile statt „Welle …“), `player` (`.hp`, `.maxHp`, `.ammo`, `.body` Rapier, `.car.speed()` m/s, `.car.forward()`, `.car.flip()`), `spawn('pickup/health'|'pickup/ammo', {x,z})`, `damage(ent, n, src)`.
-- Motorrad zusätzlich: `text` (= `spec.text`), `bike` (`x,y,z`, `speed` m/s, `ground`, `crash`, `yaw`).
+- Motorrad zusätzlich: `text` (= `spec.text`), `bike` (`x,y,z`, `speed` m/s, `ground`, `crash`, `yaw`), `race` (`on, phase, place, total, lap, laps, time`).
 - Zu Fuß zusätzlich: `wave`, `time` (s), `info` (eigene HUD-Zeile), `player` (`.hp .pos .yaw .ammo .weapons`), `spawnEnemy({ pos, yaw, patrol, hold })` → Gegner (`pos` `[x, z]` oder `[x, y, z]`, `yaw` in **Grad**; eigene Felder erlaubt, z. B. `e.haus = 1`), `give('health'|'ammo', n)`, `teleport({ x, z, y?, yaw })` (Grad),
   `marker(id, { x, y, z } | null, { text, color, short })` (Ziel-Raute im HUD mit Entfernung; `short` = Zeichen in der Raute, Standard = Zahl am Ende von `text`), `record(name, wert, { lower })` → `{ best, neu }` (Bestwert im Browser), `end({ title, text })` (Sieg-Bild),
   `city` (= `viertel()`-Ergebnis: `spawns`, `strassen`, `haeuser`), `houses` (alle begehbaren `haus()`), `bounds`, `addBox({ x, z, w, h, d, yaw, mat })`, `addCollider(mesh | box)`, `cover([{ x, y?, z, nx, nz }])` (y = Boden der Deckung; Gegner nehmen nur Deckung auf ihrer Etage), `mat('beton_roh')`, `boxGeo(w, h, d)`. `g.add(obj, { …, solid, cull: 60 })` (`cull` = ab m ausgeblendet).
@@ -151,7 +155,7 @@ Fehler in Hooks werden abgefangen (Meldung im Spiel), das Spiel läuft weiter.
   - `g.build.*` = fertige Teile (§7): `gate(breite, höhe)`, `ramp(w, l, h)`, `crate(s)`, `barrel()`, `rock(seed, s)`, `tree(s)`, `car(kind, role)`.
   - `g.THREE` = three.js für eigene Formen (kein Import nötig): `const m = new g.THREE.Mesh(new g.THREE.BoxGeometry(2, 1, 8)); m.userData.role = 'wall'; g.add(m, { x: 10, z: 0 })`. Bibliotheks-Look: `applyMat(m, 'beton_roh', { size: 8 })` (§7) vor `g.add`.
   - Am besten in `start(g)` bauen (läuft nach jedem Neustart neu, die Welt ist dann frisch).
-- `g.fx`: `spawn(pos, { n, color, speed, size, life, up, glow, gravity, soft, grow })` (`soft: true` = weiche Rauch-/Staubwolke, wächst um `grow` und blendet aus; sonst kleine Würfel), `explosion(pos, r)`, `flash(pos, color, intensity, life, dist)`, `shake(a)`, `slowmo(s)`, `hitstop(s)`. `pos` = `{x,y,z}`.
+- `g.fx`: `spawn(pos, { n, color, speed, size, life, up, glow, gravity, soft, grow })` (`soft: true` = weiche Rauch-/Staubwolke, wächst um `grow` und blendet aus; sonst kleine Brocken/Funken, ein Instanz-Mesh je Art), `explosion(pos, r)`, `flash(pos, color, intensity, life, dist)`, `shake(a)`, `slowmo(s)`, `hitstop(s)`. `pos` = `{x,y,z}`.
 
 Beispiel Drift-Punkte (Auto, `rules.mode: 'free'`):
 ```js
@@ -215,7 +219,7 @@ mesh.material = mat('rost', { size: 2, tint: 0xffddcc, metal: 0.6 })  // einmali
 
 ## 9. Laufzeit-Objekt (für Hub/Tests, nicht für Hooks)
 
-`runGame`/`runMoto`/`runFoot`/`runHuepf` geben zurück: `init(restore)`, `step(dt)`, `render(dt)`, `setInput(i)`, `setStyle(s)`, `setQuality(q)`, `setCamera(c)`, `style`, `quality`, `camera`, `cameras`, `state()`, `g`, `player()`, `setGround(v)`, `setSky(v)`, `world()`, `dispose()`. Nur Auto: `retune(key)`. Nur Motorrad: `setTrackSurface(v)`, `bikeModel()`. Nur Zu Fuß: `weapon()` (Werte + Munition), `aimAt(x, y, z)`, `foot` (`addCollider, addBox, groundY, R, world, cover, surfaceOf`). Nur Hüpf: `huepf` (`level, teleport(x, y, z, yaw rad), cam, die(why), win(), hero(), ghost()`). Der Hub ruft `retune(key, value)` nach jedem Regler ohne `restart`.
+`runGame`/`runMoto`/`runFoot`/`runHuepf` geben zurück: `init(restore)`, `step(dt)`, `render(dt)`, `setInput(i)`, `setStyle(s)`, `setQuality(q)`, `setCamera(c)`, `style`, `quality`, `camera`, `cameras`, `state()`, `g`, `player()`, `setGround(v)`, `setSky(v)`, `world()`, `dispose()`. Nur Auto: `retune(key)`. Nur Motorrad: `setTrackSurface(v)`, `bikeModel()`, `moto` (Rennen/Wiederholung, §3). Nur Zu Fuß: `weapon()` (Werte + Munition), `aimAt(x, y, z)`, `foot` (`addCollider, addBox, groundY, R, world, cover, surfaceOf`). Nur Hüpf: `huepf` (`level, teleport(x, y, z, yaw rad), cam, die(why), win(), hero(), ghost()`). Der Hub ruft `retune(key, value)` nach jedem Regler ohne `restart`.
 
 ## 10. Regeln (hart)
 

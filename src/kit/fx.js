@@ -3,14 +3,16 @@ import * as THREE from 'three/webgpu'
 
 export function createFx(scene) {
   const parts = []
-  const geo = new THREE.BoxGeometry(1, 1, 1)
-  const pool = []
-  const matCache = new Map()
-  const mat = (color, glow) => {
-    const k = color + ':' + glow
-    if (!matCache.has(k)) matCache.set(k, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(glow ? 2.5 : 1), transparent: true, depthWrite: false }))
-    return matCache.get(k)
+  // Kleine Partikel (Funken, Splitter, Erdklumpen, Konfetti): zwei Instanz-Meshes statt je ein Mesh pro Teilchen
+  // (ein Draw-Call je Art). glow = hell und unbeleuchtet (Funken), sonst beleuchtete Brocken mit leichter Farbstreuung.
+  const CAP = 900, DUMMY = new THREE.Object3D(), TMP = new THREE.Color()
+  const mkInst = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, CAP); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.name = 'fx-teilchen'; m.setColorAt(0, TMP.set(0xffffff)); return m }
+  const inst = {
+    glow: mkInst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff })),
+    solid: mkInst(new THREE.DodecahedronGeometry(0.62), new THREE.MeshLambertMaterial({ color: 0xffffff })),
   }
+  const live = { glow: [], solid: [] }
+  const attach = m => { if (m.parent !== scene) scene.add(m) }
   // Weiche Partikel (soft: true): runde Rauch-/Staubwolke als Billboard, wächst und blendet in Stufen aus
   // (ein Material je Farbe und Deckkraft-Stufe, geteilt). Ohne soft: kleine Würfel (Funken, Splitter).
   let softTex = null
@@ -30,17 +32,26 @@ export function createFx(scene) {
     }
     return softMats.get(key)
   }
-  function spawn(pos, { n = 10, color = 0xffaa33, speed = 8, size = 0.25, life = 0.6, up = 4, glow = true, gravity = 12, soft = false, grow = 2.5 } = {}) {
+  // vel = gerichteter Grundschwung {x,y,z} (z. B. Dreck nach hinten), speed streut dann zufällig drumherum
+  function spawn(pos, { n = 10, color = 0xffaa33, speed = 8, size = 0.25, life = 0.6, up = 4, glow = true, gravity = 12, soft = false, grow = 2.5, vel = null } = {}) {
     for (let i = 0; i < n; i++) {
-      const m = soft ? (softPool.pop() || new THREE.Sprite(softMat(color, SOFT_STEPS - 1))) : (pool.pop() || new THREE.Mesh(geo))
-      m.material = soft ? softMat(color, SOFT_STEPS - 1) : mat(color, glow)
-      if (soft) m.renderOrder = 2
-      m.position.set(pos.x, pos.y, pos.z)
-      const s = size * (0.6 + Math.random() * 0.8); m.scale.setScalar(s)
-      m.visible = true
-      scene.add(m)
       const a = Math.random() * Math.PI * 2, e = Math.random() * 0.9
-      parts.push({ m, v: new THREE.Vector3(Math.cos(a) * speed * (1 - e), up + Math.random() * up, Math.sin(a) * speed * (1 - e)), life, t: 0, s, gravity, soft, color, grow })
+      const v = new THREE.Vector3(Math.cos(a) * speed * (1 - e), up + Math.random() * up, Math.sin(a) * speed * (1 - e))
+      if (vel) { const k = 0.7 + Math.random() * 0.5; v.x += vel.x * k; v.y += (vel.y || 0) * k; v.z += vel.z * k }
+      const s = size * (0.6 + Math.random() * 0.8)
+      if (!soft) {
+        const kind = glow ? 'glow' : 'solid', L = live[kind]
+        if (L.length >= CAP) L.shift()
+        const c = new THREE.Color(color); if (glow) c.multiplyScalar(2.5); else c.multiplyScalar(0.8 + Math.random() * 0.4)
+        L.push({ p: new THREE.Vector3(pos.x, pos.y, pos.z), v, life, t: 0, s, gravity, c, r: new THREE.Euler(Math.random() * 6, Math.random() * 6, 0), w: 3 + Math.random() * 6 })
+        attach(inst[kind]); continue
+      }
+      if (parts.length > 160) continue // weiche Wolken: genug ist genug
+      const m = softPool.pop() || new THREE.Sprite(softMat(color, SOFT_STEPS - 1))
+      m.material = softMat(color, SOFT_STEPS - 1); m.renderOrder = 2
+      m.position.set(pos.x, pos.y, pos.z); m.scale.setScalar(s); m.visible = true
+      scene.add(m)
+      parts.push({ m, v, life, t: 0, s, gravity, soft, color, grow })
     }
   }
   const tracers = []
@@ -58,6 +69,33 @@ export function createFx(scene) {
     if (!f) { if (flashes.length >= 4) f = flashes[0]; else { const l = new THREE.PointLight(color, 0, dist, 2); scene.add(l); f = { l, t: 0, life }; flashes.push(f) } }
     f.l.color.set(color); f.l.distance = dist; f.l.position.copy(pos); f.peak = intensity; f.t = 0; f.life = life
   }
+  let groundAt = null // optional (x, z) => Bodenhöhe: Brocken springen auf dem Gelände statt bei y = 0
+  function particles(dt) {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.t += dt
+      if (p.t >= p.life) { p.m.visible = false; scene.remove(p.m); softPool.push(p.m); parts.splice(i, 1); continue }
+      p.v.y -= p.gravity * dt; p.m.position.addScaledVector(p.v, dt)
+      // Rauch: bremst ab, wächst, wird durchsichtiger
+      p.v.multiplyScalar(Math.exp(-dt * 3)); const u = p.t / p.life
+      p.m.scale.setScalar(p.s * (1 + u * p.grow)); p.m.material = softMat(p.color, Math.max(0, Math.min(SOFT_STEPS - 1, Math.floor((1 - u) * SOFT_STEPS))))
+    }
+    for (const k in inst) {
+      const L = live[k], m = inst[k]
+      let n = 0
+      for (let i = 0; i < L.length; i++) {
+        const p = L[i]; p.t += dt
+        if (p.t >= p.life) continue
+        p.v.y -= p.gravity * dt; p.p.addScaledVector(p.v, dt)
+        const gy = groundAt ? groundAt(p.p.x, p.p.z) + 0.04 : 0.05
+        if (p.p.y < gy) { p.p.y = gy; p.v.y *= -0.3; p.v.x *= 0.7; p.v.z *= 0.7 }
+        p.r.x += dt * p.w; p.r.y += dt * p.w * 0.7
+        DUMMY.position.copy(p.p); DUMMY.rotation.copy(p.r); DUMMY.scale.setScalar(Math.max(0.001, p.s * (1 - p.t / p.life))); DUMMY.updateMatrix()
+        m.setMatrixAt(n, DUMMY.matrix); m.setColorAt(n, p.c); L[n++] = p
+      }
+      L.length = n; m.count = n
+      if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true }
+    }
+  }
   let shake = 0, slowmo = 0, hitstop = 0
   return {
     spawn, tracer, flash,
@@ -73,27 +111,17 @@ export function createFx(scene) {
     hitstop(t) { hitstop = Math.max(hitstop, t) },
     timeScale() { return hitstop > 0 ? 0.05 : slowmo > 0 ? 0.35 : 1 },
     shakeOffset() { return shake * shake },
-    update(dt) {
+    // update(dt) = alles; update(dt, true) ohne Teilchen (die laufen dann über particles(dt) im festen Schritt)
+    update(dt, noParts = false) {
       hitstop = Math.max(0, hitstop - dt); slowmo = Math.max(0, slowmo - dt); shake = Math.max(0, shake - dt * 2.2)
-      for (let i = parts.length - 1; i >= 0; i--) {
-        const p = parts[i]; p.t += dt
-        if (p.t >= p.life) { p.m.visible = false; scene.remove(p.m); (p.soft ? softPool : pool).push(p.m); parts.splice(i, 1); continue }
-        p.v.y -= p.gravity * dt; p.m.position.addScaledVector(p.v, dt)
-        if (p.soft) { // Rauch: bremst ab, wächst, wird durchsichtiger
-          p.v.multiplyScalar(Math.exp(-dt * 3)); const u = p.t / p.life
-          p.m.scale.setScalar(p.s * (1 + u * p.grow)); p.m.material = softMat(p.color, Math.max(0, Math.min(SOFT_STEPS - 1, Math.floor((1 - u) * SOFT_STEPS))))
-          continue
-        }
-        if (p.m.position.y < 0.05) { p.m.position.y = 0.05; p.v.y *= -0.3; p.v.x *= 0.7; p.v.z *= 0.7 }
-        p.m.scale.setScalar(p.s * (1 - p.t / p.life))
-        p.m.rotation.x += dt * 6; p.m.rotation.y += dt * 4
-      }
+      if (!noParts) particles(dt)
       for (let i = tracers.length - 1; i >= 0; i--) {
         const t = tracers[i]; t.t += dt
         if (t.t > 0.06) { scene.remove(t.m); tracers.splice(i, 1) }
       }
       for (const f of flashes) { f.t += dt; f.l.intensity = f.t < f.life ? f.peak * (1 - f.t / f.life) : 0 }
     },
-    clear() { for (const p of parts) scene.remove(p.m); parts.length = 0; for (const t of tracers) scene.remove(t.m); tracers.length = 0 },
+    particles, setGround(fn) { groundAt = fn },
+    clear() { for (const p of parts) scene.remove(p.m); parts.length = 0; for (const t of tracers) scene.remove(t.m); tracers.length = 0; for (const k in inst) { live[k].length = 0; inst[k].count = 0; scene.remove(inst[k]) } },
   }
 }
