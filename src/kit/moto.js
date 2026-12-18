@@ -1,6 +1,7 @@
 // Motocross-Laufzeit: Strecke aus Segmenten -> Höhenkarte, Arcade-Motorrad, Tricks, Ego-Kamera.
 // Rennen gegen KI-Fahrer mit Startgatter + TV-Wiederholung (moto/race.js), Streckenrand (moto/deko.js), Fahrer (moto/bike.js), HUD (moto/hud.js).
 import * as THREE from 'three/webgpu'
+import { PREFS } from './prefs.js'
 import { applyStyle, texFor, makeMaterial } from './styles.js'
 import { BUILD } from './models.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -883,7 +884,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       // In der Luft folgt die Höhe nur träge: der Sprung hebt das Motorrad sichtbar im Bild an.
       const hd = spd > 2 ? Math.atan2(b.vx, b.vz) : b.yaw
       camY += (b.y - camY) * (snap ? 1 : b.ground ? k(10) : k(1.3)); camY = clamp(camY, b.y - 5, b.y + 2)
-      cp3.set(b.x - Math.sin(hd) * 4.2, camY + 1.9, b.z - Math.cos(hd) * 4.2); cp3.y = Math.max(cp3.y, H(cp3.x, cp3.z) + 0.9)
+      const cd = PREFS.camDist || 1; cp3.set(b.x - Math.sin(hd) * 4.2 * cd, camY + 1.9 * cd, b.z - Math.cos(hd) * 4.2 * cd); cp3.y = Math.max(cp3.y, H(cp3.x, cp3.z) + 0.9)
       camera.position.lerp(cp3, k(10))
       const lag = camera.position.distanceTo(cp3); if (lag > 1.1) camera.position.lerp(cp3, 1 - 1.1 / lag)
       look.set(b.x + Math.sin(hd) * 1.5, camY + 1.05 + (b.y - camY) * 0.6, b.z + Math.cos(hd) * 1.5); camera.lookAt(look); camQ.copy(camera.quaternion)

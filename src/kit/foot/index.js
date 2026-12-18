@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { createWorld } from '../physics.js'
 import { applyStyle } from '../styles.js'
+import { PREFS, shadowsOn } from '../prefs.js'
 import { createFx } from '../fx.js'
 import { BUILD } from '../models.js'
 import { loadModel, modelSpec, reportModelError, loadTextureSet, groundSpec, loadSky, collectTriangles } from '../assets.js'
@@ -128,7 +129,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     surfOf.set(c.handle, surface || surfaceOf(key))
     let m = null
     if (mesh) {
-      if (built) { m = fmesh(boxGeo(w, h, d), key, style); m.position.set(x, y, z); m.quaternion.copy(q); m.castShadow = m.receiveShadow = quality !== 'low'; m.userData.ownGeo = true; root.add(m) }
+      if (built) { m = fmesh(boxGeo(w, h, d), key, style); m.position.set(x, y, z); m.quaternion.copy(q); m.castShadow = m.receiveShadow = shadowsOn(quality); m.userData.ownGeo = true; root.add(m) }
       else { const e = new THREE.Euler().setFromQuaternion(q); statics.box(w, h, d, key, [x, y, z], [e.x, e.y, e.z]) }
     }
     if (cover && h >= 0.9 && !pitch) for (const [lx, lz] of [[w / 2 + 0.55, 0], [-w / 2 - 0.55, 0], [0, d / 2 + 0.55], [0, -d / 2 - 0.55]]) {
@@ -179,7 +180,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     if (o.x != null || o.z != null) { const x = o.x ?? 0, z = o.z ?? 0; obj.position.set(x, o.y ?? groundY(x, z), z) }
     if (o.yaw != null) obj.rotation.y = o.yaw * Math.PI / 180
     root.add(obj)
-    obj.traverse(m => { if (m.isMesh) { if (m.userData.role) m.material = makeMat(m); m.castShadow = m.receiveShadow = quality !== 'low' } })
+    obj.traverse(m => { if (m.isMesh) { if (m.userData.role) m.material = makeMat(m); m.castShadow = m.receiveShadow = shadowsOn(quality) } })
     if (m0(obj)) restyle(obj, style)
     settleTree(obj)
     if (o.solid) addCollider(obj, { cover: o.cover !== false })
@@ -240,7 +241,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       else placeBlock({ pos: [x, z], size: [6, 2.6, 2.4], yaw, mat: 'lib:wellblech' })
     }
     // Statische Blöcke je Material zu einem Mesh
-    for (const list of Object.values(statics.merged())) for (const [geo, key] of list) { const m = fmesh(geo, key, style); m.castShadow = m.receiveShadow = quality !== 'low'; m.userData.static = true; root.add(m) }
+    for (const list of Object.values(statics.merged())) for (const [geo, key] of list) { const m = fmesh(geo, key, style); m.castShadow = m.receiveShadow = shadowsOn(quality); m.userData.static = true; root.add(m) }
     built = true
   }
   function placeBlock(b) {
@@ -391,7 +392,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     const col = world.createCollider(R.ColliderDesc.capsule(0.45, 0.3).setCollisionGroups(grp(G_ENEMY)), body)
     const head = world.createCollider(R.ColliderDesc.ball(0.15).setTranslation(0, 0.81, 0).setSensor(true).setCollisionGroups(grp(G_HEAD)), body)
     const mesh = buildSoldier(style, sq || squad); root.add(mesh)
-    mesh.traverse(o => { if (o.isMesh) { o.castShadow = quality !== 'low'; o.receiveShadow = quality !== 'low' } })
+    mesh.traverse(o => { if (o.isMesh) { o.castShadow = shadowsOn(quality); o.receiveShadow = shadowsOn(quality) } })
     const yy = yaw != null ? yaw * Math.PI / 180 : Math.atan2(pl.pos.x - x, pl.pos.z - z)
     const e = {
       type: 'enemy', alive: true, hp: hp ?? e0.hp + g.wave * 6, maxHp: hp ?? e0.hp + g.wave * 6, body, col, head, mesh, pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), vy: 0,
@@ -651,7 +652,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     let x = p.x + (rnd() - 0.5) * 0.8, z = p.z + (rnd() - 0.5) * 0.8, y = groundY(x, z, p.y + 1.2)
     if (Math.abs(y - p.y) > 0.4) { x = p.x; z = p.z; y = groundY(x, z, p.y + 1.2) }
     m.position.set(x, y + 0.02, z); m.rotation.y = rnd() * 6
-    m.traverse(o => { o.castShadow = quality !== 'low' }); root.add(m); crates.push({ m, t: 0 })
+    m.traverse(o => { o.castShadow = shadowsOn(quality) }); root.add(m); crates.push({ m, t: 0 })
   }
 
   // ---------- Waffen ----------
@@ -1117,9 +1118,9 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     const p = P()
     // Blick (Maus/Touch) pro Bild – flüssiger als pro Physikschritt
     if (pl.alive && !g.paused) {
-      const T = fhud.touch, sens = 0.0022 * (p.sens || 1) * (fovNow / p.fov)
+      const T = fhud.touch, sens = 0.0022 * (p.sens || 1) * (PREFS.sens || 1) * (fovNow / p.fov)
       const lx = look.x + T.look.x * 1.9, ly = look.y + T.look.y * 1.9
-      pl.yaw -= lx * sens; pl.pitch = clamp(pl.pitch - ly * sens, -1.5, 1.5)
+      pl.yaw -= lx * sens; pl.pitch = clamp(pl.pitch - ly * sens * (PREFS.invertY ? -1 : 1), -1.5, 1.5)
     }
     look.x = look.y = 0; fhud.touch.look.x = fhud.touch.look.y = 0
     if (g.paused && locked) document.exitPointerLock?.()
@@ -1201,7 +1202,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     applyStyle(ctx, style, quality); envBase = scene.environmentIntensity ?? 1
     settleTree(scene)
     restyle(root, style); restyle(vm.root, style); for (const gun of vm.guns.values()) restyle(gun, style)
-    const sh = quality !== 'low'
+    const sh = shadowsOn(quality)
     root.traverse(o => { if (o.isMesh && o.userData.footMat && !o.isInstancedMesh) { o.castShadow = sh && o.userData.castShadow !== false; o.receiveShadow = sh } })
   }
 

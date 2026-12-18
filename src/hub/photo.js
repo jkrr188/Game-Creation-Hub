@@ -22,7 +22,7 @@ export function createPhoto({ stage, canvas, camera, post, renderer, resize, dra
     post.u.blurRange.value = Math.max(1.5, val.focus * 0.5)
     camera.fov = val.fov; camera.updateProjectionMatrix()
   }
-  for (const r of ROWS) { ctl[r.key] = control(r, val[r.key], v => { val[r.key] = v; apply() }); $('phRows').append(ctl[r.key].el) }
+  for (const r of ROWS) { ctl[r.key] = control(r, val[r.key], v => { val[r.key] = v; ctl[r.key].set(v); apply() }); $('phRows').append(ctl[r.key].el) }
   const g = segmented(Object.entries(GRADES).map(([k, v]) => [k, v.name]), 'kino', k => { P.grade = k }, 'Look')
   $('phGrades').replaceWith(g.el); g.el.id = 'phGrades'
 

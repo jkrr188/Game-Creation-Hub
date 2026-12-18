@@ -1,6 +1,7 @@
 // Klang aus Code (WebAudio), keine Dateien. Nur nach Klick/Tipp freischalten.
 export function createAudio() {
-  let ctx = null, master = null, engine = null, engineGain = null, noiseBuf = null, muted = false, volume = 1
+  let ctx = null, master = null, sfxBus = null, engineBus = null, engine = null, engineGain = null, noiseBuf = null, muted = false, volume = 1
+  const mix = { sfx: 1, engine: 1 } // Anteile je Kanal (Werkstatt → Ton)
   const ok = () => ctx && ctx.state === 'running' && !muted
   function noise() {
     if (noiseBuf) return noiseBuf
@@ -14,13 +15,13 @@ export function createAudio() {
     const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q
     if (sweep) f.frequency.exponentialRampToValueAtTime(Math.max(40, freq * sweep), ctx.currentTime + dur)
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur)
-    s.connect(f).connect(g).connect(master); s.start(); s.stop(ctx.currentTime + dur + 0.02)
+    s.connect(f).connect(g).connect(sfxBus); s.start(); s.stop(ctx.currentTime + dur + 0.02)
   }
   function tone({ f0 = 440, f1 = 220, dur = 0.15, vol = 0.15, type = 'square' }) {
     if (!ok()) return
     const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, ctx.currentTime); o.frequency.exponentialRampToValueAtTime(f1, ctx.currentTime + dur)
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur)
-    o.connect(g).connect(master); o.start(); o.stop(ctx.currentTime + dur + 0.02)
+    o.connect(g).connect(sfxBus); o.start(); o.stop(ctx.currentTime + dur + 0.02)
   }
   const sounds = {
     mg: () => { burst({ dur: 0.07, freq: 2200, q: 0.7, vol: 0.18 }); tone({ f0: 180, f1: 60, dur: 0.06, vol: 0.12, type: 'sawtooth' }) },
@@ -48,10 +49,12 @@ export function createAudio() {
         if (!ctx) {
           ctx = new (window.AudioContext || window.webkitAudioContext)()
           master = ctx.createGain(); master.gain.value = 0.7 * volume; master.connect(ctx.destination)
+          sfxBus = ctx.createGain(); sfxBus.gain.value = mix.sfx; sfxBus.connect(master)
+          engineBus = ctx.createGain(); engineBus.gain.value = mix.engine; engineBus.connect(master)
           engine = ctx.createOscillator(); engine.type = 'sawtooth'; engine.frequency.value = 45
           const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500
           engineGain = ctx.createGain(); engineGain.gain.value = 0
-          engine.connect(lp).connect(engineGain).connect(master); engine.start()
+          engine.connect(lp).connect(engineGain).connect(engineBus); engine.start()
         }
         if (ctx.state !== 'running') await ctx.resume()
         return ctx.state === 'running'
@@ -73,6 +76,14 @@ export function createAudio() {
     },
     // Lautstärke 0…1 (geht auch vor dem Freischalten)
     setVolume(v) { volume = Math.max(0, Math.min(1, +v || 0)); if (master) master.gain.value = 0.7 * volume },
+    // Kanäle 0…1: sfx = Effekte (Schüsse, Explosionen, Jubel), engine = Motor
+    setMix(o = {}) {
+      for (const k of ['sfx', 'engine']) if (o[k] != null) mix[k] = Math.max(0, Math.min(1, +o[k] || 0))
+      if (sfxBus) sfxBus.gain.value = mix.sfx
+      if (engineBus) engineBus.gain.value = mix.engine
+    },
+    get mix() { return { ...mix } },
+    get volume() { return volume },
     setMuted(m) { muted = m; if (engineGain && ctx) engineGain.gain.value = 0 },
     get running() { return ok() },
   }

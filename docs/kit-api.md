@@ -176,6 +176,7 @@ tick(g, dt) {
 - Live wirksam: alles, was die Laufzeit pro Schritt liest (`bike.*`, `weaponStats.*`, `rules.ramDamage`, `boss.every`; Zu Fuß `weapons.*`, `loadout.*`, `player.*`, `enemies.*`; Hüpf `player.*`, `cam.*`, `world.*`) und `player.car.*` (per `api.retune`). Sonst `restart: true` (z. B. `player.handling`, `ammo`, `track.*`, `world.*`).
 - Eigene Werte (z. B. `drift.points`): im Spec ablegen, `const spec = defineGame({...}); export default spec`, in Hooks `spec.drift.points` lesen → Regler wirkt live.
 - Joni-Werte liegen im Browser (`spielwerk-tune:<slug>`). „Übernimm diese Werte fest …“ → Zahlen als neue Standardwerte in `game.js`.
+- Werkstatt (Hub): Gruppen in der Reihenfolge des ersten Auftretens in `tune` – wichtigste Gruppe zuerst. `hint` erscheint als Tooltip, kurz halten (≤ 50 Zeichen). Joni kann Werte als Voreinstellung speichern (`spielwerk-presets:<slug>`), mit A/B gegen Standard vergleichen und alles durchsuchen; `label`/`hint` sind Suchwörter. `label` kurz (≤ 16 Zeichen), `unit` kurz (`'/min'` statt `'Schuss/min'`). `choice`: bis 3 Einträge mit ≤ 6 Zeichen = Segment-Schalter, sonst Ausklappliste.
 
 ## 6. Welt: Boden, Fahrbahn, Himmel, Licht, Modelle
 
@@ -215,7 +216,8 @@ mesh.material = mat('rost', { size: 2, tint: 0xffddcc, metal: 0.6 })  // einmali
 - Stile (`styles.js`): Toon (knallig, Stufen-Schatten), Low-Poly (flach, Pastell), Realistisch (PBR, HDRI, Sonne). Joni wechselt live; ein Spiel nennt nur Rollen, nie feste Materialien.
 - Stufen (`tiers.js`): Niedrig (keine Schatten/Nachbearbeitung) · Mittel · Hoch (GTAO, Kino-Farben, Vignette) · Ultra (4K-Schatten, Überabtastung, SMAA, Bewegungsunschärfe). Automatisch nach GPU, Test erzwingt mit `#q=ultra`.
 - Nachbearbeitung (`post.js`) läuft automatisch – ein Spiel muss nichts tun. Schön in Realistisch + Ultra = passender HDRI + Sonne + Bibliotheks-Böden.
-- Fotomodus: Taste F / Ansicht → „Fotomodus starten“ (Esc raus).
+- Fotomodus: Taste F / Ansicht → Darstellung → Fotomodus „Starten“ (Esc raus).
+- Spieler-Einstellungen (`prefs.js`, Hub → Ansicht, für alle Spiele): `PREFS.shadows` ('auto'|'off'|1024|2048|4096; feste Schärfe gilt auch auf Niedrig – Meshes per `shadowsOn(quality)`), `view` (Sichtweite, Nebel-Faktor), `ao`/`bloom`/`motion`/`grain` ('auto'|'on'|'off'), `aa` ('auto'|'off'|'fxaa'|'smaa'), `camDist` (Verfolger-Kamera Auto/Motorrad), `sens` + `invertY` (Maus-Blick Zu Fuß/Hüpf). `styles.js`/`post.js` lesen sie selbst; eine neue Laufzeit mit Verfolger-Kamera oder Maus-Blick multipliziert mit `PREFS.camDist` bzw. `PREFS.sens`. Ton: `audio.setVolume(gesamt)`, `audio.setMix({ sfx, engine })` (0…1). Tasten (Hub → Tasten) übersetzt der Hub vor dem Spiel – Spiele lesen weiter feste `e.code`; neue Tasten in `src/hub/keys.js` (`CONTROLS`) eintragen.
 
 ## 9. Laufzeit-Objekt (für Hub/Tests, nicht für Hooks)
 

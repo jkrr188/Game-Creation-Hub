@@ -4,16 +4,15 @@
 export function createSfx(hubAudio) {
   let ctx = null, master = null, comp = null, noiseBuf = null, volume = 1
   let verb = null, verbIn = null, echo = null, echoFb = null, echoOut = null, room = 'aussen'
-  try { const v = JSON.parse(localStorage.getItem('spielwerk-ansicht'))?.vol; if (v >= 0) volume = v / 100 } catch { }
-  // Hub-Lautstärke mitlesen (Regler „Lautstärke“)
-  const orig = hubAudio?.setVolume
-  if (orig && !hubAudio.__foot) { hubAudio.__foot = true; hubAudio.setVolume = v => { orig.call(hubAudio, v); volume = Math.max(0, Math.min(1, +v || 0)); if (master) master.gain.value = 0.8 * volume } }
+  // Lautstärke = Hub „Gesamt“ × „Effekte“ (Werkstatt → Ton), live bei jedem Klang mitgelesen
+  const level = () => hubAudio && hubAudio.volume != null ? hubAudio.volume * (hubAudio.mix?.sfx ?? 1) : volume
+  const sync = () => { const v = 0.8 * level(); if (master && Math.abs(master.gain.value - v) > 1e-4) master.gain.value = v }
   const unlock = () => {
     try {
       if (!ctx) {
         ctx = new (window.AudioContext || window.webkitAudioContext)()
         comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4
-        master = ctx.createGain(); master.gain.value = 0.8 * volume; master.connect(comp).connect(ctx.destination)
+        master = ctx.createGain(); master.gain.value = 0.8 * level(); master.connect(comp).connect(ctx.destination)
         // Raumklang: Hall (Faltung mit gerechneter Impulsantwort) + Echo von den Häuserwänden (nur draußen)
         verbIn = ctx.createGain(); verb = ctx.createConvolver(); verb.buffer = impulse(1.7, 2.6)
         const wet = ctx.createGain(); wet.gain.value = 0.55; verbIn.connect(verb).connect(wet).connect(master)
@@ -46,7 +45,7 @@ export function createSfx(hubAudio) {
   }
   const evs = ['pointerdown', 'keydown', 'touchstart']
   for (const e of evs) addEventListener(e, unlock, { capture: true, passive: true })
-  const ok = () => ctx && ctx.state === 'running' && (hubAudio ? hubAudio.running : true)
+  const ok = () => { sync(); return ctx && ctx.state === 'running' && (hubAudio ? hubAudio.running : true) }
   function noise() {
     if (noiseBuf) return noiseBuf
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1.5, ctx.sampleRate)
@@ -137,6 +136,6 @@ export function createSfx(hubAudio) {
     // Eigene Klänge aus den Bausteinen (Hüpfspiel u. a.): custom(({ out, burst, tone }) => …), nur wenn der Ton läuft
     custom(fn) { if (ok()) try { fn({ out, burst, tone, click }) } catch { } },
     shell(delay = 0.35) { if (ok()) { const d = out(0.15); for (let i = 0; i < 2; i++) tone(d, { f0: 5200 + Math.random() * 800, f1: 4800, dur: 0.04, vol: 0.2, type: 'sine', delay: delay + i * 0.09 }) } },
-    dispose() { for (const e of evs) removeEventListener(e, unlock, { capture: true }); try { ctx?.close() } catch { } if (orig) { hubAudio.setVolume = orig; delete hubAudio.__foot } },
+    dispose() { for (const e of evs) removeEventListener(e, unlock, { capture: true }); try { ctx?.close() } catch { } },
   }
 }

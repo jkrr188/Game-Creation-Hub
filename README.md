@@ -34,6 +34,8 @@ Under the hood it is a **three.js game engine kit** (WebGPU with automatic WebGL
 
 ---
 
+<img src="docs/images/hub-dark.jpg" alt="The Spielwerk hub in dark mode: inspector with weapon, attachment and player groups next to the Häuserkampf start screen" width="100%">
+
 ## Why it is easy
 
 | You do | Spielwerk does |
@@ -118,17 +120,17 @@ A built-in library of **53 CC0 PBR materials** (grass, dirt, mud, asphalt, concr
 
 `style: 'toon' | 'lowpoly' | 'realistic'` switches materials, light, shadows and colours. The game logic stays untouched. The image shows the same frame in all three styles.
 
-### Live tuning sliders
+### A real inspector, not a settings page
 
-<img align="right" src="docs/images/tune.jpg" alt="Schrott-Derby tuning sidebar with engine, grip, steering, brake and weapon sliders" width="240">
+<img align="right" src="docs/images/tune.jpg" alt="Werkstatt sidebar for Dreckflug MX: compact rows with value bars, two changed values marked, search, presets and A/B" width="240">
 
-Every game declares 6–12 **tune** sliders in 2–4 groups. The hub shows them in the *Werte* tab, and they apply **while you play**: engine power, grip, steering, gravity, MG fire rate, rocket splash radius, and so on.
+Every game declares its own **tune** values in groups (engine, chassis, weapons, jump …), and the sidebar shows them as a compact inspector that applies **while you play**:
 
-- Your slider values are saved in the browser per game.
-- **"An Claude geben"** (*hand to Claude*) sends your numbers to Claude, which writes them into `game.js` as the new defaults.
-- Choices and toggles work too, for example the handling preset *Arcade / Drift / Heavy*.
-
-Claude is told to give every **new** game its own set of sliders, so tuning is there from the first minute.
+- **Drag** a number to change it (Shift = fine), click to type, double-click to reset. Changed values are marked.
+- **Search** across all settings (`/`), **presets** per game ("Drift-Monster", "Mein Setup"), and **A/B** to flip between your values and the defaults live.
+- **Ansicht:** art style, camera, quality tier and every effect on its own (shadows, view distance, AO, bloom, motion blur, anti-aliasing, render scale), FPS graph, field of view, mouse speed, volumes.
+- **Tasten:** the key map of each game, rebindable.
+- **"An Claude geben"** (*hand to Claude*) writes your numbers into `game.js` as the new defaults.
 
 <br clear="right">
 

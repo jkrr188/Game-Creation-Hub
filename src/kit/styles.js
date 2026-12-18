@@ -1,5 +1,6 @@
 // Art-Styles: ein Stil = Licht + Material-Regel + Himmel + Nebel. Wechsel per Zeile, Spiel bleibt gleich.
 import * as THREE from 'three/webgpu'
+import { PREFS, shadowsOn } from './prefs.js'
 
 // Rollen-Farben pro Stil. Spiele nennen nur Rollen, nie Materialien.
 const PALETTES = {
@@ -148,13 +149,14 @@ export function applyStyle(ctx, style, quality = 'high') {
   // Alte Lichter samt Schattenkarte (Ultra: 4096²) sofort freigeben, nicht erst beim GC
   for (const l of lights) { scene.remove(l); l.dispose?.() } // DirectionalLight.dispose() gibt auch shadow.map frei
   lights.length = 0
-  const shadows = quality !== 'low'
+  // Werkstatt (Ansicht → Grafik-Details): 'auto' = wie die Stufe (Niedrig: aus), 'off' = aus, Zahl = eigene Schärfe auf jeder Stufe
+  const shadows = shadowsOn(quality)
   renderer.shadowMap.enabled = shadows
   renderer.shadowMap.type = style === 'toon' ? THREE.BasicShadowMap : THREE.PCFShadowMap
   const sun = new THREE.DirectionalLight(0xffffff, 1)
   sun.position.set(30, 50, 20)
   sun.castShadow = shadows
-  const size = { ultra: 4096, high: 2048 }[quality] || 1024
+  const size = typeof PREFS.shadows === 'number' ? PREFS.shadows : { ultra: 4096, high: 2048 }[quality] || 1024
   sun.shadow.mapSize.set(size, size)
   sun.shadow.radius = quality === 'ultra' ? 3 : 2
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 })
@@ -200,6 +202,9 @@ export function applyStyle(ctx, style, quality = 'high') {
   sun.position.copy(ctx.sunOff)
   if (style === 'realistic') { if (L.color) sun.color.set(L.color); if (L.intensity) sun.intensity = L.intensity; if (L.sky) hemi.color.set(L.sky); if (L.exposure) renderer.toneMappingExposure = L.exposure
     if (L.fog != null && scene.fog) { if (scene.fog.isFogExp2) scene.fog.density *= L.fog; else { scene.fog.near /= Math.max(0.05, L.fog); scene.fog.far /= Math.max(0.05, L.fog) } } } // fog: Faktor Nebeldichte (0.5 = halb so dicht)
+  // Sichtweite (Ansicht): Nebel weiter weg (Faktor > 1) oder näher
+  const vw = Math.max(0.25, +PREFS.view || 1)
+  if (vw !== 1 && scene.fog) { if (scene.fog.isFogExp2) scene.fog.density /= vw; else { scene.fog.near *= vw; scene.fog.far *= vw } }
   lights.push(sun, sun.target, hemi)
   for (const l of lights) scene.add(l)
   ctx.sun = sun
