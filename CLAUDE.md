@@ -13,12 +13,12 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 **Lies zuerst `docs/kit-api.md` und das passende Rezept in `docs/rezepte/`; `src/kit` nur bei Bedarf.**
 - `games/<slug>/game.js`: Spec (Teile per ID) + Hooks (`on:`). Neues Spiel: `docs/rezepte/neues-spiel.md` (Vorlage `games/_vorlage/`, Eintrag in `src/hub/main.js`).
 - Hooks sehen die Szene nur über `g`: eigene Teile mit `g.add(g.build.gate(…), { x, z, yaw, solid })` oder `g.THREE`-Meshes (kit-api §4); feste Requisiten `world.props: [{ id, pos: [x, z], yaw }]`.
-- `src/kit/`: fertige Systeme (runtime = Auto, moto = Motorrad, physics, styles, materials, assets, models, fx, audio, input, post, tiers). Wenn ein Spiel etwas Neues braucht: Kit erweitern und `docs/kit-api.md` mitpflegen.
+- `src/kit/`: fertige Systeme (runtime = Auto, moto = Motorrad, foot = Ego-Shooter, bau = Häuser/Möbel/Stadtviertel, physics, styles, materials, assets, models, fx, audio, input, post, tiers). Wenn ein Spiel etwas Neues braucht: Kit erweitern und `docs/kit-api.md` mitpflegen.
 - `src/hub/`: Oberfläche (Werkstatt-Leiste + Vorschau).
 - `npm run check` prüft u. a., dass Doku, Rezepte, Bibliotheks-Liste und Spiele zusammenpassen (`tests/docs.mjs`, `--fix` schreibt die Material-Liste neu).
 
 ## Regler (tune)
-- Jedes Spiel: `tune: [...]` mit 6–12 Reglern in 2–4 Gruppen (Format in `docs/kit-api.md` §5). Wert live lesen oder per `api.retune` nachziehen, sonst `restart: true`.
+- Jedes Spiel: `tune: [...]` mit 6–12 Reglern in 2–4 Gruppen (Format in `docs/kit-api.md` §5); Ausnahme Ego-Shooter: bis ~19 in 5 Gruppen (`footSetup` gibt 12, dazu eigene Gruppe „Welt“). Wert live lesen oder per `api.retune` nachziehen, sonst `restart: true`.
 - Joni-Werte liegen im Browser (`spielwerk-tune:<slug>`) und verfallen, sobald sich der Standard in `game.js` ändert. „Übernimm diese Werte fest …“ → Zahlen als neue Standardwerte eintragen.
 
 ## Assets (Modelle, Böden, Himmel)

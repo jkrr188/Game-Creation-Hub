@@ -11,20 +11,22 @@ import { defineGame } from '../../src/kit/runtime.js'
 export default defineGame({ title, pitch, runtime?, style, quality, camera, …, tune: [...], on: { … } })
 ```
 - `defineGame(spec)` gibt nur den Spec zurück. Der Hub lädt ihn über `src/hub/main.js` (`import` + Eintrag in `GAMES`).
-- Zwei Laufzeiten:
+- Drei Laufzeiten:
   - **Auto** (Standard, `runGame` in `runtime.js`): Rapier-Autophysik, Waffen, KI-Gegner, Wellen, Arena oder Modell-Strecke.
   - **Motorrad** (`runtime: 'moto'`, `runMoto` in `moto.js`): prozedurale Motocross-Strecke, Sprünge, Tricks, Runden.
+  - **Zu Fuß / Ego-Shooter** (`runtime: 'foot'`, `runFoot` in `foot/index.js`): Laufen, Waffen mit Aufsätzen, Soldaten-KI, Stadtviertel + begehbare Häuser (Bau-Kit §11).
 - Vorlage: `games/_vorlage/game.js` (Auto, ohne Wellen). Neues Spiel: `docs/rezepte/neues-spiel.md`.
-- Rezepte (`docs/rezepte/`): `motocross.md` · `arena-derby.md` · `drift-platz.md` · `rennstrecke.md` · `neues-spiel.md`.
+- Rezepte (`docs/rezepte/`): `motocross.md` · `arena-derby.md` · `drift-platz.md` · `rennstrecke.md` · `ego-shooter.md` · `neues-spiel.md`.
+- Beispiel Ego-Shooter: `games/haeuserkampf/game.js` (Stadt am Abend, 3 Häuser säubern, Nachschub, Bestzeit).
 
-## 2. Gemeinsame Spec-Felder (beide Laufzeiten)
+## 2. Gemeinsame Spec-Felder (alle Laufzeiten)
 
 | Feld | Bedeutung |
 |---|---|
 | `title`, `pitch` | Name + ein Satz (Hub-Kopf, Startbild). Pflicht. |
 | `style` | Start-Stil: `'toon'` · `'lowpoly'` · `'realistic'`. Pflicht (muss existieren). |
 | `quality` | `'low'·'medium'·'high'·'ultra'` – der Hub ersetzt das durch die GPU-Stufe. |
-| `camera` | Pflicht, Liste. Auto: `'chase'`, `'topdown'`, `'ego'`. Motorrad: `'ego'`, `'chase'`. C wechselt. |
+| `camera` | Pflicht, Liste. Auto: `'chase'`, `'topdown'`, `'ego'`. Motorrad: `'ego'`, `'chase'`. Zu Fuß: `['ego']`. C wechselt. |
 | `keys` | `[[taste, text], …]` – nur Anzeige im Hub. |
 | `touchLabels` | 3 Knöpfe `[fire, alt, flip]`, `''` blendet einen aus. Standard `['MG','🚀','↺']`. |
 | `assetIdeas` | `{ all, places, ground, sky }`: Suchvorschläge im Hub-Reiter „Assets suchen“. |
@@ -72,30 +74,61 @@ world: { ground, sky, light, scenery?: [{ url, size, along, side, rotateY } | { 
   - `{ run, type: 'table', up, top, down, h }`, `{ run, type: 'whoops'|'rollers', n, len, h }`, `{ run, type: 'turbo', speed }` (Schub auf `speed` m/s).
 - Eingabe: W Gas (dosiert), Leertaste Vollgas, S Bremse, A/D lenken; in der Luft W/S Salto, A/D Whip, Shift Superman (+A/D Nac-Nac), R zurück auf die Strecke.
 
+### Zu Fuß (`runFoot`, `runtime: 'foot'`) – Ego-Shooter, Stadt, Häuser
+```js
+import { footSetup } from '../../src/kit/foot/data.js'
+export default defineGame({ title, pitch, style: 'realistic', ...footSetup({ main: 'gewehr' }),   // runtime, camera, player, weapons, loadout, enemies, tune, keys
+  world: { zeit: 'tag'|'abend'|'nacht', ground, sky?, light?,                                  // zeit = fertige Stimmung (Himmel+Sonne+Fenster-/Laternenlicht)
+           viertel?: { seed, bloecke: [3, 3], begehbar: 0.35, … },  haeuser?: [{ seed, x, z, yaw, etagen }],   // Bau-Kit §11, haeuser-yaw in rad!
+           nacht?: 0..1, rand: 2, umland: true, platz: 25,                                          // siehe unten
+           size: 80, cover: 8, squad: 'stadt'|'wald'|'wueste', walls: true, wallMat: 'lib:betonstein_wand',  // Platz ohne Stadt
+           blocks: [{ pos: [x, z], size: [w, h, d], yaw, mat: 'lib:beton_glatt'|'crate', y?, cover? },
+                    { type: 'stairs', pos, yaw, steps: 8, rise: 0.18, run: 0.3, width: 1.6, mat }, { type: 'ramp', pos, yaw, size: [w, h, l], mat }],
+           model?: { url, size, … } },                       // wie Auto: begehbares Modell (Trimesh)
+  enemies: { hp: 100, damage: 9, accuracy: 0.5, reaction: 0.55, sight: 48, speed: 3.4, burst: 4, cover: true, drop: 0.45,
+             place: [{ pos: [x, z] | [x, y, z], yaw, patrol: [[x, z], …], hold, hp, squad }], waves: { count: '2+wave', max: 10 }, spawns: [[x, z], …] },
+  rules: { mode?: 'free' } })                                // 'free' = keine Wellen; ohne place → Wellen
+```
+- `footSetup({ main, weapons, attach, on })` = fertiger Baustein **inkl. 12 Regler** (Waffe: Schaden, Feuerrate, Rückstoß, Magazin, Nachladen · bis 3 Aufsätze als Schalter, `on` zuerst · Spieler: Tempo, Sprung, Sichtfeld · Gegner: Treffsicherheit). Mit eigener `attach`-Liste bis 4 Aufsätze (13 Regler). Alle live.
+- Waffen (`spec.weapons.<id>` überschreibt einzeln): `pistole` · `gewehr` (Dauer/Feuerstoß/Einzel) · `schrotflinte` (9 Schrot) · `scharfschuetze` (Fernrohr ab Werk) · `granate` (Wurfbahn beim Halten) · `raketenwerfer`. Werte: `dmg rpm mag reserve reload spread ads kick:[hoch, seite] recoil range falloff fov adsTime mobility pellets splash`. Kopftreffer ×2.
+- Aufsätze `spec.loadout.<waffe>.<aufsatz>: true`: `zielfernrohr` · `schalldaempfer` (leise, −10 % Schaden) · `erweitertes_magazin` (+50 %) · `griff` (−38 % Rückstoß) · `laser`. `loadout.weapons` = Slots 1–6, `loadout.start`.
+- `player`: `hp speed sprint crouch jump gravity fov regen regenDelay stamina sens spawn: [x, z] yaw` (Grad, 0 = Blick nach −z). Live, außer `hp` (Neustart). `fov` gilt waagrecht, wenn das Bild hochkant ist (Handy).
+- Mit `world.viertel`/`haeuser`: Boden, Wände, Treppen, Türen kommen aus dem Bau-Kit; Türen gehen für Spieler und Gegner auf; Glas hält Laufen auf, nicht Kugeln. Rand = unsichtbare Mauer `world.rand` m innerhalb der Grenze (Standard 2), außen Kulisse-Viertel (ab Mittel) + ferner Häuserring (alle Stufen), `world.umland: false` = beides aus. `world.ground` = Boden ringsum. `world.nacht` (0–1) überschreibt den Nacht-Wert von `zeit`.
+  - **Ohne `player.spawn`**: Viertel → Start auf einer Kreuzung, nur Häuser → vor der Haustür des ersten Hauses (Blick zur Stadtmitte/zum Haus). Wellen ohne `enemies.spawns` kommen von Gehweg-/Hof-Plätzen des Viertels (nie auf Dächern).
+  - **Nur `world.haeuser`** (ohne Viertel): Grenze = Haus + `world.platz` m ringsum (Standard 25), Gelände auf Höhe 0. `g.city` ist dann `null` → Räume über `g.houses[i].spawns`.
+  - Weitere Werte: `enemies.squad` (Uniform `'stadt'|'wald'|'wueste'`), `enemies.drop` (Anteil Munitionskisten, 0,45), `enemies.cover` (Deckung suchen).
+  - Spielgefühl (automatisch): Getroffene oder knapp verfehlte Soldaten gehen in Deckung, ducken sich und zielen schlechter (Niederhalten). Schüsse mit Druck-Schlag, Hall und Häuser-Echo (drinnen kurzer Hall), Mündungsrauch, Staubwolken beim Einschlag.
+- Eingabe: WASD, Maus (Klick fängt die Maus), links schießen, rechts zielen, Leertaste, Shift sprinten, C/Strg ducken, R nachladen, 1–6/Rad Waffe, G Granate, B Feuermodus. Handy: Stick links, rechts wischen = umsehen, FEUER · ZIEL · ⤒ · ▼ · LADEN · WAFFE · GRAN.
+
 ## 4. Hooks `on: { name(g, …) }` und `g`
 
 Fehler in Hooks werden abgefangen (Meldung im Spiel), das Spiel läuft weiter.
 
-| Hook | Auto | Motorrad |
-|---|---|---|
-| `start(g)` | ✔ | ✔ |
-| `tick(g, dt)` – jeder Physik-Schritt (1/60 s) | ✔ | ✔ |
-| `waveStart(g, n)` · `waveCleared(g, n)` | ✔ | – |
-| `kill(g, { target, pos })` – `target.tags.has('boss')`, `target.prefab` | ✔ | – |
-| `ram(g, enemy, relSpeed)` · `playerHit(g, dmg, src)` · `pickup(g, 'health'|'ammo')` · `gameOver(g, score)` | ✔ | – |
-| `jump(g, { air, flips, spins, name, quality: 0..2, points })` | – | ✔ |
-| `crash(g, why)` (`'crash'·'wall'·'hands'·'tree'`) · `hard(g)` · `bus(g)` · `cow(g)` | – | ✔ |
-| `lap(g, { lap, time: '1:23.4', best })` – `best`: `true`/`false` = neue Bestzeit (je Spiel gespeichert) | – | ✔ |
+| Hook | Auto | Motorrad | Zu Fuß |
+|---|---|---|---|
+| `start(g)` | ✔ | ✔ | ✔ |
+| `tick(g, dt)` – jeder Physik-Schritt (1/60 s) | ✔ | ✔ | ✔ |
+| `waveStart(g, n)` · `waveCleared(g, n)` | ✔ | – | ✔ |
+| `kill(g, { target, pos })` – Auto: `target.tags.has('boss')`, `target.prefab`; Zu Fuß: `+ headshot, weapon` | ✔ | – | ✔ |
+| `playerHit(g, dmg, src)` · `pickup(g, 'health'|'ammo')` · `gameOver(g, score)` | ✔ | – | ✔ |
+| `ram(g, enemy, relSpeed)` | ✔ | – | – |
+| `fire(g, waffe)` · `reload(g, waffe)` | – | – | ✔ |
+| `jump(g, { air, flips, spins, name, quality: 0..2, points })` | – | ✔ | – |
+| `crash(g, why)` (`'crash'·'wall'·'hands'·'tree'`) · `hard(g)` · `bus(g)` · `cow(g)` | – | ✔ | – |
+| `lap(g, { lap, time: '1:23.4', best })` – `best`: `true`/`false` = neue Bestzeit (je Spiel gespeichert) | – | ✔ | – |
 
-`g` (beide): `score`, `combo` (1–8), `over`, `paused`, `rnd()` (Zufall mit Seed), `toast(text, ms)`, `fx`, `enemies()`.
+`g` (alle): `score`, `combo` (1–8), `over`, `paused`, `rnd()` (Zufall mit Seed), `toast(text, ms)`, `fx`, `enemies()`.
 - Auto zusätzlich: `wave`, `time` (s), `info` (eigene HUD-Zeile statt „Welle …“), `player` (`.hp`, `.maxHp`, `.ammo`, `.body` Rapier, `.car.speed()` m/s, `.car.forward()`, `.car.flip()`), `spawn('pickup/health'|'pickup/ammo', {x,z})`, `damage(ent, n, src)`.
 - Motorrad zusätzlich: `text` (= `spec.text`), `bike` (`x,y,z`, `speed` m/s, `ground`, `crash`, `yaw`).
-- **Eigene Objekte** (beide): Hooks haben keinen direkten Zugriff auf die Szene, nur über `g`:
+- Zu Fuß zusätzlich: `wave`, `time` (s), `info` (eigene HUD-Zeile), `player` (`.hp .pos .yaw .ammo .weapons`), `spawnEnemy({ pos, yaw, patrol, hold })` → Gegner (`pos` `[x, z]` oder `[x, y, z]`, `yaw` in **Grad**; eigene Felder erlaubt, z. B. `e.haus = 1`), `give('health'|'ammo', n)`, `teleport({ x, z, y?, yaw })` (Grad),
+  `marker(id, { x, y, z } | null, { text, color, short })` (Ziel-Raute im HUD mit Entfernung; `short` = Zeichen in der Raute, Standard = Zahl am Ende von `text`), `record(name, wert, { lower })` → `{ best, neu }` (Bestwert im Browser), `end({ title, text })` (Sieg-Bild),
+  `city` (= `viertel()`-Ergebnis: `spawns`, `strassen`, `haeuser`), `houses` (alle begehbaren `haus()`), `bounds`, `addBox({ x, z, w, h, d, yaw, mat })`, `addCollider(mesh | box)`, `cover([{ x, y?, z, nx, nz }])` (y = Boden der Deckung; Gegner nehmen nur Deckung auf ihrer Etage), `mat('beton_roh')`, `boxGeo(w, h, d)`. `g.add(obj, { …, solid, cull: 60 })` (`cull` = ab m ausgeblendet).
+- **Eigene Objekte** (alle): Hooks haben keinen direkten Zugriff auf die Szene, nur über `g`:
   - `g.add(obj, { x, z, y?, yaw?, solid? })` → setzt `obj` in die Welt (ohne `y` auf den Boden, `yaw` in Grad) und gibt es zurück. Meshes mit `userData.role` bekommen das Stil-Material und folgen Stilwechseln. `solid: true` = feste Kollision je Mesh (nur Auto). `g.remove(obj)` nimmt es wieder raus.
   - `g.build.*` = fertige Teile (§7): `gate(breite, höhe)`, `ramp(w, l, h)`, `crate(s)`, `barrel()`, `rock(seed, s)`, `tree(s)`, `car(kind, role)`.
   - `g.THREE` = three.js für eigene Formen (kein Import nötig): `const m = new g.THREE.Mesh(new g.THREE.BoxGeometry(2, 1, 8)); m.userData.role = 'wall'; g.add(m, { x: 10, z: 0 })`. Bibliotheks-Look: `applyMat(m, 'beton_roh', { size: 8 })` (§7) vor `g.add`.
   - Am besten in `start(g)` bauen (läuft nach jedem Neustart neu, die Welt ist dann frisch).
-- `g.fx`: `spawn(pos, { n, color, speed, size, life, up, glow, gravity })`, `explosion(pos, r)`, `flash(pos, color, intensity, life, dist)`, `shake(a)`, `slowmo(s)`, `hitstop(s)`. `pos` = `{x,y,z}`.
+- `g.fx`: `spawn(pos, { n, color, speed, size, life, up, glow, gravity, soft, grow })` (`soft: true` = weiche Rauch-/Staubwolke, wächst um `grow` und blendet aus; sonst kleine Würfel), `explosion(pos, r)`, `flash(pos, color, intensity, life, dist)`, `shake(a)`, `slowmo(s)`, `hitstop(s)`. `pos` = `{x,y,z}`.
 
 Beispiel Drift-Punkte (Auto, `rules.mode: 'free'`):
 ```js
@@ -111,8 +144,9 @@ tick(g, dt) {
 
 `{ group, key, label, min, max, step, show?, unit?, hint?, type?: 'toggle'|'choice', options?: [[wert, text]], invert?, restart?, digits? }`
 - `key` = Pfad im Spec (`'bike.topSpeed'`, `'weaponStats.weapon/roof-mg.dmg'`). Der Wert muss im Spec stehen (das ist der Standard).
+- 6–12 Regler in 2–4 Gruppen; Ego-Shooter bis ~19 in 5 Gruppen (`footSetup` liefert 12 in Waffe · Aufsätze · Spieler · Gegner, dazu eigene Gruppe Welt), Gruppen sind zuklappbar.
 - Anzeige = Wert × `show` (m/s→km/h `3.6`, rad→° `57.3`, Faktor→% `100`). `invert: true`: Anzeige = `show / Wert`, `min/max` dann in Anzeige-Einheit (Pause → Schuss/s).
-- Live wirksam: alles, was die Laufzeit pro Schritt liest (`bike.*`, `weaponStats.*`, `rules.ramDamage`, `boss.every`) und `player.car.*` (per `api.retune`). Sonst `restart: true` (z. B. `player.handling`, `ammo`, `track.*`, `world.*`).
+- Live wirksam: alles, was die Laufzeit pro Schritt liest (`bike.*`, `weaponStats.*`, `rules.ramDamage`, `boss.every`; Zu Fuß `weapons.*`, `loadout.*`, `player.*`, `enemies.*`) und `player.car.*` (per `api.retune`). Sonst `restart: true` (z. B. `player.handling`, `ammo`, `track.*`, `world.*`).
 - Eigene Werte (z. B. `drift.points`): im Spec ablegen, `const spec = defineGame({...}); export default spec`, in Hooks `spec.drift.points` lesen → Regler wirkt live.
 - Joni-Werte liegen im Browser (`spielwerk-tune:<slug>`). „Übernimm diese Werte fest …“ → Zahlen als neue Standardwerte in `game.js`.
 
@@ -158,10 +192,31 @@ mesh.material = mat('rost', { size: 2, tint: 0xffddcc, metal: 0.6 })  // einmali
 
 ## 9. Laufzeit-Objekt (für Hub/Tests, nicht für Hooks)
 
-`runGame`/`runMoto` geben zurück: `init(restore)`, `step(dt)`, `render(dt)`, `setInput(i)`, `setStyle(s)`, `setQuality(q)`, `setCamera(c)`, `style`, `quality`, `camera`, `cameras`, `state()`, `g`, `player()`, `setGround(v)`, `setSky(v)`, `world()`, `dispose()`. Nur Auto: `retune(key)`. Nur Motorrad: `setTrackSurface(v)`, `bikeModel()`. Der Hub ruft `retune(key, value)` nach jedem Regler ohne `restart`.
+`runGame`/`runMoto`/`runFoot` geben zurück: `init(restore)`, `step(dt)`, `render(dt)`, `setInput(i)`, `setStyle(s)`, `setQuality(q)`, `setCamera(c)`, `style`, `quality`, `camera`, `cameras`, `state()`, `g`, `player()`, `setGround(v)`, `setSky(v)`, `world()`, `dispose()`. Nur Auto: `retune(key)`. Nur Motorrad: `setTrackSurface(v)`, `bikeModel()`. Nur Zu Fuß: `weapon()` (Werte + Munition), `aimAt(x, y, z)`, `foot` (`addCollider, addBox, groundY, R, world, cover, surfaceOf`). Der Hub ruft `retune(key, value)` nach jedem Regler ohne `restart`.
 
 ## 10. Regeln (hart)
 
 - Nichts per CDN, keine `fetch` an fremde Hosts. Assets nur CC0/CC-BY/MIT + `CREDITS.md`.
 - `localStorage` nur in `try/catch`. Audio/Pointer-Lock nur aus Klick-Handlern. Physik nur in festen 1/60-s-Schritten (`tick` läuft darin).
 - Texte für Joni: Deutsch, kurz.
+
+## 11. Bau-Kit (`src/kit/bau/`) – begehbare Häuser, Möbel, Stadtviertel
+
+Reine Bauteile (three.js-Gruppen + Kollisions-Beschreibungen). Zu Fuß: einfach `world.viertel` / `world.haeuser` setzen (§3). Eigener Code:
+```js
+import { haus, viertel, moebel, bauRapier } from '../../src/kit/bau/index.js'
+const v = viertel({ seed: 1, bloecke: [4, 4], begehbar: 0.2, nacht: 0 }); scene.add(v.group); const phys = bauRapier(R, world, v)
+// jeden Physik-Schritt: v.update(dt, spielerPos, andere?); phys.sync()   (andere = Positionen, für die Türen auch aufgehen)
+```
+- Ergebnis (beide): `{ group, colliders, spawns, doors, lights, update(dt, pos, andere), stats }`.
+  - `colliders`: `{ type: 'box', center, halfExtents, rotationY, quat?, tag, dynamic? }` (Welt-Koordinaten; Tags `wand · boden · decke · treppe · gelaender · glas · moebel · tuer · stufe · dach · gebaeude · gehweg · auto · baum · mast · tonne · zaun`; Türen `dynamic`).
+  - `spawns`: `[{ pos: [x,y,z], yaw (rad), room, etage, art: 'haus'|'gehweg'|'hof', haus }]` – je Raum ein freier Platz (Gegner/Kisten setzen). Bei `haus()` ist `spawns[0]` der Platz **draußen** vor der Haustür (`room: 'draußen'`), `art`/`haus` setzt erst das Viertel – Gegner im Haus: `s.room !== 'draußen'`.
+  - **Winkel**: `yaw` im Bau-Kit (Häuser, `spawns`) = Radiant; Zu-Fuß-Felder (`player.yaw`, `enemies.place.yaw`, `spawnEnemy`, `teleport`) = Grad → `s.yaw * 57.3`.
+  - `doors`: `{ kind: 'tuer'|'haustuer', center, offen, angle, open(von), close(), toggle(von), locked, auto }` – `tueren: 'auto'` (geht beim Herangehen auf) oder `'taste'` (`tuerBei(pos)?.toggle(pos)`).
+  - Lichter: feste Anzahl echter Punktlichter, wandern zu den Lampen beim Spieler; sonst leuchten Lampen nur. Viertel: Hoch 4, Ultra 6 (für alle Häuser + Laternen). Einzelnes `haus()`: Hoch/Ultra 3, Niedrig/Mittel 0 (`lichter: n` setzt selbst) – nachts auf Mittel also dunkel: `lichter: 2` oder `g.fx.flash(…)`.
+  - Innenleben ab `lod` (40 m) aus; steht der Spieler in einem Haus, sind die Innenräume der anderen Häuser schon ab 12 m aus (`h.lodNah`). Innenmöbel werfen keine Sonnenschatten.
+- **`haus(opts)`**: `seed`, `etagen` 1–3, `w`/`d` (≥ 9 × 9,5 m), `fassade` (`putz_weiss · putz_creme · putz_ocker · putz_grau · putz_rosa · putz_salbei · putz_blau · putz_alt · ziegel_rot · ziegel_hell · ziegel_dunkel · beton · betonstein · holz_fassade`), `dach: 'sattel'|'flach'`, `x, y, z, yaw` (rad), `moebel: false`, `seiten: false`, `abgeschlossen`, `tier`. Je Geschoss Flur + Treppenhaus, 4 Räume (Wohnzimmer, Küche, Bad, Arbeits-/Schlaf-/Kinderzimmer) voll eingerichtet; `h.plan.rooms` (lokal `x0 x1 z0 z1 etage name`), `h.inside`.
+- **`viertel(opts)`**: `seed`, `backen` (Straßenmöbel/Autos in eine Sammel-Geometrie statt Instanzen – für reine Kulisse), `bloecke: [nx, nz]`, `block: [46, 40]`, `strasse` 11, `gehweg` 3,4, `unregelmaessig` 0–0,5, `begehbar` (Anteil oder Grundstücks-Liste), `maxBegehbar` 12, `etagenHaus`, `autos`, `baeume`, `nacht` 0–1, `lod`, `tier`. Straßen mit Markierungen, Gehwege, Laternen, Bäume, Autos; Blockrand Altbau/Ziegel/Modern/Platte mit Läden. Zusätzlich `haeuser`, `grundstuecke`, `strassen` (`{ a: [x,z], b: [x,z], breite }`), `bounds`, `setNacht(v)`.
+- **`moebel.<name>(opts)`** → Gruppe (vorne +z): `moebel.liste` = sofa, sessel, couchtisch, esstisch, stuhl, tvboard, regal, stehlampe, deckenlampe, teppich, pflanze, bild, heizkoerper, bett, nachttisch, kleiderschrank, kommode, schreibtisch, buerostuhl, spielkiste, kueche, kuehlschrank, badewanne, toilette, waschtisch, waschmaschine, garderobe, kartons, regalMetall, tischlampe. `g.add(moebel.sofa({ w: 2.2 }), { x: 4, z: 2, yaw: 90 })`.
+- Materialien: ein Schlüssel = ein geteiltes Material (`BAU_MATS` in `bau/mats.js`), folgt Stilwechseln. Leistung: Fassaden je Material und 3×3-Block-Kachel zusammengefasst, Straßenmöbel instanziert (6×6 Blöcke ≈ 170 Draw-Calls auf Niedrig).
+- Prüfen/ansehen: `node tests/e2e/bau.mjs`; danach Vorschau `dist/bau/index.html#haus&seed=3` bzw. `#viertel&n=4&nacht` (WASD + Maus).

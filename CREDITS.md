@@ -71,5 +71,5 @@ Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com),
 - `abendrot` „Belfast Sunset (Pure Sky)“ – Dimitrios Savva, Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/belfast_sunset_puresky
 
 ## Assets
-- Alle Modelle im Prototyp sind prozedural (Code in `src/kit/models.js`), MIT.
+- Alle Modelle sind prozedural (Code in `src/kit/models.js`, `src/kit/foot/` – Waffen, Soldaten – und `src/kit/bau/` – Häuser, Möbel, Stadtviertel), MIT.
 - Schrift: Rubik (Google Fonts) – OFL.

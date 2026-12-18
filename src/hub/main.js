@@ -10,8 +10,9 @@ import { TIER_NAMES, TIER_HINT, TIERS, tierPixelRatio } from '../kit/tiers.js'
 import { classifyGpu, autoTier, mountGpuBanner, KIND_NAMES } from './gpu.js'
 import derby from '../../games/schrott-derby/game.js'
 import moto from '../../games/dreckflug-mx/game.js'
+import haeuserkampf from '../../games/haeuserkampf/game.js'
 
-const GAMES = { 'dreckflug-mx': moto, 'schrott-derby': derby }
+const GAMES = { 'dreckflug-mx': moto, 'schrott-derby': derby, 'haeuserkampf': haeuserkampf }
 let slug = 'dreckflug-mx'
 try { const s = localStorage.getItem('spielwerk-spiel'); if (Object.hasOwn(GAMES, s)) slug = s } catch { }
 const game = GAMES[slug]
@@ -195,7 +196,7 @@ const hud = {
     const a = s.chips ?? s.ammo.map(x => x.n === Infinity ? '<b>MG ∞</b>' : `<b>🚀 ${x.n}</b>`).join('')
     if ($('ammo').innerHTML !== a) $('ammo').innerHTML = a
   },
-  gameOver(score, wave) { $('overTxt').textContent = `${score.toLocaleString('de-DE')} Punkte${wave ? ` · bis Welle ${wave}` : ''}`; $('overOv').classList.remove('hidden') },
+  gameOver(score, wave, o = {}) { $('overHead').textContent = o.title || 'Wrack!'; $('overTxt').textContent = o.text ?? `${score.toLocaleString('de-DE')} Punkte${wave ? ` · bis Welle ${wave}` : ''}`; $('overOv').classList.remove('hidden') },
 }
 
 // ---------- Start ----------
@@ -203,7 +204,7 @@ async function boot() {
   setupUI(game)
   $('loadTxt').textContent = 'Lade Engine …'
   const [{ createRenderer, createStats }, THREE, { initPhysics }, runGame, { createInput }, { createAudio }, { createPost }, { createPhoto }] = await Promise.all([
-    import('../kit/render.js'), import('three/webgpu'), import('../kit/physics.js'), game.runtime === 'moto' ? import('../kit/moto.js').then(m => m.runMoto) : import('../kit/runtime.js').then(m => m.runGame), import('../kit/input.js'), import('../kit/audio.js'), import('../kit/post.js'), import('./photo.js'),
+    import('../kit/render.js'), import('three/webgpu'), import('../kit/physics.js'), game.runtime === 'foot' ? import('../kit/foot/index.js').then(m => m.runFoot) : game.runtime === 'moto' ? import('../kit/moto.js').then(m => m.runMoto) : import('../kit/runtime.js').then(m => m.runGame), import('../kit/input.js'), import('../kit/audio.js'), import('../kit/post.js'), import('./photo.js'),
   ])
   $('loadTxt').textContent = 'Starte Physik …'
   const R = await initPhysics()

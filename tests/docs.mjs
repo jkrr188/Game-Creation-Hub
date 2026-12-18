@@ -42,7 +42,7 @@ for (const f of files) {
   const bad = [...readFileSync(f, 'utf8').matchAll(/lib:([a-z0-9_]+)/g)].map(m => m[1]).filter(id => !IDS.has(id) && id !== 'start' && id !== 'end')
   check(!bad.length, `${f}: alle lib:-Namen gibt es${bad.length ? ' – fehlt: ' + [...new Set(bad)].join(', ') : ''}`)
 }
-for (const r of ['motocross', 'arena-derby', 'drift-platz', 'rennstrecke', 'neues-spiel']) check(api.includes(`${r}.md`) && existsSync(`docs/rezepte/${r}.md`), `Rezept ${r}.md da und verlinkt`)
+for (const r of ['motocross', 'arena-derby', 'drift-platz', 'rennstrecke', 'ego-shooter', 'neues-spiel']) check(api.includes(`${r}.md`) && existsSync(`docs/rezepte/${r}.md`), `Rezept ${r}.md da und verlinkt`)
 
 // ---------- Spiele + Rezept-Beispiele bauen und prüfen ----------
 // defineGame ohne three/Rapier: der Spec ist nur ein Objekt
@@ -70,7 +70,7 @@ function validate(name, spec) {
   for (const k of ['title', 'pitch']) if (typeof spec[k] !== 'string' || !spec[k]) errs.push(k + ' fehlt')
   if (!['toon', 'lowpoly', 'realistic'].includes(spec.style)) errs.push('style ungültig')
   if (!Array.isArray(spec.camera) || !spec.camera.length) errs.push('camera fehlt')
-  if (spec.runtime && spec.runtime !== 'moto') errs.push('runtime ungültig')
+  if (spec.runtime && !['moto', 'foot'].includes(spec.runtime)) errs.push('runtime ungültig')
   if (spec.runtime === 'moto' && (!spec.bike || !spec.track?.segments)) errs.push('bike/track fehlt')
   for (const t of spec.tune || []) {
     const v = get(spec, t.key)
@@ -93,7 +93,7 @@ for (const d of GAMES) {
 for (const f of RECIPES) {
   const block = readFileSync(f, 'utf8').match(/```js\n([^]*?)```/)?.[1]
   if (!block || !block.includes('defineGame(')) continue
-  validate(f, await load(null, "import { defineGame } from 'kit'\n" + block))
+  validate(f, await load(null, "import { defineGame } from 'kit'\n" + block.replaceAll("'../../src/kit/foot/", "'./src/kit/foot/"))) // Rezept-Pfade wie in games/<slug>/
 }
 
 console.log(fail ? `${fail} FEHLER` : 'DOKU GRÜN'); process.exit(fail ? 1 : 0)
