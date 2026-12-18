@@ -38,7 +38,7 @@ const spec = defineGame({
     { group: 'Gegner', key: 'enemies.reaction', label: 'Reaktionszeit', min: 0.1, max: 2, step: 0.05, unit: 's', hint: 'Weniger = schneller am Abzug' },
     { group: 'Welt', key: 'world.zeit', label: 'Tageszeit', type: 'choice', options: [['tag', 'Tag'], ['abend', 'Abend'], ['nacht', 'Nacht']], restart: true },
     { group: 'Welt', key: 'world.viertel.seed', label: 'Stadtteil', min: 1, max: 50, step: 1, restart: true, hint: 'Andere Zahl = andere Straßen und Häuser' },
-    { group: 'Welt', key: 'world.viertel.begehbar', label: 'Begehbare Häuser', min: 0.1, max: 0.6, step: 0.05, show: 100, unit: '%', restart: true },
+    { group: 'Welt', key: 'world.viertel.begehbar', label: 'Offene Häuser', min: 0.1, max: 0.6, step: 0.05, show: 100, unit: '%', restart: true },
   ],
   keys: [...base.keys, ['F', 'Fotomodus']],
 
@@ -75,7 +75,7 @@ const spec = defineGame({
         g.spawnEnemy({ pos: [a.x + (c.x - a.x) * 0.3, a.z + (c.z - a.z) * 0.3], patrol: [[a.x, a.z], [c.x, c.z]] })
       }
       if (S.targets.length) g.toast(`Säubere ${S.targets.length} markierte Häuser`, 2600)
-      else { // kein Haus passt (z. B. Regler „Begehbare Häuser“ ganz unten): quer durch die Stadt zum Sammelpunkt
+      else { // kein Haus passt (z. B. Regler „Offene Häuser“ ganz unten): quer durch die Stadt zum Sammelpunkt
         const far = ends.slice().sort((a, c) => dist(c, home) - dist(a, home))[0] || home
         S.exfil = { x: far.x, y: 1.2, z: far.z }; g.toast('Keine begehbaren Häuser – lauf zum Sammelpunkt', 3000)
       }

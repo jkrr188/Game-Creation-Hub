@@ -12,57 +12,44 @@
   <header class="top">
     <div class="brand"><span class="logo" aria-hidden="true"></span><b>Spielwerk</b><span class="ver">Prototyp</span></div>
     <div class="gtitle"><span id="gameTitle">Schrott-Derby</span></div>
-    <button id="panelBtn" class="ghost" aria-expanded="false" aria-controls="side">Werkstatt</button>
+    <button id="panelBtn" class="ib" type="button" aria-expanded="false" aria-controls="side" aria-label="Werkstatt" title="Werkstatt"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6"/><path d="M6 2.8v10.4M3.4 5.4h1M3.4 7.4h1"/></svg></button>
   </header>
   <aside id="side" class="side" aria-label="Werkstatt">
     <div class="side-head">
-      <div class="switcher">
-        <label for="games" class="cap">Spiel</label>
-        <div class="select"><select id="games"></select></div>
+      <div class="gamebar">
+        <div class="select"><label for="games" class="sr">Spiel</label><select id="games"></select></div>
+        <div class="transport" role="group" aria-label="Spiel steuern">
+          <button id="pauseBtn" class="ib" type="button" title="Pause (P)"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-pause" d="M5.5 3.5v9M10.5 3.5v9"/><path class="i-play" d="M5 3v10l8-5z"/></svg><span class="sr">Pause</span></button>
+          <button id="restartBtn" class="ib" type="button" title="Neu starten"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 8.6A5.2 5.2 0 1 1 11.6 4.3"/><path d="M12.2 1.9v2.8H9.4"/><path d="M6.6 5.9v4.4L10 8.1z" class="fc"/></svg><span class="sr">Neu starten</span></button>
+          <button id="fullBtn" class="ib" type="button" title="Vollbild"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg><span class="sr">Vollbild</span></button>
+        </div>
       </div>
       <p id="pitch" class="pitch"></p>
-      <div class="transport" role="group" aria-label="Spiel steuern">
-        <button id="pauseBtn" class="tbtn" type="button" title="Pause (P)"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-pause" d="M4.5 3v10M11.5 3v10"/><path class="i-play" d="M4.5 2.8v10.4L13 8z"/></svg><span>Pause</span></button>
-        <button id="restartBtn" class="tbtn" type="button" title="Spiel neu starten"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3"/><path d="M2.5 2.5v3.2h3.2"/></svg><span>Neustart</span></button>
-        <button id="fullBtn" class="tbtn" type="button" title="Spiel im Vollbild"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg><span>Vollbild</span></button>
-      </div>
       <div class="tabs" role="tablist" aria-label="Werkstatt-Bereiche">
-        <button role="tab" id="tab-werte" aria-controls="pv-werte" aria-selected="true">Werte</button>
-        <button role="tab" id="tab-ansicht" aria-controls="pv-ansicht" aria-selected="false" tabindex="-1">Ansicht</button>
+        <button role="tab" id="tab-werte" aria-controls="pv-werte" aria-selected="true">Werte<span class="hits" aria-hidden="true"></span></button>
+        <button role="tab" id="tab-ansicht" aria-controls="pv-ansicht" aria-selected="false" tabindex="-1">Ansicht<span class="hits" aria-hidden="true"></span></button>
+        <button role="tab" id="tab-tasten" aria-controls="pv-tasten" aria-selected="false" tabindex="-1">Tasten<span class="hits" aria-hidden="true"></span></button>
         <button role="tab" id="tab-assets" aria-controls="pv-assets" aria-selected="false" tabindex="-1">Assets</button>
         <button role="tab" id="tab-system" aria-controls="pv-system" aria-selected="false" tabindex="-1">System</button>
       </div>
+      <div class="finder" id="finder" role="search">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L13.5 13.5"/></svg>
+        <label for="setSearch" class="sr">Einstellungen durchsuchen</label>
+        <input id="setSearch" type="text" autocomplete="off" spellcheck="false" placeholder="Einstellung suchen" enterkeyhint="search">
+        <kbd class="finder-k" aria-hidden="true">/</kbd>
+        <button id="setSearchX" class="ib xs" type="button" aria-label="Suche leeren" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+      </div>
+      <div id="tuneBar" class="tunebar"></div>
     </div>
     <div class="pane" id="pv-werte" role="tabpanel" aria-labelledby="tab-werte">
       <div class="pane-scroll" id="tune"></div>
       <div class="pane-foot" id="tuneFoot"></div>
     </div>
     <div class="pane" id="pv-ansicht" role="tabpanel" aria-labelledby="tab-ansicht" hidden>
-      <div class="pane-scroll">
-        <section class="blk">
-          <h2 class="cap">Art-Style</h2>
-          <div id="styles" class="seg" role="radiogroup" aria-label="Art-Style"></div>
-          <p id="styleHint" class="small"></p>
-        </section>
-        <section class="blk">
-          <h2 class="cap">Kamera</h2>
-          <div id="cams" class="seg" role="radiogroup" aria-label="Kamera"></div>
-        </section>
-        <section class="blk">
-          <h2 class="cap">Grafikstufe</h2>
-          <div id="quality" class="seg" role="radiogroup" aria-label="Grafikstufe"></div>
-          <p id="qualityHint" class="small"></p>
-        </section>
-        <section class="blk">
-          <h2 class="cap">Fotomodus</h2>
-          <button id="photoBtn" class="ghost sm wide" type="button" title="Fotomodus (F)">Fotomodus starten <kbd>F</kbd></button>
-          <p class="small">Spiel hält an, Kamera frei, Tiefenunschärfe und Kino-Looks, Foto in doppelter Auflösung.</p>
-        </section>
-        <section class="blk">
-          <h2 class="cap">Bild &amp; Ton <button id="viewReset" class="link" type="button">Zurücksetzen</button></h2>
-          <div id="view" class="rows"></div>
-        </section>
-      </div>
+      <div class="pane-scroll" id="view"></div>
+    </div>
+    <div class="pane" id="pv-tasten" role="tabpanel" aria-labelledby="tab-tasten" hidden>
+      <div class="pane-scroll" id="keymap"></div>
     </div>
     <div class="pane" id="pv-assets" role="tabpanel" aria-labelledby="tab-assets" hidden>
       <div class="pane-scroll" id="assetsMain">
@@ -118,6 +105,7 @@
   <main class="stage" id="stage">
     <canvas id="c" aria-label="Spielfläche"></canvas>
     <div id="gpuBanner" class="gpu-banner" role="status" hidden></div>
+    <div id="abBadge" class="ab-badge" hidden aria-hidden="true"><b>B</b>Standardwerte</div>
     <div id="photoUi" class="photo-ui" hidden role="dialog" aria-label="Fotomodus">
       <div class="ph-head"><b>Fotomodus</b><span class="small">Ziehen = drehen · Rad = Abstand · WASD/QE = fliegen · Shift = schnell</span></div>
       <div id="phRows" class="rows"></div>
@@ -155,7 +143,7 @@
       </div>
     </div>
     <div class="loading" id="loading"><div class="spin"></div><p id="loadTxt">Lade Engine …</p></div>
-    <div id="fpsOv" class="fps-ov" hidden aria-hidden="true"></div>
+    <div id="fpsOv" class="fps-ov" hidden aria-hidden="true"><span id="fpsTxt"></span><canvas id="fpsGraph" width="120" height="26"></canvas></div>
     <div id="touchRoot"></div>
   </main>
 </div>

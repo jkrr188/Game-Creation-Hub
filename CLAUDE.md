@@ -33,7 +33,7 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 - Sonne + Himmel für Realistisch: `world.light` / `world.sky` (Werte und Beispiele `docs/kit-api.md` §6). Spiele sollen in Realistisch + Ultra schön sein.
 - Stufe beim ersten Start automatisch nach GPU (`src/hub/gpu.js`: Software → Niedrig, eingebaut → Mittel, RTX/RX → Ultra), Jonis Wahl bleibt (`spielwerk-grafik`), auf Hoch/Ultra 5 s unter 40 fps → eine Stufe runter. Tests: `#q=ultra` erzwingt.
 - GPU-Hinweis oben im Spiel bei Software/eingebauter GPU/ohne WebGPU. `start-spielwerk.sh` öffnet Chrome als App-Fenster mit WebGPU/Vulkan, NVIDIA per PRIME-Offload (`SPIELWERK_DRYRUN=1` zeigt nur den Befehl).
-- Fotomodus: F / Ansicht → „Fotomodus starten“ (Esc raus), `__hub.photo`.
+- Fotomodus: F / Ansicht → Darstellung → Fotomodus „Starten“ (Esc raus), `__hub.photo`.
 
 ## Regeln
 - Nichts per CDN laden, alles bündeln. Keine fetch-Aufrufe an fremde Hosts.

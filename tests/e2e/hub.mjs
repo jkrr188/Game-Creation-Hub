@@ -22,6 +22,24 @@ const url = `http://127.0.0.1:${srv.address().port}/index.html`
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
+// Kontrast (WCAG) zweier berechneter Farben 'rgb(…)' – läuft im Browser
+const CONTRAST = `window.__contrast = (a, b) => { const L = c => { const [r, g, bl] = c.match(/[\\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl }; const [x, y] = [L(a), L(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }`
+// Inspektor-Optik prüfen (hell und dunkel): Schalter-Umriss, Geändert-Strich, Suchtext lesbar, gesperrte Hauptaktion nicht ausgewaschen
+async function looks(page, scheme) {
+  await page.evaluate(CONTRAST)
+  const r = await page.evaluate(() => {
+    const C = window.__contrast, side = document.getElementById('side'), bg = getComputedStyle(side).backgroundColor
+    const sw = document.querySelector('#view .switch[aria-checked=false]'), field = getComputedStyle(document.querySelector('.finder')).backgroundColor
+    const row = document.querySelector('#tune .trow'); row.classList.add('changed'); const mk = getComputedStyle(row.querySelector('.mk')); const mark = { c: C(mk.backgroundColor, bg), w: parseFloat(mk.width), h: parseFloat(mk.height) }; row.classList.remove('changed')
+    const give = document.getElementById('tuneClaude'), gs = getComputedStyle(give)
+    return { sw: C(getComputedStyle(sw).borderTopColor, bg), swW: getComputedStyle(sw).borderTopWidth, mark, ph: C(getComputedStyle(document.getElementById('setSearch'), '::placeholder').color, field), give: { dis: give.disabled, op: gs.opacity, txt: C(gs.color, bg) }, head: getComputedStyle(document.querySelector('.tg-head')).backgroundColor }
+  })
+  check(r.sw >= 3 && r.swW === '1px', `${scheme}: Schalter „aus“ hat sichtbaren Umriss (Kontrast ${r.sw.toFixed(2)}:1)`)
+  check(r.mark.c >= 3 && r.mark.w >= 2 && r.mark.h >= 14, `${scheme}: Geändert-Strich gut sichtbar (${r.mark.w}×${r.mark.h} px, ${r.mark.c.toFixed(2)}:1)`)
+  check(r.ph >= 4.5, `${scheme}: Suchtext „Einstellung suchen“ lesbar (${r.ph.toFixed(2)}:1)`)
+  check(r.give.dis && r.give.op === '1' && r.give.txt >= 4.5, `${scheme}: „An Claude geben“ ohne Änderung ruhig, nicht ausgewaschen (${JSON.stringify(r.give)})`)
+  check(/^rgb\(/.test(r.head), `${scheme}: Gruppenkopf deckend (${r.head})`)
+}
 {
   // Boden-Bilder wie von Poly Haven/ambientCG: Asphalt mit Flecken und Linien, flache Normal-Map, Rauheit
   const pg = await browser.newPage()
@@ -107,10 +125,210 @@ await run('Desktop WebGL', { viewport: { width: 1280, height: 720 } }, '#webgl',
   await page.click('#tuneReset')
   check(await page.evaluate(() => window.__hub.game().player().car.handling.engine) === 2600, 'Alle zurücksetzen stellt Standard wieder her')
   // Ansicht: Spieltempo, Pause, Neustart
-  await page.click('#tab-ansicht'); check(await page.locator('#styles [role=radio][aria-checked=true]').count() === 1, 'Ansicht: Art-Style-Schalter')
+  await page.click('#tab-ansicht'); check(await page.locator('#styles').evaluate(e => e.tagName === 'SELECT' && e.value === 'toon' && e.closest('.trow').dataset.key === 'style'), 'Ansicht: Art-Style als Ausklappliste in der Zeile')
   await page.click('#pauseBtn'); check(await page.evaluate(() => window.__hub.game().g.paused) === true, 'Pause-Knopf pausiert')
   await page.click('#pauseBtn'); await page.click('#restartBtn'); await page.waitForTimeout(300)
   check(await page.evaluate(() => window.__hub.game().g.score === 0 && !window.__hub.game().g.paused), 'Neustart-Knopf startet neu')
+})
+// ---------- Werkstatt-Inspektor: Zahlenfeld, Suche, Voreinstellungen, A/B, Grafik-Details, Kamera, Ton, Tasten ----------
+await run('Werkstatt-Inspektor', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
+  const eng = () => page.evaluate(() => window.__hub.game().player().car.handling.engine)
+  const F = '.trow[data-key="player.car.engine"] .field'
+  await looks(page, 'Hell')
+  // Ziehen am Feld (Blender-Stil): rechts = mehr, Shift = feiner; Doppelklick = Standard
+  const box = await page.locator(F).boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2, { steps: 6 }); await page.mouse.up()
+  const e1 = await eng()
+  check(e1 > 2600 && await page.evaluate(() => document.activeElement?.classList.contains('num')) === false, `Ziehen am Wertfeld erhöht Motor (2600 → ${e1}), ohne Tippmodus`)
+  await page.keyboard.down('Shift'); await page.mouse.move(box.x + 20, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + 50, box.y + box.height / 2, { steps: 6 }); await page.mouse.up(); await page.keyboard.up('Shift')
+  const e2 = await eng()
+  check(e2 > e1 && e2 - e1 < (e1 - 2600) / 3, `Shift-Ziehen ist feiner (+${e2 - e1} statt +${e1 - 2600})`)
+  check(await page.locator('.trow[data-key="player.car.engine"]').evaluate(e => e.classList.contains('changed')) && await page.isVisible('.trow[data-key="player.car.engine"] .rst'), 'Geänderte Zeile: Punkt + Zurücksetzen-Pfeil')
+  await page.dblclick(F)
+  check(await eng() === 2600, 'Doppelklick aufs Feld = Standard')
+  // Klick = Tippen, Pfeiltasten: 1 Schritt, Strg = 10 Schritte
+  await page.click(F); check(await page.evaluate(() => document.activeElement?.closest('.trow')?.dataset.key) === 'player.car.engine', 'Klick ohne Ziehen öffnet das Tippfeld')
+  await page.keyboard.press('ArrowUp'); check(await eng() === 2650, `Pfeil hoch = 1 Schritt (${await eng()})`)
+  await page.keyboard.press('Control+ArrowUp'); check(await eng() === 3150, `Strg+Pfeil = 10 Schritte (${await eng()})`)
+  check(await page.getAttribute('.trow[data-key="player.car.engine"] input.num', 'aria-valuetext') === '315 PS', 'Feld meldet Wert mit Einheit (aria-valuetext)')
+  await page.keyboard.press('Escape')
+  // Getippter Wert außerhalb des Bereichs: Feld zeigt nach Enter sofort den wirklich gesetzten Wert (Fokus bleibt)
+  const EN = '.trow[data-key="player.car.engine"] input.num'
+  const lim = await page.evaluate(() => { const r = window.__hub.tune().rows.find(x => x.key === 'player.car.engine'); return [r.min, r.max] })
+  for (const [typed, want] of [['-5', lim[0]], ['1e9', lim[1]]]) {
+    await page.fill(EN, typed); await page.press(EN, 'Enter')
+    const st = await page.evaluate(EN => ({ v: document.querySelector(EN).value, focus: document.activeElement === document.querySelector(EN) }), EN)
+    check(await eng() === want && st.v === String(want / 10) && st.focus, `„${typed}“ + Enter: begrenzt auf ${want / 10} PS, Feld zeigt ${st.v}`)
+  }
+  await page.fill(EN, '315'); await page.press(EN, 'Enter'); await page.keyboard.press('Escape')
+  // Neustart-Schild statt Pfeil: Pfeile heißen nur „zurücksetzen“, Neustart-Knopf hat eigenes Zeichen
+  const tags = await page.evaluate(() => { const t = document.querySelector('.trow[data-key="player.handling"] .tag'), rs = document.querySelector('.trow .rst svg').innerHTML, rb = document.querySelector('#restartBtn svg').innerHTML; return { txt: t?.textContent, svg: !!t?.querySelector('svg'), diff: rs !== rb } })
+  check(tags.txt === 'Neustart' && !tags.svg && tags.diff, `„Wirkt erst nach Neustart“ als Text-Schild, Neustart-Knopf ≠ Zurücksetzen-Pfeil (${JSON.stringify(tags)})`)
+  check(await page.evaluate(() => [...document.querySelectorAll('#tune .tl-t')].every(e => e.title === e.textContent)), 'Jeder Name hat einen Tooltip (falls gekürzt)')
+  // Lange Namen brechen um statt „…“: kein Name in Werte/Ansicht ist abgeschnitten
+  const cut = await page.evaluate(() => [...document.querySelectorAll('#tune .tl-t, #view .tl-t')].filter(e => e.offsetParent && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)).map(e => e.title))
+  check(!cut.length, `Kein Name abgeschnitten (${cut.join(', ') || 'alle ganz'})`)
+  // Rechte Kanten: Felder, Suche, Werkzeugleiste und Fußzeile enden gleich weit rechts
+  const edges = await page.evaluate(() => ['.trow[data-key="player.car.engine"] .field', '.finder', '#tuneBar .ptool', '.trow[data-key="player.handling"] .seg', '#tuneClaude'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().right)))
+  check(Math.max(...edges) - Math.min(...edges) <= 1, `Rechte Kanten bündig (${edges.join(', ')})`)
+  check(await page.evaluate(() => getComputedStyle(document.querySelector('.gtitle')).visibility) === 'hidden', 'Am Rechner kein doppelter Spielname in der Kopfzeile')
+  // Voreinstellungen: speichern, Standard laden, eigene laden, löschen
+  await page.click('#presetSave'); await page.fill('#presetName', 'Rakete'); await page.press('#presetName', 'Enter')
+  const ps = await page.evaluate(() => JSON.parse(localStorage.getItem('spielwerk-presets:schrott-derby')))
+  check(ps?.length === 1 && ps[0].name === 'Rakete' && ps[0].v['player.car.engine'] === 3150, `Voreinstellung gespeichert (${JSON.stringify(ps?.map(p => p.name))})`)
+  check(await page.evaluate(() => document.getElementById('presetSel').selectedOptions[0].textContent) === 'Rakete', 'Auswahl zeigt die passende Voreinstellung')
+  await page.selectOption('#presetSel', ''); check(await eng() === 2600 && /Alles Standard/.test(await page.textContent('#tuneCount')), 'Standard laden setzt alles zurück')
+  await page.selectOption('#presetSel', 'p:Rakete'); check(await eng() === 3150, 'Eigene Voreinstellung laden')
+  // Speichern bei gewählter Voreinstellung: Name steht schon da und ist markiert (Tippen ersetzt ihn, Enter überschreibt)
+  await page.click('#presetSave')
+  const pre = await page.evaluate(() => { const i = document.getElementById('presetName'); return { v: i.value, sel: i.selectionEnd - i.selectionStart, f: document.activeElement === i } })
+  check(pre.v === 'Rakete' && pre.sel === 6 && pre.f, `Speichern: Name vorbelegt und markiert (${JSON.stringify(pre)})`)
+  await page.press('#presetName', 'Escape'); check(await page.isHidden('#presetForm') && await page.isVisible('#presetSel'), 'Esc schließt das Namensfeld')
+  // A/B: B = Standard live, nichts gespeichert, Felder gesperrt; nochmal = zurück
+  await page.click('#abBtn')
+  const ab = await page.evaluate(() => ({ e: window.__hub.game().player().car.handling.engine, saved: JSON.parse(localStorage.getItem('spielwerk-tune:schrott-derby'))['player.car.engine']?.v, inert: document.querySelector('#tune .tgroup').inert, pressed: document.getElementById('abBtn').getAttribute('aria-pressed') }))
+  check(ab.e === 2600 && ab.saved === 3150 && ab.inert && ab.pressed === 'true', `A/B: Standard läuft live, Werte bleiben gespeichert (${JSON.stringify(ab)})`)
+  await page.locator('#c').focus().catch(() => { }); await page.keyboard.press('KeyV')
+  check(await eng() === 3150 && await page.getAttribute('#abBtn', 'aria-pressed') === 'false', 'Taste V schaltet zurück auf deine Werte')
+  // Während A/B: Voreinstellungs-Leiste gesperrt (sonst würde Standard statt deiner Werte gespeichert/geladen), deutliches B-Band + Marke im Spiel
+  await page.click('#abBtn')
+  const lock = await page.evaluate(() => { const $ = id => document.getElementById(id); return { sel: $('presetSel').disabled, save: $('presetSave').disabled, del: $('presetDel').disabled, band: !$('abNote').hidden && /Standard/.test($('abNote').textContent), badge: !$('abBadge').hidden, fill: getComputedStyle($('abBtn')).backgroundColor, bandBg: getComputedStyle($('abNote')).backgroundColor } })
+  const bandA = (lock.bandBg.match(/[\d.]+/g) || []).map(Number)
+  lock.bandOk = lock.bandBg !== 'transparent' && (bandA.length < 4 || bandA[3] >= 0.1) && bandA[0] > bandA[2]
+  check(lock.sel && lock.save && lock.del && lock.band && lock.bandOk && lock.badge && lock.fill === 'rgb(255, 194, 26)', `A/B: Leiste gesperrt, gelbes B-Band, Marke im Spielbild (${JSON.stringify(lock)})`)
+  await page.evaluate(() => { const s = document.getElementById('presetSel'); s.disabled = false; s.value = ''; s.dispatchEvent(new Event('change')); s.disabled = true; document.getElementById('presetName').value = 'P2'; document.getElementById('presetForm').requestSubmit(); document.getElementById('presetSave').click() })
+  const after = await page.evaluate(() => ({ v: JSON.parse(localStorage.getItem('spielwerk-tune:schrott-derby'))['player.car.engine']?.v, p: JSON.parse(localStorage.getItem('spielwerk-presets:schrott-derby')).map(x => x.name), form: document.getElementById('presetForm').hidden }))
+  check(after.v === 3150 && after.p.join() === 'Rakete' && after.form, `A/B: Laden/Speichern erzwungen → nichts überschrieben (${JSON.stringify(after)})`)
+  await page.click('#abBack')
+  check(await eng() === 3150 && await page.isHidden('#abBadge') && !(await page.isDisabled('#presetSel')) && !(await page.isDisabled('#presetSave')), '„Zurück zu A“: deine Werte, Leiste wieder frei')
+  await page.click('#presetDel'); check((await page.evaluate(() => JSON.parse(localStorage.getItem('spielwerk-presets:schrott-derby')))).length === 0, 'Voreinstellung löschen')
+  await page.click('#tuneReset')
+  // Suche über alle Einstellungen: Treffer in Werte, Zähler am Reiter, andere Reiter wechseln automatisch
+  await page.fill('#setSearch', 'raket')
+  const vis = await page.$$eval('#pv-werte .trow', l => l.filter(e => e.offsetParent).map(e => e.dataset.key))
+  check(vis.join() === 'weaponStats.weapon/rocket-pod.dmg,weaponStats.weapon/rocket-pod.ammo' && await page.textContent('#tab-werte .hits') === '2', `Suche „raket“: nur Raketen-Regler (${vis.join()})`)
+  // Treffer im Namen gelb unterlegt
+  const hl = await page.evaluate(() => { const m = document.querySelector('.trow[data-key="weaponStats.weapon/rocket-pod.dmg"] .tl-t mark.hl'); const c = m && getComputedStyle(m).backgroundColor; return { t: m?.textContent, c, n: (c?.match(/[\d.]+/g) || []).map(Number) } })
+  check(hl.t?.toLowerCase() === 'raket' && hl.c !== 'transparent' && (hl.n.length < 4 || hl.n[3] >= 0.2), `Suche: Treffer im Namen markiert (${JSON.stringify(hl)})`)
+  // Treffer nur über ein Stichwort: Zeile sagt warum („passt zu „fov““), Name ohne Markierung
+  await page.fill('#setSearch', 'fov')
+  const why = await page.evaluate(() => { const r = document.querySelector('.trow[data-key="fov"]'); return { vis: !!r?.offsetParent, why: r?.querySelector('.swhy')?.textContent, mk: !!r?.querySelector('.tl-t mark'), tab: document.getElementById('tab-ansicht').getAttribute('aria-selected') } })
+  check(why.vis && why.why === 'passt zu „fov“' && !why.mk && why.tab === 'true', `Suche „fov“: Weitwinkel mit Grund „passt zu …“ (${JSON.stringify(why)})`)
+  await page.fill('#setSearch', 'schatten')
+  check(await page.getAttribute('#tab-ansicht', 'aria-selected') === 'true' && await page.isVisible('.trow[data-key="shadows"]') && !(await page.isVisible('.trow[data-key="vol"]')), 'Suche „schatten“ springt zu Ansicht → Schatten')
+  await page.press('#setSearch', 'Escape'); check(await page.isVisible('.trow[data-key="vol"]'), 'Esc leert die Suche')
+  const clean = await page.evaluate(() => ({ mk: document.querySelectorAll('#side mark.hl').length, why: document.querySelectorAll('#side .swhy').length, names: [...document.querySelectorAll('#side .tl-t')].every(e => e.title === e.textContent && !e.children.length) }))
+  check(!clean.mk && !clean.why && clean.names, `Suche leer: keine Markierungen, keine „passt zu“-Zeilen (${JSON.stringify(clean)})`)
+  // Keine Treffer: klare Zeile statt leerer Fläche, Werkzeugleiste aus, „Suche leeren“ holt alles zurück
+  await page.click('#tab-werte'); await page.fill('#setSearch', 'xyzq')
+  const em = await page.evaluate(() => { const e = document.querySelector('#pv-werte .search-empty'); return { vis: !!e?.offsetParent, txt: e?.textContent, bar: document.getElementById('tuneBar').hidden } })
+  check(em.vis && /Keine Einstellung für „xyzq“/.test(em.txt) && /Suche leeren/.test(em.txt) && em.bar, `Suche ohne Treffer: Hinweis + „Suche leeren“, Leiste aus (${JSON.stringify(em)})`)
+  await page.click('#pv-werte .search-empty button')
+  check(await page.inputValue('#setSearch') === '' && await page.isVisible('#presetSel') && await page.isVisible('.trow[data-key="player.car.engine"]') && await page.isHidden('#pv-werte .search-empty'), '„Suche leeren“ zeigt wieder alles')
+  // Werkzeugleiste steht oben fest (scrollt nicht mit), nur im Reiter Werte
+  await page.locator('#tune').evaluate(e => { e.scrollTop = 400 })
+  check(await page.evaluate(() => !!document.getElementById('presetSel').closest('.side-head')) && await page.isVisible('#presetSel'), 'Voreinstellungen + A/B bleiben beim Scrollen sichtbar')
+  await page.click('#tab-ansicht'); check(await page.isHidden('#tuneBar'), 'Werkzeugleiste nur unter Werte')
+  // Eine Regel für Auswahl-Zeilen: Auto/An/Aus = Segment, längere Listen = Ausklappliste – immer einzeilig
+  const ch = await page.evaluate(() => [...document.querySelectorAll('#view .trow[data-type=choice]')].map(r => ({ k: r.dataset.key, sel: !!r.querySelector('select'), h: Math.round(r.getBoundingClientRect().height) })))
+  check(ch.every(c => c.h <= 30) && ch.filter(c => c.sel).map(c => c.k).join() === 'style,cams,quality,shadows,aa', `Auswahl-Zeilen einzeilig, Listen für Stil/Kamera/Stufe/Schatten/Kantenglättung (${JSON.stringify(ch)})`)
+  // Grafik-Details wirken im Kit: Schatten 4K/Aus, Sichtweite, Effekte einzeln
+  await page.selectOption('#quality', 'high'); await page.evaluate(() => window.__hub.stepFrames(1))
+  const sun = () => page.evaluate(() => { let s = null; window.__hub.scene().traverse(o => { if (o.isDirectionalLight) s = o }); const f = window.__hub.scene().fog; return { cast: s?.castShadow, size: s?.shadow.mapSize.x, fog: f?.density ?? f?.far } })
+  const s0 = await sun()
+  await page.selectOption('.trow[data-key="shadows"] select', '4096'); const s1 = await sun()
+  check(s0.cast && s0.size === 2048 && s1.cast && s1.size === 4096, `Schatten 4K wirkt live (${s0.size} → ${s1.size})`)
+  await page.selectOption('.trow[data-key="shadows"] select', 'off'); check(!(await sun()).cast, 'Schatten Aus wirkt live')
+  // Feste Schatten-Schärfe gilt auch auf Niedrig (kein Schein-Regler), „Aktiv“ zeigt sie
+  await page.selectOption('#quality', 'low'); await page.selectOption('.trow[data-key="shadows"] select', '1024'); await page.evaluate(() => window.__hub.stepFrames(1))
+  const sl = await sun(); const fxl = await page.textContent('#fxNow')
+  check(sl.cast && sl.size === 1024 && /Schatten 1K/.test(fxl), `Niedrig + Schatten 1K: Schatten an, „Aktiv“ zeigt es (${JSON.stringify(sl)}, ${fxl})`)
+  await page.selectOption('.trow[data-key="shadows"] select', 'off'); await page.selectOption('#quality', 'high'); await page.evaluate(() => window.__hub.stepFrames(1))
+  await page.fill('.trow[data-key="view"] input.num', '200'); await page.press('.trow[data-key="view"] input.num', 'Enter')
+  const s2 = await sun(); check(Math.abs(s2.fog / s0.fog - (s0.fog < 1 ? 0.5 : 2)) < 0.01, `Sichtweite 200 % verdoppelt die Nebel-Entfernung (${s0.fog} → ${s2.fog})`)
+  // Große Sichtweite: Kamera-Ferne wächst mit dem Nebel (kein hartes Abschneiden bei 600 m), Spiel-Wert bleibt
+  for (const st of ['toon', 'realistic']) {
+    await page.evaluate(s => window.__hub.game().setStyle(s), st)
+    await page.fill('.trow[data-key="view"] input.num', '250'); await page.press('.trow[data-key="view"] input.num', 'Enter'); await page.evaluate(() => window.__hub.stepFrames(1))
+    const fr = await page.evaluate(() => { const f = window.__hub.scene().fog; return { far: window.__hub.drawInfo().far, end: f.isFogExp2 ? Math.sqrt(3) / f.density : f.far, base: window.__hub.camera().far } })
+    check(fr.far >= Math.min(2000, fr.end) && fr.base === 600, `${st}: Sichtweite 250 % → Ferne ${fr.far.toFixed(0)} m ≥ Nebel ${fr.end.toFixed(0)} m (Spiel-Ferne bleibt ${fr.base})`)
+  }
+  await page.evaluate(() => window.__hub.game().setStyle('toon'))
+  await page.fill('.trow[data-key="view"] input.num', '200'); await page.press('.trow[data-key="view"] input.num', 'Enter')
+  await page.click('.trow[data-key="bloom"] [role=radio]:has-text("Aus")'); await page.selectOption('.trow[data-key="aa"] select', 'smaa'); await page.click('.trow[data-key="motion"] [role=radio]:has-text("An")')
+  await page.evaluate(() => window.__hub.stepFrames(1))
+  const fx = await page.evaluate(() => window.__hub.post().effects)
+  check(fx.includes('AO') && !fx.includes('Glühen') && fx.includes('SMAA') && !fx.includes('FXAA') && fx.includes('Bewegungsunschärfe'), `Effekte einzeln: Glühen aus, SMAA, Bewegungsunschärfe an (${fx.join(' · ')})`)
+  check(/Bewegungsunschärfe/.test(await page.textContent('#fxNow')), `Ansicht zeigt aktive Effekte (${await page.textContent('#fxNow')})`)
+  // Kamera-Abstand, Ton-Kanäle, FPS-Anzeige mit Verlauf
+  const camD = () => page.evaluate(() => { const h = window.__hub; h.stepFrames(90); const p = h.state().player.p, c = h.camera().position; return Math.hypot(c.x - p[0], c.z - p[2]) })
+  const d0 = await camD(); await page.fill('.trow[data-key="camDist"] input.num', '150'); await page.press('.trow[data-key="camDist"] input.num', 'Enter'); const d1 = await camD()
+  check(d1 > d0 * 1.2, `Kamera-Abstand 150 % (${d0.toFixed(1)} → ${d1.toFixed(1)} m)`)
+  for (const [k, v] of [['vol', '50'], ['sfx', '40'], ['engine', '0']]) { await page.fill(`.trow[data-key="${k}"] input.num`, v); await page.press(`.trow[data-key="${k}"] input.num`, 'Enter') }
+  const au = await page.evaluate(() => window.__hub.audio())
+  check(au.volume === 0.5 && au.sfx === 0.4 && au.engine === 0, `Ton: Gesamt/Effekte/Motor an audio.js (${JSON.stringify(au)})`)
+  check(!(await page.isVisible('.trow[data-key="sens"]')), 'Auto-Spiel: keine Maus-Zeilen (nur Ego/Hüpfspiel)')
+  await page.click('.trow[data-key="fps"] .switch'); await page.waitForTimeout(700)
+  check(await page.isVisible('#fpsOv') && /^\d+ FPS +Bildzeit p95 \d+,\d ms/.test(await page.textContent('#fpsTxt')), `FPS-Anzeige mit Bildzeit-Verlauf, deutsche Zahlen (${await page.textContent('#fpsTxt')})`)
+  // Darstellung: Stil-Zeile hat Standard + Zurücksetzen
+  await page.selectOption('#styles', 'realistic'); check(await page.evaluate(() => window.__hub.game().style) === 'realistic' && await page.isVisible('.trow[data-key="style"] .rst'), 'Art-Style geändert, Zeile markiert')
+  await page.click('.trow[data-key="style"] .rst'); check(await page.evaluate(() => window.__hub.game().style) === 'toon', 'Art-Style zurück auf Spiel-Standard')
+  // Tasten: umbelegen, übersetzen, alte Taste gesperrt, tauschen, zurücksetzen
+  await page.click('#tab-tasten')
+  await page.click('.kbd-btn[data-code="KeyW"]'); check(/Taste drücken/.test(await page.textContent('.kbd-btn[data-code="KeyW"]')), 'Tasten: wartet auf neue Taste')
+  await page.keyboard.press('KeyI')
+  check(await page.textContent('.kbd-btn[data-code="KeyW"]') === 'I' && (await page.evaluate(() => JSON.parse(localStorage.getItem('spielwerk-tasten:schrott-derby')))).KeyW === 'KeyI', 'Gas liegt jetzt auf I (gespeichert)')
+  const seen = async k => { await page.evaluate(() => { window.__codes = []; window.__kl ??= addEventListener('keydown', e => window.__codes.push(e.code)) || 1 }); await page.locator('#c').focus().catch(() => { }); await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press(k); return page.evaluate(() => window.__codes.join()) }
+  check(await seen('KeyI') === 'KeyW' && await seen('KeyW') === '', 'I kommt im Spiel als W an, W ist frei')
+  await page.click('.kbd-btn[data-code="KeyS"]'); await page.keyboard.press('KeyI')
+  const sw = await page.evaluate(() => JSON.parse(localStorage.getItem('spielwerk-tasten:schrott-derby')))
+  check(sw.KeyS === 'KeyI' && sw.KeyW === 'KeyS' && /getauscht/.test(await page.textContent('#keysMsg')), `Schon belegte Taste: Belegung wird getauscht (${JSON.stringify(sw)})`)
+  await page.click('.kbd-btn[data-code="KeyC"]'); await page.keyboard.press('KeyF')
+  check(await page.textContent('.kbd-btn[data-code="KeyC"]') === 'C' && /Werkstatt/.test(await page.textContent('#keysMsg')), 'F (Fotomodus) lässt sich nicht belegen')
+  // Warten auf eine Taste endet, sobald man woanders hinklickt oder den Reiter wechselt – keine stille Umbelegung
+  await page.click('#keysReset')
+  await page.click('.kbd-btn[data-code="KeyR"]'); await page.click('#setSearch'); await page.keyboard.type('mot')
+  const kc = await page.evaluate(() => ({ q: document.getElementById('setSearch').value, map: localStorage.getItem('spielwerk-tasten:schrott-derby'), r: document.querySelector('.kbd-btn[data-code="KeyR"]').textContent }))
+  check(kc.q === 'mot' && kc.map === '{}' && kc.r === 'R', `Taste angeklickt, dann ins Suchfeld getippt: Suche bekommt alles, keine Umbelegung (${JSON.stringify(kc)})`)
+  await page.fill('#setSearch', ''); await page.click('#tab-tasten')
+  await page.click('.kbd-btn[data-code="KeyR"]'); await page.click('#tab-werte'); await page.locator('#c').focus().catch(() => { }); await page.keyboard.press('KeyM'); await page.click('#tab-tasten')
+  check(await page.evaluate(() => localStorage.getItem('spielwerk-tasten:schrott-derby')) === '{}' && await page.textContent('.kbd-btn[data-code="KeyR"]') === 'R', 'Reiter gewechselt, dann Taste im Spiel: keine Umbelegung')
+  const chips = await page.evaluate(() => [...document.querySelectorAll('#keymap .kctl')].map(k => { const c = k.firstElementChild, b = c.getBoundingClientRect(); return { cls: c.classList.contains('kbd-btn'), w: Math.round(b.width), x: Math.round(b.left), fixed: c.classList.contains('fixed') } }))
+  check(chips.every(c => c.cls && c.w >= 64) && new Set(chips.map(c => c.x)).size === 1 && chips.some(c => c.fixed), `Tasten: eine Kappen-Art, gleiche linke Kante, feste Tasten im selben Stil (${chips.length} Zeilen)`)
+  check(await page.getAttribute('.kbd-btn[data-code="KeyW"] + .kbd-btn.alt', 'aria-label') === 'oder ↑', 'Zweittaste als leise Kappe, für Screenreader „oder ↑“')
+  check(await page.evaluate(() => localStorage.getItem('spielwerk-tasten:schrott-derby')) === '{}' && await seen('KeyW') === 'KeyW', 'Alle Tasten auf Standard')
+  // Erklärung als Tooltip beim Zeigen; zugeklappte Gruppe bleibt zu
+  await page.click('#tab-werte'); await page.hover('.trow[data-key="player.car.grip"] .tl'); await page.waitForTimeout(900)
+  check(await page.isVisible('.trow[data-key="player.car.grip"] .th') && /Rutschen/.test(await page.textContent('.trow[data-key="player.car.grip"] .th')), 'Erklärung erscheint als Tooltip beim Zeigen')
+  check(!(await page.isVisible('.trow[data-key="player.car.maxSteer"] .th')), 'Andere Erklärungen bleiben verborgen (keine Textwüste)')
+  await page.click('#tab-ansicht'); await page.click('#view .tgroup[data-group="Ton"] .tg-toggle')
+  // Gespeichert über Neuladen: Ansicht-Werte, Kit liest sie wieder
+  await page.reload(); await page.waitForFunction(() => window.__hub?.ready, null, { timeout: 60000 })
+  const pr = await page.evaluate(() => window.__hub.prefs())
+  check(pr.shadows === 'off' && pr.view === 2 && pr.camDist === 1.5 && pr.bloom === 'off' && pr.aa === 'smaa', `Ansicht bleibt nach Neuladen (${JSON.stringify(pr)})`)
+  check(await page.evaluate(() => window.__hub.audio().sfx) === 0.4, 'Ton-Kanäle bleiben nach Neuladen')
+  check(await page.getAttribute('#view .tgroup[data-group="Ton"] .tg-toggle', 'aria-expanded') === 'false', 'Zugeklappte Gruppe bleibt nach Neuladen zu')
+  await page.click('#tab-ansicht'); for (const g of ['Grafik-Details', 'Blick', 'Ton']) await page.click(`#view .tgroup[data-group="${g}"] .tg-head .rst`)
+  check(await page.evaluate(() => { const p = window.__hub.prefs(); return p.shadows === 'auto' && p.view === 1 && p.camDist === 1 && p.aa === 'auto' }), 'Gruppen-Zurücksetzen in der Ansicht')
+})
+await run('Werkstatt dunkel', { viewport: { width: 1280, height: 720 }, colorScheme: 'dark' }, '#webgl', async page => {
+  await looks(page, 'Dunkel')
+  // Assets: Kategorie-Auswahl im Segment-Stil (kein schwarzer Block), System als Inspektor-Zeilen mit deutschen Zahlen
+  await page.click('#tab-assets')
+  const cat = await page.evaluate(() => { const a = document.querySelector('#libGroups [aria-pressed=true]'); return { bg: getComputedStyle(a).backgroundColor, ink: getComputedStyle(document.body).color } })
+  check(cat.bg !== cat.ink && cat.bg === 'rgb(58, 65, 70)', `Assets: aktive Kategorie wie Segment-Schalter (${JSON.stringify(cat)})`)
+  await page.waitForTimeout(1300); await page.click('#tab-system')
+  const ms = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#metrics .mrow')].map(r => [r.querySelector('dt').textContent, r.querySelector('dd').textContent])))
+  check(Object.keys(ms).length >= 12 && /^\d+$/.test(ms.FPS) && /^\d+,\d ms$/.test(ms['Bildzeit p95']) && /^(\d+,\d\d MB|unbekannt)$/.test(ms['Engine geladen']), `System: Zeilen mit deutschen Zahlen (${JSON.stringify(ms)})`)
+})
+// Speicherdaten aus älteren Versionen oder von Hand geändert: falsche Form darf die Werkstatt nicht zerlegen
+await run('Werkstatt mit kaputten Speicherdaten', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
+  await page.evaluate(() => { const bad = { 'spielwerk-presets:schrott-derby': '{"a":1}', 'spielwerk-tune-zu:schrott-derby': '5', 'spielwerk-ansicht-zu': '{"x":1}', 'spielwerk-tasten-zu': '"Fahren"', 'spielwerk-tune:schrott-derby': '[1,2]', 'spielwerk-tasten:schrott-derby': '7', 'spielwerk-ansicht': '"x"' }; for (const [k, v] of Object.entries(bad)) localStorage.setItem(k, v) })
+  await page.reload(); await page.waitForFunction(() => window.__hub?.ready || window.__hub?.error, null, { timeout: 60000 })
+  const st = await page.evaluate(() => ({ err: window.__hub.error, rows: document.querySelectorAll('#tune .trow').length, sel: document.querySelectorAll('#presetSel option').length, keys: document.querySelectorAll('#keymap .krow').length, view: document.querySelectorAll('#view .trow').length }))
+  check(!st.err && st.rows >= 8 && st.sel >= 2 && st.keys >= 8 && st.view >= 10, `Kaputte Speicherdaten: Werkstatt baut trotzdem auf (${JSON.stringify(st)})`)
+  await page.click('#presetSave'); await page.fill('#presetName', 'Neu'); await page.press('#presetName', 'Enter')
+  check((await page.evaluate(() => JSON.parse(localStorage.getItem('spielwerk-presets:schrott-derby')))).map(p => p.name).join() === 'Neu', 'Voreinstellung speichern ersetzt die kaputten Daten')
 })
 await run('Handy Touch', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }, '#webgl', async page => {
   check(await page.locator('#touchRoot .touch-zone').count() === 1, 'Touch-Stick vorhanden')
@@ -118,6 +336,21 @@ await run('Handy Touch', { viewport: { width: 390, height: 780 }, hasTouch: true
   check(await page.locator('#startOv').isHidden(), 'Tippen zum Spielen startet')
   await page.evaluate(() => window.__hub.stepFrames(60, { throttle: 1 }))
   await page.screenshot({ path: 'dist/shot-phone.png' })
+  // Werkstatt auf dem Handy: Knopf klappt die Leiste aus, Schieber zum Wischen, Erklärung als Zeile, große Ziele
+  check(await page.evaluate(() => { const b = document.getElementById('panelBtn'); return !!b.querySelector('svg') && b.getAttribute('aria-label') === 'Werkstatt' && b.getBoundingClientRect().width >= 40 }), 'Handy: Werkstatt-Knopf als Symbol (40 px, mit Namen für Screenreader)')
+  await page.locator('#panelBtn').tap(); await page.waitForTimeout(300)
+  check(await page.isHidden('#tab-tasten') && await page.isVisible('#tab-ansicht'), 'Handy ohne Tastatur: Reiter „Tasten“ ausgeblendet')
+  const R = '.trow[data-key="player.car.grip"]'
+  const ph = await page.evaluate(R => { const r = document.querySelector(R), rng = r.querySelector('input[type=range]'), rb = r.querySelector('.rst').getBoundingClientRect(); return { open: document.getElementById('side').classList.contains('open') && !document.getElementById('side').inert, slider: rng.getBoundingClientRect().width > 150, hint: getComputedStyle(r.querySelector('.th')).position === 'static' && r.querySelector('.th').getBoundingClientRect().height > 0, field: r.querySelector('.field').getBoundingClientRect().height } }, R)
+  check(ph.open && ph.slider && ph.hint && ph.field >= 32, `Handy-Werkstatt: offen, Schieber, Erklärung als Zeile, Feld ${ph.field} px hoch`)
+  // Handy: Felder, Segmente und Schieber enden rechts auf derselben Kante
+  const pe = await page.evaluate(R => ['.field', 'input[type=range]'].map(q => Math.round(document.querySelector(R + ' ' + q).getBoundingClientRect().right)).concat(Math.round(document.querySelector('.trow[data-key="player.handling"] .seg').getBoundingClientRect().right)), R)
+  check(Math.max(...pe) - Math.min(...pe) <= 2, `Handy: rechte Kanten bündig (${pe.join(', ')})`)
+  await page.evaluate(R => { const rng = document.querySelector(R + ' input[type=range]'); rng.value = 4; rng.dispatchEvent(new Event('input', { bubbles: true })) }, R)
+  check(await page.evaluate(() => window.__hub.spec().player.car.grip) === 4 && await page.isVisible(R + ' .rst'), 'Handy: Schieber setzt Wert, Zurücksetzen erscheint')
+  check((await page.locator(R + ' .rst').boundingBox()).width >= 36, 'Handy: Zurücksetzen-Knopf groß genug zum Tippen')
+  await page.locator(R + ' .rst').tap(); check(await page.evaluate(() => window.__hub.spec().player.car.grip) === 2.4, 'Handy: Tippen auf Zurücksetzen')
+  await page.screenshot({ path: 'dist/shot-phone-werkstatt.png' })
 })
 await run('Ohne WebGPU', { viewport: { width: 800, height: 450 } }, '', async page => {
   const b = await page.evaluate(() => window.__hub.backend); check(b === 'webgl2' || b === 'webgpu', `Rückfall klappt (${b})`)
@@ -253,7 +486,7 @@ await run('GPU-Hinweis', { viewport: { width: 1280, height: 720 } }, '#webgl', a
   await page.click('#tab-system'); const sys = await page.textContent('#metrics')
   check(/GPU-Art/.test(sys) && /Grafikstufe/.test(sys) && /SwiftShader/.test(sys), 'System zeigt GPU, Art und Stufe')
   // Joni wählt eine Stufe → bleibt gespeichert und schlägt die Automatik
-  await page.click('#tab-ansicht'); await page.click('#quality [role=radio]:has-text("Hoch")')
+  await page.click('#tab-ansicht'); await page.selectOption('#quality', 'high')
   await page.reload(); await page.waitForFunction(() => window.__hub?.ready, null, { timeout: 60000 })
   check(await page.evaluate(() => window.__hub.tier()) === 'high', 'Eigene Grafikstufe bleibt nach Neuladen')
 })

@@ -84,6 +84,13 @@ await run('Häuserkampf Desktop', { viewport: { width: 1280, height: 720 } }, '#
   check(kill.dead && kill.pts > 0, `Gegner abgeschossen nach ${kill.n} Schritten (+${kill.pts} Punkte)`)
   await steps(page, 30)
 
+  // Werkstatt passt sich dem Ego-Shooter an: Maus-Zeilen statt Kamera-Abstand/Motor, Tasten mit Waffen-Belegung
+  const caps = await page.evaluate(() => ({ sens: !!document.querySelector('#pv-ansicht .trow[data-key="sens"]'), inv: !!document.querySelector('#pv-ansicht .trow[data-key="invertY"]'), dist: !!document.querySelector('#pv-ansicht .trow[data-key="camDist"]'), motor: !!document.querySelector('#pv-ansicht .trow[data-key="engine"]'), keys: [...document.querySelectorAll('#keymap .krow .tl-t')].map(e => e.textContent) }))
+  check(caps.sens && caps.inv && !caps.dist && !caps.motor && ['Nachladen', 'Granate', 'Feuermodus', 'Schießen'].every(k => caps.keys.includes(k)), `Shooter-Werkstatt: Maus-Zeilen, Waffen-Tasten (${caps.keys.length} Tasten)`)
+  await page.click('#tab-ansicht'); await page.fill('.trow[data-key="sens"] input.num', '150'); await page.press('.trow[data-key="sens"] input.num', 'Enter'); await page.click('#tab-werte')
+  check(await page.evaluate(() => window.__hub.prefs().sens) === 1.5, 'Maus-Empfindlichkeit geht ans Kit')
+  await page.click('#tab-ansicht'); await page.dblclick('.trow[data-key="sens"] .field'); await page.click('#tab-werte')
+
   // Regler über die Leiste: Schaden 23 → 60, wirkt sofort
   const num = '.trow[data-key="weapons.gewehr.dmg"] input.num'
   await page.fill(num, '60'); await page.press(num, 'Enter'); await steps(page, 1)

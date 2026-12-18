@@ -3,7 +3,9 @@ import { bootWithHot } from '../kit/hot.js'
 import { STYLES } from '../kit/styles.js'
 import { CATALOG } from '../kit/models.js'
 import { isCoarsePointer } from '../kit/input.js'
-import { loadTune, mountTune, control, segmented, store } from './tune.js'
+import { loadTune, mountTune, mountGroups, setupSearch, store, same } from './tune.js'
+import { mountKeys } from './keys.js'
+import { PREFS, setPrefs } from '../kit/prefs.js'
 import { mountAssets } from './assets.js'
 import { mountLibrary } from './library.js'
 import { TIER_NAMES, TIER_HINT, TIERS, tierPixelRatio } from '../kit/tiers.js'
@@ -55,16 +57,36 @@ const liveAssets = {
 // ---------- Oberfläche ----------
 const tuneRows = loadTune(slug, game) // gespeicherte Regler-Werte vor dem Start anwenden
 let liveSpec = null, restartGame = null, tuneUI = null
-// Ansicht-Einstellungen (für jedes Spiel gleich), gespeichert im Browser
+// Ansicht-Einstellungen (für jedes Spiel gleich), gespeichert im Browser ('spielwerk-ansicht').
+// Welche Kamera-/Ton-Zeilen erscheinen, hängt von der Laufzeit ab (Verfolger-Kamera, Maus-Blick, Motor-Klang).
+const RT = game.runtime === 'foot' || game.runtime === 'huepf' || game.runtime === 'moto' ? game.runtime : 'car'
+const CAPS = { camDist: RT === 'car' || RT === 'moto', mouse: RT === 'foot' || RT === 'huepf', engine: RT === 'car' || RT === 'moto' }
+const AUTO3 = [['auto', 'Auto', 'Wie die Grafikstufe'], ['on', 'An'], ['off', 'Aus']]
 const VIEW_ROWS = [
-  { key: 'fov', label: 'Sichtfeld-Zusatz', min: -20, max: 30, step: 1, unit: '°', def: 0, hint: 'Mehr = weiter Blick, mehr Tempo-Gefühl' },
-  { key: 'res', label: 'Render-Auflösung', min: 50, max: 100, step: 5, unit: '%', def: 100, hint: 'Weniger = flüssiger auf schwachen Geräten' },
-  { key: 'speed', label: 'Spieltempo', min: 0.25, max: 2, step: 0.05, unit: '×', def: 1, digits: 2, hint: 'Zeitlupe oder Zeitraffer (Physik bleibt genau)' },
-  { key: 'vol', label: 'Lautstärke', min: 0, max: 100, step: 5, unit: '%', def: 100 },
-  { key: 'fps', label: 'FPS-Anzeige', type: 'toggle', def: false, hint: 'Kleine Bildrate-Anzeige im Spiel' },
-]
+  { group: 'Grafik-Details', key: 'shadows', label: 'Schatten', type: 'choice', def: 'auto', options: [['auto', 'Auto', 'Wie die Grafikstufe'], ['off', 'Aus'], ['1024', '1K', 'Schattenkarte 1024 px'], ['2048', '2K', 'Schattenkarte 2048 px'], ['4096', '4K', 'Schattenkarte 4096 px, am schärfsten']], hint: 'Schärfe der Schatten. Auto = wie die Grafikstufe (Niedrig: keine). 1K–4K gilt auf jeder Stufe.', search: 'shadow schärfe' },
+  { group: 'Grafik-Details', key: 'view', label: 'Sichtweite', min: 50, max: 250, step: 10, unit: '%', def: 100, hint: 'Wie weit man durch den Dunst sieht', search: 'nebel fog weite' },
+  { group: 'Grafik-Details', key: 'ao', label: 'Ecken-Schatten', type: 'choice', def: 'auto', options: AUTO3, hint: 'Weiche Schatten in Ecken und Ritzen (AO)', search: 'ao gtao umgebungsverdeckung' },
+  { group: 'Grafik-Details', key: 'bloom', label: 'Glühen', type: 'choice', def: 'auto', options: AUTO3, hint: 'Helle Stellen strahlen (Bloom)', search: 'bloom' },
+  { group: 'Grafik-Details', key: 'motion', label: 'Bewegungsunschärfe', type: 'choice', def: 'auto', options: AUTO3, hint: 'Verwischt bei Tempo (Standard nur auf Ultra)', search: 'motion blur' },
+  { group: 'Grafik-Details', key: 'grain', label: 'Filmkorn & Vignette', type: 'choice', def: 'auto', options: AUTO3, hint: 'Kino-Korn und dunklere Bildränder', search: 'grain' },
+  { group: 'Grafik-Details', key: 'aa', label: 'Kantenglättung', type: 'choice', def: 'auto', options: [['auto', 'Auto', 'Wie die Grafikstufe'], ['off', 'Aus'], ['fxaa', 'FXAA', 'Schnell'], ['smaa', 'SMAA', 'Schöner, etwas langsamer']], hint: 'Glättet Treppchen an Kanten', search: 'antialiasing aa' },
+  { group: 'Grafik-Details', key: 'res', label: 'Render-Auflösung', min: 50, max: 100, step: 5, unit: '%', def: 100, hint: 'Weniger = flüssiger auf schwachen Geräten', search: 'auflösung pixel' },
+  { group: 'Grafik-Details', key: 'fps', label: 'FPS-Anzeige', type: 'toggle', def: false, hint: 'Bilder pro Sekunde und Bildzeit-Verlauf unten links im Spiel', search: 'frametime fps bildrate' },
+  // „Blick“ (für alle Spiele gleich) – getrennt von der Spiel-Gruppe „Kamera“ unter Werte
+  { group: 'Blick', key: 'fov', label: 'Weitwinkel', min: -20, max: 30, step: 1, unit: '°', def: 0, hint: 'Grad zusätzlich zum Sichtfeld des Spiels: mehr = weiter Blick, mehr Tempo-Gefühl', search: 'fov sichtfeld kamera' },
+  CAPS.camDist && { group: 'Blick', key: 'camDist', label: 'Kamera-Abstand', min: 60, max: 180, step: 5, unit: '%', def: 100, hint: 'Abstand der Verfolger-Kamera', search: 'distanz kamera' },
+  CAPS.mouse && { group: 'Blick', key: 'sens', label: 'Maus-Tempo', min: 20, max: 300, step: 5, unit: '%', def: 100, hint: 'Empfindlichkeit beim Umsehen mit der Maus', search: 'maus empfindlichkeit sensitivity' },
+  CAPS.mouse && { group: 'Blick', key: 'invertY', label: 'Maus Y umkehren', type: 'toggle', def: false, hint: 'Maus nach vorn = nach unten schauen', search: 'invert' },
+  { group: 'Ton', key: 'vol', label: 'Gesamt', min: 0, max: 100, step: 5, unit: '%', def: 100, search: 'lautstärke volume master' },
+  { group: 'Ton', key: 'sfx', label: 'Effekte', min: 0, max: 100, step: 5, unit: '%', def: 100, hint: 'Schüsse, Treffer, Sprünge, Jubel', search: 'lautstärke sound' },
+  CAPS.engine && { group: 'Ton', key: 'engine', label: 'Motor', min: 0, max: 100, step: 5, unit: '%', def: 100, search: 'lautstärke motor' },
+  { group: 'Spiel', key: 'speed', label: 'Spieltempo', min: 0.25, max: 2, step: 0.05, unit: '×', def: 1, digits: 2, hint: 'Zeitlupe oder Zeitraffer (Physik bleibt genau)', search: 'zeitlupe zeit' },
+].filter(Boolean)
 const view = Object.fromEntries(VIEW_ROWS.map(r => [r.key, r.def]))
-{ const sv = store.get('spielwerk-ansicht', {}); for (const r of VIEW_ROWS) if (typeof sv[r.key] === typeof r.def) view[r.key] = sv[r.key] }
+{ const sv = store.get('spielwerk-ansicht', {}); for (const r of VIEW_ROWS) if (typeof sv[r.key] === typeof r.def && (r.type !== 'choice' || r.options.some(o => o[0] === sv[r.key]))) view[r.key] = sv[r.key] }
+// An das Kit weitergeben (Schatten, Sichtweite, Effekte, Kamera, Maus)
+const syncPrefs = () => setPrefs({ shadows: view.shadows === 'auto' || view.shadows === 'off' ? view.shadows : +view.shadows, view: view.view / 100, ao: view.ao, bloom: view.bloom, motion: view.motion, grain: view.grain, aa: view.aa, camDist: (view.camDist ?? 100) / 100, sens: (view.sens ?? 100) / 100, invertY: !!view.invertY })
+syncPrefs()
 let applyView = () => { }
 let post = null, photo = null
 
@@ -83,17 +105,34 @@ function renderCatalog() {
   $('catCount').textContent = `${rows.length} von ${CATALOG.length} Teilen`
 }
 let catKind = ''
+// Zahlen überall deutsch (Komma, Punkt als Tausender nur ab 5 Stellen)
+const nf = (v, d = 0) => (+v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d })
+const METRIC_LABEL = { backend: 'Grafik-Backend', gpu: 'GPU', gpuArt: 'GPU-Art', stufe: 'Grafikstufe', effekte: 'Effekte', fps: 'FPS', p95: 'Bildzeit p95', ladezeit: 'Ladezeit bis Bild', engine: 'Engine geladen', cache: 'Engine aus Cache', zustand: 'Zustand', touch: 'Touch', audio: 'Klang' }
+const metricText = (k, v) => k === 'p95' ? (typeof v === 'number' ? nf(v, 1) + ' ms' : v) : k === 'fps' && typeof v === 'number' ? nf(v) : String(v)
 function renderMetrics() {
+  // Inspektor-Zeilen wie in Werte/Ansicht: Name links, Wert rechts, Haarlinien
   const dl = $('metrics'); dl.textContent = ''
-  const label = { backend: 'Grafik-Backend', gpu: 'GPU', gpuArt: 'GPU-Art', stufe: 'Grafikstufe', effekte: 'Effekte', fps: 'fps', p95: 'p95 Frame (ms)', ladezeit: 'Ladezeit bis Bild', engine: 'Engine geladen', cache: 'Engine aus Cache', zustand: 'Zustand', touch: 'Touch', audio: 'Klang' }
-  for (const [k, v] of Object.entries(metrics)) { const dt = document.createElement('dt'); dt.textContent = label[k]; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd) }
+  for (const [k, v] of Object.entries(metrics)) {
+    const row = document.createElement('div'); row.className = 'mrow'
+    const dt = document.createElement('dt'); dt.textContent = METRIC_LABEL[k]; const dd = document.createElement('dd'); dd.textContent = metricText(k, v); dd.title = dd.textContent
+    row.append(dt, dd); dl.append(row)
+  }
 }
-const seg = {}
+const disp = {} // Darstellung: Stil, Kamera, Grafikstufe wie im laufenden Spiel
+let viewUI = null, keysUI = null, autoTierNow = null
+// Nur Touch, keine Maus/Tastatur (Handy): Tastenbelegung ist dort egal → Reiter „Tasten“ aus
+const touchOnly = isCoarsePointer() && !matchMedia('(any-pointer:fine)').matches
+let searching = false
+// Werkzeugleiste (Voreinstellungen, A/B) steht oben fest, nur unter „Werte“ und nicht während einer Suche
+const syncBar = () => { const t = document.querySelector('#side [role=tab][aria-selected=true]'); $('tuneBar').hidden = t?.id !== 'tab-werte' || searching || !tuneRows.length }
 function setupTabs() {
-  const tabs = [...document.querySelectorAll('#side [role=tab]')]
+  if (touchOnly) { $('tab-tasten').hidden = true; $('pv-tasten').hidden = true }
+  const tabs = [...document.querySelectorAll('#side [role=tab]')].filter(t => !t.hidden)
   const pick = (t, focus) => {
     for (const x of tabs) { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $(x.getAttribute('aria-controls')).hidden = !on }
     if (focus) t.focus(); store.set('spielwerk-tab', t.id); if (t.id === 'tab-system') renderMetrics()
+    $('finder').hidden = t.id === 'tab-assets' || t.id === 'tab-system'
+    syncBar()
   }
   for (const t of tabs) {
     t.onclick = () => pick(t)
@@ -114,19 +153,53 @@ function setupUI(spec) {
   for (const [k, v] of Object.entries(GAMES)) { const o = document.createElement('option'); o.value = k; o.textContent = v.title; o.selected = k === slug; sel.append(o) }
   sel.onchange = () => { const k = sel.value; if (k === slug) return; window.__hotSnapshot?.(); try { localStorage.setItem('spielwerk-spiel', k) } catch { } location.reload() }
   setupTabs()
-  // Ansicht
-  const segInto = (id, items, cur, fn) => { const s = segmented(items, cur, fn, $(id).getAttribute('aria-label')); $(id).replaceWith(s.el); s.el.id = id; seg[id] = s }
-  segInto('styles', Object.entries(STYLES).map(([k, v]) => [k, v.name]), spec.style, k => { api?.setStyle(k); $('styleHint').textContent = STYLES[k].hint })
-  $('styleHint').textContent = STYLES[spec.style].hint
-  segInto('cams', spec.camera.map(c => [c, CAM_NAMES[c] || c]), spec.camera[0], k => api?.setCamera(k))
-  segInto('quality', Object.entries(TIER_NAMES), spec.quality, k => { setTier(k); store.set('spielwerk-grafik', k) })
-  $('photoBtn').onclick = () => photo?.enter()
-  const vctl = {}
-  const setView = (k, v) => { view[k] = v; vctl[k].set(v); store.set('spielwerk-ansicht', view); applyView(k) }
-  for (const r of VIEW_ROWS) { vctl[r.key] = control(r, view[r.key], v => setView(r.key, v)); $('view').append(vctl[r.key].el) }
-  $('viewReset').onclick = () => { for (const r of VIEW_ROWS) if (view[r.key] !== r.def) setView(r.key, r.def) }
+  // Ansicht: Darstellung (Stil, Kamera, Stufe, Fotomodus) + Grafik-Details + Kamera + Ton + Spiel, als Inspektor-Gruppen
+  const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+  const photoRow = h('div', 'trow act'); photoRow.append(h('span', 'mk'), h('span', 'tl', 'Fotomodus'), h('span'))
+  const pb = h('button', 'btn sm', 'Starten'); pb.id = 'photoBtn'; pb.type = 'button'; pb.title = 'Spiel hält an, freie Kamera, Tiefenunschärfe, Foto in doppelter Auflösung'
+  pb.append(h('kbd', null, 'F')); pb.onclick = () => photo?.enter()
+  const pc = h('div', 'tctl'); pc.append(pb); photoRow.append(pc)
+  const qHint = h('p', 'rowline'); qHint.id = 'qualityHint'
+  const fxRow = h('p', 'rowline'); fxRow.id = 'fxNow'
+  disp.style = spec.style; disp.cams = spec.camera[0]; disp.quality = spec.quality
+  const DISP_ROWS = [
+    { group: 'Darstellung', key: 'style', id: 'styles', label: 'Art-Style', type: 'choice', def: spec.style, options: Object.entries(STYLES).map(([k, v]) => [k, v.name, v.hint]), search: 'stil look toon realistisch' },
+    spec.camera.length > 1 && { group: 'Darstellung', key: 'cams', id: 'cams', label: 'Kamera', type: 'choice', def: spec.camera[0], options: spec.camera.map(c => [c, CAM_NAMES[c] || c]), search: 'ansicht perspektive' },
+    { group: 'Darstellung', key: 'quality', id: 'quality', label: 'Grafikstufe', type: 'choice', def: spec.quality, options: Object.entries(TIER_NAMES).map(([k, v]) => [k, v, TIER_HINT[k]]), hint: 'Standard = automatisch nach Grafikkarte', search: 'qualität preset tier' },
+    { group: 'Darstellung', type: 'custom', el: qHint, label: 'Grafikstufe', search: 'grafikstufe' },
+    { group: 'Darstellung', type: 'custom', el: photoRow, label: 'Fotomodus', search: 'foto screenshot bild' },
+    { group: 'Grafik-Details', type: 'custom', el: fxRow, label: 'Aktive Effekte', search: 'effekte aktiv' },
+  ].filter(Boolean)
+  const vrows = [...DISP_ROWS, ...VIEW_ROWS]
+  const isDisp = r => r.key in disp && DISP_ROWS.includes(r)
+  const setView = (k, v) => { view[k] = v; viewUI.ctl.get(k)?.set(v); store.set('spielwerk-ansicht', view); applyView(k); viewUI.refresh() }
+  const setDisp = (k, v) => {
+    disp[k] = v
+    if (k === 'style') api?.setStyle(v)
+    else if (k === 'cams') api?.setCamera(v)
+    else { setTier(v); store.set('spielwerk-grafik', hashTier || v !== autoTierNow ? v : '') }
+    syncChips()
+  }
+  viewUI = mountGroups($('view'), vrows, { value: r => isDisp(r) ? disp[r.key] : view[r.key], apply: (r, v) => isDisp(r) ? setDisp(r.key, v) : setView(r.key, v), closedKey: 'spielwerk-ansicht-zu' })
+  // Tasten
+  keysUI = mountKeys($('keymap'), { slug, runtime: RT })
   // Spiel-Werte
-  tuneUI = mountTune($('tune'), $('tuneFoot'), tuneRows, { slug, game, live: () => liveSpec, api: () => api, restart: () => restartGame?.() })
+  tuneUI = mountTune($('tune'), $('tuneFoot'), tuneRows, { slug, game, live: () => liveSpec, api: () => api, restart: () => restartGame?.(), bar: $('tuneBar'), onCompare: on => { $('abBadge').hidden = !on } })
+  syncBar()
+  // Suche über Werte, Ansicht und Tasten
+  setupSearch($('setSearch'), $('setSearchX'), ['werte', 'ansicht', 'tasten'].filter(k => !$('tab-' + k).hidden).map(k => ({ pane: $('pv-' + k), tab: $('tab-' + k) })), on => { searching = on; syncBar() })
+  addEventListener('keydown', e => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.target?.closest?.('input,textarea,select,[contenteditable]')) return
+    e.preventDefault(); const t = document.querySelector('#side [role=tab][aria-selected=true]')
+    if (!['tab-werte', 'tab-ansicht', 'tab-tasten'].includes(t?.id) || t.hidden) $('tab-werte').click()
+    $('setSearch').focus()
+  })
+  $('setSearch').addEventListener('input', () => {
+    // Keine Treffer im offenen Reiter, aber woanders: dorthin wechseln
+    const t = document.querySelector('#side [role=tab][aria-selected=true]'), hits = x => +($(x).querySelector('.hits')?.textContent || 0)
+    if (!$('setSearch').value.trim() || !t || hits(t.id) > 0) return
+    const other = ['tab-werte', 'tab-ansicht', 'tab-tasten'].find(x => !$(x).hidden && hits(x) > 0); if (other) $(other).click()
+  })
   // Assets
   const kinds = [...new Set(CATALOG.map(a => a.kind))]
   $('catKinds').innerHTML = ''
@@ -141,7 +214,7 @@ function setupUI(spec) {
   $('panelBtn').onclick = () => { const o = $('side').classList.toggle('open'); $('panelBtn').setAttribute('aria-expanded', o); syncSide() }
   narrow.addEventListener('change', syncSide); syncSide()
   $('copyMetrics').onclick = async () => {
-    const txt = 'Spielwerk Messwerte\n' + Object.entries(metrics).map(([k, v]) => `${k}: ${v}`).join('\n') + `\nUA: ${navigator.userAgent}\nBildschirm: ${innerWidth}x${innerHeight} @${devicePixelRatio}`
+    const txt = 'Spielwerk Messwerte\n' + Object.entries(metrics).map(([k, v]) => `${METRIC_LABEL[k]}: ${metricText(k, v)}`).join('\n') + `\nUA: ${navigator.userAgent}\nBildschirm: ${innerWidth}x${innerHeight} @${devicePixelRatio}`
     try { await navigator.clipboard.writeText(txt); $('copyMsg').textContent = 'Kopiert – einfach in den Chat einfügen.' }
     catch { $('copyMsg').textContent = 'Kopieren blockiert. Bitte die Werte oben abtippen oder einen Screenshot schicken.' }
   }
@@ -169,7 +242,9 @@ function syncPause() {
 }
 function syncChips() {
   if (!api) return
-  seg.styles?.set(api.style); seg.cams?.set(api.camera); seg.quality?.set(api.quality)
+  disp.style = api.style; disp.cams = api.camera; disp.quality = api.quality
+  for (const k of ['style', 'cams', 'quality']) viewUI?.ctl.get(k)?.set(disp[k])
+  viewUI?.refresh()
   $('qualityHint').textContent = TIER_HINT[api.quality] || ''
 }
 // Stufe wechseln: Spiel (Schatten, Details), Nachbearbeitung und Pixeldichte ziehen nach
@@ -217,6 +292,9 @@ async function boot() {
   metrics.gpuArt = KIND_NAMES[gpu.kind] || gpu.kind
   const autoT = autoTier(gpu.kind, adapter)
   { const saved = store.get('spielwerk-grafik', ''); tier = tier || (TIERS.includes(saved) ? saved : autoT) }
+  // Standard der Grafikstufe = Automatik (Zurücksetzen-Pfeil führt dorthin zurück)
+  autoTierNow = hashTier || autoT
+  { const c = viewUI?.ctl.get('quality'); if (c) { c.r.def = autoTierNow; c.set(tier) } }
   metrics.stufe = TIER_NAMES[tier] + (hashTier ? ' (fest)' : store.get('spielwerk-grafik', '') ? ' (deine Wahl)' : ' (automatisch)')
   gpu.banner = mountGpuBanner($('gpuBanner'), gpu)
   const scene = new THREE.Scene()
@@ -229,23 +307,39 @@ async function boot() {
   applyView = k => {
     if (!k || k === 'res') { renderer.setPixelRatio(tierPixelRatio(api?.quality || tier, devicePixelRatio) * view.res / 100); resize() }
     if (!k || k === 'vol') audio.setVolume(view.vol / 100)
+    if (!k || k === 'sfx' || k === 'engine') audio.setMix({ sfx: view.sfx / 100, engine: (view.engine ?? 100) / 100 })
     if (!k || k === 'fps') $('fpsOv').hidden = !view.fps
+    syncPrefs()
+    // Schatten + Sichtweite stecken im Licht: Stil neu anwenden (wie beim Stufenwechsel), Effekte baut post.js selbst neu
+    if (api && (k === 'shadows' || k === 'view')) api.setQuality(api.quality)
   }
   applyView()
   // Bild malen: Sichtfeld-Zusatz nur für dieses Bild aufschlagen (Spiele setzen fov selbst).
   // Nachbearbeitung (post.js) je Stil + Stufe; Bewegungsunschärfe wächst mit dem Kamera-Tempo.
   post = createPost(renderer, scene, camera)
   const lastCam = new THREE.Vector3(); let motion = 0, shownFx = ''
+  const drawInfo = { far: 0 }
   const draw = (dt = 1 / 60) => {
     const off = photo?.on ? 0 : view.fov
-    if (off) { camera.fov = Math.max(10, Math.min(150, camera.fov + off)); camera.updateProjectionMatrix() }
+    // Sichtweite > 100 %: Nebel liegt weiter weg als die Kamera-Ferne (600 m) – Ferne mitziehen, sonst wird hart abgeschnitten.
+    // Linearer Nebel: bis Nebel-Ende; Exp²-Nebel: bis ~95 % Nebel (√3 / Dichte). Höchstens 2000 m (Tiefengenauigkeit).
+    const fog = scene.fog, far0 = camera.far
+    const needFar = fog && PREFS.view > 1 ? Math.min(2000, (fog.isFogExp2 ? Math.sqrt(3) / Math.max(1e-5, fog.density) : fog.far) * 1.1) : 0
+    if (needFar > far0) camera.far = needFar
+    if (off) camera.fov = Math.max(10, Math.min(150, camera.fov + off))
+    if (off || camera.far !== far0) camera.updateProjectionMatrix()
+    drawInfo.far = camera.far
     const v = camera.position.distanceTo(lastCam) / Math.max(dt, 1e-3); lastCam.copy(camera.position)
     // Sprünge (Neustart, Test-Schritte, Kamerawechsel) sind kein Tempo → keine Unschärfe
     const want = photo?.on || window.__hub.manual || v > 120 ? 0 : Math.min(1, Math.max(0, (v - 15) / 40)) * 0.45 * Math.min(1, 1 / 60 / Math.max(dt, 1e-3))
     motion = want === 0 ? 0 : motion + (want - motion) * 0.1
     post.render(api?.style || 'toon', api?.quality || tier, motion)
-    if (off) { camera.fov -= off; camera.updateProjectionMatrix() }
-    const fx = post.info.effects.join(' · '); if (fx !== shownFx) { shownFx = fx; metrics.effekte = fx || 'keine' }
+    if (off) camera.fov -= off
+    if (off || camera.far !== far0) { camera.far = far0; camera.updateProjectionMatrix() }
+    // Aktive Effekte inkl. Schatten (Schärfe aus Werkstatt-Wahl oder Stufe), damit man sieht, was wirklich läuft
+    const q = api?.quality || tier, shSize = typeof PREFS.shadows === 'number' ? PREFS.shadows : { ultra: 4096, high: 2048 }[q] || 1024
+    const list = [renderer.shadowMap.enabled && `Schatten ${shSize / 1024}K`, ...post.info.effects.filter(e => e !== 'MSAA')].filter(Boolean)
+    const fx = list.join(', '); if (fx !== shownFx) { shownFx = fx; metrics.effekte = fx || 'keine'; $('fxNow').textContent = 'Aktiv: ' + (fx || 'keine Effekte, nur MSAA-Kantenglättung') }
   }
   photo = createPhoto({ stage: $('stage'), canvas, camera, post, renderer, resize, draw: () => draw(), getApi: () => api, hud, onChange: on => { if (!on) input.read() } })
 
@@ -259,10 +353,10 @@ async function boot() {
       await startGameWithHooks(restored)
       if (restored?.running) { running = true; $('startOv').classList.add('hidden') }
       $('loading').classList.add('hidden')
-      metrics.ladezeit = Math.round(performance.now() - t0) + ' ms'
+      metrics.ladezeit = nf(Math.round(performance.now() - t0)) + ' ms'
       const res = performance.getEntriesByType('resource').filter(r => /engine|three|chunk/.test(r.name) || r.name.endsWith('.js'))
       const bytes = res.reduce((a, r) => a + (r.encodedBodySize || 0), 0), cached = res.length && res.every(r => r.transferSize === 0)
-      metrics.engine = bytes ? (bytes / 1048576).toFixed(2) + ' MB' : 'unbekannt'
+      metrics.engine = bytes ? nf(bytes / 1048576, 2) + ' MB' : 'unbekannt'
       metrics.cache = res.length ? (cached ? 'ja' : 'nein') : 'unbekannt'
       renderMetrics()
       window.__hub.ready = true
@@ -314,7 +408,7 @@ async function boot() {
     stats.frame(performance.now() - t + 0)
     metricT += realDt
     fpsT += realDt
-    if (view.fps && fpsT > 0.5) { fpsT = 0; const s = createSnap(); $('fpsOv').textContent = `${s.fps} fps · p95 ${s.p95} ms${view.speed !== 1 ? ` · ${String(view.speed).replace('.', ',')}×` : ''}` }
+    if (view.fps && fpsT > 0.25) { fpsT = 0; const s = createSnap(); $('fpsTxt').textContent = `${s.fps} FPS   Bildzeit p95 ${nf(s.p95, 1)} ms${view.speed !== 1 ? `   Tempo ${nf(view.speed, 2)}×` : ''}`; drawGraph() }
     if (metricT > 1) { metricT = 0; const s = createSnap(); metrics.fps = s.fps; metrics.p95 = s.p95; adapt(s.fps); if (!$('pv-system').hidden) renderMetrics() }
     if (!window.__hub.manual) requestAnimationFrame(frame)
   }
@@ -328,7 +422,21 @@ async function boot() {
   }
   // fps aus echten Frame-Abständen
   const gaps = []; let lastF = performance.now()
-  const createSnap = () => { const avg = gaps.reduce((a, b) => a + b, 0) / (gaps.length || 1); const s = [...gaps].sort((a, b) => a - b); return { fps: Math.round(1000 / (avg || 1)), p95: s.length ? s[Math.floor(s.length * 0.95)].toFixed(1) : 0 } }
+  const createSnap = () => { const avg = gaps.reduce((a, b) => a + b, 0) / (gaps.length || 1); const s = [...gaps].sort((a, b) => a - b); return { fps: Math.round(1000 / (avg || 1)), p95: s.length ? Math.round(s[Math.floor(s.length * 0.95)] * 10) / 10 : 0 } }
+  // Bildzeit-Verlauf (letzte 120 Bilder): helle Balken auf dunkler Spur, Maßstab wächst mit (bis 250 ms),
+  // gelbe Linie = 16,7 ms (60 FPS). Langsame Bilder (über 33 ms) bekommen nur eine rote Kappe – kein roter Block.
+  const drawGraph = () => {
+    const c = $('fpsGraph'), x = c.getContext('2d'), W = c.width, H = c.height; x.clearRect(0, 0, W, H)
+    x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(0, 0, W, H)
+    const top = Math.min(250, Math.max(40, Math.max(...gaps, 0) * 1.15)), y = ms => H - Math.min(H, ms / top * H)
+    const n = gaps.length, bw = W / 120
+    for (let i = 0; i < n; i++) {
+      const ms = gaps[i], t = y(ms), bx = W - (n - i) * bw, w = Math.max(1, bw - 0.3)
+      x.fillStyle = 'rgba(232,237,239,.62)'; x.fillRect(bx, t, w, H - t)
+      if (ms > 33.3) { x.fillStyle = '#ff6a52'; x.fillRect(bx, t, w, 2) }
+    }
+    x.fillStyle = '#ffc21a'; x.fillRect(0, Math.round(y(16.7)), W, 1)
+  }
   const gapTick = now => { gaps.push(now - lastF); lastF = now; if (gaps.length > 120) gaps.shift(); if (!window.__hub.manual) requestAnimationFrame(gapTick) }
   requestAnimationFrame(gapTick)
   requestAnimationFrame(frame)
@@ -344,6 +452,7 @@ async function boot() {
     metrics: () => ({ ...metrics }),
     loadModel: (url, o) => import('../kit/assets.js').then(m => m.loadModel(url, { spec: liveSpec, ...o })),
     live: liveAssets, restart: () => restartGame(), gameDef: () => game,
+    scene: () => scene, prefs: () => ({ ...PREFS }), drawInfo: () => ({ ...drawInfo }), audio: () => ({ volume: audio.volume, ...audio.mix }), view: () => ({ ...view }), tune: () => tuneUI, keys: () => keysUI,
   })
 }
 window.__hub = { ready: false, manual: false }

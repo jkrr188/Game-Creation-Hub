@@ -6,6 +6,7 @@
 import * as THREE from 'three/webgpu'
 import { createWorld } from '../physics.js'
 import { applyStyle } from '../styles.js'
+import { PREFS, shadowsOn } from '../prefs.js'
 import { createFx } from '../fx.js'
 import { BUILD } from '../models.js'
 import { loadTextureSet, groundSpec, loadSky, reportModelError } from '../assets.js'
@@ -84,7 +85,7 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
     if (o.x != null || o.z != null) obj.position.set(o.x ?? 0, o.y ?? groundY(o.x ?? 0, o.z ?? 0), o.z ?? 0)
     if (o.yaw != null) obj.rotation.y = o.yaw * Math.PI / 180
     root.add(obj)
-    obj.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = quality !== 'low'; if (m.userData.role && !m.userData.footMat) m.material = makeMat(m) } })
+    obj.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = shadowsOn(quality); if (m.userData.role && !m.userData.footMat) m.material = makeMat(m) } })
     settleTree(obj)
     if (o.solid) {
       obj.updateMatrixWorld(true)
@@ -529,13 +530,13 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
   let blob = null, t = 0
   function updateCamera(dt) {
     const c = C(), T = hh.touch
-    const sens = 0.0026
+    const sens = 0.0026 * (PREFS.sens || 1) // Werkstatt → Kamera: Maus-Empfindlichkeit
     const lx = look.x + T.look.x * 1.7, ly = look.y + T.look.y * 1.7
     look.x = look.y = 0; T.look.x = T.look.y = 0
     if (!g.paused) {
       if (lx || ly || camTurn) cam.manualT = 0; else cam.manualT += dt
       cam.yaw -= lx * sens + camTurn * dt * 2.4
-      cam.pitchOff = clamp(cam.pitchOff + ly * sens, -0.6, 0.9)
+      cam.pitchOff = clamp(cam.pitchOff + ly * sens * (PREFS.invertY ? -1 : 1), -0.6, 0.9)
     }
     const base = Math.atan2(c.height, c.distance), dist = Math.hypot(c.height, c.distance)
     // Nachführen: beim Laufen langsam hinter die Figur, Neigung zurück
@@ -668,7 +669,7 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
     if (W().fogColor != null && scene.fog) scene.fog.color.set(W().fogColor)
     settleTree(scene)
     level.setStyle(style); restyle(hero, style); if (ghostMesh) restyle(ghostMesh, style)
-    const sh = quality !== 'low'
+    const sh = shadowsOn(quality)
     // Schatten nur um die Figur (Sonne läuft mit): engerer Ausschnitt = schärfere Kanten, weiche Kanten statt Treppen
     if (sh && ctx.sun) {
       const e = quality === 'ultra' ? 40 : 30

@@ -74,7 +74,7 @@ export function footSetup({ main = 'gewehr', weapons = ['pistole', 'gewehr', 'sc
   const W = WEAPONS[main]
   const tune = [
     { group: 'Waffe', key: `weapons.${main}.dmg`, label: 'Schaden', min: 5, max: 150, step: 1, hint: `${W.name}: Schaden je Treffer (Kopf ×2)` },
-    { group: 'Waffe', key: `weapons.${main}.rpm`, label: 'Feuerrate', min: 30, max: 1200, step: 10, unit: 'Schuss/min' },
+    { group: 'Waffe', key: `weapons.${main}.rpm`, label: 'Feuerrate', min: 30, max: 1200, step: 10, unit: '/min' },
     { group: 'Waffe', key: `weapons.${main}.recoil`, label: 'Rückstoß', min: 0, max: 3, step: 0.05, show: 100, unit: '%' },
     { group: 'Waffe', key: `weapons.${main}.mag`, label: 'Magazin', min: 1, max: 100, step: 1, unit: 'Schuss' },
     { group: 'Waffe', key: `weapons.${main}.reload`, label: 'Nachladen', min: 0.3, max: 5, step: 0.05, unit: 's' },

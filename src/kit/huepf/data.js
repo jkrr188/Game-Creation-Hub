@@ -37,7 +37,7 @@ export function huepfSetup({ dash = true, doubleJump = true } = {}) {
       { group: 'Sprung', key: 'player.coyote', label: 'Kanten-Gnade', min: 0, max: 0.3, step: 0.01, show: 1000, unit: 'ms', hint: 'So lange darf man nach der Kante noch springen' },
       { group: 'Laufen', key: 'player.speed', label: 'Tempo', min: 3, max: 16, step: 0.1, show: 3.6, unit: 'km/h' },
       { group: 'Laufen', key: 'player.accel', label: 'Antritt', min: 10, max: 160, step: 1, unit: 'm/s²', hint: 'Wie schnell die Figur los- und wieder anhält' },
-      { group: 'Laufen', key: 'player.airControl', label: 'Lenken in der Luft', min: 0, max: 1, step: 0.05, show: 100, unit: '%' },
+      { group: 'Laufen', key: 'player.airControl', label: 'Luft-Lenkung', min: 0, max: 1, step: 0.05, show: 100, unit: '%', search: 'lenken in der luft air control' },
       { group: 'Laufen', key: 'player.dash', label: 'Dash', min: 0, max: 35, step: 0.5, show: 3.6, unit: 'km/h', hint: '0 = aus · Shift / DASH, auch einmal in der Luft' },
       { group: 'Kamera', key: 'cam.distance', label: 'Abstand', min: 3, max: 16, step: 0.1, unit: 'm' },
       { group: 'Kamera', key: 'cam.height', label: 'Höhe', min: 0.3, max: 8, step: 0.1, unit: 'm' },

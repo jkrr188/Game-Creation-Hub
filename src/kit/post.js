@@ -13,6 +13,7 @@ import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js'
 import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js'
 
 export { TIERS, TIER_NAMES, TIER_HINT, tierPixelRatio } from './tiers.js'
+import { PREFS, pick, fxKey } from './prefs.js'
 
 // Farblooks (nach dem Tone-Mapping): Sättigung, Kontrast, Farbstich, Schatten/Lichter-Tönung, Vignette, Korn
 export const GRADES = {
@@ -58,11 +59,14 @@ export function createPost(renderer, scene, camera) {
   function build(style, tier) {
     const fx = []
     const hiQ = tier === 'high' || tier === 'ultra' || photo.on
+    // Einzelne Effekte (Werkstatt → Grafik-Details): 'auto' = wie die Stufe, sonst an/aus erzwungen
+    const useAO = pick(PREFS.ao, hiQ), useMotion = !photo.on && pick(PREFS.motion, tier === 'ultra'), useBloom = pick(PREFS.bloom, tier !== 'low')
+    const aa = PREFS.aa === 'auto' ? (tier === 'ultra' || photo.on ? 'smaa' : 'fxaa') : PREFS.aa
     freeOwned()
     const sp = own(pass(scene, camera, { samples: 0 }))
     const targets = { output }
-    if (hiQ) targets.normal = behindFx(normalView)
-    if (tier === 'ultra' && !photo.on) targets.velocity = behindFx(velocity, 2)
+    if (useAO) targets.normal = behindFx(normalView)
+    if (useMotion) targets.velocity = behindFx(velocity, 2)
     if (Object.keys(targets).length > 1) {
       const m = mrt(targets), keep = new THREE.BlendMode(THREE.MaterialBlending)
       for (const k of Object.keys(targets)) if (k !== 'output') m.setBlendMode(k, keep)
@@ -70,7 +74,7 @@ export function createPost(renderer, scene, camera) {
     }
     const color = sp.getTextureNode('output')
     let hdr = color
-    if (hiQ) {
+    if (useAO) {
       const a = own(ao(sp.getTextureNode('depth'), sp.getTextureNode('normal'), camera))
       a.resolutionScale = tier === 'ultra' ? 1 : 0.5
       a.radius.value = style === 'realistic' ? 0.6 : 0.45
@@ -82,10 +86,10 @@ export function createPost(renderer, scene, camera) {
     if (photo.on) {
       const d = own(dof(hdr, sp.getViewZNode(), u.focus, u.blurRange, u.blur))
       hdr = d; fx.push('Tiefenunschärfe')
-    } else if (tier === 'ultra') {
+    } else if (useMotion) {
       hdr = motionBlur(own(convertToTexture(hdr)), sp.getTextureNode('velocity').mul(u.motion), 12); fx.push('Bewegungsunschärfe')
     }
-    if (tier !== 'low') {
+    if (useBloom) {
       const real = style === 'realistic'
       const b = own(bloom(color, real ? 0.22 : 0.16, real ? 0.55 : 0.4, real ? 1.0 : 0.82))
       hdr = hdr.add(b); fx.push('Glühen')
@@ -93,8 +97,8 @@ export function createPost(renderer, scene, camera) {
     hdr = vec4(hdr.rgb.mul(u.exposure), 1)
     let out = renderOutput(hdr)
     out = graded(out); fx.push('Farblook')
-    out = own(tier === 'ultra' || photo.on ? smaa(out) : fxaa(out))
-    fx.push(tier === 'ultra' || photo.on ? 'SMAA' : 'FXAA')
+    if (photo.on || pick(PREFS.grain, hiQ)) fx.push('Filmkorn')
+    if (aa === 'smaa' || aa === 'fxaa') { out = own(aa === 'smaa' ? smaa(out) : fxaa(out)); fx.push(aa.toUpperCase()) }
     if (!pipeline) pipeline = new THREE.RenderPipeline(renderer)
     pipeline.outputColorTransform = false
     pipeline.outputNode = out
@@ -105,24 +109,28 @@ export function createPost(renderer, scene, camera) {
   function applyGrade(style, tier) {
     const g = GRADES[photo.on && photo.grade ? photo.grade : (STYLE_GRADE[style] || 'natuerlich')]
     const light = tier === 'medium' && !photo.on // Mittel: nur dezenter Look, keine Vignette/Korn
+    const film = photo.on || pick(PREFS.grain, tier === 'high' || tier === 'ultra') // Filmkorn + Vignette
     u.sat.value = light ? 1 + (g.sat - 1) * 0.5 : g.sat
     u.con.value = light ? 1 + (g.con - 1) * 0.5 : g.con
     u.tint.value.set(...g.tint); u.lo.value.set(...g.lo); u.hi.value.set(...g.hi)
-    u.vig.value = light ? 0 : g.vig
-    u.grain.value = light ? 0 : style === 'realistic' ? g.grain : g.grain * 0.4
+    u.vig.value = film ? g.vig : 0
+    u.grain.value = !film ? 0 : style === 'realistic' ? g.grain : g.grain * 0.4
     u.exposure.value = g.exp * (photo.on ? photo.exposure : 1)
     u.focus.value = photo.focus; u.blur.value = photo.blur
   }
 
+  // Niedrig malt direkt – außer ein Effekt ist in der Werkstatt ausdrücklich eingeschaltet
+  const forced = () => PREFS.ao === 'on' || PREFS.bloom === 'on' || PREFS.motion === 'on' || PREFS.grain === 'on' || PREFS.aa === 'fxaa' || PREFS.aa === 'smaa'
   return {
     u, photo,
     get info() { return info },
     // Jeden Frame: baut die Kette neu, wenn sich Stil/Stufe/Fotomodus geändert hat
     render(style, tier, motion = 0) {
-      const k = `${style}|${tier}|${photo.on}`
+      const k = `${style}|${tier}|${photo.on}|${fxKey()}`
+      const direct = tier === 'low' && !photo.on && !forced()
       if (k !== key) {
         key = k
-        if (tier === 'low' && !photo.on) { info = { tier, effects: ['MSAA'] }; freeOwned() }
+        if (direct) { info = { tier, effects: ['MSAA'] }; freeOwned() }
         else {
           try { info = { tier, effects: build(style, tier) } }
           catch (e) { console.warn('Nachbearbeitung geht nicht, male direkt', e); info = { tier, effects: ['MSAA'], error: String(e?.message || e) }; freeOwned(); pipeline?.dispose(); pipeline = null }
@@ -130,7 +138,7 @@ export function createPost(renderer, scene, camera) {
       }
       applyGrade(style, tier)
       u.motion.value = motion
-      if ((tier === 'low' && !photo.on) || !pipeline) renderer.render(scene, camera)
+      if (direct || !pipeline) renderer.render(scene, camera)
       else pipeline.render()
     },
     invalidate() { key = '' },
