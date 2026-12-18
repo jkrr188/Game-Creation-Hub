@@ -195,7 +195,7 @@ const hud = {
     const a = s.chips ?? s.ammo.map(x => x.n === Infinity ? '<b>MG ∞</b>' : `<b>🚀 ${x.n}</b>`).join('')
     if ($('ammo').innerHTML !== a) $('ammo').innerHTML = a
   },
-  gameOver(score, wave) { $('overTxt').textContent = `${score.toLocaleString('de-DE')} Punkte · bis Welle ${wave}`; $('overOv').classList.remove('hidden') },
+  gameOver(score, wave) { $('overTxt').textContent = `${score.toLocaleString('de-DE')} Punkte${wave ? ` · bis Welle ${wave}` : ''}`; $('overOv').classList.remove('hidden') },
 }
 
 // ---------- Start ----------

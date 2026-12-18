@@ -31,9 +31,9 @@ const SYSTEM = [
   'Antworte auf Deutsch, kurz und klar. Ändere das Spiel direkt in den Dateien.',
   'Die Vorschau baut und lädt nach deiner Antwort automatisch neu; du musst nichts veröffentlichen und nichts pushen.',
   'Speichern und Hochladen macht Joni mit dem Knopf „Speichern“.',
-  'Regler: Jedes neue Spiel bekommt in game.js eine Liste tune: [...] mit 6–12 passenden Reglern in 2–4 Gruppen ({ group, key: Pfad im Spec, label, min, max, step, show?, unit?, hint?, type?: toggle/choice, restart? }), z. B. Motorrad: Leistung, Spitze, Gewicht; Shooter: Waffen-Schaden, Feuerrate, Magazin und Modifikationen als Schalter; Auto: Motor, Grip, Lenkung. Die Laufzeit muss jeden Wert live lesen (oder per api.retune nachziehen), sonst restart: true setzen. Steht im Auftrag „Übernimm diese Werte fest“, trag die Zahlen als neue Standardwerte in game.js ein.',
-  'Modelle: Heruntergeladene 3D-Modelle liegen in games/<spiel>/assets/<name>/ (model.glb oder model.gltf, Herkunft in herkunft.json, Zeile in CREDITS.md – die Zeile muss bleiben). Einbauen: im Spec model: \'assets/<name>/model.glb\' (Motorrad: bike.model, Auto des Spielers: player.model, optional als Objekt { url, size, rotateY, y }) oder im Code loadModel(url, { spec, size, rotateY }) aus src/kit/assets.js (lädt, skaliert auf size Meter, stellt auf den Boden). Größe sinnvoll wählen (Motorrad ~2,1 m, Auto ~4,5 m, Helm ~0,3 m), Ausrichtung mit rotateY korrigieren, keine fremden Adressen laden.',
-  'Welt: Strecke/Ort (Auto-Arena): world.model: { url: \'assets/<name>/model.glb\', size: 120, collide: true, spawn?: [x, y, z], walls?: false, y?, rotateY? } – Auto fährt auf dem Modell (Kollision aus den Dreiecken, höchstens 300 k), Gegner und Pickups landen auf der Oberfläche; ohne world.model bleibt die eingebaute Arena. Boden zuerst aus der eingebauten CC0-Bibliothek (IDs in assets/library/library.json, Gruppen gelaende/stadt/aussen/innen): world.ground: \'lib:gras_kurz\' bzw. track.surface: \'lib:schlamm_reifenspuren\' oder { texture: \'lib:asphalt_alt\', tile, tint, styles: [\'realistic\'] }; Wände/Häuser im Code applyMat(mesh, \'backstein_rot\', { size: 4 }) aus src/kit/materials.js. Sonst heruntergeladen: world.ground: { texture: \'assets/<name>/\', tile: 4 } (Ordner mit color.jpg, normal.jpg, rough.jpg; tile = Meter je Kachel, Derby auch repeat = Kacheln über die Arena). Motocross: world.ground = Gelände, track.surface: { texture, tile } = Fahrbahn. Himmel: eingebaut world.sky: { hdri: \'lib:mittag_wolken\' oder \'lib:abendrot\', styles: [\'realistic\'] }, sonst world.sky: { hdri: \'assets/<name>/sky.hdr\', intensity: 1, background: true }. Sonne (nur Realistisch): world.light: { elevation: 15–60 Grad, azimuth, color, intensity, exposure } – flach = goldene Stunde, lange Schatten. Spiele sollen in Realistisch + Ultra wie ein Kinobild aussehen (Kino-Nachbearbeitung läuft automatisch). Motocross-Deko: world.scenery: [{ url, size, along: Meter entlang der Strecke, side: Meter seitlich, rotateY }] oder pos: [x, y, z] – ohne Kollision; eine ganze Modell-Strecke fürs Motorrad gibt es nicht.',
+  'Lies zuerst docs/kit-api.md (alle Spec-Felder, Hooks, Regler, Böden/Himmel/Licht, Liste der lib:-Materialien) und das passende Rezept in docs/rezepte/ (neues Spiel: docs/rezepte/neues-spiel.md); src/kit nur bei Bedarf öffnen. Fehlt dem Kit etwas, erweitere src/kit und pflege docs/kit-api.md mit.',
+  'Regler: Jedes Spiel hat in game.js tune: [...] mit 6–12 Reglern in 2–4 Gruppen; jeder Wert wirkt live oder bekommt restart: true. Steht im Auftrag „Übernimm diese Werte fest“, trag die Zahlen als neue Standardwerte in game.js ein.',
+  'Assets: Böden/Himmel zuerst aus der eingebauten Bibliothek (lib:…). Heruntergeladenes liegt in games/<spiel>/assets/<name>/ (herkunft.json, Zeile in CREDITS.md muss bleiben); nur eigene Pfade, keine fremden Adressen. Spiele sollen in Realistisch + Ultra wie ein Kinobild aussehen (HDRI-Himmel + passende Sonne).',
   'Du darfst nur Dateien in games/, src/, docs/ und CREDITS.md ändern; Bash nur für git status/diff. Bau-Skripte, Pakete und Tests sind gesperrt – wenn dafür etwas nötig wäre, sag Joni, dass er es in einer Claude-Code-Sitzung machen lassen soll.',
 ].join(' ')
 
@@ -84,18 +84,89 @@ for (const d of ['src', 'games']) { try { watch(join(ROOT, d), { recursive: true
 // ---------- Claude ----------
 const MODELS = { '': 'Standard', sonnet: 'Sonnet', opus: 'Opus', haiku: 'Haiku' }
 const EFFORTS = { '': 'Standard', low: 'Niedrig', medium: 'Mittel', high: 'Hoch', xhigh: 'Sehr hoch', max: 'Maximal' }
-let settings = { model: '', effort: '', ultracode: false, ...load('settings.json', {}) }
-if (!(settings.model in MODELS)) settings.model = ''
-if (!(settings.effort in EFFORTS)) settings.effort = ''
-settings.ultracode = settings.ultracode === true
-const view = () => ({ model: settings.model, effort: settings.effort, ultracode: settings.ultracode })
-function claudeArgs() {
+// Vier Modi für Joni; „Erweitert“ (Modell/Denken/Ultracode einzeln) ergibt den Modus „eigen“.
+// Meisterwerk gilt nur für einen Auftrag, danach wieder Normal.
+const MODES = {
+  schnell: { model: 'sonnet', effort: 'low', ultracode: false },
+  normal: { model: 'opus', effort: 'medium', ultracode: false },
+  gruendlich: { model: 'opus', effort: 'high', ultracode: false },
+  meisterwerk: { model: 'opus', effort: 'xhigh', ultracode: true },
+}
+const DEFAULT_MODE = 'normal'
+// Passender Modus zu Modell/Denken/Ultracode (Meisterwerk nie automatisch), sonst „eigen“
+const modeFor = o => Object.keys(MODES).find(k => k !== 'meisterwerk' && ['model', 'effort', 'ultracode'].every(f => MODES[k][f] === o[f])) || 'eigen'
+const saved = load('settings.json', null)
+let settings = { mode: DEFAULT_MODE, ...MODES[DEFAULT_MODE] }
+if (saved && typeof saved === 'object') {
+  const fine = { model: saved.model in MODELS ? saved.model : '', effort: saved.effort in EFFORTS ? saved.effort : '', ultracode: saved.ultracode === true }
+  // Alte Datei ohne Modus (vor den Modi): Wahl behalten und dem passenden Modus zuordnen
+  const mode = saved.mode in MODES || saved.mode === 'eigen' ? saved.mode : modeFor(fine)
+  settings = { mode, ...fine }
+  if (mode in MODES) Object.assign(settings, MODES[mode])
+}
+const view = () => ({ mode: settings.mode, model: settings.model, effort: settings.effort, ultracode: settings.ultracode, modeSaved: existsSync(join(STATE, 'settings.json')) })
+function setMode(mode) { settings = { mode, ...MODES[mode] } }
+function claudeArgs(o = settings) {
   const a = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-mode', 'default',
     '--allowedTools', ...ALLOWED_TOOLS, '--disallowedTools', ...DENIED_TOOLS, '--append-system-prompt', SYSTEM]
-  if (settings.model) a.push('--model', settings.model)
-  if (settings.effort) a.push('--effort', settings.effort)
+  if (o.model) a.push('--model', o.model)
+  if (o.effort) a.push('--effort', o.effort)
+  // Opus ausgelastet → Claude Code weicht für diesen Auftrag auf Sonnet aus, statt abzubrechen.
+  if (o.model === 'opus') a.push('--fallback-model', 'sonnet')
   if (sessionId) a.push('--resume', sessionId)
   return a
+}
+// Limit-Ampel: letzte Auslastung je Fenster aus den rate_limit_event-Meldungen (0..1), nur im Speicher.
+// Jedes Fenster merkt sich, wann es zurückgesetzt wird (resetsAt); danach zählt der Wert nicht mehr.
+const win = () => ({ u: null, resetsAt: null, at: null })
+const limitWin = { five: win(), week: win() }
+const util = v => { if (v == null || v === '') return null; v = Number(v); if (!Number.isFinite(v) || v < 0) return null; if (v > 1.5) v /= 100; return Math.min(1, v) }
+const ms = t => { t = Number(t); return Number.isFinite(t) && t > 0 ? (t < 1e12 ? t * 1000 : t) : null } // Sekunden oder ms
+function limitsView(now = Date.now()) {
+  const o = {}
+  for (const [k, w] of Object.entries(limitWin)) {
+    if (w.resetsAt && now > w.resetsAt) Object.assign(w, win()) // Fenster ist abgelaufen
+    o[k] = w.u; o[k + 'At'] = w.at
+  }
+  o.at = Math.max(limitWin.five.at || 0, limitWin.week.at || 0) || null
+  return o
+}
+function setWin(k, u, status, resetsAt) {
+  const w = limitWin[k]
+  if (status === 'rejected') u = 1                              // Limit erreicht
+  if (u == null && status === 'allowed') { Object.assign(w, win()); return true } // wieder frei, Wert unbekannt
+  if (u == null) { if (resetsAt) w.resetsAt = resetsAt; return false }
+  Object.assign(w, { u, resetsAt: resetsAt || w.resetsAt, at: Date.now() }); return true
+}
+// Abgelaufene Fenster auch ohne neue Meldung aus der Ampel nehmen
+setInterval(() => { const before = limitWin.five.u + '/' + limitWin.week.u, v = limitsView(); if (v.five + '/' + v.week !== before) send({ type: 'limits', ...v }) }, 60000).unref()
+function readLimits(info) {
+  if (!info || typeof info !== 'object') return false
+  let changed = false
+  const w = info.unifiedWindows || info.unified_windows
+  if (w && typeof w === 'object') {
+    for (const [k, keys] of [['five', ['five_hour', 'fiveHour']], ['week', ['seven_day', 'sevenDay']]]) {
+      const x = keys.map(n => w[n]).find(Boolean); if (!x) continue
+      changed = setWin(k, util(x.utilization), x.status, ms(x.resetsAt ?? x.resets_at)) || changed
+    }
+  }
+  // Übliche Form: ein Fenster pro Meldung { status, resetsAt, rateLimitType, utilization? }
+  const type = String(info.rateLimitType || info.rate_limit_type || '')
+  const k = /five|5h/i.test(type) ? 'five' : /seven|week|7d/i.test(type) ? 'week' : null
+  if (k) changed = setWin(k, util(info.utilization), info.status, ms(info.resetsAt ?? info.resets_at)) || changed
+  return changed
+}
+// Verbrauch eines Auftrags aus dem result-Ereignis (Tokens ohne Cache-Lesen, Kosten nur als API-Gegenwert).
+// modelUsage enthält auch die Hilfs-Agenten (Ultracode/Workflows), usage nur den Haupt-Agenten.
+function readUsage(ev) {
+  const n = (o, ...ks) => ks.reduce((a, k) => a + (Number(o?.[k]) || 0), 0)
+  const mu = ev.modelUsage && typeof ev.modelUsage === 'object' ? ev.modelUsage : {}
+  let tokens = Object.values(mu).reduce((a, m) => a + n(m, 'inputTokens', 'outputTokens', 'cacheCreationInputTokens'), 0)
+  if (!tokens) tokens = n(ev.usage, 'input_tokens', 'output_tokens', 'cache_creation_input_tokens')
+  const cost = Number(ev.total_cost_usd ?? ev.cost_usd)
+  // Nur Modelle, die wirklich gearbeitet haben (Ausweich-Modell erkennen)
+  const models = Object.entries(mu).filter(([, m]) => !m || typeof m !== 'object' || !Object.keys(m).length || n(m, 'inputTokens', 'outputTokens', 'cacheReadInputTokens', 'cacheCreationInputTokens') > 0).map(([k]) => k).slice(0, 4)
+  return tokens || Number.isFinite(cost) ? { tokens: tokens || null, cost: Number.isFinite(cost) ? Math.round(cost * 100) / 100 : null, models } : null
 }
 const LOGIN_MSG = 'Claude ist nicht angemeldet. Einmal im Terminal „claude auth login“ ausführen.'
 const isLoginErr = t => /\/login|log ?in|not authenticated|unauthori|credential/i.test(t)
@@ -109,6 +180,8 @@ function sendActivity() {
 }
 function handleEvent(ev) {
   if (ev.session_id && ev.session_id !== sessionId) { sessionId = ev.session_id; save('session.json', { id: sessionId }) }
+  if (ev.type === 'rate_limit_event' && readLimits(ev.rate_limit_info)) send({ type: 'limits', ...limitsView() })
+  if (ev.type === 'result') run.usage = readUsage(ev) || run.usage
   if (ev.type === 'result' && ev.is_error) {
     run.errShown = true
     const t = String(ev.result || ev.subtype || 'Fehler')
@@ -122,14 +195,16 @@ function handleEvent(ev) {
   sendActivity()
 }
 async function startRun(text) {
-  const opts = view()
+  const { modeSaved, ...opts } = view()
   push({ role: 'user', text, ...opts })
-  run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), snap: null, opts }
+  run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), snap: null, opts, usage: null }
+  // Meisterwerk gilt nur für diesen einen Auftrag.
+  if (settings.mode === 'meisterwerk') { setMode(DEFAULT_MODE); save('settings.json', settings); send({ type: 'settings', ...view(), reset: 'meisterwerk' }) }
   liveText = ''
   send({ type: 'busy', v: true, kind: 'run' }); sendActivity()
   run.snap = await snapshot().catch(() => null)   // Stand vor Claudes Änderungen (für „Rückgängig“)
   if (run.stopped) return finishRun(null)
-  const child = spawn(CLAUDE, claudeArgs(), { cwd: ROOT, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] })
+  const child = spawn(CLAUDE, claudeArgs(opts), { cwd: ROOT, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] })
   run.child = child
   child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8')
   let buf = '', errBuf = ''
@@ -164,7 +239,7 @@ async function finishRun(code) {
   }
   run = null; liveText = ''
   const secs = Math.round((Date.now() - st.started) / 1000)
-  push({ role: 'done', ok: !r.stopped && code === 0, stopped: r.stopped, secs, steps: st.steps, agents: st.agents, files, snap: files.length && r.snap ? r.snap : null, ...r.opts })
+  push({ role: 'done', ok: !r.stopped && code === 0, stopped: r.stopped, secs, steps: st.steps, agents: st.agents, files, snap: files.length && r.snap ? r.snap : null, usage: r.usage, ...r.opts })
   send({ type: 'busy', v: false })
   if (pendingReload) { pendingReload = false; rebuildAndReload() }
 }
@@ -249,7 +324,7 @@ async function saveWork() {
 }
 
 // ---------- HTTP ----------
-const hello = () => ({ type: 'hello', history, busy: !!run || saving, kind: run ? 'run' : saving ? 'save' : null, build: lastBuild, watchOk, models: MODELS, efforts: EFFORTS, ...view(), activity: run ? { ...run.tracker.state(), now: Date.now(), ...run.opts } : null, live: liveText })
+const hello = () => ({ type: 'hello', history, busy: !!run || saving, kind: run ? 'run' : saving ? 'save' : null, build: lastBuild, watchOk, models: MODELS, efforts: EFFORTS, modes: Object.keys(MODES), limits: limitsView(), ...view(), activity: run ? { ...run.tracker.state(), now: Date.now(), ...run.opts } : null, live: liveText })
 function json(res, code, v) { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 function body(req) {
   return new Promise((res, rej) => { let b = ''; req.on('data', d => { b += d; if (b.length > 100000) { rej(new Error('zu groß')); req.destroy() } }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}) } catch (e) { rej(e) } }) })
@@ -320,9 +395,15 @@ async function handle(req, res) {
     if (p === '/api/stop') { if (run) { run.stopped = true; run.child?.kill('SIGTERM') } return json(res, 200, { ok: true }) }
     if (p === '/api/settings') {
       const b = await body(req)
-      if ('model' in b) { if (!(b.model in MODELS)) return json(res, 400, { error: 'Unbekanntes Modell' }); settings.model = b.model }
-      if ('effort' in b) { if (!(b.effort in EFFORTS)) return json(res, 400, { error: 'Unbekannte Denkstufe' }); settings.effort = b.effort }
+      if ('mode' in b) { if (!(b.mode in MODES)) return json(res, 400, { error: 'Unbekannter Modus' }); setMode(b.mode) }
+      const fine = ['model', 'effort', 'ultracode'].some(k => k in b)
+      if ('model' in b && !(b.model in MODELS)) return json(res, 400, { error: 'Unbekanntes Modell' })
+      if ('effort' in b && !(b.effort in EFFORTS)) return json(res, 400, { error: 'Unbekannte Denkstufe' })
+      if ('model' in b) settings.model = b.model
+      if ('effort' in b) settings.effort = b.effort
       if ('ultracode' in b) settings.ultracode = b.ultracode === true
+      // Feineinstellung, die keinem Modus entspricht → „eigen“
+      if (fine) settings.mode = modeFor(settings)
       save('settings.json', settings); send({ type: 'settings', ...view() })
       return json(res, 200, { ok: true })
     }

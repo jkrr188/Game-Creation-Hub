@@ -125,3 +125,19 @@ export const CATALOG = [
   { id: 'pickup/health', kind: 'Pickup', tags: 'leben', source: 'prozedural (Platzhalter)', license: 'MIT' },
   { id: 'pickup/ammo', kind: 'Pickup', tags: 'raketen', source: 'prozedural (Platzhalter)', license: 'MIT' },
 ]
+
+// Tor/Checkpoint: zwei Pfosten + Banner oben (Durchfahrt in Mitte, Breite w, Höhe h). Für Rennen, Parcours.
+export function buildGate(w = 12, h = 4.5) {
+  const g = new THREE.Group()
+  for (const x of [-w / 2, w / 2]) {
+    const p = mesh(new THREE.CylinderGeometry(0.28, 0.34, h, 10), 'metal'); p.position.set(x, h / 2, 0); g.add(p)
+    const f = mesh(new THREE.CylinderGeometry(0.6, 0.7, 0.3, 10), 'wall'); f.position.set(x, 0.15, 0); g.add(f)
+  }
+  const b = mesh(new THREE.BoxGeometry(w + 0.8, 1, 0.3), 'barrel'); b.position.set(0, h + 0.2, 0); g.add(b)
+  const s = mesh(new THREE.BoxGeometry(w + 0.82, 0.16, 0.32), 'wheel'); s.position.set(0, h - 0.24, 0); g.add(s)
+  g.userData.banner = b
+  return g
+}
+
+// Fertige Teile für Hooks (g.build.*): eigene Objekte ohne Import, Material folgt dem Stil.
+export const BUILD = { gate: buildGate, ramp: buildRamp, crate: buildCrate, barrel: buildBarrel, rock: buildRock, tree: buildTree, car: buildCar }

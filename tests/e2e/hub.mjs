@@ -76,6 +76,17 @@ await run('Desktop WebGL', { viewport: { width: 1280, height: 720 } }, '#webgl',
   await page.evaluate(() => window.__hub.stepFrames(240, { throttle: 0.6, steer: 0.4, fire: true, alt: true }))
   const st = await page.evaluate(() => ({ s: window.__hub.state(), wave: window.__hub.game().g.wave }))
   check(st.s.player.ammo['weapon/rocket-pod'] < 10, `Raketen verschossen (${st.s.player.ammo['weapon/rocket-pod']} übrig)`)
+  // Hooks: g.add setzt eigene Teile in die Welt (Tor mit festen Pfosten), Material folgt dem Stil
+  await page.evaluate(() => { const g = window.__hub.game().g; window.__gate = g.add(g.build.gate(12, 4.5), { x: 30, z: 30, yaw: 0, solid: true }); window.__hub.stepFrames(1) })
+  const gate = await page.evaluate(() => {
+    const G = window.__hub.game(), g = G.g, o = window.__gate, b = o.userData.banner
+    const post = G.world().surface(36, 30), mid = G.world().surface(30, 30)
+    G.setStyle('realistic'); const m0 = b.material.type; G.setStyle('toon'); const m1 = b.material.type; G.setStyle('realistic')
+    const r = { inScene: o.parent === g.scene, post: post?.y, mid: mid?.y, m0, m1 }; g.remove(o); return r
+  })
+  check(gate.inScene && gate.post > 4 && gate.mid > 4 && gate.m0 !== 'MeshBasicMaterial' && gate.m1 !== gate.m0, `g.add: Tor steht, Pfosten fest, Stilwechsel färbt mit (${JSON.stringify(gate)})`)
+  const fixed = await page.evaluate(() => { const G = window.__hub.game(), g = G.g, o = g.add(g.build.ramp(4, 4, 1), { x: -30, z: 30, solid: true }); window.__hub.stepFrames(1); const y0 = G.world().surface(-30, 30)?.y; g.remove(o); window.__hub.stepFrames(1); return { gone: !o.parent, y0, y: G.world().surface(-30, 30)?.y } })
+  check(fixed.gone && fixed.y0 > 0.3 && fixed.y < 0.2, `g.remove nimmt Teil + Kollision raus (${JSON.stringify(fixed)})`)
   for (const s of ['realistic', 'lowpoly', 'toon']) { await page.evaluate(s => window.__hub.game().setStyle(s), s); await page.evaluate(() => window.__hub.stepFrames(2)); await page.screenshot({ path: `dist/shot-${s}.png` }) }
   await page.evaluate(() => window.__hub.game().setCamera('topdown')); await page.evaluate(() => window.__hub.stepFrames(30)); await page.screenshot({ path: 'dist/shot-topdown.png' })
   // Bild ist nicht leer
