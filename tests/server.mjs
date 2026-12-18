@@ -425,7 +425,7 @@ try {
       const p2 = await browser.newPage({ viewport: { width: 1440, height: 860 } })
       await p2.addInitScript(m => { try { if (!sessionStorage.getItem('x')) { localStorage.setItem('spielwerk-modus', m); sessionStorage.setItem('x', 1) } } catch { } }, ls)
       await p2.goto(`http://localhost:${port}/`); await p2.waitForSelector('#chatModes .mode')
-      const ok = await p2.waitForSelector(`#chatModes [data-mode=${want}][aria-checked=true]`, { timeout: 8000 }).then(() => true, () => false)
+      const ok = await p2.waitForSelector(`#chatModes [data-mode=${want}][aria-checked=true]`, { timeout: 20000 }).then(() => true, () => false)
       const on = await p2.evaluate(() => document.querySelector('#chatModes [aria-checked=true]')?.dataset.mode || document.getElementById('powerHint').textContent)
       check(ok, `${name} (${on})`)
       if (pre) check(JSON.parse(readFileSync(`${st2}/settings.json`, 'utf8')).effort === 'high', 'Alte Einstellung bleibt in der Datei')

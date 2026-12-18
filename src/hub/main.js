@@ -299,7 +299,8 @@ async function boot() {
     if (api && photo.on) { photo.update(realDt); draw(realDt) }
     else if (api) {
       const i = input.read()
-      if (i.pause && running) { api.g.paused = !api.g.paused; hud.toast(api.g.paused ? 'Pause' : 'Weiter', 700) }
+      // Während einer Motocross-Wiederholung ist P „weiter“ (überspringen), nicht Pause
+      if (i.pause && running && !api.moto?.replay?.on) { api.g.paused = !api.g.paused; hud.toast(api.g.paused ? 'Pause' : 'Weiter', 700) }
       syncPause()
       if (i.camNext) setTimeout(syncChips)
       api.setInput(running ? i : { throttle: 0, steer: 0 })
@@ -337,7 +338,7 @@ async function boot() {
     backend, adapter, gpu,
     post: () => ({ ...post.info }), photo, setTier: k => setTier(k), tier: () => api?.quality,
     stepFrames(n, inp = {}) { lastCam.set(1e9, 0, 0); running = true; $('startOv').classList.add('hidden'); for (let k = 0; k < n; k++) { api.setInput({ throttle: 0, steer: 0, ...inp }); api.step(DT) } api.render(DT); draw() },
-    state: () => api?.state(),
+    state: () => api?.state(), camera: () => camera,
     spec: () => liveSpec,
     game: () => api,
     metrics: () => ({ ...metrics }),

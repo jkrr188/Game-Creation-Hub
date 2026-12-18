@@ -6,21 +6,21 @@ const pick = (g, list) => list[Math.floor(g.rnd() * list.length)]
 
 export default defineGame({
   title: 'Dreckflug MX',
-  pitch: 'Motocross aus der Helmsicht: Anlauf treffen, sauber abheben, im Landehang aufkommen und den Flow halten.',
+  pitch: 'Motocross-Rennen gegen vier Fahrer: Holeshot am Startgatter, sauber abheben, im Landehang aufkommen – danach die TV-Wiederholung.',
   runtime: 'moto',
   // Vorschläge für „Assets suchen“ im Hub, je Kategorie (all = Alles)
   assetIdeas: { all: ['Motocross-Bike', 'Helm', 'Rampe', 'Zuschauer'], places: ['Motocross-Strecke', 'Steinbruch', 'Scheune', 'Tribüne'], ground: ['Erde', 'Schlamm', 'Gras', 'Sand'], sky: ['Sonnenuntergang', 'Bewölkt', 'Klarer Himmel', 'Gewitter'] },
   style: 'realistic', quality: 'high',
   // Böden aus der eingebauten Bibliothek (assets/library, CC0): Realistisch echte Fotos, Toon/Low-Poly bleibt gemalt
   // Himmel (HDRI) + Sonne nur in Realistisch: echter Wolkenhimmel, Spiegelungen, lange Schatten am Vormittag
-  world: { ground: { texture: 'lib:gras_wild', tile: 3, styles: ['realistic'] }, sky: { hdri: 'lib:mittag_wolken', styles: ['realistic'] }, light: { elevation: 34, azimuth: 150, color: 0xfff0dc, intensity: 3.4 } },
-  camera: ['ego', 'chase'],
+  world: { ground: { texture: 'lib:gras_wild', tile: 3, tint: 0xb4d88c, styles: ['realistic'] }, sky: { hdri: 'lib:mittag_wolken', intensity: 0.8, styles: ['realistic'] }, light: { elevation: 30, azimuth: 150, color: 0xffeccf, intensity: 4.2, fog: 0.55 } },
+  camera: ['chase', 'ego'],
   touchLabels: ['🦸', 'VOLL', '↺'],
   keys: [
     ['W / ↑', 'Gas (antippen = dosieren)'], ['Leertaste', 'Vollgas'], ['S / ↓', 'Bremse'], ['A D', 'lenken'],
     ['W / S in der Luft', 'Gas dreht nach hinten / Bremse nach vorne (lange halten = Salto)'], ['A / D in der Luft', 'Whip'],
     ['Shift', 'Superman, mit A / D zusammen: Nac-Nac – vor der Landung loslassen!'],
-    ['C', 'Kamera · R zurück auf Strecke · P Pause'],
+    ['C', 'Kamera · R zurück auf Strecke · P Pause'], ['R in der Pause', 'Wiederholung der letzten Runde'],
   ],
 
   // Motorrad: Tempo in m/s (W allein: rund 108 km/h, Vollgas: rund 134 km/h). cruise = Gasstellung bei W allein (Leertaste = 1.0)
@@ -39,7 +39,12 @@ export default defineGame({
     { group: 'Luft', key: 'bike.airPitch', label: 'Rotation', min: 2, max: 20, step: 0.5, hint: 'Vor/zurück drehen in der Luft (Salto)' },
     { group: 'Luft', key: 'bike.airSpin', label: 'Whip', min: 1, max: 12, step: 0.5, hint: 'Seitlich drehen in der Luft' },
     { group: 'Luft', key: 'bike.assist', label: 'Landehilfe', min: 0, max: 6, step: 0.1, hint: 'Richtet das Motorrad von selbst zur Landung aus' },
+    { group: 'Rennen', key: 'race.opponents', label: 'Gegner', min: 0, max: 5, step: 1, restart: true, hint: '0 = freie Fahrt ohne Rennen' },
+    { group: 'Rennen', key: 'race.laps', label: 'Runden', min: 1, max: 5, step: 1, restart: true },
   ],
+
+  // Rennen: Gegner am Startgatter (0 = freie Fahrt wie früher), Runden bis zum Ziel. Nach dem Ziel kommt die TV-Wiederholung.
+  race: { opponents: 4, laps: 3 },
 
   // Strecke: ['S', Länge, [Hindernisse]] = Gerade, ['L'/'R', Grad, Radius] = Kurve (Anlieger)
   // Die Runde schließt sich von selbst, solange die Kurven zusammen 360 Grad ergeben (rechts minus links).
@@ -54,11 +59,17 @@ export default defineGame({
     segments: [
       ['S', 0, [
         { at: 8, type: 'start' },
-        // 1 Startgerade: Rhythmus, jede Landung führt direkt in die nächste Rampe, dann Step-up
-        { run: 60, type: 'double', up: 16, h: 3.8, fill: true },
-        { run: 12, type: 'double', up: 16.5, h: 4.2, fill: true },
-        { run: 12, type: 'double', up: 15, h: 3.4, landH: 4.8, fill: true, ring: true },
-        { run: 14, type: 'double', up: 13, h: 2.8, fill: true },
+        // 1 Startgerade: offener Double (echte Lücke!) – wer zu langsam ist, landet in der Grube
+        { run: 55, type: 'double', up: 15, h: 3.6 },
+      ]],
+      // Schikane: links, kurze Wellen, rechts – dann Step-up auf den Tisch
+      ['L', 35, 40],
+      ['S', 0, [{ run: 6, type: 'rollers', n: 4, len: 7, h: 0.9 }]],
+      ['R', 35, 40],
+      ['S', 0, [
+        { run: 22, type: 'double', up: 14, h: 3.2, landH: 4.4, fill: true, ring: true },
+        { run: 14, type: 'whoops', n: 8, len: 3, h: 0.7 }, // Waschbrett: stehend und mit Gas drüber
+        { run: 16, type: 'double', up: 15, h: 3.6 },
       ]],
       ['R', 90, 45],
       ['S', 0, [
@@ -109,5 +120,6 @@ export default defineGame({
     bus(g) { g.toast('Busdach-Landung! 🚌', 1400) },
     cow(g) { g.toast('MUUUH! 🐄', 1000) },
     lap(g, l) { g.toast(l.best ? `Neue Bestzeit! ${l.time}` : `Runde ${l.lap} · ${l.time}`, 2200) },
+    finish(g, r) { if (r.place === 1) g.toast('Ganz oben auf dem Podest!', 2400) },
   },
 })

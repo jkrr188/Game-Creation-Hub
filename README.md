@@ -81,11 +81,16 @@ Run, double jump, flip, dash, wall jump and ground pound across floating islands
 
 Survive wave after wave: ram, shoot and blow up barrels. Roof MG and rocket pod against ramming pickups, shooting buggies and a boss truck every fourth wave. Cameras: chase, top-down and first-person.
 
-### Dreckflug MX: motocross from the helmet
+### Dreckflug MX: a full motocross race
 
-<img src="docs/images/hub-moto.jpg" alt="The Spielwerk hub: tuning sliders on the left, Dreckflug MX on a realistic dirt track on the right" width="100%">
+<img src="docs/images/mx-whip.jpg" alt="Dreckflug MX: two riders whip over a big table jump in front of a cheering grandstand" width="100%">
 
-Tables, doubles, whoops and banked corners. Control pitch in the air, whip, do a *Superman* or *Nac-Nac*, and land on the downslope to keep your flow. Built entirely through the hub chat. *(The image also shows the hub itself: live sliders on the left, the game on the right.)*
+Line up at the start gate with four AI rivals, wait for the lights and go for the holeshot. Three laps over tables, doubles, whoops and rutted berms, with a live position tower, lap times and a saved best lap. Whip, scrub, do a *Superman* or *Nac-Nac*, and land on the downslope to keep your flow. Rivals jump, battle and sometimes crash. After the finish, a **TV-style replay** of your lap plays with trackside, jump, drone and heli cameras. Set rivals to 0 for free riding.
+
+<table><tr>
+<td><img src="docs/images/mx-gate.jpg" alt="Five riders launching out of the start gate"></td>
+<td><img src="docs/images/mx-replay.jpg" alt="TV replay with letterbox bars: jump camera in slow motion"></td>
+</tr></table>
 
 ---
 

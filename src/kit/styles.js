@@ -103,7 +103,7 @@ export function makeMaterial(style, role, opts = {}) {
   if (opts.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4 }
   if (opts.metalness != null && 'metalness' in m) m.metalness = opts.metalness
   if (role === 'glass' && style !== 'toon') { m.transparent = true; m.opacity = 0.75 }
-  if (opts.emissive) { m.emissive = new THREE.Color(opts.emissive); m.emissiveIntensity = opts.emissiveIntensity ?? 2 }
+  if (opts.emissive) { m.emissive = new THREE.Color(opts.emissive); m.emissiveIntensity = opts.emissiveIntensity ?? 2; if (opts.emissiveMap && 'emissiveMap' in m) m.emissiveMap = opts.emissiveMap }
   m.userData.role = role
   return m
 }
