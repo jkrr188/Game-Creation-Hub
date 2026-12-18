@@ -27,7 +27,8 @@ const DEFS = {
   crate: { lib: 'moebelholz', tint: 0xc7a27a, role: 'crate' },
   pickup: { color: 0x3d5a2c, rough: 0.6, metal: 0.2, role: 'crate', emissive: 0x2a3a10, ei: 0.3 },
 }
-export const defineMat = (key, def) => { DEFS[key] = def; for (const m of cache.values()) m.delete(key) }
+// alte Materialien des Schlüssels freigeben (GPU), restyle() baut sie beim nächsten Zugriff neu
+export const defineMat = (key, def) => { DEFS[key] = def; for (const m of cache.values()) { m.get(key)?.dispose?.(); m.delete(key) } }
 
 const cache = new Map() // style → Map(key → Material)
 let bulletTex = null
@@ -55,9 +56,10 @@ function build(style, key) {
     const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(d.color).multiplyScalar(d.mul || d.ei || 1), transparent: !!d.additive, depthWrite: !d.additive, blending: d.additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false, side: THREE.DoubleSide, fog: false })
     return m
   }
-  const opts = { color: d.color }
-  if (d.lib) {
-    let s; try { s = libSet(d.lib) } catch { s = null }
+  // colors: { toon, lowpoly } = eigene Farbe je Stil; styles: ['realistic'] = Bild nur in diesen Stilen; set = fertiger Bildsatz (z. B. world.ground)
+  const opts = { color: d.colors?.[style] ?? d.color }
+  if ((d.lib || d.set) && (!d.styles || d.styles.includes(style))) {
+    let s; try { s = d.set || libSet(d.lib) } catch { s = null }
     if (s) { opts.texSet = d.tint != null || d.metal != null ? { ...s, tint: d.tint, metal: d.metal ?? s.metal } : s; opts.texRepeat = 1 / (d.tile || s.scale || 2) }
   }
   if (d.vc) opts.vertexColors = true

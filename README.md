@@ -14,9 +14,11 @@
 ![Status](https://img.shields.io/badge/status-prototype-yellow)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-<img src="docs/images/hero.jpg" alt="Spielwerk hub: tuning sliders on the left, the motocross game Dreckflug MX in realistic style from the helmet cam on the right" width="100%">
+<img src="docs/images/hero.jpg" alt="Three real in-engine captures: a city street at dusk with lit windows, a furnished living room you can walk into, and the platformer hero Pip flipping between floating islands" width="100%">
 
-<sub><i>Dreckflug MX, the motocross example, seen from the helmet cam. The sidebar on the left has live sliders for engine, chassis and air control.</i></sub>
+<sub><i>Every image in this README is a real capture from the engine running in a browser. No paintovers, no concept art.</i></sub>
+
+**4 game types · enterable houses · cinematic graphics · photo mode · 53 PBR materials · runs in your browser**
 
 </div>
 
@@ -24,11 +26,11 @@
 
 ## What is Spielwerk?
 
-Spielwerk (German for "game works") is a **no-code AI game maker** for people who would rather play games than set up build tools. You write something like *"a car game with weapons where you survive waves in an arena"* or *"make the bike heavier and the jumps longer"*. Claude Code edits the game files, the hub rebuilds them, and the game updates in your browser a moment later.
+Spielwerk (German for "game works") is a **no-code AI game maker** for people who would rather play games than set up build tools. You write something like *"a shooter in a city at dusk where I clear three houses"* or *"make the jumps floatier and add a star on the roof"*. Claude Code edits the game files, the hub rebuilds them, and the game updates in your browser a moment later.
 
-Under the hood it is a small **three.js game engine kit** (WebGPU with automatic WebGL2 fallback, Rapier physics, touch controls) that a game *uses* rather than *rewrites*. A whole game lives in a single `game.js`: it names ready-made parts and adds a few rules. Claude writes very little code per change, so changes are fast and cheap. You can call it **vibe coding for 3D browser games**, with the guard rails built in.
+Under the hood it is a **three.js game engine kit** (WebGPU with automatic WebGL2 fallback, Rapier physics, touch controls, post-processing) that a game *uses* rather than *rewrites*. A whole game lives in a single `game.js`: it names ready-made parts and adds a few rules. Claude writes very little code per change, so changes are fast and cheap. Call it **vibe coding for 3D browser games**, with the guard rails built in.
 
-> **Heads-up:** the hub UI and the example games are currently in **German** (for example *Werte* = values, *Ansicht* = view, *Werkstatt* = workshop, *Welle* = wave). The code and this README are easy to follow anyway.
+> **Heads-up:** the hub UI and the example games are currently in **German** (for example *Werte* = values, *Ansicht* = view, *Werkstatt* = workshop). The code and this README are easy to follow anyway.
 
 ---
 
@@ -36,37 +38,74 @@ Under the hood it is a small **three.js game engine kit** (WebGPU with automatic
 
 | You do | Spielwerk does |
 |---|---|
-| **Double-click** the Spielwerk icon (Ubuntu) | Pulls the latest version from GitHub (backs up your own changes first), starts a local server, opens the browser |
+| **Double-click** the Spielwerk icon (Ubuntu) | Pulls the latest version from GitHub (backs up your own changes first), starts a local server, opens a GPU-accelerated browser window |
 | **Type** what you want in the chat | Runs Claude Code with your own Claude subscription, no API key needed |
-| **Watch** | A live activity bar shows what Claude is doing: thinking, editing, how many steps, elapsed time |
+| **Pick a mode** | *Schnell*, *Normal*, *Gründlich* or *Meisterwerk* (multi-agent). A traffic light shows how much of your usage limit is left |
+| **Watch** | A live activity bar shows what Claude is doing: thinking, editing, steps, time and tokens for this job |
 | **Play** | The preview rebuilds and reloads by itself, and you land where you were |
 | Don't like it? Click **undo** | Every Claude run snapshots the game files first, so one click restores them |
-| Happy? Click **Speichern** (save) | Commits and pushes your branch to GitHub. If you are on `main`, it first switches to a new `wip/…` branch, so `main` is never touched |
+| Happy? Click **Speichern** (save) | Commits and pushes your branch to GitHub. On `main` it first switches to a new `wip/…` branch |
 | Something broke? | Build and runtime errors show up as a card with a *"let Claude fix it"* button |
-
-There is no bundler config, no dev server to babysit and no export step. If the build fails, the preview keeps showing the last good version.
 
 ---
 
 ## Example games
 
-Both games ship in this repo. Dreckflug MX was built entirely through the hub chat.
+Four games ship in this repo, one per kit. Each is a single `game.js` file on top of the shared engine.
+
+### Häuserkampf: tactical shooter in a city you can walk into
+
+<img src="docs/images/shooter-firefight.jpg" alt="Häuserkampf: first-person rifle view in a firefight on a city street" width="100%">
+
+Clear three marked houses, then reach the extraction point. The district is generated: streets, sidewalks, parked cars, street lamps and shops. **Some houses are fully enterable**, with rooms, doors, stairs and furniture; the rest are solid facades, so the city stays fast. Six weapons (pistol, rifle, shotgun, sniper, grenade, rocket launcher) and attachments (scope, suppressor, extended mag, grip, laser), all adjustable live in the sidebar. Enemy soldiers patrol, take cover and shoot back.
+
+<table><tr>
+<td><img src="docs/images/shooter-interior.jpg" alt="Furnished living room inside an enterable house: sofa, dining table, bookshelf, TV, lamp"></td>
+<td><img src="docs/images/shooter-street.jpg" alt="City street at dusk with lit windows and parked cars"></td>
+</tr></table>
+
+### Sternensprung: a 3D platformer above the clouds
+
+<img src="docs/images/platformer-star.jpg" alt="Pip jumping up to a glowing star at sunset" width="100%">
+
+Run, double jump, flip, dash, wall jump and ground pound across floating islands. Collect 10 stars, hit the checkpoints and jump into the portal on the summit. Your best time is saved, and a **ghost of your best run** races you next time. Ferries, crumbling plates, trampolines, conveyor belts, spinning beams and spikes are all ready-made parts you place by name.
+
+<table><tr>
+<td><img src="docs/images/platformer-flip.jpg" alt="Pip doing a flip over a gap next to stepping stones"></td>
+<td><img src="docs/images/platformer-course.jpg" alt="Wide view over the course from a bonus island up to the summit"></td>
+</tr></table>
 
 ### Schrott-Derby: car combat in an arena
 
 <img src="docs/images/derby-chase.jpg" alt="Schrott-Derby: an enemy pickup explodes against the arena wall in front of the player's blue car" width="100%">
 
-Survive wave after wave: ram, shoot and blow up barrels. You get a roof MG and a rocket pod; the enemies are pickups that ram you and buggies that shoot, with a boss truck every fourth wave. Wrecks sometimes drop health or ammo, and a flipped car rights itself. Cameras: chase, top-down and first-person.
-
-<img src="docs/images/topdown.jpg" alt="Schrott-Derby from the top-down camera, firing at an enemy pickup" width="100%">
+Survive wave after wave: ram, shoot and blow up barrels. Roof MG and rocket pod against ramming pickups, shooting buggies and a boss truck every fourth wave. Cameras: chase, top-down and first-person.
 
 ### Dreckflug MX: motocross from the helmet
 
-A motocross track with tables, doubles, whoops, rollers and banked corners. Hit the take-off, control pitch in the air (hold for a backflip), whip, do a *Superman* or *Nac-Nac*, and land on the downslope to keep your flow. The track is described as a short list of straights and corners in `game.js`, and the lap closes by itself. *(See the hero image above.)*
+<img src="docs/images/hub-moto.jpg" alt="The Spielwerk hub: tuning sliders on the left, Dreckflug MX on a realistic dirt track on the right" width="100%">
+
+Tables, doubles, whoops and banked corners. Control pitch in the air, whip, do a *Superman* or *Nac-Nac*, and land on the downslope to keep your flow. Built entirely through the hub chat. *(The image also shows the hub itself: live sliders on the left, the game on the right.)*
 
 ---
 
 ## Features
+
+### Cinematic graphics that pick themselves
+
+Four quality tiers: *Niedrig*, *Mittel*, *Hoch* and *Ultra*. Ultra adds ambient occlusion (GTAO), bloom, a filmic colour grade, SMAA, motion blur and 4K shadow maps. On first start Spielwerk detects your GPU and picks the tier: an RTX or Radeon card goes straight to Ultra, and the game steps down by itself if the frame rate drops. If the browser runs on software rendering or the integrated GPU, a banner tells you how to fix it.
+
+### Photo mode
+
+<img src="docs/images/photo-mode.jpg" alt="Photo mode panel with focus distance, blur, exposure, focal length and colour looks over a blurred game scene" width="100%">
+
+Press **F** in any game. Fly the camera freely, set focus distance and depth of field, exposure and focal length, pick a look (*Natural, Cinema, Warm, Cold, Noir*) and save a high-resolution image.
+
+### 53 real materials and HDRI skies
+
+<img src="docs/images/derby-realistic.jpg" alt="Schrott-Derby on cracked asphalt with realistic light" width="100%">
+
+A built-in library of **53 CC0 PBR materials** (grass, dirt, mud, asphalt, concrete, brick, plaster, wood, tiles, metal …) and HDRI skies. One line puts them in a game: `world.ground: 'lib:asphalt_nass'`.
 
 ### One line changes the whole look
 
@@ -104,7 +143,7 @@ Below the search is the built-in parts catalog (vehicles, weapons, props, nature
 
 ### Choose how hard Claude thinks
 
-The chat lets you pick the **model** (Sonnet, Opus, Haiku or default) and the **reasoning level** (low to max). Turn on **Ultracode** for big tasks: Claude can then run multi-agent workflows (draft several approaches, build in parallel, review). The live bar shows how many agents are working.
+Four chat modes: **Schnell** (Sonnet, quick fixes), **Normal** (Opus, the default), **Gründlich** (Opus, deeper reasoning) and **Meisterwerk** (Opus at the highest level with **Ultracode** multi-agent workflows: draft several approaches, build in parallel, review), which is used for one job and then switches back. Every job shows its time and token count, and a traffic light warns you before your usage limit runs out. *Erweitert* lets you set model and reasoning level by hand.
 
 ### Plays on your phone
 
@@ -118,7 +157,7 @@ When Claude changes the game, the page reloads **with your state restored** (pos
 
 ### Self-test
 
-`npm run check` launches a headless Chromium through Playwright (WebGL2 on SwiftShader, no GPU needed). It drives and shoots, switches all three styles, tests touch on a phone viewport, runs without WebGPU, rides the motocross track and saves screenshots. When everything passes it prints **ALLES GRÜN** (all green).
+`npm run check` launches a headless Chromium through Playwright (WebGL2 on SwiftShader, no GPU needed). It drives and shoots, clears a house, plays through the platformer sections, switches all styles and quality tiers, tests touch on a phone viewport, runs without WebGPU and saves screenshots. Around 400 checks in total. When everything passes it prints **ALLES GRÜN** (all green).
 
 <br clear="right">
 
@@ -170,7 +209,7 @@ export default defineGame({
 
 ## From toy to big game
 
-Spielwerk is a **prototype today**. Two small games prove the loop: describe, watch, play, tune. The design is meant to grow, though:
+Spielwerk is a **prototype today**. Four games in four genres prove the loop: describe, watch, play, tune. The design is meant to grow, though:
 
 - **No line limit per game.** `game.js` stays the overview, and bigger games split into `rules.js`, `levels.js`, `bosses.js`, `story.js` and so on in the same folder.
 - **Patterns move into the kit.** Anything two games need becomes a tested kit system, so every later game gets it for free.
@@ -183,13 +222,16 @@ Spielwerk is a **prototype today**. Two small games prove the loop: describe, wa
 |---|---|
 | ✅ Done | Hub with live chat, activity bar, undo, save to GitHub, error cards with a fix button |
 | ✅ Done | Ubuntu double-click launcher with self-update |
-| ✅ Done | Two example games, three art styles, live tune sliders, phone touch controls |
+| ✅ Done | Example games, three art styles, live tune sliders, phone touch controls |
 | ✅ Done | AI 3D model search (Sketchfab + Poly Haven, CC0/CC-BY) with "build it in" |
 | ✅ Done | Model and reasoning level choice, Ultracode multi-agent mode, headless self-test |
-| 🚧 In progress | Racetracks and drift areas with proper collision, ground textures and HDRI skies |
+| ✅ Done | Racetracks, drift areas, 53 PBR materials and HDRI skies |
+| ✅ Done | Cinematic post-processing, 4 quality tiers, GPU auto-detection, photo mode |
+| ✅ Done | Chat modes with usage traffic light, kit cheat sheet and recipes for fewer tokens |
+| ✅ Done | First-person shooter kit with enterable, furnished houses and city districts |
+| ✅ Done | 3D platformer kit with stars, checkpoints, best time and ghost |
 | 🗺️ Planned | Self-playtesting bots: simulate a run and check that winning and losing are reachable |
-| 🗺️ Planned | Genre templates (racing, shooter, platformer …) to start new games faster |
-| 🗺️ Planned | Bigger asset pipeline: curated packs, Blender generators, a searchable catalog |
+| 🗺️ Planned | Bigger asset pipeline: curated packs, Blender generators |
 | 🗺️ Planned | Bridge to Godot for games that outgrow the browser |
 
 ---
@@ -236,8 +278,11 @@ Use another port with `SPIELWERK_PORT=5180`. The server log is in `.spielwerk/se
 
 ```
 games/<slug>/game.js     one game = spec + hooks + tune sliders (+ assets/)
-src/kit/                 engine kit: physics, runtime (weapons, AI, waves, cameras),
-                         moto, styles, models, fx, audio, input, hot reload, asset loader
+src/kit/                 engine kit: physics, runtime (cars, weapons, AI, waves), moto,
+                         foot (shooter), huepf (platformer), bau (houses, furniture,
+                         districts), materials, post (graphics), styles, fx, audio, input
+assets/library/          53 CC0 PBR materials + HDRI skies
+docs/kit-api.md          cheat sheet Claude reads first; recipes in docs/rezepte/
 src/hub/                 hub UI: sidebar (Werte / Ansicht / Assets / System), chat, tuning
 tools/hub-server.mjs     local server: build + watch, runs Claude Code, undo, save, model search
 tools/asset-search.mjs   Sketchfab + Poly Haven search and download (CC0 / CC-BY only)
@@ -269,7 +314,7 @@ flowchart LR
 ## Credits and licensing of assets
 
 - Libraries: [three.js](https://threejs.org) (MIT), [Rapier](https://rapier.rs) (Apache-2.0), nipplejs (MIT), esbuild (MIT).
-- All models in the example games are **procedural** (code in `src/kit/models.js`).
+- All models in the example games are **procedural** (code in `src/kit/`). Materials and skies in `assets/library/` are CC0 from [Poly Haven](https://polyhaven.com).
 - Downloaded models must be **CC0 or CC-BY** (MIT for code). Each one gets a line in [CREDITS.md](CREDITS.md) with author, license and source.
 
 ## License

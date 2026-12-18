@@ -11,8 +11,9 @@ import { classifyGpu, autoTier, mountGpuBanner, KIND_NAMES } from './gpu.js'
 import derby from '../../games/schrott-derby/game.js'
 import moto from '../../games/dreckflug-mx/game.js'
 import haeuserkampf from '../../games/haeuserkampf/game.js'
+import sternensprung from '../../games/sternensprung/game.js'
 
-const GAMES = { 'dreckflug-mx': moto, 'schrott-derby': derby, 'haeuserkampf': haeuserkampf }
+const GAMES = { 'dreckflug-mx': moto, 'schrott-derby': derby, 'haeuserkampf': haeuserkampf, 'sternensprung': sternensprung }
 let slug = 'dreckflug-mx'
 try { const s = localStorage.getItem('spielwerk-spiel'); if (Object.hasOwn(GAMES, s)) slug = s } catch { }
 const game = GAMES[slug]
@@ -204,7 +205,7 @@ async function boot() {
   setupUI(game)
   $('loadTxt').textContent = 'Lade Engine …'
   const [{ createRenderer, createStats }, THREE, { initPhysics }, runGame, { createInput }, { createAudio }, { createPost }, { createPhoto }] = await Promise.all([
-    import('../kit/render.js'), import('three/webgpu'), import('../kit/physics.js'), game.runtime === 'foot' ? import('../kit/foot/index.js').then(m => m.runFoot) : game.runtime === 'moto' ? import('../kit/moto.js').then(m => m.runMoto) : import('../kit/runtime.js').then(m => m.runGame), import('../kit/input.js'), import('../kit/audio.js'), import('../kit/post.js'), import('./photo.js'),
+    import('../kit/render.js'), import('three/webgpu'), import('../kit/physics.js'), game.runtime === 'foot' ? import('../kit/foot/index.js').then(m => m.runFoot) : game.runtime === 'huepf' ? import('../kit/huepf/index.js').then(m => m.runHuepf) : game.runtime === 'moto' ? import('../kit/moto.js').then(m => m.runMoto) : import('../kit/runtime.js').then(m => m.runGame), import('../kit/input.js'), import('../kit/audio.js'), import('../kit/post.js'), import('./photo.js'),
   ])
   $('loadTxt').textContent = 'Starte Physik …'
   const R = await initPhysics()
