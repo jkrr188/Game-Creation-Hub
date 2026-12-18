@@ -60,7 +60,7 @@ function repeated(t, r) {
   let m = repCache.get(t)
   if (!m) repCache.set(t, (m = new Map()))
   let c = m.get(r)
-  if (!c) { c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(r, r); if (t.image) c.needsUpdate = true; m.set(r, c) }
+  if (!c) { c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(r, r); if (t.image) c.needsUpdate = true; else c.version = 0; m.set(r, c) } // ohne Bild nicht hochladen (WebGPU wirft sonst)
   return c
 }
 // Bild kam nach dem Kopieren an (Bibliothek lädt im Hintergrund): Kopien neu hochladen
@@ -207,8 +207,9 @@ export function applyStyle(ctx, style, quality = 'high') {
   scene.traverse(o => {
     if (o.isMesh && o.userData.role) {
       const old = o.material
-      o.material = makeMaterial(style, o.userData.role, o.userData.matOpts)
-      old?.dispose?.()
+      // userData.restyle(style) = geteiltes Material (z. B. Bau-Kit), sonst eigenes Material je Mesh
+      if (o.userData.restyle) o.material = o.userData.restyle(style)
+      else { o.material = makeMaterial(style, o.userData.role, o.userData.matOpts); old?.dispose?.() }
       o.castShadow = shadows && o.userData.castShadow !== false
       o.receiveShadow = shadows
     }

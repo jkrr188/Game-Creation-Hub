@@ -1,0 +1,438 @@
+// Bau-Kit: Stadtviertel. Raster aus Blöcken (leicht unregelmäßig), Asphalt mit Markierungen, Bordsteine, Gehwege,
+// Zebrastreifen, Laternen, parkende Autos, Bäume, Tonnen, Bänke. Blockrand-Bebauung: geschlossene Fassaden-Hüllen
+// (zusammengefasst je Material und Kachel = wenige Draw-Calls) und ein Anteil begehbarer Häuser (haus()).
+import * as THREE from 'three/webgpu'
+import { Batch, Colliders, seeded } from './geo.js'
+import { bauMesh, licht } from './mats.js'
+import { batchGroup, rbox, cyl, kugel } from './moebel.js'
+import { haus } from './haus.js'
+
+const TYPEN = {
+  altbau: { fass: ['putz_creme', 'putz_ocker', 'putz_rosa', 'putz_salbei', 'putz_blau', 'putz_weiss', 'putz_alt'], etagen: [4, 5], fh: 3.3, win: [1.15, 1.85], abst: 2.7, rahmen: 'rahmen_weiss', kreuz: true, gesims: true, laden: 0.55 },
+  ziegel: { fass: ['ziegel_rot', 'ziegel_hell', 'ziegel_dunkel'], etagen: [3, 5], fh: 3.0, win: [1.2, 1.55], abst: 2.6, rahmen: 'rahmen_weiss', kreuz: false, gesims: true, laden: 0.3 },
+  modern: { fass: ['beton', 'metall_fassade', 'betonstein', 'putz_grau', 'beton_roh'], etagen: [5, 8], fh: 3.1, win: [2.1, 1.75], abst: 3.0, rahmen: 'rahmen_anthrazit', kreuz: false, gesims: false, laden: 0.6 },
+  platte: { fass: ['beton', 'putz_grau', 'putz_weiss', 'beton_roh'], etagen: [6, 8], fh: 2.8, win: [1.4, 1.45], abst: 2.9, rahmen: 'rahmen_weiss', kreuz: false, gesims: false, laden: 0.15 },
+}
+const AUTO_FARBEN = [0xe8e8e6, 0x1c1d20, 0x8a8e93, 0x3a4d6b, 0x6e1f1f, 0x2f4a3a, 0xc7c2b5, 0x24344d, 0x9a9da0, 0x5a3d2b, 0xd6d4cf, 0x111214]
+const TONNEN = [0x2f5a3a, 0x5a5e62, 0x26466e, 0x6a4a2a, 0x2a2b2c]
+const MARKISEN = [0xb03a2e, 0x2e5b3a, 0x274a6e, 0xd9b44a, 0x4a4a4a, 0x8a2a4a]
+
+const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3()
+const mat4 = (x, y, z, yaw = 0, s = 1) => new THREE.Matrix4().compose(_v.set(x, y, z), _q.setFromEuler(_e.set(0, yaw, 0)), _s.set(s, s, s))
+
+// ---------- Straßenmöbel (Vorlagen für InstancedMesh) ----------
+const VORLAGEN = {
+  laterne(b) {
+    cyl(b, 'mast', 0, 0, 0, 0.13, 0.5, { seg8: true }); cyl(b, 'mast', 0, 0.5, 0, 0.075, 5.6, { seg8: true })
+    b.box('mast', [0, 6.0, 0.55], [0.08, 0.08, 1.2], { rotX: -0.12 })
+    b.box({ all: 'mast', ny: null }, [0, 6.02, 1.15], [0.34, 0.14, 0.62])
+    b.box({ ny: 'laterne_licht' }, [0, 5.945, 1.15], [0.26, 0.01, 0.5])
+  },
+  baum(b) {
+    cyl(b, 'rinde', 0, 0, 0, 0.16, 2.6, { seg8: true }); cyl(b, 'rinde', 0.25, 2.2, 0.1, 0.07, 1.2, { rotZ: -0.6, seg8: true }); cyl(b, 'rinde', -0.2, 2.3, -0.1, 0.07, 1.1, { rotZ: 0.5, seg8: true })
+    const r = seeded(77), cols = [0x4f7530, 0x5d8436, 0x6a8f35, 0x46692f, 0x76963f]
+    for (let i = 0; i < 10; i++) {
+      const a = i * 2.4, rr = i === 0 ? 0 : 0.6 + r() * 1.1, y = 3.4 + r() * 2.2 - rr * 0.35
+      kugel(b, 'laub', Math.sin(a) * rr, y, Math.cos(a) * rr, 1.0 + r() * 0.6, 0.85 + r() * 0.5, 1.0 + r() * 0.6, { color: r.pick(cols), grob: true, rotY: a })
+    }
+  },
+  auto(b) { autoForm(b, 4.4, 1.8, 1.45, 0) },
+  kombi(b) { autoForm(b, 4.7, 1.85, 1.5, 1) },
+  klein(b) { autoForm(b, 3.7, 1.7, 1.5, 2) },
+  tonne(b) {
+    b.box({ all: 'tonne', ny: null }, [0, 0.55, 0], [0.58, 1.0, 0.72]); b.box({ all: 'tonne', ny: null }, [0, 1.07, -0.02], [0.62, 0.06, 0.78])
+    for (const sx of [-1, 1]) cyl(b, 'reifen', sx * 0.24, 0.1, -0.33, 0.1, 0.06, { rotZ: Math.PI / 2, seg8: true })
+  },
+  bank(b) {
+    for (const sx of [-1, 1]) { b.box('metall_schwarz', [sx * 0.8, 0.22, 0], [0.06, 0.44, 0.5]); b.box('metall_schwarz', [sx * 0.8, 0.65, -0.24], [0.06, 0.45, 0.05], { rotX: -0.2 }) }
+    for (let i = 0; i < 3; i++) b.box('holzzaun', [0, 0.45, -0.17 + i * 0.16], [1.8, 0.04, 0.13])
+    for (let i = 0; i < 2; i++) b.box('holzzaun', [0, 0.62 + i * 0.16, -0.27 - i * 0.03], [1.8, 0.12, 0.035], { rotX: -0.2 })
+  },
+  poller(b) { cyl(b, 'mast', 0, 0, 0, 0.07, 0.9, { seg8: true }); cyl(b, 'markierung', 0, 0.7, 0, 0.072, 0.06, { seg8: true }) },
+  zaun(b) {
+    for (const sx of [-1, 1]) b.box('zaun', [sx * 1.25, 0.6, 0], [0.05, 1.2, 0.05])
+    for (const y of [0.15, 1.1]) b.box('zaun', [0, y, 0], [2.5, 0.04, 0.04])
+    for (let x = -1.15; x < 1.2; x += 0.13) b.box('zaun', [x, 0.62, 0], [0.018, 0.96, 0.018])
+  },
+}
+// Schräger Kasten: unten w0 × l0, oben w1 × l1 (oben um dz verschoben), Höhe h, Unterkante y
+const _prism = new Map()
+function prisma(b, key, x, y, z, w0, l0, w1, l1, h, dz = 0) {
+  const k = [w0, l0, w1, l1, h, dz].map(v => v.toFixed(3)).join('|')
+  let g = _prism.get(k)
+  if (!g) {
+    g = new THREE.BoxGeometry(1, 1, 1); const p = g.attributes.position
+    for (let i = 0; i < p.count; i++) { const top = p.getY(i) > 0; p.setXYZ(i, p.getX(i) * (top ? w1 : w0), top ? h : 0, p.getZ(i) * (top ? l1 : l0) + (top ? dz : 0)) }
+    g.computeVertexNormals(); _prism.set(k, g)
+  }
+  b.geo(key, g, new THREE.Matrix4().makeTranslation(x, y, z), { uv: 'box' })
+}
+function autoForm(b, L, W, Hh, art) {
+  const wr = 0.32, ax = L / 2 - (art === 2 ? 0.62 : 0.78), belt = 0.92
+  // Unterteil zwischen den Rädern, Schweller, Front-/Heckschürze bis knapp über den Boden
+  b.box({ all: 'auto_lack', ny: null }, [0, 0.42, 0], [W - 0.04, 0.28, 2 * ax - 2 * wr - 0.12])
+  for (const sz of [-1, 1]) b.box({ all: 'auto_lack', ny: null }, [0, 0.42, sz * (ax + wr + 0.06 + (L / 2 - ax - wr - 0.06) / 2)], [W - 0.06, 0.28, L / 2 - ax - wr - 0.06])
+  rbox(b, 'auto_lack', 0, 0.54, 0, W, belt - 0.54, L, 0.1)                                   // Karosserie über den Rädern
+  // Motorhaube leicht schräg, Kofferraum
+  const front = L / 2, cabF = art === 1 ? 0.28 : 0.42, cabR = art === 1 ? -0.47 : art === 2 ? -0.4 : -0.3
+  const cl0 = (cabF - cabR) * L, cz = (cabF + cabR) / 2 * L
+  // Kabine: Glas als Trapez, Dach in Wagenfarbe
+  const gh = Hh - belt - 0.06
+  prisma(b, 'auto_glas', 0, belt - 0.01, cz, W - 0.12, cl0, W - 0.34, cl0 * (art === 1 ? 0.82 : 0.6), gh, art === 1 ? -cl0 * 0.08 : -cl0 * 0.06)
+  prisma(b, 'auto_lack', 0, belt - 0.01 + gh, cz + (art === 1 ? -cl0 * 0.08 : -cl0 * 0.06), W - 0.33, cl0 * (art === 1 ? 0.8 : 0.58), W - 0.4, cl0 * (art === 1 ? 0.76 : 0.52), 0.06)
+  for (const sx of [-1, 1]) b.box('auto_lack', [sx * (W / 2 - 0.12), belt + gh / 2, cz - cl0 * 0.05], [0.04, gh * 0.9, 0.07]) // B-Säule
+  // Räder (außen bündig) mit Felgen
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const z = sz * ax
+    cyl(b, 'reifen', sx * (W / 2 - 0.13), wr, z, wr, 0.22, { rotZ: Math.PI / 2, seg12: true }); cyl(b, 'felge', sx * (W / 2 - 0.015), wr, z, wr * 0.6, 0.02, { rotZ: Math.PI / 2, seg8: true })
+    b.box({ all: 'kunststoff', py: null }, [sx * (W / 2 - 0.13), wr + 0.12, z], [0.24, 0.02, wr * 2 + 0.12]) // Radhaus innen (dunkel)
+  }
+  for (const sx of [-1, 1]) {
+    b.box('auto_licht', [sx * (W / 2 - 0.3), belt - 0.16, front - 0.03], [0.42, 0.12, 0.08])
+    b.box('auto_rueck', [sx * (W / 2 - 0.22), belt - 0.14, -front + 0.03], [0.36, 0.12, 0.08])
+    b.box('chrom', [sx * (W / 2 + 0.04), belt + 0.08, cz + cl0 * 0.38], [0.08, 0.09, 0.14]) // Spiegel
+  }
+  b.box({ all: 'kunststoff', ny: null }, [0, 0.38, front + 0.01], [W - 0.06, 0.2, 0.1]); b.box({ all: 'kunststoff', ny: null }, [0, 0.38, -front - 0.01], [W - 0.06, 0.2, 0.1])
+  b.box('kunststoff', [0, belt - 0.3, front + 0.02], [0.7, 0.14, 0.03])
+  b.box('auto_glas', [0, 0.18, 0], [W - 0.3, 0.1, L - 0.8]) // Unterboden-Schatten
+}
+const MASSE = { laterne: [0.3, 6.2, 0.3], baum: [0.4, 3, 0.4], auto: [1.8, 1.45, 4.4], kombi: [1.85, 1.5, 4.7], klein: [1.7, 1.5, 3.7], tonne: [0.6, 1.1, 0.78], bank: [1.8, 0.9, 0.6], poller: [0.15, 0.9, 0.15], zaun: [2.5, 1.2, 0.08] }
+
+/** Sammler für Wiederholteile: je Vorlage und Material ein InstancedMesh. */
+class Inst {
+  constructor() { this.list = new Map() }
+  add(name, x, y, z, yaw = 0, s = 1, color) { let l = this.list.get(name); if (!l) this.list.set(name, (l = [])); l.push({ m: mat4(x, y, z, yaw, s), color }); return l.length - 1 }
+  build(tier, backen = false) {
+    if (backen) { // reine Kulisse: alles in EINE Sammel-Geometrie (ein Draw-Call je Material statt je Vorlage × Material)
+      const b = new Batch(); b.remap = { auto_lack: 'auto_lack_vc', tonne: 'tonne_vc' }
+      for (const [name, items] of this.list) for (const it of items) { b.tint = it.color ?? null; b.push(it.m); VORLAGEN[name](b); b.pop() }
+      b.tint = null
+      return batchGroup(b, { tier, name: 'strassenmoebel' })
+    }
+    const g = new THREE.Group(); g.name = 'strassenmoebel'
+    const col = new THREE.Color()
+    for (const [name, items] of this.list) {
+      const b = new Batch(); VORLAGEN[name](b)
+      for (const [key, geo] of b.geometries()) {
+        const im = bauMesh(key, geo, { tier, count: items.length })
+        items.forEach((it, i) => { im.setMatrixAt(i, it.m); if (it.color != null && (key === 'auto_lack' || key === 'tonne')) im.setColorAt(i, col.set(it.color)) })
+        im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true
+        im.computeBoundingSphere(); im.name = `${name}:${key}`
+        if (name === 'baum' && key === 'laub') im.castShadow = im.userData.castShadow = tier !== 'low'
+        g.add(im)
+      }
+    }
+    return g
+  }
+}
+
+/**
+ * Stadtviertel.
+ * opts: seed, bloecke [nx, nz] (Standard 3×3), block [breite, tiefe] m, strasse (Fahrbahn m), gehweg (m),
+ *       begehbar (Anteil 0..1 oder Liste von Grundstücks-Nummern), maxBegehbar, etagen [min, max] (überschreibt Typen),
+ *       unregelmaessig (0..0.5), autos (0..1), baeume (0..1), nacht (0..1), tier, x, z, lod, lichter, moebel.
+ * Rückgabe: { group, colliders, spawns, doors, lights, haeuser, grundstuecke, strassen, update, setNacht, stats, bounds }
+ */
+export function viertel(opts = {}) {
+  const seed = opts.seed ?? 1, r = seeded(seed * 97 + 11), tier = opts.tier || 'medium'
+  const [nx, nz] = opts.bloecke || [3, 3], [BW, BD] = opts.block || [46, 40]
+  const S = opts.strasse ?? 11, GW = opts.gehweg ?? 3.4, jit = opts.unregelmaessig ?? 0.22
+  const X = opts.x || 0, Z = opts.z || 0, KERB = 0.15
+  const detail = tier === 'low' ? 'flach' : 'voll'
+  const cw = Array.from({ length: nx }, () => BW * (1 + jit * (r() * 2 - 1))), rd = Array.from({ length: nz }, () => BD * (1 + jit * (r() * 2 - 1)))
+  const TW = cw.reduce((a, b) => a + b, 0) + (nx + 1) * S, TD = rd.reduce((a, b) => a + b, 0) + (nz + 1) * S
+  const xs = [], zs = []
+  { let x = X - TW / 2 + S; for (const w of cw) { xs.push([x, x + w]); x += w + S } let z = Z - TD / 2 + S; for (const d of rd) { zs.push([z, z + d]); z += d + S } }
+  const group = new THREE.Group(); group.name = 'viertel'
+  const cs = new Colliders(0, 0, 0, 0)
+  const inst = new Inst()
+  const street = new Batch()
+  const chunks = new Map(), CH = opts.kachel ?? 3
+  const chunk = (i, j) => { const k = `${Math.floor(i / CH)},${Math.floor(j / CH)}`; let b = chunks.get(k); if (!b) chunks.set(k, (b = new Batch())); return b }
+  const lamps = [], spawns = [], haeuser = [], lots = [], strassen = []
+  const nacht = opts.nacht ?? 0
+  licht.nacht = nacht
+
+  // ---------- Fahrbahn ----------
+  street.box({ py: 'asphalt' }, [X, -0.05, Z], [TW + 2, 0.1, TD + 2])
+  cs.box([X, -0.5, Z], [TW + 2, 1, TD + 2], 0, 'boden')
+  const mark = (x, z, w, d) => street.box({ py: 'markierung' }, [x, 0.004, z], [w, 0.008, d])
+  // Mittellinien und Zebrastreifen: senkrechte Straßen (entlang z) zwischen den Kreuzungen
+  const zebra = (cx, cz, alongZ) => {
+    const half = S / 2 - 0.4, n = Math.floor(half * 2 / 1.0)
+    for (let k = 0; k < n; k++) { const o = -half + 0.25 + k * 1.0; alongZ ? mark(cx + o, cz, 0.5, 3.2) : mark(cx, cz + o, 3.2, 0.5) }
+  }
+  for (let i = 0; i <= nx; i++) {
+    const cx = i === 0 ? xs[0][0] - S / 2 : i === nx ? xs[nx - 1][1] + S / 2 : (xs[i - 1][1] + xs[i][0]) / 2
+    for (let j = 0; j < nz; j++) {
+      const [z0, z1] = zs[j]
+      strassen.push({ a: [cx, z0], b: [cx, z1], breite: S })
+      for (let z = z0 + 5; z < z1 - 5; z += 9) mark(cx, z + 1.5, 0.13, 3)
+      zebra(cx, z0 + 2.2, true); zebra(cx, z1 - 2.2, true)
+      for (const zz of [z0 + 4.1, z1 - 4.1]) mark(cx + (zz < (z0 + z1) / 2 ? -1 : 1) * S / 4, zz, S / 2 - 0.3, 0.35) // Haltelinie
+      parkReihe(cx, z0, z1, true, i, j)
+    }
+  }
+  for (let j = 0; j <= nz; j++) {
+    const cz = j === 0 ? zs[0][0] - S / 2 : j === nz ? zs[nz - 1][1] + S / 2 : (zs[j - 1][1] + zs[j][0]) / 2
+    for (let i = 0; i < nx; i++) {
+      const [x0, x1] = xs[i]
+      strassen.push({ a: [x0, cz], b: [x1, cz], breite: S })
+      for (let x = x0 + 5; x < x1 - 5; x += 9) mark(x + 1.5, cz, 3, 0.13)
+      zebra(x0 + 2.2, cz, false); zebra(x1 - 2.2, cz, false)
+      for (const xx of [x0 + 4.1, x1 - 4.1]) mark(xx, cz + (xx < (x0 + x1) / 2 ? 1 : -1) * S / 4, 0.35, S / 2 - 0.3)
+      parkReihe(cz, x0, x1, false, i, j)
+    }
+  }
+  // Parkende Autos am Fahrbahnrand (beidseitig), nicht an Kreuzungen
+  function parkReihe(c, a0, a1, alongZ, i, j) {
+    const dens = opts.autos ?? 0.55
+    for (const side of [-1, 1]) {
+      let a = a0 + 7.5
+      while (a < a1 - 9) {
+        const kind = r.pick(['auto', 'auto', 'kombi', 'klein']), L = MASSE[kind][2]
+        if (r() < dens) {
+          const off = side * (S / 2 - 1.15), pa = a + L / 2
+          const [x, z] = alongZ ? [c + off, pa] : [pa, c + off]
+          const yaw = (alongZ ? 0 : Math.PI / 2) + (side > 0 ? 0 : Math.PI) + (r() - 0.5) * 0.04
+          inst.add(kind, x, 0, z, yaw, 1, r.pick(AUTO_FARBEN))
+          cs.box([x, 0.75, z], [MASSE[kind][0], 1.5, L], yaw, 'auto')
+        }
+        a += L + 1.2 + r() * 2.2
+      }
+    }
+    void i; void j
+  }
+
+  // ---------- Blöcke ----------
+  const share = typeof opts.begehbar === 'number' ? opts.begehbar : opts.begehbar ? 0 : 0.2
+  const explicit = Array.isArray(opts.begehbar) ? new Set(opts.begehbar) : null
+  const maxB = opts.maxBegehbar ?? 12
+  let lotIdx = 0
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const [x0, x1] = xs[i], [z0, z1] = zs[j], B = chunk(i, j), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0
+    // Gehweg-Block + Bordstein
+    B.box({ py: 'gehweg', px: 'bordstein', nx: 'bordstein', pz: 'bordstein', nz: 'bordstein' }, [cx, KERB / 2, cz], [w, KERB, d])
+    for (const [bx, bz, bw, bd] of [[cx, z0 + 0.1, w, 0.2], [cx, z1 - 0.1, w, 0.2], [x0 + 0.1, cz, 0.2, d - 0.4], [x1 - 0.1, cz, 0.2, d - 0.4]]) B.box({ py: 'bordstein' }, [bx, KERB + 0.003, bz], [bw, 0.006, bd])
+    cs.box([cx, KERB / 2, cz], [w, KERB, d], 0, 'gehweg')
+    // Poller an den Ecken
+    for (const [px, pz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) for (const k of [0, 1]) { const sx = px === x0 ? 1 : -1, sz = pz === z0 ? 1 : -1; inst.add('poller', px + sx * (k ? 0.5 : 2.4), KERB, pz + sz * (k ? 2.4 : 0.5)) }
+    // Laternen + Bäume entlang der Bordsteinkante
+    const dep = r.range(10.5, 13)
+    const edge = (ax, az, bx, bz, nx_, nz_) => { // Kante von a nach b, Normale (nach außen zur Straße)
+      const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, yawOut = Math.atan2(nx_, nz_)
+      for (let t = 9; t < len - 6; t += 24) {
+        const x = ax + ux * t + nx_ * -0.55, z = az + uz * t + nz_ * -0.55
+        inst.add('laterne', x, KERB, z, yawOut); cs.box([x, KERB + 3, z], [0.3, 6, 0.3], 0, 'mast')
+        lamps.push({ pos: [x + nx_ * 1.15, KERB + 5.8, z + nz_ * 1.15], color: 0xffd9a0, intensity: 1.6, distance: 18, strasse: true })
+      }
+      if ((opts.baeume ?? 0.8) > 0) for (let t = 21; t < len - 8; t += 24) {
+        if (r() > (opts.baeume ?? 0.8)) continue
+        const x = ax + ux * t + nx_ * -1.25, z = az + uz * t + nz_ * -1.25, s = 0.85 + r() * 0.35
+        inst.add('baum', x, KERB, z, r() * 6.28, s); cs.box([x, KERB + 1.5, z], [0.4, 3, 0.4], 0, 'baum')
+        B.box({ py: 'erde' }, [x, KERB + 0.004, z], [1.3, 0.008, 1.3])
+      }
+      // Bank oder Tonnen ab und zu
+      for (let t = 15; t < len - 10; t += 31) { const x = ax + ux * t + nx_ * -(GW - 0.6), z = az + uz * t + nz_ * -(GW - 0.6); if (r() < 0.35) { inst.add('bank', x, KERB, z, yawOut); cs.box([x, KERB + 0.45, z], [1.8, 0.9, 0.6], yawOut, 'moebel') } }
+    }
+    edge(x0, z1, x1, z1, 0, 1); edge(x1, z0, x0, z0, 0, -1); edge(x1, z1, x1, z0, 1, 0); edge(x0, z0, x0, z1, -1, 0)
+    // Hof (Gras) innerhalb der Bebauung
+    const ix0 = x0 + GW, ix1 = x1 - GW, iz0 = z0 + GW, iz1 = z1 - GW
+    const hx0 = ix0 + dep, hx1 = ix1 - dep, hz0 = iz0 + dep, hz1 = iz1 - dep
+    if (hx1 - hx0 > 2 && hz1 - hz0 > 2) {
+      B.box({ py: 'gras' }, [(hx0 + hx1) / 2, KERB + 0.006, (hz0 + hz1) / 2], [hx1 - hx0 + 0.6, 0.012, hz1 - hz0 + 0.6])
+      for (let k = 0; k < 3; k++) if (r() < 0.75) { const x = r.range(hx0 + 2, hx1 - 2), z = r.range(hz0 + 2, hz1 - 2), s = 0.9 + r() * 0.5; inst.add('baum', x, KERB, z, r() * 6.28, s); cs.box([x, KERB + 1.5, z], [0.4, 3, 0.4], 0, 'baum') }
+      for (let k = 0; k < 3; k++) { const x = hx0 + 1 + k * 0.75, z = hz1 - 0.6; inst.add('tonne', x, KERB, z, Math.PI, 1, r.pick(TONNEN)) }
+      cs.box([hx0 + 1.75, KERB + 0.55, hz1 - 0.6], [2.4, 1.1, 0.8], 0, 'tonne')
+    }
+    // Grundstücke an den vier Seiten
+    const seiten = [
+      { len: ix1 - ix0, o: [ix0, iz1], u: [1, 0], yaw: 0, ecke: true },        // Süd (+z)
+      { len: ix1 - ix0, o: [ix1, iz0], u: [-1, 0], yaw: Math.PI, ecke: true },  // Nord (−z)
+      { len: iz1 - iz0 - 2 * dep, o: [ix1, iz1 - dep], u: [0, -1], yaw: Math.PI / 2, ecke: false },   // Ost (+x)
+      { len: iz1 - iz0 - 2 * dep, o: [ix0, iz0 + dep], u: [0, 1], yaw: -Math.PI / 2, ecke: false },   // West (−x)
+    ]
+    for (const sd of seiten) {
+      if (sd.len < 6) continue
+      // Breiten verteilen
+      const ws = []; let rest = sd.len
+      while (rest > 0) { let lw = r.range(8, 16); if (rest - lw < 8) lw = rest; ws.push(lw); rest -= lw }
+      // Durchfahrt (Lücke) auf Ost/West ab und zu
+      let gapAt = !sd.ecke && ws.length > 2 && r() < 0.35 ? r.int(1, ws.length - 2) : -1
+      let a = 0
+      ws.forEach((lw, k) => {
+        const isGap = k === gapAt
+        const mid = a + lw / 2
+        const cxl = sd.o[0] + sd.u[0] * mid - Math.sin(sd.yaw) * dep / 2, czl = sd.o[1] + sd.u[1] * mid - Math.cos(sd.yaw) * dep / 2
+        a += lw
+        if (isGap) { // Hofeinfahrt mit Tor
+          const gx = sd.o[0] + sd.u[0] * mid - Math.sin(sd.yaw) * 0.4, gz = sd.o[1] + sd.u[1] * mid - Math.cos(sd.yaw) * 0.4
+          for (const o of [-1, 1]) if (lw > 6) { const px = gx + sd.u[0] * o * (lw / 2 - 1.3), pz = gz + sd.u[1] * o * (lw / 2 - 1.3); inst.add('zaun', px, KERB, pz, sd.yaw); cs.box([px, KERB + 0.6, pz], [2.5, 1.2, 0.1], sd.yaw, 'zaun') }
+          spawns.push({ pos: [gx, KERB + 0.05, gz], yaw: sd.yaw + Math.PI, art: 'hof' })
+          return
+        }
+        const exL = (sd.ecke && k === 0) || (gapAt >= 0 && k - 1 === gapAt), exR = (sd.ecke && k === ws.length - 1) || (gapAt >= 0 && k + 1 === gapAt)
+        const lot = { idx: lotIdx++, x: cxl, z: czl, yaw: sd.yaw, w: lw, d: dep, exL, exR, block: [i, j] }
+        lots.push(lot)
+        const want = explicit ? explicit.has(lot.idx) : r() < share
+        if (want && haeuser.length < maxB && lw >= 9.4 && dep >= 10 && !exL && !exR) {
+          const h = haus({ seed: seed * 1000 + lot.idx, w: lw - 0.02, d: dep, etagen: Math.min(3, opts.etagenHaus ?? r.int(2, 3)), x: cxl, y: KERB, sockel: 0.02, z: czl, yaw: sd.yaw, tier, seiten: false, aussen: B, lichter: 0, dach: r() < 0.75 ? 'flach' : 'sattel', moebel: opts.moebel, lod: opts.lod ?? 40, tueren: opts.tueren })
+          lot.haus = h; haeuser.push(h); group.add(h.group)
+          for (const c of h.colliders) cs.list.push(c)
+          spawns.push(...h.spawns.map(s => ({ ...s, art: 'haus', haus: haeuser.length - 1 })))
+        } else huelle(B, lot)
+        // Gehweg-Spawn vor jedem Grundstück
+        const fx = cxl + Math.sin(sd.yaw) * (dep / 2 + GW / 2), fz = czl + Math.cos(sd.yaw) * (dep / 2 + GW / 2)
+        if (k % 2 === 0) spawns.push({ pos: [fx, KERB + 0.05, fz], yaw: sd.yaw, art: 'gehweg' })
+        // Tonnen vor manchen Häusern
+        if (r() < 0.25) { const tx = cxl + Math.sin(sd.yaw) * (dep / 2 + 0.55) + Math.cos(sd.yaw) * (lw / 2 - 1.2), tz = czl + Math.cos(sd.yaw) * (dep / 2 + 0.55) - Math.sin(sd.yaw) * (lw / 2 - 1.2); inst.add('tonne', tx, KERB, tz, sd.yaw, 1, r.pick(TONNEN)); cs.box([tx, KERB + 0.55, tz], [0.7, 1.1, 0.8], sd.yaw, 'tonne') }
+      })
+    }
+  }
+
+  // ---------- Fassaden-Hülle (geschlossen) ----------
+  function huelle(B, lot) {
+    const typ = TYPEN[r.pick(['altbau', 'altbau', 'ziegel', 'modern', 'platte'])]
+    const fass = r.pick(typ.fass)
+    const [e0, e1] = opts.etagen || typ.etagen
+    const n = r.int(e0, e1), fh = typ.fh, laden = r() < typ.laden, eg = laden ? 4.0 : fh + 0.3
+    const Ht = eg + (n - 1) * fh, w = lot.w - 0.02, d = lot.d
+    lot.huelle = { etagen: n, hoehe: Ht, fassade: fass }
+    const M = new THREE.Matrix4().makeRotationY(lot.yaw).setPosition(lot.x, KERB, lot.z)
+    B.push(M)
+    const ww = Math.min(typ.win[0], w / 3), wh = typ.win[1]
+    const cols = Math.max(1, Math.floor((w - 1.2) / typ.abst)), us = Array.from({ length: cols }, (_, k) => -w / 2 + w * (k + 0.5) / cols)
+    const rows = []
+    for (let e = 1; e < n; e++) { const y0 = eg + (e - 1) * fh + 0.9; rows.push([y0, y0 + wh]) }
+    const glas = () => { const q = r(); return q < 0.28 ? 'glas_licht' : q < 0.38 ? 'glas_hell' : q < 0.7 ? 'glas_tag' : 'glas_dunkel' }
+    const sockel = r() < 0.6 ? 'sockel' : fass
+    // Vorne: EG (Laden oder Eingang) + Fensterreihen
+    face(B, 0, d / 2, 0, w, Ht, fass, { us, rows, ww, glas, rahmen: typ.rahmen, kreuz: typ.kreuz, eg: { laden, h: eg, sockel }, voll: detail === 'voll' })
+    // Hinten (Hof): einfache Fenster
+    face(B, 0, -d / 2, Math.PI, w, Ht, fass, { us, rows: [[eg - fh + 0.9 + 0.3, eg - fh + 0.9 + 0.3 + wh], ...rows], ww, glas, rahmen: typ.rahmen, voll: false })
+    // Seiten: Fenster nur, wenn frei (Ecke/Durchfahrt), sonst Brandwand
+    const sideRows = [[1.0, 1.0 + wh], ...rows]
+    const sus = Array.from({ length: Math.max(1, Math.floor((d - 1.5) / typ.abst)) }, (_, k, a) => -d / 2 + d * (k + 0.5) / Math.max(1, Math.floor((d - 1.5) / typ.abst)))
+    face(B, w / 2, 0, Math.PI / 2, d, Ht, fass, lot.exR ? { us: sus, rows: sideRows, ww: Math.min(ww, 1.3), glas, rahmen: typ.rahmen, voll: detail === 'voll', kreuz: typ.kreuz } : null)
+    face(B, -w / 2, 0, -Math.PI / 2, d, Ht, fass, lot.exL ? { us: sus, rows: sideRows, ww: Math.min(ww, 1.3), glas, rahmen: typ.rahmen, voll: detail === 'voll', kreuz: typ.kreuz } : null)
+    // Gesimse
+    if (typ.gesims) for (let e = 1; e < n; e++) { const y = eg + (e - 1) * fh; B.box({ all: fass === 'putz_weiss' ? 'putz_grau' : 'putz_weiss', nz: null }, [0, y - 0.05, d / 2 + 0.05], [w, 0.16, 0.1]) }
+    B.box({ all: typ.gesims ? 'putz_weiss' : fass, nz: null }, [0, Ht - 0.15, d / 2 + 0.08], [w + 0.04, 0.3, 0.16])
+    // Dach + Attika + Kleinkram
+    B.box({ py: 'flachdach' }, [0, Ht - 0.1, 0], [w, 0.2, d])
+    const at = 0.7
+    B.box({ all: fass, py: 'blech', nz: null }, [0, Ht + at / 2, d / 2 - 0.15], [w, at, 0.3]); B.box({ all: fass, py: 'blech', pz: null }, [0, Ht + at / 2, -d / 2 + 0.15], [w, at, 0.3])
+    for (const sx of [-1, 1]) B.box({ all: fass, py: 'blech' }, [sx * (w / 2 - 0.15), Ht + at / 2, 0], [0.3, at, d - 0.6])
+    if (r() < 0.8) B.box('blech', [r.range(-w / 4, w / 4), Ht + 0.5, r.range(-d / 4, d / 4)], [r.range(1, 2.2), 1.0, r.range(0.8, 1.6)])
+    if (r() < 0.5) B.box('ziegel_dunkel', [r.range(-w / 3, w / 3), Ht + 0.8, -d / 4], [0.6, 1.6, 0.6])
+    B.pop()
+    cs.place(lot.x, KERB, lot.z, lot.yaw); cs.box([0, Ht / 2, 0], [w, Ht, d], 0, 'gebaeude'); cs.place(0, 0, 0, 0)
+  }
+
+  /** Fassade: Wandfläche (lokal: x entlang, +z nach außen) mit Fenstern; voll = Laibungen + Rahmen + Bank. */
+  function face(B, fx, fz, yaw, L, Ht, fass, o) {
+    B.at(fx, 0, fz, yaw, b => {
+      const q = (key, x0, y0, x1, y1, z = 0) => { if (x1 - x0 > 0.002 && y1 - y0 > 0.002) b.box({ pz: key }, [(x0 + x1) / 2, (y0 + y1) / 2, z], [x1 - x0, y1 - y0, 0.0001]) }
+      if (!o) { q(fass, -L / 2, 0, L / 2, Ht); return }
+      const holes = [] // [x0,y0,x1,y1,art]
+      const eg = o.eg
+      if (eg) {
+        if (eg.laden) { // Schaufenster über fast die ganze Breite, Tür in der Mitte
+          const dw = 1.2, sw = (L - 1.0 - dw) / 2
+          holes.push([-L / 2 + 0.5, 0.45, -dw / 2 - 0.1, eg.h - 0.75, 'schau'], [dw / 2 + 0.1, 0.45, L / 2 - 0.5, eg.h - 0.75, 'schau'], [-dw / 2, 0, dw / 2, 2.4, 'tuer'])
+          void sw
+        } else {
+          holes.push([-0.6, 0, 0.6, 2.35, 'tuer'])
+          for (const u of o.us) if (Math.abs(u) > 1.6) holes.push([u - o.ww / 2, 1.1, u + o.ww / 2, 1.1 + 1.5, 'fenster'])
+        }
+      }
+      for (const [y0, y1] of o.rows) for (const u of o.us) holes.push([u - o.ww / 2, y0, u + o.ww / 2, y1, 'fenster'])
+      // Wandfläche um die Löcher herum: horizontale Streifen + Pfeiler je Zeile
+      const ys = [...new Set(holes.flatMap(h => [h[1], h[3]]).concat([0, Ht]))].sort((a, b) => a - b)
+      for (let k = 0; k < ys.length - 1; k++) {
+        const ya = ys[k], yb = ys[k + 1], inRow = holes.filter(h => h[1] < yb - 1e-4 && h[3] > ya + 1e-4).sort((p, s) => p[0] - s[0])
+        let x = -L / 2
+        for (const h of inRow) { q(fass, x, ya, h[0], yb); x = h[2] }
+        q(fass, x, ya, L / 2, yb)
+      }
+      if (eg) { // Sockel unten, an Türen unterbrochen
+        let x = -L / 2
+        for (const h of holes.filter(h => h[1] < 0.5).sort((p, s) => p[0] - s[0])) { if (h[0] - x > 0.01) b.box({ pz: eg.sockel, py: eg.sockel, px: eg.sockel, nx: eg.sockel }, [(x + h[0]) / 2, 0.25, 0.02], [h[0] - x, 0.5, 0.04]); x = h[2] }
+        if (L / 2 - x > 0.01) b.box({ pz: eg.sockel, py: eg.sockel, px: eg.sockel, nx: eg.sockel }, [(x + L / 2) / 2, 0.25, 0.02], [L / 2 - x, 0.5, 0.04])
+      }
+      // Öffnungen
+      for (const [x0, y0, x1, y1, art] of holes) {
+        const w = x1 - x0, h = y1 - y0, xm = (x0 + x1) / 2, ym = (y0 + y1) / 2
+        const dz = o.voll ? (art === 'schau' ? 0.2 : 0.16) : 0
+        if (o.voll) { // Laibungen
+          b.box({ px: fass }, [x0 + 0.0005, ym, -dz / 2], [0.001, h, dz]); b.box({ nx: fass }, [x1 - 0.0005, ym, -dz / 2], [0.001, h, dz])
+          b.box({ ny: fass }, [xm, y1 - 0.0005, -dz / 2], [w, 0.001, dz]); b.box({ py: art === 'fenster' ? 'fensterbank' : fass }, [xm, y0 + 0.0005, -dz / 2], [w, 0.001, dz])
+        }
+        if (art === 'tuer') {
+          q('haustuer', x0, y0, x1, y1, -dz - 0.001)
+          q('glas_dunkel', xm - w * 0.3, y0 + h * 0.3, xm + w * 0.3, y0 + h * 0.85, -dz + 0.01)
+          b.box('griff', [x1 - 0.15, 1.05, -dz + 0.03], [0.03, 0.4, 0.03])
+          if (o.voll) { b.box('metall_schwarz', [xm, y1 + 0.25, 0.5], [w + 0.8, 0.06, 1.0]); b.box('lampe', [x1 + 0.3, y1 - 0.2, 0.05], [0.1, 0.2, 0.1]) }
+          continue
+        }
+        const gk = art === 'schau' ? 'schaufenster' : o.glas()
+        q(gk, x0, y0, x1, y1, -dz)
+        const fr = 0.06, fz = -dz + 0.02
+        if (o.voll || art === 'schau') {
+          const R = o.rahmen // nur sichtbare Seiten: vorne + zur Scheibe hin
+          b.box({ pz: R, py: R }, [xm, y0 + fr / 2, fz], [w, fr, 0.05]); b.box({ pz: R, ny: R }, [xm, y1 - fr / 2, fz], [w, fr, 0.05])
+          b.box({ pz: R, px: R }, [x0 + fr / 2, ym, fz], [fr, h - 2 * fr, 0.05]); b.box({ pz: R, nx: R }, [x1 - fr / 2, ym, fz], [fr, h - 2 * fr, 0.05])
+          if (o.kreuz || w > 1.6) b.box({ pz: R, px: R, nx: R }, [xm, ym, fz], [fr * 0.8, h - 2 * fr, 0.045])
+          if (o.kreuz && art === 'fenster') b.box({ pz: R, py: R, ny: R }, [xm, y0 + h * 0.68, fz], [w - 2 * fr, fr * 0.8, 0.045])
+        } else q(o.rahmen, x0 - 0.05, y0 - 0.05, x1 + 0.05, y0, 0.002)
+        if (art === 'fenster') b.box({ pz: 'fensterbank', py: 'fensterbank', ny: o.voll ? 'fensterbank' : null }, [xm, y0 - 0.03, 0.04], [w + 0.1, 0.05, 0.1])
+        if (art === 'schau') { // Markise + Schild
+          const mc = r.pick(MARKISEN)
+          b.box({ py: 'markise', ny: 'markise', pz: 'markise', px: 'markise', nx: 'markise' }, [xm, y1 + 0.35, 0.75], [w + 0.2, 0.05, 1.5], { rotX: 0.32, color: mc })
+          b.box({ pz: 'markise' }, [xm, y1 + 0.02, 1.47], [w + 0.2, 0.25, 0.02], { color: mc })
+        }
+      }
+      if (eg?.laden) { const sc = r.pick(MARKISEN); b.box({ pz: 'schild', py: 'schild', ny: 'schild' }, [0, eg.h - 0.35, 0.08], [Math.min(L - 1, 5), 0.45, 0.12], { color: sc }) }
+    })
+  }
+
+  // ---------- Meshes ----------
+  const sg = batchGroup(street, { tier, name: 'strasse' }); for (const m of sg.children) { m.castShadow = m.userData.castShadow = false } group.add(sg)
+  for (const [k, b] of chunks) { const g = batchGroup(b, { tier, name: 'kachel ' + k }); group.add(g) }
+  group.add(inst.build(tier, !!opts.backen))
+  // Lichter: feste Anzahl echter Punktlichter, wandern zu den nächsten Lampen (innen beim Spieler, nachts Laternen)
+  const nPool = opts.lichter ?? (tier === 'ultra' ? 6 : tier === 'high' ? 4 : 0)
+  const pool = []
+  for (let k = 0; k < nPool; k++) { const pl = new THREE.PointLight(0xffdcb0, 0, 8, 2); pool.push(pl); group.add(pl) }
+  const lights = [...haeuser.flatMap(h => h.lights), ...lamps]
+  const doors = haeuser.flatMap(h => h.doors)
+  let tAcc = 1, fremd = false
+  function update(dt = 1 / 60, player, andere) {
+    // Spieler in einem Haus (oder in einem fremden, fremdDrinnen): andere Innenleben nur ganz nah
+    const inH = haeuser.find(h => h.inside) || (fremd ? true : null)
+    for (const h of haeuser) h.lodNah = inH && inH !== h ? 12 : null
+    for (const h of haeuser) h.update(dt, player, andere && h.radius ? andere.filter(p => Math.hypot(h.group.position.x - (p.x ?? p[0]), h.group.position.z - (p.z ?? p[2])) < h.radius + 3) : null)
+    if (!player || !pool.length) return
+    tAcc += dt; if (tAcc < 0.25) return; tAcc = 0
+    const px = player.x ?? player[0], py = player.y ?? player[1], pz = player.z ?? player[2]
+    const cand = []
+    for (const h of haeuser) if (h.inside || Math.hypot(h.group.position.x - px, h.group.position.z - pz) < h.radius + 6) cand.push(...h.lights)
+    if (licht.nacht > 0.3) cand.push(...lamps)
+    cand.sort((a, b) => ((a.pos[0] - px) ** 2 + ((a.pos[1] - py) * 3) ** 2 + (a.pos[2] - pz) ** 2) - ((b.pos[0] - px) ** 2 + ((b.pos[1] - py) * 3) ** 2 + (b.pos[2] - pz) ** 2))
+    pool.forEach((pl, k) => {
+      const l = cand[k]
+      if (l) { pl.position.set(l.pos[0], l.pos[1] - 0.15, l.pos[2]); pl.intensity = l.strasse ? l.intensity * 12 * licht.nacht : l.intensity * 4; pl.distance = l.distance; pl.color.set(l.color) } else pl.intensity = 0
+    })
+  }
+  let meshes = 0, tris = 0
+  group.traverse(o => { if (o.isMesh && !o.parent?.name?.startsWith('innen') && !o.parent?.name?.startsWith('fern')) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.count || 1) } })
+  return {
+    group, colliders: cs.list, spawns, doors, lights, haeuser, grundstuecke: lots, strassen, update, lichtPool: pool,
+    setNacht(v) { licht.nacht = Math.max(0, Math.min(1, v)) },
+    get fremdDrinnen() { return fremd }, set fremdDrinnen(v) { fremd = !!v },
+    /** Nächste Tür ≤ max m (für Taste E) */
+    tuerBei(p, max = 2) { let best = null, bd = max; for (const h of haeuser) { const d = h.tuerBei(p, bd); if (d) { best = d; bd = Math.hypot(d.center[0] - (p.x ?? p[0]), d.center[2] - (p.z ?? p[2])) } } return best },
+    bounds: { x0: X - TW / 2, x1: X + TW / 2, z0: Z - TD / 2, z1: Z + TD / 2 },
+    stats: { meshesAussen: meshes, dreieckeAussen: Math.round(tris), begehbar: haeuser.length, huellen: lots.filter(l => !l.haus).length, kacheln: chunks.size },
+  }
+}

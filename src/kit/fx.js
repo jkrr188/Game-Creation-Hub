@@ -11,16 +11,36 @@ export function createFx(scene) {
     if (!matCache.has(k)) matCache.set(k, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(glow ? 2.5 : 1), transparent: true, depthWrite: false }))
     return matCache.get(k)
   }
-  function spawn(pos, { n = 10, color = 0xffaa33, speed = 8, size = 0.25, life = 0.6, up = 4, glow = true, gravity = 12 } = {}) {
+  // Weiche Partikel (soft: true): runde Rauch-/Staubwolke als Billboard, wächst und blendet in Stufen aus
+  // (ein Material je Farbe und Deckkraft-Stufe, geteilt). Ohne soft: kleine Würfel (Funken, Splitter).
+  let softTex = null
+  const softMats = new Map(), softPool = []
+  const SOFT_STEPS = 6
+  function softMat(color, k) {
+    const key = color + ':' + k
+    if (!softMats.has(key)) {
+      if (!softTex) {
+        const c = document.createElement('canvas'); c.width = c.height = 64
+        const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+        r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.7)'); r.addColorStop(0.7, 'rgba(255,255,255,.22)'); r.addColorStop(1, 'rgba(255,255,255,0)')
+        g.fillStyle = r; g.fillRect(0, 0, 64, 64)
+        softTex = new THREE.CanvasTexture(c); softTex.colorSpace = THREE.SRGBColorSpace
+      }
+      softMats.set(key, new THREE.SpriteMaterial({ map: softTex, color, transparent: true, depthWrite: false, opacity: 0.55 * (k + 1) / SOFT_STEPS }))
+    }
+    return softMats.get(key)
+  }
+  function spawn(pos, { n = 10, color = 0xffaa33, speed = 8, size = 0.25, life = 0.6, up = 4, glow = true, gravity = 12, soft = false, grow = 2.5 } = {}) {
     for (let i = 0; i < n; i++) {
-      const m = pool.pop() || new THREE.Mesh(geo)
-      m.material = mat(color, glow)
+      const m = soft ? (softPool.pop() || new THREE.Sprite(softMat(color, SOFT_STEPS - 1))) : (pool.pop() || new THREE.Mesh(geo))
+      m.material = soft ? softMat(color, SOFT_STEPS - 1) : mat(color, glow)
+      if (soft) m.renderOrder = 2
       m.position.set(pos.x, pos.y, pos.z)
       const s = size * (0.6 + Math.random() * 0.8); m.scale.setScalar(s)
       m.visible = true
       scene.add(m)
       const a = Math.random() * Math.PI * 2, e = Math.random() * 0.9
-      parts.push({ m, v: new THREE.Vector3(Math.cos(a) * speed * (1 - e), up + Math.random() * up, Math.sin(a) * speed * (1 - e)), life, t: 0, s, gravity })
+      parts.push({ m, v: new THREE.Vector3(Math.cos(a) * speed * (1 - e), up + Math.random() * up, Math.sin(a) * speed * (1 - e)), life, t: 0, s, gravity, soft, color, grow })
     }
   }
   const tracers = []
@@ -57,8 +77,13 @@ export function createFx(scene) {
       hitstop = Math.max(0, hitstop - dt); slowmo = Math.max(0, slowmo - dt); shake = Math.max(0, shake - dt * 2.2)
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i]; p.t += dt
-        if (p.t >= p.life) { p.m.visible = false; scene.remove(p.m); pool.push(p.m); parts.splice(i, 1); continue }
+        if (p.t >= p.life) { p.m.visible = false; scene.remove(p.m); (p.soft ? softPool : pool).push(p.m); parts.splice(i, 1); continue }
         p.v.y -= p.gravity * dt; p.m.position.addScaledVector(p.v, dt)
+        if (p.soft) { // Rauch: bremst ab, wächst, wird durchsichtiger
+          p.v.multiplyScalar(Math.exp(-dt * 3)); const u = p.t / p.life
+          p.m.scale.setScalar(p.s * (1 + u * p.grow)); p.m.material = softMat(p.color, Math.max(0, Math.min(SOFT_STEPS - 1, Math.floor((1 - u) * SOFT_STEPS))))
+          continue
+        }
         if (p.m.position.y < 0.05) { p.m.position.y = 0.05; p.v.y *= -0.3; p.v.x *= 0.7; p.v.z *= 0.7 }
         p.m.scale.setScalar(p.s * (1 - p.t / p.life))
         p.m.rotation.x += dt * 6; p.m.rotation.y += dt * 4
