@@ -11,13 +11,15 @@ import { defineGame } from '../../src/kit/runtime.js'
 export default defineGame({ title, pitch, runtime?, style, quality, camera, …, tune: [...], on: { … } })
 ```
 - `defineGame(spec)` gibt nur den Spec zurück. Der Hub lädt ihn über `src/hub/main.js` (`import` + Eintrag in `GAMES`).
-- Drei Laufzeiten:
+- Vier Laufzeiten:
   - **Auto** (Standard, `runGame` in `runtime.js`): Rapier-Autophysik, Waffen, KI-Gegner, Wellen, Arena oder Modell-Strecke.
   - **Motorrad** (`runtime: 'moto'`, `runMoto` in `moto.js`): prozedurale Motocross-Strecke, Sprünge, Tricks, Runden.
   - **Zu Fuß / Ego-Shooter** (`runtime: 'foot'`, `runFoot` in `foot/index.js`): Laufen, Waffen mit Aufsätzen, Soldaten-KI, Stadtviertel + begehbare Häuser (Bau-Kit §11).
+  - **Hüpfspiel / 3D-Jump'n'Run** (`runtime: 'huepf'`, `runHuepf` in `huepf/index.js`): Spielfigur Pip, Doppel-/Wandsprung, Dash, Stampfer, Level aus Bausteinen (Inseln, Plattformen, Sterne, Checkpoints, Ziel-Portal), Bestzeit + Geist.
 - Vorlage: `games/_vorlage/game.js` (Auto, ohne Wellen). Neues Spiel: `docs/rezepte/neues-spiel.md`.
-- Rezepte (`docs/rezepte/`): `motocross.md` · `arena-derby.md` · `drift-platz.md` · `rennstrecke.md` · `ego-shooter.md` · `neues-spiel.md`.
+- Rezepte (`docs/rezepte/`): `motocross.md` · `arena-derby.md` · `drift-platz.md` · `rennstrecke.md` · `ego-shooter.md` · [`huepfspiel.md`](rezepte/huepfspiel.md) · `neues-spiel.md`.
 - Beispiel Ego-Shooter: `games/haeuserkampf/game.js` (Stadt am Abend, 3 Häuser säubern, Nachschub, Bestzeit).
+- Beispiel Hüpfspiel: `games/sternensprung/game.js` (Inseln im Abendrot, 10 Sterne, 3 Checkpoints, Portal, Bestzeit + Geist).
 
 ## 2. Gemeinsame Spec-Felder (alle Laufzeiten)
 
@@ -100,22 +102,43 @@ export default defineGame({ title, pitch, style: 'realistic', ...footSetup({ mai
   - Spielgefühl (automatisch): Getroffene oder knapp verfehlte Soldaten gehen in Deckung, ducken sich und zielen schlechter (Niederhalten). Schüsse mit Druck-Schlag, Hall und Häuser-Echo (drinnen kurzer Hall), Mündungsrauch, Staubwolken beim Einschlag.
 - Eingabe: WASD, Maus (Klick fängt die Maus), links schießen, rechts zielen, Leertaste, Shift sprinten, C/Strg ducken, R nachladen, 1–6/Rad Waffe, G Granate, B Feuermodus. Handy: Stick links, rechts wischen = umsehen, FEUER · ZIEL · ⤒ · ▼ · LADEN · WAFFE · GRAN.
 
+### Hüpfspiel (`runHuepf`, `runtime: 'huepf'`) – 3D-Jump'n'Run
+```js
+import { huepfSetup } from '../../src/kit/huepf/data.js'
+export default defineGame({ title, pitch, style: 'toon', ...huepfSetup(),        // runtime, camera, player, cam, world, 13 Regler, keys
+  world: { ...huepfSetup().world, ground: 'lib:gras_kurz', sky: { hdri: 'lib:abendrot', rotateY }, light },  // Bild auf Gras nur in Realistisch
+  level: { start: [x, y, z], yaw: 0, ziel: [x, y, z], zielYaw: 0, tief?, seed?, kulisse?: true, wolken?: true,
+    teile: [{ typ: 'insel', pos: [0, 0, 0], r: 10 }, { typ: 'stern', pos: [0, 1.3, -4] }, …] } })
+```
+- `huepfSetup({ dash, doubleJump })`. Lauf-Gefühl fertig: Anlauf-Kurve, Kanten-Gnade (`coyote`), Sprung-Puffer, Taste halten = höher, Doppelsprung mit Salto, Rutschbremse beim Umdrehen (+ Sprung = Salto ×1,4 höher), Dash (auch 1× in der Luft), Wandrutschen + Wandsprung, Stampfer (zerschlägt Wackel-Platten, Trampolin ×1,4), Stauchen beim Landen, Staub, Sterne/Münzen ziehen in der Nähe zur Figur, Sterne glitzern, Kamera mit Kollision + Nachführen + Blick voraus (schaut über Abgründen etwas von oben), Kreis-Schatten.
+- `player`: `speed accel airControl jumpHeight doubleJump doubleJumpHeight gravity fallMul maxFall coyote buffer dash dashTime wallJump pound` · `cam`: `distance height align fov` · `world`: `platformSpeed hazards ghost` – alles live; dazu `world.fogColor` (Nebelfarbe passend zum Himmel, z. B. Abendrot `0xf2c4b4`; Toon mit Himmel-HDRI nutzt Neutral-Tonemapping, damit das Sonnenleuchten nicht weiß ausbrennt).
+- `pos` = Oberkante (Plattformen) bzw. Fußpunkt (Rest), in m, y nach oben. `yaw`/`dreh` in Grad. Reihen: `bis: [x, y, z], n: 5, bogen: 1` legt `n` Stück von `pos` bis `bis` (Bogen = m nach oben).
+  - `insel` `r` oder `size: [w, d]`, `tiefe`, `baeume`, `baumart: 'rund'|'tanne'|'kirsche'`, `deko: false` (Bäume, Felsen, Gras, Blumen automatisch, nie auf dem Laufweg) · `block` `size: [w, h, d]`, `mat: 'stein'|'holz'|'metall'|'fels'|'lib:<id>'`, `gras` · `scheibe` `r`, `h` · `bruecke` `pos → bis`, `breite`
+  - `wackel` `size`, `halt` (0,55 s wackeln, dann fällt sie), `zurueck` (3 s) · `trampolin` `kraft` (m Sprunghöhe; wirft auch beim seitlichen Anlaufen) · `band` `size`, `yaw`, `tempo` (trägt in Richtung −z gedreht um `yaw`)
+  - `stacheln` `size: [w, d]` · `balken` `laenge`, `dreh` (°/s), `hoehe` (über `pos`; auf der Nabe ist man sicher) · `checkpoint` · `stern` · `muenze` · `deko` `art: 'baum'|'tanne'|'kirsche'|'fels'|'pilz'|'blumen'`, `s`
+  - Bewegen (jedes Plattform-Teil): `weg: [[dx, dy, dz], …]` (hin und her, `rund: true` = Kreis), `tempo` m/s, `start` 0–1 (Versatz), `dreh` °/s. Figur fährt mit (auch im Aufzug nach oben). Wandsprung nur abwechselnd von verschiedenen Wänden (keine Wand endlos hochklettern).
+- Unter `level.tief` (Standard 22 m unter dem tiefsten Teil) = abgestürzt → letzter Checkpoint. Ziel-Portal: alle Sterne nicht nötig, Ende-Bild mit Sternen, Zeit, Bestzeit, „Nochmal“.
+- `g` zusätzlich: `time`, `stars`, `starsTotal`, `coins`, `deaths`, `checkpoint`, `level`, `big(text)`, `teleport({ x, y, z, yaw })` (Grad), `respawn()`, `record(name, wert, { lower })`, `end({ title, text })`.
+- Eingabe: WASD/Pfeile, Leertaste, Shift Dash, C Stampfer (nicht Strg: Strg+W schließt den Tab), Maus Kamera (Q/E drehen), R zum Checkpoint. Handy: Stick links, rechts wischen = Kamera, SPRUNG · DASH · ⤓ · ↺ (zum Checkpoint). Gamepad: A Sprung, X/RB Dash, B/LB Stampfer.
+
 ## 4. Hooks `on: { name(g, …) }` und `g`
 
 Fehler in Hooks werden abgefangen (Meldung im Spiel), das Spiel läuft weiter.
 
-| Hook | Auto | Motorrad | Zu Fuß |
-|---|---|---|---|
-| `start(g)` | ✔ | ✔ | ✔ |
-| `tick(g, dt)` – jeder Physik-Schritt (1/60 s) | ✔ | ✔ | ✔ |
-| `waveStart(g, n)` · `waveCleared(g, n)` | ✔ | – | ✔ |
-| `kill(g, { target, pos })` – Auto: `target.tags.has('boss')`, `target.prefab`; Zu Fuß: `+ headshot, weapon` | ✔ | – | ✔ |
-| `playerHit(g, dmg, src)` · `pickup(g, 'health'|'ammo')` · `gameOver(g, score)` | ✔ | – | ✔ |
-| `ram(g, enemy, relSpeed)` | ✔ | – | – |
-| `fire(g, waffe)` · `reload(g, waffe)` | – | – | ✔ |
-| `jump(g, { air, flips, spins, name, quality: 0..2, points })` | – | ✔ | – |
-| `crash(g, why)` (`'crash'·'wall'·'hands'·'tree'`) · `hard(g)` · `bus(g)` · `cow(g)` | – | ✔ | – |
-| `lap(g, { lap, time: '1:23.4', best })` – `best`: `true`/`false` = neue Bestzeit (je Spiel gespeichert) | – | ✔ | – |
+| Hook | Auto | Motorrad | Zu Fuß | Hüpf |
+|---|---|---|---|---|
+| `start(g)` | ✔ | ✔ | ✔ | ✔ |
+| `tick(g, dt)` – jeder Physik-Schritt (1/60 s) | ✔ | ✔ | ✔ | ✔ |
+| `waveStart(g, n)` · `waveCleared(g, n)` | ✔ | – | ✔ | – |
+| `kill(g, { target, pos })` – Auto: `target.tags.has('boss')`, `target.prefab`; Zu Fuß: `+ headshot, weapon` | ✔ | – | ✔ | – |
+| `playerHit(g, dmg, src)` · `pickup(g, 'health'|'ammo')` · `gameOver(g, score)` | ✔ | – | ✔ | – |
+| `ram(g, enemy, relSpeed)` | ✔ | – | – | – |
+| `fire(g, waffe)` · `reload(g, waffe)` | – | – | ✔ | – |
+| `jump(g, { air, flips, spins, name, quality: 0..2, points })` | – | ✔ | – | – |
+| `crash(g, why)` (`'crash'·'wall'·'hands'·'tree'`) · `hard(g)` · `bus(g)` · `cow(g)` | – | ✔ | – | – |
+| `lap(g, { lap, time: '1:23.4', best })` – `best`: `true`/`false` = neue Bestzeit (je Spiel gespeichert) | – | ✔ | – | – |
+| `jump(g, 'boden'|'doppel'|'wand')` · `bounce(g, teil)` · `pound(g, teil)` · `star(g, n)` · `coin(g, n)` · `checkpoint(g, i)` · `fall(g, why)` | – | – | – | ✔ |
+| `goal(g, { time, stars, best, neu })` – darf `{ title, text }` fürs Ende-Bild zurückgeben | – | – | – | ✔ |
 
 `g` (alle): `score`, `combo` (1–8), `over`, `paused`, `rnd()` (Zufall mit Seed), `toast(text, ms)`, `fx`, `enemies()`.
 - Auto zusätzlich: `wave`, `time` (s), `info` (eigene HUD-Zeile statt „Welle …“), `player` (`.hp`, `.maxHp`, `.ammo`, `.body` Rapier, `.car.speed()` m/s, `.car.forward()`, `.car.flip()`), `spawn('pickup/health'|'pickup/ammo', {x,z})`, `damage(ent, n, src)`.
@@ -144,9 +167,9 @@ tick(g, dt) {
 
 `{ group, key, label, min, max, step, show?, unit?, hint?, type?: 'toggle'|'choice', options?: [[wert, text]], invert?, restart?, digits? }`
 - `key` = Pfad im Spec (`'bike.topSpeed'`, `'weaponStats.weapon/roof-mg.dmg'`). Der Wert muss im Spec stehen (das ist der Standard).
-- 6–12 Regler in 2–4 Gruppen; Ego-Shooter bis ~19 in 5 Gruppen (`footSetup` liefert 12 in Waffe · Aufsätze · Spieler · Gegner, dazu eigene Gruppe Welt), Gruppen sind zuklappbar.
+- 6–12 Regler in 2–4 Gruppen; Ego-Shooter bis ~19 in 5 Gruppen (`footSetup` liefert 12 in Waffe · Aufsätze · Spieler · Gegner, dazu eigene Gruppe Welt), Hüpfspiel 13 in 4 (`huepfSetup`: Sprung · Laufen · Kamera · Welt), Gruppen sind zuklappbar.
 - Anzeige = Wert × `show` (m/s→km/h `3.6`, rad→° `57.3`, Faktor→% `100`). `invert: true`: Anzeige = `show / Wert`, `min/max` dann in Anzeige-Einheit (Pause → Schuss/s).
-- Live wirksam: alles, was die Laufzeit pro Schritt liest (`bike.*`, `weaponStats.*`, `rules.ramDamage`, `boss.every`; Zu Fuß `weapons.*`, `loadout.*`, `player.*`, `enemies.*`) und `player.car.*` (per `api.retune`). Sonst `restart: true` (z. B. `player.handling`, `ammo`, `track.*`, `world.*`).
+- Live wirksam: alles, was die Laufzeit pro Schritt liest (`bike.*`, `weaponStats.*`, `rules.ramDamage`, `boss.every`; Zu Fuß `weapons.*`, `loadout.*`, `player.*`, `enemies.*`; Hüpf `player.*`, `cam.*`, `world.*`) und `player.car.*` (per `api.retune`). Sonst `restart: true` (z. B. `player.handling`, `ammo`, `track.*`, `world.*`).
 - Eigene Werte (z. B. `drift.points`): im Spec ablegen, `const spec = defineGame({...}); export default spec`, in Hooks `spec.drift.points` lesen → Regler wirkt live.
 - Joni-Werte liegen im Browser (`spielwerk-tune:<slug>`). „Übernimm diese Werte fest …“ → Zahlen als neue Standardwerte in `game.js`.
 
@@ -192,7 +215,7 @@ mesh.material = mat('rost', { size: 2, tint: 0xffddcc, metal: 0.6 })  // einmali
 
 ## 9. Laufzeit-Objekt (für Hub/Tests, nicht für Hooks)
 
-`runGame`/`runMoto`/`runFoot` geben zurück: `init(restore)`, `step(dt)`, `render(dt)`, `setInput(i)`, `setStyle(s)`, `setQuality(q)`, `setCamera(c)`, `style`, `quality`, `camera`, `cameras`, `state()`, `g`, `player()`, `setGround(v)`, `setSky(v)`, `world()`, `dispose()`. Nur Auto: `retune(key)`. Nur Motorrad: `setTrackSurface(v)`, `bikeModel()`. Nur Zu Fuß: `weapon()` (Werte + Munition), `aimAt(x, y, z)`, `foot` (`addCollider, addBox, groundY, R, world, cover, surfaceOf`). Der Hub ruft `retune(key, value)` nach jedem Regler ohne `restart`.
+`runGame`/`runMoto`/`runFoot`/`runHuepf` geben zurück: `init(restore)`, `step(dt)`, `render(dt)`, `setInput(i)`, `setStyle(s)`, `setQuality(q)`, `setCamera(c)`, `style`, `quality`, `camera`, `cameras`, `state()`, `g`, `player()`, `setGround(v)`, `setSky(v)`, `world()`, `dispose()`. Nur Auto: `retune(key)`. Nur Motorrad: `setTrackSurface(v)`, `bikeModel()`. Nur Zu Fuß: `weapon()` (Werte + Munition), `aimAt(x, y, z)`, `foot` (`addCollider, addBox, groundY, R, world, cover, surfaceOf`). Nur Hüpf: `huepf` (`level, teleport(x, y, z, yaw rad), cam, die(why), win(), hero(), ghost()`). Der Hub ruft `retune(key, value)` nach jedem Regler ohne `restart`.
 
 ## 10. Regeln (hart)
 

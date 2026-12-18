@@ -134,6 +134,8 @@ export function createSfx(hubAudio) {
     impact(dist = 5, surface = 'stein') { if (!ok() || dist > 60) return; const d = out(0.35 / (1 + dist * 0.15), 7000); burst(d, { dur: 0.04, freq: surface === 'metall' ? 4500 : 2400, q: surface === 'metall' ? 8 : 1.2, vol: 0.5 }) },
     whiz(pan = 0) { if (ok()) { const d = out(0.25, 20000, pan); burst(d, { dur: 0.12, freq: 3000, q: 4, vol: 0.4, sweep: 0.5, attack: 0.04 }) } },
     hurt() { if (ok()) { const d = out(0.5); burst(d, { dur: 0.1, freq: 300, q: 0.7, vol: 0.5, type: 'lowpass' }); tone(d, { f0: 180, f1: 90, dur: 0.15, vol: 0.3, type: 'sawtooth' }) } },
+    // Eigene Klänge aus den Bausteinen (Hüpfspiel u. a.): custom(({ out, burst, tone }) => …), nur wenn der Ton läuft
+    custom(fn) { if (ok()) try { fn({ out, burst, tone, click }) } catch { } },
     shell(delay = 0.35) { if (ok()) { const d = out(0.15); for (let i = 0; i < 2; i++) tone(d, { f0: 5200 + Math.random() * 800, f1: 4800, dur: 0.04, vol: 0.2, type: 'sine', delay: delay + i * 0.09 }) } },
     dispose() { for (const e of evs) removeEventListener(e, unlock, { capture: true }); try { ctx?.close() } catch { } if (orig) { hubAudio.setVolume = orig; delete hubAudio.__foot } },
   }
