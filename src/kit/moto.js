@@ -3,6 +3,8 @@ import * as THREE from 'three/webgpu'
 import { applyStyle } from './styles.js'
 import { createFx } from './fx.js'
 import { loadModel, modelSpec, reportModelError } from './assets.js'
+import { rigBike } from './bike-rig.js'
+import { poseHands } from './hands.js'
 
 const DS = 0.5, SIDE = 14, BASE = 6, FACE = 1.8, BANK = 0.46, LAND = 5 // FACE: Krümmung der Absprungrampe, BANK: Neigung der Anlieger, LAND: Länge des Landehangs je Meter Höhe
 const COLORS = {
@@ -206,11 +208,13 @@ function buildBike() {
     panel([[0.13, 1.16], [0.19, 0.9], [0.17, 0.89], [0.1, 1.15]], 0.2, WHITE),
     // Lenker mit Strebe und Polster
     rod([-0.13, 1.1, 0.02], [0.13, 1.1, 0.02], 0.014, NEON, 'player'), rod([-0.2, 1.19, 0], [0.2, 1.19, 0], 0.011, STEEL), rod([-0.12, 1.195, 0], [0.12, 1.195, 0], 0.032, BLUE, 'crate'))
+  // Hände und Tacho als eigene Gruppen: bleiben auch mit einem eigenen Motorrad-Modell sichtbar
+  const hands = new THREE.Group(), gauge = new THREE.Group(); bars.add(hands, gauge)
   for (const q of [-1, 1]) {
     bars.add(rod([q * 0.13, 1.1, 0.02], [q * 0.24, 1.2, 0], 0.014, NEON, 'player'), rod([q * 0.24, 1.2, 0], [q * 0.42, 1.21, -0.05], 0.013, NEON, 'player'), rod([q * 0.3, 1.205, -0.02], [q * 0.43, 1.212, -0.052], 0.02, BLACK, 'wheel'),
-      rod([q * 0.27, 1.2, 0.03], [q * 0.41, 1.19, 0.05], 0.007, STEEL), rod([q * 0.25, 1.2, 0.02], [q * 0.08, 1.0, 0.1], 0.006, BLACK, 'wheel'),
-      // Handschuh mit Fingern, Unterarm
-      ball([q * 0.36, 1.23, -0.055], 0.052, BLACK, 'crate', [1.1, 0.75, 1]), ...[0, 1, 2, 3].map(i => rod([q * (0.32 + i * 0.027), 1.245, -0.03], [q * (0.32 + i * 0.027), 1.215, 0.015], 0.013, i % 2 ? BLUE : BLACK, 'crate')),
+      rod([q * 0.27, 1.2, 0.03], [q * 0.41, 1.19, 0.05], 0.007, STEEL), rod([q * 0.25, 1.2, 0.02], [q * 0.08, 1.0, 0.1], 0.006, BLACK, 'wheel'))
+    // Handschuh mit Fingern, Unterarm
+    hands.add(ball([q * 0.36, 1.23, -0.055], 0.052, BLACK, 'crate', [1.1, 0.75, 1]), ...[0, 1, 2, 3].map(i => rod([q * (0.32 + i * 0.027), 1.245, -0.03], [q * (0.32 + i * 0.027), 1.215, 0.015], 0.013, i % 2 ? BLUE : BLACK, 'crate')),
       rod([q * 0.37, 1.225, -0.09], [q * 0.4, 1.23, -0.15], 0.037, NEON, 'crate'), rod([q * 0.4, 1.23, -0.14], [q * 0.48, 1.27, -0.4], 0.04, BLUE, 'crate', 0.055))
   }
   // Handschützer, Startnummern, Bremsen, Kühler, Motorschutz
@@ -228,7 +232,7 @@ function buildBike() {
   const dg = dc.getContext('2d'), dt = new THREE.CanvasTexture(dc); dt.colorSpace = THREE.SRGBColorSpace
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.065), new THREE.MeshBasicMaterial({ map: dt }))
   screen.position.set(0, 1.262, 0.045); screen.rotation.set(0.75, Math.PI, 0)
-  bars.add(box(0.15, 0.085, 0.02, BLACK, [0, 1.253, 0.056], [0.75, 0, 0], 'wheel'), screen)
+  gauge.add(box(0.15, 0.085, 0.02, BLACK, [0, 1.253, 0.056], [0.75, 0, 0], 'wheel'), screen)
   let shown = -1
   const dash = (kmh, gas) => {
     const key = kmh * 100 + Math.round(gas * 10); if (key === shown) return; shown = key
@@ -244,7 +248,7 @@ function buildBike() {
     rod([q * 0.1, 1.04, -0.36], [q * 0.2, 0.86, 0.04], 0.095, WHITE, 'crate', 0.07), ball([q * 0.2, 0.86, 0.04], 0.075, NEON, 'crate'),
     rod([q * 0.2, 0.86, 0.04], [q * 0.19, 0.42, -0.1], 0.07, BLACK, 'crate', 0.06), box(0.1, 0.08, 0.27, BLACK, [q * 0.19, 0.4, -0.04], null, 'wheel'))
   bike.add(rider)
-  return { bike, bars, rider, wf, wr, dash }
+  return { bike, bars, rider, wf, wr, dash, hands, gauge, seat: 0 }
 }
 
 function buildCow() {
@@ -717,6 +721,13 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     model.dash(Math.round(Math.hypot(b.vx, b.vy, b.vz) * 3.6), b.gas)
     // Räder bleiben am Boden, der Rest taucht in Gabel und Dämpfer ein
     model.wf.position.y = 0.35 + b.sus * 0.6 - b.wh * 0.75; model.wr.position.y = 0.35 + b.sus * 0.6 + b.wh * 0.7
+    model.hands.visible = !b.crash // beim Sturz lässt der Fahrer los
+    const rig = model.rig
+    if (rig) {
+      rig.steer.quaternion.setFromAxisAngle(rig.axis, b.steer * 0.3)
+      rig.wf.rotation.x += b.speed * dt / rig.radius; rig.wr.rotation.x += b.speed * dt / rig.radius
+      rig.wf.position.y = rig.yf + b.sus * 0.6 - b.wh * 0.75; rig.wr.position.y = rig.yr + b.sus * 0.6 + b.wh * 0.7
+    }
     stepPuffs(dt); for (const [i, q] of balloons.entries()) q.b.position.y = q.y + Math.sin(clock * 0.4 + i) * 1.5
     const r = model.rider
     r.visible = (!ego && !b.crash || !!b.crash && !ego) && !model.noRider
@@ -725,8 +736,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       r.position.set(rider.x, rider.y - 0.5, rider.z); r.rotation.set(rider.rot, b.yaw, 0)
     } else {
       if (r.parent !== m) m.add(r)
-      if (b.side) { r.position.set(b.side * b.trick * 0.5, b.trick * 0.3, 0); r.rotation.set(b.trick * 0.2, 0, b.side * b.trick * 0.45) }
-      else { r.position.set(0, b.trick * 0.9, -b.trick * 0.5); r.rotation.set(b.trick * 1.1, 0, 0) }
+      if (b.side) { r.position.set(b.side * b.trick * 0.5, b.trick * 0.3, model.seat); r.rotation.set(b.trick * 0.2, 0, b.side * b.trick * 0.45) }
+      else { r.position.set(0, b.trick * 0.9, model.seat - b.trick * 0.5); r.rotation.set(b.trick * 1.1, 0, 0) }
     }
     const spd = Math.hypot(b.vx, b.vz), k = t => snap ? 1 : 1 - Math.exp(-dt * t)
     if (rider) {
@@ -741,7 +752,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       const ahead = wrap(T.at(lastS + 8 + spd * 0.4).yaw - b.hd), go = b.ground && spd > 6 && Math.abs(ahead) < 1.2 ? clamp(ahead, -0.6, 0.6) * (spec.extras?.look ?? 0.4) : 0
       lookY += (go - lookY) * k(4)
       want.setFromEuler(E.set(-wp * (0.5 + 0.5 * full), b.yaw + lookY, b.lean * 0.6)).multiply(FLIP); camQ.slerp(want, k(b.ground ? 16 : 30))
-      cp3.set(b.side * b.trick * 0.35, 1.58 - b.sus * 0.8 + b.trick * 0.35 + (b.ground ? Math.sin(clock * 32) * spd * 0.0006 : 0), -0.25 - b.trick * 0.5).applyQuaternion(m.quaternion)
+      cp3.set(b.side * b.trick * 0.35, 1.58 - b.sus * 0.8 + b.trick * 0.35 + (b.ground ? Math.sin(clock * 32) * spd * 0.0006 : 0), -0.25 + model.seat - b.trick * 0.5).applyQuaternion(m.quaternion)
       camera.position.copy(m.position).add(cp3); camera.quaternion.copy(camQ)
     } else {
       const hd = spd > 2 ? Math.atan2(b.vx, b.vz) : b.yaw
@@ -791,9 +802,26 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       const bm = modelSpec(B.model, { size: 2.1 })
       if (bm) {
         try {
-          const obj = await loadModel(bm.url, { spec, ...bm })
+          let obj = await loadModel(bm.url, { spec, ...bm })
+          if (bm.rig) {
+            // Räder drehen, Lenker lenkt. Hände und Tacho wandern an den Lenker des Modells, Sitz und Blick rücken passend nach
+            const rig = rigBike(obj, bm.rig), gp = rig.grip; obj = rig.group; model.rig = rig
+            const dy = gp ? gp.y - 1.21 : 0, z = gp ? gp.z + 0.036 : 0.42
+            model.hands.scale.x = gp ? clamp(gp.x / 0.36, 0.8, 1.1) : 1
+            for (const part of [model.hands, model.gauge]) { part.position.set(0, dy, z).sub(rig.pivot); rig.steer.add(part) }
+            model.seat = clamp(z - 0.42, -0.2, 0.2) * 0.7
+          }
           for (const c of model.bike.children) if (c !== model.rider && !(bm.keepWheels && (c === model.wf || c === model.wr))) c.visible = false
           model.bike.add(obj); model.custom = obj; model.noRider = bm.rider === false
+        } catch (e) { reportModelError(e, hud) }
+      }
+      // Eigenes Hände-Modell (spec.bike.hands): ersetzt die eingebauten Handschuhe und greift um den Lenker
+      const hm = modelSpec(B.hands)
+      if (hm) {
+        try {
+          const posed = poseHands(await loadModel(hm.url, { spec }), hm.pose)
+          for (const c of model.hands.children) c.visible = false
+          model.hands.add(posed)
         } catch (e) { reportModelError(e, hud) }
       }
       paint(); showDetail(); applyStyle(ctx, style, quality); camera.position.set(b.x, b.y + 3, b.z - 6); render(0, true); call('start')

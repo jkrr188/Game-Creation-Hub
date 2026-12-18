@@ -22,7 +22,13 @@ export default defineGame({
 
   // Motorrad: Tempo in m/s (W allein: rund 108 km/h, Vollgas: rund 134 km/h). cruise = Gasstellung bei W allein (Leertaste = 1.0)
   // grip = Seitenhalt der Reifen, assist = Ausricht-Hilfe in der Luft, weight = Gewicht in kg (schwerer = zieht langsamer hoch)
-  bike: { topSpeed: 40, accel: 24, cruise: 0.8, brake: 22, turn: 1.6, grip: 16, gravity: 9.81, airPitch: 11, airSpin: 5, assist: 2.2, weight: 175 },
+  // model = 3D-Modell des Motorrads (Zeile löschen = eingebautes). rig zerlegt es in Rahmen, Lenkung und Räder: wheelbase = Radstand in m
+  bike: {
+    topSpeed: 40, accel: 24, cruise: 0.8, brake: 22, turn: 1.6, grip: 16, gravity: 9.81, airPitch: 11, airSpin: 5, assist: 2.2, weight: 175,
+    model: { url: 'assets/stark-varg-mx1/model.glb', size: 2.18, rotateY: 180, rig: { tyre: 'Rubber', wheels: ['Rubber', 'Rim-Alloy', 'Disc'], grips: 'Grips', wheelbase: 1.5, front: 0.77, rake: 26 } },
+    // Hände am Lenker (Zeile löschen = eingebaute Handschuhe). palm = Handgröße, radius = wie eng die Finger greifen (m), tilt = Neigung der Hand (Grad)
+    hands: { url: 'assets/first-person-hands-rigged/model.glb', pose: { palm: 0.098, radius: 0.03, tilt: 25 } },
+  },
 
   // Regler links im Hub („Werte“). show = Anzeige-Faktor (m/s × 3,6 = km/h). Joni kann sie live verstellen.
   tune: [

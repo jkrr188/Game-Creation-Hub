@@ -50,7 +50,7 @@ export async function loadModel(url, { spec, size = 1, fit = 'max', ground = tru
   if (skinned) { const { clone } = await import('three/addons/utils/SkeletonUtils.js'); inner = clone(gltf.scene) } else inner = gltf.scene.clone(true)
   const turn = new THREE.Group(); turn.add(inner); turn.rotation.y = THREE.MathUtils.degToRad(rotateY || 0)
   turn.updateMatrixWorld(true)
-  const box = new THREE.Box3().setFromObject(turn), dim = box.getSize(new THREE.Vector3())
+  const box = new THREE.Box3().setFromObject(turn, true), dim = box.getSize(new THREE.Vector3())
   const along = fit === 'x' ? dim.x : fit === 'y' ? dim.y : fit === 'z' ? dim.z : Math.max(dim.x, dim.y, dim.z)
   const s = along > 1e-6 ? size / along : 1
   const c = box.getCenter(new THREE.Vector3())
