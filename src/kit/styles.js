@@ -109,6 +109,13 @@ function weather(m, style, role) {
     m.roughnessNode = mix(materialRoughness.mul(0.45), float(0.03), pud)
   }
 }
+// Retro: je Quell-Bild genau eine Kopie mit Nächster-Nachbar-Filter (nicht bei jedem Stilwechsel neu → kein Speicherleck)
+const retroCache = new WeakMap()
+function retroTex(src) {
+  let t = retroCache.get(src)
+  if (!t) { t = src.clone(); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; if (src.image) t.needsUpdate = true; else t.version = 0; retroCache.set(src, t) }
+  return t
+}
 // Stil auf den Oberflächen (Welt-Koordinaten, läuft mit der Welt mit statt am Bildschirm zu kleben)
 const wn = (p, sc, o = 0) => mx_noise_float(p.mul(sc).add(o)).mul(0.5).add(0.5)
 function surface(m, style, role) {
@@ -252,7 +259,7 @@ export function makeMaterial(style, role, opts = {}) {
   if (style === 'retro') m.vertexNode = snapVertex()
   if (base === 'realistic' && !opts.emissive) weather(m, style, role)
   if (!opts.emissive && !opts.vertexColors && !m.colorNode) surface(m, style, role)
-  if (style === 'retro' && m.map) { const t = m.map.clone(); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; t.needsUpdate = true; m.map = t } // grobe Texel wie auf der Konsole
+  if (style === 'retro' && m.map) m.map = retroTex(m.map) // grobe Texel wie auf der Konsole
   m.userData.role = role
   return m
 }
