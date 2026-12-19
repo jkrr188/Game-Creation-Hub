@@ -11,10 +11,12 @@ export default defineGame({
   // Vorschläge für „Assets suchen“ im Hub, je Kategorie (all = Alles)
   assetIdeas: { all: ['Motocross-Bike', 'Helm', 'Rampe', 'Zuschauer'], places: ['Motocross-Strecke', 'Steinbruch', 'Scheune', 'Tribüne'], ground: ['Erde', 'Schlamm', 'Gras', 'Sand'], sky: ['Sonnenuntergang', 'Bewölkt', 'Klarer Himmel', 'Gewitter'] },
   style: 'realistic', quality: 'high',
-  graphics: { preset: 'rennspiel' }, // Grafik-Profil (Ansicht → Grafik-Profil), siehe docs/kit-api.md §6
+  // Grafik-Profil + eigene Standardwerte (docs/kit-api.md §6): kürzere Sicht mit Dunst, dafür nah schärfer
+  // (dichtere Schatten, Details, Texturfilter), weniger Unschärfe und Glühen
+  graphics: { preset: 'rennspiel', view: 80, fog: 180, shadowDist: 75, lod: 140, aniso: '16', aoAmt: 110, motionAmt: 60, bloomAmt: 70, bloomThr: 120, ca: 0, sharp: 25, vigAmt: 80, contrast: 106 },
   // Böden aus der eingebauten Bibliothek (assets/library, CC0): Realistisch echte Fotos, Toon/Low-Poly bleibt gemalt
   // Himmel (HDRI) + Sonne nur in Realistisch: echter Wolkenhimmel, Spiegelungen, lange Schatten am Vormittag
-  world: { ground: { texture: 'lib:gras_wild', tile: 3, tint: 0xb4d88c, styles: ['realistic'] }, sky: { hdri: 'lib:mittag_wolken', intensity: 0.8, styles: ['realistic'] }, light: { elevation: 30, azimuth: 150, color: 0xffeccf, intensity: 4.2, fog: 0.55 } },
+  world: { ground: { texture: 'assets/grass-001/', tile: 4 }, sky: { hdri: 'lib:mittag_wolken', intensity: 0.8, styles: ['realistic'] }, light: { elevation: 30, azimuth: 150, color: 0xffeccf, intensity: 4.2, fog: 0.55 } },
   camera: ['chase', 'ego'],
   touchLabels: ['🦸', 'VOLL', '↺'],
   keys: [
@@ -26,7 +28,9 @@ export default defineGame({
 
   // Motorrad: Tempo in m/s (W allein: rund 108 km/h, Vollgas: rund 134 km/h). cruise = Gasstellung bei W allein (Leertaste = 1.0)
   // grip = Seitenhalt der Reifen, assist = Ausricht-Hilfe in der Luft, weight = Gewicht in kg (schwerer = zieht langsamer hoch)
-  bike: { topSpeed: 40, accel: 24, cruise: 0.8, brake: 22, turn: 1.6, grip: 16, gravity: 9.81, airPitch: 11, airSpin: 5, assist: 2.2, weight: 175 },
+  // Spaß-Bike: dreht und whippt in der Luft flotter als echt, mehr Landehilfe. model = dein Motorrad (die blaue Variante der Datei)
+  bike: { topSpeed: 40, accel: 28, cruise: 0.8, brake: 22, turn: 1.6, grip: 16, gravity: 9.81, airPitch: 15, airSpin: 8.5, assist: 3.2, weight: 175,
+    model: { url: 'assets/mid-poly-dirt-bike/model.glb', rotateY: 180, only: 'dirt_bikeblue' } },
 
   // Regler links im Hub („Werte“). show = Anzeige-Faktor (m/s × 3,6 = km/h). Joni kann sie live verstellen.
   tune: [
@@ -45,7 +49,8 @@ export default defineGame({
   ],
 
   // Rennen: Gegner am Startgatter (0 = freie Fahrt wie früher), Runden bis zum Ziel. Nach dem Ziel kommt die TV-Wiederholung.
-  race: { opponents: 4, laps: 3 },
+  // models = echte Gegner-Motorräder, reihum verteilt (weitere einfach in die Liste)
+  race: { opponents: 4, laps: 3, models: ['red', 'green', 'orange', 'yellow', 'black'].map(f => ({ url: 'assets/mid-poly-dirt-bike/model.glb', rotateY: 180, only: 'dirt_bike_' + f })) },
 
   // Strecke: ['S', Länge, [Hindernisse]] = Gerade, ['L'/'R', Grad, Radius] = Kurve (Anlieger)
   // Die Runde schließt sich von selbst, solange die Kurven zusammen 360 Grad ergeben (rechts minus links).

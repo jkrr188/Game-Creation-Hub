@@ -42,13 +42,22 @@ async function loadGltf(url) {
  * ground: true = Unterkante auf y = 0, sonst Mitte auf 0. rotateY: Drehung in Grad (z. B. 90, wenn es seitlich steht)
  * y: zusätzlicher Höhenversatz in Metern. shadows: Schatten werfen/empfangen. scale: feste Vergrößerung (statt size).
  */
-export async function loadModel(url, { spec, size = 1, scale, fit = 'max', ground = true, rotateY = 0, y = 0, shadows = true } = {}) {
+export async function loadModel(url, { spec, size = 1, scale, fit = 'max', ground = true, rotateY = 0, y = 0, shadows = true, hide, only } = {}) {
   const full = assetUrl(url, spec)
   if (!cache.has(full)) cache.set(full, loadGltf(full).catch(e => { cache.delete(full); throw e }))
   const gltf = await cache.get(full)
   let inner
   let skinned = false; gltf.scene.traverse(o => { if (o.isSkinnedMesh) skinned = true })
   if (skinned) { const { clone } = await import('three/addons/utils/SkeletonUtils.js'); inner = clone(gltf.scene) } else inner = gltf.scene.clone(true)
+  // hide: Knoten-Namen, die wegfallen (z. B. mitgelieferte Bodenplatte), vor dem Vermessen
+  for (const name of hide || []) inner.getObjectByName(name)?.removeFromParent()
+  // only: nur diesen Knoten nehmen (z. B. eine Farbe aus einer Datei mit mehreren Varianten), Lage bleibt
+  if (only) {
+    inner.updateMatrixWorld(true)
+    const node = inner.getObjectByName(only)
+    if (!node) throw new Error(`Modell ${url}: Teil „${only}“ fehlt`)
+    const holder = new THREE.Group(); holder.applyMatrix4(node.parent.matrixWorld); holder.add(node); inner = holder
+  }
   const turn = new THREE.Group(); turn.add(inner); turn.rotation.y = THREE.MathUtils.degToRad(rotateY || 0)
   turn.updateMatrixWorld(true)
   const box = new THREE.Box3().setFromObject(turn), dim = box.getSize(new THREE.Vector3())

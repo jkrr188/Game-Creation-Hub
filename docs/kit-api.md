@@ -68,7 +68,7 @@ bike: { topSpeed: 40, accel: 24, cruise: 0.8, brake: 22, turn: 1.6, grip: 16, gr
 track: { width: 6, cornerSpeed: 22, runout: 30, surface?: 'lib:…' | { texture, tile, styles },
          segments: [ ['S', länge, [hindernisse]], ['L'|'R', grad, radius], … ] },
 world: { ground, sky, light, scenery?: [{ url, size, along, side, rotateY } | { url, size, pos: [x,y,z] }] },
-race: { opponents: 4, laps: 3 },   // 0 Gegner = freie Fahrt ohne Gatter (Regler „Gegner“/„Runden“ mit restart: true)
+race: { opponents: 4, laps: 3 },   // 0 Gegner = freie Fahrt ohne Gatter (Regler „Gegner“/„Runden“ mit restart: true) · models: [{ url, rotateY }] = eigene Gegner-Motorräder, reihum
 ```
 - Alle `bike.*` werden jeden Schritt live gelesen (Regler ohne `restart`). `track.*` wird beim Start geplant → Regler mit `restart: true`.
 - Runde schließt sich selbst, wenn Kurven netto 360° ergeben (R minus L). Geraden-Länge `0` = automatisch so lang wie nötig.
@@ -193,7 +193,7 @@ tick(g, dt) {
 - **Sonne** `world.light` (nur Realistisch): `{ elevation: 34, azimuth: 150, color: 0xfff0dc, intensity: 3.4, exposure?, sky?: hemi-farbe, fog?: faktor }`. Standard elevation 52, azimuth 56. Goldene Stunde 12–18°, Sonne seitlich zur Kamera; Abend-HDRI → `fog: 0.3–0.5`, `exposure ≈ 0.85`.
   - Mittag: `sky: { hdri: 'lib:mittag_wolken' }, light: { elevation: 34, azimuth: 150, color: 0xfff0dc, intensity: 3.4 }`
   - Abend: `sky: { hdri: 'lib:abendrot', intensity: 0.55, rotateY: 95 }, light: { elevation: 16, azimuth: 35, color: 0xffb070, intensity: 4.6, exposure: 0.85, fog: 0.35 }`
-- **Modelle** (Pfade relativ zu `games/<slug>/`, nur eigene Dateien, kein Draco/Meshopt): Spec `player.model` / `bike.model` / `world.model` / `world.scenery`, im Code `loadModel(url, { spec, size | scale, fit?, rotateY, y, ground, shadows })` aus `assets.js` → `THREE.Group`. Richtgrößen: Motorrad 2,1 m, Auto 4,5 m, Helm 0,3 m.
+- **Modelle** (Pfade relativ zu `games/<slug>/`, nur eigene Dateien, kein Draco/Meshopt): Spec `player.model` / `bike.model` / `world.model` / `world.scenery`, im Code `loadModel(url, { spec, size | scale, fit?, rotateY, y, ground, shadows, hide: [Knotenname], only: Knotenname })` aus `assets.js` → `THREE.Group`. Richtgrößen: Motorrad 2,1 m, Auto 4,5 m, Helm 0,3 m.
 - Download-Ordner `games/<slug>/assets/<name>/` mit `herkunft.json` (`kind`, `maps`) + Zeile in `CREDITS.md` (muss bleiben): Modell `model.glb`/`model.gltf`, Boden `color.jpg` (+ `normal.jpg`, `rough.jpg`, `ao.jpg`), Himmel `sky.hdr`. Fehlt eine Datei: Standard bleibt, Meldung im Spiel + Fehlerkarte im Chat.
 
 ## 7. Materialien im Code (`src/kit/materials.js`)

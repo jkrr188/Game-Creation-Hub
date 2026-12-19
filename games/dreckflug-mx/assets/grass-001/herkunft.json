@@ -1,0 +1,17 @@
+{
+  "source": "ambientcg",
+  "id": "Grass001",
+  "name": "Grass 001",
+  "author": "ambientCG",
+  "license": "CC0",
+  "url": "https://ambientcg.com/a/Grass001",
+  "kind": "ground",
+  "file": "color.jpg",
+  "maps": [
+    "color",
+    "normal",
+    "rough",
+    "ao"
+  ],
+  "geladen": "2026-12-19T20:02:11.304Z"
+}

@@ -74,3 +74,8 @@ Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com),
 ## Assets
 - Alle Modelle sind prozedural (Code in `src/kit/models.js`, `src/kit/foot/` – Waffen, Soldaten – und `src/kit/bau/` – Häuser, Möbel, Stadtviertel), MIT.
 - Schrift: Rubik (Google Fonts) – OFL.
+- Honda CRF 250 4 stroke dirt-bike von moto man 135 (CC-BY 4.0, https://sketchfab.com/3d-models/honda-crf-250-4-stroke-dirt-bike-15207bdc3a6f47039c85efb7b3ce3f88) → games/dreckflug-mx/assets/honda-crf-250-4-stroke-dirt-bike/
+- 2 stroke dirt-bike von moto man 135 (CC-BY 4.0, https://sketchfab.com/3d-models/2-stroke-dirt-bike-703c2391f70c47bea4f86412c8b4738b) → games/dreckflug-mx/assets/2-stroke-dirt-bike/
+- Dirt Bike von KobieCaestecker (CC-BY 4.0, https://sketchfab.com/3d-models/dirt-bike-792295f9b1c347a09d776edab55f997e) → games/dreckflug-mx/assets/dirt-bike/
+- Mid poly dirt bike von danilloribeiro (CC-BY 4.0, https://sketchfab.com/3d-models/mid-poly-dirt-bike-3009c80ec6cc47fcaad27cf96f2a0822) → games/dreckflug-mx/assets/mid-poly-dirt-bike/
+- Grass 001 von ambientCG (CC0, https://ambientcg.com/a/Grass001) → games/dreckflug-mx/assets/grass-001/
