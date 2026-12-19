@@ -26,6 +26,7 @@ import { lensflare } from 'three/addons/tsl/display/LensflareNode.js'
 import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js'
 import { chromaticAberration } from 'three/addons/tsl/display/ChromaticAberrationNode.js'
 import { styleBase, styleId, setRetroAspect } from './styles.js'
+import { createOutlines } from './outline.js'
 
 export { TIERS, TIER_NAMES, TIER_HINT, tierPixelRatio, renderRes } from './tiers.js'
 import { TIER_RANK } from './tiers.js'
@@ -37,13 +38,14 @@ export { GRADES }
 // needs: Stil lebt vom Look → läuft auch auf Niedrig (Stil-Effekte „Auto“)
 export const STYLE_LOOK = {
   realistic: { grade: 'kino', bloom: [0.22, 0.55, 2.5] }, // HDR: Sonne 3–4 → nur echte Spitzen glühen
-  toon: { grade: 'lebendig', line: { w: 1.3, k: 0.9, col: [0.06, 0.04, 0.09] }, bloom: [0.14, 0.4, 0.9], grain: 0, noCa: true },
-  comic: { grade: 'comic', line: { w: 2.2, k: 1, col: [0, 0, 0] }, halftone: true, poster: 5, bloom: [0.08, 0.3, 0.95], needs: true, grain: 0, noCa: true },
+  // hull = feste Umriss-Linie am Objekt (outline.js, Breite in Pixeln bei 1080 Zeilen); line = Bildschirm-Kanten, schwächer/dünner: Knicke innen + zusammengefasste Flächen ohne Hülle (Bau-Kit-Fassaden); Comic bleibt k 1 (halbe Schwärze wird im Comic-Look rot)
+  toon: { grade: 'lebendig', hull: { w: 3, col: [0.06, 0.04, 0.09] }, line: { w: 1.2, k: 0.7, col: [0.06, 0.04, 0.09] }, bloom: [0.14, 0.4, 0.9], grain: 0, noCa: true },
+  comic: { grade: 'comic', hull: { w: 4.5, col: [0, 0, 0], far: 0.5 }, line: { w: 1.5, k: 1, col: [0, 0, 0] }, halftone: true, poster: 5, bloom: [0.08, 0.3, 0.95], needs: true, grain: 0, noCa: true },
   lowpoly: { grade: 'pastell', bloom: [0.12, 0.5, 0.92], grain: 0, ao: 0.4, noCa: true },
   miniatur: { grade: 'spielzeug', tilt: true, bloom: [0.16, 0.5, 1.1], needs: true, grain: 0, ao: 0.7, noCa: true },
   retro: { grade: 'retro', retro: true, bloom: [0.08, 0.2, 0.95], needs: true, grain: 0, noCa: true },
   gemalt: { grade: 'oelbild', paint: true, bloom: [0.16, 0.6, 2.4], needs: true, grain: 0 },
-  aquarell: { grade: 'aquarell', line: { w: 1.6, k: 0.65, soft: true }, paper: true, poster: 9, bloom: [0.06, 0.4, 0.95], needs: true, grain: 0, noCa: true },
+  aquarell: { grade: 'aquarell', hull: { w: 2, col: [0.24, 0.16, 0.1], far: 0.3 }, line: { w: 1.6, k: 0.55, soft: true }, paper: true, poster: 9, bloom: [0.06, 0.4, 0.95], needs: true, grain: 0, noCa: true },
   noir: { grade: 'noir', bloom: [0.2, 0.5, 2.4], grain: 2, noCa: true, noEye: true, rain: 0.6 },
   neon: { grade: 'neon', line: { w: 1.4, k: 1, glow: true }, bloom: [0.4, 0.5, 1.0], needs: true },
   regen: { grade: 'regen', line: { w: 1.0, k: 0.22, glow: true, cap: true }, rain: true, bloom: [0.45, 0.55, 0.85], needs: true },
@@ -69,9 +71,10 @@ export function createPost(renderer, scene, camera) {
   }
   let pipeline = null, key = '', info = { tier: 'low', effects: [] }, owned = [], live = {}
   const gpu = !!renderer.backend?.isWebGPUBackend
+  // Umriss-Hüllen (outline.js) schreiben keine Normalen/Grundfarbe: Bildschirm-Kanten sehen sie nur über die Tiefe
   // Durchsichtige Teile (Staub, Funken, Rauch) schreiben Null mit Material-Mischung → Normalen/Tempo darunter bleiben,
   // sonst rechnet die AO auf dem Sprite-Viereck (dunkle Kästen). Entschieden beim Bauen je Material, ohne Durchlaufen der Szene.
-  const behindFx = (node, n = 3) => Fn((_, builder) => builder.material?.transparent ? vec4(0, 0, 0, 0) : n === 2 ? vec4(node, 0, 1) : vec4(node, 1))()
+  const behindFx = (node, n = 3) => Fn((_, builder) => builder.material?.transparent || (n === 3 && builder.material?.userData?.outlineHull) ? vec4(0, 0, 0, 0) : n === 2 ? vec4(node, 0, 1) : vec4(node, 1))()
   // Metall/Rauheit nur von PBR-Materialien (andere haben keine), sonst „rau, nicht metallisch“
   const pbrOnly = (node, fallback) => Fn((_, b) => b.material?.transparent ? vec4(0, 0, 0, 0) : b.material?.isMeshStandardMaterial ? vec4(node, 1) : vec4(fallback, 1))()
   const freeOwned = () => { for (const n of owned) { try { n.dispose?.() } catch { } try { n.renderTarget?.dispose?.() } catch { } } owned = [] }
@@ -431,6 +434,7 @@ export function createPost(renderer, scene, camera) {
       || P.ev !== 0 || P.contrast !== 1 || P.saturation !== 1 || P.temp !== 0 || P.tint !== 0 || P.ca > 0 || P.sharp > 0 || (P.dof !== 'auto' && P.dof !== 'off')
   }
   let lastT = performance.now()
+  const outlines = createOutlines(scene)
   return {
     u, photo,
     get info() { return info },
@@ -451,6 +455,7 @@ export function createPost(renderer, scene, camera) {
         }
       }
       perFrame()
+      outlines.update(styleId(style), lookOf(style).hull, PREFS.styleFx !== 'off', u.ires.value.y)
       applyGrade(style, tier)
       u.motion.value = motion
       if (direct || !pipeline) renderer.render(scene, camera)
@@ -462,6 +467,7 @@ export function createPost(renderer, scene, camera) {
       adaptEye(dt)
     },
     get eye() { return eye.on ? eye.k : null },
+    get outlines() { return outlines.count },
     invalidate() { key = '' },
     dispose() { freeOwned(); pipeline?.dispose(); pipeline = null; key = '' },
   }
