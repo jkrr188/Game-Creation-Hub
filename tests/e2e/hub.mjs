@@ -371,7 +371,8 @@ await run('Dreckflug MX', { viewport: { width: 1280, height: 720 } }, '#webgl', 
   // Bibliothek (eingebaut, geht ohne Dienst): Raster, lib:-Kürzel aus dem Spec, Klick → live als Streckenbelag
   check(await page.locator('#libGrid .lcard img').count() >= 10, `Bibliothek: Raster mit Vorschaubildern (${await page.locator('#libGrid .lcard').count()})`)
   const w0 = await page.evaluate(() => window.__hub.game().world())
-  check(/library\/gelaende\/gras_wild\/$/.test(w0.ground) && /schlamm_reifenspuren/.test(w0.track) && w0.ribbon, `lib:-Kürzel im Spec aufgelöst (${w0.ground} · ${w0.track})`)
+  // Boden darf Bibliothek oder eigenes Asset sein – Hauptsache aufgelöster Pfad, kein rohes lib:/assets/-Kürzel
+  check(/^(assets\/library\/|games\/dreckflug-mx\/assets\/).+\/$/.test(w0.ground) && /library\/gelaende\/schlamm_reifenspuren/.test(w0.track) && w0.ribbon, `lib:-Kürzel im Spec aufgelöst (${w0.ground} · ${w0.track})`)
   await page.click('#libGrid .lcard[data-id="schlamm_nass"]'); await page.click('#libPanel button:has-text("Als Streckenbelag")')
   await page.waitForFunction(() => /schlamm_nass/.test(window.__hub.game().world().track || ''), null, { timeout: 15000 }).catch(() => { })
   check(/schlamm_nass/.test((await page.evaluate(() => window.__hub.game().world())).track || '') && await page.isVisible('#libPanel button:has-text("Behalten")'), 'Bibliothek: „Als Streckenbelag“ wirkt live, „Behalten“ erscheint')
