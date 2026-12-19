@@ -74,8 +74,3 @@ Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com),
 ## Assets
 - Alle Modelle sind prozedural (Code in `src/kit/models.js`, `src/kit/foot/` – Waffen, Soldaten – und `src/kit/bau/` – Häuser, Möbel, Stadtviertel), MIT.
 - Schrift: Rubik (Google Fonts) – OFL.
-- Dirt Bike Enduro 450 von Moto Lena (CC0, https://sketchfab.com/3d-models/test-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1) → games/schrott-derby/assets/dirt-bike-enduro-450/
-- Dirt Bike Test von Test Autorin (CC0, https://polyhaven.com/a/dirt_bike_test) → games/schrott-derby/assets/dirt-bike-test/
-- Asphalt Test von Boden Bauerin (CC0, https://polyhaven.com/a/asphalt_test) → games/schrott-derby/assets/asphalt-test/
-- Asphalt 099 von ambientCG (CC0, https://ambientcg.com/a/Asphalt099) → games/schrott-derby/assets/asphalt-099/
-- Sunset Test von Himmel Hanna (CC0, https://polyhaven.com/a/sunset_test) → games/schrott-derby/assets/sunset-test/
