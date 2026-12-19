@@ -145,7 +145,7 @@ function texSet(def, tier) {
   const id = def.lib || def.tex, k = `${id}|${def.tex ? 'relief' : 'voll'}|${tier}`
   if (sets.has(k)) return sets.get(k)
   const s = libSet(id)
-  const full = tier === 'high' || tier === 'ultra'
+  const full = tier === 'high' || tier === 'ultra' || tier === 'kino'
   const set = { ...s, map: def.tex ? whiteTex() : s.map, normalMap: tier === 'low' ? null : s.normalMap, roughnessMap: full || (def.tex && tier !== 'low') ? s.roughnessMap : null, aoMap: full && !def.tex ? s.aoMap : null }
   sets.set(k, set); return set
 }

@@ -185,12 +185,12 @@ svg .fc{fill:currentColor;stroke:none}
 .rst:disabled{visibility:hidden}
 .tg-head .rst:disabled{visibility:visible;opacity:0}
 /* Zahlenfeld (Blender-Stil): ziehen = verstellen, klicken = tippen. Anteil am Bereich als feine Linie unten,
-   Standard-Marke nur beim Zeigen oder wenn geändert. */
+   Standard-Marke immer fein sichtbar, deutlicher beim Zeigen oder wenn geändert. */
 .field{--p:0;--d:0;position:relative;display:flex;align-items:center;height:22px;border-radius:4px;background:var(--field);overflow:hidden;cursor:ew-resize;touch-action:pan-y}
 .field:hover{background:var(--field-h)}
 .field .fill{position:absolute;left:0;bottom:0;height:2px;width:calc(var(--p) * 100%);background:var(--prog);pointer-events:none}
 .trow.changed .field .fill{background:var(--mark)}
-.field .defmark{position:absolute;bottom:0;height:6px;width:1px;left:calc(var(--d) * 100% - .5px);background:var(--ink);opacity:0;pointer-events:none}
+.field .defmark{position:absolute;bottom:0;height:6px;width:1px;left:calc(var(--d) * 100% - .5px);background:var(--ink);opacity:.28;pointer-events:none}
 .field:hover .defmark,.trow.changed .field .defmark{opacity:.55}
 .num{position:relative;flex:1;width:100%;height:100%;border:0;background:transparent;text-align:right;padding:0 2px 0 6px;font:500 12px/22px var(--font);font-variant-numeric:tabular-nums;cursor:inherit;outline:none;color:var(--ink)}
 .unit{position:relative;flex:none;font-size:11px;color:var(--mute);padding:0 6px 0 2px;max-width:60px;overflow:hidden;white-space:nowrap;pointer-events:none}
@@ -199,6 +199,19 @@ svg .fc{fill:currentColor;stroke:none}
 .field.scrub{background:var(--field-h)}
 .field.scrub,.field.scrub *{cursor:ew-resize}
 /* Schieber nur für Touch */
+.trow.has-tiles{row-gap:4px;padding-bottom:6px}
+.tiles-now{color:var(--mute);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tiles{grid-column:2/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:4px}
+.tile-sub{grid-column:1/-1;font-size:10.5px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--mute);padding:4px 2px 0}
+.tile-sub:first-child{padding-top:0}
+.tile{display:flex;flex-direction:column;gap:2px;padding:2px;border:0;border-radius:4px;background:transparent;color:var(--mute);font:inherit;font-size:11px;line-height:14px;cursor:pointer;min-width:0}
+.tile .thumb{position:relative;display:block;aspect-ratio:16/9;border-radius:3px;overflow:hidden;background:var(--field);box-shadow:inset 0 0 0 1px light-dark(rgba(0,0,0,.12),rgba(255,255,255,.08))}
+.tile .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.tile .tn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:0 1px}
+.tile:hover{background:var(--hov);color:var(--ink)}
+.tile[aria-checked=true]{color:var(--ink);font-weight:600}
+.tile[aria-checked=true] .thumb{box-shadow:0 0 0 2px var(--mark)}
+.side .tile:focus-visible{outline:2px solid light-dark(var(--sig-ink),var(--sig));outline-offset:1px}
 .trow-slide{display:none;grid-column:2/-1;position:relative;height:28px}
 .trow-slide input{width:100%;height:100%;margin:0;accent-color:var(--ink)}
 /* Schalter: aus = Umriss mit Knopf links (deutlich als Bedienelement), an = gefüllt */
@@ -361,7 +374,7 @@ input[type=search]::placeholder{color:var(--mute);opacity:1}
 /* Bühne + HUD */
 .stage{position:relative;container-type:inline-size;background:#0e1214;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
-.hud{position:absolute;inset:0;pointer-events:none;color:#fff;font-weight:700;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+.hud{position:absolute;inset:0;pointer-events:none;color:#fff;font-weight:700;text-shadow:0 0 1px rgba(0,0,0,.85),0 1px 3px rgba(0,0,0,.65),0 2px 0 rgba(0,0,0,.45)}
 .hud-l{position:absolute;left:16px;top:14px;width:min(260px,45%)}
 .bar{position:relative;height:22px;border-radius:7px;background:rgba(0,0,0,.45);overflow:hidden;border:2px solid rgba(255,255,255,.85)}
 .bar i{position:absolute;inset:0;width:100%;background:linear-gradient(#6ff0bd,#10c995);transition:width .15s}

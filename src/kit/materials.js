@@ -5,6 +5,7 @@
 import * as THREE from 'three/webgpu'
 import LIB from '../../assets/library/library.json'
 import { makeMaterial, refreshRepeats, currentStyle } from './styles.js'
+import { PREFS } from './prefs.js'
 
 export const LIBRARY = LIB.map(({ id, group, name_de, tags_de, source, url, authors, license, scale_m, maps, metal }) => ({ id, group, name: name_de, tags: tags_de, source, url, authors, license, scale: scale_m, maps, metal }))
 export const LIB_GROUPS = [['gelaende', 'Gelände'], ['stadt', 'Stadt'], ['aussen', 'Außen'], ['innen', 'Innen']]
@@ -26,7 +27,7 @@ export function imageTex(url, srgb) {
   if (t) return t
   let ok, bad
   const p = new Promise((a, b) => { ok = a; bad = b }); p.catch(() => { })
-  t = new THREE.TextureLoader().load(url, tex => { refreshRepeats(tex); ok(tex) }, undefined, () => { imgCache.delete(url); bad(new Error(`Bild fehlt: ${url}`)) })
+  t = new THREE.TextureLoader().load(url, tex => { shrink(tex); refreshRepeats(tex); ok(tex) }, undefined, () => { imgCache.delete(url); bad(new Error(`Bild fehlt: ${url}`)) })
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.anisotropy = 16 // wird auf das Maximum der Grafikkarte begrenzt
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
@@ -35,6 +36,13 @@ export function imageTex(url, srgb) {
   return t
 }
 export const texReady = t => ready.get(t) || Promise.resolve(t)
+// Texturqualität (Ansicht → Details, wirkt für neu geladene Bilder): halb/viertel = kleiner hochladen, spart Grafikspeicher
+function shrink(tex) {
+  const k = +PREFS.texq || 1, img = tex.image
+  if (k >= 1 || !img?.width || typeof document === 'undefined') return
+  const c = document.createElement('canvas'); c.width = Math.max(16, Math.round(img.width * k)); c.height = Math.max(16, Math.round(img.height * k))
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); tex.image = c; tex.needsUpdate = true
+}
 
 // Bildsatz { map, normalMap, roughnessMap, aoMap } aus einem Ordner (sofort nutzbar, Bilder kommen nach)
 export function texSetFrom(dir, maps = ['color', 'normal', 'rough', 'ao'], extra = {}) {

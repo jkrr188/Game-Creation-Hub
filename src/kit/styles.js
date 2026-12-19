@@ -1,31 +1,93 @@
-// Art-Styles: ein Stil = Licht + Material-Regel + Himmel + Nebel. Wechsel per Zeile, Spiel bleibt gleich.
+// Art-Styles: ein Stil = Licht + Material-Regel + Himmel + Nebel (+ eigener Bild-Look in post.js). Wechsel per Zeile, Spiel bleibt gleich.
+// Jeder Stil hat eine Basis (toon | lowpoly | realistic): sie bestimmt die Material-Art (Material-Feinheiten je Stil in makeMaterial). Kits fragen styleBase(style),
+// Bild-Listen wie styles: ['realistic'] gelten auch für Stile mit dieser Basis (styleIn).
 import * as THREE from 'three/webgpu'
-import { PREFS, shadowsOn } from './prefs.js'
+import { fog as fogNode, rangeFogFactor, densityFogFactor, exponentialHeightFogFactor, uniform, max, min, float, pow, saturate, dot, normalView, positionViewDirection, vec2, vec3, vec4, Fn, cameraProjectionMatrix, cameraViewMatrix, positionWorld, positionView, fwidth, abs, fract, smoothstep, mix, texture, uv, materialColor, materialEmissive } from 'three/tsl'
+import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'
+import { PREFS, shadowsOn, pick } from './prefs.js'
+import { atLeast, tierShadowSize } from './tiers.js'
 
 // Rollen-Farben pro Stil. Spiele nennen nur Rollen, nie Materialien.
 const PALETTES = {
   toon: { ground: 0xe9c46a, groundLine: 0xd4a94a, wall: 0xe76f51, ramp: 0xf4a261, player: 0x2a9df4, enemy: 0xe63946, boss: 0x7b2cbf, wheel: 0x22223b, glass: 0xa8dadc, barrel: 0xd62828, crate: 0xb5835a, metal: 0x8d99ae, rock: 0x9c8f7a, tree: 0x52b788, trunk: 0x7f5539, sky: 0x8ecae6, fog: 0xbde0fe },
-  lowpoly: { ground: 0x8aa66b, groundLine: 0x7a965b, wall: 0xc9b79c, ramp: 0xd9c5a0, player: 0x3d5a80, enemy: 0xee6c4d, boss: 0x6d597a, wheel: 0x293241, glass: 0x98c1d9, barrel: 0xc8553d, crate: 0xa98467, metal: 0x9a8c98, rock: 0x8d8178, tree: 0x588157, trunk: 0x6f4e37, sky: 0xc6dbe8, fog: 0xd8e6ee },
+  lowpoly: { ground: 0x9cbf7a, groundLine: 0x8aae6a, wall: 0xe8c9a0, ramp: 0xf0d5a8, player: 0x4d7fb0, enemy: 0xf08a6c, boss: 0x8d7aa8, wheel: 0x3d4656, glass: 0xa9d3e8, barrel: 0xe07a5f, crate: 0xc9a27e, metal: 0xb3b0c4, rock: 0xa9a19a, tree: 0x6fb07a, trunk: 0x8a6a52, sky: 0xd6e6f2, fog: 0xf2e2e8 },
+  miniatur: { ground: 0x8fcf6e, groundLine: 0x7cbf5c, wall: 0xffd166, ramp: 0xff9f5a, player: 0x1e7bff, enemy: 0xff3b5c, boss: 0xa64dff, wheel: 0x2b2b38, glass: 0x9fe3ff, barrel: 0xff4b3a, crate: 0xe0a060, metal: 0xc8ccd8, rock: 0xb8aa98, tree: 0x3fbf5f, trunk: 0x9a6340, sky: 0x8fd3ff, fog: 0xdff3ff },
+  comic: { ground: 0xf2d16b, groundLine: 0xd9b246, wall: 0xff5a36, ramp: 0xffb300, player: 0x1e88ff, enemy: 0xff2d55, boss: 0x8e24aa, wheel: 0x1a1a1a, glass: 0x9be7ff, barrel: 0xe53935, crate: 0xc98b4a, metal: 0x90a4ae, rock: 0xa1887f, tree: 0x43c943, trunk: 0x8d5524, sky: 0x5ec8ff, fog: 0xc9f0ff },
+  aquarell: { ground: 0xd9c89a, groundLine: 0xc9b585, wall: 0xd98c6f, ramp: 0xe8b88a, player: 0x4f7fb8, enemy: 0xc4584f, boss: 0x7a5a9a, wheel: 0x4a4a55, glass: 0xbcd9e0, barrel: 0xb85a48, crate: 0xc49a72, metal: 0x9aa5b0, rock: 0xa89c8c, tree: 0x7fae6e, trunk: 0x8a6a50, sky: 0xcfe2ec, fog: 0xf2ead8 },
+  retro: { ground: 0x6fae4a, groundLine: 0x5a9a3a, wall: 0xc8a070, ramp: 0xe0b070, player: 0x3060e0, enemy: 0xe04040, boss: 0x8040c0, wheel: 0x303030, glass: 0x80c0e0, barrel: 0xd04030, crate: 0xb07840, metal: 0x9098a8, rock: 0x8a8070, tree: 0x40a040, trunk: 0x805030, sky: 0x70b8f0, fog: 0x7a6a9a },
+  neon: { ground: 0x120f22, groundLine: 0x2a1f40, wall: 0x221d3a, ramp: 0x2a2048, player: 0x00e5ff, enemy: 0xff2bd6, boss: 0xffb300, wheel: 0x0a0a10, glass: 0x6a5acd, barrel: 0xff3366, crate: 0x2e2548, metal: 0x40406a, rock: 0x231f30, tree: 0x1a5a4c, trunk: 0x2a1d2e, sky: 0x1a0f2e, fog: 0x2a1745 },
   realistic: { ground: 0x4a4a48, groundLine: 0x3a3a38, wall: 0x7d7468, ramp: 0x6b6258, player: 0x1d4e89, enemy: 0x8c1c13, boss: 0x2b2d42, wheel: 0x141414, glass: 0x223344, barrel: 0x8a2a1a, crate: 0x6e5137, metal: 0x777b80, rock: 0x6c665d, tree: 0x2f4f2f, trunk: 0x3b2a1e, sky: 0x9fb4c7, fog: 0xa9b7c2 },
+  gemalt: { ground: 0x6a6448, groundLine: 0x585238, wall: 0xa8826a, ramp: 0x9a7a58, player: 0x2a5ea8, enemy: 0xb03a2a, boss: 0x4a3a6a, wheel: 0x24201c, glass: 0x4a6a80, barrel: 0xb0402a, crate: 0x8a6440, metal: 0x8a8a88, rock: 0x8a7e6a, tree: 0x4a6a32, trunk: 0x5a3e28, sky: 0xb8cce0, fog: 0xd8cdb8 },
 }
+PALETTES.noir = PALETTES.realistic
 const ROUGH = { ground: 0.92, wall: 0.85, ramp: 0.8, player: 0.32, enemy: 0.35, boss: 0.3, wheel: 0.9, glass: 0.05, barrel: 0.55, crate: 0.85, metal: 0.35, rock: 0.95, tree: 0.9, trunk: 0.95 }
 const METAL = { player: 0.55, enemy: 0.5, boss: 0.6, metal: 0.9, barrel: 0.4, glass: 0.2 }
 
+// Reihenfolge = Reihenfolge in der Auswahl (nach Basis gruppiert: Realistisch, Toon, Low-Poly). base = Material-Art (für Kits), tex = Bilder: 'full' (PBR) | 'color' (nur Farbbild, getönt)
+// | 'soft' (nur grobe Farbflecken) | 'flat' (keine Bilder, Mittelwert-Farbe), sky: false = immer eigener Himmel; HDRI aus world.sky nur in Stilen mit Basis Realistisch, cam = Kamera-Höhe (Verfolger)
 export const STYLES = {
-  toon: { name: 'Toon', hint: 'knallige Farben, weiche Stufen-Schatten' },
-  lowpoly: { name: 'Low-Poly', hint: 'flache Flächen, Pastell, ruhiges Licht' },
-  realistic: { name: 'Realistisch', hint: 'echtes Licht, Spiegelungen, harte Schatten' },
+  realistic: { name: 'Realistisch', base: 'realistic', tex: 'full', hint: 'echtes Licht, Spiegelungen, Kino-Farben', sw: ['#3d6ea5', '#a9c3dc', '#6b6258'] },
+  gemalt: { name: 'Gemalt', base: 'realistic', tex: 'full', hint: 'Ölgemälde: Pinsel-Flecken, Leinwand, warmes Licht', sw: ['#e8b070', '#b8cce0', '#4a6a32'] },
+  noir: { name: 'Film Noir', base: 'realistic', tex: 'full', hint: 'Schwarz-Weiß, harte Kontraste, tiefe Schatten', sw: ['#0c0c0c', '#8a8a8a', '#f0f0f0'] },
+  neon: { name: 'Neon-Nacht', base: 'realistic', tex: 'full', hint: 'Synthwave: Nacht, Leucht-Gitter, Neon-Kanten, Glühen', sky: false, sw: ['#1a0b33', '#ff2bd6', '#00e5ff'] },
+  toon: { name: 'Toon', base: 'toon', tex: 'soft', hint: 'Cel-Shading in 3 Stufen, Tusche-Kanten, Randlicht', sw: ['#48b5f0', '#ffd166', '#e76f51'] },
+  comic: { name: 'Comic', base: 'toon', tex: 'color', hint: 'dicke schwarze Linien, Rasterpunkte, harte Schatten', sw: ['#2ea8ff', '#ffe24a', '#ff2d55'] },
+  aquarell: { name: 'Aquarell', base: 'toon', tex: 'color', hint: 'weiche Pinselfarben auf Papier', sw: ['#cfe2ec', '#f3ecdc', '#d98c6f'] },
+  lowpoly: { name: 'Low-Poly', base: 'lowpoly', tex: 'flat', sky: false, hint: 'flache Facetten ohne Bilder, Pastell-Himmel, weicher Dunst', sw: ['#a9cde8', '#f6dccc', '#9cbf7a'] },
+  miniatur: { name: 'Miniatur', base: 'lowpoly', tex: 'flat', sky: false, hint: 'Spielzeug-Welt: glänzendes Plastik, Tilt-Shift, Kamera höher', cam: { h: 1.45, pitch: 0.14 }, sw: ['#8fd3ff', '#ffd166', '#1e7bff'] },
+  retro: { name: 'Retro', base: 'lowpoly', tex: 'color', sky: false, hint: 'PS1/N64: grobe Pixel, wackelnde Ecken, Dithering, Nebel', sw: ['#3a78d8', '#7a6a9a', '#6fae4a'] },
+}
+// Alte Namen (gespeicherte Stände, ältere Specs) → aktueller Stil
+export const STYLE_ALIAS = { pixel: 'retro', realism: 'realistic', realistisch: 'realistic', 'low-poly': 'lowpoly' }
+export const styleId = s => STYLES[s] ? s : STYLE_ALIAS[s] || (s === 'lowpoly' || s === 'realistic' ? s : STYLES[s] ? s : 'toon')
+// Basis eines Stils (unbekannt → toon); styleIn(['realistic'], 'noir') = true
+export const styleBase = s => STYLES[s]?.base || STYLES[STYLE_ALIAS[s]]?.base || (s === 'lowpoly' || s === 'realistic' ? s : 'toon')
+export const styleIn = (list, s) => !list || list.includes(s) || list.includes(styleBase(s)) || list.includes(STYLE_ALIAS[s])
+
+// Licht-Stufen der Toon-Materialien: Comic hart (2 Stufen), Aquarell weich (4 Stufen), Toon 3 klare Bänder
+const gradientMaps = {}
+function toonGradient(style) {
+  const steps = style === 'comic' ? [80, 255] : style === 'aquarell' ? [130, 175, 220, 255] : [60, 165, 255]
+  const k = steps.join()
+  if (gradientMaps[k]) return gradientMaps[k]
+  const g = new THREE.DataTexture(new Uint8Array(steps), steps.length, 1, THREE.RedFormat)
+  g.minFilter = g.magFilter = THREE.NearestFilter
+  g.needsUpdate = true
+  return (gradientMaps[k] = g)
 }
 
-let gradientMap
-function toonGradient() {
-  if (gradientMap) return gradientMap
-  const d = new Uint8Array([70, 150, 255])
-  gradientMap = new THREE.DataTexture(d, 3, 1, THREE.RedFormat)
-  gradientMap.minFilter = gradientMap.magFilter = THREE.NearestFilter
-  gradientMap.needsUpdate = true
-  return gradientMap
+// Randlicht (Toon): helle Kante, wo die Fläche von der Kamera wegzeigt – lässt Figuren vom Hintergrund abheben
+const rim = (k, col) => pow(float(1).sub(saturate(dot(normalView, positionViewDirection))), 3).mul(k).mul(vec3(...col))
+// Retro: Ecken auf ein grobes Bildschirm-Raster (≈ 320×240) einrasten lassen – das typische PS1-Wackeln
+const retroGrid = uniform(new THREE.Vector2(160, 120))
+export const setRetroAspect = a => { retroGrid.value.set(Math.round(120 * Math.max(0.5, a || 1.78)), 120) }
+const snapVertex = Fn(() => {
+  const p = cameraProjectionMatrix.mul(cameraViewMatrix).mul(positionWorld)
+  const xy = p.xy.div(p.w).mul(retroGrid).round().div(retroGrid).mul(p.w)
+  return vec4(xy, p.zw)
+})
+// Neon: leuchtendes Gitter in Welt-Koordinaten (4 m), unabhängig von UVs – Cyan nah, Magenta fern
+const neonGrid = Fn(() => {
+  const q = positionWorld.xz.div(4), w = fwidth(q).max(1e-4)
+  const d = abs(fract(q.sub(0.5)).sub(0.5)).div(w)
+  const line = float(1).sub(min(min(d.x, d.y), float(1)))
+  const far = smoothstep(10, 90, positionView.z.negate())
+  return mix(vec3(0.0, 0.85, 1.0), vec3(1.0, 0.1, 0.75), far).mul(line).mul(2.2)
+})
+// Flach (Low-Poly/Miniatur): statt des Bilds nur seine Mittelwert-Farbe (kleinste Mip-Stufe) – Flächen bleiben einfarbig
+const flatColor = (map, sat = 1, gain = 1) => {
+  const c = materialColor.rgb.mul(texture(map, vec2(0.5, 0.5)).level(16).rgb)
+  return vec4(sat === 1 && gain === 1 ? c : mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, sat).mul(gain), 1)
 }
+// Low-Poly: Mittelwert-Farbe entsättigt und aufgehellt (Pastell) – Ziegel/Putz werden zu ruhigen Farbflächen statt Braun
+const pastelColor = map => {
+  const c = materialColor.rgb.mul(texture(map, vec2(0.5, 0.5)).level(16).rgb).toVar()
+  const hue = c.div(max(max(c.r, c.g), c.b).max(0.02)) // Farbton bei voller Helligkeit
+  const l = dot(c, vec3(0.2126, 0.7152, 0.0722))
+  return vec4(mix(hue, vec3(1), 0.32).mul(mix(float(0.78), float(1), l.min(1))), 1)
+}
+// Weich (Toon): sehr grobe Mip-Stufe – nur große, gemalt wirkende Farbflecken, keine Foto-Details
+const softColor = (map, rep) => vec4(materialColor.rgb.mul(texture(map, uv().mul(rep)).level(7).rgb), 1)
 
 // Prozedurale Textur für Boden (Asphalt/Sand) ohne Download.
 const texCache = {}
@@ -38,13 +100,13 @@ function noiseTex(style, base, line) {
   g.fillStyle = '#' + col.getHexString(); g.fillRect(0, 0, 256, 256)
   let s = 1234567
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
-  const n = style === 'realistic' ? 9000 : style === 'lowpoly' ? 0 : 2500
+  const b = styleBase(style), n = b === 'realistic' ? 9000 : b === 'lowpoly' ? 0 : 2500
   for (let i = 0; i < n; i++) {
     const k = rnd() * 0.18 - 0.09
     g.fillStyle = `rgba(${k > 0 ? 255 : 0},${k > 0 ? 255 : 0},${k > 0 ? 255 : 0},${Math.abs(k)})`
     g.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1 + rnd() * 2)
   }
-  g.strokeStyle = '#' + col2.getHexString(); g.lineWidth = style === 'realistic' ? 2 : 4
+  g.strokeStyle = '#' + col2.getHexString(); g.lineWidth = b === 'realistic' ? 2 : 4
   g.strokeRect(0, 0, 256, 256)
   const t = new THREE.CanvasTexture(c)
   t.wrapS = t.wrapT = THREE.RepeatWrapping
@@ -67,61 +129,97 @@ function repeated(t, r) {
 // Bild kam nach dem Kopieren an (Bibliothek lädt im Hintergrund): Kopien neu hochladen
 export function refreshRepeats(t) { for (const c of repCache.get(t)?.values() || []) c.needsUpdate = true }
 
-export const texFor = (set, style) => !set?.styles || set.styles.includes(style)
+// Bildsatz in diesem Stil benutzen? (styles: ['realistic'] = nur dort; Stile mit tex: 'flat' nehmen nur die Mittelwert-Farbe)
+export const texFor = (set, style) => styleIn(set?.styles, style)
+export const texFlat = style => STYLES[styleId(style)]?.tex === 'flat'
+// Neon: nasser, glänzender Boden (Spiegelungen) und leuchtende Figuren
+const NEON_ROUGH = { ground: 0.22, wall: 0.45, ramp: 0.3, rock: 0.5, crate: 0.5 }
+const NEON_GLOW = { player: 1.2, enemy: 1.2, boss: 1.2, barrel: 0.8, glass: 0.7 }
+const FIGURES = ['player', 'enemy', 'boss']
 export function makeMaterial(style, role, opts = {}) {
-  const pal = PALETTES[style] || PALETTES.toon
+  style = styleId(style)
+  const pal = PALETTES[style] || PALETTES[styleBase(style)] || PALETTES.toon, base = styleBase(style), S = STYLES[style]
   const color = opts.color ?? pal[role] ?? 0xff00ff
   let m
-  if (style === 'toon') {
-    m = new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() })
-  } else if (style === 'lowpoly') {
+  if (base === 'toon') {
+    m = new THREE.MeshToonMaterial({ color, gradientMap: toonGradient(style) })
+  } else if (style === 'miniatur') { // Spielzeug: glattes, glänzendes Plastik
+    m = new THREE.MeshPhysicalMaterial({ color, roughness: role === 'ground' || role === 'tree' ? 0.75 : 0.32, metalness: 0, clearcoat: role === 'ground' ? 0 : 0.7, clearcoatRoughness: 0.2 })
+  } else if (style === 'retro') { // PS1: einfaches Lambert-Licht, keine Glanzpunkte
+    m = new THREE.MeshLambertMaterial({ color })
+  } else if (base === 'lowpoly') {
     m = new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.95, metalness: 0 })
   } else {
-    m = new THREE.MeshPhysicalMaterial({ color, roughness: ROUGH[role] ?? 0.7, metalness: METAL[role] ?? 0, clearcoat: ['player', 'enemy', 'boss'].includes(role) ? 0.8 : 0, clearcoatRoughness: 0.15 })
+    const rough = (style === 'neon' && NEON_ROUGH[role]) || ROUGH[role] || 0.7
+    m = new THREE.MeshPhysicalMaterial({ color, roughness: rough, metalness: METAL[role] ?? 0, clearcoat: FIGURES.includes(role) ? 0.8 : 0, clearcoatRoughness: 0.15 })
+    if (style === 'neon' && NEON_GLOW[role] && !opts.emissive) { m.emissive = new THREE.Color(color); m.emissiveIntensity = NEON_GLOW[role] }
   }
   // Bildsatz nur in den Stilen, für die er gedacht ist (texSet.styles, z. B. ['realistic']), sonst Stil-Standard
   const T = opts.texSet && texFor(opts.texSet, style) ? opts.texSet : null
+  const flat = S?.tex === 'flat'
   if (T) {
     // Heruntergeladener Boden (world.ground): Realistisch mit Normal-, Rauheits- und AO-Bild,
-    // Toon/Low-Poly nur das Farbbild, leicht in der Stil-Farbe getönt (damit es zum Look passt).
+    // Toon/Retro nur das Farbbild, leicht in der Stil-Farbe getönt; Low-Poly/Miniatur nur die Mittelwert-Farbe.
     const r = opts.texRepeat ?? 1
     const rep = t => repeated(t, r)
-    m.map = rep(T.map)
     m.color = new THREE.Color(0xffffff)
-    if (style === 'realistic') {
+    if (flat) m.colorNode = style === 'miniatur' ? flatColor(T.map, 1.5, 1.35) : pastelColor(T.map)
+    else if (S?.tex === 'soft') m.colorNode = softColor(T.map, r)
+    else m.map = rep(T.map)
+    if (base === 'realistic') {
       if (T.normalMap) m.normalMap = rep(T.normalMap)
       if (T.roughnessMap) { m.roughnessMap = rep(T.roughnessMap); m.roughness = 1 }
       if (T.aoMap) m.aoMap = rep(T.aoMap)
       if (T.metal != null) { m.metalness = T.metal; if (T.metal > 0.5) m.envMapIntensity = 1.2 }
-    } else if (!opts.vertexColors) m.color.lerp(new THREE.Color(pal[role] ?? 0xffffff), style === 'toon' ? 0.25 : 0.15)
+      if (style === 'neon') { m.roughnessMap = null; m.roughness = NEON_ROUGH[role] ?? 0.5 } // nass
+    } else if (!opts.vertexColors) m.color.lerp(new THREE.Color(pal[role] ?? 0xffffff), { toon: 0.3, comic: 0.45, aquarell: 0.3, retro: 0.25, lowpoly: 0.25, miniatur: 0.15 }[style] ?? 0.15)
     if (T.tint != null) m.color.multiply(new THREE.Color(T.tint))
-  } else if (role === 'ground') {
+    if (style === 'neon') m.color.multiplyScalar(0.3) // Nacht: Bilder dunkel, Licht kommt von Kanten, Gitter und Figuren
+  } else if (role === 'ground' && !flat) {
     m.map = repeated(noiseTex(style, pal.ground, pal.groundLine), opts.repeat ?? 30)
     m.color = new THREE.Color(0xffffff)
   }
   if (opts.vertexColors) m.vertexColors = true
-  if (opts.map && !T) m.map = opts.map
+  if (opts.map && !T) { if (flat && !opts.emissive) m.colorNode = flatColor(opts.map); else m.map = opts.map }
   if (opts.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4 }
-  if (opts.metalness != null && 'metalness' in m) m.metalness = opts.metalness
-  if (role === 'glass' && style !== 'toon') { m.transparent = true; m.opacity = 0.75 }
+  if (opts.metalness != null && 'metalness' in m && style !== 'miniatur') m.metalness = opts.metalness
+  if (role === 'glass' && base !== 'toon') { m.transparent = true; m.opacity = 0.75 }
   if (opts.emissive) { m.emissive = new THREE.Color(opts.emissive); m.emissiveIntensity = opts.emissiveIntensity ?? 2; if (opts.emissiveMap && 'emissiveMap' in m) m.emissiveMap = opts.emissiveMap }
+  // Stil-Feinheiten über Knoten (TSL): Toon-Randlicht, Neon-Gitter am Boden, Retro-Wackeln
+  if (style === 'toon' && FIGURES.concat('wheel', 'barrel', 'crate', 'metal').includes(role)) m.emissiveNode = materialEmissive.add(rim(0.55, [1, 0.96, 0.88]))
+  else if (style === 'toon') m.emissiveNode = materialEmissive.add(rim(0.22, [1, 0.96, 0.88]))
+  if (style === 'neon' && (role === 'ground' || role === 'ramp')) m.emissiveNode = materialEmissive.add(neonGrid())
+  if (style === 'retro') m.vertexNode = snapVertex()
   m.userData.role = role
   return m
 }
 
+const skyCache = {}
 function skyTexture(style) {
+  const key = style === 'noir' ? 'realistic' : STYLES[style] ? style : styleBase(style)
+  const painted = key === 'gemalt'
+  if (skyCache[key]) return skyCache[key]
   const c = document.createElement('canvas'); c.width = 2048; c.height = 1024
   const g = c.getContext('2d'); g.scale(4, 4)
   const grd = g.createLinearGradient(0, 0, 0, 256)
-  if (style === 'realistic') { grd.addColorStop(0, '#3d6ea5'); grd.addColorStop(0.45, '#a9c3dc'); grd.addColorStop(0.5, '#e8dcc8'); grd.addColorStop(0.52, '#55524c'); grd.addColorStop(1, '#2a2926') }
-  else if (style === 'lowpoly') { grd.addColorStop(0, '#9cc3dd'); grd.addColorStop(0.5, '#e6eef2'); grd.addColorStop(1, '#8aa66b') }
-  else { grd.addColorStop(0, '#48b5f0'); grd.addColorStop(0.5, '#cdeffd'); grd.addColorStop(1, '#e9c46a') }
+  const stops = {
+    realistic: [[0, '#3d6ea5'], [0.45, '#a9c3dc'], [0.5, '#e8dcc8'], [0.52, '#55524c'], [1, '#2a2926']],
+    gemalt: [[0, '#5a86b8'], [0.3, '#9dbad6'], [0.46, '#f0d2a8'], [0.5, '#f6c48a'], [0.52, '#8a7a5a'], [1, '#4a4232']],
+    lowpoly: [[0, '#9cc3e6'], [0.3, '#c3d9ef'], [0.44, '#f6dccc'], [0.5, '#fbe7d6'], [0.5, '#b8cf98'], [1, '#9cbf7a']],
+    miniatur: [[0, '#5ab8ff'], [0.42, '#a8e0ff'], [0.5, '#e8f8ff'], [0.5, '#7cc957'], [1, '#5aa840']],
+    comic: [[0, '#2ea8ff'], [0.42, '#7fd3ff'], [0.5, '#d8f4ff'], [1, '#f2d16b']],
+    aquarell: [[0, '#a9c9dc'], [0.5, '#f3ecdc'], [1, '#d9c89a']],
+    retro: [[0, '#1a1850'], [0.2, '#1a1850'], [0.2, '#2c2a78'], [0.32, '#2c2a78'], [0.32, '#4a3f98'], [0.41, '#4a3f98'], [0.41, '#7a5aa8'], [0.46, '#7a5aa8'], [0.46, '#c07a9a'], [0.5, '#f0b080'], [0.5, '#3a5a30'], [1, '#2a4020']],
+    neon: [[0, '#07040f'], [0.32, '#1a0b33'], [0.46, '#5a1a6e'], [0.5, '#ff4fa8'], [0.505, '#1a0f2e'], [1, '#0a0614']],
+    toon: [[0, '#48b5f0'], [0.5, '#cdeffd'], [1, '#e9c46a']],
+  }[key] || []
+  for (const [o, col] of stops) grd.addColorStop(o, col)
   g.fillStyle = grd; g.fillRect(0, 0, 512, 256)
-  if (style === 'realistic') { // Sonne für Spiegelungen
+  let n = 4242; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647
+  if (key === 'realistic') { // Sonne für Spiegelungen
     const s = g.createRadialGradient(370, 95, 0, 370, 95, 40); s.addColorStop(0, 'rgba(255,250,235,1)'); s.addColorStop(1, 'rgba(255,250,235,0)')
     g.fillStyle = s; g.fillRect(300, 40, 140, 110)
     // Wolken aus weichen Tupfern, unten flacher und grauer
-    let n = 4242; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647
     for (let i = 0; i < 30; i++) {
       const cx = rnd() * 512, cy = 62 + rnd() * 50, w = 12 + rnd() * 30
       for (let k = 0; k < 22; k++) {
@@ -132,79 +230,155 @@ function skyTexture(style) {
         }
       }
     }
+  } else if (key === 'neon') { // Sterne + große Retro-Sonne mit Streifen am Horizont
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,255,255,${0.2 + rnd() * 0.6})`; g.fillRect(rnd() * 512, rnd() * 110, 0.6, 0.6) }
+    const sg = g.createLinearGradient(0, 90, 0, 128); sg.addColorStop(0, '#ffd34f'); sg.addColorStop(1, '#ff2f8a')
+    g.save(); g.beginPath(); g.arc(380, 128, 30, Math.PI, 0); g.clip(); g.fillStyle = sg; g.fillRect(340, 90, 80, 40)
+    g.fillStyle = '#1a0b33'; for (let y = 112, h = 1; y < 128; y += 4, h += 0.6) g.fillRect(340, y, 80, h); g.restore()
+  } else if (key === 'comic' || key === 'aquarell' || key === 'toon' || key === 'miniatur') { // flache Wolken (Toon: mit Schatten-Unterkante)
+    for (let i = 0; i < 14; i++) {
+      const cx = rnd() * 512, cy = 50 + rnd() * 55, w = 14 + rnd() * 24
+      const puff = (dy, col) => { g.fillStyle = col; for (let k = 0; k < 5; k++) { g.beginPath(); g.ellipse(cx + (k - 2) * w * 0.32, cy + dy - (k % 2) * w * 0.12, w * 0.3, w * 0.18, 0, 0, 7); g.fill() } }
+      if (key === 'toon' || key === 'miniatur') puff(w * 0.06, 'rgba(170,205,235,.95)')
+      puff(0, key === 'aquarell' ? 'rgba(255,252,244,.55)' : 'rgba(255,255,255,.95)')
+    }
+  } else if (key === 'lowpoly') { // Pastell: weiche Sonne + flache Dreiecks-Berge am Horizont
+    const s = g.createRadialGradient(150, 112, 0, 150, 112, 60); s.addColorStop(0, 'rgba(255,236,214,.95)'); s.addColorStop(1, 'rgba(255,236,214,0)')
+    g.fillStyle = s; g.fillRect(80, 50, 140, 80)
+    for (const [col, h, n] of [['#b9c8d8', 22, 9], ['#a3b8c8', 14, 13]]) { g.fillStyle = col; g.beginPath(); g.moveTo(0, 128); for (let i = 0; i <= n; i++) g.lineTo(i * 512 / n, 128 - (i % 2 ? h * (0.6 + rnd() * 0.6) : h * 0.2)); g.lineTo(512, 128); g.fill() }
+  } else if (key === 'retro') { // Sterne + gepixelte Berge
+    for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + rnd() * 0.5})`; g.fillRect(Math.floor(rnd() * 512), Math.floor(rnd() * 70), 1, 1) }
+    g.fillStyle = '#2a2050'; for (let x = 0; x < 512; x += 4) { const h = 6 + Math.abs(Math.sin(x * 0.03) * 14 + Math.sin(x * 0.011) * 8); g.fillRect(x, 128 - h, 4, h) }
+  } else if (painted) { // gemalter Himmel: Pinselstriche
+    for (let i = 0; i < 900; i++) { const y = rnd() * 120, l = 6 + rnd() * 18, v = 200 + rnd() * 55; g.strokeStyle = `rgba(${v},${v - 10 * rnd()},${v - 30 * (y / 128)},.18)`; g.lineWidth = 1 + rnd() * 3; const x = rnd() * 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y + (rnd() - 0.5) * 3); g.stroke() }
   }
   const t = new THREE.CanvasTexture(c)
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace
-  return t
+  return (skyCache[key] = t)
 }
 
-// Licht und Umgebung. quality: low | medium | high
+// Licht je Stil (Sonne, Himmelslicht, Tone-Mapping, Nebel). Neue Stile übernehmen die Basis und ändern nur, was anders ist.
+const LIGHT = {
+  toon: { sun: [2.4, 0xfff4e0], hemi: [1.3, 0xcdeffd, 0xe9c46a], tm: 'none', fog: ['lin', 90, 220] },
+  comic: { sun: [2.4, 0xffffff], hemi: [1.25, 0xd8f4ff, 0xf2d16b], tm: 'none', fog: ['lin', 110, 260] },
+  aquarell: { sun: [1.7, 0xfff0d8], hemi: [1.6, 0xf3ecdc, 0xc9b585], tm: 'none', fog: ['lin', 45, 190] },
+  lowpoly: { sun: [1.9, 0xffe8d6], hemi: [1.5, 0xe8eef8, 0x9aae80], tm: 'neutral', exp: 1.05, fog: ['lin', 35, 150], el: 40, az: 120 },
+  miniatur: { sun: [3.0, 0xfff6e8], hemi: [1.3, 0xd8f0ff, 0xd8cfa8], tm: 'neutral', exp: 1.05, env: 0.7, fog: ['lin', 140, 320], el: 58, az: 40 },
+  retro: { sun: [2.1, 0xffd8b0], hemi: [1.2, 0xa890d0, 0x3a5a30], tm: 'none', fog: ['lin', 18, 85] },
+  gemalt: { sun: [3.4, 0xffd2a0], hemi: [0.5, 0xb8cce0, 0x5a4a32], tm: 'agx', exp: 1.15, env: 0.8, fog: ['exp', 0.0026], el: 24, az: 60 }, // wenig Dunst: Farben bleiben satt
+  realistic: { sun: [3.2, 0xffe8c8], hemi: [0.35, 0xbcd4ee, 0x3a352f], tm: 'agx', exp: 1.25, env: 0.9, fog: ['exp', 0.0035] },
+  noir: { sun: [5.0, 0xffffff], hemi: [0.1, 0xd0d0d0, 0x080808], tm: 'agx', exp: 0.85, env: 0.25, fog: ['exp', 0.0022], el: 18, az: 70 }, // hart: tiefe Schatten, wenig Dunst
+  neon: { sun: [0.45, 0x8a7dff], hemi: [0.35, 0x6a3aaa, 0x12081e], tm: 'agx', exp: 1.35, env: 0.7, fog: ['exp', 0.012], el: 35, az: 200 },
+}
+const TM = { none: THREE.NoToneMapping, neutral: THREE.NeutralToneMapping, agx: THREE.AgXToneMapping }
+const FOG_COLORS = { neutral: 0xb4b8bc, warm: 0xe0c8a8, kalt: 0x9fb4d0, dunst: 0xc8d8e8, dunkel: 0x3a3e48 }
+const SUN_EL = { tief: 7, morgen: 16, vormittag: 34, mittag: 62 }
+
+// Nebel nur unten (Bodennebel): normale Nebel-Formel + zusätzlicher Dunst unter ~6 m
+function heightFog(scene) {
+  const f = scene.fog; if (!f) return null
+  const col = uniform(f.color.clone())
+  const base = f.isFogExp2 ? densityFogFactor(uniform(f.density)) : rangeFogFactor(uniform(f.near), uniform(f.far))
+  const d = f.isFogExp2 ? f.density * 2.2 : 1.6 / Math.max(10, f.far)
+  return fogNode(col, max(base, exponentialHeightFogFactor(uniform(d), float(6)).mul(0.9)))
+}
+
+// Kaskaden-Schatten aufräumen (eigene Hilfs-Lichter hängen in der Szene)
+function dropCsm(l) {
+  const csm = l.shadow?.shadowNode
+  if (!csm?.isCSM) return
+  for (const x of csm.lights || []) { x.parent?.remove(x.target); x.parent?.remove(x) }
+  try { csm.dispose() } catch { }
+}
+
+// Licht und Umgebung. quality: low | medium | high | ultra | kino
 // Zuletzt gesetzter Art-Style (für mat()/applyMat() ohne style)
 let activeStyle = 'realistic'
 export const currentStyle = () => activeStyle
+// Kamera je Stil (Miniatur: höher, steiler – Blick wie auf eine Modell-Landschaft). h = Faktor Höhe, pitch = zusätzliche Neigung (rad)
+const NOCAM = { h: 1, pitch: 0 }
+export const styleCam = () => STYLES[activeStyle]?.cam || NOCAM
 export function applyStyle(ctx, style, quality = 'high') {
   const { scene, renderer, lights } = ctx
-  const pal = PALETTES[style]
+  style = styleId(style)
+  const pal = PALETTES[style], base = styleBase(style), Ls = LIGHT[style]
   activeStyle = style
   // Alte Lichter samt Schattenkarte (Ultra: 4096²) sofort freigeben, nicht erst beim GC
-  for (const l of lights) { scene.remove(l); l.dispose?.() } // DirectionalLight.dispose() gibt auch shadow.map frei
+  for (const l of lights) { dropCsm(l); scene.remove(l); l.dispose?.() } // DirectionalLight.dispose() gibt auch shadow.map frei
   lights.length = 0
-  // Werkstatt (Ansicht → Grafik-Details): 'auto' = wie die Stufe (Niedrig: aus), 'off' = aus, Zahl = eigene Schärfe auf jeder Stufe
+  // Werkstatt (Ansicht → Licht & Schatten): 'auto' = wie die Stufe (Niedrig: aus), 'off' = aus, Zahl = eigene Schärfe auf jeder Stufe
   const shadows = shadowsOn(quality)
   renderer.shadowMap.enabled = shadows
-  renderer.shadowMap.type = style === 'toon' ? THREE.BasicShadowMap : THREE.PCFShadowMap
+  const soft = PREFS.shadowSoft === 'auto' ? (base === 'toon' || style === 'retro' || style === 'noir' ? 'hart' : quality === 'kino' || style === 'lowpoly' ? 'weich' : 'normal') : PREFS.shadowSoft
+  renderer.shadowMap.type = soft === 'hart' ? THREE.BasicShadowMap : soft === 'vsm' ? THREE.VSMShadowMap : THREE.PCFShadowMap
   const sun = new THREE.DirectionalLight(0xffffff, 1)
   sun.position.set(30, 50, 20)
   sun.castShadow = shadows
-  const size = typeof PREFS.shadows === 'number' ? PREFS.shadows : { ultra: 4096, high: 2048 }[quality] || 1024
+  const size = typeof PREFS.shadows === 'number' ? PREFS.shadows : tierShadowSize(quality)
   sun.shadow.mapSize.set(size, size)
-  sun.shadow.radius = quality === 'ultra' ? 3 : 2
-  Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 })
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03
+  sun.shadow.radius = soft === 'weich' ? 5 : soft === 'vsm' ? 6 : atLeast(quality, 'ultra') ? 3 : 2
+  if (soft === 'vsm') sun.shadow.blurSamples = 12
+  // Schatten-Bereich um den Spieler (Reichweite): größer = weiter, aber gröber
+  const sd = Math.max(0.4, +PREFS.shadowDist || 1), ext = 45 * sd
+  Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 140 * Math.max(1, sd) })
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03 * Math.max(1, sd)
   sun.target.position.set(0, 0, 0)
   const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1)
-  if (style === 'toon') {
-    sun.intensity = 2.2; sun.color.set(0xfff4e0); hemi.intensity = 1.4; hemi.color.set(0xcdeffd); hemi.groundColor.set(0xe9c46a)
-    renderer.toneMapping = THREE.NoToneMapping; scene.environment = null
-    scene.fog = new THREE.Fog(pal.fog, 90, 220)
-  } else if (style === 'lowpoly') {
-    sun.intensity = 2.0; sun.color.set(0xfff1dc); hemi.intensity = 1.1; hemi.color.set(0xe6eef2); hemi.groundColor.set(0x6b7f52)
-    renderer.toneMapping = THREE.NeutralToneMapping; scene.environment = null
-    scene.fog = new THREE.Fog(pal.fog, 60, 180)
-  } else {
-    sun.intensity = 3.2; sun.color.set(0xffe8c8); hemi.intensity = 0.35; hemi.color.set(0xbcd4ee); hemi.groundColor.set(0x3a352f)
-    renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25
-    scene.environment = skyTexture('realistic'); scene.environmentIntensity = 0.9
-    scene.fog = new THREE.FogExp2(pal.fog, 0.0035)
-  }
-  // Heruntergeladener Himmel (world.sky, HDRI): Hintergrund in jedem Stil; Licht/Spiegelungen nur in
-  // Realistisch (voll) und Low-Poly (gedämpft) – Toon-Materialien nutzen keine Umgebung.
-  const sky = ctx.sky && (!ctx.sky.styles || ctx.sky.styles.includes(style)) ? ctx.sky : null // styles: nur in diesen Art-Styles
+  sun.intensity = Ls.sun[0]; sun.color.set(Ls.sun[1]); hemi.intensity = Ls.hemi[0]; hemi.color.set(Ls.hemi[1]); hemi.groundColor.set(Ls.hemi[2])
+  renderer.toneMapping = TM[Ls.tm]; renderer.toneMappingExposure = Ls.exp || 1
+  scene.environment = Ls.env ? skyTexture(style === 'neon' || style === 'miniatur' ? style : 'realistic') : null
+  if (Ls.env) scene.environmentIntensity = Ls.env
+  scene.fog = Ls.fog[0] === 'lin' ? new THREE.Fog(pal.fog, Ls.fog[1], Ls.fog[2]) : new THREE.FogExp2(pal.fog, Ls.fog[1])
+  // Heruntergeladener Himmel (world.sky, HDRI): nur in Stilen mit Basis Realistisch (Hintergrund + Licht/Spiegelungen);
+  // Toon, Comic, Aquarell, Low-Poly, Miniatur, Retro und Neon-Nacht malen ihren eigenen Stil-Himmel (sky: true erzwingt das HDRI).
+  const sky = ctx.sky && STYLES[style].sky !== false && (base === 'realistic' || STYLES[style].sky === true) && styleIn(ctx.sky.styles, style) ? ctx.sky : null // styles: nur in diesen Art-Styles
   if (sky?.tex) {
     const k = sky.intensity ?? 1
-    if (style !== 'toon') { scene.environment = sky.tex; scene.environmentIntensity = k * (style === 'realistic' ? 1 : 0.5) }
-    if (style === 'realistic') hemi.intensity = 0.2
+    if (base !== 'toon') { scene.environment = sky.tex; scene.environmentIntensity = k * (base === 'realistic' ? 1 : 0.5) }
+    if (base === 'realistic') hemi.intensity = Math.min(hemi.intensity, 0.2)
     scene.background = sky.background === false ? skyTexture(style) : sky.tex
-    scene.backgroundIntensity = sky.background === false ? 1 : k * (style === 'toon' ? 0.8 : 1)
+    scene.backgroundIntensity = sky.background === false ? 1 : k * (base === 'toon' ? 0.8 : 1)
     // Nebel in der Himmelsfarbe am Horizont wäre schöner; hier einfach etwas weiter weg, damit das HDRI wirkt
     const hz = sky.tex.userData?.horizon
-    if (hz && scene.fog && style !== 'toon') { const c = hz.clone().multiplyScalar(k); const m = Math.max(c.r, c.g, c.b); if (m > 0.85) c.multiplyScalar(0.85 / m); scene.fog.color.copy(c) }
+    if (hz && scene.fog && base !== 'toon') { const c = hz.clone().multiplyScalar(k); const m = Math.max(c.r, c.g, c.b); if (m > 0.85) c.multiplyScalar(0.85 / m); scene.fog.color.copy(c) }
     if (scene.fog?.isFogExp2) scene.fog.density *= 0.6; else if (scene.fog) { scene.fog.near *= 1.5; scene.fog.far *= 1.5 }
     // rotateY (Grad): Himmel drehen, damit das Sonnenleuchten im HDRI zur Sonne (world.light.azimuth) passt
     const ry = (sky.rotateY || 0) * Math.PI / 180
     scene.backgroundRotation?.set(0, ry, 0); scene.environmentRotation?.set(0, ry, 0)
   } else { scene.background = skyTexture(style); scene.backgroundIntensity = 1; scene.backgroundRotation?.set(0, 0, 0); scene.environmentRotation?.set(0, 0, 0) }
   scene.backgroundBlurriness = 0
+  // Noir: Himmel und Dunst gedämpft, damit das Bild nicht grau-milchig wird (Schwarz-Weiß lebt vom Kontrast)
+  if (style === 'noir') { scene.backgroundIntensity *= 0.4; scene.fog?.color.multiplyScalar(0.45) }
   // Sonnenstand in Realistisch (world.light: { elevation: 30, azimuth: 40, color, intensity }) – flach = lange Schatten, warmes Licht
   const L = (style === 'realistic' && ctx.light) || {} // Toon/Low-Poly: fester, hoher Sonnenstand (kurze, saubere Schatten)
-  const el = (L.elevation ?? 52) * Math.PI / 180, az = (L.azimuth ?? 56) * Math.PI / 180
-  ctx.sunOff = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).multiplyScalar(62)
+  const elDeg = PREFS.sunEl !== 'auto' && SUN_EL[PREFS.sunEl] != null ? SUN_EL[PREFS.sunEl] : L.elevation ?? Ls.el ?? 52
+  const el = elDeg * Math.PI / 180, az = (L.azimuth ?? Ls.az ?? 56) * Math.PI / 180
+  ctx.sunOff = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).multiplyScalar(62 * Math.max(1, sd))
   sun.position.copy(ctx.sunOff)
   if (style === 'realistic') { if (L.color) sun.color.set(L.color); if (L.intensity) sun.intensity = L.intensity; if (L.sky) hemi.color.set(L.sky); if (L.exposure) renderer.toneMappingExposure = L.exposure
     if (L.fog != null && scene.fog) { if (scene.fog.isFogExp2) scene.fog.density *= L.fog; else { scene.fog.near /= Math.max(0.05, L.fog); scene.fog.far /= Math.max(0.05, L.fog) } } } // fog: Faktor Nebeldichte (0.5 = halb so dicht)
-  // Sichtweite (Ansicht): Nebel weiter weg (Faktor > 1) oder näher
+  // Tiefe Sonne von Hand: wärmer
+  if (PREFS.sunEl === 'tief' || PREFS.sunEl === 'morgen') sun.color.lerp(new THREE.Color(0xffa860), PREFS.sunEl === 'tief' ? 0.55 : 0.3)
+  // Ansicht: Sonnenkraft, Himmel-Helligkeit, Nebel-Dichte + Farbe, Sichtweite
+  sun.intensity *= Math.max(0, +PREFS.sun || 0)
+  const skyK = Math.max(0, PREFS.sky ?? 1)
+  if (scene.environment) scene.environmentIntensity = (scene.environmentIntensity ?? 1) * skyK
+  scene.backgroundIntensity *= skyK; hemi.intensity *= 0.5 + 0.5 * skyK
+  const fd = Math.max(0, PREFS.fog ?? 1)
+  if (scene.fog && fd !== 1) { if (scene.fog.isFogExp2) scene.fog.density *= fd; else { scene.fog.near /= Math.max(0.05, fd); scene.fog.far /= Math.max(0.05, fd) } }
+  if (scene.fog && FOG_COLORS[PREFS.fogColor]) scene.fog.color.set(FOG_COLORS[PREFS.fogColor])
   const vw = Math.max(0.25, +PREFS.view || 1)
   if (vw !== 1 && scene.fog) { if (scene.fog.isFogExp2) scene.fog.density /= vw; else { scene.fog.near *= vw; scene.fog.far *= vw } }
+  if (scene.fog?.isFogExp2 && fd === 0) scene.fog.density = 0
+  // Bodennebel: Auto ab Ultra in Stilen mit echter Basis
+  scene.fogNode = pick(PREFS.heightFog, base === 'realistic' && atLeast(quality, 'ultra')) && fd > 0 ? heightFog(scene) : null
+  // Kaskaden-Schatten (große Welten): drei Schattenkarten, nah scharf, fern grob. Nur WebGPU-Renderer (auch WebGL2-Ersatz).
+  if (shadows && pick(PREFS.csm, false)) {
+    try {
+      const csm = new CSMShadowNode(sun, { cascades: 3, maxFar: 260 * sd, mode: 'practical', lightMargin: 80 })
+      csm.isCSM = true; sun.shadow.shadowNode = csm; ctx.csm = csm
+    } catch (e) { console.warn('Kaskaden-Schatten gehen nicht', e); ctx.csm = null }
+  } else ctx.csm = null
   lights.push(sun, sun.target, hemi)
   for (const l of lights) scene.add(l)
   ctx.sun = sun
@@ -221,4 +395,4 @@ export function applyStyle(ctx, style, quality = 'high') {
   })
 }
 
-export function paletteColor(style, role) { return (PALETTES[style] || PALETTES.toon)[role] }
+export function paletteColor(style, role) { style = styleId(style); return (PALETTES[style] || PALETTES[styleBase(style)] || PALETTES.toon)[role] }

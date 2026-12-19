@@ -112,6 +112,8 @@ await run('Ziel + Wiederholung', { viewport: { width: 1280, height: 720 } }, '#w
   await page.evaluate(() => window.__hub.stepFrames(40))
   await page.click('#c', { position: { x: 600, y: 360 }, force: true }).catch(() => { })
   await page.evaluate(() => window.__hub.stepFrames(2))
+  // Der Klick wird in der Hauptschleife gelesen: unter Last kann das ein paar Bilder dauern
+  await page.waitForFunction(() => !window.__hub.game().moto.replay.on, null, { timeout: 8000 }).catch(() => { })
   check(!(await page.evaluate(() => window.__hub.game().moto.replay.on)), 'Tippen/Klick überspringt die Wiederholung')
   await page.click('#againBtn')
   await page.waitForFunction(() => window.__hub.game()?.moto?.race().phase === 'start', null, { timeout: 30000 }).catch(() => { })

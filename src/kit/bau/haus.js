@@ -9,6 +9,7 @@ import { grundriss, H, DECKE, AW, IW, TREPPE } from './plan.js'
 import { Einrichter, einrichten } from './einrichten.js'
 import { bauMesh } from './mats.js'
 import { batchGroup } from './moebel.js'
+import { PREFS } from '../prefs.js'
 
 export const FASSADEN = ['putz_weiss', 'putz_creme', 'putz_ocker', 'putz_grau', 'putz_rosa', 'putz_salbei', 'putz_blau', 'putz_alt', 'ziegel_rot', 'ziegel_hell', 'ziegel_dunkel', 'beton', 'betonstein', 'holz_fassade']
 const ROOM_WALL = 'wand_weiss'
@@ -363,7 +364,7 @@ export function haus(opts = {}) {
   // ---------- Licht ----------
   const toWorld = (l) => cs.pt(l[0], l[1], l[2])
   const lights = lightsLocal.map(l => ({ ...l, local: l.pos, pos: toWorld(l.pos), etage: Math.round((l.pos[1] - 1) / H) }))
-  const nLights = opts.lichter ?? (tier === 'high' || tier === 'ultra' ? 3 : 0)
+  const nLights = opts.lichter ?? (tier === 'high' || tier === 'ultra' || tier === 'kino' ? 3 : 0)
   const pool = []
   for (let i = 0; i < nLights; i++) {
     const pl = new THREE.PointLight(0xffdcb0, 0, 7, 2); pl.castShadow = false; pool.push(pl); group.add(pl)
@@ -379,7 +380,7 @@ export function haus(opts = {}) {
       const [lx, ly, lz] = toLocal(player)
       inside = Math.abs(lx) < P.w / 2 && Math.abs(lz) < P.d / 2 && ly > -1 && ly < top + 1
       const dist = Math.max(0, Math.hypot(Math.max(0, Math.abs(lx) - P.w / 2), Math.max(0, Math.abs(lz) - P.d / 2)))
-      const want = inside || dist < (lodNah ?? lod)
+      const want = inside || dist < (lodNah ?? lod * Math.max(0.25, PREFS.lod ?? 1)) // Detail-Entfernung (Ansicht)
       if (want !== near) { near = want; innen.visible = near; fern.visible = !near }
       // Türen: automatisch auf beim Herangehen
       for (const d of doors) {

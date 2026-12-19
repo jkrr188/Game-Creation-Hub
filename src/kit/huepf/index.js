@@ -5,7 +5,7 @@
 // Gleicher Vertrag wie runGame/runMoto/runFoot (init/step/render/setInput/…/retune/setGround/setSky/world/dispose).
 import * as THREE from 'three/webgpu'
 import { createWorld } from '../physics.js'
-import { applyStyle } from '../styles.js'
+import { applyStyle, styleBase, styleCam } from '../styles.js'
 import { PREFS, shadowsOn } from '../prefs.js'
 import { createFx } from '../fx.js'
 import { BUILD } from '../models.js'
@@ -560,7 +560,7 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
     // Tiefe lesen: hoch in der Luft über einer Lücke (Abgrund, ferne Landestelle) schaut die Kamera etwas mehr von oben
     const gap = !pl.grounded && !pl.dead && !g.over && (pl.below > 3.2 || pl.below < 0) && pl.vel.y < 1
     cam.down = damp(cam.down || 0, gap ? 0.2 : 0, gap ? 1.8 : 3, dt)
-    let pitch = clamp(base + cam.pitchOff + cam.down, -0.25, 1.35)
+    let pitch = clamp(base + cam.pitchOff + cam.down + styleCam().pitch, -0.25, 1.35)
     // Enge (Schacht, unter Inseln): statt bis an den Kopf heranzurücken über das Hindernis hinweg nach oben schwenken
     if (!g.over && !cam.snap) {
       let lift = 0
@@ -665,14 +665,14 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
     applyStyle(ctx, style, quality)
     // Abendhimmel im Toon-Stil: Neutral-Tonemapping lässt die Toon-Farben fast gleich, aber das Sonnenleuchten im Himmel
     // brennt nicht mehr weiß aus; Nebel in der Himmelsfarbe (world.fogColor) statt Hellblau → ferne Inseln im Abendlicht
-    if (style === 'toon' && ctx.sky) renderer.toneMapping = THREE.NeutralToneMapping
-    if (W().fogColor != null && scene.fog) scene.fog.color.set(W().fogColor)
+    if (styleBase(style) === 'toon' && ctx.sky) renderer.toneMapping = THREE.NeutralToneMapping
+    if (W().fogColor != null && scene.fog && !['noir', 'neon', 'retro'].includes(style)) scene.fog.color.set(W().fogColor) // Stile mit eigener Stimmung behalten ihre Nebelfarbe
     settleTree(scene)
     level.setStyle(style); restyle(hero, style); if (ghostMesh) restyle(ghostMesh, style)
     const sh = shadowsOn(quality)
     // Schatten nur um die Figur (Sonne läuft mit): engerer Ausschnitt = schärfere Kanten, weiche Kanten statt Treppen
     if (sh && ctx.sun) {
-      const e = quality === 'ultra' ? 40 : 30
+      const e = quality === 'ultra' || quality === 'kino' ? 40 : 30
       Object.assign(ctx.sun.shadow.camera, { left: -e, right: e, top: e, bottom: -e }); ctx.sun.shadow.camera.updateProjectionMatrix()
       renderer.shadowMap.type = THREE.PCFShadowMap
     }

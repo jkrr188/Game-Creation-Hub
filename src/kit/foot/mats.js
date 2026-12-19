@@ -2,7 +2,7 @@
 // Meshes tragen userData.footMat = Schlüssel (keine Stil-Rolle → applyStyle fasst sie nicht an); restyle() tauscht alle.
 // Bibliotheks-Materialien erwarten UVs in Metern (boxGeo/uvMeters), dann teilen sich alle Wände eines Typs ein Material.
 import * as THREE from 'three/webgpu'
-import { makeMaterial } from '../styles.js'
+import { makeMaterial, styleBase, styleIn } from '../styles.js'
 import { libSet } from '../materials.js'
 
 // Schlüssel → Beschreibung. 'lib:<id>' geht immer (UV in Metern, echte Kachelgröße).
@@ -57,8 +57,8 @@ function build(style, key) {
     return m
   }
   // colors: { toon, lowpoly } = eigene Farbe je Stil; styles: ['realistic'] = Bild nur in diesen Stilen; set = fertiger Bildsatz (z. B. world.ground)
-  const opts = { color: d.colors?.[style] ?? d.color }
-  if ((d.lib || d.set) && (!d.styles || d.styles.includes(style))) {
+  const opts = { color: d.colors?.[style] ?? d.colors?.[styleBase(style)] ?? d.color }
+  if ((d.lib || d.set) && styleIn(d.styles, style)) {
     let s; try { s = d.set || libSet(d.lib) } catch { s = null }
     if (s) { opts.texSet = d.tint != null || d.metal != null ? { ...s, tint: d.tint, metal: d.metal ?? s.metal } : s; opts.texRepeat = 1 / (d.tile || s.scale || 2) }
   }
@@ -66,8 +66,8 @@ function build(style, key) {
   if (d.emissive) { opts.emissive = d.emissive; opts.emissiveIntensity = d.ei ?? 1 }
   const m = makeMaterial(style, d.role || 'wall', opts)
   if (!opts.texSet && 'roughness' in m) { if (d.rough != null) m.roughness = d.rough; if (d.metal != null) m.metalness = d.metal }
-  else if (opts.texSet && 'roughness' in m && d.rough != null && style !== 'realistic') m.roughness = d.rough
-  if (d.vc && style !== 'realistic') m.color.set(0xffffff) // Farben kommen aus den Vertex-Farben
+  else if (opts.texSet && 'roughness' in m && d.rough != null && styleBase(style) !== 'realistic') m.roughness = d.rough
+  if (d.vc && styleBase(style) !== 'realistic') m.color.set(0xffffff) // Farben kommen aus den Vertex-Farben
   return m
 }
 // three: Texture.clone() setzt needsUpdate – eine Kachel-Kopie eines noch ladenden Bibliotheksbilds hätte dann

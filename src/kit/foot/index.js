@@ -3,7 +3,7 @@
 // Gleicher Vertrag wie runGame/runMoto (init/step/render/setInput/…/retune/setGround/setSky/world/dispose).
 import * as THREE from 'three/webgpu'
 import { createWorld } from '../physics.js'
-import { applyStyle } from '../styles.js'
+import { applyStyle, styleBase } from '../styles.js'
 import { PREFS, shadowsOn } from '../prefs.js'
 import { createFx } from '../fx.js'
 import { BUILD } from '../models.js'
@@ -379,7 +379,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
 
   // ---------- Gegner ----------
   const byCol = new Map() // Collider-Handle → { e, head }
-  let squad = W.squad || (style === 'realistic' ? 'stadt' : 'wald')
+  let squad = W.squad || (styleBase(style) === 'realistic' ? 'stadt' : 'wald')
   function spawnEnemy({ pos, yaw, patrol, hp, squad: sq, hold } = {}) {
     const e0 = E()
     let x, z
@@ -1036,7 +1036,9 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
   const wheel = e => { if (!running()) return; edges.next += Math.sign(e.deltaY); e.preventDefault() }
   const click = () => {
     if (touch || locked || stage.classList.contains('photo')) return
-    try { const r = canvas.requestPointerLock?.(); r?.catch?.(() => { }) } catch { }
+    // Rohe Mausdaten (ohne Maus-Beschleunigung des Systems) = direkteres Zielen; ältere Browser: normal
+    const plain = () => { try { const r = canvas.requestPointerLock?.(); r?.catch?.(() => { }) } catch { } }
+    try { const r = canvas.requestPointerLock?.({ unadjustedMovement: true }); if (r?.catch) r.catch(plain); else if (!r) plain() } catch { plain() }
     lockWanted = true; suppressFire = true
     if (g.paused && pausedByLock) { g.paused = false; pausedByLock = false }
   }
@@ -1046,7 +1048,9 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     if (!locked && lockWanted && !g.paused && !g.over && !stage.classList.contains('photo') && running()) { g.paused = true; pausedByLock = true }
   }
   const running = () => !document.querySelector('#startOv:not(.hidden)')
-  addEventListener('keydown', kd); addEventListener('keyup', ku); document.addEventListener('mousemove', mm)
+  // pointerrawupdate kommt sofort mit jeder Mausbewegung (nicht erst gebündelt zum nächsten Bild) → weniger Eingabeverzögerung
+  const MOVE = 'onpointerrawupdate' in window && window.isSecureContext ? 'pointerrawupdate' : 'mousemove'
+  addEventListener('keydown', kd); addEventListener('keyup', ku); document.addEventListener(MOVE, mm)
   canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('click', click); document.addEventListener('pointerlockchange', plc)
   function readInput() {
     const k = c => keys.has(c), T = fhud.touch
@@ -1255,7 +1259,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     weapon: () => curW && { ...curW, ammo: { ...pl.ammo[curW.id] } },
     aimAt(x, y, z) { const e = eyePos(), dx = x - e.x, dy = y - e.y, dz = z - e.z; pl.yaw = Math.atan2(-dx, -dz); pl.pitch = Math.atan2(dy, Math.hypot(dx, dz)); pl.punch.set(0, 0) },
     dispose() {
-      removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('mousemove', mm)
+      removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener(MOVE, mm)
       canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('click', click); document.removeEventListener('pointerlockchange', plc)
       if (locked) document.exitPointerLock?.()
       fhud.dispose(); sfx.dispose()

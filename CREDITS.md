@@ -2,6 +2,7 @@
 
 ## Code-Bibliotheken
 - three.js 0.187.0 – MIT – https://threejs.org
+  - davon Grafik-Zusätze (TSL): FSR 1 (Portierung von AMD FidelityFX Super Resolution 1, © Advanced Micro Devices – MIT – https://github.com/GPUOpen-Effects/FidelityFX-FSR), TAAU/TRAA, SSR, SSGI, Godrays (nach three-good-godrays – MIT), Lensflare, CSM, GTAO, SMAA, FXAA – alle MIT
 - Rapier (@dimforge/rapier3d-compat 0.21.0) – Apache-2.0 – https://rapier.rs
 - nipplejs 1.0.4 – MIT
 - esbuild 0.28 – MIT

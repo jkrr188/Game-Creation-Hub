@@ -1,5 +1,6 @@
 // Inspektor der Werkstatt: Regler-Zeilen, einklappbare Gruppen, Suche, Voreinstellungen, A/B-Vergleich.
-// Eintrag: { group, key: 'bike.topSpeed', label, min, max, step, show?, unit?, hint?, type?: 'range'|'toggle'|'choice', options?, invert?, restart?, digits? }
+// Eintrag: { group, key: 'bike.topSpeed', label, min, max, step, show?, unit?, hint?, type?: 'range'|'toggle'|'choice'|'tiles', options?, swatch?, invert?, restart?, digits? }
+// 'tiles' = Bild-Auswahl (Kacheln, z. B. Art-Style); swatch: { key: [3 Farben] } bis ein Vorschaubild da ist (api.thumb(key, url))
 // min/max/step sind Rohwerte (wie in game.js); bei invert: true gelten sie für die Anzeige (Anzeige = show / Wert).
 // Bedienung eines Zahlenfelds (wie Blender/Figma): ziehen = verstellen (Shift fein), klicken = tippen,
 // Pfeiltasten = 1 Schritt (Strg = 10), Doppelklick = Standard. Gelber Strich links = geändert, Pfeil vor dem Feld = zurücksetzen.
@@ -28,7 +29,7 @@ const fromDisp = (r, d) => r.invert ? show(r) / d : d / show(r)
 const toSlider = (r, v) => r.invert ? toDisp(r, v) : v
 const fromSlider = (r, s) => r.invert ? fromDisp(r, s) : s
 const digits = r => { if (r.digits != null) return r.digits; const s = r.invert ? r.step : r.step * show(r); return !s || s >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(s) - 1e-9)) }
-export const fmt = (r, v) => kind(r) === 'toggle' ? (v ? 'an' : 'aus') : kind(r) === 'choice' ? (r.options.find(o => o[0] === v)?.[1] ?? String(v))
+export const fmt = (r, v) => kind(r) === 'toggle' ? (v ? 'an' : 'aus') : kind(r) === 'choice' || kind(r) === 'tiles' ? (r.options.find(o => o[0] === v)?.[1] ?? String(v))
   : toDisp(r, v).toLocaleString('de-DE', { minimumFractionDigits: digits(r), maximumFractionDigits: digits(r), useGrouping: false })
 const clean = n => +(+n).toPrecision(6)
 export const same = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a)) : Object.is(a, b)
@@ -80,11 +81,38 @@ export function control(r, value, onChange) {
   const ctl = h('div', 'tctl')
   row.append(mk, lab, rst, ctl)
   let set
+  const extra = {}
   if (k === 'toggle') {
     const sw = h('button', 'switch'); sw.type = 'button'; sw.id = id; sw.setAttribute('role', 'switch')
     sw.append(h('i')); sw.onclick = () => onChange(!value); describe(sw, hint?.id)
     ctl.append(sw)
     set = v => { sw.setAttribute('aria-checked', !!v) }
+  } else if (k === 'tiles') {
+    // Bild-Auswahl (Art-Style): Kacheln mit Vorschaubild (oder Farbverlauf, solange es keins gibt) + Name, Pfeiltasten wie eine Radiogruppe
+    const now = h('span', 'tiles-now'); ctl.append(now)
+    const grid = h('div', 'tiles'); grid.id = id; grid.setAttribute('role', 'radiogroup'); grid.setAttribute('aria-label', r.label); describe(grid, hint?.id)
+    const tiles = new Map()
+    for (const [v, t, tip] of r.options) {
+      // tileGroups: { key: 'Überschrift' } → kleine Zwischen-Überschrift vor dieser Kachel (z. B. Basis Realistisch/Toon/Low-Poly)
+      if (r.tileGroups?.[v]) { const sub = h('span', 'tile-sub', r.tileGroups[v]); sub.setAttribute('aria-hidden', 'true'); grid.append(sub) }
+      const b = h('button', 'tile'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.k = v; b.title = tip ? `${t} – ${tip}` : t
+      const th = h('span', 'thumb'); th.setAttribute('aria-hidden', 'true')
+      const sw = r.swatch?.[v]; if (sw) th.style.background = `linear-gradient(165deg, ${sw[0]} 0 38%, ${sw[1]} 38% 62%, ${sw[2]} 62%)`
+      const img = h('img'); img.alt = ''; img.hidden = true; img.decoding = 'async'; th.append(img)
+      b.append(th, h('span', 'tn', t)); grid.append(b); tiles.set(String(v), { b, img })
+    }
+    const val = kk => r.options.find(o => String(o[0]) === kk)?.[0]
+    grid.onclick = e => { const b = e.target.closest('.tile'); if (b) onChange(val(b.dataset.k)) }
+    grid.onkeydown = e => {
+      const bs = [...grid.querySelectorAll('.tile')], i = Math.max(0, bs.indexOf(document.activeElement))
+      const cols = Math.max(1, bs.filter(b => b.offsetTop === bs[0].offsetTop).length)
+      const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols, Home: -i, End: bs.length - 1 - i }[e.key]; if (d === undefined) return
+      e.preventDefault(); const n = bs[Math.max(0, Math.min(bs.length - 1, i + d))]; n.focus(); onChange(val(n.dataset.k))
+    }
+    lab.onclick = e => { e.preventDefault(); grid.querySelector('[tabindex="0"]')?.focus() }
+    row.classList.add('has-tiles'); row.append(grid)
+    set = v => { for (const [kk, { b }] of tiles) { const on = kk === String(v); b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1 } now.textContent = fmt(r, v) }
+    extra.thumb = (kk, url) => { const t = tiles.get(String(kk)); if (!t || !url) return; t.img.src = url; t.img.hidden = false; t.b.classList.add('shot') }
   } else if (k === 'choice' && useSeg(r)) {
     const seg = segmented(r.options, value, v => onChange(v), r.label); seg.el.id = id; seg.el.classList.add('trow-seg'); describe(seg.el, hint?.id)
     ctl.append(seg.el); lab.onclick = e => { e.preventDefault(); seg.el.querySelector('[tabindex="0"]')?.focus() }
@@ -163,7 +191,7 @@ export function control(r, value, onChange) {
   // Doppelklick auf den Namen = Standard
   lab.addEventListener('dblclick', e => { e.preventDefault(); onChange(r.def) })
   if (hint) row.append(hint)
-  const api = { el: row, r, set(v) { value = v; set(v); const ch = !same(v, r.def); row.classList.toggle('changed', ch); rst.disabled = !ch; rst.title = ch ? 'Zurück auf ' + def() + ' (Doppelklick auf den Wert)' : 'Standard' } }
+  const api = { ...extra, el: row, r, set(v) { value = v; set(v); const ch = !same(v, r.def); row.classList.toggle('changed', ch); rst.disabled = !ch; rst.title = ch ? 'Zurück auf ' + def() + ' (Doppelklick auf den Wert)' : 'Standard' } }
   api.set(value)
   return api
 }

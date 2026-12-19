@@ -1,8 +1,8 @@
 // Fotomodus (F): Spiel anhalten, freie Kamera (ziehen = drehen, Rad = Abstand, WASD/QE = fliegen),
 // Tiefenunschärfe, Belichtung, Looks, HUD weg, Foto als PNG in doppelter Auflösung.
 import * as THREE from 'three/webgpu'
-import { GRADES } from '../kit/post.js'
-import { control, segmented } from './tune.js'
+import { GRADES } from '../kit/looks.js'
+import { control } from './tune.js'
 
 export function createPhoto({ stage, canvas, camera, post, renderer, resize, draw, getApi, hud, onChange = () => { } }) {
   const $ = id => document.getElementById(id)
@@ -23,8 +23,10 @@ export function createPhoto({ stage, canvas, camera, post, renderer, resize, dra
     camera.fov = val.fov; camera.updateProjectionMatrix()
   }
   for (const r of ROWS) { ctl[r.key] = control(r, val[r.key], v => { val[r.key] = v; ctl[r.key].set(v); apply() }); $('phRows').append(ctl[r.key].el) }
-  const g = segmented(Object.entries(GRADES).map(([k, v]) => [k, v.name]), 'kino', k => { P.grade = k }, 'Look')
-  $('phGrades').replaceWith(g.el); g.el.id = 'phGrades'
+  // Look als Ausklappliste (13 Looks passen nicht in eine Segment-Zeile)
+  const gr = { key: 'grade', id: 'phLook', label: 'Look', type: 'choice', def: 'kino', options: Object.entries(GRADES).map(([k, v]) => [k, v.name]) }
+  const g = control(gr, 'kino', k => { P.grade = k; g.set(k) })
+  const old = $('phGrades'); old.replaceWith(g.el); g.el.id = 'phGrades'
 
   const place = () => { camera.position.copy(target).add(new THREE.Vector3().setFromSpherical(sph)); camera.lookAt(target) }
   function enter() {
@@ -61,15 +63,19 @@ export function createPhoto({ stage, canvas, camera, post, renderer, resize, dra
     if (keys.has('KeyQ')) target.y -= sp
     place()
   }
-  // Foto in doppelter Auflösung (höchstens 7680 px breit). toBlob kopiert das Bild sofort, danach zurückstellen.
-  function snapshot() {
-    return new Promise(res => {
-      const pr = renderer.getPixelRatio(), k = Math.max(1, Math.min(2, 7680 / Math.max(1, canvas.width)))
-      renderer.setPixelRatio(pr * k); resize(); draw()
+  // Foto in doppelter Auflösung (höchstens 7680 px breit). Nach dem Vergrößern einige Bilder malen: neue Shader und
+  // Zwischenbilder sind erst nach ein paar Bildern fertig (WebGL kompiliert parallel – das erste große Bild zeigte sonst
+  // nur grauen Brei aus der Tiefenunschärfe), TAA sammelt dabei Kanten-Details. toBlob direkt nach dem letzten Malen.
+  async function snapshot() {
+    const pr = renderer.getPixelRatio(), k = Math.max(1, Math.min(2, 7680 / Math.max(1, canvas.width)))
+    renderer.setPixelRatio(pr * k); resize()
+    try {
+      for (let i = 0; i < 6; i++) { draw(); await new Promise(r => setTimeout(r, 40)) }
+      draw()
       const w = canvas.width, h = canvas.height
-      canvas.toBlob(b => res({ blob: b, w, h }), 'image/png')
-      renderer.setPixelRatio(pr); resize()
-    })
+      const blob = await new Promise(r => canvas.toBlob(r, 'image/png'))
+      return { blob, w, h }
+    } finally { renderer.setPixelRatio(pr); resize() }
   }
   async function save() {
     $('phMsg').textContent = 'Foto wird gerechnet …'
