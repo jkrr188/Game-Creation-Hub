@@ -556,3 +556,23 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .photo-ui .seg{margin:8px 0;flex-wrap:wrap}.photo-ui .seg .chip{flex:1 1 auto;text-overflow:clip}
 .ph-btns{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:6px}
 .wide{width:100%}
+
+/* Projektstart */
+#newGame,.studio button{border:1px solid var(--line);border-radius:10px;background:var(--chip);color:var(--ink);padding:8px 12px;font:600 13px var(--font);cursor:pointer}
+#newGame{padding:5px 10px}
+.studio{color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:22px;width:min(610px,94vw);padding:clamp(16px,4vw,30px);box-shadow:0 24px 80px #0005}
+.studio::backdrop{background:#071115a8;backdrop-filter:blur(6px)}
+.studio form,.studio label{display:grid;gap:16px}
+.studio label{gap:6px;font-weight:600;font-size:13px}
+.studio header,.studio footer,.studio .picks{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.studio header{justify-content:space-between}
+.studio footer{justify-content:flex-end}
+.studio h2{margin:0;font-size:25px;letter-spacing:-.04em}
+.studio input,.studio textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel-2);color:inherit;font:15px/1.45 var(--font);resize:vertical}
+.studio section{border-left:3px solid var(--ok);background:var(--panel-2);border-radius:4px 12px 12px 4px;padding:14px;font-size:14px}
+.studio section div,.studio small{color:var(--mute)}
+.studio [role=alert]{color:var(--red);overflow-wrap:anywhere;white-space:pre-wrap}
+.studio [role=alert]:empty{display:none}
+.studio [aria-pressed=true],.studio [name=play]{background:var(--sig);color:var(--sig-ink);border-color:transparent}
+.studio button:disabled{opacity:.5;cursor:default}
+.studio button:enabled:hover,#newGame:hover{border-color:var(--sig-deep)}

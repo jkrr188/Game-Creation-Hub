@@ -10,6 +10,7 @@ import { createAssets } from './asset-search.mjs'
 import { join, extname, resolve, sep, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { createProject, validId } from './studio.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.SPIELWERK_PORT || 5178)
 const CLAUDE = process.env.CLAUDE_BIN || 'claude'
@@ -31,7 +32,7 @@ const SYSTEM = [
   'Antworte auf Deutsch, kurz und klar. Ändere das Spiel direkt in den Dateien.',
   'Die Vorschau baut und lädt nach deiner Antwort automatisch neu; du musst nichts veröffentlichen und nichts pushen.',
   'Speichern und Hochladen macht Joni mit dem Knopf „Speichern“.',
-  'Lies zuerst docs/kit-api.md (alle Spec-Felder, Hooks, Regler, Böden/Himmel/Licht, Liste der lib:-Materialien) und das passende Rezept in docs/rezepte/ (neues Spiel: docs/rezepte/neues-spiel.md); src/kit nur bei Bedarf öffnen. Fehlt dem Kit etwas, erweitere src/kit und pflege docs/kit-api.md mit.',
+  'Prüfe zuerst game.js des aktiven Spiels. Lies gezielt die relevanten Abschnitte von docs/kit-api.md und bei Bedarf das passende Rezept in docs/rezepte/ (für ein ganz neues Spiel neues-spiel.md). Öffne src/kit nur bei Bedarf. Fehlt dem Kit etwas, erweitere src/kit und pflege docs/kit-api.md mit.',
   'Regler: Jedes Spiel hat in game.js tune: [...] mit 6–12 Reglern in 2–4 Gruppen; jeder Wert wirkt live oder bekommt restart: true. Steht im Auftrag „Übernimm diese Werte fest“, trag die Zahlen als neue Standardwerte in game.js ein.',
   'Assets: Böden/Himmel zuerst aus der eingebauten Bibliothek (lib:…). Heruntergeladenes liegt in games/<spiel>/assets/<name>/ (herkunft.json, Zeile in CREDITS.md muss bleiben); nur eigene Pfade, keine fremden Adressen. Spiele sollen in Realistisch + Ultra wie ein Kinobild aussehen (HDRI-Himmel + passende Sonne).',
   'Du darfst nur Dateien in games/, src/, docs/ und CREDITS.md ändern; Bash nur für git status/diff. Bau-Skripte, Pakete und Tests sind gesperrt – wenn dafür etwas nötig wäre, sag Joni, dass er es in einer Claude-Code-Sitzung machen lassen soll.',
@@ -73,13 +74,25 @@ async function rebuildAndReload() {
   send({ type: 'build', ok: r.ok, err: r.err })
   if (r.ok) send({ type: 'reload' })
 }
+let creating = null
 let watchTimer
 function onChange() {
   clearTimeout(watchTimer)
   watchTimer = setTimeout(() => { if (run) pendingReload = true; else rebuildAndReload() }, 350)
 }
 // Heruntergeladene Modelle lösen kein Neuladen aus (kommt mit der nächsten Code-Änderung)
-for (const d of ['src', 'games']) { try { watch(join(ROOT, d), { recursive: true }, (ev, f) => { if (d === 'games' && f && /(^|[\\/])assets([\\/]|$)/.test(String(f))) return; onChange() }) } catch (e) { watchOk = false; console.error('watch', d, e.message) } }
+for (const d of ['src', 'games']) {
+  try {
+    watch(join(ROOT, d), { recursive: true }, (ev, f) => {
+      if (d === 'games' && f) {
+        const parts = String(f).split(/[\\/]/)
+        // /api/studio baut selbst und wechselt erst danach ins neue Projekt.
+        if (parts[0] === creating || parts.includes('assets')) return
+      }
+      onChange()
+    })
+  } catch (e) { watchOk = false; console.error('watch', d, e.message) }
+}
 
 // ---------- Claude ----------
 const MODELS = { '': 'Standard', sonnet: 'Sonnet', opus: 'Opus', haiku: 'Haiku' }
@@ -106,9 +119,11 @@ if (saved && typeof saved === 'object') {
 }
 const view = () => ({ mode: settings.mode, model: settings.model, effort: settings.effort, ultracode: settings.ultracode, modeSaved: existsSync(join(STATE, 'settings.json')) })
 function setMode(mode) { settings = { mode, ...MODES[mode] } }
-function claudeArgs(o = settings) {
+function claudeArgs(o = settings, project) {
+  const active = validId(project) && existsSync(join(ROOT, 'games', project, 'game.js'))
+    ? `\nAktives Spiel: games/${project}/game.js. Ändere bei Spielwünschen dieses Projekt. Nutze zuerst vorhandene Kit-Bausteine. Studio-Projekte sind automatisch registriert.` : ''
   const a = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-mode', 'default',
-    '--allowedTools', ...ALLOWED_TOOLS, '--disallowedTools', ...DENIED_TOOLS, '--append-system-prompt', SYSTEM]
+    '--allowedTools', ...ALLOWED_TOOLS, '--disallowedTools', ...DENIED_TOOLS, '--append-system-prompt', SYSTEM + active]
   if (o.model) a.push('--model', o.model)
   if (o.effort) a.push('--effort', o.effort)
   // Opus ausgelastet → Claude Code weicht für diesen Auftrag auf Sonnet aus, statt abzubrechen.
@@ -194,7 +209,7 @@ function handleEvent(ev) {
   for (const m of msgs) push(m)
   sendActivity()
 }
-async function startRun(text) {
+async function startRun(text, project) {
   const { modeSaved, ...opts } = view()
   push({ role: 'user', text, ...opts })
   run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), snap: null, opts, usage: null }
@@ -204,7 +219,7 @@ async function startRun(text) {
   send({ type: 'busy', v: true, kind: 'run' }); sendActivity()
   run.snap = await snapshot().catch(() => null)   // Stand vor Claudes Änderungen (für „Rückgängig“)
   if (run.stopped) return finishRun(null)
-  const child = spawn(CLAUDE, claudeArgs(opts), { cwd: ROOT, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] })
+  const child = spawn(CLAUDE, claudeArgs(opts, project), { cwd: ROOT, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] })
   run.child = child
   child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8')
   let buf = '', errBuf = ''
@@ -385,11 +400,22 @@ async function handle(req, res) {
     if (p.startsWith('/api/assets/')) return await assetRoute(req, res, p, url)
     if (req.method !== 'POST' && p !== '/api/status') return json(res, 405, { error: 'POST erwartet' })
     if (p === '/api/status') return json(res, 200, { ...(await gitStatus()), busy: !!run, session: !!sessionId, build: lastBuild })
+    if (p === '/api/studio') {
+      const data = await body(req)
+      if (run || saving || creating || building) return json(res, 409, { error: 'Werkstatt beschäftigt. Bitte gleich erneut versuchen.' })
+      try { creating = createProject(ROOT, data) }
+      catch (e) { return json(res, 400, { error: e.code ? 'Projekt konnte nicht geschrieben werden.' : e.message }) }
+      try {
+        const result = await build()
+        if (!result.ok) return json(res, 500, { error: 'Projekt gespeichert, Bau fehlgeschlagen: ' + result.err })
+        return json(res, 200, { slug: creating })
+      } finally { creating = null }
+    }
     if (p === '/api/chat') {
-      const { text } = await body(req)
+      const { text, project } = await body(req)
       if (typeof text !== 'string' || !text.trim()) return json(res, 400, { error: 'Leere Nachricht' })
-      if (run || saving) return json(res, 409, { error: saving ? 'Speichere gerade' : 'Claude arbeitet noch' })
-      startRun(text.trim().slice(0, 20000))
+      if (run || saving || creating) return json(res, 409, { error: saving ? 'Speichere gerade' : 'Claude arbeitet noch' })
+      startRun(text.trim().slice(0, 20000), project)
       return json(res, 200, { ok: true })
     }
     if (p === '/api/stop') { if (run) { run.stopped = true; run.child?.kill('SIGTERM') } return json(res, 200, { ok: true }) }
@@ -408,7 +434,7 @@ async function handle(req, res) {
       return json(res, 200, { ok: true })
     }
     if (p === '/api/undo') {
-      if (run || saving) return json(res, 409, { error: 'Claude arbeitet noch' })
+      if (run || saving || creating) return json(res, 409, { error: 'Claude arbeitet noch' })
       const { snap } = await body(req)
       if (!history.some(m => m.snap === snap)) return json(res, 400, { error: 'Diesen Stand kenne ich nicht' })
       saving = true; send({ type: 'busy', v: true, kind: 'undo' })
@@ -418,12 +444,12 @@ async function handle(req, res) {
       return json(res, 200, { ok: true })
     }
     if (p === '/api/new') {
-      if (run || saving) return json(res, 409, { error: 'Claude arbeitet noch' })
+      if (run || saving || creating) return json(res, 409, { error: 'Claude arbeitet noch' })
       sessionId = null; save('session.json', {}); history = []; save('chat.json', history); send(hello())
       return json(res, 200, { ok: true })
     }
     if (p === '/api/save') {
-      if (run || saving) return json(res, 409, { error: saving ? 'Speichere gerade' : 'Claude arbeitet noch' })
+      if (run || saving || creating) return json(res, 409, { error: saving ? 'Speichere gerade' : 'Claude arbeitet noch' })
       saving = true; send({ type: 'busy', v: true, kind: 'save' })
       let r
       try { r = await saveWork() } finally { saving = false; send({ type: 'busy', v: false }) }

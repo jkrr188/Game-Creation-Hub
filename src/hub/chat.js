@@ -59,7 +59,9 @@ function markdown(text) {
   return box
 }
 
-export function startChat() {
+export function startChat(project) {
+  const create = document.getElementById('newGame')
+  create.hidden = false
   if (!TOKEN) return
   const app = document.getElementById('app')
   app.classList.add('local')
@@ -108,6 +110,7 @@ export function startChat() {
 
   const $ = id => document.getElementById(id)
   const log = $('chatLog'), input = $('chatIn')
+  create.onclick = async () => (await import('./studio.js')).openStudio(api, input.value)
   let busy = false, act = null, offset = 0, liveBubble = null, steps = null, models = {}, efforts = {}, ultra = false, mode = 'normal', limits = null, baseTitle = document.title
   try { input.value = sessionStorage.getItem(DRAFT) || ''; sessionStorage.removeItem(DRAFT) } catch { }
   // Werte aus dem Hub („An Claude geben“): ins Feld schreiben, nicht selbst senden
@@ -125,7 +128,7 @@ export function startChat() {
     if (!t) return done('leer')
     if (drawer.matches && !el.classList.contains('open')) { el.classList.add('open'); btn.setAttribute('aria-expanded', true); syncInert() }
     if (busy) { dispatchEvent(new CustomEvent('spielwerk:draft', { detail: t })); return done('draft') }
-    const r = await api('/api/chat', { text: t })
+    const r = await api('/api/chat', { text: t, project })
     if (r.error) { if (/arbeitet|Speichere/.test(r.error)) { dispatchEvent(new CustomEvent('spielwerk:draft', { detail: t })); return done('draft') } add({ role: 'error', text: r.error }); return done(r.error) }
     done('sent')
   })
@@ -164,7 +167,15 @@ export function startChat() {
   }
   setInterval(() => showLimits(), 60000) // alte Werte ausblenden
   const scroll = () => { if (pinned) log.scrollTop = log.scrollHeight }
-  const send = async text => { const r = await api('/api/chat', { text }); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
+  try {
+    const pending = sessionStorage.getItem('studio-next')
+    if (pending) {
+      sessionStorage.removeItem('studio-next')
+      const draft = JSON.parse(pending)
+      if (draft.slug === project) dispatchEvent(new CustomEvent('spielwerk:draft', { detail: draft.text }))
+    }
+  } catch { /* Auch ohne Sitzungsspeicher bleibt der Chat nutzbar. */ }
+  const send = async text => { const r = await api('/api/chat', { text, project }); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
 
   // ---------- Einträge ----------
   function add(m) {
