@@ -40,7 +40,7 @@ try {
     const game = (await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'))).default
     const runtime = game.runtime || 'car'
     const list = available(runtime, game.tune)
-    assert.equal(list.length, 4, 'Kompatible Bausteine für ' + id)
+    assert.equal(list.length, 8, 'Kompatible Bausteine für ' + id)
     if (runtime === 'car') {
       assert.deepEqual(combine([list[0], list[2]]).conflicts, ['player.car.grip'])
       assert.equal(combine([list[0], list[1]]).values['player.car.engine'], 4200)
@@ -51,6 +51,13 @@ try {
       assert.equal(context('other', editor), '')
       delete globalThis.localStorage
     }
+    const other = createProject(root, { ...data, title: 'world-' + id, world: { variant: 2, compact: true, seed: 27 } })
+    const worldSource = readFileSync(join(root, 'games', other, 'game.js'), 'utf8')
+    assert(worldSource.includes('studioGame.world.seed = 27'))
+    assert(!worldSource.includes(data.idea))
+    const manifest = JSON.parse(readFileSync(join(root, 'games', other, 'studio.json')))
+    assert.equal(manifest.world.variant, 2)
+    assert.equal(manifest.world.compact, true)
     assert.equal(game.title, data.title)
     assert.equal(key.split('.').reduce((o, k) => o[k], game), value)
   }

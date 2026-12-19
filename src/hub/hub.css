@@ -637,3 +637,5 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .bench select{background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px}
 .bench ol{list-style:none;padding:0;font:11px/1.6 var(--mono);color:var(--mute)}
 .bench li:first-child{color:var(--ink);font-weight:600}
+.desk .report:not(:empty){font-size:13px;margin:12px 0;padding:12px;background:var(--panel-2);border-radius:10px;line-height:1.75}
+.desk .report button{margin-top:8px}

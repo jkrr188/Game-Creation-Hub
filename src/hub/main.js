@@ -68,6 +68,7 @@ const liveAssets = {
 
 // ---------- Oberfläche ----------
 const tuneRows = loadTune(slug, game) // gespeicherte Regler-Werte vor dem Start anwenden
+let exportSource = null
 let liveSpec = null, restartGame = null, tuneUI = null
 // Ansicht-Einstellungen (für jedes Spiel gleich), gespeichert im Browser ('spielwerk-ansicht').
 // Welche Kamera-/Ton-Zeilen erscheinen, hängt von der Laufzeit ab (Verfolger-Kamera, Maus-Blick, Motor-Klang).
@@ -364,6 +365,7 @@ async function boot() {
   { const p = perfSummary(gpu, APP); gpu.where = p.where; gpu.full = p.full; const el = $('perfState'); el.textContent = p.text; el.classList.toggle('ok', p.full) }
   if (APP) APP.gpuStatus().then(st => { const f = st?.status; if (f) { metrics.laeuft += ` · Vulkan ${/^enabled/.test(f.vulkan) ? 'an' : 'aus'}`; renderMetrics() } }).catch(() => { })
   const scene = new THREE.Scene()
+  exportSource = scene
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 600)
   const stats = createStats()
   const audio = createAudio()
@@ -565,5 +567,15 @@ async function boot() {
 }
 window.__hub = { ready: false, manual: false }
 // Lokaler Starter: Chat mit Claude Code einblenden (unabhängig vom Spiel, damit er auch bei Fehlern geht).
-if (document.querySelector('meta[name=spielwerk-token]')) import('./chat.js').then(m => m.startChat(slug, { game, runtime: RT, rows: tuneRows, controls: () => tuneUI, restart: () => restartGame?.(), metrics })).catch(e => console.error('Chat', e))
+async function playcheck(check) {
+  if (!api || !window.__hub.ready) throw Error('Vorschau wird noch geladen.')
+  if (running) throw Error('Nur vor dem ersten Spielstart verfügbar. Dein laufendes Spiel bleibt erhalten.')
+  try { return check(api, RT, game) } finally { await restartGame() }
+}
+if (document.querySelector('meta[name=spielwerk-token]')) {
+  import('./chat.js').then(m => m.startChat(slug, {
+    playcheck, scene: () => exportSource, game, runtime: RT, rows: tuneRows,
+    controls: () => tuneUI, restart: () => restartGame?.(), metrics,
+  })).catch(e => console.error('Chat', e))
+}
 boot().catch(e => { console.error(e); $('loadTxt').textContent = 'Fehler beim Start: ' + (e?.message || e); window.__hub.error = String(e?.stack || e) })
