@@ -92,6 +92,7 @@ const spec = defineGame({
     { group: 'Welt', key: 'world.zeit', label: 'Tageszeit', type: 'choice', options: [['tag', 'Tag'], ['abend', 'Abend'], ['nacht', 'Nacht']], restart: true },
     { group: 'Welt', key: 'world.nass', label: 'Nasse Straße', min: 0, max: 1, step: 0.05, show: 100, unit: '%', hint: 'Pfützen und Spiegelung (Realistisch)' },
     { group: 'Welt', key: 'world.viertel.seed', label: 'Stadtteil', min: 1, max: 50, step: 1, restart: true, hint: 'Andere Zahl = andere Straßen und Autos' },
+    { group: 'Welt', key: 'world.viertel.begehbar', label: 'Offene Häuser', min: 0.1, max: 0.6, step: 0.05, show: 100, unit: '%', restart: true },
   ],
   keys: [...base.keys, ['E', 'Waffenschrank'], ['T', 'Stil wechseln'], ['F', 'Fotomodus']],
 
