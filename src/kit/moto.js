@@ -1,3 +1,4 @@
+import { yard } from './moto/yard.js'
 // Motocross-Laufzeit: Strecke aus Segmenten -> Höhenkarte, Arcade-Motorrad, Tricks, Ego-Kamera.
 // Rennen gegen KI-Fahrer mit Startgatter + TV-Wiederholung (moto/race.js), Streckenrand (moto/deko.js), Fahrer (moto/bike.js), HUD (moto/hud.js).
 import * as THREE from 'three/webgpu'
@@ -163,11 +164,13 @@ function buildCow() {
 }
 
 export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
+  let workshop
+  const building = !!spec.mxMode
   const B = spec.bike, T = buildTrack(design(spec.track, B)), rnd = seeded(7)
   const ctx = { scene, renderer, lights: [], light: spec.world?.light }, fx = createFx(scene), root = new THREE.Group(); scene.add(root); fx.setGround(T.height)
   const cams = spec.camera; let camIndex = 0, style = spec.style, quality = spec.quality, inp = {}
   // Rennen: spec.race = { opponents: 0–5 (0 = freie Fahrt), laps } – Startgatter vor der Ziellinie (Hindernis „start“)
-  const RACE = spec.race || {}, nRiv = clamp(Math.round(RACE.opponents ?? 0), 0, 5), raceOn = nRiv > 0, LAPS = clamp(Math.round(RACE.laps ?? 3), 1, 9)
+  const RACE = spec.race || {}, nRiv = building ? 0 : clamp(Math.round(RACE.opponents ?? 0), 0, 5), raceOn = nRiv > 0, LAPS = clamp(Math.round(RACE.laps ?? 3), 1, 9)
   const startS = T.feats.find(f => f.type === 'start')?.s ?? 0, gateS = Math.max(1.6, startS - 6), SLOTS = [-0.75, 0.75, -2.25, 2.25, -3.75, 3.75], rrnd = seeded(11)
   const g = { score: 0, combo: 1, over: false, paused: false, fx, rnd, text: spec.text || {}, toast: (t, ms = 1400) => hud.toast(t, ms), enemies: () => [], get bike() { return b }, // bike: x/y/z, speed (m/s), ground, crash …
     get race() { return raceInfo() }, // { on, phase: 'start'|'race'|'ziel'|'frei', place, total, lap, laps, time }
@@ -195,7 +198,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     // Fern der Strecke reicht ein grobes Netz: spart bei der großen Karte den Großteil der Dreiecke
     let close = false
     for (let j = 0; j <= l && !close; j++) for (let i = 0; i <= w; i++) if (T.lat[(cz + j) * T.nx + cx + i] < 900) { close = true; break }
-    const st = close ? 1 : 4, steps = n => { const a = []; for (let i = 0; i < n; i += st) a.push(i); a.push(n); return a }, xs = steps(w), zs = steps(l)
+    const st = building || close ? 1 : 4, steps = n => { const a = []; for (let i = 0; i < n; i += st) a.push(i); a.push(n); return a }, xs = steps(w), zs = steps(l)
     for (const [jj, j] of zs.entries()) for (const [ii, i] of xs.entries()) {
       const X = cx + i + T.x0, Z = cz + j + T.z0, gx = T.height(X - 1, Z) - T.height(X + 1, Z), gz = T.height(X, Z - 1) - T.height(X, Z + 1), q = Math.hypot(gx, 2, gz)
       const c = (cz + j) * T.nx + cx + i
@@ -333,7 +336,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   const side = (s, d) => { const p = T.at(s), x = p.x + Math.cos(p.yaw) * d, z = p.z - Math.sin(p.yaw) * d; return { x, z, y: T.height(x, z), yaw: p.yaw } }
   // Streckenrand: Stäbe + Band, Strohballen, Banner, Startgatter, Zielbogen, Tribünen mit Publikum, Zaun, Fahrerlager
   const deko = buildDeko({ T, root, rnd, side, spec, startS, gateS })
-  const blocked = (x, z) => deko.zones.some(q => Math.hypot(q.x - x, q.z - z) < q.r)
+  const blocked = (x, z) => building && Math.abs(x)<40 && z<155 || deko.zones.some(q => Math.hypot(q.x - x, q.z - z) < q.r)
   const trees = []
   for (let k = 0; k < 6000 && trees.length < 480; k++) {
     const x = T.x0 + 6 + rnd() * (T.nx - 12), z = T.z0 + 6 + rnd() * (T.nz - 12)
@@ -660,6 +663,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
 
   function step(dt) {
     if (g.paused || replay.on) return
+    if (workshop?.step(dt,inp)) return
+    if (workshop?.test) inp = {}
     fx.particles(dt) // Teilchen im festen Schritt (stepFrames in Tests häuft sonst Hunderte an)
     clock += dt; lapT += dt; cheer = Math.max(0, cheer - dt); mooT -= dt; legsOut = Math.max(0, legsOut - dt * 1.6); landK = Math.max(0, landK - dt * 3)
     if (raceOn && race.phase !== 'start') race.time += dt
@@ -715,7 +720,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     // Gas und Bremse wandern weich: kurz antippen = dosieren. Normales Gas ist Reisetempo, Leertaste dreht voll auf.
     const move = (from, to, up, down) => from + clamp(to - from, -down * dt, up * dt)
     b.gas = move(b.gas, inp.brake || inp.alt ? 1 : Math.max(0, thr) * B.cruise, 3, 5); b.brk = move(b.brk, Math.max(0, -thr), 5, 10)
-    const c = T.cell(b.x, b.z), idx = T.near[c], onTrack = T.lat[c] < T.W + 1.5
+    const c = T.cell(b.x, b.z), idx = T.near[c], onTrack = building && T.dirt[c]>.5 || T.lat[c] < T.W + 1.5
     b.steer += (st - b.steer) * Math.min(1, dt * 9)
     if (b.ground) {
       const front = slope(b.x, b.z, b.hd, 0, 1)
@@ -725,11 +730,11 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       // Radlast: in Senken und Rampen viel Druck auf dem Reifen, über Kuppen fast keiner – dann greift weder Gas noch Lenkung
       const lost = 1 - clamp(b.n * 1.3, 0, 1), engine = Math.max(-3, B.accel * wt(B) * (b.gas - b.speed / top))
       const push = accel(B, b.speed, b.gas, gp, top, onTrack ? 0.3 : 2) - engine * lost + (thr < 0 ? (b.speed > 0.5 ? -b.brk * B.brake : b.speed > -4 ? -5 : 0) : 0)
-      b.speed += push * dt
+      b.speed = workshop?.test ? workshop.speed : b.speed + push * dt
       b.wh += (clamp(push * 0.009, -0.07, 0.09) - b.wh) * Math.min(1, dt * 7) // Vorderrad wird beim Gasgeben leicht, taucht beim Bremsen
       const rate = Math.min(B.turn, Math.abs(b.speed) * 0.35) / (1 + Math.abs(b.speed) * 0.02)
       b.yaw += b.steer * rate * dt * (b.speed < 0 ? -1 : 1)
-      if (idx >= 0 && onTrack && b.speed > 4) { // leichte Spurhilfe: Anlieger tragen einen mit
+      if (!building && idx >= 0 && onTrack && b.speed > 4) { // leichte Spurhilfe: Anlieger tragen einen mit
         const tp = T.pts[idx], off = (b.x - tp.x) * Math.cos(tp.yaw) - (b.z - tp.z) * Math.sin(tp.yaw)
         const d = wrap(tp.yaw - off * 0.025 - b.yaw) // zieht ganz leicht zur Ideallinie
         if (Math.abs(d) < 1) b.yaw += T.pts[idx].k * b.speed * dt * 0.8 + (Math.abs(st) < 0.1 ? d * 1.6 * dt : 0)
@@ -852,6 +857,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     return t < 0.92 && rel.distanceTo(seg.multiplyScalar(t)) < 1.1
   }
   function render(dt, snap) {
+    if (workshop?.render()) { stepPuffs(dt); fx.update(dt,true); return }
+    if (workshop) model.rider.visible = !model.noRider
     fx.update(dt, true)
     stepPuffs(dt); for (const [i, q] of balloons.entries()) q.b.position.y = q.y + Math.sin(clock * 0.4 + i) * 1.5
     for (const r of rings) r.scale.setScalar(1 + Math.sin(clock * 4) * 0.04)
@@ -960,7 +967,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if (W.sky) { try { ctx.sky = await loadSky(W.sky, { spec }) } catch (e) { reportModelError(e, hud, 'Himmel fehlt – Standard genommen') } }
       if (W.scenery) await loadScenery(W.scenery)
       applyTerrain(); applyTrack()
-      paint(); showDetail(); applyStyle(ctx, style, quality); poseAll(0); camera.position.set(b.x - Math.sin(b.yaw) * 6, b.y + 3, b.z - Math.cos(b.yaw) * 6); render(0, true); call('start')
+      paint(); showDetail(); applyStyle(ctx, style, quality); poseAll(0);
+      if (building) workshop=yard({T,root,b,model,stage,camera,place,chunks,ribbon,puff,lab:spec.mxMode===2,audio,slug:spec.slug})
+       camera.position.set(b.x - Math.sin(b.yaw) * 6, b.y + 3, b.z - Math.cos(b.yaw) * 6); render(0, true); call('start')
     },
     setInput(i) {
       // Wiederholung: Leertaste / Klick / R / P überspringt (erst nach kurzer Sperre, nur bei neuem Drücken)
@@ -999,6 +1008,6 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     async setTrackSurface(v) { const ts = groundSpec(v); trackTex = ts ? { set: await loadTextureSet(ts.texture, { spec, gs: ts }), spec: ts } : null; applyTrack(); applyStyle(ctx, style, quality); return true },
     async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyStyle(ctx, style, quality); return true },
     world: () => ({ ground: groundTex?.set.dir || null, track: trackTex?.set.dir || null, sky: !!ctx.sky, scenery: scenery.map(o => o.userData.model?.url), ribbon: !!ribbon?.visible }),
-    dispose() { fx.clear(); mx.dispose(); scene.remove(root); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },
+    dispose() { workshop?.dispose(); fx.clear(); mx.dispose(); scene.remove(root); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },
   }
 }

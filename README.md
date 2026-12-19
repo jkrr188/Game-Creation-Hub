@@ -125,7 +125,15 @@ Run, double jump, flip, dash, wall jump and ground pound across floating islands
 
 Survive wave after wave: ram, shoot and blow up barrels. Roof MG and rocket pod against ramming pickups, shooting buggies and a boss truck every fourth wave. Cameras: chase, top-down and first-person.
 
-### Dreckflug MX: a full motocross race
+### Dreckflug MX – Race, Track Builder and Jump Lab
+
+Press **M** to return to the mode menu. Switching modes rebuilds the scene. Save your changes first.
+
+- **Rennen** keeps the original race, opponents and replay.
+- **Track Builder** starts on foot. Move with WASD, use E near a vehicle or press 1–4 for the bike, excavator, bulldozer or unlimited dump truck. Hold J to add soil, K to cut or H to smooth. Fill the excavator bucket with K before unloading with J. U/O swing the excavator. The bulldozer shapes directional slopes. Use V to save one local layout, L to load, Z to undo and Shift+X to reset the terrain.
+- **Jump Lab** gives you six fixed-speed jumps. Use G to switch between takeoff and landing, W/S to position the tool, J/K to shape the ramp and T to test. Aim for the descending side of the green marker. Compare the yellow trajectory with your new profile. B/N select unlocked challenges.
+
+The machines use arcade terrain brushes. Dirt edits affect the same height field used by the bike. Your saved layout is separate from the race.
 
 <img src="docs/images/mx-whip.jpg" alt="Dreckflug MX: two riders whip over a big table jump in front of a cheering grandstand" width="100%">
 
