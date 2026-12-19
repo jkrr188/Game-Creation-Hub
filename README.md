@@ -130,14 +130,22 @@ Survive wave after wave: ram, shoot and blow up barrels. Roof MG and rocket pod 
 Press **M** to return to the mode menu. Switching modes rebuilds the scene. Save your changes first.
 
 - **Rennen** keeps the original race, opponents and replay.
-- **Track Builder** starts on foot. Move with WASD, use E near a vehicle or press 1–4 for the bike, excavator, bulldozer or unlimited dump truck. Hold J to add soil, K to cut or H to smooth. Fill the excavator bucket with K before unloading with J. U/O swing the excavator. The bulldozer shapes directional slopes. Use V to save one local layout, L to load, Z to undo and Shift+X to reset the terrain.
+- **Track Builder** starts on foot. Move with WASD, use E near a vehicle or press 1–4 for the bike, excavator, bulldozer or unlimited dump truck. Use V to save one local layout, L to load, Z to undo and Shift+Delete to reset the terrain.
 - **Jump Lab** gives you six fixed-speed jumps. Use G to switch between takeoff and landing, W/S to position the tool, J/K to shape the ramp and T to test. Aim for the descending side of the green marker. Compare the yellow trajectory with your new profile. B/N select unlocked challenges.
 
 Choose **Prairie Run** for long sweepers, **Switchback** for rhythm sections or **Red Ridge** for higher jumps. **Original** opens the earlier circuit and its saved terrain. Each map has a separate local save slot. Save with V before switching maps.
 
 In Track Builder, press 3 for the dozer and N/B to move between features. G cycles takeoff, landing and rollers. Hold J briefly to raise the profile. Press T for a running start and hold W to ride. Y returns to the machine. R/F orbit the work vehicle. The bike reports distance and airtime on landing. Leave room to brake when building outside the prepared lines.
 
-The machines use arcade terrain brushes. Dirt edits affect the same height field used by the bike. Your saved layout is separate from the race.
+**Machine controls** — Right-drag to orbit, scroll to zoom, C for the overhead camera and Home to reset. F1 shows additional controls. Shift raises the tool and Ctrl lowers it. Use X to lower while driving to avoid browser shortcuts.
+
+| Vehicle | How to use it |
+| --- | --- |
+| Excavator | Hold K to dig, raise the arm, swing with U/O and empty with J. I/Q controls reach. Holding left click digs when empty and unloads when carrying soil. Capacity is 12 m³. |
+| Bulldozer | Lower the blade and drive forward to move existing soil. Raise it to travel. H or left click smooths. G and J/K remain available as assisted jump shaping controls. |
+| Dump truck | Raise the bed and drive to spread unlimited material. Lower the bed to stop. Tap J or hold left click for a momentary pour with the bed down. G switches between wide and narrow streams. |
+
+Soil uses a height grid with local settling and simplified traction. The assisted profiles and Jump Lab allow adding and removing material freely. Dirt edits affect the same height field used by the bike. Your saved layout is separate from the race.
 
 <img src="docs/images/mx-whip.jpg" alt="Dreckflug MX: two riders whip over a big table jump in front of a cheering grandstand" width="100%">
 

@@ -1,3 +1,6 @@
+import { dirtStream } from './stream.js'
+import { machineView } from './controls.js'
+import { soil, drive } from './soil.js'
 import { machine } from './plant.js'
 import * as THREE from 'three/webgpu'
 
@@ -12,6 +15,7 @@ const levels = [
 ]
 const names = ['Zu Fuß', 'Bike', 'Kettenbagger', 'Planierraupe', 'Muldenkipper']
 export function yard({
+  canvas,
   park,
   paint,
   teleport,
@@ -56,9 +60,19 @@ export function yard({
   const sections = T.feats.filter((f) => f.type === 'double' || f.type === 'rollers' || f.type === 'whoops')
   let selected = -1,
     lastMachine = 2,
-    orbit = 1.09,
     profile = 0,
     workPoint = null
+  const stream = dirtStream(root, T)
+  const ground = soil(T, write)
+  const driving = () => !lab && active > 1 && document.getElementById('startOv')?.classList.contains('hidden')
+  const view = machineView(canvas, camera, T, driving, keys)
+  let wide = true,
+    digging = false,
+    help = false
+  for (const a of actors.slice(2)) {
+    a.lift = 0
+    a.extension = 0
+  }
   const shapes = ['Absprung', 'Landung', 'Wellen']
   function moveTo(i) {
     if (!sections.length) return
@@ -92,7 +106,13 @@ export function yard({
   const panel = document.createElement('div')
   panel.style.cssText =
     'position:absolute;z-index:3;bottom:15px;left:50%;transform:translateX(-50%);width:max-content;max-width:92%;background:#101820ef;color:white;border-left:4px solid #ffc521;padding:10px 16px;font:600 13px/1.6 system-ui;border-radius:6px;pointer-events:none;white-space:pre-line'
-  stage.append(panel)
+  const overlayStyle = document.createElement('style')
+  overlayStyle.textContent =
+    '.mx-working #hud,.mx-working .mx-hud{visibility:hidden}.mx-working.photo .mx-controls{display:none}'
+  panel.className = 'mx-controls'
+  panel.style.cssText +=
+    ';box-sizing:border-box;box-shadow:0 6px 24px #0005;text-align:center;border-radius:10px;background:linear-gradient(120deg,#121a20f5,#202b32eb);font-size:clamp(11px,1.55cqw,14px)'
+  stage.append(overlayStyle, panel)
   function flag(color) {
     const m = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.35, 8), new THREE.MeshBasicMaterial({ color }))
     root.add(m)
@@ -100,11 +120,11 @@ export function yard({
   }
   const flags = lab ? [flag(0xffaa11), flag(0xffaa11), flag(0x43efbb), flag(0x43efbb)] : []
   const pointer = new THREE.Mesh(
-    new THREE.RingGeometry(1.7, 1.85, 36),
+    new THREE.RingGeometry(1.73, 1.83, 64),
     new THREE.MeshBasicMaterial({
       color: 0xffcc22,
       side: THREE.DoubleSide,
-      depthTest: false,
+      depthTest: true,
       transparent: true,
       opacity: 0.8,
     }),
@@ -157,7 +177,7 @@ export function yard({
           len = Math.hypot(nx, 2, nz)
         geo.attributes.normal.setXYZ(j, nx / len, 2 / len, nz / len)
         p.setY(j, cells ? T.H[i] : T.height(X, Z) + 0.05)
-        if (cells && T.dirt[i] > 0.9) color.setXYZ(j, 0.39, 0.245, 0.14)
+        if (cells && T.dirt[i] > 0.9) color.setXYZ(j, 0.56, 0.162, 0.068)
         touched = true
       }
       if (touched) {
@@ -245,7 +265,7 @@ export function yard({
   function keydown(e) {
     if (!document.getElementById('startOv')?.classList.contains('hidden')) return
     if (
-      e.ctrlKey ||
+      (e.ctrlKey && !e.code.startsWith('Control')) ||
       e.metaKey ||
       e.altKey ||
       e.target.closest?.('input,textarea,select,[contenteditable]') ||
@@ -255,8 +275,26 @@ export function yard({
       return
     if (e.repeat) return
     const k = e.code
+    if (driving() && k === 'F1') {
+      help = !help
+      e.preventDefault()
+      return
+    }
     keys.add(k)
-    finish()
+    if (driving() && k === 'KeyC') view.toggle()
+    if (k === 'KeyE' || k.startsWith('Digit')) {
+      msg = ''
+      help = false
+      keys.delete('MouseWork')
+    }
+    if (driving() && k === 'KeyP') keys.clear()
+    if (driving() && k === 'Home') {
+      view.reset()
+      e.preventDefault()
+    }
+    if (!lab && active === 4 && k === 'KeyG') wide = !wide
+    if (!['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(k))
+      finish()
     if (lab) {
       if (k === 'KeyT') {
         count = 0
@@ -309,6 +347,11 @@ export function yard({
       if (k === 'KeyV') save()
       if (k === 'KeyL') load()
     }
+    if (['KeyZ', 'KeyL', 'Delete'].includes(k)) {
+      actors[3].lift = 0
+      actors[4].lift = 0
+      actors[4].tool.rotation.x = 0
+    }
     if (k === 'KeyZ' && history.length) {
       const last = history.pop()
       bucket = last.bucket
@@ -319,7 +362,10 @@ export function yard({
       refresh(0, 0, Infinity)
       msg = 'Rückgängig'
     }
-    if (k === 'KeyX' && e.shiftKey) reset()
+    if (k === 'Delete' && e.shiftKey) {
+      keys.delete(k)
+      reset()
+    }
   }
   const up = (e) => keys.delete(e.code),
     blur = () => keys.clear()
@@ -327,41 +373,124 @@ export function yard({
   addEventListener('keyup', up)
   addEventListener('blur', blur)
   const held = (k) => Number(keys.has('Key' + k))
-  function edit(a, dt) {
-    const excavator = active === 2,
-      truck = active === 4
-    if (excavator) reach = clamp(reach + (held('U') - held('O')) * dt * 2, -1.3, 1.3)
-    const angle = a.yaw + (excavator ? reach : 0),
-      range = truck ? -3 : excavator ? 4.3 : 3
-    let x = a.x + Math.sin(angle) * range,
-      z = a.z + Math.cos(angle) * range
-    if (lab) {
-      x = 0
-      z = a.z + 4
+  function liftInput() {
+    return (
+      Number(keys.has('ShiftLeft') || keys.has('ShiftRight')) -
+      Number(
+        keys.has('ControlLeft') ||
+          keys.has('ControlRight') ||
+          (keys.has('KeyX') && !keys.has('ShiftLeft') && !keys.has('ShiftRight')),
+      )
+    )
+  }
+  function mark(x, z, yaw, dt) {
+    workPoint = { x, z, yaw }
+    refresh(x, z, 9)
+    dustClock -= dt
+    if (dustClock <= 0) {
+      puff(x, T.height(x, z) + 0.2, z, 0.65, 0, 0)
+      dustClock = 0.09
     }
+  }
+  function handleEquipment(a, dt) {
+    const truck = active === 4
+    const click = keys.has('MouseWork')
+    let amount = 0
+    const lift = liftInput()
+    if (truck) {
+      // A latched bed pours continuously while raised. A click is a momentary pour.
+      a.lift = clamp(a.lift + lift * dt * 1.35, 0, 1)
+      const aim = held('J') || click ? 1 : a.lift
+      a.tool.rotation.x = THREE.MathUtils.damp(a.tool.rotation.x, -aim * 0.94, 6, dt)
+      const rate = clamp((-a.tool.rotation.x - 0.14) / 0.8, 0, 1)
+      const x = a.x - Math.sin(a.yaw) * 3.65,
+        z = a.z - Math.cos(a.yaw) * 3.65
+      pointer.position.set(x, T.height(x, z) + 0.18, z)
+      a.load.scale.y = 1.25 - rate * 0.74
+      if (rate > 0) amount = ground.spill(x, z, rate * dt * (wide ? 36 : 20), wide)
+      if (amount) {
+        stream.emit(
+          a.x - Math.sin(a.yaw) * 3,
+          T.height(a.x, a.z) + 1.55,
+          a.z - Math.cos(a.yaw) * 3,
+          a.yaw + Math.PI,
+          wide ? 2.45 : 0.9,
+          amount,
+        )
+        mark(x, z, a.yaw, dt)
+      } else finish()
+      return
+    }
+    reach = clamp(reach + (held('U') - held('O')) * dt * 1.8, -Math.PI, Math.PI)
+    a.deck.rotation.y = reach
+    a.extension = clamp(a.extension + (held('I') - held('Q')) * dt, -0.45, 0.42)
+    a.stick.rotation.x = -a.extension
+    if (!click) digging = false
+    else if (!digging) digging = bucket > 0.05 ? 'drop' : 'dig'
+    const cut = held('K') || digging === 'dig',
+      drop = held('J') || digging === 'drop'
+    a.lift = clamp(a.lift + lift * dt * 1.15, -0.65, 1)
+    if (cut && !lift) a.lift = Math.max(-0.65, a.lift - dt * 1.8)
+    a.tool.rotation.x = THREE.MathUtils.damp(a.tool.rotation.x, -a.lift * 0.52, 9, dt)
+    a.bucketMesh.rotation.x = THREE.MathUtils.damp(a.bucketMesh.rotation.x, drop ? 0.87 : cut ? -0.38 : -0.2, 9, dt)
+    // Project the bucket joint through the articulated arm onto the height field.
+    const theta = a.tool.rotation.x,
+      phi = a.stick.rotation.x
+    const y = -3.66 * Math.cos(phi) - 0.97 * Math.sin(phi) + 3.06
+    const z0 = -3.66 * Math.sin(phi) + 0.97 * Math.cos(phi) + 2.93
+    const dist = 0.56 + y * Math.sin(theta) + z0 * Math.cos(theta)
+    const angle = a.yaw + reach
+    const x = a.x + Math.sin(angle) * dist - 0.19 * Math.cos(angle),
+      z = a.z + Math.cos(angle) * dist + 0.19 * Math.sin(angle)
+    const tip = T.height(a.x, a.z) + 1.57 + y * Math.cos(theta) - z0 * Math.sin(theta) - 0.98
+    if (!cut && !drop && msg === 'Arm senken oder näher heranfahren') msg = ''
+    pointer.position.set(x, T.height(x, z) + 0.16, z)
+    if (cut && bucket < 11.999) {
+      amount = ground.scoop(x, z, 12 - bucket, tip, dt)
+      bucket = clamp(bucket + amount, 0, 12)
+      msg = amount ? '' : 'Arm senken oder näher heranfahren'
+    } else if (drop && bucket > 0.001) {
+      amount = ground.spill(x, z, Math.min(bucket, dt * 9))
+      stream.emit(x, Math.max(tip + 0.3, T.height(x, z) + 0.45), z, angle, 0.84, amount)
+      bucket = clamp(bucket - amount, 0, 12)
+      msg = ''
+    } else if (cut || drop) msg = cut ? 'Schaufel voll · J entladen' : 'Schaufel leer · K graben'
+    a.load.scale.y = 0.01 + bucket / 22
+    if (amount) mark(x, z, angle, dt)
+    else finish()
+  }
+  function edit(a, dt) {
+    if (!lab && active !== 3) return handleEquipment(a, dt)
+    if (!lab) {
+      a.lift = clamp(a.lift + liftInput() * dt * 1.1, -0.68, 1)
+      a.tool.position.y = a.lift * 0.63
+      const x = a.x + Math.sin(a.yaw) * 3,
+        z = a.z + Math.cos(a.yaw) * 3
+      if (a.lift < -0.03 && !held('J') && !held('K') && !held('H')) {
+        pointer.position.set(x, T.height(x, z) + 0.16, z)
+        const height =
+          T.height(a.x, a.z) +
+          a.lift +
+          1.5 *
+            (T.height(a.x + Math.sin(a.yaw), a.z + Math.cos(a.yaw)) -
+              T.height(a.x - Math.sin(a.yaw), a.z - Math.cos(a.yaw)))
+        const pushed = ground.blade(x, z, a.yaw, height, Math.max(0, a.speed * dt))
+        if (pushed) mark(x, z, a.yaw, dt)
+        else finish()
+        return
+      }
+    }
+    const angle = a.yaw
+    const x = lab ? 0 : a.x + Math.sin(angle) * 3,
+      z = lab ? a.z + 4 : a.z + Math.cos(angle) * 3
     pointer.position.set(x, T.height(x, z) + 0.23, z)
     const push = held('J'),
       cut = held('K'),
-      smooth = held('H')
+      smooth = held('H') || keys.has('MouseWork')
     const on = push || cut || smooth
-    a.tool.rotation.x = THREE.MathUtils.lerp(
-      a.tool.rotation.x,
-      on ? (truck ? -0.82 : excavator ? 0.05 : 0) : excavator ? -0.26 : 0,
-      dt * 6,
-    )
-    if (excavator) {
-      a.deck.rotation.y = reach
-      a.bucketMesh.rotation.x = THREE.MathUtils.lerp(a.bucketMesh.rotation.x, cut ? -0.42 : push ? 0.6 : -0.14, dt * 6)
-      a.load.scale.y = 0.01 + bucket / 22
-    }
-    if (truck) a.load.scale.y = 1.25 + a.tool.rotation.x * 0.9
+    a.tool.rotation.x = THREE.MathUtils.lerp(a.tool.rotation.x, lab ? (on ? 0.05 : -0.26) : 0, dt * 6)
     if (!on) {
       finish()
-      return
-    }
-    const scoop = excavator && !lab && !smooth
-    if (scoop && ((push && bucket < 0.001) || (cut && bucket > 11.999))) {
-      msg = push ? 'Schaufel leer · K zum Graben' : 'Schaufel voll · J zum Entladen'
       return
     }
     dustClock -= dt
@@ -371,8 +500,8 @@ export function yard({
     }
     msg = ''
     if (!lab) workPoint = { x, z, yaw: angle }
-    const radius = lab ? 11 : active === 3 ? (profile === 1 ? 25 : 17) : 4
-    const center = T.height(x, z)
+    const radius = lab ? 11 : profile === 1 ? 25 : 17
+
     for (let Z = Math.floor(z - radius); Z <= z + radius; Z++)
       for (let X = Math.floor(x - radius); X <= x + radius; X++) {
         const dx = X - x,
@@ -380,12 +509,12 @@ export function yard({
           i = T.cell(X, Z)
         if (i < T.nx || i >= T.H.length - T.nx) continue
         let f = Math.max(0, 1 - Math.hypot(dx, dz) / radius) ** 1.5
-        if (lab || active === 3) {
+        if (lab) {
           const along = lab ? (z > 35 + levels[level][1] / 2 ? -dz : dz) : dx * Math.sin(angle) + dz * Math.cos(angle)
           const side = lab ? dx : dx * Math.cos(angle) - dz * Math.sin(angle)
           f = clamp((5 - Math.abs(side)) / 2, 0, 1) * clamp(1 + along / 10, 0, 1) * clamp(1 - along / 3, 0, 1)
         }
-        if (!lab && active === 3) {
+        if (!lab) {
           const d = dx * Math.sin(angle) + dz * Math.cos(angle),
             side = dx * Math.cos(angle) - dz * Math.sin(angle)
           const shape =
@@ -401,14 +530,13 @@ export function yard({
         if (!f || (lab && (Z < 24 || Z > target() + 12))) continue
         const avg = (T.H[i - 1] + T.H[i + 1] + T.H[i - T.nx] + T.H[i + T.nx]) / 4
         const before = T.H[i]
-        let amount = dt * f * (smooth ? ((truck ? center : avg) - before) * 10 : (push - cut) * (truck ? 4 : 1.8))
-        if (scoop) amount = clamp(amount, bucket - 12, bucket)
+        let amount = dt * f * (smooth ? (avg - before) * 10 : (push - cut) * 1.8)
         write(i, before + amount)
-        if (scoop) bucket = clamp(bucket + before - T.H[i], 0, 12)
       }
     refresh(x, z, radius + 4)
   }
   function step(dt, inp) {
+    stream.step(dt)
     if (delay) {
       delay -= dt
       if (delay <= 0) {
@@ -470,10 +598,25 @@ export function yard({
       return false
     }
     const a = actors[active]
-    orbit += (held('F') - held('R')) * dt * 1.7
-    a.yaw += (inp.steer || 0) * dt * (active ? 1.2 : 2.4)
-    a.speed = THREE.MathUtils.lerp(a.speed || 0, (inp.throttle || 0) * (active === 4 ? 11 : 5), dt * 6)
-    const d = a.speed * dt
+    const lastYaw = a.yaw
+    const grade = T.height(a.x + Math.sin(a.yaw), a.z + Math.cos(a.yaw)) - T.height(a.x, a.z)
+    let d
+    if (active && !lab) {
+      d = drive(
+        a,
+        active,
+        inp.throttle || 0,
+        inp.steer || 0,
+        grade,
+        active === 2 ? bucket / 12 : active === 3 ? Math.max(0, -a.lift) : a.lift,
+        dt,
+      )
+      if (d || lastYaw !== a.yaw) a.tread?.(d, a.yaw - lastYaw)
+    } else {
+      a.yaw += (inp.steer || 0) * dt * 2.4
+      a.speed = THREE.MathUtils.lerp(a.speed || 0, (inp.throttle || 0) * 5, dt * 6)
+      d = a.speed * dt
+    }
     a.x = clamp(a.x + Math.sin(a.yaw) * d, T.x0 + 4, T.x0 + T.nx - 4)
     a.z = clamp(a.z + Math.cos(a.yaw) * d, T.z0 + 4, T.z0 + T.nz - 4)
     audio.motor(36 + Math.abs(a.speed) * 4 + 15 * (held('J') + held('K')), active ? 0.043 : 0)
@@ -483,7 +626,7 @@ export function yard({
     }
     return true
   }
-  function render() {
+  function render(dt) {
     const ride = run || active === 1,
       a = actors[active]
     for (const v of actors.slice(2)) {
@@ -503,6 +646,23 @@ export function yard({
       v.detail.visible = range < 64
       v.proxy.visible = range >= 64
     }
+    stage.classList.toggle('mx-working', !ride && !lab)
+    if (!lab && !ride && active) {
+      pointer.material.color.setHex(
+        active === 2 ? (bucket > 0 ? 0x88f8bd : 0xffc448) : active === 4 ? 0xf9a942 : 0x9acfff,
+      )
+      pointer.scale.setScalar(active === 4 && wide ? 1.85 : 1)
+    }
+    if (active > 1 && !lab && !ride) {
+      const p = pointer.geometry.attributes.position
+      for (let i = 0; i < p.count; i++) {
+        const x = pointer.position.x + p.getX(i) * pointer.scale.x
+        const z = pointer.position.z - p.getY(i) * pointer.scale.y
+        p.setZ(i, (T.height(x, z) + 0.13 - pointer.position.y) / pointer.scale.z)
+      }
+      p.needsUpdate = true
+      pointer.frustumCulled = false
+    }
     pointer.visible = !ride && active > 1
     if (!ride) {
       model.bike.visible = !lab
@@ -520,11 +680,7 @@ export function yard({
         )
         camera.lookAt(0, 7, 35 + levels[level][1] / 2)
       } else if (active) {
-        const angle = a.yaw + orbit
-        const cx = a.x - 8 * Math.sin(angle),
-          cz = a.z - 8 * Math.cos(angle)
-        camera.position.set(cx, Math.max(y + 4.3, T.height(cx, cz) + 1.4), cz)
-        camera.lookAt(a.x + Math.sin(a.yaw), y + 1.25, a.z + Math.cos(a.yaw))
+        view.update(a, active === 4, dt)
       } else {
         camera.position.set(x, Math.max(y + (active ? 6 : 1.74), T.height(x, z) + 1.5), z)
         camera.lookAt(u, y + 1.5, v)
@@ -535,7 +691,11 @@ export function yard({
       : (park.name || 'TRACK BUILDER') +
         '   /   ' +
         names[active] +
-        (active === 3 ? ' · G ' + shapes[profile] : '') +
+        (active > 1 ? ' · ' + Math.round(Math.abs(a.speed || 0) * 3.6) + ' km/h' : '') +
+        (active === 4
+          ? ' · Mulde ' + Math.round((-a.tool.rotation.x / 0.94) * 100) + '% · ' + (wide ? 'Breit' : 'Punkt')
+          : '') +
+        (active === 3 ? ' · G ' + shapes[profile] + ' · Schild ' + Math.round(a.lift * 100) + ' cm' : '') +
         (active === 2 ? '   ' + bucket.toFixed(1) + ' / 12 m³' : '')
     const hint = lab
       ? 'G Absprung / Landung   ·   J erhöhen   K senken   ·   T testen   ·   B/N Level'
@@ -543,7 +703,11 @@ export function yard({
         ? 'WASD laufen   ·   ' + (nearest() > 0 ? 'E ' + names[nearest()] : '1 Bike   2 Bagger   3 Raupe   4 Kipper')
         : active === 1
           ? 'E absteigen   ·   WASD fahren'
-          : 'J aufschütten   K abtragen   H glätten   E aussteigen' + (active === 2 ? '   U/O drehen' : '')
+          : active === 2
+            ? 'K graben · J leeren · U/O drehen · I/Q Reichweite · Shift/Strg Arm ↑↓'
+            : active === 3
+              ? 'Shift/Strg Schild ↑↓ · W schieben · H glätten · J/K Profil ±'
+              : 'Shift/Strg Mulde ↑↓ · G Streubreite · J kurz schütten'
     const line =
       label +
       '    ' +
@@ -552,14 +716,43 @@ export function yard({
       (run
         ? 'Testfahrt'
         : hint +
-          '\nZ zurück   Shift+X Reset   ' +
-          (lab ? 'W/S Werkzeug bewegen' : 'V/L speichern/laden · B/N Sprung · T testen · Y zurück · R/F Kamera'))
-    if (panel.textContent !== line) panel.textContent = line
+          '\nZ zurück   Shift+Entf Reset   ' +
+          (lab
+            ? 'W/S Werkzeug bewegen'
+            : 'V/L sichern/laden · B/N Sprung · T testen · Y zurück' +
+              (active > 1 ? '\nRechts ziehen · Mausrad Zoom · C Draufsicht · E aussteigen' : '')))
+    const guidance =
+      active === 2
+        ? 'Linksklick halten zum Graben, loslassen und erneut halten zum Leeren.'
+        : active === 3
+          ? 'Schild absenken und vorwärts schieben. G wechselt das Bauprofil.'
+          : 'Mit angehobener Mulde fahren. Zum Stoppen die Mulde senken.'
+    const output = lab
+      ? line
+      : active > 1
+        ? label +
+          '\n' +
+          hint +
+          '\n' +
+          (msg ? msg + ' · ' : '') +
+          'T Probefahrt · B/N Sprung · C Ansicht · F1 Hilfe' +
+          (help
+            ? '\n' +
+              guidance +
+              '\nRechts ziehen · Rad zoomen · Pos1 zurück · X statt Strg\nWASD fahren · E aussteigen · Z zurück · V/L sichern/laden'
+            : '')
+        : active === 1
+          ? label + ' · ' + msg + '\nE absteigen · T erneut · Y zur Maschine'
+          : line
+    if (panel.textContent !== output) panel.textContent = output
     return !ride
   }
   return {
     step,
     render,
+    get working() {
+      return driving()
+    },
     get test() {
       return run
     },
@@ -567,6 +760,11 @@ export function yard({
       return levels[level][0] / 3.6
     },
     dispose() {
+      stream.dispose()
+      stage.classList.remove('mx-working')
+      overlayStyle.remove()
+      view.dispose()
+      for (const a of actors.slice(2)) a.wear.dispose()
       panel.remove()
       removeEventListener('keydown', keydown)
       removeEventListener('keyup', up)

@@ -37,6 +37,27 @@ try {
       press('KeyN', 2)
     }
     await [...document.querySelectorAll('button')].find((x) => x.textContent === 'Track Builder').onclick()
+    const info = () => document.querySelector('.mx-controls').textContent
+    press('Digit2', 1)
+    press('KeyK', 90)
+    if (info().includes(' 0.0 / 12')) throw Error('Empty bucket after digging')
+    press('ShiftLeft', 70)
+    press('KeyU', 22)
+    press('KeyJ', 95)
+    if (!info().includes('0.0 / 12')) throw Error('Bucket did not empty')
+    const before = hub.camera().position.clone()
+    press('KeyC', 1)
+    if (hub.camera().position.distanceTo(before) < 2) throw Error('Overhead view')
+    press('Home', 1)
+    press('Digit4', 1)
+    press('ShiftLeft', 110)
+    if (!info().includes('100%')) throw Error('Bed failed to lift')
+    press('ControlLeft', 110)
+    if (!info().includes('Mulde 0%')) throw Error('Bed failed to lower')
+    press('Digit3', 1)
+    press('KeyX', 20)
+    if (!info().includes('Schild -')) throw Error('Blade did not lower')
+    press('ShiftLeft', 20)
     for (const code of [
       'Digit2',
       'KeyK',

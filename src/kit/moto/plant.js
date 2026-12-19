@@ -132,27 +132,60 @@ export function machine(root, type) {
           )
       }
       for (let i = -2; i <= 2; i++) cyl(body, x + s * 0.26, 0.39, i * 0.45, 0.195, 0.16, iron)
-      for (let i = -8; i <= 8; i++) for (const y of [0.055, 1.03]) box(body, x, y, i * 0.179, 0.76, 0.105, 0.15, iron)
-      for (const sign of [-1, 1])
-        for (let i = 0; i < 9; i++) {
-          const a = ((i + 0.5) * Math.PI) / 9
-          box(
-            body,
-            x,
-            0.54 + 0.49 * Math.cos(a),
-            sign * (1.52 + 0.49 * Math.sin(a)),
-            0.76,
-            0.11,
-            0.145,
-            iron,
-            0,
-            sign * a,
-          )
-        }
     }
   }
   const tool = group(deck),
     bucket = group(tool)
+  // One moving instance buffer for both belts, including the curved returns.
+  let tread = null
+  if (!truck) {
+    const chain = new T.InstancedMesh(
+      new T.BoxGeometry(0.76, 0.11, 0.15),
+      new T.MeshStandardMaterial({ color: 0x493f36, metalness: 0.48, roughness: 0.72 }),
+      104,
+    )
+    body.add(chain)
+    chain.castShadow = true
+    const jig = new T.Object3D(),
+      phase = [0, 0],
+      arc = Math.PI * 0.49,
+      loop = 6.08 + 2 * arc
+    tread = (travel, turn) => {
+      for (let side = 0; side < 2; side++) {
+        const s = side ? 1 : -1
+        phase[side] = (phase[side] + travel - s * turn * 1.05 + loop) % loop
+        for (let j = 0; j < 52; j++) {
+          const t = (phase[side] + (loop * j) / 52) % loop
+          let a = 0,
+            z,
+            y
+          if (t < 3.04) {
+            z = t - 1.52
+            y = 1.03
+          } else if (t < 3.04 + arc) {
+            a = (t - 3.04) / 0.49
+            z = 1.52 + 0.49 * Math.sin(a)
+            y = 0.54 + 0.49 * Math.cos(a)
+          } else if (t < 6.08 + arc) {
+            z = 4.56 + arc - t
+            y = 0.05
+          } else {
+            a = Math.PI + (t - 6.08 - arc) / 0.49
+            z = -1.52 + 0.49 * Math.sin(a)
+            y = 0.54 + 0.49 * Math.cos(a)
+          }
+          jig.position.set(s * 1.05, y, z)
+          jig.rotation.x = a
+          jig.updateMatrix()
+          chain.setMatrixAt(side * 52 + j, jig.matrix)
+        }
+      }
+      chain.instanceMatrix.needsUpdate = true
+    }
+    tread(0, 0)
+  }
+  const stick = group(tool, 0, 3.06, 2.93),
+    forearm = group(stick, 0, -3.06, -2.93)
   let load
   if (dig) {
     cyl(body, 0, 1.15, 0, 0.92, 0.28, iron, true)
@@ -177,7 +210,7 @@ export function machine(root, type) {
       paint,
     )
     plate(
-      tool,
+      forearm,
       0,
       0.32,
       [
@@ -194,7 +227,7 @@ export function machine(root, type) {
       beam(tool, [s * 0.14, 2.88, 1.18], [s * 0.14, 3.36, 2.77], 0.038, frame)
     }
     hydraulic(tool, [0, 3, 1.18], [0, 3.74, 2.93])
-    hydraulic(tool, [0, 2.65, 3.29], [0, -0.61, 4.27])
+    hydraulic(forearm, [0, 2.65, 3.29], [0, -0.61, 4.27])
     for (const [z, y] of [
       [0, 0],
       [1.28, 2.44],
@@ -202,6 +235,7 @@ export function machine(root, type) {
       [3.9, -0.6],
     ])
       cyl(tool, 0, y, z, 0.135, 0.78, iron)
+    forearm.add(bucket)
     bucket.position.set(0, -0.6, 3.9)
     const profile = [
       [-0.94, -0.87],
@@ -313,12 +347,35 @@ export function machine(root, type) {
   contact.rotation.x = -Math.PI / 2
   contact.position.y = 0.12
   assembly.add(contact)
+  // Shared micro-scratches and earth flecks. Vertex tint supplies the panel colours.
+  let state = 71
+  const rand = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296
+  const data = new Uint8Array(256 * 256 * 4)
+  for (let i = 0; i < 65536; i++) {
+    const dirt = rand() < 0.035 ? rand() * 0.45 : 0
+    const v = 235 + rand() * 20
+    data.set([v - 105 * dirt, v - 154 * dirt, v - 210 * dirt, 255], i * 4)
+  }
+  for (let k = 0; k < 220; k++) {
+    const x = (rand() * 235) | 0,
+      y = (rand() * 255) | 0
+    for (let j = 0; j < rand() * 18; j++) data.set([140, 134, 123, 255], 4 * (256 * y + x + j))
+  }
+  const wear = new T.DataTexture(data, 256, 256)
+  wear.wrapS = wear.wrapT = T.RepeatWrapping
+  wear.generateMipmaps = true
+  wear.minFilter = T.LinearMipmapLinearFilter
+  wear.magFilter = T.LinearFilter
+  wear.needsUpdate = true
   for (const [g, list] of batches) {
     const geo = mergeGeometries(list, false)
     for (const item of list) item.dispose()
-    const m = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.19, roughness: 0.63 }))
+    const m = new T.Mesh(
+      geo,
+      new T.MeshStandardMaterial({ map: wear, vertexColors: true, metalness: 0.28, roughness: 0.52 }),
+    )
     m.castShadow = m.receiveShadow = true
     g.add(m)
   }
-  return { body: assembly, detail: body, proxy, deck, tool, wheels, bucketMesh: bucket, load }
+  return { wear, stick, tread, body: assembly, detail: body, proxy, deck, tool, wheels, bucketMesh: bucket, load }
 }
