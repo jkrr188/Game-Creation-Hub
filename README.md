@@ -2,7 +2,7 @@
 
 # Spielwerk
 
-### Describe a game. Claude builds it. You play it live.
+### Build a playable first version. Try each patch. Change direction while you play.
 
 **An AI game creation hub for 3D browser games:** you chat, [Claude Code](https://claude.com/claude-code) edits the game, and the preview right next to the chat reloads on its own, with your game state kept.
 
@@ -50,6 +50,18 @@ Under the hood it is a **three.js game engine kit** (WebGPU with automatic WebGL
 | Something broke? | Build and runtime errors show up as a card with a *"let Claude fix it"* button |
 
 ---
+
+## Live Forge
+
+Open **Live Forge** in the local hub. Enter a goal, choose how closely Claude should follow it, and select **Mit Claude entwickeln**. This sends the active game.js, a compact project context and your request to your own Claude Code CLI. Forge uses the selected model and effort. The regular chat remains available for multi-file edits.
+
+- **Play during development.** Select **Weiterspielen**. Claude streams a plan and up to five sequential edits in one request. The header shows how many are ready. Each edit is applied to an isolated in-memory copy, checked for syntax and a default export, and saved independently. Stop a job to keep its completed patches.
+- **Review and switch.** Open **Code** to inspect the changed range compared with the current game. **Spielen** replaces only this project's game.js after confirmation. A failed build restores the previous file. If startup stalls, a recovery button appears after 12 seconds. The usual hot reload attempts to keep compatible player state. Saved versions contain source, not full save games.
+- **Change direction.** Select an earlier version, then start a new request to branch from it. The latest 24 distinct sources are stored per project under the local state directory. Unrelated files and local slider overrides are not versioned. Check generated code before running it.
+- **Instant local changes.** Matching non-restart settings such as “Drift mit Turbo” can be applied without contacting Claude. Opt in to automatic local changes when submitting a Forge request. Code patches always require confirmation.
+- **F8 feedback.** Review the captured game view and optionally click a target. Starting the request includes the image, position, direction and FPS. Remove the image to omit those data. Dictation is available only when the runtime supports speech recognition and may use an external speech service.
+
+The patch protocol depends on Claude producing valid JSON lines. Interrupted or malformed output can leave fewer patches than requested. Token counts exclude cache usage. This is a local development workflow, not a sandbox for running untrusted JavaScript.
 
 ## Start a project locally
 

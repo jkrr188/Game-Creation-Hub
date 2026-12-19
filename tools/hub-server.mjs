@@ -11,6 +11,7 @@ import { inventory } from './inventory.mjs'
 import { join, extname, resolve, sep, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { createForge } from './forge.mjs'
 import { createProject, validId } from './studio.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.SPIELWERK_PORT || 5178)
@@ -345,8 +346,8 @@ async function saveWork() {
 // ---------- HTTP ----------
 const hello = () => ({ type: 'hello', history, busy: !!run || saving, kind: run ? 'run' : saving ? 'save' : null, build: lastBuild, watchOk, models: MODELS, efforts: EFFORTS, modes: Object.keys(MODES), limits: limitsView(), ...view(), activity: run ? { ...run.tracker.state(), now: Date.now(), ...run.opts } : null, live: liveText })
 function json(res, code, v) { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
-function body(req) {
-  return new Promise((res, rej) => { let b = ''; req.on('data', d => { b += d; if (b.length > 100000) { rej(new Error('zu groß')); req.destroy() } }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}) } catch (e) { rej(e) } }) })
+function body(req, limit = 100000) {
+  return new Promise((res, rej) => { let b = ''; req.on('data', d => { b += d; if (b.length > limit) { rej(new Error('zu groß')); req.destroy() } }); req.on('end', () => { try { res(b ? JSON.parse(b) : {}) } catch (e) { rej(e) } }) })
 }
 // Frisch geladene Assets gibt es sofort, auch bevor der nächste Bau sie nach dist kopiert hat („Sofort anwenden“).
 const GAMES_DIR = join(ROOT, 'games')
@@ -370,6 +371,7 @@ function serveFile(res, rel) {
   res.writeHead(200, headers); res.end(data)
 }
 
+const forge = createForge({ root: ROOT, state: STATE, claude: CLAUDE, build, settings: () => settings })
 const server = createServer((req, res) => { handle(req, res).catch(e => { console.error(e); try { if (!res.headersSent) res.writeHead(500); res.end() } catch { } }) })
 async function handle(req, res) {
   // Nur Anfragen an localhost (schützt vor DNS-Rebinding).
@@ -404,6 +406,21 @@ async function handle(req, res) {
     if (p.startsWith('/api/assets/')) return await assetRoute(req, res, p, url)
     if (req.method !== 'POST' && p !== '/api/status') return json(res, 405, { error: 'POST erwartet' })
     if (p === '/api/status') return json(res, 200, { ...(await gitStatus()), busy: !!run, session: !!sessionId, build: lastBuild })
+    if (p === '/api/forge') {
+      const data = await body(req, 400000)
+      try {
+        if (data.action === 'inspect') return json(res, 200, forge.inspect(data))
+        if (data.action === 'status') return json(res, 200, forge.status(data.id))
+        if (data.action === 'stop') return json(res, 200, forge.stop(data.id))
+        if (run || saving || creating || building) return json(res, 409, { error: 'Werkstatt beschäftigt.' })
+        if (data.action === 'start') return json(res, 200, forge.start(data))
+        if (data.action === 'apply') {
+          creating = data.id
+          try { return json(res, 200, await forge.apply(data)) } finally { creating = null }
+        }
+        return json(res, 400, { error: 'Unbekannte Aktion.' })
+      } catch (e) { return json(res, 400, { error: e.message }) }
+    }
     if (p === '/api/studio') {
       const data = await body(req)
       if (run || saving || creating || building) return json(res, 409, { error: 'Werkstatt beschäftigt. Bitte gleich erneut versuchen.' })

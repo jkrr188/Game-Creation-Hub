@@ -639,3 +639,19 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .bench li:first-child{color:var(--ink);font-weight:600}
 .desk .report:not(:empty){font-size:13px;margin:12px 0;padding:12px;background:var(--panel-2);border-radius:10px;line-height:1.75}
 .desk .report button{margin-top:8px}
+
+.forge-launch{border:1px solid var(--line);border-radius:10px;padding:5px 11px;background:var(--panel-2);color:var(--ok);font:650 13px var(--font);cursor:pointer;white-space:nowrap}
+.forge .forge-row,.forge footer,.forge .versions>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.forge .versions>div{justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}
+.forge .versions span{flex:1;overflow-wrap:anywhere;font-size:13px}
+.forge .shot{position:relative;width:fit-content;margin:10px auto}
+.forge .shot img{display:block;max-width:100%;max-height:30vh;cursor:crosshair;border-radius:12px}
+.forge .shot i{position:absolute;width:24px;height:24px;border:3px solid var(--sig);border-radius:50%;box-shadow:0 0 0 1px black;transform:translate(-50%,-50%);pointer-events:none}
+.forge select{padding:9px;background:var(--panel-2);border:1px solid var(--line);border-radius:9px;color:var(--ink)}
+.forge label{display:flex;align-items:center;gap:7px;margin:14px 0;font-weight:450}
+.forge input[type=checkbox]{width:auto;margin:0;accent-color:var(--sig-deep)}
+.forge .quick:not([hidden]){padding:12px;background:var(--panel-2);border-radius:12px}
+.forge .quick p{margin-top:0}
+.forge .plan{font-size:14px;line-height:1.9}
+@media(max-width:620px){#app.local .brand button,.forge-launch{font-size:11px;padding:6px}}
+.forge .versions pre{flex-basis:100%;max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;background:var(--panel-2);padding:10px;font:12px/1.5 var(--mono)}

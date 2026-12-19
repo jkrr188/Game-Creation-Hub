@@ -68,7 +68,7 @@ const liveAssets = {
 
 // ---------- Oberfläche ----------
 const tuneRows = loadTune(slug, game) // gespeicherte Regler-Werte vor dem Start anwenden
-let exportSource = null
+let captureFeedback, exportSource = null
 let liveSpec = null, restartGame = null, tuneUI = null
 // Ansicht-Einstellungen (für jedes Spiel gleich), gespeichert im Browser ('spielwerk-ansicht').
 // Welche Kamera-/Ton-Zeilen erscheinen, hängt von der Laufzeit ab (Verfolger-Kamera, Maus-Blick, Motor-Klang).
@@ -398,6 +398,24 @@ async function boot() {
   post = createPost(renderer, scene, camera)
   const lastCam = new THREE.Vector3(); let motion = 0, shownFx = ''
   const drawInfo = { far: 0 }
+  captureFeedback = () => {
+    if (!api) return null
+    const picture = document.createElement('canvas')
+    picture.width = 640
+    picture.height = Math.min(800, Math.round(640 * canvas.height / Math.max(1, canvas.width)))
+    draw()
+    picture.getContext('2d').drawImage(canvas, 0, 0, picture.width, picture.height)
+    const snapshot = api.state()
+    const base = { position: snapshot.player?.p, view: camera.getWorldDirection(new THREE.Vector3()).toArray(), fps: metrics.fps }
+    const ray = new THREE.Raycaster()
+    const cam = camera.clone()
+    return { image: picture.toDataURL('image/jpeg', 0.65), base, pick(x, y) {
+      ray.setFromCamera({ x: x * 2 - 1, y: 1 - y * 2 }, cam)
+      const hit = ray.intersectObjects(scene.children, true).find(h => h.object.isMesh && h.object.visible && h.distance > 0.35)
+      return hit ? { object: String(hit.object.name || hit.object.userData.role || hit.object.parent?.name || 'Mesh').slice(0, 70),
+        point: hit.point.toArray().map(n => +n.toFixed(2)), pixel: [x, y] } : { pixel: [x, y] }
+    } }
+  }
   const draw = (dt = 1 / 60) => {
     const off = photo?.on ? 0 : view.fov
     // Sichtweite > 100 %: Nebel liegt weiter weg als die Kamera-Ferne (600 m) – Ferne mitziehen, sonst wird hart abgeschnitten.
@@ -574,7 +592,7 @@ async function playcheck(check) {
 }
 if (document.querySelector('meta[name=spielwerk-token]')) {
   import('./chat.js').then(m => m.startChat(slug, {
-    playcheck, scene: () => exportSource, game, runtime: RT, rows: tuneRows,
+    capture: () => captureFeedback?.(), playcheck, scene: () => exportSource, game, runtime: RT, rows: tuneRows,
     controls: () => tuneUI, restart: () => restartGame?.(), metrics,
   })).catch(e => console.error('Chat', e))
 }
