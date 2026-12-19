@@ -51,6 +51,12 @@ Under the hood it is a **three.js game engine kit** (WebGPU with automatic WebGL
 
 ---
 
+## Start a project locally
+
+Choose **＋ Neues Spiel** in the local app. Enter a title and try “Motocross mit 2 Runden und 3 Gegnern”, “Shooter bei Nacht mit 150 HP”, “Drift mit 350 PS” or “Plattformer mit Mondgravitation”. Choose a kit manually if needed. The preview lists the settings applied locally. Other ideas need further editing.
+
+**Lokal starten** builds a playable copy without contacting Claude. **Mit Chat-Entwurf öffnen** also prepares your request for review. Send it when ready. Each project has its own `games/studio-…/game.js`. It shares the engine and asset library. The build discovers projects through `studio.json` and loads their code on demand. The manifest records the starting kit and applied settings. The free-form prompt stays out of project files.
+
 ## Example games
 
 Four games ship in this repo, one per kit. Each is a single `game.js` file on top of the shared engine.

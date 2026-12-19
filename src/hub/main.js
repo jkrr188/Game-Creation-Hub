@@ -17,9 +17,15 @@ import moto from '../../games/dreckflug-mx/game.js'
 import haeuserkampf from '../../games/haeuserkampf/game.js'
 import sternensprung from '../../games/sternensprung/game.js'
 
+import projects from 'studio:projects'
 const GAMES = { 'dreckflug-mx': moto, 'schrott-derby': derby, 'haeuserkampf': haeuserkampf, 'sternensprung': sternensprung }
+Object.assign(GAMES, projects)
 let slug = 'dreckflug-mx'
 try { const s = localStorage.getItem('spielwerk-spiel'); if (Object.hasOwn(GAMES, s)) slug = s } catch { }
+if (projects[slug]) {
+  try { GAMES[slug] = (await projects[slug].load()).default }
+  catch (e) { console.error('Studio', e); slug = 'dreckflug-mx' }
+}
 const game = GAMES[slug]
 
 const $ = id => document.getElementById(id)
@@ -555,5 +561,5 @@ async function boot() {
 }
 window.__hub = { ready: false, manual: false }
 // Lokaler Starter: Chat mit Claude Code einblenden (unabhängig vom Spiel, damit er auch bei Fehlern geht).
-if (document.querySelector('meta[name=spielwerk-token]')) import('./chat.js').then(m => m.startChat()).catch(e => console.error('Chat', e))
+if (document.querySelector('meta[name=spielwerk-token]')) import('./chat.js').then(m => m.startChat(slug)).catch(e => console.error('Chat', e))
 boot().catch(e => { console.error(e); $('loadTxt').textContent = 'Fehler beim Start: ' + (e?.message || e); window.__hub.error = String(e?.stack || e) })

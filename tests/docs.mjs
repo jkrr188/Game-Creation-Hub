@@ -94,7 +94,10 @@ function validate(name, spec) {
 const main = readFileSync('src/hub/main.js', 'utf8')
 for (const d of GAMES) {
   validate(`games/${d}`, await load(join('games', d, 'game.js')))
-  if (d !== '_vorlage') {
+  if (existsSync(join('games', d, 'studio.json'))) {
+    const { projectRegistry } = await import('../tools/studio.mjs')
+    check(projectRegistry(process.cwd()).includes(`games/${d}/game.js`), `Studio: ${d} registriert`)
+  } else if (d !== '_vorlage') {
     check(main.includes(`games/${d}/game.js`), `games/${d} ist im Hub eingetragen`)
     check(new RegExp(`GAMES = \\{[^}]*'${d}':`).test(main), `games/${d}: Schlüssel in GAMES = Ordnername`)
   }
