@@ -870,7 +870,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     return t < 0.92 && rel.distanceTo(seg.multiplyScalar(t)) < 1.1
   }
   function render(dt, snap) {
-    const parked=workshop?.render()
+    const parked=workshop?.render(dt)
     if (workshop) {
       const eye=parked?camera.position:b
       const radius=quality==='low'?112:quality==='ultra'?225:160
@@ -987,7 +987,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if (W.scenery) await loadScenery(W.scenery)
       applyTerrain(); applyTrack()
       paint(); showDetail(); applyStyle(ctx, style, quality); poseAll(0);
-      if (building) workshop=yard({park:spec.track,teleport,T,root,b,model,stage,camera,place,chunks,ribbon,puff,paint,lab:spec.mxMode===2,audio,slug:spec.slug})
+      if (building) workshop=yard({canvas:renderer.domElement,park:spec.track,teleport,T,root,b,model,stage,camera,place,chunks,ribbon,puff,paint,lab:spec.mxMode===2,audio,slug:spec.slug})
        camera.position.set(b.x - Math.sin(b.yaw) * 6, b.y + 3, b.z - Math.cos(b.yaw) * 6); render(0, true); call('start')
     },
     setInput(i) {
@@ -1000,7 +1000,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       }
       // R in der Pause oder nach dem Ziel: Wiederholung der letzten Runde
       if (i.flip && (g.paused || race.phase === 'ziel')) { replay.edge = { flip: true, brake: !!i.brake, fire: !!i.fire }; startReplay({ end: race.phase === 'ziel' }); return }
-      inp = i; if (i.camNext) camIndex++
+      inp = i; if (i.camNext && !workshop?.working) camIndex++
     },
     step, render,
     setStyle(s) { style = s; paint(); applyTrack(); applyStyle(ctx, style, quality) },
