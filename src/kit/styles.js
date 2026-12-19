@@ -109,18 +109,11 @@ function weather(m, style, role) {
     m.roughnessNode = mix(materialRoughness.mul(0.45), float(0.03), pud)
   }
 }
-// Retro: je Quell-Bild genau eine Kopie mit Nächster-Nachbar-Filter (nicht bei jedem Stilwechsel neu → kein Speicherleck)
-const retroCache = new WeakMap()
-function retroTex(src) {
-  let t = retroCache.get(src)
-  if (!t) { t = src.clone(); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; if (src.image) t.needsUpdate = true; else t.version = 0; retroCache.set(src, t) }
-  return t
-}
 // Stil auf den Oberflächen (Welt-Koordinaten, läuft mit der Welt mit statt am Bildschirm zu kleben)
 const wn = (p, sc, o = 0) => mx_noise_float(p.mul(sc).add(o)).mul(0.5).add(0.5)
 function surface(m, style, role) {
   const p = positionWorld, fig = ['player', 'enemy', 'boss'].includes(role)
-  if (style === 'gemalt') {
+  if (style === 'gemalt' && !fig && role !== 'wheel') { // bewegte Figuren: Welt-Rauschen würde über die Fläche wandern
     // Pinselstriche: gestrecktes Rauschen in zwei Richtungen + große Farbflecken warm/kalt (wie Lasuren)
     const st = wn(p, vec3(1.1, 5.5, 1.1)).mul(0.55).add(wn(p, vec3(5.5, 1.1, 1.1), 3.3).mul(0.45))
     const tone = wn(p, 0.12, 7.7)
@@ -257,9 +250,8 @@ export function makeMaterial(style, role, opts = {}) {
   else if (style === 'toon') m.emissiveNode = materialEmissive.add(rim(0.22, [1, 0.96, 0.88]))
   if (style === 'neon' && (role === 'ground' || role === 'ramp')) m.emissiveNode = materialEmissive.add(neonGrid())
   if (style === 'retro') m.vertexNode = snapVertex()
-  if (base === 'realistic' && !opts.emissive) weather(m, style, role)
-  if (!opts.emissive && !opts.vertexColors && !m.colorNode) surface(m, style, role)
-  if (style === 'retro' && m.map) m.map = retroTex(m.map) // grobe Texel wie auf der Konsole
+  if (base === 'realistic' && !opts.emissive && !lowDetail) weather(m, style, role)
+  if (!opts.emissive && !opts.vertexColors && !m.colorNode && !lowDetail) surface(m, style, role)
   m.userData.role = role
   return m
 }
@@ -387,7 +379,7 @@ function dropCsm(l) {
 
 // Licht und Umgebung. quality: low | medium | high | ultra | kino
 // Zuletzt gesetzter Art-Style (für mat()/applyMat() ohne style)
-let activeStyle = 'realistic'
+let activeStyle = 'realistic', lowDetail = false // lowDetail: Stufe Niedrig → keine Rausch-Effekte auf Oberflächen (teuer je Pixel)
 export const currentStyle = () => activeStyle
 // Kamera je Stil (Miniatur: höher, steiler – Blick wie auf eine Modell-Landschaft). h = Faktor Höhe, pitch = zusätzliche Neigung (rad)
 const NOCAM = { h: 1, pitch: 0 }
@@ -396,7 +388,7 @@ export function applyStyle(ctx, style, quality = 'high') {
   const { scene, renderer, lights } = ctx
   style = styleId(style)
   const pal = PALETTES[style], base = styleBase(style), Ls = LIGHT[style]
-  activeStyle = style
+  activeStyle = style; lowDetail = quality === 'low'
   // Alte Lichter samt Schattenkarte (Ultra: 4096²) sofort freigeben, nicht erst beim GC
   for (const l of lights) { dropCsm(l); scene.remove(l); l.dispose?.() } // DirectionalLight.dispose() gibt auch shadow.map frei
   lights.length = 0
@@ -449,6 +441,7 @@ export function applyStyle(ctx, style, quality = 'high') {
   const el = elDeg * Math.PI / 180, az = (L.azimuth ?? Ls.az ?? 56) * Math.PI / 180
   ctx.sunOff = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).multiplyScalar(62 * Math.max(1, sd))
   sun.position.copy(ctx.sunOff)
+  if (elDeg < 16) sun.shadow.normalBias *= 2 // flache Sonne: lange Schatten, sonst Streifen auf dem Boden
   if (style === 'realistic') { if (L.color) sun.color.set(L.color); if (L.intensity) sun.intensity = L.intensity; if (L.sky) hemi.color.set(L.sky); if (L.exposure) renderer.toneMappingExposure = L.exposure
     if (L.fog != null && scene.fog) { if (scene.fog.isFogExp2) scene.fog.density *= L.fog; else { scene.fog.near /= Math.max(0.05, L.fog); scene.fog.far /= Math.max(0.05, L.fog) } } } // fog: Faktor Nebeldichte (0.5 = halb so dicht)
   // Tiefe Sonne von Hand: wärmer
