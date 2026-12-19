@@ -57,6 +57,14 @@ Choose **＋ Neues Spiel** in the local app. Enter a title and try “Motocross 
 
 **Lokal starten** builds a playable copy without contacting Claude. **Mit Chat-Entwurf öffnen** also prepares your request for review. Send it when ready. Each project has its own `games/studio-…/game.js`. It shares the engine and asset library. The build discovers projects through `studio.json` and loads their code on demand. The manifest records the starting kit and applied settings. The free-form prompt stays out of project files.
 
+## Studio workflow
+
+In the local app, try typing “Drift mit Turbo” in the Derby chat and choose **Lokal prüfen**. Studio suggests compatible settings without sending a message. Review the values, apply them together, or reopen Studio to reverse the last application in this page session. Local tuning persists on this device. The restart button is labeled explicitly when a change requires rebuilding the level.
+
+On wide windows (1241 px and above), switch between draft, editing, system and game-only layouts. **Escape** exits the game-only layout. Smaller windows retain the existing drawers.
+
+Under **Projekt-DNA**, save the goal, visual direction and rules for this game. The notes stay in local storage and accompany messages to Claude for this project, alongside up to 20 local tuning overrides. Clear the fields and save to remove the notes. **Technik** shows current metrics and exports a JSON profile with the saved notes and game settings. It contains no scene geometry or game code.
+
 ## Example games
 
 Four games ship in this repo, one per kit. Each is a single `game.js` file on top of the shared engine.

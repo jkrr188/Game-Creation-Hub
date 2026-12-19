@@ -428,7 +428,7 @@ export function mountTune(root, foot, rows, ctx) {
     G.refresh(); if (!ab) fillSel(); else bDel.disabled = true
   }
   refresh(); started()
-  return { refresh, rows, started, groups: G.groups, setAB, get comparing() { return !!ab } }
+  return { refresh, rows, started, apply, groups: G.groups, setAB, get comparing() { return !!ab } }
 }
 
 // ---------- Suche über alle Einstellungen ----------

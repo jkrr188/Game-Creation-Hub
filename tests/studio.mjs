@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { build } from 'esbuild'
 import { createProject, projectRegistry } from '../tools/studio.mjs'
+import { available, combine, context } from '../src/hub/modules.js'
 import { plan } from '../src/hub/blueprints.js'
 
 const root = mkdtempSync(join(tmpdir(), 'spielwerk-studio-'))
@@ -37,6 +38,19 @@ try {
         b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const defineGame = s => s' }))
       } }] })
     const game = (await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'))).default
+    const runtime = game.runtime || 'car'
+    const list = available(runtime, game.tune)
+    assert.equal(list.length, 4, 'Kompatible Bausteine für ' + id)
+    if (runtime === 'car') {
+      assert.deepEqual(combine([list[0], list[2]]).conflicts, ['player.car.grip'])
+      assert.equal(combine([list[0], list[1]]).values['player.car.engine'], 4200)
+      const editor = { runtime, game, rows: [{ key: 'player.car.engine', def: 4200 }] }
+      assert.equal(context(slug, editor), '')
+      globalThis.localStorage = { getItem: key => key === 'spielwerk-dna:' + slug ? '{"goal":"Testziel"}' : null }
+      assert.equal(JSON.parse(context(slug, editor)).goal, 'Testziel')
+      assert.equal(context('other', editor), '')
+      delete globalThis.localStorage
+    }
     assert.equal(game.title, data.title)
     assert.equal(key.split('.').reduce((o, k) => o[k], game), value)
   }
