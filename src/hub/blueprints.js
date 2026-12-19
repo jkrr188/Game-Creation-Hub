@@ -1,5 +1,14 @@
 // Gemeinsamer, deterministischer Plan für Vorschau und lokalen Projektgenerator.
 export const kits = {
+  nachtflut: {
+    name: 'Zombie-Insel', parts: 'Infizierte · Funkbasis · Evakuierung',
+    match: /zombie|infizierte|nachtflut|insel.*survival|survival.*insel/i,
+    rules: [
+      [/nacht|night|dunkel/, 'world.zeit', 'nacht', 'Nacht'],
+      [/schwer|hardcore/, 'rules.count', 8, '8 Infizierte zu Beginn'],
+      [/leicht|easy/, 'player.hp', 220, '220 HP'],
+    ],
+  },
   haeuserkampf: {
     name: 'Ego-Shooter', parts: 'Stadt · Waffen · Gegner-KI',
     match: /shooter|\bfps\b|zombie|schieß|schiess|gewehr|bunker|gunfight/,
@@ -53,7 +62,10 @@ export function plan(idea, choice = '') {
     changes[key] = n * factor
     labels[key] = n + ' ' + unit
   }
-  if (id === 'haeuserkampf') {
+  if (id === 'nachtflut') {
+    number(/(?<![\d.,-])(\d+)\s*hp\b/, 'player.hp', 30, 400, 10, 'HP')
+    number(/(?<![\d.,-])(\d+)\s*(?:zombies|infizierte)\b/, 'rules.count', 2, 10, 1, 'Infizierte zu Beginn')
+  } else if (id === 'haeuserkampf') {
     number(/(?<![\d.,-])(\d+)\s*(?:hp|lebenspunkte)\b/, 'player.hp', 30, 400, 10, 'HP')
     number(/(?<![\d.,-])(\d+)\s*gegner (?:je|pro) haus/, 'mission.gegner', 1, 8, 1, 'Gegner pro Haus')
   } else if (id === 'dreckflug-mx') {

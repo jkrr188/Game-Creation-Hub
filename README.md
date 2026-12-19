@@ -2,7 +2,7 @@
 
 # Spielwerk
 
-### Describe a game. Claude builds it. You play it live.
+### Build a playable first version. Try each patch. Change direction while you play.
 
 **An AI game creation hub for 3D browser games:** you chat, [Claude Code](https://claude.com/claude-code) edits the game, and the preview right next to the chat reloads on its own, with your game state kept.
 
@@ -51,6 +51,18 @@ Under the hood it is a **three.js game engine kit** (WebGPU with automatic WebGL
 
 ---
 
+## Live Forge
+
+Open **Live Forge** in the local hub. Enter a goal, choose how closely Claude should follow it, and select **Mit Claude entwickeln**. This sends the active game.js, a compact project context and your request to your own Claude Code CLI. Forge uses the selected model and effort. The regular chat remains available for multi-file edits.
+
+- **Play during development.** Select **Weiterspielen**. Claude streams a plan and up to five sequential edits in one request. The header shows how many are ready. Each edit is applied to an isolated in-memory copy, checked for syntax and a default export, and saved independently. Stop a job to keep its completed patches.
+- **Review and switch.** Open **Code** to inspect the changed range compared with the current game. **Spielen** replaces only this project's game.js after confirmation. A failed build restores the previous file. If startup stalls, a recovery button appears after 12 seconds. The usual hot reload attempts to keep compatible player state. Saved versions contain source, not full save games.
+- **Change direction.** Select an earlier version, then start a new request to branch from it. The latest 24 distinct sources are stored per project under the local state directory. Unrelated files and local slider overrides are not versioned. Check generated code before running it.
+- **Instant local changes.** Matching non-restart settings such as “Drift mit Turbo” can be applied without contacting Claude. Opt in to automatic local changes when submitting a Forge request. Code patches always require confirmation.
+- **F8 feedback.** Review the captured game view and optionally click a target. Starting the request includes the image, position, direction and FPS. Remove the image to omit those data. Dictation is available only when the runtime supports speech recognition and may use an external speech service.
+
+The patch protocol depends on Claude producing valid JSON lines. Interrupted or malformed output can leave fewer patches than requested. Token counts exclude cache usage. This is a local development workflow, not a sandbox for running untrusted JavaScript.
+
 ## Start a project locally
 
 Choose **＋ Neues Spiel** in the local app. Enter a title and try “Motocross mit 2 Runden und 3 Gegnern”, “Shooter bei Nacht mit 150 HP”, “Drift mit 350 PS” or “Plattformer mit Mondgravitation”. Choose a kit manually if needed. The preview lists the settings applied locally. Other ideas need further editing.
@@ -75,7 +87,15 @@ Under **Projekt-DNA**, save the goal, visual direction and rules for this game. 
 
 ## Example games
 
-Four games ship in this repo, one per kit. Each is a single `game.js` file on top of the shared engine.
+Five games ship with Spielwerk. Each defines its gameplay in a single `game.js` file on top of the shared engine.
+
+### Nachtflut – island survival
+
+Select **Nachtflut** to play immediately. To make your own version, try “Zombie-Survival auf einer Insel mit 6 Zombies” in **Neues Spiel**. Choose **Mit Live Forge öffnen** to carry the idea into the editor. Review the prompt and send it when you’re ready to use Claude.
+
+Walk up to a battery crate and carry it back to the radio mast. Each delivery restores health and ammo and strengthens the mast’s defensive pulse. Bring back all three batteries and survive three waves to unlock evacuation at the southern beacon. Stay on the island to keep fighting.
+
+Try a first patch while playing. Mark a spot with **F8** and ask for cover between the battery and the mast. Compatible reloads retain mission progress so you can test the route again.
 
 ### Häuserkampf: tactical shooter in a city you can walk into
 
@@ -238,7 +258,7 @@ export default defineGame({
 
 ## From toy to big game
 
-Spielwerk is a **prototype today**. Four games in four genres prove the loop: describe, watch, play, tune. The design is meant to grow, though:
+Spielwerk is a **prototype today**. Five games across four kits prove the loop: describe, watch, play, tune. The design is meant to grow, though:
 
 - **No line limit per game.** `game.js` stays the overview, and bigger games split into `rules.js`, `levels.js`, `bosses.js`, `story.js` and so on in the same folder.
 - **Patterns move into the kit.** Anything two games need becomes a tested kit system, so every later game gets it for free.

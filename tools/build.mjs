@@ -19,6 +19,7 @@ const r = await esbuild.build({
 }).catch(e => { rmSync(out, { recursive: true, force: true }); throw e })
 const main = Object.keys(r.metafile.outputs).find(f => /hub\.[A-Z0-9]+\.js$/i.test(f)).split('/').pop()
 writeFileSync(join(out, 'index.html'), readFileSync('src/hub/index.html', 'utf8').replace('__MAIN__', './' + main))
+cpSync('src/hub/recover.js', join(out, 'recover.js'))
 writeFileSync(join(out, 'hub.css'), readFileSync('src/hub/hub.css', 'utf8'))
 // Heruntergeladene Modelle: games/<slug>/assets/** → dist/hub/games/<slug>/assets/** (ohne halbfertige .laden-Ordner)
 let assetBytes = 0

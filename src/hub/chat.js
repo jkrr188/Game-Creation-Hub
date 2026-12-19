@@ -68,6 +68,9 @@ export function startChat(project, editor) {
   desk.setAttribute('aria-haspopup', 'dialog')
   desk.onclick = async () => (await import('./workbench.js')).openWorkbench(project, editor, input.value)
   create.after(desk)
+  const forge = h('button', 'forge-launch', 'Live Forge')
+  forge.type = 'button'
+  desk.after(forge)
   if (!TOKEN) return
   const app = document.getElementById('app')
   app.classList.add('local')
@@ -144,6 +147,7 @@ export function startChat(project, editor) {
   const $ = id => document.getElementById(id)
   const log = $('chatLog'), input = $('chatIn')
   create.onclick = async () => (await import('./studio.js')).openStudio(api, input.value)
+  import('./forge.js').then(m => m.mountForge({ project, editor, input, launch: forge, api }))
   const local = h('button', 'local-match')
   local.type = 'button'; local.hidden = true
   local.onclick = () => desk.click()

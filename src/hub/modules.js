@@ -21,6 +21,13 @@ export const modules = {
     ['Haarnadel', /haarnadel|enge kurven/i, { 'bike.turn': 2.3, 'bike.grip': 21 }],
   ],
   foot: [
+    ['Ansturm', /ansturm|horde/i, { 'rules.count': 8, 'rules.interval': 20 }],
+    ['Bergung', /bergung|pause/i, { 'rules.interval': 50, 'enemies.speed': 1.8 }],
+    ['Sprinter', /sprinter|schnelle zombies/i, { 'enemies.speed': 3.8, 'enemies.damage': 12 }],
+    ['Seuche', /seuche|tödlich/i, { 'rules.interval': 25, 'enemies.damage': 35 }],
+    ['Einstieg', /einfach|leicht/i, { 'rules.count': 2, 'enemies.speed': 1.5 }],
+    ['Wellenlauf', /wellenlauf/i, { 'rules.interval': 15, 'rules.count': 3 }],
+    ['Eiserner Wille', /eiserner wille/i, { 'player.hp': 240, 'enemies.damage': 25, 'rules.count': 7 }],
     ['Nachtschicht', /nacht|dunkel/i, { 'world.zeit': 'nacht' }],
     ['Belagerung', /belagerung|hardcore/i, { 'mission.gegner': 7, 'enemies.reaction': 0.35 }],
     ['Training', /training|leicht/i, { 'player.hp': 200, 'enemies.accuracy': 0.2 }],

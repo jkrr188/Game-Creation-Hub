@@ -13,6 +13,7 @@ const BONES = [
 const B = Object.fromEntries(BONES.map(([n], i) => [n, i]))
 // Tarnfarben je Trupp (Hose/Jacke, Weste, Helm)
 export const SQUADS = {
+  infected: { cloth: 0x493535, cloth2: 0x383731, vest: 0x33211e, helm: 0x575447, skin: 0x99a28a, boots: 0x20201f, gear: 0x84392c },
   wald: { cloth: 0x4f5a3a, cloth2: 0x3d4630, vest: 0x2f3626, helm: 0x3e4732, skin: 0xb98a6a, boots: 0x1e1b18, gear: 0x24261f },
   wueste: { cloth: 0x9c8560, cloth2: 0x846f4e, vest: 0x6d5c41, helm: 0x8a7655, skin: 0xa77a58, boots: 0x3a2e22, gear: 0x4a3f2e },
   stadt: { cloth: 0x50555a, cloth2: 0x3c4045, vest: 0x26292c, helm: 0x2e3135, skin: 0xc09474, boots: 0x161616, gear: 0x1b1d1f },
@@ -42,6 +43,11 @@ function geometry(squad) {
   add(roundBox(0.27, 0.32, 0.13, 0.04), 'spine', c.gear, [0, 1.27, -0.19])
   add(new THREE.CylinderGeometry(0.052, 0.06, 0.1, 8), 'head', c.skin, [0, 1.52, 0])
   add(new THREE.SphereGeometry(0.105, 12, 9), 'head', c.skin, [0, 1.63, 0.01], [], [0.95, 1.08, 1])
+  if (squad === 'infected') {
+    for (const x of [-0.04, 0.04]) add(new THREE.SphereGeometry(0.018, 6, 4), 'head', 0xff952a, [x, 1.65, 0.105])
+    add(roundBox(0.09, 0.065, 0.04, 0.01), 'head', 0x46140e, [0, 1.575, 0.09])
+    return { geo: p.merged().base[0][0], muzzle: new THREE.Vector3() }
+  }
   add(new THREE.SphereGeometry(0.135, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), 'head', c.helm, [0, 1.655, -0.005], [], [1, 0.95, 1.05])
   add(roundBox(0.25, 0.016, 0.06, 0.008), 'head', c.helm, [0, 1.66, 0.12])
   add(roundBox(0.17, 0.045, 0.04, 0.015), 'head', 0x111518, [0, 1.635, 0.1])
@@ -68,7 +74,7 @@ export function buildSoldier(style, squad = 'stadt') {
   const root = new THREE.Group(), fall = new THREE.Group(); fall.add(sk); root.add(fall)
   const mz = new THREE.Object3D(); mz.position.copy(muzzle).sub(new THREE.Vector3(0, 1.07, 0)); bones[B.spine].add(mz)
   // Mündungsfeuer (klein)
-  root.userData = { sk, fall, bones: Object.fromEntries(BONES.map(([n], i) => [n, bones[i]])), muzzle: mz }
+  root.userData = { infected: squad === 'infected', sk, fall, bones: Object.fromEntries(BONES.map(([n], i) => [n, bones[i]])), muzzle: mz }
   return root
 }
 
@@ -93,6 +99,13 @@ export function pose(s, st) {
   b.armL.rotation.set(lerp(-sw * 0.4 + 0.1, -1.25, aim), lerp(0, -0.55, aim), lerp(0.05, 0.25, aim))
   b.foreL.rotation.set(lerp(-0.3, -0.55, aim), 0, 0)
   // Umfallen: ganzer Körper kippt zur Seite/hinten, Knie knicken, Arme fliegen
+  if (s.userData.infected) {
+    b.head.rotation.z = 0.24 + sw * 0.09
+    b.spine.rotation.x += 0.28
+    b.armR.rotation.x = -1.32 + sw * 0.25 - (st.swipe || 0) * 2
+    b.armL.rotation.x = -1.18 - sw * 0.35
+    b.foreR.rotation.x = b.foreL.rotation.x = -0.32
+  }
   const d = st.dead
   if (d > 0) {
     const e = d < 1 ? 1 - Math.pow(1 - d, 3) : 1
