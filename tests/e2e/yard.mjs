@@ -55,6 +55,40 @@ try {
     const slot = Object.keys(localStorage).find((k) => k.startsWith('mx-yard'))
     if (!slot || !JSON.parse(localStorage[slot]).length || !document.body.innerText.includes('Zu Fuß'))
       throw Error('Builder')
+    for (const id of ['prairie', 'switch', 'ridge']) {
+      const picker = document.querySelector('[aria-label="Track Builder Strecke"]')
+      picker.value = id
+      await [...document.querySelectorAll('button')].find((x) => x.textContent === 'Track Builder').onclick()
+      const game = hub.game(),
+        bike = game.g.bike
+      press('Digit3', 1)
+      for (const f of hub
+        .spec()
+        .track.segments.filter((s) => s[0] === 'S')
+        .flatMap((s) => s[2])
+        .filter((f) => f.type !== 'start')) {
+        press('KeyN', 1)
+        if (f.type !== 'double') continue
+        for (const raised of [false, true]) {
+          if (raised) press('KeyJ', 50)
+          press('KeyT', 1)
+          let air = 0,
+            land = false
+          for (let t = 0; t < 430; t++) {
+            game.setInput({ throttle: 1, steer: 0 })
+            game.step(1 / 60)
+            if (bike.crash) break
+            if (!bike.ground) air++
+            else if (air > 10) {
+              land = true
+              break
+            }
+          }
+          if (!land) throw Error(id + ' / ' + f.name + ' raised=' + raised)
+          press('KeyY', 1)
+        }
+      }
+    }
     await document.querySelector('#playBtn').onclick()
     hub.stepFrames(300)
     if (hub.game().moto.race().phase !== 'race') throw Error('Rennen')

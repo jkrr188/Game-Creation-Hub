@@ -1,3 +1,4 @@
+import { machine } from './plant.js'
 import * as THREE from 'three/webgpu'
 
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b))
@@ -10,70 +11,25 @@ const levels = [
   [110, 72],
 ]
 const names = ['Zu Fuß', 'Bike', 'Kettenbagger', 'Planierraupe', 'Muldenkipper']
-function machine(root, type) {
-  const body = new THREE.Group(),
-    yellow = 0xf5a617,
-    steel = 0x32383b,
-    black = 0x161b20
-  root.add(body)
-  function part(parent, x, y, z, w, h, d, c = yellow, round = false) {
-    const geo = round ? new THREE.CylinderGeometry(h / 2, h / 2, w, 16) : new THREE.BoxGeometry(w, h, d)
-    if (round) geo.rotateZ(Math.PI / 2)
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, roughness: 0.72 }))
-    m.position.set(x, y, z)
-    parent.add(m)
-    m.castShadow = true
-    return m
-  }
-  const truck = type === 4,
-    excavator = type === 2,
-    wheels = []
-  for (const s of [-1, 1]) {
-    if (!truck) part(body, s, 0.5, 0, 0.62, 0.86, 3.8, black)
-    for (const z of [-1.45, 0, 1.45]) {
-      if (truck) wheels.push(part(body, s, 0.61, z, 0.58, 1.22, 1, black, true))
-      part(body, s * 1.03, 0.55, z, 0.63, truck ? 0.72 : 0.69, 1, steel, true)
-      part(body, s * 1.07, 0.55, z, 0.65, 0.36, 1, yellow, true)
-    }
-  }
-  part(body, 0, 1, 0, 2.1, 0.45, 4, steel)
-  const deck = new THREE.Group()
-  body.add(deck)
-  part(deck, 0, 1.4, 0, 2.25, 0.62, 3.7)
-  const x = excavator ? 0.61 : 0,
-    z = truck ? 1.32 : -0.55
-  part(deck, x, 2.28, z, excavator ? 0.95 : 1.55, 1.3, 1.36, 0x263e48)
-  part(deck, x, 3, z, excavator ? 1.15 : 1.8, 0.14, 1.54)
-  for (const s of [-1, 1]) {
-    part(deck, x + s * (excavator ? 0.45 : 0.74), 2.3, z + 0.68, 0.09, 1.32, 0.08, black)
-    part(deck, s * 0.83, 1.53, 1.87, 0.36, 0.19, 0.09, 0xfff6d5)
-  }
-  part(deck, -0.9, 2.05, -1.45, 0.12, 1.2, 0.12, steel)
-  const tool = new THREE.Group()
-  deck.add(tool)
-  if (truck) {
-    tool.position.set(0, 1.7, -2)
-    part(tool, 0, 0, 1.28, 2.45, 0.15, 2.65)
-    for (const s of [-1, 1]) part(tool, s * 1.17, 0.54, 1.25, 0.14, 1, 2.7)
-    part(tool, 0, 0.54, 2.53, 2.45, 1, 0.14)
-    part(tool, 0, 0.36, 1.34, 2.2, 0.64, 2.36, 0x794729)
-  } else if (excavator) {
-    tool.position.set(-0.33, 1.63, 0.65)
-    part(tool, 0, 1, 1, 0.38, 0.43, 3).rotation.x = -0.8
-    part(tool, 0, 0.65, 0.94, 0.18, 0.18, 2.3, steel).rotation.x = -0.74
-    part(tool, 0, 0.55, 2.93, 0.32, 0.38, 3.6).rotation.x = 1.02
-    part(tool, 0, -0.96, 3.8, 1.18, 1, 0.79, steel)
-    part(tool, 0, -1.4, 3.4, 1.18, 0.16, 0.94, steel)
-  } else {
-    for (const s of [-1, 1]) part(tool, s, 0.69, 1.86, 0.22, 0.23, 1.86, steel)
-    part(tool, 0, 0.75, 2.68, 3.8, 1.32, 0.24).rotation.x = 0.17
-    part(tool, 0, 0.14, 2.56, 3.86, 0.22, 0.29, steel)
-  }
-  return { body, deck, tool, wheels }
-}
-
-export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, lab, audio, slug, puff }) {
-  const key = 'mx-yard-1:' + slug + ':' + T.nx + 'x' + T.nz
+export function yard({
+  park,
+  paint,
+  teleport,
+  T,
+  root,
+  b,
+  model,
+  stage,
+  camera,
+  place,
+  chunks,
+  ribbon,
+  lab,
+  audio,
+  slug,
+  puff,
+}) {
+  const key = 'mx-yard-1:' + slug + ':' + (park.id ? park.id + ':' : '') + T.nx + 'x' + T.nz
   let unlocked = 1
   try {
     unlocked = clamp(Number(localStorage.getItem('mx-lab')) || 1, 1, levels.length)
@@ -95,8 +51,44 @@ export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, 
   const actors = [
     { x: 2, z: 14, yaw: 0 },
     b,
-    ...[2, 3, 4].map((t, i) => ({ x: 6 + i * 5, z: 20, yaw: 0, ...machine(root, t) })),
+    ...[2, 3, 4].map((t, i) => ({ x: 4, z: 24 + i * 14, yaw: 0, ...machine(root, t) })),
   ]
+  const sections = T.feats.filter((f) => f.type === 'double' || f.type === 'rollers' || f.type === 'whoops')
+  let selected = -1,
+    lastMachine = 2,
+    orbit = 1.09,
+    profile = 0,
+    workPoint = null
+  const shapes = ['Absprung', 'Landung', 'Wellen']
+  function moveTo(i) {
+    if (!sections.length) return
+    selected = (i + sections.length) % sections.length
+    const f = sections[selected],
+      pos = f.s + (f.up || f.len / 2)
+    if (active < 2) active = lastMachine
+    const p = T.at(pos + (active === 4 ? 3 : -4))
+    Object.assign(actors[active], { x: p.x, z: p.z, yaw: p.yaw, speed: 0 })
+    reach = 0
+    workPoint = T.at(pos)
+    msg = f.name || 'Wellenfeld'
+  }
+  function testRide() {
+    airborne = null
+    if (active > 1) lastMachine = active
+    const p = workPoint || actors[active],
+      idx = T.near[T.cell(p.x, p.z)]
+    const feature = idx < 0 ? null : sections.find((f) => T.pts[idx].s >= f.s - 10 && T.pts[idx].s <= f.end + 5)
+    if (feature) teleport(feature.s - Math.min(35, feature.run - 1), feature.v0)
+    else {
+      const yaw = p.yaw,
+        x = p.x - 35 * Math.sin(yaw),
+        z = p.z - 35 * Math.cos(yaw)
+      place(0, 20)
+      Object.assign(b, { x, z, y: T.height(x, z), yaw, hd: yaw, pitch: 0, gp: 0 })
+    }
+    active = 1
+    msg = 'Probefahrt · W Gas · Y zurück'
+  }
   const panel = document.createElement('div')
   panel.style.cssText =
     'position:absolute;z-index:3;bottom:15px;left:50%;transform:translateX(-50%);width:max-content;max-width:92%;background:#101820ef;color:white;border-left:4px solid #ffc521;padding:10px 16px;font:600 13px/1.6 system-ui;border-radius:6px;pointer-events:none;white-space:pre-line'
@@ -128,15 +120,34 @@ export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, 
   let count = 0,
     bucket = 0,
     dustClock = 0
+  let airborne = null,
+    record = 0
   const target = () => 35 + levels[level][1]
+  // Index the long surface ribbon once. A tool stroke only touches nearby bins.
+  const bins = new Map(),
+    rp = ribbon.geometry.attributes.position
+  for (let i = 0; i < rp.count; i++) {
+    const id = Math.floor(rp.getX(i) / 32) + ':' + Math.floor(rp.getZ(i) / 32)
+    if (!bins.has(id)) bins.set(id, [])
+    bins.get(id).push(i)
+  }
   function refresh(x, z, r) {
+    if (!Number.isFinite(r)) paint()
     for (const { geo, cells } of [...chunks, { geo: ribbon.geometry }]) {
       const { position: p, color } = geo.attributes
       if (!geo.boundingBox) geo.computeBoundingBox()
       const { min, max } = geo.boundingBox
       if (x + r < min.x || x - r > max.x || z + r < min.z || z - r > max.z) continue
       let touched = false
-      for (let j = 0; j < p.count; j++) {
+      const local = !cells && Number.isFinite(r) ? [] : null
+      if (local)
+        for (let a = Math.floor((x - r) / 32); a <= Math.floor((x + r) / 32); a++)
+          for (let b = Math.floor((z - r) / 32); b <= Math.floor((z + r) / 32); b++) {
+            const bin = bins.get(a + ':' + b)
+            if (bin) local.push(...bin)
+          }
+      for (let k = 0; k < (local ? local.length : p.count); k++) {
+        const j = local ? local[k] : k
         const X = p.getX(j),
           Z = p.getZ(j)
         if (Math.abs(X - x) > r || Math.abs(Z - z) > r) continue
@@ -152,7 +163,13 @@ export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, 
       if (touched) {
         p.needsUpdate = color.needsUpdate = true
         geo.attributes.normal.needsUpdate = true
-        geo.boundingSphere = null
+        // The editable height interval is fixed. Avoid a full ribbon scan on every frame.
+        if (!geo.userData.editBounds) {
+          geo.userData.editBounds = true
+          geo.boundingBox.min.y = -6
+          geo.boundingBox.max.y = 40
+          geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere())
+        }
       }
     }
   }
@@ -280,6 +297,15 @@ export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, 
       }
       if (/^Digit[1-4]$/.test(k) && !b.crash && b.ground) active = Number(k.at(-1))
       if (active === 1 && b.ground) b.y = T.height(b.x, b.z)
+      if (k === 'KeyT') testRide()
+      if (k === 'KeyY') {
+        if (b.crash || !b.ground) place(0, 0)
+        active = lastMachine
+        msg = ''
+      }
+      if (k === 'KeyN' || k === 'KeyB') moveTo(selected < 0 ? 0 : selected + (k === 'KeyN' ? 1 : -1))
+      if (k === 'KeyG' && active === 3) profile = (profile + 1) % 3
+      if (active > 1) lastMachine = active
       if (k === 'KeyV') save()
       if (k === 'KeyL') load()
     }
@@ -320,10 +346,15 @@ export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, 
     const on = push || cut || smooth
     a.tool.rotation.x = THREE.MathUtils.lerp(
       a.tool.rotation.x,
-      on ? (truck ? 0.82 : excavator ? 0.05 : 0) : excavator ? -0.26 : 0,
+      on ? (truck ? -0.82 : excavator ? 0.05 : 0) : excavator ? -0.26 : 0,
       dt * 6,
     )
-    if (excavator) a.deck.rotation.y = reach
+    if (excavator) {
+      a.deck.rotation.y = reach
+      a.bucketMesh.rotation.x = THREE.MathUtils.lerp(a.bucketMesh.rotation.x, cut ? -0.42 : push ? 0.6 : -0.14, dt * 6)
+      a.load.scale.y = 0.01 + bucket / 22
+    }
+    if (truck) a.load.scale.y = 1.25 + a.tool.rotation.x * 0.9
     if (!on) {
       finish()
       return
@@ -339,7 +370,8 @@ export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, 
       dustClock = 0.09
     }
     msg = ''
-    const radius = lab ? 11 : active === 3 ? 8 : 4
+    if (!lab) workPoint = { x, z, yaw: angle }
+    const radius = lab ? 11 : active === 3 ? (profile === 1 ? 25 : 17) : 4
     const center = T.height(x, z)
     for (let Z = Math.floor(z - radius); Z <= z + radius; Z++)
       for (let X = Math.floor(x - radius); X <= x + radius; X++) {
@@ -352,6 +384,19 @@ export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, 
           const along = lab ? (z > 35 + levels[level][1] / 2 ? -dz : dz) : dx * Math.sin(angle) + dz * Math.cos(angle)
           const side = lab ? dx : dx * Math.cos(angle) - dz * Math.sin(angle)
           f = clamp((5 - Math.abs(side)) / 2, 0, 1) * clamp(1 + along / 10, 0, 1) * clamp(1 - along / 3, 0, 1)
+        }
+        if (!lab && active === 3) {
+          const d = dx * Math.sin(angle) + dz * Math.cos(angle),
+            side = dx * Math.cos(angle) - dz * Math.sin(angle)
+          const shape =
+            profile === 0
+              ? clamp(1 + d / 16, 0, 1) ** 1.65 * clamp(1 - d / 6, 0, 1)
+              : profile === 1
+                ? clamp(1 + d / 7, 0, 1) * clamp(1 - d / 24, 0, 1) ** 1.3
+                : Math.abs(d) < 15
+                  ? (1 + Math.cos((Math.PI * d) / 5)) * 0.5
+                  : 0
+          f = shape * clamp((8 - Math.abs(side)) / 3, 0, 1)
         }
         if (!f || (lab && (Z < 24 || Z > target() + 12))) continue
         const avg = (T.H[i - 1] + T.H[i + 1] + T.H[i - T.nx] + T.H[i + T.nx]) / 4
@@ -407,8 +452,25 @@ export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, 
       }
       return false
     }
-    if (active === 1) return false
+    if (active === 1) {
+      if (b.crash) {
+        airborne = null
+        msg = 'Sturz · T neu · Y umbauen'
+      } else if (!b.ground) {
+        airborne ??= { x: b.x, z: b.z, t: 0 }
+        airborne.t += dt
+      } else if (airborne) {
+        const dist = Math.hypot(b.x - airborne.x, b.z - airborne.z)
+        if (dist > 5) {
+          msg = dist.toFixed(1) + ' m · ' + airborne.t.toFixed(2) + ' s Airtime' + (dist > record ? ' · Bestweite' : '')
+          record = Math.max(dist, record)
+        }
+        airborne = null
+      }
+      return false
+    }
     const a = actors[active]
+    orbit += (held('F') - held('R')) * dt * 1.7
     a.yaw += (inp.steer || 0) * dt * (active ? 1.2 : 2.4)
     a.speed = THREE.MathUtils.lerp(a.speed || 0, (inp.throttle || 0) * (active === 4 ? 11 : 5), dt * 6)
     const d = a.speed * dt
@@ -427,13 +489,20 @@ export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, 
     for (const v of actors.slice(2)) {
       v.body.position.set(v.x, T.height(v.x, v.z), v.z)
       const h = (d) => T.height(v.x + d * Math.sin(v.yaw), v.z + d * Math.cos(v.yaw))
-      v.body.rotation.set(-Math.atan2(h(1) - h(-1), 2), v.yaw, 0, 'YXZ')
+      const across = (d) => T.height(v.x + d * Math.cos(v.yaw), v.z - d * Math.sin(v.yaw))
+      v.body.rotation.set(-Math.atan2(h(1) - h(-1), 2), v.yaw, Math.atan2(across(1) - across(-1), 2), 'YXZ')
     }
     flags.forEach((f, i) => {
       const x = i % 2 ? 3 : -3,
         z = i < 2 ? 35 : target()
       f.position.set(x, T.height(x, z) + 0.65, z)
     })
+    for (const v of actors.slice(2)) {
+      const range = Math.hypot(v.x - (ride ? b.x : a.x), v.z - (ride ? b.z : a.z))
+      v.body.visible = range < 230
+      v.detail.visible = range < 64
+      v.proxy.visible = range >= 64
+    }
     pointer.visible = !ride && active > 1
     if (!ride) {
       model.bike.visible = !lab
@@ -444,8 +513,18 @@ export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, 
       const [x, z] = forward(active ? -9 : 0),
         [u, v] = forward(active ? 3 : 5)
       if (lab) {
-        camera.position.set(Math.max(17, levels[level][1] * 0.83), 20 + levels[level][1] * 0.22, 35 + levels[level][1] / 2)
+        camera.position.set(
+          Math.max(17, levels[level][1] * 0.83),
+          20 + levels[level][1] * 0.22,
+          35 + levels[level][1] / 2,
+        )
         camera.lookAt(0, 7, 35 + levels[level][1] / 2)
+      } else if (active) {
+        const angle = a.yaw + orbit
+        const cx = a.x - 8 * Math.sin(angle),
+          cz = a.z - 8 * Math.cos(angle)
+        camera.position.set(cx, Math.max(y + 4.3, T.height(cx, cz) + 1.4), cz)
+        camera.lookAt(a.x + Math.sin(a.yaw), y + 1.25, a.z + Math.cos(a.yaw))
       } else {
         camera.position.set(x, Math.max(y + (active ? 6 : 1.74), T.height(x, z) + 1.5), z)
         camera.lookAt(u, y + 1.5, v)
@@ -453,7 +532,11 @@ export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, 
     }
     const label = lab
       ? 'JUMP LAB   ' + (level + 1) + '/6   ·   ' + levels[level][0] + ' km/h   ·   ' + levels[level][1] + ' m'
-      : 'TRACK BUILDER   /   ' + names[active] + (active === 2 ? '   ' + bucket.toFixed(1) + ' / 12 m³' : '')
+      : (park.name || 'TRACK BUILDER') +
+        '   /   ' +
+        names[active] +
+        (active === 3 ? ' · G ' + shapes[profile] : '') +
+        (active === 2 ? '   ' + bucket.toFixed(1) + ' / 12 m³' : '')
     const hint = lab
       ? 'G Absprung / Landung   ·   J erhöhen   K senken   ·   T testen   ·   B/N Level'
       : active === 0
@@ -468,7 +551,9 @@ export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, 
       '\n' +
       (run
         ? 'Testfahrt'
-        : hint + '\nZ zurück   Shift+X Reset   ' + (lab ? 'W/S Werkzeug bewegen' : 'V speichern   L laden'))
+        : hint +
+          '\nZ zurück   Shift+X Reset   ' +
+          (lab ? 'W/S Werkzeug bewegen' : 'V/L speichern/laden · B/N Sprung · T testen · Y zurück · R/F Kamera'))
     if (panel.textContent !== line) panel.textContent = line
     return !ride
   }

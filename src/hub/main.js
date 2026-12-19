@@ -1,3 +1,4 @@
+import {parks,parkTrack} from '../kit/moto/parks.js'
 import { mountBenchmark } from './benchmark.js'
 // Hub: Oberfläche + Spiel-Vorschau. Lädt Engine, Physik und das aktive Spiel.
 import { bootWithHot } from '../kit/hot.js'
@@ -474,7 +475,7 @@ async function boot() {
   }
   photo = createPhoto({ stage: $('stage'), canvas, camera, post, renderer, resize, draw: () => draw(), getApi: () => api, hud, onChange: on => { if (!on) input.read() } })
 
-  let mxMode = 0
+  let mxMode = 0, parkId = parks[0].id
   bootWithHot({
     schema: 1,
     getState: () => api ? { ...api.state(), running, game: slug } : null,
@@ -499,6 +500,10 @@ async function boot() {
     $('overOv').classList.add('hidden')
     const { trackSurface, ...lw } = liveWorld
     liveSpec = { ...game, slug, mxMode, quality: tier, camera: [...game.camera], world: { ...game.world, ...lw }, ...(trackSurface ? { track: { ...game.track, surface: trackSurface } } : {}) }
+    if(mxMode===1){
+      liveSpec.track=parkTrack(liveSpec.track,parkId)
+      liveSpec.parkId=parkId
+    }
     tuneUI?.started() // Neustart-Hinweis zurücksetzen: das neue Spiel nutzt die aktuellen Werte
     const next = runGame({ R, scene, camera, renderer, spec: liveSpec, audio, hud })
     await next.init(restore)
@@ -521,6 +526,17 @@ async function boot() {
     const choices = document.createElement('div')
     choices.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:12px 0'
     play.before(choices)
+    const picker = document.createElement('select')
+    picker.setAttribute('aria-label','Track Builder Strecke')
+    picker.style.cssText='width:100%;font:600 15px system-ui;color:inherit;background:var(--panel);padding:10px;border:1px solid #87939d;border-radius:8px'
+    const hint = document.createElement('p')
+    const label = document.createElement('label')
+    label.textContent='Strecke für Track Builder'
+    label.style.cssText='display:block;text-align:left;font:700 12px system-ui;margin-bottom:6px'
+    for(const p of parks)picker.add(new Option(p.name,p.id))
+    picker.onchange=()=>{hint.textContent=parks[picker.selectedIndex].note}
+    picker.onchange()
+    choices.before(label,picker,hint)
     let busy = false
     for (const [mode,title] of ['Rennen','Track Builder','Jump Lab'].entries()) {
       const button = mode ? document.createElement('button') : play
@@ -533,7 +549,7 @@ async function boot() {
         busy = true
         try {
           audio.unlock()
-          if (mode !== mxMode) { mxMode = mode; await startGameWithHooks(null) }
+          if (mode !== mxMode || mode===1 && parkId!==picker.value) { mxMode = mode;parkId=picker.value; await startGameWithHooks(null) }
           await launch()
         } finally { busy = false }
       }
