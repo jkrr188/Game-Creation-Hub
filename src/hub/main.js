@@ -9,7 +9,7 @@ import { PREFS, setPrefs } from '../kit/prefs.js'
 import { mountAssets } from './assets.js'
 import { mountLibrary } from './library.js'
 import { TIER_NAMES, TIER_HINT, TIERS, tierPixelRatio } from '../kit/tiers.js'
-import { classifyGpu, autoTier, mountGpuBanner, KIND_NAMES } from './gpu.js'
+import { classifyGpu, autoTier, mountGpuBanner, KIND_NAMES, appInfo, perfSummary, browserInfo } from './gpu.js'
 import derby from '../../games/schrott-derby/game.js'
 import moto from '../../games/dreckflug-mx/game.js'
 import haeuserkampf from '../../games/haeuserkampf/game.js'
@@ -22,7 +22,10 @@ const game = GAMES[slug]
 
 const $ = id => document.getElementById(id)
 const t0 = performance.now()
-const metrics = { backend: '…', gpu: '…', gpuArt: '…', stufe: '…', effekte: '…', fps: 0, p95: 0, ladezeit: '…', engine: '…', cache: '…', zustand: 'neu', touch: isCoarsePointer() ? 'ja' : 'nein', audio: 'aus' }
+const APP = appInfo()
+// Spielwerk-App: Lebenszeichen, sobald die Seite wirklich zeichnet (sonst startet die App im sicheren Grafik-Modus neu)
+if (APP?.ready) requestAnimationFrame(() => requestAnimationFrame(() => { try { APP.ready() } catch { } }))
+const metrics = { laeuft: APP ? `Spielwerk-App ${APP.version}${APP.gpuMode === 'safe' ? ' (sicherer Grafik-Modus)' : APP.gpuMode === 'off' ? ' (GPU-Extras aus)' : ''}` : `Browser (${{ chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', safari: 'Safari' }[browserInfo().br] || 'unbekannt'})`, backend: '…', webgpu: '…', gpu: '…', gpuArt: '…', stufe: '…', effekte: '…', fps: 0, p95: 0, ladezeit: '…', engine: '…', cache: '…', zustand: 'neu', touch: isCoarsePointer() ? 'ja' : 'nein', audio: 'aus' }
 const CAM_NAMES = { chase: 'Verfolger', topdown: 'Top-Down', ego: 'Ego' }
 // Grafikstufe: #q=ultra (Tests) > Jonis Wahl (gespeichert) > automatisch nach Grafikkarte
 const hashTier = (location.hash.match(/q=(low|medium|high|ultra)/) || [])[1] || null
@@ -107,7 +110,7 @@ function renderCatalog() {
 let catKind = ''
 // Zahlen überall deutsch (Komma, Punkt als Tausender nur ab 5 Stellen)
 const nf = (v, d = 0) => (+v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d })
-const METRIC_LABEL = { backend: 'Grafik-Backend', gpu: 'GPU', gpuArt: 'GPU-Art', stufe: 'Grafikstufe', effekte: 'Effekte', fps: 'FPS', p95: 'Bildzeit p95', ladezeit: 'Ladezeit bis Bild', engine: 'Engine geladen', cache: 'Engine aus Cache', zustand: 'Zustand', touch: 'Touch', audio: 'Klang' }
+const METRIC_LABEL = { laeuft: 'Läuft in', backend: 'Grafik-Backend', webgpu: 'WebGPU', gpu: 'GPU', gpuArt: 'GPU-Art', stufe: 'Grafikstufe', effekte: 'Effekte', fps: 'FPS', p95: 'Bildzeit p95', ladezeit: 'Ladezeit bis Bild', engine: 'Engine geladen', cache: 'Engine aus Cache', zustand: 'Zustand', touch: 'Touch', audio: 'Klang' }
 const metricText = (k, v) => k === 'p95' ? (typeof v === 'number' ? nf(v, 1) + ' ms' : v) : k === 'fps' && typeof v === 'number' ? nf(v) : String(v)
 function renderMetrics() {
   // Inspektor-Zeilen wie in Werte/Ansicht: Name links, Wert rechts, Haarlinien
@@ -220,6 +223,14 @@ function setupUI(spec) {
   }
   $('forceWebgl').onclick = () => { location.hash = webglForced ? '' : '#webgl'; location.reload() }
   $('forceWebgl').textContent = webglForced ? 'WebGPU erlauben' : 'WebGL erzwingen'
+  // Nur in der Spielwerk-App: Grafik-Modus umschalten (App startet neu)
+  if (APP?.setGpuMode && (APP.gpuMode === 'full' || APP.gpuMode === 'safe')) {
+    const b = $('gpuMode'), safe = APP.gpuMode === 'safe'
+    b.hidden = false
+    b.textContent = safe ? 'Volle Grafik wieder probieren' : 'Sicherer Grafik-Modus'
+    b.title = safe ? 'Startet die App mit Vulkan/WebGPU neu' : 'Startet die App ohne Vulkan-Extras neu – hilft, wenn das Bild flackert, schwarz bleibt oder abstürzt'
+    b.onclick = async () => { b.disabled = true; $('copyMsg').textContent = 'Spielwerk-App startet neu …'; try { if (!(await APP.setGpuMode(safe ? 'full' : 'safe'))) throw 0 } catch { b.disabled = false; $('copyMsg').textContent = 'Umschalten ging nicht.' } }
+  }
   // Transport
   // Vollbild: Standard-API, sonst WebKit-Variante (älteres Safari); iPhone kann das nicht – dann Knopf ausblenden.
   const stage = $('stage'), fsEl = () => document.fullscreenElement || document.webkitFullscreenElement
@@ -286,7 +297,7 @@ async function boot() {
   const R = await initPhysics()
   const canvas = $('c')
   const { renderer, backend, adapter } = await createRenderer(canvas, webglForced ? 'webgl' : 'auto')
-  metrics.backend = backend === 'webgpu' ? 'WebGPU' : 'WebGL2'; metrics.gpu = adapter
+  metrics.backend = backend === 'webgpu' ? 'WebGPU' : 'WebGL2'; metrics.gpu = adapter; metrics.webgpu = backend === 'webgpu' ? 'an' : 'aus'
   // Grafikkarte einordnen, Stufe wählen, Hinweis zeigen, wenn die starke GPU nicht genutzt wird
   const gpu = { backend, name: adapter, kind: classifyGpu(adapter, backend) }
   metrics.gpuArt = KIND_NAMES[gpu.kind] || gpu.kind
@@ -297,6 +308,8 @@ async function boot() {
   { const c = viewUI?.ctl.get('quality'); if (c) { c.r.def = autoTierNow; c.set(tier) } }
   metrics.stufe = TIER_NAMES[tier] + (hashTier ? ' (fest)' : store.get('spielwerk-grafik', '') ? ' (deine Wahl)' : ' (automatisch)')
   gpu.banner = mountGpuBanner($('gpuBanner'), gpu)
+  { const p = perfSummary(gpu, APP); gpu.where = p.where; gpu.full = p.full; const el = $('perfState'); el.textContent = p.text; el.classList.toggle('ok', p.full) }
+  if (APP) APP.gpuStatus().then(st => { const f = st?.status; if (f) { metrics.laeuft += ` · Vulkan ${/^enabled/.test(f.vulkan) ? 'an' : 'aus'}`; renderMetrics() } }).catch(() => { })
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 600)
   const stats = createStats()

@@ -34,19 +34,35 @@ export function browserInfo(ua = navigator.userAgent) {
   return { os, br }
 }
 
+// Läuft der Hub in der Spielwerk-App (app/preload.cjs)? Dann { version, electron, chrome, gpuMode, … }, sonst null.
+export function appInfo() { try { return globalThis.spielwerkApp || null } catch { return null } }
+
 // Was ist los, und was hilft? Liefert null, wenn alles gut ist.
-export function gpuAdvice({ backend, kind, name = '' }, { os, br } = browserInfo(), local = isLocal()) {
+export function gpuAdvice({ backend, kind, name = '' }, { os, br } = browserInfo(), local = isLocal(), app = appInfo()) {
   const issues = []
-  if (kind === 'software') issues.push('Der Browser rechnet die Grafik ohne Grafikkarte (Software).')
-  else if (kind === 'integrated') issues.push('Der Browser nutzt die sparsame eingebaute Grafik statt der Leistungs-GPU.')
+  const who = app ? 'Die Spielwerk-App' : 'Der Browser'
+  if (kind === 'software') issues.push(`${who} rechnet die Grafik ohne Grafikkarte (Software).`)
+  else if (kind === 'integrated') issues.push(`${who} nutzt die sparsame eingebaute Grafik statt der Leistungs-GPU.`)
   if (backend !== 'webgpu') issues.push('WebGPU ist aus – es läuft der langsamere WebGL-Weg.')
   if (!issues.length) return null
   const steps = []
+  if (app) {
+    // In der App sind WebGPU/Vulkan/NVIDIA schon eingestellt – Chrome-Schalter helfen hier nicht.
+    if (app.gpuMode === 'safe') steps.push('Die App läuft im sicheren Grafik-Modus, weil die Grafik vorher abgestürzt ist. Grafiktreiber aktualisieren (Ubuntu: „Zusätzliche Treiber“), dann unter System → „Volle Grafik wieder probieren“.')
+    if (app.gpuMode === 'off') steps.push('Die GPU-Extras sind aus (SPIELWERK_GPU_FLAGS=off). Ohne diese Einstellung starten.')
+    if (kind !== 'discrete' && os === 'linux') {
+      steps.push('Laptop mit NVIDIA: im Terminal „sudo prime-select on-demand“ (oder „nvidia“), dann neu anmelden und Spielwerk neu starten.')
+      steps.push('Prüfen, ob der NVIDIA-Treiber läuft: im Terminal „nvidia-smi“ – zeigt es die Karte, nutzt die App sie beim nächsten Start.')
+    }
+    if (backend !== 'webgpu') steps.push('WebGPU braucht einen Vulkan-Treiber: „sudo apt install mesa-vulkan-drivers vulkan-tools“, NVIDIA-Treiber über „Zusätzliche Treiber“.')
+    if (steps.length < 2) steps.push('Danach Spielwerk über das Spielwerk-Symbol neu starten.')
+    return { title: kind === 'software' ? 'Grafikkarte ist aus' : backend !== 'webgpu' && kind !== 'integrated' ? 'WebGPU ist aus' : 'Da geht mehr Grafik', issues, steps }
+  }
   const chromish = br === 'chrome' || br === 'edge'
   const flags = br === 'edge' ? 'edge://flags' : 'chrome://flags'
   if (os === 'linux') {
     // Startskript/Symbol gibt es nur bei lokal laufendem Spielwerk, nicht in der Online-Vorschau
-    if (local) steps.push(`Am einfachsten: Spielwerk über das Spielwerk-Symbol starten – es öffnet ein eigenes Fenster mit WebGPU und ${isNvidia(name) ? 'der NVIDIA-Karte' : 'der Leistungs-GPU'}.`)
+    if (local) steps.push(`Am einfachsten: Spielwerk über das Spielwerk-Symbol starten – es öffnet die Spielwerk-App mit WebGPU und ${isNvidia(name) ? 'der NVIDIA-Karte' : 'der Leistungs-GPU'}.`)
     if (chromish) {
       steps.push(`${br === 'edge' ? 'edge://settings/system' : 'chrome://settings/system'} → „Grafikbeschleunigung verwenden“ einschalten, Browser neu starten.`)
       if (backend !== 'webgpu') steps.push(`${flags} → „Unsafe WebGPU Support“ und „Vulkan“ auf Enabled, neu starten.`)
@@ -68,6 +84,15 @@ export function gpuAdvice({ backend, kind, name = '' }, { os, br } = browserInfo
 function isLocal() { try { return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) } catch { return false } }
 
 // Hinweis-Leiste oben über dem Spiel. Weg, wenn alles gut ist oder Joni „Nicht mehr zeigen“ klickt.
+// Kurzer Satz für den System-Reiter: wo läuft Spielwerk, mit welcher Leistung?
+export function perfSummary({ backend, kind, name = '' }, app = appInfo()) {
+  const where = app ? 'Spielwerk-App' : 'Browser'
+  const full = kind === 'discrete' && backend === 'webgpu'
+  const text = full ? `Volle Leistung: ${where} mit WebGPU auf ${name || 'der Leistungs-GPU'}.`
+    : `${where} · ${backend === 'webgpu' ? 'WebGPU an' : 'WebGPU aus'} · ${KIND_NAMES[kind] || kind}${name ? ' · ' + name : ''}`
+  return { where, full, text }
+}
+
 export function mountGpuBanner(el, gpu) {
   const adv = gpuAdvice(gpu)
   if (!adv || store.get('spielwerk-gpu-hinweis', '') === 'aus') { el.hidden = true; return null }

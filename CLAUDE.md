@@ -6,6 +6,7 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 - `npm run build` → `dist/hub/` (Hub + aktives Spiel, Engine-Chunks gehasht)
 - `npm run check` → Selbsttest headless (WebGL2/SwiftShader): fahren, schießen, Stile, Handy-Touch, Fotos `dist/shot-*.png`
 - Lokal (Joni, Ubuntu): `start-spielwerk.sh` / Desktop-Symbol → `tools/hub-server.mjs` auf localhost:5178, Chat ruft `claude -p` auf. Anleitung `LOKAL-STARTEN.md`.
+- Spielwerk-App (`app/`, Electron als optionale Abhängigkeit): `start-spielwerk.sh` → `app/start.cjs` (Sandbox/X11/PRIME) → `app/main.cjs` (GPU-Schalter, Navigations-Sperre, nur localhost:PORT im Fenster, Regeln in `app/policy.cjs`). `start.cjs` wartet auf `.spielwerk/app-ready` (main schreibt es, wenn das Fenster da ist), sonst Exit 1 → Fallback Chrome-App-Fenster, dann xdg-open; `SPIELWERK_BROWSER=chrome|xdg`, `SPIELWERK_GPU_FLAGS=off`. „Installiert“ = `start.cjs --installed` (dist/version + path.txt); Download im Hintergrund nach dem Fensteröffnen, 1×/Tag, braucht Node ≥ 22.12. Kein Lebenszeichen (`spielwerkApp.ready()`) / einfarbiges Fenster / wiederholte Abstürze → sicherer Grafik-Modus; System-Reiter schaltet von Hand um. Test `tests/app.mjs` (+ echter Start im Xvfb).
 - Chat-Modi (`MODES` in `tools/hub-server.mjs`): Schnell = Sonnet/low · Normal = Opus/medium (Standard) · Gründlich = Opus/high · Meisterwerk = Opus/xhigh + Ultracode, nur 1 Auftrag. Opus mit `--fallback-model sonnet`. „Erweitert“ = Modell/Denken/Ultracode einzeln. Limit-Ampel aus `rate_limit_event`, Verbrauch pro Auftrag aus dem `result`-Ereignis. Kein Zeitlimit, nur Stopp.
 - Vorschau: `dist/hub/*` per `publish_files` auf das Artifact aus `artifact.json` (Slug + Version). Nach jedem Veröffentlichen `version` dort aktualisieren.
 
@@ -32,7 +33,7 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 - Stufen Niedrig · Mittel · Hoch · Ultra (`src/kit/tiers.js`), Nachbearbeitung in `src/kit/post.js` (TSL/RenderPipeline: GTAO, Glühen, Farblook, Vignette, Korn, FXAA/SMAA, Bewegungsunschärfe auf Ultra, Tiefenunschärfe im Fotomodus). Realistisch = AgX + Look „Kino“, Toon/Low-Poly leichter.
 - Sonne + Himmel für Realistisch: `world.light` / `world.sky` (Werte und Beispiele `docs/kit-api.md` §6). Spiele sollen in Realistisch + Ultra schön sein.
 - Stufe beim ersten Start automatisch nach GPU (`src/hub/gpu.js`: Software → Niedrig, eingebaut → Mittel, RTX/RX → Ultra), Jonis Wahl bleibt (`spielwerk-grafik`), auf Hoch/Ultra 5 s unter 40 fps → eine Stufe runter. Tests: `#q=ultra` erzwingt.
-- GPU-Hinweis oben im Spiel bei Software/eingebauter GPU/ohne WebGPU. `start-spielwerk.sh` öffnet Chrome als App-Fenster mit WebGPU/Vulkan, NVIDIA per PRIME-Offload (`SPIELWERK_DRYRUN=1` zeigt nur den Befehl).
+- GPU-Hinweis oben im Spiel bei Software/eingebauter GPU/ohne WebGPU. `start-spielwerk.sh` öffnet die Spielwerk-App (sonst Chrome als App-Fenster) mit WebGPU/Vulkan, NVIDIA per PRIME-Offload (`SPIELWERK_DRYRUN=1` zeigt nur den Befehl). System-Reiter zeigt „Läuft in“ + WebGPU; in der App nennt der Hinweis keine Chrome-Schalter.
 - Fotomodus: F / Ansicht → Darstellung → Fotomodus „Starten“ (Esc raus), `__hub.photo`.
 
 ## Regeln

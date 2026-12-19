@@ -23,9 +23,22 @@ Claude läuft dabei über **dein eigenes Claude-Konto** (Claude Code), kein API-
 
 Danach liegt **Spielwerk** im App-Menü und auf dem Schreibtisch. Beim ersten Mal ggf. Rechtsklick → „Start erlauben“.
 
+## Spielwerk startet jetzt als eigene App
+
+Doppelklick öffnet die **Spielwerk-App**: ein eigenes Fenster (ohne Browser-Leisten) mit voller Grafik-Leistung – WebGPU, Vulkan und auf NVIDIA-Laptops die NVIDIA-Karte. Unter **System** steht „Volle Leistung: Spielwerk-App mit WebGPU auf …“, dann passt alles; der Grafik-Hinweis oben verschwindet.
+
+- Beim ersten Start öffnet Spielwerk noch Chrome und lädt die App im Hintergrund nach (~110 MB, Meldung „Spielwerk-App ist bereit“). Ab dem nächsten Start kommt die App. Klappt das Laden nicht, bleibt es bei Chrome (neuer Versuch am nächsten Tag).
+- Zum Laden der App braucht es **Node.js 22.12 oder neuer** (`node -v`). Älter? `sudo snap refresh node --channel=22` (bzw. `sudo snap install node --classic --channel=22`).
+- Startet die App nicht oder bleibt ihr Fenster leer, öffnet Spielwerk nach höchstens 25 s Chrome (Details in `.spielwerk/app.log`).
+- **F11** Vollbild · **F5** neu laden · **Strg +/−/0** Zoom. Links zu fremden Seiten (z. B. Sketchfab) öffnen im normalen Browser.
+- Fenster zu → App aus; Claude arbeitet trotzdem fertig.
+- Deine Regler-Werte aus dem alten Chrome-Fenster übernimmt die App nicht (eigenes Profil) – bei Bedarf neu einstellen.
+- Stürzt die Grafik ab oder bleibt das Fenster schwarz, startet die App von selbst im **sicheren Grafik-Modus** neu (ohne Vulkan, 3 Tage lang). Von Hand: **System → „Sicherer Grafik-Modus“** bzw. **„Volle Grafik wieder probieren“**.
+- Lieber Chrome? `SPIELWERK_BROWSER=chrome ./start-spielwerk.sh` (oder `=xdg` für den Standard-Browser). GPU-Extras aus: `SPIELWERK_GPU_FLAGS=off`.
+
 ## Benutzen
 
-- **Doppelklick** → Browser öffnet `http://localhost:5178`.
+- **Doppelklick** → Spielwerk-App mit `http://localhost:5178`.
 - Rechts der **Chat**: schreib, was sich ändern soll. Claude ändert die Dateien, die Vorschau lädt danach von selbst neu (du landest, wo du warst).
 - **Speichern** → speichert und lädt auf GitHub hoch (nie direkt auf `main`; dort entsteht ein `wip/…`-Zweig).
 - **Neu** → neues Gespräch, das Spiel bleibt.
@@ -37,7 +50,8 @@ Einfach das **Spielwerk-Symbol doppelklicken**. Es holt den neuesten Stand von G
 
 ## Wenn was hakt
 
-- Protokoll: `.spielwerk/server.log` im Repo-Ordner.
+- Protokoll: `.spielwerk/server.log` (Dienst) und `.spielwerk/app.log` (App) im Repo-Ordner.
+- Welcher Befehl würde starten? `SPIELWERK_DRYRUN=1 ./start-spielwerk.sh`.
 - „Claude ist nicht angemeldet“ → im Terminal `claude` starten und anmelden.
 - Port belegt → `SPIELWERK_PORT=5180 ./start-spielwerk.sh`.
 

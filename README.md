@@ -261,7 +261,7 @@ git switch claude/spielwerk-design
 bash tools/install-ubuntu.sh   # installs Claude Code if needed, signs you in, adds the desktop icon
 ```
 
-After that, **double-click "Spielwerk"** in the app menu or on the desktop. The browser opens `http://localhost:5178`. The full guide (in German) is in [LOKAL-STARTEN.md](LOKAL-STARTEN.md).
+After that, **double-click "Spielwerk"** in the app menu or on the desktop. It opens the **Spielwerk desktop app** (Electron, `app/`) showing `http://localhost:5178` with WebGPU, Vulkan and the NVIDIA GPU (PRIME offload), falling back to a Chrome app window or your default browser. The full guide (in German) is in [LOKAL-STARTEN.md](LOKAL-STARTEN.md).
 
 ### Manual (any OS with Node)
 

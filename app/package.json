@@ -1,0 +1,9 @@
+{
+  "name": "spielwerk",
+  "productName": "Spielwerk",
+  "desktopName": "spielwerk.desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "main.cjs"
+}
