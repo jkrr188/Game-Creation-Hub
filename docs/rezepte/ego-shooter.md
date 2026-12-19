@@ -1,6 +1,6 @@
 # Rezept: Ego-Shooter (Stadt, Häuser, Arena)
 
-Laufzeit `runtime: 'foot'` (`runFoot`). Vollständiges Beispiel: `games/haeuserkampf/game.js` (Häuser säubern, Nachschub, Sammelpunkt, Bestzeit).
+Laufzeit `runtime: 'foot'` (`runFoot`). Vollständiges Beispiel: `games/haeuserkampf/game.js` (Straßenschlacht zwischen Autos: drei Abschnitte, Gegenangriffe aus Seitenstraßen, explodierende Autos, Waffenschrank, Bestzeit).
 `footSetup()` bringt Waffen, Aufsätze, Spieler, Gegner, Tasten und die Regler für die linke Spalte mit – nur noch Welt + Ziel dazuschreiben.
 
 ```js
@@ -37,6 +37,8 @@ Start ist automatisch vor der Haustür (`spawns[0]` = draußen), ringsum 25 m Pl
 - **Ort**: `world.viertel` = ganzes Stadtviertel (Straßen, Autos, Laternen, Blockrand) mit einem Anteil begehbarer Häuser; `world.haeuser: [{ seed, x, z, yaw, etagen }]` = einzelne, voll eingerichtete Häuser (detaillierte Innenräume, Treppen, Türen). Beides geht zusammen. Ohne Stadt: Arena mit `world.size`, `cover`, `blocks` (kit-api §3).
 - **Stimmung**: `world.zeit: 'tag' | 'abend' | 'nacht'` (Himmel, Sonne, Fenster/Laternen). Einzelwerte mit `world.light`/`world.sky` ändern.
 - **Gegner**: `enemies.place` für feste Posten (`hold: true` = bleibt bis Alarm, `patrol` = Streife), sonst Wellen. Im Haus (Viertel): `g.city.spawns.filter(s => s.art === 'haus' && s.room !== 'draußen')` → `g.spawnEnemy({ pos: s.pos, hold: true })` (3D-Position, richtige Etage). Nur `world.haeuser`: `g.houses[i].spawns.slice(1)` (Index 0 = vor der Tür). Bau-Kit-`yaw` ist Radiant, `spawnEnemy`/`teleport` wollen Grad (`* 57.3`).
+- **Straßenschlacht**: `viertel: { autos: 0.8, sperren: 1 }` = viel Deckung, quer stehende Autos auf der Fahrbahn. Nachschub aus der Seitenstraße: `g.spawnEnemy({ area: [[x, z], …], typ: 'sturm', alert: true, hunt: true })` (läuft über die Straßen zum Spieler). Autos in `g.cars` (`hp` senken = qualmt schon). `world.nass: 0.75` = nasse Straße.
+- **Waffenwahl**: `loadout: { ...base.loadout, schrank: true, max: 3, mp: { rotpunkt: true } }` → Taste E öffnet den Waffenschrank mit allen Waffen und Aufsätzen.
 - **Ziele**: `g.marker(id, pos, { text })` zeigt eine Raute mit Entfernung, `g.end({ title, text })` = Sieg, `g.record('zeit', s, { lower: true })` = Bestzeit.
 - **Regler**: `base.tune` hat 12: Waffe (5) · Aufsätze (bis 3, `on` zuerst) · Spieler (3) · Gegner (Treffsicherheit). Eigene Gruppe „Welt“ mit `world.zeit` (`type: 'choice'`), `world.viertel.seed`, `world.viertel.begehbar` (alle `restart: true`).
 - **Leistung**: Niedrig ohne Schatten/Kulisse-Viertel (nur ferner Häuserring), Innenräume nur nah (40 m, im Haus andere nur 12 m), Stadt je Material zusammengefasst – große Viertel (5×5) nur mit `begehbar` ≤ 0,2.

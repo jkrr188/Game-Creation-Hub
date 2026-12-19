@@ -2,6 +2,7 @@
 // Meshes bekommen userData.role + matOpts → folgen Stilwechseln (Toon/Low-Poly/Realistisch) wie alle Kit-Teile.
 // Feinheiten, die makeMaterial nicht kennt (Rauheit, Glanzlack, Glas-Deckkraft, Nachtlicht), setzt finish() vor dem ersten Malen.
 import * as THREE from 'three/webgpu'
+import { float, materialColor, materialRoughness, mix, mx_noise_float, normalWorld, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
 import { libSet, libEntry } from '../materials.js'
 import { makeMaterial, currentStyle } from '../styles.js'
 
@@ -168,7 +169,18 @@ export function matOptsFor(key, tier = 'medium') {
 }
 
 // Nacht-Wert 0..1 (Fenster/Laternen leuchten), gilt für alle Bau-Materialien mit nacht
-export const licht = { nacht: 0 }
+// nass = Straßennässe 0..1 (Uniform, live): dunkler, glatter Asphalt mit spiegelnden Pfützen – nur Stil Realistisch, ab Mittel
+export const licht = { nacht: 0, nass: uniform(0) }
+const NASS = new Set(['asphalt', 'asphalt_neu', 'gehweg', 'pflaster', 'markierung', 'markierung_gelb'])
+function nassMachen(m, key) {
+  if (m.colorNode || m.roughnessNode || !('roughness' in m)) return
+  const n = licht.nass, gehweg = key === 'gehweg'
+  // große Pfützen, am Rand von feinerem Rauschen zerfranst; auf dem Gehweg kleiner
+  const p = positionWorld, r = mx_noise_float(vec3(p.x.mul(0.17), 0.5, p.z.mul(0.17))).add(mx_noise_float(vec3(p.x.mul(1.1), 2.5, p.z.mul(1.1))).mul(0.14))
+  const pud = smoothstep(gehweg ? 0.26 : 0.1, gehweg ? 0.36 : 0.24, r).mul(smoothstep(0.6, 0.9, normalWorld.y)).mul(n)
+  m.colorNode = vec4(materialColor.rgb.mul(mix(float(1), mix(float(0.66), float(0.4), pud), n)), 1)
+  m.roughnessNode = mix(materialRoughness, mix(materialRoughness.mul(0.6), float(0.05), pud), n)
+}
 
 // Vor dem ersten Malen (und nach jedem Stilwechsel, der das Material neu baut): Feinheiten setzen
 function finish(m, def) {
@@ -195,7 +207,7 @@ const shared = new Map()
 export function bauMaterial(key, tier = 'medium', style = currentStyle()) {
   const k = `${key}|${tier}|${style}`
   let m = shared.get(k)
-  if (!m) { const def = BAU_MATS[key]; m = makeMaterial(style, def.role || 'wall', matOptsFor(key, tier)); finish(m, def); shared.set(k, m) }
+  if (!m) { const def = BAU_MATS[key]; m = makeMaterial(style, def.role || 'wall', matOptsFor(key, tier)); finish(m, def); if (style === 'realistic' && tier !== 'low' && NASS.has(key)) nassMachen(m, key); shared.set(k, m) }
   return m
 }
 /** Mesh für Schlüssel + Geometrie (InstancedMesh, wenn count gesetzt). Folgt dem Stil über userData.role/matOpts. */

@@ -14,7 +14,7 @@ export const kits = {
     match: /shooter|\bfps\b|zombie|schieß|schiess|gewehr|bunker|gunfight/,
     rules: [
       [/nacht|night|dunkel/, 'world.zeit', 'nacht', 'Nacht'],
-      [/schwer|hardcore|hart\b/, 'mission.gegner', 7, '7 Gegner pro Haus'],
+      [/schwer|hardcore|hart\b/, 'mission.gegner', 7, '7 Gegner pro Abschnitt'],
       [/einfach|easy|anfänger/, 'player.hp', 200, '200 Lebenspunkte'],
     ],
   },
@@ -67,7 +67,7 @@ export function plan(idea, choice = '') {
     number(/(?<![\d.,-])(\d+)\s*(?:zombies|infizierte)\b/, 'rules.count', 2, 10, 1, 'Infizierte zu Beginn')
   } else if (id === 'haeuserkampf') {
     number(/(?<![\d.,-])(\d+)\s*(?:hp|lebenspunkte)\b/, 'player.hp', 30, 400, 10, 'HP')
-    number(/(?<![\d.,-])(\d+)\s*gegner (?:je|pro) haus/, 'mission.gegner', 1, 8, 1, 'Gegner pro Haus')
+    number(/(?<![\d.,-])(\d+)\s*gegner (?:je|pro) (?:haus|abschnitt)/, 'mission.gegner', 1, 8, 1, 'Gegner pro Abschnitt')
   } else if (id === 'dreckflug-mx') {
     number(/(?<![\d.,-])(\d+)\s*(?:runden?|laps?)\b/, 'race.laps', 1, 5, 1, 'Runden')
     number(/(?<![\d.,-])(\d+)\s*(?:gegnern?|opponents?)\b/, 'race.opponents', 0, 5, 1, 'Gegner')

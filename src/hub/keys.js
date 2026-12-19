@@ -22,8 +22,8 @@ export const CONTROLS = {
   ],
   foot: [
     ['Bewegen', [...MOVE('Vorwärts', 'Rückwärts'), { code: 'Space', label: 'Springen' }, { code: 'ShiftLeft', label: 'Sprinten' }, { code: 'KeyC', label: 'Ducken', fixed2: 'Strg' }]],
-    ['Waffe', [{ fixed: 'Maus links', label: 'Schießen' }, { fixed: 'Maus rechts', label: 'Zielen' }, { code: 'KeyR', label: 'Nachladen' }, { code: 'KeyG', label: 'Granate' }, { code: 'KeyB', label: 'Feuermodus' }, { fixed: '1–6 / Rad', label: 'Waffe wählen' }]],
-    ['Spiel', [{ code: 'KeyP', label: 'Pause' }]],
+    ['Waffe', [{ fixed: 'Maus links', label: 'Schießen' }, { fixed: 'Maus rechts', label: 'Zielen' }, { code: 'KeyR', label: 'Nachladen' }, { code: 'KeyG', label: 'Granate' }, { code: 'KeyB', label: 'Feuermodus' }, { fixed: '1–9 / Rad', label: 'Waffe wählen' }, { code: 'KeyE', label: 'Waffenschrank' }]],
+    ['Spiel', [{ code: 'KeyT', label: 'Stil wechseln' }, { code: 'KeyP', label: 'Pause' }]],
   ],
   huepf: [
     ['Bewegen', [...MOVE('Vorwärts', 'Rückwärts'), { code: 'Space', label: 'Springen' }, { code: 'ShiftLeft', label: 'Dash' }, { code: 'KeyC', label: 'Stampfer' }]],

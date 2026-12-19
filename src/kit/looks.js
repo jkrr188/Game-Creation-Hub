@@ -13,7 +13,7 @@ export const GRADES = {
   bleich: { name: 'Bleach-Bypass', sat: 0.55, con: 1.3, tint: [1, 1, 1.01], lo: [0, 0, 0.01], hi: Z, vig: 0.35, grain: 0.035, exp: 1 },
   noir: { name: 'Noir', sat: 0, con: 1.4, tint: ONE, lo: [-0.03, -0.03, -0.03], hi: [0.03, 0.03, 0.03], lift: -0.05, vig: 0.7, grain: 0.05, exp: 1 }, // lift < 0 drückt die Schwärzen
   neon: { name: 'Neon', sat: 1.25, con: 1.12, tint: [1, 0.95, 1.08], lo: [0.02, -0.01, 0.05], hi: [0.02, 0, 0.03], vig: 0.4, grain: 0.02, exp: 1 },
-  comic: { name: 'Comic', sat: 1.3, con: 1.12, tint: ONE, lo: Z, hi: Z, vig: 0, grain: 0, exp: 1.04 },
+  comic: { name: 'Comic', sat: 1.22, con: 1.08, tint: ONE, lo: [0.0, -0.005, 0.05], hi: [0.025, 0.012, -0.02], vig: 0.1, grain: 0, exp: 1.04 }, // Schatten violett-blau, Licht warm
   aquarell: { name: 'Aquarell', sat: 1.1, con: 0.92, tint: [1.02, 1.0, 0.96], lo: [0.02, 0.02, 0.03], hi: Z, lift: 0.07, vig: 0.2, grain: 0, exp: 1.06 },
   spielzeug: { name: 'Spielzeug', sat: 1.22, con: 1.1, tint: [1.02, 1.0, 0.98], lo: [0, 0.01, 0.03], hi: [0.02, 0.012, 0], vig: 0.14, grain: 0, exp: 1.06 },
   oelbild: { name: 'Ölbild', sat: 1.32, con: 1.12, tint: [1.04, 1.0, 0.92], lo: [-0.01, 0.0, 0.03], hi: [0.04, 0.02, -0.02], vig: 0.28, grain: 0, exp: 1.04 },

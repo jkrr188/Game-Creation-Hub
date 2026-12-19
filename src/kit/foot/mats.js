@@ -2,6 +2,7 @@
 // Meshes tragen userData.footMat = Schlüssel (keine Stil-Rolle → applyStyle fasst sie nicht an); restyle() tauscht alle.
 // Bibliotheks-Materialien erwarten UVs in Metern (boxGeo/uvMeters), dann teilen sich alle Wände eines Typs ein Material.
 import * as THREE from 'three/webgpu'
+import { attribute, dot, float, normalView, positionViewDirection, pow, saturate, vec3 } from 'three/tsl'
 import { makeMaterial, styleBase, styleIn } from '../styles.js'
 import { libSet } from '../materials.js'
 
@@ -17,6 +18,7 @@ const DEFS = {
   sleeve: { color: 0x4f5640, rough: 0.9, metal: 0, role: 'tree' },
   lens: { color: 0x0c1a22, rough: 0.05, metal: 0.6, role: 'glass', emissive: 0x0a2230, ei: 0.4 },
   laser: { color: 0xff2a1a, emissive: 0xff2a1a, ei: 6, role: 'glass', basic: true },
+  sight: { color: 0x8dff5a, basic: true, mul: 1.15 }, // Leuchtpunkte auf Kimme und Korn (auch nachts lesbar)
   flash: { color: 0xffc66b, basic: true, additive: true, mul: 6 },
   tracer: { color: 0xffd49a, basic: true, additive: true, mul: 5 },
   soldier: { color: 0xffffff, rough: 0.85, metal: 0, role: 'enemy', vc: true },
@@ -68,6 +70,12 @@ function build(style, key) {
   if (!opts.texSet && 'roughness' in m) { if (d.rough != null) m.roughness = d.rough; if (d.metal != null) m.metalness = d.metal }
   else if (opts.texSet && 'roughness' in m && d.rough != null && styleBase(style) !== 'realistic') m.roughness = d.rough
   if (d.vc && styleBase(style) !== 'realistic') m.color.set(0xffffff) // Farben kommen aus den Vertex-Farben
+  // Gegner lesbar machen: Neon leuchtet in den Uniformfarben mit Magenta-Rand, Comic bekommt einen warmen Lichtrand
+  if (key === 'soldier' || key === 'soldierHit') {
+    const rand = pow(float(1).sub(saturate(dot(normalView, positionViewDirection))), 2.5), hit = key === 'soldierHit' ? 1 : 0
+    if (style === 'neon') { m.emissive?.set(0x000000); m.emissiveNode = attribute('color', 'vec3').mul(0.55 + hit).add(vec3(1, 0.12, 0.75).mul(rand).mul(1.6)) }
+    else if (style === 'comic') m.emissiveNode = vec3(1, 0.9, 0.7).mul(rand).mul(0.45).add(vec3(1, 0.85, 0.75).mul(hit * 0.5))
+  }
   return m
 }
 // three: Texture.clone() setzt needsUpdate – eine Kachel-Kopie eines noch ladenden Bibliotheksbilds hätte dann

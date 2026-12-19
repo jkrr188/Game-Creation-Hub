@@ -38,14 +38,14 @@ export { GRADES }
 export const STYLE_LOOK = {
   realistic: { grade: 'kino', bloom: [0.22, 0.55, 2.5] }, // HDR: Sonne 3–4 → nur echte Spitzen glühen
   toon: { grade: 'lebendig', line: { w: 1.3, k: 0.9, col: [0.06, 0.04, 0.09] }, bloom: [0.14, 0.4, 0.9], grain: 0, noCa: true },
-  comic: { grade: 'comic', line: { w: 2.2, k: 1, col: [0, 0, 0] }, halftone: true, poster: 5, bloom: [0.08, 0.3, 0.95], needs: true, grain: 0, noCa: true },
+  comic: { grade: 'comic', line: { w: 1.7, k: 1, col: [0.035, 0.025, 0.08], fade: [40, 115] }, halftone: true, poster: 7, bloom: [0.08, 0.3, 0.95], needs: true, grain: 0, noCa: true },
   lowpoly: { grade: 'pastell', bloom: [0.12, 0.5, 0.92], grain: 0, ao: 0.4, noCa: true },
   miniatur: { grade: 'spielzeug', tilt: true, bloom: [0.16, 0.5, 1.1], needs: true, grain: 0, ao: 0.7, noCa: true },
   retro: { grade: 'retro', retro: true, bloom: [0.08, 0.2, 0.95], needs: true, grain: 0, noCa: true },
   gemalt: { grade: 'oelbild', paint: true, bloom: [0.16, 0.6, 2.4], needs: true, grain: 0 },
   aquarell: { grade: 'aquarell', line: { w: 1.6, k: 0.65, soft: true }, paper: true, poster: 9, bloom: [0.06, 0.4, 0.95], needs: true, grain: 0, noCa: true },
   noir: { grade: 'noir', bloom: [0.2, 0.5, 2.4], grain: 2, noCa: true, noEye: true, rain: 0.6 },
-  neon: { grade: 'neon', line: { w: 1.4, k: 1, glow: true }, bloom: [0.4, 0.5, 1.0], needs: true },
+  neon: { grade: 'neon', line: { w: 1.4, k: 0.8, glow: true }, bloom: [0.4, 0.5, 1.0], needs: true },
   regen: { grade: 'regen', line: { w: 1.0, k: 0.22, glow: true, cap: true }, rain: true, bloom: [0.45, 0.55, 0.85], needs: true },
   goldstunde: { grade: 'gold', bloom: [0.32, 0.6, 1.7] },
   endzeit: { grade: 'staub', bloom: [0.24, 0.6, 1.6], grain: 1.4 },
@@ -105,7 +105,8 @@ export function createPost(renderer, scene, camera) {
   // Helligkeit stufen (Farbton bleibt): Comic/Aquarell. Unterste Stufe nicht 0: Schatten bleiben farbig, nur Linien sind schwarz
   const poster = (col, n) => { const l = luminance(col).max(0.002); const q = floor(l.mul(n).add(0.5)).max(1).div(n); return col.mul(mix(float(1), q.div(l), 0.85)) }
   // Kanten aus Tiefe + Normalen (Tusche-Linien): 0…1, verblasst in der Ferne
-  const edges = (depthT, normalT, fade = [70, 160]) => Fn(() => {
+  // dimNear: ganz nah (Waffe vor der Kamera) nur ein Viertel so stark – Kimme und Korn gehen sonst im Leuchten unter
+  const edges = (depthT, normalT, fade = [70, 160], dimNear = false) => Fn(() => {
     const near = reference('near', 'float', camera), far = reference('far', 'float', camera)
     const o = vec2(u.lineW, u.lineW).div(u.ires), p = uv()
     const zAt = q => perspectiveDepthToViewZ(depthT.sample(q).r, near, far).negate()
@@ -118,7 +119,8 @@ export function createPost(renderer, scene, camera) {
       const nd = q => { const n = normalT.sample(q).rgb; return float(1).sub(dot(nc, n)).mul(smoothstep(0.3, 0.6, length(n))) }
       e = max(e, smoothstep(0.3, 0.7, max(max(nd(q1), nd(q2)), max(nd(q3), nd(q4)))).mul(ok))
     }
-    return e.mul(float(1).sub(smoothstep(fade[0], fade[1], zc)))
+    const out = e.mul(float(1).sub(smoothstep(fade[0], fade[1], zc)))
+    return dimNear ? out.mul(mix(float(0.22), float(1), smoothstep(0.7, 1.5, zc))) : out
   })()
   // Rauschen in „virtuellen Pixeln“ (1080 Zeilen), damit Papier/Wackeln bei jeder Auflösung gleich aussehen
   const vpx = () => uv().mul(vec2(u.res.x.div(u.res.y), 1)).mul(1080)
@@ -147,7 +149,8 @@ export function createPost(renderer, scene, camera) {
   function build(style, tier, internal) {
     const fx = [], L = lookOf(style), base = styleBase(style), R = TIER_RANK[tier] ?? 2, ph = photo.on
     // Niedrig/Mittel: schwere Effekte nur, wenn Joni sie selbst anschaltet – ein Profil (Spiel-Art) allein erzwingt sie dort nicht
-    const P = R >= 2 || !PREFS.ownKeys ? PREFS : { ...PREFS }
+    // Retro ebenso auf jeder Stufe: AO-Rauschen, Bewegungs- und Tiefenunschärfe flimmern in groben Pixeln
+    const P = (R >= 2 && !L.retro) || !PREFS.ownKeys ? PREFS : { ...PREFS }
     if (P !== PREFS) {
       const mine = k => PREFS.ownKeys.includes(k)
       for (const k of HEAVY) if (P[k] === 'on' && !mine(k)) P[k] = 'auto'
@@ -159,25 +162,25 @@ export function createPost(renderer, scene, camera) {
     const styleFx = pick(P.styleFx, R >= 1 || !!L.needs)
     const line = styleFx && L.line
     const useGI = pick(P.ssgi, R >= 4 && base === 'realistic' && gpu) && P.giAmt > 0
-    const useAO = !useGI && pick(P.ao, R >= 2 || ph) && P.aoAmt > 0
+    const useAO = !useGI && pick(P.ao, (R >= 2 || ph) && !L.retro) && P.aoAmt > 0
     const useSSR = pick(P.ssr, R >= 3 && base === 'realistic' && gpu) && P.ssrAmt > 0
     const sun = findSun(), csm = !!sun?.shadow?.shadowNode?.isCSM
     const wantRays = pick(P.rays, R >= 3 && base === 'realistic' && gpu) && P.raysAmt > 0
     const useRays = wantRays && sun?.castShadow && renderer.shadowMap.enabled && renderer.shadowMap.type !== THREE.VSMShadowMap && !csm && !!sun.shadow.map // Strahlen lesen die Tiefen-Schattenkarte (nicht bei VSM/CSM)
-    const useMotion = !ph && pick(P.motion, R === 3) && P.motionAmt > 0 // Kino: aus (Standbilder), außer Profil/Joni schalten an
+    const useMotion = !ph && pick(P.motion, R === 3 && !L.retro) && P.motionAmt > 0 // Kino: aus (Standbilder), außer Profil/Joni schalten an
     const useBloom = pick(P.bloom, R >= 1) && P.bloomAmt > 0
     let aa = P.aa === 'auto' ? (R >= 4 ? 'taa' : R >= 3 || ph ? 'smaa' : 'fxaa') : P.aa
     const retro = styleFx && L.retro
     if (retro) aa = 'off' // Pixel-Look: harte Kanten gewollt
     // Hochskalierer: „Auto“ = TAAU mit TAA, sonst FSR 1. Eine feste Wahl gilt: FSR/Einfach + TAA → SMAA (TAA bräuchte volle Auflösung)
     let up = internal < 1 ? (P.upscaler === 'auto' ? (aa === 'taa' ? 'taau' : 'fsr') : P.upscaler) : 'none'
-    if (up === 'taau' && retro) up = 'fsr'
+    if (up !== 'none' && retro) up = 'bilinear' // FSR/TAAU würden die harten Pixel verschmieren und umranden
     if (up === 'taau') aa = 'taa'
     else if (aa === 'taa' && internal < 1) aa = 'smaa'
     if (ph && aa === 'taa') { aa = 'smaa'; if (up === 'taau') up = 'fsr' } // Fotomodus: Standbild, kein Zittern
     // FSR 1 will ein schon geglättetes Bild in Render-Auflösung: SMAA rechnet immer in voller Größe → dort FXAA in kleiner Auflösung
     if (up === 'fsr' && aa === 'smaa') aa = 'fxaa'
-    const dofMode = ph ? 'photo' : P.dof === 'auto' ? (R >= 4 ? 'dezent' : 'off') : P.dof
+    const dofMode = ph ? 'photo' : P.dof === 'auto' ? (R >= 4 && !L.retro ? 'dezent' : 'off') : P.dof
     const useFlare = useBloom && pick(P.flare, R >= 4 && base === 'realistic')
     eye.on = !ph && pick(P.eye, R >= 4 && base === 'realistic' && !L.noEye)
     freeOwned()
@@ -237,7 +240,7 @@ export function createPost(renderer, scene, camera) {
     } else if (wantRays) live.raysPending = true
     if (line) {
       // Neon: Leuchtkanten verblassen schon ab ~25 m, sonst verschmelzen ferne Fassaden zu weißem Glühen
-      const e0 = edges(depth, normalT, L.line.glow ? (L.line.cap ? [12, 45] : [22, 75]) : undefined), e = (L.line.cap ? clamp(e0, 0, 1) : e0).mul(u.lineK) // cap: Regen nur dezente Neon-Säume
+      const e0 = edges(depth, normalT, L.line.glow ? (L.line.cap ? [12, 45] : [22, 75]) : L.line.fade, !!L.line.glow), e = (L.line.cap ? clamp(e0, 0, 1) : e0).mul(u.lineK) // cap: Regen nur dezente Neon-Säume
       if (L.line.glow) {
         const neon = mix(vec3(0.05, 0.85, 1.0), vec3(1.0, 0.15, 0.8), smoothstep(0.25, 0.75, uv().y))
         hdr = vec4(hdr.rgb.add(neon.mul(e).mul(2.2)), 1)
@@ -286,10 +289,10 @@ export function createPost(renderer, scene, camera) {
     if (styleFx && L.halftone) {
       const c = out.rgb, l = luminance(c)
       const f = fract(rotate(screenCoordinate.xy, 0.785).div(u.dot)).sub(0.5)
-      const rad = sqrt(clamp(float(0.62).sub(l), 0, 1)).mul(0.6)
+      const rad = sqrt(clamp(float(0.5).sub(l), 0, 1)).mul(0.62) // nur im Schatten, Licht-Flächen bleiben sauber
       const band = smoothstep(0.06, 0.16, l) // tiefe Schatten sind schon Tusche – dort keine Punkte obendrauf
       const dotM = float(1).sub(smoothstep(rad.sub(0.06), rad.add(0.06), length(f))).mul(band)
-      out = vec4(c.mul(float(1).sub(dotM.mul(0.55))), 1); fx.push('Raster')
+      out = vec4(c.mul(mix(vec3(1), vec3(0.6, 0.54, 0.78), dotM)), 1); fx.push('Raster') // Punkte in Blau-Violett statt Grau: Schatten bleiben farbig
     }
     if (styleFx && L.paper) {
       const t = tex(out), q = vpx()
@@ -317,12 +320,15 @@ export function createPost(renderer, scene, camera) {
       out = vec4(out.rgb.mul(float(0.9).add(stroke.mul(0.1)).add(weave.mul(0.035)).add(grainP.mul(0.025))), 1); fx.push('Ölbild')
     }
     if (styleFx && L.retro) {
-      // PS1/N64: grobe Pixel (≈ 240 Zeilen, nächster Nachbar), 4×4-Bayer-Dithering, wenige Farbstufen je Kanal
+      // PS1/N64: grobe Pixel (≈ 240 Zeilen), 4×4-Bayer-Dithering, 16 Farbstufen je Kanal
+      // Jeder grobe Pixel = Mittel aus 4 weichen Proben seiner Fläche: dünne Kanten und ferne Details blitzen beim Bewegen nicht auf
       const t = tex(out)
-      const cell = floor(uv().mul(u.res).div(u.pix)), uvq = cell.add(0.5).mul(u.pix).div(u.res)
+      const cell = floor(uv().mul(u.res).div(u.pix))
+      const tap = (x, y) => t.sample(cell.add(vec2(x, y)).mul(u.pix).div(u.res)).rgb
+      const avg = tap(0.25, 0.25).add(tap(0.75, 0.25)).add(tap(0.25, 0.75)).add(tap(0.75, 0.75)).mul(0.25)
       const b2 = (i, j) => mod(i.mul(2).add(j.mul(3)), 4)
       const bay = b2(mod(cell.x, 2), mod(cell.y, 2)).mul(4).add(b2(mod(floor(cell.x.div(2)), 2), mod(floor(cell.y.div(2)), 2))).add(0.5).div(16).sub(0.5)
-      out = vec4(floor(t.sample(uvq).rgb.mul(7).add(bay).add(0.5)).div(7), 1); fx.push('Retro-Pixel')
+      out = vec4(clamp(floor(avg.mul(15).add(bay).add(0.5)).div(15), 0, 1), 1); fx.push('Retro-Pixel')
     }
     if (styleFx && L.rain) {
       // Regen: zwei Schichten schräger Streifen (Welt läuft nicht mit, wie Regen vor der Linse), dazu leichter Nebelschleier unten
@@ -348,7 +354,7 @@ export function createPost(renderer, scene, camera) {
     if (aa === 'ssaa') fx.push('SSAA')
     if (up === 'fsr') { out = own(fsr1(tex(out), u.rcas)); fx.push('FSR 1') }
     else if (up === 'bilinear') fx.push('Hochskaliert')
-    else if (P.sharp > 0 || aa === 'taa') { out = own(sharpen(out, u.rcas)); fx.push('Schärfe') }
+    else if (!retro && (P.sharp > 0 || aa === 'taa')) { out = own(sharpen(out, u.rcas)); fx.push('Schärfe') }
     // Farbsäume (Linsen-Effekt) nach dem Hochskalieren; Stile mit klaren Flächen (Toon, Noir, Low-Poly …) ohne – außer Joni stellt sie selbst ein
     if (caOn(style)) { out = own(chromaticAberration(out, u.ca, vec2(0.5, 0.5), 1.1)); fx.push('Farbsäume') }
     out = finish(out)

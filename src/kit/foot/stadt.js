@@ -3,10 +3,10 @@
 // Glas in eigener Gruppe (blockiert Laufen, nicht Kugeln/Sicht), Boden-Art je Tag, Deckungspunkte an Autos/Tonnen/Möbeln.
 import { viertel, haus, bauRapier, licht, Batch, batchGroup, seeded } from '../bau/index.js'
 
-const SURF = { moebel: 'holz', tuer: 'holz', baum: 'holz', auto: 'metall', mast: 'metall', tonne: 'metall', zaun: 'metall', gelaender: 'metall', treppe: 'stein' }
+const SURF = { moebel: 'holz', tuer: 'holz', baum: 'holz', auto: 'metall', kabine: 'metall', mast: 'metall', tonne: 'metall', zaun: 'metall', gelaender: 'metall', treppe: 'stein' }
 const COVER = new Set(['auto', 'tonne', 'moebel', 'zaun'])
 
-/** ctx: { W, tier, R, world, root, group(tag) → Kollisionsgruppen, surfOf (Map), cover(x, z, w, d, yaw, h, yUnten) } */
+/** ctx: { W, tier, R, world, root, group(tag) → Kollisionsgruppen, surfOf (Map), cover(x, z, w, d, yaw, h, yUnten, punkte? [[lx, lz, nx, nz]]) } */
 export function buildBau({ W, tier, R, world, root, group, surfOf, cover }) {
   const parts = []
   if (W.viertel) parts.push(viertel({ tier, ...W.viertel }))
@@ -22,7 +22,11 @@ export function buildBau({ W, tier, R, world, root, group, surfOf, cover }) {
       // Hausböden (über Straßenniveau) klingen nach Holz, Straße/Gehweg nach Stein
       surfOf.set(c.handle, d.tag === 'boden' ? (d.center[1] > -0.2 ? 'holz' : 'stein') : d.tag === 'glas' ? 'glas' : SURF[d.tag] || 'stein')
       const h = d.halfExtents[1] * 2
-      if (COVER.has(d.tag) && h >= 0.9 && h < 2.4 && !d.quat && !d.dynamic) cover(d.center[0], d.center[2], d.halfExtents[0] * 2, d.halfExtents[2] * 2, (d.rotationY || 0) * 180 / Math.PI, h, d.center[1] - d.halfExtents[1])
+      if (d.auto) (d.auto.cols ||= []).push(c)
+      if (d.tag === 'auto') { // Autos: Deckung neben Haube und Kofferraum (dort schießt man drüber) und hinter Bug/Heck
+        const w = d.auto.w / 2 + 0.6, l = d.auto.l / 2 + 0.6, q = d.auto.l * 0.37
+        cover(d.auto.x, d.auto.z, 0, 0, d.auto.yaw * 180 / Math.PI, h, 0, [[w, q, 1, 0], [w, -q, 1, 0], [-w, q, -1, 0], [-w, -q, -1, 0], [0, l, 0, 1], [0, -l, 0, -1]])
+      } else if (COVER.has(d.tag) && h >= 0.9 && h < 2.4 && !d.quat && !d.dynamic) cover(d.center[0], d.center[2], d.halfExtents[0] * 2, d.halfExtents[2] * 2, (d.rotationY || 0) * 180 / Math.PI, h, d.center[1] - d.halfExtents[1])
     })
     phys.push(p)
   }
@@ -60,6 +64,7 @@ export function buildBau({ W, tier, R, world, root, group, surfOf, cover }) {
   }
   return {
     city, houses, parts, bounds, kulisse,
+    setNass(v) { licht.nass.value = Math.max(0, Math.min(1, +v || 0)) }, // nasse Straße mit Pfützen (world.nass)
     setNacht(v) { licht.nacht = Math.max(0, Math.min(1, v)) },
     // jeden Physik-Schritt: Türen (Spieler + Gegner), Innenleben nah/fern, Lichter; dann Tür-Körper nachziehen
     update(dt, pos, others) {

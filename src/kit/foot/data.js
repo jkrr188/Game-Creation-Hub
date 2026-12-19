@@ -5,24 +5,32 @@
 // rpm = Schuss/min · mag = Magazin · reserve = Ersatzmunition · reload = Nachladezeit (s) · spread = Streuung aus der
 // Hüfte (rad) · ads = Streuung beim Zielen · kick = [hoch, seitlich] Rückstoß je Schuss (rad) · recoil = Faktor (Regler)
 // range = Reichweite (m) · falloff = [ab m, bis m, Rest-Faktor] · fov = Sichtfeld beim Zielen · mobility = Lauftempo-Faktor
+// push = Stoß der Waffe im Bild (Standard 0,55) · car = Faktor für Schaden an Autos (Standard 1)
 export const WEAPONS = {
   pistole: { short: 'Pistole', name: 'Pistole', type: 'hitscan', dmg: 26, rpm: 420, modes: ['semi'], mag: 12, reserve: 72, reload: 1.35, spread: 0.014, ads: 0.004, kick: [0.026, 0.008], recoil: 1, range: 90, falloff: [20, 60, 0.6], fov: 58, adsTime: 0.14, mobility: 1, pellets: 1, sound: 'pistole' },
   gewehr: { short: 'Gewehr', name: 'Sturmgewehr', type: 'hitscan', dmg: 23, rpm: 680, modes: ['auto', 'burst', 'semi'], mag: 30, reserve: 150, reload: 2.1, spread: 0.022, ads: 0.0025, kick: [0.014, 0.006], recoil: 1, range: 180, falloff: [35, 110, 0.7], fov: 52, adsTime: 0.2, mobility: 0.93, pellets: 1, sound: 'gewehr' },
   schrotflinte: { short: 'Schrot', name: 'Schrotflinte', type: 'hitscan', dmg: 15, rpm: 72, modes: ['pump'], mag: 6, reserve: 36, reload: 0.5, perShell: true, spread: 0.075, ads: 0.055, kick: [0.07, 0.012], recoil: 1, range: 45, falloff: [8, 28, 0.25], fov: 62, adsTime: 0.18, mobility: 0.95, pellets: 9, sound: 'schrot' },
   scharfschuetze: { short: 'Scharfsch.', name: 'Scharfschützengewehr', type: 'hitscan', dmg: 98, rpm: 46, modes: ['bolt'], mag: 5, reserve: 30, reload: 2.9, spread: 0.06, ads: 0.0002, kick: [0.085, 0.01], recoil: 1, range: 450, falloff: [200, 450, 0.85], fov: 52, adsTime: 0.3, mobility: 0.86, pellets: 1, sound: 'sniper', pierce: 1 },
   granate: { short: 'Granate', name: 'Granate', type: 'grenade', dmg: 130, splash: 6.5, fuse: 2.4, throw: 17, rpm: 70, modes: ['wurf'], mag: 1, reserve: 3, reload: 0.55, spread: 0, ads: 0, kick: [0.01, 0], recoil: 1, range: 0, fov: 70, adsTime: 0.1, mobility: 1, pellets: 1, sound: 'wurf' },
+  mp: { short: 'MP', name: 'Maschinenpistole', type: 'hitscan', dmg: 17, rpm: 900, modes: ['auto', 'semi'], mag: 32, reserve: 192, reload: 1.7, spread: 0.018, ads: 0.0045, kick: [0.0095, 0.006], recoil: 1, range: 100, falloff: [16, 50, 0.55], fov: 58, adsTime: 0.13, mobility: 1.04, pellets: 1, push: 0.36, sound: 'mp' },
+  mg: { short: 'MG', name: 'Leichtes MG', type: 'hitscan', dmg: 27, rpm: 620, modes: ['auto'], mag: 80, reserve: 240, reload: 4.2, spread: 0.036, ads: 0.0045, kick: [0.017, 0.009], recoil: 1, range: 220, falloff: [45, 130, 0.75], fov: 56, adsTime: 0.32, mobility: 0.8, pellets: 1, push: 0.7, car: 1.3, sound: 'mg' },
+  dmr: { short: 'Präzision', name: 'Präzisionsgewehr', type: 'hitscan', dmg: 52, rpm: 260, modes: ['semi'], mag: 15, reserve: 75, reload: 2.3, spread: 0.035, ads: 0.0009, kick: [0.034, 0.008], recoil: 1, range: 320, falloff: [80, 220, 0.8], fov: 42, adsTime: 0.24, mobility: 0.9, pellets: 1, push: 0.95, car: 1.4, sound: 'dmr' },
   raketenwerfer: { short: 'Rakete', name: 'Raketenwerfer', type: 'rocket', dmg: 160, splash: 6, speed: 48, rpm: 40, modes: ['semi'], mag: 1, reserve: 5, reload: 3.0, spread: 0.01, ads: 0.003, kick: [0.09, 0.02], recoil: 1, range: 300, fov: 50, adsTime: 0.3, mobility: 0.8, pellets: 1, sound: 'rakete' },
 }
 export const WEAPON_IDS = Object.keys(WEAPONS)
 
 // ---------- Aufsätze ----------
-// fits = passt auf diese Waffen. Wirkung als Faktoren auf die Waffenwerte.
+// fits = passt auf diese Waffen · platz = Einbauplatz (je Platz wirkt nur einer). Wirkung als Faktoren auf die Waffenwerte.
 export const ATTACHMENTS = {
-  zielfernrohr: { name: 'Zielfernrohr', fits: ['gewehr', 'scharfschuetze', 'pistole'], fov: 0.42, adsTime: 1.35, ads: 0.6 },
-  schalldaempfer: { name: 'Schalldämpfer', fits: ['pistole', 'gewehr', 'scharfschuetze'], dmg: 0.9, range: 0.85, loud: 0.3, flash: 0.15, kick: 0.92 },
-  erweitertes_magazin: { name: 'Erweitertes Magazin', fits: ['pistole', 'gewehr', 'schrotflinte', 'scharfschuetze'], mag: 1.5, reload: 1.12, mobility: 0.98 },
-  griff: { name: 'Griff', fits: ['gewehr', 'schrotflinte', 'raketenwerfer'], kick: 0.62, spread: 0.85 },
-  laser: { name: 'Laser', fits: ['pistole', 'gewehr', 'schrotflinte'], spread: 0.6 },
+  zielfernrohr: { name: 'Zielfernrohr', platz: 'Optik', fits: ['gewehr', 'scharfschuetze', 'pistole', 'dmr'], fov: 0.42, adsTime: 1.35, ads: 0.6, hint: 'Mehr Zoom beim Zielen' },
+  rotpunkt: { name: 'Rotpunkt', platz: 'Optik', fits: ['gewehr', 'mp', 'mg', 'dmr', 'schrotflinte'], fov: 0.86, adsTime: 0.88, ads: 0.8, hint: 'Freie Sicht, schneller im Visier' },
+  schalldaempfer: { name: 'Schalldämpfer', platz: 'Mündung', fits: ['pistole', 'gewehr', 'scharfschuetze', 'mp', 'dmr'], dmg: 0.9, range: 0.85, loud: 0.3, flash: 0.15, kick: 0.92, hint: 'Leiser, kaum Mündungsfeuer, etwas weniger Schaden' },
+  muendungsbremse: { name: 'Mündungsbremse', platz: 'Mündung', fits: ['gewehr', 'mp', 'mg', 'dmr', 'scharfschuetze'], kick: 0.68, loud: 1.25, flash: 1.3, hint: 'Viel weniger Rückstoß, aber lauter' },
+  erweitertes_magazin: { name: 'Erweitertes Magazin', platz: 'Magazin', fits: ['pistole', 'gewehr', 'schrotflinte', 'scharfschuetze', 'mp', 'mg', 'dmr'], mag: 1.5, reload: 1.12, mobility: 0.98, hint: '+50 % Schuss, etwas langsamer nachladen' },
+  schnellmagazin: { name: 'Schnellmagazin', platz: 'Magazin', fits: ['pistole', 'gewehr', 'mp', 'mg', 'dmr', 'scharfschuetze'], reload: 0.68, hint: 'Ein Drittel schneller nachladen' },
+  griff: { name: 'Griff', platz: 'Vorderschaft', fits: ['gewehr', 'schrotflinte', 'raketenwerfer', 'mp', 'mg'], kick: 0.62, spread: 0.85, hint: 'Weniger Rückstoß' },
+  laser: { name: 'Laser', platz: 'Seite', fits: ['pistole', 'gewehr', 'schrotflinte', 'mp'], spread: 0.6, hint: 'Genauer aus der Hüfte' },
+  panzermunition: { name: 'Panzermunition', platz: 'Munition', fits: ['pistole', 'gewehr', 'mp', 'mg', 'dmr', 'scharfschuetze'], dmg: 1.15, car: 2, kick: 1.15, mag: 0.8, hint: '+15 % Schaden, Autos doppelt, kleineres Magazin' },
 }
 export const ATTACHMENT_IDS = Object.keys(ATTACHMENTS)
 // Scharfschützengewehr hat das Fernrohr ab Werk (in loadout abschaltbar)
@@ -30,10 +38,17 @@ const FACTORY = { scharfschuetze: { zielfernrohr: true } }
 
 // Aufsätze einer Waffe aus spec.loadout: { gewehr: { griff: true } } oder { gewehr: ['griff'] }
 export function attachmentsOf(spec, id) {
-  const l = spec?.loadout?.[id], on = { ...FACTORY[id] }
+  const l = spec?.loadout?.[id], on = {}, werk = FACTORY[id] || {}
   if (Array.isArray(l)) for (const a of l) on[a] = true
   else if (l && typeof l === 'object') Object.assign(on, l)
-  return ATTACHMENT_IDS.filter(a => on[a] && ATTACHMENTS[a].fits.includes(id))
+  // Je Einbauplatz gewinnt der erste gewählte; ein Teil ab Werk gilt nur, wenn es nicht abgeschaltet und der Platz frei ist
+  const platz = new Set(), an = new Set()
+  for (const src of [on, werk]) for (const a of ATTACHMENT_IDS) {
+    const A = ATTACHMENTS[a]
+    if (!src[a] || (src === werk && on[a] === false) || !A.fits.includes(id) || platz.has(A.platz)) continue
+    platz.add(A.platz); an.add(a)
+  }
+  return ATTACHMENT_IDS.filter(a => an.has(a))
 }
 
 // Fertige Werte einer Waffe: Tabelle + spec.weapons[id] + Aufsätze. Wird bei jedem Schuss neu gelesen (Regler live).
@@ -42,10 +57,10 @@ export function weaponStats(spec, id) {
   const w = { id, ...base, ...spec?.weapons?.[id] }
   w.kick = [...(Array.isArray(w.kick) ? w.kick : base.kick)]
   w.attach = attachmentsOf(spec, id)
-  w.loud = 1; w.flash = 1; w.scope = false; w.laser = false
+  w.loud = 1; w.flash = 1; w.car = w.car ?? 1; w.scope = false; w.laser = false
   for (const a of w.attach) {
     const A = ATTACHMENTS[a]
-    for (const k of ['dmg', 'range', 'adsTime', 'ads', 'spread', 'reload', 'mobility', 'loud', 'flash']) if (A[k] != null) w[k] *= A[k]
+    for (const k of ['dmg', 'range', 'adsTime', 'ads', 'spread', 'reload', 'mobility', 'loud', 'flash', 'car']) if (A[k] != null) w[k] *= A[k]
     if (A.kick) { w.kick[0] *= A.kick; w.kick[1] *= A.kick }
     if (A.mag) w.mag = Math.round(w.mag * A.mag)
     if (A.fov) w.fov = Math.max(8, w.fov * A.fov)
@@ -60,6 +75,14 @@ export function weaponStats(spec, id) {
 // ---------- Spieler + Gegner (Standardwerte) ----------
 export const PLAYER = { hp: 100, speed: 4.4, sprint: 1.6, crouch: 0.5, jump: 5.2, gravity: 15, fov: 75, regen: 9, regenDelay: 5, stamina: 6, height: 1.8, sens: 1 }
 export const ENEMY = { hp: 100, damage: 9, accuracy: 0.5, reaction: 0.55, sight: 48, speed: 3.4, burst: 4, cover: true }
+
+// Gegner-Arten: spawnEnemy({ typ: 'schwer' }). hp/tempo/ziel/salve = Faktoren auf spec.enemies · zaeh = geht unter Beschuss
+// nicht in Deckung · nah = drängt auf kurze Entfernung · squad = Uniform
+export const TYPEN = {
+  soldat: { name: 'Soldat' },
+  schwer: { name: 'Schwerer', hp: 3.2, tempo: 0.68, ziel: 1.1, salve: 3, zaeh: true, squad: 'schwer', gross: 1.05 },
+  sturm: { name: 'Stürmer', hp: 0.75, tempo: 1.4, ziel: 0.8, salve: 1, nah: true, squad: 'sturm' },
+}
 
 // ---------- Baustein für neue Spiele ----------
 // footSetup({ main: 'gewehr', weapons: [...], attach: [...] }) → { runtime, camera, player, weapons, loadout, enemies, tune, keys, touchLabels }
@@ -93,11 +116,27 @@ export function footSetup({ main = 'gewehr', weapons = ['pistole', 'gewehr', 'sc
     enemies: { ...ENEMY },
     tune,
     touchLabels: ['', '', ''],
-    keys: [['W A S D', 'laufen'], ['Maus', 'zielen · links schießen'], ['Maus rechts', 'Kimme/Visier'], ['Leertaste', 'springen'], ['Shift', 'sprinten'], ['C / Strg', 'ducken'], ['R', 'nachladen'], ['1–6 · Rad', 'Waffe'], ['G', 'Granate'], ['B', 'Feuermodus']],
+    keys: [['W A S D', 'laufen'], ['Maus', 'zielen · links schießen'], ['Maus rechts', 'Kimme/Visier'], ['Leertaste', 'springen'], ['Shift', 'sprinten'], ['C / Strg', 'ducken'], ['R', 'nachladen'], ['1–9 · Rad', 'Waffe'], ['G', 'Granate'], ['B', 'Feuermodus']],
   }
 }
-function attachHint(a) {
-  return { zielfernrohr: 'Mehr Zoom beim Zielen', schalldaempfer: 'Leiser, kaum Mündungsfeuer, etwas weniger Schaden', erweitertes_magazin: '+50 % Schuss, etwas langsamer nachladen', griff: 'Weniger Rückstoß', laser: 'Genauer aus der Hüfte' }[a]
+const attachHint = a => ATTACHMENTS[a].hint
+
+// ---------- Waffenschrank (Taste E) ----------
+// spec.loadout.schrank: true (alle Waffen) oder Liste · spec.loadout.max = Waffen gleichzeitig (ohne Granate, Standard 3)
+export const schrankIds = spec => { const s = spec?.loadout?.schrank; return s ? (Array.isArray(s) ? s : WEAPON_IDS).filter(id => WEAPONS[id]) : [] }
+// Aufsatz ein/aus: der andere auf demselben Platz geht raus. Schreibt spec.loadout[id] als { aufsatz: true|false }
+export function setzeAufsatz(spec, id, a, an) {
+  const da = attachmentsOf(spec, id), neu = {}
+  for (const x of ATTACHMENT_IDS) if (ATTACHMENTS[x].fits.includes(id)) neu[x] = x === a ? an : da.includes(x) && !(an && ATTACHMENTS[x].platz === ATTACHMENTS[a]?.platz)
+  spec.loadout[id] = neu
+}
+// Waffe einpacken/ablegen. Ist die Tasche voll, ersetzt sie die Waffe in der Hand (wie beim Aufheben). → neue Liste
+export function packe(liste, id, { max = 3, hand } = {}) {
+  const lang = liste.filter(x => WEAPONS[x]?.type !== 'grenade')
+  if (liste.includes(id)) return id !== 'granate' && lang.length <= 1 ? liste : liste.filter(x => x !== id)
+  if (id === 'granate') return [...liste, id]
+  if (lang.length >= max) { const weg = lang.includes(hand) ? hand : lang[lang.length - 1]; return liste.map(x => x === weg ? id : x) }
+  return [...lang, id, ...liste.filter(x => WEAPONS[x]?.type === 'grenade')]
 }
 
 // Anzahl wie im Auto-Kit: 3 · '2+wave' · '1+2*wave'

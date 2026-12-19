@@ -99,6 +99,9 @@ function autoForm(b, L, W, Hh, art) {
 }
 const MASSE = { laterne: [0.3, 6.2, 0.3], baum: [0.4, 3, 0.4], auto: [1.8, 1.45, 4.4], kombi: [1.85, 1.5, 4.7], klein: [1.7, 1.5, 3.7], tonne: [0.6, 1.1, 0.78], bank: [1.8, 0.9, 0.6], poller: [0.15, 0.9, 0.15], zaun: [2.5, 1.2, 0.08] }
 
+// Kabine je Autoart: Anteil der Länge [vorne, hinten] (wie cabF/cabR in autoForm)
+const KABINE = { auto: [0.42, -0.3], kombi: [0.28, -0.47], klein: [0.42, -0.4] }
+
 /** Sammler für Wiederholteile: je Vorlage und Material ein InstancedMesh. */
 class Inst {
   constructor() { this.list = new Map() }
@@ -150,7 +153,8 @@ export function viertel(opts = {}) {
   const street = new Batch()
   const chunks = new Map(), CH = opts.kachel ?? 3
   const chunk = (i, j) => { const k = `${Math.floor(i / CH)},${Math.floor(j / CH)}`; let b = chunks.get(k); if (!b) chunks.set(k, (b = new Batch())); return b }
-  const lamps = [], spawns = [], haeuser = [], lots = [], strassen = []
+  const lamps = [], spawns = [], haeuser = [], lots = [], strassen = [], autos = []
+  const sperren = opts.sperren ?? 0, rs = seeded(seed * 131 + 29)
   const nacht = opts.nacht ?? 0
   licht.nacht = nacht
 
@@ -196,13 +200,27 @@ export function viertel(opts = {}) {
           const off = side * (S / 2 - 1.15), pa = a + L / 2
           const [x, z] = alongZ ? [c + off, pa] : [pa, c + off]
           const yaw = (alongZ ? 0 : Math.PI / 2) + (side > 0 ? 0 : Math.PI) + (r() - 0.5) * 0.04
-          inst.add(kind, x, 0, z, yaw, 1, r.pick(AUTO_FARBEN))
-          cs.box([x, 0.75, z], [MASSE[kind][0], 1.5, L], yaw, 'auto')
+          stelleAuto(kind, x, z, yaw, r.pick(AUTO_FARBEN))
         }
         a += L + 1.2 + r() * 2.2
       }
     }
-    void i; void j
+    // Straßensperren: quer stehende Autos mitten auf der Fahrbahn (eigener Zufall: das übrige Viertel bleibt gleich)
+    if (sperren > 0) [0.34, 0.66].forEach((t, k) => {
+      if (rs() > sperren) return
+      const pa = a0 + (a1 - a0) * t + (rs() - 0.5) * 3, side = (k + i + j) % 2 ? 1 : -1, off = side * 0.85
+      const [x, z] = alongZ ? [c + off, pa] : [pa, c + off]
+      stelleAuto(rs.pick(['auto', 'kombi', 'klein']), x, z, (alongZ ? 0 : Math.PI / 2) + side * (0.75 + rs() * 0.5) + (rs() < 0.5 ? Math.PI : 0), rs.pick(AUTO_FARBEN))
+    })
+  }
+  // Auto mit Kollision in Wagenform: Karosserie bis zur Haube (0,92 m) + Kabine – über Haube und Kofferraum kann man drüberschießen
+  function stelleAuto(kind, x, z, yaw, color) {
+    const [W, H, L] = MASSE[kind], k = KABINE[kind], sn = Math.sin(yaw), co = Math.cos(yaw)
+    const a = { kind, x, z, yaw, w: W, l: L, h: H, idx: inst.add(kind, x, 0, z, yaw, 1, color) }
+    autos.push(a)
+    cs.box([x, 0.46, z], [W, 0.92, L], yaw, 'auto').auto = a
+    const cl = (k[0] - k[1]) * L * 0.84, cz = (k[0] + k[1]) / 2 * L - cl * 0.06
+    cs.box([x + sn * cz, 0.92 + (H - 0.92) / 2, z + co * cz], [W - 0.22, H - 0.92, cl], yaw, 'kabine').auto = a
   }
 
   // ---------- Blöcke ----------
@@ -401,7 +419,10 @@ export function viertel(opts = {}) {
   // ---------- Meshes ----------
   const sg = batchGroup(street, { tier, name: 'strasse' }); for (const m of sg.children) { m.castShadow = m.userData.castShadow = false } group.add(sg)
   for (const [k, b] of chunks) { const g = batchGroup(b, { tier, name: 'kachel ' + k }); group.add(g) }
-  group.add(inst.build(tier, !!opts.backen))
+  const moebelG = inst.build(tier, !!opts.backen); group.add(moebelG)
+  // Auto umfärben (z. B. ausgebrannt): alle Lack-Instanzen dieses Wagens
+  const autoC = new THREE.Color()
+  function autoFarbe(a, color) { for (const m of moebelG.children) if (m.isInstancedMesh && m.name === `${a.kind}:auto_lack`) { m.setColorAt(a.idx, autoC.set(color)); m.instanceColor.needsUpdate = true } }
   // Lichter: feste Anzahl echter Punktlichter, wandern zu den nächsten Lampen (innen beim Spieler, nachts Laternen)
   const nPool = opts.lichter ?? (tier === 'ultra' || tier === 'kino' ? 6 : tier === 'high' ? 4 : 0)
   const pool = []
@@ -429,7 +450,7 @@ export function viertel(opts = {}) {
   let meshes = 0, tris = 0
   group.traverse(o => { if (o.isMesh && !o.parent?.name?.startsWith('innen') && !o.parent?.name?.startsWith('fern')) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.count || 1) } })
   return {
-    group, colliders: cs.list, spawns, doors, lights, haeuser, grundstuecke: lots, strassen, update, lichtPool: pool,
+    group, colliders: cs.list, spawns, doors, lights, haeuser, grundstuecke: lots, strassen, autos, autoFarbe, update, lichtPool: pool,
     setNacht(v) { licht.nacht = Math.max(0, Math.min(1, v)) },
     get fremdDrinnen() { return fremd }, set fremdDrinnen(v) { fremd = !!v },
     /** Nächste Tür ≤ max m (für Taste E) */

@@ -246,6 +246,13 @@ function setupUI(spec) {
     if (!['tab-werte', 'tab-ansicht', 'tab-tasten'].includes(t?.id) || t.hidden) $('tab-werte').click()
     $('setSearch').focus()
   })
+  // Ego-Shooter: T schaltet im Spiel durch die Haupt-Stile (Spec styleKeys, sonst Realistisch → Neon-Nacht → Comic)
+  if (RT === 'foot') addEventListener('keydown', e => {
+    if (e.code !== 'KeyT' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !api || !running || photo?.on || thumbs.busy || e.target?.closest?.('input,textarea,select,[contenteditable]')) return
+    const list = (game.styleKeys || ['realistic', 'neon', 'comic']).filter(s => STYLES[s]); if (!list.length) return
+    const n = list[(list.indexOf(styleId(api.style)) + 1) % list.length]
+    api.setStyle(n); thumbs.since = performance.now(); syncChips(); hud.toast('Stil: ' + STYLES[n].name, 1100)
+  })
   $('setSearch').addEventListener('input', () => {
     // Keine Treffer im offenen Reiter, aber woanders: dorthin wechseln
     const t = document.querySelector('#side [role=tab][aria-selected=true]'), hits = x => +($(x).querySelector('.hits')?.textContent || 0)
@@ -377,6 +384,8 @@ async function boot() {
     syncPrefs()
     // Auflösung: bei jeder Änderung neu (Niedrig ohne eigene Effekte rechnet „Leistung“ einfach mit kleinerer Zeichenfläche)
     { const q = api?.quality || tier, r = renderRes(q, devicePixelRatio, PREFS.scale, PREFS.aa, q === 'low' && !PREFS.lowPipe)
+      // Ego-Shooter auf Ultra: Bildschirm-Auflösung statt 1,5-facher Überabtastung (SMAA glättet schon) – mehr Bilder, weniger Eingabeverzögerung
+      if (RT === 'foot' && q === 'ultra' && PREFS.scale === 'auto' && PREFS.aa !== 'ssaa') r.ratio = Math.min(r.ratio, Math.max(1, Math.min(devicePixelRatio || 1, 2)))
       if (r.ratio !== res.ratio || r.internal !== res.internal || !k) { res = r; renderer.setPixelRatio(res.ratio); resize() } }
     if (!k || k === 'vol') audio.setVolume(view.vol / 100)
     if (!k || k === 'sfx' || k === 'engine') audio.setMix({ sfx: view.sfx / 100, engine: (view.engine ?? 100) / 100 })
@@ -509,7 +518,14 @@ async function boot() {
   // Hauptschleife
   let last = performance.now(), acc = 0, metricT = 0, fpsT = 0
   const DT = 1 / 60
+  // Ego-Shooter mit WebGPU: höchstens ein Bild darf noch auf der Grafikkarte warten. Sonst staut sich eine Schlange fertiger
+  // Bilder und jede Mausbewegung kommt 2–3 Bilder später an. Sicherung: nach 250 ms geht es auf jeden Fall weiter.
+  const gpuQueue = RT === 'foot' && backend === 'webgpu' ? renderer.backend?.device?.queue : null
+  let inFlight = 0
   function frame(now) {
+    if (inFlight > 1 && now - last < 250 && !window.__hub.manual) { requestAnimationFrame(frame); return }
+    gaps.push(now - lastF); lastF = now; if (gaps.length > 120) gaps.shift() // echte Bild-Abstände für die FPS-Anzeige
+    if (view.fps && gaps.length === 1) paintFPS()
     const realDt = Math.min(0.1, (now - last) / 1000); last = now
     const t = performance.now()
     if (api && photo.on) { photo.update(realDt); draw(realDt) }
@@ -524,8 +540,10 @@ async function boot() {
         acc = Math.min(acc + realDt * api.g.fx.timeScale() * view.speed, 5 * DT)
         while (acc >= DT) { api.step(DT); acc -= DT }
       }
+      api.setAlpha?.(running ? acc / DT : 1) // Zwischenbild: Anteil bis zum nächsten Physikschritt
       api.render(realDt)
       draw(realDt)
+      if (gpuQueue?.onSubmittedWorkDone) { inFlight++; const done = () => { inFlight = Math.max(0, inFlight - 1) }; gpuQueue.onSubmittedWorkDone().then(done, done) }
       if (running && !api.g.paused && !thumbs.busy && !thumbs.done.has(api.style) && t - thumbs.since > 2500 && !document.hidden) thumbs.grab?.(api.style)
     }
     stats.frame(performance.now() - t + 0)
@@ -565,15 +583,13 @@ async function boot() {
     x.fillStyle = '#ffc21a'; x.fillRect(0, Math.round(y(16.7)), W, 1)
   }
   paintFPS = () => { if (!gaps.length) return; const s = createSnap(); $('fpsTxt').textContent = `${s.fps} FPS   Bildzeit p95 ${nf(s.p95, 1)} ms   ${resText()}${view.speed !== 1 ? `   Tempo ${nf(view.speed, 2)}×` : ''}`; drawGraph() }
-  const gapTick = now => { gaps.push(now - lastF); lastF = now; if (view.fps && gaps.length === 1) paintFPS(); if (gaps.length > 120) gaps.shift(); if (!window.__hub.manual) requestAnimationFrame(gapTick) }
-  requestAnimationFrame(gapTick)
   requestAnimationFrame(frame)
 
   // Testschnittstelle für den Selbsttest (Headless)
   Object.assign(window.__hub, {
     backend, adapter, gpu,
     post: () => ({ ...post.info, eye: post.eye }), res: () => ({ ...res, text: resText() }), gfx: () => ({ profile, own: { ...own }, defs: { ...gdefs } }), photo, setTier: k => setTier(k), tier: () => api?.quality,
-    stepFrames(n, inp = {}) { lastCam.set(1e9, 0, 0); running = true; $('startOv').classList.add('hidden'); for (let k = 0; k < n; k++) { api.setInput({ throttle: 0, steer: 0, ...inp }); api.step(DT) } api.render(DT); draw() },
+    stepFrames(n, inp = {}) { lastCam.set(1e9, 0, 0); running = true; $('startOv').classList.add('hidden'); for (let k = 0; k < n; k++) { api.setInput({ throttle: 0, steer: 0, ...inp }); api.step(DT) } api.setAlpha?.(1); api.render(DT); draw() },
     state: () => api?.state(), camera: () => camera, styles: () => Object.keys(STYLES), thumbs: () => ({ ...store.obj(thumbs.key) }), sweepThumbs: () => sweepThumbs(),
     spec: () => liveSpec,
     game: () => api,

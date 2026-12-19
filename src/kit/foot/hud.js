@@ -7,7 +7,7 @@ const CSS = `
 .fh-cross i{position:absolute;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.55);border-radius:1px}
 .fh-cross .t,.fh-cross .b{width:2px;height:9px;left:-1px}.fh-cross .l,.fh-cross .r{height:2px;width:9px;top:-1px}
 .fh-cross b{position:absolute;left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
-.fh-cross.off i{opacity:0}.fh-cross.hide{display:none}
+.fh-cross.off i,.fh-cross.off b{opacity:0}.fh-cross.hide{display:none}
 .fh-hit{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;transition:opacity .18s}
 .fh-hit::before,.fh-hit::after{content:"";position:absolute;left:12px;top:-2px;width:2px;height:30px;background:linear-gradient(#fff 0 35%,transparent 35% 65%,#fff 65%);transform:rotate(45deg)}
 .fh-hit::after{transform:rotate(-45deg)}.fh-hit.on{opacity:1;transition:none}.fh-hit.kill::before,.fh-hit.kill::after{background:linear-gradient(#ff4a3a 0 35%,transparent 35% 65%,#ff4a3a 65%)}
@@ -64,10 +64,73 @@ const CSS = `
 .fh-mark i{display:block;width:13px;height:13px;margin:0 auto 3px;border:2px solid currentColor;transform:rotate(45deg);background:rgba(0,0,0,.3);box-shadow:0 0 6px rgba(0,0,0,.5)}
 .fh-mark span{display:block;color:#fff;opacity:.92}.fh-mark.edge span{display:none}
 .fh-mark b{position:absolute;left:50%;top:0;width:20px;margin-left:-10px;line-height:17px;font-size:10px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
+.fh-pow{position:absolute;font:900 italic 34px/1 "Comic Sans MS","Comic Neue","Arial Black",Impact,sans-serif;color:#ffd21f;-webkit-text-stroke:7px #14121c;paint-order:stroke fill;text-shadow:4px 5px 0 #e0342f;white-space:nowrap;animation:fhpow .75s ease-out forwards}
+.foot-touch .schrank{left:12px;top:56px;width:84px;height:44px;border-radius:12px}
+.stage.photo .fh-schrank{display:none!important}
+.fh-schrank{position:absolute;inset:0;z-index:3;container-type:inline-size;display:grid;place-items:center;padding:10px;background:rgba(8,10,12,.62);color:#f2efe8;font:600 14px/1.3 system-ui,Ubuntu,sans-serif;touch-action:pan-y}
+.fh-schrank[hidden]{display:none}
+.fh-schrank button{font:inherit;color:inherit;border:0;background:none;text-align:left;cursor:pointer;touch-action:manipulation}
+.fh-schrank button:focus-visible{outline:2px solid #ffc21a;outline-offset:2px}
+.fs-box{width:min(860px,100%);max-height:100%;overflow:auto;background:#1b1f22;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.fs-kopf{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 18px;background:#1b1f22}
+.fs-kopf h2{margin:0;font-size:19px;font-weight:800;flex:1}.fs-kopf h2 small{font-size:13px;font-weight:600;opacity:.72;margin-left:10px}
+.fs-kopf button{padding:0 14px;min-height:44px;border-radius:8px}.fs-kopf .fs-neu{opacity:.8}.fs-kopf .fs-neu:hover{background:#2a3035}
+.fs-kopf .fs-zu{background:#ffc21a;color:#14191c;font-weight:800}
+.fs-teile{display:grid;grid-template-columns:minmax(210px,270px) 1fr;gap:18px;padding:4px 18px 18px}
+.fs-liste{display:grid;gap:3px;align-content:start}
+.fs-w{display:flex;border-radius:8px}.fs-w.sel{background:#2d3439}.fs-w:not(.sel):hover{background:#242a2e}
+.fs-w button:first-child{flex:1;min-height:44px;padding:4px 10px}
+.fs-w .fs-pack{min-width:88px;min-height:44px;text-align:center;font-size:12.5px;opacity:.75;border-radius:8px}.fs-w.an .fs-pack{color:#ffc21a;opacity:1}
+.fs-info h3{margin:6px 0 10px;font-size:17px}
+.fs-wert{display:grid;grid-template-columns:104px 1fr 74px;align-items:center;gap:10px;height:22px;font-size:13px}
+.fs-wert i{position:relative;display:block;height:6px;border-radius:3px;background:#353c41;overflow:hidden}
+.fs-wert i b{position:absolute;inset:0 auto 0 0;background:#e9e4d8}.fs-wert i u{position:absolute;top:0;bottom:0;background:#4fc98d}.fs-wert i u.weg{background:#e2614a}
+.fs-wert span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.fs-mods{display:grid;gap:10px;margin-top:14px}.fs-platz{display:grid;grid-template-columns:104px 1fr;gap:10px;align-items:start}
+.fs-platz>span{font-size:13px;opacity:.72;padding-top:12px}.fs-platz>div{display:flex;flex-wrap:wrap;gap:6px}
+.fs-m{min-height:44px;padding:5px 12px;border-radius:8px;background:#2a3035!important}.fs-m small{display:block;font-size:12px;font-weight:500;opacity:.72}
+.fs-m:hover{background:#343b41!important}.fs-m.an{background:#ffc21a!important;color:#14191c!important}.fs-m.an small{opacity:.85}
+@container (max-width:640px){.fs-teile{grid-template-columns:1fr;gap:12px}.fs-liste{grid-template-columns:1fr 1fr}.fs-w .fs-pack{min-width:58px}.fs-platz{grid-template-columns:1fr;gap:4px}.fs-platz>span{padding:0}.fs-kopf h2 small{display:none}}
+@keyframes fhpow{0%{opacity:0;scale:.3}16%{opacity:1;scale:1.25}30%{scale:1}70%{opacity:1}100%{opacity:0;scale:1.06}}
 `
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
 
-export function createFootHud(stage, { touch = false } = {}) {
+// Waffenschrank: ganzes Bild über dem Spiel. cb(aktion, wert) mit aktion = 'wahl'|'packen'|'mod'|'neu'|'zu'
+function createSchrank(stage, cb) {
+  const box = el('div', 'fh-schrank'); box.hidden = true
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Waffenschrank')
+  stage.append(box)
+  box.addEventListener('click', e => {
+    e.stopPropagation()
+    if (e.target === box) return cb('zu')
+    const b = e.target.closest('button[data-a]'); if (b) cb(b.dataset.a, b.dataset.v)
+  })
+  for (const t of ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'contextmenu']) box.addEventListener(t, e => e.stopPropagation(), { passive: true })
+  const pct = v => (Math.max(0, Math.min(1, v)) * 100).toFixed(1) + '%'
+  return {
+    get offen() { return !box.hidden },
+    // d: { titel, waffen: [{ id, name, an }], sel, name, werte: [[Text, Anteil, Anteil ohne Aufsätze, Anzeige]], plaetze: [[Platz, [{ id, name, hint, an }]]] } oder null = zu
+    zeige(d) {
+      if (!d) { box.hidden = true; box.innerHTML = ''; return }
+      const akt = document.activeElement, merk = box.contains(akt) && akt.dataset ? [akt.dataset.a, akt.dataset.v] : null, scroll = box.querySelector('.fs-box')?.scrollTop || 0
+      const btn = (a, v, cls, html, an) => `<button type="button" class="${cls}" data-a="${a}" data-v="${v || ''}"${an == null ? '' : ` aria-pressed="${!!an}"`}>${html}</button>`
+      box.innerHTML = `<div class="fs-box"><div class="fs-kopf"><h2>Waffenschrank<small>${d.titel}</small></h2>${btn('neu', '', 'fs-neu', 'Zurücksetzen')}${btn('zu', '', 'fs-zu', 'Weiterspielen')}</div><div class="fs-teile"><div class="fs-liste">${
+        d.waffen.map(w => `<div class="fs-w${w.id === d.sel ? ' sel' : ''}${w.an ? ' an' : ''}">${btn('wahl', w.id, '', w.name, w.id === d.sel)}${btn('packen', w.id, 'fs-pack', w.an ? 'Dabei ✓' : 'Nehmen', w.an)}</div>`).join('')
+      }</div><div class="fs-info"><h3>${d.name}</h3>${
+        d.werte.map(([t, v, v0, txt]) => `<div class="fs-wert"><span>${t}</span><i><b style="width:${pct(Math.min(v, v0))}"></b>${Math.abs(v - v0) > 0.004 ? `<u class="${v < v0 ? 'weg' : ''}" style="left:${pct(Math.min(v, v0))};width:${pct(Math.abs(Math.min(1, v) - Math.min(1, v0)))}"></u>` : ''}</i><span>${txt}</span></div>`).join('')
+      }<div class="fs-mods">${
+        d.plaetze.length ? d.plaetze.map(([p, l]) => `<div class="fs-platz"><span>${p}</span><div>${l.map(m => btn('mod', m.id, 'fs-m' + (m.an ? ' an' : ''), `${m.name}<small>${m.hint}</small>`, m.an)).join('')}</div></div>`).join('') : '<p>Für diese Waffe gibt es keine Aufsätze.</p>'
+      }</div></div></div></div>`
+      box.hidden = false
+      const neu = box.querySelector('.fs-box'); neu.scrollTop = scroll
+      const ziel = merk && [...box.querySelectorAll('button')].find(b => b.dataset.a === merk[0] && b.dataset.v === merk[1])
+      ;(ziel || box.querySelector('.fs-zu')).focus({ preventScroll: true })
+    },
+    dispose() { box.remove() },
+  }
+}
+
+export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
   if (!document.getElementById('foot-css')) { const s = el('style'); s.id = 'foot-css'; s.textContent = CSS; document.head.append(s) }
   stage.classList.add('foot-on')
   const root = el('div', 'hud foot-hud' + (touch ? ' touch' : ''))
@@ -79,6 +142,7 @@ export function createFootHud(stage, { touch = false } = {}) {
   const ammoN = q('.fh-ammo .n'), wName = q('.fh-ammo .w'), att = q('.fh-ammo .a'), hint = q('.fh-hint'), vig = q('.fh-vig')
   const last = {}
   const set = (k, v, fn) => { if (last[k] !== v) { last[k] = v; fn(v) } }
+  const schrank = onSchrank ? createSchrank(stage, onSchrank) : null
   let hitT = 0, arcs = []
   const marks = new Map()
   // ---------- Handy ----------
@@ -107,10 +171,11 @@ export function createFootHud(stage, { touch = false } = {}) {
       const up = e => { if (!toggle) { T[k] = false; b.classList.remove('on') } }
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault())
     }
+    if (onSchrank) { const b = el('button', 'schrank', 'SCHRANK'); b.setAttribute('aria-label', 'Waffenschrank'); b.addEventListener('click', e => { e.stopPropagation(); onSchrank('auf') }); tc.append(b) }
     hold('fire', 'fire'); hold('aim', 'aim', true); hold('jump', 'jump'); hold('crouch', 'crouch', true); hold('reload', 'reload'); hold('swap', 'swap'); hold('nade', 'nade')
   }
   return {
-    touch: T, hasTouch: !!tc,
+    touch: T, hasTouch: !!tc, schrank,
     setAim(on) { tc?.querySelector('.aim').classList.toggle('on', on); T.aim = on },
     // s: { hp, maxHp, mag, reserve, weapon, mode, attach, spreadPx, ads, scope, hint, stamina, slots: [[nr, name, on]], low }
     update(s) {
@@ -149,7 +214,15 @@ export function createFootHud(stage, { touch = false } = {}) {
       const t = m.compact ? m.text : `${m.text} · ${m.dist} m`; if (e.dataset.t !== t) { e.dataset.t = t; e.lastChild.textContent = t }
       const k = m.short || ''; if (e.dataset.k !== k) { e.dataset.k = k; e.children[1].textContent = k } // Kurzzeichen in der Raute (auch am Rand lesbar)
     },
+    // Comic-Lautwort an einer Bildstelle (px), höchstens 5 gleichzeitig
+    pow(x, y, text) {
+      const old = root.querySelectorAll('.fh-pow'); if (old.length >= 5) old[0].remove()
+      const d = el('div', 'fh-pow'); d.textContent = text
+      d.style.left = x.toFixed(0) + 'px'; d.style.top = y.toFixed(0) + 'px'
+      d.style.transform = `translate(-50%,-100%) rotate(${(Math.random() * 24 - 12).toFixed(0)}deg)`
+      root.append(d); setTimeout(() => d.remove(), 760)
+    },
     feed(html) { const d = el('div', null, html); feed.prepend(d); while (feed.children.length > 4) feed.lastChild.remove(); setTimeout(() => d.remove(), 4000) },
-    dispose() { root.remove(); tc?.remove(); stage.classList.remove('foot-on'); clearTimeout(hitT) },
+    dispose() { root.remove(); tc?.remove(); schrank?.dispose(); stage.classList.remove('foot-on'); clearTimeout(hitT) },
   }
 }

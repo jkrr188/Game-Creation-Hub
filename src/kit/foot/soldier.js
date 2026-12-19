@@ -16,6 +16,14 @@ export const SQUADS = {
   infected: { cloth: 0x493535, cloth2: 0x383731, vest: 0x33211e, helm: 0x575447, skin: 0x99a28a, boots: 0x20201f, gear: 0x84392c },
   wald: { cloth: 0x4f5a3a, cloth2: 0x3d4630, vest: 0x2f3626, helm: 0x3e4732, skin: 0xb98a6a, boots: 0x1e1b18, gear: 0x24261f },
   wueste: { cloth: 0x9c8560, cloth2: 0x846f4e, vest: 0x6d5c41, helm: 0x8a7655, skin: 0xa77a58, boots: 0x3a2e22, gear: 0x4a3f2e },
+  // Stil-Uniformen (setSquad tauscht sie beim Stilwechsel): Comic-Schurken in Rot/Gelb, Neon-Trupp dunkel mit Leucht-Teilen
+  comic: { cloth: 0xe0342f, cloth2: 0x2f3f7a, vest: 0x27305a, helm: 0xffc21a, skin: 0xffcfa6, boots: 0x1c1c28, gear: 0x46518c },
+  neon: { cloth: 0x241a44, cloth2: 0x1a1434, vest: 0x3a1250, helm: 0xff2bd6, skin: 0x8a6a9a, boots: 0x0c0a16, gear: 0x00b8d8 },
+  // Gegner-Arten (spawnEnemy({ typ })): Schwerer mit Panzerplatten und Visier, Stürmer mit rotem Halstuch-Ton
+  schwer: { cloth: 0x33363a, cloth2: 0x2a2d30, vest: 0x16181a, helm: 0x1b1d20, skin: 0x22252a, boots: 0x101010, gear: 0x4a3326, platte: 0x24272b, zeichen: 0xc2571c },
+  sturm: { cloth: 0x5d4a3c, cloth2: 0x3a3330, vest: 0x3a2320, helm: 0x3a2f2a, skin: 0xb88a6c, boots: 0x181412, gear: 0x7a2a20 },
+  comic_schwer: { cloth: 0x5b2a86, cloth2: 0x3c1d5e, vest: 0x2a1445, helm: 0x3ad06a, skin: 0xffcfa6, boots: 0x1c1c28, gear: 0x7a4fb0, platte: 0x3ad06a, zeichen: 0xffd21f },
+  neon_schwer: { cloth: 0x1c1030, cloth2: 0x140b24, vest: 0x40200a, helm: 0xff8a1a, skin: 0x8a6a9a, boots: 0x0c0a16, gear: 0xffb02e, platte: 0x5a2c08, zeichen: 0xffd45a },
   stadt: { cloth: 0x50555a, cloth2: 0x3c4045, vest: 0x26292c, helm: 0x2e3135, skin: 0xc09474, boots: 0x161616, gear: 0x1b1d1f },
 }
 
@@ -51,6 +59,17 @@ function geometry(squad) {
   add(new THREE.SphereGeometry(0.135, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), 'head', c.helm, [0, 1.655, -0.005], [], [1, 0.95, 1.05])
   add(roundBox(0.25, 0.016, 0.06, 0.008), 'head', c.helm, [0, 1.66, 0.12])
   add(roundBox(0.17, 0.045, 0.04, 0.015), 'head', 0x111518, [0, 1.635, 0.1])
+  if (c.platte != null) { // Schwerer: Brust- und Schulterplatten, Oberschenkel-Schutz, geschlossenes Visier, Rückenkasten
+    add(roundBox(0.4, 0.34, 0.07, 0.03), 'spine', c.platte, [0, 1.3, 0.15]); add(roundBox(0.12, 0.05, 0.02, 0.008), 'spine', c.zeichen, [0.1, 1.41, 0.19])
+    add(roundBox(0.36, 0.4, 0.16, 0.04), 'spine', c.platte, [0, 1.28, -0.22])
+    for (const s of [1, -1]) {
+      const L = s > 0 ? 'L' : 'R'
+      add(roundBox(0.15, 0.13, 0.19, 0.04), 'arm' + L, c.platte, [0.245 * s, 1.4, 0]); add(roundBox(0.02, 0.06, 0.1, 0.008), 'arm' + L, c.zeichen, [0.322 * s, 1.4, 0])
+      add(roundBox(0.13, 0.2, 0.06, 0.025), 'leg' + L, c.platte, [0.1 * s, 0.73, 0.075]); add(roundBox(0.11, 0.2, 0.05, 0.02), 'shin' + L, c.platte, [0.1 * s, 0.31, 0.065])
+    }
+    add(roundBox(0.2, 0.15, 0.05, 0.03), 'head', c.platte, [0, 1.6, 0.105]); add(roundBox(0.15, 0.028, 0.012, 0.005), 'head', c.zeichen, [0, 1.635, 0.134])
+    add(new THREE.CylinderGeometry(0.1, 0.12, 0.09, 10), 'spine', c.platte, [0, 1.49, 0])
+  }
   // Gewehr am Oberkörper (rechte Seite, zeigt nach vorne)
   const gx = -0.08, gy = 1.18, gz = 0.32
   add(roundBox(0.045, 0.06, 0.34, 0.01), 'spine', 0x23262a, [gx, gy, gz])
@@ -78,6 +97,11 @@ export function buildSoldier(style, squad = 'stadt') {
   return root
 }
 
+// Uniform wechseln (gleiche Knochen, andere Vertex-Farben)
+export function setSquad(root, squad = 'stadt') {
+  if (!geoCache.has(squad)) geoCache.set(squad, geometry(squad))
+  root.userData.sk.geometry = geoCache.get(squad).geo
+}
 const lerp = (a, b, t) => a + (b - a) * t
 // st: { walk (0..1 Tempo), phase, crouch (0..1), aim (0..1), pitch, hitT, hitSide, dead (0..1), deadDir (±1), t }
 export function pose(s, st) {

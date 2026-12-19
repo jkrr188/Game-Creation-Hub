@@ -83,6 +83,9 @@ export function createSfx(hubAudio) {
     gewehr: { crack: 2100, body: 110, tail: 0.5, vol: 0.6 },
     schrot: { crack: 1300, body: 70, tail: 0.7, vol: 0.85 },
     sniper: { crack: 1800, body: 60, tail: 1.1, vol: 0.95 },
+    mp: { crack: 2900, body: 140, tail: 0.28, vol: 0.46 },
+    mg: { crack: 1650, body: 82, tail: 0.6, vol: 0.7 },
+    dmr: { crack: 1950, body: 78, tail: 0.85, vol: 0.8 },
     rakete: { crack: 700, body: 50, tail: 0.9, vol: 0.7 },
     gegner: { crack: 1900, body: 100, tail: 0.45, vol: 0.5 },
   }
