@@ -65,6 +65,14 @@ On wide windows (1241 px and above), switch between draft, editing, system and g
 
 Under **Projekt-DNA**, save the goal, visual direction and rules for this game. The notes stay in local storage and accompany messages to Claude for this project, alongside up to 20 local tuning overrides. Clear the fields and save to remove the notes. **Technik** shows current metrics and exports a JSON profile with the saved notes and game settings. It contains no scene geometry or game code.
 
+## Worlds, assets and play checks
+
+- **Neues Spiel → Weltgenerator** offers three blueprints per kit. Pick a seed from 1 to 50, toggle compact mode, or choose the unchanged layout. The diagram is schematic. Generated settings are saved in the project alongside the original kit logic.
+- **Assets → Assets suchen** lets you add up to 20 results to a per-project download queue. Review the licenses and click **Paket laden**. Existing imports are skipped. You can stop after the current item and resume later. The inventory counts files in completed download folders, excluding the built-in library.
+- **System → Leistung vergleichen** measures frame intervals for ten seconds. Repeat with the same window and camera. A lower quality trial is temporary. The target is a comparison criterion, not a frame limiter.
+- **Studio → Technik → Start testen** simulates movement before starting a run, checks runtime-specific conditions, and reloads the preview. It does not prove that the entire game can be completed.
+- **Studio → Technik → Szene als GLB** exports visible static meshes with base colors for Blender and glTF tools. It skips animated skins and custom shader meshes. Textures, logic, physics and animation are not transferred. Review asset licenses before sharing. The exporter stops at 25,000 objects or 96 MiB of source geometry.
+
 ## Example games
 
 Four games ship in this repo, one per kit. Each is a single `game.js` file on top of the shared engine.

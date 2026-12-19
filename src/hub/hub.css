@@ -620,3 +620,22 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
   #app.local[data-layout=create] .side,#app.local[data-layout=play] .side,
   #app.local[data-layout=dev] .chat,#app.local[data-layout=play] .chat{visibility:hidden}
 }
+
+.world-options,.world-plan:not([hidden]){display:grid;align-items:end;grid-template-columns:1fr 82px 44px;gap:10px}
+.world-options select,.world-options input{font:14px var(--font);height:42px;width:100%;border:1px solid var(--line);border-radius:11px;color:var(--ink);background:var(--panel-2);padding:0 10px}
+.world-options button{height:42px}
+.world-plan:not([hidden]){margin-top:12px;align-items:center;grid-template-columns:32% auto;gap:16px;font-size:13px}
+.world-plan canvas{width:100%;border-radius:10px;background-color:#17242d;background-image:radial-gradient(#415765 1px,transparent 1px);background-size:12px 12px}
+.world-plan p{color:var(--mute);margin:3px 0 6px}
+.world-plan label{display:flex;align-items:center}
+.world-plan input[type=checkbox]{width:auto;margin:0;accent-color:var(--sig-deep)}
+.packs{margin:8px 0 14px;padding:10px;background:var(--panel-2);border:1px solid var(--line);border-radius:11px;font-size:12px}
+.packs summary{cursor:pointer;font-weight:650}
+.packs .queue{margin:10px 0;color:var(--mute)}
+.packs :is(.installed,.queue)>div{display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid var(--line);padding:7px 0;overflow-wrap:anywhere}
+.packs button{flex:none}
+.bench select{background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px}
+.bench ol{list-style:none;padding:0;font:11px/1.6 var(--mono);color:var(--mute)}
+.bench li:first-child{color:var(--ink);font-weight:600}
+.desk .report:not(:empty){font-size:13px;margin:12px 0;padding:12px;background:var(--panel-2);border-radius:10px;line-height:1.75}
+.desk .report button{margin-top:8px}

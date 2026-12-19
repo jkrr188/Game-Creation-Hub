@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync, writeFileSync, existsSync, mkdirSync, watch, statSync, rmSync } from 'node:fs'
 import { createTracker } from './claude-activity.mjs'
 import { createAssets } from './asset-search.mjs'
+import { inventory } from './inventory.mjs'
 import { join, extname, resolve, sep, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -467,6 +468,7 @@ async function handle(req, res) {
 async function assetRoute(req, res, p, url) {
   const m = req.method
   try {
+    if (p === '/api/assets/inventory' && m === 'GET') return json(res, 200, { items: await inventory(assets.gameDir(url.searchParams.get('game'))) })
     if (p === '/api/assets/status' && m === 'GET') return json(res, 200, assets.status())
     if (p === '/api/assets/thumb' && m === 'GET') {
       const t = await assets.thumb(url.searchParams.get('u') || '')

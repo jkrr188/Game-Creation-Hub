@@ -1,3 +1,4 @@
+import { mountWorld } from './world-picker.js'
 import { kits, plan } from './blueprints.js'
 
 export function openStudio(api, initialIdea = '') {
@@ -13,6 +14,7 @@ export function openStudio(api, initialIdea = '') {
         ${Object.entries(kits).map(([id,k]) => `<button type="button" data-id="${id}">${k.name}</button>`).join('')}
       </div>
       <section aria-live="polite"><strong></strong><div></div></section>
+      <div class="world-picker" hidden></div>
       <small>Der lokale Start übernimmt nur die angezeigte Basis. Für weitere Wünsche kannst du deine Idee anschließend im Claude-Chat prüfen und abschicken.</small>
       <div role="alert"></div>
       <footer><button name="play">Lokal starten</button><button name="draft">Mit Chat-Entwurf öffnen →</button></footer>
@@ -23,12 +25,14 @@ export function openStudio(api, initialIdea = '') {
   idea.value = initialIdea.slice(0, idea.maxLength)
   const error = box.querySelector('[role=alert]')
   const picks = box.querySelectorAll('[data-id]')
+  const picker = mountWorld(box.querySelector('.world-picker'))
   let choice = '', busy = false
   function refresh() {
     const base = plan(idea.value, choice)
     for (const b of picks) b.setAttribute('aria-pressed', b.dataset.id === choice)
     box.querySelector('strong').textContent = base ? kits[base.id].name + '  ·  ' + kits[base.id].parts : 'Wähle eine Basis oder beschreibe dein Spiel.'
     box.querySelector('section div').textContent = base ? base.labels.join('  ·  ') || 'Standardwerte der Vorlage' : 'Zum Beispiel „Drift mit Turbo“ oder „Plattformer mit Mondgravitation“.'
+    picker.refresh(base?.id, idea.value)
     play.disabled = !base
     draft.disabled = !base || !idea.value.trim()
     error.textContent = ''
@@ -44,10 +48,12 @@ export function openStudio(api, initialIdea = '') {
     if (busy) return
     const base = plan(idea.value, choice)
     if (!base) return
+    const world = picker.value()
+    if (world) base.labels.push(picker.summary())
     busy = true
     for (const el of form.elements) el.disabled = true
     box.querySelector('strong').textContent = 'Projekt wird gebaut …'
-    const result = await api('/api/studio', { title: title.value, idea: idea.value, choice })
+    const result = await api('/api/studio', { title: title.value, idea: idea.value, choice, world })
     if (!result.slug) {
       busy = false
       for (const el of form.elements) el.disabled = false

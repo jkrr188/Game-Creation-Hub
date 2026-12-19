@@ -1,3 +1,4 @@
+import { mountPacks } from './packs.js'
 // Assets-Reiter: freie 3D-Modelle, Strecken/Orte, Böden und Himmel mit KI-Suche finden (Sketchfab, Poly Haven, ambientCG)
 // und von Claude einbauen lassen – Böden und Himmel auch „Sofort anwenden“ (live, ohne Claude).
 // Geht nur über den lokalen Dienst; die Seite lädt nie direkt von fremden Seiten (Bilder über /api/assets/thumb).
@@ -43,6 +44,7 @@ export function mountAssets({ slug, game, live }) {
     return
   }
   $('sysModels').hidden = false
+  const packs = mountPacks(slug, call, fmtMB)
   let hasToken = false, results = [], opener = null, searching = 0
   let importing = null // { key, name } solange ein Modell geladen wird
   const setStatus = (text, err) => { const s = $('findStatus'); s.textContent = text; s.classList.toggle('err', !!err) }
@@ -166,6 +168,7 @@ export function mountAssets({ slug, game, live }) {
     row('Art', KIND_NAME[m.kind || 'model']); row('Von', m.author); row('Lizenz', lic); row('Quelle', SOURCES[m.source]); row('Größe', [fmtFaces(m.faces), fmtMB(m.size)].filter(Boolean).join(' · '))
     const ext = h('a', 'md-ext', `Auf ${SOURCES[m.source]} ansehen`); ext.href = m.url; ext.target = '_blank'; ext.rel = 'noopener noreferrer'
     body.append(name, dl, ext)
+    packs.offer(body, m)
     if (m.lic === 'by') body.append(h('p', 'small', 'CC-BY: Der Name des Autors kommt automatisch in CREDITS.md.'))
     const kind = m.kind || 'model', quick = (kind === 'ground' || kind === 'sky') && !!live
     if (kind === 'world') body.append(h('p', 'small md-hint', moto ? 'Motocross: Orte kommen als Deko neben die Strecke (ohne Kollision). Eine ganze Modell-Strecke zum Fahren gibt es fürs Motorrad noch nicht.' : 'Das Auto fährt dann auf diesem Modell (Kollision aus den Flächen). Sehr große Modelle (über 300 k Dreiecke) gehen nicht.'))
@@ -231,6 +234,7 @@ export function mountAssets({ slug, game, live }) {
       removeEventListener('spielwerk:server', prog)
       importing = null
       if (r.error) { msg.className = 'md-msg err'; msg.textContent = r.error; if (r.needToken) { hasToken = false; renderSys() } sync(); return null }
+      packs.refresh()
       saved = r; msg.className = 'md-msg ok'; msg.textContent = `Gespeichert: ${r.path}`
       return r
     }

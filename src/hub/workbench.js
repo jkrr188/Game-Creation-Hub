@@ -4,7 +4,7 @@ const undo = new Map()
 const fmt = (r, v) => r.options?.find(([k]) => k === v)?.[1] ??
   (typeof v === 'boolean' ? (v ? 'An' : 'Aus') : Number((v * (r.show || 1)).toFixed(3)).toLocaleString('de-DE') + (r.unit ? ' ' + r.unit : ''))
 
-export function openWorkbench(slug, { game, runtime, rows, controls, restart, metrics }, idea) {
+export function openWorkbench(slug, { game, runtime, rows, controls, restart, metrics, scene, playcheck }, idea) {
   if (document.querySelector('.desk[open]')) return
   const list = available(runtime, rows)
   const box = document.createElement('dialog')
@@ -23,7 +23,11 @@ export function openWorkbench(slug, { game, runtime, rows, controls, restart, me
     <section hidden><p>Diese Notizen bleiben auf diesem Gerät und werden mit jeder Nachricht zu diesem Spiel an Claude gesendet.</p>
       <form><footer><button class="go">Lokal speichern</button></footer></form>
     </section>
-    <section hidden><p>Momentaufnahme der Vorschau</p><dl></dl><button class="export">Projektprofil als JSON</button></section>
+    <section hidden><p>Momentaufnahme der Vorschau</p><dl></dl><button class="export">Projektprofil als JSON</button>
+      <button class="check-start">Start testen</button>
+      <button class="glb">Szene als GLB</button>
+      <div class="report"></div>
+      <p>GLB für Blender, Godot oder Unreal. Statische sichtbare Geometrie mit Grundfarben. Keine Texturen, Animationen, Kollisionen oder Spiellogik. Bei Weitergabe Lizenzen in CREDITS.md beachten.</p></section>
     <div role="status"></div>`
   const $ = sel => box.querySelector(sel)
   const status = $('[role=status]')
@@ -66,6 +70,35 @@ export function openWorkbench(slug, { game, runtime, rows, controls, restart, me
       localStorage.setItem('spielwerk-dna:' + slug, JSON.stringify(values))
       status.textContent = 'Projekt-DNA gespeichert.'
     } catch { status.textContent = 'Lokaler Speicher ist nicht verfügbar.' }
+  }
+  $('.check-start').onclick = async () => {
+    const area = $('.report')
+    const button = $('.check-start')
+    button.disabled = true
+    area.textContent = 'Simuliere Start und lade die Vorschau neu …'
+    try {
+      const { checkStart } = await import('./playcheck.js')
+      const results = await playcheck(checkStart)
+      area.replaceChildren()
+      for (const result of results) add(area, 'div', (result.ok ? '✓ ' : 'Prüfen · ') + result.text)
+      const failures = results.filter(r => !r.ok)
+      if (failures.length) {
+        add(area, 'button', 'Claude-Entwurf').onclick = () => {
+          box.close()
+          dispatchEvent(new CustomEvent('spielwerk:draft', { detail: 'Prüfe die Startprobleme in ' + slug + ': ' + failures.map(r => r.text).join(', ') }))
+        }
+      }
+    } catch (e) { area.textContent = e.message }
+    finally { button.disabled = false }
+  }
+  $('.glb').onclick = async () => {
+    $('.glb').disabled = true
+    status.textContent = 'Geometrie wird gesammelt …'
+    try {
+      const { exportScene } = await import('./scene-export.js')
+      status.textContent = await exportScene(scene(), slug)
+    } catch (e) { status.textContent = 'Export fehlgeschlagen. ' + e.message }
+    finally { $('.glb').disabled = false }
   }
   $('.export').onclick = () => {
     const profile = { version: 1, slug, title: game.title, runtime, style: game.style, dna: memory(slug),

@@ -76,7 +76,7 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
 
   // ---------- Spiel-Infos ----------
   function gameDir(game) {
-    if (typeof game !== 'string' || !/^[a-z0-9][a-z0-9-]{0,40}$/.test(game)) return null
+    if (typeof game !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(game)) return null
     const d = resolve(ROOT, 'games', game)
     if (!d.startsWith(resolve(ROOT, 'games') + sep) || !existsSync(join(d, 'game.js'))) return null
     return d

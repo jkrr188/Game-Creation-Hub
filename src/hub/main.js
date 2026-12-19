@@ -1,3 +1,4 @@
+import { mountBenchmark } from './benchmark.js'
 // Hub: Oberfläche + Spiel-Vorschau. Lädt Engine, Physik und das aktive Spiel.
 import { bootWithHot } from '../kit/hot.js'
 import { STYLES, styleId } from '../kit/styles.js'
@@ -67,6 +68,7 @@ const liveAssets = {
 
 // ---------- Oberfläche ----------
 const tuneRows = loadTune(slug, game) // gespeicherte Regler-Werte vor dem Start anwenden
+let exportSource = null
 let liveSpec = null, restartGame = null, tuneUI = null
 // Ansicht-Einstellungen (für jedes Spiel gleich), gespeichert im Browser ('spielwerk-ansicht').
 // Welche Kamera-/Ton-Zeilen erscheinen, hängt von der Laufzeit ab (Verfolger-Kamera, Maus-Blick, Motor-Klang).
@@ -363,6 +365,7 @@ async function boot() {
   { const p = perfSummary(gpu, APP); gpu.where = p.where; gpu.full = p.full; const el = $('perfState'); el.textContent = p.text; el.classList.toggle('ok', p.full) }
   if (APP) APP.gpuStatus().then(st => { const f = st?.status; if (f) { metrics.laeuft += ` · Vulkan ${/^enabled/.test(f.vulkan) ? 'an' : 'aus'}`; renderMetrics() } }).catch(() => { })
   const scene = new THREE.Scene()
+  exportSource = scene
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 600)
   const stats = createStats()
   const audio = createAudio()
@@ -515,9 +518,10 @@ async function boot() {
     if (!window.__hub.manual) requestAnimationFrame(frame)
   }
   // Sicherheitsnetz: auf Hoch/Ultra 5 s lang unter 40 fps → einmal eine Stufe runter (nicht bei fester oder eigener Wahl)
+  const comparing = mountBenchmark({ current: () => api?.quality, change: setTier, fixed: !!hashTier })
   let slow = 0
   function adapt(fps) {
-    if (tierDowngraded || hashTier || window.__hub.manual || photo.on || !running || document.hidden || !api || api.g.paused) { slow = 0; return }
+    if (comparing() || tierDowngraded || hashTier || window.__hub.manual || photo.on || !running || document.hidden || !api || api.g.paused) { slow = 0; return }
     if (!['high', 'ultra', 'kino'].includes(api.quality) || store.get('spielwerk-grafik', '')) return
     // Ziel-FPS (Ansicht): Auto = 40, sonst 80 % des Ziels (Rennspiel 60 → unter 48 FPS)
     slow = fps < (PREFS.fpsTarget === 'auto' ? 40 : PREFS.fpsTarget * 0.8) ? slow + 1 : 0
@@ -563,5 +567,15 @@ async function boot() {
 }
 window.__hub = { ready: false, manual: false }
 // Lokaler Starter: Chat mit Claude Code einblenden (unabhängig vom Spiel, damit er auch bei Fehlern geht).
-if (document.querySelector('meta[name=spielwerk-token]')) import('./chat.js').then(m => m.startChat(slug, { game, runtime: RT, rows: tuneRows, controls: () => tuneUI, restart: () => restartGame?.(), metrics })).catch(e => console.error('Chat', e))
+async function playcheck(check) {
+  if (!api || !window.__hub.ready) throw Error('Vorschau wird noch geladen.')
+  if (running) throw Error('Nur vor dem ersten Spielstart verfügbar. Dein laufendes Spiel bleibt erhalten.')
+  try { return check(api, RT, game) } finally { await restartGame() }
+}
+if (document.querySelector('meta[name=spielwerk-token]')) {
+  import('./chat.js').then(m => m.startChat(slug, {
+    playcheck, scene: () => exportSource, game, runtime: RT, rows: tuneRows,
+    controls: () => tuneUI, restart: () => restartGame?.(), metrics,
+  })).catch(e => console.error('Chat', e))
+}
 boot().catch(e => { console.error(e); $('loadTxt').textContent = 'Fehler beim Start: ' + (e?.message || e); window.__hub.error = String(e?.stack || e) })
