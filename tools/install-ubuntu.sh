@@ -38,20 +38,20 @@ else no "GitHub-Zugang fehlt (für „Speichern“). Tipp: sudo apt install gh &
 
 echo "  … Pakete installieren"
 npm install --no-audit --no-fund >/dev/null && ok "Pakete" || { no "npm install ging nicht"; exit 1; }
+# Spielwerk-App (Electron, volle GPU-Leistung): Programm einmalig laden (~110 MB). Klappt es nicht, öffnet Spielwerk Chrome.
+# „Geladen“ = vollständig (dist/version + path.txt, wie electron/install.js), nicht nur das Programm.
+app_ok() { node app/start.cjs --installed 2>/dev/null; }
+if ! app_ok && ! node app/start.cjs --can-download 2>/dev/null; then
+  no "Spielwerk-App braucht Node.js 22.12 oder neuer (du hast $(node -v)), siehe LOKAL-STARTEN.md – bis dahin öffnet Spielwerk Chrome"
+elif ! app_ok && [ -f node_modules/electron/install.js ]; then
+  echo "  … Spielwerk-App laden (einmalig, ~110 MB)"
+  (cd node_modules/electron && timeout 900 node install.js >/dev/null 2>&1) || true
+fi
+app_ok && ok "Spielwerk-App" || no "Spielwerk-App nicht geladen – Spielwerk öffnet stattdessen Chrome"
 
 chmod +x start-spielwerk.sh
 APPS="$HOME/.local/share/applications"; mkdir -p "$APPS"
-cat > "$APPS/spielwerk.desktop" <<DESK
-[Desktop Entry]
-Type=Application
-Name=Spielwerk
-Comment=Spiele bauen mit Claude
-Exec="$DIR/start-spielwerk.sh"
-Icon=$DIR/tools/spielwerk.svg
-Terminal=false
-Categories=Development;Game;
-StartupNotify=false
-DESK
+bash tools/desktop-entry.sh "$DIR" > "$APPS/spielwerk.desktop"
 chmod +x "$APPS/spielwerk.desktop"
 ok "Im App-Menü: Spielwerk"
 DESKTOP="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"

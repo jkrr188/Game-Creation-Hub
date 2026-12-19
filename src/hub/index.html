@@ -87,8 +87,9 @@
       <div class="pane-scroll">
         <section class="blk">
           <h2 class="cap">Messwerte</h2>
+          <p id="perfState" class="perf" aria-live="polite">Grafik wird gestartet …</p>
           <dl id="metrics" class="metrics"></dl>
-          <div class="row"><button id="copyMetrics" class="ghost sm" type="button">Messwerte kopieren</button><button id="forceWebgl" class="ghost sm" type="button">WebGL erzwingen</button></div>
+          <div class="row"><button id="copyMetrics" class="ghost sm" type="button">Messwerte kopieren</button><button id="forceWebgl" class="ghost sm" type="button">WebGL erzwingen</button><button id="gpuMode" class="ghost sm" type="button" hidden>Sicherer Grafik-Modus</button></div>
           <p id="copyMsg" class="small" aria-live="polite"></p>
         </section>
         <section class="blk" id="sysModels" hidden>
