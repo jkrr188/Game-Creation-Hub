@@ -52,6 +52,7 @@ export function applyPose(model, st, dt, root, clock = 0) {
   m.position.set(st.x, st.y - st.sus * 0.6, st.z); m.quaternion.setFromEuler(E.set(-st.pitch - st.wh, st.yaw, st.roll))
   model.bars.rotation.y = st.steer * 0.3; model.wf.rotation.x += st.speed * dt * 3; model.wr.rotation.x += st.speed * dt * 3
   model.wf.position.y = 0.35 + st.sus * 0.6 - st.wh * 0.75; model.wr.position.y = 0.35 + st.sus * 0.6 + st.wh * 0.7
+  if (model.spin) for (const w of model.spin) w.rotateX(-st.speed * dt * 3)
   const r = model.rider
   if (st.crash > 0.5) {
     if (r.parent !== root) root.add(r)

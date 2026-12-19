@@ -770,7 +770,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       // Wie beim echten Motorrad: Gas dreht nach hinten (Nase hoch), Bremse nach vorne. Ohne Eingabe folgt die Nase der Flugkurve
       if (Math.abs(p) > 0.1) b.pv = clamp(b.pv + p * B.airPitch * dt, -5.2, 5.2)
       else b.pv += (wrap(Math.atan2(b.vy, Math.max(hv, 1)) - b.pitch) * B.assist - (b.pv - arcRate()) * 3) * dt
-      if (Math.abs(y) > 0.1) b.yv = clamp(b.yv + y * B.airSpin * dt, -2.2, 2.2); else b.yv += (wrap(hd - b.yaw) * B.assist * 2 - b.yv * 3) * dt
+      // Whip als Feder: Heck schnell raus bis ~65°, kurz gehalten, beim Loslassen schnappt das Motorrad zurück
+      const off = wrap(b.yaw - hd), held = Math.abs(y) > 0.1, k = held ? B.airSpin * 4 : B.assist * 8
+      b.yv = clamp(b.yv + (((held ? y * 1.15 : 0) - off) * k - b.yv * 1.6 * Math.sqrt(k)) * dt, -5, 5)
       b.pitch += b.pv * dt; b.yaw += b.yv * dt; air.pitch += b.pv * dt; air.yaw += b.yv * dt
       air.whip = Math.max(air.whip, Math.abs(wrap(b.yaw - hd)))
       if (inp.brake || inp.alt) b.pv += 2.5 * dt // Vollgas in der Luft: das schneller drehende Hinterrad hebt die Nase
@@ -780,7 +782,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if (b.y <= H(b.x, b.z)) land(dt)
     }
     b.trick += ((!b.ground && trick ? 1 : 0) - b.trick) * Math.min(1, dt * 9)
-    b.lean += ((b.ground ? -Math.atan((b.lat || 0) / B.gravity) * 0.6 : -b.steer * 0.2) - b.lean) * Math.min(1, dt * 8)
+    b.lean += ((b.ground ? -Math.atan((b.lat || 0) / B.gravity) * 0.6 : -(wrap(b.yaw - Math.atan2(b.vx, b.vz)) * 0.85 + b.steer * 0.15)) - b.lean) * Math.min(1, dt * 8) // in der Luft legt sich das Motorrad mit dem Whip flach
     for (const t of trees) if (Math.abs(t.x - b.x) < 0.8 && Math.abs(t.z - b.z) < 0.8 && b.y < t.y + 4 && !b.crash) crash('tree')
     for (const k of cows) if (mooT <= 0 && Math.hypot(k.position.x - b.x, k.position.z - b.z) < 6) { mooT = 3; audio.play('moo'); if (b.y - k.position.y < 3) call('cow') }
     b.x = clamp(b.x, T.x0 + 3, T.x0 + T.nx - 4); b.z = clamp(b.z, T.z0 + 3, T.z0 + T.nz - 4)
@@ -877,7 +879,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     } else if (ego) {
       // Kopf gleicht Neigung aus und schaut Richtung Landung; erst beim Salto dreht der Blick voll mit
       const wp = wrap(b.pitch), full = smooth(0.7, 1.4, Math.abs(wp))
-      want.setFromEuler(E.set(-wp * (0.5 + 0.5 * full), b.yaw, b.lean * 0.6)).multiply(FLIP); camQ.slerp(want, k(b.ground ? 16 : 30))
+      want.setFromEuler(E.set(-wp * (0.5 + 0.5 * full), b.yaw, b.lean * (b.ground ? 0.6 : 0.3))).multiply(FLIP); camQ.slerp(want, k(b.ground ? 16 : 30))
       cp3.set(b.side * b.trick * 0.35, 1.58 - b.sus * 0.8 + b.trick * 0.35 + (b.ground ? Math.sin(clock * 32) * spd * 0.0006 : 0), -0.25 - b.trick * 0.5).applyQuaternion(m.quaternion)
       camera.position.copy(m.position).add(cp3); camera.quaternion.copy(camQ)
     } else {
@@ -920,6 +922,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     mx.update({ place: race.place, total: nRiv + 1, lapText: `RUNDE ${Math.min(lap, LAPS)}/${LAPS}`, timeText: fmt(race.time), bestText: best ? `Beste ${fmt(best)}` : '', tower, hint, lines, paused: g.paused && !stage?.classList.contains('photo') })
   }
 
+  // Räder eines eigenen Modells: Gruppen namens front_wheel… / rear_wheel… (Achse = lokale x, oben = lokale z)
+  const wheelsOf = obj => { const out = []; obj.traverse(o => { if (!o.isMesh && /^(front|rear)_wheel/.test(o.name)) out.push(o) }); return out }
+
   return {
     async init(restore) {
       if (raceOn) startRace()
@@ -935,8 +940,18 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
         try {
           const obj = await loadModel(bm.url, { spec, ...bm })
           for (const c of model.bike.children) if (c !== model.rider && !(bm.keepWheels && (c === model.wf || c === model.wr))) c.visible = false
-          model.bike.add(obj); model.custom = obj; model.noRider = bm.rider === false
+          model.bike.add(obj); model.spin = wheelsOf(obj); model.custom = obj; model.noRider = bm.rider === false
         } catch (e) { reportModelError(e, hud) }
+      }
+      // Gegner-Modelle (spec.race.models: Liste): reihum auf die KI-Fahrer verteilt, Fahrer bleibt
+      const rms = (RACE.models || []).map(v => modelSpec(v, { size: 2.1 })).filter(Boolean)
+      if (rms.length) for (const r of rivals.riders) {
+        const ms = rms[r.k % rms.length]
+        try {
+          const obj = await loadModel(ms.url, { spec, ...ms })
+          for (const c of r.model.bike.children) if (c !== r.model.rider) c.visible = false
+          r.model.bike.add(obj); r.model.spin = wheelsOf(obj)
+        } catch (e) { reportModelError(e, hud); break }
       }
       // Boden, Fahrbahn, Himmel, Deko aus dem Spec; fehlt etwas, bleibt der Standard (Meldung + Fehlerkarte)
       const gs = groundSpec(W.ground), ts = groundSpec(spec.track?.surface)

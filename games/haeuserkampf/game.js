@@ -59,7 +59,9 @@ const spec = defineGame({
   pitch: 'Straßenschlacht zwischen Autos: Stell dir deine Waffen zusammen, kämpf dich durch drei Abschnitte und jag Autos als Bomben hoch.',
   style: 'realistic', quality: 'high',
   styleKeys: ['realistic', 'neon', 'comic', 'retro'], // Taste T schaltet im Spiel durch
-  graphics: { preset: 'shooter' }, // Grafik-Profil (Ansicht → Grafik-Profil), siehe docs/kit-api.md §6
+  // Grafik-Profil + eigene Standardwerte (Ansicht-Tab, docs/kit-api.md §6): klares Bild – wenig Dunst und Glühen,
+  // kein weichgezeichnetes indirektes Licht, scharfe Böden
+  graphics: { preset: 'shooter', ssgi: 'off', fog: 40, bloomAmt: 30, bloomThr: 160, ssr: 'off', ssrAmt: 0, aoAmt: 40, sharp: 0, grainAmt: 0, vigAmt: 45, contrast: 108, aniso: '16' },
   ...base,
   assetIdeas: { all: ['Sturmgewehr', 'Soldat', 'Schutzweste', 'Autowrack'], places: ['Altbau-Straße', 'Straßensperre', 'Kreuzung'], ground: ['Asphalt', 'Kopfsteinpflaster'], sky: ['Abendrot', 'Nacht'] },
   text: { over: 'Ausgeschaltet!' },
@@ -76,7 +78,7 @@ const spec = defineGame({
   rules: { mode: 'free' },
   mission: { gegner: 5 }, // Gegner je Abschnitt (3 Abschnitte, dazu Gegenangriffe mit 3, 5 und 7)
   world: {
-    zeit: 'abend', seed: 1, nass: 0.75, ground: { texture: 'lib:asphalt_alt', tile: 4 },
+    zeit: 'abend', seed: 1, nass: 0.15, ground: { texture: 'lib:asphalt_alt', tile: 4 },
     // autos = parkende Autos, sperren = quer stehende Autos mitten auf der Fahrbahn; wenige offene Häuser = mehr Bilder pro Sekunde
     viertel: { seed: 1, bloecke: [3, 3], begehbar: 0.35, maxBegehbar: 3, autos: 0.8, sperren: 1, baeume: 0.6, etagenHaus: 2 },
   },
