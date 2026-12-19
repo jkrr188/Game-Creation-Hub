@@ -444,7 +444,7 @@ export function yard({ T, root, b, model, stage, camera, place, chunks, ribbon, 
       const [x, z] = forward(active ? -9 : 0),
         [u, v] = forward(active ? 3 : 5)
       if (lab) {
-        camera.position.set(-Math.max(17, levels[level][1] * 0.83), 15, 35 + levels[level][1] / 2)
+        camera.position.set(Math.max(17, levels[level][1] * 0.83), 20 + levels[level][1] * 0.22, 35 + levels[level][1] / 2)
         camera.lookAt(0, 7, 35 + levels[level][1] / 2)
       } else {
         camera.position.set(x, Math.max(y + (active ? 6 : 1.74), T.height(x, z) + 1.5), z)

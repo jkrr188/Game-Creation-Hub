@@ -335,7 +335,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   }
   const side = (s, d) => { const p = T.at(s), x = p.x + Math.cos(p.yaw) * d, z = p.z - Math.sin(p.yaw) * d; return { x, z, y: T.height(x, z), yaw: p.yaw } }
   // Streckenrand: Stäbe + Band, Strohballen, Banner, Startgatter, Zielbogen, Tribünen mit Publikum, Zaun, Fahrerlager
-  const deko = buildDeko({ T, root, rnd, side, spec, startS, gateS })
+  const decorRoot = spec.mxMode === 2 ? new THREE.Group() : root
+  if (decorRoot !== root) { root.add(decorRoot); decorRoot.visible = false }
+  const deko = buildDeko({ T, root: decorRoot, rnd, side, spec, startS, gateS })
   const blocked = (x, z) => building && Math.abs(x)<40 && z<155 || deko.zones.some(q => Math.hypot(q.x - x, q.z - z) < q.r)
   const trees = []
   for (let k = 0; k < 6000 && trees.length < 480; k++) {
