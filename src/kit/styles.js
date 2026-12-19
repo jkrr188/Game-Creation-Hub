@@ -101,12 +101,37 @@ function weather(m, style, role) {
     m.roughnessNode = mix(materialRoughness, float(W.rough), c)
     if (W.spark) m.emissiveNode = materialEmissive.add(vec3(0.9, 0.95, 1).mul(step(0.93, mx_noise_float(positionWorld.mul(38)))).mul(c).mul(0.5)) // Schnee glitzert
   }
-  if (style === 'regen' && !['player', 'enemy', 'boss', 'glass'].includes(role)) {
+  if ((style === 'regen' || style === 'noir') && !['player', 'enemy', 'boss', 'glass'].includes(role)) {
     // Nass: alles dunkler + glatter; auf flachen Böden spiegelnde Pfützen
     const up = smoothstep(0.7, 0.95, normalWorld.y)
     const pud = smoothstep(0.08, 0.22, mx_noise_float(vec3(positionWorld.x.mul(0.16), 0.5, positionWorld.z.mul(0.16)))).mul(up)
     m.colorNode = vec4(materialColor.rgb.mul(mix(float(0.55), float(0.3), pud)), 1)
     m.roughnessNode = mix(materialRoughness.mul(0.45), float(0.03), pud)
+  }
+}
+// Stil auf den Oberflächen (Welt-Koordinaten, läuft mit der Welt mit statt am Bildschirm zu kleben)
+const wn = (p, sc, o = 0) => mx_noise_float(p.mul(sc).add(o)).mul(0.5).add(0.5)
+function surface(m, style, role) {
+  const p = positionWorld, fig = ['player', 'enemy', 'boss'].includes(role)
+  if (style === 'gemalt') {
+    // Pinselstriche: gestrecktes Rauschen in zwei Richtungen + große Farbflecken warm/kalt (wie Lasuren)
+    const st = wn(p, vec3(1.1, 5.5, 1.1)).mul(0.55).add(wn(p, vec3(5.5, 1.1, 1.1), 3.3).mul(0.45))
+    const tone = wn(p, 0.12, 7.7)
+    const c = materialColor.rgb.mul(float(0.84).add(st.mul(0.3))), warm = c.mul(vec3(1.08, 1.0, 0.86)), cool = c.mul(vec3(0.9, 0.98, 1.1))
+    m.colorNode = vec4(mix(cool, warm, tone), 1)
+  } else if (style === 'aquarell') {
+    // Pigment: feine Körnung + Pfützen-Ränder (dunkler) + ausgewaschene helle Stellen (Papier scheint durch)
+    const gran = wn(p, 7, 1.3), pool = wn(p, 0.35, 4.1), wash = smoothstep(0.55, 0.8, wn(p, 0.18, 9.9))
+    const c = materialColor.rgb.mul(float(0.9).add(gran.mul(0.14))).mul(float(1).sub(smoothstep(0.62, 0.72, pool).mul(0.12)))
+    m.colorNode = vec4(mix(c, vec3(0.98, 0.96, 0.9), wash.mul(fig ? 0.08 : 0.28)), 1)
+  } else if (style === 'lowpoly' || style === 'miniatur') {
+    // Facetten heben sich ab: helles Kantenlicht + je Flächenrichtung leicht andere Helligkeit
+    const face = dot(normalWorld, vec3(0.35, 0.55, -0.25)).mul(0.07)
+    m.colorNode = vec4(materialColor.rgb.mul(float(1).add(face)), 1)
+    m.emissiveNode = materialEmissive.add(rim(style === 'miniatur' ? 0.12 : 0.2, [1, 0.97, 0.92]))
+  } else if (style === 'toon' && !fig) {
+    // Toon: leichte Farbflecken in der Fläche (gemalte Hintergründe wie im Zeichentrick)
+    m.colorNode = vec4(materialColor.rgb.mul(float(0.93).add(wn(p, 0.25, 2.2).mul(0.12))), 1)
   }
 }
 // Flach (Low-Poly/Miniatur): statt des Bilds nur seine Mittelwert-Farbe (kleinste Mip-Stufe) – Flächen bleiben einfarbig
@@ -226,6 +251,8 @@ export function makeMaterial(style, role, opts = {}) {
   if (style === 'neon' && (role === 'ground' || role === 'ramp')) m.emissiveNode = materialEmissive.add(neonGrid())
   if (style === 'retro') m.vertexNode = snapVertex()
   if (base === 'realistic' && !opts.emissive) weather(m, style, role)
+  if (!opts.emissive && !opts.vertexColors && !m.colorNode) surface(m, style, role)
+  if (style === 'retro' && m.map) { const t = m.map.clone(); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter; t.needsUpdate = true; m.map = t } // grobe Texel wie auf der Konsole
   m.userData.role = role
   return m
 }

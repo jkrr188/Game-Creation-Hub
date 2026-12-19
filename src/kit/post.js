@@ -44,7 +44,7 @@ export const STYLE_LOOK = {
   retro: { grade: 'retro', retro: true, bloom: [0.08, 0.2, 0.95], needs: true, grain: 0, noCa: true },
   gemalt: { grade: 'oelbild', paint: true, bloom: [0.16, 0.6, 2.4], needs: true, grain: 0 },
   aquarell: { grade: 'aquarell', line: { w: 1.6, k: 0.65, soft: true }, paper: true, poster: 9, bloom: [0.06, 0.4, 0.95], needs: true, grain: 0, noCa: true },
-  noir: { grade: 'noir', bloom: [0.2, 0.5, 2.4], grain: 2, noCa: true, noEye: true },
+  noir: { grade: 'noir', bloom: [0.2, 0.5, 2.4], grain: 2, noCa: true, noEye: true, rain: 0.6, needs: true },
   neon: { grade: 'neon', line: { w: 1.4, k: 1, glow: true }, bloom: [0.4, 0.5, 1.0], needs: true },
   regen: { grade: 'regen', line: { w: 1.0, k: 0.22, glow: true, cap: true }, rain: true, bloom: [0.45, 0.55, 0.85], needs: true },
   goldstunde: { grade: 'gold', bloom: [0.32, 0.6, 1.7] },
@@ -334,7 +334,7 @@ export function createPost(renderer, scene, camera) {
         return smoothstep(0.08, 0, abs(f.x.sub(0.5))).mul(smoothstep(0.0, 0.3, f.y).mul(smoothstep(1, 0.6, f.y))).mul(step(0.86, h))
       }
       const streak = layer(0.09, 2.6, 3.1).mul(0.5).add(layer(0.05, 1.7, 7.7).mul(0.3))
-      out = vec4(out.rgb.add(vec3(0.6, 0.7, 0.85).mul(streak).mul(0.22)), 1); fx.push('Regen')
+      out = vec4(out.rgb.add(vec3(0.6, 0.7, 0.85).mul(streak).mul(0.22 * (L.rain === true ? 1 : L.rain))), 1); fx.push('Regen')
     }
     if (styleFx && L.tilt) {
       // Tilt-Shift: scharfer Streifen in der Mitte, oben/unten stark unscharf (wie ein Makro-Foto einer Modell-Landschaft)
