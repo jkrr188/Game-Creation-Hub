@@ -474,6 +474,7 @@ async function boot() {
   }
   photo = createPhoto({ stage: $('stage'), canvas, camera, post, renderer, resize, draw: () => draw(), getApi: () => api, hud, onChange: on => { if (!on) input.read() } })
 
+  let mxMode = 0
   bootWithHot({
     schema: 1,
     getState: () => api ? { ...api.state(), running, game: slug } : null,
@@ -497,7 +498,7 @@ async function boot() {
     api?.dispose(); api = null // Hauptschleife wartet, bis das neue Spiel fertig ist
     $('overOv').classList.add('hidden')
     const { trackSurface, ...lw } = liveWorld
-    liveSpec = { ...game, slug, quality: tier, camera: [...game.camera], world: { ...game.world, ...lw }, ...(trackSurface ? { track: { ...game.track, surface: trackSurface } } : {}) }
+    liveSpec = { ...game, slug, mxMode, quality: tier, camera: [...game.camera], world: { ...game.world, ...lw }, ...(trackSurface ? { track: { ...game.track, surface: trackSurface } } : {}) }
     tuneUI?.started() // Neustart-Hinweis zurücksetzen: das neue Spiel nutzt die aktuellen Werte
     const next = runGame({ R, scene, camera, renderer, spec: liveSpec, audio, hud })
     await next.init(restore)
@@ -513,6 +514,40 @@ async function boot() {
   }
 
   $('playBtn').onclick = async () => { const ok = await audio.unlock(); metrics.audio = ok ? 'an' : 'blockiert'; running = true; $('startOv').classList.add('hidden'); canvas.focus?.(); renderMetrics() }
+  if (slug === 'dreckflug-mx') {
+    const play = $('playBtn')
+    const launch = play.onclick
+    $('ovPitch').textContent = 'Wähle deine Disziplin'
+    const choices = document.createElement('div')
+    choices.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:12px 0'
+    play.before(choices)
+    let busy = false
+    for (const [mode,title] of ['Rennen','Track Builder','Jump Lab'].entries()) {
+      const button = mode ? document.createElement('button') : play
+      button.className = 'play'
+      button.style.cssText = 'flex:1;min-width:105px;margin:0;padding:13px 10px;font-size:15px;white-space:nowrap;'+(mode?'background:#283542;color:white;border:1px solid #536474':'')
+      button.textContent = title
+      choices.append(button)
+      button.onclick = async () => {
+        if (busy) return
+        busy = true
+        try {
+          audio.unlock()
+          if (mode !== mxMode) { mxMode = mode; await startGameWithHooks(null) }
+          await launch()
+        } finally { busy = false }
+      }
+    }
+    const note = document.createElement('p')
+    note.textContent = 'Track Builder · Freies Bauen und Fahren  /  Jump Lab · Sechs Sprungprüfungen  /  M · Menü'
+    choices.after(note)
+    addEventListener('keydown', e => {
+      if(e.code !== 'KeyM'||e.repeat||busy||photo?.on||e.target.closest?.('input,textarea,select,[contenteditable]')) return
+      running = !running
+      $('startOv').classList.toggle('hidden',running)
+      if(!running) document.exitPointerLock?.()
+    })
+  }
   $('againBtn').onclick = async () => { await startGameWithHooks(null); running = true }
 
   // Hauptschleife
