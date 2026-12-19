@@ -1,3 +1,4 @@
+import {terrainRange} from './moto/distance.js'
 import { yard } from './moto/yard.js'
 // Motocross-Laufzeit: Strecke aus Segmenten -> Höhenkarte, Arcade-Motorrad, Tricks, Ego-Kamera.
 // Rennen gegen KI-Fahrer mit Startgatter + TV-Wiederholung (moto/race.js), Streckenrand (moto/deko.js), Fahrer (moto/bike.js), HUD (moto/hud.js).
@@ -71,9 +72,9 @@ function design(def, B) {
         // durchzieht, landet immer noch im Hang. landH höher als h = Step-up, niedriger = Step-down
         f.landH ??= f.h
         const range = q => { const w = v * q, vy = w * Math.sin(f.theta); return w * Math.cos(f.theta) * (vy + Math.sqrt(Math.max(0, vy * vy - 2 * B.gravity * (f.landH - f.h)))) / B.gravity }
-        const need = f.fill ? 0.66 : 0.6
+        const need = def.id ? 0.72 : f.fill ? 0.66 : 0.6
         f.gap = Math.round(Math.max(range(need), f.bus ? f.bus * 4 + 2 + f.landH * 1.8 : 0))
-        f.land = Math.max(f.landH * LAND, range(1) * 1.2 - f.gap)
+        f.land = Math.max(f.landH * LAND, range(1) * (def.id ? 1.34 : 1.2) - f.gap)
         f.min = Math.sqrt((v * need) ** 2 + 2 * B.gravity * f.h) // Mindesttempo am Rampenfuß
         // Tempo nach der Landung: Fallhöhe gibt Schwung, Luftwiderstand (rund 14 % Energie) und Aufprall kosten welchen
         v = 0.95 * Math.sqrt(v * v * 0.86 + 2 * B.gravity * (f.h - f.landH * 0.65))
@@ -114,7 +115,7 @@ function buildTrack(def) {
   const nx = Math.ceil(Math.max(...pts.map(p => p.x)) + 60) - x0 + 1, nz = Math.ceil(Math.max(...pts.map(p => p.z)) + 60) - z0 + 1
   const ambient = (x, z) => {
     const e = Math.min(x - x0, z - z0, x0 + nx - 1 - x, z0 + nz - 1 - z)
-    return BASE + 1.8 * Math.sin(x * 0.021 + 0.7) * Math.cos(z * 0.016) + 1.1 * Math.sin((x + z) * 0.037) + 20 * (1 - smooth(0, 34, e))
+    return BASE + 1.8 * Math.sin(x * 0.021 + 0.7) * Math.cos(z * 0.016) + 1.1 * Math.sin((x + z) * 0.037) + 20 * (1 - smooth(0, def.id ? 14 : 34, e))
   }
   const raw = pts.map(p => ambient(p.x, p.z))
   const avg = (get, r) => pts.map((_, i) => { let a = 0, c = 0; for (let j = -r; j <= r; j += 4) { a += get((i + j + N) % N); c++ } return a / c })
@@ -133,7 +134,7 @@ function buildTrack(def) {
   for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
     const c = iz * nx + ix, X = ix + x0, Z = iz + z0, amb = ambient(X, Z), i = near[c]
     // Weite Hügel nur abseits der Strecke (nah an der Strecke bleibt alles wie geplant)
-    const hill = 5.5 * Math.sin(X * 0.0105 + 1.3) * Math.cos(Z * 0.0125 - 0.4) + 2.4 * Math.sin(X * 0.026 + Z * 0.019) + 3
+    const hill = (def.id ? .35 : 1) * (5.5 * Math.sin(X * 0.0105 + 1.3) * Math.cos(Z * 0.0125 - 0.4) + 2.4 * Math.sin(X * 0.026 + Z * 0.019) + 3)
     H[c] = amb + hill
     if (i < 0) continue
     const p = pts[i], dx = X - p.x, dz = Z - p.z
@@ -209,14 +210,14 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3))
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2))
     geo.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); geo.setIndex(I)
-    const key = Math.floor(cx / (CH * 2)) + ':' + Math.floor(cz / (CH * 2))
-    if (!blocks.has(key)) blocks.set(key, []); blocks.get(key).push({ geo, cells })
+    const key = building ? cx+':'+cz : Math.floor(cx / (CH * 2)) + ':' + Math.floor(cz / (CH * 2))
+    if (!blocks.has(key)) blocks.set(key, []); blocks.get(key).push({ geo, cells, w, l })
   }
   for (const list of blocks.values()) {
     const geo = list.length > 1 ? mergeGeometries(list.map(c => c.geo), false) : list[0].geo, cells = list.flatMap(c => c.cells)
     if (list.length > 1) list.forEach(c => c.geo.dispose())
     const m = mesh(geo, 0xffffff, null, null, 'rock'); m.userData.matOpts = { color: 0xffffff, vertexColors: true, map: grain }; m.userData.castShadow = false
-    root.add(m); chunks.push({ geo, cells, m })
+    root.add(m); chunks.push({ geo, cells, m, lod: building ? terrainRange(geo,list[0].w,list[0].l) : null })
   }
   function paint() {
     const pal = COLORS[style] || COLORS[styleBase(style)] || COLORS.toon, a = new THREE.Color(pal.grass), b = new THREE.Color(pal.dirt), c = new THREE.Color()
@@ -316,7 +317,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   const M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
   function instanced(geo, color, role, list) {
     const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial(), list.length)
-    m.userData.role = role; if (color != null) m.userData.matOpts = { color }; m.frustumCulled = false
+    m.userData.role = role; if (color != null) m.userData.matOpts = { color }; m.frustumCulled = building
     const tint = new THREE.Color()
     list.forEach((t, i) => {
       m.setMatrixAt(i, M.compose(V.set(t.x, t.y, t.z), Q.setFromAxisAngle(UP, t.r || 0), S.setScalar(t.s || 1)))
@@ -329,7 +330,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     const out = []
     for (let k = 0; k < n * 12 && out.length < n; k++) {
       const p = T.pts[Math.floor(rnd() * T.N)], d = (rnd() < 0.5 ? -1 : 1) * (a + rnd() * (b - a)), x = p.x + Math.cos(p.yaw) * d, z = p.z - Math.sin(p.yaw) * d, l = T.lat[T.cell(x, z)]
-      if (l >= a - 0.5) out.push({ x, z, y: T.height(x, z), r: rnd() * 6.3, c: 0.75 + rnd() * 0.45, ...make() })
+      if (l >= a - 0.5 && !(spec.track.id && z<90 && Math.abs(x)<30)) out.push({ x, z, y: T.height(x, z), r: rnd() * 6.3, c: 0.75 + rnd() * 0.45, ...make() })
     }
     return out
   }
@@ -338,7 +339,17 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   const decorRoot = spec.mxMode === 2 ? new THREE.Group() : root
   if (decorRoot !== root) { root.add(decorRoot); decorRoot.visible = false }
   const deko = buildDeko({ T, root: decorRoot, rnd, side, spec, startS, gateS })
-  const blocked = (x, z) => building && Math.abs(x)<40 && z<155 || deko.zones.some(q => Math.hypot(q.x - x, q.z - z) < q.r)
+  const blocked = (x, z) => building && (Math.abs(x)<40 && z<155 || spec.track.id && T.lat[T.cell(x,z)]>22) || deko.zones.some(q => Math.hypot(q.x - x, q.z - z) < q.r)
+  if(spec.track.id){
+    // Forest beyond the construction pad. Keep the centre available for new lines.
+    const forest=[]
+    for(let i=0;i<1450;i++){
+      const x=T.x0+4+rnd()*(T.nx-8),z=T.z0+4+rnd()*(T.nz-8)
+      if(Math.min(x-T.x0,z-T.z0,T.x0+T.nx-x,T.z0+T.nz-z)>18)continue
+      forest.push({x,z,y:T.height(x,z)-1.4,s:.65+rnd()*1.25,c:.5+rnd()*.55})
+    }
+    for(const [w,h,y] of [[2.55,7,3.8],[1.8,5.6,6.6]])instanced(new THREE.ConeGeometry(w,h,7).translate(0,y,0),spec.track.id==='ridge'?0x375142:0x405e39,'tree',forest)
+  }
   const trees = []
   for (let k = 0; k < 6000 && trees.length < 480; k++) {
     const x = T.x0 + 6 + rnd() * (T.nx - 12), z = T.z0 + 6 + rnd() * (T.nz - 12)
@@ -391,7 +402,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   for (const f of T.feats) {
     if (f.type === 'start') decal(f.s, 2.5, checker) // Zielbogen + Startgatter baut moto/deko.js
     if (f.type === 'turbo') decal(f.s + 2, 4, arrows)
-    if (f.name) sign(f.s - 2, f.name)
+    if (f.name && !spec.track.id) sign(f.s - 2, f.name)
     if (f.v0) { // Tempo-Tafel am Rand: rot = Vollgas-Sprung
       const p = side(f.s - 12, -(T.W + 2.2)), grp = new THREE.Group(); grp.position.set(p.x, p.y, p.z); grp.rotation.y = p.yaw
       const tex = textTex(256, 160, (c, w, h) => { c.fillStyle = f.gas ? '#d62828' : '#1747c9'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '900 92px sans-serif'; c.fillText(Math.round((f.min || f.v0) * 3.6) + '+', w / 2, 92); c.font = '700 36px sans-serif'; c.fillText('km/h', w / 2, 140) })
@@ -859,7 +870,13 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     return t < 0.92 && rel.distanceTo(seg.multiplyScalar(t)) < 1.1
   }
   function render(dt, snap) {
-    if (workshop?.render()) { stepPuffs(dt); fx.update(dt,true); return }
+    const parked=workshop?.render()
+    if (workshop) {
+      const eye=parked?camera.position:b
+      const radius=quality==='low'?112:quality==='ultra'?225:160
+      for(const chunk of chunks)chunk.lod(eye.x,eye.z,radius)
+    }
+    if (parked) { stepPuffs(dt); fx.update(dt,true); return }
     if (workshop) model.rider.visible = !model.noRider
     fx.update(dt, true)
     stepPuffs(dt); for (const [i, q] of balloons.entries()) q.b.position.y = q.y + Math.sin(clock * 0.4 + i) * 1.5
@@ -970,7 +987,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if (W.scenery) await loadScenery(W.scenery)
       applyTerrain(); applyTrack()
       paint(); showDetail(); applyStyle(ctx, style, quality); poseAll(0);
-      if (building) workshop=yard({T,root,b,model,stage,camera,place,chunks,ribbon,puff,lab:spec.mxMode===2,audio,slug:spec.slug})
+      if (building) workshop=yard({park:spec.track,teleport,T,root,b,model,stage,camera,place,chunks,ribbon,puff,paint,lab:spec.mxMode===2,audio,slug:spec.slug})
        camera.position.set(b.x - Math.sin(b.yaw) * 6, b.y + 3, b.z - Math.cos(b.yaw) * 6); render(0, true); call('start')
     },
     setInput(i) {
