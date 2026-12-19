@@ -620,3 +620,12 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
   #app.local[data-layout=create] .side,#app.local[data-layout=play] .side,
   #app.local[data-layout=dev] .chat,#app.local[data-layout=play] .chat{visibility:hidden}
 }
+
+.world-options,.world-plan:not([hidden]){display:grid;align-items:end;grid-template-columns:1fr 82px 44px;gap:10px}
+.world-options select,.world-options input{font:14px var(--font);height:42px;width:100%;border:1px solid var(--line);border-radius:11px;color:var(--ink);background:var(--panel-2);padding:0 10px}
+.world-options button{height:42px}
+.world-plan:not([hidden]){margin-top:12px;align-items:center;grid-template-columns:32% auto;gap:16px;font-size:13px}
+.world-plan canvas{width:100%;border-radius:10px;background-color:#17242d;background-image:radial-gradient(#415765 1px,transparent 1px);background-size:12px 12px}
+.world-plan p{color:var(--mute);margin:3px 0 6px}
+.world-plan label{display:flex;align-items:center}
+.world-plan input[type=checkbox]{width:auto;margin:0;accent-color:var(--sig-deep)}

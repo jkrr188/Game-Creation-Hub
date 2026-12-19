@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
-    "check": "node tests/studio.mjs && node tests/docs.mjs && node tests/activity.mjs && node tests/app.mjs && node tests/e2e/hub.mjs && node tests/e2e/moto.mjs && node tests/e2e/foot.mjs && node tests/e2e/haeuserkampf.mjs && node tests/e2e/huepf.mjs && node tests/e2e/bau.mjs && node tests/server.mjs",
+    "check": "node tests/worlds.mjs && node tests/studio.mjs && node tests/docs.mjs && node tests/activity.mjs && node tests/app.mjs && node tests/e2e/hub.mjs && node tests/e2e/moto.mjs && node tests/e2e/foot.mjs && node tests/e2e/haeuserkampf.mjs && node tests/e2e/huepf.mjs && node tests/e2e/bau.mjs && node tests/server.mjs",
     "start": "node tools/hub-server.mjs"
   },
   "dependencies": {
