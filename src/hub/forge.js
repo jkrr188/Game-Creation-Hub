@@ -164,5 +164,10 @@ export function mountForge({ project, editor, input, launch, api }) {
   window.addEventListener('keydown', e => { if (e.key === 'F8' && !e.repeat) { e.preventDefault(); open(true) } }, true)
   text.value = sessionStorage.getItem(cache) || ''
   sessionStorage.removeItem(cache)
-  refresh()
+  const initial = sessionStorage.getItem('forge-open:' + project)
+  if (initial) {
+    sessionStorage.removeItem('forge-open:' + project)
+    text.value = initial
+    open(false)
+  } else refresh()
 }

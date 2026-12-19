@@ -1,5 +1,6 @@
 // Reine Daten: Vorschau und Projektgenerator verwenden denselben Bauplan.
 export const worlds = {
+  nachtflut: [['Brandung', /brandung/i], ['Sturmflut', /schnell|sturm/i], ['Ebbe', /leicht|ebbe/i]],
   'schrott-derby': [['Slalom', /slalom|drift/i], ['Sprungring', /stunt|rampe|sprung/i], ['Pulverfass', /explos|fass|chaos/i]],
   'dreckflug-mx': [['Einsteigerrunde', /einfach|training/i], ['Rhythmus', /wellen|rhythm/i], ['Flugschule', /flug|sprung|stunt/i]],
   haeuserkampf: [['Altstadt', /altstadt|gassen/i], ['Boulevard', /boulevard|breite straßen/i], ['Hochviertel', /hoch|dach/i]],
@@ -16,7 +17,19 @@ export function makeWorld(id, config) {
   const changes = { 'world.seed': seed }
   const points = []
   let info
-  if (id === 'schrott-derby') {
+  if (id === 'nachtflut') {
+    const radius = compact ? 16 : 22
+    changes['rules.radius'] = radius
+    changes['rules.interval'] = [30, 20, 45][variant]
+    changes['enemies.speed'] = [2.4, 3.2, 1.9][variant]
+    changes['rules.trees'] = compact ? 20 : 36
+    points.push([0, 0, 'insel'], [0, 29, 'exit'])
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2 * Math.PI / 3 + (seed % 7 - 3) * 0.065
+      points.push([Math.sin(a) * radius, -Math.cos(a) * radius, 'battery'])
+    }
+    info = '3 Batterien · ' + radius + ' m bis zum Mast · alle ' + changes['rules.interval'] + ' s eine Welle'
+  } else if (id === 'schrott-derby') {
     const props = []
     const size = compact ? 104 : 136
     const n = compact ? 6 : 8

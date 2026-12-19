@@ -25,7 +25,7 @@ let slug = 'dreckflug-mx'
 try { const s = localStorage.getItem('spielwerk-spiel'); if (Object.hasOwn(GAMES, s)) slug = s } catch { }
 if (projects[slug]) {
   try { GAMES[slug] = (await projects[slug].load()).default }
-  catch (e) { console.error('Studio', e); slug = 'dreckflug-mx' }
+  catch (e) { console.error('Studio', e); window.__forgeFailed = slug; slug = 'dreckflug-mx' }
 }
 const game = GAMES[slug]
 

@@ -6,14 +6,14 @@ if (token) {
   if (raw) {
     const patch = JSON.parse(raw)
     const timer = setInterval(() => {
-      if (window.__hub?.ready) {
+      if ((window.__hub?.ready && window.__forgeFailed !== patch.id)) {
         clearInterval(timer)
         sessionStorage.removeItem(key)
         document.getElementById('restoreForge')?.remove()
       }
     }, 500)
     setTimeout(() => {
-      if (window.__hub?.ready || sessionStorage.getItem(key) !== raw) return
+      if ((window.__hub?.ready && window.__forgeFailed !== patch.id) || sessionStorage.getItem(key) !== raw) return
       const btn = document.createElement('button')
       btn.id = 'restoreForge'
       btn.textContent = 'Start hängt? Vorigen Patch wiederherstellen'

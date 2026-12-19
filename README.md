@@ -87,7 +87,15 @@ Under **Projekt-DNA**, save the goal, visual direction and rules for this game. 
 
 ## Example games
 
-Four games ship in this repo, one per kit. Each is a single `game.js` file on top of the shared engine.
+Five games ship with Spielwerk. Each defines its gameplay in a single `game.js` file on top of the shared engine.
+
+### Nachtflut – island survival
+
+Select **Nachtflut** to play immediately. To make your own version, try “Zombie-Survival auf einer Insel mit 6 Zombies” in **Neues Spiel**. Choose **Mit Live Forge öffnen** to carry the idea into the editor. Review the prompt and send it when you’re ready to use Claude.
+
+Walk up to a battery crate and carry it back to the radio mast. Each delivery restores health and ammo and strengthens the mast’s defensive pulse. Bring back all three batteries and survive three waves to unlock evacuation at the southern beacon. Stay on the island to keep fighting.
+
+Try a first patch while playing. Mark a spot with **F8** and ask for cover between the battery and the mast. Compatible reloads retain mission progress so you can test the route again.
 
 ### Häuserkampf: tactical shooter in a city you can walk into
 
@@ -250,7 +258,7 @@ export default defineGame({
 
 ## From toy to big game
 
-Spielwerk is a **prototype today**. Four games in four genres prove the loop: describe, watch, play, tune. The design is meant to grow, though:
+Spielwerk is a **prototype today**. Five games across four kits prove the loop: describe, watch, play, tune. The design is meant to grow, though:
 
 - **No line limit per game.** `game.js` stays the overview, and bigger games split into `rules.js`, `levels.js`, `bosses.js`, `story.js` and so on in the same folder.
 - **Patterns move into the kit.** Anything two games need becomes a tested kit system, so every later game gets it for free.

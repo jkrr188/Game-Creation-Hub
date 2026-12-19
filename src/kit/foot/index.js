@@ -221,7 +221,16 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     } else {
       const c = world.createCollider(R.ColliderDesc.cuboid(half + 30, 0.5, half + 30).setTranslation(0, -0.5, 0).setFriction(1).setCollisionGroups(grp(G_WORLD)), fixed)
       surfOf.set(c.handle, surfaceOf(groundTex?.spec?.texture || (typeof W.ground === 'string' ? W.ground : W.ground?.texture) || 'beton'))
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(size + 60, size + 60), new THREE.MeshBasicMaterial())
+      const floor = W.island ? new THREE.CircleGeometry(half, 64) : new THREE.PlaneGeometry(size + 60, size + 60)
+      const ground = new THREE.Mesh(floor, new THREE.MeshBasicMaterial())
+      if (W.island) {
+        const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshStandardMaterial({ color: 0x174457, roughness: 0.32 }))
+        sea.rotation.x = -Math.PI / 2; sea.position.y = -0.08; sea.userData.ownGeo = sea.userData.ownMat = true; root.add(sea)
+        for (let i = 0; i < 32; i++) {
+          const a = i * Math.PI / 16
+          addBox({ x: Math.sin(a) * half, z: Math.cos(a) * half, w: half * 0.21, h: 4, d: 0.5, yaw: i * 11.25, mesh: false, cover: false })
+        }
+      }
       ground.rotation.x = -Math.PI / 2; ground.userData.role = 'ground'; ground.userData.matOpts = { repeat: (size + 60) / 8 }; ground.userData.castShadow = false
       root.add(ground); groundMesh = ground; applyGroundTex()
       if (W.walls !== false) { // Rand: Betonmauer
@@ -485,7 +494,26 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     if (e.sees) { e.seeT += dt; e.last = pl.pos.clone() } else e.seeT = 0
     // Zustände
     let goal = null, speed = 0, faceTo = null, wantCrouch = false
-    if (e.state === 'patrol') {
+    if (e0.infected) {
+      // Nahkampfangriff nur bei freier Sicht. Bei Hindernissen seitlich ausweichen.
+      e.fireCd -= dt
+      faceTo = pl.pos
+      speed = e0.speed * (e.runner ? 1.48 : 1)
+      goal = pl.pos
+      if (e.stuck > 0.22) e.detour = 0.65
+      if (e.detour > 0) {
+        e.detour -= dt
+        goal = { x: e.pos.x + dz * e.strafe, z: e.pos.z - dx * e.strafe }
+      }
+      if (dist < 1.48 && Math.abs(pl.pos.y - e.pos.y) < 1.5 && pl.alive && losTo(ep, pe)) {
+        speed = 0
+        if (e.fireCd <= 0) {
+          e.fireCd = 1.1; e.anim.swipe = 0.42
+          hurtPlayer(e0.damage, e, 'Infizierter')
+        }
+      }
+      e.anim.swipe = Math.max(0, (e.anim.swipe || 0) - dt)
+    } else if (e.state === 'patrol') {
       if (e.sees && e.seeT > 0.12) alertEnemy(e, pl.pos)
       if (!e.hold && e.patrol.length) {
         const t = e.patrol[e.pi % e.patrol.length]
@@ -606,7 +634,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     const pts = (head ? 150 : 100) * g.combo
     g.score += pts; hud.pop?.(`+${pts}${g.combo > 1 ? ' ×' + g.combo : ''}`)
     fhud.hitmarker(true, head); sfx.kill(); if (head) fx.hitstop(0.035)
-    fhud.feed(`Du <em>✕</em> Soldat${head ? ' · <em>Kopfschuss</em>' : ''}${weapon ? ' · ' + WEAPONS[weapon]?.name : ''}`)
+    fhud.feed(`Du <em>✕</em> ${E().infected ? 'Infizierter' : 'Soldat'}${head ? ' · <em>Kopfschuss</em>' : ''}${weapon ? ' · ' + WEAPONS[weapon]?.name : ''}`)
     if (rnd() < (E().drop ?? 0.45)) dropCrate(e.pos)
     // Alle in Hörweite sind alarmiert
     for (const o of enemies) if (o !== e && o.alive && o.pos.distanceTo(e.pos) < 20) alertEnemy(o, pl.pos)
@@ -1231,7 +1259,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       applyLook()
       if (quality !== 'low') for (let i = 0; i < 4; i++) fx.flash(new THREE.Vector3(0, -50, 0), 0xffb060, 0, 0.001, 1) // Licht-Pool vorab: kein Ruckler beim ersten Schuss
       render(0)
-      call('start')
+      call('start', restore?.mission)
       world.step()
       if (waves) { g.wave = Math.max(0, (restore?.wave || 1) - 1); startWave() }
     },
@@ -1242,7 +1270,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     setCamera() { },
     get style() { return style }, get quality() { return quality }, get camera() { return 'ego' }, get cameras() { return cams },
     state() {
-      return { style, quality, cam: 'ego', wave: g.wave, score: g.score, player: { p: [pl.pos.x, pl.pos.y, pl.pos.z], yaw: pl.yaw, pitch: pl.pitch, hp: pl.hp, ammo: Object.fromEntries(Object.entries(pl.ammo).map(([k, v]) => [k, { ...v }])), weapon: curId(), grounded: pl.grounded, crouch: pl.crouched, ads: pl.ads, world: W.model?.url || null } }
+      return { style, quality, cam: 'ego', mission: on.saveRun?.(g), wave: g.wave, score: g.score, player: { p: [pl.pos.x, pl.pos.y, pl.pos.z], yaw: pl.yaw, pitch: pl.pitch, hp: pl.hp, ammo: Object.fromEntries(Object.entries(pl.ammo).map(([k, v]) => [k, { ...v }])), weapon: curId(), grounded: pl.grounded, crouch: pl.crouched, ads: pl.ads, world: W.model?.url || null } }
     },
     // Regler: Waffenwerte werden pro Schuss gelesen; Aufsätze/Magazin hier nachziehen
     retune(key) {
@@ -1271,7 +1299,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       for (const m of [groundMesh, decals, trMesh, shellMesh, vm.laser, vm.dot, vm.arc]) take(m)
       for (const c of crates) take(c.m)
       for (const m of root.children) if (m.userData.static || m.userData.ownGeo) take(m)
-      for (const m of geos) { m.geometry.dispose(); if (m.isInstancedMesh) m.dispose?.() }
+      for (const m of geos) { if (m.userData.ownMat) m.material.dispose(); m.geometry.dispose(); if (m.isInstancedMesh) m.dispose?.() }
       if (groundMesh?.material) groundMesh.material.dispose?.()
       bau?.dispose(); fx.clear(); scene.remove(root); camera.remove(vm.root); scene.remove(camera)
       camera.near = oldNear; camera.updateProjectionMatrix()

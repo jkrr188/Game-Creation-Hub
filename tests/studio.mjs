@@ -16,6 +16,7 @@ try {
   assert.equal(plan('Plattformer 3,5 m hoch').changes['player.jumpHeight'], 3.5)
   assert.deepEqual(plan('Shooter mit 999 HP').changes, {})
   const cases = [
+    ['nachtflut', 'Zombie Survival Insel mit 6 Zombies', 'rules.count', 6],
     ['haeuserkampf', 'Schwerer Shooter bei Nacht', 'world.zeit', 'nacht'],
     ['sternensprung', 'Plattformer mit Mondgravitation', 'player.gravity', 13],
     ['schrott-derby', 'Drift mit Turbo', 'player.car.engine', 4200],
@@ -61,5 +62,5 @@ try {
     assert.equal(game.title, data.title)
     assert.equal(key.split('.').reduce((o, k) => o[k], game), value)
   }
-  console.log('Studio: alle vier Projekte, Registrierung, Werte und Namensschutz OK')
+  console.log('Studio: alle fünf Projekte, Registrierung, Werte und Namensschutz OK')
 } finally { rmSync(root, { recursive: true, force: true }) }

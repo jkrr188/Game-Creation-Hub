@@ -17,11 +17,11 @@ export function openStudio(api, initialIdea = '') {
       <div class="world-picker" hidden></div>
       <small>Der lokale Start übernimmt nur die angezeigte Basis. Für weitere Wünsche kannst du deine Idee anschließend im Claude-Chat prüfen und abschicken.</small>
       <div role="alert"></div>
-      <footer><button name="play">Lokal starten</button><button name="draft">Mit Chat-Entwurf öffnen →</button></footer>
+      <footer><button name="play">Lokal starten</button><button name="draft">Chat-Entwurf</button><button name="forge">Mit Live Forge öffnen →</button></footer>
     </form>`
   document.body.append(box)
   const form = box.querySelector('form')
-  const { title, idea, play, draft } = form.elements
+  const { title, idea, play, draft, forge } = form.elements
   idea.value = initialIdea.slice(0, idea.maxLength)
   const error = box.querySelector('[role=alert]')
   const picks = box.querySelectorAll('[data-id]')
@@ -34,7 +34,7 @@ export function openStudio(api, initialIdea = '') {
     box.querySelector('section div').textContent = base ? base.labels.join('  ·  ') || 'Standardwerte der Vorlage' : 'Zum Beispiel „Drift mit Turbo“ oder „Plattformer mit Mondgravitation“.'
     picker.refresh(base?.id, idea.value)
     play.disabled = !base
-    draft.disabled = !base || !idea.value.trim()
+    draft.disabled = forge.disabled = !base || !idea.value.trim()
     error.textContent = ''
   }
   for (const b of picks) b.onclick = () => { choice = b.dataset.id; refresh() }
@@ -63,6 +63,9 @@ export function openStudio(api, initialIdea = '') {
     }
     const slug = result.slug
     localStorage.setItem('spielwerk-spiel', slug)
+    if (e.submitter === forge) {
+      sessionStorage.setItem('forge-open:' + slug, idea.value.trim())
+    }
     if (e.submitter === draft) {
       const text = `Entwickle games/${slug}/game.js weiter. Basis: ${kits[base.id].name}, ${base.labels.join(', ') || 'Standardwerte'}. Behalte die Steuerung für Desktop und Touch bei. Meine Idee:\n${idea.value.trim()}`
       sessionStorage.setItem('studio-next', JSON.stringify({ slug, text }))
