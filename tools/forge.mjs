@@ -113,10 +113,11 @@ export function createForge({ root, state, claude, build, settings }) {
     latest.set(id, progress)
     const child = spawn(claude, args, { cwd: root, stdio: ['pipe', 'pipe', 'pipe'] })
     const task = job = { child, id, stopped: false }
-    let buf = '', partial = '', streamed = false, chain = Promise.resolve(), failure = ''
+    let buf = '', partial = '', streamed = false, chain = Promise.resolve(), failure = '', errText = ''
     const fail = text => { failure ||= text; child.kill() }
     function line(raw) {
-      if (!raw.trim() || task.stopped || failure) return
+      // Nur JSON-Zeilen zählen: Code-Zäune (```json) oder ein Satz davor dürfen den Auftrag nicht abbrechen.
+      if (!raw.trim().startsWith('{') || task.stopped || failure) return
       chain = chain.then(async () => {
         if (failure || task.stopped) return
         const part = JSON.parse(raw)
@@ -151,13 +152,14 @@ export function createForge({ root, state, claude, build, settings }) {
           const records = partial.split('\n'); partial = records.pop()
           records.forEach(line)
         } else if (ev.type === 'result') {
-          if (ev.is_error) return fail('Claude meldet einen Fehler. Login und Limit prüfen.')
+          if (ev.is_error) return fail('Claude meldet einen Fehler: ' + (String(ev.result || ev.subtype || '').trim().slice(0, 200) || 'Login und Limit prüfen.'))
           if (!streamed && typeof ev.result === 'string') ev.result.split('\n').forEach(line)
           progress.tokens = (ev.usage?.input_tokens || 0) + (ev.usage?.output_tokens || 0)
         }
       }
     })
-    child.stderr.resume()
+    child.stderr.setEncoding('utf8')
+    child.stderr.on('data', d => { errText = (errText + d).slice(-2000) })
     child.stdin.on('error', () => {})
     child.on('error', () => { failure = 'Claude Code konnte nicht gestartet werden.' })
     const timeout = setTimeout(() => fail('Zeitlimit erreicht.'), 15 * 60 * 1000)
@@ -165,7 +167,7 @@ export function createForge({ root, state, claude, build, settings }) {
       clearTimeout(timeout)
       if (partial.trim()) line(partial)
       await chain
-      progress.message = task.stopped ? 'Gestoppt' : failure || (code || !progress.done ? 'Keine weiteren Patches. Claude-Login und Ausgabe prüfen.' : 'Fertig')
+      progress.message = task.stopped ? 'Gestoppt' : failure || (code || !progress.done ? (errText.trim() ? 'Claude Code: ' + errText.trim().split('\n').slice(-3).join(' ').slice(0, 300) : 'Keine weiteren Patches. Claude-Login und Ausgabe prüfen.') : 'Fertig')
       job = null
     })
     child.stdin.end(payload)
