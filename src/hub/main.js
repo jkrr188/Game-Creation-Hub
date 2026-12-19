@@ -1,3 +1,4 @@
+import { mountBenchmark } from './benchmark.js'
 // Hub: Oberfläche + Spiel-Vorschau. Lädt Engine, Physik und das aktive Spiel.
 import { bootWithHot } from '../kit/hot.js'
 import { STYLES, styleId } from '../kit/styles.js'
@@ -515,9 +516,10 @@ async function boot() {
     if (!window.__hub.manual) requestAnimationFrame(frame)
   }
   // Sicherheitsnetz: auf Hoch/Ultra 5 s lang unter 40 fps → einmal eine Stufe runter (nicht bei fester oder eigener Wahl)
+  const comparing = mountBenchmark({ current: () => api?.quality, change: setTier, fixed: !!hashTier })
   let slow = 0
   function adapt(fps) {
-    if (tierDowngraded || hashTier || window.__hub.manual || photo.on || !running || document.hidden || !api || api.g.paused) { slow = 0; return }
+    if (comparing() || tierDowngraded || hashTier || window.__hub.manual || photo.on || !running || document.hidden || !api || api.g.paused) { slow = 0; return }
     if (!['high', 'ultra', 'kino'].includes(api.quality) || store.get('spielwerk-grafik', '')) return
     // Ziel-FPS (Ansicht): Auto = 40, sonst 80 % des Ziels (Rennspiel 60 → unter 48 FPS)
     slow = fps < (PREFS.fpsTarget === 'auto' ? 40 : PREFS.fpsTarget * 0.8) ? slow + 1 : 0
