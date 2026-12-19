@@ -2,7 +2,7 @@
 // Jeder Stil hat eine Basis (toon | lowpoly | realistic): sie bestimmt die Material-Art (Material-Feinheiten je Stil in makeMaterial). Kits fragen styleBase(style),
 // Bild-Listen wie styles: ['realistic'] gelten auch für Stile mit dieser Basis (styleIn).
 import * as THREE from 'three/webgpu'
-import { fog as fogNode, rangeFogFactor, densityFogFactor, exponentialHeightFogFactor, uniform, max, min, float, pow, saturate, dot, normalView, positionViewDirection, vec2, vec3, vec4, Fn, cameraProjectionMatrix, cameraViewMatrix, positionWorld, positionView, fwidth, abs, fract, smoothstep, mix, texture, uv, materialColor, materialEmissive } from 'three/tsl'
+import { fog as fogNode, rangeFogFactor, densityFogFactor, exponentialHeightFogFactor, uniform, max, min, float, pow, saturate, dot, normalView, positionViewDirection, vec2, vec3, vec4, Fn, cameraProjectionMatrix, cameraViewMatrix, positionWorld, positionView, fwidth, abs, fract, smoothstep, mix, texture, uv, materialColor, materialEmissive, materialRoughness, normalWorld, mx_noise_float, step } from 'three/tsl'
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'
 import { PREFS, shadowsOn, pick } from './prefs.js'
 import { atLeast, tierShadowSize } from './tiers.js'
@@ -20,6 +20,13 @@ const PALETTES = {
   gemalt: { ground: 0x6a6448, groundLine: 0x585238, wall: 0xa8826a, ramp: 0x9a7a58, player: 0x2a5ea8, enemy: 0xb03a2a, boss: 0x4a3a6a, wheel: 0x24201c, glass: 0x4a6a80, barrel: 0xb0402a, crate: 0x8a6440, metal: 0x8a8a88, rock: 0x8a7e6a, tree: 0x4a6a32, trunk: 0x5a3e28, sky: 0xb8cce0, fog: 0xd8cdb8 },
 }
 PALETTES.noir = PALETTES.realistic
+// Neue Stimmungs-Stile (Basis Realistisch): Rollen-Farben vom Realistisch-Stil, eigener Himmel + Nebel
+const R0 = { ground: 0x4a4a48, groundLine: 0x3a3a38, wall: 0x7d7468, ramp: 0x6b6258, player: 0x1d4e89, enemy: 0x8c1c13, boss: 0x2b2d42, wheel: 0x141414, glass: 0x223344, barrel: 0x8a2a1a, crate: 0x6e5137, metal: 0x777b80, rock: 0x6c665d, tree: 0x2f4f2f, trunk: 0x3b2a1e }
+PALETTES.goldstunde = { ...R0, ground: 0x5a4a3a, wall: 0x8a7462, tree: 0x3f5a2a, sky: 0xffb070, fog: 0xd8925a }
+PALETTES.regen = { ...R0, ground: 0x1c1e24, groundLine: 0x15161a, wall: 0x2a2c34, ramp: 0x24262e, player: 0x00e5ff, enemy: 0xff2bd6, boss: 0xffb300, glass: 0x4a5a8a, metal: 0x50566a, rock: 0x2a2a30, tree: 0x1a3a34, trunk: 0x22201e, sky: 0x121620, fog: 0x2a2f48 }
+PALETTES.endzeit = { ...R0, ground: 0x8a6a48, groundLine: 0x7a5a3a, wall: 0x8a7058, ramp: 0x7a6248, rock: 0x8a7258, tree: 0x5a5a30, sky: 0xb08a68, fog: 0xa88a6a }
+PALETTES.frost = { ...R0, ground: 0xb8c4d0, groundLine: 0xa8b4c2, wall: 0x7a7c84, rock: 0x7a808a, tree: 0x2a4038, sky: 0xc8d8e8, fog: 0xd0dce8 }
+PALETTES.nebel = { ...R0, ground: 0x3a3e38, groundLine: 0x2e322c, wall: 0x5a5a52, tree: 0x22301e, sky: 0x3a4440, fog: 0x56625c }
 const ROUGH = { ground: 0.92, wall: 0.85, ramp: 0.8, player: 0.32, enemy: 0.35, boss: 0.3, wheel: 0.9, glass: 0.05, barrel: 0.55, crate: 0.85, metal: 0.35, rock: 0.95, tree: 0.9, trunk: 0.95 }
 const METAL = { player: 0.55, enemy: 0.5, boss: 0.6, metal: 0.9, barrel: 0.4, glass: 0.2 }
 
@@ -30,6 +37,11 @@ export const STYLES = {
   gemalt: { name: 'Gemalt', base: 'realistic', tex: 'full', hint: 'Ölgemälde: Pinsel-Flecken, Leinwand, warmes Licht', sw: ['#e8b070', '#b8cce0', '#4a6a32'] },
   noir: { name: 'Film Noir', base: 'realistic', tex: 'full', hint: 'Schwarz-Weiß, harte Kontraste, tiefe Schatten', sw: ['#0c0c0c', '#8a8a8a', '#f0f0f0'] },
   neon: { name: 'Neon-Nacht', base: 'realistic', tex: 'full', hint: 'Synthwave: Nacht, Leucht-Gitter, Neon-Kanten, Glühen', sky: false, sw: ['#1a0b33', '#ff2bd6', '#00e5ff'] },
+  regen: { name: 'Cyberpunk-Regen', base: 'realistic', tex: 'full', hint: 'Regennacht: spiegelnde Pfützen, Neon-Kanten, Regen, Stadtglühen', sky: false, env: true, sw: ['#0d1420', '#00e5ff', '#ff2bd6'] },
+  goldstunde: { name: 'Goldene Stunde', base: 'realistic', tex: 'full', hint: 'tiefe orange Sonne, lange Schatten, Lichtstrahlen, warmer Dunst', sky: false, env: true, sw: ['#1d2f5a', '#ffb070', '#ffe2a0'] },
+  endzeit: { name: 'Endzeit-Staub', base: 'realistic', tex: 'full', hint: 'Staub auf allem, dichter Orange-Dunst, blasse Sonne', sky: false, env: true, sw: ['#8a5a3a', '#e8b070', '#4a3220'] },
+  frost: { name: 'Frost', base: 'realistic', tex: 'full', hint: 'Schnee auf Dächern und Boden, Glitzern, kalte tiefe Sonne', sky: false, env: true, sw: ['#5a7a9e', '#f4f8fc', '#2a4038'] },
+  nebel: { name: 'Nebelgrauen', base: 'realistic', tex: 'full', hint: 'dichter Bodennebel, düster, Horror-Stimmung', sky: false, env: true, sw: ['#1a201e', '#5a6660', '#b0c4d0'] },
   toon: { name: 'Toon', base: 'toon', tex: 'soft', hint: 'Cel-Shading in 3 Stufen, Tusche-Kanten, Randlicht', sw: ['#48b5f0', '#ffd166', '#e76f51'] },
   comic: { name: 'Comic', base: 'toon', tex: 'color', hint: 'dicke schwarze Linien, Rasterpunkte, harte Schatten', sw: ['#2ea8ff', '#ffe24a', '#ff2d55'] },
   aquarell: { name: 'Aquarell', base: 'toon', tex: 'color', hint: 'weiche Pinselfarben auf Papier', sw: ['#cfe2ec', '#f3ecdc', '#d98c6f'] },
@@ -74,6 +86,29 @@ const neonGrid = Fn(() => {
   const far = smoothstep(10, 90, positionView.z.negate())
   return mix(vec3(0.0, 0.85, 1.0), vec3(1.0, 0.1, 0.75), far).mul(line).mul(2.2)
 })
+// Wetter auf Oberflächen (Welt-Koordinaten, unabhängig von UVs): deckt nach oben zeigende Flächen zu, Rauschen bricht die Kante auf
+const coverOf = (lo, hi, scale = 0.7) => smoothstep(lo, hi, normalWorld.y.add(mx_noise_float(positionWorld.mul(scale)).mul(0.18)))
+const WEATHER = {
+  frost: { col: [0.9, 0.94, 1.0], k: 1, lo: 0.45, hi: 0.75, rough: 0.55, spark: true },
+  endzeit: { col: [0.72, 0.58, 0.44], k: 0.8, lo: 0.15, hi: 0.7, rough: 0.95 },
+}
+const NO_COVER = ['player', 'enemy', 'boss', 'glass', 'wheel']
+function weather(m, style, role) {
+  const W = WEATHER[style]
+  if (W && !NO_COVER.includes(role)) {
+    const c = coverOf(W.lo, W.hi).mul(W.k)
+    m.colorNode = vec4(mix(materialColor.rgb, vec3(...W.col), c), 1)
+    m.roughnessNode = mix(materialRoughness, float(W.rough), c)
+    if (W.spark) m.emissiveNode = materialEmissive.add(vec3(0.9, 0.95, 1).mul(step(0.93, mx_noise_float(positionWorld.mul(38)))).mul(c).mul(0.5)) // Schnee glitzert
+  }
+  if (style === 'regen' && !['player', 'enemy', 'boss', 'glass'].includes(role)) {
+    // Nass: alles dunkler + glatter; auf flachen Böden spiegelnde Pfützen
+    const up = smoothstep(0.7, 0.95, normalWorld.y)
+    const pud = smoothstep(0.08, 0.22, mx_noise_float(vec3(positionWorld.x.mul(0.16), 0.5, positionWorld.z.mul(0.16)))).mul(up)
+    m.colorNode = vec4(materialColor.rgb.mul(mix(float(0.55), float(0.3), pud)), 1)
+    m.roughnessNode = mix(materialRoughness.mul(0.45), float(0.03), pud)
+  }
+}
 // Flach (Low-Poly/Miniatur): statt des Bilds nur seine Mittelwert-Farbe (kleinste Mip-Stufe) – Flächen bleiben einfarbig
 const flatColor = (map, sat = 1, gain = 1) => {
   const c = materialColor.rgb.mul(texture(map, vec2(0.5, 0.5)).level(16).rgb)
@@ -152,7 +187,7 @@ export function makeMaterial(style, role, opts = {}) {
   } else {
     const rough = (style === 'neon' && NEON_ROUGH[role]) || ROUGH[role] || 0.7
     m = new THREE.MeshPhysicalMaterial({ color, roughness: rough, metalness: METAL[role] ?? 0, clearcoat: FIGURES.includes(role) ? 0.8 : 0, clearcoatRoughness: 0.15 })
-    if (style === 'neon' && NEON_GLOW[role] && !opts.emissive) { m.emissive = new THREE.Color(color); m.emissiveIntensity = NEON_GLOW[role] }
+    if ((style === 'neon' || style === 'regen') && NEON_GLOW[role] && !opts.emissive) { m.emissive = new THREE.Color(color); m.emissiveIntensity = NEON_GLOW[role] * (style === 'regen' ? 0.3 : 1) }
   }
   // Bildsatz nur in den Stilen, für die er gedacht ist (texSet.styles, z. B. ['realistic']), sonst Stil-Standard
   const T = opts.texSet && texFor(opts.texSet, style) ? opts.texSet : null
@@ -190,6 +225,7 @@ export function makeMaterial(style, role, opts = {}) {
   else if (style === 'toon') m.emissiveNode = materialEmissive.add(rim(0.22, [1, 0.96, 0.88]))
   if (style === 'neon' && (role === 'ground' || role === 'ramp')) m.emissiveNode = materialEmissive.add(neonGrid())
   if (style === 'retro') m.vertexNode = snapVertex()
+  if (base === 'realistic' && !opts.emissive) weather(m, style, role)
   m.userData.role = role
   return m
 }
@@ -212,6 +248,11 @@ function skyTexture(style) {
     retro: [[0, '#1a1850'], [0.2, '#1a1850'], [0.2, '#2c2a78'], [0.32, '#2c2a78'], [0.32, '#4a3f98'], [0.41, '#4a3f98'], [0.41, '#7a5aa8'], [0.46, '#7a5aa8'], [0.46, '#c07a9a'], [0.5, '#f0b080'], [0.5, '#3a5a30'], [1, '#2a4020']],
     neon: [[0, '#07040f'], [0.32, '#1a0b33'], [0.46, '#5a1a6e'], [0.5, '#ff4fa8'], [0.505, '#1a0f2e'], [1, '#0a0614']],
     toon: [[0, '#48b5f0'], [0.5, '#cdeffd'], [1, '#e9c46a']],
+    goldstunde: [[0, '#1d2f5a'], [0.28, '#4a5f8f'], [0.4, '#c88a6a'], [0.47, '#ffb070'], [0.5, '#ffe2a0'], [0.52, '#6a4a32'], [1, '#2a1f18']],
+    regen: [[0, '#05070c'], [0.35, '#0d1420'], [0.46, '#1f2a3c'], [0.5, '#3a2f52'], [0.505, '#121620'], [1, '#07090e']],
+    endzeit: [[0, '#5a4a40'], [0.3, '#8a7058'], [0.46, '#b89a78'], [0.5, '#c8aa88'], [0.52, '#7a6040'], [1, '#4a3220']],
+    frost: [[0, '#4a6a92'], [0.3, '#90abc8'], [0.46, '#dde8f4'], [0.5, '#f4f8fc'], [0.52, '#c8d4e0'], [1, '#8a9cb0']],
+    nebel: [[0, '#141a18'], [0.35, '#2e3834'], [0.48, '#4e5a54'], [0.5, '#5a6660'], [0.52, '#2a302c'], [1, '#121614']],
   }[key] || []
   for (const [o, col] of stops) grd.addColorStop(o, col)
   g.fillStyle = grd; g.fillRect(0, 0, 512, 256)
@@ -235,6 +276,20 @@ function skyTexture(style) {
     const sg = g.createLinearGradient(0, 90, 0, 128); sg.addColorStop(0, '#ffd34f'); sg.addColorStop(1, '#ff2f8a')
     g.save(); g.beginPath(); g.arc(380, 128, 30, Math.PI, 0); g.clip(); g.fillStyle = sg; g.fillRect(340, 90, 80, 40)
     g.fillStyle = '#1a0b33'; for (let y = 112, h = 1; y < 128; y += 4, h += 0.6) g.fillRect(340, y, 80, h); g.restore()
+  } else if (key === 'goldstunde' || key === 'endzeit' || key === 'frost' || key === 'nebel') {
+    // Sonne/Mond tief am Horizont (Spiegelungen + Glühen) und Wolken-/Dunstbänder in der Stimmungsfarbe
+    const S = { goldstunde: [380, 118, 70, '255,214,150'], endzeit: [150, 100, 34, '255,236,200'], frost: [300, 112, 46, '255,250,240'], nebel: [200, 60, 16, '220,235,240'] }[key]
+    const s = g.createRadialGradient(S[0], S[1], 0, S[0], S[1], S[2]); s.addColorStop(0, `rgba(${S[3]},1)`); s.addColorStop(0.12, `rgba(${S[3]},.85)`); s.addColorStop(1, `rgba(${S[3]},0)`)
+    g.fillStyle = s; g.fillRect(S[0] - S[2], S[1] - S[2], S[2] * 2, S[2] * 2)
+    const band = { goldstunde: '255,150,90', endzeit: '210,150,100', frost: '255,255,255', nebel: '120,135,130' }[key]
+    for (let i = 0; i < 70; i++) {
+      const y = 40 + rnd() * 80, x = rnd() * 512, w = 30 + rnd() * 90, h = 1 + rnd() * (key === 'nebel' ? 10 : 3)
+      g.fillStyle = `rgba(${band},${(key === 'nebel' ? 0.12 : 0.18) * rnd()})`; for (const o of [-512, 0, 512]) { g.beginPath(); g.ellipse(x + o, y, w, h, 0, 0, 7); g.fill() }
+    }
+  } else if (key === 'regen') { // tiefe Wolkendecke, darunter Stadtglühen in Magenta/Cyan
+    for (let i = 0; i < 90; i++) { const x = rnd() * 512, y = rnd() * 110, w = 20 + rnd() * 70; g.fillStyle = `rgba(30,36,52,${0.25 * rnd()})`; g.beginPath(); g.ellipse(x, y, w, 2 + rnd() * 6, 0, 0, 7); g.fill() }
+    for (let i = 0; i < 26; i++) { const x = rnd() * 512, r = 14 + rnd() * 40, c = rnd() < 0.5 ? '255,43,214' : '0,229,255'; const p = g.createRadialGradient(x, 128, 0, x, 128, r); p.addColorStop(0, `rgba(${c},.35)`); p.addColorStop(1, `rgba(${c},0)`); g.fillStyle = p; g.fillRect(x - r, 128 - r, r * 2, r) }
+    g.fillStyle = '#0a0d14'; for (let x = 0; x < 512; x += 3 + Math.floor(rnd() * 5)) { const h = 4 + rnd() * 18; g.fillRect(x, 128 - h, 2 + rnd() * 5, h); if (rnd() < 0.5) { g.fillStyle = rnd() < 0.5 ? 'rgba(255,43,214,.8)' : 'rgba(0,229,255,.8)'; g.fillRect(x + 1, 128 - h + 2 + rnd() * h * 0.6, 1, 0.6); g.fillStyle = '#0a0d14' } }
   } else if (key === 'comic' || key === 'aquarell' || key === 'toon' || key === 'miniatur') { // flache Wolken (Toon: mit Schatten-Unterkante)
     for (let i = 0; i < 14; i++) {
       const cx = rnd() * 512, cy = 50 + rnd() * 55, w = 14 + rnd() * 24
@@ -269,6 +324,11 @@ const LIGHT = {
   realistic: { sun: [3.2, 0xffe8c8], hemi: [0.35, 0xbcd4ee, 0x3a352f], tm: 'agx', exp: 1.25, env: 0.9, fog: ['exp', 0.0035] },
   noir: { sun: [5.0, 0xffffff], hemi: [0.1, 0xd0d0d0, 0x080808], tm: 'agx', exp: 0.85, env: 0.25, fog: ['exp', 0.0022], el: 18, az: 70 }, // hart: tiefe Schatten, wenig Dunst
   neon: { sun: [0.45, 0x8a7dff], hemi: [0.35, 0x6a3aaa, 0x12081e], tm: 'agx', exp: 1.35, env: 0.7, fog: ['exp', 0.012], el: 35, az: 200 },
+  regen: { sun: [0.9, 0x8ab0ff], hemi: [0.75, 0x4a5a8a, 0x1a1420], tm: 'agx', exp: 1.6, env: 1.3, fog: ['exp', 0.011], el: 42, az: 140 },
+  goldstunde: { sun: [4.4, 0xffa25a], hemi: [0.3, 0x8aa0d0, 0x4a3020], tm: 'agx', exp: 1.3, env: 0.85, fog: ['exp', 0.0055], el: 8, az: 250 },
+  endzeit: { sun: [2.2, 0xffe0b8], hemi: [0.8, 0xc8a07a, 0x4a3420], tm: 'agx', exp: 1.15, env: 0.5, fog: ['exp', 0.02], el: 38, az: 80 },
+  frost: { sun: [3.0, 0xfff0e0], hemi: [0.7, 0xc0d4ee, 0x8a9cb0], tm: 'agx', exp: 1.12, env: 1.0, fog: ['exp', 0.0055], el: 13, az: 150 },
+  nebel: { sun: [0.7, 0xb0c4d0], hemi: [0.38, 0x6a7a74, 0x101412], tm: 'agx', exp: 1.15, env: 0.4, fog: ['exp', 0.028], el: 30, az: 40 },
 }
 const TM = { none: THREE.NoToneMapping, neutral: THREE.NeutralToneMapping, agx: THREE.AgXToneMapping }
 const FOG_COLORS = { neutral: 0xb4b8bc, warm: 0xe0c8a8, kalt: 0x9fb4d0, dunst: 0xc8d8e8, dunkel: 0x3a3e48 }
@@ -326,7 +386,7 @@ export function applyStyle(ctx, style, quality = 'high') {
   const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1)
   sun.intensity = Ls.sun[0]; sun.color.set(Ls.sun[1]); hemi.intensity = Ls.hemi[0]; hemi.color.set(Ls.hemi[1]); hemi.groundColor.set(Ls.hemi[2])
   renderer.toneMapping = TM[Ls.tm]; renderer.toneMappingExposure = Ls.exp || 1
-  scene.environment = Ls.env ? skyTexture(style === 'neon' || style === 'miniatur' ? style : 'realistic') : null
+  scene.environment = Ls.env ? skyTexture(style === 'neon' || style === 'miniatur' || STYLES[style].env ? style : 'realistic') : null
   if (Ls.env) scene.environmentIntensity = Ls.env
   scene.fog = Ls.fog[0] === 'lin' ? new THREE.Fog(pal.fog, Ls.fog[1], Ls.fog[2]) : new THREE.FogExp2(pal.fog, Ls.fog[1])
   // Heruntergeladener Himmel (world.sky, HDRI): nur in Stilen mit Basis Realistisch (Hintergrund + Licht/Spiegelungen);
@@ -371,7 +431,7 @@ export function applyStyle(ctx, style, quality = 'high') {
   if (vw !== 1 && scene.fog) { if (scene.fog.isFogExp2) scene.fog.density /= vw; else { scene.fog.near *= vw; scene.fog.far *= vw } }
   if (scene.fog?.isFogExp2 && fd === 0) scene.fog.density = 0
   // Bodennebel: Auto ab Ultra in Stilen mit echter Basis
-  scene.fogNode = pick(PREFS.heightFog, base === 'realistic' && atLeast(quality, 'ultra')) && fd > 0 ? heightFog(scene) : null
+  scene.fogNode = pick(PREFS.heightFog, base === 'realistic' && (atLeast(quality, 'ultra') || style === 'nebel' || style === 'endzeit')) && fd > 0 ? heightFog(scene) : null
   // Kaskaden-Schatten (große Welten): drei Schattenkarten, nah scharf, fern grob. Nur WebGPU-Renderer (auch WebGL2-Ersatz).
   if (shadows && pick(PREFS.csm, false)) {
     try {

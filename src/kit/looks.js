@@ -17,5 +17,10 @@ export const GRADES = {
   aquarell: { name: 'Aquarell', sat: 1.1, con: 0.92, tint: [1.02, 1.0, 0.96], lo: [0.02, 0.02, 0.03], hi: Z, lift: 0.07, vig: 0.2, grain: 0, exp: 1.06 },
   spielzeug: { name: 'Spielzeug', sat: 1.22, con: 1.1, tint: [1.02, 1.0, 0.98], lo: [0, 0.01, 0.03], hi: [0.02, 0.012, 0], vig: 0.14, grain: 0, exp: 1.06 },
   oelbild: { name: 'Ölbild', sat: 1.32, con: 1.12, tint: [1.04, 1.0, 0.92], lo: [-0.01, 0.0, 0.03], hi: [0.04, 0.02, -0.02], vig: 0.28, grain: 0, exp: 1.04 },
+  gold: { name: 'Goldene Stunde', sat: 1.14, con: 1.1, tint: [1.07, 1.0, 0.9], lo: [-0.025, 0.0, 0.045], hi: [0.07, 0.03, -0.045], vig: 0.32, grain: 0.015, exp: 1.03 },
+  regen: { name: 'Regennacht', sat: 1.18, con: 1.14, tint: [0.94, 1.0, 1.08], lo: [-0.01, 0.012, 0.055], hi: [0.035, 0, 0.04], vig: 0.45, grain: 0.025, exp: 1 },
+  staub: { name: 'Staub', sat: 0.68, con: 1.18, tint: [1.06, 0.98, 0.86], lo: [0.03, 0.015, -0.01], hi: [0.05, 0.03, -0.03], lift: 0.03, vig: 0.4, grain: 0.03, exp: 1.02 },
+  frost: { name: 'Frost', sat: 0.88, con: 1.06, tint: [0.93, 0.99, 1.09], lo: [-0.01, 0.012, 0.045], hi: [0.012, 0.02, 0.03], vig: 0.22, grain: 0.012, exp: 1.06 },
+  grauen: { name: 'Grauen', sat: 0.55, con: 1.22, tint: [0.95, 1.03, 0.98], lo: [0, 0.018, 0.012], hi: [-0.01, 0.012, 0], lift: -0.025, vig: 0.62, grain: 0.045, exp: 0.97 },
   retro: { name: 'Retro-Konsole', sat: 1.15, con: 1.1, tint: [1.0, 0.97, 1.04], lo: [0.02, 0, 0.05], hi: [0.03, 0.01, -0.02], vig: 0.22, grain: 0, exp: 1.05 },
 }

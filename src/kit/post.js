@@ -8,7 +8,7 @@
 //   → FSR 1 (hochskalieren; davor alles in Render-Auflösung) oder Nachschärfen → Farbsäume → Vignette + Korn in voller Auflösung.
 // Heavy-Effekte (SSR, SSGI, Lichtstrahlen) stehen auf „Auto“ nur mit echtem WebGPU an; „An“ erzwingt sie auch im WebGL2-Ersatz.
 import * as THREE from 'three/webgpu'
-import { pass, mrt, output, normalView, velocity, uniform, vec3, vec4, vec2, float, Fn, mix, luminance, smoothstep, renderOutput, clamp, time, convertToTexture, screenCoordinate, fract, dot, uv, floor, reference, perspectiveDepthToViewZ, metalness, roughness, diffuseColor, max, abs, sqrt, rotate, mx_noise_float, rtt, length, log2, mod, sin, pow } from 'three/tsl'
+import { pass, mrt, output, normalView, velocity, uniform, vec3, vec4, vec2, float, Fn, mix, luminance, smoothstep, renderOutput, clamp, time, convertToTexture, screenCoordinate, fract, dot, uv, floor, reference, perspectiveDepthToViewZ, metalness, roughness, diffuseColor, max, abs, sqrt, rotate, mx_noise_float, rtt, length, log2, mod, sin, pow, step } from 'three/tsl'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
@@ -46,6 +46,11 @@ export const STYLE_LOOK = {
   aquarell: { grade: 'aquarell', line: { w: 1.6, k: 0.65, soft: true }, paper: true, poster: 9, bloom: [0.06, 0.4, 0.95], needs: true, grain: 0, noCa: true },
   noir: { grade: 'noir', bloom: [0.2, 0.5, 2.4], grain: 2, noCa: true, noEye: true },
   neon: { grade: 'neon', line: { w: 1.4, k: 1, glow: true }, bloom: [0.4, 0.5, 1.0], needs: true },
+  regen: { grade: 'regen', line: { w: 1.0, k: 0.22, glow: true, cap: true }, rain: true, bloom: [0.45, 0.55, 0.85], needs: true },
+  goldstunde: { grade: 'gold', bloom: [0.32, 0.6, 1.7] },
+  endzeit: { grade: 'staub', bloom: [0.24, 0.6, 1.6], grain: 1.4 },
+  frost: { grade: 'frost', bloom: [0.24, 0.55, 1.5] },
+  nebel: { grade: 'grauen', bloom: [0.2, 0.55, 1.6], grain: 1.6, noEye: true },
 }
 const lookOf = style => STYLE_LOOK[styleId(style)] || STYLE_LOOK[styleBase(style)]
 // Korn-Anteil des Stils (0 = kein Korn); Farbsäume: Stile mit noCa nur, wenn Joni sie selbst einstellt (nicht aus dem Profil)
@@ -232,7 +237,7 @@ export function createPost(renderer, scene, camera) {
     } else if (wantRays) live.raysPending = true
     if (line) {
       // Neon: Leuchtkanten verblassen schon ab ~25 m, sonst verschmelzen ferne Fassaden zu weißem Glühen
-      const e = edges(depth, normalT, L.line.glow ? [22, 75] : undefined).mul(u.lineK)
+      const e0 = edges(depth, normalT, L.line.glow ? (L.line.cap ? [12, 45] : [22, 75]) : undefined), e = (L.line.cap ? clamp(e0, 0, 1) : e0).mul(u.lineK) // cap: Regen nur dezente Neon-Säume
       if (L.line.glow) {
         const neon = mix(vec3(0.05, 0.85, 1.0), vec3(1.0, 0.15, 0.8), smoothstep(0.25, 0.75, uv().y))
         hdr = vec4(hdr.rgb.add(neon.mul(e).mul(2.2)), 1)
@@ -318,6 +323,18 @@ export function createPost(renderer, scene, camera) {
       const b2 = (i, j) => mod(i.mul(2).add(j.mul(3)), 4)
       const bay = b2(mod(cell.x, 2), mod(cell.y, 2)).mul(4).add(b2(mod(floor(cell.x.div(2)), 2), mod(floor(cell.y.div(2)), 2))).add(0.5).div(16).sub(0.5)
       out = vec4(floor(t.sample(uvq).rgb.mul(7).add(bay).add(0.5)).div(7), 1); fx.push('Retro-Pixel')
+    }
+    if (styleFx && L.rain) {
+      // Regen: zwei Schichten schräger Streifen (Welt läuft nicht mit, wie Regen vor der Linse), dazu leichter Nebelschleier unten
+      const q = vpx()
+      const layer = (sc, sp, sd) => {
+        const r = rotate(q, 0.18).mul(vec2(sc, sc * 0.045)).add(vec2(sd, time.mul(sp)))
+        const cell = floor(r), f = fract(r)
+        const h = fract(sin(dot(cell, vec2(12.9898, 78.233))).mul(43758.5453))
+        return smoothstep(0.08, 0, abs(f.x.sub(0.5))).mul(smoothstep(0.0, 0.3, f.y).mul(smoothstep(1, 0.6, f.y))).mul(step(0.86, h))
+      }
+      const streak = layer(0.09, 2.6, 3.1).mul(0.5).add(layer(0.05, 1.7, 7.7).mul(0.3))
+      out = vec4(out.rgb.add(vec3(0.6, 0.7, 0.85).mul(streak).mul(0.22)), 1); fx.push('Regen')
     }
     if (styleFx && L.tilt) {
       // Tilt-Shift: scharfer Streifen in der Mitte, oben/unten stark unscharf (wie ein Makro-Foto einer Modell-Landschaft)

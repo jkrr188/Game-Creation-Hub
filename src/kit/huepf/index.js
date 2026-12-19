@@ -666,7 +666,7 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
     // Abendhimmel im Toon-Stil: Neutral-Tonemapping lässt die Toon-Farben fast gleich, aber das Sonnenleuchten im Himmel
     // brennt nicht mehr weiß aus; Nebel in der Himmelsfarbe (world.fogColor) statt Hellblau → ferne Inseln im Abendlicht
     if (styleBase(style) === 'toon' && ctx.sky) renderer.toneMapping = THREE.NeutralToneMapping
-    if (W().fogColor != null && scene.fog && !['noir', 'neon', 'retro'].includes(style)) scene.fog.color.set(W().fogColor) // Stile mit eigener Stimmung behalten ihre Nebelfarbe
+    if (W().fogColor != null && scene.fog && !['noir', 'neon', 'retro', 'regen', 'goldstunde', 'endzeit', 'frost', 'nebel'].includes(style)) scene.fog.color.set(W().fogColor) // Stile mit eigener Stimmung behalten ihre Nebelfarbe
     settleTree(scene)
     level.setStyle(style); restyle(hero, style); if (ghostMesh) restyle(ghostMesh, style)
     const sh = shadowsOn(quality)
