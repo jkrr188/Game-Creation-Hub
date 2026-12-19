@@ -2,7 +2,7 @@
 // Rennen gegen KI-Fahrer mit Startgatter + TV-Wiederholung (moto/race.js), Streckenrand (moto/deko.js), Fahrer (moto/bike.js), HUD (moto/hud.js).
 import * as THREE from 'three/webgpu'
 import { PREFS } from './prefs.js'
-import { applyStyle, texFor, makeMaterial } from './styles.js'
+import { applyStyle, texFor, makeMaterial, styleBase, styleCam, texFlat } from './styles.js'
 import { BUILD } from './models.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createFx } from './fx.js'
@@ -15,8 +15,9 @@ import { createMotoHud } from './moto/hud.js'
 const DS = 0.5, SIDE = 14, BASE = 6, FACE = 1.8, BANK = 0.46, LAND = 5 // FACE: Krümmung der Absprungrampe, BANK: Neigung der Anlieger, LAND: Länge des Landehangs je Meter Höhe
 const COLORS = {
   toon: { dirt: 0xc07f45, grass: 0x76bf63 },
-  lowpoly: { dirt: 0xb0895c, grass: 0x8aa66b },
+  lowpoly: { dirt: 0xd4a77a, grass: 0xa6c98a }, miniatur: { dirt: 0xd9904a, grass: 0x6fd04f }, gemalt: { dirt: 0x8a6440, grass: 0x5a7a38 },
   realistic: { dirt: 0x6e4f35, grass: 0x4c6a36 },
+  comic: { dirt: 0xd08a40, grass: 0x55d040 }, aquarell: { dirt: 0xc09a70, grass: 0x9cbf80 }, retro: { dirt: 0xa07040, grass: 0x6fae4a }, pixel: { dirt: 0xa07040, grass: 0x6fae4a }, neon: { dirt: 0x2a2038, grass: 0x182828 },
 }
 const WHITE = new THREE.Color(0xffffff)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -215,9 +216,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     root.add(m); chunks.push({ geo, cells, m })
   }
   function paint() {
-    const pal = COLORS[style] || COLORS.toon, a = new THREE.Color(pal.grass), b = new THREE.Color(pal.dirt), c = new THREE.Color()
+    const pal = COLORS[style] || COLORS[styleBase(style)] || COLORS.toon, a = new THREE.Color(pal.grass), b = new THREE.Color(pal.dirt), c = new THREE.Color()
     // Mit heruntergeladenem Gelände-Boden: Bild in Originalfarbe, Fahrbahn nur leicht erdig getönt
-    if (groundTex && texFor(groundTex.set, style)) { if (style === 'realistic') a.set(0xffffff); else a.lerp(WHITE, 0.6); b.lerp(WHITE, 0.45) }
+    if (groundTex && texFor(groundTex.set, style) && !texFlat(style)) { if (styleBase(style) === 'realistic') a.set(0xffffff); else a.lerp(WHITE, 0.6); b.lerp(WHITE, 0.45) }
     for (const ch of chunks) {
       const at = ch.geo.attributes.color
       ch.cells.forEach((k, i) => {
@@ -288,7 +289,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     if (!ribbon) ribbon = buildRibbon()
     ribbon.visible = true
     const tex = trackTex && texFor(trackTex.set, style)
-    const dirtCol = new THREE.Color((COLORS[style] || COLORS.toon).dirt)
+    const dirtCol = new THREE.Color((COLORS[style] || COLORS[styleBase(style)] || COLORS.toon).dirt)
     ribbon.userData.matOpts = tex ? { color: 0xffffff, texSet: trackTex.set, texRepeat: 1 / tileOf(trackTex.spec), polygonOffset: true, vertexColors: true }
       : { color: dirtCol.getHex(), map: rutTex, polygonOffset: true, vertexColors: true }
   }
@@ -431,7 +432,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   let puffI = 0
   function puff(x, y, z, s, vx, vz) {
     const p = puffs[puffI++ % puffs.length], r = () => Math.random() - 0.5
-    p.m.material.color.set((COLORS[style] || COLORS.toon).dirt).lerp(WHITE, 0.3); p.m.position.set(x + r() * 0.5, y + 0.2, z + r() * 0.5); p.m.visible = true
+    p.m.material.color.set((COLORS[style] || COLORS[styleBase(style)] || COLORS.toon).dirt).lerp(WHITE, 0.3); p.m.position.set(x + r() * 0.5, y + 0.2, z + r() * 0.5); p.m.visible = true
     p.t = 0; p.life = 0.8 + Math.random() * 0.7; p.s = s * (0.7 + Math.random() * 0.6); p.vx = vx + r() * 2; p.vy = 0.6 + Math.random(); p.vz = vz + r() * 2
   }
   function stepPuffs(dt) {
@@ -481,7 +482,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     b.vx *= 0.55; b.vz *= 0.55; b.vy = 4; b.cRoll = 0; b.cSide = Math.random() < 0.5 ? -1 : 1; b.cpv = 5 + Math.random() * 4
     audio.play('crash'); audio.play('boing'); fx.shake(0.7); fx.slowmo(0.35); dust(25); call('crash', why)
   }
-  const dirtCol = () => (COLORS[style] || COLORS.toon).dirt
+  const dirtCol = () => (COLORS[style] || COLORS[styleBase(style)] || COLORS.toon).dirt
   const dust = (n, o = {}) => { for (let i = 0; i < Math.min(8, Math.ceil(n / 2)); i++) puff(b.x - Math.sin(b.yaw) * 0.8, b.y, b.z - Math.cos(b.yaw) * 0.8, n > 5 ? 1.3 : 0.8, b.vx * 0.2, b.vz * 0.2); clods(Math.max(1, Math.round(n / 3)), { size: 0.08, ...o }) }
   const clods = (n, o = {}) => fx.spawn(new THREE.Vector3(b.x - Math.sin(b.yaw) * 0.8, b.y + 0.15, b.z - Math.cos(b.yaw) * 0.8), { n, color: dirtCol(), speed: 3, size: 0.22, life: 0.6, up: 2, glow: false, ...o })
   // Roost: Gas am Hinterrad schleudert Dreck nach hinten oben
@@ -839,7 +840,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     })
     blob.instanceMatrix.needsUpdate = true
   }
-  function lods() { for (const rv of rivals.riders) rv.model.lod(camera.position.distanceTo(rv.model.bike.position) > 45) }
+  function lods() { for (const rv of rivals.riders) rv.model.lod(camera.position.distanceTo(rv.model.bike.position) > 45 * (PREFS.lod ?? 1)) }
   const seg = new THREE.Vector3(), rel = new THREE.Vector3()
   function blocksView(st) {
     rel.set(st.x - camera.position.x, st.y + 0.8 - camera.position.y, st.z - camera.position.z)
@@ -884,7 +885,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       // In der Luft folgt die Höhe nur träge: der Sprung hebt das Motorrad sichtbar im Bild an.
       const hd = spd > 2 ? Math.atan2(b.vx, b.vz) : b.yaw
       camY += (b.y - camY) * (snap ? 1 : b.ground ? k(10) : k(1.3)); camY = clamp(camY, b.y - 5, b.y + 2)
-      const cd = PREFS.camDist || 1; cp3.set(b.x - Math.sin(hd) * 4.2 * cd, camY + 1.9 * cd, b.z - Math.cos(hd) * 4.2 * cd); cp3.y = Math.max(cp3.y, H(cp3.x, cp3.z) + 0.9)
+      const cd = PREFS.camDist || 1; cp3.set(b.x - Math.sin(hd) * 4.2 * cd, camY + 1.9 * cd * styleCam().h, b.z - Math.cos(hd) * 4.2 * cd); cp3.y = Math.max(cp3.y, H(cp3.x, cp3.z) + 0.9)
       camera.position.lerp(cp3, k(10))
       const lag = camera.position.distanceTo(cp3); if (lag > 1.1) camera.position.lerp(cp3, 1 - 1.1 / lag)
       look.set(b.x + Math.sin(hd) * 1.5, camY + 1.05 + (b.y - camY) * 0.6, b.z + Math.cos(hd) * 1.5); camera.lookAt(look); camQ.copy(camera.quaternion)

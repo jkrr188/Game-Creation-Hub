@@ -7,6 +7,7 @@ import * as THREE from 'three/webgpu'
 import { defineMat, fmat, fmesh, restyle, uvMeters, settleMat } from '../foot/mats.js'
 import { Parts, roundBox } from '../foot/parts.js'
 import { makeMaterial } from '../styles.js'
+import { PREFS } from '../prefs.js'
 
 const R3 = ['realistic']
 const LMATS = {
@@ -213,7 +214,7 @@ export function createLevel({ R, world, root, spec, style, quality, grp }) {
   const parts = [], byHandle = new Map(), hazards = [], movers = []
   const stars = [], coins = [], checkpoints = [], trees = [] // trees: Kronen-Kugeln { p, r } (Sieg-Kamera schaut daran vorbei)
   const own = [] // eigene Materialien/Geometrien zum Aufräumen
-  const low = quality === 'low'
+  const low = quality === 'low', deco = Math.max(0, PREFS.deco ?? 1) // Deko-Dichte (Ansicht → Details), wirkt beim Bauen
   const mkBody = (moving, pos, yaw) => {
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
     const d = (moving ? R.RigidBodyDesc.kinematicPositionBased() : R.RigidBodyDesc.fixed()).setTranslation(pos.x, pos.y, pos.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
@@ -409,9 +410,9 @@ export function createLevel({ R, world, root, spec, style, quality, grp }) {
     }
     for (let i = 0, n = Math.round(area / 70) + 1; i < n; i++) { const [x, z] = at(0.55, 0.88); if (free(x, z, 0.8)) rockDeco(P, x, z, 0.6 + rnd() * 0.7, rnd) }
     if (rnd() < 0.5) { const [x, z] = at(0.4, 0.8); if (free(x, z, 0.6)) mushroom(P, x, z, 0.8 + rnd() * 0.6) }
-    const nG = Math.round(area * (low ? 0.25 : 0.7)), gcol = new THREE.Color(0x78cc55)
+    const nG = Math.round(area * (low ? 0.25 : 0.7) * deco), gcol = new THREE.Color(0x78cc55)
     for (let i = 0; i < nG; i++) { const [x, z] = at(0.05, 0.93); grassTuft(P, x, z, rnd, gcol.clone().offsetHSL(0, 0, (rnd() - 0.5) * 0.12)) }
-    for (let i = 0, n = Math.round(area * (low ? 0.15 : 0.4)); i < n; i++) { const [x, z] = at(0.1, 0.9); if (free(x, z, 0.3)) flower(P, x, z, rnd) }
+    for (let i = 0, n = Math.round(area * (low ? 0.15 : 0.4) * deco); i < n; i++) { const [x, z] = at(0.1, 0.9); if (free(x, z, 0.3)) flower(P, x, z, rnd) }
     uvAll(P)
   }
 

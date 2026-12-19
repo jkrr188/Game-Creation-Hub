@@ -5,6 +5,7 @@ export default defineGame({
   title: 'Schrott-Derby',
   pitch: 'Autospiel mit Waffen: Überlebe Welle um Welle in der Arena. Rammen, ballern, Fässer hochjagen.',
   style: 'toon', quality: 'high',
+  graphics: { preset: 'rennspiel' }, // Grafik-Profil (Ansicht → Grafik-Profil), siehe docs/kit-api.md §6
   // Vorschläge für „Assets suchen“ im Hub, je Kategorie (all = Alles)
   assetIdeas: { all: ['Muscle-Car', 'Monstertruck', 'Raketenwerfer', 'Ölfass'], places: ['Drift-Platz', 'Parkplatz', 'Schrottplatz', 'Industriehof'], ground: ['Asphalt', 'Beton', 'Schotter', 'Sand'], sky: ['Sonnenuntergang', 'Bewölkt', 'Wüste', 'Nacht'] },
   camera: ['chase', 'topdown', 'ego'],

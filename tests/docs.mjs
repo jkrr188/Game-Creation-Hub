@@ -13,6 +13,14 @@ const LIB = JSON.parse(readFileSync('assets/library/library.json', 'utf8'))
 const SKIES = readdirSync('assets/library/himmel').filter(d => statSync(join('assets/library/himmel', d)).isDirectory()).sort()
 const GROUPS = ['gelaende', 'stadt', 'aussen', 'innen']
 const IDS = new Set([...LIB.map(e => e.id), ...SKIES])
+// Art-Styles + Grafik-Profile aus dem Kit (Quelltext lesen, ohne three.js zu laden)
+const STYLE_KEYS = [...readFileSync('src/kit/styles.js', 'utf8').matchAll(/^  (\w+): \{ name: '[^']+', base: /gm)].map(m => m[1])
+const gfxSrc = readFileSync('src/hub/gfx.js', 'utf8')
+const PROFILE_KEYS = [...gfxSrc.split('export const PROFILES')[1].matchAll(/^  (\w+): \{ name:/gm)].map(m => m[1])
+const GFX_KEYS = [...gfxSrc.split('export const GFX_ROWS')[1].split('export const GFX_KEYS')[0].matchAll(/key: '(\w+)'|pct\('(\w+)'/g)].map(m => m[1] || m[2])
+check(STYLE_KEYS.length >= 10 && PROFILE_KEYS.length >= 8 && GFX_KEYS.length >= 40, `Kit: ${STYLE_KEYS.length} Art-Styles, ${PROFILE_KEYS.length} Grafik-Profile, ${GFX_KEYS.length} Grafik-Zeilen gefunden`)
+// Doku nennt jeden Art-Style und jedes Profil
+{ const api = readFileSync('docs/kit-api.md', 'utf8'); const miss = [...STYLE_KEYS, ...PROFILE_KEYS].filter(k => !api.includes(`'${k}'`)); check(!miss.length, `kit-api.md nennt alle Art-Styles und Grafik-Profile${miss.length ? ' – fehlt: ' + miss.join(', ') : ''}`) }
 
 // ---------- Material-Liste ----------
 function libBlock() {
@@ -68,7 +76,9 @@ function fakeG(spec) {
 function validate(name, spec) {
   const errs = []
   for (const k of ['title', 'pitch']) if (typeof spec[k] !== 'string' || !spec[k]) errs.push(k + ' fehlt')
-  if (!['toon', 'lowpoly', 'realistic'].includes(spec.style)) errs.push('style ungültig')
+  if (!STYLE_KEYS.includes(spec.style)) errs.push('style ungültig')
+  if (spec.graphics != null && (typeof spec.graphics !== 'object' || (spec.graphics.preset != null && !PROFILE_KEYS.includes(spec.graphics.preset)))) errs.push(`graphics.preset ungültig (${PROFILE_KEYS.join(', ')})`)
+  for (const k of Object.keys(spec.graphics || {})) if (k !== 'preset' && !GFX_KEYS.includes(k)) errs.push(`graphics.${k} unbekannt`)
   if (!Array.isArray(spec.camera) || !spec.camera.length) errs.push('camera fehlt')
   if (spec.runtime && !['moto', 'foot', 'huepf'].includes(spec.runtime)) errs.push('runtime ungültig')
   if (spec.runtime === 'moto' && (!spec.bike || !spec.track?.segments)) errs.push('bike/track fehlt')

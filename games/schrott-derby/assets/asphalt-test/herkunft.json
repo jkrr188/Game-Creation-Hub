@@ -1,0 +1,17 @@
+{
+  "source": "polyhaven",
+  "id": "asphalt_test",
+  "name": "Asphalt Test",
+  "author": "Boden Bauerin",
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/asphalt_test",
+  "kind": "ground",
+  "file": "color.jpg",
+  "maps": [
+    "color",
+    "normal",
+    "rough",
+    "ao"
+  ],
+  "geladen": "2026-12-19T08:01:29.324Z"
+}

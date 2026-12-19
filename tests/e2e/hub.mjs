@@ -125,7 +125,12 @@ await run('Desktop WebGL', { viewport: { width: 1280, height: 720 } }, '#webgl',
   await page.click('#tuneReset')
   check(await page.evaluate(() => window.__hub.game().player().car.handling.engine) === 2600, 'Alle zurücksetzen stellt Standard wieder her')
   // Ansicht: Spieltempo, Pause, Neustart
-  await page.click('#tab-ansicht'); check(await page.locator('#styles').evaluate(e => e.tagName === 'SELECT' && e.value === 'toon' && e.closest('.trow').dataset.key === 'style'), 'Ansicht: Art-Style als Ausklappliste in der Zeile')
+  await page.click('#tab-ansicht')
+  const tiles = await page.locator('#styles').evaluate(e => ({ role: e.getAttribute('role'), n: e.querySelectorAll('[role=radio]').length, on: e.querySelector('[aria-checked=true]')?.dataset.k, row: e.closest('.trow').dataset.key, tab: [...e.querySelectorAll('[role=radio]')].filter(b => b.tabIndex === 0).length, sw: getComputedStyle(e.querySelector('[data-k=neon] .thumb')).backgroundImage }))
+  check(tiles.role === 'radiogroup' && tiles.n >= 10 && tiles.on === 'toon' && tiles.row === 'style' && tiles.tab === 1 && /gradient/.test(tiles.sw), `Ansicht: Art-Style als Bild-Auswahl mit ${tiles.n} Kacheln (${JSON.stringify(tiles)})`)
+  await page.focus('#styles [aria-checked=true]'); await page.keyboard.press('ArrowRight')
+  check(await page.evaluate(() => window.__hub.game().style) === 'comic' && await page.evaluate(() => document.activeElement?.dataset.k) === 'comic', 'Art-Style-Kacheln: Pfeiltaste wählt den nächsten Stil (Tastatur)')
+  await page.keyboard.press('ArrowLeft'); check(await page.evaluate(() => window.__hub.game().style) === 'toon', 'Art-Style-Kacheln: Pfeil links zurück')
   await page.click('#pauseBtn'); check(await page.evaluate(() => window.__hub.game().g.paused) === true, 'Pause-Knopf pausiert')
   await page.click('#pauseBtn'); await page.click('#restartBtn'); await page.waitForTimeout(300)
   check(await page.evaluate(() => window.__hub.game().g.score === 0 && !window.__hub.game().g.paused), 'Neustart-Knopf startet neu')
@@ -229,9 +234,9 @@ await run('Werkstatt-Inspektor', { viewport: { width: 1280, height: 720 } }, '#w
   await page.locator('#tune').evaluate(e => { e.scrollTop = 400 })
   check(await page.evaluate(() => !!document.getElementById('presetSel').closest('.side-head')) && await page.isVisible('#presetSel'), 'Voreinstellungen + A/B bleiben beim Scrollen sichtbar')
   await page.click('#tab-ansicht'); check(await page.isHidden('#tuneBar'), 'Werkzeugleiste nur unter Werte')
-  // Eine Regel für Auswahl-Zeilen: Auto/An/Aus = Segment, längere Listen = Ausklappliste – immer einzeilig
+  // Eine Regel für Auswahl-Zeilen: Auto/An/Aus = Segment, längere Listen = Ausklappliste – immer einzeilig (Art-Style: Bild-Kacheln, eigene Zeile)
   const ch = await page.evaluate(() => [...document.querySelectorAll('#view .trow[data-type=choice]')].map(r => ({ k: r.dataset.key, sel: !!r.querySelector('select'), h: Math.round(r.getBoundingClientRect().height) })))
-  check(ch.every(c => c.h <= 30) && ch.filter(c => c.sel).map(c => c.k).join() === 'style,cams,quality,shadows,aa', `Auswahl-Zeilen einzeilig, Listen für Stil/Kamera/Stufe/Schatten/Kantenglättung (${JSON.stringify(ch)})`)
+  check(ch.every(c => c.h <= 30) && ch.filter(c => c.sel).map(c => c.k).join() === 'cams,quality,profile,scale,upscaler,aa,fpsTarget,shadows,shadowSoft,sunEl,fogColor,dof,look,tonemap,aniso,texq', `Auswahl-Zeilen einzeilig, Listen für Stil/Kamera/Stufe/Profil/Auflösung/Schatten/Look … (${JSON.stringify(ch)})`)
   // Grafik-Details wirken im Kit: Schatten 4K/Aus, Sichtweite, Effekte einzeln
   await page.selectOption('#quality', 'high'); await page.evaluate(() => window.__hub.stepFrames(1))
   const sun = () => page.evaluate(() => { let s = null; window.__hub.scene().traverse(o => { if (o.isDirectionalLight) s = o }); const f = window.__hub.scene().fog; return { cast: s?.castShadow, size: s?.shadow.mapSize.x, fog: f?.density ?? f?.far } })
@@ -271,7 +276,7 @@ await run('Werkstatt-Inspektor', { viewport: { width: 1280, height: 720 } }, '#w
   await page.click('.trow[data-key="fps"] .switch'); await page.waitForTimeout(700)
   check(await page.isVisible('#fpsOv') && /^\d+ FPS +Bildzeit p95 \d+,\d ms/.test(await page.textContent('#fpsTxt')), `FPS-Anzeige mit Bildzeit-Verlauf, deutsche Zahlen (${await page.textContent('#fpsTxt')})`)
   // Darstellung: Stil-Zeile hat Standard + Zurücksetzen
-  await page.selectOption('#styles', 'realistic'); check(await page.evaluate(() => window.__hub.game().style) === 'realistic' && await page.isVisible('.trow[data-key="style"] .rst'), 'Art-Style geändert, Zeile markiert')
+  await page.click('#styles [data-k=realistic]'); check(await page.evaluate(() => window.__hub.game().style) === 'realistic' && await page.isVisible('.trow[data-key="style"] .rst'), 'Art-Style geändert, Zeile markiert')
   await page.click('.trow[data-key="style"] .rst'); check(await page.evaluate(() => window.__hub.game().style) === 'toon', 'Art-Style zurück auf Spiel-Standard')
   // Tasten: umbelegen, übersetzen, alte Taste gesperrt, tauschen, zurücksetzen
   await page.click('#tab-tasten')
@@ -308,8 +313,8 @@ await run('Werkstatt-Inspektor', { viewport: { width: 1280, height: 720 } }, '#w
   check(pr.shadows === 'off' && pr.view === 2 && pr.camDist === 1.5 && pr.bloom === 'off' && pr.aa === 'smaa', `Ansicht bleibt nach Neuladen (${JSON.stringify(pr)})`)
   check(await page.evaluate(() => window.__hub.audio().sfx) === 0.4, 'Ton-Kanäle bleiben nach Neuladen')
   check(await page.getAttribute('#view .tgroup[data-group="Ton"] .tg-toggle', 'aria-expanded') === 'false', 'Zugeklappte Gruppe bleibt nach Neuladen zu')
-  await page.click('#tab-ansicht'); for (const g of ['Grafik-Details', 'Blick', 'Ton']) await page.click(`#view .tgroup[data-group="${g}"] .tg-head .rst`)
-  check(await page.evaluate(() => { const p = window.__hub.prefs(); return p.shadows === 'auto' && p.view === 1 && p.camDist === 1 && p.aa === 'auto' }), 'Gruppen-Zurücksetzen in der Ansicht')
+  await page.click('#tab-ansicht'); for (const g of ['Auflösung & Kanten', 'Licht & Schatten', 'Nebel & Sicht', 'Kamera-Effekte', 'Blick', 'Ton']) await page.click(`#view .tgroup[data-group="${g}"] .tg-head .rst`)
+  check(await page.evaluate(() => { const p = window.__hub.prefs(); return p.shadows === 'auto' && p.view === 1 && p.camDist === 1 && p.aa === 'auto' && p.bloom === 'auto' }) && Object.keys(await page.evaluate(() => window.__hub.gfx().own)).length === 0, 'Gruppen-Zurücksetzen in der Ansicht (eigene Grafik-Werte leer)')
 })
 await run('Werkstatt dunkel', { viewport: { width: 1280, height: 720 }, colorScheme: 'dark' }, '#webgl', async page => {
   await looks(page, 'Dunkel')
@@ -490,6 +495,216 @@ await run('GPU-Hinweis', { viewport: { width: 1280, height: 720 } }, '#webgl', a
   await page.reload(); await page.waitForFunction(() => window.__hub?.ready, null, { timeout: 60000 })
   check(await page.evaluate(() => window.__hub.tier()) === 'high', 'Eigene Grafikstufe bleibt nach Neuladen')
 })
+// ---------- Grafik-Profile, Hochskalieren, Kino-Stufe, neue Art-Styles, Profi-Regler ----------
+await run('Grafik-Profile', { viewport: { width: 1100, height: 560 } }, '#webgl&q=high', async page => {
+  const H = (f, a) => page.evaluate(f, a)
+  const step = n => page.evaluate(n => window.__hub.stepFrames(n), n)
+  const sel = (k, v) => page.selectOption(`.trow[data-key="${k}"] select`, v)
+  const dot = k => page.isVisible(`.trow[data-key="${k}"] .rst`)
+  await page.click('#tab-ansicht')
+  // Spiel-Standard aus game.js (graphics.preset: 'rennspiel')
+  let g = await H(() => window.__hub.gfx())
+  check(g.profile === 'spiel' && g.defs.motion === 'on' && g.defs.fpsTarget === '60' && /Rennspiel/.test(await page.textContent('.trow[data-key="profile"] select option[value="spiel"]')), `Profil: Spiel-Standard = Rennspiel aus game.js (${JSON.stringify({ p: g.profile, m: g.defs.motion })})`)
+  // Profil wechseln: Standardwerte ändern sich, keine gelben Striche (nichts Eigenes)
+  await sel('profile', 'shooter'); g = await H(() => window.__hub.gfx())
+  check(g.profile === 'shooter' && g.defs.motion === 'off' && await H(() => window.__hub.prefs().motion) === 'off' && !(await dot('motion')) && await H(() => localStorage.getItem('spielwerk-grafik-profil')) === '"shooter"', `Profil Shooter: Bewegungsunschärfe aus, kein Änderungs-Strich (${g.defs.motion})`)
+  // Eigene Änderung schlägt das Profil, bleibt beim Profilwechsel, „Zurücksetzen“ löscht sie
+  await page.click('.trow[data-key="motion"] [role=radio]:has-text("An")')
+  check(await H(() => window.__hub.prefs().motion) === 'on' && await dot('motion') && (await H(() => window.__hub.gfx().own)).motion === 'on' && (await H(() => document.getElementById('gfxReset').closest('.trow').textContent)).includes('1 eigene Änderung'), 'Eigene Änderung: Bewegungsunschärfe an, gelber Strich, Zähler')
+  await sel('profile', 'leistung'); await step(2)
+  const lp = await H(() => ({ p: window.__hub.prefs(), r: window.__hub.res(), fx: window.__hub.post() }))
+  check(lp.p.motion === 'on' && lp.p.scale === 67 && Math.abs(lp.r.internal - 0.67) < 0.001 && lp.fx.upscaler === 'fsr' && lp.fx.effects.includes('FSR 1') && !lp.fx.error, `Profil Leistung: 67 % mit FSR 1, eigene Änderung bleibt (${lp.fx.effects.join(' · ')}, ${lp.r.text})`)
+  await page.click('#gfxReset'); await step(1)
+  check(Object.keys(await H(() => window.__hub.gfx().own)).length === 0 && await H(() => window.__hub.prefs().motion) === 'off' && !(await dot('motion')) && await page.isDisabled('#gfxReset'), '„Zurücksetzen“ löscht eigene Grafik-Werte → Profil gilt')
+  await sel('profile', 'spiel')
+  // Auflösung: Supersampling 150 %, SSAA, bilinear, TAAU
+  const r0 = (await H(() => window.__hub.res())).ratio
+  await sel('scale', '150'); let r = await H(() => window.__hub.res())
+  check(Math.abs(r.ratio - 1.5) < 0.01 && r.internal === 1, `Supersampling 150 %: Pixeldichte 1,5 (${JSON.stringify(r)})`)
+  await sel('scale', 'auto'); await sel('aa', 'ssaa'); await step(1); r = await H(() => window.__hub.res())
+  check(r.ratio > r0 * 1.5 && (await H(() => window.__hub.post().effects)).includes('SSAA'), `SSAA verdoppelt die Pixeldichte (${r0} → ${r.ratio})`)
+  await sel('aa', 'auto'); await sel('scale', '50'); await sel('upscaler', 'taau'); await step(3)
+  let fx = await H(() => window.__hub.post())
+  check(fx.effects.includes('TAAU') && Math.abs(fx.internal - 0.5) < 0.001 && !fx.error, `50 % mit TAAU (${fx.effects.join(' · ')})`)
+  await sel('upscaler', 'bilinear'); await step(1); fx = await H(() => window.__hub.post())
+  check(fx.effects.includes('Hochskaliert') && !fx.effects.includes('FSR 1'), `50 % einfach hochskaliert (${fx.effects.join(' · ')})`)
+  await page.click('#gfxReset')
+  // Feste Wahl FSR 1 schlägt TAA (kein stilles TAAU), FSR bekommt FXAA statt SMAA in Render-Auflösung
+  await sel('aa', 'taa'); await sel('scale', '50'); await sel('upscaler', 'fsr'); await step(2); fx = await H(() => window.__hub.post())
+  check(fx.upscaler === 'fsr' && fx.effects.includes('FSR 1') && !fx.effects.includes('TAAU') && !fx.effects.includes('TAA') && !fx.error, `TAA + feste Wahl FSR 1 → FSR 1 (${fx.effects.join(' · ')})`)
+  await sel('aa', 'smaa'); await step(1); fx = await H(() => window.__hub.post())
+  check(fx.effects.includes('FXAA') && !fx.effects.includes('SMAA') && fx.effects.indexOf('FXAA') < fx.effects.indexOf('FSR 1'), `FSR 1: Kanten vorher in Render-Auflösung geglättet (${fx.effects.join(' · ')})`)
+  await page.click('#gfxReset')
+  // Kino-Stufe: TAA in voller Auflösung (kein Hochskalieren), leicht überabgetastet
+  await page.selectOption('#quality', 'kino'); await step(3)
+  fx = await H(() => window.__hub.post()); r = await H(() => window.__hub.res())
+  check(fx.tier === 'kino' && fx.effects.includes('TAA') && !fx.effects.includes('TAAU') && r.internal === 1 && r.ratio >= 1.25 && !/→/.test(r.text) && !fx.error, `Kino: TAA in voller Auflösung (${r.text}, Pixeldichte ${r.ratio}; ${fx.effects.join(' · ')})`)
+  // Kino + 67 %: Hochskalierer „Auto“ = TAAU, FPS-Anzeige nennt innere → Ausgabe-Auflösung
+  await sel('scale', '67'); await step(3); fx = await H(() => window.__hub.post()); r = await H(() => window.__hub.res())
+  check(fx.effects.includes('TAAU') && /^\d+×\d+ → \d+×\d+ \(67 %\)$/.test(r.text) && !fx.error, `Kino + 67 %: TAAU (${r.text}; ${fx.effects.join(' · ')})`)
+  await page.click('.trow[data-key="fps"] .switch'); await page.waitForTimeout(700)
+  check(/→ \d+×\d+ \(67 %\)/.test(await page.textContent('#fpsTxt')), `FPS-Anzeige zeigt innere/Ausgabe-Auflösung (${await page.textContent('#fpsTxt')})`)
+  await page.click('.trow[data-key="fps"] .switch'); await page.click('#gfxReset')
+  // Neue Art-Styles laufen (Kino + Hoch), jeder mit eigenem Bild-Look
+  const LOOKS = { toon: 'Tusche-Kanten', comic: 'Raster', aquarell: 'Papier', retro: 'Retro-Pixel', gemalt: 'Ölbild', miniatur: 'Miniatur', noir: 'Farblook', neon: 'Neon-Kanten' }
+  for (const t of ['kino', 'high']) {
+    await page.selectOption('#quality', t)
+    for (const [st, mark] of Object.entries(LOOKS)) {
+      await H(s => window.__hub.game().setStyle(s), st); await step(2)
+      const f = await H(() => window.__hub.post())
+      check(!f.error && f.effects.includes(mark) && await H(() => window.__hub.game().style) === st, `${t}/${st}: Bild-Look „${mark}“ (${f.effects.join(' · ')})`)
+    }
+  }
+  // Niedrig bleibt schlank – auch die Look-Stile brauchen keine schweren Effekte
+  await page.selectOption('#quality', 'low')
+  for (const [st, mark] of [['comic', 'Raster'], ['retro', 'Retro-Pixel'], ['gemalt', 'Ölbild'], ['miniatur', 'Miniatur']]) {
+    await H(s => window.__hub.game().setStyle(s), st); await step(1)
+    fx = await H(() => window.__hub.post())
+    check(!fx.error && !fx.effects.some(e => ['AO', 'Spiegelungen', 'Indirektes Licht', 'Lichtstrahlen', 'TAAU', 'Bewegungsunschärfe'].includes(e)) && fx.effects.includes(mark), `Niedrig + ${st}: nur Look, keine schweren Effekte (${fx.effects.join(' · ')})`)
+  }
+  await H(() => window.__hub.game().setStyle('lowpoly')); await step(1)
+  check((await H(() => window.__hub.post().effects)).join() === 'MSAA', 'Niedrig + Low-Poly: direkt malen (Look steckt in Material + Licht)')
+  await page.click('.trow[data-key="motion"] [role=radio]:has-text("Aus")'); await page.click('.trow[data-key="motion"] [role=radio]:has-text("An")'); await step(1)
+  check(!(await H(() => window.__hub.gfx().own.motion)) && !(await H(() => window.__hub.post().effects)).includes('Bewegungsunschärfe'), 'Niedrig: Profil-Wert „An“ erzwingt keine Bewegungsunschärfe')
+  await sel('profile', 'shooter'); await page.click('.trow[data-key="motion"] [role=radio]:has-text("An")'); await step(1)
+  check((await H(() => window.__hub.post().effects)).includes('Bewegungsunschärfe'), 'Niedrig: eigene Wahl „An“ gilt auch hier')
+  await page.click('#gfxReset'); await sel('profile', 'spiel')
+  await H(() => window.__hub.game().setStyle('realistic')); await step(1)
+  check((await H(() => window.__hub.post().effects)).join() === 'MSAA', 'Niedrig + Realistisch: direkt malen (MSAA)')
+  // Schwere Effekte von Hand an (auch im WebGL2-Ersatz), ohne Absturz
+  await page.selectOption('#quality', 'high')
+  for (const k of ['ssr', 'ssgi', 'rays', 'eye', 'flare']) await page.click(`.trow[data-key="${k}"] [role=radio]:has-text("An")`)
+  await sel('dof', 'kino'); await sel('shadowSoft', 'vsm'); await page.click('.trow[data-key="csm"] [role=radio]:has-text("An")'); await step(4)
+  fx = await H(() => window.__hub.post())
+  check(['Spiegelungen', 'Indirektes Licht', 'Auto-Belichtung', 'Linsenreflexe', 'Tiefenunschärfe'].every(e => fx.effects.some(x => x.startsWith(e))) && !fx.error, `Von Hand: Spiegelungen, indirektes Licht, Auto-Belichtung, Linsenreflexe, Tiefenunschärfe (${fx.effects.join(' · ')})`)
+  const sh = await H(() => { let n = 0, c = 0; window.__hub.scene().traverse(o => { if (o.isDirectionalLight) { n++; if (o.shadow?.shadowNode?.isCSM) c++ } }); return { n, csm: c > 0 } })
+  check(sh.csm, `Kaskaden-Schatten (CSM) an der Sonne (${JSON.stringify(sh)})`)
+  await page.click('.trow[data-key="csm"] [role=radio]:has-text("Aus")'); await step(2)
+  fx = await H(() => window.__hub.post())
+  check(!fx.effects.includes('Lichtstrahlen') && !fx.error, `Lichtstrahlen brauchen die normale Schattenkarte: mit VSM aus (${fx.effects.join(' · ')})`)
+  await sel('shadowSoft', 'weich'); await step(2)
+  check((await H(() => window.__hub.post().effects)).includes('Lichtstrahlen'), 'Lichtstrahlen mit weichen Schatten ohne CSM')
+  await page.click('#gfxReset'); await step(1)
+  // Farbe live: Belichtung, Tonemapping, Look ändern das Bild
+  const lum = async () => page.evaluate(async b64 => {
+    const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob())
+    const c = new OffscreenCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0)
+    const d = x.getImageData(0, 0, img.width, img.height).data; let s = 0, sat = 0
+    for (let i = 0; i < d.length; i += 4) { s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; sat += Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) }
+    return { l: s / (d.length / 4), s: sat / (d.length / 4) }
+  }, (await page.locator('#c').screenshot()).toString('base64'))
+  await H(() => { window.__hub.manual = true }); await step(1); const L0 = await lum()
+  await page.fill('.trow[data-key="ev"] input.num', '1.5'); await page.press('.trow[data-key="ev"] input.num', 'Enter'); await step(1); const L1 = await lum()
+  check(L1.l > L0.l * 1.15, `Belichtung +1,5 macht heller (${L0.l.toFixed(0)} → ${L1.l.toFixed(0)})`)
+  await page.fill('.trow[data-key="ev"] input.num', '0'); await page.press('.trow[data-key="ev"] input.num', 'Enter')
+  await sel('look', 'noir'); await step(1); const L2 = await lum()
+  check(L2.s < L0.s * 0.35, `Look Noir entsättigt (Sättigung ${L0.s.toFixed(0)} → ${L2.s.toFixed(0)})`)
+  await sel('look', 'auto'); await sel('tonemap', 'reinhard'); await step(1); const L3 = await lum()
+  check(Math.abs(L3.l - L0.l) > 2 && await H(() => window.__hub.prefs().tonemap) === 'reinhard', `Tonemapping Reinhard ändert das Bild (${L0.l.toFixed(1)} → ${L3.l.toFixed(1)})`)
+  await H(() => { window.__hub.manual = false })
+  // Details: Texturfilter, Partikel, Deko, Ziel-FPS
+  await sel('aniso', '16'); const an = await H(() => { const a = new Set(); window.__hub.scene().traverse(o => { for (const m of [].concat(o.material || [])) if (m.map?.image) a.add(m.map.anisotropy) }); return [...a] })
+  check(an.length && an.every(a => a === 16), `Texturfilter 16× an allen Bildern (${an.join()})`)
+  for (const [k, v] of [['particles', '50'], ['deco', '40'], ['lod', '150']]) { await page.fill(`.trow[data-key="${k}"] input.num`, v); await page.press(`.trow[data-key="${k}"] input.num`, 'Enter') }
+  await sel('fpsTarget', '30'); await step(2)
+  const pr = await H(() => window.__hub.prefs())
+  check(pr.particles === 0.5 && pr.deco === 0.4 && pr.lod === 1.5 && pr.fpsTarget === 30 && !(await H(() => window.__hub.post().error)), `Partikel/Deko/Detail/Ziel-FPS in PREFS (${pr.particles}, ${pr.deco}, ${pr.lod}, ${pr.fpsTarget})`)
+  // Gespeichert über Neuladen
+  await page.reload(); await page.waitForFunction(() => window.__hub?.ready, null, { timeout: 60000 })
+  g = await H(() => window.__hub.gfx())
+  check(g.profile === 'spiel' && g.own.aniso === '16' && g.own.fpsTarget === '30' && g.own.deco === 40, `Grafik-Werte bleiben nach Neuladen (${JSON.stringify(g.own)})`)
+})
+// Review-Fixes: Niedrig + Farbe baut die Kette, Auflösung auf HiDPI, SSGI/Noir/Comic-Helligkeit, Farbsäume/Korn je Stil, Teilchen, Stil-Gruppen
+{
+  const { renderRes } = await import('../../src/kit/tiers.js')
+  const a = renderRes('low', 2, 'auto'), b = renderRes('low', 2, 67), c = renderRes('low', 2, 67, 'auto', true), m = renderRes('medium', 2, 67), k = renderRes('kino', 1)
+  // Teilchen schreiben keine Tiefe (sonst Tusche-Ränder um jeden Brocken = schwarze Pünktchen in Toon/Comic)
+  const THREE = await import('three/webgpu'), { createFx } = await import('../../src/kit/fx.js')
+  const sc = new THREE.Scene(), fxs = createFx(sc); fxs.spawn(new THREE.Vector3(), { n: 3, glow: false }); fxs.spawn(new THREE.Vector3(), { n: 3 })
+  const parts = []; sc.traverse(o => { if (o.name === 'fx-teilchen') parts.push(o.material.depthWrite) })
+  check(parts.length === 2 && parts.every(d => d === false), `Teilchen ohne Tiefe (${parts.join()})`)
+  check(b.ratio === a.ratio && b.internal === 0.67 && Math.abs(c.ratio - 0.67) < 1e-9 && c.internal === 1 && m.ratio === 1.5 && k.internal === 1, `renderRes: 67 % nie mehr Pixel als „Auto“, Niedrig direkt = kleinere Zeichenfläche, Kino voll (${JSON.stringify({ a, b, c, m, k })})`)
+}
+const imgStats = (page, b64) => page.evaluate(async b64 => {
+  const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob())
+  const c = new OffscreenCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0)
+  const d = x.getImageData(0, 0, img.width, img.height).data; let s = 0, s2 = 0, dark = 0, white = 0; const n = d.length / 4
+  for (let i = 0; i < d.length; i += 4) { const L = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; s += L; s2 += L * L; if (L < 20) dark++; if (L > 250) white++ }
+  return { l: s / n, sd: Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2)), dark: dark / n, white: white / n }
+}, b64)
+await run('Niedrig + Farbe', { viewport: { width: 1000, height: 420 } }, '#webgl&q=low', async page => {
+  const H = (f, a) => page.evaluate(f, a)
+  await page.click('#tab-ansicht'); await H(() => { window.__hub.manual = true }); await H(() => window.__hub.stepFrames(3))
+  const L0 = await imgStats(page, (await page.locator('#c').screenshot()).toString('base64'))
+  await page.fill('.trow[data-key="ev"] input.num', '1.5'); await page.press('.trow[data-key="ev"] input.num', 'Enter'); await H(() => window.__hub.stepFrames(2))
+  const L1 = await imgStats(page, (await page.locator('#c').screenshot()).toString('base64')), fx = await H(() => window.__hub.post())
+  check(L1.l > L0.l * 1.1 && fx.effects.includes('Farblook') && !fx.error, `Niedrig: Belichtung +1,5 baut die Kette sofort (${L0.l.toFixed(0)} → ${L1.l.toFixed(0)}; ${fx.effects.join(' · ')})`)
+  await page.fill('.trow[data-key="ev"] input.num', '0'); await page.press('.trow[data-key="ev"] input.num', 'Enter'); await H(() => window.__hub.stepFrames(1))
+  check((await H(() => window.__hub.post().effects)).join() === 'MSAA', 'Niedrig: Belichtung zurück → wieder direkt malen')
+  // Hoch → Niedrig → Farbe: keine alte Hoch-Kette (AO) mehr
+  await H(() => window.__hub.setTier('high')); await H(() => window.__hub.stepFrames(2)); await H(() => window.__hub.setTier('low')); await H(() => window.__hub.stepFrames(1))
+  await page.fill('.trow[data-key="ev"] input.num', '0.5'); await page.press('.trow[data-key="ev"] input.num', 'Enter'); await H(() => window.__hub.stepFrames(2))
+  const f2 = await H(() => window.__hub.post())
+  check(f2.effects.includes('Farblook') && !f2.effects.includes('AO') && !f2.effects.includes('Glühen'), `Hoch → Niedrig → Belichtung: schlanke Niedrig-Kette (${f2.effects.join(' · ')})`)
+  // Profil „Leistung“ auf Niedrig: nur kleinere Zeichenfläche, keine Kette
+  await page.click('#gfxReset'); await page.selectOption('.trow[data-key="profile"] select', 'leistung'); await H(() => window.__hub.stepFrames(1))
+  const r = await H(() => window.__hub.res())
+  check(r.internal === 1 && r.ratio < 1 && (await H(() => window.__hub.post().effects)).join() === 'MSAA', `Niedrig + Profil Leistung: kleinere Zeichenfläche, direkt gemalt (${JSON.stringify(r)})`)
+})
+await run('Grafik-Looks', { viewport: { width: 1000, height: 420 } }, '#webgl&q=high', async page => {
+  const H = (f, a) => page.evaluate(f, a), step = n => H(n => window.__hub.stepFrames(n), n)
+  await page.click('#tab-ansicht')
+  check(await page.locator('#styles .tile-sub').count() === 3 && (await page.textContent('#styles')).includes('Basis Toon'), 'Stil-Kacheln nach Basis gruppiert (3 Zwischen-Überschriften)')
+  check(/Auto \(aus\)/.test(await page.textContent('.trow[data-key="ssgi"]')), 'Ohne WebGPU: „Auto (aus)“ bei indirektem Licht')
+  check(/Rennspiel/.test(await page.textContent('.trow[data-key="profile"] select option[value="spiel"]')), 'Profil-Auswahl zeigt die Spiel-Art')
+  await step(40); await H(() => { window.__hub.manual = true })
+  // Farbsäume (Profil Rennspiel) nur in realistischen Stilen, Filmkorn nur wo der Stil Korn hat
+  await H(() => window.__hub.game().setStyle('toon')); await step(2); let fx = await H(() => window.__hub.post())
+  check(!fx.effects.includes('Farbsäume'), `Toon: keine Farbsäume aus dem Profil (${fx.effects.join(' · ')})`)
+  await H(() => window.__hub.game().setStyle('lowpoly')); await step(2); fx = await H(() => window.__hub.post())
+  check(!fx.effects.includes('Filmkorn'), `Low-Poly: kein Filmkorn gemeldet (${fx.effects.join(' · ')})`)
+  await H(() => window.__hub.game().setStyle('realistic')); await step(2); fx = await H(() => window.__hub.post())
+  check(fx.effects.includes('Farbsäume') && fx.effects.includes('Filmkorn'), `Realistisch: Farbsäume + Korn (${fx.effects.join(' · ')})`)
+  const shot = async () => imgStats(page, (await page.locator('#c').screenshot()).toString('base64'))
+  const base = await shot()
+  // Indirektes Licht macht das Bild nicht milchig
+  await page.click('.trow[data-key="ssgi"] [role=radio]:has-text("An")'); await step(3)
+  const gi = await shot(); fx = await H(() => window.__hub.post())
+  check(fx.effects.includes('Indirektes Licht') && fx.effects.includes('AO') && gi.l < base.l * 1.06 && gi.sd > base.sd * 0.93 && !fx.error, `Indirektes Licht ohne Schleier (Helligkeit ${base.l.toFixed(0)} → ${gi.l.toFixed(0)}, Kontrast ${base.sd.toFixed(1)} → ${gi.sd.toFixed(1)})`)
+  await page.click('#gfxReset'); await step(2)
+  // Noir: echte Schwärzen, nicht grau-milchig
+  await H(() => window.__hub.game().setStyle('noir')); await step(3)
+  const no = await shot()
+  check(no.l < 130 && no.dark > 0.02, `Noir: dunkel und kontrastreich (Mittel ${no.l.toFixed(0)}, ${(no.dark * 100).toFixed(1)} % fast schwarz)`)
+  // Comic: Himmel brennt nicht aus
+  await H(() => window.__hub.game().setStyle('comic')); await step(3)
+  const co = await shot()
+  check(co.white < 0.08, `Comic: kaum reines Weiß (${(co.white * 100).toFixed(1)} %)`)
+  await H(() => { window.__hub.manual = false })
+})
+// Alle Spiele × alle Art-Styles × Niedrig/Hoch/Kino: startet, malt, keine Nachbearbeitungs-Fehler
+for (const spiel of ['schrott-derby', 'dreckflug-mx', 'haeuserkampf', 'sternensprung']) {
+  await run(`Stile ${spiel}`, { viewport: { width: 800, height: 450 } }, '#webgl&q=high', async page => {
+    const pre = await page.evaluate(() => window.__hub.gfx().defs)
+    const want = { 'schrott-derby': 'on', 'dreckflug-mx': 'on', haeuserkampf: 'off', sternensprung: 'off' }[spiel]
+    check(pre.motion === want, `${spiel}: Spiel-Profil aus game.js (Bewegungsunschärfe ${pre.motion})`)
+    const bad = []
+    for (const t of ['low', 'high', 'kino']) {
+      await page.evaluate(t => window.__hub.setTier(t), t)
+      for (const st of await page.evaluate(() => window.__hub.styles())) {
+        await page.evaluate(s => window.__hub.game().setStyle(s), st); await page.evaluate(() => window.__hub.stepFrames(2))
+        const f = await page.evaluate(() => ({ e: window.__hub.post().error, s: window.__hub.game().style, q: window.__hub.tier() }))
+        if (f.e || f.s !== st || f.q !== t) bad.push(`${t}/${st}: ${f.e || f.s + '/' + f.q}`)
+      }
+    }
+    check(!bad.length, `${spiel}: ${await page.evaluate(() => window.__hub.styles().length)} Art-Styles × Niedrig/Hoch/Kino ohne Fehler ${bad.slice(0, 3).join(' | ')}`)
+    // Alter Name 'pixel' (gespeicherte Stände) läuft als Retro
+    await page.evaluate(() => window.__hub.game().setStyle('pixel')); await page.evaluate(() => window.__hub.stepFrames(1))
+    check(!(await page.evaluate(() => window.__hub.post().error)) && (await page.evaluate(() => window.__hub.post().effects)).includes('Retro-Pixel'), `${spiel}: alter Stil-Name „pixel“ läuft als Retro`)
+    await page.evaluate(() => { window.__hub.game().setStyle('realistic'); window.__hub.setTier('kino') }); await page.evaluate(() => window.__hub.stepFrames(30))
+    await page.screenshot({ path: `dist/shot-kino-${spiel}.png` })
+  }, spiel)
+}
 for (const [spiel, short] of [['schrott-derby', 'derby'], ['dreckflug-mx', 'moto']]) {
   await run(`Kino-Grafik ${short}`, { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 }, '#webgl&q=ultra', async page => {
     await page.evaluate(() => window.__hub.game().setStyle('realistic'))
@@ -525,6 +740,60 @@ for (const [spiel, short] of [['schrott-derby', 'derby'], ['dreckflug-mx', 'moto
     }
   }, spiel)
 }
+// Art-Styles: Materialien, Himmel, Kamera, Vorschaubilder – und jeder Stil sieht wirklich anders aus
+await run('Stil-Details', { viewport: { width: 1100, height: 560 } }, '#webgl&q=high', async page => {
+  const H = (f, a) => page.evaluate(f, a)
+  await H(() => window.__hub.stepFrames(60, { throttle: 0.5 }))
+  const mats = s => H(s => {
+    window.__hub.game().setStyle(s); window.__hub.stepFrames(1)
+    const r = { types: new Set(), flat: 0, maps: 0, rim: 0, snap: 0, grid: 0, n: 0 }
+    window.__hub.scene().traverse(o => { if (!o.isMesh || !o.userData.role) return; const m = o.material; r.n++; r.types.add(m.type); if (m.flatShading) r.flat++; if (m.map) r.maps++; if (m.emissiveNode && s === 'toon') r.rim++; if (m.vertexNode) r.snap++; if (m.emissiveNode && s === 'neon' && (o.userData.role === 'ground' || o.userData.role === 'ramp')) r.grid++ })
+    return { ...r, types: [...r.types] }
+  }, s)
+  const lp = await mats('lowpoly'); check(lp.flat > lp.n * 0.5 && lp.maps === 0, `Low-Poly: flache Facetten, keine Bilder (${lp.flat}/${lp.n} flach, ${lp.maps} Bilder)`)
+  const mi = await mats('miniatur'); check(mi.types.includes('MeshPhysicalMaterial') && mi.maps === 0, `Miniatur: glänzendes Plastik ohne Bilder (${mi.types.join()})`)
+  const to = await mats('toon'); check(to.types.includes('MeshToonMaterial') && to.rim > 0, `Toon: Stufen-Licht + Randlicht (${to.rim} Materialien)`)
+  const re = await mats('retro'); check(re.types.includes('MeshLambertMaterial') && re.snap > re.n * 0.5, `Retro: Lambert + Ecken-Raster (${re.snap}/${re.n})`)
+  const ne = await mats('neon'); check(ne.grid > 0, `Neon: Leucht-Gitter am Boden (${ne.grid})`)
+  // Miniatur: Verfolger-Kamera höher als in Toon
+  const camY = async s => { await H(s => window.__hub.game().setStyle(s), s); await H(() => window.__hub.stepFrames(40)); return H(() => { const c = window.__hub.camera(), p = window.__hub.game().player().body.translation(); return c.position.y - p.y }) }
+  const yT = await camY('toon'), yM = await camY('miniatur')
+  check(yM > yT * 1.25, `Miniatur: Kamera höher (${yT.toFixed(2)} → ${yM.toFixed(2)} m über dem Auto)`)
+  // Jeder Stil sieht anders aus: 24×14-Bild je Stil, mittlerer Farbabstand zwischen allen Paaren
+  await H(() => { window.__hub.manual = true })
+  const styles = await H(() => window.__hub.styles()), pics = {}
+  for (const s of styles) {
+    await H(s => window.__hub.game().setStyle(s), s); await H(() => window.__hub.stepFrames(1)); await H(() => window.__hub.stepFrames(1))
+    pics[s] = await page.evaluate(async b64 => {
+      const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob())
+      const c = new OffscreenCanvas(24, 14), x = c.getContext('2d'); x.drawImage(img, 0, 0, 24, 14)
+      return [...x.getImageData(0, 0, 24, 14).data].filter((_, i) => i % 4 < 3)
+    }, (await page.locator('#c').screenshot()).toString('base64'))
+    await page.screenshot({ path: `dist/shot-style-${s}.png` })
+  }
+  let worst = [Infinity, '']
+  for (let i = 0; i < styles.length; i++) for (let j = i + 1; j < styles.length; j++) {
+    const a = pics[styles[i]], b = pics[styles[j]]; let d = 0
+    for (let k = 0; k < a.length; k++) d += Math.abs(a[k] - b[k])
+    d /= a.length; if (d < worst[0]) worst = [d, styles[i] + '/' + styles[j]]
+  }
+  check(worst[0] > 6, `Alle ${styles.length} Stile klar verschieden (kleinster Farbabstand ${worst[0].toFixed(1)} bei ${worst[1]})`)
+  // Fotomodus in jedem Stil (Standbild mit Tiefenunschärfe, Look aus dem Fotomodus)
+  await H(() => window.__hub.photo.enter())
+  const pbad = []
+  for (const s of styles) { await H(s => window.__hub.game().setStyle(s), s); await H(() => window.__hub.stepFrames(1)); const f = await H(() => window.__hub.post()); if (f.error || !f.effects.includes('Tiefenunschärfe')) pbad.push(s + ': ' + (f.error || f.effects.join(' · '))) }
+  await H(() => window.__hub.photo.exit())
+  check(!pbad.length, `Fotomodus läuft in allen ${styles.length} Stilen ${pbad.slice(0, 2).join(' | ')}`)
+  await H(() => { window.__hub.manual = false })
+  // Vorschaubilder: „Alle ansehen“ malt jeden Stil, speichert sie, Stil bleibt wie vorher
+  await page.click('#tab-ansicht'); await H(() => window.__hub.game().setStyle('toon'))
+  await page.click('#styleThumbs'); await page.waitForFunction(() => !document.getElementById('styleThumbs').disabled, null, { timeout: 240000 })
+  const th = await H(() => window.__hub.thumbs())
+  check(Object.keys(th).length === styles.length && Object.values(th).every(u => /^data:image\/jpeg/.test(u) && u.length > 800) && await H(() => window.__hub.game().style) === 'toon', `Stil-Vorschau: ${Object.keys(th).length} Bilder, Stil zurück auf Toon`)
+  await page.reload(); await page.waitForFunction(() => window.__hub?.ready, null, { timeout: 60000 })
+  const shown = await H(() => [...document.querySelectorAll('#styles .tile img')].filter(i => !i.hidden && i.src.startsWith('data:')).length)
+  check(shown === styles.length, `Vorschaubilder bleiben nach Neuladen (${shown})`)
+})
 // Fotomodus klein und auf Mittel (SwiftShader rechnet Tiefenunschärfe + SMAA sehr langsam)
 await run('Fotomodus', { viewport: { width: 960, height: 540 } }, '#webgl&q=medium', async page => {
   await page.evaluate(() => window.__hub.game().setStyle('realistic')); await page.evaluate(() => window.__hub.stepFrames(30, { throttle: 1 }))
@@ -538,8 +807,15 @@ await run('Fotomodus', { viewport: { width: 960, height: 540 } }, '#webgl&q=medi
   const pf = await page.evaluate(() => window.__hub.post())
   check(pf.effects.includes('Tiefenunschärfe'), `Fotomodus: Tiefenunschärfe aktiv (${pf.effects.join(' · ')})`)
   await page.screenshot({ path: 'dist/shot-cine-foto.png' })
-  const snap = await page.evaluate(async () => { const r = await window.__hub.photo.snapshot(); return { w: r.w, size: r.blob?.size || 0 } })
+  const snap = await page.evaluate(async () => {
+    const r = await window.__hub.photo.snapshot(), im = await createImageBitmap(r.blob), c = new OffscreenCanvas(64, 36), x = c.getContext('2d')
+    x.drawImage(im, 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data; let s = 0, q = 0
+    for (let i = 0; i < d.length; i += 4) { const l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; s += l; q += l * l }
+    const n = d.length / 4; return { w: r.w, size: r.blob?.size || 0, sd: +Math.sqrt(q / n - (s / n) ** 2).toFixed(1) }
+  })
   check(snap.size > 50000 && snap.w >= cw * 1.9, `Foto in doppelter Auflösung (${snap.w} px statt ${cw}, ${(snap.size / 1024).toFixed(0)} KB)`)
+  // Erstes großes Bild war früher nur grauer Nebel (Shader noch nicht fertig) → Foto muss Bild-Inhalt haben
+  check(snap.sd > 15, `Foto zeigt die Szene, kein grauer Brei (Helligkeits-Streuung ${snap.sd})`)
   await page.keyboard.press('Escape')
   const off = await page.evaluate(() => ({ on: window.__hub.photo.on, ui: !document.getElementById('photoUi').hidden, paused: window.__hub.game().g.paused, fx: window.__hub.post().effects }))
   check(!off.on && !off.ui && !off.paused && !off.fx.includes('Tiefenunschärfe'), `Esc beendet Fotomodus, Spiel läuft weiter (${JSON.stringify(off)})`)

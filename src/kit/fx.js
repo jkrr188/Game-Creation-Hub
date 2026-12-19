@@ -1,5 +1,6 @@
 // Spielgefühl: Partikel, Leuchtspuren, Explosionen, Bildschirmwackeln, Zeitlupe.
 import * as THREE from 'three/webgpu'
+import { PREFS } from './prefs.js'
 
 export function createFx(scene) {
   const parts = []
@@ -8,8 +9,10 @@ export function createFx(scene) {
   const CAP = 900, DUMMY = new THREE.Object3D(), TMP = new THREE.Color()
   const mkInst = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, CAP); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.name = 'fx-teilchen'; m.setColorAt(0, TMP.set(0xffffff)); return m }
   const inst = {
-    glow: mkInst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff })),
-    solid: mkInst(new THREE.DodecahedronGeometry(0.62), new THREE.MeshLambertMaterial({ color: 0xffffff })),
+    // Teilchen schreiben keine Tiefe (durchsichtig markiert, Deckkraft 1): sonst zeichnen Tusche-Kanten (Toon/Comic) und AO
+    // um jeden Brocken einen schwarzen Rand → schwarze Pünktchen in der Luft
+    glow: mkInst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false })),
+    solid: mkInst(new THREE.DodecahedronGeometry(0.62), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false })),
   }
   const live = { glow: [], solid: [] }
   const attach = m => { if (m.parent !== scene) scene.add(m) }
@@ -34,6 +37,8 @@ export function createFx(scene) {
   }
   // vel = gerichteter Grundschwung {x,y,z} (z. B. Dreck nach hinten), speed streut dann zufällig drumherum
   function spawn(pos, { n = 10, color = 0xffaa33, speed = 8, size = 0.25, life = 0.6, up = 4, glow = true, gravity = 12, soft = false, grow = 2.5, vel = null } = {}) {
+    // Partikel-Dichte (Ansicht → Details): Anzahl skalieren, Rest per Zufall (1,5 Teilchen = 1 oder 2)
+    const pd = Math.max(0, +PREFS.particles || 0); if (pd !== 1) { const x = n * pd; n = Math.floor(x) + (Math.random() < x % 1 ? 1 : 0) }
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, e = Math.random() * 0.9
       const v = new THREE.Vector3(Math.cos(a) * speed * (1 - e), up + Math.random() * up, Math.sin(a) * speed * (1 - e))

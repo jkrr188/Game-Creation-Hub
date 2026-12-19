@@ -14,6 +14,7 @@ const spec = defineGame({
   title: 'Häuserkampf',
   pitch: 'Ego-Shooter in der Stadt am Abend: Säubere drei markierte Häuser Raum für Raum und schaff es zurück zum Sammelpunkt.',
   style: 'realistic', quality: 'high',
+  graphics: { preset: 'shooter' }, // Grafik-Profil (Ansicht → Grafik-Profil), siehe docs/kit-api.md §6
   ...base,
   assetIdeas: { all: ['Sturmgewehr', 'Soldat', 'Schutzweste', 'Pistole'], places: ['Altbau-Straße', 'Hinterhof', 'Treppenhaus'], ground: ['Asphalt', 'Kopfsteinpflaster'], sky: ['Abendrot', 'Nacht'] },
   text: { over: 'Ausgeschaltet!' },

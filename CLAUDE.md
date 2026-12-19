@@ -30,7 +30,8 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 - `npm run build` kopiert `games/*/assets/**` nach `dist/hub/games/…`; der lokale Dienst liefert neue Assets sofort. Neue Assets lösen kein Neuladen aus, erst die Code-Änderung.
 
 ## Grafik (Kino-Look, GPU)
-- Stufen Niedrig · Mittel · Hoch · Ultra (`src/kit/tiers.js`), Nachbearbeitung in `src/kit/post.js` (TSL/RenderPipeline: GTAO, Glühen, Farblook, Vignette, Korn, FXAA/SMAA, Bewegungsunschärfe auf Ultra, Tiefenunschärfe im Fotomodus). Realistisch = AgX + Look „Kino“, Toon/Low-Poly leichter.
+- Stufen Niedrig · Mittel · Hoch · Ultra · Kino (Kino nur von Hand; `src/kit/tiers.js`), Nachbearbeitung in `src/kit/post.js` (TSL/RenderPipeline: GTAO/SSGI, SSR, Lichtstrahlen, Kanten, TAA/TAAU, FSR 1, Tiefen-/Bewegungsunschärfe, Glühen, Linsenreflexe, Auto-Belichtung, Farblook, Stil-Looks). 10 Art-Styles (Basis Toon/Low-Poly/Realistisch, `styleBase`; Stil-Kacheln mit Vorschaubild in Ansicht → Darstellung), Looks in `src/kit/looks.js`.
+- Grafik-Regler + Profile je Spiel-Art: `src/hub/gfx.js` (Spec `graphics: { preset }`), eigene Werte in `spielwerk-grafik-eigen`, Profil in `spielwerk-grafik-profil`. Auf „Auto“ laufen SSR/SSGI/Strahlen nur mit WebGPU.
 - Sonne + Himmel für Realistisch: `world.light` / `world.sky` (Werte und Beispiele `docs/kit-api.md` §6). Spiele sollen in Realistisch + Ultra schön sein.
 - Stufe beim ersten Start automatisch nach GPU (`src/hub/gpu.js`: Software → Niedrig, eingebaut → Mittel, RTX/RX → Ultra), Jonis Wahl bleibt (`spielwerk-grafik`), auf Hoch/Ultra 5 s unter 40 fps → eine Stufe runter. Tests: `#q=ultra` erzwingt.
 - GPU-Hinweis oben im Spiel bei Software/eingebauter GPU/ohne WebGPU. `start-spielwerk.sh` öffnet die Spielwerk-App (sonst Chrome als App-Fenster) mit WebGPU/Vulkan, NVIDIA per PRIME-Offload (`SPIELWERK_DRYRUN=1` zeigt nur den Befehl). System-Reiter zeigt „Läuft in“ + WebGPU; in der App nennt der Hinweis keine Chrome-Schalter.

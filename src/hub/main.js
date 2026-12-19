@@ -1,6 +1,6 @@
 // Hub: Oberfläche + Spiel-Vorschau. Lädt Engine, Physik und das aktive Spiel.
 import { bootWithHot } from '../kit/hot.js'
-import { STYLES } from '../kit/styles.js'
+import { STYLES, styleId } from '../kit/styles.js'
 import { CATALOG } from '../kit/models.js'
 import { isCoarsePointer } from '../kit/input.js'
 import { loadTune, mountTune, mountGroups, setupSearch, store, same } from './tune.js'
@@ -8,7 +8,9 @@ import { mountKeys } from './keys.js'
 import { PREFS, setPrefs } from '../kit/prefs.js'
 import { mountAssets } from './assets.js'
 import { mountLibrary } from './library.js'
-import { TIER_NAMES, TIER_HINT, TIERS, tierPixelRatio } from '../kit/tiers.js'
+import { TIER_NAMES, TIER_HINT, TIERS, renderRes, tierShadowSize } from '../kit/tiers.js'
+import { GFX_ROWS, GFX_KEYS, GFX_DEF, PROFILES, profileOf, profileDefaults, toPrefs, lowPipe } from './gfx.js'
+import { LIGHT_KEYS } from '../kit/prefs.js'
 import { classifyGpu, autoTier, mountGpuBanner, KIND_NAMES, appInfo, perfSummary, browserInfo } from './gpu.js'
 import derby from '../../games/schrott-derby/game.js'
 import moto from '../../games/dreckflug-mx/game.js'
@@ -25,10 +27,10 @@ const t0 = performance.now()
 const APP = appInfo()
 // Spielwerk-App: Lebenszeichen, sobald die Seite wirklich zeichnet (sonst startet die App im sicheren Grafik-Modus neu)
 if (APP?.ready) requestAnimationFrame(() => requestAnimationFrame(() => { try { APP.ready() } catch { } }))
-const metrics = { laeuft: APP ? `Spielwerk-App ${APP.version}${APP.gpuMode === 'safe' ? ' (sicherer Grafik-Modus)' : APP.gpuMode === 'off' ? ' (GPU-Extras aus)' : ''}` : `Browser (${{ chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', safari: 'Safari' }[browserInfo().br] || 'unbekannt'})`, backend: '…', webgpu: '…', gpu: '…', gpuArt: '…', stufe: '…', effekte: '…', fps: 0, p95: 0, ladezeit: '…', engine: '…', cache: '…', zustand: 'neu', touch: isCoarsePointer() ? 'ja' : 'nein', audio: 'aus' }
+const metrics = { laeuft: APP ? `Spielwerk-App ${APP.version}${APP.gpuMode === 'safe' ? ' (sicherer Grafik-Modus)' : APP.gpuMode === 'off' ? ' (GPU-Extras aus)' : ''}` : `Browser (${{ chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', safari: 'Safari' }[browserInfo().br] || 'unbekannt'})`, backend: '…', webgpu: '…', gpu: '…', gpuArt: '…', stufe: '…', effekte: '…', aufloesung: '…', fps: 0, p95: 0, ladezeit: '…', engine: '…', cache: '…', zustand: 'neu', touch: isCoarsePointer() ? 'ja' : 'nein', audio: 'aus' }
 const CAM_NAMES = { chase: 'Verfolger', topdown: 'Top-Down', ego: 'Ego' }
 // Grafikstufe: #q=ultra (Tests) > Jonis Wahl (gespeichert) > automatisch nach Grafikkarte
-const hashTier = (location.hash.match(/q=(low|medium|high|ultra)/) || [])[1] || null
+const hashTier = (location.hash.match(/q=(low|medium|high|ultra|kino)/) || [])[1] || null
 let tier = hashTier || null, tierDowngraded = false
 const webglForced = /webgl/.test(location.hash)
 
@@ -64,17 +66,11 @@ let liveSpec = null, restartGame = null, tuneUI = null
 // Welche Kamera-/Ton-Zeilen erscheinen, hängt von der Laufzeit ab (Verfolger-Kamera, Maus-Blick, Motor-Klang).
 const RT = game.runtime === 'foot' || game.runtime === 'huepf' || game.runtime === 'moto' ? game.runtime : 'car'
 const CAPS = { camDist: RT === 'car' || RT === 'moto', mouse: RT === 'foot' || RT === 'huepf', engine: RT === 'car' || RT === 'moto' }
-const AUTO3 = [['auto', 'Auto', 'Wie die Grafikstufe'], ['on', 'An'], ['off', 'Aus']]
+// Grafik: Profil (Spiel-Art) + Zeilen aus gfx.js. Standard = Profil, Jonis Änderungen getrennt gespeichert.
+const GAME_PROFILE = profileOf(game.graphics?.preset)
+const GAME_GFX = (() => { const { preset, ...x } = game.graphics || {}; return x })()
 const VIEW_ROWS = [
-  { group: 'Grafik-Details', key: 'shadows', label: 'Schatten', type: 'choice', def: 'auto', options: [['auto', 'Auto', 'Wie die Grafikstufe'], ['off', 'Aus'], ['1024', '1K', 'Schattenkarte 1024 px'], ['2048', '2K', 'Schattenkarte 2048 px'], ['4096', '4K', 'Schattenkarte 4096 px, am schärfsten']], hint: 'Schärfe der Schatten. Auto = wie die Grafikstufe (Niedrig: keine). 1K–4K gilt auf jeder Stufe.', search: 'shadow schärfe' },
-  { group: 'Grafik-Details', key: 'view', label: 'Sichtweite', min: 50, max: 250, step: 10, unit: '%', def: 100, hint: 'Wie weit man durch den Dunst sieht', search: 'nebel fog weite' },
-  { group: 'Grafik-Details', key: 'ao', label: 'Ecken-Schatten', type: 'choice', def: 'auto', options: AUTO3, hint: 'Weiche Schatten in Ecken und Ritzen (AO)', search: 'ao gtao umgebungsverdeckung' },
-  { group: 'Grafik-Details', key: 'bloom', label: 'Glühen', type: 'choice', def: 'auto', options: AUTO3, hint: 'Helle Stellen strahlen (Bloom)', search: 'bloom' },
-  { group: 'Grafik-Details', key: 'motion', label: 'Bewegungsunschärfe', type: 'choice', def: 'auto', options: AUTO3, hint: 'Verwischt bei Tempo (Standard nur auf Ultra)', search: 'motion blur' },
-  { group: 'Grafik-Details', key: 'grain', label: 'Filmkorn & Vignette', type: 'choice', def: 'auto', options: AUTO3, hint: 'Kino-Korn und dunklere Bildränder', search: 'grain' },
-  { group: 'Grafik-Details', key: 'aa', label: 'Kantenglättung', type: 'choice', def: 'auto', options: [['auto', 'Auto', 'Wie die Grafikstufe'], ['off', 'Aus'], ['fxaa', 'FXAA', 'Schnell'], ['smaa', 'SMAA', 'Schöner, etwas langsamer']], hint: 'Glättet Treppchen an Kanten', search: 'antialiasing aa' },
-  { group: 'Grafik-Details', key: 'res', label: 'Render-Auflösung', min: 50, max: 100, step: 5, unit: '%', def: 100, hint: 'Weniger = flüssiger auf schwachen Geräten', search: 'auflösung pixel' },
-  { group: 'Grafik-Details', key: 'fps', label: 'FPS-Anzeige', type: 'toggle', def: false, hint: 'Bilder pro Sekunde und Bildzeit-Verlauf unten links im Spiel', search: 'frametime fps bildrate' },
+  ...GFX_ROWS.flatMap(r => r.key === 'aa' ? [r, { group: r.group, key: 'fps', label: 'FPS-Anzeige', type: 'toggle', def: false, hint: 'Bilder pro Sekunde, Bildzeit-Verlauf und Auflösung (intern → Bild) unten links im Spiel', search: 'frametime fps bildrate auflösung' }] : [r]),
   // „Blick“ (für alle Spiele gleich) – getrennt von der Spiel-Gruppe „Kamera“ unter Werte
   { group: 'Blick', key: 'fov', label: 'Weitwinkel', min: -20, max: 30, step: 1, unit: '°', def: 0, hint: 'Grad zusätzlich zum Sichtfeld des Spiels: mehr = weiter Blick, mehr Tempo-Gefühl', search: 'fov sichtfeld kamera' },
   CAPS.camDist && { group: 'Blick', key: 'camDist', label: 'Kamera-Abstand', min: 60, max: 180, step: 5, unit: '%', def: 100, hint: 'Abstand der Verfolger-Kamera', search: 'distanz kamera' },
@@ -85,13 +81,31 @@ const VIEW_ROWS = [
   CAPS.engine && { group: 'Ton', key: 'engine', label: 'Motor', min: 0, max: 100, step: 5, unit: '%', def: 100, search: 'lautstärke motor' },
   { group: 'Spiel', key: 'speed', label: 'Spieltempo', min: 0.25, max: 2, step: 0.05, unit: '×', def: 1, digits: 2, hint: 'Zeitlupe oder Zeitraffer (Physik bleibt genau)', search: 'zeitlupe zeit' },
 ].filter(Boolean)
-const view = Object.fromEntries(VIEW_ROWS.map(r => [r.key, r.def]))
-{ const sv = store.get('spielwerk-ansicht', {}); for (const r of VIEW_ROWS) if (typeof sv[r.key] === typeof r.def && (r.type !== 'choice' || r.options.some(o => o[0] === sv[r.key]))) view[r.key] = sv[r.key] }
-// An das Kit weitergeben (Schatten, Sichtweite, Effekte, Kamera, Maus)
-const syncPrefs = () => setPrefs({ shadows: view.shadows === 'auto' || view.shadows === 'off' ? view.shadows : +view.shadows, view: view.view / 100, ao: view.ao, bloom: view.bloom, motion: view.motion, grain: view.grain, aa: view.aa, camDist: (view.camDist ?? 100) / 100, sens: (view.sens ?? 100) / 100, invertY: !!view.invertY })
+const validFor = (r, v) => typeof v === typeof r.def && (r.type !== 'choice' || r.options.some(o => o[0] === v)) && (typeof v !== 'number' || (v >= Math.min(r.min, r.max) && v <= Math.max(r.min, r.max)))
+const view = Object.fromEntries(VIEW_ROWS.filter(r => !r.gfx).map(r => [r.key, r.def]))
+const sv0 = store.obj('spielwerk-ansicht')
+for (const r of VIEW_ROWS) if (!r.gfx && validFor(r, sv0[r.key])) view[r.key] = sv0[r.key]
+// Grafik-Profil ('spiel' = wie game.js) und Jonis eigene Grafik-Werte
+let profile = store.get('spielwerk-grafik-profil', 'spiel'); if (profile !== 'spiel' && !PROFILES[profile]) profile = 'spiel'
+const profileKey = () => profile === 'spiel' ? GAME_PROFILE : profile
+let gdefs = profileDefaults(profileKey(), profile === 'spiel' ? GAME_GFX : {})
+const own = {}
+{
+  let o = store.get('spielwerk-grafik-eigen', null)
+  // Ältere Version: Grafik-Werte lagen in 'spielwerk-ansicht' → als eigene Werte übernehmen
+  if (!o || typeof o !== 'object' || Array.isArray(o)) { o = {}; for (const k of GFX_KEYS) if (k in sv0 && sv0[k] !== GFX_DEF[k]) o[k] = sv0[k] }
+  for (const r of GFX_ROWS) if (validFor(r, o[r.key]) && o[r.key] !== gdefs[r.key]) own[r.key] = o[r.key]
+}
+const gfxVal = k => k in own ? own[k] : gdefs[k]
+const gfxAll = () => Object.fromEntries(GFX_KEYS.map(k => [k, gfxVal(k)]))
+// An das Kit weitergeben (Licht, Effekte, Farbe, Auflösung, Details, Kamera, Maus)
+const syncPrefs = () => setPrefs({ ...toPrefs(gfxAll()), lowPipe: !!lowPipe(own), ownKeys: Object.keys(own), camDist: (view.camDist ?? 100) / 100, sens: (view.sens ?? 100) / 100, invertY: !!view.invertY })
 syncPrefs()
-let applyView = () => { }
+let applyView = () => { }, applyAniso = () => { }, res = { ratio: 1, internal: 1 }
 let post = null, photo = null
+// Stil-Vorschaubilder (Ansicht → Art-Style): pro Spiel im Browser gespeichert, entstehen nach 2,5 s Spielen im Stil oder per „Alle ansehen“
+let sweepThumbs = null
+const thumbs = { since: performance.now(), done: new Set(), key: 'spielwerk-stilbild:' + slug, busy: false }
 
 function renderCatalog() {
   const words = $('catSearch').value.toLowerCase().split(/\s+/).filter(Boolean), kind = catKind
@@ -110,7 +124,7 @@ function renderCatalog() {
 let catKind = ''
 // Zahlen überall deutsch (Komma, Punkt als Tausender nur ab 5 Stellen)
 const nf = (v, d = 0) => (+v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d })
-const METRIC_LABEL = { laeuft: 'Läuft in', backend: 'Grafik-Backend', webgpu: 'WebGPU', gpu: 'GPU', gpuArt: 'GPU-Art', stufe: 'Grafikstufe', effekte: 'Effekte', fps: 'FPS', p95: 'Bildzeit p95', ladezeit: 'Ladezeit bis Bild', engine: 'Engine geladen', cache: 'Engine aus Cache', zustand: 'Zustand', touch: 'Touch', audio: 'Klang' }
+const METRIC_LABEL = { aufloesung: 'Auflösung', laeuft: 'Läuft in', backend: 'Grafik-Backend', webgpu: 'WebGPU', gpu: 'GPU', gpuArt: 'GPU-Art', stufe: 'Grafikstufe', effekte: 'Effekte', fps: 'FPS', p95: 'Bildzeit p95', ladezeit: 'Ladezeit bis Bild', engine: 'Engine geladen', cache: 'Engine aus Cache', zustand: 'Zustand', touch: 'Touch', audio: 'Klang' }
 const metricText = (k, v) => k === 'p95' ? (typeof v === 'number' ? nf(v, 1) + ' ms' : v) : k === 'fps' && typeof v === 'number' ? nf(v) : String(v)
 function renderMetrics() {
   // Inspektor-Zeilen wie in Werte/Ansicht: Name links, Wert rechts, Haarlinien
@@ -163,27 +177,54 @@ function setupUI(spec) {
   pb.append(h('kbd', null, 'F')); pb.onclick = () => photo?.enter()
   const pc = h('div', 'tctl'); pc.append(pb); photoRow.append(pc)
   const qHint = h('p', 'rowline'); qHint.id = 'qualityHint'
+  const thumbRow = h('div', 'trow act'); thumbRow.append(h('span', 'mk'), h('span', 'tl', 'Stil-Vorschau'), h('span'))
+  const tb = h('button', 'btn sm', 'Alle ansehen'); tb.id = 'styleThumbs'; tb.type = 'button'; tb.title = 'Malt jeden Art-Style einmal im aktuellen Spiel und zeigt ihn als Vorschaubild'
+  tb.onclick = () => sweepThumbs?.(); const tc = h('div', 'tctl'); tc.append(tb); thumbRow.append(tc)
   const fxRow = h('p', 'rowline'); fxRow.id = 'fxNow'
-  disp.style = spec.style; disp.cams = spec.camera[0]; disp.quality = spec.quality
+  const resetRow = h('div', 'trow act'), resetTxt = h('span', 'tl'), resetBtn = h('button', 'btn sm', 'Zurücksetzen')
+  resetBtn.type = 'button'; resetBtn.id = 'gfxReset'; resetBtn.title = 'Alle eigenen Grafik-Änderungen löschen – zurück auf das Profil'
+  const resetCtl = h('div', 'tctl'); resetCtl.append(resetBtn); resetRow.append(h('span', 'mk'), resetTxt, h('span'), resetCtl)
+  disp.style = styleId(spec.style); disp.cams = spec.camera[0]; disp.quality = spec.quality
   const DISP_ROWS = [
-    { group: 'Darstellung', key: 'style', id: 'styles', label: 'Art-Style', type: 'choice', def: spec.style, options: Object.entries(STYLES).map(([k, v]) => [k, v.name, v.hint]), search: 'stil look toon realistisch' },
+    { group: 'Darstellung', key: 'style', id: 'styles', label: 'Art-Style', type: 'tiles', def: styleId(spec.style), options: Object.entries(STYLES).map(([k, v]) => [k, v.name, v.hint]), swatch: Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v.sw])), tileGroups: { realistic: 'Basis Realistisch', toon: 'Basis Toon', lowpoly: 'Basis Low-Poly' }, hint: 'Look der ganzen Welt: Licht, Materialien, Himmel und Bild-Effekte. Vorschaubilder entstehen beim Spielen (oder „Alle ansehen“).', search: 'stil look artstyle ' + Object.values(STYLES).map(v => v.name).join(' ').toLowerCase() },
+    { group: 'Darstellung', type: 'custom', el: thumbRow, label: 'Stil-Vorschau', search: 'stil vorschau bilder art-style' },
     spec.camera.length > 1 && { group: 'Darstellung', key: 'cams', id: 'cams', label: 'Kamera', type: 'choice', def: spec.camera[0], options: spec.camera.map(c => [c, CAM_NAMES[c] || c]), search: 'ansicht perspektive' },
     { group: 'Darstellung', key: 'quality', id: 'quality', label: 'Grafikstufe', type: 'choice', def: spec.quality, options: Object.entries(TIER_NAMES).map(([k, v]) => [k, v, TIER_HINT[k]]), hint: 'Standard = automatisch nach Grafikkarte', search: 'qualität preset tier' },
     { group: 'Darstellung', type: 'custom', el: qHint, label: 'Grafikstufe', search: 'grafikstufe' },
     { group: 'Darstellung', type: 'custom', el: photoRow, label: 'Fotomodus', search: 'foto screenshot bild' },
-    { group: 'Grafik-Details', type: 'custom', el: fxRow, label: 'Aktive Effekte', search: 'effekte aktiv' },
+    { group: 'Grafik-Profil', key: 'profile', id: 'gfxProfile', label: 'Profil', type: 'choice', def: 'spiel', options: [['spiel', `Spiel (${PROFILES[GAME_PROFILE].name})`, 'Spiel-Standard: wie im Spiel festgelegt'], ...Object.entries(PROFILES).map(([k, p]) => [k, p.name, p.hint])], hint: 'Grafik-Voreinstellung je Spiel-Art. Deine eigenen Änderungen darunter gelten zusätzlich (gelber Strich).', search: 'preset profil voreinstellung rennspiel shooter hüpfspiel strategie foto kino leistung qualität' },
+    { group: 'Grafik-Profil', type: 'custom', el: resetRow, label: 'Profil zurücksetzen', search: 'preset zurücksetzen eigene änderungen reset' },
+    { group: 'Grafik-Profil', type: 'custom', el: fxRow, label: 'Aktive Effekte', search: 'effekte aktiv' },
   ].filter(Boolean)
   const vrows = [...DISP_ROWS, ...VIEW_ROWS]
   const isDisp = r => r.key in disp && DISP_ROWS.includes(r)
   const setView = (k, v) => { view[k] = v; viewUI.ctl.get(k)?.set(v); store.set('spielwerk-ansicht', view); applyView(k); viewUI.refresh() }
+  // Grafik: eigene Werte (gleich Profil-Standard = nicht gespeichert), Profil wechseln, alles zurück aufs Profil
+  const syncReset = () => { const n = Object.keys(own).length; resetTxt.textContent = n ? `${n} eigene Änderung${n > 1 ? 'en' : ''}` : 'Keine eigenen Änderungen'; resetBtn.disabled = !n }
+  const setGfx = (k, v) => { if (same(v, gdefs[k])) delete own[k]; else own[k] = v; store.set('spielwerk-grafik-eigen', own); syncPrefs(); viewUI.ctl.get(k)?.set(v); applyView(k); viewUI.refresh(); syncReset() }
+  const setDefs = () => {
+    gdefs = profileDefaults(profileKey(), profile === 'spiel' ? GAME_GFX : {})
+    for (const k of Object.keys(own)) if (same(own[k], gdefs[k])) delete own[k]
+    store.set('spielwerk-grafik-eigen', own)
+    for (const k of GFX_KEYS) { const c = viewUI.ctl.get(k); if (!c) continue; c.r.def = gdefs[k]; const f = c.el.querySelector('.field'); if (f) f.style.setProperty('--d', Math.max(0, Math.min(1, (gdefs[k] - c.r.min) / (c.r.max - c.r.min || 1)))); c.set(gfxVal(k)) }
+    syncPrefs(); applyView(); viewUI.refresh(); syncReset()
+  }
+  const setProfile = v => { profile = v; store.set('spielwerk-grafik-profil', v); viewUI.ctl.get('profile')?.set(v); setDefs() }
+  resetBtn.onclick = () => { for (const k of Object.keys(own)) delete own[k]; setDefs() }
   const setDisp = (k, v) => {
     disp[k] = v
-    if (k === 'style') api?.setStyle(v)
+    if (k === 'style') { api?.setStyle(v); thumbs.since = performance.now() }
     else if (k === 'cams') api?.setCamera(v)
     else { setTier(v); store.set('spielwerk-grafik', hashTier || v !== autoTierNow ? v : '') }
     syncChips()
   }
-  viewUI = mountGroups($('view'), vrows, { value: r => isDisp(r) ? disp[r.key] : view[r.key], apply: (r, v) => isDisp(r) ? setDisp(r.key, v) : setView(r.key, v), closedKey: 'spielwerk-ansicht-zu' })
+  viewUI = mountGroups($('view'), vrows, {
+    value: r => isDisp(r) ? disp[r.key] : r.key === 'profile' ? profile : r.gfx ? gfxVal(r.key) : view[r.key],
+    apply: (r, v) => isDisp(r) ? setDisp(r.key, v) : r.key === 'profile' ? setProfile(v) : r.gfx ? setGfx(r.key, v) : setView(r.key, v), closedKey: 'spielwerk-ansicht-zu',
+  })
+  for (const k of GFX_KEYS) { const c = viewUI.ctl.get(k); if (c) { c.r.def = gdefs[k]; const f = c.el.querySelector('.field'); if (f) f.style.setProperty('--d', Math.max(0, Math.min(1, (gdefs[k] - c.r.min) / (c.r.max - c.r.min || 1)))); c.set(gfxVal(k)) } }
+  viewUI.refresh(); syncReset()
+  { const st = viewUI.ctl.get('style'), all = store.obj(thumbs.key); for (const [k, url] of Object.entries(all)) if (STYLES[k] && typeof url === 'string' && url.startsWith('data:image/')) st?.thumb(k, url) }
   // Tasten
   keysUI = mountKeys($('keymap'), { slug, runtime: RT })
   // Spiel-Werte
@@ -253,7 +294,7 @@ function syncPause() {
 }
 function syncChips() {
   if (!api) return
-  disp.style = api.style; disp.cams = api.camera; disp.quality = api.quality
+  disp.style = styleId(api.style); disp.cams = api.camera; disp.quality = api.quality
   for (const k of ['style', 'cams', 'quality']) viewUI?.ctl.get(k)?.set(disp[k])
   viewUI?.refresh()
   $('qualityHint').textContent = TIER_HINT[api.quality] || ''
@@ -261,7 +302,7 @@ function syncChips() {
 // Stufe wechseln: Spiel (Schatten, Details), Nachbearbeitung und Pixeldichte ziehen nach
 function setTier(k) {
   if (!TIERS.includes(k)) return
-  tier = k; api?.setQuality(k); applyView('res'); syncChips()
+  tier = k; api?.setQuality(k); applyView('scale'); applyAniso(); syncChips()
   metrics.stufe = TIER_NAMES[k]
 }
 
@@ -298,6 +339,11 @@ async function boot() {
   const canvas = $('c')
   const { renderer, backend, adapter } = await createRenderer(canvas, webglForced ? 'webgl' : 'auto')
   metrics.backend = backend === 'webgpu' ? 'WebGPU' : 'WebGL2'; metrics.gpu = adapter; metrics.webgpu = backend === 'webgpu' ? 'an' : 'aus'
+  // Ohne WebGPU bleiben Spiegelungen, indirektes Licht und Lichtstrahlen auf „Auto“ aus → das steht direkt am Schalter
+  if (backend !== 'webgpu') for (const k of ['ssr', 'ssgi', 'rays']) {
+    const el = viewUI?.ctl.get(k)?.el.querySelector('[data-k="auto"], option[value="auto"]')
+    if (el) { el.textContent = 'Auto (aus)'; el.title = 'Auto: braucht WebGPU – hier aus. „An“ erzwingt es (langsam).' }
+  }
   // Grafikkarte einordnen, Stufe wählen, Hinweis zeigen, wenn die starke GPU nicht genutzt wird
   const gpu = { backend, name: adapter, kind: classifyGpu(adapter, backend) }
   metrics.gpuArt = KIND_NAMES[gpu.kind] || gpu.kind
@@ -318,13 +364,23 @@ async function boot() {
   const resize = () => { const r = $('stage').getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix() }
   new ResizeObserver(resize).observe($('stage')); resize()
   applyView = k => {
-    if (!k || k === 'res') { renderer.setPixelRatio(tierPixelRatio(api?.quality || tier, devicePixelRatio) * view.res / 100); resize() }
+    syncPrefs()
+    // Auflösung: bei jeder Änderung neu (Niedrig ohne eigene Effekte rechnet „Leistung“ einfach mit kleinerer Zeichenfläche)
+    { const q = api?.quality || tier, r = renderRes(q, devicePixelRatio, PREFS.scale, PREFS.aa, q === 'low' && !PREFS.lowPipe)
+      if (r.ratio !== res.ratio || r.internal !== res.internal || !k) { res = r; renderer.setPixelRatio(res.ratio); resize() } }
     if (!k || k === 'vol') audio.setVolume(view.vol / 100)
     if (!k || k === 'sfx' || k === 'engine') audio.setMix({ sfx: view.sfx / 100, engine: (view.engine ?? 100) / 100 })
     if (!k || k === 'fps') $('fpsOv').hidden = !view.fps
     syncPrefs()
-    // Schatten + Sichtweite stecken im Licht: Stil neu anwenden (wie beim Stufenwechsel), Effekte baut post.js selbst neu
-    if (api && (k === 'shadows' || k === 'view')) api.setQuality(api.quality)
+    // Licht, Schatten, Nebel, Sichtweite stecken im Stil: Stil neu anwenden (wie beim Stufenwechsel), Effekte baut post.js selbst neu
+    if (api && k && (LIGHT_KEYS.includes(k) || k === 'deco')) api.setQuality(api.quality)
+    if (!k || k === 'aniso') applyAniso()
+  }
+  // Texturfilter (anisotrop) auf alle Bilder der Szene: Auto = nach Stufe (Niedrig 2×, Mittel 4×, Hoch 8×, sonst 16×)
+  const TEXK = ['map', 'normalMap', 'roughnessMap', 'aoMap', 'metalnessMap', 'emissiveMap', 'bumpMap']
+  applyAniso = () => {
+    const q = api?.quality || tier, want = PREFS.aniso === 'auto' ? ({ low: 2, medium: 4, high: 8 }[q] ?? 16) : PREFS.aniso
+    scene.traverse(o => { for (const m of [].concat(o.material || [])) for (const k of TEXK) { const t = m[k]; if (t?.isTexture && t.image && t.anisotropy !== want) { t.anisotropy = want; t.needsUpdate = true } } })
   }
   applyView()
   // Bild malen: Sichtfeld-Zusatz nur für dieses Bild aufschlagen (Spiele setzen fov selbst).
@@ -346,13 +402,38 @@ async function boot() {
     // Sprünge (Neustart, Test-Schritte, Kamerawechsel) sind kein Tempo → keine Unschärfe
     const want = photo?.on || window.__hub.manual || v > 120 ? 0 : Math.min(1, Math.max(0, (v - 15) / 40)) * 0.45 * Math.min(1, 1 / 60 / Math.max(dt, 1e-3))
     motion = want === 0 ? 0 : motion + (want - motion) * 0.1
-    post.render(api?.style || 'toon', api?.quality || tier, motion)
+    // Tiefenunschärfe im Spiel: Fokus auf die Spielfigur (Verfolger-Abstand), im Ego-Shooter weiter weg
+    if (!photo?.on) post.u.focus.value = RT === 'foot' ? 28 : RT === 'huepf' ? 9 : 9 * (PREFS.camDist || 1)
+    post.render(api?.style || 'toon', api?.quality || tier, motion, res.internal)
     if (off) camera.fov -= off
     if (off || camera.far !== far0) { camera.far = far0; camera.updateProjectionMatrix() }
     // Aktive Effekte inkl. Schatten (Schärfe aus Werkstatt-Wahl oder Stufe), damit man sieht, was wirklich läuft
-    const q = api?.quality || tier, shSize = typeof PREFS.shadows === 'number' ? PREFS.shadows : { ultra: 4096, high: 2048 }[q] || 1024
+    const q = api?.quality || tier, shSize = typeof PREFS.shadows === 'number' ? PREFS.shadows : tierShadowSize(q)
     const list = [renderer.shadowMap.enabled && `Schatten ${shSize / 1024}K`, ...post.info.effects.filter(e => e !== 'MSAA')].filter(Boolean)
     const fx = list.join(', '); if (fx !== shownFx) { shownFx = fx; metrics.effekte = fx || 'keine'; $('fxNow').textContent = 'Aktiv: ' + (fx || 'keine Effekte, nur MSAA-Kantenglättung') }
+  }
+  // Vorschaubild: Bildmitte im 16:9-Ausschnitt, direkt nach dem Malen (WebGPU-Bild ist nur in diesem Durchlauf gültig)
+  const thumbCv = document.createElement('canvas'); thumbCv.width = 160; thumbCv.height = 90
+  const grabThumb = st => {
+    try {
+      const c = renderer.domElement, W = c.width, H = c.height; let sw = W, sh = W * 9 / 16; if (sh > H) { sh = H; sw = H * 16 / 9 }
+      thumbCv.getContext('2d').drawImage(c, (W - sw) / 2, (H - sh) / 2, sw, sh, 0, 0, 160, 90)
+      const url = thumbCv.toDataURL('image/jpeg', 0.72); thumbs.done.add(st)
+      const all = store.obj(thumbs.key); all[st] = url; store.set(thumbs.key, all)
+      viewUI?.ctl.get('style')?.thumb(st, url)
+    } catch (e) { console.warn('Stil-Vorschau geht nicht', e); thumbs.done.add(st) }
+  }
+  thumbs.grab = grabThumb
+  sweepThumbs = async () => {
+    if (!api || photo?.on || thumbs.busy) return
+    const tb = $('styleThumbs'), orig = api.style, wasP = api.g.paused
+    thumbs.busy = true; tb.disabled = true; api.g.paused = true
+    try {
+      for (const st of Object.keys(STYLES)) {
+        tb.textContent = STYLES[st].name + ' …'; api.setStyle(st); draw()
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); draw(); grabThumb(st)
+      }
+    } finally { api.setStyle(orig); api.g.paused = wasP; thumbs.busy = false; thumbs.since = performance.now(); tb.disabled = false; tb.textContent = 'Alle ansehen'; syncChips() }
   }
   photo = createPhoto({ stage: $('stage'), canvas, camera, post, renderer, resize, draw: () => draw(), getApi: () => api, hud, onChange: on => { if (!on) input.read() } })
 
@@ -384,7 +465,7 @@ async function boot() {
     const next = runGame({ R, scene, camera, renderer, spec: liveSpec, audio, hud })
     await next.init(restore)
     api = next
-    syncChips(); syncPause()
+    syncChips(); syncPause(); applyAniso()
   }
   // Neustart behält Stil, Grafik und Kamera aus der Ansicht
   restartGame = async () => {
@@ -417,22 +498,26 @@ async function boot() {
       }
       api.render(realDt)
       draw(realDt)
+      if (running && !api.g.paused && !thumbs.busy && !thumbs.done.has(api.style) && t - thumbs.since > 2500 && !document.hidden) thumbs.grab?.(api.style)
     }
     stats.frame(performance.now() - t + 0)
     metricT += realDt
     fpsT += realDt
-    if (view.fps && fpsT > 0.25) { fpsT = 0; const s = createSnap(); $('fpsTxt').textContent = `${s.fps} FPS   Bildzeit p95 ${nf(s.p95, 1)} ms${view.speed !== 1 ? `   Tempo ${nf(view.speed, 2)}×` : ''}`; drawGraph() }
-    if (metricT > 1) { metricT = 0; const s = createSnap(); metrics.fps = s.fps; metrics.p95 = s.p95; adapt(s.fps); if (!$('pv-system').hidden) renderMetrics() }
+    if (view.fps && fpsT > 0.25) { fpsT = 0; const s = createSnap(); $('fpsTxt').textContent = `${s.fps} FPS   Bildzeit p95 ${nf(s.p95, 1)} ms   ${resText()}${view.speed !== 1 ? `   Tempo ${nf(view.speed, 2)}×` : ''}`; drawGraph() }
+    if (metricT > 1) { metricT = 0; const s = createSnap(); metrics.aufloesung = resText(); metrics.fps = s.fps; metrics.p95 = s.p95; adapt(s.fps); if (!$('pv-system').hidden) renderMetrics() }
     if (!window.__hub.manual) requestAnimationFrame(frame)
   }
   // Sicherheitsnetz: auf Hoch/Ultra 5 s lang unter 40 fps → einmal eine Stufe runter (nicht bei fester oder eigener Wahl)
   let slow = 0
   function adapt(fps) {
     if (tierDowngraded || hashTier || window.__hub.manual || photo.on || !running || document.hidden || !api || api.g.paused) { slow = 0; return }
-    if (!['high', 'ultra'].includes(api.quality) || store.get('spielwerk-grafik', '')) return
-    slow = fps < 40 ? slow + 1 : 0
-    if (slow >= 5) { tierDowngraded = true; const k = api.quality === 'ultra' ? 'high' : 'medium'; setTier(k); metrics.stufe = TIER_NAMES[k] + ' (automatisch gesenkt)'; hud.toast(`Grafik auf ${TIER_NAMES[k]} – für flüssiges Spiel`, 2200) }
+    if (!['high', 'ultra', 'kino'].includes(api.quality) || store.get('spielwerk-grafik', '')) return
+    // Ziel-FPS (Ansicht): Auto = 40, sonst 80 % des Ziels (Rennspiel 60 → unter 48 FPS)
+    slow = fps < (PREFS.fpsTarget === 'auto' ? 40 : PREFS.fpsTarget * 0.8) ? slow + 1 : 0
+    if (slow >= 5) { tierDowngraded = true; const k = api.quality === 'kino' ? 'ultra' : api.quality === 'ultra' ? 'high' : 'medium'; setTier(k); metrics.stufe = TIER_NAMES[k] + ' (automatisch gesenkt)'; hud.toast(`Grafik auf ${TIER_NAMES[k]} – für flüssiges Spiel`, 2200) }
   }
+  // Auflösung: intern (gerechnet) → Bild (Zeichenfläche), z. B. „1280×720 → 1920×1080 (67 %)“
+  const resText = () => { const w = renderer.domElement.width, hh = renderer.domElement.height, k = res.internal; return k === 1 ? `${w}×${hh}` : `${Math.floor(w * k)}×${Math.floor(hh * k)} → ${w}×${hh} (${Math.round(k * 100)} %)` }
   // fps aus echten Frame-Abständen
   const gaps = []; let lastF = performance.now()
   const createSnap = () => { const avg = gaps.reduce((a, b) => a + b, 0) / (gaps.length || 1); const s = [...gaps].sort((a, b) => a - b); return { fps: Math.round(1000 / (avg || 1)), p95: s.length ? Math.round(s[Math.floor(s.length * 0.95)] * 10) / 10 : 0 } }
@@ -457,9 +542,9 @@ async function boot() {
   // Testschnittstelle für den Selbsttest (Headless)
   Object.assign(window.__hub, {
     backend, adapter, gpu,
-    post: () => ({ ...post.info }), photo, setTier: k => setTier(k), tier: () => api?.quality,
+    post: () => ({ ...post.info, eye: post.eye }), res: () => ({ ...res, text: resText() }), gfx: () => ({ profile, own: { ...own }, defs: { ...gdefs } }), photo, setTier: k => setTier(k), tier: () => api?.quality,
     stepFrames(n, inp = {}) { lastCam.set(1e9, 0, 0); running = true; $('startOv').classList.add('hidden'); for (let k = 0; k < n; k++) { api.setInput({ throttle: 0, steer: 0, ...inp }); api.step(DT) } api.render(DT); draw() },
-    state: () => api?.state(), camera: () => camera,
+    state: () => api?.state(), camera: () => camera, styles: () => Object.keys(STYLES), thumbs: () => ({ ...store.obj(thumbs.key) }), sweepThumbs: () => sweepThumbs(),
     spec: () => liveSpec,
     game: () => api,
     metrics: () => ({ ...metrics }),

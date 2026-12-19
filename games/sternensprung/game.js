@@ -11,6 +11,7 @@ export default defineGame({
   title: 'Sternensprung',
   pitch: 'Hüpf mit Pip über schwebende Inseln im Abendrot, sammle 10 Sterne und spring durchs Portal auf dem Gipfel – schneller als dein Geist?',
   style: 'toon', quality: 'high',
+  graphics: { preset: 'huepf' }, // Grafik-Profil (Ansicht → Grafik-Profil), siehe docs/kit-api.md §6
   ...base,
   assetIdeas: { all: ['Stern', 'Schwebende Insel', 'Comic-Figur'], places: ['Schwebende Insel', 'Wolken'], ground: ['Gras', 'Moos'], sky: ['Sonnenuntergang', 'Abendrot'] },
   world: {

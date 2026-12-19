@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { applyMat } from '../materials.js'
 import { uvMeters } from '../foot/mats.js'
 import { textTex } from './bike.js'
+import { PREFS } from '../prefs.js'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
@@ -348,6 +349,6 @@ export function buildDeko({ T, root, rnd, side, spec, startS, gateS, slots }) {
     body.instanceMatrix.needsUpdate = shirt.instanceMatrix.needsUpdate = up.instanceMatrix.needsUpdate = true
   }
   out.update(0, 0, null); out.update(0, 0, null)
-  out.setQuality = q => { const k = q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1; for (const m of [body, shirt, up]) m.count = Math.round(n * k) }
+  out.setQuality = q => { const k = Math.min(1, (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1) * Math.max(0, PREFS.deco ?? 1)); for (const m of [body, shirt, up]) m.count = Math.round(n * k) }
   return out
 }

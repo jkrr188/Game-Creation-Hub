@@ -6,6 +6,7 @@ import { Batch, Colliders, seeded } from './geo.js'
 import { bauMesh, licht } from './mats.js'
 import { batchGroup, rbox, cyl, kugel } from './moebel.js'
 import { haus } from './haus.js'
+import { PREFS } from '../prefs.js'
 
 const TYPEN = {
   altbau: { fass: ['putz_creme', 'putz_ocker', 'putz_rosa', 'putz_salbei', 'putz_blau', 'putz_weiss', 'putz_alt'], etagen: [4, 5], fh: 3.3, win: [1.15, 1.85], abst: 2.7, rahmen: 'rahmen_weiss', kreuz: true, gesims: true, laden: 0.55 },
@@ -186,7 +187,7 @@ export function viertel(opts = {}) {
   }
   // Parkende Autos am Fahrbahnrand (beidseitig), nicht an Kreuzungen
   function parkReihe(c, a0, a1, alongZ, i, j) {
-    const dens = opts.autos ?? 0.55
+    const dens = (opts.autos ?? 0.55) * Math.max(0, PREFS.deco ?? 1)
     for (const side of [-1, 1]) {
       let a = a0 + 7.5
       while (a < a1 - 9) {
@@ -226,8 +227,9 @@ export function viertel(opts = {}) {
         inst.add('laterne', x, KERB, z, yawOut); cs.box([x, KERB + 3, z], [0.3, 6, 0.3], 0, 'mast')
         lamps.push({ pos: [x + nx_ * 1.15, KERB + 5.8, z + nz_ * 1.15], color: 0xffd9a0, intensity: 1.6, distance: 18, strasse: true })
       }
-      if ((opts.baeume ?? 0.8) > 0) for (let t = 21; t < len - 8; t += 24) {
-        if (r() > (opts.baeume ?? 0.8)) continue
+      const bDens = Math.min(1, (opts.baeume ?? 0.8) * Math.max(0, PREFS.deco ?? 1))
+      if (bDens > 0) for (let t = 21; t < len - 8; t += 24) {
+        if (r() > bDens) continue
         const x = ax + ux * t + nx_ * -1.25, z = az + uz * t + nz_ * -1.25, s = 0.85 + r() * 0.35
         inst.add('baum', x, KERB, z, r() * 6.28, s); cs.box([x, KERB + 1.5, z], [0.4, 3, 0.4], 0, 'baum')
         B.box({ py: 'erde' }, [x, KERB + 0.004, z], [1.3, 0.008, 1.3])
@@ -401,7 +403,7 @@ export function viertel(opts = {}) {
   for (const [k, b] of chunks) { const g = batchGroup(b, { tier, name: 'kachel ' + k }); group.add(g) }
   group.add(inst.build(tier, !!opts.backen))
   // Lichter: feste Anzahl echter Punktlichter, wandern zu den nächsten Lampen (innen beim Spieler, nachts Laternen)
-  const nPool = opts.lichter ?? (tier === 'ultra' ? 6 : tier === 'high' ? 4 : 0)
+  const nPool = opts.lichter ?? (tier === 'ultra' || tier === 'kino' ? 6 : tier === 'high' ? 4 : 0)
   const pool = []
   for (let k = 0; k < nPool; k++) { const pl = new THREE.PointLight(0xffdcb0, 0, 8, 2); pool.push(pl); group.add(pl) }
   const lights = [...haeuser.flatMap(h => h.lights), ...lamps]
