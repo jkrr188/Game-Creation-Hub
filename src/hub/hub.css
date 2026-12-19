@@ -576,3 +576,47 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .studio [aria-pressed=true],.studio [name=play]{background:var(--sig);color:var(--sig-ink);border-color:transparent}
 .studio button:disabled{opacity:.5;cursor:default}
 .studio button:enabled:hover,#newGame:hover{border-color:var(--sig-deep)}
+
+/* Lokale Werkstatt */
+#app.local .top{background:linear-gradient(115deg,var(--panel),var(--panel-2));box-shadow:0 1px 5px #0001}
+#app.local .brand{gap:10px}
+#app.local .gtitle{color:var(--mute);font-weight:500}
+.desk-open,.desk button{font:600 13px var(--font);border-radius:10px;border:1px solid var(--line);padding:9px 14px;background:var(--panel-2);color:var(--ink);cursor:pointer}
+.desk-open{padding:5px 12px;color:var(--sig-ink);background:var(--sig);border-color:transparent}
+.desk{width:min(670px,95vw);max-height:92dvh;border:1px solid var(--line);border-radius:24px;padding:clamp(16px,3vw,30px);box-shadow:0 24px 100px #0006;color:var(--ink);background:radial-gradient(ellipse at 90% 0%,#ffc21a12,transparent 47%),var(--panel)}
+.desk::backdrop{background:#090f16a6;backdrop-filter:blur(7px)}
+.desk header,.desk footer,.desk .review div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.desk h2{margin:2px 0;font-size:26px;letter-spacing:-.04em;overflow-wrap:anywhere}
+.desk small{font:700 11px var(--mono);letter-spacing:.13em;color:var(--mute)}
+.desk nav{display:flex;background:var(--chip);padding:4px;border-radius:13px;margin:20px 0}
+.desk nav button{flex:1;background:transparent;color:var(--mute);border:0;padding:8px 2px}
+.desk nav [aria-pressed=true]{color:var(--ink);background:var(--panel);box-shadow:0 2px 6px #0002}
+.desk label{display:block;font:600 13px var(--font);margin-bottom:14px}
+.desk input,.desk textarea{display:block;width:100%;margin-top:7px;padding:11px 13px;border:1px solid var(--line);border-radius:11px;font:14px/1.5 var(--font);background:var(--panel-2);color:inherit;resize:vertical}
+.desk-grid,.desk dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.desk-grid button{text-align:left;display:grid;align-content:start;gap:5px;padding:16px;border-radius:14px}
+.desk-grid strong{font-size:15px}
+.desk-grid span,.desk p,.desk dt{font-size:13px;font-weight:400;color:var(--mute)}
+.desk-grid [aria-pressed=true]{border-color:var(--sig-deep);background:#ffc21a12}
+.desk-grid [aria-pressed=true] strong:after{content:' ✓';color:var(--ok)}
+.desk .review{font-size:13px;padding:15px 0;line-height:1.9}
+.desk .review strong,.desk [role=status]{color:var(--ok)}
+.desk dd{margin:0;text-align:right;font:13px var(--mono);overflow-wrap:anywhere}
+.desk .go{background:var(--sig);color:var(--sig-ink)}
+.desk button:disabled{opacity:.45;cursor:default}
+.desk button:enabled:hover,.desk-open:hover{box-shadow:inset 0 0 0 1px var(--sig-deep)}
+@media(max-width:620px){#app.local .brand b,#app.local .brand .logo{display:none}.desk-grid{grid-template-columns:1fr}#app.local .top,#app.local .brand{gap:4px}#app.local .gtitle{display:none}}
+.workspace-modes{display:none}
+.local-match{border:none;background:none;color:var(--ok);font:600 12px var(--font);cursor:pointer;text-align:left;padding:6px 0}
+.local-match:hover{text-decoration:underline}
+@media(min-width:1241px){
+  .workspace-modes{display:flex;padding:3px;border-radius:10px;background:var(--chip);gap:2px}
+  .workspace-modes button{border:0;background:transparent;color:var(--mute);font:600 12px var(--font);padding:6px 12px;border-radius:7px;cursor:pointer}
+  .workspace-modes button:hover{color:var(--ink)}
+  .workspace-modes [aria-pressed=true]{color:var(--ink);background:var(--panel);box-shadow:0 1px 5px #0002}
+  #app.local[data-layout=create]{grid-template-columns:0 minmax(0,1fr) 380px}
+  #app.local[data-layout=dev]{grid-template-columns:var(--side) minmax(0,1fr) 0}
+  #app.local[data-layout=play]{grid-template-columns:0 minmax(0,1fr) 0}
+  #app.local[data-layout=create] .side,#app.local[data-layout=play] .side,
+  #app.local[data-layout=dev] .chat,#app.local[data-layout=play] .chat{visibility:hidden}
+}

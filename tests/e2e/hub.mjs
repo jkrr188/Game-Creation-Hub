@@ -266,8 +266,11 @@ await run('Werkstatt-Inspektor', { viewport: { width: 1280, height: 720 } }, '#w
   check(fx.includes('AO') && !fx.includes('Glühen') && fx.includes('SMAA') && !fx.includes('FXAA') && fx.includes('Bewegungsunschärfe'), `Effekte einzeln: Glühen aus, SMAA, Bewegungsunschärfe an (${fx.join(' · ')})`)
   check(/Bewegungsunschärfe/.test(await page.textContent('#fxNow')), `Ansicht zeigt aktive Effekte (${await page.textContent('#fxNow')})`)
   // Kamera-Abstand, Ton-Kanäle, FPS-Anzeige mit Verlauf
-  const camD = () => page.evaluate(() => { const h = window.__hub; h.stepFrames(90); const p = h.state().player.p, c = h.camera().position; return Math.hypot(c.x - p[0], c.z - p[2]) })
+  // Den Abstand im selben Fahrzeugzustand messen. Keine zusätzliche Fahrt zwischen den Messungen.
+  await page.evaluate(() => { const h = window.__hub; h.game().setCamera('chase'); h.game().g.paused = true })
+  const camD = () => page.evaluate(() => { const h = window.__hub; h.game().render(2); const p = h.state().player.p, c = h.camera().position; return Math.hypot(c.x - p[0], c.z - p[2]) })
   const d0 = await camD(); await page.fill('.trow[data-key="camDist"] input.num', '150'); await page.press('.trow[data-key="camDist"] input.num', 'Enter'); const d1 = await camD()
+  await page.evaluate(() => { window.__hub.game().g.paused = false })
   check(d1 > d0 * 1.2, `Kamera-Abstand 150 % (${d0.toFixed(1)} → ${d1.toFixed(1)} m)`)
   for (const [k, v] of [['vol', '50'], ['sfx', '40'], ['engine', '0']]) { await page.fill(`.trow[data-key="${k}"] input.num`, v); await page.press(`.trow[data-key="${k}"] input.num`, 'Enter') }
   const au = await page.evaluate(() => window.__hub.audio())

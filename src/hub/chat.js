@@ -1,3 +1,4 @@
+import { available, context } from './modules.js'
 // Chat mit Claude Code – nur wenn der Hub über den lokalen Starter läuft (tools/hub-server.mjs).
 // Zeigt live, was Claude tut, fasst Arbeitsschritte zusammen und bietet „Rückgängig“ pro Auftrag.
 const TOKEN = document.querySelector('meta[name=spielwerk-token]')?.content
@@ -59,12 +60,44 @@ function markdown(text) {
   return box
 }
 
-export function startChat(project) {
+export function startChat(project, editor) {
   const create = document.getElementById('newGame')
   create.hidden = false
+  const desk = h('button', 'desk-open', 'Studio')
+  desk.type = 'button'
+  desk.setAttribute('aria-haspopup', 'dialog')
+  desk.onclick = async () => (await import('./workbench.js')).openWorkbench(project, editor, input.value)
+  create.after(desk)
   if (!TOKEN) return
   const app = document.getElementById('app')
   app.classList.add('local')
+  const modes = h('div', 'workspace-modes')
+  modes.setAttribute('role', 'group')
+  modes.setAttribute('aria-label', 'Arbeitsbereich')
+  const layouts = [
+    ['create', 'Entwurf', 'Spiel und Chat'],
+    ['edit', 'Bearbeiten', 'Alle Werkzeuge'],
+    ['dev', 'Entwicklung', 'Systemwerte und Spiel'],
+    ['play', 'Vorschau', 'Nur das Spiel'],
+  ]
+  function layout(id) {
+    app.dataset.layout = id
+    for (const b of modes.children) b.setAttribute('aria-pressed', b.dataset.id === id)
+    if (id === 'dev') document.getElementById('tab-system').click()
+    if (id === 'edit' && document.getElementById('tab-system').getAttribute('aria-selected') === 'true') document.getElementById('tab-werte').click()
+  }
+  for (const [id, label, title] of layouts) {
+    const b = h('button', '', label)
+    b.type = 'button'; b.title = title; b.dataset.id = id
+    b.onclick = () => layout(id)
+    modes.append(b)
+  }
+  app.dataset.layout = 'edit'
+  modes.children[1].setAttribute('aria-pressed', 'true')
+  document.querySelector('.top').append(modes)
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && app.dataset.layout === 'play' && !document.querySelector('dialog[open]')) layout('edit')
+  })
   const el = h('aside', 'chat'); el.id = 'chat'; el.setAttribute('aria-label', 'Chat mit Claude')
   el.innerHTML = `
     <div class="chat-head">
@@ -111,12 +144,27 @@ export function startChat(project) {
   const $ = id => document.getElementById(id)
   const log = $('chatLog'), input = $('chatIn')
   create.onclick = async () => (await import('./studio.js')).openStudio(api, input.value)
+  const local = h('button', 'local-match')
+  local.type = 'button'; local.hidden = true
+  local.onclick = () => desk.click()
+  input.after(local)
+  const suggestions = available(editor.runtime, editor.rows)
+  function match() {
+    const names = suggestions.filter(([, pattern]) => pattern.test(input.value)).map(([name]) => name)
+    local.hidden = !names.length
+    local.textContent = 'Lokal prüfen · ' + names.join(' + ')
+  }
+  input.addEventListener('input', match)
+  input.form.addEventListener('submit', () => { local.hidden = true })
   let busy = false, act = null, offset = 0, liveBubble = null, steps = null, models = {}, efforts = {}, ultra = false, mode = 'normal', limits = null, baseTitle = document.title
   try { input.value = sessionStorage.getItem(DRAFT) || ''; sessionStorage.removeItem(DRAFT) } catch { }
+  match()
   // Werte aus dem Hub („An Claude geben“): ins Feld schreiben, nicht selbst senden
   addEventListener('spielwerk:draft', e => {
     const t = String(e.detail || '').trim(); if (!t) return
     input.value = input.value.trim() ? input.value.trimEnd() + '\n\n' + t : t
+    match()
+    if (['play', 'dev'].includes(app.dataset.layout)) layout('edit')
     if (drawer.matches && !el.classList.contains('open')) { el.classList.add('open'); btn.setAttribute('aria-expanded', true); syncInert() }
     input.focus(); input.setSelectionRange(input.value.length, input.value.length); input.scrollTop = input.scrollHeight
   })
@@ -128,7 +176,7 @@ export function startChat(project) {
     if (!t) return done('leer')
     if (drawer.matches && !el.classList.contains('open')) { el.classList.add('open'); btn.setAttribute('aria-expanded', true); syncInert() }
     if (busy) { dispatchEvent(new CustomEvent('spielwerk:draft', { detail: t })); return done('draft') }
-    const r = await api('/api/chat', { text: t, project })
+    const r = await api('/api/chat', { text: t, project, context: context(project, editor) })
     if (r.error) { if (/arbeitet|Speichere/.test(r.error)) { dispatchEvent(new CustomEvent('spielwerk:draft', { detail: t })); return done('draft') } add({ role: 'error', text: r.error }); return done(r.error) }
     done('sent')
   })
@@ -175,7 +223,7 @@ export function startChat(project) {
       if (draft.slug === project) dispatchEvent(new CustomEvent('spielwerk:draft', { detail: draft.text }))
     }
   } catch { /* Auch ohne Sitzungsspeicher bleibt der Chat nutzbar. */ }
-  const send = async text => { const r = await api('/api/chat', { text, project }); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
+  const send = async text => { const r = await api('/api/chat', { text, project, context: context(project, editor) }); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
 
   // ---------- Einträge ----------
   function add(m) {

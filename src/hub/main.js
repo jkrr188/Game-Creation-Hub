@@ -369,6 +369,7 @@ async function boot() {
   const input = createInput(canvas, { touchRoot: $('touchRoot'), labels: game.touchLabels })
   const resize = () => { const r = $('stage').getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix() }
   new ResizeObserver(resize).observe($('stage')); resize()
+  let paintFPS = () => {}
   applyView = k => {
     syncPrefs()
     // Auflösung: bei jeder Änderung neu (Niedrig ohne eigene Effekte rechnet „Leistung“ einfach mit kleinerer Zeichenfläche)
@@ -376,7 +377,7 @@ async function boot() {
       if (r.ratio !== res.ratio || r.internal !== res.internal || !k) { res = r; renderer.setPixelRatio(res.ratio); resize() } }
     if (!k || k === 'vol') audio.setVolume(view.vol / 100)
     if (!k || k === 'sfx' || k === 'engine') audio.setMix({ sfx: view.sfx / 100, engine: (view.engine ?? 100) / 100 })
-    if (!k || k === 'fps') $('fpsOv').hidden = !view.fps
+    if (!k || k === 'fps') { $('fpsOv').hidden = !view.fps; if (view.fps) paintFPS() }
     syncPrefs()
     // Licht, Schatten, Nebel, Sichtweite stecken im Stil: Stil neu anwenden (wie beim Stufenwechsel), Effekte baut post.js selbst neu
     if (api && k && (LIGHT_KEYS.includes(k) || k === 'deco')) api.setQuality(api.quality)
@@ -509,7 +510,7 @@ async function boot() {
     stats.frame(performance.now() - t + 0)
     metricT += realDt
     fpsT += realDt
-    if (view.fps && fpsT > 0.25) { fpsT = 0; const s = createSnap(); $('fpsTxt').textContent = `${s.fps} FPS   Bildzeit p95 ${nf(s.p95, 1)} ms   ${resText()}${view.speed !== 1 ? `   Tempo ${nf(view.speed, 2)}×` : ''}`; drawGraph() }
+    if (view.fps && fpsT > 0.25) { fpsT = 0; paintFPS() }
     if (metricT > 1) { metricT = 0; const s = createSnap(); metrics.aufloesung = resText(); metrics.fps = s.fps; metrics.p95 = s.p95; adapt(s.fps); if (!$('pv-system').hidden) renderMetrics() }
     if (!window.__hub.manual) requestAnimationFrame(frame)
   }
@@ -541,7 +542,8 @@ async function boot() {
     }
     x.fillStyle = '#ffc21a'; x.fillRect(0, Math.round(y(16.7)), W, 1)
   }
-  const gapTick = now => { gaps.push(now - lastF); lastF = now; if (gaps.length > 120) gaps.shift(); if (!window.__hub.manual) requestAnimationFrame(gapTick) }
+  paintFPS = () => { if (!gaps.length) return; const s = createSnap(); $('fpsTxt').textContent = `${s.fps} FPS   Bildzeit p95 ${nf(s.p95, 1)} ms   ${resText()}${view.speed !== 1 ? `   Tempo ${nf(view.speed, 2)}×` : ''}`; drawGraph() }
+  const gapTick = now => { gaps.push(now - lastF); lastF = now; if (view.fps && gaps.length === 1) paintFPS(); if (gaps.length > 120) gaps.shift(); if (!window.__hub.manual) requestAnimationFrame(gapTick) }
   requestAnimationFrame(gapTick)
   requestAnimationFrame(frame)
 
@@ -561,5 +563,5 @@ async function boot() {
 }
 window.__hub = { ready: false, manual: false }
 // Lokaler Starter: Chat mit Claude Code einblenden (unabhängig vom Spiel, damit er auch bei Fehlern geht).
-if (document.querySelector('meta[name=spielwerk-token]')) import('./chat.js').then(m => m.startChat(slug)).catch(e => console.error('Chat', e))
+if (document.querySelector('meta[name=spielwerk-token]')) import('./chat.js').then(m => m.startChat(slug, { game, runtime: RT, rows: tuneRows, controls: () => tuneUI, restart: () => restartGame?.(), metrics })).catch(e => console.error('Chat', e))
 boot().catch(e => { console.error(e); $('loadTxt').textContent = 'Fehler beim Start: ' + (e?.message || e); window.__hub.error = String(e?.stack || e) })

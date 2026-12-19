@@ -465,6 +465,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
 
   // ---------- Kameras ----------
   const camPos = new THREE.Vector3(0, 8, -half), camLook = new THREE.Vector3()
+  let previousDistance
   function updateCamera(dt, snap = false) {
     const p = player.body.translation(), f = player.car.forward(), v = player.body.linvel()
     const fl = Math.hypot(f.x, f.z) || 1, fx_ = f.x / fl, fz = f.z / fl
@@ -473,6 +474,9 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     if (mode === 'topdown') { want.set(p.x + v.x * 0.3, 42, p.z + v.z * 0.3 - 14); look.set(p.x + v.x * 0.3, 0, p.z + v.z * 0.3); camera.fov = 50 }
     else if (mode === 'ego') { const u = player.car.up(); want.set(p.x + fx_ * 0.3 + u.x * 0.95, p.y + u.y * 0.95, p.z + fz * 0.3 + u.z * 0.95); look.set(p.x + fx_ * 20, p.y + 0.6, p.z + fz * 20); camera.fov = 78 }
     else { const spd = Math.hypot(v.x, v.z); const cd = PREFS.camDist || 1; want.set(p.x - fx_ * (8 + spd * 0.08) * cd, p.y + 3.6 * cd * styleCam().h, p.z - fz * (8 + spd * 0.08) * cd); look.set(p.x + fx_ * 4, p.y + 1, p.z + fz * 4); camera.fov = 62 + Math.min(14, spd * 0.4) }
+    // Regleränderungen direkt zeigen, normale Fahrbewegung weiter dämpfen.
+    if (mode === 'chase' && previousDistance !== PREFS.camDist) snap = true
+    previousDistance = PREFS.camDist
     const k = snap || mode === 'ego' ? 1 : 1 - Math.exp(-dt * 6)
     camPos.lerp(want, k); camLook.lerp(look, snap || mode === 'ego' ? 1 : 1 - Math.exp(-dt * 10))
     const s = fx.shakeOffset()
