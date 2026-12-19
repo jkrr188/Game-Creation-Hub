@@ -17,7 +17,7 @@ const COLORS = {
   toon: { dirt: 0xc07f45, grass: 0x76bf63 },
   lowpoly: { dirt: 0xd4a77a, grass: 0xa6c98a }, miniatur: { dirt: 0xd9904a, grass: 0x6fd04f }, gemalt: { dirt: 0x8a6440, grass: 0x5a7a38 },
   realistic: { dirt: 0x6e4f35, grass: 0x4c6a36 },
-  comic: { dirt: 0xd08a40, grass: 0x55d040 }, aquarell: { dirt: 0xc09a70, grass: 0x9cbf80 }, retro: { dirt: 0xa07040, grass: 0x6fae4a }, pixel: { dirt: 0xa07040, grass: 0x6fae4a }, neon: { dirt: 0x2a2038, grass: 0x182828 },
+  comic: { dirt: 0xd08a40, grass: 0x55d040 }, aquarell: { dirt: 0xc09a70, grass: 0x9cbf80 }, retro: { dirt: 0xa07040, grass: 0x6fae4a }, pixel: { dirt: 0xa07040, grass: 0x6fae4a }, neon: { dirt: 0x2a2038, grass: 0x182828 }, regen: { dirt: 0x26222a, grass: 0x16201e }, goldstunde: { dirt: 0x7a5636, grass: 0x5a6a2a }, endzeit: { dirt: 0x9a7048, grass: 0x8a7a48 }, frost: { dirt: 0x8a8278, grass: 0xc8d4de }, nebel: { dirt: 0x4a4034, grass: 0x2e3a28 },
 }
 const WHITE = new THREE.Color(0xffffff)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
