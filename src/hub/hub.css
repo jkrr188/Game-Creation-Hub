@@ -684,3 +684,13 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .swStorage>button{float:right}
 .swStorage section div{border-top:1px solid #333942;font-size:14px}
 .swStorage section>button{background:#daf38b;color:#17220d;margin:12px 0}
+.qualityPrefs{padding:18px 0;margin:20px 0;border-block:1px solid #434951}
+.qualityPrefs :is(h3,p){margin:0 0 12px}
+.qualityPrefs p{color:#b4bdce;font-size:13px}
+.qualityPrefs label,.qualityPrefs summary{display:block;color:#f1f3f6;font-weight:600;margin:8px 0}
+.qualityPrefs summary{display:list-item;cursor:pointer}
+.qualityPrefs :is(input[type=number],textarea){display:block;font:14px/1.5 system-ui;color:white;background:#202632;border:1px solid #485363;border-radius:8px;padding:8px;width:100%;margin-top:5px}
+.qualityPrefs fieldset{border:0;padding:0}
+.qualityPrefs button{margin-top:14px;background:#daf38b;color:#17220d}
+.qualityPrefs output{color:#daf38b}
+.qNumbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:4px 16px}

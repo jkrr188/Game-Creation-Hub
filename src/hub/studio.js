@@ -17,12 +17,13 @@ export function openStudio(api, initialIdea = '') {
       <div class="world-picker" hidden></div>
       <small>Der lokale Start übernimmt nur die angezeigte Basis. Für weitere Wünsche kannst du deine Idee anschließend im Claude-Chat prüfen und abschicken.</small>
       <div role="alert"></div>
-      <footer><button name="play">Lokal starten</button><button name="draft">Chat-Entwurf</button></footer>
+      <footer><button name="play">Lokal starten</button><button name="draft">Chat-Entwurf</button><button name="develop">Mit Claude entwickeln</button></footer>
     </form>`
   document.body.append(box)
   const form = box.querySelector('form')
   const { title, idea, play, draft } = form.elements
   idea.value = initialIdea.slice(0, idea.maxLength)
+  form.elements.develop.title='Startet Meisterwerk mit der Idee und den Qualitätsgrenzen aus den Einstellungen.'
   const error = box.querySelector('[role=alert]')
   const picks = box.querySelectorAll('[data-id]')
   const picker = mountWorld(box.querySelector('.world-picker'))
@@ -34,7 +35,7 @@ export function openStudio(api, initialIdea = '') {
     box.querySelector('section div').textContent = base ? base.labels.join('  ·  ') || 'Standardwerte der Vorlage' : 'Zum Beispiel „Drift mit Turbo“ oder „Plattformer mit Mondgravitation“.'
     picker.refresh(base?.id, idea.value)
     play.disabled = !base
-    draft.disabled = !base || !idea.value.trim()
+    draft.disabled = form.elements.develop.disabled = !base || !idea.value.trim()
     error.textContent = ''
   }
   for (const b of picks) b.onclick = () => { choice = b.dataset.id; refresh() }
@@ -64,9 +65,9 @@ export function openStudio(api, initialIdea = '') {
     const slug = result.slug
     localStorage.setItem('spielwerk-spiel', slug)
     sessionStorage.setItem('sw-play', slug)
-    if (e.submitter === draft) {
+    if (e.submitter === draft || e.submitter === form.elements.develop) {
       const text = `Entwickle games/${slug}/game.js weiter. Basis: ${kits[base.id].name}, ${base.labels.join(', ') || 'Standardwerte'}. Behalte die Steuerung für Desktop und Touch bei. Meine Idee:\n${idea.value.trim()}`
-      sessionStorage.setItem('studio-next', JSON.stringify({ slug, text }))
+      sessionStorage.setItem(e.submitter === draft ? 'studio-next' : 'studio-develop', JSON.stringify({ slug, text }))
     }
     location.reload()
   }

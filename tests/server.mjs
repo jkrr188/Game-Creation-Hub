@@ -148,6 +148,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 860 }, deviceScaleFactor: 2 })
   const errors = []; page.on('pageerror', e => errors.push(String(e)))
   const dialogs = []; page.on('dialog', d => { dialogs.push(d.message()); d.accept() })
+  // This fixture checks single-response mode transitions.
+  await page.addInitScript(() => localStorage.setItem('spielwerk-quality', JSON.stringify({review:false,auto:false})))
   await page.addInitScript(() => { try { localStorage.setItem('spielwerk-spiel', 'schrott-derby') } catch { } })
   if (process.env.DBG) { page.on('framenavigated', f => console.log('NAV', f.url())); page.on('console', m => console.log('CON', m.text().slice(0, 200))) }
   await page.goto(`http://localhost:${PORT}/#webgl`)

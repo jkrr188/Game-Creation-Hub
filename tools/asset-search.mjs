@@ -202,11 +202,11 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
     return (Array.isArray(j?.foundAssets) ? j.foundAssets : []).map(acgItem).filter(Boolean)
   }
 
-  async function search(term, game, category) {
+  async function search(term, game, category, {literal=false}={}) {
     term = String(term || '').replace(/\s+/g, ' ').trim().slice(0, 80)
     if (!term) throw Object.assign(new Error('Bitte einen Suchbegriff eingeben.'), { status: 400 })
     const cat = Object.hasOwn(CATEGORIES, category || '') ? category : 'all', C = CATEGORIES[cat], kind = C.kind
-    const ex = await expand(term, game, cat)
+    const ex = literal ? {queries:[term],ai:false} : await expand(term, game, cat)
     const qs = ex.queries.slice(0, 4)
     // Welche Quellen? Modelle/Orte: Sketchfab + Poly-Haven-Modelle; Böden: Poly-Haven-Texturen + ambientCG; Himmel: Poly-Haven-HDRIs
     const providers = []
@@ -295,7 +295,7 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
   // Prüft eine GLB-Datei: Kopf „glTF“ und keine Kompression, die einen Zusatz-Decoder bräuchte.
   function checkGltfJson(j) {
     const need = [...(j.extensionsRequired || []), ...(j.extensionsUsed || [])]
-    if (need.some(x => /draco|meshopt|KHR_texture_basisu/i.test(x))) throw fail('Dieses Modell ist komprimiert (Draco/Meshopt/Basis) und lässt sich ohne Zusatz-Decoder nicht laden. Nimm bitte ein anderes.', 422)
+    if (need.some(x => /draco|KHR_texture_basisu/i.test(x))) throw fail('Dieses Modell ist komprimiert (Draco/Basis) und lässt sich ohne Zusatz-Decoder nicht laden. Nimm bitte ein anderes.', 422)
   }
   function parseModelJson(text) {
     try { const j = JSON.parse(text); if (!j || typeof j !== 'object') throw 0; return j } catch { throw fail('Die heruntergeladene Datei ist kein gültiges Modell.', 422) }
@@ -362,7 +362,7 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
   const MAP_NAMES = ['color', 'normal', 'rough', 'ao']
 
   let importing = false
-  async function importAsset({ source, id, game, name, kind = 'model' }, onStep = () => { }) {
+  async function importAsset({ source, id, game, name, kind = 'model' }, onStep = () => { }, auto=null) {
     const gd = gameDir(game); if (!gd) throw fail('Unbekanntes Spiel.')
     if (!Object.hasOwn(KINDS, kind || '')) throw fail('Unbekannte Art.')
     if (!KINDS[kind].includes(source)) throw fail('Unbekannte Quelle.')
@@ -469,15 +469,19 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
         }
         checkGltfJson(parseModelJson(readFileSync(join(tmp, main), 'utf8')))
       }
+      if(auto && (auto.stopped()||meta.license!=='CC0'))throw fail('Automatischer Import gestoppt oder Lizenz geändert.')
       // Ordnername: aus dem Namen; gleiches Modell nochmal → gleicher Ordner (wird ersetzt)
       let base = slugify(meta.name) || `${source}-${slugify(id) || 'modell'}`, slug = base
       for (let i = 2; ; i++) {
         const d = join(assets, slug)
         if (!existsSync(d)) break
-        try { const h = JSON.parse(readFileSync(join(d, 'herkunft.json'), 'utf8')); if (h.source === source && h.id === id) { rmSync(d, { recursive: true, force: true }); break } } catch { }
+        try { const h = JSON.parse(readFileSync(join(d, 'herkunft.json'), 'utf8')); if (!auto && h.source === source && h.id === id) { rmSync(d, { recursive: true, force: true }); break } } catch { }
         slug = `${base}-${i}`
       }
       writeFileSync(join(tmp, 'herkunft.json'), JSON.stringify({ ...meta, kind, file: main, ...(maps ? { maps } : {}), geladen: new Date().toISOString() }, null, 2) + '\n')
+      const bytes=folder=>readdirSync(folder,{withFileTypes:true}).reduce((total,f)=>total+(f.isDirectory()?bytes(join(folder,f.name)):statSync(join(folder,f.name)).size),0)
+      const installed=bytes(tmp)
+      if(auto&&installed>auto.remaining)throw fail('Asset-Limit erreicht. Temporäre Dateien werden entfernt.')
       const final = join(assets, slug)
       if (!final.startsWith(resolve(ROOT, 'games') + sep)) throw fail('Ungültiger Pfad.')
       renameSync(tmp, final)
@@ -488,7 +492,7 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
       if (!credits.includes(`→ ${rel}\n`) && !credits.endsWith(`→ ${rel}`)) appendFileSync(cf, (credits && !credits.endsWith('\n') ? '\n' : '') + line + '\n')
       else writeFileSync(cf, credits.split('\n').map(l => l.endsWith(`→ ${rel}`) ? line : l).join('\n'))
       // Boden = ganzer Ordner (color/normal/rough/ao), sonst die Hauptdatei
-      return { path: rel + main, file: kind === 'ground' ? `assets/${slug}/` : `assets/${slug}/${main}`, slug, kind, maps, name: meta.name, author: meta.author, license: meta.license, url: meta.url, source }
+      return { bytes:installed,path: rel + main, file: kind === 'ground' ? `assets/${slug}/` : `assets/${slug}/${main}`, slug, kind, maps, name: meta.name, author: meta.author, license: meta.license, url: meta.url, source }
     } finally {
       rmSync(tmp, { recursive: true, force: true })
       importing = false

@@ -13,6 +13,14 @@ self.onactivate = (e) =>
       await self.clients.claim()
     })(),
   )
+// Serialize admission decisions across concurrent downloads and open tabs.
+let writing = Promise.resolve()
+const sizes = new Map(Object.entries(files).map(([path, f]) => [key(path), f.bytes]))
+async function admit(store, settings, url, copy) {
+  const limit = Number((await (await settings.match(new URL('__sw_limit', scope)))?.text()) ?? 2147483648)
+  const used = (await store.keys()).reduce((sum, r) => sum + (sizes.get(r.url) || 0), 0)
+  if (used + sizes.get(url) <= limit) await store.put(url, copy)
+}
 self.onfetch = (e) => {
   const req = e.request
   if (req.method !== 'GET' || !req.url.startsWith(scope) || req.headers.has('Range')) return
@@ -31,7 +39,8 @@ self.onfetch = (e) => {
         if (!(await settings.match(scope)) && !(await settings.match(new URL(path, scope)))) {
           const copy = res.clone()
           try {
-            await store.put(url, copy)
+            writing = writing.then(() => admit(store, settings, url, copy)).catch(() => {})
+            await writing
           } catch {
             /* Cache quota must never block playing. */
           }

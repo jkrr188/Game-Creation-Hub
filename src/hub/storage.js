@@ -1,3 +1,4 @@
+import { qualityPanel, preferences } from './quality.js'
 const root = new URL('./', location.href).href
 const prefix = 'spielwerk-packs:' + root
 export async function enablePacks() {
@@ -9,13 +10,14 @@ export async function enablePacks() {
     /* unsupported preview or restricted browser */
   }
 }
-export async function settings() {
+export async function settings(slug, games) {
   const d = document.createElement('dialog')
   d.className = 'swStorage'
   d.innerHTML =
     '<button autofocus>Schließen</button><h2>Einstellungen · Speicher</h2><p>Beim Spielen werden nur angeforderte Pakete lokal gespeichert. Entfernen löscht die Browserkopie und schaltet das automatische Speichern für dieses Paket aus. Projektdateien und Spielstände bleiben erhalten.</p><section>Lade Paketliste …</section>'
   d.querySelector('button').onclick = () => d.close()
   d.onclose = () => d.remove()
+  qualityPanel(d, slug, games)
   document.body.append(d)
   d.showModal()
   const list = d.querySelector('section')
@@ -53,6 +55,8 @@ export async function settings() {
         await draw()
       }
       list.append(toggle)
+      if (total >= preferences().cacheMB * 1048576 * 0.9)
+        list.append(document.createTextNode(' Speicherlimit fast erreicht.'))
       for (const [name, g] of groups) {
         const line = document.createElement('div'),
           action = document.createElement('button'),
@@ -62,6 +66,8 @@ export async function settings() {
         action.onclick = async () => {
           for (const b of list.querySelectorAll('button')) b.disabled = true
           try {
+            if (!g.used && total + g.size > preferences().cacheMB * 1048576)
+              throw Error('Browserlimit erreicht. Entferne Pakete oder erhöhe das Limit.')
             for (const { url, k } of g.paths) {
               if (g.used) {
                 await prefs.put(url, new Response('off'))

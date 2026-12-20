@@ -87,6 +87,15 @@ On wide windows (1241 px and above), switch between draft, editing, system and g
 
 Under **Projekt-DNA**, save the goal, visual direction and rules for this game. The notes stay in local storage and accompany messages to Claude for this project, alongside up to 20 local tuning overrides. Clear the fields and save to remove the notes. **Technik** shows current metrics and exports a JSON profile with the saved notes and game settings. It contains no scene geometry or game code.
 
+## Studio quality settings
+
+Use **Lokal starten** for a local template or **Mit Claude entwickeln** to submit your idea as a Meisterwerk task. The latter uses your Claude account. Under **Bibliothek → Einstellungen**, choose a style, project references and limits before starting a task. Selected project summaries and a saved reference excerpt (up to 1,200 characters) become prompt context. This selection controls the brief, not Claude Code's filesystem permissions.
+
+- The studio suggests existing mechanics, tuning presets and local materials. For recognized model and material requests, automatic search can import up to two matching CC0 assets from supported catalogs. Provider credentials may still be required. Disable automatic search to stay local for assets.
+- Browser packs and automatic project imports have separate default limits of 2,048 and 4,096 MiB. Zero disables new automatic storage in that category. Existing files remain in place. Manual project imports are separate.
+- With review enabled, Meisterwerk rebuilds the preview and runs game-specific checks in an isolated preview frame. The next Claude round receives the report and a JPEG of the game. Keep the hub open. The default 95% target measures technical checks only. Mandatory checks and a visual review without further edits are required for acceptance.
+- The default 60,000-token budget is checked **between responses**. One response can exceed it. Cached reads are excluded. Missing usage, a preview timeout or eight rounds stop the loop. Use an actual play session to judge handling, difficulty and fun.
+
 ## Worlds, assets and play checks
 
 - **Neues Spiel → Weltgenerator** offers three blueprints per kit. Pick a seed from 1 to 50, toggle compact mode, or choose the unchanged layout. The diagram is schematic. Generated settings are saved in the project alongside the original kit logic.
