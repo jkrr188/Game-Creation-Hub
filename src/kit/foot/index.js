@@ -2,13 +2,13 @@
 // Soldaten-KI (Patrouille → Alarm → Deckung/Seitwärts → Feuer), deutsches HUD, Handy-Steuerung.
 // Gleicher Vertrag wie runGame/runMoto (init/step/render/setInput/…/retune/setGround/setSky/world/dispose).
 import * as THREE from 'three/webgpu'
-import { applyStyle, styleBase } from '../styles.js'
+import { styleBase } from '../styles.js'
 import { shadowsOn } from '../prefs.js'
 import { reportModelError, loadSky } from '../assets.js'
-import { WEAPONS, ATTACHMENTS, weaponStats, TYPEN, evalCount, squadFor, MODE_NAMES, POW } from './data.js'
-import { fmat, fmesh, restyle, boxGeo, settleTree } from './mats.js'
+import { WEAPONS, weaponStats, TYPEN, evalCount, squadFor, MODE_NAMES, POW } from './data.js'
+import { fmesh, boxGeo } from './mats.js'
 import { buildProjectile } from './guns.js'
-import { buildSoldier, pose, setSquad } from './soldier.js'
+import { buildSoldier } from './soldier.js'
 import { createKontext, G_WORLD, G_PLAYER, G_ENEMY, G_HEAD, G_PROP, G_GLASS, grp, qmask, clamp, lerp, wrap, surfaceOf, entsorge } from './kontext.js'
 import { createWelt } from './welt.js'
 import { createEingabe } from './eingabe.js'
@@ -16,6 +16,7 @@ import { createEffekte } from './effekte.js'
 import { createAutos } from './autos.js'
 import { createSchrank } from './schrank.js'
 import { createViewmodel } from './viewmodel.js'
+import { createBild } from './bild.js'
 
 export { footSetup, WEAPONS, ATTACHMENTS, weaponStats, ZEITEN } from './data.js'
 export { surfaceOf } from './kontext.js'
@@ -23,7 +24,7 @@ export const defineGame = spec => spec
 
 export function runFoot(opts) {
   const S = createKontext(opts)
-  const { R, world, spec, root, scene, camera, audio, hud, fx, sfx, fhud, g, enemies, coverPts, surfOf, carOf, byCol, cars, markers, rnd, canvas, stage, touch, W, size, free, ctx, P, E, call, later, skySpec, spawn, viewEye } = S
+  const { R, world, spec, root, scene, camera, audio, hud, fx, sfx, fhud, g, enemies, coverPts, surfOf, carOf, byCol, cars, rnd, stage, W, size, free, ctx, P, E, call, later, skySpec, spawn, viewEye } = S
   const cams = ['ego']
   const oldNear = camera.near; camera.near = 0.03; camera.updateProjectionMatrix()
   scene.add(camera)
@@ -66,7 +67,7 @@ export function runFoot(opts) {
       prev: new THREE.Vector3(), prevAds: 0, prevBob: 0, stepOff: 0, stepNew: 0, wantT: 0,
     }
     if (st?.p) { S.pl.pos.set(...st.p); body.setTranslation({ x: st.p[0], y: st.p[1] + 0.9, z: st.p[2] }, true); S.pl.yaw = st.yaw ?? S.pl.yaw; S.pl.pitch = st.pitch ?? 0; S.pl.hp = st.hp ?? S.pl.hp; for (const [k, v] of Object.entries(st.ammo || {})) if (S.pl.ammo[k]) Object.assign(S.pl.ammo[k], v); if (st.weapon) S.pl.cur = Math.max(0, weapons.indexOf(st.weapon)) }
-    keepPrev()
+    S.bild.keepPrev()
   }
   const eyeH = () => lerp(1.62, 1.02, S.pl.crouch)
   function aimDir(out, extraYaw = 0, extraPitch = 0) {
@@ -141,7 +142,7 @@ export function runFoot(opts) {
     if (y == null) y = S.welt.groundY(x, z)
     pl.body.setTranslation({ x, y: y + 0.9 + 0.05, z }, true); pl.pos.set(x, y + 0.05, z); pl.vel.set(0, 0, 0)
     if (yaw != null) pl.yaw = yaw * Math.PI / 180
-    keepPrev()
+    S.bild.keepPrev()
   }
   // ---------- Spieler: Schaden ----------
   function hurtPlayer(n, src, why) {
@@ -720,123 +721,7 @@ export function runFoot(opts) {
   S.autos = createAutos(S)
   S.schrank = createSchrank(S)
   S.viewmodel = createViewmodel(S)
-  // ---------- bild ----------
-  // Zwischenbilder: Stand vor dem letzten Physikschritt merken, render() mischt mit S.alpha (Hub: setAlpha) → ruhiges Bild bei 75/120/144 Hz
-  function keepPrev() {
-    const pl = S.pl
-    pl.prev.copy(pl.pos); pl.prevAds = pl.ads; pl.prevBob = pl.bob; pl.stepNew = 0
-    for (const e of enemies) { e.prev.copy(e.pos); e.prevYaw = e.yaw }
-  }
-  const camE = new THREE.Euler(0, 0, 0, 'YXZ'), mkV = new THREE.Vector3()
-  let fovRun = 0, envK = 1, envBase = 1, shadowN = 0
-  const sunX = new THREE.Vector3(), sunY = new THREE.Vector3(), sunZ = new THREE.Vector3(), sunC = new THREE.Vector3()
-  const rp = new THREE.Vector3() // gezeichnete Spielerposition (zwischen zwei Physikschritten)
-  function render(dt) {
-    const pl = S.pl
-    if (!pl) return
-    fx.update(dt)
-    S.frisch()
-    const p = P()
-    // Blick (Maus/Touch) pro Bild – flüssiger als pro Physikschritt
-    S.eingabe.takeLook()
-    if (g.paused && S.eingabe.locked) document.exitPointerLock?.()
-    S.curW = S.curW || stats()
-    // Kamera: Augenhöhe + Wippen + Landen + Rückstoß + Wackeln
-    pl.crouch = lerp(pl.crouch, pl.crouched ? 1 : 0, 1 - Math.exp(-dt * 12))
-    pl.dip = lerp(pl.dip, 0, 1 - Math.exp(-dt * 7))
-    const sk0 = Math.exp(-dt * 14); pl.stepOff *= sk0; pl.stepNew *= sk0
-    const adsR = lerp(pl.prevAds, pl.ads, S.alpha), bob = lerp(pl.prevBob, pl.bob, S.alpha); rp.lerpVectors(pl.prev, pl.pos, S.alpha)
-    const bobK = pl.bobAmt * (1 - adsR) * (pl.sprint ? 1.4 : 1)
-    const shake = fx.shakeOffset()
-    const deadK = pl.alive ? 0 : clamp(pl.deadT / 1.2, 0, 1)
-    viewEye.set(
-      rp.x + Math.cos(pl.yaw) * Math.sin(bob) * 0.025 * bobK,
-      rp.y + lerp(eyeH(), 0.3, deadK) + pl.stepOff - pl.stepNew * (1 - S.alpha) - pl.dip + Math.abs(Math.cos(bob)) * 0.04 * bobK - 0.02 * bobK,
-      rp.z - Math.sin(pl.yaw) * Math.sin(bob) * 0.025 * bobK)
-    camera.position.set(viewEye.x + (rnd() - 0.5) * shake * 0.3, viewEye.y + (rnd() - 0.5) * shake * 0.3, viewEye.z)
-    camE.set(pl.pitch + pl.punch.y, pl.yaw + pl.punch.x, Math.sin(bob) * 0.006 * bobK + deadK * 0.7)
-    camera.quaternion.setFromEuler(camE)
-    // Zoom hängt direkt am Anlegen (kein Nachziehen), nur das Sprint-Weitwinkel gleitet
-    fovRun = lerp(fovRun, pl.sprint ? 6 : 0, 1 - Math.exp(-dt * 10))
-    S.fovNow = lerp(p.fov + fovRun, Math.min(p.fov, S.curW.fov), adsR * adsR)
-    // Hochformat (Handy): Sichtfeld gilt waagrecht, sonst sieht man nur einen schmalen Streifen
-    const asp = camera.aspect || 1
-    camera.fov = asp < 1 ? Math.min(100, 2 * Math.atan(Math.tan(S.fovNow * Math.PI / 360) / asp) * 180 / Math.PI) : S.fovNow
-    camera.updateProjectionMatrix(); camera.updateMatrixWorld(true)
-    // Drinnen: Himmelslicht gedämpft (Räume nicht milchig hell), draußen voll
-    if (S.bau) { envK = lerp(envK, S.bau.drinnen ? 0.4 : 1, 1 - Math.exp(-dt * 3)); if (scene.environment) scene.environmentIntensity = envBase * envK }
-    const roomNow = S.bau?.drinnen ? 'innen' : 'aussen'; if (sfx.room !== roomNow) sfx.setRoom(roomNow) // Hall: drinnen kurz, draußen Echo
-    if (ctx.sun) {
-      // Schattenkarte wandert nur in ganzen Schattenpixeln mit: Schattenkanten krabbeln beim Laufen nicht
-      const sc = ctx.sun.shadow.camera, tx = (sc.right - sc.left) / ctx.sun.shadow.mapSize.x
-      sunZ.copy(ctx.sunOff).normalize(); sunX.set(0, 1, 0).cross(sunZ).normalize(); sunY.crossVectors(sunZ, sunX)
-      sunC.set(pl.pos.x, 0, pl.pos.z); const a = sunC.dot(sunX), b = sunC.dot(sunY)
-      sunC.addScaledVector(sunX, Math.round(a / tx) * tx - a).addScaledVector(sunY, Math.round(b / tx) * tx - b)
-      ctx.sun.target.position.copy(sunC); ctx.sun.position.copy(sunC).add(ctx.sunOff)
-    }
-    // Leistung: Sonnenschatten nur jedes zweite Bild neu malen (die Stadt steht still, nur Soldaten bewegen sich); Kino malt immer
-    if (ctx.sun?.castShadow && !ctx.csm && S.quality() !== 'kino') { const s = ctx.sun.shadow; s.autoUpdate = false; if ((shadowN ^= 1) || dt === 0) s.needsUpdate = true }
-    S.viewmodel.update(dt)
-    S.effekte.update(dt)
-    // Soldaten stellen
-    for (const e of enemies) {
-      e.mesh.position.lerpVectors(e.prev, e.pos, S.alpha); e.mesh.rotation.y = e.prevYaw + wrap(e.yaw - e.prevYaw) * S.alpha
-      const near = e.pos.distanceTo(pl.pos) < 70
-      e.mesh.visible = near || !e.alive
-      if (near) pose(e.mesh, e.anim)
-      const sk = e.mesh.userData.sk, want = e.flashT > 0 && e.alive ? 'soldierHit' : 'soldier'
-      if (sk.userData.footMat !== want) { sk.userData.footMat = want; sk.material = fmat(want, S.style()) }
-    }
-    kistenBild(dt); S.welt.cullen()
-    if (markers.size) { // Zielmarkierungen: auf den Bildschirm projizieren, hinter der Kamera an den Rand
-      const W2 = canvas.clientWidth, H2 = canvas.clientHeight, list = []
-      for (const [id, m] of markers) {
-        const v = mkV.set(m.pos.x, m.pos.y ?? 0, m.pos.z).project(camera), behind = v.z > 1
-        let x = v.x, y = v.y; if (behind) { x = -x; y = -y }
-        const edge = behind || Math.abs(x) > 0.92 || Math.abs(y) > 0.86
-        if (edge) { const k = Math.max(Math.abs(x) / 0.92, Math.abs(y) / 0.86, 1e-6); x /= k; y /= k; if (behind && Math.abs(y) < 0.86 && Math.abs(x) < 0.9) x = x < 0 ? -0.92 : 0.92 }
-        const d = Math.round(Math.hypot(m.pos.x - pl.pos.x, (m.pos.y ?? 0) - pl.pos.y, m.pos.z - pl.pos.z))
-        const lw = (m.text.length + String(d).length + 5) * 6.6 + 8 // geschätzte Breite der Beschriftung (px)
-        let px = (x * 0.5 + 0.5) * W2, py = (-y * 0.5 + 0.5) * H2
-        if (!edge) px = clamp(px, lw / 2 + 4, W2 - lw / 2 - 4) // Beschriftung nie abgeschnitten
-        list.push({ id, m, px, py, d, edge, lw, compact: false })
-      }
-      // Aufräumen: Rauten am selben Rand untereinander, überlappende Beschriftungen ohne Entfernung
-      const ed = list.filter(a => a.edge).sort((a, b) => a.py - b.py)
-      for (let i = 1; i < ed.length; i++) for (let k = 0; k < i; k++) if (Math.abs(ed[i].px - ed[k].px) < 20 && Math.abs(ed[i].py - ed[k].py) < 18) ed[i].py = ed[k].py + 18
-      const on = list.filter(a => !a.edge).sort((a, b) => a.d - b.d)
-      for (let i = 0; i < on.length; i++) for (let k = 0; k < i; k++) if (Math.abs(on[i].px - on[k].px) < (on[i].lw + on[k].lw) / 2 && Math.abs(on[i].py - on[k].py) < 34) { on[i].compact = on[k].compact = true; if (Math.abs(on[i].py - on[k].py) < 16) on[i].py = on[k].py + 16 }
-      for (const a of list) fhud.marker(a.id, { x: a.px, y: a.py, text: a.m.text, short: a.m.short, dist: a.d, color: a.m.color, edge: a.edge, compact: a.compact })
-    }
-    // HUD
-    const w = S.curW, a = pl.ammo[w.id]
-    const spreadPx = spreadNow(w) / Math.tan(camera.fov * Math.PI / 360) * (canvas.clientHeight / 2)
-    const mode = w.modes[(pl.modes[w.id] || 0) % w.modes.length]
-    let hint = ''
-    if (!pl.alive) hint = ''
-    else if (pl.reloadT > 0 && w.type !== 'grenade') hint = 'Lädt nach …'
-    else if (a.mag === 0 && a.reserve === 0 && w.type !== 'grenade') hint = 'Keine Munition – Waffe wechseln'
-    else if (a.mag <= Math.ceil(w.mag * 0.25) && a.reserve > 0 && w.type !== 'grenade') hint = touch ? 'Nachladen: LADEN' : 'R – Nachladen'
-    else if (!touch && !S.eingabe.locked && S.eingabe.running() && !g.paused) hint = 'Klicken – Maus fangen'
-    else if (g.paused && S.eingabe.pausedByLock) hint = 'Pause – klicken zum Weiterspielen'
-    else if (touch && asp < 0.8 && g.time < 8) hint = 'Tipp: Handy quer halten'
-    else if (!touch && S.schrank.lager.length && g.time < 9) hint = 'E – Waffenschrank'
-    fhud.update({ hp: pl.hp, maxHp: pl.maxHp, mag: a.mag, reserve: a.reserve, low: a.mag <= Math.ceil(w.mag * 0.25), weapon: w.name, mode: MODE_NAMES[mode] || mode,
-      attach: w.attach.map(x => ATTACHMENTS[x].name).join(' · '), spreadPx, ads: pl.ads > 0.6 && w.type !== 'grenade', scope: S.viewmodel.vm.scoped, hint, stamina: pl.stamina,
-      slots: pl.weapons.map((id, i) => [i + 1, WEAPONS[id].short || WEAPONS[id].name, i === pl.cur]) })
-    hud.update?.({ hp: pl.hp, maxHp: pl.maxHp, score: g.score, wave: g.wave, info: g.info ?? (free || !S.waves ? `${kiListe().length} Gegner` : undefined), combo: g.combo, chips: '', ammo: [], speed: 0, cam: 'ego', enemies: kiListe().length })
-  }
-  function applyLook() {
-    applyStyle(ctx, S.style(), S.quality()); envBase = scene.environmentIntensity ?? 1
-    for (const e of enemies) setSquad(e.mesh, squadFor(e.squad, S.style()))
-    settleTree(scene)
-    restyle(root, S.style()); S.viewmodel.rebuild()
-    const sh = shadowsOn(S.quality())
-    root.traverse(o => { if (o.isMesh && o.userData.footMat && !o.isInstancedMesh) { o.castShadow = sh && o.userData.castShadow !== false; o.receiveShadow = sh } })
-  }
-  function setAlpha(a) { S.alpha = clamp(+a || 0, 0, 1) } // Hub: Anteil bis zum nächsten Physikschritt (ohne Aufruf 1 = letzter Stand)
-  // Himmel gewechselt: Licht und Umgebung neu
-  function applyHimmel() { applyStyle(ctx, S.style(), S.quality()); envBase = scene.environmentIntensity ?? 1; settleTree(scene) }
+  S.bild = createBild(S)
 
   // ---------- Hauptschritt ----------
   // ---------- Hauptschritt ----------
@@ -844,7 +729,7 @@ export function runFoot(opts) {
     const pl = S.pl
     if (!pl) return
     S.frisch()
-    keepPrev()
+    S.bild.keepPrev()
     if (g.paused || S.schrank.auf) return
     S.eingabe.takeLook()
     g.time += dt
@@ -884,7 +769,6 @@ export function runFoot(opts) {
   S.bewegung = { makePlayer, movePlayer, setCrouch, standBlocked, teleport, eyePos, shotEye, eyeH, aimDir, aimAt, hurtPlayer }
   S.waffen = { stats, curId, weaponStep, fire: () => fire(S.curW), reload: () => startReload(S.curW), selectWeapon, spreadNow, stepProjs, explode, suppress, give, magKappen, wirf, kiste: dropCrate, stepKisten, kistenBild, dispose: waffenDispose }
   S.ki = { spawnEnemy, stepEnemy, damageEnemy, killEnemy, alertEnemy, findCover, enemyShoot, startWave, liste: kiListe }
-  S.bild = { render, keepPrev, setAlpha, applyLook, himmel: applyHimmel }
   return {
     async init(restore) {
       const { makeMaterial } = await import('../styles.js')
@@ -900,18 +784,18 @@ export function runFoot(opts) {
       S.curW = stats()
       for (const s of spec.enemies?.place || []) spawnEnemy(s)
       S.waves = !free && (!!spec.enemies?.waves || !(spec.enemies?.place?.length))
-      applyLook()
+      S.bild.applyLook()
       if (S.quality() !== 'low') for (let i = 0; i < 4; i++) fx.flash(new THREE.Vector3(0, -50, 0), 0xffb060, 0, 0.001, 1) // Licht-Pool vorab: kein Ruckler beim ersten Schuss
-      render(0)
+      S.bild.render(0)
       call('start', restore?.mission)
       world.step()
       if (S.waves) { g.wave = Math.max(0, (restore?.wave || 1) - 1); startWave() }
     },
     setInput: i => S.eingabe.setInput(i),
-    step, render: dt => render(dt),
-    setAlpha: a => setAlpha(a),
-    setStyle(s) { S.look.style = s; applyLook() },
-    setQuality(q) { S.look.quality = q; applyLook() },
+    step, render: dt => S.bild.render(dt),
+    setAlpha: a => S.bild.setAlpha(a),
+    setStyle(s) { S.look.style = s; S.bild.applyLook() },
+    setQuality(q) { S.look.quality = q; S.bild.applyLook() },
     setCamera() { },
     get style() { return S.style() }, get quality() { return S.quality() }, get camera() { return 'ego' }, get cameras() { return cams },
     state() {
@@ -926,7 +810,7 @@ export function runFoot(opts) {
       S.schrank.nachRegler(key) // Regler und Schrank bleiben gleich
     },
     setGround: v => S.welt.setGround(v),
-    async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyHimmel(); return true },
+    async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; S.bild.himmel(); return true },
     world: () => S.welt.info(),
     g, player: () => S.pl,
     // Helfer für Bau-Kit, Tests und Probespiel
