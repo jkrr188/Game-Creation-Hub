@@ -13,6 +13,7 @@ import { buildGun, buildProjectile } from './guns.js'
 import { buildSoldier, pose, setSquad } from './soldier.js'
 import { createKontext, G_WORLD, G_PLAYER, G_ENEMY, G_HEAD, G_PROP, G_GLASS, grp, qmask, clamp, lerp, wrap, surfaceOf, entsorge } from './kontext.js'
 import { createEffekte } from './effekte.js'
+import { createAutos } from './autos.js'
 
 export { footSetup, WEAPONS, ATTACHMENTS, weaponStats, ZEITEN } from './data.js'
 export { surfaceOf } from './kontext.js'
@@ -517,7 +518,7 @@ export function runFoot(opts) {
           cur.dmg += w.dmg * f * (hit.head ? 2 : 1); cur.head ||= hit.head; hits.set(hit.e, cur)
           fx.spawn(to, { n: hit.head ? 9 : 5, color: 0x5e0b0b, speed: 2.5, size: 0.07, life: 0.45, up: 1.2, glow: false, gravity: 9 })
           if (k === 0) fx.spawn(to, { n: 1, color: 0x6a1010, speed: 0.4, size: hit.head ? 0.4 : 0.28, life: 0.35, up: 0.2, glow: false, gravity: 0.5, soft: true, grow: 1.6 })
-        } else { damageCar(carOf.get(h.collider.handle), w.dmg * (w.car || 1)); S.effekte.impact(to, h.normal, surfOf.get(h.collider.handle) || 'stein', true, t) }
+        } else { S.autos.damageCar(carOf.get(h.collider.handle), w.dmg * (w.car || 1)); S.effekte.impact(to, h.normal, surfOf.get(h.collider.handle) || 'stein', true, t) }
       }
       suppress(eye, fireDir, w.range, hits)
       for (const [e, r] of hits) { const dead = damageEnemy(e, r.dmg, { head: r.head, dir: fireDir.clone(), src: pl, weapon: w.id }); if (!dead) { fhud.hitmarker(false, r.head); sfx.hit(r.head); e.flashT = 0.08 } }
@@ -606,7 +607,7 @@ export function runFoot(opts) {
     fx.spawn(q, { n: 24, color: 0xffc070, speed: 13 * k, size: 0.06, life: 0.9, up: 6, gravity: 11 })
     S.effekte.pow(p.x, p.y + 1.5, p.z, S.pick(POW.boom))
     if (!car) S.effekte.impact(p.clone().add(new THREE.Vector3(0, 0.02, 0)), { x: 0, y: 1, z: 0 }, 'stein', false)
-    for (const a of cars) if (a !== car) { const d = Math.max(0, Math.hypot(a.x - p.x, a.z - p.z) - 1.2); if (d < w.splash && p.y < 4) damageCar(a, w.dmg * 2.6 * (1 - d / w.splash), true) }
+    for (const a of cars) if (a !== car) { const d = Math.max(0, Math.hypot(a.x - p.x, a.z - p.z) - 1.2); if (d < w.splash && p.y < 4) S.autos.damageCar(a, w.dmg * 2.6 * (1 - d / w.splash), true) }
     for (const e of [...enemies]) {
       if (!e.alive) continue
       const c = new THREE.Vector3(e.pos.x, e.pos.y + 1, e.pos.z), d = c.distanceTo(p)
@@ -949,7 +950,7 @@ export function runFoot(opts) {
     if (S.quality() !== 'low' && dist < 45) fx.flash(from, 0xffb060, 16, 0.06, 9, true) // Mündungsfeuer beleuchtet Autos und Wände
     if (h && h.collider.handle === pl.col.handle) { if (!blind) hurtPlayer(e0.damage * (0.8 + rnd() * 0.4), e) }
     else {
-      if (h) damageCar(carOf.get(h.collider.handle), e0.damage * 0.35)
+      if (h) S.autos.damageCar(carOf.get(h.collider.handle), e0.damage * 0.35)
       if (h) S.effekte.impact(to, h.normal, surfOf.get(h.collider.handle) || 'stein', false)
       // Fast-Treffer: Pfeifen
       const closest = eyePos(tmpB).sub(from), proj = closest.dot(d)
@@ -1003,46 +1004,7 @@ export function runFoot(opts) {
     if (listeAlt) { listeAlt = false; lebende.length = 0; for (const e of enemies) if (e.alive && !e.begleiter) lebende.push(e) }
     return lebende
   }
-  // ---------- autos ----------
-  // Autos: Treffer sammeln → qualmen → brennen → explodieren (Kettenreaktion möglich); das Wrack bleibt als Deckung stehen
-  function damageCar(a, n, fast = false) {
-    if (!a || n <= 0 || a.state === 'brennt' || a.state === 'wrack') return
-    a.hp -= n
-    if (a.hp > 0) return
-    a.state = 'brennt'; a.t = fast ? 0.35 + rnd() * 0.5 : 2.2
-    for (const c of coverPts) if (Math.hypot(c.x - a.x, c.z - a.z) < 4.2) { // wer dort hockt, rennt weg
-      c.blockT = g.time + a.t + 2.5
-      if (c.used?.alive) { const e = c.used; c.used = null; e.cover = null; e.state = 'combat'; e.decideT = 0 }
-    }
-  }
-  function blowCar(a) {
-    a.state = 'wrack'; a.t = 12
-    S.bau.city.autoFarbe?.(a, 0x12100f)
-    const p = new THREE.Vector3(a.x, 0.9, a.z)
-    explode(p, { id: 'auto', dmg: CAR.dmg, splash: CAR.splash }, a)
-    fx.spawn(p, { n: 10, color: 0x26221f, speed: 7, size: 0.22, life: 1.6, up: 6, glow: false })
-    call('car', a)
-  }
-  function stepCars(dt) {
-    const pl = S.pl
-    for (const a of cars) {
-      if (a.state === 'heil' && a.hp > CAR.hp * 0.5 || a.state === 'wrack' && a.t <= 0) continue
-      if (a.state !== 'heil') { a.t -= dt; if (a.state === 'brennt' && a.t <= 0) { blowCar(a); continue } }
-      if ((a.fxT -= dt) > 0) continue
-      const weg = Math.hypot(a.x - pl.pos.x, a.z - pl.pos.z) // weit weg genügt weniger Rauch (jede Schwade ist ein eigener Draw-Call)
-      a.fxT = (a.state === 'heil' ? 0.22 : 0.1) * (weg > 45 ? 2.5 : weg > 25 ? 1.5 : 1)
-      const q = a.l * 0.36, p = { x: a.x + Math.sin(a.yaw) * q + (rnd() - 0.5) * 0.8, y: 1, z: a.z + Math.cos(a.yaw) * q + (rnd() - 0.5) * 0.8 }
-      if (a.state === 'wrack') { p.x = a.x + (rnd() - 0.5) * 1.6; p.z = a.z + (rnd() - 0.5) * 1.6; p.y = 1.3 }
-      fx.spawn(p, { n: 1, color: a.state === 'heil' ? 0x8a8782 : 0x24211f, speed: 0.4, size: a.state === 'heil' ? 0.3 : 0.55, life: 1.5, up: 0.9, glow: false, gravity: -1.2, soft: true, grow: 3 })
-      if (a.state !== 'heil') {
-        fx.spawn(p, { n: 2, color: rnd() < 0.5 ? 0xff7b1a : 0xffb02e, speed: 0.6, size: 0.1, life: 0.5, up: 1.6, gravity: -1 })
-        fx.spawn(p, { n: 1, color: 0xff7a1e, hell: 2.6, speed: 0.4, size: 0.55, life: 0.45, up: 1.2, glow: false, gravity: -1.5, soft: true, grow: 1 })
-        if (S.quality() !== 'low' && weg < 45) fx.flash({ x: p.x, y: 1.7, z: p.z }, 0xff7a24, 22 + rnd() * 16, 0.28, 13, true) // Feuerschein flackert über die Straße
-      }
-    }
-  }
-  // Sofort hochjagen (Einsatz-Skripte: g.sprenge(auto)); ein Wrack bleibt ein Wrack
-  function sprenge(a) { if (a && a.state !== 'wrack') blowCar(a) }
+  S.autos = createAutos(S)
   // ---------- schrank ----------
   // ---------- Waffenschrank (Taste E, Handy-Knopf SCHRANK) ----------
   // Waffen und Aufsätze im Spiel wählen. Das Spiel steht so lange still (eigener Schalter, nicht g.paused). Die Wahl liegt im
@@ -1380,7 +1342,7 @@ export function runFoot(opts) {
     let i = 0
     for (const e of [...enemies]) stepEnemy(e, dt, i++)
     stepProjs(dt)
-    if (cars.length) stepCars(dt)
+    if (cars.length) S.autos.stepCars(dt)
     if (S.bau) { const others = []; for (const e of enemies) if (e.alive) others.push(e.pos); S.bau.update(dt, pl.pos, others) }
     world.step()
     // Welle geschafft?
@@ -1394,7 +1356,6 @@ export function runFoot(opts) {
   S.eingabe = { readInput, takeLook, setInput, running, lock: click, leeren, dispose: eingabeDispose, get locked() { return locked }, get pausedByLock() { return pausedByLock } }
   S.waffen = { stats, curId, weaponStep, fire: () => fire(S.curW), reload: () => startReload(S.curW), selectWeapon, spreadNow, stepProjs, explode, suppress, give, magKappen, wirf, kiste: dropCrate, stepKisten, kistenBild, dispose: waffenDispose }
   S.ki = { spawnEnemy, stepEnemy, damageEnemy, killEnemy, alertEnemy, findCover, enemyShoot, startWave, liste: kiListe }
-  S.autos = { damageCar, blowCar, stepCars, sprenge }
   S.schrank = { aktion: schrank, get auf() { return schrankAuf }, laden: ladeSchrank, merken: merkeSchrank, daten: schrankDaten, nachRegler, lager }
   S.viewmodel = { vm, rebuild: vmRebuild, update: updateViewModel, muzzleWorld, ankerWelt: vmWorld, dispose: vmDispose }
   S.bild = { render, keepPrev, setAlpha, applyLook, himmel: applyHimmel }
