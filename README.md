@@ -125,7 +125,17 @@ Run, double jump, flip, dash, wall jump and ground pound across floating islands
 
 Survive wave after wave: ram, shoot and blow up barrels. Roof MG and rocket pod against ramming pickups, shooting buggies and a boss truck every fourth wave. Cameras: chase, top-down and first-person.
 
-### Dreckflug MX – Race, Track Builder and Jump Lab
+### MX & Trackbuilding – Race, Track Builder and Jump Lab
+
+<img src="docs/images/mx-paddock.jpg" alt="MX &amp; Trackbuilding at the starting gate" width="100%">
+
+**Build a line and ride it.** In Track Builder, take the excavator with **2**, choose a jump with **N**, then shape the takeoff. Press **T** for a test run and **Y** to return to the machine. On larger displays the side profile overlays your last nearby flight in white over the current terrain in amber. The zero mark is the work point. The chart shows a measured attempt, so it only appears with a flight path once you have landed a jump over 5 m.
+
+<img src="docs/images/mx-worksite.jpg" alt="Excavator and live side elevation at Sunrise" width="100%">
+
+Repeated passes compress the surface in Track Builder by up to 7.5 cm. Wet dirt, steering and braking increase wear. Save your construction with **V**. Tyre marks and compaction are session effects. Race and Jump Lab retain their original riding surfaces.
+
+**Ride by ear.** Single-cylinder exhaust pulses, filtered intake and rolling noise respond to revs, gear changes, surface and wheel contact. The rider shifts under braking, looks into turns and absorbs landings.
 
 Select the 250 F or the stronger low-speed 450 F and choose daylight, sunset, rain or changing weather. Wet dirt has less grip. Jump Lab keeps its fixed speed and dry handling across presets.
 
@@ -141,7 +151,7 @@ Select the 250 F or the stronger low-speed 450 F and choose daylight, sunset, ra
 
 In the menu, use D-pad left/right for mode, up/down for park, X for weather, Y for engine and A to launch. In Track Builder click the left stick to cycle vehicles. On machines use the right stick for camera, up/down for tool height, LB/RB for digging and depositing, X for profile, A to test and B to exit. In Jump Lab Y switches ends, LB/RB shape the terrain and A starts the attempt.
 
-Press **M** or **View** to return to the mode menu. Switching modes rebuilds the scene. Save your changes first.
+Use **F7** for photo mode and **F9** for the workshop comparison in MX. Press **M** or **View** to return to the mode menu. Switching modes rebuilds the scene. Save your changes first.
 
 - **Rennen** keeps the original race, opponents and replay.
 - **Track Builder** starts on foot. Move with WASD, use E near a vehicle or press 1–4 for the bike, excavator, bulldozer or unlimited dump truck. Use V to save one local layout, L to load, Z to undo and Shift+Delete to reset the terrain.
@@ -161,7 +171,7 @@ In Track Builder, press 3 for the dozer and N/B to move between features. G cycl
 
 Soil uses a height grid with local settling and simplified traction. The assisted profiles and Jump Lab allow adding and removing material freely. Dirt edits affect the same height field used by the bike. Your saved layout is separate from the race.
 
-<img src="docs/images/mx-whip.jpg" alt="Dreckflug MX: two riders whip over a big table jump in front of a cheering grandstand" width="100%">
+<img src="docs/images/mx-whip.jpg" alt="MX & Trackbuilding: two riders whip over a big table jump in front of a cheering grandstand" width="100%">
 
 Line up at the start gate with four AI rivals, wait for the lights and go for the holeshot. Three laps over tables, doubles, whoops and rutted berms, with a live position tower, lap times and a saved best lap. Whip, scrub, do a *Superman* or *Nac-Nac*, and land on the downslope to keep your flow. Rivals jump, battle and sometimes crash. After the finish, a **TV-style replay** of your lap plays with trackside, jump, drone and heli cameras. Set rivals to 0 for free riding.
 
@@ -198,7 +208,7 @@ A built-in library of **53 CC0 PBR materials** (grass, dirt, mud, asphalt, concr
 
 ### A real inspector, not a settings page
 
-<img align="right" src="docs/images/tune.jpg" alt="Werkstatt sidebar for Dreckflug MX: compact rows with value bars, two changed values marked, search, presets and A/B" width="240">
+<img align="right" src="docs/images/tune.jpg" alt="Werkstatt sidebar for MX & Trackbuilding: compact rows with value bars, two changed values marked, search, presets and A/B" width="240">
 
 Every game declares its own **tune** values in groups (engine, chassis, weapons, jump …), and the sidebar shows them as a compact inspector that applies **while you play**:
 

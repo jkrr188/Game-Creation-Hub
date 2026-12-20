@@ -2,6 +2,8 @@
 // (2-Knochen-IK), Körper steht/sitzt/legt sich in die Kurve, Bein raus in engen Kurven und nach harten Landungen.
 // Gleiche Funktion für Spieler und KI-Gegner (andere Farben + Startnummer). Statische Teile werden je Material
 // zu einem Mesh verschmolzen (wenige Draw-Calls), Materialien folgen dem Stil über userData.role.
+import {shell as loft} from './gear.js'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -50,7 +52,7 @@ export function mergeStatic(group, one = false) {
 }
 
 export const TEAMS = [
-  { main: 0x1747c9, accent: 0xd8f21d, pants: 0xf2f4f7, helmet: 0xf2f4f7 }, // Spieler: Blau/Neon
+  { main: 0x184793, accent: 0xffbf22, pants: 0x18202d, helmet: 0xf6f2de }, // Spieler: Blau/Ocker
   { main: 0xd62828, accent: 0xf2f4f7, pants: 0x1d1f24, helmet: 0xd62828 },
   { main: 0x22a04b, accent: 0x16181d, pants: 0x16181d, helmet: 0x22a04b },
   { main: 0xff7b00, accent: 0x16181d, pants: 0xf2f4f7, helmet: 0xff7b00 },
@@ -188,34 +190,46 @@ function buildRider(team, number) {
   // Becken + Hose, Torso (Trikot mit Farbblöcken), Nackenschutz, Rückennummer
   rider.add(torso)
   torso.add(sph(0.16, P, [0, 0.03, -0.01], [1.15, 0.8, 1.05]),
-    (() => { const m = cyl(0.165, 0.148, 0.46, M, [0, 0.27, 0]); m.scale.set(1.08, 1, 0.74); return m })(),
+    mesh(loft([[.032,.137,.102],[.14,.145,.11],[.23,.154,.119],[.37,.19,.127],[.445,.211,.119],[.49,.18,.1],[.535,.087,.078]]),M,[0,0,0],null,'crate'),
     (() => { const m = cyl(0.172, 0.17, 0.12, A, [0, 0.16, 0]); m.scale.set(1.08, 1, 0.76); return m })(),
     box(0.2, 0.14, 0.05, A, [0, 0.36, 0.1], null, 'crate'), box(0.17, 0.035, 0.05, WHITE, [0, 0.28, 0.105], null, 'crate'),
     sph(0.088, M, [-0.19, 0.45, 0]), sph(0.088, M, [0.19, 0.45, 0]),
     (() => { const m = mesh(new THREE.TorusGeometry(0.095, 0.04, 8, 18), BLACK, [0, 0.53, 0.01], [Math.PI / 2 - 0.25, 0, 0], 'wheel'); return m })())
+  for (const s of [-1,1]) {
+    torso.add(sph(.098,BLACK,[s*.18,.455,0],[1,.87,1.12]),sph(.093,A,[s*.19,.479,.008],[1,.76,1.07]))
+    for(let i=0;i<3;i++)torso.add(box(.086,.015,.013,BLACK,[s*.123,.36-i*.034,.105],[0,s*.32,s*.21],'crate'))
+  }
+  torso.add(mesh(loft([[.06,.153,.107],[.105,.157,.112],[.13,.144,.108]]),BLACK,[0,0,0],null,'crate'))
   const back = mesh(new THREE.PlaneGeometry(0.22, 0.22), 0xffffff, [0, 0.31, -0.128], [0, Math.PI, 0], 'crate'); back.userData.matOpts.map = backTex(team, number); torso.add(back)
   // Kopf: Helm mit Kinnbügel, Schirm, Brille (Glas) + Band
   head.position.set(0, 0.6, 0.03); torso.add(head)
   const shell = sph(0.158, 0xffffff, [0, 0.05, 0], [0.92, 1, 1.12], 'player', 20); shell.userData.matOpts.map = helmetTex(team, number); shell.rotation.y = -Math.PI / 2
   head.add(shell, sph(0.095, team.helmet, [0, -0.05, 0.12], [1, 0.72, 1.35], 'player'),
-    box(0.23, 0.016, 0.2, A, [0, 0.15, 0.17], [-0.3, 0, 0], 'player'),
-    box(0.21, 0.075, 0.05, BLACK, [0, 0.035, 0.155], null, 'wheel'),
-    mesh(new THREE.BoxGeometry(0.175, 0.052, 0.02), 0xff8a1e, [0, 0.035, 0.18], null, 'glass'),
+    mesh(new RoundedBoxGeometry(.265,.021,.195,2,.009),BLACK,[0,.14,.164],[-.17,0,0],'player'),
+    mesh(new RoundedBoxGeometry(.249,.017,.19,2,.008),A,[0,.151,.164],[-.17,0,0],'player'),
+    mesh(loft([[-.113,.036,.048,.155],[-.092,.088,.092,.127],[-.048,.116,.095,.134],[-.013,.111,.084,.118]]),BLACK,[0,0,0],null,'crate'),
+    mesh(new RoundedBoxGeometry(.25,.099,.063,3,.03),BLACK,[0,.045,.147],null,'wheel'),
+    mesh(new RoundedBoxGeometry(.222,.074,.044,3,.021), 0xe9a957, [0, 0.035, 0.18], null, 'glass'),
     (() => { const m = mesh(new THREE.TorusGeometry(0.148, 0.014, 6, 28), A, [0, 0.035, 0], [Math.PI / 2, 0, 0], 'crate'); m.scale.set(0.95, 1.13, 1); return m })())
+  for (const s of [-1,1]){
+    head.add(box(.018,.014,.131,M,[s*.076,.165,.137],[-.17,s*.16,0],'crate'))
+    head.add(cyl(.029,.029,.012,BLACK,[s*.144,.061,.033],[0,0,1.57]))
+    for(let i=0;i<3;i++)head.add(box(.012,.036,.008,A,[s*(.014+i*.019),-.055,.228-i*.004],[.1,s*.16,-s*.25],'crate'))
+  }
   mergeStatic(torso, true); mergeStatic(head, true)
   // Glieder: Gruppe je Segment, Geometrie entlang +y von 0 bis Länge
   const seg = (parts) => { const g = new THREE.Group(); g.add(...parts); mergeStatic(g, true); rider.add(g); return g }
   const limbs = []
   for (const s of [-1, 1]) {
-    const upper = seg([cyl(0.055, 0.06, 0.3, M, [0, 0.15, 0]), sph(0.058, A, [0, 0.3, 0])])
-    const fore = seg([cyl(0.042, 0.05, 0.27, M, [0, 0.135, 0]), cyl(0.05, 0.046, 0.06, A, [0, 0.25, 0])])
+    const upper = seg([mesh(loft([[0,.059,.059],[.062,.076,.073],[.147,.071,.067],[.22,.056,.055],[.28,.062,.059],[.3,.048,.05]],12),M,[0,0,0],null,'crate'),cyl(.068,.073,.035,BLACK,[0,.17,0]), sph(0.058, A, [0, 0.3, 0])])
+    const fore = seg([mesh(loft([[0,.047,.05],[.075,.061,.057],[.16,.054,.047],[.27,.039,.037]],12),M,[0,0,0],null,'crate'),cyl(.055,.058,.032,WHITE,[0,.14,0]), cyl(0.05, 0.046, 0.06, A, [0, 0.25, 0])])
     const glove = new THREE.Group(); glove.add(sph(0.052, BLACK, [0, 0, 0], [1, 0.8, 1.15]), sph(0.03, A, [0, 0.03, -0.02])); mergeStatic(glove, true); rider.add(glove)
     limbs.push({ kind: 'arm', s, a: 0.3, b: 0.29, s1: upper, s2: fore, end: glove })
   }
   for (const s of [-1, 1]) {
-    const thigh = seg([cyl(0.072, 0.082, 0.43, P, [0, 0.215, 0]), cyl(0.084, 0.085, 0.12, M, [0, 0.33, 0])])
+    const thigh = seg([mesh(loft([[0,.082,.077],[.12,.093,.099],[.25,.084,.089],[.38,.074,.071],[.43,.072,.064]],12),P,[0,0,0],null,'crate'), sph(.078,BLACK,[0,.42,.019],[1,1.1,1]), cyl(0.084, 0.085, 0.12, M, [0, 0.33, 0])])
     const shin = seg([cyl(0.058, 0.07, 0.16, P, [0, 0.08, 0]), box(0.1, 0.16, 0.06, A, [0, 0.08, 0.05], null, 'crate'), cyl(0.07, 0.062, 0.26, WHITE, [0, 0.29, 0]), box(0.13, 0.025, 0.13, BLACK, [0, 0.2, 0], null, 'wheel'), box(0.13, 0.025, 0.13, BLACK, [0, 0.32, 0], null, 'wheel')])
-    const foot = new THREE.Group(); foot.add(box(0.1, 0.09, 0.26, WHITE, [0, -0.02, 0.05], null, 'crate'), box(0.11, 0.03, 0.28, BLACK, [0, -0.07, 0.05], null, 'wheel')); mergeStatic(foot, true); rider.add(foot)
+    const foot = new THREE.Group(); foot.add(mesh(new RoundedBoxGeometry(.126,.112,.267,2,.044), WHITE, [0,-.015,.05],null,'crate'),box(.125,.03,.066,BLACK,[0,-.022,.161],null,'crate'), box(0.11, 0.03, 0.28, BLACK, [0, -0.07, 0.05], null, 'wheel')); mergeStatic(foot, true); rider.add(foot)
     limbs.push({ kind: 'leg', s, a: 0.44, b: 0.43, s1: thigh, s2: shin, end: foot })
   }
   const inv = new THREE.Matrix4(), tA = new THREE.Vector3(), tC = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3(), kB = new THREE.Vector3(), pole = new THREE.Vector3(), d = new THREE.Vector3(), tmp = new THREE.Vector3()
@@ -237,7 +251,9 @@ function buildRider(team, number) {
       rider.rotation.set(0, 0, p.lean || 0)
       torso.rotation.set(0.55 + st * 0.2 + (p.pitch || 0) + tr * 0.6 + (p.crouch || 0) * 0.3, 0, (p.side || 0) * tr * 0.25)
     } else torso.rotation.set(0.2 + Math.sin(p.t * 7) * 0.4, 0, Math.sin(p.t * 5) * 0.3)
-    head.rotation.x = -torso.rotation.x * 0.75
+    head.rotation.x = -torso.rotation.x * .78 + (p.lift || 0) * .59
+    head.rotation.y = (p.look || 0)*.39
+    head.rotation.z = -(p.lean || 0)*.64
     rider.updateMatrix(); torso.updateMatrix(); inv.copy(rider.matrix).invert()
     for (const L of limbs) {
       const s = L.s

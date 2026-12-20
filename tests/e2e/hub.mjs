@@ -363,7 +363,7 @@ await run('Handy Touch', { viewport: { width: 390, height: 780 }, hasTouch: true
 await run('Ohne WebGPU', { viewport: { width: 800, height: 450 } }, '', async page => {
   const b = await page.evaluate(() => window.__hub.backend); check(b === 'webgl2' || b === 'webgpu', `Rückfall klappt (${b})`)
 })
-await run('Dreckflug MX', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
+await run('MX & Trackbuilding', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
   check(await page.evaluate(() => document.getElementById('gameTitle').textContent) !== 'Schrott-Derby', 'Motocross-Spiel geladen')
   // Modelle: Ohne lokalen Dienst keine Suche; loadModel lädt GLB aus dem Spiel-Ordner und skaliert es
   await page.click('#tab-assets')

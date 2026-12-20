@@ -474,7 +474,7 @@ async function boot() {
       }
     } finally { api.setStyle(orig); api.g.paused = wasP; thumbs.busy = false; thumbs.since = performance.now(); tb.disabled = false; tb.textContent = 'Alle ansehen'; syncChips() }
   }
-  photo = createPhoto({ stage: $('stage'), canvas, camera, post, renderer, resize, draw: () => draw(), getApi: () => api, hud, onChange: on => { if (!on) input.read() } })
+  photo = createPhoto({ shortcut: RT === 'moto' ? 'F7' : 'KeyF', stage: $('stage'), canvas, camera, post, renderer, resize, draw: () => draw(), getApi: () => api, hud, onChange: on => { if (!on) input.read() } })
 
   let mxMenu
   let mxMode = 0, parkId = parks[0].id
@@ -604,8 +604,10 @@ async function boot() {
         mxMenu.read(i.ride)
         if(inMenu){i.pause=false;i.camNext=false;i.ride=undefined;i.fire=false}
         if(inMenu&&!window.__hub.manual&&!mxMode&&!api.moto.replay.on){
-          const b=api.g.bike, yaw=b.yaw+Math.sin(now*.00022)*.48+.85
-          api.moto.view({x:b.x+Math.sin(yaw)*5.5,y:b.y+1.25,z:b.z+Math.cos(yaw)*5.5,tx:b.x+2.2,ty:b.y+1,tz:b.z,fov:53})
+          const b = api.g.bike, yaw = b.yaw - 2.45 + Math.sin(now*.00022)*.25
+          const dx = Math.sin(yaw), dz = Math.cos(yaw)
+          api.moto.view({solo:true,x:b.x+dx*3.65,y:b.y+.89,z:b.z+dz*3.65,
+            tx:b.x-dz*1.15,ty:b.y+.99,tz:b.z+dx*1.15,fov:46})
         }else if(!window.__hub.manual)api.moto.view(null)
       }
       // Während einer Motocross-Wiederholung ist P „weiter“ (überspringen), nicht Pause

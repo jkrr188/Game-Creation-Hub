@@ -81,6 +81,13 @@ export function machine(root, type) {
   }
   function cab(x, y, z, w) {
     const g = group(deck, x, y, z)
+    for (const s of [-1, 1]) {
+      box(g, s * w * 0.42, 1.88, 0.18, 0.04, 0.055, 1.22, iron)
+      box(g, s * w * 0.34, 1.66, -0.76, 0.18, 0.073, 0.055, 0xe94821)
+      box(g, s * (w / 2 + 0.033), 0.34, 0, 0.03, 0.095, 1.25, frame)
+      for (let j = 0; j < 5; j++)
+        box(g, s * (w / 2 + 0.051), 0.34, -0.32 + j * 0.145, 0.01, 0.093, 0.063, edge, 0, -0.35)
+    }
     box(g, 0, 0.86, 0, w, 1.72, 1.48, frame, 0.09)
     box(g, 0, 1.78, 0, w + 0.18, 0.16, 1.72, edge, 0.06)
     box(g, 0, 1.02, 0, w + 0.035, 1.14, 1.5, glass, 0.04)
@@ -194,6 +201,29 @@ export function machine(root, type) {
     box(deck, 0, 2, -2.208, 2.36, 0.44, 0.12, frame, 0.06)
     cab(0.74, 1.49, 0.62, 1.08)
     box(deck, -0.85, 1.86, 0.19, 0.86, 0.75, 1.54, paint, 0.08)
+    cyl(deck, -0.72, 2.48, -1.16, 0.145, 0.09, frame, true)
+    for (let i = 0; i < 9; i++) box(deck, 0, 2.474, -1.84 + i * 0.12, 0.91, 0.023, 0.058, iron)
+    for (const s of [-1, 1]) {
+      box(deck, s * 0.97, 1.99, -2.277, 0.31, 0.14, 0.026, 0xb51914)
+      box(deck, s * 0.98, 2.014, -2.294, 0.245, 0.031, 0.012, 0xff7844)
+      box(deck, s * 0.94, 1.53, -2.206, 0.62, 0.084, 0.032, 0xf5dfbd)
+      box(tool, s * 0.213, 2.97, 2.19, 0.022, 0.205, 1.11, frame, 0, -0.315)
+      for (let j = 0; j < 3; j++)
+        box(tool, s * 0.23, 2.87 + j * 0.036, 1.88 + j * 0.113, 0.017, 0.19, 0.052, edge, 0, -0.62)
+      const curve = new T.CatmullRomCurve3([
+        V(s * 0.24, 0.25, 0.27),
+        V(s * 0.244, 1.65, 0.91),
+        V(s * 0.242, 2.65, 1.39),
+        V(s * 0.233, 3.08, 2.74),
+        V(s * 0.24, 3.54, 2.99),
+      ])
+      part(tool, new T.TubeGeometry(curve, 22, 0.031, 6, false), 0, 0, 0, rubber)
+      for (const [y, z] of [
+        [2.44, 1.28],
+        [3.06, 2.93],
+      ])
+        cyl(tool, s * 0.404, y, z, 0.077, 0.045, chrome, false, 6)
+    }
     tool.position.set(-0.19, 1.57, 0.56)
     plate(
       tool,

@@ -76,7 +76,7 @@ export function applyPose(model, st, dt, root, clock = 0) {
     model.pose({ crash: true, t: clock })
   } else {
     if (r.parent !== m) m.add(r)
-    model.pose({ weight:st.weight, stand: st.stand, pitch: st.tp, lean: st.lean, shift: st.shift, dab: st.dab, dabSide: st.dabSide, legsOut: st.legsOut, trick: st.trick, side: st.side, crouch: Math.max(0, st.sus) * 1.5 })
+    model.pose({ look:st.steer, lift, weight:st.weight, stand: st.stand, pitch: st.tp, lean: st.lean, shift: st.shift, dab: st.dab, dabSide: st.dabSide, legsOut: st.legsOut, trick: st.trick, side: st.side, crouch: Math.min(1, Math.max(0, st.sus) * 1.5 + Math.max(0, fork + shock) * 1.3 + (st.land || 0) * .52) })
   }
 }
 

@@ -17,12 +17,44 @@ export function rideMenu({ overlay, choices, picker, note, play, getApi }) {
  .mx-paddock .mx-options{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
  .mx-paddock .mx-options button{background:#182228;color:#f6fafc;border:1px solid #44535c;border-radius:7px;padding:8px;flex:auto;font-weight:650;cursor:pointer}
  `
+  css.textContent += `
+ #stage:has(.mx-paddock:not(.hidden)) :is(.hud,.mx-hud,#touchRoot){visibility:hidden}
+ .mx-paddock{background:linear-gradient(90deg,#0f151bea 0%,#10141899 32%,transparent 69%),linear-gradient(0deg,#10131855,transparent 23%);padding:clamp(12px,4cqw,65px)}
+ .mx-paddock .card{background:none;border:none;box-shadow:none;padding:0;width:min(385px,100%);overflow:visible}
+ .mx-paddock .card h1{font:italic 1000 clamp(28px,4.6cqw,48px)/.93 system-ui;letter-spacing:-.055em;margin:0;text-transform:uppercase;text-shadow:0 3px 14px #0005}
+ .mx-paddock h1 span{display:block;color:#ffbe28;font-size:2.08em;letter-spacing:-.09em;line-height:.98}
+ .mx-paddock h1 span:after{content:'';display:inline-block;width:.92em;height:.56em;margin-left:.23em;transform:skew(-22deg);background:repeating-linear-gradient(90deg,#ffbe28 0 17%,transparent 17% 26%)}
+ .mx-paddock .card p{color:#f4efe4;text-shadow:0 1px 5px #000;font-weight:550}
+ .mx-paddock #ovPitch{margin:14px 0;font-weight:700;min-height:2.6em}
+ .mx-paddock .play,.mx-paddock .mx-options button,.mx-paddock select{border-radius:4px!important;border:1px solid #ffffff44!important}
+ .mx-paddock .play{font-weight:780!important;letter-spacing:-.02em}
+ .mx-paddock .mx-options button:hover{border-color:#ffbe28!important}
+ .mx-paddock .mx-options{margin:6px 0 14px}
+ .mx-paddock details[open]{background:#14191efd;padding:12px}
+ @container (max-width:680px){.mx-paddock{background:#0d1419bb;justify-items:center}.mx-paddock .card h1 span{font-size:1.35em;display:inline;margin-right:.22em}.mx-paddock h1 span:after{display:none}}
+ `
+  const title = card.querySelector('h1')
+  title.innerHTML = '<span>MX</span>&amp; Trackbuilding'
+  const pitch = card.querySelector('#ovPitch')
+  const intros = [
+    'Vier Gegner, drei Runden. Hol dir den Holeshot und verteidige deine Linie.',
+    'Steig ab, beweg die Erde und teste deinen Sprung direkt auf dem Bike.',
+    'Sechs Lücken, festes Tempo. Bau Absprung und Landung für den perfekten Flug.',
+  ]
+  const describe = (i) => {
+    pitch.textContent = intros[i]
+  }
+  Array.from(choices.children).forEach((el, i) => {
+    el.onpointerenter = () => describe(i)
+    el.onfocus = () => describe(i)
+  })
+  choices.onpointerleave = () => describe(index)
   document.head.append(css)
   const opts = document.createElement('div')
   opts.className = 'mx-options'
   const help = document.createElement('details')
   help.innerHTML =
-    '<summary>Steuerung & Wheelie-Tipp</summary>Ab 25 km/h Gas geben und kurz nach hinten ziehen. Sobald das Rad steigt, den Stick zurück zur Mitte führen. Mit RB oder X auf der Tastatur abfangen.<br>Pad · Y Kamera · B zurücksetzen · A Trick · X Scrub · Start Pause · View Menü<br>Tastatur · W/S Gas/Bremse · Q/F Gewicht · Shift Trick · G Scrub · C Kamera · R Reset · H Schaltung · Bild ↑/↓ Gang'
+    '<summary>Steuerung & Wheelie-Tipp</summary>Ab 25 km/h Gas geben und kurz nach hinten ziehen. Sobald das Rad steigt, den Stick zurück zur Mitte führen. Mit RB oder X auf der Tastatur abfangen.<br>Pad · Y Kamera · B zurücksetzen · A Trick · X Scrub · Start Pause · View Menü<br>Tastatur · W/S Gas/Bremse · Q/F Gewicht · Shift Trick · G Scrub · C Kamera · R Reset · H Schaltung · Bild ↑/↓ Gang · F7 Foto · F9 Vergleich'
   choices.after(opts)
   note.after(help)
   const skies = ['Tag', 'Abend', 'Regen', 'Wechsel'],
@@ -37,6 +69,7 @@ export function rideMenu({ overlay, choices, picker, note, play, getApi }) {
     button.onclick = () => {
       settings[key] = (settings[key] + 1) % list.length
       sync()
+      getApi()?.moto?.configure(settings)
     }
     sync()
     opts.append(button)
@@ -45,6 +78,7 @@ export function rideMenu({ overlay, choices, picker, note, play, getApi }) {
     controller = false
   function select(i) {
     index = (i + 3) % 3
+    describe(index)
     Array.from(choices.children).forEach((el, j) => (el.dataset.choice = String(j === index)))
     note.textContent = controller
       ? '← → Modus · ↑ ↓ Strecke · A Start · X Wetter · Y Motor'

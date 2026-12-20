@@ -1,4 +1,6 @@
 import {atmosphere} from './moto/atmosphere.js'
+import {canopy,spruce} from './moto/gear.js'
+import {tyreLines} from './moto/lines.js'
 import {resetRide,wheelie,suspension,transmission} from './moto/ride.js'
 import {terrainRange} from './moto/distance.js'
 import { yard } from './moto/yard.js'
@@ -117,7 +119,7 @@ function buildTrack(def) {
   const nx = Math.ceil(Math.max(...pts.map(p => p.x)) + 60) - x0 + 1, nz = Math.ceil(Math.max(...pts.map(p => p.z)) + 60) - z0 + 1
   const ambient = (x, z) => {
     const e = Math.min(x - x0, z - z0, x0 + nx - 1 - x, z0 + nz - 1 - z)
-    return BASE + 1.8 * Math.sin(x * 0.021 + 0.7) * Math.cos(z * 0.016) + 1.1 * Math.sin((x + z) * 0.037) + 20 * (1 - smooth(0, def.id ? 14 : 34, e))
+    return BASE + 1.8 * Math.sin(x * 0.021 + 0.7) * Math.cos(z * 0.016) + 1.1 * Math.sin((x + z) * 0.037) + (13 + 4*Math.sin(x*.085 + z*.06) + 2.8*Math.sin(x*.16-z*.12)) * (1 - smooth(0, def.id ? 14 : 34, e))
   }
   const raw = pts.map(p => ambient(p.x, p.z))
   const avg = (get, r) => pts.map((_, i) => { let a = 0, c = 0; for (let j = -r; j <= r; j += 4) { a += get((i + j + N) % N); c++ } return a / c })
@@ -136,7 +138,7 @@ function buildTrack(def) {
   for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
     const c = iz * nx + ix, X = ix + x0, Z = iz + z0, amb = ambient(X, Z), i = near[c]
     // Weite Hügel nur abseits der Strecke (nah an der Strecke bleibt alles wie geplant)
-    const hill = (def.id ? .35 : 1) * (5.5 * Math.sin(X * 0.0105 + 1.3) * Math.cos(Z * 0.0125 - 0.4) + 2.4 * Math.sin(X * 0.026 + Z * 0.019) + 3)
+    const hill = (def.id ? .35 : .32) * (5.5 * Math.sin(X * 0.0105 + 1.3) * Math.cos(Z * 0.0125 - 0.4) + 2.4 * Math.sin(X * 0.026 + Z * 0.019) + 3)
     H[c] = amb + hill
     if (i < 0) continue
     const p = pts[i], dx = X - p.x, dz = Z - p.z
@@ -231,7 +233,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
         c.copy(a).lerp(b, T.dirt[k])
         const rut = T.lat[k] > 1 && T.lat[k] < 2.2 ? 0.8 : 1, X = k % T.nx, Z = Math.floor(k / T.nx)
         // große Flecken: feuchte und trockene Erde, sattes und helles Gras
-        const patch = 1 + 0.1 * Math.sin(X * 0.13 + Math.sin(Z * 0.09) * 2) * Math.sin(Z * 0.11 + 1) + 0.06 * Math.sin(X * 0.37 + Z * 0.29)
+        const patch = .92 + 0.19 * Math.sin(X * 0.13 + Math.sin(Z * 0.09) * 2) * Math.sin(Z * 0.11 + 1) + 0.06 * Math.sin(X * 0.37 + Z * 0.29)
         c.multiplyScalar(patch * rut * (0.92 + ((k * 7919) % 97) / 97 * 0.16)); at.setXYZ(i, c.r, c.g, c.b)
       })
       at.needsUpdate = true
@@ -350,7 +352,24 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if(Math.min(x-T.x0,z-T.z0,T.x0+T.nx-x,T.z0+T.nz-z)>18)continue
       forest.push({x,z,y:T.height(x,z)-1.4,s:.65+rnd()*1.25,c:.5+rnd()*.55})
     }
-    for(const [w,h,y] of [[2.55,7,3.8],[1.8,5.6,6.6]])instanced(new THREE.ConeGeometry(w,h,7).translate(0,y,0),spec.track.id==='ridge'?0x375142:0x405e39,'tree',forest)
+    instanced(spruce().scale(1.45,1.56,1.45),spec.track.id==='ridge'?0x375142:0x405e39,'tree',forest)
+  }
+  // Stagger the skyline along the perimeter, leaving the riding area clear.
+  if (!building) {
+    const random = seeded(310), belt = []
+    for (const axis of [0,1]) for (const sign of [-1,1]) {
+      const length = axis ? T.nx : T.nz
+      for (let d=2; d<length-2; d+=3.8) {
+        const inset = 4+random()*16
+        const x = T.x0+(axis ? d : sign>0 ? inset : T.nx-inset)
+        const z = T.z0+(axis ? sign>0 ? inset : T.nz-inset : d)
+        if(T.lat[T.cell(x,z)]<T.W+12)continue
+        belt.push({x,z,y:T.height(x,z)-1.4,s:1.04+random()*1.35,c:.53+random()*.48,r:random()*6.28})
+      }
+    }
+    const crown=instanced(spruce(),0x314d41,'tree',belt)
+    crown.userData.castShadow=false
+    instanced(new THREE.CylinderGeometry(.13,.25,2.4,5).translate(0,1.2,0),0x433125,'trunk',belt).userData.castShadow=false
   }
   const trees = []
   for (let k = 0; k < 6000 && trees.length < 480; k++) {
@@ -361,9 +380,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   const firs = trees.filter((_, i) => i % 3 && i % 7), leafy = trees.filter((_, i) => !(i % 3)), birch = trees.filter((_, i) => i % 3 && !(i % 7))
   instanced(new THREE.CylinderGeometry(0.14, 0.28, 2.6, 8).translate(0, 1.3, 0), null, 'trunk', [...firs, ...leafy])
   instanced(new THREE.CylinderGeometry(0.09, 0.15, 5.2, 7).translate(0, 2.6, 0), 0xe6e2d6, 'trunk', birch)
-  for (const [r, h, y] of [[1.7, 2, 2.2], [1.4, 1.9, 3.2], [1.05, 1.7, 4.2], [0.65, 1.5, 5.1]]) instanced(new THREE.ConeGeometry(r, h, 10).translate(0, y, 0), null, 'tree', firs)
-  for (const [r, x, y, z] of [[1.5, 0, 3.6, 0], [1.1, 0.9, 3.1, 0.4], [1.05, -0.8, 3.2, -0.5]]) instanced(new THREE.IcosahedronGeometry(r, 2).scale(1, 0.85, 1).translate(x, y, z), 0x587a34, 'tree', leafy)
-  for (const [r, x, y, z] of [[0.95, 0, 5.0, 0], [0.75, 0.5, 4.1, 0.3], [0.7, -0.45, 4.4, -0.3]]) instanced(new THREE.IcosahedronGeometry(r, 1).scale(0.9, 1.3, 0.9).translate(x, y, z), 0x8fae4a, 'tree', birch)
+  instanced(spruce(), 0x35513f, 'tree', firs)
+  for (const [r, x, y, z] of [[1.5, 0, 3.6, 0], [1.1, 0.9, 3.1, 0.4], [1.05, -0.8, 3.2, -0.5]]) instanced(canopy(r,x).scale(1, 0.85, 1).translate(x, y, z), 0x52683f, 'tree', leafy)
+  for (const [r, x, y, z] of [[0.95, 0, 5.0, 0], [0.75, 0.5, 4.1, 0.3], [0.7, -0.45, 4.4, -0.3]]) instanced(canopy(r,y).scale(0.9, 1.3, 0.9).translate(x, y, z), 0x82934f, 'tree', birch)
   { const bushes = []; for (let k = 0; k < 4000 && bushes.length < 360; k++) { const x = T.x0 + 6 + rnd() * (T.nx - 12), z = T.z0 + 6 + rnd() * (T.nz - 12), l = T.lat[T.cell(x, z)]; if (l > T.W + 12 && !blocked(x, z)) bushes.push({ x, z, y: T.height(x, z) - 0.15, s: 0.6 + rnd() * 0.9, r: rnd() * 6.3, c: 0.7 + rnd() * 0.5 }) }
     instanced(new THREE.IcosahedronGeometry(0.9, 1).scale(1.3, 0.75, 1.1).translate(0, 0.45, 0), 0x4f7a2e, 'tree', bushes) }
   // Grasbüschel, Steine, Erdklumpen, Strohballen: Kleinkram macht Tempo spürbar
@@ -833,6 +852,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       for (const r of rings) if (r.visible && Math.hypot(r.position.x - b.x, r.position.y - b.y - 1.2, r.position.z - b.z) < 3) { r.visible = false; g.score += 500 * g.combo; hud.pop('RING +' + 500 * g.combo); audio.play('ring'); fx.spawn(r.position, { n: 20, color: 0xffd60a }) }
       if (b.y <= H(b.x, b.z)) land(dt)
     }
+    if(spec.mxMode!==2)tracks.step(b,wet,workshop)
     const dx=Math.sin(b.hd)*.72,dz=Math.cos(b.hd)*.72
     suspension(b,dt,b.ground?clamp(H(b.x+dx,b.z+dz)-b.y-.72*Math.tan(b.gp),-.09,.12):0,b.ground?clamp(H(b.x-dx,b.z-dz)-b.y+.72*Math.tan(b.gp),-.09,.12):0)
     b.trick += ((!b.ground && trick ? 1 : 0) - b.trick) * Math.min(1, dt * 9)
@@ -870,7 +890,10 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     pst.stand += ((b.lift>.12?0:!b.ground ? 0.9 : Math.abs(b.speed) > 11 && Math.abs(b.steer) < 0.35 ? 1 : 0) - pst.stand) * f(5)
     pst.dab += ((corner ? 1 : 0) - pst.dab) * f(6); pst.dabSide = Math.sign(b.steer) || 1
     pst.legsOut = legsOut; pst.land = landK; pst.lean = b.lean * 0.35; pst.tp = !b.ground ? -0.12 : (b.gas > 0.9 ? 0.15 : 0.04)
-    pst.tp-=b.weight*.27; pst.weight=b.weight; pst.crash = b.crash ? 1 : 0
+    const load = Math.min(1, Math.max(0, b.fork + b.shock) * 2.2 + landK * .65)
+    pst.tp += load * .12 - b.weight * .27 - b.lift * .15
+    pst.shift = -b.lean * .085
+    pst.weight = b.weight + .36 * b.brk - .16 * b.gas; pst.crash = b.crash ? 1 : 0
     if (rider) { pst.rx = rider.x; pst.ry = rider.y - 0.5; pst.rz = rider.z; pst.rrx = rider.rot; pst.rry = b.yaw + rider.rot * 0.3 * rider.spin; pst.rrz = rider.rot * 0.15 * rider.spin }
     for (const r of rivals.riders) rivals.pose(r, dt, clock)
   }
@@ -879,6 +902,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   const E = new THREE.Euler(0, 0, 0, 'YXZ'), camQ = new THREE.Quaternion(), want = new THREE.Quaternion(), look = new THREE.Vector3(), cp3 = new THREE.Vector3()
   const FLIP = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.2, Math.PI, 0, 'YXZ'))
   const stage = renderer.domElement?.parentElement || (typeof document !== 'undefined' ? document.body : null)
+  const tracks=tyreLines(root,T,quality==='low'?520:1900)
   const weather=atmosphere(root,stage,ctx)
   const mx = createMotoHud(stage, { race: raceOn, onReplay: () => { if (!replay.on) startReplay() }, onSkip: stopReplay })
   let camY = 0
@@ -891,9 +915,10 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   function blobs(poses) {
     blob.visible = quality === 'low' || quality === 'medium'
     if (!blob.visible) return
+    blob.count = fixedCam?.solo ? 1 : poses.length
     poses.forEach((st, i) => {
       const gy = H(st.x, st.z), up = clamp((st.y - gy) / 7, 0, 0.7), k = 1 - up
-      blob.setMatrixAt(i, M.compose(V.set(st.x, gy + 0.06, st.z), Q.setFromAxisAngle(UP, st.yaw), S.set(0.95 * k, 1, 2.1 * k)))
+      blob.setMatrixAt(i, M.compose(V.set(st.x, gy + 0.082, st.z), Q.setFromAxisAngle(UP, st.yaw), S.set(0.95 * k, 1, 2.1 * k)))
     })
     blob.instanceMatrix.needsUpdate = true
   }
@@ -959,14 +984,15 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     const sh = fx.shakeOffset() * 0.3; camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh
     camera.fov += (Math.min(ego ? 84 : 68, (ego ? 76 : 60) + spd * 0.3) - camera.fov) * k(5); camera.updateProjectionMatrix()
     // Gegner direkt vor der Linse (oder zwischen Kamera und Spieler) ausblenden, sonst füllen sie das Bild
-    for (const rv of rivals.riders) rv.model.bike.visible = fixedCam || ego || !blocksView(rv.st)
+    for (const rv of rivals.riders) rv.model.bike.visible = !fixedCam?.solo && (!!fixedCam || ego || !blocksView(rv.st))
     if (fixedCam) { const c = fixedCam; camera.position.set(c.x, c.y, c.z); camera.lookAt(c.tx, c.ty, c.tz); camera.fov = c.fov || 50; camera.updateProjectionMatrix(); r.visible = !model.noRider; for (const e of model.ego) e.visible = false }
     if (ctx.sun) { ctx.sun.position.set(b.x + ctx.sunOff.x, b.y + ctx.sunOff.y, b.z + ctx.sunOff.z); ctx.sun.target.position.set(b.x, b.y, b.z) }
     deko.update(clock, cheer, b); blobs(livePoses); lods()
     // Motorklang mit Gängen (am Start: Gas = Drehzahl im Leerlauf)
     const thr=b.gas||0, revvingAtGate=race.phase==='start'
     const rpm=revvingAtGate?(inp.throttle>0||inp.brake?.86:.22):inp.ride?.clutch?.35+thr*.65:b.ground?b.rev||.22:.52+thr*.48
-    audio.motor((bigBore?39:48)+rpm*(bigBore?97:132),b.crash||g.paused?.01:(.034+Math.max(thr,revvingAtGate&&inp.throttle>0?.8:0)*.058)*(b.shiftTime>0?.46:1))
+    audio.motor((bigBore?39:48)+rpm*(bigBore?97:132),b.crash||g.paused?.01:(.034+Math.max(thr,revvingAtGate&&inp.throttle>0?.8:0)*.058)*(b.shiftTime>0?.46:1),
+      {bigBore,gas:thr,speed:Math.abs(b.speed),rolling:b.ground,wet:weather.wet,slip:Math.abs(b.steer),shift:b.shiftTime>0})
     const next = T.feats.find(f => f.v0 && f.s > lastS && f.s - lastS < 45), min = next ? next.min || next.v0 : 0
     const goal = next && b.ground && race.phase !== 'start' ? `<b>${b.speed < min ? '🟡' : '🟢'} Sprung ab ${Math.round(min * 3.6)} km/h</b>` : ''
     const info = b.lift>.12?'WHEELIE · '+b.balanceMetres.toFixed(1)+' m · '+(b.lift>1?'BREMSEN':b.lift>.55?'Balance':'Anheben'):raceOn ? (best ? `Beste Runde ${fmt(best)}` : 'Tricks') : `Runde ${lap} · ${fmt(lapT)}${best ? ' · Beste ' + fmt(best) : ''}`
@@ -1024,7 +1050,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if (W.scenery) await loadScenery(W.scenery)
       applyTerrain(); applyTrack()
       paint(); showDetail(); applyStyle(ctx, style, quality); poseAll(0);
-      if (building) workshop=yard({canvas:renderer.domElement,park:spec.track,teleport,T,root,b,model,stage,camera,place,chunks,ribbon,puff,paint,lab:spec.mxMode===2,audio,slug:spec.slug})
+      if (building) workshop=yard({tracks,canvas:renderer.domElement,park:spec.track,teleport,T,root,b,model,stage,camera,place,chunks,ribbon,puff,paint,lab:spec.mxMode===2,audio,slug:spec.slug})
        camera.position.set(b.x - Math.sin(b.yaw) * 6, b.y + 3, b.z - Math.cos(b.yaw) * 6); render(0, true); call('start')
     },
     setInput(i) {
@@ -1069,6 +1095,6 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     async setTrackSurface(v) { const ts = groundSpec(v); trackTex = ts ? { set: await loadTextureSet(ts.texture, { spec, gs: ts }), spec: ts } : null; applyTrack(); applyStyle(ctx, style, quality); return true },
     async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyStyle(ctx, style, quality); return true },
     world: () => ({ ground: groundTex?.set.dir || null, track: trackTex?.set.dir || null, sky: !!ctx.sky, scenery: scenery.map(o => o.userData.model?.url), ribbon: !!ribbon?.visible }),
-    dispose() { weather.dispose();window.removeEventListener('keydown',riderKeys);workshop?.dispose(); fx.clear(); mx.dispose(); scene.remove(root); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },
+    dispose() { tracks.dispose(); weather.dispose();window.removeEventListener('keydown',riderKeys);workshop?.dispose(); fx.clear(); mx.dispose(); scene.remove(root); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },
   }
 }
