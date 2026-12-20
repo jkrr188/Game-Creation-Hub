@@ -87,12 +87,20 @@ On wide windows (1241 px and above), switch between draft, editing, system and g
 
 Under **Projekt-DNA**, save the goal, visual direction and rules for this game. The notes stay in local storage and accompany messages to Claude for this project, alongside up to 20 local tuning overrides. Clear the fields and save to remove the notes. **Technik** shows current metrics and exports a JSON profile with the saved notes and game settings. It contains no scene geometry or game code.
 
+## Alpine graphics and performance
+
+Rally, Downhill and MX share instanced roadside vegetation and revised conifer silhouettes. Downhill has separate trail and forest floor textures. High and above add normal and roughness maps to Downhill and Rally surfaces. Ultra uses native output in driving games at automatic scale. Kino and explicit SSAA remain available.
+
+For a 100 FPS target select **Werkstatt → Ansicht → Ziel-FPS → 100** and leave resolution on Auto. During gameplay, sustained misses reduce pixel density in steps to 72% of the starting value. Sustained recovery increases it again. Explicit scales, SSAA and Kino bypass this adjustment. Display refresh and hardware still limit actual FPS. Compare the same course and camera at native resolution before enabling adaptation.
+
+New installations default to 15 GiB for automatic imports. Existing saved limits are preserved. When enabled in the library settings, Blender on PATH can produce a separate low-detail GLB for eligible self-contained static Sketchfab meshes. The original remains available. Use the optional game-relative `lod` path in `loadModel` for Low and Medium. CC BY imports include attribution in CREDITS.md. Keep the credits with distributed builds.
+
 ## Studio quality settings
 
 Use **Lokal starten** for a local template or **Mit Claude entwickeln** to submit your idea as a Meisterwerk task. The latter uses your Claude account. Under **Bibliothek → Einstellungen**, choose a style, project references and limits before starting a task. Selected project summaries and a saved reference excerpt (up to 1,200 characters) become prompt context. This selection controls the brief, not Claude Code's filesystem permissions.
 
-- The studio suggests existing mechanics, tuning presets and local materials. For recognized model and material requests, automatic search can import up to two matching CC0 assets from supported catalogs. Provider credentials may still be required. Disable automatic search to stay local for assets.
-- Browser packs and automatic project imports have separate default limits of 2,048 and 4,096 MiB. Zero disables new automatic storage in that category. Existing files remain in place. Manual project imports are separate.
+- The studio suggests existing mechanics, tuning presets and local materials. For recognized model and material requests, automatic search can import up to two matching CC0 or enabled CC BY 4.0 assets from supported catalogs. Provider credentials may still be required. Disable automatic search to stay local for assets.
+- Browser packs and automatic project imports have separate default limits of 2,048 and 15,360 MiB. Zero disables new automatic storage in that category. Existing files remain in place. Manual project imports are separate.
 - With review enabled, Meisterwerk rebuilds the preview and runs game-specific checks in an isolated preview frame. The next Claude round receives the report and a JPEG of the game. Keep the hub open. The default 95% target measures technical checks only. Mandatory checks and a visual review without further edits are required for acceptance.
 - The default 60,000-token budget is checked **between responses**. One response can exceed it. Cached reads are excluded. Missing usage, a preview timeout or eight rounds stop the loop. Use an actual play session to judge handling, difficulty and fun.
 

@@ -47,8 +47,9 @@ async function loadGltf(url) {
  * ground: true = Unterkante auf y = 0, sonst Mitte auf 0. rotateY: Drehung in Grad (z. B. 90, wenn es seitlich steht)
  * y: zusätzlicher Höhenversatz in Metern. shadows: Schatten werfen/empfangen. scale: feste Vergrößerung (statt size).
  */
-export async function loadModel(url, { spec, size = 1, scale, fit = 'max', ground = true, rotateY = 0, y = 0, shadows = true, hide, only } = {}) {
-  const full = assetUrl(url, spec)
+export async function loadModel(url, { spec, lod, size = 1, scale, fit = 'max', ground = true, rotateY = 0, y = 0, shadows = true, hide, only } = {}) {
+  const simplified=lod&&['low','medium'].includes(spec?.quality)&&!hide&&!only
+  const full = assetUrl(simplified?lod:url, spec)
   if (!cache.has(full)) cache.set(full, loadGltf(full).catch(e => { cache.delete(full); throw e }))
   const gltf = await cache.get(full)
   let inner
@@ -73,7 +74,7 @@ export async function loadModel(url, { spec, size = 1, scale, fit = 'max', groun
   turn.position.set(-c.x * s, (ground ? -box.min.y : -c.y) * s + (y || 0), -c.z * s); turn.scale.setScalar(s)
   out.add(turn)
   out.traverse(o => { if (o.isMesh) { o.castShadow = !!shadows; o.receiveShadow = !!shadows; o.frustumCulled = true } })
-  if(!skinned && !gltf.animations?.length && spec?.runtime==='moto' && ['low','medium'].includes(spec.quality)){
+  if(!simplified && !skinned && !gltf.animations?.length && spec?.runtime==='moto' && ['low','medium'].includes(spec.quality)){
     try {const {simplifyVisuals}=await import('./mesh-budget.js');await simplifyVisuals(out,spec.quality)}
     catch(e){console.warn('Originalmodell bleibt aktiv',e.message)}
   }

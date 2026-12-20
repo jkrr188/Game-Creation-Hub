@@ -1,4 +1,5 @@
 import {atmosphere} from './moto/atmosphere.js'
+import {tussock, detailRange} from './alpine.js'
 import {canopy,spruce} from './moto/gear.js'
 import {tyreLines} from './moto/lines.js'
 import {resetRide,wheelie,suspension,transmission,whipRoll,whipRate} from './moto/ride.js'
@@ -376,6 +377,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     if (key !== cutKey) for (const q of culls) q.near.reset()
     cutKey = key; cutAt.copy(c)
     const small = Math.min(end, 85 * (PREFS.lod ?? 1)), dense = (PREFS.grass ?? 1) * (quality === 'medium' ? 0.5 : 1)
+    if (alpineGrass) alpineGrass.visible = detailRange(quality)>0 && dense>0
     for (const q of culls) q.near.update(c.x, c.z, q.base ? small : end + 12, q.base ? Math.round(q.base * dense) : q.n)
   }
   function instanced(geo, color, role, list, base = 0) { // base = Anzahl bei 100 % „Gras & Steinchen“ (Rest der Liste ist Reserve)
@@ -447,6 +449,14 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   { const bushes = []; for (let k = 0; k < 4000 && bushes.length < 360; k++) { const x = T.x0 + 6 + rnd() * (T.nx - 12), z = T.z0 + 6 + rnd() * (T.nz - 12), l = T.lat[T.cell(x, z)]; if (l > T.W + 12 && !blocked(x, z)) bushes.push({ x, z, y: T.height(x, z) - 0.15, s: 0.6 + rnd() * 0.9, r: rnd() * 6.3, c: 0.7 + rnd() * 0.5 }) }
     instanced(new THREE.IcosahedronGeometry(0.9, 1).scale(1.3, 0.75, 1.1).translate(0, 0.45, 0), 0x4f7a2e, 'tree', bushes) }
   // Grasbüschel, Steine, Erdklumpen, Strohballen: Kleinkram macht Tempo spürbar
+  let alpineGrass=null
+  if(!building){
+    const grassRandom=seeded(839)
+    const tufts=scatter(3200,7,14,()=>({s:.55+grassRandom()*.92}),grassRandom)
+    alpineGrass=instanced(tussock(),0x9ca05b,'tree',tufts,2200)
+    alpineGrass.userData.matOpts.vertexColors=true
+    alpineGrass.userData.castShadow=false
+  }
   const detail = []
   {
     // Grasbüschel: sieben gebogene Halme aus zwei Stücken, unten dunkel, Spitzen hell

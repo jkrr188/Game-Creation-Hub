@@ -5,7 +5,9 @@ export const defaults = {
   review: true,
   auto: true,
   cacheMB: 2048,
-  assetsMB: 4096,
+  assetsMB: 15360,
+  attribution: true,
+  blender: true,
   budget: 60000,
   target: 95,
   profile:
@@ -19,7 +21,9 @@ export function qualityPanel(dialog, slug, games) {
   form.className = 'qualityPrefs'
   form.innerHTML = `<h3>Entwicklungsstandard</h3>
  <label><input name="auto" type="checkbox"> Passende freie Assets automatisch beziehen</label>
- <p>Der lokale Chat sucht bei konkreten Modell- oder Materialwünschen nach CC0-Inhalten in den angebundenen Katalogen. Kein automatischer Download von Programmcode.</p>
+ <label><input name="attribution" type="checkbox"> Auch CC BY 4.0 mit Namensnennung in CREDITS.md zulassen</label>
+ <label><input name="blender" type="checkbox"> Blender für vereinfachte statische Modelle nutzen, falls installiert</label>
+ <p>Der lokale Chat sucht bei konkreten Modell- oder Materialwünschen nach CC0-Inhalten und optional CC BY 4.0 in den angebundenen Katalogen. Kein automatischer Download von Programmcode.</p>
  <label><input name="review" type="checkbox"> Meisterwerk · Spieltests und Bildprüfung automatisch wiederholen</label>
  <p>Bis zu acht Durchläufe. Das gerenderte Spielbild und die Prüfergebnisse gehen an Claude. Stopp beendet die Reihe.</p>
  <div class="qNumbers">

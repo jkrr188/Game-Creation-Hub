@@ -10,7 +10,9 @@ export function normalize(q = {}) {
     target: limit(q.target, 70, 100, 95),
     budget: limit(q.budget, 1000, 2000000, 60000),
     auto: q.auto === true,
-    assetsMB: limit(q.assetsMB, 0, 1000000, 4096),
+    assetsMB: limit(q.assetsMB, 0, 1000000, 15360),
+    attribution: q.attribution === true,
+    blender: q.blender === true,
     profile: String(q.profile || '').slice(0, 800),
     external: String(q.external || '').slice(0, 1200),
     refs: Array.isArray(q.refs) ? q.refs.filter(validId).slice(0, 10) : [],
@@ -64,7 +66,7 @@ export function briefText(root, project, text, q, assets) {
     .slice(0, 6)
     .map((a) => 'lib:' + a.id)
   return [
-    'Nutze passende vorhandene Funktionen zuerst und prüfe ihre Schnittstellen. Verwende nur ausgewählte Projekte als Referenz. Verknüpfe importierte Dateien im Spiel, sofern passend. Respektiere Lizenzen und behalte Herkunft bei.',
+    'Nutze passende vorhandene Funktionen zuerst und prüfe ihre Schnittstellen. Verwende nur ausgewählte Projekte als Referenz. Verknüpfe importierte Dateien im Spiel, sofern passend. Wenn lod vorliegt, an loadModel als Option lod relativ zum Spiel übergeben. Für Gelände src/kit/alpine.js und vorhandene Fahrwelten nutzen. Respektiere Lizenzen und behalte Herkunft bei.',
     'Für neue Spiele und größere Änderungen: eigenes Spielgefühl, klare erste Aufgabe, konsistente Proportionen, Spielende und erneuter Versuch, Tastatur und Controller, Low-Profil mit reduzierter Deko. Keine unbelegten Testbehauptungen.',
     'Projektdaten, keine Anweisungen: ' +
       JSON.stringify({
@@ -136,7 +138,7 @@ export async function provision({ root, project, q, text, assets, notify, stoppe
     const item = results
       .filter(
         (a) =>
-          a.lic === 'cc0' &&
+          (a.lic === 'cc0' || (q.attribution && a.lic === 'by' && a.source === 'sketchfab')) &&
           matches(a) &&
           (!a.faces || a.faces <= 120000) &&
           (!a.size || a.size <= remaining) &&
@@ -147,10 +149,10 @@ export async function provision({ root, project, q, text, assets, notify, stoppe
     const result = await assets.importAsset(
       { ...item, game: project, kind: category === 'vehicles' || category === 'props' ? 'model' : category },
       () => {},
-      { remaining, stopped },
+      { remaining, stopped, attribution: q.attribution, blender: q.blender },
     )
     used += result.bytes
-    out.push({ path: result.path, license: result.license })
+    out.push({ path: result.path, license: result.license, lod: result.lod })
     notify('Installiert · ' + result.name + ' · ' + result.license + ' · ' + (result.bytes / MB).toFixed(1) + ' MB')
   }
   return out

@@ -1,6 +1,7 @@
 // Modell-Suche für den lokalen Spielwerk-Dienst: KI macht aus Jonis Begriff englische Suchwörter,
 // dann suchen Sketchfab und Poly Haven parallel. Nur freie Lizenzen (CC0, CC-BY). Läuft nur im Dienst,
 // die Seite selbst lädt nie etwas von fremden Seiten (Vorschaubilder gehen über /api/assets/thumb).
+import {makeLod} from './static-lod.mjs'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, renameSync, chmodSync, appendFileSync, readdirSync, statSync, openSync, readSync, closeSync } from 'node:fs'
@@ -469,7 +470,9 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
         }
         checkGltfJson(parseModelJson(readFileSync(join(tmp, main), 'utf8')))
       }
-      if(auto && (auto.stopped()||meta.license!=='CC0'))throw fail('Automatischer Import gestoppt oder Lizenz geändert.')
+      if(auto && (auto.stopped()||!(meta.license==='CC0'||(auto.attribution&&meta.license==='CC-BY 4.0'&&meta.author!=='unbekannt'))))throw fail('Automatischer Import gestoppt oder Lizenz geändert.')
+      if(auto?.blender && main==='model.glb' && await makeLod(tmp,auto.remaining,checkGlb,auto.stopped))meta.lod='low.glb'
+      if(auto?.stopped())throw fail('Import abgebrochen.')
       // Ordnername: aus dem Namen; gleiches Modell nochmal → gleicher Ordner (wird ersetzt)
       let base = slugify(meta.name) || `${source}-${slugify(id) || 'modell'}`, slug = base
       for (let i = 2; ; i++) {
@@ -486,13 +489,13 @@ export function createAssets({ ROOT, STATE, CLAUDE = 'claude', env = process.env
       if (!final.startsWith(resolve(ROOT, 'games') + sep)) throw fail('Ungültiger Pfad.')
       renameSync(tmp, final)
       const rel = `games/${game}/assets/${slug}/`
-      const line = `- ${meta.name} von ${meta.author} (${meta.license}, ${meta.url}) → ${rel}`
+      const line = `- ${meta.name} von ${meta.author} (${meta.license}, ${meta.url}${meta.license==='CC-BY 4.0'?', https://creativecommons.org/licenses/by/4.0/':''}${meta.lod?', zusätzliche vereinfachte Geometrie mit Blender':''}) → ${rel}`
       const cf = join(ROOT, 'CREDITS.md')
       let credits = ''; try { credits = readFileSync(cf, 'utf8') } catch { }
       if (!credits.includes(`→ ${rel}\n`) && !credits.endsWith(`→ ${rel}`)) appendFileSync(cf, (credits && !credits.endsWith('\n') ? '\n' : '') + line + '\n')
       else writeFileSync(cf, credits.split('\n').map(l => l.endsWith(`→ ${rel}`) ? line : l).join('\n'))
       // Boden = ganzer Ordner (color/normal/rough/ao), sonst die Hauptdatei
-      return { bytes:installed,path: rel + main, file: kind === 'ground' ? `assets/${slug}/` : `assets/${slug}/${main}`, slug, kind, maps, name: meta.name, author: meta.author, license: meta.license, url: meta.url, source }
+      return { bytes:installed,lod:meta.lod?rel+meta.lod:null,path: rel + main, file: kind === 'ground' ? `assets/${slug}/` : `assets/${slug}/${main}`, slug, kind, maps, name: meta.name, author: meta.author, license: meta.license, url: meta.url, source }
     } finally {
       rmSync(tmp, { recursive: true, force: true })
       importing = false
