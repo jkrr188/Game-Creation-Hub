@@ -69,6 +69,8 @@ export function resetRide(b) {
     liftRate: 0,
     balanceMetres: 0,
     weight: 0,
+    back: 0,
+    slide: 0.6,
     fork: 0,
     shock: 0,
     forkV: 0,
@@ -82,10 +84,19 @@ export function resetRide(b) {
 // Damped pitch under engine torque. More rearward weight initiates the lift.
 // At the balance point a smaller input sustains it. Holding full pull loops out.
 export function wheelie(b, input, dt, grade = 0) {
-  b.weight += ((input.weight || 0) - b.weight) * (1 - Math.exp(-11 * dt))
   const drive = clamp((b.gas - 0.19) / 0.61, 0, 1)
-  const speed = clamp((b.speed - 3) / 4, 0, 1) * clamp((34 - b.speed) / 10, 0, 1)
+  const speed = input.hold
+    ? clamp((b.speed - 1.5) / 2.5, 0, 1) * clamp((52 - b.speed) / 16, 0.6, 1)
+    : clamp((b.speed - 3) / 4, 0, 1) * clamp((34 - b.speed) / 10, 0, 1)
   const torque = drive * speed * clamp(1.05 - grade * 0.6, 0.25, 1.15)
+  let weight = input.weight || 0
+  // hold (Shift): der Fahrer balanciert selbst auf rund 35 Grad, an Rampen kommt das Vorderrad herunter
+  if (input.hold) {
+    const aim = 0.62 * clamp(1 - grade * 4, 0.1, 1),
+      level = 4.1 + 3.8 * b.lift + 2.7 * Math.abs(b.steer) - clamp(b.lift / 0.42, 0, 1) * torque * 2.7
+    weight = torque > 0.05 ? clamp((level + 12 * (aim - b.lift) - 2 * b.liftRate) / (11 * torque), -0.4, 1) : 1
+  }
+  b.weight += (weight - b.weight) * (1 - Math.exp(-11 * dt))
   const pulling = b.weight > 0 ? b.weight * torque : b.weight
   const brake = input.rear ? 1 : input.lt || 0
   const assist = clamp(b.lift / 0.42, 0, 1)

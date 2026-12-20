@@ -1,3 +1,47 @@
+// Nur Instanzen nahe der Kamera zeichnen: jede sichtbare bekommt einen festen Platz, solange sie sichtbar bleibt
+// (sonst vertauschen sich die Plätze und die Bewegungsunschärfe verwischt). Frei gewordene Plätze füllen die nächsten.
+// at(i) → { x, z } · put(i, platz) schreibt die Instanz · clear(platz) leert ihn · top = so viele Plätze zeichnen
+export function slots(n, { at, put, clear }) {
+  const of = new Int32Array(n).fill(-1)
+  let free = [], top = 0
+  return {
+    of,
+    get top() { return top },
+    reset() { of.fill(-1); free = []; top = 0 },
+    update(x, z, radius, limit = n) {
+      let changed = false
+      for (let i = 0; i < n; i++) {
+        const p = at(i), on = of[i] >= 0, r = on ? radius + 8 : radius
+        const want = i < limit && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r
+        if (want === on) continue
+        changed = true
+        if (want) put(i, of[i] = free.length ? free.pop() : top++)
+        else { clear(of[i]); free.push(of[i]); of[i] = -1 }
+      }
+      return changed
+    },
+  }
+}
+// Dasselbe für ein fertig gefülltes InstancedMesh (list = Orte in derselben Reihenfolge)
+export function nearInstances(m, list) {
+  const mat = m.instanceMatrix.array.slice(), col = m.instanceColor?.array.slice()
+  const S = slots(list.length, {
+    at: i => list[i],
+    put(i, s) {
+      m.instanceMatrix.array.set(mat.subarray(i * 16, i * 16 + 16), s * 16)
+      if (col) m.instanceColor.array.set(col.subarray(i * 3, i * 3 + 3), s * 3)
+    },
+    clear(s) { m.instanceMatrix.array.fill(0, s * 16, s * 16 + 16) },
+  })
+  return {
+    reset: S.reset,
+    update(x, z, radius, limit) {
+      if (!S.update(x, z, radius, limit)) { m.count = S.top; return }
+      m.count = S.top; m.instanceMatrix.needsUpdate = true; if (col) m.instanceColor.needsUpdate = true
+    },
+  }
+}
+
 // Alternate index ranges share positions, normals and material. Keep the outside
 // edge at 1 m so adjacent tiles can change detail independently without holes.
 export function terrainRange(geo, w, h) {

@@ -5,11 +5,11 @@ Laufzeit `runtime: 'moto'` (`runMoto`). Vollständiges Beispiel: `games/dreckflu
 ```js
 export default defineGame({
   title: 'Schlamm-Cup', pitch: 'Matschige Motocross-Runde mit großen Sprüngen.', runtime: 'moto',
-  style: 'realistic', quality: 'high', camera: ['ego', 'chase'], touchLabels: ['🦸', 'VOLL', '↺'],
+  style: 'realistic', quality: 'high', camera: ['ego', 'chase'], touchLabels: ['🦸', 'HOCH', '↺'],
   world: { ground: { texture: 'lib:gras_wild', tile: 3, styles: ['realistic'] },
            sky: { hdri: 'lib:mittag_wolken', styles: ['realistic'] },
            light: { elevation: 34, azimuth: 150, color: 0xfff0dc, intensity: 3.4 } },
-  bike: { topSpeed: 40, accel: 24, cruise: 0.8, brake: 22, turn: 1.6, grip: 16, gravity: 9.81, airPitch: 11, airSpin: 5, assist: 2.2, weight: 175 },
+  bike: { topSpeed: 40, accel: 24, cruise: 0.9, brake: 22, turn: 1.6, grip: 16, gravity: 9.81, airPitch: 11, airSpin: 5, assist: 2.2, weight: 175 },
   track: { width: 6, cornerSpeed: 22, runout: 30,
     surface: { texture: 'lib:schlamm_reifenspuren', tile: 4, styles: ['realistic'] },
     segments: [
@@ -27,6 +27,8 @@ export default defineGame({
 ```
 
 Kurven netto 360° (R − L), auch schräge Kurven (z. B. `['L', 35, 40]` + `['R', 125, 42]`) für eine Schikane nach dem Start. Nicht mehr als 2–3 `fill`-Tables hintereinander; ein offener Double früh in der Runde liest sich am besten als Sprung. Sprünge: `double` (+ `fill` Table, `landH` Step-up/-down, `gas: 1` Vollgas-Sprung), `whoops`, `rollers`, `table`, `turbo`.
+
+Taktische Strecke: `track.skill: true`, Kurvenradien 18–30 mischen, Sprünge mit `slow: 0.6–0.75` (vorher bremsen) und 1–2 ohne `slow` direkt nach einer Kurve (sauberer Ausgang nötig). Parallele Geraden mindestens 34 m auseinander (Haarnadel-Radius ≥ 17).
 
 Gute Regler (live, alle `bike.*`): Leistung `accel` (show 4.5, PS) · Spitze `topSpeed` (show 3.6, km/h) · Gewicht `weight` (kg) · Bremse `brake` · Grip `grip` · Lenkung `turn` · Schwerkraft `gravity` (m/s²) · Rotation `airPitch` · Whip `airSpin` · Landehilfe `assist`. Strecken-Werte (`track.width`, `track.cornerSpeed`) nur mit `restart: true`.
 

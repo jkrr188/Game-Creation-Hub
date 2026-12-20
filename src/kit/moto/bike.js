@@ -29,7 +29,7 @@ export function mergeStatic(group, one = false) {
   const by = new Map(), keep = [], col = new THREE.Color()
   for (const c of [...group.children]) {
     if (!c.isMesh || c.isInstancedMesh || !c.userData.role || c.userData.noMerge || c.children.length) continue
-    const o = c.userData.matOpts || {}, solo = !one || o.map || c.userData.role === 'glass', k = [solo ? c.userData.role : '*', o.map?.uuid, solo ? o.metalness : '', c.userData.ego ? 'e' : ''].join('|')
+    const o = c.userData.matOpts || {}, solo = !one || o.map || c.userData.role === 'glass', k = [solo ? c.userData.role : '*', o.map?.uuid, solo ? o.metalness : ''].join('|')
     if (!by.has(k)) by.set(k, []); by.get(k).push(c)
   }
   for (const list of by.values()) {
@@ -68,7 +68,6 @@ export function buildBike({ team = TEAMS[0], number = 7, dash: withDash = true }
     const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), m = mesh(new THREE.CylinderGeometry(r2, r, d.length(), 10), color, null, null, role)
     m.position.copy(A).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(Y, d.normalize()); return m
   }
-  const ball = (p, r, color, role = 'crate', scale = [1, 1, 1]) => { const m = mesh(new THREE.SphereGeometry(r, 16, 12), color, p, null, role); m.scale.set(...scale); return m }
   // Verkleidungsteil: Seitenansicht als [z, y]-Punkte, Breite w, um x versetzt
   const panel = (pts, w, color, x = 0, role = 'player') => {
     const s = new THREE.Shape(pts.map(p => new THREE.Vector2(...p)))
@@ -115,16 +114,9 @@ export function buildBike({ team = TEAMS[0], number = 7, dash: withDash = true }
     panel([[0.13, 1.16], [0.19, 0.9], [0.17, 0.89], [0.1, 1.15]], 0.2, WHITE),
     // Lenker mit Strebe und Polster
     rod([-0.13, 1.1, 0.02], [0.13, 1.1, 0.02], 0.014, NEON, 'player'), rod([-0.2, 1.19, 0], [0.2, 1.19, 0], 0.011, STEEL), rod([-0.12, 1.195, 0], [0.12, 1.195, 0], 0.032, BLUE, 'crate'))
-  const ego = [] // Handschuhe + Unterarme am Lenker: nur in der Helmsicht (sonst greift der echte Fahrer zu)
   for (const q of [-1, 1]) {
     bars.add(rod([q * 0.13, 1.1, 0.02], [q * 0.24, 1.2, 0], 0.014, NEON, 'player'), rod([q * 0.24, 1.2, 0], [q * 0.42, 1.21, -0.05], 0.013, NEON, 'player'), rod([q * 0.3, 1.205, -0.02], [q * 0.43, 1.212, -0.052], 0.02, BLACK, 'wheel'),
       rod([q * 0.27, 1.2, 0.03], [q * 0.41, 1.19, 0.05], 0.007, STEEL), rod([q * 0.25, 1.2, 0.02], [q * 0.08, 1.0, 0.1], 0.006, BLACK, 'wheel'))
-    if (withDash) {
-      const parts = [ball([q * 0.36, 1.23, -0.055], 0.052, BLACK, 'crate', [1.1, 0.75, 1]), ...[0, 1, 2, 3].map(i => rod([q * (0.32 + i * 0.027), 1.245, -0.03], [q * (0.32 + i * 0.027), 1.215, 0.015], 0.013, i % 2 ? BLUE : BLACK, 'crate')),
-        rod([q * 0.37, 1.225, -0.09], [q * 0.4, 1.23, -0.15], 0.037, NEON, 'crate'), rod([q * 0.4, 1.23, -0.14], [q * 0.48, 1.27, -0.4], 0.04, BLUE, 'crate', 0.055)]
-      for (const p of parts) p.userData.ego = true
-      bars.add(...parts); ego.push(...parts)
-    }
   }
   // Handschützer, Startnummern, Bremsen, Kühler, Motorschutz
   const tube = (pts, r, color, role = 'player') => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 20, r, 8), color, null, null, role)
@@ -159,14 +151,16 @@ export function buildBike({ team = TEAMS[0], number = 7, dash: withDash = true }
   let far = false
   // lod(true) = weit weg: Speichen, Stollen, Handschuhe, Stiefel aus (spart Draw-Calls bei vielen Fahrern)
   const lod = f => { if (f === far) return; far = f; for (const m of detail) m.visible = !f }
-  return { bike, bars, rider: R.rider, wf, wr, dash, ego, lod, pose: p => R.pose(p, bars) }
+  return { bike, bars, rider: R.rider, wf, wr, dash, armsOnly: R.armsOnly, lod, pose: p => R.pose(p, bars) }
 }
 
 // ---------- Fahrer ----------
 // Bike-Raum: +z vorne, +y oben. Rider-Gruppe = Becken (Drehpunkt Hüfte). Torso dreht um x (vorbeugen).
 const SEAT = new THREE.Vector3(0, 1.0, -0.36), STAND = new THREE.Vector3(0, 1.17, -0.2)
 const PEG = [new THREE.Vector3(-0.2, 0.43, -0.07), new THREE.Vector3(0.2, 0.43, -0.07)]
-const GRIP = [new THREE.Vector3(-0.35, 1.23, -0.06), new THREE.Vector3(0.35, 1.23, -0.06)] // im Lenker-Raum
+// Griffe des eingebauten Lenkers: Mitte + Stangenrichtung (nach +x). Eigene Modelle werden ausgemessen (race.js findGrips)
+const GRIPS = Object.fromEntries([-1, 1].map(s => [s, { at: new THREE.Vector3(s * 0.355, 1.207, 0.386), axis: new THREE.Vector3(0.18, s * 0.01, s * -0.05).normalize() }]))
+const WRIST = 0.085 // Abstand Handgelenk – Griffmitte
 function helmetTex(team, number) {
   return textTex(256, 128, (c, w, h) => {
     c.fillStyle = hex(team.helmet); c.fillRect(0, 0, w, h)
@@ -223,7 +217,20 @@ function buildRider(team, number) {
   for (const s of [-1, 1]) {
     const upper = seg([mesh(loft([[0,.059,.059],[.062,.076,.073],[.147,.071,.067],[.22,.056,.055],[.28,.062,.059],[.3,.048,.05]],12),M,[0,0,0],null,'crate'),cyl(.068,.073,.035,BLACK,[0,.17,0]), sph(0.058, A, [0, 0.3, 0])])
     const fore = seg([mesh(loft([[0,.047,.05],[.075,.061,.057],[.16,.054,.047],[.27,.039,.037]],12),M,[0,0,0],null,'crate'),cyl(.055,.058,.032,WHITE,[0,.14,0]), cyl(0.05, 0.046, 0.06, A, [0, 0.25, 0])])
-    const glove = new THREE.Group(); glove.add(sph(0.052, BLACK, [0, 0, 0], [1, 0.8, 1.15]), sph(0.03, A, [0, 0.03, -0.02])); mergeStatic(glove, true); rider.add(glove)
+    // Handschuh als Faust um die Stange: Ursprung = Griffmitte, x = Stange, y = Handrücken, +z = Fingerseite, Handgelenk hinten
+    const glove = new THREE.Group()
+    const finger = (pts, r, c) => [mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 12, r, 7), c, null, null, 'crate'), sph(r, c, pts[0], [1, 1, 1], 'crate', 8), sph(r, c, pts.at(-1), [1, 1, 1], 'crate', 8)]
+    glove.add(mesh(new RoundedBoxGeometry(0.096, 0.034, 0.082, 3, 0.015), BLACK, [0, 0.037, -0.034], [0.06, 0, 0], 'crate'),
+      mesh(new RoundedBoxGeometry(0.07, 0.012, 0.05, 2, 0.005), M, [0, 0.055, -0.038], [0.06, 0, 0], 'crate'),
+      sph(0.038, BLACK, [0, 0.03, -0.078], [1, 0.9, 1]))
+    for (let i = 0; i < 4; i++) {
+      const x = (i - 1.5) * 0.023
+      glove.add(...finger([[x, 0.041, 0.002], [x, 0.036, 0.028], [x, 0.011, 0.042], [x, -0.018, 0.036], [x, -0.034, 0.012], [x, -0.03, -0.012]], 0.0115, BLACK),
+        mesh(new RoundedBoxGeometry(0.018, 0.01, 0.022, 2, 0.004), A, [x, 0.051, 0.012], [0.5, 0, 0], 'crate')) // Knöchelschutz
+    }
+    // Daumen innen: greift von hinten unter der Stange durch den Fingern entgegen
+    glove.add(...finger([[-s * 0.036, 0.024, -0.05], [-s * 0.052, 0, -0.04], [-s * 0.057, -0.025, -0.022], [-s * 0.057, -0.035, 0.004], [-s * 0.053, -0.026, 0.026]], 0.0125, BLACK))
+    mergeStatic(glove, true); rider.add(glove)
     limbs.push({ kind: 'arm', s, a: 0.3, b: 0.29, s1: upper, s2: fore, end: glove })
   }
   for (const s of [-1, 1]) {
@@ -234,37 +241,77 @@ function buildRider(team, number) {
   }
   const inv = new THREE.Matrix4(), tA = new THREE.Vector3(), tC = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3(), kB = new THREE.Vector3(), pole = new THREE.Vector3(), d = new THREE.Vector3(), tmp = new THREE.Vector3()
   const place = (g, from, to) => { g.position.copy(from); d.subVectors(to, from); g.quaternion.setFromUnitVectors(Y, d.normalize()) }
-  function solve(L, A0, C0, P0) {
-    const dist = tC.subVectors(C0, A0).length(), dd = Math.min(Math.max(dist, Math.abs(L.a - L.b) + 0.01), L.a + L.b - 0.002)
-    u.copy(tC).divideScalar(dist || 1); const cosA = (L.a * L.a + dd * dd - L.b * L.b) / (2 * L.a * dd), sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA))
+  function solve(L, A0, C0, P0, stretch = 1) {
+    const la = L.a * stretch, lb = L.b * stretch; L.s1.scale.y = L.s2.scale.y = stretch
+    const dist = tC.subVectors(C0, A0).length(), dd = Math.min(Math.max(dist, Math.abs(la - lb) + 0.01), la + lb - 0.002)
+    u.copy(tC).divideScalar(dist || 1); const cosA = (la * la + dd * dd - lb * lb) / (2 * la * dd), sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA))
     v.copy(P0).addScaledVector(u, -P0.dot(u)).normalize()
-    kB.copy(A0).addScaledVector(u, L.a * cosA).addScaledVector(v, L.a * sinA)
+    kB.copy(A0).addScaledVector(u, la * cosA).addScaledVector(v, la * sinA)
     tmp.copy(A0).addScaledVector(u, dd)
     place(L.s1, A0, kB); place(L.s2, kB, tmp); L.end.position.copy(tmp)
   }
   // p: { stand, pitch, lean, shift, dab, dabSide, legsOut, trick, side, crash, flail, t, steer }
-  const gripB = new THREE.Vector3(), feetB = new THREE.Vector3(), hip = new THREE.Vector3(), sh = new THREE.Vector3()
+  const gripB = new THREE.Vector3(), feetB = new THREE.Vector3(), hip = new THREE.Vector3(), sh = new THREE.Vector3(), shB = new THREE.Vector3()
+  // Griff-Punkt im Motorrad-Raum (dreht mit dem Lenker)
+  const gripAt = (s, bars, out, axis) => {
+    const G = (bars?.userData.grips || GRIPS)[s], sa = bars?.userData.steer
+    out.copy(G.at); axis?.copy(G.axis)
+    if (bars) {
+      const at = sa ? sa.at : bars.position, ax = sa ? sa.axis : Y
+      out.sub(at).applyAxisAngle(ax, bars.rotation.y).add(at); axis?.applyAxisAngle(ax, bars.rotation.y)
+    }
+    return out
+  }
+  // Hand um die Stange legen: x folgt der Stange, das Handgelenk zeigt zum Ellbogen (begrenzt, damit es nicht abknickt).
+  // Alles im Motorrad-Raum; schreibt handQ und gibt das Handgelenk in out zurück
+  const hx = new THREE.Vector3(), hy = new THREE.Vector3(), hz = new THREE.Vector3(), up = new THREE.Vector3(), to = new THREE.Vector3(), basis = new THREE.Matrix4(), handQ = new THREE.Quaternion(), riderQ = new THREE.Quaternion(), FOLD = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)
+  const holdBar = (grip, shoulder, out) => {
+    hz.set(0, 0, -1).addScaledVector(hx, hx.z).normalize(); up.crossVectors(hx, hz) // nach hinten und nach oben, quer zur Stange
+    to.subVectors(shoulder, grip)
+    const a = Math.min(0.7, Math.max(-0.3, Math.atan2(to.dot(up), to.dot(hz)) - 0.3))
+    hz.multiplyScalar(-Math.cos(a)).addScaledVector(up, -Math.sin(a)); hy.crossVectors(hz, hx)
+    handQ.setFromRotationMatrix(basis.makeBasis(hx, hy, hz))
+    return out.copy(grip).addScaledVector(hz, -WRIST).addScaledVector(hy, 0.03)
+  }
+  // Helmsicht: nur Arme und Handschuhe zeigen; die Schultern sitzen dann neben der Kamera statt vor ihr
+  let arms = false
+  const armsOnly = on => { if (on === arms) return; arms = on; torso.visible = !on; for (const L of limbs) if (L.kind === 'leg') L.s1.visible = L.s2.visible = L.end.visible = !on }
   function pose(p, bars) {
-    const st = p.stand || 0, tr = p.trick || 0
+    const st = p.stand || 0, tr = p.trick || 0, wh = p.crash ? 0 : p.whip || 0 // whip: −1…1, + = Nase links
     if (!p.crash) {
       rider.position.lerpVectors(SEAT, STAND, st); rider.position.y += tr * 0.32 - (p.crouch || 0) * 0.12; rider.position.z -= tr * 0.25 + (p.weight || 0) * .16; rider.position.x = (p.shift || 0) + (p.side || 0) * tr * 0.3
-      rider.rotation.set(0, 0, p.lean || 0)
-      torso.rotation.set(0.55 + st * 0.2 + (p.pitch || 0) + tr * 0.6 + (p.crouch || 0) * 0.3, 0, (p.side || 0) * tr * 0.25)
+      // Whip: das Motorrad liegt flach, der Körper richtet sich dagegen auf und dreht sich zur Landung
+      rider.position.x -= wh * 0.05; rider.position.y -= Math.abs(wh) * 0.05
+      rider.rotation.set(0, 0, (p.lean || 0) + wh * 0.36)
+      torso.rotation.set(0.55 + st * 0.2 + (p.pitch || 0) + tr * 0.6 + (p.crouch || 0) * 0.3 + Math.abs(wh) * 0.1, -wh * 0.2, (p.side || 0) * tr * 0.25)
     } else torso.rotation.set(0.2 + Math.sin(p.t * 7) * 0.4, 0, Math.sin(p.t * 5) * 0.3)
     head.rotation.x = -torso.rotation.x * .78 + (p.lift || 0) * .59
-    head.rotation.y = (p.look || 0)*.39
-    head.rotation.z = -(p.lean || 0)*.64
-    rider.updateMatrix(); torso.updateMatrix(); inv.copy(rider.matrix).invert()
+    head.rotation.y = (p.look || 0)*.39 - wh * .5
+    head.rotation.z = -(p.lean || 0)*.64 + wh * .45
+    rider.updateMatrix(); torso.updateMatrix()
+    // Hände bleiben am Lenker: sind die Arme zu kurz, rutscht der Körper so weit nach vorn, bis sie lang gestreckt reichen
+    if (!p.crash && bars) for (let i = 0; i < 3; i++) {
+      for (const s of [-1, 1]) {
+        sh.set(s * 0.19, 0.45, 0).applyMatrix4(torso.matrix).applyMatrix4(rider.matrix)
+        const len = gripAt(s, bars, gripB).sub(sh).length()
+        if (len > 0.65) { gripB.multiplyScalar(0.7 * (1 - 0.65 / len)); rider.position.x += gripB.x; rider.position.y += gripB.y * 0.3; rider.position.z += gripB.z; rider.updateMatrix() }
+      }
+    }
+    inv.copy(rider.matrix).invert()
     for (const L of limbs) {
       const s = L.s
       if (L.kind === 'arm') {
-        sh.set(s * 0.19, 0.45, 0).applyMatrix4(torso.matrix)
+        const own = arms && !p.crash
+        if (own) sh.set(s * 0.2 - wh * 0.1, 1.34, -0.34).applyMatrix4(inv); else sh.set(s * 0.19, 0.45, 0).applyMatrix4(torso.matrix)
         if (p.crash) { tC.set(s * (0.5 + Math.sin(p.t * 9 + s) * 0.15), 0.6 + Math.cos(p.t * 8 + s) * 0.35, 0.15); pole.set(s, -0.4, -0.4) }
         else {
-          gripB.copy(GRIP[s < 0 ? 0 : 1]); if (bars) gripB.applyAxisAngle(Y, bars.rotation.y).add(bars.position)
-          tC.copy(gripB).applyMatrix4(inv); pole.set(s * 1, -0.35, -0.5)
+          gripAt(s, bars, gripB, hx); holdBar(gripB, shB.copy(sh).applyMatrix4(rider.matrix), tC).applyMatrix4(inv); pole.set(s * 1, -0.35, -0.5)
         }
-        solve(L, sh, tC, pole); L.end.quaternion.copy(L.s2.quaternion)
+        // Fehlen ein paar Zentimeter, streckt sich der Arm minimal, damit zwischen Ärmel und Handschuh nie eine Lücke klafft
+        solve(L, sh, tC, pole, p.crash ? 1 : Math.min(1.35, Math.max(own ? 1.2 : 1, sh.distanceTo(tC) / 0.58)))
+        // Die Faust sitzt immer genau am Griff; beim Sturz hängt sie lose am Unterarm
+        if (p.crash) { L.end.quaternion.copy(L.s2.quaternion).multiply(FOLD); L.end.position.add(to.set(0, WRIST, 0).applyQuaternion(L.s2.quaternion)) }
+        else { L.end.position.copy(gripB).applyMatrix4(inv); L.end.quaternion.copy(riderQ.copy(rider.quaternion).invert()).multiply(handQ) }
       } else {
         hip.set(s * 0.1, -0.02, 0.02)
         if (p.crash) { tC.set(s * (0.35 + Math.sin(p.t * 6 + s) * 0.2), -0.75, 0.2 + Math.cos(p.t * 7 + s * 2) * 0.35); pole.set(0, 0, 1) }
@@ -286,5 +333,5 @@ function buildRider(team, number) {
   }
   pose({ stand: 0 }, null)
   const detail = limbs.map(L => L.end)
-  return { rider, torso, head, pose, detail }
+  return { rider, torso, head, pose, armsOnly, detail }
 }

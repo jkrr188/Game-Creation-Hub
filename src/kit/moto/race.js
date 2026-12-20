@@ -43,9 +43,49 @@ export function trackFrame(T) {
 }
 
 // Pose-Zustand eines Fahrers (für Bild und Aufzeichnung): Motorrad-Lage + Körperhaltung + gestürzter Fahrer
-export const POSE_KEYS = ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'steer', 'sus', 'wh', 'lift', 'fork', 'shock', 'weight', 'stand', 'tp', 'lean', 'shift', 'dab', 'dabSide', 'legsOut', 'trick', 'side', 'crash', 'rx', 'ry', 'rz', 'rrx', 'rry', 'rrz', 'speed', 'gas', 'land', 'air']
+export const POSE_KEYS = ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'steer', 'sus', 'wh', 'lift', 'fork', 'shock', 'weight', 'stand', 'tp', 'lean', 'shift', 'dab', 'dabSide', 'legsOut', 'trick', 'side', 'crash', 'rx', 'ry', 'rz', 'rrx', 'rry', 'rrz', 'speed', 'gas', 'land', 'air', 'whip']
 export const newPose = () => Object.fromEntries(POSE_KEYS.map(k => [k, 0]))
-const E = new THREE.Euler(0, 0, 0, 'YXZ')
+const E = new THREE.Euler(0, 0, 0, 'YXZ'), MASS = 0.95, qUp = new THREE.Quaternion(), vA = new THREE.Vector3(), vB = new THREE.Vector3()
+// Griffe am Lenker eines eigenen Modells ausmessen (Motorrad-Raum): äußerstes Ende je Seite, davon die hinterste Stange
+// (Handschützer und Hebel liegen davor). Ergebnis je Seite { at: Griffmitte, axis: Stangenrichtung nach +x } oder null.
+function findGrips(parts) {
+  const pts = [], out = {}, mean = list => list.reduce((a, v) => a.add(v), new THREE.Vector3()).divideScalar(list.length)
+  for (const p of parts) p.traverse(o => {
+    const a = o.isMesh && o.geometry.attributes.position
+    for (let i = 0; i < (a ? a.count : 0); i++) { const v = new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); if (v.y > 0.85 && Math.abs(v.x) > 0.15) pts.push(v) }
+  })
+  for (const s of [-1, 1]) {
+    const own = pts.filter(v => v.x * s > 0); if (own.length < 6) return null
+    const edge = Math.max(...own.map(v => v.x * s)), tip = own.filter(v => v.x * s > edge - 0.04), back = Math.min(...tip.map(v => v.z))
+    const end = mean(tip.filter(v => v.z < back + 0.05)), usual = new THREE.Vector3(s * 0.963, 0.053, -0.267).normalize()
+    const inner = own.filter(v => { const d = edge - v.x * s; return d > 0.07 && d < 0.17 && Math.hypot(v.y - end.y, v.z - end.z) < 0.05 })
+    const dir = inner.length >= 3 ? end.clone().sub(mean(inner)).normalize() : usual.clone()
+    if (dir.x * s < 0.9) dir.copy(usual); else dir.add(usual).normalize()
+    const at = end.clone().addScaledVector(dir, -0.062)
+    if (edge < 0.25 || edge > 0.55 || at.y > 1.35 || at.z < 0 || at.z > 0.6) return null
+    out[s] = { at, axis: dir.multiplyScalar(s) }
+  }
+  return out
+}
+// Eigenes Modell lenkbar machen: Gruppen fork… (mit front_wheel…) und throttle… (Lenker) hängen danach an einem Drehpunkt
+// in der Lenkachse (durch die Vorderachse, 26° nach hinten geneigt). Vor dem Einhängen ins Motorrad aufrufen.
+export function steerPivot(model, obj) {
+  obj.updateMatrixWorld(true)
+  const parts = []; let wheel = null
+  obj.traverse(o => {
+    if (!wheel && /^front_wheel/.test(o.name)) wheel = o
+    if (!/^(fork|throttle|front_wheel)/.test(o.name)) return
+    for (let q = o.parent; q; q = q.parent) if (parts.includes(q)) return
+    parts.push(o)
+  })
+  if (!wheel) return
+  const at = new THREE.Box3().setFromObject(wheel).getCenter(new THREE.Vector3()), axis = new THREE.Vector3(0, Math.cos(0.45), -Math.sin(0.45))
+  model.bars.userData.grips = findGrips(parts)
+  const pivot = new THREE.Group(); pivot.name = 'lenkung'; pivot.position.copy(obj.worldToLocal(at.clone())); obj.add(pivot); pivot.updateMatrixWorld(true)
+  for (const p of parts) pivot.attach(p)
+  model.steer = { pivot, axis: axis.clone().transformDirection(new THREE.Matrix4().copy(obj.matrixWorld).invert()) }
+  model.bars.userData.steer = { at, axis } // Hände folgen derselben Achse
+}
 // Pose auf das 3D-Modell legen. root = Welt-Gruppe (gestürzter Fahrer fliegt dort getrennt)
 export function applyPose(model, st, dt, root, clock = 0) {
   const m = model.bike
@@ -54,6 +94,12 @@ export function applyPose(model, st, dt, root, clock = 0) {
   const pitch = st.pitch + st.wh + lift - (fork - shock) * .32
   m.position.set(st.x, st.y - st.sus * .6 - (fork + shock) * .18, st.z)
   m.quaternion.setFromEuler(E.set(-pitch, st.yaw, st.roll))
+  // Whip: um den Schwerpunkt kippen statt um die Reifen – die Räder schwingen seitlich hoch, der Fahrer bleibt in der Flugbahn
+  const whip = st.whip || 0, wa = Math.min(1, Math.abs(whip)), hang = Math.min(1, wa * 2.5)
+  if (hang > 0) {
+    vB.set(0, MASS, 0).applyQuaternion(m.quaternion)
+    m.position.addScaledVector(vA.set(0, MASS, 0).applyQuaternion(qUp.setFromEuler(E.set(-pitch, st.yaw, 0))).sub(vB), hang)
+  }
   if (lift > 0) {
     if (!model.axle) {
       const wheel = model.spin?.find(o => o.name.startsWith('rear_wheel'))
@@ -66,7 +112,9 @@ export function applyPose(model, st, dt, root, clock = 0) {
     m.position.z += forward * Math.cos(st.yaw)
     m.position.y -= y * cos + z * sin
   }
-  model.bars.rotation.y = st.steer * 0.3; model.wf.rotation.x += st.speed * dt * 3; model.wr.rotation.x += st.speed * dt * 3
+  // Im Whip zeigt der Lenker dagegen, also weiter in Flugrichtung
+  const bar = st.steer * 0.3 * (1 - wa) - whip * 0.5
+  model.bars.rotation.y = bar; model.steer?.pivot.quaternion.setFromAxisAngle(model.steer.axis, bar); model.wf.rotation.x += st.speed * dt * 3; model.wr.rotation.x += st.speed * dt * 3
   model.wf.position.y = 0.35 + st.sus * 0.6 - st.wh * 0.75 + fork*.4; model.wr.position.y = 0.35 + st.sus * 0.6 + st.wh * 0.7 + shock*.4
   if (model.spin) for (const w of model.spin) w.rotateX(-st.speed * dt * 3)
   const r = model.rider
@@ -76,7 +124,7 @@ export function applyPose(model, st, dt, root, clock = 0) {
     model.pose({ crash: true, t: clock })
   } else {
     if (r.parent !== m) m.add(r)
-    model.pose({ look:st.steer, lift, weight:st.weight, stand: st.stand, pitch: st.tp, lean: st.lean, shift: st.shift, dab: st.dab, dabSide: st.dabSide, legsOut: st.legsOut, trick: st.trick, side: st.side, crouch: Math.min(1, Math.max(0, st.sus) * 1.5 + Math.max(0, fork + shock) * 1.3 + (st.land || 0) * .52) })
+    model.pose({ whip, look:st.steer * (1 - wa), lift, weight:st.weight, stand: st.stand, pitch: st.tp, lean: st.lean * (1 - wa), shift: st.shift * (1 - wa), dab: st.dab, dabSide: st.dabSide, legsOut: st.legsOut, trick: st.trick, side: st.side, crouch: Math.min(1, Math.max(0, st.sus) * 1.5 + Math.max(0, fork + shock) * 1.3 + (st.land || 0) * .52) })
   }
 }
 
@@ -88,11 +136,13 @@ export function createRivals({ T, B, spec, root, startS, gateS, slots, rnd, fx, 
   const fP = { x: 0, z: 0, yaw: 0, k: 0, i: 0 }, fA = { ...fP }, fB = { ...fP } // eigene Punkte für pose() (at() teilt sonst ein Objekt)
   // Tempo-Profil der Ideallinie: Kurven nach Seitenhalt, vor Sprüngen auf Planungstempo, rückwärts bremsen
   const prof = new Float32Array(N), top = B.topSpeed * 0.9, jumpZone = new Uint8Array(N)
-  for (let i = 0; i < N; i++) { const k = Math.abs(T.pts[i].k); prof[i] = k > 1e-4 ? Math.min(top, Math.sqrt(15 / k)) : top }
+  for (let i = 0; i < N; i++) { const k = Math.abs(T.pts[i].k); prof[i] = k > 1e-4 ? Math.min(top, T.cornerV ? T.cornerV(k) : Math.sqrt(15 / k)) : top }
+  const ramp = new Float32Array(N) // track.skill: geplantes Tempo auf der Rampe (waagrecht), damit die KI genau im Landehang landet
   for (const f of T.feats) {
     if (!f.v0) continue
     const cap = f.type === 'double' ? f.v0 * 1.02 : f.v0
-    for (let s = f.s - 16; s < f.s + (f.up || 0); s += 0.5) { const i = Math.floor((((s % L) + L) % L) / L * N) % N; prof[i] = Math.min(prof[i], cap); jumpZone[i] = 1 }
+    if (f.max) for (let u = 0; u < f.up; u += 0.25) ramp[Math.floor((f.s + u) / L * N) % N] = lerp(f.v0, f.vLip * Math.cos(f.theta), u / f.up)
+    for (let s = f.s - (f.max ? 6 : 16); s < f.s + (f.up || 0); s += 0.5) { const i = Math.floor((((s % L) + L) % L) / L * N) % N; prof[i] = Math.min(prof[i], cap); jumpZone[i] = 1 }
   }
   for (const f of T.feats) if (f.type === 'whoops' || f.type === 'rollers') for (let s = f.s; s < f.end; s += 0.5) { const i = Math.floor(s / L * N) % N; prof[i] = Math.min(prof[i], 24) }
   for (let pass = 0; pass < 2; pass++) for (let j = N - 1; j >= 0; j--) { const i = j, nx = (j + 1) % N; prof[i] = Math.min(prof[i], Math.sqrt(prof[nx] * prof[nx] + 2 * 11 * (L / N))) }
@@ -178,13 +228,14 @@ export function createRivals({ T, B, spec, root, startS, gateS, slots, rnd, fx, 
       const sl = slope(r.s, r.d), grav = -B.gravity * sl / Math.sqrt(1 + sl * sl)
       if (!r.air) {
         const engine = B.accel * (175 / (B.weight || 175)) * Math.max(0, 1 - r.v / Math.max(vt, 1))
-        r.v += (r.v < vt ? engine : -Math.min(11, (r.v - vt) * 4)) * dt + grav * dt
+        if (ramp[idx] && r.v > ramp[idx] * 0.65) r.v = lerp(r.v, ramp[idx] * r.jumpK, Math.min(1, dt * 8))
+        else r.v += (r.v < vt ? engine : -Math.min(11, (r.v - vt) * 4)) * dt + grav * dt
         r.v = Math.max(0, r.v)
         const surf = sl * r.v, free = r.vy - B.gravity * dt, flying = r.v > 3 && free > surf + 0.12
         r.vy = flying ? free : surf
         r.s += r.v * dt; r.y += r.vy * dt
         const p = at(r.s, r.d), h = H(p.x, p.z)
-        if (r.y - h > (flying ? 0.1 : 0.3)) { r.air = true; r.airT = 0; const q = rnd(); r.style = q < 0.35 ? 1 : q < 0.55 ? 2 : q < 0.62 ? 3 : 0; r.styleAmt = 0.6 + rnd() * 0.5 } // 1 Whip, 2 Scrub, 3 Superman
+        if (r.y - h > (flying ? 0.1 : 0.3)) { r.air = true; r.airT = 0; r.whipLeft = 1; const q = rnd(); r.style = q < 0.35 ? 1 : q < 0.55 ? 2 : q < 0.62 ? 3 : 0; r.styleAmt = 0.6 + rnd() * 0.5 } // 1 Whip, 2 Scrub, 3 Superman
         else if (!flying || r.y < h) r.y = h
       } else {
         r.airT += dt; r.vy -= B.gravity * dt; r.s += r.v * dt; r.y += r.vy * dt
@@ -212,17 +263,26 @@ export function createRivals({ T, B, spec, root, startS, gateS, slots, rnd, fx, 
     if (r.crashT > 0) {
       const q = r.rider, c = r.bikeC; st.rx = q.x; st.ry = q.y - 0.5; st.rz = q.z; st.rrx = q.rx; st.rry = q.ry; st.rrz = q.rz
       if (c) { st.x = c.x; st.y = c.y; st.z = c.z; st.yaw = c.yaw; st.pitch = c.pitch; st.roll = c.roll } // liegt auf der Seite
-      st.gas = 0; st.air = 0; return
+      st.gas = 0; st.air = 0; st.whip = 0; return
     }
     st.x = p.x; st.z = p.z; st.y = r.y
     const f = 1 - Math.exp(-dt * 8)
     st.yaw = gy + clamp((r.lane - r.d) * 0.02, -0.1, 0.1)
+    let whip = 0
     if (!r.air) { st.pitch = lerp(wrap(st.pitch), Math.atan(sl), 1 - Math.exp(-dt * 14)); st.roll = lerp(st.roll, clamp(-Math.atan(lat / B.gravity) * 0.6, -0.8, 0.8), f) }
     else {
       st.pitch = lerp(st.pitch, Math.atan2(r.vy, Math.max(4, r.v)) * 0.8, 1 - Math.exp(-dt * 3))
       const ph = Math.sin(clamp(r.airT / 0.9, 0, 1) * Math.PI) * r.styleAmt
-      st.yaw += r.style === 1 ? ph * 0.75 : 0; st.roll = lerp(st.roll, r.style === 1 ? -ph * 0.9 : r.style === 2 ? ph * 0.7 : 0, f)
+      // Whip wie beim Spieler: ab der Kante aufbauen, stehen lassen, kurz vor dem Aufsetzen zurück (jeder Fahrer hat seine Seite)
+      if (r.style === 1) {
+        let left = 0.7
+        for (let t = 0.1; t < 0.7; t += 0.1) { const q = at(r.s + r.v * t, r.d, fA); if (r.y + r.vy * t - B.gravity * t * t / 2 <= H(q.x, q.z)) { left = t; break } }
+        whip = THREE.MathUtils.smoothstep(r.airT, 0, 0.5) * r.styleAmt * (r.k % 2 ? -1 : 1) * r.whipLeft
+        r.whipLeft = lerp(r.whipLeft, THREE.MathUtils.smoothstep(left, 0.1, 0.65), 1 - Math.exp(-dt * 12))
+      }
+      st.yaw += whip * 0.8; st.roll = lerp(st.roll, r.style === 1 ? -whip * 1.2 : r.style === 2 ? ph * 0.7 : 0, 1 - Math.exp(-dt * 12))
     }
+    st.whip = r.air ? whip : lerp(st.whip, 0, 1 - Math.exp(-dt * 14))
     st.trick = lerp(st.trick, r.air && r.style === 3 ? r.styleAmt : 0, f); st.side = 0
     st.stand = lerp(st.stand, r.air || (r.v > 12 && Math.abs(k) < 0.012) ? 1 : 0, 1 - Math.exp(-dt * 5))
     st.dab = lerp(st.dab, !r.air && Math.abs(k) > 0.02 && r.v < 22 ? 1 : 0, 1 - Math.exp(-dt * 6)); st.dabSide = Math.sign(k) || 1

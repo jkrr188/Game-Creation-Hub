@@ -17,7 +17,7 @@ export const CONTROLS = {
     ['Spiel', [{ code: 'KeyC', label: 'Kamera wechseln' }, { code: 'KeyR', label: 'Aufrichten' }, { code: 'KeyP', label: 'Pause' }]],
   ],
   moto: [
-    ['Fahren', [...MOVE('Gas', 'Bremse'), { code: 'Space', label: 'Vollgas' }, { code: 'ShiftLeft', label: 'Superman / Nac-Nac' }]],
+    ['Fahren', [...MOVE('Gas', 'Bremse'), { code: 'Space', label: 'Handbremse' }, { code: 'ShiftLeft', label: 'Zurücklehnen / Wheelie' }, { code: 'KeyE', label: 'Superman / Nac-Nac' }]],
     ['Spiel', [{ code: 'KeyC', label: 'Kamera wechseln' }, { code: 'KeyR', label: 'Zurück auf Strecke' }, { code: 'KeyP', label: 'Pause' }]],
   ],
   foot: [

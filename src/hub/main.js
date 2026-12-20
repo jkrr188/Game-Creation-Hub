@@ -449,7 +449,9 @@ async function boot() {
     // Linearer Nebel: bis Nebel-Ende; Exp²-Nebel: bis ~95 % Nebel (√3 / Dichte). Höchstens 2000 m (Tiefengenauigkeit).
     const fog = scene.fog, far0 = camera.far
     const needFar = fog && PREFS.view > 1 ? Math.min(2000, (fog.isFogExp2 ? Math.sqrt(3) / Math.max(1e-5, fog.density) : fog.far) * 1.1) : 0
-    if (needFar > far0) camera.far = needFar
+    // Sichtgrenze (PREFS.draw): Kamera-Ferne knapp hinter der Dunstwand, die styles.js setzt
+    const cut = scene.userData.drawEnd
+    if (cut) camera.far = Math.min(far0, cut * 1.1); else if (needFar > far0) camera.far = needFar
     if (off) camera.fov = Math.max(10, Math.min(150, camera.fov + off))
     if (off || camera.far !== far0) camera.updateProjectionMatrix()
     drawInfo.far = camera.far

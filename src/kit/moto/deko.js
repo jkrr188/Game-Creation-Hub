@@ -7,6 +7,7 @@ import { applyMat } from '../materials.js'
 import { uvMeters } from '../foot/mats.js'
 import { textTex } from './bike.js'
 import { PREFS } from '../prefs.js'
+import { slots } from './distance.js'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
@@ -69,7 +70,7 @@ function personGeos() {
 }
 const SHIRTS = [0xe63946, 0xf1faee, 0x1d3557, 0xffb703, 0x2a9d8f, 0xff6b9d, 0x8ac926, 0xf77f00, 0x6a4c93, 0x222222, 0xd62828, 0x48cae4, 0xfdf0d5, 0x3a86ff]
 
-export function buildDeko({ T, root, rnd, side, spec, startS, gateS, slots }) {
+export function buildDeko({ T, root, rnd, side, spec, startS, gateS }) {
   const W = T.W, B = builder(), out = { cams: [], zones: [], crowd: [] } // zones = Plätze ohne Bäume (Tribünen, Lager) · crowd = Zuschauer-Abschnitte { s0, s1, sd } (TV-Kameras meiden sie)
   const H = T.height
   const free = (x, z, m = 0.3) => T.lat[T.cell(x, z)] >= W + m
@@ -340,19 +341,28 @@ export function buildDeko({ T, root, rnd, side, spec, startS, gateS, slots }) {
   const body = inst(pg.body, n, 'crate', 0xffffff), shirt = inst(pg.shirt, n, 'crate', 0xffffff), up = inst(pg.up, n, 'crate', 0xffffff)
   for (const m of [body, shirt, up]) m.userData.matOpts.vertexColors = true
   // A single accessory batch for the front-row fans.
-  const capped = people.filter(p => p.ph < 2.4)
-  const caps = inst(pg.cap, capped.length, 'crate', 0xffffff)
+  const caps = inst(pg.cap, n, 'crate', 0xffffff)
   const col = new THREE.Color()
-  capped.forEach((p,i) => { p.cap=i; caps.setColorAt(i,col.set(i%2 ? 0x232e3b : p.c)) })
-  people.forEach((p, i) => { body.setColorAt(i, col.setRGB(p.k, p.k * 0.92, p.k * 0.86)); shirt.setColorAt(i, col.set(p.c)); up.setColorAt(i, col.set(p.c)) })
+  let hats = 0
+  for (const p of people) if (p.ph < 2.4) p.cap = hats++ % 2 ? 0x232e3b : p.c
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
-  let frame = 0, reaction = -Infinity, cheering = false
+  // Nur Zuschauer bis zur Sichtgrenze: alle vier Meshes teilen sich den Platz einer Person
+  const seats = slots(n, {
+    at: i => people[i],
+    put(i, s) { const p = people[i]; body.setColorAt(s, col.setRGB(p.k, p.k * 0.92, p.k * 0.86)); shirt.setColorAt(s, col.set(p.c)); up.setColorAt(s, col.set(p.c)); caps.setColorAt(s, col.set(p.cap ?? p.c)) },
+    clear(s) { for (const m of [body, shirt, up, caps]) m.setMatrixAt(s, ZERO) },
+  })
+  let frame = 0, reaction = -Infinity, cheering = false, limit = n
   out.people = n
-  out.update = (clock, cheer, focus) => {
+  // eye = Kamera-Ort, range = so weit Zuschauer zeichnen (m)
+  out.update = (clock, cheer, focus, eye = null, range = Infinity) => {
     if (cheer && (!cheering || clock < reaction)) reaction = clock
     cheering = !!cheer
     if (++frame % 2 && !cheer) return
-    for (let i = 0; i < body.count; i++) {
+    if (seats.update(eye?.x ?? 0, eye?.z ?? 0, eye ? range : Infinity, limit)) for (const m of [body, shirt, up, caps]) if (m.instanceColor) m.instanceColor.needsUpdate = true
+    for (const m of [body, shirt, up, caps]) m.count = seats.top
+    for (let i = 0; i < n; i++) {
+      const s = seats.of[i]; if (s < 0) continue
       const p = people[i]
       const dx = focus ? focus.x - p.x : 99, dz = focus ? focus.z - p.z : 99
       const d2 = dx*dx + dz*dz
@@ -360,17 +370,16 @@ export function buildDeko({ T, root, rnd, side, spec, startS, gateS, slots }) {
       const turn = d2 < 1600 ? clamp((dx*Math.cos(p.r)-dz*Math.sin(p.r))*.038,-.5,.5)*(1-d2/1600) : 0
       const jump = ch ? Math.abs(Math.sin(clock * 7 * p.sp + p.ph)) * 0.26 * p.sp : Math.abs(Math.sin(clock * 1.3 * p.sp + p.ph)) * 0.015
       M.compose(P.set(p.x, p.y + jump, p.z), Q.setFromEuler(E.set(0, p.r+turn, p.tilt + (ch ? Math.sin(clock * 5 + p.ph) * 0.06 : 0), 'YXZ')), S.set(p.s * p.w, p.s, p.s * p.w))
-      body.setMatrixAt(i, M)
-      if(p.cap != null) caps.setMatrixAt(p.cap,M)
+      body.setMatrixAt(s, M)
+      caps.setMatrixAt(s, p.cap != null ? M : ZERO)
       const armsUp = ch ? p.arms > 0.45 || Math.sin(clock * 3 + p.ph) > 0.3 : p.arms > 0.96 // einzelne winken auch ohne Anlass
-      shirt.setMatrixAt(i, armsUp ? ZERO : M); up.setMatrixAt(i, armsUp ? M : ZERO)
+      shirt.setMatrixAt(s, armsUp ? ZERO : M); up.setMatrixAt(s, armsUp ? M : ZERO)
     }
     caps.instanceMatrix.needsUpdate = body.instanceMatrix.needsUpdate = shirt.instanceMatrix.needsUpdate = up.instanceMatrix.needsUpdate = true
   }
   out.update(0, 0, null); out.update(0, 0, null)
-  out.setQuality = q => { const k = Math.min(1, (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1) * Math.max(0, PREFS.deco ?? 1)); for (const m of [body, shirt, up]) m.count = Math.round(n * k)
-    caps.count = people.slice(0,body.count).filter(p=>p.cap != null).length
-    caps.visible = q !== 'low'
-    frame = 1 }
+  out.setQuality = q => { const k = Math.min(1, (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1) * Math.max(0, PREFS.deco ?? 1)); limit = Math.round(n * k)
+    seats.reset(); caps.visible = q !== 'low'
+    frame = 1 } // nächstes update() verteilt die Plätze neu
   return out
 }

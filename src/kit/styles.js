@@ -2,7 +2,7 @@
 // Jeder Stil hat eine Basis (toon | lowpoly | realistic): sie bestimmt die Material-Art (Material-Feinheiten je Stil in makeMaterial). Kits fragen styleBase(style),
 // Bild-Listen wie styles: ['realistic'] gelten auch für Stile mit dieser Basis (styleIn).
 import * as THREE from 'three/webgpu'
-import { fog as fogNode, rangeFogFactor, densityFogFactor, exponentialHeightFogFactor, uniform, max, min, float, pow, saturate, dot, normalView, positionViewDirection, vec2, vec3, vec4, Fn, cameraProjectionMatrix, cameraViewMatrix, positionWorld, positionView, fwidth, abs, fract, smoothstep, mix, texture, uv, materialColor, materialEmissive, materialRoughness, normalWorld, mx_noise_float, step } from 'three/tsl'
+import { fog as fogNode, rangeFogFactor, densityFogFactor, exponentialHeightFogFactor, uniform, max, min, float, pow, saturate, dot, normalView, positionViewDirection, vec2, vec3, vec4, Fn, cameraProjectionMatrix, cameraViewMatrix, positionWorld, positionView, fwidth, abs, fract, smoothstep, mix, texture, uv, materialColor, materialEmissive, materialRoughness, normalWorld, mx_noise_float, step, positionLocal, positionGeometry, cameraPosition } from 'three/tsl'
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'
 import { PREFS, shadowsOn, pick } from './prefs.js'
 import { atLeast, tierShadowSize } from './tiers.js'
@@ -238,7 +238,14 @@ export function makeMaterial(style, role, opts = {}) {
     else if (S?.tex === 'soft') m.colorNode = softColor(T.map, r)
     else m.map = rep(T.map)
     if (base === 'realistic') {
-      if (T.normalMap) m.normalMap = rep(T.normalMap)
+      const relief = Math.max(0, PREFS.relief ?? 1)
+      if (T.normalMap) { m.normalMap = rep(T.normalMap); m.normalScale.setScalar(relief) }
+      // Feinzeichnung ganz nah (matOpts.nearDetail, große Böden): dasselbe Bild viel feiner gekachelt, auf seine Mittelwert-Farbe bezogen
+      if (opts.nearDetail && style === 'realistic' && !lowDetail && relief > 0) {
+        const fine = texture(T.map, uv().mul(r * 4.7)).rgb, mean = texture(T.map, vec2(0.5, 0.5)).level(16).rgb.max(0.02)
+        const near = float(1).sub(smoothstep(5, 30, positionView.length())).mul(0.5 * Math.min(1.6, relief))
+        m.colorNode = vec4(materialColor.rgb.mul(mix(vec3(1), fine.div(mean).clamp(0.4, 1.9), near)), 1)
+      }
       if (T.roughnessMap) { m.roughnessMap = rep(T.roughnessMap); m.roughness = 1 }
       if (T.aoMap) m.aoMap = rep(T.aoMap)
       if (T.metal != null) { m.metalness = T.metal; if (T.metal > 0.5) m.envMapIntensity = 1.2 }
@@ -373,13 +380,29 @@ const TM = { none: THREE.NoToneMapping, neutral: THREE.NeutralToneMapping, agx: 
 const FOG_COLORS = { neutral: 0xb4b8bc, warm: 0xe0c8a8, kalt: 0x9fb4d0, dunst: 0xc8d8e8, dunkel: 0x3a3e48 }
 const SUN_EL = { tief: 7, morgen: 16, vormittag: 34, mittag: 62 }
 
-// Nebel nur unten (Bodennebel): normale Nebel-Formel + zusätzlicher Dunst unter ~6 m
-function heightFog(scene) {
+// Eigene Nebel-Formel: normaler Nebel + low = Bodennebel (zusätzlicher Dunst unter ~6 m)
+// + end = Sichtgrenze: bis zur Hälfte klar, dann immer dichter, ab end ganz zu (echter Abstand, nicht Bildtiefe)
+function fogOf(scene, low, end) {
   const f = scene.fog; if (!f) return null
   const col = uniform(f.color.clone())
-  const base = f.isFogExp2 ? densityFogFactor(uniform(f.density)) : rangeFogFactor(uniform(f.near), uniform(f.far))
-  const d = f.isFogExp2 ? f.density * 2.2 : 1.6 / Math.max(10, f.far)
-  return fogNode(col, max(base, exponentialHeightFogFactor(uniform(d), float(6)).mul(0.9)))
+  let k = f.isFogExp2 ? densityFogFactor(uniform(f.density)) : rangeFogFactor(uniform(f.near), uniform(f.far))
+  if (low) k = max(k, exponentialHeightFogFactor(uniform(f.isFogExp2 ? f.density * 2.2 : 1.6 / Math.max(10, f.far)), float(6)).mul(0.9))
+  if (end) k = max(k, smoothstep(end * 0.5, end * 0.96, positionView.length()))
+  return fogNode(col, k)
+}
+// Dunstwand an der Sichtgrenze: Ring um die Kamera in Nebelfarbe, nach oben in den Himmel auslaufend. Versteckt die Schnittkante.
+function mistRing(scene, end) {
+  const old = scene.userData.mist
+  if (old) { scene.remove(old); old.geometry.dispose(); old.material.dispose(); scene.userData.mist = null }
+  scene.userData.drawEnd = end || 0
+  if (!end || !scene.fog) return
+  const R = end * 0.985, lo = -0.3 * R, hi = 0.17 * R
+  const m = new THREE.MeshBasicNodeMaterial({ color: scene.fog.color, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false })
+  m.positionNode = positionLocal.add(cameraPosition)
+  m.opacityNode = float(1).sub(smoothstep(0.035 * R, 0.16 * R, positionGeometry.y))
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(R, R, hi - lo, 64, 1, true).translate(0, (hi + lo) / 2, 0), m)
+  ring.name = 'dunstwand'; ring.frustumCulled = false; ring.renderOrder = -10; ring.raycast = () => { } // vor allen anderen durchsichtigen Teilen malen
+  scene.add(ring); scene.userData.mist = ring
 }
 
 // Kaskaden-Schatten aufräumen (eigene Hilfs-Lichter hängen in der Szene)
@@ -471,7 +494,11 @@ export function applyStyle(ctx, style, quality = 'high') {
   if (vw !== 1 && scene.fog) { if (scene.fog.isFogExp2) scene.fog.density /= vw; else { scene.fog.near *= vw; scene.fog.far *= vw } }
   if (scene.fog?.isFogExp2 && fd === 0) scene.fog.density = 0
   // Bodennebel: Auto ab Ultra in Stilen mit echter Basis
-  scene.fogNode = pick(PREFS.heightFog, base === 'realistic' && (atLeast(quality, 'ultra') || style === 'nebel' || style === 'endzeit')) && fd > 0 ? heightFog(scene) : null
+  const lowFog = pick(PREFS.heightFog, base === 'realistic' && (atLeast(quality, 'ultra') || style === 'nebel' || style === 'endzeit')) && fd > 0
+  // Sichtgrenze in Metern (ctx.noCut: Bau-Ansichten von oben sehen immer alles)
+  const end = PREFS.draw < 600 && !ctx.noCut ? Math.max(60, PREFS.draw) : 0
+  scene.fogNode = lowFog || end ? fogOf(scene, lowFog, end) : null
+  mistRing(scene, end)
   // Kaskaden-Schatten (große Welten): drei Schattenkarten, nah scharf, fern grob. Nur WebGPU-Renderer (auch WebGL2-Ersatz).
   if (shadows && pick(PREFS.csm, false)) {
     try {

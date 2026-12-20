@@ -94,7 +94,7 @@ export function rideMenu({
   opts.className = 'mx-options'
   const help = document.createElement('details')
   help.innerHTML =
-    '<summary>Steuerung & Wheelie-Tipp</summary>Ab 25 km/h Gas geben und kurz nach hinten ziehen. Sobald das Rad steigt, den Stick zurück zur Mitte führen. Mit RB oder X auf der Tastatur abfangen.<br>Pad · Y Kamera · B zurücksetzen · A Trick · X Scrub · Start Pause · View Menü<br>Tastatur · W/S Gas/Bremse · Q/F Gewicht · Shift Trick · G Scrub · C Kamera · R Reset · H Schaltung · Bild ↑/↓ Gang · F7 Foto · F9 Vergleich'
+    '<summary>Steuerung & Wheelie-Tipp</summary>Tastatur: Gas und Shift halten, der Wheelie balanciert sich selbst. Mit der Leertaste (Handbremse) kommt das Vorderrad herunter.<br>Pad: Ab 25 km/h Gas geben und kurz nach hinten ziehen. Sobald das Rad steigt, den Stick zurück zur Mitte führen. Mit RB abfangen.<br>Pad · Y Kamera · B zurücksetzen · A Trick · X Scrub · Start Pause · View Menü<br>Tastatur · W/S Gas/Bremse · Shift Wheelie · Leertaste Handbremse · E Trick · Q/F Gewicht von Hand · G Scrub · C Kamera · R Reset · H Schaltung · Bild ↑/↓ Gang · F7 Foto · F9 Vergleich'
   choices.after(opts)
   note.after(help)
   const skies = ['Tag', 'Abend', 'Regen', 'Wechsel'],

@@ -31,6 +31,7 @@ export const GFX_ROWS = [
   pct('sky', 'Himmel-Helligkeit', 0, 200, 'Himmel und Umgebungslicht (HDRI)', 'hdri himmel umgebung environment sky'),
   // Nebel & Sicht
   { group: G[2], key: 'view', label: 'Sichtweite', min: 50, max: 250, step: 10, unit: '%', def: 100, hint: 'Wie weit man durch den Dunst sieht', search: 'nebel fog weite draw distance' },
+  { group: G[2], key: 'draw', label: 'Sichtgrenze', min: 120, max: 600, step: 10, unit: 'm', def: 600, hint: 'Dahinter wird nichts mehr gezeichnet, davor blendet Dunst weich aus. Spart Leistung für die Nähe. 600 = keine Grenze', search: 'draw distance zeichenweite sichtweite leistung nebel weite' },
   pct('fog', 'Nebel-Dichte', 0, 300, '0 = kein Nebel', 'fog nebel dunst dichte'),
   { group: G[2], key: 'heightFog', label: 'Bodennebel', type: 'choice', def: 'auto', options: AUTO3, hint: 'Zusätzlicher Dunst in Bodennähe (Höhennebel)', search: 'height fog höhennebel boden' },
   { group: G[2], key: 'fogColor', label: 'Nebel-Farbe', type: 'choice', def: 'auto', options: [['auto', 'Auto', 'Wie Stil und Himmel'], ['neutral', 'Grau'], ['warm', 'Warm'], ['kalt', 'Kalt'], ['dunst', 'Dunst-Blau'], ['dunkel', 'Dunkel']], search: 'nebel farbe fog color' },
@@ -59,6 +60,8 @@ export const GFX_ROWS = [
   // Details
   { group: G[5], key: 'aniso', label: 'Texturfilter', type: 'choice', def: 'auto', options: [['auto', 'Auto', 'Wie die Grafikstufe'], ['1', 'Aus'], ['2', '2×'], ['4', '4×'], ['8', '8×'], ['16', '16×', 'Am schärfsten auf schrägen Böden']], hint: 'Anisotrope Filterung: Böden bleiben in der Ferne scharf', search: 'anisotrop aniso filter texturen' },
   { group: G[5], key: 'texq', label: 'Texturqualität', type: 'choice', def: 'voll', options: [['voll', 'Voll'], ['halb', 'Halb', 'Spart Grafikspeicher'], ['viertel', 'Viertel']], hint: 'Wirkt für Bilder, die neu geladen werden (Seite neu laden)', search: 'textur qualität vram speicher' },
+  { ...pct('relief', 'Boden-Relief', 0, 200, 'Wie plastisch Böden und Wände wirken, dazu feine Zeichnung der Strecke ganz nah', 'normal map relief textur boden struktur nah schärfe'), group: G[5] },
+  { ...pct('grass', 'Gras & Steinchen', 0, 300, 'Wie dicht Gras und Steinchen rund um dich stehen (Motorrad)', 'gras grass steine boden dichte vegetation nah'), group: G[5] },
   pct('lod', 'Detail-Entfernung', 25, 300, 'Ab wann Häuser innen und Fahrer vereinfacht werden (LOD)', 'lod detail level entfernung'),
   pct('particles', 'Partikel', 0, 200, 'Menge an Staub, Funken, Rauch', 'partikel staub funken rauch'),
   pct('deco', 'Deko-Dichte', 25, 150, 'Zuschauer, Gras, Blumen, Autos, Bäume (beim nächsten Neustart)', 'deko gras vegetation zuschauer dichte'),
@@ -89,7 +92,7 @@ export function profileDefaults(key, extra = {}) {
   return v
 }
 // Ansicht-Werte → PREFS des Kits
-const PCT = ['shadowDist', 'aoAmt', 'ssrAmt', 'giAmt', 'raysAmt', 'sun', 'sky', 'view', 'fog', 'motionAmt', 'bloomAmt', 'bloomThr', 'ca', 'vigAmt', 'grainAmt', 'contrast', 'saturation', 'lod', 'particles', 'deco', 'sharp']
+const PCT = ['shadowDist', 'aoAmt', 'ssrAmt', 'giAmt', 'raysAmt', 'sun', 'sky', 'view', 'fog', 'motionAmt', 'bloomAmt', 'bloomThr', 'ca', 'vigAmt', 'grainAmt', 'contrast', 'saturation', 'lod', 'particles', 'deco', 'sharp', 'relief', 'grass']
 export function toPrefs(v) {
   const p = {}
   for (const k of GFX_KEYS) p[k] = v[k]

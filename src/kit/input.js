@@ -73,6 +73,7 @@ export function createInput(el, { touch = isCoarsePointer(), touchRoot, moto=fal
         out.spaceTap = !!st.spaceTap
         st.spaceTap = false
         out.alt=k('KeyK')||st.alt||touchAlt
+        out.fire||=k('KeyE')
         if(r.steer)out.steer=r.steer
         if(r.rt||r.lt)out.throttle=r.rt-r.lt
         if(r.trick)out.fire=true

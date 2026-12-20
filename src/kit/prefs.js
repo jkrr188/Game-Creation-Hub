@@ -16,6 +16,7 @@ export const PREFS = {
   sun: 1, sunEl: 'auto', sky: 1, // Sonnenkraft, Sonnenstand ('auto' | Grad), Himmel-Helligkeit
   view: 1, // Sichtweite: Faktor auf die Nebel-Entfernung (2 = doppelt so weit)
   fog: 1, heightFog: 'auto', fogColor: 'auto', // Nebel-Dichte, Bodennebel, Nebelfarbe
+  draw: 600, // Sichtgrenze in m: dahinter wird nichts gezeichnet, davor blendet Dunst aus (600 = keine Grenze)
   // Kamera-Effekte
   bloom: 'auto', bloomAmt: 1, bloomThr: 1,
   motion: 'auto', motionAmt: 1,
@@ -30,6 +31,8 @@ export const PREFS = {
   sharp: 0.2, // Nachschärfen 0…1 (RCAS)
   // Details
   aniso: 'auto', texq: 1, lod: 1, particles: 1, deco: 1,
+  relief: 1, // Boden-Relief: Tiefe der Normal-Bilder + Feinzeichnung der Böden ganz nah (matOpts.nearDetail)
+  grass: 1, // Gras und Steinchen rund um die Kamera (Motorrad)
   fpsTarget: 'auto',
   // Blick
   camDist: 1, // Kamera-Abstand (Faktor) für Verfolger-Kameras
@@ -45,4 +48,4 @@ export const pick = (v, auto) => v === 'on' ? true : v === 'off' ? false : auto
 const BUILD_KEYS = ['ao', 'ssr', 'ssgi', 'rays', 'bloom', 'motion', 'dof', 'flare', 'grain', 'eye', 'aa', 'scale', 'upscaler', 'styleFx', 'tonemap', 'csm']
 export const fxKey = () => BUILD_KEYS.map(k => PREFS[k]).join('|') + '|' + (PREFS.ca > 0) + '|' + (PREFS.sharp > 0)
 // Licht-Einstellungen (styles.js wendet sie beim Stil-/Stufenwechsel an)
-export const LIGHT_KEYS = ['shadows', 'shadowSoft', 'shadowDist', 'csm', 'sun', 'sunEl', 'sky', 'view', 'fog', 'heightFog', 'fogColor']
+export const LIGHT_KEYS = ['shadows', 'shadowSoft', 'shadowDist', 'csm', 'sun', 'sunEl', 'sky', 'view', 'fog', 'heightFog', 'fogColor', 'draw', 'relief']
