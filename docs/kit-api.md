@@ -11,6 +11,8 @@ import { defineGame } from '../../src/kit/runtime.js'
 export default defineGame({ title, pitch, runtime?, style, quality, camera, …, tune: [...], on: { … } })
 ```
 - `defineGame(spec)` gibt nur den Spec zurück. Der Hub lädt ihn über `src/hub/main.js` (`import` + Eintrag in `GAMES`).
+- Optionales `artStyles` gruppiert die eigens gestalteten Stile unter dem Spielnamen in der Ansicht. Ein Eintrag wie `artStyles: { realistic: { name: 'Alpine MX', description: 'Kühles Grün und Naturlicht' } }` verwendet den vorhandenen Hub-Stil als Basis. Unbekannte IDs werden übersprungen. Die Reihenfolge entspricht dem Objekt. Die Auswahl wird lokal pro Spiel gespeichert. Ohne Einträge bleibt die bisherige Einteilung erhalten.
+- MX nutzt zusätzlich `accent` (CSS-Farbe), `grass`, `road`, `leaves` und `kit` (Hexzahlen) für Menü, Gelände, Vegetation und Ausrüstung. Vorschauen liegen im Spielordner unter `assets/looks/<id>.jpg`.
 - Vier Laufzeiten:
   - **Auto** (Standard, `runGame` in `runtime.js`): Rapier-Autophysik, Waffen, KI-Gegner, Wellen, Arena oder Modell-Strecke.
   - **Motorrad** (`runtime: 'moto'`, `runMoto` in `moto.js`): prozedurale Motocross-Strecke, Sprünge, Tricks, Rennen gegen KI-Fahrer mit Startgatter, TV-Wiederholung (Teile in `moto/`: `bike.js` Motorrad + Fahrer, `deko.js` Streckenrand/Tribünen/Fahrerlager, `race.js` KI + Aufzeichnung + Regie, `hud.js`).

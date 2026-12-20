@@ -60,7 +60,12 @@ function personGeos() {
     ...[-1, 1].map(s => up ? [new THREE.CylinderGeometry(0.05, 0.045, 0.62, 6), 0xffffff, [s * 0.26, 1.67, 0], [0, 0, -s * 0.35]] : [new THREE.CylinderGeometry(0.05, 0.045, 0.62, 6), 0xffffff, [s * 0.24, 1.12, 0.02], [0.12, 0, s * 0.1]]),
     ...[-1, 1].map(s => up ? [new THREE.SphereGeometry(0.05, 6, 5), SK, [s * 0.36, 1.97, 0]] : [new THREE.SphereGeometry(0.05, 6, 5), SK, [s * 0.26, 0.8, 0.06]]),
   ])
-  return { body, shirt: shirt(false), up: shirt(true) }
+  const cap = pick([
+    [new THREE.CylinderGeometry(.098,.126,.069,8),0xffffff,[0,1.71,-.005]],
+    [new THREE.BoxGeometry(.185,.013,.112),0xffffff,[0,1.679,.115],[.12,0,0]],
+    [new THREE.BoxGeometry(.18,.044,.06),0x15191d,[0,1.617,.079]],
+  ])
+  return { body, shirt: shirt(false), up: shirt(true), cap }
 }
 const SHIRTS = [0xe63946, 0xf1faee, 0x1d3557, 0xffb703, 0x2a9d8f, 0xff6b9d, 0x8ac926, 0xf77f00, 0x6a4c93, 0x222222, 0xd62828, 0x48cae4, 0xfdf0d5, 0x3a86ff]
 
@@ -334,24 +339,38 @@ export function buildDeko({ T, root, rnd, side, spec, startS, gateS, slots }) {
   for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [people[i], people[j]] = [people[j], people[i]] } // gemischt, damit „count“ gleichmäßig ausdünnt
   const body = inst(pg.body, n, 'crate', 0xffffff), shirt = inst(pg.shirt, n, 'crate', 0xffffff), up = inst(pg.up, n, 'crate', 0xffffff)
   for (const m of [body, shirt, up]) m.userData.matOpts.vertexColors = true
+  // A single accessory batch for the front-row fans.
+  const capped = people.filter(p => p.ph < 2.4)
+  const caps = inst(pg.cap, capped.length, 'crate', 0xffffff)
   const col = new THREE.Color()
+  capped.forEach((p,i) => { p.cap=i; caps.setColorAt(i,col.set(i%2 ? 0x232e3b : p.c)) })
   people.forEach((p, i) => { body.setColorAt(i, col.setRGB(p.k, p.k * 0.92, p.k * 0.86)); shirt.setColorAt(i, col.set(p.c)); up.setColorAt(i, col.set(p.c)) })
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
-  let frame = 0
+  let frame = 0, reaction = -Infinity, cheering = false
   out.people = n
   out.update = (clock, cheer, focus) => {
+    if (cheer && (!cheering || clock < reaction)) reaction = clock
+    cheering = !!cheer
     if (++frame % 2 && !cheer) return
-    for (let i = 0; i < n; i++) {
-      const p = people[i], near = focus ? Math.hypot(p.x - focus.x, p.z - focus.z) < 45 : false, ch = cheer && near && p.arms > 0.2
+    for (let i = 0; i < body.count; i++) {
+      const p = people[i]
+      const dx = focus ? focus.x - p.x : 99, dz = focus ? focus.z - p.z : 99
+      const d2 = dx*dx + dz*dz
+      const ch = cheer && d2 < 2025 && p.arms > .2 && clock - reaction > .035*p.ph + .004*Math.sqrt(d2)
+      const turn = d2 < 1600 ? clamp((dx*Math.cos(p.r)-dz*Math.sin(p.r))*.038,-.5,.5)*(1-d2/1600) : 0
       const jump = ch ? Math.abs(Math.sin(clock * 7 * p.sp + p.ph)) * 0.26 * p.sp : Math.abs(Math.sin(clock * 1.3 * p.sp + p.ph)) * 0.015
-      M.compose(P.set(p.x, p.y + jump, p.z), Q.setFromEuler(E.set(0, p.r, p.tilt + (ch ? Math.sin(clock * 5 + p.ph) * 0.06 : 0), 'YXZ')), S.set(p.s * p.w, p.s, p.s * p.w))
+      M.compose(P.set(p.x, p.y + jump, p.z), Q.setFromEuler(E.set(0, p.r+turn, p.tilt + (ch ? Math.sin(clock * 5 + p.ph) * 0.06 : 0), 'YXZ')), S.set(p.s * p.w, p.s, p.s * p.w))
       body.setMatrixAt(i, M)
+      if(p.cap != null) caps.setMatrixAt(p.cap,M)
       const armsUp = ch ? p.arms > 0.45 || Math.sin(clock * 3 + p.ph) > 0.3 : p.arms > 0.96 // einzelne winken auch ohne Anlass
       shirt.setMatrixAt(i, armsUp ? ZERO : M); up.setMatrixAt(i, armsUp ? M : ZERO)
     }
-    body.instanceMatrix.needsUpdate = shirt.instanceMatrix.needsUpdate = up.instanceMatrix.needsUpdate = true
+    caps.instanceMatrix.needsUpdate = body.instanceMatrix.needsUpdate = shirt.instanceMatrix.needsUpdate = up.instanceMatrix.needsUpdate = true
   }
   out.update(0, 0, null); out.update(0, 0, null)
-  out.setQuality = q => { const k = Math.min(1, (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1) * Math.max(0, PREFS.deco ?? 1)); for (const m of [body, shirt, up]) m.count = Math.round(n * k) }
+  out.setQuality = q => { const k = Math.min(1, (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1) * Math.max(0, PREFS.deco ?? 1)); for (const m of [body, shirt, up]) m.count = Math.round(n * k)
+    caps.count = people.slice(0,body.count).filter(p=>p.cap != null).length
+    caps.visible = q !== 'low'
+    frame = 1 }
   return out
 }

@@ -1,5 +1,18 @@
+import { mountLooks } from './game-looks.js'
 // The keyboard and pad share actual menu buttons, including Enter and focus.
-export function rideMenu({ overlay, choices, picker, note, play, getApi }) {
+export function rideMenu({
+  game,
+  styles,
+  featured,
+  bindLooks,
+  changeStyle,
+  overlay,
+  choices,
+  picker,
+  note,
+  play,
+  getApi,
+}) {
   const card = overlay.querySelector('.card')
   overlay.classList.add('mx-paddock')
   const css = document.createElement('style')
@@ -49,6 +62,33 @@ export function rideMenu({ overlay, choices, picker, note, play, getApi }) {
     el.onfocus = () => describe(i)
   })
   choices.onpointerleave = () => describe(index)
+  css.textContent += `
+ .mx-paddock .card h1 span,.mx-paddock summary{color:var(--mx-accent)}
+ .mx-paddock h1 span:after{background:repeating-linear-gradient(90deg,var(--mx-accent) 0 17%,transparent 17% 26%)}
+ .mx-paddock .play[data-choice=true],.mx-paddock .play:hover{background:var(--mx-accent)!important}
+ .mx-look{display:grid;grid-template-columns:38px 1fr 38px;align-items:stretch;background:#0c141bf2;border-top:2px solid var(--mx-accent);margin:0 0 14px;border-radius:4px}
+ .mx-look button{background:transparent;color:var(--mx-accent);font:700 28px system-ui;border:none;cursor:pointer}
+ .mx-look button:hover,.mx-look button:focus-visible{background:#ffffff20}
+ .mx-look div{display:grid;text-align:center;padding:8px 0;gap:2px}
+ .mx-look small{color:var(--mx-accent);font:800 10px system-ui;letter-spacing:.13em}
+ .mx-look strong{font:italic 900 18px system-ui;color:#fff}
+ .mx-look span{font:500 12px system-ui;color:#d4dfe3}
+ @media (max-height:720px){.mx-paddock .card h1{font-size:26px}.mx-paddock h1 span{display:inline;font-size:1.35em;margin-right:.25em}.mx-paddock h1 span:after{display:none}.mx-paddock #ovPitch{margin:6px 0}.mx-paddock{align-items:safe center;padding:10px}}
+ `
+  css.textContent += `
+ @media(max-height:500px) and (min-width:690px){
+   .mx-paddock .card{width:min(650px,100%);display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}
+   .mx-paddock .card>*{grid-column:1}
+   .mx-paddock .card>.mx-look{grid-column:2;grid-row:1/3;align-self:start;margin:0}
+   .mx-paddock .card>.mx-options{grid-column:2;grid-row:3/5;align-self:start;margin:0}
+   .mx-paddock .card>details{grid-column:2;grid-row:5/8}
+   .mx-paddock .card h1{font-size:21px}
+   .mx-paddock .card p{margin:0;font-size:12px}
+   .mx-paddock .card .play{min-width:81px!important;font-size:13px!important;padding:8px 4px!important}
+ }
+ `
+  const looks = mountLooks(card, game, styles, featured, () => getApi()?.style || game.style, changeStyle)
+  bindLooks(looks)
   document.head.append(css)
   const opts = document.createElement('div')
   opts.className = 'mx-options'
@@ -74,6 +114,7 @@ export function rideMenu({ overlay, choices, picker, note, play, getApi }) {
     sync()
     opts.append(button)
   }
+  let bumper = 0
   let index = 0,
     controller = false
   function select(i) {
@@ -81,7 +122,7 @@ export function rideMenu({ overlay, choices, picker, note, play, getApi }) {
     describe(index)
     Array.from(choices.children).forEach((el, j) => (el.dataset.choice = String(j === index)))
     note.textContent = controller
-      ? '← → Modus · ↑ ↓ Strecke · A Start · X Wetter · Y Motor'
+      ? '← → Modus · ↑ ↓ Strecke · A Start · X Wetter · Y Motor · LB/RB Stil'
       : 'Q Gewicht zurück · X Hinterradbremse · M Menü'
   }
   select(0)
@@ -96,6 +137,9 @@ export function rideMenu({ overlay, choices, picker, note, play, getApi }) {
         select(index)
       }
       if (!overlay.classList.contains('hidden')) {
+        const direction = Number(r.rb) - Number(r.lb)
+        if (direction && direction !== bumper) looks?.cycle(direction)
+        bumper = direction
         if (r.left || r.right) select(index + (r.right ? 1 : -1))
         if (r.up || r.down) {
           picker.selectedIndex = (picker.selectedIndex + (r.down ? 1 : -1) + picker.length) % picker.length

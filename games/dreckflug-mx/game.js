@@ -10,6 +10,13 @@ export default defineGame({
   runtime: 'moto',
   // Vorschläge für „Assets suchen“ im Hub, je Kategorie (all = Alles)
   assetIdeas: { all: ['Motocross-Bike', 'Helm', 'Rampe', 'Zuschauer'], places: ['Motocross-Strecke', 'Steinbruch', 'Scheune', 'Tribüne'], ground: ['Erde', 'Schlamm', 'Gras', 'Sand'], sky: ['Sonnenuntergang', 'Bewölkt', 'Klarer Himmel', 'Gewitter'] },
+  artStyles: {
+    realistic: { name: 'Alpine MX', description: 'Waldboden, kühles Grün und Naturlicht', accent: '#ffc22b', grass: 0xc7d5b6, road: 0xf3e3d6, leaves: 0xc1dbce, kit: 0xfff8ef },
+    goldstunde: { name: 'Red Clay', description: 'Roter Lehm im tiefen Abendlicht', accent: '#ff995a', grass: 0xe7be85, road: 0xffab7b, leaves: 0xffc073, kit: 0xffe6d0 },
+    neon: { name: 'Night Circuit', description: 'Petrolblau mit leuchtenden Streckenrändern', accent: '#65efde', grass: 0x78a4c4, road: 0x99d1f6, leaves: 0x65a6bc, kit: 0xbfeaff },
+    comic: { name: 'Race Ink', description: 'Tusche, Ocker und kräftige Kontraste', accent: '#ffda49', grass: 0x9cad52, road: 0xde8542, leaves: 0xb8ef97, kit: 0xffefb5 },
+    lowpoly: { name: 'Timberline', description: 'Salbeigrün, Sand und klare Facetten', accent: '#bae6be', grass: 0x84a589, road: 0xd39b69, leaves: 0x99d4c0, kit: 0xd5eee0 },
+  },
   style: 'realistic', quality: 'high',
   // Grafik-Profil + eigene Standardwerte (docs/kit-api.md §6): kürzere Sicht mit Dunst, dafür nah schärfer
   // (dichtere Schatten, Details, Texturfilter), weniger Unschärfe und Glühen

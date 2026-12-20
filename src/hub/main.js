@@ -3,6 +3,7 @@ import {parks,parkTrack} from '../kit/moto/parks.js'
 import { mountBenchmark } from './benchmark.js'
 // Hub: Oberfläche + Spiel-Vorschau. Lädt Engine, Physik und das aktive Spiel.
 import { bootWithHot } from '../kit/hot.js'
+import { gameLooks } from './game-looks.js'
 import { STYLES, styleId } from '../kit/styles.js'
 import { CATALOG } from '../kit/models.js'
 import { isCoarsePointer } from '../kit/input.js'
@@ -30,6 +31,11 @@ if (projects[slug]) {
   catch (e) { console.error('Studio', e); window.__forgeFailed = slug; slug = 'dreckflug-mx' }
 }
 const game = GAMES[slug]
+const looks = gameLooks(game, STYLES)
+const styleKey = 'spielwerk-stil:' + slug
+const savedLook = looks.featured.length ? store.get(styleKey,'') : ''
+let chosenStyle = Object.hasOwn(STYLES,savedLook) ? savedLook : game.style
+let lookSelector, selectStyle
 
 const $ = id => document.getElementById(id)
 const t0 = performance.now()
@@ -196,7 +202,7 @@ function setupUI(spec) {
   const resetCtl = h('div', 'tctl'); resetCtl.append(resetBtn); resetRow.append(h('span', 'mk'), resetTxt, h('span'), resetCtl)
   disp.style = styleId(spec.style); disp.cams = spec.camera[0]; disp.quality = spec.quality
   const DISP_ROWS = [
-    { group: 'Darstellung', key: 'style', id: 'styles', label: 'Art-Style', type: 'tiles', def: styleId(spec.style), options: Object.entries(STYLES).map(([k, v]) => [k, v.name, v.hint]), swatch: Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v.sw])), tileGroups: { realistic: 'Basis Realistisch', toon: 'Basis Toon', lowpoly: 'Basis Low-Poly' }, hint: 'Look der ganzen Welt: Licht, Materialien, Himmel und Bild-Effekte. Vorschaubilder entstehen beim Spielen (oder „Alle ansehen“).', search: 'stil look artstyle ' + Object.values(STYLES).map(v => v.name).join(' ').toLowerCase() },
+    { group: 'Darstellung', key: 'style', id: 'styles', label: 'Art-Style', type: 'tiles', def: styleId(spec.style), options: looks.options, swatch: Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v.sw])), tileGroups: looks.groups, hint: 'Look der ganzen Welt: Licht, Materialien, Himmel und Bild-Effekte. Vorschaubilder entstehen beim Spielen (oder „Alle ansehen“).', search: 'stil look artstyle ' + looks.options.flat().join(' ').toLowerCase() + ' ' + Object.values(STYLES).map(v => v.name).join(' ').toLowerCase() },
     { group: 'Darstellung', type: 'custom', el: thumbRow, label: 'Stil-Vorschau', search: 'stil vorschau bilder art-style' },
     spec.camera.length > 1 && { group: 'Darstellung', key: 'cams', id: 'cams', label: 'Kamera', type: 'choice', def: spec.camera[0], options: spec.camera.map(c => [c, CAM_NAMES[c] || c]), search: 'ansicht perspektive' },
     { group: 'Darstellung', key: 'quality', id: 'quality', label: 'Grafikstufe', type: 'choice', def: spec.quality, options: Object.entries(TIER_NAMES).map(([k, v]) => [k, v, TIER_HINT[k]]), hint: 'Standard = automatisch nach Grafikkarte', search: 'qualität preset tier' },
@@ -223,17 +229,26 @@ function setupUI(spec) {
   resetBtn.onclick = () => { for (const k of Object.keys(own)) delete own[k]; setDefs() }
   const setDisp = (k, v) => {
     disp[k] = v
-    if (k === 'style') { api?.setStyle(v); thumbs.since = performance.now() }
+    if (k === 'style') {
+      chosenStyle = v
+      if (looks.featured.length) store.set(styleKey,v)
+      api?.setStyle(v)
+      thumbs.since = performance.now()
+    }
     else if (k === 'cams') api?.setCamera(v)
     else { setTier(v); store.set('spielwerk-grafik', hashTier || v !== autoTierNow ? v : '') }
     syncChips()
   }
+  selectStyle = id => { if(api && !thumbs.busy) setDisp('style',id) }
   viewUI = mountGroups($('view'), vrows, {
     value: r => isDisp(r) ? disp[r.key] : r.key === 'profile' ? profile : r.gfx ? gfxVal(r.key) : view[r.key],
     apply: (r, v) => isDisp(r) ? setDisp(r.key, v) : r.key === 'profile' ? setProfile(v) : r.gfx ? setGfx(r.key, v) : setView(r.key, v), closedKey: 'spielwerk-ansicht-zu',
   })
   for (const k of GFX_KEYS) { const c = viewUI.ctl.get(k); if (c) { c.r.def = gdefs[k]; const f = c.el.querySelector('.field'); if (f) f.style.setProperty('--d', Math.max(0, Math.min(1, (gdefs[k] - c.r.min) / (c.r.max - c.r.min || 1)))); c.set(gfxVal(k)) } }
   viewUI.refresh(); syncReset()
+  if (slug === 'dreckflug-mx') {
+    for (const id of looks.featured) viewUI.ctl.get('style')?.thumb(id, 'games/' + slug + '/assets/looks/' + id + '.jpg')
+  }
   { const st = viewUI.ctl.get('style'), all = store.obj(thumbs.key); for (const [k, url] of Object.entries(all)) if (STYLES[k] && typeof url === 'string' && url.startsWith('data:image/')) st?.thumb(k, url) }
   // Tasten
   keysUI = mountKeys($('keymap'), { slug, runtime: RT })
@@ -311,6 +326,7 @@ function syncPause() {
 }
 function syncChips() {
   if (!api) return
+  lookSelector?.show(styleId(api.style))
   disp.style = styleId(api.style); disp.cams = api.camera; disp.quality = api.quality
   for (const k of ['style', 'cams', 'quality']) viewUI?.ctl.get(k)?.set(disp[k])
   viewUI?.refresh()
@@ -501,7 +517,7 @@ async function boot() {
     api?.dispose(); api = null // Hauptschleife wartet, bis das neue Spiel fertig ist
     $('overOv').classList.add('hidden')
     const { trackSurface, ...lw } = liveWorld
-    liveSpec = { ...game, slug, mxMode, quality: tier, camera: [...game.camera], world: { ...game.world, ...lw }, ...(trackSurface ? { track: { ...game.track, surface: trackSurface } } : {}) }
+    liveSpec = { ...game, style: chosenStyle, slug, mxMode, quality: tier, camera: [...game.camera], world: { ...game.world, ...lw }, ...(trackSurface ? { track: { ...game.track, surface: trackSurface } } : {}) }
     if(mxMode===1){
       liveSpec.track=parkTrack(liveSpec.track,parkId)
       liveSpec.parkId=parkId
@@ -510,6 +526,7 @@ async function boot() {
     const next = runGame({ R, scene, camera, renderer, spec: liveSpec, audio, hud })
     await next.init(restore)
     api = next
+    if (looks.featured.length) chosenStyle = api.style
     mxMenu?.launch()
     syncChips(); syncPause(); applyAniso()
   }
@@ -566,7 +583,10 @@ async function boot() {
     const note = document.createElement('p')
     note.textContent = 'Track Builder · Freies Bauen und Fahren  /  Jump Lab · Sechs Sprungprüfungen  /  M · Menü'
     choices.after(note)
-    mxMenu=rideMenu({overlay:$('startOv'),choices,picker,note,play,getApi:()=>api})
+    mxMenu=rideMenu({game,styles:STYLES,featured:looks.featured,
+      bindLooks:selector=>{ lookSelector=selector },
+      changeStyle:selectStyle,
+      overlay:$('startOv'),choices,picker,note,play,getApi:()=>api})
     addEventListener('keydown', e => {
       if(e.code !== 'KeyM'||e.repeat||busy||photo?.on||e.target.closest?.('input,textarea,select,[contenteditable]')) return
       running = !running
