@@ -136,7 +136,26 @@ Run, double jump, flip, dash, wall jump and ground pound across floating islands
 | ![Downhill in the forest](src/hub/covers/downhill.jpg) | ![Pass 17 on gravel](src/hub/covers/rallye.jpg) |
 | Pedal into a lip and tap Space or pad A for a jump. Land along the slope. | Read the next bend and hold Space or pad A for the handbrake. Score drift points on gravel. |
 
-W/S or RT/LT control speed, A/D or the stick steer. Split gates are 100 m apart. Missing one adds two seconds. R recentres the vehicle with a two-second penalty. The Studio can generate a compact route, tighter turns or a flow/sprint variant. Both use a fixed-step, course-relative handling model with a shared alpine landscape. These are arcade time trials, not full vehicle simulations.
+Downhill uses split gates at 100 m intervals. R recentres the bike with a two-second penalty.
+
+#### Pass 17 · Rally
+
+| Stage selection | Cockpit |
+|---|---|
+| ![Stage selection](docs/images/pass17-start.jpg) | ![Snow stage](docs/images/pass17-cockpit.jpg) |
+
+Choose Kozji Pass (gravel), Kehrenwand (asphalt) or Bijeli Vrh (snow) before the start. The clock starts on throttle. The car has its own heading and lateral velocity, separate front and rear tyre forces, load transfer, six automatic gears and a rear handbrake. It is a simplified planar simulation. The suspension and body movement are visual.
+
+| Action | Keyboard | Standard controller |
+| --- | --- | --- |
+| Accelerate / brake, then hold to reverse | W / S | RT / LT |
+| Steer | A / D | Left stick |
+| Handbrake | Space | A |
+| Chase, cockpit, hood, wide view | C | Y |
+| Recover (+3 s) | R | B |
+| Pause | P | Start |
+
+A 1 is tight, a 6 is fast. The navigator shows approach speed and braking cues. Spoken calls require an installed local German speech voice. Gravel and snow reduce grip. Impacts cost engine power and recovery adds three seconds. Compare sector splits against your best run with the same stage and handling. Live handling changes make that attempt a practice run.
 
 ### Straßenrausch
 

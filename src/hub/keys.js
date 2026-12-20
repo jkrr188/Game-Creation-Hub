@@ -11,6 +11,7 @@ const MOVE = (go, back) => [
 ]
 // Belegung je Laufzeit (aus src/kit/input.js, foot/index.js, huepf/index.js). fixed = nur Anzeige.
 export const CONTROLS = {
+  rally:[['Rallye',[...MOVE('Gas','Bremsen / Rückwärts'),{code:'Space',label:'Handbremse',fixed2:'Pad A'},{code:'KeyC',label:'Kamera',fixed2:'Pad Y'},{code:'KeyR',label:'Zurücksetzen +3 s',fixed2:'Pad B'},{code:'KeyP',label:'Pause',fixed2:'Start'}]]],
   trail:[['Fahren',[...MOVE('Gas / Treten','Bremsen'),{code:'Space',label:'Sprung / Handbremse'},{code:'KeyJ',label:'Sprung / Handbremse',fixed2:'Pad A'},{code:'KeyR',label:'Zurücksetzen'}]]],
   car: [
     ['Fahren', [...MOVE('Gas', 'Bremse / Rückwärts'), { code: 'Space', label: 'Handbremse' }, { code: 'ShiftLeft', label: 'Nitro' }]],

@@ -1,7 +1,7 @@
 // Reine Daten: Vorschau und Projektgenerator verwenden denselben Bauplan.
 export const worlds = {
   downhill:[['Tannenweg',/wald/i],['Grat',/grat|schwer/i],['Flowline',/flow|jump/i]],
-  rallye:[['Pass',/pass/i],['Serpentinen',/eng|kurve/i],['Sprint',/sprint/i]],
+  rallye:[['Kozji Pass · Schotter',/schotter|gravel/i],['Kehrenwand · Asphalt',/eng|kurve|asphalt/i],['Bijeli Vrh · Schnee',/schnee|snow|winter/i]],
   strassenrausch:[['Altstadt',/altstadt/i],['Boulevard',/boulevard/i],['Hochviertel',/hoch/i]],
   nachtflut: [['Brandung', /brandung/i], ['Sturmflut', /schnell|sturm/i], ['Ebbe', /leicht|ebbe/i]],
   'schrott-derby': [['Slalom', /slalom|drift/i], ['Sprungring', /stunt|rampe|sprung/i], ['Pulverfass', /explos|fass|chaos/i]],

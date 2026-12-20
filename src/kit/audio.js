@@ -50,6 +50,8 @@ export function createAudio() {
     turbo: () => burst({ dur: 0.5, freq: 1500, q: 0.6, vol: 0.2, sweep: 3 }),
     beep: () => tone({ f0: 660, f1: 660, dur: 0.16, vol: 0.12, type: 'square' }),
     go: () => { tone({ f0: 990, f1: 990, dur: 0.4, vol: 0.13, type: 'square' }); burst({ dur: 0.25, freq: 2600, q: 1.2, vol: 0.3, sweep: 0.5 }) }, // Startgatter fällt: Piep + Metall-Klack
+    rallyGravel: () => burst({dur:.15, freq:870, q:.63, vol:.12, sweep:.74}),
+    rallyScrub: () => burst({dur:.17, freq:1480, q:6, vol:.14, sweep:.89}),
     cheer: () => { burst({ dur: 1.6, freq: 1100, q: 0.35, vol: 0.18, sweep: 0.8 }); burst({ dur: 1.2, freq: 2400, q: 0.6, vol: 0.08, sweep: 0.7 }) }, // Publikum jubelt
   }
   return {

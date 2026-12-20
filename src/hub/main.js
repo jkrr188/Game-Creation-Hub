@@ -89,7 +89,8 @@ let liveSpec = null, restartGame = null, tuneUI = null
 // Ansicht-Einstellungen (für jedes Spiel gleich), gespeichert im Browser ('spielwerk-ansicht').
 // Welche Kamera-/Ton-Zeilen erscheinen, hängt von der Laufzeit ab (Verfolger-Kamera, Maus-Blick, Motor-Klang).
 const RT = ['trail','foot','huepf','moto'].includes(game.runtime) ? game.runtime : 'car'
-const CAPS = { camDist: RT === 'car' || RT === 'moto', mouse: RT === 'foot' || RT === 'huepf', engine: RT === 'car' || RT === 'moto' }
+const rally = RT==='trail' && game.route?.bike===false
+const CAPS = { camDist: RT === 'car' || RT === 'moto', mouse: RT === 'foot' || RT === 'huepf', engine: rally || RT === 'car' || RT === 'moto' }
 // Grafik: Profil (Spiel-Art) + Zeilen aus gfx.js. Standard = Profil, Jonis Änderungen getrennt gespeichert.
 const GAME_PROFILE = profileOf(game.graphics?.preset)
 const GAME_GFX = (() => { const { preset, ...x } = game.graphics || {}; return x })()
@@ -259,7 +260,7 @@ function setupUI(spec) {
   }
   { const st = viewUI.ctl.get('style'), all = store.obj(thumbs.key); for (const [k, url] of Object.entries(all)) if (STYLES[k] && typeof url === 'string' && url.startsWith('data:image/')) st?.thumb(k, url) }
   // Tasten
-  keysUI = mountKeys($('keymap'), { slug, runtime: RT })
+  keysUI = mountKeys($('keymap'), { slug, runtime: rally?'rally':RT })
   // Spiel-Werte
   tuneUI = mountTune($('tune'), $('tuneFoot'), tuneRows, { slug, game, live: () => liveSpec, api: () => api, restart: () => restartGame?.(), bar: $('tuneBar'), onCompare: on => { $('abBadge').hidden = !on } })
   syncBar()
@@ -373,7 +374,7 @@ async function boot() {
   setupUI(game)
   $('loadTxt').textContent = 'Lade Engine …'
   const [{ createRenderer, createStats }, THREE, { initPhysics }, runGame, { createInput }, { createAudio }, { createPost }, { createPhoto }] = await Promise.all([
-    import('../kit/render.js'), import('three/webgpu'), ['trail','moto'].includes(RT)?{initPhysics:()=>null}:import('../kit/physics.js'), RT==='trail'?import('../kit/trail.js').then(m=>m.runTrail):game.runtime === 'foot' ? import('../kit/foot/index.js').then(m => m.runFoot) : game.runtime === 'huepf' ? import('../kit/huepf/index.js').then(m => m.runHuepf) : game.runtime === 'moto' ? import('../kit/moto.js').then(m => m.runMoto) : import('../kit/runtime.js').then(m => m.runGame), import('../kit/input.js'), import('../kit/audio.js'), import('../kit/post.js'), import('./photo.js'),
+    import('../kit/render.js'), import('three/webgpu'), ['trail','moto'].includes(RT)?{initPhysics:()=>null}:import('../kit/physics.js'), rally?import('../kit/rally/index.js').then(m=>m.runRally):RT==='trail'?import('../kit/trail.js').then(m=>m.runTrail):game.runtime === 'foot' ? import('../kit/foot/index.js').then(m => m.runFoot) : game.runtime === 'huepf' ? import('../kit/huepf/index.js').then(m => m.runHuepf) : game.runtime === 'moto' ? import('../kit/moto.js').then(m => m.runMoto) : import('../kit/runtime.js').then(m => m.runGame), import('../kit/input.js'), import('../kit/audio.js'), import('../kit/post.js'), import('./photo.js'),
   ])
   $('loadTxt').textContent = 'Starte Physik …'
   const R = await initPhysics()
@@ -402,7 +403,7 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 600)
   const stats = createStats()
   const audio = createAudio()
-  const input = createInput(canvas, { moto:RT==='moto', touchRoot: $('touchRoot'), labels: game.touchLabels })
+  const input = createInput(canvas, { rally, moto:RT==='moto', touchRoot: $('touchRoot'), labels: game.touchLabels })
   const resize = () => { const r = $('stage').getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix() }
   new ResizeObserver(resize).observe($('stage')); resize()
   let paintFPS = () => {}
@@ -548,6 +549,23 @@ async function boot() {
     hud.toast('Neustart', 700)
   }
 
+  if(rally){
+    $('playBtn').textContent='Prüfung starten'
+    const row=tuneRows.find(r=>r.key==='route.variant')
+    if(row){
+      const picker=document.createElement('select')
+      picker.setAttribute('aria-label','Wertungsprüfung')
+      Object.assign(picker.style,{display:'block',margin:'12px auto',padding:'10px',background:'#192434',color:'white',borderRadius:'8px',fontWeight:'700'})
+      for(const [id,title] of row.options)picker.add(new Option(title,id))
+      picker.value=game.route.variant
+      picker.onchange=async()=>{
+        picker.disabled=$('playBtn').disabled=true
+        try{tuneUI.apply(row,Number(picker.value));await restartGame()}
+        finally{picker.disabled=$('playBtn').disabled=false}
+      }
+      $('playBtn').before(picker)
+    }
+  }
   $('playBtn').onclick = async () => { const ok = await audio.unlock(); metrics.audio = ok ? 'an' : 'blockiert'; running = true; $('startOv').classList.add('hidden'); canvas.focus?.(); renderMetrics() }
   if (slug === 'dreckflug-mx') {
     const play = $('playBtn')
