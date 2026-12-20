@@ -34,6 +34,8 @@ try { const s = localStorage.getItem('spielwerk-spiel'); if(s==='schrott-derby')
   GAMES[s]=(await import('../../games/schrott-derby/game.js')).default
  }
  if (Object.hasOwn(GAMES, s)) slug = s } catch { }
+const probe = window.parent!==window&&location.hash.match(/^#sw-test=([a-z0-9-]+)&/)
+if(probe&&Object.hasOwn(GAMES,probe[1]))slug=probe[1]
 if (projects[slug]) {
   try { GAMES[slug] = (await projects[slug].load()).default }
   catch (e) { console.error('Studio', e); window.__forgeFailed = slug; slug = 'dreckflug-mx' }
@@ -505,7 +507,8 @@ async function boot() {
 
   let mxMenu
   let mxMode = 0, parkId = parks[0].id
-  bootWithHot({
+  const startPreview=probe?({start})=>start(null):bootWithHot
+  startPreview({
     schema: 1,
     getState: () => api ? { ...api.state(), running, game: slug } : null,
     start: async (restored) => {
@@ -745,10 +748,10 @@ async function playcheck(check) {
   if (running) throw Error('Nur vor dem ersten Spielstart verfügbar. Dein laufendes Spiel bleibt erhalten.')
   try { return check(api, RT, game) } finally { await restartGame() }
 }
-if (document.querySelector('meta[name=spielwerk-token]')) {
+if (!probe && document.querySelector('meta[name=spielwerk-token]')) {
   import('./chat.js').then(m => m.startChat(slug, {
     capture: () => captureFeedback?.(), playcheck, scene: () => exportSource, game, runtime: RT, rows: tuneRows,
     controls: () => tuneUI, restart: () => restartGame?.(), metrics,
   })).catch(e => console.error('Chat', e))
 }
-home(GAMES,slug,projects).then(boot).catch(e => { console.error(e); $('loadTxt').textContent = 'Fehler beim Start: ' + (e?.message || e); window.__hub.error = String(e?.stack || e) })
+(probe?Promise.resolve():home(GAMES,slug,projects)).then(boot).catch(e => { console.error(e); $('loadTxt').textContent = 'Fehler beim Start: ' + (e?.message || e); window.__hub.error = String(e?.stack || e) })

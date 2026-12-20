@@ -1,6 +1,6 @@
 // Heruntergeladene 3D-Modelle (glTF/GLB) laden: skaliert auf eine Zielgröße, mittig, auf den Boden gestellt.
 // Pfade sind relativ zum Spiel-Ordner: loadModel('assets/dirt-bike/model.glb', { spec, size: 2.1 })
-// Nur eigene Dateien, keine fremden Adressen. Draco/Meshopt-komprimierte Modelle gehen nicht (kein Decoder per CDN).
+// Nur eigene Dateien, keine fremden Adressen. Meshopt wird nur bei Bedarf aus dem lokalen Bundle geladen.
 import * as THREE from 'three/webgpu'
 import { isLib, libEntry, libSet, forgetLib, texReady, texSetFrom } from './materials.js'
 
@@ -29,11 +29,16 @@ async function loadGltf(url) {
     json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, len)))
   } else json = JSON.parse(new TextDecoder().decode(buf))
   const ext = [...(json.extensionsRequired || []), ...(json.extensionsUsed || [])]
-  const bad = ext.find(x => /draco|meshopt|basisu/i.test(x))
+  const bad = ext.find(x => /draco|basisu/i.test(x))
   if (bad) throw new Error(`Modell ${url} ist komprimiert (${bad}). Dafür gibt es hier keinen Decoder – bitte ein anderes Modell nehmen.`)
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js')
   const base = url.slice(0, url.lastIndexOf('/') + 1)
-  return new Promise((res, rej) => new GLTFLoader().parse(buf, base, res, e => rej(new Error(`Modell ${url} ließ sich nicht lesen: ${e?.message || e}`))))
+  const loader=new GLTFLoader()
+  if(ext.includes('EXT_meshopt_compression')){
+    const {MeshoptDecoder}=await import('three/addons/libs/meshopt_decoder.module.js')
+    loader.setMeshoptDecoder(MeshoptDecoder)
+  }
+  return new Promise((res, rej) => loader.parse(buf, base, res, e => rej(new Error(`Modell ${url} ließ sich nicht lesen: ${e?.message || e}`))))
 }
 
 /**
@@ -68,6 +73,10 @@ export async function loadModel(url, { spec, size = 1, scale, fit = 'max', groun
   turn.position.set(-c.x * s, (ground ? -box.min.y : -c.y) * s + (y || 0), -c.z * s); turn.scale.setScalar(s)
   out.add(turn)
   out.traverse(o => { if (o.isMesh) { o.castShadow = !!shadows; o.receiveShadow = !!shadows; o.frustumCulled = true } })
+  if(!skinned && !gltf.animations?.length && spec?.runtime==='moto' && ['low','medium'].includes(spec.quality)){
+    try {const {simplifyVisuals}=await import('./mesh-budget.js');await simplifyVisuals(out,spec.quality)}
+    catch(e){console.warn('Originalmodell bleibt aktiv',e.message)}
+  }
   out.userData.model = { url: full, size, scale: s, dims: [dim.x * s, dim.y * s, dim.z * s] }
   return out
 }

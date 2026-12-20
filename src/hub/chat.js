@@ -1,3 +1,4 @@
+import {brief} from './quality.js'
 import { available, context, combine, read } from './modules.js'
 // Chat mit Claude Code – nur wenn der Hub über den lokalen Starter läuft (tools/hub-server.mjs).
 // Zeigt live, was Claude tut, fasst Arbeitsschritte zusammen und bietet „Rückgängig“ pro Auftrag.
@@ -255,7 +256,8 @@ export function startChat(project, editor) {
       if (draft.slug === project) dispatchEvent(new CustomEvent('spielwerk:draft', { detail: draft.text }))
     }
   } catch { /* Auch ohne Sitzungsspeicher bleibt der Chat nutzbar. */ }
-  const send = async text => { const r = await api('/api/chat', { text, project, context: context(project, editor) }); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
+  const client=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+  const send = async (text,develop=false) => { const r = await api('/api/chat', { text, project, context: context(project, editor),client,quality:{...brief(project,editor,text),develop:develop===true} }); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
 
   // ---------- Einträge ----------
   function add(m) {
@@ -383,10 +385,21 @@ export function startChat(project, editor) {
         if (!ev.modeSaved && !ev.busy && savedMode && savedMode !== ev.mode && savedMode in MODES && savedMode !== 'meisterwerk') api('/api/settings', { mode: savedMode })
         if (!ev.history.length) empty()
         ev.history.forEach(add); setBusy(ev.busy, ev.kind || 'run'); pinned = true; log.scrollTop = log.scrollHeight
+        try{
+          const next=JSON.parse(sessionStorage.getItem('studio-develop'))
+          if(next?.slug===project&&project.startsWith('studio-')){
+            sessionStorage.removeItem('studio-develop')
+            if(ev.busy||limitLevel()==='rot'){input.value=next.text;input.dispatchEvent(new Event('input'))}
+            else send(next.text,true).then(ok=>{if(!ok)input.value=next.text})
+          }
+        }catch{}
         if (ev.activity) showActivity(ev.activity, ev.live)
         if (ev.build && !ev.build.ok && ev.build.err !== 'noch nicht gebaut') errorCard('Das Spiel lässt sich gerade nicht bauen:\n' + ev.build.err, 'Der Bau ist fehlgeschlagen. Bitte repariere das:\n' + ev.build.err)
         if (ev.watchOk === false) add({ role: 'error', text: 'Automatisches Neuladen geht nicht (Node.js zu alt?). Lade die Seite nach Änderungen selbst neu.' })
       } else if (ev.type === 'msg') { add(ev.m); if (ev.m.role === 'done' && document.hidden) document.title = '✓ Fertig – ' + baseTitle }
+      else if(ev.type==='quality'&&ev.client===client&&ev.project===project){
+        import('./probe.js').then(m=>m.inspectPreview(project)).catch(e=>({results:[{ok:false,required:true,text:String(e.message).slice(0,380)}]})).then(data=>api('/api/quality',{key:ev.key,...data}))
+      }
       else if (ev.type === 'busy') setBusy(ev.v, ev.kind)
       else if (ev.type === 'activity') { if (busy) showActivity(ev.a, ev.live) }
       else if (ev.type === 'settings') showSettings(ev)

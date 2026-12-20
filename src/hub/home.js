@@ -20,7 +20,7 @@ export async function home(games, slug, projects) {
   library.textContent = 'Bibliothek'
   document.querySelector('.brand b').after(library)
   library.onclick = () => dialog.showModal()
-  el('.disk').onclick = settings
+  el('.disk').onclick = () => settings(slug,games)
   const recent = store.list('sw-recent').filter((k) => Object.hasOwn(games, k))
   function remember(k) {
     store.set('sw-recent', [k, ...recent.filter((id) => id !== k)].slice(0, 5))
