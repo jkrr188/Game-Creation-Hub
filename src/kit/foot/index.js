@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu'
 import { applyStyle, styleBase } from '../styles.js'
 import { PREFS, shadowsOn } from '../prefs.js'
 import { loadModel, modelSpec, reportModelError, loadTextureSet, groundSpec, loadSky, collectTriangles } from '../assets.js'
-import { WEAPONS, ATTACHMENTS, ATTACHMENT_IDS, attachmentsOf, weaponStats, schrankIds, setzeAufsatz, packe, TYPEN, evalCount, squadFor, MODE_NAMES, CAR, POW } from './data.js'
+import { WEAPONS, ATTACHMENTS, weaponStats, TYPEN, evalCount, squadFor, MODE_NAMES, CAR, POW } from './data.js'
 import { buildBau } from './stadt.js'
 import { fmat, fmesh, restyle, boxGeo, settleMat, settleTree } from './mats.js'
 import { Parts } from './parts.js'
@@ -14,12 +14,11 @@ import { buildSoldier, pose, setSquad } from './soldier.js'
 import { createKontext, G_WORLD, G_PLAYER, G_ENEMY, G_HEAD, G_PROP, G_GLASS, grp, qmask, clamp, lerp, wrap, surfaceOf, entsorge } from './kontext.js'
 import { createEffekte } from './effekte.js'
 import { createAutos } from './autos.js'
+import { createSchrank } from './schrank.js'
 
 export { footSetup, WEAPONS, ATTACHMENTS, weaponStats, ZEITEN } from './data.js'
 export { surfaceOf } from './kontext.js'
 export const defineGame = spec => spec
-
-const urLoadout = new WeakMap() // Ausrüstung aus game.js, bevor der Waffenschrank etwas ändert („Zurücksetzen“)
 
 export function runFoot(opts) {
   const S = createKontext(opts)
@@ -369,14 +368,14 @@ export function runFoot(opts) {
   const typing = t => t?.closest?.('input,textarea,select,[contenteditable]')
   // Waffenschrank offen: E oder Esc schließt, alle anderen Spiel-/Hub-Kürzel ruhen (Tab, Enter, Leertaste bedienen die Knöpfe)
   const kdS = e => {
-    if (!schrankAuf || typing(e.target)) return
+    if (!S.schrank.auf || typing(e.target)) return
     e.stopImmediatePropagation()
-    if (e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); if (!e.repeat) schrank('zu') }
+    if (e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); if (!e.repeat) S.schrank.aktion('zu') }
   }
   addEventListener('keydown', kdS, true)
   const kd = e => {
     if (typing(e.target)) return
-    if (e.code === 'KeyE' && lager.length && !e.repeat) { schrank('auf'); if (schrankAuf) return }
+    if (e.code === 'KeyE' && S.schrank.lager.length && !e.repeat) { S.schrank.aktion('auf'); if (S.schrank.auf) return }
     keys.add(e.code)
     if (/^Digit[1-9]$/.test(e.code)) edges.slot = +e.code.slice(5) - 1
     if (e.code === 'KeyG') edges.nade = true
@@ -400,7 +399,7 @@ export function runFoot(opts) {
   let suppressFire = false, pausedByLock = false
   const plc = () => {
     locked = document.pointerLockElement === canvas
-    if (!locked && lockWanted && !schrankAuf && !g.paused && !g.over && !stage.classList.contains('photo') && running()) { g.paused = true; pausedByLock = true }
+    if (!locked && lockWanted && !S.schrank.auf && !g.paused && !g.over && !stage.classList.contains('photo') && running()) { g.paused = true; pausedByLock = true }
   }
   const running = () => hud.shell?.laeuft?.() ?? !document.querySelector('#startOv:not(.hidden)')
   // mousemove liefert der Browser direkt vor jedem Bild, schon zusammengefasst. (pointerrawupdate feuert bei 1000-Hz-Mäusen
@@ -435,7 +434,7 @@ export function runFoot(opts) {
   function takeLook() {
     const pl = S.pl
     const T = fhud.touch
-    if (pl.alive && !g.paused && !schrankAuf) {
+    if (pl.alive && !g.paused && !S.schrank.auf) {
       const p = P(), sens = 0.0022 * (p.sens || 1) * (PREFS.sens || 1) * (S.fovNow / p.fov)
       pl.yaw -= (look.x + T.look.x * 1.9) * sens; pl.pitch = clamp(pl.pitch - (look.y + T.look.y * 1.9) * sens * (PREFS.invertY ? -1 : 1), -1.5, 1.5)
     }
@@ -1005,79 +1004,7 @@ export function runFoot(opts) {
     return lebende
   }
   S.autos = createAutos(S)
-  // ---------- schrank ----------
-  // ---------- Waffenschrank (Taste E, Handy-Knopf SCHRANK) ----------
-  // Waffen und Aufsätze im Spiel wählen. Das Spiel steht so lange still (eigener Schalter, nicht g.paused). Die Wahl liegt im
-  // Browser (spielwerk-schrank:<slug>) und wird in spec.loadout geschrieben, dort lesen alle Waffenwerte live.
-  const lager = schrankIds(spec), lagerKey = `spielwerk-schrank:${spec.slug || spec.title}`
-  let schrankAuf = false, schrankSel = null
-  if (lager.length && !urLoadout.has(spec.loadout)) urLoadout.set(spec.loadout, JSON.stringify(spec.loadout))
-  function ladeSchrank() {
-    if (!lager.length) return
-    let s = null; try { s = JSON.parse(localStorage.getItem(lagerKey)) } catch { }
-    if (!s || typeof s !== 'object') return
-    const da = new Set([...lager, ...S.loadout()]), w = Array.isArray(s.waffen) ? [...new Set(s.waffen)].filter(id => da.has(id)) : []
-    if (w.some(id => WEAPONS[id].type !== 'grenade')) spec.loadout.weapons = w
-    for (const id of lager) { const m = s.mods?.[id]; if (m && typeof m === 'object' && !Array.isArray(m)) spec.loadout[id] = Object.fromEntries(Object.entries(m).filter(([a, v]) => ATTACHMENTS[a] && typeof v === 'boolean')) }
-  }
-  function merkeSchrank() {
-    const mods = {}; for (const id of lager) if (spec.loadout[id]) mods[id] = Object.fromEntries(ATTACHMENT_IDS.filter(a => ATTACHMENTS[a].fits.includes(id)).map(a => [a, attachmentsOf(spec, id).includes(a)]))
-    try { localStorage.setItem(lagerKey, JSON.stringify({ waffen: S.pl.weapons, mods })) } catch { }
-  }
-  function setzeWaffen(liste, hand) {
-    const pl = S.pl
-    const alt = curId(), soll = hand && WEAPONS[hand].type !== 'grenade' ? hand : alt
-    spec.loadout.weapons = [...liste]; pl.weapons = [...liste]
-    for (const id of liste) if (!pl.ammo[id]) { const w = weaponStats(spec, id); pl.ammo[id] = { mag: w.mag, reserve: w.reserve } } // nur beim ersten Mal voll
-    pl.cur = Math.max(0, liste.indexOf(soll))
-    if (curId() !== alt) { pl.swapT = 0.42; pl.reloadT = 0; pl.burst = 0; pl.autoReload = null }
-  }
-  function schrankDaten() {
-    const pl = S.pl
-    const id = schrankSel, w = weaponStats(spec, id), roh = weaponStats({ weapons: spec.weapons, loadout: { [id]: Object.fromEntries(ATTACHMENT_IDS.map(a => [a, false])) } }, id)
-    const z = (v, d = 0) => v.toLocaleString('de-DE', { maximumFractionDigits: d }), an = attachmentsOf(spec, id)
-    const genau = x => 1 - Math.min(1, Math.sqrt(x.ads / 0.06)), ruhig = x => 1 - Math.min(1, x.kick[0] / 0.1)
-    const zeile = (t, f, txt) => [t, f(w), f(roh), txt]
-    const werte = [zeile('Schaden', x => x.dmg * (x.pellets || 1) / 160, w.pellets > 1 ? `${z(w.dmg)} × ${w.pellets}` : z(w.dmg))]
-    if (w.splash) werte.push(zeile('Umkreis', x => x.splash / 8, z(w.splash, 1) + ' m'))
-    if (w.type === 'grenade') werte.push(zeile('Vorrat', x => (x.reserve + 1) / 8, z(w.reserve + 1)))
-    else {
-      werte.push(zeile('Feuerrate', x => x.rpm / 950, z(w.rpm) + '/min'))
-      if (w.type !== 'rocket') werte.push(zeile('Genauigkeit', genau, z(genau(w) * 100) + ' %'), zeile('Kontrolle', ruhig, z(ruhig(w) * 100) + ' %'))
-      werte.push(zeile('Reichweite', x => x.range / 450, z(w.range) + ' m'), zeile('Magazin', x => x.mag / 100, z(w.mag)), zeile('Nachladen', x => 1 - Math.min(1, x.reload / 5), z(w.reload, 1) + ' s'))
-    }
-    const plaetze = new Map()
-    for (const a of ATTACHMENT_IDS) { const A = ATTACHMENTS[a]; if (!A.fits.includes(id)) continue; if (!plaetze.has(A.platz)) plaetze.set(A.platz, []); plaetze.get(A.platz).push({ id: a, name: A.name, hint: A.hint, an: an.includes(a) }) }
-    const lang = pl.weapons.filter(x => WEAPONS[x].type !== 'grenade').length
-    return { titel: `${lang} von ${spec.loadout.max || 3} Waffen dabei`, waffen: lager.map(x => ({ id: x, name: WEAPONS[x].name, an: pl.weapons.includes(x) })), sel: id, name: w.name, werte, plaetze: [...plaetze] }
-  }
-  function schrank(a, v) {
-    const pl = S.pl
-    if (!lager.length || !pl) return
-    if (a === 'auf') {
-      if (schrankAuf || !pl.alive || g.over || g.paused || !running() || stage.classList.contains('photo')) return
-      schrankAuf = true; schrankSel = lager.includes(curId()) ? curId() : lager[0]
-      leeren(); pl.nadeHeld = false; pl.sprint = false
-      if (locked) document.exitPointerLock?.()
-    } else if (!schrankAuf) return
-    else if (a === 'zu') { schrankAuf = false; leeren(); fhud.schrank.zeige(null); sfx.swap(); click(); return }
-    else if (a === 'wahl' && lager.includes(v)) schrankSel = v
-    else if (a === 'packen' && lager.includes(v)) { schrankSel = v; const neu = packe(pl.weapons, v, { max: spec.loadout.max || 3, hand: curId() }); setzeWaffen(neu, neu.includes(v) ? v : null) }
-    else if (a === 'mod' && ATTACHMENTS[v]) setzeAufsatz(spec, schrankSel, v, !attachmentsOf(spec, schrankSel).includes(v))
-    else if (a === 'neu') {
-      const ur = JSON.parse(urLoadout.get(spec.loadout))
-      for (const id of lager) if (ur[id]) spec.loadout[id] = ur[id]; else delete spec.loadout[id]
-      setzeWaffen((ur.weapons || S.loadout()).filter(id => WEAPONS[id]), ur.start)
-    }
-    magKappen(); S.curW = stats()
-    if (a === 'neu') { try { localStorage.removeItem(lagerKey) } catch { } } else if (a === 'packen' || a === 'mod') merkeSchrank()
-    sfx.swap(); fhud.schrank.zeige(schrankDaten())
-  }
-  // Ein Regler der Werkstatt hat Waffen oder Aufsätze geändert: Schrank-Speicher und offener Dialog ziehen nach
-  function nachRegler(key) {
-    if (/^loadout\./.test(key) && lager.length) { let da = false; try { da = !!localStorage.getItem(lagerKey) } catch { } if (da) merkeSchrank() }
-    if (schrankAuf) fhud.schrank.zeige(schrankDaten())
-  }
+  S.schrank = createSchrank(S)
   // ---------- viewmodel ----------
   const vm = { root: new THREE.Group(), gun: null, key: '', guns: new Map(), kick: 0, flashT: 0, flashScale: 1, sway: new THREE.Vector2(), lastYaw: 0, lastPitch: 0, ads: 0, retract: 0, t: 0, laser: null, dot: null, arc: null }
   camera.add(vm.root)
@@ -1290,7 +1217,7 @@ export function runFoot(opts) {
     else if (!touch && !locked && running() && !g.paused) hint = 'Klicken – Maus fangen'
     else if (g.paused && pausedByLock) hint = 'Pause – klicken zum Weiterspielen'
     else if (touch && asp < 0.8 && g.time < 8) hint = 'Tipp: Handy quer halten'
-    else if (!touch && lager.length && g.time < 9) hint = 'E – Waffenschrank'
+    else if (!touch && S.schrank.lager.length && g.time < 9) hint = 'E – Waffenschrank'
     fhud.update({ hp: pl.hp, maxHp: pl.maxHp, mag: a.mag, reserve: a.reserve, low: a.mag <= Math.ceil(w.mag * 0.25), weapon: w.name, mode: MODE_NAMES[mode] || mode,
       attach: w.attach.map(x => ATTACHMENTS[x].name).join(' · '), spreadPx, ads: pl.ads > 0.6 && w.type !== 'grenade', scope: vm.scoped, hint, stamina: pl.stamina,
       slots: pl.weapons.map((id, i) => [i + 1, WEAPONS[id].short || WEAPONS[id].name, i === pl.cur]) })
@@ -1315,7 +1242,7 @@ export function runFoot(opts) {
     if (!pl) return
     S.frisch()
     keepPrev()
-    if (g.paused || schrankAuf) return
+    if (g.paused || S.schrank.auf) return
     takeLook()
     g.time += dt
     call('tick', dt); call('step', dt)
@@ -1356,7 +1283,6 @@ export function runFoot(opts) {
   S.eingabe = { readInput, takeLook, setInput, running, lock: click, leeren, dispose: eingabeDispose, get locked() { return locked }, get pausedByLock() { return pausedByLock } }
   S.waffen = { stats, curId, weaponStep, fire: () => fire(S.curW), reload: () => startReload(S.curW), selectWeapon, spreadNow, stepProjs, explode, suppress, give, magKappen, wirf, kiste: dropCrate, stepKisten, kistenBild, dispose: waffenDispose }
   S.ki = { spawnEnemy, stepEnemy, damageEnemy, killEnemy, alertEnemy, findCover, enemyShoot, startWave, liste: kiListe }
-  S.schrank = { aktion: schrank, get auf() { return schrankAuf }, laden: ladeSchrank, merken: merkeSchrank, daten: schrankDaten, nachRegler, lager }
   S.viewmodel = { vm, rebuild: vmRebuild, update: updateViewModel, muzzleWorld, ankerWelt: vmWorld, dispose: vmDispose }
   S.bild = { render, keepPrev, setAlpha, applyLook, himmel: applyHimmel }
   return {
@@ -1368,7 +1294,7 @@ export function runFoot(opts) {
       if (restore) { S.look.style = restore.style || S.look.style; S.look.quality = restore.quality || S.look.quality; g.score = restore.score || 0 }
       buildWorld()
       world.step() // Kollider für Abfragen bekannt machen
-      ladeSchrank()
+      S.schrank.laden()
       makePlayer(restore?.player)
       world.step()
       S.curW = stats()
@@ -1397,7 +1323,7 @@ export function runFoot(opts) {
       S.frisch(); S.curW = stats()
       if (key === 'world.nass') S.bau?.setNass(spec.world?.nass)
       if (/^(weapons|loadout)\./.test(key)) magKappen()
-      nachRegler(key) // Regler und Schrank bleiben gleich
+      S.schrank.nachRegler(key) // Regler und Schrank bleiben gleich
     },
     setGround: v => setGround(v),
     async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyHimmel(); return true },
