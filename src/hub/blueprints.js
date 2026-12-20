@@ -70,9 +70,33 @@ export const kits = {
   },
 }
 
+// Keep exclusions out of keyword selection, preserving the original idea for Claude.
+export function positive(idea) {
+  return idea
+    .toLowerCase()
+    .replace(/\b\d+\s*fps\b/g, ' ')
+    .replace(/\b(?:ohne|kein(?:e|en|em|er|es)?|nicht|without|no)\s+(?:[a-zäöüß-]+\s+und\s+)?[a-zäöüß-]+/g, ' ')
+}
+function choose(text) {
+  // Explicit genre words outrank incidental words like "Auto" or "Insel".
+  const primary = [
+    ['downhill', /downhill|mountainbike|\bmtb\b/],
+    ['dreckflug-mx', /motocross|motorrad|dirtbike|\bmx\b/],
+    ['rallye', /rally/],
+    ['nachtflut', /survival|nachtflut/],
+    ['sternensprung', /platform|plattform|plattformer|jump.?n.?run/],
+    ['strassenrausch', kits.strassenrausch.match],
+    ['haeuserkampf', /häuserkampf|straßenkampf|strassenkampf|shooter|gunfight/],
+  ]
+  const specific = primary
+    .map(([id, re]) => ({ id, at: text.search(re) }))
+    .filter((x) => x.at >= 0)
+    .sort((a, b) => a.at - b.at)
+  return specific[0]?.id || Object.keys(kits).find((k) => kits[k].match.test(text))
+}
 export function plan(idea, choice = '') {
-  const text = idea.toLowerCase()
-  const id = choice || Object.keys(kits).find((k) => kits[k].match.test(text))
+  const text = positive(idea)
+  const id = choice || choose(text)
   if (!Object.hasOwn(kits, id)) return null
   const changes = {},
     labels = {}
@@ -91,7 +115,23 @@ export function plan(idea, choice = '') {
     changes[key] = n * factor
     labels[key] = n + ' ' + unit
   }
-  if (id === 'nachtflut') {
+  function set(key, value, label) {
+    changes[key] = value
+    labels[key] = label
+  }
+  if (id === 'dreckflug-mx' && /ohne gegner|keine gegner|no opponents/i.test(idea))
+    set('race.opponents', 0, 'Freie Fahrt')
+  if (id === 'rallye' || id === 'downhill') {
+    const bike = id === 'downhill'
+    const speed = text.match(/\b(\d{2,3})\s*(?:km\/h|kmh|kph)\b/)
+    if (speed && +speed[1] >= (bike ? 36 : 72) && +speed[1] <= (bike ? 108 : 216))
+      set('route.max', Number((+speed[1] / 3.6).toFixed(3)), speed[1] + ' km/h')
+    if (!bike) {
+      if (/ohne (fahrhilfe|assistenz)|keine fahrhilfe/i.test(idea)) set('route.assist', 0, 'Fahrhilfe aus')
+      else if (/einsteiger|anfänger|leicht zu fahren/.test(text)) set('route.assist', 0.85, 'Fahrhilfe erhöht')
+      if (/ohne (beifahrer|ansagen)|keine ansagen/i.test(idea)) set('route.voice', false, 'Ansagen aus')
+    }
+  } else if (id === 'nachtflut') {
     number(/(?<![\d.,-])(\d+)\s*hp\b/, 'player.hp', 30, 400, 10, 'HP')
     number(/(?<![\d.,-])(\d+)\s*(?:zombies|infizierte)\b/, 'rules.count', 2, 10, 1, 'Infizierte zu Beginn')
   } else if (id === 'haeuserkampf') {

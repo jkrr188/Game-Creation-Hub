@@ -1,3 +1,4 @@
+import { positive } from '../src/hub/blueprints.js'
 import { readdirSync, readFileSync, statfsSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { inventory } from './inventory.mjs'
@@ -7,6 +8,7 @@ const MB = 1048576
 const limit = (v, min, max, d) => (Number.isInteger(v) && v >= min && v <= max ? v : d)
 export function normalize(q = {}) {
   return {
+    highReview: q.highReview === true,
     target: limit(q.target, 70, 100, 95),
     budget: limit(q.budget, 1000, 2000000, 60000),
     auto: q.auto === true,
@@ -119,7 +121,7 @@ export async function provision({ root, project, q, text, assets, notify, stoppe
       if (e.name === project || q.refs.includes(e.name)) local.push({ ...item, game: e.name })
     }
   }
-  for (const [, term, category] of requests.filter(([re]) => re.test(text)).slice(0, 2)) {
+  for (const [, term, category] of requests.filter(([re]) => re.test(positive(text))).slice(0, 2)) {
     if (stopped()) break
     const matches = (item) => term.split(' ').every((w) => (item.name + ' ' + item.id).toLowerCase().includes(w))
     const existing = local.find(matches)

@@ -694,3 +694,10 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .qualityPrefs button{margin-top:14px;background:#daf38b;color:#17220d}
 .qualityPrefs output{color:#daf38b}
 .qNumbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:4px 16px}
+
+.promptFocus{display:block;color:var(--muted,#96a9b5);font-size:12px;line-height:1.45;padding:5px 14px;overflow-wrap:anywhere}
+.promptFocus[hidden]{display:none}
+.game-review{align-self:stretch;font-size:12px;line-height:1.55;border:1px solid #87939f40;padding:9px 12px;border-radius:12px}
+.game-review summary{cursor:pointer;font-weight:600}
+.game-review img{display:block;width:100%;margin:10px 0;border-radius:7px}
+.game-review .failed{color:#ffb47d}

@@ -1,8 +1,10 @@
+import { positive } from './blueprints.js'
 import { available } from './modules.js'
 import { store } from './tune.js'
 
 export const defaults = {
   review: true,
+  highReview: false,
   auto: true,
   cacheMB: 2048,
   assetsMB: 15360,
@@ -25,7 +27,8 @@ export function qualityPanel(dialog, slug, games) {
  <label><input name="blender" type="checkbox"> Blender für vereinfachte statische Modelle nutzen, falls installiert</label>
  <p>Der lokale Chat sucht bei konkreten Modell- oder Materialwünschen nach CC0-Inhalten und optional CC BY 4.0 in den angebundenen Katalogen. Kein automatischer Download von Programmcode.</p>
  <label><input name="review" type="checkbox"> Meisterwerk · Spieltests und Bildprüfung automatisch wiederholen</label>
- <p>Bis zu acht Durchläufe. Das gerenderte Spielbild und die Prüfergebnisse gehen an Claude. Stopp beendet die Reihe.</p>
+ <label><input name="highReview" type="checkbox"> Bildprüfung auf Hoch (mehr GPU und Ladezeit)</label>
+ <p>Bis zu acht Durchläufe. Drei Spielbilder je Runde und die Prüfergebnisse gehen an Claude. Stopp beendet die Reihe.</p>
  <div class="qNumbers">
  <label>Browserkopien · MB<input type="number" name="cacheMB" min="0" max="1000000" required></label>
  <label>Automatische Asset-Downloads · MB<input type="number" name="assetsMB" min="0" max="1000000" required></label>
@@ -96,7 +99,7 @@ export function qualityPanel(dialog, slug, games) {
 export function brief(project, editor, text) {
   const settings = preferences()
   const presets = available(editor.runtime, editor.rows)
-    .filter(([, pattern]) => pattern.test(text))
+    .filter(([, pattern]) => pattern.test(positive(text)))
     .map(([name, , params]) => ({ name, params }))
   return {
     ...settings,

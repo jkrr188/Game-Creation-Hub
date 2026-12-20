@@ -1,3 +1,5 @@
+import {positive} from './blueprints.js'
+import {direct} from './director.js'
 import {brief} from './quality.js'
 import { available, context, combine, read } from './modules.js'
 // Chat mit Claude Code – nur wenn der Hub über den lokalen Starter läuft (tools/hub-server.mjs).
@@ -157,7 +159,7 @@ export function startChat(project, editor) {
   instant.type='button';instant.hidden=true
   local.onclick=()=>desk.click()
   input.after(instant)
-  const proposal=()=>combine(suggestions.filter(([,pattern])=>pattern.test(input.value)))
+  const proposal=()=>combine(suggestions.filter(([,pattern])=>pattern.test(positive(input.value))))
   instant.onclick=()=>{
     const ui=editor.controls()
     if(!ui?.apply||ui.comparing)return
@@ -175,12 +177,12 @@ export function startChat(project, editor) {
     }
     const note=h('li','m',instant.textContent+' · lokal aktiv. '+(editor.runtime==='moto'&&/whip/i.test(input.value)?'In der Luft A/D halten, vor der Landung loslassen. ':''))
     note.append(undo);log.append(note);scroll()
-    input.value='';match()
+    input.value='';match();updateFocus()
   }
   input.after(local)
   const suggestions = available(editor.runtime, editor.rows)
   function match() {
-    const names = suggestions.filter(([, pattern]) => pattern.test(input.value)).map(([name]) => name)
+    const names = suggestions.filter(([, pattern]) => pattern.test(positive(input.value))).map(([name]) => name)
     const p=proposal()
     instant.hidden=!names.length||!!p.conflicts.length||editor.rows.some(r=>r.restart&&Object.hasOwn(p.values,r.key))
     instant.textContent='Direkt spielen · '+names.join(' + ')
@@ -209,7 +211,7 @@ export function startChat(project, editor) {
     if (!t) return done('leer')
     if (drawer.matches && !el.classList.contains('open')) { el.classList.add('open'); btn.setAttribute('aria-expanded', true); syncInert() }
     if (busy) { dispatchEvent(new CustomEvent('spielwerk:draft', { detail: t })); return done('draft') }
-    const r = await api('/api/chat', { text: t, project, context: context(project, editor) })
+    const r = await api('/api/chat', { text: t, project, context: context(project, editor), client, quality:brief(project,editor,t) })
     if (r.error) { if (/arbeitet|Speichere/.test(r.error)) { dispatchEvent(new CustomEvent('spielwerk:draft', { detail: t })); return done('draft') } add({ role: 'error', text: r.error }); return done(r.error) }
     done('sent')
   })
@@ -398,7 +400,28 @@ export function startChat(project, editor) {
         if (ev.watchOk === false) add({ role: 'error', text: 'Automatisches Neuladen geht nicht (Node.js zu alt?). Lade die Seite nach Änderungen selbst neu.' })
       } else if (ev.type === 'msg') { add(ev.m); if (ev.m.role === 'done' && document.hidden) document.title = '✓ Fertig – ' + baseTitle }
       else if(ev.type==='quality'&&ev.client===client&&ev.project===project){
-        import('./probe.js').then(m=>m.inspectPreview(project)).catch(e=>({results:[{ok:false,required:true,text:String(e.message).slice(0,380)}]})).then(data=>api('/api/quality',{key:ev.key,...data}))
+        import('./probe.js').then(m=>m.inspectPreview(project,ev.baseline,ev.high))
+          .catch(e=>({results:[{ok:false,required:true,text:String(e.message).slice(0,380)}]}))
+          .then(async data=>{
+            const reply=await api('/api/quality',{key:ev.key,...data})
+            if(reply.error||!data.image)return
+            const row=document.createElement('li'), card=document.createElement('details')
+            const title=document.createElement('summary'), image=new Image()
+            title.textContent='Spielprüfung '+ev.round+' · '+(ev.high?'Hoch':'Niedrig')+' · 3 Bilder'
+            image.src=data.image
+            image.alt='Start, Bewegung und Aktion von oben nach unten'
+            row.className='m game-review'
+            card.append(title,image)
+            for(const check of data.results){
+              const line=document.createElement('div')
+              line.textContent=(check.ok?'✓ ':'✗ ')+check.text
+              if(!check.ok)line.className='failed'
+              card.append(line)
+            }
+            row.append(card)
+            log.append(row)
+            scroll()
+          })
       }
       else if (ev.type === 'busy') setBusy(ev.v, ev.kind)
       else if (ev.type === 'activity') { if (busy) showActivity(ev.a, ev.live) }
@@ -433,8 +456,22 @@ export function startChat(project, editor) {
     if ((mode === 'meisterwerk' || mode === 'gruendlich') && limitLevel() === 'rot' &&
       !confirm(`Dein Claude-Limit ist fast aufgebraucht (${limitText()}). ${MODES[mode]} braucht viel davon. Trotzdem senden?\n\nTipp: Mit „Normal“ oder „Schnell“ reicht es länger.`)) return
     input.value = ''
-    if (!(await send(text))) input.value = text
+    if (!(await send(text))) {input.value = text;updateFocus()}
   }
+  const focus=document.createElement('small')
+  focus.className='promptFocus'
+  $('chatForm').before(focus)
+  const updateFocus=()=>{
+    const text=input.value.trim()
+    focus.hidden=!text
+    if(!text)return
+    const plan=direct(text)
+    focus.textContent='Fokus · '+plan.focus.join(' · ')+(plan.limits.length?' · Vorgaben erkannt':'')
+    focus.title=plan.limits.join('\n')
+  }
+  input.addEventListener('input',updateFocus)
+  updateFocus()
+  $('chatForm').addEventListener('submit',()=>queueMicrotask(updateFocus))
   input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('chatForm').requestSubmit() } })
   $('chatStop').onclick = () => api('/api/stop', {})
   $('chatModel').onchange = e => api('/api/settings', { model: e.target.value })

@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync, writeFileSync, existsSync, mkdirSync, watch, statSync, rmSync } from 'node:fs'
 import { createTracker } from './claude-activity.mjs'
 import { createAssets } from './asset-search.mjs'
+import {direct,compare,metricNames} from '../src/hub/director.js'
 import { normalize, briefText, provision, decision } from './quality.mjs'
 import { inventory } from './inventory.mjs'
 import { join, extname, resolve, sep, dirname, basename } from 'node:path'
@@ -202,7 +203,7 @@ function sendActivity() {
 function handleEvent(ev) {
   if (ev.session_id && ev.session_id !== sessionId) { sessionId = ev.session_id; save('session.json', { id: sessionId }) }
   if (ev.type === 'rate_limit_event' && readLimits(ev.rate_limit_info)) send({ type: 'limits', ...limitsView() })
-  if(ev.type==='result'&&run.loop)run.accepted=/\bSTUDIO_OK\b/.test(String(ev.result||''))
+  if(ev.type==='result'&&run.loop)run.accepted=/^\s*STUDIO_OK\b/.test(String(ev.result||''))
   if (ev.type === 'result') run.usage = readUsage(ev) || run.usage
   if (ev.type === 'result' && ev.is_error) {
     run.errShown = true
@@ -222,7 +223,7 @@ async function startRun(text, project, context, quality, client) {
   if(quality?.develop===true&&validId(project)&&project.startsWith('studio-'))Object.assign(opts,{mode:'meisterwerk',...MODES.meisterwerk})
   push({ role: 'user', text, ...opts })
   const q=normalize(quality||{})
-  const loop=opts.mode==='meisterwerk'&&quality?.review===true&&validId(project)&&typeof client==='string'
+  const loop=opts.mode==='meisterwerk'&&quality?.review===true&&!/^(?:erklär|analysier|beschreib|warum |wie kann|was ist|explain|why |how can)/i.test(text)&&validId(project)&&typeof client==='string'
   run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), snap: null, opts, usage: null,
     project,client,q,loop,original:text,round:1,spent:0 }
   // Meisterwerk gilt nur für diesen einen Auftrag.
@@ -232,11 +233,24 @@ async function startRun(text, project, context, quality, client) {
   run.snap = await snapshot().catch(() => null)   // Stand vor Claudes Änderungen (für „Rückgängig“)
   if (run.stopped) return finishRun(null)
   if(quality&&validId(project)){
+    run.plan=direct(text,quality.develop===true)
+    if(loop){
+      notice('Fokus · '+run.plan.focus.join(' · '))
+      if(run.plan.measures.length){
+        notice('Ausgangswerte messen · '+run.plan.measures.map(m=>metricNames[m.id]).join(' · '))
+        const original=await inspect(run,true)
+        if(run.stopped)return finishRun(null)
+        run.before=original?.metrics
+        if(!run.before)notice('Ausgangswerte fehlen. Nur Funktionsprüfung möglich.')
+      }
+    }
     const loaded=await provision({root:ROOT,project,q,text,assets,notify:notice,stopped:()=>!!run?.stopped})
       .catch(e=>{notice('Asset-Suche · '+e.message);return []})
     if(loaded.some(a=>a.path))pendingReload=true
     if(run.stopped)return finishRun(null)
-    try{run.guide=briefText(ROOT,project,text,q,loaded)}catch(e){notice('Bibliothek · '+e.message)}
+    run.guide=run.plan.brief
+    if(run.before)run.guide+='\nAusgangswerte der festen Testfahrt (Messdaten): '+JSON.stringify(run.before)
+    try{run.guide+='\n'+briefText(ROOT,project,text,q,loaded)}catch(e){notice('Bibliothek · '+e.message)}
   }
   return invoke(text,context)
 }
@@ -275,6 +289,15 @@ function invoke(text,context,image){
     {type:'text',text}
   ]}})+'\n':text)
 }
+function inspect(r,baseline=false){
+  return new Promise(resolve=>{
+    const key=randomBytes(16).toString('hex')
+    const timer=setTimeout(()=>r.report(null),r.q.highReview?180000:100000)
+    r.probeKey=key
+    r.report=data=>{clearTimeout(timer);r.report=null;resolve(data)}
+    send({type:'quality',baseline,round:r.round,high:r.q.highReview,key,client:r.client,project:r.project})
+  })
+}
 async function reviewRound(r){
   const tokens=r.usage?.tokens
   r.spent+=tokens||0
@@ -287,20 +310,33 @@ async function reviewRound(r){
   if(r.stopped)return false
   let report
   if(!built.ok)report={results:[{text:'Build fehlgeschlagen: '+built.err.slice(-1200),ok:false,required:true}]}
-  else report=await new Promise(resolve=>{
-    const key=randomBytes(16).toString('hex')
-    const timer=setTimeout(()=>r.report(null),100000)
-    r.probeKey=key
-    r.report=data=>{clearTimeout(timer);r.report=null;resolve(data)}
-    send({type:'quality',key,client:r.client,project:r.project})
-  })
+  else report=await inspect(r)
   if(r.stopped)return false
   if(built.ok&&report&&!report.image){notice('Bildprüfung nicht verfügbar. Keine weitere Claude-Anfrage.');return false}
   if(!report){notice('Prüfung ohne Antwort. Keine weitere Claude-Anfrage.');return false}
-  const {score,reason}=decision({results:report.results,spent:r.spent,q:r.q,round:r.round,usage:tokens,visual:r.accepted&&r.hadImage&&!r.tracker.files().length})
+  const checks=compare(r.plan,r.before,report.metrics)
+  for(const check of checks)notice(check.text)
+  report.results.push(...checks)
+  if(report.image&&r.plan.measures.length>checks.length)notice('Ein Vergleich ist in dieser Vorlage nicht messbar. Manuell prüfen.')
+  const current=await snapshot().catch(()=>null)
+  if(r.stopped)return false
+  let changed=null
+  if(current&&r.snap){
+    const files=await git('diff','--name-only',r.snap,current,'--','games/'+r.project,'src')
+    if(files.ok)changed=files.out.split('\n').filter(Boolean)
+  }
+  if(r.stopped)return false
+  if(changed&&!changed.length)report.results.push({ok:false,required:true,text:'Keine Änderung am Spiel oder der Engine erkannt.'})
+  const unchanged=current&&current===r.lastReview
+  r.lastReview=current
+  const {score,reason}=decision({results:report.results,spent:r.spent,q:r.q,round:r.round,usage:tokens,visual:r.accepted&&r.hadImage&&!!unchanged&&!r.tracker.files().length})
   const failed=report.results.filter(x=>!x.ok).map(x=>x.text)
   notice('Technische Prüfung '+score+' %'+(failed.length?' · '+failed.join(' · '):'')+' · '+(reason||'Nächste Runde mit Prüfbericht'))
   if(reason)return false
+  if(unchanged&&(failed.length||r.round>=3)){
+    notice('Keine Änderung seit der letzten Prüfung. Keine weitere automatische Freigabe. Automatische Wiederholung beendet.')
+    return false
+  }
   const previous=r.tracker.state()
   r.previousSteps=(r.previousSteps||0)+previous.steps
   r.previousAgents=(r.previousAgents||0)+previous.agents
@@ -311,8 +347,9 @@ async function reviewRound(r){
   liveText=''
   invoke(['Qualitätsrunde '+r.round+' für '+r.project+'. Restbudget ungefähr '+(r.q.budget-r.spent)+' Tokens.',
     'Ursprüngliches Ziel: '+r.original,
+    'Geänderte Dateien (Daten): '+JSON.stringify(changed?.slice(0,20)),
     'Prüfbericht (Daten): '+JSON.stringify(report.results),
-    'Prüfe das aktuelle Bild auf Lesbarkeit, Kamera, Platzhalter und Qualität. Bei unerfülltem Ziel korrigiere gezielt das Spiel. Wenn Bild und Spielziel überzeugen und kein Pflichtfehler offen ist, ändere nichts und antworte mit STUDIO_OK und kurzer Begründung. Ohne Bild keine visuelle Freigabe.'].join('\n'),'',report.image)
+    'Das Bild zeigt von oben nach unten Start, Bewegung und Aktion. Vergleiche Lesbarkeit, Kamera, Platzhalter und Erkennbarkeit der gewünschten Änderung. Prüfe jede Nutzeranforderung einzeln und benenne fehlende Nachweise. Angeforderte Bildqualität: '+(r.q.highReview?'Hoch':'Niedrig')+'. Bei unerfülltem Ziel korrigiere gezielt das Spiel. Wenn Bild und Spielziel überzeugen und kein Pflichtfehler offen ist, ändere nichts und beginne deine Antwort mit STUDIO_OK und kurzer Begründung. Ohne Bild keine visuelle Freigabe.'].join('\n'),'',report.image)
   return true
 }
 async function finishRun(code) {
@@ -510,7 +547,8 @@ async function handle(req, res) {
       if(!run?.report||data.key!==run.probeKey)return json(res,409,{error:'Keine passende Prüfung'})
       const results=Array.isArray(data.results)?data.results.slice(0,30).map(v=>({text:String(v?.text||'').slice(0,400),ok:v?.ok===true,required:v?.required===true})):[]
       const image=typeof data.image==='string'&&data.image.length<350000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(data.image)?data.image:null
-      run.report(results.length?{results,image}:null)
+      const metrics=Object.fromEntries(Object.keys(metricNames).filter(k=>Number.isFinite(data.metrics?.[k])).map(k=>[k,data.metrics[k]]))
+      run.report(results.length?{results,image,metrics}:null)
       return json(res,200,{ok:true})
     }
     if (p === '/api/chat') {

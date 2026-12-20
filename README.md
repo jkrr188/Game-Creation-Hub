@@ -87,6 +87,13 @@ On wide windows (1241 px and above), switch between draft, editing, system and g
 
 Under **Projekt-DNA**, save the goal, visual direction and rules for this game. The notes stay in local storage and accompany messages to Claude for this project, alongside up to 20 local tuning overrides. Clear the fields and save to remove the notes. **Technik** shows current metrics and exports a JSON profile with the saved notes and game settings. It contains no scene geometry or game code.
 
+## From a prompt to a verified patch
+
+The studio and chat show a live focus summary while you type. Explicit kit selection wins. Automatic matching prioritizes genres over incidental mentions, ignores common exclusions and distinguishes a frame rate like “100 FPS” from a shooter. Examples for the German prompt matcher include “Rallye mit 144 km/h ohne Ansagen” and “Motocross ohne Gegner”. The original request still goes to Claude.
+
+- New project briefs cover a playable first minute, a goal, a distinctive moment and a retry. Patch briefs prioritize preserving existing behavior. Recognized topics add specific guidance for controls, driving, tricks, combat, visuals, onboarding and performance.
+- In Meisterwerk, try “Lass die Rallye schneller beschleunigen”. The hub samples the current preview and the rebuilt game with the same scripted inputs. It compares speed after 1.5 seconds, fractional braking response, steering response or jump height gain when requested and supported. A change must exceed 0.5% in the requested direction and the small numerical tolerance. Unavailable measurements are flagged for manual review. These are short scenarios, not comprehensive handling or balance tests.
+- Expand a test card in the live chat to see start, movement and action frames. The review uses Low by default. Enable **Bildprüfung auf Hoch** for visual work. The server sends the three frames as one JPEG and checks for changed project or engine files before accepting a review. Repeated unchanged rounds with failing checks stop automatically. Screenshots are from the game canvas and omit HTML overlays.
 ## Alpine graphics and performance
 
 Rally, Downhill and MX share instanced roadside vegetation and revised conifer silhouettes. Downhill has separate trail and forest floor textures. High and above add normal and roughness maps to Downhill and Rally surfaces. Ultra uses native output in driving games at automatic scale. Kino and explicit SSAA remain available.
@@ -101,7 +108,7 @@ Use **Lokal starten** for a local template or **Mit Claude entwickeln** to submi
 
 - The studio suggests existing mechanics, tuning presets and local materials. For recognized model and material requests, automatic search can import up to two matching CC0 or enabled CC BY 4.0 assets from supported catalogs. Provider credentials may still be required. Disable automatic search to stay local for assets.
 - Browser packs and automatic project imports have separate default limits of 2,048 and 15,360 MiB. Zero disables new automatic storage in that category. Existing files remain in place. Manual project imports are separate.
-- With review enabled, Meisterwerk rebuilds the preview and runs game-specific checks in an isolated preview frame. The next Claude round receives the report and a JPEG of the game. Keep the hub open. The default 95% target measures technical checks only. Mandatory checks and a visual review without further edits are required for acceptance.
+- With review enabled, Meisterwerk rebuilds the preview and runs game-specific checks in an isolated preview frame. The next Claude round receives the report and a three-frame JPEG of the game. Keep the hub open. The default 95% target measures technical checks only. Mandatory checks and a visual review without further edits are required for acceptance.
 - The default 60,000-token budget is checked **between responses**. One response can exceed it. Cached reads are excluded. Missing usage, a preview timeout or eight rounds stop the loop. Use an actual play session to judge handling, difficulty and fun.
 
 ## Worlds, assets and play checks

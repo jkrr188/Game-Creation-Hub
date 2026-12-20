@@ -1,5 +1,6 @@
+import {direct} from './director.js'
 import { mountWorld } from './world-picker.js'
-import { kits, plan } from './blueprints.js'
+import { kits, plan, positive } from './blueprints.js'
 
 export function openStudio(api, initialIdea = '') {
   const box = document.createElement('dialog')
@@ -33,7 +34,8 @@ export function openStudio(api, initialIdea = '') {
     for (const b of picks) b.setAttribute('aria-pressed', b.dataset.id === choice)
     box.querySelector('strong').textContent = base ? kits[base.id].name + '  ·  ' + kits[base.id].parts : 'Wähle eine Basis oder beschreibe dein Spiel.'
     box.querySelector('section div').textContent = base ? base.labels.join('  ·  ') || 'Standardwerte der Vorlage' : 'Zum Beispiel „Drift mit Turbo“ oder „Plattformer mit Mondgravitation“.'
-    picker.refresh(base?.id, idea.value)
+    if(base&&idea.value.trim())box.querySelector('section div').textContent+=' · '+direct(idea.value,true).focus.join(' · ')
+    picker.refresh(base?.id, positive(idea.value))
     play.disabled = !base
     draft.disabled = form.elements.develop.disabled = !base || !idea.value.trim()
     error.textContent = ''
