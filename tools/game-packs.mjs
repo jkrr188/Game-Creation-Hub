@@ -7,7 +7,8 @@ export async function publishPacks(out, outputs) {
   const files = {}
   const names = {
     'moto.js': 'MX · Flow Whip & Trackbuilding',
-    'trail.js': 'Downhill & Rallye',
+    'trail.js': 'Downhill',
+    'rally/index.js':'Pass 17 · Rallye',
     'foot/index.js': 'Straßenkampf & Survival',
     'huepf/index.js': 'Plattformer',
     'physics.js': 'Rapier · Physik',

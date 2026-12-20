@@ -4,9 +4,10 @@ import nipplejs from 'nipplejs'
 
 export const isCoarsePointer = () => { try { return matchMedia('(pointer: coarse)').matches } catch { return false } }
 
-export function createInput(el, { touch = isCoarsePointer(), touchRoot, moto=false, labels = ['MG', '🚀', '↺'] } = {}) {
+export function createInput(el, { touch = isCoarsePointer(), touchRoot, moto=false, rally=false, labels = ['MG', '🚀', '↺'] } = {}) {
   const keys = new Set(), poll = riderInput()
   const st = { fire: false, alt: false, camNext: false, flip: false, pause: false }
+  let padEdges=0
   let stick = { x: 0, y: 0 }, touchFire = false, touchAlt = false
   const kd = e => {
     const t = e.target
@@ -56,8 +57,14 @@ export function createInput(el, { touch = isCoarsePointer(), touchRoot, moto=fal
       if (stick.x || stick.y) { steer = -stick.x; throttle = Math.abs(stick.y) > 0.15 ? Math.sign(stick.y) * Math.min(1, Math.abs(stick.y) * 1.4) : (Math.abs(stick.x) > 0.3 ? 0.6 : 0) }
       try {
         const gp = !moto && navigator.getGamepads?.()[0]
+        if (rally) {
+          const mask=(gp?.buttons[3]?.pressed?1:0)|(gp?.buttons[1]?.pressed?2:0)|(gp?.buttons[9]?.pressed?4:0)
+          const tap=mask&~padEdges
+          st.camNext ||= !!(tap&1);st.flip ||= !!(tap&2);st.pause ||= !!(tap&4)
+          padEdges=mask
+        }
         if (gp) {
-          const ax = gp.axes[0] || 0; if (Math.abs(ax) > 0.15) steer = -ax
+          const ax = gp.axes[0] || 0; if (Math.abs(ax) > 0.15) steer = rally ? -Math.sign(ax)*Math.pow((Math.abs(ax)-.15)/.85,1.35) : -ax
           const rt = gp.buttons[7]?.value || 0, lt = gp.buttons[6]?.value || 0
           if (rt || lt) throttle = rt - lt
           if (gp.buttons[0]?.pressed || gp.buttons[5]?.pressed) fire = true
