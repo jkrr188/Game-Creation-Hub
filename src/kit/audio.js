@@ -9,8 +9,8 @@ export function createAudio() {
     legacy.gain.setTargetAtTime(isBike ? 0 : 1, t, .018)
     exhaust.gain.setTargetAtTime(isBike ? 1 : 0, t, .018)
   }
-  let ctx = null, master = null, sfxBus = null, engineBus = null, engine = null, engineGain = null, noiseBuf = null, muted = false, volume = 1
-  const mix = { sfx: 1, engine: 1 } // Anteile je Kanal (Werkstatt → Ton)
+  let ctx = null, master = null, sfxBus = null, engineBus = null, musicBus = null, engine = null, engineGain = null, noiseBuf = null, muted = false, volume = 1
+  const mix = { sfx: 1, engine: 1, music: 0.6 } // Anteile je Kanal (Werkstatt → Ton)
   const ok = () => ctx && ctx.state === 'running' && !muted
   function noise() {
     if (noiseBuf) return noiseBuf
@@ -62,6 +62,7 @@ export function createAudio() {
           master = ctx.createGain(); master.gain.value = 0.7 * volume; master.connect(ctx.destination)
           sfxBus = ctx.createGain(); sfxBus.gain.value = mix.sfx; sfxBus.connect(master)
           engineBus = ctx.createGain(); engineBus.gain.value = mix.engine; engineBus.connect(master)
+          musicBus = ctx.createGain(); musicBus.gain.value = mix.music; musicBus.connect(master)
           engine = ctx.createOscillator(); engine.type = 'sawtooth'; engine.frequency.value = 45
           const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500
           engineGain = ctx.createGain(); engineGain.gain.value = 0
@@ -97,15 +98,19 @@ export function createAudio() {
     },
     // Lautstärke 0…1 (geht auch vor dem Freischalten)
     setVolume(v) { volume = Math.max(0, Math.min(1, +v || 0)); if (master) master.gain.value = 0.7 * volume },
-    // Kanäle 0…1: sfx = Effekte (Schüsse, Explosionen, Jubel), engine = Motor
+    // Kanäle 0…1: sfx = Effekte (Schüsse, Explosionen, Jubel), engine = Motor, music = Musik (src/kit/musik.js)
     setMix(o = {}) {
-      for (const k of ['sfx', 'engine']) if (o[k] != null) mix[k] = Math.max(0, Math.min(1, +o[k] || 0))
+      for (const k of ['sfx', 'engine', 'music']) if (o[k] != null) mix[k] = Math.max(0, Math.min(1, +o[k] || 0))
       if (sfxBus) sfxBus.gain.value = mix.sfx
       if (engineBus) engineBus.gain.value = mix.engine
+      if (musicBus) musicBus.gain.value = mix.music
     },
     get mix() { return { ...mix } },
     get volume() { return volume },
     setMuted(m) { muted = m; if (engineGain && ctx) engineGain.gain.value = 0 },
     get running() { return ok() },
+    // Für Module mit eigenen Klängen (Musik): AudioContext und Bus 'sfx' | 'engine' | 'music'; vor dem Freischalten null
+    ctx: () => ctx,
+    bus: name => (name === 'sfx' ? sfxBus : name === 'engine' ? engineBus : name === 'music' ? musicBus : null),
   }
 }
