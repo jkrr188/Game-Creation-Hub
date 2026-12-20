@@ -37,7 +37,8 @@ export function runFoot(opts) {
   S.viewmodel = createViewmodel(S)
   S.bild = createBild(S)
 
-  // ---------- Hauptschritt ----------
+  const reihe = [], orte = [] // Scratch für den Schritt
+
   // ---------- Hauptschritt ----------
   function step(dt) {
     const pl = S.pl
@@ -47,6 +48,7 @@ export function runFoot(opts) {
     if (g.paused || S.schrank.auf) return
     S.eingabe.takeLook()
     g.time += dt
+    S.tickZeit(dt)
     call('tick', dt); call('step', dt)
     if (g.comboT > 0) g.comboT -= dt; else g.combo = 1
     const I = S.I = S.eingabe.readInput()
@@ -68,11 +70,12 @@ export function runFoot(opts) {
       pl.deadT += dt; pl.vel.set(0, 0, 0); pl.ads = Math.max(0, pl.ads - dt / 0.15); pl.sprint = false
       if (!pl.grounded) S.bewegung.movePlayer(dt, { mx: 0, my: 0 })
     }
-    let i = 0
-    for (const e of [...enemies]) S.ki.stepEnemy(e, dt, i++)
+    // erst die Liste festhalten: wer in diesem Schritt dazukommt, läuft ab dem nächsten mit
+    reihe.length = 0; for (const e of enemies) reihe.push(e)
+    for (let i = 0; i < reihe.length; i++) S.ki.stepEnemy(reihe[i], dt, i)
     S.waffen.stepProjs(dt)
     if (cars.length) S.autos.stepCars(dt)
-    if (S.bau) { const others = []; for (const e of enemies) if (e.alive) others.push(e.pos); S.bau.update(dt, pl.pos, others) }
+    if (S.bau) { orte.length = 0; for (const e of enemies) if (e.alive) orte.push(e.pos); S.bau.update(dt, pl.pos, orte) }
     world.step()
     // Welle geschafft?
     if (!free && S.waves && !g.over && g.wave > 0 && S.ki.liste().length === 0) {

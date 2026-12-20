@@ -5,7 +5,7 @@ import { buildGun } from './guns.js'
 import { G_WORLD, G_ENEMY, G_HEAD, G_PROP, qmask, clamp, lerp, wrap, entsorge } from './kontext.js'
 
 export function createViewmodel(S) {
-  const { R, world, root, camera, rnd, stage } = S
+  const { R, world, root, camera, rndBild, stage } = S
   const ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
   const fireDir = new THREE.Vector3(), vmAuge = new THREE.Vector3(), vmVon = new THREE.Vector3()
   const vm = { root: new THREE.Group(), gun: null, key: '', guns: new Map(), kick: 0, flashT: 0, flashScale: 1, sway: new THREE.Vector2(), lastYaw: 0, lastPitch: 0, ads: 0, retract: 0, t: 0, laser: null, dot: null, arc: null }
@@ -87,7 +87,7 @@ export function createViewmodel(S) {
     vm.flashT -= dt
     const fl = gun.userData.flash
     fl.visible = vm.flashT > 0 && vm.flashScale > 0.3
-    if (fl.visible) { fl.rotation.z = rnd() * 6.28; fl.scale.setScalar((0.7 + rnd() * 0.6) * (w.pellets > 1 || w.id === 'scharfschuetze' ? 1.6 : 1) * lerp(1, 0.5, e)) } // im Visier kleiner: Ziel bleibt sichtbar
+    if (fl.visible) { fl.rotation.z = rndBild() * 6.28; fl.scale.setScalar((0.7 + rndBild() * 0.6) * (w.pellets > 1 || w.id === 'scharfschuetze' ? 1.6 : 1) * lerp(1, 0.5, e)) } // im Visier kleiner: Ziel bleibt sichtbar
     // Fernrohr: Waffe aus, Overlay an
     vm.scoped = pl.alive && w.scope && w.id !== 'pistole' && aR > 0.9
     gun.visible = !vm.scoped && pl.alive

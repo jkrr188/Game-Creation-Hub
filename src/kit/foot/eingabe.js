@@ -3,7 +3,7 @@ import { PREFS } from '../prefs.js'
 import { clamp } from './kontext.js'
 
 export function createEingabe(S, stage) {
-  const { hud, fhud, g, canvas, touch, P } = S
+  const { hud, fhud, g, canvas, touch, P } = S // stage = Bühne um das Bild (trägt .photo im Fotomodus)
   let inp = {}
   const keys = new Set(), edges = { slot: null, next: 0, nade: false, mode: false, reload: false, crouchT: false, fire: false }
   let look = { x: 0, y: 0 }, locked = false, lockWanted = false, crouchToggle = false
@@ -50,6 +50,8 @@ export function createEingabe(S, stage) {
   const md = e => { if (locked && e.button === 0) edges.fire = true }
   addEventListener('keydown', kd); addEventListener('keyup', ku); document.addEventListener('mousemove', mm); canvas.addEventListener('mousedown', md)
   canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('click', click); document.addEventListener('pointerlockchange', plc)
+  // Start-Knopf des Hubs (Missionswahl): derselbe Klick fängt gleich die Maus
+  const startAb = hud.shell?.beimStart?.(() => click())
   function readInput() {
     const k = c => keys.has(c), T = fhud.touch
     const I = {
@@ -57,6 +59,7 @@ export function createEingabe(S, stage) {
       fire: !!inp.fire || T.fire, aim: !!(inp.aim || inp.alt) || T.aim, jump: !!(inp.jump || inp.brake) || T.jump,
       sprint: !!(inp.sprint || inp.boost), crouch: !!inp.crouch || k('ControlLeft') || k('ControlRight') || crouchToggle || T.crouch,
       reload: !!(inp.reload || inp.flip) || edges.reload || T.reload, nade: !!inp.nade || edges.nade || T.nade, lookX: inp.lookX || 0, lookY: inp.lookY || 0,
+      use: !!inp.use, lean: +inp.lean || 0, // Benutzen (halten) und Lehnen (−1 links … 1 rechts): bisher nur über setInput (Tests, Probespiel)
     }
     // Hub-Eingabe (W/S = throttle, A/D = steer) und Test-Eingabe (moveX/moveY)
     if (!I.mx && !I.my) { I.mx = inp.moveX ?? -(inp.steer || 0); I.my = inp.moveY ?? (inp.throttle || 0) }
@@ -85,6 +88,7 @@ export function createEingabe(S, stage) {
   function setInput(i) { inp = i || {} }
   function leeren() { keys.clear() } // alle gehaltenen Tasten vergessen (Waffenschrank auf/zu)
   function eingabeDispose() {
+    startAb?.()
     removeEventListener('keydown', kdS, true); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('mousemove', mm); canvas.removeEventListener('mousedown', md)
     canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('click', click); document.removeEventListener('pointerlockchange', plc)
     if (locked) document.exitPointerLock?.()

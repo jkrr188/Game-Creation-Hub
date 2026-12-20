@@ -1,6 +1,6 @@
 // Spieler: Charakter-Controller (laufen, sprinten, ducken, springen), Augpunkt, Schaden.
 import * as THREE from 'three/webgpu'
-import { weaponStats } from './data.js'
+import { WEAPONS, weaponStats } from './data.js'
 import { G_WORLD, G_PLAYER, G_ENEMY, G_PROP, G_GLASS, grp, qmask, clamp, lerp } from './kontext.js'
 
 export function createBewegung(S) {
@@ -29,19 +29,21 @@ export function createBewegung(S) {
     const y = spawnY()
     const body = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, y + 0.9 + 0.05, spawn.z))
     const col = world.createCollider(R.ColliderDesc.capsule(STAND, RAD).setCollisionGroups(grp(G_PLAYER)), body)
-    const weapons = S.loadout(), ammo = {}
+    // Waffen der Startausrüstung, die noch nicht freigeschaltet sind, bleiben daheim (g.frei; ohne Einsatz ist alles frei)
+    const alle = S.loadout(), offen = alle.filter(id => S.frei('waffe:' + id))
+    const weapons = offen.some(id => WEAPONS[id].type !== 'grenade') ? offen : alle, ammo = {}
     for (const id of weapons) { const w = weaponStats(spec, id); ammo[id] = { mag: w.mag, reserve: w.reserve } }
     const start = Math.max(0, weapons.indexOf(spec.loadout?.start))
     S.pl = {
       type: 'player', body, col, pos: new THREE.Vector3(spawn.x, y + 0.05, spawn.z), vel: new THREE.Vector3(), yaw: spawn.yaw, pitch: 0, punch: new THREE.Vector2(),
-      hp: pd.hp, maxHp: pd.hp, alive: true, grounded: true, crouch: 0, crouched: false, stamina: 1, sprint: false, ads: 0, weapons, cur: start, ammo, modes: {},
+      hp: pd.hp, maxHp: pd.hp, alive: true, grounded: true, crouch: 0, crouched: false, lean: 0, slideT: 0, stamina: 1, sprint: false, ads: 0, weapons, cur: start, ammo, modes: {},
       reloadT: 0, reloadTotal: 0, fireCd: 0, burst: 0, trig: false, pumpT: 0, swapT: 0, lastHurt: -99, bob: 0, bobAmt: 0, dip: 0, lastStep: 0, bloom: 0, shots: 0, nadeHeld: false, deadT: 0, fallV: 0,
-      prev: new THREE.Vector3(), prevAds: 0, prevBob: 0, stepOff: 0, stepNew: 0, wantT: 0,
+      prev: new THREE.Vector3(), prevAds: 0, prevBob: 0, prevCrouch: 0, stepOff: 0, stepNew: 0, wantT: 0,
     }
     if (st?.p) { S.pl.pos.set(...st.p); body.setTranslation({ x: st.p[0], y: st.p[1] + 0.9, z: st.p[2] }, true); S.pl.yaw = st.yaw ?? S.pl.yaw; S.pl.pitch = st.pitch ?? 0; S.pl.hp = st.hp ?? S.pl.hp; for (const [k, v] of Object.entries(st.ammo || {})) if (S.pl.ammo[k]) Object.assign(S.pl.ammo[k], v); if (st.weapon) S.pl.cur = Math.max(0, weapons.indexOf(st.weapon)) }
     S.bild.keepPrev()
   }
-  const eyeH = () => lerp(1.62, 1.02, S.pl.crouch)
+  const eyeH = (crouch = S.pl.crouch) => lerp(1.62, 1.02, crouch) // Augenhöhe: 0 = stehend, 1 = geduckt
   function aimDir(out, extraYaw = 0, extraPitch = 0) {
     const pl = S.pl
     const yw = pl.yaw + pl.punch.x + extraYaw, pt = pl.pitch + pl.punch.y + extraPitch
@@ -64,15 +66,16 @@ export function createBewegung(S) {
   function movePlayer(dt, I) {
     const pl = S.pl
     const p = P(), w = S.curW
-    const fwd = new THREE.Vector3(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw)), right = new THREE.Vector3(Math.cos(pl.yaw), 0, -Math.sin(pl.yaw))
+    const vx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw), rx = Math.cos(pl.yaw), rz = -Math.sin(pl.yaw) // vorn und rechts am Boden
     let mx = I.mx, my = I.my; const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml }
     setCrouch(!!I.crouch)
+    pl.crouch = lerp(pl.crouch, pl.crouched ? 1 : 0, 1 - Math.exp(-dt * 12))
     // Zielen und Schießen gehen vor: wer bei gehaltenem Shift zielt oder feuert, hört sofort auf zu sprinten
     const sprintOk = I.sprint && my > 0.3 && !pl.crouched && !I.aim && !I.fire
     pl.sprint = sprintOk && ((pl.ads < 0.3 && pl.reloadT <= 0 && pl.stamina > 0.05 && pl.grounded) || (pl.sprint && pl.stamina > 0))
     if (p.stamina > 0) pl.stamina = clamp(pl.stamina + (pl.sprint ? -dt / p.stamina : dt / (p.stamina * 1.5)), 0, 1)
     let spd = p.speed * (pl.sprint ? p.sprint : 1) * (pl.crouched ? p.crouch : 1) * lerp(1, 0.55, pl.ads) * (w?.mobility ?? 1)
-    const tx = (right.x * mx + fwd.x * my) * spd, tz = (right.z * mx + fwd.z * my) * spd
+    const tx = (rx * mx + vx * my) * spd, tz = (rz * mx + fz * my) * spd
     const acc = pl.grounded ? (ml > 0.05 ? 62 : 46) : 6
     const dvx = tx - pl.vel.x, dvz = tz - pl.vel.z, dl = Math.hypot(dvx, dvz), st = Math.min(dl, acc * dt)
     if (dl > 1e-6) { pl.vel.x += dvx / dl * st; pl.vel.z += dvz / dl * st }
@@ -120,7 +123,7 @@ export function createBewegung(S) {
   function hurtPlayer(n, src, why) {
     const pl = S.pl
     if (!pl.alive || n <= 0 || g.over) return
-    pl.hp -= n; pl.lastHurt = g.time
+    pl.hp -= n; pl.lastHurt = g.time; S.stats.erlitten += n
     hud.hurt?.(); sfx.hurt(); fx.shake(Math.min(0.35, n / 40))
     if (src?.pos) { const dx = src.pos.x - pl.pos.x, dz = src.pos.z - pl.pos.z; fhud.damageFrom(Math.atan2(dx * Math.cos(pl.yaw) - dz * Math.sin(pl.yaw), -dx * Math.sin(pl.yaw) - dz * Math.cos(pl.yaw))) }
     pl.punch.y += 0.02 * (rnd() - 0.3); pl.punch.x += 0.02 * (rnd() - 0.5)

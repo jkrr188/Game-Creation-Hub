@@ -8,16 +8,16 @@ export function createSchrank(S) {
   // ---------- Waffenschrank (Taste E, Handy-Knopf SCHRANK) ----------
   // Waffen und Aufsätze im Spiel wählen. Das Spiel steht so lange still (eigener Schalter, nicht g.paused). Die Wahl liegt im
   // Browser (spielwerk-schrank:<slug>) und wird in spec.loadout geschrieben, dort lesen alle Waffenwerte live.
-  const lager = schrankIds(spec), lagerKey = `spielwerk-schrank:${spec.slug || spec.title}`
+  const lager = schrankIds(spec).filter(id => S.frei('waffe:' + id)), lagerKey = `spielwerk-schrank:${spec.slug || spec.title}`
   let schrankAuf = false, schrankSel = null
   if (lager.length && !urLoadout.has(spec.loadout)) urLoadout.set(spec.loadout, JSON.stringify(spec.loadout))
   function ladeSchrank() {
     if (!lager.length) return
     let s = null; try { s = JSON.parse(localStorage.getItem(lagerKey)) } catch { }
     if (!s || typeof s !== 'object') return
-    const da = new Set([...lager, ...S.loadout()]), w = Array.isArray(s.waffen) ? [...new Set(s.waffen)].filter(id => da.has(id)) : []
+    const da = new Set([...lager, ...S.loadout()]), w = Array.isArray(s.waffen) ? [...new Set(s.waffen)].filter(id => da.has(id) && S.frei('waffe:' + id)) : []
     if (w.some(id => WEAPONS[id].type !== 'grenade')) spec.loadout.weapons = w
-    for (const id of lager) { const m = s.mods?.[id]; if (m && typeof m === 'object' && !Array.isArray(m)) spec.loadout[id] = Object.fromEntries(Object.entries(m).filter(([a, v]) => ATTACHMENTS[a] && typeof v === 'boolean')) }
+    for (const id of lager) { const m = s.mods?.[id]; if (m && typeof m === 'object' && !Array.isArray(m)) spec.loadout[id] = Object.fromEntries(Object.entries(m).filter(([a, v]) => ATTACHMENTS[a] && typeof v === 'boolean' && (!v || S.frei('aufsatz:' + a)))) }
   }
   function merkeSchrank() {
     const mods = {}; for (const id of lager) if (spec.loadout[id]) mods[id] = Object.fromEntries(ATTACHMENT_IDS.filter(a => ATTACHMENTS[a].fits.includes(id)).map(a => [a, attachmentsOf(spec, id).includes(a)]))

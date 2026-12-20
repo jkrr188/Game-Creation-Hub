@@ -7,7 +7,7 @@ import { buildProjectile } from './guns.js'
 import { G_WORLD, G_ENEMY, G_HEAD, G_PROP, qmask, clamp, lerp, entsorge } from './kontext.js'
 
 export function createWaffen(S) {
-  const { R, world, spec, root, audio, hud, fx, sfx, fhud, g, enemies, surfOf, carOf, byCol, cars, rnd, call, later } = S
+  const { R, world, spec, root, audio, hud, fx, sfx, fhud, g, enemies, surfOf, carOf, byCol, cars, rnd, call } = S
   const ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
   const fireDir = new THREE.Vector3(), eyeTmp = new THREE.Vector3(), schussAuge = new THREE.Vector3(), muendung = new THREE.Vector3(), wurfV = new THREE.Vector3(), vorn = new THREE.Vector3()
   const curId = () => S.pl.weapons[S.pl.cur]
@@ -46,7 +46,7 @@ export function createWaffen(S) {
       if (e.state === 'combat' && !e.cover && !e.art.zaeh) e.decideT = Math.min(e.decideT, 0.25 + rnd() * 0.3)
     }
   }
-  function spreadNow(w) {
+  function spreadNow(w = S.curW) {
     const pl = S.pl
     const hs = Math.hypot(pl.vel.x, pl.vel.z)
     let s = lerp(w.spread, w.ads, pl.ads) + pl.bloom + (pl.grounded ? 0 : 0.05) + Math.min(1, hs / 5) * lerp(w.spread * 1.2, w.ads * 2, pl.ads)
@@ -55,11 +55,11 @@ export function createWaffen(S) {
     return s
   }
   function fire(w) {
-    const pl = S.pl
+    const pl = S.pl, vm = S.viewmodel.vm
     const ammo = pl.ammo[w.id]
     if (w.type === 'grenade') return throwNade(w)
     ammo.mag--
-    pl.fireCd = w.interval; pl.shots++
+    pl.fireCd = w.interval; pl.shots++; S.stats.schuesse++
     const eye = S.bewegung.shotEye(schussAuge), muzzle = S.viewmodel.ankerWelt('muzzle', eye, muendung)
     if (w.type === 'rocket') fireRocket(w, eye)
     else {
@@ -90,14 +90,14 @@ export function createWaffen(S) {
     pl.pitch = clamp(pl.pitch + w.kick[0] * 0.35 * ads, -1.5, 1.5); pl.punch.y += w.kick[0] * 0.65 * ads
     pl.yaw += side * 0.4; pl.punch.x += side * 0.6
     pl.bloom = Math.min(w.spread * 2, pl.bloom + w.spread * 0.22 * (w.pellets > 1 ? 0 : 1))
-    S.viewmodel.vm.kick += w.type === 'rocket' ? 1.4 : w.pellets > 1 ? 1.2 : w.id === 'scharfschuetze' ? 1.4 : w.push ?? 0.55
-    S.viewmodel.vm.flashT = w.flash > 0.5 ? 0.034 : 0.02; S.viewmodel.vm.flashScale = w.flash // 1–2 Bilder: Feuer blitzt, verdeckt das Ziel bei Dauerfeuer nicht
+    vm.kick += w.type === 'rocket' ? 1.4 : w.pellets > 1 ? 1.2 : w.id === 'scharfschuetze' ? 1.4 : w.push ?? 0.55
+    vm.flashT = w.flash > 0.5 ? 0.034 : 0.02; vm.flashScale = w.flash // 1–2 Bilder: Feuer blitzt, verdeckt das Ziel bei Dauerfeuer nicht
     if (w.flash > 0.5 && S.quality() !== 'low') fx.flash(muzzle, 0xffb060, w.pellets > 1 || w.type === 'rocket' ? 26 : 14, 0.07, 9)
     fx.shake(w.type === 'rocket' ? 0.12 : w.pellets > 1 ? 0.08 : 0.02)
     // Mündungsrauch: ein Hauch, der nach oben wegzieht (nicht bei Schalldämpfer-„Pfft“ übertrieben)
     if (S.quality() !== 'low' && w.type !== 'grenade') { const sm = muzzle.clone().addScaledVector(fireDir, 0.15); fx.spawn(sm, { n: w.pellets > 1 || w.type === 'rocket' ? 2 : 1, color: 0xb8b4ae, speed: 0.35, size: w.flash > 0.5 ? 0.09 : 0.06, life: 0.7 + rnd() * 0.3, up: 0.25, glow: false, gravity: -0.6, soft: true, grow: 4 }) }
     if (w.id !== 'raketenwerfer' && w.id !== 'schrotflinte' && w.id !== 'scharfschuetze') huelse()
-    if (w.modes[0] === 'pump' || w.modes[0] === 'bolt') { pl.pumpT = w.interval * 0.9; later(() => { sfx.pump(w.id); if (w.id !== 'raketenwerfer') huelse() }, 220) }
+    if (w.modes[0] === 'pump' || w.modes[0] === 'bolt') { pl.pumpT = w.interval * 0.9; S.after(0.22, () => { sfx.pump(w.id); if (w.id !== 'raketenwerfer') huelse() }) }
     sfx.shot(w.sound, { loud: w.loud })
     // Lärm weckt Gegner
     const loudR = 40 * w.loud
@@ -112,7 +112,7 @@ export function createWaffen(S) {
   function throwNade(w) {
     const pl = S.pl
     const ammo = pl.ammo[w.id]; if (ammo.mag <= 0) return
-    ammo.mag--
+    ammo.mag--; S.stats.schuesse++
     const eye = S.bewegung.eyePos(eyeTmp); S.bewegung.aimDir(fireDir, 0, 0.12)
     wurfV.copy(fireDir).multiplyScalar(w.throw); wurfV.x += pl.vel.x * 0.5; wurfV.z += pl.vel.z * 0.5
     wirf(eye.addScaledVector(fireDir, 0.5), wurfV, { w })

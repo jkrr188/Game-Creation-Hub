@@ -9,7 +9,7 @@ import { G_WORLD, G_PLAYER, G_ENEMY, G_HEAD, G_PROP, G_GLASS, grp, qmask, clamp,
 export function createKi(S) {
   const { R, world, spec, root, audio, hud, fx, sfx, fhud, g, enemies, coverPts, surfOf, carOf, byCol, rnd, W, size, E, call, spawn } = S
   const ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
-  const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), augeKi = new THREE.Vector3()
+  const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), augeKi = new THREE.Vector3(), zielV = new THREE.Vector3()
   const squad = W.squad || (styleBase(S.style()) === 'realistic' ? 'stadt' : 'wald')
   // area = [[x, z], …] (Ort daraus wählen, möglichst außer Sicht) · alert = weiß sofort, wo der Spieler ist · hunt = verliert die Spur nie
   // typ = 'soldat' | 'schwer' (Panzerplatten, lange Salven, langsam) | 'sturm' (schnell, drängt nach vorn)
@@ -83,10 +83,12 @@ export function createKi(S) {
     else A.v ? push(A.x, B.z) : push(B.x, A.z)
     return out
   }
+  // Letzte bekannte Stelle des Spielers: je Gegner ein Vektor, der nur überschrieben wird
+  function merke(e, p) { if (e.last) e.last.set(p.x, p.y, p.z); else e.last = new THREE.Vector3(p.x, p.y, p.z) }
   function alertEnemy(e, from, delay = null) {
     if (!e.alive) return
-    e.last = from.clone ? from.clone() : new THREE.Vector3(from.x, from.y, from.z)
-    if (e.state === 'patrol') { e.state = 'alert'; e.react = delay ?? E().reaction * (0.7 + rnd() * 0.6); e.hold = false }
+    merke(e, from)
+    if (e.state === 'patrol') { S.stats.alarme++; e.state = 'alert'; e.react = delay ?? E().reaction * (0.7 + rnd() * 0.6); e.hold = false }
   }
   function findCover(e) {
     if (!E().cover) return null
@@ -128,10 +130,10 @@ export function createKi(S) {
       const inView = pl.alive && dist < e0.sight * (pl.crouched ? 0.75 : 1) && (face < 1.15 || dist < 7 || e.state !== 'patrol')
       e.sees = inView && (S.welt.losTo(ep, pe) || S.welt.losTo(ep, { x: pl.pos.x, y: pl.pos.y + 0.9, z: pl.pos.z }))
     }
-    if (e.sees) { e.seeT += dt; e.last = pl.pos.clone(); e.lostT = 0; e.route = null; e.routeT = 0 }
+    if (e.sees) { e.seeT += dt; merke(e, pl.pos); e.lostT = 0; e.route = null; e.routeT = 0 }
     else {
       e.seeT = 0; e.lostT += dt
-      if (e.hunt && e.state !== 'patrol' && (e.huntT -= dt) <= 0) { e.huntT = 3 + rnd() * 2; e.last = pl.pos.clone() }
+      if (e.hunt && e.state !== 'patrol' && (e.huntT -= dt) <= 0) { e.huntT = 3 + rnd() * 2; merke(e, pl.pos) }
     }
     const weit = !e0.infected && !e.sees && !!e.last && Math.hypot(e.last.x - e.pos.x, e.last.z - e.pos.z) > 12 // unterwegs zum Einsatzort
     // Zustände
@@ -178,7 +180,7 @@ export function createKi(S) {
       }
       if (e.state === 'cover' && e.cover) {
         const c = e.cover, dc = Math.hypot(c.x - e.pos.x, c.z - e.pos.z)
-        if (dc > 0.45) { goal = new THREE.Vector3(c.x, 0, c.z); speed = e0.speed * 1.1 }
+        if (dc > 0.45) { goal = zielV.set(c.x, 0, c.z); speed = e0.speed * 1.1 }
         else {
           e.peekT -= dt
           // unter Beschuss unten bleiben – aber höchstens ~2 s am Stück, dann kurz hoch und zurückschießen
@@ -197,7 +199,7 @@ export function createKi(S) {
         }
         else {
           const want = ld > (e.art.nah ? 9 : 22) ? 1 : ld < (e.art.nah ? 4 : 9) ? -1 : 0
-          goal = new THREE.Vector3(e.pos.x + (-lz / ld) * e.strafe * 3 + lx / ld * want * 3, 0, e.pos.z + (lx / ld) * e.strafe * 3 + lz / ld * want * 3); speed = e0.speed * 0.6
+          goal = zielV.set(e.pos.x + (-lz / ld) * e.strafe * 3 + lx / ld * want * 3, 0, e.pos.z + (lx / ld) * e.strafe * 3 + lz / ld * want * 3); speed = e0.speed * 0.6
         }
       }
       // Schießen in Salven
@@ -291,15 +293,16 @@ export function createKi(S) {
   function damageEnemy(e, n, { head = false, dir = null, src = null, weapon = null } = {}) {
     const pl = S.pl
     if (!e?.alive || n <= 0) return
+    if (src === pl) { S.stats.treffer++; S.stats.schaden += Math.min(n, e.hp); if (head) S.stats.kopf++ }
     e.hp -= n; e.anim.hitT = 0.3; e.anim.hitSide = rnd() < 0.5 ? 1 : -1
     // Getroffen im Freien: gleich neu entscheiden (meist Deckung suchen), nicht stehen bleiben
     e.supp = Math.max(e.supp || 0, 1.5); if (e.state === 'combat' && !e.art.zaeh) e.decideT = Math.min(e.decideT, 0.12 + rnd() * 0.2)
-    if (src === pl || src == null) { alertEnemy(e, pl.pos, 0.2); if (e.state === 'patrol' || e.state === 'alert') { e.state = 'combat'; e.decideT = 0.4 } e.last = pl.pos.clone() }
+    if (src === pl || src == null) { alertEnemy(e, pl.pos, 0.2); if (e.state === 'patrol' || e.state === 'alert') { e.state = 'combat'; e.decideT = 0.4 } }
     if (e.hp <= 0) killEnemy(e, { head, dir, weapon })
     return e.hp <= 0
   }
-  function killEnemy(e, { head, dir, weapon }) {
-    e.alive = false; e.state = 'dead'; listeAlt = true
+  function killEnemy(e, { head, dir, weapon } = {}) {
+    e.alive = false; e.state = 'dead'; listeAlt = true; S.stats.kills++
     e.col.setEnabled(false); e.head.setEnabled(false)
     if (e.cover) e.cover.used = null
     const rel = dir ? wrap(Math.atan2(dir.x, dir.z) - e.yaw) : Math.PI

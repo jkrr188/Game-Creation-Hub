@@ -66,7 +66,7 @@ export function createKontext({ R, scene, camera, renderer, spec, audio, hud }) 
     I: { mx: 0, my: 0, fire: false, aim: false, jump: false, sprint: false, crouch: false, reload: false, nade: false, use: false, lean: 0, lookX: 0, lookY: 0 }, // letzte Eingabe
     makeMat: () => new THREE.MeshBasicMaterial(),
   }
-  S.pick = a => a[Math.floor(Math.random() * a.length)]
+  S.pick = a => a[Math.floor(S.rnd() * a.length)]
 
   // Spieler- und Gegner-Werte: Standard + Spec + Schwierigkeit. Je Schritt einmal gemischt (S.frisch() verwirft), Regler wirken sofort.
   let pMix = null, eMix = null

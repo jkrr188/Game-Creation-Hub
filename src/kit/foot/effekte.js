@@ -74,8 +74,9 @@ export function createEffekte(S) {
     shells.push({ p: pos.clone(), v, rot: new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6), spin: new THREE.Vector3(rnd() * 30, rnd() * 30, rnd() * 30), t: 0, floor: S.pl.pos.y + 0.01, bounced: false })
     sfx.shell(0.4 + rnd() * 0.2)
   }
+  const huM = new THREE.Matrix4(), huQ = new THREE.Quaternion(), huS = new THREE.Vector3()
   function updateShells(dt) {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1)
+    const m = huM, q = huQ, one = huS
     for (let i = shells.length - 1; i >= 0; i--) {
       const s = shells[i]; s.t += dt
       if (s.t > 2.5) { shells.splice(i, 1); continue }

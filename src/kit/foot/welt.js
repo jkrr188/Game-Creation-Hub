@@ -9,7 +9,7 @@ import { Parts } from './parts.js'
 import { G_WORLD, G_GLASS, grp, qmask, surfaceOf, entsorge } from './kontext.js'
 
 export function createWelt(S) {
-  const { R, world, spec, root, camera, hud, g, coverPts, surfOf, carOf, cars, rnd, W, size, half, ctx, ZT, spawn } = S
+  const { R, world, spec, root, camera, hud, coverPts, surfOf, carOf, cars, rnd, W, size, half, ctx, ZT, spawn } = S
   const ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
   const culls = []        // { obj, d } – weit weg = unsichtbar
   let groundMesh = null, groundTex = null, worldModel = null
