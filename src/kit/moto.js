@@ -6,6 +6,7 @@ import {terrainRange} from './moto/distance.js'
 import { yard } from './moto/yard.js'
 // Motocross-Laufzeit: Strecke aus Segmenten -> Höhenkarte, Arcade-Motorrad, Tricks, Ego-Kamera.
 // Rennen gegen KI-Fahrer mit Startgatter + TV-Wiederholung (moto/race.js), Streckenrand (moto/deko.js), Fahrer (moto/bike.js), HUD (moto/hud.js).
+import { artDirection } from './moto/direction.js'
 import * as THREE from 'three/webgpu'
 import { PREFS } from './prefs.js'
 import { applyStyle, texFor, makeMaterial, styleBase, styleCam, texFlat } from './styles.js'
@@ -225,8 +226,13 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   }
   function paint() {
     const pal = COLORS[style] || COLORS[styleBase(style)] || COLORS.toon, a = new THREE.Color(pal.grass), b = new THREE.Color(pal.dirt), c = new THREE.Color()
+    const look = spec.artStyles?.[style]
     // Mit heruntergeladenem Gelände-Boden: Bild in Originalfarbe, Fahrbahn nur leicht erdig getönt
     if (groundTex && texFor(groundTex.set, style) && !texFlat(style)) { if (styleBase(style) === 'realistic') a.set(0xffffff); else a.lerp(WHITE, 0.6); b.lerp(WHITE, 0.45) }
+    if (look) {
+      a.set(look.grass)
+      b.lerp(new THREE.Color(look.road), .55)
+    }
     for (const ch of chunks) {
       const at = ch.geo.attributes.color
       ch.cells.forEach((k, i) => {
@@ -298,8 +304,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     ribbon.visible = true
     const tex = trackTex && texFor(trackTex.set, style)
     const dirtCol = new THREE.Color((COLORS[style] || COLORS[styleBase(style)] || COLORS.toon).dirt)
-    ribbon.userData.matOpts = tex ? { color: 0xffffff, texSet: trackTex.set, texRepeat: 1 / tileOf(trackTex.spec), polygonOffset: true, vertexColors: true }
-      : { color: dirtCol.getHex(), map: rutTex, polygonOffset: true, vertexColors: true }
+    const road = spec.artStyles?.[style]?.road
+    ribbon.userData.matOpts = tex ? { color: road ?? 0xffffff, texSet: trackTex.set, texRepeat: 1 / tileOf(trackTex.spec), polygonOffset: true, vertexColors: true }
+      : { color: road ?? dirtCol.getHex(), map: rutTex, polygonOffset: true, vertexColors: true }
   }
   // Deko-Modelle um die Strecke (ohne Kollision): world.scenery: [{ url, size, along, side, rotateY } | { url, size, pos: [x, y, z] }]
   const scenery = []
@@ -903,6 +910,11 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   const FLIP = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.2, Math.PI, 0, 'YXZ'))
   const stage = renderer.domElement?.parentElement || (typeof document !== 'undefined' ? document.body : null)
   const tracks=tyreLines(root,T,quality==='low'?520:1900)
+  const direction = artDirection(root,T,spec)
+  function restyle() {
+    applyStyle(ctx, style, quality)
+    direction.apply(style)
+  }
   const weather=atmosphere(root,stage,ctx)
   const mx = createMotoHud(stage, { race: raceOn, onReplay: () => { if (!replay.on) startReplay() }, onSkip: stopReplay })
   let camY = 0
@@ -1049,8 +1061,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if (W.sky) { try { ctx.sky = await loadSky(W.sky, { spec }) } catch (e) { reportModelError(e, hud, 'Himmel fehlt – Standard genommen') } }
       if (W.scenery) await loadScenery(W.scenery)
       applyTerrain(); applyTrack()
-      paint(); showDetail(); applyStyle(ctx, style, quality); poseAll(0);
+      paint(); showDetail(); poseAll(0);
       if (building) workshop=yard({tracks,canvas:renderer.domElement,park:spec.track,teleport,T,root,b,model,stage,camera,place,chunks,ribbon,puff,paint,lab:spec.mxMode===2,audio,slug:spec.slug})
+      restyle()
        camera.position.set(b.x - Math.sin(b.yaw) * 6, b.y + 3, b.z - Math.cos(b.yaw) * 6); render(0, true); call('start')
     },
     setInput(i) {
@@ -1070,8 +1083,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       inp = i; if (i.camNext && !workshop?.working) camIndex++
     },
     step, render,
-    setStyle(s) { style = s; paint(); applyTrack(); applyStyle(ctx, style, quality) },
-    setQuality(q) { quality = q; showDetail(); applyStyle(ctx, style, quality) },
+    setStyle(s) { style = s; paint(); applyTrack(); restyle() },
+    setQuality(q) { quality = q; showDetail(); restyle() },
     setCamera(c) { camIndex = Math.max(0, cams.indexOf(c)) },
     get style() { return style }, get quality() { return quality }, get camera() { return cams[camIndex % cams.length] }, get cameras() { return cams },
     state: () => ({ v: 3, style, quality, cam: cams[camIndex % cams.length], score: g.score, s: lastS, player: { p: [b.x, b.y, b.z], hp: 100, ammo: {} }, race: raceInfo() }),
@@ -1091,10 +1104,10 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       spots: () => ({ gate: side(gateS, 0), ziel: side(startS, 0), pits: deko.pits || null, cams: deko.cams, jumps: T.feats.filter(f => f.type === 'double').map(f => ({ ...side(f.s + f.up, 0), name: f.name || '', h: f.h })), bike: { x: b.x, y: b.y, z: b.z, yaw: b.yaw } }),
     },
     // Hub „Sofort anwenden“: Gelände-Boden, Fahrbahn und Himmel live tauschen (null = Standard)
-    async setGround(v) { const gs = groundSpec(v); groundTex = gs ? { set: await loadTextureSet(gs.texture, { spec, gs }), spec: gs } : null; applyTerrain(); applyStyle(ctx, style, quality); return true },
-    async setTrackSurface(v) { const ts = groundSpec(v); trackTex = ts ? { set: await loadTextureSet(ts.texture, { spec, gs: ts }), spec: ts } : null; applyTrack(); applyStyle(ctx, style, quality); return true },
-    async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyStyle(ctx, style, quality); return true },
+    async setGround(v) { const gs = groundSpec(v); groundTex = gs ? { set: await loadTextureSet(gs.texture, { spec, gs }), spec: gs } : null; applyTerrain(); restyle(); return true },
+    async setTrackSurface(v) { const ts = groundSpec(v); trackTex = ts ? { set: await loadTextureSet(ts.texture, { spec, gs: ts }), spec: ts } : null; applyTrack(); restyle(); return true },
+    async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; restyle(); return true },
     world: () => ({ ground: groundTex?.set.dir || null, track: trackTex?.set.dir || null, sky: !!ctx.sky, scenery: scenery.map(o => o.userData.model?.url), ribbon: !!ribbon?.visible }),
-    dispose() { tracks.dispose(); weather.dispose();window.removeEventListener('keydown',riderKeys);workshop?.dispose(); fx.clear(); mx.dispose(); scene.remove(root); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },
+    dispose() { direction.dispose(); tracks.dispose(); weather.dispose();window.removeEventListener('keydown',riderKeys);workshop?.dispose(); fx.clear(); mx.dispose(); scene.remove(root); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },
   }
 }

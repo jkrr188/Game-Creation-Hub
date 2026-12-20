@@ -129,6 +129,12 @@ Survive wave after wave: ram, shoot and blow up barrels. Roof MG and rocket pod 
 
 <img src="docs/images/mx-paddock.jpg" alt="MX &amp; Trackbuilding at the starting gate" width="100%">
 
+**Five MX looks** live in the paddock. Use the arrows or LB/RB to preview them. **Ansicht → Darstellung → Art-Style** groups the five under the game name, with the remaining Hub styles below. The selection is saved locally per game. Weather and quality are independent.
+
+Alpine MX is the default. Below, clockwise from top left, are Red Clay, Night Circuit, Timberline and Race Ink. On the race circuit, Night Circuit marks the track edges in cyan and the outside of turns in amber.
+
+<img src="docs/images/mx-looks.jpg" alt="The same MX start gate in Red Clay, Night Circuit, Race Ink and Timberline" width="100%">
+
 **Build a line and ride it.** In Track Builder, take the excavator with **2**, choose a jump with **N**, then shape the takeoff. Press **T** for a test run and **Y** to return to the machine. On larger displays the side profile overlays your last nearby flight in white over the current terrain in amber. The zero mark is the work point. The chart shows a measured attempt, so it only appears with a flight path once you have landed a jump over 5 m.
 
 <img src="docs/images/mx-worksite.jpg" alt="Excavator and live side elevation at Sunrise" width="100%">

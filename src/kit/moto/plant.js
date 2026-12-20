@@ -404,6 +404,7 @@ export function machine(root, type) {
       geo,
       new T.MeshStandardMaterial({ map: wear, vertexColors: true, metalness: 0.28, roughness: 0.52 }),
     )
+    m.userData.mxPlant = true
     m.castShadow = m.receiveShadow = true
     g.add(m)
   }
