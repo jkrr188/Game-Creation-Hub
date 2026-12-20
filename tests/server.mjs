@@ -430,6 +430,8 @@ try {
   await page.click('#findCats .fchip[data-cat="all"]')
   const mob = await browser.newPage({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true })
   await mob.goto(`http://localhost:${PORT}/`); await mob.waitForSelector('#swHome[open]'); await mob.click('#swHome .play'); await mob.waitForSelector('#chatBtn')
+  await mob.waitForFunction(() => window.__hub?.ready, null, {timeout: 90000})
+  await mob.evaluate(() => { window.__hub.manual = true })
   await mob.click('#chatBtn')
   check(await mob.waitForFunction(() => document.getElementById('chat').getBoundingClientRect().left < 50, null, { timeout: 5000 }).then(() => true, () => false), 'Handy: Chat klappt auf')
   await mob.waitForTimeout(300)
