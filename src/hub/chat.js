@@ -1,4 +1,4 @@
-import { available, context } from './modules.js'
+import { available, context, combine, read } from './modules.js'
 // Chat mit Claude Code – nur wenn der Hub über den lokalen Starter läuft (tools/hub-server.mjs).
 // Zeigt live, was Claude tut, fasst Arbeitsschritte zusammen und bietet „Rückgängig“ pro Auftrag.
 const TOKEN = document.querySelector('meta[name=spielwerk-token]')?.content
@@ -68,7 +68,7 @@ export function startChat(project, editor) {
   desk.setAttribute('aria-haspopup', 'dialog')
   desk.onclick = async () => (await import('./workbench.js')).openWorkbench(project, editor, input.value)
   create.after(desk)
-  const forge = h('button', 'forge-launch', 'Live Forge')
+  const forge = h('button', 'forge-launch', 'Versionen')
   forge.type = 'button'
   desk.after(forge)
   if (!TOKEN) return
@@ -146,20 +146,48 @@ export function startChat(project, editor) {
 
   const $ = id => document.getElementById(id)
   const log = $('chatLog'), input = $('chatIn')
+  window.addEventListener('sw-idea',async e=>(await import('./studio.js')).openStudio(api,e.detail))
   create.onclick = async () => (await import('./studio.js')).openStudio(api, input.value)
   import('./forge.js').then(m => m.mountForge({ project, editor, input, launch: forge, api }))
   const local = h('button', 'local-match')
   local.type = 'button'; local.hidden = true
-  local.onclick = () => desk.click()
+  // Fast path for compatible modules. Editing code still requires Send.
+  const instant=h('button','instant-module')
+  instant.type='button';instant.hidden=true
+  local.onclick=()=>desk.click()
+  input.after(instant)
+  const proposal=()=>combine(suggestions.filter(([,pattern])=>pattern.test(input.value)))
+  instant.onclick=()=>{
+    const ui=editor.controls()
+    if(!ui?.apply||ui.comparing)return
+    const plan=proposal()
+    const rows=editor.rows.filter(row=>Object.hasOwn(plan.values,row.key))
+    if(plan.conflicts.length||rows.some(row=>row.restart))return
+    const before=rows.map(row=>[row,read(editor.game,row.key)])
+    for(const row of rows)ui.apply(row,plan.values[row.key])
+    const undo=h('button','ghost sm','Rückgängig')
+    undo.type='button'
+    undo.onclick=()=>{
+      if(ui.comparing)return
+      for(const [row,value] of before)if(read(editor.game,row.key)===plan.values[row.key])ui.apply(row,value)
+      undo.remove()
+    }
+    const note=h('li','m',instant.textContent+' · lokal aktiv. '+(editor.runtime==='moto'&&/whip/i.test(input.value)?'In der Luft A/D halten, vor der Landung loslassen. ':''))
+    note.append(undo);log.append(note);scroll()
+    input.value='';match()
+  }
   input.after(local)
   const suggestions = available(editor.runtime, editor.rows)
   function match() {
     const names = suggestions.filter(([, pattern]) => pattern.test(input.value)).map(([name]) => name)
+    const p=proposal()
+    instant.hidden=!names.length||!!p.conflicts.length||editor.rows.some(r=>r.restart&&Object.hasOwn(p.values,r.key))
+    instant.textContent='Direkt spielen · '+names.join(' + ')
     local.hidden = !names.length
     local.textContent = 'Lokal prüfen · ' + names.join(' + ')
   }
   input.addEventListener('input', match)
-  input.form.addEventListener('submit', () => { local.hidden = true })
+  input.form.addEventListener('submit', () => { instant.hidden=local.hidden = true })
   let busy = false, act = null, offset = 0, liveBubble = null, steps = null, models = {}, efforts = {}, ultra = false, mode = 'normal', limits = null, baseTitle = document.title
   try { input.value = sessionStorage.getItem(DRAFT) || ''; sessionStorage.removeItem(DRAFT) } catch { }
   match()

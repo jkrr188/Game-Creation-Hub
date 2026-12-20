@@ -1,7 +1,7 @@
 import {atmosphere} from './moto/atmosphere.js'
 import {canopy,spruce} from './moto/gear.js'
 import {tyreLines} from './moto/lines.js'
-import {resetRide,wheelie,suspension,transmission} from './moto/ride.js'
+import {resetRide,wheelie,suspension,transmission,whipRoll,whipRate} from './moto/ride.js'
 import {terrainRange, nearInstances} from './moto/distance.js'
 import { yard } from './moto/yard.js'
 // Motocross-Laufzeit: Strecke aus Segmenten -> Höhenkarte, Arcade-Motorrad, Tricks, Ego-Kamera.
@@ -943,11 +943,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       // Wie beim echten Motorrad: Gas dreht nach hinten (Nase hoch), Bremse nach vorne. Ohne Eingabe folgt die Nase der Flugkurve
       if (Math.abs(p) > 0.1) b.pv = clamp(b.pv + p * B.airPitch * dt, -5.2, 5.2)
       else b.pv += (wrap(Math.atan2(b.vy, Math.max(hv, 1)) - b.pitch) * B.assist - (b.pv - arcRate()) * 3) * dt
-      // Whip als Feder: Heck schwingt raus (rund 45°), das Motorrad legt sich dabei flach (b.lean unten).
-      // Kurz vor dem Boden holt die Landehilfe es von selbst zurück, sonst beim Loslassen.
-      const off = wrap(b.yaw - hd), held = Math.abs(y) > 0.1, home = held ? (1 - smooth(0.15, 0.6, airLeft())) * Math.min(1, B.assist / 2) : 1
-      const k = held ? Math.max(B.airSpin * 4, home * 50) : B.assist * 8, amp = 0.8 * clamp(B.airSpin / 8.5, 0.5, 1.25)
-      b.yv = clamp(b.yv + (((held ? y * amp * (1 - home) : 0) - off) * k - b.yv * 1.6 * Math.sqrt(k)) * dt, -5, 5)
+      const off = wrap(b.yaw - hd)
+      const home = (1 - smooth(.15,.55,airLeft())) * Math.min(1,B.assist/2)
+      b.yv = whipRate(off, b.yv, y*(1-home), B.airSpin, B.assist, b.y-H(b.x,b.z), b.vy, dt)
       b.pitch += b.pv * dt; b.yaw += b.yv * dt; air.pitch += b.pv * dt; air.yaw += b.yv * dt
       air.whip = Math.max(air.whip, Math.abs(wrap(b.yaw - hd)))
       if(rear)b.pv-=4*dt
@@ -961,8 +959,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     const dx=Math.sin(b.hd)*.72,dz=Math.cos(b.hd)*.72
     suspension(b,dt,b.ground?clamp(H(b.x+dx,b.z+dz)-b.y-.72*Math.tan(b.gp),-.09,.12):0,b.ground?clamp(H(b.x-dx,b.z-dz)-b.y+.72*Math.tan(b.gp),-.09,.12):0)
     b.trick += ((!b.ground && trick ? 1 : 0) - b.trick) * Math.min(1, dt * 9)
-    // In der Luft legt sich das Motorrad mit dem Whip flach (bis rund 70°); b.yv eilt voraus: erst kippen, dann schwingt das Heck
-    b.lean += ((b.ground ? -Math.atan((b.lat || 0) / B.gravity) * 0.6 : clamp(-(whipOff() * 1.5 + b.yv * 0.1), -1.35, 1.35)) - b.lean) * Math.min(1, dt * (b.ground ? 8 : 10))
+    // Das Heck dreht weiter als die Seitenneigung des Bikes.
+    b.lean += ((b.ground ? -Math.atan((b.lat || 0) / B.gravity) * 0.6 : whipRoll(whipOff(), st)) - b.lean) * Math.min(1, dt * (b.ground ? 8 : 10))
     for (const t of trees) if (Math.abs(t.x - b.x) < 0.8 && Math.abs(t.z - b.z) < 0.8 && b.y < t.y + 4 && !b.crash) crash('tree')
     for (const k of cows) if (mooT <= 0 && Math.hypot(k.position.x - b.x, k.position.z - b.z) < 6) { mooT = 3; audio.play('moo'); if (b.y - k.position.y < 3) call('cow') }
     b.x = clamp(b.x, T.x0 + 3, T.x0 + T.nx - 4); b.z = clamp(b.z, T.z0 + 3, T.z0 + T.nz - 4)
@@ -994,7 +992,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     const f = k => 1 - Math.exp(-dt * k)
     pst.whip += (clamp(whipOff() / 0.8, -1.25, 1.25) - pst.whip) * f(14)
     pst.x = b.x; pst.y = b.y; pst.z = b.z; pst.yaw = b.yaw; pst.pitch = b.pitch - Math.abs(pst.whip) * 0.12; pst.lift=b.lift; pst.fork=b.fork; pst.shock=b.shock
-    pst.roll = b.crash ? b.lean : clamp(b.lean-(!b.ground&&b.scrub?b.scrub*.54*Math.sin(Math.min(1,(air?.t||0)/.85)*Math.PI):0), -1.45, 1.45); pst.steer = b.steer; pst.sus = b.sus; pst.wh = b.wh || 0
+    pst.roll = b.crash ? b.lean : clamp(b.lean-(!b.ground&&b.scrub?b.scrub*.30*Math.sin(Math.min(1,(air?.t||0)/.85)*Math.PI):0), -1.45, 1.45); pst.steer = b.steer; pst.sus = b.sus; pst.wh = b.wh || 0
     pst.speed = b.speed; pst.gas = b.gas || 0; pst.air = b.ground ? 0 : 1; pst.trick = b.trick; pst.side = b.side || 0
     const corner = b.ground && Math.abs(b.steer) > 0.45 && Math.abs(b.speed) < 20
     pst.stand += ((b.ground&&(b.lift>.12||b.back>.3)?0:!b.ground ? 0.9 : Math.abs(b.speed) > 11 && Math.abs(b.steer) < 0.35 ? 1 : 0) - pst.stand) * f(5)

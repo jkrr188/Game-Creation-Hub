@@ -51,14 +51,24 @@ Under the hood it is a **three.js game engine kit** (WebGPU with automatic WebGL
 
 ---
 
-## Live Forge
+## Start here
 
-Open **Live Forge** in the local hub. Enter a goal, choose how closely Claude should follow it, and select **Mit Claude entwickeln**. This sends the active game.js, a compact project context and your request to your own Claude Code CLI. Forge uses the selected model and effort. The regular chat remains available for multi-file edits.
+The library opens before the 3D scene. Choose a cover, reopen a recent project or type “MX mit sauberen Whips”. In the local Studio the prompt carries into a project you can name and start. In the static browser build it finds the matching sample.
+
+![Library with game previews](docs/images/spielwerk-library.jpg)
+
+**Einstellungen → Speicher** lists on-demand runtime files and licensed game assets by size. On localhost or HTTPS a service worker stores supported files as the game requests them. You can also install a listed pack ahead of time. Removing a pack deletes its browser copy and stops automatic storage of those files until you reinstall. It does not erase the working tree, browser HTTP cache or saves. The project still contains the original bundled assets. No third-party code is installed from prompt text. Rapier is loaded separately for games that use it.
+
+**Direkt spielen** in the local chat applies compatible live controls without a Claude request. Use **Rückgängig** to revert. **Lokal prüfen** opens the full comparison. For custom changes send the prompt as usual.
+
+## Versionen · Live Forge
+
+Open **Versionen** (F8) in the local hub to test intermediate patches. Enter a goal, choose how closely Claude should follow it, and select **Mit Claude entwickeln**. This sends the active game.js, a compact project context and your request to your own Claude Code CLI. Forge uses the selected model and effort. The regular chat remains available for multi-file edits.
 
 - **Play during development.** Select **Weiterspielen**. Claude streams a plan and up to five sequential edits in one request. The header shows how many are ready. Each edit is applied to an isolated in-memory copy, checked for syntax and a default export, and saved independently. Stop a job to keep its completed patches.
 - **Review and switch.** Open **Code** to inspect the changed range compared with the current game. **Spielen** replaces only this project's game.js after confirmation. A failed build restores the previous file. If startup stalls, a recovery button appears after 12 seconds. The usual hot reload attempts to keep compatible player state. Saved versions contain source, not full save games.
 - **Change direction.** Select an earlier version, then start a new request to branch from it. The latest 24 distinct sources are stored per project under the local state directory. Unrelated files and local slider overrides are not versioned. Check generated code before running it.
-- **Instant local changes.** Matching non-restart settings such as “Drift mit Turbo” can be applied without contacting Claude. Opt in to automatic local changes when submitting a Forge request. Code patches always require confirmation.
+- **Instant local changes.** Matching non-restart settings such as “Whip” can be applied without contacting Claude. Opt in to automatic local changes when submitting a Forge request. Code patches always require confirmation.
 - **F8 feedback.** Review the captured game view and optionally click a target. Starting the request includes the image, position, direction and FPS. Remove the image to omit those data. Dictation is available only when the runtime supports speech recognition and may use an external speech service.
 
 The patch protocol depends on Claude producing valid JSON lines. Interrupted or malformed output can leave fewer patches than requested. Token counts exclude cache usage. This is a local development workflow, not a sandbox for running untrusted JavaScript.
@@ -71,7 +81,7 @@ Choose **＋ Neues Spiel** in the local app. Enter a title and try “Motocross 
 
 ## Studio workflow
 
-In the local app, try typing “Drift mit Turbo” in the Derby chat and choose **Lokal prüfen**. Studio suggests compatible settings without sending a message. Review the values, apply them together, or reopen Studio to reverse the last application in this page session. Local tuning persists on this device. The restart button is labeled explicitly when a change requires rebuilding the level.
+In the local app, try typing “Whip” in the MX chat and choose **Lokal prüfen**. Studio suggests compatible settings without sending a message. Review the values, apply them together, or reopen Studio to reverse the last application in this page session. Local tuning persists on this device. The restart button is labeled explicitly when a change requires rebuilding the level.
 
 On wide windows (1241 px and above), switch between draft, editing, system and game-only layouts. **Escape** exits the game-only layout. Smaller windows retain the existing drawers.
 
@@ -87,7 +97,7 @@ Under **Projekt-DNA**, save the goal, visual direction and rules for this game. 
 
 ## Example games
 
-Five games ship with Spielwerk. Each defines its gameplay in a single `game.js` file on top of the shared engine.
+Seven games ship with Spielwerk. Each defines its gameplay in a single `game.js` file on top of the shared engine.
 
 ### Nachtflut – island survival
 
@@ -119,11 +129,18 @@ Run, double jump, flip, dash, wall jump and ground pound across floating islands
 <td><img src="docs/images/platformer-course.jpg" alt="Wide view over the course from a bonus island up to the summit"></td>
 </tr></table>
 
-### Schrott-Derby: car combat in an arena
+### Falllinie & Pass 17
 
-<img src="docs/images/derby-chase.jpg" alt="Schrott-Derby: an enemy pickup explodes against the arena wall in front of the player's blue car" width="100%">
+| Downhill · Falllinie | Rallye · Pass 17 |
+|---|---|
+| ![Downhill in the forest](src/hub/covers/downhill.jpg) | ![Pass 17 on gravel](src/hub/covers/rallye.jpg) |
+| Pedal into a lip and tap Space or pad A for a jump. Land along the slope. | Read the next bend and hold Space or pad A for the handbrake. Score drift points on gravel. |
 
-Survive wave after wave: ram, shoot and blow up barrels. Roof MG and rocket pod against ramming pickups, shooting buggies and a boss truck every fourth wave. Cameras: chase, top-down and first-person.
+W/S or RT/LT control speed, A/D or the stick steer. Split gates are 100 m apart. Missing one adds two seconds. R recentres the vehicle with a two-second penalty. The Studio can generate a compact route, tighter turns or a flow/sprint variant. Both use a fixed-step, course-relative handling model with a shared alpine landscape. These are arcade time trials, not full vehicle simulations.
+
+### Straßenrausch
+
+Choose this separately from Häuserkampf for a faster arcade run. Chain eliminations within six seconds for up to 12× bonus points. Every third combo tier grants health. The tactical game retains its own time record and regeneration.
 
 ### MX & Trackbuilding – Race, Track Builder and Jump Lab
 
@@ -145,7 +162,11 @@ Repeated passes compress the surface in Track Builder by up to 7.5 cm. Wet dirt,
 
 Select the 250 F or the stronger low-speed 450 F and choose daylight, sunset, rain or changing weather. Wet dirt has less grip. Jump Lab keeps its fixed speed and dry handling across presets.
 
-**Wheelies** — Roll straight at 25–65 km/h, give it gas and pull back for about half a second. Ease the stick toward the middle as the front rises. On a keyboard, pulse Q. Tap the rear brake to recover before you loop out. Set the front down to bank the distance.
+**Flow Whip** — Steer with A/D or stick X in the air. Let go before landing. The bike now turns its tail out with limited roll and recovery near the ground.
+
+**Easy excavator** — Press 2 in Track Builder. Use N/B to move between features. Hold click or Shift to raise, Ctrl to lower. G cycles takeoff, landing and smoothing. H smooths, Z undoes. F2 switches to manual digging.
+
+**Wheelies** — Hold Shift with throttle for assistance. For manual balance, roll straight at 25–65 km/h, give it gas and pull back for about half a second. Ease the stick toward the middle as the front rises. On a keyboard, pulse Q. Tap the rear brake to recover before you loop out. Set the front down to bank the distance.
 
 | Action | Standard gamepad | Keyboard |
 | --- | --- | --- |
@@ -264,7 +285,7 @@ When Claude changes the game, the page reloads **with your state restored** (pos
 
 ## How a game is defined
 
-Shortened excerpt from [`games/schrott-derby/game.js`](games/schrott-derby/game.js):
+Legacy example (Derby is retired from the library but retained for older projects). Shortened excerpt from [`games/schrott-derby/game.js`](games/schrott-derby/game.js):
 
 ```js
 import { defineGame } from '../../src/kit/runtime.js'
@@ -308,7 +329,7 @@ export default defineGame({
 
 ## From toy to big game
 
-Spielwerk is a **prototype today**. Five games across four kits prove the loop: describe, watch, play, tune. The design is meant to grow, though:
+Spielwerk is a **prototype today**. Seven games across four active kits prove the loop: describe, watch, play, tune. The design is meant to grow, though:
 
 - **No line limit per game.** `game.js` stays the overview, and bigger games split into `rules.js`, `levels.js`, `bosses.js`, `story.js` and so on in the same folder.
 - **Patterns move into the kit.** Anything two games need becomes a tested kit system, so every later game gets it for free.

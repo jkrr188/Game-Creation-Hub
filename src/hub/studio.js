@@ -11,17 +11,17 @@ export function openStudio(api, initialIdea = '') {
       <label>Titel<input name="title" maxlength="56" required autofocus placeholder="Nachtschicht"></label>
       <label>Was willst du spielen?<textarea name="idea" rows="3" maxlength="2000" placeholder="Ein schwerer Shooter bei Nacht mit einem verlassenen Labor …"></textarea></label>
       <div class="picks"><button type="button" data-id="">Automatisch</button>
-        ${Object.entries(kits).map(([id,k]) => `<button type="button" data-id="${id}">${k.name}</button>`).join('')}
+        ${Object.entries(kits).filter(([id])=>id!=='schrott-derby').map(([id,k]) => `<button type="button" data-id="${id}">${k.name}</button>`).join('')}
       </div>
       <section aria-live="polite"><strong></strong><div></div></section>
       <div class="world-picker" hidden></div>
       <small>Der lokale Start übernimmt nur die angezeigte Basis. Für weitere Wünsche kannst du deine Idee anschließend im Claude-Chat prüfen und abschicken.</small>
       <div role="alert"></div>
-      <footer><button name="play">Lokal starten</button><button name="draft">Chat-Entwurf</button><button name="forge">Mit Live Forge öffnen →</button></footer>
+      <footer><button name="play">Lokal starten</button><button name="draft">Chat-Entwurf</button></footer>
     </form>`
   document.body.append(box)
   const form = box.querySelector('form')
-  const { title, idea, play, draft, forge } = form.elements
+  const { title, idea, play, draft } = form.elements
   idea.value = initialIdea.slice(0, idea.maxLength)
   const error = box.querySelector('[role=alert]')
   const picks = box.querySelectorAll('[data-id]')
@@ -34,7 +34,7 @@ export function openStudio(api, initialIdea = '') {
     box.querySelector('section div').textContent = base ? base.labels.join('  ·  ') || 'Standardwerte der Vorlage' : 'Zum Beispiel „Drift mit Turbo“ oder „Plattformer mit Mondgravitation“.'
     picker.refresh(base?.id, idea.value)
     play.disabled = !base
-    draft.disabled = forge.disabled = !base || !idea.value.trim()
+    draft.disabled = !base || !idea.value.trim()
     error.textContent = ''
   }
   for (const b of picks) b.onclick = () => { choice = b.dataset.id; refresh() }
@@ -63,9 +63,7 @@ export function openStudio(api, initialIdea = '') {
     }
     const slug = result.slug
     localStorage.setItem('spielwerk-spiel', slug)
-    if (e.submitter === forge) {
-      sessionStorage.setItem('forge-open:' + slug, idea.value.trim())
-    }
+    sessionStorage.setItem('sw-play', slug)
     if (e.submitter === draft) {
       const text = `Entwickle games/${slug}/game.js weiter. Basis: ${kits[base.id].name}, ${base.labels.join(', ') || 'Standardwerte'}. Behalte die Steuerung für Desktop und Touch bei. Meine Idee:\n${idea.value.trim()}`
       sessionStorage.setItem('studio-next', JSON.stringify({ slug, text }))

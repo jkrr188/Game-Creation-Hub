@@ -6,7 +6,7 @@ export function mountForge({ project, editor, input, launch, api }) {
   panel.setAttribute('aria-label', 'Live Forge')
   panel.innerHTML = `
     <header><div><small>LIVE FORGE · F8</small><h2></h2></div><button class="exit" aria-label="Schließen">×</button></header>
-    <p>Spiele weiter, während Claude Patches erstellt. Code wird erst nach deiner Auswahl eingebaut.</p>
+    <p>Erstelle spielbare Zwischenstände. Teste einen Patch, prüfe seine Änderungen oder kehre zu einer früheren Version zurück.</p>
     <textarea maxlength="6000" rows="3" aria-label="Entwicklungsauftrag" placeholder="Was soll als Nächstes spielbar sein?"></textarea>
     <div class="shot" hidden><img alt="Spielsituation – zum Markieren klicken"><i hidden></i></div>
     <p class="target"></p>
@@ -104,7 +104,7 @@ export function mountForge({ project, editor, input, launch, api }) {
     if (next.error) { note.textContent = next.error; return }
     $('.go').disabled = !!next.active
     $('.stop').hidden = !next.active
-    launch.textContent = next.active ? 'Forge · ' + next.done + ' ✓' : next.versions.some(v => v.key !== next.current && v.parent) ? 'Forge · Verlauf' : 'Live Forge'
+    launch.textContent = next.active ? 'Forge · ' + next.done + ' ✓' : next.versions.some(v => v.key !== next.current && v.parent) ? 'Forge · Verlauf' : 'Versionen'
     $('.status').textContent = (next.message || 'Bereit') + (next.tokens ? ' · ' + next.tokens + ' Ein-/Ausgabe-Tokens' : '')
     const signature = JSON.stringify(next)
     if (revision !== signature) {

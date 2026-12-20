@@ -2,7 +2,7 @@
 // auf dem Gipfel – mit Bestzeit und dem Geist der Bestzeit als Gegner. Laufzeit 'huepf' (docs/kit-api.md §3 Hüpfspiel),
 // Rezept docs/rezepte/huepfspiel.md. Bausteine: insel · block · scheibe · bruecke · wackel · trampolin · band · stacheln ·
 // balken · checkpoint · stern · muenze · deko (pos = Oberkante bzw. Fußpunkt, weg/dreh = bewegt sich).
-import { defineGame } from '../../src/kit/runtime.js'
+import { defineGame } from '../../src/kit/spec.js'
 import { huepfSetup } from '../../src/kit/huepf/data.js'
 
 const base = huepfSetup()

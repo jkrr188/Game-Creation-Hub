@@ -1,5 +1,8 @@
 // Reine Daten: Vorschau und Projektgenerator verwenden denselben Bauplan.
 export const worlds = {
+  downhill:[['Tannenweg',/wald/i],['Grat',/grat|schwer/i],['Flowline',/flow|jump/i]],
+  rallye:[['Pass',/pass/i],['Serpentinen',/eng|kurve/i],['Sprint',/sprint/i]],
+  strassenrausch:[['Altstadt',/altstadt/i],['Boulevard',/boulevard/i],['Hochviertel',/hoch/i]],
   nachtflut: [['Brandung', /brandung/i], ['Sturmflut', /schnell|sturm/i], ['Ebbe', /leicht|ebbe/i]],
   'schrott-derby': [['Slalom', /slalom|drift/i], ['Sprungring', /stunt|rampe|sprung/i], ['Pulverfass', /explos|fass|chaos/i]],
   'dreckflug-mx': [['Einsteigerrunde', /einfach|training/i], ['Rhythmus', /wellen|rhythm/i], ['Flugschule', /flug|sprung|stunt/i]],
@@ -17,7 +20,13 @@ export function makeWorld(id, config) {
   const changes = { 'world.seed': seed }
   const points = []
   let info
-  if (id === 'nachtflut') {
+  if(id==='downhill'||id==='rallye'){
+ const length=(compact?600:1200)*(id==='rallye'?2:1)
+ changes['route.length']=length
+ changes['route.variant']=variant
+ for(let j=0;j<=32;j++)points.push([Math.sin(j*.5+seed)*2,j,'track'])
+ info=length+' m · '+name
+ }else if (id === 'nachtflut') {
     const radius = compact ? 16 : 22
     changes['rules.radius'] = radius
     changes['rules.interval'] = [30, 20, 45][variant]
@@ -75,7 +84,7 @@ export function makeWorld(id, config) {
     changes.level = { start: [0, 0, 0], yaw: 0, ziel: [x, y, -count * 6], teile }
     info = count / 2 + ' Sterne · ' + (count / 4 - 1) + ' Checkpoints · ' + count * 6 + ' m'
     changes.pitch = name + ' · Sammle ' + count / 2 + ' Sterne und erreiche das Portal.'
-  } else if (id === 'haeuserkampf') {
+  } else if (id === 'haeuserkampf'||id==='strassenrausch') {
     const nx = compact ? 2 : 3, nz = variant === 1 ? 4 : 3
     const width = [7, 16, 10][variant]
     const district = {

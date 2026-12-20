@@ -68,7 +68,7 @@ async function run(name, opts, hash, fn, spiel = 'schrott-derby', allowErr = nul
   if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return // z. B. ONLY=Kino node tests/e2e/hub.mjs
   const ctx = await browser.newContext(opts); const page = await ctx.newPage()
   // GPU-Hinweis (SwiftShader = Software) nur im eigenen Test zeigen, sonst verdeckt er die Fotos
-  await page.addInitScript(([k, gb]) => { try { localStorage.setItem('spielwerk-spiel', k); if (!gb) localStorage.setItem('spielwerk-gpu-hinweis', '"aus"') } catch { } }, [spiel, /GPU-Hinweis/.test(name)])
+  await page.addInitScript(([k, gb]) => { try { sessionStorage.setItem('sw-play',k); localStorage.setItem('spielwerk-spiel', k); if (!gb) localStorage.setItem('spielwerk-gpu-hinweis', '"aus"') } catch { } }, [spiel, /GPU-Hinweis/.test(name)])
   const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
   await page.route('https://fonts.googleapis.com/**', r => r.abort())
   await page.goto(url + hash)

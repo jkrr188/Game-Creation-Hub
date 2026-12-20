@@ -80,7 +80,7 @@ function validate(name, spec) {
   if (spec.graphics != null && (typeof spec.graphics !== 'object' || (spec.graphics.preset != null && !PROFILE_KEYS.includes(spec.graphics.preset)))) errs.push(`graphics.preset ungültig (${PROFILE_KEYS.join(', ')})`)
   for (const k of Object.keys(spec.graphics || {})) if (k !== 'preset' && !GFX_KEYS.includes(k)) errs.push(`graphics.${k} unbekannt`)
   if (!Array.isArray(spec.camera) || !spec.camera.length) errs.push('camera fehlt')
-  if (spec.runtime && !['moto', 'foot', 'huepf'].includes(spec.runtime)) errs.push('runtime ungültig')
+  if (spec.runtime && !['moto', 'foot', 'huepf', 'trail'].includes(spec.runtime)) errs.push('runtime ungültig')
   if (spec.runtime === 'moto' && (!spec.bike || !spec.track?.segments)) errs.push('bike/track fehlt')
   for (const t of spec.tune || []) {
     const v = get(spec, t.key)
@@ -97,7 +97,8 @@ for (const d of GAMES) {
   if (existsSync(join('games', d, 'studio.json'))) {
     const { projectRegistry } = await import('../tools/studio.mjs')
     check(projectRegistry(process.cwd()).includes(`games/${d}/game.js`), `Studio: ${d} registriert`)
-  } else if (d !== '_vorlage') {
+  } else if (d === 'schrott-derby') check(!main.match(/GAMES = \{[^}]*'schrott-derby':/), 'Derby nur für Altprojekte')
+  else if (d !== '_vorlage') {
     check(main.includes(`games/${d}/game.js`), `games/${d} ist im Hub eingetragen`)
     check(new RegExp(`GAMES = \\{[^}]*'${d}':`).test(main), `games/${d}: Schlüssel in GAMES = Ordnername`)
   }

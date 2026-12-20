@@ -16,16 +16,24 @@ import { TIER_NAMES, TIER_HINT, TIERS, renderRes, tierShadowSize } from '../kit/
 import { GFX_ROWS, GFX_KEYS, GFX_DEF, PROFILES, profileOf, profileDefaults, toPrefs, lowPipe } from './gfx.js'
 import { LIGHT_KEYS } from '../kit/prefs.js'
 import { classifyGpu, autoTier, mountGpuBanner, KIND_NAMES, appInfo, perfSummary, browserInfo } from './gpu.js'
-import derby from '../../games/schrott-derby/game.js'
+import downhill from '../../games/downhill/game.js'
+import rallye from '../../games/rallye/game.js'
+import strassenrausch from '../../games/strassenrausch/game.js'
+import nachtflut from '../../games/nachtflut/game.js'
+import {home} from './home.js'
 import moto from '../../games/dreckflug-mx/game.js'
 import haeuserkampf from '../../games/haeuserkampf/game.js'
 import sternensprung from '../../games/sternensprung/game.js'
 
 import projects from 'studio:projects'
-const GAMES = { 'dreckflug-mx': moto, 'schrott-derby': derby, 'haeuserkampf': haeuserkampf, 'sternensprung': sternensprung }
+const GAMES = { 'dreckflug-mx': moto, 'downhill':downhill,'rallye':rallye,'nachtflut':nachtflut,'strassenrausch':strassenrausch, 'haeuserkampf': haeuserkampf, 'sternensprung': sternensprung }
 Object.assign(GAMES, projects)
 let slug = 'dreckflug-mx'
-try { const s = localStorage.getItem('spielwerk-spiel'); if (Object.hasOwn(GAMES, s)) slug = s } catch { }
+try { const s = localStorage.getItem('spielwerk-spiel'); if(s==='schrott-derby'){
+  // Keep the last opened legacy project recoverable without advertising it.
+  GAMES[s]=(await import('../../games/schrott-derby/game.js')).default
+ }
+ if (Object.hasOwn(GAMES, s)) slug = s } catch { }
 if (projects[slug]) {
   try { GAMES[slug] = (await projects[slug].load()).default }
   catch (e) { console.error('Studio', e); window.__forgeFailed = slug; slug = 'dreckflug-mx' }
@@ -80,7 +88,7 @@ let captureFeedback, exportSource = null
 let liveSpec = null, restartGame = null, tuneUI = null
 // Ansicht-Einstellungen (für jedes Spiel gleich), gespeichert im Browser ('spielwerk-ansicht').
 // Welche Kamera-/Ton-Zeilen erscheinen, hängt von der Laufzeit ab (Verfolger-Kamera, Maus-Blick, Motor-Klang).
-const RT = game.runtime === 'foot' || game.runtime === 'huepf' || game.runtime === 'moto' ? game.runtime : 'car'
+const RT = ['trail','foot','huepf','moto'].includes(game.runtime) ? game.runtime : 'car'
 const CAPS = { camDist: RT === 'car' || RT === 'moto', mouse: RT === 'foot' || RT === 'huepf', engine: RT === 'car' || RT === 'moto' }
 // Grafik: Profil (Spiel-Art) + Zeilen aus gfx.js. Standard = Profil, Jonis Änderungen getrennt gespeichert.
 const GAME_PROFILE = profileOf(game.graphics?.preset)
@@ -184,7 +192,7 @@ function setupUI(spec) {
   // Spiel-Umschalter
   const sel = $('games'); sel.textContent = ''
   for (const [k, v] of Object.entries(GAMES)) { const o = document.createElement('option'); o.value = k; o.textContent = v.title; o.selected = k === slug; sel.append(o) }
-  sel.onchange = () => { const k = sel.value; if (k === slug) return; window.__hotSnapshot?.(); try { localStorage.setItem('spielwerk-spiel', k) } catch { } location.reload() }
+  sel.onchange = () => { const k = sel.value; if (k === slug) return; window.__hotSnapshot?.(); try { sessionStorage.setItem('sw-play',k);localStorage.setItem('spielwerk-spiel', k) } catch { } location.reload() }
   setupTabs()
   // Ansicht: Darstellung (Stil, Kamera, Stufe, Fotomodus) + Grafik-Details + Kamera + Ton + Spiel, als Inspektor-Gruppen
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
@@ -365,7 +373,7 @@ async function boot() {
   setupUI(game)
   $('loadTxt').textContent = 'Lade Engine …'
   const [{ createRenderer, createStats }, THREE, { initPhysics }, runGame, { createInput }, { createAudio }, { createPost }, { createPhoto }] = await Promise.all([
-    import('../kit/render.js'), import('three/webgpu'), import('../kit/physics.js'), game.runtime === 'foot' ? import('../kit/foot/index.js').then(m => m.runFoot) : game.runtime === 'huepf' ? import('../kit/huepf/index.js').then(m => m.runHuepf) : game.runtime === 'moto' ? import('../kit/moto.js').then(m => m.runMoto) : import('../kit/runtime.js').then(m => m.runGame), import('../kit/input.js'), import('../kit/audio.js'), import('../kit/post.js'), import('./photo.js'),
+    import('../kit/render.js'), import('three/webgpu'), ['trail','moto'].includes(RT)?{initPhysics:()=>null}:import('../kit/physics.js'), RT==='trail'?import('../kit/trail.js').then(m=>m.runTrail):game.runtime === 'foot' ? import('../kit/foot/index.js').then(m => m.runFoot) : game.runtime === 'huepf' ? import('../kit/huepf/index.js').then(m => m.runHuepf) : game.runtime === 'moto' ? import('../kit/moto.js').then(m => m.runMoto) : import('../kit/runtime.js').then(m => m.runGame), import('../kit/input.js'), import('../kit/audio.js'), import('../kit/post.js'), import('./photo.js'),
   ])
   $('loadTxt').textContent = 'Starte Physik …'
   const R = await initPhysics()
@@ -606,6 +614,7 @@ async function boot() {
   const gpuQueue = RT === 'foot' && backend === 'webgpu' ? renderer.backend?.device?.queue : null
   let inFlight = 0
   function frame(now) {
+    if(document.querySelector('#swHome[open]')&&!window.__hub.manual){last=now;requestAnimationFrame(frame);return}
     if (inFlight > 1 && now - last < 250 && !window.__hub.manual) { requestAnimationFrame(frame); return }
     gaps.push(now - lastF); lastF = now; if (gaps.length > 120) gaps.shift() // echte Bild-Abstände für die FPS-Anzeige
     if (view.fps && gaps.length === 1) paintFPS()
@@ -724,4 +733,4 @@ if (document.querySelector('meta[name=spielwerk-token]')) {
     controls: () => tuneUI, restart: () => restartGame?.(), metrics,
   })).catch(e => console.error('Chat', e))
 }
-boot().catch(e => { console.error(e); $('loadTxt').textContent = 'Fehler beim Start: ' + (e?.message || e); window.__hub.error = String(e?.stack || e) })
+home(GAMES,slug,projects).then(boot).catch(e => { console.error(e); $('loadTxt').textContent = 'Fehler beim Start: ' + (e?.message || e); window.__hub.error = String(e?.stack || e) })

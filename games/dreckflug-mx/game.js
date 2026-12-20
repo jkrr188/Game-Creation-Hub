@@ -1,6 +1,6 @@
 // MX & Trackbuilding: Motocross in der Ego-Sicht. Strecke = Liste aus Geraden und Kurven, Sprünge hängen an den Geraden.
 // Zahlen hier einfach ändern: Sprünge höher, Lücken weiter, Motorrad schneller …
-import { defineGame } from '../../src/kit/runtime.js'
+import { defineGame } from '../../src/kit/spec.js'
 
 const pick = (g, list) => list[Math.floor(g.rnd() * list.length)]
 

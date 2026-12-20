@@ -280,7 +280,7 @@ export function createRivals({ T, B, spec, root, startS, gateS, slots, rnd, fx, 
         whip = THREE.MathUtils.smoothstep(r.airT, 0, 0.5) * r.styleAmt * (r.k % 2 ? -1 : 1) * r.whipLeft
         r.whipLeft = lerp(r.whipLeft, THREE.MathUtils.smoothstep(left, 0.1, 0.65), 1 - Math.exp(-dt * 12))
       }
-      st.yaw += whip * 0.8; st.roll = lerp(st.roll, r.style === 1 ? -whip * 1.2 : r.style === 2 ? ph * 0.7 : 0, 1 - Math.exp(-dt * 12))
+      st.yaw += whip * 0.8; st.roll = lerp(st.roll, r.style === 1 ? -whip * .31 : r.style === 2 ? ph * 0.7 : 0, 1 - Math.exp(-dt * 12))
     }
     st.whip = r.air ? whip : lerp(st.whip, 0, 1 - Math.exp(-dt * 14))
     st.trick = lerp(st.trick, r.air && r.style === 3 ? r.styleAmt : 0, f); st.side = 0

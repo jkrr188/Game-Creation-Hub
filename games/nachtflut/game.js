@@ -1,5 +1,5 @@
 // Nachtflut – eine Funkinsel, drei Bergungstrupps und ein Signal, das die Toten anlockt.
-import { defineGame } from '../../src/kit/runtime.js'
+import { defineGame } from '../../src/kit/spec.js'
 import { footSetup } from '../../src/kit/foot/data.js'
 
 const base = footSetup({ main: 'gewehr', weapons: ['gewehr', 'pistole', 'schrotflinte', 'granate'] })
@@ -151,7 +151,9 @@ const spec = defineGame({
         g.marker('evac', exit, { text: 'Evakuierung' })
         g.toast('Rettung am Südufer. Oder bleib und halte durch.', 3500)
       }
-      if (s.unlocked && near(exit, p)) g.end({ title: 'Signal empfangen', text: 'Evakuiert nach ' + s.wave + ' Wellen · ' + g.score + ' Punkte' })
+      if (s.unlocked && near(exit,p)){
+const record=g.record('saved-waves',s.wave)
+g.end({ title: 'Signal empfangen', text: 'Evakuiert nach ' + s.wave + ' Wellen · ' + g.score + ' Punkte · Rekord '+record.best+' Wellen' })}
       g.info = 'Mast ' + s.power + '/3 · ' + (s.unlocked ? 'Zum Ufer' : s.cargo ? 'Zum Mast' : s.power === 3 ? 'Durchhalten' : 'Batterie holen') + ' · ' + Math.ceil(s.next) + ' s'
     },
   },

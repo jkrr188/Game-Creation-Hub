@@ -1,3 +1,4 @@
+import { rampStroke, sculpt } from './shape.js'
 import { profileView } from './profile.js'
 import { compress, footprint } from './lines.js'
 import { dirtStream } from './stream.js'
@@ -83,6 +84,8 @@ export function yard({
   const ground = soil(T, write)
   const driving = () => !lab && active > 1 && document.getElementById('startOv')?.classList.contains('hidden')
   const view = machineView(canvas, camera, T, driving, keys)
+  let easy = true, form = 0, brush = null
+  const forms = ['Absprung', 'Landung', 'Glätten']
   let wide = true,
     digging = false,
     help = false
@@ -211,6 +214,7 @@ export function yard({
     }
   }
   function finish() {
+    brush = null
     if (stroke?.size) {
       history.push(stroke)
       if (history.length > 35) history.shift()
@@ -297,6 +301,28 @@ export function yard({
       return
     if (e.repeat) return
     const k = e.code
+    if (driving() && active === 2) {
+      if (k === 'F2') {
+        e.preventDefault()
+        finish()
+        easy = !easy
+        digging = false
+        keys.delete('MouseWork')
+        if (easy) { reach = 0; actors[2].extension = actors[2].lift = 0 }
+        msg = easy ? 'Einfach' : 'Profi · Erde versetzen'
+        return
+      }
+      if (easy && k === 'KeyG') {
+        finish()
+        form = (form+1)%forms.length
+        msg = ''
+        return
+      }
+      if (easy && (k === 'KeyK' || k === 'KeyJ')) {
+        finish()
+        easy = false
+      }
+    }
     if (driving() && k === 'F1') {
       help = !help
       e.preventDefault()
@@ -414,6 +440,10 @@ export function yard({
       if (r.accept) press('KeyE')
       return
     }
+    if (!lab && active === 2) {
+      if (r.toggle) press('F2')
+      if (easy && r.down) press('KeyZ')
+    }
     if (r.cam) press(lab ? 'KeyG' : 'KeyC')
     if (r.left || r.right) press(r.left ? 'KeyB' : 'KeyN')
     if (r.xTap && !lab) press('KeyG')
@@ -508,7 +538,39 @@ export function yard({
     if (amount) mark(x, z, angle, dt)
     else finish()
   }
+  function assist(a, dt) {
+    const mode = held('H') ? 2 : form
+    const down = keys.has('ControlLeft') || keys.has('ControlRight') || keys.has('KeyX') || controller?.lb
+    const up = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('MouseWork') || controller?.rb
+    const dir = down ? -1 : up || held('H') ? 1 : 0
+    const x = a.x + Math.sin(a.yaw)*4.45, z = a.z + Math.cos(a.yaw)*4.45
+    a.deck.rotation.y = 0
+    a.stick.rotation.x = 0
+    a.load.scale.y = .01 + bucket/22
+    a.bucketMesh.rotation.x = THREE.MathUtils.damp(a.bucketMesh.rotation.x,dir*.4,9,dt)
+    if (!dir || (brush && (brush.mode !== mode || brush.dir !== dir))) finish()
+    if (dir && !brush) {
+      brush = rampStroke(T,x,z,a.yaw,mode)
+      brush.dir = dir
+      workPoint = {x,z,yaw:a.yaw}
+      msg = ''
+    }
+    const point = brush || {x,z}
+    if (brush) {
+      sculpt(brush,dir,dt,write)
+      refresh(point.x,point.z,brush.radius+2)
+      dustClock -= dt
+      if (dustClock <= 0) {
+        puff(point.x,T.height(point.x,point.z)+.18,point.z,.55,0,0)
+        dustClock = .1
+      }
+    }
+    const y = T.height(point.x,point.z)
+    a.tool.rotation.x = THREE.MathUtils.damp(a.tool.rotation.x,clamp((T.height(a.x,a.z)-y-.18)/4,-.54,.32),9,dt)
+    pointer.position.set(point.x,y+.12,point.z)
+  }
   function edit(a, dt) {
+    if (!lab && active === 2 && easy) return assist(a,dt)
     if (!lab && active !== 3) return handleEquipment(a, dt)
     if (!lab) {
       a.lift = clamp(a.lift + liftInput() * dt * 1.1, -0.68, 1)
@@ -651,8 +713,10 @@ export function yard({
     const a = actors[active]
     const lastYaw = a.yaw
     const grade = T.height(a.x + Math.sin(a.yaw), a.z + Math.cos(a.yaw)) - T.height(a.x, a.z)
-    let d
-    if (active && !lab) {
+    let d = 0
+    if (active === 2 && easy && brush) {
+      a.speed = 0
+    } else if (active && !lab) {
       d = drive(
         a,
         active,
@@ -703,7 +767,7 @@ export function yard({
       pointer.material.color.setHex(
         active === 2 ? (bucket > 0 ? 0x88f8bd : 0xffc448) : active === 4 ? 0xf9a942 : 0x9acfff,
       )
-      pointer.scale.setScalar(active === 4 && wide ? 1.85 : 1)
+      pointer.scale.setScalar(active === 2 && easy ? 2 : active === 4 && wide ? 1.85 : 1)
     }
     if (active > 1 && !lab && !ride) {
       const p = pointer.geometry.attributes.position
@@ -749,7 +813,7 @@ export function yard({
           ? ' · Mulde ' + Math.round((-a.tool.rotation.x / 0.94) * 100) + '% · ' + (wide ? 'Breit' : 'Punkt')
           : '') +
         (active === 3 ? ' · G ' + shapes[profile] + ' · Schild ' + Math.round(a.lift * 100) + ' cm' : '') +
-        (active === 2 ? '   ' + bucket.toFixed(1) + ' / 12 m³' : '')
+        (active === 2 && easy ? ' · Einfach · ' + forms[form] : active === 2 ? ' · Profi · ' + bucket.toFixed(1) + ' / 12 m³' : '')
     const hint = lab
       ? 'G Absprung / Landung   ·   J erhöhen   K senken   ·   T testen   ·   B/N Level'
       : active === 0
@@ -757,7 +821,7 @@ export function yard({
         : active === 1
           ? 'E absteigen   ·   WASD fahren'
           : active === 2
-            ? 'K graben · J leeren · U/O drehen · I/Q Reichweite · Shift/Strg Arm ↑↓'
+            ? easy ? 'Klick / Shift höher · Strg tiefer · G Form · H glätten · Z zurück' : 'K graben · J leeren · U/O drehen · I/Q Reichweite · Shift/Strg Arm ↑↓'
             : active === 3
               ? 'Shift/Strg Schild ↑↓ · W schieben · H glätten · J/K Profil ±'
               : 'Shift/Strg Mulde ↑↓ · G Streubreite · J kurz schütten'
@@ -776,7 +840,7 @@ export function yard({
               (active > 1 ? '\nRechts ziehen · Mausrad Zoom · C Draufsicht · E aussteigen' : '')))
     const guidance =
       active === 2
-        ? 'Linksklick halten zum Graben, loslassen und erneut halten zum Leeren.'
+        ? easy ? 'N zum Sprung · Halten bis die Höhe passt · T testen · Y zurück' : 'Linksklick halten zum Graben, loslassen und erneut halten zum Leeren.'
         : active === 3
           ? 'Schild absenken und vorwärts schieben. G wechselt das Bauprofil.'
           : 'Mit angehobener Mulde fahren. Zum Stoppen die Mulde senken.'
@@ -788,7 +852,7 @@ export function yard({
           hint +
           '\n' +
           (msg ? msg + ' · ' : '') +
-          'T Probefahrt · B/N Sprung · C Ansicht · F1 Hilfe' +
+          'T Probefahrt · B/N Sprung · C Ansicht · F1 Hilfe' + (active===2 ? (easy ? ' · F2 Profi' : ' · F2 Einfach') : '') +
           (help
             ? '\n' +
               guidance +
@@ -800,6 +864,9 @@ export function yard({
     let shown = output
     if (controller?.pad) {
       if (lab) shown = label + ' · ' + msg + '\nY Seite · LB/RB formen · A testen · ← → Level'
+      else if (active===2) shown = label + (easy
+        ? '\nRB höher · LB tiefer · X Form · ↓ zurück · R3 Profi'
+        : '\nLB graben · RB leeren · ↑ ↓ Arm · R3 Einfach') + '\n← → Sprung · A testen · Y Kamera · B aussteigen'
       else if (!active) shown = label + '\nA einsteigen · L3 Fahrzeug wechseln'
       else if (active === 1) shown = label + ' · ' + msg + '\n← zurück zur Maschine · L3 wechseln'
       else

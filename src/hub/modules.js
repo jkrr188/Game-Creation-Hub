@@ -1,5 +1,6 @@
 // Kleine, kombinierbare Pakete aus den echten Reglern der aktiven Laufzeit.
 export const modules = {
+  trail: [['Drift', /drift/i, { 'route.grip': 2 }], ['Training', /training/i, { 'route.max': 18 }]],
   car: [
     ['Drift', /drift|rutsch/i, { 'player.car.grip': 1.25, 'player.car.maxSteer': 0.75 }],
     ['Turbo', /turbo|boost/i, { 'player.car.engine': 4200 }],
@@ -15,7 +16,7 @@ export const modules = {
     ['Freie Fahrt', /solo|freie fahrt/i, { 'race.opponents': 0 }],
     ['Enduro', /enduro|ausdauer/i, { 'race.laps': 5, 'bike.grip': 22 }],
     ['Turbo', /turbo|boost/i, { 'bike.accel': 35, 'bike.topSpeed': 55 }],
-    ['Whip', /whip|freestyle/i, { 'bike.airSpin': 8, 'bike.airPitch': 15 }],
+    ['Whip', /whip|freestyle/i, { 'bike.airSpin': 8.5, 'bike.airPitch': 15, 'bike.assist': 3.2 }],
     ['Fahrschule', /fahrschule|landehilfe/i, { 'bike.assist': 5, 'bike.brake': 32 }],
     ['Duell', /duell|eins gegen eins/i, { 'race.opponents': 1, 'race.laps': 2 }],
     ['Haarnadel', /haarnadel|enge kurven/i, { 'bike.turn': 2.3, 'bike.grip': 21 }],
