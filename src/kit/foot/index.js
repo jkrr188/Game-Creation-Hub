@@ -2,130 +2,37 @@
 // Soldaten-KI (Patrouille → Alarm → Deckung/Seitwärts → Feuer), deutsches HUD, Handy-Steuerung.
 // Gleicher Vertrag wie runGame/runMoto (init/step/render/setInput/…/retune/setGround/setSky/world/dispose).
 import * as THREE from 'three/webgpu'
-import { createWorld } from '../physics.js'
 import { applyStyle, styleBase } from '../styles.js'
 import { PREFS, shadowsOn } from '../prefs.js'
-import { createFx } from '../fx.js'
-import { BUILD } from '../models.js'
 import { loadModel, modelSpec, reportModelError, loadTextureSet, groundSpec, loadSky, collectTriangles } from '../assets.js'
-import { WEAPONS, ATTACHMENTS, ATTACHMENT_IDS, attachmentsOf, weaponStats, schrankIds, setzeAufsatz, packe, PLAYER, ENEMY, TYPEN, evalCount, ZEITEN } from './data.js'
+import { WEAPONS, ATTACHMENTS, ATTACHMENT_IDS, attachmentsOf, weaponStats, schrankIds, setzeAufsatz, packe, TYPEN, evalCount, squadFor, MODE_NAMES, CAR, POW } from './data.js'
 import { buildBau } from './stadt.js'
 import { fmat, fmesh, restyle, boxGeo, settleMat, settleTree } from './mats.js'
 import { Parts } from './parts.js'
 import { buildGun, buildProjectile } from './guns.js'
 import { buildSoldier, pose, setSquad } from './soldier.js'
-import { createSfx } from './sfx.js'
-import { createFootHud } from './hud.js'
+import { createKontext, G_WORLD, G_PLAYER, G_ENEMY, G_HEAD, G_PROP, G_GLASS, grp, qmask, clamp, lerp, wrap, surfaceOf, entsorge } from './kontext.js'
 
 export { footSetup, WEAPONS, ATTACHMENTS, weaponStats, ZEITEN } from './data.js'
+export { surfaceOf } from './kontext.js'
 export const defineGame = spec => spec
 
-// Kollisionsgruppen (Bit je Art); Abfragen nutzen (alle << 16) | Maske
-const G_WORLD = 1, G_PLAYER = 2, G_ENEMY = 4, G_HEAD = 8, G_PROP = 16, G_GLASS = 32 // Glas: blockiert Laufen, nicht Kugeln/Sicht
-const grp = (member) => (member << 16) | 0xffff
-const qmask = mask => (0xffff << 16) | mask
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
-const lerp = (a, b, t) => a + (b - a) * t
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
-function seeded(seed) { let s = (seed * 2654435761) % 2147483647 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
-// Boden-Art aus Material-Schlüssel (für Schritte/Einschläge)
-export function surfaceOf(key = '') {
-  key = String(key)
-  if (/gras|wald|moos/.test(key)) return 'gras'
-  if (/erde|schlamm|sand|lehm|piste|schnee/.test(key)) return 'erde'
-  if (/kies/.test(key)) return 'kies'
-  if (/holz|dielen|parkett|laminat|moebel|crate|wood|teppich/.test(key)) return 'holz'
-  if (/blech|metall|rost|riffel|gun/.test(key)) return 'metall'
-  return 'stein'
-}
-const STYLE_SQUAD = { comic: 'comic', neon: 'neon' } // Stile mit eigener Uniform
-const squadFor = (sq, style) => sq === 'infected' || !STYLE_SQUAD[style] ? sq : STYLE_SQUAD[style] + (sq === 'schwer' ? '_schwer' : '') // Infizierte behalten immer ihr Aussehen
-const CAR = { hp: 420, splash: 5.5, dmg: 130 } // Autos aus dem Bau-Kit: unter 50 % qualmen sie, bei 0 brennen sie und explodieren
-const POW = { kill: ['PENG!', 'ZACK!', 'PAFF!', 'WUMMS!'], kopf: ['BÄM!', 'KNACK!'], boom: ['KRAWUMM!', 'KA-BUMM!'] }
-const urLoadout = new WeakMap() // Ausrüstung aus game.js, bevor der Waffenschrank etwas ändert („Zurücksetzen“)
-const pick = a =>a[Math.floor(Math.random() * a.length)]
 const SURF_DUST = { stein: 0x9a958c, erde: 0x6e5038, gras: 0x5f6b3c, kies: 0x8c867a, holz: 0x7a5a3a, metall: 0xd8d0c0 }
+const urLoadout = new WeakMap() // Ausrüstung aus game.js, bevor der Waffenschrank etwas ändert („Zurücksetzen“)
 
-export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
-  const world = createWorld(R)
-  // Tageszeit-Vorlage (world.zeit: 'tag'|'abend'|'nacht'): Himmel + Sonne + Nacht-Wert; world.sky/light ändern einzelne Werte
-  const ZT = ZEITEN[spec.world?.zeit]
-  const skySpec = ZT ? { ...ZT.sky, ...spec.world?.sky } : spec.world?.sky
-  const ctx = { scene, renderer, lights: [], light: ZT ? { ...ZT.light, ...spec.world?.light } : spec.world?.light }
-  const fx = createFx(scene, { camera, lichter: spec.quality === 'low' ? 1 : 3 })
-  const root = new THREE.Group(); root.name = 'foot'; scene.add(root)
-  const rnd = seeded(spec.world?.seed ?? 1)
-  let style = spec.style || 'realistic', quality = spec.quality || 'high'
+export function runFoot(opts) {
+  const S = createKontext(opts)
+  const { R, world, spec, root, scene, camera, audio, hud, fx, sfx, fhud, g, enemies, coverPts, surfOf, carOf, byCol, cars, markers, rnd, canvas, stage, touch, W, size, half, free, ctx, P, E, call, later, ZT, skySpec, spawn, viewEye } = S
   const cams = ['ego']
-  const W = spec.world || {}, size = W.size || 80, half = size / 2
-  const P = () => ({ ...PLAYER, ...spec.player })
-  const E = () => ({ ...ENEMY, ...spec.enemies })
-  const free = spec.rules?.mode === 'free'
-  const canvas = renderer.domElement, stage = canvas.parentElement || document.body
-  const touch = (() => { try { return matchMedia('(pointer: coarse)').matches } catch { return false } })()
-  const fhud = createFootHud(stage, { touch, onSchrank: schrankIds(spec).length ? (a, v) => schrank(a, v) : null })
-  const sfx = createSfx(audio)
   const oldNear = camera.near; camera.near = 0.03; camera.updateProjectionMatrix()
   scene.add(camera)
-
-  // ---------- Hooks + g ----------
-  const on = spec.on || {}
-  const call = (name, ...a) => { try { return on[name]?.(g, ...a) } catch (e) { console.error('Hook', name, e); hud.toast?.('Fehler im Hook ' + name) } }
-  const enemies = new Set()
-  const g = {
-    score: 0, wave: 0, combo: 1, comboT: 0, time: 0, over: false, paused: false, info: undefined,
-    fx, rnd, THREE, build: BUILD, text: spec.text || {},
-    toast: (t, ms = 1400) => hud.toast?.(t, ms),
-    get player() { return pl },
-    enemies: () => [...enemies].filter(e => e.alive),
-    damage: (e, n, src) => e === pl ? hurtPlayer(n, src) : damageEnemy(e, n, { src }),
-    spawnEnemy: (o = {}) => spawnEnemy(o),
-    give: (what, n) => give(what, n),
-    add: (obj, o) => addObject(obj, o), remove: obj => removeObject(obj),
-    addCollider: (o, opts) => addCollider(o, opts), addBox: (o) => addBox(o), cover: pts => coverPts.push(...pts),
-    mat: (id, s) => fmat(id.startsWith('lib:') ? id : 'lib:' + id, s || style), boxGeo,
-    get physics() { return { R, world } }, get scene() { return root },
-    // Stadt/Häuser aus world.viertel / world.haeuser (Bau-Kit): city = viertel()-Ergebnis, houses = alle begehbaren haus()
-    get city() { return bau?.city || null }, get houses() { return bau?.houses || [] }, get cars() { return cars }, get bounds() { return bau?.bounds || { x0: -half, x1: half, z0: -half, z1: half } },
-    teleport: ({ x, y, z, yaw }) => teleport(x, y, z, yaw),
-    // Zielmarkierung im HUD (Raute + Text + Entfernung, am Rand wenn außer Sicht). pos = null → weg
-    marker: (id, pos, o = {}) => { if (!pos) { markers.delete(id); fhud.marker?.(id, null) } else markers.set(id, { pos, text: o.text || '', short: o.short ?? (String(o.text || '').match(/(\d+)\s*$/)?.[1] || String(o.text || '').slice(0, 1)), color: o.color || '#ffc21a' }) },
-    // Bestwert je Spiel im Browser: record('zeit', 93.2, { lower: true }) → { best, neu }
-    record: (name, v, { lower = false } = {}) => record(name, v, lower),
-    // Spielende mit eigenem Text (Sieg): end({ title: 'Geschafft!', text: '…' })
-    end: (o = {}) => { if (g.over) return; g.over = true; fx.slowmo(0.8); later(() => hud.gameOver?.(g.score, 0, o), 900) },
-  }
-  // Zeitgeber, die dispose() wieder abräumt (sonst trifft ein alter Spielende-Aufruf das neue Spiel)
-  const timers = new Set()
-  let disposed = false
-  function later(fn, ms) { const id = setTimeout(() => { timers.delete(id); if (!disposed) fn() }, ms); timers.add(id); return id }
-  const markers = new Map()
-  function record(name, v, lower) {
-    const k = `spielwerk-rekord:${spec.slug || spec.title}:${name}`
-    let best = null; try { best = JSON.parse(localStorage.getItem(k)) } catch { }
-    const neu = best == null || (lower ? v < best : v > best)
-    if (neu) { best = v; try { localStorage.setItem(k, JSON.stringify(v)) } catch { } }
-    return { best, neu }
-  }
-  function teleport(x, y, z, yaw) {
-    if (y == null) y = groundY(x, z)
-    pl.body.setTranslation({ x, y: y + 0.9 + 0.05, z }, true); pl.pos.set(x, y + 0.05, z); pl.vel.set(0, 0, 0)
-    if (yaw != null) pl.yaw = yaw * Math.PI / 180
-    keepPrev()
-  }
-  // Zwischenbilder: Stand vor dem letzten Physikschritt merken, render() mischt mit alpha (Hub: setAlpha) → ruhiges Bild bei 75/120/144 Hz
-  let alpha = 1
-  function keepPrev() {
-    pl.prev.copy(pl.pos); pl.prevAds = pl.ads; pl.prevBob = pl.bob; pl.stepNew = 0
-    for (const e of enemies) { e.prev.copy(e.pos); e.prevYaw = e.yaw }
-  }
-
-  // ---------- Welt ----------
-  const surfOf = new Map() // Collider-Handle → Boden-Art
-  const coverPts = []     // { x, z, nx, nz } Deckungspunkte hinter Blöcken
-  const cars = [], carOf = new Map() // Autos des Viertels { x, z, yaw, hp, state } · Collider-Handle → Auto
+  const ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
+  const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), augeKi = new THREE.Vector3(), bewAuge = new THREE.Vector3()
+  const fireDir = new THREE.Vector3(), eyeTmp = new THREE.Vector3(), schussAuge = new THREE.Vector3(), muendung = new THREE.Vector3(), wurfV = new THREE.Vector3(), vorn = new THREE.Vector3()
+  const vmAuge = new THREE.Vector3(), vmVon = new THREE.Vector3()
+  // ---------- welt ----------
   const culls = []        // { obj, d } – weit weg = unsichtbar
-  let groundMesh = null, groundTex = null, worldModel = null, bau = null
+  let groundMesh = null, groundTex = null, worldModel = null
   const statics = new Parts() // feste Blöcke, je Material zu einem Mesh verschmolzen
   const fixed = world.createRigidBody(R.RigidBodyDesc.fixed())
   const down = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
@@ -143,7 +50,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     surfOf.set(c.handle, surface || surfaceOf(key))
     let m = null
     if (mesh) {
-      if (built) { m = fmesh(boxGeo(w, h, d), key, style); m.position.set(x, y, z); m.quaternion.copy(q); m.castShadow = m.receiveShadow = shadowsOn(quality); m.userData.ownGeo = true; root.add(m) }
+      if (built) { m = fmesh(boxGeo(w, h, d), key, S.style()); m.position.set(x, y, z); m.quaternion.copy(q); m.castShadow = m.receiveShadow = shadowsOn(S.quality()); m.userData.ownGeo = true; root.add(m) }
       else { const e = new THREE.Euler().setFromQuaternion(q); statics.box(w, h, d, key, [x, y, z], [e.x, e.y, e.z]) }
     }
     if (cover && h >= 0.9 && !pitch) for (const [lx, lz] of [[w / 2 + 0.55, 0], [-w / 2 - 0.55, 0], [0, d / 2 + 0.55], [0, -d / 2 - 0.55]]) {
@@ -194,8 +101,8 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     if (o.x != null || o.z != null) { const x = o.x ?? 0, z = o.z ?? 0; obj.position.set(x, o.y ?? groundY(x, z), z) }
     if (o.yaw != null) obj.rotation.y = o.yaw * Math.PI / 180
     root.add(obj)
-    obj.traverse(m => { if (m.isMesh) { if (m.userData.role) m.material = makeMat(m); m.castShadow = m.receiveShadow = shadowsOn(quality) } })
-    if (m0(obj)) restyle(obj, style)
+    obj.traverse(m => { if (m.isMesh) { if (m.userData.role) m.material = S.makeMat(m); m.castShadow = m.receiveShadow = shadowsOn(S.quality()) } })
+    if (m0(obj)) restyle(obj, S.style())
     settleTree(obj)
     if (o.solid) addCollider(obj, { cover: o.cover !== false })
     if (o.cull > 0) culls.push({ obj, d: o.cull, c: new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3()) })
@@ -209,7 +116,6 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     const i = culls.findIndex(c => c.obj === obj); if (i >= 0) culls.splice(i, 1)
     obj.parent?.remove(obj)
   }
-  let makeMat = () => new THREE.MeshBasicMaterial()
   let built = false
   function buildWorld() {
     const M = worldModel
@@ -221,9 +127,9 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       // Bau-Kit: Stadtviertel/Häuser bringen Boden, Wände, Treppen, Türen mit
       // Deckungspunkte mit Höhe (y = Unterkante des Möbels/Autos): Gegner wählen nur Punkte auf ihrer Etage
       const addCov = (x, z, w, d, yaw, h, y, pts) => { const cs = Math.cos(yaw * Math.PI / 180), sn = Math.sin(yaw * Math.PI / 180); for (const [lx, lz, ax, az] of pts || [[w / 2 + 0.55, 0, 1, 0], [-w / 2 - 0.55, 0, -1, 0], [0, d / 2 + 0.55, 0, 1], [0, -d / 2 - 0.55, 0, -1]]) coverPts.push({ x: x + lx * cs + lz * sn, y, z: z - lx * sn + lz * cs, nx: ax * cs + az * sn, nz: -ax * sn + az * cs, h, used: null }) }
-      bau = buildBau({ W, tier: quality, R, world, root, group: tag => grp(tag === 'glas' ? G_GLASS : G_WORLD), surfOf, cover: addCov })
-      for (const a of bau.city?.autos || []) { a.hp = CAR.hp; a.state = 'heil'; a.t = a.fxT = 0; a.skip = new Set((a.cols || []).map(c => c.handle)); for (const h of a.skip) carOf.set(h, a); cars.push(a) }
-      bau.setNacht(W.nacht ?? ZT?.nacht ?? 0); bau.setNass(W.nass)
+      S.bau = buildBau({ W, tier: S.quality(), R, world, root, group: tag => grp(tag === 'glas' ? G_GLASS : G_WORLD), surfOf, cover: addCov })
+      for (const a of S.bau.city?.autos || []) { a.hp = CAR.hp; a.state = 'heil'; a.t = a.fxT = 0; a.skip = new Set((a.cols || []).map(c => c.handle)); for (const h of a.skip) carOf.set(h, a); cars.push(a) }
+      S.bau.setNacht(W.nacht ?? ZT?.nacht ?? 0); S.bau.setNass(W.nass)
       // Gelände: im Viertel unter dem Asphalt, bei einzelnen Häusern auf Straßenhöhe (0), damit die Stufe vor der Haustür klein bleibt
       const gy0 = W.viertel ? -0.1 : 0
       const c = world.createCollider(R.ColliderDesc.cuboid(4000, 0.5, 4000).setTranslation(0, gy0 - 0.5, 0).setCollisionGroups(grp(G_WORLD)), fixed); surfOf.set(c.handle, W.viertel ? 'stein' : surfaceOf(groundTex?.spec?.texture || (typeof W.ground === 'string' ? W.ground : W.ground?.texture) || 'beton'))
@@ -231,7 +137,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshBasicMaterial())
       ground.rotation.x = -Math.PI / 2; ground.position.y = W.viertel ? -0.07 : 0; ground.userData.role = 'ground'; ground.userData.matOpts = { repeat: 200 }; ground.userData.castShadow = false
       root.add(ground); groundMesh = ground; groundSize = 1600; applyGroundTex()
-      const b = bau.bounds, m = W.rand ?? 2 // unsichtbarer Rand
+      const b = S.bau.bounds, m = W.rand ?? 2 // unsichtbarer Rand
       for (const [x, z, w, d] of [[(b.x0 + b.x1) / 2, b.z0 + m, b.x1 - b.x0, 1], [(b.x0 + b.x1) / 2, b.z1 - m, b.x1 - b.x0, 1], [b.x0 + m, (b.z0 + b.z1) / 2, 1, b.z1 - b.z0], [b.x1 - m, (b.z0 + b.z1) / 2, 1, b.z1 - b.z0]]) addBox({ x, z, y: 10, w, h: 20, d, mesh: false, cover: false })
     } else {
       const c = world.createCollider(R.ColliderDesc.cuboid(half + 30, 0.5, half + 30).setTranslation(0, -0.5, 0).setFriction(1).setCollisionGroups(grp(G_WORLD)), fixed)
@@ -265,7 +171,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       else placeBlock({ pos: [x, z], size: [6, 2.6, 2.4], yaw, mat: 'lib:wellblech' })
     }
     // Statische Blöcke je Material zu einem Mesh
-    for (const list of Object.values(statics.merged())) for (const [geo, key] of list) { const m = fmesh(geo, key, style); m.castShadow = m.receiveShadow = shadowsOn(quality); m.userData.static = true; root.add(m) }
+    for (const list of Object.values(statics.merged())) for (const [geo, key] of list) { const m = fmesh(geo, key, S.style()); m.castShadow = m.receiveShadow = shadowsOn(S.quality()); m.userData.static = true; root.add(m) }
     built = true
   }
   function placeBlock(b) {
@@ -291,72 +197,101 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     if (!groundMesh) return
     const o = groundMesh.userData.matOpts
     if (groundTex) { o.texSet = groundTex.set; o.texRepeat = groundRepeat() } else { delete o.texSet; delete o.texRepeat }
-    const old = groundMesh.material; groundMesh.material = settleMat(makeMat(groundMesh)); old?.dispose?.()
+    const old = groundMesh.material; groundMesh.material = settleMat(S.makeMat(groundMesh)); old?.dispose?.()
   }
-
-  // ---------- Spieler ----------
+  function underfoot() {
+    const pl = S.pl
+    down.origin = { x: pl.pos.x, y: pl.pos.y + 0.3, z: pl.pos.z }; down.dir = { x: 0, y: -1, z: 0 }
+    const h = world.castRay(down, 1, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD))
+    return (h && surfOf.get(h.collider.handle)) || 'stein'
+  }
+  // freie Sicht von a nach b (nur Welt blockiert; skip = Set von Collider-Handles, die nicht zählen)
+  function losTo(a, b, skip) {
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz)
+    if (d < 1e-3) return true
+    ray.origin = { x: a.x, y: a.y, z: a.z }; ray.dir = { x: dx / d, y: dy / d, z: dz / d }
+    const h = world.castRay(ray, d, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD), undefined, undefined, skip ? c => !skip.has(c.handle) : undefined)
+    return !h || h.timeOfImpact > d - 0.2
+  }
+  // Ort-Modell und Boden-Textur laden (vor build)
+  async function weltLaden() {
+    const wm = modelSpec(W.model, { size })
+    if (wm) { try { worldModel = { obj: await loadModel(wm.url, { spec, ...wm, ground: true, shadows: true }), spec: wm } } catch (e) { reportModelError(e, hud, 'Ort fehlt – Platz genommen') } }
+    const gs = groundSpec(W.ground)
+    if (gs) { try { groundTex = { set: await loadTextureSet(gs.texture, { spec, gs }), spec: gs } } catch (e) { reportModelError(e, hud, 'Boden fehlt – Standard genommen') } }
+  }
+  async function setGround(v) { const gs = groundSpec(v); groundTex = gs ? { set: await loadTextureSet(gs.texture, { spec, gs }), spec: gs } : null; applyGroundTex(); return !!groundMesh }
+  const weltInfo = () => ({ model: worldModel?.obj.userData.model || null, ground: groundTex?.set.dir || null, sky: !!ctx.sky, size, cover: coverPts.length, groundY: (x, z) => groundY(x, z) })
+  // Weit entfernte Zutaten ausblenden (g.add(obj, { cull: m }))
+  function cullen() { for (const c of culls) c.obj.visible = c.c.distanceTo(camera.position) < c.d }
+  // GPU-Speicher: Geometrien, die dieser Lauf neu gebaut hat (Stadt/Häuser/Kulisse, Boden, Blöcke).
+  // Geteilte Materialien (Bau-Kit/Fuß-Kit-Cache) bleiben.
+  function weltDispose() {
+    if (S.bau) for (const b of [...S.bau.parts, ...S.bau.kulisse, ...(S.bau.extra || [])]) entsorge(b.group || b)
+    entsorge(groundMesh)
+    for (const m of root.children) if (m.userData.static || m.userData.ownGeo) entsorge(m)
+    groundMesh?.material?.dispose?.()
+    S.bau?.dispose()
+  }
+  // ---------- bewegung ----------
   const pd = P()
-  const sp0 = Array.isArray(pd.spawn) ? pd.spawn : [0, -half + 6]
-  const spawn = { x: sp0[0], z: sp0[1], yaw: (pd.yaw ?? 180) * Math.PI / 180 }
   const STAND = 0.55, CROUCH = 0.25, RAD = 0.33
   const cc = world.createCharacterController(0.02)
   cc.setUp({ x: 0, y: 1, z: 0 }); cc.enableAutostep(0.38, 0.12, false); cc.enableSnapToGround(0.35)
   cc.setMaxSlopeClimbAngle(48 * Math.PI / 180); cc.setMinSlopeSlideAngle(55 * Math.PI / 180); cc.setSlideEnabled(true); cc.setApplyImpulsesToDynamicBodies(true)
-  const ecc = world.createCharacterController(0.02) // Gegner
-  ecc.setUp({ x: 0, y: 1, z: 0 }); ecc.enableAutostep(0.4, 0.1, false); ecc.enableSnapToGround(0.4); ecc.setMaxSlopeClimbAngle(50 * Math.PI / 180); ecc.setSlideEnabled(true)
-  let pl = null
-  const loadout = () => { const l = spec.loadout?.weapons || ['pistole', 'gewehr', 'schrotflinte', 'scharfschuetze', 'raketenwerfer', 'granate']; return l.filter(id => WEAPONS[id]) }
   const spawnY = () => spawn.y != null ? groundY(spawn.x, spawn.z, spawn.y + 1.2) : groundY(spawn.x, spawn.z)
   // Ohne player.spawn in Stadt/Haus: auf eine Kreuzung im Viertel bzw. vor die Haustür des ersten Hauses (nie aufs Dach)
   function bauSpawn() {
-    const b = bau.bounds, c = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }
+    const b = S.bau.bounds, c = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }
     let p = null
-    if (bau.city) {
+    if (S.bau.city) {
       const want = { x: c.x, z: b.z0 + (b.z1 - b.z0) * 0.3 }
-      for (const st of bau.city.strassen) for (const q of [st.a, st.b]) if (!p || Math.hypot(q[0] - want.x, q[1] - want.z) < Math.hypot(p.x - want.x, p.z - want.z)) p = { x: q[0], z: q[1] }
-    } else if (bau.houses[0]?.spawns?.[0]) { const s0 = bau.houses[0].spawns[0]; p = { x: s0.pos[0], y: s0.pos[1], z: s0.pos[2] }; c.x = bau.houses[0].group.position.x; c.z = bau.houses[0].group.position.z }
+      for (const st of S.bau.city.strassen) for (const q of [st.a, st.b]) if (!p || Math.hypot(q[0] - want.x, q[1] - want.z) < Math.hypot(p.x - want.x, p.z - want.z)) p = { x: q[0], z: q[1] }
+    } else if (S.bau.houses[0]?.spawns?.[0]) { const s0 = S.bau.houses[0].spawns[0]; p = { x: s0.pos[0], y: s0.pos[1], z: s0.pos[2] }; c.x = S.bau.houses[0].group.position.x; c.z = S.bau.houses[0].group.position.z }
     if (!p) return null
     if (pd.yaw == null) p.yaw = Math.atan2(-(c.x - p.x), -(c.z - p.z))
     return p
   }
   function makePlayer(st) {
+    if (S.bau && !Array.isArray(pd.spawn)) { const s = bauSpawn(); if (s) Object.assign(spawn, s) }
     const y = spawnY()
     const body = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, y + 0.9 + 0.05, spawn.z))
     const col = world.createCollider(R.ColliderDesc.capsule(STAND, RAD).setCollisionGroups(grp(G_PLAYER)), body)
-    const weapons = loadout(), ammo = {}
+    const weapons = S.loadout(), ammo = {}
     for (const id of weapons) { const w = weaponStats(spec, id); ammo[id] = { mag: w.mag, reserve: w.reserve } }
     const start = Math.max(0, weapons.indexOf(spec.loadout?.start))
-    pl = {
+    S.pl = {
       type: 'player', body, col, pos: new THREE.Vector3(spawn.x, y + 0.05, spawn.z), vel: new THREE.Vector3(), yaw: spawn.yaw, pitch: 0, punch: new THREE.Vector2(),
       hp: pd.hp, maxHp: pd.hp, alive: true, grounded: true, crouch: 0, crouched: false, stamina: 1, sprint: false, ads: 0, weapons, cur: start, ammo, modes: {},
       reloadT: 0, reloadTotal: 0, fireCd: 0, burst: 0, trig: false, pumpT: 0, swapT: 0, lastHurt: -99, bob: 0, bobAmt: 0, dip: 0, lastStep: 0, bloom: 0, shots: 0, nadeHeld: false, deadT: 0, fallV: 0,
       prev: new THREE.Vector3(), prevAds: 0, prevBob: 0, stepOff: 0, stepNew: 0, wantT: 0,
     }
-    if (st?.p) { pl.pos.set(...st.p); body.setTranslation({ x: st.p[0], y: st.p[1] + 0.9, z: st.p[2] }, true); pl.yaw = st.yaw ?? pl.yaw; pl.pitch = st.pitch ?? 0; pl.hp = st.hp ?? pl.hp; for (const [k, v] of Object.entries(st.ammo || {})) if (pl.ammo[k]) Object.assign(pl.ammo[k], v); if (st.weapon) pl.cur = Math.max(0, weapons.indexOf(st.weapon)) }
+    if (st?.p) { S.pl.pos.set(...st.p); body.setTranslation({ x: st.p[0], y: st.p[1] + 0.9, z: st.p[2] }, true); S.pl.yaw = st.yaw ?? S.pl.yaw; S.pl.pitch = st.pitch ?? 0; S.pl.hp = st.hp ?? S.pl.hp; for (const [k, v] of Object.entries(st.ammo || {})) if (S.pl.ammo[k]) Object.assign(S.pl.ammo[k], v); if (st.weapon) S.pl.cur = Math.max(0, weapons.indexOf(st.weapon)) }
     keepPrev()
   }
-  const curId = () => pl.weapons[pl.cur]
-  const stats = () => weaponStats(spec, curId())
-  const eyeH = () => lerp(1.62, 1.02, pl.crouch)
-  const tmpQ = new THREE.Quaternion()
+  const eyeH = () => lerp(1.62, 1.02, S.pl.crouch)
   function aimDir(out, extraYaw = 0, extraPitch = 0) {
+    const pl = S.pl
     const yw = pl.yaw + pl.punch.x + extraYaw, pt = pl.pitch + pl.punch.y + extraPitch
     return out.set(-Math.sin(yw) * Math.cos(pt), Math.sin(pt), -Math.cos(yw) * Math.cos(pt))
   }
   function standBlocked() {
+    const pl = S.pl
     let hit = false
     const p = pl.body.translation()
     world.intersectionsWithShape({ x: p.x, y: p.y + 0.02, z: p.z }, { x: 0, y: 0, z: 0, w: 1 }, new R.Capsule(STAND, RAD - 0.03), () => { hit = true; return false }, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD | G_ENEMY), pl.col)
     return hit
   }
   function setCrouch(c) {
+    const pl = S.pl
     if (c === pl.crouched) return
     if (!c && standBlocked()) return
     pl.crouched = c
     pl.col.setHalfHeight(c ? CROUCH : STAND); pl.col.setTranslationWrtParent({ x: 0, y: c ? -(STAND - CROUCH) : 0, z: 0 })
   }
   function movePlayer(dt, I) {
-    const p = P(), w = curW
+    const pl = S.pl
+    const p = P(), w = S.curW
     const fwd = new THREE.Vector3(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw)), right = new THREE.Vector3(Math.cos(pl.yaw), 0, -Math.sin(pl.yaw))
     let mx = I.mx, my = I.my; const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml }
     setCrouch(!!I.crouch)
@@ -399,18 +334,436 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     }
     pl.bobAmt = lerp(pl.bobAmt, pl.grounded ? Math.min(1, hs / 5) : 0, 1 - Math.exp(-dt * 8))
   }
-  function underfoot() {
-    down.origin = { x: pl.pos.x, y: pl.pos.y + 0.3, z: pl.pos.z }; down.dir = { x: 0, y: -1, z: 0 }
-    const h = world.castRay(down, 1, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD))
-    return (h && surfOf.get(h.collider.handle)) || 'stein'
+  function eyePos(out) { return out.set(S.pl.pos.x, S.pl.pos.y + eyeH(), S.pl.pos.z) }
+  // Schüsse starten genau dort, wo das letzte Bild gezeichnet wurde (ohne Wackeln) – Treffer sitzen auf der Visierspitze
+  function shotEye(out) { eyePos(out); return viewEye.distanceTo(out) < 0.5 ? out.copy(viewEye) : out }
+  function teleport(x, y, z, yaw) {
+    const pl = S.pl
+    if (y == null) y = groundY(x, z)
+    pl.body.setTranslation({ x, y: y + 0.9 + 0.05, z }, true); pl.pos.set(x, y + 0.05, z); pl.vel.set(0, 0, 0)
+    if (yaw != null) pl.yaw = yaw * Math.PI / 180
+    keepPrev()
   }
-
-  // ---------- Gegner ----------
-  const byCol = new Map() // Collider-Handle → { e, head }
-  let squad = W.squad || (styleBase(style) === 'realistic' ? 'stadt' : 'wald')
+  // ---------- Spieler: Schaden ----------
+  function hurtPlayer(n, src, why) {
+    const pl = S.pl
+    if (!pl.alive || n <= 0 || g.over) return
+    pl.hp -= n; pl.lastHurt = g.time
+    hud.hurt?.(); sfx.hurt(); fx.shake(Math.min(0.35, n / 40))
+    if (src?.pos) { const dx = src.pos.x - pl.pos.x, dz = src.pos.z - pl.pos.z; fhud.damageFrom(Math.atan2(dx * Math.cos(pl.yaw) - dz * Math.sin(pl.yaw), -dx * Math.sin(pl.yaw) - dz * Math.cos(pl.yaw))) }
+    pl.punch.y += 0.02 * (rnd() - 0.3); pl.punch.x += 0.02 * (rnd() - 0.5)
+    call('playerHit', n, src)
+    if (pl.hp <= 0) {
+      pl.hp = 0; pl.alive = false; g.over = true; fx.slowmo(1.2)
+      const o = call('gameOver', g.score) // ein Objekt als Antwort ergänzt Titel und Text des Ende-Schirms
+      later(() => hud.gameOver?.(g.score, free ? 0 : g.wave, { title: spec.text?.over || 'Ausgeschaltet!', ...(o && typeof o === 'object' ? o : null) }), 1400)
+    }
+  }
+  // Blick auf einen Punkt richten (Tests, Probespiel)
+  function aimAt(x, y, z) { const e = shotEye(bewAuge), dx = x - e.x, dy = y - e.y, dz = z - e.z; S.pl.yaw = Math.atan2(-dx, -dz); S.pl.pitch = Math.atan2(dy, Math.hypot(dx, dz)); S.pl.punch.set(0, 0) }
+  // ---------- eingabe ----------
+  let inp = {}
+  const keys = new Set(), edges = { slot: null, next: 0, nade: false, mode: false, reload: false, crouchT: false, fire: false }
+  let look = { x: 0, y: 0 }, locked = false, lockWanted = false, crouchToggle = false
+  const typing = t => t?.closest?.('input,textarea,select,[contenteditable]')
+  // Waffenschrank offen: E oder Esc schließt, alle anderen Spiel-/Hub-Kürzel ruhen (Tab, Enter, Leertaste bedienen die Knöpfe)
+  const kdS = e => {
+    if (!schrankAuf || typing(e.target)) return
+    e.stopImmediatePropagation()
+    if (e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); if (!e.repeat) schrank('zu') }
+  }
+  addEventListener('keydown', kdS, true)
+  const kd = e => {
+    if (typing(e.target)) return
+    if (e.code === 'KeyE' && lager.length && !e.repeat) { schrank('auf'); if (schrankAuf) return }
+    keys.add(e.code)
+    if (/^Digit[1-9]$/.test(e.code)) edges.slot = +e.code.slice(5) - 1
+    if (e.code === 'KeyG') edges.nade = true
+    if (e.code === 'KeyB') edges.mode = true
+    if (e.code === 'KeyR') edges.reload = true
+    if (e.code === 'KeyC') crouchToggle = !crouchToggle
+    if (e.code === 'KeyF' && locked) document.exitPointerLock?.()
+    if (e.code === 'ControlLeft' || e.code === 'ControlRight') { e.preventDefault?.(); crouchToggle = false }
+  }
+  const ku = e => keys.delete(e.code)
+  const mm = e => { if (locked) { look.x += e.movementX || 0; look.y += e.movementY || 0 } }
+  const wheel = e => { if (!running()) return; edges.next += Math.sign(e.deltaY); e.preventDefault() }
+  const click = () => {
+    if (touch || locked || stage.classList.contains('photo')) return
+    // Rohe Mausdaten (ohne Maus-Beschleunigung des Systems) = direkteres Zielen; ältere Browser: normal
+    const plain = () => { try { const r = canvas.requestPointerLock?.(); r?.catch?.(() => { }) } catch { } }
+    try { const r = canvas.requestPointerLock?.({ unadjustedMovement: true }); if (r?.catch) r.catch(plain); else if (!r) plain() } catch { plain() }
+    lockWanted = true; suppressFire = true
+    if (g.paused && pausedByLock) { g.paused = false; pausedByLock = false }
+  }
+  let suppressFire = false, pausedByLock = false
+  const plc = () => {
+    locked = document.pointerLockElement === canvas
+    if (!locked && lockWanted && !schrankAuf && !g.paused && !g.over && !stage.classList.contains('photo') && running()) { g.paused = true; pausedByLock = true }
+  }
+  const running = () => hud.shell?.laeuft?.() ?? !document.querySelector('#startOv:not(.hidden)')
+  // mousemove liefert der Browser direkt vor jedem Bild, schon zusammengefasst. (pointerrawupdate feuert bei 1000-Hz-Mäusen
+  // bis zu 1000-mal je Sekunde und verstopft den Haupt-Thread – das fühlte sich träge an.)
+  // Klick gleich beim Drücken merken: auch ein Klick, der kürzer als ein Bild ist, löst aus
+  const md = e => { if (locked && e.button === 0) edges.fire = true }
+  addEventListener('keydown', kd); addEventListener('keyup', ku); document.addEventListener('mousemove', mm); canvas.addEventListener('mousedown', md)
+  canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('click', click); document.addEventListener('pointerlockchange', plc)
+  function readInput() {
+    const k = c => keys.has(c), T = fhud.touch
+    const I = {
+      mx: (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0), my: (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0),
+      fire: !!inp.fire || T.fire, aim: !!(inp.aim || inp.alt) || T.aim, jump: !!(inp.jump || inp.brake) || T.jump,
+      sprint: !!(inp.sprint || inp.boost), crouch: !!inp.crouch || k('ControlLeft') || k('ControlRight') || crouchToggle || T.crouch,
+      reload: !!(inp.reload || inp.flip) || edges.reload || T.reload, nade: !!inp.nade || edges.nade || T.nade, lookX: inp.lookX || 0, lookY: inp.lookY || 0,
+    }
+    // Hub-Eingabe (W/S = throttle, A/D = steer) und Test-Eingabe (moveX/moveY)
+    if (!I.mx && !I.my) { I.mx = inp.moveX ?? -(inp.steer || 0); I.my = inp.moveY ?? (inp.throttle || 0) }
+    if (T.move.x || T.move.y) { I.mx = T.move.x; I.my = T.move.y; if (T.move.y > 0.92) I.sprint = true }
+    try { const gp = navigator.getGamepads?.()[0]; if (gp) { const ax = i => Math.abs(gp.axes[i] || 0) > 0.15 ? gp.axes[i] : 0; if (ax(0) || ax(1)) { I.mx = ax(0); I.my = -ax(1) } look.x += ax(2) * 14; look.y += ax(3) * 10; if (gp.buttons[7]?.value > 0.3) I.fire = true; if (gp.buttons[6]?.value > 0.3) I.aim = true; if (gp.buttons[0]?.pressed) I.jump = true; if (gp.buttons[2]?.pressed) I.reload = true; if (gp.buttons[10]?.pressed) I.sprint = true; if (gp.buttons[1]?.pressed) I.crouch = true } } catch { }
+    if (edges.fire) { I.fire = true; edges.fire = false }
+    if (suppressFire) { if (I.fire) I.fire = false; else suppressFire = false }
+    if (T.swap && !edges.touchSwap) { edges.next += 1 } edges.touchSwap = T.swap
+    let slot = inp.weapon ?? edges.slot
+    if (typeof slot === 'string') slot = S.pl.weapons.indexOf(slot)
+    I.slot = slot; I.next = edges.next; I.mode = edges.mode || !!inp.mode
+    edges.slot = null; edges.next = 0; edges.nade = false; edges.mode = false; edges.reload = false
+    T.reload = false; T.nade = false
+    return I
+  }
+  // Maus/Touch-Blick sofort übernehmen: vor jedem Physikschritt (Schüsse gehen dorthin, wo man gerade hinschaut) und vor jedem Bild
+  function takeLook() {
+    const pl = S.pl
+    const T = fhud.touch
+    if (pl.alive && !g.paused && !schrankAuf) {
+      const p = P(), sens = 0.0022 * (p.sens || 1) * (PREFS.sens || 1) * (S.fovNow / p.fov)
+      pl.yaw -= (look.x + T.look.x * 1.9) * sens; pl.pitch = clamp(pl.pitch - (look.y + T.look.y * 1.9) * sens * (PREFS.invertY ? -1 : 1), -1.5, 1.5)
+    }
+    look.x = look.y = 0; T.look.x = T.look.y = 0
+  }
+  function setInput(i) { inp = i || {} }
+  function leeren() { keys.clear() } // alle gehaltenen Tasten vergessen (Waffenschrank auf/zu)
+  function eingabeDispose() {
+    removeEventListener('keydown', kdS, true); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('mousemove', mm); canvas.removeEventListener('mousedown', md)
+    canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('click', click); document.removeEventListener('pointerlockchange', plc)
+    if (locked) document.exitPointerLock?.()
+  }
+  // ---------- waffen ----------
+  const curId = () => S.pl.weapons[S.pl.cur]
+  const stats = () => weaponStats(spec, curId())
+  function give(what, n) {
+    const pl = S.pl
+    if (what === 'health') pl.hp = Math.min(pl.maxHp, pl.hp + (n ?? 50))
+    else for (const id of pl.weapons) { const w = weaponStats(spec, id); pl.ammo[id].reserve = Math.min(w.reserve * 3, pl.ammo[id].reserve + (n ?? w.mag)) }
+  }
+  const crates = []
+  function dropCrate(p) {
+    const m = new THREE.Group()
+    const box = fmesh(boxGeo(0.42, 0.24, 0.3), 'pickup', S.style()); box.position.y = 0.12; m.add(box)
+    const lid = fmesh(boxGeo(0.44, 0.04, 0.32), 'gunblack', S.style()); lid.position.y = 0.25; m.add(lid)
+    // Boden knapp über dem Gefallenen suchen (im Haus sonst das Dach), Versatz nur, wenn dort derselbe Boden ist
+    let x = p.x + (rnd() - 0.5) * 0.8, z = p.z + (rnd() - 0.5) * 0.8, y = groundY(x, z, p.y + 1.2)
+    if (Math.abs(y - p.y) > 0.4) { x = p.x; z = p.z; y = groundY(x, z, p.y + 1.2) }
+    m.position.set(x, y + 0.02, z); m.rotation.y = rnd() * 6
+    m.traverse(o => { o.castShadow = shadowsOn(S.quality()) }); root.add(m); crates.push({ m, t: 0 })
+  }
+  // Munitionskisten: einsammeln im Vorbeilaufen, nach 40 s verschwinden sie
+  function stepKisten(dt) {
+    for (let i = crates.length - 1; i >= 0; i--) { const c = crates[i]; c.t += dt; if (c.m.position.distanceTo(S.pl.pos) < 1.3) { give('ammo'); sfx.swap(); audio.play?.('pickup'); hud.toast?.('+ Munition', 700); root.remove(c.m); c.m.traverse(o => o.geometry?.dispose()); crates.splice(i, 1); call('pickup', 'ammo') } else if (c.t > 40) { root.remove(c.m); c.m.traverse(o => o.geometry?.dispose()); crates.splice(i, 1) } }
+  }
+  function kistenBild(dt) { for (const c of crates) c.m.rotation.y += dt * 1.2 }
+  function waffenDispose() { for (const c of crates) entsorge(c.m); for (const r of projs) root.remove(r.mesh) }
+  // Niederhalten: Kugeln, die knapp an einem Soldaten vorbeigehen, lassen ihn in Deckung gehen und schlechter zielen
+  function suppress(from, dir, range, hits) {
+    for (const e of enemies) {
+      if (!e.alive || hits.has(e)) continue
+      const rx = e.pos.x - from.x, ry = e.pos.y + 1.2 - from.y, rz = e.pos.z - from.z, t = rx * dir.x + ry * dir.y + rz * dir.z
+      if (t < 2 || t > range) continue
+      const off = Math.hypot(rx - dir.x * t, ry - dir.y * t, rz - dir.z * t)
+      if (off > 2.2) continue
+      e.supp = Math.max(e.supp || 0, 1.6); alertEnemy(e, S.pl.pos, 0.25)
+      if (e.state === 'combat' && !e.cover && !e.art.zaeh) e.decideT = Math.min(e.decideT, 0.25 + rnd() * 0.3)
+    }
+  }
+  function spreadNow(w) {
+    const pl = S.pl
+    const hs = Math.hypot(pl.vel.x, pl.vel.z)
+    let s = lerp(w.spread, w.ads, pl.ads) + pl.bloom + (pl.grounded ? 0 : 0.05) + Math.min(1, hs / 5) * lerp(w.spread * 1.2, w.ads * 2, pl.ads)
+    if (pl.crouched) s *= 0.75
+    if (w.laser && pl.ads < 0.5) s *= 0.75
+    return s
+  }
+  function fire(w) {
+    const pl = S.pl
+    const ammo = pl.ammo[w.id]
+    if (w.type === 'grenade') return throwNade(w)
+    ammo.mag--
+    pl.fireCd = w.interval; pl.shots++
+    const eye = shotEye(schussAuge), muzzle = vmWorld('muzzle', eye, muendung)
+    if (w.type === 'rocket') fireRocket(w, eye)
+    else {
+      const sp = spreadNow(w), hits = new Map()
+      for (let k = 0; k < (w.pellets || 1); k++) {
+        const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * sp
+        aimDir(fireDir, Math.cos(a) * r, Math.sin(a) * r)
+        ray.origin = { x: eye.x, y: eye.y, z: eye.z }; ray.dir = { x: fireDir.x, y: fireDir.y, z: fireDir.z }
+        const h = world.castRayAndGetNormal(ray, w.range, true, undefined, qmask(G_WORLD | G_ENEMY | G_HEAD | G_PROP), undefined, pl.body)
+        const t = h ? h.timeOfImpact : w.range, to = eye.clone().addScaledVector(fireDir, t)
+        if (k === 0 || k % 3 === 0) tracer(muzzle, to)
+        if (!h) continue
+        const hit = byCol.get(h.collider.handle)
+        if (hit?.e?.alive) {
+          const f = w.falloff ? lerp(1, w.falloff[2], clamp((t - w.falloff[0]) / (w.falloff[1] - w.falloff[0]), 0, 1)) : 1
+          const cur = hits.get(hit.e) || { dmg: 0, head: false }
+          cur.dmg += w.dmg * f * (hit.head ? 2 : 1); cur.head ||= hit.head; hits.set(hit.e, cur)
+          fx.spawn(to, { n: hit.head ? 9 : 5, color: 0x5e0b0b, speed: 2.5, size: 0.07, life: 0.45, up: 1.2, glow: false, gravity: 9 })
+          if (k === 0) fx.spawn(to, { n: 1, color: 0x6a1010, speed: 0.4, size: hit.head ? 0.4 : 0.28, life: 0.35, up: 0.2, glow: false, gravity: 0.5, soft: true, grow: 1.6 })
+        } else { damageCar(carOf.get(h.collider.handle), w.dmg * (w.car || 1)); impact(to, h.normal, surfOf.get(h.collider.handle) || 'stein', true, t) }
+      }
+      suppress(eye, fireDir, w.range, hits)
+      for (const [e, r] of hits) { const dead = damageEnemy(e, r.dmg, { head: r.head, dir: fireDir.clone(), src: pl, weapon: w.id }); if (!dead) { fhud.hitmarker(false, r.head); sfx.hit(r.head); e.flashT = 0.08 } }
+    }
+    // Rückstoß: 35 % bleibt, 65 % federt zurück
+    const ads = lerp(1, 0.75, pl.ads) * (pl.crouched ? 0.85 : 1)
+    const side = (Math.sin(pl.shots * 0.9) * 0.6 + (rnd() - 0.5)) * w.kick[1] * ads
+    pl.pitch = clamp(pl.pitch + w.kick[0] * 0.35 * ads, -1.5, 1.5); pl.punch.y += w.kick[0] * 0.65 * ads
+    pl.yaw += side * 0.4; pl.punch.x += side * 0.6
+    pl.bloom = Math.min(w.spread * 2, pl.bloom + w.spread * 0.22 * (w.pellets > 1 ? 0 : 1))
+    vm.kick += w.type === 'rocket' ? 1.4 : w.pellets > 1 ? 1.2 : w.id === 'scharfschuetze' ? 1.4 : w.push ?? 0.55
+    vm.flashT = w.flash > 0.5 ? 0.034 : 0.02; vm.flashScale = w.flash // 1–2 Bilder: Feuer blitzt, verdeckt das Ziel bei Dauerfeuer nicht
+    if (w.flash > 0.5 && S.quality() !== 'low') fx.flash(muzzle, 0xffb060, w.pellets > 1 || w.type === 'rocket' ? 26 : 14, 0.07, 9)
+    fx.shake(w.type === 'rocket' ? 0.12 : w.pellets > 1 ? 0.08 : 0.02)
+    // Mündungsrauch: ein Hauch, der nach oben wegzieht (nicht bei Schalldämpfer-„Pfft“ übertrieben)
+    if (S.quality() !== 'low' && w.type !== 'grenade') { const sm = muzzle.clone().addScaledVector(fireDir, 0.15); fx.spawn(sm, { n: w.pellets > 1 || w.type === 'rocket' ? 2 : 1, color: 0xb8b4ae, speed: 0.35, size: w.flash > 0.5 ? 0.09 : 0.06, life: 0.7 + rnd() * 0.3, up: 0.25, glow: false, gravity: -0.6, soft: true, grow: 4 }) }
+    if (w.id !== 'raketenwerfer' && w.id !== 'schrotflinte' && w.id !== 'scharfschuetze') huelse()
+    if (w.modes[0] === 'pump' || w.modes[0] === 'bolt') { pl.pumpT = w.interval * 0.9; later(() => { sfx.pump(w.id); if (w.id !== 'raketenwerfer') huelse() }, 220) }
+    sfx.shot(w.sound, { loud: w.loud })
+    // Lärm weckt Gegner
+    const loudR = 40 * w.loud
+    for (const e of enemies) if (e.alive && e.pos.distanceTo(pl.pos) < loudR) alertEnemy(e, pl.pos)
+    if (ammo.mag <= 0 && ammo.reserve > 0) pl.autoReload = 0.25
+    call('fire', w.id)
+  }
+  // Hülse aus dem Auswurf der Waffe im Bild
+  function huelse() { ejectShell(vmWorld('eject', eyePos(eyeTmp), eyeTmp), vorn.set(-Math.sin(S.pl.yaw), 0, -Math.cos(S.pl.yaw))) }
+  // Granaten + Raketen
+  const projs = []
+  function throwNade(w) {
+    const pl = S.pl
+    const ammo = pl.ammo[w.id]; if (ammo.mag <= 0) return
+    ammo.mag--
+    const eye = eyePos(eyeTmp); aimDir(fireDir, 0, 0.12)
+    wurfV.copy(fireDir).multiplyScalar(w.throw); wurfV.x += pl.vel.x * 0.5; wurfV.z += pl.vel.z * 0.5
+    wirf(eye.addScaledVector(fireDir, 0.5), wurfV, { w })
+    pl.fireCd = w.interval; vm.kick += 0.8; sfx.swap()
+    pl.reloadT = pl.reloadTotal = ammo.reserve > 0 ? w.reload : 0
+    call('fire', w.id)
+  }
+  // Granate in die Welt setzen: pos = Start, vel = Tempo, src = Werfer (Standard: Spieler), w = Werte der Granate
+  function wirf(pos, vel, { src = S.pl, w = weaponStats(spec, 'granate') } = {}) {
+    const m = buildProjectile('granate', S.style()); m.position.copy(pos); root.add(m)
+    projs.push({ kind: 'nade', w, src, p: pos.clone(), v: vel.clone(), t: 0, mesh: m, spin: new THREE.Vector3(rnd() * 9, rnd() * 9, 0) })
+  }
+  function fireRocket(w, eye) {
+    aimDir(fireDir)
+    const m = buildProjectile('rakete', S.style()); root.add(m)
+    const from = vmWorld('muzzle', eye, muendung)
+    projs.push({ kind: 'rocket', w, p: from.clone(), v: fireDir.clone().multiplyScalar(w.speed), t: 0, mesh: m })
+  }
+  function stepProjs(dt) {
+    const pl = S.pl
+    for (let i = projs.length - 1; i >= 0; i--) {
+      const r = projs[i]; r.t += dt
+      if (r.kind === 'nade') r.v.y -= 9.81 * dt
+      const len = r.v.length() * dt
+      if (len > 1e-5) {
+        ray.origin = { x: r.p.x, y: r.p.y, z: r.p.z }; ray.dir = { x: r.v.x / r.v.length(), y: r.v.y / r.v.length(), z: r.v.z / r.v.length() }
+        const h = world.castRayAndGetNormal(ray, len, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD | G_ENEMY | G_PROP), undefined, pl.body)
+        if (h) {
+          if (r.kind === 'rocket') { r.p.addScaledVector(r.v, h.timeOfImpact / r.v.length()); explode(r.p, r.w, null, r.src); root.remove(r.mesh); projs.splice(i, 1); continue }
+          // abprallen
+          const n = new THREE.Vector3(h.normal.x, h.normal.y, h.normal.z)
+          r.p.addScaledVector(ray.dir, Math.max(0, h.timeOfImpact - 0.03)).addScaledVector(n, 0.03)
+          r.v.reflect(n).multiplyScalar(0.38); if (n.y > 0.6 && Math.abs(r.v.y) < 1.2) { r.v.y = 0; r.v.multiplyScalar(0.6) }
+          if (r.v.length() > 2) sfx.impact(r.p.distanceTo(pl.pos), 'metall')
+        } else r.p.addScaledVector(r.v, dt)
+      }
+      if (r.kind === 'rocket' && (r.t * 60 | 0) % 2 === 0) fx.spawn(r.p, { n: 1, color: 0xb0b0b0, speed: 0.4, size: 0.35, life: 0.7, up: 0.4, glow: false, gravity: -0.6 })
+      r.mesh.position.copy(r.p)
+      if (r.kind === 'rocket') r.mesh.lookAt(r.p.clone().add(r.v))
+      else if (r.spin) { r.mesh.rotation.x += r.spin.x * dt * Math.min(1, r.v.length() / 4); r.mesh.rotation.y += r.spin.y * dt * Math.min(1, r.v.length() / 4) }
+      if ((r.kind === 'nade' && r.t >= r.w.fuse) || r.t > 6) { explode(r.p, r.w, null, r.src); root.remove(r.mesh); projs.splice(i, 1) }
+    }
+  }
+  function explode(p, w, car = null, wer = S.pl) { // car = dieses Auto explodiert selbst (verdeckt seine eigene Druckwelle nicht) · wer = Verursacher
+    const pl = S.pl
+    const skip = car?.skip
+    fx.explosion(p.clone(), w.splash); audio.play?.('boom')
+    // Feuerball, dunkle Rauchsäule, Staubring am Boden (weiche Wolken: ein Draw-Call für alle)
+    const q = new THREE.Vector3(p.x, p.y + 0.6, p.z), k = w.splash / 5.5
+    fx.spawn(q, { n: 9, color: 0xff8a2a, hell: 3, speed: 3.5 * k, size: 1.3 * k, life: 0.42, up: 1.6, glow: false, gravity: -1, soft: true, grow: 1.6 })
+    fx.spawn(q, { n: 10, color: 0x2a2623, speed: 2.2 * k, size: 1.5 * k, life: 2.6, up: 2.6, glow: false, gravity: -1.1, soft: true, grow: 2.2 })
+    fx.spawn({ x: p.x, y: p.y + 0.15, z: p.z }, { n: 12, color: 0x9a8f80, speed: 11 * k, size: 0.9 * k, life: 1.3, up: 0.2, glow: false, gravity: 0, soft: true, grow: 2 })
+    fx.spawn(q, { n: 24, color: 0xffc070, speed: 13 * k, size: 0.06, life: 0.9, up: 6, gravity: 11 })
+    pow(p.x, p.y + 1.5, p.z, S.pick(POW.boom))
+    if (!car) impact(p.clone().add(new THREE.Vector3(0, 0.02, 0)), { x: 0, y: 1, z: 0 }, 'stein', false)
+    for (const a of cars) if (a !== car) { const d = Math.max(0, Math.hypot(a.x - p.x, a.z - p.z) - 1.2); if (d < w.splash && p.y < 4) damageCar(a, w.dmg * 2.6 * (1 - d / w.splash), true) }
+    for (const e of [...enemies]) {
+      if (!e.alive) continue
+      const c = new THREE.Vector3(e.pos.x, e.pos.y + 1, e.pos.z), d = c.distanceTo(p)
+      if (d > w.splash || !losTo(p.clone().add(new THREE.Vector3(0, 0.2, 0)), c, skip)) continue
+      damageEnemy(e, w.dmg * (1 - d / w.splash) ** 0.7, { dir: c.clone().sub(p).normalize(), src: wer, weapon: w.id })
+    }
+    const pc = new THREE.Vector3(pl.pos.x, pl.pos.y + 1, pl.pos.z), dp = pc.distanceTo(p)
+    if (dp < w.splash && losTo(p.clone().add(new THREE.Vector3(0, 0.2, 0)), pc, skip)) hurtPlayer(w.dmg * 0.5 * (1 - dp / w.splash), { pos: p })
+    fx.shake(clamp(1 - dp / (w.splash * 4), 0, 0.9))
+    for (const e of enemies) if (e.alive && e.pos.distanceTo(p) < 30) alertEnemy(e, pl.pos)
+  }
+  function startReload(w) {
+    const pl = S.pl
+    const a = pl.ammo[w.id]
+    if (pl.reloadT > 0 || a.mag >= w.mag || a.reserve <= 0 || w.type === 'grenade') return
+    pl.reloadTotal = pl.reloadT = w.reload; pl.burst = 0
+    sfx.reload(w.id, w.reload); call('reload', w.id)
+  }
+  function finishReload(w) {
+    const pl = S.pl
+    const a = pl.ammo[w.id]
+    if (w.type === 'grenade') { if (a.reserve > 0 && a.mag <= 0) { a.mag = 1; a.reserve-- } return }
+    if (w.perShell) { if (a.reserve > 0 && a.mag < w.mag) { a.mag++; a.reserve--; sfx.reload('schrotflinte') } if (a.mag < w.mag && a.reserve > 0) pl.reloadT = pl.reloadTotal = w.reload; return }
+    const n = Math.min(w.mag - a.mag, a.reserve); a.mag += n; a.reserve -= n
+  }
+  function selectWeapon(i) {
+    const pl = S.pl
+    i = ((i % pl.weapons.length) + pl.weapons.length) % pl.weapons.length
+    if (i === pl.cur || !pl.alive) return
+    pl.cur = i; pl.swapT = 0.42; pl.reloadT = 0; pl.burst = 0; pl.nadeHeld = false; sfx.swap()
+    const w = stats(); if (w.type === 'grenade' && pl.ammo[w.id].mag <= 0 && pl.ammo[w.id].reserve > 0) { pl.ammo[w.id].mag = 1; pl.ammo[w.id].reserve-- }
+  }
+  // Magazin kleiner geworden (Aufsatz raus, Regler): überzählige Schuss zurück in den Vorrat
+  function magKappen() { for (const id of Object.keys(S.pl.ammo)) { const w = weaponStats(spec, id), a = S.pl.ammo[id]; if (a.mag > w.mag) { a.reserve += a.mag - w.mag; a.mag = w.mag } } }
+  function weaponStep(dt, I) {
+    const pl = S.pl
+    const w = S.curW, a = pl.ammo[w.id], mag0 = a.mag
+    pl.fireCd -= dt; pl.pumpT -= dt
+    // Klick kurz merken: ein Druck knapp vor dem Ende der Schusspause geht nicht verloren (Einzelfeuer, Pumpe, Repetierer)
+    pl.wantT = I.fire && !pl.trig ? 0.14 : pl.wantT - dt
+    pl.bloom = Math.max(0, pl.bloom - dt * w.spread * 3)
+    pl.punch.multiplyScalar(Math.exp(-dt * 9))
+    if (pl.swapT > 0) { pl.swapT -= dt; pl.trig = !!I.fire; return }
+    if (pl.reloadT > 0) {
+      pl.reloadT -= dt
+      if (w.perShell && I.fire && !pl.trig && a.mag > 0) { pl.reloadT = 0 } // Schrot: Nachladen mit Schuss abbrechen
+      else if (pl.reloadT <= 0) finishReload(w)
+    }
+    if (pl.autoReload != null) { pl.autoReload -= dt; if (pl.autoReload <= 0) { pl.autoReload = null; startReload(w) } }
+    if (I.reload) startReload(w)
+    const mode = w.modes[(pl.modes[w.id] || 0) % w.modes.length]
+    const ready = pl.fireCd <= 0 && pl.reloadT <= 0 && pl.pumpT <= 0 && pl.alive && !g.over
+    if (pl.sprint && I.fire) pl.sprint = false
+    if (w.type === 'grenade') {
+      if (I.fire && ready && a.mag > 0) pl.nadeHeld = true
+      if (!I.fire && pl.nadeHeld) { pl.nadeHeld = false; fire(w) }
+    } else if (mode === 'auto') { if (I.fire && ready && a.mag > 0) fire(w) }
+    else if (mode === 'burst') {
+      if (I.fire && !pl.trig && ready && a.mag > 0) pl.burst = 3
+      if (pl.burst > 0 && pl.fireCd <= 0 && a.mag > 0 && pl.reloadT <= 0) { pl.burst--; fire(w); if (pl.burst === 0) pl.fireCd = w.interval * 2.5 }
+    } else if (pl.wantT > 0 && ready && a.mag > 0) { pl.wantT = 0; fire(w) }
+    if (I.fire && !pl.trig && mag0 <= 0 && a.mag <= 0 && pl.reloadT <= 0 && w.type !== 'grenade') { sfx.empty(); if (a.reserve > 0) startReload(w); else hud.toast?.('Keine Munition', 700) }
+    pl.trig = !!I.fire
+    // Granate per G: kurz wechseln, werfen, zurück
+    if (I.nade && pl.weapons.includes('granate')) {
+      const gw = weaponStats(spec, 'granate'), ga = pl.ammo.granate
+      if (ga.mag <= 0 && ga.reserve > 0) { ga.mag = 1; ga.reserve-- }
+      if (ga.mag > 0 && pl.fireCd <= 0) { throwNade(gw); pl.reloadT = 0; if (ga.reserve > 0 && ga.mag <= 0) { ga.mag = 1; ga.reserve-- } }
+    }
+  }
+  // ---------- effekte ----------
+  // Comic: Lautmalerei über dem Geschehen („PENG!“)
+  function pow(x, y, z, text) {
+    if (S.style() !== 'comic') return
+    const v = mkV.set(x, y, z).project(camera)
+    if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) fhud.pow((v.x * 0.5 + 0.5) * canvas.clientWidth, (-v.y * 0.5 + 0.5) * canvas.clientHeight, text)
+  }
+  // Einschlag in der Welt: Loch, Funken, Staub
+  const decals = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.11, 0.11), fmat('decal', S.style()), 160)
+  decals.userData.footMat = 'decal'; decals.count = 0; decals.frustumCulled = false; decals.receiveShadow = true; root.add(decals)
+  let decalI = 0
+  const dM = new THREE.Matrix4(), dQ = new THREE.Quaternion(), dS = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1)
+  function impact(p, n, surf, mine, dist = 10) {
+    const nn = new THREE.Vector3(n.x, n.y, n.z)
+    dQ.setFromUnitVectors(Z, nn); dQ.multiply(new THREE.Quaternion().setFromAxisAngle(Z, rnd() * 6.28))
+    dS.setScalar(0.7 + rnd() * 0.6)
+    dM.compose(p.clone().addScaledVector(nn, 0.012), dQ, dS)
+    decals.setMatrixAt(decalI, dM); decalI = (decalI + 1) % 160; decals.count = Math.max(decals.count, decalI); decals.instanceMatrix.needsUpdate = true
+    const q = p.clone().addScaledVector(nn, 0.05)
+    if (surf === 'metall' || surf === 'stein') fx.spawn(q, { n: surf === 'metall' ? 6 : 3, color: 0xffd08a, speed: 3.5, size: 0.035, life: 0.25, up: 1.5 })
+    fx.spawn(q, { n: 2, color: SURF_DUST[surf] || 0x9a958c, speed: 0.8, size: 0.14, life: 0.5, up: 0.8, glow: false, gravity: -0.4 })
+    fx.spawn(q, { n: 2, color: SURF_DUST[surf] || 0x9a958c, speed: 0.9, size: 0.32, life: 0.9, up: 0.5, glow: false, gravity: -0.3, soft: true, grow: 2.2 })
+    if (mine) sfx.impact(dist, surf)
+  }
+  // Leuchtspuren: kurze, dünne Striche, die mit ~300 m/s fliegen (eine Instanz je Spur, ein Draw-Call)
+  const trMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), fmat('tracer', S.style()), 48)
+  trMesh.userData.footMat = 'tracer'; trMesh.count = 0; trMesh.frustumCulled = false; trMesh.castShadow = false; root.add(trMesh)
+  const tracers = []
+  function tracer(from, to, eigen = true) { // eigen = Schuss des Spielers (schneller, dünner), sonst Gegner
+    const speed = eigen ? 320 : 230, w = eigen ? 0.014 : 0.018
+    const d = to.clone().sub(from), dist = d.length(); if (dist < 0.5) return
+    if (tracers.length >= 48) tracers.shift()
+    tracers.push({ from: from.clone(), dir: d.divideScalar(dist), dist, t: 0, speed, w, len: Math.min(5, 1.5 + speed / 120) })
+  }
+  const trM = new THREE.Matrix4(), trQ = new THREE.Quaternion(), trS = new THREE.Vector3(), trP = new THREE.Vector3(), trZ = new THREE.Vector3(0, 0, 1), trV = new THREE.Vector3()
+  function updateTracers(dt) {
+    let n = 0
+    for (let i = tracers.length - 1; i >= 0; i--) {
+      const t = tracers[i]; t.t += dt
+      const head = Math.min(t.dist, t.t * t.speed), tail = Math.max(0, head - t.len)
+      if (tail >= t.dist - 0.01 || t.t > 2) { tracers.splice(i, 1); continue }
+    }
+    for (const t of tracers) {
+      const head = Math.min(t.dist, t.t * t.speed), tail = Math.max(0, head - t.len), len = head - tail
+      if (len < 0.05) continue
+      trP.copy(t.from).addScaledVector(t.dir, tail)
+      // nah an der Kamera: dünner (sonst füllt ein vorbeifliegendes Geschoss das Bild)
+      // kürzester Abstand Kamera ↔ Strich (nicht nur die Enden: eine vorbeifliegende Kugel geht mittendurch)
+      const cp = trV.copy(camera.position).sub(trP), along = clamp(cp.dot(t.dir), 0, len), near = cp.addScaledVector(t.dir, -along).length()
+      if (near < 0.6) continue
+      const w = t.w * clamp((near - 0.6) / 5, 0.06, 1)
+      trQ.setFromUnitVectors(trZ, t.dir); trS.set(w, w, len); trM.compose(trP, trQ, trS); trMesh.setMatrixAt(n++, trM)
+    }
+    trMesh.count = n; trMesh.instanceMatrix.needsUpdate = true
+  }
+  // Hülsen: Instanzen, rein optisch
+  const shellMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.026, 6), fmat('brass', S.style()), 24)
+  shellMesh.userData.footMat = 'brass'; shellMesh.count = 0; shellMesh.frustumCulled = false; root.add(shellMesh)
+  const shells = []
+  function ejectShell(pos, dir) { // pos = Auswurf der Waffe, dir = Blickrichtung des Schützen am Boden
+    const r = new THREE.Vector3(-dir.z, 0, dir.x)
+    // schnell nach rechts-vorn: die Hülse ist nur einen Augenblick nah vor der Kamera (sonst wirkt sie riesig)
+    const v = r.multiplyScalar(2.8 + rnd() * 1.2).addScaledVector(dir, 0.3 + rnd() * 0.5); v.y = 1.3 + rnd() * 0.7
+    if (shells.length >= 24) shells.shift()
+    shells.push({ p: pos.clone(), v, rot: new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6), spin: new THREE.Vector3(rnd() * 30, rnd() * 30, rnd() * 30), t: 0, floor: S.pl.pos.y + 0.01, bounced: false })
+    sfx.shell(0.4 + rnd() * 0.2)
+  }
+  function updateShells(dt) {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1)
+    for (let i = shells.length - 1; i >= 0; i--) {
+      const s = shells[i]; s.t += dt
+      if (s.t > 2.5) { shells.splice(i, 1); continue }
+      s.v.y -= 9.81 * dt; s.p.addScaledVector(s.v, dt); s.rot.x += s.spin.x * dt; s.rot.y += s.spin.y * dt; s.rot.z += s.spin.z * dt
+      if (s.p.y < s.floor) { s.p.y = s.floor; if (Math.abs(s.v.y) > 0.6) { s.v.y *= -0.35; s.v.x *= 0.5; s.v.z *= 0.5 } else { s.v.set(0, 0, 0); s.spin.set(0, 0, 0); s.rot.x = Math.PI / 2 } }
+    }
+    // dicht vor dem Auge kleiner zeichnen (die Waffe sitzt näher am Auge als in echt, die Hülse wirkte sonst riesig)
+    for (let i = 0; i < shells.length; i++) { q.setFromEuler(shells[i].rot); one.setScalar(clamp(shells[i].p.distanceTo(camera.position) / 1.2, 0.35, 1)); m.compose(shells[i].p, q, one); shellMesh.setMatrixAt(i, m) }
+    shellMesh.count = shells.length; shellMesh.instanceMatrix.needsUpdate = true
+  }
+  function effekteUpdate(dt) { updateShells(dt); updateTracers(dt) }
+  function effekteDispose() { for (const m of [decals, trMesh, shellMesh]) entsorge(m); tracers.length = 0 }
+  // ---------- ki ----------
+  const squad = W.squad || (styleBase(S.style()) === 'realistic' ? 'stadt' : 'wald')
   // area = [[x, z], …] (Ort daraus wählen, möglichst außer Sicht) · alert = weiß sofort, wo der Spieler ist · hunt = verliert die Spur nie
   // typ = 'soldat' | 'schwer' (Panzerplatten, lange Salven, langsam) | 'sturm' (schnell, drängt nach vorn)
   function spawnEnemy({ pos, yaw, patrol, hp, squad: sq, hold, area, alert, hunt, typ } = {}) {
+    const pl = S.pl
     const e0 = E(), TY = TYPEN[typ] || TYPEN.soldat
     sq ||= TY.squad; hp ??= (e0.hp + g.wave * 6) * (TY.hp || 1)
     let x, z
@@ -422,8 +775,8 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     const body = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y + 0.82, z))
     const col = world.createCollider(R.ColliderDesc.capsule(0.45, 0.3).setCollisionGroups(grp(G_ENEMY)), body)
     const head = world.createCollider(R.ColliderDesc.ball(0.15).setTranslation(0, 0.81, 0).setSensor(true).setCollisionGroups(grp(G_HEAD)), body)
-    const mesh = buildSoldier(style, squadFor(sq || squad, style)); mesh.scale.setScalar(TY.gross || 1); root.add(mesh)
-    mesh.traverse(o => { if (o.isMesh) { o.castShadow = shadowsOn(quality); o.receiveShadow = shadowsOn(quality) } })
+    const mesh = buildSoldier(S.style(), squadFor(sq || squad, S.style())); mesh.scale.setScalar(TY.gross || 1); root.add(mesh)
+    mesh.traverse(o => { if (o.isMesh) { o.castShadow = shadowsOn(S.quality()); o.receiveShadow = shadowsOn(S.quality()) } })
     const yy = yaw != null ? yaw * Math.PI / 180 : Math.atan2(pl.pos.x - x, pl.pos.z - z)
     const e = {
       type: 'enemy', alive: true, typ: TYPEN[typ] ? typ : 'soldat', art: TY, hp, maxHp: hp, body, col, head, mesh, pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), vy: 0,
@@ -433,16 +786,19 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       prev: new THREE.Vector3(x, y, z), prevYaw: yy, squad: sq || squad, hunt: !!hunt, huntT: 0, route: null, routeT: 0, lostT: 99, dodgeT: -1, dodgeS: 1, blockN: 0, flank: Math.floor(rnd() * 3) - 1,
     }
     byCol.set(col.handle, { e, head: false }); byCol.set(head.handle, { e, head: true })
-    enemies.add(e)
+    enemies.add(e); listeAlt = true
     if (alert) alertEnemy(e, pl.pos, 0.2 + rnd() * 0.5)
     return e
   }
+  const ecc = world.createCharacterController(0.02) // Gegner
+  ecc.setUp({ x: 0, y: 1, z: 0 }); ecc.enableAutostep(0.4, 0.1, false); ecc.enableSnapToGround(0.4); ecc.setMaxSlopeClimbAngle(50 * Math.PI / 180); ecc.setSlideEnabled(true)
   // Wellen-Gegner: enemies.spawns ([x, z] oder [x, y, z]) · Stadt: Gehweg-/Hof-Plätze des Viertels · sonst Zufall auf dem Boden
   // (nie auf Dächern: Punkte über Gebäuden fallen weg), bevorzugt weit weg und außer Sicht
   function spawnPoint(area) {
+    const pl = S.pl
     let list = area?.length ? area : spec.enemies?.spawns, own = !!list?.length
-    if (!own && bau?.city) list = bau.city.spawns.filter(s => s.art === 'gehweg' || s.art === 'hof').map(s => s.pos)
-    const b = bau?.bounds, m = (W.rand ?? 2) + 2
+    if (!own && S.bau?.city) list = S.bau.city.spawns.filter(s => s.art === 'gehweg' || s.art === 'hof').map(s => s.pos)
+    const b = S.bau?.bounds, m = (W.rand ?? 2) + 2
     const rx = () => b ? b.x0 + m + rnd() * (b.x1 - b.x0 - 2 * m) : (rnd() - 0.5) * (size - 8)
     const rz = () => b ? b.z0 + m + rnd() * (b.z1 - b.z0 - 2 * m) : (rnd() - 0.5) * (size - 8)
     let best = null, bestS = -1
@@ -451,11 +807,11 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       const x = c[0], z = c[c.length - 1], d = Math.hypot(x - pl.pos.x, z - pl.pos.z)
       if (!own && d < 22) continue
       const gy = c.length === 3 ? groundY(x, z, c[1] + 1.2) : groundY(x, z)
-      if (!own && !list?.length && bau && gy > 0.6) continue // Dach/Gebäude
+      if (!own && !list?.length && S.bau && gy > 0.6) continue // Dach/Gebäude
       let blocked = false
       world.intersectionsWithShape({ x, y: gy + 0.9, z }, { x: 0, y: 0, z: 0, w: 1 }, new R.Capsule(0.45, 0.32), () => { blocked = true; return false }, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD | G_ENEMY | G_PLAYER))
       if (blocked) continue
-      const hidden = !losTo({ x, y: gy + 1.5, z }, eyePos())
+      const hidden = !losTo({ x, y: gy + 1.5, z }, eyePos(tmpB))
       const s = d + (hidden ? 40 : 0) + rnd() * 5
       if (s > bestS) { bestS = s; best = { x, y: gy, z } }
     }
@@ -464,7 +820,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
   // Weg durch die Stadt: über die Straßenachsen (Kreuzung für Kreuzung) statt quer in die Häuser hinein
   let axes = null
   function streetRoute(e, to) {
-    const st = bau?.city?.strassen; if (!st?.length) return []
+    const st = S.bau?.city?.strassen; if (!st?.length) return []
     if (!axes) { const xs = new Set(), zs = new Set(); for (const s of st) s.a[0] === s.b[0] ? xs.add(s.a[0]) : zs.add(s.a[1]); axes = { xs: [...xs], zs: [...zs] } }
     const next = (l, v) => l.reduce((b, a) => Math.abs(a - v) < Math.abs(b - v) ? a : b, l[0] ?? v)
     const at = p => { const x = next(axes.xs, p.x), z = next(axes.zs, p.z), dx = Math.abs(x - p.x), dz = Math.abs(z - p.z); return { x, z, v: dx <= dz, d: Math.min(dx, dz) } }
@@ -476,20 +832,6 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     else A.v ? push(A.x, B.z) : push(B.x, A.z)
     return out
   }
-  const ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
-  const eyeV = new THREE.Vector3()
-  const eyePos = () => eyeV.set(pl.pos.x, pl.pos.y + eyeH(), pl.pos.z)
-  // Schüsse starten genau dort, wo das letzte Bild gezeichnet wurde (ohne Wackeln) – Treffer sitzen auf der Visierspitze
-  const viewEye = new THREE.Vector3(0, -1e6, 0)
-  const shotEye = () => { const e = eyePos(); return viewEye.distanceTo(e) < 0.5 ? viewEye.clone() : e.clone() }
-  // freie Sicht von a nach b (nur Welt blockiert; skip = Set von Collider-Handles, die nicht zählen)
-  function losTo(a, b, skip) {
-    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz)
-    if (d < 1e-3) return true
-    ray.origin = { x: a.x, y: a.y, z: a.z }; ray.dir = { x: dx / d, y: dy / d, z: dz / d }
-    const h = world.castRay(ray, d, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD), undefined, undefined, skip ? c => !skip.has(c.handle) : undefined)
-    return !h || h.timeOfImpact > d - 0.2
-  }
   function alertEnemy(e, from, delay = null) {
     if (!e.alive) return
     e.last = from.clone ? from.clone() : new THREE.Vector3(from.x, from.y, from.z)
@@ -497,7 +839,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
   }
   function findCover(e) {
     if (!E().cover) return null
-    const pp = pl.pos
+    const pp = S.pl.pos
     let best = null, bd = 1e9
     for (const c of coverPts) {
       if (c.used && c.used !== e && c.used.alive) continue
@@ -517,6 +859,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     return best
   }
   function stepEnemy(e, dt, i) {
+    const pl = S.pl
     const e0 = E()
     if (!e.alive) {
       e.deadT += dt; e.anim.dead = Math.min(1.2, e.anim.dead + dt * 1.6)
@@ -524,7 +867,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       return
     }
     e.t += dt; e.anim.hitT -= dt; e.flashT -= dt; e.supp = e.art.zaeh ? 0 : Math.max(0, (e.supp || 0) - dt)
-    const pe = eyePos(), ep = { x: e.pos.x, y: e.pos.y + (e.crouched ? 1.05 : 1.55), z: e.pos.z }
+    const pe = eyePos(augeKi), ep = { x: e.pos.x, y: e.pos.y + (e.crouched ? 1.05 : 1.55), z: e.pos.z }
     const dx = pl.pos.x - e.pos.x, dz = pl.pos.z - e.pos.z, dist = Math.hypot(dx, dz)
     // Sehen (gestaffelt, alle 0,15 s)
     e.lookT -= dt
@@ -612,7 +955,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       const blind = !e.sees && e.lostT < 3.5 && e.last, tx = blind ? e.last.x - e.pos.x : dx, tz = blind ? e.last.z - e.pos.z : dz
       if ((e.sees || blind) && pl.alive && !wantCrouch && e.fireCd <= 0 && Math.abs(wrap(Math.atan2(tx, tz) - e.yaw)) < 0.35) {
         // Mündung hinter Dach oder Mauer? Nicht ins eigene Versteck schießen, sondern besser hinstellen
-        const mz = enemyMuzzle(e), frei = blind || losTo(mz, { x: pl.pos.x, y: pl.pos.y + (pl.crouched ? 0.8 : 1.25), z: pl.pos.z }) || losTo(mz, pe)
+        const mz = enemyMuzzle(e, tmpA), frei = blind || losTo(mz, { x: pl.pos.x, y: pl.pos.y + (pl.crouched ? 0.8 : 1.25), z: pl.pos.z }) || losTo(mz, pe)
         if (!frei) {
           e.fireCd = 0.2
           if (++e.blockN > 4) { e.blockN = 0; if (e.cover) { e.cover.blockT = g.time + 10; e.cover.used = null; e.cover = null } e.state = 'combat'; e.decideT = 0.9; e.strafe *= -1 }
@@ -662,13 +1005,13 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     e.anim.aim = lerp(e.anim.aim, e.state === 'patrol' ? 0.35 : 1, 1 - Math.exp(-dt * 5)); e.anim.pitch = aimPitch
     if (e.pos.y < -20) removeEnemy(e)
   }
-  const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3()
-  function enemyMuzzle(e) {
+  function enemyMuzzle(e, out) {
     const s = Math.sin(e.yaw), c = Math.cos(e.yaw), lx = -0.08, lz = 0.78, y = e.pos.y + (e.crouched ? 0.85 : 1.22)
-    return tmpA.set(e.pos.x + lx * c + lz * s, y, e.pos.z - lx * s + lz * c)
+    return out.set(e.pos.x + lx * c + lz * s, y, e.pos.z - lx * s + lz * c)
   }
   function enemyShoot(e, dist, blind = false) {
-    const e0 = E(), from = enemyMuzzle(e).clone()
+    const pl = S.pl
+    const e0 = E(), from = enemyMuzzle(e, tmpA)
     const moving = Math.hypot(pl.vel.x, pl.vel.z) > 3
     let chance = e0.accuracy * (e.art.ziel || 1) * clamp(1 - (dist - 8) / (e0.sight * 1.3), 0.2, 1) * (moving ? 0.7 : 1) * (pl.crouched ? 0.8 : 1) * (e.seeT < 0.8 ? 0.55 : 1) * (e.supp > 0 ? 0.5 : 1)
     const hitIt = !blind && rnd() < chance, zp = blind ? e.last : pl.pos
@@ -679,22 +1022,23 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     const h = world.castRayAndGetNormal(ray, len + 30, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD | G_PLAYER | G_PROP), undefined, e.body)
     if (blind && h && h.timeOfImpact < 3) return // Wand direkt vor der Mündung
     const t = h ? h.timeOfImpact : len + 30, to = from.clone().addScaledVector(d, t)
-    tracer(from, to, 230, 0.018)
+    tracer(from, to, false)
     e.flashT = 0.05
     const pan = clamp(sideOf(from), -1, 1)
     sfx.shot('gegner', { dist, pan: pan * 0.8 })
-    if (quality !== 'low' && dist < 45) fx.flash(from, 0xffb060, 16, 0.06, 9, true) // Mündungsfeuer beleuchtet Autos und Wände
+    if (S.quality() !== 'low' && dist < 45) fx.flash(from, 0xffb060, 16, 0.06, 9, true) // Mündungsfeuer beleuchtet Autos und Wände
     if (h && h.collider.handle === pl.col.handle) { if (!blind) hurtPlayer(e0.damage * (0.8 + rnd() * 0.4), e) }
     else {
       if (h) damageCar(carOf.get(h.collider.handle), e0.damage * 0.35)
       if (h) impact(to, h.normal, surfOf.get(h.collider.handle) || 'stein', false)
       // Fast-Treffer: Pfeifen
-      const closest = tmpB.copy(eyePos()).sub(from), proj = closest.dot(d)
+      const closest = eyePos(tmpB).sub(from), proj = closest.dot(d)
       if (proj > 0 && proj < t && closest.addScaledVector(d, -proj).length() < 2.2) sfx.whiz(pan)
     }
   }
-  function sideOf(p) { const dx = p.x - pl.pos.x, dz = p.z - pl.pos.z, l = Math.hypot(dx, dz) || 1; return (dx * Math.cos(pl.yaw) - dz * Math.sin(pl.yaw)) / l }
+  function sideOf(p) { const dx = p.x - S.pl.pos.x, dz = p.z - S.pl.pos.z, l = Math.hypot(dx, dz) || 1; return (dx * Math.cos(S.pl.yaw) - dz * Math.sin(S.pl.yaw)) / l }
   function damageEnemy(e, n, { head = false, dir = null, src = null, weapon = null } = {}) {
+    const pl = S.pl
     if (!e?.alive || n <= 0) return
     e.hp -= n; e.anim.hitT = 0.3; e.anim.hitSide = rnd() < 0.5 ? 1 : -1
     // Getroffen im Freien: gleich neu entscheiden (meist Deckung suchen), nicht stehen bleiben
@@ -704,7 +1048,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     return e.hp <= 0
   }
   function killEnemy(e, { head, dir, weapon }) {
-    e.alive = false; e.state = 'dead'
+    e.alive = false; e.state = 'dead'; listeAlt = true
     e.col.setEnabled(false); e.head.setEnabled(false)
     if (e.cover) e.cover.used = null
     const rel = dir ? wrap(Math.atan2(dir.x, dir.z) - e.yaw) : Math.PI
@@ -713,19 +1057,33 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     const pts = (head ? 150 : 100) * (e.typ === 'schwer' ? 3 : 1) * g.combo
     g.score += pts; hud.pop?.(`+${pts}${g.combo > 1 ? ' ×' + g.combo : ''}`)
     fhud.hitmarker(true, head); sfx.kill()
-    pow(e.pos.x, e.pos.y + 2, e.pos.z, pick(head ? POW.kopf : POW.kill))
+    pow(e.pos.x, e.pos.y + 2, e.pos.z, S.pick(head ? POW.kopf : POW.kill))
     fhud.feed(`Du <em>✕</em> ${E().infected ? 'Infizierter' : e.art.name}${head ? ' · <em>Kopfschuss</em>' : ''}${weapon ? ' · ' + (WEAPONS[weapon]?.name || 'Auto-Explosion') : ''}`)
     if (rnd() < (E().drop ?? 0.45)) dropCrate(e.pos)
     // Alle in Hörweite sind alarmiert
-    for (const o of enemies) if (o !== e && o.alive && o.pos.distanceTo(e.pos) < 20) alertEnemy(o, pl.pos)
+    for (const o of enemies) if (o !== e && o.alive && o.pos.distanceTo(e.pos) < 20) alertEnemy(o, S.pl.pos)
     call('kill', { target: e, pos: { x: e.pos.x, y: e.pos.y, z: e.pos.z }, headshot: !!head, weapon })
   }
-  // Comic: Lautmalerei über dem Geschehen („PENG!“)
-  function pow(x, y, z, text) {
-    if (style !== 'comic') return
-    const v = mkV.set(x, y, z).project(camera)
-    if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) fhud.pow((v.x * 0.5 + 0.5) * canvas.clientWidth, (-v.y * 0.5 + 0.5) * canvas.clientHeight, text)
+  function removeEnemy(e) {
+    enemies.delete(e); listeAlt = true; byCol.delete(e.col.handle); byCol.delete(e.head.handle)
+    world.removeRigidBody(e.body); root.remove(e.mesh)
   }
+  function startWave() {
+    g.wave++
+    const wv = spec.enemies?.waves || {}
+    const n = Math.min(wv.max || 10, evalCount(wv.count ?? '2+wave', g.wave - 1))
+    for (let i = 0; i < n; i++) { const e = spawnEnemy({}); alertEnemy(e, S.pl.pos, 1.5 + rnd() * 2) }
+    sfx.swap(); audio.play?.('wave'); hud.toast?.(spec.text?.wave?.(g.wave) || `Welle ${g.wave}`, 1600)
+    call('waveStart', g.wave)
+  }
+  // Lebende Gegner ohne Begleiter. Die Liste wird nur neu gebaut, wenn jemand dazukam, fiel oder verschwand.
+  const lebende = []
+  let listeAlt = true
+  function kiListe() {
+    if (listeAlt) { listeAlt = false; lebende.length = 0; for (const e of enemies) if (e.alive && !e.begleiter) lebende.push(e) }
+    return lebende
+  }
+  // ---------- autos ----------
   // Autos: Treffer sammeln → qualmen → brennen → explodieren (Kettenreaktion möglich); das Wrack bleibt als Deckung stehen
   function damageCar(a, n, fast = false) {
     if (!a || n <= 0 || a.state === 'brennt' || a.state === 'wrack') return
@@ -739,13 +1097,14 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
   }
   function blowCar(a) {
     a.state = 'wrack'; a.t = 12
-    bau.city.autoFarbe?.(a, 0x12100f)
+    S.bau.city.autoFarbe?.(a, 0x12100f)
     const p = new THREE.Vector3(a.x, 0.9, a.z)
     explode(p, { id: 'auto', dmg: CAR.dmg, splash: CAR.splash }, a)
     fx.spawn(p, { n: 10, color: 0x26221f, speed: 7, size: 0.22, life: 1.6, up: 6, glow: false })
     call('car', a)
   }
   function stepCars(dt) {
+    const pl = S.pl
     for (const a of cars) {
       if (a.state === 'heil' && a.hp > CAR.hp * 0.5 || a.state === 'wrack' && a.t <= 0) continue
       if (a.state !== 'heil') { a.t -= dt; if (a.state === 'brennt' && a.t <= 0) { blowCar(a); continue } }
@@ -758,280 +1117,13 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       if (a.state !== 'heil') {
         fx.spawn(p, { n: 2, color: rnd() < 0.5 ? 0xff7b1a : 0xffb02e, speed: 0.6, size: 0.1, life: 0.5, up: 1.6, gravity: -1 })
         fx.spawn(p, { n: 1, color: 0xff7a1e, hell: 2.6, speed: 0.4, size: 0.55, life: 0.45, up: 1.2, glow: false, gravity: -1.5, soft: true, grow: 1 })
-        if (quality !== 'low' && weg < 45) fx.flash({ x: p.x, y: 1.7, z: p.z }, 0xff7a24, 22 + rnd() * 16, 0.28, 13, true) // Feuerschein flackert über die Straße
+        if (S.quality() !== 'low' && weg < 45) fx.flash({ x: p.x, y: 1.7, z: p.z }, 0xff7a24, 22 + rnd() * 16, 0.28, 13, true) // Feuerschein flackert über die Straße
       }
     }
   }
-  function removeEnemy(e) {
-    enemies.delete(e); byCol.delete(e.col.handle); byCol.delete(e.head.handle)
-    world.removeRigidBody(e.body); root.remove(e.mesh)
-  }
-  function startWave() {
-    g.wave++
-    const wv = spec.enemies?.waves || {}
-    const n = Math.min(wv.max || 10, evalCount(wv.count ?? '2+wave', g.wave - 1))
-    for (let i = 0; i < n; i++) { const e = spawnEnemy({}); alertEnemy(e, pl.pos, 1.5 + rnd() * 2) }
-    sfx.swap(); audio.play?.('wave'); hud.toast?.(spec.text?.wave?.(g.wave) || `Welle ${g.wave}`, 1600)
-    call('waveStart', g.wave)
-  }
-
-  // ---------- Spieler: Schaden ----------
-  function hurtPlayer(n, src, why) {
-    if (!pl.alive || n <= 0 || g.over) return
-    pl.hp -= n; pl.lastHurt = g.time
-    hud.hurt?.(); sfx.hurt(); fx.shake(Math.min(0.35, n / 40))
-    if (src?.pos) { const dx = src.pos.x - pl.pos.x, dz = src.pos.z - pl.pos.z; fhud.damageFrom(Math.atan2(dx * Math.cos(pl.yaw) - dz * Math.sin(pl.yaw), -dx * Math.sin(pl.yaw) - dz * Math.cos(pl.yaw))) }
-    pl.punch.y += 0.02 * (rnd() - 0.3); pl.punch.x += 0.02 * (rnd() - 0.5)
-    call('playerHit', n, src)
-    if (pl.hp <= 0) {
-      pl.hp = 0; pl.alive = false; g.over = true; fx.slowmo(1.2)
-      call('gameOver', g.score)
-      later(() => hud.gameOver?.(g.score, free ? 0 : g.wave, { title: spec.text?.over || 'Ausgeschaltet!' }), 1400)
-    }
-  }
-  function give(what, n) {
-    if (what === 'health') pl.hp = Math.min(pl.maxHp, pl.hp + (n ?? 50))
-    else for (const id of pl.weapons) { const w = weaponStats(spec, id); pl.ammo[id].reserve = Math.min(w.reserve * 3, pl.ammo[id].reserve + (n ?? w.mag)) }
-  }
-  const crates = []
-  function dropCrate(p) {
-    const m = new THREE.Group()
-    const box = fmesh(boxGeo(0.42, 0.24, 0.3), 'pickup', style); box.position.y = 0.12; m.add(box)
-    const lid = fmesh(boxGeo(0.44, 0.04, 0.32), 'gunblack', style); lid.position.y = 0.25; m.add(lid)
-    // Boden knapp über dem Gefallenen suchen (im Haus sonst das Dach), Versatz nur, wenn dort derselbe Boden ist
-    let x = p.x + (rnd() - 0.5) * 0.8, z = p.z + (rnd() - 0.5) * 0.8, y = groundY(x, z, p.y + 1.2)
-    if (Math.abs(y - p.y) > 0.4) { x = p.x; z = p.z; y = groundY(x, z, p.y + 1.2) }
-    m.position.set(x, y + 0.02, z); m.rotation.y = rnd() * 6
-    m.traverse(o => { o.castShadow = shadowsOn(quality) }); root.add(m); crates.push({ m, t: 0 })
-  }
-
-  // ---------- Waffen ----------
-  let curW = null
-  const fireDir = new THREE.Vector3(), eyeTmp = new THREE.Vector3()
-  // Niederhalten: Kugeln, die knapp an einem Soldaten vorbeigehen, lassen ihn in Deckung gehen und schlechter zielen
-  function suppress(from, dir, range, hits) {
-    for (const e of enemies) {
-      if (!e.alive || hits.has(e)) continue
-      const rx = e.pos.x - from.x, ry = e.pos.y + 1.2 - from.y, rz = e.pos.z - from.z, t = rx * dir.x + ry * dir.y + rz * dir.z
-      if (t < 2 || t > range) continue
-      const off = Math.hypot(rx - dir.x * t, ry - dir.y * t, rz - dir.z * t)
-      if (off > 2.2) continue
-      e.supp = Math.max(e.supp || 0, 1.6); alertEnemy(e, pl.pos, 0.25)
-      if (e.state === 'combat' && !e.cover && !e.art.zaeh) e.decideT = Math.min(e.decideT, 0.25 + rnd() * 0.3)
-    }
-  }
-  function spreadNow(w) {
-    const hs = Math.hypot(pl.vel.x, pl.vel.z)
-    let s = lerp(w.spread, w.ads, pl.ads) + pl.bloom + (pl.grounded ? 0 : 0.05) + Math.min(1, hs / 5) * lerp(w.spread * 1.2, w.ads * 2, pl.ads)
-    if (pl.crouched) s *= 0.75
-    if (w.laser && pl.ads < 0.5) s *= 0.75
-    return s
-  }
-  function fire(w) {
-    const ammo = pl.ammo[w.id]
-    if (w.type === 'grenade') return throwNade(w)
-    ammo.mag--
-    pl.fireCd = w.interval; pl.shots++
-    const eye = shotEye(), muzzle = vmWorld('muzzle', eye)
-    if (w.type === 'rocket') fireRocket(w, eye)
-    else {
-      const sp = spreadNow(w), hits = new Map()
-      for (let k = 0; k < (w.pellets || 1); k++) {
-        const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * sp
-        aimDir(fireDir, Math.cos(a) * r, Math.sin(a) * r)
-        ray.origin = { x: eye.x, y: eye.y, z: eye.z }; ray.dir = { x: fireDir.x, y: fireDir.y, z: fireDir.z }
-        const h = world.castRayAndGetNormal(ray, w.range, true, undefined, qmask(G_WORLD | G_ENEMY | G_HEAD | G_PROP), undefined, pl.body)
-        const t = h ? h.timeOfImpact : w.range, to = eye.clone().addScaledVector(fireDir, t)
-        if (k === 0 || k % 3 === 0) tracer(muzzle, to)
-        if (!h) continue
-        const hit = byCol.get(h.collider.handle)
-        if (hit?.e?.alive) {
-          const f = w.falloff ? lerp(1, w.falloff[2], clamp((t - w.falloff[0]) / (w.falloff[1] - w.falloff[0]), 0, 1)) : 1
-          const cur = hits.get(hit.e) || { dmg: 0, head: false }
-          cur.dmg += w.dmg * f * (hit.head ? 2 : 1); cur.head ||= hit.head; hits.set(hit.e, cur)
-          fx.spawn(to, { n: hit.head ? 9 : 5, color: 0x5e0b0b, speed: 2.5, size: 0.07, life: 0.45, up: 1.2, glow: false, gravity: 9 })
-          if (k === 0) fx.spawn(to, { n: 1, color: 0x6a1010, speed: 0.4, size: hit.head ? 0.4 : 0.28, life: 0.35, up: 0.2, glow: false, gravity: 0.5, soft: true, grow: 1.6 })
-        } else { damageCar(carOf.get(h.collider.handle), w.dmg * (w.car || 1)); impact(to, h.normal, surfOf.get(h.collider.handle) || 'stein', true, t) }
-      }
-      suppress(eye, fireDir, w.range, hits)
-      for (const [e, r] of hits) { const dead = damageEnemy(e, r.dmg, { head: r.head, dir: fireDir.clone(), src: pl, weapon: w.id }); if (!dead) { fhud.hitmarker(false, r.head); sfx.hit(r.head); e.flashT = 0.08 } }
-    }
-    // Rückstoß: 35 % bleibt, 65 % federt zurück
-    const ads = lerp(1, 0.75, pl.ads) * (pl.crouched ? 0.85 : 1)
-    const side = (Math.sin(pl.shots * 0.9) * 0.6 + (rnd() - 0.5)) * w.kick[1] * ads
-    pl.pitch = clamp(pl.pitch + w.kick[0] * 0.35 * ads, -1.5, 1.5); pl.punch.y += w.kick[0] * 0.65 * ads
-    pl.yaw += side * 0.4; pl.punch.x += side * 0.6
-    pl.bloom = Math.min(w.spread * 2, pl.bloom + w.spread * 0.22 * (w.pellets > 1 ? 0 : 1))
-    vm.kick += w.type === 'rocket' ? 1.4 : w.pellets > 1 ? 1.2 : w.id === 'scharfschuetze' ? 1.4 : w.push ?? 0.55
-    vm.flashT = w.flash > 0.5 ? 0.034 : 0.02; vm.flashScale = w.flash // 1–2 Bilder: Feuer blitzt, verdeckt das Ziel bei Dauerfeuer nicht
-    if (w.flash > 0.5 && quality !== 'low') fx.flash(muzzle, 0xffb060, w.pellets > 1 || w.type === 'rocket' ? 26 : 14, 0.07, 9)
-    fx.shake(w.type === 'rocket' ? 0.12 : w.pellets > 1 ? 0.08 : 0.02)
-    // Mündungsrauch: ein Hauch, der nach oben wegzieht (nicht bei Schalldämpfer-„Pfft“ übertrieben)
-    if (quality !== 'low' && w.type !== 'grenade') { const sm = muzzle.clone().addScaledVector(fireDir, 0.15); fx.spawn(sm, { n: w.pellets > 1 || w.type === 'rocket' ? 2 : 1, color: 0xb8b4ae, speed: 0.35, size: w.flash > 0.5 ? 0.09 : 0.06, life: 0.7 + rnd() * 0.3, up: 0.25, glow: false, gravity: -0.6, soft: true, grow: 4 }) }
-    if (w.id !== 'raketenwerfer' && w.id !== 'schrotflinte' && w.id !== 'scharfschuetze') ejectShell()
-    if (w.modes[0] === 'pump' || w.modes[0] === 'bolt') { pl.pumpT = w.interval * 0.9; later(() => { sfx.pump(w.id); if (w.id !== 'raketenwerfer') ejectShell() }, 220) }
-    sfx.shot(w.sound, { loud: w.loud })
-    // Lärm weckt Gegner
-    const loudR = 40 * w.loud
-    for (const e of enemies) if (e.alive && e.pos.distanceTo(pl.pos) < loudR) alertEnemy(e, pl.pos)
-    if (ammo.mag <= 0 && ammo.reserve > 0) pl.autoReload = 0.25
-    call('fire', w.id)
-  }
-  // Einschlag in der Welt: Loch, Funken, Staub
-  const decals = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.11, 0.11), fmat('decal', style), 160)
-  decals.userData.footMat = 'decal'; decals.count = 0; decals.frustumCulled = false; decals.receiveShadow = true; root.add(decals)
-  let decalI = 0
-  const dM = new THREE.Matrix4(), dQ = new THREE.Quaternion(), dS = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1)
-  function impact(p, n, surf, mine, dist = 10) {
-    const nn = new THREE.Vector3(n.x, n.y, n.z)
-    dQ.setFromUnitVectors(Z, nn); dQ.multiply(new THREE.Quaternion().setFromAxisAngle(Z, rnd() * 6.28))
-    dS.setScalar(0.7 + rnd() * 0.6)
-    dM.compose(p.clone().addScaledVector(nn, 0.012), dQ, dS)
-    decals.setMatrixAt(decalI, dM); decalI = (decalI + 1) % 160; decals.count = Math.max(decals.count, decalI); decals.instanceMatrix.needsUpdate = true
-    const q = p.clone().addScaledVector(nn, 0.05)
-    if (surf === 'metall' || surf === 'stein') fx.spawn(q, { n: surf === 'metall' ? 6 : 3, color: 0xffd08a, speed: 3.5, size: 0.035, life: 0.25, up: 1.5 })
-    fx.spawn(q, { n: 2, color: SURF_DUST[surf] || 0x9a958c, speed: 0.8, size: 0.14, life: 0.5, up: 0.8, glow: false, gravity: -0.4 })
-    fx.spawn(q, { n: 2, color: SURF_DUST[surf] || 0x9a958c, speed: 0.9, size: 0.32, life: 0.9, up: 0.5, glow: false, gravity: -0.3, soft: true, grow: 2.2 })
-    if (mine) sfx.impact(dist, surf)
-  }
-  // Leuchtspuren: kurze, dünne Striche, die mit ~300 m/s fliegen (eine Instanz je Spur, ein Draw-Call)
-  const trMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), fmat('tracer', style), 48)
-  trMesh.userData.footMat = 'tracer'; trMesh.count = 0; trMesh.frustumCulled = false; trMesh.castShadow = false; root.add(trMesh)
-  const tracers = []
-  function tracer(from, to, speed = 320, w = 0.014) {
-    const d = to.clone().sub(from), dist = d.length(); if (dist < 0.5) return
-    if (tracers.length >= 48) tracers.shift()
-    tracers.push({ from: from.clone(), dir: d.divideScalar(dist), dist, t: 0, speed, w, len: Math.min(5, 1.5 + speed / 120) })
-  }
-  const trM = new THREE.Matrix4(), trQ = new THREE.Quaternion(), trS = new THREE.Vector3(), trP = new THREE.Vector3(), trZ = new THREE.Vector3(0, 0, 1), trV = new THREE.Vector3()
-  function updateTracers(dt) {
-    let n = 0
-    for (let i = tracers.length - 1; i >= 0; i--) {
-      const t = tracers[i]; t.t += dt
-      const head = Math.min(t.dist, t.t * t.speed), tail = Math.max(0, head - t.len)
-      if (tail >= t.dist - 0.01 || t.t > 2) { tracers.splice(i, 1); continue }
-    }
-    for (const t of tracers) {
-      const head = Math.min(t.dist, t.t * t.speed), tail = Math.max(0, head - t.len), len = head - tail
-      if (len < 0.05) continue
-      trP.copy(t.from).addScaledVector(t.dir, tail)
-      // nah an der Kamera: dünner (sonst füllt ein vorbeifliegendes Geschoss das Bild)
-      // kürzester Abstand Kamera ↔ Strich (nicht nur die Enden: eine vorbeifliegende Kugel geht mittendurch)
-      const cp = trV.copy(camera.position).sub(trP), along = clamp(cp.dot(t.dir), 0, len), near = cp.addScaledVector(t.dir, -along).length()
-      if (near < 0.6) continue
-      const w = t.w * clamp((near - 0.6) / 5, 0.06, 1)
-      trQ.setFromUnitVectors(trZ, t.dir); trS.set(w, w, len); trM.compose(trP, trQ, trS); trMesh.setMatrixAt(n++, trM)
-    }
-    trMesh.count = n; trMesh.instanceMatrix.needsUpdate = true
-  }
-  // Hülsen: Instanzen, rein optisch
-  const shellMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.026, 6), fmat('brass', style), 24)
-  shellMesh.userData.footMat = 'brass'; shellMesh.count = 0; shellMesh.frustumCulled = false; root.add(shellMesh)
-  const shells = []
-  function ejectShell() {
-    const p = vmWorld('eject', eyePos())
-    const r = new THREE.Vector3(Math.cos(pl.yaw), 0, -Math.sin(pl.yaw)), f = new THREE.Vector3(-Math.sin(pl.yaw), 0, -Math.cos(pl.yaw))
-    // schnell nach rechts-vorn: die Hülse ist nur einen Augenblick nah vor der Kamera (sonst wirkt sie riesig)
-    const v = r.multiplyScalar(2.8 + rnd() * 1.2).addScaledVector(f, 0.3 + rnd() * 0.5); v.y = 1.3 + rnd() * 0.7
-    if (shells.length >= 24) shells.shift()
-    shells.push({ p: p.clone(), v, rot: new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6), spin: new THREE.Vector3(rnd() * 30, rnd() * 30, rnd() * 30), t: 0, floor: pl.pos.y + 0.01, bounced: false })
-    sfx.shell(0.4 + rnd() * 0.2)
-  }
-  function updateShells(dt) {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1)
-    for (let i = shells.length - 1; i >= 0; i--) {
-      const s = shells[i]; s.t += dt
-      if (s.t > 2.5) { shells.splice(i, 1); continue }
-      s.v.y -= 9.81 * dt; s.p.addScaledVector(s.v, dt); s.rot.x += s.spin.x * dt; s.rot.y += s.spin.y * dt; s.rot.z += s.spin.z * dt
-      if (s.p.y < s.floor) { s.p.y = s.floor; if (Math.abs(s.v.y) > 0.6) { s.v.y *= -0.35; s.v.x *= 0.5; s.v.z *= 0.5 } else { s.v.set(0, 0, 0); s.spin.set(0, 0, 0); s.rot.x = Math.PI / 2 } }
-    }
-    // dicht vor dem Auge kleiner zeichnen (die Waffe sitzt näher am Auge als in echt, die Hülse wirkte sonst riesig)
-    for (let i = 0; i < shells.length; i++) { q.setFromEuler(shells[i].rot); one.setScalar(clamp(shells[i].p.distanceTo(camera.position) / 1.2, 0.35, 1)); m.compose(shells[i].p, q, one); shellMesh.setMatrixAt(i, m) }
-    shellMesh.count = shells.length; shellMesh.instanceMatrix.needsUpdate = true
-  }
-  // Granaten + Raketen
-  const projs = []
-  function throwNade(w) {
-    const ammo = pl.ammo[w.id]; if (ammo.mag <= 0) return
-    ammo.mag--
-    const eye = eyePos().clone(); aimDir(fireDir, 0, 0.12)
-    const m = buildProjectile('granate', style); m.position.copy(eye); root.add(m)
-    projs.push({ kind: 'nade', w, p: eye.clone().addScaledVector(fireDir, 0.5), v: fireDir.clone().multiplyScalar(w.throw).add(new THREE.Vector3(pl.vel.x * 0.5, 0, pl.vel.z * 0.5)), t: 0, mesh: m, spin: new THREE.Vector3(rnd() * 9, rnd() * 9, 0) })
-    pl.fireCd = w.interval; vm.kick += 0.8; sfx.swap()
-    pl.reloadT = pl.reloadTotal = ammo.reserve > 0 ? w.reload : 0
-    call('fire', w.id)
-  }
-  function fireRocket(w, eye) {
-    aimDir(fireDir)
-    const m = buildProjectile('rakete', style); root.add(m)
-    const from = vmWorld('muzzle', eye)
-    projs.push({ kind: 'rocket', w, p: from.clone(), v: fireDir.clone().multiplyScalar(w.speed), t: 0, mesh: m })
-  }
-  function stepProjs(dt) {
-    for (let i = projs.length - 1; i >= 0; i--) {
-      const r = projs[i]; r.t += dt
-      if (r.kind === 'nade') r.v.y -= 9.81 * dt
-      const len = r.v.length() * dt
-      if (len > 1e-5) {
-        ray.origin = { x: r.p.x, y: r.p.y, z: r.p.z }; ray.dir = { x: r.v.x / r.v.length(), y: r.v.y / r.v.length(), z: r.v.z / r.v.length() }
-        const h = world.castRayAndGetNormal(ray, len, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD | G_ENEMY | G_PROP), undefined, pl.body)
-        if (h) {
-          if (r.kind === 'rocket') { r.p.addScaledVector(r.v, h.timeOfImpact / r.v.length()); explode(r.p, r.w); root.remove(r.mesh); projs.splice(i, 1); continue }
-          // abprallen
-          const n = new THREE.Vector3(h.normal.x, h.normal.y, h.normal.z)
-          r.p.addScaledVector(ray.dir, Math.max(0, h.timeOfImpact - 0.03)).addScaledVector(n, 0.03)
-          r.v.reflect(n).multiplyScalar(0.38); if (n.y > 0.6 && Math.abs(r.v.y) < 1.2) { r.v.y = 0; r.v.multiplyScalar(0.6) }
-          if (r.v.length() > 2) sfx.impact(r.p.distanceTo(pl.pos), 'metall')
-        } else r.p.addScaledVector(r.v, dt)
-      }
-      if (r.kind === 'rocket' && (r.t * 60 | 0) % 2 === 0) fx.spawn(r.p, { n: 1, color: 0xb0b0b0, speed: 0.4, size: 0.35, life: 0.7, up: 0.4, glow: false, gravity: -0.6 })
-      r.mesh.position.copy(r.p)
-      if (r.kind === 'rocket') r.mesh.lookAt(r.p.clone().add(r.v))
-      else if (r.spin) { r.mesh.rotation.x += r.spin.x * dt * Math.min(1, r.v.length() / 4); r.mesh.rotation.y += r.spin.y * dt * Math.min(1, r.v.length() / 4) }
-      if ((r.kind === 'nade' && r.t >= r.w.fuse) || r.t > 6) { explode(r.p, r.w); root.remove(r.mesh); projs.splice(i, 1) }
-    }
-  }
-  function explode(p, w, car = null) { // car = dieses Auto explodiert selbst (verdeckt seine eigene Druckwelle nicht)
-    const skip = car?.skip
-    fx.explosion(p.clone(), w.splash); audio.play?.('boom')
-    // Feuerball, dunkle Rauchsäule, Staubring am Boden (weiche Wolken: ein Draw-Call für alle)
-    const q = new THREE.Vector3(p.x, p.y + 0.6, p.z), k = w.splash / 5.5
-    fx.spawn(q, { n: 9, color: 0xff8a2a, hell: 3, speed: 3.5 * k, size: 1.3 * k, life: 0.42, up: 1.6, glow: false, gravity: -1, soft: true, grow: 1.6 })
-    fx.spawn(q, { n: 10, color: 0x2a2623, speed: 2.2 * k, size: 1.5 * k, life: 2.6, up: 2.6, glow: false, gravity: -1.1, soft: true, grow: 2.2 })
-    fx.spawn({ x: p.x, y: p.y + 0.15, z: p.z }, { n: 12, color: 0x9a8f80, speed: 11 * k, size: 0.9 * k, life: 1.3, up: 0.2, glow: false, gravity: 0, soft: true, grow: 2 })
-    fx.spawn(q, { n: 24, color: 0xffc070, speed: 13 * k, size: 0.06, life: 0.9, up: 6, gravity: 11 })
-    pow(p.x, p.y + 1.5, p.z, pick(POW.boom))
-    if (!car) impact(p.clone().add(new THREE.Vector3(0, 0.02, 0)), { x: 0, y: 1, z: 0 }, 'stein', false)
-    for (const a of cars) if (a !== car) { const d = Math.max(0, Math.hypot(a.x - p.x, a.z - p.z) - 1.2); if (d < w.splash && p.y < 4) damageCar(a, w.dmg * 2.6 * (1 - d / w.splash), true) }
-    for (const e of [...enemies]) {
-      if (!e.alive) continue
-      const c = new THREE.Vector3(e.pos.x, e.pos.y + 1, e.pos.z), d = c.distanceTo(p)
-      if (d > w.splash || !losTo(p.clone().add(new THREE.Vector3(0, 0.2, 0)), c, skip)) continue
-      damageEnemy(e, w.dmg * (1 - d / w.splash) ** 0.7, { dir: c.clone().sub(p).normalize(), src: pl, weapon: w.id })
-    }
-    const pc = new THREE.Vector3(pl.pos.x, pl.pos.y + 1, pl.pos.z), dp = pc.distanceTo(p)
-    if (dp < w.splash && losTo(p.clone().add(new THREE.Vector3(0, 0.2, 0)), pc, skip)) hurtPlayer(w.dmg * 0.5 * (1 - dp / w.splash), { pos: p })
-    fx.shake(clamp(1 - dp / (w.splash * 4), 0, 0.9))
-    for (const e of enemies) if (e.alive && e.pos.distanceTo(p) < 30) alertEnemy(e, pl.pos)
-  }
-  function startReload(w) {
-    const a = pl.ammo[w.id]
-    if (pl.reloadT > 0 || a.mag >= w.mag || a.reserve <= 0 || w.type === 'grenade') return
-    pl.reloadTotal = pl.reloadT = w.reload; pl.burst = 0
-    sfx.reload(w.id, w.reload); call('reload', w.id)
-  }
-  function finishReload(w) {
-    const a = pl.ammo[w.id]
-    if (w.type === 'grenade') { if (a.reserve > 0 && a.mag <= 0) { a.mag = 1; a.reserve-- } return }
-    if (w.perShell) { if (a.reserve > 0 && a.mag < w.mag) { a.mag++; a.reserve--; sfx.reload('schrotflinte') } if (a.mag < w.mag && a.reserve > 0) pl.reloadT = pl.reloadTotal = w.reload; return }
-    const n = Math.min(w.mag - a.mag, a.reserve); a.mag += n; a.reserve -= n
-  }
-  function selectWeapon(i) {
-    i = ((i % pl.weapons.length) + pl.weapons.length) % pl.weapons.length
-    if (i === pl.cur || !pl.alive) return
-    pl.cur = i; pl.swapT = 0.42; pl.reloadT = 0; pl.burst = 0; pl.nadeHeld = false; sfx.swap()
-    const w = stats(); if (w.type === 'grenade' && pl.ammo[w.id].mag <= 0 && pl.ammo[w.id].reserve > 0) { pl.ammo[w.id].mag = 1; pl.ammo[w.id].reserve-- }
-  }
+  // Sofort hochjagen (Einsatz-Skripte: g.sprenge(auto)); ein Wrack bleibt ein Wrack
+  function sprenge(a) { if (a && a.state !== 'wrack') blowCar(a) }
+  // ---------- schrank ----------
   // ---------- Waffenschrank (Taste E, Handy-Knopf SCHRANK) ----------
   // Waffen und Aufsätze im Spiel wählen. Das Spiel steht so lange still (eigener Schalter, nicht g.paused). Die Wahl liegt im
   // Browser (spielwerk-schrank:<slug>) und wird in spec.loadout geschrieben, dort lesen alle Waffenwerte live.
@@ -1042,17 +1134,16 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     if (!lager.length) return
     let s = null; try { s = JSON.parse(localStorage.getItem(lagerKey)) } catch { }
     if (!s || typeof s !== 'object') return
-    const da = new Set([...lager, ...loadout()]), w = Array.isArray(s.waffen) ? [...new Set(s.waffen)].filter(id => da.has(id)) : []
+    const da = new Set([...lager, ...S.loadout()]), w = Array.isArray(s.waffen) ? [...new Set(s.waffen)].filter(id => da.has(id)) : []
     if (w.some(id => WEAPONS[id].type !== 'grenade')) spec.loadout.weapons = w
     for (const id of lager) { const m = s.mods?.[id]; if (m && typeof m === 'object' && !Array.isArray(m)) spec.loadout[id] = Object.fromEntries(Object.entries(m).filter(([a, v]) => ATTACHMENTS[a] && typeof v === 'boolean')) }
   }
   function merkeSchrank() {
     const mods = {}; for (const id of lager) if (spec.loadout[id]) mods[id] = Object.fromEntries(ATTACHMENT_IDS.filter(a => ATTACHMENTS[a].fits.includes(id)).map(a => [a, attachmentsOf(spec, id).includes(a)]))
-    try { localStorage.setItem(lagerKey, JSON.stringify({ waffen: pl.weapons, mods })) } catch { }
+    try { localStorage.setItem(lagerKey, JSON.stringify({ waffen: S.pl.weapons, mods })) } catch { }
   }
-  // Magazin kleiner geworden (Aufsatz raus, Regler): überzählige Schuss zurück in den Vorrat
-  function magKappen() { for (const id of Object.keys(pl.ammo)) { const w = weaponStats(spec, id), a = pl.ammo[id]; if (a.mag > w.mag) { a.reserve += a.mag - w.mag; a.mag = w.mag } } }
   function setzeWaffen(liste, hand) {
+    const pl = S.pl
     const alt = curId(), soll = hand && WEAPONS[hand].type !== 'grenade' ? hand : alt
     spec.loadout.weapons = [...liste]; pl.weapons = [...liste]
     for (const id of liste) if (!pl.ammo[id]) { const w = weaponStats(spec, id); pl.ammo[id] = { mag: w.mag, reserve: w.reserve } } // nur beim ersten Mal voll
@@ -1060,6 +1151,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     if (curId() !== alt) { pl.swapT = 0.42; pl.reloadT = 0; pl.burst = 0; pl.autoReload = null }
   }
   function schrankDaten() {
+    const pl = S.pl
     const id = schrankSel, w = weaponStats(spec, id), roh = weaponStats({ weapons: spec.weapons, loadout: { [id]: Object.fromEntries(ATTACHMENT_IDS.map(a => [a, false])) } }, id)
     const z = (v, d = 0) => v.toLocaleString('de-DE', { maximumFractionDigits: d }), an = attachmentsOf(spec, id)
     const genau = x => 1 - Math.min(1, Math.sqrt(x.ads / 0.06)), ruhig = x => 1 - Math.min(1, x.kick[0] / 0.1)
@@ -1078,63 +1170,33 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     return { titel: `${lang} von ${spec.loadout.max || 3} Waffen dabei`, waffen: lager.map(x => ({ id: x, name: WEAPONS[x].name, an: pl.weapons.includes(x) })), sel: id, name: w.name, werte, plaetze: [...plaetze] }
   }
   function schrank(a, v) {
+    const pl = S.pl
     if (!lager.length || !pl) return
     if (a === 'auf') {
       if (schrankAuf || !pl.alive || g.over || g.paused || !running() || stage.classList.contains('photo')) return
       schrankAuf = true; schrankSel = lager.includes(curId()) ? curId() : lager[0]
-      keys.clear(); pl.nadeHeld = false; pl.sprint = false
+      leeren(); pl.nadeHeld = false; pl.sprint = false
       if (locked) document.exitPointerLock?.()
     } else if (!schrankAuf) return
-    else if (a === 'zu') { schrankAuf = false; keys.clear(); fhud.schrank.zeige(null); sfx.swap(); click(); return }
+    else if (a === 'zu') { schrankAuf = false; leeren(); fhud.schrank.zeige(null); sfx.swap(); click(); return }
     else if (a === 'wahl' && lager.includes(v)) schrankSel = v
     else if (a === 'packen' && lager.includes(v)) { schrankSel = v; const neu = packe(pl.weapons, v, { max: spec.loadout.max || 3, hand: curId() }); setzeWaffen(neu, neu.includes(v) ? v : null) }
     else if (a === 'mod' && ATTACHMENTS[v]) setzeAufsatz(spec, schrankSel, v, !attachmentsOf(spec, schrankSel).includes(v))
     else if (a === 'neu') {
       const ur = JSON.parse(urLoadout.get(spec.loadout))
       for (const id of lager) if (ur[id]) spec.loadout[id] = ur[id]; else delete spec.loadout[id]
-      setzeWaffen((ur.weapons || loadout()).filter(id => WEAPONS[id]), ur.start)
+      setzeWaffen((ur.weapons || S.loadout()).filter(id => WEAPONS[id]), ur.start)
     }
-    magKappen(); curW = stats()
+    magKappen(); S.curW = stats()
     if (a === 'neu') { try { localStorage.removeItem(lagerKey) } catch { } } else if (a === 'packen' || a === 'mod') merkeSchrank()
     sfx.swap(); fhud.schrank.zeige(schrankDaten())
   }
-  function weaponStep(dt, I) {
-    const w = curW, a = pl.ammo[w.id], mag0 = a.mag
-    pl.fireCd -= dt; pl.pumpT -= dt
-    // Klick kurz merken: ein Druck knapp vor dem Ende der Schusspause geht nicht verloren (Einzelfeuer, Pumpe, Repetierer)
-    pl.wantT = I.fire && !pl.trig ? 0.14 : pl.wantT - dt
-    pl.bloom = Math.max(0, pl.bloom - dt * w.spread * 3)
-    pl.punch.multiplyScalar(Math.exp(-dt * 9))
-    if (pl.swapT > 0) { pl.swapT -= dt; pl.trig = !!I.fire; return }
-    if (pl.reloadT > 0) {
-      pl.reloadT -= dt
-      if (w.perShell && I.fire && !pl.trig && a.mag > 0) { pl.reloadT = 0 } // Schrot: Nachladen mit Schuss abbrechen
-      else if (pl.reloadT <= 0) finishReload(w)
-    }
-    if (pl.autoReload != null) { pl.autoReload -= dt; if (pl.autoReload <= 0) { pl.autoReload = null; startReload(w) } }
-    if (I.reload) startReload(w)
-    const mode = w.modes[(pl.modes[w.id] || 0) % w.modes.length]
-    const ready = pl.fireCd <= 0 && pl.reloadT <= 0 && pl.pumpT <= 0 && pl.alive && !g.over
-    if (pl.sprint && I.fire) pl.sprint = false
-    if (w.type === 'grenade') {
-      if (I.fire && ready && a.mag > 0) pl.nadeHeld = true
-      if (!I.fire && pl.nadeHeld) { pl.nadeHeld = false; fire(w) }
-    } else if (mode === 'auto') { if (I.fire && ready && a.mag > 0) fire(w) }
-    else if (mode === 'burst') {
-      if (I.fire && !pl.trig && ready && a.mag > 0) pl.burst = 3
-      if (pl.burst > 0 && pl.fireCd <= 0 && a.mag > 0 && pl.reloadT <= 0) { pl.burst--; fire(w); if (pl.burst === 0) pl.fireCd = w.interval * 2.5 }
-    } else if (pl.wantT > 0 && ready && a.mag > 0) { pl.wantT = 0; fire(w) }
-    if (I.fire && !pl.trig && mag0 <= 0 && a.mag <= 0 && pl.reloadT <= 0 && w.type !== 'grenade') { sfx.empty(); if (a.reserve > 0) startReload(w); else hud.toast?.('Keine Munition', 700) }
-    pl.trig = !!I.fire
-    // Granate per G: kurz wechseln, werfen, zurück
-    if (I.nade && pl.weapons.includes('granate')) {
-      const gw = weaponStats(spec, 'granate'), ga = pl.ammo.granate
-      if (ga.mag <= 0 && ga.reserve > 0) { ga.mag = 1; ga.reserve-- }
-      if (ga.mag > 0 && pl.fireCd <= 0) { throwNade(gw); pl.reloadT = 0; if (ga.reserve > 0 && ga.mag <= 0) { ga.mag = 1; ga.reserve-- } }
-    }
+  // Ein Regler der Werkstatt hat Waffen oder Aufsätze geändert: Schrank-Speicher und offener Dialog ziehen nach
+  function nachRegler(key) {
+    if (/^loadout\./.test(key) && lager.length) { let da = false; try { da = !!localStorage.getItem(lagerKey) } catch { } if (da) merkeSchrank() }
+    if (schrankAuf) fhud.schrank.zeige(schrankDaten())
   }
-
-  // ---------- Ego-Ansicht (Waffe vor der Kamera) ----------
+  // ---------- viewmodel ----------
   const vm = { root: new THREE.Group(), gun: null, key: '', guns: new Map(), kick: 0, flashT: 0, flashScale: 1, sway: new THREE.Vector2(), lastYaw: 0, lastPitch: 0, ads: 0, retract: 0, t: 0, laser: null, dot: null, arc: null }
   camera.add(vm.root)
   // Fotomodus (Hub setzt .photo an die Bühne und ruft render() nicht): Waffe, Laser und Wurfbahn ausblenden
@@ -1142,32 +1204,34 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
   const vmUpdate = vm.root.updateMatrixWorld.bind(vm.root)
   vm.root.updateMatrixWorld = force => { const ph = stage.classList.contains('photo'); vm.root.visible = !ph; if (ph) { vm.laser.visible = vm.dot.visible = false; vm.arc.count = 0 } vmUpdate(force) }
   {
-    const lm = fmesh(new THREE.BoxGeometry(0.004, 0.004, 1).translate(0, 0, -0.5), 'laser', style); lm.visible = false; lm.frustumCulled = false; root.add(lm); vm.laser = lm
-    const dot = fmesh(new THREE.SphereGeometry(0.02, 8, 6), 'laser', style); dot.visible = false; root.add(dot); vm.dot = dot
-    const arc = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), fmat('flash', style), 40); arc.userData.footMat = 'flash'; arc.count = 0; arc.frustumCulled = false; root.add(arc); vm.arc = arc
+    const lm = fmesh(new THREE.BoxGeometry(0.004, 0.004, 1).translate(0, 0, -0.5), 'laser', S.style()); lm.visible = false; lm.frustumCulled = false; root.add(lm); vm.laser = lm
+    const dot = fmesh(new THREE.SphereGeometry(0.02, 8, 6), 'laser', S.style()); dot.visible = false; root.add(dot); vm.dot = dot
+    const arc = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), fmat('flash', S.style()), 40); arc.userData.footMat = 'flash'; arc.count = 0; arc.frustumCulled = false; root.add(arc); vm.arc = arc
   }
   function ensureGun() {
-    const w = curW, key = w.id + ':' + w.attach.join(',')
+    const w = S.curW, key = w.id + ':' + w.attach.join(',')
     if (vm.key === key) return vm.gun
     if (vm.gun) vm.root.remove(vm.gun)
     let gun = vm.guns.get(key)
-    if (!gun) { gun = buildGun(w.id, w.attach, style); vm.guns.set(key, gun) }
+    if (!gun) { gun = buildGun(w.id, w.attach, S.style()); vm.guns.set(key, gun) }
     vm.root.add(gun); vm.gun = gun; vm.key = key
     return gun
   }
-  const vmTmp = new THREE.Vector3()
-  function vmWorld(anchor, fallback) {
+  // Weltposition eines Ankers der Waffe im Bild ('muzzle', 'eject', 'laser'); ohne Anker: ersatz
+  function vmWorld(anchor, ersatz, out) {
     const gun = vm.gun, info = gun?.userData.info
-    if (!info?.[anchor]) return fallback.clone()
+    if (!info?.[anchor]) return out.copy(ersatz)
     gun.updateWorldMatrix(true, false)
-    return vmTmp.copy(info[anchor]).applyMatrix4(gun.matrixWorld).clone()
+    return out.copy(info[anchor]).applyMatrix4(gun.matrixWorld)
   }
+  const muzzleWorld = (out, ersatz) => vmWorld('muzzle', ersatz, out)
   function updateViewModel(dt) {
-    const w = curW, gun = ensureGun(), info = gun.userData.info, gr = gun.userData.groups
+    const pl = S.pl
+    const w = S.curW, gun = ensureGun(), info = gun.userData.info, gr = gun.userData.groups
     vm.t += dt
     // Zielen: Visierlinie auf die Bildmitte
     const hip = info.hip, ads = [-(info.sightX || 0), -info.sightY, info.adsZ]
-    const aR = lerp(pl.prevAds, pl.ads, alpha), e = aR * aR * (3 - 2 * aR)
+    const aR = lerp(pl.prevAds, pl.ads, S.alpha), e = aR * aR * (3 - 2 * aR)
     const pos = new THREE.Vector3(lerp(hip[0], ads[0], e), lerp(hip[1], ads[1], e), lerp(hip[2], ads[2], e))
     const rot = new THREE.Euler(0, 0, 0)
     // Schwanken nach Blickbewegung (träge)
@@ -1177,7 +1241,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     const sw = 1 - e // voll im Visier: kein Schwanken, Pendeln oder Kippen → Kimme und Korn bleiben genau auf der Bildmitte
     pos.x -= vm.sway.x * 0.25 * sw; pos.y -= vm.sway.y * 0.25 * sw; rot.y += vm.sway.x * 0.6 * sw; rot.x += vm.sway.y * 0.6 * sw
     // Gehen: Waffe pendelt
-    const b = lerp(pl.prevBob, pl.bob, alpha), k = pl.bobAmt * sw * (pl.sprint ? 1.6 : 1)
+    const b = lerp(pl.prevBob, pl.bob, S.alpha), k = pl.bobAmt * sw * (pl.sprint ? 1.6 : 1)
     pos.x += Math.sin(b) * 0.011 * k; pos.y += -Math.abs(Math.cos(b)) * 0.012 * k + Math.sin(vm.t * 1.6) * 0.0018 * (1 - e)
     rot.z += Math.sin(b) * 0.02 * k
     // Sprint-Haltung
@@ -1202,7 +1266,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     // Wechseln: runter und wieder hoch
     if (pl.swapT > 0) { const s = Math.sin(clamp(pl.swapT / 0.42, 0, 1) * Math.PI); pos.y -= s * 0.25; rot.x -= s * 0.6 }
     // Wand vor der Nase: Waffe zurückziehen
-    const eye = eyePos(); aimDir(fireDir)
+    const eye = eyePos(vmAuge); aimDir(fireDir)
     ray.origin = { x: eye.x, y: eye.y, z: eye.z }; ray.dir = { x: fireDir.x, y: fireDir.y, z: fireDir.z }
     const wh = world.castRay(ray, 1.2, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD | G_PROP), undefined, pl.body)
     vm.retract = lerp(vm.retract, wh ? clamp((0.95 - wh.timeOfImpact) / 0.6, 0, 1) : 0, 1 - Math.exp(-dt * 12))
@@ -1220,7 +1284,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     const showLaser = w.laser && pl.alive && pl.swapT <= 0 && info.laser
     vm.laser.visible = vm.dot.visible = !!showLaser
     if (showLaser) {
-      const from = vmWorld('laser', eye)
+      const from = vmWorld('laser', eye, vmVon)
       const dir = fireDir.clone(); ray.origin = { x: eye.x, y: eye.y, z: eye.z }
       const lh = world.castRay(ray, 80, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD | G_ENEMY | G_HEAD | G_PROP), undefined, pl.body)
       const to = eye.clone().addScaledVector(dir, lh ? lh.timeOfImpact - 0.02 : 80)
@@ -1242,167 +1306,54 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       vm.arc.count = n; vm.arc.instanceMatrix.needsUpdate = true
     } else vm.arc.count = 0
   }
-
-  // ---------- Eingabe ----------
-  let inp = {}
-  const keys = new Set(), edges = { slot: null, next: 0, nade: false, mode: false, reload: false, crouchT: false, fire: false }
-  let look = { x: 0, y: 0 }, locked = false, lockWanted = false, crouchToggle = false
-  const typing = t => t?.closest?.('input,textarea,select,[contenteditable]')
-  // Waffenschrank offen: E oder Esc schließt, alle anderen Spiel-/Hub-Kürzel ruhen (Tab, Enter, Leertaste bedienen die Knöpfe)
-  const kdS = e => {
-    if (!schrankAuf || typing(e.target)) return
-    e.stopImmediatePropagation()
-    if (e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); if (!e.repeat) schrank('zu') }
+  function vmRebuild() { restyle(vm.root, S.style()); for (const gun of vm.guns.values()) restyle(gun, S.style()) }
+  function vmDispose() { for (const m of [vm.laser, vm.dot, vm.arc]) entsorge(m); camera.remove(vm.root) }
+  // ---------- bild ----------
+  // Zwischenbilder: Stand vor dem letzten Physikschritt merken, render() mischt mit S.alpha (Hub: setAlpha) → ruhiges Bild bei 75/120/144 Hz
+  function keepPrev() {
+    const pl = S.pl
+    pl.prev.copy(pl.pos); pl.prevAds = pl.ads; pl.prevBob = pl.bob; pl.stepNew = 0
+    for (const e of enemies) { e.prev.copy(e.pos); e.prevYaw = e.yaw }
   }
-  addEventListener('keydown', kdS, true)
-  const kd = e => {
-    if (typing(e.target)) return
-    if (e.code === 'KeyE' && lager.length && !e.repeat) { schrank('auf'); if (schrankAuf) return }
-    keys.add(e.code)
-    if (/^Digit[1-9]$/.test(e.code)) edges.slot = +e.code.slice(5) - 1
-    if (e.code === 'KeyG') edges.nade = true
-    if (e.code === 'KeyB') edges.mode = true
-    if (e.code === 'KeyR') edges.reload = true
-    if (e.code === 'KeyC') crouchToggle = !crouchToggle
-    if (e.code === 'KeyF' && locked) document.exitPointerLock?.()
-    if (e.code === 'ControlLeft' || e.code === 'ControlRight') { e.preventDefault?.(); crouchToggle = false }
-  }
-  const ku = e => keys.delete(e.code)
-  const mm = e => { if (locked) { look.x += e.movementX || 0; look.y += e.movementY || 0 } }
-  const wheel = e => { if (!running()) return; edges.next += Math.sign(e.deltaY); e.preventDefault() }
-  const click = () => {
-    if (touch || locked || stage.classList.contains('photo')) return
-    // Rohe Mausdaten (ohne Maus-Beschleunigung des Systems) = direkteres Zielen; ältere Browser: normal
-    const plain = () => { try { const r = canvas.requestPointerLock?.(); r?.catch?.(() => { }) } catch { } }
-    try { const r = canvas.requestPointerLock?.({ unadjustedMovement: true }); if (r?.catch) r.catch(plain); else if (!r) plain() } catch { plain() }
-    lockWanted = true; suppressFire = true
-    if (g.paused && pausedByLock) { g.paused = false; pausedByLock = false }
-  }
-  let suppressFire = false, pausedByLock = false
-  const plc = () => {
-    locked = document.pointerLockElement === canvas
-    if (!locked && lockWanted && !schrankAuf && !g.paused && !g.over && !stage.classList.contains('photo') && running()) { g.paused = true; pausedByLock = true }
-  }
-  const running = () => !document.querySelector('#startOv:not(.hidden)')
-  // mousemove liefert der Browser direkt vor jedem Bild, schon zusammengefasst. (pointerrawupdate feuert bei 1000-Hz-Mäusen
-  // bis zu 1000-mal je Sekunde und verstopft den Haupt-Thread – das fühlte sich träge an.)
-  // Klick gleich beim Drücken merken: auch ein Klick, der kürzer als ein Bild ist, löst aus
-  const md = e => { if (locked && e.button === 0) edges.fire = true }
-  addEventListener('keydown', kd); addEventListener('keyup', ku); document.addEventListener('mousemove', mm); canvas.addEventListener('mousedown', md)
-  canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('click', click); document.addEventListener('pointerlockchange', plc)
-  function readInput() {
-    const k = c => keys.has(c), T = fhud.touch
-    const I = {
-      mx: (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0), my: (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0),
-      fire: !!inp.fire || T.fire, aim: !!(inp.aim || inp.alt) || T.aim, jump: !!(inp.jump || inp.brake) || T.jump,
-      sprint: !!(inp.sprint || inp.boost), crouch: !!inp.crouch || k('ControlLeft') || k('ControlRight') || crouchToggle || T.crouch,
-      reload: !!(inp.reload || inp.flip) || edges.reload || T.reload, nade: !!inp.nade || edges.nade || T.nade, lookX: inp.lookX || 0, lookY: inp.lookY || 0,
-    }
-    // Hub-Eingabe (W/S = throttle, A/D = steer) und Test-Eingabe (moveX/moveY)
-    if (!I.mx && !I.my) { I.mx = inp.moveX ?? -(inp.steer || 0); I.my = inp.moveY ?? (inp.throttle || 0) }
-    if (T.move.x || T.move.y) { I.mx = T.move.x; I.my = T.move.y; if (T.move.y > 0.92) I.sprint = true }
-    try { const gp = navigator.getGamepads?.()[0]; if (gp) { const ax = i => Math.abs(gp.axes[i] || 0) > 0.15 ? gp.axes[i] : 0; if (ax(0) || ax(1)) { I.mx = ax(0); I.my = -ax(1) } look.x += ax(2) * 14; look.y += ax(3) * 10; if (gp.buttons[7]?.value > 0.3) I.fire = true; if (gp.buttons[6]?.value > 0.3) I.aim = true; if (gp.buttons[0]?.pressed) I.jump = true; if (gp.buttons[2]?.pressed) I.reload = true; if (gp.buttons[10]?.pressed) I.sprint = true; if (gp.buttons[1]?.pressed) I.crouch = true } } catch { }
-    if (edges.fire) { I.fire = true; edges.fire = false }
-    if (suppressFire) { if (I.fire) I.fire = false; else suppressFire = false }
-    if (T.swap && !edges.touchSwap) { edges.next += 1 } edges.touchSwap = T.swap
-    let slot = inp.weapon ?? edges.slot
-    if (typeof slot === 'string') slot = pl.weapons.indexOf(slot)
-    I.slot = slot; I.next = edges.next; I.mode = edges.mode || !!inp.mode
-    edges.slot = null; edges.next = 0; edges.nade = false; edges.mode = false; edges.reload = false
-    T.reload = false; T.nade = false
-    return I
-  }
-
-  // ---------- Hauptschritt ----------
-  // Maus/Touch-Blick sofort übernehmen: vor jedem Physikschritt (Schüsse gehen dorthin, wo man gerade hinschaut) und vor jedem Bild
-  function takeLook() {
-    const T = fhud.touch
-    if (pl.alive && !g.paused && !schrankAuf) {
-      const p = P(), sens = 0.0022 * (p.sens || 1) * (PREFS.sens || 1) * (fovNow / p.fov)
-      pl.yaw -= (look.x + T.look.x * 1.9) * sens; pl.pitch = clamp(pl.pitch - (look.y + T.look.y * 1.9) * sens * (PREFS.invertY ? -1 : 1), -1.5, 1.5)
-    }
-    look.x = look.y = 0; T.look.x = T.look.y = 0
-  }
-  function step(dt) {
-    if (!pl) return
-    keepPrev()
-    if (g.paused || schrankAuf) return
-    takeLook()
-    g.time += dt
-    if (on.tick) call('tick', dt)
-    if (g.comboT > 0) g.comboT -= dt; else g.combo = 1
-    const I = readInput()
-    curW = stats()
-    if (pl.alive) {
-      if (I.lookX || I.lookY) { pl.yaw -= I.lookX; pl.pitch = clamp(pl.pitch - I.lookY, -1.5, 1.5) }
-      if (I.slot != null && I.slot >= 0) selectWeapon(I.slot)
-      if (I.next) selectWeapon(pl.cur + I.next)
-      curW = stats()
-      if (I.mode) { pl.modes[curW.id] = ((pl.modes[curW.id] || 0) + 1) % curW.modes.length; hud.toast?.(MODE_NAMES[curW.modes[pl.modes[curW.id]]] || '', 600) }
-      pl.ads = clamp(pl.ads + (I.aim && pl.swapT <= 0 && vm.retract < 0.35 && (pl.reloadT <= 0 || curW.perShell) ? 1 : -1) * dt / Math.max(0.05, curW.adsTime), 0, 1)
-      movePlayer(dt, I)
-      weaponStep(dt, I)
-      // Erholung
-      const p = P()
-      if (p.regen > 0 && g.time - pl.lastHurt > p.regenDelay && pl.hp < pl.maxHp) pl.hp = Math.min(pl.maxHp, pl.hp + p.regen * dt)
-      for (let i = crates.length - 1; i >= 0; i--) { const c = crates[i]; c.t += dt; if (c.m.position.distanceTo(pl.pos) < 1.3) { give('ammo'); sfx.swap(); audio.play?.('pickup'); hud.toast?.('+ Munition', 700); root.remove(c.m); c.m.traverse(o => o.geometry?.dispose()); crates.splice(i, 1); call('pickup', 'ammo') } else if (c.t > 40) { root.remove(c.m); c.m.traverse(o => o.geometry?.dispose()); crates.splice(i, 1) } }
-    } else {
-      pl.deadT += dt; pl.vel.set(0, 0, 0); pl.ads = Math.max(0, pl.ads - dt / 0.15); pl.sprint = false
-      if (!pl.grounded) movePlayer(dt, { mx: 0, my: 0 })
-    }
-    let i = 0
-    for (const e of [...enemies]) stepEnemy(e, dt, i++)
-    stepProjs(dt)
-    if (cars.length) stepCars(dt)
-    if (bau) { const others = []; for (const e of enemies) if (e.alive) others.push(e.pos); bau.update(dt, pl.pos, others) }
-    world.step()
-    // Welle geschafft?
-    if (!free && waves && !g.over && g.wave > 0 && g.enemies().length === 0) {
-      g.waveDelay = (g.waveDelay ?? 3) - dt
-      if (g.waveDelay <= 0) { call('waveCleared', g.wave); g.waveDelay = undefined; startWave() }
-    }
-  }
-  const MODE_NAMES = { auto: 'Dauerfeuer', burst: 'Feuerstoß', semi: 'Einzelfeuer', pump: 'Pumpe', bolt: 'Repetierer', wurf: 'Wurf' }
-  let waves = false
-
-  // ---------- Bild ----------
   const camE = new THREE.Euler(0, 0, 0, 'YXZ'), mkV = new THREE.Vector3()
-  let fovNow = 70, fovRun = 0, envK = 1, envBase = 1, shadowN = 0
+  let fovRun = 0, envK = 1, envBase = 1, shadowN = 0
   const sunX = new THREE.Vector3(), sunY = new THREE.Vector3(), sunZ = new THREE.Vector3(), sunC = new THREE.Vector3()
   const rp = new THREE.Vector3() // gezeichnete Spielerposition (zwischen zwei Physikschritten)
   function render(dt) {
+    const pl = S.pl
     if (!pl) return
     fx.update(dt)
+    S.frisch()
     const p = P()
     // Blick (Maus/Touch) pro Bild – flüssiger als pro Physikschritt
     takeLook()
     if (g.paused && locked) document.exitPointerLock?.()
-    curW = curW || stats()
+    S.curW = S.curW || stats()
     // Kamera: Augenhöhe + Wippen + Landen + Rückstoß + Wackeln
     pl.crouch = lerp(pl.crouch, pl.crouched ? 1 : 0, 1 - Math.exp(-dt * 12))
     pl.dip = lerp(pl.dip, 0, 1 - Math.exp(-dt * 7))
     const sk0 = Math.exp(-dt * 14); pl.stepOff *= sk0; pl.stepNew *= sk0
-    const adsR = lerp(pl.prevAds, pl.ads, alpha), bob = lerp(pl.prevBob, pl.bob, alpha); rp.lerpVectors(pl.prev, pl.pos, alpha)
+    const adsR = lerp(pl.prevAds, pl.ads, S.alpha), bob = lerp(pl.prevBob, pl.bob, S.alpha); rp.lerpVectors(pl.prev, pl.pos, S.alpha)
     const bobK = pl.bobAmt * (1 - adsR) * (pl.sprint ? 1.4 : 1)
     const shake = fx.shakeOffset()
     const deadK = pl.alive ? 0 : clamp(pl.deadT / 1.2, 0, 1)
     viewEye.set(
       rp.x + Math.cos(pl.yaw) * Math.sin(bob) * 0.025 * bobK,
-      rp.y + lerp(eyeH(), 0.3, deadK) + pl.stepOff - pl.stepNew * (1 - alpha) - pl.dip + Math.abs(Math.cos(bob)) * 0.04 * bobK - 0.02 * bobK,
+      rp.y + lerp(eyeH(), 0.3, deadK) + pl.stepOff - pl.stepNew * (1 - S.alpha) - pl.dip + Math.abs(Math.cos(bob)) * 0.04 * bobK - 0.02 * bobK,
       rp.z - Math.sin(pl.yaw) * Math.sin(bob) * 0.025 * bobK)
     camera.position.set(viewEye.x + (rnd() - 0.5) * shake * 0.3, viewEye.y + (rnd() - 0.5) * shake * 0.3, viewEye.z)
     camE.set(pl.pitch + pl.punch.y, pl.yaw + pl.punch.x, Math.sin(bob) * 0.006 * bobK + deadK * 0.7)
     camera.quaternion.setFromEuler(camE)
     // Zoom hängt direkt am Anlegen (kein Nachziehen), nur das Sprint-Weitwinkel gleitet
     fovRun = lerp(fovRun, pl.sprint ? 6 : 0, 1 - Math.exp(-dt * 10))
-    fovNow = lerp(p.fov + fovRun, Math.min(p.fov, curW.fov), adsR * adsR)
+    S.fovNow = lerp(p.fov + fovRun, Math.min(p.fov, S.curW.fov), adsR * adsR)
     // Hochformat (Handy): Sichtfeld gilt waagrecht, sonst sieht man nur einen schmalen Streifen
     const asp = camera.aspect || 1
-    camera.fov = asp < 1 ? Math.min(100, 2 * Math.atan(Math.tan(fovNow * Math.PI / 360) / asp) * 180 / Math.PI) : fovNow
+    camera.fov = asp < 1 ? Math.min(100, 2 * Math.atan(Math.tan(S.fovNow * Math.PI / 360) / asp) * 180 / Math.PI) : S.fovNow
     camera.updateProjectionMatrix(); camera.updateMatrixWorld(true)
     // Drinnen: Himmelslicht gedämpft (Räume nicht milchig hell), draußen voll
-    if (bau) { envK = lerp(envK, bau.drinnen ? 0.4 : 1, 1 - Math.exp(-dt * 3)); if (scene.environment) scene.environmentIntensity = envBase * envK }
-    const roomNow = bau?.drinnen ? 'innen' : 'aussen'; if (sfx.room !== roomNow) sfx.setRoom(roomNow) // Hall: drinnen kurz, draußen Echo
+    if (S.bau) { envK = lerp(envK, S.bau.drinnen ? 0.4 : 1, 1 - Math.exp(-dt * 3)); if (scene.environment) scene.environmentIntensity = envBase * envK }
+    const roomNow = S.bau?.drinnen ? 'innen' : 'aussen'; if (sfx.room !== roomNow) sfx.setRoom(roomNow) // Hall: drinnen kurz, draußen Echo
     if (ctx.sun) {
       // Schattenkarte wandert nur in ganzen Schattenpixeln mit: Schattenkanten krabbeln beim Laufen nicht
       const sc = ctx.sun.shadow.camera, tx = (sc.right - sc.left) / ctx.sun.shadow.mapSize.x
@@ -1412,20 +1363,19 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       ctx.sun.target.position.copy(sunC); ctx.sun.position.copy(sunC).add(ctx.sunOff)
     }
     // Leistung: Sonnenschatten nur jedes zweite Bild neu malen (die Stadt steht still, nur Soldaten bewegen sich); Kino malt immer
-    if (ctx.sun?.castShadow && !ctx.csm && quality !== 'kino') { const s = ctx.sun.shadow; s.autoUpdate = false; if ((shadowN ^= 1) || dt === 0) s.needsUpdate = true }
+    if (ctx.sun?.castShadow && !ctx.csm && S.quality() !== 'kino') { const s = ctx.sun.shadow; s.autoUpdate = false; if ((shadowN ^= 1) || dt === 0) s.needsUpdate = true }
     updateViewModel(dt)
-    updateShells(dt); updateTracers(dt)
+    effekteUpdate(dt)
     // Soldaten stellen
     for (const e of enemies) {
-      e.mesh.position.lerpVectors(e.prev, e.pos, alpha); e.mesh.rotation.y = e.prevYaw + wrap(e.yaw - e.prevYaw) * alpha
+      e.mesh.position.lerpVectors(e.prev, e.pos, S.alpha); e.mesh.rotation.y = e.prevYaw + wrap(e.yaw - e.prevYaw) * S.alpha
       const near = e.pos.distanceTo(pl.pos) < 70
       e.mesh.visible = near || !e.alive
       if (near) pose(e.mesh, e.anim)
       const sk = e.mesh.userData.sk, want = e.flashT > 0 && e.alive ? 'soldierHit' : 'soldier'
-      if (sk.userData.footMat !== want) { sk.userData.footMat = want; sk.material = fmat(want, style) }
+      if (sk.userData.footMat !== want) { sk.userData.footMat = want; sk.material = fmat(want, S.style()) }
     }
-    for (const c of crates) { c.m.rotation.y += dt * 1.2 }
-    for (const c of culls) c.obj.visible = c.c.distanceTo(camera.position) < c.d
+    kistenBild(dt); cullen()
     if (markers.size) { // Zielmarkierungen: auf den Bildschirm projizieren, hinter der Kamera an den Rand
       const W2 = canvas.clientWidth, H2 = canvas.clientHeight, list = []
       for (const [id, m] of markers) {
@@ -1447,7 +1397,7 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
       for (const a of list) fhud.marker(a.id, { x: a.px, y: a.py, text: a.m.text, short: a.m.short, dist: a.d, color: a.m.color, edge: a.edge, compact: a.compact })
     }
     // HUD
-    const w = curW, a = pl.ammo[w.id]
+    const w = S.curW, a = pl.ammo[w.id]
     const spreadPx = spreadNow(w) / Math.tan(camera.fov * Math.PI / 360) * (canvas.clientHeight / 2)
     const mode = w.modes[(pl.modes[w.id] || 0) % w.modes.length]
     let hint = ''
@@ -1462,90 +1412,129 @@ export function runFoot({ R, scene, camera, renderer, spec, audio, hud }) {
     fhud.update({ hp: pl.hp, maxHp: pl.maxHp, mag: a.mag, reserve: a.reserve, low: a.mag <= Math.ceil(w.mag * 0.25), weapon: w.name, mode: MODE_NAMES[mode] || mode,
       attach: w.attach.map(x => ATTACHMENTS[x].name).join(' · '), spreadPx, ads: pl.ads > 0.6 && w.type !== 'grenade', scope: vm.scoped, hint, stamina: pl.stamina,
       slots: pl.weapons.map((id, i) => [i + 1, WEAPONS[id].short || WEAPONS[id].name, i === pl.cur]) })
-    hud.update?.({ hp: pl.hp, maxHp: pl.maxHp, score: g.score, wave: g.wave, info: g.info ?? (free || !waves ? `${g.enemies().length} Gegner` : undefined), combo: g.combo, chips: '', ammo: [], speed: 0, cam: 'ego', enemies: g.enemies().length })
+    hud.update?.({ hp: pl.hp, maxHp: pl.maxHp, score: g.score, wave: g.wave, info: g.info ?? (free || !S.waves ? `${kiListe().length} Gegner` : undefined), combo: g.combo, chips: '', ammo: [], speed: 0, cam: 'ego', enemies: kiListe().length })
   }
-
   function applyLook() {
-    applyStyle(ctx, style, quality); envBase = scene.environmentIntensity ?? 1
-    for (const e of enemies) setSquad(e.mesh, squadFor(e.squad, style))
+    applyStyle(ctx, S.style(), S.quality()); envBase = scene.environmentIntensity ?? 1
+    for (const e of enemies) setSquad(e.mesh, squadFor(e.squad, S.style()))
     settleTree(scene)
-    restyle(root, style); restyle(vm.root, style); for (const gun of vm.guns.values()) restyle(gun, style)
-    const sh = shadowsOn(quality)
+    restyle(root, S.style()); vmRebuild()
+    const sh = shadowsOn(S.quality())
     root.traverse(o => { if (o.isMesh && o.userData.footMat && !o.isInstancedMesh) { o.castShadow = sh && o.userData.castShadow !== false; o.receiveShadow = sh } })
   }
+  function setAlpha(a) { S.alpha = clamp(+a || 0, 0, 1) } // Hub: Anteil bis zum nächsten Physikschritt (ohne Aufruf 1 = letzter Stand)
+  // Himmel gewechselt: Licht und Umgebung neu
+  function applyHimmel() { applyStyle(ctx, S.style(), S.quality()); envBase = scene.environmentIntensity ?? 1; settleTree(scene) }
 
+  // ---------- Hauptschritt ----------
+  // ---------- Hauptschritt ----------
+  function step(dt) {
+    const pl = S.pl
+    if (!pl) return
+    S.frisch()
+    keepPrev()
+    if (g.paused || schrankAuf) return
+    takeLook()
+    g.time += dt
+    call('tick', dt); call('step', dt)
+    if (g.comboT > 0) g.comboT -= dt; else g.combo = 1
+    const I = S.I = readInput()
+    S.curW = stats()
+    if (pl.alive) {
+      if (I.lookX || I.lookY) { pl.yaw -= I.lookX; pl.pitch = clamp(pl.pitch - I.lookY, -1.5, 1.5) }
+      if (I.slot != null && I.slot >= 0) selectWeapon(I.slot)
+      if (I.next) selectWeapon(pl.cur + I.next)
+      S.curW = stats()
+      if (I.mode) { pl.modes[S.curW.id] = ((pl.modes[S.curW.id] || 0) + 1) % S.curW.modes.length; hud.toast?.(MODE_NAMES[S.curW.modes[pl.modes[S.curW.id]]] || '', 600) }
+      pl.ads = clamp(pl.ads + (I.aim && pl.swapT <= 0 && vm.retract < 0.35 && (pl.reloadT <= 0 || S.curW.perShell) ? 1 : -1) * dt / Math.max(0.05, S.curW.adsTime), 0, 1)
+      movePlayer(dt, I)
+      weaponStep(dt, I)
+      // Erholung
+      const p = P()
+      if (p.regen > 0 && g.time - pl.lastHurt > p.regenDelay && pl.hp < pl.maxHp) pl.hp = Math.min(pl.maxHp, pl.hp + p.regen * dt)
+      stepKisten(dt)
+    } else {
+      pl.deadT += dt; pl.vel.set(0, 0, 0); pl.ads = Math.max(0, pl.ads - dt / 0.15); pl.sprint = false
+      if (!pl.grounded) movePlayer(dt, { mx: 0, my: 0 })
+    }
+    let i = 0
+    for (const e of [...enemies]) stepEnemy(e, dt, i++)
+    stepProjs(dt)
+    if (cars.length) stepCars(dt)
+    if (S.bau) { const others = []; for (const e of enemies) if (e.alive) others.push(e.pos); S.bau.update(dt, pl.pos, others) }
+    world.step()
+    // Welle geschafft?
+    if (!free && S.waves && !g.over && g.wave > 0 && kiListe().length === 0) {
+      g.waveDelay = (g.waveDelay ?? 3) - dt
+      if (g.waveDelay <= 0) { call('waveCleared', g.wave); g.waveDelay = undefined; startWave() }
+    }
+  }
+  S.welt = { build: buildWorld, laden: weltLaden, addBox, addCollider, addObject, removeObject, groundY, losTo, underfoot, applyGroundTex, setGround, info: weltInfo, cullen, dispose: weltDispose }
+  S.bewegung = { makePlayer, movePlayer, setCrouch, standBlocked, teleport, eyePos, shotEye, eyeH, aimDir, aimAt, hurtPlayer }
+  S.eingabe = { readInput, takeLook, setInput, running, lock: click, leeren, dispose: eingabeDispose, get locked() { return locked }, get pausedByLock() { return pausedByLock } }
+  S.waffen = { stats, curId, weaponStep, fire: () => fire(S.curW), reload: () => startReload(S.curW), selectWeapon, spreadNow, stepProjs, explode, suppress, give, magKappen, wirf, kiste: dropCrate, stepKisten, kistenBild, dispose: waffenDispose }
+  S.effekte = { impact, tracer, shell: ejectShell, pow, update: effekteUpdate, dispose: effekteDispose }
+  S.ki = { spawnEnemy, stepEnemy, damageEnemy, killEnemy, alertEnemy, findCover, enemyShoot, startWave, liste: kiListe }
+  S.autos = { damageCar, blowCar, stepCars, sprenge }
+  S.schrank = { aktion: schrank, get auf() { return schrankAuf }, laden: ladeSchrank, merken: merkeSchrank, daten: schrankDaten, nachRegler, lager }
+  S.viewmodel = { vm, rebuild: vmRebuild, update: updateViewModel, muzzleWorld, ankerWelt: vmWorld, dispose: vmDispose }
+  S.bild = { render, keepPrev, setAlpha, applyLook, himmel: applyHimmel }
   return {
     async init(restore) {
       const { makeMaterial } = await import('../styles.js')
-      makeMat = o => makeMaterial(style, o.userData.role, o.userData.matOpts)
-      const wm = modelSpec(W.model, { size })
-      if (wm) { try { worldModel = { obj: await loadModel(wm.url, { spec, ...wm, ground: true, shadows: true }), spec: wm } } catch (e) { reportModelError(e, hud, 'Ort fehlt – Platz genommen') } }
-      const gs = groundSpec(W.ground)
-      if (gs) { try { groundTex = { set: await loadTextureSet(gs.texture, { spec, gs }), spec: gs } } catch (e) { reportModelError(e, hud, 'Boden fehlt – Standard genommen') } }
+      S.makeMat = o => makeMaterial(S.style(), o.userData.role, o.userData.matOpts)
+      await weltLaden()
       if (skySpec) { try { ctx.sky = await loadSky(skySpec, { spec }) } catch (e) { reportModelError(e, hud, 'Himmel fehlt – Standard genommen') } }
-      if (restore) { style = restore.style || style; quality = restore.quality || quality; g.score = restore.score || 0 }
+      if (restore) { S.look.style = restore.style || S.look.style; S.look.quality = restore.quality || S.look.quality; g.score = restore.score || 0 }
       buildWorld()
       world.step() // Kollider für Abfragen bekannt machen
-      if (bau && !Array.isArray(pd.spawn)) { const s = bauSpawn(); if (s) Object.assign(spawn, s) }
       ladeSchrank()
       makePlayer(restore?.player)
       world.step()
-      curW = stats()
+      S.curW = stats()
       for (const s of spec.enemies?.place || []) spawnEnemy(s)
-      waves = !free && (!!spec.enemies?.waves || !(spec.enemies?.place?.length))
+      S.waves = !free && (!!spec.enemies?.waves || !(spec.enemies?.place?.length))
       applyLook()
-      if (quality !== 'low') for (let i = 0; i < 4; i++) fx.flash(new THREE.Vector3(0, -50, 0), 0xffb060, 0, 0.001, 1) // Licht-Pool vorab: kein Ruckler beim ersten Schuss
+      if (S.quality() !== 'low') for (let i = 0; i < 4; i++) fx.flash(new THREE.Vector3(0, -50, 0), 0xffb060, 0, 0.001, 1) // Licht-Pool vorab: kein Ruckler beim ersten Schuss
       render(0)
       call('start', restore?.mission)
       world.step()
-      if (waves) { g.wave = Math.max(0, (restore?.wave || 1) - 1); startWave() }
+      if (S.waves) { g.wave = Math.max(0, (restore?.wave || 1) - 1); startWave() }
     },
-    setInput(i) { inp = i || {} },
-    step, render,
-    setAlpha(a) { alpha = clamp(+a || 0, 0, 1) }, // Hub: Anteil bis zum nächsten Physikschritt (ohne Aufruf 1 = letzter Stand)
-    setStyle(s) { style = s; applyLook() },
-    setQuality(q) { quality = q; applyLook() },
+    setInput: i => setInput(i),
+    step, render: dt => render(dt),
+    setAlpha: a => setAlpha(a),
+    setStyle(s) { S.look.style = s; applyLook() },
+    setQuality(q) { S.look.quality = q; applyLook() },
     setCamera() { },
-    get style() { return style }, get quality() { return quality }, get camera() { return 'ego' }, get cameras() { return cams },
+    get style() { return S.style() }, get quality() { return S.quality() }, get camera() { return 'ego' }, get cameras() { return cams },
     state() {
-      return { style, quality, cam: 'ego', mission: on.saveRun?.(g), wave: g.wave, score: g.score, player: { p: [pl.pos.x, pl.pos.y, pl.pos.z], yaw: pl.yaw, pitch: pl.pitch, hp: pl.hp, ammo: Object.fromEntries(Object.entries(pl.ammo).map(([k, v]) => [k, { ...v }])), weapon: curId(), grounded: pl.grounded, crouch: pl.crouched, ads: pl.ads, world: W.model?.url || null } }
+      return { style: S.look.style, quality: S.look.quality, cam: 'ego', mission: spec.on?.saveRun?.(g), wave: g.wave, score: g.score, player: { p: [S.pl.pos.x, S.pl.pos.y, S.pl.pos.z], yaw: S.pl.yaw, pitch: S.pl.pitch, hp: S.pl.hp, ammo: Object.fromEntries(Object.entries(S.pl.ammo).map(([k, v]) => [k, { ...v }])), weapon: curId(), grounded: S.pl.grounded, crouch: S.pl.crouched, ads: S.pl.ads, world: W.model?.url || null } }
     },
     // Regler: Waffenwerte werden pro Schuss gelesen; Aufsätze/Magazin hier nachziehen
     retune(key) {
-      if (!pl) return
-      curW = stats()
-      if (key === 'world.nass') bau?.setNass(spec.world?.nass)
+      if (!S.pl) return
+      S.frisch(); S.curW = stats()
+      if (key === 'world.nass') S.bau?.setNass(spec.world?.nass)
       if (/^(weapons|loadout)\./.test(key)) magKappen()
-      if (/^loadout\./.test(key) && lager.length) { let da = false; try { da = !!localStorage.getItem(lagerKey) } catch { } if (da) merkeSchrank() } // Regler und Schrank bleiben gleich
-      if (schrankAuf) fhud.schrank.zeige(schrankDaten())
+      nachRegler(key) // Regler und Schrank bleiben gleich
     },
-    async setGround(v) { const gs = groundSpec(v); groundTex = gs ? { set: await loadTextureSet(gs.texture, { spec, gs }), spec: gs } : null; applyGroundTex(); return !!groundMesh },
-    async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyStyle(ctx, style, quality); envBase = scene.environmentIntensity ?? 1; settleTree(scene); return true },
-    world: () => ({ model: worldModel?.obj.userData.model || null, ground: groundTex?.set.dir || null, sky: !!ctx.sky, size, cover: coverPts.length, groundY: (x, z) => groundY(x, z) }),
-    g, player: () => pl,
-    // Helfer für Bau-Kit und Tests
-    foot: { addCollider, addBox, addObject, removeObject, groundY, R, world, cover: coverPts, surfaceOf },
-    weapon: () => curW && { ...curW, ammo: { ...pl.ammo[curW.id] } },
-    aimAt(x, y, z) { const e = shotEye(),dx = x - e.x, dy = y - e.y, dz = z - e.z; pl.yaw = Math.atan2(-dx, -dz); pl.pitch = Math.atan2(dy, Math.hypot(dx, dz)); pl.punch.set(0, 0) },
+    setGround: v => setGround(v),
+    async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyHimmel(); return true },
+    world: () => weltInfo(),
+    g, player: () => S.pl,
+    // Helfer für Bau-Kit, Tests und Probespiel
+    foot: { addCollider: (o, opts) => addCollider(o, opts), addBox: o => addBox(o), addObject: (obj, o) => addObject(obj, o), removeObject: obj => removeObject(obj), groundY: (x, z, from) => groundY(x, z, from), R, world, cover: coverPts, surfaceOf, nav: () => S.nav },
+    weapon: () => S.curW && { ...S.curW, ammo: { ...S.pl.ammo[S.curW.id] } },
+    aimAt: (x, y, z) => aimAt(x, y, z),
+    errors: () => S.fehler, lock: () => click(), stats: () => ({ ...S.stats }),
     dispose() {
-      removeEventListener('keydown', kdS, true); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('mousemove', mm); canvas.removeEventListener('mousedown', md)
-      canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('click', click); document.removeEventListener('pointerlockchange', plc)
-      if (locked) document.exitPointerLock?.()
-      fhud.dispose(); sfx.dispose()
-      disposed = true; for (const id of timers) clearTimeout(id); timers.clear()
-      // GPU-Speicher: Geometrien, die dieser Lauf neu gebaut hat (Stadt/Häuser/Kulisse, Boden, Blöcke, Einschläge, Spuren …).
-      // Geteilte Materialien (Bau-Kit/Fuß-Kit-Cache) und zwischengespeicherte Formen (Soldaten) bleiben.
-      const geos = new Set(), take = o => o?.traverse(m => { if (m.geometry) geos.add(m) })
-      if (bau) for (const b of [...bau.parts, ...bau.kulisse, ...(bau.extra || [])]) take(b.group || b)
-      for (const m of [groundMesh, decals, trMesh, shellMesh, vm.laser, vm.dot, vm.arc]) take(m)
-      for (const c of crates) take(c.m)
-      for (const m of root.children) if (m.userData.static || m.userData.ownGeo) take(m)
-      for (const m of geos) { if (m.userData.ownMat) m.material.dispose(); m.geometry.dispose(); if (m.isInstancedMesh) m.dispose?.() }
-      if (groundMesh?.material) groundMesh.material.dispose?.()
-      bau?.dispose(); fx.clear(); scene.remove(root); camera.remove(vm.root); scene.remove(camera)
+      call('dispose')
+      eingabeDispose()
+      fhud.dispose(); sfx.dispose(); S.ende()
+      weltDispose(); effekteDispose(); vmDispose(); waffenDispose()
+      fx.clear(); scene.remove(root); scene.remove(camera)
       camera.near = oldNear; camera.updateProjectionMatrix()
-      for (const r of projs) root.remove(r.mesh)
-      tracers.length = 0
       world.free()
     },
   }

@@ -149,3 +149,20 @@ export const ZEITEN = {
   abend: { sky: { hdri: 'lib:abendrot', intensity: 0.6, rotateY: 95 }, light: { elevation: 9, azimuth: 35, color: 0xff9c55, intensity: 4.4, exposure: 0.95, fog: 0.5 }, nacht: 0.75 },
   nacht: { sky: { hdri: 'lib:abendrot', intensity: 0.07, rotateY: 95 }, light: { elevation: 32, azimuth: 210, color: 0x8ea6d8, intensity: 0.55, exposure: 1.35, sky: 0x2a3550, fog: 0.6 }, nacht: 1 },
 }
+
+// ---------- Kleinkram, den mehrere Module der Laufzeit teilen ----------
+export const MODE_NAMES = { auto: 'Dauerfeuer', burst: 'Feuerstoß', semi: 'Einzelfeuer', pump: 'Pumpe', bolt: 'Repetierer', wurf: 'Wurf' }
+export const CAR = { hp: 420, splash: 5.5, dmg: 130 } // Autos aus dem Bau-Kit: unter 50 % qualmen sie, bei 0 brennen sie und explodieren
+export const POW = { kill: ['PENG!', 'ZACK!', 'PAFF!', 'WUMMS!'], kopf: ['BÄM!', 'KNACK!'], boom: ['KRAWUMM!', 'KA-BUMM!'] } // Comic-Lautmalerei
+const STYLE_SQUAD = { comic: 'comic', neon: 'neon' } // Stile mit eigener Uniform
+// Uniform je Stil; Infizierte und Zivilisten behalten immer ihr Aussehen
+export const squadFor = (sq, style) => sq === 'infected' || sq === 'zivil' || !STYLE_SQUAD[style] ? sq : STYLE_SQUAD[style] + (sq === 'schwer' ? '_schwer' : '')
+
+// ---------- Schwierigkeit (spec.rules.difficulty) ----------
+// Faktoren: schaden/genau/reaktion/hp auf die Gegner-Werte, regen auf die Erholung des Spielers (beides wirkt in der
+// Laufzeit), anzahl auf Truppgrößen und punkte auf die Wertung (beides liest die Einsatz-Bindung).
+export const SCHWIERIGKEIT = {
+  leicht: { name: 'Rekrut', schaden: 0.6, genau: 0.7, reaktion: 1.4, hp: 0.85, anzahl: 0.8, regen: 1.5, punkte: 0.8 },
+  normal: { name: 'Soldat', schaden: 1, genau: 1, reaktion: 1, hp: 1, anzahl: 1, regen: 1, punkte: 1 },
+  schwer: { name: 'Veteran', schaden: 1.4, genau: 1.25, reaktion: 0.7, hp: 1.15, anzahl: 1.25, regen: 0.6, punkte: 1.3 },
+}
