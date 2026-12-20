@@ -1,6 +1,7 @@
 // Selbsttest Beispielspiel „Häuserkampf“ (runtime 'foot' + Bau-Kit-Stadtviertel) im echten Hub (dist/hub), headless
 // (WebGL2/SwiftShader, Stufe Niedrig): lädt ohne Fehler, Regler-Gruppen, ins Haus laufen (Haustür geht auf),
-// Gegner abschießen, Häuser-Ziel zählt, Regler wirkt live (über die Leiste), Sieg am Sammelpunkt, Handy-Knöpfe.
+// Gegner abschießen, Abschnitte und Gegenangriffe zählen, Regler wirkt live (über die Leiste), Sieg „Straße frei!“,
+// Bild auf Mittel mit Stilwechsel, Handy-Knöpfe.
 // Fotos: dist/shot-haeuserkampf-*.png. Allein: npm run build && node tests/e2e/haeuserkampf.mjs
 import { createServer } from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -43,12 +44,11 @@ await run('Häuserkampf Desktop', { viewport: { width: 1280, height: 720 } }, '#
   // Gegner harmlos machen (Treffsicherheit 0), damit der Test nicht vom Zufall abhängt
   await page.evaluate(() => { const s = window.__hub.spec(); s.enemies.accuracy = 0; s.enemies.damage = 0 })
   const info = await page.evaluate(() => { const a = window.__hub.game(), g = a.g; return { title: document.getElementById('gameTitle').textContent, rt: !!a.foot, houses: g.houses.length, en: g.enemies().length, info: g.info, marks: document.querySelectorAll('.fh-mark').length, groups: [...document.querySelectorAll('#tune .tg-name')].map(e => e.textContent) } })
-  await page.evaluate(() => { window.__hub.__start = window.__hub.state().player.p })
   check(info.title === 'Häuserkampf' && info.rt, `Spiel geladen, Laufzeit Zu Fuß (${info.title})`)
   check(info.houses >= 3 && info.en >= 10, `Stadtviertel: ${info.houses} begehbare Häuser, ${info.en} Gegner`)
-  await steps(page, 2)
-  check(/^Häuser 0\/3/.test(await page.evaluate(() => window.__hub.game().g.info)), `Ziel im HUD (${await page.evaluate(() => window.__hub.game().g.info)})`)
-  check(await page.evaluate(() => document.querySelectorAll('.fh-mark').length) >= 3, 'Ziel-Markierungen „Haus 1–3“ sichtbar')
+  await steps(page, 40) // das Spiel prüft sein Ziel erst nach 0,5 s und setzt dann die Raute
+  check(/^Abschnitt 1\/3/.test(await page.evaluate(() => window.__hub.game().g.info)), `Ziel im HUD (${await page.evaluate(() => window.__hub.game().g.info)})`)
+  check(await page.evaluate(() => document.querySelectorAll('.fh-mark').length) >= 1, 'Ziel-Markierung „Abschnitt 1“ sichtbar')
   check(['Waffe', 'Aufsätze', 'Spieler', 'Gegner', 'Welt'].every(g => info.groups.includes(g)), `Regler-Gruppen: ${info.groups.join(' · ')}`)
 
   // In ein Haus laufen: vor die Haustür stellen, geradeaus gehen → Tür geht auf, Spieler ist drinnen
@@ -97,31 +97,31 @@ await run('Häuserkampf Desktop', { viewport: { width: 1280, height: 720 } }, '#
   const dmg = await page.evaluate(() => window.__hub.game().weapon().dmg)
   check(Math.round(dmg) === 60, `Regler „Schaden“ wirkt live (${f1(dmg)})`)
 
-  // Ziel: alle Gegner im Haus 1 ausschalten → Haus gesichert
-  const cl = await page.evaluate(() => { const g = window.__hub.game().g; for (const e of g.enemies()) if (e.haus === 0) g.damage(e, 9999); window.__hub.stepFrames(3); return g.info })
-  check(/^Häuser 1\/3/.test(cl), `Haus 1 gesichert (${cl})`)
-  // Alle Häuser → Sammelpunkt erscheint, hinlaufen = Sieg
-  const win = await page.evaluate(() => {
-    const H = window.__hub, g = H.game().g
-    for (const e of g.enemies()) if (e.haus != null) g.damage(e, 9999)
-    H.stepFrames(3)
-    const info = g.info, m = [...document.querySelectorAll('.fh-mark span')].map(s => s.textContent).join(' | ')
-    return { info, m }
+  // Ziel: Abschnitt räumen → Gegenangriff → nächster Abschnitt … nach dem letzten Gegenangriff ist die Straße frei.
+  // Das Spiel prüft alle 0,2 s und wechselt die Phase frühestens nach 0,5 s: je Runde die Gegner der laufenden Phase
+  // töten (e.abschnitt bzw. e.welle), dann 45 Schritte.
+  const lauf = await page.evaluate(() => {
+    const H = window.__hub, g = H.game().g, infos = []
+    for (let k = 0; k < 8 && !g.over; k++) {
+      const ab = String(g.info).match(/^Abschnitt (\d)/), art = ab ? 'abschnitt' : 'welle'
+      const da = g.enemies().filter(e => ab ? e.abschnitt === ab[1] - 1 : e.welle != null)
+      for (const e of da) g.damage(e, 9999)
+      H.stepFrames(45); infos.push({ art, n: da.length, info: g.info })
+    }
+    return { infos, over: g.over, score: g.score }
   })
-  check(/Sammelpunkt/.test(win.info), `alle Häuser gesichert → ${win.info} (${win.m})`)
-  const over = await page.evaluate(async () => {
-    const H = window.__hub, a = H.game(), g = a.g
-    // Sammelpunkt = Startpunkt
-    const s = H.__start; if (s) g.teleport({ x: s[0], z: s[2] })
-    H.stepFrames(5)
-    await new Promise(r => setTimeout(r, 1300))
-    return { over: g.over, head: document.getElementById('overHead').textContent, txt: document.getElementById('overTxt').textContent, vis: !document.getElementById('overOv').classList.contains('hidden') }
-  })
-  check(over.over && over.vis && over.head === 'Geschafft!' && /Zeit \d+:\d\d/.test(over.txt), `Sieg am Sammelpunkt: „${over.head}“ ${over.txt}`)
+  const [r1, r2, r3] = lauf.infos
+  check(r1?.art === 'abschnitt' && r1.n >= 5 && /^Gegenangriff/.test(r1.info), `Abschnitt 1 geräumt → ${r1?.info} (${r1?.n} Gegner mit e.abschnitt)`)
+  check(r2?.art === 'welle' && r2.n >= 1 && /^Abschnitt 2\/3/.test(r2.info), `Gegenangriff abgewehrt (${r2?.n} Gegner mit e.welle) → ${r2?.info}`)
+  check(/^Gegenangriff/.test(r3?.info || ''), `Abschnitt 2 geräumt → ${r3?.info}`)
+  check(lauf.over && lauf.infos.length === 6, `Straße nach ${lauf.infos.length} Runden frei (${lauf.infos.map(r => r.n).join(' · ')} Gegner)`)
+  try { await page.waitForFunction(() => document.getElementById('overHead').textContent === 'Straße frei!' && !document.getElementById('overOv').classList.contains('hidden'), null, { timeout: 5000 }) } catch { }
+  const over = await page.evaluate(() => ({ over: window.__hub.game().g.over, head: document.getElementById('overHead').textContent, txt: document.getElementById('overTxt').textContent, vis: !document.getElementById('overOv').classList.contains('hidden') }))
+  check(over.over && over.vis && over.head === 'Straße frei!' && /Zeit \d+:\d\d/.test(over.txt), `Sieg: „${over.head}“ ${over.txt}`)
   // Nochmal → frisches Spiel (ein HUD, Ziele wieder offen), Pause-Knopf, Fotomodus (F) blendet HUD + Marker aus
   await page.click('#againBtn'); await page.waitForFunction(() => window.__hub.game() && !window.__hub.game().g.over && window.__hub.game().player()); await steps(page, 3)
   const again = await page.evaluate(() => ({ info: window.__hub.game().g.info, huds: document.querySelectorAll('.foot-hud').length, en: window.__hub.game().g.enemies().length }))
-  check(/^Häuser 0\/3/.test(again.info) && again.huds === 1 && again.en >= 10, `Nochmal: neues Spiel (${JSON.stringify(again)})`)
+  check(/^Abschnitt 1\/3/.test(again.info) && again.huds === 1 && again.en >= 10, `Nochmal: neues Spiel (${JSON.stringify(again)})`)
   await page.click('#pauseBtn'); check(await page.evaluate(() => window.__hub.game().g.paused), 'Pause-Knopf pausiert')
   await page.click('#pauseBtn'); check(await page.evaluate(() => !window.__hub.game().g.paused), 'Pause-Knopf: weiter')
   await page.click('#restartBtn'); await page.waitForTimeout(300); await page.waitForFunction(() => window.__hub.game()?.player()); await steps(page, 2)
@@ -130,15 +130,12 @@ await run('Häuserkampf Desktop', { viewport: { width: 1280, height: 720 } }, '#
   const ph = await page.evaluate(() => ({ on: window.__hub.photo.on, hud: getComputedStyle(document.querySelector('.foot-hud')).display }))
   check(ph.on && ph.hud === 'none', `Fotomodus (F): HUD + Marker weg (${JSON.stringify(ph)})`)
   await page.keyboard.press('Escape')
-})
 
-// Bild auf Mittel: Straße am Abend
-await run('Häuserkampf Bild', { viewport: { width: 1280, height: 720 } }, '#webgl&q=medium', async page => {
-  await steps(page, 20)
+  // Bild auf Mittel: Straße am Abend, Stilwechsel (Bau-Kit-Meshes behalten geteilte Materialien, keine Fehler)
+  await page.evaluate(() => window.__hub.setTier('medium')); await steps(page, 20)
   await page.screenshot({ path: 'dist/shot-haeuserkampf.png' })
-  const calls = await page.evaluate(() => window.__hub.metrics().effekte)
-  check(typeof calls === 'string', `Nachbearbeitung läuft (${calls})`)
-  // Stilwechsel: Bau-Kit-Meshes behalten geteilte Materialien, keine Fehler
+  const bild = await page.evaluate(() => ({ stufe: window.__hub.tier(), fx: window.__hub.metrics().effekte }))
+  check(bild.stufe === 'medium' && typeof bild.fx === 'string', `Stufe Mittel, Nachbearbeitung läuft (${bild.fx})`)
   for (const st of ['toon', 'lowpoly', 'realistic']) { await page.evaluate(st => window.__hub.game().setStyle(st), st); await steps(page, 2) }
   const mats = await page.evaluate(() => { const set = new Set(); window.__hub.game().g.scene.traverse(o => { if (o.isMesh && o.userData.bauKey) set.add(o.material) }); return set.size })
   check(mats > 10 && mats < 200, `Stilwechsel: Stadt nutzt ${mats} geteilte Materialien`)
@@ -150,7 +147,8 @@ await run('Häuserkampf Handy', { viewport: { width: 844, height: 390 }, isMobil
   check(ui.length === 7, `Handy-Knöpfe da (${ui.join(', ')})`)
   const ptr = (sel, type, x, y, id) => page.evaluate(([sel, type, x, y, id]) => { const el = document.querySelector(sel); const r = el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', clientX: r.left + (x ?? r.width / 2), clientY: r.top + (y ?? r.height / 2), isPrimary: id === 1 })) }, [sel, type, x, y, id])
   const p0 = await page.evaluate(() => window.__hub.state().player.p)
-  await ptr('.ft-stick', 'pointerdown', 80, 150, 1); await ptr('.ft-stick', 'pointermove', 80, 90, 1); await steps(page, 45); await ptr('.ft-stick', 'pointerup', 80, 90, 1)
+  // Stick nach hinten: zurück auf die freie Kreuzung (vorn steht gleich die erste Betonsperre)
+  await ptr('.ft-stick', 'pointerdown', 80, 150, 1); await ptr('.ft-stick', 'pointermove', 80, 210, 1); await steps(page, 45); await ptr('.ft-stick', 'pointerup', 80, 210, 1)
   const p1 = await page.evaluate(() => window.__hub.state().player.p)
   check(Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) > 1.5, `Stick: läuft (${f1(Math.hypot(p1[0] - p0[0], p1[2] - p0[2]))} m)`)
   const a0 = await page.evaluate(() => window.__hub.game().weapon().ammo.mag)

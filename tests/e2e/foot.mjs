@@ -49,6 +49,10 @@ const patch = {
   name: 'foot-test', setup(b) {
     b.onResolve({ filter: /^three$/ }, () => ({ path: resolve('node_modules/three/build/three.webgpu.js') }))
     b.onResolve({ filter: /^foot-test-spec(-\w+)?$/ }, a => ({ path: a.path, namespace: 'foot-test' }))
+    // Studio-Projektliste des Hubs (tools/build.mjs liefert sie sonst): hier die drei Test-Spiele als „Meine Projekte“,
+    // damit die Bibliothek (home.js) für sie kein Titelbild und keinen Baukasten-Eintrag verlangt
+    b.onResolve({ filter: /^studio:projects$/ }, () => ({ path: 'projects', namespace: 'foot-test-studio' }))
+    b.onLoad({ filter: /.*/, namespace: 'foot-test-studio' }, () => ({ contents: "export default { 'fuss-test': { title: 'Fuß-Test', load: () => import('foot-test-spec') }, 'fuss-stadt': { title: 'Straßenkampf', load: () => import('foot-test-spec-stadt') }, 'fuss-haus': { title: 'Ein Haus', load: () => import('foot-test-spec-haus') } }", loader: 'js', resolveDir: resolve('.') }))
     b.onLoad({ filter: /.*/, namespace: 'foot-test' }, a => ({ contents: { 'foot-test-spec': SPEC, 'foot-test-spec-stadt': SPEC_STADT, 'foot-test-spec-haus': SPEC_HAUS }[a.path], loader: 'js', resolveDir: resolve('.') }))
     b.onLoad({ filter: /src[\\/]hub[\\/]main\.js$/ }, a => {
       let s = readFileSync(a.path, 'utf8')
