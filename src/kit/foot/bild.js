@@ -13,10 +13,12 @@ export function createBild(S) {
   function keepPrev() {
     const pl = S.pl
     pl.prev.copy(pl.pos); pl.prevAds = pl.ads; pl.prevBob = pl.bob; pl.prevCrouch = pl.crouch; pl.stepNew = 0
+    const v = S.view; altX = v.offX; altY = v.offY; altRoll = v.roll; altFov = v.fovAdd; altRutsch = pl.slideK
     for (const e of enemies) { e.prev.copy(e.pos); e.prevYaw = e.yaw }
   }
   const camE = new THREE.Euler(0, 0, 0, 'YXZ'), mkV = new THREE.Vector3()
   let fovRun = 0, envK = 1, envBase = 1, shadowN = 0
+  let altX = 0, altY = 0, altRoll = 0, altFov = 0, altRutsch = 0 // S.view und Rutschen vor dem letzten Schritt
   const sunX = new THREE.Vector3(), sunY = new THREE.Vector3(), sunZ = new THREE.Vector3(), sunC = new THREE.Vector3()
   const rp = new THREE.Vector3() // gezeichnete Spielerposition (zwischen zwei Physikschritten)
   function render(dt) {
@@ -25,7 +27,7 @@ export function createBild(S) {
     fx.update(dt)
     const p = P(), view = S.view
     // Blick (Maus/Touch) pro Bild – flüssiger als pro Physikschritt
-    S.eingabe.takeLook()
+    S.eingabe.takeLook(); S.eingabe.padBild()
     if (g.paused && S.eingabe.locked) document.exitPointerLock?.()
     S.curW = S.curW || S.waffen.stats()
     // Kamera: Augenhöhe + Wippen + Landen + Rückstoß + Wackeln
@@ -35,18 +37,21 @@ export function createBild(S) {
     const bobK = pl.bobAmt * (1 - adsR) * (pl.sprint ? 1.4 : 1)
     const shake = fx.shakeOffset()
     const deadK = pl.alive ? 0 : clamp(pl.deadT / 1.2, 0, 1)
-    // S.view = Zusätze der Bewegung: offX seitlich (Lehnen), offY hoch/runter, roll Kippen (rad), fovAdd Sichtfeld (Grad)
-    const seit = Math.sin(bob) * 0.025 * bobK + view.offX
+    // S.view = Zusätze der Bewegung: offX seitlich (Lehnen), offY hoch/runter, roll Kippen (rad), fovAdd Sichtfeld (Grad).
+    // Sie entstehen im Schritt und werden hier wie die Position gemischt. Beim Rutschen liegt das Auge noch 16 cm tiefer.
+    const lebt = 1 - deadK, vX = lerp(altX, view.offX, S.alpha) * lebt, vRoll = lerp(altRoll, view.roll, S.alpha) * lebt
+    const vY = lerp(altY, view.offY, S.alpha) - 0.16 * lerp(altRutsch, pl.slideK, S.alpha)
+    const seit = Math.sin(bob) * 0.025 * bobK + vX
     viewEye.set(
       rp.x + Math.cos(pl.yaw) * seit,
-      rp.y + lerp(S.bewegung.eyeH(lerp(pl.prevCrouch, pl.crouch, S.alpha)), 0.3, deadK) + pl.stepOff - pl.stepNew * (1 - S.alpha) - pl.dip + Math.abs(Math.cos(bob)) * 0.04 * bobK - 0.02 * bobK + view.offY,
+      rp.y + lerp(S.bewegung.eyeH(lerp(pl.prevCrouch, pl.crouch, S.alpha)), 0.3, deadK) + pl.stepOff - pl.stepNew * (1 - S.alpha) - pl.dip + Math.abs(Math.cos(bob)) * 0.04 * bobK - 0.02 * bobK + vY,
       rp.z - Math.sin(pl.yaw) * seit)
     camera.position.set(viewEye.x + (rndBild() - 0.5) * shake * 0.3, viewEye.y + (rndBild() - 0.5) * shake * 0.3, viewEye.z)
-    camE.set(pl.pitch + pl.punch.y, pl.yaw + pl.punch.x, Math.sin(bob) * 0.006 * bobK + deadK * 0.7 + view.roll)
+    camE.set(pl.pitch + pl.punch.y, pl.yaw + pl.punch.x, Math.sin(bob) * 0.006 * bobK + deadK * 0.7 + vRoll)
     camera.quaternion.setFromEuler(camE)
     // Zoom hängt direkt am Anlegen (kein Nachziehen), nur das Sprint-Weitwinkel gleitet
     fovRun = lerp(fovRun, pl.sprint ? 6 : 0, 1 - Math.exp(-dt * 10))
-    S.fovNow = lerp(p.fov + fovRun + view.fovAdd, Math.min(p.fov, S.curW.fov), adsR * adsR)
+    S.fovNow = lerp(p.fov + fovRun + lerp(altFov, view.fovAdd, S.alpha), Math.min(p.fov, S.curW.fov), adsR * adsR)
     // Hochformat (Handy): Sichtfeld gilt waagrecht, sonst sieht man nur einen schmalen Streifen
     const asp = camera.aspect || 1
     camera.fov = asp < 1 ? Math.min(100, 2 * Math.atan(Math.tan(S.fovNow * Math.PI / 360) / asp) * 180 / Math.PI) : S.fovNow
