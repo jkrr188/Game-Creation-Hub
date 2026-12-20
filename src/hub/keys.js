@@ -11,13 +11,36 @@ const MOVE = (go, back) => [
 ]
 // Belegung je Laufzeit (aus src/kit/input.js, foot/index.js, huepf/index.js). fixed = nur Anzeige.
 export const CONTROLS = {
+  trail:[['Fahren',[...MOVE('Gas / Treten','Bremsen'),{code:'Space',label:'Sprung / Handbremse'},{code:'KeyJ',label:'Sprung / Handbremse',fixed2:'Pad A'},{code:'KeyR',label:'Zurücksetzen'}]]],
   car: [
     ['Fahren', [...MOVE('Gas', 'Bremse / Rückwärts'), { code: 'Space', label: 'Handbremse' }, { code: 'ShiftLeft', label: 'Nitro' }]],
     ['Waffen', [{ code: 'KeyJ', label: 'MG', fixed2: 'Maus L' }, { code: 'KeyK', label: 'Rakete', fixed2: 'Maus R' }]],
     ['Spiel', [{ code: 'KeyC', label: 'Kamera wechseln' }, { code: 'KeyR', label: 'Aufrichten' }, { code: 'KeyP', label: 'Pause' }]],
   ],
   moto: [
-    ['Fahren', [...MOVE('Gas', 'Bremse'), { code: 'Space', label: 'Handbremse' }, { code: 'ShiftLeft', label: 'Zurücklehnen / Wheelie' }, { code: 'KeyE', label: 'Superman / Nac-Nac' }]],
+    ['Bike & Tricks', [
+      { code: 'KeyQ', label: 'Wheelie · manuell' },
+      { fixed: 'F', label: 'Gewicht vor' },
+      { code: 'KeyX', label: 'Hinterradbremse' },
+      { fixed: 'A / D', label: 'Whip in der Luft' },
+      { code: 'KeyG', label: 'Scrub + lenken' },
+      { code: 'KeyH', label: 'Automatik / manuell' },
+      { fixed: 'Bild ↑↓', label: 'Gang wechseln' },
+      { fixed: 'RT + ↓', label: 'Pad · Wheelie (linker Stick)' },
+      { fixed: 'RB', label: 'Pad · Hinterradbremse' },
+    ]],
+    ['Streckenbau · Track Builder', [
+      { fixed: '1–4', label: 'Bike / Bagger / Raupe / Kipper' },
+      { fixed: 'F2', label: 'Bagger · Einfach / Profi' },
+      { fixed: 'Shift / Strg', label: 'Höher / tiefer' },
+      { fixed: 'G', label: 'Bagger · Form wechseln' },
+      { fixed: 'H', label: 'Bagger · glätten' },
+      { fixed: 'Z', label: 'Rückgängig' },
+      { fixed: 'B / N', label: 'Sprung auswählen' },
+      { fixed: 'T / Y', label: 'Probefahrt / zurück' },
+      { fixed: 'K / J', label: 'Profi · graben / leeren' },
+    ]],
+    ['Fahren', [...MOVE('Gas', 'Bremse'), { code: 'Space', label: 'Handbremse' }, { code: 'ShiftLeft', label: 'Wheelie · mit Gas (Hilfe)' }, { code: 'KeyE', label: 'Superman / Nac-Nac' }]],
     ['Spiel', [{ code: 'KeyC', label: 'Kamera wechseln' }, { code: 'KeyR', label: 'Zurück auf Strecke' }, { code: 'KeyP', label: 'Pause' }]],
   ],
   foot: [
@@ -38,7 +61,7 @@ const NAMES = { Space: 'Leertaste', ShiftLeft: 'Shift', ShiftRight: 'Shift recht
 export const keyName = c => NAMES[c] || (/^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : /^Numpad/.test(c) ? 'Num ' + c.slice(6) : c)
 
 export function mountKeys(root, { slug, runtime }) {
-  const reserved = runtime === 'moto' ? new Set([...RESERVED,'F7','F9']) : RESERVED
+  const reserved = runtime === 'moto' ? new Set([...RESERVED,'F2','F7','F9']) : RESERVED
   const groups = CONTROLS[runtime] || CONTROLS.car
   const KEY = 'spielwerk-tasten:' + slug
   const actions = groups.flatMap(([, list]) => list).filter(a => a.code)

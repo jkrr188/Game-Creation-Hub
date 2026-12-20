@@ -335,7 +335,7 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
       if (cp.active || Math.hypot(cp.pos.x - pl.pos.x, cp.pos.z - pl.pos.z) > 1.7 || Math.abs(cp.pos.y - pl.pos.y) > 2.5) continue
       for (const o of level.checkpoints) if (o.i <= cp.i) o.active = true
       if (cp.i > pl.cp) pl.cp = cp.i; g.checkpoint = pl.cp
-      sound('checkpoint'); hh.big('Checkpoint!')
+      sound('checkpoint'); hh.big('Checkpoint ' + (cp.i+1) + '/' + level.checkpoints.length + ' · ' + Math.floor(g.time) + ' s')
       fx.spawn(cp.pos.clone().add(new THREE.Vector3(0, 2.4, 0)), { n: 22, color: 0x2fdc7c, speed: 4, size: 0.1, life: 0.8, up: 4, glow: true, gravity: 7 })
       call('checkpoint', cp.i)
     }

@@ -12,14 +12,15 @@ try {
   assert.equal(plan('Kartenspiel'), null)
   assert.equal(plan('Shooter', 'sternensprung').id, 'sternensprung')
   assert.deepEqual(plan('Motocross 2 Runden mit 3 Gegnern').changes, { 'race.laps': 2, 'race.opponents': 3 })
-  assert.equal(plan('Drift mit Turbo, 350 PS').changes['player.car.engine'], 3500)
+  assert.equal(plan('Drift mit Turbo, 350 PS', 'schrott-derby').changes['player.car.engine'], 3500)
   assert.equal(plan('Plattformer 3,5 m hoch').changes['player.jumpHeight'], 3.5)
   assert.deepEqual(plan('Shooter mit 999 HP').changes, {})
   const cases = [
     ['nachtflut', 'Zombie Survival Insel mit 6 Zombies', 'rules.count', 6],
     ['haeuserkampf', 'Schwerer Shooter bei Nacht', 'world.zeit', 'nacht'],
     ['sternensprung', 'Plattformer mit Mondgravitation', 'player.gravity', 13],
-    ['schrott-derby', 'Drift mit Turbo', 'player.car.engine', 4200],
+    ['schrott-derby','Derby mit Turbo','player.car.engine',4200],
+    ['rallye', 'Drift mit Turbo', 'route.grip', 2], ['downhill','Downhill Profi','route.max',29], ['strassenrausch','Arcade Shooter bei Nacht','world.zeit','nacht'],
     ['dreckflug-mx', 'Kurzes Solo-Motocross', 'race.opponents', 0],
   ]
   for (const [id, idea, key, value] of cases) {
@@ -41,7 +42,7 @@ try {
     const game = (await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].text).toString('base64'))).default
     const runtime = game.runtime || 'car'
     const list = available(runtime, game.tune)
-    assert.equal(list.length, 8, 'Kompatible Bausteine für ' + id)
+    assert.equal(list.length, runtime==='trail'?2:8, 'Kompatible Bausteine für ' + id)
     if (runtime === 'car') {
       assert.deepEqual(combine([list[0], list[2]]).conflicts, ['player.car.grip'])
       assert.equal(combine([list[0], list[1]]).values['player.car.engine'], 4200)
@@ -62,5 +63,5 @@ try {
     assert.equal(game.title, data.title)
     assert.equal(key.split('.').reduce((o, k) => o[k], game), value)
   }
-  console.log('Studio: alle fünf Projekte, Registrierung, Werte und Namensschutz OK')
+  console.log('Studio: Projektvorlagen, Registrierung, Werte und Namensschutz OK')
 } finally { rmSync(root, { recursive: true, force: true }) }

@@ -1,3 +1,4 @@
+import {publishPacks} from './game-packs.mjs'
 // Baut den Hub nach dist/hub: index.html, hub.css, gehashte JS-Chunks (Engine getrennt vom Spiel).
 import { projectRegistry } from './studio.mjs'
 import * as esbuild from 'esbuild'
@@ -17,9 +18,11 @@ const r = await esbuild.build({
     b.onLoad({ filter: /.*/, namespace: 'studio' }, () => ({ contents: projectRegistry(process.cwd()), resolveDir: process.cwd() }))
   } }, { name: 'three-webgpu', setup(b) { b.onResolve({ filter: /^three$/ }, () => ({ path: resolve('node_modules/three/build/three.webgpu.js') })) } }],
 }).catch(e => { rmSync(out, { recursive: true, force: true }); throw e })
+await publishPacks(out,r.metafile.outputs)
 const main = Object.keys(r.metafile.outputs).find(f => /hub\.[A-Z0-9]+\.js$/i.test(f)).split('/').pop()
 writeFileSync(join(out, 'index.html'), readFileSync('src/hub/index.html', 'utf8').replace('__MAIN__', './' + main))
 cpSync('src/hub/recover.js', join(out, 'recover.js'))
+cpSync('src/hub/covers',join(out,'covers'),{recursive:true})
 writeFileSync(join(out, 'hub.css'), readFileSync('src/hub/hub.css', 'utf8'))
 // Heruntergeladene Modelle: games/<slug>/assets/** → dist/hub/games/<slug>/assets/** (ohne halbfertige .laden-Ordner)
 let assetBytes = 0

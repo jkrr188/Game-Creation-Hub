@@ -22,7 +22,7 @@ export function createProject(root, data) {
   const slug = 'studio-' + (title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 52) || 'spiel')
   const dir = join(root, 'games', slug)
-  const source = readFileSync(join(root, 'games', base.id, 'game.js'), 'utf8')
+  const source = readFileSync(join(root, 'games', base.id, 'game.js'), 'utf8').replaceAll("'assets/", "'games/" + base.id + '/assets/')
   if (!/^export default /m.test(source)) throw Error('Vorlage nicht kompatibel.')
   // Eigene Kopie der Spiellogik, gemeinsame Engine und Materialien. Kein Prompt im Quellcode.
   const lines = [source.replace(/^export default /m, 'const studioGame = '),

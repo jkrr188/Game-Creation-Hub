@@ -156,10 +156,13 @@ try {
   check(await page.locator('.suggest .chip').count() >= 3, 'Leerer Chat zeigt Vorschläge')
   // Kombinieren und rückgängig machen, ohne einen Claude-Auftrag auszulösen.
   await page.waitForFunction(() => window.__hub?.ready)
+  // This suite exercises the editor. Stop GPU frames while the timed chat fixture runs.
+  await page.evaluate(() => { window.__hub.manual = true })
   const motor = () => page.evaluate(() => window.__hub.gameDef().player.car.engine)
   const before = await motor()
   await page.fill('#chatIn', 'Drift mit Turbo')
   await page.click('.local-match')
+  await page.waitForSelector('dialog.desk[open] .desk-grid button')
   check(await page.locator('.desk-grid [aria-pressed=true]').count() === 2, 'Zwei lokale Bausteine erkannt')
   await page.click('.desk section:first-of-type .go')
   check(await motor() === 4200, 'Turbo live übernommen')
@@ -290,14 +293,21 @@ try {
   await page.waitForFunction(n => !window.__vorReload && window.__hub?.ready && document.querySelectorAll('.m.done').length > n, doneBefore0, { timeout: 10000 }).catch(() => { })
   check(existsSync('games/__probe__.txt'), 'Claude-Datei angelegt')
   check(/2 Dateien geändert/.test(await page.locator('.m.done').last().textContent()), 'Abschluss-Karte zählt echte Änderungen (Vorher/Nachher)')
+  const undoNavigation = page.waitForEvent('framenavigated', frame => frame === page.mainFrame())
   await page.locator('.m.done').last().locator('button:has-text("Rückgängig")').click()
+  await undoNavigation
   await page.waitForSelector('.m.info:has-text("Zurückgesetzt")', { timeout: 15000 })
   check(!existsSync('games/__probe__.txt') && !existsSync('games/__größe__.txt'), 'Rückgängig entfernt die Dateien wieder (auch mit Umlaut)')
   await page.waitForFunction(() => document.getElementById('chatSend')?.disabled === false)
+  const restoreNavigation = page.waitForEvent('framenavigated', frame => frame === page.mainFrame())
   await page.locator('.m.info button:has-text("Doch wiederherstellen")').last().click()
   await page.waitForFunction(() => document.querySelectorAll('.m.info').length >= 2, null, { timeout: 15000 })
   check(existsSync('games/__probe__.txt') && existsSync('games/__größe__.txt'), 'Doch wiederherstellen holt sie zurück')
+  await restoreNavigation
+  const cleanupNavigation = page.waitForEvent('framenavigated', frame => frame === page.mainFrame())
   rmSync('games/__probe__.txt', { force: true }); rmSync('games/__größe__.txt', { force: true })
+  await cleanupNavigation
+  await page.waitForFunction(() => window.__hub?.ready)
   // Fehler: nicht angemeldet
   await page.waitForFunction(() => document.getElementById('chatSend')?.disabled === false)
   await page.fill('#chatIn', 'FEHLER'); await page.click('#chatSend')
@@ -419,7 +429,7 @@ try {
   await page.click('#assetDetail .md-back')
   await page.click('#findCats .fchip[data-cat="all"]')
   const mob = await browser.newPage({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true })
-  await mob.goto(`http://localhost:${PORT}/`); await mob.waitForSelector('#chatBtn')
+  await mob.goto(`http://localhost:${PORT}/`); await mob.waitForSelector('#swHome[open]'); await mob.click('#swHome .play'); await mob.waitForSelector('#chatBtn')
   await mob.click('#chatBtn')
   check(await mob.waitForFunction(() => document.getElementById('chat').getBoundingClientRect().left < 50, null, { timeout: 5000 }).then(() => true, () => false), 'Handy: Chat klappt auf')
   await mob.waitForTimeout(300)

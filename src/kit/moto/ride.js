@@ -138,3 +138,16 @@ export function transmission(b, input, dt, manual) {
   b.rev = clamp(0.19 + (0.76 * speed) / gears[gear] + 0.075 * (b.gas || 0), 0.19, 1)
   return manual ? clamp((gears[gear] + 2 - speed) * 0.55, 0, 1) * clamp((speed + 8) / (gears[gear] * 0.66), 0.3, 1) : 1
 }
+
+// Let the rear step out horizontally. Release the stick to square the wheels
+// up with the velocity vector. Ease off the yaw target close to touchdown.
+export function whipRate(offset, rate, input, spin, assist, clearance, vertical, dt) {
+  const recovery = vertical < -1 ? clamp(clearance / (-vertical * .34), 0, 1) : 1
+  const target = Math.abs(input) > .1 ? input * .94 * recovery : 0
+  const k = target && recovery === 1 ? spin * 6 : 58 + assist * 9
+  return clamp(rate + ((target - offset) * k - rate * 1.88 * Math.sqrt(k)) * dt, -4.8, 4.8)
+}
+
+export function whipRoll(offset, steer) {
+  return clamp(-offset * .32 - steer * .045, -.37, .37)
+}

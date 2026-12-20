@@ -36,9 +36,24 @@ try {
       if (!text.includes(level + '/6') || !text.includes('Sauber gelandet')) throw Error('Level ' + level)
       press('KeyN', 2)
     }
-    await [...document.querySelectorAll('button')].find((x) => x.textContent === 'Track Builder').onclick()
+    await [...document.querySelectorAll('#startOv button')].find((x) => x.textContent === 'Track Builder').onclick()
     const info = () => document.querySelector('.mx-controls').textContent
     press('Digit2', 1)
+    if (!info().includes('Einfach') || !document.querySelector('#keymap').textContent.includes('Wheelie')) throw Error(info()+' --- '+document.querySelector('#keymap').textContent.slice(0,200))
+    press('ShiftLeft', 48)
+    press('KeyV', 1)
+    const saved = () => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.startsWith('mx-yard'))))
+    const raised = saved()
+    if (raised.length < 50 || raised.some(([,h])=>!Number.isFinite(h))) throw Error('Invalid ramp')
+    press('KeyZ', 1)
+    press('KeyV', 1)
+    if (!saved().some(([i,h])=>raised.some(([j,y])=>i===j && y>h+.7))) throw Error('Undo did not restore slope')
+    press('KeyG', 1)
+    if (!info().includes('Landung')) throw Error('Missing landing')
+    press('KeyG', 1)
+    if (!info().includes('Glätten')) throw Error('Missing smoothing')
+    press('F2', 1)
+    if (!info().includes('Profi')) throw Error('Missing manual controls')
     press('KeyK', 90)
     if (info().includes(' 0.0 / 12')) throw Error('Empty bucket after digging')
     press('ShiftLeft', 70)
@@ -79,7 +94,7 @@ try {
     for (const id of ['prairie', 'switch', 'ridge']) {
       const picker = document.querySelector('[aria-label="Track Builder Strecke"]')
       picker.value = id
-      await [...document.querySelectorAll('button')].find((x) => x.textContent === 'Track Builder').onclick()
+      await [...document.querySelectorAll('#startOv button')].find((x) => x.textContent === 'Track Builder').onclick()
       const game = hub.game(),
         bike = game.g.bike
       press('Digit3', 1)

@@ -1,10 +1,10 @@
 // Physik-Grundlage: Rapier-Welt, feste 60-Hz-Schleife, Fahrzeuge.
-import RAPIER from '@dimforge/rapier3d-compat'
 
 export const HZ = 60
 export const DT = 1 / HZ
 
 export async function initPhysics() {
+  const {default:RAPIER}=await import('@dimforge/rapier3d-compat')
   await RAPIER.init()
   return RAPIER
 }
