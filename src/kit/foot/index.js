@@ -3,7 +3,7 @@
 // Gleicher Vertrag wie runGame/runMoto (init/step/render/setInput/…/retune/setGround/setSky/world/dispose).
 import * as THREE from 'three/webgpu'
 import { applyStyle, styleBase } from '../styles.js'
-import { PREFS, shadowsOn } from '../prefs.js'
+import { shadowsOn } from '../prefs.js'
 import { reportModelError, loadSky } from '../assets.js'
 import { WEAPONS, ATTACHMENTS, weaponStats, TYPEN, evalCount, squadFor, MODE_NAMES, POW } from './data.js'
 import { fmat, fmesh, restyle, boxGeo, settleTree } from './mats.js'
@@ -11,6 +11,7 @@ import { buildProjectile } from './guns.js'
 import { buildSoldier, pose, setSquad } from './soldier.js'
 import { createKontext, G_WORLD, G_PLAYER, G_ENEMY, G_HEAD, G_PROP, G_GLASS, grp, qmask, clamp, lerp, wrap, surfaceOf, entsorge } from './kontext.js'
 import { createWelt } from './welt.js'
+import { createEingabe } from './eingabe.js'
 import { createEffekte } from './effekte.js'
 import { createAutos } from './autos.js'
 import { createSchrank } from './schrank.js'
@@ -159,92 +160,7 @@ export function runFoot(opts) {
   }
   // Blick auf einen Punkt richten (Tests, Probespiel)
   function aimAt(x, y, z) { const e = shotEye(bewAuge), dx = x - e.x, dy = y - e.y, dz = z - e.z; S.pl.yaw = Math.atan2(-dx, -dz); S.pl.pitch = Math.atan2(dy, Math.hypot(dx, dz)); S.pl.punch.set(0, 0) }
-  // ---------- eingabe ----------
-  let inp = {}
-  const keys = new Set(), edges = { slot: null, next: 0, nade: false, mode: false, reload: false, crouchT: false, fire: false }
-  let look = { x: 0, y: 0 }, locked = false, lockWanted = false, crouchToggle = false
-  const typing = t => t?.closest?.('input,textarea,select,[contenteditable]')
-  // Waffenschrank offen: E oder Esc schließt, alle anderen Spiel-/Hub-Kürzel ruhen (Tab, Enter, Leertaste bedienen die Knöpfe)
-  const kdS = e => {
-    if (!S.schrank.auf || typing(e.target)) return
-    e.stopImmediatePropagation()
-    if (e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); if (!e.repeat) S.schrank.aktion('zu') }
-  }
-  addEventListener('keydown', kdS, true)
-  const kd = e => {
-    if (typing(e.target)) return
-    if (e.code === 'KeyE' && S.schrank.lager.length && !e.repeat) { S.schrank.aktion('auf'); if (S.schrank.auf) return }
-    keys.add(e.code)
-    if (/^Digit[1-9]$/.test(e.code)) edges.slot = +e.code.slice(5) - 1
-    if (e.code === 'KeyG') edges.nade = true
-    if (e.code === 'KeyB') edges.mode = true
-    if (e.code === 'KeyR') edges.reload = true
-    if (e.code === 'KeyC') crouchToggle = !crouchToggle
-    if (e.code === 'KeyF' && locked) document.exitPointerLock?.()
-    if (e.code === 'ControlLeft' || e.code === 'ControlRight') { e.preventDefault?.(); crouchToggle = false }
-  }
-  const ku = e => keys.delete(e.code)
-  const mm = e => { if (locked) { look.x += e.movementX || 0; look.y += e.movementY || 0 } }
-  const wheel = e => { if (!running()) return; edges.next += Math.sign(e.deltaY); e.preventDefault() }
-  const click = () => {
-    if (touch || locked || stage.classList.contains('photo')) return
-    // Rohe Mausdaten (ohne Maus-Beschleunigung des Systems) = direkteres Zielen; ältere Browser: normal
-    const plain = () => { try { const r = canvas.requestPointerLock?.(); r?.catch?.(() => { }) } catch { } }
-    try { const r = canvas.requestPointerLock?.({ unadjustedMovement: true }); if (r?.catch) r.catch(plain); else if (!r) plain() } catch { plain() }
-    lockWanted = true; suppressFire = true
-    if (g.paused && pausedByLock) { g.paused = false; pausedByLock = false }
-  }
-  let suppressFire = false, pausedByLock = false
-  const plc = () => {
-    locked = document.pointerLockElement === canvas
-    if (!locked && lockWanted && !S.schrank.auf && !g.paused && !g.over && !stage.classList.contains('photo') && running()) { g.paused = true; pausedByLock = true }
-  }
-  const running = () => hud.shell?.laeuft?.() ?? !document.querySelector('#startOv:not(.hidden)')
-  // mousemove liefert der Browser direkt vor jedem Bild, schon zusammengefasst. (pointerrawupdate feuert bei 1000-Hz-Mäusen
-  // bis zu 1000-mal je Sekunde und verstopft den Haupt-Thread – das fühlte sich träge an.)
-  // Klick gleich beim Drücken merken: auch ein Klick, der kürzer als ein Bild ist, löst aus
-  const md = e => { if (locked && e.button === 0) edges.fire = true }
-  addEventListener('keydown', kd); addEventListener('keyup', ku); document.addEventListener('mousemove', mm); canvas.addEventListener('mousedown', md)
-  canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('click', click); document.addEventListener('pointerlockchange', plc)
-  function readInput() {
-    const k = c => keys.has(c), T = fhud.touch
-    const I = {
-      mx: (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0), my: (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0),
-      fire: !!inp.fire || T.fire, aim: !!(inp.aim || inp.alt) || T.aim, jump: !!(inp.jump || inp.brake) || T.jump,
-      sprint: !!(inp.sprint || inp.boost), crouch: !!inp.crouch || k('ControlLeft') || k('ControlRight') || crouchToggle || T.crouch,
-      reload: !!(inp.reload || inp.flip) || edges.reload || T.reload, nade: !!inp.nade || edges.nade || T.nade, lookX: inp.lookX || 0, lookY: inp.lookY || 0,
-    }
-    // Hub-Eingabe (W/S = throttle, A/D = steer) und Test-Eingabe (moveX/moveY)
-    if (!I.mx && !I.my) { I.mx = inp.moveX ?? -(inp.steer || 0); I.my = inp.moveY ?? (inp.throttle || 0) }
-    if (T.move.x || T.move.y) { I.mx = T.move.x; I.my = T.move.y; if (T.move.y > 0.92) I.sprint = true }
-    try { const gp = navigator.getGamepads?.()[0]; if (gp) { const ax = i => Math.abs(gp.axes[i] || 0) > 0.15 ? gp.axes[i] : 0; if (ax(0) || ax(1)) { I.mx = ax(0); I.my = -ax(1) } look.x += ax(2) * 14; look.y += ax(3) * 10; if (gp.buttons[7]?.value > 0.3) I.fire = true; if (gp.buttons[6]?.value > 0.3) I.aim = true; if (gp.buttons[0]?.pressed) I.jump = true; if (gp.buttons[2]?.pressed) I.reload = true; if (gp.buttons[10]?.pressed) I.sprint = true; if (gp.buttons[1]?.pressed) I.crouch = true } } catch { }
-    if (edges.fire) { I.fire = true; edges.fire = false }
-    if (suppressFire) { if (I.fire) I.fire = false; else suppressFire = false }
-    if (T.swap && !edges.touchSwap) { edges.next += 1 } edges.touchSwap = T.swap
-    let slot = inp.weapon ?? edges.slot
-    if (typeof slot === 'string') slot = S.pl.weapons.indexOf(slot)
-    I.slot = slot; I.next = edges.next; I.mode = edges.mode || !!inp.mode
-    edges.slot = null; edges.next = 0; edges.nade = false; edges.mode = false; edges.reload = false
-    T.reload = false; T.nade = false
-    return I
-  }
-  // Maus/Touch-Blick sofort übernehmen: vor jedem Physikschritt (Schüsse gehen dorthin, wo man gerade hinschaut) und vor jedem Bild
-  function takeLook() {
-    const pl = S.pl
-    const T = fhud.touch
-    if (pl.alive && !g.paused && !S.schrank.auf) {
-      const p = P(), sens = 0.0022 * (p.sens || 1) * (PREFS.sens || 1) * (S.fovNow / p.fov)
-      pl.yaw -= (look.x + T.look.x * 1.9) * sens; pl.pitch = clamp(pl.pitch - (look.y + T.look.y * 1.9) * sens * (PREFS.invertY ? -1 : 1), -1.5, 1.5)
-    }
-    look.x = look.y = 0; T.look.x = T.look.y = 0
-  }
-  function setInput(i) { inp = i || {} }
-  function leeren() { keys.clear() } // alle gehaltenen Tasten vergessen (Waffenschrank auf/zu)
-  function eingabeDispose() {
-    removeEventListener('keydown', kdS, true); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('mousemove', mm); canvas.removeEventListener('mousedown', md)
-    canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('click', click); document.removeEventListener('pointerlockchange', plc)
-    if (locked) document.exitPointerLock?.()
-  }
+  S.eingabe = createEingabe(S, stage)
   // ---------- waffen ----------
   const curId = () => S.pl.weapons[S.pl.cur]
   const stats = () => weaponStats(spec, curId())
@@ -822,8 +738,8 @@ export function runFoot(opts) {
     S.frisch()
     const p = P()
     // Blick (Maus/Touch) pro Bild – flüssiger als pro Physikschritt
-    takeLook()
-    if (g.paused && locked) document.exitPointerLock?.()
+    S.eingabe.takeLook()
+    if (g.paused && S.eingabe.locked) document.exitPointerLock?.()
     S.curW = S.curW || stats()
     // Kamera: Augenhöhe + Wippen + Landen + Rückstoß + Wackeln
     pl.crouch = lerp(pl.crouch, pl.crouched ? 1 : 0, 1 - Math.exp(-dt * 12))
@@ -901,8 +817,8 @@ export function runFoot(opts) {
     else if (pl.reloadT > 0 && w.type !== 'grenade') hint = 'Lädt nach …'
     else if (a.mag === 0 && a.reserve === 0 && w.type !== 'grenade') hint = 'Keine Munition – Waffe wechseln'
     else if (a.mag <= Math.ceil(w.mag * 0.25) && a.reserve > 0 && w.type !== 'grenade') hint = touch ? 'Nachladen: LADEN' : 'R – Nachladen'
-    else if (!touch && !locked && running() && !g.paused) hint = 'Klicken – Maus fangen'
-    else if (g.paused && pausedByLock) hint = 'Pause – klicken zum Weiterspielen'
+    else if (!touch && !S.eingabe.locked && S.eingabe.running() && !g.paused) hint = 'Klicken – Maus fangen'
+    else if (g.paused && S.eingabe.pausedByLock) hint = 'Pause – klicken zum Weiterspielen'
     else if (touch && asp < 0.8 && g.time < 8) hint = 'Tipp: Handy quer halten'
     else if (!touch && S.schrank.lager.length && g.time < 9) hint = 'E – Waffenschrank'
     fhud.update({ hp: pl.hp, maxHp: pl.maxHp, mag: a.mag, reserve: a.reserve, low: a.mag <= Math.ceil(w.mag * 0.25), weapon: w.name, mode: MODE_NAMES[mode] || mode,
@@ -930,11 +846,11 @@ export function runFoot(opts) {
     S.frisch()
     keepPrev()
     if (g.paused || S.schrank.auf) return
-    takeLook()
+    S.eingabe.takeLook()
     g.time += dt
     call('tick', dt); call('step', dt)
     if (g.comboT > 0) g.comboT -= dt; else g.combo = 1
-    const I = S.I = readInput()
+    const I = S.I = S.eingabe.readInput()
     S.curW = stats()
     if (pl.alive) {
       if (I.lookX || I.lookY) { pl.yaw -= I.lookX; pl.pitch = clamp(pl.pitch - I.lookY, -1.5, 1.5) }
@@ -966,7 +882,6 @@ export function runFoot(opts) {
     }
   }
   S.bewegung = { makePlayer, movePlayer, setCrouch, standBlocked, teleport, eyePos, shotEye, eyeH, aimDir, aimAt, hurtPlayer }
-  S.eingabe = { readInput, takeLook, setInput, running, lock: click, leeren, dispose: eingabeDispose, get locked() { return locked }, get pausedByLock() { return pausedByLock } }
   S.waffen = { stats, curId, weaponStep, fire: () => fire(S.curW), reload: () => startReload(S.curW), selectWeapon, spreadNow, stepProjs, explode, suppress, give, magKappen, wirf, kiste: dropCrate, stepKisten, kistenBild, dispose: waffenDispose }
   S.ki = { spawnEnemy, stepEnemy, damageEnemy, killEnemy, alertEnemy, findCover, enemyShoot, startWave, liste: kiListe }
   S.bild = { render, keepPrev, setAlpha, applyLook, himmel: applyHimmel }
@@ -992,7 +907,7 @@ export function runFoot(opts) {
       world.step()
       if (S.waves) { g.wave = Math.max(0, (restore?.wave || 1) - 1); startWave() }
     },
-    setInput: i => setInput(i),
+    setInput: i => S.eingabe.setInput(i),
     step, render: dt => render(dt),
     setAlpha: a => setAlpha(a),
     setStyle(s) { S.look.style = s; applyLook() },
@@ -1018,10 +933,10 @@ export function runFoot(opts) {
     foot: { addCollider: (o, opts) => S.welt.addCollider(o, opts), addBox: o => S.welt.addBox(o), addObject: (obj, o) => S.welt.addObject(obj, o), removeObject: obj => S.welt.removeObject(obj), groundY: (x, z, from) => S.welt.groundY(x, z, from), R, world, cover: coverPts, surfaceOf, nav: () => S.nav },
     weapon: () => S.curW && { ...S.curW, ammo: { ...S.pl.ammo[S.curW.id] } },
     aimAt: (x, y, z) => aimAt(x, y, z),
-    errors: () => S.fehler, lock: () => click(), stats: () => ({ ...S.stats }),
+    errors: () => S.fehler, lock: () => S.eingabe.lock(), stats: () => ({ ...S.stats }),
     dispose() {
       call('dispose')
-      eingabeDispose()
+      S.eingabe.dispose()
       fhud.dispose(); sfx.dispose(); S.ende()
       S.welt.dispose(); S.effekte.dispose(); S.viewmodel.dispose(); waffenDispose()
       fx.clear(); scene.remove(root); scene.remove(camera)
