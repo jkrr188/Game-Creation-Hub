@@ -233,7 +233,7 @@ function buildRider(team, number) {
   function pose(p, bars) {
     const st = p.stand || 0, tr = p.trick || 0
     if (!p.crash) {
-      rider.position.lerpVectors(SEAT, STAND, st); rider.position.y += tr * 0.32 - (p.crouch || 0) * 0.12; rider.position.z -= tr * 0.25; rider.position.x = (p.shift || 0) + (p.side || 0) * tr * 0.3
+      rider.position.lerpVectors(SEAT, STAND, st); rider.position.y += tr * 0.32 - (p.crouch || 0) * 0.12; rider.position.z -= tr * 0.25 + (p.weight || 0) * .16; rider.position.x = (p.shift || 0) + (p.side || 0) * tr * 0.3
       rider.rotation.set(0, 0, p.lean || 0)
       torso.rotation.set(0.55 + st * 0.2 + (p.pitch || 0) + tr * 0.6 + (p.crouch || 0) * 0.3, 0, (p.side || 0) * tr * 0.25)
     } else torso.rotation.set(0.2 + Math.sin(p.t * 7) * 0.4, 0, Math.sin(p.t * 5) * 0.3)

@@ -1,3 +1,4 @@
+import {rideMenu} from './mx-ride.js'
 import {parks,parkTrack} from '../kit/moto/parks.js'
 import { mountBenchmark } from './benchmark.js'
 // Hub: Oberfläche + Spiel-Vorschau. Lädt Engine, Physik und das aktive Spiel.
@@ -377,7 +378,7 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 600)
   const stats = createStats()
   const audio = createAudio()
-  const input = createInput(canvas, { touchRoot: $('touchRoot'), labels: game.touchLabels })
+  const input = createInput(canvas, { moto:RT==='moto', touchRoot: $('touchRoot'), labels: game.touchLabels })
   const resize = () => { const r = $('stage').getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix() }
   new ResizeObserver(resize).observe($('stage')); resize()
   let paintFPS = () => {}
@@ -475,6 +476,7 @@ async function boot() {
   }
   photo = createPhoto({ stage: $('stage'), canvas, camera, post, renderer, resize, draw: () => draw(), getApi: () => api, hud, onChange: on => { if (!on) input.read() } })
 
+  let mxMenu
   let mxMode = 0, parkId = parks[0].id
   bootWithHot({
     schema: 1,
@@ -508,6 +510,7 @@ async function boot() {
     const next = runGame({ R, scene, camera, renderer, spec: liveSpec, audio, hud })
     await next.init(restore)
     api = next
+    mxMenu?.launch()
     syncChips(); syncPause(); applyAniso()
   }
   // Neustart behält Stil, Grafik und Kamera aus der Ansicht
@@ -521,7 +524,12 @@ async function boot() {
   $('playBtn').onclick = async () => { const ok = await audio.unlock(); metrics.audio = ok ? 'an' : 'blockiert'; running = true; $('startOv').classList.add('hidden'); canvas.focus?.(); renderMetrics() }
   if (slug === 'dreckflug-mx') {
     const play = $('playBtn')
-    const launch = play.onclick
+    // A gamepad may start the race before the browser permits audio playback.
+    const launch = () => {
+      running = true
+      $('startOv').classList.add('hidden')
+      canvas.focus?.()
+    }
     $('ovPitch').textContent = 'Wähle deine Disziplin'
     const choices = document.createElement('div')
     choices.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:12px 0'
@@ -548,15 +556,17 @@ async function boot() {
         if (busy) return
         busy = true
         try {
-          audio.unlock()
+          audio.unlock().then(ok => { metrics.audio = ok ? "an" : "blockiert"; renderMetrics() })
           if (mode !== mxMode || mode===1 && parkId!==picker.value) { mxMode = mode;parkId=picker.value; await startGameWithHooks(null) }
-          await launch()
+          mxMenu.launch()
+          launch()
         } finally { busy = false }
       }
     }
     const note = document.createElement('p')
     note.textContent = 'Track Builder · Freies Bauen und Fahren  /  Jump Lab · Sechs Sprungprüfungen  /  M · Menü'
     choices.after(note)
+    mxMenu=rideMenu({overlay:$('startOv'),choices,picker,note,play,getApi:()=>api})
     addEventListener('keydown', e => {
       if(e.code !== 'KeyM'||e.repeat||busy||photo?.on||e.target.closest?.('input,textarea,select,[contenteditable]')) return
       running = !running
@@ -582,6 +592,22 @@ async function boot() {
     if (api && photo.on) { photo.update(realDt); draw(realDt) }
     else if (api) {
       const i = input.read()
+      if(mxMenu){
+        if (!$('overOv').classList.contains('hidden') && i.ride.pad) {
+          $('againBtn').textContent = 'A · Nochmal'
+          const watch = $('overTxt').querySelector('.mx-endbtn')
+          if (watch) watch.textContent = 'X · Wiederholung ansehen'
+          if (i.ride.accept) queueMicrotask(() => $('againBtn').click())
+          else if (i.ride.xTap) watch?.click()
+        } else if (i.ride.menu && !photo.on) {running=!running;$('startOv').classList.toggle('hidden',running)}
+        const inMenu=!running
+        mxMenu.read(i.ride)
+        if(inMenu){i.pause=false;i.camNext=false;i.ride=undefined;i.fire=false}
+        if(inMenu&&!window.__hub.manual&&!mxMode&&!api.moto.replay.on){
+          const b=api.g.bike, yaw=b.yaw+Math.sin(now*.00022)*.48+.85
+          api.moto.view({x:b.x+Math.sin(yaw)*5.5,y:b.y+1.25,z:b.z+Math.cos(yaw)*5.5,tx:b.x+2.2,ty:b.y+1,tz:b.z,fov:53})
+        }else if(!window.__hub.manual)api.moto.view(null)
+      }
       // Während einer Motocross-Wiederholung ist P „weiter“ (überspringen), nicht Pause
       if (i.pause && running && !api.moto?.replay?.on) { api.g.paused = !api.g.paused; hud.toast(api.g.paused ? 'Pause' : 'Weiter', 700) }
       syncPause()
@@ -640,7 +666,18 @@ async function boot() {
   Object.assign(window.__hub, {
     backend, adapter, gpu,
     post: () => ({ ...post.info, eye: post.eye }), res: () => ({ ...res, text: resText() }), gfx: () => ({ profile, own: { ...own }, defs: { ...gdefs } }), photo, setTier: k => setTier(k), tier: () => api?.quality,
-    stepFrames(n, inp = {}) { lastCam.set(1e9, 0, 0); running = true; $('startOv').classList.add('hidden'); for (let k = 0; k < n; k++) { api.setInput({ throttle: 0, steer: 0, ...inp }); api.step(DT) } api.setAlpha?.(1); api.render(DT); draw() },
+    stepFrames(n, inp = {}) {
+      lastCam.set(1e9, 0, 0)
+      running = true
+      $('startOv').classList.add('hidden')
+      for (let k = 0; k < n; k++) {
+        api.setInput({ throttle: 0, steer: 0, ...inp })
+        api.step(DT)
+        // Replay time advances in render. Keep simulated frames independent of GPU speed.
+        if (k + 1 < n && api.moto?.replay.on) api.render(DT)
+      }
+      api.setAlpha?.(1); api.render(DT); draw()
+    },
     state: () => api?.state(), camera: () => camera, styles: () => Object.keys(STYLES), thumbs: () => ({ ...store.obj(thumbs.key) }), sweepThumbs: () => sweepThumbs(),
     spec: () => liveSpec,
     game: () => api,

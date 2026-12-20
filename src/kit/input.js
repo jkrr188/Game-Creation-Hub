@@ -1,10 +1,11 @@
+import {riderInput} from './moto/ride.js'
 // Eingabe: Tastatur, Maus, Gamepad, Touch (nipplejs). Liefert einen einheitlichen Zustand.
 import nipplejs from 'nipplejs'
 
 export const isCoarsePointer = () => { try { return matchMedia('(pointer: coarse)').matches } catch { return false } }
 
-export function createInput(el, { touch = isCoarsePointer(), touchRoot, labels = ['MG', '🚀', '↺'] } = {}) {
-  const keys = new Set()
+export function createInput(el, { touch = isCoarsePointer(), touchRoot, moto=false, labels = ['MG', '🚀', '↺'] } = {}) {
+  const keys = new Set(), poll = riderInput()
   const st = { fire: false, alt: false, camNext: false, flip: false, pause: false }
   let stick = { x: 0, y: 0 }, touchFire = false, touchAlt = false
   const kd = e => {
@@ -13,6 +14,7 @@ export function createInput(el, { touch = isCoarsePointer(), touchRoot, labels =
     // Fokus auf Knopf, Reiter, Schalter usw.: Navigations- und Bedientasten gehören der Oberfläche, nicht dem Spiel.
     if (t?.closest?.('button,a[href],[role=tab],[role=radio],[role=switch],[role=slider]') && ['Space', 'Enter', 'NumpadEnter', 'Escape', 'KeyP', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.code)) return
     keys.add(e.code)
+    if (moto && e.code === 'Space' && !e.repeat) st.spaceTap = true
     if (e.code === 'KeyC') st.camNext = true
     if (e.code === 'KeyR') st.flip = true
     if (e.code === 'Escape' || e.code === 'KeyP') st.pause = true
@@ -24,7 +26,7 @@ export function createInput(el, { touch = isCoarsePointer(), touchRoot, labels =
   const cm = e => e.preventDefault()
   addEventListener('keydown', kd); addEventListener('keyup', ku)
   el.addEventListener('mousedown', md); addEventListener('mouseup', mu); el.addEventListener('contextmenu', cm)
-  const blur = () => { keys.clear(); st.fire = st.alt = false }
+  const blur = () => { keys.clear(); st.spaceTap = false; st.fire = st.alt = false }
   addEventListener('blur', blur)
 
   let joy = null, btns = null
@@ -53,7 +55,7 @@ export function createInput(el, { touch = isCoarsePointer(), touchRoot, labels =
       const brake = k('Space') ? 1 : 0, boost = k('ShiftLeft') || k('ShiftRight') ? 1 : 0
       if (stick.x || stick.y) { steer = -stick.x; throttle = Math.abs(stick.y) > 0.15 ? Math.sign(stick.y) * Math.min(1, Math.abs(stick.y) * 1.4) : (Math.abs(stick.x) > 0.3 ? 0.6 : 0) }
       try {
-        const gp = navigator.getGamepads?.()[0]
+        const gp = !moto && navigator.getGamepads?.()[0]
         if (gp) {
           const ax = gp.axes[0] || 0; if (Math.abs(ax) > 0.15) steer = -ax
           const rt = gp.buttons[7]?.value || 0, lt = gp.buttons[6]?.value || 0
@@ -63,6 +65,21 @@ export function createInput(el, { touch = isCoarsePointer(), touchRoot, labels =
         }
       } catch { }
       const out = { throttle, steer, brake, boost, fire, alt, camNext: st.camNext, flip: st.flip, pause: st.pause }
+      if(moto){
+        let pads
+        try {pads=navigator.getGamepads?.()}catch{}
+        const r=poll(pads,k)
+        out.ride=r
+        out.spaceTap = !!st.spaceTap
+        st.spaceTap = false
+        out.alt=k('KeyK')||st.alt||touchAlt
+        if(r.steer)out.steer=r.steer
+        if(r.rt||r.lt)out.throttle=r.rt-r.lt
+        if(r.trick)out.fire=true
+        out.camNext ||= r.cam
+        out.flip ||= r.reset
+        out.pause ||= r.pause
+      }
       st.camNext = st.flip = st.pause = false
       return out
     },
