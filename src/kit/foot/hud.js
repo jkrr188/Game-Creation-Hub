@@ -1,5 +1,6 @@
 // Ego-Shooter-HUD (DOM, deutsch) + Handy-Steuerung (Stick links, Blick rechts ziehen, Knöpfe).
 // Liegt als .hud über der Bühne (Fotomodus blendet es mit aus). Schreibt nur, was sich ändert.
+// Für Einsätze (Kampagne) dazu: Zielliste, Zeit, Balken, Banner, Benutzen-Hinweis – alles in demselben .foot-hud.
 const CSS = `
 .foot-on #speed,.foot-on .hud-l,.foot-on #touchRoot>.touch-zone,.foot-on #touchRoot>.touch-btns{display:none!important}
 .foot-hud{position:absolute;inset:0;pointer-events:none;z-index:1;color:#fff;font:700 14px/1.2 system-ui,Ubuntu,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.7)}
@@ -8,9 +9,12 @@ const CSS = `
 .fh-cross .t,.fh-cross .b{width:2px;height:9px;left:-1px}.fh-cross .l,.fh-cross .r{height:2px;width:9px;top:-1px}
 .fh-cross b{position:absolute;left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 .fh-cross.off i,.fh-cross.off b{opacity:0}.fh-cross.hide{display:none}
-.fh-hit{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;transition:opacity .18s}
-.fh-hit::before,.fh-hit::after{content:"";position:absolute;left:12px;top:-2px;width:2px;height:30px;background:linear-gradient(#fff 0 35%,transparent 35% 65%,#fff 65%);transform:rotate(45deg)}
-.fh-hit::after{transform:rotate(-45deg)}.fh-hit.on{opacity:1;transition:none}.fh-hit.kill::before,.fh-hit.kill::after{background:linear-gradient(#ff4a3a 0 35%,transparent 35% 65%,#ff4a3a 65%)}
+.fh-hit{--c:#fff;position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;transition:opacity .18s}
+.fh-hit::before,.fh-hit::after{content:"";position:absolute;left:12px;top:-2px;width:2px;height:30px;background:linear-gradient(var(--c) 0 35%,transparent 35% 65%,var(--c) 65%);transform:rotate(45deg)}
+.fh-hit::after{transform:rotate(-45deg)}.fh-hit.on{opacity:1;transition:none;animation:fhhit .13s ease-out}
+.fh-hit.kopf{--c:#ffc21a}.fh-hit.panzer{--c:#9fd0ee}.fh-hit.kill{--c:#ff4a3a}.fh-hit.kill.on{animation-duration:.2s}
+.fh-hit.kill::before,.fh-hit.kill::after{width:3px;left:11.5px}
+@keyframes fhhit{0%{scale:1.6}100%{scale:1}}
 .fh-scope{position:absolute;inset:0;display:none;background:radial-gradient(circle at 50% 50%,transparent 0 min(36vh,36vw),rgba(0,0,0,.94) calc(min(36vh,36vw) + 2px))}
 .fh-scope.on{display:block}
 .fh-scope::before{content:"";position:absolute;left:50%;top:50%;width:min(72vh,72vw);height:1px;transform:translate(-50%,-50%);background:linear-gradient(90deg,#000 0 30%,rgba(0,0,0,.8) 30% 49.6%,transparent 49.6% 50.4%,rgba(0,0,0,.8) 50.4% 70%,#000 70%)}
@@ -91,8 +95,37 @@ const CSS = `
 .fs-m{min-height:44px;padding:5px 12px;border-radius:8px;background:#2a3035!important}.fs-m small{display:block;font-size:12px;font-weight:500;opacity:.72}
 .fs-m:hover{background:#343b41!important}.fs-m.an{background:#ffc21a!important;color:#14191c!important}.fs-m.an small{opacity:.85}
 @container (max-width:640px){.fs-teile{grid-template-columns:1fr;gap:12px}.fs-liste{grid-template-columns:1fr 1fr}.fs-w .fs-pack{min-width:58px}.fs-platz{grid-template-columns:1fr;gap:4px}.fs-platz>span{padding:0}.fs-kopf h2 small{display:none}}
+.fh-ziele{position:absolute;left:18px;top:14px;display:grid;gap:4px;justify-items:start;max-width:min(320px,46vw);font-size:13.5px}
+.fh-ziele div{display:flex;align-items:baseline;gap:8px;background:rgba(0,0,0,.4);padding:3px 10px 3px 8px;border-radius:6px}
+.fh-ziele div::before{content:"";flex:none;box-sizing:border-box;width:11px;height:11px;border:2px solid #ffc21a;border-radius:2px;transform:translateY(1px)}
+.fh-ziele .neben{font-weight:600}.fh-ziele .neben::before{border-color:#fff;border-radius:50%}
+.fh-ziele .ok,.fh-ziele .weg{opacity:.62}.fh-ziele .ok::before,.fh-ziele .weg::before{border:0;width:11px;height:auto;transform:none;font-size:13px;line-height:1}
+.fh-ziele .ok::before{content:"✓";color:#6ff0bd}.fh-ziele .weg::before{content:"✕";color:#ff6a52}.fh-ziele .weg span{text-decoration:line-through}
+.fh-ziele em{font-style:normal;color:#ffc21a;font-variant-numeric:tabular-nums}
+.fh-timer{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-size:24px;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.4);padding:2px 12px;border-radius:8px}
+.fh-timer:empty{display:none}.fh-timer.rot{color:#ff6a52;animation:fhpuls 1s ease-in-out infinite}
+@keyframes fhpuls{50%{opacity:.55}}
+.fh-banner{position:absolute;left:50%;top:60px;transform:translateX(-50%);max-width:92%;text-align:center;opacity:0}
+.fh-banner.on{animation:fhbanner 2.5s forwards}
+.fh-banner b{display:block;font-size:22px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}.fh-banner span{display:block;margin-top:3px;font-size:14px;font-weight:600}
+@keyframes fhbanner{0%{opacity:0;translate:0 -8px}8%{opacity:1;translate:0 0}84%{opacity:1}100%{opacity:0}}
+.fh-use{position:absolute;left:50%;top:56%;transform:translateX(-50%);font-size:15px;background:rgba(0,0,0,.5);border:1px solid rgba(255,194,26,.85);padding:4px 12px;border-radius:7px;white-space:nowrap}
+.fh-use:empty{display:none}
+.fh-balken{position:absolute;left:50%;top:68%;transform:translateX(-50%);width:min(260px,64vw);display:none;text-align:center;font-size:13px}
+.fh-balken.on{display:block}
+.fh-balken i{display:block;height:8px;margin-top:5px;border-radius:4px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.55);overflow:hidden}
+.fh-balken i b{display:block;height:100%;width:0;background:#ffc21a}
+.foot-hud.touch .fh-ziele{left:12px;top:108px;font-size:12px}.foot-hud.touch .fh-use{top:36%}
+.foot-touch .use{display:none;left:50%;bottom:72px;width:136px;height:50px;margin-left:-68px;border-radius:14px;background:rgba(255,194,26,.85);color:#14191c;font-size:14px}
+.foot-touch .use.da{display:block}.foot-touch .use.on{background:#fff}
+.fs-schloss{flex:none;margin-right:7px;vertical-align:-1px}
+.fs-w.zu,.fs-m.zu{opacity:.5}.fs-w.zu:hover{background:none}.fs-w.zu button,.fs-m.zu{cursor:default}
+.fs-w span.fs-pack{display:grid;place-items:center;padding:0 6px}
+.fs-m.zu:hover{background:#2a3035!important}
 @keyframes fhpow{0%{opacity:0;scale:.3}16%{opacity:1;scale:1.25}30%{scale:1}70%{opacity:1}100%{opacity:0;scale:1.06}}
 `
+const SCHLOSS = '<svg class="fs-schloss" viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M3 6V4a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="1.5" y="6" width="9" height="7" rx="1.5" fill="currentColor"/></svg>'
+const mss = sek => { const s = Math.max(0, Math.ceil(sek - 1e-6)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
 
 // Waffenschrank: ganzes Bild über dem Spiel. cb(aktion, wert) mit aktion = 'wahl'|'packen'|'mod'|'neu'|'zu'
@@ -110,16 +143,18 @@ function createSchrank(stage, cb) {
   return {
     get offen() { return !box.hidden },
     // d: { titel, waffen: [{ id, name, an }], sel, name, werte: [[Text, Anteil, Anteil ohne Aufsätze, Anzeige]], plaetze: [[Platz, [{ id, name, hint, an }]]] } oder null = zu
+    // Waffen und Aufsätze mit gesperrt: true stehen grau mit Schloss und grund (z. B. 'nach Mission 2') da und lassen sich nicht wählen
     zeige(d) {
       if (!d) { box.hidden = true; box.innerHTML = ''; return }
       const akt = document.activeElement, merk = box.contains(akt) && akt.dataset ? [akt.dataset.a, akt.dataset.v] : null, scroll = box.querySelector('.fs-box')?.scrollTop || 0
       const btn = (a, v, cls, html, an) => `<button type="button" class="${cls}" data-a="${a}" data-v="${v || ''}"${an == null ? '' : ` aria-pressed="${!!an}"`}>${html}</button>`
+      const zu = (name, grund) => `<button type="button" disabled>${SCHLOSS}${name}</button><span class="fs-pack">${grund || 'Gesperrt'}</span>`
       box.innerHTML = `<div class="fs-box"><div class="fs-kopf"><h2>Waffenschrank<small>${d.titel}</small></h2>${btn('neu', '', 'fs-neu', 'Zurücksetzen')}${btn('zu', '', 'fs-zu', 'Weiterspielen')}</div><div class="fs-teile"><div class="fs-liste">${
-        d.waffen.map(w => `<div class="fs-w${w.id === d.sel ? ' sel' : ''}${w.an ? ' an' : ''}">${btn('wahl', w.id, '', w.name, w.id === d.sel)}${btn('packen', w.id, 'fs-pack', w.an ? 'Dabei ✓' : 'Nehmen', w.an)}</div>`).join('')
+        d.waffen.map(w => w.gesperrt ? `<div class="fs-w zu">${zu(w.name, w.grund)}</div>` : `<div class="fs-w${w.id === d.sel ? ' sel' : ''}${w.an ? ' an' : ''}">${btn('wahl', w.id, '', w.name, w.id === d.sel)}${btn('packen', w.id, 'fs-pack', w.an ? 'Dabei ✓' : 'Nehmen', w.an)}</div>`).join('')
       }</div><div class="fs-info"><h3>${d.name}</h3>${
         d.werte.map(([t, v, v0, txt]) => `<div class="fs-wert"><span>${t}</span><i><b style="width:${pct(Math.min(v, v0))}"></b>${Math.abs(v - v0) > 0.004 ? `<u class="${v < v0 ? 'weg' : ''}" style="left:${pct(Math.min(v, v0))};width:${pct(Math.abs(Math.min(1, v) - Math.min(1, v0)))}"></u>` : ''}</i><span>${txt}</span></div>`).join('')
       }<div class="fs-mods">${
-        d.plaetze.length ? d.plaetze.map(([p, l]) => `<div class="fs-platz"><span>${p}</span><div>${l.map(m => btn('mod', m.id, 'fs-m' + (m.an ? ' an' : ''), `${m.name}<small>${m.hint}</small>`, m.an)).join('')}</div></div>`).join('') : '<p>Für diese Waffe gibt es keine Aufsätze.</p>'
+        d.plaetze.length ? d.plaetze.map(([p, l]) => `<div class="fs-platz"><span>${p}</span><div>${l.map(m => m.gesperrt ? `<button type="button" class="fs-m zu" disabled>${SCHLOSS}${m.name}<small>${m.grund || 'Gesperrt'}</small></button>` : btn('mod', m.id, 'fs-m' + (m.an ? ' an' : ''), `${m.name}<small>${m.hint}</small>`, m.an)).join('')}</div></div>`).join('') : '<p>Für diese Waffe gibt es keine Aufsätze.</p>'
       }</div></div></div></div>`
       box.hidden = false
       const neu = box.querySelector('.fs-box'); neu.scrollTop = scroll
@@ -134,23 +169,24 @@ export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
   if (!document.getElementById('foot-css')) { const s = el('style'); s.id = 'foot-css'; s.textContent = CSS; document.head.append(s) }
   stage.classList.add('foot-on')
   const root = el('div', 'hud foot-hud' + (touch ? ' touch' : ''))
-  root.innerHTML = `<div class="fh-vig"></div><div class="fh-scope"><i></i></div><div class="fh-cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b></b></div><div class="fh-hit"></div><div class="fh-dmg"></div><div class="fh-feed"></div><div class="fh-hp"><span class="ico">✚</span><b>100</b><span class="bar"><i></i></span></div><div class="fh-stam"></div><div class="fh-slots"></div><div class="fh-ammo"><div class="n"></div><div class="w"></div><div class="a"></div></div><div class="fh-hint"></div><div class="fh-marks"></div>`
+  root.innerHTML = `<div class="fh-vig"></div><div class="fh-scope"><i></i></div><div class="fh-cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b></b></div><div class="fh-hit"></div><div class="fh-dmg"></div><div class="fh-feed"></div><div class="fh-hp"><span class="ico">✚</span><b>100</b><span class="bar"><i></i></span></div><div class="fh-stam"></div><div class="fh-slots"></div><div class="fh-ammo"><div class="n"></div><div class="w"></div><div class="a"></div></div><div class="fh-hint"></div><div class="fh-marks"></div><div class="fh-ziele"></div><div class="fh-timer"></div><div class="fh-banner"><b></b><span></span></div><div class="fh-use"></div><div class="fh-balken"><span></span><i><b></b></i></div>`
   stage.append(root)
   const q = s => root.querySelector(s)
   const cross = q('.fh-cross'), arms = [...cross.querySelectorAll('i')], hit = q('.fh-hit'), scope = q('.fh-scope'), dmg = q('.fh-dmg'), feed = q('.fh-feed')
   const hpEl = q('.fh-hp'), hpN = hpEl.querySelector('b'), hpBar = hpEl.querySelector('.bar i'), stam = q('.fh-stam'), slots = q('.fh-slots')
   const ammoN = q('.fh-ammo .n'), wName = q('.fh-ammo .w'), att = q('.fh-ammo .a'), hint = q('.fh-hint'), vig = q('.fh-vig')
+  const zieleEl = q('.fh-ziele'), timerEl = q('.fh-timer'), bannerEl = q('.fh-banner'), useEl = q('.fh-use'), balkenEl = q('.fh-balken')
   const last = {}
   const set = (k, v, fn) => { if (last[k] !== v) { last[k] = v; fn(v) } }
   const schrank = onSchrank ? createSchrank(stage, onSchrank) : null
-  let hitT = 0, arcs = []
+  let hitT = 0, bannerT = 0, arcs = []
   const marks = new Map()
   // ---------- Handy ----------
   let tc = null
-  const T = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, fire: false, aim: false, jump: false, crouch: false, reload: false, swap: false, nade: false }
+  const T = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, fire: false, aim: false, jump: false, crouch: false, reload: false, swap: false, nade: false, use: false }
   if (touch) {
     tc = el('div', 'foot-touch')
-    tc.innerHTML = `<div class="ft-stick"><div class="ft-base"><div class="ft-knob"></div></div></div><div class="ft-look"></div><button class="fire" aria-label="Feuer">FEUER</button><button class="aim" aria-label="Zielen">ZIEL</button><button class="jump" aria-label="Springen">⤒</button><button class="crouch" aria-label="Ducken">▼</button><button class="reload" aria-label="Nachladen">LADEN</button><button class="swap" aria-label="Waffe wechseln">WAFFE</button><button class="nade" aria-label="Granate">GRAN.</button>`
+    tc.innerHTML = `<div class="ft-stick"><div class="ft-base"><div class="ft-knob"></div></div></div><div class="ft-look"></div><button class="fire" aria-label="Feuer">FEUER</button><button class="aim" aria-label="Zielen">ZIEL</button><button class="jump" aria-label="Springen">⤒</button><button class="crouch" aria-label="Ducken">▼</button><button class="reload" aria-label="Nachladen">LADEN</button><button class="swap" aria-label="Waffe wechseln">WAFFE</button><button class="nade" aria-label="Granate">GRAN.</button><button class="use" aria-label="Benutzen">BENUTZEN</button>`
     stage.append(tc)
     const stick = tc.querySelector('.ft-stick'), base = tc.querySelector('.ft-base'), knob = tc.querySelector('.ft-knob')
     let sid = null, sx = 0, sy = 0
@@ -172,7 +208,7 @@ export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault())
     }
     if (onSchrank) { const b = el('button', 'schrank', 'SCHRANK'); b.setAttribute('aria-label', 'Waffenschrank'); b.addEventListener('click', e => { e.stopPropagation(); onSchrank('auf') }); tc.append(b) }
-    hold('fire', 'fire'); hold('aim', 'aim', true); hold('jump', 'jump'); hold('crouch', 'crouch', true); hold('reload', 'reload'); hold('swap', 'swap'); hold('nade', 'nade')
+    hold('fire', 'fire'); hold('aim', 'aim', true); hold('jump', 'jump'); hold('crouch', 'crouch', true); hold('reload', 'reload'); hold('swap', 'swap'); hold('nade', 'nade'); hold('use', 'use')
   }
   return {
     touch: T, hasTouch: !!tc, schrank,
@@ -192,10 +228,58 @@ export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
       set('spread', g, v => { arms[0].style.top = -(v + 9) + 'px'; arms[1].style.top = v + 'px'; arms[2].style.left = -(v + 9) + 'px'; arms[3].style.left = v + 'px' })
       set('stam', (s.stamina ?? 1).toFixed(2), v => { stam.style.transform = `scaleX(${v})`; stam.style.opacity = v > 0.98 ? 0 : 1 })
     },
-    hitmarker(kill = false, head = false) {
-      hit.classList.remove('on', 'kill'); void hit.offsetWidth; hit.classList.add('on'); if (kill) hit.classList.add('kill')
-      hit.style.transform = head ? 'scale(1.3)' : ''
-      clearTimeout(hitT); hitT = setTimeout(() => hit.classList.remove('on'), 90)
+    // Treffer-Rückmeldung: Treffer (weiß), Kopf (gelb, größer), Panzer (info.zone 'panzer': blass-blau, kleiner), Abschuss (rot, dicker)
+    hitmarker(kill = false, head = false, info = null) {
+      const panzer = !kill && !head && info?.zone === 'panzer'
+      hit.className = 'fh-hit'; void hit.offsetWidth
+      hit.className = 'fh-hit on' + (kill ? ' kill' : '') + (head ? ' kopf' : '') + (panzer ? ' panzer' : '')
+      hit.style.transform = head ? 'scale(1.3)' : panzer ? 'scale(.8)' : ''
+      clearTimeout(hitT); hitT = setTimeout(() => hit.classList.remove('on'), kill ? 200 : 90)
+    },
+    // ---------- Einsatz-Anzeigen (Kampagne) ----------
+    // Zielliste oben links, höchstens 4 Zeilen: [{ text, status ('aktiv' | 'geschafft' | 'verpasst' | 'gescheitert'), optional, zahl }]
+    ziele(liste) {
+      const n = Math.min(4, liste?.length || 0)
+      let sig = ''
+      for (let i = 0; i < n; i++) { const z = liste[i]; sig += `${z.status}|${z.optional ? 1 : 0}|${z.zahl || ''}|${z.text}\n` }
+      set('ziele', sig, () => {
+        zieleEl.textContent = ''
+        for (let i = 0; i < n; i++) {
+          const z = liste[i], d = el('div', (z.status === 'geschafft' ? 'ok' : z.status === 'verpasst' || z.status === 'gescheitert' ? 'weg' : '') + (z.optional ? ' neben' : ''))
+          const t = el('span'); t.textContent = z.text; d.append(t)
+          if (z.zahl) { const e = el('em'); e.textContent = z.zahl; d.append(e) }
+          zieleEl.append(d)
+        }
+      })
+    },
+    // Zeit oben in der Mitte als m:ss, unter 30 s rot. ruhig = true: Zeit, die für den Spieler läuft (Stellung halten), nie rot. null = weg
+    timer(sek, ruhig = false) {
+      const an = sek != null && Number.isFinite(+sek)
+      set('timer', an ? mss(+sek) : '', v => { timerEl.textContent = v })
+      set('timerRot', an && !ruhig && sek < 30, v => { timerEl.classList.toggle('rot', v) })
+    },
+    // Fortschrittsbalken unter dem Fadenkreuz (v 0..1) mit Text darüber. v = null → weg
+    balken(text, v) {
+      const an = v != null
+      set('balkenAn', an, x => { balkenEl.classList.toggle('on', x) })
+      if (!an) return
+      set('balkenT', text || '', x => { balkenEl.firstChild.textContent = x })
+      set('balkenV', Math.round(Math.max(0, Math.min(1, v)) * 100), x => { balkenEl.lastChild.firstChild.style.width = x + '%' })
+    },
+    // Große Zeile oben (neues Ziel, Missionsname), blendet nach 2,5 s aus
+    banner(titel, unter = '') {
+      bannerEl.firstChild.textContent = titel || ''; bannerEl.lastChild.textContent = unter || ''
+      bannerEl.classList.remove('on'); void bannerEl.offsetWidth; bannerEl.classList.add('on')
+      clearTimeout(bannerT); bannerT = setTimeout(() => bannerEl.classList.remove('on'), 2500)
+    },
+    // Benutzen-Hinweis am Ziel: 'E – <text>'; auf dem Handy der Knopf BENUTZEN (halten setzt touch.use). null = weg
+    benutzen(text) {
+      set('use', text || '', v => {
+        useEl.textContent = !v ? '' : tc ? v : 'E – ' + v
+        const b = tc?.querySelector('.use')
+        if (!v) T.use = false
+        if (b) { b.classList.toggle('da', !!v); if (!v) b.classList.remove('on') }
+      })
     },
     // Treffer-Richtung: Winkel relativ zur Blickrichtung (0 = vorne, rad, im Uhrzeigersinn)
     damageFrom(angle) {
@@ -223,6 +307,6 @@ export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
       root.append(d); setTimeout(() => d.remove(), 760)
     },
     feed(html) { const d = el('div', null, html); feed.prepend(d); while (feed.children.length > 4) feed.lastChild.remove(); setTimeout(() => d.remove(), 4000) },
-    dispose() { root.remove(); tc?.remove(); schrank?.dispose(); stage.classList.remove('foot-on'); clearTimeout(hitT) },
+    dispose() { root.remove(); tc?.remove(); schrank?.dispose(); stage.classList.remove('foot-on'); clearTimeout(hitT); clearTimeout(bannerT) },
   }
 }
