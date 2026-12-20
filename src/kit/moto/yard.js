@@ -630,7 +630,8 @@ export function yard({
             side = dx * Math.cos(angle) - dz * Math.sin(angle)
           const shape =
             profile === 0
-              ? clamp(1 + d / 16, 0, 1) ** 1.65 * clamp(1 - d / 6, 0, 1)
+              ? // Blend the added soil into the lip without doubling its launch angle.
+                (0.5 + 0.5 * Math.cos(Math.PI * clamp(-d / 18, 0, 1))) * clamp(1 - d / 6, 0, 1)
               : profile === 1
                 ? clamp(1 + d / 7, 0, 1) * clamp(1 - d / 24, 0, 1) ** 1.3
                 : Math.abs(d) < 15

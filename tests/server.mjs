@@ -156,6 +156,8 @@ try {
   check(await page.locator('.suggest .chip').count() >= 3, 'Leerer Chat zeigt Vorschläge')
   // Kombinieren und rückgängig machen, ohne einen Claude-Auftrag auszulösen.
   await page.waitForFunction(() => window.__hub?.ready)
+  // This suite exercises the editor. Stop GPU frames while the timed chat fixture runs.
+  await page.evaluate(() => { window.__hub.manual = true })
   const motor = () => page.evaluate(() => window.__hub.gameDef().player.car.engine)
   const before = await motor()
   await page.fill('#chatIn', 'Drift mit Turbo')
