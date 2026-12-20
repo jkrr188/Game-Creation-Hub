@@ -1,3 +1,5 @@
+import { profileView } from './profile.js'
+import { compress, footprint } from './lines.js'
 import { dirtStream } from './stream.js'
 import { machineView } from './controls.js'
 import { soil, drive } from './soil.js'
@@ -15,6 +17,7 @@ const levels = [
 ]
 const names = ['Zu Fuß', 'Bike', 'Kettenbagger', 'Planierraupe', 'Muldenkipper']
 export function yard({
+  tracks,
   canvas,
   park,
   paint,
@@ -38,6 +41,18 @@ export function yard({
   try {
     unlocked = clamp(Number(localStorage.getItem('mx-lab')) || 1, 1, levels.length)
   } catch {}
+  const depth = new Float32Array(T.H.length)
+  let travel = 0
+  function compact(x, z, slip, distance) {
+    if (lab || active !== 1) return
+    if (compress(T, depth, x, z, slip, distance)) {
+      travel += distance
+      if (travel >= 4) {
+        refresh(x, z, 7)
+        travel = 0
+      }
+    }
+  }
   const original = T.H.slice(),
     dirt = T.dirt.slice(),
     changed = new Set(),
@@ -57,12 +72,14 @@ export function yard({
     b,
     ...[2, 3, 4].map((t, i) => ({ x: 4, z: 24 + i * 14, yaw: 0, ...machine(root, t) })),
   ]
+  const shadows = footprint(root, T, actors.slice(2))
   const sections = T.feats.filter((f) => f.type === 'double' || f.type === 'rollers' || f.type === 'whoops')
   let selected = -1,
     lastMachine = 2,
     profile = 0,
     workPoint = null
   const stream = dirtStream(root, T)
+  const survey = profileView(stage, T)
   const ground = soil(T, write)
   const driving = () => !lab && active > 1 && document.getElementById('startOv')?.classList.contains('hidden')
   const view = machineView(canvas, camera, T, driving, keys)
@@ -108,7 +125,7 @@ export function yard({
     'position:absolute;z-index:3;bottom:15px;left:50%;transform:translateX(-50%);width:max-content;max-width:92%;background:#101820ef;color:white;border-left:4px solid #ffc521;padding:10px 16px;font:600 13px/1.6 system-ui;border-radius:6px;pointer-events:none;white-space:pre-line'
   const overlayStyle = document.createElement('style')
   overlayStyle.textContent =
-    '.mx-working #hud,.mx-working .mx-hud{visibility:hidden}.mx-working.photo .mx-controls{display:none}'
+    '.mx-working #hud,.mx-working .mx-hud{visibility:hidden}.mx-working.photo .mx-controls,.mx-working.photo .mx-survey{display:none}'
   panel.className = 'mx-controls'
   panel.style.cssText +=
     ';box-sizing:border-box;box-shadow:0 6px 24px #0005;text-align:center;border-radius:10px;background:linear-gradient(120deg,#121a20f5,#202b32eb);font-size:clamp(11px,1.55cqw,14px)'
@@ -201,6 +218,8 @@ export function yard({
     stroke = null
   }
   function write(i, h) {
+    if (!stroke) tracks.clear()
+    depth[i] = 0
     if (!stroke) {
       stroke = new Map()
       stroke.bucket = bucket
@@ -217,6 +236,9 @@ export function yard({
     bucket = 0
     changed.clear()
     msg = ''
+    tracks.clear()
+    depth.fill(0)
+    survey.record([])
     T.H.set(original)
     T.dirt.set(dirt)
     if (lab) {
@@ -233,7 +255,7 @@ export function yard({
   }
   function save() {
     try {
-      localStorage.setItem(key, JSON.stringify([...changed].map((i) => [i, T.H[i], T.dirt[i]])))
+      localStorage.setItem(key, JSON.stringify([...changed].map((i) => [i, T.H[i] + depth[i], T.dirt[i]])))
       msg = 'Strecke gespeichert'
     } catch {
       msg = 'Speichern fehlgeschlagen'
@@ -353,9 +375,11 @@ export function yard({
       actors[4].tool.rotation.x = 0
     }
     if (k === 'KeyZ' && history.length) {
+      tracks.clear()
       const last = history.pop()
       bucket = last.bucket
       for (const [i, [h, d]] of last) {
+        depth[i] = 0
         T.H[i] = h
         T.dirt[i] = d
       }
@@ -376,12 +400,12 @@ export function yard({
   function pad(r) {
     controller = r?.pad ? r : null
     if (!controller || run || delay) return
-    const press = code => {
+    const press = (code) => {
       if (keys.has(code)) return
       keydown({ code, target: canvas, preventDefault() {} })
       keys.delete(code)
     }
-    if (!lab && r.machine) return press('Digit' + (active % 4 + 1))
+    if (!lab && r.machine) return press('Digit' + ((active % 4) + 1))
     if (!lab && active === 1) {
       if (r.left) press('KeyY')
       return
@@ -396,12 +420,13 @@ export function yard({
     if (r.reset && !lab) press('KeyE')
     else if (r.accept) press('KeyT')
   }
-  const held = k => Number(!!(keys.has('Key' + k) || (k === 'J' && controller?.rb) || (k === 'K' && controller?.lb)))
+  const held = (k) => Number(!!(keys.has('Key' + k) || (k === 'J' && controller?.rb) || (k === 'K' && controller?.lb)))
   function liftInput() {
     return (
       Number(controller?.raise || keys.has('ShiftLeft') || keys.has('ShiftRight')) -
       Number(
-        controller?.lower || keys.has('ControlLeft') ||
+        controller?.lower ||
+          keys.has('ControlLeft') ||
           keys.has('ControlRight') ||
           (keys.has('KeyX') && !keys.has('ShiftLeft') && !keys.has('ShiftRight')),
       )
@@ -609,13 +634,15 @@ export function yard({
         airborne = null
         msg = 'Sturz · T neu · Y umbauen'
       } else if (!b.ground) {
-        airborne ??= { x: b.x, z: b.z, t: 0 }
+        airborne ??= { x: b.x, z: b.z, t: 0, path: [] }
+        if (airborne.path.length < 300) airborne.path.push({ x: b.x, y: b.y, z: b.z })
         airborne.t += dt
       } else if (airborne) {
         const dist = Math.hypot(b.x - airborne.x, b.z - airborne.z)
         if (dist > 5) {
           msg = dist.toFixed(1) + ' m · ' + airborne.t.toFixed(2) + ' s Airtime' + (dist > record ? ' · Bestweite' : '')
           record = Math.max(dist, record)
+          survey.record(airborne.path)
         }
         airborne = null
       }
@@ -659,6 +686,7 @@ export function yard({
       const across = (d) => T.height(v.x + d * Math.cos(v.yaw), v.z - d * Math.sin(v.yaw))
       v.body.rotation.set(-Math.atan2(h(1) - h(-1), 2), v.yaw, Math.atan2(across(1) - across(-1), 2), 'YXZ')
     }
+    shadows.update()
     flags.forEach((f, i) => {
       const x = i % 2 ? 3 : -3,
         z = i < 2 ? 35 : target()
@@ -710,6 +738,7 @@ export function yard({
         camera.lookAt(u, y + 1.5, v)
       }
     }
+    survey.draw(dt, !lab && active > 1 ? workPoint || a : null, sections[selected]?.name || 'Baulinie')
     const label = lab
       ? 'JUMP LAB   ' + (level + 1) + '/6   ·   ' + levels[level][0] + ' km/h   ·   ' + levels[level][1] + ' m'
       : (park.name || 'TRACK BUILDER') +
@@ -768,12 +797,22 @@ export function yard({
         : active === 1
           ? label + ' · ' + msg + '\nE absteigen · T erneut · Y zur Maschine'
           : line
-    if (panel.textContent !== output) panel.textContent = output
+    let shown = output
+    if (controller?.pad) {
+      if (lab) shown = label + ' · ' + msg + '\nY Seite · LB/RB formen · A testen · ← → Level'
+      else if (!active) shown = label + '\nA einsteigen · L3 Fahrzeug wechseln'
+      else if (active === 1) shown = label + ' · ' + msg + '\n← zurück zur Maschine · L3 wechseln'
+      else
+        shown =
+          label + '\n↑ ↓ Höhe · LB/RB Werkzeug · Y Ansicht · L3 wechseln\n← → Sprung · A Probefahrt · B aussteigen'
+    }
+    if (panel.textContent !== shown) panel.textContent = shown
     return !ride
   }
   return {
     step,
     pad,
+    compact,
     render,
     get working() {
       return driving()
@@ -786,6 +825,8 @@ export function yard({
     },
     dispose() {
       stream.dispose()
+      survey.dispose()
+      shadows.dispose()
       stage.classList.remove('mx-working')
       overlayStyle.remove()
       view.dispose()

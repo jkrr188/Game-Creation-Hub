@@ -1,4 +1,4 @@
-// Selbsttest Motocross-Rennen „Dreckflug MX“ (runtime 'moto') im echten Hub (dist/hub), headless (WebGL2/SwiftShader):
+// Selbsttest Motocross-Rennen „MX & Trackbuilding“ (runtime 'moto') im echten Hub (dist/hub), headless (WebGL2/SwiftShader):
 // Startgatter mit Countdown + Ampel, Gatter fällt, Gegner fahren und zählen Runden, Platz-Anzeige (x/5) + TV-Rangliste,
 // Ziel → automatische TV-Wiederholung (Kinobalken, überspringbar) → Ende-Karte mit Platz, Zeiten, „Wiederholung ansehen“,
 // R in der Pause startet die Wiederholung, freie Fahrt mit Gegner 0, Handy-Ansicht. Fotos: dist/shot-mx-*.png.

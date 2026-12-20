@@ -38,12 +38,13 @@ const NAMES = { Space: 'Leertaste', ShiftLeft: 'Shift', ShiftRight: 'Shift recht
 export const keyName = c => NAMES[c] || (/^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : /^Numpad/.test(c) ? 'Num ' + c.slice(6) : c)
 
 export function mountKeys(root, { slug, runtime }) {
+  const reserved = runtime === 'moto' ? new Set([...RESERVED,'F7','F9']) : RESERVED
   const groups = CONTROLS[runtime] || CONTROLS.car
   const KEY = 'spielwerk-tasten:' + slug
   const actions = groups.flatMap(([, list]) => list).filter(a => a.code)
   const byCode = new Map(actions.map(a => [a.code, a]))
   let map = {} // Spiel-Taste → neue Taste
-  { const s = store.obj(KEY); for (const [k, v] of Object.entries(s)) if (byCode.has(k) && typeof v === 'string' && !RESERVED.has(v)) map[k] = v }
+  { const s = store.obj(KEY); for (const [k, v] of Object.entries(s)) if (byCode.has(k) && typeof v === 'string' && !reserved.has(v)) map[k] = v }
   const phys = a => map[a.code] || a.code // aktuell gedrückte Taste für eine Aktion
   // Übersetzung: neue Taste → Spiel-Taste; gesperrt: umbelegte Spiel-Tasten, die keine andere Aktion übernommen hat
   let toGame = new Map(), blocked = new Set()
@@ -122,7 +123,7 @@ export function mountKeys(root, { slug, runtime }) {
     return { sec, gr, list }
   }
   const secs = groups.map(([n, list]) => section(n, list, true))
-  section('Werkstatt', HUB, false)
+  section('Werkstatt', runtime === 'moto' ? [{...HUB[0], fixed:'F7'}, {...HUB[1], fixed:'F9'}, HUB[2]] : HUB, false)
   const foot = h('div', 'pane-row')
   const all = h('button', 'btn sm', 'Alle Tasten auf Standard'); all.type = 'button'; all.id = 'keysReset'
   all.onclick = () => { map = {}; save() }
@@ -150,7 +151,7 @@ export function mountKeys(root, { slug, runtime }) {
   function finish(code) {
     const { a, b } = capture; capture = null
     if (code === 'Escape') { msg.textContent = 'Abgebrochen.'; render(); b.focus(); return }
-    if (RESERVED.has(code)) { msg.textContent = `${keyName(code)} gehört der Werkstatt – bitte eine andere Taste.`; render(); b.focus(); return }
+    if (reserved.has(code)) { msg.textContent = `${keyName(code)} gehört der Werkstatt – bitte eine andere Taste.`; render(); b.focus(); return }
     const old = phys(a)
     // Taste schon vergeben? Dann tauschen die beiden Aktionen ihre Tasten.
     const other = actions.find(x => x !== a && phys(x) === code)

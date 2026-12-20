@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu'
 import { GRADES } from '../kit/looks.js'
 import { control } from './tune.js'
 
-export function createPhoto({ stage, canvas, camera, post, renderer, resize, draw, getApi, hud, onChange = () => { } }) {
+export function createPhoto({ shortcut = 'KeyF', stage, canvas, camera, post, renderer, resize, draw, getApi, hud, onChange = () => { } }) {
   const $ = id => document.getElementById(id)
   const ui = $('photoUi'), P = post.photo
   const target = new THREE.Vector3(), sph = new THREE.Spherical(), keys = new Set()
@@ -102,8 +102,8 @@ export function createPhoto({ stage, canvas, camera, post, renderer, resize, dra
   addEventListener('keydown', e => {
     const typing = e.target?.closest?.('input,textarea,select,[contenteditable]')
     if (typing) return
-    if (!P.on) { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); enter() } return }
-    if (e.code === 'Escape' || e.code === 'KeyF') { e.preventDefault(); e.stopImmediatePropagation(); exit(); return }
+    if (!P.on) { if (e.code === shortcut && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); enter() } return }
+    if (e.code === 'Escape' || e.code === shortcut) { e.preventDefault(); e.stopImmediatePropagation(); exit(); return }
     if (e.code === 'KeyH') { ui.classList.toggle('min') }
     keys.add(e.code); e.stopImmediatePropagation()
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault()

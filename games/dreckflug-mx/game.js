@@ -1,12 +1,12 @@
-// Dreckflug MX: Motocross in der Ego-Sicht. Strecke = Liste aus Geraden und Kurven, Sprünge hängen an den Geraden.
+// MX & Trackbuilding: Motocross in der Ego-Sicht. Strecke = Liste aus Geraden und Kurven, Sprünge hängen an den Geraden.
 // Zahlen hier einfach ändern: Sprünge höher, Lücken weiter, Motorrad schneller …
 import { defineGame } from '../../src/kit/runtime.js'
 
 const pick = (g, list) => list[Math.floor(g.rnd() * list.length)]
 
 export default defineGame({
-  title: 'Dreckflug MX',
-  pitch: 'Motocross-Rennen gegen vier Fahrer: Holeshot am Startgatter, sauber abheben, im Landehang aufkommen – danach die TV-Wiederholung.',
+  title: 'MX & Trackbuilding',
+  pitch: 'Zieh deine Linie im Rennen, bau mit schwerem Gerät deinen eigenen Track oder meistere sechs Sprünge im Jump Lab.',
   runtime: 'moto',
   // Vorschläge für „Assets suchen“ im Hub, je Kategorie (all = Alles)
   assetIdeas: { all: ['Motocross-Bike', 'Helm', 'Rampe', 'Zuschauer'], places: ['Motocross-Strecke', 'Steinbruch', 'Scheune', 'Tribüne'], ground: ['Erde', 'Schlamm', 'Gras', 'Sand'], sky: ['Sonnenuntergang', 'Bewölkt', 'Klarer Himmel', 'Gewitter'] },

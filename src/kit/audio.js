@@ -1,5 +1,14 @@
 // Klang aus Code (WebAudio), keine Dateien. Nur nach Klick/Tipp freischalten.
+import { singleCylinder } from './moto/engine.js'
 export function createAudio() {
+  let bike, legacy, exhaust, selected = false
+  function selectMotor(isBike) {
+    if (selected === isBike) return
+    selected = isBike
+    const t = ctx.currentTime
+    legacy.gain.setTargetAtTime(isBike ? 0 : 1, t, .018)
+    exhaust.gain.setTargetAtTime(isBike ? 1 : 0, t, .018)
+  }
   let ctx = null, master = null, sfxBus = null, engineBus = null, engine = null, engineGain = null, noiseBuf = null, muted = false, volume = 1
   const mix = { sfx: 1, engine: 1 } // Anteile je Kanal (Werkstatt → Ton)
   const ok = () => ctx && ctx.state === 'running' && !muted
@@ -54,7 +63,8 @@ export function createAudio() {
           engine = ctx.createOscillator(); engine.type = 'sawtooth'; engine.frequency.value = 45
           const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500
           engineGain = ctx.createGain(); engineGain.gain.value = 0
-          engine.connect(lp).connect(engineGain).connect(engineBus); engine.start()
+          legacy = ctx.createGain()
+          engine.connect(lp).connect(legacy).connect(engineGain).connect(engineBus); engine.start()
         }
         if (ctx.state !== 'running') await ctx.resume()
         return ctx.state === 'running'
@@ -64,14 +74,23 @@ export function createAudio() {
     engine(speed, throttle) {
       if (!ok()) return
       const t = ctx.currentTime
+      if (bike) selectMotor(false)
       engine.frequency.setTargetAtTime(40 + Math.abs(speed) * 4.5 + Math.abs(throttle) * 12, t, 0.08)
       engineGain.gain.setTargetAtTime(0.035 + Math.abs(throttle) * 0.05, t, 0.1)
     },
     // Motorrad: Frequenz + Lautstärke direkt (Spiel rechnet Drehzahl selbst)
-    motor(freq, vol) {
+    motor(freq, vol, ride) {
       if (!ok()) return
       const t = ctx.currentTime
-      engine.frequency.setTargetAtTime(freq, t, 0.05)
+      if (ride && !bike) {
+        exhaust = ctx.createGain()
+        exhaust.gain.value = 0
+        exhaust.connect(engineGain)
+        bike = singleCylinder(ctx, noise(), exhaust)
+      }
+      if (bike) selectMotor(!!ride)
+      if (ride) bike(freq, ride)
+      else engine.frequency.setTargetAtTime(freq, t, 0.05)
       engineGain.gain.setTargetAtTime(vol, t, 0.08)
     },
     // Lautstärke 0…1 (geht auch vor dem Freischalten)

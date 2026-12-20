@@ -114,8 +114,8 @@ export function buildDeko({ T, root, rnd, side, spec, startS, gateS, slots }) {
   const title = (spec.title || 'MX').toUpperCase()
   const atlas = textTex(1024, 1024, (c) => {
     const motifs = [
-      ['#e63946', '#fff', title], ['#1d3557', '#ffd60a', 'VOLLGAS'], ['#111', '#fff', 'MX CUP'], ['#ffd60a', '#111', 'SPRUNG!'],
-      ['#2a9d8f', '#fff', 'FLOW'], ['#f77f00', '#111', 'HOLESHOT'], ['#fff', '#e63946', 'MOTOCROSS'], ['checker'],
+      ['#11191e', '#ffc22b', title], ['#f1e7cf', '#151e29', 'LINEWORKS'], ['#111', '#fff', 'MX CUP'], ['#ffbd25', '#111', 'RACE DIVISION'],
+      ['#273f57', '#f4efd9', 'TRACK CREW'], ['#ffbd25', '#111', 'HOLESHOT'], ['#efe9dd', '#262f32', 'MOTOCROSS'], ['checker'],
     ]
     motifs.forEach((m, i) => {
       const y = i * 128
@@ -167,7 +167,10 @@ export function buildDeko({ T, root, rnd, side, spec, startS, gateS, slots }) {
   const gp = side(gateS, 0), gyaw = gp.yaw, fx = Math.sin(gyaw), fz = Math.cos(gyaw), lx = Math.cos(gyaw), lz = -Math.sin(gyaw)
   const at = (s, d) => { const p = side(s, d); return [p.x, H(p.x, p.z), p.z] }
   const nBars = 8, barW = (W * 2) / nBars
-  const gateBars = inst(new THREE.BoxGeometry(barW - 0.12, 0.55, 0.06).translate(0, 0.275, 0), nBars, 'metal', 0xd7dde3)
+  const gateBars = inst(mergeGeometries([
+    ...[-1,1].map(s=>new THREE.CylinderGeometry(.032,.032,.52,8).translate(s*(barW/2-.11),.26,0)),
+    ...[.055,.52].map(y=>new THREE.CylinderGeometry(.034,.034,barW-.16,8).rotateZ(Math.PI/2).translate(0,y,0))
+  ]), nBars, 'metal', 0x686f70)
   const gateGrid = inst(new THREE.BoxGeometry(barW - 0.3, 0.035, 0.07).translate(0, 0.42, 0.005), nBars, 'player', 0xf2c230)
   const gateBase = []
   for (let i = 0; i < nBars; i++) { const d = -W + barW * (i + 0.5), [x, y, z] = at(gateS, d); gateBase.push({ x, y, z }) }

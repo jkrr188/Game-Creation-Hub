@@ -414,9 +414,9 @@ export function mountTune(root, foot, rows, ctx) {
   bAB.onclick = () => setAB(!ab)
   abBack.onclick = () => { setAB(false); bAB.focus() }
   addEventListener('keydown', e => {
-    if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input,textarea,select,[contenteditable]')) return
+    if (e.code !== (ctx.game.runtime === 'moto' ? 'F9' : 'KeyV') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input,textarea,select,[contenteditable]')) return
     if (!changed().length && !ab) return
-    setAB(!ab)
+    e.preventDefault(); setAB(!ab)
   })
   let flashT
   function flash(t) { msg.textContent = t; clearTimeout(flashT); flashT = setTimeout(() => { msg.textContent = '' }, 2500) }
