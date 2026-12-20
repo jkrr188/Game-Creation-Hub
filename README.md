@@ -127,7 +127,21 @@ Survive wave after wave: ram, shoot and blow up barrels. Roof MG and rocket pod 
 
 ### Dreckflug MX – Race, Track Builder and Jump Lab
 
-Press **M** to return to the mode menu. Switching modes rebuilds the scene. Save your changes first.
+Select the 250 F or the stronger low-speed 450 F and choose daylight, sunset, rain or changing weather. Wet dirt has less grip. Jump Lab keeps its fixed speed and dry handling across presets.
+
+**Wheelies** — Roll straight at 25–65 km/h, give it gas and pull back for about half a second. Ease the stick toward the middle as the front rises. On a keyboard, pulse Q. Tap the rear brake to recover before you loop out. Set the front down to bank the distance.
+
+| Action | Standard gamepad | Keyboard |
+| --- | --- | --- |
+| Throttle / brake, steering | RT / LT, left stick X | W / S, A / D |
+| Shift weight back / forward | Left stick down / up | Q / F |
+| Rear brake, trick, scrub with steering at takeoff | RB, A, X | X, Shift, G |
+| Toggle manual, change gear | R3, D-pad up/down | H, Page Up/Down |
+| Camera, reset, pause | Y, B, Start | C, R, P |
+
+In the menu, use D-pad left/right for mode, up/down for park, X for weather, Y for engine and A to launch. In Track Builder click the left stick to cycle vehicles. On machines use the right stick for camera, up/down for tool height, LB/RB for digging and depositing, X for profile, A to test and B to exit. In Jump Lab Y switches ends, LB/RB shape the terrain and A starts the attempt.
+
+Press **M** or **View** to return to the mode menu. Switching modes rebuilds the scene. Save your changes first.
 
 - **Rennen** keeps the original race, opponents and replay.
 - **Track Builder** starts on foot. Move with WASD, use E near a vehicle or press 1–4 for the bike, excavator, bulldozer or unlimited dump truck. Use V to save one local layout, L to load, Z to undo and Shift+Delete to reset the terrain.

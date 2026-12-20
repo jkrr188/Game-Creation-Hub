@@ -1,3 +1,5 @@
+import {atmosphere} from './moto/atmosphere.js'
+import {resetRide,wheelie,suspension,transmission} from './moto/ride.js'
 import {terrainRange} from './moto/distance.js'
 import { yard } from './moto/yard.js'
 // Motocross-Laufzeit: Strecke aus Segmenten -> Höhenkarte, Arcade-Motorrad, Tricks, Ego-Kamera.
@@ -472,7 +474,16 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   const slope = (x, z, yaw, d0, d1) => Math.atan((H(x + Math.sin(yaw) * d1, z + Math.cos(yaw) * d1) - H(x + Math.sin(yaw) * d0, z + Math.cos(yaw) * d0)) / (d1 - d0))
   const frame = trackFrame(T)
 
+  let bigBore=false,manual=false, bestLift=0, shiftUp=false, shiftDown=false
+  const riderKeys=e=>{
+    if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]')||workshop?.working||workshop?.test||!document.querySelector('#startOv.hidden'))return
+    if(e.code==='KeyH'){manual=!manual;hud.toast(manual?'Manuell · Bild ↑ / ↓':'Automatik',1200)}
+    if(e.code==='PageUp'||e.code==='PageDown'){e.preventDefault();shiftUp=e.code==='PageUp';shiftDown=!shiftUp}
+  }
+  window.addEventListener('keydown',riderKeys)
   function place(s, speed, d = 0) {
+    resetRide(b)
+    b.gear=1+[10,16,23,30,37].filter(v=>v<speed).length
     const p = frame(s, d); Object.assign(b, { x: p.x, z: p.z, y: H(p.x, p.z), yaw: p.yaw, pv: 0, yv: 0, speed, ground: true, crash: 0, trick: 0, vx: 0, vy: 0, vz: 0, hd: p.yaw, hv: speed, sus: 0, sv: 0, gas: speed ? B.cruise : 0, brk: 0, wh: 0, n: 1, side: 0, lean: 0 })
     b.gp = b.pitch = slope(b.x, b.z, b.yaw, -0.7, 0.7); air = null; rider = null
   }
@@ -492,7 +503,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   }
   function crash(why) {
     if (b.crash) return
-    b.crash = 2.1; g.combo = 1; comboT = 0; air = null
+    b.pitch+=b.lift||0; resetRide(b); b.crash = 2.1; g.combo = 1; comboT = 0; air = null
     if (b.ground) { b.vx = Math.sin(b.yaw) * b.speed; b.vz = Math.cos(b.yaw) * b.speed; b.vy = 2 }
     rider = { x: b.x, y: b.y + 1.3, z: b.z, vx: b.vx * 0.75, vy: Math.abs(b.vy) * 0.4 + 6, vz: b.vz * 0.75, rot: 0, spin: (Math.random() - 0.5) * 8 }
     b.vx *= 0.55; b.vz *= 0.55; b.vy = 4; b.cRoll = 0; b.cSide = Math.random() < 0.5 ? -1 : 1; b.cpv = 5 + Math.random() * 4
@@ -519,6 +530,10 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       fx.spawn(at, { n: quality === 'low' ? 5 : 10, color: 0xff8a1e, speed: 0.8, size: 1.1, life: 0.6, up: 6, glow: false, gravity: 2, soft: true, grow: 2.2 })
       fx.spawn(at, { n: 12, color: 0xffb020, speed: 2.2, size: 0.12, life: 0.7, up: 8 })
       if (quality !== 'low') fx.spawn({ x: at.x, y: at.y + 2.5, z: at.z }, { n: 4, color: 0x3a3532, speed: 0.6, size: 1.2, life: 1.4, up: 3, glow: false, gravity: -0.5, soft: true, grow: 3 }) } audio.play('turbo'); cheer = 2 }
+    if(inp.ride?.scrub&&Math.abs(b.steer)>.18){b.vy*=.83;b.pitch-=.095;b.scrub=Math.sign(b.steer)}
+    else b.scrub=0
+    b.pitch+=b.lift
+    b.lift=0;b.liftRate=0;b.balanceMetres=0
     b.ground = false; b.pv = arcRate(); b.yv = 0; air = { t: 0, pitch: 0, yaw: 0, trick: 0, whip: 0, armP: !(inp.throttle > 0), armY: !inp.steer } }
 
   let landK = 0, legsOut = 0
@@ -534,7 +549,10 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     // Entscheidend ist der Aufprall senkrecht zum Boden: im Landehang weich, im Flachen hart
     const hv = Math.hypot(b.vx, b.vz), gs = hv > 2 ? slope(b.x, b.z, hd, -0.7, 0.7) : gp
     const sp = hv * Math.cos(gs) + b.vy * Math.sin(gs), impact = Math.max(0, hv * Math.sin(gs) - b.vy * Math.cos(gs))
+    if(impact>5&&weather.wet>.15)weather.splash(Math.min(.65,impact*.05)*weather.wet)
     if (impact > 20) return crash('crash')
+    b.forkV+=impact*clamp(.24+(gp-b.pitch)*.46,.06,.52)
+    b.shockV+=impact*clamp(.24+(b.pitch-gp)*.46,.06,.52)
     b.ground = true; b.y = H(b.x, b.z); b.gp = gs; b.pv *= 0.4; b.yv = 0; b.n = 1.6; b.speed = sp; b.hd = hv > 2 ? hd : b.yaw; b.sv += impact * 0.5; air = null
     b.hv = sp * Math.cos(gs); b.vy = sp * Math.sin(gs)
     if (a.t < 0.35) return
@@ -627,7 +645,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   // ---------- Aufzeichnung + TV-Wiederholung ----------
   const pst = newPose(), recorder = createRecorder(1 + nRiv), director = createDirector({ T, side, extra: deko.cams, rnd: rrnd, crowd: deko.crowd })
   const rpPoses = Array.from({ length: 1 + nRiv }, newPose), livePoses = [pst, ...rivals.riders.map(r => r.st)]
-  const replay = { on: false, t: 0, t0: 0, t1: 0, speed: 1, end: false, armT: 0, prevLand: [], edge: {} }
+  const replay = { on: false, t: 0, t0: 0, t1: 0, speed: 1, end: false, armedAt: 0, prevLand: [], edge: {} }
   function startReplay({ end = false } = {}) {
     if (recorder.size < 20) { hud.toast('Noch keine Aufnahme', 1200); return false }
     const t1 = recorder.last, marks = race.lapMarks.filter(t => t < t1 - 5)
@@ -635,7 +653,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     if (end && race.finish != null && race.lapMarks.length >= 2) t0 = race.lapMarks[race.lapMarks.length - 2]
     if (t1 - t0 < 8) t0 = t1 - 30
     t0 = Math.max(recorder.first, t0, t1 - 48)
-    Object.assign(replay, { on: true, t: t0, t0, t1, speed: 1, end, armT: 0.5, prevLand: rpPoses.map(() => 0) })
+    Object.assign(replay, { on: true, t: t0, t0, t1, speed: 1, end, armedAt: performance.now() + 500, prevLand: rpPoses.map(() => 0) })
     if (end || race.phase === 'ziel') { race.replayed = true; race.confetti = 6 } // keine zweite Auto-Wiederholung hinter der Ende-Karte
     fx.clear() // Live-Partikel (Konfetti, Dreck) gehören nicht in die Aufzeichnung
     director.reset(); mx.replay(true, ''); inp = {}
@@ -652,7 +670,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   function renderReplay(dt) {
     const want = (() => { const st = rpPoses[0]; return st.air && st.y - H(st.x, st.z) > 2.2 ? 0.42 : 1 })()
     replay.speed += (want - replay.speed) * Math.min(1, dt * 4)
-    replay.t += dt * replay.speed; replay.armT -= dt
+    replay.t += dt * replay.speed
     if (replay.t >= replay.t1) { stopReplay(); return false }
     recorder.read(replay.t, rpPoses)
     const all = [model, ...rivals.riders.map(r => r.model)], rdt = dt * replay.speed
@@ -729,10 +747,14 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       inp = { throttle: 1, steer: clamp(wrap(want - b.yaw) * 2.2, -1, 1), brake: nf?.gas ? 1 : 0 }
     }
     if (inp.flip) return respawn()
+    const ri=inp.ride||{}
+    const wet=workshop?.test?0:weather.wet
+    const gearing=transmission(b,{up:shiftUp,down:shiftDown},dt,manual&&!workshop?.test)
+    shiftUp=shiftDown=false
     const thr = inp.throttle || 0, st = inp.steer || 0, trick = inp.boost || inp.fire
     // Gas und Bremse wandern weich: kurz antippen = dosieren. Normales Gas ist Reisetempo, Leertaste dreht voll auf.
     const move = (from, to, up, down) => from + clamp(to - from, -down * dt, up * dt)
-    b.gas = move(b.gas, inp.brake || inp.alt ? 1 : Math.max(0, thr) * B.cruise, 3, 5); b.brk = move(b.brk, Math.max(0, -thr), 5, 10)
+    b.gas = move(b.gas, ri.clutch ? 0 : inp.brake || inp.alt ? 1 : ri.rt ? Math.max(0,thr) : Math.max(0, thr) * B.cruise, 3, 5); b.brk = move(b.brk, Math.max(0, -thr), 5, 10)
     const c = T.cell(b.x, b.z), idx = T.near[c], onTrack = building && T.dirt[c]>.5 || T.lat[c] < T.W + 1.5
     b.steer += (st - b.steer) * Math.min(1, dt * 9)
     if (b.ground) {
@@ -742,10 +764,21 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       const top = onTrack ? B.topSpeed : B.topSpeed * 0.65
       // Radlast: in Senken und Rampen viel Druck auf dem Reifen, über Kuppen fast keiner – dann greift weder Gas noch Lenkung
       const lost = 1 - clamp(b.n * 1.3, 0, 1), engine = Math.max(-3, B.accel * wt(B) * (b.gas - b.speed / top))
-      const push = accel(B, b.speed, b.gas, gp, top, onTrack ? 0.3 : 2) - engine * lost + (thr < 0 ? (b.speed > 0.5 ? -b.brk * B.brake : b.speed > -4 ? -5 : 0) : 0)
+      const power=bigBore&&!workshop?.test?1+.18*clamp(1-b.speed/28,0,1):1
+      const push = accel(B,b.speed,b.gas*gearing*power,gp,top,onTrack ? .3+wet*.38 : 2+wet) - engine * lost - (ri.rear?Math.min(11,Math.max(0,b.speed)*4):0) + (thr < 0 ? (b.speed > 0.5 ? -b.brk * B.brake : b.speed > -4 ? -5 : 0) : 0)
       b.speed = workshop?.test ? workshop.speed : b.speed + push * dt
       b.wh += (clamp(push * 0.009, -0.07, 0.09) - b.wh) * Math.min(1, dt * 7) // Vorderrad wird beim Gasgeben leicht, taucht beim Bremsen
-      const rate = Math.min(B.turn, Math.abs(b.speed) * 0.35) / (1 + Math.abs(b.speed) * 0.02)
+      if(!workshop?.test&&wheelie(b,ri,dt,gp))return crash('loop')
+      if(b.lift<.08&&b.balanceMetres>0){
+        if(b.balanceMetres>=3){
+          const best=b.balanceMetres>bestLift
+          bestLift=Math.max(bestLift,b.balanceMetres)
+          g.score+=Math.round(b.balanceMetres*12)
+          hud.toast('Wheelie · '+b.balanceMetres.toFixed(1)+' m'+(best?' · Bestweite':''),1500)
+        }
+        b.balanceMetres=0
+      }
+      const rate = (1-.62*Math.min(1,b.lift))*Math.min(B.turn, Math.abs(b.speed) * 0.35) / (1 + Math.abs(b.speed) * 0.02)
       b.yaw += b.steer * rate * dt * (b.speed < 0 ? -1 : 1)
       if (!building && idx >= 0 && onTrack && b.speed > 4) { // leichte Spurhilfe: Anlieger tragen einen mit
         const tp = T.pts[idx], off = (b.x - tp.x) * Math.cos(tp.yaw) - (b.z - tp.z) * Math.sin(tp.yaw)
@@ -758,7 +791,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if (Math.abs(b.speed) > 2) {
         const bank = onTrack && idx >= 0 ? Math.min(BANK, Math.abs(T.pts[idx].k) * 20) * B.gravity : 0
         // Vollgas kostet Seitenhalt: in der Kurve bricht das Heck aus
-        const max = (onTrack ? B.grip + bank : B.grip * 0.6) * (1 - clamp(b.gas - B.cruise, 0, 1)) * clamp(b.n, 0.3, 1.25) / Math.abs(b.speed), slip = clamp(wrap(b.yaw - b.hd), -0.6, 0.6)
+        const max = (1-wet*.23)*(onTrack ? B.grip + bank : B.grip * 0.6) * (1 - clamp(b.gas - B.cruise, 0, 1)) * clamp(b.n, 0.3, 1.25) / Math.abs(b.speed), slip = clamp(wrap(b.yaw - b.hd), -0.6, 0.6)
         b.yaw = b.hd + slip; turn = clamp(slip * 12, -max, max); b.hd += turn * dt
         b.speed -= Math.sign(b.speed) * Math.max(0, Math.abs(slip) - 0.08) * 12 * dt
         if (Math.abs(slip) > 0.2 && Math.random() < 0.6) { dust(2); roost(1) }
@@ -783,7 +816,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     } else {
       air.t += dt; b.vy -= B.gravity * dt; b.wh *= 1 - Math.min(1, dt * 5)
       if (thr <= 0) air.armP = true; if (!st) air.armY = true
-      const p = air.armP ? thr : 0, y = air.armY ? st : 0, hv = Math.hypot(b.vx, b.vz), hd = hv > 1 ? Math.atan2(b.vx, b.vz) : b.yaw
+      const p = ri.weight || (ri.pad && (ri.rt||ri.lt) ? 0 : air.armP ? thr : 0), y = air.armY ? st : 0, hv = Math.hypot(b.vx, b.vz), hd = hv > 1 ? Math.atan2(b.vx, b.vz) : b.yaw
       const drag = 1 - 0.0015 * Math.hypot(hv, b.vy) * dt; b.vx *= drag; b.vy *= drag; b.vz *= drag
       // Wie beim echten Motorrad: Gas dreht nach hinten (Nase hoch), Bremse nach vorne. Ohne Eingabe folgt die Nase der Flugkurve
       if (Math.abs(p) > 0.1) b.pv = clamp(b.pv + p * B.airPitch * dt, -5.2, 5.2)
@@ -793,12 +826,15 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       b.yv = clamp(b.yv + (((held ? y * 1.15 : 0) - off) * k - b.yv * 1.6 * Math.sqrt(k)) * dt, -5, 5)
       b.pitch += b.pv * dt; b.yaw += b.yv * dt; air.pitch += b.pv * dt; air.yaw += b.yv * dt
       air.whip = Math.max(air.whip, Math.abs(wrap(b.yaw - hd)))
+      if(ri.rear)b.pv-=4*dt
       if (inp.brake || inp.alt) b.pv += 2.5 * dt // Vollgas in der Luft: das schneller drehende Hinterrad hebt die Nase
       if (trick) { if (!air.trick) b.side = Math.sign(st); air.trick += dt }
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt
       for (const r of rings) if (r.visible && Math.hypot(r.position.x - b.x, r.position.y - b.y - 1.2, r.position.z - b.z) < 3) { r.visible = false; g.score += 500 * g.combo; hud.pop('RING +' + 500 * g.combo); audio.play('ring'); fx.spawn(r.position, { n: 20, color: 0xffd60a }) }
       if (b.y <= H(b.x, b.z)) land(dt)
     }
+    const dx=Math.sin(b.hd)*.72,dz=Math.cos(b.hd)*.72
+    suspension(b,dt,b.ground?clamp(H(b.x+dx,b.z+dz)-b.y-.72*Math.tan(b.gp),-.09,.12):0,b.ground?clamp(H(b.x-dx,b.z-dz)-b.y+.72*Math.tan(b.gp),-.09,.12):0)
     b.trick += ((!b.ground && trick ? 1 : 0) - b.trick) * Math.min(1, dt * 9)
     b.lean += ((b.ground ? -Math.atan((b.lat || 0) / B.gravity) * 0.6 : -(wrap(b.yaw - Math.atan2(b.vx, b.vz)) * 0.85 + b.steer * 0.15)) - b.lean) * Math.min(1, dt * 8) // in der Luft legt sich das Motorrad mit dem Whip flach
     for (const t of trees) if (Math.abs(t.x - b.x) < 0.8 && Math.abs(t.z - b.z) < 0.8 && b.y < t.y + 4 && !b.crash) crash('tree')
@@ -828,13 +864,13 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   // Körperhaltung des Spielers: steht auf Geraden und in der Luft, sitzt in Kurven (Innenbein raus), Beine raus nach harten Landungen
   function poseAll(dt) {
     const f = k => 1 - Math.exp(-dt * k)
-    pst.x = b.x; pst.y = b.y; pst.z = b.z; pst.yaw = b.yaw; pst.pitch = b.pitch; pst.roll = b.lean; pst.steer = b.steer; pst.sus = b.sus; pst.wh = b.wh || 0
+    pst.x = b.x; pst.y = b.y; pst.z = b.z; pst.yaw = b.yaw; pst.pitch = b.pitch; pst.lift=b.lift; pst.fork=b.fork; pst.shock=b.shock; pst.roll = b.lean+(!b.ground&&b.scrub?b.scrub*.54*Math.sin(Math.min(1,(air?.t||0)/.85)*Math.PI):0); pst.steer = b.steer; pst.sus = b.sus; pst.wh = b.wh || 0
     pst.speed = b.speed; pst.gas = b.gas || 0; pst.air = b.ground ? 0 : 1; pst.trick = b.trick; pst.side = b.side || 0
     const corner = b.ground && Math.abs(b.steer) > 0.45 && Math.abs(b.speed) < 20
-    pst.stand += ((!b.ground ? 0.9 : Math.abs(b.speed) > 11 && Math.abs(b.steer) < 0.35 ? 1 : 0) - pst.stand) * f(5)
+    pst.stand += ((b.lift>.12?0:!b.ground ? 0.9 : Math.abs(b.speed) > 11 && Math.abs(b.steer) < 0.35 ? 1 : 0) - pst.stand) * f(5)
     pst.dab += ((corner ? 1 : 0) - pst.dab) * f(6); pst.dabSide = Math.sign(b.steer) || 1
     pst.legsOut = legsOut; pst.land = landK; pst.lean = b.lean * 0.35; pst.tp = !b.ground ? -0.12 : (b.gas > 0.9 ? 0.15 : 0.04)
-    pst.crash = b.crash ? 1 : 0
+    pst.tp-=b.weight*.27; pst.weight=b.weight; pst.crash = b.crash ? 1 : 0
     if (rider) { pst.rx = rider.x; pst.ry = rider.y - 0.5; pst.rz = rider.z; pst.rrx = rider.rot; pst.rry = b.yaw + rider.rot * 0.3 * rider.spin; pst.rrz = rider.rot * 0.15 * rider.spin }
     for (const r of rivals.riders) rivals.pose(r, dt, clock)
   }
@@ -843,7 +879,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   const E = new THREE.Euler(0, 0, 0, 'YXZ'), camQ = new THREE.Quaternion(), want = new THREE.Quaternion(), look = new THREE.Vector3(), cp3 = new THREE.Vector3()
   const FLIP = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.2, Math.PI, 0, 'YXZ'))
   const stage = renderer.domElement?.parentElement || (typeof document !== 'undefined' ? document.body : null)
-  const mx = createMotoHud(stage, { race: raceOn, onReplay: () => { if (!replay.on) startReplay() }, onSkip: () => { if (replay.armT <= 0) stopReplay() } })
+  const weather=atmosphere(root,stage,ctx)
+  const mx = createMotoHud(stage, { race: raceOn, onReplay: () => { if (!replay.on) startReplay() }, onSkip: stopReplay })
   let camY = 0
   // Weiche Boden-Schatten unter jedem Motorrad (Niedrig/Mittel ohne echte Schatten): ein Instanz-Mesh für alle
   const blob = (() => {
@@ -870,6 +907,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     return t < 0.92 && rel.distanceTo(seg.multiplyScalar(t)) < 1.1
   }
   function render(dt, snap) {
+    weather.update(g.paused?0:dt,camera,quality,ribbon,cams[camIndex%cams.length]==='ego'&&!workshop?.working)
     const parked=workshop?.render(dt)
     if (workshop) {
       const eye=parked?camera.position:b
@@ -904,7 +942,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       camera.lookAt(look); camQ.copy(camera.quaternion); camY = b.y
     } else if (ego) {
       // Kopf gleicht Neigung aus und schaut Richtung Landung; erst beim Salto dreht der Blick voll mit
-      const wp = wrap(b.pitch), full = smooth(0.7, 1.4, Math.abs(wp))
+      const wp = wrap(b.pitch+.28*b.lift), full = smooth(0.7, 1.4, Math.abs(wp))
       want.setFromEuler(E.set(-wp * (0.5 + 0.5 * full), b.yaw, b.lean * (b.ground ? 0.6 : 0.3))).multiply(FLIP); camQ.slerp(want, k(b.ground ? 16 : 30))
       cp3.set(b.side * b.trick * 0.35, 1.58 - b.sus * 0.8 + b.trick * 0.35 + (b.ground ? Math.sin(clock * 32) * spd * 0.0006 : 0), -0.25 - b.trick * 0.5).applyQuaternion(m.quaternion)
       camera.position.copy(m.position).add(cp3); camera.quaternion.copy(camQ)
@@ -926,16 +964,15 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     if (ctx.sun) { ctx.sun.position.set(b.x + ctx.sunOff.x, b.y + ctx.sunOff.y, b.z + ctx.sunOff.z); ctx.sun.target.position.set(b.x, b.y, b.z) }
     deko.update(clock, cheer, b); blobs(livePoses); lods()
     // Motorklang mit Gängen (am Start: Gas = Drehzahl im Leerlauf)
-    const gear = [0, 8, 15, 22, 29, 36, 70], gi = Math.max(1, gear.findIndex(x => x > Math.abs(b.speed))), thr = b.gas
-    const rpm = race.phase === 'start' ? 0.3 + (inp.throttle > 0 || inp.brake ? 0.6 + Math.sin(clock * 30) * 0.05 : 0) : b.ground ? 0.35 + 0.65 * (Math.abs(b.speed) - gear[gi - 1]) / (gear[gi] - gear[gi - 1]) : 0.5 + thr * 0.6
-    audio.motor(55 + rpm * 120, b.crash || g.paused ? 0.01 : 0.04 + Math.max(thr, race.phase === 'start' && inp.throttle > 0 ? 0.8 : 0) * 0.05)
-    // Anzeige: Gas-Balken (CSS), Tempo-Ampel für den nächsten Sprung, Platz/Runde/Zeit, Rangliste
+    const thr=b.gas||0, revvingAtGate=race.phase==='start'
+    const rpm=revvingAtGate?(inp.throttle>0||inp.brake?.86:.22):inp.ride?.clutch?.35+thr*.65:b.ground?b.rev||.22:.52+thr*.48
+    audio.motor((bigBore?39:48)+rpm*(bigBore?97:132),b.crash||g.paused?.01:(.034+Math.max(thr,revvingAtGate&&inp.throttle>0?.8:0)*.058)*(b.shiftTime>0?.46:1))
     const next = T.feats.find(f => f.v0 && f.s > lastS && f.s - lastS < 45), min = next ? next.min || next.v0 : 0
     const goal = next && b.ground && race.phase !== 'start' ? `<b>${b.speed < min ? '🟡' : '🟢'} Sprung ab ${Math.round(min * 3.6)} km/h</b>` : ''
-    const info = raceOn ? (best ? `Beste Runde ${fmt(best)}` : 'Tricks') : `Runde ${lap} · ${fmt(lapT)}${best ? ' · Beste ' + fmt(best) : ''}`
+    const info = b.lift>.12?'WHEELIE · '+b.balanceMetres.toFixed(1)+' m · '+(b.lift>1?'BREMSEN':b.lift>.55?'Balance':'Anheben'):raceOn ? (best ? `Beste Runde ${fmt(best)}` : 'Tricks') : `Runde ${lap} · ${fmt(lapT)}${best ? ' · Beste ' + fmt(best) : ''}`
     // Gas-Balken: am Gatter zeigt er die Drehzahl (Gas halten = guter Start), beim Sturz verschwindet er
     const revving = race.phase === 'start' && (inp.throttle > 0 || inp.brake), gasV = race.phase === 'start' ? (revving ? 0.86 + Math.sin(clock * 30) * 0.08 : 0.12) : b.gas || 0
-    hud.update({ score: g.score, info, combo: g.combo, speed: Math.hypot(spd, b.vy) * 3.6, chips: (b.crash ? '' : mx.gas(gasV, revving || gasV > 0.95, revving ? 'Drehzahl' : '')) + goal + (air && air.t > 0.3 ? `<b>Luft ${air.t.toFixed(1)} s</b>` : '') })
+    hud.update({ score: g.score, info, combo: g.combo, speed: Math.hypot(spd, b.vy) * 3.6, chips: '<b>'+ (manual?'M':'A')+b.gear+'</b>'+(b.crash ? '' : mx.gas(gasV, revving || gasV > 0.95, revving ? 'Drehzahl' : '')) + goal + (air && air.t > 0.3 ? `<b>Luft ${air.t.toFixed(1)} s</b>` : '') })
     let tower = ''
     if (raceOn) {
       const list = standings(), lead = list[0]
@@ -995,11 +1032,15 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if (replay.on) {
         const press = k => { const on = !!i[k], was = replay.edge[k]; replay.edge[k] = on; return on && !was }
         const sk = ['brake', 'fire', 'flip', 'pause'].map(press).some(Boolean)
-        if (sk && replay.armT <= 0) stopReplay()
+        if ((sk || i.spaceTap) && performance.now() >= replay.armedAt) stopReplay()
         inp = {}; return
       }
       // R in der Pause oder nach dem Ziel: Wiederholung der letzten Runde
       if (i.flip && (g.paused || race.phase === 'ziel')) { replay.edge = { flip: true, brake: !!i.brake, fire: !!i.fire }; startReplay({ end: race.phase === 'ziel' }); return }
+      workshop?.pad(i.ride)
+      if(i.ride&& !workshop?.working&&!workshop?.test){
+        if(i.ride.toggle){manual=!manual;hud.toast(manual?'Manuell · Steuerkreuz ↑↓':'Automatik',1200)}
+        shiftUp ||= i.ride.up; shiftDown ||= i.ride.down}
       inp = i; if (i.camNext && !workshop?.working) camIndex++
     },
     step, render,
@@ -1011,6 +1052,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     g, player: () => b, bikeModel: () => model.custom?.userData.model || null,
     // Rennen + Wiederholung (Hub/Tests): skipStart = Gatter sofort offen, replay.start/stop, seek(t) für Fotos
     moto: {
+      configure({sky,motor}){bigBore=!!motor;weather.set(sky)},
       skipStart() { if (race.phase === 'start') goRace(true) },
       race: () => ({ ...raceInfo(), results: race.results, holeshot: race.holeshot, rivals: rivals.riders.map(r => ({ name: r.name, num: r.num, s: r.s, v: r.v, laps: r.laps, finish: r.finish, crash: r.crashT > 0, air: r.air })) }),
       finishNow() { if (raceOn && race.phase === 'race') { b.prog = lapLine(LAPS); lap = LAPS + 1; finishRace() } },
@@ -1027,6 +1069,6 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     async setTrackSurface(v) { const ts = groundSpec(v); trackTex = ts ? { set: await loadTextureSet(ts.texture, { spec, gs: ts }), spec: ts } : null; applyTrack(); applyStyle(ctx, style, quality); return true },
     async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyStyle(ctx, style, quality); return true },
     world: () => ({ ground: groundTex?.set.dir || null, track: trackTex?.set.dir || null, sky: !!ctx.sky, scenery: scenery.map(o => o.userData.model?.url), ribbon: !!ribbon?.visible }),
-    dispose() { workshop?.dispose(); fx.clear(); mx.dispose(); scene.remove(root); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },
+    dispose() { weather.dispose();window.removeEventListener('keydown',riderKeys);workshop?.dispose(); fx.clear(); mx.dispose(); scene.remove(root); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },
   }
 }

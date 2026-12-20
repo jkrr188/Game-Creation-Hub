@@ -43,15 +43,31 @@ export function trackFrame(T) {
 }
 
 // Pose-Zustand eines Fahrers (für Bild und Aufzeichnung): Motorrad-Lage + Körperhaltung + gestürzter Fahrer
-export const POSE_KEYS = ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'steer', 'sus', 'wh', 'stand', 'tp', 'lean', 'shift', 'dab', 'dabSide', 'legsOut', 'trick', 'side', 'crash', 'rx', 'ry', 'rz', 'rrx', 'rry', 'rrz', 'speed', 'gas', 'land', 'air']
+export const POSE_KEYS = ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'steer', 'sus', 'wh', 'lift', 'fork', 'shock', 'weight', 'stand', 'tp', 'lean', 'shift', 'dab', 'dabSide', 'legsOut', 'trick', 'side', 'crash', 'rx', 'ry', 'rz', 'rrx', 'rry', 'rrz', 'speed', 'gas', 'land', 'air']
 export const newPose = () => Object.fromEntries(POSE_KEYS.map(k => [k, 0]))
 const E = new THREE.Euler(0, 0, 0, 'YXZ')
 // Pose auf das 3D-Modell legen. root = Welt-Gruppe (gestürzter Fahrer fliegt dort getrennt)
 export function applyPose(model, st, dt, root, clock = 0) {
   const m = model.bike
-  m.position.set(st.x, st.y - st.sus * 0.6, st.z); m.quaternion.setFromEuler(E.set(-st.pitch - st.wh, st.yaw, st.roll))
+  // Raise the chassis around the rear axle, including during a replay.
+  const lift = st.lift || 0, fork = st.fork || 0, shock = st.shock || 0
+  const pitch = st.pitch + st.wh + lift - (fork - shock) * .32
+  m.position.set(st.x, st.y - st.sus * .6 - (fork + shock) * .18, st.z)
+  m.quaternion.setFromEuler(E.set(-pitch, st.yaw, st.roll))
+  if (lift > 0) {
+    if (!model.axle) {
+      const wheel = model.spin?.find(o => o.name.startsWith('rear_wheel'))
+      model.axle = wheel ? m.worldToLocal(wheel.getWorldPosition(new THREE.Vector3())) : new THREE.Vector3(0, .35, -.7)
+    }
+    const { y, z } = model.axle
+    const sin = Math.sin(pitch) - Math.sin(st.pitch), cos = Math.cos(pitch) - Math.cos(st.pitch)
+    const forward = y * sin - z * cos
+    m.position.x += forward * Math.sin(st.yaw)
+    m.position.z += forward * Math.cos(st.yaw)
+    m.position.y -= y * cos + z * sin
+  }
   model.bars.rotation.y = st.steer * 0.3; model.wf.rotation.x += st.speed * dt * 3; model.wr.rotation.x += st.speed * dt * 3
-  model.wf.position.y = 0.35 + st.sus * 0.6 - st.wh * 0.75; model.wr.position.y = 0.35 + st.sus * 0.6 + st.wh * 0.7
+  model.wf.position.y = 0.35 + st.sus * 0.6 - st.wh * 0.75 + fork*.4; model.wr.position.y = 0.35 + st.sus * 0.6 + st.wh * 0.7 + shock*.4
   if (model.spin) for (const w of model.spin) w.rotateX(-st.speed * dt * 3)
   const r = model.rider
   if (st.crash > 0.5) {
@@ -60,7 +76,7 @@ export function applyPose(model, st, dt, root, clock = 0) {
     model.pose({ crash: true, t: clock })
   } else {
     if (r.parent !== m) m.add(r)
-    model.pose({ stand: st.stand, pitch: st.tp, lean: st.lean, shift: st.shift, dab: st.dab, dabSide: st.dabSide, legsOut: st.legsOut, trick: st.trick, side: st.side, crouch: Math.max(0, st.sus) * 1.5 })
+    model.pose({ weight:st.weight, stand: st.stand, pitch: st.tp, lean: st.lean, shift: st.shift, dab: st.dab, dabSide: st.dabSide, legsOut: st.legsOut, trick: st.trick, side: st.side, crouch: Math.max(0, st.sus) * 1.5 })
   }
 }
 

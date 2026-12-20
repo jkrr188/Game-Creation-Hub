@@ -372,12 +372,36 @@ export function yard({
   addEventListener('keydown', keydown)
   addEventListener('keyup', up)
   addEventListener('blur', blur)
-  const held = (k) => Number(keys.has('Key' + k))
+  let controller
+  function pad(r) {
+    controller = r?.pad ? r : null
+    if (!controller || run || delay) return
+    const press = code => {
+      if (keys.has(code)) return
+      keydown({ code, target: canvas, preventDefault() {} })
+      keys.delete(code)
+    }
+    if (!lab && r.machine) return press('Digit' + (active % 4 + 1))
+    if (!lab && active === 1) {
+      if (r.left) press('KeyY')
+      return
+    }
+    if (!lab && !active) {
+      if (r.accept) press('KeyE')
+      return
+    }
+    if (r.cam) press(lab ? 'KeyG' : 'KeyC')
+    if (r.left || r.right) press(r.left ? 'KeyB' : 'KeyN')
+    if (r.xTap && !lab) press('KeyG')
+    if (r.reset && !lab) press('KeyE')
+    else if (r.accept) press('KeyT')
+  }
+  const held = k => Number(!!(keys.has('Key' + k) || (k === 'J' && controller?.rb) || (k === 'K' && controller?.lb)))
   function liftInput() {
     return (
-      Number(keys.has('ShiftLeft') || keys.has('ShiftRight')) -
+      Number(controller?.raise || keys.has('ShiftLeft') || keys.has('ShiftRight')) -
       Number(
-        keys.has('ControlLeft') ||
+        controller?.lower || keys.has('ControlLeft') ||
           keys.has('ControlRight') ||
           (keys.has('KeyX') && !keys.has('ShiftLeft') && !keys.has('ShiftRight')),
       )
@@ -680,7 +704,7 @@ export function yard({
         )
         camera.lookAt(0, 7, 35 + levels[level][1] / 2)
       } else if (active) {
-        view.update(a, active === 4, dt)
+        view.update(a, active === 4, dt, controller)
       } else {
         camera.position.set(x, Math.max(y + (active ? 6 : 1.74), T.height(x, z) + 1.5), z)
         camera.lookAt(u, y + 1.5, v)
@@ -749,6 +773,7 @@ export function yard({
   }
   return {
     step,
+    pad,
     render,
     get working() {
       return driving()

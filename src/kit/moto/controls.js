@@ -60,7 +60,11 @@ export function machineView(canvas, camera, T, enabled, keys) {
       distance = 9
       overhead = false
     },
-    update(a, truck, dt) {
+    update(a, truck, dt, pad) {
+      if (pad?.pad) {
+        orbit -= pad.rx * dt * 2
+        pitch = clamp(pitch + pad.ry * dt, .06, 1.42)
+      }
       orbit += dt * 1.95 * (Number(keys.has('KeyF')) - Number(keys.has('KeyR')))
       const dig = !!a.tread && !!a.load
       const facing = a.yaw + (dig ? a.deck.rotation.y : 0)

@@ -20,6 +20,8 @@ export default defineGame({
   camera: ['chase', 'ego'],
   touchLabels: ['🦸', 'VOLL', '↺'],
   keys: [
+    ['Q / F', 'Gewicht zurück / vor · X Hinterradbremse'], ['G + A/D', 'Scrub beim Absprung'],
+    ['H', 'Schaltung wechseln · Bild ↑/↓ Gang'], ['RT / LT', 'Gas / Bremse · linker Stick lenken und balancieren'],
     ['W / ↑', 'Gas (antippen = dosieren)'], ['Leertaste', 'Vollgas'], ['S / ↓', 'Bremse'], ['A D', 'lenken'],
     ['W / S in der Luft', 'Gas dreht nach hinten / Bremse nach vorne (lange halten = Salto)'], ['A / D in der Luft', 'Whip'],
     ['Shift', 'Superman, mit A / D zusammen: Nac-Nac – vor der Landung loslassen!'],
