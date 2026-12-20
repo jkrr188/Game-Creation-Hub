@@ -202,8 +202,17 @@ export function rallyCar() {
     0.043,
     0,
   )
+  const lit = shell.children.filter((o) => o !== skin)
   return {
     root,
+    // Ego-Sicht: Karosserie unsichtbar, wirft aber weiter ihren Schatten auf die Straße
+    ghost(on) {
+      if (skin.material.colorWrite === !on) return
+      skin.material.needsUpdate = true
+      skin.material.colorWrite = !on
+      skin.material.depthWrite = !on
+      for (const o of lit) o.visible = !on
+    },
     update(p, i) {
       shell.rotation.z = p.roll
       shell.rotation.x = p.pitch

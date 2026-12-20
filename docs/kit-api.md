@@ -13,9 +13,10 @@ export default defineGame({ title, pitch, runtime?, style, quality, camera, …,
 - `defineGame(spec)` gibt nur den Spec zurück. Der Hub lädt ihn über `src/hub/main.js` (`import` + Eintrag in `GAMES`).
 - Optionales `artStyles` gruppiert die eigens gestalteten Stile unter dem Spielnamen in der Ansicht. Ein Eintrag wie `artStyles: { realistic: { name: 'Alpine MX', description: 'Kühles Grün und Naturlicht' } }` verwendet den vorhandenen Hub-Stil als Basis. Unbekannte IDs werden übersprungen. Die Reihenfolge entspricht dem Objekt. Die Auswahl wird lokal pro Spiel gespeichert. Ohne Einträge bleibt die bisherige Einteilung erhalten.
 - MX nutzt zusätzlich `accent` (CSS-Farbe), `grass`, `road`, `leaves` und `kit` (Hexzahlen) für Menü, Gelände, Vegetation und Ausrüstung. Vorschauen liegen im Spielordner unter `assets/looks/<id>.jpg`.
-- Vier Laufzeiten:
+- Laufzeiten:
   - **Auto** (Standard, `runGame` in `runtime.js`): Rapier-Autophysik, Waffen, KI-Gegner, Wellen, Arena oder Modell-Strecke.
   - **Motorrad** (`runtime: 'moto'`, `runMoto` in `moto.js`): prozedurale Motocross-Strecke, Sprünge, Tricks, Rennen gegen KI-Fahrer mit Startgatter, TV-Wiederholung (Teile in `moto/`: `bike.js` Motorrad + Fahrer, `deko.js` Streckenrand/Tribünen/Fahrerlager, `race.js` KI + Aufzeichnung + Regie, `hud.js`).
+  - **Rallye** (`runtime: 'trail'` + `route.bike: false`, `runRally` in `rally/`): Wertungsprüfung auf Zeit. `dynamics.js` Einspurmodell (Reifen mit Grenzbereich, Reibungskreis je Achse, Lastwechsel, Allrad, Handbremse hinten, Gegenlenk-Hilfe `route.assist`, Lenkgefühl `route.steer`), `interior.js` Cockpit (Lenkrad mit Händen, Käfig, Instrumente, `EYE`), Kamera `Cockpit`/`Haube` mit Kopfbewegung `route.head` und Sichtfeld `route.fov` (alle live).
   - **Zu Fuß / Ego-Shooter** (`runtime: 'foot'`, `runFoot` in `foot/index.js`): Laufen, Waffen mit Aufsätzen, Soldaten-KI, Stadtviertel + begehbare Häuser (Bau-Kit §11).
   - **Hüpfspiel / 3D-Jump'n'Run** (`runtime: 'huepf'`, `runHuepf` in `huepf/index.js`): Spielfigur Pip, Doppel-/Wandsprung, Dash, Stampfer, Level aus Bausteinen (Inseln, Plattformen, Sterne, Checkpoints, Ziel-Portal), Bestzeit + Geist.
 - Vorlage: `games/_vorlage/game.js` (Auto, ohne Wellen). Neues Spiel: `docs/rezepte/neues-spiel.md`.

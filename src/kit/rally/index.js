@@ -4,7 +4,7 @@ import { applyStyle } from '../styles.js'
 import { loadSky } from '../assets.js'
 import { buildStage, clamp, mix } from './stage.js'
 import { spawn, recover, stepCar } from './dynamics.js'
-import { cabin } from './interior.js'
+import { cabin, EYE } from './interior.js'
 import { rallyCar } from './car.js'
 import { landscape } from './scenery.js'
 
@@ -106,7 +106,10 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
     stage = buildStage(r, spec.world.seed),
     p = spawn(stage),
     car = rallyCar(),
-    dash = cabin()
+    dash = cabin(),
+    eye = new T.Object3D(),
+    head = { x: 0, z: 0, look: 0 }
+  dash.body.add(eye)
   const prints = skidMarks(stage)
   const group = new T.Group(),
     ctx = { scene, renderer, lights: [], light: { azimuth: 132, elevation: 26 } }
@@ -123,10 +126,10 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
     alt = false,
     speech
   const record =
-    'pass17:v2:' +
+    'pass17:v3:' + // v3: neues Fahrverhalten, alte Zeiten nicht vergleichbar
     spec.slug +
     ':' +
-    JSON.stringify([spec.world.seed, r.variant, r.length, r.width, r.grip, r.max, r.assist])
+    JSON.stringify([spec.world.seed, r.variant, r.length, r.width, r.grip, r.max, r.assist, r.steer ?? 1])
   let best = null,
     eligible = true,
     skidTime = 0
@@ -136,6 +139,12 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
   } catch {}
   function refresh() {
     applyStyle(ctx, style, quality)
+    // Retro: Nebel wie auf der alten Konsole, aber weit genug, um bei Tempo die nächste Kurve zu sehen
+    if (style === 'retro' && scene.fog && !scene.fog.isFogExp2) {
+      scene.fog.near *= 2.4
+      scene.fog.far *= 2.6
+    }
+    dash.shadows(renderer.shadowMap.enabled)
   }
   function nextNote() {
     return stage.notes.find((n) => n.end - 10 > p.s)
@@ -281,29 +290,52 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
     dust.instanceMatrix.needsUpdate = true
     const target = p.h + Math.atan2(p.side, Math.max(5, p.v)) * 0.44
     viewYaw += Math.atan2(Math.sin(target - viewYaw), Math.cos(target - viewYaw)) * (1 - Math.exp(-dt * 9))
-    const cockpit = cam === 'Cockpit'
-    const close = cam === 'Haube' || cockpit,
-      far = cam === 'Weit',
-      h = close ? p.h : viewYaw
-    const d = close ? -1.28 : far ? 9.8 : 6.65
-    const x = Math.sin(h),
-      z = Math.cos(h)
-    camera.position.set(p.x - d * x, p.y + (close ? 1.16 : far ? 4.7 : 2.52) - a.slope * d, p.z - d * z)
-    camera.lookAt(p.x + 9 * x, p.y + 9 * a.slope + (close ? 0.6 : 0.71), p.z + 9 * z)
-    car.root.visible = !cockpit
+    const cockpit = cam === 'Cockpit',
+      hood = cam === 'Haube',
+      far = cam === 'Weit'
+    car.ghost(cockpit)
     dash.root.visible = cockpit
-    if (cockpit) {
-      dash.update(p)
+    if (cockpit || hood) {
+      // Kopf sitzt im Auto und macht die Bewegung der Karosserie mit. Fliehkraft und Bremsen nehmen ihn ein paar
+      // Zentimeter mit, der Blick geht leicht in die Kurve, das Wanken wird zur Hälfte ausgeglichen (ruhiger Horizont).
+      const k = r.head ?? 1,
+        f = 1 - Math.exp(-dt * 7),
+        v = Math.abs(p.v)
+      head.x += (clamp(-p.ay * 0.0045, -0.05, 0.05) * k - head.x) * f
+      head.z += (clamp(-p.ax * 0.004, -0.045, 0.045) * k - head.z) * f
+      const buzz = Math.min(1, v / 25) * (r.variant === 1 ? 0.35 : 1) * k
+      const shake = (Math.sin(p.travel * 3.1) * 0.004 + Math.sin(p.travel * 7.7 + 1) * 0.0022) * buzz
+      head.look += (clamp(p.yaw * 0.14 + p.steer * 0.55, -0.22, 0.22) * k - head.look) * (1 - Math.exp(-dt * 3))
       dash.root.position.copy(car.root.position)
-      dash.root.rotation.copy(car.root.rotation)
-      const px = p.x + 0.26 * z - 0.25 * x,
-        pz = p.z - 0.26 * x - 0.25 * z
-      camera.position.set(px, p.y + 1.328 - a.slope * 0.25, pz)
-      camera.lookAt(px + 9 * x, p.y + 1.02 + a.slope * 9, pz + 9 * z)
+      dash.root.quaternion.copy(car.root.quaternion)
+      if (cockpit) {
+        dash.update(p)
+        eye.position.set(EYE[0] + head.x, EYE[1] + shake, EYE[2] + head.z)
+      } else {
+        dash.body.rotation.set(p.pitch, 0, p.roll)
+        eye.position.set(head.x * 0.5, 1.2 + shake, 1.32)
+      }
+      eye.rotation.set(-0.055, Math.PI + head.look, p.roll * 0.45, 'YXZ')
+      dash.root.updateMatrixWorld(true)
+      eye.getWorldPosition(camera.position)
+      eye.getWorldQuaternion(camera.quaternion)
+      camera.fov = (r.fov ?? 62) + Math.min(7, v * 0.14) - (hood ? 4 : 0)
+    } else {
+      const d = far ? 9.8 : 6.65
+      const x = Math.sin(viewYaw),
+        z = Math.cos(viewYaw)
+      camera.position.set(p.x - d * x, p.y + (far ? 4.7 : 2.52) - a.slope * d, p.z - d * z)
+      camera.lookAt(p.x + 9 * x, p.y + 9 * a.slope + 0.71, p.z + 9 * z)
+      camera.fov = (far ? 54 : 60) + Math.min(8, Math.abs(p.v) * 0.17)
     }
+    camera.updateProjectionMatrix()
     if (!p.started && !document.getElementById('startOv').classList.contains('hidden')) {
+      car.ghost(false)
+      dash.root.visible = false
       camera.position.set(p.x + 3.45, p.y + 1.94, p.z - 5.48)
       camera.lookAt(p.x + 1.24, p.y + 0.91, p.z + 0.38)
+      camera.fov = 55
+      camera.updateProjectionMatrix()
     }
     ctx.sun.position.copy(car.root.position).add(ctx.sunOff)
     ctx.sun.target.position.copy(car.root.position)
@@ -341,9 +373,11 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
     step,
     render,
     retune(key, v) {
-      if (['route.grip', 'route.max', 'route.assist', 'route.voice'].includes(key)) {
+      // Fahrwerte zählen nicht mehr für die Bestzeit, Blick-Regler (Kopf, Sichtfeld) und Stimme schon
+      const live = ['route.grip', 'route.max', 'route.assist', 'route.steer', 'route.voice', 'route.head', 'route.fov']
+      if (live.includes(key)) {
         r[key.split('.')[1]] = v
-        if (key !== 'route.voice') eligible = false
+        if (!['route.voice', 'route.head', 'route.fov'].includes(key)) eligible = false
       }
     },
     get cameras() {
