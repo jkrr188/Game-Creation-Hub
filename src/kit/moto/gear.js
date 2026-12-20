@@ -45,9 +45,16 @@ export function spruce() {
       r = 1.65 - j * 0.14
     for (let i = 0; i < 11; i++) {
       const a = (i * 2 * Math.PI) / 11 + j * 1.72
-      const len = r * (0.86 + 0.2 * Math.sin(i * 17 + j * 31))
+      const len = r * (0.89 + 0.27 * Math.sin(i * 17 + j * 31))
       const point = (v, k, h) => pts.push(Math.sin(v) * k, h, Math.cos(v) * k)
       const tip = y - 0.46 + 0.22 * Math.cos(i * 13 + j * 3)
+      // Split branch tips break up the repeating triangular silhouette.
+      if(j<8 && (i+j)%2===0){
+        const side=(i%2?1:-1)*.18
+        point(a, r*.53,y+.22)
+        point(a-.12,r*.8,tip+.17)
+        point(a+side,len*1.11,tip-.13)
+      }
       point(a, 0, y + 0.87)
       point(a - 0.48, r * 0.6, y - 0.08)
       point(a, len, tip)

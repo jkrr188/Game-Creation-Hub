@@ -1,3 +1,4 @@
+import { detailRange, groundDetail, tussock, vergeMaterial } from './alpine.js'
 import { spruce } from './moto/gear.js'
 import * as T from 'three/webgpu'
 import { applyStyle } from './styles.js'
@@ -61,9 +62,23 @@ function vehicle(bike) {
       bar(elbow, [s * 0.34, 1.08, 0.42], 0.06, dark)
     }
     bar([0, 1, -0.28], [0, 1.4, 0.05], 0.21, paint)
-    box(0.27, 0.29, 0.12, dark, 0, 1.27, -0.28)
+    // Contoured back protector, harness, knee cups, gloves and fork stanchions.
+    add(new T.SphereGeometry(1, 14, 10).scale(0.162, 0.224, 0.082).rotateX(0.63), dark, 0, 1.26, -0.285)
+    for (let i = 0; i < 5; i++) box(0.19 - 0.012 * i, 0.025, 0.038, 0x596777, 0, 1.17 + i * 0.043, -0.402 + i * 0.03)
+    for (const s of [-1, 1]) {
+      bar([0.13 * s, 1.12, -0.32], [0.175 * s, 1.42, -0.082], 0.023, 0xb64520)
+      add(new T.SphereGeometry(0.089, 10, 8), 0x384554, s * 0.17, 0.73, 0.11 + s * 0.1)
+      box(0.117, 0.09, 0.24, 0x303743, s * 0.14, 0.4, s * 0.16)
+      box(0.127, 0.025, 0.247, 0xbebdbc, s * 0.14, 0.35, s * 0.16)
+      add(new T.SphereGeometry(0.069, 10, 8), dark, s * 0.34, 1.08, 0.42)
+      bar([0.069 * s, 0.37, 0.65], [0.069 * s, 0.74, 0.52], 0.029, dark)
+      bar([0.069 * s, 0.74, 0.52], [0.069 * s, 1, 0.43], 0.021, 0xb28b42)
+    }
     add(new T.SphereGeometry(0.19, 16, 12), white, 0, 1.61, 0.14)
     box(0.39, 0.073, 0.3, dark, 0, 1.63, 0.18)
+    for (const s of [-1, 1]) {
+      bar([0.087 * s, 1.68, -0.021], [0.075 * s, 1.79, 0.138], 0.018, dark)
+    }
     box(0.33, 0.04, 0.32, paint, 0, 1.73, 0.27)
   } else {
     box(1.86, 0.59, 3.98, paint, 0, 0.68, 0)
@@ -98,13 +113,19 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
     cam = 'chase',
     input = {}
   const refresh = () => applyStyle(ctx, style, quality)
+  const edges = [],
+    surfaces = []
+  let detailed = false
   function landscape() {
     const rows = [],
       colors = [],
       indices = [],
+      banks = [],
+      uv = [],
+      grass = [],
       w = r.width
     const palette = [
-      0x455b38, 0x718246, 0x817558, 0xd5ab76, 0xa8754d, 0xb98559, 0xa8754d, 0xd5ab76, 0x817558, 0x718246, 0x455b38,
+      0x99ac80, 0xa7b081, 0xb7aa86, 0xe7d2aa, 0xd9b48c, 0xffdaa8, 0xd9b48c, 0xe7d2aa, 0xb7aa86, 0xa7b081, 0x99ac80,
     ]
     const trees = [],
       flags = [],
@@ -116,19 +137,32 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
       const offsets = [-110, -13, -w - 0.6, -w, -w * 0.75, 0, w * 0.75, w, w + 0.6, 13, 110]
       offsets.forEach((v, j) => {
         const h =
-          Math.abs(v) > 10 ? (Math.abs(v) - 9) * (0.35 + 0.24 * Math.sin(s * 0.062 + v) + 0.09 * Math.sin(s * 0.17)) : 0
+          Math.abs(v) > 50
+            ? 17 + 5 * Math.sin(s * 0.018 + v)
+            : Math.abs(v) > 10
+              ? (Math.abs(v) - 9) * (0.35 + 0.24 * Math.sin(s * 0.062 + v) + 0.09 * Math.sin(s * 0.17))
+              : 0
         rows.push(x + v, y + h, s)
+        uv.push(v / 3.6, s / 3.6)
         colors.push(...new T.Color(palette[j]).multiplyScalar(0.92 + 0.08 * Math.sin(772 * s + j)).toArray())
         if (j && start) {
           let a = start + j
-          indices.push(a - 12, a - 1, a, a - 12, a, a - 11)
+          ;(j >= 4 && j <= 7 ? indices : banks).push(a - 12, a - 1, a, a - 12, a, a - 11)
         }
       })
       for (const sign of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          const d = s + i * 0.25,
+            offset = sign * (w + 0.26 + 1.2 * (1 + Math.sin(7 * d + sign)))
+          grass.push([c.x(d) + offset, c.y(d), d, 0.55 + 0.6 * (1 + Math.sin(3.13 * d + sign))])
+        }
         if (s % 3 === 0) {
           const n = Math.sin(s * 748 + sign * 7),
             v = sign * (w + 5 + n * 2.7)
           trees.push([x + v, y + 2, s, 5 + n * 2])
+          const b = 13 * sign,
+            rise = 4 * (0.35 + 0.24 * Math.sin(s * 0.062 + b) + 0.09 * Math.sin(s * 0.17))
+          trees.push([x + b, y + 2 + rise, s, 7 - n * 2])
         }
         if (s % 12 === 0) posts.push([x + sign * (w + 0.36), y + 0.45, s])
         if (s > 0 && s % 100 === 0 && s <= r.length)
@@ -138,9 +172,45 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(rows, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    geo.setIndex(indices)
+    geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    geo.addGroup(0, indices.length, 0)
+    geo.addGroup(indices.length, banks.length, 1)
+    geo.setIndex(indices.concat(banks))
     geo.computeVertexNormals()
-    const ground = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true }))
+    for (const id of ['erde_trocken', 'waldboden']) {
+      const map = new T.TextureLoader().load('./assets/library/gelaende/' + id + '/color.jpg')
+      map.wrapS = map.wrapT = T.RepeatWrapping
+      map.colorSpace = T.SRGBColorSpace
+      map.anisotropy = 4
+      surfaces.push(
+        new T.MeshStandardMaterial({
+          map,
+          emissiveMap: map,
+          emissive: id === 'erde_trocken' ? 0xbb9271 : 0x545e40,
+          vertexColors: true,
+          color: new T.Color().setScalar(2.15),
+          roughness: 0.96,
+        }),
+      )
+    }
+    const ground = new T.Mesh(geo, surfaces)
+    const shape = tussock(),
+      mat = vergeMaterial(),
+      dummy = new T.Object3D()
+    for (let i = 0; i < grass.length; i += 512) {
+      const list = grass.slice(i, i + 512),
+        mesh = new T.InstancedMesh(shape, mat, list.length)
+      list.forEach(([x, y, z, k], j) => {
+        dummy.position.set(x, y, z)
+        dummy.scale.setScalar(k)
+        dummy.rotation.y = z
+        dummy.updateMatrix()
+        mesh.setMatrixAt(j, dummy.matrix)
+      })
+      mesh.receiveShadow = true
+      root.add(mesh)
+      edges.push({ mesh, s: list[Math.floor(list.length / 2)][2] })
+    }
     ground.receiveShadow = true
     root.add(ground)
     function batch(items, shape, col) {
@@ -162,6 +232,13 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
     const { s, lane, y, side, v } = p,
       x = c.x(s) + lane,
       h = c.heading(s)
+    const reach = detailRange(quality)
+    if (!detailed && reach >= 75) {
+      groundDetail(surfaces[0], 'gelaende/erde_trocken')
+      groundDetail(surfaces[1], 'gelaende/waldboden')
+      detailed = true
+    }
+    for (const e of edges) e.mesh.visible = reach > 0 && Math.abs(s - e.s) < reach + 32
     body.position.set(x, y, s)
     body.rotation.set(
       -Math.atan(p.air ? p.vy / Math.max(7, v) : c.slope(s)),
@@ -254,6 +331,12 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
     dispose() {
       scene.remove(root, ...ctx.lights)
       for (const l of ctx.lights) l.dispose?.()
+      for (const m of surfaces) {
+        m.map.dispose()
+        m.normalMap?.dispose()
+        m.roughnessMap?.dispose()
+        m.dispose()
+      }
       root.traverse((o) => {
         o.geometry?.dispose()
         o.material?.dispose()

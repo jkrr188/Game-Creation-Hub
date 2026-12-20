@@ -12,6 +12,7 @@ import { mountKeys } from './keys.js'
 import { PREFS, setPrefs } from '../kit/prefs.js'
 import { mountAssets } from './assets.js'
 import { mountLibrary } from './library.js'
+import { frameBudget } from '../kit/frame-budget.js'
 import { TIER_NAMES, TIER_HINT, TIERS, renderRes, tierShadowSize } from '../kit/tiers.js'
 import { GFX_ROWS, GFX_KEYS, GFX_DEF, PROFILES, profileOf, profileDefaults, toPrefs, lowPipe } from './gfx.js'
 import { LIGHT_KEYS } from '../kit/prefs.js'
@@ -408,13 +409,17 @@ async function boot() {
   const input = createInput(canvas, { rally, moto:RT==='moto', touchRoot: $('touchRoot'), labels: game.touchLabels })
   const resize = () => { const r = $('stage').getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix() }
   new ResizeObserver(resize).observe($('stage')); resize()
+  const budget=frameBudget()
+  let adaptive=1
   let paintFPS = () => {}
   applyView = k => {
     syncPrefs()
     // Auflösung: bei jeder Änderung neu (Niedrig ohne eigene Effekte rechnet „Leistung“ einfach mit kleinerer Zeichenfläche)
     { const q = api?.quality || tier, r = renderRes(q, devicePixelRatio, PREFS.scale, PREFS.aa, q === 'low' && !PREFS.lowPipe)
       // Ego-Shooter auf Ultra: Bildschirm-Auflösung statt 1,5-facher Überabtastung (SMAA glättet schon) – mehr Bilder, weniger Eingabeverzögerung
-      if (RT === 'foot' && q === 'ultra' && PREFS.scale === 'auto' && PREFS.aa !== 'ssaa') r.ratio = Math.min(r.ratio, Math.max(1, Math.min(devicePixelRatio || 1, 2)))
+      if (['foot','moto','trail'].includes(RT) && q === 'ultra' && PREFS.scale === 'auto' && PREFS.aa !== 'ssaa') r.ratio = Math.min(r.ratio, Math.max(1, Math.min(devicePixelRatio || 1, 2)))
+      if(k!=='budget')adaptive=budget(0,0)
+      if(PREFS.scale==='auto'&&PREFS.aa!=='ssaa')r.ratio*=adaptive
       if (r.ratio !== res.ratio || r.internal !== res.internal || !k) { res = r; renderer.setPixelRatio(res.ratio); resize() } }
     if (!k || k === 'vol') audio.setVolume(view.vol / 100)
     if (!k || k === 'sfx' || k === 'engine') audio.setMix({ sfx: view.sfx / 100, engine: (view.engine ?? 100) / 100 })
@@ -689,6 +694,11 @@ async function boot() {
   let slow = 0
   function adapt(fps) {
     if (comparing() || tierDowngraded || hashTier || window.__hub.manual || photo.on || !running || document.hidden || !api || api.g.paused) { slow = 0; return }
+    if(PREFS.fpsTarget!=='auto'&&PREFS.scale==='auto'&&PREFS.aa!=='ssaa'&&api.quality!=='kino'){
+      const factor=budget(fps,PREFS.fpsTarget)
+      if(factor!==adaptive){adaptive=factor;applyView('budget')}
+      return
+    }
     if (!['high', 'ultra', 'kino'].includes(api.quality) || store.get('spielwerk-grafik', '')) return
     // Ziel-FPS (Ansicht): Auto = 40, sonst 80 % des Ziels (Rennspiel 60 → unter 48 FPS)
     slow = fps < (PREFS.fpsTarget === 'auto' ? 40 : PREFS.fpsTarget * 0.8) ? slow + 1 : 0

@@ -162,9 +162,19 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
       speechSynthesis.speak(speech)
     } catch {}
   }
+  const plume = document.createElement('canvas')
+  plume.width = plume.height = 96
+  const ink = plume.getContext('2d'),
+    fade = ink.createRadialGradient(48, 48, 0, 48, 48, 48)
+  fade.addColorStop(0, '#ffffffff')
+  fade.addColorStop(0.58, '#ffffff60')
+  fade.addColorStop(1, '#ffffff00')
+  ink.fillStyle = fade
+  ink.fillRect(0, 0, 96, 96)
   const dust = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 0),
+    new T.PlaneGeometry(2.6, 2.6),
     new T.MeshBasicMaterial({
+      map: new T.CanvasTexture(plume),
       color: r.variant === 2 ? 0xe5f1ff : 0xb8a084,
       transparent: true,
       opacity: 0.22,
@@ -179,6 +189,7 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
   function step(dt) {
     if (g.paused || g.over) return
     if (reset) {
+      particles.length = 0
       recover(p, stage)
       reset = false
       viewYaw = p.h
@@ -261,6 +272,7 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
     for (let j = 0; j < dust.count; j++) {
       const v = particles[j],
         u = v.age / 0.75
+      dummy.quaternion.copy(camera.quaternion)
       dummy.position.set(v.x, v.y + u * 0.58, v.z)
       dummy.scale.setScalar(0.12 + Math.sin(u * Math.PI) * 0.65)
       dummy.updateMatrix()
@@ -375,6 +387,8 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
       group.traverse((o) => {
         free(o.geometry)
         free(o.material?.map)
+        free(o.material?.normalMap)
+        free(o.material?.roughnessMap)
         free(o.material)
         if (o.isInstancedMesh) free(o)
       })

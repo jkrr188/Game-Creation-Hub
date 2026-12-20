@@ -6,7 +6,7 @@ export const TIER_HINT = {
   low: 'Schnell: keine Schatten, keine Nachbearbeitung',
   medium: 'Schatten, leichtes Glühen, Kantenglättung',
   high: 'Weiche Schatten, Umgebungsverdeckung, Kino-Farben, Vignette',
-  ultra: 'Alles an: 4K-Schatten, Überabtastung, SMAA, Bewegungsunschärfe, Spiegelungen',
+  ultra: 'Alles an: 4K-Schatten, native Ausgabe in Fahrspielen, SMAA, Bewegungsunschärfe, Spiegelungen',
   kino: 'Über Ultra: TAA in voller Auflösung, 8K-Schatten, Tiefenunschärfe, Auto-Belichtung – mit WebGPU auch indirektes Licht, Spiegelungen, Lichtstrahlen',
 }
 // Rang zum Vergleichen: atLeast(q, 'ultra') gilt für Ultra und Kino

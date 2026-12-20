@@ -1,3 +1,4 @@
+import { detailRange, groundDetail, tussock, vergeMaterial } from '../alpine.js'
 import * as T from 'three/webgpu'
 import { spruce } from '../moto/gear.js'
 import { clamp } from './stage.js'
@@ -37,7 +38,10 @@ export async function landscape(root, c, r, seed) {
     stone = new T.IcosahedronGeometry(1, 0)
   const boulder = cliff.clone()
   boulder.vertexColors = false
-  const chunks = []
+  const chunks = [],
+    tufts = tussock(),
+    blades = vergeMaterial()
+  let detailed = false
   const dummy = new T.Object3D()
   let rand = seed | 0
   const rng = () => (rand = (Math.imul(rand, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -111,6 +115,13 @@ export async function landscape(root, c, r, seed) {
       }
       ribbon(edge, hill ? cliff : bank, (s, l) => [rise(s, l), 0.79 + 0.16 * Math.sin(0.22 * s + l)], 5)
       for (let s = start; s < end; s++) {
+        if (!snow)
+          for (let j = 0; j < 3; j++) {
+            const d = s + j * 0.33,
+              l = sign * (w + 0.38 + 1.25 * (1 + Math.sin(d * 3.1 + sign * 7)))
+            const k = 0.48 + 0.36 * (1 + Math.sin(d * 2.7 + sign))
+            prop(tufts, blades, d, l, rise(d, l) - 0.02, k, k, k, d)
+          }
         if (s % 12 === 0) {
           prop(box, white, s, sign * (w + 0.55), 0.47, 0.14, 0.95, 0.16)
           prop(box, red, s, sign * (w + 0.55), 0.77, 0.16, 0.17, 0.18)
@@ -182,6 +193,7 @@ export async function landscape(root, c, r, seed) {
     for (const { geo, material, items } of batches.values()) {
       const m = new T.InstancedMesh(geo, material, items.length)
       items.forEach((v, i) => m.setMatrixAt(i, v))
+      if (geo === tufts) chunks.at(-1).grass = m
       m.receiveShadow = true
       m.castShadow = geo === tree || geo === stone
       group.add(m)
@@ -204,6 +216,14 @@ export async function landscape(root, c, r, seed) {
   }
   root.add(mountains)
   return (s, quality) => {
+    if (!detailed && detailRange(quality) >= 75) {
+      groundDetail(surface, c.texture, tar ? 0.32 : 0.56)
+      groundDetail(cliff, 'gelaende/fels', 0.72)
+      detailed = true
+    }
+    const reach = detailRange(quality)
+    for (const chunk of chunks)
+      if (chunk.grass) chunk.grass.visible = reach > 0 && Math.abs(chunk.start + 40 - s) < reach + 40
     const far = quality === 'low' ? 240 : quality === 'medium' ? 340 : 520
     for (const { start, group } of chunks) group.visible = start + 80 > s - far * 0.52 && start < s + far
   }
