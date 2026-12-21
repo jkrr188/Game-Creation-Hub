@@ -163,7 +163,7 @@ export function baueNetz(S, { budget = 40 } = {}) {
       const l = raster.get((a + 4096) * 8192 + b + 4096); if (!l) continue
       for (const k of l) {
         if (!grad[k] || Math.abs(ys[k] - py) > 1.5) continue
-        const d = Math.hypot(xs[k] - p.x, zs[k] - p.z) + (insel[k] === wunsch ? 0 : 12)
+        const d = Math.hypot(xs[k] - p.x, zs[k] - p.z) + 2 * Math.abs(ys[k] - py) + (insel[k] === wunsch ? 0 : 12) // auf der Treppe zählt die Höhe: nicht den Knoten ein Geschoss tiefer nehmen
         if (n === 4 && d >= kandD[3]) continue
         let i = n < 4 ? n++ : 3
         while (i > 0 && kandD[i - 1] > d) { kand[i] = kand[i - 1]; kandD[i] = kandD[i - 1]; i-- }
@@ -212,6 +212,10 @@ export function baueNetz(S, { budget = 40 } = {}) {
     const vy = von.y ?? 0
     for (let i = Math.min(2, ids.length - 1); i > 0; i--) {
       const k = ids[i]
+      // nie in einen Treppenlauf hinein abkürzen: die Luftlinie ginge quer über die Stufen des anderen Laufs
+      let quer = false
+      for (let j = 0; j < i; j++) if (netz.tag(ids[j]) === 'treppe' && netz.tag(ids[j + 1]) === 'treppe') quer = true
+      if (quer) continue
       if (Math.abs(ys[k] - vy) < 0.9 && begehbar(von.x, vy, von.z, xs[k], ys[k], zs[k])) { i0 = i; break }
     }
     const out = []
