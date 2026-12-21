@@ -1,8 +1,8 @@
 // Selbsttest-Runner: npm run check (alles, vor dem Veröffentlichen) · npm run check:schnell (nur was die Änderungen betrifft)
 //   node tools/check.mjs [--schnell] [--nur hub,moto] [--stopp] [--browser 2] [--liste] [--trocken = nur Auswahl zeigen]
-// Node-Tests laufen parallel (3 gleichzeitig), Browser-Tests nacheinander (--browser 2: zwei gleichzeitig; SwiftShader rechnet
-// auf der CPU, und ein Hub-Teil braucht bis ~7,5 GB Grafik-Speicher) – sie starten sofort, neben den Node-Tests. teile: n = Test läuft in n Teilen (Umgebung HUB_TEIL=1…n),
-// allein: [k] = Teil k braucht viel Grafik-Speicher (bis ~7 GB) und läuft ohne anderen Browser-Test daneben.
+// Node-Tests laufen parallel (3 gleichzeitig), Browser-Tests nacheinander (--browser 2: zwei gleichzeitig; SwiftShader
+// rechnet auf der CPU, ein Hub-Teil braucht bis ~7,5 GB Grafik-Speicher) – sie starten sofort, neben den Node-Tests.
+// teile: n = Test läuft in n Teilen (Umgebung HUB_TEIL=1…n); allein: [k] = Teil k läuft ohne anderen Browser-Test daneben.
 // Ausgabe je Test als ein Block.
 import { spawn, execFileSync } from 'node:child_process'
 import { basename } from 'node:path'
