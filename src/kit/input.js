@@ -59,6 +59,11 @@ export function createInput(el, { touch = isCoarsePointer(), touchRoot, moto=fal
       if (stick.x || stick.y) { steer = -stick.x; throttle = Math.abs(stick.y) > 0.15 ? Math.sign(stick.y) * Math.min(1, Math.abs(stick.y) * 1.4) : (Math.abs(stick.x) > 0.3 ? 0.6 : 0) }
       try {
         const gp = !moto && !foot && navigator.getGamepads?.()[0]
+        if (foot) { // zu Fuß liest die Laufzeit das Gamepad selbst; nur Start (9) öffnet und schließt hier die Pause
+          const start = navigator.getGamepads?.()[0]?.buttons[9]?.pressed ? 4 : 0
+          if (start & ~padEdges) st.pause = true
+          padEdges = start
+        }
         if (rally) {
           const mask=(gp?.buttons[3]?.pressed?1:0)|(gp?.buttons[1]?.pressed?2:0)|(gp?.buttons[9]?.pressed?4:0)
           const tap=mask&~padEdges

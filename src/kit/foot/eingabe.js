@@ -6,7 +6,8 @@ export function createEingabe(S, stage) {
   const { hud, fhud, g, canvas, touch, P } = S // stage = Bühne um das Bild (trägt .photo im Fotomodus)
   let inp = {}
   const keys = new Set(), edges = { slot: null, next: 0, nade: false, mode: false, reload: false, crouchT: false, fire: false }
-  let look = { x: 0, y: 0 }, locked = false, lockWanted = false, crouchToggle = false
+  // Neu gebaut, während die Maus schon (oder gleich) gefangen ist (Neustart aus der Pause): den Fang übernehmen
+  let look = { x: 0, y: 0 }, locked = document.pointerLockElement === canvas, lockWanted = locked, crouchToggle = false
   let eTaste = null, padAlt = 0 // E gedrückt als 'use' oder 'lean' (entscheidet sich beim Drücken) · Gamepad-Knöpfe des letzten Schritts
   const typing = t => t?.closest?.('input,textarea,select,[contenteditable]')
   // Waffenschrank offen: E oder Esc schließt, alle anderen Spiel-/Hub-Kürzel ruhen (Tab, Enter, Leertaste bedienen die Knöpfe)
@@ -46,6 +47,7 @@ export function createEingabe(S, stage) {
   let suppressFire = false, pausedByLock = false
   const plc = () => {
     locked = document.pointerLockElement === canvas
+    if (locked) lockWanted = true
     if (!locked && lockWanted && !S.schrank.auf && !g.paused && !g.over && !stage.classList.contains('photo') && running()) { g.paused = true; pausedByLock = true }
   }
   const running = () => hud.shell?.laeuft?.() ?? !document.querySelector('#startOv:not(.hidden)')
@@ -70,7 +72,7 @@ export function createEingabe(S, stage) {
     // Hub-Eingabe (W/S = throttle, A/D = steer) und Test-Eingabe (moveX/moveY)
     if (!I.mx && !I.my) { I.mx = inp.moveX ?? -(inp.steer || 0); I.my = inp.moveY ?? (inp.throttle || 0) }
     if (T.move.x || T.move.y) { I.mx = T.move.x; I.my = T.move.y; if (T.move.y > 0.92) I.sprint = true }
-    // Gamepad: Sticks laufen/schauen, LT zielen, RT feuern, A springen, B ducken, X laden, Y Waffe weiter, RB Granate, LB benutzen, L3 sprinten
+    // Gamepad: Sticks laufen/schauen, LT zielen, RT feuern, A springen, B ducken, X laden, Y Waffe weiter, RB Granate, LB benutzen, L3 sprinten (Start = Pause, liest der Hub)
     try {
       const gp = navigator.getGamepads?.()[0]
       if (gp) {

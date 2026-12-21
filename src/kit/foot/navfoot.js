@@ -181,15 +181,21 @@ export function baueNetz(S, { budget = 40 } = {}) {
     return best
   }
   // Flankenweg: Knoten, die der Spieler einsehen kann, kosten extra. Sicht je Knoten 1 s lang gemerkt.
-  let sichtZeit = new Float32Array(0), sicht = new Uint8Array(0)
+  // Höchstens SICHT_JE_WEG neue Sichtprüfungen je Suche: danach gilt der alte Wert, und ein nie geprüfter Knoten als
+  // einsehbar (vorsichtig). So bleibt eine Suche über eine offene Straße bei wenigen Strahlen statt mehreren hundert.
+  const SICHT_JE_WEG = 64
+  let sichtZeit = new Float32Array(0), sicht = new Uint8Array(0), sichtRest = 0
   const auge = { x: 0, y: 0, z: 0 }, punkt = { x: 0, y: 0, z: 0 }
   function strafe(a, b) {
     const dx = xs[b] - auge.x, dz = zs[b] - auge.z
     if (dx * dx + dz * dz > 1000) return 0
     const t = S.g.time
     if (!(t - sichtZeit[b] < 1) || t < sichtZeit[b]) {
-      punkt.x = xs[b]; punkt.y = ys[b] + 1.2; punkt.z = zs[b]
-      sicht[b] = S.welt.losTo(punkt, auge) ? 1 : 0; sichtZeit[b] = t
+      if (sichtRest > 0) {
+        sichtRest--
+        punkt.x = xs[b]; punkt.y = ys[b] + 1.2; punkt.z = zs[b]
+        sicht[b] = S.welt.losTo(punkt, auge) ? 1 : 0; sichtZeit[b] = t
+      } else if (sichtZeit[b] < -1) sicht[b] = 1
     }
     return sicht[b] ? 4 + 3 * Math.hypot(xs[b] - xs[a], ys[b] - ys[a], zs[b] - zs[a]) : 0
   }
@@ -203,7 +209,7 @@ export function baueNetz(S, { budget = 40 } = {}) {
     if (insel[a] !== insel[b]) { a = einstieg(von, insel[b]); if (a < 0 || insel[a] !== insel[b]) return null }
     if (verdeckt) {
       if (sicht.length < xs.length) { sichtZeit = new Float32Array(xs.length).fill(-9); sicht = new Uint8Array(xs.length) }
-      const pl = S.pl; auge.x = pl.pos.x; auge.y = pl.pos.y + 1.5; auge.z = pl.pos.z
+      const pl = S.pl; auge.x = pl.pos.x; auge.y = pl.pos.y + 1.5; auge.z = pl.pos.z; sichtRest = SICHT_JE_WEG
     }
     const ids = netz.weg(a, b, verdeckt ? strafOpt : undefined)
     if (!ids) return null

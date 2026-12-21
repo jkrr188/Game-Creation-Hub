@@ -261,7 +261,7 @@ export function createWaffen(S) {
     if (!car) S.effekte.impact(p.clone().add(new THREE.Vector3(0, 0.02, 0)), { x: 0, y: 1, z: 0 }, 'stein', false, 10, true)
     for (const a of cars) if (a !== car) { const d = Math.max(0, Math.hypot(a.x - p.x, a.z - p.z) - 1.2); if (d < w.splash && p.y < 4) S.autos.damageCar(a, w.dmg * 2.6 * (1 - d / w.splash), true) }
     for (const e of [...enemies]) {
-      if (!e.alive) continue
+      if (!e.alive || (e.begleiter && wer !== pl)) continue // Begleiter (Geisel) trifft nur die eigene Sprengung des Spielers
       const c = new THREE.Vector3(e.pos.x, e.pos.y + 1, e.pos.z), d = c.distanceTo(p)
       if (d > w.splash || !S.welt.losTo(p.clone().add(new THREE.Vector3(0, 0.2, 0)), c, skip)) continue
       S.ki.damageEnemy(e, w.dmg * (1 - d / w.splash) ** 0.7, { dir: c.clone().sub(p).normalize(), src: wer, weapon: w.id })

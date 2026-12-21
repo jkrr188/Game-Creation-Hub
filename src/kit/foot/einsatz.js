@@ -264,7 +264,9 @@ export function starteEinsatz(g, kampagne, { zustand } = {}) {
     mission.start(alt.zustand); cp = alt
     const s = alt.spieler; if (s) g.teleport?.(s)
     if (alt.stats && g.stats) for (const k of STATS) if (Number.isFinite(alt.stats[k])) g.stats[k] = alt.stats[k]
-    for (const z of mission.ziele()) if (z.status === 'aktiv') phase(z.id)
+    // erst sammeln: eine Phase kann ein Ziel erfüllen, dann startet melde('ziel') das nächste schon selbst (und ziele() wird neu befüllt)
+    const aktiv = []; for (const z of mission.ziele()) if (z.status === 'aktiv') aktiv.push(z.id)
+    for (const id of aktiv) phase(id)
     hud?.banner?.(def.name, 'Weiter ab Zwischenstand')
   } else {
     mission.start()

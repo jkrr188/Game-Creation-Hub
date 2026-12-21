@@ -49,6 +49,7 @@ function erkunde(g) {
     finale: false,
     wellen: 0,
     lebten: 0,
+    verfolgt: false,
     aus: false,
   }
   if (h) {
@@ -221,6 +222,10 @@ function verfolger(g, M, L) {
       liste.push([x, z])
     }
   if (!liste.length) return
+  if (!L.verfolgt) {
+    L.verfolgt = true
+    g.toast('Verfolger hinter dir!', 2400)
+  }
   M.trupp(staerke(g, kappe(g, M, 2, platz)), (i) =>
     M.tag(
       g.spawnEnemy({
@@ -387,7 +392,7 @@ export default {
 
   phase: {
     ecke(g, M) {
-      M.nach(4, () => g.toast('Lauf – Verfolger hinter dir!', 2600))
+      M.nach(4, () => g.toast(`Lauf – in ${JAEGER_ALLE - 4} s setzen Verfolger nach!`, 2600))
     },
     // Hausbesatzung: zwei vor der Tür, zwei im Erdgeschoss
     funk(g, M) {

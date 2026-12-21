@@ -189,7 +189,8 @@ export function createWelt(S) {
   function losTo(a, b, skip) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz)
     if (d < 1e-3) return true
-    ray.origin = { x: a.x, y: a.y, z: a.z }; ray.dir = { x: dx / d, y: dy / d, z: dz / d }
+    const o = ray.origin, r = ray.dir // Strahl wiederverwenden: losTo läuft oft (Sicht der KI, Flankenwege)
+    o.x = a.x; o.y = a.y; o.z = a.z; r.x = dx / d; r.y = dy / d; r.z = dz / d
     const h = world.castRay(ray, d, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD), undefined, undefined, skip ? c => !skip.has(c.handle) : undefined)
     return !h || h.timeOfImpact > d - 0.2
   }

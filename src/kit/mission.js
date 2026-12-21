@@ -285,7 +285,8 @@ export function createMission(def, env) {
 /** werte(stats, def, stufe) → { geschafft, zeit, punkte, sterne, zeilen: [{ label, wert, punkte }] }
  *  stats: { zeit (Sekunden), schuesse, treffer, kopf, erlitten, optional (Zahl geschaffter Nebenziele),
  *  geschafft (false = gescheitert) }. stufe: Punkte-Faktor der Schwierigkeit als Zahl (SCHWIERIGKEIT[x].punkte).
- *  Sterne: 1 geschafft, 2 ab 60 % von par.punkte, 3 ab 100 %. Das Ergebnis passt unverändert in fortschritt.melde. */
+ *  Sterne: 1 geschafft, 2 ab 60 % von par.punkte, 3 ab 100 % – gemessen an der Leistung vor dem Stufen-Faktor (der hebt
+ *  nur die Punkte; die Stufe wirkt über stärkere Gegner). Das Ergebnis passt unverändert in fortschritt.melde. */
 export function werte(stats = {}, def, stufe = 1) {
   const zahl = v => (Number.isFinite(v) && v > 0 ? v : 0)
   const geschafft = stats.geschafft !== false, faktor = positiv(stufe) ? stufe : 1
@@ -305,6 +306,6 @@ export function werte(stats = {}, def, stufe = 1) {
   if (nebenGesamt) zeilen.push({ label: 'Nebenziele', wert: neben + '/' + nebenGesamt, punkte: 300 * neben })
   const summe = zeilen.reduce((s, z) => s + z.punkte, 0), punkte = Math.round(summe * faktor)
   if (faktor !== 1) zeilen.push({ label: 'Stufe', wert: '×' + String(Math.round(faktor * 100) / 100).replace('.', ','), punkte: punkte - summe })
-  const sterne = !geschafft ? 0 : punkte >= def.par.punkte ? 3 : punkte >= 0.6 * def.par.punkte ? 2 : 1
+  const sterne = !geschafft ? 0 : summe >= def.par.punkte ? 3 : summe >= 0.6 * def.par.punkte ? 2 : 1
   return { geschafft, zeit, punkte, sterne, zeilen }
 }

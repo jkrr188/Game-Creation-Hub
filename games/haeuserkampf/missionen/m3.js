@@ -115,7 +115,8 @@ function flanke(g, M, ziel) {
   if (trupp) g.toast('Verstärkung rückt an!', 2400)
 }
 
-function entschaerft(g, M, L, bombe) {
+// weiter = false: der Einsatz ist schon vorbei (der letzte Zünder hat ihn beendet) – nur noch Lampe, Auto und Meldung
+function entschaerft(g, M, L, bombe, weiter = true) {
   bombe.scharf = false
   if (bombe.lampe) {
     bombe.lampe.material.color.setHex(GRUEN)
@@ -123,6 +124,7 @@ function entschaerft(g, M, L, bombe) {
   }
   if (bombe.auto) bombe.auto.hp = bombe.hp
   g.hud?.feed?.('Zünder <em>entschärft</em>')
+  if (!weiter) return
   const rest = L.bomben.find((q) => q.scharf)
   if (!rest) return
   g.give('health', 40)
@@ -178,17 +180,18 @@ function hochgehen(g, L) {
 // Je Schritt: erledigte Zünder erkennen, Lampen blinken lassen, in der letzten Minute piepen (immer schneller)
 function schritt(g, M, L, dt) {
   if (L.aus) return
+  // Erst die erledigten Zünder: der letzte beendet den Einsatz im selben Schritt, auch er wird noch grün
+  const ziele = g.einsatz?.mission.ziele() || []
+  for (const q of L.bomben) {
+    if (!q.scharf) continue
+    for (const z of ziele) if (z.id === q.id && z.status === 'geschafft') entschaerft(g, M, L, q, !g.ergebnis)
+  }
   if (g.ergebnis) {
     L.aus = true
     if (g.ergebnis.grund === 'frist') hochgehen(g, L)
     return
   }
   L.zeit += dt
-  const ziele = g.einsatz?.mission.ziele() || []
-  for (const q of L.bomben) {
-    if (!q.scharf) continue
-    for (const z of ziele) if (z.id === q.id && z.status === 'geschafft') entschaerft(g, M, L, q)
-  }
   if ((L.blink -= dt) > 0) return
   const rest = FRIST - L.zeit
   L.blink = rest > 60 ? 1 : rest > 30 ? 0.5 : rest > 10 ? 0.25 : 0.125

@@ -237,6 +237,8 @@ export function createKi(S) {
     const T = clamp(dist / 12, 0.9, 1.7), yaw = Math.atan2(lageS.ax - e.pos.x, lageS.az - e.pos.z)
     pA.x = e.pos.x + Math.sin(yaw) * 0.5; pA.y = e.pos.y + 1.75; pA.z = e.pos.z + Math.cos(yaw) * 0.5
     const zx = lageS.ax + (rnd() - 0.5) * 2.4, zz = lageS.az + (rnd() - 0.5) * 2.4, zy = pl.pos.y + 0.2
+    // Nicht auf die Geisel: steht ein Begleiter im Wirkkreis, bleibt die Granate am Gürtel
+    for (const b of enemies) if (b.begleiter && b.alive && Math.hypot(b.pos.x - zx, b.pos.z - zz) < 8) return
     wurf(zx - pA.x, zy - pA.y, zz - pA.z, T, wv)
     pB.x = pA.x + wv[0] * T / 2; pB.y = pA.y + wv[1] * T / 2 - 0.5 * 9.81 * (T / 2) ** 2; pB.z = pA.z + wv[2] * T / 2
     let frei = S.welt.losTo(pA, pB)

@@ -63,7 +63,7 @@ const webglForced = /webgl/.test(location.hash)
 let api = null, running = false, wantedState = null
 // Kampagne (nur bei game.kampagne): Missionswahl, Pause, Abschluss und Musik hängen an hud.shell – siehe boot()
 let shell = null, menue = null, musik = null, auswahl = null
-let setView = null, setDisp = null, zeigePause = null, zeigeAbschluss = null
+let setView = null, setDisp = null, zeigePause = null, zeigeAbschluss = null, weiterSpielen = null, wartFang = false
 // „Sofort anwenden“ aus dem Assets-Reiter: Boden/Himmel live im laufenden Spiel, bleibt bis zum Neuladen
 // (auch über „Neustart“). Fest wird es erst, wenn Claude es in game.js einträgt („Behalten“).
 const liveWorld = {}
@@ -334,14 +334,15 @@ function setupUI(spec) {
   const syncFs = () => { $('fullBtn').querySelector('span').textContent = fsEl() ? 'Fenster' : 'Vollbild' }
   document.addEventListener('fullscreenchange', syncFs); document.addEventListener('webkitfullscreenchange', syncFs)
   $('restartBtn').onclick = () => restartGame?.()
-  $('pauseBtn').onclick = () => { if (!api) return; api.g.paused = !api.g.paused; syncPause() }
+  $('pauseBtn').onclick = () => { if (!api) return; if (shell && api.g.paused && running) weiterSpielen(); else { api.g.paused = !api.g.paused; syncPause() } }
 }
 let shownPause = null
 function syncPause() {
   const p = !!api?.g.paused
   // Kampagne: Pause-Schirm über der Bühne (nicht im Fotomodus, nicht über dem Ende-Schirm, nicht beim Stil-Durchlauf)
   if (menue && api) {
-    const soll = p && running && !photo?.on && !thumbs.busy && $('overOv').classList.contains('hidden')
+    // Solange der Maus-Fang angefordert ist (wartFang), bleibt der Schirm zu: er gäbe die Maus sofort wieder frei
+    const soll = p && running && !wartFang && !photo?.on && !thumbs.busy && $('overOv').classList.contains('hidden')
     if (soll !== menue.offen('pause')) { if (soll) zeigePause(); else menue.zu('pause') }
   }
   if (p === shownPause) return; shownPause = p
@@ -592,15 +593,39 @@ async function boot() {
       ...['sens', 'invertY', 'fov', 'vol', 'sfx', 'music'].map(k => VIEW_ROWS.find(r => r.key === k)).filter(Boolean)
         .map(r => ({ key: r.key, label: r.group === 'Ton' ? 'Ton: ' + r.label : r.label, typ: r.type === 'toggle' ? 'schalter' : 'bereich', wert: view[r.key], min: r.min, max: r.max, schritt: r.step, einheit: r.unit })),
     ]
+    // Weiterspielen braucht den Maus-Fang, und den gibt der Browser nur zu einem Klick. Kommt er (noch) nicht, bleibt das
+    // Spiel pausiert, bis pointerlockchange ihn meldet – sonst liefe es mit freier Maus weiter. Ohne Maus-Fang
+    // (Handy, Gamepad, andere Laufzeiten) geht es gleich weiter.
+    const padDa = () => { try { return [...(navigator.getGamepads?.() || [])].some(p => p?.connected) } catch { return false } }
+    const fangNoetig = () => !!api?.lock && !touchOnly && document.pointerLockElement !== canvas && !padDa()
+    const fange = () => { wartFang = true; api.lock() }
+    document.addEventListener('pointerlockchange', () => {
+      if (!wartFang || document.pointerLockElement !== canvas) return
+      wartFang = false
+      if (api && running) { api.g.paused = false; syncPause() }
+    })
+    // Ein Fehler kann vorläufig sein: die Laufzeit fragt erst mit rohen Mausdaten und sonst noch einmal ohne
+    document.addEventListener('pointerlockerror', () => setTimeout(() => {
+      if (wartFang && document.pointerLockElement !== canvas) { wartFang = false; syncPause(); hud.toast('Zum Weiterspielen auf „Weiter“ klicken', 1800) }
+    }, 400))
+    weiterSpielen = () => {
+      if (!api) return
+      if (fangNoetig()) { fange(); api.g.paused = true } // api.lock hebt eine Esc-Pause sofort auf: bis der Fang steht, bleibt sie
+      else { api.g.paused = false; if (!touchOnly) api.lock?.() }
+      syncPause()
+    }
     const AKTION = {
       mission: id => neustart({ mission: id }),
       stufe: id => neustart({ stufe: id }),
       naechste: () => neustart(naechsteId ? { mission: naechsteId } : null),
       checkpoint: () => neustart(null, { checkpoint: cpStand }),
       menue: () => neustart(),
-      // Neustart aus der Pause: gleich weiterspielen (fängt der Browser die Maus nicht, genügt ein Klick ins Bild)
-      neustart: () => einzeln(async () => { await neuBauen(null); api.lock?.() }),
-      weiter: () => { if (!api) return; api.g.paused = false; api.lock?.(); syncPause() },
+      // Neustart aus der Pause: den Maus-Fang noch im Klick anfordern; das neue Spiel wartet pausiert, bis er steht
+      neustart: () => {
+        if (api && fangNoetig()) fange()
+        return einzeln(async () => { await neuBauen(null); if (wartFang && document.pointerLockElement !== canvas) { api.g.paused = true; syncPause() } })
+      },
+      weiter: () => weiterSpielen(),
       einstellungen: () => menue.zeige('einstellungen', { zeilen: zeilen() }),
       einstellung: ({ key, wert }) => { if (key === 'quality') setDisp('quality', wert); else setView(key, wert) },
     }
@@ -783,7 +808,11 @@ async function boot() {
         }else if(!window.__hub.manual)api.moto.view(null)
       }
       // Während einer Motocross-Wiederholung ist P „weiter“ (überspringen), nicht Pause
-      if (i.pause && running && !api.moto?.replay?.on) { api.g.paused = !api.g.paused; hud.toast(api.g.paused ? 'Pause' : 'Weiter', 700); if (shell && !api.g.paused) api.lock?.() }
+      if (i.pause && running && !api.moto?.replay?.on) {
+        if (shell && api.g.paused) weiterSpielen() // Kampagne: Maus-Fang erst mit einem Klick, bis dahin bleibt die Pause
+        else api.g.paused = !api.g.paused
+        if (!wartFang) hud.toast(api.g.paused ? 'Pause' : 'Weiter', 700)
+      }
       syncPause()
       if (i.camNext) setTimeout(syncChips)
       api.setInput(running ? i : { throttle: 0, steer: 0 })
@@ -868,6 +897,7 @@ async function boot() {
     if (probeLauf) throw new Error('Es läuft schon ein Probespiel.')
     if (RT !== 'foot') throw new Error('Für diese Laufzeit gibt es noch keinen Probespiel-Fahrer.')
     const H = window.__hub, warManual = H.manual, vorher = auswahl && { ...auswahl }
+    let botSpiel = null
     probeLauf = { stopp: false }
     try {
       const [{ spieleDurch, createAutopilot }, { footFahrer }] = await Promise.all([import('../kit/probebot.js'), import('../kit/foot/bot.js')])
@@ -876,7 +906,7 @@ async function boot() {
       probeStart = true
       try { if (shell) await shell.neustart({ mission, stufe }); else await neuBauen(null) } finally { probeStart = false }
       menue?.zu('missionen'); $('startOv').classList.add('hidden'); running = true; musik?.start('einsatz')
-      const a = api, fahrer = footFahrer(a, { seed, gott })
+      const a = botSpiel = api, fahrer = footFahrer(a, { seed, gott })
       const bericht = echt ? await echtLauf(a, fahrer, createAutopilot, maxSchritte) : await spieleDurch({ api: a, fahrer, maxSchritte })
       return { ...bericht, mission: shell ? auswahl.mission : null, stufe: shell ? auswahl.stufe : null }
     } finally {
@@ -884,6 +914,11 @@ async function boot() {
       if (vorher) auswahl = vorher // die Wahl des Spielers gilt weiter
       H.manual = warManual
       if (!warManual && !rafId) { last = performance.now(); rafId = requestAnimationFrame(frame) }
+      // Ohne Ende abgebrochen (Abbrechen, Zeit, Hänger, Fehler): das Spiel des Bots zählt nicht (shell.probe) und ist
+      // vielleicht eine andere Mission als die gewählte – zurück zur Einsatzbesprechung der Wahl des Spielers
+      if (shell && botSpiel && api === botSpiel && !api.g.ergebnis) {
+        try { await shell.neustart(vorher) } catch (e) { console.error(e) }
+      }
     }
   }
   // System-Reiter: Probespiel in Echtzeit, Ergebnis je Grafikstufe im Spielstand (Soll aus spec.leistung)

@@ -353,7 +353,7 @@ function welt(ziele, id = 'probe') {
   check(werte(zwoelf, def, 1).punkte === 1200 && werte(zwoelf, def, 1).sterne === 2 && werte({ ...zwoelf, erlitten: 151 }, def, 1).sterne === 1 && mitPar(9000).sterne === 1, 'werte: 2 Sterne genau ab 60 %, geschafft ist immer 1 Stern')
   const veteran = werte(lauf, def, 1.3), rekrut = werte(lauf, def, 0.8)
   check(veteran.punkte === Math.round(r.punkte * 1.3) && rekrut.punkte === Math.round(r.punkte * 0.8) && veteran.zeilen.at(-1).label === 'Stufe' && veteran.zeilen.at(-1).wert === '×1,3' && veteran.zeilen.reduce((s, z) => s + z.punkte, 0) === veteran.punkte, 'werte: Stufen-Faktor als Zahl, eigene Zeile')
-  check(werte(nackt, { ...def, par: { zeit: 200, punkte: 1200 } }, 0.8).sterne === 2 && werte(nackt, { ...def, par: { zeit: 200, punkte: 1200 } }, 1.3).sterne === 3, 'werte: der Faktor wirkt auf die Sterne')
+  check(werte(nackt, { ...def, par: { zeit: 200, punkte: 1000 } }, 0.8).sterne === 3 && werte(nackt, { ...def, par: { zeit: 200, punkte: 1200 } }, 1.3).sterne === 2, 'werte: Sterne messen die Leistung, der Stufen-Faktor hebt nur die Punkte')
   const aus = werte({ ...lauf, geschafft: false }, def, 1)
   check(aus.sterne === 0 && aus.geschafft === false && !aus.zeilen.some(z => z.label === 'Zeit' || z.label === 'Einsatz erfüllt'), 'werte: gescheitert = 0 Sterne, keine Abschluss- und Zeitpunkte')
   const leer = werte({}, { id: 'l', par: { zeit: 100, punkte: 1000 }, ziele: [ziel('a', 'erreichen', { ort: 'a' })] })
