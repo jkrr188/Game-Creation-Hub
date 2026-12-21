@@ -14,7 +14,8 @@ VIRT.set('dist/hub/games/dreckflug-mx/assets/__test__/model.glb', makeGlb())
 for (const g of ['schrott-derby', 'dreckflug-mx']) { const a = `dist/hub/games/${g}/assets`; VIRT.set(`${a}/__welt__/model.glb`, makeWorldGlb()); VIRT.set(`${a}/__himmel__/sky.hdr`, makeHdr(256, 128)) }
 const srv = createServer((q, s) => { const f = join(root, decodeURIComponent(q.url.split('?')[0].split('#')[0]).replace(/^\/$/, '/index.html')); const v = VIRT.get(f); if (!v && !existsSync(f)) { s.writeHead(404); return s.end() } s.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); s.end(v || readFileSync(f)) }).listen(0)
 const url = `http://127.0.0.1:${srv.address().port}/index.html`
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+// --expose-gc: die Stil-Schleifen räumen nach jeder Kombination auf (gibt Grafik-Speicher früher frei)
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--js-flags=--expose-gc'] })
 let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
 // Kontrast (WCAG) zweier berechneter Farben 'rgb(…)' – läuft im Browser
@@ -714,34 +715,29 @@ await run('Grafik-Looks', { viewport: { width: 1000, height: 420 } }, '#webgl&q=
   await H(() => { window.__hub.manual = false })
 })
 // Alle Spiele × alle Art-Styles × Niedrig/Hoch/Kino: startet, malt, keine Nachbearbeitungs-Fehler
-// Je Stufe eine frische Seite: SwiftShader behält jedes übersetzte Shader-Programm, 45 Kombinationen in einer Seite
-// trieben den Grafik-Prozess auf 7–11 GB (Speicher voll → „Shader Error … VALIDATE_STATUS false“).
 for (const spiel of ['schrott-derby', 'dreckflug-mx', 'haeuserkampf', 'sternensprung']) {
-  const bad = []; let nStyles = 0
-  for (const t of ['low', 'high', 'kino']) {
-    await run(`Stile ${spiel} ${t}`, { viewport: { width: 800, height: 450 } }, '#webgl&q=high', async page => {
-      // Nur noch auf Anfrage malen: jede Kombination wird unten per stepFrames gemalt und geprüft, die Hintergrund-Schleife würde nur bremsen
-      const pre = await page.evaluate(() => { window.__hub.manual = true; return window.__hub.gfx().defs })
-      if (t === 'low') {
-        const want = { 'schrott-derby': 'on', 'dreckflug-mx': 'on', haeuserkampf: 'off', sternensprung: 'off' }[spiel]
-        check(pre.motion === want, `${spiel}: Spiel-Profil aus game.js (Bewegungsunschärfe ${pre.motion})`)
-      }
+  await run(`Stile ${spiel}`, { viewport: { width: 800, height: 450 } }, '#webgl&q=high', async page => {
+    // Nur noch auf Anfrage malen: jede Kombination wird unten per stepFrames gemalt und geprüft, die Hintergrund-Schleife würde nur bremsen
+    const pre = await page.evaluate(() => { window.__hub.manual = true; return window.__hub.gfx().defs })
+    const want = { 'schrott-derby': 'on', 'dreckflug-mx': 'on', haeuserkampf: 'off', sternensprung: 'off' }[spiel]
+    check(pre.motion === want, `${spiel}: Spiel-Profil aus game.js (Bewegungsunschärfe ${pre.motion})`)
+    const bad = []
+    for (const t of ['low', 'high', 'kino']) {
       await page.evaluate(t => window.__hub.setTier(t), t)
-      const styles = await page.evaluate(() => window.__hub.styles()); nStyles = styles.length
-      for (const st of styles) {
-        await page.evaluate(s => window.__hub.game().setStyle(s), st); await page.evaluate(() => window.__hub.stepFrames(2))
+      for (const st of await page.evaluate(() => window.__hub.styles())) {
+        // gc: alte Materialien/Programme sofort freigeben – sonst wächst der Grafik-Prozess auf 7–11 GB (Speicher voll → Shader-Fehler)
+        await page.evaluate(s => window.__hub.game().setStyle(s), st); await page.evaluate(() => { window.__hub.stepFrames(2); window.gc?.() })
         const f = await page.evaluate(() => ({ e: window.__hub.post().error, s: window.__hub.game().style, q: window.__hub.tier() }))
         if (f.e || f.s !== st || f.q !== t) bad.push(`${t}/${st}: ${f.e || f.s + '/' + f.q}`)
       }
-      if (t !== 'kino') return
-      check(!bad.length, `${spiel}: ${nStyles} Art-Styles × Niedrig/Hoch/Kino ohne Fehler ${bad.slice(0, 3).join(' | ')}`)
-      // Alter Name 'pixel' (gespeicherte Stände) läuft als Retro
-      await page.evaluate(() => window.__hub.game().setStyle('pixel')); await page.evaluate(() => window.__hub.stepFrames(1))
-      check(!(await page.evaluate(() => window.__hub.post().error)) && (await page.evaluate(() => window.__hub.post().effects)).includes('Retro-Pixel'), `${spiel}: alter Stil-Name „pixel“ läuft als Retro`)
-      await page.evaluate(() => { window.__hub.game().setStyle('realistic'); window.__hub.setTier('kino') }); await page.evaluate(() => window.__hub.stepFrames(30))
-      await page.screenshot({ path: `dist/shot-kino-${spiel}.png` })
-    }, spiel)
-  }
+    }
+    check(!bad.length, `${spiel}: ${await page.evaluate(() => window.__hub.styles().length)} Art-Styles × Niedrig/Hoch/Kino ohne Fehler ${bad.slice(0, 3).join(' | ')}`)
+    // Alter Name 'pixel' (gespeicherte Stände) läuft als Retro
+    await page.evaluate(() => window.__hub.game().setStyle('pixel')); await page.evaluate(() => window.__hub.stepFrames(1))
+    check(!(await page.evaluate(() => window.__hub.post().error)) && (await page.evaluate(() => window.__hub.post().effects)).includes('Retro-Pixel'), `${spiel}: alter Stil-Name „pixel“ läuft als Retro`)
+    await page.evaluate(() => { window.__hub.game().setStyle('realistic'); window.__hub.setTier('kino') }); await page.evaluate(() => window.__hub.stepFrames(30))
+    await page.screenshot({ path: `dist/shot-kino-${spiel}.png` })
+  }, spiel)
 }
 for (const [spiel, short] of [['schrott-derby', 'derby'], ['dreckflug-mx', 'moto']]) {
   await run(`Kino-Grafik ${short}`, { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 }, '#webgl&q=ultra', async page => {
