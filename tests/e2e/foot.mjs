@@ -238,6 +238,45 @@ await run('Zu Fuß Desktop', { viewport: { width: 1280, height: 720 } }, '#webgl
   await page.evaluate(() => window.__hub.restart()); await page.waitForFunction(() => window.__hub.game()?.player()); await steps(page, 5)
   const rs = await page.evaluate(() => ({ en: window.__hub.game().g.enemies().length, hp: window.__hub.state().player.hp, n: document.querySelectorAll('.foot-hud').length }))
   check(rs.en === 1 && rs.hp === 100 && rs.n === 1, `Neustart: frisch, ein HUD (${JSON.stringify(rs)})`)
+
+  // Rutschen: im Sprint ducken → die Figur gleitet geduckt weiter, bis die Reibung sie bremst
+  await steps(page, 40, { moveY: 1, sprint: true })
+  const rutsch = await page.evaluate(() => {
+    const H = window.__hub, p = H.game().player(), z0 = p.pos.z
+    H.stepFrames(1, { moveY: 1, sprint: true, crouch: true })
+    const t = p.slideT, geduckt = p.crouched
+    let n = 1
+    for (; n < 90 && p.slideT > 0; n++) H.stepFrames(1, { moveY: 1, crouch: true })
+    return { t, geduckt, n, weg: z0 - p.pos.z, aus: p.slideT }
+  })
+  check(rutsch.t > 0 && rutsch.geduckt && rutsch.weg > 3 && rutsch.aus <= 0, `Rutschen: Ducken im Sprint gleitet ${f1(rutsch.weg)} m in ${rutsch.n} Schritten (slideT ${rutsch.t.toFixed(2)} s)`)
+  await steps(page, 30)
+  // Lehnen: beim Zielen zur Seite, das Auge wandert mit; losgelassen geht es zurück
+  await steps(page, 30, { aim: true, lean: 1 })
+  const lehn = await page.evaluate(() => { const p = window.__hub.game().player(); return { lean: p.lean, off: p.leanOff } })
+  await steps(page, 30)
+  const gerade = await page.evaluate(() => window.__hub.game().player().lean)
+  check(lehn.lean > 0.8 && lehn.off > 0.25 && Math.abs(gerade) < 0.05, `Lehnen: ${lehn.lean.toFixed(2)} nach rechts, Auge ${lehn.off.toFixed(2)} m versetzt, danach wieder gerade (${gerade.toFixed(2)})`)
+  // Ereignis-Bus: g.on('kill') hört neben dem Hook mit, abmelden wirkt, kein Fehler bleibt hängen
+  const bus = await page.evaluate(() => {
+    const H = window.__hub, a = H.game(), g = a.g, gehoert = []
+    const ab = g.on('kill', k => gehoert.push(k))
+    const e1 = g.enemies()[0]; g.damage(e1, 1e4); H.stepFrames(1)
+    ab()
+    const e2 = g.spawnEnemy({ pos: [6, -10] }); H.stepFrames(1); g.damage(e2, 1e4); H.stepFrames(1)
+    return { n: gehoert.length, ziel: gehoert[0]?.target === e1, pos: Number.isFinite(gehoert[0]?.pos?.x), tot: !e1.alive && !e2.alive, fehler: a.errors().length, hub: H.errors().length }
+  })
+  check(bus.n === 1 && bus.ziel && bus.pos && bus.tot && bus.fehler === 0 && bus.hub === 0, `Bus: g.on('kill') feuert einmal mit Ziel und Ort, nach dem Abmelden nicht mehr, errors() leer (${JSON.stringify(bus)})`)
+  // Schwierigkeit: rules.difficulty wirkt je Schritt auf g.schwierigkeit, die Zahlen im Spec bleiben stehen
+  const stufe = await page.evaluate(() => {
+    const H = window.__hub, g = H.game().g, s = H.spec(), vorher = g.schwierigkeit, dmg = s.enemies.damage, alt = s.rules.difficulty
+    s.rules.difficulty = 'schwer'; H.stepFrames(1)
+    const r = { vorher, jetzt: g.schwierigkeit, gleich: s.enemies.damage === dmg, dmg }
+    s.rules.difficulty = 'unsinn'; r.unbekannt = g.schwierigkeit
+    if (alt === undefined) delete s.rules.difficulty; else s.rules.difficulty = alt
+    return r
+  })
+  check(stufe.vorher === 'normal' && stufe.jetzt === 'schwer' && stufe.gleich && stufe.unbekannt === 'normal', `Schwierigkeit: rules.difficulty 'schwer' → g.schwierigkeit ${stufe.jetzt}, enemies.damage im Spec bleibt ${stufe.dmg}`)
 })
 
 // Fotomodus (echte Hub-Taste F): Waffe + HUD weg, Spiel pausiert, Esc zurück

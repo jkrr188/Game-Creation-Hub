@@ -20,6 +20,8 @@ let app
 try {
   app = await _electron.launch({ executablePath: l.bin, args: l.args, env: l.env, timeout: 60000 })
   const w = await app.firstWindow()
+  // Die App öffnet in der Bibliothek; erst die Wahl eines Spiels lädt die Engine (wie in tests/server.mjs)
+  await w.waitForSelector('#swHome[open]', { timeout: 60000 }); await w.click('#swHome .play')
   await w.waitForFunction(() => window.__hub?.ready, null, { timeout: 150000 })
   check(await w.title() === 'Spielwerk' || /Spielwerk/.test(await w.title()), `Fenstertitel (${await w.title()})`)
   const s = await w.evaluate(() => ({ app: window.spielwerkApp?.app, mode: window.spielwerkApp?.gpuMode, req: typeof require, proc: typeof process, m: window.__hub.metrics(), perf: document.getElementById('perfState').textContent, url: location.href }))

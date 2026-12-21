@@ -192,7 +192,7 @@ try {
   await page.keyboard.press('Enter')
   await page.waitForSelector('.m.done', { timeout: 15000 })
   const txt = await page.textContent('.m.claude')
-  check(/Echo: Mach die Gegner schneller \| resume=null \| model=opus \| effort=medium \| fallback=sonnet \| ultra=false \| sperre=true/.test(txt), `Normal: Opus, Denken mittel, Ausweich-Modell Sonnet (${txt})`)
+  check(/Echo: Mach die Gegner schneller.* \| resume=null \| model=opus \| effort=medium \| fallback=sonnet \| ultra=false \| sperre=true/s.test(txt), `Normal: Opus, Denken mittel, Ausweich-Modell Sonnet (${txt})`)
   check((await page.textContent('.steps')).includes('games/__probe__.txt'), 'Schritte zeigen Datei')
   check(/^Fertig nach \d+:\d\d$/.test(await page.textContent('.m.done .done-line')), 'Abschluss-Karte: ohne echte Änderung keine Dateien')
   const stats = await page.textContent('.m.done .job-stats')

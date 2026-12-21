@@ -2,7 +2,7 @@
 // headless (WebGL2/SwiftShader, Stufe Niedrig). Zwei Läufe:
 //   Desktop  Missionswahl (6 Karten, Mission 2 gesperrt), Einsatz-HUD, Regler, Haustür, Waffenschrank mit Sperre,
 //            Schwierigkeit, Zwischenstand, Freischaltung, Probespiel von Mission 1 (Bot, ohne Bild) mit Budgets,
-//            Pause-Schirm, Neustart, Fotomodus, Bild auf Mittel mit Stilwechsel
+//            Mission 3 (Frist-Uhr, zwei Ziele zugleich), Pause-Schirm, Neustart, Fotomodus, Bild auf Mittel mit Stilwechsel
 //   Handy    Start per Tipp, Knöpfe, Stick, Feuer
 // Fotos: dist/shot-haeuserkampf-*.png. Allein: npm run build && node tests/e2e/haeuserkampf.mjs
 import { createServer } from 'node:http'
@@ -25,9 +25,15 @@ let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
 const f1 = n => Number(n).toFixed(1)
 
-// Budgets auf Stufe Niedrig. Vergleich ist der Bot-Lauf von Straßenrausch (dieselbe Stadt ohne Kampagne):
-// 115 Zeichenaufrufe und 340.705 Dreiecke; erlaubt sind 125 % davon. Die Schrittzeit hat mit 8 ms viel Luft.
+// Budgets auf Stufe Niedrig, endgültig (Etappe 1). Unter SwiftShader ist die Bildrate nicht messbar, darum zählen
+// Zeichenaufrufe, Dreiecke und die Schrittzeit; echte Bilder je Sekunde misst der Knopf „Probespiel“ in der App.
+//   Mission 1 (Grundstadt)  höchstens 125 % des Bot-Laufs von Straßenrausch (dieselbe Stadt ohne Kampagne:
+//                           115 Zeichenaufrufe, 340.705 Dreiecke) – hält den Unterbau schlank.
+//   jede Mission            Obergrenze für das, was Missionen obendrauf stellen (Sperren, Trupps, Zünder, anderer
+//                           Stadtteil). Höchstwerte aus „npm run bot“ über m1 bis m6: 198 Aufrufe (m4), 449.023 Dreiecke (m5).
+// Die Schrittzeit hat mit 8 ms viel Luft (gemessen p95 unter 1 ms).
 const MAX_AUFRUFE = 143, MAX_DREIECKE = 425_900, MAX_SCHRITT_P95_MS = 8
+const MAX_AUFRUFE_MISSION = 220, MAX_DREIECKE_MISSION = 470_000
 const MAX_VERSETZT = 2 // so oft darf sich der Bot in Mission 1 aus einem Hänger versetzen
 
 async function run(name, opts, hash, fn) {
@@ -164,6 +170,17 @@ await run('Häuserkampf Desktop', { viewport: { width: 1280, height: 720 } }, '#
   await page.evaluate(() => window.__hub.photo.enter()); await page.waitForTimeout(200)
   check(!(await page.isVisible('#swStart .sw-m-missionen')), 'Fotomodus blendet die Missionswahl aus')
   await page.evaluate(() => window.__hub.photo.exit()); await page.waitForTimeout(100)
+
+  // ---------- Mission 3 „Zünder“: Frist-Uhr, zwei Ziele zugleich, Welt aus dem Missions-Patch ----------
+  // neustart prüft die Sperre nicht (die liegt nur im Menü); stepFrames blendet die Einsatzbesprechung aus
+  await page.evaluate(() => window.__hub.neustart({ mission: 'm3' })); await bereit(page); await steps(page, 40)
+  const m3 = await page.evaluate(() => { const H = window.__hub, g = H.game().g, w = H.spec().world, uhr = () => document.querySelector('.foot-hud .fh-timer')?.textContent || '', uhr0 = uhr(); H.stepFrames(90); return { einsatz: H.spec().einsatz?.id, zeit: w.zeit, seed: w.viertel.seed, uhr0, uhr: uhr(), marks: document.querySelectorAll('.fh-mark').length, ziele: g.einsatz.mission.ziele().map(z => z.status).join(','), draw: H.drawInfo(), fehler: H.errors().length } })
+  check(m3.einsatz === 'm3' && m3.zeit === 'tag' && m3.seed === 7, `Mission 3 geladen: Einsatz ${m3.einsatz}, Welt aus dem Patch (${m3.zeit}, Stadtteil ${m3.seed})`)
+  check(m3.uhr0 === '4:00' && /^3:5\d$/.test(m3.uhr) && await page.isVisible('.foot-hud .fh-timer'), `Mission 3: Frist-Uhr sichtbar und läuft (${m3.uhr0} → ${m3.uhr})`)
+  check(m3.marks === 2 && m3.ziele === 'aktiv,aktiv', `Mission 3: ${m3.marks} Ziel-Marker, beide Zünder zugleich offen (${m3.ziele})`)
+  check(m3.draw.calls > 0 && m3.draw.calls <= MAX_AUFRUFE_MISSION && m3.draw.tris <= MAX_DREIECKE_MISSION && m3.fehler === 0, `Mission 3 Budget am Start: ${m3.draw.calls} Zeichenaufrufe (≤ ${MAX_AUFRUFE_MISSION}), ${m3.draw.tris} Dreiecke (≤ ${MAX_DREIECKE_MISSION}), ${m3.fehler} Fehler`)
+  await page.screenshot({ path: 'dist/shot-haeuserkampf-m3.png' })
+  await page.evaluate(() => window.__hub.neustart({ mission: 'm1' })); await bereit(page)
 
   // ---------- Pause-Schirm, Neustart, Fotomodus ----------
   // Unter Pointer-Lock erreicht ein echter Klick den Knopf nicht, darum per click() ausgelöst
