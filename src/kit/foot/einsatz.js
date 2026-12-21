@@ -148,7 +148,7 @@ export function starteEinsatz(g, kampagne, { zustand } = {}) {
     const st = g.stats || {}
     let neben = 0; for (const z of mission.ziele()) if (z.optional && z.status === 'geschafft') neben++
     const w = werte({ zeit: mission.zeit, schuesse: st.schuesse, treffer: st.treffer, kopf: st.kopf, erlitten: st.erlitten, optional: neben, geschafft }, def, faktor.punkte)
-    const text = geschafft ? `Zeit ${mss(w.zeit)} · ${w.punkte.toLocaleString('de-DE')} Punkte` : GRUND[grund] || String(grund || GRUND.abbruch)
+    const text = geschafft ? `Zeit ${mss(Math.round(w.zeit))} · ${w.punkte.toLocaleString('de-DE')} Punkte` : GRUND[grund] || String(grund || GRUND.abbruch)
     return { ...w, mission: def.id, stufe, grund: geschafft ? null : grund || 'abbruch', text, neu: [], rekord: false, checkpoint: geschafft || !cp ? null : stand() }
   }
   // Schließt den Einsatz ab (einmal): werten, Fortschritt melden (nicht im Probespiel), Anzeigen räumen

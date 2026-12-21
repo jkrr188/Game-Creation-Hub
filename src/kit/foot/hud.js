@@ -114,8 +114,9 @@ const CSS = `
 .fh-balken{position:absolute;left:50%;top:68%;transform:translateX(-50%);width:min(260px,64vw);display:none;text-align:center;font-size:13px}
 .fh-balken.on{display:block}
 .fh-balken i{display:block;height:8px;margin-top:5px;border-radius:4px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.55);overflow:hidden}
-.fh-balken i b{display:block;height:100%;width:0;background:#ffc21a}
-.foot-hud.touch .fh-ziele{left:12px;top:108px;font-size:12px}.foot-hud.touch .fh-use{top:36%}
+.fh-balken i b{display:block;height:100%;width:0;background:#ffc21a;transition:width .1s linear}
+.foot-hud.touch .fh-ziele{left:12px;top:108px;font-size:12px}.foot-hud.touch .fh-use,.foot-hud.touch .fh-balken{top:36%}
+.foot-hud.touch.balken .fh-use{display:none}
 .foot-touch .use{display:none;left:50%;bottom:72px;width:136px;height:50px;margin-left:-68px;border-radius:14px;background:rgba(255,194,26,.85);color:#14191c;font-size:14px}
 .foot-touch .use.da{display:block}.foot-touch .use.on{background:#fff}
 .fs-schloss{flex:none;margin-right:7px;vertical-align:-1px}
@@ -212,6 +213,7 @@ export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
   }
   return {
     touch: T, hasTouch: !!tc, schrank,
+    get benutzbar() { return !!last.use }, // steht gerade ein Benutzen-Hinweis da? (E gehört dann dem Ziel, nicht dem Schrank)
     setAim(on) { tc?.querySelector('.aim').classList.toggle('on', on); T.aim = on },
     // s: { hp, maxHp, mag, reserve, weapon, mode, attach, spreadPx, ads, scope, hint, stamina, slots: [[nr, name, on]], low }
     update(s) {
@@ -261,7 +263,7 @@ export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
     // Fortschrittsbalken unter dem Fadenkreuz (v 0..1) mit Text darüber. v = null → weg
     balken(text, v) {
       const an = v != null
-      set('balkenAn', an, x => { balkenEl.classList.toggle('on', x) })
+      set('balkenAn', an, x => { balkenEl.classList.toggle('on', x); root.classList.toggle('balken', x) }) // Handy: der Balken steht dann an der Stelle des Hinweises (unten läge er unter dem Knopf BENUTZEN)
       if (!an) return
       set('balkenT', text || '', x => { balkenEl.firstChild.textContent = x })
       set('balkenV', Math.round(Math.max(0, Math.min(1, v)) * 100), x => { balkenEl.lastChild.firstChild.style.width = x + '%' })

@@ -113,7 +113,7 @@ export function createBild(S) {
     else if (!touch && !S.eingabe.locked && S.eingabe.running() && !g.paused) hint = 'Klicken – Maus fangen'
     else if (g.paused && S.eingabe.pausedByLock) hint = 'Pause – klicken zum Weiterspielen'
     else if (touch && asp < 0.8 && g.time < 8) hint = 'Tipp: Handy quer halten'
-    else if (!touch && S.schrank.lager.length && g.time < 9) hint = 'E – Waffenschrank'
+    else if (!touch && S.schrank.lager.length && g.time < 9 && !fhud.benutzbar) hint = 'E – Waffenschrank'
     fhud.update({ hp: pl.hp, maxHp: pl.maxHp, mag: a.mag, reserve: a.reserve, low: a.mag <= Math.ceil(w.mag * 0.25), weapon: w.name, mode: MODE_NAMES[mode] || mode,
       attach: w.attach.map(x => ATTACHMENTS[x].name).join(' · '), spreadPx, ads: pl.ads > 0.6 && w.type !== 'grenade', scope: S.viewmodel.vm.scoped, hint, stamina: pl.stamina,
       slots: pl.weapons.map((id, i) => [i + 1, WEAPONS[id].short || WEAPONS[id].name, i === pl.cur]) })
