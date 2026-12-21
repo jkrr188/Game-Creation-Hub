@@ -1,7 +1,9 @@
-// Selbsttest Beispielspiel „Häuserkampf“ (runtime 'foot' + Bau-Kit-Stadtviertel) im echten Hub (dist/hub), headless
-// (WebGL2/SwiftShader, Stufe Niedrig): lädt ohne Fehler, Regler-Gruppen, ins Haus laufen (Haustür geht auf),
-// Gegner abschießen, Abschnitte und Gegenangriffe zählen, Regler wirkt live (über die Leiste), Sieg „Straße frei!“,
-// Bild auf Mittel mit Stilwechsel, Handy-Knöpfe.
+// Selbsttest Beispielspiel „Häuserkampf“ (runtime 'foot' + Bau-Kit-Stadtviertel + Kampagne) im echten Hub (dist/hub),
+// headless (WebGL2/SwiftShader, Stufe Niedrig). Zwei Läufe:
+//   Desktop  Missionswahl (6 Karten, Mission 2 gesperrt), Einsatz-HUD, Regler, Haustür, Waffenschrank mit Sperre,
+//            Schwierigkeit, Zwischenstand, Freischaltung, Probespiel von Mission 1 (Bot, ohne Bild) mit Budgets,
+//            Pause-Schirm, Neustart, Fotomodus, Bild auf Mittel mit Stilwechsel
+//   Handy    Start per Tipp, Knöpfe, Stick, Feuer
 // Fotos: dist/shot-haeuserkampf-*.png. Allein: npm run build && node tests/e2e/haeuserkampf.mjs
 import { createServer } from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -23,6 +25,11 @@ let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
 const f1 = n => Number(n).toFixed(1)
 
+// Budgets auf Stufe Niedrig. Vergleich ist der Bot-Lauf von Straßenrausch (dieselbe Stadt ohne Kampagne):
+// 115 Zeichenaufrufe und 340.705 Dreiecke; erlaubt sind 125 % davon. Die Schrittzeit hat mit 8 ms viel Luft.
+const MAX_AUFRUFE = 143, MAX_DREIECKE = 425_900, MAX_SCHRITT_P95_MS = 8
+const MAX_VERSETZT = 2 // so oft darf sich der Bot in Mission 1 aus einem Hänger versetzen
+
 async function run(name, opts, hash, fn) {
   if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return
   const ctx = await browser.newContext(opts); const page = await ctx.newPage()
@@ -39,17 +46,32 @@ async function run(name, opts, hash, fn) {
   await ctx.close()
 }
 const steps = (page, n, inp = {}) => page.evaluate(([n, inp]) => window.__hub.stepFrames(n, inp), [n, inp])
+// nach einem Neubau (Mission, Stufe, Zwischenstand): Start-Knopf wieder frei und das neue Spiel steht
+const bereit = page => page.waitForFunction(() => !document.getElementById('playBtn').disabled && window.__hub.game()?.player(), null, { timeout: 60000 })
+const endeSchirm = (page, titel) => page.waitForFunction(t => document.getElementById('overHead').textContent === t && !document.getElementById('overOv').classList.contains('hidden'), titel, { timeout: 8000 }).catch(() => { })
 
 await run('Häuserkampf Desktop', { viewport: { width: 1280, height: 720 } }, '#webgl&q=low', async page => {
-  // Gegner harmlos machen (Treffsicherheit 0), damit der Test nicht vom Zufall abhängt
-  await page.evaluate(() => { const s = window.__hub.spec(); s.enemies.accuracy = 0; s.enemies.damage = 0 })
-  const info = await page.evaluate(() => { const a = window.__hub.game(), g = a.g; return { title: document.getElementById('gameTitle').textContent, rt: !!a.foot, houses: g.houses.length, en: g.enemies().length, info: g.info, marks: document.querySelectorAll('.fh-mark').length, groups: [...document.querySelectorAll('#tune .tg-name')].map(e => e.textContent) } })
+  // ---------- Missionswahl ----------
+  const wahl = await page.evaluate(() => ({ karten: [...document.querySelectorAll('#swStart .sw-m-karte')].map(k => ({ name: k.querySelector('.sw-m-name')?.textContent, zu: k.disabled, an: k.classList.contains('sw-m-gewaehlt') })), start: document.getElementById('playBtn').textContent, offen: !document.getElementById('startOv').classList.contains('hidden') }))
+  check(wahl.offen && wahl.karten.length === 6 && wahl.karten[0].an && !wahl.karten[0].zu && wahl.karten.slice(1).every(k => k.zu), `Missionswahl: 6 Karten, „${wahl.karten[0]?.name}“ gewählt, Mission 2 bis 6 gesperrt`)
+  check(wahl.start === 'Einsatz starten' && await page.isVisible('#playBtn'), 'Start-Knopf „Einsatz starten“ ist im Bild')
+  await page.screenshot({ path: 'dist/shot-haeuserkampf-missionen.png' })
+
+  // ---------- Einsatz-HUD ----------
+  // Gegner harmlos machen (Treffsicherheit 0), damit der Test nicht vom Zufall abhängt; die Werte kommen unten zurück
+  const werk = await page.evaluate(() => { const e = window.__hub.spec().enemies, w = { accuracy: e.accuracy, damage: e.damage }; e.accuracy = 0; e.damage = 0; return w })
+  const info = await page.evaluate(() => { const H = window.__hub, a = H.game(), g = a.g; return { title: document.getElementById('gameTitle').textContent, rt: !!a.foot, houses: g.houses.length, en: g.enemies().length, waffen: a.player().weapons.join(','), einsatz: H.spec().einsatz, groups: [...document.querySelectorAll('#tune .tg-name')].map(e => e.textContent) } })
   check(info.title === 'Häuserkampf' && info.rt, `Spiel geladen, Laufzeit Zu Fuß (${info.title})`)
-  check(info.houses >= 3 && info.en >= 10, `Stadtviertel: ${info.houses} begehbare Häuser, ${info.en} Gegner`)
-  await steps(page, 40) // das Spiel prüft sein Ziel erst nach 0,5 s und setzt dann die Raute
-  check(/^Abschnitt 1\/3/.test(await page.evaluate(() => window.__hub.game().g.info)), `Ziel im HUD (${await page.evaluate(() => window.__hub.game().g.info)})`)
-  check(await page.evaluate(() => document.querySelectorAll('.fh-mark').length) >= 1, 'Ziel-Markierung „Abschnitt 1“ sichtbar')
+  check(info.houses >= 3 && info.en >= 10 && info.en <= 12, `Stadtviertel: ${info.houses} begehbare Häuser, ${info.en} Gegner in zwei Abschnitten`)
+  check(info.einsatz?.id === 'm1' && info.einsatz.stufe === 'normal' && info.waffen === 'gewehr,pistole,granate', `Einsatz m1 auf Stufe normal, Startausrüstung ${info.waffen}`)
+  await steps(page, 40)
+  const hud = await page.evaluate(() => ({ info: window.__hub.game().g.info, marks: document.querySelectorAll('.fh-mark').length, ziele: document.querySelector('.foot-hud .fh-ziele')?.innerText || '', draw: window.__hub.drawInfo() }))
+  check(/^Straße frei/.test(hud.info), `Ziel im HUD (${hud.info})`)
+  check(hud.marks >= 1, `Ziel-Markierung sichtbar (${hud.marks})`)
+  check(/Ersten Abschnitt räumen/.test(hud.ziele) && await page.isVisible('.foot-hud .fh-ziele'), `Zielliste sichtbar (${hud.ziele.replace(/\s+/g, ' ')})`)
+  check(hud.draw.calls > 0 && hud.draw.calls <= MAX_AUFRUFE && hud.draw.tris <= MAX_DREIECKE, `Budget am Start: ${hud.draw.calls} Zeichenaufrufe (≤ ${MAX_AUFRUFE}), ${hud.draw.tris} Dreiecke (≤ ${MAX_DREIECKE})`)
   check(['Waffe', 'Aufsätze', 'Spieler', 'Gegner', 'Welt'].every(g => info.groups.includes(g)), `Regler-Gruppen: ${info.groups.join(' · ')}`)
+  await page.screenshot({ path: 'dist/shot-haeuserkampf-einsatz.png' })
 
   // In ein Haus laufen: vor die Haustür stellen, geradeaus gehen → Tür geht auf, Spieler ist drinnen
   const prep = await page.evaluate(() => {
@@ -64,25 +86,10 @@ await run('Häuserkampf Desktop', { viewport: { width: 1280, height: 720 } }, '#
   check(!prep.inside && prep.angle === 0 && !prep.locked, 'vor der Haustür: draußen, Tür zu')
   let opened = 0
   for (let k = 0; k < 12; k++) { await steps(page, 15, { moveY: 1 }); opened = Math.max(opened, await page.evaluate(() => window.__hub.__door.angle)) }
-  const inn = await page.evaluate(() => ({ inside: window.__hub.__house.inside, near: window.__hub.__house.near, p: window.__hub.state().player.p }))
+  const inn = await page.evaluate(() => ({ inside: window.__hub.__house.inside, p: window.__hub.state().player.p }))
   check(opened > 1, `Haustür schwingt auf (${f1(opened * 57.3)}°)`)
   check(inn.inside, `Spieler steht im Haus (${inn.p.map(f1).join(', ')})`)
   await page.screenshot({ path: 'dist/shot-haeuserkampf-innen.png' })
-
-  // Schießen: Soldat auf der Straße vor dem Sammelpunkt, zielen, feuern bis er fällt
-  const kill = await page.evaluate(() => {
-    const H = window.__hub, a = H.game(), g = a.g, s = g.city.strassen.reduce((b, x) => (Math.abs(x.a[0] - x.b[0]) + Math.abs(x.a[1] - x.b[1]) > Math.abs(b.a[0] - b.b[0]) + Math.abs(b.a[1] - b.b[1]) ? x : b))
-    const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l
-    const mx = (s.a[0] + s.b[0]) / 2, mz = (s.a[1] + s.b[1]) / 2
-    g.teleport({ x: mx - ux * 6, z: mz - uz * 6 }); H.stepFrames(2)
-    const e = g.spawnEnemy({ pos: [mx + ux * 6, mz + uz * 6], hold: true }); H.stepFrames(2)
-    const score0 = g.score
-    let n = 0
-    for (; n < 300 && e.alive; n++) { a.aimAt(e.pos.x, e.pos.y + (e.crouched ? 1.0 : 1.35), e.pos.z); H.stepFrames(1, { fire: true }) }
-    return { dead: !e.alive, n, pts: g.score - score0 }
-  })
-  check(kill.dead && kill.pts > 0, `Gegner abgeschossen nach ${kill.n} Schritten (+${kill.pts} Punkte)`)
-  await steps(page, 30)
 
   // Werkstatt passt sich dem Ego-Shooter an: Maus-Zeilen statt Kamera-Abstand/Motor, Tasten mit Waffen-Belegung
   const caps = await page.evaluate(() => ({ sens: !!document.querySelector('#pv-ansicht .trow[data-key="sens"]'), inv: !!document.querySelector('#pv-ansicht .trow[data-key="invertY"]'), dist: !!document.querySelector('#pv-ansicht .trow[data-key="camDist"]'), motor: !!document.querySelector('#pv-ansicht .trow[data-key="engine"]'), keys: [...document.querySelectorAll('#keymap .krow .tl-t')].map(e => e.textContent) }))
@@ -91,41 +98,86 @@ await run('Häuserkampf Desktop', { viewport: { width: 1280, height: 720 } }, '#
   check(await page.evaluate(() => window.__hub.prefs().sens) === 1.5, 'Maus-Empfindlichkeit geht ans Kit')
   await page.click('#tab-ansicht'); await page.dblclick('.trow[data-key="sens"] .field'); await page.click('#tab-werte')
 
-  // Regler über die Leiste: Schaden 23 → 60, wirkt sofort
+  // Regler über die Leiste: Schaden 23 → 60, wirkt sofort (Gewehr ab Werk mit Griff, ohne Schalldämpfer); danach zurück
   const num = '.trow[data-key="weapons.gewehr.dmg"] input.num'
   await page.fill(num, '60'); await page.press(num, 'Enter'); await steps(page, 1)
   const dmg = await page.evaluate(() => window.__hub.game().weapon().dmg)
   check(Math.round(dmg) === 60, `Regler „Schaden“ wirkt live (${f1(dmg)})`)
+  await page.fill(num, '23'); await page.press(num, 'Enter')
+  await page.evaluate(w => Object.assign(window.__hub.spec().enemies, w), werk)
 
-  // Ziel: Abschnitt räumen → Gegenangriff → nächster Abschnitt … nach dem letzten Gegenangriff ist die Straße frei.
-  // Das Spiel prüft alle 0,2 s und wechselt die Phase frühestens nach 0,5 s: je Runde die Gegner der laufenden Phase
-  // töten (e.abschnitt bzw. e.welle), dann 45 Schritte.
-  const lauf = await page.evaluate(() => {
-    const H = window.__hub, g = H.game().g, infos = []
-    for (let k = 0; k < 8 && !g.over; k++) {
-      const ab = String(g.info).match(/^Abschnitt (\d)/), art = ab ? 'abschnitt' : 'welle'
-      const da = g.enemies().filter(e => ab ? e.abschnitt === ab[1] - 1 : e.welle != null)
-      for (const e of da) g.damage(e, 9999)
-      H.stepFrames(45); infos.push({ art, n: da.length, info: g.info })
-    }
-    return { infos, over: g.over, score: g.score }
+  // Waffenschrank (Taste E): die MP steht gesperrt da und nennt, was sie freischaltet. Steht hier am Ende des Blocks,
+  // weil das Schließen die Maus fängt und Klicks in die Werkstatt danach nicht mehr ankämen (der Neubau gibt sie frei).
+  await page.evaluate(() => document.activeElement?.blur()) // sonst tippt E noch ins Zahlenfeld des Reglers
+  await page.keyboard.press('KeyE'); await page.waitForTimeout(100)
+  const schrank = await page.evaluate(() => [...document.querySelectorAll('.fh-schrank:not([hidden]) .fs-w.zu')].map(e => e.textContent))
+  check(schrank.some(t => /^Maschinenpistole.*nach Mission 1$/.test(t)) && schrank.length === 6, `Waffenschrank: MP gesperrt „nach Mission 1“, ${schrank.length} von 9 Waffen gesperrt`)
+  await page.keyboard.press('KeyE'); await page.waitForTimeout(100)
+  check(!(await page.isVisible('.fh-schrank')), 'Waffenschrank schließt mit E')
+
+  // ---------- Schwierigkeit, Zwischenstand, Freischaltung ----------
+  // Stufe „schwer“ ändert die Truppgröße und rules.difficulty, aber keine Zahl im Spec
+  await page.evaluate(() => window.__hub.neustart({ mission: 'm1', stufe: 'schwer' })); await bereit(page); await steps(page, 5)
+  const schwer = await page.evaluate(() => { const H = window.__hub, g = H.game().g; return { stufe: g.schwierigkeit, diff: H.spec().rules.difficulty, dmg: H.spec().enemies.damage, en: g.enemies().length, besprechung: !document.getElementById('startOv').classList.contains('hidden') } })
+  check(schwer.stufe === 'schwer' && schwer.diff === 'schwer' && schwer.dmg === werk.damage && schwer.en === 12, `Stufe schwer: g.schwierigkeit ${schwer.stufe}, Schaden im Spec unverändert ${schwer.dmg}, ${schwer.en} Gegner`)
+
+  // Erstes Ziel erfüllen → Zwischenstand; „Ab Checkpoint“ baut nur noch den zweiten Abschnitt auf
+  const cp = await page.evaluate(async () => {
+    const H = window.__hub, g = H.game().g
+    g.teleport({ x: g.player.pos.x, z: g.player.pos.z - 30 }); H.stepFrames(2)
+    const ok = g.einsatz.mission.erfuelle('abschnitt1'); H.stepFrames(2)
+    const stand = H.state().mission, ort = [g.player.pos.x, g.player.pos.z]
+    await H.shell.neustart(null, { checkpoint: stand }); H.stepFrames(5)
+    const g2 = H.game().g
+    return { ok, gesichert: !!stand?.checkpoint, ziele: g2.einsatz.mission.ziele().map(z => z.status).join(','), en: g2.enemies().length, weit: Math.hypot(g2.player.pos.x - ort[0], g2.player.pos.z - ort[1]), fehler: H.errors().length }
   })
-  const [r1, r2, r3] = lauf.infos
-  check(r1?.art === 'abschnitt' && r1.n >= 5 && /^Gegenangriff/.test(r1.info), `Abschnitt 1 geräumt → ${r1?.info} (${r1?.n} Gegner mit e.abschnitt)`)
-  check(r2?.art === 'welle' && r2.n >= 1 && /^Abschnitt 2\/3/.test(r2.info), `Gegenangriff abgewehrt (${r2?.n} Gegner mit e.welle) → ${r2?.info}`)
-  check(/^Gegenangriff/.test(r3?.info || ''), `Abschnitt 2 geräumt → ${r3?.info}`)
-  check(lauf.over && lauf.infos.length === 6, `Straße nach ${lauf.infos.length} Runden frei (${lauf.infos.map(r => r.n).join(' · ')} Gegner)`)
-  try { await page.waitForFunction(() => document.getElementById('overHead').textContent === 'Straße frei!' && !document.getElementById('overOv').classList.contains('hidden'), null, { timeout: 5000 }) } catch { }
-  const over = await page.evaluate(() => ({ over: window.__hub.game().g.over, head: document.getElementById('overHead').textContent, txt: document.getElementById('overTxt').textContent, vis: !document.getElementById('overOv').classList.contains('hidden') }))
-  check(over.over && over.vis && over.head === 'Straße frei!' && /Zeit \d+:\d\d/.test(over.txt), `Sieg: „${over.head}“ ${over.txt}`)
-  // Nochmal → frisches Spiel (ein HUD, Ziele wieder offen), Pause-Knopf, Fotomodus (F) blendet HUD + Marker aus
-  await page.click('#againBtn'); await page.waitForFunction(() => window.__hub.game() && !window.__hub.game().g.over && window.__hub.game().player()); await steps(page, 3)
-  const again = await page.evaluate(() => ({ info: window.__hub.game().g.info, huds: document.querySelectorAll('.foot-hud').length, en: window.__hub.game().g.enemies().length }))
-  check(/^Abschnitt 1\/3/.test(again.info) && again.huds === 1 && again.en >= 10, `Nochmal: neues Spiel (${JSON.stringify(again)})`)
-  await page.click('#pauseBtn'); check(await page.evaluate(() => window.__hub.game().g.paused), 'Pause-Knopf pausiert')
-  await page.click('#pauseBtn'); check(await page.evaluate(() => !window.__hub.game().g.paused), 'Pause-Knopf: weiter')
-  await page.click('#restartBtn'); await page.waitForTimeout(300); await page.waitForFunction(() => window.__hub.game()?.player()); await steps(page, 2)
-  check(await page.evaluate(() => document.querySelectorAll('.foot-hud').length === 1 && window.__hub.game().g.time < 1), 'Neustart-Knopf startet neu')
+  check(cp.ok && cp.gesichert && cp.ziele === 'geschafft,aktiv,offen,offen' && cp.en === 6 && cp.weit < 1 && !cp.fehler, `Ab Checkpoint: Ziele ${cp.ziele}, ${cp.en} Gegner im zweiten Abschnitt, Spieler ${f1(cp.weit)} m vom Zwischenstand`)
+
+  // Rest erfüllen → Sieg: Mission 2 offen, MP und Rotpunkt frei, alles im Speicher
+  await page.evaluate(() => { const H = window.__hub, m = H.game().g.einsatz.mission; for (const id of ['abschnitt2', 'konter', 'sammeln']) { m.erfuelle(id); H.stepFrames(2) } })
+  await endeSchirm(page, 'Einsatz geschafft'); await page.waitForTimeout(700) // Sterne fallen nacheinander ein
+  const sieg = await page.evaluate(() => {
+    const H = window.__hub, f = H.shell.fortschritt
+    let save = null; try { save = localStorage.getItem('spielwerk-save:haeuserkampf') } catch { }
+    return { head: document.getElementById('overHead').textContent, txt: document.getElementById('overTxt').textContent, sterne: document.querySelectorAll('#swEnde .sw-m-stern.sw-m-an').length, neu: document.querySelector('#swEnde .sw-m-neu')?.textContent || '', naechste: !!document.querySelector('#swEnde [data-f="naechste"]'), m2: f.offen('m2'), m3: f.offen('m3'), mp: f.frei('waffe:mp'), rotpunkt: f.frei('aufsatz:rotpunkt'), mg: f.frei('waffe:mg'), save: !!save && /m1/.test(save), ergebnis: H.game().g.ergebnis }
+  })
+  check(sieg.head === 'Einsatz geschafft' && /Zeit \d+:\d\d/.test(sieg.txt) && sieg.ergebnis?.geschafft, `Sieg: „${sieg.head}“ ${sieg.txt}`)
+  check(sieg.sterne >= 1 && /Maschinenpistole/.test(sieg.neu) && /Rotpunkt/.test(sieg.neu) && sieg.naechste, `Abschluss: ${sieg.sterne} Sterne, ${sieg.neu.replace(/\s+/g, ' ').trim()}, Knopf „Nächste Mission“`)
+  check(sieg.m2 && !sieg.m3 && sieg.mp && sieg.rotpunkt && !sieg.mg && sieg.save, 'Speicher: Mission 2 offen, MP und Rotpunkt frei, MG und Mission 3 noch gesperrt')
+  await page.screenshot({ path: 'dist/shot-haeuserkampf-abschluss.png' })
+
+  // ---------- Probespiel: der Bot spielt Mission 1 ohne Bild durch ----------
+  const bot = await page.evaluate(async () => { const H = window.__hub, vorher = H.shell.fortschritt.mission('m1'); const r = await H.probespiel({ mission: 'm1', stufe: 'normal', gott: true }); H.stepFrames(1); return { ...r, draw: H.drawInfo(), gleich: JSON.stringify(vorher) === JSON.stringify(H.shell.fortschritt.mission('m1')) } })
+  check(bot.grund === 'sieg' && bot.ok && bot.fehler.length === 0, `Probespiel Mission 1: ${bot.grund} nach ${Math.round(bot.simSek)} s Spielzeit, ${bot.fehler.length} Fehler ${bot.ok ? '' : bot.stelle || ''} ${bot.fehler.map(f => f.msg).join(' | ').slice(0, 300)}`)
+  check(bot.versetzt <= MAX_VERSETZT, `Probespiel: ${bot.versetzt}-mal versetzt (≤ ${MAX_VERSETZT})`)
+  check(bot.schrittMs.p95 <= MAX_SCHRITT_P95_MS, `Schrittzeit p95 ${bot.schrittMs.p95.toFixed(2)} ms (≤ ${MAX_SCHRITT_P95_MS})`)
+  check(bot.draw.calls > 0 && bot.draw.calls <= MAX_AUFRUFE && bot.draw.tris <= MAX_DREIECKE, `Budget am Ende: ${bot.draw.calls} Zeichenaufrufe (≤ ${MAX_AUFRUFE}), ${bot.draw.tris} Dreiecke (≤ ${MAX_DREIECKE})`)
+  check(bot.gleich, 'Probespiel lässt den Spielstand unberührt')
+  await endeSchirm(page, 'Einsatz geschafft')
+  const ende = await page.evaluate(() => ({ head: document.getElementById('overHead').textContent, txt: document.getElementById('overTxt').textContent, sterne: document.querySelectorAll('#swEnde .sw-m-stern.sw-m-an').length }))
+  check(ende.head === 'Einsatz geschafft' && /Zeit \d+:\d\d/.test(ende.txt) && ende.sterne >= 1, `Abschluss nach dem Probespiel: „${ende.head}“ ${ende.txt}, ${ende.sterne} Sterne`)
+
+  // Zurück zur Missionswahl: Mission 2 ist jetzt wählbar, Mission 1 trägt ihre Sterne; der Fotomodus blendet das Menü aus
+  await page.click('#swEnde [data-f="menue"]'); await page.waitForTimeout(100); await bereit(page)
+  const danach = await page.evaluate(() => [...document.querySelectorAll('#swStart .sw-m-karte')].map(k => ({ zu: k.disabled, sterne: k.querySelectorAll('.sw-m-stern.sw-m-an').length })))
+  check(danach.length === 6 && !danach[1].zu && danach[2].zu && danach[0].sterne >= 1, `Missionswahl danach: Mission 2 offen, Mission 1 mit ${danach[0]?.sterne} Sternen`)
+  await page.evaluate(() => window.__hub.photo.enter()); await page.waitForTimeout(200)
+  check(!(await page.isVisible('#swStart .sw-m-missionen')), 'Fotomodus blendet die Missionswahl aus')
+  await page.evaluate(() => window.__hub.photo.exit()); await page.waitForTimeout(100)
+
+  // ---------- Pause-Schirm, Neustart, Fotomodus ----------
+  // Unter Pointer-Lock erreicht ein echter Klick den Knopf nicht, darum per click() ausgelöst
+  await steps(page, 3)
+  await page.evaluate(() => document.getElementById('pauseBtn').click()); await page.waitForTimeout(150)
+  const pause = await page.evaluate(() => ({ paused: window.__hub.game().g.paused, ziele: document.querySelector('#swPause .sw-m-ziele')?.textContent || '' }))
+  check(await page.isVisible('#swPause .sw-m-pause') && pause.paused && /Ersten Abschnitt räumen/.test(pause.ziele), `Pause-Knopf zeigt den Pause-Schirm mit den Zielen (${pause.ziele.slice(0, 60)})`)
+  await page.screenshot({ path: 'dist/shot-haeuserkampf-pause.png' })
+  await page.mouse.click(1260, 700); await page.waitForTimeout(100) // Klick neben die Tafel: der Schirm fängt ihn ab
+  check(await page.isVisible('#swPause .sw-m-pause') && await page.evaluate(() => window.__hub.game().g.paused), 'Klick neben die Tafel: Pause bleibt')
+  await page.click('#swPause [data-f="weiter"]'); await page.waitForTimeout(200)
+  check(!(await page.isVisible('#swPause')) && await page.evaluate(() => !window.__hub.game().g.paused), '„Weiter“ schließt den Pause-Schirm')
+  await page.evaluate(() => document.getElementById('restartBtn').click()); await page.waitForTimeout(300) // „Weiter“ hat die Maus gefangen; await bereit(page); await steps(page, 2)
+  check(await page.evaluate(() => document.querySelectorAll('.foot-hud').length === 1 && window.__hub.game().g.time < 1 && /^Straße frei/.test(window.__hub.game().g.info)), 'Neustart-Knopf startet den Einsatz neu, genau ein HUD')
   await page.keyboard.press('KeyF'); await page.waitForTimeout(200)
   const ph = await page.evaluate(() => ({ on: window.__hub.photo.on, hud: getComputedStyle(document.querySelector('.foot-hud')).display }))
   check(ph.on && ph.hud === 'none', `Fotomodus (F): HUD + Marker weg (${JSON.stringify(ph)})`)
@@ -139,10 +191,15 @@ await run('Häuserkampf Desktop', { viewport: { width: 1280, height: 720 } }, '#
   for (const st of ['toon', 'lowpoly', 'realistic']) { await page.evaluate(st => window.__hub.game().setStyle(st), st); await steps(page, 2) }
   const mats = await page.evaluate(() => { const set = new Set(); window.__hub.game().g.scene.traverse(o => { if (o.isMesh && o.userData.bauKey) set.add(o.material) }); return set.size })
   check(mats > 10 && mats < 200, `Stilwechsel: Stadt nutzt ${mats} geteilte Materialien`)
+  check(await page.evaluate(() => window.__hub.errors().length) === 0, 'keine Fehler in den Hooks des Spiels')
 })
 
-// Handy: Stick, Blick, Feuer-Knopf
+// Handy: Start per Tipp, Stick, Blick, Feuer-Knopf
 await run('Häuserkampf Handy', { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, '#webgl&q=low', async page => {
+  await page.tap('#playBtn'); await page.waitForTimeout(150)
+  const los = await page.evaluate(() => ({ laeuft: window.__hub.shell.laeuft(), zu: document.getElementById('startOv').classList.contains('hidden') }))
+  check(los.laeuft && los.zu, 'Tipp auf „Einsatz starten“ startet den Einsatz')
+  await steps(page, 2)
   const ui = await page.evaluate(() => ['fire', 'aim', 'jump', 'crouch', 'reload', 'swap', 'nade'].filter(c => document.querySelector('.foot-touch .' + c)))
   check(ui.length === 7, `Handy-Knöpfe da (${ui.join(', ')})`)
   const ptr = (sel, type, x, y, id) => page.evaluate(([sel, type, x, y, id]) => { const el = document.querySelector(sel); const r = el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', clientX: r.left + (x ?? r.width / 2), clientY: r.top + (y ?? r.height / 2), isPrimary: id === 1 })) }, [sel, type, x, y, id])
