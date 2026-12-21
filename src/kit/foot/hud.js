@@ -117,6 +117,13 @@ const CSS = `
 .fh-balken i b{display:block;height:100%;width:0;background:#ffc21a;transition:width .1s linear}
 .foot-hud.touch .fh-ziele{left:12px;top:108px;font-size:12px}.foot-hud.touch .fh-use,.foot-hud.touch .fh-balken{top:36%}
 .foot-hud.touch.balken .fh-use{display:none}
+/* Handy quer: Meldungen links neben die Knöpfe; Frist, Banner und Hub-Toast untereinander; die Info-Zeile ruht, solange die Zielliste dasselbe zeigt */
+.foot-hud.touch .fh-feed{right:170px;top:112px;font-size:12px}
+.foot-hud.touch .fh-timer{top:4px;font-size:18px}
+.foot-hud.touch .fh-banner{top:8px}.foot-hud.touch .fh-timer:not(:empty)+.fh-banner{top:31px}
+.foot-hud.touch .fh-banner b{font-size:17px}.foot-hud.touch .fh-banner span{margin-top:1px;font-size:12px}
+@media (max-height:520px){.foot-on-touch .toast{top:25%;font-size:20px}}
+.foot-on-touch:has(.fh-ziele:not(:empty)) #wave{display:none}
 .foot-touch .use{display:none;left:50%;bottom:72px;width:136px;height:50px;margin-left:-68px;border-radius:14px;background:rgba(255,194,26,.85);color:#14191c;font-size:14px}
 .foot-touch .use.da{display:block}.foot-touch .use.on{background:#fff}
 .fs-schloss{flex:none;margin-right:7px;vertical-align:-1px}
@@ -168,7 +175,7 @@ function createSchrank(stage, cb) {
 
 export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
   if (!document.getElementById('foot-css')) { const s = el('style'); s.id = 'foot-css'; s.textContent = CSS; document.head.append(s) }
-  stage.classList.add('foot-on')
+  stage.classList.add('foot-on'); stage.classList.toggle('foot-on-touch', touch)
   const root = el('div', 'hud foot-hud' + (touch ? ' touch' : ''))
   root.innerHTML = `<div class="fh-vig"></div><div class="fh-scope"><i></i></div><div class="fh-cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b></b></div><div class="fh-hit"></div><div class="fh-dmg"></div><div class="fh-feed"></div><div class="fh-hp"><span class="ico">✚</span><b>100</b><span class="bar"><i></i></span></div><div class="fh-stam"></div><div class="fh-slots"></div><div class="fh-ammo"><div class="n"></div><div class="w"></div><div class="a"></div></div><div class="fh-hint"></div><div class="fh-marks"></div><div class="fh-ziele"></div><div class="fh-timer"></div><div class="fh-banner"><b></b><span></span></div><div class="fh-use"></div><div class="fh-balken"><span></span><i><b></b></i></div>`
   stage.append(root)
@@ -309,6 +316,6 @@ export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
       root.append(d); setTimeout(() => d.remove(), 760)
     },
     feed(html) { const d = el('div', null, html); feed.prepend(d); while (feed.children.length > 4) feed.lastChild.remove(); setTimeout(() => d.remove(), 4000) },
-    dispose() { root.remove(); tc?.remove(); schrank?.dispose(); stage.classList.remove('foot-on'); clearTimeout(hitT); clearTimeout(bannerT) },
+    dispose() { root.remove(); tc?.remove(); schrank?.dispose(); stage.classList.remove('foot-on', 'foot-on-touch'); clearTimeout(hitT); clearTimeout(bannerT) },
   }
 }
