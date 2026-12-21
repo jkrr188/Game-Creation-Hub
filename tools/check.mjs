@@ -1,5 +1,5 @@
 // Selbsttest-Runner: npm run check (alles, vor dem Veröffentlichen) · npm run check:schnell (nur was die Änderungen betrifft)
-//   node tools/check.mjs [--schnell] [--nur hub,moto] [--stopp] [--browser 2] [--liste] [--trocken = nur Auswahl zeigen]
+//   node tools/check.mjs [--schnell [--seit REF]] [--nur hub,moto] [--stopp] [--browser 2] [--liste] [--trocken = nur Auswahl zeigen]
 // Node-Tests laufen parallel (3 gleichzeitig), Browser-Tests nacheinander (--browser 2: zwei gleichzeitig; SwiftShader
 // rechnet auf der CPU, ein Hub-Teil braucht bis ~7,5 GB Grafik-Speicher) – sie starten sofort, neben den Node-Tests.
 // teile: n = Test läuft in n Teilen (Umgebung HUB_TEIL=1…n); allein: [k] = Teil k läuft ohne anderen Browser-Test daneben.
@@ -85,13 +85,18 @@ export function pick(files) {
   return { all: false, want }
 }
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return null } }
-function changedFiles() {
-  let base = null, from = null
-  for (const ref of ['@{upstream}', 'origin/main', 'main']) { const b = git('merge-base', 'HEAD', ref); if (b && b !== git('rev-parse', 'HEAD')) { base = b; from = ref; break } }
-  if (!base) { base = git('rev-parse', 'HEAD~1'); from = 'HEAD~1' }
-  const files = new Set()
-  for (const out of [base && git('diff', '--name-only', base), git('diff', '--name-only', 'HEAD'), git('ls-files', '--others', '--exclude-standard')]) for (const f of (out || '').split('\n')) if (f) files.add(f)
-  return { files: [...files], from }
+// Basis: --seit REF, sonst nur die nicht eingecheckten Änderungen (das, woran gerade gearbeitet wird), sonst seit dem
+// letzten Push (@{upstream}), sonst der letzte Commit. Nicht gegen main: ein Arbeitszweig weicht dort um Hunderte Dateien ab
+// (package-lock.json …) und würde immer alles wählen. Vor dem Veröffentlichen läuft ohnehin npm run check (alles).
+function changedFiles(seit) {
+  const files = new Set(), add = out => { for (const f of (out || '').split('\n')) if (f) files.add(f) }
+  const local = () => { add(git('diff', '--name-only', 'HEAD')); add(git('ls-files', '--others', '--exclude-standard')) }
+  if (seit) { const b = git('merge-base', 'HEAD', seit); if (!b) { console.log(`Unbekannte Basis: ${seit}`); process.exit(2) } add(git('diff', '--name-only', b)); local(); return { files: [...files], from: seit } }
+  local()
+  if (files.size) return { files: [...files], from: 'HEAD (nur nicht eingecheckte Änderungen)' }
+  const up = git('merge-base', 'HEAD', '@{upstream}')
+  if (up && up !== git('rev-parse', 'HEAD')) { add(git('diff', '--name-only', up)); return { files: [...files], from: '@{upstream}' } }
+  add(git('diff', '--name-only', 'HEAD~1')); return { files: [...files], from: 'HEAD~1' }
 }
 
 // ---------- Argumente ----------
@@ -105,8 +110,8 @@ if (val('--nur')) {
   chosen = TESTS.filter(t => names.includes(nameOf(t)))
   console.log(`Nur: ${chosen.map(nameOf).join(', ')}`)
 } else if (has('--schnell')) {
-  const { files, from } = changedFiles()
-  console.log(`Schnell-Modus: ${files.length} geänderte Datei(en) seit ${from} (inkl. nicht eingecheckter)`)
+  const { files, from } = changedFiles(val('--seit'))
+  console.log(`Schnell-Modus: ${files.length} geänderte Datei(en) seit ${from}`)
   if (!files.length) { console.log('Nichts geändert → nichts zu prüfen. Alles prüfen: npm run check'); process.exit(0) }
   const p = pick(files)
   if (p.all) console.log(`Alle Tests: ${p.why}`)
