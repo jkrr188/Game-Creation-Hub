@@ -1,23 +1,18 @@
 // Selbsttest: Hub headless laden (WebGL2/SwiftShader), fahren, schießen, Foto machen.
 import { createServer } from 'node:http'
-import { readFileSync, existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { makeGlb, makeWorldGlb, makeHdr } from '../fixtures/asset-server.mjs'
 import { join, extname } from 'node:path'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 const root = 'dist/hub', types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.json': 'application/json', '.hdr': 'application/octet-stream' }
-// Test-Modell für loadModel (wird am Ende wieder gelöscht)
-const TEST_GLB = 'dist/hub/games/dreckflug-mx/assets/__test__'
-mkdirSync(TEST_GLB, { recursive: true }); writeFileSync(TEST_GLB + '/model.glb', makeGlb())
-// Test-Welt (Strecke zum Drauffahren), Himmel (HDR) und Boden (JPEGs, unten im Browser gemalt) für beide Spiele
-const TEST_DIRS = []
-for (const g of ['schrott-derby', 'dreckflug-mx']) {
-  const a = `dist/hub/games/${g}/assets`
-  for (const d of ['__welt__', '__himmel__', '__boden__']) { mkdirSync(`${a}/${d}`, { recursive: true }); TEST_DIRS.push(`${a}/${d}`) }
-  writeFileSync(`${a}/__welt__/model.glb`, makeWorldGlb()); writeFileSync(`${a}/__himmel__/sky.hdr`, makeHdr(256, 128))
-}
-const srv = createServer((q, s) => { const f = join(root, decodeURIComponent(q.url.split('?')[0].split('#')[0]).replace(/^\/$/, '/index.html')); if (!existsSync(f)) { s.writeHead(404); return s.end() } s.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); s.end(readFileSync(f)) }).listen(0)
+// Test-Dateien (Modell für loadModel, Welt, Himmel, Boden) liegen nur im Speicher des Test-Servers, nicht in dist/hub:
+// so können zwei Teile dieses Tests gleichzeitig laufen, ohne sich die Dateien wegzulöschen.
+const VIRT = new Map()
+VIRT.set('dist/hub/games/dreckflug-mx/assets/__test__/model.glb', makeGlb())
+for (const g of ['schrott-derby', 'dreckflug-mx']) { const a = `dist/hub/games/${g}/assets`; VIRT.set(`${a}/__welt__/model.glb`, makeWorldGlb()); VIRT.set(`${a}/__himmel__/sky.hdr`, makeHdr(256, 128)) }
+const srv = createServer((q, s) => { const f = join(root, decodeURIComponent(q.url.split('?')[0].split('#')[0]).replace(/^\/$/, '/index.html')); const v = VIRT.get(f); if (!v && !existsSync(f)) { s.writeHead(404); return s.end() } s.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); s.end(v || readFileSync(f)) }).listen(0)
 const url = `http://127.0.0.1:${srv.address().port}/index.html`
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 let fail = 0
@@ -59,14 +54,20 @@ async function looks(page, scheme) {
   })
   for (const g of ['schrott-derby', 'dreckflug-mx']) {
     const d = `dist/hub/games/${g}/assets/__boden__`
-    for (const [k, b64] of Object.entries(jpgs)) writeFileSync(`${d}/${k}.jpg`, Buffer.from(b64, 'base64'))
-    writeFileSync(`${d}/herkunft.json`, JSON.stringify({ name: 'Test-Asphalt', kind: 'ground', maps: ['color', 'normal', 'rough'] }))
+    for (const [k, b64] of Object.entries(jpgs)) VIRT.set(`${d}/${k}.jpg`, Buffer.from(b64, 'base64'))
+    VIRT.set(`${d}/herkunft.json`, Buffer.from(JSON.stringify({ name: 'Test-Asphalt', kind: 'ground', maps: ['color', 'normal', 'rough'] })))
   }
   await pg.close()
 }
+// Zwei etwa gleich lange Teile (tools/check.mjs lässt sie gleichzeitig laufen): HUB_TEIL=1 oder 2, ohne = alles
+const TEIL2 = /^(Stile |Kino-Grafik|Fotomodus|Motocross Boden|Derby auf Modell-Welt|Welt-Datei fehlt)/
 async function run(name, opts, hash, fn, spiel = 'schrott-derby', allowErr = null) {
   if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return // z. B. ONLY=Kino node tests/e2e/hub.mjs
+  if (process.env.HUB_TEIL && (process.env.HUB_TEIL === '2') !== TEIL2.test(name)) return
+  const t0 = Date.now()
   const ctx = await browser.newContext(opts); const page = await ctx.newPage()
+  // Hintergrund-Schleife nur alle PACE ms malen (HUB_PACE=0 schaltet das ab)
+  const pace = +(process.env.HUB_PACE ?? 200); if (pace) await page.addInitScript(p => { window.__hubPace = p }, pace)
   // GPU-Hinweis (SwiftShader = Software) nur im eigenen Test zeigen, sonst verdeckt er die Fotos
   await page.addInitScript(([k, gb]) => { try { sessionStorage.setItem('sw-play',k); localStorage.setItem('spielwerk-spiel', k); if (!gb) localStorage.setItem('spielwerk-gpu-hinweis', '"aus"') } catch { } }, [spiel, /GPU-Hinweis/.test(name)])
   const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
@@ -75,10 +76,13 @@ async function run(name, opts, hash, fn, spiel = 'schrott-derby', allowErr = nul
   try { await page.waitForFunction(() => window.__hub?.ready || window.__hub?.error, null, { timeout: 60000 }) } catch { }
   const err = await page.evaluate(() => window.__hub?.error)
   check(!err, `${name}: startet ohne Fehler ${err ? err.slice(0, 300) : ''}`)
+  // Erstes Bild abwarten (die gebremste Hintergrund-Schleife malt erst nach bis zu HUB_PACE ms)
+  if (!err) await page.waitForFunction(() => window.__hub.post().effects.length > 0, null, { timeout: 20000 }).catch(() => { })
   if (!err) await fn(page)
   const left = errors.filter(e => !/fonts|ERR_FAILED/.test(e) && !(allowErr && allowErr.test(e)))
   check(left.length === 0, `${name}: keine Seitenfehler ${left.slice(0, 3).join(' | ').slice(0, 400)}`)
   await ctx.close()
+  console.log(`ZEIT ${name}: ${((Date.now() - t0) / 1000).toFixed(1)} s`)
 }
 await run('Desktop WebGL', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
   const b = await page.evaluate(() => window.__hub.backend); check(b === 'webgl2', `Backend ist webgl2 (${b})`)
@@ -710,27 +714,34 @@ await run('Grafik-Looks', { viewport: { width: 1000, height: 420 } }, '#webgl&q=
   await H(() => { window.__hub.manual = false })
 })
 // Alle Spiele × alle Art-Styles × Niedrig/Hoch/Kino: startet, malt, keine Nachbearbeitungs-Fehler
+// Je Stufe eine frische Seite: SwiftShader behält jedes übersetzte Shader-Programm, 45 Kombinationen in einer Seite
+// trieben den Grafik-Prozess auf 7–11 GB (Speicher voll → „Shader Error … VALIDATE_STATUS false“).
 for (const spiel of ['schrott-derby', 'dreckflug-mx', 'haeuserkampf', 'sternensprung']) {
-  await run(`Stile ${spiel}`, { viewport: { width: 800, height: 450 } }, '#webgl&q=high', async page => {
-    const pre = await page.evaluate(() => window.__hub.gfx().defs)
-    const want = { 'schrott-derby': 'on', 'dreckflug-mx': 'on', haeuserkampf: 'off', sternensprung: 'off' }[spiel]
-    check(pre.motion === want, `${spiel}: Spiel-Profil aus game.js (Bewegungsunschärfe ${pre.motion})`)
-    const bad = []
-    for (const t of ['low', 'high', 'kino']) {
+  const bad = []; let nStyles = 0
+  for (const t of ['low', 'high', 'kino']) {
+    await run(`Stile ${spiel} ${t}`, { viewport: { width: 800, height: 450 } }, '#webgl&q=high', async page => {
+      // Nur noch auf Anfrage malen: jede Kombination wird unten per stepFrames gemalt und geprüft, die Hintergrund-Schleife würde nur bremsen
+      const pre = await page.evaluate(() => { window.__hub.manual = true; return window.__hub.gfx().defs })
+      if (t === 'low') {
+        const want = { 'schrott-derby': 'on', 'dreckflug-mx': 'on', haeuserkampf: 'off', sternensprung: 'off' }[spiel]
+        check(pre.motion === want, `${spiel}: Spiel-Profil aus game.js (Bewegungsunschärfe ${pre.motion})`)
+      }
       await page.evaluate(t => window.__hub.setTier(t), t)
-      for (const st of await page.evaluate(() => window.__hub.styles())) {
+      const styles = await page.evaluate(() => window.__hub.styles()); nStyles = styles.length
+      for (const st of styles) {
         await page.evaluate(s => window.__hub.game().setStyle(s), st); await page.evaluate(() => window.__hub.stepFrames(2))
         const f = await page.evaluate(() => ({ e: window.__hub.post().error, s: window.__hub.game().style, q: window.__hub.tier() }))
         if (f.e || f.s !== st || f.q !== t) bad.push(`${t}/${st}: ${f.e || f.s + '/' + f.q}`)
       }
-    }
-    check(!bad.length, `${spiel}: ${await page.evaluate(() => window.__hub.styles().length)} Art-Styles × Niedrig/Hoch/Kino ohne Fehler ${bad.slice(0, 3).join(' | ')}`)
-    // Alter Name 'pixel' (gespeicherte Stände) läuft als Retro
-    await page.evaluate(() => window.__hub.game().setStyle('pixel')); await page.evaluate(() => window.__hub.stepFrames(1))
-    check(!(await page.evaluate(() => window.__hub.post().error)) && (await page.evaluate(() => window.__hub.post().effects)).includes('Retro-Pixel'), `${spiel}: alter Stil-Name „pixel“ läuft als Retro`)
-    await page.evaluate(() => { window.__hub.game().setStyle('realistic'); window.__hub.setTier('kino') }); await page.evaluate(() => window.__hub.stepFrames(30))
-    await page.screenshot({ path: `dist/shot-kino-${spiel}.png` })
-  }, spiel)
+      if (t !== 'kino') return
+      check(!bad.length, `${spiel}: ${nStyles} Art-Styles × Niedrig/Hoch/Kino ohne Fehler ${bad.slice(0, 3).join(' | ')}`)
+      // Alter Name 'pixel' (gespeicherte Stände) läuft als Retro
+      await page.evaluate(() => window.__hub.game().setStyle('pixel')); await page.evaluate(() => window.__hub.stepFrames(1))
+      check(!(await page.evaluate(() => window.__hub.post().error)) && (await page.evaluate(() => window.__hub.post().effects)).includes('Retro-Pixel'), `${spiel}: alter Stil-Name „pixel“ läuft als Retro`)
+      await page.evaluate(() => { window.__hub.game().setStyle('realistic'); window.__hub.setTier('kino') }); await page.evaluate(() => window.__hub.stepFrames(30))
+      await page.screenshot({ path: `dist/shot-kino-${spiel}.png` })
+    }, spiel)
+  }
 }
 for (const [spiel, short] of [['schrott-derby', 'derby'], ['dreckflug-mx', 'moto']]) {
   await run(`Kino-Grafik ${short}`, { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 }, '#webgl&q=ultra', async page => {
@@ -847,6 +858,5 @@ await run('Fotomodus', { viewport: { width: 960, height: 540 } }, '#webgl&q=medi
   const off = await page.evaluate(() => ({ on: window.__hub.photo.on, ui: !document.getElementById('photoUi').hidden, paused: window.__hub.game().g.paused, fx: window.__hub.post().effects }))
   check(!off.on && !off.ui && !off.paused && !off.fx.includes('Tiefenunschärfe'), `Esc beendet Fotomodus, Spiel läuft weiter (${JSON.stringify(off)})`)
 })
-await browser.close(); srv.close(); rmSync('dist/hub/games/dreckflug-mx/assets/__test__', { recursive: true, force: true })
-for (const d of TEST_DIRS) rmSync(d, { recursive: true, force: true })
+await browser.close(); srv.close()
 console.log(fail ? `\n${fail} FEHLER` : '\nALLES GRÜN'); process.exit(fail ? 1 : 0)
