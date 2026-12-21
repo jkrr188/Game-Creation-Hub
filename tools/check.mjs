@@ -1,7 +1,9 @@
 // Selbsttest-Runner: npm run check (alles, vor dem Veröffentlichen) · npm run check:schnell (nur was die Änderungen betrifft)
 //   node tools/check.mjs [--schnell] [--nur hub,moto] [--stopp] [--browser 2] [--liste] [--trocken = nur Auswahl zeigen]
-// Node-Tests laufen parallel (3 gleichzeitig), Browser-Tests nacheinander (SwiftShader rechnet auf der CPU, ein Hub-Lauf
-// braucht bis zu ~10 GB Grafik-Speicher) – sie starten aber sofort, neben den Node-Tests. Ausgabe je Test als ein Block.
+// Node-Tests laufen parallel (3 gleichzeitig), Browser-Tests nacheinander (--browser 2: zwei gleichzeitig; SwiftShader rechnet
+// auf der CPU, und ein Hub-Teil braucht bis ~7,5 GB Grafik-Speicher) – sie starten sofort, neben den Node-Tests. teile: n = Test läuft in n Teilen (Umgebung HUB_TEIL=1…n),
+// allein: [k] = Teil k braucht viel Grafik-Speicher (bis ~7 GB) und läuft ohne anderen Browser-Test daneben.
+// Ausgabe je Test als ein Block.
 import { spawn, execFileSync } from 'node:child_process'
 import { basename } from 'node:path'
 
@@ -19,15 +21,15 @@ export const TESTS = [
   { file: 'tests/studio.mjs', art: 'node' },
   { file: 'tests/docs.mjs', art: 'node' },
   { file: 'tests/activity.mjs', art: 'node' },
-  // Browser: kurze zuerst (mit --stopp kommt ein Fehler so früh wie möglich), der lange Hub-Test zuletzt
-  { file: 'tests/e2e/foot.mjs', art: 'browser' },
-  { file: 'tests/e2e/haeuserkampf.mjs', art: 'browser' },
-  { file: 'tests/e2e/bau.mjs', art: 'browser' },
-  { file: 'tests/server.mjs', art: 'browser' },
+  // Browser: lange zuerst (so enden die gleichzeitigen Reihen etwa zusammen)
+  { file: 'tests/e2e/hub.mjs', art: 'browser', teile: 2, allein: [2] }, // Teil 2 = Art-Styles × Stufen aller Spiele
   { file: 'tests/e2e/moto.mjs', art: 'browser' },
+  { file: 'tests/e2e/bau.mjs', art: 'browser' },
+  { file: 'tests/e2e/haeuserkampf.mjs', art: 'browser' },
+  { file: 'tests/server.mjs', art: 'browser' },
   { file: 'tests/e2e/huepf.mjs', art: 'browser' },
   { file: 'tests/app.mjs', art: 'browser' },
-  { file: 'tests/e2e/hub.mjs', art: 'browser' },
+  { file: 'tests/e2e/foot.mjs', art: 'browser' },
 ]
 const nameOf = t => basename(t.file, '.mjs')
 const BY_NAME = Object.fromEntries(TESTS.map(t => [nameOf(t), t]))
@@ -122,10 +124,10 @@ if (has('--trocken')) { console.log(`Trocken: würde ${chosen.map(nameOf).join('
 const T0 = Date.now(), sec = ms => (ms / 1000).toFixed(1)
 const results = [], running = new Set()
 let stopped = false
-function runOne(cmd, argv, name, art) {
+function runOne(cmd, argv, name, art, env = {}) {
   return new Promise(done => {
     const t0 = Date.now(), chunks = []
-    const c = spawn(cmd, argv, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, CHECK_RUNNER: '1' } })
+    const c = spawn(cmd, argv, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, CHECK_RUNNER: '1', ...env } })
     running.add(c)
     c.stdout.on('data', d => chunks.push(d)); c.stderr.on('data', d => chunks.push(d))
     c.on('close', (code, sig) => {
@@ -145,23 +147,26 @@ function report(r) {
 }
 async function pool(list, size) {
   const q = [...list]
-  await Promise.all(Array.from({ length: Math.min(size, q.length) }, async () => { while (q.length && !stopped) { const t = q.shift(); await runOne(process.execPath, [t.file], nameOf(t), t.art) } }))
+  await Promise.all(Array.from({ length: Math.min(size, q.length) }, async () => { while (q.length && !stopped) { const j = q.shift(); await runOne(process.execPath, [j.file], j.name, j.art, j.env) } }))
 }
-const nodeT = chosen.filter(t => t.art === 'node'), browserT = chosen.filter(t => t.art === 'browser')
-console.log(`${chosen.length} Tests: ${nodeT.length} ohne Browser (${NODE_POOL} parallel), ${browserT.length} mit Browser (${BROWSER_POOL} gleichzeitig)\n`)
+// Aufträge: ein Test mit teile: n wird zu n Aufträgen „name:1“ … „name:n“
+const JOBS = chosen.flatMap(t => t.teile ? Array.from({ length: t.teile }, (_, k) => ({ ...t, name: `${nameOf(t)}:${k + 1}`, env: { HUB_TEIL: String(k + 1) }, allein: t.allein?.includes(k + 1) })) : [{ ...t, name: nameOf(t), env: {}, allein: !!t.allein }])
+const nodeT = JOBS.filter(t => t.art === 'node'), browserT = JOBS.filter(t => t.art === 'browser')
+console.log(`${chosen.length} Tests: ${nodeT.length} ohne Browser (${NODE_POOL} parallel), ${browserT.length} Browser-Aufträge (${BROWSER_POOL} gleichzeitig)\n`)
 // Browser-Tests prüfen dist/hub: vorher einmal frisch bauen (dauert ~1 s), damit sie den aktuellen Code testen
 const browserRun = (async () => {
   if (!browserT.length) return
   const b = await runOne(process.execPath, ['tools/build.mjs'], 'build', 'node')
-  if (!b.ok) { for (const t of browserT) results.push({ name: nameOf(t), art: t.art, ok: false, code: 'kein Bau', s: 0, start: 0, out: '' }); return }
-  await pool(browserT, BROWSER_POOL)
+  if (!b.ok) { for (const j of browserT) results.push({ name: j.name, art: j.art, ok: false, code: 'kein Bau', s: 0, start: 0, out: '' }); return }
+  await pool(browserT.filter(j => !j.allein), BROWSER_POOL) // erst die leichten (bis zu BROWSER_POOL gleichzeitig) …
+  await pool(browserT.filter(j => j.allein), 1) // … dann die schweren allein
 })()
 await Promise.all([pool(nodeT, NODE_POOL), browserRun])
 
 // ---------- Zusammenfassung ----------
 const total = (Date.now() - T0) / 1000
-const order = ['build', ...chosen.map(nameOf)], rows = order.map(n => results.find(r => r.name === n)).filter(Boolean)
-const notRun = chosen.filter(t => !results.some(r => r.name === nameOf(t))).map(nameOf)
+const order = ['build', ...JOBS.map(j => j.name)], rows = order.map(n => results.find(r => r.name === n)).filter(Boolean)
+const notRun = JOBS.filter(j => !results.some(r => r.name === j.name)).map(j => j.name)
 console.log('\nTest            Art       Start     Dauer  Ergebnis')
 for (const r of rows) console.log(`${r.name.padEnd(15)} ${r.art.padEnd(8)} ${r.start.toFixed(0).padStart(5)} s ${r.s.toFixed(1).padStart(7)} s  ${r.ok ? 'grün' : 'ROT' + (r.code === 'kein Bau' ? ' (Bau kaputt)' : '')}`)
 for (const n of notRun) console.log(`${n.padEnd(15)} –        nicht gestartet (--stopp)`)
