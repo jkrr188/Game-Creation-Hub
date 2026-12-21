@@ -151,6 +151,8 @@ try {
   // This fixture checks single-response mode transitions.
   await page.addInitScript(() => localStorage.setItem('spielwerk-quality', JSON.stringify({review:false,auto:false})))
   await page.addInitScript(() => { try { localStorage.setItem('spielwerk-spiel', 'schrott-derby') } catch { } })
+  // Hintergrund-Schleife nur alle HUB_PACE ms malen (Standard 200, 0 = aus): Software-Grafik staut sonst jeden Testschritt
+  if (+(process.env.HUB_PACE ?? 200)) await page.addInitScript(p => { window.__hubPace = p }, +(process.env.HUB_PACE ?? 200))
   if (process.env.DBG) { page.on('framenavigated', f => console.log('NAV', f.url())); page.on('console', m => console.log('CON', m.text().slice(0, 200))) }
   await page.goto(`http://localhost:${PORT}/#webgl`)
   await page.waitForSelector('#chat', { timeout: 30000 })
