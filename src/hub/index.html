@@ -10,6 +10,9 @@
 /* Kampagne: Missionswahl im Start-Schirm, Wertung im Ende-Schirm (Inhalt kommt aus src/kit/menue.js) */
 .overlay.einsatz .card{max-width:560px;max-height:100%;overflow:auto;padding:20px 24px}
 .overlay.einsatz .card h1{font-size:28px}
+/* Missionswahl: breit genug für sechs Karten in einer Reihe, Tasten dreispaltig – so bleibt der Start-Knopf im Bild */
+#startOv.einsatz .card{max-width:820px}
+#startOv.einsatz .keys{grid-template-columns:repeat(3,1fr);margin-top:14px}
 #startOv.einsatz #ovPitch{display:none}
 .play:disabled{opacity:.55;cursor:progress}
 </style>
