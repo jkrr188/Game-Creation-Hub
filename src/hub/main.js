@@ -758,6 +758,7 @@ async function playcheck(check) {
   if (running) throw Error('Nur vor dem ersten Spielstart verfügbar. Dein laufendes Spiel bleibt erhalten.')
   try { return check(api, RT, game) } finally { await restartGame() }
 }
+window.__hub.rueckfragen = () => import('./rueckfragen.js') // Selbsttest der Rückfragen-Karten (tests/e2e/hub.mjs)
 if (!probe && document.querySelector('meta[name=spielwerk-token]')) {
   import('./chat.js').then(m => m.startChat(slug, {
     capture: () => captureFeedback?.(), playcheck, scene: () => exportSource, game, runtime: RT, rows: tuneRows,

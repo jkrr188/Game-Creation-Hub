@@ -1,5 +1,6 @@
 import {brief} from './quality.js'
 import { available, context, combine, read } from './modules.js'
+import { stufenWahl, warteKarte, karte, zusammenfassung } from './rueckfragen.js'
 // Chat mit Claude Code – nur wenn der Hub über den lokalen Starter läuft (tools/hub-server.mjs).
 // Zeigt live, was Claude tut, fasst Arbeitsschritte zusammen und bietet „Rückgängig“ pro Auftrag.
 const TOKEN = document.querySelector('meta[name=spielwerk-token]')?.content
@@ -28,7 +29,8 @@ function waitAndReload() {
   const tick = async () => { try { if ((await fetch('/api/ping')).ok) { saveDraft(); window.__hotSnapshot?.(); return location.reload() } } catch { } setTimeout(tick, 2000) }
   setTimeout(tick, 1500)
 }
-function saveDraft() { try { const v = document.getElementById('chatIn')?.value; if (v) sessionStorage.setItem(DRAFT, v) } catch { } }
+let offen = null // Auftrag, der gerade auf Rückfragen wartet: { text, li }
+function saveDraft() { try { const v = document.getElementById('chatIn')?.value || offen?.text; if (v) sessionStorage.setItem(DRAFT, v) } catch { } }
 
 // ---------- kleine Helfer ----------
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
@@ -147,6 +149,8 @@ export function startChat(project, editor) {
 
   const $ = id => document.getElementById(id)
   const log = $('chatLog'), input = $('chatIn')
+  const fragenWahl = stufenWahl()
+  $('chatSend').before(fragenWahl)
   window.addEventListener('sw-idea',async e=>(await import('./studio.js')).openStudio(api,e.detail))
   create.onclick = async () => (await import('./studio.js')).openStudio(api, input.value)
   import('./forge.js').then(m => m.mountForge({ project, editor, input, launch: forge, api }))
@@ -257,7 +261,27 @@ export function startChat(project, editor) {
     }
   } catch { /* Auch ohne Sitzungsspeicher bleibt der Chat nutzbar. */ }
   const client=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
-  const send = async (text,develop=false) => { const r = await api('/api/chat', { text, project, context: context(project, editor),client,quality:{...brief(project,editor,text),develop:develop===true} }); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
+  // extra: { antworten } aus den Rückfragen-Karten oder { annahmen: true } (ohne Antworten: Claude nennt seine Annahmen)
+  const send = async (text,develop=false,extra) => { const r = await api('/api/chat', { text, project, context: context(project, editor),client,quality:{...brief(project,editor,text),develop:develop===true},...extra }); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
+
+  // ---------- Rückfragen vor dem Auftrag ----------
+  // Auftrag ohne Antworten senden; klappt das nicht, steht er wieder im Feld.
+  const direkt = async text => { if (!(await send(text, false, { annahmen: true })) && !input.value.trim()) input.value = text }
+  function fragenWeg() { offen?.li.remove(); offen = null }
+  async function fragenRunde(text) {
+    fragenWeg()
+    const runde = offen = { text, li: null }
+    const ende = antworten => { if (offen !== runde) return; fragenWeg(); return antworten?.length ? send(text, false, { antworten }).then(ok => { if (!ok && !input.value.trim()) input.value = text }) : direkt(text) }
+    runde.li = warteKarte(() => ende())
+    log.append(runde.li); pinned = true; scroll()
+    const r = await api('/api/fragen', { text, project, context: context(project, editor), stufe: fragenWahl.querySelector('select').value })
+    if (offen !== runde) return // inzwischen übersprungen oder neuer Auftrag
+    if (!r.fragen?.length) return ende() // keine Fragen oder Fehler: nie aufhalten
+    const k = karte(r.fragen, { los: ende, skip: () => ende() })
+    runde.li.replaceWith(k); runde.li = k; pinned = true; scroll()
+    // Fokus nur holen, wenn Joni nicht schon weiterschreibt (sonst löst ein Tastendruck „Los“ aus)
+    if (!input.value && (document.activeElement === input || document.activeElement === document.body)) k.querySelector('.fr-los')?.focus()
+  }
 
   // ---------- Einträge ----------
   function add(m) {
@@ -275,7 +299,7 @@ export function startChat(project, editor) {
     }
     if (m.role === 'claude' && liveBubble) { liveBubble.remove(); liveBubble = null }
     const li = h('li', 'm ' + m.role)
-    if (m.role === 'user' && powerText(m)) { li.textContent = m.text; li.append(h('span', 'badge', powerText(m))); log.append(li); return scroll() }
+    if (m.role === 'user' && (powerText(m) || m.antworten?.length)) { li.textContent = m.text; if (m.antworten?.length) li.append(zusammenfassung(m.antworten)); if (powerText(m)) li.append(h('span', 'badge', powerText(m))); log.append(li); return scroll() }
     if (m.role === 'claude') li.append(markdown(m.text))
     else if (m.role === 'done') {
       li.classList.add(m.stopped ? 'stopped' : m.ok ? 'ok' : 'failed')
@@ -320,7 +344,7 @@ export function startChat(project, editor) {
   // ---------- Live-Anzeige ----------
   // kind: 'run' = Claude arbeitet (Live-Anzeige), 'save' / 'undo' = kurz beschäftigt
   function setBusy(v, kind = 'run') {
-    busy = v; for (const id of ['chatSend', 'chatNew', 'chatSave', 'chatModel', 'chatEffort', 'chatUltra']) $(id).disabled = v
+    busy = v; for (const id of ['chatSend', 'chatNew', 'chatSave', 'chatModel', 'chatEffort', 'chatUltra', 'chatFragen']) $(id).disabled = v
     for (const b of $('chatModes').children) b.disabled = v
     for (const b of log.querySelectorAll('button')) b.disabled = v || b.dataset.used === '1'
     const running = v && kind === 'run'
@@ -376,6 +400,7 @@ export function startChat(project, editor) {
       dispatchEvent(new CustomEvent('spielwerk:server', { detail: ev }))
       if (ev.type === 'hello') {
         log.textContent = ''; steps = null; liveBubble = null
+        if (offen) { if (!input.value.trim()) input.value = offen.text; offen = null } // wartende Rückfragen: Auftrag zurück ins Feld
         models = ev.models || {}; efforts = ev.efforts || {}
         const opts = (sel, map) => $(sel).replaceChildren(...Object.entries(map).map(([k, v]) => { const o = h('option', null, v); o.value = k; return o }))
         // Gemerkten Modus vor showSettings lesen (das schreibt den aktuellen Modus in den Speicher)
@@ -430,10 +455,13 @@ export function startChat(project, editor) {
   $('chatForm').onsubmit = async e => {
     e.preventDefault()
     const text = input.value.trim(); if (!text || busy) return
+    // Es warten noch Rückfragen: erst die Karte beantworten oder überspringen
+    if (offen?.li?.isConnected) { offen.li.scrollIntoView({ block: 'nearest' }); offen.li.querySelector('button')?.focus(); return }
     if ((mode === 'meisterwerk' || mode === 'gruendlich') && limitLevel() === 'rot' &&
       !confirm(`Dein Claude-Limit ist fast aufgebraucht (${limitText()}). ${MODES[mode]} braucht viel davon. Trotzdem senden?\n\nTipp: Mit „Normal“ oder „Schnell“ reicht es länger.`)) return
     input.value = ''
-    if (!(await send(text))) input.value = text
+    if (fragenWahl.querySelector('select').value === '0') return direkt(text)
+    fragenRunde(text)
   }
   input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('chatForm').requestSubmit() } })
   $('chatStop').onclick = () => api('/api/stop', {})
