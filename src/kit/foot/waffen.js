@@ -1,15 +1,30 @@
-// Waffen: Schuss, Streuung, Rückstoß, Nachladen, Wechsel, Granaten und Raketen, Explosionen, Munitionskisten.
+// Waffen: Schuss, Streuung, Rückstoß-Verlauf, Trefferzonen, Durchschlag, Nachladen, Wechsel, Granaten und Raketen,
+// Explosionen, Munitionskisten.
 import * as THREE from 'three/webgpu'
 import { shadowsOn } from '../prefs.js'
 import { weaponStats, POW } from './data.js'
 import { fmesh, boxGeo } from './mats.js'
 import { buildProjectile } from './guns.js'
-import { G_WORLD, G_ENEMY, G_HEAD, G_PROP, qmask, clamp, lerp, entsorge } from './kontext.js'
+import { G_WORLD, G_ENEMY, G_HEAD, G_PROP, qmask, clamp, lerp, wrap, entsorge } from './kontext.js'
+
+// Nachladen in drei Abschnitten (Anteil der Nachladezeit): Magazin raus, Magazin rein, durchladen.
+// Bei jeder Marke spielt ein Klang; die Waffe im Bild bewegt sich nach denselben Marken.
+export const LADE_MARKEN = [0.1, 0.55, 0.84]
+// Trefferzonen: Faktor auf den Schaden. 'panzer' = Rumpf beim Typ 'schwer' (nur andere Rückmeldung, gleicher Schaden).
+export const ZONEN = { kopf: 2, rumpf: 1, panzer: 1, beine: 0.8 }
+const RANG = { beine: 0, rumpf: 1, panzer: 1, kopf: 2 }
+const DURCH_REST = 0.6   // Restschaden nach einem Durchschlag
+const DURCH_DICKE = 0.25 // so dünn darf Deckung höchstens sein (m)
+const RK_PAUSE = 0.25    // Feuerpause, nach der der Rückstoß zurückgeholt wird (s)
 
 export function createWaffen(S) {
   const { R, world, spec, root, audio, hud, fx, sfx, fhud, g, enemies, surfOf, carOf, byCol, cars, rnd, call } = S
   const ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
+  const ray2 = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
   const fireDir = new THREE.Vector3(), eyeTmp = new THREE.Vector3(), schussAuge = new THREE.Vector3(), muendung = new THREE.Vector3(), wurfV = new THREE.Vector3(), vorn = new THREE.Vector3()
+  const segO = new THREE.Vector3(), segTo = new THREE.Vector3()
+  const KUGEL = qmask(G_WORLD | G_ENEMY | G_HEAD | G_PROP)
+  const durchCols = new Set(), nichtDurch = c => !durchCols.has(c.handle)
   const curId = () => S.pl.weapons[S.pl.cur]
   const stats = () => weaponStats(spec, curId())
   function give(what, n) {
@@ -63,32 +78,59 @@ export function createWaffen(S) {
     const eye = S.bewegung.shotEye(schussAuge), muzzle = S.viewmodel.ankerWelt('muzzle', eye, muendung)
     if (w.type === 'rocket') fireRocket(w, eye)
     else {
-      const sp = spreadNow(w), hits = new Map()
+      const sp = spreadNow(w), hits = new Map(), gross = w.dmg >= 40
       for (let k = 0; k < (w.pellets || 1); k++) {
         const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * sp
         S.bewegung.aimDir(fireDir, Math.cos(a) * r, Math.sin(a) * r)
-        ray.origin = { x: eye.x, y: eye.y, z: eye.z }; ray.dir = { x: fireDir.x, y: fireDir.y, z: fireDir.z }
-        const h = world.castRayAndGetNormal(ray, w.range, true, undefined, qmask(G_WORLD | G_ENEMY | G_HEAD | G_PROP), undefined, pl.body)
-        const t = h ? h.timeOfImpact : w.range, to = eye.clone().addScaledVector(fireDir, t)
-        if (k === 0 || k % 3 === 0) S.effekte.tracer(muzzle, to)
-        if (!h) continue
-        const hit = byCol.get(h.collider.handle)
-        if (hit?.e?.alive) {
-          const f = w.falloff ? lerp(1, w.falloff[2], clamp((t - w.falloff[0]) / (w.falloff[1] - w.falloff[0]), 0, 1)) : 1
-          const cur = hits.get(hit.e) || { dmg: 0, head: false }
-          cur.dmg += w.dmg * f * (hit.head ? 2 : 1); cur.head ||= hit.head; hits.set(hit.e, cur)
-          fx.spawn(to, { n: hit.head ? 9 : 5, color: 0x5e0b0b, speed: 2.5, size: 0.07, life: 0.45, up: 1.2, glow: false, gravity: 9 })
-          if (k === 0) fx.spawn(to, { n: 1, color: 0x6a1010, speed: 0.4, size: hit.head ? 0.4 : 0.28, life: 0.35, up: 0.2, glow: false, gravity: 0.5, soft: true, grow: 1.6 })
-        } else { S.autos.damageCar(carOf.get(h.collider.handle), w.dmg * (w.car || 1)); S.effekte.impact(to, h.normal, surfOf.get(h.collider.handle) || 'stein', true, t) }
+        ray.dir = { x: fireDir.x, y: fireDir.y, z: fireDir.z }
+        // Der Strahl läuft bis zum ersten Hindernis. Mit Durchschlag (w.pierce) geht er durch einen Gegner oder durch
+        // dünne Deckung weiter und trifft dahinter mit 60 % Schaden.
+        let rest = w.range, weg = 0, mult = 1, durch = Math.max(0, w.pierce | 0)
+        segO.copy(eye); durchCols.clear()
+        while (rest > 0.01) {
+          ray.origin = { x: segO.x, y: segO.y, z: segO.z }
+          const h = world.castRayAndGetNormal(ray, rest, true, undefined, KUGEL, undefined, pl.body, durchCols.size ? nichtDurch : undefined)
+          const t = h ? h.timeOfImpact : rest
+          segTo.copy(segO).addScaledVector(fireDir, t); weg += t
+          if (!h) break
+          const hit = byCol.get(h.collider.handle)
+          if (hit?.e?.alive) {
+            const e = hit.e
+            const f = w.falloff ? lerp(1, w.falloff[2], clamp((weg - w.falloff[0]) / (w.falloff[1] - w.falloff[0]), 0, 1)) : 1
+            const zone = zoneVon(e, hit.head, segTo.y)
+            const cur = hits.get(e) || { dmg: 0, zone, dist: weg }
+            cur.dmg += w.dmg * f * mult * ZONEN[zone]; if (RANG[zone] > RANG[cur.zone]) cur.zone = zone
+            hits.set(e, cur)
+            S.effekte.impact(segTo, h.normal, 'koerper', k === 0, weg, zone === 'kopf')
+            if (durch <= 0) break
+            durch--; mult *= DURCH_REST; durchCols.add(e.col.handle); durchCols.add(e.head.handle)
+            segO.copy(segTo); rest -= t
+            continue
+          }
+          const car = carOf.get(h.collider.handle), surf = surfOf.get(h.collider.handle) || 'stein'
+          S.autos.damageCar(car, w.dmg * mult * (w.car || 1)); S.effekte.impact(segTo, h.normal, surf, true, weg, gross)
+          if (durch <= 0 || car || !duenn(h.collider, segTo, fireDir)) break
+          // dünne Deckung: Splitter auf der Rückseite, dahinter geht es weiter
+          durch--; mult *= DURCH_REST; durchCols.add(h.collider.handle)
+          segO.copy(segTo).addScaledVector(fireDir, DURCH_DICKE); rest -= t + DURCH_DICKE; weg += DURCH_DICKE
+          S.effekte.austritt(segO, fireDir, surf)
+        }
+        if (k === 0 || k % 3 === 0) S.effekte.tracer(muzzle, segTo)
       }
       suppress(eye, fireDir, w.range, hits)
-      for (const [e, r] of hits) { const dead = S.ki.damageEnemy(e, r.dmg, { head: r.head, dir: fireDir.clone(), src: pl, weapon: w.id }); if (!dead) { fhud.hitmarker(false, r.head); sfx.hit(r.head); e.flashT = 0.08 } }
+      for (const [e, r] of hits) {
+        const kopf = r.zone === 'kopf'
+        const kill = !!S.ki.damageEnemy(e, r.dmg, { head: kopf, dir: fireDir.clone(), src: pl, weapon: w.id, zone: r.zone })
+        if (kill) { if (kopf) fx.hitstop(0.03) } else {
+          // Taumeln in Schussrichtung: Winkel der Kugel gegen die Blickrichtung des Getroffenen (0 = von hinten)
+          const rel = wrap(Math.atan2(fireDir.x, fireDir.z) - e.yaw)
+          e.anim.hitDir = rel; if (Math.abs(Math.sin(rel)) > 0.3) e.anim.hitSide = Math.sin(rel) > 0 ? 1 : -1
+          fhud.hitmarker(false, kopf, r); sfx.hit(kopf, r.zone); e.flashT = 0.08
+        }
+        call('hit', { e, zone: r.zone, dmg: r.dmg, kill, kopf, dist: r.dist })
+      }
     }
-    // Rückstoß: 35 % bleibt, 65 % federt zurück
-    const ads = lerp(1, 0.75, pl.ads) * (pl.crouched ? 0.85 : 1)
-    const side = (Math.sin(pl.shots * 0.9) * 0.6 + (rnd() - 0.5)) * w.kick[1] * ads
-    pl.pitch = clamp(pl.pitch + w.kick[0] * 0.35 * ads, -1.5, 1.5); pl.punch.y += w.kick[0] * 0.65 * ads
-    pl.yaw += side * 0.4; pl.punch.x += side * 0.6
+    rueckstoss(w)
     pl.bloom = Math.min(w.spread * 2, pl.bloom + w.spread * 0.22 * (w.pellets > 1 ? 0 : 1))
     vm.kick += w.type === 'rocket' ? 1.4 : w.pellets > 1 ? 1.2 : w.id === 'scharfschuetze' ? 1.4 : w.push ?? 0.55
     vm.flashT = w.flash > 0.5 ? 0.034 : 0.02; vm.flashScale = w.flash // 1–2 Bilder: Feuer blitzt, verdeckt das Ziel bei Dauerfeuer nicht
@@ -104,6 +146,55 @@ export function createWaffen(S) {
     for (const e of enemies) if (e.alive && e.pos.distanceTo(pl.pos) < loudR) S.ki.alertEnemy(e, pl.pos)
     if (ammo.mag <= 0 && ammo.reserve > 0) pl.autoReload = 0.25
     call('fire', w.id)
+  }
+  // Trefferzone aus der Trefferhöhe am Gegner: Kopf (eigene Kugel am Körper), Beine unter der Hüfte, sonst Rumpf
+  function zoneVon(e, head, y) {
+    if (head) return 'kopf'
+    if (y - e.pos.y < 0.72 - 0.25 * (e.anim?.crouch || 0)) return 'beine'
+    return e.typ === 'schwer' ? 'panzer' : 'rumpf'
+  }
+  // Dünne Deckung? Nur Quader (Türen, Bretter, Bleche): 25 cm hinter dem Einschlag muss wieder Luft sein.
+  function duenn(col, p, d) {
+    if (col.shapeType() !== R.ShapeType.Cuboid) return false
+    ray2.origin = { x: p.x + d.x * DURCH_DICKE, y: p.y + d.y * DURCH_DICKE, z: p.z + d.z * DURCH_DICKE }; ray2.dir = { x: -d.x, y: -d.y, z: -d.z }
+    const h = world.castRay(ray2, DURCH_DICKE, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD | G_PROP))
+    return !h || h.timeOfImpact > 1e-3
+  }
+  // Rückstoß als Verlauf: die ersten 3 Schuss einer Salve gehen steil hoch, danach wandert die Waffe seitlich (einige Schuss
+  // in eine Richtung, dann zurück). Die Summe je Schuss ist kick[0] + kick[1]; Aufsätze wirken darüber wie bisher.
+  // 35 % bleiben im Blick, 65 % federn sofort zurück. Was im Blick blieb, holt rueckhol() nach einer Feuerpause zurück.
+  function rueckstoss(w) {
+    const pl = S.pl
+    const ads = lerp(1, 0.75, pl.ads) * (pl.crouched ? 0.85 : 1), sum = (w.kick[0] + w.kick[1]) * ads
+    let side
+    if (pl.rkN < 3) side = (rnd() - 0.5) * 0.16 * sum
+    else {
+      if (--pl.rkLauf <= 0) { pl.rkSeite = pl.rkSeite ? -pl.rkSeite : rnd() < 0.5 ? -1 : 1; pl.rkLauf = 3 + Math.floor(rnd() * 4) }
+      side = pl.rkSeite * Math.min(sum * 0.45, w.kick[1] * ads * (0.7 + rnd() * 0.6))
+    }
+    const up = sum - Math.abs(side), p0 = pl.pitch
+    pl.pitch = clamp(pl.pitch + up * 0.35, -1.5, 1.5); pl.punch.y += up * 0.65
+    pl.yaw += side * 0.4; pl.punch.x += side * 0.6
+    pl.rkP += pl.pitch - p0; pl.rkY += side * 0.4; pl.rkAltP = pl.pitch; pl.rkAltY = pl.yaw
+    pl.rkN++; pl.rkT = 0
+  }
+  // Rückholung: nach 0,25 s Feuerpause kehrt der Blick dorthin zurück, wo die Salve begann. Zieht der Spieler selbst
+  // gegen den Rückstoß, zählt das mit – sonst würde der Blick danach unter das Ziel rutschen.
+  function rueckhol(dt) {
+    const pl = S.pl
+    if (pl.rkT == null) { pl.rkT = 9; pl.rkN = 0; pl.rkP = 0; pl.rkY = 0; pl.rkSeite = 0; pl.rkLauf = 0; pl.rkAltP = pl.pitch; pl.rkAltY = pl.yaw }
+    const dP = pl.pitch - pl.rkAltP, dY = wrap(pl.yaw - pl.rkAltY)
+    if (pl.rkP > 0 && dP < 0) pl.rkP = Math.max(0, pl.rkP + dP)
+    if (pl.rkY * dY < 0) pl.rkY = Math.abs(dY) >= Math.abs(pl.rkY) ? 0 : pl.rkY + dY
+    pl.rkT += dt
+    if (pl.rkT > RK_PAUSE) {
+      pl.rkN = 0; pl.rkSeite = 0; pl.rkLauf = 0
+      const k = 1 - Math.exp(-dt * 9), p = pl.rkP * k, y = pl.rkY * k
+      pl.pitch -= p; pl.rkP -= p; pl.yaw -= y; pl.rkY -= y
+      if (Math.abs(pl.rkP) < 1e-5) pl.rkP = 0
+      if (Math.abs(pl.rkY) < 1e-5) pl.rkY = 0
+    }
+    pl.rkAltP = pl.pitch; pl.rkAltY = pl.yaw
   }
   // Hülse aus dem Auswurf der Waffe im Bild
   function huelse() { S.effekte.shell(S.viewmodel.ankerWelt('eject', S.bewegung.eyePos(eyeTmp), eyeTmp), vorn.set(-Math.sin(S.pl.yaw), 0, -Math.cos(S.pl.yaw))) }
@@ -146,7 +237,7 @@ export function createWaffen(S) {
           const n = new THREE.Vector3(h.normal.x, h.normal.y, h.normal.z)
           r.p.addScaledVector(ray.dir, Math.max(0, h.timeOfImpact - 0.03)).addScaledVector(n, 0.03)
           r.v.reflect(n).multiplyScalar(0.38); if (n.y > 0.6 && Math.abs(r.v.y) < 1.2) { r.v.y = 0; r.v.multiplyScalar(0.6) }
-          if (r.v.length() > 2) sfx.impact(r.p.distanceTo(pl.pos), 'metall')
+          if (r.v.length() > 2) sfx.impact('metall', r.p.distanceTo(pl.pos))
         } else r.p.addScaledVector(r.v, dt)
       }
       if (r.kind === 'rocket' && (r.t * 60 | 0) % 2 === 0) fx.spawn(r.p, { n: 1, color: 0xb0b0b0, speed: 0.4, size: 0.35, life: 0.7, up: 0.4, glow: false, gravity: -0.6 })
@@ -167,7 +258,7 @@ export function createWaffen(S) {
     fx.spawn({ x: p.x, y: p.y + 0.15, z: p.z }, { n: 12, color: 0x9a8f80, speed: 11 * k, size: 0.9 * k, life: 1.3, up: 0.2, glow: false, gravity: 0, soft: true, grow: 2 })
     fx.spawn(q, { n: 24, color: 0xffc070, speed: 13 * k, size: 0.06, life: 0.9, up: 6, gravity: 11 })
     S.effekte.pow(p.x, p.y + 1.5, p.z, S.pick(POW.boom))
-    if (!car) S.effekte.impact(p.clone().add(new THREE.Vector3(0, 0.02, 0)), { x: 0, y: 1, z: 0 }, 'stein', false)
+    if (!car) S.effekte.impact(p.clone().add(new THREE.Vector3(0, 0.02, 0)), { x: 0, y: 1, z: 0 }, 'stein', false, 10, true)
     for (const a of cars) if (a !== car) { const d = Math.max(0, Math.hypot(a.x - p.x, a.z - p.z) - 1.2); if (d < w.splash && p.y < 4) S.autos.damageCar(a, w.dmg * 2.6 * (1 - d / w.splash), true) }
     for (const e of [...enemies]) {
       if (!e.alive) continue
@@ -185,13 +276,15 @@ export function createWaffen(S) {
     const a = pl.ammo[w.id]
     if (pl.reloadT > 0 || a.mag >= w.mag || a.reserve <= 0 || w.type === 'grenade') return
     pl.reloadTotal = pl.reloadT = w.reload; pl.burst = 0
-    sfx.reload(w.id, w.reload); call('reload', w.id)
+    // Schrot lädt Patrone für Patrone (ein Klang je Patrone); alle anderen bekommen ihre Klänge an den drei Marken
+    if (w.perShell) sfx.reload(); else sfx.lade(-1, w.id)
+    call('reload', w.id)
   }
   function finishReload(w) {
     const pl = S.pl
     const a = pl.ammo[w.id]
     if (w.type === 'grenade') { if (a.reserve > 0 && a.mag <= 0) { a.mag = 1; a.reserve-- } return }
-    if (w.perShell) { if (a.reserve > 0 && a.mag < w.mag) { a.mag++; a.reserve--; sfx.reload('schrotflinte') } if (a.mag < w.mag && a.reserve > 0) pl.reloadT = pl.reloadTotal = w.reload; return }
+    if (w.perShell) { if (a.reserve > 0 && a.mag < w.mag) { a.mag++; a.reserve--; sfx.reload() } if (a.mag < w.mag && a.reserve > 0) pl.reloadT = pl.reloadTotal = w.reload; return }
     const n = Math.min(w.mag - a.mag, a.reserve); a.mag += n; a.reserve -= n
   }
   function selectWeapon(i) {
@@ -207,13 +300,16 @@ export function createWaffen(S) {
     const pl = S.pl
     const w = S.curW, a = pl.ammo[w.id], mag0 = a.mag
     pl.fireCd -= dt; pl.pumpT -= dt
+    rueckhol(dt)
     // Klick kurz merken: ein Druck knapp vor dem Ende der Schusspause geht nicht verloren (Einzelfeuer, Pumpe, Repetierer)
     pl.wantT = I.fire && !pl.trig ? 0.14 : pl.wantT - dt
     pl.bloom = Math.max(0, pl.bloom - dt * w.spread * 3)
     pl.punch.multiplyScalar(Math.exp(-dt * 9))
     if (pl.swapT > 0) { pl.swapT -= dt; pl.trig = !!I.fire; return }
     if (pl.reloadT > 0) {
+      const vor = 1 - pl.reloadT / pl.reloadTotal
       pl.reloadT -= dt
+      if (!w.perShell && w.type !== 'grenade') { const nach = 1 - Math.max(0, pl.reloadT) / pl.reloadTotal; for (let i = 0; i < 3; i++) if (vor < LADE_MARKEN[i] && nach >= LADE_MARKEN[i]) sfx.lade(i, w.id) }
       if (w.perShell && I.fire && !pl.trig && a.mag > 0) { pl.reloadT = 0 } // Schrot: Nachladen mit Schuss abbrechen
       else if (pl.reloadT <= 0) finishReload(w)
     }

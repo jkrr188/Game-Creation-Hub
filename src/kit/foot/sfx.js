@@ -1,9 +1,25 @@
 // Waffen-, Schritt- und Nachlade-Klänge aus Code (WebAudio, keine Dateien).
-// Eigener AudioContext, freigeschaltet nur durch Klick/Tipp/Taste (Nutzer-Geste). Spielt nur, wenn der Hub-Ton läuft
-// (hubAudio.running = an und nicht stumm). Lautstärke folgt dem Hub-Regler.
+// Eigener AudioContext, freigeschaltet nur durch Klick oder Tipp (Projektregel: Ton nur aus Klick-Handlern). Spielt nur,
+// wenn der Hub-Ton läuft (hubAudio.running = an und nicht stumm). Lautstärke folgt dem Hub-Regler.
+// Höchstens 24 Klänge gleichzeitig: ist alles belegt, fällt ein neuer leiser Klang weg; wichtige (eigener Schuss,
+// Treffer, Rufe) verdrängen den ältesten unwichtigen.
+const STIMMEN = 24
+// Einschlag je Oberfläche: [Frequenz, Güte, Dauer, Lautstärke, tiefer Schlag (Hz, 0 = keiner)]
+const EINSCHLAG = {
+  stein: [2400, 1.2, 0.045, 0.5, 0], metall: [4600, 9, 0.05, 0.55, 0], holz: [900, 2.2, 0.06, 0.55, 170],
+  glas: [6200, 5, 0.07, 0.4, 0], erde: [420, 0.7, 0.08, 0.6, 90], koerper: [300, 0.8, 0.07, 0.55, 110],
+}
+// Rufe der Gegner: Silben als [Dauer s, Formant 1, Formant 2, Tonhöhe Anfang, Tonhöhe Ende]
+const RUFE = {
+  kontakt: [[0.11, 520, 900, 150, 165], [0.16, 760, 1250, 172, 132]],
+  granate: [[0.1, 720, 1200, 165, 185], [0.12, 760, 1250, 190, 205], [0.17, 480, 1950, 212, 168]],
+  laden: [[0.15, 740, 1180, 140, 128], [0.14, 420, 1850, 124, 104]],
+}
 export function createSfx(hubAudio) {
   let ctx = null, master = null, comp = null, noiseBuf = null, volume = 1
   let verb = null, verbIn = null, echo = null, echoFb = null, echoOut = null, room = 'aussen'
+  const stimmen = [] // laufende Klänge: { g (Ausgang), ende (ctx-Zeit), prio }
+  const ohr = { x: 0, z: 0, yaw: 0 } // Hörer für ruf(art, pos)
   // Lautstärke = Hub „Gesamt“ × „Effekte“ (Werkstatt → Ton), live bei jedem Klang mitgelesen
   const level = () => hubAudio && hubAudio.volume != null ? hubAudio.volume * (hubAudio.mix?.sfx ?? 1) : volume
   const sync = () => { const v = 0.8 * level(); if (master && Math.abs(master.gain.value - v) > 1e-4) master.gain.value = v }
@@ -43,7 +59,7 @@ export function createSfx(hubAudio) {
     echoOut.gain.setTargetAtTime(inn ? 0 : 0.5, t, 0.15)
     verbIn.gain.setTargetAtTime(inn ? 1.4 : 1, t, 0.15)
   }
-  const evs = ['pointerdown', 'keydown', 'touchstart']
+  const evs = ['pointerdown', 'touchstart']
   for (const e of evs) addEventListener(e, unlock, { capture: true, passive: true })
   const ok = () => { sync(); return ctx && ctx.state === 'running' && (hubAudio ? hubAudio.running : true) }
   function noise() {
@@ -54,16 +70,27 @@ export function createSfx(hubAudio) {
   }
   // Ausgang mit Lautstärke + Entfernungs-Tiefpass + Stereo
   // send = Anteil in Hall/Echo (Schüsse, Explosionen); ferne Schüsse klingen hallig, nahe trocken + Echo
-  function out(vol, lp = 20000, pan = 0, send = 0) {
+  // prio = wichtiger Klang: bekommt immer eine Stimme. Rückgabe null = keine Stimme frei (burst/tone tun dann nichts).
+  function out(vol, lp = 20000, pan = 0, send = 0, prio = false) {
+    const jetzt = ctx.currentTime
+    for (let i = stimmen.length - 1; i >= 0; i--) if (stimmen[i].ende <= jetzt) stimmen.splice(i, 1)
+    if (stimmen.length >= STIMMEN) {
+      if (!prio) return null
+      let i = stimmen.findIndex(v => !v.prio); if (i < 0) i = 0
+      const alt = stimmen.splice(i, 1)[0]; alt.g.gain.cancelScheduledValues(jetzt); alt.g.gain.setTargetAtTime(0, jetzt, 0.008)
+    }
     const g = ctx.createGain(); g.gain.value = vol
+    const v = { g, ende: jetzt + 0.05, prio }; g.stimme = v; stimmen.push(v)
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp
     let node = g; g.connect(f)
     if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); f.connect(p).connect(master) } else f.connect(master)
     if (send > 0 && verbIn) { const s = ctx.createGain(); s.gain.value = send; g.connect(s); s.connect(verbIn); if (room !== 'innen') s.connect(echo) }
     return node
   }
+  const halte = (dst, bis) => { const v = dst.stimme; if (v && bis > v.ende) v.ende = bis }
   function burst(dst, { dur = 0.1, freq = 2000, q = 0.7, vol = 0.3, type = 'bandpass', sweep = 0, delay = 0, attack = 0.002 }) {
-    const t = ctx.currentTime + delay
+    if (!dst) return
+    const t = ctx.currentTime + delay; halte(dst, t + dur)
     const s = ctx.createBufferSource(); s.buffer = noise(); s.playbackRate.value = 0.8 + Math.random() * 0.4
     const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q
     if (sweep) f.frequency.exponentialRampToValueAtTime(Math.max(30, freq * sweep), t + dur)
@@ -71,7 +98,8 @@ export function createSfx(hubAudio) {
     s.connect(f).connect(g).connect(dst); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05)
   }
   function tone(dst, { f0 = 200, f1 = 60, dur = 0.1, vol = 0.2, type = 'sine', delay = 0 }) {
-    const t = ctx.currentTime + delay
+    if (!dst) return
+    const t = ctx.currentTime + delay; halte(dst, t + dur)
     const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur)
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
     o.connect(g).connect(dst); o.start(t); o.stop(t + dur + 0.05)
@@ -92,31 +120,48 @@ export function createSfx(hubAudio) {
   return {
     unlock,
     get running() { return ok() },
+    // Schuss. dist = Entfernung zum Hörer (0 = eigener). Drei Schichten: nah (Knall, Druck, Mechanik), Fahne (Hall),
+    // ab 35 m eine eigene ferne Schicht (dumpfer Schlag mit langem Nachhall, kommt mit Schall-Laufzeit an).
+    // Drinnen: kürzere Fahne, mehr Druck, zwei frühe Rückwürfe von den Wänden.
     shot(kind = 'gewehr', { loud = 1, dist = 0, pan = 0 } = {}) {
       if (!ok()) return
-      const G = GUN[kind] || GUN.gewehr, far = Math.max(0, dist)
-      const d = out(G.vol * Math.max(0.05, 1 / (1 + far * 0.06)), far > 4 ? Math.max(500, 9000 / (1 + far * 0.08)) : 16000, pan, loud < 0.6 ? 0.08 : Math.min(0.9, 0.32 + far * 0.012))
+      const G = GUN[kind] || GUN.gewehr, far = Math.max(0, dist), eigen = far < 1, inn = room === 'innen'
+      const fern = Math.min(1, Math.max(0, (far - 35) / 45)) // 0 bis 35 m, 1 ab 80 m
+      const d = out(G.vol * Math.max(0.05, 1 / (1 + far * 0.06)) * (1 - 0.6 * fern), far > 4 ? Math.max(500, 9000 / (1 + far * 0.08)) : 16000, pan, loud < 0.6 ? 0.08 : Math.min(0.9, 0.32 + far * 0.012), eigen)
       if (loud < 0.6) { // Schalldämpfer: „Pfft“ + Mechanik
         burst(d, { dur: 0.09, freq: 900, q: 0.5, vol: 0.35, type: 'lowpass', sweep: 0.4 }); click(d, 0.01, 2400, 0.18); return
       }
-      // eigener Schuss: Druckwelle im Bauch (tiefer Sinus-Schlag) + harter Anschlag; leicht andere Tonhöhe je Schuss
-      const pv = 0.94 + Math.random() * 0.12
-      if (far < 1) { tone(d, { f0: 95 * pv, f1: 38, dur: 0.22, vol: kind === 'pistole' ? 0.55 : 0.85, type: 'sine' }); burst(d, { dur: 0.012, freq: 5200, q: 0.5, vol: 0.7, type: 'highpass' }) }
+      // leicht andere Tonhöhe je Schuss
+      const pv = 0.94 + Math.random() * 0.12, druck = inn ? 1.3 : 1, fahne = G.tail * (inn ? 0.4 : 1)
+      // eigener Schuss: Druckwelle im Bauch (tiefer Sinus-Schlag) + harter Anschlag
+      if (eigen) { tone(d, { f0: 95 * pv, f1: 38, dur: 0.22, vol: Math.min(1, (kind === 'pistole' ? 0.55 : 0.85) * druck), type: 'sine' }); burst(d, { dur: 0.012, freq: 5200, q: 0.5, vol: 0.7, type: 'highpass' }) }
       burst(d, { dur: 0.06, freq: G.crack * pv, q: 0.6, vol: 0.9 })
       burst(d, { dur: 0.16, freq: G.crack * 0.5, q: 0.4, vol: 0.5, type: 'lowpass', sweep: 0.3 })
-      tone(d, { f0: G.body * 2.2, f1: G.body * 0.5, dur: 0.14, vol: 0.55, type: 'sine' })
-      burst(d, { dur: G.tail, freq: 600, q: 0.3, vol: 0.12, type: 'lowpass', sweep: 0.3, delay: 0.03, attack: 0.03 })
+      tone(d, { f0: G.body * 2.2, f1: G.body * 0.5, dur: 0.14, vol: Math.min(0.8, 0.55 * druck), type: 'sine' })
+      burst(d, { dur: fahne, freq: 600, q: 0.3, vol: 0.12, type: 'lowpass', sweep: 0.3, delay: 0.03, attack: 0.03 })
+      if (inn && far < 25) { // der Raum schlägt zurück
+        burst(d, { dur: 0.035, freq: G.crack * 0.7, q: 0.8, vol: 0.32, delay: 0.019 })
+        burst(d, { dur: 0.05, freq: G.crack * 0.45, q: 0.7, vol: 0.2, delay: 0.034 })
+      }
       if (kind !== 'rakete' && kind !== 'gegner') click(d, 0.02, 4200, 0.1)
       if (kind === 'rakete') burst(d, { dur: 0.8, freq: 1800, q: 0.4, vol: 0.35, sweep: 0.2, delay: 0.02 })
+      if (fern > 0) {
+        const lauf = Math.min(0.3, far / 343), f = out(G.vol * 0.55 * fern / (1 + far * 0.012), 1100, pan, inn ? 0.5 : 0.95)
+        burst(f, { dur: 0.22, freq: 420, q: 0.5, vol: 0.8, type: 'lowpass', sweep: 0.35, delay: lauf, attack: 0.012 })
+        tone(f, { f0: G.body * 1.2, f1: G.body * 0.45, dur: 0.24, vol: 0.5, type: 'sine', delay: lauf })
+        burst(f, { dur: G.tail * (inn ? 0.6 : 1.6), freq: 380, q: 0.3, vol: 0.2, type: 'lowpass', sweep: 0.4, delay: lauf + 0.05, attack: 0.06 })
+      }
     },
-    // Nachladen: Magazin raus, rein, Verschluss
-    reload(kind, dur = 2) {
+    // Nachladen der Schrotflinte: eine Patrone einschieben
+    reload() { if (!ok()) return; const d = out(0.5); click(d, 0.1, 2200, 0.3); burst(d, { dur: 0.06, freq: 1500, q: 1.5, vol: 0.2, delay: 0.15 }) },
+    // Nachladen in Marken: -1 = Griff zum Magazin, 0 = Magazin raus, 1 = Magazin rein, 2 = durchladen. Schwere Waffen klingen tiefer.
+    lade(marke, kind = 'gewehr') {
       if (!ok()) return
-      const d = out(0.5)
-      if (kind === 'schrotflinte') { click(d, 0.1, 2200, 0.3); burst(d, { dur: 0.06, freq: 1500, q: 1.5, vol: 0.2, delay: 0.15 }); return }
-      if (kind === 'granate') { click(d, 0.05, 5000, 0.15); return }
-      click(d, 0.08, 1800, 0.35); burst(d, { dur: 0.08, freq: 900, q: 1, vol: 0.18, delay: 0.12 })
-      click(d, dur * 0.6, 2400, 0.4); click(d, dur * 0.85, 3400, 0.35); click(d, dur * 0.9, 1700, 0.3)
+      const d = out(0.5), k = kind === 'pistole' || kind === 'mp' ? 1.25 : kind === 'mg' || kind === 'raketenwerfer' ? 0.7 : kind === 'scharfschuetze' || kind === 'dmr' ? 0.85 : 1
+      if (marke < 0) burst(d, { dur: 0.1, freq: 1300 * k, q: 0.8, vol: 0.1, attack: 0.03 })
+      else if (marke === 0) { click(d, 0, 1800 * k, 0.35); burst(d, { dur: 0.09, freq: 900 * k, q: 1, vol: 0.18, delay: 0.03, sweep: 0.6 }) }
+      else if (marke === 1) { burst(d, { dur: 0.07, freq: 1100 * k, q: 1, vol: 0.14, sweep: 1.5, attack: 0.03 }); click(d, 0.06, 2400 * k, 0.42); tone(d, { f0: 190 * k, f1: 90 * k, dur: 0.06, vol: 0.25, delay: 0.06 }) }
+      else { click(d, 0, 3400 * k, 0.35); burst(d, { dur: 0.05, freq: 1500 * k, q: 1.2, vol: 0.16, delay: 0.02 }); click(d, 0.09, 1700 * k, 0.34) }
     },
     pump(kind) { if (!ok()) return; const d = out(0.5); if (kind === 'scharfschuetze') { click(d, 0.05, 1500, 0.3); click(d, 0.35, 2600, 0.35) } else { burst(d, { dur: 0.07, freq: 1100, q: 1.2, vol: 0.3 }); click(d, 0.12, 2000, 0.35) } },
     empty() { if (ok()) click(out(0.6), 0, 3800, 0.3) },
@@ -131,14 +176,55 @@ export function createSfx(hubAudio) {
     setRoom,
     get room() { return room },
     land(v = 0.5) { if (ok()) { const d = out(v); burst(d, { dur: 0.16, freq: 400, q: 0.6, vol: 0.6, type: 'lowpass', sweep: 0.4 }); tone(d, { f0: 90, f1: 45, dur: 0.12, vol: 0.4 }) } },
-    hit(head) { if (ok()) { const d = out(0.45); tone(d, { f0: head ? 2400 : 1600, f1: head ? 1800 : 1200, dur: 0.05, vol: 0.4, type: 'triangle' }); if (head) tone(d, { f0: 3200, f1: 3000, dur: 0.06, vol: 0.2, type: 'sine', delay: 0.03 }) } },
-    kill() { if (ok()) { const d = out(0.4); tone(d, { f0: 900, f1: 900, dur: 0.07, vol: 0.3, type: 'triangle' }); tone(d, { f0: 1350, f1: 1350, dur: 0.1, vol: 0.25, type: 'triangle', delay: 0.07 }) } },
-    impact(dist = 5, surface = 'stein') { if (!ok() || dist > 60) return; const d = out(0.35 / (1 + dist * 0.15), 7000); burst(d, { dur: 0.04, freq: surface === 'metall' ? 4500 : 2400, q: surface === 'metall' ? 8 : 1.2, vol: 0.5 }) },
+    // Treffer-Ton: Kopf hell mit Nachklang, Panzer als stumpfes Blech, sonst kurz
+    hit(head, zone) {
+      if (!ok()) return
+      const d = out(0.45, 20000, 0, 0, true)
+      if (zone === 'panzer') { tone(d, { f0: 760, f1: 700, dur: 0.07, vol: 0.34, type: 'square' }); burst(d, { dur: 0.04, freq: 3100, q: 7, vol: 0.3 }); return }
+      tone(d, { f0: head ? 2400 : 1600, f1: head ? 1800 : 1200, dur: 0.05, vol: 0.4, type: 'triangle' })
+      if (head) tone(d, { f0: 3200, f1: 3000, dur: 0.06, vol: 0.2, type: 'sine', delay: 0.03 })
+    },
+    kill() { if (ok()) { const d = out(0.4, 20000, 0, 0, true); tone(d, { f0: 900, f1: 900, dur: 0.07, vol: 0.3, type: 'triangle' }); tone(d, { f0: 1350, f1: 1350, dur: 0.1, vol: 0.25, type: 'triangle', delay: 0.07 }) } },
+    // Einschlag: surf = 'stein' | 'metall' | 'holz' | 'glas' | 'erde' | 'koerper', dist = Entfernung zum Hörer (m)
+    impact(surf = 'stein', dist = 5) {
+      if (!ok() || dist > 60) return
+      const E = EINSCHLAG[surf] || EINSCHLAG.stein, d = out(0.35 / (1 + dist * 0.15), 7000), pv = 0.85 + Math.random() * 0.3
+      burst(d, { dur: E[2], freq: E[0] * pv, q: E[1], vol: E[3] })
+      if (E[4]) tone(d, { f0: E[4] * pv, f1: E[4] * 0.5, dur: E[2] * 1.2, vol: 0.3 })
+      if (surf === 'metall') tone(d, { f0: 2900 * pv, f1: 2500 * pv, dur: 0.09, vol: 0.12, type: 'triangle' }) // Nachklingen
+      if (surf === 'glas') for (let i = 0; i < 3; i++) tone(d, { f0: 5200 + Math.random() * 2600, f1: 4600, dur: 0.035, vol: 0.13, delay: 0.02 + i * 0.03 + Math.random() * 0.02 }) // Splitter
+    },
+    // Rutschen: Stoff und Sohlen über den Boden, wird dumpfer und leiser
+    slide() { if (ok()) { const d = out(0.4); burst(d, { dur: 0.55, freq: 1500, q: 0.5, vol: 0.4, type: 'lowpass', sweep: 0.3, attack: 0.03 }); burst(d, { dur: 0.3, freq: 3400, q: 1.5, vol: 0.12, sweep: 0.5, attack: 0.02 }) } },
+    // Uhr-Tick für Fristen und Zünder; hoch = letzte Sekunden
+    tick(hoch = false) { if (ok()) { const d = out(0.35, 20000, 0, 0, true); tone(d, { f0: hoch ? 1900 : 1250, f1: hoch ? 1850 : 1200, dur: 0.035, vol: 0.35, type: 'square' }); burst(d, { dur: 0.012, freq: 5200, q: 2, vol: 0.2 }) } },
+    // Hörer für ruf(): Ort und Blickrichtung des Spielers (der Shooter setzt das je Bild)
+    hoerer(x, z, yaw) { ohr.x = x; ohr.z = z; ohr.yaw = yaw },
+    // Ruf eines Gegners als kurzer Formant-Laut ohne Worte: art = 'kontakt' | 'granate' | 'laden', pos = { x, z } in der Welt
+    ruf(art, pos) {
+      const silben = RUFE[art]; if (!silben || !ok()) return
+      let dist = 8, pan = 0
+      if (pos) { const dx = pos.x - ohr.x, dz = pos.z - ohr.z; dist = Math.hypot(dx, dz); pan = dist > 0.5 ? (dx * Math.cos(ohr.yaw) - dz * Math.sin(ohr.yaw)) / dist * 0.8 : 0 }
+      if (dist > 70) return
+      const d = out(0.5 / (1 + dist * 0.05), Math.max(1400, 9000 / (1 + dist * 0.06)), pan, Math.min(0.6, 0.12 + dist * 0.012), true)
+      const hoch = 0.92 + Math.random() * 0.2 // jede Stimme etwas anders
+      let t = ctx.currentTime + 0.01
+      for (const [dur, f1, f2, p0, p1] of silben) {
+        const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(p0 * hoch, t); o.frequency.linearRampToValueAtTime(p1 * hoch, t + dur)
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 0.018); g.gain.setValueAtTime(1, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+        o.connect(g)
+        for (const [f, q, v] of [[f1, 7, 0.9], [f2, 9, 0.55], [2700, 6, 0.16]]) { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f * hoch; b.Q.value = q; const bg = ctx.createGain(); bg.gain.value = v; g.connect(b).connect(bg).connect(d) }
+        o.start(t); o.stop(t + dur + 0.02); t += dur + 0.025
+      }
+      halte(d, t)
+    },
+    // Zahl der gerade laufenden Klänge (höchstens 24)
+    get stimmen() { if (!ctx) return 0; let n = 0; for (const v of stimmen) if (v.ende > ctx.currentTime) n++; return n },
     whiz(pan = 0) { if (ok()) { const d = out(0.25, 20000, pan); burst(d, { dur: 0.12, freq: 3000, q: 4, vol: 0.4, sweep: 0.5, attack: 0.04 }) } },
     hurt() { if (ok()) { const d = out(0.5); burst(d, { dur: 0.1, freq: 300, q: 0.7, vol: 0.5, type: 'lowpass' }); tone(d, { f0: 180, f1: 90, dur: 0.15, vol: 0.3, type: 'sawtooth' }) } },
     // Eigene Klänge aus den Bausteinen (Hüpfspiel u. a.): custom(({ out, burst, tone }) => …), nur wenn der Ton läuft
     custom(fn) { if (ok()) try { fn({ out, burst, tone, click }) } catch { } },
     shell(delay = 0.35) { if (ok()) { const d = out(0.15); for (let i = 0; i < 2; i++) tone(d, { f0: 5200 + Math.random() * 800, f1: 4800, dur: 0.04, vol: 0.2, type: 'sine', delay: delay + i * 0.09 }) } },
-    dispose() { for (const e of evs) removeEventListener(e, unlock, { capture: true }); try { ctx?.close() } catch { } },
+    dispose() { for (const e of evs) removeEventListener(e, unlock, { capture: true }); stimmen.length = 0; try { ctx?.close() } catch { } },
   }
 }
