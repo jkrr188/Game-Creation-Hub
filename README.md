@@ -426,6 +426,7 @@ For the self-test, build once and make sure Playwright with Chromium is availabl
 ```bash
 npm run build   # → dist/hub/ (hub + games)
 npm run check   # headless self-test, prints "ALLES GRÜN" when everything passes
+npm run check:schnell   # only the tests affected by your changes (while working)
 ```
 
 Use another port with `SPIELWERK_PORT=5180`. The server log is in `.spielwerk/server.log`.
