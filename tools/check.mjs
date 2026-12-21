@@ -9,6 +9,10 @@ import { basename } from 'node:path'
 
 // ---------- Die Testliste (EINE Stelle). art: 'node' = ohne Browser, 'browser' = Chromium/Electron ----------
 export const TESTS = [
+  { file: 'tests/kit-kern.mjs', art: 'node' },
+  { file: 'tests/taktik.mjs', art: 'node' },
+  { file: 'tests/bot-kern.mjs', art: 'node' },
+  { file: 'tests/musik.mjs', art: 'node' },
   { file: 'tests/alpine.mjs', art: 'node' },
   { file: 'tests/quality.mjs', art: 'node' },
   { file: 'tests/rally.mjs', art: 'node' },
@@ -36,7 +40,7 @@ const BY_NAME = Object.fromEntries(TESTS.map(t => [nameOf(t), t]))
 
 // ---------- Schnell-Modus: geänderte Datei → betroffene Tests (alle passenden Regeln zählen; keine Regel = alles) ----------
 const KIT_GEMEINSAM = ['hub', 'moto', 'foot', 'haeuserkampf', 'huepf'] // gemeinsame Kit-Teile (Stile, Nachbearbeitung, Stufen …) wirken in jedem Spiel
-const SPIEL_TESTS = { 'schrott-derby': ['hub'], 'dreckflug-mx': ['moto', 'hub', 'mx-flow'], haeuserkampf: ['haeuserkampf', 'hub'], sternensprung: ['huepf', 'hub'], rallye: ['rally', 'trail'], downhill: ['trail'] }
+const SPIEL_TESTS = { 'schrott-derby': ['hub'], 'dreckflug-mx': ['moto', 'hub', 'mx-flow'], haeuserkampf: ['haeuserkampf', 'hub'], nachtflut: ['hub'], strassenrausch: ['hub', 'haeuserkampf'], sternensprung: ['huepf', 'hub'], rallye: ['rally', 'trail'], downhill: ['trail'] }
 export const MAP = [
   [/^(package(-lock)?\.json|tools\/check\.mjs|tests\/fixtures\/)/, '*', 'betrifft alle Tests'],
   [/^(docs\/|CLAUDE\.md$|README\.md$|LOKAL-STARTEN\.md$|CREDITS\.md$)/, ['docs'], 'Doku'],
@@ -57,12 +61,16 @@ export const MAP = [
   [/^src\/hub\//, ['hub', 'app', 'server', 'docs', 'studio', 'trail', 'worlds', 'packs', 'rueckfragen'], 'Hub-Oberfläche'],
   [/^src\/hub\/main\.js$/, ['moto', 'foot', 'haeuserkampf', 'huepf'], 'Hub-Hauptschleife (alle Spiele im Hub)'],
   [/^src\/kit\/foot\//, ['foot', 'haeuserkampf'], 'Ego-Shooter-Kit'],
+  [/^src\/kit\/foot\/(bot|ki|taktik)/, ['bot-kern', 'taktik'], 'Bot/KI'],
   [/^src\/kit\/bau\//, ['bau', 'haeuserkampf'], 'Bau-Kit'],
   [/^src\/kit\/huepf\//, ['huepf'], 'Hüpfspiel-Kit'],
   [/^src\/kit\/(moto\/|moto\.js$)/, ['moto', 'mx-flow', 'hub'], 'Motocross-Kit'],
   [/^src\/kit\/(rally\/|trail(-math)?\.js$)/, ['rally', 'trail'], 'Rallye/Downhill-Kit'],
   [/^src\/kit\/(alpine|frame-budget)\.js$/, ['alpine'], 'Alpine'],
   [/^src\/kit\/mesh-budget\.js$/, ['quality'], 'Mesh-Budget'],
+  [/^src\/kit\/(probebot|menue[\w-]*|speicher|mission|musik)\.js$/, ['kit-kern', 'bot-kern', 'musik', 'haeuserkampf', 'foot'], 'Kampagnen-Bausteine'],
+  [/^src\/kit\/wegenetz\.js$/, ['kit-kern', 'taktik', 'foot', 'haeuserkampf'], 'Wegenetz (Navigation zu Fuß)'],
+  [/^tools\/probespiel\.mjs$/, ['haeuserkampf'], 'Probespiel'],
   [/^src\/kit\/[\w-]+\.js$/, KIT_GEMEINSAM, 'gemeinsames Kit'],
   [/^src\/kit\/styles\.js$/, ['docs'], 'Stil-Liste in der Doku'],
   [/^src\/vendor\//, KIT_GEMEINSAM, 'gebündelter Fremdcode'],
