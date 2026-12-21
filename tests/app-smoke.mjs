@@ -20,9 +20,13 @@ let app
 try {
   app = await _electron.launch({ executablePath: l.bin, args: l.args, env: l.env, timeout: 60000 })
   const w = await app.firstWindow()
-  // Die App öffnet in der Bibliothek; erst die Wahl eines Spiels lädt die Engine (wie in tests/server.mjs)
-  await w.waitForSelector('#swHome[open]', { timeout: 60000 }); await w.click('#swHome .play')
-  await w.waitForFunction(() => window.__hub?.ready, null, { timeout: 150000 })
+  // Die App startet mit der Bibliothek (wie bei Joni): Spiel starten wie per Klick
+  await w.waitForFunction(() => document.querySelector('#swHome[open]') || window.__hub?.ready || window.__hub?.error, null, { timeout: 60000 })
+  if (await w.isVisible('#swHome[open]')) await w.click('#swHome .play')
+  // Auf „bereit“ ODER einen Fehler warten: ein kaputter Start meldet sich sofort mit Grund statt nach 150 s Zeitlimit
+  await w.waitForFunction(() => window.__hub?.ready || window.__hub?.error, null, { timeout: 150000 }).catch(async e => { throw Error(e.message.split('\n')[0] + ' | ' + await w.evaluate(() => location.href + ' | ' + document.title + ' | ' + (document.body?.innerText || '').slice(0, 200)).catch(x => x.message)) })
+  const startErr = await w.evaluate(() => window.__hub?.error)
+  if (startErr) throw Error('Hub meldet Fehler: ' + String(startErr).slice(0, 300))
   check(await w.title() === 'Spielwerk' || /Spielwerk/.test(await w.title()), `Fenstertitel (${await w.title()})`)
   const s = await w.evaluate(() => ({ app: window.spielwerkApp?.app, mode: window.spielwerkApp?.gpuMode, req: typeof require, proc: typeof process, m: window.__hub.metrics(), perf: document.getElementById('perfState').textContent, url: location.href }))
   check(s.app === 'Spielwerk-App' && s.req === 'undefined' && s.proc === 'undefined', `Hub läuft in der App, ohne Node (${s.app}, GPU-Modus ${s.mode})`)

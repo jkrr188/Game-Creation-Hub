@@ -40,7 +40,9 @@ async function run(name, opts, hash, fn) {
       window.__t = {
         st: () => H.state().player,
         tp(x, y, z, yaw = Math.PI) { H.game().huepf.teleport(x, y, z, yaw); H.stepFrames(8) },
-        run(n, inp) { let maxY = -1e9; for (let i = 0; i < n; i++) { H.stepFrames(1, typeof inp === 'function' ? inp(i) : inp || {}); maxY = Math.max(maxY, H.state().player.p[1]) } return maxY },
+        run(n, inp) { let maxY = -1e9; for (let i = 0; i < n; i++) { H.stepFrames(1, typeof inp === 'function' ? inp(i) : inp || {}, { draw: i === n - 1 }); maxY = Math.max(maxY, H.state().player.p[1]) } return maxY },
+        // Ein Physik-Schritt ohne Malen (die Prüfungen lesen nur Positionen/Zustände; Bilder macht shot())
+        s1: (inp = {}) => H.stepFrames(1, inp, { draw: false }),
         part: k => H.game().huepf.level.parts.find(q => q.spec?.pos?.join() === k),
       }
       H.manual = true
@@ -91,7 +93,7 @@ await run('Hüpfspiel Desktop', { viewport: { width: 1280, height: 720 } }, '#we
   const fall = await ev(page, () => {
     const T = window.__t, c = window.__hub.game().huepf.level.checkpoints[0]
     T.tp(c.pos.x + 30, c.pos.y + 2, c.pos.z); let dead = false
-    for (let i = 0; i < 360; i++) { window.__hub.stepFrames(1); if (T.st().dead) dead = true; if (dead && !T.st().dead && T.st().grounded) break }
+    for (let i = 0; i < 360; i++) { T.s1(); if (T.st().dead) dead = true; if (dead && !T.st().dead && T.st().grounded) break }
     const p = T.st().p; return { dead, deaths: T.st().deaths, d: Math.hypot(p[0] - c.pos.x, p[2] - c.pos.z), dy: p[1] - c.pos.y }
   })
   check(fall.dead && fall.deaths === 1 && fall.d < 3 && Math.abs(fall.dy) < 1, `Absturz → zurück am Checkpoint (${f1(fall.d)} m daneben, ${fall.deaths}× abgestürzt)`)
@@ -102,20 +104,20 @@ await run('Hüpfspiel Desktop', { viewport: { width: 1280, height: 720 } }, '#we
   // Aufzug: ganz nach oben mitfahren (Füße bleiben auf der Scheibe), dann zur hohen Insel abspringen
   const lift = await ev(page, () => {
     const H = window.__hub, T = window.__t, d = T.part('3,5.6,-153'), isl = T.part('2,14,-164')
-    for (let i = 0; i < 900; i++) { H.stepFrames(1); if (Math.abs(d.pos.y - d.base.y) < 0.03) break }
+    for (let i = 0; i < 900; i++) { T.s1(); if (Math.abs(d.pos.y - d.base.y) < 0.03) break }
     H.game().huepf.teleport(d.pos.x, d.pos.y + 0.05, d.pos.z, Math.PI)
-    let minRel = 9; for (let f = 0; f < 400; f++) { H.stepFrames(1); minRel = Math.min(minRel, T.st().p[1] - d.pos.y); if (d.pos.y > d.base.y + 7.6) break }
+    let minRel = 9; for (let f = 0; f < 400; f++) { T.s1(); minRel = Math.min(minRel, T.st().p[1] - d.pos.y); if (d.pos.y > d.base.y + 7.6) break }
     const top = d.pos.y - d.base.y, on = T.st().ground
     let land = null
-    for (let f = 0; f < 200; f++) { const s = T.st(), dx = isl.pos.x - s.p[0], dz = isl.pos.z - s.p[2], l = Math.hypot(dx, dz); H.stepFrames(1, { dir: [dx / l, dz / l], jump: f < 18 || (f > 22 && f < 40) }); const s2 = T.st(); if (s2.dead) { land = 'tot'; break } if (f > 10 && s2.grounded) { land = s2.ground; break } }
+    for (let f = 0; f < 200; f++) { const s = T.st(), dx = isl.pos.x - s.p[0], dz = isl.pos.z - s.p[2], l = Math.hypot(dx, dz); T.s1({ dir: [dx / l, dz / l], jump: f < 18 || (f > 22 && f < 40) }); const s2 = T.st(); if (s2.dead) { land = 'tot'; break } if (f > 10 && s2.grounded) { land = s2.ground; break } }
     return { minRel, top, on, land, p: T.st().p.map(v => +v.toFixed(1)), d: [d.pos.y - d.base.y].map(v => +v.toFixed(1)) }
   })
   check(lift.minRel > -0.1 && lift.top > 7.5 && lift.on === 'scheibe' && lift.land === 'insel', `Aufzug trägt bis oben (tiefster Fuß ${lift.minRel.toFixed(2)} m, ${f1(lift.top)} m hoch), Absprung → ${lift.land} ${JSON.stringify(lift.p)} ${lift.d}`)
   // Trampolin seitlich anlaufen (ohne Springen) wirft trotzdem hoch
-  const trw = await ev(page, () => { const H = window.__hub, T = window.__t, tp = T.part('-4,3,-71'); T.tp(-1, 3, -68, 0); let v = 0; for (let f = 0; f < 120; f++) { const s = T.st(); H.stepFrames(1, { dir: [tp.pos.x - s.p[0], tp.pos.z - s.p[2]] }); v = Math.max(v, T.st().v[1]) } return v })
+  const trw = await ev(page, () => { const H = window.__hub, T = window.__t, tp = T.part('-4,3,-71'); T.tp(-1, 3, -68, 0); let v = 0; for (let f = 0; f < 120; f++) { const s = T.st(); T.s1({ dir: [tp.pos.x - s.p[0], tp.pos.z - s.p[2]] }); v = Math.max(v, T.st().v[1]) } return v })
   check(trw > 10, `Trampolin anlaufen ohne Sprung wirft hoch (${f1(trw)} m/s)`)
   // Wandsprung: an EINER Wand nicht endlos hoch (nur abwechselnd)
-  const wall = await ev(page, () => { const H = window.__hub, T = window.__t; let m = 0; for (const N of [9, 15, 21, 27]) { T.tp(10.5, 5.5, -136.6, 0); let y = 0; for (let f = 0; f < 420; f++) { H.stepFrames(1, { dir: [0, -1], jump: f % N !== 0 }); y = Math.max(y, T.st().p[1]) } m = Math.max(m, y) } return m })
+  const wall = await ev(page, () => { const H = window.__hub, T = window.__t; let m = 0; for (const N of [9, 15, 21, 27]) { T.tp(10.5, 5.5, -136.6, 0); let y = 0; for (let f = 0; f < 420; f++) { T.s1({ dir: [0, -1], jump: f % N !== 0 }); y = Math.max(y, T.st().p[1]) } m = Math.max(m, y) } return m })
   check(wall < 13.2, `Eine Wand lässt sich nicht hochklettern (höchstens ${f1(wall)} m, Wand bis 13,5 m)`)
   // Wackel-Platte bröckelt
   const wk = await ev(page, () => { const T = window.__t, w = T.part('3.5,3.4,-79'); T.tp(w.pos.x, w.pos.y + 0.05, w.pos.z); T.run(50, {}); return { st: w.crumble.st } })

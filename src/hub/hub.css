@@ -694,3 +694,31 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .qualityPrefs button{margin-top:14px;background:#daf38b;color:#17220d}
 .qualityPrefs output{color:#daf38b}
 .qNumbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:4px 16px}
+/* ---------- Rückfragen-Karten im Chat (src/hub/rueckfragen.js) ---------- */
+.form-row .fragen-pick{margin-left:auto;grid-auto-flow:column;align-items:center;gap:6px;font-size:12px}
+.form-row .fragen-pick select{min-height:36px;max-width:170px}
+/* Tasten-Hinweis in eigener Zeile, darunter Rückfragen-Wahl + Senden */
+.chat-form .form-row{flex-wrap:wrap}
+.chat-form .kbd-hint{flex:1 0 100%}
+.m.fragen{align-self:stretch;display:grid;gap:10px;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.m.fragen.warten{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--mute);font-size:13.5px}
+.fr-kopf{margin:0;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.fr{display:grid;gap:6px}
+.fr-frage{margin:0;font-weight:600;line-height:1.35}
+.fr-antworten{display:flex;flex-wrap:wrap;gap:6px}
+.fr-a{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 11px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13.5px;text-align:left}
+.fr-a:hover:not(:disabled){background:var(--chip)}
+.fr-a[aria-pressed=true]{border-color:light-dark(#a37800,var(--sig));box-shadow:inset 0 0 0 1px light-dark(#a37800,var(--sig));background:light-dark(#fff6d6,#3a3216);font-weight:600}
+.fr-eigen{border-style:dashed;color:var(--mute)}
+.fr-eigen[aria-pressed=true]{color:var(--ink)}
+.fr-tag{font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;background:var(--sig);color:var(--sig-ink)}
+.fr-text{width:100%;min-height:36px;padding:7px 10px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.fr-text[hidden]{display:none}
+.fr-fuss{display:flex;align-items:center;gap:14px}
+.fr-skip{background:none;border:0;padding:6px 2px;min-height:32px;font-size:13px;color:var(--mute);text-decoration:underline;text-underline-offset:2px}
+.fr-skip:hover:not(:disabled){color:var(--ink)}
+.m.fragen :is(button,input):focus-visible{outline:2px solid light-dark(#a37800,var(--sig));outline-offset:2px}
+.m.fragen button:disabled{opacity:.55}
+.m.user .antworten{list-style:none;margin:6px 0 0;padding:6px 0 0;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);display:grid;gap:2px;font-size:12.5px;white-space:normal}
+.m.user .antworten .fr-q{opacity:.75}
+@media (max-width:520px){.form-row .fragen-pick span{display:none}}

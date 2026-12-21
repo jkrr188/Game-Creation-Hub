@@ -301,6 +301,8 @@ Below the search is the built-in parts catalog (vehicles, weapons, props, nature
 
 Four chat modes: **Schnell** (Sonnet, quick fixes), **Normal** (Opus, the default), **Gründlich** (Opus, deeper reasoning) and **Meisterwerk** (Opus at the highest level with **Ultracode** multi-agent workflows: draft several approaches, build in parallel, review), which is used for one job and then switches back. Every job shows its time and token count, and a traffic light warns you before your usage limit runs out. *Erweitert* lets you set model and reasoning level by hand.
 
+**Rückfragen** next to the send button sets how many clarifying questions Claude may ask first (0 · 1–2 · 3–4 · as many as needed). They appear as cards with clickable answers, a recommended one preselected, and a field for your own answer. **Los** sends your request with the answers, **Überspringen** sends it as is. With 0 the job starts right away and Claude lists its assumptions at the end.
+
 ### Plays on your phone
 
 <img align="right" src="docs/images/phone.jpg" alt="Schrott-Derby on an iPhone with touch buttons" width="220">
@@ -424,6 +426,7 @@ For the self-test, build once and make sure Playwright with Chromium is availabl
 ```bash
 npm run build   # → dist/hub/ (hub + games)
 npm run check   # headless self-test, prints "ALLES GRÜN" when everything passes
+npm run check:schnell   # only the tests affected by your changes (while working)
 ```
 
 Use another port with `SPIELWERK_PORT=5180`. The server log is in `.spielwerk/server.log`.

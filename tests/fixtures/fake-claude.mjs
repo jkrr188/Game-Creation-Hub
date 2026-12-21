@@ -5,6 +5,9 @@ let input = ''
 process.stdin.on('data', d => input += d)
 process.stdin.on('end', async () => {
   const args = process.argv.slice(2)
+  // Annahmen-Hinweis des Hubs (ohne beantwortete Rückfragen) nicht mit ausgeben, nur melden
+  const hinweis = /\n\n\(Hinweis vom Hub: [^\n]*Annahmen: …[^\n]*\)\s*$/, annahmen = hinweis.test(input)
+  input = input.replace(hinweis, '')
   const arg = k => args.includes(k) ? args[args.indexOf(k) + 1] : null
   const out = o => process.stdout.write(JSON.stringify(o) + '\n')
   const wait = ms => new Promise(r => setTimeout(r, ms))
@@ -12,6 +15,28 @@ process.stdin.on('end', async () => {
   // Modell-Suche: KI-Helfer (Haiku, ohne Werkzeuge) soll JSON mit Suchwörtern liefern
   if (args.includes('--tools') && arg('--tools') === '' && arg('--output-format') === 'json') {
     const ok = arg('--model') === 'haiku' && args.includes('--no-session-persistence') && !args.includes('--allowedTools')
+    // Rückfragen vor dem Chat-Auftrag: Fragen zum Anklicken als JSON
+    if (/^Anzahl Fragen: /m.test(input)) {
+      if (input.includes('FRAGENFEHLER')) { process.stderr.write('kaputt'); process.exit(1) }
+      if (input.includes('FRAGENLANGSAM')) await wait(20000)
+      if (input.includes('KAPUTT') || !ok) { process.stdout.write('das ist kein JSON'); return }
+      const spiel = (input.match(/^Spiel: (.*)$/m) || [])[1] || '?', anzahl = (input.match(/^Anzahl Fragen: (.*)$/m) || [])[1]
+      const kontext = /^Bisheriges Gespräch \(Daten\):\nJoni: /m.test(input) ? ' (mit Gespräch)' : ''
+      const fragen = input.includes('KEINEFRAGEN') ? [] : [
+        { frage: `Wie stark für ${spiel}?`, antworten: ['Leicht', 'Mittel', 'Stark'], empfohlen: 1 },
+        { frage: 'Nur eine Antwort?', antworten: ['Ja'], empfohlen: 0 },
+        { frage: `Anzahl laut Auftrag: ${anzahl}${kontext}`, antworten: ['Passt', 'Passt nicht'], empfohlen: 7 },
+        { frage: 'Zu viele Antworten?', antworten: ['1', '2', '3', '4', '5'], empfohlen: 0 },
+        { frage: 'Welche Farbe?', antworten: ['Rot', 'Blau'], empfohlen: 1 },
+        { frage: 'Mit Ton?', antworten: ['Ja', 'Nein'], empfohlen: 0 },
+        { frage: 'Auch bei Nacht?', antworten: ['Ja', 'Nein'], empfohlen: 0 },
+        { frage: 'Für alle Gegner?', antworten: ['Ja', 'Nur Bosse'], empfohlen: 0 },
+        { frage: 'Sofort sichtbar?', antworten: ['Ja', 'Nein'], empfohlen: 0 },
+        { frage: 'Noch eine?', antworten: ['Ja', 'Nein'], empfohlen: 0 },
+      ]
+      process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'Hier die Fragen:\n```json\n' + JSON.stringify({ fragen }) + '\n```' }))
+      return
+    }
     const game = (input.match(/^Game: (.*?) –/m) || [])[1] || '?'
     if (input.includes('KAPUTT') || !ok) { process.stdout.write('das ist kein JSON'); return }
     const cat = (input.match(/^Category: (\w+)/m) || [])[1] || '?'
@@ -48,7 +73,7 @@ process.stdin.on('end', async () => {
   if (input.includes('DATEI')) { mkdirSync('games', { recursive: true }); writeFileSync(file, 'hi'); writeFileSync('games/__größe__.txt', 'ü') }
   out({ type: 'user', session_id: 'sess-1', message: { content: [{ type: 'tool_result', tool_use_id: 'tw1', content: 'ok' }] } })
   se({ type: 'content_block_start', index: 2, content_block: { type: 'text', text: '' } })
-  const text = `Echo: ${input.trim()} | resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')} | fallback=${arg('--fallback-model')} | ultra=${input.startsWith('ultracode')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}`
+  const text = `Echo: ${input.trim()} | resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')} | fallback=${arg('--fallback-model')} | ultra=${input.startsWith('ultracode')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}${annahmen ? ' | annahmen=ja' : ''}`
   for (const part of [text.slice(0, 10), text.slice(10)]) { se({ type: 'content_block_delta', index: 2, delta: { type: 'text_delta', text: part } }); await wait(30) }
   out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'text', text }] } })
   // modelUsage: Ultracode = Haupt-Agent + Hilfs-Agenten (zählen mit), AUSWEICH = Opus ausgelastet, nur Sonnet lief

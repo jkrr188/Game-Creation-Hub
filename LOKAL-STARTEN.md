@@ -40,6 +40,7 @@ Doppelklick öffnet die **Spielwerk-App**: ein eigenes Fenster (ohne Browser-Lei
 
 - **Doppelklick** → Spielwerk-App mit `http://localhost:5178`.
 - Rechts der **Chat**: schreib, was sich ändern soll. Claude ändert die Dateien, die Vorschau lädt danach von selbst neu (du landest, wo du warst).
+- **Rückfragen** (neben „Senden“): 0 · 1–2 · 3–4 · so viele wie nötig. Ab 1–2 stellt Claude vor dem Auftrag kurze Fragen zum Anklicken (eine Antwort ist als „Empfohlen“ vorgewählt, „Eigene Antwort“ geht auch). „Los“ schickt alles ab, „Überspringen“ den Auftrag ohne Antworten. Bei 0 startet Claude sofort und nennt am Ende seine Annahmen.
 - **Speichern** → speichert und lädt auf GitHub hoch (nie direkt auf `main`; dort entsteht ein `wip/…`-Zweig).
 - **Neu** → neues Gespräch, das Spiel bleibt.
 - Der Dienst beendet sich selbst, wenn 45 Minuten kein Spielwerk-Tab offen ist.

@@ -777,7 +777,11 @@ async function boot() {
   // Bilder und jede Mausbewegung kommt 2–3 Bilder später an. Sicherung: nach 250 ms geht es auf jeden Fall weiter.
   const gpuQueue = RT === 'foot' && backend === 'webgpu' ? renderer.backend?.device?.queue : null
   let inFlight = 0, rafId = 0 // rafId: 0 = die Schleife steht (Testmodus) und darf neu angestoßen werden
+  let paced = 0
   function frame(now) {
+    // Selbsttest (headless, Software-Grafik): window.__hubPace = ms zwischen zwei gemalten Bildern, sonst staut jedes Bild die Testschritte
+    if (window.__hubPace && !window.__hub.manual && now - paced < window.__hubPace) { rafId = requestAnimationFrame(frame); return }
+    paced = now
     if(document.querySelector('#swHome[open]')&&!window.__hub.manual){last=now;rafId=requestAnimationFrame(frame);return}
     if (inFlight > 1 && now - last < 250 && !window.__hub.manual) { rafId = requestAnimationFrame(frame); return }
     probeBilder?.push(now - lastF)
@@ -955,7 +959,8 @@ async function boot() {
   Object.assign(window.__hub, {
     backend, adapter, gpu,
     post: () => ({ ...post.info, eye: post.eye }), res: () => ({ ...res, text: resText() }), gfx: () => ({ profile, own: { ...own }, defs: { ...gdefs } }), photo, setTier: k => setTier(k), tier: () => api?.quality,
-    stepFrames(n, inp = {}) {
+    // o.draw === false: Spiel + Kamera laufen wie sonst, nur das Bild wird nicht gemalt (Tests, die nur Physik lesen)
+    stepFrames(n, inp = {}, o = {}) {
       lastCam.set(1e9, 0, 0)
       running = true
       $('startOv').classList.add('hidden')
@@ -965,7 +970,7 @@ async function boot() {
         // Replay time advances in render. Keep simulated frames independent of GPU speed.
         if (k + 1 < n && api.moto?.replay.on) api.render(DT)
       }
-      api.setAlpha?.(1); api.render(DT); draw(); syncPause()
+      api.setAlpha?.(1); api.render(DT); if (o.draw !== false) draw(); syncPause()
     },
     state: () => api?.state(), camera: () => camera, styles: () => Object.keys(STYLES), thumbs: () => ({ ...store.obj(thumbs.key) }), sweepThumbs: () => sweepThumbs(),
     spec: () => liveSpec,
@@ -985,6 +990,7 @@ async function playcheck(check) {
   if (running) throw Error('Nur vor dem ersten Spielstart verfügbar. Dein laufendes Spiel bleibt erhalten.')
   try { return check(api, RT, game) } finally { await restartGame() }
 }
+window.__hub.rueckfragen = () => import('./rueckfragen.js') // Selbsttest der Rückfragen-Karten (tests/e2e/hub.mjs)
 if (!probe && document.querySelector('meta[name=spielwerk-token]')) {
   import('./chat.js').then(m => m.startChat(slug, {
     capture: () => captureFeedback?.(), playcheck, scene: () => exportSource, game, runtime: RT, rows: tuneRows,
