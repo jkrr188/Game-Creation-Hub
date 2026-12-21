@@ -20,6 +20,9 @@ let app
 try {
   app = await _electron.launch({ executablePath: l.bin, args: l.args, env: l.env, timeout: 60000 })
   const w = await app.firstWindow()
+  // Die App startet mit der Bibliothek (wie bei Joni): Spiel starten wie per Klick
+  await w.waitForFunction(() => document.querySelector('#swHome[open]') || window.__hub?.ready || window.__hub?.error, null, { timeout: 60000 })
+  if (await w.isVisible('#swHome[open]')) await w.click('#swHome .play')
   // Auf „bereit“ ODER einen Fehler warten: ein kaputter Start meldet sich sofort mit Grund statt nach 150 s Zeitlimit
   await w.waitForFunction(() => window.__hub?.ready || window.__hub?.error, null, { timeout: 150000 }).catch(async e => { throw Error(e.message.split('\n')[0] + ' | ' + await w.evaluate(() => location.href + ' | ' + document.title + ' | ' + (document.body?.innerText || '').slice(0, 200)).catch(x => x.message)) })
   const startErr = await w.evaluate(() => window.__hub?.error)
