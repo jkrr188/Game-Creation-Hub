@@ -789,8 +789,9 @@ await run('Stil-Details', { viewport: { width: 1100, height: 560 } }, '#webgl&q=
   const to = await mats('toon'); check(to.types.includes('MeshToonMaterial') && to.rim > 0, `Toon: Stufen-Licht + Randlicht (${to.rim} Materialien)`)
   const re = await mats('retro'); check(re.types.includes('MeshLambertMaterial') && re.snap > re.n * 0.5, `Retro: Lambert + Ecken-Raster (${re.snap}/${re.n})`)
   const ne = await mats('neon'); check(ne.grid > 0, `Neon: Leucht-Gitter am Boden (${ne.grid})`)
-  // Miniatur: Verfolger-Kamera höher als in Toon
-  const camY = async s => { await H(s => window.__hub.game().setStyle(s), s); await H(() => window.__hub.stepFrames(40)); return H(() => { const c = window.__hub.camera(), p = window.__hub.game().player().body.translation(); return c.position.y - p.y }) }
+  // Miniatur: Verfolger-Kamera höher als in Toon. Die Kamera folgt gedämpft je gemaltem Bild: 40 Einzelbilder (nur das letzte
+  // gemalt), damit sie sicher ankommt – nicht abhängig davon, wie viele Bilder die gebremste Hintergrund-Schleife dazwischen malt
+  const camY = async s => { await H(s => window.__hub.game().setStyle(s), s); await H(() => { for (let i = 0; i < 40; i++) window.__hub.stepFrames(1, {}, { draw: i === 39 }) }); return H(() => { const c = window.__hub.camera(), p = window.__hub.game().player().body.translation(); return c.position.y - p.y }) }
   const yT = await camY('toon'), yM = await camY('miniatur')
   check(yM > yT * 1.25, `Miniatur: Kamera höher (${yT.toFixed(2)} → ${yM.toFixed(2)} m über dem Auto)`)
   // Jeder Stil sieht anders aus: 24×14-Bild je Stil, mittlerer Farbabstand zwischen allen Paaren
