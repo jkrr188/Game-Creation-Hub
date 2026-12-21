@@ -6,6 +6,13 @@
 <title>Spielwerk</title>
 <meta name="claude:search" content="Spielwerk ist eine Werkstatt zum Spielebauen: links stellt man Spielwerte wie Motorleistung, Gewicht oder Waffenschaden mit Reglern live ein, wählt Art-Style, Kamera und Grafikstufe, sieht den Asset-Katalog und wechselt zwischen den eigenen Spielen, rechts läuft das Spiel live. Das erste Spiel ist ein 3D-Autospiel mit Waffen in einer Arena, mit Wellen von Gegnern, Raketen und explodierenden Fässern. Ähnlich einem Game-Editor oder Level-Baukasten im Browser.">
 <link rel="stylesheet" href="hub.css">
+<style>
+/* Kampagne: Missionswahl im Start-Schirm, Wertung im Ende-Schirm (Inhalt kommt aus src/kit/menue.js) */
+.overlay.einsatz .card{max-width:560px;max-height:100%;overflow:auto;padding:20px 24px}
+.overlay.einsatz .card h1{font-size:28px}
+#startOv.einsatz #ovPitch{display:none}
+.play:disabled{opacity:.55;cursor:progress}
+</style>
 </head>
 <body>
 <div id="app">
@@ -92,6 +99,13 @@
           <div class="row"><button id="copyMetrics" class="ghost sm" type="button">Messwerte kopieren</button><button id="forceWebgl" class="ghost sm" type="button">WebGL erzwingen</button><button id="gpuMode" class="ghost sm" type="button" hidden>Sicherer Grafik-Modus</button></div>
           <p id="copyMsg" class="small" aria-live="polite"></p>
         </section>
+        <section class="blk" id="sysProbe" hidden>
+          <h2 class="cap">Probespiel</h2>
+          <p class="hint">Der Bot spielt die gewählte Mission in Echtzeit durch und misst dabei die Bildrate. Dein Spielstand bleibt, wie er ist.</p>
+          <div class="row"><button id="probeBtn" class="ghost sm" type="button">Probespiel starten</button></div>
+          <p id="probeMsg" class="small" aria-live="polite"></p>
+          <dl id="probeListe" class="metrics"></dl>
+        </section>
         <section class="blk" id="sysModels" hidden>
           <h2 class="cap">Sketchfab-Zugang</h2>
           <div id="sysToken"></div>
@@ -129,6 +143,7 @@
       <div class="card">
         <h1 id="ovTitle">Schrott-Derby</h1>
         <p id="ovPitch"></p>
+        <div id="swStart" hidden></div>
         <button id="playBtn" class="play">Klicken zum Spielen</button>
         <ul class="keys" id="keys">
           <li><kbd>W A S D</kbd> fahren</li><li><kbd>Maus links</kbd>/<kbd>J</kbd> MG</li><li><kbd>Maus rechts</kbd>/<kbd>K</kbd> Rakete</li>
@@ -140,9 +155,11 @@
       <div class="card">
         <h1 id="overHead">Wrack!</h1>
         <p id="overTxt"></p>
+        <div id="swEnde" hidden></div>
         <button id="againBtn" class="play">Nochmal</button>
       </div>
     </div>
+    <div id="swPause" hidden></div>
     <div class="loading" id="loading"><div class="spin"></div><p id="loadTxt">Lade Engine …</p></div>
     <div id="fpsOv" class="fps-ov" hidden aria-hidden="true"><span id="fpsTxt"></span><canvas id="fpsGraph" width="120" height="26"></canvas></div>
     <div id="touchRoot"></div>

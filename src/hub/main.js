@@ -61,6 +61,9 @@ let tier = hashTier || null, tierDowngraded = false
 const webglForced = /webgl/.test(location.hash)
 
 let api = null, running = false, wantedState = null
+// Kampagne (nur bei game.kampagne): Missionswahl, Pause, Abschluss und Musik hängen an hud.shell – siehe boot()
+let shell = null, menue = null, musik = null, auswahl = null
+let setView = null, setDisp = null, zeigePause = null, zeigeAbschluss = null
 // „Sofort anwenden“ aus dem Assets-Reiter: Boden/Himmel live im laufenden Spiel, bleibt bis zum Neuladen
 // (auch über „Neustart“). Fest wird es erst, wenn Claude es in game.js einträgt („Behalten“).
 const liveWorld = {}
@@ -107,6 +110,7 @@ const VIEW_ROWS = [
   { group: 'Ton', key: 'vol', label: 'Gesamt', min: 0, max: 100, step: 5, unit: '%', def: 100, search: 'lautstärke volume master' },
   { group: 'Ton', key: 'sfx', label: 'Effekte', min: 0, max: 100, step: 5, unit: '%', def: 100, hint: 'Schüsse, Treffer, Sprünge, Jubel', search: 'lautstärke sound' },
   CAPS.engine && { group: 'Ton', key: 'engine', label: 'Motor', min: 0, max: 100, step: 5, unit: '%', def: 100, search: 'lautstärke motor' },
+  game.kampagne && { group: 'Ton', key: 'music', label: 'Musik', min: 0, max: 100, step: 5, unit: '%', def: 60, hint: 'Musik im Menü und im Einsatz', search: 'lautstärke musik soundtrack' },
   { group: 'Spiel', key: 'speed', label: 'Spieltempo', min: 0.25, max: 2, step: 0.05, unit: '×', def: 1, digits: 2, hint: 'Zeitlupe oder Zeitraffer (Physik bleibt genau)', search: 'zeitlupe zeit' },
 ].filter(Boolean)
 const validFor = (r, v) => typeof v === typeof r.def && (r.type !== 'choice' || r.options.some(o => o[0] === v)) && (typeof v !== 'number' || (v >= Math.min(r.min, r.max) && v <= Math.max(r.min, r.max)))
@@ -226,7 +230,8 @@ function setupUI(spec) {
   ].filter(Boolean)
   const vrows = [...DISP_ROWS, ...VIEW_ROWS]
   const isDisp = r => r.key in disp && DISP_ROWS.includes(r)
-  const setView = (k, v) => { view[k] = v; viewUI.ctl.get(k)?.set(v); store.set('spielwerk-ansicht', view); applyView(k); viewUI.refresh() }
+  // Speichern: Werte anderer Laufzeiten (z. B. Motor, Musik) bleiben erhalten
+  setView = (k, v) => { view[k] = v; viewUI.ctl.get(k)?.set(v); store.set('spielwerk-ansicht', { ...store.obj('spielwerk-ansicht'), ...view }); applyView(k); viewUI.refresh() }
   // Grafik: eigene Werte (gleich Profil-Standard = nicht gespeichert), Profil wechseln, alles zurück aufs Profil
   const syncReset = () => { const n = Object.keys(own).length; resetTxt.textContent = n ? `${n} eigene Änderung${n > 1 ? 'en' : ''}` : 'Keine eigenen Änderungen'; resetBtn.disabled = !n }
   const setGfx = (k, v) => { if (same(v, gdefs[k])) delete own[k]; else own[k] = v; store.set('spielwerk-grafik-eigen', own); syncPrefs(); viewUI.ctl.get(k)?.set(v); applyView(k); viewUI.refresh(); syncReset() }
@@ -239,7 +244,7 @@ function setupUI(spec) {
   }
   const setProfile = v => { profile = v; store.set('spielwerk-grafik-profil', v); viewUI.ctl.get('profile')?.set(v); setDefs() }
   resetBtn.onclick = () => { for (const k of Object.keys(own)) delete own[k]; setDefs() }
-  const setDisp = (k, v) => {
+  setDisp = (k, v) => {
     disp[k] = v
     if (k === 'style') {
       chosenStyle = v
@@ -333,7 +338,13 @@ function setupUI(spec) {
 }
 let shownPause = null
 function syncPause() {
-  const p = !!api?.g.paused; if (p === shownPause) return; shownPause = p
+  const p = !!api?.g.paused
+  // Kampagne: Pause-Schirm über der Bühne (nicht im Fotomodus, nicht über dem Ende-Schirm, nicht beim Stil-Durchlauf)
+  if (menue && api) {
+    const soll = p && running && !photo?.on && !thumbs.busy && $('overOv').classList.contains('hidden')
+    if (soll !== menue.offen('pause')) { if (soll) zeigePause(); else menue.zu('pause') }
+  }
+  if (p === shownPause) return; shownPause = p
   const b = $('pauseBtn'); b.classList.toggle('on', p); b.querySelector('span').textContent = p ? 'Weiter' : 'Pause'
 }
 function syncChips() {
@@ -369,7 +380,7 @@ const hud = {
     const a = s.chips ?? s.ammo.map(x => x.n === Infinity ? '<b>MG ∞</b>' : `<b>🚀 ${x.n}</b>`).join('')
     if ($('ammo').innerHTML !== a) $('ammo').innerHTML = a
   },
-  gameOver(score, wave, o = {}) { $('overHead').textContent = o.title || 'Wrack!'; $('overTxt').textContent = o.text ?? `${score.toLocaleString('de-DE')} Punkte${wave ? ` · bis Welle ${wave}` : ''}`; $('overOv').classList.remove('hidden') },
+  gameOver(score, wave, o = {}) { $('overHead').textContent = o.title || 'Wrack!'; $('overTxt').textContent = o.text ?? `${score.toLocaleString('de-DE')} Punkte${wave ? ` · bis Welle ${wave}` : ''}`; $('overOv').classList.remove('hidden'); if (o.ergebnis) zeigeAbschluss?.(o.ergebnis) },
 }
 
 // ---------- Start ----------
@@ -406,7 +417,7 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 600)
   const stats = createStats()
   const audio = createAudio()
-  const input = createInput(canvas, { rally, moto:RT==='moto', touchRoot: $('touchRoot'), labels: game.touchLabels })
+  const input = createInput(canvas, { rally, moto:RT==='moto', foot: RT === 'foot', touchRoot: $('touchRoot'), labels: game.touchLabels })
   const resize = () => { const r = $('stage').getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix() }
   new ResizeObserver(resize).observe($('stage')); resize()
   const budget=frameBudget()
@@ -422,7 +433,7 @@ async function boot() {
       if(PREFS.scale==='auto'&&PREFS.aa!=='ssaa')r.ratio*=adaptive
       if (r.ratio !== res.ratio || r.internal !== res.internal || !k) { res = r; renderer.setPixelRatio(res.ratio); resize() } }
     if (!k || k === 'vol') audio.setVolume(view.vol / 100)
-    if (!k || k === 'sfx' || k === 'engine') audio.setMix({ sfx: view.sfx / 100, engine: (view.engine ?? 100) / 100 })
+    if (!k || k === 'sfx' || k === 'engine' || k === 'music') audio.setMix({ sfx: view.sfx / 100, engine: (view.engine ?? 100) / 100, music: view.music == null ? null : view.music / 100 })
     if (!k || k === 'fps') { $('fpsOv').hidden = !view.fps; if (view.fps) paintFPS() }
     syncPrefs()
     // Licht, Schatten, Nebel, Sichtweite stecken im Stil: Stil neu anwenden (wie beim Stufenwechsel), Effekte baut post.js selbst neu
@@ -440,7 +451,7 @@ async function boot() {
   // Nachbearbeitung (post.js) je Stil + Stufe; Bewegungsunschärfe wächst mit dem Kamera-Tempo.
   post = createPost(renderer, scene, camera)
   const lastCam = new THREE.Vector3(); let motion = 0, shownFx = ''
-  const drawInfo = { far: 0 }
+  const drawInfo = { far: 0, calls: 0, tris: 0 } // calls/tris: Zeichenaufrufe und Dreiecke des letzten Bildes
   captureFeedback = () => {
     if (!api) return null
     const picture = document.createElement('canvas')
@@ -477,7 +488,9 @@ async function boot() {
     motion = want === 0 ? 0 : motion + (want - motion) * 0.1
     // Tiefenunschärfe im Spiel: Fokus auf die Spielfigur (Verfolger-Abstand), im Ego-Shooter weiter weg
     if (!photo?.on) post.u.focus.value = RT === 'foot' ? 28 : RT === 'huepf' ? 9 : 9 * (PREFS.camDist || 1)
+    renderer.info.reset() // three setzt die Zähler nur in seiner eigenen Bildschleife zurück
     post.render(api?.style || 'toon', api?.quality || tier, motion, res.internal)
+    drawInfo.calls = renderer.info.render.drawCalls; drawInfo.tris = renderer.info.render.triangles
     if (off) camera.fov -= off
     if (off || camera.far !== far0) { camera.far = far0; camera.updateProjectionMatrix() }
     // Aktive Effekte inkl. Schatten (Schärfe aus Werkstatt-Wahl oder Stufe), damit man sieht, was wirklich läuft
@@ -512,16 +525,110 @@ async function boot() {
 
   let mxMenu
   let mxMode = 0, parkId = parks[0].id
+
+  // ---------- Kampagne: Missionswahl beim Start, Pause-Schirm, Abschluss, Musik ----------
+  // Alles hängt an game.kampagne (src/kit/mission.js); die Laufzeit bekommt es als hud.shell.
+  let missionSpec = null, zeigeStart = null, speicher = null, probeStart = false, probeLauf = null, probeBilder = null
+  const starter = new Set() // beimStart-Hörer: laufen synchron im Klick auf den Start-Knopf (Maus-Fang)
+  if (game.kampagne) {
+    const [sp, mi, mu, me] = await Promise.all([import('../kit/speicher.js'), import('../kit/mission.js'), import('../kit/musik.js'), import('../kit/menue.js')])
+    const K = game.kampagne
+    speicher = sp.createSpeicher(slug)
+    const fortschritt = sp.createFortschritt(speicher, K)
+    missionSpec = mi.missionSpec
+    musik = mu.createMusik(audio)
+    auswahl = fortschritt.letzte()
+    let baut = false, cpStand = null, naechsteId = null
+    const melde = e => { console.error(e); hud.toast('Das ging nicht: ' + (e?.message || e), 2600) }
+    // Ein Umbau zur Zeit; solange bleibt der Start-Knopf gesperrt (das neue Spiel muss erst seine Hörer anmelden)
+    const einzeln = async fn => {
+      if (baut) return
+      baut = true; $('playBtn').disabled = true
+      try { await fn() } finally { baut = false; $('playBtn').disabled = false }
+    }
+    // Mission oder Stufe wechseln: Spiel neu bauen und die Einsatzbesprechung zeigen. Ton und Maus-Fang kommen danach
+    // aus dem Klick auf „Einsatz starten“. Ob die Mission schon offen ist, prüft nur das Menü.
+    const neustart = async (wahl, { checkpoint = null } = {}) => {
+      if (wahl?.mission != null && !K.missionen.some(m => m.id === wahl.mission)) throw new Error(`Mission „${wahl.mission}“ gibt es nicht.`)
+      await einzeln(async () => {
+        auswahl = { mission: wahl?.mission ?? auswahl.mission, stufe: typeof wahl?.stufe === 'string' && wahl.stufe ? wahl.stufe : auswahl.stufe }
+        if (!probeStart) fortschritt.merke(auswahl)
+        running = false
+        document.exitPointerLock?.()
+        $('startOv').classList.remove('hidden')
+        zeigeStart()
+        await neuBauen(checkpoint ? { mission: checkpoint } : null)
+        zeigeStart()
+      })
+    }
+    shell = hud.shell = {
+      kampagne: K, fortschritt, musik, probe: false,
+      auswahl: () => ({ ...auswahl }), neustart, laeuft: () => running,
+      beimStart(fn) { starter.add(fn); return () => starter.delete(fn) },
+    }
+    zeigeStart = () => menue.zeige('missionen', {
+      missionen: K.missionen.map(m => { const st = fortschritt.mission(m.id); return { id: m.id, name: m.name, ort: m.ort, text: m.text, offen: fortschritt.offen(m.id), sterne: st.sterne, bestZeit: st.bestZeit } }),
+      gewaehlt: auswahl.mission, stufe: auswahl.stufe, sterneGesamt: fortschritt.sterneGesamt(),
+    })
+    zeigePause = () => {
+      const stand = api.state().mission
+      cpStand = stand?.checkpoint ? stand : null
+      document.exitPointerLock?.() // sonst erreicht die Maus die Knöpfe nicht
+      menue.zeige('pause', { ziele: api.g.einsatz?.mission?.ziele?.() || [], checkpoint: !!cpStand })
+    }
+    // 'waffe:mp' → 'Maschinenpistole': Namen aus den Tabellen der Laufzeit, sonst die Kennung
+    const tabellen = RT === 'foot' ? await import('../kit/foot/data.js') : null
+    const freiName = key => { const [art, id] = String(key).split(':'); return (art === 'waffe' ? tabellen?.WEAPONS : tabellen?.ATTACHMENTS)?.[id]?.name || id || key }
+    zeigeAbschluss = e => {
+      const next = K.missionen[K.missionen.findIndex(m => m.id === e.mission) + 1]
+      naechsteId = e.geschafft && next && fortschritt.offen(next.id) ? next.id : null
+      cpStand = e.checkpoint || null
+      menue.zeige('abschluss', { geschafft: !!e.geschafft, sterne: e.sterne, zeilen: e.zeilen, punkte: e.punkte, neu: (e.neu || []).map(freiName), naechste: !!naechsteId, checkpoint: !!cpStand })
+      musik.stopp(1.2); musik.akzent(e.geschafft ? 'sieg' : 'niederlage')
+    }
+    // Einstellungen im Spiel-Menü: dieselben Werte wie im Reiter „Ansicht“
+    const zeilen = () => [
+      { key: 'quality', label: 'Grafikstufe', typ: 'wahl', wert: api?.quality || tier, optionen: Object.entries(TIER_NAMES).map(([id, name]) => ({ id, name })) },
+      ...['sens', 'invertY', 'fov', 'vol', 'sfx', 'music'].map(k => VIEW_ROWS.find(r => r.key === k)).filter(Boolean)
+        .map(r => ({ key: r.key, label: r.group === 'Ton' ? 'Ton: ' + r.label : r.label, typ: r.type === 'toggle' ? 'schalter' : 'bereich', wert: view[r.key], min: r.min, max: r.max, schritt: r.step, einheit: r.unit })),
+    ]
+    const AKTION = {
+      mission: id => neustart({ mission: id }),
+      stufe: id => neustart({ stufe: id }),
+      naechste: () => neustart(naechsteId ? { mission: naechsteId } : null),
+      checkpoint: () => neustart(null, { checkpoint: cpStand }),
+      menue: () => neustart(),
+      // Neustart aus der Pause: gleich weiterspielen (fängt der Browser die Maus nicht, genügt ein Klick ins Bild)
+      neustart: () => einzeln(async () => { await neuBauen(null); api.lock?.() }),
+      weiter: () => { if (!api) return; api.g.paused = false; api.lock?.(); syncPause() },
+      einstellungen: () => menue.zeige('einstellungen', { zeilen: zeilen() }),
+      einstellung: ({ key, wert }) => { if (key === 'quality') setDisp('quality', wert); else setView(key, wert) },
+    }
+    menue = me.createMenue({
+      startSlot: $('swStart'), endeSlot: $('swEnde'), pauseSlot: $('swPause'), titel: game.title,
+      auf(aktion, daten) {
+        // Der erste Klick im Menü schaltet den Ton frei, ab dann läuft die Menü-Musik
+        if (!audio.running) audio.unlock().then(ok => { metrics.audio = ok ? 'an' : 'blockiert'; if (ok && !running) musik.start('menue') })
+        try { AKTION[aktion]?.(daten)?.catch?.(melde) } catch (e) { melde(e) } // synchron: Maus-Fang braucht den Klick
+      },
+    })
+    $('startOv').classList.add('einsatz'); $('overOv').classList.add('einsatz')
+    $('playBtn').textContent = 'Einsatz starten'
+  }
   const startPreview=probe?({start})=>start(null):bootWithHot
   startPreview({
     schema: 1,
-    getState: () => api ? { ...api.state(), running, game: slug } : null,
+    getState: () => api ? { ...api.state(), running, game: slug, ...(shell ? { auswahl: { ...auswahl } } : {}) } : null,
     start: async (restored) => {
       if (restored?.game !== slug) restored = null // Stand gehört zu einem anderen Spiel
       metrics.zustand = restored ? 'wiederhergestellt' : 'neu'
       wantedState = restored
+      // Kampagne: Mission und Stufe des gesicherten Stands (ohne das Feld gilt die zuletzt gewählte)
+      const w = shell && restored?.auswahl
+      if (w && game.kampagne.missionen.some(m => m.id === w.mission) && typeof w.stufe === 'string' && w.stufe) auswahl = { mission: w.mission, stufe: w.stufe }
       await startGameWithHooks(restored)
       if (restored?.running) { running = true; $('startOv').classList.add('hidden') }
+      else zeigeStart?.()
       $('loading').classList.add('hidden')
       metrics.ladezeit = nf(Math.round(performance.now() - t0)) + ' ms'
       const res = performance.getEntriesByType('resource').filter(r => /engine|three|chunk/.test(r.name) || r.name.endsWith('.js'))
@@ -541,6 +648,7 @@ async function boot() {
       liveSpec.track=parkTrack(liveSpec.track,parkId)
       liveSpec.parkId=parkId
     }
+    if (shell) { shell.probe = probeStart; menue.zu('pause'); menue.zu('abschluss'); liveSpec = missionSpec(liveSpec, auswahl) }
     tuneUI?.started() // Neustart-Hinweis zurücksetzen: das neue Spiel nutzt die aktuellen Werte
     const next = runGame({ R, scene, camera, renderer, spec: liveSpec, audio, hud })
     await next.init(restore)
@@ -548,14 +656,15 @@ async function boot() {
     if (looks.featured.length) chosenStyle = api.style
     mxMenu?.launch()
     syncChips(); syncPause(); applyAniso()
+    musik?.start(running ? 'einsatz' : 'menue') // bleibt still, bis ein Klick den Ton freigeschaltet hat
   }
-  // Neustart behält Stil, Grafik und Kamera aus der Ansicht
-  restartGame = async () => {
+  // Neu bauen behält Stil, Grafik und Kamera aus der Ansicht
+  const neuBauen = async restore => {
     const prev = api && { s: api.style, q: api.quality, c: api.camera }
-    await startGameWithHooks(null)
+    await startGameWithHooks(restore)
     if (prev) { if (prev.s !== api.style) api.setStyle(prev.s); if (prev.q !== api.quality) api.setQuality(prev.q); api.setCamera(prev.c); syncChips() }
-    hud.toast('Neustart', 700)
   }
+  restartGame = async () => { await neuBauen(null); hud.toast('Neustart', 700) }
 
   if(rally){
     $('playBtn').textContent='Prüfung starten'
@@ -574,7 +683,11 @@ async function boot() {
       $('playBtn').before(picker)
     }
   }
-  $('playBtn').onclick = async () => { const ok = await audio.unlock(); metrics.audio = ok ? 'an' : 'blockiert'; running = true; $('startOv').classList.add('hidden'); canvas.focus?.(); renderMetrics() }
+  $('playBtn').onclick = async () => {
+    for (const fn of [...starter]) { try { fn() } catch (e) { console.error(e) } } // synchron im Klick: die Laufzeit fängt die Maus
+    const ok = await audio.unlock(); metrics.audio = ok ? 'an' : 'blockiert'; running = true; $('startOv').classList.add('hidden'); canvas.focus?.(); renderMetrics()
+    menue?.zu('missionen'); musik?.start('einsatz')
+  }
   if (slug === 'dreckflug-mx') {
     const play = $('playBtn')
     // A gamepad may start the race before the browser permits audio playback.
@@ -630,7 +743,7 @@ async function boot() {
       if(!running) document.exitPointerLock?.()
     })
   }
-  $('againBtn').onclick = async () => { await startGameWithHooks(null); running = true }
+  $('againBtn').onclick = async () => { await startGameWithHooks(null); running = true; musik?.start('einsatz') }
 
   // Hauptschleife
   let last = performance.now(), acc = 0, metricT = 0, fpsT = 0
@@ -638,17 +751,19 @@ async function boot() {
   // Ego-Shooter mit WebGPU: höchstens ein Bild darf noch auf der Grafikkarte warten. Sonst staut sich eine Schlange fertiger
   // Bilder und jede Mausbewegung kommt 2–3 Bilder später an. Sicherung: nach 250 ms geht es auf jeden Fall weiter.
   const gpuQueue = RT === 'foot' && backend === 'webgpu' ? renderer.backend?.device?.queue : null
-  let inFlight = 0
+  let inFlight = 0, rafId = 0 // rafId: 0 = die Schleife steht (Testmodus) und darf neu angestoßen werden
   function frame(now) {
-    if(document.querySelector('#swHome[open]')&&!window.__hub.manual){last=now;requestAnimationFrame(frame);return}
-    if (inFlight > 1 && now - last < 250 && !window.__hub.manual) { requestAnimationFrame(frame); return }
+    if(document.querySelector('#swHome[open]')&&!window.__hub.manual){last=now;rafId=requestAnimationFrame(frame);return}
+    if (inFlight > 1 && now - last < 250 && !window.__hub.manual) { rafId = requestAnimationFrame(frame); return }
+    probeBilder?.push(now - lastF)
     gaps.push(now - lastF); lastF = now; if (gaps.length > 120) gaps.shift() // echte Bild-Abstände für die FPS-Anzeige
     if (view.fps && gaps.length === 1) paintFPS()
     const realDt = Math.min(0.1, (now - last) / 1000); last = now
     const t = performance.now()
     if (api && photo.on) { photo.update(realDt); draw(realDt) }
     else if (api) {
-      const i = input.read()
+      // Probespiel in Echtzeit: der Bot legt seine Eingabe über die des Spielers
+      const i = window.__hub.autopilot ? { ...input.read(), ...window.__hub.autopilot() } : input.read()
       if(mxMenu){
         if (!$('overOv').classList.contains('hidden') && i.ride.pad) {
           $('againBtn').textContent = 'A · Nochmal'
@@ -668,7 +783,7 @@ async function boot() {
         }else if(!window.__hub.manual)api.moto.view(null)
       }
       // Während einer Motocross-Wiederholung ist P „weiter“ (überspringen), nicht Pause
-      if (i.pause && running && !api.moto?.replay?.on) { api.g.paused = !api.g.paused; hud.toast(api.g.paused ? 'Pause' : 'Weiter', 700) }
+      if (i.pause && running && !api.moto?.replay?.on) { api.g.paused = !api.g.paused; hud.toast(api.g.paused ? 'Pause' : 'Weiter', 700); if (shell && !api.g.paused) api.lock?.() }
       syncPause()
       if (i.camNext) setTimeout(syncChips)
       api.setInput(running ? i : { throttle: 0, steer: 0 })
@@ -682,17 +797,19 @@ async function boot() {
       if (gpuQueue?.onSubmittedWorkDone) { inFlight++; const done = () => { inFlight = Math.max(0, inFlight - 1) }; gpuQueue.onSubmittedWorkDone().then(done, done) }
       if (running && !api.g.paused && !thumbs.busy && !thumbs.done.has(api.style) && t - thumbs.since > 2500 && !document.hidden) thumbs.grab?.(api.style)
     }
+    if (musik) { musik.intensitaet(api && running && !api.g.paused ? api.g.spannung || 0 : 0); musik.tick() }
     stats.frame(performance.now() - t + 0)
     metricT += realDt
     fpsT += realDt
     if (view.fps && fpsT > 0.25) { fpsT = 0; paintFPS() }
     if (metricT > 1) { metricT = 0; const s = createSnap(); metrics.aufloesung = resText(); metrics.fps = s.fps; metrics.p95 = s.p95; adapt(s.fps); if (!$('pv-system').hidden) renderMetrics() }
-    if (!window.__hub.manual) requestAnimationFrame(frame)
+    rafId = window.__hub.manual ? 0 : requestAnimationFrame(frame)
   }
   // Sicherheitsnetz: auf Hoch/Ultra 5 s lang unter 40 fps → einmal eine Stufe runter (nicht bei fester oder eigener Wahl)
   const comparing = mountBenchmark({ current: () => api?.quality, change: setTier, fixed: !!hashTier })
   let slow = 0
   function adapt(fps) {
+    if (window.__hub.autopilot) return // Probespiel misst die gewählte Stufe: nichts nachregeln
     if (comparing() || tierDowngraded || hashTier || window.__hub.manual || photo.on || !running || document.hidden || !api || api.g.paused) { slow = 0; return }
     if(PREFS.fpsTarget!=='auto'&&PREFS.scale==='auto'&&PREFS.aa!=='ssaa'&&api.quality!=='kino'){
       const factor=budget(fps,PREFS.fpsTarget)
@@ -724,7 +841,80 @@ async function boot() {
     x.fillStyle = '#ffc21a'; x.fillRect(0, Math.round(y(16.7)), W, 1)
   }
   paintFPS = () => { if (!gaps.length) return; const s = createSnap(); $('fpsTxt').textContent = `${s.fps} FPS   Bildzeit p95 ${nf(s.p95, 1)} ms   ${resText()}${view.speed !== 1 ? `   Tempo ${nf(view.speed, 2)}×` : ''}`; drawGraph() }
-  requestAnimationFrame(frame)
+  rafId = requestAnimationFrame(frame)
+
+  // ---------- Probespiel: ein Bot spielt das Spiel durch (src/kit/probebot.js) ----------
+  // Echtzeit-Lauf: die normale Bildschleife läuft, der Bot steuert über __hub.autopilot; gemessen werden die echten Bild-Abstände.
+  const echtLauf = (a, fahrer, createAutopilot, maxSchritte) => new Promise(fertig => {
+    const H = window.__hub, t0 = performance.now(), zeit0 = a.g.time || 0, bilder = probeBilder = []
+    H.autopilot = createAutopilot(fahrer)
+    const uhr = setInterval(() => {
+      const fehler = a.errors?.() || [], schritte = Math.round(((a.g.time || 0) - zeit0) * 60)
+      const grund = fahrer.fertig() || (fehler.length ? 'fehler' : fahrer.versetzt > 6 ? 'haenger' : probeLauf?.stopp || api !== a ? 'abbruch'
+        : schritte >= maxSchritte || performance.now() - t0 > maxSchritte / 60 * 3000 + 20000 ? 'zeit' : null)
+      if (!grund) return
+      clearInterval(uhr); probeBilder = null; H.autopilot = null
+      const sort = bilder.slice(1).sort((x, y) => x - y), avg = sort.reduce((x, y) => x + y, 0) / (sort.length || 1)
+      fertig({
+        ok: grund === 'sieg', grund, schritte, simSek: schritte / 60, fehler: [...fehler], versetzt: fahrer.versetzt, stelle: fahrer.lage?.() ?? null,
+        bild: { fps: sort.length ? Math.round(1000 / avg) : 0, p95: sort.length ? Math.round(sort[Math.floor(sort.length * 0.95)] * 10) / 10 : 0, bilder: sort.length, stufe: a.quality, aufloesung: resText(), ziel: liveSpec.leistung?.[a.quality] ?? null },
+      })
+    }, 200)
+  })
+  // probespiel({ mission, stufe, gott, maxSchritte, echt, seed }) → Bericht von spieleDurch, dazu mission und stufe.
+  // Ohne echt: so schnell wie möglich und ohne Bild. Mit echt: in Echtzeit mit Bild, der Bericht trägt zusätzlich
+  // bild { fps, p95, bilder, stufe, aufloesung, ziel }. Der Spielstand der Kampagne bleibt unberührt (shell.probe).
+  async function probespiel({ mission, stufe, gott = false, maxSchritte = 14400, echt = false, seed = 1 } = {}) {
+    if (probeLauf) throw new Error('Es läuft schon ein Probespiel.')
+    if (RT !== 'foot') throw new Error('Für diese Laufzeit gibt es noch keinen Probespiel-Fahrer.')
+    const H = window.__hub, warManual = H.manual, vorher = auswahl && { ...auswahl }
+    probeLauf = { stopp: false }
+    try {
+      const [{ spieleDurch, createAutopilot }, { footFahrer }] = await Promise.all([import('../kit/probebot.js'), import('../kit/foot/bot.js')])
+      H.manual = !echt
+      if (echt && !rafId) { last = performance.now(); rafId = requestAnimationFrame(frame) }
+      probeStart = true
+      try { if (shell) await shell.neustart({ mission, stufe }); else await neuBauen(null) } finally { probeStart = false }
+      menue?.zu('missionen'); $('startOv').classList.add('hidden'); running = true; musik?.start('einsatz')
+      const a = api, fahrer = footFahrer(a, { seed, gott })
+      const bericht = echt ? await echtLauf(a, fahrer, createAutopilot, maxSchritte) : await spieleDurch({ api: a, fahrer, maxSchritte })
+      return { ...bericht, mission: shell ? auswahl.mission : null, stufe: shell ? auswahl.stufe : null }
+    } finally {
+      probeLauf = null; probeBilder = null; H.autopilot = null
+      if (vorher) auswahl = vorher // die Wahl des Spielers gilt weiter
+      H.manual = warManual
+      if (!warManual && !rafId) { last = performance.now(); rafId = requestAnimationFrame(frame) }
+    }
+  }
+  // System-Reiter: Probespiel in Echtzeit, Ergebnis je Grafikstufe im Spielstand (Soll aus spec.leistung)
+  if (shell && RT === 'foot') {
+    const GRUND = { sieg: 'Einsatz geschafft', tod: 'Bot ist gefallen', gescheitert: 'Einsatz gescheitert', zeit: 'Zeit abgelaufen', haenger: 'Bot hing fest', fehler: 'Fehler im Spiel', abbruch: 'abgebrochen' }
+    // Soll erreicht: Bildrate mindestens das Ziel, Bildzeit p95 höchstens das 1,5-Fache der Sollzeit
+    const passt = m => m.ziel ? m.fps >= m.ziel && m.p95 <= 1500 / m.ziel : null
+    const liste = () => {
+      const alle = speicher.get('leistung', {}), dl = $('probeListe'); dl.textContent = ''
+      for (const k of TIERS) {
+        const m = alle[k]; if (!m || typeof m !== 'object') continue
+        const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'), ok = passt(m)
+        row.className = 'mrow'; dt.textContent = TIER_NAMES[k]
+        dd.textContent = `${nf(m.fps)} FPS${m.ziel ? ` (Ziel ${nf(m.ziel)})` : ''} · p95 ${nf(m.p95, 1)} ms${ok == null ? '' : ok ? ' · erreicht' : ' · zu langsam'}`
+        dd.title = `${m.aufloesung || ''} · ${m.am || ''}`
+        row.append(dt, dd); dl.append(row)
+      }
+    }
+    const btn = $('probeBtn'), msg = $('probeMsg')
+    $('sysProbe').hidden = false; liste()
+    btn.onclick = async () => {
+      if (probeLauf) { probeLauf.stopp = true; return }
+      btn.textContent = 'Abbrechen'; msg.textContent = 'Der Bot spielt …'
+      try {
+        const b = await probespiel({ ...auswahl, gott: true, echt: true }), m = b.bild, n = b.fehler.length
+        msg.textContent = `${TIER_NAMES[m.stufe] || m.stufe} · ${nf(m.fps)} FPS${m.ziel ? ` (Ziel ${nf(m.ziel)})` : ''} · ${n === 1 ? '1 Fehler' : n + ' Fehler'} · ${GRUND[b.grund] || b.grund}`
+        if (b.grund !== 'abbruch' && m.bilder >= 60) { speicher.set(['leistung', m.stufe], { fps: m.fps, p95: m.p95, ziel: m.ziel, aufloesung: m.aufloesung, mission: b.mission, am: new Date().toISOString().slice(0, 10) }); liste() }
+      } catch (e) { console.error(e); msg.textContent = 'Das Probespiel ging nicht: ' + (e?.message || e) }
+      finally { btn.textContent = 'Probespiel starten' }
+    }
+  }
 
   // Testschnittstelle für den Selbsttest (Headless)
   Object.assign(window.__hub, {
@@ -740,7 +930,7 @@ async function boot() {
         // Replay time advances in render. Keep simulated frames independent of GPU speed.
         if (k + 1 < n && api.moto?.replay.on) api.render(DT)
       }
-      api.setAlpha?.(1); api.render(DT); draw()
+      api.setAlpha?.(1); api.render(DT); draw(); syncPause()
     },
     state: () => api?.state(), camera: () => camera, styles: () => Object.keys(STYLES), thumbs: () => ({ ...store.obj(thumbs.key) }), sweepThumbs: () => sweepThumbs(),
     spec: () => liveSpec,
@@ -748,6 +938,8 @@ async function boot() {
     metrics: () => ({ ...metrics }),
     loadModel: (url, o) => import('../kit/assets.js').then(m => m.loadModel(url, { spec: liveSpec, ...o })),
     live: liveAssets, restart: () => restartGame(), gameDef: () => game,
+    probespiel, autopilot: null, shell, neustart: (wahl, o) => { if (!shell) throw new Error('Dieses Spiel hat keine Kampagne.'); return shell.neustart(wahl, o) },
+    errors: () => api?.errors?.() || [],
     scene: () => scene, prefs: () => ({ ...PREFS }), drawInfo: () => ({ ...drawInfo }), audio: () => ({ volume: audio.volume, ...audio.mix }), view: () => ({ ...view }), tune: () => tuneUI, keys: () => keysUI,
   })
 }

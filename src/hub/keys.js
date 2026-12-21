@@ -45,8 +45,8 @@ export const CONTROLS = {
     ['Spiel', [{ code: 'KeyC', label: 'Kamera wechseln' }, { code: 'KeyR', label: 'Zurück auf Strecke' }, { code: 'KeyP', label: 'Pause' }]],
   ],
   foot: [
-    ['Bewegen', [...MOVE('Vorwärts', 'Rückwärts'), { code: 'Space', label: 'Springen' }, { code: 'ShiftLeft', label: 'Sprinten' }, { code: 'KeyC', label: 'Ducken', fixed2: 'Strg' }]],
-    ['Waffe', [{ fixed: 'Maus links', label: 'Schießen' }, { fixed: 'Maus rechts', label: 'Zielen' }, { code: 'KeyR', label: 'Nachladen' }, { code: 'KeyG', label: 'Granate' }, { code: 'KeyB', label: 'Feuermodus' }, { fixed: '1–9 / Rad', label: 'Waffe wählen' }, { code: 'KeyE', label: 'Waffenschrank' }]],
+    ['Bewegen', [...MOVE('Vorwärts', 'Rückwärts'), { code: 'Space', label: 'Springen' }, { code: 'ShiftLeft', label: 'Sprinten' }, { code: 'KeyC', label: 'Ducken', fixed2: 'Strg' }, { fixed: 'Ducken im Sprint', label: 'Rutschen' }]],
+    ['Waffe', [{ fixed: 'Maus links', label: 'Schießen' }, { fixed: 'Maus rechts', label: 'Zielen' }, { fixed: 'Q / E beim Zielen', label: 'Lehnen links / rechts' }, { code: 'KeyR', label: 'Nachladen' }, { code: 'KeyG', label: 'Granate' }, { code: 'KeyB', label: 'Feuermodus' }, { fixed: '1–9 / Rad', label: 'Waffe wählen' }, { code: 'KeyE', label: 'Benutzen / Waffenschrank' }]],
     ['Spiel', [{ code: 'KeyT', label: 'Stil wechseln' }, { code: 'KeyP', label: 'Pause' }]],
   ],
   huepf: [

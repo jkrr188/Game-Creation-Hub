@@ -4,7 +4,9 @@ import nipplejs from 'nipplejs'
 
 export const isCoarsePointer = () => { try { return matchMedia('(pointer: coarse)').matches } catch { return false } }
 
-export function createInput(el, { touch = isCoarsePointer(), touchRoot, moto=false, rally=false, labels = ['MG', '🚀', '↺'] } = {}) {
+// foot: der Ego-Shooter liest Gamepad, Q (Lehnen) und seine Tasten selbst (src/kit/foot/eingabe.js) – hier bleiben sie aus,
+// sonst würde Q zugleich zielen, RB zugleich feuern und RT zugleich vorwärts laufen.
+export function createInput(el, { touch = isCoarsePointer(), touchRoot, moto=false, rally=false, foot=false, labels = ['MG', '🚀', '↺'] } = {}) {
   const keys = new Set(), poll = riderInput()
   const st = { fire: false, alt: false, camNext: false, flip: false, pause: false }
   let padEdges=0
@@ -52,11 +54,11 @@ export function createInput(el, { touch = isCoarsePointer(), touchRoot, moto=fal
       const k = c => keys.has(c)
       let throttle = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0)
       let steer = (k('KeyA') || k('ArrowLeft') ? 1 : 0) - (k('KeyD') || k('ArrowRight') ? 1 : 0)
-      let fire = st.fire || k('KeyJ') || touchFire, alt = st.alt || k('KeyK') || k('KeyQ') || touchAlt
+      let fire = st.fire || (!foot && k('KeyJ')) || touchFire, alt = st.alt || (!foot && (k('KeyK') || k('KeyQ'))) || touchAlt
       const brake = k('Space') ? 1 : 0, boost = k('ShiftLeft') || k('ShiftRight') ? 1 : 0
       if (stick.x || stick.y) { steer = -stick.x; throttle = Math.abs(stick.y) > 0.15 ? Math.sign(stick.y) * Math.min(1, Math.abs(stick.y) * 1.4) : (Math.abs(stick.x) > 0.3 ? 0.6 : 0) }
       try {
-        const gp = !moto && navigator.getGamepads?.()[0]
+        const gp = !moto && !foot && navigator.getGamepads?.()[0]
         if (rally) {
           const mask=(gp?.buttons[3]?.pressed?1:0)|(gp?.buttons[1]?.pressed?2:0)|(gp?.buttons[9]?.pressed?4:0)
           const tap=mask&~padEdges
