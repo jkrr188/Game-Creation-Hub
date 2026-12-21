@@ -328,6 +328,29 @@ await run('Werkstatt dunkel', { viewport: { width: 1280, height: 720 }, colorSch
   await page.waitForTimeout(1300); await page.click('#tab-system')
   const ms = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#metrics .mrow')].map(r => [r.querySelector('dt').textContent, r.querySelector('dd').textContent])))
   check(Object.keys(ms).length >= 12 && /^\d+$/.test(ms.FPS) && /^\d+,\d ms$/.test(ms['Bildzeit p95']) && /^(\d+,\d\d MB|unbekannt)$/.test(ms['Engine geladen']), `System: Zeilen mit deutschen Zahlen (${JSON.stringify(ms)})`)
+  // Rückfragen-Karte des Chats (der Chat selbst läuft nur lokal, siehe tests/server.mjs): Karte allein prüfen
+  const fr = await page.evaluate(async () => {
+    const m = await window.__hub.rueckfragen()
+    let los = null, skip = 0
+    const ol = document.createElement('ol'); ol.className = 'chat-log'; ol.style.cssText = 'position:fixed;left:8px;top:60px;width:360px;z-index:99;margin:0;padding:8px;list-style:none;background:var(--panel)'
+    const k = m.karte([{ frage: 'Wie stark?', antworten: ['Leicht', 'Mittel', 'Stark'], empfohlen: 1 }, { frage: 'Welche Farbe?', antworten: ['Rot', 'Blau'], empfohlen: 0 }], { los: a => { los = a }, skip: () => { skip++ } })
+    ol.append(k); document.body.append(ol)
+    const an = () => [...k.querySelectorAll('.fr-a[aria-pressed=true]')].map(b => b.firstChild.textContent)
+    const boxen = k.querySelectorAll('.fr'), felder = k.querySelectorAll('.fr-text'), vor = an(), tags = [...k.querySelectorAll('.fr-tag')].map(t => t.textContent)
+    const zu = getComputedStyle(felder[1]).display
+    boxen[0].querySelectorAll('.fr-a')[2].click(); boxen[1].querySelector('.fr-eigen').click()
+    const offen = getComputedStyle(felder[1]).display !== 'none' && document.activeElement === felder[1]
+    felder[1].value = 'Neongrün'; felder[1].dispatchEvent(new Event('input'))
+    const box = k.getBoundingClientRect(), kn = [...k.querySelectorAll('.fr-a')].map(b => b.getBoundingClientRect())
+    k.querySelector('.fr-los').click(); k.querySelector('.fr-fuss .fr-skip').click()
+    const r = { vor, nach: an(), tags, zu, offen, los, skip, breit: box.width, hoch: Math.min(...kn.map(b => b.height)), innen: kn.every(b => b.right <= box.right + 1), knopf: [k.querySelector('.fr-los').textContent, k.querySelector('.fr-fuss .fr-skip').textContent] }
+    ol.remove()
+    return r
+  })
+  check(fr.vor.join() === 'Mittel,Rot' && fr.tags.join() === 'Empfohlen,Empfohlen' && fr.nach.join() === 'Stark,Eigene Antwort', `Rückfragen-Karte: empfohlene Antwort vorgewählt, Klick wählt um (${JSON.stringify([fr.vor, fr.nach, fr.tags])})`)
+  check(fr.zu === 'none' && fr.offen, 'Rückfragen-Karte: „Eigene Antwort“ öffnet das Textfeld')
+  check(JSON.stringify(fr.los) === JSON.stringify([{ frage: 'Wie stark?', antwort: 'Stark' }, { frage: 'Welche Farbe?', antwort: 'Neongrün' }]) && fr.skip === 1 && fr.knopf.join() === 'Los,Überspringen', `Rückfragen-Karte: „Los“ liefert die Antworten, „Überspringen“ meldet sich (${JSON.stringify(fr.los)})`)
+  check(fr.breit > 250 && fr.hoch >= 32 && fr.innen, `Rückfragen-Karte: Knöpfe groß genug und in der Karte (${Math.round(fr.breit)} px breit, Knopf ${Math.round(fr.hoch)} px hoch)`)
 })
 // Speicherdaten aus älteren Versionen oder von Hand geändert: falsche Form darf die Werkstatt nicht zerlegen
 await run('Werkstatt mit kaputten Speicherdaten', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
