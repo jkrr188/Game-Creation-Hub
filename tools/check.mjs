@@ -1,0 +1,171 @@
+// Selbsttest-Runner: npm run check (alles, vor dem Veröffentlichen) · npm run check:schnell (nur was die Änderungen betrifft)
+//   node tools/check.mjs [--schnell] [--nur hub,moto] [--stopp] [--browser 2] [--liste] [--trocken = nur Auswahl zeigen]
+// Node-Tests laufen parallel (3 gleichzeitig), Browser-Tests nacheinander (SwiftShader rechnet auf der CPU, ein Hub-Lauf
+// braucht bis zu ~10 GB Grafik-Speicher) – sie starten aber sofort, neben den Node-Tests. Ausgabe je Test als ein Block.
+import { spawn, execFileSync } from 'node:child_process'
+import { basename } from 'node:path'
+
+// ---------- Die Testliste (EINE Stelle). art: 'node' = ohne Browser, 'browser' = Chromium/Electron ----------
+export const TESTS = [
+  { file: 'tests/alpine.mjs', art: 'node' },
+  { file: 'tests/quality.mjs', art: 'node' },
+  { file: 'tests/rally.mjs', art: 'node' },
+  { file: 'tests/trail.mjs', art: 'node' },
+  { file: 'tests/mx-flow.mjs', art: 'node' },
+  { file: 'tests/forge.mjs', art: 'node' },
+  { file: 'tests/rueckfragen.mjs', art: 'node' },
+  { file: 'tests/packs.mjs', art: 'node' },
+  { file: 'tests/worlds.mjs', art: 'node' },
+  { file: 'tests/studio.mjs', art: 'node' },
+  { file: 'tests/docs.mjs', art: 'node' },
+  { file: 'tests/activity.mjs', art: 'node' },
+  // Browser: kurze zuerst (mit --stopp kommt ein Fehler so früh wie möglich), der lange Hub-Test zuletzt
+  { file: 'tests/e2e/foot.mjs', art: 'browser' },
+  { file: 'tests/e2e/haeuserkampf.mjs', art: 'browser' },
+  { file: 'tests/e2e/bau.mjs', art: 'browser' },
+  { file: 'tests/server.mjs', art: 'browser' },
+  { file: 'tests/e2e/moto.mjs', art: 'browser' },
+  { file: 'tests/e2e/huepf.mjs', art: 'browser' },
+  { file: 'tests/app.mjs', art: 'browser' },
+  { file: 'tests/e2e/hub.mjs', art: 'browser' },
+]
+const nameOf = t => basename(t.file, '.mjs')
+const BY_NAME = Object.fromEntries(TESTS.map(t => [nameOf(t), t]))
+
+// ---------- Schnell-Modus: geänderte Datei → betroffene Tests (alle passenden Regeln zählen; keine Regel = alles) ----------
+const KIT_GEMEINSAM = ['hub', 'moto', 'foot', 'haeuserkampf', 'huepf'] // gemeinsame Kit-Teile (Stile, Nachbearbeitung, Stufen …) wirken in jedem Spiel
+const SPIEL_TESTS = { 'schrott-derby': ['hub'], 'dreckflug-mx': ['moto', 'hub', 'mx-flow'], haeuserkampf: ['haeuserkampf', 'hub'], sternensprung: ['huepf', 'hub'], rallye: ['rally', 'trail'], downhill: ['trail'] }
+export const MAP = [
+  [/^(package(-lock)?\.json|tools\/check\.mjs|tests\/fixtures\/)/, '*', 'betrifft alle Tests'],
+  [/^(docs\/|CLAUDE\.md$|README\.md$|LOKAL-STARTEN\.md$|CREDITS\.md$)/, ['docs'], 'Doku'],
+  [/^(\.gitignore|LICENSE|artifact\.json)$/, [], 'ohne Test'],
+  [/^tests\/app-smoke\.mjs$/, ['app'], 'App-Start-Test'],
+  [/^tests\/(e2e\/)?([\w-]+)\.mjs$/, m => BY_NAME[m[2]] ? [m[2]] : [], 'Test selbst geändert'],
+  [/^(app\/|start-spielwerk\.sh$|tools\/(desktop-entry|install-ubuntu)\.sh$)/, ['app'], 'Spielwerk-App / Start'],
+  [/^tools\/hub-server\.mjs$/, ['server', 'hub', 'app', 'rueckfragen', 'docs'], 'lokaler Dienst'],
+  [/^tools\/(build|game-packs)\.mjs$/, ['packs', 'hub', 'moto', 'huepf', 'haeuserkampf', 'server', 'app'], 'Bau von dist/hub'],
+  [/^tools\/studio\.mjs$/, ['studio', 'hub', 'server'], 'Studio/Projektliste'],
+  [/^tools\/forge\.mjs$/, ['forge'], 'Forge'],
+  [/^tools\/rueckfragen\.mjs$/, ['rueckfragen', 'server'], 'Rückfragen'],
+  [/^tools\/claude-activity\.mjs$/, ['activity', 'server'], 'Claude-Aktivität'],
+  [/^tools\/(quality|static-lod)\.(mjs|py)$/, ['quality', 'alpine'], 'Qualitäts-Werkzeug'],
+  [/^tools\/inventory\.mjs$/, ['packs'], 'Inventar'],
+  [/^tools\/asset-search\.mjs$/, ['server'], 'Asset-Suche'],
+  [/^tools\/spielwerk\.svg$/, ['app'], 'App-Symbol'],
+  [/^src\/hub\//, ['hub', 'app', 'server', 'docs', 'studio', 'trail', 'worlds', 'packs', 'rueckfragen'], 'Hub-Oberfläche'],
+  [/^src\/hub\/main\.js$/, ['moto', 'foot', 'haeuserkampf', 'huepf'], 'Hub-Hauptschleife (alle Spiele im Hub)'],
+  [/^src\/kit\/foot\//, ['foot', 'haeuserkampf'], 'Ego-Shooter-Kit'],
+  [/^src\/kit\/bau\//, ['bau', 'haeuserkampf'], 'Bau-Kit'],
+  [/^src\/kit\/huepf\//, ['huepf'], 'Hüpfspiel-Kit'],
+  [/^src\/kit\/(moto\/|moto\.js$)/, ['moto', 'mx-flow', 'hub'], 'Motocross-Kit'],
+  [/^src\/kit\/(rally\/|trail(-math)?\.js$)/, ['rally', 'trail'], 'Rallye/Downhill-Kit'],
+  [/^src\/kit\/(alpine|frame-budget)\.js$/, ['alpine'], 'Alpine'],
+  [/^src\/kit\/mesh-budget\.js$/, ['quality'], 'Mesh-Budget'],
+  [/^src\/kit\/[\w-]+\.js$/, KIT_GEMEINSAM, 'gemeinsames Kit'],
+  [/^src\/kit\/styles\.js$/, ['docs'], 'Stil-Liste in der Doku'],
+  [/^src\/vendor\//, KIT_GEMEINSAM, 'gebündelter Fremdcode'],
+  [/^assets\/library\//, ['docs', 'hub'], 'Textur-Bibliothek'],
+  [/^games\/([\w-]+)\//, m => [...(SPIEL_TESTS[m[1]] || (m[1] === '_vorlage' ? [] : ['hub'])), 'docs', 'studio'], 'Spiel'],
+]
+export function pick(files) {
+  const want = new Map() // name → Gründe
+  for (const f of files) {
+    let hit = false
+    for (const [re, tests, why] of MAP) {
+      const m = f.match(re); if (!m) continue
+      hit = true
+      if (tests === '*') return { all: true, why: `${f} (${why})` }
+      const list = typeof tests === 'function' ? tests(m) : tests
+      for (const n of list) { if (!want.has(n)) want.set(n, []); want.get(n).push(`${f} (${why})`) }
+    }
+    if (!hit) return { all: true, why: `${f}: kein Eintrag in der Zuordnung → alles` }
+  }
+  return { all: false, want }
+}
+const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return null } }
+function changedFiles() {
+  let base = null, from = null
+  for (const ref of ['@{upstream}', 'origin/main', 'main']) { const b = git('merge-base', 'HEAD', ref); if (b && b !== git('rev-parse', 'HEAD')) { base = b; from = ref; break } }
+  if (!base) { base = git('rev-parse', 'HEAD~1'); from = 'HEAD~1' }
+  const files = new Set()
+  for (const out of [base && git('diff', '--name-only', base), git('diff', '--name-only', 'HEAD'), git('ls-files', '--others', '--exclude-standard')]) for (const f of (out || '').split('\n')) if (f) files.add(f)
+  return { files: [...files], from }
+}
+
+// ---------- Argumente ----------
+const args = process.argv.slice(2), has = k => args.includes(k), val = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null }
+const STOPP = has('--stopp'), NODE_POOL = 3, BROWSER_POOL = Math.max(1, +(val('--browser') || process.env.CHECK_BROWSER || 1))
+if (has('--liste')) { for (const t of TESTS) console.log(t.art.padEnd(8), nameOf(t).padEnd(14), t.file); process.exit(0) }
+let chosen = TESTS
+if (val('--nur')) {
+  const names = val('--nur').split(',').map(s => s.trim()).filter(Boolean), unknown = names.filter(n => !BY_NAME[n])
+  if (unknown.length) { console.log(`Unbekannt: ${unknown.join(', ')} – es gibt: ${TESTS.map(nameOf).join(', ')}`); process.exit(2) }
+  chosen = TESTS.filter(t => names.includes(nameOf(t)))
+  console.log(`Nur: ${chosen.map(nameOf).join(', ')}`)
+} else if (has('--schnell')) {
+  const { files, from } = changedFiles()
+  console.log(`Schnell-Modus: ${files.length} geänderte Datei(en) seit ${from} (inkl. nicht eingecheckter)`)
+  if (!files.length) { console.log('Nichts geändert → nichts zu prüfen. Alles prüfen: npm run check'); process.exit(0) }
+  const p = pick(files)
+  if (p.all) console.log(`Alle Tests: ${p.why}`)
+  else {
+    chosen = TESTS.filter(t => p.want.has(nameOf(t)))
+    for (const t of chosen) { const w = p.want.get(nameOf(t)); console.log(`  ${nameOf(t).padEnd(13)} ← ${w.slice(0, 3).join(', ')}${w.length > 3 ? ` (+${w.length - 3})` : ''}`) }
+    if (!chosen.length) { console.log('Keine Tests betroffen. Alles prüfen: npm run check'); process.exit(0) }
+    console.log(`Nicht nötig: ${TESTS.filter(t => !p.want.has(nameOf(t))).map(nameOf).join(', ') || '–'}`)
+  }
+}
+
+if (has('--trocken')) { console.log(`Trocken: würde ${chosen.map(nameOf).join(', ')} laufen lassen`); process.exit(0) }
+
+// ---------- Laufen lassen ----------
+const T0 = Date.now(), sec = ms => (ms / 1000).toFixed(1)
+const results = [], running = new Set()
+let stopped = false
+function runOne(cmd, argv, name, art) {
+  return new Promise(done => {
+    const t0 = Date.now(), chunks = []
+    const c = spawn(cmd, argv, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, CHECK_RUNNER: '1' } })
+    running.add(c)
+    c.stdout.on('data', d => chunks.push(d)); c.stderr.on('data', d => chunks.push(d))
+    c.on('close', (code, sig) => {
+      running.delete(c)
+      const out = Buffer.concat(chunks).toString('utf8'), ok = code === 0 && !stopped
+      const r = { name, art, ok, code: code ?? sig, s: (Date.now() - t0) / 1000, start: (t0 - T0) / 1000, out }
+      results.push(r); report(r); done(r)
+    })
+  })
+}
+function report(r) {
+  if (stopped && !r.ok && r.code !== 0 && r.code !== 1) { console.log(`■ ${r.name}: abgebrochen (--stopp)`); return }
+  const lines = r.out.split('\n').filter(l => l.trim())
+  if (r.ok) console.log(`✔ ${r.name} (${sec(r.s * 1000)} s) · ${lines.at(-1) || '(keine Ausgabe)'}`)
+  else console.log(`\n✘ ${r.name} (${sec(r.s * 1000)} s, Exit ${r.code}) ─────────────\n${lines.join('\n')}\n✘ Ende ${r.name} ─────────────\n`)
+  if (!r.ok && STOPP && !stopped) { stopped = true; for (const c of running) c.kill('SIGTERM') }
+}
+async function pool(list, size) {
+  const q = [...list]
+  await Promise.all(Array.from({ length: Math.min(size, q.length) }, async () => { while (q.length && !stopped) { const t = q.shift(); await runOne(process.execPath, [t.file], nameOf(t), t.art) } }))
+}
+const nodeT = chosen.filter(t => t.art === 'node'), browserT = chosen.filter(t => t.art === 'browser')
+console.log(`${chosen.length} Tests: ${nodeT.length} ohne Browser (${NODE_POOL} parallel), ${browserT.length} mit Browser (${BROWSER_POOL} gleichzeitig)\n`)
+// Browser-Tests prüfen dist/hub: vorher einmal frisch bauen (dauert ~1 s), damit sie den aktuellen Code testen
+const browserRun = (async () => {
+  if (!browserT.length) return
+  const b = await runOne(process.execPath, ['tools/build.mjs'], 'build', 'node')
+  if (!b.ok) { for (const t of browserT) results.push({ name: nameOf(t), art: t.art, ok: false, code: 'kein Bau', s: 0, start: 0, out: '' }); return }
+  await pool(browserT, BROWSER_POOL)
+})()
+await Promise.all([pool(nodeT, NODE_POOL), browserRun])
+
+// ---------- Zusammenfassung ----------
+const total = (Date.now() - T0) / 1000
+const order = ['build', ...chosen.map(nameOf)], rows = order.map(n => results.find(r => r.name === n)).filter(Boolean)
+const notRun = chosen.filter(t => !results.some(r => r.name === nameOf(t))).map(nameOf)
+console.log('\nTest            Art       Start     Dauer  Ergebnis')
+for (const r of rows) console.log(`${r.name.padEnd(15)} ${r.art.padEnd(8)} ${r.start.toFixed(0).padStart(5)} s ${r.s.toFixed(1).padStart(7)} s  ${r.ok ? 'grün' : 'ROT' + (r.code === 'kein Bau' ? ' (Bau kaputt)' : '')}`)
+for (const n of notRun) console.log(`${n.padEnd(15)} –        nicht gestartet (--stopp)`)
+const bad = rows.filter(r => !r.ok).map(r => r.name)
+console.log(`Gesamt ${Math.floor(total / 60)} min ${Math.round(total % 60)} s`)
+if (bad.length || notRun.length) { console.log(`\nROT: ${bad.join(', ') || '–'}${notRun.length ? ` · nicht gestartet: ${notRun.join(', ')}` : ''}`); process.exit(1) }
+console.log('\nALLES GRÜN')
