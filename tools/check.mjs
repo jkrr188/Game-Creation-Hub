@@ -27,6 +27,7 @@ export const TESTS = [
   { file: 'tests/docs.mjs', art: 'node' },
   { file: 'tests/activity.mjs', art: 'node' },
   { file: 'tests/checkliste.mjs', art: 'node' },
+  { file: 'tests/messlatte.mjs', art: 'node' },
   // Browser: lange zuerst (so enden die gleichzeitigen Reihen etwa zusammen)
   { file: 'tests/e2e/hub.mjs', art: 'browser', teile: 2, allein: [2] }, // Teil 2 = Art-Styles × Stufen aller Spiele
   { file: 'tests/e2e/moto.mjs', art: 'browser' },
@@ -75,6 +76,7 @@ export const MAP = [
   [/^src\/kit\/(probebot|menue[\w-]*|speicher|mission|musik)\.js$/, ['kit-kern', 'bot-kern', 'musik', 'haeuserkampf', 'foot'], 'Kampagnen-Bausteine'],
   [/^src\/kit\/wegenetz\.js$/, ['kit-kern', 'taktik', 'foot', 'haeuserkampf'], 'Wegenetz (Navigation zu Fuß)'],
   [/^tools\/probespiel\.mjs$/, ['haeuserkampf'], 'Probespiel'],
+  [/^tools\/messlatte/, ['messlatte'], 'Messlatte'],
   [/^src\/kit\/[\w-]+\.js$/, KIT_GEMEINSAM, 'gemeinsames Kit'],
   [/^src\/kit\/styles\.js$/, ['docs'], 'Stil-Liste in der Doku'],
   [/^src\/vendor\//, KIT_GEMEINSAM, 'gebündelter Fremdcode'],

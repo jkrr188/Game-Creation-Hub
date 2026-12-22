@@ -1,0 +1,97 @@
+[
+  {
+    "id": "m1-neu-huepf",
+    "art": "neu",
+    "spiel": "studio-wolkenhafen",
+    "studio": {
+      "title": "Wolkenhafen",
+      "choice": "sternensprung"
+    },
+    "text": "Neues 3D-Hüpfspiel „Wolkenhafen“: schwebende Inseln über einem alten Hafen, verbunden durch Stege, Seile und kleine Luftschiffe. Drei kurze Level mit Sammelsternen, die nacheinander schwerer werden. Am Ende jedes Levels geht es höher hinauf, im letzten Level steht ein hoher Turm mit Zielflagge ganz oben. Retro-Look mit kräftigen Farben. Klare Anzeige, wie viele Sterne noch fehlen.",
+    "erwartet": [
+      {
+        "art": "spielStartet"
+      },
+      {
+        "art": "umfang",
+        "min": 3
+      }
+    ]
+  },
+  {
+    "id": "m2-neu-rallye",
+    "art": "neu",
+    "spiel": "studio-nachtrallye",
+    "studio": {
+      "title": "Nachtrallye",
+      "choice": "rallye"
+    },
+    "text": "Neues Spiel: Nacht-Rallye durch einen verschneiten Wald. Drei Wertungsprüfungen mit eigener Strecke und gespeicherter Bestzeit je Prüfung. Realistischer Look: dunkle Nacht, Schnee auf Boden und Bäumen, helle Scheinwerfer, die den Weg ausleuchten. Das Auto rutscht auf Schnee spürbar mehr als auf Schotter, bleibt aber kontrollierbar.",
+    "erwartet": [
+      {
+        "art": "spielStartet"
+      },
+      {
+        "art": "umfang",
+        "min": 3
+      }
+    ]
+  },
+  {
+    "id": "m3-gefuehl-hk",
+    "art": "gefuehl",
+    "spiel": "haeuserkampf",
+    "text": "Schießen mit dem Gewehr fühlt sich lahm an. Mach es wuchtiger: mehr Rückstoß, der die Waffe kurz hochzieht und sauber zurückkommt, deutlicheres Treffer-Feedback (Trefferanzeige und Ton) und sichtbares Mündungsfeuer. Zielen muss dabei präzise bleiben.",
+    "erwartet": [
+      {
+        "art": "dateienIn",
+        "pfad": "^(games/haeuserkampf/|src/kit/foot/)"
+      },
+      {
+        "art": "checklisteNichtSchlechter"
+      }
+    ]
+  },
+  {
+    "id": "m4-level-stern",
+    "art": "level",
+    "spiel": "sternensprung",
+    "text": "Neues Level „Eisgipfel“: rutschige Eisplattformen, auf denen man nachrutscht, Wind, der seitlich schiebt, und ein Zeitlimit. Im Level liegen 10 Sterne. Das Level soll nach den bisherigen kommen und genauso auswählbar sein.",
+    "erwartet": [
+      {
+        "art": "umfangPlus",
+        "min": 1
+      }
+    ]
+  },
+  {
+    "id": "m5-look-downhill",
+    "art": "look",
+    "spiel": "downhill",
+    "text": "Mach die Falllinie im realistischen Look richtig schön: Herbstwald mit bunten Blättern, Bodennebel zwischen den Bäumen und tiefe Abendsonne mit langen Schatten. Im Retro-Look sollen die Farben dazu passen (warme Herbsttöne).",
+    "erwartet": [
+      {
+        "art": "dateienIn",
+        "pfad": "^games/downhill/"
+      },
+      {
+        "art": "bildAnders"
+      }
+    ]
+  },
+  {
+    "id": "m6-fehler-mx",
+    "art": "fehler",
+    "spiel": "dreckflug-mx",
+    "text": "Nach hohen Sprüngen überschlägt sich das Motorrad bei der Landung viel zu oft. Mach die Landung verzeihender, ohne dass sich die Fahrt schwammig anfühlt.",
+    "erwartet": [
+      {
+        "art": "dateienIn",
+        "pfad": "^(games/dreckflug-mx/|src/kit/moto)"
+      },
+      {
+        "art": "startetFehlerfrei"
+      }
+    ]
+  }
+]

@@ -1,0 +1,17 @@
+[
+  {
+    "id": "t1-neu",
+    "art": "neu",
+    "spiel": "studio-messlatte-probe",
+    "studio": { "title": "Messlatte Probe", "choice": "sternensprung" },
+    "text": "MESSLATTE Testauftrag: ein kleines Hüpfspiel mit drei Inseln.",
+    "erwartet": [{ "art": "spielStartet" }, { "art": "umfang", "min": 3 }]
+  },
+  {
+    "id": "t2-gefuehl",
+    "art": "gefuehl",
+    "spiel": "dreckflug-mx",
+    "text": "MESSLATTE Testauftrag: die Landung etwas weicher machen.",
+    "erwartet": [{ "art": "dateienIn", "pfad": "^games/dreckflug-mx/" }, { "art": "checklisteNichtSchlechter" }]
+  }
+]

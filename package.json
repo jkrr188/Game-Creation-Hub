@@ -8,6 +8,7 @@
     "check": "node tools/check.mjs",
     "check:schnell": "node tools/check.mjs --schnell",
     "bot": "node tools/probespiel.mjs haeuserkampf",
+    "messlatte": "node tools/messlatte.mjs",
     "start": "node tools/hub-server.mjs"
   },
   "dependencies": {
