@@ -4,7 +4,7 @@
 // folgt der Hand (Zwei-Glieder-Rechnung), ein abgeschnittenes Ende kommt nie ins Bild.
 import * as THREE from 'three/webgpu'
 import { fmesh } from './mats.js'
-import { Parts, fase, haut, ring, roundBox, dreh, grobGebaut } from './parts.js'
+import { Parts, fase, haut, ring, roundBox, dreh, knopf, grobGebaut } from './parts.js'
 import { wickel, stoffband } from './waffenteile.js'
 import { ECKEN, DREIECKE, MASS, GELENKE, DATEN } from './hand-daten.js'
 
@@ -196,7 +196,7 @@ function uhr() {
   const p = new Parts({ vw: true })
   const R = V(1, 0, 0), H = V(0, 1, 0)
   p.add(haut([[-0.011, 0.093, 0.084], [-0.01, 0.0955, 0.0865], [0.01, 0.0955, 0.0865], [0.011, 0.093, 0.084]].map(([z, w, h]) => ring(V(0, 0, z), R, H, w, h, 2, 30)), { zu: false }), 'gummi')
-  p.add(dreh([[-0.0045, 0.0165], [-0.0055, 0.0185], [0.004, 0.0195], [0.0065, 0.0185], [0.0075, 0.0165], [0.0065, 0.015]], 24), 'schwarz', [0, 0.0465, 0], [Math.PI / 2, 0, 0])
+  p.add(knopf([[-0.0045, 0.0165], [-0.0055, 0.0185], [0.004, 0.0195], [0.0065, 0.0185], [0.0075, 0.0165], [0.0065, 0.015]], 24), 'schwarz', [0, 0.0465, 0], [Math.PI / 2, 0, 0])
   p.add(new THREE.CylinderGeometry(0.0152, 0.0152, 0.001, 24), 'lens', [0, 0.0532, 0])
   for (const [a, l] of [[0.6, 0.0095], [-1.1, 0.012]]) p.box(0.0014, 0.0006, l, 'sight', [Math.sin(a) * l / 2, 0.054, -Math.cos(a) * l / 2], [0, -a, 0])
   for (const s of [-1, 1]) p.add(new THREE.CylinderGeometry(0.0018, 0.0018, 0.004, 8), 'blank', [0.0205, 0.0465, s * 0.007], [0, 0, Math.PI / 2])

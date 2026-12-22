@@ -128,7 +128,7 @@ export function rotpunkt(p, y, z, base) {
 // Zielfernrohr mit Ringen, Verstelltürmen und vergüteten Linsen
 export function fernrohr(p, y, z, base, l = 0.21, r = 0.0152, gross = 0.0245) {
   p.add(dreh([[z + l / 2 + 0.03, r * 1.02], [z + l / 2 + 0.03, r * 1.32], [z + l / 2 - 0.004, r * 1.36], [z + l / 2 - 0.018, r], [z + 0.022, r], [z + 0.018, r * 1.16], [z - 0.018, r * 1.16], [z - 0.022, r], [z - l / 2 + 0.03, r], [z - l / 2 - 0.004, gross], [z - l / 2 - 0.045, gross * 1.04], [z - l / 2 - 0.047, gross * 0.95], [z - l / 2 - 0.036, gross * 0.88]], 28), 'schwarz', [0, y, 0])
-  for (const [a, x, yy] of [[0, 0, 1], [PI / 2, 1, 0]]) { p.add(dreh([[-0.013, 0.0088], [-0.012, 0.0098], [0.004, 0.0098], [0.006, 0.0084], [0.013, 0.0084]], 20).rotateX(PI / 2).rotateZ(-a), 'schwarz', [x * (r + 0.01), y + yy * (r + 0.01), z]) }
+  for (const [a, x, yy] of [[0, 0, 1], [PI / 2, 1, 0]]) { p.add(knopf([[-0.013, 0.0088], [-0.012, 0.0098], [0.004, 0.0098], [0.006, 0.0084], [0.013, 0.0084]], 20).rotateX(PI / 2).rotateZ(-a), 'schwarz', [x * (r + 0.01), y + yy * (r + 0.01), z]) }
   for (const dz of [-l * 0.27, l * 0.27]) {
     p.add(dreh([[-0.0075, r + 0.0005], [-0.0075, r + 0.004], [0.0075, r + 0.004], [0.0075, r + 0.0005]], 24), 'stahl', [0, y, z + dz])
     p.add(fase(0.024, y - r - base + 0.002, 0.015, 0.0015), 'stahl', [0, (y - r + base) / 2, z + dz])
