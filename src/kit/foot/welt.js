@@ -123,7 +123,7 @@ export function createWelt(S) {
       // Bau-Kit: Stadtviertel/Häuser bringen Boden, Wände, Treppen, Türen mit
       // Deckungspunkte mit Höhe (y = Unterkante des Möbels/Autos): Gegner wählen nur Punkte auf ihrer Etage
       const addCov = (x, z, w, d, yaw, h, y, pts) => { const cs = Math.cos(yaw * Math.PI / 180), sn = Math.sin(yaw * Math.PI / 180); for (const [lx, lz, ax, az] of pts || [[w / 2 + 0.55, 0, 1, 0], [-w / 2 - 0.55, 0, -1, 0], [0, d / 2 + 0.55, 0, 1], [0, -d / 2 - 0.55, 0, -1]]) coverPts.push({ x: x + lx * cs + lz * sn, y, z: z - lx * sn + lz * cs, nx: ax * cs + az * sn, nz: -ax * sn + az * cs, h, used: null }) }
-      S.bau = buildBau({ W, tier: S.quality(), R, world, root, group: tag => grp(tag === 'glas' ? G_GLASS : G_WORLD), surfOf, cover: addCov })
+      S.bau = buildBau({ W, tier: S.quality(), R, world, root, group: tag => grp(tag === 'glas' ? G_GLASS : G_WORLD), surfOf, cover: addCov, auge: S.camera, sonne: () => S.ctx?.sun?.castShadow ? S.ctx.sun : null })
       for (const a of S.bau.city?.autos || []) { a.hp = CAR.hp; a.state = a.wrack ? 'wrack' : 'heil'; a.t = a.fxT = 0; a.skip = new Set((a.cols || []).map(c => c.handle)); for (const h of a.skip) carOf.set(h, a); cars.push(a) }
       S.bau.setNacht(W.nacht ?? ZT?.nacht ?? 0); S.bau.setNass(W.nass)
       // Gelände: im Viertel unter dem Asphalt, bei einzelnen Häusern auf Straßenhöhe (0), damit die Stufe vor der Haustür klein bleibt

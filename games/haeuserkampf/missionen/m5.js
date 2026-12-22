@@ -3,7 +3,7 @@
 // vor der Tür). Sind zwei gefallen, flieht der dritte quer durchs Viertel. Jeder Abschuss sichert den Zwischenstand;
 // die Trupps entstehen deshalb in den Phasen, damit „Ab Checkpoint“ nur aufstellt, wer noch lebt.
 // Anderer Stadtteil (seed 12) bei Tag. Gibt es weniger als drei offene Häuser, stehen die übrigen an Kreuzungen.
-import { haus, kreuzung, kampfstrasse, posten, frei, staerke } from '../orte.js'
+import { haus, kreuzung, kampfstrasse, posten, frei, staerke, szenen, arme } from '../orte.js'
 
 const LAGE = new WeakMap() // g → { plaetze: [3], start, kreuzungen, offiziere: [e | null], flucht, aus, takt }
 const MAX = 12 // so viele Gegner höchstens gleichzeitig
@@ -246,6 +246,16 @@ export default {
   aufbau(g, M) {
     const L = erkunde(g)
     LAGE.set(g, L)
+    // Merkort: die Befehlsstelle des KORDON mit dem Lautsprecherturm, auf der Kreuzung zwischen den drei Offizieren
+    const m = L.plaetze.reduce((a, p) => ({ x: a.x + p.vor.x / 3, z: a.z + p.vor.z / 3 }), { x: 0, z: 0 })
+    const ks = L.kreuzungen.filter((k) => weit(k, L.start) > 18).sort((a, b) => weit(a, m) - weit(b, m))
+    szenen(g, [
+      { name: 'sprecher', plaetze: ks.flatMap((k) => [[k.x, k.z - 1.8, 0], [k.x, k.z + 1.8, 180], [k.x - 1.8, k.z, 90]]) },
+      { name: 'transporter', an: true, plaetze: ks.slice(0, 1).flatMap((k) => arme(k, undefined, [8, 9.5, 11])).map(([x, z, y]) => [x, z, y + 78]) },
+      { name: 'streife', plaetze: ks.slice(0, 2).flatMap((k) => arme(k, undefined, [8, 10, 12])).map(([x, z, y]) => [x, z, y + 60]) },
+      { name: 'gitter', plaetze: ks.slice(1, 3).flatMap((k) => arme(k, undefined, [6.6, 8, 10])) },
+      { name: 'barrikade', breite: 6, banner: 'bleiben', plaetze: arme(L.start, undefined, [8, 9.5, 11, 13]) },
+    ])
     M.ort('start', [L.start.x, 0.1, L.start.z], 4) // mit Höhe: der Rückweg endet auf der Straße
     M.start(L.start)
     if (!M.fortgesetzt) M.nach(1.5, () => M.funk('Mara', 'Drei Häuser, drei Kommandanten. Ohne sie weiß da draußen keiner, was er tun soll.'))

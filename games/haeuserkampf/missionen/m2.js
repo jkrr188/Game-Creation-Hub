@@ -2,7 +2,7 @@
 // (E halten) und sie zum Abholpunkt an der Kreuzung bringen. Nach der Befreiung liegt der Zwischenstand, dann kommen
 // Jäger von der Straße. Stirbt die Geisel, ist der Einsatz gescheitert (das meldet einsatz.js selbst).
 // Der patch hält die offenen Häuser fest, damit die Regler der Werkstatt das Haus nicht wegnehmen können.
-import { haus, kreuzung, kampfstrasse, posten, frei, staerke } from '../orte.js'
+import { haus, kreuzung, kampfstrasse, posten, frei, staerke, szenen, arme, seitenZu } from '../orte.js'
 
 const LAGE = new WeakMap() // g → { tuer, vor, zelle, plaetze, abholung, start, geisel }: gehört zum laufenden Spiel
 const MAX = 12 // so viele Gegner höchstens gleichzeitig
@@ -157,6 +157,15 @@ export default {
   aufbau(g, M) {
     const L = erkunde(g)
     LAGE.set(g, L)
+    // Merkort: der Kontrollposten des KORDON unter Flutlicht, auf dem Weg vom Start zum Haus
+    const zu = L.kreuzungen.filter((k) => weit(k, L.start) > 20 && weit(k, L.tuer) < 45).sort((a, b) => weit(a, L.start) + weit(a, L.tuer) - weit(b, L.start) - weit(b, L.tuer))
+    const ks = zu.length ? zu : [L.abholung]
+    szenen(g, [
+      { name: 'posten', plaetze: ks.flatMap((k) => arme(k, seitenZu(k, L.start), [7.6, 8.6, 10, 12, 14, 17])) },
+      { name: 'flutlicht', plaetze: [[L.vor.x + 4, L.vor.z], [L.vor.x - 4, L.vor.z], [L.vor.x, L.vor.z + 4], [L.vor.x, L.vor.z - 4]].map(([x, z]) => [x, z, (Math.atan2(L.tuer.x - x, L.tuer.z - z) * 180) / Math.PI]) },
+      { name: 'streife', plaetze: arme(L.abholung, undefined, [7.5, 9, 11]).map(([x, z, y]) => [x, z, y + 65]) },
+      { name: 'barrikade', breite: 6, banner: 'licht', plaetze: arme(L.start, seitenZu(L.start, L.tuer).slice(2), [8, 10, 12, 14]) },
+    ])
     M.ort('tuer', L.tuer, 3)
     M.ort('geisel', L.zelle, 2.2)
     M.ort('abholung', [L.abholung.x, 0.1, L.abholung.z], 5) // mit Höhe: der Weg dorthin endet auf der Straße, nicht im Obergeschoss

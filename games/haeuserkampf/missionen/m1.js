@@ -1,7 +1,7 @@
 // Mission 1 „Erste Barrikade“: Der Aufstand im Kesselviertel beginnt. Zwei Straßenabschnitte räumen, den Gegenangriff an der Kreuzung abwehren, zum Sammelpunkt
 // am Nordende. Der Einstieg der Kampagne: die Welt-Regler der Werkstatt (Tageszeit, Nässe, Stadtteil) wirken hier voll,
 // darum ist der patch leer. Drei kurze Hinweise erklären Rutschen, Lehnen und den Waffenschrank.
-import { kampfstrasse, frei, sperre, staerke } from '../orte.js'
+import { kampfstrasse, frei, sperre, staerke, szenen, arme } from '../orte.js'
 
 const LAGE = new WeakMap() // g → { str, a2, gesetzt: Set }: gehört zum laufenden Spiel, nicht zur Datei
 
@@ -118,6 +118,15 @@ export default {
       { x, teile, start } = str
     const L = { str, a2: Math.min(1, teile.length - 1), gesetzt: new Set() }
     LAGE.set(g, L)
+    // Merkort: der umgestürzte, brennende Mannschaftswagen am Nordende. Dazwischen eine Sperre des KORDON, die überrannt wurde
+    const { nord, halb } = str,
+      kreuz = { x, z: teile[L.a2].z0 - halb }
+    szenen(g, [
+      { name: 'gekippt', notfalls: true, plaetze: [[nord.x + 0.4, nord.z - 7.6, 8], [nord.x + 0.4, nord.z - 9, -6], ...arme(nord, ['west', 'ost'], [8.5, 10], -1)] },
+      { name: 'transporter', brand: true, plaetze: [[kreuz.x + 7.2, kreuz.z + 1.6, 64], [kreuz.x - 7.2, kreuz.z - 1.6, 64], [kreuz.x + 8.4, kreuz.z - 1.4, 100]] },
+      { name: 'gitter', um: 0.4, plaetze: arme(kreuz, ['west', 'ost'], [6.6, 7.6, 9, 11]) },
+      { name: 'barrikade', breite: 6, banner: 'viertel', plaetze: arme({ x, z: teile[0].z0 - halb }, ['west', 'ost'], [7.4, 8.6, 10, 12, 14]) },
+    ])
     // Betonsperren: drei als erste Deckung am Start, bis zu drei je Abschnitt
     sperre(g, x, start.z - 1.6)
     sperre(g, x - 2, start.z - 3.2, 6)

@@ -152,6 +152,8 @@ export function createKontext({ R, scene, camera, renderer, spec, audio, hud }) 
     enemies: () => S.ki.liste().slice(), // lebende Gegner (ohne Begleiter), eigene Kopie
     damage: (e, n, src) => { S.frisch(); return e === S.pl ? S.bewegung.hurtPlayer(n, src) : S.cars.includes(e) ? S.autos.damageCar(e, n) : S.ki.damageEnemy(e, n, { src }) },
     spawnEnemy: (o = {}) => { S.frisch(); return S.ki.spawnEnemy(o) },
+    // Straßenkampf-Szenen in das Viertel stellen (nur in aufbau, vor dem ersten Bild): szenen([{ name, x, z, yaw, … }]) → belegte Flächen
+    szenen: liste => S.bau?.city ? S.bau.szenen(liste) : [],
     give: (what, n) => S.waffen.give(what, n),
     sprenge: auto => S.autos.sprenge(auto),
     add: (obj, o) => S.welt.addObject(obj, o), remove: obj => S.welt.removeObject(obj),

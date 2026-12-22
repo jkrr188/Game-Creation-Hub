@@ -12,15 +12,17 @@ const FACES = {
 }
 const FACE_KEYS = Object.keys(FACES)
 
-/** Sammelt Geometrie je Material-Schlüssel. m = aktuelle Welt-Matrix (Stapel per at()/push()). */
+/** Sammelt Geometrie je Material-Schlüssel. seg = Marke für auswahl.js oder null. m = aktuelle Welt-Matrix (Stapel per at()/push()). */
 export class Batch {
-  constructor() { this.buckets = new Map(); this.m = new THREE.Matrix4(); this.stack = []; this.tris = 0; this.remap = null; this.tint = null; this._tc = new THREE.Color() }
+  // teil = andere Batch: beide füllen dieselben Töpfe (ein Draw-Call je Material), behalten aber eigene Matrix, Farbe und Marke
+  constructor(teil = null) { this.buckets = teil ? teil.buckets : new Map(); this.seg = teil ? teil.seg : null; this.m = new THREE.Matrix4(); this.stack = []; this.tris = 0; this.remap = null; this.tint = null; this._tc = new THREE.Color() }
   // remap { schlüssel: ersatz } + tint (Farbe): zusammengefasste Wiederholteile, z. B. Autos je eigener Lackfarbe (Vertex-Farbe)
   tinted(key) { return this.tint != null && this.remap?.[key] ? this._tc.set(this.tint) : null }
   bucket(key) {
     if (this.remap?.[key]) key = this.remap[key]
     let b = this.buckets.get(key)
-    if (!b) this.buckets.set(key, (b = { pos: [], nor: [], uv: [], col: [], idx: [], vc: false }))
+    if (!b) this.buckets.set(key, (b = { pos: [], nor: [], uv: [], col: [], idx: [], vc: false, ruf: [], marke: [] }))
+    b.ruf.push(b.idx.length); b.marke.push(this.seg) // jeder Aufruf = ein Teil; seg = Marke für die Auswahl nach Abstand (auswahl.js)
     return b
   }
   push(mat) { this.stack.push(this.m.clone()); this.m.multiply(mat); return this }

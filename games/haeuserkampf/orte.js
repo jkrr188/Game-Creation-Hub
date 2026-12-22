@@ -9,6 +9,7 @@
 //   frei(g, x, z, rand)         → steht dort kein Auto und keine Sperre?
 //   sperre(g, x, z, yaw)        → Betonsperre setzen (Deckung), false, wenn dort kein Platz ist
 //   posten(g, M, o)             → Gegner um einen Punkt verteilen und einem Ziel zuordnen
+//   szenen(g, wunsch)           → Straßenkampf-Szenen stellen (Posten, Wrack, Turm …), je Mission ein Ort, den man sich merkt
 //   staerke(g, n)               → n mal Regler „Truppgröße“ (mission.gegner, 5 = wie gedacht); gehört in M.trupp(...)
 // Winkel in Grad wie bei g.teleport: 0 = Blick nach Norden (−z), 90 = nach Westen.
 
@@ -194,4 +195,77 @@ export function posten(g, M, { um, n, tag, radius = 7, typ = () => 'soldat', yaw
       tag,
     )
   }).filter(Boolean)
+}
+
+// ---------- Straßenkampf: die Orte, die man sich merkt ----------
+// Platzbedarf je Szene (kit/bau/aufstand.js) als Rechtecke [x, z, halbe Breite, halbe Länge], vorne = +z
+const FLAECHE = {
+  gekippt: [[0, 0.6, 3.6, 2.2]],
+  posten: [[0, 0.2, 5.4, 1.2], [3.8, -3.6, 1.7, 2.5], [-4.3, -3.2, 0.9, 1.2]],
+  turm: [[0, 0, 3.0, 3.0]],
+  wand: [[0, 0.8, 3.6, 0.9]],
+  sprecher: [[0, 1.8, 2.8, 2.8]],
+  bus: [[0, 0, 5.5, 2.4]],
+  barrikade: [[0, 0, 3, 0.9]],
+  gitter: [[0, 0, 3.6, 0.5]],
+  streife: [[0, 0, 1.1, 2.4]],
+  transporter: [[0, 0, 1.2, 2.9]],
+  flutlicht: [[0, 0, 0.7, 1]],
+}
+/** Passt die Szene dort hin, ohne in einem Auto oder einer Sperre zu stehen? yaw in Grad. */
+export function passt(g, name, x, z, yaw = 0, rand = 0.25) {
+  const w = (yaw * Math.PI) / 180,
+    c = Math.cos(w),
+    s = Math.sin(w)
+  for (const [fx, fz, hw, hl] of FLAECHE[name])
+    for (let i = -2; i <= 2; i++)
+      for (let k = -2; k <= 2; k++) {
+        const u = fx + (hw * i) / 2,
+          v = fz + (hl * k) / 2
+        if (!frei(g, x + u * c + v * s, z - u * s + v * c, rand)) return false
+      }
+  return true
+}
+/** Szenen stellen. wunsch = [{ name, plaetze: [[x, z, yaw], …], notfalls?, …Regler }]: je Szene der erste freie Platz, sonst
+ *  der erste überhaupt (notfalls: true) oder gar keiner. → Zahl der gestellten Szenen. Vor posten() und sperre() aufrufen. */
+export function szenen(g, wunsch) {
+  if (!g.szenen || !g.city) return 0
+  const liste = [],
+    belegt = hindernisse(g)
+  for (const { name, plaetze, notfalls, ...o } of wunsch) {
+    const p = plaetze.find(([x, z, yaw]) => passt(g, name, x, z, yaw)) || (notfalls ? plaetze[0] : null)
+    if (!p) continue
+    const [x, z, yaw = 0] = p,
+      w = (yaw * Math.PI) / 180
+    liste.push({ name, x, y: name === 'wand' ? g.city.kerb : 0, z, yaw, ...o })
+    for (const [fx, fz, hw, hl] of FLAECHE[name])
+      belegt.push({ x: x + fx * Math.cos(w) + fz * Math.sin(w), z: z - fx * Math.sin(w) + fz * Math.cos(w), yaw: w, w: hw * 2, l: hl * 2 })
+  }
+  if (liste.length) g.szenen(liste)
+  return liste.length
+}
+/** Plätze quer über eine Straße in den Armen der Kreuzung k: von = Abstände zur Mitte, blick 1 = nach außen, −1 = zur Kreuzung. */
+export function arme(k, seiten = ['nord', 'ost', 'sued', 'west'], von = [7.4, 8.4, 9.6, 11, 13, 15], blick = 1) {
+  const R = { nord: [0, -1, 180], sued: [0, 1, 0], ost: [1, 0, 90], west: [-1, 0, -90] }
+  return seiten.flatMap((s) => von.map((d) => [k.x + R[s][0] * d, k.z + R[s][1] * d, R[s][2] + (blick > 0 ? 0 : 180)]))
+}
+/** Seite der Kreuzung k, die am ehesten zum Punkt p zeigt (und die übrigen danach) */
+export function seitenZu(k, p) {
+  const dx = p.x - k.x,
+    dz = p.z - k.z
+  return [
+    ['ost', dx],
+    ['west', -dx],
+    ['sued', dz],
+    ['nord', -dz],
+  ]
+    .sort((a, b) => b[1] - a[1])
+    .map((q) => q[0])
+}
+/** Plätze an der Hauswand auf dem Gehweg, die nächsten zuerst (nur verschlossene Häuser); yaw = Blick zur Straße. */
+export function hauswand(g, p, breite = 7) {
+  return (g.city?.grundstuecke || [])
+    .filter((l) => !l.haus && l.w >= breite + 0.6)
+    .map((l) => [l.x + Math.sin(l.yaw) * (l.d / 2 + 0.42), l.z + Math.cos(l.yaw) * (l.d / 2 + 0.42), (l.yaw * 180) / Math.PI])
+    .sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.z) - Math.hypot(b[0] - p.x, b[1] - p.z))
 }

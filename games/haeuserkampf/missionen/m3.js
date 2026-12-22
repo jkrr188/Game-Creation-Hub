@@ -2,7 +2,7 @@
 // Reihenfolge ist frei). Einer klebt an einem Auto auf der Fahrbahn, einer liegt auf einer Betonsperre. Ein Treffer
 // bricht das Entschärfen ab. Nach dem ersten Zünder rücken zwei Trupps aus den Seitenstraßen an. Läuft die Uhr ab,
 // geht hoch, was noch scharf ist. Anderer Stadtteil (seed 7) bei Tag und Regen.
-import { kampfstrasse, posten, sperre, frei, staerke } from '../orte.js'
+import { kampfstrasse, posten, sperre, frei, staerke, szenen, arme, hauswand } from '../orte.js'
 
 const LAGE = new WeakMap() // g → { zeit, blink, an, aus, teile, bomben: [{ id, pos, mitte, auto, hp, lampe, scharf }] }
 const FRIST = 240 // Sekunden für beide Zünder zusammen
@@ -251,6 +251,15 @@ export default {
     ].sort((p, q) => Math.abs(p - mx) - Math.abs(q - mx))
     L.bomben.push(amAuto(g, L, str, zm) || anSperre(g, L, 'auto', str.x, zm + 14))
     L.bomben.push(andere.length ? anSperre(g, L, 'sperre', andere[0], zm) : anSperre(g, L, 'sperre', str.x, zm - 26))
+    // Merkort: die Wand der Namen mit Kerzen und großem Bild, gegenüber dem zweiten Zünder
+    const q2 = L.bomben[1].mitte,
+      kr = { x: str.x, z: t.z0 - str.halb }
+    szenen(g, [
+      { name: 'wand', plaetze: hauswand(g, q2).filter((p) => Math.hypot(p[0] - q2.x, p[1] - q2.z) < 34) },
+      { name: 'transporter', brand: true, plaetze: arme({ x: q2.x, z: kr.z }, ['nord', 'west', 'ost'], [8.5, 10, 12], -1).map(([x, z, y]) => [x, z, y + 65]) },
+      { name: 'barrikade', breite: 6, banner: 'bleiben', plaetze: arme(kr, ['nord', 'west', 'ost'], [8, 9.5, 11, 13]) },
+      { name: 'gitter', um: 0.5, plaetze: arme({ x: str.x, z: str.teile[0].z0 - str.halb }, ['west', 'ost'], [6.6, 8, 10]) },
+    ])
     for (const q of L.bomben) M.ort(q.id, [q.pos.x, q.pos.z], 2.4)
     M.start(str.start)
     L.bomben.forEach((q, k) =>

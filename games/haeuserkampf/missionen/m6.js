@@ -4,7 +4,7 @@
 // Etappen sichern den Zwischenstand. Alle 20 s setzen Verfolger von hinten nach, vorn warten Sperrtrupps hinter
 // Betonsperren und angeschossenen Autos. Fällt im Finale der letzte Gegner, läuft die Zeit kurz langsamer.
 // Der patch hält Stadtteil und offene Häuser fest: die drei Uhren sind auf diese Wege abgestimmt.
-import { haus, kreuzung, rand, posten, sperre, frei, staerke } from '../orte.js'
+import { haus, kreuzung, rand, posten, sperre, frei, staerke, szenen, arme, seitenZu } from '../orte.js'
 
 const LAGE = new WeakMap() // g → Lage dieses Einsatzes (siehe erkunde)
 const MAX = 12 // so viele Gegner höchstens gleichzeitig
@@ -372,6 +372,14 @@ export default {
     const L = erkunde(g)
     LAGE.set(g, L)
     waehleWagen(g, L)
+    // Merkort: der ausgebrannte Linienbus quer über der Straße zwischen Haus und Wagen, die Gehwege bleiben frei
+    const kb = L.riegel || L.ecke
+    szenen(g, [
+      { name: 'bus', plaetze: [kb, L.ecke].flatMap((k) => arme(k, seitenZu(k, L.tuer), [7.6, 8.6, 9.6, 11, 13, 15])) },
+      { name: 'posten', plaetze: arme(L.ecke, seitenZu(L.ecke, L.start), [7.6, 9, 11, 13]) },
+      { name: 'streife', plaetze: arme(kb, seitenZu(kb, L.ziel), [8, 10, 12]).map(([x, z, y]) => [x, z, y + 60]) },
+      { name: 'barrikade', breite: 6, banner: 'sperre', plaetze: arme(L.start, seitenZu(L.start, L.ecke).slice(1), [8, 10, 12]) },
+    ])
     M.ort('ecke', [L.ecke.x, 0.1, L.ecke.z], 6)
     M.ort('funk', Number.isFinite(L.funk.y) ? [L.funk.x, L.funk.y, L.funk.z] : [L.funk.x, L.funk.z], 2.2)
     M.ort('abholung', [L.ziel.x, 0.1, L.ziel.z], 5) // mit Höhe: der Weg aus dem Obergeschoss endet auf der Straße
