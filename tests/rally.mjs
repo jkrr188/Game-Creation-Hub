@@ -176,3 +176,75 @@ assert(reverse.v < 0)
   delete globalThis.localStorage
   console.log('Rallye-Bestzeit: alter Schlüssel mit Zwischenzeiten übernommen, Probespiel speichert nichts')
 }
+
+// Kampagne Pass 17 (games/rallye/kampagne.js) über src/kit/lauf-kampagne.js: drei Prüfungen = route.variant 0–2.
+// Die alte Bestzeit einer Prüfung (Schlüssel wie in src/kit/rally/index.js) zählt als geschafft und steht im Menü;
+// eine Fahrt wird aus Uhr (Fahrzeit + Strafe) und Kontakten gewertet. Die Laufzeit ist hier ein Ersatz ohne three.
+{
+  const { rallyBestzeit } = await import('../src/kit/rally/ende.js')
+  const { rekordeFuer } = await import('../src/kit/rekorde.js')
+  const { bindeLauf } = await import('../src/kit/lauf-kampagne.js')
+  const { missionSpec } = await import('../src/kit/mission.js')
+  const { createSpeicher, createFortschritt } = await import('../src/kit/speicher.js')
+  const ls = new Map()
+  globalThis.localStorage = {
+    getItem: (k) => (ls.has(k) ? ls.get(k) : null),
+    setItem: (k, v) => ls.set(k, String(v)),
+    removeItem: (k) => ls.delete(k),
+  }
+  const K = spec.kampagne
+  assert.deepEqual(K.missionen.map((m) => m.patch.route.variant), [0, 1, 2], 'drei Prüfungen = route.variant 0–2')
+  assert.ok(!spec.tune.some((t) => t.key === 'route.variant'), 'kein Prüfungs-Regler mehr (die Kampagne wählt)')
+  const basis = { ...spec, slug: 'rallye' }
+  const schluessel = (s) => { const r = s.route; return 'pass17:v3:rallye:' + JSON.stringify([s.world.seed, r.variant, r.length, r.width, r.grip, r.max, r.assist, r.steer ?? 1]) }
+  ls.set(schluessel(missionSpec(basis, { mission: 'kozji' })), JSON.stringify({ time: 128.4, splits: [40, 85] }))
+  ls.set(schluessel(missionSpec(basis, { mission: 'kehrenwand' })), JSON.stringify({ time: 117.9, splits: [38, 80] }))
+  const speicher = createSpeicher('rallye'),
+    fortschritt = createFortschritt(speicher, K)
+  const shell = { kampagne: K, fortschritt, speicher, probe: false, musik: null }
+  // Ersatz-Laufzeit: Uhr, Strafe und Kontakte wie runRally.state().rally, Bestzeit über rallyBestzeit wie im Spiel
+  const baue = (mission, stufe = 'normal') => {
+    const s = missionSpec(basis, { mission, stufe }),
+      p = { time: 0, penalty: 0, hits: 0, damage: 0 }
+    const hud = { shell, toast() {} }
+    const bz = rallyBestzeit(rekordeFuer(hud, 'rallye'), schluessel(s))
+    const api = { g: { over: false }, state: () => ({ rally: { ...p } }), step(dt) { if (!this.g.over) p.time += dt }, bestzeit: () => bz.best()?.time ?? null }
+    return { api, p, lauf: bindeLauf({ api, kampagne: K, wahl: s.einsatz, art: 'rally', fortschritt, shell, hud }) }
+  }
+  baue('kozji').lauf.dispose()
+  assert.equal(fortschritt.mission('kozji').bestZeit, 128.4, 'alte Bestzeit Prüfung 1 im Menü')
+  assert.equal(fortschritt.offen('kehrenwand'), true)
+  baue('kehrenwand').lauf.dispose()
+  assert.equal(fortschritt.mission('kehrenwand').bestZeit, 117.9, 'alte Bestzeit Prüfung 2 im Menü')
+  assert.equal(fortschritt.mission('bijeli').geschafft, false)
+  // Fahrt: 100 s Fahrzeit + 6 s Strafe, 2 Kontakte → Uhr 106 s, unter dem Zeitziel 130 s
+  const f = baue('kozji')
+  for (let i = 0; i < 6000; i++) f.api.step(1 / 60)
+  f.p.penalty = 6
+  f.p.hits = 2
+  f.api.g.over = true
+  const e = f.lauf.ende({ geschafft: true, grund: 'ziel', werte: [] })
+  assert.equal(e.geschafft, true)
+  assert.ok(Math.abs(e.zeit - 106) < 0.01, 'Uhr = Fahrzeit + Strafe: ' + e.zeit)
+  assert.deepEqual(e.zeilen.map((z) => [z.label, z.wert]), [['Im Ziel', ''], ['Zeit', '1:46.00 (+6 s)'], ['Kontakte', '2'], ['Zeitziel', 'geschafft']])
+  assert.equal(e.sterne, 3)
+  assert.ok(Math.abs(fortschritt.mission('kozji').bestZeit - 106) < 0.01, 'neue Bestzeit im Menü')
+  // Zu langsam auf Profi: Sollzeit 125 × 0,88 = 110 s, Zeitziel verpasst (Meldung schon während der Fahrt)
+  const toasts = []
+  const h = (() => {
+    const s = missionSpec(basis, { mission: 'kehrenwand', stufe: 'schwer' }),
+      p = { time: 0, penalty: 0, hits: 0, damage: 0 }
+    const hud = { shell, toast: (t) => toasts.push(t) }
+    const api = { g: { over: false }, state: () => ({ rally: { ...p } }), step() { p.time += 1 / 60 }, bestzeit: () => null }
+    return { api, lauf: bindeLauf({ api, kampagne: K, wahl: s.einsatz, art: 'rally', fortschritt, shell, hud }) }
+  })()
+  assert.equal(h.lauf.def.ziele[1].text, 'Unter 1:50 ins Ziel')
+  for (let i = 0; i < 60 * 112; i++) h.api.step(1 / 60)
+  assert.deepEqual(toasts, ['Verpasst: Unter 1:50 ins Ziel'])
+  const eh = h.lauf.ende({ geschafft: true, grund: 'ziel', werte: [] })
+  assert.equal(eh.zeilen.find((z) => z.label === 'Zeitziel').wert, 'verpasst')
+  assert.equal(eh.stufe, 'schwer')
+  assert.ok(eh.sterne >= 1 && eh.sterne <= 2)
+  delete globalThis.localStorage
+  console.log('Kampagne Pass 17: alte Bestzeiten je Prüfung im Menü, Uhr mit Strafe, Zeitziel je Stufe')
+}

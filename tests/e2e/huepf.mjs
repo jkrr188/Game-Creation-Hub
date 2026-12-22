@@ -2,6 +2,8 @@
 // (WebGL2/SwiftShader, Stufe Niedrig): lädt ohne Fehler, Regler-Gruppen, laufen, springen, Doppelsprung, Stern sammeln,
 // Checkpoint, Absturz → zurück zum Checkpoint, Fähre trägt, Wackel-Platte bröckelt, Trampolin, Regler wirkt live (Leiste),
 // Ziel-Portal → Ende-Bild mit Sternen + Zeit + Bestzeit, Nochmal/Pause/Neustart/Fotomodus, Handy-Stick + Knöpfe.
+// Kampagne: drei Level im Missions-Menü, alte Bestzeit übernommen, Level 2/3 laden und sind durchspielbar (Probespiel),
+// Portal → Wertung mit Sternen und „Nächstes Level“, Bestzeit und Geist je Level.
 // Fotos: dist/shot-huepf-*.png. Allein: npm run build && node tests/e2e/huepf.mjs
 import { createServer } from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
@@ -23,10 +25,12 @@ let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
 const f1 = n => Number(n).toFixed(1)
 
-async function run(name, opts, hash, fn) {
+async function run(name, opts, hash, fn, vorher = {}) {
   if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return
   const ctx = await browser.newContext(opts); const page = await ctx.newPage()
   await page.addInitScript(() => { try { localStorage.setItem('spielwerk-spiel', 'sternensprung'); localStorage.setItem('spielwerk-gpu-hinweis', '"aus"') } catch { } })
+  // Speicher vor dem ersten Laden (nur beim ersten Aufruf der Seite, nicht bei jedem Neuladen)
+  await page.addInitScript(v => { try { if (!sessionStorage.getItem('t-vorher')) { for (const [k, w] of Object.entries(v)) localStorage.setItem(k, w); sessionStorage.setItem('t-vorher', '1') } } catch { } }, vorher)
   const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
   await page.route('https://fonts.googleapis.com/**', r => r.abort())
   await page.goto(url + hash)
@@ -177,6 +181,36 @@ await run('Hüpfspiel Desktop', { viewport: { width: 1280, height: 720 } }, '#we
   check(ph.on && ph.hud === 'none', `Fotomodus (F): HUD weg (${JSON.stringify(ph)})`)
   await page.keyboard.press('Escape')
 })
+
+// Kampagne: alte Bestzeit (Schlüssel von vor den Leveln) steht im Menü, drei Level, Level 2/3 laden und sind schaffbar
+await run('Hüpfspiel Level', { viewport: { width: 1280, height: 720 } }, '#webgl&q=low', async page => {
+  const menu = await ev(page, () => [...document.querySelectorAll('#swStart .sw-m-karte')].map(k => ({ id: k.dataset.id, name: k.querySelector('.sw-m-name').textContent, zeit: k.querySelector('.sw-m-zeit').textContent, zu: k.disabled })))
+  check(menu.map(m => m.name).join() === 'Abendrot-Inseln,Wolkenbrücken,Sternturm', `Missions-Menü: ${menu.map(m => m.name).join(' · ')}`)
+  check(menu[0]?.zeit === 'Bestzeit 0:41', `alte Bestzeit im Menü (Level 1: „${menu[0]?.zeit}“)`)
+  check(menu[1] && !menu[1].zu && menu[2]?.zu, `Level 2 frei (alte Bestzeit zählt als geschafft), Level 3 gesperrt (${menu.map(m => m.zu ? 'zu' : 'frei').join(',')})`)
+  check(await ev(page, () => /0:41,2/.test(document.querySelector('.hp-time')?.textContent || '')), 'alte Bestzeit im HUD von Level 1')
+  for (const [id, n, cps] of [['wolken', 8, 3], ['turm', 9, 3]]) {
+    await ev(page, id => window.__hub.neustart({ mission: id }), id)
+    const L = await ev(page, () => { const a = window.__hub.game(), L = a.huepf.level; return { stars: L.stars.length, cps: L.checkpoints.length, goal: !!L.goal, karte: document.querySelector('#swStart .sw-m-gewaehlt .sw-m-name')?.textContent, hud: document.querySelector('.hp-time')?.textContent } })
+    check(L.stars === n && L.cps === cps && L.goal && /Bestzeit –/.test(L.hud), `${L.karte}: ${L.stars} Sterne, ${L.cps} Checkpoints, Portal, eigene Bestzeit (${L.hud})`)
+    await shot(page, `dist/shot-huepf-${id}.png`)
+    const r = await ev(page, id => window.__hub.probespiel({ mission: id, gott: true }), id)
+    check(r.ok && r.versetzt === 0, `${L.karte}: Probespiel ${r.grund} in ${f1(r.simSek)} s (${r.versetzt}× versetzt)`)
+  }
+  // Level 2 echt durchs Portal: Wertung mit Sternen, Zeilen und „Nächstes Level“, Bestzeit und Geist nur für Level 2
+  await ev(page, () => window.__hub.neustart({ mission: 'wolken' }))
+  await page.click('#playBtn'); await steps(page, 2)
+  await ev(page, () => { const T = window.__t, c = window.__hub.game().huepf.level.goal.center; T.tp(c.x, c.y - 1.9, c.z + 3); T.run(40, { moveY: 1 }) })
+  try { await page.waitForFunction(() => document.querySelector('#swEnde .sw-m-wertung'), null, { timeout: 8000 }) } catch { }
+  const ab = await ev(page, () => ({ head: document.getElementById('overHead').textContent, zeilen: [...document.querySelectorAll('#swEnde .sw-m-wertung span')].map(s => s.textContent), weiter: document.querySelector('#swEnde [data-std]')?.textContent }))
+  check(ab.head === 'Geschafft!' && ab.zeilen.includes('Portal erreicht') && ab.zeilen.includes('Sterne') && ab.weiter === 'Nächstes Level', `Portal → Endkarte „${ab.head}“, Wertung ${ab.zeilen.filter((_, i) => i % 3 === 0).join(' · ')}, Knopf „${ab.weiter}“`)
+  const ls = await ev(page, () => ({ geist2: !!localStorage.getItem('spielwerk-geist:sternensprung:wolken'), geist1: !!localStorage.getItem('spielwerk-geist:sternensprung'), stand: JSON.parse(localStorage.getItem('spielwerk-save:sternensprung') || '{}') }))
+  const rek = ls.stand.rekorde || {}
+  check(ls.geist2 && !ls.geist1 && rek['zeit:wolken'] > 0 && Math.abs(rek.zeit - 41.2) < 0.01, `Bestzeit und Geist je Level (Level 1 ${rek.zeit}, Level 2 ${f1(rek['zeit:wolken'])} s)`)
+  await page.click('#swEnde [data-std]'); await page.waitForTimeout(300)
+  const n3 = await ev(page, () => ({ id: window.__hub.spec().level?.id, karte: document.querySelector('#swStart .sw-m-gewaehlt .sw-m-name')?.textContent, zu: document.querySelector('#swStart .sw-m-karte[data-id="turm"]')?.disabled }))
+  check(n3.id === 'turm' && n3.karte === 'Sternturm' && n3.zu === false, `„Nächstes Level“ → ${n3.karte}, jetzt frei`)
+}, { 'spielwerk-rekord:sternensprung:zeit': '41.2' })
 
 // Bild auf Mittel + Stilwechsel
 await run('Hüpfspiel Bild', { viewport: { width: 1280, height: 720 } }, '#webgl&q=medium', async page => {

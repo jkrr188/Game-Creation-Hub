@@ -73,9 +73,10 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
   }
   // Rekorde im Kit-Spielstand (rekorde.<name>); der alte Schlüssel spielwerk-rekord:<slug>:<name> wird beim ersten Zugriff
   // auf diesen Namen übernommen und bleibt stehen. Der Geist der Bestzeit bleibt unter spielwerk-geist:<slug>.
-  const rek = rekordeFuer(hud, slug)
+  // Mit spec.level.id (mehrere Level, z. B. aus einer Kampagne) gelten Rekorde und Geist je Level: '<name>:<id>'.
+  const rek = rekordeFuer(hud, slug), lk = spec.level?.id ? ':' + spec.level.id : ''
   const rekKey = name => {
-    const key = String(name)
+    const key = String(name) + lk
     rek.uebernehmeAlt([{ schluessel: `spielwerk-rekord:${slug}:${key}`, nach: ['rekorde', key], lese: t => { const v = JSON.parse(t); return typeof v === 'number' ? v : undefined } }])
     return key
   }
@@ -427,7 +428,7 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
   }
 
   // ---------- Geist der Bestzeit ----------
-  const ghostKey = `spielwerk-geist:${slug}`
+  const ghostKey = `spielwerk-geist:${slug}${lk}`
   const rec = []
   let ghost = null, ghostOk = true // nach Neuladen mitten im Lauf fehlt der Anfang → diesen Lauf nicht als Geist speichern
   function saveGhost() { if (!ghostOk || rec.length < 8) return; try { localStorage.setItem(ghostKey, JSON.stringify({ dt: 0.1, d: rec })) } catch { } }
@@ -756,6 +757,7 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
     world: () => ({ model: null, ground: groundTex?.set.dir || null, sky: !!ctx.sky, size: Math.round(level.bounds.getSize(new THREE.Vector3()).length()), groundY: (x, z) => groundY(x, z) }),
     g, errors: () => fehler.liste, player: () => pl,
     // Für den Startschirm: [{ name, wert }]
+    bestzeit: () => peek('zeit'), // Sekunden oder null (Kampagne: src/kit/lauf-kampagne.js)
     bestwerte: () => { const z = peek('zeit'), st = peek('sterne'); return [{ name: 'Bestzeit', wert: z == null ? null : zeit(z) }, { name: 'Meiste Sterne', wert: st == null ? null : level ? `${st} von ${level.stars.length}` : String(st) }] },
     // Helfer für Tests und eigene Spiele
     huepf: { get level() { return level }, teleport: (x, y, z, yaw) => teleport(x, y, z, yaw), cam, freeDist: (yaw, pitch, dist) => freeDist(yaw, pitch, dist), die: w => die(w), win: () => win(), hero: () => hero, ghost: () => ghostMesh },

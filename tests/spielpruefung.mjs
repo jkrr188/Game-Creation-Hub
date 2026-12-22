@@ -111,7 +111,7 @@ const [mx, rallye] = await Promise.all([kurz('dreckflug-mx'), kurz('rallye')])
 {
   const f = rallye.fakten
   check(rallye.start.ok && rallye.start.laufzeit === 'rally', `Pass 17: Laufzeit ${rallye.start.laufzeit}`)
-  check(f?.umfang?.art === 'strecken' && f.umfang.n === 3, `Pass 17: Umfang = 3 Wertungsprüfungen (${JSON.stringify(f?.umfang)})`)
+  check(f?.umfang?.art === 'missionen' && f.umfang.n === 3, `Pass 17: Umfang = 3 Wertungsprüfungen (Kampagne) (${JSON.stringify(f?.umfang)})`)
   // Zwei gleichzeitige Aufrufe: der zweite beginnt erst, wenn der erste fertig ist
   const [x, y] = Object.values(zeit).sort((p, q) => p.e - q.e)
   check(y.e - y.secs * 1000 >= x.e - 1000, `gleichzeitig gestartet → nacheinander geprüft (zweite begann ${((y.e - y.secs * 1000 - x.e) / 1000).toFixed(1)} s nach dem Ende der ersten)`)

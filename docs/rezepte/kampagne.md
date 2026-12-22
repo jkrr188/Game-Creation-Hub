@@ -1,6 +1,6 @@
 # Rezept: Kampagne (Missionen, Sterne, Freischaltungen)
 
-Ein Spiel mit `kampagne` im Spec bekommt vom Hub Missionswahl, Schwierigkeit, Pause- und Abschluss-Schirm, Musik und einen Spielstand (kit-api §12). Vollständiges Beispiel: `games/haeuserkampf/` (sechs Einsätze, je einer in `missionen/mN.js`). Fertig angebunden ist die Laufzeit Zu Fuß.
+Ein Spiel mit `kampagne` im Spec bekommt vom Hub Missionswahl, Schwierigkeit, Pause- und Abschluss-Schirm, Musik und einen Spielstand (kit-api §12). Vollständiges Beispiel: `games/haeuserkampf/` (sechs Einsätze, je einer in `missionen/mN.js`). Fertig angebunden sind Zu Fuß (dieses Rezept) sowie Trail, Rallye und Hüpf (Uhr, Zieleinlauf, Sterne; kit-api §12, Beispiele `games/rallye/kampagne.js`, `games/downhill/kampagne.js`, `games/sternensprung/kampagne.js`).
 
 Kleinstes Beispiel mit zwei Missionen – eine Kreuzung räumen, dann ein Funkgerät einschalten und die Stellung halten:
 

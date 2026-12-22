@@ -271,7 +271,7 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
     })
   }
   function schritt(dt) {
-    const note = drive(p, input, r, c, dt)
+    const note = drive(p, input, r, c, dt, spec.fahrt) // spec.fahrt live: Antritt, Absprung, Bremse
     if (!r.bike) audio.engine(p.v, input.throttle || 0)
     if (note) audio.play(note.startsWith('Tor ·') ? 'pickup' : 'beep')
     if (note) hud.toast(note, 950)
@@ -330,6 +330,7 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
       const b = rek.bestwert(zeitKey())
       return [{ name: 'Bestzeit', wert: b === null ? null : b.toFixed(2) + ' s' }]
     },
+    bestzeit: () => rek.bestwert(zeitKey()), // Sekunden oder null (Kampagne: src/kit/lauf-kampagne.js)
     render,
     state: () => ({ ride: { ...p }, player: { p: body.position.toArray() } }),
     player: () => body,

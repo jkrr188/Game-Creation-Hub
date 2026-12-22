@@ -374,6 +374,7 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
     strecke: { stage, route: r },
     // Für den Startschirm: [{ name, wert }]
     bestwerte: () => [{ name: 'Bestzeit', wert: best ? clock(best.time) : null }],
+    bestzeit: () => best?.time ?? null, // Sekunden oder null (Kampagne: src/kit/lauf-kampagne.js)
     render,
     retune(key, v) {
       // Fahrwerte zählen nicht mehr für die Bestzeit, Blick-Regler (Kopf, Sichtfeld) und Stimme schon

@@ -14,7 +14,9 @@ export function course({ world, route: r }) {
   }
   return { x, y, slope: (s) => (y(s + 0.2) - y(s - 0.2)) / 0.4, heading: (s) => Math.atan((x(s + 1) - x(s - 1)) * 0.5) }
 }
-export function drive(p, i, r, c, dt) {
+// f = spec.fahrt (optional, live): { antritt: Pedal-/Motorkraft in m/s² (Rad 5, Auto 12), sprung: Absprung in m/s (4),
+// bremse: Bremskraft in m/s² (19) }. Ohne f gelten die alten Werte.
+export function drive(p, i, r, c, dt, f = {}) {
   const hand = i.fire || i.brake,
     off = Math.abs(p.lane) > r.width
   const steer = i.steer || 0,
@@ -28,8 +30,8 @@ export function drive(p, i, r, c, dt) {
     p.time += 2
   }
   const a =
-    Math.max(0, gas) * (r.bike ? 5 : 12) +
-    Math.min(0, gas) * 19 -
+    Math.max(0, gas) * (f.antritt ?? (r.bike ? 5 : 12)) +
+    Math.min(0, gas) * (f.bremse ?? 19) -
     (off ? 8 : 1) -
     c.slope(p.s) * 9 -
     (drift ? 5 : 0) -
@@ -40,7 +42,7 @@ export function drive(p, i, r, c, dt) {
     const target = steer * Math.min(p.v * 0.56, r.bike ? 7 : 13)
     p.side += ((target - p.side) * (drift ? 1.8 : r.grip) - curvature * p.v * p.v * (drift ? 1.35 : 0.65)) * dt
     if (r.bike && hand && !p.held && p.v > 2) {
-      p.vy += 4
+      p.vy += f.sprung ?? 4
       p.air = true
     }
   }
