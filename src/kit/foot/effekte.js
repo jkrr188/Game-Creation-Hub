@@ -96,7 +96,7 @@ export function createEffekte(S) {
     heiss = Math.min(8, heiss + (gross ? 4 : 1)); fadenT = 0.16
     nn.set(dir.x, dir.y, dir.z); oM.gr = gross ? 0.07 : 0.035; oM.deck = w.flash > 0.5 ? (gross ? 0.36 : 0.2) : 0.1; oM.dauer = gross ? 0.9 : 0.45
     T.staub(mz.copy(pos).addScaledVector(nn, 0.12), stoss(gross ? 3.2 : 2.4), gross ? 4 : 1, oM)
-    if (gross && w.flash > 0.5) { oF.streu = 2.4; oF.dauer = 0.16; oF.dick = 0.004; oF.boden = -1e9; T.funkeln(mz, stoss(9), 5, oF) }
+    if (w.flash > 0.5) { oF.streu = gross ? 3.4 : 2.6; oF.dauer = gross ? 0.18 : 0.11; oF.dick = 0.004; oF.boden = -1e9; T.funkeln(mz, stoss(9), gross ? 9 : 3, oF) } // glühende Pulverkörner
   }
   function laufRauch(dt) {
     if (heiss <= 0) return

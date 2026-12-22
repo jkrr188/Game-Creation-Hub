@@ -3,14 +3,15 @@
 // Aufbau: vm.root (an der Kamera) → Waffe (gun) + zwei Arme (haende.js). Die Hände folgen Griffpunkten im System der Waffe,
 // die Ärmel laufen von dort zur Schulter hinter der Kamera.
 import * as THREE from 'three/webgpu'
-import { fmat, fmesh, restyle, waffenLicht, waffenTon } from './mats.js'
-import { buildGun } from './guns.js'
+import { fmat, fmesh, restyle, vmWackel, waffenLicht, waffenTon } from './mats.js'
+import { buildGun, grobStil } from './guns.js'
 import { createArm, greife } from './haende.js'
 import { LADE_MARKEN } from './waffen.js'
 import { G_WORLD, G_ENEMY, G_HEAD, G_PROP, qmask, clamp, lerp, wrap, entsorge } from './kontext.js'
 
-// Mündungsfeuer je Waffenklasse (w.sound): [Breite, Länge entlang des Laufs, Drehung: 0 = frei, n = rastet in n Stellungen]
-const BLITZ = { pistole: [0.7, 0.62, 0], mp: [0.66, 0.75, 0], gewehr: [0.95, 1.1, 0], mg: [1.15, 1.5, 4], dmr: [1.05, 1.35, 0], schrot: [1.5, 1.15, 0], sniper: [1.35, 1.8, 0], rakete: [1.7, 0.6, 0] }
+// Mündungsfeuer je Waffenklasse (w.sound): [Breite, Länge entlang des Laufs, Drehung: 0 = frei, n = rastet in n Stellungen, Schein]
+const BLITZ = { pistole: [1.25, 0.95, 0, 3.2], mp: [1.15, 1.1, 0, 3.2], gewehr: [1.6, 1.6, 0, 4.4], mg: [1.9, 2.1, 4, 5.2], dmr: [1.8, 2, 0, 5], schrot: [2.3, 1.7, 0, 6], sniper: [2.2, 2.6, 0, 6.2], rakete: [2.4, 0.8, 0, 6] }
+const FEUER_VOLL = 0.026 // s: danach folgt noch ein Bild mit kleinem, dunklem Nachbrand
 // Feder zweiter Ordnung: Auslenkung x, Tempo v, Eigenfrequenz om (rad/s), Dämpfung d (unter 1 = schwingt nach)
 const feder = (f, om, d, dt) => { f.v += (-om * om * f.x - 2 * d * om * f.v) * dt; f.x += f.v * dt }
 const stufe = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
@@ -43,8 +44,9 @@ export function createViewmodel(S) {
     const arc = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), fmat('flash', S.style()), 40); arc.userData.footMat = 'flash'; arc.count = 0; arc.frustumCulled = false; root.add(arc); vm.arc = arc
   }
   // Waffe bauen (einmal je Aufsatz-Kombination) und ihre Griffpunkte ausrechnen
+  const schluessel = w => w.id + ':' + w.attach.join(',') + (grobStil(S.style()) ? ':grob' : '')
   function baue(w) {
-    const key = w.id + ':' + w.attach.join(',')
+    const key = schluessel(w)
     let gun = vm.guns.get(key)
     if (gun) return gun
     gun = buildGun(w.id, w.attach, S.style()); vm.guns.set(key, gun)
@@ -61,7 +63,7 @@ export function createViewmodel(S) {
     return gun
   }
   function ensureGun() {
-    const w = S.curW, key = w.id + ':' + w.attach.join(',')
+    const w = S.curW, key = schluessel(w)
     if (vm.key === key) return vm.gun
     if (vm.gun) vm.root.remove(vm.gun)
     const gun = baue(w)
@@ -98,9 +100,10 @@ export function createViewmodel(S) {
     const hip = info.hip
     const aR = lerp(pl.prevAds, pl.ads, S.alpha), e = aR * aR * (3 - 2 * aR), sw = 1 - e // voll im Visier: kein Schwanken, Pendeln oder Kippen → Kimme und Korn bleiben genau auf der Bildmitte
     pos.set(lerp(hip[0], -(info.sightX || 0), e), lerp(hip[1], -info.sightY, e), lerp(hip[2], info.adsZ, e))
+    // Hüfthaltung: Mündung leicht angehoben und kaum eingedreht – der Schaft läuft unten aus dem Bild statt unter die Munitionsanzeige
     // Auf dem Weg ins Visier kippt die Waffe kurz an (0 an beiden Enden)
     const bogen = Math.sin(e * Math.PI)
-    rot.set(0.016 * sw + bogen * 0.02, 0.07 * sw, -0.045 * sw - bogen * 0.05); pos.y -= bogen * 0.006
+    rot.set(0.046 * sw + bogen * 0.02, 0.026 * sw, -0.045 * sw - bogen * 0.05); pos.y -= bogen * 0.006
     // Schwanken nach Blickbewegung (träge)
     const dyaw = wrap(pl.yaw - vm.lastYaw), dpit = pl.pitch - vm.lastPitch; vm.lastYaw = pl.yaw; vm.lastPitch = pl.pitch
     vm.sway.x = lerp(vm.sway.x, clamp(dyaw / Math.max(dt, 1e-3) * 0.02, -0.08, 0.08), 1 - Math.exp(-dt * 10))
@@ -222,18 +225,22 @@ export function createViewmodel(S) {
       vm.lichtN = 6; const o = S.ctx.sunOff, l = Math.hypot(o.x, o.y, o.z) || 1; ray.dir.x = o.x / l; ray.dir.y = o.y / l; ray.dir.z = o.z / l
       vm.lichtZiel = world.castRay(ray, 90, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD | G_PROP), undefined, pl.body) ? 0 : 1
     }
+    vmWackel.value = sw // Retro: Ecken springen, im Visier stehen sie still
     vm.licht = lerp(vm.licht, vm.lichtZiel ?? 1, 1 - Math.exp(-dt * 9)); waffenLicht.value = vm.licht
     // Mündungsfeuer
+    // Erstes Bild: volles Feuer mit Schein, zweites Bild: kleiner Nachbrand. Dazwischen ist das Ziel frei.
+    const voll = vm.flashT > FEUER_VOLL
     vm.flashT -= dt
-    const fl = gun.userData.flash
-    fl.visible = vm.flashT > 0 && vm.flashScale > 0.3
+    const fl = gun.userData.flash, { kern, schein } = gun.userData
+    fl.visible = (voll || vm.flashT > 0) && vm.flashScale > 0.3
     if (fl.visible) {
       // Form je Waffenklasse nur über Skalierung und Drehung (ein Material, keine neuen Meshes). Mündungsbremse: flach zur Seite.
-      const B = BLITZ[w.sound] || BLITZ.gewehr, bremse = w.attach.includes('muendungsbremse')
-      const gr2 = (0.75 + rndBild() * 0.5) * lerp(1, 0.5, e) // im Visier kleiner: Ziel bleibt sichtbar
+      const eckig = S.style() === 'retro', B = BLITZ[w.sound] || BLITZ.gewehr, bremse = w.attach.includes('muendungsbremse')
+      const gr2 = (0.82 + rndBild() * 0.4) * lerp(1, 0.42, e) * (voll ? 1 : 0.5) * (eckig ? 0.62 : 1) // im Visier kleiner: Ziel bleibt sichtbar
       if (!vm.blitzAn) vm.blitzN++
-      fl.rotation.z = bremse ? (rndBild() - 0.5) * 0.3 : B[2] ? (vm.blitzN % B[2]) * Math.PI / B[2] + (rndBild() - 0.5) * 0.2 : rndBild() * 6.28
-      fl.scale.set(B[0] * gr2 * (bremse ? 1.5 : 1), B[0] * gr2 * (bremse ? 0.6 : 1), B[1] * (0.85 + rndBild() * 0.3) * (bremse ? 0.7 : 1))
+      kern.rotation.z = eckig ? (vm.blitzN % 4) * Math.PI / 2 : bremse ? (rndBild() - 0.5) * 0.3 : B[2] ? (vm.blitzN % B[2]) * Math.PI / B[2] + (rndBild() - 0.5) * 0.2 : rndBild() * 6.28
+      kern.scale.set(B[0] * gr2 * (bremse ? 1.5 : 1), B[0] * gr2 * (bremse ? 0.6 : 1), B[1] * (0.85 + rndBild() * 0.3) * (bremse ? 0.7 : 1) * (voll ? 1 : 0.6))
+      schein.visible = voll && !eckig; schein.scale.setScalar(B[3] * lerp(1, 0.55, e))
     }
     vm.blitzAn = fl.visible
     // Fernrohr: Waffe aus, Overlay an
@@ -266,8 +273,10 @@ export function createViewmodel(S) {
     } else vm.arc.count = 0
   }
   // Vor dem ersten Bild: alle Waffen des Spielers bauen, damit der erste Wechsel nicht hakt
-  function vorbau(liste) { for (const w of liste) baue(w) }
-  function vmRebuild() { restyle(vm.root, S.style()); for (const gun of vm.guns.values()) restyle(gun, S.style()) }
+  let letzte = []
+  function vorbau(liste) { letzte = liste; for (const w of liste) baue(w) }
+  // Stil gewechselt: Materialien tauschen; Retro und Low-Poly haben eigene, grobe Modelle (gleich mitbauen, damit der erste Wechsel nicht hakt)
+  function vmRebuild() { for (const a of vm.arme) a.bauart(grobStil(S.style()), S.style()); vorbau(letzte); restyle(vm.root, S.style()); for (const gun of vm.guns.values()) restyle(gun, S.style()) }
   function vmDispose() { for (const m of [vm.laser, vm.dot, vm.arc]) entsorge(m); for (const gun of vm.guns.values()) entsorge(gun); armL.entsorgen(); armR.entsorgen(); camera.remove(vm.root) }
   return { vm, vorbau, rebuild: vmRebuild, update: updateViewModel, muzzleWorld, ankerWelt: vmWorld, wirfLinks() { vm.wurfT = 0.5; vm.wurfArt = 'links' }, dispose: vmDispose }
 }

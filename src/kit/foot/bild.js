@@ -52,6 +52,8 @@ export function createBild(S) {
     // Zoom hängt direkt am Anlegen (kein Nachziehen), nur das Sprint-Weitwinkel gleitet
     fovRun = lerp(fovRun, pl.sprint ? 6 : 0, 1 - Math.exp(-dt * 10))
     S.fovNow = lerp(p.fov + fovRun + lerp(altFov, view.fovAdd, S.alpha), Math.min(p.fov, S.curW.fov), adsR * adsR)
+    // Schuss: das Bild rückt mit dem Rückstoß bis zu 1° heran und federt zurück (Bildmitte bleibt genau stehen)
+    S.fovNow *= 1 - clamp(S.viewmodel.vm.stoss.x, 0, 0.05) * 0.32
     // Hochformat (Handy): Sichtfeld gilt waagrecht, sonst sieht man nur einen schmalen Streifen
     const asp = camera.aspect || 1
     camera.fov = asp < 1 ? Math.min(100, 2 * Math.atan(Math.tan(S.fovNow * Math.PI / 360) / asp) * 180 / Math.PI) : S.fovNow

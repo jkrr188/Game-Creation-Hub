@@ -2,6 +2,7 @@
 // Explosionen, Munitionskisten.
 import * as THREE from 'three/webgpu'
 import { shadowsOn } from '../prefs.js'
+import { styleBase } from '../styles.js'
 import { weaponStats, POW } from './data.js'
 import { fmesh, boxGeo } from './mats.js'
 import { buildProjectile } from './guns.js'
@@ -133,8 +134,8 @@ export function createWaffen(S) {
     rueckstoss(w)
     pl.bloom = Math.min(w.spread * 2, pl.bloom + w.spread * 0.22 * (w.pellets > 1 ? 0 : 1))
     vm.kick += w.type === 'rocket' ? 1.4 : w.pellets > 1 ? 1.2 : w.id === 'scharfschuetze' ? 1.4 : w.push ?? 0.55
-    vm.flashT = w.flash > 0.5 ? 0.034 : 0.02; vm.flashScale = w.flash // 1–2 Bilder: Feuer blitzt, verdeckt das Ziel bei Dauerfeuer nicht
-    if (w.flash > 0.5 && S.quality() !== 'low') fx.flash(muzzle, 0xffb060, w.pellets > 1 || w.type === 'rocket' ? 20 : 10, 0.06, 9)
+    vm.flashT = w.flash > 0.5 ? 0.044 : 0.02; vm.flashScale = w.flash // zwei Bilder: volles Feuer, dann Nachbrand – verdeckt das Ziel bei Dauerfeuer nicht
+    if (w.flash > 0.5 && S.quality() !== 'low') fx.flash(muzzle, 0xffb060, (w.pellets > 1 || w.type === 'rocket' || w.dmg >= 50 ? 46 : 26) * (styleBase(S.style()) === 'toon' ? 0.16 : 1), 0.075, 13) // beleuchtet Waffe, Arme und Wände
     fx.shake(w.type === 'rocket' ? 0.12 : w.pellets > 1 ? 0.08 : 0.02)
     if (S.quality() !== 'low') S.effekte.muendung(muzzle, S.bewegung.aimDir(fireDir), w) // Rauch am Lauf
     if (w.id !== 'raketenwerfer' && w.id !== 'schrotflinte' && w.id !== 'scharfschuetze') huelse()
