@@ -1,19 +1,22 @@
 // Spielstand je Spiel: ein JSON-Objekt unter 'spielwerk-save:<slug>' mit dem Feld v (Version).
 // Rein: kein three, kein DOM. Jeder Zugriff auf localStorage steckt in try/catch; fehlt der Speicher, wirft er
 // oder ist der Inhalt kaputt, läuft alles im Arbeitsspeicher weiter (sauberer Neuanfang, keine Ausnahme).
-// Die älteren Schlüssel spielwerk-rekord, -schrank und -tune bleiben unberührt.
+// Die älteren Schlüssel spielwerk-rekord, -schrank und -tune bleiben unberührt; uebernehmeAlt() liest sie einmal herüber.
 //
 //   const sp = createSpeicher('haeuserkampf')
 //   sp.set('ansicht.musik', 0.6); sp.get('ansicht.musik', 1)
 //   const f = createFortschritt(sp, kampagne)
 //   f.melde('m1', { sterne: 2, zeit: 201, punkte: 1900 })  →  { sterne: 2, rekord: false, neu: ['waffe:mp'] }
+//
+//   Ohne Kampagne (Rennen, Hüpfspiel): createFortschritt(sp, null).rekord('strecke:wald', 83.4, { besser: 'kleiner' })
+//   sp.uebernehmeAlt([{ schluessel: 'rallye-best', nach: 'rekorde.strecke:wald', lese: Number }])   (einmalig)
 
 const VERBOTEN = new Set(['__proto__', 'constructor', 'prototype'])
 const istObjekt = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const kopie = v => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v)
 const teile = pfad => (Array.isArray(pfad) ? pfad.map(String) : String(pfad ?? '').split('.')).filter(Boolean)
 
-/** createSpeicher(slug, { version }) → { get(pfad, ersatz), set(pfad, wert), alles(), reset() }.
+/** createSpeicher(slug, { version }) → { get(pfad, ersatz), set(pfad, wert), alles(), reset(), uebernehmeAlt(liste) }.
  *  pfad: 'a.b.c' oder ['a', 'b', 'c']. get liefert Kopien, set(pfad, undefined) löscht den Eintrag.
  *  set und reset melden true, wenn der Stand wirklich im Browser liegt (false = nur Arbeitsspeicher). */
 export function createSpeicher(slug, { version = 1 } = {}) {
@@ -59,14 +62,39 @@ export function createSpeicher(slug, { version = 1 } = {}) {
     if (wert === undefined) delete o[letzter]; else o[letzter] = kopie(wert)
     return schreibe()
   }
+  /** uebernehmeAlt([{ schluessel, nach, lese }]) – holt Werte aus alten localStorage-Schlüsseln in den Spielstand.
+   *  Jeder Schlüssel wird genau einmal gelesen (danach steht migriert[schluessel] im Stand), auch wenn er fehlt oder
+   *  lese() wirft. lese(text) → Wert; undefined = nichts übernehmen. Ein Wert, der unter nach schon steht, bleibt.
+   *  Der alte Schlüssel bleibt stehen. Ist localStorage gar nicht lesbar, wird nichts markiert (später neu versuchen).
+   *  Liefert die Pfade, unter die wirklich etwas geschrieben wurde. */
+  function uebernehmeAlt(liste = []) {
+    const neu = []
+    for (const e of Array.isArray(liste) ? liste : []) {
+      const alt = e?.schluessel, nach = e?.nach
+      if (typeof alt !== 'string' || !alt || !teile(nach).length) continue
+      if (get(['migriert', alt], false)) continue
+      let text
+      try { text = localStorage.getItem(alt) } catch { continue }
+      if (text !== null && text !== undefined) {
+        let wert
+        try { wert = typeof e.lese === 'function' ? e.lese(text) : text } catch { wert = undefined }
+        if (wert !== undefined && wert !== null && !(typeof wert === 'number' && !Number.isFinite(wert)) && get(nach) === undefined) {
+          set(nach, wert); neu.push(Array.isArray(nach) ? nach.join('.') : String(nach))
+        }
+      }
+      set(['migriert', alt], true)
+    }
+    return neu
+  }
   return {
-    get, set,
+    get, set, uebernehmeAlt,
     alles() { lies(); return kopie(daten) },
     reset() { daten = { v: version }; return schreibe() },
   }
 }
 
-/** createFortschritt(speicher, kampagne) – Missionen, Sterne und Freischaltungen einer Kampagne.
+/** createFortschritt(speicher, kampagne | null) – Missionen, Sterne und Freischaltungen einer Kampagne.
+ *  Ohne Kampagne (null) bleiben nur Bestwerte über rekord()/bestwert(); offen() und frei() sind dann false.
  *  Mission 1 ist immer offen, jede weitere, sobald die Vorgängerin geschafft ist.
  *  Freigeschaltet ist, was kampagne.startFrei nennt, was geschaffte Missionen über schaltetFrei bringen und
  *  was kampagne.sterneFrei ab der erreichten Sternezahl freigibt – immer aus dem Stand berechnet, nie eigens gespeichert.
@@ -147,7 +175,19 @@ export function createFortschritt(speicher, kampagne) {
       if (typeof stufe === 'string' && stufe) l.stufe = stufe
       speicher.set('letzte', l)
     },
-    // Löscht nur den Kampagnen-Stand; andere Einträge desselben Spiels (z. B. Einstellungen) bleiben.
+    /** rekord(key, wert, { besser: 'kleiner' | 'groesser' }) → { neu, alt } – Bestwert unter rekorde[key] (Zeit: kleiner,
+     *  Punkte/Weite: groesser, Standard). Nur ein endlicher Wert zählt; neu ist auch der erste Wert. alt = Bestwert vorher. */
+    rekord(key, wert, { besser = 'groesser' } = {}) {
+      if (typeof key !== 'string' || !key) return { neu: false, alt: null }
+      const altWert = speicher.get(['rekorde', key], null), alt = Number.isFinite(altWert) ? altWert : null
+      if (!Number.isFinite(wert)) return { neu: false, alt }
+      const neu = alt === null || (besser === 'kleiner' ? wert < alt : wert > alt)
+      if (neu) speicher.set(['rekorde', key], wert)
+      return { neu, alt }
+    },
+    /** bestwert(key) → Zahl oder null */
+    bestwert(key) { const w = typeof key === 'string' && key ? speicher.get(['rekorde', key], null) : null; return Number.isFinite(w) ? w : null },
+    // Löscht nur den Kampagnen-Stand; andere Einträge desselben Spiels (Einstellungen, Bestwerte) bleiben.
     reset() { speicher.set('missionen', undefined); speicher.set('letzte', undefined) },
   }
 }

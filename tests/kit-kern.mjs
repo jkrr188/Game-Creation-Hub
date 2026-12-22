@@ -1,7 +1,8 @@
-// Kit-Kern ohne Browser: Speicher, Fortschritt, Missionen, Wertung, Wegenetz (src/kit/speicher.js, mission.js, wegenetz.js).
+// Kit-Kern ohne Browser: Speicher, Fortschritt, Missionen, Wertung, Menü, Wegenetz (src/kit/speicher.js, mission.js, menue.js, wegenetz.js).
 import { createSpeicher, createFortschritt } from '../src/kit/speicher.js'
 import { defineKampagne, missionSpec, createMission, werte } from '../src/kit/mission.js'
 import { createNetz } from '../src/kit/wegenetz.js'
+import { createMenue, menueWorte } from '../src/kit/menue.js'
 
 const t0 = performance.now()
 let fail = 0
@@ -367,6 +368,235 @@ function welt(ziele, id = 'probe') {
   const erg = werte({ zeit: w.m.zeit, schuesse: 10, treffer: 5, kopf: 1, erlitten: 0 }, kampagne.missionen[0], 1)
   const gemeldet = f.melde('m1', erg)
   check(w.m.status === 'geschafft' && gemeldet.sterne === erg.sterne && gemeldet.neu.includes('waffe:mp') && f.mission('m1').bestPunkte === erg.punkte && f.offen('m2'), 'Kette: Mission → werte → melde schaltet frei')
+}
+
+// --- Genre-neutral: Präfixe, Wörter, Wertung, Ziel-Typen zeit/sammeln -----------------------------------------------
+{
+  const strecken = defineKampagne({
+    titel: 'Rallye', startFrei: ['strecke:wald'], worte: { einheit: 'Rennen', einheiten: 'Strecken', stufen: ['Leicht', 'Mittel', 'Profi'] },
+    missionen: [mini('wald', { schaltetFrei: ['strecke:kueste', 'auto:kaefer'] }), mini('kueste')],
+  })
+  check(strecken.missionen[0].schaltetFrei.join() === 'strecke:kueste,auto:kaefer' && strecken.worte.einheit === 'Rennen' && strecken.worte.stufen[2] === 'Profi', 'Kampagne: Präfixe strecke:/auto: gültig, Wörter übernommen')
+  check(defineKampagne({ missionen: [mini('a', { schaltetFrei: ['waffe:mp', 'aufsatz:griff', 'level:1-2'] })] }).missionen[0].schaltetFrei.length === 3, 'Kampagne: waffe:/aufsatz: gelten weiter, level:1-2 auch')
+  for (const falsch of ['Strecke:wald', 'strecke:', ':wald', 'strecke wald', 'strecke:wa ld', 'mp'])
+    check(/Schlüssel/.test(wirft(() => defineKampagne({ missionen: [mini('a', { schaltetFrei: [falsch] })] }))), `Kampagne: Schlüssel '${falsch}' abgelehnt`)
+  check(/worte\.zahl/.test(wirft(() => defineKampagne({ worte: { zahl: 'x' }, missionen: [mini('a')] }))) && /stufen/.test(wirft(() => defineKampagne({ worte: { stufen: ['a', 'b'] }, missionen: [mini('a')] }))) && /einheit/.test(wirft(() => defineKampagne({ worte: { einheit: 3 }, missionen: [mini('a')] }))), 'Kampagne: unbekannte oder falsche Wörter abgelehnt')
+  check(!('worte' in kampagne), 'Kampagne: ohne worte kein Feld (Häuserkampf bleibt gleich)')
+  check(/wertung/.test(wirft(() => defineKampagne({ missionen: [mini('a', { wertung: 5 })] }))), 'Kampagne: wertung muss eine Funktion sein')
+  check(/sek/.test(wirft(() => defineKampagne({ missionen: [mini('a', { ziele: [ziel('z', 'zeit')] })] }))) && /dann/.test(wirft(() => defineKampagne({ missionen: [mini('a', { ziele: [ziel('z', 'zeit', { sek: 5, dann: 'fliegen' })] })] }))), 'Kampagne: zeit braucht sek, dann nur erreichen/überleben')
+  check(/tag/.test(wirft(() => defineKampagne({ missionen: [mini('a', { ziele: [ziel('z', 'sammeln')] })] }))) && /anzahl/.test(wirft(() => defineKampagne({ missionen: [mini('a', { ziele: [ziel('z', 'sammeln', { tag: 'm', anzahl: 0 })] })] }))), 'Kampagne: sammeln braucht tag, anzahl größer 0')
+
+  // wertung überschreibt die Shooter-Zeilen; Faktor und Sterne bleiben
+  let gesehen = null
+  const eigen = { id: 'r', par: { zeit: 90, punkte: 2000 }, ziele: [ziel('a', 'erreichen', { ort: 'a' })],
+    wertung(stats, stufe) { gesehen = { stats, stufe }; return [{ name: 'Platz', wert: '1.', punkte: 1500 }, { name: 'Rundenzeit', wert: '1:23', punkte: 600 }, { name: 'Sauber', punkte: 7.6 }] } }
+  const rw = werte({ zeit: 83, schuesse: 50, treffer: 50, plaetze: 1 }, eigen, 1.25)
+  check(rw.zeilen.map(z => z.label).join() === 'Platz,Rundenzeit,Sauber,Stufe' && rw.zeilen[2].wert === '' && rw.zeilen[2].punkte === 8, `wertung: eigene Zeilen statt Shooter-Zeilen (${rw.zeilen.map(z => z.label).join()})`)
+  check(rw.punkte === Math.round(2108 * 1.25) && rw.sterne === 3 && gesehen.stufe === 1.25 && gesehen.stats.plaetze === 1 && gesehen.stats.geschafft === true, 'wertung: Stufen-Faktor und Sterne wie bei werte(), stats kommen durch')
+  const rwAus = werte({ geschafft: false }, eigen, 1)
+  check(rwAus.sterne === 0 && gesehen.stats.geschafft === false && rwAus.zeilen.length === 3, 'wertung: gescheitert = 0 Sterne, wertung sieht geschafft:false')
+  check(/Liste/.test(wirft(() => werte({}, { ...eigen, wertung: () => null }))), 'wertung: keine Liste → klare Meldung')
+  const lauf = { zeit: 200, schuesse: 100, treffer: 40, kopf: 4, erlitten: 100 }, ohne = { id: 'o', par: { zeit: 200, punkte: 2000 }, ziele: [ziel('a', 'erreichen', { ort: 'a' })] }
+  check(werte(lauf, ohne, 1).punkte === 2700 && werte(lauf, ohne, 1).zeilen.map(z => z.label).join() === 'Einsatz erfüllt,Zeit,Trefferquote,Kopftreffer,Unversehrt', 'wertung: ohne eigene wertung unverändert (Häuserkampf)')
+
+  // zeit: überleben
+  let w = welt([ziel('aus', 'zeit', { sek: 3 }), ziel('dann', 'erreichen', { ort: 'a' })])
+  w.lauf(2)
+  check(w.z('aus').status === 'aktiv' && Math.abs(w.z('aus').rest - 1) < 0.02 && Math.abs(w.z('aus').fortschritt - 2 / 3) < 0.01, 'zeit/überleben: nach 2 von 3 s aktiv, Rest 1 s, Fortschritt 2/3')
+  w.lauf(1.05)
+  check(w.z('aus').status === 'geschafft' && w.z('dann').status === 'aktiv' && w.m.status === 'laeuft', 'zeit/überleben: nach 3 s geschafft, nächstes Ziel aktiv')
+  w = welt([ziel('u', 'zeit', { sek: 2, dann: 'überleben' })])
+  w.lauf(1); w.m.scheitere('tot'); 
+  check(w.m.status === 'gescheitert' && w.m.grund === 'tot' && w.z('u').status === 'aktiv', 'zeit/überleben: vorher gestorben = gescheitert (über scheitere)')
+
+  // zeit: erreichen vor Ablauf
+  w = welt([ziel('ziel', 'zeit', { sek: 5, dann: 'erreichen', ort: 'a' })])
+  w.lauf(3)
+  check(w.m.status === 'laeuft' && Math.abs(w.z('ziel').rest - 2) < 0.02, 'zeit/erreichen: läuft, Rest 2 s')
+  w.spieler.pos = { x: 10, y: 0, z: 0 }; w.lauf(0.1)
+  check(w.m.status === 'geschafft' && w.z('ziel').status === 'geschafft', 'zeit/erreichen: Ort vor Ablauf erreicht = geschafft')
+  w = welt([ziel('ziel', 'zeit', { sek: 2, dann: 'erreichen', ort: 'a' })])
+  w.lauf(2.1)
+  check(w.m.status === 'gescheitert' && w.m.grund === 'zeit' && w.log.at(-1) === 'gescheitert:ziel', `zeit/erreichen: zu spät = gescheitert mit Grund 'zeit' (${w.m.grund})`)
+  w = welt([ziel('lauf', 'zeit', { sek: 4, dann: 'erreichen' })])
+  w.lauf(1); const vorErfuellt = w.m.status; w.m.erfuelle('lauf')
+  check(vorErfuellt === 'laeuft' && w.m.status === 'geschafft', 'zeit/erreichen ohne ort: nur erfuelle(id) schafft es (Ziellinie der Laufzeit)')
+  w = welt([ziel('opt', 'zeit', { sek: 1, dann: 'erreichen', ort: 'b', optional: true }), ziel('h', 'zeit', { sek: 3 })].map(z => ({ ...z, parallel: true })))
+  w.lauf(3.1)
+  check(w.m.status === 'geschafft' && w.z('opt').status === 'verpasst', 'zeit/erreichen optional: verpasst statt gescheitert')
+
+  // sammeln
+  w = welt([ziel('muenzen', 'sammeln', { tag: 'muenze', anzahl: 3 }), ziel('stern', 'sammeln', { tag: 'stern' })])
+  check(w.m.sammle('muenze') === false, 'sammeln: vor dem Start zählt nichts')
+  w.lauf(0.1)
+  check(w.m.sammle('stern') === false && w.m.sammle('muenze') === true, 'sammeln: nur das aktive Ziel mit passendem tag zählt')
+  w.m.sammle('muenze'); w.lauf(0.1)
+  check(w.z('muenzen').status === 'aktiv' && Math.abs(w.z('muenzen').fortschritt - 2 / 3) < 1e-9, 'sammeln: 2 von 3 = nicht erfüllt')
+  const stand = w.m.zustand()
+  w.m.sammle('muenze', 5); w.lauf(0.05)
+  check(w.z('muenzen').status === 'geschafft' && w.z('stern').status === 'aktiv' && w.z('stern').fortschritt === 0, 'sammeln: 3 von 3 = erfüllt, Überschuss geht nicht ans nächste Ziel')
+  w.m.sammle('stern'); w.lauf(0.05)
+  check(w.m.status === 'geschafft', 'sammeln: Stern gesammelt, Mission geschafft')
+  const neu = createMission(w.def, w.env)
+  check(neu.start(stand) && neu.ziele()[0].fortschritt > 0.66 && neu.ziele()[0].status === 'aktiv', 'sammeln: Zwischenstand überlebt zustand()/start()')
+  w = welt([ziel('eile', 'sammeln', { tag: 'm', anzahl: 2, frist: 1 })])
+  w.lauf(0.1); w.m.sammle('m'); w.lauf(1)
+  check(w.m.status === 'gescheitert' && w.m.grund === 'frist', 'sammeln mit frist: 1 von 2 in der Frist = gescheitert')
+}
+
+// --- Fortschritt ohne Kampagne, Rekorde, Übernahme alter Schlüssel ---------------------------------------------------
+{
+  setzeSpeicher(attrappe())
+  const sp = createSpeicher('rallye'), f = createFortschritt(sp, null)
+  check(!wirft(() => { f.offen('m1'); f.frei('strecke:x'); f.letzte(); f.merke({ mission: 'x' }); f.melde('x', { sterne: 3 }); f.sterneGesamt() }) && f.sterneGesamt() === 0 && f.offen('m1') === false && f.letzte().mission === null, 'Fortschritt ohne Kampagne: alles antwortet, nichts wirft')
+  const z1 = f.rekord('strecke:wald', 83.4, { besser: 'kleiner' })
+  const z2 = f.rekord('strecke:wald', 90, { besser: 'kleiner' })
+  const z3 = f.rekord('strecke:wald', 80.1, { besser: 'kleiner' })
+  check(z1.neu && z1.alt === null && !z2.neu && z2.alt === 83.4 && z3.neu && z3.alt === 83.4 && f.bestwert('strecke:wald') === 80.1, 'rekord kleiner: erste Zeit neu, langsamer nicht, schneller neu')
+  const p1 = f.rekord('punkte', 1200), p2 = f.rekord('punkte', 900, { besser: 'groesser' }), p3 = f.rekord('punkte', 1500)
+  check(p1.neu && !p2.neu && p2.alt === 1200 && p3.neu && f.bestwert('punkte') === 1500 && f.bestwert('gibtsnicht') === null, 'rekord größer (Standard): höher ist neu')
+  check(!f.rekord('punkte', NaN).neu && !f.rekord('punkte', Infinity).neu && !f.rekord('', 5).neu && f.bestwert('punkte') === 1500, 'rekord: keine Zahl oder leerer Schlüssel ändert nichts')
+  check(createFortschritt(createSpeicher('rallye'), null).bestwert('strecke:wald') === 80.1 && sp.get(['rekorde', 'strecke:wald']) === 80.1, 'rekord: überlebt einen Neustart, liegt unter rekorde')
+  f.reset()
+  check(f.bestwert('punkte') === 1500, 'rekord: reset() löscht nur den Kampagnen-Stand, Bestwerte bleiben')
+
+  // uebernehmeAlt: genau ein Lesen je alten Schlüssel
+  const alt = attrappe({ 'rallye-best': '71.25', 'huepf-sterne': '{"w1":3}', 'kaputt': '{oh' })
+  let gelesen = 0
+  const zaehlend = { ...alt, getItem: k => { if (k === 'rallye-best') gelesen++; return alt.getItem(k) } }
+  setzeSpeicher(zaehlend)
+  const ms = createSpeicher('migration')
+  const liste = [
+    { schluessel: 'rallye-best', nach: 'rekorde.wp1', lese: Number },
+    { schluessel: 'huepf-sterne', nach: ['level', 'sterne'], lese: JSON.parse },
+    { schluessel: 'kaputt', nach: 'x', lese: JSON.parse },
+    { schluessel: 'fehlt', nach: 'y', lese: Number },
+  ]
+  const erst = ms.uebernehmeAlt(liste)
+  check(erst.join() === 'rekorde.wp1,level.sterne' && ms.get('rekorde.wp1') === 71.25 && ms.get('level.sterne').w1 === 3 && ms.get('x') === undefined && ms.get('y') === undefined, `uebernehmeAlt: Werte übernommen, kaputt und fehlend übersprungen (${erst.join()})`)
+  check(ms.get(['migriert', 'rallye-best']) === true && ms.get(['migriert', 'kaputt']) === true && ms.get(['migriert', 'fehlt']) === true, 'uebernehmeAlt: jeder Schlüssel als migriert markiert')
+  alt.m.set('rallye-best', '50')
+  const zweit = createSpeicher('migration').uebernehmeAlt(liste)
+  check(gelesen === 1 && zweit.length === 0 && ms.get('rekorde.wp1') === 71.25, `uebernehmeAlt: alter Schlüssel wird genau einmal gelesen (${gelesen}×)`)
+  check(alt.m.get('rallye-best') === '50' && alt.m.has('huepf-sterne'), 'uebernehmeAlt: alte Schlüssel bleiben stehen')
+  setzeSpeicher(attrappe({ 'alt-a': '9' }))
+  const schon = createSpeicher('schon'); schon.set('rekorde.a', 5)
+  check(schon.uebernehmeAlt([{ schluessel: 'alt-a', nach: 'rekorde.a', lese: Number }]).length === 0 && schon.get('rekorde.a') === 5, 'uebernehmeAlt: vorhandener neuer Wert bleibt')
+  setzeSpeicher({ getItem() { throw new Error('zu') }, setItem() { throw new Error('zu') } })
+  const gesperrt = createSpeicher('gesperrt')
+  check(!wirft(() => gesperrt.uebernehmeAlt(liste)) && gesperrt.get(['migriert', 'rallye-best']) === undefined, 'uebernehmeAlt: ohne localStorage kein Wurf, nichts markiert')
+  check(!wirft(() => gesperrt.uebernehmeAlt(null)) && !wirft(() => gesperrt.uebernehmeAlt([null, { schluessel: 3 }])), 'uebernehmeAlt: schiefe Liste wirft nicht')
+}
+
+// --- Menü ohne Browser: kleine DOM-Attrappe -------------------------------------------------------------------------
+// Gerade so viel DOM, wie menue.js braucht: Elemente, Klassen, dataset, einfache Selektoren, Klick mit Blasen.
+function dom() {
+  const doc = { activeElement: null }
+  const camel = s => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase())
+  function attr(el, name) {
+    if (name.startsWith('data-')) return el.dataset[camel(name.slice(5))]
+    if (name === 'type') return el.type
+    return el.attrs.get(name)
+  }
+  function passt(el, sel) {
+    let rest = sel.trim()
+    const tag = /^[a-z][a-z0-9]*/i.exec(rest)
+    if (tag) { if (el.tagName !== tag[0].toUpperCase()) return false; rest = rest.slice(tag[0].length) }
+    while (rest) {
+      let m
+      if ((m = /^\.([\w-]+)/.exec(rest))) { if (!el.classList.contains(m[1])) return false }
+      else if ((m = /^\[([\w-]+)(?:=("?)([^"\]]*)\2)?\]/.exec(rest))) { const v = attr(el, m[1]); if (m[3] === undefined ? v === undefined || v === null : String(v) !== m[3]) return false }
+      else if ((m = /^:not\(:disabled\)/.exec(rest))) { if (el.disabled) return false }
+      else throw new Error('Selektor kann die Attrappe nicht: ' + sel)
+      rest = rest.slice(m[0].length)
+    }
+    return true
+  }
+  const trifft = (el, sel) => sel.split(',').some(t => passt(el, t))
+  function* unter(el) { for (const k of el.children) { yield k; yield* unter(k) } }
+  function element(tag) {
+    const el = {
+      tagName: tag.toUpperCase(), children: [], parentElement: null, ownerDocument: doc, attrs: new Map(), dataset: {}, hoerer: {},
+      hidden: false, disabled: false, type: '', className: '', _text: '', scrollHeight: 0, clientHeight: 0,
+      get classList() {
+        const liste = () => el.className.split(/\s+/).filter(Boolean)
+        return {
+          contains: c => liste().includes(c),
+          add: c => { if (!liste().includes(c)) el.className = [...liste(), c].join(' ') },
+          remove: c => { el.className = liste().filter(x => x !== c).join(' ') },
+          toggle: (c, an) => { const jetzt = liste().includes(c), soll = an === undefined ? !jetzt : !!an; if (soll && !jetzt) el.className = [...liste(), c].join(' '); if (!soll && jetzt) el.className = liste().filter(x => x !== c).join(' ') },
+        }
+      },
+      get textContent() { return el._text + el.children.map(k => k.textContent).join('') },
+      set textContent(t) { el.children.forEach(k => { k.parentElement = null }); el.children = []; el._text = String(t ?? '') },
+      setAttribute(k, v) { el.attrs.set(k, String(v)) }, getAttribute: k => el.attrs.get(k) ?? null,
+      append(...neu) { for (let k of neu) { if (typeof k === 'string') { const t = element('#text'); t._text = k; k = t } k.parentElement?.children.splice(k.parentElement.children.indexOf(k), 1); k.parentElement = el; el.children.push(k) } },
+      replaceChildren() { el.children.forEach(k => { k.parentElement = null }); el.children = []; el._text = '' },
+      remove() { const p = el.parentElement; if (p) { p.children.splice(p.children.indexOf(el), 1); el.parentElement = null } },
+      addEventListener(n, f) { (el.hoerer[n] ||= []).push(f) }, removeEventListener(n, f) { el.hoerer[n] = (el.hoerer[n] || []).filter(x => x !== f) },
+      contains(x) { for (let p = x; p; p = p.parentElement) if (p === el) return true; return false },
+      closest(sel) { for (let p = el; p; p = p.parentElement) if (p.tagName !== '#TEXT' && trifft(p, sel)) return p; return null },
+      querySelector: sel => { for (const k of unter(el)) if (k.tagName !== '#TEXT' && trifft(k, sel)) return k; return null },
+      querySelectorAll: sel => [...unter(el)].filter(k => k.tagName !== '#TEXT' && trifft(k, sel)),
+      getClientRects() { for (let p = el; p; p = p.parentElement) if (p.hidden) return []; return el.parentElement || el === doc.body ? [{}] : [] },
+      getBoundingClientRect: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+      focus() { doc.activeElement = el },
+      click() { if (el.disabled) return; for (let p = el; p; p = p.parentElement) for (const f of p.hoerer.click || []) f({ target: el, currentTarget: p }) },
+    }
+    return el
+  }
+  doc.createElement = element
+  doc.createElementNS = (ns, tag) => element(tag)
+  doc.head = element('head'); doc.body = element('body')
+  doc.defaultView = { addEventListener() {}, removeEventListener() {}, requestAnimationFrame: () => 1, cancelAnimationFrame() {}, navigator: {}, Event: class { constructor(t) { this.type = t } } }
+  const slot = () => { const s = element('div'); s.hidden = true; doc.body.append(s); return s }
+  return { doc, start: slot(), ende: slot(), pause: slot() }
+}
+{
+  const { start, ende, pause } = dom(), log = []
+  const menue = createMenue({ startSlot: start, endeSlot: ende, pauseSlot: pause, titel: 'Strassenrausch', auf: (a, d) => log.push(a + (d === undefined ? '' : ':' + JSON.stringify(d))) })
+  menue.zeige('start', { titel: 'Strassenrausch', pitch: 'Nachts quer durch die Stadt.', bild: 'assets/titel.jpg', bestwerte: [{ name: 'Bestzeit', wert: '1:23,4' }, { name: 'Punkte', wert: null }, { wert: 'ohne Name' }] })
+  const root = start.querySelector('.sw-m-start')
+  check(!start.hidden && menue.offen() === 'start' && root?.querySelector('h2')?.textContent === 'Strassenrausch' && root.querySelector('.sw-m-pitch').textContent === 'Nachts quer durch die Stadt.', 'Menü start: Slot offen, Titel und Satz')
+  check(root.querySelector('img').src === 'assets/titel.jpg' && root.querySelector('img').alt === '', 'Menü start: Bild mit leerem alt')
+  const best = root.querySelectorAll('dt').map(d => d.textContent).join() + '|' + root.querySelectorAll('dd').map(d => d.textContent).join()
+  check(best === 'Bestzeit,Punkte|1:23,4,–', `Menü start: Bestwerte, leerer Wert als –, ohne Namen weggelassen (${best})`)
+  const los = root.querySelector('[data-f="start"]')
+  check(los?.textContent === 'Los' && los.classList.contains('sw-m-haupt') && los.ownerDocument.activeElement === los, 'Menü start: Knopf „Los“ als Hauptknopf mit Fokus')
+  los.click(); root.querySelector('[data-f="einstellungen"]').click()
+  check(log.join() === 'start,einstellungen', `Menü start: Los meldet start, Einstellungen meldet einstellungen (${log.join()})`)
+  menue.zeige('einstellungen', { zeilen: [{ key: 'music', label: 'Musik', typ: 'schalter', wert: true }] })
+  check(menue.offen() === 'einstellungen' && root.hidden && start.querySelector('.sw-m-einstellungen'), 'Menü start: Einstellungen legen sich darüber')
+  start.querySelector('[data-f="zurueck"]').click()
+  check(!root.hidden && menue.offen() === 'start' && log.at(-1) === 'zurueck', 'Menü start: Zurück zeigt den Startschirm wieder')
+  menue.zeige('start', { titel: 'Strassenrausch', knopf: 'Rennen starten', bestwerte: [] })
+  check(start.querySelector('[data-f="start"]').textContent === 'Rennen starten' && !start.querySelector('dl') && !start.querySelector('img'), 'Menü start: eigener Knopf-Text, ohne Bestwerte und Bild kein Kasten')
+  menue.zeige('start', { titel: 'X', knopf: null })
+  check(!start.querySelector('[data-f="start"]') && start.querySelector('[data-f="einstellungen"]'), 'Menü start: knopf null = nur Einstellungen (Start-Knopf des Hubs)')
+  menue.zu('start')
+  check(start.hidden && menue.offen() === null, 'Menü start: zu() blendet den Slot wieder aus')
+
+  // Wörter: Standard = Häuserkampf, Override aus kampagne.worte
+  const daten = { missionen: [{ id: 'm1', name: 'Wald', ort: 'Nebel', text: 'Kurz', offen: true, sterne: 1 }, { id: 'm2', name: 'Küste', offen: false }], gewaehlt: 'm1', stufe: 'normal' }
+  menue.zeige('missionen', daten)
+  const texte = sel => start.querySelectorAll(sel).map(e => e.textContent).join('|')
+  check(texte('.sw-m-marke') === 'Einsätze|Einsatzbesprechung' && texte('.sw-m-nr') === 'Einsatz 1|Einsatz 2' && texte('.sw-m-wahl') === 'Rekrut|Soldat|Veteran' && menue.worte.starten === 'Einsatz starten', 'Menü Wörter: Standard sind die Häuserkampf-Wörter')
+  menue.zeige('abschluss', { geschafft: true, sterne: 2, zeilen: [], naechste: true })
+  check(ende.querySelectorAll('.sw-m-knopf').map(e => e.textContent).join('|') === 'Nächste Mission|Missionen' && !ende.querySelector('.sw-m-rekord'), 'Menü Wörter: Abschluss mit Nächste Mission / Missionen, ohne Rekord kein Abzeichen')
+  menue.dispose()
+
+  const d2 = dom()
+  const renn = createMenue({ startSlot: d2.start, endeSlot: d2.ende, pauseSlot: d2.pause, worte: { worte: { einheit: 'Rennen', einheiten: 'Strecken', kopf: 'Strecken', besprechung: 'Streckeninfo', naechste: 'Nächstes Rennen', starten: 'Rennen starten', stufen: ['Leicht', 'Mittel', 'Profi'] } } })
+  renn.zeige('missionen', daten)
+  const t2 = sel => d2.start.querySelectorAll(sel).map(e => e.textContent).join('|')
+  check(t2('.sw-m-marke') === 'Strecken|Streckeninfo' && t2('.sw-m-nr') === 'Rennen 1|Rennen 2' && t2('.sw-m-wahl') === 'Leicht|Mittel|Profi' && renn.worte.starten === 'Rennen starten', `Menü Wörter: Override aus kampagne.worte (${t2('.sw-m-nr')})`)
+  renn.zeige('pause', { ziele: [] })
+  renn.zeige('abschluss', { geschafft: true, sterne: 3, zeilen: [{ label: 'Platz', wert: '1.', punkte: 1500 }], naechste: true, rekord: true })
+  check(d2.pause.querySelector('[data-f="menue"]').textContent === 'Strecken' && d2.ende.querySelector('[data-f="naechste"]').textContent === 'Nächstes Rennen' && d2.ende.querySelector('[data-f="menue"]').textContent === 'Strecken', 'Menü Wörter: Pause und Abschluss nutzen die eigenen Wörter')
+  check(d2.ende.querySelector('.sw-m-rekord')?.textContent === 'Neuer Rekord', 'Menü Abschluss: rekord zeigt „Neuer Rekord“')
+  const teil = menueWorte({ einheit: 'Level' })
+  check(teil.einheit === 'Level' && teil.einheiten === 'Missionen' && teil.stufen.join() === 'Rekrut,Soldat,Veteran' && menueWorte(null).kopf === 'Einsätze' && menueWorte({ stufen: ['a'] }).stufen.length === 3, 'menueWorte: Lücken aus den Standard-Wörtern, falsche Stufen ignoriert')
+  renn.dispose()
 }
 
 // --- Wegenetz ---------------------------------------------------------------------------------------------------

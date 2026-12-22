@@ -9,12 +9,20 @@
 //   halten      { dauer, ort?, maxDraussen? }  zählt im Radius; länger als maxDraussen Sekunden am Stück draußen
 //                                          = gescheitert. Ohne ort heißt es nur überleben.
 //   begleiten   { wer, ort, r? }           env.pos(wer) im Radius von env.ort(ort)
+//   zeit        { sek, dann, ort?, r? }    dann 'überleben' (Standard): geschafft, wenn sek Sekunden um sind.
+//                                          dann 'erreichen': geschafft, wenn der Spieler vor Ablauf im Radius von
+//                                          env.ort(ort) ist (ohne ort nur über erfuelle(id)); sonst gescheitert ('zeit')
+//   sammeln     { tag, anzahl? }           zählt sammle(tag) mit, solange das Ziel aktiv ist; fertig bei anzahl (Standard 1)
 // Für alle: frist (Sekunden ab Aktivwerden), optional (blockiert nicht, bleibt bis zum Ende offen, scheitert nur
 // als 'verpasst'), parallel (aufeinanderfolgende parallele Ziele laufen gleichzeitig), checkpoint.
 // Ziel-Status: 'offen' | 'aktiv' | 'geschafft' | 'verpasst' | 'gescheitert'.
 
-const TYPEN = ['ausschalten', 'erreichen', 'benutzen', 'halten', 'begleiten']
-const KEY = /^(waffe|aufsatz):[\w-]+$/
+const TYPEN = ['ausschalten', 'erreichen', 'benutzen', 'halten', 'begleiten', 'zeit', 'sammeln']
+const DANN = { 'überleben': 'ueberleben', ueberleben: 'ueberleben', erreichen: 'erreichen' }
+// Freischalt-Schlüssel 'art:id' – waffe und aufsatz für Zu Fuß, jede andere Art (strecke:, level:, auto:) für andere Spiele
+const KEY = /^[a-z]+:[\w-]+$/
+// Wörter im Menü: Standard sind die Shooter-Wörter (Häuserkampf); ein Rennen setzt z. B. einheit 'Rennen'
+const WORTE = ['einheit', 'einheiten', 'kopf', 'besprechung', 'naechste', 'starten']
 const HOEHE = 1.8   // Ort und Figur müssen auf demselben Geschoss liegen (Geschosshöhe im Bau-Kit: 3 m)
 
 const istSchlicht = v => { if (!v || typeof v !== 'object') return false; const p = Object.getPrototypeOf(v); return p === Object.prototype || p === null }
@@ -29,7 +37,7 @@ export function defineKampagne(k) {
   if (!Array.isArray(k.missionen) || !k.missionen.length) fehler('keine Missionen')
   const keys = (liste, wo) => {
     if (liste !== undefined && !Array.isArray(liste)) fehler(wo + ' muss eine Liste sein')
-    for (const key of liste || []) if (typeof key !== 'string' || !KEY.test(key)) fehler(`${wo}: '${key}' ist kein Schlüssel wie 'waffe:mp' oder 'aufsatz:griff'`)
+    for (const key of liste || []) if (typeof key !== 'string' || !KEY.test(key)) fehler(`${wo}: '${key}' ist kein Schlüssel wie 'waffe:mp', 'aufsatz:griff' oder 'strecke:wald'`)
     return [...(liste || [])]
   }
   const ids = new Set()
@@ -44,6 +52,7 @@ export function defineKampagne(k) {
     if (m.patch !== undefined && !istSchlicht(m.patch)) fehler(wo + ': patch muss ein Objekt sein')
     if (m.patch?.loadout !== undefined) fehler(wo + ': patch.loadout ist nicht erlaubt (die Ausrüstung gehört dem Waffenschrank)')
     if (m.aufbau !== undefined && typeof m.aufbau !== 'function') fehler(wo + ': aufbau muss eine Funktion sein')
+    if (m.wertung !== undefined && typeof m.wertung !== 'function') fehler(wo + ': wertung muss eine Funktion sein')
     if (!Array.isArray(m.ziele) || !m.ziele.length) fehler(wo + ' ohne Ziele')
     const zielIds = new Set()
     for (const z of m.ziele) {
@@ -57,7 +66,10 @@ export function defineKampagne(k) {
       if ((z.typ === 'erreichen' || z.typ === 'begleiten') && !z.ort) fehler(zw + ' ohne ort')
       if (z.typ === 'begleiten' && !z.wer) fehler(zw + ' ohne wer')
       if ((z.typ === 'benutzen' || z.typ === 'halten') && !positiv(z.dauer)) fehler(zw + ' ohne dauer')
-      for (const f of ['frist', 'r', 'maxDraussen']) if (z[f] !== undefined && !positiv(z[f])) fehler(`${zw}: ${f} muss größer 0 sein`)
+      if (z.typ === 'zeit' && !positiv(z.sek)) fehler(zw + ' ohne sek')
+      if (z.typ === 'zeit' && z.dann !== undefined && !DANN[z.dann]) fehler(`${zw}: dann muss 'erreichen' oder 'überleben' sein`)
+      if (z.typ === 'sammeln' && !z.tag) fehler(zw + ' ohne tag')
+      for (const f of ['frist', 'r', 'maxDraussen', 'anzahl']) if (z[f] !== undefined && !positiv(z[f])) fehler(`${zw}: ${f} muss größer 0 sein`)
     }
     if (m.ziele.every(z => z.optional)) fehler(wo + ' hat nur optionale Ziele')
     for (const id of Object.keys(m.phase || {})) {
@@ -70,7 +82,21 @@ export function defineKampagne(k) {
     if (!istSchlicht(s) || !positiv(s.ab)) fehler('sterneFrei braucht { ab, keys }')
     return { ab: s.ab, keys: keys(s.keys, 'sterneFrei ab ' + s.ab) }
   }).sort((a, b) => a.ab - b.ab)
-  return { ...k, titel: String(k.titel || ''), startFrei: keys(k.startFrei, 'startFrei'), sterneFrei, missionen }
+  let worte
+  if (k.worte !== undefined) {
+    if (!istSchlicht(k.worte)) fehler('worte muss ein Objekt sein')
+    worte = {}
+    for (const [key, w] of Object.entries(k.worte)) {
+      if (key === 'stufen') {
+        if (!Array.isArray(w) || w.length !== 3 || !w.every(x => typeof x === 'string' && x)) fehler('worte.stufen braucht drei Namen (leicht, normal, schwer)')
+        worte.stufen = [...w]
+      } else if (WORTE.includes(key)) {
+        if (typeof w !== 'string' || !w) fehler(`worte.${key} muss ein Text sein`)
+        worte[key] = w
+      } else fehler(`worte.${key} gibt es nicht (erlaubt: ${[...WORTE, 'stufen'].join(', ')})`)
+    }
+  }
+  return { ...k, titel: String(k.titel || ''), startFrei: keys(k.startFrei, 'startFrei'), sterneFrei, missionen, ...(worte ? { worte } : {}) }
 }
 
 // Legt patch über basis: kopiert flach jede Ebene, die der Patch berührt; alles andere bleibt dasselbe Objekt.
@@ -108,11 +134,11 @@ function imOrt(p, o, r) {
   return !(Number.isFinite(py) && Number.isFinite(o.y)) || Math.abs(py - o.y) <= HOEHE
 }
 
-/** createMission(def, env) → { start(zustand), tick(dt), erfuelle(id), scheitere(grund), unterbrich(id), ziele(),
- *    aktuell(), status, grund, zeit, zustand() }
+/** createMission(def, env) → { start(zustand), tick(dt), erfuelle(id), scheitere(grund), unterbrich(id), sammle(tag, n),
+ *    ziele(), aktuell(), status, grund, zeit, zustand() }
  *  env = { spieler() → { pos, hp }, lebend(tag), pos(wer), haelt(id), ort(key) → { x, y, z, r }, melde(name, daten) }
  *  Meldungen: 'ziel' { id, ziel } (Ziel wird aktiv), 'fertig' { id, ziel, status }, 'checkpoint' { id, zustand },
- *  'sieg' { zeit }, 'gescheitert' { grund, id }. Gründe: 'frist', 'draussen' oder der Text aus scheitere().
+ *  'sieg' { zeit }, 'gescheitert' { grund, id }. Gründe: 'frist', 'draussen', 'zeit' oder der Text aus scheitere().
  *  Meldungen gehen erst am Ende von tick/erfuelle/... hinaus; ein Hörer darf darin erfuelle() oder scheitere() rufen.
  *  start(zustand) setzt einen Stand aus zustand() fort und meldet dabei kein 'ziel' – wer fortsetzt, fragt aktuell(). */
 export function createMission(def, env) {
@@ -218,6 +244,14 @@ export function createMission(def, env) {
         if (!z.ort || imOrt(sp?.pos, env.ort?.(z.ort), z.r)) { s.t += dt; s.aus = 0 }
         else { s.aus += dt; if (z.maxDraussen && s.aus >= z.maxDraussen - 1e-9) warum = 'draussen' }
         fertig = s.t >= z.dauer - 1e-9
+      } else if (z.typ === 'zeit') {
+        s.t += dt
+        if (DANN[z.dann] === 'erreichen') {
+          fertig = !!z.ort && imOrt(sp?.pos, env.ort?.(z.ort), z.r)
+          if (!fertig && s.t >= z.sek - 1e-9) warum = 'zeit'
+        } else fertig = s.t >= z.sek - 1e-9
+      } else if (z.typ === 'sammeln') {
+        fertig = s.t >= (z.anzahl ?? 1)
       }
       if (fertig) { abschluss(i); continue }
       if (!warum && s.rest !== null) { s.rest -= dt; if (s.rest <= 1e-9) { s.rest = 0; warum = 'frist' } }
@@ -239,6 +273,18 @@ export function createMission(def, env) {
     ende('gescheitert', warum, null); spuele()
     return true
   }
+  /** Zählt n Stück (Standard 1) mit dem tag für jedes aktive sammeln-Ziel; fertig wird es im nächsten tick().
+   *  Liefert true, wenn ein Ziel das Stück gebraucht hat. Die Laufzeit ruft es aus ihrem Ereignis (z. B. g.on('gesammelt')). */
+  function sammle(tag, n = 1) {
+    if (status !== 'laeuft' || !(n > 0)) return false
+    let etwas = false
+    for (let i = 0; i < zs.length; i++) {
+      if (zs[i].typ !== 'sammeln' || zs[i].tag !== tag || st[i].s !== 'aktiv') continue
+      st[i].t = Math.min(zs[i].anzahl ?? 1, st[i].t + n)
+      etwas = true
+    }
+    return etwas
+  }
   /** Setzt ein aktives benutzen-Ziel auf 0 zurück; ohne id alle. */
   function unterbrich(id) {
     let etwas = false
@@ -255,8 +301,10 @@ export function createMission(def, env) {
     v.status = s.s
     v.fortschritt = s.s === 'geschafft' ? 1
       : z.typ === 'benutzen' || z.typ === 'halten' ? Math.min(1, s.t / z.dauer)
+      : z.typ === 'zeit' ? Math.min(1, s.t / z.sek)
+      : z.typ === 'sammeln' ? Math.min(1, s.t / (z.anzahl ?? 1))
       : z.typ === 'ausschalten' && s.max > 0 ? 1 - s.lebend / s.max : 0
-    v.rest = !aktiv ? null : s.rest !== null ? s.rest : z.typ === 'halten' ? Math.max(0, z.dauer - s.t) : null
+    v.rest = !aktiv ? null : s.rest !== null ? s.rest : z.typ === 'halten' ? Math.max(0, z.dauer - s.t) : z.typ === 'zeit' ? Math.max(0, z.sek - s.t) : null
     v.draussen = aktiv && z.typ === 'halten' && z.maxDraussen && s.aus > 0 ? Math.max(0, z.maxDraussen - s.aus) : null
     return v
   }
@@ -267,7 +315,7 @@ export function createMission(def, env) {
   }
 
   return {
-    start, tick, erfuelle, scheitere, unterbrich, zustand,
+    start, tick, erfuelle, scheitere, unterbrich, sammle, zustand,
     /** Alle Ziele in Reihenfolge: { id, typ, text, optional, status, fortschritt 0..1, rest (Sekunden oder null),
      *  draussen (Sekunden bis zum Scheitern oder null) }. Die Liste und ihre Einträge werden wiederverwendet. */
     ziele() { for (let i = 0; i < n; i++) fuelle(i); return sicht },
@@ -286,7 +334,9 @@ export function createMission(def, env) {
  *  stats: { zeit (Sekunden), schuesse, treffer, kopf, erlitten, optional (Zahl geschaffter Nebenziele),
  *  geschafft (false = gescheitert) }. stufe: Punkte-Faktor der Schwierigkeit als Zahl (SCHWIERIGKEIT[x].punkte).
  *  Sterne: 1 geschafft, 2 ab 60 % von par.punkte, 3 ab 100 % – gemessen an der Leistung vor dem Stufen-Faktor (der hebt
- *  nur die Punkte; die Stufe wirkt über stärkere Gegner). Das Ergebnis passt unverändert in fortschritt.melde. */
+ *  nur die Punkte; die Stufe wirkt über stärkere Gegner). Das Ergebnis passt unverändert in fortschritt.melde.
+ *  Hat die Mission eine eigene wertung(stats, stufe) → [{ name, wert, punkte }], ersetzen deren Zeilen die Shooter-Zeilen
+ *  (Rennen: Platz, Rundenzeit, Sauber gefahren …); stats kommt mit geschafft durch, Stufen-Faktor und Sterne wie oben. */
 export function werte(stats = {}, def, stufe = 1) {
   const zahl = v => (Number.isFinite(v) && v > 0 ? v : 0)
   const geschafft = stats.geschafft !== false, faktor = positiv(stufe) ? stufe : 1
@@ -295,15 +345,21 @@ export function werte(stats = {}, def, stufe = 1) {
   const nebenGesamt = def.ziele.filter(z => z.optional).length, neben = Math.min(nebenGesamt, zahl(stats.optional))
   const quote = schuesse ? treffer / schuesse : 0
   const zeilen = []
-  if (geschafft) {
+  if (typeof def.wertung === 'function') {
+    const eigene = def.wertung({ ...stats, geschafft }, faktor)
+    if (!Array.isArray(eigene)) throw new Error(`Mission ${def.id}: wertung muss eine Liste [{ name, wert, punkte }] liefern`)
+    for (const z of eigene) zeilen.push({ label: String(z?.name ?? ''), wert: z?.wert === undefined || z?.wert === null ? '' : String(z.wert), punkte: Number.isFinite(z?.punkte) ? Math.round(z.punkte) : 0 })
+  } else if (geschafft) {
     zeilen.push({ label: 'Einsatz erfüllt', wert: '', punkte: 1000 })
     // genau in der Sollzeit 1000, doppelt so schnell 1500, doppelt so langsam 0
     zeilen.push({ label: 'Zeit', wert: mss(zeit), punkte: Math.round(1000 * Math.min(1.5, Math.max(0, 2 - zeit / def.par.zeit))) })
   }
-  zeilen.push({ label: 'Trefferquote', wert: Math.round(quote * 100) + ' %', punkte: Math.round(500 * quote) })
-  zeilen.push({ label: 'Kopftreffer', wert: String(kopf), punkte: 50 * kopf })
-  if (geschafft) zeilen.push({ label: 'Unversehrt', wert: erlitten + ' Schaden', punkte: Math.max(0, 500 - 2 * erlitten) })
-  if (nebenGesamt) zeilen.push({ label: 'Nebenziele', wert: neben + '/' + nebenGesamt, punkte: 300 * neben })
+  if (typeof def.wertung !== 'function') {
+    zeilen.push({ label: 'Trefferquote', wert: Math.round(quote * 100) + ' %', punkte: Math.round(500 * quote) })
+    zeilen.push({ label: 'Kopftreffer', wert: String(kopf), punkte: 50 * kopf })
+    if (geschafft) zeilen.push({ label: 'Unversehrt', wert: erlitten + ' Schaden', punkte: Math.max(0, 500 - 2 * erlitten) })
+    if (nebenGesamt) zeilen.push({ label: 'Nebenziele', wert: neben + '/' + nebenGesamt, punkte: 300 * neben })
+  }
   const summe = zeilen.reduce((s, z) => s + z.punkte, 0), punkte = Math.round(summe * faktor)
   if (faktor !== 1) zeilen.push({ label: 'Stufe', wert: '×' + String(Math.round(faktor * 100) / 100).replace('.', ','), punkte: punkte - summe })
   const sterne = !geschafft ? 0 : summe >= def.par.punkte ? 3 : summe >= 0.6 * def.par.punkte ? 2 : 1

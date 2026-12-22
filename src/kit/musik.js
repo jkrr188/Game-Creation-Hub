@@ -1,9 +1,10 @@
-// Musik aus Code: zwei Stücke ('menue', 'einsatz') und kurze Einwürfe, alles über den Bus 'music' von audio.js.
+// Musik aus Code: vier Stücke ('menue', 'einsatz', 'rennen', 'huepf') und kurze Einwürfe, alles über den Bus 'music' von audio.js.
 // Kein eigener AudioContext, keine Dateien, keine Zeitgeber: der Hub ruft tick() je Bild, tick() plant 0,3 s voraus.
 //
 //   const musik = createMusik(audio)
 //   musik.start('einsatz')        nur aus einem Klick-Handler; tut nichts, solange audio.running falsch ist
-//   musik.intensitaet(0…1)        Schichten von 'einsatz': Fläche immer, Bass ab 0.25, Schlagwerk ab 0.5, Motiv ab 0.8
+//   musik.intensitaet(0…1)        Schichten von 'einsatz', 'rennen', 'huepf': Fläche immer, Bass ab 0.25, Schlagwerk ab 0.5, Motiv ab 0.8
+//   stueckFuer(art, spec)         welches Stück zu einer Laufzeit passt (foot → einsatz, Fahren → rennen, huepf → huepf)
 //   musik.akzent('sieg' | 'niederlage' | 'ziel')
 //   musik.stopp(blendeSek = 1), musik.tick(), musik.laeuft, musik.dispose()
 //
@@ -46,8 +47,47 @@ const M_SCHRITT = 0.6
 const M_AKKORD = [[12, 19, 22, 27], [8, 15, 19, 24], [3, 10, 19, 26], [10, 17, 26]]
 const M_TON = [36, 39, 41, 43, 46, 48] // d-Moll-Pentatonik ab D5
 
-const DAUER = { einsatz: 16 * E_SCHRITT, menue: 8 * M_SCHRITT }
+// 'rennen': D-mixolydisch, 140 Schläge je Minute, gerade Kick auf jedem Viertel, Bass treibt in Achteln mit Oktavsprung
+const R_SCHRITT = 60 / 140 / 4
+const R_AKKORD = [[12, 16, 19], [12, 16, 19], [10, 14, 17], [10, 14, 17], [12, 17, 21], [12, 17, 21], [10, 14, 19], [12, 16, 19]] // D D C C G G C D
+const R_BASS = [0, 0, -2, -2, 5, 5, -2, 0]
+const R_MOTIV = [ // [Schritt, Halbton über D4, Länge in Schritten]
+  [[0, 12, 2], [2, 10, 2], [4, 7, 2], [6, 9, 2], [8, 12, 4], [12, 14, 4]],
+  [[0, 16, 3], [3, 14, 3], [6, 12, 2], [8, 9, 8]],
+  [[0, 10, 2], [2, 9, 2], [4, 7, 2], [6, 10, 2], [8, 14, 4], [12, 12, 4]],
+  [[0, 10, 3], [3, 7, 3], [6, 4, 2], [8, 7, 8]],
+  [[0, 17, 2], [2, 16, 2], [4, 14, 2], [6, 12, 2], [8, 14, 4], [12, 17, 4]],
+  [[0, 21, 3], [3, 19, 3], [6, 17, 2], [8, 14, 8]],
+  [[0, 22, 2], [2, 19, 2], [4, 17, 2], [6, 14, 2], [8, 16, 3], [11, 19, 5]],
+  [[0, 24, 6], [6, 21, 2], [8, 19, 2], [10, 16, 2], [12, 12, 4]],
+]
+
+// 'huepf': D-Dur, 120 Schläge je Minute, I–vi–IV–V, hüpfender Bass (Grundton, Quinte, Oktave) und kurze Glockentöne
+const H_SCHRITT = 60 / 120 / 4
+const H_AKKORD = [[24, 28, 31], [21, 24, 28], [17, 21, 24], [19, 23, 26]] // D Hm G A
+const H_BASS = [0, -3, 5, 7]
+const H_MOTIV = [ // Pentatonik, kurz angetippt
+  [[0, 12, 1], [2, 16, 1], [4, 19, 1], [6, 16, 1], [8, 21, 2], [12, 19, 2]],
+  [[0, 14, 1], [2, 12, 1], [3, 9, 1], [6, 12, 1], [8, 16, 3], [12, 14, 2], [14, 12, 1]],
+  [[0, 19, 1], [2, 21, 1], [4, 24, 2], [7, 21, 1], [8, 19, 2], [12, 16, 1], [14, 19, 1]],
+  [[0, 21, 1], [1, 19, 1], [2, 16, 1], [4, 14, 2], [8, 19, 1], [10, 16, 1], [12, 14, 2]],
+]
+
+const DAUER = { einsatz: 16 * E_SCHRITT, menue: 8 * M_SCHRITT, rennen: 16 * R_SCHRITT, huepf: 16 * H_SCHRITT }
+export const STUECKE = Object.keys(DAUER)
 export const taktDauer = stueck => DAUER[stueck] || 0
+const FILTER = { einsatz: 650, menue: 900, rennen: 1100, huepf: 1600 } // Fläche: je heller das Stück, desto offener
+const geschichtet = stueck => stueck !== 'menue' // Stücke mit Schichten nach Intensität
+
+/** stueckFuer(art, spec) → Name des Stücks für den Einsatz. art = __hub.laufzeit() ('foot', 'trail', 'rally', 'moto',
+ *  'car', 'huepf'); spec.musik gewinnt, wenn es ein bekanntes Stück ist. Unbekannte Laufzeit → 'einsatz'. */
+export function stueckFuer(art, spec) {
+  const eigen = spec?.musik
+  if (typeof eigen === 'string' && DAUER[eigen]) return eigen
+  if (art === 'trail' || art === 'rally' || art === 'moto' || art === 'car') return 'rennen'
+  if (art === 'huepf') return 'huepf'
+  return 'einsatz'
+}
 
 function stufeVon(intensitaet) {
   const v = +intensitaet || 0
@@ -70,6 +110,8 @@ export function takt(stueck, nr, intensitaet = 0) {
     }
     return out.sort(nachZeit)
   }
+  if (stueck === 'rennen') return rennen(n, stufeVon(intensitaet), note, out)
+  if (stueck === 'huepf') return huepf(n, stufeVon(intensitaet), note, out)
   if (stueck !== 'einsatz') return out
   const stufe = stufeVon(intensitaet), b = n % 8, voll = stufe >= 3
   for (const h of E_AKKORD[b]) note('flaeche', 'flaeche', 0, DAUER.einsatz, hz(h), 0.05)
@@ -88,6 +130,45 @@ export function takt(stueck, nr, intensitaet = 0) {
     if (n % 4 === 3) for (const s of [13, 14, 15]) note('schlag', 'snare', s * E_SCHRITT, 0.1, 900 + (15 - s) * 250, 0.13 + (s - 13) * 0.03)
   }
   if (stufe >= 3) for (const [s, h, len] of E_MOTIV[b]) note('motiv', 'motiv', s * E_SCHRITT, len * E_SCHRITT, hz(24 + h), 0.1)
+  return out.sort(nachZeit)
+}
+
+function rennen(n, stufe, note, out) {
+  const b = n % 8, voll = stufe >= 3, lang = DAUER.rennen
+  for (const h of R_AKKORD[b]) note('flaeche', 'flaeche', 0, lang, hz(h), 0.042)
+  if (stufe >= 1) {
+    for (let s = 0; s < 16; s += 2) { // Achtel: Grundton, auf der Zählzeit „und“ eine Oktave höher
+      const hoch = s % 4 === 2
+      note('bass', 'bass', s * R_SCHRITT, 0.2, hz(R_BASS[b] + (hoch ? 12 : 0)), s % 8 === 0 ? 0.24 : hoch ? 0.16 : 0.19)
+    }
+    if (n % 4 === 3) note('bass', 'bass', 15 * R_SCHRITT, 0.1, hz(R_BASS[(b + 1) % 8] - 1), 0.15) // Durchgang zum nächsten Takt
+  }
+  if (stufe >= 2) {
+    for (const s of [0, 4, 8, 12]) note('schlag', 'kick', s * R_SCHRITT, 0.2, 130, 0.5)
+    for (const s of [4, 12]) note('schlag', 'snare', s * R_SCHRITT, 0.13, 1900, 0.21)
+    for (let s = 2; s < 16; s += voll ? 1 : 4) if (voll || s % 4 === 2) note('schlag', 'hut', s * R_SCHRITT, 0.04, 8000, s % 4 === 2 ? 0.075 : 0.04)
+    if (n % 8 === 7) for (const s of [12, 13, 14, 15]) note('schlag', 'snare', s * R_SCHRITT, 0.08, 1100 + (s - 12) * 300, 0.12 + (s - 12) * 0.03)
+  }
+  if (stufe >= 3) for (const [s, h, len] of R_MOTIV[b]) note('motiv', 'motiv', s * R_SCHRITT, len * R_SCHRITT, hz(24 + h), 0.09)
+  return out.sort(nachZeit)
+}
+
+function huepf(n, stufe, note, out) {
+  const b = n % 4, voll = stufe >= 3, lang = DAUER.huepf
+  for (const h of H_AKKORD[b]) note('flaeche', 'flaeche', 0, lang, hz(h), 0.035)
+  if (stufe >= 1) {
+    const figur = [[0, 0], [4, 7], [6, 12], [8, 0], [12, 7], [14, 12]] // Schritt, Abstand zum Grundton
+    for (const [s, h] of figur) note('bass', 'bass', s * H_SCHRITT, s % 4 === 0 ? 0.22 : 0.13, hz(12 + H_BASS[b] + h), s % 8 === 0 ? 0.22 : 0.15)
+  }
+  if (stufe >= 2) {
+    for (const s of n % 2 ? [0, 8, 11] : [0, 8]) note('schlag', 'kick', s * H_SCHRITT, 0.18, 140, 0.42)
+    for (const s of [4, 12]) note('schlag', 'snare', s * H_SCHRITT, 0.1, 2400, 0.17)
+    for (let s = 2; s < 16; s += voll ? 2 : 4) note('schlag', 'hut', s * H_SCHRITT, 0.035, 9000, s % 4 === 2 ? 0.07 : 0.045)
+  }
+  if (stufe >= 3) {
+    const lage = Math.floor(n / 4) % 2 ? 12 : 0 // jede zweite Runde eine Oktave höher
+    for (const [s, h, len] of H_MOTIV[b]) note('motiv', 'glocke', s * H_SCHRITT, Math.max(0.18, len * H_SCHRITT), hz(24 + h + lage), 0.085)
+  }
   return out.sort(nachZeit)
 }
 
@@ -183,7 +264,7 @@ export function createMusik(audio) {
       gains.push(g); teile.push(g)
       let ein = g
       if (i === 0) { // Fläche dunkel halten
-        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = stueck === 'menue' ? 900 : 650; f.Q.value = 0.5
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = FILTER[stueck] || 650; f.Q.value = 0.5
         f.connect(g); teile.push(f); ein = f
       } else if (i === 3) { const e = echo(g); teile.push(...e.teile); ein = e.ein }
       eingang[SCHICHTEN[i]] = ein
@@ -223,7 +304,7 @@ export function createMusik(audio) {
         if (spur && spur.stueck === stueck) return
         if (spur) blendeAus(spur, 1)
         spur = baueSpur(stueck)
-        setzeStufe(spur, stueck === 'einsatz' ? stufeMitTraegheit(0) : 0, true)
+        setzeStufe(spur, geschichtet(stueck) ? stufeMitTraegheit(0) : 0, true)
       } catch { spur = null }
     },
     stopp(blendeSek = 1) {
@@ -257,7 +338,7 @@ export function createMusik(audio) {
         const sp = spur
         if (!sp) return
         const lang = DAUER[sp.stueck]
-        if (sp.stueck === 'einsatz') { const s = stufeMitTraegheit(sp.stufe); if (s !== sp.stufe) setzeStufe(sp, s, false) }
+        if (geschichtet(sp.stueck)) { const s = stufeMitTraegheit(sp.stufe); if (s !== sp.stufe) setzeStufe(sp, s, false) }
         // nach einem Hänger oder einer Stumm-Phase nichts nachholen, sondern im Raster weiterspielen
         if (sp.start + sp.pos < jetzt - 0.05) {
           sp.pos = jetzt + 0.02 - sp.start
