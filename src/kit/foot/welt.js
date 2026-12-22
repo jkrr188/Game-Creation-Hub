@@ -6,6 +6,7 @@ import { CAR } from './data.js'
 import { buildBau } from './stadt.js'
 import { fmesh, restyle, boxGeo, settleMat, settleTree } from './mats.js'
 import { Parts } from './parts.js'
+import { Batch, bauMesh, sandsaecke, betonsperre } from '../bau/index.js'
 import { G_WORLD, G_GLASS, grp, qmask, surfaceOf, entsorge } from './kontext.js'
 
 export function createWelt(S) {
@@ -13,6 +14,20 @@ export function createWelt(S) {
   const ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
   const culls = []        // { obj, d } – weit weg = unsichtbar
   let groundMesh = null, groundTex = null, worldModel = null
+  // Fertige Formen für addBox({ form }): je Form ein InstancedMesh je Material, statt ein Mesh je Block. Maß: 2,4 × 1,05 × 0,5 m
+  const FORMEN = { betonsperre: (b, n) => betonsperre(b, 2.4, 1.05, n), sandsaecke: (b, n) => sandsaecke(b, 2.4, 1.05, n, 0.5, S.quality() === 'low') }, formen = new Map(), MAXFORM = 48
+  function formSetzen(form, m4) {
+    const n = [...formen.values()].reduce((s, f) => s + f[0].count, 0), art = form + (form === 'betonsperre' ? n % 2 : 0)
+    let f = formen.get(art)
+    if (!f) {
+      const b = new Batch(); FORMEN[form](b, n % 2 + 3); f = []
+      for (const [key, geo] of b.geometries()) { const im = bauMesh(key, geo, { tier: S.quality() === 'kino' ? 'ultra' : S.quality(), count: MAXFORM }); im.count = 0; im.frustumCulled = false; im.userData.ownGeo = true; if (im.castShadow) im.castShadow = shadowsOn(S.quality()); root.add(im); f.push(im) }
+      formen.set(art, f)
+    }
+    if (f[0].count >= MAXFORM) return false
+    for (const im of f) { im.setMatrixAt(im.count++, m4); im.instanceMatrix.needsUpdate = true }
+    return true
+  }
   const statics = new Parts() // feste Blöcke, je Material zu einem Mesh verschmolzen
   const fixed = world.createRigidBody(R.RigidBodyDesc.fixed())
   const down = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
@@ -22,13 +37,14 @@ export function createWelt(S) {
     return h ? from - h.timeOfImpact : 0
   }
   // Fester Quader (Mitte x,y,z; Größe w,h,d; yaw/pitch in Grad) + Mesh-Teil + Deckungspunkte
-  function addBox({ x = 0, y, z = 0, w = 1, h = 1, d = 1, yaw = 0, pitch = 0, mat = 'lib:beton_roh', cover = true, mesh = true, surface } = {}) {
+  function addBox({ x = 0, y, z = 0, w = 1, h = 1, d = 1, yaw = 0, pitch = 0, mat = 'lib:beton_roh', cover = true, mesh = true, surface, form } = {}) {
     if (y == null) y = h / 2
     const key = mat.startsWith('lib:') || !mat.includes(':') && !fmatKnown(mat) ? (mat.startsWith('lib:') ? mat : 'lib:' + mat) : mat
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * Math.PI / 180, yaw * Math.PI / 180, 0, 'YXZ'))
     const c = world.createCollider(R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z).setRotation(q).setFriction(0.8).setCollisionGroups(grp(G_WORLD)), fixed)
     surfOf.set(c.handle, surface || surfaceOf(key))
     let m = null
+    if (form && FORMEN[form] && formSetzen(form, new THREE.Matrix4().compose(new THREE.Vector3(x, y - h / 2, z), q, new THREE.Vector3(w / 2.4, h / 1.05, d / 0.5)))) mesh = false
     if (mesh) {
       if (built) { m = fmesh(boxGeo(w, h, d), key, S.style()); m.position.set(x, y, z); m.quaternion.copy(q); m.castShadow = m.receiveShadow = shadowsOn(S.quality()); m.userData.ownGeo = true; root.add(m) }
       else { const e = new THREE.Euler().setFromQuaternion(q); statics.box(w, h, d, key, [x, y, z], [e.x, e.y, e.z]) }
@@ -108,7 +124,7 @@ export function createWelt(S) {
       // Deckungspunkte mit Höhe (y = Unterkante des Möbels/Autos): Gegner wählen nur Punkte auf ihrer Etage
       const addCov = (x, z, w, d, yaw, h, y, pts) => { const cs = Math.cos(yaw * Math.PI / 180), sn = Math.sin(yaw * Math.PI / 180); for (const [lx, lz, ax, az] of pts || [[w / 2 + 0.55, 0, 1, 0], [-w / 2 - 0.55, 0, -1, 0], [0, d / 2 + 0.55, 0, 1], [0, -d / 2 - 0.55, 0, -1]]) coverPts.push({ x: x + lx * cs + lz * sn, y, z: z - lx * sn + lz * cs, nx: ax * cs + az * sn, nz: -ax * sn + az * cs, h, used: null }) }
       S.bau = buildBau({ W, tier: S.quality(), R, world, root, group: tag => grp(tag === 'glas' ? G_GLASS : G_WORLD), surfOf, cover: addCov })
-      for (const a of S.bau.city?.autos || []) { a.hp = CAR.hp; a.state = 'heil'; a.t = a.fxT = 0; a.skip = new Set((a.cols || []).map(c => c.handle)); for (const h of a.skip) carOf.set(h, a); cars.push(a) }
+      for (const a of S.bau.city?.autos || []) { a.hp = CAR.hp; a.state = a.wrack ? 'wrack' : 'heil'; a.t = a.fxT = 0; a.skip = new Set((a.cols || []).map(c => c.handle)); for (const h of a.skip) carOf.set(h, a); cars.push(a) }
       S.bau.setNacht(W.nacht ?? ZT?.nacht ?? 0); S.bau.setNass(W.nass)
       // Gelände: im Viertel unter dem Asphalt, bei einzelnen Häusern auf Straßenhöhe (0), damit die Stufe vor der Haustür klein bleibt
       const gy0 = W.viertel ? -0.1 : 0

@@ -2,13 +2,15 @@
 // Meshes bekommen userData.role + matOpts → folgen Stilwechseln (Toon/Low-Poly/Realistisch) wie alle Kit-Teile.
 // Feinheiten, die makeMaterial nicht kennt (Rauheit, Glanzlack, Glas-Deckkraft, Nachtlicht), setzt finish() vor dem ersten Malen.
 import * as THREE from 'three/webgpu'
-import { float, materialColor, materialRoughness, mix, mx_noise_float, normalWorld, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
+import { abs, float, materialColor, materialMetalness, materialRoughness, mix, mx_noise_float, normalWorld, positionLocal, positionWorld, saturate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { libSet, libEntry } from '../materials.js'
-import { makeMaterial, currentStyle } from '../styles.js'
+import { makeMaterial, currentStyle, texFlat } from '../styles.js'
+import { atlas as fleckenAtlas, laubTex, plakatTex, rauschen, treffer, zimmerTex } from './spuren.js'
 
 // lib = Bibliotheks-ID, tex = nur Relief (Normal/Rauheit) einer ID auf weißem Grund (getönt), color = einfarbig
 // role = Stil-Rolle, r = Rauheit, me = Metall, cc = Klarlack, op = Deckkraft (Glas), em = Leuchtfarbe, ei = Leuchtstärke,
 // nacht = Leuchten nur nachts (ei × Nacht-Wert), vc = Vertex-Farben, po = Polygon-Versatz (Markierungen), env = Umgebungs-Spiegelung (innen < 1)
+// alpha = Deckkraft-Bild ('atlas' | 'laub'), cut = harte Kante statt durchscheinend, zwei = beide Seiten, wind = weht (uv.y: 0 fest, 1 frei)
 export const BAU_MATS = {
   // Fassaden
   putz_weiss: { lib: 'putz_sauber', tint: 0xf4f1ea }, putz_creme: { lib: 'putz_sauber', tint: 0xeadcc0 }, putz_ocker: { lib: 'putz_sauber', tint: 0xd9b77e },
@@ -25,7 +27,7 @@ export const BAU_MATS = {
   glas_dunkel: { color: 0x161d24, role: 'metal', r: 0.05, me: 0.5, cc: 1, env: 1.2 }, glas_licht: { color: 0x2c2a26, role: 'metal', r: 0.1, me: 0.25, em: 0xffc985, ei: 0.04, nacht: 2.4 },
   glas_hell: { color: 0x4d5660, role: 'metal', r: 0.14, me: 0.25, em: 0xb8ccf0, ei: 0.0, nacht: 0.4 }, // kühler Schimmer (Fernseher, Flurlicht), nicht weiß
   schaufenster: { map: 'laden', role: 'metal', r: 0.12, me: 0.1, em: 0xfff0dc, ei: 0.02, nacht: 0.75 }, // Laden mit Regalen hinter der Scheibe, leuchtet abends
-  glas_tag: { color: 0x222b33, role: 'metal', r: 0.05, me: 0.55, cc: 1, env: 1.3, em: 0xffd9a8, ei: 0.0, nacht: 0.05 }, // spiegelt den Himmel statt grauer Fläche
+  glas_tag: { color: 0x222b33, role: 'metal', r: 0.05, me: 0.55, cc: 1, env: 1.3, em: 0xffd9a8, ei: 0.0, nacht: 0.012 }, // spiegelt den Himmel statt grauer Fläche
   rollladen: { color: 0x8d9094, r: 0.6 }, vorhang: { color: 0xd9d2c3, r: 0.95, role: 'crate' },
   tuer_weiss: { color: 0xeeeeea, r: 0.38 }, tuer_holz: { lib: 'moebelholz', tint: 0xd8c0a0 }, haustuer: { color: 0x31373c, r: 0.32, cc: 0.4 },
   griff: { color: 0xc8cacc, role: 'metal', r: 0.18, me: 1 },
@@ -61,13 +63,19 @@ export const BAU_MATS = {
   pflaster: { lib: 'kopfstein', role: 'ground' }, bordstein: { lib: 'beton_glatt', tint: 0xb4b2ae }, gras: { lib: 'gras_kurz', role: 'ground' },
   markierung: { color: 0xcfcdc6, r: 0.6, po: true }, markierung_gelb: { color: 0xd9b23a, r: 0.6, po: true }, // Markierung abgefahren, nicht reinweiß (blendet sonst unter Laternen)
   mast: { color: 0x3a3d40, role: 'metal', r: 0.5, me: 0.7 }, laterne_licht: { color: 0xfff4dc, em: 0xffd9a0, ei: 0.4, nacht: 4 },
-  rinde: { color: 0x4a3a2c, role: 'trunk', r: 0.95 }, laub: { color: 0x3f5f2a, role: 'tree', r: 0.85, vc: true },
+  rinde: { color: 0x4a3a2c, role: 'trunk', r: 0.95 }, laub: { color: 0xffffff, role: 'tree', r: 0.8, vc: true, alpha: 'laub', cut: 0.42, zwei: true, wind: 0.05 },
   auto_lack: { color: 0xffffff, role: 'player', r: 0.25, me: 0.5, cc: 1 }, auto_lack_vc: { color: 0xffffff, role: 'player', r: 0.25, me: 0.5, cc: 1, vc: true }, auto_glas: { color: 0x10161c, role: 'metal', r: 0.05, me: 0.4 },
   reifen: { color: 0x151515, role: 'wheel', r: 0.85 }, felge: { color: 0xb8bcc0, role: 'metal', r: 0.25, me: 0.9 },
   auto_licht: { color: 0xf3f3ea, em: 0xfff4dc, ei: 0.3, nacht: 3 }, auto_rueck: { color: 0x7a0e0e, em: 0xff2010, ei: 0.4, nacht: 2 },
   tonne: { color: 0xffffff, r: 0.55 }, tonne_vc: { color: 0xffffff, r: 0.55, vc: true }, zaun: { color: 0x2b2e30, role: 'metal', r: 0.5, me: 0.6 }, holzzaun: { lib: 'holz_fassade', tint: 0xb59a7a },
   schild: { color: 0xffffff, r: 0.4, vc: true, em: 0xffffff, ei: 0.0, nacht: 0.6 }, markise: { color: 0xffffff, r: 0.9, vc: true, role: 'crate' },
+  // Kampfspuren (viertel({ krieg }), krieg.js)
+  schutt: { lib: 'beton_roh', vc: true, r: 0.95 }, bretter: { lib: 'holz_fassade', vc: true }, wrack: { lib: 'rost', vc: true, r: 0.9 }, sandsack: { tex: 'polsterstoff', vc: true, r: 1, role: 'crate' },
+  glut: { color: 0x3a1206, em: 0xff5a14, ei: 2.2 }, innen_dunkel: { color: 0x0c0a09, r: 1, env: 0.1 }, laden_dunkel: { map: 'laden', dunkel: 0x2c2723, r: 1, env: 0.2 }, rolltor: { lib: 'wellblech', tint: 0x8c8f90 }, papier: { color: 0xffffff, vc: true, r: 0.95, zwei: true, role: 'crate' },
+  fleck: { color: 0xffffff, vc: true, r: 0.95, alpha: 'atlas', po: true, env: 0.3 }, plakat: { map: 'plakat', r: 0.95, role: 'crate' },
+  glas_zimmer: { map: 'zimmer', role: 'metal', r: 0.2, me: 0.1, em: 0xffffff, ei: 0.25, nacht: 1.1 }, stoff_wind: { tex: 'polsterstoff', vc: true, r: 0.95, zwei: true, wind: 0.22, role: 'crate' },
 }
+const BILDER = { bilder: bilderAtlas, laden: ladenTex, plakat: plakatTex, zimmer: zimmerTex }
 
 // Schlichte weiße Farbfläche für „nur Relief“-Materialien (Stoff, Wandfarbe): Farbe kommt aus tint
 let white = null
@@ -159,8 +167,7 @@ export function matOptsFor(key, tier = 'medium') {
     const s = texSet(def, tier)
     o.texSet = def.tint != null ? { ...s, tint: def.tint } : s
     o.texRepeat = Math.max(0.01, Math.round(1 / (e.scale || 2) * 100) / 100)
-  } else if (def.map === 'bilder') { o.map = bilderAtlas(); o.color = 0xffffff }
-  else if (def.map === 'laden') { o.map = ladenTex(); o.color = 0xffffff }
+  } else if (def.map) { o.map = BILDER[def.map](); o.color = def.dunkel ?? 0xffffff }
   else o.color = def.color
   if (def.vc) o.vertexColors = true
   if (def.po) o.polygonOffset = true
@@ -170,7 +177,69 @@ export function matOptsFor(key, tier = 'medium') {
 
 // Nacht-Wert 0..1 (Fenster/Laternen leuchten), gilt für alle Bau-Materialien mit nacht
 // nass = Straßennässe 0..1 (Uniform, live): dunkler, glatter Asphalt mit spiegelnden Pfützen – nur Stil Realistisch, ab Mittel
-export const licht = { nacht: 0, nass: uniform(0) }
+// krieg = Kampfspuren 0..1 an Fassaden und Boden (viertel({ krieg })), zeit = Sekunden für Wind, Rauch und Feuer
+export const licht = { nacht: 0, nass: uniform(0), krieg: uniform(0), zeit: uniform(0), hell: uniform(1), dunst: uniform(new THREE.Color(1, 0.97, 0.92)) }
+/** Nacht-Wert setzen; Rauch und Asche (licht.hell, licht.dunst) folgen dem Tageslicht: Tag neutral, Abend warm, Nacht dunkelblau */
+export function setzeNacht(v) {
+  const n = licht.nacht = Math.max(0, Math.min(1, v || 0))
+  licht.hell.value = Math.max(0.09, 1 - n * 0.42 - Math.max(0, n - 0.8) * 2.4)
+  n > 0.9 ? licht.dunst.value.setRGB(0.62, 0.68, 0.9) : n > 0.3 ? licht.dunst.value.setRGB(1, 0.76, 0.58) : licht.dunst.value.setRGB(1, 0.96, 0.9)
+}
+// Fassaden altern (Welt-Koordinaten, jede Wand anders): Flecken und Schlieren immer, mit licht.krieg dazu abgeplatzter Putz
+// bis auf den Ziegel, Schmutz am Sockel und Einschussgarben. Ein Rauschbild statt vieler Rausch-Rechnungen je Pixel.
+const WAND = /^(putz|ziegel|beton|metall_fassade|sockel)/
+function verwittern(m, key) {
+  const k = licht.krieg, p = positionWorld, h = p.x.add(p.z), y = p.y, N = rauschen()
+  const steil = float(1).sub(smoothstep(0.35, 0.7, abs(normalWorld.y)))
+  const a = texture(N, vec2(h.div(13), y.div(13))), b = texture(N, vec2(h.div(3.1), y.div(3.1))), st = texture(N, vec2(h.div(9), y.div(21))).a
+  let c = (m.colorNode ? m.colorNode.rgb : materialColor.rgb).mul(mix(float(1), mix(float(0.7), float(1.14), a.r).mul(mix(float(0.9), float(1.07), b.b)), k))
+  const unten = float(1).sub(smoothstep(0.1, 2.4, y))
+  const dreck = saturate(unten.mul(b.r.mul(0.9).add(0.2)).add(smoothstep(0.52, 0.85, st).mul(smoothstep(0.3, 0.7, a.g)).mul(0.75)))
+  if (key.startsWith('putz')) {
+    // q = Schadenswert; dicht darüber (q2) noch einmal gelesen gibt die Schattenkante des abgeplatzten Putzes
+    const wert = yy => texture(N, vec2(h.div(13), yy.div(13))).g.mul(0.62).add(texture(N, vec2(h.div(3.1), yy.div(3.1))).r.mul(0.38)).add(float(1).sub(smoothstep(0, 2.4, yy)).mul(0.12))
+    const q = wert(y), weg = smoothstep(0.632, 0.645, q).mul(steil).mul(k), oben = smoothstep(0.632, 0.645, wert(y.add(0.055)))
+    const e = libEntry('backstein_rot'), ziegel = texture(libSet('backstein_rot').map, uv().div(e.scale || 2)).rgb.mul(vec3(0.92, 0.8, 0.72))
+    const saum = smoothstep(0.59, 0.632, q).mul(steil).mul(k) // loser Rand: heller Unterputz
+    c = mix(c, c.mul(0.72).add(vec3(0.06, 0.055, 0.045)), saum.mul(0.75))
+    c = mix(c, ziegel.mul(mix(float(0.32), float(1), oben)), weg)
+  }
+  c = mix(c, c.mul(vec3(0.4, 0.36, 0.32)), dreck.mul(steil).mul(k).mul(0.85))
+  const e = texture(treffer(), vec2(h.div(5), y.div(5))), zone = smoothstep(0.46, 0.56, texture(N, vec2(h.div(41), y.div(19).add(0.31))).r).mul(float(1).sub(smoothstep(5, 9, y))).mul(steil).mul(k)
+  c = mix(c, c.mul(0.7).add(vec3(0.1, 0.09, 0.078)), e.g.mul(zone))
+  c = mix(c, vec3(0.03, 0.026, 0.022), e.r.mul(zone))
+  m.colorNode = vec4(c, 1)
+}
+// Straße und Gehweg: Staub und Asche in Flecken, dunkle Flicken
+function verstauben(m) {
+  const p = positionWorld, N = rauschen(), a = texture(N, p.xz.div(19)), b = texture(N, p.xz.div(4.3))
+  const staub = smoothstep(0.42, 0.74, a.r.mul(0.6).add(b.g.mul(0.4))).mul(0.62), dunkel = smoothstep(0.55, 0.8, a.g.mul(0.7).add(b.r.mul(0.3))).mul(0.5)
+  const c = (m.colorNode ? m.colorNode.rgb : materialColor.rgb).toVar(), hell = c.r.add(c.g).add(c.b).div(3)
+  m.colorNode = vec4(mix(c, mix(c.mul(float(1).sub(dunkel)), vec3(0.3, 0.255, 0.2).mul(hell.mul(1.6).add(0.55)), staub), licht.krieg), 1)
+}
+// Fahrbahnmarkierung: von Panzerketten und Dreck zerfressen
+function abfahren(m) {
+  const p = positionWorld, N = rauschen(), a = texture(N, p.xz.div(3.7)), b = texture(N, p.xz.div(0.9)), weg = smoothstep(0.4, 0.62, a.r.mul(0.55).add(b.b.mul(0.45))).mul(licht.krieg)
+  m.colorNode = vec4(mix((m.colorNode ? m.colorNode.rgb : materialColor.rgb).mul(mix(float(1), float(0.68), licht.krieg)), vec3(0.075, 0.072, 0.07), weg), 1)
+}
+const STAUBIG = new Set(['auto_lack', 'auto_glas', 'auto_lack_vc', 'felge', 'chrom', 'tonne'])
+// Autos stehen seit Wochen: Staub auf Dach, Haube und Scheiben, Dreck an den Flanken
+function einstauben(m, glas, felge) {
+  const p = positionWorld, N = rauschen(), a = texture(N, vec2(p.x.add(p.y.mul(0.7)).div(2.3), p.z.add(p.y.mul(0.5)).div(2.3))), h = saturate(normalWorld.y)
+  const staub = saturate(h.mul(0.75).add(0.12).add(float(1).sub(smoothstep(0.15, 0.75, p.y)).mul(0.6)).mul(smoothstep(0.2, 0.7, a.r).mul(0.75).add(0.3))).mul(glas ? 0.55 : 0.8).mul(licht.krieg)
+  // Einschüsse: im Blech dunkel mit blankem Rand, in Scheiben weiß gesprungen
+  const e = texture(treffer(), vec2(p.x.add(p.z), p.y.add(p.x.mul(0.31))).div(2.6)), zone = smoothstep(0.58, 0.64, texture(N, p.xz.div(23)).g).mul(licht.krieg)
+  let c = mix((m.colorNode ? m.colorNode.rgb : materialColor.rgb).mul(mix(float(1), float(felge ? 0.3 : 0.8), licht.krieg)), vec3(0.27, 0.235, 0.19), staub)
+  c = glas ? mix(c, vec3(0.34, 0.35, 0.35), saturate(e.g.sub(e.r)).mul(zone)) : mix(mix(c, vec3(0.3, 0.29, 0.28), e.g.mul(zone).mul(0.8)), vec3(0.012), e.r.mul(zone))
+  m.colorNode = vec4(c, 1)
+  m.roughnessNode = mix(materialRoughness, float(0.95), staub); m.metalnessNode = materialMetalness.mul(float(1).sub(staub))
+}
+// Wind: uv.y bzw. Höhe über dem Stamm schwingt mit (Laub, Vorhänge, Wäsche, Fahnen)
+function wehen(m, def) {
+  const t = licht.zeit, w = sin(t.mul(1.7).add(positionLocal.x.mul(1.3)).add(positionLocal.z.mul(1.1))).add(sin(t.mul(3.9).add(positionLocal.y.mul(2.3)).add(positionLocal.x.mul(3.1))).mul(0.45))
+  const k = def.alpha ? float(1) : uv().y.mul(uv().y)
+  m.positionNode = positionLocal.add(vec3(1, 0.12, 0.8).mul(w).mul(k).mul(def.wind))
+}
 const NASS = new Set(['asphalt', 'asphalt_neu', 'gehweg', 'pflaster', 'markierung', 'markierung_gelb'])
 function nassMachen(m, key) {
   if (m.colorNode || m.roughnessNode || !('roughness' in m)) return
@@ -193,7 +262,9 @@ function finish(m, def) {
   if (def.role === 'glass') m.side = THREE.DoubleSide
   if (m.aoMap) m.aoMapIntensity = 0.7
   if (def.env != null && 'envMapIntensity' in m) m.envMapIntensity = def.env // Innenräume: Himmel spiegelt sich kaum
-  if (def.map === 'laden' && m.map && 'emissiveMap' in m) { m.emissiveMap = m.map; m.needsUpdate = true } // Laden leuchtet in seinen Farben
+  if (def.zwei) m.side = THREE.DoubleSide
+  if (def.alpha) { m.alphaMap = def.alpha === 'laub' ? laubTex() : fleckenAtlas(); if (def.cut) m.alphaTest = def.cut; else { m.transparent = true; m.depthWrite = false } }
+  if ((def.map === 'laden' || def.map === 'zimmer') && m.map && 'emissiveMap' in m) { m.emissiveMap = m.map; m.needsUpdate = true } // Laden leuchtet in seinen Farben
 }
 function onBefore(renderer, scene, camera, geometry, material) {
   const def = this.userData.bauDef, m = this.material
@@ -207,7 +278,20 @@ const shared = new Map()
 export function bauMaterial(key, tier = 'medium', style = currentStyle()) {
   const k = `${key}|${tier}|${style}`
   let m = shared.get(k)
-  if (!m) { const def = BAU_MATS[key]; m = makeMaterial(style, def.role || 'wall', matOptsFor(key, tier)); finish(m, def); if (style === 'realistic' && tier !== 'low' && NASS.has(key)) nassMachen(m, key); shared.set(k, m) }
+  if (!m) { const def = BAU_MATS[key]; m = makeMaterial(style, def.role || 'wall', matOptsFor(key, tier)); finish(m, def); if (style === 'realistic' && tier !== 'low' && NASS.has(key)) nassMachen(m, key)
+    let art = null // Art der Zusatzknoten
+    const eigen = !!m.colorNode && style !== 'realistic' // Grundfarbe steckt schon in einem Knoten mit eigenem Bild (Comic, weiche Stile)
+    if (tier !== 'low' && !texFlat(style)) {
+      if (WAND.test(key)) { verwittern(m, key); art = key.startsWith('putz') ? 'putz' : 'wand' }
+      else if (key === 'asphalt' || key === 'gehweg' || key === 'pflaster') { verstauben(m); art = key }
+      else if (key.startsWith('markierung')) { abfahren(m); art = key }
+      else if (STAUBIG.has(key)) { einstauben(m, key === 'auto_glas', key === 'felge' || key === 'chrom'); art = key === 'auto_glas' ? 'glas' : key === 'felge' || key === 'chrom' ? 'felge' : 'staub' }
+    }
+    if (def.wind) { wehen(m, def); art = key }
+    // three.js unterscheidet Shader einfacher Materialien nicht nach ihren Knoten: ohne eigenen Schlüssel bekämen alle Wände
+    // den zuerst übersetzten. Gleiche Art = gleicher Shader, damit beim Laden wenig übersetzt wird.
+    if (art) { const id = 'bau:' + style + ':' + (eigen ? key : art); m.customProgramCacheKey = () => id }
+    shared.set(k, m) }
   return m
 }
 /** Mesh für Schlüssel + Geometrie (InstancedMesh, wenn count gesetzt). Folgt dem Stil über userData.role/matOpts. */
@@ -218,7 +302,7 @@ export function bauMesh(key, geometry, { tier = 'medium', count, shadow = true }
   m.userData.matOpts = matOptsFor(key, tier)
   m.userData.bauDef = def; m.userData.bauKey = key
   m.onBeforeRender = onBefore
-  m.castShadow = shadow && !def.em && def.role !== 'glass' && !def.po
+  m.castShadow = shadow && !def.em && def.role !== 'glass' && !def.po && !(def.alpha && !def.cut)
   m.userData.castShadow = m.castShadow // Stilwechsel (applyStyle) hält sich daran
   m.userData.restyle = s => bauMaterial(key, tier, s) // Stilwechsel: geteiltes Material statt Kopie je Mesh
   m.receiveShadow = true

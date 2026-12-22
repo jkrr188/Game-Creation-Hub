@@ -1,10 +1,10 @@
 // Zu-Fuß-Kit + Bau-Kit: Stadtviertel (world.viertel) und einzelne Häuser (world.haeuser) in die Fuß-Welt setzen.
 // Feste Kollision (ein Rapier-Körper), Türen als kinematische Körper (gehen für Spieler UND Gegner auf),
 // Glas in eigener Gruppe (blockiert Laufen, nicht Kugeln/Sicht), Boden-Art je Tag, Deckungspunkte an Autos/Tonnen/Möbeln.
-import { viertel, haus, bauRapier, licht, Batch, batchGroup, seeded } from '../bau/index.js'
+import { viertel, haus, bauRapier, licht, Batch, batchGroup, seeded, setzeNacht } from '../bau/index.js'
 
-const SURF = { moebel: 'holz', tuer: 'holz', baum: 'holz', auto: 'metall', kabine: 'metall', mast: 'metall', tonne: 'metall', zaun: 'metall', gelaender: 'metall', treppe: 'stein' }
-const COVER = new Set(['auto', 'tonne', 'moebel', 'zaun'])
+const SURF = { moebel: 'holz', tuer: 'holz', baum: 'holz', auto: 'metall', kabine: 'metall', mast: 'metall', tonne: 'metall', zaun: 'metall', gelaender: 'metall', treppe: 'stein', sandsack: 'erde', barrikade: 'holz', schutt: 'stein' }
+const COVER = new Set(['auto', 'tonne', 'moebel', 'zaun', 'sandsack', 'barrikade'])
 
 /** ctx: { W, tier, R, world, root, group(tag) → Kollisionsgruppen, surfOf (Map), cover(x, z, w, d, yaw, h, yUnten, punkte? [[lx, lz, nx, nz]]) } */
 export function buildBau({ W, tier, R, world, root, group, surfOf, cover }) {
@@ -60,12 +60,12 @@ export function buildBau({ W, tier, R, world, root, group, surfOf, cover }) {
   if (city && W.umland !== false) {
     let r = { ...city.bounds }
     for (const k of kulisse) { const p = k.group.position, sb = k.bounds; r = { x0: Math.min(r.x0, sb.x0 + p.x), x1: Math.max(r.x1, sb.x1 + p.x), z0: Math.min(r.z0, sb.z0 + p.z), z1: Math.max(r.z1, sb.z1 + p.z) } }
-    const g = ring(r, (W.viertel.seed ?? 1) * 53 + 3, tier); root.add(g); kulisse.push({ group: g, bounds: r })
+    const g = ring(r, (W.viertel.seed ?? 1) * 53 + 3, tier, W.viertel.krieg > 0 ? 0.08 : 0.35); root.add(g); kulisse.push({ group: g, bounds: r })
   }
   return {
     city, houses, parts, bounds, kulisse,
     setNass(v) { licht.nass.value = Math.max(0, Math.min(1, +v || 0)) }, // nasse Straße mit Pfützen (world.nass)
-    setNacht(v) { licht.nacht = Math.max(0, Math.min(1, v)) },
+    setNacht: setzeNacht,
     // jeden Physik-Schritt: Türen (Spieler + Gegner), Innenleben nah/fern, Lichter; dann Tür-Körper nachziehen
     update(dt, pos, others) {
       // Spieler in einem Haus: Innenleben der anderen Häuser nur noch ganz nah (12 m) → viel weniger Draw-Calls drinnen
@@ -81,7 +81,7 @@ export function buildBau({ W, tier, R, world, root, group, surfOf, cover }) {
 
 // Häuserring als reine Kulisse: Blöcke entlang der Außenkante von rect (Fassade + Fensterreihen nach innen, Flachdach)
 const RING_FASS = ['putz_creme', 'putz_ocker', 'putz_grau', 'putz_weiss', 'ziegel_rot', 'ziegel_hell', 'beton', 'putz_alt']
-function ring(rect, seed, tier) {
+function ring(rect, seed, tier, an = 0.35) {
   const r = seeded(seed), B = new Batch(), D = 14, gap = 1
   const side = (ax, az, ux, uz, len, yaw, ecke) => { // entlang a + u·t, Front zeigt nach innen (lokal +z); ecke = über die Ecken hinaus
     const e0 = ecke ? D + gap : 0
@@ -89,7 +89,7 @@ function ring(rect, seed, tier) {
     while (t < len + e0 - 0.5) {
       const w = Math.min(r.range(10, 18), len + e0 - t), fl = r.int(4, 8), fh = 3.1, H = fl * fh + 0.6
       const m = t + w / 2, cx = ax + ux * m - Math.sin(yaw) * (D / 2 + gap), cz = az + uz * m - Math.cos(yaw) * (D / 2 + gap)
-      const fass = r.pick(RING_FASS), cols = Math.max(1, Math.floor((w - 1) / 2.8)), lit = r() * 0.35
+      const fass = r.pick(RING_FASS), cols = Math.max(1, Math.floor((w - 1) / 2.8)), lit = r() * an
       B.at(cx, 0, cz, yaw, b => {
         b.box({ pz: fass, px: fass, nx: fass, py: 'flachdach' }, [0, H / 2, 0], [w, H, D])
         b.box('sockel', [0, 0.3, D / 2 + 0.02], [w, 0.6, 0.04])

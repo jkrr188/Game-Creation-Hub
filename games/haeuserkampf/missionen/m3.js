@@ -73,7 +73,7 @@ function anSperre(g, L, id, x, z0) {
   for (const ab of [0, 4, -4, 8, -8, 12, -12, 16]) {
     z = z0 + ab
     if (sperre(g, x, z)) break
-    if (ab === 16) g.addBox({ x, z, w: 2.4, h: 1.05, d: 0.5, mat: 'lib:beton_glatt' }) // nirgends Platz: sie steht trotzdem
+    if (ab === 16) g.addBox({ x, z, w: 2.4, h: 1.05, d: 0.5, mat: 'lib:beton_glatt', form: 'betonsperre' }) // nirgends Platz: sie steht trotzdem
   }
   // zwei Sperren als Deckung auf dem Weg dorthin
   sperre(g, x - 2.6, z + 9, 8)
@@ -205,7 +205,7 @@ export default {
   name: 'Zünder',
   ort: 'Tag, nasse Straßen',
   text: 'Zwei Sprengsätze, eine Uhr: Entschärf beide Zünder in vier Minuten. Die Reihenfolge ist frei, ein Treffer bricht das Entschärfen ab.',
-  patch: { world: { zeit: 'tag', nass: 0.6, viertel: { seed: 7 } } },
+  patch: { world: { zeit: 'tag', nass: 0.6, sky: { hdri: 'lib:abendrot', intensity: 0.55, rotateY: 94 }, light: { elevation: 27, color: 0xffd3a0, intensity: 5, exposure: 1, fog: 5, dunst: 0x857a6a }, viertel: { seed: 7 } } },
   par: { zeit: 210, punkte: 2600 },
   schaltetFrei: ['waffe:dmr', 'aufsatz:zielfernrohr'],
   ziele: [

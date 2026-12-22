@@ -303,7 +303,7 @@ export function street(arcade = false, { kampagne = null } = {}) {
         const sperre = (bx, bz, yaw = 0) => {
           const r = (yaw * Math.PI) / 180
           if (![-1.1, 0, 1.1].every((o) => frei(S.hind, bx + Math.cos(r) * o, bz - Math.sin(r) * o, 0.75))) return
-          g.addBox({ x: bx, z: bz, w: 2.4, h: 1.05, d: 0.5, yaw, mat: 'lib:beton_glatt' })
+          g.addBox({ x: bx, z: bz, w: 2.4, h: 1.05, d: 0.5, yaw, mat: 'lib:beton_glatt', form: 'betonsperre' })
           S.hind.push({ x: bx, z: bz, yaw: r, w: 2.4, l: 0.5 })
         }
         sperre(x, start.z - 1.6)

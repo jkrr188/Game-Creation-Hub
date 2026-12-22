@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { PREFS } from './prefs.js'
 import { createWorld, createCar, DT, rotate, CAR_DIMS, HANDLING } from './physics.js'
 import { buildCar, buildRoofGun, buildBarrel, buildCrate, buildRamp, buildRock, buildTree, buildPickup, BUILD } from './models.js'
-import { applyStyle, styleCam } from './styles.js'
+import { applyStyle, loeseLichter, styleCam } from './styles.js'
 import { createFx } from './fx.js'
 import { ergebnis, fehlerListe } from './ergebnis.js'
 import { loadModel, modelSpec, reportModelError, loadTextureSet, groundSpec, loadSky, collectTriangles } from './assets.js'
@@ -634,6 +634,6 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyStyle(ctx, style, quality); return true },
     world: () => ({ model: worldModel?.obj.userData.model || null, onModel: onModel(), spawn: spawnPos && { ...spawnPos }, bounds: { ...bounds }, ground: groundTex?.set.dir || null, sky: !!ctx.sky, surface: (x, z) => surface(x, z) }),
     g, errors: () => fehler.liste, player: () => player,
-    dispose() { fx.clear(); scene.remove(root); for (const r of rockets) scene.remove(r.mesh); world.free() },
+    dispose() { fx.clear(); scene.remove(root); loeseLichter(ctx); for (const r of rockets) scene.remove(r.mesh); world.free() },
   }
 }

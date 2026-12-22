@@ -52,6 +52,7 @@ export function footFahrer(api, { seed = 1, gott = false } = {}) {
   let route = null, routeI = 0, planT = 0, wegpunkt = null, begleitT = 0
   const planZiel = { x: 0, z: 0 }
   // Hänger
+  let pause = false // begleiten: steht absichtlich
   let laeuft = false, ankerT = 0, ankerX = 0, ankerZ = 0, stufe = 0, hopT = 0, hopSeite = 1
   let lageText = 'noch kein Schritt'
 
@@ -181,6 +182,7 @@ export function footFahrer(api, { seed = 1, gott = false } = {}) {
   }
 
   function pruefeHaenger(pl) {
+    if (pause) return // Wartepause beim Begleiten: weder Fortschritt noch Hänger (sonst fiele ein Festhängen nie auf)
     if (!laeuft) { ankerT = 0; stufe = 0; hopT = 0; return }
     if (ankerT === 0) { ankerX = pl.pos.x; ankerZ = pl.pos.z }
     ankerT += DT
@@ -200,7 +202,7 @@ export function footFahrer(api, { seed = 1, gott = false } = {}) {
     inp.moveX = inp.moveY = 0
     inp.fire = inp.aim = inp.jump = inp.sprint = inp.crouch = inp.reload = inp.use = false
     inp.weapon = undefined
-    laeuft = false
+    laeuft = pause = false
     const pl = api.player()
     if (!pl || !pl.alive || g.over) return inp
     if (gott) pl.hp = pl.maxHp
@@ -229,7 +231,8 @@ export function footFahrer(api, { seed = 1, gott = false } = {}) {
     } else if (typ === 'halten') gehen = d > r * 0.5 || !hoehe
     else if (typ === 'begleiten') {
       begleitT = (begleitT + DT) % 4.5   // 3 s gehen, 1,5 s warten: der Begleiter kommt nach
-      gehen = begleitT < 3 && (d > r * 0.5 || !hoehe)
+      gehen = d > r * 0.5 || !hoehe
+      if (gehen && begleitT >= 3) { gehen = false; pause = true }
     } else if (typ === 'ausschalten') gehen = true
     else gehen = d > Math.max(0.4, r * 0.5) || !hoehe
     // Im Kampf nur weiterlaufen, wenn das Ziel es verlangt

@@ -420,14 +420,18 @@ export const currentStyle = () => activeStyle
 // Kamera je Stil (Miniatur: höher, steiler – Blick wie auf eine Modell-Landschaft). h = Faktor Höhe, pitch = zusätzliche Neigung (rad)
 const NOCAM = { h: 1, pitch: 0 }
 export const styleCam = () => STYLES[activeStyle]?.cam || NOCAM
+/** Sonne und Himmelslicht eines Laufs entfernen. Gehört in jedes dispose(): sonst scheint nach einem Missionswechsel die alte Sonne weiter. */
+export function loeseLichter({ scene, lights }) {
+  for (const l of lights) { dropCsm(l); scene.remove(l, ...(l.target ? [l.target] : [])); l.dispose?.() } // DirectionalLight.dispose() gibt auch shadow.map frei
+  lights.length = 0
+}
 export function applyStyle(ctx, style, quality = 'high') {
   const { scene, renderer, lights } = ctx
   style = styleId(style)
   const pal = PALETTES[style], base = styleBase(style), Ls = LIGHT[style]
   activeStyle = style; lowDetail = quality === 'low'
   // Alte Lichter samt Schattenkarte (Ultra: 4096²) sofort freigeben, nicht erst beim GC
-  for (const l of lights) { dropCsm(l); scene.remove(l); l.dispose?.() } // DirectionalLight.dispose() gibt auch shadow.map frei
-  lights.length = 0
+  loeseLichter(ctx)
   // Werkstatt (Ansicht → Licht & Schatten): 'auto' = wie die Stufe (Niedrig: aus), 'off' = aus, Zahl = eigene Schärfe auf jeder Stufe
   const shadows = shadowsOn(quality)
   renderer.shadowMap.enabled = shadows
@@ -480,6 +484,7 @@ export function applyStyle(ctx, style, quality = 'high') {
   if (elDeg < 16) sun.shadow.normalBias *= 2 // flache Sonne: lange Schatten, sonst Streifen auf dem Boden
   if (style === 'realistic') { if (L.color) sun.color.set(L.color); if (L.intensity) sun.intensity = L.intensity; if (L.sky) hemi.color.set(L.sky); if (L.exposure) renderer.toneMappingExposure = L.exposure
     if (L.fog != null && scene.fog) { if (scene.fog.isFogExp2) scene.fog.density *= L.fog; else { scene.fog.near /= Math.max(0.05, L.fog); scene.fog.far /= Math.max(0.05, L.fog) } } } // fog: Faktor Nebeldichte (0.5 = halb so dicht)
+  if (style === 'realistic' && L.dunst != null && scene.fog) scene.fog.color.set(L.dunst) // Farbe des Dunstes statt der Horizontfarbe des Himmels
   // Tiefe Sonne von Hand: wärmer
   if (PREFS.sunEl === 'tief' || PREFS.sunEl === 'morgen') sun.color.lerp(new THREE.Color(0xffa860), PREFS.sunEl === 'tief' ? 0.55 : 0.3)
   // Ansicht: Sonnenkraft, Himmel-Helligkeit, Nebel-Dichte + Farbe, Sichtweite

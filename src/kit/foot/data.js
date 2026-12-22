@@ -144,10 +144,12 @@ export function evalCount(expr, wave) { if (typeof expr === 'number') return exp
 
 // ---------- Tageszeit (world.zeit) ----------
 // Fertige Stimmungen: Himmel + Sonne + Nacht-Wert (Fenster/Laternen im Bau-Kit). world.sky/world.light ändern einzelne Werte.
+// Sonne steht am Nordende der Längsstraßen (Blickrichtung der Kampagne): lange Schatten kommen einem entgegen.
+// sky.rotateY passt zur Sonne: Leuchten im Bild 'abendrot' steht bei azimuth 52 + rotateY, in 'mittag_wolken' bei 56 + rotateY.
 export const ZEITEN = {
-  tag: { sky: { hdri: 'lib:mittag_wolken', intensity: 1 }, light: { elevation: 38, azimuth: 150, color: 0xfff0dc, intensity: 3.4 }, nacht: 0 },
-  abend: { sky: { hdri: 'lib:abendrot', intensity: 0.6, rotateY: 95 }, light: { elevation: 9, azimuth: 35, color: 0xff9c55, intensity: 4.4, exposure: 0.95, fog: 0.5 }, nacht: 0.75 },
-  nacht: { sky: { hdri: 'lib:abendrot', intensity: 0.07, rotateY: 95 }, light: { elevation: 32, azimuth: 210, color: 0x8ea6d8, intensity: 0.55, exposure: 1.35, sky: 0x2a3550, fog: 0.6 }, nacht: 1 },
+  tag: { sky: { hdri: 'lib:mittag_wolken', intensity: 0.85, rotateY: 90 }, light: { elevation: 38, azimuth: 146, color: 0xffe9cc, intensity: 3.6, fog: 2.2, dunst: 0xa39d92 }, nacht: 0 },
+  abend: { sky: { hdri: 'lib:abendrot', intensity: 0.62, rotateY: 114 }, light: { elevation: 15, azimuth: 167, color: 0xff8f47, intensity: 6, exposure: 0.95, fog: 3.2, dunst: 0xb8754a }, nacht: 0.75 },
+  nacht: { sky: { hdri: 'lib:abendrot', intensity: 0.065, rotateY: 114 }, light: { elevation: 34, azimuth: 215, color: 0x8aa8e8, intensity: 1.7, exposure: 1.35, sky: 0x24304e, fog: 2.4, dunst: 0x1a1c26 }, nacht: 1 },
 }
 
 // ---------- Kleinkram, den mehrere Module der Laufzeit teilen ----------
