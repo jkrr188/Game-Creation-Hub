@@ -154,6 +154,9 @@ const spec = defineGame({
       if (s.unlocked && near(exit,p)){
 const record=g.record('saved-waves',s.wave)
 g.end({ title: 'Signal empfangen', text: 'Evakuiert nach ' + s.wave + ' Wellen · ' + g.score + ' Punkte · Rekord '+record.best+' Wellen' })}
+      // Ziel für Probespiel und Musik: Batterie, Mast oder Ufer; beim Durchhalten am Mast bleiben
+      const ziel = s.unlocked ? exit : s.cargo || s.power === 3 ? home : s.sites.find(o => !o.empty)
+      g.ziel = ziel ? { typ: s.power === 3 && !s.unlocked ? 'halten' : 'erreichen', pos: ziel, r: 4 } : null
       g.info = 'Mast ' + s.power + '/3 · ' + (s.unlocked ? 'Zum Ufer' : s.cargo ? 'Zum Mast' : s.power === 3 ? 'Durchhalten' : 'Batterie holen') + ' · ' + Math.ceil(s.next) + ' s'
     },
   },
