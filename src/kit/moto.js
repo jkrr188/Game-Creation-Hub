@@ -75,16 +75,18 @@ function fly(v, theta, h, end, g) {
 // Sprung so bauen, dass das geplante Tempo knapp vor der Mitte des Landehangs aufsetzt. Merkt sich das Tempo-Fenster am
 // Rampenfuß (min/max): langsamer = zu kurz, schneller = über den Hang hinaus ins Flache. Gibt das Tempo nach dem Aufsetzen zurück.
 const HIT = 0.45, SLOPE = 4.6
-function fitJump(f, B) {
-  const v = f.vLip, g = B.gravity, th = f.theta
-  f.land = f.landH * SLOPE
-  const hit = fly(v, th, f.h, f.landH * (1 - HIT) ** 1.3, g)
-  f.gap = Math.round(Math.max(6, f.bus ? f.bus * 4 + 2 + f.landH * 1.8 : 0, hit.x - HIT * f.land))
+// def.landing / f.long = Landehang länger (1 = Standard), def.hit = wo das geplante Tempo aufsetzt (0.45 = knapp vor der Mitte):
+// langer Hang + frühes Aufsetzen = weites Tempo-Fenster, auch Vollgas landet noch im Hang
+function fitJump(f, B, def = {}) {
+  const v = f.vLip, g = B.gravity, th = f.theta, at = f.hit ?? def.hit ?? HIT, long = f.long ?? def.landing ?? 1
+  f.land = f.landH * SLOPE * long
+  const hit = fly(v, th, f.h, f.landH * (1 - at) ** 1.3, g)
+  f.gap = Math.round(Math.max(6, f.bus ? f.bus * 4 + 2 + f.landH * 1.8 : 0, hit.x - at * f.land))
   const solve = ok => { let a = 0.3, c = 1.8; for (let i = 0; i < 18; i++) { const q = (a + c) / 2; if (ok(q)) c = q; else a = q } return c }
   const lo = solve(q => fly(v * q, th, f.h, f.landH, g).x >= f.gap + 0.5), hi = solve(q => fly(v * q, th, f.h, f.landH * 0.1, g).x >= f.gap + 0.85 * f.land)
   const foot = q => Math.sqrt(Math.max(16, f.v0 * f.v0 + v * v * (q * q - 1)))
   f.min = foot(lo); f.max = foot(hi)
-  const a = Math.atan(1.3 / SLOPE * (1 - HIT) ** 0.3), impact = -hit.vy * Math.cos(a) - hit.hv * Math.sin(a)
+  const a = Math.atan(1.3 / (SLOPE * long) * (1 - at) ** 0.3), impact = -hit.vy * Math.cos(a) - hit.hv * Math.sin(a)
   return (hit.hv * Math.cos(a) - hit.vy * Math.sin(a)) * (1 - landLoss(impact))
 }
 
@@ -106,8 +108,8 @@ function design(def, B) {
         drive(f.up, face)
         f.theta = face(f.up * 0.93); f.vLip = v
         if (skill) {
-          f.landH ??= f.h; v = fitJump(f, B)
-          drive(f.land * (1 - HIT), () => -Math.atan(0.8 / SLOPE)); u += featLen(f); continue
+          f.landH ??= f.h; v = fitJump(f, B, def)
+          drive(f.land * (1 - (f.hit ?? def.hit ?? HIT)), () => -Math.atan(0.8 / SLOPE)); u += featLen(f); continue
         }
         // Kurze Lücke, langer Landehang: ab rund 65 % des möglichen Tempos kommt man rüber, und wer voll
         // durchzieht, landet immer noch im Hang. landH höher als h = Step-up, niedriger = Step-down
@@ -156,7 +158,7 @@ function buildTrack(def) {
   const nx = Math.ceil(Math.max(...pts.map(p => p.x)) + 60) - x0 + 1, nz = Math.ceil(Math.max(...pts.map(p => p.z)) + 60) - z0 + 1
   const ambient = (x, z) => {
     const e = Math.min(x - x0, z - z0, x0 + nx - 1 - x, z0 + nz - 1 - z)
-    return BASE + 1.8 * Math.sin(x * 0.021 + 0.7) * Math.cos(z * 0.016) + 1.1 * Math.sin((x + z) * 0.037) + (13 + 4*Math.sin(x*.085 + z*.06) + 2.8*Math.sin(x*.16-z*.12)) * (1 - smooth(0, def.id ? 14 : 34, e))
+    return BASE + (def.base ?? 1) * (1.8 * Math.sin(x * 0.021 + 0.7) * Math.cos(z * 0.016) + 1.1 * Math.sin((x + z) * 0.037)) + (13 + 4*Math.sin(x*.085 + z*.06) + 2.8*Math.sin(x*.16-z*.12)) * (1 - smooth(0, def.id ? 14 : 34, e))
   }
   const raw = pts.map(p => ambient(p.x, p.z))
   const avg = (get, r) => pts.map((_, i) => { let a = 0, c = 0; for (let j = -r; j <= r; j += 4) { a += get((i + j + N) % N); c++ } return a / c })
@@ -175,7 +177,7 @@ function buildTrack(def) {
   for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
     const c = iz * nx + ix, X = ix + x0, Z = iz + z0, amb = ambient(X, Z), i = near[c]
     // Weite Hügel nur abseits der Strecke (nah an der Strecke bleibt alles wie geplant)
-    const hill = (def.id ? .35 : .32) * (5.5 * Math.sin(X * 0.0105 + 1.3) * Math.cos(Z * 0.0125 - 0.4) + 2.4 * Math.sin(X * 0.026 + Z * 0.019) + 3)
+    const hill = (def.id ? .35 : .32) * (def.hills ?? 1) * (5.5 * Math.sin(X * 0.0105 + 1.3) * Math.cos(Z * 0.0125 - 0.4) + 2.4 * Math.sin(X * 0.026 + Z * 0.019) + 3)
     H[c] = amb + hill
     if (i < 0) continue
     const p = pts[i], dx = X - p.x, dz = Z - p.z
@@ -893,9 +895,11 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     b.back += ((lean ? 1 : 0) - b.back) * Math.min(1, dt * 9)
     // Gas und Bremse wandern weich: kurz antippen = dosieren, durchdrücken = Vollgas.
     const move = (from, to, up, down) => from + clamp(to - from, -down * dt, up * dt)
-    b.gas = move(b.gas, ri.clutch || hand ? 0 : clamp(thr, 0, 1), b.gas < 0.75 ? 3 : 1.2, 5); b.brk = move(b.brk, Math.max(0, -thr), 5, 10)
+    b.gas = move(b.gas, ri.clutch || hand ? 0 : clamp(thr, 0, 1), B.gasUp ?? (b.gas < 0.75 ? 3 : 1.2), 5); b.brk = move(b.brk, Math.max(0, -thr), 5, 10) // gasUp = Gas geht schneller auf (Arcade)
     const c = T.cell(b.x, b.z), idx = T.near[c], onTrack = building && T.dirt[c]>.5 || T.lat[c] < T.W + 1.5
-    b.steer += (st - b.steer) * Math.min(1, dt * 9)
+    // Lenker folgt der Eingabe: Tastatur weich (steerIn beim Einlenken, steerOut beim Zurückstellen), Controller direkt (padSteer)
+    const sIn = auto ? 9 : ri.pad ? (B.padSteer ?? 9) : (B.steerIn ?? 9), sOut = auto || ri.pad ? sIn : (B.steerOut ?? sIn)
+    b.steer += (st - b.steer) * Math.min(1, dt * (Math.abs(st) > Math.abs(b.steer) && st * b.steer >= 0 ? sIn : sOut))
     if (b.ground) {
       if (SKILL) cornerCheck(idx, c, dt)
       const front = slope(b.x, b.z, b.hd, 0, 1)
@@ -918,7 +922,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
         }
         b.balanceMetres=0
       }
-      const rate = (1-.62*Math.min(1,b.lift))*Math.min(B.turn, Math.abs(b.speed) * 0.35) / (1 + Math.abs(b.speed) * 0.02)
+      const rate = (1-.62*Math.min(1,b.lift))*Math.min(B.turn, Math.abs(b.speed) * 0.35) / (1 + Math.abs(b.speed) * (B.turnFade ?? 0.02))
       b.yaw += b.steer * rate * dt * (b.speed < 0 ? -1 : 1) * (hand ? 1.7 : 1)
       if (!building && idx >= 0 && onTrack && b.speed > 4) { // leichte Spurhilfe: Anlieger tragen einen mit
         const tp = T.pts[idx], off = (b.x - tp.x) * Math.cos(tp.yaw) - (b.z - tp.z) * Math.sin(tp.yaw)
@@ -934,7 +938,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
         // Handbremse: Hinterrad rutscht, das Heck darf weiter herum; nach dem Loslassen fängt es sich weich
         b.slide = hand ? 0.95 : Math.max(0.6, b.slide - dt * 0.8)
         // Anspruchsvolle Strecke: schon ab halbem Gas geht Seitenhalt verloren (voll auf: ein Viertel) – in der Kurve dosieren, am Ausgang aufdrehen
-        const max = (1-wet*.23)*(onTrack ? B.grip + bank : B.grip * 0.6) * (SKILL ? 1 - 0.5 * clamp(b.gas - 0.5, 0, 0.5) : 1 - clamp(b.gas - B.cruise, 0, 1)) * (hand ? 0.6 : 1) * clamp(b.n, 0.3, 1.25) / Math.abs(b.speed), slip = clamp(wrap(b.yaw - b.hd), -b.slide, b.slide)
+        const max = (1-wet*.23)*(onTrack ? B.grip + bank : B.grip * 0.6) * (SKILL ? 1 - (B.gasSlip ?? 0.5) * clamp(b.gas - 0.5, 0, 0.5) : 1 - clamp(b.gas - B.cruise, 0, 1)) * (hand ? 0.6 : 1) * clamp(b.n, 0.3, 1.25) / Math.abs(b.speed), slip = clamp(wrap(b.yaw - b.hd), -b.slide, b.slide)
         if (hand && b.speed > 4 && Math.random() < 0.5) dust(2)
         b.yaw = b.hd + slip; turn = clamp(slip * 12, -max, max); b.hd += turn * dt
         b.speed -= Math.sign(b.speed) * Math.max(0, Math.abs(slip) - 0.08) * 12 * dt
@@ -963,11 +967,12 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       const p = ri.weight || (ri.pad && (ri.rt||ri.lt) ? 0 : air.armP ? thr : 0), y = auto ? 0 : st, hv = Math.hypot(b.vx, b.vz), hd = hv > 1 ? Math.atan2(b.vx, b.vz) : b.yaw
       const drag = 1 - 0.0015 * Math.hypot(hv, b.vy) * dt; b.vx *= drag; b.vy *= drag; b.vz *= drag
       // Wie beim echten Motorrad: Gas dreht nach hinten (Nase hoch), Bremse nach vorne. Ohne Eingabe folgt die Nase der Flugkurve
+      const AS = ri.pad ? (B.padAssist ?? B.assist) : B.assist // Controller: eigene (meist kleinere) Landehilfe
       if (Math.abs(p) > 0.1) b.pv = clamp(b.pv + p * B.airPitch * dt, -5.2, 5.2)
-      else b.pv += (wrap(Math.atan2(b.vy, Math.max(hv, 1)) - b.pitch) * B.assist - (b.pv - arcRate()) * 3) * dt
+      else b.pv += (wrap(Math.atan2(b.vy, Math.max(hv, 1)) - b.pitch) * AS - (b.pv - arcRate()) * 3) * dt
       const off = wrap(b.yaw - hd)
-      const home = (1 - smooth(.15,.55,airLeft())) * Math.min(1,B.assist/2)
-      b.yv = whipRate(off, b.yv, y*(1-home), B.airSpin, B.assist, b.y-H(b.x,b.z), b.vy, dt)
+      const home = (1 - smooth(.15,.55,airLeft())) * Math.min(1,AS/2)
+      b.yv = whipRate(off, b.yv, y*(1-home), B.airSpin, AS, b.y-H(b.x,b.z), b.vy, dt)
       b.pitch += b.pv * dt; b.yaw += b.yv * dt; air.pitch += b.pv * dt; air.yaw += b.yv * dt
       air.whip = Math.max(air.whip, Math.abs(wrap(b.yaw - hd)))
       if(rear)b.pv-=4*dt
@@ -1119,9 +1124,13 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       camera.lookAt(look); camQ.copy(camera.quaternion); camY = b.y
     } else if (ego) {
       // Kopf gleicht Neigung aus und schaut Richtung Landung; erst beim Salto dreht der Blick voll mit
+      // spec.bike.cam (alles freiwillig): head = Kopf nickt beim Gas/Bremsen und schwingt beim Einfedern nach, rumble = Rütteln vom Boden
+      const EC = B.cam || {}, head = EC.head ?? 0, rum = EC.rumble ?? 1
       const wp = wrap(b.pitch+.28*b.lift), full = smooth(0.7, 1.4, Math.abs(wp))
-      want.setFromEuler(E.set(-wp * (0.5 + 0.5 * full), b.yaw - whipOff() * 0.6, b.lean * (b.ground ? 0.6 : 0.3))).multiply(FLIP); camQ.slerp(want, k(b.ground ? 16 : 30))
-      cp3.set(b.side * b.trick * 0.35 - pst.whip * 0.3, 1.58 - b.sus * 0.8 + b.trick * 0.35 + (b.ground ? Math.sin(clock * 32) * spd * 0.0006 : 0), -0.25 - b.trick * 0.5 - b.back * 0.1).applyQuaternion(m.quaternion)
+      const nod = b.ground ? head * ((b.brk || 0) * 0.07 - (b.gas || 0) * 0.035 - b.sus * 0.25) : 0
+      const jig = b.ground ? (Math.sin(clock * 32) + 0.6 * Math.sin(clock * 53 + 1.3) + 0.35 * Math.sin(clock * 9.7)) * spd * 0.0006 * rum : 0
+      want.setFromEuler(E.set(-wp * (0.5 + 0.5 * full) + nod + jig * 0.6 * head, b.yaw - whipOff() * 0.6, b.lean * (b.ground ? 0.6 : 0.3) + jig * 0.4 * head)).multiply(FLIP); camQ.slerp(want, k(b.ground ? 16 - head * 5 : 30))
+      cp3.set(b.side * b.trick * 0.35 - pst.whip * 0.3, 1.58 - b.sus * (0.8 + head * 0.25) + b.trick * 0.35 + jig, -0.25 - b.trick * 0.5 - b.back * 0.1 - (b.brk || 0) * head * 0.06).applyQuaternion(m.quaternion)
       camera.position.copy(m.position).add(cp3); camera.quaternion.copy(camQ)
     } else {
       // Verfolger: nah dran (4,2 m hinter, 1,9 m über dem Fahrer), Feder mit Höchst-Abstand statt reinem Nachziehen.
@@ -1134,7 +1143,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       look.set(b.x + Math.sin(hd) * 1.5, camY + 1.05 + (b.y - camY) * 0.6, b.z + Math.cos(hd) * 1.5); camera.lookAt(look); camQ.copy(camera.quaternion)
     }
     const sh = fx.shakeOffset() * 0.3; camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh
-    camera.fov += (Math.min(ego ? 84 : 68, (ego ? 76 : 60) + spd * 0.3) - camera.fov) * k(5); camera.updateProjectionMatrix()
+    const eFov = B.cam?.fov ?? 76, eMax = B.cam?.maxFov ?? 84
+    camera.fov += (Math.min(ego ? eMax : 68, (ego ? eFov : 60) + spd * 0.3) - camera.fov) * k(5); camera.updateProjectionMatrix()
     // Gegner direkt vor der Linse (oder zwischen Kamera und Spieler) ausblenden, sonst füllen sie das Bild
     for (const rv of rivals.riders) rv.model.bike.visible = !fixedCam?.solo && (!!fixedCam || ego || !blocksView(rv.st))
     if (fixedCam) { const c = fixedCam; camera.position.set(c.x, c.y, c.z); camera.lookAt(c.tx, c.ty, c.tz); camera.fov = c.fov || 50; camera.updateProjectionMatrix(); r.visible = !model.noRider }

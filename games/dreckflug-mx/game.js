@@ -12,7 +12,7 @@ export default defineGame({
   // Vorschläge für „Assets suchen“ im Hub, je Kategorie (all = Alles)
   assetIdeas: { all: ['Motocross-Bike', 'Helm', 'Rampe', 'Zuschauer'], places: ['Motocross-Strecke', 'Steinbruch', 'Scheune', 'Tribüne'], ground: ['Erde', 'Schlamm', 'Gras', 'Sand'], sky: ['Sonnenuntergang', 'Bewölkt', 'Klarer Himmel', 'Gewitter'] },
   artStyles: {
-    realistic: { name: 'Alpine MX', description: 'Waldboden, kühles Grün und Naturlicht', accent: '#ffc22b', grass: 0xc7d5b6, road: 0xf3e3d6, leaves: 0xc1dbce, kit: 0xfff8ef },
+    realistic: { name: 'Alpine MX', description: 'Sonnige Hügel, sattes Grün, heller Dreck', accent: '#ffcf2b', grass: 0xd8f0a6, road: 0xffe8cc, leaves: 0xcbf0b2, kit: 0xffffff },
     goldstunde: { name: 'Red Clay', description: 'Roter Lehm im tiefen Abendlicht', accent: '#ff995a', grass: 0xe7be85, road: 0xffab7b, leaves: 0xffc073, kit: 0xffe6d0 },
     neon: { name: 'Night Circuit', description: 'Petrolblau mit leuchtenden Streckenrändern', accent: '#65efde', grass: 0x78a4c4, road: 0x99d1f6, leaves: 0x65a6bc, kit: 0xbfeaff },
     comic: { name: 'Race Ink', description: 'Tusche, Ocker und kräftige Kontraste', accent: '#ffda49', grass: 0x9cad52, road: 0xde8542, leaves: 0xb8ef97, kit: 0xffefb5 },
@@ -25,8 +25,9 @@ export default defineGame({
   graphics: { preset: 'rennspiel', draw: 220, fog: 120, scale: '100', relief: 130, grass: 200, shadowDist: 75, lod: 130, aniso: '16', aoAmt: 45, motionAmt: 35, bloomAmt: 50, bloomThr: 120, ca: 0, sharp: 0, vigAmt: 80, contrast: 106 },
   // Böden aus der eingebauten Bibliothek (assets/library, CC0): Realistisch echte Fotos, Toon/Low-Poly bleibt gemalt
   // Himmel (HDRI) + Sonne nur in Realistisch: echter Wolkenhimmel, Spiegelungen, lange Schatten am Vormittag
-  world: { ground: { texture: 'assets/grass-001/', tile: 4 }, sky: { hdri: 'lib:mittag_wolken', intensity: 0.8, styles: ['realistic'] }, light: { elevation: 30, azimuth: 150, color: 0xffeccf, intensity: 4.2, fog: 0.55 } },
-  camera: ['chase', 'ego'],
+  // Stimmung: sonniger später Vormittag über offenem Hügelland, kräftiges Grün, heller Dreck, klare Fernsicht mit wenig Dunst
+  world: { ground: { texture: 'assets/grass-001/', tile: 4 }, sky: { hdri: 'lib:mittag_wolken', intensity: 1, rotateY: 94, styles: ['realistic'] }, light: { elevation: 38, azimuth: 150, color: 0xfff0d8, intensity: 4.6, exposure: 1, sky: 0xa8c8ec, fog: 0.45, dunst: 0xc2d8ee } },
+  camera: ['ego', 'chase'], // Start in Helmsicht, C = Verfolger
   touchLabels: ['🦸', 'HOCH', '↺'],
   keys: [
     ['W / ↑', 'Gas (antippen = dosieren, halten = Vollgas)'], ['S / ↓', 'Bremse'], ['A D', 'lenken'],
@@ -40,8 +41,15 @@ export default defineGame({
 
   // Motorrad: Tempo in m/s (W halten = Vollgas, rund 134 km/h). cruise = Gasstellung, für die normale Sprünge geplant sind (0.9 = auch mit Vollgas noch im Landehang)
   // grip = Seitenhalt der Reifen, assist = Ausricht-Hilfe in der Luft, weight = Gewicht in kg (schwerer = zieht langsamer hoch)
-  // Spaß-Bike: dreht und whippt in der Luft flotter als echt, mehr Landehilfe. model = dein Motorrad (die blaue Variante der Datei)
-  bike: { topSpeed: 40, accel: 28, cruise: 0.9, brake: 22, turn: 1.6, grip: 16, gravity: 9.81, airPitch: 15, airSpin: 8.5, assist: 3.2, weight: 175,
+  // Arcade-Bike für die Tastatur: W durchdrücken (gasUp = Gas sofort offen), viel Grip, schnelle Lenkung, fette Whips,
+  // starke Landehilfe richtet jeden Whip vor dem Aufsetzen wieder gerade. Erdschwerkraft, damit die Sprünge echt hoch wirken.
+  // steerIn/steerOut = wie schnell der Lenker der Taste folgt, turnFade = Lenkung wird bei Tempo sanfter,
+  // gasSlip = wie viel Seitenhalt Vollgas in der Kurve kostet. Controller: padSteer + padAssist (weniger Landehilfe = echter)
+  // cam = Helmsicht: fov Sichtfeld (Grad), maxFov bei Vollgas, head = Kopf nickt/federt mit, rumble = Rütteln vom Boden
+  // model = dein Motorrad (die blaue Variante der Datei)
+  bike: { topSpeed: 38, accel: 30, cruise: 0.9, brake: 24, turn: 1.9, grip: 21, gravity: 9.81, airPitch: 13, airSpin: 10.5, assist: 3.4, weight: 175,
+    steerIn: 10, steerOut: 12, turnFade: 0.015, gasSlip: 0.1, gasUp: 6, padSteer: 8, padAssist: 1.6,
+    cam: { fov: 74, maxFov: 84, head: 0.5, rumble: 1 },
     model: { url: 'assets/mid-poly-dirt-bike/model.glb', rotateY: 180, only: 'dirt_bikeblue' } },
 
   // Regler links im Hub („Werte“). show = Anzeige-Faktor (m/s × 3,6 = km/h). Joni kann sie live verstellen.
@@ -69,56 +77,48 @@ export default defineGame({
   // Hindernis-Typen: start, table, double (Extras: fill = Lücke aufgefüllt, bus, cows, ring, name), whoops, rollers, turbo
   track: {
     width: 6,
-    surface: { texture: 'lib:schlamm_reifenspuren', tile: 4, styles: ['realistic'] }, // Fahrbahn-Belag (Band über der Strecke)
-    skill: true,    // anspruchsvoll: Kurven brauchen Bremse + Linie, jeder Sprung passt zum Tempo, das man dort wirklich haben kann
-    version: 2,     // hochzählen, wenn die Strecke neu ist (eigene Bestzeit)
+    surface: { texture: 'lib:erde_trocken', tile: 4, styles: ['realistic'] }, // heller, trockener Dreck (Band über der Strecke)
+    skill: true,    // jeder Sprung passt zum Tempo, das man dort wirklich haben kann
+    version: 4,     // hochzählen, wenn die Strecke neu ist (eigene Bestzeit)
     cornerSpeed: 22, // nur ohne skill: angenommenes Tempo am Kurvenausgang
-    runout: 24,     // Platz zum Bremsen vor der Kurve
-    // run = Anlauf davor, up = Rampenlänge, h = Höhe, slow: 0.7 = mit 70 % des möglichen Tempos anfahren (vorher bremsen, orange Tafel),
-    // ohne slow = voll durchziehen, gas: 1 = rote Tafel + Flammen. landH = Höhe der Landung (höher als h: Step-up, niedriger: Step-down).
-    // Weite, Landehang und Tempo-Fenster rechnet der Streckenplaner aus. Kleinerer Kurvenradius = stärker bremsen.
-    // Die Runde läuft als Schlange: zwei Haarnadeln liegen nebeneinander, deshalb die 2. Gerade immer deutlich länger als die 3. lassen.
+    runout: 18,     // Platz vor der Kurve
+    // Große Landungen: landing = Landehang doppelt so lang, hit = geplantes Tempo setzt schon im oberen Drittel auf.
+    // So landet man von gut 80 % Tempo bis Vollgas im Hang; wer zu langsam ist, kommt auf dem aufgefüllten Table (fill) runter.
+    landing: 2, hit: 0.3,
+    hills: 2, base: 1.3, // offenes Hügelland: große Hügel neben der Strecke, die Strecke selbst rollt sanft mit
+    // run = Anlauf davor, up = Rampenlänge, h = Höhe, slow: 0.85 = mit 85 % des möglichen Tempos geplant (Vollgas passt trotzdem),
+    // gas: 1 = rote Tafel + Flammen. landH = Höhe der Landung (höher als h: Step-up, niedriger: Step-down).
+    // Weite, Landehang und Tempo-Fenster rechnet der Streckenplaner aus.
+    // Layout: zwei gleiche Hälften (Gerade lang – Rechts 70 – Gerade mittel – Links 25 – Rechts 135), deshalb schließt die Runde sauber.
+    // Die Geraden haben feste Längen: gegenüberliegende Geraden müssen gleich lang bleiben (280 / 210).
     segments: [
-      ['S', 0, [
+      ['S', 280, [
         { at: 8, type: 'start' },
-        // 1 Startgerade: Vollgas aus dem Gatter, vor dem Table runterbremsen, danach Sprint in die erste Kurve
-        { run: 60, type: 'double', up: 10, h: 2.8, slow: 0.58, fill: true, name: 'HOLESHOT' },
+        // 1 Startgerade: Vollgas aus dem Gatter über den Holeshot-Table, dann der größte Sprung der Strecke
+        { run: 45, type: 'double', up: 14, h: 2.8, landH: 3.2, slow: 0.8, fill: true, name: 'HOLESHOT' },
+        { run: 22, type: 'double', up: 16, h: 3.4, landH: 3.8, slow: 0.85, fill: true, ring: true, name: 'MONSTER' },
       ]],
-      ['R', 90, 22],
-      ['S', 0, [
-        // 2 Treppe: hoch aufs Plateau, von oben wieder runter, dann Waschbrett bis zur Haarnadel
-        { run: 14, type: 'double', up: 10, h: 2.6, landH: 3.8, slow: 0.7, fill: true, name: 'TREPPE HOCH' },
-        { run: 16, type: 'double', up: 11, h: 3.4, landH: 2.6, slow: 0.7, ring: true, name: 'TREPPE RUNTER' },
-        { run: 14, type: 'whoops', n: 8, len: 3, h: 0.6 },
+      ['R', 70, 42],
+      ['S', 210, [
+        // 2 Hoch hinaus aufs Plateau, dann vom Plateau über die Kühe runter
+        { run: 18, type: 'double', up: 14, h: 2.8, landH: 4.2, slow: 0.85, fill: true, name: 'SKY STEP' },
+        { run: 16, type: 'double', up: 14, h: 3.6, landH: 2.8, slow: 0.85, cows: 3, ring: true, name: 'KUHFLUG' },
       ]],
-      ['R', 180, 18], // Haarnadel
-      ['S', 0, [
-        // 3 Whip-Table: steile Kante, viel Höhe – hier A oder D halten
-        { run: 12, type: 'double', up: 10, h: 3.4, slow: 0.75, fill: true, ring: true, name: 'WHIP IT!' },
-        { run: 16, type: 'double', up: 9, h: 2.6, slow: 0.7 },
+      ['L', 25, 40], // Schwung nach links …
+      ['R', 135, 40], // … und die lange Rechts-Schleife zurück
+      ['S', 280, [
+        // 3 Whip-Gerade: hoher Table mit viel Luftzeit, dann über die Busse
+        { run: 30, type: 'double', up: 15, h: 3.2, landH: 3.4, slow: 0.85, fill: true, ring: true, name: 'WHIP CITY' },
+        { run: 22, type: 'double', up: 15, h: 3.2, slow: 0.85, bus: 2, ring: true, name: 'BUSBAHNHOF' },
       ]],
-      ['L', 180, 18], // Haarnadel zurück
-      ['S', 0, [
-        // 4 Rhythmus: drei kleine Sprünge, dazwischen kurz Gas weg – wer einen verpatzt, verliert die ganze Kette
-        { run: 12, type: 'double', up: 8, h: 2, slow: 0.68, fill: true, name: 'RHYTHMUS' },
-        { run: 12, type: 'double', up: 8, h: 2, slow: 0.68 },
-        { run: 12, type: 'double', up: 8, h: 2, slow: 0.68, fill: true },
+      ['R', 70, 42],
+      ['S', 210, [
+        // 4 Wellen zum Pumpen, dann der Zielsprung vor der letzten Schleife
+        { run: 14, type: 'rollers', n: 4, len: 7, h: 0.9 },
+        { run: 20, type: 'double', up: 15, h: 3, landH: 3.4, slow: 0.85, fill: true, ring: true, name: 'ZIELSPRUNG' },
       ]],
-      // S-Kurve: links anbremsen, umlegen, rechts mit Schwung raus – der Schwung reicht gerade für die Kühe
-      ['L', 40, 30],
-      ['R', 130, 24],
-      ['S', 0, [
-        // 5 Der einzige Vollgas-Sprung: klappt nur mit sauberem Kurvenausgang
-        { run: 10, type: 'double', up: 12, h: 2.8, gas: 1, cows: 3, ring: true, name: 'KUHFLUG' },
-      ]],
-      ['R', 90, 20],
-      ['S', 0, [
-        // 6 Klippe hoch, über die Busse, Zielsprung
-        { run: 16, type: 'double', up: 11, h: 2.8, landH: 4, slow: 0.72, fill: true, name: 'KLIPPE' },
-        { run: 16, type: 'double', up: 11, h: 3.2, slow: 0.72, bus: 2, ring: true, name: 'BUSBAHNHOF' },
-        { run: 16, type: 'double', up: 10, h: 2.8, slow: 0.7, fill: true, name: 'ZIELSPRUNG' },
-      ]],
-      ['R', 90, 24],
+      ['L', 25, 40],
+      ['R', 135, 40],
     ],
   },
 
