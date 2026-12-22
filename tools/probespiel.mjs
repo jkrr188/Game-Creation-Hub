@@ -7,11 +7,9 @@
 // Missionen nacheinander; der Spielstand bleibt dabei unberührt. --gott: der Bot ist unverwundbar – der Lauf soll
 // Fehler finden und nicht an der Schwierigkeit scheitern. Ende mit Code 1 bei Fehlern im Spiel oder auf der Seite,
 // mit --gott auch, wenn eine Mission nicht geschafft wurde.
-import { createServer } from 'node:http'
-import { readFileSync, existsSync, statSync } from 'node:fs'
-import { join, extname, resolve, sep } from 'node:path'
-import { createRequire } from 'node:module'
-const require = createRequire(import.meta.url)
+import { existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { serviereDist, starteBrowser, oeffneSpiel, probeLauf } from './probespiel-kern.mjs'
 
 const STUFEN = ['leicht', 'normal', 'schwer']
 const args = process.argv.slice(2), opt = { slug: null, mission: null, stufe: 'normal', gott: false }
@@ -36,16 +34,9 @@ function ende(text) {
 
 const ROOT = resolve('dist/hub')
 if (!existsSync(join(ROOT, 'index.html'))) ende('dist/hub fehlt – erst „npm run build“.')
-let chromium
-try { ({ chromium } = require('playwright')) } catch { ende('Playwright ist nicht installiert (wie für die Tests in tests/e2e).') }
-
-const TYPEN = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json' }
-const srv = createServer((q, s) => {
-  const p = decodeURIComponent(q.url.split('?')[0].split('#')[0]).replace(/^\/$/, '/index.html'), f = resolve(join(ROOT, p))
-  if (!f.startsWith(ROOT + sep) || !existsSync(f) || !statSync(f).isFile()) { s.writeHead(404); return s.end() }
-  s.writeHead(200, { 'content-type': TYPEN[extname(f)] || 'application/octet-stream' }); s.end(readFileSync(f))
-})
-await new Promise(r => srv.listen(0, '127.0.0.1', r))
+let browser
+try { browser = await starteBrowser({ treiber: 'playwright' }) } catch (e) { if (/kein Prüf-Browser/.test(e?.message)) ende('Playwright ist nicht installiert (wie für die Tests in tests/e2e).'); throw e }
+const srv = await serviereDist(ROOT)
 
 const zahl = (n, d = 0) => Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d })
 const mss = sek => { const s = Math.round(sek); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
@@ -57,16 +48,10 @@ function tabelle(kopf, zeilen) {
 }
 
 let code = 0
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+let seite = null
 try {
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage()
-  const seite = [] // Fehler der Seite außerhalb des Spiels (Ausnahmen, console.error)
-  page.on('pageerror', e => seite.push(String(e?.message || e)))
-  page.on('console', m => { if (m.type() === 'error') seite.push(m.text()) })
-  await page.addInitScript(slug => { try { localStorage.setItem('spielwerk-spiel', slug); sessionStorage.setItem('sw-play', slug); localStorage.setItem('spielwerk-gpu-hinweis', '"aus"') } catch { } }, opt.slug)
-  await page.goto(`http://127.0.0.1:${srv.address().port}/index.html#webgl&q=low`)
-  await page.waitForFunction(() => window.__hub?.ready || window.__hub?.error, null, { timeout: 180000 })
-  const start = await page.evaluate(() => {
+  seite = await oeffneSpiel(browser, srv.url, opt.slug, { breite: 1280, hoehe: 720, timeoutMs: 180000 })
+  const start = await seite.auswerten(() => {
     const H = window.__hub
     if (H.error) return { fehler: H.error }
     H.manual = true
@@ -83,17 +68,9 @@ try {
 
   const zeilen = [], hinweise = []
   for (const lauf of laeufe) {
-    const vorher = seite.length
-    const b = await page.evaluate(async ([mission, stufe, gott]) => {
-      const H = window.__hub
-      try {
-        const r = await H.probespiel({ mission: mission ?? undefined, stufe, gott })
-        H.stepFrames(1) // ein Bild vom Endstand: daran hängen Zeichenaufrufe und Dreiecke
-        const d = H.drawInfo()
-        return { ...r, calls: d.calls, tris: d.tris }
-      } catch (e) { return { abbruch: String(e?.message || e) } }
-    }, [lauf.id, opt.stufe, opt.gott])
-    const neu = seite.slice(vorher), name = lauf.id ? `${lauf.id} ${lauf.name}` : lauf.name
+    const vorher = seite.fehler.length
+    const b = await probeLauf(seite, { mission: lauf.id, stufe: opt.stufe, gott: opt.gott })
+    const neu = seite.fehler.slice(vorher), name = lauf.id ? `${lauf.id} ${lauf.name}` : lauf.name
     if (b.abbruch) { zeilen.push([name, 'kein Lauf', '-', '-', '-', '-', '-', '-', '-']); hinweise.push(`${name}: ${b.abbruch}`); code = 1; continue }
     const ms = b.schrittMs
     zeilen.push([name, b.grund, b.schritte, mss(b.simSek), `${zahl(ms.avg, 2)} / ${zahl(ms.p95, 2)} / ${zahl(ms.max, 1)}`, b.fehler.length + neu.length, b.versetzt, b.calls, zahl(b.tris)])
@@ -109,6 +86,6 @@ try {
 } catch (e) {
   console.error(String(e?.message || e)); code = 1
 } finally {
-  await browser.close(); srv.close()
+  await seite?.schliessen(); await browser.schliessen(); await srv.close()
 }
 process.exit(code)
