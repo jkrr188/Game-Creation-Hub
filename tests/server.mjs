@@ -1,6 +1,6 @@
 // Selbsttest lokaler Dienst: Schutz, Chat-Ablauf mit Ersatz-Claude, Chat-Feld im Browser.
 import { spawn } from 'node:child_process'
-import { rmSync, existsSync, readFileSync, writeFileSync, statSync, readdirSync } from 'node:fs'
+import { rmSync, mkdirSync, existsSync, readFileSync, writeFileSync, statSync, readdirSync } from 'node:fs'
 import { startAssetFixture, SF_TOKEN, UID } from './fixtures/asset-server.mjs'
 import { createRequire } from 'node:module'
 import { zeige } from './fixtures/bereiche.mjs'
@@ -145,12 +145,17 @@ try {
 
   await api('/api/new', {}) // Download-Meldungen aus dem Chat räumen
 
+  // Ordner, die sofort wieder verschwinden (Rückgängig bei einem neuen Spiel), beenden den Dienst nicht
+  for (let i = 0; i < 12; i++) { mkdirSync('games/assets/tief', { recursive: true }); await sleep(i % 4); rmSync('games/assets', { recursive: true, force: true }) }
+  await sleep(1500)
+  check(await fetch(BASE + '/api/ping').then(r => r.ok, () => false), 'Dienst übersteht Ordner, die sofort wieder verschwinden')
+
   // ---------- Pipeline-Vorderseite (ohne Browser): Auftrag einordnen, Weg, Plan, Sitzung je Spiel ----------
   // Eigener Dienst (eigener Zustand), damit Limit-Ampel und Verlauf des Haupt-Dienstes für den Browser-Teil frisch bleiben.
   {
     const P3 = PORT + 3, B3 = `http://127.0.0.1:${P3}`, ST3 = `${STATE}-pipeline`
     rmSync(ST3, { recursive: true, force: true })
-    const s3 = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: P3, SPIELWERK_STATE: ST3, SPIELWERK_LAEUFE: ST3 + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_PRUEFUNG: 'attrappe', SPIELWERK_SKIP_BUILD: '1' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'pipe', 'inherit'] })
+    const s3 = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: P3, SPIELWERK_STATE: ST3, SPIELWERK_LAEUFE: ST3 + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_PRUEFUNG: 'attrappe', SPIELWERK_SKIP_BUILD: '1', FAKE_AENDERT: '1' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'pipe', 'inherit'] })
     try {
       for (let i = 0; i < 120; i++) { try { if ((await fetch(B3 + '/api/ping')).ok) break } catch { } await sleep(250) }
       const token = (await (await fetch(B3 + '/')).text()).match(/spielwerk-token" content="([0-9a-f]+)"/)?.[1]
@@ -221,10 +226,17 @@ try {
       check(/weg=schnell \| typ=fehler$/.test(a7.cl), `Fehler: schneller Weg, ohne Annahmen-Hinweis (${a7.cl.slice(-60)})`)
       const a8 = await auftrag({ text: 'Bitte schöner machen', project: 'downhill', typ: 'gefuehl', fix: { punkt: 'look.retro' }, annahmen: true })
       check(/typ=gefuehl$/.test(a8.cl) && a8.done.typ === 'gefuehl', `typ aus der Oberfläche gewinnt, fix ohne Annahmen (${a8.cl.slice(-40)})`)
-      // Rotation: langes Gespräch (> 150 000 Tokens) → neues Gespräch mit kurzem Verlauf
+      check(a1.h.filter(m => m.role === 'tool').length > 0 && a1.h.every(m => m.project === 'schrott-derby'), 'Alle Zeilen eines Auftrags (auch Werkzeuge und Hinweise) tragen das Spiel')
+      // Reine Frage: nichts geändert → kein Build, keine Prüfung, auf beiden Wegen
+      const n1 = await auftrag({ text: 'NURFRAGE Was macht der Regler Grip?', project: 'downhill' }), n2 = await auftrag({ text: 'NURFRAGE PRUEFROT Neues Level oder lieber nicht?', project: 'downhill', typ: 'level' })
+      check(n1.done.phasen.map(p => p.name).join() === 'auftrag,bauen' && n2.done.phasen.map(p => p.name).join() === 'auftrag,plan,bauen' && n2.done.runden === 1 && n1.done.ok && n2.done.ok, `Nichts geändert → keine Prüfung, keine Fix-Runde (${n2.done.phasen.map(p => p.name)})`)
+      // Rotation: Gesprächs-Fenster fast voll → neues Gespräch mit kurzem Verlauf und letztem Auftrag. Viele kleine Aufträge allein füllen es nicht.
       let rot = null
       for (let i = 0; i < 5; i++) rot = await auftrag({ text: 'Runde ' + i + ' mit mehr Grip', project: 'dreckflug-mx' })
-      check(/resume=null/.test(rot.cl) && /verlauf=ja/.test(rot.cl) && rot.infos.some(t => /Neues Gespräch für dieses Spiel/.test(t)), `Nach 4 × 41k Tokens: neues Gespräch mit Verlauf (${rot.cl.slice(-120)})`)
+      check(/resume=sess-1/.test(rot.cl) && !/verlauf=ja/.test(rot.cl) && JSON.parse(readFileSync(`${ST3}/sessions.json`, 'utf8'))['dreckflug-mx'].kontext === 41010, 'Fünf kleine Aufträge (je 41k Verbrauch): dasselbe Gespräch, Fenster 41k')
+      await auftrag({ text: 'VOLLESFENSTER Runde 5 mit mehr Grip', project: 'dreckflug-mx' })
+      rot = await auftrag({ text: 'Runde 6 mit mehr Grip', project: 'dreckflug-mx' })
+      check(/resume=null/.test(rot.cl) && /verlauf=ja \| vorarbeit=ja/.test(rot.cl) && rot.infos.some(t => /Neues Gespräch für dieses Spiel/.test(t)), `Fenster fast voll: neues Gespräch mit Verlauf und letztem Auftrag (${rot.cl.slice(-120)})`)
       // ---------- Pipeline B: Build → Prüfen → Checkliste → Fix-Runde (Prüfung als Attrappe) ----------
       // Schneller Weg: „Fertig“ sofort, Nachprüfung danach im Hintergrund, kein zweiter Claude-Aufruf
       let e0 = evs.length
@@ -267,13 +279,23 @@ try {
       check(rufe.length === 2 && /Runde 2\/3/.test(rufe[1]) && /resume=sess-1/.test(rufe[1]) && /Bericht \(Daten\)/.test(rufe[1]) && /TypeError/.test(rufe[1]) && /\[Pflicht\]/.test(rufe[1]), `Gründlich + PRUEFROT: zweiter Aufruf „Runde 2“ mit Bericht (${(rufe[1] || '').replace(/\s+/g, ' ').slice(0, 160)})`)
       check(b5.done.runden === 2 && b5.done.checkliste?.score === 100 && b5.done.checkliste.fertig === true && b5.done.checkliste.pflichtOffen === 0 && b5.done.ok, `done: runden 2, Checkliste 100 % (${JSON.stringify(b5.done.checkliste)})`)
       check(b5.done.phasen.map(p => p.name).join() === 'auftrag,plan,bauen,build,pruefen,checkliste,fix,build,pruefen,checkliste' && b5.done.lauf, `done: Lauf + Phasen in Reihenfolge (${b5.done.phasen.map(p => p.name)})`)
-      check(b5.infos.some(t => /^Fertig-Checkliste 41 % · offen: /.test(t)) && b5.infos.some(t => /^Runde 2\/3 · 2 Pflichtpunkte offen$/.test(t)) && b5.infos.includes('Fertig-Checkliste 100 % · fertig'), `Chat: Checkliste und Runde als kurze Zeilen (${b5.infos.join(' / ')})`)
+      check(b5.infos.some(t => /^Fertig-Checkliste 41 % · offen: /.test(t)) && b5.infos.some(t => /^Runde 2\/3 · 2 Pflichtpunkte offen$/.test(t)) && b5.infos.includes('Fertig-Checkliste 100 % · alles Wichtige erfüllt'), `Chat: Checkliste und Runde als kurze Zeilen (${b5.infos.join(' / ')})`)
       check(['runde-1/checkliste.json', 'runde-2/checkliste.json', 'runde-2/bericht.json'].every(f => existsSync(`${LAEUFE}/${b5.done.lauf}/${f}`)), 'Lauf-Ordner: Checkliste je Runde')
       const z5 = zeilen().find(z => z.id === b5.done.lauf)
       check(z5 && z5.runden === 2 && z5.scoreNachher === 100 && z5.pfad === 'gruendlich', `laeufe.jsonl: gründlicher Lauf (${JSON.stringify(z5)})`)
       const g5 = await (await api('/api/checkliste?game=rallye')).json()
       check(g5.checkliste?.score === 100 && g5.checkliste.lauf === b5.done.lauf, 'GET /api/checkliste nach der Fix-Runde')
       check((await api('/api/checkliste?game=../x')).status === 400, 'GET /api/checkliste: unbekanntes Spiel abgelehnt')
+      // Blick-Runde: Technik grün und Bilder da → Claude sieht sich das Ergebnis genau einmal an
+      e0 = evs.length
+      const bl = await auftrag({ text: 'PRUEFBILD Bau eine neue Mission im Wald', project: 'rallye' })
+      const blRufe = evs.filter((e, k) => k >= e0 && e.type === 'msg' && e.m.role === 'claude').map(e => e.m.text)
+      check(blRufe.length === 2 && /## Blick-Runde/.test(blRufe[1]) && /runde-1\/realistisch\.jpg/.test(blRufe[1]) && blRufe[1].indexOf('mitte.jpg') < blRufe[1].indexOf('retro.jpg') && bl.done.runden === 2 && bl.infos.includes('Auftrag erfüllt: 2 von 3') && bl.infos.some(t => /^Runde 2\/3 · Claude sieht sich das Ergebnis an$/.test(t)) && bl.done.checkliste?.score === 100, `Blick-Runde einmal nach der grünen Prüfung (${bl.infos.join(' / ')})`)
+      const bl2 = await auftrag({ text: 'PRUEFBILD NURRUNDE1 Bau eine neue Mission am See', project: 'rallye' })
+      check(bl2.done.runden === 2 && bl2.done.phasen.map(p => p.name).join() === 'auftrag,plan,bauen,build,pruefen,checkliste,fix', `Blick-Runde ohne Änderung: keine zweite Prüfung (${bl2.done.phasen.map(p => p.name)})`)
+      // Der Prüf-Browser fällt aus: keine Fix-Runde, kein falscher Stand, der Grund steht im Chat
+      const aus = await auftrag({ text: 'PRUEFWEG Bau eine neue Mission im Tunnel', project: 'rallye' })
+      check(aus.done.ok && aus.done.runden === 1 && !('checkliste' in aus.done) && aus.infos.some(t => /^Die Spielprüfung ging nicht: Prüf-Browser \(Electron\) beendet/.test(t)) && (await (await api('/api/checkliste?game=rallye')).json()).checkliste.score === 100, `Prüf-Browser fällt aus: keine Runde, alter Stand bleibt (${aus.infos.join(' / ')})`)
       // „Beheben“: der Dienst baut den Auftrag aus der gespeicherten Checkliste
       const b6 = await auftrag({ text: '', project: 'rallye', fix: { punkt: 'rahmen.menue' } })
       check(/^Echo: Fertig-Checkliste [^|]*Start-Menü/.test(b6.cl) && /weg=gruendlich \| typ=sonst$/.test(b6.cl) && b6.h.find(m => m.role === 'user')?.text.startsWith('Fertig-Checkliste'), `fix:{punkt} → Auftrag aus der Checkliste (${b6.cl.slice(0, 120)})`)
@@ -303,7 +325,7 @@ try {
       await api('/api/new', {})
       check(await status('schrott-derby') === false && JSON.stringify(JSON.parse(readFileSync(`${ST3}/sessions.json`, 'utf8'))) === '{}', '/api/new ohne Spiel: alle Gespräche weg')
       sseAc.abort()
-    } finally { s3.kill(); await sleep(200); rmSync(ST3, { recursive: true, force: true }) }
+    } finally { s3.kill(); await sleep(200); rmSync('games/assets', { recursive: true, force: true }); rmSync(ST3, { recursive: true, force: true }) }
   }
   // Chat im Browser
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -346,10 +368,14 @@ try {
   const l2 = await lage(); check(l2.b === 'spielen' && l2.chat, `Nach Neuladen (z. B. wenn Claude fertig ist) bleibt der Chat offen (${JSON.stringify(l2)})`)
   await page.click('#chatBtn'); await page.evaluate(() => window.dispatchEvent(new CustomEvent('spielwerk:draft', { detail: 'Entwurf' })))
   check((await lage()).chat && await page.inputValue('#chatIn') === 'Entwurf', 'Entwurf aus dem Hub öffnet den Chat'); await page.fill('#chatIn', '')
+  // Chat je Bereich gemerkt: Aussehen hat ihn zu, ein Klick auf den schon offenen Bereich ändert nichts
+  await page.click('#areas [data-area=aussehen]'); const c1 = (await lage()).chat; await page.click('#chatBtn'); await page.click('#areas [data-area=aussehen]'); const c2 = (await lage()).chat
+  await page.click('#areas [data-area=bauen]'); await page.click('#areas [data-area=aussehen]'); const c3 = (await lage()).chat; await page.click('#chatBtn')
+  check(!c1 && c2 && c3, `Chat bleibt je Bereich, wie Joni ihn gelassen hat (${[c1, c2, c3]})`)
   await page.click('#areas [data-area=mehr]'); await page.click('#technikBtn')
   check(await page.waitForSelector('.desk[open] .check-start', { timeout: 5000 }).then(() => true, () => false) && await page.isHidden('.desk[open] .desk-grid'), 'Mehr → Technik öffnet gleich den Technik-Teil'); await page.click('.desk[open] .exit')
   await page.click('#areas [data-area=bauen]'); await page.click('#newGame'); check(await page.waitForSelector('dialog.studio[open]', { timeout: 5000 }).then(() => true, () => false), 'Bauen → Neues Spiel öffnet das Studio'); await page.click('dialog.studio header button')
-  await page.click('.forge-launch'); check(await page.waitForSelector('dialog.forge[open]', { timeout: 5000 }).then(() => true, () => false), 'Bauen → Versionen öffnet sich'); await page.click('dialog.forge .exit')
+  await page.click('.forge-launch'); check(await page.waitForSelector('dialog.forge[open]', { timeout: 5000 }).then(() => true, () => false) && await page.textContent('dialog.forge h2') === 'Versionen' && await page.isVisible('dialog.forge .leer'), 'Bauen → Versionen öffnet sich, leere Liste erklärt sich'); await page.click('dialog.forge .exit')
   // ---------- Modi + Verbrauchsbremse ----------
   check((await page.locator('#chatModes .mode').allTextContents()).join() === 'Schnell,Normal,Gründlich,Meisterwerk', 'Vier Modi da')
   check(await page.getAttribute('#chatModes [data-mode=normal]', 'aria-checked') === 'true', 'Standard-Modus ist Normal')
@@ -378,7 +404,9 @@ try {
   await page.waitForSelector('#chatAmpel:not([hidden])', { timeout: 5000 }).catch(() => { })
   check(await page.getAttribute('#chatAmpel', 'data-level') === 'gelb' && await page.getAttribute('#chatAmpel', 'title') === '5 Std: 56 % · Woche: 65 %', `Limit-Ampel gelb mit Werten (${await page.getAttribute('#chatAmpel', 'title')})`)
   // ---------- Fertig-Checkliste: Abzeichen, Reiter, „Beheben“, Typ aus Entwürfen ----------
-  // Nach „Fertig“ läuft die Nachprüfung (Attrappe grün) → Abzeichen oben „Fertig 100 %“ in Grün
+  // Ohne geänderte Datei keine Nachprüfung; hat Claude etwas geändert, läuft sie nach „Fertig“ (Attrappe grün) → Abzeichen „Fertig 100 %“ in Grün
+  check(await page.isHidden('#fertigBadge'), 'Nichts geändert: keine Nachprüfung, kein Abzeichen')
+  await runJob('AENDERT Mach die Gegner schneller')
   check(await page.waitForFunction(() => { const b = document.getElementById('fertigBadge'); return !b.hidden && b.textContent === 'Fertig 100 %' && b.classList.contains('gruen') }, null, { timeout: 10000 }).then(() => true, () => false),
     `Abzeichen nach dem Auftrag: Fertig 100 %, grün (${await page.textContent('#fertigBadge')})`)
   const chatPosts = []; page.on('request', r => { if (r.url().endsWith('/api/chat') && r.method() === 'POST') try { chatPosts.push(JSON.parse(r.postData())) } catch { } })
@@ -390,7 +418,7 @@ try {
   check(chatPosts.at(-1)?.typ === 'gefuehl' && / \| weg=schnell \| typ=gefuehl /.test(tTyp + ' '), `Regler-Entwurf: typ gefuehl geht mit (${tTyp.slice(-60)})`)
   // Offener Pflichtpunkt (PRUEFROT): Fehlerkarte mit „Beheben“, Abzeichen nicht grün, „Beheben“ im Reiter Fertig
   const nRot = await doneCount()
-  await page.fill('#chatIn', 'PRUEFROT kurz ansehen'); await page.click('#chatSend')
+  await page.fill('#chatIn', 'PRUEFROT AENDERT kurz ansehen'); await page.click('#chatSend')
   check(await page.waitForSelector('#phasen .phase[data-name=auftrag]', { timeout: 10000 }).then(() => true, () => false), 'Phasen-Leiste erscheint während des Laufs')
   await page.waitForFunction(n => document.querySelectorAll('.m.done').length > n, nRot, { timeout: 15000 })
   check(await page.isHidden('#phasen'), 'Phasen-Leiste weg nach „Fertig“')
@@ -614,7 +642,7 @@ try {
   // Ohne Token: Einrichtung direkt im Detail
   await api('/api/assets/token', null, 'DELETE')
   await zeige(page, 'tab-system'); await zeige(page, 'tab-assets')
-  await page.reload(); await page.waitForSelector('#chat'); await zeige(page, 'tab-assets')
+  await page.reload(); await page.waitForSelector('#chat', { state: 'attached' }); await zeige(page, 'tab-assets')
   await page.fill('#findQ', 'motocross'); await page.click('#findGo')
   await page.waitForSelector('#findGrid .mcard')
   await page.locator('#findGrid .mcard', { hasText: 'Dirt Bike Enduro' }).click()
@@ -641,6 +669,7 @@ try {
   check(/an Claude geschickt/.test(await page.textContent('#assetDetail .md-msg')), 'Detail sagt: an Claude geschickt')
   check(await page.isDisabled('#assetDetail .go') && /An Claude geschickt/.test(await page.textContent('#assetDetail .go')), 'Nach dem Senden: Einbauen gesperrt (kein Doppel-Auftrag)')
   // Claude arbeitet gerade → Auftrag landet im Feld statt gesendet
+  if (await page.isHidden('#chat')) await page.click('#chatBtn') // in „Aussehen“ ist der Chat zu, bis man ihn holt
   await page.fill('#chatIn', 'LANGSAM'); await page.click('#chatSend'); await page.waitForSelector('#live:not([hidden])')
   await page.fill('#chatIn', '')
   await page.click('#assetDetail .md-back'); await page.locator('#findGrid .mcard', { hasText: 'Dirt Bike Enduro' }).click()
@@ -716,7 +745,7 @@ try {
   await browser.close()
 } catch (e) { check(false, 'Ausnahme: ' + e.message) }
 srv.kill()
-rmSync('games/__probe__.txt', { force: true }); rmSync('games/__größe__.txt', { force: true })
+rmSync('games/assets', { recursive: true, force: true }); rmSync('games/__probe__.txt', { force: true }); rmSync('games/__größe__.txt', { force: true })
 rmSync(STATE, { recursive: true, force: true })
 cleanAssets(); fx.close()
 check(readFileSync('CREDITS.md', 'utf8') === CREDITS0, 'CREDITS.md wieder wie vorher')

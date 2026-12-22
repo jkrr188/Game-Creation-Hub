@@ -14,7 +14,7 @@ const MODE_HINT = {
   gruendlich: 'Opus, viel Denken: für schwere Umbauten. Dauert länger, braucht mehr Limit.',
   meisterwerk: 'Opus, sehr viel Denken + mehrere Agenten. Gilt nur für den nächsten Auftrag, danach wieder Normal. Braucht viel Limit.',
 }
-const TYPEN = ['neu', 'gefuehl', 'level', 'look', 'fehler', 'sonst'] // Auftragsarten wie in tools/auftrag.mjs
+const TYPEN = ['neu', 'feature', 'gefuehl', 'level', 'look', 'fehler', 'sonst'] // Auftragsarten wie in tools/auftrag.mjs
 const SUGGEST = ['Mach die Gegner schneller und aggressiver', 'Neue Waffe: Flammenwerfer mit kurzer Reichweite', 'Füge eine Nacht-Arena mit Scheinwerfern hinzu', 'Erklär mir kurz, wie das Spiel aufgebaut ist']
 
 async function api(path, data) {
@@ -277,6 +277,7 @@ export function startChat(project, editor) {
   }
 
   // ---------- Einträge ----------
+  const hier = m => !m.project || m.project === project // jedes Spiel hat sein eigenes Gespräch; Meldungen ohne Spiel gelten überall
   function add(m) {
     if (m.role !== 'tool') steps = null
     if (m.role === 'tool') {
@@ -433,8 +434,9 @@ export function startChat(project, editor) {
         opts('chatModel', models); opts('chatEffort', efforts); showSettings(ev); showLimits(ev.limits)
         // Dienst ohne gespeicherte Einstellung (z. B. neuer Ordner): zuletzt gewählten Modus übernehmen
         if (!ev.modeSaved && !ev.busy && savedMode && savedMode !== ev.mode && savedMode in MODES && savedMode !== 'meisterwerk') api('/api/settings', { mode: savedMode })
-        if (!ev.history.length) empty()
-        ev.history.forEach(add); setBusy(ev.busy, ev.kind || 'run'); pinned = true; log.scrollTop = log.scrollHeight
+        const verlauf = ev.history.filter(hier)
+        if (!verlauf.length) empty()
+        verlauf.forEach(add); setBusy(ev.busy, ev.kind || 'run'); pinned = true; log.scrollTop = log.scrollHeight
         try{
           const next=JSON.parse(sessionStorage.getItem('studio-develop'))
           if(next?.slug===project&&project.startsWith('studio-')){
@@ -446,7 +448,7 @@ export function startChat(project, editor) {
         if (ev.activity) showActivity(ev.activity, ev.live)
         if (ev.build && !ev.build.ok && ev.build.err !== 'noch nicht gebaut') errorCard('Das Spiel lässt sich gerade nicht bauen:\n' + ev.build.err, 'Der Bau ist fehlgeschlagen. Bitte repariere das:\n' + ev.build.err)
         if (ev.watchOk === false) add({ role: 'error', text: 'Automatisches Neuladen geht nicht (Node.js zu alt?). Lade die Seite nach Änderungen selbst neu.' })
-      } else if (ev.type === 'msg') { add(ev.m); if (ev.m.role === 'done' && document.hidden) document.title = '✓ Fertig – ' + baseTitle }
+      } else if (ev.type === 'msg') { if (hier(ev.m)) add(ev.m); if (ev.m.role === 'done' && document.hidden) document.title = '✓ Fertig – ' + baseTitle }
       else if (ev.type === 'phase') zeigePhase(ev)
       else if (ev.type === 'pruefung') pruefHinweis(!!ev.v)
       else if (ev.type === 'busy') setBusy(ev.v, ev.kind)
@@ -511,7 +513,7 @@ export function startChat(project, editor) {
     bs[i].focus()
   })
   $('chatAmpel').onclick = () => { const o = $('ampelInfo').hidden; $('ampelInfo').hidden = !o; $('chatAmpel').setAttribute('aria-expanded', o) }
-  $('chatNew').onclick = async () => { if (confirm('Neues Gespräch beginnen? Das Spiel bleibt, wie es ist.')) await api('/api/new', {}) }
+  $('chatNew').onclick = async () => { if (confirm(`Neues Gespräch für „${editor.game.title}“ beginnen? Nur dieser Verlauf wird geleert, das Spiel und die anderen Gespräche bleiben.`)) await api('/api/new', { project }) }
   $('chatSave').onclick = async () => { $('chatState').textContent = 'speichert …'; const r = await api('/api/save', {}); if (r.error) add({ role: 'error', text: r.error }); status() }
   syncChat()
   connect()

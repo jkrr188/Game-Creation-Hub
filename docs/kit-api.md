@@ -285,6 +285,19 @@ const v = viertel({ seed: 1, bloecke: [4, 4], begehbar: 0.2, nacht: 0 }); scene.
 
 ## 12. Kampagne, Spielstand, Menü, Musik, Probespiel
 
+**Wann ein Spiel fertig ist** – das misst der Hub nach einem Auftrag (Reiter „Fertig“). Was das Spiel dafür liefert:
+
+| Gruppe | Was da sein muss | Woher |
+|---|---|---|
+| Läuft (Pflicht) | startet, keine Fehler im Lauf, Bild nicht leer, Steuerung bewegt den Spieler | Spec + Hooks ohne Fehler (`errors()` leer) |
+| Spielbar | Ziel und Tasten erklärt · der Bot schafft es · Ergebnis-Schirm | `pitch`, `keys` · erreichbare Ziele (`g.ziel`, Fahrer unten) · `g.ergebnis` (§9) |
+| Rahmen | Start-Menü, Pause, Spielstand, Musik, Handy-Steuerung | kommt aus dem Kit, solange `spec.shell` nicht `false` ist; `touchLabels` |
+| Inhalt | mehrere Missionen, Level oder Strecken mit verschiedenen Ziel-Arten | `kampagne` |
+| Look | Realistisch mit Himmel und Licht, Retro gut lesbar | `world.sky`/`world.light` oder `world.zeit` (§6), §8 |
+| Technik | Regler im Rahmen, Schritte und Zeichenaufrufe sparsam | §5, „Leistung“ unten |
+
+**Eigenes Spielende** (Schnittstelle zum Abschluss-Schirm): `hud.gameOver(punkte, welle, { title, text, ergebnis })` mit `ergebnis = { geschafft, grund, werte: [{ name, wert }], rekord? }`; Kampagnen-Spiele beenden über `M.erfuelle(id)` / `M.scheitere(text)`.
+
 Rezept mit baubarem Beispiel: [`rezepte/kampagne.md`](rezepte/kampagne.md). Die Kern-Dateien sind rein (kein three, kein DOM) und für jede Laufzeit gedacht; fertig angebunden: alle Laufzeiten außer dem Motocross-Menü (`spec.shell = false`, eigenes `rideMenu`).
 - **Rahmen für jedes Spiel** (`src/hub/main.js`): Startschirm, Pause (P/Esc), Einstellungen, Abschluss mit Ergebnis, Musik und Spielstand – auch ohne `kampagne`. Ohne Kampagne zeigt `#swStart` den Schirm `'start'` mit den Bestwerten der Laufzeit (`api.bestwerte()` → `[{ name, wert }]`: Trail/Rallye Bestzeit, Hüpf Bestzeit + meiste Sterne), `#playBtn` bleibt der Start-Knopf („Los“, mit Kampagne `worte.starten`). Am Ende zeigt `#swEnde` die Werte aus `g.ergebnis` (Name · Wert, „Neuer Rekord“ bei `g.ergebnis.rekord`), „Hauptmenü“ führt zum Startschirm. `spec.shell = false`: kein Startschirm und keine Pause aus dem Kit, Musik und Spielstand bleiben.
 - **Kampagne** (`src/kit/mission.js`): Spec-Feld `kampagne: defineKampagne({ titel, startFrei: [key], sterneFrei: [{ ab, keys }], missionen: [Mission] })`, `key` = `'waffe:<id>'` | `'aufsatz:<id>'`. Der Hub zeigt dann Missionswahl, Pause- und Abschluss-Schirm und baut je Mission den Spec mit `missionSpec` (Patch drüber, `rules.difficulty`, `spec.einsatz = { id, stufe }`).

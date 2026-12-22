@@ -39,7 +39,11 @@ Doppelklick öffnet die **Spielwerk-App**: ein eigenes Fenster (ohne Browser-Lei
 ## Benutzen
 
 - **Doppelklick** → Spielwerk-App mit `http://localhost:5178`.
-- Rechts der **Chat**: schreib, was sich ändern soll. Claude ändert die Dateien, die Vorschau lädt danach von selbst neu (du landest, wo du warst).
+- Oben vier Bereiche: **Spielen** (Bibliothek, Blick, Ton, Tempo, Tasten) · **Bauen** (Werte, Fertig, neues Spiel, Bausteine, Versionen) · **Aussehen** (Stil & Grafik, Assets) · **Mehr** (System, Technik). Die Leisten links und rechts klappst du mit den Knöpfen ganz außen in der Kopfzeile ein und aus.
+- Rechts beim **Bauen** der **Chat**: schreib, was sich ändern soll. Claude ändert die Dateien, die Vorschau lädt danach von selbst neu (du landest, wo du warst).
+- **Kleine Aufträge** (Gefühl, Look, Fehler) sind schnell fertig, danach prüft Spielwerk im Hintergrund nach. **Große Aufträge** (neues Spiel, neues Level, neue Funktion) laufen gründlich: Plan → bauen → ein Bot spielt es → nachbessern. Das dauert länger; im Chat siehst du, welcher Schritt gerade läuft.
+- **Fertig** (Bauen → Fertig): zeigt, was dem Spiel noch fehlt. „Jetzt prüfen“ ist kurz, „Gründlich prüfen“ lässt den Bot spielen und sieht sich beide Looks an. **„Beheben“** neben einem Punkt schickt Claude genau diesen Auftrag.
+- Die Prüfung nutzt ein verstecktes Fenster der **Spielwerk-App**, du musst nichts extra installieren. Solange die App noch nicht geladen ist, steht im Chat „Die Spielprüfung ging nicht“; das Spiel ist dann nur ungeprüft, nicht kaputt.
 - **Rückfragen** (neben „Senden“): 0 · 1–2 · 3–4 · so viele wie nötig. Ab 1–2 stellt Claude vor dem Auftrag kurze Fragen zum Anklicken (eine Antwort ist als „Empfohlen“ vorgewählt, „Eigene Antwort“ geht auch). „Los“ schickt alles ab, „Überspringen“ den Auftrag ohne Antworten. Bei 0 startet Claude sofort und nennt am Ende seine Annahmen.
 - **Speichern** → speichert und lädt auf GitHub hoch (nie direkt auf `main`; dort entsteht ein `wip/…`-Zweig).
 - **Neu** → neues Gespräch, das Spiel bleibt.

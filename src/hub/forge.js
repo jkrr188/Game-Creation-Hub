@@ -3,10 +3,12 @@ import { available, combine, context, read } from './modules.js'
 export function mountForge({ project, editor, input, launch, api }) {
   const panel = document.createElement('dialog')
   panel.className = 'desk forge'
-  panel.setAttribute('aria-label', 'Live Forge')
+  panel.setAttribute('aria-label', 'Versionen')
   panel.innerHTML = `
-    <header><div><small>LIVE FORGE · F8</small><h2></h2></div><button class="exit" aria-label="Schließen">×</button></header>
-    <p>Erstelle spielbare Zwischenstände. Teste einen Patch, prüfe seine Änderungen oder kehre zu einer früheren Version zurück.</p>
+    <header><div><small class="spiel"></small><h2>Versionen</h2></div><button class="exit" aria-label="Schließen">×</button></header>
+    <p>Teste einen Zwischenstand oder kehre zu einer früheren Version zurück.</p>
+    <div class="versions"></div><p class="leer">Noch keine Zwischenstände. Sie entstehen, wenn du hier etwas bauen lässt.</p>
+    <h3>Neuen Zwischenstand bauen</h3>
     <textarea maxlength="6000" rows="3" aria-label="Entwicklungsauftrag" placeholder="Was soll als Nächstes spielbar sein?"></textarea>
     <div class="shot" hidden><img alt="Spielsituation – zum Markieren klicken"><i hidden></i></div>
     <p class="target"></p>
@@ -16,7 +18,7 @@ export function mountForge({ project, editor, input, launch, api }) {
     <label><input type="checkbox" class="auto"> Passende Live-Regler beim Start automatisch anwenden</label>
     <footer><button class="go">Mit Claude entwickeln</button><button class="stop">Stoppen</button><button class="resume">Weiterspielen</button></footer>
     <p class="note" role="alert"></p><strong class="status" role="status"></strong>
-    <ol class="plan"></ol><div class="versions"></div>`
+    <ol class="plan"></ol>`
   document.body.append(panel)
   const $ = sel => panel.querySelector(sel)
   const text = $('textarea'), note = $('.note'), shot = $('.shot')
@@ -24,7 +26,7 @@ export function mountForge({ project, editor, input, launch, api }) {
   const cache = 'spielwerk-forge:' + project
   const list = available(editor.runtime, editor.rows)
   let timer, pending = false, photo, marker, speech, revision = ''
-  $('h2').textContent = editor.game.title
+  $('.spiel').textContent = editor.game.title + ' · F8'
   $('.auto').checked = localStorage.getItem('forge-auto') === '1'
   $('.auto').onchange = () => localStorage.setItem('forge-auto', $('.auto').checked ? '1' : '0')
   function proposed() {
@@ -119,7 +121,7 @@ export function mountForge({ project, editor, input, launch, api }) {
       $('.versions').replaceChildren()
       for (const v of next.versions) {
         const row = document.createElement('div'), label = document.createElement('span'), b = document.createElement('button')
-        label.textContent = v.label + ' · ' + v.key.slice(0, 6) + (v.parent ? ' ← ' + v.parent.slice(0, 6) : '')
+        label.textContent = v.label + (v.at ? ' · ' + new Date(v.at).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
         b.textContent = next.current === v.key ? 'Aktiv' : 'Spielen'
         b.disabled = next.current === v.key
         b.onclick = () => apply(v, next.current)
@@ -159,7 +161,7 @@ export function mountForge({ project, editor, input, launch, api }) {
     document.exitPointerLock?.()
     if (!text.value) text.value = feedback ? '' : input.value
     if (feedback) capture()
-    preview(); panel.showModal(); text.focus(); refresh()
+    preview(); panel.showModal(); if (feedback) text.focus(); else $('.exit').focus(); refresh()
   }
   launch.onclick = () => open(false)
   window.addEventListener('keydown', e => { if (e.key === 'F8' && !e.repeat) { e.preventDefault(); open(true) } }, true)

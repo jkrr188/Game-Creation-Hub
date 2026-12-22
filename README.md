@@ -34,7 +34,7 @@ Under the hood it is a **three.js game engine kit** (WebGPU with automatic WebGL
 
 ---
 
-<img src="docs/images/hub-dark.jpg" alt="The Spielwerk hub in dark mode: inspector with weapon, attachment and player groups next to the Häuserkampf start screen" width="100%">
+<img src="docs/images/hub-dark.jpg" alt="The Spielwerk hub in dark mode: the four areas on top, the inspector with weapon, attachment and player groups next to the Häuserkampf mission menu" width="100%">
 
 ## Why it is easy
 
@@ -77,7 +77,7 @@ The patch protocol depends on Claude producing valid JSON lines. Interrupted or 
 
 Choose **＋ Neues Spiel** in the local app. Enter a title and try “Motocross mit 2 Runden und 3 Gegnern”, “Shooter bei Nacht mit 150 HP”, “Drift mit 350 PS” or “Plattformer mit Mondgravitation”. Choose a kit manually if needed. The preview lists the settings applied locally. Other ideas need further editing.
 
-**Lokal starten** builds a playable copy without contacting Claude. **Mit Chat-Entwurf öffnen** also prepares your request for review. Send it when ready. Each project has its own `games/studio-…/game.js`. It shares the engine and asset library. The build discovers projects through `studio.json` and loads their code on demand. The manifest records the starting kit and applied settings. The free-form prompt stays out of project files.
+**Lokal starten** builds a playable copy without contacting Claude. **Mit Chat-Entwurf öffnen** also prepares your request for review. Send it when ready. Each project has its own folder `games/studio-…/` with a full copy of the game code, including campaign, missions and levels, so changes never touch the original game. It shares the engine and asset library. The build discovers projects through `studio.json` and loads their code on demand. The manifest records the starting kit and applied settings. The free-form prompt stays out of project files.
 
 ## Studio workflow
 
@@ -97,12 +97,12 @@ New installations default to 15 GiB for automatic imports. Existing saved limits
 
 ## Studio quality settings
 
-Use **Lokal starten** for a local template or **Mit Claude entwickeln** to submit your idea as a Meisterwerk task. The latter uses your Claude account. Under **Mehr → Einstellungen**, choose a style, project references and limits before starting a task. Selected project summaries and a saved reference excerpt (up to 1,200 characters) become prompt context. This selection controls the brief, not Claude Code's filesystem permissions.
+Use **Lokal starten** for a local template or **Mit Claude entwickeln** to hand your idea to Claude as a thorough job (plan, build, check, improve). The latter uses your Claude account. Under **Mehr → Einstellungen**, choose a style, project references and limits before starting a task. Selected project summaries and a saved reference excerpt (up to 1,200 characters) become prompt context. This selection controls the brief, not Claude Code's filesystem permissions.
 
 - The studio suggests existing mechanics, tuning presets and local materials. For recognized model and material requests, automatic search can import up to two matching CC0 or enabled CC BY 4.0 assets from supported catalogs. Provider credentials may still be required. Disable automatic search to stay local for assets.
 - Browser packs and automatic project imports have separate default limits of 2,048 and 15,360 MiB. Zero disables new automatic storage in that category. Existing files remain in place. Manual project imports are separate.
-- With review enabled, Meisterwerk rebuilds the preview and runs game-specific checks in an isolated preview frame. The next Claude round receives the report and a JPEG of the game. Keep the hub open. The default 95% target measures technical checks only. Mandatory checks and a visual review without further edits are required for acceptance.
-- The default 60,000-token budget is checked **between responses**. One response can exceed it. Cached reads are excluded. Missing usage, a preview timeout or eight rounds stop the loop. Use an actual play session to judge handling, difficulty and fun.
+- Large jobs run in rounds: Claude plans and builds, then the local service opens the game in a hidden browser, lets a bot play it and fills the **Fertig** checklist. Broken required points go back to Claude. Once those are green, Claude looks at the screenshots of a new game, level, look or feature once and improves the weakest spots. If the hidden browser itself fails, the game counts as unchecked, not as broken.
+- The rounds stop at the limit of the chosen mode, at its time limit, or when a round brings no progress. **Meisterwerk** also has a token budget (default 60,000), checked **between responses**, so one response can exceed it. Play the game yourself to judge handling, difficulty and fun.
 
 ## Worlds, assets and play checks
 
