@@ -219,7 +219,7 @@ export function mannschaftswagen(b, { brand = false, an = false, r } = {}) {
   b.box(T, [0, 0.5, L / 2 + 0.02], [1.86, 0.26, 0.14], { color: KUNST }); for (const y of [0.78, 1.0]) b.box('metall_schwarz', [0, y, L / 2 + 0.1], [1.3, 0.05, 0.05]); for (const x of [-0.6, 0, 0.6]) b.box('metall_schwarz', [x, 0.8, L / 2 + 0.1], [0.05, 0.6, 0.05]) // Rammbügel
   if (brand) b.box({ ny: T }, [0, 0.36, 0], [W - 0.05, 0.02, L - 0.06], { color: 0x141312 })
   if (brand && !g) { for (const a of ax) b.box(T, [0, 0.3, a], [W - 0.4, 0.12, 0.12], { color: 0x191715 }); for (const s of [-1, 1]) b.box(T, [s * 0.42, 0.28, 0], [0.12, 0.1, L - 0.5], { color: 0x201d1a }); stange(b, T, [0.2, 0.24, -2.5], [0.12, 0.26, 1.2], 0.05, 0.05, 6, 0x3a2a20); b.box(T, [-0.1, 0.26, 1.55], [0.6, 0.3, 0.7], { color: 0x23201d }) } // Unterseite: Rahmen, Achsen, Auspuff
-  aufdruck(b, 'ring', [0, 1.72, -L / 2 - 0.008], [-1, 0, 0], [0, 1, 0], 0.62, 0.62, brand ? 0x3a3f4a : KORDON.weiss, [0, 0, -1]); aufdruck(b, 'k7', [0, 2.53, -0.8], [1, 0, 0], [0, 0, -1], 1.3, 0.8, brand ? 0x6a6e76 : KORDON.weiss, [0, 1, 0])
+  aufdruck(b, 'ring', [0, 1.72, -L / 2 - 0.008], [-1, 0, 0], [0, 1, 0], 0.62, 0.62, brand ? 0x3a3f4a : KORDON.weiss, [0, 0, -1]); if (!brand) aufdruck(b, 'k7', [0, 2.53, -0.8], [1, 0, 0], [0, 0, -1], 1.3, 0.8, KORDON.weiss, [0, 1, 0])
   if (brand) b.box('wrack', [0, 2.52, 0.75], [1.4, 0.08, 0.26], { color: 0x201d1b, rotZ: 0.04 }); else lichtbalken(b, 2.5, 0.75, 1.5, an)
 }
 const BUSP = [[-1, 2.5, 0.95], [-0.99, 2.78, 0.985], [-0.965, 2.86, 1], [0.955, 2.86, 1], [0.985, 2.72, 0.98], [1, 2.3, 0.94]]

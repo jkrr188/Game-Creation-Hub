@@ -164,8 +164,8 @@ const SZENEN = {
   wand(S) {
     const { b, r } = S, w = 7
     for (let i = 0; i < 6; i++) { const x = -w / 2 + (i + 0.5) * w / 6; b.box('bretter', [x, 1.45, 0.05], [w / 6 - 0.02, 2.5 + (i % 2) * 0.16, 0.05], { color: [0x8f8c80, 0xa09684, 0x868a8a][i % 3] }); b.box('bretter', [x, 0.7, -0.35], [0.09, 1.7, 0.09], { rotX: 0.5, color: 0x6d5c47 }) }
-    aufdruck(b, 'hand', [0, 1.62, 0.085], [1, 0, 0], [0, 1, 0], 2.1, 2.1, 0xe0ac3c, [0, 0, 1]); for (const s of [-1, 1]) aufdruck(b, 'namen', [s * 2.25, 1.55, 0.085], [1, 0, 0], [0, 1, 0], 1.9, 1.9, 0xd6d0bf, [0, 0, 1])
-    aufdruck(b, 'banner', [0, 2.55, 0.088], [1, 0, 0], [0, 1, 0], 3.0, 0.42, HELL, [0, 0, 1])
+    aufdruck(b, 'hand', [0, 1.4, 0.085], [1, 0, 0], [0, 1, 0], 1.75, 1.75, 0xe0ac3c, [0, 0, 1]); for (const s of [-1, 1]) aufdruck(b, 'namen', [s * 2.25, 1.55, 0.085], [1, 0, 0], [0, 1, 0], 1.9, 1.9, 0xd6d0bf, [0, 0, 1])
+    aufdruck(b, 'banner', [0, 2.46, 0.088], [1, 0, 0], [0, 1, 0], 2.7, 0.38, HELL, [0, 0, 1])
     for (let i = 0; i < (b.grob ? 14 : 44); i++) { const x = (r() - 0.5) * (w - 0.5), y = 0.75 + r() * 1.2; if (Math.abs(x) < 1) continue; zettel(b, r, x, y, 0.1 + r() * 0.01); if (!b.grob && r() < 0.6) b.box({ pz: T }, [x, y + 0.03, 0.118], [0.11, 0.13, 0.001], { color: r.pick([0x5a5148, 0x6e6257, 0x4b5560]) }) }
     // Stufen aus Kisten mit Kerzen, Blumen in Eimern
     for (let i = 0; i < 5; i++) b.box('bretter', [-2.6 + i * 1.3, 0.2, 0.55], [1.2, 0.4, 0.5], { rotY: (r() - 0.5) * 0.1, color: r.pick(HOLZ) })
