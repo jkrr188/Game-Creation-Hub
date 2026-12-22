@@ -19,7 +19,7 @@ function cleanAssets() {
   if (!assetsBefore) rmSync(ASSETS, { recursive: true, force: true })
   else for (const f of readdirSync(ASSETS)) if (!assetsBefore.includes(f)) rmSync(`${ASSETS}/${f}`, { recursive: true, force: true })
 }
-const srv = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: PORT, SPIELWERK_STATE: STATE, CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_SKIP_BUILD: existsSync('dist/hub/index.html') ? '1' : '' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'pipe', 'inherit'] })
+const srv = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: PORT, SPIELWERK_STATE: STATE, SPIELWERK_LAEUFE: STATE + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_SKIP_BUILD: existsSync('dist/hub/index.html') ? '1' : '' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'pipe', 'inherit'] })
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 for (let i = 0; i < 240; i++) { try { if ((await fetch(BASE + '/api/ping')).ok) break } catch { } await sleep(250) }
 try {
@@ -141,8 +141,83 @@ try {
   for (const bad of ['/games/schrott-derby/assets/%2e%2e/game.js', '/games/schrott-derby/assets/../game.js', '/games/schrott-derby/game.js', '/games/schrott-derby/assets/.laden-x/a.jpg'])
     check((await raw(bad)).statusCode === 404, `Kein Zugriff neben assets/ (${bad})`)
   check(!readdirSync(ASSETS).some(f => f.startsWith('.')), 'Keine halbfertigen Ordner nach Boden/Himmel-Downloads')
+
   await api('/api/new', {}) // Download-Meldungen aus dem Chat räumen
 
+  // ---------- Pipeline-Vorderseite (ohne Browser): Auftrag einordnen, Weg, Plan, Sitzung je Spiel ----------
+  // Eigener Dienst (eigener Zustand), damit Limit-Ampel und Verlauf des Haupt-Dienstes für den Browser-Teil frisch bleiben.
+  {
+    const P3 = PORT + 3, B3 = `http://127.0.0.1:${P3}`, ST3 = `${STATE}-pipeline`
+    rmSync(ST3, { recursive: true, force: true })
+    const s3 = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: P3, SPIELWERK_STATE: ST3, SPIELWERK_LAEUFE: ST3 + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_SKIP_BUILD: '1' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'pipe', 'inherit'] })
+    try {
+      for (let i = 0; i < 120; i++) { try { if ((await fetch(B3 + '/api/ping')).ok) break } catch { } await sleep(250) }
+      const token = (await (await fetch(B3 + '/')).text()).match(/spielwerk-token" content="([0-9a-f]+)"/)?.[1]
+      const api = (path, data) => fetch(B3 + path, { method: data ? 'POST' : 'GET', headers: { 'x-spielwerk-token': token, 'content-type': 'application/json' }, body: data ? JSON.stringify(data) : undefined })
+      const verlauf = async () => {
+        const ac = new AbortController(), r = await fetch(`${B3}/api/events?t=${token}`, { signal: ac.signal }), rd = r.body.getReader(), dec = new TextDecoder()
+        let s = ''
+        while (!s.includes('\n\n')) { const { value, done } = await rd.read(); if (done) break; s += dec.decode(value, { stream: true }) }
+        ac.abort()
+        return JSON.parse(s.slice(s.indexOf('data: ') + 6, s.indexOf('\n\n'))).history
+      }
+      const auftrag = async b => {
+        const n = (await verlauf()).length
+        const r = await api('/api/chat', b)
+        if (r.status !== 200) return { status: r.status }
+        let h = []
+        for (let i = 0; i < 150; i++) { h = (await verlauf()).slice(n); if (h.some(m => m.role === 'done')) break; await sleep(100) }
+        const done = h.find(m => m.role === 'done'), cl = h.filter(m => m.role === 'claude').at(-1)?.text || ''
+        return { status: 200, h, done, cl, infos: h.filter(m => m.role === 'info').map(m => m.text) }
+      }
+      const status = async game => (await (await api('/api/status' + (game ? '?game=' + game : ''))).json()).session
+      const LAEUFE = `${ST3}/laeufe`
+      const a1 = await auftrag({ text: 'Mach die Gegner schneller', project: 'schrott-derby' })
+      check(/^Echo: Mach die Gegner schneller \| resume=null \| model=opus \| effort=medium \| fallback=sonnet \| ultra=false \| sperre=true \| allowed=\d{2,} \| weg=schnell \| typ=gefuehl$/.test(a1.cl), `Normal + kleiner Auftrag: Opus/mittel, schneller Weg, volle Rechte (${a1.cl})`)
+      check(a1.infos.join() === 'Auftrag · Spielgefühl · schneller Weg' && a1.done?.typ === 'gefuehl' && a1.done.pfad === 'schnell' && a1.done.phasen.map(p => p.name).join() === 'auftrag,bauen' && a1.done.project === 'schrott-derby', `Schneller Weg: kein Plan, Phasen auftrag+bauen (${a1.infos} · ${JSON.stringify(a1.done?.phasen)})`)
+      check(a1.h.find(m => m.role === 'user')?.project === 'schrott-derby' && a1.h.find(m => m.role === 'claude')?.project === 'schrott-derby', 'Chat-Einträge tragen das Spiel')
+      const aj = JSON.parse(readFileSync(`${LAEUFE}/${a1.done.lauf}/auftrag.json`, 'utf8'))
+      check(aj.slug === 'schrott-derby' && aj.typ === 'gefuehl' && aj.pfad === 'schnell' && aj.model === 'opus' && aj.effort === 'medium' && JSON.parse(readFileSync(`${LAEUFE}/${a1.done.lauf}/zeiten.json`, 'utf8')).length === 2, `Lauf-Ordner mit auftrag.json und zeiten.json (${a1.done.lauf})`)
+      // Sitzung je Spiel: anderes Spiel = neues Gespräch, zurück = altes Gespräch
+      const a2 = await auftrag({ text: 'Mach die Gegner stärker', project: 'downhill' })
+      const a3 = await auftrag({ text: 'Und die Autos lauter', project: 'schrott-derby' })
+      check(a2.cl.includes('resume=null') && a3.cl.includes('resume=sess-1'), `Sitzung je Spiel: B ohne resume, zurück zu A mit resume (${a2.cl.slice(-110)} · ${a3.cl.slice(-110)})`)
+      check(await status('downhill') === true && await status('rallye') === false && await status() === false, '/api/status?game= zeigt die Sitzung dieses Spiels')
+      check(JSON.parse(readFileSync(`${ST3}/sessions.json`, 'utf8'))['schrott-derby'].runden === 2, 'sessions.json zählt Runden je Spiel')
+      // Studio: neues Spiel → gründlich mit Plan (nur lesen), kein Meisterwerk mehr
+      const a4 = await auftrag({ text: 'Mach daraus ein Spiel über Seifenkisten', project: 'studio-plantest', quality: { develop: true, review: true, auto: false }, client: 'x' })
+      check(/^Echo: Mach daraus ein Spiel über Seifenkisten \| resume=sess-1 \| model=opus \| effort=high \| fallback=sonnet \| ultra=false \| sperre=true \| allowed=\d{2,} \| weg=gruendlich \| typ=neu$/.test(a4.cl), `Studio: neues Spiel, gründlich, Opus/hoch, kein Ultracode, Bau setzt die Plan-Sitzung fort (${a4.cl})`)
+      check(a4.infos.join(' / ') === 'Auftrag · Neues Spiel · gründlicher Weg / Plan · 1 Schritt · games/x/game.js', `Studio: Plan-Zeile im Chat (${a4.infos.join(' / ')})`)
+      check(a4.done.phasen.map(p => p.name + ':' + p.ok).join() === 'auftrag:true,plan:true,bauen:true' && a4.done.mode === 'normal' && a4.done.effort === 'high', `Studio: Phasen auftrag, plan, bauen; Modus bleibt Normal (${JSON.stringify(a4.done.phasen)})`)
+      const pj = JSON.parse(readFileSync(`${LAEUFE}/${a4.done.lauf}/plan.json`, 'utf8')), pe = readFileSync(`${LAEUFE}/${a4.done.lauf}/plan-antwort.md`, 'utf8')
+      check(pj.ziel === 'Test | allowed=3 | resume=null | model=opus | effort=medium' && pj.schritte[0].dateien[0] === 'games/x/game.js', `Plan-Aufruf: 3 Werkzeuge, Opus/mittel, plan.json (${pj.ziel})`)
+      const pa = pe.match(/allowed=([^|]*) \| denied=([^|]*)/)
+      check(pa && pa[1].trim() === 'Read(./**),Glob,Grep' && ['Edit(./**)', 'Write(./**)', 'Bash', 'WebFetch', 'WebSearch', 'Edit(./tools/**)'].every(t => pa[2].trim().split(',').includes(t)), `Plan-Aufruf nur lesend (${pa?.[0]})`)
+      if (process.env.DBG) console.log('Plan-Aufruf:', pe.split('\n')[0])
+      check(a4.h.some(m => m.role === 'tool' && /liest/.test(m.text)) && !a4.h.some(m => m.role === 'claude' && /Plan-Echo|```json/.test(m.text)), 'Plan: gelesene Dateien als Schritte, Plan-Text nicht im Chat')
+      check(a4.done.usage.tokens === 44000 && a4.done.usage.cost === 0.47, `Verbrauch zählt Plan + Bau (${JSON.stringify(a4.done.usage)})`)
+      // „Bau mir ein neues Spiel“ (ohne Studio) → Plan + Bau, zwei Aufrufe in einer Sitzung
+      const a5 = await auftrag({ text: 'Bau mir ein neues Spiel PLANTEST' })
+      check(a5.infos.some(t => t.startsWith('Plan ·')) && /resume=sess-1 \| model=opus \| effort=high .* weg=gruendlich \| typ=neu/.test(a5.cl), `Neues Spiel: Plan, dann Bau mit resume und Denken hoch (${a5.cl})`)
+      const a6 = await auftrag({ text: 'Bau mir ein neues Spiel PLANKAPUTT' })
+      check(a6.infos.includes('Plan · nicht lesbar, baue ohne Plan') && a6.done.ok && a6.done.phasen.find(p => p.name === 'plan')?.ok === false, `Plan nicht lesbar: Bau läuft trotzdem (${a6.infos.join(' / ')})`)
+      // Auftragsart aus der Oberfläche, Fix-Punkt
+      check((await api('/api/chat', { text: 'x', typ: 'quatsch' })).status === 400 && (await api('/api/chat', { text: 'x', fix: { punkt: '../x' } })).status === 400 && (await api('/api/chat', { text: 'x', fix: 'laeuft.startet' })).status === 400, 'Unbekannte Auftragsart oder Prüfpunkt abgelehnt')
+      const a7 = await auftrag({ text: 'Die Kamera wackelt beim Springen', project: 'downhill', annahmen: true })
+      check(/weg=schnell \| typ=fehler$/.test(a7.cl), `Fehler: schneller Weg, ohne Annahmen-Hinweis (${a7.cl.slice(-60)})`)
+      const a8 = await auftrag({ text: 'Bitte schöner machen', project: 'downhill', typ: 'gefuehl', fix: { punkt: 'look.retro' }, annahmen: true })
+      check(/typ=gefuehl$/.test(a8.cl) && a8.done.typ === 'gefuehl', `typ aus der Oberfläche gewinnt, fix ohne Annahmen (${a8.cl.slice(-40)})`)
+      // Rotation: langes Gespräch (> 150 000 Tokens) → neues Gespräch mit kurzem Verlauf
+      let rot = null
+      for (let i = 0; i < 5; i++) rot = await auftrag({ text: 'Runde ' + i + ' mit mehr Grip', project: 'dreckflug-mx' })
+      check(/resume=null/.test(rot.cl) && /verlauf=ja/.test(rot.cl) && rot.infos.some(t => /Neues Gespräch für dieses Spiel/.test(t)), `Nach 4 × 41k Tokens: neues Gespräch mit Verlauf (${rot.cl.slice(-120)})`)
+      // Neues Gespräch nur für ein Spiel
+      await api('/api/new', { project: 'downhill' })
+      check(await status('downhill') === false && await status('schrott-derby') === true && !(await verlauf()).some(m => m.project === 'downhill'), '/api/new mit Spiel: nur dessen Gespräch und Chat-Einträge')
+      await api('/api/new', {})
+      check(await status('schrott-derby') === false && JSON.stringify(JSON.parse(readFileSync(`${ST3}/sessions.json`, 'utf8'))) === '{}', '/api/new ohne Spiel: alle Gespräche weg')
+    } finally { s3.kill(); await sleep(200); rmSync(ST3, { recursive: true, force: true }) }
+  }
   // Chat im Browser
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   const page = await browser.newPage({ viewport: { width: 1440, height: 860 }, deviceScaleFactor: 2 })
@@ -234,7 +309,7 @@ try {
   const t4 = await runJob('Meisterstück')
   check(/model=opus \| effort=xhigh \| fallback=sonnet \| ultra=true/.test(t4), `Meisterwerk: Opus, Denken sehr hoch, Ultracode (${t4})`)
   const st4 = await page.locator('.m.done .job-stats').last().textContent()
-  check(/ · 91k Tokens · Meisterwerk$/.test(st4), `Verbrauch zählt Hilfs-Agenten mit (${st4})`)
+  check(/ · 94k Tokens · Meisterwerk$/.test(st4), `Verbrauch zählt Hilfs-Agenten und Plan mit (${st4})`)
   check(await page.getAttribute('#chatModes [data-mode=normal]', 'aria-checked') === 'true' && await page.getAttribute('#chatUltra', 'aria-pressed') === 'false', 'Nach Meisterwerk wieder Normal')
   check((await page.locator('.m.user .badge').last().textContent()) === 'Meisterwerk', 'Nachricht zeigt Modus Meisterwerk')
   const t5 = await runJob('Danach')
@@ -330,8 +405,9 @@ try {
   check(!existsSync('games/__probe__.txt') && !existsSync('games/__größe__.txt'), 'Rückgängig entfernt die Dateien wieder (auch mit Umlaut)')
   await page.waitForFunction(() => document.getElementById('chatSend')?.disabled === false)
   const restoreNavigation = page.waitForEvent('framenavigated', frame => frame === page.mainFrame())
+  const infos0 = await page.locator('.m.info').count() // Auftrags-Zeilen („Auftrag · …“) sind auch .m.info
   await page.locator('.m.info button:has-text("Doch wiederherstellen")').last().click()
-  await page.waitForFunction(() => document.querySelectorAll('.m.info').length >= 2, null, { timeout: 15000 })
+  await page.waitForFunction(n => document.querySelectorAll('.m.info').length > n, infos0, { timeout: 15000 })
   check(existsSync('games/__probe__.txt') && existsSync('games/__größe__.txt'), 'Doch wiederherstellen holt sie zurück')
   await restoreNavigation
   const cleanupNavigation = page.waitForEvent('framenavigated', frame => frame === page.mainFrame())
@@ -474,7 +550,7 @@ try {
   for (const [port, pre, ls, want, name] of [[PORT + 1, null, 'gruendlich', 'gruendlich', 'Neuer Ordner: Modus aus dem Browser übernommen'], [PORT + 2, { model: 'opus', effort: 'high', ultracode: false }, 'schnell', 'gruendlich', 'Alte Einstellung ohne Modus: Gründlich erkannt, nicht überschrieben']]) {
     const st2 = `${STATE}-${port}`; rmSync(st2, { recursive: true, force: true })
     if (pre) { require('node:fs').mkdirSync(st2, { recursive: true }); writeFileSync(`${st2}/settings.json`, JSON.stringify(pre)) }
-    const s2 = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: port, SPIELWERK_STATE: st2, CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_SKIP_BUILD: '1' }, stdio: ['ignore', 'pipe', 'inherit'] })
+    const s2 = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: port, SPIELWERK_STATE: st2, SPIELWERK_LAEUFE: st2 + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_SKIP_BUILD: '1' }, stdio: ['ignore', 'pipe', 'inherit'] })
     try {
       for (let i = 0; i < 120; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/api/ping`)).ok) break } catch { } await sleep(250) }
       const p2 = await browser.newPage({ viewport: { width: 1440, height: 860 } })
