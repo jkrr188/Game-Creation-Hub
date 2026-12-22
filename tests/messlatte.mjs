@@ -15,6 +15,7 @@ const LAUF = `test-${process.pid}`
 const pfade = { wurzel: join(W, 'wt'), ablage: join(W, 'ablage'), ergebnisse: join(W, 'ergebnisse') }
 const env = { ...process.env }
 delete env.MESSLATTE_ECHT
+env.SPIELWERK_PRUEFUNG = 'attrappe' // der Dienst im Test prüft mit Fixtures statt mit einem Browser
 const lauf = (args, extra = {}) => spawnSync(process.execPath, ['tools/messlatte.mjs', ...args], { cwd: ROOT, env: { ...env, ...extra }, encoding: 'utf8', timeout: 120000 })
 const zweige = () => execFileSync('git', ['branch', '--list', 'messlatte/test*'], { cwd: ROOT, encoding: 'utf8' }).trim()
 

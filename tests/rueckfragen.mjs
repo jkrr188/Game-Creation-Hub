@@ -85,7 +85,7 @@ check(sum.kids.length === 2 && sum.kids[0].textContent === 'Wie stark? Stark', `
 // ---------- Dienst: Route /api/fragen + Auftrag mit Antworten ----------
 const PORT = 5197, BASE = `http://127.0.0.1:${PORT}`, STATE = 'dist/test-state-fragen'
 rmSync(STATE, { recursive: true, force: true })
-const srv = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, SPIELWERK_PORT: PORT, SPIELWERK_STATE: STATE, SPIELWERK_LAEUFE: STATE + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_SKIP_BUILD: existsSync('dist/hub/index.html') ? '1' : '' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'ignore', 'inherit'] })
+const srv = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, SPIELWERK_PORT: PORT, SPIELWERK_STATE: STATE, SPIELWERK_LAEUFE: STATE + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_PRUEFUNG: 'attrappe', SPIELWERK_SKIP_BUILD: existsSync('dist/hub/index.html') ? '1' : '' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'ignore', 'inherit'] })
 try {
   let token
   for (let i = 0; i < 480 && !token; i++) { try { token = (await (await fetch(BASE + '/')).text()).match(/spielwerk-token" content="([0-9a-f]+)"/)?.[1] } catch { } if (!token) await sleep(250) }
