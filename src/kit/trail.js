@@ -4,6 +4,7 @@ import * as T from 'three/webgpu'
 import { applyStyle } from './styles.js'
 import { course, drive } from './trail-math.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { ergebnis, fehlerListe } from './ergebnis.js'
 
 function vehicle(bike) {
   const parts = [],
@@ -106,13 +107,14 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
     c = course(spec),
     root = new T.Group(),
     body = vehicle(r.bike)
-  const g = { paused: false, over: false, score: 0, fx: { timeScale: () => 1 } }
+  const g = { paused: false, over: false, score: 0, ergebnis: null, fx: { timeScale: () => 1 } }
   const p = { s: 0, y: c.y(0), v: 0, vy: 0, side: 0, lane: 0, time: 0, gate: 100, points: 0, flight: 0 }
   let style = spec.style,
     quality = spec.quality,
     cam = 'chase',
     input = {}
   const refresh = () => applyStyle(ctx, style, quality)
+  const fehler = fehlerListe({ zeit: () => p.time })
   const edges = [],
     surfaces = []
   let detailed = false
@@ -267,6 +269,34 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
         (p.air ? 'AIR' : Math.abs(turn) < 0.16 ? 'Gerade' : turn > 0 ? 'Links' : 'Rechts'),
     })
   }
+  function schritt(dt) {
+    const note = drive(p, input, r, c, dt)
+    if (!r.bike) audio.engine(p.v, input.throttle || 0)
+    if (note) audio.play(note.startsWith('Tor ·') ? 'pickup' : 'beep')
+    if (note) hud.toast(note, 950)
+    g.score = Math.floor(p.points)
+    if (p.s >= r.length) ende()
+  }
+  // Ziel: Bestzeit merken, Ergebnis setzen, Endkarte
+  function ende() {
+    g.over = true
+    let best = p.time
+    try {
+      const id = 'trail:' + spec.slug + JSON.stringify([spec.world.seed, r])
+      best = Math.min(Number(localStorage.getItem(id)) || Infinity, p.time)
+      localStorage.setItem(id, best)
+    } catch {}
+    g.ergebnis = ergebnis(true, 'ziel', [
+      { name: 'Zeit', wert: p.time.toFixed(2) + ' s' },
+      { name: 'Bestzeit', wert: best.toFixed(2) + ' s' },
+      { name: 'Punkte', wert: g.score },
+    ])
+    hud.gameOver(g.score, 0, {
+      title: 'Ziel erreicht',
+      text: p.time.toFixed(2) + ' s · Bestzeit ' + best.toFixed(2) + ' s · ' + g.score + ' Punkte',
+      ergebnis: g.ergebnis,
+    })
+  }
   return {
     g,
     init(saved) {
@@ -281,27 +311,12 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
       input = i
       if (i.camNext) cam = cam === 'chase' ? 'topdown' : 'chase'
     },
+    // Ein Fehler im Schritt landet in errors() – die Fahrt läuft im nächsten Schritt weiter
     step(dt) {
       if (g.paused || g.over) return
-      const note = drive(p, input, r, c, dt)
-      if (!r.bike) audio.engine(p.v, input.throttle || 0)
-      if (note) audio.play(note.startsWith('Tor ·') ? 'pickup' : 'beep')
-      if (note) hud.toast(note, 950)
-      g.score = Math.floor(p.points)
-      if (p.s >= r.length) {
-        g.over = true
-        let best = p.time
-        try {
-          const id = 'trail:' + spec.slug + JSON.stringify([spec.world.seed, r])
-          best = Math.min(Number(localStorage.getItem(id)) || Infinity, p.time)
-          localStorage.setItem(id, best)
-        } catch {}
-        hud.gameOver(g.score, 0, {
-          title: 'Ziel erreicht',
-          text: p.time.toFixed(2) + ' s · Bestzeit ' + best.toFixed(2) + ' s · ' + g.score + ' Punkte',
-        })
-      }
+      fehler.fang('step', () => schritt(dt))
     },
+    errors: () => fehler.liste,
     render,
     state: () => ({ ride: { ...p }, player: { p: body.position.toArray() } }),
     player: () => body,

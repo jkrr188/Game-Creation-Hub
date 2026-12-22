@@ -16,6 +16,7 @@ import { HERO, CAM, zeit } from './data.js'
 import { buildHero, animateHero } from './held.js'
 import { createLevel, blobTex, setTopSet } from './level.js'
 import { createHuepfHud } from './hud.js'
+import { ergebnis, fehlerListe } from '../ergebnis.js'
 
 export { huepfSetup, HERO, CAM, TEILE, zeit } from './data.js'
 
@@ -52,10 +53,12 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
 
   // ---------- Hooks + g ----------
   const on = spec.on || {}
-  const call = (name, ...a) => { try { return on[name]?.(g, ...a) } catch (e) { console.error('Hook', name, e); hud.toast?.('Fehler im Hook ' + name) } }
+  // Fehler in Hooks: abgefangen, in errors() gesammelt (höchstens 50), Meldung im Spiel, das Spiel läuft weiter
+  const fehler = fehlerListe({ zeit: () => g.time })
+  const call = (name, ...a) => { try { return on[name]?.(g, ...a) } catch (e) { fehler.melde(name, e); hud.toast?.('Fehler im Hook ' + name) } }
   const g = {
     score: 0, combo: 1, time: 0, over: false, paused: false, info: undefined, wave: 0,
-    stars: 0, coins: 0, deaths: 0, checkpoint: -1,
+    stars: 0, coins: 0, deaths: 0, checkpoint: -1, ergebnis: null,
     fx, rnd, THREE, build: BUILD, text: spec.text || {},
     toast: (t, ms = 1400) => hud.toast?.(t, ms), big: t => hh.big(t),
     get player() { return pl }, enemies: () => [],
@@ -377,13 +380,30 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
     const card = o.text ? null : { stars: g.stars, total: level.stars.length, coins: g.coins, deaths: g.deaths, time: zeit(t), best: zeit(best.best), neu: best.neu }
     finish({
       card,
+      ergebnis: ergebnis(true, 'ziel', [
+        { name: 'Zeit', wert: zeit(t) },
+        { name: 'Bestzeit', wert: zeit(best.best) },
+        { name: 'Sterne', wert: `${g.stars} von ${level.stars.length}` },
+        { name: 'Münzen', wert: g.coins },
+        { name: 'Abstürze', wert: g.deaths },
+        { name: 'Punkte', wert: g.score },
+      ]),
       title: o.title || (all ? 'Perfekt!' : 'Geschafft!'),
       text: o.text || `${starsTxt}\n${g.stars} von ${level.stars.length} Sternen${g.coins ? ` · ${g.coins} Münzen` : ''}\nZeit ${zeit(t)}${best.neu ? ' · Neue Bestzeit!' : ` · Bestzeit ${zeit(best.best)}`}${g.deaths ? `\n${g.deaths}× abgestürzt` : ''}`,
     }, 2600)
   }
+  // Ende (Ziel oder g.end aus einem Hook): g.end({ title, text, geschafft, grund }) – ohne geschafft zählt es als nicht geschafft
   function finish(o, ms = 900) {
     if (g.over && !winInfo) return
     g.over = true
+    g.ergebnis = o.ergebnis || ergebnis(!!o.geschafft, o.grund || (o.geschafft ? 'ziel' : 'ende'), [
+      { name: 'Zeit', wert: zeit(g.time) },
+      { name: 'Sterne', wert: `${g.stars} von ${level?.stars.length ?? 0}` },
+      { name: 'Münzen', wert: g.coins },
+      { name: 'Abstürze', wert: g.deaths },
+      { name: 'Punkte', wert: g.score },
+    ])
+    o = { ...o, ergebnis: g.ergebnis }
     later(() => {
       if (locked) document.exitPointerLock?.() // Maus frei für „Nochmal“
       const e = document.getElementById('overTxt'); e?.classList.add('hp-end'); hud.gameOver?.(g.score, 0, o)
@@ -728,7 +748,7 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
     },
     async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyLook(); return true },
     world: () => ({ model: null, ground: groundTex?.set.dir || null, sky: !!ctx.sky, size: Math.round(level.bounds.getSize(new THREE.Vector3()).length()), groundY: (x, z) => groundY(x, z) }),
-    g, player: () => pl,
+    g, errors: () => fehler.liste, player: () => pl,
     // Helfer für Tests und eigene Spiele
     huepf: { get level() { return level }, teleport: (x, y, z, yaw) => teleport(x, y, z, yaw), cam, freeDist: (yaw, pitch, dist) => freeDist(yaw, pitch, dist), die: w => die(w), win: () => win(), hero: () => hero, ghost: () => ghostMesh },
     dispose() {

@@ -5,6 +5,7 @@ import { createWorld, createCar, DT, rotate, CAR_DIMS, HANDLING } from './physic
 import { buildCar, buildRoofGun, buildBarrel, buildCrate, buildRamp, buildRock, buildTree, buildPickup, BUILD } from './models.js'
 import { applyStyle, styleCam } from './styles.js'
 import { createFx } from './fx.js'
+import { ergebnis, fehlerListe } from './ergebnis.js'
 import { loadModel, modelSpec, reportModelError, loadTextureSet, groundSpec, loadSky, collectTriangles } from './assets.js'
 
 export const defineGame = spec => spec
@@ -41,7 +42,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
   let camIndex = 0
 
   const g = { // API für Hooks
-    score: 0, wave: 0, combo: 1, time: 0, over: false, paused: false,
+    score: 0, wave: 0, combo: 1, time: 0, over: false, paused: false, ergebnis: null,
     toast: (t, ms = 1400) => hud.toast(t, ms),
     spawn: (id, pos) => spawnPickup(id, pos),
     fx, rnd,
@@ -54,7 +55,9 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
   }
   const on = spec.on || {}
   const free = spec.rules?.mode === 'free' // ohne Gegner-Wellen; g.info = eigene Zeile oben (z. B. 'Drift 1200')
-  const call = (name, ...a) => { try { on[name]?.(g, ...a) } catch (e) { console.error('Hook', name, e); hud.toast('Fehler im Hook ' + name) } }
+  // Fehler in Hooks: abgefangen, in errors() gesammelt (höchstens 50), Meldung im Spiel, das Spiel läuft weiter
+  const fehler = fehlerListe({ zeit: () => g.time })
+  const call = (name, ...a) => { try { on[name]?.(g, ...a) } catch (e) { fehler.melde(name, e); hud.toast('Fehler im Hook ' + name) } }
 
   // ---------- Welt ----------
   // Standard: eingebaute Arena (Boden, Mauern, Bäume, Requisiten). Mit world.model fährt man auf einem
@@ -332,7 +335,9 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     if (e.type === 'player') {
       explode(p, 6, 0, e); g.over = true; fx.slowmo(2)
       call('gameOver', g.score)
-      setTimeout(() => hud.gameOver(g.score, free ? 0 : g.wave), 900) // ohne Wellen: kein „bis Welle“
+      g.ergebnis = ergebnis(false, 'wrack', [{ name: 'Punkte', wert: g.score }, { name: 'Welle', wert: free ? null : g.wave }])
+      // Titel und Text wie bisher (Hub: „Wrack!“, Punkte, ohne Wellen kein „bis Welle“)
+      setTimeout(() => hud.gameOver(g.score, free ? 0 : g.wave, { ergebnis: g.ergebnis }), 900)
     }
   }
   function removeEnt(e) {
@@ -628,7 +633,7 @@ export function runGame({ R, scene, camera, renderer, spec, audio, hud, ui = {} 
     },
     async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyStyle(ctx, style, quality); return true },
     world: () => ({ model: worldModel?.obj.userData.model || null, onModel: onModel(), spawn: spawnPos && { ...spawnPos }, bounds: { ...bounds }, ground: groundTex?.set.dir || null, sky: !!ctx.sky, surface: (x, z) => surface(x, z) }),
-    g, player: () => player,
+    g, errors: () => fehler.liste, player: () => player,
     dispose() { fx.clear(); scene.remove(root); for (const r of rockets) scene.remove(r.mesh); world.free() },
   }
 }
