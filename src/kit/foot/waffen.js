@@ -18,6 +18,7 @@ const DURCH_DICKE = 0.25 // so dünn darf Deckung höchstens sein (m)
 const RK_PAUSE = 0.25    // Feuerpause, nach der der Rückstoß zurückgeholt wird (s)
 
 export function createWaffen(S) {
+  const schildP = new THREE.Vector3()
   const { R, world, spec, root, audio, hud, fx, sfx, fhud, g, enemies, surfOf, carOf, byCol, cars, rnd, call } = S
   const ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
   const ray2 = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 })
@@ -78,7 +79,7 @@ export function createWaffen(S) {
     const eye = S.bewegung.shotEye(schussAuge), muzzle = S.viewmodel.ankerWelt('muzzle', eye, muendung)
     if (w.type === 'rocket') fireRocket(w, eye)
     else {
-      const sp = spreadNow(w), hits = new Map(), gross = w.dmg >= 40
+      const sp = spreadNow(w), hits = new Map(), schilde = new Map(), gross = w.dmg >= 40
       for (let k = 0; k < (w.pellets || 1); k++) {
         const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * sp
         S.bewegung.aimDir(fireDir, Math.cos(a) * r, Math.sin(a) * r)
@@ -96,7 +97,16 @@ export function createWaffen(S) {
           const hit = byCol.get(h.collider.handle)
           if (hit?.e?.alive) {
             const e = hit.e
+            const vorSchild = S.ki.schildFaengt(e, segO, fireDir, schildP)
             const f = w.falloff ? lerp(1, w.falloff[2], clamp((weg - w.falloff[0]) / (w.falloff[1] - w.falloff[0]), 0, 1)) : 1
+            if (vorSchild) { // Schild: Funken statt Treffer; nur Durchschlag kommt mit 60 % durch
+              const t2 = segO.distanceTo(schildP)
+              schilde.set(e, (schilde.get(e) || 0) + w.dmg * f * mult)
+              if (k < 4) fx.spawn(schildP, { n: k ? 2 : 6, color: 0xffd9a0, hell: 2, speed: 3.2, size: 0.05, life: 0.22, up: 0.6 }); segTo.copy(schildP)
+              if (durch <= 0) break
+              durch--; mult *= DURCH_REST; segO.copy(schildP).addScaledVector(fireDir, 0.05); rest -= t2 + 0.05; weg -= t - t2
+              continue
+            }
             const zone = zoneVon(e, hit.head, segTo.y)
             const cur = hits.get(e) || { dmg: 0, zone, dist: weg }
             cur.dmg += w.dmg * f * mult * ZONEN[zone]; if (RANG[zone] > RANG[cur.zone]) cur.zone = zone
@@ -118,6 +128,10 @@ export function createWaffen(S) {
         if (k === 0 || k % 3 === 0) S.effekte.tracer(muzzle, segTo)
       }
       suppress(eye, fireDir, w.range, hits)
+      for (const [e, n] of schilde) {
+        S.ki.schildTreffer(e, n)
+        if (!hits.has(e)) { S.stats.treffer++; fhud.hitmarker(false, false, { zone: 'panzer' }); sfx.schild?.(false) }
+      }
       for (const [e, r] of hits) {
         const kopf = r.zone === 'kopf'
         const kill = !!S.ki.damageEnemy(e, r.dmg, { head: kopf, dir: fireDir.clone(), src: pl, weapon: w.id, zone: r.zone })
@@ -257,7 +271,10 @@ export function createWaffen(S) {
       if (!e.alive || (e.begleiter && wer !== pl)) continue // Begleiter (Geisel) trifft nur die eigene Sprengung des Spielers
       const c = new THREE.Vector3(e.pos.x, e.pos.y + 1, e.pos.z), d = c.distanceTo(p)
       if (d > w.splash || !S.welt.losTo(p.clone().add(new THREE.Vector3(0, 0.2, 0)), c, skip)) continue
-      S.ki.damageEnemy(e, w.dmg * (1 - d / w.splash) ** 0.7, { dir: c.clone().sub(p).normalize(), src: wer, weapon: w.id })
+      const r0 = c.clone().sub(p).normalize()
+      const vorn = S.ki.schildFaengt(e, p, r0, schildP), kraft = w.dmg * (1 - d / w.splash) ** 0.7
+      if (vorn) S.ki.schildTreffer(e, kraft * 1.6) // von vorn fängt der Schild die Hälfte ab
+      S.ki.damageEnemy(e, kraft * (vorn ? 0.5 : 1), { dir: c.clone().sub(p).normalize(), src: wer, weapon: w.id })
     }
     const pc = new THREE.Vector3(pl.pos.x, pl.pos.y + 1, pl.pos.z), dp = pc.distanceTo(p)
     if (dp < w.splash && S.welt.losTo(p.clone().add(new THREE.Vector3(0, 0.2, 0)), pc, skip)) S.bewegung.hurtPlayer(w.dmg * 0.5 * (1 - dp / w.splash), { pos: p })

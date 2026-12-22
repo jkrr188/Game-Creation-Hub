@@ -1,4 +1,4 @@
-// Mission 3 „Zünder“: zwei Sprengsätze in Parallelstraßen binnen vier Minuten entschärfen (je E 4 s halten, die
+// Mission 3 „Zwei Zünder“: Der KORDON will Straßen sprengen, damit ihm niemand folgt. Zwei Sprengsätze in Parallelstraßen binnen vier Minuten entschärfen (je E 4 s halten, die
 // Reihenfolge ist frei). Einer klebt an einem Auto auf der Fahrbahn, einer liegt auf einer Betonsperre. Ein Treffer
 // bricht das Entschärfen ab. Nach dem ersten Zünder rücken zwei Trupps aus den Seitenstraßen an. Läuft die Uhr ab,
 // geht hoch, was noch scharf ist. Anderer Stadtteil (seed 7) bei Tag und Regen.
@@ -112,7 +112,7 @@ function flanke(g, M, ziel) {
       g.spawnEnemy({ area: liste, typ: i === 2 ? 'sturm' : 'soldat', alert: true, hunt: true, trupp: key }),
     )
   }
-  if (trupp) g.toast('Verstärkung rückt an!', 2400)
+  if (trupp) M.funk('Mara', 'Einer weniger! Zwei Trupps kommen aus den Querstraßen – lauf zum anderen.')
 }
 
 // weiter = false: der Einsatz ist schon vorbei (der letzte Zünder hat ihn beendet) – nur noch Lampe, Auto und Meldung
@@ -202,9 +202,10 @@ function schritt(g, M, L, dt) {
 
 export default {
   id: 'm3',
-  name: 'Zünder',
-  ort: 'Tag, nasse Straßen',
-  text: 'Zwei Sprengsätze, eine Uhr: Entschärf beide Zünder in vier Minuten. Die Reihenfolge ist frei, ein Treffer bricht das Entschärfen ab.',
+  name: 'Zwei Zünder',
+  ort: 'Altstadt, Regentag',
+  text: 'Lieber legt der KORDON das Viertel in Trümmer, als es herzugeben. Zwei Sprengsätze ticken in den Straßen. Entschärf beide in vier Minuten. Die Reihenfolge ist frei, ein Treffer bricht das Entschärfen ab.',
+  epilog: 'Beide Zünder sind stumm, die Häuser stehen noch. Jetzt traut sich das ganze Viertel auf die Straße.',
   patch: { world: { zeit: 'tag', nass: 0.6, viertel: { seed: 7 } } },
   par: { zeit: 210, punkte: 2600 },
   schaltetFrei: ['waffe:dmr', 'aufsatz:zielfernrohr'],
@@ -258,10 +259,11 @@ export default {
         n: kappe(g, M, 5, 6),
         tag: 'wache' + k,
         radius: 8,
-        typ: (i) => (k === 1 && i === 0 ? 'schwer' : i === 3 ? 'sturm' : 'soldat'),
+        typ: (i) => (k === 1 && i === 0 ? 'schwer' : k === 0 && i === 2 ? 'schuetze' : k === 1 && i === 2 ? 'schild' : i === 3 ? 'sturm' : 'soldat'),
       }),
     )
-    M.nach(5, () => g.toast('Treffer bricht das Entschärfen ab', 3000))
+    M.nach(1.5, () => M.funk('Mara', 'Vier Minuten, zwei Zünder. Schalt erst die Wachen aus, dann ruhige Hände.'))
+    M.nach(9, () => g.toast('Treffer bricht das Entschärfen ab', 3000))
     g.on('step', (dt) => schritt(g, M, L, dt))
     g.on('dispose', () => {
       if (!L.teile) return

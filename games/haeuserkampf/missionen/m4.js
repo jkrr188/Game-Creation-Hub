@@ -1,6 +1,6 @@
-// Mission 4 „Kreuzung halten“: die zentrale Kreuzung drei Minuten halten (14 m, höchstens 10 s am Stück draußen).
-// 20 s Vorbereitung, dann vier Wellen aus wechselnden Straßen: Welle 2 flankiert durch ein Haus, Welle 3 bringt einen
-// Schweren, Welle 4 kommt von allen Seiten. Nie mehr als zwölf Gegner zugleich – der Rest rückt nach, sobald Platz ist.
+// Mission 4 „Der Kessel hält“: die zentrale Kreuzung drei Minuten halten (14 m, höchstens 10 s am Stück draußen).
+// 20 s Vorbereitung, dann vier Wellen aus wechselnden Straßen: Welle 2 flankiert durch ein Haus, Welle 3 bringt Rammtrupp
+// und Schildträger, Welle 4 kommt von allen Seiten. Nie mehr als zwölf Gegner zugleich – der Rest rückt nach, sobald Platz ist.
 // Vier Betonsperren um die Mitte, zwei Munitionskisten zum Nachfüllen. Abend mit dichtem Dunst.
 import { kreuzung, haus, sperre, frei, staerke } from '../orte.js'
 
@@ -9,7 +9,9 @@ const RADIUS = 14
 
 // Zeitplan in Sekunden nach dem Start. gruppen: [Seite oder 'haus', Köpfe, Typ je Kopf]
 const normal = (i) => (i % 4 === 3 ? 'sturm' : 'soldat')
-const mitSchwerem = (i) => (i === 0 ? 'schwer' : normal(i))
+const mitSchwerem = (i) => (i === 0 ? 'schwer' : i === 2 ? 'schild' : normal(i))
+const mitSchuetze = (i) => (i === 1 ? 'schuetze' : normal(i))
+const mitSchild = (i) => (i === 0 ? 'schild' : normal(i))
 const WELLEN = [
   {
     ab: 20,
@@ -21,22 +23,22 @@ const WELLEN = [
     text: 'Welle 2 – von Osten und aus dem Haus',
     ohneHaus: 'Welle 2 – von Osten und Westen',
     gruppen: [
-      ['ost', 5, normal],
+      ['ost', 5, mitSchuetze],
       ['haus', 3, () => 'sturm'],
     ],
   },
   {
     ab: 100,
-    text: 'Welle 3 – von Süden, mit Schwerem',
+    text: 'Welle 3 – von Süden, mit Rammtrupp',
     gruppen: [['sued', 7, mitSchwerem]],
   },
   {
     ab: 140,
     text: 'Letzte Welle – von allen Seiten!',
     gruppen: [
-      ['nord', 3, normal],
+      ['nord', 3, mitSchild],
       ['west', 3, mitSchwerem],
-      ['sued', 3, normal],
+      ['sued', 3, mitSchuetze],
       ['ost', 3, normal],
     ],
   },
@@ -103,6 +105,7 @@ function starteWelle(g, M, L, nr) {
     M.trupp(staerke(g, n), (i) => L.wartend.push({ liste, typ: typ(i), trupp: `w${nr}${seite}` }))
   }
   g.toast(L.hausPlatz ? w.text : w.ohneHaus || w.text, 2800)
+  if (nr === 3) M.funk('Mara', 'Sie kommen von überall! Nur noch diese eine Welle – halt durch!')
   g.hud?.feed?.(`Welle <em>${L.welle} von ${WELLEN.length}</em>`)
 }
 
@@ -139,9 +142,10 @@ function schritt(g, L, dt) {
 
 export default {
   id: 'm4',
-  name: 'Kreuzung halten',
-  ort: 'Abend im Dunst',
-  text: 'Halte die zentrale Kreuzung drei Minuten. Vier Wellen greifen an, die letzte von allen Seiten. Bleib in der Stellung – nach zehn Sekunden draußen ist sie verloren.',
+  name: 'Der Kessel hält',
+  ort: 'Große Kreuzung, Abend',
+  text: 'Der KORDON schickt alles, was er hat. Halt die große Kreuzung drei Minuten, bis die Barrikaden dahinter stehen. Vier Wellen greifen an, die letzte von allen Seiten. Nach zehn Sekunden außerhalb ist die Stellung verloren.',
+  epilog: 'Die Kreuzung hat gehalten. Zum ersten Mal zieht sich der KORDON zurück.',
   patch: { world: { zeit: 'abend', light: { fog: 0.8 } } },
   par: { zeit: 180, punkte: 2400 },
   schaltetFrei: ['waffe:mg', 'aufsatz:erweitertes_magazin'],
@@ -154,7 +158,7 @@ export default {
       dauer: 180,
       maxDraussen: 10,
       marke: 'Stellung',
-      text: 'Stellung halten',
+      text: 'Große Kreuzung halten',
     },
   ],
 
@@ -211,7 +215,7 @@ export default {
     }
     M.start({ x: sx, z: k.z + 8, yaw: 0 })
     WELLEN.forEach((w, nr) => M.nach(w.ab, () => starteWelle(g, M, L, nr)))
-    M.nach(4, () => g.toast('Angriff in 15 Sekunden', 2400))
+    M.nach(1.5, () => M.funk('Mara', 'Noch 20 Sekunden. Drei Minuten, dann stehen hinter dir die Barrikaden.'))
     M.nach(9, () => g.toast('Munition liegt an den grünen Kisten', 2800))
     g.on('step', (dt) => schritt(g, L, dt))
   },

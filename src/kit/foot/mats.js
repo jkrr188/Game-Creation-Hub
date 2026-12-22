@@ -5,6 +5,7 @@ import * as THREE from 'three/webgpu'
 import { attribute, cross, dFdx, dFdy, dot, float, materialColor, materialEmissive, materialMetalness, materialRoughness, mix, mx_noise_float, normalMap, normalView, positionGeometry, positionView, positionViewDirection, pow, saturate, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { makeMaterial, styleBase, styleIn } from '../styles.js'
 import { libSet } from '../materials.js'
+import { figurBild } from './figur.js'
 
 // Schlüssel → Beschreibung. 'lib:<id>' geht immer (UV in Metern, echte Kachelgröße).
 const DEFS = {
@@ -39,7 +40,7 @@ const DEFS = {
   flash: { color: 0xffc66b, basic: true, additive: true, mul: 6 },
   tracer: { color: 0xffd49a, basic: true, additive: true, mul: 5 },
   soldier: { color: 0xffffff, rough: 0.85, metal: 0, role: 'enemy', vc: true },
-  soldierHit: { color: 0xffe2d8, rough: 0.6, metal: 0, role: 'enemy', vc: true, emissive: 0x2a0707, ei: 0.5 }, // kurzer Treffer-Schimmer, kein Comic-Rot
+  soldierHit: { color: 0xffe2d8, rough: 0.6, metal: 0, role: 'enemy', vc: true }, // kurzer Treffer-Schimmer (figurMaterial)
   grenade: { color: 0x3b4a2c, rough: 0.6, metal: 0.3, role: 'metal' },
   warhead: { color: 0x59633f, rough: 0.55, metal: 0.4, role: 'metal' },
   decal: { decal: true },
@@ -166,6 +167,47 @@ function flammenTex(art) {
   return (flammen[art] = t)
 }
 
+// Figuren (figur.js): Stoff, Tarnmuster, Schmutz und Falten aus der Ruhelage (wandert mit dem Körper mit), Gesicht und Aufnäher aus
+// dem Figurenbild. Retro rechnet alles auf 2,4-cm-Blöcken: grobe Textur wie auf der PS1.
+function figurMaterial(m, style, hit) {
+  const base = styleBase(style), real = base === 'realistic', retro = style === 'retro', fig = attribute('fig', 'vec4'), farbe = attribute('color', 'vec3')
+  const p0 = positionGeometry, p = retro ? p0.mul(42).floor().add(0.5).div(42) : p0, bild = texture(figurBild(retro), uv())
+  const stoff = float(1).sub(saturate(fig.x)), hart = saturate(fig.x).mul(float(1).sub(saturate(fig.x.sub(1)))), haut = saturate(fig.x.sub(1)).mul(float(1).sub(saturate(fig.x.sub(2)))), visier = saturate(fig.x.sub(3))
+  // Tarnmuster: drei Töne in weichen Flecken, als Faktor auf die Stofffarbe
+  const f1 = mx_noise_float(p.mul(vec3(11, 8, 11)).add(3.1)), f2 = mx_noise_float(p.mul(vec3(17, 12, 17)).add(9.7)), w = retro ? 0.01 : 0.05
+  const tarn = mix(mix(vec3(1), vec3(0.5, 0.56, 0.5), smoothstep(-0.02, w, f1)), vec3(0.56, 0.42, 0.34), smoothstep(0.17, 0.17 + w, f2))
+  let f = bild.rgb.mul(mix(vec3(1), tarn, fig.w))
+  if (real || retro) {
+    const grob = mx_noise_float(p.mul(7).add(1.3)), fein = mx_noise_float(p.mul(retro ? 40 : 95)), staub = smoothstep(0.55, 0.02, p.y.add(grob.mul(0.16)))
+    f = f.mul(float(1).add(grob.mul(retro ? 0.24 : 0.16)).add(fein.mul(retro ? 0.3 : 0.14)))
+    f = mix(f, f.mul(0.7).add(vec3(0.09, 0.075, 0.055)), staub.mul(0.6)) // Straßenstaub an Stiefeln und Hosenbeinen
+    if (real) {
+      m.clearcoat = 0
+      const kratz = smoothstep(0.28, 0.5, mx_noise_float(p.mul(vec3(60, 18, 60)))).mul(hart)
+      f = f.add(kratz.mul(0.05))
+      m.roughnessNode = stoff.mul(0.93).add(hart.mul(float(0.5).add(grob.mul(0.16)))).add(haut.mul(0.6)).add(saturate(fig.x.sub(2)).mul(0.42)).sub(visier.mul(0.32)).clamp(0.1, 1)
+      // Relief: weiche Falten im Stoff und Gewebe, Steigung aus den Bildschirm-Ableitungen
+      const falte = mx_noise_float(p.mul(vec3(26, 13, 26)).add(f1.mul(1.6))).mul(0.0042).add(mx_noise_float(p.mul(330)).mul(0.0004)).mul(stoff), nah = float(1).sub(smoothstep(9, 22, positionView.length())), H = falte.mul(nah)
+      const sx = dFdx(positionView), sy = dFdy(positionView), r1 = cross(sy, normalView), r2 = cross(normalView, sx), det = dot(sx, r1)
+      m.normalNode = normalView.mul(det.abs()).sub(r1.mul(dFdx(H)).add(r2.mul(dFdy(H))).mul(det.sign())).normalize()
+    }
+  }
+  if (style === 'neon') f = f.mul(0.6)
+  if (retro) f = f.mul(1.4) // die groben Farbstufen schlucken dunkles Blau: etwas heller, damit man sie auf 40 m sieht
+  m.colorNode = vec4(materialColor.rgb.mul(f), 1) // die Eckfarbe kommt im Material dazu
+  // Leuchtteile (Signalstreifen, Sehschlitz) und Stil-Licht: Neon mit Rand in der Farbe der Seite, Comic mit warmem Rand
+  const rand = pow(float(1).sub(saturate(dot(normalView, positionViewDirection))), 2.5), leucht = farbe.mul(bild.rgb).mul(fig.y)
+  let e = leucht.mul(real ? 0.9 : 0.5)
+  if (real) e = e.add(farbe.mul(f).mul(smoothstep(12, 40, positionView.length())).mul(0.2)) // fern heben sie sich aus dem Häuserschatten ab
+  if (hit) e = e.add(style === 'comic' ? vec3(1, 0.85, 0.75).mul(0.5) : vec3(0.07, 0.014, 0.012))
+  if (style === 'neon') e = e.add(farbe.mul(0.5 + hit)).add(leucht.mul(2.2)).add(mix(vec3(1, 0.12, 0.75), vec3(0, 0.95, 1), fig.z).mul(rand).mul(1.6))
+  else if (style === 'regen') e = e.add(mix(vec3(1, 0.12, 0.75), vec3(0, 0.95, 1), fig.z).mul(rand).mul(0.35))
+  else if (style === 'comic') e = e.add(vec3(1, 0.9, 0.7).mul(rand).mul(0.45))
+  else if (style === 'toon') e = e.add(vec3(1, 0.96, 0.88).mul(rand).mul(0.35))
+  else if (style === 'noir') e = e.add(vec3(1, 1, 1).mul(rand).mul(0.1)) // heller Umriss vor schwarzen Schatten
+  m.emissiveNode = e
+}
+
 function build(style, key) {
   if (key.endsWith('#vm')) { const k = key.slice(0, -3), d = DEFS[k], m = build(style, k); return d && !d.basic && !d.flamme && (!d.lib || d.bild) && !d.decal && k !== 'lens' && k !== 'scheibe' ? egoMaterial(m, d, style) : m }
   const d = DEFS[key] || (key.startsWith('lib:') ? { lib: key.slice(4) } : { color: 0xff00ff })
@@ -194,12 +236,7 @@ function build(style, key) {
   else if (opts.texSet && 'roughness' in m && d.rough != null && styleBase(style) !== 'realistic') m.roughness = d.rough
   if (d.opacity != null) { m.transparent = true; m.opacity = d.opacity; m.depthWrite = false }
   if (d.vc && (styleBase(style) !== 'realistic' || d.korn)) m.color.set(0xffffff) // Farben kommen aus den Vertex-Farben
-  // Gegner lesbar machen: Neon leuchtet in den Uniformfarben mit Magenta-Rand, Comic bekommt einen warmen Lichtrand
-  if (key === 'soldier' || key === 'soldierHit') {
-    const rand = pow(float(1).sub(saturate(dot(normalView, positionViewDirection))), 2.5), hit = key === 'soldierHit' ? 1 : 0
-    if (style === 'neon') { m.emissive?.set(0x000000); m.emissiveNode = attribute('color', 'vec3').mul(0.55 + hit).add(vec3(1, 0.12, 0.75).mul(rand).mul(1.6)) }
-    else if (style === 'comic') m.emissiveNode = vec3(1, 0.9, 0.7).mul(rand).mul(0.45).add(vec3(1, 0.85, 0.75).mul(hit * 0.5))
-  }
+  if (key === 'soldier' || key === 'soldierHit') figurMaterial(m, style, key === 'soldierHit' ? 1 : 0)
   return m
 }
 // three: Texture.clone() setzt needsUpdate – eine Kachel-Kopie eines noch ladenden Bibliotheksbilds hätte dann

@@ -82,6 +82,11 @@ export const TYPEN = {
   soldat: { name: 'Soldat' },
   schwer: { name: 'Schwerer', hp: 3.2, tempo: 0.68, ziel: 1.1, salve: 3, zaeh: true, squad: 'schwer', gross: 1.05 },
   sturm: { name: 'Stürmer', hp: 0.75, tempo: 1.4, ziel: 0.8, salve: 1, nah: true, squad: 'sturm' },
+  // Schild fängt Kugeln von vorn ab (schild = was er aushält, dreh = rad/s). Lücken: Unterschenkel, Seite, Rücken – und
+  // das offene Fenster, sobald er schießt oder schwere Treffer den Schild zur Seite drücken
+  schild: { name: 'Schildträger', hp: 1.25, tempo: 0.6, ziel: 0.8, salve: 1, nah: true, zaeh: true, schild: 320, dreh: 1.15, punkte: 2, squad: 'pol_schild' },
+  // Einzelschüsse aus der Ferne. Sein Zielfernrohr blitzt vor jedem Schuss eine Sekunde lang auf: Zeit für Deckung
+  schuetze: { name: 'Scharfschütze', hp: 0.8, tempo: 0.9, ziel: 1.7, schaden: 2.6, fern: true, vorlauf: 1, punkte: 2, squad: 'pol_schuetze' },
 }
 
 // ---------- Baustein für neue Spiele ----------
@@ -155,8 +160,8 @@ export const MODE_NAMES = { auto: 'Dauerfeuer', burst: 'Feuerstoß', semi: 'Einz
 export const CAR = { hp: 420, splash: 5.5, dmg: 130 } // Autos aus dem Bau-Kit: unter 50 % qualmen sie, bei 0 brennen sie und explodieren
 export const POW = { kill: ['PENG!', 'ZACK!', 'PAFF!', 'WUMMS!'], kopf: ['BÄM!', 'KNACK!'], boom: ['KRAWUMM!', 'KA-BUMM!'] } // Comic-Lautmalerei
 const STYLE_SQUAD = { comic: 'comic', neon: 'neon' } // Stile mit eigener Uniform
-// Uniform je Stil; Infizierte und Zivilisten behalten immer ihr Aussehen
-export const squadFor = (sq, style) => sq === 'infected' || sq === 'zivil' || !STYLE_SQUAD[style] ? sq : STYLE_SQUAD[style] + (sq === 'schwer' ? '_schwer' : '')
+// Uniform je Stil; Infizierte, Zivilisten, Polizei (pol_…) und Rebellen behalten sie (ihre Stil-Farben stehen in figur.js)
+export const squadFor = (sq, style) => sq === 'infected' || sq === 'zivil' || sq === 'rebell' || sq?.startsWith('pol_') || !STYLE_SQUAD[style] ? sq : STYLE_SQUAD[style] + (sq === 'schwer' ? '_schwer' : '')
 
 // ---------- Schwierigkeit (spec.rules.difficulty) ----------
 // Faktoren: schaden/genau/reaktion/hp auf die Gegner-Werte, regen auf die Erholung des Spielers (beides wirkt in der

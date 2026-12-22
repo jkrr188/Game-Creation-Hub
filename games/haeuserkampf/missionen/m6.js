@@ -1,6 +1,6 @@
-// Mission 6 „Letzter Wagen“: bei Nacht und Regen quer durchs Viertel zum letzten Wagen, der noch hinausfährt.
+// Mission 6 „Auf Sendung“: bei Nacht und Regen quer durchs Viertel zum Sendewagen, der die Stadt aufwecken soll.
 // Drei Etappen mit eigener Uhr (zusammen 3:30): zur Kreuzung durchschlagen, im besetzten Haus das Funkgerät finden und
-// den Fahrer rufen (E halten), dann zum Wagen am Nordrand. Dort 45 s halten, bis der Motor läuft. Die ersten beiden
+// Tilo rufen (E halten), dann zum Sendewagen am Nordrand. Dort 45 s halten, bis der Sender läuft. Die ersten beiden
 // Etappen sichern den Zwischenstand. Alle 20 s setzen Verfolger von hinten nach, vorn warten Sperrtrupps hinter
 // Betonsperren und angeschossenen Autos. Fällt im Finale der letzte Gegner, läuft die Zeit kurz langsamer.
 // Der patch hält Stadtteil und offene Häuser fest: die drei Uhren sind auf diese Wege abgestimmt.
@@ -198,7 +198,7 @@ function sperrtrupp(g, M, L, um, von, n, tag) {
     tag,
     radius: 6,
     yaw,
-    typ: (i) => (i === 0 && n > 4 ? 'schwer' : i === 2 ? 'sturm' : 'soldat'),
+    typ: (i) => (i === 0 && n > 4 ? 'schwer' : i === 3 ? 'schild' : i === 2 ? 'sturm' : 'soldat'),
   })
 }
 
@@ -258,7 +258,7 @@ function finaleWelle(g, M, L, nr) {
   M.trupp(staerke(g, nr === 2 ? 3 : 4), (i) =>
     L.wartend.push({
       liste,
-      typ: nr === 2 && i === 0 ? 'schwer' : i % 3 === 2 ? 'sturm' : 'soldat',
+      typ: nr === 2 && i === 0 ? 'schwer' : nr === 1 && i === 0 ? 'schild' : nr === 0 && i === 3 ? 'schuetze' : i % 3 === 2 ? 'sturm' : 'soldat',
     }),
   )
 }
@@ -299,16 +299,17 @@ function schritt(g, M, L, dt) {
   }
   if (L.lebten > 0 && lebend === 0 && L.wellen >= 3 && !L.wartend.length) {
     g.fx?.slowmo?.(0.7)
-    g.toast('Straße frei!', 2000)
+    g.toast('Die Straße gehört uns!', 2000)
   }
   L.lebten = lebend
 }
 
 export default {
   id: 'm6',
-  name: 'Letzter Wagen',
-  ort: 'Nacht und Regen',
-  text: 'Der letzte Wagen wartet am Nordrand. Schlag dich zur Kreuzung durch, ruf im besetzten Haus über Funk den Fahrer und halte am Wagen die Stellung, bis der Motor läuft. Jede Etappe hat ihre Uhr, Verfolger sitzen dir im Nacken.',
+  name: 'Auf Sendung',
+  ort: 'Kesselviertel, Regennacht',
+  text: 'Am Nordrand steht euer Sendewagen. Läuft er, hört die ganze Stadt: Das Kesselviertel ist frei. Schlag dich zur Kreuzung durch, ruf im besetzten Haus Tilo über Funk und halt am Wagen die Stellung. Jede Etappe hat ihre Uhr, der KORDON sitzt dir im Nacken.',
+  epilog: 'Maras Stimme geht über alle Dächer: „Hier spricht das Kesselviertel. Wir gehören wieder uns.“',
   patch: {
     world: {
       zeit: 'nacht',
@@ -344,7 +345,7 @@ export default {
       frist: 80,
       checkpoint: true,
       marke: 'Funkgerät',
-      text: 'Im Haus den Fahrer anfunken',
+      text: 'Im Haus Tilo anfunken',
     },
     {
       id: 'abholung',
@@ -352,8 +353,8 @@ export default {
       ort: 'abholung',
       r: 5,
       frist: 70,
-      marke: 'Wagen',
-      text: 'Zum Wagen am Nordrand',
+      marke: 'Sendewagen',
+      text: 'Zum Sendewagen am Nordrand',
     },
     {
       id: 'stellung',
@@ -362,8 +363,8 @@ export default {
       r: 12,
       dauer: HALTEN,
       maxDraussen: 8,
-      marke: 'Wagen',
-      text: 'Halten, bis der Motor läuft',
+      marke: 'Sendewagen',
+      text: 'Halten, bis der Sender läuft',
     },
   ],
 
@@ -392,7 +393,8 @@ export default {
 
   phase: {
     ecke(g, M) {
-      M.nach(4, () => g.toast(`Lauf – in ${JAEGER_ALLE - 4} s setzen Verfolger nach!`, 2600))
+      M.nach(1, () => M.funk('Mara', 'Lauf! Sobald der Sender steht, spreche ich zur ganzen Stadt.'))
+      M.nach(7, () => g.toast(`Lauf – in ${JAEGER_ALLE - 7} s setzen Verfolger nach!`, 2600))
     },
     // Hausbesatzung: zwei vor der Tür, zwei im Erdgeschoss
     funk(g, M) {
@@ -423,6 +425,7 @@ export default {
       const L = LAGE.get(g)
       g.give('health', 30)
       g.give('ammo')
+      M.funk('Tilo', 'Hab dich! Der Sendewagen steht am Nordrand. Komm schnell, ich werfe den Generator an.')
       if (L.riegel) sperrtrupp(g, M, L, L.riegel, L.tuer, 5, 'sperre2')
       const platz = MAX - g.enemies().length
       if (platz > 0)
@@ -438,7 +441,7 @@ export default {
       L.finale = true
       g.give('health', 40)
       g.give('ammo')
-      g.toast('45 Sekunden halten!', 2600)
+      M.funk('Tilo', '45 Sekunden, dann sind wir auf Sendung. Halt sie mir vom Leib!')
       finaleWelle(g, M, L, 0)
       M.nach(14, () => finaleWelle(g, M, L, 1))
       M.nach(28, () => finaleWelle(g, M, L, 2))

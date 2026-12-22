@@ -107,14 +107,14 @@ export function footFahrer(api, { seed = 1, gott = false } = {}) {
     const e = feind, bx = e.pos.x, by = e.pos.y + BRUST, bz = e.pos.z
     const d = Math.hypot(bx - pl.pos.x, by - augeY(pl), bz - pl.pos.z)
     if (e !== letzter) {
-      letzter = e; reaktion = TRAEGE; feindHp = e.hp; ohneWirkung = 0; feuert = false; stossT = 0
+      letzter = e; reaktion = TRAEGE; feindHp = e.hp + (e.schildHp || 0); ohneWirkung = 0; feuert = false; stossT = 0
       zielP.x = bx; zielP.y = by; zielP.z = bz
       neueStreuung(d)
     }
     const k = 1 - Math.exp(-DT / TRAEGE)
     zielP.x += (bx - zielP.x) * k; zielP.y += (by - zielP.y) * k; zielP.z += (bz - zielP.z) * k
     api.aimAt(zielP.x + streu.x, zielP.y + streu.y, zielP.z + streu.z)
-    if (e.hp < feindHp) { feindHp = e.hp; ohneWirkung = 0 } else ohneWirkung += DT
+    if (e.hp + (e.schildHp || 0) < feindHp) { feindHp = e.hp + (e.schildHp || 0); ohneWirkung = 0 } else ohneWirkung += DT
     inp.aim = d > 15
     if (reaktion > 0) reaktion -= DT
     else if (bereit && w.ammo.mag > 0) {

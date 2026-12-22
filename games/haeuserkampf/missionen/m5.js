@@ -1,4 +1,4 @@
-// Mission 5 „Drei Offiziere“: drei Offiziere in drei besetzten Häusern ausschalten, Reihenfolge frei, danach zurück
+// Mission 5 „Drei Kommandanten“: drei Offiziere des KORDON in drei besetzten Häusern ausschalten, Reihenfolge frei, danach zurück
 // zum Ausgangspunkt. Jeder Offizier ist ein Schwerer im obersten Zimmer und hat zwei Leibwachen (eine im Haus, eine
 // vor der Tür). Sind zwei gefallen, flieht der dritte quer durchs Viertel. Jeder Abschuss sichert den Zwischenstand;
 // die Trupps entstehen deshalb in den Phasen, damit „Ab Checkpoint“ nur aufstellt, wer noch lebt.
@@ -8,6 +8,7 @@ import { haus, kreuzung, kampfstrasse, posten, frei, staerke } from '../orte.js'
 const LAGE = new WeakMap() // g → { plaetze: [3], start, kreuzungen, offiziere: [e | null], flucht, aus, takt }
 const MAX = 12 // so viele Gegner höchstens gleichzeitig
 const IDS = ['offizier1', 'offizier2', 'offizier3']
+const NAMEN = ['Varga', 'Orlo', 'Thane'] // frei erfunden
 
 const weit = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const weit3 = (p, o) => Math.hypot(p[0] - o.x, p[2] - o.z) // Raum [x, y, z] zu Punkt
@@ -103,6 +104,7 @@ function stelleAuf(g, M, nr) {
         n: kappe(g, M, 1, 1),
         tag: 'wache' + nr,
         radius: 3.5,
+        typ: () => (nr === 1 ? 'schild' : 'soldat'),
       })
   } else {
     // an der Kreuzung: Offizier in der Mitte, die Wachen um ihn herum
@@ -121,6 +123,8 @@ function stelleAuf(g, M, nr) {
         radius: 5,
       })
   }
+  const e = L.offiziere[nr]
+  if (e?.art) e.art = { ...e.art, name: 'Kommandant ' + NAMEN[nr] }
   if (!M.lebend(id)) M.erfuelle(id) // der Platz war nicht zu besetzen: das Ziel darf nicht offen hängen bleiben
 }
 
@@ -145,7 +149,7 @@ function streife(g, M) {
     n: kappe(g, M, 3, Math.min(3, platz)),
     tag: 'streife',
     radius: 5,
-    typ: (i) => (i === 2 ? 'sturm' : 'soldat'),
+    typ: (i) => (i === 2 ? 'sturm' : i === 1 ? 'schuetze' : 'soldat'),
   })
 }
 
@@ -168,17 +172,17 @@ function verfolger(g, M) {
   M.trupp(staerke(g, kappe(g, M, 4, platz)), (i) =>
     g.spawnEnemy({
       area: liste,
-      typ: i % 3 === 2 ? 'sturm' : 'soldat',
+      typ: i % 3 === 2 ? 'sturm' : i === 3 ? 'schuetze' : 'soldat',
       alert: true,
       hunt: true,
       trupp: 'verfolger',
     }),
   )
-  g.toast('Sie sind dir auf den Fersen!', 2400)
+  M.funk('Mara', 'Alle drei erledigt! Raus da, der Rest vom KORDON ist dir auf den Fersen.')
 }
 
 // Je Schritt (gedrosselt): Sind zwei Offiziere erledigt, flieht der dritte zu einer fernen Kreuzung
-function schritt(g, L, dt) {
+function schritt(g, M, L, dt) {
   if (L.aus || L.flucht) return
   if (g.ergebnis) {
     L.aus = true
@@ -198,23 +202,25 @@ function schritt(g, L, dt) {
   const weg = L.kreuzungen.filter((q) => weit(q, e.pos) >= 50 && weit(q, e.pos) <= 110),
     k = (weg.length ? weg : L.kreuzungen).reduce((a, q) => (weit(q, pp) > weit(a, pp) ? q : a))
   e.flieht = { x: k.x, y: 0.1, z: k.z }
-  g.toast('Der letzte Offizier flieht!', 2800)
+  g.toast('Der letzte Kommandant flieht!', 2800)
+  M.funk('Tilo', 'Der Letzte türmt! Lass ihn nicht aus dem Viertel.')
 }
 
 const offizier = (nr) => ({
   id: IDS[nr],
   typ: 'ausschalten',
   tag: IDS[nr],
-  text: `Offizier ${nr + 1} ausschalten`,
+  text: `Kommandant ${NAMEN[nr]} ausschalten`,
   parallel: true,
   checkpoint: true,
 })
 
 export default {
   id: 'm5',
-  name: 'Drei Offiziere',
-  ort: 'Viertel bei Tag',
-  text: 'Drei Offiziere sitzen mit ihren Leibwachen in drei Häusern. Schalte alle drei aus, die Reihenfolge ist frei – der letzte versucht zu fliehen. Danach zurück zum Ausgangspunkt.',
+  name: 'Drei Kommandanten',
+  ort: 'Oberstadt, Tag',
+  text: 'Varga, Orlo und Thane führen den KORDON im Viertel, jeder aus einem beschlagnahmten Haus. Schalt alle drei aus, die Reihenfolge ist frei – der letzte versucht zu fliehen. Danach zurück zum Ausgangspunkt.',
+  epilog: 'Der KORDON hat keine Führung mehr. Jetzt soll es die ganze Stadt erfahren.',
   patch: {
     world: {
       zeit: 'tag',
@@ -242,7 +248,8 @@ export default {
     LAGE.set(g, L)
     M.ort('start', [L.start.x, 0.1, L.start.z], 4) // mit Höhe: der Rückweg endet auf der Straße
     M.start(L.start)
-    g.on('step', (dt) => schritt(g, L, dt))
+    if (!M.fortgesetzt) M.nach(1.5, () => M.funk('Mara', 'Drei Häuser, drei Kommandanten. Ohne sie weiß da draußen keiner, was er tun soll.'))
+    g.on('step', (dt) => schritt(g, M, L, dt))
   },
 
   phase: {

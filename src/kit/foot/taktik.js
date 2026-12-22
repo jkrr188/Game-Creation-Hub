@@ -23,7 +23,7 @@ export function rollen(trupp, lage, out = new Map()) {
     for (const e of trupp) {
       if (out.has(e)) continue
       const d = Math.hypot(e.pos.x - sp.x, e.pos.z - sp.z)
-      const s = (e.sees ? 0 : 30) + Math.abs(d - 22) + (e.typ === 'schwer' ? -15 : e.typ === 'sturm' ? 15 : 0)
+      const s = (e.sees ? 0 : 30) + Math.abs(d - 22) + (e.typ === 'schwer' ? -15 : e.typ === 'schuetze' ? -25 : e.typ === 'sturm' || e.typ === 'schild' ? 15 : 0)
       if (s < bs) { bs = s; best = e }
     }
     out.set(best, 'feuer')
@@ -33,7 +33,7 @@ export function rollen(trupp, lage, out = new Map()) {
     for (const e of trupp) {
       if (out.has(e)) continue
       const quer = Math.abs((e.pos.x - mx) * -az + (e.pos.z - mz) * ax)
-      const s = quer + (e.typ === 'schwer' ? -100 : e.typ === 'sturm' ? 4 : 0)
+      const s = quer + (e.typ === 'schwer' || e.typ === 'schild' || e.typ === 'schuetze' ? -100 : e.typ === 'sturm' ? 4 : 0)
       if (s > bs) { bs = s; best = e }
     }
     if (best) out.set(best, 'flanke')

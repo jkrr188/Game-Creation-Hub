@@ -6,7 +6,8 @@ import * as THREE from 'three/webgpu'
 import { styleBase } from '../styles.js'
 import { shadowsOn } from '../prefs.js'
 import { WEAPONS, TYPEN, evalCount, squadFor, POW } from './data.js'
-import { buildSoldier } from './soldier.js'
+import { buildSoldier, vorbauen } from './soldier.js'
+import { SCHILD } from './figur.js'
 import { baueNetz } from './navfoot.js'
 import { rollen, deckungsWert, trefferChance, willGranate, wurf } from './taktik.js'
 import { G_WORLD, G_PLAYER, G_ENEMY, G_HEAD, G_PROP, G_GLASS, grp, qmask, clamp, lerp, wrap } from './kontext.js'
@@ -29,13 +30,19 @@ export function createKi(S) {
   const tcIn = { dist: 0, quer: 0, deckung: 0, supp: false, genau: 0, salve: 0 }, wgIn = { sekInDeckung: 0, dist: 0, bahnFrei: false, sperre: false }
   const squad = W.squad || (styleBase(S.style()) === 'realistic' ? 'stadt' : 'wald')
   // area = [[x, z], …] (Ort daraus wählen, möglichst außer Sicht) · alert = weiß sofort, wo der Spieler ist · hunt = verliert die Spur nie
-  // typ = 'soldat' | 'schwer' (Panzerplatten, lange Salven, langsam) | 'sturm' (schnell, drängt nach vorn)
+  // typ = 'soldat' | 'schwer' (Panzerplatten, lange Salven, langsam) | 'sturm' (schnell, drängt nach vorn) | 'schild' (Schild
+  // vorn, von der Seite oder beim Schießen offen) | 'schuetze' (hält Abstand, blitzt vor jedem Schuss)
+  // spec.enemies.uniform = { typ: { squad, name } }: eigene Uniform und Name je Typ
   // trupp = Name: wer denselben Namen trägt, teilt sich die Rollen (ohne Angabe: wer zusammen aufgestellt wird, zu viert)
   // begleiter = kämpft nicht, folgt e.folge (Objekt mit .pos, z. B. g.player) · später e.flieht = { x, z }: läuft dorthin
+  const uniform = spec.enemies?.uniform || null
+  if (uniform) vorbauen(new Set(Object.values(uniform).map(u => squadFor(u.squad, S.style()))), S.style(), S.quality() !== 'low')
+  // zäh = Treffer bringen ihn nicht aus dem Tritt (Schildträger nur, solange der Schild hält)
+  const zaeh = e => e.art.zaeh && !(e.art.schild && e.schildHp <= 0)
   function spawnEnemy({ pos, yaw, patrol, hp, squad: sq, hold, area, alert, hunt, typ, begleiter: begl = false, trupp } = {}) {
     const pl = S.pl
-    const e0 = E(), TY = TYPEN[typ] || TYPEN.soldat
-    sq ||= TY.squad; hp ??= (e0.hp + g.wave * 6) * (TY.hp || 1)
+    const e0 = E(), T0 = TYPEN[typ] || TYPEN.soldat, uni = !begl && !sq && uniform?.[TYPEN[typ] ? typ : 'soldat'], TY = uni?.name ? { ...T0, name: uni.name } : T0
+    sq ||= uni?.squad || TY.squad; hp ??= (e0.hp + g.wave * 6) * (TY.hp || 1)
     let x, z
     let y0 = null // pos: [x, z] (Boden von oben) oder [x, y, z] (z. B. im Haus, Boden unter y)
     if (pos?.length === 3) [x, y0, z] = pos
@@ -45,18 +52,19 @@ export function createKi(S) {
     const body = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y + 0.82, z))
     const col = world.createCollider(R.ColliderDesc.capsule(0.45, 0.3).setCollisionGroups(grp(G_ENEMY)), body)
     const head = world.createCollider(R.ColliderDesc.ball(0.15).setTranslation(0, 0.81, 0).setSensor(true).setCollisionGroups(grp(G_HEAD)), body)
-    const mesh = buildSoldier(S.style(), squadFor(sq || squad, S.style())); mesh.scale.setScalar(TY.gross || 1); root.add(mesh)
+    const mesh = buildSoldier(S.style(), squadFor(sq || squad, S.style()), S.quality() === 'low' ? 1 : 2); mesh.scale.setScalar(TY.gross || 1); root.add(mesh)
     mesh.traverse(o => { if (o.isMesh) { o.castShadow = shadowsOn(S.quality()) && o.userData.castShadow !== false; o.receiveShadow = shadowsOn(S.quality()) } })
     const yy = yaw != null ? yaw * Math.PI / 180 : Math.atan2(pl.pos.x - x, pl.pos.z - z)
     const e = {
       type: 'enemy', alive: true, typ: TYPEN[typ] ? typ : 'soldat', art: TY, hp, maxHp: hp, body, col, head, mesh, pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), vy: 0,
       yaw: yy, wantYaw: yy, state: 'patrol', t: 0, react: 0, patrol: (patrol || []).map(([a, b]) => new THREE.Vector3(a, 0, b)), pi: 0, hold: !!hold,
       fireCd: 1 + rnd(), burst: 0, seeT: 0, sees: false, lookT: (spawnNr++ % 9) / 60, last: null, cover: null, crouch: 0, crouched: false, strafe: rnd() < 0.5 ? 1 : -1, decideT: (spawnNr % 7) * 0.05, stuck: 0, goal: null,
-      anim: { walk: 0, phase: rnd() * 6, crouch: 0, aim: 0, pitch: 0, hitT: 0, hitSide: 1, hitDir: null, dead: 0, deadDir: 1, deadSide: 0, deadVar: 0, sprint: 0, lean: 0, blind: 0, throw: 0, blitz: 0, schatten: true },
+      anim: { walk: 0, phase: rnd() * 6, crouch: 0, aim: 0, pitch: 0, hitT: 0, hitSide: 1, hitDir: null, dead: 0, deadDir: 1, deadSide: 0, deadVar: 0, sprint: 0, lean: 0, blind: 0, throw: 0, blitz: 0, schatten: true, zeit: 0, eigen: rnd() * 6, offen: 0, schildWeg: 0, stoss: 0, glanz: 0 },
       deadT: 0, flashT: 0, tags: new Set(),
       prev: new THREE.Vector3(x, y, z), prevYaw: yy, squad: sq || squad, hunt: !!hunt, huntT: 0, route: null, routeT: 0, lostT: 99, dodgeT: -1, dodgeS: 1, blockN: 0, flank: Math.floor(rnd() * 3) - 1,
       begleiter: !!begl, folge: null, flieht: null, trupp: null, rolle: null, supp: 0,
       weg: null, wi: 0, planT: 0, wzx: 0, wzy: 0, wzz: 0, fox: 0, foz: 0, flankT: 0,     // Weg übers Netz, Flankenziel
+      schildHp: TY.schild || 0, schildMax: TY.schild || 0, offenT: 0, druck: 0, ladeT: 0, // Schild, Vorlauf des Scharfschützen
       zielBis: 0, zielAb: 0, salveN: 0, blindT: 0, wurfT: 0, wurfCd: 0, wurfV: null,     // Zielen, Blindfeuer, Wurf
     }
     if (begl) { e.state = 'begleiter'; begleiter.push(e) }
@@ -255,11 +263,11 @@ export function createKi(S) {
     const pl = S.pl
     const e0 = E()
     if (!e.alive) {
-      e.deadT += dt; e.anim.dead = Math.min(1.2, e.anim.dead + dt * 1.6); e.anim.blitz = 0
+      e.deadT += dt; e.anim.dead = Math.min(1.2, e.anim.dead + dt * 1.6); e.anim.blitz = 0; e.anim.glanz = 0
       if (e.deadT > 14) { e.pos.y -= dt * 0.25; if (e.deadT > 18) removeEnemy(e) }
       return
     }
-    e.t += dt; e.anim.hitT -= dt; e.flashT -= dt; e.anim.blitz -= dt; e.blindT -= dt; e.supp = e.art.zaeh ? 0 : Math.max(0, (e.supp || 0) - dt)
+    e.t += dt; e.anim.hitT -= dt; e.flashT -= dt; e.anim.blitz -= dt; e.blindT -= dt; e.supp = zaeh(e) ? 0 : Math.max(0, (e.supp || 0) - dt)
     const pe = S.bewegung.eyePos(augeKi)
     ep.x = e.pos.x; ep.y = e.pos.y + (e.crouched ? 1.05 : 1.55); ep.z = e.pos.z
     const dx = pl.pos.x - e.pos.x, dz = pl.pos.z - e.pos.z, dist = Math.hypot(dx, dz)
@@ -342,11 +350,11 @@ export function createKi(S) {
         e.decideT = 1.8 + rnd() * 2
         if (e.cover && e.cover.used === e) e.cover.used = null
         e.cover = null
-        const zurueck = rolle === 'halten', derb = e.art.zaeh || e.art.nah
+        const zurueck = rolle === 'halten' && !(e.schildHp > 0), derb = zaeh(e) || e.art.nah
         if (flankt) { e.state = 'combat'; e.decideT = 1 }
         else if (weit && !(e.supp > 0) && !zurueck) { e.state = 'combat'; e.decideT = 0.6 } // erst hinlaufen, dann kämpfen
         else if (e.hunt && dist > 16 && !(e.supp > 0) && !zurueck && e.hp >= e.maxHp * 0.75) { e.state = 'combat'; e.decideT = 0.8 } // Jäger rückt ohne Beschuss zügig bis auf 12 m heran
-        else if ((zurueck || (rolle === 'vor' && !derb) || (!derb && e.hp < e.maxHp * 0.75) || e.supp > 0 || rnd() < (derb ? 0.25 : 0.65)) && (e.cover = findCover(e, rolle))) {
+        else if (!(e.schildHp > 0) && (zurueck || (rolle === 'vor' && !derb) || (!derb && e.hp < e.maxHp * 0.75) || e.supp > 0 || rnd() < (derb ? 0.25 : e.art.fern ? 0.85 : 0.65)) && (e.cover = findCover(e, rolle))) {
           e.cover.used = e; e.state = 'cover'; e.peekT = 1.2 + rnd()
           e.decideT = zurueck ? 6 + rnd() * 3 : rolle === 'vor' ? 2.6 + rnd() * 1.6 : 4 + rnd() * 3 // vorrücken: kurz halten, dann zur nächsten Deckung
         }
@@ -382,7 +390,7 @@ export function createKi(S) {
           if (pinned) { e.pinT = (e.pinT || 0) + dt; if (e.pinT > 2.2) { e.pinT = 0; e.upT = 1.2 + rnd() * 0.5 } } else e.pinT = Math.max(0, (e.pinT || 0) - dt)
           wantCrouch = (e.peekT > 0 && e.upT <= 0) || pinned
           spaeht = wantCrouch && !pinned && e.peekT < 0.45 // kurz vor dem Hochkommen: seitlich aus der Deckung schauen
-          if (e.peekT < -1.3 - rnd() * 0.4) e.peekT = 1 + rnd() * 1.5
+          if (e.peekT < (e.art.fern ? -2.6 : -1.3) - rnd() * 0.4 && e.ladeT <= 0) e.peekT = 1 + rnd() * 1.5
         }
       } else if (e.last) {
         const lx = e.last.x - e.pos.x, lz = e.last.z - e.pos.z, ld = Math.hypot(lx, lz) || 1
@@ -402,8 +410,8 @@ export function createKi(S) {
         }
         else {
           // Abstand halten: Stürmer bis 9 m, wer vorrückt oder jagt bis 12 m, sonst 22 m. Weit draußen zügig ran, kaum seitwärts.
-          const nahG = e.art.nah ? 9 : rolle === 'vor' || e.hunt ? 12 : 22
-          const want = ld > nahG ? 1 : ld < (e.art.nah ? 4 : 9) ? -1 : 0, vor = rolle === 'feuer' ? 0 : want, drang = vor > 0 && ld > nahG + 4
+          const nahG = e.art.fern ? 34 : e.art.nah ? 9 : rolle === 'vor' || e.hunt ? 12 : 22
+          const want = ld > nahG ? 1 : ld < (e.art.fern ? 16 : e.art.nah ? 4 : 9) ? -1 : 0, vor = rolle === 'feuer' ? 0 : want, drang = vor > 0 && ld > nahG + 4
           const seit = e.strafe * (drang ? 1 : 3)
           // weit draußen übers Netz heran (die Direktlinie endet zwischen Autos), sonst seitwärts pendeln
           if (drang) { goal = wegZiel(e, e.last.x, e.last.y, e.last.z, false, dt); aufWeg = !!goal } else e.weg = null
@@ -418,8 +426,16 @@ export function createKi(S) {
       // Kurz nach Sichtverlust: ein paar ungezielte Feuerstöße auf die letzte bekannte Stelle (treffen nie, halten nur nieder).
       // Wer niederhält, bleibt länger dran. Festgenagelt in der Deckung: blind über die Deckung feuern. Auf der Flucht nur blind.
       const ueber = pinned && !!e.last
-      const blind = ueber || (!!e.flieht && e.sees) || (!e.sees && e.lostT < (rolle === 'feuer' ? 6 : 3.5) && !!e.last)
+      const blind = !e.art.fern && !(e.schildHp > 0) && (ueber || (!!e.flieht && e.sees) || (!e.sees && e.lostT < (rolle === 'feuer' ? 6 : 3.5) && !!e.last))
       const tx = blind ? e.last.x - e.pos.x : dx, tz = blind ? e.last.z - e.pos.z : dz
+      const zielt = e.sees && pl.alive && !wantCrouch && e.wurfT <= 0 && !eilt && Math.abs(wrap(Math.atan2(dx, dz) - e.yaw)) < 0.35
+      if (e.art.fern) { // Scharfschütze: erst eine Sekunde aufblitzen, dann ein Schuss; ohne Sicht bricht er ab
+        if (!zielt) e.ladeT = 0
+        else if (e.ladeT > 0) { speed = 0; e.ladeT -= dt; if (e.ladeT <= 0) { e.ladeT = 0; e.fireCd = 0 } else e.fireCd = 0.01 }
+        else if (e.fireCd <= 0) { e.ladeT = e.art.vorlauf; e.fireCd = 0.01 }
+      } else if (e.schildHp > 0 && zielt && e.fireCd <= 0) { // Schild zur Seite, dann erst schießen
+        e.offenT = Math.max(e.offenT, 0.42); if (e.anim.offen < 0.85) e.fireCd = 0.01
+      }
       if ((e.sees || blind) && pl.alive && (!wantCrouch || ueber) && e.wurfT <= 0 && e.fireCd <= 0 && Math.abs(wrap(Math.atan2(tx, tz) - e.yaw)) < (eilt ? 0.9 : 0.35)) {
         if (ueber) e.blindT = 0.6
         // Mündung hinter Dach oder Mauer? Nicht ins eigene Versteck schießen, sondern besser hinstellen
@@ -435,12 +451,14 @@ export function createKi(S) {
         } else {
           e.blockN = 0; enemyShoot(e, dist, blind, (brust && kopf ? 0 : 0.6) + (pl.crouched ? 0.25 : 0))
           e.burst++
-          if (e.burst >= (ueber ? 3 : e0.burst * (e.art.salve || 1)) + Math.floor(rnd() * 3)) { e.burst = 0; if (!blind) e.salveN++; e.fireCd = (blind ? 1.1 : 0.7) + rnd() * 0.9 } else e.fireCd = 0.11 + rnd() * 0.05
+          if (e.art.fern) { e.burst = 0; e.salveN++; e.fireCd = 2.3 + rnd() * 1.4 }
+          else if (e.burst >= (ueber ? 3 : e0.burst * (e.art.salve || 1)) + Math.floor(rnd() * 3)) { e.burst = 0; if (!blind) e.salveN++; e.fireCd = (blind ? 1.1 : e.schildHp > 0 ? 1.4 : 0.7) + rnd() * 0.9 } else e.fireCd = 0.11 + rnd() * 0.05
         }
       }
     }
-    speed *= e.art.tempo || 1
-    if (e.anim.hitT > 0.15 && !e.art.zaeh) speed *= 0.2 // Treffer: kurz ins Stocken
+    speed *= e.art.schild && !(e.schildHp > 0) ? 1 : e.art.tempo || 1
+    if (e.offenT > 0) speed *= 0.5
+    if (e.anim.hitT > 0.15 && !zaeh(e)) speed *= 0.2 // Treffer: kurz ins Stocken
     // Ducken (Kopf-Kollider wandert mit)
     if (wantCrouch !== e.crouched) {
       e.crouched = wantCrouch; e.col.setHalfHeight(wantCrouch ? 0.22 : 0.45)
@@ -487,7 +505,7 @@ export function createKi(S) {
     // Drehen
     if (faceTo && !(weit && e.lostT > 3.5 && moved > 0.5)) e.wantYaw = Math.atan2(faceTo.x - e.pos.x, faceTo.z - e.pos.z)
     else if (moved > 0.3 && e.wurfT <= 0) e.wantYaw = Math.atan2(e.vel.x, e.vel.z)
-    e.yaw += clamp(wrap(e.wantYaw - e.yaw), -dt * 5, dt * 5)
+    e.yaw += clamp(wrap(e.wantYaw - e.yaw), -dt * (e.schildHp > 0 ? e.art.dreh : 5), dt * (e.schildHp > 0 ? e.art.dreh : 5))
     const aimPitch = faceTo ? Math.atan2(pl.pos.y + 1.2 - (e.pos.y + 1.4), Math.max(1, dist)) : 0
     const an = e.anim
     an.walk = lerp(an.walk, Math.min(1, moved / 3), 1 - Math.exp(-dt * 6)); an.phase += dt * moved * 2.1
@@ -495,6 +513,12 @@ export function createKi(S) {
     an.sprint = lerp(an.sprint, eilt && moved > 2.5 ? 1 : 0, 1 - Math.exp(-dt * 6))
     an.lean = lerp(an.lean, spaeht ? e.strafe : 0, 1 - Math.exp(-dt * 7))
     an.blind = lerp(an.blind, e.blindT > 0 ? 1 : 0, 1 - Math.exp(-dt * 9))
+    if (e.art.fern) an.glanz = e.ladeT > 0 ? 1 - e.ladeT / e.art.vorlauf * 0.5 : 0
+    if (e.art.schild) {
+      e.offenT -= dt; e.druck = Math.max(0, e.druck - dt * 70); an.stoss = Math.max(0, an.stoss - dt * 6)
+      an.offen = clamp(an.offen + (e.offenT > 0 ? dt * 4 : -dt * 3), 0, 1)
+      if (e.schildHp <= 0 && an.schildWeg < 1) an.schildWeg = Math.min(1, an.schildWeg + dt * 2)
+    }
     if (an.throw > 0) an.throw = Math.max(0, an.throw - dt / 0.65)
     if (e.pos.y < -20) removeEnemy(e)
   }
@@ -529,7 +553,7 @@ export function createKi(S) {
     const h = world.castRayAndGetNormal(ray, len + 30, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD | G_PLAYER | G_PROP), undefined, e.body)
     if (blind && h && h.timeOfImpact < 3) return // Wand direkt vor der Mündung
     const t = h ? h.timeOfImpact : len + 30, to = schussBis.copy(from).addScaledVector(d, t)
-    S.effekte.tracer(from, to, false)
+    S.effekte.tracer(tmpB.copy(from).setY(from.y + 0.17), to, false) // die Waffe liegt an der Schulter, gerechnet wird aus Brusthöhe
     e.flashT = 0.05; e.anim.blitz = 0.05
     const pan = clamp(sideOf(from), -1, 1)
     sfx.shot('gegner', { dist, pan: pan * 0.8 })
@@ -539,7 +563,7 @@ export function createKi(S) {
       const o = begleiter[i], rx = o.pos.x - from.x, ry = o.pos.y + 1 - from.y, rz = o.pos.z - from.z, pr = rx * d.x + ry * d.y + rz * d.z
       if (pr > 0 && pr < t + 2 && Math.hypot(rx - d.x * pr, ry - d.y * pr, rz - d.z * pr) < 2.5) o.supp = Math.max(o.supp, 1.5)
     }
-    if (h && h.collider.handle === pl.col.handle) { if (hitIt) S.bewegung.hurtPlayer(e0.damage * (0.8 + rnd() * 0.4), e) }
+    if (h && h.collider.handle === pl.col.handle) { if (hitIt) S.bewegung.hurtPlayer(e0.damage * (e.art.schaden || 1) * (0.8 + rnd() * 0.4), e) }
     else {
       if (h) S.autos.damageCar(carOf.get(h.collider.handle), e0.damage * 0.35)
       if (h) S.effekte.impact(to, h.normal, surfOf.get(h.collider.handle) || 'stein', false)
@@ -562,11 +586,39 @@ export function createKi(S) {
     if (src === pl) { S.stats.treffer++; S.stats.schaden += Math.min(n, e.hp); if (head) S.stats.kopf++ }
     e.hp -= n
     // Getroffen im Freien: gleich neu entscheiden (meist Deckung suchen), nicht stehen bleiben
-    e.supp = Math.max(e.supp || 0, 1.5); if (e.state === 'combat' && !e.art.zaeh) e.decideT = Math.min(e.decideT, 0.12 + rnd() * 0.2)
+    e.supp = Math.max(e.supp || 0, 1.5); if (e.state === 'combat' && !zaeh(e)) e.decideT = Math.min(e.decideT, 0.12 + rnd() * 0.2)
     if (src === pl || src == null) { alertEnemy(e, pl.pos, 0.2); if (e.state === 'patrol' || e.state === 'alert') { e.state = 'combat'; e.decideT = 0.4 } }
     if (e.hp <= 0) killEnemy(e, { head, dir, weapon })
     return e.hp <= 0
   }
+  // ---------- Schild ----------
+  // Fängt der Schild die Kugel von o in Richtung d ab? Ebene 42 cm vor dem Mann; offen oder zerbrochen lässt er alles durch.
+  // out bekommt den Einschlagspunkt
+  function schildFaengt(e, o, d, out) {
+    if (!(e.schildHp > 0) || e.anim.offen > 0.5) return false
+    const s = Math.sin(e.yaw), c = Math.cos(e.yaw), ox = o.x - e.pos.x, oz = o.z - e.pos.z
+    const vorn = ox * s + oz * c, dv = d.x * s + d.z * c
+    if (vorn <= SCHILD.vor || dv >= -0.05) return false
+    const t = (SCHILD.vor - vorn) / dv, quer = ox * c - oz * s + (d.x * c - d.z * s) * t, y = o.y + d.y * t - e.pos.y
+    if (Math.abs(quer) > SCHILD.breite / 2 + 0.03 || y < SCHILD.unten || y > SCHILD.oben) return false
+    out.set(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t)
+    return true
+  }
+  // Schaden am Schild. Viel in kurzer Zeit drückt ihn 0,8 s lang auf, bei 0 zerbricht er. → true, wenn er gerade zerbrach
+  function schildTreffer(e, n) {
+    if (!(e.schildHp > 0)) return false
+    e.schildHp -= n; e.druck += n; e.anim.stoss = 1
+    alertEnemy(e, S.pl.pos, 0.2)
+    if (e.schildHp <= 0) {
+      e.offenT = 0; e.art = { ...e.art, nah: false }
+      fhud.feed('Schild <em>zerbrochen</em>'); sfx.schild?.(true)
+      return true
+    }
+    if (e.druck > 105) { e.druck = 0; e.offenT = 0.85 }
+    if (!schildTipp) { schildTipp = true; hud.toast?.('Schild: von der Seite, auf die Beine – oder wenn er schießt', 3200) }
+    return false
+  }
+  let schildTipp = false
   function killEnemy(e, { head, dir, weapon } = {}) {
     e.alive = false; e.state = 'dead'; listeAlt = true
     e.col.setEnabled(false); e.head.setEnabled(false)
@@ -581,7 +633,7 @@ export function createKi(S) {
     }
     S.stats.kills++
     g.combo = g.comboT > 0 ? Math.min(8, g.combo + 1) : 1; g.comboT = 4
-    const pts = (head ? 150 : 100) * (e.typ === 'schwer' ? 3 : 1) * g.combo
+    const pts = (head ? 150 : 100) * (e.typ === 'schwer' ? 3 : e.art.punkte || 1) * g.combo
     g.score += pts; hud.pop?.(`+${pts}${g.combo > 1 ? ' ×' + g.combo : ''}`)
     fhud.hitmarker(true, head); sfx.kill()
     S.effekte.pow(e.pos.x, e.pos.y + 2, e.pos.z, S.pick(head ? POW.kopf : POW.kill))
@@ -589,6 +641,8 @@ export function createKi(S) {
     if (rnd() < (E().drop ?? 0.45)) S.waffen.kiste(e.pos)
     // Alle in Hörweite sind alarmiert
     for (const o of enemies) if (o !== e && o.alive && o.pos.distanceTo(e.pos) < 20) alertEnemy(o, S.pl.pos)
+    // Jeder dritte Verlust: ein Kamerad ruft es weiter
+    if (!E().infected && S.stats.kills % 3 === 0 && g.time > rufAb) for (const o of enemies) if (o.alive && !o.begleiter && o.pos.distanceTo(e.pos) < 25) { rufAb = g.time + 5; sfx.ruf?.('mann', o.pos); break }
     call('kill', { target: e, pos: { x: e.pos.x, y: e.pos.y, z: e.pos.z }, headshot: !!head, weapon })
   }
   function removeEnemy(e) {
@@ -613,5 +667,5 @@ export function createKi(S) {
   }
   // Zahlen für Tests und Probespiel
   const kiInfo = () => ({ trupps: trupps.length, gezielt: gezielte, kampf: kampfN, sekInDeckung: lageS.sek })
-  return { spawnEnemy, stepEnemy, damageEnemy, killEnemy, alertEnemy, findCover, enemyShoot, startWave, liste: kiListe, info: kiInfo }
+  return { schildFaengt, schildTreffer, spawnEnemy, stepEnemy, damageEnemy, killEnemy, alertEnemy, findCover, enemyShoot, startWave, liste: kiListe, info: kiInfo }
 }
