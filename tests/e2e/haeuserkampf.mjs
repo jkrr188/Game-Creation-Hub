@@ -231,5 +231,35 @@ await run('Häuserkampf Handy', { viewport: { width: 844, height: 390 }, isMobil
   await page.screenshot({ path: 'dist/shot-haeuserkampf-handy.png' })
 })
 
+// Straßenrausch nutzt street(true, { kampagne }) aus Häuserkampf: Kampagne lädt, Mission 1 läuft, fünf schnelle
+// Abschüsse erfüllen das Nebenziel Combo ×5 (rausch() in games/haeuserkampf/strasse.js)
+if (!process.env.ONLY || /Straßenrausch/.test(process.env.ONLY)) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); const page = await ctx.newPage()
+  await page.addInitScript(() => { try { localStorage.setItem('spielwerk-spiel', 'strassenrausch'); localStorage.setItem('spielwerk-gpu-hinweis', '"aus"') } catch { } })
+  const errors = []; page.on('pageerror', e => errors.push(String(e)))
+  await page.route('https://fonts.googleapis.com/**', r => r.abort())
+  await page.goto(url + '#webgl&q=low')
+  try { await page.waitForFunction(() => window.__hub?.ready || window.__hub?.error, null, { timeout: 120000 }) } catch { }
+  const err = await page.evaluate(() => window.__hub?.error)
+  check(!err, `Straßenrausch: startet ohne Fehler ${err ? err.slice(0, 300) : ''}`)
+  if (!err) {
+    await page.evaluate(() => { window.__hub.manual = true })
+    const karten = await page.evaluate(() => [...document.querySelectorAll('#swStart .sw-m-karte .sw-m-name')].map(k => k.textContent))
+    check(karten.join(',') === 'Vorstoß,Kreuzung halten,Gegenangriff', `Straßenrausch: Missionswahl ${karten.join(', ')}`)
+    await page.evaluate(() => window.__hub.neustart({ mission: 's1' })); await bereit(page); await steps(page, 5)
+    const lauf = await page.evaluate(() => {
+      const H = window.__hub, g = H.game().g, vorher = g.einsatz.mission.ziele().map(z => z.id + ':' + z.status).join(',')
+      for (const e of g.enemies().slice(0, 5)) g.damage(e, 1e4)
+      H.stepFrames(3)
+      const combo = g.einsatz.mission.ziele().find(z => z.id === 'combo').status
+      return { titel: H.spec().title, vorher, combo, fehler: H.errors().length }
+    })
+    check(lauf.titel === 'Straßenrausch' && lauf.vorher === 'combo:aktiv,a1:aktiv,a2:offen,a3:offen,ende:offen', `Straßenrausch s1: Ziele ${lauf.vorher}`)
+    check(lauf.combo === 'geschafft' && lauf.fehler === 0, `Straßenrausch: fünf schnelle Abschüsse → Nebenziel Combo ×5 ${lauf.combo}`)
+  }
+  check(errors.length === 0, `Straßenrausch: keine Seitenfehler ${errors.slice(0, 3).join(' | ').slice(0, 400)}`)
+  await ctx.close()
+}
+
 await browser.close(); srv.close()
 console.log(fail ? `\n${fail} FEHLER (Häuserkampf)` : '\nHÄUSERKAMPF GRÜN'); process.exit(fail ? 1 : 0)

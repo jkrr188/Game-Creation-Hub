@@ -120,7 +120,7 @@ Seven games ship with Spielwerk. Each defines its gameplay in a single `game.js`
 
 Select **Nachtflut** to play immediately. To make your own version, try “Zombie-Survival auf einer Insel mit 6 Zombies” in **Neues Spiel**. Choose **Mit Live Forge öffnen** to carry the idea into the editor. Review the prompt and send it when you’re ready to use Claude.
 
-Walk up to a battery crate and carry it back to the radio mast. Each delivery restores health and ammo and strengthens the mast’s defensive pulse. Bring back all three batteries and survive three waves to unlock evacuation at the southern beacon. Stay on the island to keep fighting.
+A campaign of three missions with stars and checkpoints: recover the three batteries from the sheds and fit them at the radio mast, send the distress call and hold the mast while its defensive pulse fights with you, then reach the southern beacon and board the boat before it leaves. Infected come in waves from the shore.
 
 Try a first patch while playing. Mark a spot with **F8** and ask for cover between the battery and the mast. Compatible reloads retain mission progress so you can test the route again.
 
@@ -176,7 +176,7 @@ A 1 is tight, a 6 is fast. The navigator shows approach speed and braking cues. 
 
 ### Straßenrausch
 
-Choose this separately from Häuserkampf for a faster arcade run. Chain eliminations within six seconds for up to 12× bonus points. Every third combo tier grants health. The tactical game retains its own time record and regeneration.
+The arcade campaign next to Häuserkampf: three missions (push through three street sections, hold a crossing at night, break a counterattack and reach the pickup in time). Chain eliminations within six seconds into combos; every third combo tier grants health, and a 5× combo is the bonus objective of every mission.
 
 ### MX & Trackbuilding – Race, Track Builder and Jump Lab
 
