@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TYPEN, einordnen, pfadOptionen, norm } from '../tools/auftrag.mjs'
-import { VORLAGEN, vorlage, systemPrompt, planPrompt, bauPrompt, fixPrompt, daten } from '../tools/vorlagen.mjs'
+import { VORLAGEN, vorlage, systemPrompt, planPrompt, bauPrompt, fixPrompt, blickPrompt, daten } from '../tools/vorlagen.mjs'
 import { ANNAHMEN } from '../tools/rueckfragen.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -52,6 +52,17 @@ const BEISPIELE = [
   ['überarbeite das komplette menü', 'sonst', G],
   ['Mach Häuserkampf richtig gut und fertig', 'sonst', G],
   ['das spiel soll sich komplett anders anfühlen, bau die steuerung um', 'gefuehl', G],
+  ['Neue Waffe: Flammenwerfer mit kurzer Reichweite', 'feature', G],
+  ['Füge einen Endboss mit drei Phasen hinzu', 'feature', G],
+  ['Baue ein Upgrade-System mit Werkstatt und Geld ein', 'feature', G],
+  ['Füge eine Nacht-Arena mit Scheinwerfern hinzu', 'feature', G],
+  ['Mach das Spiel viel besser und hochwertiger', 'feature', G],
+  ['Bau mir ein Haus neben die Strecke', 'sonst', S],
+  ['Erstell mir ein Boost-Pad vor der Rampe', 'sonst', S],
+  ['Bau mir ein Haus ins Spiel', 'sonst', S],
+  ['Das neue Spiel ist kaputt', 'fehler', S],
+  ['Bau mir ein Autorennen-Spiel', 'neu', G],
+  ['mach mir ein kleines Jump-n-Run', 'neu', G],
   ['Nach hohen Sprüngen überschlägt sich das Motorrad bei der Landung viel zu oft – Landung verzeihender, ohne schwammig zu werden.', 'gefuehl', S],
 ]
 check(BEISPIELE.length >= 30, `mindestens 30 Beispielsätze (${BEISPIELE.length})`)
@@ -109,7 +120,7 @@ check(Object.keys(ZEILEN[0][1]).every(k => ['model', 'effort', 'ultracode', 'pla
 
 // ---------- Vorlagen ----------
 const dateien = readdirSync(join(ROOT, 'tools/vorlagen')).filter(f => f.endsWith('.md'))
-check(dateien.length === 10 && VORLAGEN.every(n => dateien.includes(n + '.md')), `10 Vorlagen vorhanden (${dateien.join(', ')})`)
+check(dateien.length === 12 && VORLAGEN.length === 12 && VORLAGEN.every(n => dateien.includes(n + '.md')), `12 Vorlagen vorhanden (${dateien.join(', ')})`)
 const BEISPIEL_VARS = { typ: 'neu', spiel: 'studio-test', spielJson: '"studio-test"', ordner: 'games/studio-test/', laufzeit: 'huepf', rezept: '`docs/rezepte/huepfspiel.md`', runde: 1, max: 2, bilder: 'keine.' }
 for (const n of VORLAGEN) {
   const roh = readFileSync(join(ROOT, 'tools/vorlagen', n + '.md'), 'utf8')
@@ -130,6 +141,8 @@ check(warf, 'unbekannte Vorlage wirft')
 
 // neu.md: Importe über '../<slug>/', kein GAMES-Eintrag für Studio, Kit-Bausteine Pflicht
 const neu = readFileSync(join(ROOT, 'tools/vorlagen/neu.md'), 'utf8')
+check(['neu', 'feature', 'level', 'sonst', 'plan'].every(n => /anderer Spiele/.test(readFileSync(join(ROOT, 'tools/vorlagen', n + '.md'), 'utf8'))), 'Vorlagen: Dateien anderer Spiele nie ändern')
+check(/Kern-Idee/.test(neu) && /Rückmeldung/.test(neu) && /Spannungskurve/.test(neu) && !/kopiert nur/.test(neu), 'neu.md: Kern-Idee, Rückmeldung, Spannungskurve; kein veralteter Studio-Hinweis')
 check(neu.includes("'../") && neu.includes('nie als `./datei.js`'), "neu.md: eigene Dateien als '../<slug>/…' importieren")
 check(/Studio-Projekte \(`studio-\*`\) sind automatisch registriert: \*\*kein\*\* Eintrag/.test(neu) && !/GAMES[^.\n]*(Pflicht|muss)|(Pflicht|muss)[^.\n]*GAMES/.test(neu), 'neu.md: keine GAMES-Pflicht für Studio')
 check(['docs/rezepte/neues-spiel.md', 'games/haeuserkampf', 'speicher', 'musik', 'hud.gameOver', 'ergebnis', 'Realistisch', 'Retro', 'lib:', 'world.sky', '6–12', 'Mindestens 3'].every(w => neu.includes(w)), 'neu.md nennt Rezept, Vorbild, Kit-Bausteine, Ergebnis, Looks, Regler, Umfang')
@@ -202,6 +215,14 @@ check(fp.includes('Prüf-Runde 2/3') && fp.includes('games/studio-x/') && !fp.in
 check(fp.includes('das erste (.spielwerk/laeufe/r-1/runde-2/spiel.jpg) ist angehängt') && fp.includes('.spielwerk/laeufe/r-1/runde-2/retro.jpg'), 'fixPrompt: Bild-Pfade voll ausgeschrieben')
 check(fp.includes('## Ziel (Daten)\nMach ein Hüpfspiel') && fp.includes('- [Pflicht] Bild ist schwarz – sd 3,1 (soll > 8)') && fp.split('## Bericht (Daten)\n')[1].length <= 3000, 'fixPrompt: Ziel, offene Punkte, Bericht ≤ 3000 Zeichen')
 check(fixPrompt({ runde: 1, max: 2, ziel: 'x', spiel: 'a' }).includes('diesmal keine') && fixPrompt({ runde: 1, max: 2, ziel: 'x', spiel: 'a' }).includes('## Offene Punkte (Daten)\nkeine'), 'fixPrompt ohne Bilder und ohne offene Punkte')
+
+// ---------- Fertig heißt je Auftragsart, Blick-Runde, Vorarbeit ----------
+const PL = [{ gruppe: 'Läuft', text: 'Startet ohne Fehler', pflicht: true }, { gruppe: 'Rahmen', text: 'Start-Menü' }]
+const lookG = bauPrompt({ text: 'x', typ: 'look', pfad: G, spiel: 'rallye', laufzeit: 'rally', punkteListe: PL }), neuG = bauPrompt({ text: 'x', typ: 'neu', pfad: G, spiel: 'studio-x', laufzeit: 'rally', punkteListe: PL })
+check(lookG.includes('## Fertig heißt') && lookG.includes('Startet ohne Fehler') && !lookG.includes('Start-Menü') && !lookG.includes('games/haeuserkampf/') && neuG.includes('Start-Menü'), 'Fertig heißt: Look nur Pflichtpunkte, neues Spiel die ganze Liste')
+const bp = blickPrompt({ runde: 2, max: 3, ziel: 'Mach Nebel', plan: { ziel: 'Nebel', schritte: [], fertigWenn: ['Nebel im Tal', 'Sonne tief'] }, bericht: 'ok', bilder: ['a/spiel.jpg', 'a/retro.jpg'], spiel: 'rallye' })
+check(bp.startsWith('## Blick-Runde\n') && bp.includes('1. Nebel im Tal\n2. Sonne tief') && bp.includes('a/retro.jpg') && bp.includes('Auftrag erfüllt: x von y') && bp.includes('ändere nichts') && !bp.includes('{{'), 'blickPrompt: Kriterien, Bilder, Abschluss-Zeile')
+check(bauPrompt({ text: 'x', typ: 'sonst', pfad: S, vorarbeit: { plan: { ziel: 'Brücke bauen', schritte: [] }, dateien: ['games/rallye/game.js'] } }).includes('## Letzter Auftrag (Daten)'), 'Neues Gespräch: letzter Plan und geänderte Dateien gehen mit')
 
 console.log(fail ? `\n${fail} FEHLER` : '\nALLES GRÜN')
 process.exit(fail ? 1 : 0)

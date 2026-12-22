@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, copyFileSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, cpSync, symlinkSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { build } from 'esbuild'
-import { createProject, projectRegistry } from '../tools/studio.mjs'
+import { createProject, projectRegistry, umschreiben } from '../tools/studio.mjs'
 import { available, combine, context } from '../src/hub/modules.js'
 import { plan } from '../src/hub/blueprints.js'
 
 const root = mkdtempSync(join(tmpdir(), 'spielwerk-studio-'))
+symlinkSync(join(process.cwd(), 'src'), join(root, 'src')) // Kopien importieren das echte Kit
 try {
   assert.equal(plan('Kartenspiel'), null)
   assert.equal(plan('Shooter', 'sternensprung').id, 'sternensprung')
@@ -23,10 +24,10 @@ try {
     ['rallye', 'Drift mit Turbo', 'route.grip', 2], ['downhill','Downhill Profi','route.max',29], ['strassenrausch','Arcade Shooter bei Nacht','world.zeit','nacht'],
     ['dreckflug-mx', 'Kurzes Solo-Motocross', 'race.opponents', 0],
   ]
+  for (const [id] of cases) cpSync(join('games', id), join(root, 'games', id), { recursive: true, filter: f => !/[\\/]assets$/.test(f) })
+  const quelle = id => readdirSync(join(root, 'games', id), { recursive: true }).map(String).filter(f => f.endsWith('.js')).sort()
+  assert.equal(umschreiben("import a from '../../haeuserkampf/orte.js'; url: 'assets/x.jpg'", 'strassenrausch', 'studio-a'), "import a from '../../studio-a/orte.js'; url: 'games/strassenrausch/assets/x.jpg'")
   for (const [id, idea, key, value] of cases) {
-    const dir = join(root, 'games', id)
-    mkdirSync(dir, { recursive: true })
-    copyFileSync(join('games', id, 'game.js'), join(dir, 'game.js'))
     const data = { title: id + ' "Ü" / ../', choice: '', idea }
     const slug = createProject(root, data)
     assert.equal(slug, 'studio-' + id + '-u')
@@ -34,7 +35,11 @@ try {
     assert.throws(() => createProject(root, { ...data, choice: '../' }), /Baukasten/)
     assert.ok(projectRegistry(root).includes('games/' + slug + '/game.js'))
     const contents = readFileSync(join(root, 'games', slug, 'game.js'), 'utf8')
-    const result = await build({ stdin: { contents, resolveDir: join(process.cwd(), 'games', id) },
+    // Alles, was zum Spiel gehört, liegt im eigenen Ordner; kein Import zeigt mehr auf ein anderes Spiel
+    for (const f of quelle(id)) assert.ok(quelle(slug).includes(f), `${slug}: ${f} fehlt`)
+    for (const f of quelle(slug)) for (const m of readFileSync(join(root, 'games', slug, f), 'utf8').matchAll(/from\s*['"](?:\.\.\/)+([a-z0-9-]+)\//g))
+      assert.ok(m[1] === slug || m[1] === 'src' || quelle(slug).some(x => x.startsWith(m[1] + '/')), `${slug}/${f} importiert aus ${m[1]}`)
+    const result = await build({ stdin: { contents, resolveDir: join(root, 'games', slug) },
       bundle: true, write: false, format: 'esm', plugins: [{ name: 'stub', setup(b) {
         b.onResolve({ filter: /runtime\.js$/ }, () => ({ path: 'kit', namespace: 'stub' }))
         b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const defineGame = s => s' }))

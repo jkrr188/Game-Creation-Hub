@@ -1,9 +1,32 @@
 import { makeWorld } from '../src/hub/worlds.js'
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { plan } from '../src/hub/blueprints.js'
 
 export const validId = id => typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(id)
+
+// Bausteine, die ein Spiel von einem anderen mitbenutzt: Datei dort → Datei im neuen Ordner
+const FREMD = { strassenrausch: { spiel: 'haeuserkampf', dateien: { 'strasse.js': 'strasse.js', 'orte.js': 'orte.js' }, umleiten: { 'game.js': 'strasse.js' } } }
+
+// Alle Code-Dateien eines Spiels außer game.js und Assets (Kampagne, Missionen, Level, Hilfsdateien), Pfade mit „/“
+function nebenDateien(dir, unter = '') {
+  let namen
+  try { namen = readdirSync(join(dir, unter), { withFileTypes: true }) } catch { return [] }
+  return namen.flatMap(e => {
+    const p = unter ? unter + '/' + e.name : e.name
+    if (e.isDirectory()) return e.name === 'assets' || e.name.startsWith('.') ? [] : nebenDateien(dir, p)
+    return e.isFile() && e.name.endsWith('.js') && p !== 'game.js' ? [p] : []
+  })
+}
+
+// Importe zwischen den Spiel-Dateien zeigen auf den neuen Ordner, Asset-Pfade bleiben beim Basis-Spiel
+export function umschreiben(text, base, slug) {
+  text = text.replaceAll("'assets/", "'games/" + base + '/assets/').replace(new RegExp(`(['"](?:\\.\\./)+)${base}/`, 'g'), '$1' + slug + '/')
+  const f = FREMD[base]
+  if (f) for (const [von, nach] of [...Object.entries(f.dateien), ...Object.entries(f.umleiten)])
+    text = text.replace(new RegExp(`(['"](?:\\.\\./)+)${f.spiel}/${von.replace('.', '\\.')}(['"])`, 'g'), '$1' + slug + '/' + nach + '$2')
+  return text
+}
 
 export function createProject(root, data) {
   const { title, idea, choice } = data || {}
@@ -22,10 +45,10 @@ export function createProject(root, data) {
   const slug = 'studio-' + (title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 52) || 'spiel')
   const dir = join(root, 'games', slug)
-  const source = readFileSync(join(root, 'games', base.id, 'game.js'), 'utf8').replaceAll("'assets/", "'games/" + base.id + '/assets/')
+  const source = readFileSync(join(root, 'games', base.id, 'game.js'), 'utf8')
   if (!/^export default /m.test(source)) throw Error('Vorlage nicht kompatibel.')
-  // Eigene Kopie der Spiellogik, gemeinsame Engine und Materialien. Kein Prompt im Quellcode.
-  const lines = [source.replace(/^export default /m, 'const studioGame = '),
+  // Eigene Kopie der Spiellogik samt Kampagne, Missionen und Leveln (sonst änderte „mach Mission 1 schwerer“ das Original), gemeinsame Engine und Materialien. Kein Prompt im Quellcode.
+  const lines = [umschreiben(source, base.id, slug).replace(/^export default /m, 'const studioGame = '),
     'studioGame.title = ' + JSON.stringify(title.trim())]
   if (base.changes['world.zeit'] === 'nacht') lines.push("studioGame.pitch = studioGame.pitch.replace('am Abend', 'bei Nacht')")
   for (const [key, value] of Object.entries(base.changes)) lines.push('studioGame.' + key + ' = ' + JSON.stringify(value))
@@ -37,6 +60,14 @@ export function createProject(root, data) {
   }
   try {
     writeFileSync(join(dir, 'game.js'), lines.join('\n'))
+    const kopiere = (spiel, von, nach) => {
+      const ziel = join(dir, nach)
+      mkdirSync(dirname(ziel), { recursive: true })
+      writeFileSync(ziel, umschreiben(readFileSync(join(root, 'games', spiel, von), 'utf8'), base.id, slug))
+    }
+    for (const p of nebenDateien(join(root, 'games', base.id))) kopiere(base.id, p, p)
+    const f = FREMD[base.id]
+    if (f) for (const [von, nach] of Object.entries(f.dateien)) if (existsSync(join(root, 'games', f.spiel, von))) kopiere(f.spiel, von, nach)
     writeFileSync(join(dir, 'studio.json'), JSON.stringify({ version: 1, title: title.trim(), ...base }, null, 2) + '\n')
   } catch (e) { rmSync(dir, { recursive: true, force: true }); throw e }
   return slug

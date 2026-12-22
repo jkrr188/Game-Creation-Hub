@@ -11,5 +11,7 @@ Bauen:
 - `par`/Bestzeit-Werte realistisch setzen, Freischaltung eintragen, wenn das Spiel Freischaltungen hat.
 - Eigenen Look für den Ort (`patch.world`: Himmel, Licht, Boden aus `lib:`), passend in Realistisch und Retro.
 - Das neue Level erscheint im Menü an der richtigen Stelle (Reihenfolge, Name, kurzer Beschreibungssatz).
+- Spannungskurve: Einstieg, Steigerung, Höhepunkt; etwas, das kein anderes Level hat.
+- Dateien anderer Spiele nie ändern.
 - Vorhandene Level nicht verändern, außer der Auftrag verlangt es.
 Antwort kurz: Name des neuen Levels, Ziele, Besonderheit, wie man es startet.

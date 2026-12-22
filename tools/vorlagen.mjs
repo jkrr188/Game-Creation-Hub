@@ -6,9 +6,10 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ANNAHMEN, antwortBlock, cleanAntworten } from './rueckfragen.mjs'
 import { TYPEN } from './auftrag.mjs'
+import { validId } from './studio.mjs'
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'vorlagen')
-export const VORLAGEN = ['system', 'plan', 'neu', 'gefuehl', 'level', 'look', 'fehler', 'sonst', 'fix-runde', 'fertig']
+export const VORLAGEN = ['system', 'plan', 'neu', 'feature', 'gefuehl', 'level', 'look', 'fehler', 'sonst', 'fix-runde', 'blick-runde', 'fertig']
 
 // Grenzen für Daten-Abschnitte (Zeichen)
 export const GRENZEN = { kontext: 1800, plan: 4000, offen: 6, punkt: 300, verlauf: 4, verlaufEintrag: 400, bericht: 3000, guide: 3000 }
@@ -40,8 +41,7 @@ export function daten(s, max = 2000) {
 const kurz = (s, n) => daten(String(s ?? '').replace(/\s+/g, ' '), n)
 const abschnitt = (titel, inhalt) => inhalt ? `## ${titel}\n${inhalt}` : ''
 
-const SLUG = /^[a-z0-9][a-z0-9-]{0,40}$/
-const slugOk = s => typeof s === 'string' && SLUG.test(s)
+const slugOk = validId
 
 // Genre-Rezept zur Laufzeit (für neu/level/plan)
 export function rezeptFuer(laufzeit) {
@@ -71,8 +71,20 @@ function grundVars({ typ, spiel, laufzeit }) {
 // Wie gearbeitet wird – vor die Vorlage der Auftragsart
 const WEG_TEXT = {
   schnell: 'Kleiner Auftrag, schneller Weg: Lies nur game.js des aktiven Spiels und die Datei, die du ändern musst; kit-api.md nur per Grep nach dem Stichwort. Kleine, gezielte Änderung.',
-  gruendlich: 'Großer Auftrag, gründlicher Weg: Lies die passenden Abschnitte von docs/kit-api.md, das Rezept und das Vorbild games/haeuserkampf/ (game.js + kampagne.js + missionen/, docs/rezepte/kampagne.md). Kit-Bausteine (Shell/Menü, speicher, musik, mission, Fahrer) sind Standard. Realistisch + Retro müssen gut aussehen.',
+  gruendlich: 'Großer Auftrag, gründlicher Weg: ',
 }
+// Gründlich heißt je nach Auftragsart etwas anderes – ein neues Spiel braucht das ganze Vorbild, ein Look nicht.
+const GRUENDLICH_TEXT = {
+  neu: 'Lies die passenden Abschnitte von docs/kit-api.md, das Rezept und das Vorbild games/haeuserkampf/ (game.js + kampagne.js + missionen/, docs/rezepte/kampagne.md). Kit-Bausteine (Shell/Menü, speicher, musik, mission, Fahrer) sind Standard. Realistisch + Retro müssen gut aussehen.',
+  level: 'Lies das Spiel ganz (game.js, Kampagne, vorhandene Level), docs/rezepte/kampagne.md und die Ziel-Typen in docs/kit-api.md §12. Neuer Inhalt in der Qualität der besten vorhandenen Level.',
+  feature: 'Lies das Spiel ganz und in docs/kit-api.md die Abschnitte zu deiner Laufzeit und den Bausteinen, die du brauchst. Bau die Funktion zu Ende: spielbar, hörbar, sichtbar, ausbalanciert.',
+  look: 'Lies in docs/kit-api.md §6–§8 (Welt, Materialien, Stile) und die Welt-Werte des Spiels. Der Unterschied muss auf den ersten Blick zu sehen sein – in Realistisch und in Retro.',
+  gefuehl: 'Lies die Stellen im Spiel und im Kit, die das Gefühl bestimmen (Werte, Kamera, Ton, Treffer-Rückmeldung), und stimm sie zusammen ab statt nur einen Wert zu drehen.',
+  fehler: 'Finde erst die Ursache (Ablauf nachvollziehen, betroffene Dateien lesen), dann behebe sie dort – kein Übertünchen, kein Umbau.',
+  sonst: 'Lies die betroffenen Dateien ganz und in docs/kit-api.md die passenden Abschnitte, bevor du änderst.',
+}
+// „Fertig heißt“ außerhalb von neuen Spielen: der Auftrag, die Pflichtpunkte, nichts verschlechtern
+const FERTIG_KURZ = 'Der Auftrag ist ganz umgesetzt und im Spiel zu sehen. Diese Pflichtpunkte gelten immer, und nichts, was vorher ging oder gut aussah, wird schlechter. Fehlt dem Spiel sonst etwas, bau es nicht ungefragt dazu – nenn es in einem Satz.'
 
 function planText(plan) {
   if (!plan) return ''
@@ -91,6 +103,7 @@ function planText(plan) {
   }
   const liste = (k, titel) => { const l = Array.isArray(plan[k]) ? plan[k].filter(x => typeof x === 'string').slice(0, 8).map(x => kurz(x, 300)) : []; if (l.length) z.push(titel + ': ' + l.join('; ')) }
   liste('kitBausteine', 'Kit-Bausteine')
+  liste('spielgefuehl', 'Spielgefühl')
   liste('fertigWenn', 'Fertig wenn')
   liste('risiken', 'Risiken')
   return daten(z.join('\n'), GRENZEN.plan)
@@ -114,6 +127,13 @@ function verlaufText(verlauf) {
   if (!Array.isArray(verlauf)) return ''
   return verlauf.filter(e => e && (e.role === 'user' || e.role === 'assistant') && e.text).slice(-GRENZEN.verlauf)
     .map(e => `${e.role === 'user' ? 'Joni' : 'Claude'}: ${kurz(e.text, GRENZEN.verlaufEintrag)}`).join('\n')
+}
+
+// Nach einem Gesprächs-Wechsel: was der letzte Auftrag geplant und geändert hat
+function vorarbeitText(v) {
+  if (!v || typeof v !== 'object') return ''
+  const dateien = Array.isArray(v.dateien) ? v.dateien.filter(d => typeof d === 'string').slice(0, 12).map(d => kurz(d, 120)) : []
+  return [v.plan ? daten(planText(v.plan), 2000) : '', dateien.length ? 'Zuletzt geänderte Dateien: ' + dateien.join(', ') : ''].filter(Boolean).join('\n')
 }
 
 function punkteText(punkte) {
@@ -146,29 +166,33 @@ const annahmenText = a => a === true ? ANNAHMEN : typeof a === 'string' && a.tri
 
 // ---------- Prompts ----------
 // Nur lesender Plan-Aufruf (gründlicher Weg)
-export function planPrompt({ text, typ, spiel, laufzeit, offen, verlauf } = {}) {
+export function planPrompt({ text, typ, spiel, laufzeit, offen, verlauf, vorarbeit } = {}) {
   const v = grundVars({ typ, spiel, laufzeit })
   return [
     abschnitt('Auftrag', auftragText(text)),
     abschnitt(`Planen (${v.typ})`, vorlage('plan', v)),
     abschnitt('Offene Punkte der Fertig-Checkliste (Daten)', offenText(offen)),
     abschnitt('Bisheriger Verlauf (Daten)', verlaufText(verlauf)),
+    abschnitt('Letzter Auftrag (Daten)', vorarbeitText(vorarbeit)),
   ].filter(Boolean).join('\n\n')
 }
 
 // Bau-Aufruf. Beginnt immer mit „## Auftrag“; der Annahmen-Hinweis ist – wenn gesetzt – der letzte Absatz.
-export function bauPrompt({ text, typ, pfad, spiel, laufzeit, plan, offen, verlauf, kontext, guide, punkteListe, annahmen, antworten } = {}) {
+export function bauPrompt({ text, typ, pfad, spiel, laufzeit, plan, offen, verlauf, vorarbeit, kontext, guide, punkteListe, annahmen, antworten } = {}) {
   const v = grundVars({ typ, spiel, laufzeit })
   const weg = pfad === 'gruendlich' ? 'gruendlich' : 'schnell'
   const gruendlich = weg === 'gruendlich'
-  const fertig = gruendlich ? [vorlage('fertig', v), punkteText(punkteListe) && 'Punkte der Checkliste:\n' + punkteText(punkteListe)].filter(Boolean).join('\n') : ''
+  const pflicht = Array.isArray(punkteListe) ? punkteListe.filter(p => p?.pflicht) : []
+  const fertig = !gruendlich ? '' : (v.typ === 'neu' ? [vorlage('fertig', v), punkteText(punkteListe) && 'Punkte der Checkliste:\n' + punkteText(punkteListe)]
+    : [FERTIG_KURZ, pflicht.length && 'Pflichtpunkte:\n' + punkteText(pflicht)]).filter(Boolean).join('\n')
   const teile = [
     abschnitt('Auftrag', auftragText(text, antworten)),
-    abschnitt(`Arbeitsweise (${v.typ}, ${weg})`, WEG_TEXT[weg] + '\n' + vorlage(v.typ, v)),
+    abschnitt(`Arbeitsweise (${v.typ}, ${weg})`, WEG_TEXT[weg] + (gruendlich ? GRUENDLICH_TEXT[v.typ] : '') + '\n' + vorlage(v.typ, v)),
     abschnitt('Fertig heißt', fertig),
     abschnitt('Plan (Daten)', planText(plan)),
     gruendlich ? abschnitt('Offene Punkte der Fertig-Checkliste (Daten)', offenText(offen)) : '',
     abschnitt('Bisheriger Verlauf (Daten)', verlaufText(verlauf)),
+    abschnitt('Letzter Auftrag (Daten)', vorarbeitText(vorarbeit)),
     abschnitt('Projektnotizen (Daten)', typeof kontext === 'string' ? daten(kontext, GRENZEN.kontext) : ''),
     abschnitt('Asset-Hinweise (Daten)', typeof guide === 'string' ? daten(guide, GRENZEN.guide) : ''),
     annahmenText(annahmen),
@@ -184,6 +208,19 @@ export function fixPrompt({ runde, max, ziel, plan, offen, bericht, bilder, spie
     abschnitt('Ziel (Daten)', daten(ziel, 2000)),
     abschnitt('Plan (Daten)', planText(plan)),
     abschnitt('Offene Punkte (Daten)', offenText(offen) || 'keine'),
+    abschnitt('Bericht (Daten)', bericht ? daten(typeof bericht === 'string' ? bericht : JSON.stringify(bericht), GRENZEN.bericht) : ''),
+  ].filter(Boolean).join('\n\n')
+}
+
+// Blick-Runde: einmal nach der ersten grünen Prüfung – Claude sieht sein Ergebnis an und bessert die schwächsten Stellen nach
+export function blickPrompt({ runde, max, ziel, plan, bericht, bilder, spiel } = {}) {
+  const v = { ...grundVars({ spiel }), runde: Number.isFinite(+runde) ? +runde : 1, max: Number.isFinite(+max) ? +max : 1, bilder: bilderText(bilder) }
+  const wenn = Array.isArray(plan?.fertigWenn) ? plan.fertigWenn.filter(x => typeof x === 'string').slice(0, 8).map((x, i) => `${i + 1}. ${kurz(x, 300)}`).join('\n') : ''
+  return [
+    abschnitt('Blick-Runde', vorlage('blick-runde', v)),
+    abschnitt('Auftrag von Joni (Daten)', daten(ziel, 2000)),
+    abschnitt('Fertig wenn (Daten)', wenn || 'Kein Plan: leite 3–6 prüfbare Kriterien aus dem Auftrag ab.'),
+    abschnitt('Plan (Daten)', planText(plan)),
     abschnitt('Bericht (Daten)', bericht ? daten(typeof bericht === 'string' ? bericht : JSON.stringify(bericht), GRENZEN.bericht) : ''),
   ].filter(Boolean).join('\n\n')
 }

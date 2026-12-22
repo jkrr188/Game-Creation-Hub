@@ -5,6 +5,8 @@ import { mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, statSync, 
 import { join, resolve, relative, sep, isAbsolute } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { TYPEN } from './auftrag.mjs'
+import { validId } from './studio.mjs'
+import { vergleiche } from './checkliste.mjs'
 
 // Läufe müssen innerhalb des Projekts liegen: der Hub-Claude darf nur Read(./**).
 export function lauefeOrdner(root, env = process.env) {
@@ -69,7 +71,6 @@ export function phase(lauf, name, notify = () => { }) {
 // ---------- Plan (nur lesender Claude-Aufruf, gründlicher Weg) ----------
 export const PLAN_GRENZEN = { schritte: 12, text: 300, dateien: 8, datei: 200, liste: 8, gesamt: 4000 }
 export const LAUFZEITEN = ['foot', 'huepf', 'trail', 'rally', 'moto', 'car']
-const SLUG = /^[a-z0-9][a-z0-9-]{0,40}$/
 const KIT = ['shell', 'musik', 'speicher', 'mission', 'fahrer', 'menue']
 
 const text = (s, n = PLAN_GRENZEN.text) => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : ''
@@ -101,16 +102,18 @@ export function parsePlan(roh) {
   const plan = {
     ziel,
     typ: TYPEN.includes(j.typ) ? j.typ : null,
-    spiel: typeof j.spiel === 'string' && SLUG.test(j.spiel) ? j.spiel : null,
+    spiel: validId(j.spiel) ? j.spiel : null,
     laufzeit: LAUFZEITEN.includes(j.laufzeit) ? j.laufzeit : null,
     schritte,
     kitBausteine: liste(j.kitBausteine, x => KIT.includes(x) ? x : ''),
+    spielgefuehl: liste(typeof j.spielgefuehl === 'string' ? [j.spielgefuehl] : j.spielgefuehl),
     fertigWenn: liste(j.fertigWenn),
     risiken: liste(j.risiken),
   }
-  // Gesamtgröße: erst Risiken, dann Fertig-Kriterien, dann hintere Schritte kürzen
+  // Gesamtgröße: erst Risiken, dann Spielgefühl, dann Fertig-Kriterien, dann hintere Schritte kürzen
   const groesse = () => JSON.stringify(plan).length
   while (groesse() > PLAN_GRENZEN.gesamt && plan.risiken.length) plan.risiken.pop()
+  while (groesse() > PLAN_GRENZEN.gesamt && plan.spielgefuehl.length) plan.spielgefuehl.pop()
   while (groesse() > PLAN_GRENZEN.gesamt && plan.fertigWenn.length) plan.fertigWenn.pop()
   while (groesse() > PLAN_GRENZEN.gesamt && plan.schritte.length > 1) plan.schritte.pop()
   return groesse() > PLAN_GRENZEN.gesamt ? null : plan
@@ -120,16 +123,27 @@ export function parsePlan(roh) {
 export const planDateien = plan => [...new Set((plan?.schritte || []).flatMap(s => s.dateien || []))]
 
 // Laufzeit eines Spiels aus games/<slug>/game.js (für Rezept-Hinweise in den Vorlagen); null wenn unbekannt
-export function laufzeitVon(root, slug) {
-  if (typeof slug !== 'string' || !SLUG.test(slug)) return null
-  let src
-  try { src = readFileSync(join(root, 'games', slug, 'game.js'), 'utf8') } catch { return null }
+// Steht es nicht in game.js, zählen die Spiel-Dateien, die game.js direkt importiert (Straßenrausch nutzt die Straße von Häuserkampf).
+const laufzeitAus = src => {
   const rt = src.match(/\bruntime\s*:\s*['"](\w+)['"]/)?.[1]
   if (rt === 'trail') return /\bbike\s*:\s*false\b/.test(src) ? 'rally' : 'trail'
-  if (['foot', 'huepf', 'moto'].includes(rt)) return rt
+  if (['foot', 'huepf', 'moto', 'car'].includes(rt)) return rt
   if (/src\/kit\/foot\//.test(src)) return 'foot'
   if (/src\/kit\/huepf\//.test(src)) return 'huepf'
-  return 'car'
+  return /src\/kit\/runtime\.js/.test(src) ? 'car' : null
+}
+export function laufzeitVon(root, slug) {
+  if (!validId(slug)) return null
+  const lies = (s, f) => { try { return readFileSync(join(root, 'games', s, f), 'utf8') } catch { return '' } }
+  const src = lies(slug, 'game.js'), direkt = laufzeitAus(src)
+  if (direkt) return direkt
+  for (const m of src.matchAll(/from\s*['"]\.\.\/([a-z0-9-]+)\/([\w-]+\.js)['"]/g)) {
+    const datei = lies(m[1], m[2])
+    // eine reine Weiterleitung (export … from) noch einen Schritt verfolgen
+    const l = laufzeitAus(datei) || [...datei.matchAll(/export\s*\{[^}]*\}\s*from\s*['"]\.\.\/([a-z0-9-]+)\/([\w-]+\.js)['"]/g)].map(x => laufzeitAus(lies(x[1], x[2]))).find(Boolean)
+    if (l) return l
+  }
+  return null
 }
 
 // Behält die letzten `behalte` Läufe (Ordnernamen sind zeitlich sortierbar), → Anzahl gelöschter
@@ -144,22 +158,39 @@ export function aufraeumen(ordner, behalte = 20) {
 
 // ---------- Teil B: Prüf-Schleife (PLAN §2.10, §2.11) ----------
 // Nach jeder Bau-Runde: Build → Prüfung → Checkliste → entscheide(). Reihenfolge der Regeln:
-// gestoppt → aus · Runden aufgebraucht → aus · Build kaputt → weiter · Wandzeit → aus · Budget (nur Meisterwerk, nur Fix-Runden) → aus ·
-// ohne Prüf-Browser → aus · schneller Weg → aus · fertig → aus · kein Fortschritt ohne offene Pflicht → aus · sonst weiter.
+// gestoppt → aus · nichts geändert (Frage) → aus · Runden aufgebraucht → aus · Build kaputt → weiter · Wandzeit → aus · Budget → aus ·
+// Prüfung ging nicht → aus · schneller Weg → aus · dieselben Punkte wie vorher → aus · Wichtiges offen → weiter · einmal Blick-Runde · sonst aus.
+// Was „wichtig“ ist, hängt am Auftrag: neu = die ganze Checkliste; level = Pflicht, Spielbar, Inhalt; alles andere nur Pflicht und
+// was durch den Auftrag kaputtging (clBasis = Stand davor); Klick auf „Beheben“ (fixPunkt) = nur dieser Punkt und die Pflicht.
 // runde = Nummer der gerade beendeten Claude-Runde (1 = Bau), maxFixRunden = erlaubte Runden danach.
-export function entscheide({ runde = 1, maxFixRunden = 0, startMs = Date.now(), wandMs = Infinity, cl = null, clVorher = null, pfad = 'schnell', tokens = 0, budget = null, gestoppt = false, buildOk = true, jetzt = Date.now() } = {}) {
+// blick = eine Blick-Runde ist noch erlaubt (es gibt Bilder, sie lief noch nicht) → { weiter:true, blick:true }.
+export const BLICK_TYPEN = ['neu', 'level', 'look', 'feature']
+export function wichtigOffen(cl, { typ = null, fixPunkt = null, clBasis = null } = {}) {
+  const offen = (Array.isArray(cl?.punkte) ? cl.punkte : []).filter(p => p?.ok === false)
+  if (fixPunkt) return offen.filter(p => p.pflicht || p.id === fixPunkt)
+  if (!typ || typ === 'neu') return offen
+  const kaputt = new Set(vergleiche(clBasis, cl).schlechter)
+  return offen.filter(p => p.pflicht || kaputt.has(p.id) || (typ === 'level' && ['Inhalt', 'Spielbar'].includes(p.gruppe)))
+}
+export function entscheide({ runde = 1, maxFixRunden = 0, startMs = Date.now(), wandMs = Infinity, cl = null, clVorher = null, clBasis = null, typ = null, fixPunkt = null, geaendert = true, blick = false, grund = '',
+  pfad = 'schnell', tokens = 0, budget = null, gestoppt = false, buildOk = true, jetzt = Date.now() } = {}) {
   const aus = grund => ({ weiter: false, grund }), weiter = grund => ({ weiter: true, grund })
   if (gestoppt) return aus('gestoppt')
+  if (geaendert === false) return aus('nichts geändert')
   const fixDone = Math.max(0, (Number(runde) || 1) - 1)
   if (fixDone >= (Number(maxFixRunden) || 0)) return aus(maxFixRunden > 0 ? `alle ${maxFixRunden} Prüf-Runden gemacht` : 'keine Prüf-Runde auf diesem Weg')
   if (!buildOk) return weiter('Build-Fehler')
   if (Number.isFinite(wandMs) && jetzt - startMs >= wandMs) return aus(`Zeitgrenze ${Math.round(wandMs / 60000)} min erreicht`)
   if (Number.isFinite(budget) && budget > 0 && (Number(tokens) || 0) >= budget) return aus(`Token-Budget ${budget} erreicht`)
-  if (!cl || cl.verfuegbar === false) return aus('ohne Prüf-Browser keine gezielte Runde')
+  if (!cl || cl.verfuegbar === false) return aus(grund ? `Prüfung ging nicht: ${grund}` : 'ohne Prüf-Browser keine gezielte Runde')
   if (pfad !== 'gruendlich') return aus('schneller Weg')
-  if (cl.fertig) return aus('fertig')
+  const o = { typ, fixPunkt, clBasis }, ids = c => wichtigOffen(c, o).map(p => p.id).sort().join()
+  const offen = wichtigOffen(cl, o), ganz = !fixPunkt && (!typ || typ === 'neu')
+  const genug = (ganz && cl.fertig) || !offen.length
+  if (genug) return blick ? { weiter: true, blick: true, grund: 'Blick-Runde' } : aus(cl.fertig ? 'fertig' : 'alles Wichtige erfüllt')
+  if (clVorher && ids(clVorher) === ids(cl) && !(cl.score > clVorher.score)) return aus('kein Fortschritt, dieselben Punkte offen')
   if (clVorher && !(cl.score > clVorher.score) && !(cl.pflichtOffen > 0)) return aus('kein Fortschritt')
-  return weiter(cl.pflichtOffen > 0 ? `${cl.pflichtOffen} Pflichtpunkt${cl.pflichtOffen === 1 ? '' : 'e'} offen` : `${cl.score} %, noch nicht fertig`)
+  return weiter(cl.pflichtOffen > 0 ? `${cl.pflichtOffen} Pflichtpunkt${cl.pflichtOffen === 1 ? '' : 'e'} offen` : ganz ? `${cl.score} %, noch nicht fertig` : offen.length === 1 ? `offen: ${offen[0].text}` : `${offen.length} Punkte offen`)
 }
 
 // Prüfbericht als kurzer Text für die Fix-Runde (≤ 3000 Zeichen). Alles stammt aus dem Spiel bzw. der Prüfung → „(Daten)“.

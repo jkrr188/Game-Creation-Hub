@@ -2,9 +2,9 @@
 // Rein (kein Dateizugriff, kein Netz) – der Dienst ruft einordnen() und pfadOptionen() vor jedem Auftrag auf.
 // Datei liegt in tools/ und ist damit für den Hub-Claude gesperrt.
 
-export const TYPEN = ['neu', 'gefuehl', 'level', 'look', 'fehler', 'sonst']
+export const TYPEN = ['neu', 'feature', 'gefuehl', 'level', 'look', 'fehler', 'sonst']
 export const WEGE = ['schnell', 'gruendlich']
-export const TYP_NAMEN = { neu: 'Neues Spiel', gefuehl: 'Spielgefühl', level: 'Neuer Inhalt', look: 'Look', fehler: 'Fehler', sonst: 'Sonstiges' }
+export const TYP_NAMEN = { neu: 'Neues Spiel', feature: 'Neue Funktion', gefuehl: 'Spielgefühl', level: 'Neuer Inhalt', look: 'Look', fehler: 'Fehler', sonst: 'Sonstiges' }
 
 // Grenze für „langer Auftrag“ (Zeichen) – darüber gründlich.
 export const LANG = 400
@@ -16,11 +16,19 @@ export function norm(text) {
     .replace(/\s+/g, ' ')
 }
 
+// „ein (cooles, neues …) Rennspiel“: das Ding, das gebaut werden soll, ist selbst ein Spiel („ein Haus ins Spiel“ zählt nicht)
+const EIN_SPIEL = String.raw`(?:ein|eine|einen|n|ne|nen) (?:(?:[\w-]+es|[\w-]+en|neu|3d|2d|richtig|echt|ganz) ){0,3}(?!mini|bei|vor|nach|end)[\w-]*(?:spiel|game|shooter|racer|plattformer|platformer|jump.?n.?run)\b`
+// Große Zutaten: neue Waffe, Gegner-Art, Boss, System … – das ist mehr als ein Regler
+const DING = String.raw`[\w-]*(?:waffen?|gegner(?:typ|art|typen|arten)?|(?:end)?boss|bosse|feinde?|fahrzeuge?|autos?|motorrad|motorraeder|panzer|drohnen?|faehigkeit(?:en)?|power-?ups?|upgrades?|system|modus|mechanik|werkstatt|shop|laden|inventar|arena|combos?|item|items|begleiter|wetter|tag-nacht-wechsel|flammenwerfer|raketenwerfer|granaten?)`
 // Regeln in Reihenfolge (PLAN §2.3, erweitert um Schreibvarianten). Alle Muster arbeiten auf norm(text).
 const REGELN = [
-  ['neu', /\b(neue?s?|eigene?s?) (3d-?)?(spiel|game)\b|\bbau(e)? mir (ein|n)\b|\berstell(e|en)? (mir |uns )?(ein|n)\b|\bmach(e)? mir ein (neue?s )?(spiel|game)\b/, 'Neues Spiel erkannt'],
+  ['neu', new RegExp(String.raw`\b(?:bau|baue|bauen|erstell|erstelle|mach|mache|entwickle|entwickel|programmier|programmiere|will|moechte|wuensche?) (?:mir |uns |dir |mal |bitte )*${EIN_SPIEL}`), 'Neues Spiel erkannt'],
   ['fehler', /fehler|\bbugs?\b|\bbuggy|kaputt|geht nicht|gehen nicht|funktioniert nicht|klappt nicht|absturz|abgestuerzt|\bhaengt|\bhaengen|stuerzt|friert|eingefroren|falsch|wackel|ruckel|zitter|flacker|laggt|\blag\b|ruckt|komisch|seltsam|(schwarz|weiss|leer)(er|es)? (bild|bildschirm)|(bild|bildschirm) (ist |bleibt )?(ganz |komplett )?(schwarz|weiss|leer)|\berror\b|typeerror|referenceerror|undefined|\bfps\b|bildrate|framerate|stottert|stottern/, 'Fehler erkannt'],
+  ['neu', /\b(neue?s?|eigene?s?) (3d-?)?(spiel|game)\b/, 'Neues Spiel erkannt'],
   ['level', /\b(neue?[sn]?|weitere?[sn]?|zusaetzliche?[sn]?|zweite?[sn]?|dritte?[sn]?|noch (ein|eine|einen)|mehr) (level|levels|mission|missionen|strecke|strecken|pruefung|pruefungen|wertungspruefung|abschnitt|abschnitte|welt|welten|einsatz|einsaetze|karte|map)\b/, 'Neuer Inhalt erkannt'],
+  ['feature', new RegExp(String.raw`\b(?:neue?[rsnm]?|weitere?[rsnm]?|zusaetzliche?[rsnm]?|zweite?[rsnm]?|noch eine?n?) (?:[\w-]+ ){0,2}${DING}\b`), 'Neue Funktion erkannt'],
+  ['feature', new RegExp(String.raw`\b(?:fueg\w*|bau\w*|ergaenz\w*|erstell\w*|integrier\w*|pack\w*)\b[^.!?]*\b(?:ein|eine|einen|n|ne|nen) (?:[\w-]+ ){0,2}${DING}\b[^.!?]*\b(?:hinzu|ein|dazu|rein)\b`), 'Neue Funktion erkannt'],
+  ['feature', /^(?!.*(\blook|grafik|aussehen|aussieht|textur|steuer|lenk))(?=.*\b(spiel|game|alles)\b).*(\b(viel|deutlich|wesentlich|richtig viel) besser\b|hochwertiger|abwechslungsreicher|umfangreicher|mehr (abwechslung|tiefe|umfang))/, 'Größerer Ausbau erkannt'],
   ['look', /\blook|\bstil\b|\bstile\b|\bstils\b|aussehen|aussieht|grafik|\blicht|beleuchtung|\bsonne|himmel|nebel|\bfarbe|\bfarben|farbig|textur|realistisch|\bretro\b|schoener|huebscher|atmosphaere|stimmung|schatten|\bhdri\b|sonnenuntergang|abendsonne/, 'Look-Wunsch erkannt'],
   ['gefuehl', /gefuehl|\blenk|sprung|spring|steuer|schneller|langsamer|staerker|schwaecher|rueckstoss|\btempo|physik|regler|\bwerte\b|traeger|traege|schwammig|direkter|griffig|\bgrip\b|beschleunig|bremse|bremsen|federung|schwerer|leichter|einfacher|schwieriger|zu schwer\b|zu leicht\b|zu stark|zu schwach|zu schnell|zu langsam|empfindlich|sensibel|maus/, 'Spielgefühl erkannt'],
 ]
@@ -37,7 +45,7 @@ export function einordnen({ text = '', typ, develop, project, mode } = {}) {
     if (!art) { art = 'sonst'; grund = 'Keine besondere Auftragsart erkannt' }
   }
   let pfad, warum
-  if (art === 'neu' || art === 'level') { pfad = 'gruendlich'; warum = '' }
+  if (art === 'neu' || art === 'level' || art === 'feature') { pfad = 'gruendlich'; warum = '' }
   else if (String(text || '').length > LANG) { pfad = 'gruendlich'; warum = 'langer Auftrag' }
   else if (GRUENDLICH.test(t)) { pfad = 'gruendlich'; warum = 'großer Umbau gewünscht' }
   else { pfad = 'schnell'; warum = '' }

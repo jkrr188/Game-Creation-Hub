@@ -7,8 +7,15 @@ Lesen (gezielt, nicht alles):
 - Hast du einen Plan (Abschnitt „Plan (Daten)“), arbeite ihn Schritt für Schritt ab.
 Aufbau:
 - `game.js` enthält nur Spec, Regler und Hooks. Level, Missionen, Strecken und Orte liegen in eigenen Dateien (`kampagne.js`, `missionen/`, `level/`).
-- Eigene Dateien des Spiels importiert `game.js` immer als `'../{{spiel}}/datei.js'`, nie als `./datei.js` – das Studio kopiert nur `game.js` (so macht es `games/haeuserkampf`).
+- Eigene Dateien des Spiels importiert `game.js` immer als `'../{{spiel}}/datei.js'`, nie als `./datei.js` (so macht es `games/haeuserkampf`).
+- Dateien anderer Spiele nur lesen, nie ändern: brauchst du etwas daraus, kopier es in deinen Ordner.
 - Studio-Projekte (`studio-*`) sind automatisch registriert: **kein** Eintrag in `src/hub/main.js`. Nur ein Spiel außerhalb des Studios braucht dort einen GAMES-Eintrag.
+Idee zuerst (steht sie im Plan, halt dich daran):
+- Eine Kern-Idee in einem Satz, die es in den anderen Spielen nicht gibt; mindestens 3 spürbare Unterschiede zum Basis-Spiel.
+- Alle 10 Sekunden passiert etwas: Entscheidung, Gefahr oder Belohnung. Keine leeren Wege.
+- Jede Haupt-Aktion hat Rückmeldung: Ton + sichtbarer Effekt + kleine Kamera- oder HUD-Reaktion.
+- Mindestens 2 Gegner- oder Hindernis-Arten, die sich verschieden verhalten (nicht nur mehr Leben).
+- Jedes Level hat eine Spannungskurve: Einstieg, Steigerung, Höhepunkt, kurzer Abschluss.
 Pflicht-Bausteine aus dem Kit (nicht selbst nachbauen):
 - Shell: Start-Menü, Pause, Abschluss-Schirm (kit-api §12, `menue.js`).
 - `speicher` für Fortschritt und Bestwerte, `musik` für Menü und Spiel.
