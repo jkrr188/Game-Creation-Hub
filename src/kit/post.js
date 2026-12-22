@@ -52,6 +52,7 @@ export const STYLE_LOOK = {
   frost: { grade: 'frost', bloom: [0.24, 0.55, 1.5] },
   nebel: { grade: 'grauen', bloom: [0.2, 0.55, 1.6], grain: 1.6, noEye: true },
 }
+const ZEILEN = { fein: 380, normal: 250, grob: 185 } // Retro: Zielzahl der Bildzeilen je Pixelgröße
 const lookOf = style => STYLE_LOOK[styleId(style)] || STYLE_LOOK[styleBase(style)]
 // Korn-Anteil des Stils (0 = kein Korn); Farbsäume: Stile mit noCa nur, wenn Joni sie selbst einstellt (nicht aus dem Profil)
 const grainK = style => lookOf(style).grain ?? (styleBase(style) === 'realistic' ? 1 : 0.4)
@@ -145,6 +146,9 @@ export function createPost(renderer, scene, camera) {
     return acc.div(wsum)
   })()
 
+  // Grober Pixel in Bildpunkten: immer ganze Zahl, sonst werden die Pixel ungleich groß
+  const pixel = (h = renderer.getDrawingBufferSize(new THREE.Vector2()).y) => Math.max(2, Math.round(h / (ZEILEN[PREFS.pixel] || 250)))
+
   const HEAVY = ['ao', 'ssr', 'ssgi', 'rays', 'motion', 'flare', 'eye']
   function build(style, tier, internal) {
     const fx = [], L = lookOf(style), base = styleBase(style), R = TIER_RANK[tier] ?? 2, ph = photo.on
@@ -170,7 +174,9 @@ export function createPost(renderer, scene, camera) {
     const useMotion = !ph && pick(P.motion, R === 3 && !L.retro) && P.motionAmt > 0 // Kino: aus (Standbilder), außer Profil/Joni schalten an
     const useBloom = pick(P.bloom, R >= 1) && P.bloomAmt > 0
     let aa = P.aa === 'auto' ? (R >= 4 ? 'taa' : R >= 3 || ph ? 'smaa' : 'fxaa') : P.aa
-    const retro = styleFx && L.retro
+    const retro = styleFx && L.retro, ps1 = retro && scene.userData.ps1
+    // PS1-Shooter: wirklich klein rechnen (2 × 2 Proben je grobem Pixel) – ruhige Kanten und viel weniger Arbeit bei 1440p/4K
+    if (ps1 && internal === 1 && !ph) internal = Math.min(1, 2 / pixel())
     if (retro) aa = 'off' // Pixel-Look: harte Kanten gewollt
     // Hochskalierer: „Auto“ = TAAU mit TAA, sonst FSR 1. Eine feste Wahl gilt: FSR/Einfach + TAA → SMAA (TAA bräuchte volle Auflösung)
     let up = internal < 1 ? (P.upscaler === 'auto' ? (aa === 'taa' ? 'taau' : 'fsr') : P.upscaler) : 'none'
@@ -277,7 +283,7 @@ export function createPost(renderer, scene, camera) {
     hdr = vec4(hdr.rgb.mul(u.exposure), 1)
     const TM = { agx: THREE.AgXToneMapping, aces: THREE.ACESFilmicToneMapping, neutral: THREE.NeutralToneMapping, reinhard: THREE.ReinhardToneMapping, cineon: THREE.CineonToneMapping, linear: THREE.LinearToneMapping }
     // Bei FSR 1 laufen Stil-Pässe + Kantenglättung in Render-Auflösung (FSR bekommt ein sauberes, nicht vorab vergrößertes Bild)
-    const lowRes = up === 'fsr' ? internal : 1
+    const lowRes = up === 'fsr' || ps1 ? internal : 1
     const tex = n => own(rtt(n, null, null, { resolutionScale: lowRes }))
     let out = renderOutput(hdr, TM[P.tonemap] ?? null, null)
     out = graded(out); fx.push('Farblook')
@@ -322,13 +328,13 @@ export function createPost(renderer, scene, camera) {
     if (styleFx && L.retro) {
       // PS1/N64: grobe Pixel (≈ 240 Zeilen), 4×4-Bayer-Dithering, 16 Farbstufen je Kanal
       // Jeder grobe Pixel = Mittel aus 4 weichen Proben seiner Fläche: dünne Kanten und ferne Details blitzen beim Bewegen nicht auf
-      const t = tex(out)
+      const t = tex(out), stufen = ps1 ? 31 : 15 // PS1: 15 Bit Farbe = 32 Stufen je Kanal, Gegner und Boden bleiben unterscheidbar
       const cell = floor(uv().mul(u.res).div(u.pix))
       const tap = (x, y) => t.sample(cell.add(vec2(x, y)).mul(u.pix).div(u.res)).rgb
       const avg = tap(0.25, 0.25).add(tap(0.75, 0.25)).add(tap(0.25, 0.75)).add(tap(0.75, 0.75)).mul(0.25)
       const b2 = (i, j) => mod(i.mul(2).add(j.mul(3)), 4)
       const bay = b2(mod(cell.x, 2), mod(cell.y, 2)).mul(4).add(b2(mod(floor(cell.x.div(2)), 2), mod(floor(cell.y.div(2)), 2))).add(0.5).div(16).sub(0.5)
-      out = vec4(clamp(floor(avg.mul(15).add(bay).add(0.5)).div(15), 0, 1), 1); fx.push('Retro-Pixel')
+      out = vec4(clamp(floor(avg.mul(stufen).add(bay).add(0.5)).div(stufen), 0, 1), 1); fx.push('Retro-Pixel')
     }
     if (styleFx && L.rain) {
       // Regen: zwei Schichten schräger Streifen (Welt läuft nicht mit, wie Regen vor der Linse), dazu leichter Nebelschleier unten
@@ -369,7 +375,7 @@ export function createPost(renderer, scene, camera) {
 
   function applyGrade(style, tier) {
     const P = PREFS, L = lookOf(style), R = TIER_RANK[tier] ?? 2
-    const gk = photo.on && photo.grade ? photo.grade : P.look !== 'auto' && GRADES[P.look] ? P.look : L.grade
+    const gk = photo.on && photo.grade ? photo.grade : P.look !== 'auto' && GRADES[P.look] ? P.look : L.retro && scene.userData.ps1 ? 'ps1' : L.grade
     const g = GRADES[gk] || GRADES.natuerlich
     const light = R === 1 && !photo.on && P.look === 'auto' // Mittel: nur dezenter Look, keine Vignette/Korn
     const film = photo.on || pick(P.grain, R >= 2) // Filmkorn + Vignette
@@ -395,8 +401,8 @@ export function createPost(renderer, scene, camera) {
     const s = renderer.getDrawingBufferSize(new THREE.Vector2())
     u.res.value.copy(s); u.ires.value.copy(s).multiplyScalar(eye.internal || 1)
     u.lineW.value = Math.max(1, s.y / 1080) * (lookOf(eye.style)?.line?.w || 1)
-    u.pix.value = Math.max(2, Math.round(s.y / 240)); u.dot.value = Math.max(4, s.y / 150); u.brush.value = Math.max(1.25, s.y / 340)
-    setRetroAspect(s.x / Math.max(1, s.y))
+    u.pix.value = pixel(s.y); u.dot.value = Math.max(4, s.y / 150); u.brush.value = Math.max(1.25, s.y / 340)
+    setRetroAspect(s.x / Math.max(1, s.y), PREFS.wackeln ?? 1, !!scene.userData.ps1)
     const sun = findSun()
     if (sun) {
       sunCol.copy(sun.color).multiplyScalar(Math.min(3, sun.intensity * 0.45)); u.sunCol.value.copy(sunCol)
@@ -447,7 +453,7 @@ export function createPost(renderer, scene, camera) {
       const sun = findSun()
       // direct gehört in den Schlüssel: eine Farb-Änderung auf Niedrig schaltet die Kette an/aus, ohne dass sich fxKey ändert
       const direct = tier === 'low' && !photo.on && !forced(style, internal)
-      const k = `${style}|${tier}|${photo.on}|${fxKey()}|${internal}|${sun?.uuid}|${!!sun?.shadow?.map}|${renderer.shadowMap.enabled}|${direct}|${caOn(style)}`
+      const k = `${style}|${tier}|${photo.on}|${fxKey()}|${internal}|${sun?.uuid}|${!!sun?.shadow?.map}|${renderer.shadowMap.enabled}|${direct}|${caOn(style)}|${lookOf(style).retro ? pixel() + '|' + !!scene.userData.ps1 : ''}`
       if (k !== key) {
         key = k
         if (direct) { info = { tier, effects: ['MSAA'] }; freeOwned(); live = {}; eye.on = false; pipeline?.dispose(); pipeline = null }

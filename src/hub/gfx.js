@@ -12,6 +12,8 @@ export const GFX_ROWS = [
   { group: G[0], key: 'upscaler', label: 'Hochskalierer', type: 'choice', def: 'auto', options: [['auto', 'Auto', 'TAAU mit TAA, sonst FSR 1'], ['fsr', 'FSR 1', 'AMD FidelityFX: Kanten-scharf hochrechnen + nachschärfen'], ['taau', 'TAAU', 'Sammelt Details über mehrere Bilder (mit TAA)'], ['bilinear', 'Einfach', 'Nur weich vergrößern']], hint: 'Wie das kleiner gerechnete Bild auf volle Größe kommt', search: 'upscaler upscaling hochskalieren fsr taau amd' },
   { group: G[0], key: 'sharp', label: 'Schärfe', min: 0, max: 100, step: 5, unit: '%', def: 0, hint: 'Nachschärfen (RCAS). 0 = nur so viel, wie TAA/FSR brauchen', search: 'sharpen schärfen rcas' },
   { group: G[0], key: 'aa', label: 'Kantenglättung', type: 'choice', def: 'auto', options: [['auto', 'Auto', 'Wie die Grafikstufe'], ['off', 'Aus'], ['fxaa', 'FXAA', 'Schnell'], ['smaa', 'SMAA', 'Schöner, etwas langsamer'], ['taa', 'TAA', 'Zeitlich: ruhigste Kanten, minimal weicher'], ['ssaa', 'SSAA', 'Überabtastung: doppelt so fein rechnen (teuer)']], hint: 'Glättet Treppchen an Kanten', search: 'antialiasing aa taa smaa fxaa ssaa traa' },
+  { group: G[0], key: 'pixel', label: 'Pixelgröße (Retro)', type: 'choice', def: 'normal', options: [['fein', 'Fein', 'Rund 360 Bildzeilen: ferne Gegner klarer'], ['normal', 'Normal', 'Rund 250 Bildzeilen'], ['grob', 'Grob', 'Rund 180 Bildzeilen: wie damals am Röhrenfernseher']], hint: 'Wie grob das Bild im Art-Style Retro ist', search: 'retro ps1 pixel auflösung grob fein konsole' },
+  { group: G[0], key: 'wackeln', label: 'Wackeln (Retro)', min: 0, max: 200, step: 10, unit: '%', def: 100, hint: 'Wie stark Ecken im Art-Style Retro springen. Im Ego-Shooter bleibt alles nah vor dir ruhig. 0 = aus', search: 'retro ps1 wobble jitter ecken zittern' },
   { group: G[0], key: 'fpsTarget', label: 'Ziel-FPS', type: 'choice', def: 'auto', options: [['auto', 'Auto', 'Unter 40 FPS: Stufe runter'], ['30', '30'], ['60', '60'], ['90', '90'], ['100', '100'], ['120', '120']], hint: 'Festes Ziel passt die automatische Auflösung an (72–100 %, außer Kino und SSAA)', search: 'fps ziel bildrate leistung' },
   // Licht & Schatten
   { group: G[1], key: 'shadows', label: 'Schatten', type: 'choice', def: 'auto', options: [['auto', 'Auto', 'Wie die Grafikstufe'], ['off', 'Aus'], ['1024', '1K', 'Schattenkarte 1024 px'], ['2048', '2K', 'Schattenkarte 2048 px'], ['4096', '4K', 'Schattenkarte 4096 px'], ['8192', '8K', 'Schattenkarte 8192 px, am schärfsten (viel Grafikspeicher)']], hint: 'Schärfe der Schatten. Auto = wie die Grafikstufe (Niedrig: keine). 1K–8K gilt auf jeder Stufe.', search: 'shadow schärfe schattenkarte' },
@@ -92,7 +94,7 @@ export function profileDefaults(key, extra = {}) {
   return v
 }
 // Ansicht-Werte → PREFS des Kits
-const PCT = ['shadowDist', 'aoAmt', 'ssrAmt', 'giAmt', 'raysAmt', 'sun', 'sky', 'view', 'fog', 'motionAmt', 'bloomAmt', 'bloomThr', 'ca', 'vigAmt', 'grainAmt', 'contrast', 'saturation', 'lod', 'particles', 'deco', 'sharp', 'relief', 'grass']
+const PCT = ['shadowDist', 'aoAmt', 'ssrAmt', 'giAmt', 'raysAmt', 'sun', 'sky', 'view', 'fog', 'motionAmt', 'bloomAmt', 'bloomThr', 'ca', 'vigAmt', 'grainAmt', 'contrast', 'saturation', 'lod', 'particles', 'deco', 'sharp', 'relief', 'grass', 'wackeln']
 export function toPrefs(v) {
   const p = {}
   for (const k of GFX_KEYS) p[k] = v[k]

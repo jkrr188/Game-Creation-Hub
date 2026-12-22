@@ -1,6 +1,8 @@
 // Ego-Shooter-HUD (DOM, deutsch) + Handy-Steuerung (Stick links, Blick rechts ziehen, Knöpfe).
 // Liegt als .hud über der Bühne (Fotomodus blendet es mit aus). Schreibt nur, was sich ändert.
 // Für Einsätze (Kampagne) dazu: Zielliste, Zeit, Balken, Banner, Benutzen-Hinweis – alles in demselben .foot-hud.
+import { RETRO_CSS } from './retro-hud.js'
+
 const CSS = `
 .foot-on #speed,.foot-on .hud-l,.foot-on #touchRoot>.touch-zone,.foot-on #touchRoot>.touch-btns{display:none!important}
 .foot-hud{position:absolute;inset:0;pointer-events:none;z-index:1;color:#fff;font:700 14px/1.2 system-ui,Ubuntu,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.7)}
@@ -181,7 +183,7 @@ function createSchrank(stage, cb) {
 }
 
 export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
-  if (!document.getElementById('foot-css')) { const s = el('style'); s.id = 'foot-css'; s.textContent = CSS; document.head.append(s) }
+  if (!document.getElementById('foot-css')) { const s = el('style'); s.id = 'foot-css'; s.textContent = CSS + RETRO_CSS; document.head.append(s) }
   stage.classList.add('foot-on'); stage.classList.toggle('foot-on-touch', touch)
   const root = el('div', 'hud foot-hud' + (touch ? ' touch' : ''))
   root.innerHTML = `<div class="fh-vig"></div><div class="fh-scope"><i></i></div><div class="fh-cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b></b></div><div class="fh-hit"></div><div class="fh-dmg"></div><div class="fh-feed"></div><div class="fh-hp"><span class="ico">✚</span><b>100</b><span class="bar"><i></i></span></div><div class="fh-stam"></div><div class="fh-slots"></div><div class="fh-ammo"><div class="n"></div><div class="w"></div><div class="a"></div></div><div class="fh-hint"></div><div class="fh-marks"></div><div class="fh-ziele"></div><div class="fh-timer"></div><div class="fh-banner"><b></b><span></span></div><div class="fh-use"></div><div class="fh-funk"><i></i><b></b><span></span></div><div class="fh-balken"><span></span><i><b></b></i></div>`
@@ -227,6 +229,7 @@ export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
   }
   return {
     touch: T, hasTouch: !!tc, schrank,
+    look(style) { stage.classList.toggle('foot-retro', style === 'retro') }, // Retro: Pixelschrift und eckige Kästen (retro-hud.js)
     get benutzbar() { return !!last.use }, // steht gerade ein Benutzen-Hinweis da? (E gehört dann dem Ziel, nicht dem Schrank)
     setAim(on) { tc?.querySelector('.aim').classList.toggle('on', on); T.aim = on },
     // s: { hp, maxHp, mag, reserve, weapon, mode, attach, spreadPx, ads, scope, hint, stamina, slots: [[nr, name, on]], low }
@@ -329,6 +332,6 @@ export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
       root.append(d); setTimeout(() => d.remove(), 760)
     },
     feed(html) { const d = el('div', null, html); feed.prepend(d); while (feed.children.length > 4) feed.lastChild.remove(); setTimeout(() => d.remove(), 4000) },
-    dispose() { root.remove(); tc?.remove(); schrank?.dispose(); stage.classList.remove('foot-on', 'foot-on-touch'); clearTimeout(hitT); clearTimeout(bannerT); clearTimeout(funkT) },
+    dispose() { root.remove(); tc?.remove(); schrank?.dispose(); stage.classList.remove('foot-on', 'foot-on-touch', 'foot-retro'); clearTimeout(hitT); clearTimeout(bannerT); clearTimeout(funkT) },
   }
 }

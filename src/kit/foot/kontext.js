@@ -6,7 +6,7 @@ import { createWorld } from '../physics.js'
 import { createFx } from '../fx.js'
 import { BUILD } from '../models.js'
 import { WEAPONS, PLAYER, ENEMY, ZEITEN, SCHWIERIGKEIT, schrankIds } from './data.js'
-import { fmat, boxGeo } from './mats.js'
+import { fmat, boxGeo, setPs1Mats } from './mats.js'
 import { createSfx } from './sfx.js'
 import { createFootHud } from './hud.js'
 
@@ -44,10 +44,12 @@ export function createKontext({ R, scene, camera, renderer, spec, audio, hud }) 
   const seed = spec.world?.seed ?? 1
   const hooks = spec.on || {}
 
+  setPs1Mats(true)
   const S = {
     R, world, spec, root, scene, camera, renderer, audio, hud, fx, W, size, half, canvas, stage, touch, ZT, look,
     skySpec: ZT ? { ...ZT.sky, ...spec.world?.sky } : spec.world?.sky,
-    ctx: { scene, renderer, lights: [], light: ZT ? { ...ZT.light, ...spec.world?.light } : spec.world?.light }, // für applyStyle
+    ctx: { scene, renderer, lights: [], light: ZT ? { ...ZT.light, ...spec.world?.light } : spec.world?.light, // für applyStyle
+      ps1: { zeit: spec.world?.zeit, nebel: Math.max(0.1, (spec.graphics?.fog ?? 100) / 100) } }, // Stil Retro = PS1-Shooter (ps1.js)
     free: spec.rules?.mode === 'free', waves: false,
     style: () => look.style, quality: () => look.quality,
     // Zufall: rnd nur im Schritt (Simulation, gleicher Seed = gleicher Lauf), rndBild nur beim Zeichnen

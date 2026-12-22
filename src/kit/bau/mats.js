@@ -5,6 +5,7 @@ import * as THREE from 'three/webgpu'
 import { abs, float, fract, materialColor, materialEmissive, materialMetalness, materialRoughness, mix, mx_noise_float, normalWorld, positionLocal, positionWorld, saturate, sin, smoothstep, step, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { libSet, libEntry } from '../materials.js'
 import { makeMaterial, currentStyle, texFlat } from '../styles.js'
+import { ps1Bild, ps1Ort } from '../ps1.js'
 import { atlas as fleckenAtlas, fensterTex, laubTex, plakatTex, rauschen, treffer, zeichenAtlas, zimmerTex } from './spuren.js'
 
 // lib = Bibliotheks-ID, tex = nur Relief (Normal/Rauheit) einer ID auf weißem Grund (getönt), color = einfarbig
@@ -165,7 +166,7 @@ function texSet(def, tier) {
 export function matOptsFor(key, tier = 'medium') {
   const def = BAU_MATS[key]
   if (!def) throw new Error(`Bau-Material unbekannt: ${key}`)
-  const o = {}
+  const o = { key, ps1: true } // Retro: Straßen und Häuser im PS1-Look (ps1.js)
   if (def.lib || def.tex) {
     const id = def.lib || def.tex, e = libEntry(id)
     const s = texSet(def, tier)
@@ -191,48 +192,51 @@ export function setzeNacht(v) {
 }
 // Fassaden altern (Welt-Koordinaten, jede Wand anders): Flecken und Schlieren immer, mit licht.krieg dazu abgeplatzter Putz
 // bis auf den Ziegel, Schmutz am Sockel und Einschussgarben. Ein Rauschbild statt vieler Rausch-Rechnungen je Pixel.
+// PS1-Shooter (ps1.js): dieselben Flecken auf 6-cm-Klötzchen gerundet; feste Bildstufe, weil Klötzchen keine sanften Übergänge haben
+const ort = ps1 => ps1 ? ps1Ort(positionWorld) : positionWorld
+const lese = ps1 => ps1 ? (t, q) => texture(t, q).level(0) : (t, q) => texture(t, q)
 const WAND = /^(putz|ziegel|beton|metall_fassade|sockel)/
-function verwittern(m, key) {
-  const k = licht.krieg, p = positionWorld, h = p.x.add(p.z), y = p.y, N = rauschen()
+function verwittern(m, key, ps1) {
+  const k = licht.krieg, p = ort(ps1), bild = lese(ps1), h = p.x.add(p.z), y = p.y, N = rauschen()
   const steil = float(1).sub(smoothstep(0.35, 0.7, abs(normalWorld.y)))
-  const a = texture(N, vec2(h.div(13), y.div(13))), b = texture(N, vec2(h.div(3.1), y.div(3.1))), st = texture(N, vec2(h.div(9), y.div(21))).a
+  const a = bild(N, vec2(h.div(13), y.div(13))), b = bild(N, vec2(h.div(3.1), y.div(3.1))), st = bild(N, vec2(h.div(9), y.div(21))).a
   let c = (m.colorNode ? m.colorNode.rgb : materialColor.rgb).mul(mix(float(1), mix(float(0.7), float(1.14), a.r).mul(mix(float(0.9), float(1.07), b.b)), k))
   const unten = float(1).sub(smoothstep(0.1, 2.4, y))
   const dreck = saturate(unten.mul(b.r.mul(0.9).add(0.2)).add(smoothstep(0.52, 0.85, st).mul(smoothstep(0.3, 0.7, a.g)).mul(0.75)))
   if (key.startsWith('putz')) {
     // q = Schadenswert; dicht darüber (q2) noch einmal gelesen gibt die Schattenkante des abgeplatzten Putzes
-    const wert = yy => texture(N, vec2(h.div(13), yy.div(13))).g.mul(0.62).add(texture(N, vec2(h.div(3.1), yy.div(3.1))).r.mul(0.38)).add(float(1).sub(smoothstep(0, 2.4, yy)).mul(0.12))
+    const wert = yy => bild(N, vec2(h.div(13), yy.div(13))).g.mul(0.62).add(bild(N, vec2(h.div(3.1), yy.div(3.1))).r.mul(0.38)).add(float(1).sub(smoothstep(0, 2.4, yy)).mul(0.12))
     const q = wert(y), weg = smoothstep(0.632, 0.645, q).mul(steil).mul(k), oben = smoothstep(0.632, 0.645, wert(y.add(0.055)))
-    const e = libEntry('backstein_rot'), ziegel = texture(libSet('backstein_rot').map, uv().div(e.scale || 2)).rgb.mul(vec3(0.92, 0.8, 0.72))
+    const e = libEntry('backstein_rot'), ziegel = (ps1 ? ps1Bild(libSet('backstein_rot').map, uv().div(e.scale || 2), e.scale || 2) : texture(libSet('backstein_rot').map, uv().div(e.scale || 2)).rgb).mul(vec3(0.92, 0.8, 0.72))
     const saum = smoothstep(0.59, 0.632, q).mul(steil).mul(k) // loser Rand: heller Unterputz
     c = mix(c, c.mul(0.72).add(vec3(0.06, 0.055, 0.045)), saum.mul(0.75))
     c = mix(c, ziegel.mul(mix(float(0.32), float(1), oben)), weg)
   }
   c = mix(c, c.mul(vec3(0.4, 0.36, 0.32)), dreck.mul(steil).mul(k).mul(0.85))
-  const e = texture(treffer(), vec2(h.div(5), y.div(5))), zone = smoothstep(0.46, 0.56, texture(N, vec2(h.div(41), y.div(19).add(0.31))).r).mul(float(1).sub(smoothstep(5, 9, y))).mul(steil).mul(k)
+  const e = bild(treffer(), vec2(h.div(5), y.div(5))), zone = smoothstep(0.46, 0.56, bild(N, vec2(h.div(41), y.div(19).add(0.31))).r).mul(float(1).sub(smoothstep(5, 9, y))).mul(steil).mul(k)
   c = mix(c, c.mul(0.7).add(vec3(0.1, 0.09, 0.078)), e.g.mul(zone))
   c = mix(c, vec3(0.03, 0.026, 0.022), e.r.mul(zone))
   m.colorNode = vec4(c, 1)
 }
 // Straße und Gehweg: Staub und Asche in Flecken, dunkle Flicken
-function verstauben(m) {
-  const p = positionWorld, N = rauschen(), a = texture(N, p.xz.div(19)), b = texture(N, p.xz.div(4.3))
+function verstauben(m, ps1) {
+  const p = ort(ps1), bild = lese(ps1), N = rauschen(), a = bild(N, p.xz.div(19)), b = bild(N, p.xz.div(4.3))
   const staub = smoothstep(0.42, 0.74, a.r.mul(0.6).add(b.g.mul(0.4))).mul(0.62), dunkel = smoothstep(0.55, 0.8, a.g.mul(0.7).add(b.r.mul(0.3))).mul(0.5)
   const c = (m.colorNode ? m.colorNode.rgb : materialColor.rgb).toVar(), hell = c.r.add(c.g).add(c.b).div(3)
   m.colorNode = vec4(mix(c, mix(c.mul(float(1).sub(dunkel)), vec3(0.3, 0.255, 0.2).mul(hell.mul(1.6).add(0.55)), staub), licht.krieg), 1)
 }
 // Fahrbahnmarkierung: von Panzerketten und Dreck zerfressen
-function abfahren(m) {
-  const p = positionWorld, N = rauschen(), a = texture(N, p.xz.div(3.7)), b = texture(N, p.xz.div(0.9)), weg = smoothstep(0.4, 0.62, a.r.mul(0.55).add(b.b.mul(0.45))).mul(licht.krieg)
+function abfahren(m, ps1) {
+  const p = ort(ps1), bild = lese(ps1), N = rauschen(), a = bild(N, p.xz.div(3.7)), b = bild(N, p.xz.div(0.9)), weg = smoothstep(0.4, 0.62, a.r.mul(0.55).add(b.b.mul(0.45))).mul(licht.krieg)
   m.colorNode = vec4(mix((m.colorNode ? m.colorNode.rgb : materialColor.rgb).mul(mix(float(1), float(0.68), licht.krieg)), vec3(0.075, 0.072, 0.07), weg), 1)
 }
 const STAUBIG = new Set(['auto_lack', 'auto_glas', 'auto_lack_vc', 'felge', 'chrom', 'tonne', 'autofenster', 'auto_teile'])
 // Autos stehen seit Wochen: Staub auf Dach, Haube und Scheiben, Dreck an den Flanken
-function einstauben(m, glas, felge) {
-  const p = positionWorld, N = rauschen(), a = texture(N, vec2(p.x.add(p.y.mul(0.7)).div(2.3), p.z.add(p.y.mul(0.5)).div(2.3))), h = saturate(normalWorld.y)
+function einstauben(m, glas, felge, ps1) {
+  const p = ort(ps1), bild = lese(ps1), N = rauschen(), a = bild(N, vec2(p.x.add(p.y.mul(0.7)).div(2.3), p.z.add(p.y.mul(0.5)).div(2.3))), h = saturate(normalWorld.y)
   const staub = saturate(h.mul(0.75).add(0.12).add(float(1).sub(smoothstep(0.15, 0.75, p.y)).mul(0.6)).mul(smoothstep(0.2, 0.7, a.r).mul(0.75).add(0.3))).mul(glas ? 0.55 : 0.8).mul(licht.krieg)
   // Einschüsse: im Blech dunkel mit blankem Rand, in Scheiben weiß gesprungen
-  const e = texture(treffer(), vec2(p.x.add(p.z), p.y.add(p.x.mul(0.31))).div(2.6)), zone = smoothstep(0.58, 0.64, texture(N, p.xz.div(23)).g).mul(licht.krieg)
+  const e = bild(treffer(), vec2(p.x.add(p.z), p.y.add(p.x.mul(0.31))).div(2.6)), zone = smoothstep(0.58, 0.64, bild(N, p.xz.div(23)).g).mul(licht.krieg)
   let c = mix((m.colorNode ? m.colorNode.rgb : materialColor.rgb).mul(mix(float(1), float(felge ? 0.3 : 0.8), licht.krieg)), vec3(0.27, 0.235, 0.19), staub)
   c = glas ? mix(c, vec3(0.34, 0.35, 0.35), saturate(e.g.sub(e.r)).mul(zone)) : mix(mix(c, vec3(0.3, 0.29, 0.28), e.g.mul(zone).mul(0.8)), vec3(0.012), e.r.mul(zone))
   m.colorNode = vec4(c, 1)
@@ -283,13 +287,13 @@ export function bauMaterial(key, tier = 'medium', style = currentStyle()) {
   const k = `${key}|${tier}|${style}`
   let m = shared.get(k)
   if (!m) { const def = BAU_MATS[key]; m = makeMaterial(style, def.role || 'wall', matOptsFor(key, tier)); finish(m, def); if (style === 'realistic' && tier !== 'low' && NASS.has(key)) nassMachen(m, key)
-    let art = null // Art der Zusatzknoten
+    let art = null; const ps1 = style === 'retro' // Art der Zusatzknoten
     const eigen = !!m.colorNode && style !== 'realistic' // Grundfarbe steckt schon in einem Knoten mit eigenem Bild (Comic, weiche Stile)
     if (tier !== 'low' && !texFlat(style)) {
-      if (WAND.test(key)) { verwittern(m, key); art = key.startsWith('putz') ? 'putz' : 'wand' }
-      else if (key === 'asphalt' || key === 'gehweg' || key === 'pflaster') { verstauben(m); art = key }
-      else if (key.startsWith('markierung')) { abfahren(m); art = key }
-      else if (STAUBIG.has(key)) { einstauben(m, key === 'auto_glas' || key === 'autofenster', key === 'felge' || key === 'chrom'); art = key === 'autofenster' ? 'scheibe' : key === 'auto_glas' ? 'glas' : key === 'felge' || key === 'chrom' ? 'felge' : 'staub' }
+      if (WAND.test(key)) { verwittern(m, key, ps1); art = key.startsWith('putz') ? 'putz' : 'wand' }
+      else if (key === 'asphalt' || key === 'gehweg' || key === 'pflaster') { verstauben(m, ps1); art = key }
+      else if (key.startsWith('markierung')) { abfahren(m, ps1); art = key }
+      else if (STAUBIG.has(key)) { einstauben(m, key === 'auto_glas' || key === 'autofenster', key === 'felge' || key === 'chrom', ps1); art = key === 'autofenster' ? 'scheibe' : key === 'auto_glas' ? 'glas' : key === 'felge' || key === 'chrom' ? 'felge' : 'staub' }
     }
     if (def.blink != null && 'emissiveNode' in m) { const t = licht.zeit.mul(2.1).add(def.blink * 0.5), p = fract(t); m.emissiveNode = materialEmissive.mul(step(p, 0.5).mul(float(0.35).add(step(0.5, fract(t.mul(4))).mul(0.65))).add(0.04)); art = key } // Doppelblitz im Wechsel
     if (def.wind) { wehen(m, def); art = key }

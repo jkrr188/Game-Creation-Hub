@@ -22,5 +22,6 @@ export const GRADES = {
   staub: { name: 'Staub', sat: 0.68, con: 1.18, tint: [1.06, 0.98, 0.86], lo: [0.03, 0.015, -0.01], hi: [0.05, 0.03, -0.03], lift: 0.03, vig: 0.4, grain: 0.03, exp: 1.02 },
   frost: { name: 'Frost', sat: 0.88, con: 1.06, tint: [0.93, 0.99, 1.09], lo: [-0.01, 0.012, 0.045], hi: [0.012, 0.02, 0.03], vig: 0.22, grain: 0.012, exp: 1.06 },
   grauen: { name: 'Grauen', sat: 0.55, con: 1.22, tint: [0.95, 1.03, 0.98], lo: [0, 0.018, 0.012], hi: [-0.01, 0.012, 0], lift: -0.025, vig: 0.62, grain: 0.045, exp: 0.97 },
+  ps1: { name: 'PS1-Shooter', sat: 1.06, con: 1.06, tint: ONE, lo: Z, hi: Z, vig: 0.12, grain: 0, exp: 1 },
   retro: { name: 'Retro-Konsole', sat: 1.15, con: 1.1, tint: [1.0, 0.97, 1.04], lo: [0.02, 0, 0.05], hi: [0.03, 0.01, -0.02], vig: 0.22, grain: 0, exp: 1.05 },
 }

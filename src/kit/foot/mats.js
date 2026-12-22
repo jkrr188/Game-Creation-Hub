@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { attribute, cameraNear, cameraProjectionMatrix, cross, dFdx, dFdy, dot, float, Fn, fwidth, materialColor, materialEmissive, materialMetalness, materialRoughness, mix, mx_noise_float, normalMap, normalView, output, positionGeometry, positionView, positionViewDirection, pow, saturate, select, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { makeMaterial, paletteColor, styleBase, styleIn } from '../styles.js'
+import { ps1Figur, ps1Ort } from '../ps1.js'
 import { libSet } from '../materials.js'
 import { figurBild } from './figur.js'
 
@@ -79,7 +80,7 @@ const nahTiefe = Fn(([retro]) => {
 })
 export const nahSchnitt = (m, style) => { m.vertexNode = nahTiefe(float(style === 'retro' ? 1 : 0)); return m }
 function egoMaterial(m, d, style) {
-  const base = styleBase(style), vw = attribute('vw', 'vec2'), p = positionGeometry
+  const base = styleBase(style), vw = attribute('vw', 'vec2'), p = style === 'retro' ? ps1Ort(positionGeometry, 90) : positionGeometry // Retro: Muster in 11-mm-Klötzchen
   const grob = mx_noise_float(p.mul(34)), fein = mx_noise_float(p.mul(210))
   // Kratzer nur auf Fasen (vw.x), vom Rauschen in Stücke gebrochen: vorstehende Kanten sind blank, geschützte nicht
   const ab = smoothstep(0.7, 1.08, vw.x.mul(0.72).add(grob.mul(0.42)).add(fein.mul(0.22)).mul(vw.y.mul(0.5).add(0.5)))
@@ -145,6 +146,8 @@ function egoMaterial(m, d, style) {
 }
 
 const cache = new Map() // style → Map(key → Material)
+let ps1 = false // Retro als PS1-Shooter: nur solange ein Ego-Shooter läuft (kontext.js) – das Hüpfspiel nutzt dieselben Materialien
+export const setPs1Mats = an => { ps1 = !!an }
 // Einschusslöcher: 2×2 Bilder in einem (oben links Stein, oben rechts Blech, unten links Holz, unten rechts Glas),
 // dazu ein Relief aus denselben Höhen, damit Krater im Licht wirklich hohl aussehen
 let lochTex = null
@@ -274,7 +277,7 @@ function figurMaterial(m, style, hit) {
     }
   }
   if (style === 'neon') f = f.mul(0.6)
-  if (retro) f = f.mul(1.4) // die groben Farbstufen schlucken dunkles Blau: etwas heller, damit man sie auf 40 m sieht
+  if (retro && !ps1) f = f.mul(1.4) // die groben Farbstufen schlucken dunkles Blau: etwas heller, damit man sie auf 40 m sieht
   m.colorNode = vec4(materialColor.rgb.mul(f), 1) // die Eckfarbe kommt im Material dazu
   // Leuchtteile (Signalstreifen, Sehschlitz) und Stil-Licht: Neon mit Rand in der Farbe der Seite, Comic mit warmem Rand
   const rand = pow(float(1).sub(saturate(dot(normalView, positionViewDirection))), 2.5), leucht = farbe.mul(bild.rgb).mul(fig.y)
@@ -295,6 +298,7 @@ function figurMaterial(m, style, hit) {
   else if (style === 'toon') e = e.add(vec3(1, 0.96, 0.88).mul(rand).mul(0.35))
   else if (style === 'noir') e = e.add(vec3(1, 1, 1).mul(rand).mul(0.1)) // heller Umriss vor schwarzen Schatten
   m.emissiveNode = e
+  if (retro && ps1) ps1Figur(m, hit, leucht.mul(0.5)) // PS1-Shooter: Helligkeit gegen die Straße gesetzt, Texturblöcke bleiben
 }
 
 function build(style, key) {
@@ -318,7 +322,7 @@ function build(style, key) {
     return m
   }
   // colors: { toon, lowpoly } = eigene Farbe je Stil; styles: ['realistic'] = Bild nur in diesen Stilen; set = fertiger Bildsatz (z. B. world.ground)
-  const opts = { color: d.colors?.[style] ?? d.colors?.[styleBase(style)] ?? d.color }
+  const opts = { key, ps1, color: d.colors?.[style] ?? d.colors?.[styleBase(style)] ?? d.color }
   if ((d.lib || d.set) && styleIn(d.styles, style)) {
     let s; try { s = d.set || libSet(d.lib) } catch { s = null }
     if (s) { opts.texSet = d.tint != null || d.metal != null ? { ...s, tint: d.tint, metal: d.metal ?? s.metal } : s; opts.texRepeat = 1 / (d.tile || s.scale || 2) }
@@ -340,7 +344,8 @@ const MAPS = ['map', 'normalMap', 'roughnessMap', 'aoMap', 'metalnessMap', 'emis
 export function settleMat(m) { for (const k of MAPS) { const t = m?.[k]; if (t?.isTexture && t.image == null && t.version > 0) t.version = 0 } return m }
 export function settleTree(root) { root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) settleMat(m) }) }
 export function fmat(key, style) {
-  let m = cache.get(style); if (!m) cache.set(style, (m = new Map()))
+  const ck = style === 'retro' && ps1 ? 'retro#ps1' : style
+  let m = cache.get(ck); if (!m) cache.set(ck, (m = new Map()))
   if (!m.has(key)) m.set(key, settleMat(build(style, key)))
   return m.get(key)
 }

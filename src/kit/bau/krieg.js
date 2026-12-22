@@ -4,9 +4,10 @@
 // drei Meshes, die allein der Grafikchip bewegt. Eigener Zufall: Straßen, Häuser und Autos des Viertels bleiben dieselben.
 // Was Deckung ist, bekommt eine Kollision in seiner Form; was keine hat, ist flacher als 25 cm oder hängt über den Köpfen.
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, clamp, float, fract, mix, positionView, saturate, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, cameraPosition, clamp, dFdx, dFdy, float, floor, fract, mix, positionView, saturate, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { Batch, seeded } from './geo.js'
 import { licht } from './mats.js'
+import { ps1An } from '../ps1.js'
 import { fleck, rauschen, zeichen } from './spuren.js'
 
 const _p = new THREE.Vector3(), _n = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color(), _b2 = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0)
@@ -191,13 +192,16 @@ export function kriegsluft({ rauch = [], feuer = [], asche = 0 } = {}) {
   const gr = new THREE.Group(); gr.name = 'kriegsluft'
   const t = licht.zeit, N = rauschen(), A = attribute('kA', 'vec4'), basis = attribute('position', 'vec3'), F = attribute('kF', 'float')
   const zurKamera = () => { const d = cameraPosition.sub(basis), l = d.xz.length().max(0.01); return vec3(d.z.div(l), 0, d.x.div(l).negate()) } // waagrecht quer zum Blick
+  // PS1-Shooter: Rauch und Feuer aus groben Bildpunkten (16 quer, Höhe passend) statt weicher Schwaden
+  const grob = (q, hoch) => { const n = vec2(16, varying(hoch.mul(16)).max(8)); return mix(q, floor(q.mul(n)).add(0.5).div(n), ps1An) }
+  const bild = (q, glatt) => texture(N, q).grad(dFdx(glatt), dFdy(glatt)) // Bildstufe aus der ungerundeten Koordinate, sonst Nähte zwischen den Klötzchen
   if (rauch.length) {
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
-    const u = uv(), neig = u.y.mul(u.y).mul(A.y).mul(0.32) // Wind drückt die Säule oben weg
-    m.positionNode = basis.add(zurKamera().mul(u.x.sub(0.5).mul(A.x))).add(vec3(neig, u.y.mul(A.y), neig.mul(0.4)))
+    const u0 = uv(), u = grob(u0, A.y.div(A.x)), neig = u0.y.mul(u0.y).mul(A.y).mul(0.32) // Wind drückt die Säule oben weg
+    m.positionNode = basis.add(zurKamera().mul(u0.x.sub(0.5).mul(A.x))).add(vec3(neig, u0.y.mul(A.y), neig.mul(0.4)))
     const s = varying(A.z), k = varying(A.w), v = varying(A.y.div(A.x)), x = u.x.sub(0.5).mul(2)
     const lauf = t.mul(float(0.55).div(varying(A.y).max(4).sqrt()))
-    const p1 = vec2(u.x.mul(0.42).add(s.mul(7)), u.y.mul(v).mul(0.42).sub(lauf)), n1 = texture(N, p1), n2 = texture(N, vec2(u.x.mul(1.1).add(s.mul(3)).add(n1.r.mul(0.25)), u.y.mul(v).mul(1.1).sub(lauf.mul(1.7))))
+    const p1 = vec2(u.x.mul(0.42).add(s.mul(7)), u.y.mul(v).mul(0.42).sub(lauf)), n1 = bild(p1, u0.mul(vec2(1, v)).mul(0.42)), n2 = bild(vec2(u.x.mul(1.1).add(s.mul(3)).add(n1.r.mul(0.25)), u.y.mul(v).mul(1.1).sub(lauf.mul(1.7))), u0.mul(vec2(1, v)).mul(1.1))
     const n = n1.r.mul(0.6).add(n2.g.mul(0.4)), breite = mix(float(0.16), float(0.92), smoothstep(0, 0.75, u.y)), kern = float(1).sub(smoothstep(breite.mul(0.25), breite, x.add(n1.g.sub(0.5).mul(0.5)).abs()))
     m.opacityNode = saturate(kern.mul(smoothstep(0.26, 0.66, n.add(kern.mul(0.22)))).mul(smoothstep(0, 0.05, u.y)).mul(float(1).sub(smoothstep(0.55, 1, u.y))).mul(k)).mul(smoothstep(0.6, 3.5, positionView.z.negate()))
     const licht0 = mix(float(0.12), float(0.62), saturate(n2.r.mul(0.8).add(u.y.mul(0.4)).sub(kern.mul(0.25)))).mul(licht.hell)
@@ -206,8 +210,8 @@ export function kriegsluft({ rauch = [], feuer = [], asche = 0 } = {}) {
   }
   if (feuer.length) {
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })
-    const u = uv(); m.positionNode = basis.add(zurKamera().mul(u.x.sub(0.5).mul(A.x))).add(vec3(0, u.y.mul(A.y), 0))
-    const s = varying(A.z), n1 = texture(N, vec2(u.x.mul(0.22).add(s.mul(5)), u.y.mul(0.3).sub(t.mul(0.62)))), n2 = texture(N, vec2(u.x.mul(0.5).add(s.mul(9)), u.y.mul(0.55).sub(t.mul(1.15))))
+    const u0 = uv(), u = grob(u0, A.y.div(A.x)); m.positionNode = basis.add(zurKamera().mul(u0.x.sub(0.5).mul(A.x))).add(vec3(0, u0.y.mul(A.y), 0))
+    const s = varying(A.z), n1 = bild(vec2(u.x.mul(0.22).add(s.mul(5)), u.y.mul(0.3).sub(t.mul(0.62))), u0.mul(vec2(0.22, 0.3))), n2 = bild(vec2(u.x.mul(0.5).add(s.mul(9)), u.y.mul(0.55).sub(t.mul(1.15))), u0.mul(vec2(0.5, 0.55)))
     const x = u.x.sub(0.5).mul(2).add(n1.g.sub(0.5).mul(u.y).mul(1.1)).abs(), n = n1.r.mul(0.55).add(n2.g.mul(0.45))
     const d = saturate(float(1).sub(x.mul(1.15)).sub(u.y.mul(0.95)).add(n.sub(0.42).mul(1.7)).sub(float(1).sub(smoothstep(0, 0.08, u.y)).mul(0.3)).mul(1.5)).mul(float(1).sub(smoothstep(0.62, 0.98, u.y))).mul(float(1).sub(smoothstep(0.8, 1, u.x.sub(0.5).mul(2).abs())))
     m.colorNode = vec4(mix(mix(vec3(0.9, 0.09, 0.01), vec3(2.6, 0.75, 0.08), smoothstep(0.1, 0.5, d)), vec3(3.6, 2.3, 0.85), smoothstep(0.55, 1, d)).mul(smoothstep(0.02, 0.3, d)), 1)
