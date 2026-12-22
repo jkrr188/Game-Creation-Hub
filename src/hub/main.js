@@ -48,8 +48,9 @@ if (projects[slug]) {
 const game = GAMES[slug]
 const looks = gameLooks(game, STYLES)
 const styleKey = 'spielwerk-stil:' + slug
-const savedLook = looks.featured.length ? store.get(styleKey,'') : ''
+const savedLook = store.get(styleKey,'')
 let chosenStyle = Object.hasOwn(STYLES,savedLook) ? savedLook : game.style
+const merkeStil = id => { chosenStyle = id; store.set(styleKey, id === game.style ? '' : id) } // Standard = kein eigener Wunsch
 let lookSelector, selectStyle
 
 const $ = id => document.getElementById(id)
@@ -239,8 +240,7 @@ function setupUI(spec) {
   setDisp = (k, v) => {
     disp[k] = v
     if (k === 'style') {
-      chosenStyle = v
-      if (looks.featured.length) store.set(styleKey,v)
+      merkeStil(v)
       api?.setStyle(v)
       thumbs.since = performance.now()
     }
@@ -279,7 +279,7 @@ function setupUI(spec) {
     if (e.code !== 'KeyT' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !api || !running || photo?.on || thumbs.busy || e.target?.closest?.('input,textarea,select,[contenteditable]')) return
     const list = (game.styleKeys || ['realistic', 'neon', 'comic']).filter(s => STYLES[s]); if (!list.length) return
     const n = list[(list.indexOf(styleId(api.style)) + 1) % list.length]
-    api.setStyle(n); thumbs.since = performance.now(); syncChips(); hud.toast('Stil: ' + STYLES[n].name, 1100)
+    merkeStil(n); api.setStyle(n); thumbs.since = performance.now(); syncChips(); hud.toast('Stil: ' + STYLES[n].name, 1100)
   })
   $('setSearch').addEventListener('input', () => {
     // Keine Treffer im offenen Reiter, aber woanders: dorthin wechseln, wenn nötig samt Bereich
@@ -521,7 +521,7 @@ async function boot() {
   // Für jedes Spiel; die Laufzeit bekommt ihn als hud.shell. spec.shell === false: das Spiel hat ein eigenes Menü
   // (Motocross: rideMenu) und bekommt nur Musik und Spielstand. Mit game.kampagne kommen Missionswahl,
   // Missions-Spec und Freischaltungen dazu (src/kit/mission.js).
-  let missionSpec = null, zeigeStart = null, speicher = null, probeStart = false, probeLauf = null, probeBilder = null
+  let nochmal = null, missionSpec = null, zeigeStart = null, speicher = null, probeStart = false, probeLauf = null, probeBilder = null
   const starter = new Set() // beimStart-Hörer: laufen synchron im Klick auf den Start-Knopf (Maus-Fang)
   const K = game.kampagne || null, art = rally ? 'rally' : RT
   const [sp, mu, me, mi] = await Promise.all([import('../kit/speicher.js'), import('../kit/musik.js'),
@@ -562,6 +562,7 @@ async function boot() {
         zeigeStart()
       })
     }
+    nochmal = () => AKTION.neustart()
     shell = hud.shell = {
       kampagne: K, fortschritt, speicher, musik, probe: false,
       auswahl: () => auswahl ? { ...auswahl } : null, neustart, laeuft: () => running,
@@ -654,6 +655,9 @@ async function boot() {
     if (K) $('startOv').classList.add('einsatz')
     $('playBtn').textContent = K ? menue.worte.starten : 'Los'
   }
+  // Ein Bau nach dem anderen: zwei gleichzeitig (Doppelklick auf „Neu starten“) ließen zwei Spiele übereinander laufen.
+  // Steht vor startPreview, weil das den ersten Bau sofort anstößt.
+  let bauKette = Promise.resolve(), neuLauf = null
   const startPreview=probe?({start})=>start(null):bootWithHot
   startPreview({
     schema: 1,
@@ -678,7 +682,12 @@ async function boot() {
       window.__hub.ready = true
     },
   })
-  async function startGameWithHooks(restore) {
+  function startGameWithHooks(restore) {
+    const p = bauKette.then(() => baueSpiel(restore))
+    bauKette = p.catch(() => { }) // der Fehler geht an den Aufrufer, die Kette läuft weiter
+    return p
+  }
+  async function baueSpiel(restore) {
     lauf?.dispose(); lauf = null
     api?.dispose(); api = null // Hauptschleife wartet, bis das neue Spiel fertig ist
     $('overOv').classList.add('hidden')
@@ -695,7 +704,7 @@ async function boot() {
     await next.init(restore)
     if (bindeLauf) lauf = bindeLauf({ api: next, kampagne: K, wahl: liveSpec.einsatz, art, fortschritt: shell?.fortschritt, shell, hud })
     api = next
-    if (looks.featured.length) chosenStyle = api.style
+    chosenStyle = api.style
     mxMenu?.launch()
     syncChips(); syncPause(); applyAniso()
     musik?.start(running ? stueck : 'menue') // bleibt still, bis ein Klick den Ton freigeschaltet hat
@@ -706,7 +715,8 @@ async function boot() {
     await startGameWithHooks(restore)
     if (prev) { if (prev.s !== api.style) api.setStyle(prev.s); if (prev.q !== api.quality) api.setQuality(prev.q); api.setCamera(prev.c); syncChips() }
   }
-  restartGame = async () => { await neuBauen(null); if (!running) zeigeStart?.(); hud.toast('Neustart', 700) } // Startschirm: Bestwerte der neuen Strecke
+  const einmalNeu = () => neuLauf ??= neuBauen(null).finally(() => { neuLauf = null }) // weitere Klicks warten auf denselben Neustart
+  restartGame = async () => { await einmalNeu(); if (!running) zeigeStart?.(); hud.toast('Neustart', 700) } // Startschirm: Bestwerte der neuen Strecke
 
   $('playBtn').onclick = async () => {
     for (const fn of [...starter]) { try { fn() } catch (e) { console.error(e) } } // synchron im Klick: die Laufzeit fängt die Maus
@@ -769,7 +779,8 @@ async function boot() {
       if(!running) document.exitPointerLock?.()
     })
   }
-  $('againBtn').onclick = async () => { await startGameWithHooks(null); running = true; musik?.start(stueck) }
+  // Nochmal: den Maus-Fang gleich im Klick anfordern (Shooter), sonst liefe das neue Spiel mit freier Maus los
+  $('againBtn').onclick = async () => { await (nochmal || einmalNeu)(); running = true; musik?.start(stueck); syncPause() }
 
   // Hauptschleife
   let last = performance.now(), acc = 0, metricT = 0, fpsT = 0

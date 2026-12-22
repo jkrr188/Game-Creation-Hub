@@ -82,7 +82,7 @@ body[data-area=bauen] .bau-knoepfe:not([hidden]){display:grid;grid-template-colu
 /* Spielen: Karte zum Spiel */
 .spielkarte{display:grid;gap:8px;padding:8px;border-bottom:1px solid var(--line)}
 .spielkarte img{display:block;width:100%;aspect-ratio:2.3;object-fit:cover;border-radius:6px;background:var(--field)}
-.spielkarte img[hidden]{display:none}
+.spielkarte img[hidden],.pane.searching .spielkarte,.pane-scroll.searching .spielkarte{display:none}
 .pitch{margin:0;padding:0 2px;font-size:12px;line-height:17px;color:var(--mute)}
 /* Mehr: Wege zu den Dialogen */
 .wege{display:grid;border-bottom:1px solid var(--line)}
@@ -413,7 +413,7 @@ input[type=search]::placeholder{color:var(--mute);opacity:1}
 }
 
 /* Bühne + HUD */
-.stage{position:relative;container-type:inline-size;background:#0e1214;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.stage{position:relative;isolation:isolate;container-type:inline-size;background:#0e1214;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hud{position:absolute;inset:0;pointer-events:none;color:#fff;font-weight:700;text-shadow:0 0 1px rgba(0,0,0,.85),0 1px 3px rgba(0,0,0,.65),0 2px 0 rgba(0,0,0,.45)}
 .hud-l{position:absolute;left:16px;top:14px;width:min(260px,45%)}
@@ -545,6 +545,7 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .send{background:var(--sig);color:var(--sig-ink);border:0;border-radius:10px;padding:8px 20px;min-height:40px;font-weight:700;box-shadow:inset 0 -3px 0 var(--sig-deep)}
 .send:active:not(:disabled){box-shadow:inset 0 -1px 0 var(--sig-deep);transform:translateY(1px)}
 
+.schleier{display:none}
 @media (max-width:1240px){
   #app.local{grid-template-columns:var(--side) minmax(0,1fr)}
   .chat{grid-area:auto;position:absolute;z-index:5;top:44px;bottom:0;right:0;width:min(400px,94vw);transform:translateX(102%);transition:transform .2s;box-shadow:-10px 0 30px rgba(0,0,0,.25)}
@@ -563,6 +564,7 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
   .areas svg{width:18px;height:18px}
   .side{position:absolute;z-index:5;top:52px;bottom:0;left:0;width:min(340px,92vw);transform:translateX(-102%);transition:transform .2s;box-shadow:10px 0 30px rgba(0,0,0,.25)}
   .side.open{transform:none}
+  .schleier:not([hidden]){display:block;position:absolute;z-index:4;inset:52px 0 0;background:rgba(9,13,16,.5)}
   .chat{top:52px}
   .mode{font-size:12px;min-height:40px}
   .stage{grid-column:1}
@@ -683,6 +685,8 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .forge .quick:not([hidden]){padding:12px;background:var(--panel-2);border-radius:12px}
 .forge .quick p{margin-top:0}
 .forge .plan{font-size:14px;line-height:1.9}
+.forge h3{margin:18px 0 6px;font-size:15px}
+.forge .versions:empty+.leer{display:block}.forge .leer{display:none;margin:0}
 .forge .versions pre{flex-basis:100%;max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;background:var(--panel-2);padding:10px;font:12px/1.5 var(--mono)}
 
 /* Spielbibliothek */
@@ -711,7 +715,9 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .swStorage{width:min(720px,94vw);max-height:88dvh;border:1px solid #434951;border-radius:20px;padding:26px}
 .swStorage::backdrop{background:#08090bc9}
 .swStorage>button{float:right}
-.swStorage section div{border-top:1px solid #333942;font-size:14px}
+.swStorage section div{border-top:1px solid var(--line);font-size:14px}
+.swStorage{background:var(--panel);color:var(--ink);border-color:var(--line);color-scheme:inherit}
+.swStorage button{background:var(--chip)}
 .swStorage section>button{background:#daf38b;color:#17220d;margin:12px 0}
 .qualityPrefs{padding:18px 0;margin:20px 0;border-block:1px solid #434951}
 .qualityPrefs :is(h3,p){margin:0 0 12px}

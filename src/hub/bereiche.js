@@ -9,12 +9,15 @@ export const BEREICHE = {
   aussehen: ['tab-ansicht', 'tab-assets'],
   mehr: ['tab-system'],
 }
-const SUCHBAR = ['tab-werte', 'tab-spiel', 'tab-ansicht', 'tab-tasten'] // Reiter mit Suchfeld, in Sprung-Reihenfolge
+const SUCHBAR = ['tab-werte', 'tab-spiel', 'tab-ansicht', 'tab-tasten', 'tab-system'] // Reiter mit Suchfeld, in Sprung-Reihenfolge
 const KEY = 'spielwerk-bereich', TAB = 'spielwerk-tab', JE = 'spielwerk-reiter', LEISTEN = 'spielwerk-leisten'
 const $ = id => document.getElementById(id)
 const breit = matchMedia('(min-width:901px)') // darunter: Werkstatt als Schublade
 let bereich = '', offen = null, nachWahl = () => { }
 const leisten = { side: true, chat: true }
+let chats = {} // je Bereich gemerkt, ob der Chat offen ist; ohne Merker nur beim Bauen
+const chatIn = b => typeof chats[b] === 'boolean' ? chats[b] : b === 'bauen'
+const chatArbeitet = () => leisten.chat && !!$('chat')?.classList.contains('busy') // ein laufender Auftrag bleibt sichtbar
 
 export const bereichVon = id => Object.keys(BEREICHE).find(b => BEREICHE[b].includes(id))
 export const aktiverReiter = () => document.querySelector('#side [role=tab][aria-selected=true]')
@@ -27,6 +30,7 @@ function syncLeisten() {
   const app = $('app'), auf = breit.matches ? leisten.side : $('side').classList.contains('open')
   app.dataset.side = leisten.side ? 'auf' : 'zu'; app.dataset.chat = leisten.chat ? 'auf' : 'zu'
   $('side').inert = !auf; $('panelBtn').setAttribute('aria-expanded', auf)
+  $('schleier').hidden = breit.matches || !auf
   $('panelBtn').title = auf ? 'Werkstatt einklappen' : 'Werkstatt öffnen'
   dispatchEvent(new CustomEvent('spielwerk:leisten'))
 }
@@ -34,7 +38,8 @@ export const chatOffen = () => leisten.chat
 // Merken bis zum Schließen des Fensters: nach jeder Änderung von Claude lädt die Seite neu und soll gleich aussehen
 export function setzeLeisten(neu) {
   Object.assign(leisten, neu)
-  try { sessionStorage.setItem(LEISTEN, JSON.stringify({ bereich, ...leisten })) } catch { }
+  if ('chat' in neu) chats[bereich] = leisten.chat
+  try { sessionStorage.setItem(LEISTEN, JSON.stringify({ bereich, side: leisten.side, chats })) } catch { }
   syncLeisten()
 }
 export function werkstattOffen(auf) {
@@ -62,14 +67,27 @@ function setzeBereich(b) {
   document.querySelector('#side [role=tablist]').hidden = tabs.length < 2 // ein einzelner Reiter braucht keine Reiterleiste
 }
 const start = b => reiterIn(b).includes(offen[b]) ? offen[b] : reiterIn(b)[0]
+function wechsle(b, leiste) {
+  const halten = chatArbeitet()
+  if (halten) chats[b] = true
+  setzeBereich(b); leisten.chat = chatIn(b)
+  setzeLeisten(leiste)
+}
+// Der schon offene Bereich holt nur die Werkstatt zurück, der Chat bleibt, wie er ist.
 export function zeigeBereich(b) {
-  setzeBereich(b); waehle(start(b))
-  setzeLeisten({ side: true, chat: b !== 'spielen' })
+  if (b !== bereich) wechsle(b, { side: true }); else setzeLeisten({ side: true })
+  waehle(start(b))
+}
+// Spiel in der Bibliothek gewählt: jetzt wird gespielt. Lädt die Seite gleich neu, reicht der Merker (nachladen).
+export function zumSpielen({ nachladen = false } = {}) {
+  if (nachladen || !bereich) { store.set(KEY, 'spielen'); try { sessionStorage.removeItem(LEISTEN) } catch { } return }
+  zeigeBereich('spielen')
+  if (!breit.matches) werkstattOffen(false)
 }
 // Schaltet erst den Bereich, dann den Reiter. ruhig (Suche): die Leisten bleiben, wie sie sind.
 export function zeigeReiter(id, { ruhig = false, fokus = false, oeffnen = false } = {}) {
   const b = bereichVon(id); if (!b || !da(id)) return
-  if (b !== bereich) { setzeBereich(b); setzeLeisten(ruhig ? {} : { side: true, chat: b !== 'spielen' }) }
+  if (b !== bereich) { if (ruhig) { setzeBereich(b); setzeLeisten({}) } else wechsle(b, { side: true }) }
   waehle(id, false)
   if (oeffnen) werkstattOffen(true)
   if (fokus) (reiterIn(b).length > 1 ? $(id) : $(id.replace('tab-', 'pv-'))).focus()
@@ -95,7 +113,12 @@ export function starteBereiche({ ohneTasten, lokal, wahl }) {
   nachWahl = wahl
   if (ohneTasten) $('tab-tasten').dataset.aus = ''
   offen = store.obj(JE)
-  for (const k of knoepfe()) k.onclick = () => zeigeBereich(k.dataset.area)
+  // Mit der Maus geklickt: den Fokus wieder abgeben, sonst löst die Leertaste (Springen, Handbremse) den Knopf erneut aus
+  const maus = (k, fn) => { k.onclick = e => { fn(); if (e.detail > 0) k.blur() } }
+  for (const k of knoepfe()) maus(k, () => {
+    zeigeBereich(k.dataset.area)
+    if (!breit.matches && k.dataset.area === 'spielen') werkstattOffen(false) // Schublade: „Spielen“ gibt das Spiel frei
+  })
   for (const t of document.querySelectorAll('#side [role=tab]')) {
     t.onclick = () => zeigeReiter(t.id)
     t.onkeydown = e => {
@@ -109,8 +132,16 @@ export function starteBereiche({ ohneTasten, lokal, wahl }) {
   if (reiterIn(b).includes(alt)) offen[b] = alt
   setzeBereich(b); waehle(start(b))
   let l = null; try { l = JSON.parse(sessionStorage.getItem(LEISTEN)) } catch { }
-  setzeLeisten(l?.bereich === b ? { side: l.side !== false, chat: l.chat !== false } : { side: true, chat: b !== 'spielen' })
-  $('panelBtn').onclick = () => werkstattOffen($('panelBtn').getAttribute('aria-expanded') !== 'true')
+  if (l?.chats && typeof l.chats === 'object') chats = { ...l.chats }
+  leisten.chat = chatIn(b)
+  setzeLeisten({ side: l?.bereich === b ? l.side !== false : true })
+  maus($('panelBtn'), () => werkstattOffen($('panelBtn').getAttribute('aria-expanded') !== 'true'))
+  // Schublade am schmalen Fenster: Tippen daneben oder Esc schließt sie
+  $('schleier').onclick = () => werkstattOffen(false)
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || breit.matches || !$('side').classList.contains('open') || document.querySelector('dialog[open]')) return
+    e.preventDefault(); werkstattOffen(false); $('panelBtn').focus()
+  })
   // Schmales Fenster: die vier Bereiche wandern aus der Kopfzeile oben in die Werkstatt-Schublade
   const nav = $('areas'), platz = () => { if (breit.matches) $('topR').before(nav); else document.querySelector('#side .side-head').prepend(nav); syncLeisten() }
   breit.addEventListener('change', platz); platz()

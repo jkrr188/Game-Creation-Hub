@@ -400,12 +400,32 @@ await run('Bereiche', { viewport: { width: 1280, height: 720 } }, '#webgl', asyn
   s = await stand(); check(s.b === 'spielen' && s.t === 'tab-spiel', `Unbekannter Stand: Standard (${JSON.stringify(s)})`)
   // Suche über Bereiche: „/“ öffnet sie, Sprung, Trefferzahl oben
   await page.click('#areas [data-area=mehr]'); await page.keyboard.press('/')
-  check(await page.evaluate(() => document.activeElement.id) === 'setSearch' && (await stand()).t === 'tab-werte', 'Taste / öffnet von Mehr aus die Suche')
+  check(await page.evaluate(() => document.activeElement.id) === 'setSearch' && (await stand()).t === 'tab-system', 'Taste / geht auch in Mehr ins Suchfeld')
   await page.keyboard.type('spieltempo'); s = await stand()
   check(s.b === 'spielen' && await page.isVisible('.trow[data-key="speed"]') && await page.evaluate(() => document.activeElement.id) === 'setSearch', `Suche springt über Bereiche, Fokus bleibt (${JSON.stringify(s)})`)
   await page.fill('#setSearch', 'kamera'); const tz = await page.textContent('#areas [data-area=aussehen] .hits')
   check(+tz > 0 && await page.textContent('#areas [data-area=spielen] .hits') === '', `Treffer in anderen Bereichen stehen oben (${tz})`)
   await page.keyboard.press('Escape'); check((await page.locator('#areas .hits').allTextContents()).join('') === '', 'Suche leer: keine Zahlen mehr oben')
+  await zeige(page, 'tab-spiel'); const karteVor = await page.isVisible('.spielkarte'); await page.fill('#setSearch', 'tokenbudget')
+  check(karteVor && (await stand()).b === 'mehr' && await page.isVisible('#settingsBtn') && await page.isHidden('#technikBtn'), 'Suche „tokenbudget“ findet Mehr → Einstellungen')
+  await page.fill('#setSearch', 'spieltempo'); check(await page.isVisible('.trow[data-key="speed"]') && await page.isHidden('.spielkarte'), 'Beim Suchen macht die Spielkarte den Treffern Platz')
+  await page.fill('#setSearch', '')
+  // Mit der Maus geklickt: der Knopf gibt den Fokus ab, die Leertaste gehört dem Spiel
+  await page.click('#panelBtn'); await page.keyboard.press('Space'); check(await page.getAttribute('#panelBtn', 'aria-expanded') === 'false', 'Leertaste nach dem Klick löst den Werkstatt-Knopf nicht noch einmal aus')
+  await page.click('#panelBtn')
+  // Bibliothek: ein gewähltes Spiel führt nach „Spielen“
+  await zeige(page, 'tab-ansicht'); await page.evaluate(() => document.getElementById('libraryBtn').click()); await page.waitForSelector('#swHome[open]')
+  const anderes = page.locator('#swHome .shelf button').first(); await anderes.click()
+  await page.waitForFunction(() => window.__hub?.ready && !document.querySelector('#swHome[open]'), null, { timeout: 60000 })
+  s = await stand(); check(s.b === 'spielen', `Spiel aus der Bibliothek landet in Spielen (${JSON.stringify(s)})`)
+  // Eigener Stil bleibt auch bei Spielen ohne eigene Looks; „Standard“ vergisst ihn
+  const stil = () => page.evaluate(() => ({ jetzt: window.__hub.game().style, std: window.__hub.gameDef().style, merker: localStorage.getItem('spielwerk-stil:' + localStorage.getItem('spielwerk-spiel')) }))
+  await zeige(page, 'tab-ansicht'); await page.click('#styles [data-k=lowpoly]')
+  await neu(); const st1 = await stil(); check(st1.jetzt === 'lowpoly' && st1.std !== 'lowpoly', `Gewählter Stil bleibt nach dem Neuladen (${JSON.stringify(st1)})`)
+  await page.click('.trow[data-key="style"] .rst'); await neu(); const st2 = await stil(); check(st2.jetzt === st2.std && st2.merker === '""', `Auf Standard: kein eigener Stil gemerkt (${JSON.stringify(st2)})`)
+  // Doppelklick auf „Neu starten“ baut das Spiel nur einmal
+  const doppelt = await page.evaluate(async () => { const vor = window.__hub.game(); let n = 0; const alt = vor.dispose.bind(vor); vor.dispose = () => { n++; return alt() }; const b = document.getElementById('restartBtn'); b.click(); b.click(); await window.__hub.restart(); return { n, neu: window.__hub.game() !== vor, canvas: document.querySelectorAll('#stage > canvas').length } })
+  check(doppelt.n === 1 && doppelt.neu, `Doppelklick auf Neustart: ein neues Spiel (${JSON.stringify(doppelt)})`)
   // Nur das Spiel: Leiste einklappen, Spielname oben, Bereichs-Klick holt sie zurück
   const breite = () => page.evaluate(() => document.getElementById('stage').getBoundingClientRect().width)
   const b0 = await breite(); await page.click('#panelBtn'); const b1 = await breite()
@@ -437,7 +457,15 @@ await run('Handy Touch', { viewport: { width: 390, height: 780 }, hasTouch: true
   await page.locator('#panelBtn').tap(); await page.waitForTimeout(300)
   const hb = await page.evaluate(() => [...document.querySelectorAll('#side #areas button')].map(b => { const r = b.getBoundingClientRect(); return { h: r.height, in: r.left >= 0 && r.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1 } }))
   check(hb.length === 4 && hb.every(b => b.h >= 40 && b.in), `Handy: vier Bereiche oben in der Schublade, groß genug (${JSON.stringify(hb)})`)
-  await page.locator('#areas [data-area=spielen]').tap()
+  // Der Grafik-Hinweis liegt unter der Schublade, der Schleier daneben schließt sie, „Spielen“ gibt das Spiel frei
+  const auf = () => page.evaluate(() => document.getElementById('side').classList.contains('open'))
+  const oben = await page.evaluate(() => { const b = document.getElementById('gpuBanner'); b.hidden = false; b.textContent = 'Hinweis'; const treffer = [...document.querySelectorAll('#side #areas button')].every(k => { const r = k.getBoundingClientRect(); return k.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }); b.hidden = true; return treffer })
+  check(oben, 'Handy: Grafik-Hinweis verdeckt die Bereichs-Knöpfe nicht')
+  await page.touchscreen.tap(380, 600); await page.waitForTimeout(250); const n1 = await auf()
+  await page.locator('#panelBtn').tap(); await page.keyboard.press('Escape'); const n2 = await auf()
+  await page.locator('#panelBtn').tap(); await page.waitForTimeout(250); await page.locator('#areas [data-area=spielen]').tap(); await page.waitForTimeout(250); const n3 = await auf()
+  check(!n1 && !n2 && !n3, `Handy: Tippen daneben, Esc und „Spielen“ schließen die Schublade (${[n1, n2, n3]})`)
+  await zeige(page, 'tab-spiel')
   check(await page.isHidden('#tab-tasten') && await page.isVisible('#pv-spiel'), 'Handy ohne Tastatur: Reiter „Tasten“ ausgeblendet')
   await zeige(page, 'tab-werte')
   const R = '.trow[data-key="player.car.grip"]'

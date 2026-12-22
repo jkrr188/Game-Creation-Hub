@@ -1,6 +1,7 @@
 import { plan, kits } from './blueprints.js'
 import { settings, enablePacks } from './storage.js'
 import { store } from './tune.js'
+import { zumSpielen } from './bereiche.js'
 
 export async function home(games, slug, projects) {
   const local = !!document.querySelector('meta[name=spielwerk-token]')
@@ -27,8 +28,10 @@ export async function home(games, slug, projects) {
     remember(id)
     if (slug === id) {
       dialog.close()
+      zumSpielen()
       return
     }
+    zumSpielen({ nachladen: true })
     try {
       sessionStorage.setItem('sw-play', id)
       localStorage.setItem('spielwerk-spiel', id)
