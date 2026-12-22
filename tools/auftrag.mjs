@@ -1,0 +1,86 @@
+// Auftragsart und Weg für einen Chat-Auftrag bestimmen (PLAN Etappe 2, §2.3).
+// Rein (kein Dateizugriff, kein Netz) – der Dienst ruft einordnen() und pfadOptionen() vor jedem Auftrag auf.
+// Datei liegt in tools/ und ist damit für den Hub-Claude gesperrt.
+
+export const TYPEN = ['neu', 'gefuehl', 'level', 'look', 'fehler', 'sonst']
+export const WEGE = ['schnell', 'gruendlich']
+export const TYP_NAMEN = { neu: 'Neues Spiel', gefuehl: 'Spielgefühl', level: 'Neuer Inhalt', look: 'Look', fehler: 'Fehler', sonst: 'Sonstiges' }
+
+// Grenze für „langer Auftrag“ (Zeichen) – darüber gründlich.
+export const LANG = 400
+
+// Text vereinheitlichen: klein, Umlaute als ae/oe/ue/ss – so passen „Gefühl“ und „gefuehl“ auf dieselbe Regel.
+export function norm(text) {
+  return String(text || '').toLowerCase()
+    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    .replace(/\s+/g, ' ')
+}
+
+// Regeln in Reihenfolge (PLAN §2.3, erweitert um Schreibvarianten). Alle Muster arbeiten auf norm(text).
+const REGELN = [
+  ['neu', /\b(neue?s?|eigene?s?) (3d-?)?(spiel|game)\b|\bbau(e)? mir (ein|n)\b|\berstell(e|en)? (mir |uns )?(ein|n)\b|\bmach(e)? mir ein (neue?s )?(spiel|game)\b/, 'Neues Spiel erkannt'],
+  ['fehler', /fehler|\bbugs?\b|\bbuggy|kaputt|geht nicht|gehen nicht|funktioniert nicht|klappt nicht|absturz|abgestuerzt|\bhaengt|\bhaengen|stuerzt|friert|eingefroren|falsch|wackel|ruckel|zitter|flacker|laggt|\blag\b|ruckt|komisch|seltsam|(schwarz|weiss|leer)(er|es)? (bild|bildschirm)|(bild|bildschirm) (ist |bleibt )?(ganz |komplett )?(schwarz|weiss|leer)|\berror\b|typeerror|referenceerror|undefined|\bfps\b|bildrate|framerate|stottert|stottern/, 'Fehler erkannt'],
+  ['level', /\b(neue?[sn]?|weitere?[sn]?|zusaetzliche?[sn]?|zweite?[sn]?|dritte?[sn]?|noch (ein|eine|einen)|mehr) (level|levels|mission|missionen|strecke|strecken|pruefung|pruefungen|wertungspruefung|abschnitt|abschnitte|welt|welten|einsatz|einsaetze|karte|map)\b/, 'Neuer Inhalt erkannt'],
+  ['look', /\blook|\bstil\b|\bstile\b|\bstils\b|aussehen|aussieht|grafik|\blicht|beleuchtung|\bsonne|himmel|nebel|\bfarbe|\bfarben|farbig|textur|realistisch|\bretro\b|schoener|huebscher|atmosphaere|stimmung|schatten|\bhdri\b|sonnenuntergang|abendsonne/, 'Look-Wunsch erkannt'],
+  ['gefuehl', /gefuehl|\blenk|sprung|spring|steuer|schneller|langsamer|staerker|schwaecher|rueckstoss|\btempo|physik|regler|\bwerte\b|traeger|traege|schwammig|direkter|griffig|\bgrip\b|beschleunig|bremse|bremsen|federung|schwerer|leichter|einfacher|schwieriger|zu schwer\b|zu leicht\b|zu stark|zu schwach|zu schnell|zu langsam|empfindlich|sensibel|maus/, 'Spielgefühl erkannt'],
+]
+const GRUENDLICH = /komplett|ganz neu|umbauen|umbau\b|ueberarbeite|richtig gut|richtig schoen|fertig mach|fertig stellen|fertigstellen|grundlegend|von grund auf|vollstaendig/
+
+// → { typ, pfad: 'schnell'|'gruendlich', grund }
+export function einordnen({ text = '', typ, develop, project, mode } = {}) {
+  const t = norm(text)
+  let art = null, grund = ''
+  if (TYPEN.includes(typ)) { art = typ; grund = 'Typ von der Oberfläche' }
+  else if (develop === true) { art = 'neu'; grund = 'Studio-Projekt: neues Spiel' }
+  else {
+    for (const [k, re, g] of REGELN) if (re.test(t)) { art = k; grund = g; break }
+    if (!art) { art = 'sonst'; grund = 'Keine besondere Auftragsart erkannt' }
+  }
+  let pfad, warum
+  if (art === 'neu' || art === 'level') { pfad = 'gruendlich'; warum = '' }
+  else if (String(text || '').length > LANG) { pfad = 'gruendlich'; warum = 'langer Auftrag' }
+  else if (GRUENDLICH.test(t)) { pfad = 'gruendlich'; warum = 'großer Umbau gewünscht' }
+  else { pfad = 'schnell'; warum = '' }
+  // Modus erzwingt den Weg. Ausnahme: ein Studio-Projekt (neues Spiel) ist nie ein kleiner Auftrag.
+  if (mode === 'schnell' && develop !== true && pfad !== 'schnell') { pfad = 'schnell'; warum = 'Modus Schnell' }
+  if ((mode === 'gruendlich' || mode === 'meisterwerk') && pfad !== 'gruendlich') { pfad = 'gruendlich'; warum = mode === 'meisterwerk' ? 'Modus Meisterwerk' : 'Modus Gründlich' }
+  return { typ: art, pfad, grund: warum ? `${grund} – ${warum}` : grund }
+}
+
+const MIN = 60000
+// Modell/Denken je Modus (wie MODES in tools/hub-server.mjs). Normal hängt vom Weg ab.
+const MODUS_MODELL = {
+  schnell: { model: 'sonnet', effort: 'low', ultracode: false },
+  gruendlich: { model: 'opus', effort: 'high', ultracode: false },
+  meisterwerk: { model: 'opus', effort: 'xhigh', ultracode: true },
+}
+const NORMAL_MODELL = {
+  schnell: { model: 'opus', effort: 'medium', ultracode: false },
+  gruendlich: { model: 'opus', effort: 'high', ultracode: false },
+}
+
+// → { model, effort, ultracode, plan, planModel, planEffort, pruefTiefe, nachpruefung, maxFixRunden, wandMs, budget, provision, mitCheckliste, resume }
+export function pfadOptionen({ pfad, typ, mode = 'normal', settings = {}, q } = {}) {
+  const weg = pfad === 'gruendlich' ? 'gruendlich' : 'schnell'
+  let modell
+  if (mode === 'eigen') modell = { model: settings.model || '', effort: settings.effort || '', ultracode: settings.ultracode === true }
+  else modell = { ...(MODUS_MODELL[mode] || NORMAL_MODELL[weg]) }
+  const o = {
+    ...modell,
+    plan: false, planModel: null, planEffort: null,
+    pruefTiefe: 'kurz', nachpruefung: true, maxFixRunden: 0, wandMs: 8 * MIN, budget: null,
+    provision: false, mitCheckliste: false, resume: true,
+  }
+  if (weg === 'schnell') {
+    if (mode === 'schnell') o.wandMs = 5 * MIN
+  } else {
+    Object.assign(o, { plan: true, planModel: 'opus', planEffort: 'medium', pruefTiefe: 'voll', nachpruefung: false, maxFixRunden: 2, wandMs: 30 * MIN, mitCheckliste: true })
+    if (mode === 'gruendlich') Object.assign(o, { maxFixRunden: 3, wandMs: 45 * MIN })
+    if (mode === 'meisterwerk') {
+      const b = Number(q?.budget)
+      Object.assign(o, { maxFixRunden: 6, wandMs: 90 * MIN, budget: Number.isFinite(b) && b > 0 ? b : 60000 })
+    }
+    o.provision = (typ === 'neu' || typ === 'look') && q?.auto === true
+  }
+  return o
+}
