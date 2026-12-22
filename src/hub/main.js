@@ -7,6 +7,7 @@ import { gameLooks } from './game-looks.js'
 import { STYLES, styleId } from '../kit/styles.js'
 import { CATALOG } from '../kit/models.js'
 import { isCoarsePointer } from '../kit/input.js'
+import { checkStart } from './playcheck.js'
 import { loadTune, mountTune, mountGroups, setupSearch, store, same } from './tune.js'
 import { mountKeys } from './keys.js'
 import { PREFS, setPrefs } from '../kit/prefs.js'
@@ -980,6 +981,8 @@ async function boot() {
     live: liveAssets, restart: () => restartGame(), gameDef: () => game,
     probespiel, autopilot: null, shell, neustart: (wahl, o) => { if (!shell) throw new Error('Dieses Spiel hat keine Kampagne.'); return shell.neustart(wahl, o) },
     errors: () => api?.errors?.() || [],
+    // Spielprüfung (tools/spielpruefung.mjs): Kurztest der Steuerung (nur vor dem ersten Spielstart) und Laufzeit-Art
+    checkStart: () => playcheck(checkStart), laufzeit: () => rally ? 'rally' : RT,
     scene: () => scene, prefs: () => ({ ...PREFS }), drawInfo: () => ({ ...drawInfo }), audio: () => ({ volume: audio.volume, ...audio.mix }), view: () => ({ ...view }), tune: () => tuneUI, keys: () => keysUI,
   })
 }

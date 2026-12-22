@@ -37,6 +37,7 @@ export const TESTS = [
   { file: 'tests/e2e/huepf.mjs', art: 'browser' },
   { file: 'tests/app.mjs', art: 'browser' },
   { file: 'tests/e2e/foot.mjs', art: 'browser' },
+  { file: 'tests/spielpruefung.mjs', art: 'browser' },
 ]
 const nameOf = t => basename(t.file, '.mjs')
 const BY_NAME = Object.fromEntries(TESTS.map(t => [nameOf(t), t]))
@@ -77,6 +78,7 @@ export const MAP = [
   [/^src\/kit\/wegenetz\.js$/, ['kit-kern', 'taktik', 'foot', 'haeuserkampf'], 'Wegenetz (Navigation zu Fuß)'],
   [/^tools\/probespiel\.mjs$/, ['haeuserkampf'], 'Probespiel'],
   [/^tools\/messlatte/, ['messlatte'], 'Messlatte'],
+  [/^tools\/(spielpruefung|probespiel(-kern)?|pruef-seite)\.mjs$/, ['spielpruefung', 'server'], 'Spielprüfung im Dienst'],
   [/^src\/kit\/[\w-]+\.js$/, KIT_GEMEINSAM, 'gemeinsames Kit'],
   [/^src\/kit\/styles\.js$/, ['docs'], 'Stil-Liste in der Doku'],
   [/^src\/vendor\//, KIT_GEMEINSAM, 'gebündelter Fremdcode'],
