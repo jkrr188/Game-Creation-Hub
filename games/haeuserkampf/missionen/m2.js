@@ -1,4 +1,4 @@
-// Mission 2 „Hausbesuch“: bei Nacht zum besetzten Haus, es Raum für Raum räumen, die Geisel im Obergeschoss befreien
+// Mission 2 „Maras Stimme“: Der KORDON hat die Funkerin Mara. Bei Nacht zum besetzten Haus, es räumen, sie oben befreien
 // (E halten) und sie zum Abholpunkt an der Kreuzung bringen. Nach der Befreiung liegt der Zwischenstand, dann kommen
 // Jäger von der Straße. Stirbt die Geisel, ist der Einsatz gescheitert (das meldet einsatz.js selbst).
 // Der patch hält die offenen Häuser fest, damit die Regler der Werkstatt das Haus nicht wegnehmen können.
@@ -81,12 +81,13 @@ function erkunde(g) {
   return L
 }
 
+const besatzung = (i) => (i === 1 ? 'sturm' : i === 4 ? 'schild' : 'soldat')
 // Besatzung im Haus (tag 'og', Pflichtziel) und Wachen vor der Tür
 function besetzen(g, M) {
   const L = LAGE.get(g)
   if (L.plaetze) {
     M.trupp(staerke(g, kappe(g, M, 6, Math.min(7, L.plaetze.length))), (i) =>
-      M.tag(g.spawnEnemy({ pos: L.plaetze[i], typ: i === 1 ? 'sturm' : 'soldat', hold: true }), 'og'),
+      M.tag(g.spawnEnemy({ pos: L.plaetze[i], typ: besatzung(i), hold: true }), 'og'),
     )
   } else
     posten(g, M, {
@@ -94,7 +95,7 @@ function besetzen(g, M) {
       n: kappe(g, M, 6, 7),
       tag: 'og',
       radius: 8,
-      typ: (i) => (i === 1 ? 'sturm' : 'soldat'),
+      typ: besatzung,
     })
   posten(g, M, { um: L.vor, n: kappe(g, M, 4, 5), tag: 'wache', radius: 5 })
 }
@@ -116,29 +117,30 @@ function jaeger(g, M) {
     }
   if (!liste.length) return
   M.trupp(staerke(g, kappe(g, M, 5, platz)), (i) =>
-    g.spawnEnemy({ area: liste, typ: i % 3 === 2 ? 'sturm' : 'soldat', alert: true, hunt: true }),
+    g.spawnEnemy({ area: liste, typ: i % 3 === 2 ? 'sturm' : i === 3 ? 'schuetze' : 'soldat', alert: true, hunt: true }),
   )
 }
 
 export default {
   id: 'm2',
-  name: 'Hausbesuch',
-  ort: 'Viertel bei Nacht',
-  text: 'Im besetzten Haus sitzt eine Geisel. Räum das Haus, befrei sie im Obergeschoss und bring sie zum Abholpunkt an der Kreuzung.',
+  name: 'Maras Stimme',
+  ort: 'Kesselviertel, Nacht',
+  text: 'Der KORDON hat Mara, eure Funkerin, und verhört sie in einem besetzten Haus. Räum das Haus, befrei Mara im Obergeschoss und bring sie sicher zur Kreuzung – dort wartet Tilo mit dem Wagen.',
+  epilog: 'Mara ist frei. Sie hat im Verhör zugehört: Das Direktorat will Straßen sprengen lassen.',
   patch: { world: { zeit: 'nacht', viertel: { begehbar: 0.35, maxBegehbar: 3, etagenHaus: 2 } } },
   par: { zeit: 300, punkte: 2600 },
   schaltetFrei: ['waffe:schrotflinte', 'aufsatz:schalldaempfer'],
   ziele: [
     { id: 'tuer', typ: 'erreichen', ort: 'tuer', r: 3, marke: 'Haustür', text: 'Zur Haustür vorrücken' },
-    { id: 'haus', typ: 'ausschalten', tag: 'og', ort: 'tuer', marke: 'Haus', text: 'Haus räumen' },
+    { id: 'haus', typ: 'ausschalten', tag: 'og', ort: 'tuer', marke: 'Haus', text: 'Wachen im Haus ausschalten' },
     {
       id: 'befreien',
       typ: 'benutzen',
       dauer: 2,
       ort: 'geisel',
       r: 2.2,
-      marke: 'Geisel befreien',
-      text: 'Geisel befreien',
+      marke: 'Mara befreien',
+      text: 'Mara befreien',
       checkpoint: true,
     },
     {
@@ -147,8 +149,8 @@ export default {
       wer: 'geisel',
       ort: 'abholung',
       r: 5,
-      marke: 'Abholpunkt',
-      text: 'Geisel zum Abholpunkt bringen',
+      marke: 'Tilos Wagen',
+      text: 'Mara zu Tilo bringen',
     },
   ],
 
@@ -161,9 +163,11 @@ export default {
     M.ring('abholung', '#6ff0bd')
     // Die Geisel wartet in ihrer Zelle und folgt erst nach der Befreiung (phase.begleiten). Ab Zwischenstand steht
     // der Spieler schon neben ihr, das Haus ist dann leer.
-    L.geisel = M.geisel('geisel')
+    L.geisel = M.geisel('geisel', 'geisel', { squad: 'rebell', text: 'Mara', tot: 'Mara ist gefallen.' })
     M.start(L.start)
-    if (!M.fortgesetzt) besetzen(g, M)
+    if (M.fortgesetzt) return
+    besetzen(g, M)
+    M.nach(1.5, () => M.funk('Tilo', 'Tilo hier. Mara ist oben im Haus. Geh leise rein, ich halte den Wagen bereit.'))
   },
 
   phase: {
@@ -176,7 +180,7 @@ export default {
       g.give('health', 40)
       g.give('ammo')
       jaeger(g, M)
-      M.nach(3.5, () => g.toast('Die Geisel folgt dir', 2600)) // nach der Ziel-Einblendung
+      M.funk('Mara', 'Ich wusste, dass ihr kommt. Geh vor, ich bleibe dicht hinter dir!')
     },
   },
 }

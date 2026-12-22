@@ -1,4 +1,5 @@
-// Kampagne Häuserkampf: sechs Einsätze im besetzten Viertel. Jede Mission steht in missionen/mN.js und beschreibt sich
+// Kampagne Häuserkampf: sechs Einsätze erzählen, wie die Kesselwehr das Kesselviertel vom KORDON zurückholt, der
+// Sonderpolizei des Direktorats (alles erfunden). Jede Mission steht in missionen/mN.js und beschreibt sich
 // selbst (Ziele, Welt-Patch, Aufbau); die Reihenfolge hier ist die Freischalt-Kette. Geprüft von defineKampagne.
 import { defineKampagne } from '../../src/kit/mission.js'
 import m1 from './missionen/m1.js'

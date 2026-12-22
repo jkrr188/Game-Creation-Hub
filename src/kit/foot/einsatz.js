@@ -8,7 +8,10 @@
 //   M.ort(key, pos, r)        Ort merken; pos = [x, z], [x, y, z] oder { x, y, z }. Mit y zählt auch das Geschoss.
 //   M.tag(e, name)            Gegner einem Ziel zuordnen ('ausschalten' zählt die Lebenden mit diesem tag) → e
 //   M.trupp(n, fn)            ruft fn(i, anzahl) so oft, wie die Schwierigkeit aus n macht → Liste der Rückgaben
-//   M.geisel(ortKey, name)    Begleiter am Ort (name = Ziel.wer, Standard 'geisel'); stirbt er, ist der Einsatz gescheitert
+//   M.geisel(ortKey, name, { squad, text, tot })  Begleiter am Ort (name = Ziel.wer, Standard 'geisel'); stirbt er, ist der
+//                             Einsatz gescheitert (tot = Meldung) · squad = Uniform ('zivil', 'rebell') · text = Beschriftung
+//   M.funk(wer, text)         Funkspruch: Untertitel mit Name und kurzer Funk-Klang; sparsam einsetzen
+// Eine Mission kann einen epilog haben: ein, zwei Sätze, die der Abschluss nach Zeit und Punkten zeigt.
 //   M.ring(ortKey, farbe)     Bodenring am Ort; verschwindet, sobald kein offenes Ziel mehr diesen Ort braucht
 //   M.nach(sek, fn)           später in Spielzeit (steht in der Pause, verfällt am Einsatz-Ende)
 //   M.erfuelle(id) · M.scheitere(text) · M.start({ x, z, yaw })   Startplatz (nicht beim Fortsetzen)
@@ -47,7 +50,7 @@ export function starteEinsatz(g, kampagne, { zustand } = {}) {
   g.freiGrund = key => freiGrund(kampagne, key)
   g.ergebnis = null
 
-  const orte = new Map(), tags = new Map(), figuren = new Map(), zielDef = new Map(def.ziele.map(z => [z.id, z]))
+  const orte = new Map(), tags = new Map(), figuren = new Map(), totText = new Map(), zielDef = new Map(def.ziele.map(z => [z.id, z]))
   const marken = new Map()   // Marker-ID → { pos, e, dy }: e gesetzt = wandert mit der Figur
   const jagd = new Map()     // Ziel-ID → Marker-IDs der letzten Gegner
   const ringe = [], ringMat = new Map(), abmelden = [], maxTag = new Map()
@@ -83,12 +86,14 @@ export function starteEinsatz(g, kampagne, { zustand } = {}) {
     },
     tag(e, name) { if (!e) return e; let s = tags.get(name); if (!s) tags.set(name, s = new Set()); s.add(e); e.tags?.add(name); return e },
     trupp(n, fn) { const anzahl = Math.max(1, Math.round(n * faktor.anzahl)), out = []; for (let i = 0; i < anzahl; i++) out.push(fn(i, anzahl)); return out },
-    geisel(ortKey, name = 'geisel') {
+    funk(wer, text) { if (beendet || weg) return; hud?.funk?.(wer, text); g.sfx?.funk?.(Math.min(9, 3 + Math.round(text.length / 12))) },
+    geisel(ortKey, name = 'geisel', { squad = 'zivil', text = 'Geisel', tot } = {}) {
       const o = orte.get(ortKey); if (!o) throw new Error(`Ort '${ortKey}' fehlt`)
-      const e = g.spawnEnemy({ pos: Number.isFinite(o.y) ? [o.x, o.y, o.z] : [o.x, o.z], begleiter: true, squad: 'zivil', hp: 60, hold: true })
+      const e = g.spawnEnemy({ pos: Number.isFinite(o.y) ? [o.x, o.y, o.z] : [o.x, o.z], begleiter: true, squad, hp: 60, hold: true })
       if (!e) return null
       e.begleiter = true; if (e.folge === undefined) e.folge = null
-      figuren.set(name, e); marke('ez:wer:' + name, e.pos, 'Geisel', GRUEN, '+', e, 2.05)
+      if (tot) totText.set(name, tot)
+      figuren.set(name, e); marke('ez:wer:' + name, e.pos, text, GRUEN, '+', e, 2.05)
       return e
     },
     ring(ortKey, farbe = GELB) {
@@ -147,7 +152,7 @@ export function starteEinsatz(g, kampagne, { zustand } = {}) {
     const st = g.stats || {}
     let neben = 0; for (const z of mission.ziele()) if (z.optional && z.status === 'geschafft') neben++
     const w = werte({ zeit: mission.zeit, schuesse: st.schuesse, treffer: st.treffer, kopf: st.kopf, erlitten: st.erlitten, optional: neben, geschafft }, def, faktor.punkte)
-    const text = geschafft ? `Zeit ${mss(Math.round(w.zeit))} · ${w.punkte.toLocaleString('de-DE')} Punkte` : GRUND[grund] || String(grund || GRUND.abbruch)
+    const text = geschafft ? `Zeit ${mss(Math.round(w.zeit))} · ${w.punkte.toLocaleString('de-DE')} Punkte${def.epilog ? '. ' + def.epilog : ''}` : GRUND[grund] || String(grund || GRUND.abbruch)
     return { ...w, mission: def.id, stufe, grund: geschafft ? null : grund || 'abbruch', text, neu: [], rekord: false, checkpoint: geschafft || !cp ? null : stand() }
   }
   // Schließt den Einsatz ab (einmal): werten, Fortschritt melden (nicht im Probespiel), Anzeigen räumen
@@ -158,7 +163,7 @@ export function starteEinsatz(g, kampagne, { zustand } = {}) {
     if (geschafft && !g.shell?.probe) { const r = fortschritt.melde(def.id, ergebnis); ergebnis.neu = r.neu; ergebnis.rekord = r.rekord }
     g.ergebnis = { geschafft, grund: ergebnis.grund }
     g.score = ergebnis.punkte; g.ziel = null; g.spannung = 0
-    zeige(); hud?.timer?.(null); hud?.balken?.(null, null); hud?.benutzen?.(null)
+    zeige(); hud?.timer?.(null); hud?.balken?.(null, null); hud?.benutzen?.(null); hud?.funk?.(null)
     for (const id of [...marken.keys()]) markeWeg(id)
     return ergebnis
   }
@@ -177,7 +182,7 @@ export function starteEinsatz(g, kampagne, { zustand } = {}) {
     for (const m of marken.values()) if (m.e) { m.pos.x = m.e.pos.x; m.pos.y = m.e.pos.y + m.dy; m.pos.z = m.e.pos.z }
     if ((takt -= dt) > 0 && !frisch) return
     takt = 0.1; frisch = false
-    for (const [name, e] of figuren) if (!e.alive) { markeWeg('ez:wer:' + name); mission.scheitere(name === 'geisel' ? 'Die Geisel ist tot.' : 'Dein Schützling ist tot.'); return }
+    for (const [name, e] of figuren) if (!e.alive) { markeWeg('ez:wer:' + name); mission.scheitere(totText.has(name) ? totText.get(name) : name === 'geisel' ? 'Die Geisel ist tot.' : 'Dein Schützling ist tot.'); return }
     zeige()
   }
 

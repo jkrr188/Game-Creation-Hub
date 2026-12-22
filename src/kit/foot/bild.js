@@ -78,7 +78,13 @@ export function createBild(S) {
       e.mesh.position.lerpVectors(e.prev, e.pos, S.alpha); e.mesh.rotation.y = e.prevYaw + wrap(e.yaw - e.prevYaw) * S.alpha
       const near = e.pos.distanceTo(pl.pos) < 70
       e.mesh.visible = near || !e.alive
-      if (near) pose(e.mesh, e.anim)
+      if (near) {
+        // Feinheit nach Entfernung (Zoom zählt mit): fern und auf „Niedrig“ die einfache Figur
+        const u = e.mesh.userData, weit = e.pos.distanceTo(pl.pos) * S.fovNow / 75
+        const stufe = S.quality() === 'low' ? 1 : weit < (u.stufe === 2 ? 26 : 22) ? 2 : 1
+        if (u.stufe !== stufe) setSquad(e.mesh, u.squad, u.style, stufe)
+        e.anim.zeit = g.time; pose(e.mesh, e.anim)
+      }
       const sk = e.mesh.userData.sk, want = e.flashT > 0 && e.alive ? 'soldierHit' : 'soldier'
       if (sk.userData.footMat !== want) { sk.userData.footMat = want; sk.material = fmat(want, S.style()) }
     }
@@ -123,7 +129,7 @@ export function createBild(S) {
   }
   function applyLook() {
     applyStyle(ctx, S.style(), S.quality()); envBase = scene.environmentIntensity ?? 1
-    for (const e of enemies) setSquad(e.mesh, squadFor(e.squad, S.style()))
+    for (const e of enemies) setSquad(e.mesh, squadFor(e.squad, S.style()), S.style())
     settleTree(scene)
     restyle(root, S.style()); S.viewmodel.rebuild()
     const sh = shadowsOn(S.quality())

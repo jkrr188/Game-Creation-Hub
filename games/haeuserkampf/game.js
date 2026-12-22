@@ -23,7 +23,7 @@ const WELT_HINWEIS = 'Gilt in Mission 1 – die späteren Einsätze bringen Tage
 export default defineGame({
   title: 'Häuserkampf',
   pitch:
-    'Sechs Einsätze im besetzten Viertel: Kämpf dich Straße um Straße vor, schalte Waffen frei und hol dir drei Sterne.',
+    'Straßenkampf gegen den KORDON: Hol mit der Kesselwehr in sechs Einsätzen dein Viertel zurück, Straße um Straße.',
   style: 'realistic',
   quality: 'high',
   styleKeys: ['realistic', 'neon', 'comic', 'retro'], // Taste T schaltet im Spiel durch
@@ -46,12 +46,12 @@ export default defineGame({
   },
   ...base,
   assetIdeas: {
-    all: ['Sturmgewehr', 'Soldat', 'Schutzweste', 'Autowrack'],
+    all: ['Sturmgewehr', 'Einsatzpolizist', 'Schutzschild', 'Autowrack'],
     places: ['Altbau-Straße', 'Straßensperre', 'Kreuzung'],
     ground: ['Asphalt', 'Kopfsteinpflaster'],
     sky: ['Abendrot', 'Nacht'],
   },
-  text: { over: 'Ausgeschaltet!' },
+  text: { over: 'Der KORDON hat dich erwischt!' },
   player: { ...base.player, hp: 100, regen: 9, regenDelay: 4 },
   weapons: { ...base.weapons, gewehr: { ...base.weapons.gewehr, adsTime: 0.16 }, raketenwerfer: { reserve: 2 } },
   // schrank = Waffen zur Wahl (Taste E), max = so viele gleichzeitig (Granaten zählen nicht mit)
@@ -74,6 +74,14 @@ export default defineGame({
     speed: 3.7,
     drop: 0.5,
     squad: 'stadt',
+    // KORDON, die erfundene Sonderpolizei der Kampagne: jeder Typ mit eigener Silhouette (src/kit/foot/figur.js)
+    uniform: {
+      soldat: { squad: 'pol_streife', name: 'Streife' },
+      sturm: { squad: 'pol_greifer', name: 'Greifer' },
+      schwer: { squad: 'pol_schwer', name: 'Rammtrupp' },
+      schild: { squad: 'pol_schild', name: 'Schildträger' },
+      schuetze: { squad: 'pol_schuetze', name: 'Scharfschütze' },
+    },
   },
   rules: { mode: 'free' },
   kampagne,

@@ -111,6 +111,13 @@ const CSS = `
 @keyframes fhbanner{0%{opacity:0;translate:0 -8px}8%{opacity:1;translate:0 0}84%{opacity:1}100%{opacity:0}}
 .fh-use{position:absolute;left:50%;top:56%;transform:translateX(-50%);font-size:15px;background:rgba(0,0,0,.5);border:1px solid rgba(255,194,26,.85);padding:4px 12px;border-radius:7px;white-space:nowrap}
 .fh-use:empty{display:none}
+.fh-funk{position:absolute;left:18px;bottom:78px;max-width:min(360px,42vw);background:rgba(10,14,16,.62);padding:7px 12px 8px 34px;border-radius:7px;font-size:14px;font-weight:600;line-height:1.35;opacity:0;transition:opacity .25s}
+.fh-funk.on{opacity:1}
+.fh-funk b{display:block;color:#5fe0cf;font-size:12.5px;font-weight:800}
+.fh-funk i{position:absolute;left:12px;top:11px;width:3px;height:11px;background:#5fe0cf;box-shadow:5px 0 0 #5fe0cf,10px 0 0 #5fe0cf;transform-origin:50% 100%}
+.fh-funk.on i{animation:fhfunk .32s steps(3) 5}
+@keyframes fhfunk{0%{transform:scaleY(.35)}50%{transform:scaleY(1.2)}100%{transform:scaleY(.6)}}
+.foot-hud.touch .fh-funk{left:50%;bottom:auto;top:44%;transform:translateX(-50%);max-width:44vw;font-size:12.5px}
 .fh-balken{position:absolute;left:50%;top:68%;transform:translateX(-50%);width:min(260px,64vw);display:none;text-align:center;font-size:13px}
 .fh-balken.on{display:block}
 .fh-balken i{display:block;height:8px;margin-top:5px;border-radius:4px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.55);overflow:hidden}
@@ -177,17 +184,17 @@ export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
   if (!document.getElementById('foot-css')) { const s = el('style'); s.id = 'foot-css'; s.textContent = CSS; document.head.append(s) }
   stage.classList.add('foot-on'); stage.classList.toggle('foot-on-touch', touch)
   const root = el('div', 'hud foot-hud' + (touch ? ' touch' : ''))
-  root.innerHTML = `<div class="fh-vig"></div><div class="fh-scope"><i></i></div><div class="fh-cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b></b></div><div class="fh-hit"></div><div class="fh-dmg"></div><div class="fh-feed"></div><div class="fh-hp"><span class="ico">✚</span><b>100</b><span class="bar"><i></i></span></div><div class="fh-stam"></div><div class="fh-slots"></div><div class="fh-ammo"><div class="n"></div><div class="w"></div><div class="a"></div></div><div class="fh-hint"></div><div class="fh-marks"></div><div class="fh-ziele"></div><div class="fh-timer"></div><div class="fh-banner"><b></b><span></span></div><div class="fh-use"></div><div class="fh-balken"><span></span><i><b></b></i></div>`
+  root.innerHTML = `<div class="fh-vig"></div><div class="fh-scope"><i></i></div><div class="fh-cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b></b></div><div class="fh-hit"></div><div class="fh-dmg"></div><div class="fh-feed"></div><div class="fh-hp"><span class="ico">✚</span><b>100</b><span class="bar"><i></i></span></div><div class="fh-stam"></div><div class="fh-slots"></div><div class="fh-ammo"><div class="n"></div><div class="w"></div><div class="a"></div></div><div class="fh-hint"></div><div class="fh-marks"></div><div class="fh-ziele"></div><div class="fh-timer"></div><div class="fh-banner"><b></b><span></span></div><div class="fh-use"></div><div class="fh-funk"><i></i><b></b><span></span></div><div class="fh-balken"><span></span><i><b></b></i></div>`
   stage.append(root)
   const q = s => root.querySelector(s)
   const cross = q('.fh-cross'), arms = [...cross.querySelectorAll('i')], hit = q('.fh-hit'), scope = q('.fh-scope'), dmg = q('.fh-dmg'), feed = q('.fh-feed')
   const hpEl = q('.fh-hp'), hpN = hpEl.querySelector('b'), hpBar = hpEl.querySelector('.bar i'), stam = q('.fh-stam'), slots = q('.fh-slots')
   const ammoN = q('.fh-ammo .n'), wName = q('.fh-ammo .w'), att = q('.fh-ammo .a'), hint = q('.fh-hint'), vig = q('.fh-vig')
-  const zieleEl = q('.fh-ziele'), timerEl = q('.fh-timer'), bannerEl = q('.fh-banner'), useEl = q('.fh-use'), balkenEl = q('.fh-balken')
+  const zieleEl = q('.fh-ziele'), timerEl = q('.fh-timer'), bannerEl = q('.fh-banner'), funkEl = q('.fh-funk'), useEl = q('.fh-use'), balkenEl = q('.fh-balken')
   const last = {}
   const set = (k, v, fn) => { if (last[k] !== v) { last[k] = v; fn(v) } }
   const schrank = onSchrank ? createSchrank(stage, onSchrank) : null
-  let hitT = 0, bannerT = 0, arcs = []
+  let hitT = 0, bannerT = 0, funkT = 0, arcs = []
   const marks = new Map()
   // ---------- Handy ----------
   let tc = null
@@ -276,6 +283,12 @@ export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
       set('balkenV', Math.round(Math.max(0, Math.min(1, v)) * 100), x => { balkenEl.lastChild.firstChild.style.width = x + '%' })
     },
     // Große Zeile oben (neues Ziel, Missionsname), blendet nach 2,5 s aus
+    // Funkspruch als Untertitel links unten: Name und Text, bleibt je nach Länge 3,5 bis 7 s; funk(null) räumt ab
+    funk(wer, text = '') {
+      clearTimeout(funkT); funkEl.classList.remove('on'); if (!wer) return
+      funkEl.children[1].textContent = wer; funkEl.lastChild.textContent = text; void funkEl.offsetWidth; funkEl.classList.add('on')
+      funkT = setTimeout(() => funkEl.classList.remove('on'), Math.min(7000, 2600 + text.length * 55))
+    },
     banner(titel, unter = '') {
       bannerEl.firstChild.textContent = titel || ''; bannerEl.lastChild.textContent = unter || ''
       bannerEl.classList.remove('on'); void bannerEl.offsetWidth; bannerEl.classList.add('on')
@@ -316,6 +329,6 @@ export function createFootHud(stage, { touch = false, onSchrank = null } = {}) {
       root.append(d); setTimeout(() => d.remove(), 760)
     },
     feed(html) { const d = el('div', null, html); feed.prepend(d); while (feed.children.length > 4) feed.lastChild.remove(); setTimeout(() => d.remove(), 4000) },
-    dispose() { root.remove(); tc?.remove(); schrank?.dispose(); stage.classList.remove('foot-on', 'foot-on-touch'); clearTimeout(hitT); clearTimeout(bannerT) },
+    dispose() { root.remove(); tc?.remove(); schrank?.dispose(); stage.classList.remove('foot-on', 'foot-on-touch'); clearTimeout(hitT); clearTimeout(bannerT); clearTimeout(funkT) },
   }
 }

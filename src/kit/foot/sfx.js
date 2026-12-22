@@ -14,6 +14,8 @@ const RUFE = {
   kontakt: [[0.11, 520, 900, 150, 165], [0.16, 760, 1250, 172, 132]],
   granate: [[0.1, 720, 1200, 165, 185], [0.12, 760, 1250, 190, 205], [0.17, 480, 1950, 212, 168]],
   laden: [[0.15, 740, 1180, 140, 128], [0.14, 420, 1850, 124, 104]],
+  mann: [[0.13, 700, 1150, 178, 160], [0.2, 480, 820, 168, 118]],
+  sicht: [[0.09, 420, 2050, 158, 172], [0.12, 720, 1240, 182, 170], [0.1, 520, 900, 160, 128]],
 }
 export function createSfx(hubAudio) {
   let ctx = null, master = null, comp = null, noiseBuf = null, volume = 1
@@ -259,7 +261,7 @@ export function createSfx(hubAudio) {
     tick(hoch = false) { if (ok()) { const d = out(0.35, 20000, 0, 0, true); tone(d, { f0: hoch ? 1900 : 1250, f1: hoch ? 1850 : 1200, dur: 0.035, vol: 0.35, type: 'square' }); burst(d, { dur: 0.012, freq: 5200, q: 2, vol: 0.2 }) } },
     // Hörer für ruf(): Ort und Blickrichtung des Spielers (der Shooter setzt das je Bild)
     hoerer(x, z, yaw) { ohr.x = x; ohr.z = z; ohr.yaw = yaw },
-    // Ruf eines Gegners als kurzer Formant-Laut ohne Worte: art = 'kontakt' | 'granate' | 'laden', pos = { x, z } in der Welt
+    // Ruf eines Gegners als kurzer Formant-Laut ohne Worte: art = 'kontakt' | 'granate' | 'laden' | 'mann' (Verlust) | 'sicht', pos = { x, z } in der Welt
     ruf(art, pos) {
       const silben = RUFE[art]; if (!silben || !ok()) return
       let dist = 8, pan = 0
@@ -276,6 +278,30 @@ export function createSfx(hubAudio) {
         o.start(t); o.stop(t + dur + 0.02); t += dur + 0.025
       }
       halte(d, t)
+    },
+    // Kugel auf dem Schild: hartes Klacken mit kurzem Nachklang, beim Zerbrechen Splittern
+    schild(bruch = false) {
+      if (!ok()) return
+      const d = out(bruch ? 0.9 : 0.42)
+      burst(d, { dur: 0.05, freq: 2600, q: 1.2, vol: 0.8, sweep: 0.5 }); tone(d, { f0: 640 + Math.random() * 90, f1: 420, dur: 0.12, vol: 0.4, type: 'triangle' })
+      if (bruch) { burst(d, { dur: 0.35, freq: 3800, q: 0.8, vol: 0.7, sweep: 0.4 }); tone(d, { f0: 240, f1: 80, dur: 0.25, vol: 0.6, type: 'sine' }) }
+    },
+    // Funkspruch: Rauschsperre auf, verzerrte Silben im schmalen Band, Rauschsperre zu. n = Silben
+    funk(n = 6) {
+      if (!ok()) return
+      const d = out(0.3, 3200), t0 = ctx.currentTime + 0.09
+      burst(d, { dur: 0.07, freq: 2400, q: 1.5, vol: 0.5 })
+      const o = ctx.createOscillator(); o.type = 'sawtooth'
+      const g = ctx.createGain(); g.gain.value = 0.0001
+      let t = t0
+      for (let i = 0; i < n; i++) {
+        const dur = 0.07 + Math.random() * 0.09, f = 185 + Math.random() * 60 - i * 4
+        o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * (0.86 + Math.random() * 0.2), t + dur)
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); t += dur + 0.018
+      }
+      for (const [f, q, v] of [[700 + Math.random() * 150, 5, 1], [1500 + Math.random() * 300, 6, 0.7]]) { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const bg = ctx.createGain(); bg.gain.value = v; g.connect(b).connect(bg).connect(d) }
+      o.connect(g); o.start(t0); o.stop(t + 0.02); halte(d, t + 0.2)
+      burst(d, { dur: 0.09, freq: 1900, q: 1.5, vol: 0.45, delay: t - ctx.currentTime })
     },
     // Zahl der gerade laufenden Klänge (höchstens 24)
     get stimmen() { if (!ctx) return 0; let n = 0; for (const v of stimmen) if (v.ende > ctx.currentTime) n++; return n },
