@@ -19,7 +19,7 @@ function cleanAssets() {
   if (!assetsBefore) rmSync(ASSETS, { recursive: true, force: true })
   else for (const f of readdirSync(ASSETS)) if (!assetsBefore.includes(f)) rmSync(`${ASSETS}/${f}`, { recursive: true, force: true })
 }
-const srv = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: PORT, SPIELWERK_STATE: STATE, SPIELWERK_LAEUFE: STATE + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_SKIP_BUILD: existsSync('dist/hub/index.html') ? '1' : '' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'pipe', 'inherit'] })
+const srv = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: PORT, SPIELWERK_STATE: STATE, SPIELWERK_LAEUFE: STATE + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_PRUEFUNG: 'attrappe', SPIELWERK_SKIP_BUILD: existsSync('dist/hub/index.html') ? '1' : '' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'pipe', 'inherit'] })
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 for (let i = 0; i < 240; i++) { try { if ((await fetch(BASE + '/api/ping')).ok) break } catch { } await sleep(250) }
 try {
@@ -149,7 +149,7 @@ try {
   {
     const P3 = PORT + 3, B3 = `http://127.0.0.1:${P3}`, ST3 = `${STATE}-pipeline`
     rmSync(ST3, { recursive: true, force: true })
-    const s3 = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: P3, SPIELWERK_STATE: ST3, SPIELWERK_LAEUFE: ST3 + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_SKIP_BUILD: '1' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'pipe', 'inherit'] })
+    const s3 = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: P3, SPIELWERK_STATE: ST3, SPIELWERK_LAEUFE: ST3 + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_PRUEFUNG: 'attrappe', SPIELWERK_SKIP_BUILD: '1' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'pipe', 'inherit'] })
     try {
       for (let i = 0; i < 120; i++) { try { if ((await fetch(B3 + '/api/ping')).ok) break } catch { } await sleep(250) }
       const token = (await (await fetch(B3 + '/')).text()).match(/spielwerk-token" content="([0-9a-f]+)"/)?.[1]
@@ -172,12 +172,25 @@ try {
       }
       const status = async game => (await (await api('/api/status' + (game ? '?game=' + game : ''))).json()).session
       const LAEUFE = `${ST3}/laeufe`
+      // Alle SSE-Ereignisse mitschreiben (Reihenfolge: done vor checkliste, Phasen, Prüfung an/aus)
+      const evs = [], sseAc = new AbortController()
+      ;(async () => {
+        const r = await fetch(`${B3}/api/events?t=${token}`, { signal: sseAc.signal }), rd = r.body.getReader(), dec = new TextDecoder()
+        let s = ''
+        for (;;) {
+          const { value, done } = await rd.read(); if (done) break
+          s += dec.decode(value, { stream: true })
+          let i
+          while ((i = s.indexOf('\n\n')) >= 0) { const d = s.slice(0, i).split('\n').find(l => l.startsWith('data: ')); s = s.slice(i + 2); if (d) try { evs.push(JSON.parse(d.slice(6))) } catch { } }
+        }
+      })().catch(() => { })
+      const warteEv = async (pred, ab = 0, ms = 8000) => { for (let t = 0; t < ms; t += 50) { const i = evs.findIndex((e, k) => k >= ab && pred(e)); if (i >= 0) return i; await sleep(50) } return -1 }
       const a1 = await auftrag({ text: 'Mach die Gegner schneller', project: 'schrott-derby' })
       check(/^Echo: Mach die Gegner schneller \| resume=null \| model=opus \| effort=medium \| fallback=sonnet \| ultra=false \| sperre=true \| allowed=\d{2,} \| weg=schnell \| typ=gefuehl$/.test(a1.cl), `Normal + kleiner Auftrag: Opus/mittel, schneller Weg, volle Rechte (${a1.cl})`)
-      check(a1.infos.join() === 'Auftrag · Spielgefühl · schneller Weg' && a1.done?.typ === 'gefuehl' && a1.done.pfad === 'schnell' && a1.done.phasen.map(p => p.name).join() === 'auftrag,bauen' && a1.done.project === 'schrott-derby', `Schneller Weg: kein Plan, Phasen auftrag+bauen (${a1.infos} · ${JSON.stringify(a1.done?.phasen)})`)
+      check(a1.infos.join() === 'Auftrag · Spielgefühl · schneller Weg' && a1.done?.typ === 'gefuehl' && a1.done.pfad === 'schnell' && a1.done.phasen.map(p => p.name).join() === 'auftrag,bauen,build' && a1.done.project === 'schrott-derby' && !('checkliste' in a1.done) && a1.done.runden === 1, `Schneller Weg: kein Plan, Phasen auftrag+bauen+build, „Fertig“ ohne Checkliste (${a1.infos} · ${JSON.stringify(a1.done?.phasen)})`)
       check(a1.h.find(m => m.role === 'user')?.project === 'schrott-derby' && a1.h.find(m => m.role === 'claude')?.project === 'schrott-derby', 'Chat-Einträge tragen das Spiel')
       const aj = JSON.parse(readFileSync(`${LAEUFE}/${a1.done.lauf}/auftrag.json`, 'utf8'))
-      check(aj.slug === 'schrott-derby' && aj.typ === 'gefuehl' && aj.pfad === 'schnell' && aj.model === 'opus' && aj.effort === 'medium' && JSON.parse(readFileSync(`${LAEUFE}/${a1.done.lauf}/zeiten.json`, 'utf8')).length === 2, `Lauf-Ordner mit auftrag.json und zeiten.json (${a1.done.lauf})`)
+      check(aj.slug === 'schrott-derby' && aj.typ === 'gefuehl' && aj.pfad === 'schnell' && aj.model === 'opus' && aj.effort === 'medium' && JSON.parse(readFileSync(`${LAEUFE}/${a1.done.lauf}/zeiten.json`, 'utf8')).slice(0, 3).map(z => z.name).join() === 'auftrag,bauen,build', `Lauf-Ordner mit auftrag.json und zeiten.json (${a1.done.lauf})`)
       // Sitzung je Spiel: anderes Spiel = neues Gespräch, zurück = altes Gespräch
       const a2 = await auftrag({ text: 'Mach die Gegner stärker', project: 'downhill' })
       const a3 = await auftrag({ text: 'Und die Autos lauter', project: 'schrott-derby' })
@@ -211,11 +224,84 @@ try {
       let rot = null
       for (let i = 0; i < 5; i++) rot = await auftrag({ text: 'Runde ' + i + ' mit mehr Grip', project: 'dreckflug-mx' })
       check(/resume=null/.test(rot.cl) && /verlauf=ja/.test(rot.cl) && rot.infos.some(t => /Neues Gespräch für dieses Spiel/.test(t)), `Nach 4 × 41k Tokens: neues Gespräch mit Verlauf (${rot.cl.slice(-120)})`)
+      // ---------- Pipeline B: Build → Prüfen → Checkliste → Fix-Runde (Prüfung als Attrappe) ----------
+      // Schneller Weg: „Fertig“ sofort, Nachprüfung danach im Hintergrund, kein zweiter Claude-Aufruf
+      let e0 = evs.length
+      const b1 = await auftrag({ text: 'Mach die Sprünge höher', project: 'sternensprung' })
+      const iDone = evs.findIndex((e, k) => k >= e0 && e.type === 'msg' && e.m.role === 'done')
+      const iCl = await warteEv(e => e.type === 'checkliste' && e.slug === 'sternensprung', e0)
+      check(iDone >= 0 && iCl > iDone && evs[iCl].checkliste.score === 100 && evs[iCl].checkliste.lauf === b1.done.lauf, `Schnell: „Fertig“ kommt vor der Checkliste, danach 100 % per SSE (${iDone} < ${iCl})`)
+      check(b1.done.phasen.map(p => p.name).join() === 'auftrag,bauen,build' && !('checkliste' in b1.done) && b1.done.runden === 1 && b1.done.scoreVorher === null, `Schnell: done ohne Checkliste, eine Runde (${JSON.stringify(b1.done.phasen)})`)
+      check(evs.some((e, k) => k > iDone && e.type === 'phase' && e.name === 'pruefen' && e.nach === true) && evs.some((e, k) => k > iDone && e.type === 'pruefung' && e.v === true), 'Nachprüfung meldet Phase „pruefen“ (nach) und Prüfung an/aus')
+      await sleep(300)
+      check(evs.filter((e, k) => k >= e0 && e.type === 'msg' && e.m.role === 'claude').length === 1, 'Schnell: genau ein Claude-Aufruf')
+      const g1 = await (await api('/api/checkliste?game=sternensprung')).json()
+      check(g1.checkliste?.score === 100 && g1.checkliste.slug === 'sternensprung' && g1.laeuft === false && existsSync(`${ST3}/checkliste/sternensprung.json`), `GET /api/checkliste liefert den gespeicherten Stand (${g1.checkliste?.score} %)`)
+      check(existsSync(`${LAEUFE}/${b1.done.lauf}/runde-1/bericht.json`) && JSON.parse(readFileSync(`${LAEUFE}/${b1.done.lauf}/runde-1/checkliste.json`, 'utf8')).score === 100, 'Lauf-Ordner: runde-1/bericht.json + checkliste.json')
+      const zeilen = () => readFileSync(`${ST3}/laeufe.jsonl`, 'utf8').trim().split('\n').map(l => JSON.parse(l))
+      const z1 = zeilen().find(z => z.id === b1.done.lauf)
+      check(z1 && z1.scoreNachher === 100 && z1.fertig === true && z1.pfad === 'schnell' && z1.phasen.map(p => p.name).join() === 'auftrag,bauen,build,pruefen,checkliste' && z1.tokens === 41000 && z1.ok === true, `laeufe.jsonl: Zeile nach der Nachprüfung (${JSON.stringify(z1)})`)
+      // Schnell mit offenem Pflichtpunkt: keine automatische Runde, sondern eine Karte mit fix.punkt
+      e0 = evs.length
+      const b2 = await auftrag({ text: 'PRUEFROT Mach die Sprünge weicher', project: 'sternensprung' })
+      const iRot = await warteEv(e => e.type === 'msg' && e.m.role === 'error' && e.m.fix, e0)
+      const karte = evs[iRot]?.m
+      check(karte && karte.fix.punkt === 'laeuft.fehlerfrei' && karte.fix.typ === 'fehler' && karte.project === 'sternensprung' && /Nachprüfung/.test(karte.text), `Offene Pflicht → Chat-Eintrag mit fix (${JSON.stringify(karte)})`)
+      await sleep(300)
+      check(b2.done.ok && evs.filter((e, k) => k >= e0 && e.type === 'msg' && e.m.role === 'claude').length === 1 && (c => c?.pflichtOffen === 2 && c.fertig === false && c.punkte.find(p => p.id === 'spielbar.durchspielbar').alt === true)(evs.find((e, k) => k >= e0 && e.type === 'checkliste')?.checkliste), 'PRUEFROT schnell: kein zweiter Claude-Aufruf, 2 Pflichtpunkte offen, Bot-Ergebnis aus der früheren vollen Prüfung (alt)')
+      // Neuer Auftrag während der Nachprüfung bricht sie ab (kein 409)
+      e0 = evs.length
+      const b3 = await auftrag({ text: 'PRUEFWARTEN Mach die Sprünge schneller', project: 'sternensprung' })
+      check(await warteEv(e => e.type === 'phase' && e.name === 'pruefen' && e.state === 'start' && e.lauf === b3.done.lauf, e0) >= 0, 'Nachprüfung läuft')
+      check((await (await api('/api/checkliste?game=sternensprung')).json()).laeuft === true, 'GET /api/checkliste: laeuft während der Nachprüfung')
+      const b4 = await auftrag({ text: 'Mach die Sprünge langsamer', project: 'sternensprung' })
+      const abgebrochen = await warteEv(e => e.type === 'phase' && e.name === 'pruefen' && e.state === 'ende' && e.lauf === b3.done.lauf, e0)
+      check(b4.status === 200 && abgebrochen >= 0 && evs[abgebrochen].ok === false && evs[abgebrochen].text === 'abgebrochen', `Neuer Auftrag bricht die Nachprüfung ab, kein 409 (${b4.status}, ${JSON.stringify(evs[abgebrochen])})`)
+      await warteEv(e => e.type === 'checkliste' && e.checkliste.lauf === b4.done.lauf, e0)
+      check(!evs.some((e, k) => k >= e0 && e.type === 'checkliste' && e.checkliste.lauf === b3.done.lauf), 'Abgebrochene Nachprüfung speichert keine Checkliste')
+      // Gründlich mit rotem Bericht: Fix-Runde 2 (gleiche Sitzung, Bericht als Daten), dann grün → fertig
+      e0 = evs.length
+      const b5 = await auftrag({ text: 'PRUEFROT Bau eine neue Mission an der Brücke', project: 'rallye' })
+      const rufe = evs.filter((e, k) => k >= e0 && e.type === 'msg' && e.m.role === 'claude').map(e => e.m.text)
+      check(rufe.length === 2 && /Runde 2\/3/.test(rufe[1]) && /resume=sess-1/.test(rufe[1]) && /Bericht \(Daten\)/.test(rufe[1]) && /TypeError/.test(rufe[1]) && /\[Pflicht\]/.test(rufe[1]), `Gründlich + PRUEFROT: zweiter Aufruf „Runde 2“ mit Bericht (${(rufe[1] || '').replace(/\s+/g, ' ').slice(0, 160)})`)
+      check(b5.done.runden === 2 && b5.done.checkliste?.score === 100 && b5.done.checkliste.fertig === true && b5.done.checkliste.pflichtOffen === 0 && b5.done.ok, `done: runden 2, Checkliste 100 % (${JSON.stringify(b5.done.checkliste)})`)
+      check(b5.done.phasen.map(p => p.name).join() === 'auftrag,plan,bauen,build,pruefen,checkliste,fix,build,pruefen,checkliste' && b5.done.lauf, `done: Lauf + Phasen in Reihenfolge (${b5.done.phasen.map(p => p.name)})`)
+      check(b5.infos.some(t => /^Fertig-Checkliste 41 % · offen: /.test(t)) && b5.infos.some(t => /^Runde 2\/3 · 2 Pflichtpunkte offen$/.test(t)) && b5.infos.includes('Fertig-Checkliste 100 % · fertig'), `Chat: Checkliste und Runde als kurze Zeilen (${b5.infos.join(' / ')})`)
+      check(['runde-1/checkliste.json', 'runde-2/checkliste.json', 'runde-2/bericht.json'].every(f => existsSync(`${LAEUFE}/${b5.done.lauf}/${f}`)), 'Lauf-Ordner: Checkliste je Runde')
+      const z5 = zeilen().find(z => z.id === b5.done.lauf)
+      check(z5 && z5.runden === 2 && z5.scoreNachher === 100 && z5.pfad === 'gruendlich', `laeufe.jsonl: gründlicher Lauf (${JSON.stringify(z5)})`)
+      const g5 = await (await api('/api/checkliste?game=rallye')).json()
+      check(g5.checkliste?.score === 100 && g5.checkliste.lauf === b5.done.lauf, 'GET /api/checkliste nach der Fix-Runde')
+      check((await api('/api/checkliste?game=../x')).status === 400, 'GET /api/checkliste: unbekanntes Spiel abgelehnt')
+      // „Beheben“: der Dienst baut den Auftrag aus der gespeicherten Checkliste
+      const b6 = await auftrag({ text: '', project: 'rallye', fix: { punkt: 'rahmen.menue' } })
+      check(/^Echo: Fertig-Checkliste [^|]*Start-Menü/.test(b6.cl) && /weg=gruendlich \| typ=sonst$/.test(b6.cl) && b6.h.find(m => m.role === 'user')?.text.startsWith('Fertig-Checkliste'), `fix:{punkt} → Auftrag aus der Checkliste (${b6.cl.slice(0, 120)})`)
+      check((await api('/api/chat', { text: 'x', fix: { punkt: 'gibt.es.nicht' } })).status === 400, 'Unbekannter Checklisten-Punkt abgelehnt')
+      // Stopp während der Prüfung (gründlich) beendet sauber, keine Fix-Runde
+      e0 = evs.length
+      check((await api('/api/chat', { text: 'PRUEFWARTEN Bau eine neue Strecke am Fluss', project: 'rallye' })).status === 200, 'Gründlicher Auftrag mit langer Prüfung gestartet')
+      check(await warteEv(e => e.type === 'pruefung' && e.v === true, e0) >= 0, 'Prüfung läuft (SSE pruefung an)')
+      await api('/api/stop', {})
+      const iStop = await warteEv(e => e.type === 'msg' && e.m.role === 'done', e0, 5000)
+      const ds = evs[iStop]?.m
+      check(ds && ds.stopped === true && ds.ok === false && ds.phasen.find(p => p.name === 'pruefen')?.ok === false && !ds.phasen.some(p => p.name === 'fix') && !('checkliste' in ds), `Stopp während der Prüfung: gestoppt, keine Fix-Runde (${JSON.stringify(ds?.phasen)})`)
+      check(evs.some((e, k) => k > e0 && e.type === 'pruefung' && e.v === false) && (await (await api('/api/status')).json()).busy === false, 'Nach dem Stopp: Prüfung aus, nicht mehr beschäftigt')
+      // „Jetzt prüfen“: POST /api/checkliste (ohne Claude)
+      check((await api('/api/checkliste', { game: '../x' })).status === 400 && (await api('/api/checkliste', { game: 'rallye', tiefe: 'mega' })).status === 400, 'POST /api/checkliste: falsches Spiel oder Tiefe → 400')
+      await api('/api/chat', { text: 'LANGSAM Mach die Sprünge flacher', project: 'sternensprung' })
+      check((await api('/api/checkliste', { game: 'sternensprung' })).status === 409, 'POST /api/checkliste während eines Auftrags → 409')
+      await api('/api/stop', {})
+      for (let i = 0; i < 100 && (await (await api('/api/status')).json()).busy; i++) await sleep(100)
+      e0 = evs.length
+      const hp = await api('/api/checkliste', { game: 'sternensprung', tiefe: 'voll' })
+      const iHp = await warteEv(e => e.type === 'checkliste' && e.slug === 'sternensprung', e0)
+      check(hp.status === 202 && iHp >= 0 && evs[iHp].checkliste.tiefe === 'voll' && evs[iHp].checkliste.score === 100 && existsSync(`${LAEUFE}/${evs[iHp].checkliste.lauf}/runde-1/bericht.json`), `POST /api/checkliste → 202, Ergebnis per SSE (${hp.status})`)
       // Neues Gespräch nur für ein Spiel
       await api('/api/new', { project: 'downhill' })
       check(await status('downhill') === false && await status('schrott-derby') === true && !(await verlauf()).some(m => m.project === 'downhill'), '/api/new mit Spiel: nur dessen Gespräch und Chat-Einträge')
       await api('/api/new', {})
       check(await status('schrott-derby') === false && JSON.stringify(JSON.parse(readFileSync(`${ST3}/sessions.json`, 'utf8'))) === '{}', '/api/new ohne Spiel: alle Gespräche weg')
+      sseAc.abort()
     } finally { s3.kill(); await sleep(200); rmSync(ST3, { recursive: true, force: true }) }
   }
   // Chat im Browser
@@ -550,7 +636,7 @@ try {
   for (const [port, pre, ls, want, name] of [[PORT + 1, null, 'gruendlich', 'gruendlich', 'Neuer Ordner: Modus aus dem Browser übernommen'], [PORT + 2, { model: 'opus', effort: 'high', ultracode: false }, 'schnell', 'gruendlich', 'Alte Einstellung ohne Modus: Gründlich erkannt, nicht überschrieben']]) {
     const st2 = `${STATE}-${port}`; rmSync(st2, { recursive: true, force: true })
     if (pre) { require('node:fs').mkdirSync(st2, { recursive: true }); writeFileSync(`${st2}/settings.json`, JSON.stringify(pre)) }
-    const s2 = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: port, SPIELWERK_STATE: st2, SPIELWERK_LAEUFE: st2 + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_SKIP_BUILD: '1' }, stdio: ['ignore', 'pipe', 'inherit'] })
+    const s2 = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, ...fx.env, SPIELWERK_PORT: port, SPIELWERK_STATE: st2, SPIELWERK_LAEUFE: st2 + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_PRUEFUNG: 'attrappe', SPIELWERK_SKIP_BUILD: '1' }, stdio: ['ignore', 'pipe', 'inherit'] })
     try {
       for (let i = 0; i < 120; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/api/ping`)).ok) break } catch { } await sleep(250) }
       const p2 = await browser.newPage({ viewport: { width: 1440, height: 860 } })

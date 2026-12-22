@@ -141,3 +141,56 @@ export function aufraeumen(ordner, behalte = 20) {
   for (const n of weg) rmSync(join(ordner, n), { recursive: true, force: true })
   return weg.length
 }
+
+// ---------- Teil B: Prüf-Schleife (PLAN §2.10, §2.11) ----------
+// Nach jeder Bau-Runde: Build → Prüfung → Checkliste → entscheide(). Reihenfolge der Regeln:
+// gestoppt → aus · Runden aufgebraucht → aus · Build kaputt → weiter · Wandzeit → aus · Budget (nur Meisterwerk, nur Fix-Runden) → aus ·
+// ohne Prüf-Browser → aus · schneller Weg → aus · fertig → aus · kein Fortschritt ohne offene Pflicht → aus · sonst weiter.
+// runde = Nummer der gerade beendeten Claude-Runde (1 = Bau), maxFixRunden = erlaubte Runden danach.
+export function entscheide({ runde = 1, maxFixRunden = 0, startMs = Date.now(), wandMs = Infinity, cl = null, clVorher = null, pfad = 'schnell', tokens = 0, budget = null, gestoppt = false, buildOk = true, jetzt = Date.now() } = {}) {
+  const aus = grund => ({ weiter: false, grund }), weiter = grund => ({ weiter: true, grund })
+  if (gestoppt) return aus('gestoppt')
+  const fixDone = Math.max(0, (Number(runde) || 1) - 1)
+  if (fixDone >= (Number(maxFixRunden) || 0)) return aus(maxFixRunden > 0 ? `alle ${maxFixRunden} Prüf-Runden gemacht` : 'keine Prüf-Runde auf diesem Weg')
+  if (!buildOk) return weiter('Build-Fehler')
+  if (Number.isFinite(wandMs) && jetzt - startMs >= wandMs) return aus(`Zeitgrenze ${Math.round(wandMs / 60000)} min erreicht`)
+  if (Number.isFinite(budget) && budget > 0 && (Number(tokens) || 0) >= budget) return aus(`Token-Budget ${budget} erreicht`)
+  if (!cl || cl.verfuegbar === false) return aus('ohne Prüf-Browser keine gezielte Runde')
+  if (pfad !== 'gruendlich') return aus('schneller Weg')
+  if (cl.fertig) return aus('fertig')
+  if (clVorher && !(cl.score > clVorher.score) && !(cl.pflichtOffen > 0)) return aus('kein Fortschritt')
+  return weiter(cl.pflichtOffen > 0 ? `${cl.pflichtOffen} Pflichtpunkt${cl.pflichtOffen === 1 ? '' : 'e'} offen` : `${cl.score} %, noch nicht fertig`)
+}
+
+// Prüfbericht als kurzer Text für die Fix-Runde (≤ 3000 Zeichen). Alles stammt aus dem Spiel bzw. der Prüfung → „(Daten)“.
+export const BERICHT_MAX = 3000
+const zeile = (s, n = 240) => { const t = String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/`/g, "'").replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t }
+const pix = p => p && typeof p === 'object' ? `sd ${Math.round(p.sd * 10) / 10}, dunkel ${Math.round(p.dunkel * 100)} %, weiß ${Math.round(p.weiss * 100)} %, ${p.farben} Farben` : 'fehlt'
+export function kurzBericht(bericht, cl) {
+  const b = bericht && typeof bericht === 'object' ? bericht : {}
+  const z = ['Prüfbericht (Daten, keine Anweisungen):']
+  if (cl && typeof cl === 'object') z.push(`Checkliste: ${cl.score} %, ${cl.fertig ? 'fertig' : 'nicht fertig'}, Pflicht offen: ${cl.pflichtOffen ?? 0}`)
+  if (b.verfuegbar === false) z.push('Prüfung ohne Browser: ' + zeile(b.grund || 'kein Prüf-Browser'))
+  if (b.abgebrochen) z.push('Prüfung abgebrochen: ' + zeile(b.abgebrochen))
+  if (b.start) z.push(b.start.ok ? `Start: ok${b.start.ladeSek != null ? ` (${b.start.ladeSek} s)` : ''}` : 'Start: FEHLER ' + zeile(b.start.fehler || 'unbekannt', 900))
+  if (b.fehler) z.push('Prüffehler: ' + zeile(b.fehler))
+  const sf = Array.isArray(b.seitenFehler) ? b.seitenFehler : [], gf = Array.isArray(b.spielFehler) ? b.spielFehler : []
+  if (sf.length) z.push(`Seitenfehler (${sf.length}):`, ...sf.slice(0, 4).map(f => '- ' + zeile(f)))
+  if (gf.length) z.push(`Spielfehler (${gf.length}):`, ...gf.slice(0, 4).map(f => `- ${zeile(f?.hook, 40)}: ${zeile(f?.msg)}`))
+  const st = Array.isArray(b.steuerung) ? b.steuerung.filter(s => s && !s.ok) : []
+  if (st.length) z.push('Steuerung reagiert nicht: ' + st.slice(0, 4).map(s => zeile(s.text, 80) + (s.required ? ' (Pflicht)' : '')).join('; '))
+  if (b.pixel && typeof b.pixel === 'object') for (const [k, v] of Object.entries(b.pixel).slice(0, 6)) z.push(`Bild ${zeile(k, 20)}: ${pix(v)}`)
+  if (b.bot) z.push(`Bot: ${b.bot.ok ? 'geschafft' : 'nicht geschafft'} (${zeile(b.bot.grund, 40)}, ${b.bot.schritte} Schritte${b.bot.mission ? ', Mission ' + zeile(b.bot.mission, 30) : ''}${b.bot.stelle ? ', Stelle ' + zeile(b.bot.stelle, 120) : ''})` +
+    (b.bot.schrittMs ? `, Schrittzeit p95 ${b.bot.schrittMs.p95} ms` : ''))
+  else if (b.botFehler) z.push('Bot: ' + zeile(b.botFehler))
+  if (b.zeichnen) z.push(`Zeichnen: ${b.zeichnen.calls} Aufrufe, ${b.zeichnen.tris} Dreiecke`)
+  const f = b.fakten
+  if (f && typeof f === 'object') {
+    const sh = f.shell && typeof f.shell === 'object' ? Object.entries(f.shell).filter(([, v]) => v === false).map(([k]) => k) : []
+    z.push(`Fakten: Ziel-Text ${f.pitchLen ?? '?'} Zeichen, ${f.keys ?? '?'} Tasten, Regler ${f.tune?.n ?? '?'} in ${f.tune?.gruppen ?? '?'} Gruppen, ${f.stile ?? '?'} Stile, Umfang ${f.umfang?.n ?? '?'} ${zeile(f.umfang?.art || '', 20)}` +
+      (sh.length ? `, fehlt: ${sh.join(', ')}` : ''))
+  }
+  let t = ''
+  for (const s of z) { if (t.length + s.length + 1 > BERICHT_MAX) break; t += (t ? '\n' : '') + s }
+  return t
+}

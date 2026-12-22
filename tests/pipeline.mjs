@@ -1,9 +1,11 @@
-// Selbsttest Pipeline Teil A (ohne Browser): Plan-Parser, Lauf-Verzeichnis, Phasen-Protokoll, Aufräumen, Laufzeit.
+// Selbsttest Pipeline (ohne Browser): Teil A Plan-Parser, Lauf-Verzeichnis, Phasen-Protokoll, Aufräumen, Laufzeit;
+// Teil B Stopp-Logik entscheide() und kurzBericht().
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve, dirname, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { lauefeOrdner, neuerLauf, phase, parsePlan, planDateien, laufzeitVon, aufraeumen, laufId, PLAN_GRENZEN } from '../tools/pipeline.mjs'
+import { lauefeOrdner, neuerLauf, phase, parsePlan, planDateien, laufzeitVon, aufraeumen, laufId, PLAN_GRENZEN, entscheide, kurzBericht, BERICHT_MAX } from '../tools/pipeline.mjs'
+import { bewerte } from '../tools/checkliste.mjs'
 import { einordnen } from '../tools/auftrag.mjs'
 
 let fail = 0
@@ -85,5 +87,44 @@ try {
 // ---------- Fertig-Prüfung T7: Fehler-Sätze landen auf dem schnellen Weg ----------
 const k = einordnen({ text: 'Die Kamera wackelt beim Springen' })
 check(k.typ === 'fehler' && k.pfad === 'schnell', `„Die Kamera wackelt beim Springen“ → ${k.typ}/${k.pfad}`)
+
+// ---------- Teil B: entscheide (alle Zweige) ----------
+const fx = n => JSON.parse(readFileSync(join(ROOT, 'tests', 'fixtures', 'pruefung', n + '.json'), 'utf8'))
+const gruen = bewerte(fx('gruen'), { slug: 'haeuserkampf' }), rotCl = bewerte(fx('rot'), { slug: 'nachtflut' }), ohneBot = bewerte(fx('ohne-bot'), { slug: 'schrott-derby' })
+const ohneBrowser = bewerte({ version: 1, verfuegbar: false, grund: 'kein Browser' }, { slug: 'x' })
+const T0 = 1_000_000
+const basis = { runde: 1, maxFixRunden: 2, startMs: T0, jetzt: T0 + 60000, wandMs: 30 * 60000, cl: rotCl, clVorher: null, pfad: 'gruendlich', tokens: 0, budget: null, gestoppt: false, buildOk: true }
+const fall = (o, weiter, re, name) => { const e = entscheide({ ...basis, ...o }); check(e.weiter === weiter && re.test(e.grund), `entscheide: ${name} → ${e.weiter ? 'weiter' : 'aus'} (${e.grund})`) }
+fall({ gestoppt: true }, false, /gestoppt/, 'gestoppt')
+fall({ gestoppt: true, buildOk: false }, false, /gestoppt/, 'gestoppt geht vor Build-Fehler')
+fall({ buildOk: false, cl: null }, true, /Build-Fehler/, 'Build kaputt, Runden übrig')
+fall({ buildOk: false, runde: 3 }, false, /alle 2 Prüf-Runden/, 'Build kaputt, keine Runde übrig')
+fall({ jetzt: T0 + 31 * 60000 }, false, /Zeitgrenze 30 min/, 'Wandzeit erreicht')
+fall({ budget: 60000, tokens: 61000 }, false, /Token-Budget/, 'Budget (Meisterwerk) aufgebraucht')
+fall({ budget: 60000, tokens: 59000 }, true, /Pflicht/, 'Budget noch nicht aufgebraucht')
+fall({ budget: null, tokens: 900000 }, true, /Pflicht/, 'ohne Budget zählen Tokens nicht')
+fall({ pfad: 'schnell', maxFixRunden: 0, cl: ohneBot }, false, /keine Prüf-Runde/, 'schnell ohne Pflicht')
+fall({ pfad: 'schnell', maxFixRunden: 0 }, false, /keine Prüf-Runde/, 'schnell mit offener Pflicht (Karte statt Runde)')
+fall({ pfad: 'schnell', maxFixRunden: 2 }, false, /schneller Weg/, 'schneller Weg macht nie eine Fix-Runde')
+fall({ cl: gruen }, false, /^fertig$/, 'gründlich fertig')
+fall({ cl: ohneBrowser }, false, /ohne Prüf-Browser/, 'ohne Prüf-Browser')
+fall({ cl: ohneBot, clVorher: ohneBot }, false, /kein Fortschritt/, 'kein Fortschritt, keine Pflicht offen')
+fall({ cl: { ...ohneBot, score: 80 }, clVorher: ohneBot }, false, /kein Fortschritt/, 'schlechter geworden')
+fall({ cl: rotCl, clVorher: rotCl, runde: 2 }, true, /2 Pflichtpunkte offen/, 'Pflicht offen, auch ohne Fortschritt')
+fall({ cl: ohneBot, clVorher: { ...ohneBot, score: 60 }, runde: 2 }, true, /87 %/, 'besser geworden, noch nicht fertig')
+fall({ cl: ohneBot }, true, /87 %, noch nicht fertig/, 'erste Prüfung, nicht fertig')
+fall({ runde: 3, maxFixRunden: 2 }, false, /alle 2/, 'Runden aufgebraucht')
+fall({ runde: 7, maxFixRunden: 6, budget: 60000 }, false, /alle 6/, 'Meisterwerk: höchstens 6 Fix-Runden')
+
+// ---------- kurzBericht ----------
+const kb = kurzBericht(fx('rot'), rotCl)
+check(kb.length <= BERICHT_MAX && /\(Daten/.test(kb) && /TypeError/.test(kb) && /41 %/.test(kb) && /fehlt: menue/.test(kb), `kurzBericht rot: Fehler, Score, fehlende Teile (${kb.length} Zeichen)`)
+const riesig = { ...fx('rot'), seitenFehler: Array.from({ length: 500 }, (_, i) => 'Fehler ' + i + ' ' + 'x'.repeat(5000)), spielFehler: Array.from({ length: 500 }, () => ({ hook: 'h'.repeat(900), msg: 'm'.repeat(9000) })),
+  steuerung: Array.from({ length: 50 }, () => ({ text: 's'.repeat(2000), ok: false, required: true })), start: { ok: false, fehler: 'Build fehlgeschlagen: ' + 'e'.repeat(50000) },
+  pixel: Object.fromEntries(Array.from({ length: 40 }, (_, i) => ['bild' + i, { sd: 1, dunkel: 1, weiss: 0, farben: 1 }])), bot: { ok: false, grund: 'g'.repeat(900), schritte: 1, stelle: 'z'.repeat(9000), mission: 'm'.repeat(900) } }
+const kr = kurzBericht(riesig, rotCl)
+check(kr.length <= BERICHT_MAX && kr.startsWith('Prüfbericht (Daten'), `kurzBericht riesig ≤ ${BERICHT_MAX} Zeichen (${kr.length})`)
+check(!/[\u0000-\u0008\u000b-\u001f]/.test(kurzBericht({ seitenFehler: ['a\u0000b\u001b[31m`rm -rf`'] })) && !kurzBericht({ seitenFehler: ['`x`'] }).includes('`'), 'kurzBericht: keine Steuerzeichen, keine Backticks')
+check(/ohne Browser/.test(kurzBericht({ verfuegbar: false, grund: 'kein Browser' })) && kurzBericht(null).startsWith('Prüfbericht'), 'kurzBericht ohne Browser und ohne Bericht')
 
 console.log(fail ? `\n${fail} FEHLER` : '\nALLES GRÜN'); process.exit(fail ? 1 : 0)
