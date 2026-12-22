@@ -342,7 +342,7 @@ export default {
       dauer: 2,
       ort: 'funk',
       r: 2.2,
-      frist: 80,
+      frist: 92,
       checkpoint: true,
       marke: 'Funkgerät',
       text: 'Im Haus Tilo anfunken',

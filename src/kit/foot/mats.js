@@ -126,7 +126,7 @@ function egoMaterial(m, d, style) {
   c = c.mul(float(0.9).add(fein.mul(0.1))).mul(mix(float(1), float(1.16), staub))
   if (d.kante) c = mix(c, vec3(K.r, K.g, K.b), ab.mul(d.matt ? 0.55 : 0.85))
   if (style === 'neon') c = c.mul(0.45)
-  m.colorNode = vec4(c.mul(waffenTon).mul(licht).mul(mix(float(0.62), float(1), waffenLicht)), 1)
+  m.colorNode = vec4(c.mul(waffenTon).mul(licht).mul(d.tarn ? mix(float(1.75), float(1.5), waffenLicht) : mix(float(0.62), float(1), waffenLicht)), 1) // Tarnärmel: im Schatten aufgehellt, sonst sieht man das Muster nicht
   m.roughnessNode = saturate(materialRoughness.add(grob.mul(0.1)).add(fein.mul(0.05)).add(staub.mul(0.07)).sub(d.kante && !d.matt ? ab.mul(0.16) : 0)).max(0.12)
   if (d.kante && !d.matt) m.metalnessNode = mix(materialMetalness, float(1), ab)
   m.aoNode = licht.mul(mix(float(0.75), float(1), waffenLicht))
