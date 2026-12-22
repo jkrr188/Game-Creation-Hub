@@ -255,7 +255,7 @@ export default {
       kr = { x: str.x, z: t.z0 - str.halb }
     szenen(g, [
       { name: 'wand', plaetze: hauswand(g, q2).filter((p) => Math.hypot(p[0] - q2.x, p[1] - q2.z) < 34) },
-      { name: 'gekippt', plaetze: arme({ x: q2.x, z: kr.z }, ['nord', 'west', 'ost'], [8.5, 10, 12], -1) },
+      { name: 'transporter', brand: true, plaetze: arme({ x: q2.x, z: kr.z }, ['nord', 'west', 'ost'], [8.5, 10, 12], -1).map(([x, z, y]) => [x, z, y + 65]) },
       { name: 'barrikade', breite: 6, banner: 'bleiben', plaetze: arme(kr, ['nord', 'west', 'ost'], [8, 9.5, 11, 13]) },
       { name: 'gitter', um: 0.5, plaetze: arme({ x: str.x, z: str.teile[0].z0 - str.halb }, ['west', 'ost'], [6.6, 8, 10]) },
     ])

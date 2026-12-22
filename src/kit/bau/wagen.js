@@ -140,6 +140,21 @@ export function autoForm(b, L, W, H, art, o = {}) {
   }
   if (r && !g) schuesse(b, r, W / 2 + 0.004, L)
 }
+/** Derselbe Wagen für die Ferne (ab etwa 80 m): Umriss, Scheiben, Räder als Flächen, unter 60 Dreiecke. streife = Farben des KORDON */
+export function autoFern(b, L, W, H, art, streife = false) {
+  const { unten: [u0, u1], oben: [o0, o1] } = PROFIL[art], h = L / 2, w = W / 2, wu = w - 0.085, wo = w - 0.225, y0 = 0.92, y1 = H - 0.03, c = streife ? KORDON.blau : b.tint ?? 0xffffff, F = (P, n, key = 'auto_lack', color = c) => flaeche(b, key, P, { n, color })
+  const heck = art === 0 ? 0.86 : 0.9
+  for (const s of [-1, 1]) {
+    F([[s * w, 0.24, -h], [s * w, 0.24, h], [s * w, 0.68, h], [s * w, y0, u1], [s * w, y0, u0], [s * w, heck, -h]], [s, 0, 0]); scheibe(b, [[s * wu, y0, u0], [s * wu, y0, u1], [s * wo, y1, o1], [s * wo, y1, o0]], 'seite', [s, 0.3, 0])
+    if (streife) F([[s * (w + 0.006), 0.32, -0.98], [s * (w + 0.006), 0.32, 0.98], [s * (w + 0.006), 0.86, 0.98], [s * (w + 0.006), 0.86, -0.98]], [s, 0, 0], T, KORDON.weiss)
+    for (const t of [-1, 1]) { const z = t * (h - (art === 2 ? 0.62 : 0.78)), x = s * (w + 0.01), R = [[-0.33, 0.2], [-0.16, 0], [0.16, 0], [0.33, 0.2], [0.33, 0.46], [0.16, 0.64], [-0.16, 0.64], [-0.33, 0.46]]; F(R.map(([a, y]) => [x, y, z + a]), [s, 0, 0], T, GUMMI); F([[x + s * 0.004, 0.18, z - 0.14], [x + s * 0.004, 0.18, z + 0.14], [x + s * 0.004, 0.46, z + 0.14], [x + s * 0.004, 0.46, z - 0.14]], [s, 0, 0], T, 0x7c7f82) }
+    F([[s * (w - 0.42), 0.6, h + 0.006], [s * (w - 0.08), 0.6, h + 0.006], [s * (w - 0.08), 0.72, h + 0.006], [s * (w - 0.42), 0.72, h + 0.006]], [0, 0, 1], T, 0xaeb4b4); F([[s * (w - 0.34), 0.64, -h - 0.006], [s * (w - 0.08), 0.64, -h - 0.006], [s * (w - 0.08), 0.78, -h - 0.006], [s * (w - 0.34), 0.78, -h - 0.006]], [0, 0, -1], T, 0x6b1210)
+  }
+  const quer = (a, za, c2, zb, wa, wb, n, key, col) => F([[-wa, a, za], [wa, a, za], [wb, c2, zb], [-wb, c2, zb]], n, key, col)
+  quer(0.24, h, 0.68, h, w, w, [0, 0, 1]); quer(0.68, h, y0, u1, w, w, [0, 1, 0.2]); quer(y1, o1, y1, o0, wo, wo, [0, 1, 0]); quer(y0, u0, heck, -h, w, w, [0, 1, 0]); quer(0.24, -h, heck, -h, w, w, [0, 0, -1])
+  quer(0.28, h + 0.004, 0.45, h + 0.004, w, w, [0, 0, 1], T, KUNST); quer(0.28, -h - 0.004, 0.47, -h - 0.004, w, w, [0, 0, -1], T, KUNST)
+  scheibe(b, [[-wu, y0, u1], [wu, y0, u1], [wo, y1, o1], [-wo, y1, o1]], 'front', [0, 0.4, 1]); scheibe(b, [[wu, y0, u0], [-wu, y0, u0], [-wo, y1, o0], [wo, y1, o0]], 'front', [0, 0.4, -1])
+}
 // Einschussreihen an den Flanken, dunkle Löcher mit blankem Rand
 function schuesse(b, r, x, L) {
   for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const z = (r() - 0.5) * L * 0.62, y = 0.6 + r() * 0.12; b.at(s * x, 0, z, s * Math.PI / 2, q => { wandFleck(q, r() < 0.5 ? 'garbe1' : 'garbe2', 0.008, y - 0.006, 0, 0.95, 0.5, 0xb9b4aa); wandFleck(q, r() < 0.5 ? 'garbe1' : 'garbe2', 0, y, 0.002, 0.95, 0.5, 0x0c0b0a) }) }

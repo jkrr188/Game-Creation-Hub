@@ -6,6 +6,7 @@
 //   { n: [nx, nz, c] }       Fassade: von hinten (Kamera hinter der Ebene n·p = c) wird das Stück weggelassen
 //   { x, z, von, bis }       Fern-/Nahform: sichtbar von `von` bis `bis` Meter Abstand zum Punkt (x, z)
 //   { fein: true }           nur Aufsatz (Leisten, Zierrat): kleine Teile fallen in der Ferne auch bei Wandmaterialien weg
+//   { …, licht: true }       steht auf jeden Abstand im Schatten-Mesh (mittlere Autoform)
 //   { schatten: false }      wirft keinen Schatten;  { nurSchatten: true } = steht nur im Schatten-Mesh
 import * as THREE from 'three/webgpu'
 import { bauMesh, BAU_MATS } from './mats.js'
@@ -15,7 +16,8 @@ const RASTER = 24, RAND = 2.5
 function reichweite(key, s, l, fein) {
   if (/^rahmen|^fensterbank/.test(key)) return s < 0.22 ? 80 : 0
   if (key === 'metall_schwarz' || key === 'zink' || key === 'mast') return s < 0.12 ? (l > 0.8 ? 75 : 45) : 0
-  if (key === 'schutt' || key === 'bretter' || key === 'papier' || key === 'wrack') return s < 0.36 ? Math.max(28, Math.min(140, s * 420)) : 0
+  if (key === 'schutt' || key === 'bretter' || key === 'papier' || key === 'wrack') return s < 0.36 ? Math.max(28, Math.min(140, s * (key === 'schutt' ? 300 : 420))) : 0
+  if (/^ziegel/.test(key)) return s < 1.1 ? Math.max(55, s * 130) : 0 // Flecken abgeplatzten Putzes
   if (key === 'griff' || key === 'chrom' || key === 'kunststoff') return s < 0.1 ? 40 : 0
   return fein && s < 0.32 ? 95 : 0
 }
@@ -38,13 +40,13 @@ export function auswahlGruppe(batch, { tier = 'medium', name = 'bau', auge, sonn
       const lim = ort ? 0 : stufe(reichweite(key, e[1], e[0], g?.fein))
       const id = (g ? nr(g) : 0) + '|' + lim + (ort ? '' : '|' + Math.floor((x0 + x1) / 2 / RASTER) + '|' + Math.floor((z0 + z1) / 2 / RASTER))
       let s = stuecke.get(id)
-      if (!s) stuecke.set(id, (s = { rufe: [], n: 0, lim, g, an: true, x0, y0, z0, x1, y1, z1 }))
+      if (!s) stuecke.set(id, (s = { key, rufe: [], n: 0, lim, g, an: true, x0, y0, z0, x1, y1, z1 }))
       s.rufe.push(i0, i1); s.n += i1 - i0
       s.x0 = Math.min(s.x0, x0); s.y0 = Math.min(s.y0, y0); s.z0 = Math.min(s.z0, z0); s.x1 = Math.max(s.x1, x1); s.y1 = Math.max(s.y1, y1); s.z1 = Math.max(s.z1, z1)
     }
-    const wirft = !def.em && def.role !== 'glass' && !def.po && !(def.alpha && !def.cut), sammeln = wirft && !def.cut && !def.zwei
+    const wirft = !def.em && def.role !== 'glass' && !def.po && !(def.alpha && !def.cut), sammeln = wirft && !def.cut && !def.zwei, ohne = /^rahmen|^felge$/.test(key)
     const nv = P.length / 3, T = nv > 65535 ? Uint32Array : Uint16Array, r = [...stuecke.values()]
-    if (sammeln) schatten.push([P, I, r.filter(s => s.g?.schatten !== false && (!s.lim || s.lim >= 55) && !(s.g?.bis && s.g.fern))])
+    if (sammeln && !ohne) schatten.push([P, I, r.filter(s => s.g?.schatten !== false && (!s.lim || s.lim >= (key === 'schutt' ? 80 : 55)) && !(s.g?.bis && s.g.fern))])
     const sicht = r.filter(s => !s.g?.nurSchatten), voll = new T(sicht.reduce((a, s) => a + s.n, 0)); let o = 0
     if (!voll.length) continue
     for (const s of sicht) { s.a = o; for (let i = 0; i < s.rufe.length; i += 2) for (let j = s.rufe[i]; j < s.rufe[i + 1]; j++) voll[o++] = I[j] }
@@ -82,7 +84,7 @@ export function auswahlGruppe(batch, { tier = 'medium', name = 'bau', auge, sonn
     const m = s.lim * zoom * (s.an ? 1.06 : 1); return dx * dx + dy * dy + dz * dz < m * m
   }
   function imLicht(s, halb) { // Abstand quer zum Sonnenstrahl: nur was über dem Schattenbild liegt, kann hineinwerfen
-    if (s.g?.x != null) { const d = Math.hypot(s.g.x - c.x, s.g.z - c.z); if (s.g.nurSchatten ? false : d < (s.g.von || 0) || (s.g.bis && d >= s.g.bis)) return false }
+    if (s.g?.x != null && !s.g.licht) { const d = Math.hypot(s.g.x - c.x, s.g.z - c.z); if (s.g.nurSchatten ? false : d < (s.g.von || 0) || (s.g.bis && d >= s.g.bis)) return false }
     const x = (s.x0 + s.x1) / 2 - c.x, y = (s.y0 + s.y1) / 2 - c.y, z = (s.z0 + s.z1) / 2 - c.z, k = x * L.x + y * L.y + z * L.z
     return Math.hypot(x - L.x * k, y - L.y * k, z - L.z * k) < halb * 1.42 + 5 + Math.hypot(s.x1 - s.x0, s.y1 - s.y0, s.z1 - s.z0) / 2
   }

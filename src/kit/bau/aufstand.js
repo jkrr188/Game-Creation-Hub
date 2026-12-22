@@ -141,7 +141,7 @@ const SZENEN = {
     for (let i = 0; i < 3; i++) reifenstapel(b, r, -2.5 + i * 2.3, 2.2 + r() * 0.4, 1 + r.int(1, 2)); palette(b, r, M(-2.95, 0.6, 1.3, 0.5, -0.3, 0.1)); palette(b, r, M(3.35, 0.55, 0.5, -0.9, -0.35, -0.1)); S.kasten(-2.9, 0.55, 1.2, 1.0, 1.1, 0.6)
     bodenFleck(b, 'brand1', 0, 0.013, 0.4, 8, 6.5, 0x0d0b0a); bodenFleck(b, 'brand2', 1.5, 0.014, 2.6, 4, 4, 0x14110f); bodenFleck(b, 'oel', -1.4, 0.015, 2.9, 2.6, 2, 0x0c0b0b)
     for (let i = 0; i < (b.grob ? 6 : 34); i++) brocken(b, r, (r() - 0.5) * 8, 0, 0.4 + (r() - 0.3) * 5, 0.03 + r() * 0.09, r() < 0.5 ? 0x2c2825 : undefined)
-    S.brand(1.9, 1.2, -1.15, 1.25); S.brand(-1.6, 0.5, 1.5, 0.75, false); S.brand(2.6, 2.0, 0.2, 0.7, false)
+    S.brand(1.9, 1.2, -1.15, 1.25); S.brand(-3.0, 0.75, 0.9, 0.75, false); S.brand(2.6, 2.0, 0.2, 0.7, false)
   },
   // Turm der Bewohner mitten auf der Kreuzung: Reifenring, Möbelberg, Mast mit Zeichen und vier Bannern
   turm(S) {
@@ -155,7 +155,7 @@ const SZENEN = {
     stange(b, 'mast', [0, 0, 0], [0.06, H, 0], 0.09, 0.055, 8); b.box('mast', [0.05, H - 0.4, 0], [3.6, 0.07, 0.07]); b.box('mast', [0.05, H - 0.4, 0], [0.07, 0.07, 3.6])
     // Zeichen auf vier Tafeln in alle Richtungen, Tücher an den Auslegern
     for (let i = 0; i < 4; i++) b.at(0.05, 0, 0, i * Math.PI / 2, q => { q.box({ pz: 'bretter', nz: 'bretter' }, [0, H + 0.75, 0.5], [1.5, 1.5, 0.04], { color: 0x39332c }); aufdruck(q, 'giebel', [0, H + 0.72, 0.53], [1, 0, 0], [0, 1, 0], 1.35, 1.35, HELL, [0, 0, 1]); stange(q, 'mast', [-0.7, H + 0.1, 0.48], [0, H - 0.4, 0], 0.02, 0.02, 3); stange(q, 'mast', [0.7, H + 0.1, 0.48], [0, H - 0.4, 0], 0.02, 0.02, 3) })
-    for (let i = 0; i < 4; i++) b.at(0.05, 0, 0, i * Math.PI / 2, q => { q.box({ pz: 'papier' }, [0, H - 1.5, 1.82], [1.5, 2.1, 0.01], { color: i % 2 ? 0x9a3a2a : 0xc8bfa6 }); aufdruck(q, i % 2 ? 'hand' : 'schluessel', [0, H - 1.5, 1.835], [1, 0, 0], [0, 1, 0], 1.3, 1.5, i % 2 ? HELL : 0x7a1f16, [0, 0, 1]) })
+    for (let i = 0; i < 4; i++) b.at(0.05, 0, 0, i * Math.PI / 2, q => { q.box({ pz: 'papier' }, [0, H - 1.5, 1.82], [1.5, 2.1, 0.01], { color: i % 2 ? 0x2b5552 : 0xc8bfa6 }); aufdruck(q, i % 2 ? 'hand' : 'schluessel', [0, H - 1.5, 1.835], [1, 0, 0], [0, 1, 0], 1.3, 1.5, i % 2 ? HELL : 0x2b3f55, [0, 0, 1]) })
     bodenFleck(b, 'staub', 0, 0.013, 0, 9, 9, 0x5c554b); bodenFleck(b, 'brand2', 1.4, 0.014, 2.6, 4, 4, 0x100e0c)
     aufdruck(b, 'viertel', [0, 0.022, 4.6], [1, 0, 0], [0, 0, -1], 5.4, 1.35, HELL, [0, 1, 0]); aufdruck(b, 'bleiben', [0, 0.022, -4.6], [-1, 0, 0], [0, 0, 1], 5.4, 1.1, HELL, [0, 1, 0])
     S.brand(1.85, 0.8, 1.75, 0.8); S.brand(-1.9, 0.75, -1.7, 0.65, false)
@@ -163,8 +163,8 @@ const SZENEN = {
   // Wand der Namen, 7 m breit, Rücken bei z = 0, Blick nach +z
   wand(S) {
     const { b, r } = S, w = 7
-    for (let i = 0; i < 6; i++) { const x = -w / 2 + (i + 0.5) * w / 6; b.box('bretter', [x, 1.45, 0.05], [w / 6 - 0.02, 2.5 + (i % 2) * 0.16, 0.05], { color: [0x4b4a44, 0x565048, 0x45484a][i % 3] }); b.box('bretter', [x, 0.7, -0.35], [0.09, 1.7, 0.09], { rotX: 0.5, color: 0x6d5c47 }) }
-    aufdruck(b, 'hand', [0, 1.62, 0.085], [1, 0, 0], [0, 1, 0], 2.1, 2.1, 0xc9a24a, [0, 0, 1]); for (const s of [-1, 1]) aufdruck(b, 'namen', [s * 2.25, 1.55, 0.085], [1, 0, 0], [0, 1, 0], 1.9, 1.9, 0xd6d0bf, [0, 0, 1])
+    for (let i = 0; i < 6; i++) { const x = -w / 2 + (i + 0.5) * w / 6; b.box('bretter', [x, 1.45, 0.05], [w / 6 - 0.02, 2.5 + (i % 2) * 0.16, 0.05], { color: [0x8f8c80, 0xa09684, 0x868a8a][i % 3] }); b.box('bretter', [x, 0.7, -0.35], [0.09, 1.7, 0.09], { rotX: 0.5, color: 0x6d5c47 }) }
+    aufdruck(b, 'hand', [0, 1.62, 0.085], [1, 0, 0], [0, 1, 0], 2.1, 2.1, 0xe0ac3c, [0, 0, 1]); for (const s of [-1, 1]) aufdruck(b, 'namen', [s * 2.25, 1.55, 0.085], [1, 0, 0], [0, 1, 0], 1.9, 1.9, 0xd6d0bf, [0, 0, 1])
     aufdruck(b, 'banner', [0, 2.55, 0.088], [1, 0, 0], [0, 1, 0], 3.0, 0.42, HELL, [0, 0, 1])
     for (let i = 0; i < (b.grob ? 14 : 44); i++) { const x = (r() - 0.5) * (w - 0.5), y = 0.75 + r() * 1.2; if (Math.abs(x) < 1) continue; zettel(b, r, x, y, 0.1 + r() * 0.01); if (!b.grob && r() < 0.6) b.box({ pz: T }, [x, y + 0.03, 0.118], [0.11, 0.13, 0.001], { color: r.pick([0x5a5148, 0x6e6257, 0x4b5560]) }) }
     // Stufen aus Kisten mit Kerzen, Blumen in Eimern
@@ -181,7 +181,7 @@ const SZENEN = {
     const horn = new THREE.CylinderGeometry(0.42, 0.09, 0.62, b.grob ? 8 : 14, 1, true)
     for (let i = 0; i < 4; i++) for (const y of [H + 0.1, H - 0.85]) b.at(0, 0, 0, i * Math.PI / 2 + (y > H ? 0 : 0.35), c => { c.geo(T, horn, M(0, y, 0.75, 0, Math.PI / 2 + 0.12), { uv: 'box', color: 0xb9bcb8 }); c.geo('innen_dunkel', ZYL, M(0, y - 0.03, 0.98, 0, Math.PI / 2 + 0.12, 0, 0.37, 0.01, 0.37), { uv: 'box' }); c.box(T, [0, y + 0.02, 0.36], [0.24, 0.24, 0.26], { color: 0x3b3e42 }) })
     horn.dispose(); stange(b, 'mast', [0, H, 0], [0, H + 3, 0], 0.03, 0.012, 4); b.box('blaulicht', [0, H + 0.62, 0], [0.18, 0.2, 0.18])
-    for (let q = 0; q < 4; q++) b.at(0, 0, 0, q * Math.PI / 2, c => { c.box({ pz: T, nz: T }, [0, 2.6, 0.62], [1.5, 1.1, 0.03], { color: KORDON.blau }); aufdruck(c, 'ring', [-0.42, 2.6, 0.64], [1, 0, 0], [0, 1, 0], 0.62, 0.62, KORDON.weiss, [0, 0, 1]); aufdruck(c, 'kordon', [0.28, 2.6, 0.64], [1, 0, 0], [0, 1, 0], 0.76, 0.22, KORDON.weiss, [0, 0, 1]); if (q % 2 === 0) aufdruck(c, 'giebel', [0.05, 2.55, 0.65], [1, 0, 0], [0, 1, 0], 1.15, 1.15, 0xb8402c, [0, 0, 1]) })
+    for (let q = 0; q < 4; q++) b.at(0, 0, 0, q * Math.PI / 2, c => { c.box({ pz: T, nz: T }, [0, 2.6, 0.62], [1.5, 1.1, 0.03], { color: KORDON.blau }); aufdruck(c, 'ring', [-0.42, 2.6, 0.64], [1, 0, 0], [0, 1, 0], 0.62, 0.62, KORDON.weiss, [0, 0, 1]); aufdruck(c, 'kordon', [0.3, 2.6, 0.64], [1, 0, 0], [0, 1, 0], 0.66, 0.19, KORDON.weiss, [0, 0, 1]); if (q % 2 === 0) aufdruck(c, 'giebel', [0.05, 2.55, 0.65], [1, 0, 0], [0, 1, 0], 1.15, 1.15, 0xd6a640, [0, 0, 1]) })
     S.kasten(0, 1.5, 0, 1.3, 3, 1.3, 'mast')
     // Lagetisch mit Karte unter einer Plane
     S.auf(0, 3.0, 0, s => {
@@ -197,12 +197,12 @@ const SZENEN = {
   // Linienbus quer: 10,5 m entlang x, bemalte Seite nach +z
   bus(S) {
     const { b, r } = S; b.push(M(0, 0, 0, -Math.PI / 2, 0, 0)); bus(b, { r }); b.pop(); S.kasten(0, 1.4, 0, 10.4, 2.8, 2.4, 'wagen')
-    for (const s of [1, -1]) { const x = 1.262 * s, u = [s, 0, 0]; aufdruck(b, 'strasse', [0.3 * s, 0.86, x], u, [0, 1, 0], 6.2, 0.86, HELL, [0, 0, s]); aufdruck(b, 'giebel', [-3.9 * s, 0.95, x], u, [0, 1, 0], 1.3, 1.3, 0xb8402c, [0, 0, s]) }
+    for (const s of [1, -1]) { const x = 1.262 * s, u = [s, 0, 0]; aufdruck(b, 'strasse', [0.3 * s, 0.86, x], u, [0, 1, 0], 6.2, 0.86, HELL, [0, 0, s]); aufdruck(b, 'giebel', [-3.9 * s, 0.95, x], u, [0, 1, 0], 1.3, 1.3, 0xd6a640, [0, 0, s]) }
     banner(b, [-3.6, 3.95, 0.5], [3.6, 3.95, 0.5], 0.95, 'licht'); for (const x of [-3.6, 3.6]) stange(b, 'bretter', [x, 2.7, 0.5], [x, 4.1, 0.5], 0.05, 0.04, 5, 0x7d6a50)
     S.auf(-3.4, -1.95, 0.12, s => { const h = 1.2; for (let i = 0; i < 3; i++) palette(b, r, M(-0.9 + i * 0.95, 0.6, 0, (r() - 0.5) * 0.3, -0.25, (r() - 0.5) * 0.15)); s.kasten(0, h / 2, 0, 2.8, h, 0.6) }); for (let i = 0; i < 4; i++) reifenstapel(b, r, 2.9 + i * 0.7, 1.75 + r() * 0.3, 2 + r.int(0, 2)); S.kasten(3.95, 0.4, 1.8, 2.8, 0.8, 0.7)
     if (!b.grob) for (let i = 0; i < 5; i++) setze(b, r, i % 2 ? 'stuhl' : 'matratze', M(-3 + i * 1.7, 2.95 + (i % 2 ? 0.35 : 0.1), -0.3, r() * 3, i % 2 ? 0.3 : Math.PI / 2, 0.2))
     bodenFleck(b, 'brand1', 0, 0.013, 0, 12, 7, 0x0e0c0b); for (let i = 0; i < (b.grob ? 6 : 30); i++) brocken(b, r, (r() - 0.5) * 11, 0, (r() < 0.5 ? -1 : 1) * (1.4 + r() * 1.6), 0.04 + r() * 0.1)
-    S.brand(3.1, 2.55, 0, 1.1); S.brand(-1.3, 1.5, 0.9, 0.7, false); S.brand(4.2, 0.7, 1.9, 0.7, false)
+    S.brand(3.1, 2.55, 0, 1.1); S.brand(-3.9, 0.55, 2.35, 0.7, false); reif(b, -3.9, 0.13, 2.35); reif(b, -3.8, 0.34, 2.4); S.brand(4.2, 0.7, 1.9, 0.7, false)
   },
 }
 export const szenen = Object.keys(SZENEN)
@@ -218,6 +218,6 @@ export function lichtkegel(liste, staerke = 1) {
   for (const k of liste) { a.set(...k.p); z.set(...k.z).sub(a); u.set(-z.z, 0, z.x).normalize(); v.crossVectors(z, u).normalize(); const b0 = P.length / 3
     for (let i = 0; i <= n; i++) { const w = i / n * 6.283, x = Math.cos(w), y = Math.sin(w); P.push(a.x + u.x * x * 0.8 + v.x * y * 0.4, a.y + u.y * x * 0.8 + v.y * y * 0.4, a.z + u.z * x * 0.8 + v.z * y * 0.4, a.x + z.x + (u.x * x + v.x * y) * k.r, a.y + z.y + (u.y * x + v.y * y) * k.r, a.z + z.z + (u.z * x + v.z * y) * k.r); C.push(staerke, staerke, staerke, 0, 0, 0); if (i < n) { const q = b0 + i * 2; I.push(q, q + 1, q + 3, q, q + 3, q + 2) } } }
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I)
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x8fa0bc, vertexColors: true, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }))
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x8fa0bc, vertexColors: true, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }))
   m.name = 'lichtkegel'; m.castShadow = m.receiveShadow = m.userData.castShadow = false; m.userData.ownMat = true; m.renderOrder = 4; m.raycast = () => { }; return m
 }

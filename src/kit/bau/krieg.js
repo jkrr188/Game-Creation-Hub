@@ -316,9 +316,9 @@ export function krieg({ seed = 1, k = 1, tier = 'high', kulisse = false, sammel 
       const male = (n, x, y, w, h, f, z = 0.016) => { const [u0, v0, u1, v1] = zeichen(n); flaeche(b, 'zeichen', [[x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z]], { uvs: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], n: [0, 0, 1], color: f }) }
       for (let t = 0, da = 0; t < 9 && da < (rich ? 2 : 1); t++) {
         const a = q(), x = (q() - 0.5) * (L - 1), f = FARBE[Math.floor(q() * FARBE.length)]
-        if (a < 0.4) { const g = 0.9 + q() * 0.7, y = 0.75 + g / 2 + q() * 0.4; if (frei(x - g / 2, y - g / 2, x + g / 2, y + g / 2)) { male('giebel', x, y, g, g, f); da++ } }
+        if (a < 0.4) { const g = 0.9 + q() * 0.7, y = 0.75 + g / 2 + q() * 0.4; if (frei(x - g / 2, y - g / 2, x + g / 2, y + g / 2)) { male('giebel', x, y, g, g, [0xd3cbb6, 0x1c1b1a, 0xb07a1c, 0x24476b][Math.floor(q() * 4)]); da++ } }
         else if (a < 0.78) { const [n, w, h] = SATZ[Math.floor(q() * SATZ.length)], y = 1.2 + q() * 0.5, k = 0.7 + q() * 0.4; if (frei(x - w * k / 2, y - h * k / 2, x + w * k / 2, y + h * k / 2)) { male(n, x, y, w * k, h * k, f); da++ } }
-        else if (frei(x - 0.55, 1.0, x + 0.55, 2.2)) { b.box({ pz: 'papier' }, [x, 1.6, 0.012], [0.9, 1.15, 0.001], { color: 0xb9bdb8 }); male('ring', x, 1.86, 0.4, 0.4, 0x1f2b45, 0.014); male('kordon', x, 1.5, 0.74, 0.16, 0x1f2b45, 0.014); male('namen', x, 1.24, 0.7, 0.26, 0x2a2c30, 0.014); if (q() < 0.6) male('giebel', x + 0.05, 1.6, 1.0, 1.0, 0x8e2f24, 0.018); da++ }
+        else if (frei(x - 0.55, 1.0, x + 0.55, 2.2)) { b.box({ pz: 'papier' }, [x, 1.6, 0.012], [0.9, 1.15, 0.001], { color: 0xb9bdb8 }); male('ring', x, 1.86, 0.4, 0.4, 0x1f2b45, 0.014); male('kordon', x, 1.5, 0.74, 0.16, 0x1f2b45, 0.014); male('namen', x, 1.24, 0.7, 0.26, 0x2a2c30, 0.014); if (q() < 0.6) male('giebel', x + 0.05, 1.6, 1.0, 1.0, 0xb07a1c, 0.018); da++ }
       }
     },
     balkon(b, x, y, w) {

@@ -6,7 +6,7 @@ import { Batch, Colliders, seeded } from './geo.js'
 import { bauMesh, licht, setzeNacht } from './mats.js'
 import { krieg, kriegsluft, baumForm, flaeche } from './krieg.js'
 import { batchGroup, cyl } from './moebel.js'
-import { autoForm, streifenwagen, streifenRest, KORDON } from './wagen.js'
+import { autoForm, autoFern, streifenwagen, streifenRest, KORDON } from './wagen.js'
 import { haus } from './haus.js'
 import { PREFS } from '../prefs.js'
 
@@ -61,7 +61,7 @@ const VORLAGEN = {
 const FERN = {
   baum: [[b => baumForm(b, { karten: 44 }), 34], [b => baumForm(b, { karten: 20, gross: 1.5 }), 80]],
   baum_einfach: [[b => baumForm(b, { karten: 20, gross: 1.5 }), 45]],
-  auto: [[b => autoForm(b, 4.4, 1.8, 1.45, 0), 42]], kombi: [[b => autoForm(b, 4.7, 1.85, 1.5, 1), 42]], klein: [[b => autoForm(b, 3.7, 1.7, 1.5, 2), 42]], streife: [[b => streifenwagen(b), 42]],
+  auto: [[b => autoForm(b, 4.4, 1.8, 1.45, 0), 42], [b => autoFern(b, 4.4, 1.8, 1.45, 0), 85]], kombi: [[b => autoForm(b, 4.7, 1.85, 1.5, 1), 42], [b => autoFern(b, 4.7, 1.85, 1.5, 1), 85]], klein: [[b => autoForm(b, 3.7, 1.7, 1.5, 2), 42], [b => autoFern(b, 3.7, 1.7, 1.5, 2), 85]], streife: [[b => streifenwagen(b), 42], [b => autoFern(b, 4.4, 1.8, 1.45, 0, true), 85]],
 }
 for (const k of ['auto', 'kombi', 'klein']) FERN[k + '_schuss'] = FERN[k]
 // Marke einer Fassadenebene, gleiche Ebene = gleiches Objekt
@@ -83,12 +83,12 @@ class Inst {
   sammle(sam, tier, still) {
     const orte = {}
     for (const [name, items] of this.list) {
-      const formen = [[VORLAGEN[name], 0], ...(FERN[name] || [])], ab = still ? formen.length - 1 : tier === 'low' ? Math.min(1, formen.length - 1) : 0
+      const formen = [[VORLAGEN[name], 0], ...(FERN[name] || [])], auto = formen.length === 3 && !name.startsWith('baum'), ab = still ? (auto ? 1 : formen.length - 1) : tier === 'low' ? Math.min(1, formen.length - 1) : 0
       orte[name] = items.map(it => {
         const b = new Batch(sam); b.remap = { auto_lack: 'auto_lack_vc', tonne: 'tonne_vc' }; b.tint = it.color ?? 0xffffff; b.push(it.m)
-        const e = it.m.elements, sp = []
+        const e = it.m.elements, sp = [] // Autos: die mittlere Form wirft den Schatten, auf jeden Abstand
         for (let f = ab; f < formen.length; f++) {
-          if (formen.length > 1 && !still) b.seg = { x: e[12], z: e[14], von: f === ab ? 0 : formen[f][1], bis: formen[f + 1]?.[1] || 0 }
+          if (formen.length > 1 && (!still || auto)) b.seg = { x: e[12], z: e[14], von: f === ab ? 0 : formen[f][1], bis: formen[f + 1]?.[1] || 0, ...(!auto ? 0 : f === 1 && !still ? { licht: true } : { schatten: false }) }
           else b.seg = still
           const v0 = sam.buckets.get('auto_lack_vc')?.pos.length / 3 || 0
           b.grob = f > 0; formen[f][0](b)

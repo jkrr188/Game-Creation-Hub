@@ -166,7 +166,9 @@ export function zeichenAtlas() {
     const schablone = (w, h, n) => { g.fillStyle = '#000'; for (let i = 1; i < n; i++) g.fillRect(w * i / n - 2, 0, 4, h); g.fillStyle = '#fff' } // Stege wie bei einer Schablone
     feld('kordon', (w, h) => satz('KORDON', w, h)); feld('sperrzone', (w, h) => { satz('SPERRZONE', w, h); schablone(w, h, 9) })
     feld('halt', (w, h) => satz('HALT', w, h)); feld('kontrolle', (w, h) => { satz('KONTROLLE', w, h); schablone(w, h, 9) })
-    feld('k7', (w, h) => satz('K7', w, h)); feld('ring', (w, h) => { g.lineCap = 'butt'; g.lineWidth = 26; g.beginPath(); g.arc(w / 2, h / 2 + 8, 66, -1.1, 4.24); g.stroke(); g.fillRect(w / 2 - 13, 8, 26, 104) })
+    feld('k7', (w, h) => satz('K7', w, h)); feld('ring', (w, h) => { // Sechseck, von zwei Schlagbäumen durchzogen
+      const m = w / 2, R = w * 0.43; g.lineJoin = 'miter'; g.lineWidth = w * 0.1; g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(m + Math.cos(i * Math.PI / 3 + Math.PI / 6) * R, h / 2 + Math.sin(i * Math.PI / 3 + Math.PI / 6) * R); g.closePath(); g.stroke()
+      g.fillRect(m - R * 0.86, h / 2 - w * 0.13, R * 1.72 * 0.72, w * 0.1); g.fillRect(m - R * 0.86 + R * 1.72 * 0.28, h / 2 + w * 0.03, R * 1.72 * 0.72, w * 0.1) })
     feld('karo', (w, h) => { for (let x = 0; x < w; x += 20) for (let j = 0; j < 2; j++) if ((x / 20 + j) % 2) g.fillRect(x, j * h / 2, 20, h / 2) })
     feld('schraffe', (w, h) => { for (let x = -h; x < w; x += 52) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 26, h); g.lineTo(x + 26 + h, 0); g.lineTo(x + h, 0); g.fill() } })
     // Pinsel: mehrere leicht versetzte Striche, Farbnasen, dann Riefen und Abplatzer
