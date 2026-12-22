@@ -6,6 +6,7 @@ import { fog as fogNode, rangeFogFactor, densityFogFactor, exponentialHeightFogF
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'
 import { PREFS, shadowsOn, pick } from './prefs.js'
 import { atLeast, tierShadowSize } from './tiers.js'
+import { PS1_NEBEL, ps1Art, ps1Flaeche, ps1Himmel, ps1Luft, ps1Zeit } from './ps1.js'
 
 // Rollen-Farben pro Stil. Spiele nennen nur Rollen, nie Materialien.
 const PALETTES = {
@@ -71,15 +72,21 @@ function toonGradient(style) {
 // Randlicht (Toon): helle Kante, wo die Fläche von der Kamera wegzeigt – lässt Figuren vom Hintergrund abheben
 const rim = (k, col) => pow(float(1).sub(saturate(dot(normalView, positionViewDirection))), 3).mul(k).mul(vec3(...col))
 // Retro: Ecken auf ein Bildschirm-Raster (360 Zeilen) einrasten lassen – das typische PS1-Wackeln
-const retroGrid = uniform(new THREE.Vector2(160, 120))
-export const setRetroAspect = a => { retroGrid.value.set(Math.round(180 * Math.max(0.5, a || 1.78)), 180) }
+const retroGrid = uniform(new THREE.Vector2(160, 120)), retroWackeln = uniform(1), retroNah = uniform(new THREE.Vector2(1.2, 2.6))
+/** Raster je Bild: a = Seitenverhältnis, k = Wackel-Stärke (PREFS.wackeln: 0 aus, 1 normal, über 1 gröberes Raster), ruhig = Ego-Shooter:
+ *  bis 2,5 m gar nicht, volle Stärke erst ab 9 m – beim Zielen bleibt alles vor der Waffe still */
+export function setRetroAspect(a, k = 1, ruhig = false) {
+  const z = 180 / Math.max(1, k)
+  retroGrid.value.set(Math.round(z * Math.max(0.5, a || 1.78)), z); retroWackeln.value = Math.min(1, Math.max(0, k))
+  ruhig ? retroNah.value.set(2.5, 9) : retroNah.value.set(1.2, 2.6)
+}
 // Stärke hängt nur vom Ort der Ecke ab (gemeinsame Ecken bleiben zusammen, keine Risse). Ohne Einrasten bleiben:
 // ganz nah/hinter der Kamera (Waffe ruhig, keine zerrissenen Dreiecke), Bodenhöhe (Markierungen flimmern sonst durch die Straße), Ferne
 const snapVertex = Fn(() => {
   const p = cameraProjectionMatrix.mul(cameraViewMatrix).mul(positionWorld).toVar()
   const w = p.w.max(0.5)
   const xy = p.xy.div(w).mul(retroGrid).round().div(retroGrid).mul(w)
-  const k = smoothstep(1.2, 2.6, p.w).mul(float(1).sub(smoothstep(14, 40, p.w))).mul(smoothstep(0.2, 0.7, positionWorld.y))
+  const k = smoothstep(retroNah.x, retroNah.y, p.w).mul(retroWackeln).mul(float(1).sub(smoothstep(14, 40, p.w))).mul(smoothstep(0.2, 0.7, positionWorld.y))
   return vec4(mix(p.xy, xy, k), p.zw)
 })
 // Neon: leuchtendes Gitter in Welt-Koordinaten (4 m), unabhängig von UVs – Cyan nah, Magenta fern
@@ -206,13 +213,14 @@ export function makeMaterial(style, role, opts = {}) {
   style = styleId(style)
   const pal = PALETTES[style] || PALETTES[styleBase(style)] || PALETTES.toon, base = styleBase(style), S = STYLES[style]
   const color = opts.color ?? pal[role] ?? 0xff00ff
+  const ps1 = style === 'retro' && (opts.ps1 ?? ps1Aktiv) // Ego-Shooter: Retro als PS1-Shooter (ps1.js)
   let m
   if (base === 'toon') {
     m = new THREE.MeshToonMaterial({ color, gradientMap: toonGradient(style) })
   } else if (style === 'miniatur') { // Spielzeug: glattes, glänzendes Plastik
     m = new THREE.MeshPhysicalMaterial({ color, roughness: role === 'ground' || role === 'tree' ? 0.75 : 0.32, metalness: 0, clearcoat: role === 'ground' ? 0 : 0.7, clearcoatRoughness: 0.2 })
   } else if (style === 'retro') { // PS1: einfaches Lambert-Licht, keine Glanzpunkte
-    m = new THREE.MeshLambertMaterial({ color })
+    m = new THREE.MeshLambertMaterial({ color, flatShading: !!ps1 })
   } else if (base === 'lowpoly') {
     m = new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.95, metalness: 0 })
   } else {
@@ -233,7 +241,8 @@ export function makeMaterial(style, role, opts = {}) {
     const r = opts.texRepeat ?? 1
     const rep = t => repeated(t, r)
     m.color = new THREE.Color(0xffffff)
-    if (flat) m.colorNode = style === 'miniatur' ? flatColor(T.map, 1.5, 1.35) : pastelColor(T.map)
+    if (ps1) ps1Flaeche(m, { map: T.map, rep: r, art: ps1Art(role, opts.key) })
+    else if (flat) m.colorNode = style === 'miniatur' ? flatColor(T.map, 1.5, 1.35) : pastelColor(T.map)
     else if (style === 'comic') m.colorNode = comicColor(T.map, r)
     else if (S?.tex === 'soft') m.colorNode = softColor(T.map, r)
     else m.map = rep(T.map)
@@ -250,14 +259,16 @@ export function makeMaterial(style, role, opts = {}) {
       if (T.aoMap) m.aoMap = rep(T.aoMap)
       if (T.metal != null) { m.metalness = T.metal; if (T.metal > 0.5) m.envMapIntensity = 1.2 }
       if (style === 'neon') { m.roughnessMap = null; m.roughness = NEON_ROUGH[role] ?? 0.5 } // nass
-    } else if (!opts.vertexColors) m.color.lerp(new THREE.Color(pal[role] ?? 0xffffff), { toon: 0.3, comic: 0.16, aquarell: 0.3, retro: 0.25, lowpoly: 0.25, miniatur: 0.15 }[style] ?? 0.15)
+    } else if (!opts.vertexColors && !ps1) m.color.lerp(new THREE.Color(pal[role] ?? 0xffffff), { toon: 0.3, comic: 0.16, aquarell: 0.3, retro: 0.25, lowpoly: 0.25, miniatur: 0.15 }[style] ?? 0.15)
     if (T.tint != null) m.color.multiply(new THREE.Color(T.tint))
     if (style === 'neon') m.color.multiplyScalar(0.3) // Nacht: Bilder dunkel, Licht kommt von Kanten, Gitter und Figuren
-  } else if (role === 'ground' && !flat) {
+  } else if (ps1 && !opts.map && !opts.emissive && role !== 'glass') ps1Flaeche(m, { art: ps1Art(role, opts.key) })
+  else if (role === 'ground' && !flat) {
     m.map = repeated(noiseTex(style, pal.ground, pal.groundLine), opts.repeat ?? 30)
     m.color = new THREE.Color(0xffffff)
   }
   if (opts.vertexColors) m.vertexColors = true
+  if (ps1 && opts.map && !T && !opts.emissive) ps1Luft(m)
   if (opts.map && !T) { if (flat && !opts.emissive) m.colorNode = flatColor(opts.map); else m.map = opts.map }
   if (opts.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4 }
   if (opts.metalness != null && 'metalness' in m && style !== 'miniatur') m.metalness = opts.metalness
@@ -415,6 +426,7 @@ function dropCsm(l) {
 
 // Licht und Umgebung. quality: low | medium | high | ultra | kino
 // Zuletzt gesetzter Art-Style (für mat()/applyMat() ohne style)
+let ps1Aktiv = false // Retro läuft gerade als PS1-Shooter (ctx.ps1)
 let activeStyle = 'realistic', lowDetail = false // lowDetail: Stufe Niedrig → keine Rausch-Effekte auf Oberflächen (teuer je Pixel)
 export const currentStyle = () => activeStyle
 // Kamera je Stil (Miniatur: höher, steiler – Blick wie auf eine Modell-Landschaft). h = Faktor Höhe, pitch = zusätzliche Neigung (rad)
@@ -430,6 +442,8 @@ export function applyStyle(ctx, style, quality = 'high') {
   style = styleId(style)
   const pal = PALETTES[style], base = styleBase(style), Ls = LIGHT[style]
   activeStyle = style; lowDetail = quality === 'low'
+  const ps1 = ps1Zeit(ctx, style)
+  ps1Aktiv = !!ps1; scene.userData.ps1 = !!ps1 // post.js liest das (Farbtiefe, Auflösung, Farblook)
   // Alte Lichter samt Schattenkarte (Ultra: 4096²) sofort freigeben, nicht erst beim GC
   loeseLichter(ctx)
   // Werkstatt (Ansicht → Licht & Schatten): 'auto' = wie die Stufe (Niedrig: aus), 'off' = aus, Zahl = eigene Schärfe auf jeder Stufe
@@ -473,12 +487,18 @@ export function applyStyle(ctx, style, quality = 'high') {
     scene.backgroundRotation?.set(0, ry, 0); scene.environmentRotation?.set(0, ry, 0)
   } else { scene.background = skyTexture(style); scene.backgroundIntensity = 1; scene.backgroundRotation?.set(0, 0, 0); scene.environmentRotation?.set(0, 0, 0) }
   scene.backgroundBlurriness = 0
+  if (ps1) { // Tageszeit statt immer Abendlila; der Nebel hat die Farbe des Horizonts und liegt hinter der Kampfentfernung
+    sun.intensity = ps1.sonne[0]; sun.color.set(ps1.sonne[1]); hemi.intensity = ps1.himmel[0]; hemi.color.set(ps1.himmel[1]); hemi.groundColor.set(ps1.himmel[2])
+    scene.background = ps1Himmel(ctx.ps1.zeit)
+    const n = ctx.ps1.nebel || 1 // Nebel-Dichte, die das Spiel selbst voreinstellt: herausgerechnet, eigene Regler wirken weiter
+    scene.fog = new THREE.Fog(ps1.nebel, PS1_NEBEL[0] * n, PS1_NEBEL[1] * n)
+  }
   // Noir: Himmel und Dunst gedämpft, damit das Bild nicht grau-milchig wird (Schwarz-Weiß lebt vom Kontrast)
   if (style === 'noir') { scene.backgroundIntensity *= 0.4; scene.fog?.color.multiplyScalar(0.45) }
   // Sonnenstand in Realistisch (world.light: { elevation: 30, azimuth: 40, color, intensity }) – flach = lange Schatten, warmes Licht
   const L = (style === 'realistic' && ctx.light) || {} // Toon/Low-Poly: fester, hoher Sonnenstand (kurze, saubere Schatten)
-  const elDeg = PREFS.sunEl !== 'auto' && SUN_EL[PREFS.sunEl] != null ? SUN_EL[PREFS.sunEl] : L.elevation ?? Ls.el ?? 52
-  const el = elDeg * Math.PI / 180, az = (L.azimuth ?? Ls.az ?? 56) * Math.PI / 180
+  const elDeg = PREFS.sunEl !== 'auto' && SUN_EL[PREFS.sunEl] != null ? SUN_EL[PREFS.sunEl] : L.elevation ?? ps1?.el ?? Ls.el ?? 52
+  const el = elDeg * Math.PI / 180, az = (L.azimuth ?? ps1?.az ?? Ls.az ?? 56) * Math.PI / 180
   ctx.sunOff = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).multiplyScalar(62 * Math.max(1, sd))
   sun.position.copy(ctx.sunOff)
   if (elDeg < 16) sun.shadow.normalBias *= 2 // flache Sonne: lange Schatten, sonst Streifen auf dem Boden
@@ -504,6 +524,7 @@ export function applyStyle(ctx, style, quality = 'high') {
   const end = PREFS.draw < 600 && !ctx.noCut ? Math.max(60, PREFS.draw) : 0
   scene.fogNode = lowFog || end ? fogOf(scene, lowFog, end) : null
   mistRing(scene, end)
+  if (ps1 && !end && !ctx.noCut && scene.fog?.isFog) scene.userData.drawEnd = scene.fog.far // hinter dem Nebel nichts mehr malen
   // Kaskaden-Schatten (große Welten): drei Schattenkarten, nah scharf, fern grob. Nur WebGPU-Renderer (auch WebGL2-Ersatz).
   if (shadows && pick(PREFS.csm, false)) {
     try {

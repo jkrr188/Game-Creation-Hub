@@ -89,7 +89,7 @@ export function createBild(S) {
         const edge = behind || Math.abs(x) > 0.92 || Math.abs(y) > 0.86
         if (edge) { const k = Math.max(Math.abs(x) / 0.92, Math.abs(y) / 0.86, 1e-6); x /= k; y /= k; if (behind && Math.abs(y) < 0.86 && Math.abs(x) < 0.9) x = x < 0 ? -0.92 : 0.92 }
         const d = Math.round(Math.hypot(m.pos.x - pl.pos.x, (m.pos.y ?? 0) - pl.pos.y, m.pos.z - pl.pos.z))
-        const lw = (m.text.length + String(d).length + 5) * 6.6 + 8 // geschätzte Breite der Beschriftung (px)
+        const lw = (m.text.length + String(d).length + 5) * (S.style() === 'retro' && !touch ? 11 : 6.6) + 8 // geschätzte Breite der Beschriftung (px)
         let px = (x * 0.5 + 0.5) * W2, py = (-y * 0.5 + 0.5) * H2
         if (!edge) px = clamp(px, lw / 2 + 4, W2 - lw / 2 - 4) // Beschriftung nie abgeschnitten
         list.push({ id, m, px, py, d, edge, lw, compact: false })
@@ -120,7 +120,7 @@ export function createBild(S) {
     hud.update?.({ hp: pl.hp, maxHp: pl.maxHp, score: g.score, wave: g.wave, info: g.info ?? (free || !S.waves ? `${S.ki.liste().length} Gegner` : undefined), combo: g.combo, chips: '', ammo: [], speed: 0, cam: 'ego', enemies: S.ki.liste().length })
   }
   function applyLook() {
-    applyStyle(ctx, S.style(), S.quality()); envBase = scene.environmentIntensity ?? 1
+    applyStyle(ctx, S.style(), S.quality()); envBase = scene.environmentIntensity ?? 1; fhud.look(S.style())
     for (const e of enemies) setSquad(e.mesh, squadFor(e.squad, S.style()))
     settleTree(scene)
     restyle(root, S.style()); S.viewmodel.rebuild()

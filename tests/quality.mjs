@@ -55,3 +55,24 @@ assert.equal(mesh.geometry, original)
 await simplifyVisuals(mesh, 'low')
 assert.ok(mesh.geometry.index.count < original.index.count)
 console.log('Quality checks passed')
+
+// Stil Retro im Ego-Shooter (src/kit/ps1.js): Licht je Tageszeit, Trennung der Flächen, Regler, Pixelschrift
+{
+  const { PS1_ZEIT, PS1_NEBEL, ps1Art, ps1Zeit } = await import('../src/kit/ps1.js')
+  const { toPrefs, GFX_DEF } = await import('../src/hub/gfx.js')
+  const { ZEITEN } = await import('../src/kit/foot/data.js')
+  assert.deepEqual(Object.keys(PS1_ZEIT).sort(), Object.keys(ZEITEN).sort(), 'jede Tageszeit hat ein Retro-Licht')
+  assert.ok(PS1_NEBEL[0] > 40, 'Nebel beginnt hinter der Kampfentfernung')
+  assert.equal(ps1Zeit({ ps1: { zeit: 'nacht' } }, 'realistic'), null, 'andere Stile bleiben unberührt')
+  assert.equal(ps1Zeit({}, 'retro'), null, 'andere Laufzeiten behalten ihr Retro')
+  assert.equal(ps1Zeit({ ps1: {} }, 'retro'), PS1_ZEIT.abend, 'ohne Tageszeit: Abend')
+  assert.deepEqual(
+    [ps1Art('ground', 'asphalt'), ps1Art('ground', 'gehweg'), ps1Art('wall', 'putz_creme'), ps1Art('crate', 'sandsack')],
+    ['boden', 'gehweg', 'wand', 'deckung'],
+  )
+  assert.equal(toPrefs(GFX_DEF).wackeln, 1)
+  assert.equal(toPrefs({ ...GFX_DEF, wackeln: 0, pixel: 'grob' }).wackeln, 0)
+  const { PIXELSCHRIFT } = await import('../src/kit/pixelschrift.js')
+  assert.equal(Buffer.from(PIXELSCHRIFT.split(',')[1], 'base64').subarray(0, 4).toString(), 'wOF2')
+  console.log('OK   Retro im Ego-Shooter: Licht, Flächen, Regler, Schrift')
+}

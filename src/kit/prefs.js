@@ -29,6 +29,8 @@ export const PREFS = {
   scale: 'auto', // 'auto' | Prozent (33…200): unter 100 = hochskalieren, über 100 = Überabtastung
   upscaler: 'auto', // 'auto' | 'fsr' | 'taau' | 'bilinear'
   sharp: 0.2, // Nachschärfen 0…1 (RCAS)
+  // Retro (Stil): Pixelgröße 'fein' | 'normal' | 'grob', Wackeln der Ecken (0 aus … 2 stark)
+  pixel: 'normal', wackeln: 1,
   // Details
   aniso: 'auto', texq: 1, lod: 1, particles: 1, deco: 1,
   relief: 1, // Boden-Relief: Tiefe der Normal-Bilder + Feinzeichnung der Böden ganz nah (matOpts.nearDetail)

@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { attribute, cross, dFdx, dFdy, dot, float, materialColor, materialEmissive, materialMetalness, materialRoughness, mix, mx_noise_float, normalMap, normalView, positionGeometry, positionView, positionViewDirection, pow, saturate, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { makeMaterial, styleBase, styleIn } from '../styles.js'
+import { ps1Figur, ps1Ort } from '../ps1.js'
 import { libSet } from '../materials.js'
 
 // Schlüssel → Beschreibung. 'lib:<id>' geht immer (UV in Metern, echte Kachelgröße).
@@ -57,7 +58,7 @@ export const waffenLicht = uniform(1)
 // Sonnenfarbe aus der Waffe heraus (viewmodel.js setzt ihn aus der Farbe der Sonne), die Abendstimmung bleibt.
 export const waffenTon = uniform(new THREE.Color(1, 1, 1))
 function egoMaterial(m, d, style) {
-  const base = styleBase(style), vw = attribute('vw', 'vec2'), p = positionGeometry
+  const base = styleBase(style), vw = attribute('vw', 'vec2'), p = style === 'retro' ? ps1Ort(positionGeometry, 90) : positionGeometry // Retro: Muster in 11-mm-Klötzchen
   const grob = mx_noise_float(p.mul(34)), fein = mx_noise_float(p.mul(210))
   // Kratzer nur auf Fasen (vw.x), vom Rauschen in Stücke gebrochen: vorstehende Kanten sind blank, geschützte nicht
   const ab = smoothstep(0.7, 1.08, vw.x.mul(0.72).add(grob.mul(0.42)).add(fein.mul(0.22)).mul(vw.y.mul(0.5).add(0.5)))
@@ -182,7 +183,7 @@ function build(style, key) {
     return m
   }
   // colors: { toon, lowpoly } = eigene Farbe je Stil; styles: ['realistic'] = Bild nur in diesen Stilen; set = fertiger Bildsatz (z. B. world.ground)
-  const opts = { color: d.colors?.[style] ?? d.colors?.[styleBase(style)] ?? d.color }
+  const opts = { key, ps1: true, color: d.colors?.[style] ?? d.colors?.[styleBase(style)] ?? d.color }
   if ((d.lib || d.set) && styleIn(d.styles, style)) {
     let s; try { s = d.set || libSet(d.lib) } catch { s = null }
     if (s) { opts.texSet = d.tint != null || d.metal != null ? { ...s, tint: d.tint, metal: d.metal ?? s.metal } : s; opts.texRepeat = 1 / (d.tile || s.scale || 2) }
@@ -198,6 +199,7 @@ function build(style, key) {
   if (key === 'soldier' || key === 'soldierHit') {
     const rand = pow(float(1).sub(saturate(dot(normalView, positionViewDirection))), 2.5), hit = key === 'soldierHit' ? 1 : 0
     if (style === 'neon') { m.emissive?.set(0x000000); m.emissiveNode = attribute('color', 'vec3').mul(0.55 + hit).add(vec3(1, 0.12, 0.75).mul(rand).mul(1.6)) }
+    else if (style === 'retro') ps1Figur(m, hit)
     else if (style === 'comic') m.emissiveNode = vec3(1, 0.9, 0.7).mul(rand).mul(0.45).add(vec3(1, 0.85, 0.75).mul(hit * 0.5))
   }
   return m
