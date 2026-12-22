@@ -345,7 +345,7 @@ await run('Werkstatt dunkel', { viewport: { width: 1280, height: 720 }, colorSch
   check(cat.bg !== cat.ink && cat.bg === 'rgb(58, 65, 70)', `Assets: aktive Kategorie wie Segment-Schalter (${JSON.stringify(cat)})`)
   await page.waitForTimeout(1300); await zeige(page, 'tab-system')
   const ms = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#metrics .mrow')].map(r => [r.querySelector('dt').textContent, r.querySelector('dd').textContent])))
-  check(Object.keys(ms).length >= 12 && /^\d+$/.test(ms.FPS) && /^\d+,\d ms$/.test(ms['Bildzeit p95']) && /^(\d+,\d\d MB|unbekannt)$/.test(ms['Engine geladen']), `System: Zeilen mit deutschen Zahlen (${JSON.stringify(ms)})`)
+  check(Object.keys(ms).length >= 12 && /^\d+$/.test(ms.FPS) && /^\d{1,3}(\.\d{3})*,\d ms$/.test(ms['Bildzeit p95']) && /^(\d+,\d\d MB|unbekannt)$/.test(ms['Engine geladen']), `System: Zeilen mit deutschen Zahlen (${JSON.stringify(ms)})`)
   // Rückfragen-Karte des Chats (der Chat selbst läuft nur lokal, siehe tests/server.mjs): Karte allein prüfen
   const fr = await page.evaluate(async () => {
     const m = await window.__hub.rueckfragen()
