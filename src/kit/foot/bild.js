@@ -47,7 +47,7 @@ export function createBild(S) {
       rp.y + lerp(S.bewegung.eyeH(lerp(pl.prevCrouch, pl.crouch, S.alpha)), 0.3, deadK) + pl.stepOff - pl.stepNew * (1 - S.alpha) - pl.dip + Math.abs(Math.cos(bob)) * 0.04 * bobK - 0.02 * bobK + vY,
       rp.z - Math.sin(pl.yaw) * seit)
     camera.position.set(viewEye.x + (rndBild() - 0.5) * shake * 0.3, viewEye.y + (rndBild() - 0.5) * shake * 0.3, viewEye.z)
-    camE.set(pl.pitch + pl.punch.y, pl.yaw + pl.punch.x, Math.sin(bob) * 0.006 * bobK + deadK * 0.7 + vRoll)
+    camE.set(pl.pitch + pl.punch.y, pl.yaw + pl.punch.x, Math.sin(bob) * 0.006 * bobK + deadK * 0.7 + vRoll + S.viewmodel.vm.roll.x) // roll = Kopfneigen beim Schuss, dreht nur um die Blickachse
     camera.quaternion.setFromEuler(camE)
     // Zoom hängt direkt am Anlegen (kein Nachziehen), nur das Sprint-Weitwinkel gleitet
     fovRun = lerp(fovRun, pl.sprint ? 6 : 0, 1 - Math.exp(-dt * 10))

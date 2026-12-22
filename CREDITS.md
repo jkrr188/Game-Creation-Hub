@@ -6,6 +6,7 @@
 - Rapier (@dimforge/rapier3d-compat 0.21.0) – Apache-2.0 – https://rapier.rs
 - nipplejs 1.0.4 – MIT
 - esbuild 0.28 – MIT
+- WebXR Input Profiles (`@webxr-input-profiles/assets` 1.0.20, Handmodell „generic-hand“, © 2019 Amazon) – MIT – https://github.com/immersive-web/webxr-input-profiles – Grundform und Gelenke der Ego-Hände in `src/kit/foot/hand-daten.js` (umgerechnet; Handschuh, Ärmel und Haltungen eigene Arbeit), Lizenztext in `src/kit/foot/hand-LICENSE.txt`
 
 ## Textur-Bibliothek (`assets/library/`, alle CC0)
 Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com), CC0, auf 1024 px verkleinert, Vorschaubilder 256 px.
@@ -72,7 +73,7 @@ Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com),
 - `abendrot` „Belfast Sunset (Pure Sky)“ – Dimitrios Savva, Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/belfast_sunset_puresky
 
 ## Assets
-- Alle Modelle sind prozedural (Code in `src/kit/models.js`, `src/kit/foot/` – Waffen, Soldaten – und `src/kit/bau/` – Häuser, Möbel, Stadtviertel), MIT.
+- Alle Modelle außer der Handform (siehe oben) sind prozedural (Code in `src/kit/models.js`, `src/kit/foot/` – Waffen, Soldaten – und `src/kit/bau/` – Häuser, Möbel, Stadtviertel), MIT.
 - Schrift: Rubik (Google Fonts) – OFL.
 - Honda CRF 250 4 stroke dirt-bike von moto man 135 (CC-BY 4.0, https://sketchfab.com/3d-models/honda-crf-250-4-stroke-dirt-bike-15207bdc3a6f47039c85efb7b3ce3f88) → games/dreckflug-mx/assets/honda-crf-250-4-stroke-dirt-bike/
 - 2 stroke dirt-bike von moto man 135 (CC-BY 4.0, https://sketchfab.com/3d-models/2-stroke-dirt-bike-703c2391f70c47bea4f86412c8b4738b) → games/dreckflug-mx/assets/2-stroke-dirt-bike/

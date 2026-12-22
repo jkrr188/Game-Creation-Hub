@@ -553,7 +553,7 @@ export function createKi(S) {
     const pl = S.pl
     if (!e?.alive || n <= 0) return
     const rel = dir ? wrap(Math.atan2(dir.x, dir.z) - e.yaw) : null
-    e.anim.hitT = 0.3; e.anim.hitDir = rel; e.anim.hitSide = rel != null && Math.abs(Math.sin(rel)) > 0.3 ? (Math.sin(rel) > 0 ? 1 : -1) : rnd() < 0.5 ? 1 : -1
+    e.anim.hitT = 0.3; e.anim.hitKopf = head; e.anim.hitDir = rel; e.anim.hitSide = rel != null && Math.abs(Math.sin(rel)) > 0.3 ? (Math.sin(rel) > 0 ? 1 : -1) : rnd() < 0.5 ? 1 : -1
     if (e.begleiter) { // Begleiter: nur Schaden und Ducken – kein Alarm, keine Wertung
       e.hp -= n; e.supp = Math.max(e.supp, 2.5)
       if (e.hp <= 0) killEnemy(e, { head, dir, weapon })

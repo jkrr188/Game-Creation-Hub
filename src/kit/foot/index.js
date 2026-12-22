@@ -3,7 +3,7 @@
 // Gleicher Vertrag wie runGame/runMoto (init/step/render/setInput/…/retune/setGround/setSky/world/dispose).
 import * as THREE from 'three/webgpu'
 import { reportModelError, loadSky } from '../assets.js'
-import { MODE_NAMES } from './data.js'
+import { MODE_NAMES, weaponStats } from './data.js'
 import { createKontext, clamp, surfaceOf } from './kontext.js'
 import { createWelt } from './welt.js'
 import { createBewegung } from './bewegung.js'
@@ -96,6 +96,7 @@ export function runFoot(opts) {
       S.bewegung.makePlayer(restore?.player)
       world.step()
       S.curW = S.waffen.stats()
+      S.viewmodel.vorbau(S.pl.weapons.map(id => weaponStats(spec, id))) // alle Waffen jetzt bauen: kein Ruckler beim ersten Wechsel
       for (const s of spec.enemies?.place || []) S.ki.spawnEnemy(s)
       S.waves = !free && (!!spec.enemies?.waves || !(spec.enemies?.place?.length))
       S.bild.applyLook()

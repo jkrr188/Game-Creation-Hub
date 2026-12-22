@@ -152,16 +152,20 @@ export function pose(s, st) {
   b.hips.position.x = -ln * 0.1
   b.hips.rotation.set(cr * 0.15 + sp * 0.12, Math.sin(ph) * 0.08 * w, 0)
   // Oberkörper: zielen (Neigung nach pitch), Treffer zuckt – mit hitDir in Richtung der Kugel
-  const hit = Math.max(0, st.hitT) * 3
+  // Der Schlag sitzt sofort (erste 30 ms) und federt dann aus: Schulter reißt herum, Kopf folgt, Knie geben kurz nach
+  const ha = 0.3 - Math.max(0, st.hitT), hit = st.hitT > 0 ? Math.min(1, ha / 0.03 + 0.45) * Math.max(0, 1 - ha / 0.3) ** 1.3 * 1.35 : 0
   let hx = hit * 0.25, hy = hit * 0.3 * st.hitSide, hz = 0
   if (st.hitDir != null) { hx = hit * 0.32 * Math.cos(st.hitDir); hy = hit * 0.22 * Math.sin(st.hitDir); hz = -hit * 0.3 * Math.sin(st.hitDir) }
   b.spine.rotation.set(-st.pitch * aim + cr * 0.12 + hx - 0.08 * (1 - aim) + sp * 0.3 - bl * 0.32, Math.sin(ph) * 0.05 * w + hy, hz + ln * 0.34)
-  b.head.rotation.set(0.05 - sp * 0.22 + bl * 0.75, 0, -ln * 0.28)
+  const ks = st.hitKopf ? 2.1 : -0.7 // Kopftreffer schleudert den Kopf mit, sonst bleibt er kurz zurück
+  b.head.rotation.set(0.05 - sp * 0.22 + bl * 0.75 + hx * ks, hy * ks * 0.8, -ln * 0.28 + hz * ks * 0.7)
+  if (hit > 0) { b.shinL.rotation.x += hit * 0.4; b.shinR.rotation.x += hit * 0.3; b.legL.rotation.x -= hit * 0.22; b.legR.rotation.x -= hit * 0.16; b.hips.position.y -= hit * 0.045; b.hips.rotation.y += hy * 0.5 }
   // Arme halten das Gewehr (aim = 1) oder hängen locker (0)
   b.armR.rotation.set(lerp(sw * 0.4 + 0.1, -1.05, aim), lerp(0, 0.25, aim), lerp(-0.05, -0.1, aim))
   b.foreR.rotation.set(lerp(-0.3, -0.75, aim), 0, 0)
   b.armL.rotation.set(lerp(-sw * 0.4 + 0.1, -1.25, aim), lerp(0, -0.55, aim), lerp(0.05, 0.25, aim))
   b.foreL.rotation.set(lerp(-0.3, -0.55, aim), 0, 0)
+  if (hit > 0) { b.armR.rotation.x += hit * 0.38; b.armR.rotation.z -= hit * 0.2; b.armL.rotation.x += hit * 0.5; b.armL.rotation.z += hit * 0.3; b.foreL.rotation.x -= hit * 0.3 } // Waffe wird weggerissen
   // Wurf: der linke Arm holt über den Kopf aus und schleudert nach vorn, der Körper dreht mit
   const th = st.throw || 0
   if (th > 0) {

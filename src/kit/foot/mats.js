@@ -2,7 +2,7 @@
 // Meshes tragen userData.footMat = Schlüssel (keine Stil-Rolle → applyStyle fasst sie nicht an); restyle() tauscht alle.
 // Bibliotheks-Materialien erwarten UVs in Metern (boxGeo/uvMeters), dann teilen sich alle Wände eines Typs ein Material.
 import * as THREE from 'three/webgpu'
-import { attribute, dot, float, normalView, positionViewDirection, pow, saturate, vec3 } from 'three/tsl'
+import { attribute, cross, dFdx, dFdy, dot, float, materialColor, materialEmissive, materialMetalness, materialRoughness, mix, mx_noise_float, normalMap, normalView, positionGeometry, positionView, positionViewDirection, pow, saturate, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { makeMaterial, styleBase, styleIn } from '../styles.js'
 import { libSet } from '../materials.js'
 
@@ -16,6 +16,23 @@ const DEFS = {
   brass: { color: 0xc9a14a, rough: 0.3, metal: 1, role: 'metal' },
   glove: { color: 0x2b2a28, rough: 0.85, metal: 0, role: 'wheel' },
   sleeve: { color: 0x4f5640, rough: 0.9, metal: 0, role: 'tree' },
+  // Ego-Waffen und Arme (nur mit '#vm'): kante = Farbe und Glanz, die an abgenutzten Kanten durchkommt, korn = Relief der Oberfläche
+  stahl: { color: 0x36383a, rough: 0.52, metal: 0.4, role: 'metal', kante: 0x9a968c, korn: 0.14 },
+  schwarz: { color: 0x202224, rough: 0.58, metal: 0.25, role: 'metal', kante: 0x7c7a74, korn: 0.18 },
+  kunst: { color: 0x25272a, rough: 0.74, metal: 0, role: 'wheel', kante: 0x4a4c4e, korn: 0.5, matt: true },
+  sand: { color: 0x8a7350, rough: 0.7, metal: 0, role: 'crate', kante: 0xb8a179, korn: 0.22, matt: true },
+  gummi: { color: 0x151618, rough: 0.95, metal: 0, role: 'wheel', kante: 0x2c2d2f, korn: 1, matt: true },
+  blank: { color: 0xa2a5a9, rough: 0.27, metal: 1, role: 'metal', kante: 0xd8d8d4, korn: 0.08 },
+  kupfer: { color: 0xb06a3c, rough: 0.3, metal: 1, role: 'metal' },
+  hand: { color: 0xffffff, rough: 0.82, metal: 0, role: 'wheel', vc: true, korn: 0.7, matt: true, stoff: 900 },
+  aermel: { color: 0x5b6148, rough: 0.92, metal: 0, role: 'tree', korn: 0.8, matt: true, tarn: true, stoff: 700 },
+  holz: { color: 0x6b4426, rough: 0.46, metal: 0, role: 'crate', kante: 0xa87c50, korn: 0.25, matt: true, maser: true },
+  olivb: { color: 0x4b5236, rough: 0.6, metal: 0.25, role: 'metal', kante: 0x9c9a88, korn: 0.25 },
+  rot: { color: 0x9a1f18, rough: 0.45, metal: 0, role: 'barrel', kante: 0xc4574c, matt: true },
+  gelb: { color: 0xc99a1c, rough: 0.6, metal: 0, role: 'crate' },
+  flamme: { flamme: 'stern' }, zunge: { flamme: 'zunge' },
+  scheibe: { color: 0x9fc4c0, rough: 0.05, metal: 0.2, role: 'glass', opacity: 0.13 },
+  beschlag: { color: 0xe6e2d6, basic: true, mul: 0.55 }, // Gravuren
   lens: { color: 0x0c1a22, rough: 0.05, metal: 0.6, role: 'glass', emissive: 0x0a2230, ei: 0.4 },
   laser: { color: 0xff2a1a, emissive: 0xff2a1a, ei: 6, role: 'glass', basic: true },
   sight: { color: 0x8dff5a, basic: true, mul: 1.15 }, // Leuchtpunkte auf Kimme und Korn (auch nachts lesbar)
@@ -30,30 +47,136 @@ const DEFS = {
   pickup: { color: 0x3d5a2c, rough: 0.6, metal: 0.2, role: 'crate', emissive: 0x2a3a10, ei: 0.3 },
 }
 // alte Materialien des Schlüssels freigeben (GPU), restyle() baut sie beim nächsten Zugriff neu
-export const defineMat = (key, def) => { DEFS[key] = def; for (const m of cache.values()) { m.get(key)?.dispose?.(); m.delete(key) } }
+export const defineMat = (key, def) => { DEFS[key] = def; for (const m of cache.values()) for (const k of [key, key + '#vm']) { m.get(k)?.dispose?.(); m.delete(k) } }
+
+// ---------- Ego-Waffen: Abnutzung, Schmutz und Verdeckung (Schlüssel '…#vm') ----------
+// Geometrie bringt vw = (Abnutzung, Licht) mit (parts.js, verdeckung.js). waffenLicht = wie viel Sonne die Waffe gerade
+// abbekommt (viewmodel.js misst das am Auge): im Hausschatten wird sie dunkler wie die Umgebung.
+export const waffenLicht = uniform(1)
+// Farbausgleich: tief stehende Sonne ist kräftig orange, graues Metall sähe damit aus wie Rost. waffenTon nimmt einen Teil der
+// Sonnenfarbe aus der Waffe heraus (viewmodel.js setzt ihn aus der Farbe der Sonne), die Abendstimmung bleibt.
+export const waffenTon = uniform(new THREE.Color(1, 1, 1))
+function egoMaterial(m, d, style) {
+  const base = styleBase(style), vw = attribute('vw', 'vec2'), p = positionGeometry
+  const grob = mx_noise_float(p.mul(34)), fein = mx_noise_float(p.mul(210))
+  // Kratzer nur auf Fasen (vw.x), vom Rauschen in Stücke gebrochen: vorstehende Kanten sind blank, geschützte nicht
+  const ab = smoothstep(0.7, 1.08, vw.x.mul(0.72).add(grob.mul(0.42)).add(fein.mul(0.22)).mul(vw.y.mul(0.5).add(0.5)))
+  const licht = mix(float(0.22), float(1), pow(vw.y, 1.35))
+  let c = (m.colorNode ? vec4(m.colorNode).rgb : materialColor.rgb)
+  if (d.tarn) { // Tarnstoff: drei Farben in weichen Flecken
+    const f1 = mx_noise_float(p.mul(vec3(17, 17, 11)).add(3.1)), f2 = mx_noise_float(p.mul(vec3(26, 26, 15)).add(9.7))
+    const t = v => new THREE.Color(v), k = style === 'neon' ? 0.4 : 1, C = v => { const x = t(v); return vec3(x.r * k, x.g * k, x.b * k) }
+    c = mix(mix(C(0x6e6f52), C(0x434a34), smoothstep(-0.02, 0.05, f1)), C(0x4b3d2e), smoothstep(0.16, 0.22, f2))
+  }
+  if (d.maser) { // Holz: Maserung entlang des Laufs, dunkle Jahresringe
+    const g1 = mx_noise_float(p.mul(vec3(95, 60, 5))), g2 = mx_noise_float(p.mul(vec3(420, 300, 14)))
+    c = c.mul(float(0.86).add(g1.mul(0.5)).add(g2.mul(0.28)).max(0.3))
+  }
+  const an = m.emissive && m.emissiveIntensity && m.emissive.getHex() // Neon: Figuren-Leuchten bleibt, Waffe nicht
+  if (base !== 'realistic') {
+    // gezeichnete Stile: helle Kante statt Kratzern, Verdeckung sanfter
+    const K = new THREE.Color(d.kante ?? 0xffffff)
+    m.colorNode = vec4(mix(c, vec3(K.r, K.g, K.b), d.kante ? vw.x.mul(0.5) : 0).mul(mix(float(0.5), float(1), vw.y)).mul(mix(float(0.62), float(1), waffenLicht)), 1)
+    return m
+  }
+  const K = new THREE.Color(d.kante ?? 0xffffff), staub = smoothstep(0.05, 0.5, grob.add(fein.mul(0.3)))
+  c = c.mul(float(0.9).add(fein.mul(0.1))).mul(mix(float(1), float(1.16), staub))
+  if (d.kante) c = mix(c, vec3(K.r, K.g, K.b), ab.mul(d.matt ? 0.55 : 0.85))
+  if (style === 'neon') c = c.mul(0.45)
+  m.colorNode = vec4(c.mul(waffenTon).mul(licht).mul(mix(float(0.62), float(1), waffenLicht)), 1)
+  m.roughnessNode = saturate(materialRoughness.add(grob.mul(0.1)).add(fein.mul(0.05)).add(staub.mul(0.07)).sub(d.kante && !d.matt ? ab.mul(0.16) : 0)).max(0.12)
+  if (d.kante && !d.matt) m.metalnessNode = mix(materialMetalness, float(1), ab)
+  m.aoNode = licht.mul(mix(float(0.75), float(1), waffenLicht))
+  // Relief ohne Bild: Körnung (Kunststoff, Leder) oder Gewebe, Steigung aus den Bildschirm-Ableitungen
+  if (d.korn) {
+    const h = d.stoff ? p.x.add(p.z).mul(d.stoff).sin().mul(p.y.sub(p.z).mul(d.stoff).sin()).mul(0.00011).add(fein.mul(0.00016)) : mx_noise_float(p.mul(900)).mul(0.00011).add(fein.mul(0.00005))
+    const nah = float(1).sub(smoothstep(0.35, 0.8, positionView.length())), H = h.mul(d.korn).mul(nah)
+    const sx = dFdx(positionView), sy = dFdy(positionView), r1 = cross(sy, normalView), r2 = cross(normalView, sx), det = dot(sx, r1)
+    m.normalNode = normalView.mul(det.abs()).sub(r1.mul(dFdx(H)).add(r2.mul(dFdy(H))).mul(det.sign())).normalize()
+  }
+  if (!an) m.emissiveNode = null
+  return m
+}
 
 const cache = new Map() // style → Map(key → Material)
-let bulletTex = null
-function bulletHole() {
-  if (bulletTex) return bulletTex
-  const c = document.createElement('canvas'); c.width = c.height = 64
-  const g = c.getContext('2d')
-  const r = g.createRadialGradient(32, 32, 0, 32, 32, 30)
-  r.addColorStop(0, 'rgba(10,8,6,1)'); r.addColorStop(0.18, 'rgba(15,12,10,1)'); r.addColorStop(0.3, 'rgba(40,34,30,.85)'); r.addColorStop(0.62, 'rgba(70,62,55,.35)'); r.addColorStop(1, 'rgba(70,62,55,0)')
-  g.fillStyle = r; g.fillRect(0, 0, 64, 64)
-  g.strokeStyle = 'rgba(20,16,12,.7)'; g.lineWidth = 1.2
+// Einschusslöcher: 2×2 Bilder in einem (oben links Stein, oben rechts Blech, unten links Holz, unten rechts Glas),
+// dazu ein Relief aus denselben Höhen, damit Krater im Licht wirklich hohl aussehen
+let lochTex = null
+function loecher() {
+  if (lochTex) return lochTex
+  const N = 128, B = N * 2, farb = document.createElement('canvas'), rel = document.createElement('canvas'); farb.width = farb.height = rel.width = rel.height = B
+  const gf = farb.getContext('2d'), gr = rel.getContext('2d'), F = gf.createImageData(B, B), H = gr.createImageData(B, B), hoch = new Float32Array(B * B)
   let s = 99; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
-  for (let i = 0; i < 7; i++) { const a = rnd() * 6.28, l = 10 + rnd() * 14; g.beginPath(); g.moveTo(32 + Math.cos(a) * 6, 32 + Math.sin(a) * 6); g.lineTo(32 + Math.cos(a + 0.2) * l, 32 + Math.sin(a + 0.2) * l); g.stroke() }
-  bulletTex = new THREE.CanvasTexture(c); bulletTex.colorSpace = THREE.SRGBColorSpace
-  return bulletTex
+  const wellen = (n, f0, f1) => { const w = Array.from({ length: n }, () => [Math.round(f0 + rnd() * (f1 - f0)), rnd() * 6.28, 0.4 + rnd() * 0.6]); return a => w.reduce((x, [f, p, k]) => x + Math.sin(a * f + p) * k, 0) / n }
+  const w1 = wellen(6, 2, 13), w2 = wellen(6, 3, 17), w3 = wellen(5, 2, 9), risse = Array.from({ length: 9 }, (_, i) => [(i + rnd() * 0.7) / 9 * 6.28, 0.5 + rnd() * 0.5]), fein = Float32Array.from({ length: N * N }, rnd)
+  const st = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+  for (let art = 0; art < 4; art++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const X = x + art % 2 * N, Y = y + (art < 2 ? 0 : N), i = Y * B + X, u = (x + 0.5) / N * 2 - 1, v = (y + 0.5) / N * 2 - 1, r = Math.hypot(u, v), a = Math.atan2(v, u), k = fein[y * N + x]
+    let c = [0, 0, 0], al = 0, h = 0
+    if (art === 0) { // Krater: dunkles Loch, helle frische Bruchfläche mit ausgefranstem Rand, Staubhof
+      const R1 = 0.17 + w2(a) * 0.05, R2 = 0.5 + w1(a) * 0.24, innen = 1 - st(R1 * 0.75, R1 * 1.25, r), bruch = 1 - st(R2 * 0.9, R2 * 1.04, r), hof = (1 - st(R2, 0.98, r)) * 0.34
+      const q = (0.6 + k * 0.16 + w1(a * 2 + r * 5) * 0.14) * (0.62 + 0.38 * st(R1, R2, r)); c = [q * 1.02, q * 0.98, q * 0.9].map(z => z * (1 - innen) + 0.03 * innen); al = Math.max(innen, bruch * 0.96, hof); if (al === hof) c = [0.2, 0.18, 0.16]
+      h = -innen * 1 - bruch * (0.55 * (1 - r / R2) + 0.22) + k * 0.05 * bruch
+    } else if (art === 1) { // Blech: rundes Loch, blanker eingedrückter Rand, abgeplatzter Lack
+      const R1 = 0.3 + w2(a) * 0.02, R2 = 0.5 + w1(a) * 0.12, innen = 1 - st(R1 * 0.92, R1 * 1.05, r), rand = 1 - st(R2 * 0.94, R2 * 1.03, r), hof = (1 - st(R2, 0.92, r)) * 0.4
+      const q = 0.62 + k * 0.1 + Math.sin(a * 23) * 0.05; c = innen > 0.5 ? [0.015, 0.015, 0.018] : rand > 0.5 ? [q, q, q * 1.02] : [0.1, 0.09, 0.08]; al = Math.max(innen, rand, hof); h = -innen - rand * 0.5 * (1 - st(R1, R2, r))
+    } else if (art === 2) { // Holz: Loch, längs der Faser (u) aufgesplittert
+      const e = Math.hypot(u * 0.6, v * 1.5), R1 = 0.2 + w3(a) * 0.04, faser = Math.sin(v * 46 + Math.sin(u * 5) * 1.2), R2 = 0.46 + faser * 0.13 + w1(a) * 0.1, innen = 1 - st(R1 * 0.85, R1 * 1.2, e), bruch = 1 - st(R2 * 0.92, R2 * 1.04, e)
+      const q = 0.5 + faser * 0.12 + k * 0.1; c = [q * 1.15, q * 0.86, q * 0.56].map(z => z * (1 - innen) + 0.03 * innen); al = Math.max(innen, bruch * 0.95); h = -innen - bruch * (0.35 + faser * 0.2)
+    } else { // Glas: Loch, matter Ring, Sprünge strahlenförmig und zwei Ringe
+      let riss = 0; for (const [w, l] of risse) { let d = Math.abs(a - w + Math.sin(r * 9 + w) * 0.06); d = Math.max(0, Math.min(d, 6.283 - d)) * r; if (r < l) riss = Math.max(riss, (1 - st(0.004, 0.02, d)) * (1 - r / l * 0.6)) }
+      for (const R of [0.3, 0.52]) riss = Math.max(riss, (1 - st(0.004, 0.018, Math.abs(r - R - w2(a) * 0.05))) * 0.6 * (Math.sin(a * 5 + R * 20) > -0.2 ? 1 : 0))
+      const innen = 1 - st(0.07, 0.1, r), matt = (1 - st(0.1, 0.24 + w1(a) * 0.05, r)) * 0.8; c = innen > 0.5 ? [0.02, 0.02, 0.02] : [0.86, 0.93, 0.95]; al = Math.max(innen, matt, riss * 0.85); h = -innen * 0.3
+    }
+    hoch[i] = h; for (let z = 0; z < 3; z++) F.data[i * 4 + z] = 255 * Math.min(1, Math.max(0, c[z])); F.data[i * 4 + 3] = 255 * al * (r > 0.97 ? 0 : 1)
+  }
+  for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) {
+    const i = y * B + x, dx = (hoch[i + (x < B - 1 ? 1 : 0)] - hoch[i - (x ? 1 : 0)]) * 5, dy = (hoch[i + (y < B - 1 ? B : 0)] - hoch[i - (y ? B : 0)]) * 5, l = Math.hypot(dx, dy, 1)
+    H.data[i * 4] = 127.5 - dx / l * 127.5; H.data[i * 4 + 1] = 127.5 + dy / l * 127.5; H.data[i * 4 + 2] = 127.5 + 127.5 / l; H.data[i * 4 + 3] = 255
+  }
+  gf.putImageData(F, 0, 0); gr.putImageData(H, 0, 0)
+  const map = new THREE.CanvasTexture(farb), relief = new THREE.CanvasTexture(rel); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = relief.anisotropy = 4
+  return (lochTex = { map, relief })
+}
+
+// Mündungsfeuer-Bilder: 'stern' = Blick auf die Mündung (heller Kern, ungleiche Zacken), 'zunge' = von der Seite
+const flammen = {}
+function flammenTex(art) {
+  if (flammen[art]) return flammen[art]
+  const N = 128, c = document.createElement('canvas'); c.width = N; c.height = N
+  const g = c.getContext('2d'), im = g.createImageData(N, N); let s = art === 'stern' ? 41 : 87; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
+  const z = Array.from({ length: 11 }, (_, i) => ({ a: (i + rnd() * 0.7) / 11 * Math.PI * 2, l: 0.4 + rnd() * 0.58, b: 0.1 + rnd() * 0.16 }))
+  const rau = Array.from({ length: 6 }, () => [3 + rnd() * 9, rnd() * 6.28, 5 + rnd() * 14, rnd() * 6.28])
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = (x + 0.5) / N * 2 - 1, v = (y + 0.5) / N * 2 - 1; let k = 0
+    if (art === 'stern') {
+      const r = Math.hypot(u, v), a = Math.atan2(v, u)
+      for (const q of z) { let d = Math.abs(a - q.a) % (Math.PI * 2); d = Math.min(d, Math.PI * 2 - d); const w = q.b * (1 - r / q.l); if (w > 0) k += Math.max(0, 1 - d * (0.35 + r) / w) ** 1.8 * (1 - r / q.l) ** 1.5 }
+      k += Math.exp(-r * r * 26) * 1.6 + Math.exp(-r * r * 7) * 0.22 * (1 - r)
+    } else { // Zunge: links die Mündung (heiß, dick), nach rechts dünn und zerrissen
+      const t = (1 + u) / 2, w = 0.5 * Math.sin(Math.min(1, t * 2.4 + 0.18) * Math.PI / 2) * (1 - t) ** 0.7; let n = 0
+      for (const [f, p, h, q] of rau) n += Math.sin(t * f + p + v * h + q) / 6
+      k = Math.max(0, 1 - Math.abs(v + n * 0.12 * t) / Math.max(0.02, w * (1 + n * 0.5))) ** 1.2 * (1 - t) ** 0.8 * 1.5
+    }
+    k *= Math.max(0, 1 - Math.max(Math.abs(u), Math.abs(v)) ** 8); const i = (y * N + x) * 4
+    k = Math.min(1.6, k); im.data[i] = 255 * Math.min(1, k * 1.3); im.data[i + 1] = 255 * Math.min(1, k * k * 0.7 + k * 0.22); im.data[i + 2] = 255 * Math.min(1, k ** 3 * 0.4 + k * 0.05); im.data[i + 3] = 255 * Math.min(1, k * 1.1)
+  }
+  g.putImageData(im, 0, 0)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
+  return (flammen[art] = t)
 }
 
 function build(style, key) {
+  if (key.endsWith('#vm')) { const k = key.slice(0, -3), d = DEFS[k], m = build(style, k); return d && !d.basic && !d.flamme && (!d.lib || d.bild) && !d.decal && k !== 'lens' && k !== 'scheibe' ? egoMaterial(m, d, style) : m }
   const d = DEFS[key] || (key.startsWith('lib:') ? { lib: key.slice(4) } : { color: 0xff00ff })
   if (d.decal) {
-    const m = new THREE.MeshStandardMaterial({ map: bulletHole(), transparent: false, alphaTest: 0.35, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false })
+    const { map, relief } = loecher(), real = styleBase(style) === 'realistic', at = uv().mul(0.5).add(attribute('zelle', 'vec2')), t = texture(map, at)
+    const m = real ? new THREE.MeshStandardNodeMaterial({ roughness: 0.92 }) : new THREE.MeshLambertNodeMaterial()
+    m.colorNode = vec4(t.rgb, 1); m.opacityNode = t.a; m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -4; m.polygonOffsetUnits = -4
+    if (real) m.normalNode = normalMap(texture(relief, at), vec2(1.4, 1.4))
     return m
   }
+  if (d.flamme) return new THREE.MeshBasicMaterial({ map: flammenTex(d.flamme), color: new THREE.Color(style === 'neon' ? 0xff9adf : 0xffd2a0).multiplyScalar(2.4), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, fog: false })
   if (d.basic) {
     const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(d.color).multiplyScalar(d.mul || d.ei || 1), transparent: !!d.additive, depthWrite: !d.additive, blending: d.additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false, side: THREE.DoubleSide, fog: false })
     return m
@@ -69,7 +192,8 @@ function build(style, key) {
   const m = makeMaterial(style, d.role || 'wall', opts)
   if (!opts.texSet && 'roughness' in m) { if (d.rough != null) m.roughness = d.rough; if (d.metal != null) m.metalness = d.metal }
   else if (opts.texSet && 'roughness' in m && d.rough != null && styleBase(style) !== 'realistic') m.roughness = d.rough
-  if (d.vc && styleBase(style) !== 'realistic') m.color.set(0xffffff) // Farben kommen aus den Vertex-Farben
+  if (d.opacity != null) { m.transparent = true; m.opacity = d.opacity; m.depthWrite = false }
+  if (d.vc && (styleBase(style) !== 'realistic' || d.korn)) m.color.set(0xffffff) // Farben kommen aus den Vertex-Farben
   // Gegner lesbar machen: Neon leuchtet in den Uniformfarben mit Magenta-Rand, Comic bekommt einen warmen Lichtrand
   if (key === 'soldier' || key === 'soldierHit') {
     const rand = pow(float(1).sub(saturate(dot(normalView, positionViewDirection))), 2.5), hit = key === 'soldierHit' ? 1 : 0

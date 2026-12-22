@@ -40,6 +40,7 @@ export function createSfx(hubAudio) {
         setRoom(room)
       }
       if (ctx.state !== 'running') ctx.resume()
+      if (!plan && !rechnet) rechnet = setTimeout(rechne, 150)
     } catch { }
   }
   // Impulsantwort: Rauschen mit exponentiellem Abklingen, links/rechts verschieden (breiter Raum), frühe Reflexionen vorn
@@ -117,6 +118,60 @@ export function createSfx(hubAudio) {
     rakete: { crack: 700, body: 50, tail: 0.9, vol: 0.7 },
     gegner: { crack: 1900, body: 100, tail: 0.45, vol: 0.5 },
   }
+  // ---------- Vorgerechnete Schüsse: je Waffe drei Fassungen als fertiger Klang (Stereo), abgespielt mit EINER Quelle ----------
+  // Schichten: Überschallknall (erste 2 ms), Druckwelle (Rauschen, dessen Tiefpass zufällt), Schlag (fallender Ton), Bauch (Tiefbass),
+  // alles zusammen angezerrt; danach Mechanik (Verschluss hinten / vorn) und eine breite Fahne mit frühen Rückwürfen.
+  // Gerechnet wird nach dem Freischalten Stück für Stück im Leerlauf – nie beim Schuss.
+  const MECH = { pistole: [0.03, 0.058, 3400, 0.5], gewehr: [0.026, 0.056, 2700, 0.42], mp: [0.022, 0.046, 3100, 0.5], mg: [0.03, 0.062, 2100, 0.55], dmr: [0.032, 0.07, 2400, 0.4] }
+  const fertig = new Map(); let plan = null, rechnet = 0
+  function baue(kind, leise) {
+    const G = GUN[kind], M = MECH[kind], sr = ctx.sampleRate, gross = G.vol > 0.75 ? 1 : 0, dauer = leise ? 0.3 : 0.34 + G.tail * 0.5, n = Math.floor(sr * dauer), b = ctx.createBuffer(2, n, sr), L = b.getChannelData(0), R = b.getChannelData(1)
+    const rnd = () => Math.random() * 2 - 1, v = 0.95 + Math.random() * 0.1, tp = f => 1 - Math.exp(-2 * Math.PI * f / sr)
+    let lp1 = 0, lp2 = 0, ph = 0, ps = 0, fl = 0, fr = 0, hl = 0, m1 = 0, m2 = 0
+    const tDruck = (gross ? 0.036 : 0.019) * v, tSchlag = gross ? 0.06 : 0.034, drive = leise ? 1.4 : gross ? 2.6 : 2.1
+    const mf = M ? 2 * Math.PI * M[2] * v / sr : 0, mr = 0.9965, mc = 2 * mr * Math.cos(mf) // schwingendes Blech: Resonator zweiter Ordnung
+    for (let i = 0; i < n; i++) {
+      const t = i / sr, w = rnd()
+      const f = leise ? 1500 * Math.exp(-t / 0.03) + 260 : G.crack * 3.2 * Math.exp(-t / (0.014 + gross * 0.01)) + 240 + gross * -60
+      const a = tp(Math.min(f, sr * 0.4)); lp1 += (w - lp1) * a; lp2 += (lp1 - lp2) * a
+      let x = lp2 * (leise ? 1.1 : 2.6) * Math.exp(-t / tDruck) * Math.min(1, t * 6000)
+      if (!leise) {
+        x += w * 0.9 * Math.exp(-t / 0.0011) + (t < 0.0007 ? 1.4 : t < 0.0016 ? -1.1 : 0) // N-Welle
+        ph += 2 * Math.PI * (G.body * 0.5 + G.body * 2.1 * Math.exp(-t / 0.022)) / sr; x += Math.sin(ph) * 1.25 * Math.exp(-t / tSchlag) * Math.min(1, t * 900)
+        ps += 2 * Math.PI * (44 + 40 * Math.exp(-t / 0.05)) / sr; x += Math.sin(ps) * (0.32 + gross * 0.28) * Math.exp(-t / (0.055 + gross * 0.035)) * Math.min(1, t * 200)
+      }
+      x = Math.tanh(x * drive) * (leise ? 0.5 : 0.86)
+      if (M) {
+        let e = 0; for (let k = 0; k < 2; k++) { const d = t - M[k]; if (d >= 0 && d < 0.0035) e += w * (k ? 0.75 : 1) * (1 - d / 0.0035) }
+        const y = e * 0.16 + mc * m1 - mr * mr * m2; m2 = m1; m1 = y; x += (y * 0.12 + e * 0.35) * M[3] * (leise ? 1.2 : 0.55)
+      }
+      let l = x, r = x
+      if (!leise) { // Fahne: links und rechts verschieden, wird dumpfer
+        const q = tp(300 + 1500 * Math.exp(-t / 0.09)), h = 0.42 * Math.min(1, t * 45) * Math.exp(-t / (G.tail * 0.24)); fl += (rnd() - fl) * q; fr += (rnd() - fr) * q; l += fl * h; r += fr * h
+        const j1 = i - Math.floor(sr * 0.021 * v), j2 = i - Math.floor(sr * 0.034 * v); if (j1 >= 0) l += L[j1] * 0.13; if (j2 >= 0) r += R[j2] * 0.13
+      }
+      const aus = Math.min(1, (n - i) / (sr * 0.05)); L[i] = l * aus; R[i] = r * aus
+    }
+    let sp = 0; for (let i = 0; i < n; i++) sp = Math.max(sp, Math.abs(L[i]), Math.abs(R[i])); for (let i = 0; i < n; i++) { L[i] *= 0.95 / sp; R[i] *= 0.95 / sp }
+    return b
+  }
+  function rechne() {
+    rechnet = 0
+    if (!ctx || ctx.state === 'closed') return
+    plan ??= [...['gewehr', 'pistole', 'gegner', 'mp', 'schrot', 'sniper', 'mg', 'dmr'].flatMap(k => [[k, 0], [k, 0], [k, 0]]), ...['gewehr', 'mp', 'pistole', 'dmr', 'sniper'].map(k => [k, 1])]
+    const p = plan.shift(); if (!p) return
+    const key = p[0] + (p[1] ? ':leise' : ''); if (!fertig.has(key)) fertig.set(key, []); fertig.get(key).push(baue(p[0], !!p[1]))
+    rechnet = setTimeout(rechne, 60)
+  }
+  let letzte = 0
+  // Fertigen Schuss abspielen; false = noch nicht gerechnet (dann baut shot() ihn wie früher aus Einzelteilen)
+  function fertigerSchuss(d, key, vol) {
+    const l = fertig.get(key); if (!l?.length) return false
+    if (!d) return true
+    const s = ctx.createBufferSource(), g = ctx.createGain(), rate = 0.965 + Math.random() * 0.07, t = ctx.currentTime
+    letzte = (letzte + 1 + (Math.random() * 2 | 0)) % l.length; s.buffer = l[letzte]; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(d); s.start(t); halte(d, t + s.buffer.duration / rate)
+    return true
+  }
   return {
     unlock,
     get running() { return ok() },
@@ -128,22 +183,26 @@ export function createSfx(hubAudio) {
       const G = GUN[kind] || GUN.gewehr, far = Math.max(0, dist), eigen = far < 1, inn = room === 'innen'
       const fern = Math.min(1, Math.max(0, (far - 35) / 45)) // 0 bis 35 m, 1 ab 80 m
       const d = out(G.vol * Math.max(0.05, 1 / (1 + far * 0.06)) * (1 - 0.6 * fern), far > 4 ? Math.max(500, 9000 / (1 + far * 0.08)) : 16000, pan, loud < 0.6 ? 0.08 : Math.min(0.9, 0.32 + far * 0.012), eigen)
+      if (loud < 0.6 && fertigerSchuss(d, (kind === 'gegner' ? 'gewehr' : kind) + ':leise', 0.62)) return
       if (loud < 0.6) { // Schalldämpfer: „Pfft“ + Mechanik
         burst(d, { dur: 0.09, freq: 900, q: 0.5, vol: 0.35, type: 'lowpass', sweep: 0.4 }); click(d, 0.01, 2400, 0.18); return
       }
       // leicht andere Tonhöhe je Schuss
       const pv = 0.94 + Math.random() * 0.12, druck = inn ? 1.3 : 1, fahne = G.tail * (inn ? 0.4 : 1)
       // eigener Schuss: Druckwelle im Bauch (tiefer Sinus-Schlag) + harter Anschlag
+      const fertigDa = fertigerSchuss(d, kind, eigen ? 1.35 * (inn ? 1.12 : 1) : 1.1)
+      if (!fertigDa) {
       if (eigen) { tone(d, { f0: 95 * pv, f1: 38, dur: 0.22, vol: Math.min(1, (kind === 'pistole' ? 0.55 : 0.85) * druck), type: 'sine' }); burst(d, { dur: 0.012, freq: 5200, q: 0.5, vol: 0.7, type: 'highpass' }) }
       burst(d, { dur: 0.06, freq: G.crack * pv, q: 0.6, vol: 0.9 })
       burst(d, { dur: 0.16, freq: G.crack * 0.5, q: 0.4, vol: 0.5, type: 'lowpass', sweep: 0.3 })
       tone(d, { f0: G.body * 2.2, f1: G.body * 0.5, dur: 0.14, vol: Math.min(0.8, 0.55 * druck), type: 'sine' })
       burst(d, { dur: fahne, freq: 600, q: 0.3, vol: 0.12, type: 'lowpass', sweep: 0.3, delay: 0.03, attack: 0.03 })
+      }
       if (inn && far < 25) { // der Raum schlägt zurück
         burst(d, { dur: 0.035, freq: G.crack * 0.7, q: 0.8, vol: 0.32, delay: 0.019 })
         burst(d, { dur: 0.05, freq: G.crack * 0.45, q: 0.7, vol: 0.2, delay: 0.034 })
       }
-      if (kind !== 'rakete' && kind !== 'gegner') click(d, 0.02, 4200, 0.1)
+      if (!fertigDa && kind !== 'rakete' && kind !== 'gegner') click(d, 0.02, 4200, 0.1)
       if (kind === 'rakete') burst(d, { dur: 0.8, freq: 1800, q: 0.4, vol: 0.35, sweep: 0.2, delay: 0.02 })
       if (fern > 0) {
         const lauf = Math.min(0.3, far / 343), f = out(G.vol * 0.55 * fern / (1 + far * 0.012), 1100, pan, inn ? 0.5 : 0.95)
@@ -225,6 +284,6 @@ export function createSfx(hubAudio) {
     // Eigene Klänge aus den Bausteinen (Hüpfspiel u. a.): custom(({ out, burst, tone }) => …), nur wenn der Ton läuft
     custom(fn) { if (ok()) try { fn({ out, burst, tone, click }) } catch { } },
     shell(delay = 0.35) { if (ok()) { const d = out(0.15); for (let i = 0; i < 2; i++) tone(d, { f0: 5200 + Math.random() * 800, f1: 4800, dur: 0.04, vol: 0.2, type: 'sine', delay: delay + i * 0.09 }) } },
-    dispose() { for (const e of evs) removeEventListener(e, unlock, { capture: true }); stimmen.length = 0; try { ctx?.close() } catch { } },
+    dispose() { for (const e of evs) removeEventListener(e, unlock, { capture: true }); stimmen.length = 0; clearTimeout(rechnet); fertig.clear(); try { ctx?.close() } catch { } },
   }
 }

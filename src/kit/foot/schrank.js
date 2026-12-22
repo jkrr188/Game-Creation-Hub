@@ -108,6 +108,7 @@ export function createSchrank(S) {
       if (!offenW(schrankSel)) schrankSel = S.waffen.curId()
     }
     S.waffen.magKappen(); S.curW = S.waffen.stats()
+    S.viewmodel?.vorbau?.(S.pl.weapons.map(id => weaponStats(spec, id))) // neue Waffen jetzt bauen, solange das Spiel steht
     if (a === 'neu') { try { localStorage.removeItem(lagerKey) } catch { } } else if (a === 'packen' || a === 'mod') merkeSchrank()
     sfx.swap(); fhud.schrank.zeige(schrankDaten())
   }

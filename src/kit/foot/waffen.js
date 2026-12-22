@@ -134,10 +134,9 @@ export function createWaffen(S) {
     pl.bloom = Math.min(w.spread * 2, pl.bloom + w.spread * 0.22 * (w.pellets > 1 ? 0 : 1))
     vm.kick += w.type === 'rocket' ? 1.4 : w.pellets > 1 ? 1.2 : w.id === 'scharfschuetze' ? 1.4 : w.push ?? 0.55
     vm.flashT = w.flash > 0.5 ? 0.034 : 0.02; vm.flashScale = w.flash // 1–2 Bilder: Feuer blitzt, verdeckt das Ziel bei Dauerfeuer nicht
-    if (w.flash > 0.5 && S.quality() !== 'low') fx.flash(muzzle, 0xffb060, w.pellets > 1 || w.type === 'rocket' ? 26 : 14, 0.07, 9)
+    if (w.flash > 0.5 && S.quality() !== 'low') fx.flash(muzzle, 0xffb060, w.pellets > 1 || w.type === 'rocket' ? 20 : 10, 0.06, 9)
     fx.shake(w.type === 'rocket' ? 0.12 : w.pellets > 1 ? 0.08 : 0.02)
-    // Mündungsrauch: ein Hauch, der nach oben wegzieht (nicht bei Schalldämpfer-„Pfft“ übertrieben)
-    if (S.quality() !== 'low' && w.type !== 'grenade') { const sm = muzzle.clone().addScaledVector(fireDir, 0.15); fx.spawn(sm, { n: w.pellets > 1 || w.type === 'rocket' ? 2 : 1, color: 0xb8b4ae, speed: 0.35, size: w.flash > 0.5 ? 0.09 : 0.06, life: 0.7 + rnd() * 0.3, up: 0.25, glow: false, gravity: -0.6, soft: true, grow: 4 }) }
+    if (S.quality() !== 'low') S.effekte.muendung(muzzle, S.bewegung.aimDir(fireDir), w) // Rauch am Lauf
     if (w.id !== 'raketenwerfer' && w.id !== 'schrotflinte' && w.id !== 'scharfschuetze') huelse()
     if (w.modes[0] === 'pump' || w.modes[0] === 'bolt') { pl.pumpT = w.interval * 0.9; S.after(0.22, () => { sfx.pump(w.id); if (w.id !== 'raketenwerfer') huelse() }) }
     sfx.shot(w.sound, { loud: w.loud })
@@ -197,7 +196,7 @@ export function createWaffen(S) {
     pl.rkAltP = pl.pitch; pl.rkAltY = pl.yaw
   }
   // Hülse aus dem Auswurf der Waffe im Bild
-  function huelse() { S.effekte.shell(S.viewmodel.ankerWelt('eject', S.bewegung.eyePos(eyeTmp), eyeTmp), vorn.set(-Math.sin(S.pl.yaw), 0, -Math.cos(S.pl.yaw))) }
+  function huelse() { S.effekte.shell(S.viewmodel.ankerWelt('eject', S.bewegung.eyePos(eyeTmp), eyeTmp), vorn.set(-Math.sin(S.pl.yaw), 0, -Math.cos(S.pl.yaw)), S.curW.sound) }
   // Granaten + Raketen
   const projs = []
   function throwNade(w) {
@@ -250,13 +249,7 @@ export function createWaffen(S) {
   function explode(p, w, car = null, wer = S.pl) { // car = dieses Auto explodiert selbst (verdeckt seine eigene Druckwelle nicht) · wer = Verursacher
     const pl = S.pl
     const skip = car?.skip
-    fx.explosion(p.clone(), w.splash); audio.play?.('boom')
-    // Feuerball, dunkle Rauchsäule, Staubring am Boden (weiche Wolken: ein Draw-Call für alle)
-    const q = new THREE.Vector3(p.x, p.y + 0.6, p.z), k = w.splash / 5.5
-    fx.spawn(q, { n: 9, color: 0xff8a2a, hell: 3, speed: 3.5 * k, size: 1.3 * k, life: 0.42, up: 1.6, glow: false, gravity: -1, soft: true, grow: 1.6 })
-    fx.spawn(q, { n: 10, color: 0x2a2623, speed: 2.2 * k, size: 1.5 * k, life: 2.6, up: 2.6, glow: false, gravity: -1.1, soft: true, grow: 2.2 })
-    fx.spawn({ x: p.x, y: p.y + 0.15, z: p.z }, { n: 12, color: 0x9a8f80, speed: 11 * k, size: 0.9 * k, life: 1.3, up: 0.2, glow: false, gravity: 0, soft: true, grow: 2 })
-    fx.spawn(q, { n: 24, color: 0xffc070, speed: 13 * k, size: 0.06, life: 0.9, up: 6, gravity: 11 })
+    S.effekte.explosion(p, w.splash); audio.play?.('boom')
     S.effekte.pow(p.x, p.y + 1.5, p.z, S.pick(POW.boom))
     if (!car) S.effekte.impact(p.clone().add(new THREE.Vector3(0, 0.02, 0)), { x: 0, y: 1, z: 0 }, 'stein', false, 10, true)
     for (const a of cars) if (a !== car) { const d = Math.max(0, Math.hypot(a.x - p.x, a.z - p.z) - 1.2); if (d < w.splash && p.y < 4) S.autos.damageCar(a, w.dmg * 2.6 * (1 - d / w.splash), true) }
@@ -337,7 +330,7 @@ export function createWaffen(S) {
       if (ga.mag <= 0 && ga.reserve > 0) { ga.mag = 1; ga.reserve-- }
       if (ga.mag > 0 && pl.fireCd <= 0) {
         const rT = pl.reloadT, rG = pl.reloadTotal // ein laufendes Nachladen geht nach dem Wurf weiter
-        throwNade(gw); pl.reloadT = rT; pl.reloadTotal = rG
+        throwNade(gw); if (S.curW.type !== 'grenade') { S.viewmodel.vm.kick = 0; S.viewmodel.wirfLinks() } pl.reloadT = rT; pl.reloadTotal = rG
         if (ga.reserve > 0 && ga.mag <= 0) { ga.mag = 1; ga.reserve-- }
       }
     }
