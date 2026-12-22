@@ -39,6 +39,7 @@ export const TESTS = [
   { file: 'tests/app.mjs', art: 'browser' },
   { file: 'tests/e2e/foot.mjs', art: 'browser' },
   { file: 'tests/spielpruefung.mjs', art: 'browser' },
+  { file: 'tests/e2e/probespiel-alle.mjs', art: 'browser' },
 ]
 const nameOf = t => basename(t.file, '.mjs')
 const BY_NAME = Object.fromEntries(TESTS.map(t => [nameOf(t), t]))
@@ -71,12 +72,13 @@ export const MAP = [
   [/^src\/kit\/foot\//, ['foot', 'haeuserkampf'], 'Ego-Shooter-Kit'],
   [/^src\/kit\/foot\/(bot|ki|taktik)/, ['bot-kern', 'taktik'], 'Bot/KI'],
   [/^src\/kit\/bau\//, ['bau', 'haeuserkampf'], 'Bau-Kit'],
-  [/^src\/kit\/huepf\//, ['huepf'], 'Hüpfspiel-Kit'],
-  [/^src\/kit\/(moto\/|moto\.js$)/, ['moto', 'mx-flow', 'hub'], 'Motocross-Kit'],
-  [/^src\/kit\/(rally\/|trail(-math)?\.js$)/, ['rally', 'trail'], 'Rallye/Downhill-Kit'],
+  [/^src\/kit\/huepf\//, ['huepf', 'probespiel-alle'], 'Hüpfspiel-Kit'],
+  [/^src\/kit\/(moto\/|moto\.js$)/, ['moto', 'mx-flow', 'hub', 'probespiel-alle'], 'Motocross-Kit'],
+  [/^src\/kit\/(rally\/|trail(-math)?\.js$)/, ['rally', 'trail', 'probespiel-alle'], 'Rallye/Downhill-Kit'],
   [/^src\/kit\/(alpine|frame-budget)\.js$/, ['alpine'], 'Alpine'],
   [/^src\/kit\/mesh-budget\.js$/, ['quality'], 'Mesh-Budget'],
   [/^src\/kit\/(probebot|menue[\w-]*|speicher|mission|musik)\.js$/, ['kit-kern', 'bot-kern', 'musik', 'haeuserkampf', 'foot'], 'Kampagnen-Bausteine'],
+  [/^src\/kit\/fahrer(\/|\.js$)/, ['bot-kern', 'probespiel-alle'], 'Probespiel-Fahrer'],
   [/^src\/kit\/wegenetz\.js$/, ['kit-kern', 'taktik', 'foot', 'haeuserkampf'], 'Wegenetz (Navigation zu Fuß)'],
   [/^tools\/probespiel\.mjs$/, ['haeuserkampf'], 'Probespiel'],
   [/^tools\/messlatte/, ['messlatte'], 'Messlatte'],
