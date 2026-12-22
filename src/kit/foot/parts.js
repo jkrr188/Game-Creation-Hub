@@ -4,10 +4,17 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { boxGeo } from './mats.js'
 import { teileFein, verdeckung } from './verdeckung.js'
 
+// Grobe Bauweise (Stil Retro): dieselben Bauteile mit wenigen Ecken – Quader ohne Fasen, Sechseck-Rohre, harte Kanten.
+let grob = false
+export function grobGebaut(an, f) { const alt = grob; grob = an; try { return f() } finally { grob = alt } }
+export const istGrob = () => grob
+// gleichmäßig ausdünnen: höchstens n Einträge, erster und letzter bleiben
+const duenner = (l, n) => l.length <= n ? l : Array.from({ length: n }, (_, i) => l[Math.round(i * (l.length - 1) / (n - 1))])
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3()
 
 // Abgerundeter Block: Profil (w × h) mit Radius r, entlang Z der Länge len, Mitte im Ursprung
 export function roundBox(w, h, len, r = Math.min(w, h) * 0.25, seg = 3) {
+  if (grob) return new THREE.BoxGeometry(w, h, len)
   const s = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r
   s.moveTo(-x, -h / 2); s.lineTo(x, -h / 2); s.absarc(x, -y, r, -Math.PI / 2, 0); s.lineTo(w / 2, y); s.absarc(x, y, r, 0, Math.PI / 2)
   s.lineTo(-x, h / 2); s.absarc(-x, y, r, Math.PI / 2, Math.PI); s.lineTo(-w / 2, -y); s.absarc(-x, -y, r, Math.PI, Math.PI * 1.5)
@@ -25,11 +32,12 @@ export function profile(pts, t, bevel = 0.004) {
 }
 // Zylinder entlang Z (UV in Metern)
 export function cylZ(r1, r2, len, seg = 12, open = false) {
+  if (grob) seg = 6
   const g = new THREE.CylinderGeometry(r1, r2, len, seg, 1, open); g.rotateX(-Math.PI / 2)
   const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.PI * 2 * Math.max(r1, r2), uv.getY(i) * len)
   return g
 }
-export function cylY(r1, r2, len, seg = 12) { const g = new THREE.CylinderGeometry(r1, r2, len, seg); return g }
+export function cylY(r1, r2, len, seg = 12) { if (grob) seg = 6; const g = new THREE.CylinderGeometry(r1, r2, len, seg); return g }
 
 // ---------- Bausteine mit Kanten-Abnutzung (Ego-Waffen) ----------
 // Attribut 'wear' = 1 auf Fasen und Rundungen: dort schimmert im Material das blanke Metall durch (mats.js, Schlüssel '…#vm').
@@ -40,9 +48,10 @@ export function kanten(g, achse) {
   g.setAttribute('wear', new THREE.BufferAttribute(w, 1)); return g
 }
 const KNICK = 0.62 // rad: darunter weich schattiert, darüber bleibt die Kante hart
-const weich = g => { g.clearGroups(); return toCreasedNormals(g, KNICK) }
+const weich = g => { g.clearGroups(); if (grob) { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); return g } return toCreasedNormals(g, KNICK) }
 // Quader mit Fase c an allen Kanten
 export function fase(w, h, d, c = 0.0015) {
+  if (grob) return new THREE.BoxGeometry(w, h, d)
   c = Math.min(c, w * 0.45, h * 0.45, d * 0.45)
   const x = w / 2, y = h / 2, z = d / 2, pos = [], wear = [], uv = []
   const V = (sx, sy, sz, ax) => [sx * (ax === 0 ? x : x - c), sy * (ax === 1 ? y : y - c), sz * (ax === 2 ? z : z - c)]
@@ -71,6 +80,7 @@ export function fase(w, h, d, c = 0.0015) {
 }
 // Seitenansicht [[z, y], …] mit Dicke t entlang X, Löcher = weitere Umrisse, Fase b
 export function platte(pts, t, { b = 0.0016, loecher = [], seg = 1 } = {}) {
+  if (grob) { b = 0; if (loecher.length > 1) loecher = [] } // Lochreihen wären im Retro-Bild nur Pixelmatsch, ein großes Loch bleibt
   const P = l => l.map(([z, y]) => new THREE.Vector2(-z, y)), s = new THREE.Shape(P(pts))
   for (const l of loecher) s.holes.push(new THREE.Path(P(l)))
   const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(1e-4, t - b * 2), bevelEnabled: b > 0, bevelSize: b, bevelOffset: -b, bevelThickness: b, bevelSegments: seg, curveSegments: 6 })
@@ -79,6 +89,7 @@ export function platte(pts, t, { b = 0.0016, loecher = [], seg = 1 } = {}) {
 }
 // Querschnitt [[x, y], …], Länge l entlang Z, Mitte im Ursprung
 export function strang(pts, l, { b = 0.0012, loecher = [] } = {}) {
+  if (grob) { b = 0; if (loecher.length > 1) loecher = [] } // Lochreihen wären im Retro-Bild nur Pixelmatsch, ein großes Loch bleibt
   const P = q => q.map(([x, y]) => new THREE.Vector2(x, y)), s = new THREE.Shape(P(pts))
   for (const q of loecher) s.holes.push(new THREE.Path(P(q)))
   const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(1e-4, l - b * 2), bevelEnabled: b > 0, bevelSize: b, bevelOffset: -b, bevelThickness: b, bevelSegments: 1, curveSegments: 6 })
@@ -96,6 +107,7 @@ export function ring(m, rechts, hoch, w, h, e = 2.6, n = 20) {
 }
 // Haut über eine Folge von Ringen (gleiche Punktzahl), Enden geschlossen
 export function haut(ringe, { zu = true, wear = 0 } = {}) {
+  if (grob) ringe = duenner(ringe, 5).map(r => r.length <= 8 ? r : Array.from({ length: 8 }, (_, i) => r[Math.floor((i + 0.5) * r.length / 8)]))
   const n = ringe[0].length, pos = [], uv = []
   const T = (a, b, c, ua, ub, uc) => { for (const v of [a, b, c]) pos.push(v.x, v.y, v.z); uv.push(...ua, ...ub, ...uc) }
   let l = 0
@@ -121,16 +133,24 @@ export function haut(ringe, { zu = true, wear = 0 } = {}) {
   g.setAttribute('wear', new THREE.BufferAttribute(new Float32Array(pos.length / 3).fill(wear), 1)); g.computeVertexNormals()
   return weich(g)
 }
-// Drehkörper entlang Z (vorne = −z): [[z, r], …]
-export function dreh(pts, seg = 20) {
+// Drehkörper entlang Z (vorne = −z): [[z, r], …]. Die Außenseite zeigt immer nach außen, egal ob das Profil von hinten nach
+// vorn oder umgekehrt aufgeschrieben ist – vorher war ein Rohr „falsch herum“ von außen durchsichtig (Schaftrohr der Gewehre).
+// innen = Hohlform, in die man hineinschaut (Düse).
+export function dreh(pts, seg = 20, innen = false) {
+  let a = 0
+  for (let i = 0; i + 1 < pts.length; i++) a += (pts[i][1] ** 2 + pts[i + 1][1] ** 2) * (pts[i + 1][0] - pts[i][0])
+  if (a > 0 !== innen) pts = [...pts].reverse()
+  if (grob) seg = 6
   const g = new THREE.LatheGeometry(pts.map(([z, r]) => new THREE.Vector2(Math.max(r, 1e-5), -z)), seg); g.rotateX(-Math.PI / 2)
   const uv = g.attributes.uv, L = Math.abs(pts[0][0] - pts[pts.length - 1][0]); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.08, uv.getY(i) * L)
   const f = weich(g.toNonIndexed()); f.computeVertexNormals(); return weich(f)
 }
+// Drehkörper mit geschlossenen Enden (Knöpfe, Bolzen, Drehräder)
+export const knopf = (pts, seg) => dreh([[pts[0][0], 0.0002], ...pts, [pts[pts.length - 1][0], 0.0002]], seg)
 
 export class Parts {
   // vw = true: jede Ecke bekommt das Attribut vw = (Abnutzung, Verdeckung) für die Ego-Waffen
-  constructor({ vw = false } = {}) { this.list = []; this.vw = vw }
+  constructor({ vw = false } = {}) { this.list = []; this.vw = vw; this.grob = grob }
   // geo an Position (x,y,z), Drehung (rx,ry,rz), Skalierung; key = Material, group = Teilgruppe (z. B. 'mag')
   add(geo, key, [x = 0, y = 0, z = 0] = [], [rx = 0, ry = 0, rz = 0] = [], { group = 'base', scale, color, bone } = {}) {
     E.set(rx, ry, rz); Q.setFromEuler(E); P.set(x, y, z)
@@ -161,7 +181,7 @@ export class Parts {
       const [group, key] = k.split('|')
       let g = gs.length === 1 ? gs[0] : mergeGeometries(gs, false)
       for (const x of gs) if (x !== g) x.dispose()
-      if (this.vw) { g = teileFein(g, 0.034); fertig.push(g) }
+      if (this.vw) { g = teileFein(g, this.grob ? 0.09 : 0.034); fertig.push(g) }
       g.computeBoundingSphere(); g.computeBoundingBox()
       ;(out[group] ||= []).push([g, key])
     }

@@ -2,7 +2,7 @@
 // Meshes tragen userData.footMat = Schlüssel (keine Stil-Rolle → applyStyle fasst sie nicht an); restyle() tauscht alle.
 // Bibliotheks-Materialien erwarten UVs in Metern (boxGeo/uvMeters), dann teilen sich alle Wände eines Typs ein Material.
 import * as THREE from 'three/webgpu'
-import { attribute, cross, dFdx, dFdy, dot, float, materialColor, materialEmissive, materialMetalness, materialRoughness, mix, mx_noise_float, normalMap, normalView, positionGeometry, positionView, positionViewDirection, pow, saturate, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, cameraNear, cameraProjectionMatrix, cross, dFdx, dFdy, dot, float, Fn, fwidth, materialColor, materialEmissive, materialMetalness, materialRoughness, mix, mx_noise_float, normalMap, normalView, positionGeometry, positionView, positionViewDirection, pow, saturate, select, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { makeMaterial, styleBase, styleIn } from '../styles.js'
 import { libSet } from '../materials.js'
 
@@ -17,20 +17,27 @@ const DEFS = {
   glove: { color: 0x2b2a28, rough: 0.85, metal: 0, role: 'wheel' },
   sleeve: { color: 0x4f5640, rough: 0.9, metal: 0, role: 'tree' },
   // Ego-Waffen und Arme (nur mit '#vm'): kante = Farbe und Glanz, die an abgenutzten Kanten durchkommt, korn = Relief der Oberfläche
-  stahl: { color: 0x36383a, rough: 0.52, metal: 0.4, role: 'metal', kante: 0x9a968c, korn: 0.14 },
+  // lack = von Hand übergesprühte Streifen (Farbe), an Kanten und Kratzern wieder durchgescheuert
+  stahl: { color: 0x36383a, rough: 0.56, metal: 0.35, role: 'metal', kante: 0x9a968c, korn: 0.14, lack: 0x6b6148 },
   schwarz: { color: 0x202224, rough: 0.58, metal: 0.25, role: 'metal', kante: 0x7c7a74, korn: 0.18 },
   kunst: { color: 0x25272a, rough: 0.74, metal: 0, role: 'wheel', kante: 0x4a4c4e, korn: 0.5, matt: true },
-  sand: { color: 0x8a7350, rough: 0.7, metal: 0, role: 'crate', kante: 0xb8a179, korn: 0.22, matt: true },
+  sand: { color: 0x7d6a4b, rough: 0.78, metal: 0, role: 'crate', kante: 0x3a3732, korn: 0.3, matt: true, lack: 0x4a4b36 },
+  // Handarbeit: Gewebeklebeband, schwarzes Isolierband, Stoffstreifen (Rost-Orange = Farbe der Leute aus dem Viertel)
+  klebeband: { color: 0x6b6960, rough: 0.68, metal: 0, role: 'crate', kante: 0x9a978b, korn: 0.7, matt: true, stoff: 1900, dreck: 0.6 },
+  isolier: { color: 0x17181a, rough: 0.5, metal: 0, role: 'wheel', kante: 0x3c3d3f, korn: 0.3, matt: true },
+  stoff: { color: 0x7f3a22, rough: 0.95, metal: 0, role: 'crate', kante: 0xa8684a, korn: 1, matt: true, stoff: 1700, dreck: 1 },
+  stoffoliv: { color: 0x4c4f36, rough: 0.95, metal: 0, role: 'tree', kante: 0x7b7a58, korn: 1, matt: true, stoff: 1700, dreck: 0.7 },
+  zeichen: { zeichen: true, color: 0xd9d2bd },
   gummi: { color: 0x151618, rough: 0.95, metal: 0, role: 'wheel', kante: 0x2c2d2f, korn: 1, matt: true },
   blank: { color: 0xa2a5a9, rough: 0.27, metal: 1, role: 'metal', kante: 0xd8d8d4, korn: 0.08 },
   kupfer: { color: 0xb06a3c, rough: 0.3, metal: 1, role: 'metal' },
-  hand: { color: 0xffffff, rough: 0.82, metal: 0, role: 'wheel', vc: true, korn: 0.7, matt: true, stoff: 900 },
+  hand: { color: 0xffffff, rough: 0.86, metal: 0, role: 'wheel', vc: true, korn: 0.7, matt: true, stoff: 900, kante: 0x8d8168, getragen: true },
   aermel: { color: 0x5b6148, rough: 0.92, metal: 0, role: 'tree', korn: 0.8, matt: true, tarn: true, stoff: 700 },
   holz: { color: 0x6b4426, rough: 0.46, metal: 0, role: 'crate', kante: 0xa87c50, korn: 0.25, matt: true, maser: true },
   olivb: { color: 0x4b5236, rough: 0.6, metal: 0.25, role: 'metal', kante: 0x9c9a88, korn: 0.25 },
   rot: { color: 0x9a1f18, rough: 0.45, metal: 0, role: 'barrel', kante: 0xc4574c, matt: true },
   gelb: { color: 0xc99a1c, rough: 0.6, metal: 0, role: 'crate' },
-  flamme: { flamme: 'stern' }, zunge: { flamme: 'zunge' },
+  flamme: { flamme: 'stern' }, zunge: { flamme: 'zunge' }, schein: { flamme: 'schein' },
   scheibe: { color: 0x9fc4c0, rough: 0.05, metal: 0.2, role: 'glass', opacity: 0.13 },
   beschlag: { color: 0xe6e2d6, basic: true, mul: 0.55 }, // Gravuren
   lens: { color: 0x0c1a22, rough: 0.05, metal: 0.6, role: 'glass', emissive: 0x0a2230, ei: 0.4 },
@@ -56,23 +63,57 @@ export const waffenLicht = uniform(1)
 // Farbausgleich: tief stehende Sonne ist kräftig orange, graues Metall sähe damit aus wie Rost. waffenTon nimmt einen Teil der
 // Sonnenfarbe aus der Waffe heraus (viewmodel.js setzt ihn aus der Farbe der Sonne), die Abendstimmung bleibt.
 export const waffenTon = uniform(new THREE.Color(1, 1, 1))
+// Die normale Kamera schneidet alles weg, was näher als 10 cm ist – bei Waffe und Armen fehlte dadurch das hintere Ende und man
+// sah in den hohlen Schaft. Teile der Ego-Ansicht schneiden darum erst bei 1,2 cm: ab TIEF_AB bleibt die Tiefe unverändert,
+// davor läuft sie geradlinig bis zur Bildebene (nur Rechnung je Ecke, kein weiterer Durchgang).
+const TIEF_AB = 0.16, TIEF_BIS = 0.012
+export const vmWackel = uniform(0) // Retro: so stark springen die Ecken der Waffe (viewmodel.js: im Visier 0)
+const nahTiefe = Fn(([retro]) => {
+  const d = positionView.z.negate(), P = cameraProjectionMatrix, z = x => P.element(2).z.mul(x.negate()).add(P.element(3).z)
+  const vorn = z(cameraNear).div(cameraNear).mul(TIEF_BIS), hin = z(float(TIEF_AB)) // WebGL: −n, WebGPU: 0 (Lage der Bildebene)
+  const tief = select(d.greaterThan(TIEF_AB), z(d), mix(vorn, hin, d.sub(TIEF_BIS).div(TIEF_AB - TIEF_BIS)))
+  const c = P.mul(vec4(positionView, 1)).toVar()
+  const k = vmWackel.mul(retro).mul(smoothstep(0.14, 0.22, d)), w = c.w.max(0.05), raster = vec2(213, 120)
+  return vec4(mix(c.xy, c.xy.div(w).mul(raster).round().div(raster).mul(w), k), tief, c.w)
+})
+export const nahSchnitt = (m, style) => { m.vertexNode = nahTiefe(float(style === 'retro' ? 1 : 0)); return m }
 function egoMaterial(m, d, style) {
   const base = styleBase(style), vw = attribute('vw', 'vec2'), p = positionGeometry
   const grob = mx_noise_float(p.mul(34)), fein = mx_noise_float(p.mul(210))
   // Kratzer nur auf Fasen (vw.x), vom Rauschen in Stücke gebrochen: vorstehende Kanten sind blank, geschützte nicht
   const ab = smoothstep(0.7, 1.08, vw.x.mul(0.72).add(grob.mul(0.42)).add(fein.mul(0.22)).mul(vw.y.mul(0.5).add(0.5)))
   const licht = mix(float(0.22), float(1), pow(vw.y, 1.35))
+  // Retro: Farbe je grobem Texel (4,5 mm) statt fein – sieht aus wie ein winziges Bild ohne Filter; ohne Bilddatei
+  const retro = style === 'retro', texel = v => p.mul(1 / v).add(0.371).floor().mul(v), q = retro ? texel(0.0045) : p
   let c = (m.colorNode ? vec4(m.colorNode).rgb : materialColor.rgb)
   if (d.tarn) { // Tarnstoff: drei Farben in weichen Flecken
-    const f1 = mx_noise_float(p.mul(vec3(17, 17, 11)).add(3.1)), f2 = mx_noise_float(p.mul(vec3(26, 26, 15)).add(9.7))
+    const s = retro ? texel(0.011) : p, f1 = mx_noise_float(s.mul(vec3(17, 17, 11)).add(3.1)), f2 = mx_noise_float(s.mul(vec3(26, 26, 15)).add(9.7))
     const t = v => new THREE.Color(v), k = style === 'neon' ? 0.4 : 1, C = v => { const x = t(v); return vec3(x.r * k, x.g * k, x.b * k) }
     c = mix(mix(C(0x6e6f52), C(0x434a34), smoothstep(-0.02, 0.05, f1)), C(0x4b3d2e), smoothstep(0.16, 0.22, f2))
+  }
+  const eck = d.vc ? attribute('color', 'vec3').max(0.012) : vec3(1)
+  if (d.lack) { // Sprühstreifen aus der Dose: schräg über die Waffe, weicher Rand, an Kanten abgewetzt
+    const L = new THREE.Color(d.lack), schraeg = q.z.mul(19).add(q.y.mul(26)).add(mx_noise_float(q.mul(21)).mul(0.9)).sin()
+    c = mix(c, vec3(L.r, L.g, L.b).mul(style === 'neon' ? 0.4 : 1), smoothstep(0.35, 0.75, schraeg).mul(float(1).sub(smoothstep(0.1, 0.45, mx_noise_float(q.mul(vec3(120, 120, 40)))))).mul(0.72))
+  }
+  if (d.dreck) { // Stoff und Klebeband: Ruß und Staub in Flecken, ausgeblichen dazwischen
+    const f = mx_noise_float(q.mul(44).add(5.2)).add(mx_noise_float(q.mul(150)).mul(0.5))
+    c = mix(c, c.mul(vec3(0.34, 0.33, 0.32)), smoothstep(0.02, 0.55, f).mul(d.dreck * 0.85)); c = mix(c, vec3(0.33, 0.27, 0.2), smoothstep(0.1, 0.7, f.negate()).mul(d.dreck * 0.4))
+  }
+  if (d.getragen) { // Handschuh: helle Scheuerstellen und eingetrockneter Dreck
+    const S = new THREE.Color(0x8d8168)
+    c = mix(c, vec3(S.r, S.g, S.b).div(eck), smoothstep(0.12, 0.5, mx_noise_float(q.mul(62)).add(mx_noise_float(q.mul(230)).mul(0.45))).mul(0.32)) // durch die Eckenfarbe geteilt: three malt sie danach wieder drauf
   }
   if (d.maser) { // Holz: Maserung entlang des Laufs, dunkle Jahresringe
     const g1 = mx_noise_float(p.mul(vec3(95, 60, 5))), g2 = mx_noise_float(p.mul(vec3(420, 300, 14)))
     c = c.mul(float(0.86).add(g1.mul(0.5)).add(g2.mul(0.28)).max(0.3))
   }
   const an = m.emissive && m.emissiveIntensity && m.emissive.getHex() // Neon: Figuren-Leuchten bleibt, Waffe nicht
+  if (retro) { // gebackenes Licht je Ecke, dazu grobe Helligkeits-Sprünge von Texel zu Texel
+    const kachel = mx_noise_float(q.mul(170)).mul(0.5).add(mx_noise_float(q.mul(47)).mul(0.35)).mul(5).round().div(5)
+    m.colorNode = vec4(c.mul(float(1).add(kachel.mul(0.5))).mul(mix(float(0.55), float(1.6), vw.y)).mul(mix(float(0.62), float(1), waffenLicht)), 1)
+    return m
+  }
   if (base !== 'realistic') {
     // gezeichnete Stile: helle Kante statt Kratzern, Verdeckung sanfter
     const K = new THREE.Color(d.kante ?? 0xffffff)
@@ -89,12 +130,16 @@ function egoMaterial(m, d, style) {
   m.aoNode = licht.mul(mix(float(0.75), float(1), waffenLicht))
   // Relief ohne Bild: Körnung (Kunststoff, Leder) oder Gewebe, Steigung aus den Bildschirm-Ableitungen
   if (d.korn) {
-    const h = d.stoff ? p.x.add(p.z).mul(d.stoff).sin().mul(p.y.sub(p.z).mul(d.stoff).sin()).mul(0.00011).add(fein.mul(0.00016)) : mx_noise_float(p.mul(900)).mul(0.00011).add(fein.mul(0.00005))
+    // Gewebe nur, solange ein Faden breiter als ein Pixel ist (sonst flimmert es im Mündungslicht)
+    const faden = d.stoff ? p.x.add(p.z).mul(d.stoff) : null, fadenK = d.stoff ? float(1).sub(smoothstep(0.7, 1.7, fwidth(faden).max(fwidth(p.y.mul(d.stoff))))) : null
+    const h = d.stoff ? faden.sin().mul(p.y.sub(p.z).mul(d.stoff).sin()).mul(fadenK).mul(0.00011).add(fein.mul(0.00016)) : mx_noise_float(p.mul(900)).mul(smoothstep(0.16, 0.4, positionView.length())).mul(float(1).sub(smoothstep(0.2, 0.5, fwidth(p).length().mul(900)))).mul(0.00011).add(fein.mul(0.00005))
     const nah = float(1).sub(smoothstep(0.35, 0.8, positionView.length())), H = h.mul(d.korn).mul(nah)
     const sx = dFdx(positionView), sy = dFdy(positionView), r1 = cross(sy, normalView), r2 = cross(normalView, sx), det = dot(sx, r1)
     m.normalNode = normalView.mul(det.abs()).sub(r1.mul(dFdx(H)).add(r2.mul(dFdy(H))).mul(det.sign())).normalize()
   }
-  if (!an) m.emissiveNode = null
+  // Finstere Stile: ein Hauch Eigenhelligkeit, damit Waffe und Handschuhe kein schwarzer Umriss werden
+  const hauch = { nebel: 0.13, regen: 0.09, endzeit: 0.05, noir: 0.035, neon: 0.06 }[style]
+  if (hauch) { m.emissive?.set(0); m.emissiveNode = c.mul(eck).mul(licht).mul(hauch) } else if (!an) m.emissiveNode = null
   return m
 }
 
@@ -144,7 +189,12 @@ const flammen = {}
 function flammenTex(art) {
   if (flammen[art]) return flammen[art]
   const N = 128, c = document.createElement('canvas'); c.width = N; c.height = N
-  const g = c.getContext('2d'), im = g.createImageData(N, N); let s = art === 'stern' ? 41 : 87; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
+  const g = c.getContext('2d'), im = g.createImageData(N, N)
+  if (art === 'schein') { // nur Helligkeit, fällt weich ab: Blendung um die Mündung
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot((x + 0.5) / N * 2 - 1, (y + 0.5) / N * 2 - 1), k = Math.max(0, 1 - r) ** 2.4, i = (y * N + x) * 4; im.data[i] = 255 * Math.min(1, k * 0.95); im.data[i + 1] = 255 * k * 0.5; im.data[i + 2] = 255 * k * 0.17; im.data[i + 3] = 255 * k }
+    g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (flammen[art] = t)
+  }
+  let s = art === 'stern' ? 41 : 87; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
   const z = Array.from({ length: 11 }, (_, i) => ({ a: (i + rnd() * 0.7) / 11 * Math.PI * 2, l: 0.4 + rnd() * 0.58, b: 0.1 + rnd() * 0.16 }))
   const rau = Array.from({ length: 6 }, () => [3 + rnd() * 9, rnd() * 6.28, 5 + rnd() * 14, rnd() * 6.28])
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -166,8 +216,40 @@ function flammenTex(art) {
   return (flammen[art] = t)
 }
 
+// Retro: Mündungsfeuer als grobes Bildchen (16 × 16, vier Farben, harte Kante) wie in alten Konsolen-Spielen
+function flammenGrob(art) {
+  const key = art + '-grob'; if (flammen[key]) return flammen[key]
+  const N = 16, c = document.createElement('canvas'); c.width = c.height = N
+  const g = c.getContext('2d'), F = ['#fffbe0', '#ffe05a', '#ff9420', '#c83a10']
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = (x + 0.5) / N * 2 - 1, v = (y + 0.5) / N * 2 - 1, r = Math.hypot(u, v), a = Math.atan2(v, u)
+    const k = art === 'stern' ? (0.42 + 0.56 * Math.abs(Math.cos(a * 2.5 + 0.4)) ** 2.2) - r : art === 'zunge' ? (1 - (1 + u) / 2) * 0.75 - Math.abs(v) * 0.9 + ((x * 7 + y * 5) % 3) * 0.05 : -1
+    if (k <= 0) continue
+    g.fillStyle = F[k > 0.42 ? 0 : k > 0.27 ? 1 : k > 0.12 ? 2 : 3]; g.fillRect(x, y, 1, 1)
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false
+  return (flammen[key] = t)
+}
+// Zeichen der Rebellen (frei erfunden): Hausgiebel über einem gebrochenen Balken, mit breitem Pinsel, Farbe läuft und blättert
+let zeichenBild = null
+function zeichenTex(retro) {
+  zeichenBild ||= {}; const key = retro ? 'grob' : 'fein'; if (zeichenBild[key]) return zeichenBild[key]
+  const N = retro ? 16 : 128, c = document.createElement('canvas'); c.width = c.height = N
+  const g = c.getContext('2d'); let s = 23; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
+  g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = 'butt'; g.lineJoin = 'miter'; g.scale(N / 128, N / 128); g.lineWidth = 15
+  const zug = (...q) => { g.beginPath(); q.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke() }
+  zug([12, 66], [62, 18], [114, 62]); zug([24, 92], [56, 88]); zug([70, 100], [106, 95]); zug([57, 74], [70, 112])
+  if (!retro) {
+    for (const [x, y, l] of [[30, 98, 14], [88, 102, 18], [40, 46, 12]]) { g.fillRect(x, y, 3, l); g.beginPath(); g.arc(x + 1.5, y + l, 2.4, 0, 7); g.fill() } // Farbnasen
+    g.globalCompositeOperation = 'destination-out'
+    for (let i = 0; i < 260; i++) { g.globalAlpha = 0.35 + rnd() * 0.65; g.fillRect(rnd() * 128, rnd() * 128, 1 + rnd() * 5, 1 + rnd() * 1.6) } // Pinselriefen, abgeplatzt
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (retro) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false } else t.anisotropy = 4
+  return (zeichenBild[key] = t)
+}
+
 function build(style, key) {
-  if (key.endsWith('#vm')) { const k = key.slice(0, -3), d = DEFS[k], m = build(style, k); return d && !d.basic && !d.flamme && (!d.lib || d.bild) && !d.decal && k !== 'lens' && k !== 'scheibe' ? egoMaterial(m, d, style) : m }
+  if (key.endsWith('#vm')) { const k = key.slice(0, -3), d = DEFS[k], m = build(style, k); return nahSchnitt(d && !d.basic && !d.flamme && (!d.lib || d.bild) && !d.decal && !d.zeichen && k !== 'lens' && k !== 'scheibe' ? egoMaterial(m, d, style) : m, style) }
   const d = DEFS[key] || (key.startsWith('lib:') ? { lib: key.slice(4) } : { color: 0xff00ff })
   if (d.decal) {
     const { map, relief } = loecher(), real = styleBase(style) === 'realistic', at = uv().mul(0.5).add(attribute('zelle', 'vec2')), t = texture(map, at)
@@ -176,6 +258,11 @@ function build(style, key) {
     if (real) m.normalNode = normalMap(texture(relief, at), vec2(1.4, 1.4))
     return m
   }
+  if (d.zeichen) {
+    const o = { color: d.color, map: zeichenTex(style === 'retro'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }
+    return styleBase(style) === 'realistic' ? new THREE.MeshStandardNodeMaterial({ ...o, roughness: 0.85 }) : new THREE.MeshLambertNodeMaterial(o)
+  }
+  if (d.flamme && style === 'retro') return new THREE.MeshBasicMaterial({ map: flammenGrob(d.flamme), transparent: true, alphaTest: 0.5, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, fog: false })
   if (d.flamme) return new THREE.MeshBasicMaterial({ map: flammenTex(d.flamme), color: new THREE.Color(style === 'neon' ? 0xff9adf : 0xffd2a0).multiplyScalar(2.4), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, fog: false })
   if (d.basic) {
     const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(d.color).multiplyScalar(d.mul || d.ei || 1), transparent: !!d.additive, depthWrite: !d.additive, blending: d.additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false, side: THREE.DoubleSide, fog: false })

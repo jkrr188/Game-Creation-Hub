@@ -3,9 +3,9 @@
 // + Anker: muzzle (Mündung), eject (Hülsenauswurf), laser, sightY (Visierlinie), hand (Lage der beiden Hände).
 // Bauteile in waffenteile.js, Hände und Ärmel in haende.js.
 import * as THREE from 'three/webgpu'
-import { Parts, roundBox, profile, cylZ, cylY, fase, platte, strang, ring, haut, dreh } from './parts.js'
+import { Parts, roundBox, profile, cylZ, cylY, fase, platte, strang, ring, haut, dreh, knopf, grobGebaut } from './parts.js'
 import { fmesh } from './mats.js'
-import { PI, V, schiene, griffstueck, abzug, handschutz, magazin, patrone, lauf, feuerdaempfer, mbremse, daempfer, punkt, kimme, korn, rotpunkt, fernrohr, laserBox, stift, vordergriff, schulterstuetze } from './waffenteile.js'
+import { PI, V, schiene, griffstueck, abzug, handschutz, magazin, patrone, lauf, feuerdaempfer, mbremse, daempfer, punkt, kimme, korn, rotpunkt, fernrohr, laserBox, stift, vordergriff, schulterstuetze, wickel, stoffband, zeichen } from './waffenteile.js'
 
 const R = V(1, 0, 0), H = V(0, 1, 0)
 // Hand am Pistolengriff (rechts): Mitte des Griffs, Finger nach vorn, Handfläche nach links
@@ -38,7 +38,7 @@ function gehaeuse(p, { hinten = 0.058, vorn = -0.17, oben = 0.081, b = 0.038, ke
 p.add(fase(0.0006, 0.0018, hinten - vorn - 0.05, 0.0002), 'gummi', [x, 0.0395, (hinten + vorn) / 2 - 0.01])
   }
   // Wählhebel links mit Stellungen
-  p.add(dreh([[-0.0008, 0.0064], [-0.0008, 0.0072], [0.0024, 0.0066]], 16).rotateY(-PI / 2), 'schwarz', [-b * 0.475, 0.0135, 0.031])
+  p.add(knopf([[-0.0008, 0.0064], [-0.0008, 0.0072], [0.0024, 0.0066]], 16).rotateY(-PI / 2), 'schwarz', [-b * 0.475, 0.0135, 0.031])
   p.add(platte([[0.0025, -0.0034], [0.0025, 0.0034], [-0.0155, 0.0022], [-0.0155, -0.0022]], 0.0032, { b: 0.0008 }), 'schwarz', [-b * 0.475 - 0.0028, 0.0135, 0.031], [-0.35, 0, 0])
   punkt(p, 0.0262, 0.0185, 0.0011, -b * 0.468 - 0.0003)
   // Verschlussfang links, Magazinknopf rechts
@@ -49,7 +49,7 @@ p.add(fase(0.0006, 0.0018, hinten - vorn - 0.05, 0.0002), 'gummi', [x, 0.0395, (
 function spannhebel(p, x, y, z, l = 0.075) {
   p.add(fase(0.003, 0.0075, l + 0.02, 0.0008), 'gummi', [x + 0.0008, y, z + l / 2]); for (const s of [-1, 1]) p.add(fase(0.0036, 0.0016, l + 0.022, 0.0005), 'stahl', [x, y + s * 0.0046, z + l / 2])
   p.add(fase(0.009, 0.0058, 0.012, 0.001), 'schwarz', [x - 0.004, y, z], [], { group: 'spann' })
-  p.add(dreh([[-0.0095, 0.0034], [-0.0085, 0.0052], [0.006, 0.0058], [0.0085, 0.0046], [0.0095, 0.003]], 16).rotateY(PI / 2), 'schwarz', [x - 0.0155, y, z], [], { group: 'spann' })
+  p.add(knopf([[-0.0095, 0.0034], [-0.0085, 0.0052], [0.006, 0.0058], [0.0085, 0.0046], [0.0095, 0.003]], 16).rotateY(PI / 2), 'schwarz', [x - 0.0155, y, z], [], { group: 'spann' })
 }
 const riemenoese = (p, x, y, z) => { p.add(new THREE.TorusGeometry(0.0085, 0.0014, 8, 18), 'blank', [x, y - 0.009, z], [0, PI / 2, 0]); p.add(cylY(0.0034, 0.0034, 0.006, 10), 'schwarz', [x, y, z], [0, 0, PI / 2]) }
 // Gravur links am Gehäuse: feine Striche und Rauten (keine echte Marke)
@@ -81,14 +81,16 @@ const BUILD = {
     else mz = feuerdaempfer(p, -0.498, my)
     const sightY = optik(p, a, { y: 0.1215, base: 0.09, kimme: 0.022, korn: -0.415, rot: [0.1215, -0.055], fern: [0.127, -0.055] })
     griffstueck(p, -0.004, 0.036); abzug(p, -0.0055, -0.014)
-    schulterstuetze(p, 0.058, 0.265, 0.046)
+    schulterstuetze(p, 0.058, 0.262, 0.046)
     const ext = a.includes('erweitertes_magazin'), l = ext ? 0.215 : 0.152
     magazin(p, -0.03, -0.137, { l, bogen: ext ? 0.52 : 0.38, zugl: a.includes('schnellmagazin') })
+    wickel(p, 'klebeband', -0.436, -0.402, my, 0.0535, 0.0535, { e: 2.9 }); stoffband(p, 0.172, 0.047, 0.0305, 0.032, { l: 0.026 }); wickel(p, 'isolier', 0.112, 0.126, 0.046, 0.0244, 0.0244, { lagen: 1 })
+    zeichen(p, -0.0191, 0.0545, -0.02, 0.04)
     gravur(p, -0.0181, 0.0245, -0.108); riemenoese(p, -0.0195, 0.034, 0.052)
     if (a.includes('griff')) vordergriff(p, my - 0.0275, -0.345)
     else { schiene(p, -0.27, -0.39, my - 0.0265, { rz: PI }) }
     const laser = a.includes('laser') ? laserBox(p, 0.0375, my, -0.39) : null
-    return { muzzle: V(0, my, mz), eject: V(0.024, 0.057, -0.062), laser, sightY, hand: { rechts: RECHTS(), links: a.includes('griff') ? L_GRIFF(my - 0.076, -0.34) : L_SCHAFT(my - 0.012, -0.31, 0.028), mag: L_MAG(-0.1, -0.145), spann: { m: [-0.032, 0.0655, -0.158], finger: [0.55, -0.12, -0.85], flaeche: [0.35, -0.95, 0.1], abstand: [0.108, 0.034], haltung: 'haken' } }, hip: [0.092, -0.128, -0.305], adsZ: a.includes('zielfernrohr') ? -0.13 : -0.2 }
+    return { muzzle: V(0, my, mz), eject: V(0.024, 0.057, -0.062), laser, sightY, hand: { rechts: RECHTS(), links: a.includes('griff') ? L_GRIFF(my - 0.076, -0.34) : L_SCHAFT(my - 0.012, -0.31, 0.028), mag: L_MAG(-0.1, -0.145), spann: { m: [-0.032, 0.0655, -0.158], finger: [0.55, -0.12, -0.85], flaeche: [0.35, -0.95, 0.1], abstand: [0.108, 0.034], haltung: 'haken' } }, hip: [0.098, -0.142, -0.365], adsZ: a.includes('zielfernrohr') ? -0.13 : -0.2 }
   },
   // Pistole: kantiger Schlitten mit Greifrillen, Schiene unter dem Lauf, rauer Griff
   pistole(p, a) {
@@ -109,7 +111,7 @@ const BUILD = {
     griffstueck(p, 0.012, 0.021, { key: 'kunst', l: 0.098, b: 0.0285, neig: 0.3 }); abzug(p, 0.016, -0.033, { key: 'kunst', b: 0.011, l: 0.062, t: 0.028 })
     p.add(platte([[-0.022, 0], [0.012, 0.0008], [0.016, 0.0035], [-0.018, 0.0042]], 0.0028, { b: 0.0006 }), 'schwarz', [-0.0142, 0.0325, -0.012]); stift(p, -0.0125, 0.027, -0.03, 0.0024); stift(p, -0.0125, 0.0235, 0.024, 0.0022)
     p.add(cylY(0.0042, 0.0042, 0.003, 12), 'schwarz', [-0.0138, 0.0045, -0.002], [0, 0, PI / 2])
-    gravur(p, -0.0134, y + 0.0015, -0.045, 0.8)
+    gravur(p, -0.0134, y + 0.0015, -0.045, 0.8); zeichen(p, -0.0134, y - 0.001, -0.088, 0.019, sl)
     // Korn und Kimme: Oberkanten gleich hoch, drei Leuchtpunkte in einer Reihe auf der Visierlinie
     const sy = 0.0745, top = y + 0.0125
     p.add(platte([[-0.006, top - 0.001], [0.005, top - 0.001], [0.0035, sy + 0.0028], [-0.0035, sy + 0.0028]], 0.0036, { b: 0.0004 }), 'schwarz', [0, 0, -0.139], [], sl); punkt(p, sy, -0.1352, 0.00115, 0, sl)
@@ -156,6 +158,7 @@ const BUILD = {
     const holz = [[0.03, 0.034, 0.062, 0.032], [0.05, 0.026, 0.057, 0.033], [0.075, 0.012, 0.055, 0.0335], [0.105, 0.0, 0.056, 0.0335], [0.14, -0.006, 0.062, 0.034], [0.19, -0.0135, 0.076, 0.036], [0.25, -0.023, 0.096, 0.039], [0.295, -0.03, 0.112, 0.041], [0.302, -0.031, 0.11, 0.039]]
     p.add(haut(holz.map(([z, y, h, b]) => ring(V(0, y, z), R, H, b, h, 2.35, 28)), { wear: 0.08 }), 'holz')
     griffstueck(p, 0.0, 0.052, { key: 'holz', l: 0.086, b: 0.0325, neig: 0.52, einlage: 'holz' })
+    wickel(p, 'klebeband', 0.082, 0.118, 0.006, 0.0338, 0.0565, { lagen: 3, e: 2.35 }); stoffband(p, 0.205, -0.016, 0.0372, 0.0815, { l: 0.034 }); zeichen(p, -0.0187, 0.044, 0.004, 0.026)
     p.add(platte([[0.301, 0.026], [0.314, 0.022], [0.3165, -0.03], [0.313, -0.086], [0.301, -0.088]], 0.041, { b: 0.003, seg: 2 }), 'gummi')
     // Patronenhalter links am Gehäuse: rote Hülsen, Blickfang
     p.add(fase(0.003, 0.03, 0.1, 0.001), 'gummi', [-0.0205, 0.034, -0.085])
@@ -163,12 +166,12 @@ const BUILD = {
     // Patrone in der Ladehand (nur beim Nachladen sichtbar, hängt an der Hand)
     p.add(cylZ(0.0092, 0.0092, 0.046, 16), 'rot', [0, -0.012, -0.125], [], { group: 'patrone' }); p.add(cylZ(0.0098, 0.0096, 0.012, 16), 'brass', [0, -0.012, -0.097], [], { group: 'patrone' })
     const laser = a.includes('laser') ? laserBox(p, 0.03, 0.03, -0.2) : null
-    return { muzzle: V(0, my, -0.625), eject: V(0.024, 0.05, -0.08), laser, sightY, leftGroup: 'pump', hand: { rechts: { ...RECHTS(-0.028, 0.074), finger: [-0.24, 0.02, -1] }, links: a.includes('griff') ? L_GRIFF(-0.045, -0.34) : L_SCHAFT(0.018, -0.335, 0.024), lade: { m: [0, -0.024, -0.11], finger: [0.35, 0.55, -0.75], flaeche: [0.2, 0.9, 0.35], abstand: [0.138, 0.022], haltung: 'patrone' } }, hip: [0.092, -0.128, -0.31], adsZ: -0.2 }
+    return { muzzle: V(0, my, -0.625), eject: V(0.024, 0.05, -0.08), laser, sightY, leftGroup: 'pump', hand: { rechts: { ...RECHTS(-0.028, 0.074), finger: [-0.24, 0.02, -1] }, links: a.includes('griff') ? L_GRIFF(-0.045, -0.34) : L_SCHAFT(0.018, -0.335, 0.024), lade: { m: [0, -0.024, -0.11], finger: [0.35, 0.55, -0.75], flaeche: [0.2, 0.9, 0.35], abstand: [0.138, 0.022], haltung: 'patrone' } }, hip: [0.098, -0.14, -0.375], adsZ: -0.2 }
   },
   // Repetierbüchse: schwerer Lauf, sandfarbener Schaft mit Daumenloch, Kammerstängel
   scharfschuetze(p, a) {
     const my = 0.05
-    p.add(dreh([[0.052, 0.012], [0.05, 0.0175], [-0.19, 0.0175], [-0.194, 0.0155]], 24), 'stahl', [0, my, 0]); fenster(p, 0.0165, 0.053, -0.06, 0.07, 0.017)
+    p.add(knopf([[0.052, 0.012], [0.05, 0.0175], [-0.19, 0.0175], [-0.194, 0.0155]], 24), 'stahl', [0, my, 0]); fenster(p, 0.0165, 0.053, -0.06, 0.07, 0.017)
     p.add(dreh([[-0.19, 0.0165], [-0.26, 0.0138], [-0.34, 0.0115], [-0.62, 0.0105]], 22), 'schwarz', [0, my, 0])
     for (let k = 0; k < 6; k++) { const w = k * PI / 3 + PI / 6; p.add(cylZ(0.0016, 0.0016, 0.24, 6), 'gummi', [Math.cos(w) * 0.0108, my + Math.sin(w) * 0.0108, -0.47]) }
     let mz
@@ -183,13 +186,16 @@ const BUILD = {
     p.add(platte([[0.311, 0.053], [0.325, 0.05], [0.3275, -0.01], [0.324, -0.066], [0.311, -0.069]], 0.036, { b: 0.003, seg: 2 }), 'gummi')
     // Kammerstängel (Gruppe 'bolt', Drehpunkt = Laufachse)
     const o = { group: 'bolt' }
-    p.add(cylZ(0.0098, 0.0098, 0.06, 18), 'blank', [0, my, 0.045], [], o); p.add(dreh([[0.074, 0.0072], [0.088, 0.0095], [0.092, 0.008]], 16), 'schwarz', [0, my, 0], [], o)
+    p.add(cylZ(0.0098, 0.0098, 0.06, 18), 'blank', [0, my, 0.045], [], o); p.add(knopf([[0.074, 0.0072], [0.088, 0.0095], [0.092, 0.008]], 16), 'schwarz', [0, my, 0], [], o)
     p.add(cylY(0.0044, 0.0052, 0.044, 12), 'blank', [0.028, my - 0.012, 0.03], [0, 0, PI / 2 - 0.55], o); p.add(new THREE.SphereGeometry(0.0098, 16, 12), 'schwarz', [0.049, my - 0.0255, 0.03], [], o)
     const ext = a.includes('erweitertes_magazin'); magazin(p, 0.0, -0.075, { l: ext ? 0.1 : 0.062, t: 0.082, b: 0.024, bogen: 0, neig: 0, rippen: 2, zugl: a.includes('schnellmagazin'), kal: 0.0062 })
+    // Tarnstreifen um Lauf und Schaft, Zeichen am Kolben
+    for (const [z, r, k] of [[-0.55, 0.0212, 'stoffoliv'], [-0.49, 0.0214, 'stoff'], [-0.4, 0.0222, 'stoffoliv']]) wickel(p, k, z - 0.02, z + 0.02, my, r, r, { lagen: 3, auf: 0.002, schief: 0.4 })
+    wickel(p, 'klebeband', 0.264, 0.292, -0.006, 0.0352, 0.126, { lagen: 2, e: 5, schief: 0.05 }); zeichen(p, -0.0178, 0.004, 0.2, 0.036)
     // Zweibein, angeklappt
     for (const s of [-1, 1]) { p.add(dreh([[-0.4, 0.0052], [-0.29, 0.0052], [-0.29, 0.0038], [-0.2, 0.0038]], 12), 'schwarz', [s * 0.0165, 0.0, 0], [0.02, s * 0.03, 0]); p.add(roundBox(0.012, 0.011, 0.018, 0.003), 'gummi', [s * 0.021, 0.004, -0.196]) } p.add(fase(0.036, 0.014, 0.022, 0.002), 'schwarz', [0, 0.004, -0.405])
     const sightY = optik(p, a, { y: 0.1075, base: 0.0765, kimme: 0.03, korn: -0.6, kornBase: 0.061, rot: [0.108, -0.05], fern: [0.1145, -0.06, [0.25, 0.0165, 0.0285]] })
-    return { muzzle: V(0, my, mz), eject: V(0.02, 0.06, -0.06), laser: null, sightY, bolt: V(0, my, 0), hand: { rechts: RECHTS(-0.028, 0.054), links: L_SCHAFT(0.012, -0.27, 0.02), mag: L_MAG(-0.05, -0.075), kammer: { m: [0.049, 0.0245, 0.03], finger: [-0.6, 0.35, -0.7], flaeche: [-0.5, -0.8, 0], abstand: [0.12, 0.04], haltung: 'haken' } }, hip: [0.092, -0.13, -0.31], adsZ: -0.13 }
+    return { muzzle: V(0, my, mz), eject: V(0.02, 0.06, -0.06), laser: null, sightY, bolt: V(0, my, 0), hand: { rechts: RECHTS(-0.028, 0.054), links: L_SCHAFT(0.012, -0.27, 0.02), mag: L_MAG(-0.05, -0.075), kammer: { m: [0.049, 0.0245, 0.03], finger: [-0.6, 0.35, -0.7], flaeche: [-0.5, -0.8, 0], abstand: [0.12, 0.04], haltung: 'haken' } }, hip: [0.098, -0.142, -0.385], adsZ: -0.13 }
   },
   // Maschinenpistole: Kastengehäuse, kurzer Lauf mit Lochmantel, langes Stangenmagazin vor dem Griff
   mp(p, a) {
@@ -200,7 +206,7 @@ const BUILD = {
     handschutz(p, -0.178, -0.318, my - 0.001, { r: 0.0225, key: 'kunst', loch: 0.022 }); lauf(p, -0.16, -0.352, my, 0.0078)
     schiene(p, 0.045, -0.31, 0.0755); p.add(fase(0.016, 0.006, 0.136, 0.001), 'kunst', [0, 0.0735, -0.248])
     spannhebel(p, -0.0208, 0.062, -0.135, 0.06)
-    p.add(dreh([[-0.0008, 0.006], [-0.0008, 0.0068], [0.0024, 0.0062]], 16).rotateY(-PI / 2), 'schwarz', [-0.0163, 0.0125, 0.027]); p.add(platte([[0.0022, -0.003], [0.0022, 0.003], [-0.014, 0.002], [-0.014, -0.002]], 0.003, { b: 0.0007 }), 'schwarz', [-0.019, 0.0125, 0.027], [-0.35, 0, 0]); punkt(p, 0.024, 0.0155, 0.001, -0.0165)
+    p.add(knopf([[-0.0008, 0.006], [-0.0008, 0.0068], [0.0024, 0.0062]], 16).rotateY(-PI / 2), 'schwarz', [-0.0163, 0.0125, 0.027]); p.add(platte([[0.0022, -0.003], [0.0022, 0.003], [-0.014, 0.002], [-0.014, -0.002]], 0.003, { b: 0.0007 }), 'schwarz', [-0.019, 0.0125, 0.027], [-0.35, 0, 0]); punkt(p, 0.024, 0.0155, 0.001, -0.0165)
     let mz
     if (a.includes('schalldaempfer')) mz = daempfer(p, -0.344, my, 0.0185, 0.15)
     else if (a.includes('muendungsbremse')) mz = mbremse(p, -0.346, my, 0.0115, 0.05)
@@ -213,10 +219,11 @@ const BUILD = {
     p.add(platte([[0.232, 0.066], [0.24, 0.068], [0.246, 0.02], [0.241, -0.036], [0.232, -0.036]], 0.031, { b: 0.003, seg: 2 }), 'gummi'); p.add(cylY(0.0042, 0.0042, 0.08, 10), 'blank', [0, 0.012, 0.229])
     const ext = a.includes('erweitertes_magazin')
     magazin(p, -0.022, -0.117, { l: ext ? 0.23 : 0.162, b: 0.0195, t: 0.034, bogen: 0.24, neig: 0.06, zugl: a.includes('schnellmagazin'), rippen: 4, key: 'stahl' })
-    gravur(p, -0.0197, 0.046, -0.0, 0.9)
+    gravur(p, -0.0197, 0.046, -0.0, 0.9); wickel(p, 'klebeband', 0.105, 0.15, 0.055, 0.0338, 0.0088, { lagen: 3, e: 3 }); stoffband(p, 0.188, 0.055, 0.0338, 0.0088, { l: 0.024, e: 3 }); zeichen(p, -0.0197, 0.05, -0.066, 0.024)
+    wickel(p, 'isolier', -0.318, -0.294, my - 0.001, 0.0458, 0.0458, { lagen: 2, e: 2.9 })
     if (a.includes('griff')) vordergriff(p, my - 0.0235, -0.26)
     const laser = a.includes('laser') ? laserBox(p, 0.034, 0.046, -0.265) : null
-    return { muzzle: V(0, my, mz), eject: V(0.024, 0.055, -0.055), laser, sightY, hand: { rechts: RECHTS(-0.035, 0.047), links: a.includes('griff') ? L_GRIFF(my - 0.07, -0.256) : L_SCHAFT(my - 0.012, -0.24, 0.022), mag: L_MAG(-0.1, -0.125), spann: { m: [-0.033, 0.062, -0.135], finger: [0.55, -0.12, -0.85], flaeche: [0.35, -0.95, 0.1], abstand: [0.108, 0.034], haltung: 'haken' } }, hip: [0.09, -0.126, -0.325], adsZ: -0.21 }
+    return { muzzle: V(0, my, mz), eject: V(0.024, 0.055, -0.055), laser, sightY, hand: { rechts: RECHTS(-0.035, 0.047), links: a.includes('griff') ? L_GRIFF(my - 0.07, -0.256) : L_SCHAFT(my - 0.012, -0.24, 0.022), mag: L_MAG(-0.1, -0.125), spann: { m: [-0.033, 0.062, -0.135], finger: [0.55, -0.12, -0.85], flaeche: [0.35, -0.95, 0.1], abstand: [0.108, 0.034], haltung: 'haken' } }, hip: [0.094, -0.136, -0.36], adsZ: -0.21 }
   },
   // Leichtes MG: breites Gehäuse mit Deckel, Lochmantel, Gurtkasten, Zweibein, Tragegriff
   mg(p, a) {
@@ -235,15 +242,17 @@ const BUILD = {
     if (a.includes('muendungsbremse')) mz = mbremse(p, -0.612, my, 0.0165, 0.07); else mz = feuerdaempfer(p, -0.612, my, 0.0142, 0.066)
     const sightY = optik(p, a, { y: 0.131, base: 0.098, kimme: -0.002, korn: -0.53, kornBase: 0.066, rot: [0.131, -0.055] })
     griffstueck(p, 0.0, 0.043, { key: 'kunst', b: 0.0325 }); abzug(p, -0.003, -0.008, { b: 0.014 })
-    schulterstuetze(p, 0.06, 0.285, 0.044, { key: 'kunst', b: 0.04 })
+    schulterstuetze(p, 0.06, 0.285, 0.044, { b: 0.029 })
     // Gurtkasten (geht beim Nachladen mit raus) und Gurt
     const ext = a.includes('erweitertes_magazin'), kh = ext ? 0.128 : 0.098, o = { group: 'mag' }
     p.add(roundBox(0.078, kh, 0.118, 0.008), 'olivb', [-0.012, -0.014 - kh / 2, -0.128], [], o); p.add(roundBox(0.082, 0.012, 0.122, 0.004), 'schwarz', [-0.012, -0.016, -0.128], [], o)
     for (let i = 0; i < 3; i++) p.add(fase(0.08, 0.004, 0.12, 0.0014), 'olivb', [-0.012, -0.034 - i * 0.02, -0.128], [], o); p.add(roundBox(0.03, 0.004, 0.05, 0.002), 'sand', [-0.052, -0.05, -0.128], [0, 0, PI / 2], o)
     for (let i = 0; i < 8; i++) { const t = i / 7; const x = -0.05 + t * 0.022 - Math.sin(t * PI) * 0.012, y = -0.006 + t * 0.058; patrone(p, V(x, y, -0.128), 0.0052, 0.056, o); p.add(fase(0.0115, 0.0035, 0.012, 0.001), 'blank', [x, y, -0.12], [0, 0, 0.9 - t * 0.6], o) }
     if (a.includes('schnellmagazin')) p.add(roundBox(0.024, 0.03, 0.008, 0.002), 'sand', [-0.012, -0.03 - kh, -0.1], [], o)
+    wickel(p, 'klebeband', -0.176, -0.15, -0.014 - kh / 2, 0.0785, kh + 0.001, { x: -0.012, e: 9, lagen: 2, schief: 0.03, group: 'mag' }); zeichen(p, -0.0514, -0.014 - kh * 0.55, -0.115, 0.046, o)
+    stoffband(p, 0.205, 0.045, 0.0322, 0.032, { l: 0.045 }); zeichen(p, -0.0252, 0.04, -0.03, 0.034)
     if (a.includes('griff')) vordergriff(p, my - 0.044, -0.3)
-    return { muzzle: V(0, my, mz), eject: V(0.03, 0.036, -0.07), laser: null, sightY, hand: { rechts: RECHTS(-0.032, 0.057), links: a.includes('griff') ? L_GRIFF(my - 0.09, -0.296) : L_SCHAFT(my - 0.028, -0.3, 0.03), mag: { m: [-0.035, -0.075, -0.128], finger: [0.45, -0.1, -0.9], flaeche: [1, 0.25, 0.3], abstand: [0.09, 0.05], haltung: 'magazin' }, spann: { m: [-0.038, 0.055, -0.15], finger: [0.55, -0.12, -0.85], flaeche: [0.35, -0.95, 0.1], abstand: [0.108, 0.034], haltung: 'haken' } }, hip: [0.1, -0.145, -0.31], adsZ: -0.21 }
+    return { muzzle: V(0, my, mz), eject: V(0.03, 0.036, -0.07), laser: null, sightY, hand: { rechts: RECHTS(-0.032, 0.057), links: a.includes('griff') ? L_GRIFF(my - 0.09, -0.296) : L_SCHAFT(my - 0.028, -0.3, 0.03), mag: { m: [-0.035, -0.075, -0.128], finger: [0.45, -0.1, -0.9], flaeche: [1, 0.25, 0.3], abstand: [0.09, 0.05], haltung: 'magazin' }, spann: { m: [-0.038, 0.055, -0.15], finger: [0.55, -0.12, -0.85], flaeche: [0.35, -0.95, 0.1], abstand: [0.108, 0.034], haltung: 'haken' } }, hip: [0.106, -0.158, -0.375], adsZ: -0.21 }
   },
   // Präzisionsgewehr (Halbautomat): langer freischwingender Lauf, sandfarbener langer Handschutz, Wangenauflage
   dmr(p, a) {
@@ -258,20 +267,21 @@ const BUILD = {
     else mz = feuerdaempfer(p, -0.618, my, 0.0118, 0.054)
     const sightY = optik(p, a, { y: 0.1215, base: 0.09, kimme: 0.022, korn: -0.46, rot: [0.1215, -0.055], fern: [0.1285, -0.055, [0.235, 0.016, 0.0265]] })
     griffstueck(p, -0.004, 0.036, { key: 'kunst' }); abzug(p, -0.0055, -0.014)
-    schulterstuetze(p, 0.058, 0.29, 0.046, { b: 0.036 }); p.add(haut([[0.13, 0.88], [0.137, 1], [0.235, 1], [0.242, 0.88]].map(([z, k]) => ring(V(0, 0.0705, z), R, H, 0.032 * k, 0.019 * k, 2.8, 20)), { wear: 0.1 }), 'kunst')
+    schulterstuetze(p, 0.058, 0.285, 0.046); p.add(haut([[0.15, 0.88], [0.157, 1], [0.235, 1], [0.242, 0.88]].map(([z, k]) => ring(V(0, 0.0655, z), R, H, 0.026 * k, 0.015 * k, 2.8, 20)), { wear: 0.1 }), 'kunst')
+    stoffband(p, 0.196, 0.052, 0.031, 0.046, { l: 0.04, e: 3 }); wickel(p, 'klebeband', -0.487, -0.45, my, 0.0535, 0.0535, { e: 2.9 }); wickel(p, 'stoffoliv', -0.4, -0.362, my, 0.0538, 0.0538, { e: 2.9, auf: 0.0018, schief: 0.3 }); zeichen(p, -0.0201, 0.0545, -0.02, 0.04)
     const ext = a.includes('erweitertes_magazin'); magazin(p, -0.03, -0.138, { l: ext ? 0.175 : 0.112, t: 0.064, b: 0.025, bogen: 0.1, neig: 0.08, zugl: a.includes('schnellmagazin'), rippen: 3, kal: 0.0058 })
     gravur(p, -0.0191, 0.0245, -0.108); riemenoese(p, -0.0205, 0.034, 0.052)
     for (const s of [-1, 1]) { p.add(dreh([[-0.46, 0.005], [-0.36, 0.005], [-0.36, 0.0037], [-0.28, 0.0037]], 12), 'schwarz', [s * 0.0165, my - 0.0365, 0], [0.02, 0, 0]); p.add(roundBox(0.012, 0.011, 0.018, 0.003), 'gummi', [s * 0.0165, my - 0.034, -0.276]) } p.add(fase(0.04, 0.014, 0.022, 0.002), 'schwarz', [0, my - 0.034, -0.468])
-    return { muzzle: V(0, my, mz), eject: V(0.025, 0.057, -0.062), laser: null, sightY, hand: { rechts: RECHTS(), links: L_SCHAFT(my - 0.012, -0.25, 0.028), mag: L_MAG(-0.085, -0.142), spann: { m: [-0.034, 0.0655, -0.158], finger: [0.55, -0.12, -0.85], flaeche: [0.35, -0.95, 0.1], abstand: [0.108, 0.034], haltung: 'haken' } }, hip: [0.092, -0.128, -0.305], adsZ: a.includes('zielfernrohr') ? -0.13 : -0.2 }
+    return { muzzle: V(0, my, mz), eject: V(0.025, 0.057, -0.062), laser: null, sightY, hand: { rechts: RECHTS(), links: L_SCHAFT(my - 0.012, -0.25, 0.028), mag: L_MAG(-0.085, -0.142), spann: { m: [-0.034, 0.0655, -0.158], finger: [0.55, -0.12, -0.85], flaeche: [0.35, -0.95, 0.1], abstand: [0.108, 0.034], haltung: 'haken' } }, hip: [0.098, -0.142, -0.365], adsZ: a.includes('zielfernrohr') ? -0.13 : -0.2 }
   },
   raketenwerfer(p, a) {
     const y = 0.085, r = 0.046
     p.add(dreh([[0.13, r * 0.94], [0.13, r * 1.22], [0.115, r * 1.24], [0.095, r], [-0.44, r], [-0.455, r * 1.16], [-0.5, r * 1.2], [-0.506, r * 1.14], [-0.506, r * 0.94]], 32), 'olivb', [0, y, 0])
-    p.add(cylZ(r * 0.94, r * 0.94, 0.63, 28, true), 'gummi', [0, y, -0.188], [], { scale: [-1, 1, 1] })
-    p.add(dreh([[0.068, 0.0002], [0.07, r * 0.4], [0.088, r * 0.62], [0.104, r * 0.8], [0.108, r * 0.95]], 32), 'schwarz', [0, y, 0]); for (let i = 0; i < 6; i++) p.add(fase(0.0035, r * 0.42, 0.01, 0.0008), 'blank', [Math.cos(i * PI / 3) * r * 0.66, y + Math.sin(i * PI / 3) * r * 0.66, 0.1], [0, 0, i * PI / 3 + PI / 2]) // Düse hinten
+    p.add(cylZ(r * 0.94, r * 0.94, 0.634, 28, true), 'gummi', [0, y, -0.1872], [], { scale: [-1, 1, 1] })
+    p.add(dreh([[0.068, 0.0002], [0.07, r * 0.4], [0.088, r * 0.62], [0.104, r * 0.8], [0.108, r * 0.95]], 32, true), 'schwarz', [0, y, 0]); for (let i = 0; i < 6; i++) p.add(fase(0.0035, r * 0.42, 0.01, 0.0008), 'blank', [Math.cos(i * PI / 3) * r * 0.66, y + Math.sin(i * PI / 3) * r * 0.66, 0.1], [0, 0, i * PI / 3 + PI / 2]) // Düse hinten
     for (const z of [-0.045, -0.2, -0.36]) p.add(dreh([[z + 0.012, r], [z + 0.011, r + 0.0028], [z - 0.011, r + 0.0028], [z - 0.012, r]], 32), 'schwarz', [0, y, 0])
     p.add(dreh([[0.02, r + 0.001], [0.018, r + 0.007], [-0.1, r + 0.007], [-0.104, r + 0.001]], 32), 'kunst', [0, y, 0.07]) // Schulterpolster/Hitzeschutz
-    for (let i = 0; i < 3; i++) p.add(fase(0.0008, 0.005, 0.02, 0.0002), 'gelb', [-r - 0.0006, y + 0.012, -0.24 - i * 0.03], [0.6, 0, 0])
+    wickel(p, 'klebeband', -0.318, -0.27, y, r * 2, r * 2, { e: 2, lagen: 3, schief: 0.06 }); wickel(p, 'stoff', -0.44, -0.4, y, r * 2, r * 2, { e: 2, lagen: 3, schief: 0.1, auf: 0.0022 }); zeichen(p, -r - 0.001, y - 0.004, -0.236, 0.05)
     p.add(platte([[-0.08, 0.046], [-0.07, 0.012], [0.05, 0.012], [0.062, 0.046]], 0.034, { b: 0.003, seg: 2 }), 'schwarz'); griffstueck(p, 0.012, 0.034, { key: 'kunst' }); abzug(p, 0.012, -0.014)
     p.add(roundBox(0.03, 0.03, 0.05, 0.005), 'schwarz', [0, 0.03, -0.27]); vordergriff(p, 0.018, -0.27)
     // Offenes Ringvisier links am Rohr, Leuchtpunkt in der Mitte
@@ -288,6 +298,7 @@ const BUILD = {
     p.add(dreh(S, 24).rotateX(PI / 2), 'olivb', [0, 0.026, -0.03], [], o)
     for (let k = 0; k < 4; k++) p.add(dreh([[-0.0012, 0.0286 - Math.abs(k - 1.5) * 0.0035], [0, 0.0308 - Math.abs(k - 1.5) * 0.0035], [0.0012, 0.0286 - Math.abs(k - 1.5) * 0.0035]], 24).rotateX(PI / 2), 'olivb', [0, 0.011 + k * 0.01, -0.03], [], o)
     p.add(dreh([[-0.0012, 0.0225], [0, 0.0235], [0.0014, 0.0225]], 24).rotateX(PI / 2), 'gelb', [0, 0.049, -0.03], [], o)
+    p.add(dreh([[-0.0052, 0.0296], [-0.0046, 0.0312], [0.0046, 0.0312], [0.0052, 0.0296]], 24).rotateX(PI / 2), 'klebeband', [0, 0.026, -0.03], [], o)
     p.add(cylY(0.0095, 0.0115, 0.017, 14), 'blank', [0, 0.066, -0.03], [], o); p.add(roundBox(0.015, 0.012, 0.018, 0.003), 'stahl', [0, 0.077, -0.03], [], o)
     p.add(platte([[-0.037, 0.082], [-0.008, 0.084], [0.002, 0.076], [0.007, 0.05], [0.009, 0.015], [0.006, 0.015], [0.003, 0.05], [-0.003, 0.072], [-0.012, 0.0795], [-0.037, 0.079]], 0.011, { b: 0.0006 }), 'blank', [0, 0, 0], [], o)
     p.add(new THREE.TorusGeometry(0.0115, 0.0012, 8, 24), 'blank', [0.02, 0.079, -0.03], [0.3, PI / 2 - 0.4, 0], o)
@@ -295,23 +306,27 @@ const BUILD = {
   },
 }
 
+// Retro und Low-Poly bauen dieselbe Waffe grob (parts.js, grobGebaut): wenige Ecken, harte Kanten – Silhouette wie auf der ersten 3D-Konsole.
+export const grobStil = style => style === 'retro' || style === 'lowpoly'
 export function buildGun(id, attach = [], style) {
-  const p = new Parts({ vw: true })
-  const info = BUILD[id](p, attach)
+  const [teile, info] = grobGebaut(grobStil(style), () => { const p = new Parts({ vw: true }), i = BUILD[id](p, attach); return [p.merged(), i] })
   const root = new THREE.Group(); root.name = 'gun:' + id
   const groups = {}
-  for (const [grp, list] of Object.entries(p.merged())) {
+  for (const [grp, list] of Object.entries(teile)) {
     const g = grp === 'base' ? root : (groups[grp] = new THREE.Group())
     if (g !== root) { g.name = grp; root.add(g) }
     for (const [geo, key] of list) { const m = fmesh(geo, key + '#vm', style); m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; g.add(m) }
   }
-  // Mündungsfeuer: Stern nach vorn (Bild aus flammenTex) + drei gekreuzte Flammenzungen entlang des Laufs, additiv
+  // Mündungsfeuer, alles additiv: weicher Schein (nur ein Hauch, Ziel bleibt sichtbar) + Stern nach vorn + drei gekreuzte Zungen
+  // entlang des Laufs. Teile einzeln benannt: viewmodel.js macht das zweite Bild kleiner und dunkler.
   const fl = new THREE.Group(); fl.position.copy(info.muzzle); fl.visible = false
-  fl.add(fmesh(new THREE.PlaneGeometry(0.2, 0.2).translate(0, 0, -0.012), 'flamme', style))
-  for (let i = 0; i < 3; i++) fl.add(fmesh(new THREE.PlaneGeometry(0.2, 0.085).rotateY(PI / 2).rotateZ(i * PI / 3 + 0.2).translate(0, 0, -0.092), 'zunge', style))
+  const schein = fmesh(new THREE.PlaneGeometry(0.2, 0.2).translate(0, 0, -0.02), 'schein', style); schein.name = 'schein'; fl.add(schein)
+  const kern = new THREE.Group(); kern.name = 'kern'; fl.add(kern)
+  kern.add(fmesh(new THREE.PlaneGeometry(0.2, 0.2).translate(0, 0, -0.012), 'flamme', style))
+  for (let i = 0; i < 3; i++) kern.add(fmesh(new THREE.PlaneGeometry(0.2, 0.085).rotateY(PI / 2).rotateZ(i * PI / 3 + 0.2).translate(0, 0, -0.092), 'zunge', style))
   fl.traverse(o => { o.frustumCulled = false; o.castShadow = false; o.renderOrder = 5 })
   root.add(fl)
-  root.userData = { id, info, groups, flash: fl }
+  root.userData = { id, info, groups, flash: fl, kern, schein }
   return root
 }
 

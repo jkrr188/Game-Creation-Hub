@@ -685,5 +685,16 @@ function dom() {
 
 const ms = performance.now() - t0
 check(ms < 2000, `Laufzeit ${ms.toFixed(0)} ms (unter 2 s)`)
+// --- Waffen-Bauteile: Drehkörper zeigen immer nach außen (sonst ist das Schaftrohr von hinten durchsichtig) --------
+{
+  const { build } = await import('esbuild'), { tmpdir } = await import('node:os'), { join } = await import('node:path'), { rmSync } = await import('node:fs'), { pathToFileURL, fileURLToPath } = await import('node:url')
+  const aus = join(tmpdir(), `kit-kern-parts-${process.pid}.mjs`)
+  await build({ entryPoints: [fileURLToPath(new URL('../src/kit/foot/parts.js', import.meta.url))], bundle: true, format: 'esm', platform: 'node', outfile: aus, logLevel: 'error' })
+  const { dreh, grobGebaut } = await import(pathToFileURL(aus).href); rmSync(aus)
+  const volumen = g => { const p = (g.index ? g.toNonIndexed() : g).attributes.position.array; let v = 0; for (let i = 0; i < p.length; i += 9) v += p[i] * (p[i + 4] * p[i + 8] - p[i + 5] * p[i + 7]) - p[i + 1] * (p[i + 3] * p[i + 8] - p[i + 5] * p[i + 6]) + p[i + 2] * (p[i + 3] * p[i + 7] - p[i + 4] * p[i + 6]); return v / 6 }
+  const rohr = [[0.06, 0.0165], [0.07, 0.0145], [0.25, 0.0145]], um = [...rohr].reverse()
+  check(volumen(dreh(rohr)) > 0 && volumen(dreh(um)) > 0, 'Waffen: Rohr ist von außen zu sehen, egal in welcher Richtung das Profil steht')
+  check(grobGebaut(true, () => volumen(dreh(rohr))) > 0 && dreh(rohr, 6, true) && volumen(dreh(rohr, 20, true)) < 0, 'Waffen: grobe Bauweise und Hohlform stimmen')
+}
 console.log(fail ? `\n${fail} Fehler` : '\nKit-Kern: alles in Ordnung')
 process.exit(fail ? 1 : 0)
