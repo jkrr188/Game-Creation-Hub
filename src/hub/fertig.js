@@ -32,6 +32,9 @@ export function fertigApi(token) {
   }
 }
 
+// Der Prüf-Browser fiel aus: eine Prozentzahl wäre geraten
+const ungemessen = cl => cl?.verfuegbar === false
+
 // pane: #pv-fertig · api: { get(slug), pruefen(slug, tiefe) } · send(text, { typ, fix, done })
 export function mountFertig(pane, { slug, api, send, hatToken }) {
   const root = pane.querySelector('.pane-scroll') || pane
@@ -53,10 +56,10 @@ export function mountFertig(pane, { slug, api, send, hatToken }) {
     if (!badge) return
     badge.hidden = !cl
     if (badge.hidden) return
-    badge.textContent = `Fertig ${cl.score} %`
+    badge.textContent = ungemessen(cl) ? 'Fertig ?' : `Fertig ${cl.score} %`
     badge.classList.toggle('gruen', istGruen(cl))
     badge.classList.toggle('laeuft', laeuft)
-    badge.title = (cl.pflichtOffen ? pflichtText(cl.pflichtOffen) : istGruen(cl) ? 'Alles Wichtige erfüllt' : 'Keine Pflicht offen') + ' · Fertig-Checkliste öffnen'
+    badge.title = (ungemessen(cl) ? 'Nicht messbar' : cl.pflichtOffen ? pflichtText(cl.pflichtOffen) : istGruen(cl) ? 'Alles Wichtige erfüllt' : 'Keine Pflicht offen') + ' · Fertig-Checkliste öffnen'
   }
 
   function knopf(text, tiefe, id) {
@@ -76,12 +79,12 @@ export function mountFertig(pane, { slug, api, send, hatToken }) {
     kopf.dataset.lauf = cl?.lauf || ''
     const titel = h('h2', 'cap')
     if (cl) {
-      const z = h('span', 'fertig-score' + (istGruen(cl) ? ' gruen' : ''), `Fertig ${cl.score} %`)
-      titel.append(z, h('span', 'fertig-pflicht', cl.pflichtOffen ? pflichtText(cl.pflichtOffen) : istGruen(cl) ? 'fertig' : 'keine Pflicht offen'))
+      const z = h('span', 'fertig-score' + (istGruen(cl) ? ' gruen' : ''), ungemessen(cl) ? 'Nicht messbar' : `Fertig ${cl.score} %`)
+      titel.append(z, h('span', 'fertig-pflicht', ungemessen(cl) ? '' : cl.pflichtOffen ? pflichtText(cl.pflichtOffen) : istGruen(cl) ? 'Alles Wichtige erfüllt' : 'keine Pflicht offen'))
     } else titel.append(h('span', 'fertig-score', 'Fertig-Checkliste'))
     kopf.append(titel)
     kopf.append(h('p', 'small fertig-stand', laeuft ? 'Dienst prüft das Spiel …' : cl ? standText(cl) : 'Noch nicht geprüft. „Jetzt prüfen“ misst, was zum Fertig-Sein fehlt.'))
-    if (cl?.verfuegbar === false) kopf.append(h('p', 'small', 'Ohne Prüf-Browser: nur Punkte, die im Code stehen.'))
+    if (cl?.verfuegbar === false) kopf.append(h('p', 'small', 'Die Prüfung ging nicht (Grund steht im Chat). Das liegt nicht am Spiel – es ist nur noch ungeprüft.'))
     const row = h('div', 'row fertig-knoepfe')
     row.append(knopf('Jetzt prüfen', 'kurz', 'fertigPruefen'), knopf('Gründlich prüfen', 'voll', 'fertigVoll'))
     kopf.append(row)
