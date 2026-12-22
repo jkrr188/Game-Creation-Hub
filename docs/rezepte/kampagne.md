@@ -84,3 +84,25 @@ export default defineGame({
 - **Eigenes im Einsatz**: `g.on('step', dt => …)` für Uhren und Abfragen, `g.on('hit' | 'kill' | 'car', …)`, `M.nach(sek, fn)` für Späteres, `M.scheitere('Text')` für eigene Niederlagen, `g.hud.banner(titel, unter)` und `g.hud.feed(html)` für Meldungen. Zustand je Spiel in einer `WeakMap` an `g` hängen, nicht an die Datei (Neustart = neues `g`).
 - **Prüfen**: `npm run build && node tools/probespiel.mjs <slug> --gott` – der Bot spielt jede Mission ohne Bild durch und meldet Fehler, Hänger und Schrittzeit (`--mission m2`, `--stufe leicht`; ohne `--gott` spielt er ehrlich). Im Browser: `await __hub.neustart({ mission: 'm2' })`, `__hub.game().g.einsatz.mission.ziele()`, `__hub.errors()`.
 - **Andere Laufzeit anbinden** (Auto, Motorrad, Hüpf): Mission, Speicher, Menü, Musik und Bot sind laufzeitneutral. Die Laufzeit muss liefern: `hud.shell.laeuft()` statt des Start-Bilds abfragen und `hud.shell.beimStart(fn)` anmelden (Ton und Maus-Fang im Klick auf „Einsatz starten“), einen Bus `g.on` mit `'step'` und `'dispose'`, am Ende `g.ergebnis = { geschafft, grund }` und `hud.gameOver(punkte, 0, { title, text, ergebnis })`, `state().mission` aus `on.saveRun`, dazu eine eigene Bindung wie `foot/einsatz.js` (`createMission` mit `env`: `spieler`, `lebend`, `pos`, `haelt`, `ort`, `melde`) und für das Probespiel einen Fahrer (`eingabe`, `fertig`, `befreie`, `versetzt`; Vorbild `foot/bot.js`).
+
+## Rennen und Hüpfen
+
+Dieselben Bausteine tragen auch ein Rennen oder ein Hüpfspiel – nur Wörter, Ziele und Wertung wechseln (kit-api §12, Tabelle „Für alle Genres“):
+
+```js
+const kampagne = defineKampagne({
+  titel: 'Küstenrallye', startFrei: ['strecke:wald'],
+  worte: { einheit: 'Rennen', einheiten: 'Strecken', kopf: 'Strecken', besprechung: 'Streckeninfo', naechste: 'Nächstes Rennen', starten: 'Rennen starten', stufen: ['Leicht', 'Mittel', 'Profi'] },
+  missionen: [
+    { id: 'wald', name: 'Waldweg', ort: 'Schotter, Morgen', text: 'Unter 1:30 ins Ziel.', par: { zeit: 90, punkte: 2000 }, schaltetFrei: ['strecke:kueste'],
+      ziele: [{ id: 'ziel', typ: 'zeit', sek: 90, dann: 'erreichen', text: 'Vor Ablauf ins Ziel' }],   // ohne ort: die Laufzeit ruft erfuelle('ziel') an der Ziellinie
+      wertung: s => [{ name: 'Zeit', wert: s.zeit.toFixed(1).replace('.', ',') + ' s', punkte: Math.round(3000 - 20 * s.zeit) }] },
+    { id: 'kueste', name: 'Küste', text: 'Sammle fünf Fahnen.', par: { zeit: 120, punkte: 1500 },
+      ziele: [{ id: 'fahnen', typ: 'sammeln', tag: 'fahne', anzahl: 5, text: 'Fünf Fahnen' }] },   // Laufzeit: mission.sammle('fahne')
+  ],
+})
+```
+
+- **Ohne Kampagne** (ein einzelnes Rennen): Menü-Schirm `'start'` mit Titel, Satz, Bild und Bestwerten; Bestzeiten mit `createFortschritt(sp, null).rekord('strecke:wald', zeit, { besser: 'kleiner' })`.
+- **Alte Bestzeiten** aus eigenen localStorage-Schlüsseln einmal übernehmen: `sp.uebernehmeAlt([{ schluessel: 'alter-schluessel', nach: 'rekorde.strecke:wald', lese: Number }])`.
+- **Musik**: `stueckFuer(__hub.laufzeit(), spec)` wählt `'rennen'` für Fahrzeuge und `'huepf'` fürs Hüpfspiel; `spec.musik: 'einsatz'` stellt es um.

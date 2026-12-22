@@ -1,13 +1,16 @@
 // Kit-Menü: Missionsauswahl, Pause, Einstellungen und Abschluss als reine Ansicht.
 // Bekommt Daten, meldet Aktionen über auf(aktion, daten); kennt weder Speicher noch Laufzeit.
 //
-// createMenue({ startSlot, endeSlot, pauseSlot, titel, auf }) -> { zeige(schirm, daten), zu(schirm), offen(schirm), dispose() }
+// createMenue({ startSlot, endeSlot, pauseSlot, titel, worte, auf }) -> { zeige(schirm, daten), zu(schirm), offen(schirm), dispose(), worte }
+//   worte = kampagne.worte (siehe menueWorte); ohne sie gelten die Shooter-Wörter von Häuserkampf.
+//   'start'         { titel, pitch, bild?, bestwerte: [{ name, wert }], knopf = 'Los' } -> 'start', 'einstellungen'
+//                   Startschirm ohne Kampagne (Rennen, Hüpfspiel). knopf: null = kein eigener Start-Knopf.
 //   'missionen'     { missionen: [{ id, name, ort, text, offen, sterne, bestZeit }], gewaehlt, stufe, stufen: [{ id, name }], sterneGesamt }
 //                   -> 'mission' (id), 'stufe' (id), 'einstellungen'. Die schon gewählte Karte oder Stufe meldet nichts.
 //   'pause'         { ziele: [{ text, status }], checkpoint } -> 'weiter', 'neustart', 'checkpoint', 'einstellungen', 'menue'
 //   'einstellungen' { zeilen: [{ key, label, typ: 'bereich' | 'schalter' | 'wahl', wert, min, max, schritt, einheit, optionen }] }
 //                   -> 'einstellung' ({ key, wert }), 'zurueck'. optionen: [{ id, name }] oder schlichte Werte.
-//   'abschluss'     { geschafft, sterne, zeilen: [{ label, wert, punkte }], neu: [name], naechste, checkpoint }
+//   'abschluss'     { geschafft, sterne, zeilen: [{ label, wert, punkte }], neu: [name], naechste, checkpoint, rekord? }
 //                   -> 'naechste', 'checkpoint', 'menue'
 //
 // - zeige() auf einen offenen Schirm frischt ihn auf und hält den Fokus. zu() ohne Namen schließt alles.
@@ -22,8 +25,23 @@
 //   abgefragt, solange ein Schirm offen ist.
 // - Jede Aktion entsteht synchron im click-Handler eines echten <button>; Ton und Maus-Fang dürfen daran hängen.
 
-const SCHIRME = ['einstellungen', 'pause', 'abschluss', 'missionen']
-const STUFEN = [{ id: 'leicht', name: 'Rekrut' }, { id: 'normal', name: 'Soldat' }, { id: 'schwer', name: 'Veteran' }]
+const SCHIRME = ['einstellungen', 'pause', 'abschluss', 'missionen', 'start']
+const STUFEN_IDS = ['leicht', 'normal', 'schwer']
+// Standard-Wörter (Shooter): kopf über den Karten, einheit auf jeder Karte, einheiten auf dem Zurück-Knopf
+export const WORTE = Object.freeze({
+  einheit: 'Einsatz', einheiten: 'Missionen', kopf: 'Einsätze', besprechung: 'Einsatzbesprechung',
+  naechste: 'Nächste Mission', starten: 'Einsatz starten', stufen: Object.freeze(['Rekrut', 'Soldat', 'Veteran']),
+})
+/** menueWorte(kampagne | worte) → alle Wörter, Lücken mit den Standard-Wörtern gefüllt. */
+export function menueWorte(quelle) {
+  const w = quelle && typeof quelle === 'object' ? (quelle.worte && typeof quelle.worte === 'object' ? quelle.worte : quelle) : {}
+  const neu = { ...WORTE, stufen: [...WORTE.stufen] }
+  for (const k of Object.keys(WORTE)) {
+    if (k === 'stufen') { if (Array.isArray(w.stufen) && w.stufen.length === 3 && w.stufen.every(x => typeof x === 'string' && x)) neu.stufen = [...w.stufen] }
+    else if (typeof w[k] === 'string' && w[k]) neu[k] = w[k]
+  }
+  return neu
+}
 const ZIEL_ZEICHEN = { geschafft: '✓', aktiv: '▸', offen: '·', verpasst: '–', gescheitert: '✕' }
 const ZIEL_WORT = { geschafft: 'geschafft', aktiv: 'läuft', offen: 'offen', verpasst: 'verpasst', gescheitert: 'gescheitert' }
 const RICHTUNG = {
@@ -99,6 +117,12 @@ const CSS = `
 .sw-m-wertung .sw-m-gesamt{margin-top:4px;padding-top:6px;border-top:1px solid var(--sw-m-linie);font-size:16px;font-weight:800}
 .sw-m-neu{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .sw-m-neu b{padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--sw-m-ok) 22%,transparent);color:var(--sw-m-ink);font-weight:700}
+.sw-m-rekord{justify-self:center;padding:4px 12px;border-radius:99px;background:var(--sw-m-akzent);color:var(--sw-m-akzent-ink);font-weight:800;letter-spacing:.04em}
+.sw-m-bild{display:block;width:100%;max-height:180px;object-fit:cover;border-radius:12px;background:var(--sw-m-feld)}
+.sw-m-pitch{margin:0;color:var(--sw-m-leise);font-size:15px}
+.sw-m-best{display:grid;grid-template-columns:1fr auto;gap:4px 14px;margin:0;padding:10px 13px;border-radius:10px;background:var(--sw-m-feld);font-variant-numeric:tabular-nums}
+.sw-m-best dt{color:var(--sw-m-leise)}
+.sw-m-best dd{margin:0;text-align:right;font-weight:700}
 @media (prefers-reduced-motion:reduce){.sw-m-gross .sw-m-an{animation:none}}
 `
 
@@ -111,11 +135,13 @@ const option = o => o !== null && typeof o === 'object'
   ? { id: o.id ?? o.wert ?? o.value, name: String(o.name ?? o.label ?? o.id ?? o.wert ?? o.value) }
   : { id: o, name: String(o) }
 
-export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = null, titel = '', auf = () => {} } = {}) {
+export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = null, titel = '', worte = null, auf = () => {} } = {}) {
   const doc = (startSlot || endeSlot || pauseSlot)?.ownerDocument
   if (!doc) throw new Error('menue: mindestens ein Slot (startSlot, endeSlot, pauseSlot) wird gebraucht')
   const win = doc.defaultView
-  const feste = { missionen: startSlot, pause: pauseSlot, abschluss: endeSlot }
+  const feste = { missionen: startSlot, start: startSlot, pause: pauseSlot, abschluss: endeSlot }
+  const W = menueWorte(worte)
+  const STUFEN = STUFEN_IDS.map((id, i) => ({ id, name: W.stufen[i] }))
   const schirme = new Map() // name -> { name, root, slot, eltern, setzen, form }
   const slots = new Map() // slot -> { hidden, zahl }
   const taten = new WeakMap() // <button> -> Aktion
@@ -164,7 +190,7 @@ export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = nul
     const gewaehlt = liste.find(m => m.id === d.gewaehlt) || null
     const kopf = h('div', 'sw-m-kopf'), summe = h('span', 'sw-m-summe')
     summe.append(h('b', null, '★ '), (d.sterneGesamt ?? liste.reduce((n, m) => n + (m.sterne || 0), 0)) + '/' + liste.length * 3)
-    kopf.append(h('span', 'sw-m-marke', 'Einsätze'), summe)
+    kopf.append(h('span', 'sw-m-marke', W.kopf), summe)
 
     const karten = h('div', 'sw-m-karten')
     liste.forEach((m, i) => {
@@ -176,14 +202,14 @@ export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = nul
       const zeit = h('span', 'sw-m-zeit')
       if (!m.offen) zeit.append(schloss(), 'Gesperrt')
       else zeit.textContent = Number.isFinite(m.bestZeit) && m.bestZeit > 0 ? 'Bestzeit ' + mss(m.bestZeit) : 'Noch offen'
-      k.append(h('span', 'sw-m-nr', 'Einsatz ' + (i + 1)), h('span', 'sw-m-name', m.name), h('span', 'sw-m-ort', m.ort || ''), sterne(m.offen ? m.sterne || 0 : 0, 'sw-m-sterne'), zeit)
+      k.append(h('span', 'sw-m-nr', W.einheit + ' ' + (i + 1)), h('span', 'sw-m-name', m.name), h('span', 'sw-m-ort', m.ort || ''), sterne(m.offen ? m.sterne || 0 : 0, 'sw-m-sterne'), zeit)
       karten.append(k)
     })
     s.root.append(kopf, karten)
 
     if (gewaehlt) {
       const brief = h('div', 'sw-m-brief')
-      brief.append(h('span', 'sw-m-marke', 'Einsatzbesprechung'), h('h3', null, gewaehlt.ort ? gewaehlt.name + ' · ' + gewaehlt.ort : gewaehlt.name), h('p', null, gewaehlt.text || ''))
+      brief.append(h('span', 'sw-m-marke', W.besprechung), h('h3', null, gewaehlt.ort ? gewaehlt.name + ' · ' + gewaehlt.ort : gewaehlt.name), h('p', null, gewaehlt.text || ''))
       s.root.append(brief)
     }
 
@@ -219,13 +245,14 @@ export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = nul
     weiter.dataset.std = ''
     box.append(weiter, knopf('sw-m-knopf', 'Neustart', () => melde('neustart'), 'neustart'))
     if (d.checkpoint) box.append(knopf('sw-m-knopf', 'Ab Checkpoint', () => melde('checkpoint'), 'checkpoint'))
-    box.append(knopf('sw-m-knopf', 'Einstellungen', () => melde('einstellungen'), 'einstellungen'), knopf('sw-m-knopf', 'Missionen', () => melde('menue'), 'menue'))
+    box.append(knopf('sw-m-knopf', 'Einstellungen', () => melde('einstellungen'), 'einstellungen'), knopf('sw-m-knopf', W.einheiten, () => melde('menue'), 'menue'))
     s.root.append(box)
   }
 
   function baueAbschluss(s, d) {
     const zeilen = d.zeilen || []
     s.root.append(sterne(d.geschafft ? Math.max(0, Math.min(3, d.sterne || 0)) : 0, 'sw-m-gross'))
+    if (d.rekord) s.root.append(h('span', 'sw-m-rekord', 'Neuer Rekord'))
     if (zeilen.length) {
       const w = h('div', 'sw-m-wertung')
       for (const z of zeilen) w.append(h('span', null, z.label), h('span', null, z.wert ?? ''), h('span', null, Number.isFinite(z.punkte) ? zahl(z.punkte) : ''))
@@ -240,9 +267,9 @@ export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = nul
       s.root.append(neu)
     }
     const box = h('div', 'sw-m-knoepfe')
-    const weiter = d.geschafft && d.naechste ? knopf('sw-m-knopf sw-m-haupt', 'Nächste Mission', () => melde('naechste'), 'naechste') : null
+    const weiter = d.geschafft && d.naechste ? knopf('sw-m-knopf sw-m-haupt', W.naechste, () => melde('naechste'), 'naechste') : null
     const punkt = d.checkpoint ? knopf('sw-m-knopf' + (weiter ? '' : ' sw-m-haupt'), 'Ab Checkpoint', () => melde('checkpoint'), 'checkpoint') : null
-    const zurueck = knopf('sw-m-knopf', 'Missionen', () => melde('menue'), 'menue')
+    const zurueck = knopf('sw-m-knopf', W.einheiten, () => melde('menue'), 'menue')
     ;(weiter || punkt || zurueck).dataset.std = ''
     box.append(...[weiter, punkt, zurueck].filter(Boolean))
     s.root.append(box)
@@ -294,7 +321,33 @@ export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = nul
     return true
   }
 
-  const BAU = { missionen: baueMissionen, pause: bauePause, abschluss: baueAbschluss }
+  // Startschirm ohne Kampagne: Titel, Satz, Bild, Bestwerte, ein großer Knopf
+  function baueStart(s, d) {
+    if (d.bild) {
+      const img = h('img', 'sw-m-bild')
+      img.src = String(d.bild); img.alt = ''; img.decoding = 'async'
+      s.root.append(img)
+    }
+    s.root.append(h('h2', 'sw-m-titel', d.titel ?? titel))
+    if (d.pitch) s.root.append(h('p', 'sw-m-pitch', d.pitch))
+    const best = (d.bestwerte || []).filter(b => b && b.name)
+    if (best.length) {
+      const dl = h('dl', 'sw-m-best')
+      dl.setAttribute('aria-label', 'Bestwerte')
+      for (const b of best) dl.append(h('dt', null, b.name), h('dd', null, b.wert === undefined || b.wert === null || b.wert === '' ? '–' : String(b.wert)))
+      s.root.append(dl)
+    }
+    const box = h('div', 'sw-m-knoepfe'), text = d.knopf === undefined ? 'Los' : d.knopf
+    if (text) {
+      const los = knopf('sw-m-knopf sw-m-haupt', String(text), () => melde('start'), 'start')
+      los.dataset.std = ''
+      box.append(los)
+    }
+    box.append(knopf('sw-m-knopf sw-m-schmal', 'Einstellungen', () => melde('einstellungen'), 'einstellungen'))
+    s.root.append(box)
+  }
+
+  const BAU = { missionen: baueMissionen, pause: bauePause, abschluss: baueAbschluss, start: baueStart }
 
   // ---------- Öffnen und Schließen ----------
   const sichtbar = el => !!el && el.getClientRects().length > 0
@@ -330,6 +383,8 @@ export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = nul
     else if (r.bottom > b.bottom - 8) box.scrollTop += r.bottom - b.bottom + 8
   }
   const standard = s => s.root.querySelector('[data-std]:not(:disabled)') || s.root.querySelector('button:not(:disabled),input')
+  // Missionswahl und ein Startschirm ohne eigenen Knopf liegen über dem Start-Knopf des Hubs: der behält Fokus und Enter
+  const eigenerFokus = s => s.name !== 'missionen' && (s.name !== 'start' || !!s.root.querySelector('[data-f="start"]'))
 
   function zeige(name, daten = {}) {
     if (tot) return
@@ -356,7 +411,7 @@ export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = nul
     if (name === 'einstellungen') { if (!baueEinstellungen(s, daten)) return }
     else { s.root.replaceChildren(); BAU[name](s, daten) }
     if (drin) fokus((merk && [...s.root.querySelectorAll('[data-f]')].find(el => el.dataset.f === merk && !el.disabled)) || standard(s))
-    else if (neu && name !== 'missionen' && !tippt() && sichtbar(s.root)) fokus(standard(s))
+    else if (neu && eigenerFokus(s) && !tippt() && sichtbar(s.root)) fokus(standard(s))
   }
 
   function zu(name) {
@@ -450,7 +505,7 @@ export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = nul
     } else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
       const jetzt = doc.activeElement
       if (jetzt?.tagName === 'BUTTON' && ziele(s).includes(jetzt)) { schluck(); if (!e.repeat) jetzt.click() }
-      else if (s.name !== 'missionen' && !jetzt?.closest?.('button,a[href]')) { schluck(); fokus(standard(s), true) }
+      else if (eigenerFokus(s) && !jetzt?.closest?.('button,a[href]')) { schluck(); fokus(standard(s), true) }
     }
   }
 
@@ -497,5 +552,5 @@ export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = nul
     if (--stil.zahl <= 0) { stil.el.remove(); stile.delete(doc) }
   }
 
-  return { zeige, zu, offen, dispose }
+  return { zeige, zu, offen, dispose, worte: W }
 }

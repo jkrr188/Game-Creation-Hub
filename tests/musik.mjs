@@ -1,5 +1,5 @@
 // Musik ohne Browser: takt() als reine Funktion und createMusik() gegen eine AudioContext-Attrappe (src/kit/musik.js).
-import { createMusik, takt, taktDauer, SCHICHTEN } from '../src/kit/musik.js'
+import { createMusik, takt, taktDauer, stueckFuer, SCHICHTEN, STUECKE } from '../src/kit/musik.js'
 
 const t0 = performance.now()
 let fail = 0
@@ -10,7 +10,7 @@ const schichten = noten => new Set(noten.map(n => n.schicht))
 // --- takt() -----------------------------------------------------------------------------------------------------
 {
   let endlich = true, sortiert = true, imTakt = true, gleich = true, bekannt = true, leer = false
-  for (const stueck of ['einsatz', 'menue']) {
+  for (const stueck of STUECKE) {
     const lang = taktDauer(stueck)
     for (const v of STUFEN) for (let nr = 0; nr < 32; nr++) {
       const a = takt(stueck, nr, v)
@@ -45,6 +45,43 @@ const schichten = noten => new Set(noten.map(n => n.schicht))
   const acht = Array.from({ length: 8 }, (_, nr) => JSON.stringify(takt('einsatz', nr, 1)))
   check(new Set(acht).size >= 6, 'takt: der Einsatz-Bogen wechselt über 8 Takte')
   check(takt('einsatz', -3, NaN).length > 0 && takt('einsatz', 2.7, 'x').length > 0, 'takt: krumme Eingaben werfen nicht')
+}
+
+// --- Rennen und Hüpfen -------------------------------------------------------------------------------------------
+{
+  check(STUECKE.join() === 'einsatz,menue,rennen,huepf', `Stücke: ${STUECKE.join(', ')}`)
+  const bpm = stueck => Math.round(4 * 60 / taktDauer(stueck)) // ein Takt = vier Schläge
+  check(bpm('rennen') === 140 && bpm('huepf') === 120 && bpm('einsatz') === 100, `Tempo: Rennen ${bpm('rennen')}, Hüpfen ${bpm('huepf')}, Einsatz ${bpm('einsatz')} Schläge je Minute`)
+  for (const stueck of ['rennen', 'huepf']) {
+    let waechst = true, enthalten = true, voll = true
+    for (let nr = 0; nr < 16; nr++) {
+      const z = STUFEN.map(v => schichten(takt(stueck, nr, v)))
+      if (z.map(s => s.size).join() !== '1,2,3,4') waechst = false
+      for (let i = 1; i < z.length; i++) for (const s of z[i - 1]) if (!z[i].has(s)) enthalten = false
+      if (takt(stueck, nr, 1).length <= takt(stueck, nr, 0.6).length) voll = false
+    }
+    check(waechst && enthalten && voll, `takt: ${stueck} hat je Intensität 1, 2, 3, 4 Schichten, jede Stufe enthält die vorige`)
+    const bogen = new Set(Array.from({ length: 8 }, (_, nr) => JSON.stringify(takt(stueck, nr, 1))))
+    check(bogen.size >= 4, `takt: ${stueck} wechselt über 8 Takte (${bogen.size} verschiedene)`)
+  }
+  // Rennen: Kick auf jedem Viertel; Tonvorrat D-mixolydisch (c statt cis)
+  const kicks = takt('rennen', 0, 0.6).filter(n => n.klang === 'kick').map(n => Math.round(n.t / taktDauer('rennen') * 4))
+  check(kicks.join() === '0,1,2,3', `rennen: Kick auf jedem Viertel (${kicks.join()})`)
+  const stufeVon = f => ((Math.round(12 * Math.log2(f / 73.416)) % 12) + 12) % 12
+  const mixo = new Set([0, 2, 4, 5, 7, 9, 10]), dur = new Set([0, 2, 4, 5, 7, 9, 11])
+  let inMixo = true, inDur = true
+  for (let nr = 0; nr < 8; nr++) {
+    for (const n of takt('rennen', nr, 1)) if (n.schicht !== 'schlag' && !mixo.has(stufeVon(n.freq)) && !(n.schicht === 'bass' && n.dauer < 0.11)) inMixo = false
+    for (const n of takt('huepf', nr, 1)) if (n.schicht !== 'schlag' && !dur.has(stufeVon(n.freq))) inDur = false
+  }
+  check(inMixo, 'rennen: Fläche, Bass und Motiv bleiben in D-mixolydisch (Durchgangston ausgenommen)')
+  check(inDur, 'huepf: Fläche, Bass und Glocken bleiben in D-Dur')
+  check(takt('huepf', 0, 1).some(n => n.klang === 'glocke' && n.schicht === 'motiv') && takt('huepf', 0, 1).filter(n => n.schicht === 'motiv').every(n => n.dauer <= 0.5), 'huepf: Motiv sind kurze Glockentöne')
+
+  const tabelle = [['foot', 'einsatz'], ['trail', 'rennen'], ['rally', 'rennen'], ['moto', 'rennen'], ['car', 'rennen'], ['huepf', 'huepf'], ['unbekannt', 'einsatz'], [undefined, 'einsatz']]
+  const falsch = tabelle.filter(([art, soll]) => stueckFuer(art, {}) !== soll)
+  check(!falsch.length, `stueckFuer: Laufzeit → Stück${falsch.length ? ' – falsch: ' + falsch.map(([a]) => a).join(', ') : ''}`)
+  check(stueckFuer('trail', { musik: 'huepf' }) === 'huepf' && stueckFuer('foot', { musik: 'rennen' }) === 'rennen' && stueckFuer('moto', { musik: 'disco' }) === 'rennen' && stueckFuer('huepf', null) === 'huepf', 'stueckFuer: spec.musik gewinnt, wenn es das Stück gibt')
 }
 
 // --- AudioContext-Attrappe ----------------------------------------------------------------------------------------
@@ -181,6 +218,22 @@ function lauf(m, ctx, sek, je) {
   let wurf = ''
   try { m.dispose(); m.tick(); m.stopp(); m.dispose() } catch (e) { wurf = e.message }
   check(!wurf && !m.laeuft, 'dispose: räumt auf und lässt sich doppelt rufen')
+}
+
+// --- Rennen und Hüpfen laufen echt: Schichten folgen der Intensität -------------------------------------------------
+for (const stueck of ['rennen', 'huepf']) {
+  const { audio, ctx, log } = attrappe()
+  const m = createMusik(audio)
+  m.start(stueck)
+  lauf(m, ctx, taktDauer(stueck) * 4)
+  const ruhig = log.starts.length
+  m.intensitaet(1)
+  lauf(m, ctx, taktDauer(stueck) * 4)
+  const voll = log.starts.length - ruhig
+  const blenden = log.param.filter(p => p.name === 'gain' && p.art === 'ziel' && Math.abs(p.k - 0.5) < 1e-9 && p.v > 0)
+  check(m.laeuft && ruhig > 0 && voll > ruhig * 3 && blenden.length === 4, `${stueck}: läuft, volle Stufe blendet alle vier Schichten ein (${ruhig} → ${voll} Quellen)`)
+  check(log.frueh === 0 && log.weit === 0 && log.unendlich === 0, `${stueck}: sauber geplant`)
+  m.dispose()
 }
 
 // --- Speicherlast: ein langer Lauf baut keine Knoten auf Vorrat -------------------------------------------------------
