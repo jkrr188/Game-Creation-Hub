@@ -113,7 +113,8 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
   let style = spec.style,
     quality = spec.quality,
     cam = 'chase',
-    input = {}
+    input = {},
+    reset = false
   const refresh = () => applyStyle(ctx, style, quality)
   const fehler = fehlerListe({ zeit: () => p.time })
   const edges = [],
@@ -271,7 +272,8 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
     })
   }
   function schritt(dt) {
-    const note = drive(p, input, r, c, dt, spec.fahrt) // spec.fahrt live: Antritt, Absprung, Bremse
+    const note = drive(p, { ...input, flip: reset }, r, c, dt, spec.fahrt) // spec.fahrt live: Antritt, Absprung, Bremse
+    reset = false
     if (!r.bike) audio.engine(p.v, input.throttle || 0)
     if (note) audio.play(note.startsWith('Tor ·') ? 'pickup' : 'beep')
     if (note) hud.toast(note, 950)
@@ -315,6 +317,8 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
     },
     setInput(i) {
       input = i
+      // R gilt genau einen Physikschritt – egal, wie viele Schritte auf ein Bild fallen (0 bei 144 Hz, mehrere unter 60 FPS)
+      if (!g.paused && !g.over) reset ||= !!i.flip
       if (i.camNext) cam = cam === 'chase' ? 'topdown' : 'chase'
     },
     // Ein Fehler im Schritt landet in errors() – die Fahrt läuft im nächsten Schritt weiter

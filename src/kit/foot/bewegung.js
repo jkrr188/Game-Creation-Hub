@@ -225,7 +225,7 @@ export function createBewegung(S) {
     if (pl.hp <= 0) {
       pl.hp = 0; pl.alive = false; g.over = true; fx.slowmo(1.2)
       const o = call('gameOver', g.score) // ein Objekt als Antwort ergänzt Titel und Text des Ende-Schirms
-      later(() => hud.gameOver?.(g.score, free ? 0 : g.wave, { title: spec.text?.over || 'Ausgeschaltet!', ...(o && typeof o === 'object' ? o : null) }), 1400)
+      later(() => S.zeigeEnde(free ? 0 : g.wave, { title: spec.text?.over || 'Ausgeschaltet!', ...(o && typeof o === 'object' ? o : null) }), 1400)
     }
   }
   // Blick auf einen Punkt richten (Tests, Probespiel)
