@@ -19,6 +19,7 @@ import { buildBike, textTex, mesh, box } from './moto/bike.js'
 import { buildDeko } from './moto/deko.js'
 import { createRivals, createRecorder, createDirector, newPose, applyPose, steerPivot, trackFrame, roostFx } from './moto/race.js'
 import { createMotoHud } from './moto/hud.js'
+import { ergebnis, fehlerListe } from './ergebnis.js'
 
 const DS = 0.5, SIDE = 14, BASE = 6, FACE = 1.8, BANK = 0.46, LAND = 5 // FACE: Krümmung der Absprungrampe, BANK: Neigung der Anlieger, LAND: Länge des Landehangs je Meter Höhe
 const COLORS = {
@@ -219,10 +220,12 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   // Rennen: spec.race = { opponents: 0–5 (0 = freie Fahrt), laps } – Startgatter vor der Ziellinie (Hindernis „start“)
   const RACE = spec.race || {}, nRiv = building ? 0 : clamp(Math.round(RACE.opponents ?? 0), 0, 5), raceOn = nRiv > 0, LAPS = clamp(Math.round(RACE.laps ?? 3), 1, 9)
   const startS = T.feats.find(f => f.type === 'start')?.s ?? 0, gateS = Math.max(1.6, startS - 6), SLOTS = [-0.75, 0.75, -2.25, 2.25, -3.75, 3.75], rrnd = seeded(11)
-  const g = { score: 0, combo: 1, over: false, paused: false, fx, rnd, text: spec.text || {}, toast: (t, ms = 1400) => hud.toast(t, ms), enemies: () => [], get bike() { return b }, // bike: x/y/z, speed (m/s), ground, crash …
+  const g = { score: 0, combo: 1, over: false, paused: false, ergebnis: null, fx, rnd, text: spec.text || {}, toast: (t, ms = 1400) => hud.toast(t, ms), enemies: () => [], get bike() { return b }, // bike: x/y/z, speed (m/s), ground, crash …
     get race() { return raceInfo() }, // { on, phase: 'start'|'race'|'ziel'|'frei', place, total, lap, laps, time }
     add: (obj, o) => addObject(obj, o), remove: obj => obj?.parent?.remove(obj), build: BUILD, THREE, get scene() { return root } }
-  const call = (n, ...a) => { try { return spec.on?.[n]?.(g, ...a) } catch (e) { console.error('Hook', n, e) } }
+  // Fehler in Hooks: abgefangen, in errors() gesammelt (höchstens 50), das Rennen läuft weiter
+  const fehler = fehlerListe({ zeit: () => clock })
+  const call = (n, ...a) => fehler.fang(n, () => spec.on?.[n]?.(g, ...a))
   // Eigene Objekte (g.add): nur Deko, ohne Kollision. Ohne y: auf das Gelände bei (x, z).
   function addObject(obj, o = {}) {
     if (!obj?.isObject3D) throw new Error('g.add braucht ein 3D-Objekt (z. B. g.build.gate())')
@@ -733,6 +736,12 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     g.over = true; cheer = 4; audio.play('cheer'); audio.play('wave')
     mx.big(race.place === 1 ? 'SIEG!' : `${race.place}. PLATZ`, race.place === 1)
     race.confetti = 0 // Konfetti kommt aus step() (race.doneT), kein Timer, der ein beendetes Spiel überlebt
+    g.ergebnis = ergebnis(true, 'ziel', [
+      { name: 'Platz', wert: `${race.place}. von ${nRiv + 1}` },
+      { name: 'Zeit', wert: fmt(race.finish) },
+      { name: 'Beste Runde', wert: best ? fmt(best) : null },
+      { name: 'Punkte', wert: g.score },
+    ])
     race.hook = call('finish', { place: race.place, total: nRiv + 1, time: fmt(race.time), best: best ? fmt(best) : '' }) || null
   }
   function showEnd() {
@@ -740,7 +749,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     if (race.endShown) { if (typeof document !== 'undefined') document.getElementById('overOv')?.classList.remove('hidden'); return }
     race.endShown = true; results()
     const r = race.hook || {}
-    hud.gameOver?.(g.score, 0, { title: r.title || (race.place === 1 ? 'Sieg!' : race.place <= 3 ? 'Podest!' : 'Im Ziel!'), text: r.text || `${race.place}. Platz von ${nRiv + 1} · Zeit ${fmt(race.finish)}` })
+    hud.gameOver?.(g.score, 0, { title: r.title || (race.place === 1 ? 'Sieg!' : race.place <= 3 ? 'Podest!' : 'Im Ziel!'), text: r.text || `${race.place}. Platz von ${nRiv + 1} · Zeit ${fmt(race.finish)}`, ergebnis: g.ergebnis })
     const e = typeof document !== 'undefined' && document.getElementById('overTxt')
     if (e && !r.text) mx.endCard(e, { place: race.place, total: nRiv + 1, time: fmt(race.finish), best: best ? fmt(best) : '–', neu: race.newBest, rows: race.results, onReplay: () => { document.getElementById('overOv')?.classList.add('hidden'); startReplay({ end: true }) } })
   }
@@ -1223,7 +1232,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     setCamera(c) { camIndex = Math.max(0, cams.indexOf(c)) },
     get style() { return style }, get quality() { return quality }, get camera() { return cams[camIndex % cams.length] }, get cameras() { return cams },
     state: () => ({ v: 3, style, quality, cam: cams[camIndex % cams.length], score: g.score, s: lastS, player: { p: [b.x, b.y, b.z], hp: 100, ammo: {} }, race: raceInfo() }),
-    g, player: () => b, bikeModel: () => model.custom?.userData.model || null,
+    g, errors: () => fehler.liste, player: () => b, bikeModel: () => model.custom?.userData.model || null,
     // Rennen + Wiederholung (Hub/Tests): skipStart = Gatter sofort offen, replay.start/stop, seek(t) für Fotos
     moto: {
       configure({sky,motor}){bigBore=!!motor;weather.set(sky)},

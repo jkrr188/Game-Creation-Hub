@@ -67,3 +67,79 @@ tick(reverse, { throttle: -1 }, 10)
 assert.equal(reverse.v, 0)
 tick(reverse, { throttle: -1 }, 30)
 assert(reverse.v < 0)
+
+// Laufzeit-Ende: runRally setzt g.ergebnis aus rallyEnde (src/kit/rally/ende.js) und gibt es mit der Endkarte weiter.
+// runRally selbst braucht DOM und Bibliothek – hier die Bausteine, die es benutzt (Browser: tests/e2e).
+{
+  const { rallyEnde, clock } = await import('../src/kit/rally/ende.js')
+  const { fehlerListe, ergebnis } = await import('../src/kit/ergebnis.js')
+  assert.equal(clock(83.456), '1:23.46')
+  const e = rallyEnde({ time: 83.456, hits: 2, penalty: 3, name: 'Testprüfung', best: 80, eligible: true })
+  assert.equal(e.title, '1:23.46')
+  assert.equal(e.text, 'Testprüfung · 2 Kontakte · +3 s · Bestzeit 1:20.00')
+  assert.deepEqual(e.ergebnis, {
+    geschafft: true,
+    grund: 'ziel',
+    werte: [
+      { name: 'Zeit', wert: '1:23.46' },
+      { name: 'Bestzeit', wert: '1:20.00' },
+      { name: 'Kontakte', wert: 2 },
+      { name: 'Strafe', wert: '+3 s' },
+      { name: 'Wertung', wert: 'Bestzeit-Wertung' },
+    ],
+  })
+  // Training (Fahrwerte geändert): keine Bestzeit in Text und Werten
+  const tr = rallyEnde({ time: 70, hits: 0, penalty: 0, name: 'X', best: null, eligible: false })
+  assert.equal(tr.text, 'X · 0 Kontakte · +0 s · Training mit geänderten Fahrwerten')
+  assert.deepEqual(
+    tr.ergebnis.werte.map((w) => w.name),
+    ['Zeit', 'Kontakte', 'Strafe', 'Wertung'],
+  )
+  assert.equal(tr.ergebnis.werte.at(-1).wert, 'Training')
+  // Ein echter Zieleinlauf: Fahrer-Schleife wie oben, Ende-Werte aus dem Wagen
+  const c = buildStage(spec.route, 17),
+    car = spawn(c)
+  for (let t = 0; t < 60 * 240 && car.s < c.length; t++) {
+    const a = c.at(car.s + 6 + 0.51 * car.v),
+      h = Math.atan2(a.x - car.x, a.z - car.z) - car.h
+    const target = c.notes.reduce(
+      (v, n) =>
+        n.end < car.s
+          ? v
+          : Math.min(v, Math.sqrt(((n.speed / 3.6) * 0.87) ** 2 + Math.max(0, n.s - car.s - 10) * c.grip * 12)),
+      34,
+    )
+    stepCar(car, { steer: clamp(h * 4.8 - 0.16 * car.yaw, -1, 1), throttle: clamp((target - car.v) * 0.8, -1, 1) }, spec.route, c, 1 / 60)
+  }
+  assert(car.s >= c.length)
+  const ziel = rallyEnde({ time: car.time + car.penalty, hits: car.hits, penalty: car.penalty, name: c.name, best: car.time + car.penalty, eligible: true })
+  assert.equal(ziel.ergebnis.geschafft, true)
+  assert.equal(ziel.ergebnis.werte[0].wert, clock(car.time + car.penalty))
+  assert.equal(ziel.title, ziel.ergebnis.werte[0].wert)
+  // errors(): ein Fehler im Schritt wird abgefangen und gesammelt (höchstens 50), danach geht es weiter
+  const log = console.error
+  console.error = () => {}
+  const f = fehlerListe({ zeit: () => 1.5 })
+  let weiter = 0
+  for (let i = 0; i < 60; i++) {
+    f.fang('step', () => {
+      if (i % 2 === 0) throw new Error('kaputt ' + i)
+      weiter++
+    })
+  }
+  assert.equal(weiter, 30)
+  assert.equal(f.liste.length, 30)
+  assert.deepEqual(f.liste[0], { hook: 'step', msg: 'kaputt 0', zeit: 1.5 })
+  for (let i = 0; i < 60; i++) f.fang('tick', () => { throw 'Text statt Error' }) // eslint-disable-line no-throw-literal
+  console.error = log
+  assert.equal(f.liste.length, 50)
+  assert.equal(f.liste.at(-1).msg, 'Text statt Error')
+  assert.equal(f.fang('ok', () => 7), 7)
+  // ergebnis(): Werte ohne Inhalt fallen weg, Grund ergänzt
+  assert.deepEqual(ergebnis(false, null, [{ name: 'A', wert: 0 }, { name: 'B', wert: '' }, { name: 'C', wert: NaN }, null]), {
+    geschafft: false,
+    grund: 'ende',
+    werte: [{ name: 'A', wert: 0 }],
+  })
+  console.log('Rallye-Ende:', ziel.title, JSON.stringify(ziel.ergebnis.werte), '· errors()-Liste OK')
+}

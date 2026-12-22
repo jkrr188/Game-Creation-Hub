@@ -7,8 +7,9 @@ import { spawn, recover, stepCar } from './dynamics.js'
 import { cabin, EYE } from './interior.js'
 import { rallyCar } from './car.js'
 import { landscape } from './scenery.js'
+import { clock, rallyEnde } from './ende.js'
+import { fehlerListe } from '../ergebnis.js'
 
-const clock = (t) => Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0')
 function instruments(stage) {
   const hud = document.getElementById('hud'),
     el = document.createElement('div')
@@ -113,7 +114,8 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
   const prints = skidMarks(stage)
   const group = new T.Group(),
     ctx = { scene, renderer, lights: [], light: { azimuth: 132, elevation: 26 } }
-  const g = { paused: false, over: false, score: 0, fx: { timeScale: () => 1 } }
+  const g = { paused: false, over: false, score: 0, ergebnis: null, fx: { timeScale: () => 1 } }
+  const fehler = fehlerListe({ zeit: () => p.time })
   let input = {},
     cam = spec.camera[0],
     style = spec.style,
@@ -195,8 +197,12 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
     particles = []
   dust.frustumCulled = false
   dust.count = 0
+  // Ein Fehler im Schritt landet in errors() – die Fahrt läuft im nächsten Schritt weiter
   function step(dt) {
     if (g.paused || g.over) return
+    fehler.fang('step', () => schritt(dt))
+  }
+  function schritt(dt) {
     if (reset) {
       particles.length = 0
       recover(p, stage)
@@ -257,17 +263,9 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
           localStorage.setItem(record, JSON.stringify(best))
         } catch {}
       }
-      hud.gameOver(0, 0, {
-        title: clock(time),
-        text:
-          stage.name +
-          ' · ' +
-          p.hits +
-          ' Kontakte · +' +
-          p.penalty +
-          ' s · ' +
-          (eligible ? 'Bestzeit ' + clock(best.time) : 'Training mit geänderten Fahrwerten'),
-      })
+      const e = rallyEnde({ time, hits: p.hits, penalty: p.penalty, name: stage.name, best: best?.time ?? null, eligible })
+      g.ergebnis = e.ergebnis
+      hud.gameOver(0, 0, { title: e.title, text: e.text, ergebnis: e.ergebnis })
     }
   }
   function render(dt = 0.016) {
@@ -371,6 +369,7 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
       input = i
     },
     step,
+    errors: () => fehler.liste,
     render,
     retune(key, v) {
       // Fahrwerte zählen nicht mehr für die Bestzeit, Blick-Regler (Kopf, Sichtfeld) und Stimme schon
