@@ -370,6 +370,8 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
     },
     step,
     errors: () => fehler.liste,
+    // Für den Probespiel-Fahrer (src/kit/fahrer/rally.js): Prüfung (at, length, width, grip, notes) und Fahrwerte, nur lesen
+    strecke: { stage, route: r },
     // Für den Startschirm: [{ name, wert }]
     bestwerte: () => [{ name: 'Bestzeit', wert: best ? clock(best.time) : null }],
     render,

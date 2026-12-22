@@ -323,6 +323,8 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
       fehler.fang('step', () => schritt(dt))
     },
     errors: () => fehler.liste,
+    // Für den Probespiel-Fahrer (src/kit/fahrer/trail.js): Streckenwerte und Kurs (x, y, slope, heading je Meter s), nur lesen
+    strecke: { route: r, kurs: c },
     // Für den Startschirm: [{ name, wert }]
     bestwerte() {
       const b = rek.bestwert(zeitKey())

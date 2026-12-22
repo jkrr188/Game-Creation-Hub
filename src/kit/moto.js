@@ -820,6 +820,17 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     return true
   }
 
+  // Linie der KI-Fahrer (moto/race.js): zielt auf einen Punkt 9 m voraus, hält ihr Tempo-Profil (track.skill),
+  // auf der Rampe und vor Vollgas-Sprüngen Gas. → { throttle, steer } für den Boden; in der Luft steuert der Aufrufer selbst
+  function pilot() {
+    const p = frame(lastS + 9 + b.speed * 0.25, 0), want = Math.atan2(p.x - b.x, p.z - b.z), nf = T.feats.find(f => f.v0 && f.s + f.up > lastS && f.s - lastS < 40)
+    let gas = nf?.gas ? 1 : 0.8
+    if (SKILL) { // Tempo-Profil der Gegner halten, auf der Rampe Gas stehen lassen
+      const onRamp = T.feats.some(f => f.max && lastS >= f.s - 1 && lastS <= f.s + f.up), over = b.speed - rivals.prof[Math.max(0, T.near[T.cell(b.x, b.z)])]
+      gas = onRamp ? 1 : over > 1.5 ? -clamp(over * 0.3, 0.3, 1) : over > 0 ? 0.4 : 1
+    }
+    return { throttle: gas, steer: clamp(wrap(want - b.yaw) * 2.2, -1, 1) }
+  }
   function step(dt) {
     if (g.paused || replay.on) return
     if (workshop?.step(dt,inp)) return
@@ -870,15 +881,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       poseAll(dt); recorder.sample(clock, livePoses)
       return
     }
-    if (auto && race.phase !== 'ziel') { // Autopilot (Tests, Vorführung): zielt auf einen Punkt 9 m voraus, Vollgas nur für Vollgas-Sprünge
-      const p = frame(lastS + 9 + b.speed * 0.25, 0), want = Math.atan2(p.x - b.x, p.z - b.z), nf = T.feats.find(f => f.v0 && f.s + f.up > lastS && f.s - lastS < 40)
-      let gas = nf?.gas ? 1 : 0.8
-      if (SKILL) { // Tempo-Profil der Gegner halten, auf der Rampe Gas stehen lassen
-        const onRamp = T.feats.some(f => f.max && lastS >= f.s - 1 && lastS <= f.s + f.up), over = b.speed - rivals.prof[Math.max(0, T.near[T.cell(b.x, b.z)])]
-        gas = onRamp ? 1 : over > 1.5 ? -clamp(over * 0.3, 0.3, 1) : over > 0 ? 0.4 : 1
-      }
-      inp = { throttle: gas, steer: clamp(wrap(want - b.yaw) * 2.2, -1, 1) }
-    }
+    if (auto && race.phase !== 'ziel') inp = pilot() // Autopilot (Tests, Vorführung)
     if (inp.flip) return respawn()
     const ri=inp.ride||{}
     const wet=workshop?.test?0:weather.wet
@@ -1245,6 +1248,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       // Feste Kamera (Fotos, README): view({ x, y, z, tx, ty, tz, fov }) · view(null) = wieder Spielkamera; spots = markante Orte
       view(c) { fixedCam = c || null },
       autopilot(on = true) { auto = !!on },
+      // Eingabe, die der Autopilot jetzt am Boden geben würde (Probespiel-Fahrer src/kit/fahrer/moto.js), ändert nichts
+      pilot: () => pilot(),
       spots: () => ({ gate: side(gateS, 0), ziel: side(startS, 0), pits: deko.pits || null, cams: deko.cams, jumps: T.feats.filter(f => f.type === 'double').map(f => ({ ...side(f.s + f.up, 0), name: f.name || '', h: f.h })), bike: { x: b.x, y: b.y, z: b.z, yaw: b.yaw } }),
     },
     // Hub „Sofort anwenden“: Gelände-Boden, Fahrbahn und Himmel live tauschen (null = Standard)

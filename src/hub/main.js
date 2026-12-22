@@ -956,8 +956,10 @@ async function boot() {
     }
   }
   // System-Reiter: Probespiel in Echtzeit, Ergebnis je Grafikstufe im Spielstand (Soll aus spec.leistung) –
-  // sobald es für die Laufzeit einen Fahrer gibt (src/kit/fahrer.js)
-  if (await fahrerFuer(art)) {
+  // sobald es für die Laufzeit einen Fahrer gibt (src/kit/fahrer.js). Ohne await: der Fahrer wird erst nachgeladen,
+  // die Testschnittstelle darunter muss aber schon stehen, wenn __hub.ready gilt
+  fahrerFuer(art).then(da => {
+    if (!da) return
     const GRUND = { sieg: 'Einsatz geschafft', tod: 'Bot ist gefallen', gescheitert: 'Einsatz gescheitert', zeit: 'Zeit abgelaufen', haenger: 'Bot hing fest', fehler: 'Fehler im Spiel', abbruch: 'abgebrochen' }
     // Soll erreicht: Bildrate mindestens das Ziel, Bildzeit p95 höchstens das 1,5-Fache der Sollzeit
     const passt = m => m.ziel ? m.fps >= m.ziel && m.p95 <= 1500 / m.ziel : null
@@ -984,7 +986,7 @@ async function boot() {
       } catch (e) { console.error(e); msg.textContent = 'Das Probespiel ging nicht: ' + (e?.message || e) }
       finally { btn.textContent = 'Probespiel starten' }
     }
-  }
+  }).catch(e => console.error('Probespiel', e))
 
   // Testschnittstelle für den Selbsttest (Headless)
   Object.assign(window.__hub, {
