@@ -25,6 +25,7 @@ export const TESTS = [
   { file: 'tests/studio.mjs', art: 'node' },
   { file: 'tests/docs.mjs', art: 'node' },
   { file: 'tests/activity.mjs', art: 'node' },
+  { file: 'tests/checkliste.mjs', art: 'node' },
   // Browser: lange zuerst (so enden die gleichzeitigen Reihen etwa zusammen)
   { file: 'tests/e2e/hub.mjs', art: 'browser', teile: 2, allein: [2] }, // Teil 2 = Art-Styles × Stufen aller Spiele
   { file: 'tests/e2e/moto.mjs', art: 'browser' },
@@ -53,6 +54,7 @@ export const MAP = [
   [/^tools\/studio\.mjs$/, ['studio', 'hub', 'server'], 'Studio/Projektliste'],
   [/^tools\/forge\.mjs$/, ['forge'], 'Forge'],
   [/^tools\/rueckfragen\.mjs$/, ['rueckfragen', 'server'], 'Rückfragen'],
+  [/^tools\/checkliste\.mjs$/, ['checkliste', 'server'], 'Fertig-Checkliste'],
   [/^tools\/claude-activity\.mjs$/, ['activity', 'server'], 'Claude-Aktivität'],
   [/^tools\/(quality|static-lod)\.(mjs|py)$/, ['quality', 'alpine'], 'Qualitäts-Werkzeug'],
   [/^tools\/inventory\.mjs$/, ['packs'], 'Inventar'],

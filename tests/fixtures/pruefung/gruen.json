@@ -1,0 +1,30 @@
+{
+  "version": 1, "verfuegbar": true, "slug": "haeuserkampf", "tiefe": "voll", "secs": 142, "treiber": "playwright",
+  "start": { "ok": true, "fehler": null, "titel": "Häuserkampf", "laufzeit": "foot", "ladeSek": 21 },
+  "seitenFehler": [],
+  "spielFehler": [],
+  "pixel": {
+    "start": { "sd": 41.2, "dunkel": 0.12, "weiss": 0.01, "farben": 180 },
+    "spiel": { "sd": 38.5, "dunkel": 0.18, "weiss": 0.02, "farben": 164 },
+    "mitte": { "sd": 36.9, "dunkel": 0.2, "weiss": 0.02, "farben": 151 },
+    "ende": { "sd": 29.4, "dunkel": 0.31, "weiss": 0.04, "farben": 97 },
+    "realistisch": { "sd": 44.1, "dunkel": 0.09, "weiss": 0.03, "farben": 212 },
+    "retro": { "sd": 33.7, "dunkel": 0.22, "weiss": 0.01, "farben": 48 }
+  },
+  "steuerung": [
+    { "text": "Bewegt sich vorwärts", "ok": true, "required": true },
+    { "text": "Blick folgt der Maus", "ok": true, "required": true },
+    { "text": "Schießen trifft", "ok": true, "required": false }
+  ],
+  "bot": { "fahrer": "foot", "ok": true, "grund": "sieg", "schritte": 5400, "simSek": 90, "schrittMs": { "avg": 2.1, "p95": 4.0, "max": 9 }, "versetzt": 1, "stelle": null, "mission": "m1" },
+  "zeichnen": { "calls": 412, "tris": 820000 },
+  "fakten": {
+    "pitchLen": 120, "keys": 7, "tune": { "n": 17, "gruppen": 5 }, "stile": 15, "touch": true, "himmel": true, "licht": true,
+    "shell": { "menue": true, "pause": true, "musik": true, "speicher": true, "ergebnisSchirm": true },
+    "umfang": { "art": "missionen", "n": 6 }, "zielTypen": ["ausschalten", "erreichen", "halten", "benutzen"]
+  },
+  "bilder": [
+    { "name": "start", "datei": "start.jpg" }, { "name": "spiel", "datei": "spiel.jpg" }, { "name": "mitte", "datei": "mitte.jpg" },
+    { "name": "ende", "datei": "ende.jpg" }, { "name": "realistisch", "datei": "realistisch.jpg" }, { "name": "retro", "datei": "retro.jpg" }
+  ]
+}

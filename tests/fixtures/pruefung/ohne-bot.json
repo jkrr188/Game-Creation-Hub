@@ -1,0 +1,27 @@
+{
+  "version": 1, "verfuegbar": true, "slug": "schrott-derby", "tiefe": "voll", "secs": 118, "treiber": "playwright",
+  "start": { "ok": true, "fehler": null, "titel": "Schrott-Derby", "laufzeit": "car", "ladeSek": 12 },
+  "seitenFehler": [],
+  "spielFehler": [],
+  "pixel": {
+    "start": { "sd": 35.8, "dunkel": 0.15, "weiss": 0.03, "farben": 140 },
+    "spiel": { "sd": 31.2, "dunkel": 0.19, "weiss": 0.02, "farben": 122 },
+    "realistisch": { "sd": 39.6, "dunkel": 0.11, "weiss": 0.04, "farben": 175 },
+    "retro": { "sd": 27.9, "dunkel": 0.24, "weiss": 0.01, "farben": 41 }
+  },
+  "steuerung": [
+    { "text": "Bewegt sich vorwärts", "ok": true, "required": true },
+    { "text": "Lenkt nach links", "ok": true, "required": true }
+  ],
+  "bot": null,
+  "zeichnen": { "calls": 268, "tris": 410000 },
+  "fakten": {
+    "pitchLen": 71, "keys": 6, "tune": { "n": 10, "gruppen": 3 }, "stile": 15, "touch": true, "himmel": true, "licht": true,
+    "shell": { "menue": true, "pause": true, "musik": false, "speicher": true, "ergebnisSchirm": true },
+    "umfang": { "art": "arenen", "n": 1 }, "zielTypen": ["ausschalten"]
+  },
+  "bilder": [
+    { "name": "start", "datei": "start.jpg" }, { "name": "spiel", "datei": "spiel.jpg" },
+    { "name": "realistisch", "datei": "realistisch.jpg" }, { "name": "retro", "datei": "retro.jpg" }
+  ]
+}
