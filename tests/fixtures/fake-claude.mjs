@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Ersatz für „claude -p … --output-format stream-json --include-partial-messages“ im Test.
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { writeFileSync, mkdirSync, appendFileSync, existsSync } from 'node:fs'
 let input = ''
 process.stdin.on('data', d => input += d)
 process.stdin.on('end', async () => {
@@ -71,6 +71,11 @@ process.stdin.on('end', async () => {
   if (input.includes('LANGSAM')) await wait(20000)
   out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'tool_use', id: 'tw1', name: 'Write', input: { file_path: file, content: 'hi' } }] } })
   if (input.includes('DATEI')) { mkdirSync('games', { recursive: true }); writeFileSync(file, 'hi'); writeFileSync('games/__größe__.txt', 'ü') }
+  // Messlatte-Test: kleine, baubare Änderung am aktiven Spiel (aus dem Systemprompt des Hubs)
+  if (input.includes('MESSLATTE')) {
+    const slug = (String(arg('--append-system-prompt') || '').match(/Aktives Spiel: games\/([a-z0-9][a-z0-9-]*)\/game\.js/) || [])[1]
+    if (slug && existsSync(`games/${slug}/game.js`)) appendFileSync(`games/${slug}/game.js`, `\n// messlatte: Teständerung\n`)
+  }
   out({ type: 'user', session_id: 'sess-1', message: { content: [{ type: 'tool_result', tool_use_id: 'tw1', content: 'ok' }] } })
   se({ type: 'content_block_start', index: 2, content_block: { type: 'text', text: '' } })
   const text = `Echo: ${input.trim()} | resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')} | fallback=${arg('--fallback-model')} | ultra=${input.startsWith('ultracode')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}${annahmen ? ' | annahmen=ja' : ''}`
