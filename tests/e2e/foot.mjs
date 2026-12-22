@@ -355,13 +355,37 @@ await run('Zu Fuß Handy', { viewport: { width: 844, height: 390 }, isMobile: tr
   await page.screenshot({ path: 'dist/shot-foot-handy.png' })
 })
 
+// Der Ring steckt mit im Stadt-Netz (ein Mesh je Material): an jeder Außenseite die gezeichneten Flächen über 6 m Höhe auf die
+// Seite legen und die größte Lücke messen (im Browser ausgeführt)
+function haeuserringLuecken() {
+  const stadt = window.__hub.game().g.scene.getObjectByName('stadt'); if (!stadt) return null
+  const T = [], R = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }
+  for (const m of stadt.children) {
+    if (!m.isMesh || !m.visible || m.name === 'schatten') continue
+    const I = m.geometry.index.array, P = m.geometry.attributes.position.array, dr = m.geometry.drawRange, n = Math.min(I.length, dr.start + dr.count)
+    for (let i = dr.start; i + 2 < n; i += 3) {
+      const v = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], x = v.map(k => P[k]), y = v.map(k => P[k + 1]), z = v.map(k => P[k + 2])
+      if (Math.max(...y) < 6) continue
+      const t = { x0: Math.min(...x), x1: Math.max(...x), z0: Math.min(...z), z1: Math.max(...z) }; T.push(t)
+      R.x0 = Math.min(R.x0, t.x0); R.x1 = Math.max(R.x1, t.x1); R.z0 = Math.min(R.z0, t.z0); R.z1 = Math.max(R.z1, t.z1)
+    }
+  }
+  const D = 15 // so tief ist der Ring
+  const seite = (nah, a, b, von, bis) => {
+    let ende = von, max = 0
+    for (const t of T.filter(nah).sort((p, q) => p[a] - q[a])) { max = Math.max(max, t[a] - ende); ende = Math.max(ende, t[b]) }
+    return Math.max(max, bis - ende)
+  }
+  return [seite(t => t.z1 <= R.z0 + D, 'x0', 'x1', R.x0, R.x1), seite(t => t.z0 >= R.z1 - D, 'x0', 'x1', R.x0, R.x1), seite(t => t.x1 <= R.x0 + D, 'z0', 'z1', R.z0, R.z1), seite(t => t.x0 >= R.x1 - D, 'z0', 'z1', R.z0, R.z1)]
+}
 // Rezept-Beispiel 1:1: Spieler und Wellen-Gegner auf der Straße (nicht auf Dächern), Häuserring am Rand, Neustart gibt Geometrie frei
 await run('Rezept Stadt', { viewport: { width: 960, height: 540 } }, '#webgl&q=low', async page => {
   await steps(page, 30)
-  const r = await page.evaluate(() => { const a = window.__hub.game(), g = a.g; return { p: a.state().player.p, ys: g.enemies().map(e => +e.pos.y.toFixed(2)), ring: !!g.scene.getObjectByName('ring'), info: g.info } })
+  const r = await page.evaluate(() => { const a = window.__hub.game(), g = a.g; return { p: a.state().player.p, ys: g.enemies().map(e => +e.pos.y.toFixed(2)), info: g.info } })
+  const luecken = await page.evaluate(haeuserringLuecken)
   check(r.p[1] < 1, `Rezept Stadt: Spieler startet auf der Straße (y ${f1(r.p[1])})`)
   check(r.ys.length >= 2 && r.ys.every(y => y < 1), `Rezept Stadt: Wellen-Gegner am Boden (y ${r.ys.join(', ')})`)
-  check(r.ring, 'Rezept Stadt: Häuserring schließt die Straßen am Rand')
+  check(luecken && luecken.every(l => l < 2), `Rezept Stadt: Häuserring schließt die Straßen am Rand (größte Lücke N/S/W/O: ${luecken?.map(f1).join(' / ')} m)`)
   await page.screenshot({ path: 'dist/shot-foot-rezept.png' })
   const geos = await page.evaluate(() => { const seen = new Set(); window.__disp = 0; window.__hub.game().g.scene.traverse(o => { if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.addEventListener('dispose', () => window.__disp++) } }); return seen.size })
   await page.evaluate(() => window.__hub.restart()); await page.waitForFunction(() => window.__hub.game()?.player()); await steps(page, 5)
