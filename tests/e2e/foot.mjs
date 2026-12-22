@@ -239,6 +239,36 @@ await run('Zu Fuß Desktop', { viewport: { width: 1280, height: 720 } }, '#webgl
   const rs = await page.evaluate(() => ({ en: window.__hub.game().g.enemies().length, hp: window.__hub.state().player.hp, n: document.querySelectorAll('.foot-hud').length }))
   check(rs.en === 1 && rs.hp === 100 && rs.n === 1, `Neustart: frisch, ein HUD (${JSON.stringify(rs)})`)
 
+  // Waffen-Feinheiten: Wechsel vergisst das automatische Nachladen, ein Klick während des Wechsels geht nicht verloren, G bricht das Nachladen nicht ab
+  await steps(page, 1, { weapon: 'gewehr' }); await steps(page, 40)
+  const fein = await page.evaluate(() => {
+    const H = window.__hub, a = H.game(), p = a.player(), W = n => p.weapons.indexOf(n)
+    const nimm = n => { while (p.cur !== W(n)) { H.stepFrames(1, { weapon: n }); H.stepFrames(40) } }
+    nimm('pistole'); const mag = p.ammo.pistole.mag; p.ammo.pistole.mag = Math.max(1, mag - 3)
+    nimm('gewehr'); p.autoReload = 0.1 // wie nach dem letzten Schuss im Magazin
+    H.stepFrames(1, { weapon: 'pistole' }); const auto = p.autoReload
+    H.stepFrames(5); const vor = p.ammo.pistole.mag
+    H.stepFrames(1, { fire: true }); H.stepFrames(40); const nach = p.ammo.pistole.mag, laedt = p.reloadT > 0
+    H.stepFrames(1, { reload: true }); const r0 = p.reloadT
+    p.ammo.granate.mag = 1; p.fireCd = 0; H.stepFrames(1, { nade: true }); const r1 = p.reloadT, geworfen = p.ammo.granate.mag + p.ammo.granate.reserve
+    H.stepFrames(200)
+    return { auto, vor, nach, laedt, r0, r1, geworfen, voll: p.ammo.pistole.mag }
+  })
+  check(fein.auto === null && !fein.laedt, `Waffenwechsel: das Nachladen der alten Waffe startet nicht bei der neuen (${JSON.stringify(fein)})`)
+  check(fein.vor - fein.nach === 1, `Klick während des Waffenwechsels: der Schuss fällt danach (${fein.vor} → ${fein.nach})`)
+  check(fein.r0 > 0 && fein.r1 > 0 && fein.r1 < fein.r0 && fein.voll > fein.nach, `Granate mit G: das Nachladen läuft weiter (${fein.r0.toFixed(2)} → ${fein.r1.toFixed(2)} s, danach ${fein.voll} Schuss)`)
+  // Tasten in der Pause bleiben ohne Folgen; verliert das Fenster den Fokus, sind gehaltene Tasten vergessen
+  const nade = () => page.evaluate(() => { const g = window.__hub.game().player().ammo.granate; return g.mag + g.reserve })
+  await page.evaluate(() => { window.__hub.game().g.paused = true }); const n00 = await nade()
+  await page.keyboard.press('KeyG'); await page.keyboard.press('KeyC')
+  await page.evaluate(() => { window.__hub.game().g.paused = false }); await steps(page, 3)
+  check(await nade() === n00 && !(await page.evaluate(() => window.__hub.game().player().crouched)), `G und C in der Pause: keine Granate und kein Ducken beim Weiterspielen (${n00})`)
+  await page.keyboard.down('KeyW'); await steps(page, 10)
+  const lauf = await page.evaluate(() => { const H = window.__hub, p = H.game().player(), z0 = p.pos.z; H.stepFrames(10); const mit = Math.abs(p.pos.z - z0); dispatchEvent(new Event('blur')); H.stepFrames(40); const z1 = p.pos.z; H.stepFrames(20); return { mit, ohne: Math.abs(p.pos.z - z1) } })
+  await page.keyboard.up('KeyW')
+  check(lauf.mit > 0.2 && lauf.ohne < 0.05, `Fenster ohne Fokus: gehaltenes W läuft nicht weiter (${lauf.mit.toFixed(2)} m, danach ${lauf.ohne.toFixed(2)} m)`)
+  await page.evaluate(() => window.__hub.restart()); await page.waitForFunction(() => window.__hub.game()?.player()); await steps(page, 5) // wieder am Startpunkt
+
   // Rutschen: im Sprint ducken → die Figur gleitet geduckt weiter, bis die Reibung sie bremst
   await steps(page, 40, { moveY: 1, sprint: true })
   const rutsch = await page.evaluate(() => {

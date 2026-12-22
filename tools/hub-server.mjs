@@ -16,8 +16,8 @@ import { createForge } from './forge.mjs'
 import { createProject, validId } from './studio.mjs'
 import { createRueckfragen, STUFEN, cleanAntworten, antwortBlock } from './rueckfragen.mjs'
 import { TYPEN, TYP_NAMEN, einordnen, pfadOptionen } from './auftrag.mjs'
-import { systemPrompt, planPrompt, bauPrompt, fixPrompt } from './vorlagen.mjs'
-import { lauefeOrdner, neuerLauf, phase, parsePlan, planDateien, laufzeitVon, aufraeumen, entscheide, kurzBericht } from './pipeline.mjs'
+import { systemPrompt, planPrompt, bauPrompt, fixPrompt, blickPrompt } from './vorlagen.mjs'
+import { lauefeOrdner, neuerLauf, phase, parsePlan, planDateien, laufzeitVon, aufraeumen, entscheide, kurzBericht, BLICK_TYPEN } from './pipeline.mjs'
 import { PUNKTE, bewerte, zusammenfuehren, offenePunkte, fixAuftrag } from './checkliste.mjs'
 import { pruefeSpiel } from './spielpruefung.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -48,21 +48,24 @@ const load = (f, d) => { try { return JSON.parse(readFileSync(join(STATE, f), 'u
 const save = (f, v) => { try { writeFileSync(join(STATE, f), JSON.stringify(v)) } catch (e) { console.error('speichern', f, e.message) } }
 
 // ---------- Sitzungen je Spiel (PLAN §2.4) ----------
-// { "<slug>|_": { id, runden, tokens, zuletzt } } – ein Spielwechsel ist ein anderes Gespräch.
-// Wird ein Gespräch zu lang, beginnt ein neues; der Auftrag bekommt dann die letzten Chat-Einträge als Daten.
-const SITZUNG_MAX = { tokens: 150000, runden: 25 }
+// { "<slug>|_": { id, runden, kontext, letzter:{plan,dateien}, zuletzt } } – ein Spielwechsel ist ein anderes Gespräch.
+// kontext = Tokens, die Claude beim letzten Schritt wirklich im Gespräch hatte (nicht der Verbrauch: der zählt jeden Schritt neu).
+// Ist das Fenster fast voll, beginnt ein neues Gespräch; der Auftrag bekommt dann die letzten Chat-Einträge, den letzten
+// Plan und die zuletzt geänderten Dateien als Daten.
+const SITZUNG_MAX = { kontext: 150000, runden: 25 }
 const sitzungKey = project => validId(project) ? project : '_'
 let sitzungen = load('sessions.json', null)
 if (!sitzungen || typeof sitzungen !== 'object' || Array.isArray(sitzungen)) {
   sitzungen = {}
   const alt = load('session.json', {}).id   // Stand vor Etappe 2: eine Sitzung für alles
-  if (typeof alt === 'string' && alt) sitzungen._ = { id: alt, runden: 0, tokens: 0, zuletzt: Date.now() }
+  if (typeof alt === 'string' && alt) sitzungen._ = { id: alt, runden: 0, kontext: 0, zuletzt: Date.now() }
   save('sessions.json', sitzungen)
 }
 function setzeSitzung(key, id) {
   const s = sitzungen[key]
   if (s?.id === id) return
-  sitzungen[key] = { id, runden: 0, tokens: 0, zuletzt: Date.now() }
+  // Gibt es schon eine, wurde sie fortgesetzt und hat nur eine neue Nummer bekommen: Stand behalten
+  sitzungen[key] = { runden: 0, kontext: 0, ...s, id, zuletzt: Date.now() }
   save('sessions.json', sitzungen)
 }
 function loescheSitzung(key) { if (key in sitzungen) { delete sitzungen[key]; save('sessions.json', sitzungen) } }
@@ -142,9 +145,9 @@ function onChange() {
   watchTimer = setTimeout(() => { if (run) pendingReload = true; else rebuildAndReload() }, 350)
 }
 // Heruntergeladene Modelle lösen kein Neuladen aus (kommt mit der nächsten Code-Änderung)
-for (const d of ['src', 'games']) {
+function beobachte(d) {
   try {
-    watch(join(ROOT, d), { recursive: true }, (ev, f) => {
+    const w = watch(join(ROOT, d), { recursive: true }, (ev, f) => {
       if (d === 'games' && f) {
         const parts = String(f).split(/[\\/]/)
         // /api/studio baut selbst und wechselt erst danach ins neue Projekt.
@@ -152,8 +155,12 @@ for (const d of ['src', 'games']) {
       }
       onChange()
     })
+    // Ein Ordner, der gleich nach dem Anlegen wieder verschwindet (Rückgängig bei einem neuen Spiel), ist ein Fehler-Ereignis:
+    // ohne Zuhörer beendet es den ganzen Dienst. Hier: neu anfangen und den aktuellen Stand bauen.
+    w.on('error', e => { console.error('watch', d, e.message); try { w.close() } catch { } setTimeout(() => { beobachte(d); onChange() }, 500).unref() })
   } catch (e) { watchOk = false; console.error('watch', d, e.message) }
 }
+for (const d of ['src', 'games']) beobachte(d)
 
 // ---------- Claude ----------
 const MODELS = { '': 'Standard', sonnet: 'Sonnet', opus: 'Opus', haiku: 'Haiku' }
@@ -259,6 +266,11 @@ function handleEvent(ev) {
   if (ev.session_id && run?.sitzungKey) setzeSitzung(run.sitzungKey, ev.session_id)
   if (ev.type === 'rate_limit_event' && readLimits(ev.rate_limit_info)) send({ type: 'limits', ...limitsView() })
   const imPlan = run.phase === 'plan'
+  const u = ev.type === 'assistant' && !ev.parent_tool_use_id ? ev.message?.usage : null
+  if (u && sitzungen[run.sitzungKey]) {
+    const n = ['input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'].reduce((a, k) => a + (Number(u[k]) || 0), 0)
+    if (n) sitzungen[run.sitzungKey].kontext = n // gespeichert wird am Ende des Auftrags
+  }
   if (ev.type === 'result') {
     if (imPlan) { run.planUsage = readUsage(ev) || run.planUsage; if (!ev.is_error) run.planErgebnis = String(ev.result || '') }
     else run.usage = readUsage(ev) || run.usage
@@ -270,8 +282,8 @@ function handleEvent(ev) {
     // Fehler im Plan: der Bau entscheidet danach (Anmelde-/Limit-Fehler brechen dort ab)
     if (imPlan) { run.planFehler = t; return }
     run.errShown = true
-    if (weg) push({ role: 'error', text: 'Das alte Gespräch gibt es nicht mehr. Schick die Nachricht noch einmal, dann beginnt ein neues.' })
-    else push({ role: 'error', text: isLoginErr(t) ? LOGIN_MSG : isLimitErr(t) ? 'Dein Claude-Limit ist gerade erreicht. Später nochmal versuchen.' : t })
+    if (weg) push({ role: 'error', text: 'Das alte Gespräch gibt es nicht mehr. Schick die Nachricht noch einmal, dann beginnt ein neues.', ...projektFeld(run.project) })
+    else push({ role: 'error', text: isLoginErr(t) ? LOGIN_MSG : isLimitErr(t) ? 'Dein Claude-Limit ist gerade erreicht. Später nochmal versuchen.' : t, ...projektFeld(run.project) })
     return
   }
   const { msgs, live } = run.tracker.feed(ev)
@@ -281,7 +293,7 @@ function handleEvent(ev) {
     for (const m of msgs) if (m.role === 'tool') push({ ...m, ...projektFeld(run.project) })
   } else {
     if (live !== undefined) liveText = live
-    for (const m of msgs) push(m.role === 'claude' ? { ...m, ...projektFeld(run.project) } : m)
+    for (const m of msgs) { if (m.role === 'claude') run.letzterText = m.text; push({ ...m, ...projektFeld(run.project) }) }
   }
   sendActivity()
 }
@@ -319,9 +331,9 @@ async function startRun(text, project, context, quality, client, antworten = [],
   // Fehler und Checklisten-Klick laufen ohne Rückfragen – dann auch kein Annahmen-Hinweis.
   if (a.typ === 'fehler' || fixPunkt) annahmen = false
   const key = sitzungKey(project)
-  let verlauf = null
+  let verlauf = null, vorarbeit = null
   const s = sitzungen[key]
-  if (s && (s.tokens > SITZUNG_MAX.tokens || s.runden > SITZUNG_MAX.runden)) { verlauf = verlaufVon(project); loescheSitzung(key) }
+  if (s && (s.kontext > SITZUNG_MAX.kontext || s.runden > SITZUNG_MAX.runden)) { verlauf = verlaufVon(project); vorarbeit = s.letzter || null; loescheSitzung(key) }
   // Im Verlauf steht Jonis Auftrag mit den gewählten Antworten; Claude bekommt beides als einen Text.
   push({ role: 'user', text, ...(antworten.length ? { antworten } : {}), ...opts, ...projektFeld(project) })
   const original = text + antwortBlock(antworten)
@@ -341,7 +353,7 @@ async function startRun(text, project, context, quality, client, antworten = [],
   if (settings.mode === 'meisterwerk') { setMode(DEFAULT_MODE); save('settings.json', settings); send({ type: 'settings', ...view(), reset: 'meisterwerk' }) }
   liveText = ''
   send({ type: 'busy', v: true, kind: 'run' }); sendActivity()
-  run.snap = await snapshot().catch(() => null)   // Stand vor Claudes Änderungen (für „Rückgängig“)
+  run.snap = run.letzterSnap = await snapshot().catch(() => null)   // Stand vor Claudes Änderungen (für „Rückgängig“)
   if (run.stopped) return finishRun(null)
   let guide = ''
   if (popt.provision && spiel) {
@@ -353,12 +365,12 @@ async function startRun(text, project, context, quality, client, antworten = [],
   }
   const laufzeit = laufzeitVon(ROOT, spiel)
   if (popt.plan) {
-    const abbruch = await planSchritt(original, verlauf, laufzeit)
+    const abbruch = await planSchritt(original, verlauf, laufzeit, vorarbeit)
     if (run.stopped) return finishRun(null)
     if (abbruch) return finishRun(1)
   }
   // Offene Punkte der gespeicherten Checkliste gehen als Daten mit (nur gründlich, höchstens 6)
-  let prompt = bauPrompt({ text, antworten, typ: a.typ, pfad: a.pfad, spiel, laufzeit, plan: run.plan, verlauf, offen: run.clStart ? offenMitPflicht(run.clStart, 6) : null,
+  let prompt = bauPrompt({ text, antworten, typ: a.typ, pfad: a.pfad, spiel, laufzeit, plan: run.plan, verlauf, vorarbeit, offen: run.clStart ? offenMitPflicht(run.clStart, 6) : null,
     kontext: spiel && typeof context === 'string' ? context : '', guide, punkteListe: a.pfad === 'gruendlich' ? PUNKTE : null, annahmen: run.annahmen })
   // „ultracode“ am Anfang schaltet bei Claude Code die Mehr-Agenten-Arbeit (Workflows) frei – nur in Runde 1.
   if (popt.ultracode) prompt = 'ultracode\n\n' + prompt
@@ -393,14 +405,14 @@ function spawnClaude(args, input, image) {
 }
 
 // Plan-Schritt (gründlicher Weg, PLAN §2.6): nur lesen, Plan als JSON. → true = Auftrag abbrechen (Anmeldung/Limit)
-async function planSchritt(text, verlauf, laufzeit) {
+async function planSchritt(text, verlauf, laufzeit, vorarbeit) {
   const r = run
   const ph = phase(r.lauf, 'plan', send)
   Object.assign(r, { phase: 'plan', planTexte: [], planErgebnis: '', planFehler: null })
   const args = claudeArgs({ model: r.popt.planModel, effort: r.popt.planEffort }, r.project,
     { resume: sitzungen[r.sitzungKey]?.id || null, allowed: PLAN_ALLOWED, denied: PLAN_DENIED })
   const spiel = validId(r.project) ? r.project : null
-  const { code, err } = await spawnClaude(args, planPrompt({ text, typ: r.typ, spiel, laufzeit, verlauf, offen: r.clStart ? offenMitPflicht(r.clStart, 6) : null }))
+  const { code, err } = await spawnClaude(args, planPrompt({ text, typ: r.typ, spiel, laufzeit, verlauf, vorarbeit, offen: r.clStart ? offenMitPflicht(r.clStart, 6) : null }))
   r.phase = 'bauen'; r.child = null
   if (r.stopped) { ph.ende(false, 'gestoppt'); return false }
   const roh = r.planErgebnis || r.planTexte.at(-1) || ''
@@ -417,7 +429,7 @@ async function planSchritt(text, verlauf, laufzeit) {
   }
   const grund = r.planFehler || (code !== 0 ? err : '')
   const schlimm = fehlerText(grund)
-  if (schlimm) { r.errShown = true; push({ role: 'error', text: schlimm }); ph.ende(false, 'abgebrochen'); return true }
+  if (schlimm) { r.errShown = true; push({ role: 'error', text: schlimm, ...projektFeld(r.project) }); ph.ende(false, 'abgebrochen'); return true }
   notice('Plan · nicht lesbar, baue ohne Plan')
   ph.ende(false, 'nicht lesbar')
   return false
@@ -433,7 +445,7 @@ async function claudeRunde(prompt, image) {
   const { code, err } = await spawnClaude(args, prompt, image)
   r.child = null
   ph.ende(code === 0 && !r.stopped)
-  if (!r.stopped && code !== 0 && !r.errShown) push({ role: 'error', text: fehlerText(err) || `Claude ist abgebrochen (Code ${code}). ${err.trim().slice(-600)}` })
+  if (!r.stopped && code !== 0 && !r.errShown) push({ role: 'error', text: fehlerText(err) || `Claude ist abgebrochen (Code ${code}). ${err.trim().slice(-600)}`, ...projektFeld(r.project) })
   return code
 }
 
@@ -447,14 +459,16 @@ const warteAb = (ms, signal) => new Promise(ok => {
   signal?.addEventListener('abort', () => { clearTimeout(t); ok(false) }, { once: true })
 })
 // Test-Attrappe (SPIELWERK_PRUEFUNG=attrappe): Fixture statt Browser, keine Bilder. PRUEFROT im Auftrag → Runde 1 rot,
-// PRUEFWARTEN → die Prüfung dauert 3 s (zum Testen von Stopp und Abbruch).
+// PRUEFWARTEN → die Prüfung dauert 3 s (zum Testen von Stopp und Abbruch), PRUEFBILD → vier Bild-Dateien, PRUEFWEG → Prüf-Browser fällt aus.
 async function attrappe({ slug, tiefe, out, signal, runde, original }) {
   if (/PRUEFWARTEN/.test(original) && !(await warteAb(3000, signal))) return { version: 1, verfuegbar: true, slug, tiefe, abgebrochen: 'abgebrochen' }
   if (signal?.aborted) return { version: 1, verfuegbar: true, slug, tiefe, abgebrochen: 'abgebrochen' }
   const name = runde === 1 && /PRUEFROT/.test(original) ? 'rot' : 'gruen'
   const b = JSON.parse(readFileSync(join(ROOT, 'tests', 'fixtures', 'pruefung', name + '.json'), 'utf8'))
-  Object.assign(b, { slug, tiefe, bilder: [], attrappe: name })
-  try { mkdirSync(out, { recursive: true }); writeFileSync(join(out, 'bericht.json'), JSON.stringify(b, null, 2)) } catch { }
+  if (/PRUEFWEG/.test(original)) return { version: 1, verfuegbar: false, grund: 'Prüf-Browser (Electron) beendet (Code 7)', slug, tiefe }
+  const bilder = /PRUEFBILD/.test(original) ? ['start', 'spiel', 'mitte', 'realistisch', 'retro'].map(n => ({ name: n, datei: n + '.jpg' })) : []
+  Object.assign(b, { slug, tiefe, bilder, attrappe: name })
+  try { mkdirSync(out, { recursive: true }); for (const x of bilder) writeFileSync(join(out, x.datei), 'bild'); writeFileSync(join(out, 'bericht.json'), JSON.stringify(b, null, 2)) } catch { }
   return b
 }
 // → Bericht (PLAN §2.8). Wirft nicht; ohne Prüf-Browser { verfuegbar:false, grund }.
@@ -464,12 +478,12 @@ async function pruefeJetzt({ slug, tiefe, out, signal, runde = 1, original = '',
   try { return await pruefeSpiel({ dist: DIST, slug, tiefe, out, signal, ...(mission ? { mission } : {}) }) }
   catch (e) { return { version: 1, verfuegbar: false, grund: 'Die Prüfung ging nicht: ' + kuerzen(e?.message || e, 300), slug, tiefe } }
 }
-// Ohne Prüf-Browser gibt es nur die statische Checkliste – das sagt der Chat einmal.
-let ohneBrowserGesagt = false
+// Ging die Prüfung nicht (kein oder kaputter Prüf-Browser), sagt der Chat das einmal je Grund – das Spiel gilt dann als ungeprüft.
+let ausfallGesagt = null
 function ohneBrowserHinweis(bericht, project) {
-  if (bericht?.verfuegbar !== false || ohneBrowserGesagt) return
-  ohneBrowserGesagt = true
-  push({ role: 'info', text: 'Spielprüfung ohne Browser: ' + (bericht.grund || 'kein Prüf-Browser') + ' Die Fertig-Checkliste kennt deshalb nur, was im Code steht.', ...projektFeld(project) })
+  if (bericht?.verfuegbar !== false || ausfallGesagt === String(bericht.grund)) return
+  ausfallGesagt = String(bericht.grund)
+  push({ role: 'info', text: 'Die Spielprüfung ging nicht: ' + kuerzen(bericht.grund || 'kein Prüf-Browser', 300).replace(/[^.!?]$/, '$&.') + ' Das liegt nicht am Spiel – es ist nur ungeprüft.', ...projektFeld(project) })
 }
 // Bericht → Checkliste (mit dem gespeicherten Stand zusammengeführt), speichern, SSE. Ohne Browser überschreibt sie keinen echten Stand.
 function checklisteAus(slug, bericht, lauf, out) {
@@ -482,9 +496,9 @@ function checklisteAus(slug, bericht, lauf, out) {
 }
 const offenMitPflicht = (cl, n) => offenePunkte(cl, n).map(o => ({ ...o, pflicht: cl.punkte.find(p => p.id === o.id)?.pflicht === true }))
 function clZeile(cl) {
-  if (cl.verfuegbar === false) return 'Fertig-Checkliste · ohne Prüf-Browser nicht messbar'
+  if (cl.verfuegbar === false) return 'Fertig-Checkliste · nicht messbar, die Prüfung ging nicht'
   const offen = offenePunkte(cl, 3).map(o => o.text)
-  return 'Fertig-Checkliste ' + cl.score + ' %' + (cl.fertig ? ' · fertig' : offen.length ? ' · offen: ' + offen.join(', ') : '')
+  return 'Fertig-Checkliste ' + cl.score + ' %' + (cl.fertig ? ' · alles Wichtige erfüllt' : offen.length ? ' · offen: ' + offen.join(', ') : '')
 }
 // Erste Mission aus dem Plan (games/<slug>/missionen/<id>.js), sonst null = erste Mission des Spiels.
 // Nur wenn die Datei nach dem Bau da ist und die Mission diese id trägt (sonst prüft der Bot die erste Mission).
@@ -497,9 +511,10 @@ function missionAusPlan(plan, slug) {
   return null
 }
 // Bilder für die Fix-Runde: Spielbild zuerst (inline), die übrigen als volle Pfade zum Lesen
-function pruefBilder(bericht, lauf, n) {
+// blick: Reihenfolge der Blick-Runde (Spiel, Mitte, Realistisch, Retro), sonst Startbild an zweiter Stelle
+function pruefBilder(bericht, lauf, n, blick = false) {
   const l = (Array.isArray(bericht?.bilder) ? bericht.bilder : []).filter(b => typeof b?.datei === 'string' && /^[a-z0-9_-]+\.jpg$/i.test(b.datei))
-  const rang = b => ({ spiel: 0, start: 1 })[b.name] ?? 2
+  const rang = b => (blick ? { spiel: 0, mitte: 1, realistisch: 2, retro: 3 } : { spiel: 0, start: 1 })[b.name] ?? (blick ? 4 : 2)
   l.sort((x, y) => rang(x) - rang(y))
   const dir = rundeDir(lauf, n)
   const pfade = l.map(b => lauf?.rel ? `${lauf.rel}/runde-${n}/${b.datei}` : join(dir, b.datei))
@@ -515,10 +530,28 @@ async function buildPhase(r) {
   return b
 }
 
-// Gründlicher Weg: Build → Prüfen → Checkliste → entscheide() → Fix-Runde → … (blockiert, Joni sieht die Phasen). → letzte Checkliste
-async function pruefSchleife(r) {
-  const slug = r.project, tiefe = r.popt.pruefTiefe, mission = missionAusPlan(r.plan, slug)
-  let cl = null, clVorher = null, fixTokens = 0
+const buildFehlerBericht = (slug, tiefe) => ({ version: 1, verfuegbar: true, slug, tiefe, start: { ok: false, fehler: 'Build fehlgeschlagen: ' + kuerzen(lastBuild.err, 1200), titel: null, laufzeit: null, ladeSek: null } })
+// Hat Claude seit dem letzten Aufruf Dateien geändert? Ohne Git unbekannt → ja
+async function geaendertSeitRunde(r) {
+  if (!r.letzterSnap) return true
+  const jetzt = await snapshot().catch(() => null)
+  if (!jetzt) return true
+  const neu = jetzt !== r.letzterSnap
+  r.letzterSnap = jetzt
+  return neu
+}
+const zwischenDateien = async (von, bis, filter) => (await git('diff-tree', '-r', '-z', '--name-only', '--no-renames', ...(filter ? ['--diff-filter=' + filter] : []), von, bis)).out.split('\0').filter(Boolean)
+// „Bau mir ein neues Spiel“, während ein anderes offen ist: geprüft wird das neue, nicht das offene
+async function neuesSpiel(r) {
+  if (r.typ !== 'neu' || !r.snap || !r.letzterSnap) return null
+  const neu = (await zwischenDateien(r.snap, r.letzterSnap, 'A')).map(f => f.match(/^games\/([^/]+)\/game\.js$/)?.[1]).filter(spielDa)
+  return neu.length === 1 ? neu[0] : null
+}
+
+// Gründlicher Weg: Build → Prüfen → Checkliste → entscheide() → Fix- oder Blick-Runde → … (blockiert, Joni sieht die Phasen). → letzte Checkliste
+async function pruefSchleife(r, slug) {
+  const tiefe = r.popt.pruefTiefe, mission = missionAusPlan(r.plan, slug)
+  let cl = null, clVorher = null, fixTokens = 0, geblickt = false, imBlick = false
   for (;;) {
     const b = await buildPhase(r)
     if (r.stopped) return cl
@@ -533,36 +566,48 @@ async function pruefSchleife(r) {
       ph.ende(!r.stopped && !bericht.abgebrochen && bericht.verfuegbar !== false, r.stopped ? 'gestoppt' : bericht.abgebrochen || (bericht.verfuegbar === false ? 'ohne Browser' : `${bericht.secs ?? 0} s`))
       if (r.stopped) return cl
       ohneBrowserHinweis(bericht, slug)
-    } else bericht = { version: 1, verfuegbar: true, slug, tiefe, start: { ok: false, fehler: 'Build fehlgeschlagen: ' + kuerzen(lastBuild.err, 1200), titel: null, laufzeit: null, ladeSek: null } }
+    } else bericht = buildFehlerBericht(slug, tiefe)
     const phc = phase(r.lauf, 'checkliste', send)
     cl = checklisteAus(slug, bericht, r.lauf, out)
     phc.ende(true, cl.score + ' %')
     notice(clZeile(cl))
+    const blick = !geblickt && !r.fix && BLICK_TYPEN.includes(r.typ) && (bericht.bilder || []).some(x => x.name === 'spiel')
     const e = entscheide({ runde: r.round, maxFixRunden: r.popt.maxFixRunden, startMs: r.startMs, wandMs: r.popt.wandMs, cl, clVorher, pfad: r.pfad,
+      clBasis: slug === r.project ? r.clStart : null, typ: r.typ, fixPunkt: r.fix, blick, grund: bericht.verfuegbar === false ? kuerzen(bericht.grund, 200) : '',
       tokens: fixTokens, budget: r.popt.budget, gestoppt: r.stopped, buildOk: b.ok })
-    if (!e.weiter) { if (e.grund !== 'fertig' && cl.verfuegbar !== false) notice('Keine weitere Runde · ' + e.grund); return cl }
-    // Fix-Runde: gleiche Sitzung, Bericht + offene Punkte als Daten, erstes Bild inline
+    if (!e.weiter) { if (!['fertig', 'alles Wichtige erfüllt'].includes(e.grund) && cl.verfuegbar !== false) notice('Keine weitere Runde · ' + e.grund); return cl }
+    // Fix-Runde: gleiche Sitzung, Bericht + offene Punkte als Daten, erstes Bild inline.
+    // Blick-Runde (einmal, wenn die Technik grün ist): Claude sieht sich das Ergebnis an und bessert die schwächsten Stellen nach.
+    imBlick = e.blick === true
+    if (imBlick) geblickt = true
     clVorher = cl
     r.usageSumme = plusUsage(r.usageSumme, r.usage); r.usage = null
     const prev = r.tracker.state()
     r.previousSteps += prev.steps || 0; r.previousAgents += prev.agents || 0; r.started ??= prev.started
     r.tracker = createTracker(ROOT); liveText = ''
-    const bilder = pruefBilder(bericht, r.lauf, r.round)
+    const bilder = pruefBilder(bericht, r.lauf, r.round, imBlick)
     r.round++
     const max = r.popt.maxFixRunden + 1
-    notice(`Runde ${r.round}/${max} · ${e.grund}`)
-    const prompt = fixPrompt({ runde: r.round, max, ziel: r.original, plan: r.plan, offen: offenMitPflicht(cl, 6), bericht: kurzBericht(bericht, cl), bilder: bilder.pfade, spiel: slug })
+    notice(imBlick ? `Runde ${r.round}/${max} · Claude sieht sich das Ergebnis an` : `Runde ${r.round}/${max} · ${e.grund}`)
+    r.letzterText = ''
+    const prompt = imBlick ? blickPrompt({ runde: r.round, max, ziel: r.original, plan: r.plan, bericht: kurzBericht(bericht, cl), bilder: bilder.pfade, spiel: slug }) : fixPrompt({ runde: r.round, max, ziel: r.original, plan: r.plan, offen: offenMitPflicht(cl, 6), bericht: kurzBericht(bericht, cl), bilder: bilder.pfade, spiel: slug })
     const code = await claudeRunde(prompt, bilder.erstes)
     fixTokens += r.usage?.tokens || 0
     if (code !== 0 || r.errShown) { r.endCode = code; return cl }
     if (r.stopped) return cl
+    if (imBlick) {
+      const m = String(r.letzterText || '').match(/Auftrag erfüllt:\D{0,5}(\d+)\s*von\s*(\d+)/i)
+      if (m) notice(`Auftrag erfüllt: ${m[1]} von ${m[2]}`)
+    }
+    // Nichts geändert: der letzte Prüfstand gilt weiter, eine neue Prüfung brächte dasselbe
+    if (!(await geaendertSeitRunde(r))) { if (!imBlick) notice('Keine weitere Runde · Claude hat nichts mehr geändert'); return cl }
   }
 }
 
 // Schneller Weg: Prüfung erst nach „Fertig“, im Hintergrund, ohne Fix-Runde. Offene Pflicht → Karte mit „Beheben“.
-function starteNachpruefung(r, zeile) {
+function starteNachpruefung(r, zeile, slug) {
   stoppeHintergrund()
-  const slug = r.project, ac = new AbortController(), job = pruefJob = { slug, art: 'nach', ac }
+  const ac = new AbortController(), job = pruefJob = { slug, art: 'nach', ac }
   const melde = ev => send({ ...ev, nach: true })
   ;(async () => {
     const out = rundeDir(r.lauf, 1)
@@ -577,7 +622,7 @@ function starteNachpruefung(r, zeile) {
     const phc = phase(r.lauf, 'checkliste', melde)
     const cl = checklisteAus(slug, bericht, r.lauf, out)
     phc.ende(true, cl.score + ' %')
-    Object.assign(zeile, { scoreNachher: cl.score, fertig: cl.fertig })
+    if (cl.verfuegbar !== false) Object.assign(zeile, { scoreNachher: cl.score, fertig: cl.fertig })
     const p = offenePunkte(cl, 6).find(o => cl.punkte.find(x => x.id === o.id)?.pflicht)
     if (p && !ac.signal.aborted) push({ role: 'error', text: `Nachprüfung ${cl.titel}: „${p.text}“ ist nicht erfüllt.` + (p.detail ? ' ' + p.detail : ''), fix: { punkt: p.id, typ: p.fix?.typ || 'fehler' }, ...projektFeld(slug) })
   })().catch(e => console.error('Nachprüfung', e)).finally(() => {
@@ -598,10 +643,14 @@ function starteHandpruefung(slug, tiefe) {
     const ph = phase(lauf, 'pruefen', send)
     send({ type: 'pruefung', v: true })
     let bericht
-    try { bericht = await pruefeJetzt({ slug, tiefe, out, signal: ac.signal }) }
+    try {
+      // Erst bauen (falls sich etwas geändert hat): sonst prüft „Jetzt prüfen“ den alten Stand
+      const b = await buildWennNoetig()
+      bericht = ac.signal.aborted ? null : b.ok ? await pruefeJetzt({ slug, tiefe, out, signal: ac.signal }) : buildFehlerBericht(slug, tiefe)
+    }
     finally { send({ type: 'pruefung', v: false }) }
     if (ac.signal.aborted) { ph.ende(false, 'abgebrochen'); return }
-    ph.ende(!bericht.abgebrochen && bericht.verfuegbar !== false, bericht.abgebrochen || `${bericht.secs ?? 0} s`)
+    ph.ende(!bericht.abgebrochen && bericht.verfuegbar !== false, bericht.abgebrochen || (bericht.verfuegbar === false ? 'ohne Browser' : `${bericht.secs ?? 0} s`))
     ohneBrowserHinweis(bericht, slug)
     const phc = phase(lauf, 'checkliste', send)
     const cl = checklisteAus(slug, bericht, lauf, out)
@@ -612,11 +661,15 @@ function starteHandpruefung(slug, tiefe) {
 async function finishRun(code) {
   const r = run
   let cl = null
-  const pruefbar = code === 0 && !r.stopped && !r.errShown && !!r.popt?.pruefTiefe && spielDa(r.project)
+  const fertigGebaut = code === 0 && !r.stopped && !r.errShown && !!r.popt?.pruefTiefe
+  const geaendert = fertigGebaut && await geaendertSeitRunde(r)
+  const pruefSpiel = fertigGebaut ? await neuesSpiel(r).catch(() => null) || (spielDa(r.project) ? r.project : null) : null
+  // Eine reine Frage ändert nichts – dann gibt es auch nichts zu bauen und zu prüfen
+  const pruefbar = !!pruefSpiel && geaendert && !r.stopped
   if (pruefbar) {
     try {
       if (r.popt.nachpruefung) await buildPhase(r) // schneller Weg: erst „Fertig“, dann Nachprüfung
-      else cl = await pruefSchleife(r)
+      else cl = await pruefSchleife(r, pruefSpiel)
     } catch (e) { console.error('Prüfung', e); notice('Prüfung beendet · ' + e.message) }
   }
   const st = r.tracker.state()
@@ -626,28 +679,34 @@ async function finishRun(code) {
   if (r.snap) {
     try {
       const after = await snapshot()
-      files = (await git('diff-tree', '-r', '-z', '--name-only', '--no-renames', r.snap, after)).out.split('\0').filter(Boolean)
+      files = await zwischenDateien(r.snap, after)
+      // Ein Auftrag gehört zu einem Spiel: hat Claude dabei ein anderes verändert, muss Joni das wissen
+      if (validId(r.project)) {
+        const fremd = [...new Set((await zwischenDateien(r.snap, after, 'MD')).map(f => f.match(/^games\/([a-z0-9][a-z0-9-]*)\//)?.[1]).filter(x => x !== r.project && spielDa(x)))]
+        if (fremd.length) notice('Achtung: Dabei wurde auch ein anderes Spiel geändert (' + fremd.map(x => spielTitel(x) || x).join(', ') + '). Mit „Rückgängig“ holst du den Stand davor zurück.')
+      }
     } catch (e) { console.error('Vergleich', e.message) }
   }
   run = null; liveText = ''
+  const gemessen = cl && cl.verfuegbar !== false
   const secs = Math.round((Date.now() - (r.started || st.started || r.startMs)) / 1000)
   const usage = plusUsage(r.planUsage, r.usageSumme, r.usage)
-  // Sitzung zählt Runden und Tokens (für die Rotation beim nächsten Auftrag)
+  // Sitzung zählt Runden und merkt sich den letzten Auftrag (für ein neues Gespräch, wenn dieses voll ist)
   const sz = sitzungen[r.sitzungKey]
-  if (sz && code !== null) { sz.runden = (sz.runden || 0) + 1; sz.tokens = (sz.tokens || 0) + (usage?.tokens || 0); sz.zuletzt = Date.now(); save('sessions.json', sitzungen) }
+  if (sz && code !== null) { sz.runden = (sz.runden || 0) + 1; if (files.length || r.plan) sz.letzter = { plan: r.plan, dateien: files.slice(0, 12) }; sz.zuletzt = Date.now(); save('sessions.json', sitzungen) }
   const ok = !r.stopped && (r.endCode ?? code) === 0
   const scoreVorher = Number.isFinite(r.clStart?.score) ? r.clStart.score : null
   push({ role: 'done', ok, stopped: r.stopped, secs, steps: st.steps + r.previousSteps, agents: st.agents + r.previousAgents, files, snap: files.length && r.snap ? r.snap : null, usage, ...r.opts,
     lauf: r.lauf?.id || null, typ: r.typ, pfad: r.pfad, phasen: (r.lauf?.phasen || []).map(x => ({ ...x })), runden: r.round,
-    ...(cl ? { checkliste: { score: cl.score, fertig: cl.fertig, pflichtOffen: cl.pflichtOffen } } : {}), scoreVorher, ...projektFeld(r.project) })
+    ...(gemessen ? { checkliste: { score: cl.score, fertig: cl.fertig, pflichtOffen: cl.pflichtOffen } } : {}), scoreVorher, ...projektFeld(r.project) })
   send({ type: 'busy', v: false })
   if (r.buildOk === false) send({ type: 'build', ok: false, err: lastBuild.err })
   if (pendingReload) { pendingReload = false; rebuildAndReload(true) }
   try { aufraeumen(LAEUFE, 20) } catch { }
   const zeile = { id: r.lauf?.id || null, slug: validId(r.project) ? r.project : null, typ: r.typ, pfad: r.pfad, mode: r.opts.mode, model: r.opts.model, effort: r.opts.effort,
-    phasen: (r.lauf?.phasen || []).map(x => ({ ...x })), runden: r.round, scoreVorher, scoreNachher: cl?.score ?? null, fertig: cl?.fertig ?? null,
+    phasen: (r.lauf?.phasen || []).map(x => ({ ...x })), runden: r.round, scoreVorher, scoreNachher: gemessen ? cl.score : null, fertig: gemessen ? cl.fertig : null,
     tokens: usage?.tokens ?? null, cost: usage?.cost ?? null, files: files.length, ok }
-  if (pruefbar && r.popt.nachpruefung && r.buildOk && ok) starteNachpruefung(r, zeile)
+  if (pruefbar && r.popt.nachpruefung && r.buildOk && ok) starteNachpruefung(r, zeile, pruefSpiel)
   else schreibeZeile(zeile)
 }
 
@@ -742,7 +801,7 @@ function body(req, limit = 100000) {
 // Frisch geladene Assets gibt es sofort, auch bevor der nächste Bau sie nach dist kopiert hat („Sofort anwenden“).
 const GAMES_DIR = join(ROOT, 'games')
 function assetFallback(rel) {
-  if (!/^\/games\/[a-z0-9][a-z0-9-]{0,40}\/assets\//.test(rel) || /(^|\/)\./.test(rel)) return null
+  if (!/^\/games\/[a-z0-9][a-z0-9-]{0,63}\/assets\//.test(rel) || /(^|\/)\./.test(rel)) return null
   const f = resolve(ROOT, '.' + rel)
   return f.startsWith(GAMES_DIR + sep) && f.split(sep).includes('assets') ? f : null
 }
@@ -845,7 +904,8 @@ async function handle(req, res) {
       if (typeof stufe !== 'string' || !Object.hasOwn(STUFEN, stufe)) return json(res, 400, { error: 'Unbekannte Stufe' })
       if (run || saving || creating) return json(res, 409, { error: saving ? 'Speichere gerade' : 'Claude arbeitet noch' })
       pendingFragen?.stop()
-      const verlauf = history.filter(m => (m.role === 'user' || m.role === 'claude') && typeof m.text === 'string').slice(-4)
+      // Nur das Gespräch dieses Spiels, sonst fragt die KI nach dem falschen
+      const verlauf = history.filter(m => (m.role === 'user' || m.role === 'claude') && typeof m.text === 'string' && (m.project || null) === (validId(project) ? project : null)).slice(-4)
       const job = pendingFragen = rueckfragen.ask({ text, stufe, verlauf, project: validId(project) ? project : null, context: typeof context === 'string' ? context : '' })
       res.on('close', () => { if (!res.writableEnded) job.stop() }) // Browser wartet nicht mehr
       const r = await job.result
@@ -938,7 +998,7 @@ async function assetRoute(req, res, p, url) {
         const r = await assets.importAsset(b, step => send({ type: 'import', state: step, name: String(b.name || '').slice(0, 120) }))
         send({ type: 'import', state: 'done', name: r.name, path: r.path })
         const what = { ground: 'Boden', sky: 'Himmel', world: 'Strecke/Ort' }[r.kind] || 'Modell'
-        push({ role: 'info', text: `${what} „${r.name}“ (${r.license}, ${r.author}) geladen: ${r.path}` })
+        push({ role: 'info', text: `${what} „${r.name}“ (${r.license}, ${r.author}) geladen: ${r.path}`, ...projektFeld(b.game) })
         build() // Datei in die Vorschau kopieren, ohne die Seite neu zu laden
         return json(res, 200, r)
       } catch (e) { send({ type: 'import', state: 'error', name: String(b.name || '').slice(0, 120), error: e.message }); throw e }

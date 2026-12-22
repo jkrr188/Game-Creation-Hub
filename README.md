@@ -30,11 +30,11 @@ Spielwerk (German for "game works") is a **no-code AI game maker** for people wh
 
 Under the hood it is a **three.js game engine kit** (WebGPU with automatic WebGL2 fallback, Rapier physics, touch controls, post-processing) that a game *uses* rather than *rewrites*. A whole game lives in a single `game.js`: it names ready-made parts and adds a few rules. Claude writes very little code per change, so changes are fast and cheap. Call it **vibe coding for 3D browser games**, with the guard rails built in.
 
-> **Heads-up:** the hub UI and the example games are currently in **German** (for example *Werte* = values, *Ansicht* = view, *Werkstatt* = workshop). The code and this README are easy to follow anyway.
+> **Heads-up:** the hub UI and the example games are currently in **German** (for example *Werte* = values, *Spielen · Bauen · Aussehen · Mehr* = play · build · looks · more, *Werkstatt* = workshop). The code and this README are easy to follow anyway.
 
 ---
 
-<img src="docs/images/hub-dark.jpg" alt="The Spielwerk hub in dark mode: inspector with weapon, attachment and player groups next to the Häuserkampf start screen" width="100%">
+<img src="docs/images/hub-dark.jpg" alt="The Spielwerk hub in dark mode: the four areas on top, the inspector with weapon, attachment and player groups next to the Häuserkampf mission menu" width="100%">
 
 ## Why it is easy
 
@@ -77,7 +77,7 @@ The patch protocol depends on Claude producing valid JSON lines. Interrupted or 
 
 Choose **＋ Neues Spiel** in the local app. Enter a title and try “Motocross mit 2 Runden und 3 Gegnern”, “Shooter bei Nacht mit 150 HP”, “Drift mit 350 PS” or “Plattformer mit Mondgravitation”. Choose a kit manually if needed. The preview lists the settings applied locally. Other ideas need further editing.
 
-**Lokal starten** builds a playable copy without contacting Claude. **Mit Chat-Entwurf öffnen** also prepares your request for review. Send it when ready. Each project has its own `games/studio-…/game.js`. It shares the engine and asset library. The build discovers projects through `studio.json` and loads their code on demand. The manifest records the starting kit and applied settings. The free-form prompt stays out of project files.
+**Lokal starten** builds a playable copy without contacting Claude. **Mit Chat-Entwurf öffnen** also prepares your request for review. Send it when ready. Each project has its own folder `games/studio-…/` with a full copy of the game code, including campaign, missions and levels, so changes never touch the original game. It shares the engine and asset library. The build discovers projects through `studio.json` and loads their code on demand. The manifest records the starting kit and applied settings. The free-form prompt stays out of project files.
 
 ## Studio workflow
 
@@ -91,26 +91,26 @@ Under **Projekt-DNA**, save the goal, visual direction and rules for this game. 
 
 Rally, Downhill and MX share instanced roadside vegetation and revised conifer silhouettes. Downhill has separate trail and forest floor textures. High and above add normal and roughness maps to Downhill and Rally surfaces. Ultra uses native output in driving games at automatic scale. Kino and explicit SSAA remain available.
 
-For a 100 FPS target select **Werkstatt → Ansicht → Ziel-FPS → 100** and leave resolution on Auto. During gameplay, sustained misses reduce pixel density in steps to 72% of the starting value. Sustained recovery increases it again. Explicit scales, SSAA and Kino bypass this adjustment. Display refresh and hardware still limit actual FPS. Compare the same course and camera at native resolution before enabling adaptation.
+For a 100 FPS target select **Aussehen → Stil & Grafik → Ziel-FPS → 100** and leave resolution on Auto. During gameplay, sustained misses reduce pixel density in steps to 72% of the starting value. Sustained recovery increases it again. Explicit scales, SSAA and Kino bypass this adjustment. Display refresh and hardware still limit actual FPS. Compare the same course and camera at native resolution before enabling adaptation.
 
 New installations default to 15 GiB for automatic imports. Existing saved limits are preserved. When enabled in the library settings, Blender on PATH can produce a separate low-detail GLB for eligible self-contained static Sketchfab meshes. The original remains available. Use the optional game-relative `lod` path in `loadModel` for Low and Medium. CC BY imports include attribution in CREDITS.md. Keep the credits with distributed builds.
 
 ## Studio quality settings
 
-Use **Lokal starten** for a local template or **Mit Claude entwickeln** to submit your idea as a Meisterwerk task. The latter uses your Claude account. Under **Bibliothek → Einstellungen**, choose a style, project references and limits before starting a task. Selected project summaries and a saved reference excerpt (up to 1,200 characters) become prompt context. This selection controls the brief, not Claude Code's filesystem permissions.
+Use **Lokal starten** for a local template or **Mit Claude entwickeln** to hand your idea to Claude as a thorough job (plan, build, check, improve). The latter uses your Claude account. Under **Mehr → Einstellungen**, choose a style, project references and limits before starting a task. Selected project summaries and a saved reference excerpt (up to 1,200 characters) become prompt context. This selection controls the brief, not Claude Code's filesystem permissions.
 
 - The studio suggests existing mechanics, tuning presets and local materials. For recognized model and material requests, automatic search can import up to two matching CC0 or enabled CC BY 4.0 assets from supported catalogs. Provider credentials may still be required. Disable automatic search to stay local for assets.
 - Browser packs and automatic project imports have separate default limits of 2,048 and 15,360 MiB. Zero disables new automatic storage in that category. Existing files remain in place. Manual project imports are separate.
-- With review enabled, Meisterwerk rebuilds the preview and runs game-specific checks in an isolated preview frame. The next Claude round receives the report and a JPEG of the game. Keep the hub open. The default 95% target measures technical checks only. Mandatory checks and a visual review without further edits are required for acceptance.
-- The default 60,000-token budget is checked **between responses**. One response can exceed it. Cached reads are excluded. Missing usage, a preview timeout or eight rounds stop the loop. Use an actual play session to judge handling, difficulty and fun.
+- Large jobs run in rounds: Claude plans and builds, then the local service opens the game in a hidden browser, lets a bot play it and fills the **Fertig** checklist. Broken required points go back to Claude. Once those are green, Claude looks at the screenshots of a new game, level, look or feature once and improves the weakest spots. If the hidden browser itself fails, the game counts as unchecked, not as broken.
+- The rounds stop at the limit of the chosen mode, at its time limit, or when a round brings no progress. **Meisterwerk** also has a token budget (default 60,000), checked **between responses**, so one response can exceed it. Play the game yourself to judge handling, difficulty and fun.
 
 ## Worlds, assets and play checks
 
 - **Neues Spiel → Weltgenerator** offers three blueprints per kit. Pick a seed from 1 to 50, toggle compact mode, or choose the unchanged layout. The diagram is schematic. Generated settings are saved in the project alongside the original kit logic.
 - **Assets → Assets suchen** lets you add up to 20 results to a per-project download queue. Review the licenses and click **Paket laden**. Existing imports are skipped. You can stop after the current item and resume later. The inventory counts files in completed download folders, excluding the built-in library.
 - **System → Leistung vergleichen** measures frame intervals for ten seconds. Repeat with the same window and camera. A lower quality trial is temporary. The target is a comparison criterion, not a frame limiter.
-- **Studio → Technik → Start testen** simulates movement before starting a run, checks runtime-specific conditions, and reloads the preview. It does not prove that the entire game can be completed.
-- **Studio → Technik → Szene als GLB** exports visible static meshes with base colors for Blender and glTF tools. It skips animated skins and custom shader meshes. Textures, logic, physics and animation are not transferred. Review asset licenses before sharing. The exporter stops at 25,000 objects or 96 MiB of source geometry.
+- **Mehr → Technik → Start testen** simulates movement before starting a run, checks runtime-specific conditions, and reloads the preview. It does not prove that the entire game can be completed.
+- **Mehr → Technik → Szene als GLB** exports visible static meshes with base colors for Blender and glTF tools. It skips animated skins and custom shader meshes. Textures, logic, physics and animation are not transferred. Review asset licenses before sharing. The exporter stops at 25,000 objects or 96 MiB of source geometry.
 
 ## Example games
 
@@ -182,7 +182,7 @@ The arcade campaign next to Häuserkampf: three missions (push through three str
 
 <img src="docs/images/mx-paddock.jpg" alt="MX &amp; Trackbuilding at the starting gate" width="100%">
 
-**Five MX looks** live in the paddock. Use the arrows or LB/RB to preview them. **Ansicht → Darstellung → Art-Style** groups the five under the game name, with the remaining Hub styles below. The selection is saved locally per game. Weather and quality are independent.
+**Five MX looks** live in the paddock. Use the arrows or LB/RB to preview them. **Aussehen → Stil & Grafik → Art-Style** groups the five under the game name, with the remaining Hub styles below. The selection is saved locally per game. Weather and quality are independent.
 
 Alpine MX is the default. Below, clockwise from top left, are Red Clay, Night Circuit, Timberline and Race Ink. On the race circuit, Night Circuit marks the track edges in cyan and the outside of turns in amber.
 
@@ -277,7 +277,8 @@ Every game declares its own **tune** values in groups (engine, chassis, weapons,
 
 - **Drag** a number to change it (Shift = fine), click to type, double-click to reset. Changed values are marked.
 - **Search** across all settings (`/`), **presets** per game ("Drift-Monster", "Mein Setup"), and **A/B** to flip between your values and the defaults live.
-- **Ansicht:** art style, camera, quality tier and every effect on its own (shadows, view distance, AO, bloom, motion blur, anti-aliasing, render scale), FPS graph, field of view, mouse speed, volumes.
+- **Four areas on top:** *Spielen* (view, volumes, game speed, library, keys), *Bauen* (values, checklist, chat, new game), *Aussehen* (art style, quality, assets), *Mehr* (system, settings).
+- **Stil & Grafik:** art style, camera, quality tier and every effect on its own (shadows, view distance, AO, bloom, motion blur, anti-aliasing, render scale), FPS graph.
 - **Tasten:** the key map of each game, rebindable.
 - **"An Claude geben"** (*hand to Claude*) writes your numbers into `game.js` as the new defaults.
 

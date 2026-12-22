@@ -13,12 +13,11 @@
 //   M.nach(sek, fn)           später in Spielzeit (steht in der Pause, verfällt am Einsatz-Ende)
 //   M.erfuelle(id) · M.scheitere(text) · M.start({ x, z, yaw })   Startplatz (nicht beim Fortsetzen)
 //   M.lebend(tag) · M.fortgesetzt (ab Checkpoint: nur aufbauen, was dann noch gebraucht wird) · M.stufe (Faktoren)
-import { createMission, werte } from '../mission.js'
+import { createMission, werte, GRUND_TEXT as GRUND } from '../mission.js'
 import { createSpeicher, createFortschritt } from '../speicher.js'
 import { SCHWIERIGKEIT } from './data.js'
 
 const mss = sek => { const s = Math.max(0, Math.floor(sek)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
-const GRUND = { frist: 'Die Zeit ist abgelaufen.', draussen: 'Du hast die Stellung verlassen.', tod: 'Du wurdest ausgeschaltet.', abbruch: 'Der Einsatz wurde abgebrochen.' }
 const MARKE = { erreichen: 'Ziel', benutzen: 'Einsatz', halten: 'Stellung', begleiten: 'Sammelpunkt' }
 const GELB = '#ffc21a', ROT = '#ff6a52', GRUEN = '#6ff0bd'
 const HOEHE = 1.8 // wie in mission.js: Ort und Spieler müssen auf demselben Geschoss sein
@@ -196,7 +195,7 @@ export function starteEinsatz(g, kampagne, { zustand } = {}) {
       const z = liste[i], d = zielDef.get(z.id), aktiv = z.status === 'aktiv'
       let zahl = ''
       if (aktiv && !beendet) {
-        if (z.rest != null && (rest == null || z.rest < rest)) { rest = z.rest; ruhig = d.typ === 'halten' && !d.frist }
+        if (z.rest != null && (rest == null || z.rest < rest)) { rest = z.rest; ruhig = !d.frist && (d.typ === 'halten' || (d.typ === 'zeit' && d.dann !== 'erreichen')) }
         if (d.typ === 'ausschalten') {
           const n = lebend(d.tag), max = Math.max(maxTag.get(d.tag) || 0, n)
           maxTag.set(d.tag, max); if (max) zahl = `${max - n}/${max}`

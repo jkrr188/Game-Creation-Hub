@@ -36,7 +36,10 @@ export async function serviereDist(dir) {
 
 const playwrightDa = () => { try { require.resolve('playwright'); return true } catch { return false } }
 // Electron der App (app/start.cjs → electronBin) – null, wenn nicht (vollständig) installiert
-const electronProgramm = () => { try { return require('../app/start.cjs').electronBin(REPO) } catch { return null } }
+const electronProgramm = (env = process.env) => {
+  if (env.SPIELWERK_PRUEF_ELECTRON) return existsSync(env.SPIELWERK_PRUEF_ELECTRON) ? resolve(env.SPIELWERK_PRUEF_ELECTRON) : null // Selbsttest: Ersatz-Programm
+  try { return require('../app/start.cjs').electronBin(REPO) } catch { return null }
+}
 // Ein Fenster braucht einen Bildschirm: unter Linux DISPLAY oder WAYLAND_DISPLAY, Windows/macOS haben immer einen
 const bildschirmDa = (env, plattform = process.platform) => plattform !== 'linux' || !!(env.DISPLAY || env.WAYLAND_DISPLAY)
 
@@ -46,7 +49,7 @@ export function treiberLage(env = process.env) {
   const w = String(env.SPIELWERK_PRUEF_TREIBER || '').trim().toLowerCase()
   const pw = () => playwrightDa() ? { treiber: 'playwright', ok: true, grund: null } : { treiber: 'playwright', ok: false, grund: 'Playwright ist nicht installiert.' }
   const el = () => {
-    if (!electronProgramm()) return { treiber: 'electron', ok: false, grund: 'Electron fehlt (node_modules/electron, „npm install“).' }
+    if (!electronProgramm(env)) return { treiber: 'electron', ok: false, grund: 'Electron fehlt (node_modules/electron, „npm install“).' }
     if (!bildschirmDa(env)) return { treiber: 'electron', ok: false, grund: 'Electron braucht einen Bildschirm (DISPLAY oder WAYLAND_DISPLAY fehlt).' }
     return { treiber: 'electron', ok: true, grund: null }
   }
@@ -65,32 +68,57 @@ export function treiberWahl(env = process.env) {
 // Software-Grafik (SwiftShader) statt Grafikkarte? Playwright: ja, außer gpu:true. Electron: nein, außer SPIELWERK_PRUEF_GPU=0.
 const gpuAus = env => String(env.SPIELWERK_PRUEF_GPU ?? '').trim() === '0'
 
+// Der Prüf-Browser selbst ist schuld (startet nicht, stürzt ab, Grafik geht nicht) – nicht das Spiel. Daran hängt, ob die
+// Prüfung „ging nicht“ meldet oder „Startet nicht“ als Mangel des Spiels.
+export const browserFehler = text => Object.assign(new Error(text), { browser: true })
+// Meldungen ohne Bezug zum Spiel: Schriften und Anfragen, die der Prüf-Browser sperrt
+const NEBENSACHE = /fonts\.g|net::ERR_|Failed to load resource/i
+const ladeFehler = (fehler, sek) => {
+  const echt = fehler.filter(f => !NEBENSACHE.test(f)), absturz = echt.find(f => /^Seite abgestürzt/.test(f))
+  const text = `Der Hub ist nach ${sek} s nicht bereit.`
+  if (absturz) return browserFehler(absturz)
+  return echt.length ? new Error(`${text} ${echt[0].slice(0, 300)}`) : browserFehler(text)
+}
+
+// Grafik-Stufen für Electron, von der besten zur sichersten. Start wie die App: nach einem GPU-Absturz merkt sie sich den
+// sicheren Modus in <STATE>/app-gpu.json; SPIELWERK_PRUEF_GPU=0 → nur Software-Grafik. Playwright kennt nur eine Stufe.
+export function grafikStufen(treiber, env = process.env) {
+  if (treiber !== 'electron') return [null]
+  if (gpuAus(env)) return ['aus']
+  const { gpuMode } = require('../app/policy.cjs')
+  let marker = null, electron = ''
+  try { marker = JSON.parse(readFileSync(join(stateDir(env), 'app-gpu.json'), 'utf8')) } catch { }
+  try { electron = JSON.parse(readFileSync(join(REPO, 'node_modules/electron/package.json'), 'utf8')).version } catch { }
+  const start = gpuMode({ env, marker, electron })
+  return start === 'full' ? ['full', 'safe', 'aus'] : [start, 'aus']
+}
+const stateDir = env => env.SPIELWERK_STATE ? resolve(REPO, env.SPIELWERK_STATE) : join(REPO, '.spielwerk')
+
 // Browser starten. → { treiber, gpu, roh, schliessen() }; wirft Error('kein Prüf-Browser: …'), wenn es keinen gibt.
+// stufe: Grafik-Stufe für Electron (siehe grafikStufen), signal bricht den Start ab.
 // gpu: true = echte Grafikkarte statt SwiftShader. Standard: Playwright ohne, Electron mit (außer SPIELWERK_PRUEF_GPU=0).
-export async function starteBrowser({ treiber = treiberWahl(), gpu, env = process.env } = {}) {
+export async function starteBrowser({ treiber = treiberWahl(), gpu, stufe, env = process.env, signal } = {}) {
   if (treiber === 'playwright') {
     let chromium
     try { ({ chromium } = require('playwright')) } catch { throw new Error('kein Prüf-Browser: Playwright ist nicht installiert.') }
     gpu = !!gpu
     const args = gpu ? ['--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
-    const roh = await chromium.launch({ args })
+    const roh = await chromium.launch({ args }).catch(e => { throw browserFehler(`Der Prüf-Browser startet nicht: ${String(e?.message || e).split('\n')[0].slice(0, 300)}`) })
     return { treiber, gpu, roh, schliessen: () => roh.close().catch(() => { }) }
   }
-  if (treiber === 'electron') return starteElectron({ gpu: gpu ?? !gpuAus(env), env })
+  if (treiber === 'electron') return starteElectron({ stufe: stufe || ((gpu ?? !gpuAus(env)) ? grafikStufen('electron', { ...env, SPIELWERK_PRUEF_GPU: '' })[0] : 'aus'), env, signal })
   throw new Error('kein Prüf-Browser: weder Playwright noch Electron gefunden.')
 }
 
 // ---------- Electron: Prozess mit tools/pruef-electron.cjs, Befehle als JSON-Zeilen ----------
 const ELECTRON_START_MS = 30000, ELECTRON_ENDE_MS = 5000
 
-async function starteElectron({ gpu, env }) {
-  const bin = electronProgramm()
+async function starteElectron({ stufe, env, signal }) {
+  const gpu = stufe !== 'aus', bin = electronProgramm(env)
   if (!bin) throw new Error('kein Prüf-Browser: Electron fehlt (node_modules/electron).')
   if (!bildschirmDa(env)) throw new Error('kein Prüf-Browser: Electron braucht einen Bildschirm (DISPLAY oder WAYLAND_DISPLAY).')
   const { sandboxInfo } = require('../app/start.cjs'), { sandboxDecision } = require('../app/policy.cjs')
-  const STATE = env.SPIELWERK_STATE ? resolve(REPO, env.SPIELWERK_STATE) : join(REPO, '.spielwerk')
-  const args = [join(REPO, 'tools', 'pruef-electron.cjs'), `--profil=${join(STATE, 'pruef-electron')}`]
-  if (!gpu) args.push('--gpu=aus')
+  const args = [join(REPO, 'tools', 'pruef-electron.cjs'), `--profil=${join(stateDir(env), 'pruef-electron')}`, `--gpu=${stufe}`]
   if (sandboxDecision(sandboxInfo(bin)).noSandbox) args.push('--no-sandbox') // z. B. als root oder ohne Namensräume (wie die App)
   if (process.platform === 'linux' && env.DISPLAY) args.push('--ozone-platform=x11') // wie die App: Vulkan/WebGPU unter X11 erprobt
   const e = { ...env }
@@ -105,7 +133,7 @@ async function starteElectron({ gpu, env }) {
   const vorbei = text => {
     if (weg) return
     weg = text + (stderr.length ? ': ' + stderr.slice(-3).join(' | ') : '')
-    for (const p of offen.values()) p.fehler(new Error(weg))
+    for (const p of offen.values()) p.fehler(browserFehler(weg))
     offen.clear(); bereitFehler(new Error(weg)); endeFertig()
   }
   // 'exit', nicht 'close': Kindprozesse von Chromium können die Rohre länger offen halten
@@ -129,7 +157,7 @@ async function starteElectron({ gpu, env }) {
   })
   const schicke = b => { if (!weg) kind.stdin.write(JSON.stringify(b) + '\n') }
   const frage = (op, daten = {}) => {
-    if (weg) return Promise.reject(new Error(weg))
+    if (weg) return Promise.reject(browserFehler(weg))
     const id = ++nr
     return new Promise((ok, fehler) => { offen.set(id, { ok, fehler }); schicke({ id, op, ...daten }) })
   }
@@ -140,14 +168,16 @@ async function starteElectron({ gpu, env }) {
     await ende
     clearTimeout(t)
   })()
+  const abbruch = () => bereitFehler(new Error('abgebrochen'))
+  if (signal?.aborted) abbruch(); else signal?.addEventListener('abort', abbruch, { once: true })
   const uhr = setTimeout(() => bereitFehler(new Error(`Electron meldet sich nach ${ELECTRON_START_MS / 1000} s nicht`)), ELECTRON_START_MS)
   try { await start } catch (f) {
-    clearTimeout(uhr); await schliessen()
+    clearTimeout(uhr); signal?.removeEventListener('abort', abbruch); await schliessen()
     const rest = stderr.length && !f.message.includes(stderr.at(-1)) ? ' – ' + stderr.slice(-3).join(' | ') : ''
-    throw new Error(`kein Prüf-Browser: ${f.message}${rest}`)
+    throw browserFehler(`kein Prüf-Browser: ${f.message}${rest}`)
   }
-  clearTimeout(uhr)
-  return { treiber: 'electron', gpu, roh: { frage, zuhoerer, pid: kind.pid }, schliessen }
+  clearTimeout(uhr); signal?.removeEventListener('abort', abbruch)
+  return { treiber: 'electron', gpu, stufe, roh: { frage, zuhoerer, pid: kind.pid }, schliessen }
 }
 
 // Eine Funktion in der Seite ausführen wie page.evaluate: als Text (fn)(arg); Fehler mit ihrer Meldung zurück
@@ -186,7 +216,7 @@ async function oeffneElectron(browser, url, slug, { hash, breite, hoehe, timeout
     const bis = Date.now() + timeoutMs
     for (;;) {
       if (await seite.auswerten(() => !!(window.__hub?.ready || window.__hub?.error))) break
-      if (Date.now() > bis) throw new Error(`Der Hub ist nach ${Math.round(timeoutMs / 1000)} s nicht bereit.`)
+      if (Date.now() > bis || fehler.some(f => /^Seite abgestürzt/.test(f))) throw ladeFehler(fehler, Math.round(timeoutMs / 1000))
       await new Promise(r => setTimeout(r, 200))
     }
   } catch (e) {
@@ -231,7 +261,8 @@ export async function oeffneSpiel(browser, url, slug, { hash, breite = 960, hoeh
     await page.waitForFunction(() => window.__hub?.ready || window.__hub?.error, null, { timeout: timeoutMs })
   } catch (e) {
     await seite.schliessen()
-    throw new Error(/timeout/i.test(String(e?.message)) ? `Der Hub ist nach ${Math.round(timeoutMs / 1000)} s nicht bereit.` : String(e?.message || e))
+    const t = String(e?.message || e)
+    throw /timeout/i.test(t) ? ladeFehler(fehler, Math.round(timeoutMs / 1000)) : /crash|closed|disconnected/i.test(t) ? browserFehler(t) : new Error(t)
   }
   return seite
 }

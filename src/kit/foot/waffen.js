@@ -291,8 +291,10 @@ export function createWaffen(S) {
     const pl = S.pl
     i = ((i % pl.weapons.length) + pl.weapons.length) % pl.weapons.length
     if (i === pl.cur || !pl.alive) return
-    pl.cur = i; pl.swapT = 0.42; pl.reloadT = 0; pl.burst = 0; pl.nadeHeld = false; sfx.swap()
-    const w = stats(); if (w.type === 'grenade' && pl.ammo[w.id].mag <= 0 && pl.ammo[w.id].reserve > 0) { pl.ammo[w.id].mag = 1; pl.ammo[w.id].reserve-- }
+    pl.cur = i; pl.swapT = 0.42; pl.reloadT = 0; pl.burst = 0; pl.nadeHeld = false; pl.wantT = 0; sfx.swap()
+    const w = stats(), a = pl.ammo[w.id]
+    pl.autoReload = w.type !== 'grenade' && a.mag <= 0 && a.reserve > 0 ? 0.25 : null // das Nachladen der alten Waffe gilt nicht für die neue
+    if (w.type === 'grenade' && pl.ammo[w.id].mag <= 0 && pl.ammo[w.id].reserve > 0) { pl.ammo[w.id].mag = 1; pl.ammo[w.id].reserve-- }
   }
   // Magazin kleiner geworden (Aufsatz raus, Regler): überzählige Schuss zurück in den Vorrat
   function magKappen() { for (const id of Object.keys(S.pl.ammo)) { const w = weaponStats(spec, id), a = S.pl.ammo[id]; if (a.mag > w.mag) { a.reserve += a.mag - w.mag; a.mag = w.mag } } }
@@ -302,7 +304,8 @@ export function createWaffen(S) {
     pl.fireCd -= dt; pl.pumpT -= dt
     rueckhol(dt)
     // Klick kurz merken: ein Druck knapp vor dem Ende der Schusspause geht nicht verloren (Einzelfeuer, Pumpe, Repetierer)
-    pl.wantT = I.fire && !pl.trig ? 0.14 : pl.wantT - dt
+    // (während des Waffenwechsels läuft die Frist nicht ab – der Schuss fällt gleich danach)
+    pl.wantT = I.fire && !pl.trig ? 0.14 : pl.swapT > 0 ? pl.wantT : pl.wantT - dt
     pl.bloom = Math.max(0, pl.bloom - dt * w.spread * 3)
     pl.punch.multiplyScalar(Math.exp(-dt * 9))
     if (pl.swapT > 0) { pl.swapT -= dt; pl.trig = !!I.fire; return }
@@ -323,7 +326,7 @@ export function createWaffen(S) {
       if (!I.fire && pl.nadeHeld) { pl.nadeHeld = false; fire(w) }
     } else if (mode === 'auto') { if (I.fire && ready && a.mag > 0) fire(w) }
     else if (mode === 'burst') {
-      if (I.fire && !pl.trig && ready && a.mag > 0) pl.burst = 3
+      if (pl.wantT > 0 && pl.burst <= 0 && ready && a.mag > 0) { pl.wantT = 0; pl.burst = 3 }
       if (pl.burst > 0 && pl.fireCd <= 0 && a.mag > 0 && pl.reloadT <= 0) { pl.burst--; fire(w); if (pl.burst === 0) pl.fireCd = w.interval * 2.5 }
     } else if (pl.wantT > 0 && ready && a.mag > 0) { pl.wantT = 0; fire(w) }
     if (I.fire && !pl.trig && mag0 <= 0 && a.mag <= 0 && pl.reloadT <= 0 && w.type !== 'grenade') { sfx.empty(); if (a.reserve > 0) startReload(w); else hud.toast?.('Keine Munition', 700) }
@@ -332,7 +335,11 @@ export function createWaffen(S) {
     if (I.nade && pl.weapons.includes('granate')) {
       const gw = weaponStats(spec, 'granate'), ga = pl.ammo.granate
       if (ga.mag <= 0 && ga.reserve > 0) { ga.mag = 1; ga.reserve-- }
-      if (ga.mag > 0 && pl.fireCd <= 0) { throwNade(gw); pl.reloadT = 0; if (ga.reserve > 0 && ga.mag <= 0) { ga.mag = 1; ga.reserve-- } }
+      if (ga.mag > 0 && pl.fireCd <= 0) {
+        const rT = pl.reloadT, rG = pl.reloadTotal // ein laufendes Nachladen geht nach dem Wurf weiter
+        throwNade(gw); pl.reloadT = rT; pl.reloadTotal = rG
+        if (ga.reserve > 0 && ga.mag <= 0) { ga.mag = 1; ga.reserve-- }
+      }
     }
   }
   return { stats, curId, weaponStep, fire: () => fire(S.curW), reload: () => startReload(S.curW), selectWeapon, spreadNow, stepProjs, explode, suppress, give, magKappen, wirf, kiste: dropCrate, stepKisten, kistenBild, dispose: waffenDispose }

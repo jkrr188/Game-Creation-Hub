@@ -166,8 +166,10 @@ export function createKontext({ R, scene, camera, renderer, spec, audio, hud }) 
     // Bestwert je Spiel im Browser: record('zeit', 93.2, { lower: true }) → { best, neu }
     record: (name, v, { lower = false } = {}) => record(name, v, lower),
     // Spielende mit eigenem Text (Sieg): end({ title: 'Geschafft!', text: '…' })
-    end: (o = {}) => { if (g.over) return; g.over = true; fx.slowmo(0.8); S.later(() => hud.gameOver?.(g.score, 0, o), 900) },
+    end: (o = {}) => { if (g.over) return; g.over = true; fx.slowmo(0.8); S.later(() => S.zeigeEnde(0, o), 900) },
   }
+  // Ende-Schirm: die Maus freigeben, sonst lassen sich „Nochmal“ und „Nächste Mission“ nicht anklicken (g.over steht schon → keine Pause)
+  S.zeigeEnde = (welle, o) => { if (S.eingabe?.locked) document.exitPointerLock?.(); hud.gameOver?.(g.score, welle, o) }
   S.frei = key => !g.frei || !!g.frei(key)
   return S
 }

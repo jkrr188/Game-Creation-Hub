@@ -25,11 +25,14 @@ export function createEingabe(S, stage) {
       if (eTaste === 'use' && !(spielt() && S.call('use') === true) && S.schrank.lager.length) { S.schrank.aktion('auf'); if (S.schrank.auf) return }
     }
     keys.add(e.code)
-    if (/^Digit[1-9]$/.test(e.code)) edges.slot = +e.code.slice(5) - 1
-    if (e.code === 'KeyG') edges.nade = true
-    if (e.code === 'KeyB') edges.mode = true
-    if (e.code === 'KeyR') edges.reload = true
-    if (e.code === 'KeyC') crouchToggle = !crouchToggle
+    // Nur im laufenden Spiel merken: in der Pause gedrückt, flöge sonst beim „Weiter“ sofort eine Granate
+    if (spielt()) {
+      if (/^Digit[1-9]$/.test(e.code)) edges.slot = +e.code.slice(5) - 1
+      if (e.code === 'KeyG') edges.nade = true
+      if (e.code === 'KeyB') edges.mode = true
+      if (e.code === 'KeyR') edges.reload = true
+      if (e.code === 'KeyC') crouchToggle = !crouchToggle
+    }
     if (e.code === 'KeyF' && locked) document.exitPointerLock?.()
     if (e.code === 'ControlLeft' || e.code === 'ControlRight') { e.preventDefault?.(); crouchToggle = false }
   }
@@ -56,7 +59,7 @@ export function createEingabe(S, stage) {
   // bis zu 1000-mal je Sekunde und verstopft den Haupt-Thread – das fühlte sich träge an.)
   // Klick gleich beim Drücken merken: auch ein Klick, der kürzer als ein Bild ist, löst aus
   const md = e => { if (locked && e.button === 0) edges.fire = true }
-  addEventListener('keydown', kd); addEventListener('keyup', ku); document.addEventListener('mousemove', mm); canvas.addEventListener('mousedown', md)
+  addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', leeren); document.addEventListener('mousemove', mm); canvas.addEventListener('mousedown', md)
   canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('click', click); document.addEventListener('pointerlockchange', plc)
   // Start-Knopf des Hubs (Missionswahl): derselbe Klick fängt gleich die Maus
   const startAb = hud.shell?.beimStart?.(() => click())
@@ -123,10 +126,10 @@ export function createEingabe(S, stage) {
     padSchrank = an
   }
   function setInput(i) { inp = i || {} }
-  function leeren() { keys.clear(); eTaste = null } // alle gehaltenen Tasten vergessen (Waffenschrank auf/zu)
+  function leeren() { keys.clear(); eTaste = null } // alle gehaltenen Tasten vergessen (Waffenschrank auf/zu, Fenster verliert den Fokus)
   function eingabeDispose() {
     startAb?.()
-    removeEventListener('keydown', kdS, true); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('mousemove', mm); canvas.removeEventListener('mousedown', md)
+    removeEventListener('keydown', kdS, true); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', leeren); document.removeEventListener('mousemove', mm); canvas.removeEventListener('mousedown', md)
     canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('click', click); document.removeEventListener('pointerlockchange', plc)
     if (locked) document.exitPointerLock?.()
   }

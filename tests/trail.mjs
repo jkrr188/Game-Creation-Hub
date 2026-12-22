@@ -225,3 +225,22 @@ console.log('Six courses, gates, jump and landing OK')
   delete globalThis.localStorage
   console.log('Kampagne Falllinie: alte Bestzeit im Menü, Wertung', e.punkte, 'Punkte /', e.sterne, 'Sterne, Stufe, Probespiel, Abbruch')
 }
+
+// R (zurücksetzen) gilt genau einen Physikschritt: weder verloren (Bild ohne Schritt, 144 Hz) noch doppelt (mehrere Schritte je Bild)
+{
+  const { runTrail } = await import('../src/kit/trail.js')
+  const hud = { toast() {}, gameOver() {}, update() {} }
+  const t = runTrail({ scene: null, camera: null, renderer: null, spec: downhill, hud, audio: { engine() {}, play() {} } })
+  const fahr = (n) => { for (let i = 0; i < n; i++) t.step(1 / 60) }
+  t.setInput({ throttle: 1 }); fahr(60)
+  const zeit = () => t.state().ride.time
+  const a = zeit()
+  t.setInput({ throttle: 1, flip: true }) // Bild mit R, aber ohne Physikschritt
+  t.setInput({ throttle: 1 }); fahr(1)
+  const einmal = zeit() - a
+  t.setInput({ throttle: 1, flip: true }); const b = zeit(); fahr(3)
+  const drei = zeit() - b
+  assert.ok(Math.abs(einmal - 2 - 1 / 60) < 1e-6, `R ohne Schritt im selben Bild geht nicht verloren (${einmal})`)
+  assert.ok(Math.abs(drei - 2 - 3 / 60) < 1e-6, `R bei drei Schritten je Bild zählt einmal (${drei})`)
+  console.log('Trail: R wirkt genau einmal')
+}

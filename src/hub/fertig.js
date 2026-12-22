@@ -1,6 +1,7 @@
 // Fertig-Checkliste im Hub (Reiter „Fertig“ + Abzeichen oben): was fehlt dem Spiel noch zum „fertig“?
 // Daten kommen vom lokalen Dienst (GET/POST /api/checkliste, SSE „checkliste“/„pruefung“ über das Ereignis „spielwerk:server“).
 // „Beheben“ schickt den Punkt über den normalen Chat-Weg (send → „spielwerk:send“); arbeitet Claude gerade, landet er im Eingabefeld.
+import { zeigeReiter } from './bereiche.js'
 const GRUPPEN = ['Läuft', 'Spielbar', 'Rahmen', 'Inhalt', 'Look', 'Technik']
 const TIEFE = { kurz: 'kurze Prüfung', voll: 'gründliche Prüfung', statisch: 'nur aus dem Code' }
 const OHNE_TOKEN = 'Die Checkliste gibt es im lokalen Hub (start-spielwerk.sh).'
@@ -31,6 +32,9 @@ export function fertigApi(token) {
   }
 }
 
+// Der Prüf-Browser fiel aus: eine Prozentzahl wäre geraten
+const ungemessen = cl => cl?.verfuegbar === false
+
 // pane: #pv-fertig · api: { get(slug), pruefen(slug, tiefe) } · send(text, { typ, fix, done })
 export function mountFertig(pane, { slug, api, send, hatToken }) {
   const root = pane.querySelector('.pane-scroll') || pane
@@ -46,25 +50,16 @@ export function mountFertig(pane, { slug, api, send, hatToken }) {
   const kopf = h('section', 'blk fertig-kopf')
   const liste = h('div', 'fertig-liste')
   root.append(kopf, liste)
-  if (badge) badge.onclick = () => oeffnen()
-
-  function oeffnen() {
-    const app = document.getElementById('app')
-    // Arbeitsbereich ohne Werkstatt-Leiste (Entwurf/Vorschau) → Bearbeiten; schmale Fenster: Leiste aufklappen
-    if (['create', 'play'].includes(app?.dataset.layout)) document.querySelector('.workspace-modes [data-id=edit]')?.click()
-    const pb = document.getElementById('panelBtn')
-    if (pb && getComputedStyle(pb).display !== 'none' && pb.getAttribute('aria-expanded') !== 'true') pb.click()
-    const tab = document.getElementById('tab-fertig'); tab?.click(); tab?.focus()
-  }
+  if (badge) badge.onclick = () => zeigeReiter('tab-fertig', { fokus: true, oeffnen: true })
 
   function zeigeBadge() {
     if (!badge) return
     badge.hidden = !cl
     if (badge.hidden) return
-    badge.textContent = `Fertig ${cl.score} %`
+    badge.textContent = ungemessen(cl) ? 'Fertig ?' : `Fertig ${cl.score} %`
     badge.classList.toggle('gruen', istGruen(cl))
     badge.classList.toggle('laeuft', laeuft)
-    badge.title = (cl.pflichtOffen ? pflichtText(cl.pflichtOffen) : istGruen(cl) ? 'Alles Wichtige erfüllt' : 'Keine Pflicht offen') + ' · Fertig-Checkliste öffnen'
+    badge.title = (ungemessen(cl) ? 'Nicht messbar' : cl.pflichtOffen ? pflichtText(cl.pflichtOffen) : istGruen(cl) ? 'Alles Wichtige erfüllt' : 'Keine Pflicht offen') + ' · Fertig-Checkliste öffnen'
   }
 
   function knopf(text, tiefe, id) {
@@ -84,12 +79,12 @@ export function mountFertig(pane, { slug, api, send, hatToken }) {
     kopf.dataset.lauf = cl?.lauf || ''
     const titel = h('h2', 'cap')
     if (cl) {
-      const z = h('span', 'fertig-score' + (istGruen(cl) ? ' gruen' : ''), `Fertig ${cl.score} %`)
-      titel.append(z, h('span', 'fertig-pflicht', cl.pflichtOffen ? pflichtText(cl.pflichtOffen) : istGruen(cl) ? 'fertig' : 'keine Pflicht offen'))
+      const z = h('span', 'fertig-score' + (istGruen(cl) ? ' gruen' : ''), ungemessen(cl) ? 'Nicht messbar' : `Fertig ${cl.score} %`)
+      titel.append(z, h('span', 'fertig-pflicht', ungemessen(cl) ? '' : cl.pflichtOffen ? pflichtText(cl.pflichtOffen) : istGruen(cl) ? 'Alles Wichtige erfüllt' : 'keine Pflicht offen'))
     } else titel.append(h('span', 'fertig-score', 'Fertig-Checkliste'))
     kopf.append(titel)
     kopf.append(h('p', 'small fertig-stand', laeuft ? 'Dienst prüft das Spiel …' : cl ? standText(cl) : 'Noch nicht geprüft. „Jetzt prüfen“ misst, was zum Fertig-Sein fehlt.'))
-    if (cl?.verfuegbar === false) kopf.append(h('p', 'small', 'Ohne Prüf-Browser: nur Punkte, die im Code stehen.'))
+    if (cl?.verfuegbar === false) kopf.append(h('p', 'small', 'Die Prüfung ging nicht (Grund steht im Chat). Das liegt nicht am Spiel – es ist nur noch ungeprüft.'))
     const row = h('div', 'row fertig-knoepfe')
     row.append(knopf('Jetzt prüfen', 'kurz', 'fertigPruefen'), knopf('Gründlich prüfen', 'voll', 'fertigVoll'))
     kopf.append(row)

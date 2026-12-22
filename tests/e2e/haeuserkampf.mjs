@@ -5,6 +5,7 @@
 //            Mission 3 (Frist-Uhr, zwei Ziele zugleich), Pause-Schirm, Neustart, Fotomodus, Bild auf Mittel mit Stilwechsel
 //   Handy    Start per Tipp, Knöpfe, Stick, Feuer
 // Fotos: dist/shot-haeuserkampf-*.png. Allein: npm run build && node tests/e2e/haeuserkampf.mjs
+import { zeige } from '../fixtures/bereiche.mjs'
 import { createServer } from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { join, extname } from 'node:path'
@@ -98,11 +99,11 @@ await run('Häuserkampf Desktop', { viewport: { width: 1280, height: 720 } }, '#
   await page.screenshot({ path: 'dist/shot-haeuserkampf-innen.png' })
 
   // Werkstatt passt sich dem Ego-Shooter an: Maus-Zeilen statt Kamera-Abstand/Motor, Tasten mit Waffen-Belegung
-  const caps = await page.evaluate(() => ({ sens: !!document.querySelector('#pv-ansicht .trow[data-key="sens"]'), inv: !!document.querySelector('#pv-ansicht .trow[data-key="invertY"]'), dist: !!document.querySelector('#pv-ansicht .trow[data-key="camDist"]'), motor: !!document.querySelector('#pv-ansicht .trow[data-key="engine"]'), keys: [...document.querySelectorAll('#keymap .krow .tl-t')].map(e => e.textContent) }))
+  const caps = await page.evaluate(() => ({ sens: !!document.querySelector('#pv-spiel .trow[data-key="sens"]'), inv: !!document.querySelector('#pv-spiel .trow[data-key="invertY"]'), dist: !!document.querySelector('#pv-spiel .trow[data-key="camDist"]'), motor: !!document.querySelector('#pv-spiel .trow[data-key="engine"]'), keys: [...document.querySelectorAll('#keymap .krow .tl-t')].map(e => e.textContent) }))
   check(caps.sens && caps.inv && !caps.dist && !caps.motor && ['Nachladen', 'Granate', 'Feuermodus', 'Schießen'].every(k => caps.keys.includes(k)), `Shooter-Werkstatt: Maus-Zeilen, Waffen-Tasten (${caps.keys.length} Tasten)`)
-  await page.click('#tab-ansicht'); await page.fill('.trow[data-key="sens"] input.num', '150'); await page.press('.trow[data-key="sens"] input.num', 'Enter'); await page.click('#tab-werte')
+  await zeige(page, 'tab-spiel'); await page.fill('.trow[data-key="sens"] input.num', '150'); await page.press('.trow[data-key="sens"] input.num', 'Enter'); await zeige(page, 'tab-werte')
   check(await page.evaluate(() => window.__hub.prefs().sens) === 1.5, 'Maus-Empfindlichkeit geht ans Kit')
-  await page.click('#tab-ansicht'); await page.dblclick('.trow[data-key="sens"] .field'); await page.click('#tab-werte')
+  await zeige(page, 'tab-spiel'); await page.dblclick('.trow[data-key="sens"] .field'); await zeige(page, 'tab-werte')
 
   // Regler über die Leiste: Schaden 23 → 60, wirkt sofort (Gewehr ab Werk mit Griff, ohne Schalldämpfer); danach zurück
   const num = '.trow[data-key="weapons.gewehr.dmg"] input.num'

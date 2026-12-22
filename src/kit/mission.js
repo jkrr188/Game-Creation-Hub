@@ -18,6 +18,8 @@
 // Ziel-Status: 'offen' | 'aktiv' | 'geschafft' | 'verpasst' | 'gescheitert'.
 
 const TYPEN = ['ausschalten', 'erreichen', 'benutzen', 'halten', 'begleiten', 'zeit', 'sammeln']
+/** Text zu den Gründen, mit denen createMission selbst scheitert (und 'tod'/'abbruch' der Laufzeiten) – für den Ende-Schirm. */
+export const GRUND_TEXT = { frist: 'Die Zeit ist abgelaufen.', zeit: 'Die Zeit ist abgelaufen.', draussen: 'Du hast die Stellung verlassen.', tod: 'Du wurdest ausgeschaltet.', abbruch: 'Der Einsatz wurde abgebrochen.' }
 const DANN = { 'überleben': 'ueberleben', ueberleben: 'ueberleben', erreichen: 'erreichen' }
 // Freischalt-Schlüssel 'art:id' – waffe und aufsatz für Zu Fuß, jede andere Art (strecke:, level:, auto:) für andere Spiele
 const KEY = /^[a-z]+:[\w-]+$/

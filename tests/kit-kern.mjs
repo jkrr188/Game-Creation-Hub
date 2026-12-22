@@ -1,6 +1,7 @@
 // Kit-Kern ohne Browser: Speicher, Fortschritt, Missionen, Wertung, Menü, Wegenetz (src/kit/speicher.js, mission.js, menue.js, wegenetz.js).
+import { readFileSync } from 'node:fs'
 import { createSpeicher, createFortschritt } from '../src/kit/speicher.js'
-import { defineKampagne, missionSpec, createMission, werte } from '../src/kit/mission.js'
+import { defineKampagne, missionSpec, createMission, werte, GRUND_TEXT } from '../src/kit/mission.js'
 import { createNetz } from '../src/kit/wegenetz.js'
 import { createMenue, menueWorte } from '../src/kit/menue.js'
 
@@ -249,6 +250,11 @@ function welt(ziele, id = 'probe') {
   check(ohneFigur === 'laeuft' && zuWeit === 'laeuft' && w.m.status === 'geschafft', 'begleiten: zählt die Lage der Figur, nicht die des Spielers')
 
   // Frist
+  { // Jeder Grund, mit dem mission.js selbst scheitert, hat einen Satz für den Ende-Schirm
+    const quelle = readFileSync(new URL('../src/kit/mission.js', import.meta.url), 'utf8')
+    const gruende = [...quelle.matchAll(/\bwarum = '(\w+)'/g)].map(m => m[1])
+    check(gruende.length >= 3 && gruende.every(x => GRUND_TEXT[x]), `Mission: jeder Scheiter-Grund hat einen Text (${[...new Set(gruende)].join(', ')})`)
+  }
   w = welt([ziel('eilig', 'erreichen', { ort: 'a', frist: 2 })])
   w.lauf(1)
   check(Math.abs(w.z('eilig').rest - 1) < 1e-6, 'Frist: Restzeit läuft mit')

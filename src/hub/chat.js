@@ -1,4 +1,5 @@
 import {brief} from './quality.js'
+import { chatOffen, setzeLeisten, werkstattOffen } from './bereiche.js'
 import { available, context, combine, read } from './modules.js'
 import { stufenWahl, warteKarte, karte, zusammenfassung } from './rueckfragen.js'
 // Chat mit Claude Code – nur wenn der Hub über den lokalen Starter läuft (tools/hub-server.mjs).
@@ -13,7 +14,7 @@ const MODE_HINT = {
   gruendlich: 'Opus, viel Denken: für schwere Umbauten. Dauert länger, braucht mehr Limit.',
   meisterwerk: 'Opus, sehr viel Denken + mehrere Agenten. Gilt nur für den nächsten Auftrag, danach wieder Normal. Braucht viel Limit.',
 }
-const TYPEN = ['neu', 'gefuehl', 'level', 'look', 'fehler', 'sonst'] // Auftragsarten wie in tools/auftrag.mjs
+const TYPEN = ['neu', 'feature', 'gefuehl', 'level', 'look', 'fehler', 'sonst'] // Auftragsarten wie in tools/auftrag.mjs
 const SUGGEST = ['Mach die Gegner schneller und aggressiver', 'Neue Waffe: Flammenwerfer mit kurzer Reichweite', 'Füge eine Nacht-Arena mit Scheinwerfern hinzu', 'Erklär mir kurz, wie das Spiel aufgebaut ist']
 
 async function api(path, data) {
@@ -65,46 +66,16 @@ function markdown(text) {
 }
 
 export function startChat(project, editor) {
-  const create = document.getElementById('newGame')
-  create.hidden = false
-  const desk = h('button', 'desk-open', 'Studio')
-  desk.type = 'button'
-  desk.setAttribute('aria-haspopup', 'dialog')
-  desk.onclick = async () => (await import('./workbench.js')).openWorkbench(project, editor, input.value)
-  create.after(desk)
-  const forge = h('button', 'forge-launch', 'Versionen')
-  forge.type = 'button'
-  desk.after(forge)
   if (!TOKEN) return
   const app = document.getElementById('app')
   app.classList.add('local')
-  const modes = h('div', 'workspace-modes')
-  modes.setAttribute('role', 'group')
-  modes.setAttribute('aria-label', 'Arbeitsbereich')
-  const layouts = [
-    ['create', 'Entwurf', 'Spiel und Chat'],
-    ['edit', 'Bearbeiten', 'Alle Werkzeuge'],
-    ['dev', 'Entwicklung', 'Systemwerte und Spiel'],
-    ['play', 'Vorschau', 'Nur das Spiel'],
-  ]
-  function layout(id) {
-    app.dataset.layout = id
-    for (const b of modes.children) b.setAttribute('aria-pressed', b.dataset.id === id)
-    if (id === 'dev') document.getElementById('tab-system').click()
-    if (id === 'edit' && document.getElementById('tab-system').getAttribute('aria-selected') === 'true') document.getElementById('tab-werte').click()
-  }
-  for (const [id, label, title] of layouts) {
-    const b = h('button', '', label)
-    b.type = 'button'; b.title = title; b.dataset.id = id
-    b.onclick = () => layout(id)
-    modes.append(b)
-  }
-  app.dataset.layout = 'edit'
-  modes.children[1].setAttribute('aria-pressed', 'true')
-  document.querySelector('.top').append(modes)
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && app.dataset.layout === 'play' && !document.querySelector('dialog[open]')) layout('edit')
-  })
+  // Bauen: Neues Spiel (Studio) · Bausteine (Workbench) · Versionen (Forge); Mehr: Technik
+  const bau = document.getElementById('bauKnoepfe'), create = document.getElementById('newGame')
+  const desk = bau.querySelector('.desk-open'), forge = bau.querySelector('.forge-launch'), technik = document.getElementById('technikBtn')
+  bau.hidden = technik.hidden = false
+  const werkbank = async abschnitt => (await import('./workbench.js')).openWorkbench(project, editor, input.value, abschnitt)
+  desk.onclick = () => werkbank(0)
+  technik.onclick = () => werkbank(2)
   const el = h('aside', 'chat'); el.id = 'chat'; el.setAttribute('aria-label', 'Chat mit Claude')
   el.innerHTML = `
     <div class="chat-head">
@@ -142,13 +113,23 @@ export function startChat(project, editor) {
       <div class="form-row"><span class="kbd-hint">Enter sendet · Shift+Enter neue Zeile</span><button id="chatSend" class="send" type="submit">Senden</button></div>
     </form>`
   app.append(el)
-  const btn = h('button', 'ghost', 'Chat'); btn.id = 'chatBtn'; btn.setAttribute('aria-controls', 'chat')
-  // Geschlossene Schublade (schmale Fenster) darf keinen Fokus bekommen.
+  const btn = h('button', 'ib'); btn.id = 'chatBtn'; btn.type = 'button'; btn.setAttribute('aria-controls', 'chat')
+  btn.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 2.8h9.2a1.4 1.4 0 0 1 1.4 1.4v5.4a1.4 1.4 0 0 1-1.4 1.4H7.4l-3 2.4V11h-1A1.4 1.4 0 0 1 2 9.6V4.2a1.4 1.4 0 0 1 1.4-1.4z"/></svg><span>Chat</span>'
+  // Breites Fenster: eigene Spalte (ein- und ausklappbar). Schmal: Schublade. Geschlossen darf sie keinen Fokus bekommen.
   const drawer = matchMedia('(max-width:1240px)')
-  const syncInert = () => { el.inert = drawer.matches && !el.classList.contains('open') }
-  btn.onclick = () => { const o = el.classList.toggle('open'); btn.setAttribute('aria-expanded', o); syncInert(); if (o) document.getElementById('chatIn').focus() }
-  drawer.addEventListener('change', syncInert)
-  document.querySelector('.top').append(btn)
+  const chatDa = () => drawer.matches ? el.classList.contains('open') : chatOffen()
+  const syncChat = () => { const o = chatDa(); el.inert = !o; btn.setAttribute('aria-expanded', o); btn.title = o ? 'Chat einklappen' : 'Chat mit Claude öffnen' }
+  function zeigeChat(auf) {
+    if (auf === chatDa()) return
+    if (!drawer.matches) return setzeLeisten({ chat: auf }) // meldet sich über spielwerk:leisten
+    el.classList.toggle('open', auf); syncChat()
+    if (auf && matchMedia('(max-width:900px)').matches) werkstattOffen(false)
+  }
+  btn.onclick = () => { const o = !chatDa(); zeigeChat(o); if (o) document.getElementById('chatIn').focus() }
+  drawer.addEventListener('change', syncChat)
+  addEventListener('spielwerk:leisten', syncChat)
+  addEventListener('spielwerk:schublade', () => zeigeChat(false))
+  document.getElementById('topR').append(btn)
 
   const $ = id => document.getElementById(id)
   const log = $('chatLog'), input = $('chatIn')
@@ -208,8 +189,7 @@ export function startChat(project, editor) {
     entwurfTyp = typeof d === 'object' && TYPEN.includes(d?.typ) ? d.typ : input.value.trim() ? entwurfTyp : null
     input.value = input.value.trim() ? input.value.trimEnd() + '\n\n' + t : t
     match()
-    if (['play', 'dev'].includes(app.dataset.layout)) layout('edit')
-    if (drawer.matches && !el.classList.contains('open')) { el.classList.add('open'); btn.setAttribute('aria-expanded', true); syncInert() }
+    zeigeChat(true)
     input.focus(); input.setSelectionRange(input.value.length, input.value.length); input.scrollTop = input.scrollHeight
   })
 
@@ -220,7 +200,7 @@ export function startChat(project, editor) {
     const d = e.detail || {}, t = String(typeof d === 'string' ? d : d.text || '').trim(), done = typeof d.done === 'function' ? d.done : () => { }
     const typ = TYPEN.includes(d.typ) ? d.typ : undefined, fix = typeof d.fix?.punkt === 'string' ? { punkt: d.fix.punkt } : undefined
     if (!t && !fix) return done('leer')
-    if (drawer.matches && !el.classList.contains('open')) { el.classList.add('open'); btn.setAttribute('aria-expanded', true); syncInert() }
+    zeigeChat(true)
     const entwurf = () => { dispatchEvent(new CustomEvent('spielwerk:draft', { detail: { text: t, typ } })); done('draft') }
     if (busy) return entwurf()
     const r = await post(t, { typ, fix })
@@ -297,6 +277,7 @@ export function startChat(project, editor) {
   }
 
   // ---------- Einträge ----------
+  const hier = m => !m.project || m.project === project // jedes Spiel hat sein eigenes Gespräch; Meldungen ohne Spiel gelten überall
   function add(m) {
     if (m.role !== 'tool') steps = null
     if (m.role === 'tool') {
@@ -453,8 +434,9 @@ export function startChat(project, editor) {
         opts('chatModel', models); opts('chatEffort', efforts); showSettings(ev); showLimits(ev.limits)
         // Dienst ohne gespeicherte Einstellung (z. B. neuer Ordner): zuletzt gewählten Modus übernehmen
         if (!ev.modeSaved && !ev.busy && savedMode && savedMode !== ev.mode && savedMode in MODES && savedMode !== 'meisterwerk') api('/api/settings', { mode: savedMode })
-        if (!ev.history.length) empty()
-        ev.history.forEach(add); setBusy(ev.busy, ev.kind || 'run'); pinned = true; log.scrollTop = log.scrollHeight
+        const verlauf = ev.history.filter(hier)
+        if (!verlauf.length) empty()
+        verlauf.forEach(add); setBusy(ev.busy, ev.kind || 'run'); pinned = true; log.scrollTop = log.scrollHeight
         try{
           const next=JSON.parse(sessionStorage.getItem('studio-develop'))
           if(next?.slug===project&&project.startsWith('studio-')){
@@ -466,7 +448,7 @@ export function startChat(project, editor) {
         if (ev.activity) showActivity(ev.activity, ev.live)
         if (ev.build && !ev.build.ok && ev.build.err !== 'noch nicht gebaut') errorCard('Das Spiel lässt sich gerade nicht bauen:\n' + ev.build.err, 'Der Bau ist fehlgeschlagen. Bitte repariere das:\n' + ev.build.err)
         if (ev.watchOk === false) add({ role: 'error', text: 'Automatisches Neuladen geht nicht (Node.js zu alt?). Lade die Seite nach Änderungen selbst neu.' })
-      } else if (ev.type === 'msg') { add(ev.m); if (ev.m.role === 'done' && document.hidden) document.title = '✓ Fertig – ' + baseTitle }
+      } else if (ev.type === 'msg') { if (hier(ev.m)) add(ev.m); if (ev.m.role === 'done' && document.hidden) document.title = '✓ Fertig – ' + baseTitle }
       else if (ev.type === 'phase') zeigePhase(ev)
       else if (ev.type === 'pruefung') pruefHinweis(!!ev.v)
       else if (ev.type === 'busy') setBusy(ev.v, ev.kind)
@@ -531,8 +513,8 @@ export function startChat(project, editor) {
     bs[i].focus()
   })
   $('chatAmpel').onclick = () => { const o = $('ampelInfo').hidden; $('ampelInfo').hidden = !o; $('chatAmpel').setAttribute('aria-expanded', o) }
-  $('chatNew').onclick = async () => { if (confirm('Neues Gespräch beginnen? Das Spiel bleibt, wie es ist.')) await api('/api/new', {}) }
+  $('chatNew').onclick = async () => { if (confirm(`Neues Gespräch für „${editor.game.title}“ beginnen? Nur dieser Verlauf wird geleert, das Spiel und die anderen Gespräche bleiben.`)) await api('/api/new', { project }) }
   $('chatSave').onclick = async () => { $('chatState').textContent = 'speichert …'; const r = await api('/api/save', {}); if (r.error) add({ role: 'error', text: r.error }); status() }
-  syncInert()
+  syncChat()
   connect()
 }

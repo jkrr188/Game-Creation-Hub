@@ -4,7 +4,7 @@ const undo = new Map()
 const fmt = (r, v) => r.options?.find(([k]) => k === v)?.[1] ??
   (typeof v === 'boolean' ? (v ? 'An' : 'Aus') : Number((v * (r.show || 1)).toFixed(3)).toLocaleString('de-DE') + (r.unit ? ' ' + r.unit : ''))
 
-export function openWorkbench(slug, { game, runtime, rows, controls, restart, metrics, scene, playcheck }, idea) {
+export function openWorkbench(slug, { game, runtime, rows, controls, restart, metrics, scene, playcheck }, idea, abschnitt = 0) {
   if (document.querySelector('.desk[open]')) return
   const list = available(runtime, rows)
   const box = document.createElement('dialog')
@@ -54,7 +54,7 @@ export function openWorkbench(slug, { game, runtime, rows, controls, restart, me
       }
     }
   } })
-  tabs[0].click()
+  tabs[abschnitt].click()
   const dna = memory(slug)
   for (const [key, name] of Object.entries(fields)) {
     const label = document.createElement('label')

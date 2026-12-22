@@ -9,6 +9,8 @@ import { CATALOG } from '../kit/models.js'
 import { isCoarsePointer } from '../kit/input.js'
 import { checkStart } from './playcheck.js'
 import { fahrerFuer } from '../kit/fahrer.js'
+import { starteBereiche, zeigeReiter, zeigeSuchbar, zeigeTreffer, suchbareReiter, aktiverReiter } from './bereiche.js'
+import { settings } from './storage.js'
 import { loadTune, mountTune, mountGroups, setupSearch, store, same } from './tune.js'
 import { mountKeys } from './keys.js'
 import { PREFS, setPrefs } from '../kit/prefs.js'
@@ -46,8 +48,9 @@ if (projects[slug]) {
 const game = GAMES[slug]
 const looks = gameLooks(game, STYLES)
 const styleKey = 'spielwerk-stil:' + slug
-const savedLook = looks.featured.length ? store.get(styleKey,'') : ''
+const savedLook = store.get(styleKey,'')
 let chosenStyle = Object.hasOwn(STYLES,savedLook) ? savedLook : game.style
+const merkeStil = id => { chosenStyle = id; store.set(styleKey, id === game.style ? '' : id) } // Standard = kein eigener Wunsch
 let lookSelector, selectStyle
 
 const $ = id => document.getElementById(id)
@@ -117,6 +120,8 @@ const VIEW_ROWS = [
   { group: 'Ton', key: 'music', label: 'Musik', min: 0, max: 100, step: 5, unit: '%', def: 60, hint: 'Musik im Menü und im Spiel', search: 'lautstärke musik soundtrack' },
   { group: 'Spiel', key: 'speed', label: 'Spieltempo', min: 0.25, max: 2, step: 0.05, unit: '×', def: 1, digits: 2, hint: 'Zeitlupe oder Zeitraffer (Physik bleibt genau)', search: 'zeitlupe zeit' },
 ].filter(Boolean)
+// Blick, Ton und Spieltempo gehören zum Spielen (Reiter „Spiel“), der Rest zum Aussehen (Reiter „Stil & Grafik“)
+const SPIEL_ROWS = VIEW_ROWS.filter(r => ['Blick', 'Ton', 'Spiel'].includes(r.group))
 const validFor = (r, v) => typeof v === typeof r.def && (r.type !== 'choice' || r.options.some(o => o[0] === v)) && (typeof v !== 'number' || (v >= Math.min(r.min, r.max) && v <= Math.max(r.min, r.max)))
 const view = Object.fromEntries(VIEW_ROWS.filter(r => !r.gfx).map(r => [r.key, r.def]))
 const sv0 = store.obj('spielwerk-ansicht')
@@ -139,7 +144,7 @@ const syncPrefs = () => setPrefs({ ...toPrefs(gfxAll()), lowPipe: !!lowPipe(own)
 syncPrefs()
 let applyView = () => { }, applyAniso = () => { }, res = { ratio: 1, internal: 1 }
 let post = null, photo = null
-// Stil-Vorschaubilder (Ansicht → Art-Style): pro Spiel im Browser gespeichert, entstehen nach 2,5 s Spielen im Stil oder per „Alle ansehen“
+// Stil-Vorschaubilder (Aussehen → Stil & Grafik → Art-Style): pro Spiel im Browser gespeichert, entstehen nach 2,5 s Spielen im Stil oder per „Alle ansehen“
 let sweepThumbs = null
 const thumbs = { since: performance.now(), done: new Set(), key: 'spielwerk-stilbild:' + slug, busy: false }
 
@@ -163,7 +168,7 @@ const nf = (v, d = 0) => (+v).toLocaleString('de-DE', { minimumFractionDigits: d
 const METRIC_LABEL = { aufloesung: 'Auflösung', laeuft: 'Läuft in', backend: 'Grafik-Backend', webgpu: 'WebGPU', gpu: 'GPU', gpuArt: 'GPU-Art', stufe: 'Grafikstufe', effekte: 'Effekte', fps: 'FPS', p95: 'Bildzeit p95', ladezeit: 'Ladezeit bis Bild', engine: 'Engine geladen', cache: 'Engine aus Cache', zustand: 'Zustand', touch: 'Touch', audio: 'Klang' }
 const metricText = (k, v) => k === 'p95' ? (typeof v === 'number' ? nf(v, 1) + ' ms' : v) : k === 'fps' && typeof v === 'number' ? nf(v) : String(v)
 function renderMetrics() {
-  // Inspektor-Zeilen wie in Werte/Ansicht: Name links, Wert rechts, Haarlinien
+  // Inspektor-Zeilen wie in Werte: Name links, Wert rechts, Haarlinien
   const dl = $('metrics'); dl.textContent = ''
   for (const [k, v] of Object.entries(metrics)) {
     const row = document.createElement('div'); row.className = 'mrow'
@@ -172,31 +177,12 @@ function renderMetrics() {
   }
 }
 const disp = {} // Darstellung: Stil, Kamera, Grafikstufe wie im laufenden Spiel
-let viewUI = null, keysUI = null, autoTierNow = null
+let viewUI = null, spielUI = null, keysUI = null, autoTierNow = null
 // Nur Touch, keine Maus/Tastatur (Handy): Tastenbelegung ist dort egal → Reiter „Tasten“ aus
 const touchOnly = isCoarsePointer() && !matchMedia('(any-pointer:fine)').matches
 let searching = false
 // Werkzeugleiste (Voreinstellungen, A/B) steht oben fest, nur unter „Werte“ und nicht während einer Suche
-const syncBar = () => { const t = document.querySelector('#side [role=tab][aria-selected=true]'); $('tuneBar').hidden = t?.id !== 'tab-werte' || searching || !tuneRows.length }
-function setupTabs() {
-  if (touchOnly) { $('tab-tasten').hidden = true; $('pv-tasten').hidden = true }
-  const tabs = [...document.querySelectorAll('#side [role=tab]')].filter(t => !t.hidden)
-  const pick = (t, focus) => {
-    for (const x of tabs) { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $(x.getAttribute('aria-controls')).hidden = !on }
-    if (focus) t.focus(); store.set('spielwerk-tab', t.id); if (t.id === 'tab-system') renderMetrics()
-    $('finder').hidden = t.id === 'tab-assets' || t.id === 'tab-system' || t.id === 'tab-fertig'
-    syncBar()
-  }
-  for (const t of tabs) {
-    t.onclick = () => pick(t)
-    t.onkeydown = e => {
-      const i = tabs.indexOf(t), n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]
-      if (n === undefined) return; e.preventDefault(); pick(tabs[(n + tabs.length) % tabs.length], true)
-    }
-  }
-  const saved = tabs.find(t => t.id === store.get('spielwerk-tab', ''))
-  if (saved) pick(saved)
-}
+const syncBar = () => { $('tuneBar').hidden = aktiverReiter()?.id !== 'tab-werte' || searching || !tuneRows.length }
 function setupUI(spec) {
   $('gameTitle').textContent = spec.title; $('ovTitle').textContent = spec.title
   $('pitch').textContent = spec.pitch; $('pitch').title = spec.pitch; $('ovPitch').textContent = spec.pitch
@@ -205,8 +191,11 @@ function setupUI(spec) {
   const sel = $('games'); sel.textContent = ''
   for (const [k, v] of Object.entries(GAMES)) { const o = document.createElement('option'); o.value = k; o.textContent = v.title; o.selected = k === slug; sel.append(o) }
   sel.onchange = () => { const k = sel.value; if (k === slug) return; window.__hotSnapshot?.(); try { sessionStorage.setItem('sw-play',k);localStorage.setItem('spielwerk-spiel', k) } catch { } location.reload() }
-  setupTabs()
-  // Ansicht: Darstellung (Stil, Kamera, Stufe, Fotomodus) + Grafik-Details + Kamera + Ton + Spiel, als Inspektor-Gruppen
+  starteBereiche({ ohneTasten: touchOnly, lokal: !!document.querySelector('meta[name=spielwerk-token]'), wahl: id => { if (id === 'tab-system') renderMetrics(); syncBar() } })
+  // Titelbild wie in der Bibliothek (eigene Projekte und das Derby haben keins)
+  if (!projects[slug] && slug !== 'schrott-derby') { const im = $('spielBild'); im.onload = () => { im.hidden = false }; im.src = './covers/' + slug + '.jpg' }
+  $('settingsBtn').onclick = () => settings(slug, GAMES)
+  // Stil & Grafik: Darstellung (Stil, Kamera, Stufe, Fotomodus) + Grafik-Details, als Inspektor-Gruppen
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
   const photoRow = h('div', 'trow act'); photoRow.append(h('span', 'mk'), h('span', 'tl', 'Fotomodus'), h('span'))
   const pb = h('button', 'btn sm', 'Starten'); pb.id = 'photoBtn'; pb.type = 'button'; pb.title = 'Spiel hält an, freie Kamera, Tiefenunschärfe, Foto in doppelter Auflösung'
@@ -232,10 +221,10 @@ function setupUI(spec) {
     { group: 'Grafik-Profil', type: 'custom', el: resetRow, label: 'Profil zurücksetzen', search: 'preset zurücksetzen eigene änderungen reset' },
     { group: 'Grafik-Profil', type: 'custom', el: fxRow, label: 'Aktive Effekte', search: 'effekte aktiv' },
   ].filter(Boolean)
-  const vrows = [...DISP_ROWS, ...VIEW_ROWS]
+  const vrows = [...DISP_ROWS, ...VIEW_ROWS.filter(r => !SPIEL_ROWS.includes(r))]
   const isDisp = r => r.key in disp && DISP_ROWS.includes(r)
   // Speichern: Werte anderer Laufzeiten (z. B. Motor, Musik) bleiben erhalten
-  setView = (k, v) => { view[k] = v; viewUI.ctl.get(k)?.set(v); store.set('spielwerk-ansicht', { ...store.obj('spielwerk-ansicht'), ...view }); applyView(k); viewUI.refresh() }
+  setView = (k, v) => { const ui = spielUI.ctl.has(k) ? spielUI : viewUI; view[k] = v; ui.ctl.get(k)?.set(v); store.set('spielwerk-ansicht', { ...store.obj('spielwerk-ansicht'), ...view }); applyView(k); ui.refresh() }
   // Grafik: eigene Werte (gleich Profil-Standard = nicht gespeichert), Profil wechseln, alles zurück aufs Profil
   const syncReset = () => { const n = Object.keys(own).length; resetTxt.textContent = n ? `${n} eigene Änderung${n > 1 ? 'en' : ''}` : 'Keine eigenen Änderungen'; resetBtn.disabled = !n }
   const setGfx = (k, v) => { if (same(v, gdefs[k])) delete own[k]; else own[k] = v; store.set('spielwerk-grafik-eigen', own); syncPrefs(); viewUI.ctl.get(k)?.set(v); applyView(k); viewUI.refresh(); syncReset() }
@@ -251,8 +240,7 @@ function setupUI(spec) {
   setDisp = (k, v) => {
     disp[k] = v
     if (k === 'style') {
-      chosenStyle = v
-      if (looks.featured.length) store.set(styleKey,v)
+      merkeStil(v)
       api?.setStyle(v)
       thumbs.since = performance.now()
     }
@@ -261,6 +249,10 @@ function setupUI(spec) {
     syncChips()
   }
   selectStyle = id => { if(api && !thumbs.busy) setDisp('style',id) }
+  // Spiel: Blick, Ton, Spieltempo. Zugeklappte Gruppen aus der Zeit, als sie noch in der Ansicht standen, bleiben zu.
+  if (store.get('spielwerk-spiel-zu', null) === null) store.set('spielwerk-spiel-zu', store.list('spielwerk-ansicht-zu'))
+  spielUI = mountGroups($('spiel'), SPIEL_ROWS, { value: r => view[r.key], apply: (r, v) => setView(r.key, v), closedKey: 'spielwerk-spiel-zu' })
+  spielUI.refresh()
   viewUI = mountGroups($('view'), vrows, {
     value: r => isDisp(r) ? disp[r.key] : r.key === 'profile' ? profile : r.gfx ? gfxVal(r.key) : view[r.key],
     apply: (r, v) => isDisp(r) ? setDisp(r.key, v) : r.key === 'profile' ? setProfile(v) : r.gfx ? setGfx(r.key, v) : setView(r.key, v), closedKey: 'spielwerk-ansicht-zu',
@@ -276,26 +268,24 @@ function setupUI(spec) {
   // Spiel-Werte
   tuneUI = mountTune($('tune'), $('tuneFoot'), tuneRows, { slug, game, live: () => liveSpec, api: () => api, restart: () => restartGame?.(), bar: $('tuneBar'), onCompare: on => { $('abBadge').hidden = !on } })
   syncBar()
-  // Suche über Werte, Ansicht und Tasten
-  setupSearch($('setSearch'), $('setSearchX'), ['werte', 'ansicht', 'tasten'].filter(k => !$('tab-' + k).hidden).map(k => ({ pane: $('pv-' + k), tab: $('tab-' + k) })), on => { searching = on; syncBar() })
+  // Suche über alle Einstellungen, auch in anderen Bereichen
+  setupSearch($('setSearch'), $('setSearchX'), suchbareReiter().map(id => ({ pane: $(id.replace('tab-', 'pv-')), tab: $(id) })), on => { searching = on; syncBar(); zeigeTreffer(on) })
   addEventListener('keydown', e => {
     if (e.key !== '/' || e.ctrlKey || e.metaKey || e.target?.closest?.('input,textarea,select,[contenteditable]')) return
-    e.preventDefault(); const t = document.querySelector('#side [role=tab][aria-selected=true]')
-    if (!['tab-werte', 'tab-ansicht', 'tab-tasten'].includes(t?.id) || t.hidden) $('tab-werte').click()
-    $('setSearch').focus()
+    e.preventDefault(); zeigeSuchbar(); $('setSearch').focus()
   })
   // Ego-Shooter: T schaltet im Spiel durch die Haupt-Stile (Spec styleKeys, sonst Realistisch → Neon-Nacht → Comic)
   if (RT === 'foot') addEventListener('keydown', e => {
     if (e.code !== 'KeyT' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !api || !running || photo?.on || thumbs.busy || e.target?.closest?.('input,textarea,select,[contenteditable]')) return
     const list = (game.styleKeys || ['realistic', 'neon', 'comic']).filter(s => STYLES[s]); if (!list.length) return
     const n = list[(list.indexOf(styleId(api.style)) + 1) % list.length]
-    api.setStyle(n); thumbs.since = performance.now(); syncChips(); hud.toast('Stil: ' + STYLES[n].name, 1100)
+    merkeStil(n); api.setStyle(n); thumbs.since = performance.now(); syncChips(); hud.toast('Stil: ' + STYLES[n].name, 1100)
   })
   $('setSearch').addEventListener('input', () => {
-    // Keine Treffer im offenen Reiter, aber woanders: dorthin wechseln
-    const t = document.querySelector('#side [role=tab][aria-selected=true]'), hits = x => +($(x).querySelector('.hits')?.textContent || 0)
-    if (!$('setSearch').value.trim() || !t || hits(t.id) > 0) return
-    const other = ['tab-werte', 'tab-ansicht', 'tab-tasten'].find(x => !$(x).hidden && hits(x) > 0); if (other) $(other).click()
+    // Keine Treffer im offenen Reiter, aber woanders: dorthin wechseln, wenn nötig samt Bereich
+    const t = aktiverReiter()?.id, hits = x => +($(x).querySelector('.hits')?.textContent || 0)
+    if (!$('setSearch').value.trim() || !t || hits(t) > 0) return
+    const other = suchbareReiter().find(x => hits(x) > 0); if (other) { zeigeReiter(other, { ruhig: true }); zeigeTreffer(true) }
   })
   // Assets
   const kinds = [...new Set(CATALOG.map(a => a.kind))]
@@ -306,10 +296,6 @@ function setupUI(spec) {
   mountLibrary({ slug, game, live: liveAssets })
   mountAssets({ slug, game, live: liveAssets })
   renderMetrics()
-  const narrow = matchMedia('(max-width:900px)')
-  const syncSide = () => { $('side').inert = narrow.matches && !$('side').classList.contains('open') }
-  $('panelBtn').onclick = () => { const o = $('side').classList.toggle('open'); $('panelBtn').setAttribute('aria-expanded', o); syncSide() }
-  narrow.addEventListener('change', syncSide); syncSide()
   $('copyMetrics').onclick = async () => {
     const txt = 'Spielwerk Messwerte\n' + Object.entries(metrics).map(([k, v]) => `${METRIC_LABEL[k]}: ${metricText(k, v)}`).join('\n') + `\nUA: ${navigator.userAgent}\nBildschirm: ${innerWidth}x${innerHeight} @${devicePixelRatio}`
     try { await navigator.clipboard.writeText(txt); $('copyMsg').textContent = 'Kopiert – einfach in den Chat einfügen.' }
@@ -535,7 +521,7 @@ async function boot() {
   // Für jedes Spiel; die Laufzeit bekommt ihn als hud.shell. spec.shell === false: das Spiel hat ein eigenes Menü
   // (Motocross: rideMenu) und bekommt nur Musik und Spielstand. Mit game.kampagne kommen Missionswahl,
   // Missions-Spec und Freischaltungen dazu (src/kit/mission.js).
-  let missionSpec = null, zeigeStart = null, speicher = null, probeStart = false, probeLauf = null, probeBilder = null
+  let nochmal = null, missionSpec = null, zeigeStart = null, speicher = null, probeStart = false, probeLauf = null, probeBilder = null
   const starter = new Set() // beimStart-Hörer: laufen synchron im Klick auf den Start-Knopf (Maus-Fang)
   const K = game.kampagne || null, art = rally ? 'rally' : RT
   const [sp, mu, me, mi] = await Promise.all([import('../kit/speicher.js'), import('../kit/musik.js'),
@@ -576,6 +562,7 @@ async function boot() {
         zeigeStart()
       })
     }
+    nochmal = () => AKTION.neustart()
     shell = hud.shell = {
       kampagne: K, fortschritt, speicher, musik, probe: false,
       auswahl: () => auswahl ? { ...auswahl } : null, neustart, laeuft: () => running,
@@ -612,7 +599,7 @@ async function boot() {
       }
       musik.stopp(1.2); if (e) musik.akzent(e.geschafft ? 'sieg' : 'niederlage')
     }
-    // Einstellungen im Spiel-Menü: dieselben Werte wie im Reiter „Ansicht“
+    // Einstellungen im Spiel-Menü: dieselben Werte wie im Reiter „Spiel“
     const zeilen = () => [
       { key: 'quality', label: 'Grafikstufe', typ: 'wahl', wert: api?.quality || tier, optionen: Object.entries(TIER_NAMES).map(([id, name]) => ({ id, name })) },
       ...['sens', 'invertY', 'fov', 'vol', 'sfx', 'engine', 'music'].map(k => VIEW_ROWS.find(r => r.key === k)).filter(Boolean)
@@ -668,6 +655,9 @@ async function boot() {
     if (K) $('startOv').classList.add('einsatz')
     $('playBtn').textContent = K ? menue.worte.starten : 'Los'
   }
+  // Ein Bau nach dem anderen: zwei gleichzeitig (Doppelklick auf „Neu starten“) ließen zwei Spiele übereinander laufen.
+  // Steht vor startPreview, weil das den ersten Bau sofort anstößt.
+  let bauKette = Promise.resolve(), neuLauf = null
   const startPreview=probe?({start})=>start(null):bootWithHot
   startPreview({
     schema: 1,
@@ -692,7 +682,12 @@ async function boot() {
       window.__hub.ready = true
     },
   })
-  async function startGameWithHooks(restore) {
+  function startGameWithHooks(restore) {
+    const p = bauKette.then(() => baueSpiel(restore))
+    bauKette = p.catch(() => { }) // der Fehler geht an den Aufrufer, die Kette läuft weiter
+    return p
+  }
+  async function baueSpiel(restore) {
     lauf?.dispose(); lauf = null
     api?.dispose(); api = null // Hauptschleife wartet, bis das neue Spiel fertig ist
     $('overOv').classList.add('hidden')
@@ -709,7 +704,7 @@ async function boot() {
     await next.init(restore)
     if (bindeLauf) lauf = bindeLauf({ api: next, kampagne: K, wahl: liveSpec.einsatz, art, fortschritt: shell?.fortschritt, shell, hud })
     api = next
-    if (looks.featured.length) chosenStyle = api.style
+    chosenStyle = api.style
     mxMenu?.launch()
     syncChips(); syncPause(); applyAniso()
     musik?.start(running ? stueck : 'menue') // bleibt still, bis ein Klick den Ton freigeschaltet hat
@@ -720,7 +715,8 @@ async function boot() {
     await startGameWithHooks(restore)
     if (prev) { if (prev.s !== api.style) api.setStyle(prev.s); if (prev.q !== api.quality) api.setQuality(prev.q); api.setCamera(prev.c); syncChips() }
   }
-  restartGame = async () => { await neuBauen(null); if (!running) zeigeStart?.(); hud.toast('Neustart', 700) } // Startschirm: Bestwerte der neuen Strecke
+  const einmalNeu = () => neuLauf ??= neuBauen(null).finally(() => { neuLauf = null }) // weitere Klicks warten auf denselben Neustart
+  restartGame = async () => { await einmalNeu(); if (!running) zeigeStart?.(); hud.toast('Neustart', 700) } // Startschirm: Bestwerte der neuen Strecke
 
   $('playBtn').onclick = async () => {
     for (const fn of [...starter]) { try { fn() } catch (e) { console.error(e) } } // synchron im Klick: die Laufzeit fängt die Maus
@@ -783,7 +779,8 @@ async function boot() {
       if(!running) document.exitPointerLock?.()
     })
   }
-  $('againBtn').onclick = async () => { await startGameWithHooks(null); running = true; musik?.start(stueck) }
+  // Nochmal: den Maus-Fang gleich im Klick anfordern (Shooter), sonst liefe das neue Spiel mit freier Maus los
+  $('againBtn').onclick = async () => { await (nochmal || einmalNeu)(); running = true; musik?.start(stueck); syncPause() }
 
   // Hauptschleife
   let last = performance.now(), acc = 0, metricT = 0, fpsT = 0

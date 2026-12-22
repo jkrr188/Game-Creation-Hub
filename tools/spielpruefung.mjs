@@ -12,7 +12,7 @@
 import { mkdirSync, writeFileSync, readFileSync, rmSync, statSync, renameSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { serviereDist, treiberLage, starteBrowser, oeffneSpiel, probeLauf } from './probespiel-kern.mjs'
+import { serviereDist, treiberLage, starteBrowser, grafikStufen, browserFehler, oeffneSpiel, probeLauf } from './probespiel-kern.mjs'
 import { FAKTEN_FN, PIXEL_FN } from './pruef-seite.mjs'
 
 const ZEIT = { kurz: 150000, voll: 360000 } // harte Grenzen je Tiefe (ms)
@@ -110,31 +110,36 @@ export async function pruefeSpiel({ dist = 'dist/hub', slug, tiefe = 'kurz', out
 async function mitGrenze(o) {
   mkdirSync(o.out, { recursive: true })
   const t0 = Date.now()
-  const bericht = { version: 1, verfuegbar: true, slug: o.slug, tiefe: o.tiefe, secs: 0, treiber: o.treiber,
-    start: { ok: false, fehler: null, titel: null, laufzeit: null, ladeSek: null }, seitenFehler: [], spielFehler: [],
-    pixel: {}, steuerung: [], bot: null, zeichnen: null, fakten: null, bilder: [] }
-  const stand = { browser: null, srv: null, seite: null, ende: false }
-  const schluss = async () => {
-    stand.ende = true
+  const bericht = leererBericht(o)
+  const stand = { browser: null, srv: null, seite: null, ende: false, ac: new AbortController() }
+  const raeume = async () => {
     if (stand.seite) bericht.seitenFehler = kuerzeListe(stand.seite.fehler)
-    await stand.seite?.schliessen(); await stand.browser?.schliessen(); await stand.srv?.close()
+    const { seite, browser, srv } = stand
+    stand.seite = stand.browser = stand.srv = null
+    await seite?.schliessen(); await browser?.schliessen(); await srv?.close()
   }
+  const schluss = async () => { stand.ende = true; stand.ac.abort(); await raeume() }
   let uhr, abHoerer
   const grenze = new Promise(ok => {
     uhr = setTimeout(() => ok(`Zeitgrenze ${Math.round(o.timeoutMs / 1000)} s überschritten`), o.timeoutMs)
     abHoerer = () => ok('abgebrochen')
     if (o.signal?.aborted) abHoerer(); else o.signal?.addEventListener('abort', abHoerer, { once: true })
   })
-  const arbeit = pruefe(o, bericht, stand)
+  const arbeit = mitStufen(o, bericht, stand, raeume)
   try {
     const grund = await Promise.race([arbeit.then(() => null), grenze])
     if (grund) {
       bericht.abgebrochen = grund
+      // Nicht einmal geladen und kein Fehler der Seite: über das Spiel ist nichts bekannt
+      const geladen = bericht.start.ok || !!bericht.start.fehler
       await schluss()
       await Promise.race([arbeit.catch(() => { }), new Promise(r => setTimeout(r, 5000))]) // läuft gleich ins Leere
+      if (!geladen) Object.assign(bericht, { verfuegbar: false, grund: grund + ', bevor das Spiel geladen war.' })
     }
   } catch (e) {
-    if (!bericht.start.ok) bericht.start.fehler = kuerze(e?.message || e)
+    // Der Prüf-Browser ging in keiner Grafik-Stufe: das ist kein Mangel des Spiels
+    if (e?.browser) Object.assign(bericht, { verfuegbar: false, grund: kuerze(e.message) })
+    else if (!bericht.start.ok) bericht.start.fehler = kuerze(e?.message || e)
     else bericht.fehler = kuerze(e?.message || e)
   } finally {
     clearTimeout(uhr); o.signal?.removeEventListener('abort', abHoerer)
@@ -145,12 +150,43 @@ async function mitGrenze(o) {
   return bericht
 }
 
-async function pruefe({ dist, slug, tiefe, out, mission, maxSchritte, treiber, env }, bericht, stand) {
+const leererBericht = o => ({ version: 1, verfuegbar: true, slug: o.slug, tiefe: o.tiefe, secs: 0, treiber: o.treiber,
+  start: { ok: false, fehler: null, titel: null, laufzeit: null, ladeSek: null }, seitenFehler: [], spielFehler: [],
+  pixel: {}, steuerung: [], bot: null, zeichnen: null, fakten: null, bilder: [] })
+
+// Stürzt der Prüf-Browser ab oder kommt er nicht hoch, noch einmal mit der nächst sichereren Grafik-Stufe.
+// Die Stufe, die ging, gilt für die nächsten Prüfungen dieses Dienstes (nicht jedes Mal erneut abstürzen).
+let gemerkt = null
+async function mitStufen(o, bericht, stand, raeume) {
+  let stufen = grafikStufen(o.treiber, o.env)
+  if (gemerkt && stufen.includes(gemerkt)) stufen = stufen.slice(stufen.indexOf(gemerkt))
+  for (let i = 0; ; i++) {
+    const letzte = i === stufen.length - 1
+    try {
+      await pruefe({ ...o, stufe: stufen[i], ladeMs: letzte ? 120000 : 45000 }, bericht, stand)
+      if (stufen[i] && i > 0) gemerkt = stufen[i]
+      return
+    } catch (e) {
+      if (!e?.browser || letzte || stand.ende) throw e
+      await raeume()
+      Object.assign(bericht, leererBericht(o), { stufeVorher: `${stufen[i]}: ${kuerze(e.message)}` })
+    }
+  }
+}
+
+const GRAFIK_FEHLER = /webgl|webgpu|gpu ?(device|adapter|prozess|process)|context (lost|could not)|GPUDevice/i
+async function pruefe({ dist, slug, tiefe, out, mission, maxSchritte, treiber, env, stufe, ladeMs }, bericht, stand) {
   const lebendig = () => { if (stand.ende) throw new Error('Prüfung beendet.') }
   const t0 = Date.now()
-  stand.srv = await serviereDist(resolve(dist)); lebendig()
-  stand.browser = await starteBrowser({ treiber, env }); lebendig()
-  stand.seite = await oeffneSpiel(stand.browser, stand.srv.url, slug, { timeoutMs: 120000 }); lebendig()
+  // Zeitgrenze oder Stopp, während etwas startet: was danach noch hochkommt, gleich wieder schließen
+  const nimm = async (feld, versprechen) => {
+    const x = await versprechen
+    if (stand.ende) { await (x.schliessen || x.close)(); lebendig() }
+    return stand[feld] = x
+  }
+  await nimm('srv', serviereDist(resolve(dist)))
+  await nimm('browser', starteBrowser({ treiber, env, stufe: stufe || undefined, signal: stand.ac.signal }))
+  await nimm('seite', oeffneSpiel(stand.browser, stand.srv.url, slug, { timeoutMs: ladeMs }))
   const seite = stand.seite
   bericht.start.ladeSek = Math.round((Date.now() - t0) / 100) / 10
 
@@ -161,6 +197,8 @@ async function pruefe({ dist, slug, tiefe, out, mission, maxSchritte, treiber, e
     H.manual = true // die Prüfung bestimmt jeden Schritt selbst
     return { slug: H.spec()?.slug, titel: H.gameDef()?.title || null, laufzeit: H.laufzeit ? H.laufzeit() : null }
   })
+  const kopf = s.fehler?.split('\n')[0] // nur die Meldung: im Stapel darunter steht oft „WebGLRenderer“
+  if (kopf && GRAFIK_FEHLER.test(kopf)) throw browserFehler('Die Grafik des Prüf-Browsers geht nicht: ' + kopf)
   if (s.fehler) { bericht.start.fehler = kuerze('Der Hub startet nicht: ' + s.fehler); return }
   if (s.slug !== slug) { bericht.start.fehler = `Das Spiel „${slug}“ gibt es im Hub nicht (geladen wurde ${s.slug}).`; return }
   Object.assign(bericht.start, { ok: true, titel: s.titel, laufzeit: s.laufzeit })

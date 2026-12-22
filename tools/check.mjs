@@ -29,6 +29,7 @@ export const TESTS = [
   { file: 'tests/activity.mjs', art: 'node' },
   { file: 'tests/checkliste.mjs', art: 'node' },
   { file: 'tests/messlatte.mjs', art: 'node' },
+  { file: 'tests/pruef-ausfall.mjs', art: 'browser' }, // startet keinen Browser, nimmt aber dasselbe Prüf-Lock wie spielpruefung
   // Browser: lange zuerst (so enden die gleichzeitigen Reihen etwa zusammen)
   { file: 'tests/e2e/hub.mjs', art: 'browser', teile: 2, allein: [2] }, // Teil 2 = Art-Styles × Stufen aller Spiele
   { file: 'tests/e2e/moto.mjs', art: 'browser' },
@@ -82,9 +83,9 @@ export const MAP = [
   [/^src\/kit\/wegenetz\.js$/, ['kit-kern', 'taktik', 'foot', 'haeuserkampf'], 'Wegenetz (Navigation zu Fuß)'],
   [/^tools\/probespiel\.mjs$/, ['haeuserkampf'], 'Probespiel'],
   [/^tools\/messlatte/, ['messlatte'], 'Messlatte'],
-  [/^tools\/(spielpruefung|probespiel(-kern)?|pruef-seite)\.mjs$/, ['spielpruefung', 'server'], 'Spielprüfung im Dienst'],
-  [/^tools\/pruef-electron\.cjs$/, ['spielpruefung', 'server'], 'Electron-Prüftreiber'],
-  [/^app\/(start|policy)\.cjs$/, ['spielpruefung'], 'App-Regeln im Electron-Prüftreiber'],
+  [/^tools\/(spielpruefung|probespiel(-kern)?|pruef-seite)\.mjs$/, ['spielpruefung', 'pruef-ausfall', 'server'], 'Spielprüfung im Dienst'],
+  [/^tools\/pruef-electron\.cjs$/, ['spielpruefung', 'pruef-ausfall', 'server'], 'Electron-Prüftreiber'],
+  [/^app\/(start|policy)\.cjs$/, ['spielpruefung', 'pruef-ausfall'], 'App-Regeln im Electron-Prüftreiber'],
   [/^src\/kit\/[\w-]+\.js$/, KIT_GEMEINSAM, 'gemeinsames Kit'],
   [/^src\/kit\/styles\.js$/, ['docs'], 'Stil-Liste in der Doku'],
   [/^src\/vendor\//, KIT_GEMEINSAM, 'gebündelter Fremdcode'],

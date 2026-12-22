@@ -1,4 +1,4 @@
-// Grafik-Einstellungen der Werkstatt (Reiter „Ansicht“): Zeilen, Profile (Spiel-Arten) und Umrechnung in PREFS (src/kit/prefs.js).
+// Grafik-Einstellungen der Werkstatt (Reiter „Stil & Grafik“): Zeilen, Profile (Spiel-Arten) und Umrechnung in PREFS (src/kit/prefs.js).
 // Werte-Modell: Standard einer Zeile = Wert des Profils (Spiel-Standard aus game.js `graphics` oder Jonis Profil-Wahl);
 // Jonis eigene Änderungen liegen getrennt ('spielwerk-grafik-eigen') und schlagen das Profil → gelber Strich.
 const AUTO3 = [['auto', 'Auto', 'Wie Grafikstufe und Stil'], ['on', 'An'], ['off', 'Aus']]

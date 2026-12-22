@@ -15,7 +15,7 @@
 // Wertung: mission.wertung(stats, faktor) mit stats = Werte der Laufzeit (messe) + { geschafft, optional, ziele }.
 // Alte Bestzeiten: hat die Mission noch keinen Abschluss, aber die Laufzeit kennt für diese Strecke eine Bestzeit
 // (aus dem Spielstand oder einem alten Schlüssel übernommen), gilt sie als geschafft (1 Stern) mit dieser Bestzeit.
-import { createMission, werte } from './mission.js'
+import { createMission, werte, GRUND_TEXT } from './mission.js'
 
 // Stufe: Sollzeit der Zeit-Ziele und Punkte-Faktor
 export const STUFEN = {
@@ -105,7 +105,7 @@ export function bindeLauf({ api, kampagne, wahl, art, fortschritt, shell = null,
     const ziele = mission.ziele().map(z => ({ id: z.id, status: z.status }))
     const optional = ziele.filter((z, i) => def.ziele[i].optional && z.status === 'geschafft').length
     const w = werte({ ...m, geschafft: ok, optional, ziele }, def, faktor.punkte)
-    ergebnis = { ...w, mission: def.id, stufe, grund: ok ? null : mission.grund || 'abbruch', text: ok ? `Zeit ${mss(w.zeit)} · ${w.punkte.toLocaleString('de-DE')} Punkte` : String(mission.grund || ''), neu: [], rekord: false, checkpoint: null }
+    ergebnis = { ...w, mission: def.id, stufe, grund: ok ? null : mission.grund || 'abbruch', text: ok ? `Zeit ${mss(w.zeit)} · ${w.punkte.toLocaleString('de-DE')} Punkte` : GRUND_TEXT[mission.grund] || String(mission.grund || ''), neu: [], rekord: false, checkpoint: null }
     if (ok && fortschritt && !shell?.probe) { const r = fortschritt.melde(def.id, ergebnis); ergebnis.neu = r.neu; ergebnis.rekord = r.rekord }
     return ergebnis
   }

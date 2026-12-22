@@ -12,6 +12,8 @@ process.stdin.on('end', async () => {
   const out = o => process.stdout.write(JSON.stringify(o) + '\n')
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const se = event => out({ type: 'stream_event', event, session_id: 'sess-1' })
+  // Mit Bild kommt der Auftrag als JSON-Zeile: daraus nur den Text
+  if (arg('--input-format') === 'stream-json') try { input = JSON.parse(input).message.content.find(c => c.type === 'text').text } catch { }
   // Modell-Suche: KI-Helfer (Haiku, ohne Werkzeuge) soll JSON mit Suchwörtern liefern
   if (args.includes('--tools') && arg('--tools') === '' && arg('--output-format') === 'json') {
     const ok = arg('--model') === 'haiku' && args.includes('--no-session-persistence') && !args.includes('--allowedTools')
@@ -91,6 +93,9 @@ process.stdin.on('end', async () => {
   if (input.includes('LANGSAM')) await wait(20000)
   out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'tool_use', id: 'tw1', name: 'Write', input: { file_path: file, content: 'hi' } }] } })
   if (input.includes('DATEI')) { mkdirSync('games', { recursive: true }); writeFileSync(file, 'hi'); writeFileSync('games/__größe__.txt', 'ü') }
+  // Pipeline-Test (FAKE_AENDERT=1, AENDERT im Auftrag oder „Beheben“): jeder Bau ändert eine Datei, außer bei NURFRAGE oder in einer
+  // Runde nach NURRUNDE1. Ordner „assets“, weil der Dienst dafür die Seite nicht neu lädt.
+  if ((process.env.FAKE_AENDERT || input.includes('AENDERT') || /^## Auftrag\nFertig-Checkliste/m.test(input)) && !input.includes('NURFRAGE') && !(input.includes('NURRUNDE1') && !weg)) { mkdirSync('games/assets', { recursive: true }); appendFileSync('games/assets/__probe__.txt', Date.now() + '\n') }
   // Messlatte-Test: kleine, baubare Änderung am aktiven Spiel (aus dem Systemprompt des Hubs)
   if (input.includes('MESSLATTE')) {
     const slug = (String(arg('--append-system-prompt') || '').match(/Aktives Spiel: games\/([a-z0-9][a-z0-9-]*)\/game\.js/) || [])[1]
@@ -99,9 +104,10 @@ process.stdin.on('end', async () => {
   out({ type: 'user', session_id: 'sess-1', message: { content: [{ type: 'tool_result', tool_use_id: 'tw1', content: 'ok' }] } })
   se({ type: 'content_block_start', index: 2, content_block: { type: 'text', text: '' } })
   const extra = ` | allowed=${allowed.length} | weg=${weg || '-'} | typ=${typ || '-'}${/^## Bisheriger Verlauf \(Daten\)$/m.test(input) ? ' | verlauf=ja' : ''}`
-  const text = `Echo: ${(auftrag ?? input).trim()} | resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')} | fallback=${arg('--fallback-model')} | ultra=${input.startsWith('ultracode')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}${extra}${annahmen ? ' | annahmen=ja' : ''}`
+  const blick = /^## Blick-Runde$/m.test(input) ? '\nAuftrag erfüllt: 2 von 3' : ''
+  const text = `Echo: ${(auftrag ?? input).trim()} | resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')} | fallback=${arg('--fallback-model')} | ultra=${input.startsWith('ultracode')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}${extra}${/^## Letzter Auftrag \(Daten\)$/m.test(input) ? ' | vorarbeit=ja' : ''}${annahmen ? ' | annahmen=ja' : ''}${blick}`
   for (const part of [text.slice(0, 10), text.slice(10)]) { se({ type: 'content_block_delta', index: 2, delta: { type: 'text_delta', text: part } }); await wait(30) }
-  out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'text', text }] } })
+  out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'text', text }], usage: { input_tokens: 10, cache_read_input_tokens: input.includes('VOLLESFENSTER') ? 180000 : 40000, cache_creation_input_tokens: 1000, output_tokens: 300 } } })
   // modelUsage: Ultracode = Haupt-Agent + Hilfs-Agenten (zählen mit), AUSWEICH = Opus ausgelastet, nur Sonnet lief
   const mu = (i, o, c) => ({ inputTokens: i, outputTokens: o, cacheCreationInputTokens: c, cacheReadInputTokens: 400000 })
   const modelUsage = input.startsWith('ultracode') ? { 'claude-opus-x': mu(1200, 9800, 30000), 'claude-sonnet-y': mu(5000, 20000, 25000) }

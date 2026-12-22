@@ -130,8 +130,8 @@ await run('Hüpfspiel Desktop', { viewport: { width: 1280, height: 720 } }, '#we
   const tr = await ev(page, () => { const T = window.__t, t = T.part('-4,3,-71'); T.tp(t.pos.x, t.pos.y + 0.3, t.pos.z); return T.run(70, {}) - t.pos.y })
   check(tr > 8, `Trampolin: ${f1(tr)} m hoch`)
 
-  // Ansicht → Kamera: Maus-Empfindlichkeit und „Y umkehren“ wirken auf den Maus-Blick (Ziehen im Bild)
-  check(await page.locator('#pv-ansicht .trow[data-key="sens"]').count() === 1 && await page.locator('#pv-ansicht .trow[data-key="invertY"]').count() === 1 && await page.locator('#pv-ansicht .trow[data-key="camDist"]').count() === 0, 'Hüpfspiel-Ansicht: Maus-Zeilen statt Kamera-Abstand (eigener Regler)')
+  // Spielen → Spiel → Blick: Maus-Empfindlichkeit und „Y umkehren“ wirken auf den Maus-Blick (Ziehen im Bild)
+  check(await page.locator('#pv-spiel .trow[data-key="sens"]').count() === 1 && await page.locator('#pv-spiel .trow[data-key="invertY"]').count() === 1 && await page.locator('#pv-spiel .trow[data-key="camDist"]').count() === 0, 'Hüpfspiel: Maus-Zeilen statt Kamera-Abstand (eigener Regler)')
   const drag = async (dx, dy) => {
     await ev(page, () => { const T = window.__t; T.tp(0, 0, 4); window.__hub.stepFrames(30) })
     const c0 = await ev(page, () => { const c = window.__hub.camera(); return [Math.atan2(c.position.x - window.__t.st().p[0], c.position.z - window.__t.st().p[2]), c.position.y] })
@@ -141,7 +141,7 @@ await run('Hüpfspiel Desktop', { viewport: { width: 1280, height: 720 } }, '#we
     return { yaw: Math.abs(c1[0] - c0[0]), dy: c1[1] - c0[1] }
   }
   // (nach dem Ziehen kann die Maus gefangen sein → Bedienung per Skript-Klick wie mit der Tastatur)
-  const setV = async (k, v) => { await ev(page, () => { document.exitPointerLock?.(); document.getElementById('tab-ansicht').click() }); if (v === true || v === false) { await ev(page, ([k, v]) => { const s = document.querySelector(`.trow[data-key="${k}"] .switch`); if (s.getAttribute('aria-checked') !== String(v)) s.click() }, [k, v]) } else { await page.fill(`.trow[data-key="${k}"] input.num`, v); await page.press(`.trow[data-key="${k}"] input.num`, 'Enter') } await ev(page, () => document.getElementById('tab-werte').click()) }
+  const setV = async (k, v) => { await ev(page, () => { document.exitPointerLock?.(); document.getElementById('tab-spiel').click() }); if (v === true || v === false) { await ev(page, ([k, v]) => { const s = document.querySelector(`.trow[data-key="${k}"] .switch`); if (s.getAttribute('aria-checked') !== String(v)) s.click() }, [k, v]) } else { await page.fill(`.trow[data-key="${k}"] input.num`, v); await page.press(`.trow[data-key="${k}"] input.num`, 'Enter') } await ev(page, () => document.getElementById('tab-werte').click()) }
   const m1 = await drag(80, 0); await setV('sens', '200'); const m2 = await drag(80, 0)
   check(m1.yaw > 0.05 && m2.yaw > m1.yaw * 1.6, `Maus-Empfindlichkeit 200 % dreht doppelt so weit (${m1.yaw.toFixed(2)} → ${m2.yaw.toFixed(2)} rad)`)
   await setV('sens', '100')

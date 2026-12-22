@@ -1,6 +1,7 @@
 import { plan, kits } from './blueprints.js'
 import { settings, enablePacks } from './storage.js'
 import { store } from './tune.js'
+import { zumSpielen } from './bereiche.js'
 
 export async function home(games, slug, projects) {
   const local = !!document.querySelector('meta[name=spielwerk-token]')
@@ -15,10 +16,8 @@ export async function home(games, slug, projects) {
  <section class="mine"><h2>Meine Projekte</h2><div></div></section></main>`
   document.body.append(dialog)
   const el = (s) => dialog.querySelector(s)
-  const library = document.createElement('button')
-  library.className = 'ghost sm'
-  library.textContent = 'Bibliothek'
-  document.querySelector('.brand b').after(library)
+  const library = document.getElementById('libraryBtn')
+  library.hidden = false
   library.onclick = () => dialog.showModal()
   el('.disk').onclick = () => settings(slug,games)
   const recent = store.list('sw-recent').filter((k) => Object.hasOwn(games, k))
@@ -29,8 +28,10 @@ export async function home(games, slug, projects) {
     remember(id)
     if (slug === id) {
       dialog.close()
+      zumSpielen()
       return
     }
+    zumSpielen({ nachladen: true })
     try {
       sessionStorage.setItem('sw-play', id)
       localStorage.setItem('spielwerk-spiel', id)

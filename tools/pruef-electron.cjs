@@ -1,7 +1,7 @@
 // Electron-Hauptskript des Prüf-Treibers (tools/probespiel-kern.mjs, treiber 'electron'): ein verstecktes Fenster,
 // gesteuert über JSON-Zeilen auf stdin/stdout. Für Rechner ohne Playwright (Joni) – dort mit der echten Grafikkarte.
 //
-//   electron tools/pruef-electron.cjs --profil=<STATE>/pruef-electron [--gpu=aus] [--no-sandbox]
+//   electron tools/pruef-electron.cjs --profil=<STATE>/pruef-electron [--gpu=full|safe|off|aus] [--no-sandbox]
 //
 // Befehle (stdin, eine Zeile je Befehl):
 //   {id, op:'oeffnen', url, init:{sessionStorage:{k:v}, localStorage:{k:v}}, breite, hoehe}  Fenster (neu) laden
@@ -35,12 +35,13 @@ function haupt() {
 
   const arg = name => (process.argv.find(a => a.startsWith(`--${name}=`)) || '').slice(name.length + 3)
   const PROFIL = arg('profil')
-  const GPU = arg('gpu') !== 'aus'
+  // full | safe | off = Grafik-Modus der App (app/policy.cjs), aus = Software-Grafik ohne Grafikkarte
+  const STUFE = ['full', 'safe', 'off', 'aus'].includes(arg('gpu')) ? arg('gpu') : 'full', GPU = STUFE !== 'aus'
 
   if (PROFIL) app.setPath('userData', path.resolve(PROFIL))
   // Wie die App: volle Grafik (WebGPU/Vulkan) und kein Drosseln im Hintergrund – das Fenster ist ja nie zu sehen.
   // Ohne GPU (SPIELWERK_PRUEF_GPU=0, z. B. Server ohne Grafikkarte): Software-Grafik wie der Playwright-Treiber.
-  for (const [k, v] of gpuSwitches(GPU ? 'full' : 'off')) v === undefined ? app.commandLine.appendSwitch(k) : app.commandLine.appendSwitch(k, v)
+  for (const [k, v] of gpuSwitches(GPU ? STUFE : 'off')) v === undefined ? app.commandLine.appendSwitch(k) : app.commandLine.appendSwitch(k, v)
   if (!GPU) for (const [k, v] of [['use-gl', 'angle'], ['use-angle', 'swiftshader'], ['enable-unsafe-swiftshader'], ['ignore-gpu-blocklist']]) v === undefined ? app.commandLine.appendSwitch(k) : app.commandLine.appendSwitch(k, v)
   app.commandLine.appendSwitch('autoplay-policy', 'user-gesture-required') // Ton nur nach Klick – die Prüfung klickt nie
   app.disableDomainBlockingFor3DAPIs?.() // ein Absturz der GPU sperrt WebGL sonst für alle folgenden Prüfungen
@@ -161,6 +162,6 @@ function haupt() {
       }
     })
     process.stdin.on('end', beende)
-    sende({ ereignis: 'bereit', electron: process.versions.electron, gpu: GPU })
+    sende({ ereignis: 'bereit', electron: process.versions.electron, gpu: GPU, stufe: STUFE })
   })
 }
