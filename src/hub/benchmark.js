@@ -15,7 +15,7 @@ export function mountBenchmark({ current, change, fixed }) {
     <button class="btn sm start">10 s messen</button></div>
     <p class="small" role="status">Für einen fairen Vergleich dieselbe Szene spielen und die Fenstergröße beibehalten.</p>
     <ol></ol><button class="ghost sm trial" hidden></button><button class="ghost sm reset" hidden>Stufe zurücksetzen</button>`
-  document.querySelector('#pv-system .pane-scroll').prepend(host)
+  document.getElementById('mehrWege').after(host)
   const $ = sel => host.querySelector(sel)
   const start = $('.start'), trial = $('.trial'), reset = $('.reset'), target = $('select'), msg = $('p')
   target.value = '60'

@@ -1,6 +1,7 @@
 // Fertig-Checkliste im Hub (Reiter „Fertig“ + Abzeichen oben): was fehlt dem Spiel noch zum „fertig“?
 // Daten kommen vom lokalen Dienst (GET/POST /api/checkliste, SSE „checkliste“/„pruefung“ über das Ereignis „spielwerk:server“).
 // „Beheben“ schickt den Punkt über den normalen Chat-Weg (send → „spielwerk:send“); arbeitet Claude gerade, landet er im Eingabefeld.
+import { zeigeReiter } from './bereiche.js'
 const GRUPPEN = ['Läuft', 'Spielbar', 'Rahmen', 'Inhalt', 'Look', 'Technik']
 const TIEFE = { kurz: 'kurze Prüfung', voll: 'gründliche Prüfung', statisch: 'nur aus dem Code' }
 const OHNE_TOKEN = 'Die Checkliste gibt es im lokalen Hub (start-spielwerk.sh).'
@@ -46,16 +47,7 @@ export function mountFertig(pane, { slug, api, send, hatToken }) {
   const kopf = h('section', 'blk fertig-kopf')
   const liste = h('div', 'fertig-liste')
   root.append(kopf, liste)
-  if (badge) badge.onclick = () => oeffnen()
-
-  function oeffnen() {
-    const app = document.getElementById('app')
-    // Arbeitsbereich ohne Werkstatt-Leiste (Entwurf/Vorschau) → Bearbeiten; schmale Fenster: Leiste aufklappen
-    if (['create', 'play'].includes(app?.dataset.layout)) document.querySelector('.workspace-modes [data-id=edit]')?.click()
-    const pb = document.getElementById('panelBtn')
-    if (pb && getComputedStyle(pb).display !== 'none' && pb.getAttribute('aria-expanded') !== 'true') pb.click()
-    const tab = document.getElementById('tab-fertig'); tab?.click(); tab?.focus()
-  }
+  if (badge) badge.onclick = () => zeigeReiter('tab-fertig', { fokus: true, oeffnen: true })
 
   function zeigeBadge() {
     if (!badge) return

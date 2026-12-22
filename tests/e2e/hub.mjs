@@ -2,6 +2,7 @@
 import { createServer } from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { makeGlb, makeWorldGlb, makeHdr } from '../fixtures/asset-server.mjs'
+import { zeige, BEREICHE } from '../fixtures/bereiche.mjs'
 import { join, extname } from 'node:path'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
@@ -121,6 +122,7 @@ await run('Desktop WebGL', { viewport: { width: 1280, height: 720 } }, '#webgl',
   check(end.score > 0 || end.over, `Bot macht Punkte oder stirbt sauber (${JSON.stringify(end)})`)
   // Werte-Regler: Motor-Leistung ändert das Fahrverhalten des Spielers, Gegner bleiben gleich
   check(await page.locator('#pv-werte .trow').count() >= 8, 'Schrott-Derby: Werte-Regler da')
+  await zeige(page, 'tab-werte')
   await page.fill('.trow[data-key="player.car.engine"] input.num', '400'); await page.press('.trow[data-key="player.car.engine"] input.num', 'Enter')
   const eng = await page.evaluate(() => ({ p: window.__hub.game().player().car.handling.engine, e: window.__hub.game().g.enemies().map(x => x.car.handling.engine) }))
   check(eng.p === 4000 && eng.e.every(x => x !== 4000), `Motor-Regler wirkt nur auf Spieler (${JSON.stringify(eng)})`)
@@ -130,7 +132,7 @@ await run('Desktop WebGL', { viewport: { width: 1280, height: 720 } }, '#webgl',
   await page.click('#tuneReset')
   check(await page.evaluate(() => window.__hub.game().player().car.handling.engine) === 2600, 'Alle zurücksetzen stellt Standard wieder her')
   // Ansicht: Spieltempo, Pause, Neustart
-  await page.click('#tab-ansicht')
+  await zeige(page, 'tab-ansicht')
   const tiles = await page.locator('#styles').evaluate(e => ({ role: e.getAttribute('role'), n: e.querySelectorAll('[role=radio]').length, on: e.querySelector('[aria-checked=true]')?.dataset.k, row: e.closest('.trow').dataset.key, tab: [...e.querySelectorAll('[role=radio]')].filter(b => b.tabIndex === 0).length, sw: getComputedStyle(e.querySelector('[data-k=neon] .thumb')).backgroundImage }))
   check(tiles.role === 'radiogroup' && tiles.n >= 10 && tiles.on === 'toon' && tiles.row === 'style' && tiles.tab === 1 && /gradient/.test(tiles.sw), `Ansicht: Art-Style als Bild-Auswahl mit ${tiles.n} Kacheln (${JSON.stringify(tiles)})`)
   await page.focus('#styles [aria-checked=true]'); await page.keyboard.press('ArrowRight')
@@ -145,6 +147,7 @@ await run('Werkstatt-Inspektor', { viewport: { width: 1280, height: 720 } }, '#w
   const eng = () => page.evaluate(() => window.__hub.game().player().car.handling.engine)
   const F = '.trow[data-key="player.car.engine"] .field'
   await looks(page, 'Hell')
+  await zeige(page, 'tab-werte')
   // Ziehen am Feld (Blender-Stil): rechts = mehr, Shift = feiner; Doppelklick = Standard
   const box = await page.locator(F).boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2, { steps: 6 }); await page.mouse.up()
@@ -181,7 +184,7 @@ await run('Werkstatt-Inspektor', { viewport: { width: 1280, height: 720 } }, '#w
   // Rechte Kanten: Felder, Suche, Werkzeugleiste und Fußzeile enden gleich weit rechts
   const edges = await page.evaluate(() => ['.trow[data-key="player.car.engine"] .field', '.finder', '#tuneBar .ptool', '.trow[data-key="player.handling"] .seg', '#tuneClaude'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().right)))
   check(Math.max(...edges) - Math.min(...edges) <= 1, `Rechte Kanten bündig (${edges.join(', ')})`)
-  check(await page.evaluate(() => getComputedStyle(document.querySelector('.gtitle')).visibility) === 'hidden', 'Am Rechner kein doppelter Spielname in der Kopfzeile')
+  check(await page.isHidden('.gtitle'), 'Am Rechner kein doppelter Spielname in der Kopfzeile')
   // Voreinstellungen: speichern, Standard laden, eigene laden, löschen
   await page.click('#presetSave'); await page.fill('#presetName', 'Rakete'); await page.press('#presetName', 'Enter')
   const ps = await page.evaluate(() => JSON.parse(localStorage.getItem('spielwerk-presets:schrott-derby')))
@@ -222,15 +225,15 @@ await run('Werkstatt-Inspektor', { viewport: { width: 1280, height: 720 } }, '#w
   check(hl.t?.toLowerCase() === 'raket' && hl.c !== 'transparent' && (hl.n.length < 4 || hl.n[3] >= 0.2), `Suche: Treffer im Namen markiert (${JSON.stringify(hl)})`)
   // Treffer nur über ein Stichwort: Zeile sagt warum („passt zu „fov““), Name ohne Markierung
   await page.fill('#setSearch', 'fov')
-  const why = await page.evaluate(() => { const r = document.querySelector('.trow[data-key="fov"]'); return { vis: !!r?.offsetParent, why: r?.querySelector('.swhy')?.textContent, mk: !!r?.querySelector('.tl-t mark'), tab: document.getElementById('tab-ansicht').getAttribute('aria-selected') } })
-  check(why.vis && why.why === 'passt zu „fov“' && !why.mk && why.tab === 'true', `Suche „fov“: Weitwinkel mit Grund „passt zu …“ (${JSON.stringify(why)})`)
+  const why = await page.evaluate(() => { const r = document.querySelector('.trow[data-key="fov"]'); return { vis: !!r?.offsetParent, why: r?.querySelector('.swhy')?.textContent, mk: !!r?.querySelector('.tl-t mark'), tab: document.getElementById('tab-spiel').getAttribute('aria-selected'), bereich: document.body.dataset.area } })
+  check(why.vis && why.why === 'passt zu „fov“' && !why.mk && why.tab === 'true' && why.bereich === 'spielen', `Suche „fov“: Weitwinkel mit Grund „passt zu …“ (${JSON.stringify(why)})`)
   await page.fill('#setSearch', 'schatten')
-  check(await page.getAttribute('#tab-ansicht', 'aria-selected') === 'true' && await page.isVisible('.trow[data-key="shadows"]') && !(await page.isVisible('.trow[data-key="vol"]')), 'Suche „schatten“ springt zu Ansicht → Schatten')
-  await page.press('#setSearch', 'Escape'); check(await page.isVisible('.trow[data-key="vol"]'), 'Esc leert die Suche')
+  check(await page.getAttribute('#tab-ansicht', 'aria-selected') === 'true' && await page.isVisible('.trow[data-key="shadows"]') && !(await page.isVisible('.trow[data-key="view"]')) && await page.getAttribute('#areas [data-area=aussehen]', 'aria-pressed') === 'true', 'Suche „schatten“ springt in den Bereich Aussehen → Schatten')
+  await page.press('#setSearch', 'Escape'); check(await page.isVisible('.trow[data-key="view"]'), 'Esc leert die Suche')
   const clean = await page.evaluate(() => ({ mk: document.querySelectorAll('#side mark.hl').length, why: document.querySelectorAll('#side .swhy').length, names: [...document.querySelectorAll('#side .tl-t')].every(e => e.title === e.textContent && !e.children.length) }))
   check(!clean.mk && !clean.why && clean.names, `Suche leer: keine Markierungen, keine „passt zu“-Zeilen (${JSON.stringify(clean)})`)
   // Keine Treffer: klare Zeile statt leerer Fläche, Werkzeugleiste aus, „Suche leeren“ holt alles zurück
-  await page.click('#tab-werte'); await page.fill('#setSearch', 'xyzq')
+  await zeige(page, 'tab-werte'); await page.fill('#setSearch', 'xyzq')
   const em = await page.evaluate(() => { const e = document.querySelector('#pv-werte .search-empty'); return { vis: !!e?.offsetParent, txt: e?.textContent, bar: document.getElementById('tuneBar').hidden } })
   check(em.vis && /Keine Einstellung für „xyzq“/.test(em.txt) && /Suche leeren/.test(em.txt) && em.bar, `Suche ohne Treffer: Hinweis + „Suche leeren“, Leiste aus (${JSON.stringify(em)})`)
   await page.click('#pv-werte .search-empty button')
@@ -238,7 +241,7 @@ await run('Werkstatt-Inspektor', { viewport: { width: 1280, height: 720 } }, '#w
   // Werkzeugleiste steht oben fest (scrollt nicht mit), nur im Reiter Werte
   await page.locator('#tune').evaluate(e => { e.scrollTop = 400 })
   check(await page.evaluate(() => !!document.getElementById('presetSel').closest('.side-head')) && await page.isVisible('#presetSel'), 'Voreinstellungen + A/B bleiben beim Scrollen sichtbar')
-  await page.click('#tab-ansicht'); check(await page.isHidden('#tuneBar'), 'Werkzeugleiste nur unter Werte')
+  await zeige(page, 'tab-ansicht'); check(await page.isHidden('#tuneBar'), 'Werkzeugleiste nur unter Werte')
   // Eine Regel für Auswahl-Zeilen: Auto/An/Aus = Segment, längere Listen = Ausklappliste – immer einzeilig (Art-Style: Bild-Kacheln, eigene Zeile)
   const ch = await page.evaluate(() => [...document.querySelectorAll('#view .trow[data-type=choice]')].map(r => ({ k: r.dataset.key, sel: !!r.querySelector('select'), h: Math.round(r.getBoundingClientRect().height) })))
   check(ch.every(c => c.h <= 30) && ch.filter(c => c.sel).map(c => c.k).join() === 'cams,quality,profile,scale,upscaler,aa,fpsTarget,shadows,shadowSoft,sunEl,fogColor,dof,look,tonemap,aniso,texq', `Auswahl-Zeilen einzeilig, Listen für Stil/Kamera/Stufe/Profil/Auflösung/Schatten/Look … (${JSON.stringify(ch)})`)
@@ -270,6 +273,10 @@ await run('Werkstatt-Inspektor', { viewport: { width: 1280, height: 720 } }, '#w
   const fx = await page.evaluate(() => window.__hub.post().effects)
   check(fx.includes('AO') && !fx.includes('Glühen') && fx.includes('SMAA') && !fx.includes('FXAA') && fx.includes('Bewegungsunschärfe'), `Effekte einzeln: Glühen aus, SMAA, Bewegungsunschärfe an (${fx.join(' · ')})`)
   check(/Bewegungsunschärfe/.test(await page.textContent('#fxNow')), `Ansicht zeigt aktive Effekte (${await page.textContent('#fxNow')})`)
+  // Spieler-Regler stehen unter Spielen → Spiel: nur die, die es in diesem Spiel gibt, in fester Reihenfolge
+  await zeige(page, 'tab-spiel')
+  const sp = await page.evaluate(() => [...document.querySelectorAll('#spiel .trow')].map(r => r.dataset.key).join())
+  check(sp === 'fov,camDist,vol,sfx,engine,music,speed' && await page.locator('#view :is([data-group=Blick],[data-group=Ton],[data-group=Spiel])').count() === 0, `Reiter Spiel: Blick, Ton, Spieltempo (${sp})`)
   // Kamera-Abstand, Ton-Kanäle, FPS-Anzeige mit Verlauf
   // Den Abstand im selben Fahrzeugzustand messen. Keine zusätzliche Fahrt zwischen den Messungen.
   await page.evaluate(() => { const h = window.__hub; h.game().setCamera('chase'); h.game().g.paused = true })
@@ -281,13 +288,14 @@ await run('Werkstatt-Inspektor', { viewport: { width: 1280, height: 720 } }, '#w
   const au = await page.evaluate(() => window.__hub.audio())
   check(au.volume === 0.5 && au.sfx === 0.4 && au.engine === 0, `Ton: Gesamt/Effekte/Motor an audio.js (${JSON.stringify(au)})`)
   check(!(await page.isVisible('.trow[data-key="sens"]')), 'Auto-Spiel: keine Maus-Zeilen (nur Ego/Hüpfspiel)')
+  await zeige(page, 'tab-ansicht')
   await page.click('.trow[data-key="fps"] .switch'); await page.waitForTimeout(700)
   check(await page.isVisible('#fpsOv') && /^\d+ FPS +Bildzeit p95 \d+,\d ms/.test(await page.textContent('#fpsTxt')), `FPS-Anzeige mit Bildzeit-Verlauf, deutsche Zahlen (${await page.textContent('#fpsTxt')})`)
   // Darstellung: Stil-Zeile hat Standard + Zurücksetzen
   await page.click('#styles [data-k=realistic]'); check(await page.evaluate(() => window.__hub.game().style) === 'realistic' && await page.isVisible('.trow[data-key="style"] .rst'), 'Art-Style geändert, Zeile markiert')
   await page.click('.trow[data-key="style"] .rst'); check(await page.evaluate(() => window.__hub.game().style) === 'toon', 'Art-Style zurück auf Spiel-Standard')
   // Tasten: umbelegen, übersetzen, alte Taste gesperrt, tauschen, zurücksetzen
-  await page.click('#tab-tasten')
+  await zeige(page, 'tab-tasten')
   await page.click('.kbd-btn[data-code="KeyW"]'); check(/Taste drücken/.test(await page.textContent('.kbd-btn[data-code="KeyW"]')), 'Tasten: wartet auf neue Taste')
   await page.keyboard.press('KeyI')
   check(await page.textContent('.kbd-btn[data-code="KeyW"]') === 'I' && (await page.evaluate(() => JSON.parse(localStorage.getItem('spielwerk-tasten:schrott-derby')))).KeyW === 'KeyI', 'Gas liegt jetzt auf I (gespeichert)')
@@ -303,38 +311,39 @@ await run('Werkstatt-Inspektor', { viewport: { width: 1280, height: 720 } }, '#w
   await page.click('.kbd-btn[data-code="KeyR"]'); await page.click('#setSearch'); await page.keyboard.type('mot')
   const kc = await page.evaluate(() => ({ q: document.getElementById('setSearch').value, map: localStorage.getItem('spielwerk-tasten:schrott-derby'), r: document.querySelector('.kbd-btn[data-code="KeyR"]').textContent }))
   check(kc.q === 'mot' && kc.map === '{}' && kc.r === 'R', `Taste angeklickt, dann ins Suchfeld getippt: Suche bekommt alles, keine Umbelegung (${JSON.stringify(kc)})`)
-  await page.fill('#setSearch', ''); await page.click('#tab-tasten')
-  await page.click('.kbd-btn[data-code="KeyR"]'); await page.click('#tab-werte'); await page.locator('#c').focus().catch(() => { }); await page.keyboard.press('KeyM'); await page.click('#tab-tasten')
+  await page.fill('#setSearch', ''); await zeige(page, 'tab-tasten')
+  await page.click('.kbd-btn[data-code="KeyR"]'); await zeige(page, 'tab-werte'); await page.locator('#c').focus().catch(() => { }); await page.keyboard.press('KeyM'); await zeige(page, 'tab-tasten')
   check(await page.evaluate(() => localStorage.getItem('spielwerk-tasten:schrott-derby')) === '{}' && await page.textContent('.kbd-btn[data-code="KeyR"]') === 'R', 'Reiter gewechselt, dann Taste im Spiel: keine Umbelegung')
   const chips = await page.evaluate(() => [...document.querySelectorAll('#keymap .kctl')].map(k => { const c = k.firstElementChild, b = c.getBoundingClientRect(); return { cls: c.classList.contains('kbd-btn'), w: Math.round(b.width), x: Math.round(b.left), fixed: c.classList.contains('fixed') } }))
   check(chips.every(c => c.cls && c.w >= 64) && new Set(chips.map(c => c.x)).size === 1 && chips.some(c => c.fixed), `Tasten: eine Kappen-Art, gleiche linke Kante, feste Tasten im selben Stil (${chips.length} Zeilen)`)
   check(await page.getAttribute('.kbd-btn[data-code="KeyW"] + .kbd-btn.alt', 'aria-label') === 'oder ↑', 'Zweittaste als leise Kappe, für Screenreader „oder ↑“')
   check(await page.evaluate(() => localStorage.getItem('spielwerk-tasten:schrott-derby')) === '{}' && await seen('KeyW') === 'KeyW', 'Alle Tasten auf Standard')
   // Erklärung als Tooltip beim Zeigen; zugeklappte Gruppe bleibt zu
-  await page.click('#tab-werte'); await page.hover('.trow[data-key="player.car.grip"] .tl'); await page.waitForTimeout(900)
+  await zeige(page, 'tab-werte'); await page.hover('.trow[data-key="player.car.grip"] .tl'); await page.waitForTimeout(900)
   check(await page.isVisible('.trow[data-key="player.car.grip"] .th') && /Rutschen/.test(await page.textContent('.trow[data-key="player.car.grip"] .th')), 'Erklärung erscheint als Tooltip beim Zeigen')
   check(!(await page.isVisible('.trow[data-key="player.car.maxSteer"] .th')), 'Andere Erklärungen bleiben verborgen (keine Textwüste)')
-  await page.click('#tab-ansicht'); await page.click('#view .tgroup[data-group="Ton"] .tg-toggle')
+  await zeige(page, 'tab-spiel'); await page.click('#spiel .tgroup[data-group="Ton"] .tg-toggle')
   // Gespeichert über Neuladen: Ansicht-Werte, Kit liest sie wieder
   await page.reload(); await page.waitForFunction(() => window.__hub?.ready, null, { timeout: 60000 })
   const pr = await page.evaluate(() => window.__hub.prefs())
   check(pr.shadows === 'off' && pr.view === 2 && pr.camDist === 1.5 && pr.bloom === 'off' && pr.aa === 'smaa', `Ansicht bleibt nach Neuladen (${JSON.stringify(pr)})`)
   check(await page.evaluate(() => window.__hub.audio().sfx) === 0.4, 'Ton-Kanäle bleiben nach Neuladen')
-  check(await page.getAttribute('#view .tgroup[data-group="Ton"] .tg-toggle', 'aria-expanded') === 'false', 'Zugeklappte Gruppe bleibt nach Neuladen zu')
-  await page.click('#tab-ansicht'); for (const g of ['Auflösung & Kanten', 'Licht & Schatten', 'Nebel & Sicht', 'Kamera-Effekte', 'Blick', 'Ton']) await page.click(`#view .tgroup[data-group="${g}"] .tg-head .rst`)
+  check(await page.getAttribute('#spiel .tgroup[data-group="Ton"] .tg-toggle', 'aria-expanded') === 'false', 'Zugeklappte Gruppe bleibt nach Neuladen zu')
+  await zeige(page, 'tab-ansicht'); for (const g of ['Auflösung & Kanten', 'Licht & Schatten', 'Nebel & Sicht', 'Kamera-Effekte']) await page.click(`#view .tgroup[data-group="${g}"] .tg-head .rst`)
+  await zeige(page, 'tab-spiel'); for (const g of ['Blick', 'Ton']) await page.click(`#spiel .tgroup[data-group="${g}"] .tg-head .rst`)
   check(await page.evaluate(() => { const p = window.__hub.prefs(); return p.shadows === 'auto' && p.view === 1 && p.camDist === 1 && p.aa === 'auto' && p.bloom === 'auto' }) && Object.keys(await page.evaluate(() => window.__hub.gfx().own)).length === 0, 'Gruppen-Zurücksetzen in der Ansicht (eigene Grafik-Werte leer)')
   // Ohne lokalen Dienst (kein Schlüssel): Reiter „Fertig“ ist da und sagt, wo es die Checkliste gibt
-  await page.click('#tab-fertig')
+  await zeige(page, 'tab-fertig')
   check(await page.isVisible('#pv-fertig') && /im lokalen Hub \(start-spielwerk\.sh\)/.test(await page.textContent('#pv-fertig')) && await page.isHidden('#fertigBadge') && await page.isHidden('#finder') && await page.locator('#fertigPruefen').count() === 0, 'Ohne lokalen Dienst: Reiter Fertig zeigt den Hinweis, kein Abzeichen')
-  await page.click('#tab-werte')
+  await zeige(page, 'tab-werte')
 })
 await run('Werkstatt dunkel', { viewport: { width: 1280, height: 720 }, colorScheme: 'dark' }, '#webgl', async page => {
   await looks(page, 'Dunkel')
   // Assets: Kategorie-Auswahl im Segment-Stil (kein schwarzer Block), System als Inspektor-Zeilen mit deutschen Zahlen
-  await page.click('#tab-assets')
+  await zeige(page, 'tab-assets')
   const cat = await page.evaluate(() => { const a = document.querySelector('#libGroups [aria-pressed=true]'); return { bg: getComputedStyle(a).backgroundColor, ink: getComputedStyle(document.body).color } })
   check(cat.bg !== cat.ink && cat.bg === 'rgb(58, 65, 70)', `Assets: aktive Kategorie wie Segment-Schalter (${JSON.stringify(cat)})`)
-  await page.waitForTimeout(1300); await page.click('#tab-system')
+  await page.waitForTimeout(1300); await zeige(page, 'tab-system')
   const ms = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#metrics .mrow')].map(r => [r.querySelector('dt').textContent, r.querySelector('dd').textContent])))
   check(Object.keys(ms).length >= 12 && /^\d+$/.test(ms.FPS) && /^\d+,\d ms$/.test(ms['Bildzeit p95']) && /^(\d+,\d\d MB|unbekannt)$/.test(ms['Engine geladen']), `System: Zeilen mit deutschen Zahlen (${JSON.stringify(ms)})`)
   // Rückfragen-Karte des Chats (der Chat selbst läuft nur lokal, siehe tests/server.mjs): Karte allein prüfen
@@ -361,12 +370,59 @@ await run('Werkstatt dunkel', { viewport: { width: 1280, height: 720 }, colorSch
   check(JSON.stringify(fr.los) === JSON.stringify([{ frage: 'Wie stark?', antwort: 'Stark' }, { frage: 'Welche Farbe?', antwort: 'Neongrün' }]) && fr.skip === 1 && fr.knopf.join() === 'Los,Überspringen', `Rückfragen-Karte: „Los“ liefert die Antworten, „Überspringen“ meldet sich (${JSON.stringify(fr.los)})`)
   check(fr.breit > 250 && fr.hoch >= 32 && fr.innen, `Rückfragen-Karte: Knöpfe groß genug und in der Karte (${Math.round(fr.breit)} px breit, Knopf ${Math.round(fr.hoch)} px hoch)`)
 })
+// ---------- Vier Bereiche oben: jeder Reiter in genau einem, Speichern, alter Stand, Suche, Leisten einklappen ----------
+await run('Bereiche', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
+  const neu = async () => { await page.reload(); await page.waitForFunction(() => window.__hub?.ready, null, { timeout: 60000 }) }
+  const stand = () => page.evaluate(() => ({ b: document.body.dataset.area, an: [...document.querySelectorAll('#areas [aria-pressed=true]')].map(x => x.dataset.area).join(), t: document.querySelector('#side [role=tab][aria-selected=true]').id }))
+  check((await page.locator('.top #areas button span').allTextContents()).join() === 'Spielen,Bauen,Aussehen,Mehr' && await page.isVisible('#areas'), 'Vier Bereiche oben: Spielen, Bauen, Aussehen, Mehr')
+  let s = await stand(); check(s.b === 'spielen' && s.an === 'spielen' && s.t === 'tab-spiel', `Erster Start ohne Dienst: Spielen (${JSON.stringify(s)})`)
+  const gezeigt = {}
+  for (const b of Object.keys(BEREICHE)) {
+    await page.click(`#areas [data-area=${b}]`)
+    gezeigt[b] = await page.evaluate(() => [...document.querySelectorAll('#side [role=tab]')].filter(t => !t.hidden).map(t => t.id))
+    for (const id of gezeigt[b]) { await zeige(page, id); check((await page.locator('#side [role=tabpanel]:visible').count()) === 1 && await page.isVisible('#' + id.replace('tab-', 'pv-')), `${b}: ${id} zeigt genau seine Fläche`) }
+    await page.screenshot({ path: `dist/shot-bereiche-${b}.png` })
+  }
+  const alle = await page.evaluate(() => [...document.querySelectorAll('#side [role=tab]')].map(t => t.id))
+  check(JSON.stringify(gezeigt) === JSON.stringify(BEREICHE) && Object.values(gezeigt).flat().sort().join() === alle.sort().join(), `Jeder Reiter in genau einem Bereich (${JSON.stringify(gezeigt)})`)
+  // Mehr: Einstellungen öffnen den Dialog; Technik und die Bau-Knöpfe brauchen den lokalen Dienst
+  await page.click('#settingsBtn'); check(await page.isVisible('dialog.swStorage'), 'Mehr → Einstellungen öffnet den Dialog'); await page.click('dialog.swStorage > button')
+  check(await page.isHidden('#technikBtn') && await page.isHidden('#bauKnoepfe'), 'Ohne Dienst: keine Knöpfe, die nichts tun')
+  await zeige(page, 'tab-spiel'); await page.click('#libraryBtn'); check(await page.isVisible('#swHome'), 'Spielen → Spiele-Bibliothek öffnet sich'); await page.keyboard.press('Escape')
+  // Bereich und Reiter bleiben, auch der zuletzt offene Reiter je Bereich
+  await zeige(page, 'tab-assets'); await zeige(page, 'tab-tasten'); await neu()
+  s = await stand(); check(s.b === 'spielen' && s.t === 'tab-tasten' && await page.evaluate(() => JSON.parse(localStorage.getItem('spielwerk-bereich'))) === 'spielen', `Bereich bleibt nach Neuladen (${JSON.stringify(s)})`)
+  await page.click('#areas [data-area=aussehen]'); check((await stand()).t === 'tab-assets', 'Bereich merkt sich seinen Reiter')
+  // Älterer Stand kennt nur den Reiter; Unsinn fällt auf den Standard zurück
+  await page.evaluate(() => { localStorage.removeItem('spielwerk-bereich'); localStorage.removeItem('spielwerk-reiter'); localStorage.setItem('spielwerk-tab', '"tab-werte"') }); await neu()
+  s = await stand(); check(s.b === 'bauen' && s.t === 'tab-werte', `Alter gespeicherter Reiter wählt den Bereich (${JSON.stringify(s)})`)
+  await page.evaluate(() => { localStorage.setItem('spielwerk-bereich', '"toString"'); localStorage.setItem('spielwerk-tab', '"weg"'); localStorage.setItem('spielwerk-reiter', '[1]'); sessionStorage.setItem('spielwerk-leisten', '{') }); await neu()
+  s = await stand(); check(s.b === 'spielen' && s.t === 'tab-spiel', `Unbekannter Stand: Standard (${JSON.stringify(s)})`)
+  // Suche über Bereiche: „/“ öffnet sie, Sprung, Trefferzahl oben
+  await page.click('#areas [data-area=mehr]'); await page.keyboard.press('/')
+  check(await page.evaluate(() => document.activeElement.id) === 'setSearch' && (await stand()).t === 'tab-werte', 'Taste / öffnet von Mehr aus die Suche')
+  await page.keyboard.type('spieltempo'); s = await stand()
+  check(s.b === 'spielen' && await page.isVisible('.trow[data-key="speed"]') && await page.evaluate(() => document.activeElement.id) === 'setSearch', `Suche springt über Bereiche, Fokus bleibt (${JSON.stringify(s)})`)
+  await page.fill('#setSearch', 'kamera'); const tz = await page.textContent('#areas [data-area=aussehen] .hits')
+  check(+tz > 0 && await page.textContent('#areas [data-area=spielen] .hits') === '', `Treffer in anderen Bereichen stehen oben (${tz})`)
+  await page.keyboard.press('Escape'); check((await page.locator('#areas .hits').allTextContents()).join('') === '', 'Suche leer: keine Zahlen mehr oben')
+  // Nur das Spiel: Leiste einklappen, Spielname oben, Bereichs-Klick holt sie zurück
+  const breite = () => page.evaluate(() => document.getElementById('stage').getBoundingClientRect().width)
+  const b0 = await breite(); await page.click('#panelBtn'); const b1 = await breite()
+  check(b1 === 1280 && b0 < 1000 && await page.isHidden('#side') && await page.isVisible('.gtitle') && await page.getAttribute('#panelBtn', 'aria-expanded') === 'false', `Werkstatt eingeklappt: Spiel über die ganze Breite (${b0} → ${b1})`)
+  await neu(); check(await page.isHidden('#side'), 'Eingeklappt bleibt nach Neuladen')
+  await page.click('#areas [data-area=bauen]'); check(await page.isVisible('#side') && await breite() === b0, 'Klick auf einen Bereich öffnet die Werkstatt wieder')
+  // Pfeiltasten wandern nur durch die Reiter des Bereichs
+  await page.focus('#side [role=tab][aria-selected=true]'); const vor = (await stand()).t; await page.keyboard.press('ArrowRight'); const nach = (await stand()).t
+  check(vor !== nach && BEREICHE.bauen.includes(nach), `Pfeil rechts: ${vor} → ${nach}`)
+})
 // Speicherdaten aus älteren Versionen oder von Hand geändert: falsche Form darf die Werkstatt nicht zerlegen
 await run('Werkstatt mit kaputten Speicherdaten', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
   await page.evaluate(() => { const bad = { 'spielwerk-presets:schrott-derby': '{"a":1}', 'spielwerk-tune-zu:schrott-derby': '5', 'spielwerk-ansicht-zu': '{"x":1}', 'spielwerk-tasten-zu': '"Fahren"', 'spielwerk-tune:schrott-derby': '[1,2]', 'spielwerk-tasten:schrott-derby': '7', 'spielwerk-ansicht': '"x"' }; for (const [k, v] of Object.entries(bad)) localStorage.setItem(k, v) })
   await page.reload(); await page.waitForFunction(() => window.__hub?.ready || window.__hub?.error, null, { timeout: 60000 })
-  const st = await page.evaluate(() => ({ err: window.__hub.error, rows: document.querySelectorAll('#tune .trow').length, sel: document.querySelectorAll('#presetSel option').length, keys: document.querySelectorAll('#keymap .krow').length, view: document.querySelectorAll('#view .trow').length }))
-  check(!st.err && st.rows >= 8 && st.sel >= 2 && st.keys >= 8 && st.view >= 10, `Kaputte Speicherdaten: Werkstatt baut trotzdem auf (${JSON.stringify(st)})`)
+  const st = await page.evaluate(() => ({ err: window.__hub.error, rows: document.querySelectorAll('#tune .trow').length, sel: document.querySelectorAll('#presetSel option').length, keys: document.querySelectorAll('#keymap .krow').length, view: document.querySelectorAll('#view .trow').length, spiel: document.querySelectorAll('#spiel .trow').length }))
+  check(!st.err && st.rows >= 8 && st.sel >= 2 && st.keys >= 8 && st.view >= 10 && st.spiel >= 5, `Kaputte Speicherdaten: Werkstatt baut trotzdem auf (${JSON.stringify(st)})`)
+  await zeige(page, 'tab-werte')
   await page.click('#presetSave'); await page.fill('#presetName', 'Neu'); await page.press('#presetName', 'Enter')
   check((await page.evaluate(() => JSON.parse(localStorage.getItem('spielwerk-presets:schrott-derby')))).map(p => p.name).join() === 'Neu', 'Voreinstellung speichern ersetzt die kaputten Daten')
 })
@@ -379,7 +435,11 @@ await run('Handy Touch', { viewport: { width: 390, height: 780 }, hasTouch: true
   // Werkstatt auf dem Handy: Knopf klappt die Leiste aus, Schieber zum Wischen, Erklärung als Zeile, große Ziele
   check(await page.evaluate(() => { const b = document.getElementById('panelBtn'); return !!b.querySelector('svg') && b.getAttribute('aria-label') === 'Werkstatt' && b.getBoundingClientRect().width >= 40 }), 'Handy: Werkstatt-Knopf als Symbol (40 px, mit Namen für Screenreader)')
   await page.locator('#panelBtn').tap(); await page.waitForTimeout(300)
-  check(await page.isHidden('#tab-tasten') && await page.isVisible('#tab-ansicht'), 'Handy ohne Tastatur: Reiter „Tasten“ ausgeblendet')
+  const hb = await page.evaluate(() => [...document.querySelectorAll('#side #areas button')].map(b => { const r = b.getBoundingClientRect(); return { h: r.height, in: r.left >= 0 && r.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1 } }))
+  check(hb.length === 4 && hb.every(b => b.h >= 40 && b.in), `Handy: vier Bereiche oben in der Schublade, groß genug (${JSON.stringify(hb)})`)
+  await page.locator('#areas [data-area=spielen]').tap()
+  check(await page.isHidden('#tab-tasten') && await page.isVisible('#pv-spiel'), 'Handy ohne Tastatur: Reiter „Tasten“ ausgeblendet')
+  await zeige(page, 'tab-werte')
   const R = '.trow[data-key="player.car.grip"]'
   const ph = await page.evaluate(R => { const r = document.querySelector(R), rng = r.querySelector('input[type=range]'), rb = r.querySelector('.rst').getBoundingClientRect(); return { open: document.getElementById('side').classList.contains('open') && !document.getElementById('side').inert, slider: rng.getBoundingClientRect().width > 150, hint: getComputedStyle(r.querySelector('.th')).position === 'static' && r.querySelector('.th').getBoundingClientRect().height > 0, field: r.querySelector('.field').getBoundingClientRect().height } }, R)
   check(ph.open && ph.slider && ph.hint && ph.field >= 32, `Handy-Werkstatt: offen, Schieber, Erklärung als Zeile, Feld ${ph.field} px hoch`)
@@ -398,7 +458,7 @@ await run('Ohne WebGPU', { viewport: { width: 800, height: 450 } }, '', async pa
 await run('MX & Trackbuilding', { viewport: { width: 1280, height: 720 } }, '#webgl', async page => {
   check(await page.evaluate(() => document.getElementById('gameTitle').textContent) !== 'Schrott-Derby', 'Motocross-Spiel geladen')
   // Modelle: Ohne lokalen Dienst keine Suche; loadModel lädt GLB aus dem Spiel-Ordner und skaliert es
-  await page.click('#tab-assets')
+  await zeige(page, 'tab-assets')
   check(await page.isVisible('#findOff') && await page.isHidden('#findForm'), 'Vorschau ohne Dienst: „Nur im lokalen Spielwerk verfügbar“')
   // Bibliothek (eingebaut, geht ohne Dienst): Raster, lib:-Kürzel aus dem Spec, Klick → live als Streckenbelag
   check(await page.locator('#libGrid .lcard img').count() >= 10, `Bibliothek: Raster mit Vorschaubildern (${await page.locator('#libGrid .lcard').count()})`)
@@ -425,7 +485,7 @@ await run('MX & Trackbuilding', { viewport: { width: 1280, height: 720 } }, '#we
   await page.screenshot({ path: 'dist/shot-moto-model.png' })
   await page.evaluate(() => { delete window.__hub.spec().bike.model }); await page.click('#restartBtn'); await page.waitForTimeout(300)
   check(!(await page.evaluate(() => window.__hub.game().bikeModel())), 'Ohne model wieder eingebautes Motorrad')
-  await page.click('#tab-werte')
+  await zeige(page, 'tab-werte')
   await page.evaluate(() => window.__hub.game().moto.skipStart()) // Rennen: Startgatter überspringen
   const p0 = await page.evaluate(() => window.__hub.state().player.p)
   await page.evaluate(() => window.__hub.stepFrames(180, { throttle: 1 }))
@@ -525,10 +585,10 @@ await run('GPU-Hinweis', { viewport: { width: 1280, height: 720 } }, '#webgl', a
   check(!(await page.isVisible('#gpuBanner')), 'Hinweis weg nach „Nicht mehr zeigen“')
   await page.reload(); await page.waitForFunction(() => window.__hub?.ready, null, { timeout: 60000 })
   check(!(await page.isVisible('#gpuBanner')), 'Hinweis bleibt nach Neuladen weg')
-  await page.click('#tab-system'); const sys = await page.textContent('#metrics')
+  await zeige(page, 'tab-system'); const sys = await page.textContent('#metrics')
   check(/GPU-Art/.test(sys) && /Grafikstufe/.test(sys) && /SwiftShader/.test(sys), 'System zeigt GPU, Art und Stufe')
   // Joni wählt eine Stufe → bleibt gespeichert und schlägt die Automatik
-  await page.click('#tab-ansicht'); await page.selectOption('#quality', 'high')
+  await zeige(page, 'tab-ansicht'); await page.selectOption('#quality', 'high')
   await page.reload(); await page.waitForFunction(() => window.__hub?.ready, null, { timeout: 60000 })
   check(await page.evaluate(() => window.__hub.tier()) === 'high', 'Eigene Grafikstufe bleibt nach Neuladen')
 })
@@ -538,7 +598,7 @@ await run('Grafik-Profile', { viewport: { width: 1100, height: 560 } }, '#webgl&
   const step = n => page.evaluate(n => window.__hub.stepFrames(n), n)
   const sel = (k, v) => page.selectOption(`.trow[data-key="${k}"] select`, v)
   const dot = k => page.isVisible(`.trow[data-key="${k}"] .rst`)
-  await page.click('#tab-ansicht')
+  await zeige(page, 'tab-ansicht')
   // Spiel-Standard aus game.js (graphics.preset: 'rennspiel')
   let g = await H(() => window.__hub.gfx())
   check(g.profile === 'spiel' && g.defs.motion === 'on' && g.defs.fpsTarget === '60' && /Rennspiel/.test(await page.textContent('.trow[data-key="profile"] select option[value="spiel"]')), `Profil: Spiel-Standard = Rennspiel aus game.js (${JSON.stringify({ p: g.profile, m: g.defs.motion })})`)
@@ -671,7 +731,7 @@ const imgStats = (page, b64) => page.evaluate(async b64 => {
 }, b64)
 await run('Niedrig + Farbe', { viewport: { width: 1000, height: 420 } }, '#webgl&q=low', async page => {
   const H = (f, a) => page.evaluate(f, a)
-  await page.click('#tab-ansicht'); await H(() => { window.__hub.manual = true }); await H(() => window.__hub.stepFrames(3))
+  await zeige(page, 'tab-ansicht'); await H(() => { window.__hub.manual = true }); await H(() => window.__hub.stepFrames(3))
   const L0 = await imgStats(page, (await page.locator('#c').screenshot()).toString('base64'))
   await page.fill('.trow[data-key="ev"] input.num', '1.5'); await page.press('.trow[data-key="ev"] input.num', 'Enter'); await H(() => window.__hub.stepFrames(2))
   const L1 = await imgStats(page, (await page.locator('#c').screenshot()).toString('base64')), fx = await H(() => window.__hub.post())
@@ -690,7 +750,7 @@ await run('Niedrig + Farbe', { viewport: { width: 1000, height: 420 } }, '#webgl
 })
 await run('Grafik-Looks', { viewport: { width: 1000, height: 420 } }, '#webgl&q=high', async page => {
   const H = (f, a) => page.evaluate(f, a), step = n => H(n => window.__hub.stepFrames(n), n)
-  await page.click('#tab-ansicht')
+  await zeige(page, 'tab-ansicht')
   check(await page.locator('#styles .tile-sub').count() === 3 && (await page.textContent('#styles')).includes('Basis Toon'), 'Stil-Kacheln nach Basis gruppiert (3 Zwischen-Überschriften)')
   check(/Auto \(aus\)/.test(await page.textContent('.trow[data-key="ssgi"]')), 'Ohne WebGPU: „Auto (aus)“ bei indirektem Licht')
   check(/Rennspiel/.test(await page.textContent('.trow[data-key="profile"] select option[value="spiel"]')), 'Profil-Auswahl zeigt die Spiel-Art')
@@ -826,7 +886,7 @@ await run('Stil-Details', { viewport: { width: 1100, height: 560 } }, '#webgl&q=
   check(!pbad.length, `Fotomodus läuft in allen ${styles.length} Stilen ${pbad.slice(0, 2).join(' | ')}`)
   await H(() => { window.__hub.manual = false })
   // Vorschaubilder: „Alle ansehen“ malt jeden Stil, speichert sie, Stil bleibt wie vorher
-  await page.click('#tab-ansicht'); await H(() => window.__hub.game().setStyle('toon'))
+  await zeige(page, 'tab-ansicht'); await H(() => window.__hub.game().setStyle('toon'))
   await page.click('#styleThumbs'); await page.waitForFunction(() => !document.getElementById('styleThumbs').disabled, null, { timeout: 240000 })
   const th = await H(() => window.__hub.thumbs())
   check(Object.keys(th).length === styles.length && Object.values(th).every(u => /^data:image\/jpeg/.test(u) && u.length > 800) && await H(() => window.__hub.game().style) === 'toon', `Stil-Vorschau: ${Object.keys(th).length} Bilder, Stil zurück auf Toon`)

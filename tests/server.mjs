@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { rmSync, existsSync, readFileSync, writeFileSync, statSync, readdirSync } from 'node:fs'
 import { startAssetFixture, SF_TOKEN, UID } from './fixtures/asset-server.mjs'
 import { createRequire } from 'node:module'
+import { zeige } from './fixtures/bereiche.mjs'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 const PORT = 5199, BASE = `http://127.0.0.1:${PORT}`
@@ -335,6 +336,20 @@ try {
   await page.click('.desk[open] .undo')
   check(await motor() === before && await page.locator('.m.user').count() === 0, 'Studio zurückgenommen, Chat unverändert')
   await page.fill('#chatIn', '')
+  // ---------- Bereiche mit Dienst: Bauen zuerst (Chat offen), Spielen klappt den Chat ein, Technik unter Mehr ----------
+  const lage = () => page.evaluate(() => ({ b: document.body.dataset.area, chat: getComputedStyle(document.getElementById('chat')).visibility === 'visible' && !document.getElementById('chat').inert, buehne: Math.round(document.getElementById('stage').getBoundingClientRect().width) }))
+  const l0 = await lage(); check(l0.b === 'bauen' && l0.chat && await page.isVisible('#newGame') && await page.isVisible('.forge-launch'), `Mit Dienst startet der Hub in Bauen: Chat, Neues Spiel, Bausteine, Versionen (${JSON.stringify(l0)})`)
+  await page.click('#areas [data-area=spielen]'); const l1 = await lage()
+  check(!l1.chat && l1.buehne === l0.buehne + 380 && await page.isHidden('#newGame'), `Spielen: Chat eingeklappt, mehr Platz fürs Spiel (${JSON.stringify(l1)})`)
+  await page.click('#chatBtn'); check((await lage()).chat && await page.evaluate(() => document.activeElement.id) === 'chatIn', 'Chat-Knopf holt den Chat auch beim Spielen')
+  await page.reload(); await page.waitForSelector('#chat'); await page.waitForFunction(() => window.__hub?.ready); await page.evaluate(() => { window.__hub.manual = true })
+  const l2 = await lage(); check(l2.b === 'spielen' && l2.chat, `Nach Neuladen (z. B. wenn Claude fertig ist) bleibt der Chat offen (${JSON.stringify(l2)})`)
+  await page.click('#chatBtn'); await page.evaluate(() => window.dispatchEvent(new CustomEvent('spielwerk:draft', { detail: 'Entwurf' })))
+  check((await lage()).chat && await page.inputValue('#chatIn') === 'Entwurf', 'Entwurf aus dem Hub öffnet den Chat'); await page.fill('#chatIn', '')
+  await page.click('#areas [data-area=mehr]'); await page.click('#technikBtn')
+  check(await page.waitForSelector('.desk[open] .check-start', { timeout: 5000 }).then(() => true, () => false) && await page.isHidden('.desk[open] .desk-grid'), 'Mehr → Technik öffnet gleich den Technik-Teil'); await page.click('.desk[open] .exit')
+  await page.click('#areas [data-area=bauen]'); await page.click('#newGame'); check(await page.waitForSelector('dialog.studio[open]', { timeout: 5000 }).then(() => true, () => false), 'Bauen → Neues Spiel öffnet das Studio'); await page.click('dialog.studio header button')
+  await page.click('.forge-launch'); check(await page.waitForSelector('dialog.forge[open]', { timeout: 5000 }).then(() => true, () => false), 'Bauen → Versionen öffnet sich'); await page.click('dialog.forge .exit')
   // ---------- Modi + Verbrauchsbremse ----------
   check((await page.locator('#chatModes .mode').allTextContents()).join() === 'Schnell,Normal,Gründlich,Meisterwerk', 'Vier Modi da')
   check(await page.getAttribute('#chatModes [data-mode=normal]', 'aria-checked') === 'true', 'Standard-Modus ist Normal')
@@ -404,7 +419,7 @@ try {
   const laufVor = await page.getAttribute('#pv-fertig .fertig-kopf', 'data-lauf')
   await page.click('#fertigPruefen')
   check(await page.waitForFunction(v => { const k = document.querySelector('#pv-fertig .fertig-kopf'); return k.dataset.lauf && k.dataset.lauf !== v && /kurze Prüfung/.test(k.textContent) }, laufVor, { timeout: 10000 }).then(() => true, () => false), `„Jetzt prüfen“ aktualisiert den Reiter (${await page.textContent('#pv-fertig .fertig-stand')})`)
-  await page.click('#tab-werte')
+  await zeige(page, 'tab-werte')
   // Erweitert: Modell + Denken einzeln → Modus „eigen“
   await page.click('#chatAdv summary')
   await page.selectOption('#chatModel', 'sonnet')
@@ -511,7 +526,7 @@ try {
   check(task.includes('Baut die Testaufgabe'), `Live: Aufgabe (${task})`)
   const bg = await page.textContent('#liveBg')
   check(/Workflow: Baut 2 Varianten · 2 Agenten/.test(bg) && bg.includes('games/b.js'), `Live: Workflow mit Agenten (${bg})`)
-  check(await page.evaluate(() => document.getElementById('chatBtn').classList.contains('busy') || true), 'Chat-Knopf zeigt Arbeit')
+  check(await page.evaluate(() => document.getElementById('chatBtn').classList.contains('busy')), 'Chat-Knopf zeigt Arbeit')
   await page.screenshot({ path: 'dist/shot-chat-live.png' })
   check((await page.locator('.m.user .badge').last().textContent()) === 'Meisterwerk' && await page.getAttribute('#chatModes [data-mode=normal]', 'aria-checked') === 'true' && /Meisterwerk läuft/.test(await page.textContent('#powerHint')), 'Während Meisterwerk läuft: Auswahl zeigt schon Normal')
   await page.click('#chatStop')
@@ -572,7 +587,7 @@ try {
   check(true, 'Spielfehler mit Reparieren-Knopf')
   // ---------- Assets-Reiter: suchen, Details, Einbauen lassen ----------
   await page.evaluate(() => document.getElementById('chatLog').scrollTop = 1e6)
-  await page.click('#tab-assets')
+  await zeige(page, 'tab-assets')
   check(/Muscle-Car/.test(await page.getAttribute('#findQ', 'placeholder')) && await page.locator('#findIdeas .fchip').count() === 4, 'Suchfeld mit Vorschlägen aus dem Spiel')
   check(await page.isVisible('#catalog') && await page.isVisible('text=Eingebaute Teile'), 'Eingebaute Teile weiter darunter')
   await page.fill('#findQ', 'motocross'); await page.press('#findQ', 'Enter')
@@ -598,8 +613,8 @@ try {
   check(await page.isHidden('#assetDetail') && await page.evaluate(() => document.activeElement?.classList.contains('mcard')), 'Esc: zurück zur Liste, Fokus auf der Karte')
   // Ohne Token: Einrichtung direkt im Detail
   await api('/api/assets/token', null, 'DELETE')
-  await page.click('#tab-system'); await page.click('#tab-assets')
-  await page.reload(); await page.waitForSelector('#chat'); await page.click('#tab-assets')
+  await zeige(page, 'tab-system'); await zeige(page, 'tab-assets')
+  await page.reload(); await page.waitForSelector('#chat'); await zeige(page, 'tab-assets')
   await page.fill('#findQ', 'motocross'); await page.click('#findGo')
   await page.waitForSelector('#findGrid .mcard')
   await page.locator('#findGrid .mcard', { hasText: 'Dirt Bike Enduro' }).click()
@@ -672,7 +687,12 @@ try {
   check(await mob.waitForFunction(() => document.getElementById('chat').getBoundingClientRect().left < 50, null, { timeout: 5000 }).then(() => true, () => false), 'Handy: Chat klappt auf')
   await mob.waitForTimeout(300)
   check(await mob.$$eval('#chatModes .mode', bs => bs.length === 4 && bs.every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 36 && b.scrollWidth <= b.clientWidth + 1 })), 'Handy: alle vier Modi passen, nichts abgeschnitten')
+  check(await mob.evaluate(() => { const c = document.getElementById('chat').getBoundingClientRect(), t = document.querySelector('.top').getBoundingClientRect(); return Math.abs(c.top - t.bottom) <= 1 && Math.abs(c.right - innerWidth) <= 1 && Math.abs(c.bottom - innerHeight) <= 1 }), 'Handy: Chat sitzt bündig unter der Kopfzeile')
   await mob.screenshot({ path: 'dist/shot-chat-phone.png' })
+  await mob.click('#panelBtn')
+  check(await mob.evaluate(() => document.getElementById('side').classList.contains('open') && !document.getElementById('chat').classList.contains('open')) && await mob.isVisible('#side #areas'), 'Handy: Werkstatt auf, Chat zu (nur eine Schublade), Bereiche oben')
+  await mob.waitForTimeout(300); await mob.screenshot({ path: 'dist/shot-bereiche-handy.png' })
+  check(await mob.$$eval('.top button, .top .gtitle', l => l.filter(e => e.offsetParent).every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height <= 44 })), 'Handy: Kopfzeile passt in eine Reihe')
   check(errors.filter(e => !/Testfehler/.test(e)).length === 0, 'keine Seitenfehler ' + errors.join(' | ').slice(0, 300))
   // ---------- Modus merken über Dienst-Neustart ----------
   // a) Neuer Zustands-Ordner (keine settings.json): Browser bringt den zuletzt gewählten Modus mit

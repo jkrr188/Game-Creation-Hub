@@ -12,25 +12,40 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);ov
 button,select,textarea,input{font:inherit;color:inherit}
 button{cursor:pointer}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-#app{--side:clamp(320px,24vw,380px);display:grid;grid-template-columns:var(--side) minmax(0,1fr);grid-template-rows:44px minmax(0,1fr);height:100dvh}
+#app{--side:clamp(320px,24vw,380px);display:grid;grid-template-columns:var(--side) minmax(0,1fr);grid-template-rows:44px minmax(0,1fr);height:100dvh;position:relative;overflow-x:clip} /* nur waagrecht: zugeklappte Schubladen verschieben die Seite nicht, Bilder unterhalb laden trotzdem vor */
 
 /* Kopfzeile */
-.top{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 8px 0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:0 8px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top-l,.top-r{display:flex;align-items:center;gap:8px}
+.top-r{justify-content:flex-end}
 .brand{display:flex;align-items:center;gap:8px;font-size:15px;letter-spacing:-.01em}
 .brand b{font-weight:800}
 .logo{width:20px;height:20px;border-radius:4px;background:repeating-linear-gradient(-45deg,var(--sig) 0 4px,var(--sig-ink) 4px 8px);box-shadow:0 0 0 1.5px var(--sig-ink)}
-.ver{font-size:11.5px;color:var(--mute)}
-.gtitle{flex:1;text-align:center;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Am Rechner steht der Spielname schon in der Auswahl links: Kopfzeile bleibt ruhig */
-@media (min-width:901px){.gtitle{visibility:hidden}}
+.gtitle{flex:1;font-weight:600;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gtitle::before{content:'·';margin-right:8px}
+/* Leiste offen: der Spielname steht schon in der Auswahl links, die Kopfzeile bleibt ruhig */
+@media (min-width:901px){#app:not([data-side=zu]) .gtitle{display:none}}
+/* Vier Bereiche: die eine Hauptnavigation. Reiter in der Leiste sind die zweite Ebene. */
+.areas{display:flex;gap:2px;padding:3px;border-radius:9px;background:light-dark(#e9edef,#111618)}
+.areas button{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;height:30px;min-width:96px;padding:0 14px;border:0;border-radius:6px;background:transparent;color:var(--mute);font-size:13px;font-weight:600;white-space:nowrap}
+.areas svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.areas [data-area=mehr] svg{stroke-width:2.4}
+.areas button:hover{color:var(--ink)}
+.areas button[aria-pressed=true]{background:light-dark(#fff,#2f373b);color:var(--ink);box-shadow:0 0 0 .5px light-dark(rgba(0,0,0,.14),rgba(255,255,255,.08)),0 1px 2px light-dark(rgba(0,0,0,.12),rgba(0,0,0,.4))}
+.areas button[aria-pressed=true]::after{content:'';position:absolute;left:14px;right:14px;bottom:0;height:2px;border-radius:1px 1px 0 0;background:var(--sig)}
+.areas .hits{position:absolute;top:-3px;right:2px;min-width:16px;padding:0 4px;border-radius:8px;background:var(--sig);color:var(--sig-ink);font:700 10.5px/16px var(--font);text-align:center;font-variant-numeric:tabular-nums}
+.areas .hits:empty{display:none}
+#panelBtn,#chatBtn{height:30px}
+#chatBtn{padding:0 9px;gap:6px;font-size:13px;font-weight:600}
+#panelBtn[aria-expanded=true],#chatBtn[aria-expanded=true]{color:var(--ink)}
+#panelBtn[aria-expanded=false],#chatBtn[aria-expanded=false]{background:var(--chip);color:var(--ink)}
+#chatBtn.busy{background:var(--sig);color:var(--sig-ink)}
 .ghost{background:var(--chip);border:1px solid var(--line);border-radius:9px;padding:7px 12px;min-height:38px}
 .ghost:hover:not(:disabled){border-color:var(--mute)}
 .ghost.sm{min-height:32px;padding:4px 10px;font-size:13px}
 .ghost.strong{background:var(--ink);color:var(--panel);border-color:var(--ink);font-weight:600}
 .ghost.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent)}
 button:disabled{opacity:.45;cursor:default}
-#panelBtn,#chatBtn{display:none}
-#chatBtn.busy{background:var(--sig);color:var(--sig-ink);border-color:var(--sig-deep);font-weight:700;box-shadow:inset 0 -4px 0 0 var(--sig-ink)}
 :focus-visible{outline:3px solid light-dark(var(--sig-ink),var(--sig));outline-offset:2px}
 
 /* Werkstatt-Leiste: Inspektor wie in Blender/Figma/Unreal. Ruhige Fläche, 28-px-Zeilen (Name links, Bedienung rechts),
@@ -48,6 +63,8 @@ svg .fc{fill:currentColor;stroke:none}
 .side-head{flex:none;padding:8px 8px 0;background:var(--panel);border-bottom:1px solid var(--line);display:grid;gap:4px}
 .gamebar{display:flex;gap:4px;align-items:center}
 .gamebar .select{flex:1}
+/* Ohne Reiter und Suche (Mehr) braucht der Kopf unten Luft */
+.side-head:has(>.tabs[hidden]):has(>.finder[hidden]){padding-bottom:8px}
 .select{position:relative}
 .select::after{content:'';position:absolute;right:10px;top:50%;width:5px;height:5px;border:solid var(--mute);border-width:0 1.4px 1.4px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}
 .select select{appearance:none;width:100%;height:28px;padding:0 26px 0 8px;border-radius:4px;border:0;background:var(--field);font-weight:600;font-size:13px;cursor:pointer;text-overflow:ellipsis}
@@ -55,7 +72,29 @@ svg .fc{fill:currentColor;stroke:none}
 .select select:disabled{cursor:default;color:var(--mute)}
 .select.sm select{font-weight:500;font-size:12px;height:22px;padding:0 22px 0 6px}
 .select.sm::after{right:8px}
-.pitch{margin:0 0 2px;padding:0 2px;font-size:11.5px;line-height:15px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* Bauen: drei Wege zu etwas Neuem, gleich breit */
+.bau-knoepfe{display:none;gap:4px;margin:4px 0 2px}
+body[data-area=bauen] .bau-knoepfe:not([hidden]){display:grid;grid-template-columns:repeat(3,auto)}
+.bau-knoepfe .btn{position:relative;gap:5px;padding:0 4px}
+.bau-knoepfe .btn span{overflow:hidden;text-overflow:ellipsis}
+.bau-knoepfe svg{width:14px;height:14px}
+.forge-launch.neu::after{content:'';position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--sig);box-shadow:0 0 0 1px var(--sig-deep)}
+/* Spielen: Karte zum Spiel */
+.spielkarte{display:grid;gap:8px;padding:8px;border-bottom:1px solid var(--line)}
+.spielkarte img{display:block;width:100%;aspect-ratio:2.3;object-fit:cover;border-radius:6px;background:var(--field)}
+.spielkarte img[hidden]{display:none}
+.pitch{margin:0;padding:0 2px;font-size:12px;line-height:17px;color:var(--mute)}
+/* Mehr: Wege zu den Dialogen */
+.wege{display:grid;border-bottom:1px solid var(--line)}
+.weg{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 12px;border:0;background:none;text-align:left}
+.weg[hidden]{display:none}
+.weg+.weg{border-top:1px solid var(--line)}
+.weg:hover{background:var(--hov)}
+.weg:focus-visible{outline-offset:-3px}
+.weg span{flex:1;display:grid;line-height:16px}
+.weg b{font-size:12.5px;font-weight:600}
+.weg small{font-size:11.5px;color:var(--mute)}
+.weg svg{color:var(--mute)}
 .transport{display:flex;gap:2px}
 .ib{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:28px;height:28px;padding:0 6px;border:0;border-radius:4px;background:transparent;color:var(--mute)}
 .ib:hover:not(:disabled){background:var(--hov);color:var(--ink)}
@@ -67,7 +106,8 @@ svg .fc{fill:currentColor;stroke:none}
 #pauseBtn.on{background:var(--sig);color:var(--sig-ink)}
 #pauseBtn.on .i-pause{display:none}#pauseBtn.on .i-play{display:inline}
 .tabs{display:flex;margin:0 -8px;padding:0 4px;gap:0}
-.tabs [role=tab]{position:relative;flex:1 1 auto;background:none;border:0;padding:0 4px;height:32px;font-size:12px;font-weight:500;color:var(--mute);white-space:nowrap}
+.tabs[hidden]{display:none}
+.tabs [role=tab]{position:relative;flex:1 1 0;background:none;border:0;padding:0 4px;height:32px;font-size:12px;font-weight:500;color:var(--mute);white-space:nowrap}
 .tabs [role=tab]:hover{color:var(--ink)}
 .tabs [role=tab][aria-selected=true]{color:var(--ink);font-weight:600}
 .tabs [role=tab][aria-selected=true]::after{content:'';position:absolute;left:6px;right:6px;bottom:-1px;height:2px;border-radius:1px 1px 0 0;background:var(--sig)}
@@ -349,7 +389,8 @@ input[type=search]::placeholder{color:var(--mute);opacity:1}
 .ab-badge b{display:inline-grid;place-items:center;min-width:22px;border-radius:3px;background:var(--sig);color:var(--sig-ink);font-weight:800}
 @media (pointer:coarse){
   .side{--row:40px;--ctl:150px;font-size:13px}
-  .ib{min-width:40px;height:40px}
+  .ib,#panelBtn,#chatBtn{min-width:40px;height:40px}
+  .areas{padding:2px}.areas button{height:38px}
   .tabs [role=tab]{height:40px}
   .select select,.select.sm select{height:36px;font-size:13px}
   .finder,.finder input{height:36px}
@@ -414,7 +455,10 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .tb.alt{background:rgba(255,194,26,.65);color:#14191c}.tb.flip{width:52px;height:52px;font-size:18px;background:rgba(0,0,0,.4)}
 
 /* Chat mit Claude (nur über den lokalen Starter) */
-#app.local{--side:clamp(300px,22vw,360px);grid-template-columns:var(--side) minmax(0,1fr) 380px}
+#app.local{--side:clamp(300px,22vw,360px);--chat:380px;grid-template-columns:var(--side) minmax(0,1fr) var(--chat)}
+/* Leisten eingeklappt: Spalte weg, das Spiel bekommt den Platz */
+@media (min-width:901px){#app[data-side=zu],#app.local[data-side=zu]{--side:0px}#app[data-side=zu] .side{visibility:hidden}}
+@media (min-width:1241px){#app.local[data-chat=zu]{--chat:0px}#app[data-chat=zu] .chat{visibility:hidden;overflow:hidden}}
 .chat{grid-column:3;grid-row:2;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);min-height:0}
 .chat-head{display:flex;align-items:center;gap:6px;padding:9px 12px;border-bottom:1px solid var(--line)}
 .who{flex:1;display:grid;line-height:1.2}
@@ -503,17 +547,20 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 
 @media (max-width:1240px){
   #app.local{grid-template-columns:var(--side) minmax(0,1fr)}
-  #chatBtn{display:block}
-  .chat{position:absolute;z-index:5;top:44px;bottom:0;right:0;width:min(400px,94vw);transform:translateX(102%);transition:transform .2s;box-shadow:-10px 0 30px rgba(0,0,0,.25)}
+  .chat{grid-area:auto;position:absolute;z-index:5;top:44px;bottom:0;right:0;width:min(400px,94vw);transform:translateX(102%);transition:transform .2s;box-shadow:-10px 0 30px rgba(0,0,0,.25)}
   .chat.open{transform:none}
 }
 @media (max-width:900px){
   #app,#app.local{grid-template-columns:minmax(0,1fr);grid-template-rows:52px minmax(0,1fr)}
-  #panelBtn{display:inline-flex;min-width:40px;height:40px}
-  #panelBtn[aria-expanded=true]{background:var(--ink);color:var(--panel)}
+  .top{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  #panelBtn,#chatBtn{min-width:40px;height:40px}
+  #panelBtn[aria-expanded=true],#chatBtn[aria-expanded=true]{background:var(--ink);color:var(--panel)}
   #panelBtn svg{width:20px;height:20px}
-  .gtitle{text-align:left}
-  .ver{display:none}
+  .gtitle{color:var(--ink);font-size:14px}
+  /* Die Bereiche stehen hier oben in der Schublade */
+  .areas{margin-bottom:4px}
+  .areas button{flex:1;flex-direction:column;gap:2px;min-width:0;height:48px;padding:0;font-size:12px}
+  .areas svg{width:18px;height:18px}
   .side{position:absolute;z-index:5;top:52px;bottom:0;left:0;width:min(340px,92vw);transform:translateX(-102%);transition:transform .2s;box-shadow:10px 0 30px rgba(0,0,0,.25)}
   .side.open{transform:none}
   .chat{top:52px}
@@ -558,8 +605,7 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .wide{width:100%}
 
 /* Projektstart */
-#newGame,.studio button{border:1px solid var(--line);border-radius:10px;background:var(--chip);color:var(--ink);padding:8px 12px;font:600 13px var(--font);cursor:pointer}
-#newGame{padding:5px 10px}
+.studio button{border:1px solid var(--line);border-radius:10px;background:var(--chip);color:var(--ink);padding:8px 12px;font:600 13px var(--font);cursor:pointer}
 .studio{color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:22px;width:min(610px,94vw);padding:clamp(16px,4vw,30px);box-shadow:0 24px 80px #0005}
 .studio::backdrop{background:#071115a8;backdrop-filter:blur(6px)}
 .studio form,.studio label{display:grid;gap:16px}
@@ -575,14 +621,10 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .studio [role=alert]:empty{display:none}
 .studio [aria-pressed=true],.studio [name=play]{background:var(--sig);color:var(--sig-ink);border-color:transparent}
 .studio button:disabled{opacity:.5;cursor:default}
-.studio button:enabled:hover,#newGame:hover{border-color:var(--sig-deep)}
+.studio button:enabled:hover{border-color:var(--sig-deep)}
 
 /* Lokale Werkstatt */
-#app.local .top{background:linear-gradient(115deg,var(--panel),var(--panel-2));box-shadow:0 1px 5px #0001}
-#app.local .brand{gap:10px}
-#app.local .gtitle{color:var(--mute);font-weight:500}
-.desk-open,.desk button{font:600 13px var(--font);border-radius:10px;border:1px solid var(--line);padding:9px 14px;background:var(--panel-2);color:var(--ink);cursor:pointer}
-.desk-open{padding:5px 12px;color:var(--sig-ink);background:var(--sig);border-color:transparent}
+.desk button{font:600 13px var(--font);border-radius:10px;border:1px solid var(--line);padding:9px 14px;background:var(--panel-2);color:var(--ink);cursor:pointer}
 .desk{width:min(670px,95vw);max-height:92dvh;border:1px solid var(--line);border-radius:24px;padding:clamp(16px,3vw,30px);box-shadow:0 24px 100px #0006;color:var(--ink);background:radial-gradient(ellipse at 90% 0%,#ffc21a12,transparent 47%),var(--panel)}
 .desk::backdrop{background:#090f16a6;backdrop-filter:blur(7px)}
 .desk header,.desk footer,.desk .review div{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -604,22 +646,10 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .desk dd{margin:0;text-align:right;font:13px var(--mono);overflow-wrap:anywhere}
 .desk .go{background:var(--sig);color:var(--sig-ink)}
 .desk button:disabled{opacity:.45;cursor:default}
-.desk button:enabled:hover,.desk-open:hover{box-shadow:inset 0 0 0 1px var(--sig-deep)}
-@media(max-width:620px){#app.local .brand b,#app.local .brand .logo{display:none}.desk-grid{grid-template-columns:1fr}#app.local .top,#app.local .brand{gap:4px}#app.local .gtitle{display:none}}
-.workspace-modes{display:none}
+.desk button:enabled:hover{box-shadow:inset 0 0 0 1px var(--sig-deep)}
+@media(max-width:620px){.brand b,.gtitle::before{display:none}.desk-grid{grid-template-columns:1fr}}
 .instant-module,.local-match{border:none;background:none;color:var(--ok);font:600 12px var(--font);cursor:pointer;text-align:left;padding:6px 0}
 .instant-module:hover,.local-match:hover{text-decoration:underline}
-@media(min-width:1241px){
-  .workspace-modes{display:flex;padding:3px;border-radius:10px;background:var(--chip);gap:2px}
-  .workspace-modes button{border:0;background:transparent;color:var(--mute);font:600 12px var(--font);padding:6px 12px;border-radius:7px;cursor:pointer}
-  .workspace-modes button:hover{color:var(--ink)}
-  .workspace-modes [aria-pressed=true]{color:var(--ink);background:var(--panel);box-shadow:0 1px 5px #0002}
-  #app.local[data-layout=create]{grid-template-columns:0 minmax(0,1fr) 380px}
-  #app.local[data-layout=dev]{grid-template-columns:var(--side) minmax(0,1fr) 0}
-  #app.local[data-layout=play]{grid-template-columns:0 minmax(0,1fr) 0}
-  #app.local[data-layout=create] .side,#app.local[data-layout=play] .side,
-  #app.local[data-layout=dev] .chat,#app.local[data-layout=play] .chat{visibility:hidden}
-}
 
 .world-options,.world-plan:not([hidden]){display:grid;align-items:end;grid-template-columns:1fr 82px 44px;gap:10px}
 .world-options select,.world-options input{font:14px var(--font);height:42px;width:100%;border:1px solid var(--line);border-radius:11px;color:var(--ink);background:var(--panel-2);padding:0 10px}
@@ -634,13 +664,13 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .packs .queue{margin:10px 0;color:var(--mute)}
 .packs :is(.installed,.queue)>div{display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid var(--line);padding:7px 0;overflow-wrap:anywhere}
 .packs button{flex:none}
+.bench .row{display:flex;align-items:center;gap:8px}
 .bench select{background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px}
 .bench ol{list-style:none;padding:0;font:11px/1.6 var(--mono);color:var(--mute)}
 .bench li:first-child{color:var(--ink);font-weight:600}
 .desk .report:not(:empty){font-size:13px;margin:12px 0;padding:12px;background:var(--panel-2);border-radius:10px;line-height:1.75}
 .desk .report button{margin-top:8px}
 
-.forge-launch{border:1px solid var(--line);border-radius:10px;padding:5px 11px;background:var(--panel-2);color:var(--ok);font:650 13px var(--font);cursor:pointer;white-space:nowrap}
 .forge .forge-row,.forge footer,.forge .versions>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
 .forge .versions>div{justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}
 .forge .versions span{flex:1;overflow-wrap:anywhere;font-size:13px}
@@ -653,7 +683,6 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .forge .quick:not([hidden]){padding:12px;background:var(--panel-2);border-radius:12px}
 .forge .quick p{margin-top:0}
 .forge .plan{font-size:14px;line-height:1.9}
-@media(max-width:620px){#app.local .brand button,.forge-launch{font-size:11px;padding:6px}}
 .forge .versions pre{flex-basis:100%;max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;background:var(--panel-2);padding:10px;font:12px/1.5 var(--mono)}
 
 /* Spielbibliothek */

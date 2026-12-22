@@ -1,4 +1,4 @@
-// Spieler-Einstellungen aus der Werkstatt (Reiter „Ansicht“), für alle Spiele gleich. Ohne three.js.
+// Spieler-Einstellungen aus der Werkstatt (Reiter „Stil & Grafik“ und „Spiel“), für alle Spiele gleich. Ohne three.js.
 // Der Hub schreibt sie (gespeichert in 'spielwerk-ansicht' + 'spielwerk-grafik-eigen'), das Kit liest sie live:
 // styles.js (Licht, Schatten, Nebel, Himmel), post.js (Effekte, Farbe, Auflösung), materials.js (Texturen),
 // fx.js (Partikel), Deko/LOD in den Kits, Kameras (Abstand), Maus-Blick (Empfindlichkeit, Y umkehren).

@@ -104,7 +104,8 @@ export function mountForge({ project, editor, input, launch, api }) {
     if (next.error) { note.textContent = next.error; return }
     $('.go').disabled = !!next.active
     $('.stop').hidden = !next.active
-    launch.textContent = next.active ? 'Forge · ' + next.done + ' ✓' : next.versions.some(v => v.key !== next.current && v.parent) ? 'Forge · Verlauf' : 'Versionen'
+    launch.querySelector('span').textContent = next.active ? 'Baut · ' + next.done + ' ✓' : 'Versionen'
+    launch.classList.toggle('neu', !next.active && next.versions.some(v => v.key !== next.current && v.parent)) // Punkt: es gibt frühere Stände
     $('.status').textContent = (next.message || 'Bereit') + (next.tokens ? ' · ' + next.tokens + ' Ein-/Ausgabe-Tokens' : '')
     const signature = JSON.stringify(next)
     if (revision !== signature) {

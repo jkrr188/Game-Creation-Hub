@@ -18,7 +18,7 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 - `games/<slug>/game.js`: Spec (Teile per ID) + Hooks (`on:`). Neues Spiel: `docs/rezepte/neues-spiel.md` (Vorlage `games/_vorlage/`, Eintrag in `src/hub/main.js`).
 - Hooks sehen die Szene nur über `g`: eigene Teile mit `g.add(g.build.gate(…), { x, z, yaw, solid })` oder `g.THREE`-Meshes (kit-api §4); feste Requisiten `world.props: [{ id, pos: [x, z], yaw }]`.
 - `src/kit/`: fertige Systeme (runtime = Auto, moto = Motorrad, foot = Ego-Shooter, huepf = 3D-Hüpfspiel, bau = Häuser/Möbel/Stadtviertel, physics, styles, materials, assets, models, fx, audio, input, post, tiers). Wenn ein Spiel etwas Neues braucht: Kit erweitern und `docs/kit-api.md` mitpflegen.
-- `src/hub/`: Oberfläche (Werkstatt-Leiste + Vorschau).
+- `src/hub/`: Oberfläche (Werkstatt-Leiste + Vorschau). Oben vier Bereiche (`src/hub/bereiche.js`, Tabelle `BEREICHE`): **Spielen** (Spiel: Blick/Ton/Tempo + Bibliothek, Tasten) · **Bauen** (Werte, Fertig, Neues Spiel/Bausteine/Versionen, Chat) · **Aussehen** (Stil & Grafik = `#tab-ansicht`, Assets) · **Mehr** (System, Einstellungen, Technik). Zu einem Reiter springen: `zeigeReiter('tab-…')`. Neuer Reiter = Zeile in `BEREICHE` + `tests/fixtures/bereiche.mjs`.
 - `npm run check` prüft u. a., dass Doku, Rezepte, Bibliotheks-Liste und Spiele zusammenpassen (`tests/docs.mjs`, `--fix` schreibt die Material-Liste neu).
 
 ## Regler (tune)
@@ -27,18 +27,18 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 
 ## Assets (Modelle, Böden, Himmel)
 - **Textur-Bibliothek zuerst**: 53 CC0-PBR-Materialien + 2 HDRI-Himmel in `assets/library/` (Liste in `docs/kit-api.md` §7, Quelle `assets/library/library.json`). Spec `world.ground: 'lib:gras_kurz'`, Code `applyMat(mesh, 'backstein_rot', { size: 4 })`. `npm run build` kopiert sie nach `dist/hub/assets/library/`.
-- Hub → Assets → „Assets suchen“ (nur lokal): KI (Haiku, ohne Werkzeuge) macht Suchwörter, `tools/asset-search.mjs` sucht auf Sketchfab + Poly Haven + ambientCG (nur CC0/CC-BY), Bilder über `/api/assets/thumb`. Vorschläge: `assetIdeas` im Spec.
+- Hub → Aussehen → Assets → „Assets suchen“ (nur lokal): KI (Haiku, ohne Werkzeuge) macht Suchwörter, `tools/asset-search.mjs` sucht auf Sketchfab + Poly Haven + ambientCG (nur CC0/CC-BY), Bilder über `/api/assets/thumb`. Vorschläge: `assetIdeas` im Spec.
 - Download nach `games/<slug>/assets/<name>/` + `herkunft.json` + Zeile in `CREDITS.md` (muss bleiben). Sketchfab-Token liegt in `.spielwerk/sketchfab-token` (nie ausgeben).
 - „Einbauen lassen“ schickt Claude den Auftrag; Böden/Himmel auch „Sofort anwenden“ (live bis Neuladen), „Behalten“ schickt die Spec-Zeile. Einbau-Felder (`player.model`, `bike.model`, `world.model`, `world.ground`, `track.surface`, `world.sky`, `world.scenery`): `docs/kit-api.md` §3 + §6.
 - `npm run build` kopiert `games/*/assets/**` nach `dist/hub/games/…`; der lokale Dienst liefert neue Assets sofort. Neue Assets lösen kein Neuladen aus, erst die Code-Änderung.
 
 ## Grafik (Kino-Look, GPU)
-- Stufen Niedrig · Mittel · Hoch · Ultra · Kino (Kino nur von Hand; `src/kit/tiers.js`), Nachbearbeitung in `src/kit/post.js` (TSL/RenderPipeline: GTAO/SSGI, SSR, Lichtstrahlen, Kanten, TAA/TAAU, FSR 1, Tiefen-/Bewegungsunschärfe, Glühen, Linsenreflexe, Auto-Belichtung, Farblook, Stil-Looks). 15 Art-Styles (Basis Toon/Low-Poly/Realistisch, `styleBase`; Stil-Kacheln mit Vorschaubild in Ansicht → Darstellung), Looks in `src/kit/looks.js`.
+- Stufen Niedrig · Mittel · Hoch · Ultra · Kino (Kino nur von Hand; `src/kit/tiers.js`), Nachbearbeitung in `src/kit/post.js` (TSL/RenderPipeline: GTAO/SSGI, SSR, Lichtstrahlen, Kanten, TAA/TAAU, FSR 1, Tiefen-/Bewegungsunschärfe, Glühen, Linsenreflexe, Auto-Belichtung, Farblook, Stil-Looks). 15 Art-Styles (Basis Toon/Low-Poly/Realistisch, `styleBase`; Stil-Kacheln mit Vorschaubild in Aussehen → Stil & Grafik → Darstellung), Looks in `src/kit/looks.js`.
 - Grafik-Regler + Profile je Spiel-Art: `src/hub/gfx.js` (Spec `graphics: { preset }`), eigene Werte in `spielwerk-grafik-eigen`, Profil in `spielwerk-grafik-profil`. Auf „Auto“ laufen SSR/SSGI/Strahlen nur mit WebGPU.
 - Sonne + Himmel für Realistisch: `world.light` / `world.sky` (Werte und Beispiele `docs/kit-api.md` §6). Spiele sollen in Realistisch + Ultra schön sein.
 - Stufe beim ersten Start automatisch nach GPU (`src/hub/gpu.js`: Software → Niedrig, eingebaut → Mittel, RTX/RX → Ultra), Jonis Wahl bleibt (`spielwerk-grafik`), auf Hoch/Ultra 5 s unter 40 fps → eine Stufe runter. Tests: `#q=ultra` erzwingt.
 - GPU-Hinweis oben im Spiel bei Software/eingebauter GPU/ohne WebGPU. `start-spielwerk.sh` öffnet die Spielwerk-App (sonst Chrome als App-Fenster) mit WebGPU/Vulkan, NVIDIA per PRIME-Offload (`SPIELWERK_DRYRUN=1` zeigt nur den Befehl). System-Reiter zeigt „Läuft in“ + WebGPU; in der App nennt der Hinweis keine Chrome-Schalter.
-- Fotomodus: F / Ansicht → Darstellung → Fotomodus „Starten“ (Esc raus), `__hub.photo`.
+- Fotomodus: F / Aussehen → Stil & Grafik → Darstellung → Fotomodus „Starten“ (Esc raus), `__hub.photo`.
 
 ## Regeln
 - Nichts per CDN laden, alles bündeln. Keine fetch-Aufrufe an fremde Hosts.
