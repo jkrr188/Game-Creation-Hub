@@ -17,6 +17,7 @@ import { buildHero, animateHero } from './held.js'
 import { createLevel, blobTex, setTopSet } from './level.js'
 import { createHuepfHud } from './hud.js'
 import { ergebnis, fehlerListe } from '../ergebnis.js'
+import { rekordeFuer } from '../rekorde.js'
 
 export { huepfSetup, HERO, CAM, TEILE, zeit } from './data.js'
 
@@ -70,14 +71,19 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
     record: (name, v, { lower = false } = {}) => record(name, v, lower),
     end: (o = {}) => finish(o),
   }
-  function record(name, v, lower) {
-    const k = `spielwerk-rekord:${slug}:${name}`
-    let best = null; try { best = JSON.parse(localStorage.getItem(k)) } catch { }
-    const neu = best == null || (lower ? v < best : v > best)
-    if (neu) { best = v; try { localStorage.setItem(k, JSON.stringify(v)) } catch { } }
-    return { best, neu }
+  // Rekorde im Kit-Spielstand (rekorde.<name>); der alte Schlüssel spielwerk-rekord:<slug>:<name> wird beim ersten Zugriff
+  // auf diesen Namen übernommen und bleibt stehen. Der Geist der Bestzeit bleibt unter spielwerk-geist:<slug>.
+  const rek = rekordeFuer(hud, slug)
+  const rekKey = name => {
+    const key = String(name)
+    rek.uebernehmeAlt([{ schluessel: `spielwerk-rekord:${slug}:${key}`, nach: ['rekorde', key], lese: t => { const v = JSON.parse(t); return typeof v === 'number' ? v : undefined } }])
+    return key
   }
-  const peek = name => { try { return JSON.parse(localStorage.getItem(`spielwerk-rekord:${slug}:${name}`)) } catch { return null } }
+  function record(name, v, lower) {
+    const r = rek.rekord(rekKey(name), v, { besser: lower ? 'kleiner' : 'groesser' })
+    return { best: r.best, neu: r.neu, alt: r.alt }
+  }
+  const peek = name => rek.bestwert(rekKey(name))
 
   // ---------- Welt ----------
   let level = null, groundTex = null
@@ -380,14 +386,14 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
     const card = o.text ? null : { stars: g.stars, total: level.stars.length, coins: g.coins, deaths: g.deaths, time: zeit(t), best: zeit(best.best), neu: best.neu }
     finish({
       card,
-      ergebnis: ergebnis(true, 'ziel', [
+      ergebnis: { ...ergebnis(true, 'ziel', [
         { name: 'Zeit', wert: zeit(t) },
         { name: 'Bestzeit', wert: zeit(best.best) },
         { name: 'Sterne', wert: `${g.stars} von ${level.stars.length}` },
         { name: 'Münzen', wert: g.coins },
         { name: 'Abstürze', wert: g.deaths },
         { name: 'Punkte', wert: g.score },
-      ]),
+      ]), rekord: best.neu && best.alt != null }, // Rekord = eine frühere Zeit unterboten, nicht der erste Lauf
       title: o.title || (all ? 'Perfekt!' : 'Geschafft!'),
       text: o.text || `${starsTxt}\n${g.stars} von ${level.stars.length} Sternen${g.coins ? ` · ${g.coins} Münzen` : ''}\nZeit ${zeit(t)}${best.neu ? ' · Neue Bestzeit!' : ` · Bestzeit ${zeit(best.best)}`}${g.deaths ? `\n${g.deaths}× abgestürzt` : ''}`,
     }, 2600)
@@ -749,6 +755,8 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
     async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; applyLook(); return true },
     world: () => ({ model: null, ground: groundTex?.set.dir || null, sky: !!ctx.sky, size: Math.round(level.bounds.getSize(new THREE.Vector3()).length()), groundY: (x, z) => groundY(x, z) }),
     g, errors: () => fehler.liste, player: () => pl,
+    // Für den Startschirm: [{ name, wert }]
+    bestwerte: () => { const z = peek('zeit'), st = peek('sterne'); return [{ name: 'Bestzeit', wert: z == null ? null : zeit(z) }, { name: 'Meiste Sterne', wert: st == null ? null : level ? `${st} von ${level.stars.length}` : String(st) }] },
     // Helfer für Tests und eigene Spiele
     huepf: { get level() { return level }, teleport: (x, y, z, yaw) => teleport(x, y, z, yaw), cam, freeDist: (yaw, pitch, dist) => freeDist(yaw, pitch, dist), die: w => die(w), win: () => win(), hero: () => hero, ghost: () => ghostMesh },
     dispose() {

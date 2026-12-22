@@ -143,3 +143,36 @@ assert(reverse.v < 0)
   })
   console.log('Rallye-Ende:', ziel.title, JSON.stringify(ziel.ergebnis.werte), '· errors()-Liste OK')
 }
+
+// Bestzeit + Zwischenzeiten im Kit-Spielstand (src/kit/rally/ende.js rallyBestzeit): der alte Schlüssel
+// 'pass17:v3:<slug>:[…]' mit { time, splits } wird einmal übernommen und bleibt stehen; das Probespiel speichert nichts.
+{
+  const { rallyBestzeit } = await import('../src/kit/rally/ende.js')
+  const { rekordeFuer, kurz } = await import('../src/kit/rekorde.js')
+  const ls = new Map()
+  globalThis.localStorage = {
+    getItem: (k) => (ls.has(k) ? ls.get(k) : null),
+    setItem: (k, v) => ls.set(k, String(v)),
+    removeItem: (k) => ls.delete(k),
+  }
+  const record = 'pass17:v3:rallye:' + JSON.stringify([spec.world.seed, 0, 1800, 7, 1, 1, 1, 1])
+  ls.set(record, JSON.stringify({ time: 101.5, splits: [33.1, 68.2] }))
+  const b = rallyBestzeit(rekordeFuer({}, 'rallye'), record)
+  assert.deepEqual(b.best(), { time: 101.5, splits: [33.1, 68.2] }, 'alte Bestzeit samt Zwischenzeiten übernommen')
+  const stand = JSON.parse(ls.get('spielwerk-save:rallye'))
+  assert.equal(stand.rekorde['pruefung:' + kurz(record)], 101.5)
+  assert.ok(stand.migriert[record])
+  assert.ok(ls.has(record), 'alter Schlüssel bleibt stehen')
+  assert.deepEqual(b.melde(110, [40, 80]), { neu: false, alt: 101.5, best: 101.5 })
+  const probe = rallyBestzeit(rekordeFuer({ shell: { probe: true, speicher: rekordeFuer({}, 'rallye').speicher } }), record)
+  assert.equal(probe.melde(90, [30, 60]).neu, true)
+  assert.deepEqual(b.best(), { time: 101.5, splits: [33.1, 68.2] }, 'Probespiel speichert nichts')
+  assert.deepEqual(b.melde(99.25, [32, 66]), { neu: true, alt: 101.5, best: 99.25 })
+  assert.deepEqual(rallyBestzeit(rekordeFuer({}, 'rallye'), record).best(), { time: 99.25, splits: [32, 66] })
+  // kaputter alter Eintrag: nichts übernommen, keine Ausnahme
+  const kaputt = 'pass17:v3:rallye:kaputt'
+  ls.set(kaputt, '{nicht json')
+  assert.equal(rallyBestzeit(rekordeFuer({}, 'rallye'), kaputt).best(), null)
+  delete globalThis.localStorage
+  console.log('Rallye-Bestzeit: alter Schlüssel mit Zwischenzeiten übernommen, Probespiel speichert nichts')
+}

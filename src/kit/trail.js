@@ -5,6 +5,7 @@ import { applyStyle } from './styles.js'
 import { course, drive } from './trail-math.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ergebnis, fehlerListe } from './ergebnis.js'
+import { kurz, rekordeFuer } from './rekorde.js'
 
 function vehicle(bike) {
   const parts = [],
@@ -277,20 +278,25 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
     g.score = Math.floor(p.points)
     if (p.s >= r.length) ende()
   }
+  // Bestzeit je Strecke (Seed + Streckenwerte) im Kit-Spielstand unter rekorde.zeit:<kurz>; die alte Zeit unter
+  // 'trail:<slug>[seed, route]' wird beim ersten Lesen übernommen (der alte Schlüssel bleibt stehen)
+  const rek = rekordeFuer(hud, spec.slug)
+  function zeitKey() {
+    const id = JSON.stringify([spec.world.seed, r])
+    rek.uebernehmeAlt([{ schluessel: 'trail:' + spec.slug + id, nach: ['rekorde', 'zeit:' + kurz(id)], lese: t => (Number(t) > 0 ? Number(t) : undefined) }])
+    return 'zeit:' + kurz(id)
+  }
   // Ziel: Bestzeit merken, Ergebnis setzen, Endkarte
   function ende() {
     g.over = true
-    let best = p.time
-    try {
-      const id = 'trail:' + spec.slug + JSON.stringify([spec.world.seed, r])
-      best = Math.min(Number(localStorage.getItem(id)) || Infinity, p.time)
-      localStorage.setItem(id, best)
-    } catch {}
+    const rz = rek.rekord(zeitKey(), p.time, { besser: 'kleiner' }),
+      best = rz.best ?? p.time
     g.ergebnis = ergebnis(true, 'ziel', [
       { name: 'Zeit', wert: p.time.toFixed(2) + ' s' },
       { name: 'Bestzeit', wert: best.toFixed(2) + ' s' },
       { name: 'Punkte', wert: g.score },
     ])
+    g.ergebnis.rekord = rz.neu && rz.alt !== null // Rekord = eine frühere Zeit unterboten, nicht die erste Fahrt
     hud.gameOver(g.score, 0, {
       title: 'Ziel erreicht',
       text: p.time.toFixed(2) + ' s · Bestzeit ' + best.toFixed(2) + ' s · ' + g.score + ' Punkte',
@@ -317,6 +323,11 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
       fehler.fang('step', () => schritt(dt))
     },
     errors: () => fehler.liste,
+    // Für den Startschirm: [{ name, wert }]
+    bestwerte() {
+      const b = rek.bestwert(zeitKey())
+      return [{ name: 'Bestzeit', wert: b === null ? null : b.toFixed(2) + ' s' }]
+    },
     render,
     state: () => ({ ride: { ...p }, player: { p: body.position.toArray() } }),
     player: () => body,
@@ -354,7 +365,7 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
       }
       root.traverse((o) => {
         o.geometry?.dispose()
-        o.material?.dispose()
+        for (const m of [].concat(o.material || [])) m.dispose?.() // auch Mehrfach-Materialien (Array)
         o.dispose?.()
       })
     },

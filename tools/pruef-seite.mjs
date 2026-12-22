@@ -47,10 +47,11 @@ export function FAKTEN_FN() {
     stile: (lies(() => H.styles()) || []).length,
     touch: Array.isArray(def.touchLabels) || ['foot', 'huepf', 'moto', 'rally'].includes(laufzeit),
     himmel, licht,
+    // spec.shell === false: das Spiel bringt ein eigenes Menü mit (Motocross: rideMenu), Musik kommt trotzdem vom Hub
     shell: {
-      menue: !!shell,
+      menue: !!shell || def.shell === false,
       pause: !!shell,
-      musik: !!(shell && shell.musik),
+      musik: !!((shell && shell.musik) || lies(() => H.musik())),
       speicher: !!(shell && shell.fortschritt),
       ergebnisSchirm: !!shell || !frei,
     },

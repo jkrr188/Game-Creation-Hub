@@ -11,6 +11,7 @@
 //   'einstellungen' { zeilen: [{ key, label, typ: 'bereich' | 'schalter' | 'wahl', wert, min, max, schritt, einheit, optionen }] }
 //                   -> 'einstellung' ({ key, wert }), 'zurueck'. optionen: [{ id, name }] oder schlichte Werte.
 //   'abschluss'     { geschafft, sterne, zeilen: [{ label, wert, punkte }], neu: [name], naechste, checkpoint, rekord? }
+//                   ohne sterne keine großen Sterne; ohne punkte (in keiner Zeile, kein d.punkte) eine schlichte Liste Name · Wert
 //                   -> 'naechste', 'checkpoint', 'menue'
 //
 // - zeige() auf einen offenen Schirm frischt ihn auf und hält den Fokus. zu() ohne Namen schließt alles.
@@ -251,13 +252,20 @@ export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = nul
 
   function baueAbschluss(s, d) {
     const zeilen = d.zeilen || []
-    s.root.append(sterne(d.geschafft ? Math.max(0, Math.min(3, d.sterne || 0)) : 0, 'sw-m-gross'))
+    // Sterne nur mit Kampagne (d.sterne gesetzt); ohne sie zeigt der Schirm nur Werte und Rekord
+    if (d.sterne !== undefined && d.sterne !== null) s.root.append(sterne(d.geschafft ? Math.max(0, Math.min(3, d.sterne || 0)) : 0, 'sw-m-gross'))
     if (d.rekord) s.root.append(h('span', 'sw-m-rekord', 'Neuer Rekord'))
-    if (zeilen.length) {
+    // Mit Punkten je Zeile (Kampagne): Name · Wert · Punkte und Summe. Ohne (Rennen, Hüpfspiel): nur Name · Wert.
+    const mitPunkten = Number.isFinite(d.punkte) || zeilen.some(z => Number.isFinite(z.punkte))
+    if (zeilen.length && mitPunkten) {
       const w = h('div', 'sw-m-wertung')
       for (const z of zeilen) w.append(h('span', null, z.label), h('span', null, z.wert ?? ''), h('span', null, Number.isFinite(z.punkte) ? zahl(z.punkte) : ''))
       const summe = Number.isFinite(d.punkte) ? d.punkte : zeilen.reduce((n, z) => n + (Number.isFinite(z.punkte) ? z.punkte : 0), 0)
       w.append(h('span', 'sw-m-gesamt', 'Punkte'), h('span', 'sw-m-gesamt'), h('span', 'sw-m-gesamt', zahl(summe)))
+      s.root.append(w)
+    } else if (zeilen.length) {
+      const w = h('dl', 'sw-m-best')
+      for (const z of zeilen) w.append(h('dt', null, z.label), h('dd', null, z.wert ?? ''))
       s.root.append(w)
     }
     if (d.neu?.length) {

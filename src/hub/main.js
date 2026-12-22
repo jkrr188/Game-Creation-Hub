@@ -8,6 +8,7 @@ import { STYLES, styleId } from '../kit/styles.js'
 import { CATALOG } from '../kit/models.js'
 import { isCoarsePointer } from '../kit/input.js'
 import { checkStart } from './playcheck.js'
+import { fahrerFuer } from '../kit/fahrer.js'
 import { loadTune, mountTune, mountGroups, setupSearch, store, same } from './tune.js'
 import { mountKeys } from './keys.js'
 import { PREFS, setPrefs } from '../kit/prefs.js'
@@ -62,7 +63,7 @@ let tier = hashTier || null, tierDowngraded = false
 const webglForced = /webgl/.test(location.hash)
 
 let api = null, running = false, wantedState = null
-// Kampagne (nur bei game.kampagne): Missionswahl, Pause, Abschluss und Musik hängen an hud.shell – siehe boot()
+// Rahmen für jedes Spiel (Startschirm, Pause, Abschluss, Musik, Spielstand) hängt an hud.shell – siehe boot()
 let shell = null, menue = null, musik = null, auswahl = null
 let setView = null, setDisp = null, zeigePause = null, zeigeAbschluss = null, weiterSpielen = null, wartFang = false
 // „Sofort anwenden“ aus dem Assets-Reiter: Boden/Himmel live im laufenden Spiel, bleibt bis zum Neuladen
@@ -111,7 +112,7 @@ const VIEW_ROWS = [
   { group: 'Ton', key: 'vol', label: 'Gesamt', min: 0, max: 100, step: 5, unit: '%', def: 100, search: 'lautstärke volume master' },
   { group: 'Ton', key: 'sfx', label: 'Effekte', min: 0, max: 100, step: 5, unit: '%', def: 100, hint: 'Schüsse, Treffer, Sprünge, Jubel', search: 'lautstärke sound' },
   CAPS.engine && { group: 'Ton', key: 'engine', label: 'Motor', min: 0, max: 100, step: 5, unit: '%', def: 100, search: 'lautstärke motor' },
-  game.kampagne && { group: 'Ton', key: 'music', label: 'Musik', min: 0, max: 100, step: 5, unit: '%', def: 60, hint: 'Musik im Menü und im Einsatz', search: 'lautstärke musik soundtrack' },
+  { group: 'Ton', key: 'music', label: 'Musik', min: 0, max: 100, step: 5, unit: '%', def: 60, hint: 'Musik im Menü und im Spiel', search: 'lautstärke musik soundtrack' },
   { group: 'Spiel', key: 'speed', label: 'Spieltempo', min: 0.25, max: 2, step: 0.05, unit: '×', def: 1, digits: 2, hint: 'Zeitlupe oder Zeitraffer (Physik bleibt genau)', search: 'zeitlupe zeit' },
 ].filter(Boolean)
 const validFor = (r, v) => typeof v === typeof r.def && (r.type !== 'choice' || r.options.some(o => o[0] === v)) && (typeof v !== 'number' || (v >= Math.min(r.min, r.max) && v <= Math.max(r.min, r.max)))
@@ -382,7 +383,7 @@ const hud = {
     const a = s.chips ?? s.ammo.map(x => x.n === Infinity ? '<b>MG ∞</b>' : `<b>🚀 ${x.n}</b>`).join('')
     if ($('ammo').innerHTML !== a) $('ammo').innerHTML = a
   },
-  gameOver(score, wave, o = {}) { $('overHead').textContent = o.title || 'Wrack!'; $('overTxt').textContent = o.text ?? `${score.toLocaleString('de-DE')} Punkte${wave ? ` · bis Welle ${wave}` : ''}`; $('overOv').classList.remove('hidden'); if (o.ergebnis) zeigeAbschluss?.(o.ergebnis) },
+  gameOver(score, wave, o = {}) { $('overHead').textContent = o.title || 'Wrack!'; $('overTxt').textContent = o.text ?? `${score.toLocaleString('de-DE')} Punkte${wave ? ` · bis Welle ${wave}` : ''}`; $('overOv').classList.remove('hidden', 'wertung'); if (o.ergebnis || !shell?.kampagne) zeigeAbschluss?.(o.ergebnis || null) },
 }
 
 // ---------- Start ----------
@@ -528,18 +529,25 @@ async function boot() {
   let mxMenu
   let mxMode = 0, parkId = parks[0].id
 
-  // ---------- Kampagne: Missionswahl beim Start, Pause-Schirm, Abschluss, Musik ----------
-  // Alles hängt an game.kampagne (src/kit/mission.js); die Laufzeit bekommt es als hud.shell.
+  // ---------- Rahmen: Startschirm, Pause, Einstellungen, Abschluss, Musik, Spielstand (src/kit) ----------
+  // Für jedes Spiel; die Laufzeit bekommt ihn als hud.shell. spec.shell === false: das Spiel hat ein eigenes Menü
+  // (Motocross: rideMenu) und bekommt nur Musik und Spielstand. Mit game.kampagne kommen Missionswahl,
+  // Missions-Spec und Freischaltungen dazu (src/kit/mission.js).
   let missionSpec = null, zeigeStart = null, speicher = null, probeStart = false, probeLauf = null, probeBilder = null
   const starter = new Set() // beimStart-Hörer: laufen synchron im Klick auf den Start-Knopf (Maus-Fang)
-  if (game.kampagne) {
-    const [sp, mi, mu, me] = await Promise.all([import('../kit/speicher.js'), import('../kit/mission.js'), import('../kit/musik.js'), import('../kit/menue.js')])
-    const K = game.kampagne
-    speicher = sp.createSpeicher(slug)
-    const fortschritt = sp.createFortschritt(speicher, K)
-    missionSpec = mi.missionSpec
-    musik = mu.createMusik(audio)
-    auswahl = fortschritt.letzte()
+  const K = game.kampagne || null, art = rally ? 'rally' : RT
+  const [sp, mu, me, mi] = await Promise.all([import('../kit/speicher.js'), import('../kit/musik.js'),
+    game.shell !== false ? import('../kit/menue.js') : null, K ? import('../kit/mission.js') : null])
+  speicher = sp.createSpeicher(slug)
+  const fortschritt = sp.createFortschritt(speicher, K)
+  musik = mu.createMusik(audio)
+  const stueck = mu.stueckFuer(art, game) // Musik im Spiel: foot → einsatz, Fahren → rennen, huepf → huepf
+  if (!me) {
+    // Eigenes Menü: nur das Ende klingt aus
+    zeigeAbschluss = e => { musik.stopp(1.2); if (e) musik.akzent(e.geschafft ? 'sieg' : 'niederlage') }
+  } else {
+    missionSpec = mi?.missionSpec || null
+    auswahl = K ? fortschritt.letzte() : null
     let baut = false, cpStand = null, naechsteId = null
     const melde = e => { console.error(e); hud.toast('Das ging nicht: ' + (e?.message || e), 2600) }
     // Ein Umbau zur Zeit; solange bleibt der Start-Knopf gesperrt (das neue Spiel muss erst seine Hörer anmelden)
@@ -548,13 +556,15 @@ async function boot() {
       baut = true; $('playBtn').disabled = true
       try { await fn() } finally { baut = false; $('playBtn').disabled = false }
     }
-    // Mission oder Stufe wechseln: Spiel neu bauen und die Einsatzbesprechung zeigen. Ton und Maus-Fang kommen danach
-    // aus dem Klick auf „Einsatz starten“. Ob die Mission schon offen ist, prüft nur das Menü.
+    // Zurück zum Startschirm (mit Kampagne: Mission oder Stufe wechseln): Spiel neu bauen, Ton und Maus-Fang kommen
+    // danach aus dem Klick auf den Start-Knopf. Ob eine Mission schon offen ist, prüft nur das Menü.
     const neustart = async (wahl, { checkpoint = null } = {}) => {
-      if (wahl?.mission != null && !K.missionen.some(m => m.id === wahl.mission)) throw new Error(`Mission „${wahl.mission}“ gibt es nicht.`)
+      if (K && wahl?.mission != null && !K.missionen.some(m => m.id === wahl.mission)) throw new Error(`Mission „${wahl.mission}“ gibt es nicht.`)
       await einzeln(async () => {
-        auswahl = { mission: wahl?.mission ?? auswahl.mission, stufe: typeof wahl?.stufe === 'string' && wahl.stufe ? wahl.stufe : auswahl.stufe }
-        if (!probeStart) fortschritt.merke(auswahl)
+        if (K) {
+          auswahl = { mission: wahl?.mission ?? auswahl.mission, stufe: typeof wahl?.stufe === 'string' && wahl.stufe ? wahl.stufe : auswahl.stufe }
+          if (!probeStart) fortschritt.merke(auswahl)
+        }
         running = false
         document.exitPointerLock?.()
         $('startOv').classList.remove('hidden')
@@ -564,34 +574,45 @@ async function boot() {
       })
     }
     shell = hud.shell = {
-      kampagne: K, fortschritt, musik, probe: false,
-      auswahl: () => ({ ...auswahl }), neustart, laeuft: () => running,
+      kampagne: K, fortschritt, speicher, musik, probe: false,
+      auswahl: () => auswahl ? { ...auswahl } : null, neustart, laeuft: () => running,
       beimStart(fn) { starter.add(fn); return () => starter.delete(fn) },
     }
-    zeigeStart = () => menue.zeige('missionen', {
+    // Ohne Kampagne: Bestwerte des Spiels (api.bestwerte, Trail/Rallye/Hüpf) über dem Start-Knopf des Hubs
+    const bestwerte = () => { try { return api?.bestwerte?.() || [] } catch (e) { console.error(e); return [] } }
+    zeigeStart = K ? () => menue.zeige('missionen', {
       missionen: K.missionen.map(m => { const st = fortschritt.mission(m.id); return { id: m.id, name: m.name, ort: m.ort, text: m.text, offen: fortschritt.offen(m.id), sterne: st.sterne, bestZeit: st.bestZeit } }),
       gewaehlt: auswahl.mission, stufe: auswahl.stufe, sterneGesamt: fortschritt.sterneGesamt(),
-    })
+    }) : () => menue.zeige('start', { titel: '', bestwerte: bestwerte(), knopf: null })
     zeigePause = () => {
-      const stand = api.state().mission
+      const stand = api.state?.()?.mission
       cpStand = stand?.checkpoint ? stand : null
       document.exitPointerLock?.() // sonst erreicht die Maus die Knöpfe nicht
       menue.zeige('pause', { ziele: api.g.einsatz?.mission?.ziele?.() || [], checkpoint: !!cpStand })
     }
     // 'waffe:mp' → 'Maschinenpistole': Namen aus den Tabellen der Laufzeit, sonst die Kennung
-    const tabellen = RT === 'foot' ? await import('../kit/foot/data.js') : null
-    const freiName = key => { const [art, id] = String(key).split(':'); return (art === 'waffe' ? tabellen?.WEAPONS : tabellen?.ATTACHMENTS)?.[id]?.name || id || key }
+    const tabellen = K && RT === 'foot' ? await import('../kit/foot/data.js') : null
+    const freiName = key => { const [typ, id] = String(key).split(':'); return (typ === 'waffe' ? tabellen?.WEAPONS : tabellen?.ATTACHMENTS)?.[id]?.name || id || key }
+    const wertText = w => typeof w === 'number' ? nf(w, Number.isInteger(w) ? 0 : 2) : String(w)
+    // e = g.ergebnis der Laufzeit; ohne Kampagne { geschafft, werte: [{ name, wert }], rekord }, ohne Ergebnis null
     zeigeAbschluss = e => {
-      const next = K.missionen[K.missionen.findIndex(m => m.id === e.mission) + 1]
-      naechsteId = e.geschafft && next && fortschritt.offen(next.id) ? next.id : null
-      cpStand = e.checkpoint || null
-      menue.zeige('abschluss', { geschafft: !!e.geschafft, sterne: e.sterne, zeilen: e.zeilen, punkte: e.punkte, neu: (e.neu || []).map(freiName), naechste: !!naechsteId, checkpoint: !!cpStand })
-      musik.stopp(1.2); musik.akzent(e.geschafft ? 'sieg' : 'niederlage')
+      if (K && e) {
+        const next = K.missionen[K.missionen.findIndex(m => m.id === e.mission) + 1]
+        naechsteId = e.geschafft && next && fortschritt.offen(next.id) ? next.id : null
+        cpStand = e.checkpoint || null
+        menue.zeige('abschluss', { geschafft: !!e.geschafft, sterne: e.sterne, zeilen: e.zeilen, punkte: e.punkte, neu: (e.neu || []).map(freiName), naechste: !!naechsteId, checkpoint: !!cpStand })
+      } else {
+        naechsteId = null; cpStand = null
+        const zeilen = (e?.werte || []).map(w => ({ label: w.name, wert: wertText(w.wert) }))
+        menue.zeige('abschluss', { geschafft: !!e?.geschafft, zeilen, rekord: !!e?.rekord })
+        $('overOv').classList.toggle('wertung', zeilen.length > 0) // die Tabelle ersetzt den Text der Endkarte
+      }
+      musik.stopp(1.2); if (e) musik.akzent(e.geschafft ? 'sieg' : 'niederlage')
     }
     // Einstellungen im Spiel-Menü: dieselben Werte wie im Reiter „Ansicht“
     const zeilen = () => [
       { key: 'quality', label: 'Grafikstufe', typ: 'wahl', wert: api?.quality || tier, optionen: Object.entries(TIER_NAMES).map(([id, name]) => ({ id, name })) },
-      ...['sens', 'invertY', 'fov', 'vol', 'sfx', 'music'].map(k => VIEW_ROWS.find(r => r.key === k)).filter(Boolean)
+      ...['sens', 'invertY', 'fov', 'vol', 'sfx', 'engine', 'music'].map(k => VIEW_ROWS.find(r => r.key === k)).filter(Boolean)
         .map(r => ({ key: r.key, label: r.group === 'Ton' ? 'Ton: ' + r.label : r.label, typ: r.type === 'toggle' ? 'schalter' : 'bereich', wert: view[r.key], min: r.min, max: r.max, schritt: r.step, einheit: r.unit })),
     ]
     // Weiterspielen braucht den Maus-Fang, und den gibt der Browser nur zu einem Klick. Kommt er (noch) nicht, bleibt das
@@ -632,26 +653,29 @@ async function boot() {
     }
     menue = me.createMenue({
       startSlot: $('swStart'), endeSlot: $('swEnde'), pauseSlot: $('swPause'), titel: game.title,
+      // Ohne Kampagne führt „zurück“ zum Startschirm, nicht zu Missionen
+      worte: K || { einheiten: 'Hauptmenü' },
       auf(aktion, daten) {
         // Der erste Klick im Menü schaltet den Ton frei, ab dann läuft die Menü-Musik
         if (!audio.running) audio.unlock().then(ok => { metrics.audio = ok ? 'an' : 'blockiert'; if (ok && !running) musik.start('menue') })
         try { AKTION[aktion]?.(daten)?.catch?.(melde) } catch (e) { melde(e) } // synchron: Maus-Fang braucht den Klick
       },
     })
-    $('startOv').classList.add('einsatz'); $('overOv').classList.add('einsatz')
-    $('playBtn').textContent = 'Einsatz starten'
+    $('overOv').classList.add('einsatz')
+    if (K) $('startOv').classList.add('einsatz')
+    $('playBtn').textContent = K ? menue.worte.starten : 'Los'
   }
   const startPreview=probe?({start})=>start(null):bootWithHot
   startPreview({
     schema: 1,
-    getState: () => api ? { ...api.state(), running, game: slug, ...(shell ? { auswahl: { ...auswahl } } : {}) } : null,
+    getState: () => api ? { ...api.state(), running, game: slug, ...(K ? { auswahl: { ...auswahl } } : {}) } : null,
     start: async (restored) => {
       if (restored?.game !== slug) restored = null // Stand gehört zu einem anderen Spiel
       metrics.zustand = restored ? 'wiederhergestellt' : 'neu'
       wantedState = restored
       // Kampagne: Mission und Stufe des gesicherten Stands (ohne das Feld gilt die zuletzt gewählte)
-      const w = shell && restored?.auswahl
-      if (w && game.kampagne.missionen.some(m => m.id === w.mission) && typeof w.stufe === 'string' && w.stufe) auswahl = { mission: w.mission, stufe: w.stufe }
+      const w = K && restored?.auswahl
+      if (w && K.missionen.some(m => m.id === w.mission) && typeof w.stufe === 'string' && w.stufe) auswahl = { mission: w.mission, stufe: w.stufe }
       await startGameWithHooks(restored)
       if (restored?.running) { running = true; $('startOv').classList.add('hidden') }
       else zeigeStart?.()
@@ -674,7 +698,8 @@ async function boot() {
       liveSpec.track=parkTrack(liveSpec.track,parkId)
       liveSpec.parkId=parkId
     }
-    if (shell) { shell.probe = probeStart; menue.zu('pause'); menue.zu('abschluss'); liveSpec = missionSpec(liveSpec, auswahl) }
+    if (shell) { shell.probe = probeStart; menue.zu('pause'); menue.zu('abschluss') }
+    if (missionSpec) liveSpec = missionSpec(liveSpec, auswahl)
     tuneUI?.started() // Neustart-Hinweis zurücksetzen: das neue Spiel nutzt die aktuellen Werte
     const next = runGame({ R, scene, camera, renderer, spec: liveSpec, audio, hud })
     await next.init(restore)
@@ -682,7 +707,7 @@ async function boot() {
     if (looks.featured.length) chosenStyle = api.style
     mxMenu?.launch()
     syncChips(); syncPause(); applyAniso()
-    musik?.start(running ? 'einsatz' : 'menue') // bleibt still, bis ein Klick den Ton freigeschaltet hat
+    musik?.start(running ? stueck : 'menue') // bleibt still, bis ein Klick den Ton freigeschaltet hat
   }
   // Neu bauen behält Stil, Grafik und Kamera aus der Ansicht
   const neuBauen = async restore => {
@@ -690,7 +715,7 @@ async function boot() {
     await startGameWithHooks(restore)
     if (prev) { if (prev.s !== api.style) api.setStyle(prev.s); if (prev.q !== api.quality) api.setQuality(prev.q); api.setCamera(prev.c); syncChips() }
   }
-  restartGame = async () => { await neuBauen(null); hud.toast('Neustart', 700) }
+  restartGame = async () => { await neuBauen(null); if (!running) zeigeStart?.(); hud.toast('Neustart', 700) } // Startschirm: Bestwerte der neuen Strecke
 
   if(rally){
     $('playBtn').textContent='Prüfung starten'
@@ -712,7 +737,7 @@ async function boot() {
   $('playBtn').onclick = async () => {
     for (const fn of [...starter]) { try { fn() } catch (e) { console.error(e) } } // synchron im Klick: die Laufzeit fängt die Maus
     const ok = await audio.unlock(); metrics.audio = ok ? 'an' : 'blockiert'; running = true; $('startOv').classList.add('hidden'); canvas.focus?.(); renderMetrics()
-    menue?.zu('missionen'); musik?.start('einsatz')
+    menue?.zu('missionen'); menue?.zu('start'); musik?.start(stueck)
   }
   if (slug === 'dreckflug-mx') {
     const play = $('playBtn')
@@ -721,6 +746,7 @@ async function boot() {
       running = true
       $('startOv').classList.add('hidden')
       canvas.focus?.()
+      musik.start(stueck) // still, solange der Ton noch nicht freigeschaltet ist – dann startet ihn audio.unlock() unten
     }
     $('ovPitch').textContent = 'Wähle deine Disziplin'
     const choices = document.createElement('div')
@@ -748,7 +774,7 @@ async function boot() {
         if (busy) return
         busy = true
         try {
-          audio.unlock().then(ok => { metrics.audio = ok ? "an" : "blockiert"; renderMetrics() })
+          audio.unlock().then(ok => { metrics.audio = ok ? "an" : "blockiert"; renderMetrics(); if (ok && running) musik.start(stueck) })
           if (mode !== mxMode || mode===1 && parkId!==picker.value) { mxMode = mode;parkId=picker.value; await startGameWithHooks(null) }
           mxMenu.launch()
           launch()
@@ -769,7 +795,7 @@ async function boot() {
       if(!running) document.exitPointerLock?.()
     })
   }
-  $('againBtn').onclick = async () => { await startGameWithHooks(null); running = true; musik?.start('einsatz') }
+  $('againBtn').onclick = async () => { await startGameWithHooks(null); running = true; musik?.start(stueck) }
 
   // Hauptschleife
   let last = performance.now(), acc = 0, metricT = 0, fpsT = 0
@@ -831,7 +857,8 @@ async function boot() {
       if (gpuQueue?.onSubmittedWorkDone) { inFlight++; const done = () => { inFlight = Math.max(0, inFlight - 1) }; gpuQueue.onSubmittedWorkDone().then(done, done) }
       if (running && !api.g.paused && !thumbs.busy && !thumbs.done.has(api.style) && t - thumbs.since > 2500 && !document.hidden) thumbs.grab?.(api.style)
     }
-    if (musik) { musik.intensitaet(api && running && !api.g.paused ? api.g.spannung || 0 : 0); musik.tick() }
+    // Spannung: Zu Fuß meldet g.spannung (Gegner, Treffer); andere Laufzeiten ohne eigenen Wert spielen mit Bass und Schlagwerk
+    if (musik) { musik.intensitaet(api && running && !api.g.paused ? api.g.spannung ?? (RT === 'foot' ? 0 : 0.55) : 0); musik.tick() }
     stats.frame(performance.now() - t + 0)
     metricT += realDt
     fpsT += realDt
@@ -900,20 +927,20 @@ async function boot() {
   // bild { fps, p95, bilder, stufe, aufloesung, ziel }. Der Spielstand der Kampagne bleibt unberührt (shell.probe).
   async function probespiel({ mission, stufe, gott = false, maxSchritte = 14400, echt = false, seed = 1 } = {}) {
     if (probeLauf) throw new Error('Es läuft schon ein Probespiel.')
-    if (RT !== 'foot') throw new Error('Für diese Laufzeit gibt es noch keinen Probespiel-Fahrer.')
     const H = window.__hub, warManual = H.manual, vorher = auswahl && { ...auswahl }
     let botSpiel = null
     probeLauf = { stopp: false }
     try {
-      const [{ spieleDurch, createAutopilot }, { footFahrer }] = await Promise.all([import('../kit/probebot.js'), import('../kit/foot/bot.js')])
+      const [{ spieleDurch, createAutopilot }, neuerFahrer] = await Promise.all([import('../kit/probebot.js'), fahrerFuer(art)])
+      if (!neuerFahrer) throw new Error('Für diese Laufzeit gibt es noch keinen Probespiel-Fahrer.')
       H.manual = !echt
       if (echt && !rafId) { last = performance.now(); rafId = requestAnimationFrame(frame) }
       probeStart = true
       try { if (shell) await shell.neustart({ mission, stufe }); else await neuBauen(null) } finally { probeStart = false }
-      menue?.zu('missionen'); $('startOv').classList.add('hidden'); running = true; musik?.start('einsatz')
-      const a = botSpiel = api, fahrer = footFahrer(a, { seed, gott })
+      menue?.zu('missionen'); menue?.zu('start'); $('startOv').classList.add('hidden'); running = true; musik?.start(stueck)
+      const a = botSpiel = api, fahrer = neuerFahrer(a, { seed, gott })
       const bericht = echt ? await echtLauf(a, fahrer, createAutopilot, maxSchritte) : await spieleDurch({ api: a, fahrer, maxSchritte })
-      return { ...bericht, mission: shell ? auswahl.mission : null, stufe: shell ? auswahl.stufe : null }
+      return { ...bericht, mission: K ? auswahl.mission : null, stufe: K ? auswahl.stufe : null }
     } finally {
       probeLauf = null; probeBilder = null; H.autopilot = null
       if (vorher) auswahl = vorher // die Wahl des Spielers gilt weiter
@@ -926,8 +953,9 @@ async function boot() {
       }
     }
   }
-  // System-Reiter: Probespiel in Echtzeit, Ergebnis je Grafikstufe im Spielstand (Soll aus spec.leistung)
-  if (shell && RT === 'foot') {
+  // System-Reiter: Probespiel in Echtzeit, Ergebnis je Grafikstufe im Spielstand (Soll aus spec.leistung) –
+  // sobald es für die Laufzeit einen Fahrer gibt (src/kit/fahrer.js)
+  if (await fahrerFuer(art)) {
     const GRUND = { sieg: 'Einsatz geschafft', tod: 'Bot ist gefallen', gescheitert: 'Einsatz gescheitert', zeit: 'Zeit abgelaufen', haenger: 'Bot hing fest', fehler: 'Fehler im Spiel', abbruch: 'abgebrochen' }
     // Soll erreicht: Bildrate mindestens das Ziel, Bildzeit p95 höchstens das 1,5-Fache der Sollzeit
     const passt = m => m.ziel ? m.fps >= m.ziel && m.p95 <= 1500 / m.ziel : null
@@ -948,7 +976,7 @@ async function boot() {
       if (probeLauf) { probeLauf.stopp = true; return }
       btn.textContent = 'Abbrechen'; msg.textContent = 'Der Bot spielt …'
       try {
-        const b = await probespiel({ ...auswahl, gott: true, echt: true }), m = b.bild, n = b.fehler.length
+        const b = await probespiel({ ...(auswahl || {}), gott: true, echt: true }), m = b.bild, n = b.fehler.length
         msg.textContent = `${TIER_NAMES[m.stufe] || m.stufe} · ${nf(m.fps)} FPS${m.ziel ? ` (Ziel ${nf(m.ziel)})` : ''} · ${n === 1 ? '1 Fehler' : n + ' Fehler'} · ${GRUND[b.grund] || b.grund}`
         if (b.grund !== 'abbruch' && m.bilder >= 60) { speicher.set(['leistung', m.stufe], { fps: m.fps, p95: m.p95, ziel: m.ziel, aufloesung: m.aufloesung, mission: b.mission, am: new Date().toISOString().slice(0, 10) }); liste() }
       } catch (e) { console.error(e); msg.textContent = 'Das Probespiel ging nicht: ' + (e?.message || e) }
@@ -979,7 +1007,8 @@ async function boot() {
     metrics: () => ({ ...metrics }),
     loadModel: (url, o) => import('../kit/assets.js').then(m => m.loadModel(url, { spec: liveSpec, ...o })),
     live: liveAssets, restart: () => restartGame(), gameDef: () => game,
-    probespiel, autopilot: null, shell, neustart: (wahl, o) => { if (!shell) throw new Error('Dieses Spiel hat keine Kampagne.'); return shell.neustart(wahl, o) },
+    probespiel, autopilot: null, shell, neustart: (wahl, o) => { if (!shell) throw new Error('Dieses Spiel hat ein eigenes Menü.'); return shell.neustart(wahl, o) },
+    musik: () => musik ? { stueck } : null,
     errors: () => api?.errors?.() || [],
     // Spielprüfung (tools/spielpruefung.mjs): Kurztest der Steuerung (nur vor dem ersten Spielstart) und Laufzeit-Art
     checkStart: () => playcheck(checkStart), laufzeit: () => rally ? 'rally' : RT,

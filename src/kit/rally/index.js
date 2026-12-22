@@ -7,7 +7,8 @@ import { spawn, recover, stepCar } from './dynamics.js'
 import { cabin, EYE } from './interior.js'
 import { rallyCar } from './car.js'
 import { landscape } from './scenery.js'
-import { clock, rallyEnde } from './ende.js'
+import { clock, rallyBestzeit, rallyEnde } from './ende.js'
+import { rekordeFuer } from '../rekorde.js'
 import { fehlerListe } from '../ergebnis.js'
 
 function instruments(stage) {
@@ -132,13 +133,11 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
     spec.slug +
     ':' +
     JSON.stringify([spec.world.seed, r.variant, r.length, r.width, r.grip, r.max, r.assist, r.steer ?? 1])
-  let best = null,
+  // Bestzeit + Zwischenzeiten im Kit-Spielstand (src/kit/rally/ende.js), der alte Schlüssel `record` wird übernommen
+  const bestzeit = rallyBestzeit(rekordeFuer(hud, spec.slug), record)
+  let best = bestzeit.best(),
     eligible = true,
     skidTime = 0
-  try {
-    const item = JSON.parse(localStorage.getItem(record))
-    if (item?.time > 0 && Array.isArray(item.splits)) best = item
-  } catch {}
   function refresh() {
     applyStyle(ctx, style, quality)
     // Retro: Nebel wie auf der alten Konsole, aber weit genug, um bei Tempo die nächste Kurve zu sehen
@@ -257,14 +256,15 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
     if (p.s >= stage.length) {
       g.over = true
       const time = p.time + p.penalty
-      if (eligible && (!best || time < best.time)) {
-        best = { time, splits: p.splits }
-        try {
-          localStorage.setItem(record, JSON.stringify(best))
-        } catch {}
+      let rekord = false
+      if (eligible) {
+        const r = bestzeit.melde(time, p.splits)
+        if (r.neu) best = { time, splits: [...p.splits] }
+        rekord = r.neu && r.alt !== null // Rekord = eine frühere Zeit unterboten, nicht die erste Fahrt
       }
       const e = rallyEnde({ time, hits: p.hits, penalty: p.penalty, name: stage.name, best: best?.time ?? null, eligible })
       g.ergebnis = e.ergebnis
+      g.ergebnis.rekord = rekord
       hud.gameOver(0, 0, { title: e.title, text: e.text, ergebnis: e.ergebnis })
     }
   }
@@ -370,6 +370,8 @@ export function runRally({ spec, scene, renderer, camera, hud, audio }) {
     },
     step,
     errors: () => fehler.liste,
+    // Für den Startschirm: [{ name, wert }]
+    bestwerte: () => [{ name: 'Bestzeit', wert: best ? clock(best.time) : null }],
     render,
     retune(key, v) {
       // Fahrwerte zählen nicht mehr für die Bestzeit, Blick-Regler (Kopf, Sichtfeld) und Stimme schon

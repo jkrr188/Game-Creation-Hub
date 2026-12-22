@@ -8,6 +8,7 @@ export default defineGame({
   title: 'MX & Trackbuilding',
   pitch: 'Zieh deine Linie im Rennen, bau mit schwerem Gerät deinen eigenen Track oder meistere sechs Sprünge im Jump Lab.',
   runtime: 'moto',
+  shell: false, // eigenes Menü (src/hub/mx-ride.js): kein Startschirm und keine Pause aus dem Kit, Musik und Spielstand schon
   // Vorschläge für „Assets suchen“ im Hub, je Kategorie (all = Alles)
   assetIdeas: { all: ['Motocross-Bike', 'Helm', 'Rampe', 'Zuschauer'], places: ['Motocross-Strecke', 'Steinbruch', 'Scheune', 'Tribüne'], ground: ['Erde', 'Schlamm', 'Gras', 'Sand'], sky: ['Sonnenuntergang', 'Bewölkt', 'Klarer Himmel', 'Gewitter'] },
   artStyles: {
