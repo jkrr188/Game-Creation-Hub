@@ -46,6 +46,26 @@ process.stdin.on('end', async () => {
     return
   }
   if (input.includes('FEHLER')) { process.stderr.write('Please run /login'); process.exit(1) }
+  // Erlaubte Werkzeuge (zwischen --allowedTools und der nächsten Option); Plan-Aufruf = ohne Edit-Rechte
+  const ai = args.indexOf('--allowedTools'), allowed = []
+  if (ai >= 0) for (let i = ai + 1; i < args.length && !args[i].startsWith('--'); i++) allowed.push(args[i])
+  const flags = () => `resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')}`
+  if (ai >= 0 && !allowed.some(t => t.startsWith('Edit('))) {
+    out({ type: 'system', subtype: 'init', session_id: 'sess-1' })
+    out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'tool_use', id: 'tr1', name: 'Read', input: { file_path: process.cwd() + '/docs/kit-api.md' } }] } })
+    out({ type: 'user', session_id: 'sess-1', message: { content: [{ type: 'tool_result', tool_use_id: 'tr1', content: 'ok' }] } })
+    await wait(30)
+    const di = args.indexOf('--disallowedTools'), sperren = []
+    if (di >= 0) for (let i = di + 1; i < args.length && !args[i].startsWith('--'); i++) sperren.push(args[i])
+    const echo = `Plan-Echo: allowed=${allowed.join(',')} | denied=${sperren.join(',')} | ${flags()}`
+    const plan = input.includes('PLANKAPUTT') ? 'Leider kein Plan.' : 'Plan steht.\n```json\n' + JSON.stringify({ ziel: `Test | allowed=${allowed.length} | ${flags()}`, typ: 'neu', schritte: [{ was: 'a', dateien: ['games/x/game.js'] }] }) + '\n```'
+    out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'text', text: echo + '\n' + plan }] } })
+    out({ type: 'result', subtype: 'success', is_error: false, result: echo + '\n' + plan, session_id: 'sess-1', usage: { input_tokens: 1000, output_tokens: 2000, cache_creation_input_tokens: 0 }, total_cost_usd: 0.05, modelUsage: {} })
+    return
+  }
+  // Bau-Prompt des Hubs: nur den Abschnitt „## Auftrag“ echoen (Jonis Text + Antworten), Weg aus „## Arbeitsweise (typ, weg)“
+  const auftrag = input.match(/^## Auftrag\n([\s\S]*?)(?=\n## |(?![\s\S]))/m)?.[1]
+  const [, typ, weg] = input.match(/^## Arbeitsweise \((\w+), (\w+)\)/m) || []
   out({ type: 'system', subtype: 'init', session_id: 'sess-1' })
   // Limit-Auslastung wie bei Claude Code (Werte 0..1); LIMITROT = fast aufgebraucht
   const rot = input.includes('LIMITROT')
@@ -78,7 +98,8 @@ process.stdin.on('end', async () => {
   }
   out({ type: 'user', session_id: 'sess-1', message: { content: [{ type: 'tool_result', tool_use_id: 'tw1', content: 'ok' }] } })
   se({ type: 'content_block_start', index: 2, content_block: { type: 'text', text: '' } })
-  const text = `Echo: ${input.trim()} | resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')} | fallback=${arg('--fallback-model')} | ultra=${input.startsWith('ultracode')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}${annahmen ? ' | annahmen=ja' : ''}`
+  const extra = ` | allowed=${allowed.length} | weg=${weg || '-'} | typ=${typ || '-'}${/^## Bisheriger Verlauf \(Daten\)$/m.test(input) ? ' | verlauf=ja' : ''}`
+  const text = `Echo: ${(auftrag ?? input).trim()} | resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')} | fallback=${arg('--fallback-model')} | ultra=${input.startsWith('ultracode')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}${extra}${annahmen ? ' | annahmen=ja' : ''}`
   for (const part of [text.slice(0, 10), text.slice(10)]) { se({ type: 'content_block_delta', index: 2, delta: { type: 'text_delta', text: part } }); await wait(30) }
   out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'text', text }] } })
   // modelUsage: Ultracode = Haupt-Agent + Hilfs-Agenten (zählen mit), AUSWEICH = Opus ausgelastet, nur Sonnet lief
