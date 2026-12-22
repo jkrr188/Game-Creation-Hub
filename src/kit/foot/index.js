@@ -1,6 +1,7 @@
 // Zu-Fuß-/Ego-Shooter-Laufzeit (runtime: 'foot'): Rapier-Charakter-Controller, Waffen mit Aufsätzen,
 // Soldaten-KI (Patrouille → Alarm → Deckung/Seitwärts → Feuer), deutsches HUD, Handy-Steuerung.
 // Gleicher Vertrag wie runGame/runMoto (init/step/render/setInput/…/retune/setGround/setSky/world/dispose).
+import { setPs1Mats } from './mats.js'
 import * as THREE from 'three/webgpu'
 import { loeseLichter } from '../styles.js'
 import { reportModelError, loadSky } from '../assets.js'
@@ -138,7 +139,7 @@ export function runFoot(opts) {
       call('dispose')
       S.eingabe.dispose()
       fhud.dispose(); sfx.dispose(); S.ende()
-      S.welt.dispose(); S.effekte.dispose(); S.viewmodel.dispose(); S.waffen.dispose()
+      S.welt.dispose(); S.effekte.dispose(); S.viewmodel.dispose(); S.waffen.dispose(); setPs1Mats(false)
       fx.clear(); scene.remove(root); scene.remove(camera); loeseLichter(S.ctx)
       camera.near = oldNear; camera.updateProjectionMatrix()
       world.free()

@@ -32,10 +32,10 @@ ${R} .fh-hit{width:33px;height:33px;margin:-17px 0 0 -17px;transition:none;filte
 ${R} .fh-hit::before{left:0;top:0;width:33px;height:33px;background:var(--c)!important;transform:none;-webkit-mask:${TREFFER} 0 0/33px 33px no-repeat;mask:${TREFFER} 0 0/33px 33px no-repeat}
 ${R} .fh-hit::after{display:none}${R} .fh-hit.on{animation:none}
 /* Marken: gefüllte dunkle Raute, darauf die farbige */
-${R} .fh-mark{font-size:calc(var(--p)*10)}
-${R} .fh-mark i{position:relative;width:calc(var(--p)*11);height:calc(var(--p)*11);margin:0 auto calc(var(--p)*1);border:0;transform:none;box-shadow:none;background:#000;-webkit-mask:${VOLL} 0 0/100% 100% no-repeat;mask:${VOLL} 0 0/100% 100% no-repeat}
+${R} .fh-mark{display:flex;flex-direction:column-reverse;font-size:calc(var(--p)*10)} /* Schrift über der Raute: verdeckt nie das Fadenkreuz */
+${R} .fh-mark i{position:relative;width:calc(var(--p)*11);height:calc(var(--p)*11);margin:calc(var(--p)*1) auto 0;border:0;transform:none;box-shadow:none;background:#000;-webkit-mask:${VOLL} 0 0/100% 100% no-repeat;mask:${VOLL} 0 0/100% 100% no-repeat}
 ${R} .fh-mark i::after{content:"";position:absolute;inset:0;background:currentColor;-webkit-mask:${RAUTE} 0 0/100% 100% no-repeat;mask:${RAUTE} 0 0/100% 100% no-repeat}
-${R} .fh-mark b{top:calc(var(--p)*2);width:calc(var(--p)*12);margin-left:calc(var(--p)*-5.5);line-height:calc(var(--p)*8);font-size:calc(var(--p)*10);text-shadow:none;color:#fff}
+${R} .fh-mark b{top:auto;bottom:calc(var(--p)*1);width:calc(var(--p)*12);margin-left:calc(var(--p)*-5.5);line-height:calc(var(--p)*8);font-size:calc(var(--p)*10);text-shadow:none;color:#fff}
 ${R} .fh-mark b:not(:empty)~span{opacity:1}
 /* Kästen */
 ${R} .fh-ziele{gap:calc(var(--p)*1);font-size:calc(var(--p)*10);max-width:min(520px,56vw)}
@@ -74,12 +74,13 @@ ${R} .foot-touch button{border-radius:0;border:calc(var(--p)*1) solid;border-col
 ${R} .foot-touch .ft-base,${R} .foot-touch .ft-knob{border-radius:0}
 /* Waffenschrank */
 ${R} .fh-schrank{font-size:20px;line-height:1.1}
-${R} .fs-box{border-radius:0;box-shadow:0 0 0 2px #000,0 0 0 4px #8d8a7c;background:#191b1a}${R} .fs-kopf{background:#191b1a}
+${R} .fs-w button:first-child{white-space:nowrap}
+${R} .fs-box{width:min(1040px,100%);border-radius:0;box-shadow:0 0 0 2px #000,0 0 0 4px #8d8a7c;background:#191b1a}${R} .fs-kopf{background:#191b1a}
 ${R} .fs-box :is(button,i,b,u,.fs-w){border-radius:0!important}
 ${R} .fs-box :is(h2,h3){font-size:30px}${R} .fs-box h2 small{font-size:20px;opacity:1;color:#b9b5a2}
 ${R} .fs-box :is(.fs-wert,.fs-pack,.fs-platz>span,.fs-m,.fs-m small){font-size:20px;opacity:1}
 ${R} .fs-w.zu,${R} .fs-m.zu{opacity:.55}
-${R} .fs-wert{grid-template-columns:150px 1fr 100px;height:26px}${R} .fs-platz{grid-template-columns:150px 1fr}${R} .fs-w .fs-pack{min-width:104px}${R} .fs-teile{grid-template-columns:minmax(260px,330px) 1fr}
+${R} .fs-wert{grid-template-columns:150px 1fr 100px;height:26px}${R} .fs-platz{grid-template-columns:150px 1fr}${R} .fs-w .fs-pack{min-width:104px}${R} .fs-teile{grid-template-columns:minmax(300px,420px) 1fr}
 @container (max-width:900px){${R} .fh-schrank{font-size:15px}${R} .fs-box :is(h2,h3){font-size:20px}${R} .fs-box :is(.fs-wert,.fs-pack,.fs-platz>span,.fs-m,.fs-m small,h2 small){font-size:15px}${R} .fs-wert{grid-template-columns:110px 1fr 74px}${R} .fs-w .fs-pack{min-width:70px}}
 @container (max-width:640px){${R} .fs-teile,${R} .fs-platz{grid-template-columns:1fr}}
 `

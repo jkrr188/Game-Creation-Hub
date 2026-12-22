@@ -100,6 +100,8 @@ function egoMaterial(m, d, style) {
 }
 
 const cache = new Map() // style → Map(key → Material)
+let ps1 = false // Retro als PS1-Shooter: nur solange ein Ego-Shooter läuft (kontext.js) – das Hüpfspiel nutzt dieselben Materialien
+export const setPs1Mats = an => { ps1 = !!an }
 // Einschusslöcher: 2×2 Bilder in einem (oben links Stein, oben rechts Blech, unten links Holz, unten rechts Glas),
 // dazu ein Relief aus denselben Höhen, damit Krater im Licht wirklich hohl aussehen
 let lochTex = null
@@ -183,7 +185,7 @@ function build(style, key) {
     return m
   }
   // colors: { toon, lowpoly } = eigene Farbe je Stil; styles: ['realistic'] = Bild nur in diesen Stilen; set = fertiger Bildsatz (z. B. world.ground)
-  const opts = { key, ps1: true, color: d.colors?.[style] ?? d.colors?.[styleBase(style)] ?? d.color }
+  const opts = { key, ps1, color: d.colors?.[style] ?? d.colors?.[styleBase(style)] ?? d.color }
   if ((d.lib || d.set) && styleIn(d.styles, style)) {
     let s; try { s = d.set || libSet(d.lib) } catch { s = null }
     if (s) { opts.texSet = d.tint != null || d.metal != null ? { ...s, tint: d.tint, metal: d.metal ?? s.metal } : s; opts.texRepeat = 1 / (d.tile || s.scale || 2) }
@@ -199,7 +201,7 @@ function build(style, key) {
   if (key === 'soldier' || key === 'soldierHit') {
     const rand = pow(float(1).sub(saturate(dot(normalView, positionViewDirection))), 2.5), hit = key === 'soldierHit' ? 1 : 0
     if (style === 'neon') { m.emissive?.set(0x000000); m.emissiveNode = attribute('color', 'vec3').mul(0.55 + hit).add(vec3(1, 0.12, 0.75).mul(rand).mul(1.6)) }
-    else if (style === 'retro') ps1Figur(m, hit)
+    else if (style === 'retro' && ps1) ps1Figur(m, hit)
     else if (style === 'comic') m.emissiveNode = vec3(1, 0.9, 0.7).mul(rand).mul(0.45).add(vec3(1, 0.85, 0.75).mul(hit * 0.5))
   }
   return m
@@ -211,7 +213,8 @@ const MAPS = ['map', 'normalMap', 'roughnessMap', 'aoMap', 'metalnessMap', 'emis
 export function settleMat(m) { for (const k of MAPS) { const t = m?.[k]; if (t?.isTexture && t.image == null && t.version > 0) t.version = 0 } return m }
 export function settleTree(root) { root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) settleMat(m) }) }
 export function fmat(key, style) {
-  let m = cache.get(style); if (!m) cache.set(style, (m = new Map()))
+  const ck = style === 'retro' && ps1 ? 'retro#ps1' : style
+  let m = cache.get(ck); if (!m) cache.set(ck, (m = new Map()))
   if (!m.has(key)) m.set(key, settleMat(build(style, key)))
   return m.get(key)
 }

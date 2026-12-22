@@ -81,7 +81,7 @@ export function ps1Figur(m, treffer) {
   const rand = pow(float(1).sub(saturate(dot(normalView, positionViewDirection))), 3).mul(F.rand).mul(float(1).sub(smoothstep(10, 22, d)))
   // colorNode wird noch mit der Vertex-Farbe malgenommen
   m.colorNode = vec4(vec3(mix(float(1), F.mal, fern.mul(0.6).add(0.4))), 1)
-  m.emissiveNode = F.dazu.mul(c.mul(2.6).add(0.32)).mul(mix(float(0.5), float(1.3), fern)).add(vec3(1, 0.95, 0.85).mul(rand)).add(vec3(0.5, 0.12, 0.08).mul(treffer ? 1 : 0))
+  m.emissiveNode = F.dazu.mul(c.mul(2.6).add(0.42)).mul(mix(float(0.68), float(1.3), fern)).add(vec3(1, 0.95, 0.85).mul(rand)).add(vec3(0.5, 0.12, 0.08).mul(treffer ? 1 : 0))
   eigen(m)
 }
 
