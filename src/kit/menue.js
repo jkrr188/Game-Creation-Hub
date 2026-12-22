@@ -501,7 +501,8 @@ export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = nul
     if (e.ctrlKey || e.metaKey || e.altKey) return
     const s = aktiv()
     if (!s) return
-    const fremd = e.target?.closest?.('input,textarea,select,[contenteditable]')
+    // Tasten in fremden Bedienelementen (Eingabefelder, Knöpfe, Auswahlgruppen des Hubs) gehören nicht dem Menü
+    const fremd = e.target?.closest?.('input,textarea,select,[contenteditable],button,a[href],[role=radiogroup],[role=tablist],[role=listbox]')
     if (fremd && !s.root.contains(fremd)) return
     const schluck = () => { e.preventDefault(); e.stopImmediatePropagation() }
     const r = RICHTUNG[e.code]
