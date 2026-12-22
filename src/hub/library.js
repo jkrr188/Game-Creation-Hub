@@ -56,7 +56,7 @@ export function mountLibrary({ slug, game, live }) {
       const line = lineFor(applied.id, applied.target)
       if (!local) { try { await navigator.clipboard.writeText(line) } catch { } msg.className = 'md-msg ok'; msg.textContent = `Für game.js: ${line} (kopiert)`; return }
       keep.disabled = true
-      window.dispatchEvent(new CustomEvent('spielwerk:send', { detail: { text: `Trag ${applied.target === 'track' ? 'diesen Streckenbelag' : 'diesen Boden'} fest in games/${slug}/game.js ein: ${line} (Bibliothek, CC0, steht schon in CREDITS.md). Sonst nichts ändern.`, done: res => {
+      window.dispatchEvent(new CustomEvent('spielwerk:send', { detail: { text: `Trag ${applied.target === 'track' ? 'diesen Streckenbelag' : 'diesen Boden'} fest in games/${slug}/game.js ein: ${line} (Bibliothek, CC0, steht schon in CREDITS.md). Sonst nichts ändern.`, typ: 'look', done: res => {
         if (res === 'sent') { msg.className = 'md-msg ok'; msg.textContent = 'Behalten – Claude trägt es fest ein.' }
         else if (res === 'draft') { msg.className = 'md-msg ok'; msg.textContent = 'Claude arbeitet gerade – die Zeile steht im Chat-Feld.' }
         else { msg.className = 'md-msg err'; msg.textContent = 'Der Chat ging nicht: ' + res; keep.disabled = false }

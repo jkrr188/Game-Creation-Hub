@@ -207,7 +207,7 @@ export function mountAssets({ slug, game, live }) {
       if (busyOther && !msg.textContent) { msg.className = 'md-msg busy'; msg.textContent = `Gerade wird „${importing.name}“ geladen – danach geht's hier weiter.` }
     }
     forIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); (quick ? now : go).click() } })
-    const tell = (text, onDone) => window.dispatchEvent(new CustomEvent('spielwerk:send', { detail: { text, done: onDone } }))
+    const tell = (text, onDone) => window.dispatchEvent(new CustomEvent('spielwerk:send', { detail: { text, typ: 'look', done: onDone } }))
     const credit = r => `„${r.name}“, ${r.license} von ${r.author}`
     const specLine = r => kind === 'sky' ? `world.sky: { hdri: '${r.file}', intensity: 1, background: true }`
       : kind === 'ground' ? (target === 'track' ? `track.surface: { texture: '${r.file}', tile: 4 }` : `world.ground: { texture: '${r.file}', tile: 4 }`)

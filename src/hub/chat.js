@@ -13,6 +13,7 @@ const MODE_HINT = {
   gruendlich: 'Opus, viel Denken: für schwere Umbauten. Dauert länger, braucht mehr Limit.',
   meisterwerk: 'Opus, sehr viel Denken + mehrere Agenten. Gilt nur für den nächsten Auftrag, danach wieder Normal. Braucht viel Limit.',
 }
+const TYPEN = ['neu', 'gefuehl', 'level', 'look', 'fehler', 'sonst'] // Auftragsarten wie in tools/auftrag.mjs
 const SUGGEST = ['Mach die Gegner schneller und aggressiver', 'Neue Waffe: Flammenwerfer mit kurzer Reichweite', 'Füge eine Nacht-Arena mit Scheinwerfern hinzu', 'Erklär mir kurz, wie das Spiel aufgebaut ist']
 
 async function api(path, data) {
@@ -129,11 +130,13 @@ export function startChat(project, editor) {
       <div class="tape" aria-hidden="true"></div>
       <div class="live-row"><span id="liveLabel" class="live-label">startet …</span><span id="liveTime" class="live-time">0:00</span></div>
       <div id="liveSub" class="live-sub"></div>
+      <ol id="phasen" class="phasen" aria-label="Phasen des Auftrags" hidden></ol>
       <div id="liveBg" class="live-bg" hidden><span class="bg-desc"></span><span class="bg-last"></span></div>
       <div id="liveTask" class="live-task"></div>
       <div id="liveWarn" class="live-warn" hidden></div>
       <div class="live-foot"><span id="liveTotal" class="live-total"></span><button id="chatStop" class="ghost sm danger" type="button">Stopp</button></div>
     </section>
+    <p id="pruefHint" class="pruef-hint" role="status" hidden>Dienst prüft das Spiel …</p>
     <form id="chatForm" class="chat-form">
       <textarea id="chatIn" rows="3" placeholder="Was soll sich am Spiel ändern?" aria-label="Nachricht an Claude"></textarea>
       <div class="form-row"><span class="kbd-hint">Enter sendet · Shift+Enter neue Zeile</span><button id="chatSend" class="send" type="submit">Senden</button></div>
@@ -196,9 +199,13 @@ export function startChat(project, editor) {
   let busy = false, act = null, offset = 0, liveBubble = null, steps = null, models = {}, efforts = {}, ultra = false, mode = 'normal', limits = null, baseTitle = document.title
   try { input.value = sessionStorage.getItem(DRAFT) || ''; sessionStorage.removeItem(DRAFT) } catch { }
   match()
-  // Werte aus dem Hub („An Claude geben“): ins Feld schreiben, nicht selbst senden
+  // Werte aus dem Hub („An Claude geben“): ins Feld schreiben, nicht selbst senden.
+  // detail: Text oder { text, typ } – der Typ geht beim nächsten Senden mit, solange das Feld nicht geleert wurde.
+  let entwurfTyp = null
+  input.addEventListener('input', () => { if (!input.value.trim()) entwurfTyp = null })
   addEventListener('spielwerk:draft', e => {
-    const t = String(e.detail || '').trim(); if (!t) return
+    const d = e.detail, t = String(typeof d === 'string' ? d : d?.text || '').trim(); if (!t) return
+    entwurfTyp = typeof d === 'object' && TYPEN.includes(d?.typ) ? d.typ : input.value.trim() ? entwurfTyp : null
     input.value = input.value.trim() ? input.value.trimEnd() + '\n\n' + t : t
     match()
     if (['play', 'dev'].includes(app.dataset.layout)) layout('edit')
@@ -208,13 +215,16 @@ export function startChat(project, editor) {
 
   // Auftrag von außen (z. B. „Einbauen lassen“ im Assets-Reiter): Joni hat ausdrücklich geklickt → direkt senden.
   // Arbeitet Claude gerade, landet er im Feld und wird nicht gesendet.
+  // detail: Text oder { text, typ, fix: { punkt }, done } – läuft über send() (mit Spiel-Rahmen und Kennung), ohne Rückfragen.
   addEventListener('spielwerk:send', async e => {
     const d = e.detail || {}, t = String(typeof d === 'string' ? d : d.text || '').trim(), done = typeof d.done === 'function' ? d.done : () => { }
-    if (!t) return done('leer')
+    const typ = TYPEN.includes(d.typ) ? d.typ : undefined, fix = typeof d.fix?.punkt === 'string' ? { punkt: d.fix.punkt } : undefined
+    if (!t && !fix) return done('leer')
     if (drawer.matches && !el.classList.contains('open')) { el.classList.add('open'); btn.setAttribute('aria-expanded', true); syncInert() }
-    if (busy) { dispatchEvent(new CustomEvent('spielwerk:draft', { detail: t })); return done('draft') }
-    const r = await api('/api/chat', { text: t, project, context: context(project, editor) })
-    if (r.error) { if (/arbeitet|Speichere/.test(r.error)) { dispatchEvent(new CustomEvent('spielwerk:draft', { detail: t })); return done('draft') } add({ role: 'error', text: r.error }); return done(r.error) }
+    const entwurf = () => { dispatchEvent(new CustomEvent('spielwerk:draft', { detail: { text: t, typ } })); done('draft') }
+    if (busy) return entwurf()
+    const r = await post(t, { typ, fix })
+    if (r.error) { if (/arbeitet|Speichere/.test(r.error)) return entwurf(); add({ role: 'error', text: r.error }); return done(r.error) }
     done('sent')
   })
 
@@ -257,21 +267,24 @@ export function startChat(project, editor) {
     if (pending) {
       sessionStorage.removeItem('studio-next')
       const draft = JSON.parse(pending)
-      if (draft.slug === project) dispatchEvent(new CustomEvent('spielwerk:draft', { detail: draft.text }))
+      if (draft.slug === project) dispatchEvent(new CustomEvent('spielwerk:draft', { detail: { text: draft.text, typ: draft.typ } }))
     }
   } catch { /* Auch ohne Sitzungsspeicher bleibt der Chat nutzbar. */ }
   const client=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
-  // extra: { antworten } aus den Rückfragen-Karten oder { annahmen: true } (ohne Antworten: Claude nennt seine Annahmen)
-  const send = async (text,develop=false,extra) => { const r = await api('/api/chat', { text, project, context: context(project, editor),client,quality:{...brief(project,editor,text),develop:develop===true},...extra }); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
+  // extra: { antworten } aus den Rückfragen-Karten oder { annahmen: true } (ohne Antworten: Claude nennt seine Annahmen),
+  // { typ } (Auftragsart von der Quelle), { fix: { punkt } } (Fertig-Checkliste), { develop: true } (Studio)
+  const post = (text, { develop, typ, fix, ...extra } = {}) => api('/api/chat', { text, project, context: context(project, editor), client,
+    quality: { ...brief(project, editor, text), develop: develop === true }, ...(typ ? { typ } : {}), ...(fix ? { fix } : {}), ...extra })
+  const send = async (text, extra) => { const r = await post(text, extra); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
 
   // ---------- Rückfragen vor dem Auftrag ----------
   // Auftrag ohne Antworten senden; klappt das nicht, steht er wieder im Feld.
-  const direkt = async text => { if (!(await send(text, false, { annahmen: true })) && !input.value.trim()) input.value = text }
+  const direkt = async (text, typ) => { if (!(await send(text, { annahmen: true, typ })) && !input.value.trim()) input.value = text }
   function fragenWeg() { offen?.li.remove(); offen = null }
-  async function fragenRunde(text) {
+  async function fragenRunde(text, typ) {
     fragenWeg()
     const runde = offen = { text, li: null }
-    const ende = antworten => { if (offen !== runde) return; fragenWeg(); return antworten?.length ? send(text, false, { antworten }).then(ok => { if (!ok && !input.value.trim()) input.value = text }) : direkt(text) }
+    const ende = antworten => { if (offen !== runde) return; fragenWeg(); return antworten?.length ? send(text, { antworten, typ }).then(ok => { if (!ok && !input.value.trim()) input.value = text }) : direkt(text, typ) }
     runde.li = warteKarte(() => ende())
     log.append(runde.li); pinned = true; scroll()
     const r = await api('/api/fragen', { text, project, context: context(project, editor), stufe: fragenWahl.querySelector('select').value })
@@ -321,7 +334,12 @@ export function startChat(project, editor) {
     } else {
       li.textContent = m.text
       if (m.redo && m.snap) { const b = h('button', 'ghost sm', 'Doch wiederherstellen'); b.onclick = () => undo(m.snap, b); li.append(' ', b) }
-      if (m.fix) { const b = h('button', 'ghost sm fix', 'Claude reparieren lassen'); b.onclick = async () => { if (busy) return; b.disabled = true; if (!(await send(m.fix))) b.disabled = false }; li.append(h('br'), b) }
+      if (typeof m.fix === 'string') { const b = h('button', 'ghost sm fix', 'Claude reparieren lassen'); b.onclick = async () => { if (busy) return; b.disabled = true; if (!(await send(m.fix, { typ: 'fehler' }))) b.disabled = false }; li.append(h('br'), b) }
+      else if (typeof m.fix?.punkt === 'string') {
+        const b = h('button', 'ghost sm fix', 'Beheben'); b.type = 'button'; b.title = 'Claude behebt diesen Punkt der Fertig-Checkliste'
+        b.onclick = async () => { if (busy) return; b.disabled = true; b.dataset.used = '1'; if (!(await send(m.text, { typ: TYPEN.includes(m.fix.typ) ? m.fix.typ : 'fehler', fix: { punkt: m.fix.punkt } }))) { b.disabled = false; b.dataset.used = '' } }
+        li.append(h('br'), b)
+      }
     }
     log.append(li); scroll()
   }
@@ -350,9 +368,35 @@ export function startChat(project, editor) {
     const running = v && kind === 'run'
     if (running && $('live').hidden) { $('liveBg').hidden = true; for (const id of ['liveSub', 'liveTask', 'liveTotal']) $(id).textContent = ''; $('liveLabel').textContent = 'Startet Claude …'; $('liveTime').textContent = '0:00'; $('liveWarn').hidden = true }
     $('live').hidden = !running; el.classList.toggle('busy', running); btn.classList.toggle('busy', running)
-    if (!v) { act = null; if (liveBubble) { liveBubble.remove(); liveBubble = null } status() }
+    if (!v) { act = null; phasenLeeren(); if (liveBubble) { liveBubble.remove(); liveBubble = null } status() }
     else $('chatState').textContent = running ? 'arbeitet' : kind === 'save' ? 'speichert …' : 'setzt zurück …'
   }
+  // Phasen-Leiste: ein Chip je Phase (läuft / ok / fehlt) mit Sekunden; nur für den laufenden Auftrag, weg bei „Fertig“.
+  const PHASEN = { auftrag: 'Auftrag', plan: 'Plan', bauen: 'Bauen', build: 'Build', pruefen: 'Prüfen', checkliste: 'Checkliste', fix: 'Fix' }
+  let phLauf = null
+  function phasenLeeren() { phLauf = null; $('phasen').replaceChildren(); $('phasen').hidden = true }
+  function zeigePhase(ev) {
+    if (ev.nach || !PHASEN[ev.name]) return // Nachprüfung nach „Fertig“ und Handprüfung gehören nicht zum Auftrag
+    if (ev.name === 'auftrag' && ev.state === 'start') { phasenLeeren(); phLauf = ev.lauf || '' }
+    else if (phLauf === null ? !busy : (ev.lauf || '') !== phLauf) return
+    if (phLauf === null) phLauf = ev.lauf || ''
+    const box = $('phasen'); box.hidden = false
+    let chip = [...box.children].reverse().find(c => c.dataset.name === ev.name && c.dataset.state === 'laeuft')
+    if (ev.state === 'start' || !chip) {
+      chip = h('li', 'phase'); chip.dataset.name = ev.name; chip.dataset.since = Date.now()
+      chip.append(h('span', 'ph-name', PHASEN[ev.name]), h('span', 'ph-secs'))
+      box.append(chip)
+    }
+    chip.dataset.state = ev.state === 'start' ? 'laeuft' : ev.ok ? 'ok' : 'fehlt'
+    if (ev.state !== 'start') chip.querySelector('.ph-secs').textContent = Number.isFinite(ev.secs) ? fmtSecs(ev.secs) : ''
+    chip.title = PHASEN[ev.name] + (ev.state === 'start' ? ' läuft' : ev.ok ? ' fertig' : ' nicht geschafft') + (ev.text ? ' · ' + ev.text : '')
+    tickPhasen()
+  }
+  const fmtSecs = s => s < 60 ? `${s < 10 ? s.toLocaleString('de-DE', { maximumFractionDigits: 1 }) : Math.round(s)} s` : mmss(s)
+  function tickPhasen() {
+    for (const c of $('phasen').querySelectorAll('[data-state=laeuft]')) c.querySelector('.ph-secs').textContent = fmtSecs(Math.floor((Date.now() - c.dataset.since) / 1000))
+  }
+  setInterval(tickPhasen, 1000)
   function showActivity(a, live) {
     act = a; offset = Date.now() - a.now
     if (live) {
@@ -400,6 +444,7 @@ export function startChat(project, editor) {
       dispatchEvent(new CustomEvent('spielwerk:server', { detail: ev }))
       if (ev.type === 'hello') {
         log.textContent = ''; steps = null; liveBubble = null
+        pruefHinweis(false) // eine laufende Prüfung meldet sich mit dem nächsten Ereignis wieder
         if (offen) { if (!input.value.trim()) input.value = offen.text; offen = null } // wartende Rückfragen: Auftrag zurück ins Feld
         models = ev.models || {}; efforts = ev.efforts || {}
         const opts = (sel, map) => $(sel).replaceChildren(...Object.entries(map).map(([k, v]) => { const o = h('option', null, v); o.value = k; return o }))
@@ -414,17 +459,16 @@ export function startChat(project, editor) {
           const next=JSON.parse(sessionStorage.getItem('studio-develop'))
           if(next?.slug===project&&project.startsWith('studio-')){
             sessionStorage.removeItem('studio-develop')
-            if(ev.busy||limitLevel()==='rot'){input.value=next.text;input.dispatchEvent(new Event('input'))}
-            else send(next.text,true).then(ok=>{if(!ok)input.value=next.text})
+            if(ev.busy||limitLevel()==='rot'){dispatchEvent(new CustomEvent('spielwerk:draft',{detail:{text:next.text,typ:'neu'}}))}
+            else send(next.text,{develop:true,typ:'neu'}).then(ok=>{if(!ok)dispatchEvent(new CustomEvent('spielwerk:draft',{detail:{text:next.text,typ:'neu'}}))})
           }
         }catch{}
         if (ev.activity) showActivity(ev.activity, ev.live)
         if (ev.build && !ev.build.ok && ev.build.err !== 'noch nicht gebaut') errorCard('Das Spiel lässt sich gerade nicht bauen:\n' + ev.build.err, 'Der Bau ist fehlgeschlagen. Bitte repariere das:\n' + ev.build.err)
         if (ev.watchOk === false) add({ role: 'error', text: 'Automatisches Neuladen geht nicht (Node.js zu alt?). Lade die Seite nach Änderungen selbst neu.' })
       } else if (ev.type === 'msg') { add(ev.m); if (ev.m.role === 'done' && document.hidden) document.title = '✓ Fertig – ' + baseTitle }
-      else if(ev.type==='quality'&&ev.client===client&&ev.project===project){
-        import('./probe.js').then(m=>m.inspectPreview(project)).catch(e=>({results:[{ok:false,required:true,text:String(e.message).slice(0,380)}]})).then(data=>api('/api/quality',{key:ev.key,...data}))
-      }
+      else if (ev.type === 'phase') zeigePhase(ev)
+      else if (ev.type === 'pruefung') pruefHinweis(!!ev.v)
       else if (ev.type === 'busy') setBusy(ev.v, ev.kind)
       else if (ev.type === 'activity') { if (busy) showActivity(ev.a, ev.live) }
       else if (ev.type === 'settings') showSettings(ev)
@@ -435,6 +479,13 @@ export function startChat(project, editor) {
     es.onerror = () => { $('chatState').textContent = 'Verbindung weg, warte …'; if (es.readyState === EventSource.CLOSED) waitAndReload() }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = baseTitle })
+  // Der Dienst prüft das Spiel in einem eigenen Browser: kurzer Hinweis, die Vorschau pausiert solange (main.js)
+  let pruefAn = false
+  function pruefHinweis(v) {
+    $('pruefHint').hidden = !v
+    if (v === pruefAn) return
+    pruefAn = v; dispatchEvent(new CustomEvent('spielwerk:pruefung', { detail: { v } }))
+  }
 
   // Fehler im Spiel selbst: als Karte zeigen, mit „reparieren lassen“.
   // Höchstens eine Karte für Laufzeitfehler; weitere zählen nur hoch.
@@ -459,9 +510,11 @@ export function startChat(project, editor) {
     if (offen?.li?.isConnected) { offen.li.scrollIntoView({ block: 'nearest' }); offen.li.querySelector('button')?.focus(); return }
     if ((mode === 'meisterwerk' || mode === 'gruendlich') && limitLevel() === 'rot' &&
       !confirm(`Dein Claude-Limit ist fast aufgebraucht (${limitText()}). ${MODES[mode]} braucht viel davon. Trotzdem senden?\n\nTipp: Mit „Normal“ oder „Schnell“ reicht es länger.`)) return
-    input.value = ''
-    if (fragenWahl.querySelector('select').value === '0') return direkt(text)
-    fragenRunde(text)
+    const typ = entwurfTyp ?? undefined
+    input.value = ''; entwurfTyp = null
+    if (typ === 'fehler') return send(text, { typ }).then(ok => { if (!ok && !input.value.trim()) input.value = text })
+    if (fragenWahl.querySelector('select').value === '0') return direkt(text, typ)
+    fragenRunde(text, typ)
   }
   input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('chatForm').requestSubmit() } })
   $('chatStop').onclick = () => api('/api/stop', {})

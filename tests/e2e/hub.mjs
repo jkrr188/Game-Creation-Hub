@@ -323,6 +323,10 @@ await run('Werkstatt-Inspektor', { viewport: { width: 1280, height: 720 } }, '#w
   check(await page.getAttribute('#view .tgroup[data-group="Ton"] .tg-toggle', 'aria-expanded') === 'false', 'Zugeklappte Gruppe bleibt nach Neuladen zu')
   await page.click('#tab-ansicht'); for (const g of ['Auflösung & Kanten', 'Licht & Schatten', 'Nebel & Sicht', 'Kamera-Effekte', 'Blick', 'Ton']) await page.click(`#view .tgroup[data-group="${g}"] .tg-head .rst`)
   check(await page.evaluate(() => { const p = window.__hub.prefs(); return p.shadows === 'auto' && p.view === 1 && p.camDist === 1 && p.aa === 'auto' && p.bloom === 'auto' }) && Object.keys(await page.evaluate(() => window.__hub.gfx().own)).length === 0, 'Gruppen-Zurücksetzen in der Ansicht (eigene Grafik-Werte leer)')
+  // Ohne lokalen Dienst (kein Schlüssel): Reiter „Fertig“ ist da und sagt, wo es die Checkliste gibt
+  await page.click('#tab-fertig')
+  check(await page.isVisible('#pv-fertig') && /im lokalen Hub \(start-spielwerk\.sh\)/.test(await page.textContent('#pv-fertig')) && await page.isHidden('#fertigBadge') && await page.isHidden('#finder') && await page.locator('#fertigPruefen').count() === 0, 'Ohne lokalen Dienst: Reiter Fertig zeigt den Hinweis, kein Abzeichen')
+  await page.click('#tab-werte')
 })
 await run('Werkstatt dunkel', { viewport: { width: 1280, height: 720 }, colorScheme: 'dark' }, '#webgl', async page => {
   await looks(page, 'Dunkel')
@@ -435,7 +439,8 @@ await run('MX & Trackbuilding', { viewport: { width: 1280, height: 720 } }, '#we
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('spielwerk-tune:dreckflug-mx'))['bike.topSpeed'].v) === 30, 'Regler-Wert gespeichert')
   const draft = page.evaluate(() => new Promise(r => addEventListener('spielwerk:draft', e => r(e.detail), { once: true })))
   await page.click('#tuneClaude')
-  check(/bike\.topSpeed \d+ → 30/.test(await draft), 'An Claude geben schreibt Auftrag')
+  const dr = await draft
+  check(/bike\.topSpeed \d+ → 30/.test(dr?.text) && dr.typ === 'gefuehl', 'An Claude geben schreibt Auftrag (Typ Spielgefühl)')
   // Schneller fahren mit mehr Leistung + Spitze
   const fast = await page.evaluate(() => { const h = window.__hub, b = h.game().player(); h.stepFrames(200, { throttle: 1 }); return b.speed })
   check(fast > 0, `Motorrad fährt mit neuen Werten (${fast.toFixed(1)} m/s)`)

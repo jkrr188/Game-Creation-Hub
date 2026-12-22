@@ -23,7 +23,7 @@ export function openStudio(api, initialIdea = '') {
   const form = box.querySelector('form')
   const { title, idea, play, draft } = form.elements
   idea.value = initialIdea.slice(0, idea.maxLength)
-  form.elements.develop.title='Startet Meisterwerk mit der Idee und den Qualitätsgrenzen aus den Einstellungen.'
+  form.elements.develop.title='Claude baut das Spiel gründlich: Plan, Bauen, Prüfen'
   const error = box.querySelector('[role=alert]')
   const picks = box.querySelectorAll('[data-id]')
   const picker = mountWorld(box.querySelector('.world-picker'))
@@ -67,7 +67,7 @@ export function openStudio(api, initialIdea = '') {
     sessionStorage.setItem('sw-play', slug)
     if (e.submitter === draft || e.submitter === form.elements.develop) {
       const text = `Entwickle games/${slug}/game.js weiter. Basis: ${kits[base.id].name}, ${base.labels.join(', ') || 'Standardwerte'}. Behalte die Steuerung für Desktop und Touch bei. Meine Idee:\n${idea.value.trim()}`
-      sessionStorage.setItem(e.submitter === draft ? 'studio-next' : 'studio-develop', JSON.stringify({ slug, text }))
+      sessionStorage.setItem(e.submitter === draft ? 'studio-next' : 'studio-develop', JSON.stringify({ slug, text, typ: 'neu' }))
     }
     location.reload()
   }
