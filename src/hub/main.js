@@ -65,6 +65,8 @@ const webglForced = /webgl/.test(location.hash)
 let api = null, running = false, wantedState = null
 // Rahmen für jedes Spiel (Startschirm, Pause, Abschluss, Musik, Spielstand) hängt an hud.shell – siehe boot()
 let shell = null, menue = null, musik = null, auswahl = null
+// Kampagne bei Rennen und Hüpfspiel (src/kit/lauf-kampagne.js): bindet die Mission an jedes neu gebaute Spiel
+let bindeLauf = null, lauf = null
 let setView = null, setDisp = null, zeigePause = null, zeigeAbschluss = null, weiterSpielen = null, wartFang = false
 // „Sofort anwenden“ aus dem Assets-Reiter: Boden/Himmel live im laufenden Spiel, bleibt bis zum Neuladen
 // (auch über „Neustart“). Fest wird es erst, wenn Claude es in game.js einträgt („Behalten“).
@@ -383,7 +385,7 @@ const hud = {
     const a = s.chips ?? s.ammo.map(x => x.n === Infinity ? '<b>MG ∞</b>' : `<b>🚀 ${x.n}</b>`).join('')
     if ($('ammo').innerHTML !== a) $('ammo').innerHTML = a
   },
-  gameOver(score, wave, o = {}) { $('overHead').textContent = o.title || 'Wrack!'; $('overTxt').textContent = o.text ?? `${score.toLocaleString('de-DE')} Punkte${wave ? ` · bis Welle ${wave}` : ''}`; $('overOv').classList.remove('hidden', 'wertung'); if (o.ergebnis || !shell?.kampagne) zeigeAbschluss?.(o.ergebnis || null) },
+  gameOver(score, wave, o = {}) { $('overHead').textContent = o.title || 'Wrack!'; $('overTxt').textContent = o.text ?? `${score.toLocaleString('de-DE')} Punkte${wave ? ` · bis Welle ${wave}` : ''}`; $('overOv').classList.remove('hidden', 'wertung'); const e = lauf ? lauf.ende(o.ergebnis) : o.ergebnis; if (e || !shell?.kampagne) zeigeAbschluss?.(e || null) },
 }
 
 // ---------- Start ----------
@@ -538,6 +540,7 @@ async function boot() {
   const K = game.kampagne || null, art = rally ? 'rally' : RT
   const [sp, mu, me, mi] = await Promise.all([import('../kit/speicher.js'), import('../kit/musik.js'),
     game.shell !== false ? import('../kit/menue.js') : null, K ? import('../kit/mission.js') : null])
+  if (K && RT !== 'foot') bindeLauf = (await import('../kit/lauf-kampagne.js')).bindeLauf // Zu Fuß bindet das Spiel selbst (foot/einsatz.js)
   speicher = sp.createSpeicher(slug)
   const fortschritt = sp.createFortschritt(speicher, K)
   musik = mu.createMusik(audio)
@@ -600,7 +603,7 @@ async function boot() {
         const next = K.missionen[K.missionen.findIndex(m => m.id === e.mission) + 1]
         naechsteId = e.geschafft && next && fortschritt.offen(next.id) ? next.id : null
         cpStand = e.checkpoint || null
-        menue.zeige('abschluss', { geschafft: !!e.geschafft, sterne: e.sterne, zeilen: e.zeilen, punkte: e.punkte, neu: (e.neu || []).map(freiName), naechste: !!naechsteId, checkpoint: !!cpStand })
+        menue.zeige('abschluss', { geschafft: !!e.geschafft, sterne: e.sterne, zeilen: e.zeilen, punkte: e.punkte, neu: (e.neu || []).map(freiName), naechste: !!naechsteId, checkpoint: !!cpStand, rekord: !!e.rekord })
       } else {
         naechsteId = null; cpStand = null
         const zeilen = (e?.werte || []).map(w => ({ label: w.name, wert: wertText(w.wert) }))
@@ -690,6 +693,7 @@ async function boot() {
     },
   })
   async function startGameWithHooks(restore) {
+    lauf?.dispose(); lauf = null
     api?.dispose(); api = null // Hauptschleife wartet, bis das neue Spiel fertig ist
     $('overOv').classList.add('hidden')
     const { trackSurface, ...lw } = liveWorld
@@ -703,6 +707,7 @@ async function boot() {
     tuneUI?.started() // Neustart-Hinweis zurücksetzen: das neue Spiel nutzt die aktuellen Werte
     const next = runGame({ R, scene, camera, renderer, spec: liveSpec, audio, hud })
     await next.init(restore)
+    if (bindeLauf) lauf = bindeLauf({ api: next, kampagne: K, wahl: liveSpec.einsatz, art, fortschritt: shell?.fortschritt, shell, hud })
     api = next
     if (looks.featured.length) chosenStyle = api.style
     mxMenu?.launch()
@@ -717,23 +722,6 @@ async function boot() {
   }
   restartGame = async () => { await neuBauen(null); if (!running) zeigeStart?.(); hud.toast('Neustart', 700) } // Startschirm: Bestwerte der neuen Strecke
 
-  if(rally){
-    $('playBtn').textContent='Prüfung starten'
-    const row=tuneRows.find(r=>r.key==='route.variant')
-    if(row){
-      const picker=document.createElement('select')
-      picker.setAttribute('aria-label','Wertungsprüfung')
-      Object.assign(picker.style,{display:'block',margin:'12px auto',padding:'10px',background:'#192434',color:'white',borderRadius:'8px',fontWeight:'700'})
-      for(const [id,title] of row.options)picker.add(new Option(title,id))
-      picker.value=game.route.variant
-      picker.onchange=async()=>{
-        picker.disabled=$('playBtn').disabled=true
-        try{tuneUI.apply(row,Number(picker.value));await restartGame()}
-        finally{picker.disabled=$('playBtn').disabled=false}
-      }
-      $('playBtn').before(picker)
-    }
-  }
   $('playBtn').onclick = async () => {
     for (const fn of [...starter]) { try { fn() } catch (e) { console.error(e) } } // synchron im Klick: die Laufzeit fängt die Maus
     const ok = await audio.unlock(); metrics.audio = ok ? 'an' : 'blockiert'; running = true; $('startOv').classList.add('hidden'); canvas.focus?.(); renderMetrics()

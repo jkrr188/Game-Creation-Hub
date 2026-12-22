@@ -1,6 +1,6 @@
 # Rezept: 3D-Hüpfspiel (Jump'n'Run)
 
-Laufzeit `runtime: 'huepf'` (`runHuepf`). Vollständiges Beispiel: `games/sternensprung/game.js` (Inseln im Abendrot, 10 Sterne, 3 Checkpoints, Portal, Bestzeit + Geist).
+Laufzeit `runtime: 'huepf'` (`runHuepf`). Vollständiges Beispiel: `games/sternensprung/` (`game.js` + drei Level in `level/*.js`, als Kampagne in `kampagne.js`; Sterne, Checkpoints, Portal, Bestzeit + Geist je Level).
 `huepfSetup()` bringt die Spielfigur Pip mit fertigem Lauf-Gefühl, Kamera, Tasten und 13 Regler (Sprung · Laufen · Kamera · Welt) für die linke Spalte mit – nur noch das Level dazuschreiben.
 
 ```js

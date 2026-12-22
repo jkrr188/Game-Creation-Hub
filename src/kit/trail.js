@@ -330,6 +330,7 @@ export function runTrail({ scene, camera, renderer, spec, hud, audio }) {
       const b = rek.bestwert(zeitKey())
       return [{ name: 'Bestzeit', wert: b === null ? null : b.toFixed(2) + ' s' }]
     },
+    bestzeit: () => rek.bestwert(zeitKey()), // Sekunden oder null (Kampagne: src/kit/lauf-kampagne.js)
     render,
     state: () => ({ ride: { ...p }, player: { p: body.position.toArray() } }),
     player: () => body,

@@ -143,3 +143,85 @@ console.log('Six courses, gates, jump and landing OK')
   delete globalThis.localStorage
   console.log('Bestzeiten: alte Schlüssel übernommen, Probespiel speichert nichts, Rekord erst beim Unterbieten')
 }
+
+// Kampagne Falllinie (games/downhill/kampagne.js) über src/kit/lauf-kampagne.js, wie der Hub sie bindet: Jonis alte
+// Bestzeit (Schlüssel 'trail:<slug>[seed, route]') zählt für Strecke 1 als geschafft und erscheint im Menü; eine Fahrt
+// ins Ziel wird gewertet (Sterne, Zeitziel, Fortschritt); Strecke 2 hat eine eigene Bestzeit.
+{
+  const { runTrail } = await import('../src/kit/trail.js')
+  const { bindeLauf, STUFEN } = await import('../src/kit/lauf-kampagne.js')
+  const { missionSpec } = await import('../src/kit/mission.js')
+  const { createSpeicher, createFortschritt } = await import('../src/kit/speicher.js')
+  const ls = new Map()
+  globalThis.localStorage = {
+    getItem: (k) => (ls.has(k) ? ls.get(k) : null),
+    setItem: (k, v) => ls.set(k, String(v)),
+    removeItem: (k) => ls.delete(k),
+  }
+  const K = downhill.kampagne
+  assert.equal(K.missionen.length, 3, 'drei Strecken')
+  assert.deepEqual([...new Set(K.missionen.flatMap((m) => m.ziele.map((z) => z.typ)))].sort(), ['erreichen', 'zeit'])
+  const basis = { ...downhill, slug: 'downhill' }
+  ls.set('trail:downhill' + JSON.stringify([basis.world.seed, basis.route]), '61.25')
+  const speicher = createSpeicher('downhill'),
+    fortschritt = createFortschritt(speicher, K)
+  const shell = { kampagne: K, fortschritt, speicher, probe: false, musik: null }
+  assert.equal(fortschritt.offen('kehren'), false, 'Strecke 2 ist zu Beginn gesperrt')
+  const fahre = (mission, stufe = 'normal', { ziel = true } = {}) => {
+    const spec = missionSpec(basis, { mission, stufe }),
+      over = [],
+      toasts = []
+    const hud = { shell, toast: (t) => toasts.push(t), update() {}, gameOver: (...a) => over.push(a) }
+    const t = runTrail({ scene: null, camera: null, renderer: null, spec, hud, audio: { engine() {}, play() {} } })
+    const lauf = bindeLauf({ api: t, kampagne: K, wahl: spec.einsatz, art: 'trail', fortschritt, shell, hud })
+    for (let n = 0; ziel && !t.g.over && n < 60 * 600; n++) {
+      t.setInput({ throttle: 1, steer: Math.max(-1, Math.min(1, -t.state().ride.lane * 0.32)) })
+      t.step(1 / 60)
+    }
+    return { t, lauf, over, toasts, spec }
+  }
+  // Nur bauen (Startschirm): alte Zeit → Strecke 1 geschafft mit dieser Bestzeit, Strecke 2 offen
+  const a = fahre('falllinie', 'normal', { ziel: false })
+  assert.equal(a.lauf.def.ziele[1].text, 'Unter 1:08 ins Ziel', 'Sollzeit der Stufe im Zieltext')
+  assert.deepEqual(fortschritt.mission('falllinie'), { geschafft: true, sterne: 1, bestZeit: 61.25, bestPunkte: 0 }, 'alte Bestzeit im Menü')
+  assert.equal(fortschritt.offen('kehren'), true)
+  // Pause-Schirm: Ziele der Mission über g.einsatz
+  assert.deepEqual(a.t.g.einsatz.mission.ziele().map((z) => z.status), ['aktiv', 'aktiv'])
+  a.lauf.dispose()
+  // Fahrt auf Strecke 1: Bot-Fahrer ~60 s, Zeitziel 68 s geschafft
+  const b = fahre('falllinie')
+  assert.ok(b.t.g.over && b.over.length === 1)
+  const e = b.lauf.ende(b.over[0][2].ergebnis)
+  assert.equal(e.geschafft, true)
+  assert.equal(e.mission, 'falllinie')
+  assert.deepEqual(e.zeilen.map((z) => z.label), ['Im Ziel', 'Zeit', 'Tore und Airtime', 'Zeitziel'])
+  assert.equal(e.zeilen[3].wert, 'geschafft')
+  assert.ok(e.sterne >= 2, 'Sterne für eine saubere Fahrt: ' + e.sterne)
+  assert.equal(b.lauf.ende(null), e, 'wertet nur einmal')
+  assert.ok(fortschritt.mission('falllinie').bestZeit < 61.25, 'schnellere Zeit ersetzt die alte')
+  assert.ok(fortschritt.mission('falllinie').sterne >= 2)
+  // Schwer: Sollzeit 68 × 0,88 = 60 s; dieselbe Fahrt (~60 s) liegt knapp darüber oder darunter – Text und Faktor stimmen
+  const c = fahre('kehren', 'schwer')
+  assert.equal(c.lauf.def.ziele[1].sek, Math.round(72 * STUFEN.schwer.zeit))
+  const ec = c.lauf.ende(c.over[0][2].ergebnis)
+  assert.equal(ec.stufe, 'schwer')
+  assert.equal(ec.zeilen.at(-1).label, 'Stufe', 'Stufen-Faktor als eigene Zeile')
+  assert.notEqual(c.t.bestzeit(), b.t.bestzeit(), 'jede Strecke hat ihre eigene Bestzeit')
+  // Probespiel: gewertet, aber nichts gespeichert
+  const vorher = JSON.stringify(fortschritt.mission('kuppen'))
+  shell.probe = true
+  const d = fahre('kuppen')
+  const ed = d.lauf.ende(d.over[0][2].ergebnis)
+  assert.equal(ed.geschafft, true)
+  assert.equal(JSON.stringify(fortschritt.mission('kuppen')), vorher, 'Probespiel speichert keinen Fortschritt')
+  shell.probe = false
+  // Abgebrochen (Ende ohne Ziel): gescheitert, 0 Sterne, kein Fortschritt
+  const f = fahre('kuppen', 'normal', { ziel: false })
+  for (let n = 0; n < 120; n++) f.t.step(1 / 60)
+  const ef = f.lauf.ende({ geschafft: false, grund: 'ende', werte: [] })
+  assert.equal(ef.geschafft, false)
+  assert.equal(ef.sterne, 0)
+  assert.equal(fortschritt.mission('kuppen').geschafft, false)
+  delete globalThis.localStorage
+  console.log('Kampagne Falllinie: alte Bestzeit im Menü, Wertung', e.punkte, 'Punkte /', e.sterne, 'Sterne, Stufe, Probespiel, Abbruch')
+}

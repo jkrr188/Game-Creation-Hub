@@ -1,6 +1,8 @@
+import { kampagne } from '../downhill/kampagne.js'
+
 export default {
   title: 'Falllinie',
-  pitch: 'Pedaliere durchs Tor. Spring an der Kuppe ab und lande im Gefälle für Airtime-Punkte.',
+  pitch: 'Drei Abfahrten durch den Wald. Pedaliere durchs Tor, spring an der Kuppe ab und lande im Gefälle für Airtime-Punkte.',
   runtime: 'trail',
   style: 'realistic',
   quality: 'high',
@@ -10,6 +12,7 @@ export default {
   route: { bike: true, length: 1200, max: 23, width: 2.7, grip: 5, variant: 0 },
   // Fahrgefühl (live): antritt = Pedalkraft (m/s²), sprung = Absprung (m/s), bremse = Bremskraft (m/s²)
   fahrt: { antritt: 5, sprung: 4, bremse: 19 },
+  kampagne,
   touchLabels: ['Sprung', '', '↺'],
   keys: [
     ['W / S · Pad RT / LT', 'Tempo / Bremse'],
