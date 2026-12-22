@@ -12,6 +12,7 @@ export const TESTS = [
   { file: 'tests/kit-kern.mjs', art: 'node' },
   { file: 'tests/taktik.mjs', art: 'node' },
   { file: 'tests/bot-kern.mjs', art: 'node' },
+  { file: 'tests/viertel.mjs', art: 'node' },
   { file: 'tests/musik.mjs', art: 'node' },
   { file: 'tests/alpine.mjs', art: 'node' },
   { file: 'tests/quality.mjs', art: 'node' },
@@ -47,7 +48,7 @@ const BY_NAME = Object.fromEntries(TESTS.map(t => [nameOf(t), t]))
 
 // ---------- Schnell-Modus: geänderte Datei → betroffene Tests (alle passenden Regeln zählen; keine Regel = alles) ----------
 const KIT_GEMEINSAM = ['hub', 'moto', 'foot', 'haeuserkampf', 'huepf'] // gemeinsame Kit-Teile (Stile, Nachbearbeitung, Stufen …) wirken in jedem Spiel
-const SPIEL_TESTS = { 'schrott-derby': ['hub'], 'dreckflug-mx': ['moto', 'hub', 'mx-flow'], haeuserkampf: ['haeuserkampf', 'hub'], nachtflut: ['hub'], strassenrausch: ['hub', 'haeuserkampf'], sternensprung: ['huepf', 'hub'], rallye: ['rally', 'trail'], downhill: ['trail'] }
+const SPIEL_TESTS = { 'schrott-derby': ['hub'], 'dreckflug-mx': ['moto', 'hub', 'mx-flow'], haeuserkampf: ['haeuserkampf', 'hub', 'viertel'], nachtflut: ['hub'], strassenrausch: ['hub', 'haeuserkampf'], sternensprung: ['huepf', 'hub'], rallye: ['rally', 'trail'], downhill: ['trail'] }
 export const MAP = [
   [/^(package(-lock)?\.json|tools\/check\.mjs|tests\/fixtures\/)/, '*', 'betrifft alle Tests'],
   [/^(docs\/|CLAUDE\.md$|README\.md$|LOKAL-STARTEN\.md$|CREDITS\.md$)/, ['docs'], 'Doku'],
@@ -70,9 +71,9 @@ export const MAP = [
   [/^tools\/spielwerk\.svg$/, ['app'], 'App-Symbol'],
   [/^src\/hub\//, ['hub', 'app', 'server', 'docs', 'studio', 'trail', 'worlds', 'packs', 'rueckfragen'], 'Hub-Oberfläche'],
   [/^src\/hub\/main\.js$/, ['moto', 'foot', 'haeuserkampf', 'huepf'], 'Hub-Hauptschleife (alle Spiele im Hub)'],
-  [/^src\/kit\/foot\//, ['foot', 'haeuserkampf'], 'Ego-Shooter-Kit'],
+  [/^src\/kit\/foot\//, ['foot', 'haeuserkampf', 'viertel'], 'Ego-Shooter-Kit'],
   [/^src\/kit\/foot\/(bot|ki|taktik)/, ['bot-kern', 'taktik'], 'Bot/KI'],
-  [/^src\/kit\/bau\//, ['bau', 'haeuserkampf'], 'Bau-Kit'],
+  [/^src\/kit\/bau\//, ['bau', 'haeuserkampf', 'viertel'], 'Bau-Kit'],
   [/^src\/kit\/huepf\//, ['huepf', 'probespiel-alle'], 'Hüpfspiel-Kit'],
   [/^src\/kit\/(moto\/|moto\.js$)/, ['moto', 'mx-flow', 'hub', 'probespiel-alle'], 'Motocross-Kit'],
   [/^src\/kit\/(rally\/|trail(-math)?\.js$)/, ['rally', 'trail', 'probespiel-alle'], 'Rallye/Downhill-Kit'],

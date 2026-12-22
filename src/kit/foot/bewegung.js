@@ -120,6 +120,31 @@ export function createBewegung(S) {
     pl.slideK = lerp(pl.slideK, pl.slideT > 0 ? 1 : 0, 1 - Math.exp(-dt * 10))
     view.offX = off; view.roll = -pl.lean * LEHN_ROLL; view.offY = pl.nick; view.fovAdd = 6 * pl.slideK
   }
+  // Steilste Wand im Weg (Normale am Boden, Länge 1); Kanten und Schrägen, über die es weitergeht, zählen nicht
+  const wand = { n: 0, x: 0, z: 0, kante: false }
+  function merkeWand(n, want) {
+    let tief = -1e-4; wand.n = 0; wand.kante = false
+    for (let i = 0; i < n; i++) {
+      const c = cc.computedCollision(i)?.normal1; if (!c) continue
+      const l = Math.hypot(c.x, c.z); if (l < 0.95) { if (l > 0.2 && c.y > 0) wand.kante = true; continue }
+      const d = (want.x * c.x + want.z * c.z) / l
+      if (d < tief) { tief = d; wand.n = 1; wand.x = c.x / l; wand.z = c.z / l }
+    }
+  }
+  // Ecke aus Wand und niedriger Stufe: die Stufenhilfe von Rapier braucht freie Bahn in Laufrichtung und gibt hier auf.
+  // Liegt neben der Wand eine Stufe bis 0,38 m, heben wir den Körper beim Entlanggehen selbst an.
+  function stufeNeben(pl, want, mv, dt) {
+    const d = want.x * wand.x + want.z * wand.z, x = want.x - wand.x * d, z = want.z - wand.z * d, v = Math.hypot(x, z)
+    if (v < 1e-3 || (mv.x * x + mv.z * z) / v > v * 0.7) return null
+    const p = pl.body.translation(), fuss = p.y - 0.9
+    const hit = world.castRay(new R.Ray({ x: p.x + x / v * 0.42, y: fuss + 0.6, z: p.z + z / v * 0.42 }, { x: 0, y: -1, z: 0 }), 0.7, true, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD))
+    const h = hit ? 0.6 - hit.timeOfImpact : 0
+    if (h < 0.03 || h > 0.38) return null
+    const alt = { x: mv.x, y: mv.y, z: mv.z }
+    cc.computeColliderMovement(pl.col, { x, y: Math.min(h + 0.02, 3 * dt), z }, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD | G_ENEMY | G_PROP | G_GLASS))
+    const neu = cc.computedMovement()
+    return neu.y > alt.y + 1e-3 || neu.x * x + neu.z * z > alt.x * x + alt.z * z ? neu : null
+  }
   function movePlayer(dt, I) {
     const pl = S.pl
     const p = P(), w = S.curW
@@ -145,7 +170,10 @@ export function createBewegung(S) {
       pl.vel.x = -Math.sin(a) * pl.slideV; pl.vel.z = -Math.cos(a) * pl.slideV
     } else {
       const spd = p.speed * (pl.sprint ? p.sprint : 1) * (pl.crouched ? p.crouch : 1) * lerp(1, 0.55, pl.ads) * (w?.mobility ?? 1)
-      const tx = (rx * mx + vx * my) * spd, tz = (rz * mx + fz * my) * spd
+      let tx = (rx * mx + vx * my) * spd, tz = (rz * mx + fz * my) * spd
+      // Lief der letzte Schritt gegen eine Wand: nur noch an ihr entlang wollen. Sonst frisst die gesperrte Richtung die ganze
+      // Beschleunigung, und zum Ausweichen (über den Bordstein neben dem Autoheck) bleibt keine – man hing dort fest.
+      if (pl.grounded && wand.n) { const d = tx * wand.x + tz * wand.z; if (d < 0) { tx -= wand.x * d; tz -= wand.z * d } }
       const acc = pl.grounded ? (ml > 0.05 ? 62 : 46) : 6
       const dvx = tx - pl.vel.x, dvz = tz - pl.vel.z, dl = Math.hypot(dvx, dvz), st = Math.min(dl, acc * dt)
       if (dl > 1e-6) { pl.vel.x += dvx / dl * st; pl.vel.z += dvz / dl * st }
@@ -163,9 +191,12 @@ export function createBewegung(S) {
     const wasGround = pl.grounded, vy0 = pl.vel.y
     const want = { x: pl.vel.x * dt, y: pl.vel.y * dt, z: pl.vel.z * dt }
     cc.computeColliderMovement(pl.col, want, R.QueryFilterFlags.EXCLUDE_SENSORS, qmask(G_WORLD | G_ENEMY | G_PROP | G_GLASS))
-    const mv = cc.computedMovement()
+    let mv = cc.computedMovement()
     pl.grounded = cc.computedGrounded()
-    if (cc.numComputedCollisions() > 0) { pl.vel.x = mv.x / dt; pl.vel.z = mv.z / dt }
+    const kn = cc.numComputedCollisions()
+    merkeWand(kn, want)
+    if (wasGround && wand.n && wand.kante) { const st = stufeNeben(pl, want, mv, dt); if (st) { mv = st; pl.grounded = true } }
+    if (kn > 0) { pl.vel.x = mv.x / dt; pl.vel.z = mv.z / dt }
     if (pl.grounded && pl.vel.y < 0) pl.vel.y = -0.5
     if (want.y > 0 && mv.y < want.y * 0.5) pl.vel.y = Math.min(pl.vel.y, 0) // Kopf gestoßen
     const b = pl.body.translation()

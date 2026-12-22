@@ -2,7 +2,7 @@
 // 20 s Vorbereitung, dann vier Wellen aus wechselnden Straßen: Welle 2 flankiert durch ein Haus, Welle 3 bringt einen
 // Schweren, Welle 4 kommt von allen Seiten. Nie mehr als zwölf Gegner zugleich – der Rest rückt nach, sobald Platz ist.
 // Vier Betonsperren um die Mitte, zwei Munitionskisten zum Nachfüllen. Abend mit dichtem Dunst.
-import { kreuzung, haus, sperre, frei, staerke } from '../orte.js'
+import { kreuzung, haus, sperre, frei, staerke, szenen, arme } from '../orte.js'
 
 const MAX = 12 // so viele Gegner höchstens gleichzeitig
 const RADIUS = 14
@@ -160,6 +160,13 @@ export default {
 
   aufbau(g, M) {
     const k = kreuzung(g, 0)
+    // Merkort: der Turm der Bewohner mitten auf der Kreuzung; Barrikaden in zwei Armen lassen die Gehwege frei
+    const turm = szenen(g, [
+      { name: 'turm', notfalls: true, plaetze: [[k.x, k.z, 0]] },
+      { name: 'barrikade', breite: 6, banner: 'strasse', plaetze: arme(k, ['nord'], [11, 12.5, 14, 16]) },
+      { name: 'barrikade', breite: 6, banner: 'sperre', brand: false, plaetze: arme(k, ['west'], [11, 12.5, 14, 16]) },
+      { name: 'transporter', brand: true, plaetze: arme(k, ['ost'], [13, 15, 17]).map(([x, z, y]) => [x, z, y + 70]) },
+    ])
     // Lage dieses Einsatzes: Sammelplätze je Seite, Plätze im Flankenhaus, wartende Nachrücker, Kisten
     const L = {
       arme: sammelplaetze(g, k),
@@ -174,16 +181,16 @@ export default {
     M.ring('kreuzung')
     // Vier Sperren als Stellung um die Mitte; steht dort ein Auto, rückt die Sperre ein Stück weiter
     for (const [dx, dz, yaw] of [
-      [0, -4.6, 0],
-      [0, 4.6, 0],
-      [-4.6, 0, 90],
-      [4.6, 0, 90],
+      [turm ? 3.4 : 0, -4.8, turm ? -30 : 0],
+      [turm ? -3.4 : 0, 4.8, turm ? -30 : 0],
+      [-4.8, turm ? -2.6 : 0, turm ? 60 : 90],
+      [4.8, turm ? 2.6 : 0, turm ? 60 : 90],
     ])
       for (const f of [1, 1.45, 0.6, 1.9]) if (sperre(g, k.x + dx * f, k.z + dz * f, yaw)) break
     // Zwei Munitionskisten in der Mitte: im Vorbeigehen auffüllen, danach 25 s Pause
     for (const [dx, dz, yaw] of [
-      [-1.3, 1.1, 20],
-      [1.4, -1.2, -15],
+      [turm ? -3.6 : -1.3, turm ? 1.2 : 1.1, 20],
+      [turm ? 3.6 : 1.4, turm ? -1.2 : -1.2, -15],
     ]) {
       let x = k.x + dx,
         z = k.z + dz

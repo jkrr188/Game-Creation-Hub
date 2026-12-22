@@ -7,7 +7,7 @@ import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, clamp, float, fract, mix, positionView, saturate, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { Batch, seeded } from './geo.js'
 import { licht } from './mats.js'
-import { fleck, rauschen } from './spuren.js'
+import { fleck, rauschen, zeichen } from './spuren.js'
 
 const _p = new THREE.Vector3(), _n = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color(), _b2 = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0)
 const lage = (x, y, z, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')).clone(), new THREE.Vector3(sx, sy, sz))
@@ -27,11 +27,11 @@ export function flaeche(b, key, pts, { uvs, n, color = 0xffffff, normalen } = {}
   b.tris += pts.length - 2
 }
 // Fleck an einer Wand (lokal: x entlang, y hoch, z nach außen) bzw. auf dem Boden
-const wandFleck = (b, name, x, y, z, w, h, color, dreh = 0) => {
+export const wandFleck = (b, name, x, y, z, w, h, color, dreh = 0) => {
   const [u0, v0, u1, v1] = fleck(name), c = Math.cos(dreh), s = Math.sin(dreh)
   flaeche(b, 'fleck', [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + (i * c * w - j * s * h) / 2, y + (i * s * w + j * c * h) / 2, z]), { uvs: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], n: [0, 0, 1], color })
 }
-const bodenFleck = (b, name, x, y, z, w, l, color, yaw = 0) => {
+export const bodenFleck = (b, name, x, y, z, w, l, color, yaw = 0) => {
   const [u0, v0, u1, v1] = fleck(name), c = Math.cos(yaw), s = Math.sin(yaw)
   flaeche(b, 'fleck', [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([i, j]) => [x + (i * c * w + j * s * l) / 2, y, z + (-i * s * w + j * c * l) / 2]), { uvs: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], n: [0, 1, 0], color })
 }
@@ -45,7 +45,7 @@ export function stange(b, key, p, q, r0, r1 = r0, seg = 5, color) {
 
 // ---------- Baum: verzweigter Stamm, Krone aus Blattkarten (Normalen zeigen von der Kronenmitte weg → weiches Licht) ----------
 const LAUB = [0x5f7a34, 0x6f8a3a, 0x86953c, 0x4c682e, 0x9a9440, 0x566f30]
-export function baumForm(b, { kahl = false, karten = 84 } = {}) {
+export function baumForm(b, { kahl = false, karten = 84, gross = 1 } = {}) {
   const r = seeded(kahl ? 41 : 77), spitzen = []
   const ast = (p, d, l, w, t) => {
     const m = [p[0] + d[0] * l, p[1] + d[1] * l, p[2] + d[2] * l]
@@ -62,7 +62,7 @@ export function baumForm(b, { kahl = false, karten = 84 } = {}) {
   if (kahl) return
   const M = [0, 4.3, 0]
   for (let i = 0; i < karten; i++) {
-    const s = spitzen[i % spitzen.length], c = [s[0] + (r() - 0.5) * 1.15, s[1] + (r() - 0.35) * 1.0, s[2] + (r() - 0.5) * 1.15], g = 0.62 + r() * 0.4
+    const s = spitzen[i % spitzen.length], c = [s[0] + (r() - 0.5) * 1.15, s[1] + (r() - 0.35) * 1.0, s[2] + (r() - 0.5) * 1.15], g = (0.62 + r() * 0.4) * gross
     const E = new THREE.Matrix4().makeRotationFromEuler(_e.set((r() - 0.5) * 2.2, r() * 6.28, (r() - 0.5) * 1.4)), u = i % 2 / 2, v = (i >> 1) % 2 / 2
     const pts = [[-g, -g], [g, -g], [g, g], [-g, g]].map(([x, y]) => { _p.set(x, y, 0).applyMatrix4(E); return [_p.x + c[0], _p.y + c[1], _p.z + c[2]] })
     const innen = Math.min(1, Math.hypot(c[0], (c[1] - M[1]) * 0.9, c[2]) / 1.9)
@@ -230,8 +230,9 @@ export function kriegsluft({ rauch = [], feuer = [], asche = 0 } = {}) {
 
 // ---------- Regie: gehört zu einem Viertel ----------
 /** krieg({ seed, k, tier, kulisse }) → K. viertel() ruft beim Bauen K.fenster/K.wand/K.krone/K.platz/K.strasse auf. */
-export function krieg({ seed = 1, k = 1, tier = 'high', kulisse = false }) {
-  const r = seeded(seed * 211 + 17), rich = tier !== 'low' && !kulisse, W = new Batch()
+export function krieg({ seed = 1, k = 1, tier = 'high', kulisse = false, sammel = null, seg = null }) {
+  const r = seeded(seed * 211 + 17), rich = tier !== 'low' && !kulisse, W = new Batch(sammel)
+  if (sammel) W.seg = seg
   W.grob = !rich
   const K = {
     k, r, W, feuer: [], rauch: [], hindernisse: [], reich: rich,
@@ -303,10 +304,22 @@ export function krieg({ seed = 1, k = 1, tier = 'high', kulisse = false }) {
       if (eg || !front) for (let v = 0; v < 7; v++) { const x = (r() - 0.5) * (L - 1), y = 1.35 + r() * 0.5; if (!frei(x - 0.45, y - 0.55, x + 0.45, y + 0.55)) continue
         if (r() < 0.6) { const i = Math.floor(r() * 4), u = i % 2 / 2, o = 1 - (i >> 1) / 2, d = (r() - 0.5) * 0.12, B = [[-0.3, -0.4], [0.3, -0.4], [0.3, 0.4], [-0.3, 0.4]].map(([p, q]) => [x + p - q * d, y + q + p * d, 0.014]); flaeche(b, 'plakat', B, { n: [0, 0, 1], uvs: [[u, o - 0.5], [u + 0.5, o - 0.5], [u + 0.5, o], [u, o]] }) }
         else wandFleck(b, r.pick(['schmier', 'pfeil', 'kreuz', 'stern']), x, y, 0.013, 1.5, 1.3, r.pick([0x7a1f16, 0x1c1b1a, 0x2f4e6a, 0xcfc8b8])) }
+      if (eg || !front) K.parolen(b, L, frei)
       for (let v = 0; v < 5; v++) { const x = (r() - 0.5) * (L - 1), y = 4.5 + r() * (Ht - 6); if (!frei(x - 0.45, y - 0.35, x + 0.45, y + 0.35)) continue
         if (r() < 0.5) { b.box({ all: 'kunststoff_weiss', nz: null }, [x, y, 0.2], [0.78, 0.52, 0.32]); b.box({ pz: 'kunststoff' }, [x - 0.12, y, 0.362], [0.42, 0.42, 0.002]) } else { stange(b, 'metall_schwarz', [x, y, 0], [x, y + 0.1, 0.35], 0.018, 0.018, 4); const g = new THREE.CylinderGeometry(0.34, 0.08, 0.1, 10); b.geo('kunststoff_weiss', g, lage(x, y + 0.14, 0.42, 0.5, 1.15), { uv: 'box' }); g.dispose() } }
       // Regenschlieren und großer Ruß unter der Traufe
       for (let v = 0; v < 2; v++) wandFleck(b, 'russ2', (r() - 0.5) * (L - 2), Ht - 1.9, 0.011, 2 + r() * 2, -3.4, 0x2a241f)
+    },
+    // Zeichen und Parolen der Bewohner, breit gemalt; dazwischen Bekanntmachungen des KORDON, übermalt. Eigener Zufall
+    parolen(b, L, frei) {
+      const q = K.q ||= seeded(seed * 367 + 3), FARBE = [0x7a1f16, 0xd3cbb6, 0x1c1b1a, 0x9a6a1c, 0x24476b], SATZ = [['bleiben', 3.2, 0.62], ['viertel', 3.4, 0.86], ['sperre', 3.2, 0.8], ['nein', 2.1, 0.72], ['strasse', 4.6, 0.94]]
+      const male = (n, x, y, w, h, f, z = 0.016) => { const [u0, v0, u1, v1] = zeichen(n); flaeche(b, 'zeichen', [[x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z]], { uvs: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], n: [0, 0, 1], color: f }) }
+      for (let t = 0, da = 0; t < 9 && da < (rich ? 2 : 1); t++) {
+        const a = q(), x = (q() - 0.5) * (L - 1), f = FARBE[Math.floor(q() * FARBE.length)]
+        if (a < 0.4) { const g = 0.9 + q() * 0.7, y = 0.75 + g / 2 + q() * 0.4; if (frei(x - g / 2, y - g / 2, x + g / 2, y + g / 2)) { male('giebel', x, y, g, g, f); da++ } }
+        else if (a < 0.78) { const [n, w, h] = SATZ[Math.floor(q() * SATZ.length)], y = 1.2 + q() * 0.5, k = 0.7 + q() * 0.4; if (frei(x - w * k / 2, y - h * k / 2, x + w * k / 2, y + h * k / 2)) { male(n, x, y, w * k, h * k, f); da++ } }
+        else if (frei(x - 0.55, 1.0, x + 0.55, 2.2)) { b.box({ pz: 'papier' }, [x, 1.6, 0.012], [0.9, 1.15, 0.001], { color: 0xb9bdb8 }); male('ring', x, 1.86, 0.4, 0.4, 0x1f2b45, 0.014); male('kordon', x, 1.5, 0.74, 0.16, 0x1f2b45, 0.014); male('namen', x, 1.24, 0.7, 0.26, 0x2a2c30, 0.014); if (q() < 0.6) male('giebel', x + 0.05, 1.6, 1.0, 1.0, 0x8e2f24, 0.018); da++ }
+      }
     },
     balkon(b, x, y, w) {
       const t = 1.05, kap = r() < 0.16

@@ -2,10 +2,10 @@
 // Meshes bekommen userData.role + matOpts → folgen Stilwechseln (Toon/Low-Poly/Realistisch) wie alle Kit-Teile.
 // Feinheiten, die makeMaterial nicht kennt (Rauheit, Glanzlack, Glas-Deckkraft, Nachtlicht), setzt finish() vor dem ersten Malen.
 import * as THREE from 'three/webgpu'
-import { abs, float, materialColor, materialMetalness, materialRoughness, mix, mx_noise_float, normalWorld, positionLocal, positionWorld, saturate, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { abs, float, fract, materialColor, materialEmissive, materialMetalness, materialRoughness, mix, mx_noise_float, normalWorld, positionLocal, positionWorld, saturate, sin, smoothstep, step, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { libSet, libEntry } from '../materials.js'
 import { makeMaterial, currentStyle, texFlat } from '../styles.js'
-import { atlas as fleckenAtlas, laubTex, plakatTex, rauschen, treffer, zimmerTex } from './spuren.js'
+import { atlas as fleckenAtlas, fensterTex, laubTex, plakatTex, rauschen, treffer, zeichenAtlas, zimmerTex } from './spuren.js'
 
 // lib = Bibliotheks-ID, tex = nur Relief (Normal/Rauheit) einer ID auf weißem Grund (getönt), color = einfarbig
 // role = Stil-Rolle, r = Rauheit, me = Metall, cc = Klarlack, op = Deckkraft (Glas), em = Leuchtfarbe, ei = Leuchtstärke,
@@ -65,6 +65,7 @@ export const BAU_MATS = {
   mast: { color: 0x3a3d40, role: 'metal', r: 0.5, me: 0.7 }, laterne_licht: { color: 0xfff4dc, em: 0xffd9a0, ei: 0.4, nacht: 4 },
   rinde: { color: 0x4a3a2c, role: 'trunk', r: 0.95 }, laub: { color: 0xffffff, role: 'tree', r: 0.8, vc: true, alpha: 'laub', cut: 0.42, zwei: true, wind: 0.05 },
   auto_lack: { color: 0xffffff, role: 'player', r: 0.25, me: 0.5, cc: 1 }, auto_lack_vc: { color: 0xffffff, role: 'player', r: 0.25, me: 0.5, cc: 1, vc: true }, auto_glas: { color: 0x10161c, role: 'metal', r: 0.05, me: 0.4 },
+  autofenster: { map: 'autofenster', role: 'metal', r: 0.07, me: 0.25 }, auto_teile: { color: 0xffffff, vc: true, r: 0.6, role: 'wheel' }, // Scheibe mit Innenraum im Bild; Reifen, Stoßfänger, Leuchten in Vertex-Farbe
   reifen: { color: 0x151515, role: 'wheel', r: 0.85 }, felge: { color: 0xb8bcc0, role: 'metal', r: 0.25, me: 0.9 },
   auto_licht: { color: 0xf3f3ea, em: 0xfff4dc, ei: 0.3, nacht: 3 }, auto_rueck: { color: 0x7a0e0e, em: 0xff2010, ei: 0.4, nacht: 2 },
   tonne: { color: 0xffffff, r: 0.55 }, tonne_vc: { color: 0xffffff, r: 0.55, vc: true }, zaun: { color: 0x2b2e30, role: 'metal', r: 0.5, me: 0.6 }, holzzaun: { lib: 'holz_fassade', tint: 0xb59a7a },
@@ -73,9 +74,12 @@ export const BAU_MATS = {
   schutt: { lib: 'beton_roh', vc: true, r: 0.95 }, bretter: { lib: 'holz_fassade', vc: true }, wrack: { lib: 'rost', vc: true, r: 0.9 }, sandsack: { tex: 'polsterstoff', vc: true, r: 1, role: 'crate' },
   glut: { color: 0x3a1206, em: 0xff5a14, ei: 2.2 }, innen_dunkel: { color: 0x0c0a09, r: 1, env: 0.1 }, laden_dunkel: { map: 'laden', dunkel: 0x2c2723, r: 1, env: 0.2 }, rolltor: { lib: 'wellblech', tint: 0x8c8f90 }, papier: { color: 0xffffff, vc: true, r: 0.95, zwei: true, role: 'crate' },
   fleck: { color: 0xffffff, vc: true, r: 0.95, alpha: 'atlas', po: true, env: 0.3 }, plakat: { map: 'plakat', r: 0.95, role: 'crate' },
+  zeichen: { color: 0xffffff, vc: true, r: 0.9, alpha: 'zeichen', po: true, env: 0.3 }, // Marken des KORDON, Parolen und Zeichen der Bewohner
+  blaulicht: { color: 0x1a3f9a, em: 0x3b78ff, ei: 1.6, nacht: 5, blink: 0 }, blaulicht2: { color: 0x8a5a10, em: 0xffa41c, ei: 1.4, nacht: 4, blink: 1 }, // KORDON: blau und bernstein im Wechsel
+  flutlicht: { color: 0xfffaf0, em: 0xeef4ff, ei: 1.5, nacht: 9 }, kerze: { color: 0xfff0cc, em: 0xffb454, ei: 2.5, nacht: 4 },
   glas_zimmer: { map: 'zimmer', role: 'metal', r: 0.2, me: 0.1, em: 0xffffff, ei: 0.25, nacht: 1.1 }, stoff_wind: { tex: 'polsterstoff', vc: true, r: 0.95, zwei: true, wind: 0.22, role: 'crate' },
 }
-const BILDER = { bilder: bilderAtlas, laden: ladenTex, plakat: plakatTex, zimmer: zimmerTex }
+const BILDER = { bilder: bilderAtlas, laden: ladenTex, plakat: plakatTex, zimmer: zimmerTex, autofenster: fensterTex }
 
 // Schlichte weiße Farbfläche für „nur Relief“-Materialien (Stoff, Wandfarbe): Farbe kommt aus tint
 let white = null
@@ -222,7 +226,7 @@ function abfahren(m) {
   const p = positionWorld, N = rauschen(), a = texture(N, p.xz.div(3.7)), b = texture(N, p.xz.div(0.9)), weg = smoothstep(0.4, 0.62, a.r.mul(0.55).add(b.b.mul(0.45))).mul(licht.krieg)
   m.colorNode = vec4(mix((m.colorNode ? m.colorNode.rgb : materialColor.rgb).mul(mix(float(1), float(0.68), licht.krieg)), vec3(0.075, 0.072, 0.07), weg), 1)
 }
-const STAUBIG = new Set(['auto_lack', 'auto_glas', 'auto_lack_vc', 'felge', 'chrom', 'tonne'])
+const STAUBIG = new Set(['auto_lack', 'auto_glas', 'auto_lack_vc', 'felge', 'chrom', 'tonne', 'autofenster', 'auto_teile'])
 // Autos stehen seit Wochen: Staub auf Dach, Haube und Scheiben, Dreck an den Flanken
 function einstauben(m, glas, felge) {
   const p = positionWorld, N = rauschen(), a = texture(N, vec2(p.x.add(p.y.mul(0.7)).div(2.3), p.z.add(p.y.mul(0.5)).div(2.3))), h = saturate(normalWorld.y)
@@ -263,7 +267,7 @@ function finish(m, def) {
   if (m.aoMap) m.aoMapIntensity = 0.7
   if (def.env != null && 'envMapIntensity' in m) m.envMapIntensity = def.env // Innenräume: Himmel spiegelt sich kaum
   if (def.zwei) m.side = THREE.DoubleSide
-  if (def.alpha) { m.alphaMap = def.alpha === 'laub' ? laubTex() : fleckenAtlas(); if (def.cut) m.alphaTest = def.cut; else { m.transparent = true; m.depthWrite = false } }
+  if (def.alpha) { m.alphaMap = def.alpha === 'laub' ? laubTex() : def.alpha === 'zeichen' ? zeichenAtlas() : fleckenAtlas(); if (def.cut) m.alphaTest = def.cut; else { m.transparent = true; m.depthWrite = false } }
   if ((def.map === 'laden' || def.map === 'zimmer') && m.map && 'emissiveMap' in m) { m.emissiveMap = m.map; m.needsUpdate = true } // Laden leuchtet in seinen Farben
 }
 function onBefore(renderer, scene, camera, geometry, material) {
@@ -285,8 +289,9 @@ export function bauMaterial(key, tier = 'medium', style = currentStyle()) {
       if (WAND.test(key)) { verwittern(m, key); art = key.startsWith('putz') ? 'putz' : 'wand' }
       else if (key === 'asphalt' || key === 'gehweg' || key === 'pflaster') { verstauben(m); art = key }
       else if (key.startsWith('markierung')) { abfahren(m); art = key }
-      else if (STAUBIG.has(key)) { einstauben(m, key === 'auto_glas', key === 'felge' || key === 'chrom'); art = key === 'auto_glas' ? 'glas' : key === 'felge' || key === 'chrom' ? 'felge' : 'staub' }
+      else if (STAUBIG.has(key)) { einstauben(m, key === 'auto_glas' || key === 'autofenster', key === 'felge' || key === 'chrom'); art = key === 'autofenster' ? 'scheibe' : key === 'auto_glas' ? 'glas' : key === 'felge' || key === 'chrom' ? 'felge' : 'staub' }
     }
+    if (def.blink != null && 'emissiveNode' in m) { const t = licht.zeit.mul(2.1).add(def.blink * 0.5), p = fract(t); m.emissiveNode = materialEmissive.mul(step(p, 0.5).mul(float(0.35).add(step(0.5, fract(t.mul(4))).mul(0.65))).add(0.04)); art = key } // Doppelblitz im Wechsel
     if (def.wind) { wehen(m, def); art = key }
     // three.js unterscheidet Shader einfacher Materialien nicht nach ihren Knoten: ohne eigenen Schlüssel bekämen alle Wände
     // den zuerst übersetzten. Gleiche Art = gleicher Shader, damit beim Laden wenig übersetzt wird.

@@ -5,6 +5,8 @@
 //   atlas()     Deckkraft-Atlas 4 × 4 (Ruß, Brandfleck, Riss, Öl, Schutt-Staub …) für aufgelegte Flecken
 //   laubTex()   Blattbüschel 2 × 2 (Deckkraft) für Baumkronen aus Karten
 //   plakatTex() vier Aushänge, zimmerTex() vier erleuchtete Fenster mit Vorhang
+//   zeichenAtlas() Marken und Sprüche (Deckkraft): KORDON-Schrift und -Ring, Zeichen und Parolen der Bewohner – alles erfunden
+//   fensterTex() Autoscheiben mit Innenraum (Seite, Front, je heil und zersprungen)
 import * as THREE from 'three/webgpu'
 
 const zufall = s => () => (s = (s * 16807) % 2147483647) / 2147483647
@@ -144,6 +146,76 @@ export function zimmerTex() {
         for (const s of [0, 1]) for (let x = 0; x < b; x += 5) { const h = 0.5 + 0.5 * Math.sin(x * 0.42 + i); g.fillStyle = `rgb(${70 + h * 90 | 0},${40 + h * 52 | 0},${22 + h * 26 | 0})`; g.fillRect(s ? 256 - x - 5 : x, 0, 5, 256 - r() * 5) }
       }
       g.restore()
+    }
+  }, true)
+}
+
+// Felder im Marken-Atlas in Bildpunkten [x, y von oben, Breite, Höhe]; zeichen(name) → [u0, v0, u1, v1]
+const MARKE = {
+  kordon: [0, 0, 512, 104], sperrzone: [512, 0, 512, 104], ring: [0, 104, 200, 200], k7: [200, 104, 200, 128], karo: [0, 304, 512, 40], schraffe: [512, 304, 512, 40], halt: [400, 104, 240, 104], kontrolle: [640, 104, 384, 104],
+  giebel: [0, 344, 256, 256], schluessel: [256, 344, 256, 256], bleiben: [512, 208, 512, 96], viertel: [512, 344, 512, 128], sperre: [512, 472, 512, 128], strasse: [0, 600, 640, 128], nein: [640, 600, 384, 128],
+  hand: [0, 728, 296, 296], namen: [296, 728, 296, 296], banner: [592, 728, 432, 148], licht: [592, 876, 432, 148],
+}
+export const zeichen = name => { const [x, y, w, h] = MARKE[name], e = 1.5; return [(x + e) / 1024, 1 - (y + h - e) / 1024, (x + w - e) / 1024, 1 - (y + e) / 1024] }
+let _m
+export function zeichenAtlas() {
+  return _m ??= leinwand(1024, 1024, g => {
+    const r = zufall(83); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 1024); g.fillStyle = g.strokeStyle = '#fff'
+    const feld = (n, fn) => { const [x, y, w, h] = MARKE[n]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineCap = g.lineJoin = 'round'; fn(w, h); g.restore() }
+    const satz = (t, w, h, px = h * 0.92) => { g.font = `900 ${px}px "Arial Narrow", Arial, sans-serif`; const b = g.measureText(t).width; g.save(); g.translate(w / 2, h * 0.53); g.scale(Math.min(1.25, (w - 14) / b), 1); g.fillText(t, 0, 0); g.restore() }
+    const schablone = (w, h, n) => { g.fillStyle = '#000'; for (let i = 1; i < n; i++) g.fillRect(w * i / n - 2, 0, 4, h); g.fillStyle = '#fff' } // Stege wie bei einer Schablone
+    feld('kordon', (w, h) => satz('KORDON', w, h)); feld('sperrzone', (w, h) => { satz('SPERRZONE', w, h); schablone(w, h, 9) })
+    feld('halt', (w, h) => satz('HALT', w, h)); feld('kontrolle', (w, h) => { satz('KONTROLLE', w, h); schablone(w, h, 9) })
+    feld('k7', (w, h) => satz('K7', w, h)); feld('ring', (w, h) => { g.lineCap = 'butt'; g.lineWidth = 26; g.beginPath(); g.arc(w / 2, h / 2 + 8, 66, -1.1, 4.24); g.stroke(); g.fillRect(w / 2 - 13, 8, 26, 104) })
+    feld('karo', (w, h) => { for (let x = 0; x < w; x += 20) for (let j = 0; j < 2; j++) if ((x / 20 + j) % 2) g.fillRect(x, j * h / 2, 20, h / 2) })
+    feld('schraffe', (w, h) => { for (let x = -h; x < w; x += 52) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 26, h); g.lineTo(x + 26 + h, 0); g.lineTo(x + h, 0); g.fill() } })
+    // Pinsel: mehrere leicht versetzte Striche, Farbnasen, dann Riefen und Abplatzer
+    const pinsel = (zuege, dick, w, h) => {
+      for (const z of zuege) for (let k = 0; k < 5; k++) { g.globalAlpha = k ? 0.7 : 1; g.lineWidth = dick * (k ? 0.5 : 0.86); g.beginPath(); z.forEach(([x, y], i) => { const a = x + (k ? (r() - 0.5) * dick * 0.6 : 0), c = y + (k ? (r() - 0.5) * dick * 0.6 : 0); i ? g.lineTo(a, c) : g.moveTo(a, c) }); g.stroke() }
+      g.globalAlpha = 1; for (let i = 0; i < 7; i++) { const z = zuege[Math.floor(r() * zuege.length)], [x, y] = z[Math.floor(r() * z.length)], l = 14 + r() * 40; g.lineWidth = 2 + r() * 2.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + l); g.stroke(); g.beginPath(); g.arc(x, y + l, 2.6, 0, 7); g.fill() }
+      altern(w, h, 420)
+    }
+    const altern = (w, h, n) => { g.fillStyle = '#000'; for (let i = 0; i < n; i++) { g.globalAlpha = 0.25 + r() * 0.6; g.fillRect(r() * w, r() * h, 2 + r() * 11, 0.8 + r() * 2) } g.globalAlpha = 1; g.fillStyle = '#fff' }
+    feld('giebel', (w, h) => pinsel([[[26, 136], [124, 34], [228, 126]], [[48, 188], [112, 178]], [[140, 204], [212, 194]], [[114, 150], [140, 226]]], 30, w, h)) // Zeichen des Viertels: Hausgiebel über gebrochenem Balken
+    feld('schluessel', (w, h) => { pinsel([[[56, 96], [56, 58], [98, 24], [140, 58], [140, 96], [56, 96]], [[98, 98], [98, 226]], [[98, 176], [138, 176]], [[98, 214], [150, 214]]], 22, w, h) })
+    // Parolen: Druckbuchstaben mit breitem Pinsel, jede Letter etwas anders
+    const parole = (n, t, px) => feld(n, (w, h) => {
+      g.font = `900 ${px}px "Arial Narrow", Impact, Arial, sans-serif`; const f = Math.min(1, (w - 30) / (g.measureText(t).width * 1.04)); let x = 12
+      for (const c of t) { const b = g.measureText(c).width * f; g.save(); g.translate(x + b / 2, h * 0.5 + (r() - 0.5) * h * 0.09); g.rotate((r() - 0.5) * 0.13); g.scale(f * (0.96 + r() * 0.12), 1); g.lineWidth = 7; g.fillText(c, 0, 0); g.strokeText(c, (r() - 0.5) * 3, (r() - 0.5) * 3); g.restore(); if (r() < 0.32 && c !== ' ') { const l = 8 + r() * 26; g.fillRect(x + b * 0.4, h * 0.72, 2.6, l) } x += b * 1.035 }
+      altern(w, h, 260)
+    })
+    parole('bleiben', 'WIR BLEIBEN', 82); parole('viertel', 'UNSER VIERTEL', 104); parole('sperre', 'KEINE SPERRE', 104); parole('strasse', 'DIE STRASSE GEHÖRT UNS', 104); parole('nein', 'NICHT SO', 104); parole('banner', 'HIER WOHNEN WIR', 100); parole('licht', 'LICHT AN!', 116)
+    feld('hand', (w, h) => { // Hand hält den Hausschlüssel hoch: großes Wandbild in einer Farbe
+      g.lineWidth = 40; const zug = (...q) => { g.beginPath(); q.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke() }
+      zug([150, 296], [146, 218]); g.lineWidth = 58; zug([128, 196], [172, 196]); g.lineWidth = 25; for (const [x, y] of [[104, 150], [132, 140], [160, 140], [187, 150]]) zug([x, 190], [x, y]); zug([104, 208], [82, 176])
+      g.lineWidth = 12; zug([146, 128], [146, 92]); zug([118, 92], [118, 52], [146, 26], [174, 52], [174, 92], [118, 92]); zug([146, 112], [168, 112])
+      g.fillStyle = '#000'; for (const x of [117, 145, 173]) g.fillRect(x, 142, 3.4, 52); g.fillStyle = '#fff'
+      g.lineWidth = 7; for (let i = 0; i < 9; i++) { const a = -2.75 + i * 0.29; zug([146 + Math.cos(a) * 96, 74 + Math.sin(a) * 82], [146 + Math.cos(a) * 124, 74 + Math.sin(a) * 104]) }
+      altern(w, h, 300)
+    })
+    feld('namen', (w, h) => { for (let k = 0; k < 2; k++) for (let y = 16; y < h - 8; y += 17) { let x = 12 + k * 146; const e = x + 60 + r() * 62; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x, y); while (x < e) { x += 4 + r() * 4; g.lineTo(x, y + (r() - 0.5) * 11) } g.stroke() } }) // Namen, von Hand geschrieben
+  })
+}
+let _f
+export function fensterTex() {
+  return _f ??= leinwand(512, 512, g => {
+    const r = zufall(61)
+    for (let i = 0; i < 4; i++) {
+      const front = i % 2, kaputt = i > 1; g.save(); g.translate(front * 256, (i >> 1) * 256); g.beginPath(); g.rect(0, 0, 256, 256); g.clip()
+      const p = g.createLinearGradient(0, 0, 0, 256); p.addColorStop(0, '#3d4b56'); p.addColorStop(0.3, '#222c34'); p.addColorStop(1, '#0e1215'); g.fillStyle = p; g.fillRect(0, 0, 256, 256)
+      if (!front) { g.fillStyle = '#56636b'; g.fillRect(18, 34, 92, 88); g.fillRect(140, 34, 74, 88) } else { g.fillStyle = '#46545d'; g.fillRect(40, 30, 176, 74) } // Durchblick zur anderen Seite
+      g.fillStyle = '#0a0c0d'
+      const sitz = (x, b) => { g.beginPath(); g.roundRect(x, 118, b, 150, 14); g.fill(); g.beginPath(); g.roundRect(x + b * 0.24, 76, b * 0.52, 34, 10); g.fill(); g.fillRect(x + b * 0.36, 106, 4, 16); g.fillRect(x + b * 0.6, 106, 4, 16) }
+      if (front) { sitz(42, 66); sitz(148, 66); g.fillRect(0, 196, 256, 60); g.fillRect(106, 12, 46, 15); g.lineWidth = 6; g.strokeStyle = '#0a0c0d'; g.beginPath(); g.arc(184, 214, 36, 3.3, 6.1); g.stroke() } // Armaturenbrett, Spiegel, Lenkrad
+      else { sitz(26, 52); sitz(126, 52); g.lineWidth = 7; g.strokeStyle = '#0a0c0d'; g.beginPath(); g.moveTo(196, 214); g.lineTo(216, 150); g.stroke(); g.fillRect(212, 206, 44, 50) }
+      g.fillStyle = 'rgba(190,212,226,.2)'; g.beginPath(); g.moveTo(30, 0); g.lineTo(104, 0); g.lineTo(26, 256); g.lineTo(-60, 256); g.fill(); g.fillStyle = 'rgba(190,212,226,.1)'; g.beginPath(); g.moveTo(130, 0); g.lineTo(150, 0); g.lineTo(76, 256); g.lineTo(52, 256); g.fill() // Himmel in der Scheibe
+      if (kaputt) for (let k = 0; k < 3; k++) { // Einschuss: Loch, Kranz aus Splittern, Risse bis zum Rand
+        const x = 40 + r() * 176, y = 40 + r() * 150, n = 11 + Math.floor(r() * 5)
+        g.strokeStyle = 'rgba(214,226,230,.85)'; for (let j = 0; j < n; j++) { let w = j / n * 6.283 + r() * 0.3, a = x, c = y; g.lineWidth = 1 + r() * 1.6; g.beginPath(); g.moveTo(a, c); for (let q = 0; q < 5; q++) { a += Math.cos(w) * (8 + r() * 15); c += Math.sin(w) * (8 + r() * 15); w += (r() - 0.5) * 0.5; g.lineTo(a, c) } g.stroke() }
+        for (const R of [13, 26]) { g.lineWidth = 1.2; g.beginPath(); for (let j = 0; j <= n; j++) { const w = j / n * 6.283; g.lineTo(x + Math.cos(w) * R * (0.8 + r() * 0.4), y + Math.sin(w) * R * (0.8 + r() * 0.4)) } g.stroke() }
+        g.fillStyle = 'rgba(224,234,238,.5)'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.fillStyle = '#050607'; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill()
+      }
+      g.lineWidth = 9; g.strokeStyle = '#0b0c0d'; g.strokeRect(0, 0, 256, 256); g.restore()
     }
   }, true)
 }
