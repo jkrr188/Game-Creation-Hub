@@ -2,10 +2,27 @@
 // Nach jedem Abschnitt kommt ein Gegenangriff aus den Seitenstraßen; Autos sind Deckung und explodieren nach genug
 // Treffern. Straßenrausch (games/strassenrausch) nutzt street(true): Combo-Punkte, mehr Leben, schnellere Gegner.
 // Häuserkampf selbst spielt seit der Kampagne die Missionen aus kampagne.js (siehe game.js).
+// Option kampagne (defineKampagne): statt der freien Straßenschlacht laufen deren Missionen (starteEinsatz) mit
+// derselben Ausrüstung, Welt und denselben Reglern; im Arcade-Modus zählen die Combos weiter. Ohne Option wie bisher.
 import { defineGame } from '../../src/kit/spec.js'
 import { footSetup } from '../../src/kit/foot/data.js'
+import { starteEinsatz } from '../../src/kit/foot/einsatz.js'
 
-export function street(arcade = false) {
+// Combo im Einsatz: Abschüsse binnen 6 s verketten, jede dritte Stufe heilt. Ab ×5 ist das Nebenziel 'combo' geschafft.
+function rausch(g) {
+  let combo = 0,
+    letzte = -10
+  g.on('kill', () => {
+    combo = g.time - letzte <= 6 ? Math.min(12, combo + 1) : 1
+    letzte = g.time
+    const heilt = combo % 3 === 0
+    if (heilt) g.give('health', 20)
+    if (combo >= 2) g.toast(`Combo ×${combo}${heilt ? ' · +20 Leben' : ''}`, 800)
+    if (combo >= 5) g.einsatz?.mission?.erfuelle('combo')
+  })
+}
+
+export function street(arcade = false, { kampagne = null } = {}) {
   const base = footSetup({
     main: 'gewehr',
     weapons: ['gewehr', 'schrotflinte', 'pistole', 'granate'],
@@ -143,7 +160,9 @@ export function street(arcade = false) {
       squad: 'stadt',
     },
     rules: { mode: 'free' },
-    mission: { gegner: arcade ? 7 : 5 }, // Gegner je Abschnitt (3 Abschnitte, dazu Gegenangriffe mit 3, 5 und 7)
+    // Gegner je Abschnitt (3 Abschnitte, dazu Gegenangriffe mit 3, 5 und 7); mit Kampagne die Truppgröße (5 = wie gedacht)
+    mission: { gegner: arcade ? 7 : 5 },
+    ...(kampagne ? { kampagne, leistung: { low: 60, medium: 60, high: 90, ultra: 60 } } : {}),
     world: {
       zeit: 'abend',
       seed: 1,
@@ -170,12 +189,14 @@ export function street(arcade = false) {
       {
         group: 'Gegner',
         key: 'mission.gegner',
-        label: 'Je Abschnitt',
+        label: kampagne ? 'Truppgröße' : 'Je Abschnitt',
         min: 1,
         max: 8,
         step: 1,
         restart: true,
-        hint: 'Gegner in jedem der drei Abschnitte',
+        hint: kampagne
+          ? 'Gegner je Trupp – 5 ist die gedachte Stärke, die Schwierigkeit rechnet obendrauf'
+          : 'Gegner in jedem der drei Abschnitte',
       },
       {
         group: 'Gegner',
@@ -245,7 +266,13 @@ export function street(arcade = false) {
     keys: [...base.keys, ['E', 'Waffenschrank'], ['T', 'Stil wechseln'], ['F', 'Fotomodus']],
 
     on: {
-      start(g) {
+      // zustand = Rückgabe von saveRun (Neuladen, „Ab Checkpoint“); g.einsatz liest auch der Pause-Schirm des Hubs
+      start(g, zustand) {
+        if (kampagne) {
+          g.einsatz = starteEinsatz(g, kampagne, { zustand })
+          if (arcade && g.einsatz) rausch(g)
+          return
+        }
         Object.assign(S, {
           combo: 0,
           last: -10,
@@ -299,8 +326,9 @@ export function street(arcade = false) {
           2600,
         )
       },
+      ...(kampagne ? { saveRun: (g) => g?.einsatz?.zustand() } : {}),
       tick(g, dt) {
-        if (!S.teile || g.over || S.won) return
+        if (kampagne || !S.teile || g.over || S.won) return
         const t = S.teile[S.k],
           N = S.teile.length
         S.phaseT += dt

@@ -21,7 +21,7 @@ export default defineGame({ title, pitch, runtime?, style, quality, camera, …,
   - **Hüpfspiel / 3D-Jump'n'Run** (`runtime: 'huepf'`, `runHuepf` in `huepf/index.js`): Spielfigur Pip, Doppel-/Wandsprung, Dash, Stampfer, Level aus Bausteinen (Inseln, Plattformen, Sterne, Checkpoints, Ziel-Portal), Bestzeit + Geist.
 - Vorlage: `games/_vorlage/game.js` (Auto, ohne Wellen). Neues Spiel: `docs/rezepte/neues-spiel.md`.
 - Rezepte (`docs/rezepte/`): `motocross.md` · `arena-derby.md` · `drift-platz.md` · `rennstrecke.md` · `ego-shooter.md` · [`kampagne.md`](rezepte/kampagne.md) · [`huepfspiel.md`](rezepte/huepfspiel.md) · `neues-spiel.md`.
-- Beispiel Ego-Shooter: `games/haeuserkampf/` (Kampagne mit sechs Einsätzen: `game.js` Spec, `kampagne.js`, `missionen/m1.js`–`m6.js`, `orte.js` Plätze aus dem Viertel; Sterne, Freischaltungen, Waffenschrank). `strasse.js` = Straßenschlacht ohne Kampagne (`games/strassenrausch`).
+- Beispiel Ego-Shooter: `games/haeuserkampf/` (Kampagne mit sechs Einsätzen: `game.js` Spec, `kampagne.js`, `missionen/m1.js`–`m6.js`, `orte.js` Plätze aus dem Viertel; Sterne, Freischaltungen, Waffenschrank). `strasse.js` = Straßenschlacht als Fabrik `street(arcade, { kampagne })`; Straßenrausch (`games/strassenrausch`) nutzt sie mit eigener Kampagne. Zweite Kampagne ohne Stadt: `games/nachtflut/` (Insel, Wellen in `insel.js`).
 - Beispiel Hüpfspiel: `games/sternensprung/game.js` (Inseln im Abendrot, 10 Sterne, 3 Checkpoints, Portal, Bestzeit + Geist).
 
 ## 2. Gemeinsame Spec-Felder (alle Laufzeiten)
