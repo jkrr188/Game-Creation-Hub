@@ -2,8 +2,8 @@
 // Meshes tragen userData.footMat = Schlüssel (keine Stil-Rolle → applyStyle fasst sie nicht an); restyle() tauscht alle.
 // Bibliotheks-Materialien erwarten UVs in Metern (boxGeo/uvMeters), dann teilen sich alle Wände eines Typs ein Material.
 import * as THREE from 'three/webgpu'
-import { attribute, cross, dFdx, dFdy, dot, float, materialColor, materialEmissive, materialMetalness, materialRoughness, mix, mx_noise_float, normalMap, normalView, positionGeometry, positionView, positionViewDirection, pow, saturate, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
-import { makeMaterial, styleBase, styleIn } from '../styles.js'
+import { attribute, cross, dFdx, dFdy, dot, float, materialColor, materialEmissive, materialMetalness, materialRoughness, mix, mx_noise_float, normalMap, normalView, output, positionGeometry, positionView, positionViewDirection, pow, saturate, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { makeMaterial, paletteColor, styleBase, styleIn } from '../styles.js'
 import { libSet } from '../materials.js'
 import { figurBild } from './figur.js'
 
@@ -198,7 +198,15 @@ function figurMaterial(m, style, hit) {
   // Leuchtteile (Signalstreifen, Sehschlitz) und Stil-Licht: Neon mit Rand in der Farbe der Seite, Comic mit warmem Rand
   const rand = pow(float(1).sub(saturate(dot(normalView, positionViewDirection))), 2.5), leucht = farbe.mul(bild.rgb).mul(fig.y)
   let e = leucht.mul(real ? 0.9 : 0.5)
-  if (real) e = e.add(farbe.mul(f).mul(smoothstep(12, 40, positionView.length())).mul(0.2)) // fern heben sie sich aus dem Häuserschatten ab
+  const fern = smoothstep(10, 40, positionView.length())
+  if (style !== 'neon') e = e.add(farbe.mul(f).mul(fern).mul(retro ? 0.5 : 0.2)) // fern heben sie sich aus dem Häuserschatten ab
+  const dunst = { nebel: 0.026, endzeit: 0.02 }[style]
+  if (dunst) { // der Bodennebel dieser Stile verschluckt Figuren schon auf 15 m: sie bekommen nur den Dunst nach Entfernung, und die Streifen glimmen durch
+    e = e.add(leucht.mul(smoothstep(6, 26, positionView.length())).mul(2)).add(farbe.mul(f).mul(style === 'nebel' ? 0.1 : 0))
+    m.fog = false
+    const tiefe = positionView.length().mul(dunst), k = float(1).sub(tiefe.mul(tiefe).negate().exp()).mul(0.85)
+    m.outputNode = vec4(mix(output.rgb, vec3(...new THREE.Color(paletteColor(style, 'fog')).toArray()), k), output.a)
+  }
   if (hit) e = e.add(style === 'comic' ? vec3(1, 0.85, 0.75).mul(0.5) : vec3(0.07, 0.014, 0.012))
   if (style === 'neon') e = e.add(farbe.mul(0.5 + hit)).add(leucht.mul(2.2)).add(mix(vec3(1, 0.12, 0.75), vec3(0, 0.95, 1), fig.z).mul(rand).mul(1.6))
   else if (style === 'regen') e = e.add(mix(vec3(1, 0.12, 0.75), vec3(0, 0.95, 1), fig.z).mul(rand).mul(0.35))

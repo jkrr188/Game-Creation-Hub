@@ -122,6 +122,21 @@ await run('Häuserkampf Desktop', { viewport: { width: 1280, height: 720 } }, '#
   await page.keyboard.press('KeyE'); await page.waitForTimeout(100)
   check(!(await page.isVisible('.fh-schrank')), 'Waffenschrank schließt mit E')
 
+  // Schildträger: von vorn fängt der Schild die Kugel, von hinten trifft sie; genug Treffer zerbrechen ihn
+  const schild = await page.evaluate(() => {
+    const H = window.__hub, a = H.game(), g = a.g, p = g.player, xs = g.city.strassen.filter(s => s.a[0] === s.b[0]).map(s => s.a[0]), zs = g.city.strassen.filter(s => s.a[1] === s.b[1]).map(s => s.a[1])
+    const x = xs[xs.length >> 1], z = zs[zs.length >> 1], leben = p.hp; p.hp = 1e6
+    for (const e of [...g.enemies()]) g.damage(e, 1e6)
+    const schuss = yaw => {
+      for (const e of [...g.enemies()]) g.damage(e, 1e6)
+      g.teleport({ x, z: z + 4, yaw: 0 }); const e = g.spawnEnemy({ pos: [x, z - 2], typ: 'schild', hold: true, yaw }); H.stepFrames(2, {}, { draw: false })
+      const v = [e.hp, e.schildHp]; e.fireCd = 9; a.aimAt(e.pos.x, e.pos.y + 1.15, e.pos.z); p.fireCd = 0; H.stepFrames(1, { fire: true, ads: true }, { draw: false }); H.stepFrames(1, {}, { draw: false })
+      const r = [v[0] - e.hp, v[1] - e.schildHp]; g.damage(e, 1e6); H.stepFrames(14, {}, { draw: false }); return r
+    }
+    const r = { vorn: schuss(0), hinten: schuss(180), name: '' }; p.hp = leben; return r
+  })
+  check(schild.vorn[0] === 0 && schild.vorn[1] > 0 && schild.hinten[0] > 0 && schild.hinten[1] === 0, `Schildträger: von vorn ${schild.vorn.map(f1).join(' / ')}, von hinten ${schild.hinten.map(f1).join(' / ')} (Leben / Schild)`)
+
   // ---------- Schwierigkeit, Zwischenstand, Freischaltung ----------
   // Stufe „schwer“ ändert die Truppgröße und rules.difficulty, aber keine Zahl im Spec
   await page.evaluate(() => window.__hub.neustart({ mission: 'm1', stufe: 'schwer' })); await bereit(page); await steps(page, 5)

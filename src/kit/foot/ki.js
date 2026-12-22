@@ -614,7 +614,7 @@ export function createKi(S) {
       fhud.feed('Schild <em>zerbrochen</em>'); sfx.schild?.(true)
       return true
     }
-    if (e.druck > 105) { e.druck = 0; e.offenT = 0.85 }
+    if (e.druck > 155) { e.druck = 0; e.offenT = 0.8 }
     if (!schildTipp) { schildTipp = true; hud.toast?.('Schild: von der Seite, auf die Beine – oder wenn er schießt', 3200) }
     return false
   }
