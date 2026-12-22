@@ -25,6 +25,7 @@
   <header class="top">
     <div class="brand"><span class="logo" aria-hidden="true"></span><b>Spielwerk</b><button id="newGame" type="button" hidden>＋ Neues Spiel</button></div>
     <div class="gtitle"><span id="gameTitle">Schrott-Derby</span></div>
+    <button id="fertigBadge" class="fertig-badge" type="button" hidden></button>
     <button id="panelBtn" class="ib" type="button" aria-expanded="false" aria-controls="side" aria-label="Werkstatt" title="Werkstatt"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6"/><path d="M6 2.8v10.4M3.4 5.4h1M3.4 7.4h1"/></svg></button>
   </header>
   <aside id="side" class="side" aria-label="Werkstatt">
@@ -40,6 +41,7 @@
       <p id="pitch" class="pitch"></p>
       <div class="tabs" role="tablist" aria-label="Werkstatt-Bereiche">
         <button role="tab" id="tab-werte" aria-controls="pv-werte" aria-selected="true">Werte<span class="hits" aria-hidden="true"></span></button>
+        <button role="tab" id="tab-fertig" aria-controls="pv-fertig" aria-selected="false" tabindex="-1">Fertig</button>
         <button role="tab" id="tab-ansicht" aria-controls="pv-ansicht" aria-selected="false" tabindex="-1">Ansicht<span class="hits" aria-hidden="true"></span></button>
         <button role="tab" id="tab-tasten" aria-controls="pv-tasten" aria-selected="false" tabindex="-1">Tasten<span class="hits" aria-hidden="true"></span></button>
         <button role="tab" id="tab-assets" aria-controls="pv-assets" aria-selected="false" tabindex="-1">Assets</button>
@@ -57,6 +59,9 @@
     <div class="pane" id="pv-werte" role="tabpanel" aria-labelledby="tab-werte">
       <div class="pane-scroll" id="tune"></div>
       <div class="pane-foot" id="tuneFoot"></div>
+    </div>
+    <div class="pane" id="pv-fertig" role="tabpanel" aria-labelledby="tab-fertig" hidden>
+      <div class="pane-scroll" id="fertig"></div>
     </div>
     <div class="pane" id="pv-ansicht" role="tabpanel" aria-labelledby="tab-ansicht" hidden>
       <div class="pane-scroll" id="view"></div>

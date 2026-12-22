@@ -182,7 +182,7 @@ function setupTabs() {
   const pick = (t, focus) => {
     for (const x of tabs) { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $(x.getAttribute('aria-controls')).hidden = !on }
     if (focus) t.focus(); store.set('spielwerk-tab', t.id); if (t.id === 'tab-system') renderMetrics()
-    $('finder').hidden = t.id === 'tab-assets' || t.id === 'tab-system'
+    $('finder').hidden = t.id === 'tab-assets' || t.id === 'tab-system' || t.id === 'tab-fertig'
     syncBar()
   }
   for (const t of tabs) {
@@ -810,6 +810,8 @@ async function boot() {
     if (window.__hubPace && !window.__hub.manual && now - paced < window.__hubPace) { rafId = requestAnimationFrame(frame); return }
     paced = now
     if(document.querySelector('#swHome[open]')&&!window.__hub.manual){last=now;rafId=requestAnimationFrame(frame);return}
+    // Der Dienst prüft das Spiel in einem eigenen Browser: Vorschau malt solange nicht (CPU frei), der Spielstand bleibt
+    if (pruefPause && !window.__hub.manual) { last = now; rafId = requestAnimationFrame(frame); return }
     if (inFlight > 1 && now - last < 250 && !window.__hub.manual) { rafId = requestAnimationFrame(frame); return }
     probeBilder?.push(now - lastF)
     gaps.push(now - lastF); lastF = now; if (gaps.length > 120) gaps.shift() // echte Bild-Abstände für die FPS-Anzeige
@@ -1023,6 +1025,14 @@ async function playcheck(check) {
   try { return check(api, RT, game) } finally { await restartGame() }
 }
 window.__hub.rueckfragen = () => import('./rueckfragen.js') // Selbsttest der Rückfragen-Karten (tests/e2e/hub.mjs)
+// Fertig-Checkliste (Reiter „Fertig“ + Abzeichen): nur mit dem lokalen Dienst, sonst ein Hinweis
+let pruefPause = false
+addEventListener('spielwerk:pruefung', e => { pruefPause = !!e.detail?.v })
+if (!probe) import('./fertig.js').then(m => {
+  const token = document.querySelector('meta[name=spielwerk-token]')?.content
+  m.mountFertig($('pv-fertig'), { slug, hatToken: !!token, api: m.fertigApi(token),
+    send: (text, { done, ...extra } = {}) => dispatchEvent(new CustomEvent('spielwerk:send', { detail: { text, ...extra, done } })) })
+}).catch(e => console.error('Fertig', e))
 if (!probe && document.querySelector('meta[name=spielwerk-token]')) {
   import('./chat.js').then(m => m.startChat(slug, {
     capture: () => captureFeedback?.(), playcheck, scene: () => exportSource, game, runtime: RT, rows: tuneRows,

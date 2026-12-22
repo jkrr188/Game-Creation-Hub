@@ -362,6 +362,49 @@ try {
   check(/^Dieser Auftrag: \d+:\d\d min · 41k Tokens · Normal$/.test(stats) && /0,42 \$/.test(await page.getAttribute('.m.done .job-stats', 'title')), `Verbrauch pro Auftrag (${stats})`)
   await page.waitForSelector('#chatAmpel:not([hidden])', { timeout: 5000 }).catch(() => { })
   check(await page.getAttribute('#chatAmpel', 'data-level') === 'gelb' && await page.getAttribute('#chatAmpel', 'title') === '5 Std: 56 % · Woche: 65 %', `Limit-Ampel gelb mit Werten (${await page.getAttribute('#chatAmpel', 'title')})`)
+  // ---------- Fertig-Checkliste: Abzeichen, Reiter, „Beheben“, Typ aus Entwürfen ----------
+  // Nach „Fertig“ läuft die Nachprüfung (Attrappe grün) → Abzeichen oben „Fertig 100 %“ in Grün
+  check(await page.waitForFunction(() => { const b = document.getElementById('fertigBadge'); return !b.hidden && b.textContent === 'Fertig 100 %' && b.classList.contains('gruen') }, null, { timeout: 10000 }).then(() => true, () => false),
+    `Abzeichen nach dem Auftrag: Fertig 100 %, grün (${await page.textContent('#fertigBadge')})`)
+  const chatPosts = []; page.on('request', r => { if (r.url().endsWith('/api/chat') && r.method() === 'POST') try { chatPosts.push(JSON.parse(r.postData())) } catch { } })
+  // Genau 4 Claude-Aufträge in diesem Teil (je 41k Tokens = ein Gesprächs-Wechsel): so bleibt der Takt der Sitzungs-Rotation
+  // für die späteren Prüfungen gleich (die Ersatz-Claude erkennt LIMIT… sonst auch im mitgegebenen Verlauf).
+  // Regler-Entwurf trägt den Typ „gefuehl“ bis zum Senden (der Text allein würde nicht so eingeordnet)
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('spielwerk:draft', { detail: { text: 'Übernimm diese Zahlen fest: x 1 → 2', typ: 'gefuehl' } })))
+  const tTyp = await runJob(await page.inputValue('#chatIn'))
+  check(chatPosts.at(-1)?.typ === 'gefuehl' && / \| weg=schnell \| typ=gefuehl /.test(tTyp + ' '), `Regler-Entwurf: typ gefuehl geht mit (${tTyp.slice(-60)})`)
+  // Offener Pflichtpunkt (PRUEFROT): Fehlerkarte mit „Beheben“, Abzeichen nicht grün, „Beheben“ im Reiter Fertig
+  const nRot = await doneCount()
+  await page.fill('#chatIn', 'PRUEFROT kurz ansehen'); await page.click('#chatSend')
+  check(await page.waitForSelector('#phasen .phase[data-name=auftrag]', { timeout: 10000 }).then(() => true, () => false), 'Phasen-Leiste erscheint während des Laufs')
+  await page.waitForFunction(n => document.querySelectorAll('.m.done').length > n, nRot, { timeout: 15000 })
+  check(await page.isHidden('#phasen'), 'Phasen-Leiste weg nach „Fertig“')
+  const karteRot = page.locator('.m.error', { hasText: 'Nachprüfung' }).last()
+  check(await karteRot.waitFor({ timeout: 10000 }).then(() => true, () => false) && (await karteRot.locator('button.fix').textContent()) === 'Beheben', 'Nachprüfung rot: Fehlerkarte mit „Beheben“')
+  await page.waitForFunction(() => !document.getElementById('fertigBadge').classList.contains('gruen'), null, { timeout: 5000 }).catch(() => { })
+  check(/^Fertig \d+ %$/.test(await page.textContent('#fertigBadge')) && !(await page.evaluate(() => document.getElementById('fertigBadge').classList.contains('gruen'))), `Abzeichen mit offenem Pflichtpunkt nicht grün (${await page.textContent('#fertigBadge')})`)
+  await page.click('#fertigBadge')
+  check(await page.getAttribute('#tab-fertig', 'aria-selected') === 'true' && await page.isVisible('#pv-fertig') && await page.isHidden('#finder'), 'Klick aufs Abzeichen öffnet den Reiter Fertig (ohne Suchfeld)')
+  const fixKnopf = page.locator('.fpunkt[data-id="laeuft.fehlerfrei"] .fix')
+  check(await fixKnopf.isVisible() && /Pflichtpunkt/.test(await page.textContent('#pv-fertig .fertig-kopf')) && await page.locator('#pv-fertig details.fgruppe').count() === 6, `Reiter Fertig: Kopf, 6 Gruppen, offener Punkt mit „Beheben“ (${(await page.textContent('#pv-fertig .fertig-kopf')).slice(0, 80)})`)
+  check(/\(ältere Prüfung\)/.test(await page.textContent('.fpunkt[data-id="spielbar.durchspielbar"]')) && await page.evaluate(() => document.querySelector('.fpunkt[data-id="spielbar.durchspielbar"]').classList.contains('alt')), 'Wert aus älterer Prüfung grau markiert')
+  await page.screenshot({ path: 'dist/shot-fertig.png' })
+  const nFix = await doneCount()
+  await fixKnopf.click()
+  await page.waitForFunction(n => document.querySelectorAll('.m.done').length > n, nFix, { timeout: 15000 })
+  check(chatPosts.at(-1)?.fix?.punkt === 'laeuft.fehlerfrei' && chatPosts.at(-1).typ === 'fehler' && (await page.locator('.m.user').last().textContent()).startsWith('Fertig-Checkliste'), `„Beheben“ im Reiter schickt den Punkt (${JSON.stringify(chatPosts.at(-1)?.fix)})`)
+  // Nachprüfung danach grün → Reiter ohne offenen Pflichtpunkt
+  check(await page.waitForFunction(() => document.getElementById('fertigBadge').classList.contains('gruen'), null, { timeout: 10000 }).then(() => true, () => false) && await page.locator('.fpunkt .fix').count() === 0, 'Nach dem Beheben: Abzeichen wieder grün, kein „Beheben“ mehr')
+  const nKarte = await doneCount()
+  await karteRot.locator('button.fix').click()
+  await page.waitForFunction(n => document.querySelectorAll('.m.done').length > n, nKarte, { timeout: 15000 })
+  check(chatPosts.at(-1)?.fix?.punkt === 'laeuft.fehlerfrei' && (await page.locator('.m.user').last().textContent()).startsWith('Fertig-Checkliste'), 'Fehlerkarte „Beheben“ schickt den Punkt der Checkliste')
+  // „Jetzt prüfen“ ohne Claude: Ergebnis kommt per SSE in den Reiter
+  await page.waitForFunction(() => !document.getElementById('fertigPruefen').disabled, null, { timeout: 10000 }).catch(() => { })
+  const laufVor = await page.getAttribute('#pv-fertig .fertig-kopf', 'data-lauf')
+  await page.click('#fertigPruefen')
+  check(await page.waitForFunction(v => { const k = document.querySelector('#pv-fertig .fertig-kopf'); return k.dataset.lauf && k.dataset.lauf !== v && /kurze Prüfung/.test(k.textContent) }, laufVor, { timeout: 10000 }).then(() => true, () => false), `„Jetzt prüfen“ aktualisiert den Reiter (${await page.textContent('#pv-fertig .fertig-stand')})`)
+  await page.click('#tab-werte')
   // Erweitert: Modell + Denken einzeln → Modus „eigen“
   await page.click('#chatAdv summary')
   await page.selectOption('#chatModel', 'sonnet')
@@ -370,6 +413,7 @@ try {
   await page.waitForFunction(() => /Denken maximal/.test(document.getElementById('powerHint').textContent))
   check(await page.locator('#chatModes [aria-checked=true]').count() === 0, 'Eigene Einstellung: kein Modus markiert')
   const t2 = await runJob('Noch was')
+  check(!('typ' in (chatPosts.at(-1) || {})), 'Nach dem Senden ist der Entwurfs-Typ vergessen (nächster Auftrag ohne typ)')
   check(t2.includes('resume=sess-1') && t2.includes('model=sonnet') && t2.includes('effort=max') && t2.includes('fallback=null') && t2.includes('ultra=false'), `Gespräch fortgesetzt, Modell + Denkstufe übergeben (${t2})`)
   check((await page.locator('.m.user .badge').last().textContent()).includes('Sonnet · Denken maximal'), 'Nachricht zeigt Rechenkraft')
   // Modi wählen: Schnell = Sonnet/niedrig, Gründlich wird gemerkt
@@ -503,7 +547,7 @@ try {
   // Fehler: nicht angemeldet
   await page.waitForFunction(() => document.getElementById('chatSend')?.disabled === false)
   await page.fill('#chatIn', 'FEHLER'); await page.click('#chatSend')
-  await page.waitForSelector('.m.error', { timeout: 10000 })
+  await page.waitForSelector('.m.error:has-text("nicht angemeldet")', { timeout: 10000 }).catch(() => { }) // ältere Fehlerkarten (Nachprüfung) stehen schon im Verlauf
   check((await page.locator('.m.error').last().textContent()).includes('nicht angemeldet'), 'Login-Fehler verständlich')
   // Gespräch übersteht Neuladen, Spielzustand bleibt
   await page.waitForFunction(() => window.__hub?.ready, null, { timeout: 60000 })

@@ -42,7 +42,7 @@ export function mountPacks(slug, call, fmtMB) {
     const sum = data.items.reduce((s, item) => s + item.bytes, 0)
     $('strong').textContent = data.items.length + ' Downloads · ' + (fmtMB(sum) || '0 KB')
     for (const item of data.items) line(installed, item, 'Entwurf', () => {
-      dispatchEvent(new CustomEvent('spielwerk:draft', { detail: 'Verwende das lokale Asset aus games/' + slug + '/assets/' + item.folder + '/. Prüfe herkunft.json für Datei und Lizenz.' }))
+      dispatchEvent(new CustomEvent('spielwerk:draft', { detail: { text: 'Verwende das lokale Asset aus games/' + slug + '/assets/' + item.folder + '/. Prüfe herkunft.json für Datei und Lizenz.', typ: 'look' } }))
     })
     return data.items
   }

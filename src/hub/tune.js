@@ -347,7 +347,7 @@ export function mountTune(root, foot, rows, ctx) {
       const disp = kind(r) === 'range' && (r.show || r.invert) ? ` (${r.label}: ${fmt(r, r.def)} → ${fmt(r, value(r))}${u})` : ` (${r.label})`
       return `- ${r.key} ${JSON.stringify(r.def)} → ${JSON.stringify(value(r))}${disp}`
     }).join('\n')
-    window.dispatchEvent(new CustomEvent('spielwerk:draft', { detail: text }))
+    window.dispatchEvent(new CustomEvent('spielwerk:draft', { detail: { text, typ: 'gefuehl' } }))
     if (document.getElementById('chatIn')) msg.textContent = 'Steht im Chat-Feld. Abschicken, wenn es passt.'
     else { try { await navigator.clipboard.writeText(text); msg.textContent = 'Kopiert – im Chat bei Claude einfügen.' } catch { msg.textContent = 'Kopieren blockiert.' } }
     setTimeout(() => { msg.textContent = '' }, 5000)

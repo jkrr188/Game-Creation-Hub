@@ -722,3 +722,43 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .m.user .antworten{list-style:none;margin:6px 0 0;padding:6px 0 0;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);display:grid;gap:2px;font-size:12.5px;white-space:normal}
 .m.user .antworten .fr-q{opacity:.75}
 @media (max-width:520px){.form-row .fragen-pick span{display:none}}
+
+/* Fertig-Checkliste: Reiter „Fertig“ und Abzeichen oben (src/hub/fertig.js) */
+.fertig-badge{border:1px solid var(--line);border-radius:999px;padding:3px 11px;min-height:28px;background:var(--panel-2);color:var(--ink);font:600 12.5px var(--font);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fertig-badge:hover{border-color:var(--mute)}
+.fertig-badge.gruen{background:color-mix(in srgb,var(--ok) 16%,var(--panel));border-color:var(--ok);color:var(--ok)}
+.fertig-badge.laeuft{box-shadow:inset 0 -2px 0 var(--sig)}
+.fertig-kopf h2{justify-content:flex-start;gap:10px;align-items:baseline;flex-wrap:wrap}
+.fertig-score{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.fertig-score.gruen{color:var(--ok)}
+.fertig-pflicht{font-size:12px;font-weight:500;color:var(--mute)}
+.fertig-kopf .fertig-stand{margin:0 0 8px}
+.fertig-msg{color:var(--red)}.fertig-msg:empty{display:none}
+.fertig-liste{display:grid}
+.fgruppe{border-bottom:1px solid var(--line)}
+.fgruppe>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;font-size:12.5px;font-weight:600;cursor:pointer;background:var(--band,var(--panel-2))}
+.fgruppe>summary .fg-zahl{font-weight:500;color:var(--mute);font-size:11.5px}
+.fgruppe.offen>summary .fg-zahl{color:var(--red);font-weight:600}
+.fgruppe ul{list-style:none;margin:0;padding:2px 0 6px}
+.fpunkt{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:2px 8px;align-items:start;padding:5px 12px;font-size:12.5px}
+.fp-mk{font-weight:700;text-align:center;line-height:1.5}
+.fpunkt.ok .fp-mk{color:var(--ok)}.fpunkt.fehlt .fp-mk{color:var(--red)}.fpunkt.leer .fp-mk,.fpunkt.leer .fp-text{color:var(--mute)}
+.fp-body{display:grid;gap:1px}
+.fp-pflicht{margin-left:6px;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--mute)}
+.fpunkt.fehlt .fp-pflicht{color:var(--red)}
+.fp-detail{font-size:11.5px;color:var(--mute);overflow-wrap:anywhere}
+.fpunkt.alt{opacity:.62}
+.fpunkt .fix{align-self:center}
+.fertig-aus{padding:4px 0}
+/* Phasen des Auftrags im Live-Bereich des Chats */
+.phasen{list-style:none;margin:2px 0;padding:0;display:flex;flex-wrap:wrap;gap:4px}
+.phasen[hidden]{display:none}
+.phase{display:inline-flex;gap:5px;align-items:baseline;border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:12px;background:var(--panel)}
+.phase .ph-secs{color:var(--mute);font-variant-numeric:tabular-nums}.phase .ph-secs:empty{display:none}
+.phase[data-state=laeuft]{border-color:var(--sig-deep);background:color-mix(in srgb,var(--sig) 22%,var(--panel));font-weight:600}
+.phase[data-state=ok]::before{content:'✔';color:var(--ok)}
+.phase[data-state=fehlt]::before{content:'✖';color:var(--red)}
+.phase[data-state=fehlt]{border-color:color-mix(in srgb,var(--red) 45%,transparent)}
+.pruef-hint{margin:0;padding:5px 14px;font-size:12.5px;color:var(--mute);border-top:1px solid var(--line);background:var(--panel-2)}
+.pruef-hint[hidden]{display:none}
+@media (max-width:620px){.fertig-badge{padding:3px 8px}}

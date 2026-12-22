@@ -85,7 +85,7 @@ export function openWorkbench(slug, { game, runtime, rows, controls, restart, me
       if (failures.length) {
         add(area, 'button', 'Claude-Entwurf').onclick = () => {
           box.close()
-          dispatchEvent(new CustomEvent('spielwerk:draft', { detail: 'Prüfe die Startprobleme in ' + slug + ': ' + failures.map(r => r.text).join(', ') }))
+          dispatchEvent(new CustomEvent('spielwerk:draft', { detail: { text: 'Prüfe die Startprobleme in ' + slug + ': ' + failures.map(r => r.text).join(', '), typ: 'fehler' } }))
         }
       }
     } catch (e) { area.textContent = e.message }
