@@ -3,16 +3,21 @@
 //
 // Treiber-neutral: alles hinter oeffneSpiel spricht nur über das seite-Objekt
 //   { treiber, auswerten(fn, arg) → Promise, bild() → Promise<Buffer> (JPEG q70 des Spiel-Canvas), fehler: string[], schliessen() }
-// Heute gibt es den Treiber Playwright (Chromium headless, Software-Grafik SwiftShader). Ein zweiter Treiber (Electron)
-// liefert dasselbe seite-Objekt. Beendet nie den Prozess – Fehler kommen als Error zurück.
+// Zwei Treiber liefern dasselbe seite-Objekt:
+//   playwright – Chromium headless, Software-Grafik SwiftShader (hier und in den Tests)
+//   electron   – das Electron der Spielwerk-App (node_modules/electron) mit einem versteckten Fenster, gesteuert über
+//                tools/pruef-electron.cjs; mit der echten Grafikkarte (Jonis Rechner hat kein Playwright)
+// Beendet nie den Prozess – Fehler kommen als Error zurück.
 import { createServer } from 'node:http'
 import { readFileSync, existsSync, statSync } from 'node:fs'
-import { join, extname, resolve, sep } from 'node:path'
+import { join, extname, resolve, sep, dirname } from 'node:path'
 import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+import { spawn } from 'node:child_process'
 const require = createRequire(import.meta.url)
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 const TYPEN = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.wasm': 'application/wasm' }
-const TREIBER = ['playwright', 'electron']
 
 // Statischer Server nur für 127.0.0.1 auf einem freien Port. → { url, close() }
 export async function serviereDist(dir) {
@@ -30,32 +35,173 @@ export async function serviereDist(dir) {
 }
 
 const playwrightDa = () => { try { require.resolve('playwright'); return true } catch { return false } }
+// Electron der App (app/start.cjs → electronBin) – null, wenn nicht (vollständig) installiert
+const electronProgramm = () => { try { return require('../app/start.cjs').electronBin(REPO) } catch { return null } }
+// Ein Fenster braucht einen Bildschirm: unter Linux DISPLAY oder WAYLAND_DISPLAY, Windows/macOS haben immer einen
+const bildschirmDa = (env, plattform = process.platform) => plattform !== 'linux' || !!(env.DISPLAY || env.WAYLAND_DISPLAY)
 
-// Welcher Prüf-Browser? SPIELWERK_PRUEF_TREIBER=playwright|electron erzwingt ihn, sonst Playwright, wenn installiert.
-// → 'playwright' | 'electron' | null
-export function treiberWahl(env = process.env) {
+// Welcher Prüf-Browser, und geht er? SPIELWERK_PRUEF_TREIBER=playwright|electron erzwingt ihn; sonst Playwright, wenn
+// installiert, sonst Electron, wenn da und ein Bildschirm da ist. → { treiber, ok, grund } (grund im Klartext, wenn nicht ok)
+export function treiberLage(env = process.env) {
   const w = String(env.SPIELWERK_PRUEF_TREIBER || '').trim().toLowerCase()
-  if (TREIBER.includes(w)) return w
-  return playwrightDa() ? 'playwright' : null
+  const pw = () => playwrightDa() ? { treiber: 'playwright', ok: true, grund: null } : { treiber: 'playwright', ok: false, grund: 'Playwright ist nicht installiert.' }
+  const el = () => {
+    if (!electronProgramm()) return { treiber: 'electron', ok: false, grund: 'Electron fehlt (node_modules/electron, „npm install“).' }
+    if (!bildschirmDa(env)) return { treiber: 'electron', ok: false, grund: 'Electron braucht einen Bildschirm (DISPLAY oder WAYLAND_DISPLAY fehlt).' }
+    return { treiber: 'electron', ok: true, grund: null }
+  }
+  if (w === 'playwright') return pw()
+  if (w === 'electron') return el()
+  if (playwrightDa()) return pw()
+  const e = el()
+  return e.ok ? e : { treiber: null, ok: false, grund: `Kein Prüf-Browser: Playwright ist nicht installiert. ${e.grund}` }
 }
 
-// Browser starten. → { treiber, roh, schliessen() }; wirft Error('kein Prüf-Browser: …'), wenn es keinen gibt.
-// gpu: true = echte Grafikkarte statt SwiftShader (nur sinnvoll auf einem Rechner mit GPU).
-export async function starteBrowser({ treiber = treiberWahl(), gpu = false } = {}) {
+// → 'playwright' | 'electron' | null (erzwungen gilt immer; ob er geht, sagt treiberLage)
+export function treiberWahl(env = process.env) {
+  return treiberLage(env).treiber
+}
+
+// Software-Grafik (SwiftShader) statt Grafikkarte? Playwright: ja, außer gpu:true. Electron: nein, außer SPIELWERK_PRUEF_GPU=0.
+const gpuAus = env => String(env.SPIELWERK_PRUEF_GPU ?? '').trim() === '0'
+
+// Browser starten. → { treiber, gpu, roh, schliessen() }; wirft Error('kein Prüf-Browser: …'), wenn es keinen gibt.
+// gpu: true = echte Grafikkarte statt SwiftShader. Standard: Playwright ohne, Electron mit (außer SPIELWERK_PRUEF_GPU=0).
+export async function starteBrowser({ treiber = treiberWahl(), gpu, env = process.env } = {}) {
   if (treiber === 'playwright') {
     let chromium
     try { ({ chromium } = require('playwright')) } catch { throw new Error('kein Prüf-Browser: Playwright ist nicht installiert.') }
+    gpu = !!gpu
     const args = gpu ? ['--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
     const roh = await chromium.launch({ args })
-    return { treiber, roh, schliessen: () => roh.close().catch(() => { }) }
+    return { treiber, gpu, roh, schliessen: () => roh.close().catch(() => { }) }
   }
-  if (treiber === 'electron') throw new Error('kein Prüf-Browser: der Electron-Treiber ist noch nicht eingebaut.')
+  if (treiber === 'electron') return starteElectron({ gpu: gpu ?? !gpuAus(env), env })
   throw new Error('kein Prüf-Browser: weder Playwright noch Electron gefunden.')
+}
+
+// ---------- Electron: Prozess mit tools/pruef-electron.cjs, Befehle als JSON-Zeilen ----------
+const ELECTRON_START_MS = 30000, ELECTRON_ENDE_MS = 5000
+
+async function starteElectron({ gpu, env }) {
+  const bin = electronProgramm()
+  if (!bin) throw new Error('kein Prüf-Browser: Electron fehlt (node_modules/electron).')
+  if (!bildschirmDa(env)) throw new Error('kein Prüf-Browser: Electron braucht einen Bildschirm (DISPLAY oder WAYLAND_DISPLAY).')
+  const { sandboxInfo } = require('../app/start.cjs'), { sandboxDecision } = require('../app/policy.cjs')
+  const STATE = env.SPIELWERK_STATE ? resolve(REPO, env.SPIELWERK_STATE) : join(REPO, '.spielwerk')
+  const args = [join(REPO, 'tools', 'pruef-electron.cjs'), `--profil=${join(STATE, 'pruef-electron')}`]
+  if (!gpu) args.push('--gpu=aus')
+  if (sandboxDecision(sandboxInfo(bin)).noSandbox) args.push('--no-sandbox') // z. B. als root oder ohne Namensräume (wie die App)
+  if (process.platform === 'linux' && env.DISPLAY) args.push('--ozone-platform=x11') // wie die App: Vulkan/WebGPU unter X11 erprobt
+  const e = { ...env }
+  delete e.ELECTRON_RUN_AS_NODE; delete e.NODE_OPTIONS // geerbt → Electron liefe als Node
+  const kind = spawn(bin, args, { env: e, cwd: REPO, stdio: ['pipe', 'pipe', 'pipe'] })
+  const offen = new Map(), zuhoerer = new Set(), stderr = []
+  let nr = 0, weg = null, puffer = ''
+  let bereit, bereitFehler
+  const start = new Promise((ok, f) => { bereit = ok; bereitFehler = f })
+  let endeFertig
+  const ende = new Promise(r => { endeFertig = r })
+  const vorbei = text => {
+    if (weg) return
+    weg = text + (stderr.length ? ': ' + stderr.slice(-3).join(' | ') : '')
+    for (const p of offen.values()) p.fehler(new Error(weg))
+    offen.clear(); bereitFehler(new Error(weg)); endeFertig()
+  }
+  // 'exit', nicht 'close': Kindprozesse von Chromium können die Rohre länger offen halten
+  kind.once('exit', (code, signal) => vorbei(`Prüf-Browser (Electron) beendet (${signal || 'Code ' + code})`))
+  kind.on('error', f => vorbei(`Electron startet nicht (${f.message})`))
+  kind.stdin.on('error', () => { }) // Prozess schon weg: der Fehler kommt über 'exit'
+  kind.stderr.setEncoding('utf8')
+  kind.stderr.on('data', d => { for (const z of d.split('\n')) if (z.trim()) { stderr.push(z.trim().slice(0, 300)); if (stderr.length > 20) stderr.shift() } })
+  kind.stdout.setEncoding('utf8')
+  kind.stdout.on('data', d => {
+    puffer += d
+    let i
+    while ((i = puffer.indexOf('\n')) >= 0) {
+      const zeile = puffer.slice(0, i); puffer = puffer.slice(i + 1)
+      let m
+      try { m = JSON.parse(zeile) } catch { continue } // fremde Ausgabe von Electron/Chromium
+      if (m.ereignis === 'bereit') bereit(m)
+      else if (m.ereignis) for (const z of zuhoerer) z(m)
+      else if (offen.has(m.id)) { const p = offen.get(m.id); offen.delete(m.id); m.ok ? p.ok(m.wert) : p.fehler(new Error(m.fehler)) }
+    }
+  })
+  const schicke = b => { if (!weg) kind.stdin.write(JSON.stringify(b) + '\n') }
+  const frage = (op, daten = {}) => {
+    if (weg) return Promise.reject(new Error(weg))
+    const id = ++nr
+    return new Promise((ok, fehler) => { offen.set(id, { ok, fehler }); schicke({ id, op, ...daten }) })
+  }
+  let zu = null
+  const schliessen = () => zu ||= (async () => {
+    if (!weg) schicke({ op: 'ende' })
+    const t = setTimeout(() => { try { kind.kill('SIGKILL') } catch { } }, ELECTRON_ENDE_MS) // hängt er, hart beenden
+    await ende
+    clearTimeout(t)
+  })()
+  const uhr = setTimeout(() => bereitFehler(new Error(`Electron meldet sich nach ${ELECTRON_START_MS / 1000} s nicht`)), ELECTRON_START_MS)
+  try { await start } catch (f) {
+    clearTimeout(uhr); await schliessen()
+    const rest = stderr.length && !f.message.includes(stderr.at(-1)) ? ' – ' + stderr.slice(-3).join(' | ') : ''
+    throw new Error(`kein Prüf-Browser: ${f.message}${rest}`)
+  }
+  clearTimeout(uhr)
+  return { treiber: 'electron', gpu, roh: { frage, zuhoerer, pid: kind.pid }, schliessen }
+}
+
+// Eine Funktion in der Seite ausführen wie page.evaluate: als Text (fn)(arg); Fehler mit ihrer Meldung zurück
+function quelltext(fn, arg) {
+  const a = arg === undefined ? '' : JSON.stringify(arg)
+  return `(async () => { try { return { ok: true, wert: await (${fn})(${a}) } } catch (e) { return { ok: false, fehler: String(e && e.message || e) } } })()`
+}
+
+async function oeffneElectron(browser, url, slug, { hash, breite, hoehe, timeoutMs }) {
+  const { frage, zuhoerer } = browser.roh
+  const fehler = [] // wie Playwright: Ausnahmen und console.error der Seite
+  const hoerer = m => { if (m.ereignis === 'fehler') fehler.push(m.text) }
+  zuhoerer.add(hoerer)
+  let zu = false
+  const seite = {
+    treiber: 'electron',
+    fehler,
+    async auswerten(fn, arg) {
+      const r = await frage('auswerten', { code: quelltext(fn, arg) })
+      if (!r || !r.ok) throw new Error(r?.fehler || 'Auswerten in der Seite ging nicht.')
+      return r.wert
+    },
+    bild: async () => Buffer.from(await frage('bild'), 'base64'),
+    async schliessen() {
+      if (zu) return
+      zu = true
+      zuhoerer.delete(hoerer)
+      await frage('schliessen').catch(() => { })
+    },
+  }
+  try {
+    await frage('oeffnen', {
+      url: `${url}/index.html${hash}`, breite, hoehe,
+      init: { localStorage: { 'spielwerk-spiel': slug, 'spielwerk-gpu-hinweis': '"aus"' }, sessionStorage: { 'sw-play': slug } },
+    })
+    const bis = Date.now() + timeoutMs
+    for (;;) {
+      if (await seite.auswerten(() => !!(window.__hub?.ready || window.__hub?.error))) break
+      if (Date.now() > bis) throw new Error(`Der Hub ist nach ${Math.round(timeoutMs / 1000)} s nicht bereit.`)
+      await new Promise(r => setTimeout(r, 200))
+    }
+  } catch (e) {
+    await seite.schliessen()
+    throw e
+  }
+  return seite
 }
 
 // Ein Spiel im Hub öffnen und warten, bis der Hub bereit ist (oder einen Fehler meldet).
 // → seite { treiber, auswerten(fn, arg), bild(), fehler, schliessen() }. Bei Zeitüberschreitung: Error (Seite ist dann zu).
-export async function oeffneSpiel(browser, url, slug, { hash = '#webgl&q=low', breite = 960, hoehe = 540, timeoutMs = 120000 } = {}) {
+// hash: Standard „#webgl&q=low“ (Software-Grafik kann kein WebGPU); mit Grafikkarte „#q=low“ (WebGPU erlaubt).
+export async function oeffneSpiel(browser, url, slug, { hash, breite = 960, hoehe = 540, timeoutMs = 120000 } = {}) {
+  hash ??= browser?.gpu ? '#q=low' : '#webgl&q=low'
+  if (browser?.treiber === 'electron') return oeffneElectron(browser, url, slug, { hash, breite, hoehe, timeoutMs })
   if (browser?.treiber !== 'playwright') throw new Error(`Unbekannter Prüf-Treiber: ${browser?.treiber}`)
   const ctx = await browser.roh.newContext({ viewport: { width: breite, height: hoehe } })
   const page = await ctx.newPage()

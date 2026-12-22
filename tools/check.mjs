@@ -81,6 +81,8 @@ export const MAP = [
   [/^tools\/probespiel\.mjs$/, ['haeuserkampf'], 'Probespiel'],
   [/^tools\/messlatte/, ['messlatte'], 'Messlatte'],
   [/^tools\/(spielpruefung|probespiel(-kern)?|pruef-seite)\.mjs$/, ['spielpruefung', 'server'], 'Spielprüfung im Dienst'],
+  [/^tools\/pruef-electron\.cjs$/, ['spielpruefung', 'server'], 'Electron-Prüftreiber'],
+  [/^app\/(start|policy)\.cjs$/, ['spielpruefung'], 'App-Regeln im Electron-Prüftreiber'],
   [/^src\/kit\/[\w-]+\.js$/, KIT_GEMEINSAM, 'gemeinsames Kit'],
   [/^src\/kit\/styles\.js$/, ['docs'], 'Stil-Liste in der Doku'],
   [/^src\/vendor\//, KIT_GEMEINSAM, 'gebündelter Fremdcode'],

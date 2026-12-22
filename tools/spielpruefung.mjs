@@ -12,7 +12,7 @@
 import { mkdirSync, writeFileSync, readFileSync, rmSync, statSync, renameSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { serviereDist, treiberWahl, starteBrowser, oeffneSpiel, probeLauf } from './probespiel-kern.mjs'
+import { serviereDist, treiberLage, starteBrowser, oeffneSpiel, probeLauf } from './probespiel-kern.mjs'
 import { FAKTEN_FN, PIXEL_FN } from './pruef-seite.mjs'
 
 const ZEIT = { kurz: 150000, voll: 360000 } // harte Grenzen je Tiefe (ms)
@@ -24,11 +24,10 @@ const ENDEN = ['sieg', 'tod', 'gescheitert'] // Bot-Gründe mit echtem Spielende
 const STILE = [['realistisch', 'realistic'], ['retro', 'retro']] // Bildname, Schlüssel in src/kit/styles.js
 
 // ---------- Verfügbarkeit ----------
+// Playwright (wenn installiert) oder das Electron der App (Jonis Rechner); SPIELWERK_PRUEF_TREIBER erzwingt einen.
 export function verfuegbar(env = process.env) {
-  const treiber = treiberWahl(env)
-  if (treiber === 'playwright') return { ok: true, treiber, grund: null }
-  if (treiber === 'electron') return { ok: false, treiber, grund: 'Der Electron-Prüftreiber ist noch nicht eingebaut.' }
-  return { ok: false, treiber: null, grund: 'Kein Prüf-Browser: Playwright ist nicht installiert.' }
+  const { ok, treiber, grund } = treiberLage(env)
+  return { ok, treiber, grund }
 }
 
 // ---------- Eine Prüfung zur Zeit ----------
@@ -100,7 +99,7 @@ export async function pruefeSpiel({ dist = 'dist/hub', slug, tiefe = 'kurz', out
   const v = verfuegbar(env)
   if (!v.ok) return { version: 1, verfuegbar: false, grund: v.grund, slug, tiefe }
   try {
-    return await nacheinander(() => mitGrenze({ dist, slug, tiefe, out, timeoutMs: timeoutMs ?? ZEIT[tiefe], signal, mission, maxSchritte, treiber: v.treiber }), { signal })
+    return await nacheinander(() => mitGrenze({ dist, slug, tiefe, out, timeoutMs: timeoutMs ?? ZEIT[tiefe], signal, mission, maxSchritte, treiber: v.treiber, env }), { signal })
   } catch (e) {
     if (e?.name !== 'AbortError') throw e
     return { version: 1, verfuegbar: true, slug, tiefe, treiber: v.treiber, abgebrochen: 'abgebrochen, bevor die Prüfung begann' }
@@ -146,11 +145,11 @@ async function mitGrenze(o) {
   return bericht
 }
 
-async function pruefe({ dist, slug, tiefe, out, mission, maxSchritte, treiber }, bericht, stand) {
+async function pruefe({ dist, slug, tiefe, out, mission, maxSchritte, treiber, env }, bericht, stand) {
   const lebendig = () => { if (stand.ende) throw new Error('Prüfung beendet.') }
   const t0 = Date.now()
   stand.srv = await serviereDist(resolve(dist)); lebendig()
-  stand.browser = await starteBrowser({ treiber }); lebendig()
+  stand.browser = await starteBrowser({ treiber, env }); lebendig()
   stand.seite = await oeffneSpiel(stand.browser, stand.srv.url, slug, { timeoutMs: 120000 }); lebendig()
   const seite = stand.seite
   bericht.start.ladeSek = Math.round((Date.now() - t0) / 100) / 10
