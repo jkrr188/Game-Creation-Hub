@@ -50,7 +50,8 @@ try {
   }
   check(a1?.slug === 'studio-messlatte-probe' && a1.files.includes('games/studio-messlatte-probe/game.js') && a1.studioText?.startsWith('Entwickle games/studio-messlatte-probe/game.js weiter. Basis: 3D-Plattformer, Standardwerte.'),
     `Studio-Auftrag: Projekt angelegt und weiterentwickelt (${a1?.slug})`)
-  check(a1?.modus === 'meisterwerk' && a1.ohneTab === true && a1.infos.some(t => /Prüfung ohne Antwort/.test(t)), `Studio heute = Meisterwerk, Prüfrunde ohne Tab vermerkt (${a1?.modus}, ohneTab ${a1?.ohneTab})`)
+  // Studio erzwingt kein Meisterwerk mehr (PLAN K6): neues Spiel im eingestellten Modus, ohne Browser-Prüfrunde
+  check(a1?.modus === 'normal' && a1.ohneTab === false && !a1.infos.some(t => /Prüfung ohne Antwort/.test(t)), `Studio im eingestellten Modus, keine Prüfrunde ohne Tab (${a1?.modus}, ohneTab ${a1?.ohneTab})`)
   check(a2?.slug === 'dreckflug-mx' && a2.modus === 'normal' && a2.ohneTab === false, `Verbesserungs-Auftrag im Modus Normal (${a2?.modus})`)
   check(existsSync(a1?.worktree || '-') && existsSync(a2?.worktree || '-'), 'Worktrees bleiben bis zum Bewerten')
   // Zweiter Aufruf: schon erzeugte Aufträge werden übersprungen (kein zweiter Claude-Aufruf)
