@@ -10,7 +10,7 @@ import { yard } from './moto/yard.js'
 import { artDirection } from './moto/direction.js'
 import * as THREE from 'three/webgpu'
 import { PREFS } from './prefs.js'
-import { applyStyle, texFor, makeMaterial, styleBase, styleCam, texFlat } from './styles.js'
+import { applyStyle, loeseLichter, texFor, makeMaterial, styleBase, styleCam, texFlat } from './styles.js'
 import { BUILD } from './models.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createFx } from './fx.js'
@@ -1257,6 +1257,6 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     async setTrackSurface(v) { const ts = groundSpec(v); trackTex = ts ? { set: await loadTextureSet(ts.texture, { spec, gs: ts }), spec: ts } : null; applyTrack(); restyle(); return true },
     async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; restyle(); return true },
     world: () => ({ ground: groundTex?.set.dir || null, track: trackTex?.set.dir || null, sky: !!ctx.sky, scenery: scenery.map(o => o.userData.model?.url), ribbon: !!ribbon?.visible }),
-    dispose() { direction.dispose(); tracks.dispose(); weather.dispose();window.removeEventListener('keydown',riderKeys);workshop?.dispose(); fx.clear(); mx.dispose(); scene.remove(root); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },
+    dispose() { direction.dispose(); tracks.dispose(); weather.dispose();window.removeEventListener('keydown',riderKeys);workshop?.dispose(); fx.clear(); mx.dispose(); scene.remove(root); loeseLichter(ctx); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },
   }
 }

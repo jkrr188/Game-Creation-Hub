@@ -12,12 +12,12 @@
 //   staerke(g, n)               → n mal Regler „Truppgröße“ (mission.gegner, 5 = wie gedacht); gehört in M.trupp(...)
 // Winkel in Grad wie bei g.teleport: 0 = Blick nach Norden (−z), 90 = nach Westen.
 
-const HINDERNISSE = new WeakMap() // g → [{ x, z, yaw (rad), w, l }]: Autos des Viertels und gesetzte Sperren
+const HINDERNISSE = new WeakMap() // g → [{ x, z, yaw (rad), w, l }]: Autos und Deckung des Viertels, gesetzte Sperren
 const GEMELDET = new WeakMap() // g → Set: jeder Ausweich-Hinweis nur einmal je Einsatz
 
 function hindernisse(g) {
   let h = HINDERNISSE.get(g)
-  if (!h) HINDERNISSE.set(g, (h = (g.city?.autos || []).map((a) => ({ x: a.x, z: a.z, yaw: a.yaw, w: a.w, l: a.l }))))
+  if (!h) HINDERNISSE.set(g, (h = [...(g.city?.autos || []), ...(g.city?.hindernisse || [])].map((a) => ({ x: a.x, z: a.z, yaw: a.yaw, w: a.w, l: a.l }))))
   return h
 }
 function ausweich(g, text) {
@@ -57,7 +57,7 @@ export function frei(g, x, z, rand = 0.55) {
 export function sperre(g, x, z, yaw = 0) {
   const r = (yaw * Math.PI) / 180
   if (![-1.1, 0, 1.1].every((o) => frei(g, x + Math.cos(r) * o, z - Math.sin(r) * o, 0.75))) return false
-  g.addBox({ x, z, w: 2.4, h: 1.05, d: 0.5, yaw, mat: 'lib:beton_glatt' })
+  g.addBox({ x, z, w: 2.4, h: 1.05, d: 0.5, yaw, mat: 'lib:beton_glatt', form: hindernisse(g).length % 3 ? 'betonsperre' : 'sandsaecke', surface: hindernisse(g).length % 3 ? 'stein' : 'erde' })
   hindernisse(g).push({ x, z, yaw: r, w: 2.4, l: 0.5 })
   return true
 }

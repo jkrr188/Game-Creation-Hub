@@ -3,7 +3,8 @@
 // (zusammengefasst je Material und Kachel = wenige Draw-Calls) und ein Anteil begehbarer Häuser (haus()).
 import * as THREE from 'three/webgpu'
 import { Batch, Colliders, seeded } from './geo.js'
-import { bauMesh, licht } from './mats.js'
+import { bauMesh, licht, setzeNacht } from './mats.js'
+import { krieg, kriegsluft, baumForm, flaeche, stange } from './krieg.js'
 import { batchGroup, rbox, cyl, kugel } from './moebel.js'
 import { haus } from './haus.js'
 import { PREFS } from '../prefs.js'
@@ -29,14 +30,8 @@ const VORLAGEN = {
     b.box({ all: 'mast', ny: null }, [0, 6.02, 1.15], [0.34, 0.14, 0.62])
     b.box({ ny: 'laterne_licht' }, [0, 5.945, 1.15], [0.26, 0.01, 0.5])
   },
-  baum(b) {
-    cyl(b, 'rinde', 0, 0, 0, 0.16, 2.6, { seg8: true }); cyl(b, 'rinde', 0.25, 2.2, 0.1, 0.07, 1.2, { rotZ: -0.6, seg8: true }); cyl(b, 'rinde', -0.2, 2.3, -0.1, 0.07, 1.1, { rotZ: 0.5, seg8: true })
-    const r = seeded(77), cols = [0x4f7530, 0x5d8436, 0x6a8f35, 0x46692f, 0x76963f]
-    for (let i = 0; i < 10; i++) {
-      const a = i * 2.4, rr = i === 0 ? 0 : 0.6 + r() * 1.1, y = 3.4 + r() * 2.2 - rr * 0.35
-      kugel(b, 'laub', Math.sin(a) * rr, y, Math.cos(a) * rr, 1.0 + r() * 0.6, 0.85 + r() * 0.5, 1.0 + r() * 0.6, { color: r.pick(cols), grob: true, rotY: a })
-    }
-  },
+  baum(b) { baumForm(b) },
+  baum_einfach(b) { baumForm(b, { karten: 44 }) }, // Stufe Niedrig
   auto(b) { autoForm(b, 4.4, 1.8, 1.45, 0) },
   kombi(b) { autoForm(b, 4.7, 1.85, 1.5, 1) },
   klein(b) { autoForm(b, 3.7, 1.7, 1.5, 2) },
@@ -50,6 +45,7 @@ const VORLAGEN = {
     for (let i = 0; i < 2; i++) b.box('holzzaun', [0, 0.62 + i * 0.16, -0.27 - i * 0.03], [1.8, 0.12, 0.035], { rotX: -0.2 })
   },
   poller(b) { cyl(b, 'mast', 0, 0, 0, 0.07, 0.9, { seg8: true }); cyl(b, 'markierung', 0, 0.7, 0, 0.072, 0.06, { seg8: true }) },
+  baum_kahl(b) { baumForm(b, { kahl: true }) },
   zaun(b) {
     for (const sx of [-1, 1]) b.box('zaun', [sx * 1.25, 0.6, 0], [0.05, 1.2, 0.05])
     for (const y of [0.15, 1.1]) b.box('zaun', [0, y, 0], [2.5, 0.04, 0.04])
@@ -82,6 +78,14 @@ function autoForm(b, L, W, Hh, art) {
   prisma(b, 'auto_glas', 0, belt - 0.01, cz, W - 0.12, cl0, W - 0.34, cl0 * (art === 1 ? 0.82 : 0.6), gh, art === 1 ? -cl0 * 0.08 : -cl0 * 0.06)
   prisma(b, 'auto_lack', 0, belt - 0.01 + gh, cz + (art === 1 ? -cl0 * 0.08 : -cl0 * 0.06), W - 0.33, cl0 * (art === 1 ? 0.8 : 0.58), W - 0.4, cl0 * (art === 1 ? 0.76 : 0.52), 0.06)
   for (const sx of [-1, 1]) b.box('auto_lack', [sx * (W / 2 - 0.12), belt + gh / 2, cz - cl0 * 0.05], [0.04, gh * 0.9, 0.07]) // B-Säule
+  // Dachholme an den vier Ecken der Kabine, Türfugen, Griffe, Zierleiste
+  const kd = art === 1 ? 0.82 : 0.6, kv = art === 1 ? -cl0 * 0.08 : -cl0 * 0.06
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) stange(b, 'auto_lack', [sx * (W / 2 - 0.065), belt - 0.02, cz + sz * cl0 / 2], [sx * (W / 2 - 0.175), belt + gh, cz + kv + sz * cl0 * kd / 2], 0.036, 0.03, 4)
+    const seite = sx > 0 ? { px: 'kunststoff' } : { nx: 'kunststoff' }
+    for (const z of [cz + cl0 * 0.4, cz - cl0 * 0.05, cz - cl0 * 0.42]) b.box(seite, [sx * (W / 2 + 0.002), 0.66, z], [0.001, 0.4, 0.014])
+    for (const z of [cz + cl0 * 0.03, cz - cl0 * 0.35]) b.box({ ...seite, py: 'chrom' }, [sx * (W / 2 + 0.012), 0.79, z], [0.024, 0.028, 0.17])
+  }
   // Räder (außen bündig) mit Felgen
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const z = sz * ax
@@ -122,7 +126,7 @@ class Inst {
         items.forEach((it, i) => { im.setMatrixAt(i, it.m); if (it.color != null && (key === 'auto_lack' || key === 'tonne')) im.setColorAt(i, col.set(it.color)) })
         im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true
         im.computeBoundingSphere(); im.name = `${name}:${key}`
-        if (name === 'baum' && key === 'laub') im.castShadow = im.userData.castShadow = tier !== 'low'
+        if (key === 'laub') im.castShadow = im.userData.castShadow = tier !== 'low'
         g.add(im)
       }
     }
@@ -134,6 +138,7 @@ class Inst {
  * Stadtviertel.
  * opts: seed, bloecke [nx, nz] (Standard 3×3), block [breite, tiefe] m, strasse (Fahrbahn m), gehweg (m),
  *       begehbar (Anteil 0..1 oder Liste von Grundstücks-Nummern), maxBegehbar, etagen [min, max] (überschreibt Typen),
+ *       krieg (0..1: umkämpfte Stadt – Fassaden mit Schäden, Wracks, Deckung in Parklücken, Rauch und Feuer; krieg.js),
  *       unregelmaessig (0..0.5), autos (0..1), baeume (0..1), nacht (0..1), tier, x, z, lod, lichter, moebel.
  * Rückgabe: { group, colliders, spawns, doors, lights, haeuser, grundstuecke, strassen, update, setNacht, stats, bounds }
  */
@@ -155,8 +160,9 @@ export function viertel(opts = {}) {
   const chunk = (i, j) => { const k = `${Math.floor(i / CH)},${Math.floor(j / CH)}`; let b = chunks.get(k); if (!b) chunks.set(k, (b = new Batch())); return b }
   const lamps = [], spawns = [], haeuser = [], lots = [], strassen = [], autos = []
   const sperren = opts.sperren ?? 0, rs = seeded(seed * 131 + 29)
-  const nacht = opts.nacht ?? 0
-  licht.nacht = nacht
+  setzeNacht(opts.nacht ?? 0)
+  const K = opts.krieg > 0 ? krieg({ seed, k: Math.min(1, opts.krieg), tier, kulisse: !!opts.backen }) : null, KF = K && !opts.backen ? K : null // KF: mit Straße (nicht in der Kulisse)
+  licht.krieg.value = K ? K.k : 0
 
   // ---------- Fahrbahn ----------
   street.box({ py: 'asphalt' }, [X, -0.05, Z], [TW + 2, 0.1, TD + 2])
@@ -200,8 +206,8 @@ export function viertel(opts = {}) {
           const off = side * (S / 2 - 1.15), pa = a + L / 2
           const [x, z] = alongZ ? [c + off, pa] : [pa, c + off]
           const yaw = (alongZ ? 0 : Math.PI / 2) + (side > 0 ? 0 : Math.PI) + (r() - 0.5) * 0.04
-          stelleAuto(kind, x, z, yaw, r.pick(AUTO_FARBEN))
-        }
+          stelleAuto(kind, x, z, yaw, r.pick(AUTO_FARBEN), KF && KF.r() < 0.17 * KF.k)
+        } else if (KF) { const off = side * (S / 2 - 1.15), pa = a + L / 2; KF.platz(cs, alongZ ? c + off : pa, alongZ ? pa : c + off, (alongZ ? 0 : Math.PI / 2) + (side > 0 ? 0 : Math.PI), L) }
         a += L + 1.2 + r() * 2.2
       }
     }
@@ -210,13 +216,14 @@ export function viertel(opts = {}) {
       if (rs() > sperren) return
       const pa = a0 + (a1 - a0) * t + (rs() - 0.5) * 3, side = (k + i + j) % 2 ? 1 : -1, off = side * 0.85
       const [x, z] = alongZ ? [c + off, pa] : [pa, c + off]
-      stelleAuto(rs.pick(['auto', 'kombi', 'klein']), x, z, (alongZ ? 0 : Math.PI / 2) + side * (0.75 + rs() * 0.5) + (rs() < 0.5 ? Math.PI : 0), rs.pick(AUTO_FARBEN))
+      stelleAuto(rs.pick(['auto', 'kombi', 'klein']), x, z, (alongZ ? 0 : Math.PI / 2) + side * (0.75 + rs() * 0.5) + (rs() < 0.5 ? Math.PI : 0), rs.pick(AUTO_FARBEN), KF && k === (i + j) % 2, true) // im Krieg ist je Straßenstück eins von beiden ausgebrannt
     })
   }
   // Auto mit Kollision in Wagenform: Karosserie bis zur Haube (0,92 m) + Kabine – über Haube und Kofferraum kann man drüberschießen
-  function stelleAuto(kind, x, z, yaw, color) {
+  function stelleAuto(kind, x, z, yaw, color, wrack = false, feuer = false) {
     const [W, H, L] = MASSE[kind], k = KABINE[kind], sn = Math.sin(yaw), co = Math.cos(yaw)
-    const a = { kind, x, z, yaw, w: W, l: L, h: H, idx: inst.add(kind, x, 0, z, yaw, 1, color) }
+    const a = { kind, x, z, yaw, w: W, l: L, h: H, wrack: !!wrack, idx: wrack ? -1 : inst.add(kind, x, 0, z, yaw, 1, color) }
+    if (wrack) KF.wrack(kind, x, z, yaw, W, L, H, KF.r() < (feuer ? 0.75 : 0.2))
     autos.push(a)
     cs.box([x, 0.46, z], [W, 0.92, L], yaw, 'auto').auto = a
     const cl = (k[0] - k[1]) * L * 0.84, cz = (k[0] + k[1]) / 2 * L - cl * 0.06
@@ -242,14 +249,20 @@ export function viertel(opts = {}) {
       const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, yawOut = Math.atan2(nx_, nz_)
       for (let t = 9; t < len - 6; t += 24) {
         const x = ax + ux * t + nx_ * -0.55, z = az + uz * t + nz_ * -0.55
-        inst.add('laterne', x, KERB, z, yawOut); cs.box([x, KERB + 3, z], [0.3, 6, 0.3], 0, 'mast')
+        cs.box([x, KERB + 3, z], [0.3, 6, 0.3], 0, 'mast')
+        if (KF && KF.r() < 0.34) { // angefahren: schief und dunkel
+          const q = KF.r; KF.W.remap = { laterne_licht: 'kunststoff' }
+          KF.W.push(mat4(x, KERB, z, yawOut + (q() - 0.5) * 0.9)); KF.W.push(new THREE.Matrix4().makeRotationFromEuler(_e.set((q() - 0.35) * 0.16, 0, (q() - 0.5) * 0.2))); VORLAGEN.laterne(KF.W); KF.W.pop(); KF.W.pop(); KF.W.remap = null
+          continue
+        }
+        inst.add('laterne', x, KERB, z, yawOut)
         lamps.push({ pos: [x + nx_ * 1.15, KERB + 5.8, z + nz_ * 1.15], color: 0xffd9a0, intensity: 1.6, distance: 18, strasse: true })
       }
       const bDens = Math.min(1, (opts.baeume ?? 0.8) * Math.max(0, PREFS.deco ?? 1))
       if (bDens > 0) for (let t = 21; t < len - 8; t += 24) {
         if (r() > bDens) continue
         const x = ax + ux * t + nx_ * -1.25, z = az + uz * t + nz_ * -1.25, s = 0.85 + r() * 0.35
-        inst.add('baum', x, KERB, z, r() * 6.28, s); cs.box([x, KERB + 1.5, z], [0.4, 3, 0.4], 0, 'baum')
+        inst.add(K && K.r() < 0.4 * K.k ? 'baum_kahl' : tier === 'low' ? 'baum_einfach' : 'baum', x, KERB, z, r() * 6.28, s); cs.box([x, KERB + 1.5, z], [0.4, 3, 0.4], 0, 'baum')
         B.box({ py: 'erde' }, [x, KERB + 0.004, z], [1.3, 0.008, 1.3])
       }
       // Bank oder Tonnen ab und zu
@@ -261,7 +274,7 @@ export function viertel(opts = {}) {
     const hx0 = ix0 + dep, hx1 = ix1 - dep, hz0 = iz0 + dep, hz1 = iz1 - dep
     if (hx1 - hx0 > 2 && hz1 - hz0 > 2) {
       B.box({ py: 'gras' }, [(hx0 + hx1) / 2, KERB + 0.006, (hz0 + hz1) / 2], [hx1 - hx0 + 0.6, 0.012, hz1 - hz0 + 0.6])
-      for (let k = 0; k < 3; k++) if (r() < 0.75) { const x = r.range(hx0 + 2, hx1 - 2), z = r.range(hz0 + 2, hz1 - 2), s = 0.9 + r() * 0.5; inst.add('baum', x, KERB, z, r() * 6.28, s); cs.box([x, KERB + 1.5, z], [0.4, 3, 0.4], 0, 'baum') }
+      for (let k = 0; k < 3; k++) if (r() < 0.75) { const x = r.range(hx0 + 2, hx1 - 2), z = r.range(hz0 + 2, hz1 - 2), s = 0.9 + r() * 0.5; inst.add(tier === 'low' ? 'baum_einfach' : 'baum', x, KERB, z, r() * 6.28, s); cs.box([x, KERB + 1.5, z], [0.4, 3, 0.4], 0, 'baum') }
       for (let k = 0; k < 3; k++) { const x = hx0 + 1 + k * 0.75, z = hz1 - 0.6; inst.add('tonne', x, KERB, z, Math.PI, 1, r.pick(TONNEN)) }
       cs.box([hx0 + 1.75, KERB + 0.55, hz1 - 0.6], [2.4, 1.1, 0.8], 0, 'tonne')
     }
@@ -293,6 +306,7 @@ export function viertel(opts = {}) {
         }
         const exL = (sd.ecke && k === 0) || (gapAt >= 0 && k - 1 === gapAt), exR = (sd.ecke && k === ws.length - 1) || (gapAt >= 0 && k + 1 === gapAt)
         const lot = { idx: lotIdx++, x: cxl, z: czl, yaw: sd.yaw, w: lw, d: dep, exL, exR, block: [i, j] }
+        const ruine = K && K.ruine()
         lots.push(lot)
         const want = explicit ? explicit.has(lot.idx) : r() < share
         if (want && haeuser.length < maxB && lw >= 9.4 && dep >= 10 && !exL && !exR) {
@@ -300,7 +314,10 @@ export function viertel(opts = {}) {
           lot.haus = h; haeuser.push(h); group.add(h.group)
           for (const c of h.colliders) cs.list.push(c)
           spawns.push(...h.spawns.map(s => ({ ...s, art: 'haus', haus: haeuser.length - 1 })))
-        } else huelle(B, lot)
+        } else {
+          huelle(B, lot, ruine)
+          if (ruine && KF) KF.W.at(cxl, KERB, czl, sd.yaw, b => KF.fuss(b, lw, dep / 2 + 0.1, GW - 0.5, cs))
+        }
         // Gehweg-Spawn vor jedem Grundstück
         const fx = cxl + Math.sin(sd.yaw) * (dep / 2 + GW / 2), fz = czl + Math.cos(sd.yaw) * (dep / 2 + GW / 2)
         if (k % 2 === 0) spawns.push({ pos: [fx, KERB + 0.05, fz], yaw: sd.yaw, art: 'gehweg' })
@@ -311,7 +328,7 @@ export function viertel(opts = {}) {
   }
 
   // ---------- Fassaden-Hülle (geschlossen) ----------
-  function huelle(B, lot) {
+  function huelle(B, lot, ruine = false) {
     const typ = TYPEN[r.pick(['altbau', 'altbau', 'ziegel', 'modern', 'platte'])]
     const fass = r.pick(typ.fass)
     const [e0, e1] = opts.etagen || typ.etagen
@@ -327,22 +344,25 @@ export function viertel(opts = {}) {
     const glas = () => { const q = r(); return q < 0.28 ? 'glas_licht' : q < 0.38 ? 'glas_hell' : q < 0.7 ? 'glas_tag' : 'glas_dunkel' }
     const sockel = r() < 0.6 ? 'sockel' : fass
     // Vorne: EG (Laden oder Eingang) + Fensterreihen
-    face(B, 0, d / 2, 0, w, Ht, fass, { us, rows, ww, glas, rahmen: typ.rahmen, kreuz: typ.kreuz, eg: { laden, h: eg, sockel }, voll: detail === 'voll' })
+    face(B, 0, d / 2, 0, w, Ht, fass, { us, rows, ww, glas, rahmen: typ.rahmen, kreuz: typ.kreuz, eg: { laden, h: eg, sockel }, voll: detail === 'voll', typ, front: true })
     // Hinten (Hof): einfache Fenster
     face(B, 0, -d / 2, Math.PI, w, Ht, fass, { us, rows: [[eg - fh + 0.9 + 0.3, eg - fh + 0.9 + 0.3 + wh], ...rows], ww, glas, rahmen: typ.rahmen, voll: false })
     // Seiten: Fenster nur, wenn frei (Ecke/Durchfahrt), sonst Brandwand
     const sideRows = [[1.0, 1.0 + wh], ...rows]
     const sus = Array.from({ length: Math.max(1, Math.floor((d - 1.5) / typ.abst)) }, (_, k, a) => -d / 2 + d * (k + 0.5) / Math.max(1, Math.floor((d - 1.5) / typ.abst)))
-    face(B, w / 2, 0, Math.PI / 2, d, Ht, fass, lot.exR ? { us: sus, rows: sideRows, ww: Math.min(ww, 1.3), glas, rahmen: typ.rahmen, voll: detail === 'voll', kreuz: typ.kreuz } : null)
-    face(B, -w / 2, 0, -Math.PI / 2, d, Ht, fass, lot.exL ? { us: sus, rows: sideRows, ww: Math.min(ww, 1.3), glas, rahmen: typ.rahmen, voll: detail === 'voll', kreuz: typ.kreuz } : null)
+    face(B, w / 2, 0, Math.PI / 2, d, Ht, fass, lot.exR ? { us: sus, rows: sideRows, ww: Math.min(ww, 1.3), glas, rahmen: typ.rahmen, voll: detail === 'voll', kreuz: typ.kreuz, typ } : null)
+    face(B, -w / 2, 0, -Math.PI / 2, d, Ht, fass, lot.exL ? { us: sus, rows: sideRows, ww: Math.min(ww, 1.3), glas, rahmen: typ.rahmen, voll: detail === 'voll', kreuz: typ.kreuz, typ } : null)
     // Gesimse
     if (typ.gesims) for (let e = 1; e < n; e++) { const y = eg + (e - 1) * fh; B.box({ all: fass === 'putz_weiss' ? 'putz_grau' : 'putz_weiss', nz: null }, [0, y - 0.05, d / 2 + 0.05], [w, 0.16, 0.1]) }
     B.box({ all: typ.gesims ? 'putz_weiss' : fass, nz: null }, [0, Ht - 0.15, d / 2 + 0.08], [w + 0.04, 0.3, 0.16])
     // Dach + Attika + Kleinkram
     B.box({ py: 'flachdach' }, [0, Ht - 0.1, 0], [w, 0.2, d])
     const at = 0.7
+    if (ruine) K.krone(B, w, d, Ht, fass)
+    else {
     B.box({ all: fass, py: 'blech', nz: null }, [0, Ht + at / 2, d / 2 - 0.15], [w, at, 0.3]); B.box({ all: fass, py: 'blech', pz: null }, [0, Ht + at / 2, -d / 2 + 0.15], [w, at, 0.3])
     for (const sx of [-1, 1]) B.box({ all: fass, py: 'blech' }, [sx * (w / 2 - 0.15), Ht + at / 2, 0], [0.3, at, d - 0.6])
+    }
     if (r() < 0.8) B.box('blech', [r.range(-w / 4, w / 4), Ht + 0.5, r.range(-d / 4, d / 4)], [r.range(1, 2.2), 1.0, r.range(0.8, 1.6)])
     if (r() < 0.5) B.box('ziegel_dunkel', [r.range(-w / 3, w / 3), Ht + 0.8, -d / 4], [0.6, 1.6, 0.6])
     B.pop()
@@ -388,6 +408,12 @@ export function viertel(opts = {}) {
           b.box({ px: fass }, [x0 + 0.0005, ym, -dz / 2], [0.001, h, dz]); b.box({ nx: fass }, [x1 - 0.0005, ym, -dz / 2], [0.001, h, dz])
           b.box({ ny: fass }, [xm, y1 - 0.0005, -dz / 2], [w, 0.001, dz]); b.box({ py: art === 'fenster' ? 'fensterbank' : fass }, [xm, y0 + 0.0005, -dz / 2], [w, 0.001, dz])
         }
+        let zustand = null
+        if (K && art !== 'tuer') {
+          zustand = art === 'schau' ? K.laden() : K.fenster(y0 < 2.4)
+          if (zustand === 'heil') zustand = null
+          else { const roh = K.oeffnung(b, zustand, x0, y0, x1, y1, dz, { laden: art === 'schau' }); if (art === 'fenster' && !roh && !o.voll) q(o.rahmen, x0 - 0.05, y0 - 0.05, x1 + 0.05, y0, 0.002); if (roh) zustand = 'roh' }
+        }
         if (art === 'tuer') {
           q('haustuer', x0, y0, x1, y1, -dz - 0.001)
           q('glas_dunkel', xm - w * 0.3, y0 + h * 0.3, xm + w * 0.3, y0 + h * 0.85, -dz + 0.01)
@@ -395,10 +421,12 @@ export function viertel(opts = {}) {
           if (o.voll) { b.box('metall_schwarz', [xm, y1 + 0.25, 0.5], [w + 0.8, 0.06, 1.0]); b.box('lampe', [x1 + 0.3, y1 - 0.2, 0.05], [0.1, 0.2, 0.1]) }
           continue
         }
-        const gk = art === 'schau' ? 'schaufenster' : o.glas()
-        q(gk, x0, y0, x1, y1, -dz)
+        let gk = art === 'schau' ? 'schaufenster' : o.glas()
+        if (K && !zustand) gk = K.glas(gk)
+        if (gk === 'glas_zimmer') { const i = K.r.int(0, 3), u = i % 2 / 2, v = (i >> 1) / 2; flaeche(b, gk, [[x0, y0, -dz], [x1, y0, -dz], [x1, y1, -dz], [x0, y1, -dz]], { n: [0, 0, 1], uvs: [[u, v], [u + 0.5, v], [u + 0.5, v + 0.5], [u, v + 0.5]] }) }
+        else if (!zustand) q(gk, x0, y0, x1, y1, -dz)
         const fr = 0.06, fz = -dz + 0.02
-        if (o.voll || art === 'schau') {
+        if (zustand === 'roh') { /* ausgebrannt oder Rolltor: kein Rahmen mehr */ } else if (o.voll || art === 'schau') {
           const R = o.rahmen // nur sichtbare Seiten: vorne + zur Scheibe hin
           b.box({ pz: R, py: R }, [xm, y0 + fr / 2, fz], [w, fr, 0.05]); b.box({ pz: R, ny: R }, [xm, y1 - fr / 2, fz], [w, fr, 0.05])
           b.box({ pz: R, px: R }, [x0 + fr / 2, ym, fz], [fr, h - 2 * fr, 0.05]); b.box({ pz: R, nx: R }, [x1 - fr / 2, ym, fz], [fr, h - 2 * fr, 0.05])
@@ -408,13 +436,24 @@ export function viertel(opts = {}) {
         if (art === 'fenster') b.box({ pz: 'fensterbank', py: 'fensterbank', ny: o.voll ? 'fensterbank' : null }, [xm, y0 - 0.03, 0.04], [w + 0.1, 0.05, 0.1])
         if (art === 'schau') { // Markise + Schild
           const mc = r.pick(MARKISEN)
+          if (K && K.r() < 0.6) { if (K.reich) K.tuch(b, xm + (K.r() - 0.5) * w * 0.4, y1 + 0.42, 0.12, w * 0.45, 0.9 + K.r() * 0.7, mc, 0.5); continue } // zerfetzt
           b.box({ py: 'markise', ny: 'markise', pz: 'markise', px: 'markise', nx: 'markise' }, [xm, y1 + 0.35, 0.75], [w + 0.2, 0.05, 1.5], { rotX: 0.32, color: mc })
           b.box({ pz: 'markise' }, [xm, y1 + 0.02, 1.47], [w + 0.2, 0.25, 0.02], { color: mc })
         }
       }
       if (eg?.laden) { const sc = r.pick(MARKISEN); b.box({ pz: 'schild', py: 'schild', ny: 'schild' }, [0, eg.h - 0.35, 0.08], [Math.min(L - 1, 5), 0.45, 0.12], { color: sc }) }
+      if (K && o.voll && o.typ) K.wand(b, L, Ht, holes, { typ: o.typ, fass, us: o.us, rows: o.rows, front: !!o.front, eg })
     })
   }
+
+  // ---------- Kampfspuren auf der Straße, Rauch, Feuer ----------
+  const bounds = { x0: X - TW / 2, x1: X + TW / 2, z0: Z - TD / 2, z1: Z + TD / 2 }
+  if (KF) {
+    for (const s of strassen) { const laengs = s.a[0] === s.b[0]; KF.strasse(laengs ? s.a[0] : s.a[1], laengs ? s.a[1] : s.a[0], laengs ? s.b[1] : s.b[0], laengs, S, GW, cs) }
+    KF.horizont(bounds)
+    group.add(batchGroup(KF.W, { tier, name: 'krieg' }), kriegsluft({ rauch: KF.rauch, feuer: KF.feuer, asche: tier === 'low' ? 0 : 320 }))
+  }
+  const feuerLicht = (KF?.feuer || []).filter(f => f.licht).map(f => ({ pos: [f.x, f.y + 0.9, f.z], color: 0xff8238, distance: 17, feuer: f.s * 40 }))
 
   // ---------- Meshes ----------
   const sg = batchGroup(street, { tier, name: 'strasse' }); for (const m of sg.children) { m.castShadow = m.userData.castShadow = false } group.add(sg)
@@ -422,7 +461,7 @@ export function viertel(opts = {}) {
   const moebelG = inst.build(tier, !!opts.backen); group.add(moebelG)
   // Auto umfärben (z. B. ausgebrannt): alle Lack-Instanzen dieses Wagens
   const autoC = new THREE.Color()
-  function autoFarbe(a, color) { for (const m of moebelG.children) if (m.isInstancedMesh && m.name === `${a.kind}:auto_lack`) { m.setColorAt(a.idx, autoC.set(color)); m.instanceColor.needsUpdate = true } }
+  function autoFarbe(a, color) { if (a.idx < 0) return; for (const m of moebelG.children) if (m.isInstancedMesh && m.name === `${a.kind}:auto_lack`) { m.setColorAt(a.idx, autoC.set(color)); m.instanceColor.needsUpdate = true } }
   // Lichter: feste Anzahl echter Punktlichter, wandern zu den nächsten Lampen (innen beim Spieler, nachts Laternen)
   const nPool = opts.lichter ?? (tier === 'ultra' || tier === 'kino' ? 6 : tier === 'high' ? 4 : 0)
   const pool = []
@@ -430,32 +469,47 @@ export function viertel(opts = {}) {
   const lights = [...haeuser.flatMap(h => h.lights), ...lamps]
   const doors = haeuser.flatMap(h => h.doors)
   let tAcc = 1, fremd = false
+  const zu = pool.map(() => null), hell = pool.map(() => 0) // Licht je Platz im Pool, Einblenden 0..1
   function update(dt = 1 / 60, player, andere) {
+    if (!opts.backen) licht.zeit.value += dt // Wind, Rauch, Feuer
     // Spieler in einem Haus (oder in einem fremden, fremdDrinnen): andere Innenleben nur ganz nah
     const inH = haeuser.find(h => h.inside) || (fremd ? true : null)
     for (const h of haeuser) h.lodNah = inH && inH !== h ? 12 : null
     for (const h of haeuser) h.update(dt, player, andere && h.radius ? andere.filter(p => Math.hypot(h.group.position.x - (p.x ?? p[0]), h.group.position.z - (p.z ?? p[2])) < h.radius + 3) : null)
     if (!player || !pool.length) return
+    // Feuer flackert, neue Lichter blenden kurz ein; welche Lampe welches echte Licht bekommt, wird viermal je Sekunde neu verteilt
+    for (let k = 0; k < pool.length; k++) {
+      const l = zu[k]; if (!l) { pool[k].intensity = 0; continue }
+      hell[k] = Math.min(1, hell[k] + dt * 3)
+      const t = licht.zeit.value * 9 + (l.feuer || 0)
+      pool[k].intensity = hell[k] * (l.feuer != null ? 34 + 9 * Math.sin(t) + 7 * Math.sin(t * 2.3 + 1) + 5 * Math.sin(t * 5.1) : l.strasse ? l.intensity * (K ? 60 : 12) * licht.nacht : l.intensity * 4)
+    }
     tAcc += dt; if (tAcc < 0.25) return; tAcc = 0
     const px = player.x ?? player[0], py = player.y ?? player[1], pz = player.z ?? player[2]
     const cand = []
     for (const h of haeuser) if (h.inside || Math.hypot(h.group.position.x - px, h.group.position.z - pz) < h.radius + 6) cand.push(...h.lights)
     if (licht.nacht > 0.3) cand.push(...lamps)
+    for (const f of feuerLicht) if ((f.pos[0] - px) ** 2 + (f.pos[2] - pz) ** 2 < 2500) cand.push(f)
     cand.sort((a, b) => ((a.pos[0] - px) ** 2 + ((a.pos[1] - py) * 3) ** 2 + (a.pos[2] - pz) ** 2) - ((b.pos[0] - px) ** 2 + ((b.pos[1] - py) * 3) ** 2 + (b.pos[2] - pz) ** 2))
-    pool.forEach((pl, k) => {
-      const l = cand[k]
-      if (l) { pl.position.set(l.pos[0], l.pos[1] - 0.15, l.pos[2]); pl.intensity = l.strasse ? l.intensity * 12 * licht.nacht : l.intensity * 4; pl.distance = l.distance; pl.color.set(l.color) } else pl.intensity = 0
-    })
+    if (cand.length > pool.length) cand.length = pool.length
+    // Wer schon leuchtet, behält seinen Platz (sonst springt das Licht beim Laufen)
+    for (let k = 0; k < pool.length; k++) if (zu[k] && !cand.includes(zu[k])) zu[k] = null
+    for (const l of cand) {
+      if (zu.includes(l)) continue
+      let k = 0; while (zu[k]) k++
+      zu[k] = l; hell[k] = 0
+      pool[k].position.set(l.pos[0], l.pos[1] - (l.feuer != null ? 0 : 0.15), l.pos[2]); pool[k].distance = l.distance; pool[k].color.set(l.color)
+    }
   }
   let meshes = 0, tris = 0
   group.traverse(o => { if (o.isMesh && !o.parent?.name?.startsWith('innen') && !o.parent?.name?.startsWith('fern')) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.count || 1) } })
   return {
-    group, colliders: cs.list, spawns, doors, lights, haeuser, grundstuecke: lots, strassen, autos, autoFarbe, update, lichtPool: pool,
-    setNacht(v) { licht.nacht = Math.max(0, Math.min(1, v)) },
+    group, colliders: cs.list, spawns, doors, lights, haeuser, grundstuecke: lots, strassen, autos, autoFarbe, update, lichtPool: pool, hindernisse: KF?.hindernisse || [], // hindernisse: Deckung in Parklücken { x, z, yaw, w, l }
+    setNacht: setzeNacht,
     get fremdDrinnen() { return fremd }, set fremdDrinnen(v) { fremd = !!v },
     /** Nächste Tür ≤ max m (für Taste E) */
     tuerBei(p, max = 2) { let best = null, bd = max; for (const h of haeuser) { const d = h.tuerBei(p, bd); if (d) { best = d; bd = Math.hypot(d.center[0] - (p.x ?? p[0]), d.center[2] - (p.z ?? p[2])) } } return best },
-    bounds: { x0: X - TW / 2, x1: X + TW / 2, z0: Z - TD / 2, z1: Z + TD / 2 },
+    bounds,
     stats: { meshesAussen: meshes, dreieckeAussen: Math.round(tris), begehbar: haeuser.length, huellen: lots.filter(l => !l.haus).length, kacheln: chunks.size },
   }
 }

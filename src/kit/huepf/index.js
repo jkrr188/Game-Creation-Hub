@@ -5,7 +5,7 @@
 // Gleicher Vertrag wie runGame/runMoto/runFoot (init/step/render/setInput/…/retune/setGround/setSky/world/dispose).
 import * as THREE from 'three/webgpu'
 import { createWorld } from '../physics.js'
-import { applyStyle, styleBase, styleCam } from '../styles.js'
+import { applyStyle, loeseLichter, styleBase, styleCam } from '../styles.js'
 import { PREFS, shadowsOn } from '../prefs.js'
 import { createFx } from '../fx.js'
 import { BUILD } from '../models.js'
@@ -770,7 +770,7 @@ export function runHuepf({ R, scene, camera, renderer, spec, audio, hud }) {
       level?.dispose()
       hero?.traverse(o => o.geometry?.dispose()); ghostMesh?.traverse(o => o.geometry?.dispose())
       for (const x of own) x.dispose?.()
-      fx.clear(); scene.remove(root)
+      fx.clear(); scene.remove(root); loeseLichter(ctx)
       camera.far = oldFar; camera.near = oldNear; camera.updateProjectionMatrix()
       world.free()
     },

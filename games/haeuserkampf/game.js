@@ -95,6 +95,7 @@ export default defineGame({
       sperren: 1,
       baeume: 0.6,
       etagenHaus: 2,
+      krieg: 1, // umkämpft: Schäden an den Fassaden, Wracks, Deckung in Parklücken, Rauch, Feuer, Asche
     },
   },
   tune: [
