@@ -1,4 +1,4 @@
-<!-- Kampftest ohne Unity, in diesem Ordner: dotnet run -c Release [alles | taktik | duell | m1 | faelle | einsaetze], KAMPF_LOG=1 nennt Hänger und Rucke einzeln -->
+<!-- Kampftest ohne Unity, in diesem Ordner: dotnet run -c Release [alles | taktik | duell | m1 | faelle | einsaetze | rausch], KAMPF_LOG=1 nennt Hänger und Rucke einzeln -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -30,5 +30,8 @@
     <Compile Include="$(Kampf)/Einsatz/Sprengsatz.cs"/>
     <Compile Include="$(Kampf)/Einsatz/Munitionskiste.cs"/>
     <Compile Include="../../GameCreationHub/Assets/Spiele/haeuserkampf/Laufzeit/Mission2.cs;../../GameCreationHub/Assets/Spiele/haeuserkampf/Laufzeit/Mission3.cs;../../GameCreationHub/Assets/Spiele/haeuserkampf/Laufzeit/Mission4.cs"/>
+    <Compile Include="../../GameCreationHub/Assets/Spiele/haeuserkampf/Laufzeit/Mission5.cs;../../GameCreationHub/Assets/Spiele/haeuserkampf/Laufzeit/Mission6.cs"/>
+    <Compile Include="../../GameCreationHub/Assets/Spiele/strassenrausch/Laufzeit/Combo.cs;../../GameCreationHub/Assets/Spiele/strassenrausch/Laufzeit/Rauschklang.cs;../../GameCreationHub/Assets/Spiele/strassenrausch/Laufzeit/Trupps.cs"/>
+    <Compile Include="../../GameCreationHub/Assets/Spiele/strassenrausch/Laufzeit/Schauplatz.cs;../../GameCreationHub/Assets/Spiele/strassenrausch/Laufzeit/Einsatz1.cs;../../GameCreationHub/Assets/Spiele/strassenrausch/Laufzeit/Einsatz2.cs;../../GameCreationHub/Assets/Spiele/strassenrausch/Laufzeit/Einsatz3.cs"/>
   </ItemGroup>
 </Project>
