@@ -156,3 +156,12 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 
 - Stimme des Beifahrers in `Resources/rallye/*.ogg`: vorab erzeugt mit `unity/werkzeuge/rallye-ansagen.py`, Sprachmodell Coqui VITS „de/css10/vits-neon“ von NeonGecko – BSD-3-Clause – https://github.com/coqui-ai/TTS (Umwandlung: https://github.com/k2-fsa/sherpa-onnx, Apache-2.0), gelernt aus CSS10 Deutsch (LibriVox-Aufnahmen, gemeinfrei). Das Modell selbst liegt nicht im Repo
 - Strecken, Fahrwerk, Motorklang, Kurvenzeichen: eigener Code, MIT
+## Unity-Fassung Rallye (`unity/GameCreationHub/Assets/Spiele/rallye/`)
+
+- `Modelle/rallyeauto.glb`: Karosserie aus „Peugeot 205 GTi 1.6 (1984)“ – Nozich – CC0 – https://sketchfab.com/3d-models/54788c2293df4f6ba5f51c17336c893d (Markenzeichen, Grill, Räder und Innenraum entfernt, verbreitert, umgebaut); Cockpit, Käfig, Räder, Flügel, Fahrer: eigener Code `unity/werkzeuge/rallye/rallye-auto.py`, CC0
+- `CC0/himmel/morgen.hdr` – Poly Haven `qwantani_morning_puresky` von Jarod Guest – CC0 – https://polyhaven.com/a/qwantani_morning_puresky (Sonne gekappt)
+- `CC0/himmel/mittag.hdr` – Poly Haven `kloofendal_48d_partly_cloudy_puresky` von Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky (Sonne gekappt)
+- `CC0/himmel/klar.hdr` – Poly Haven `syferfontein_18d_clear_puresky` von Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/syferfontein_18d_clear_puresky (Sonne gekappt)
+- `CC0/snow_02/` – Poly Haven `snow_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/snow_02 (Kontrast verringert)
+- `Texturen/`: Lack, Schmutz, Anzeigen, Schilder, erzeugt mit `unity/werkzeuge/rallye/rallye-lack.py`, erfundene Marken – CC0
+- Fichten, Felsen, Gras, Böden und Staub aus `Assets/Spiele/motocross/` und `assets/library/` (Quellen oben)
