@@ -53,7 +53,7 @@ def schicht(ordner, n):
     return f[..., :3], f[..., 3], no[..., :3], ao[..., 0]
 
 
-def lege(teile, gross, ziel, flach=.55, rau=.72, hell=1., q=84, matt=0., hoch=0, mass=None):
+def lege(teile, gross, ziel, flach=.55, rau=.72, hell=1., q=84, matt=0., hoch=0, mass=None, schatten=.55, dicht=.78):
     """teile: [(ordner, name, x, y)] auf ein Bild gross=(b, h)."""
     b, h = gross
     F = np.zeros((h, b, 3), np.float32); A = np.zeros((h, b), np.float32); N = np.zeros((h, b, 3), np.float32); O = np.ones((h, b), np.float32)
@@ -61,13 +61,13 @@ def lege(teile, gross, ziel, flach=.55, rau=.72, hell=1., q=84, matt=0., hoch=0,
         f, a, no, ao = schicht(o, n); s = np.s_[y:y + a.shape[0], x:x + a.shape[1]]
         F[s], A[s], N[s], O[s] = f, a, no, ao
     F = fuelle(F, A) * hell; F = F * (1 - matt) + F.mean(2, keepdims=True) * matt; v = fuelle(N, A) * 2 - 1; v[..., :2] *= flach; v[..., 2] = np.maximum(v[..., 2], .3); v /= np.linalg.norm(v, axis=2, keepdims=True)
-    O3 = 1 - .55 * (1 - fuelle(np.repeat(O[..., None], 3, 2), A))  # gebackener Schatten nur teilweise, sonst wird die Krone im Schatten schwarz
+    O3 = 1 - schatten * (1 - fuelle(np.repeat(O[..., None], 3, 2), A))  # gebackener Schatten nur teilweise, sonst wird die Krone im Schatten schwarz
     g = mass or tuple(min((256, 512, 1024, 2048), key=lambda p: abs(p - x * hoch / h) + (p < .8 * x * hoch / h) * 999) for x in (b, h))
     if g != (b, h):  # Zweierpotenzen, sonst rechnet Unity die Bilder selbst um; erst nach dem Auffüllen, damit die Ränder sauber bleiben
         kl = lambda x: np.asarray(Image.fromarray(np.ascontiguousarray(x, np.float32)).resize(g, Image.LANCZOS))
         F, v, O3 = (np.dstack([kl(x[..., k]) for k in range(3)]) for x in (F, v, O3)); A = kl(A); v = v / np.linalg.norm(v, axis=2, keepdims=True)
     # Alpha leicht verstärken: feine Nadeln sollen beim Ausstanzen mit 0,4 stehen bleiben; Fernbilder dünner, weil sich drei Karten überdecken.
-    png(F, np.clip(A * (.78 if hoch else 1.25), 0, 1), ziel + '_diff.png'); jpg(v * .5 + .5, ziel + '_nor_gl.jpg', q); jpg(np.dstack([O3[..., 0], np.full_like(A, rau), np.zeros_like(A)]), ziel + '_arm.jpg', q)
+    png(F, np.clip(A * (dicht if hoch else 1.25), 0, 1), ziel + '_diff.png'); jpg(v * .5 + .5, ziel + '_nor_gl.jpg', q); jpg(np.dstack([O3[..., 0], np.full_like(A, rau), np.zeros_like(A)]), ziel + '_arm.jpg', q)
 
 
 ATLAS = {
@@ -105,9 +105,11 @@ def main(a):
         r[..., 1] = r[..., 1] * (1 - m) + .95 * m; r[..., 0] *= 1 - m * np.clip(.35 - .2 * fein, 0, .6); jpg(r, z + '_arm.jpg', 85)
     elif a[0] == 'fern':
         id, sorten, ansichten = a[1], a[2].split(','), int(a[3]); o = f'{ARB}/fern/{id}'
+        # Beim Backen werden die Farben rund ein Viertel dunkler als auf den Zweigen der Stufe davor. Das Laub ist im Zweig-Bild schon entsättigt, hier nicht noch einmal.
+        baum = {'laubb': (1.24, .3, .74), 'busch': (1.24, .3, .74), 'kiefe': (1.26, .3, .66), 'ficht': (1.2, .4, .78)}.get('' if id == 'busch_dunkel' else id[:5], (1.1, .55, .78))
         for s in sorten:
             w, h = Image.open(f'{o}/{s}_0_farbe.png').size
-            lege([(o, f'{s}_{i}', i * w, 0) for i in range(ansichten)], (w * ansichten, h), f'{ZIEL}/{id}/textures/{s}_fern', flach=.45, rau=.8, hell=.98 if id.startswith('laub') or id == 'busch_laub' else 1.1, q=80, hoch=512 if h > 600 else 256, matt=.18 if id.startswith('laub') or id == 'busch_laub' else 0)
+            lege([(o, f'{s}_{i}', i * w, 0) for i in range(ansichten)], (w * ansichten, h), f'{ZIEL}/{id}/textures/{s}_fern', flach=.45, rau=.8, hell=baum[0], schatten=baum[1], dicht=baum[2], q=80, hoch=512 if h > 600 else 256)
     elif a[0] == 'kopie':
         q, platz, id, neu, px = a[1:6]; blatt = 'blatt' in a[6:]; ton = next((np.array([float(v) for v in t.split(',')], np.float32) for t in a[6:] if ',' in t), 1)
         o = f'{ROH}/{q}/textures/{platz}'; z = f'{ZIEL}/{id}/textures/{neu}'; os.makedirs(os.path.dirname(z), exist_ok=True); px = int(px)
