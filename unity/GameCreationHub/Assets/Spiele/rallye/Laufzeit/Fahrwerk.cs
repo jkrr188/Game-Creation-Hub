@@ -7,10 +7,10 @@ namespace Rallye
     /// Stellwerte wie im Browser-Spiel (games/rallye, tune). kopf, sicht und stimme wirken nur auf Bild und Ton
     [Serializable] public class WagenWerte
     {
-        public float spitze = 47, haftung = 5, stabil = .55f, lenkung = 1, kopf = 1, sicht = 62, stimme = 1;
+        public float spitze = 170 / 3.6f, haftung = 5, stabil = .55f, lenkung = 1, kopf = 1, sicht = 62, stimme = 1;
         public WagenWerte Kopie() => (WagenWerte)MemberwiseClone();
         /// Zählt die Zeit als Bestzeit? Nur mit unveränderten Fahrwerten
-        public bool Wertung { get { var w = new WagenWerte(); return Mathf.Approximately(spitze, w.spitze) && Mathf.Approximately(haftung, w.haftung) && Mathf.Approximately(stabil, w.stabil) && Mathf.Approximately(lenkung, w.lenkung); } }
+        public bool Wertung { get { var w = new WagenWerte(); static bool Gleich(float a, float b) => Mathf.Abs(a - b) < .002f * b; return Gleich(spitze, w.spitze) && Gleich(haftung, w.haftung) && Gleich(stabil, w.stabil) && Gleich(lenkung, w.lenkung); } }
     }
 
     /// Eingabe: gas −1…1 (− = Bremse, im Stand rückwärts), lenken −1 links … 1 rechts. taste = kommt von einer Taste (0 oder 1), wird dann sanft aufgezogen
@@ -71,7 +71,7 @@ namespace Rallye
         /// Ein fester Schritt von 1/60 s
         public void Schritt(Steuer e)
         {
-            if (e.zuruecksetzen) { Zuruecksetzen("Zurück auf der Strecke"); return; }
+            if (e.zuruecksetzen && !imZiel) { Zuruecksetzen("Zurück auf der Strecke"); return; }
             if (!imZiel) zeit += DT; Pedale(ref e); Lenkung(e); Getriebe(e);
             for (int i = 0; i < 4; i++) { var p = Radort(i); float h = T.Hoch(p.x, p.z); normal[i] = new Vector3(h - T.Hoch(p.x + .35f, p.z), .35f, h - T.Hoch(p.x, p.z + .35f)).normalized; }
             var vorher = v; bool warLuft = luft; float fall = -Vector3.Dot(v, normal[0]); for (int i = 0; i < TEILE; i++) Teil(DT / TEILE);
@@ -96,7 +96,7 @@ namespace Rallye
         {
             float tempo = Tempo, u = Mathf.Max(Mathf.Abs(tempo), 1), stick = K(e.lenken, -1, 1);
             if (e.taste) { bool weg = Mathf.Abs(stick) < Mathf.Abs(taste) || stick * taste < 0; taste = Geh(taste, stick, DT * (weg ? 8 : 4.2f / (1 + u / 45))); stick = taste; } else taste = stick;
-            float halt = Mu * G, bogen = Mathf.Atan(Masse.RADSTAND * halt * 1.02f / (u * u)), grenze = Mathf.Min(.58f, bogen + reifen.quer * Mathf.Lerp(.95f, .72f, u / 35)) * B.lenkung;
+            float halt = Mu * G, bogen = Mathf.Atan(Masse.RADSTAND * halt * 1.02f / (u * u)), grenze = Mathf.Min(.58f, bogen + reifen.quer * Mathf.Lerp(.95f, .72f, u / 35) + (hand ? .10f : 0)) * B.lenkung;
             float beta = Drift, gegen = Mathf.Abs(beta) > .035f ? K((beta - Mathf.Sign(beta) * .035f) * (.35f + B.stabil * .85f), -.5f, .5f) : 0; // Räder in Fahrtrichtung drehen
             float ziel = K(stick * grenze + (tempo > 4 && !hand ? gegen : 0), -.62f, .62f); bool zurueck = Mathf.Abs(ziel) < Mathf.Abs(lenk) || ziel * lenk < 0;
             lenk = Geh(lenk, ziel, DT * (3.2f / (1 + u / 30)) * (zurueck ? 2 : 1) * Mathf.Max(.7f, B.lenkung));
@@ -209,18 +209,19 @@ namespace Rallye
         {
             com += n * Mathf.Min(tiefe, .25f); r.y *= .3f; var vp = v + Vector3.Cross(w, r); float vn = Vector3.Dot(vp, n); if (vn >= 0) return;
             var rn = Vector3.Cross(r, n); float je = -(1.12f) * vn / (1 / MASSE + rn.sqrMagnitude / 2600); var gleit = vp - n * vn; float g = gleit.magnitude; var J = n * je - (g > .1f ? gleit * (Mathf.Min(je * reibung, g * MASSE * .25f) / g) : default);
-            v += J * (1 / MASSE); w += Vector3.Cross(r, J) * (.7f / TRAEGHEIT.y); if (-vn < 2 || ruhe > 0) return;
+            v += J * (1 / MASSE); w += Vector3.Cross(r, J) * (.7f / TRAEGHEIT.y); if (-vn < 2 || ruhe > 0 || imZiel) return;
             ruhe = .65f; kontakte++; schaden = Mathf.Min(100, schaden - vn * 1.25f); Kontakt?.Invoke(-vn);
         }
 
         /// Fortschritt, Zwischenzeiten, Ziel und die Fälle, in denen der Wagen von selbst zurückgesetzt wird
         void Ordnen()
         {
-            float alt = s; (s, quer) = T.Lage(com.x, com.z); float ds = s - alt; if (Mathf.Abs(s - prog) < 45) prog = s; else if (Mathf.Abs(ds) > 15 || Mathf.Abs(s - prog) > 60) { Zuruecksetzen("Abkürzung zählt nicht"); return; }
+            float alt = s; (s, quer) = T.Lage(com.x, com.z); float ds = s - alt; if (Mathf.Abs(s - prog) < 45) prog = s; else if (!imZiel && (Mathf.Abs(ds) > 15 || Mathf.Abs(s - prog) > 60)) { Zuruecksetzen("Abkürzung zählt nicht"); return; }
             if (float.IsNaN(com.x + com.y + v.x + q.x)) { Setze(prog, 0); return; }
+            if (imZiel) return; // hinter dem Ziel ändert sich die Wertung nicht mehr
             liegt = Oben.y < .45f && v.magnitude < 6 ? liegt + DT : 0; weit = Mathf.Abs(quer) > 17 ? weit + DT : 0; if (com.y < T.Hoch(com.x, com.z) - 1.5f) weit = 9;
             if (liegt > 1.1f) { Zuruecksetzen("Überschlag"); return; } if (weit > .9f) { Zuruecksetzen("Von der Strecke abgekommen"); return; }
-            if (imZiel) return; float lang = T.Ziel - T.Start; if (zwischen.Count < 2 && s >= T.Start + lang * (zwischen.Count + 1) / 3) { zwischen.Add(Gesamtzeit); Sektor?.Invoke(zwischen.Count, Gesamtzeit); }
+            float lang = T.Ziel - T.Start; if (zwischen.Count < 2 && s >= T.Start + lang * (zwischen.Count + 1) / 3) { zwischen.Add(Gesamtzeit); Sektor?.Invoke(zwischen.Count, Gesamtzeit); }
             if (s >= T.Ziel) { imZiel = true; Ziel?.Invoke(); }
         }
 

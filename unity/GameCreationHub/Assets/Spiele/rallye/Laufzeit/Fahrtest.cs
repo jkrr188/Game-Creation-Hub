@@ -29,8 +29,8 @@ namespace Rallye
         {
             var f = new Fahrwerk(T, B); float t = 0, auf = -1; while (t < 14 && auf < 0) { f.Schritt(new Steuer { gas = 1, lenken = Mathf.Clamp(-f.quer * .3f - f.Drift * 2, -1, 1) }); t += Fahrwerk.DT; if (f.Tempo > 100 / 3.6f) auf = t; }
             f.Setze(40, 80 / 3.6f); float von = f.s; t = 0; while (t < 12 && f.Tempo > .5f) { f.Schritt(new Steuer { gas = -1 }); t += Fahrwerk.DT; } float weg = f.s - von; if (t > 11.9f) weg = -1;
-            f.Setze(45, 60 / 3.6f); var m = new TastenMensch(f, 200, .7f, 5); float drift = 0, ruhig = -1; t = 0; while (t < 5) { bool zieh = t < .55f; var e = m.Denk(); if (zieh) e = new Steuer { lenken = 1, gas = 0, handbremse = true, taste = true }; f.Schritt(e); t += Fahrwerk.DT; float d = Mathf.Abs(f.Drift) * 57.3f; drift = Mathf.Max(drift, d); if (d > 5) ruhig = t; }
-            return FormattableString.Invariant($"  0–100 km/h {auf:0.0} s · Bremsweg aus 80 km/h {weg:0} m · Handbremse bei 60 km/h, 0,55 s mit vollem Einschlag: Heck kommt {drift:0}°, nach {ruhig:0.0} s wieder gerade, zurückgesetzt {f.resets}");
+            f.Setze(45, 60 / 3.6f); var m = new TastenMensch(f, 200, .7f, 5); float drift = 0, ruhig = -1; t = 0; while (t < 5) { bool zieh = t < .55f; var e = m.Denk(); if (zieh) e = new Steuer { lenken = 1, gas = 0, handbremse = true, taste = true }; f.Schritt(e); t += Fahrwerk.DT; float d = Mathf.Abs(f.Drift) * 57.3f; drift = Mathf.Max(drift, d); if (d > 10) ruhig = t; }
+            return FormattableString.Invariant($"  0–100 km/h {auf:0.0} s · Bremsweg aus 80 km/h {weg:0} m · Handbremse bei 60 km/h, 0,55 s mit vollem Einschlag: Heck kommt {drift:0}°, nach {ruhig:0.0} s wieder unter 10°, zurückgesetzt {f.resets}");
         }
 
         public static string Lauf(WagenWerte B, int nur = -1, bool lang = false)

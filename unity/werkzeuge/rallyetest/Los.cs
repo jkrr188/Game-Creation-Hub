@@ -8,6 +8,7 @@ using UnityEngine;
 /// dotnet run -c Release -- strecke     Maße, Steigungen, Lücken im Gelände
 /// dotnet run -c Release -- spur <0|1|2> <Reaktion ms, 0 = Bot> [von] [bis]   Verlauf einer Fahrt alle 0,1 s
 /// dotnet run -c Release -- ansagen     Texte des Beifahrers (Eingabe für ../rallye-ansagen.py)
+/// dotnet run -c Release -- geist       Bestzeit aufzeichnen, speichern, laden, vergleichen
 /// dotnet run -c Release -- klang <0|1|2> <datei.wav>   40 s einer Fahrt als Ton, dazu Pegel und Spitze
 /// dotnet run -c Release -- hoehen <ordner>   Höhenbild je Prüfung (PGM) zum Ansehen
 static class Los
@@ -16,6 +17,7 @@ static class Los
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         if (a.Length > 0 && a[0] == "strecke") { for (int v = 0; v < 3; v++) Pruefe(v); return; }
+        if (a.Length > 0 && a[0] == "geist") { Geist(); return; }
         if (a.Length > 2 && a[0] == "klang") { Klang(int.Parse(a[1]), a[2]); return; }
         if (a.Length > 0 && a[0] == "ansagen") { foreach (var t in Enumerable.Range(0, 3).SelectMany(v => new Rallye.Strecke(v).Kurven).Select(Rallye.Ansagen.Text).Append(Rallye.Ansagen.SPRUNG).Append("Ziel").Append("Los").Append("Vorsicht").Distinct()) Console.WriteLine(Rallye.Ansagen.Datei(t) + "|" + t); return; }
         if (a.Length > 1 && a[0] == "hoehen") { for (int v = 0; v < 3; v++) Bild(v, a[1]); return; }
@@ -39,6 +41,14 @@ static class Los
     {
         var T = new Rallye.Strecke(v); var f = new Rallye.Fahrwerk(T, new Rallye.WagenWerte()); var b = ms > 0 ? new Rallye.TastenMensch(f, ms, .75f, 7) : new Rallye.Bot(f);
         for (int n = 0; n < 60 * 300 && !f.imZiel; n++) { var e = b.Denk(); f.Schritt(e); if (n % 6 == 0 && f.s > von && f.s < bis) Console.WriteLine($"{f.zeit,6:0.0} s{f.s,5:0} quer {f.quer,5:0.0} {f.Tempo * 3.6f,4:0} km/h Taste {e.lenken,4:0.0} lenk {f.lenk * 57.3f,5:0.0} Drift {f.Drift * 57.3f,5:0.0} Gier {f.Gier,5:0.00} Bahn {T.Bei(f.s).k * f.Tempo,5:0.00} Gas {f.gas:0.0} Br {f.bremse:0.0} G{f.gang} {f.drehzahl:0} Nick {MathF.Asin(f.Vorn.y) * 57.3f:0.0} Weg {string.Join(' ', f.weg.Select(w => (w * 100).ToString("0")))} {(f.luft ? "LUFT" : "")}"); }
+    }
+    static void Geist()
+    {
+        var T = new Rallye.Strecke(1); var f = new Rallye.Fahrwerk(T, new Rallye.WagenWerte()); var b = new Rallye.Bot(f); var g = new Rallye.Geist(); var l = Rallye.Stand.Neu(); var orte = new System.Collections.Generic.List<(float t, float s, Vector3 o)>();
+        while (!f.imZiel) { var e = b.Denk(); if (f.zeit > 30 && f.resets == 0) e.zuruecksetzen = true; f.Schritt(e); f.Schreibe(ref l); g.Merke(f.Gesamtzeit, f.s, l); orte.Add((f.Gesamtzeit, f.s, l.ort)); }
+        string datei = Path.GetTempFileName(); g.Sichere(datei, f.Gesamtzeit); var h = Rallye.Geist.Lade(datei, T.L); float weit = 0, uhr = 0; long groesse = new FileInfo(datei).Length; File.Delete(datei);
+        foreach (var (t, s, o) in orte) { if (h.Bei(t, out var q) && (t < 28 || t > 36)) weit = Math.Max(weit, (q.ort - o).magnitude); float z = h.ZeitBei(s); if (z >= 0 && (t < 28 || t > 40)) uhr = Math.Max(uhr, Math.Abs(z - t)); }
+        Console.WriteLine($"Geist: {h.Bilder} Bilder, {groesse / 1000} kB, größte Abweichung {weit:0.00} m und {uhr:0.00} s (ein Zurücksetzen dabei), Zeit {h.Zeit:0.0} s");
     }
     static void Klang(int v, string datei)
     {
