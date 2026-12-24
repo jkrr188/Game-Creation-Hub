@@ -7,6 +7,7 @@ import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync,
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { PROJEKT, szeneAlt } from './projekt.mjs'
+import { sicherstellen } from './repertoire.mjs'
 
 const STANDARD = '6000.3.31f1'
 const MIN = 60000
@@ -80,6 +81,7 @@ export function logPhase(text) {
 }
 export function bauPhase(root) {
   let fd
+  try { const f = join(hubDir(root), 'laden.txt'); return { text: readFileSync(f, 'utf8'), still: 0 } } catch { }
   try {
     fd = openSync(join(hubDir(root), 'batch.log'), 'r')
     const st = fstatSync(fd), n = Math.min(st.size, 65536), b = Buffer.alloc(n)
@@ -105,11 +107,16 @@ function logGrund(log) {
 
 // art: 'kompilieren' | 'szene' | 'bauen' → { ok, meldung, fehler:[{datei,zeile,text}], sekunden, abgebrochen? }. Wirft nicht.
 export async function auftrag(root, { art, spiel = null }, { signal, timeout = 60 * MIN, env = process.env } = {}) {
-  const start = Date.now(), erg = o => ({ ok: false, meldung: '', fehler: [], sekunden: Math.round((Date.now() - start) / 1000), ...o })
+  let hinweise = []
+  const start = Date.now(), erg = o => ({ ok: false, fehler: [], sekunden: Math.round((Date.now() - start) / 1000), ...o, meldung: [o.meldung, ...hinweise].filter(Boolean).join('\n') })
   const b = bereit(root, env); if (!b.bereit) return erg({ meldung: b.grund })
   const auf = await schloss(root, signal)
   if (!auf) return erg({ meldung: 'abgebrochen', abgebrochen: true })
   try {
+    // Materialien, Modelle und Himmel, die der Code als „rep:<id>“ nennt und die noch nicht auf der Platte sind
+    if (spiel && art !== 'kompilieren') hinweise = await sicherstellen(root, spiel.ordner, { signal, melde: t => atomar(join(hubDir(root), 'laden.txt'), t) })
+    if (signal?.aborted) return erg({ meldung: 'abgebrochen', abgebrochen: true })
+    rmSync(join(hubDir(root), 'laden.txt'), { force: true })
     const offen = editorOffen(root)
     // Eigene Bau-Methode eines Spiels: läuft nur ohne offenen Editor
     if (art !== 'kompilieren' && spiel?.bauMethode) {
@@ -154,11 +161,11 @@ export function starte(spiel, { log, werte, env = process.env, args = [] } = {})
 }
 
 // Prüflauf des echten Spiels: startet mit -hubPruefung, das Spiel fotografiert sich selbst und beendet sich (HubPruefung.cs).
-// → Bericht im Format der Fertig-Checkliste (wie tools/spielpruefung.mjs). Wirft nicht.
+// → Bericht für die Fertig-Checkliste (tools/checkliste.mjs). Wirft nicht.
 export async function pruefe(spiel, { out, signal, dauer = 12, tiefe = 'kurz', env = process.env } = {}) {
   const start = Date.now(), b = { version: 1, verfuegbar: true, slug: spiel.id, tiefe, bilder: [], pixel: {}, spielFehler: [] }
   const ende = o => Object.assign(b, o, { secs: Math.round((Date.now() - start) / 1000) })
-  const startet = (ok, fehler = null, ladeSek = null) => ({ ok, fehler, titel: spiel.title, laufzeit: 'unity', ladeSek })
+  const startet = (ok, fehler = null, ladeSek = null) => ({ ok, fehler, titel: spiel.title, ladeSek })
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY && !env.SPIELWERK_UNITY) return ende({ verfuegbar: false, grund: 'Kein Bildschirm da, das Spiel lässt sich nicht öffnen.' })
   mkdirSync(out, { recursive: true })
   const log = join(out, 'spiel.log'), bericht = join(out, 'spiel-bericht.json'); rmSync(bericht, { force: true })

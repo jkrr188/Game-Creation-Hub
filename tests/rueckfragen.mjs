@@ -83,7 +83,7 @@ const sum = ui.zusammenfassung(los)
 check(sum.kids.length === 2 && sum.kids[0].textContent === 'Wie stark? Stark', `Kurze Übersicht der Antworten für den Verlauf (${sum.textContent})`)
 
 // ---------- Dienst: Route /api/fragen + Auftrag mit Antworten ----------
-const PORT = 5197, BASE = `http://127.0.0.1:${PORT}`, STATE = 'dist/test-state-fragen'
+const PORT = 5196, BASE = `http://127.0.0.1:${PORT}`, STATE = 'dist/test-state-fragen'
 rmSync(STATE, { recursive: true, force: true })
 const srv = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...process.env, SPIELWERK_PORT: PORT, SPIELWERK_STATE: STATE, SPIELWERK_LAEUFE: STATE + '/laeufe', CLAUDE_BIN: 'tests/fixtures/fake-claude.mjs', SPIELWERK_PRUEFUNG: 'attrappe', SPIELWERK_SKIP_BUILD: existsSync('dist/hub/index.html') ? '1' : '' }, stdio: ['ignore', process.env.DBG ? 'inherit' : 'ignore', 'inherit'] })
 try {
@@ -92,7 +92,7 @@ try {
   assert.ok(token, 'Dienst läuft und liefert den Schlüssel')
   const H = { 'x-spielwerk-token': token, 'content-type': 'application/json' }
   const post = (path, data, headers = H) => fetch(BASE + path, { method: 'POST', headers, body: JSON.stringify(data) })
-  const frag = async data => { const r = await post('/api/fragen', { project: 'schrott-derby', ...data }); return { status: r.status, ...(await r.json()) } }
+  const frag = async data => { const r = await post('/api/fragen', { project: 'unity-schrott-derby', ...data }); return { status: r.status, ...(await r.json()) } }
   const idle = async () => { for (let i = 0; i < 200; i++) { if (!(await (await fetch(BASE + '/api/status', { headers: H })).json()).busy) return; await sleep(100) } throw new Error('Dienst bleibt beschäftigt') }
   const verlauf = () => JSON.parse(readFileSync(`${STATE}/chat.json`, 'utf8'))
 
@@ -130,7 +130,7 @@ try {
 
   // Auftrag mit Antworten: Verlauf zeigt Auftrag + Antworten, Claude bekommt den Block
   const antworten = [{ frage: 'Wie stark?', antwort: 'Mittel' }, { frage: 'Welche Farbe?', antwort: 'Neongrün' }]
-  check((await post('/api/chat', { text: 'Mach die Gegner stärker', project: 'schrott-derby', antworten, annahmen: true })).status === 200, 'Auftrag mit Antworten angenommen')
+  check((await post('/api/chat', { text: 'Mach die Gegner stärker', project: 'unity-schrott-derby', antworten, annahmen: true })).status === 200, 'Auftrag mit Antworten angenommen')
   await sleep(300); await idle()
   let v = verlauf(), u = v.find(m => m.role === 'user'), cl = v.find(m => m.role === 'claude')
   check(u.text === 'Mach die Gegner stärker' && JSON.stringify(u.antworten) === JSON.stringify(antworten), `Verlauf: Auftrag ohne Block, Antworten als kurze Liste (${JSON.stringify(u.antworten)})`)
@@ -140,18 +140,18 @@ try {
   check(/mit Gespräch/.test(mitGespraech.fragen[1].frage), 'Rückfragen kennen das bisherige Gespräch')
 
   // Ohne Antworten (0 oder übersprungen): Claude soll seine Annahmen nennen
-  await post('/api/chat', { text: 'Nur ein Auftrag', project: 'schrott-derby', annahmen: true })
+  await post('/api/chat', { text: 'Nur ein Auftrag', project: 'unity-schrott-derby', annahmen: true })
   await sleep(300); await idle()
   v = verlauf(); u = v.filter(m => m.role === 'user').at(-1); cl = v.filter(m => m.role === 'claude').at(-1)
   check(u.text === 'Nur ein Auftrag' && !('antworten' in u) && /^Echo: Nur ein Auftrag \| resume=sess-1 .*annahmen=ja$/.test(cl.text), `Ohne Antworten: Annahmen-Hinweis geht an Claude, steht nicht im Verlauf (${cl.text.slice(-40)})`)
   check(/Annahmen: …/.test(ANNAHMEN) && !ANNAHMEN.includes('\n'), 'Annahmen-Hinweis ist eine Zeile mit „Annahmen: …“')
-  await post('/api/chat', { text: 'Wie bisher', project: 'schrott-derby' })
+  await post('/api/chat', { text: 'Wie bisher', project: 'unity-schrott-derby' })
   await sleep(300); await idle()
   cl = verlauf().filter(m => m.role === 'claude').at(-1)
   check(/^Echo: Wie bisher \|/.test(cl.text) && !cl.text.includes('annahmen=ja'), 'Aufträge von anderer Stelle (ohne Angabe) bleiben wie bisher')
 
   // Während Claude arbeitet: keine Rückfragen-Runde
-  await post('/api/chat', { text: 'LANGSAM bitte', project: 'schrott-derby' })
+  await post('/api/chat', { text: 'LANGSAM bitte', project: 'unity-schrott-derby' })
   await sleep(300)
   check((await frag({ text: 'x', stufe: '1-2' })).status === 409, 'Claude arbeitet: Rückfragen abgelehnt (409)')
   await post('/api/stop', {}); await idle()

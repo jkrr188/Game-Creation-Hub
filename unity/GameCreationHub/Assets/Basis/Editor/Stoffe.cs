@@ -24,8 +24,9 @@ public static class Stoffe
     {
         if (AssetImporter.GetAtPath(pfad) is not TextureImporter i) { Debug.LogError("STOFF Textur fehlt: " + pfad); return null; }
         var typ = normal ? TextureImporterType.NormalMap : TextureImporterType.Default; var wrap = klemmen ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
-        if (i.textureType != typ || i.sRGBTexture != !(linear || normal) || i.wrapMode != wrap || i.anisoLevel != 8 || i.maxTextureSize != max || i.streamingMipmaps != strom)
+        if (i.textureShape != TextureImporterShape.Texture2D || i.textureType != typ || i.sRGBTexture != !(linear || normal) || i.wrapMode != wrap || i.anisoLevel != 8 || i.maxTextureSize != max || i.streamingMipmaps != strom)
         {
+            i.textureShape = TextureImporterShape.Texture2D; // manche neuen Bilder kamen als Würfelbild herein und blieben dann weiß
             i.textureType = typ; if (!normal) i.sRGBTexture = !linear; i.wrapMode = wrap; i.anisoLevel = 8; i.maxTextureSize = max; i.streamingMipmaps = strom; i.mipmapEnabled = true;
             i.textureCompression = TextureImporterCompression.CompressedHQ; i.alphaIsTransparency = false; i.SaveAndReimport();
         }

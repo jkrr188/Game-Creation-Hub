@@ -1,0 +1,11 @@
+{
+  "regler": [
+    {"key": "fahrt.spitze", "group": "Fahrt", "label": "Tempo", "min": 54, "max": 180, "step": 2, "unit": "km/h", "hint": "Höchsttempo des Wagens", "wert": 170},
+    {"key": "fahrt.haftung", "group": "Fahrt", "label": "Reifenhaftung", "min": 2, "max": 9, "step": 0.5, "hint": "Wenig = rutscht früher", "wert": 5},
+    {"key": "fahrt.stabil", "group": "Fahrt", "label": "Stabilisierung", "min": 0, "max": 100, "step": 5, "unit": "%", "hint": "Fängt das Heck ab und lenkt beim Rutschen etwas gegen", "wert": 55},
+    {"key": "fahrt.lenkung", "group": "Fahrt", "label": "Lenkgefühl", "min": 60, "max": 160, "step": 5, "unit": "%", "hint": "Mehr = direkter und mehr Einschlag", "wert": 100},
+    {"key": "cockpit.kopf", "group": "Cockpit", "label": "Kopfbewegung", "min": 0, "max": 150, "step": 5, "unit": "%", "hint": "Fliehkraft, Bremsen, Blick in die Kurve und Unschärfe bei Tempo, 0 = aus", "wert": 100},
+    {"key": "cockpit.sicht", "group": "Cockpit", "label": "Sichtfeld", "min": 50, "max": 80, "step": 1, "unit": "°", "wert": 62},
+    {"key": "cockpit.stimme", "group": "Cockpit", "label": "Stimme des Beifahrers", "min": 0, "max": 1, "step": 1, "hint": "1 = an, 0 = aus. Kurvenzeichen und Text bleiben immer sichtbar", "wert": 1}
+  ]
+}

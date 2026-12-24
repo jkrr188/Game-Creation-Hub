@@ -1,11 +1,10 @@
-// Unity-Umstieg ohne Unity: Export des Häuserkampfs (tools/unity/export-haeuserkampf.mjs).
-import { readFileSync } from 'node:fs'
-import { exportiere, veraltet } from '../tools/unity/export-haeuserkampf.mjs'
+// Spieldaten in unity/GameCreationHub/Assets/Daten: Straßen, Häuser, Ziele, Gegner und Waffen passen zusammen. Ohne Unity.
+import { readFileSync, readdirSync } from 'node:fs'
 let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
 
-const D = await exportiere(), s = D['strasse-m1.json'], alt = veraltet(D)
-check(!alt.length, `Dateien in unity/ passen zum Browser-Spiel${alt.length ? ` – veraltet: ${alt} → node tools/unity/export-haeuserkampf.mjs` : ''}`)
+const DATEN = new URL('../unity/GameCreationHub/Assets/Daten/', import.meta.url)
+const D = Object.fromEntries(readdirSync(new URL('haeuserkampf/', DATEN)).filter((f) => f.endsWith('.json')).map((f) => [f, JSON.parse(readFileSync(new URL('haeuserkampf/' + f, DATEN), 'utf8'))])), s = D['strasse-m1.json']
 check(!JSON.stringify(D).includes('null,null') && s.haeuser.length > 30 && s.autos.length > 50 && s.laternen.length > 10, `Straße: ${s.haeuser.length} Häuser, ${s.autos.length} Autos, ${s.laternen.length} Laternen`)
 check(s.haeuser.some((h) => h.begehbar && h.etagen >= 2), 'begehbare Häuser mit Obergeschoss')
 check(s.gegner.length === 16 && ['a1', 'a2', 'konter'].every((t) => s.gegner.some((g) => g.gruppe === t)), `${s.gegner.length} Gegner in zwei Abschnitten und einem Gegenangriff`)
@@ -22,7 +21,20 @@ const abstand = ([x, , z], t) => { const l = t.von[0] === t.bis[0], k = l ? 2 : 
 const nah = (p) => Math.min(...s.strassen.map((t) => abstand(p, t)))
 const falsch = s.haeuser.filter((h) => { const w = h.yaw * Math.PI / 180, r = h.tiefe / 2 + 3; return nah([h.ort[0] + Math.sin(w) * r, 0, h.ort[2] + Math.cos(w) * r]) >= nah([h.ort[0] - Math.sin(w) * r, 0, h.ort[2] - Math.cos(w) * r]) })
 check(!falsch.length, `Hausfronten zeigen zur Straße${falsch.length ? ` – ${falsch.length} falsch herum` : ''}`)
+// Die übrigen Einsätze: jeder Ort eines Ziels ist da, Gegner stehen frei, die Häuser haben Räume, Treppe, Türen und Möbel
+for (const datei of ['m2', 'm3', 'm4', 'm5', 'm6', 's1', 's2', 's3']) {
+  const d = D[`strasse-${datei}.json`], fehlt = d.ziele.filter((z) => z.typ !== 'ausschalten' && z.typ !== 'zeit' && z.id !== 'combo' && !z.ort).map((z) => z.id)
+  const klemmt = d.gegner.filter((e) => d.autos.some((a) => { const dx = e.ort[0] - a.ort[0], dz = e.ort[2] - a.ort[2], w = a.yaw * Math.PI / 180; return e.ort[1] < 1 && Math.abs(dx * Math.cos(w) - dz * Math.sin(w)) < a.breite / 2 && Math.abs(dx * Math.sin(w) + dz * Math.cos(w)) < a.laenge / 2 }))
+  const innen = d.haeuser.filter((h) => h.innen).map((h) => h.innen)
+  check(!fehlt.length && !klemmt.length && Object.keys(d.orte).length > 0 && d.gegner.length >= 10, `${datei}: ${Object.keys(d.orte).join(', ')} · ${d.gegner.length} Gegner${fehlt.length ? ` – ohne Ort: ${fehlt}` : ''}${klemmt.length ? ` – ${klemmt.length} im Auto` : ''}`)
+  check(innen.length > 0 && innen.every((q) => q.raeume.length >= 10 && q.treppe && q.moebel.length > 40 && q.waende.some((w) => w.oeffnungen.some((o) => o.art === 'haustuer'))), `${datei}: ${innen.length} Häuser von innen, ${innen.reduce((n, q) => n + q.moebel.length, 0)} Möbel`)
+}
 check(D['waffen.json'].length === 9 && D['waffen.json'].every((w) => w.Name && w.dmg > 0) && D['missionen.json'].length === 6, 'neun Waffen, sechs Missionen')
+
+for (const d of ['nachtflut', 'sternensprung', 'strassenrausch']) {
+  const leer = readdirSync(new URL(d + '/', DATEN)).filter((f) => f.endsWith('.json')).filter((f) => { try { const j = JSON.parse(readFileSync(new URL(`${d}/${f}`, DATEN), 'utf8')); return !j || !Object.keys(j).length } catch { return true } })
+  check(!leer.length, `${d}: Daten lesbar${leer.length ? ' – kaputt: ' + leer : ''}`)
+}
 
 // Motocross: werte.json (Hub) und REGLER (Motocross.cs) meinen dieselben Regler mit denselben Standardwerten wie MotorradWerte
 {

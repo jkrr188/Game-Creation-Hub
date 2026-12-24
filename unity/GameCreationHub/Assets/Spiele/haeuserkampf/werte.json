@@ -1,0 +1,16 @@
+{
+  "regler": [
+    {"key": "spieler.tempo", "group": "Spieler", "label": "Lauftempo", "min": 9, "max": 27, "step": 0.18, "unit": "km/h", "hint": "Gehen ohne Umschalt", "wert": 15.84},
+    {"key": "spieler.sprint", "group": "Spieler", "label": "Sprint", "min": 120, "max": 220, "step": 5, "unit": "%", "hint": "Tempo mit Umschalt im Verhältnis zum Laufen", "wert": 160},
+    {"key": "spieler.ausdauer", "group": "Spieler", "label": "Ausdauer", "min": 2, "max": 20, "step": 0.5, "unit": "s", "hint": "So lange hält der Sprint", "wert": 6},
+    {"key": "spieler.sprung", "group": "Spieler", "label": "Sprungkraft", "min": 3, "max": 9, "step": 0.1, "unit": "m/s", "wert": 5.2},
+    {"key": "spieler.leben", "group": "Spieler", "label": "Leben", "min": 40, "max": 300, "step": 10, "hint": "Gilt ab dem nächsten Einsatz", "wert": 100},
+    {"key": "spieler.erholung", "group": "Spieler", "label": "Erholung", "min": 0, "max": 40, "step": 1, "unit": "/s", "hint": "Leben je Sekunde, wenn du eine Weile nicht getroffen wirst", "wert": 9},
+    {"key": "gegner.treffsicherheit", "group": "Gegner", "label": "Treffsicherheit", "min": 5, "max": 90, "step": 1, "unit": "%", "wert": 35},
+    {"key": "gegner.reaktion", "group": "Gegner", "label": "Reaktionszeit", "min": 0.15, "max": 2, "step": 0.05, "unit": "s", "hint": "Mehr = du hast länger Zeit für den ersten Schuss", "wert": 0.6},
+    {"key": "gegner.schaden", "group": "Gegner", "label": "Schaden", "min": 1, "max": 40, "step": 1, "hint": "Je Kugel, von 100 Leben", "wert": 8},
+    {"key": "gegner.leben", "group": "Gegner", "label": "Leben", "min": 30, "max": 300, "step": 10, "hint": "Gilt ab dem nächsten Einsatz", "wert": 100},
+    {"key": "einsatz.truppgroesse", "group": "Einsatz", "label": "Truppgröße", "min": 1, "max": 10, "step": 1, "hint": "Gegner je Abschnitt, gilt ab dem nächsten Einsatz", "wert": 5},
+    {"key": "waffe.rueckstoss", "group": "Einsatz", "label": "Rückstoß", "min": 0, "max": 200, "step": 5, "unit": "%", "hint": "Gilt ab dem nächsten Einsatz", "wert": 100}
+  ]
+}

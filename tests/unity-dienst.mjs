@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { liste, finde, unitySlug } from '../tools/unity/projekt.mjs'
 import { logFehler, logPhase } from '../tools/unity/editor.mjs'
 import { bauPrompt, planPrompt, fixPrompt, blickPrompt, systemPrompt } from '../tools/vorlagen.mjs'
-import { bewerte, UNITY_PUNKTE, fixAuftrag } from '../tools/checkliste.mjs'
+import { bewerte, PUNKTE, fixAuftrag } from '../tools/checkliste.mjs'
 import { mitNode } from '../tools/claude-env.mjs'
 
 const PORT = 5197, BASE = `http://127.0.0.1:${PORT}`, STATE = 'dist/test-unity', P = 'unity/GameCreationHub'
@@ -26,18 +26,18 @@ check(liste('.').every(s => s.szene.startsWith('Assets/') && s.programm.includes
 check(logPhase('[Package Manager] Done\nStart importing Assets/a.png using Guid(1)\n -> (artifact id: 2)\n') === 'Dateien einlesen' && logPhase('Start importing a\nCompiling shader "HDRP/Lit" pass "GBuffer"\n') === 'Grafik vorbereiten (Shader)' && logPhase('Compiling shader "HDRP/Lit"\n[Licensing::Client] Successfully resolved entitlement details\n') === 'Grafik vorbereiten (Shader)' && logPhase('Build Report\nLoaded scene \'Temp/__Backupscenes/0.backup\'\n[Package Manager] Server process was shutdown\n') === 'Programm schreiben' && logPhase('nichts') === null, 'Aktueller Schritt aus dem Unity-Log')
 check(logFehler('x\nAssets/a.cs(3,7): error CS1002: ; expected\nAssets/a.cs(3,7): error CS1002: ; expected\n').length === 1, 'C#-Fehler aus dem Unity-Log, ohne Doppelte')
 {
-  const alle = { typ: 'neu', pfad: 'gruendlich', spiel: ID, laufzeit: 'unity', text: 'Test', plan: null, bilder: ['a.jpg'], runde: 2, max: 3 }
-  const t = [bauPrompt(alle), planPrompt(alle), fixPrompt(alle), blickPrompt(alle), systemPrompt(true)]
+  const alle = { typ: 'neu', pfad: 'gruendlich', spiel: ID, text: 'Test', plan: null, bilder: ['a.jpg'], runde: 2, max: 3 }
+  const t = [bauPrompt(alle), planPrompt(alle), fixPrompt(alle), blickPrompt(alle), systemPrompt()]
   check(t.every(x => !/\{\{|games\/|game\.js|kit-api/.test(x)) && t[0].includes(ORDNER), 'Unity-Prompts: eigener Ordner, keine Reste vom Browser-Baukasten')
-  const cl = bewerte({ version: 1, verfuegbar: true, start: { ok: false, fehler: 'Assets/x.cs:3: kaputt' } }, { slug: ID, laufzeit: 'unity' })
-  check(cl.punkte.length === UNITY_PUNKTE.length && cl.pflichtOffen === 1 && fixAuftrag(cl, 'laeuft.unity-start')?.pfad === 'schnell', 'Checkliste für Unity mit Beheben-Auftrag')
+  const cl = bewerte({ version: 1, verfuegbar: true, start: { ok: false, fehler: 'Assets/x.cs:3: kaputt' } }, { slug: ID })
+  check(cl.punkte.length === PUNKTE.length && cl.pflichtOffen === 1 && fixAuftrag(cl, 'laeuft.unity-start')?.pfad === 'schnell', 'Checkliste für Unity mit Beheben-Auftrag')
 }
 
 // ---------- Mit Dienst ----------
 weg(); rmSync(STATE, { recursive: true, force: true }); mkdirSync('dist/hub', { recursive: true })
 if (!existsSync('dist/hub/index.html')) writeFileSync('dist/hub/index.html', '<html><head></head></html>')
 const credits = readFileSync('CREDITS.md', 'utf8')
-const UENV = { ...process.env, SPIELWERK_UNITY: join(process.cwd(), 'tests/fixtures/fake-unity.mjs') }
+const UENV = { ...process.env, SPIELWERK_UNITY: join(process.cwd(), 'tests/fixtures/fake-unity.mjs'), SPIELWERK_REP_LADEN: '0' }
 const srv = spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...UENV, SPIELWERK_PORT: PORT, SPIELWERK_STATE: STATE, SPIELWERK_LAEUFE: STATE + '/laeufe', SPIELWERK_SKIP_BUILD: '1', CLAUDE_BIN: join(process.cwd(), 'tests/fixtures/fake-claude.mjs') }, stdio: ['ignore', 'ignore', 'inherit'] })
 try {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/api/ping')).ok) break } catch { } await sleep(100) }
@@ -53,7 +53,7 @@ try {
   check((await api('/api/unity')).bereit === true, 'Unity gefunden')
   check((await api('/api/unity/neu', { title: '', genre: 'frei' })).status === 400 && (await api('/api/unity/neu', { title: 'x', genre: '../' })).status === 400, 'Neues Spiel: Titel und Spielart geprüft')
   const n = await api('/api/unity/neu', { title: 'Hub "Selbsttest" Ä', genre: 'rennen' })
-  check(n.slug === ID && existsSync(ORDNER + '/Editor/Bauplan.cs') && existsSync(ORDNER + '/Texturen/boden/color.jpg'), `Neues Unity-Spiel angelegt (${n.slug || n.error})`)
+  check(n.slug === ID && existsSync(ORDNER + '/Editor/Bauplan.cs') && !existsSync(ORDNER + '/Texturen'), `Neues Unity-Spiel angelegt (${n.slug || n.error})`)
   check(JSON.parse(readFileSync(ORDNER + '/spiel.json')).title === 'Hub "Selbsttest" Ä' && !/__[A-Z]+__/.test(readFileSync(ORDNER + '/Editor/Bauplan.cs', 'utf8')), 'Vorlage ausgefüllt, Titel mit Anführungszeichen heil')
   check((await api('/api/unity/neu', { title: 'Hub Selbsttest Ä', genre: 'frei' })).status >= 400, 'Gleicher Name abgelehnt')
   check(!!(await bis(async () => { const s = await spiel(); return s?.gebaut && !s.veraltet })), 'Baut im Hintergrund, danach aktuell')
@@ -75,10 +75,10 @@ try {
   check(existsSync(`${STATE}/unity/bild-${SLUG}.jpg`) && (await spiel()).bild, 'Bild aus dem Spiel wird Vorschaubild')
   const blick = await chat('Mach den Ort noch schöner UMACHT', { typ: 'look' })
   check(blick?.some(m => /sieht sich das Ergebnis an/.test(m.text || '')), 'Chat: Claude sieht sich die Bilder an')
-  // Rückgängig betrifft nur den Unity-Teil
-  const fremd = 'games/__unity-probe__.txt'; writeFileSync(fremd, 'bleibt')
+  // Rückgängig betrifft nur die Spiel-Quellen
+  const fremd = 'docs/__unity-probe__.txt'; writeFileSync(fremd, 'bleibt')
   await api('/api/undo', { snap: done.snap })
-  check(!existsSync(ORDNER + '/Skripte/Test.cs') && existsSync(ORDNER + '/spiel.json') && existsSync(fremd), 'Rückgängig: Unity-Datei weg, Spiel und Browser-Spiele unberührt')
+  check(!existsSync(ORDNER + '/Skripte/Test.cs') && existsSync(ORDNER + '/spiel.json') && existsSync(fremd), 'Rückgängig: Datei weg, Spiel und alles außerhalb unberührt')
   rmSync(fremd)
   check((await spiel()).gebaut, 'Spiel bleibt startbar')
   // Schneller Weg: „Fertig“ kommt nach dem Bau, geprüft wird danach
@@ -94,9 +94,9 @@ try {
 
   // Werkzeug für Claude
   const hub = (...a) => new Promise(r => execFile(process.execPath, ['tools/unity/hub.mjs', ...a], { env: UENV }, (e, out) => r({ code: e?.code || 0, out })))
-  const [k, f, m, x] = [await hub('kompilieren'), await hub('fotos', SLUG), await hub('material', 'kies', SLUG), await hub('szene', 'gibtsnicht')]
+  const [k, f, m, x, r] = [await hub('kompilieren'), await hub('fotos', SLUG), await hub('material', 'kies', SLUG), await hub('szene', 'gibtsnicht'), await hub('material', 'backstein')]
   check(k.code === 0 && f.code === 0 && /71 fps/.test(f.out) && /spiel\.jpg/.test(f.out), 'Werkzeug: kompilieren und fotos')
-  check(m.code === 0 && existsSync(ORDNER + '/Texturen/kies/color.jpg') && x.code === 2, 'Werkzeug: Material kopieren, unbekanntes Spiel abgelehnt')
+  check(m.code === 0 && existsSync(ORDNER + '/Texturen/kies/color.jpg') && x.code === 2 && /Rep\.Oberflaeche\("backstein_alt"\)/.test(r.out), 'Werkzeug: Material kopieren und im Repertoire finden, unbekanntes Spiel abgelehnt')
   writeFileSync(ORDNER + '/Skripte/Test.cs', '// CSFEHLER')
   const kaputt = await hub('fotos', SLUG)
   check(kaputt.code === 1 && /Skripte\/Test\.cs:3: CS1002/.test(kaputt.out), 'Werkzeug nennt Datei und Zeile des C#-Fehlers')

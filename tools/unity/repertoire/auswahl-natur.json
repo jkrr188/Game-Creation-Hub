@@ -1,0 +1,2347 @@
+[
+ {
+  "id": "fichte_gross",
+  "art": "modell",
+  "gruppe": "baeume",
+  "name": "Fichte, groß",
+  "tags": [
+   "fichte",
+   "tanne",
+   "nadelbaum",
+   "baum",
+   "wald",
+   "groß",
+   "spruce",
+   "fir",
+   "conifer",
+   "tree",
+   "forest"
+  ],
+  "wofuer": "Ausgewachsene Fichten mit hängenden Ästen und grüner Krone fast bis zum Boden, für Wald, Waldrand und Einzelstand; für Vorgärten zu hoch.",
+  "quelle": "eigen",
+  "quellId": "fichte_gross",
+  "stufe": "2k",
+  "masse": [
+   11.52,
+   27.97,
+   13.87
+  ],
+  "dreiecke": 17434,
+  "satz": true,
+  "teile": [
+   {
+    "name": "fichte_gross_a",
+    "masse": [
+     9.71,
+     24.41,
+     9.18
+    ],
+    "dreiecke": 17434,
+    "stufen": [
+     17434,
+     5022,
+     2856,
+     12
+    ]
+   },
+   {
+    "name": "fichte_gross_b",
+    "masse": [
+     7.54,
+     20.85,
+     6.53
+    ],
+    "dreiecke": 15378,
+    "stufen": [
+     15378,
+     4686,
+     2614,
+     12
+    ]
+   },
+   {
+    "name": "fichte_gross_c",
+    "masse": [
+     11.52,
+     27.97,
+     13.87
+    ],
+    "dreiecke": 12384,
+    "stufen": [
+     12384,
+     3414,
+     1820,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 420,
+  "stamm": 0.26,
+  "autoren": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "fir_tree_01",
+    "link": "https://polyhaven.com/a/fir_tree_01",
+    "autoren": [
+     "Rob Tuytel",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "fichte_mittel",
+  "art": "modell",
+  "gruppe": "baeume",
+  "name": "Fichte, mittel",
+  "tags": [
+   "fichte",
+   "tanne",
+   "nadelbaum",
+   "baum",
+   "wald",
+   "mittel",
+   "spruce",
+   "fir",
+   "conifer",
+   "tree"
+  ],
+  "wofuer": "Halbhohe Fichten zum Auflockern zwischen großen Bäumen, für Waldrand und Garten.",
+  "quelle": "eigen",
+  "quellId": "fichte_mittel",
+  "stufe": "2k",
+  "masse": [
+   5.29,
+   11.7,
+   6.4
+  ],
+  "dreiecke": 9380,
+  "satz": true,
+  "teile": [
+   {
+    "name": "fichte_mittel_a",
+    "masse": [
+     5.29,
+     11.7,
+     6.4
+    ],
+    "dreiecke": 9380,
+    "stufen": [
+     9380,
+     2946,
+     1712,
+     12
+    ]
+   },
+   {
+    "name": "fichte_mittel_b",
+    "masse": [
+     4.11,
+     8.75,
+     4.37
+    ],
+    "dreiecke": 6396,
+    "stufen": [
+     6396,
+     2226,
+     1184,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 260,
+  "stamm": 0.13,
+  "autoren": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "fir_tree_01",
+    "link": "https://polyhaven.com/a/fir_tree_01",
+    "autoren": [
+     "Rob Tuytel",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "fichte_jung",
+  "art": "modell",
+  "gruppe": "baeume",
+  "name": "Fichte, jung",
+  "tags": [
+   "fichte",
+   "tanne",
+   "weihnachtsbaum",
+   "schonung",
+   "unterholz",
+   "jung",
+   "sapling",
+   "christmas",
+   "spruce",
+   "fir"
+  ],
+  "wofuer": "Junge Fichten für Unterholz, Schonung und Weihnachtsbaum; nicht als Fernwald.",
+  "quelle": "eigen",
+  "quellId": "fichte_jung",
+  "stufe": "2k",
+  "masse": [
+   1.99,
+   3.66,
+   1.9
+  ],
+  "dreiecke": 3246,
+  "satz": true,
+  "teile": [
+   {
+    "name": "fichte_jung_a",
+    "masse": [
+     1.99,
+     3.66,
+     1.9
+    ],
+    "dreiecke": 3246,
+    "stufen": [
+     3246,
+     1504,
+     930,
+     12
+    ]
+   },
+   {
+    "name": "fichte_jung_b",
+    "masse": [
+     1.52,
+     2.14,
+     1.4
+    ],
+    "dreiecke": 2114,
+    "stufen": [
+     2114,
+     1000,
+     554,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 120,
+  "stamm": 0.05,
+  "autoren": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "fir_tree_01",
+    "link": "https://polyhaven.com/a/fir_tree_01",
+    "autoren": [
+     "Rob Tuytel",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "kiefer_gross",
+  "art": "modell",
+  "gruppe": "baeume",
+  "name": "Kiefer, groß",
+  "tags": [
+   "kiefer",
+   "föhre",
+   "nadelbaum",
+   "baum",
+   "wald",
+   "pine",
+   "conifer",
+   "tree",
+   "forest"
+  ],
+  "wofuer": "Kiefern mit hohem freiem Stamm und lockerer Schirmkrone, für sandige Wälder und Hügel; als Sichtschutz am Boden zu offen.",
+  "quelle": "eigen",
+  "quellId": "kiefer_gross",
+  "stufe": "2k",
+  "masse": [
+   9.18,
+   22.23,
+   9.17
+  ],
+  "dreiecke": 10242,
+  "satz": true,
+  "teile": [
+   {
+    "name": "kiefer_gross_a",
+    "masse": [
+     9.18,
+     22.23,
+     9.17
+    ],
+    "dreiecke": 10242,
+    "stufen": [
+     10242,
+     3570,
+     1312,
+     12
+    ]
+   },
+   {
+    "name": "kiefer_gross_b",
+    "masse": [
+     9.78,
+     18.33,
+     10.96
+    ],
+    "dreiecke": 7832,
+    "stufen": [
+     7832,
+     2850,
+     1066,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 380,
+  "stamm": 0.24,
+  "autoren": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "pine_tree_01",
+    "link": "https://polyhaven.com/a/pine_tree_01",
+    "autoren": [
+     "Rob Tuytel",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "laubbaum_gross",
+  "art": "modell",
+  "gruppe": "baeume",
+  "name": "Laubbaum, groß",
+  "tags": [
+   "laubbaum",
+   "eiche",
+   "linde",
+   "baum",
+   "park",
+   "allee",
+   "groß",
+   "broadleaf",
+   "oak",
+   "tree",
+   "park"
+  ],
+  "wofuer": "Breite alte Laubbäume für Park, Dorfplatz, Allee und Waldrand im Sommer; nicht für Winter oder Herbst.",
+  "quelle": "eigen",
+  "quellId": "laubbaum_gross",
+  "stufe": "2k",
+  "masse": [
+   18.83,
+   19.56,
+   20.35
+  ],
+  "dreiecke": 28310,
+  "satz": true,
+  "teile": [
+   {
+    "name": "laubbaum_gross_a",
+    "masse": [
+     23.48,
+     17.91,
+     19.61
+    ],
+    "dreiecke": 28310,
+    "stufen": [
+     28310,
+     8191,
+     2306,
+     12
+    ]
+   },
+   {
+    "name": "laubbaum_gross_b",
+    "masse": [
+     18.83,
+     19.56,
+     20.35
+    ],
+    "dreiecke": 27014,
+    "stufen": [
+     27014,
+     7633,
+     2082,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 380,
+  "stamm": 0.55,
+  "autoren": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "jacaranda_tree",
+    "link": "https://polyhaven.com/a/jacaranda_tree",
+    "autoren": [
+     "Rob Tuytel",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   },
+   {
+    "id": "tree_small_02",
+    "link": "https://polyhaven.com/a/tree_small_02",
+    "autoren": [
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "laubbaum_schlank",
+  "art": "modell",
+  "gruppe": "baeume",
+  "name": "Laubbaum, schlank",
+  "tags": [
+   "laubbaum",
+   "straßenbaum",
+   "esche",
+   "erle",
+   "baum",
+   "stadt",
+   "garten",
+   "street",
+   "tree",
+   "broadleaf",
+   "slender"
+  ],
+  "wofuer": "Schlanke Laubbäume für Straßenrand, Hof und Mischwald.",
+  "quelle": "eigen",
+  "quellId": "laubbaum_schlank",
+  "stufe": "2k",
+  "masse": [
+   10.99,
+   13.26,
+   16.82
+  ],
+  "dreiecke": 13718,
+  "satz": true,
+  "teile": [
+   {
+    "name": "laubbaum_schlank_a",
+    "masse": [
+     10.99,
+     13.26,
+     16.82
+    ],
+    "dreiecke": 13718,
+    "stufen": [
+     13718,
+     3589,
+     827,
+     12
+    ]
+   },
+   {
+    "name": "laubbaum_schlank_b",
+    "masse": [
+     13.02,
+     9.87,
+     7.51
+    ],
+    "dreiecke": 13390,
+    "stufen": [
+     13390,
+     3317,
+     799,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 300,
+  "stamm": 0.2,
+  "autoren": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "tree_small_02",
+    "link": "https://polyhaven.com/a/tree_small_02",
+    "autoren": [
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   },
+   {
+    "id": "jacaranda_tree",
+    "link": "https://polyhaven.com/a/jacaranda_tree",
+    "autoren": [
+     "Rob Tuytel",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "busch_laub",
+  "art": "modell",
+  "gruppe": "buesche",
+  "name": "Busch, belaubt",
+  "tags": [
+   "busch",
+   "strauch",
+   "hecke",
+   "gebüsch",
+   "unterholz",
+   "bush",
+   "shrub",
+   "hedge"
+  ],
+  "wofuer": "Dichte Sträucher von 1,5 bis 2,6 m für Hecken, Waldrand und Garten.",
+  "quelle": "eigen",
+  "quellId": "busch_laub",
+  "stufe": "2k",
+  "masse": [
+   3.76,
+   2.65,
+   3.69
+  ],
+  "dreiecke": 4184,
+  "satz": true,
+  "teile": [
+   {
+    "name": "busch_laub_a",
+    "masse": [
+     3.76,
+     2.65,
+     3.69
+    ],
+    "dreiecke": 4184,
+    "stufen": [
+     4184,
+     1124,
+     308,
+     12
+    ]
+   },
+   {
+    "name": "busch_laub_b",
+    "masse": [
+     3.58,
+     2.2,
+     3.26
+    ],
+    "dreiecke": 3296,
+    "stufen": [
+     3296,
+     846,
+     254,
+     12
+    ]
+   },
+   {
+    "name": "busch_laub_c",
+    "masse": [
+     2.34,
+     1.51,
+     1.8
+    ],
+    "dreiecke": 1960,
+    "stufen": [
+     1960,
+     450,
+     110,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 110,
+  "stamm": 0,
+  "autoren": [
+   "James Ray Cock",
+   "Jenelle van Heerden",
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "searsia_lucida",
+    "link": "https://polyhaven.com/a/searsia_lucida",
+    "autoren": [
+     "James Ray Cock",
+     "Jenelle van Heerden"
+    ],
+    "lizenz": "CC0"
+   },
+   {
+    "id": "tree_small_02",
+    "link": "https://polyhaven.com/a/tree_small_02",
+    "autoren": [
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   },
+   {
+    "id": "jacaranda_tree",
+    "link": "https://polyhaven.com/a/jacaranda_tree",
+    "autoren": [
+     "Rob Tuytel",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "busch_dunkel",
+  "art": "modell",
+  "gruppe": "buesche",
+  "name": "Busch, großblättrig",
+  "tags": [
+   "busch",
+   "strauch",
+   "rhododendron",
+   "lorbeer",
+   "vorgarten",
+   "bush",
+   "shrub",
+   "evergreen"
+  ],
+  "wofuer": "Kniehohe bis hüfthohe Sträucher mit festen Blättern für Vorgarten, Park und Waldboden aus der Nähe.",
+  "quelle": "eigen",
+  "quellId": "busch_dunkel",
+  "stufe": "2k",
+  "masse": [
+   1.91,
+   1.52,
+   2.25
+  ],
+  "dreiecke": 8997,
+  "satz": true,
+  "teile": [
+   {
+    "name": "busch_dunkel_a",
+    "masse": [
+     1.91,
+     1.52,
+     2.25
+    ],
+    "dreiecke": 8997,
+    "stufen": [
+     8997,
+     5395,
+     12
+    ]
+   },
+   {
+    "name": "busch_dunkel_b",
+    "masse": [
+     1.29,
+     0.97,
+     1.47
+    ],
+    "dreiecke": 8416,
+    "stufen": [
+     8416,
+     5392,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 80,
+  "stamm": 0,
+  "autoren": [
+   "Rico Cilliers"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "shrub_04",
+    "link": "https://polyhaven.com/a/shrub_04",
+    "autoren": [
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "grasbueschel_kurz",
+  "art": "modell",
+  "gruppe": "gras",
+  "name": "Gras, kurz",
+  "tags": [
+   "gras",
+   "wiese",
+   "rasen",
+   "büschel",
+   "kurz",
+   "grass",
+   "lawn",
+   "meadow",
+   "short",
+   "tuft"
+  ],
+  "wofuer": "Kurzes Wiesengras zum dichten Streuen (Abstand 0,3 bis 0,5 m); braucht einen passenden Grasboden darunter.",
+  "quelle": "eigen",
+  "quellId": "grasbueschel_kurz",
+  "stufe": "2k",
+  "masse": [
+   0.97,
+   0.3,
+   0.91
+  ],
+  "dreiecke": 168,
+  "satz": true,
+  "teile": [
+   {
+    "name": "gras_kurz_a",
+    "masse": [
+     0.82,
+     0.26,
+     0.89
+    ],
+    "dreiecke": 132,
+    "stufen": [
+     132,
+     28,
+     6
+    ]
+   },
+   {
+    "name": "gras_kurz_b",
+    "masse": [
+     0.58,
+     0.2,
+     0.58
+    ],
+    "dreiecke": 96,
+    "stufen": [
+     96,
+     20,
+     6
+    ]
+   },
+   {
+    "name": "gras_kurz_c",
+    "masse": [
+     0.97,
+     0.3,
+     0.91
+    ],
+    "dreiecke": 168,
+    "stufen": [
+     168,
+     32,
+     6
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 45,
+  "stamm": 0,
+  "autoren": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "grass_medium_01",
+    "link": "https://polyhaven.com/a/grass_medium_01",
+    "autoren": [
+     "Rob Tuytel",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "grasbueschel_hoch",
+  "art": "modell",
+  "gruppe": "gras",
+  "name": "Gras, hoch",
+  "tags": [
+   "gras",
+   "wiese",
+   "hoch",
+   "wild",
+   "büschel",
+   "tall",
+   "grass",
+   "meadow",
+   "wild",
+   "tuft"
+  ],
+  "wofuer": "Kniehohes wildes Gras für Waldrand, Böschung und Streckenrand; nicht für gemähten Rasen.",
+  "quelle": "eigen",
+  "quellId": "grasbueschel_hoch",
+  "stufe": "2k",
+  "masse": [
+   1.26,
+   0.83,
+   1.21
+  ],
+  "dreiecke": 168,
+  "satz": true,
+  "teile": [
+   {
+    "name": "gras_hoch_a",
+    "masse": [
+     1.16,
+     0.71,
+     1.22
+    ],
+    "dreiecke": 132,
+    "stufen": [
+     132,
+     28,
+     6
+    ]
+   },
+   {
+    "name": "gras_hoch_b",
+    "masse": [
+     0.76,
+     0.56,
+     0.77
+    ],
+    "dreiecke": 96,
+    "stufen": [
+     96,
+     20,
+     6
+    ]
+   },
+   {
+    "name": "gras_hoch_c",
+    "masse": [
+     1.26,
+     0.83,
+     1.21
+    ],
+    "dreiecke": 168,
+    "stufen": [
+     168,
+     32,
+     6
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 70,
+  "stamm": 0,
+  "autoren": [
+   "Rico Cilliers"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "grass_medium_02",
+    "link": "https://polyhaven.com/a/grass_medium_02",
+    "autoren": [
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "grasbueschel_trocken",
+  "art": "modell",
+  "gruppe": "gras",
+  "name": "Gras, trocken",
+  "tags": [
+   "gras",
+   "trocken",
+   "dürr",
+   "steppe",
+   "herbst",
+   "büschel",
+   "dry",
+   "grass",
+   "dead",
+   "steppe",
+   "tuft"
+  ],
+  "wofuer": "Vertrocknetes hohes Gras für Sommer, Steppe, Brache und Ruinen.",
+  "quelle": "eigen",
+  "quellId": "grasbueschel_trocken",
+  "stufe": "2k",
+  "masse": [
+   1.25,
+   0.76,
+   1.19
+  ],
+  "dreiecke": 168,
+  "satz": true,
+  "teile": [
+   {
+    "name": "gras_trocken_a",
+    "masse": [
+     1.13,
+     0.65,
+     1.2
+    ],
+    "dreiecke": 132,
+    "stufen": [
+     132,
+     28,
+     6
+    ]
+   },
+   {
+    "name": "gras_trocken_b",
+    "masse": [
+     0.75,
+     0.52,
+     0.76
+    ],
+    "dreiecke": 96,
+    "stufen": [
+     96,
+     20,
+     6
+    ]
+   },
+   {
+    "name": "gras_trocken_c",
+    "masse": [
+     1.25,
+     0.76,
+     1.19
+    ],
+    "dreiecke": 168,
+    "stufen": [
+     168,
+     32,
+     6
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 70,
+  "stamm": 0,
+  "autoren": [
+   "Rico Cilliers"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "grass_medium_02",
+    "link": "https://polyhaven.com/a/grass_medium_02",
+    "autoren": [
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "farn",
+  "art": "modell",
+  "gruppe": "kraeuter",
+  "name": "Farn",
+  "tags": [
+   "farn",
+   "waldboden",
+   "unterholz",
+   "fern",
+   "forest",
+   "undergrowth"
+  ],
+  "wofuer": "Farnbüschel für schattigen Waldboden und Mauerfüße; nicht für offene Wiese.",
+  "quelle": "eigen",
+  "quellId": "farn",
+  "stufe": "2k",
+  "masse": [
+   0.92,
+   0.43,
+   1.0
+  ],
+  "dreiecke": 2466,
+  "satz": true,
+  "teile": [
+   {
+    "name": "farn_a",
+    "masse": [
+     0.92,
+     0.43,
+     1.0
+    ],
+    "dreiecke": 2384,
+    "stufen": [
+     2384,
+     799,
+     260,
+     12
+    ]
+   },
+   {
+    "name": "farn_b",
+    "masse": [
+     0.8,
+     0.37,
+     0.91
+    ],
+    "dreiecke": 2248,
+    "stufen": [
+     2248,
+     799,
+     260,
+     12
+    ]
+   },
+   {
+    "name": "farn_c",
+    "masse": [
+     0.88,
+     0.42,
+     1.12
+    ],
+    "dreiecke": 2466,
+    "stufen": [
+     2466,
+     797,
+     258,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 55,
+  "stamm": 0,
+  "autoren": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "fern_02",
+    "link": "https://polyhaven.com/a/fern_02",
+    "autoren": [
+     "Rob Tuytel",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "brennnessel",
+  "art": "modell",
+  "gruppe": "kraeuter",
+  "name": "Brennnessel",
+  "tags": [
+   "brennnessel",
+   "unkraut",
+   "wildwuchs",
+   "nettle",
+   "weed",
+   "overgrown"
+  ],
+  "wofuer": "Brennnessel-Gruppen für Mauern, Ruinen, Waldränder und verwilderte Höfe.",
+  "quelle": "eigen",
+  "quellId": "brennnessel",
+  "stufe": "2k",
+  "masse": [
+   0.75,
+   0.94,
+   0.74
+  ],
+  "dreiecke": 4597,
+  "satz": true,
+  "teile": [
+   {
+    "name": "brennnessel_a",
+    "masse": [
+     0.75,
+     0.94,
+     0.74
+    ],
+    "dreiecke": 4597,
+    "stufen": [
+     4597,
+     1698,
+     598,
+     12
+    ]
+   },
+   {
+    "name": "brennnessel_b",
+    "masse": [
+     0.56,
+     0.69,
+     0.52
+    ],
+    "dreiecke": 4353,
+    "stufen": [
+     4353,
+     1697,
+     598,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 55,
+  "stamm": 0,
+  "autoren": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "nettle_plant",
+    "link": "https://polyhaven.com/a/nettle_plant",
+    "autoren": [
+     "Rob Tuytel",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "wegerich",
+  "art": "modell",
+  "gruppe": "kraeuter",
+  "name": "Unkraut, breitblättrig",
+  "tags": [
+   "unkraut",
+   "wegerich",
+   "ritze",
+   "gehweg",
+   "weed",
+   "plantain",
+   "sidewalk"
+  ],
+  "wofuer": "Flaches Unkraut für Gehwegritzen, Hofkanten und lückige Wiesen.",
+  "quelle": "eigen",
+  "quellId": "wegerich",
+  "stufe": "2k",
+  "masse": [
+   0.34,
+   0.09,
+   0.42
+  ],
+  "dreiecke": 1498,
+  "satz": true,
+  "teile": [
+   {
+    "name": "wegerich_a",
+    "masse": [
+     0.34,
+     0.09,
+     0.42
+    ],
+    "dreiecke": 1031,
+    "stufen": [
+     1031,
+     361,
+     153,
+     12
+    ]
+   },
+   {
+    "name": "wegerich_b",
+    "masse": [
+     0.29,
+     0.09,
+     0.29
+    ],
+    "dreiecke": 1498,
+    "stufen": [
+     1498,
+     497,
+     180,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 25,
+  "stamm": 0,
+  "autoren": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "weed_plant_02",
+    "link": "https://polyhaven.com/a/weed_plant_02",
+    "autoren": [
+     "Rob Tuytel",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "wildkraut",
+  "art": "modell",
+  "gruppe": "kraeuter",
+  "name": "Wildkraut, blühend",
+  "tags": [
+   "wildkraut",
+   "staude",
+   "blüte",
+   "wiese",
+   "böschung",
+   "wildflower",
+   "herb",
+   "meadow"
+  ],
+  "wofuer": "Hohe blühende Stauden für Böschungen und wilde Wiesen.",
+  "quelle": "eigen",
+  "quellId": "wildkraut",
+  "stufe": "2k",
+  "masse": [
+   0.93,
+   0.99,
+   0.64
+  ],
+  "dreiecke": 5192,
+  "satz": true,
+  "teile": [
+   {
+    "name": "wildkraut_a",
+    "masse": [
+     0.93,
+     0.99,
+     0.64
+    ],
+    "dreiecke": 5192,
+    "stufen": [
+     5192,
+     1798,
+     559,
+     12
+    ]
+   },
+   {
+    "name": "wildkraut_b",
+    "masse": [
+     0.46,
+     0.68,
+     0.51
+    ],
+    "dreiecke": 5116,
+    "stufen": [
+     5116,
+     1799,
+     560,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 60,
+  "stamm": 0,
+  "autoren": [
+   "Rico Cilliers"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "shrub_03",
+    "link": "https://polyhaven.com/a/shrub_03",
+    "autoren": [
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "loewenzahn",
+  "art": "modell",
+  "gruppe": "kraeuter",
+  "name": "Löwenzahn",
+  "tags": [
+   "löwenzahn",
+   "blume",
+   "gelb",
+   "wiese",
+   "dandelion",
+   "flower",
+   "yellow"
+  ],
+  "wofuer": "Gelbe Blüten als Farbtupfer in Wiese, Rasen und Pflasterrand.",
+  "quelle": "eigen",
+  "quellId": "loewenzahn",
+  "stufe": "2k",
+  "masse": [
+   0.36,
+   0.23,
+   0.36
+  ],
+  "dreiecke": 1900,
+  "satz": true,
+  "teile": [
+   {
+    "name": "loewenzahn_a",
+    "masse": [
+     0.36,
+     0.23,
+     0.36
+    ],
+    "dreiecke": 1900,
+    "stufen": [
+     1900,
+     700,
+     240,
+     12
+    ]
+   },
+   {
+    "name": "loewenzahn_b",
+    "masse": [
+     0.35,
+     0.19,
+     0.33
+    ],
+    "dreiecke": 1786,
+    "stufen": [
+     1786,
+     697,
+     240,
+     12
+    ]
+   },
+   {
+    "name": "loewenzahn_c",
+    "masse": [
+     0.27,
+     0.14,
+     0.41
+    ],
+    "dreiecke": 1897,
+    "stufen": [
+     1897,
+     688,
+     230,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 28,
+  "stamm": 0,
+  "autoren": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "dandelion_01",
+    "link": "https://polyhaven.com/a/dandelion_01",
+    "autoren": [
+     "Rob Tuytel",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "scharbockskraut",
+  "art": "modell",
+  "gruppe": "kraeuter",
+  "name": "Scharbockskraut",
+  "tags": [
+   "blume",
+   "gelb",
+   "frühling",
+   "waldboden",
+   "celandine",
+   "flower",
+   "spring"
+  ],
+  "wofuer": "Niedrige gelbe Frühlingsblumen für Waldboden und Wiese.",
+  "quelle": "eigen",
+  "quellId": "scharbockskraut",
+  "stufe": "2k",
+  "masse": [
+   0.43,
+   0.23,
+   0.51
+  ],
+  "dreiecke": 1598,
+  "satz": true,
+  "teile": [
+   {
+    "name": "scharbockskraut_a",
+    "masse": [
+     0.43,
+     0.23,
+     0.51
+    ],
+    "dreiecke": 1598,
+    "stufen": [
+     1598,
+     599,
+     218,
+     12
+    ]
+   },
+   {
+    "name": "scharbockskraut_b",
+    "masse": [
+     0.36,
+     0.17,
+     0.42
+    ],
+    "dreiecke": 1091,
+    "stufen": [
+     1091,
+     537,
+     219,
+     12
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 28,
+  "stamm": 0,
+  "autoren": [
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "celandine_01",
+    "link": "https://polyhaven.com/a/celandine_01",
+    "autoren": [
+     "Rob Tuytel",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "fels_moos",
+  "art": "modell",
+  "gruppe": "felsen",
+  "name": "Felsen, moosig",
+  "tags": [
+   "fels",
+   "felsen",
+   "stein",
+   "findling",
+   "moos",
+   "wald",
+   "rock",
+   "boulder",
+   "moss",
+   "forest"
+  ],
+  "wofuer": "Sechs bemooste Felsen von 2 bis 3 m für Wald und Bachrand; das Moos sitzt oben, daher nicht kopfüber drehen.",
+  "quelle": "eigen",
+  "quellId": "fels_moos",
+  "stufe": "2k",
+  "masse": [
+   2.13,
+   1.77,
+   1.96
+  ],
+  "dreiecke": 5200,
+  "satz": true,
+  "teile": [
+   {
+    "name": "fels_moos_a",
+    "masse": [
+     2.24,
+     1.47,
+     3.37
+    ],
+    "dreiecke": 5200,
+    "stufen": [
+     5200,
+     1700,
+     500,
+     140
+    ]
+   },
+   {
+    "name": "fels_moos_b",
+    "masse": [
+     2.65,
+     1.27,
+     3.26
+    ],
+    "dreiecke": 5200,
+    "stufen": [
+     5200,
+     1700,
+     500,
+     198
+    ]
+   },
+   {
+    "name": "fels_moos_c",
+    "masse": [
+     2.11,
+     1.1,
+     2.08
+    ],
+    "dreiecke": 5000,
+    "stufen": [
+     5000,
+     1700,
+     500,
+     140
+    ]
+   },
+   {
+    "name": "fels_moos_d",
+    "masse": [
+     2.13,
+     1.77,
+     1.96
+    ],
+    "dreiecke": 5199,
+    "stufen": [
+     5199,
+     1699,
+     499,
+     139
+    ]
+   },
+   {
+    "name": "fels_moos_e",
+    "masse": [
+     1.82,
+     1.21,
+     3.0
+    ],
+    "dreiecke": 5200,
+    "stufen": [
+     5200,
+     1700,
+     500,
+     140
+    ]
+   },
+   {
+    "name": "fels_moos_f",
+    "masse": [
+     2.13,
+     1.26,
+     2.76
+    ],
+    "dreiecke": 5200,
+    "stufen": [
+     5200,
+     1700,
+     500,
+     140
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 220,
+  "stamm": 0,
+  "autoren": [
+   "Kless Gyzen"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "rock_moss_set_01",
+    "link": "https://polyhaven.com/a/rock_moss_set_01",
+    "autoren": [
+     "Kless Gyzen"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "fels_moos_klein",
+  "art": "modell",
+  "gruppe": "felsen",
+  "name": "Steine, moosig",
+  "tags": [
+   "stein",
+   "steine",
+   "brocken",
+   "moos",
+   "wald",
+   "stone",
+   "rock",
+   "moss",
+   "small"
+  ],
+  "wofuer": "Sieben kleinere bemooste Steine zum Streuen im Wald.",
+  "quelle": "eigen",
+  "quellId": "fels_moos_klein",
+  "stufe": "2k",
+  "masse": [
+   1.95,
+   1.3,
+   1.53
+  ],
+  "dreiecke": 2600,
+  "satz": true,
+  "teile": [
+   {
+    "name": "fels_moos_klein_a",
+    "masse": [
+     2.49,
+     1.09,
+     1.79
+    ],
+    "dreiecke": 2600,
+    "stufen": [
+     2600,
+     898,
+     300,
+     90
+    ]
+   },
+   {
+    "name": "fels_moos_klein_b",
+    "masse": [
+     1.2,
+     0.53,
+     0.98
+    ],
+    "dreiecke": 2600,
+    "stufen": [
+     2600,
+     900,
+     300,
+     90
+    ]
+   },
+   {
+    "name": "fels_moos_klein_c",
+    "masse": [
+     1.63,
+     0.61,
+     1.01
+    ],
+    "dreiecke": 2600,
+    "stufen": [
+     2600,
+     900,
+     300,
+     90
+    ]
+   },
+   {
+    "name": "fels_moos_klein_d",
+    "masse": [
+     2.2,
+     0.77,
+     1.55
+    ],
+    "dreiecke": 2600,
+    "stufen": [
+     2600,
+     900,
+     300,
+     90
+    ]
+   },
+   {
+    "name": "fels_moos_klein_e",
+    "masse": [
+     1.95,
+     1.3,
+     1.53
+    ],
+    "dreiecke": 2600,
+    "stufen": [
+     2600,
+     900,
+     300,
+     90
+    ]
+   },
+   {
+    "name": "fels_moos_klein_f",
+    "masse": [
+     1.58,
+     0.73,
+     1.44
+    ],
+    "dreiecke": 2599,
+    "stufen": [
+     2599,
+     899,
+     299,
+     89
+    ]
+   },
+   {
+    "name": "fels_moos_klein_g",
+    "masse": [
+     2.09,
+     1.25,
+     1.14
+    ],
+    "dreiecke": 2600,
+    "stufen": [
+     2600,
+     900,
+     300,
+     90
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 130,
+  "stamm": 0,
+  "autoren": [
+   "Kless Gyzen"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "rock_moss_set_02",
+    "link": "https://polyhaven.com/a/rock_moss_set_02",
+    "autoren": [
+     "Kless Gyzen"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "fels_trocken",
+  "art": "modell",
+  "gruppe": "felsen",
+  "name": "Felsen, trocken",
+  "tags": [
+   "fels",
+   "felsen",
+   "stein",
+   "findling",
+   "trocken",
+   "wüste",
+   "berg",
+   "rock",
+   "boulder",
+   "dry",
+   "desert",
+   "mountain"
+  ],
+  "wofuer": "Vier trockene Felsen für Berg, Steppe, Strecke und Baustelle.",
+  "quelle": "eigen",
+  "quellId": "fels_trocken",
+  "stufe": "2k",
+  "masse": [
+   2.52,
+   1.9,
+   2.5
+  ],
+  "dreiecke": 5000,
+  "satz": true,
+  "teile": [
+   {
+    "name": "fels_trocken_a",
+    "masse": [
+     1.28,
+     1.0,
+     1.83
+    ],
+    "dreiecke": 5000,
+    "stufen": [
+     5000,
+     1700,
+     500,
+     140
+    ]
+   },
+   {
+    "name": "fels_trocken_b",
+    "masse": [
+     2.52,
+     0.88,
+     1.23
+    ],
+    "dreiecke": 5000,
+    "stufen": [
+     5000,
+     1700,
+     499,
+     139
+    ]
+   },
+   {
+    "name": "fels_trocken_c",
+    "masse": [
+     2.4,
+     1.48,
+     3.07
+    ],
+    "dreiecke": 5000,
+    "stufen": [
+     5000,
+     1700,
+     500,
+     140
+    ]
+   },
+   {
+    "name": "fels_trocken_d",
+    "masse": [
+     2.52,
+     1.9,
+     2.5
+    ],
+    "dreiecke": 5000,
+    "stufen": [
+     5000,
+     1700,
+     500,
+     140
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 200,
+  "stamm": 0,
+  "autoren": [
+   "Dario Barresi",
+   "Greg Zaal",
+   "Jenelle van Heerden",
+   "Rico Cilliers"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "boulder_01",
+    "link": "https://polyhaven.com/a/boulder_01",
+    "autoren": [
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   },
+   {
+    "id": "namaqualand_boulder_02",
+    "link": "https://polyhaven.com/a/namaqualand_boulder_02",
+    "autoren": [
+     "Greg Zaal",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   },
+   {
+    "id": "namaqualand_boulder_03",
+    "link": "https://polyhaven.com/a/namaqualand_boulder_03",
+    "autoren": [
+     "Jenelle van Heerden",
+     "Dario Barresi"
+    ],
+    "lizenz": "CC0"
+   },
+   {
+    "id": "namaqualand_boulder_04",
+    "link": "https://polyhaven.com/a/namaqualand_boulder_04",
+    "autoren": [
+     "Jenelle van Heerden"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "felswand_hoch",
+  "art": "modell",
+  "gruppe": "felsen",
+  "name": "Felswand, hoch",
+  "tags": [
+   "felswand",
+   "klippe",
+   "berg",
+   "steilwand",
+   "cliff",
+   "rock",
+   "wall",
+   "mountain"
+  ],
+  "wofuer": "Etwa 10 m hohe Steilwand als Kulisse, mehrere gedreht nebeneinander setzen; die Rückseite ist offen.",
+  "quelle": "eigen",
+  "quellId": "felswand_hoch",
+  "stufe": "2k",
+  "masse": [
+   10.21,
+   10.51,
+   5.24
+  ],
+  "dreiecke": 13000,
+  "satz": false,
+  "teile": [
+   {
+    "name": "felswand_hoch",
+    "masse": [
+     10.21,
+     10.51,
+     5.24
+    ],
+    "dreiecke": 13000,
+    "stufen": [
+     13000,
+     4499,
+     1300,
+     349
+    ]
+   }
+  ],
+  "streuen": false,
+  "weite": 700,
+  "stamm": 0,
+  "autoren": [
+   "Dario Barresi",
+   "Rico Cilliers"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "mountainside",
+    "link": "https://polyhaven.com/a/mountainside",
+    "autoren": [
+     "Dario Barresi",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "felswand_breit",
+  "art": "modell",
+  "gruppe": "felsen",
+  "name": "Felswand, breit",
+  "tags": [
+   "felswand",
+   "klippe",
+   "schlucht",
+   "abbruch",
+   "cliff",
+   "canyon",
+   "rock",
+   "wall"
+  ],
+  "wofuer": "Etwa 20 m breite Felskante für Schlucht, Steinbruch und Hang; Ränder und Rückseite im Hang verstecken.",
+  "quelle": "eigen",
+  "quellId": "felswand_breit",
+  "stufe": "2k",
+  "masse": [
+   20.22,
+   7.19,
+   6.59
+  ],
+  "dreiecke": 12999,
+  "satz": false,
+  "teile": [
+   {
+    "name": "felswand_breit",
+    "masse": [
+     20.22,
+     7.19,
+     6.59
+    ],
+    "dreiecke": 12999,
+    "stufen": [
+     12999,
+     4500,
+     1300,
+     349
+    ]
+   }
+  ],
+  "streuen": false,
+  "weite": 700,
+  "stamm": 0,
+  "autoren": [
+   "Dario Barresi",
+   "Rico Cilliers"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "namaqualand_cliff_02",
+    "link": "https://polyhaven.com/a/namaqualand_cliff_02",
+    "autoren": [
+     "Dario Barresi",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "baumstumpf",
+  "art": "modell",
+  "gruppe": "totholz",
+  "name": "Baumstumpf",
+  "tags": [
+   "baumstumpf",
+   "stumpf",
+   "stubben",
+   "wald",
+   "holz",
+   "tree",
+   "stump",
+   "forest"
+  ],
+  "wofuer": "Zwei verwitterte Stümpfe auf eigenem Erdhügel für Waldboden und Lichtung; etwas in den Boden einsenken.",
+  "quelle": "eigen",
+  "quellId": "baumstumpf",
+  "stufe": "2k",
+  "masse": [
+   1.42,
+   0.57,
+   1.59
+  ],
+  "dreiecke": 5199,
+  "satz": true,
+  "teile": [
+   {
+    "name": "baumstumpf_a",
+    "masse": [
+     1.42,
+     0.57,
+     1.59
+    ],
+    "dreiecke": 5199,
+    "stufen": [
+     5199,
+     1700,
+     499,
+     139
+    ]
+   },
+   {
+    "name": "baumstumpf_b",
+    "masse": [
+     1.52,
+     0.52,
+     1.39
+    ],
+    "dreiecke": 5199,
+    "stufen": [
+     5199,
+     1699,
+     499,
+     140
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 90,
+  "stamm": 0,
+  "autoren": [
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "tree_stump_01",
+    "link": "https://polyhaven.com/a/tree_stump_01",
+    "autoren": [
+     "Rob Tuytel"
+    ],
+    "lizenz": "CC0"
+   },
+   {
+    "id": "tree_stump_02",
+    "link": "https://polyhaven.com/a/tree_stump_02",
+    "autoren": [
+     "Rob Tuytel"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "totholz",
+  "art": "modell",
+  "gruppe": "totholz",
+  "name": "Toter Stamm",
+  "tags": [
+   "totholz",
+   "baumstamm",
+   "stamm",
+   "liegend",
+   "wald",
+   "log",
+   "fallen",
+   "trunk",
+   "dead",
+   "tree"
+  ],
+  "wofuer": "Zwei liegende Stämme als Hindernis oder Deckung im Wald; der große liegt auf einem Aststumpf auf.",
+  "quelle": "eigen",
+  "quellId": "totholz",
+  "stufe": "2k",
+  "masse": [
+   4.06,
+   1.06,
+   1.06
+  ],
+  "dreiecke": 5500,
+  "satz": true,
+  "teile": [
+   {
+    "name": "totholz_a",
+    "masse": [
+     3.05,
+     0.29,
+     0.28
+    ],
+    "dreiecke": 4000,
+    "stufen": [
+     4000,
+     1300,
+     400,
+     90
+    ]
+   },
+   {
+    "name": "totholz_b",
+    "masse": [
+     4.06,
+     1.06,
+     1.06
+    ],
+    "dreiecke": 5500,
+    "stufen": [
+     5500,
+     1800,
+     500,
+     206
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 130,
+  "stamm": 0,
+  "autoren": [
+   "Jenelle van Heerden",
+   "Rico Cilliers",
+   "Rob Tuytel"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "dead_tree_trunk",
+    "link": "https://polyhaven.com/a/dead_tree_trunk",
+    "autoren": [
+     "Rob Tuytel"
+    ],
+    "lizenz": "CC0"
+   },
+   {
+    "id": "dead_tree_trunk_02",
+    "link": "https://polyhaven.com/a/dead_tree_trunk_02",
+    "autoren": [
+     "Jenelle van Heerden",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "wurzelstock",
+  "art": "modell",
+  "gruppe": "totholz",
+  "name": "Erdhügel mit Wurzeln",
+  "tags": [
+   "wurzel",
+   "wurzeln",
+   "wurzelstock",
+   "böschung",
+   "hang",
+   "abbruch",
+   "erde",
+   "roots",
+   "root",
+   "bank"
+  ],
+  "wofuer": "Etwa 4 m breiter Erdhügel mit freiliegenden Wurzeln für Wald, Böschung, Ufer und Hohlweg; von allen Seiten geschlossen.",
+  "quelle": "eigen",
+  "quellId": "wurzelstock",
+  "stufe": "2k",
+  "masse": [
+   4.12,
+   1.51,
+   5.37
+  ],
+  "dreiecke": 13384,
+  "satz": false,
+  "teile": [
+   {
+    "name": "wurzelstock",
+    "masse": [
+     4.12,
+     1.51,
+     5.37
+    ],
+    "dreiecke": 13384,
+    "stufen": [
+     13384,
+     4592,
+     1378,
+     702
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 120,
+  "stamm": 0,
+  "autoren": [
+   "Jenelle van Heerden",
+   "Rico Cilliers"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "root_cluster_01",
+    "link": "https://polyhaven.com/a/root_cluster_01",
+    "autoren": [
+     "Jenelle van Heerden",
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ },
+ {
+  "id": "aeste_boden",
+  "art": "modell",
+  "gruppe": "totholz",
+  "name": "Äste am Boden",
+  "tags": [
+   "ast",
+   "äste",
+   "zweig",
+   "bruchholz",
+   "waldboden",
+   "branch",
+   "twigs",
+   "debris"
+  ],
+  "wofuer": "Drei trockene Äste zum Streuen auf Waldboden und Wegen.",
+  "quelle": "eigen",
+  "quellId": "aeste_boden",
+  "stufe": "2k",
+  "masse": [
+   0.32,
+   0.34,
+   1.3
+  ],
+  "dreiecke": 2600,
+  "satz": true,
+  "teile": [
+   {
+    "name": "aeste_boden_a",
+    "masse": [
+     0.32,
+     0.34,
+     1.3
+    ],
+    "dreiecke": 2599,
+    "stufen": [
+     2599,
+     899,
+     259,
+     69
+    ]
+   },
+   {
+    "name": "aeste_boden_b",
+    "masse": [
+     0.15,
+     0.14,
+     1.04
+    ],
+    "dreiecke": 2600,
+    "stufen": [
+     2600,
+     900,
+     260,
+     70
+    ]
+   },
+   {
+    "name": "aeste_boden_c",
+    "masse": [
+     0.13,
+     0.14,
+     0.78
+    ],
+    "dreiecke": 2600,
+    "stufen": [
+     2600,
+     900,
+     260,
+     70
+    ]
+   }
+  ],
+  "streuen": true,
+  "weite": 45,
+  "stamm": 0,
+  "autoren": [
+   "Rico Cilliers"
+  ],
+  "lizenz": "CC0",
+  "quellen": [
+   {
+    "id": "dry_branches_medium_01",
+    "link": "https://polyhaven.com/a/dry_branches_medium_01",
+    "autoren": [
+     "Rico Cilliers"
+    ],
+    "lizenz": "CC0"
+   }
+  ]
+ }
+]

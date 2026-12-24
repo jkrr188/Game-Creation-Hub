@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Ersatz für „claude -p … --output-format stream-json --include-partial-messages“ im Test.
-import { writeFileSync, mkdirSync, appendFileSync, existsSync } from 'node:fs'
+import { writeFileSync, appendFileSync } from 'node:fs'
+const DATEN = 'unity/GameCreationHub/Assets/Daten/'
 let input = ''
 process.stdin.on('data', d => input += d)
 process.stdin.on('end', async () => {
@@ -14,37 +15,27 @@ process.stdin.on('end', async () => {
   const se = event => out({ type: 'stream_event', event, session_id: 'sess-1' })
   // Mit Bild kommt der Auftrag als JSON-Zeile: daraus nur den Text
   if (arg('--input-format') === 'stream-json') try { input = JSON.parse(input).message.content.find(c => c.type === 'text').text } catch { }
-  // Modell-Suche: KI-Helfer (Haiku, ohne Werkzeuge) soll JSON mit Suchwörtern liefern
   if (args.includes('--tools') && arg('--tools') === '' && arg('--output-format') === 'json') {
     const ok = arg('--model') === 'haiku' && args.includes('--no-session-persistence') && !args.includes('--allowedTools')
-    // Rückfragen vor dem Chat-Auftrag: Fragen zum Anklicken als JSON
-    if (/^Anzahl Fragen: /m.test(input)) {
-      if (input.includes('FRAGENFEHLER')) { process.stderr.write('kaputt'); process.exit(1) }
-      if (input.includes('FRAGENLANGSAM')) await wait(20000)
-      if (input.includes('KAPUTT') || !ok) { process.stdout.write('das ist kein JSON'); return }
-      const spiel = (input.match(/^Spiel: (.*)$/m) || [])[1] || '?', anzahl = (input.match(/^Anzahl Fragen: (.*)$/m) || [])[1]
-      const kontext = /^Bisheriges Gespräch \(Daten\):\nJoni: /m.test(input) ? ' (mit Gespräch)' : ''
-      const fragen = input.includes('KEINEFRAGEN') ? [] : [
-        { frage: `Wie stark für ${spiel}?`, antworten: ['Leicht', 'Mittel', 'Stark'], empfohlen: 1 },
-        { frage: 'Nur eine Antwort?', antworten: ['Ja'], empfohlen: 0 },
-        { frage: `Anzahl laut Auftrag: ${anzahl}${kontext}`, antworten: ['Passt', 'Passt nicht'], empfohlen: 7 },
-        { frage: 'Zu viele Antworten?', antworten: ['1', '2', '3', '4', '5'], empfohlen: 0 },
-        { frage: 'Welche Farbe?', antworten: ['Rot', 'Blau'], empfohlen: 1 },
-        { frage: 'Mit Ton?', antworten: ['Ja', 'Nein'], empfohlen: 0 },
-        { frage: 'Auch bei Nacht?', antworten: ['Ja', 'Nein'], empfohlen: 0 },
-        { frage: 'Für alle Gegner?', antworten: ['Ja', 'Nur Bosse'], empfohlen: 0 },
-        { frage: 'Sofort sichtbar?', antworten: ['Ja', 'Nein'], empfohlen: 0 },
-        { frage: 'Noch eine?', antworten: ['Ja', 'Nein'], empfohlen: 0 },
-      ]
-      process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'Hier die Fragen:\n```json\n' + JSON.stringify({ fragen }) + '\n```' }))
-      return
-    }
-    const game = (input.match(/^Game: (.*?) –/m) || [])[1] || '?'
+    // Rückfragen vor dem Chat-Auftrag (Haiku, ohne Werkzeuge): Fragen zum Anklicken als JSON
+    if (input.includes('FRAGENFEHLER')) { process.stderr.write('kaputt'); process.exit(1) }
+    if (input.includes('FRAGENLANGSAM')) await wait(20000)
     if (input.includes('KAPUTT') || !ok) { process.stdout.write('das ist kein JSON'); return }
-    const cat = (input.match(/^Category: (\w+)/m) || [])[1] || '?'
-    const queries = { ground: ['asphalt', 'gravel road'], sky: ['sunset', 'clear sky'], places: ['drift parking lot', 'race track', 'dirt bike'] }[cat] || ['dirt bike', 'Motocross Helmet!', 'dirt bike', 'enduro']
-    const result = '```json\n' + JSON.stringify({ queries, note: `Sucht Geländemotorräder und Helme für ${game} [${cat}].` }) + '\n```'
-    process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result }))
+    const spiel = (input.match(/^Spiel: (.*)$/m) || [])[1] || '?', anzahl = (input.match(/^Anzahl Fragen: (.*)$/m) || [])[1]
+    const kontext = /^Bisheriges Gespräch \(Daten\):\nJoni: /m.test(input) ? ' (mit Gespräch)' : ''
+    const fragen = input.includes('KEINEFRAGEN') ? [] : [
+      { frage: `Wie stark für ${spiel}?`, antworten: ['Leicht', 'Mittel', 'Stark'], empfohlen: 1 },
+      { frage: 'Nur eine Antwort?', antworten: ['Ja'], empfohlen: 0 },
+      { frage: `Anzahl laut Auftrag: ${anzahl}${kontext}`, antworten: ['Passt', 'Passt nicht'], empfohlen: 7 },
+      { frage: 'Zu viele Antworten?', antworten: ['1', '2', '3', '4', '5'], empfohlen: 0 },
+      { frage: 'Welche Farbe?', antworten: ['Rot', 'Blau'], empfohlen: 1 },
+      { frage: 'Mit Ton?', antworten: ['Ja', 'Nein'], empfohlen: 0 },
+      { frage: 'Auch bei Nacht?', antworten: ['Ja', 'Nein'], empfohlen: 0 },
+      { frage: 'Für alle Gegner?', antworten: ['Ja', 'Nur Bosse'], empfohlen: 0 },
+      { frage: 'Sofort sichtbar?', antworten: ['Ja', 'Nein'], empfohlen: 0 },
+      { frage: 'Noch eine?', antworten: ['Ja', 'Nein'], empfohlen: 0 },
+    ]
+    process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'Hier die Fragen:\n```json\n' + JSON.stringify({ fragen }) + '\n```' }))
     return
   }
   if (input.includes('FEHLER') && !input.includes('UKAPUTT')) { process.stderr.write('Please run /login'); process.exit(1) }
@@ -54,13 +45,13 @@ process.stdin.on('end', async () => {
   const flags = () => `resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')}`
   if (ai >= 0 && !allowed.some(t => t.startsWith('Edit('))) {
     out({ type: 'system', subtype: 'init', session_id: 'sess-1' })
-    out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'tool_use', id: 'tr1', name: 'Read', input: { file_path: process.cwd() + '/docs/kit-api.md' } }] } })
+    out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'tool_use', id: 'tr1', name: 'Read', input: { file_path: process.cwd() + '/docs/unity-api.md' } }] } })
     out({ type: 'user', session_id: 'sess-1', message: { content: [{ type: 'tool_result', tool_use_id: 'tr1', content: 'ok' }] } })
     await wait(30)
     const di = args.indexOf('--disallowedTools'), sperren = []
     if (di >= 0) for (let i = di + 1; i < args.length && !args[i].startsWith('--'); i++) sperren.push(args[i])
     const echo = `Plan-Echo: allowed=${allowed.join(',')} | denied=${sperren.join(',')} | ${flags()}`
-    const plan = input.includes('PLANKAPUTT') ? 'Leider kein Plan.' : 'Plan steht.\n```json\n' + JSON.stringify({ ziel: `Test | allowed=${allowed.length} | ${flags()}`, typ: 'neu', schritte: [{ was: 'a', dateien: ['games/x/game.js'] }] }) + '\n```'
+    const plan = input.includes('PLANKAPUTT') ? 'Leider kein Plan.' : 'Plan steht.\n```json\n' + JSON.stringify({ ziel: `Test | allowed=${allowed.length} | ${flags()}`, typ: 'neu', schritte: [{ was: 'a', dateien: ['unity/x/Skripte/A.cs'] }] }) + '\n```'
     out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'text', text: echo + '\n' + plan }] } })
     out({ type: 'result', subtype: 'success', is_error: false, result: echo + '\n' + plan, session_id: 'sess-1', usage: { input_tokens: 1000, output_tokens: 2000, cache_creation_input_tokens: 0 }, total_cost_usd: 0.05, modelUsage: {} })
     return
@@ -81,30 +72,25 @@ process.stdin.on('end', async () => {
   out({ type: 'system', subtype: 'task_summary', detail: 'Baut die Testaufgabe', session_id: 'sess-1' })
   if (input.startsWith('ultracode')) {
     out({ type: 'system', subtype: 'task_started', task_id: 'w1', description: 'Baut 2 Varianten' })
-    out({ type: 'system', subtype: 'task_progress', task_id: 'w1', description: 'Write: variante-a games/a.js', usage: { total_tokens: 4000 } })
-    out({ type: 'system', subtype: 'task_progress', task_id: 'w1', description: 'Write: variante-b games/b.js', usage: { total_tokens: 8000 } })
+    out({ type: 'system', subtype: 'task_progress', task_id: 'w1', description: 'Write: variante-a Skripte/A.cs', usage: { total_tokens: 4000 } })
+    out({ type: 'system', subtype: 'task_progress', task_id: 'w1', description: 'Write: variante-b Skripte/B.cs', usage: { total_tokens: 8000 } })
   }
   se({ type: 'content_block_start', index: 0, content_block: { type: 'thinking' } })
   out({ type: 'system', subtype: 'thinking_tokens', estimated_tokens: 1234, session_id: 'sess-1' })
   await wait(input.includes('LANGSAM') ? 300 : 50)
-  const file = process.cwd() + '/games/__probe__.txt'
+  const file = process.cwd() + '/' + DATEN + '__probe__.txt'
   se({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', name: 'Write', input: {} } })
   se({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: `{"file_path": "${file}", "content": "` + 'x'.repeat(3000) } })
   if (input.includes('LANGSAM')) await wait(20000)
   out({ type: 'assistant', session_id: 'sess-1', message: { content: [{ type: 'tool_use', id: 'tw1', name: 'Write', input: { file_path: file, content: 'hi' } }] } })
-  if (input.includes('DATEI')) { mkdirSync('games', { recursive: true }); writeFileSync(file, 'hi'); writeFileSync('games/__größe__.txt', 'ü') }
+  if (input.includes('DATEI')) { writeFileSync(file, 'hi'); writeFileSync(DATEN + '__größe__.txt', 'ü') }
   // Pipeline-Test (FAKE_AENDERT=1, AENDERT im Auftrag oder „Beheben“): jeder Bau ändert eine Datei, außer bei NURFRAGE oder in einer
-  // Runde nach NURRUNDE1. Ordner „assets“, weil der Dienst dafür die Seite nicht neu lädt.
-  if ((process.env.FAKE_AENDERT || input.includes('AENDERT') || /^## Auftrag\nFertig-Checkliste/m.test(input)) && !input.includes('NURFRAGE') && !(input.includes('NURRUNDE1') && !weg)) { mkdirSync('games/assets', { recursive: true }); appendFileSync('games/assets/__probe__.txt', Date.now() + '\n') }
+  // Runde nach NURRUNDE1.
+  if ((process.env.FAKE_AENDERT || input.includes('AENDERT') || /^## Auftrag\nFertig-Checkliste/m.test(input)) && !input.includes('NURFRAGE') && !(input.includes('NURRUNDE1') && !weg)) appendFileSync(DATEN + '__aendert__.txt', Date.now() + '\n')
   // Unity-Test: ändert ein Skript des aktiven Unity-Spiels; UKAPUTT baut in Runde 1 einen C#-Fehler ein, die Prüf-Runde behebt ihn
   if (/UMACHT|UKAPUTT/.test(input)) {
     const ordner = (String(arg('--append-system-prompt') || '').match(/Aktives Spiel: (unity\/[^ ]+\/) /) || [])[1]
     if (ordner) writeFileSync(ordner + 'Skripte/Test.cs', input.includes('UKAPUTT') && !/^## (Prüf|Blick)-Runde$/m.test(input) ? '// CSFEHLER\n' : `// ${Date.now()}\n`)
-  }
-  // Messlatte-Test: kleine, baubare Änderung am aktiven Spiel (aus dem Systemprompt des Hubs)
-  if (input.includes('MESSLATTE')) {
-    const slug = (String(arg('--append-system-prompt') || '').match(/Aktives Spiel: games\/([a-z0-9][a-z0-9-]*)\/game\.js/) || [])[1]
-    if (slug && existsSync(`games/${slug}/game.js`)) appendFileSync(`games/${slug}/game.js`, `\n// messlatte: Teständerung\n`)
   }
   out({ type: 'user', session_id: 'sess-1', message: { content: [{ type: 'tool_result', tool_use_id: 'tw1', content: 'ok' }] } })
   se({ type: 'content_block_start', index: 2, content_block: { type: 'text', text: '' } })

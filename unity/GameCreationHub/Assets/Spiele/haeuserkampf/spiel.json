@@ -1,9 +1,10 @@
 {
   "title": "Häuserkampf",
-  "pitch": "Eine zerschossene Berliner Straße in der Abendsonne. Lauf durch die Kulisse der ersten Mission.",
+  "pitch": "Sechs Missionen im Kesselviertel: Mit der Kesselwehr Barrikaden halten, Häuser durchkämmen und bei Regennacht den Sender freikämpfen. Neun Waffen, gegen die Regimepolizei KORDON.",
   "genre": "Ego-Shooter",
   "szene": "Assets/Spiele/haeuserkampf/Strasse.unity",
   "bild": "vorschau.jpg",
+  "tasten": [["WASD", "laufen, Umschalt = sprinten"], ["Maus", "zielen (rechts) und schießen (links)"], ["C", "hocken, im Sprint rutschen"], ["Leertaste", "springen, über Deckung steigen"], ["Q / E", "beim Zielen lehnen"], ["R / B", "nachladen, Feuermodus"], ["G / V", "Granate, Nahkampf"], ["1 – 4, Mausrad", "Waffe wechseln"], ["E", "Waffenschrank"], ["Esc", "Pause"]],
   "bauen": "Strasse.Bauen",
   "programm": "Strasse.Programm",
   "fotos": "Strasse.Bilder",

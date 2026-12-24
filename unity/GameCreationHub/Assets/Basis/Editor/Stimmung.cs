@@ -13,6 +13,8 @@ public static class Stimmung
         public float sicht = 150, nebelboden = 1, nebelhoehe = 38, waerme = 14, schatten = 120, belichtung = .4f; public Vector2 hell = new(9.5f, 12.6f);
         /// Rundum-Bild (.hdr); die Sonne darin wird gesucht und zum Richtungslicht gedreht. sonne.x sollte zu ihrer Höhe passen
         public string bild = HIMMEL; public Color dunst = new(1, .84f, .68f), dunstlicht = new(1, .86f, .70f); public float kontrast = 4, saettigung = -6;
+        /// Mehr Himmelslicht im Schatten, ohne den sichtbaren Himmel aufzuhellen (1 = wie gerechnet)
+        public float schattenlicht = 1;
     }
 
     public static void Pipeline()
@@ -58,6 +60,7 @@ public static class Stimmung
         var h = Add<HDRISky>(); h.hdriSky.Override(AssetDatabase.LoadAssetAtPath<Cubemap>(w.bild)); h.skyIntensityMode.Override(SkyIntensityMode.Lux); h.desiredLuxValue.Override(w.himmel); h.updateMode.Override(EnvironmentUpdateMode.OnChanged); h.rotation.Override(Mathf.Repeat(DrehungFuer(sonne.x, soll), 360));
         var e = Add<Exposure>(); e.mode.Override(ExposureMode.AutomaticHistogram); e.meteringMode.Override(MeteringMode.CenterWeighted); e.limitMin.Override(w.hell.x); e.limitMax.Override(w.hell.y); e.compensation.Override(w.belichtung); e.adaptationMode.Override(AdaptationMode.Progressive); e.histogramPercentages.Override(new Vector2(30, 85));
         var f = Add<Fog>(); f.enabled.Override(true); f.colorMode.Override(FogColorMode.SkyColor); f.meanFreePath.Override(w.sicht); f.baseHeight.Override(w.nebelboden); f.maximumHeight.Override(w.nebelhoehe); f.maxFogDistance.Override(2500); f.enableVolumetricFog.Override(true); f.tint.Override(w.dunst); f.albedo.Override(w.dunstlicht); f.anisotropy.Override(.62f); f.depthExtent.Override(110); f.globalLightProbeDimmer.Override(.75f); f.multipleScatteringIntensity.Override(.5f); f.denoisingMode.Override(FogDenoisingMode.Both);
+        if (w.schattenlicht != 1) { var il = Add<IndirectLightingController>(); il.indirectDiffuseLightingMultiplier.Override(w.schattenlicht); }
         var gi = Add<GlobalIllumination>(); gi.enable.Override(true); gi.quality.Override((int)ScalableSettingLevelParameter.Level.Medium); gi.fullResolutionSS.Override(false); // halbe Auflösung spart gut 3 ms
         var sr = Add<ScreenSpaceReflection>(); sr.enabled.Override(true); sr.usedAlgorithm.Override(ScreenSpaceReflectionAlgorithm.PBRAccumulation); sr.quality.Override((int)ScalableSettingLevelParameter.Level.Medium); sr.reflectSky.Override(true);
         var ao = Add<ScreenSpaceAmbientOcclusion>(); ao.intensity.Override(1.1f); ao.radius.Override(1.6f); ao.directLightingStrength.Override(.15f);

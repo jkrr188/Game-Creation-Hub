@@ -1,20 +1,69 @@
 {
-  "version": 1, "verfuegbar": true, "slug": "nachtflut", "tiefe": "kurz", "secs": 64, "treiber": "playwright",
-  "start": { "ok": true, "fehler": null, "titel": "Nachtflut", "laufzeit": "car", "ladeSek": 9 },
-  "seitenFehler": ["TypeError: Cannot read properties of undefined (reading 'position') at step (games/nachtflut/game.js:212:18)"],
-  "spielFehler": [{ "hook": "step", "msg": "TypeError: Cannot read properties of undefined (reading 'position')" }],
-  "pixel": {
-    "start": { "sd": 22.4, "dunkel": 0.41, "weiss": 0.02, "farben": 64 },
-    "spiel": { "sd": 1.3, "dunkel": 0.99, "weiss": 0, "farben": 2 }
+  "version": 1,
+  "verfuegbar": true,
+  "slug": "unity-nachtflut",
+  "tiefe": "kurz",
+  "secs": 42,
+  "start": {
+    "ok": true,
+    "fehler": null,
+    "titel": "Nachtflut",
+    "ladeSek": 4
   },
-  "steuerung": [
-    { "text": "Bewegt sich vorwärts", "ok": true, "required": true }
+  "spielFehler": [
+    {
+      "hook": "spiel",
+      "msg": "NullReferenceException: Object reference not set to an instance of an object (Insel.Update)"
+    }
   ],
-  "bot": null,
-  "fakten": {
-    "pitchLen": 54, "keys": 5, "tune": { "n": 9, "gruppen": 3 }, "stile": 15, "touch": true, "himmel": true, "licht": true,
-    "shell": { "menue": false, "pause": false, "musik": false, "speicher": false, "ergebnisSchirm": false },
-    "umfang": { "art": "strecken", "n": 1 }, "zielTypen": ["erreichen"]
+  "bilder": [
+    {
+      "name": "start",
+      "datei": "start.jpg"
+    },
+    {
+      "name": "foto-huegel",
+      "datei": "foto-huegel.jpg"
+    },
+    {
+      "name": "spiel",
+      "datei": "spiel.jpg"
+    },
+    {
+      "name": "mitte",
+      "datei": "mitte.jpg"
+    },
+    {
+      "name": "foto-ziel",
+      "datei": "foto-ziel.jpg"
+    }
+  ],
+  "pixel": {
+    "start": {
+      "sd": 41.2,
+      "dunkel": 0.12,
+      "weiss": 0.02,
+      "farben": 180
+    },
+    "spiel": {
+      "sd": 1.3,
+      "dunkel": 0.99,
+      "weiss": 0,
+      "farben": 3
+    },
+    "mitte": {
+      "sd": 36.9,
+      "dunkel": 0.2,
+      "weiss": 0.02,
+      "farben": 151
+    }
   },
-  "bilder": [{ "name": "start", "datei": "start.jpg" }, { "name": "spiel", "datei": "spiel.jpg" }]
+  "unity": {
+    "fps": 71,
+    "p95": 16,
+    "pitchLen": 120,
+    "tasten": 7,
+    "regler": 12,
+    "gruppen": 3
+  }
 }

@@ -1,105 +1,54 @@
 // Selbsttest-Runner: npm run check (alles, vor dem Veröffentlichen) · npm run check:schnell (nur was die Änderungen betrifft)
-//   node tools/check.mjs [--schnell [--seit REF]] [--nur hub,moto] [--stopp] [--browser 2] [--liste] [--trocken = nur Auswahl zeigen]
-// Node-Tests laufen parallel (3 gleichzeitig), Browser-Tests nacheinander (--browser 2: zwei gleichzeitig; SwiftShader
-// rechnet auf der CPU, ein Hub-Teil braucht bis ~7,5 GB Grafik-Speicher) – sie starten sofort, neben den Node-Tests.
-// teile: n = Test läuft in n Teilen (Umgebung HUB_TEIL=1…n); allein: [k] = Teil k läuft ohne anderen Browser-Test daneben.
+//   node tools/check.mjs [--schnell [--seit REF]] [--nur server,app] [--stopp] [--browser 2] [--liste] [--trocken = nur Auswahl zeigen]
+// Node-Tests laufen parallel (3 gleichzeitig), Browser-Tests nacheinander (--browser 2: zwei gleichzeitig), beide Reihen
+// starten sofort. allein: true = läuft ohne anderen Browser-Test daneben.
 // Ausgabe je Test als ein Block.
 import { spawn, execFileSync } from 'node:child_process'
 import { basename } from 'node:path'
 
 // ---------- Die Testliste (EINE Stelle). art: 'node' = ohne Browser, 'browser' = Chromium/Electron ----------
 export const TESTS = [
-  { file: 'tests/kit-kern.mjs', art: 'node' },
-  { file: 'tests/taktik.mjs', art: 'node' },
   { file: 'tests/stand-holen.mjs', art: 'node' },
-  { file: 'tests/bot-kern.mjs', art: 'node' },
-  { file: 'tests/viertel.mjs', art: 'node' },
   { file: 'tests/unity.mjs', art: 'node' },
-  { file: 'tests/unity-dienst.mjs', art: 'node' },
-  { file: 'tests/musik.mjs', art: 'node' },
-  { file: 'tests/alpine.mjs', art: 'node' },
-  { file: 'tests/quality.mjs', art: 'node' },
-  { file: 'tests/rally.mjs', art: 'node' },
-  { file: 'tests/trail.mjs', art: 'node' },
-  { file: 'tests/mx-flow.mjs', art: 'node' },
-  { file: 'tests/forge.mjs', art: 'node' },
+  { file: 'tests/repertoire.mjs', art: 'node' },
   { file: 'tests/rueckfragen.mjs', art: 'node' },
   { file: 'tests/auftrag.mjs', art: 'node' },
   { file: 'tests/pipeline.mjs', art: 'node' },
-  { file: 'tests/packs.mjs', art: 'node' },
-  { file: 'tests/worlds.mjs', art: 'node' },
-  { file: 'tests/studio.mjs', art: 'node' },
   { file: 'tests/docs.mjs', art: 'node' },
   { file: 'tests/activity.mjs', art: 'node' },
   { file: 'tests/checkliste.mjs', art: 'node' },
-  { file: 'tests/messlatte.mjs', art: 'node' },
-  { file: 'tests/pruef-ausfall.mjs', art: 'browser' }, // startet keinen Browser, nimmt aber dasselbe Prüf-Lock wie spielpruefung
-  // Browser: lange zuerst (so enden die gleichzeitigen Reihen etwa zusammen)
-  { file: 'tests/e2e/hub.mjs', art: 'browser', teile: 2, allein: [2] }, // Teil 2 = Art-Styles × Stufen aller Spiele
-  { file: 'tests/e2e/moto.mjs', art: 'browser' },
-  { file: 'tests/e2e/bau.mjs', art: 'browser' },
-  { file: 'tests/e2e/haeuserkampf.mjs', art: 'browser' },
-  { file: 'tests/server.mjs', art: 'browser' },
-  { file: 'tests/e2e/huepf.mjs', art: 'browser' },
-  { file: 'tests/app.mjs', art: 'browser' },
+  // Nacheinander: Browser-Tests, dazu server und unity-dienst (messen Zeiten und schreiben beide in CREDITS.md)
+  { file: 'tests/server.mjs', art: 'browser', allein: true },
+  { file: 'tests/unity-dienst.mjs', art: 'browser', allein: true },
   { file: 'tests/e2e/unity-hub.mjs', art: 'browser' },
-  { file: 'tests/e2e/foot.mjs', art: 'browser' },
-  { file: 'tests/spielpruefung.mjs', art: 'browser' },
-  { file: 'tests/e2e/probespiel-alle.mjs', art: 'browser' },
+  { file: 'tests/app.mjs', art: 'browser' },
 ]
 const nameOf = t => basename(t.file, '.mjs')
 const BY_NAME = Object.fromEntries(TESTS.map(t => [nameOf(t), t]))
 
 // ---------- Schnell-Modus: geänderte Datei → betroffene Tests (alle passenden Regeln zählen; keine Regel = alles) ----------
-const KIT_GEMEINSAM = ['hub', 'moto', 'foot', 'haeuserkampf', 'huepf'] // gemeinsame Kit-Teile (Stile, Nachbearbeitung, Stufen …) wirken in jedem Spiel
-const SPIEL_TESTS = { 'schrott-derby': ['hub'], 'dreckflug-mx': ['moto', 'hub', 'mx-flow'], haeuserkampf: ['haeuserkampf', 'hub', 'viertel', 'unity'], nachtflut: ['hub'], strassenrausch: ['hub', 'haeuserkampf'], sternensprung: ['huepf', 'hub'], rallye: ['rally', 'trail'], downhill: ['trail'] }
 export const MAP = [
   [/^(package(-lock)?\.json|tools\/check\.mjs|tests\/fixtures\/)/, '*', 'betrifft alle Tests'],
-  [/^(docs\/|CLAUDE\.md$|README\.md$|LOKAL-STARTEN\.md$|CREDITS\.md$)/, ['docs'], 'Doku'],
+  [/^(docs\/|CLAUDE\.md$|README\.md$|LOKAL-STARTEN\.md$|CREDITS\.md$|unity\/README\.md$)/, ['docs'], 'Doku'],
+  [/^(\.gitignore|LICENSE)$/, [], 'ohne Test'],
   [/^(start-spielwerk|tools\/stand-holen)\.sh$/, ['stand-holen'], 'Update beim Start'],
-  [/^(\.gitignore|LICENSE|artifact\.json)$/, [], 'ohne Test'],
   [/^tests\/app-smoke\.mjs$/, ['app'], 'App-Start-Test'],
   [/^tests\/(e2e\/)?([\w-]+)\.mjs$/, m => BY_NAME[m[2]] ? [m[2]] : [], 'Test selbst geändert'],
-  [/^(app\/|start-spielwerk\.sh$|tools\/(desktop-entry|install-ubuntu)\.sh$)/, ['app'], 'Spielwerk-App / Start'],
-  [/^tools\/hub-server\.mjs$/, ['server', 'hub', 'app', 'rueckfragen', 'docs', 'auftrag'], 'lokaler Dienst'],
-  [/^tools\/(build|game-packs)\.mjs$/, ['packs', 'hub', 'moto', 'huepf', 'haeuserkampf', 'server', 'app'], 'Bau von dist/hub'],
-  [/^(unity|tools\/unity)\//, ['unity'], 'Unity-Projekt und Export'],
+  [/^(app\/|start-spielwerk\.sh$|tools\/(desktop-entry|install-ubuntu)\.sh$|tools\/spielwerk\.svg$)/, ['app'], 'Hub-App / Start'],
+  [/^tools\/hub-server\.mjs$/, ['server', 'app', 'rueckfragen', 'auftrag'], 'lokaler Dienst'],
+  [/^tools\/build\.mjs$/, ['unity-hub', 'server', 'app'], 'Bau von dist/hub'],
+  [/^src\/hub\//, ['unity-hub', 'app', 'server', 'rueckfragen'], 'Hub-Oberfläche'],
+  [/^(games\/|src\/kit\/|artifact\.json$)/, ['docs'], 'entfernte Browser-Spiele'],
+  [/^(unity|tools\/unity)\//, ['unity'], 'Unity-Projekt'],
+  [/^tools\/unity\/(repertoire|vorlage|vorlagen)|^tools\/unity\/(hub|editor|projekt)\.mjs$|^unity\/GameCreationHub\/Assets\/(Basis\/(Repertoire|Hub|Modelle)|Spiele)\/|^CREDITS\.md$|^docs\/(unity-api|bilder\/repertoire)/, ['repertoire'], 'Unity-Repertoire'],
   [/^tools\/unity\/(projekt|editor|dienst|hub|cc0)\.mjs$|^tools\/unity\/(vorlage|vorlagen)\/|^tools\/(hub-server|claude-env|vorlagen|checkliste|pipeline)\.mjs$/, ['unity-dienst'], 'Unity-Spiele im Hub'],
-  [/^src\/hub\/(unity|main|home|studio|chat)\.js$/, ['unity-hub'], 'Unity-Spiele in der Oberfläche'],
-  [/^tools\/studio\.mjs$/, ['studio', 'hub', 'server'], 'Studio/Projektliste'],
-  [/^tools\/forge\.mjs$/, ['forge'], 'Forge'],
+  [/^tools\/unity\/vorlagen\//, ['auftrag'], 'Texte für den Hub-Claude'],
   [/^tools\/rueckfragen\.mjs$/, ['rueckfragen', 'server', 'auftrag'], 'Rückfragen'],
   [/^tools\/checkliste\.mjs$/, ['checkliste', 'server'], 'Fertig-Checkliste'],
-  [/^tools\/(auftrag|vorlagen)\.mjs$|^tools\/vorlagen\//, ['auftrag', 'server'], 'Auftragsarten und Prompt-Vorlagen'],
-  [/^tools\/pipeline\.mjs$/, ['pipeline', 'server'], 'Pipeline (Lauf, Phasen, Plan)'],
+  [/^tools\/(auftrag|vorlagen)\.mjs$/, ['auftrag', 'server'], 'Auftragsarten und Prompt-Vorlagen'],
+  [/^tools\/(pipeline|quality|claude-env)\.mjs$/, ['pipeline', 'server'], 'Pipeline (Lauf, Phasen, Plan)'],
   [/^tools\/claude-activity\.mjs$/, ['activity', 'server'], 'Claude-Aktivität'],
-  [/^tools\/(quality|static-lod)\.(mjs|py)$/, ['quality', 'alpine'], 'Qualitäts-Werkzeug'],
-  [/^tools\/inventory\.mjs$/, ['packs'], 'Inventar'],
-  [/^tools\/asset-search\.mjs$/, ['server'], 'Asset-Suche'],
-  [/^tools\/spielwerk\.svg$/, ['app'], 'App-Symbol'],
-  [/^src\/hub\//, ['hub', 'app', 'server', 'docs', 'studio', 'trail', 'worlds', 'packs', 'rueckfragen'], 'Hub-Oberfläche'],
-  [/^src\/hub\/main\.js$/, ['moto', 'foot', 'haeuserkampf', 'huepf'], 'Hub-Hauptschleife (alle Spiele im Hub)'],
-  [/^src\/kit\/foot\//, ['foot', 'haeuserkampf', 'viertel', 'unity'], 'Ego-Shooter-Kit'],
-  [/^src\/kit\/foot\/(bot|ki|taktik)/, ['bot-kern', 'taktik'], 'Bot/KI'],
-  [/^src\/kit\/bau\//, ['bau', 'haeuserkampf', 'viertel', 'unity'], 'Bau-Kit'],
-  [/^src\/kit\/huepf\//, ['huepf', 'probespiel-alle'], 'Hüpfspiel-Kit'],
-  [/^src\/kit\/(moto\/|moto\.js$)/, ['moto', 'mx-flow', 'hub', 'probespiel-alle'], 'Motocross-Kit'],
-  [/^src\/kit\/(rally\/|trail(-math)?\.js$)/, ['rally', 'trail', 'probespiel-alle'], 'Rallye/Downhill-Kit'],
-  [/^src\/kit\/(alpine|frame-budget)\.js$/, ['alpine'], 'Alpine'],
-  [/^src\/kit\/mesh-budget\.js$/, ['quality'], 'Mesh-Budget'],
-  [/^src\/kit\/(probebot|menue[\w-]*|speicher|mission|musik)\.js$/, ['kit-kern', 'bot-kern', 'musik', 'haeuserkampf', 'foot'], 'Kampagnen-Bausteine'],
-  [/^src\/kit\/fahrer(\/|\.js$)/, ['bot-kern', 'probespiel-alle'], 'Probespiel-Fahrer'],
-  [/^src\/kit\/wegenetz\.js$/, ['kit-kern', 'taktik', 'foot', 'haeuserkampf'], 'Wegenetz (Navigation zu Fuß)'],
-  [/^tools\/probespiel\.mjs$/, ['haeuserkampf'], 'Probespiel'],
-  [/^tools\/messlatte/, ['messlatte'], 'Messlatte'],
-  [/^tools\/(spielpruefung|probespiel(-kern)?|pruef-seite)\.mjs$/, ['spielpruefung', 'pruef-ausfall', 'server'], 'Spielprüfung im Dienst'],
-  [/^tools\/pruef-electron\.cjs$/, ['spielpruefung', 'pruef-ausfall', 'server'], 'Electron-Prüftreiber'],
-  [/^app\/(start|policy)\.cjs$/, ['spielpruefung', 'pruef-ausfall'], 'App-Regeln im Electron-Prüftreiber'],
-  [/^src\/kit\/[\w-]+\.js$/, KIT_GEMEINSAM, 'gemeinsames Kit'],
-  [/^src\/kit\/styles\.js$/, ['docs'], 'Stil-Liste in der Doku'],
-  [/^src\/vendor\//, KIT_GEMEINSAM, 'gebündelter Fremdcode'],
-  [/^assets\/library\//, ['docs', 'hub'], 'Textur-Bibliothek'],
-  [/^games\/([\w-]+)\//, m => [...(SPIEL_TESTS[m[1]] || (m[1] === '_vorlage' ? [] : ['hub'])), 'docs', 'studio'], 'Spiel'],
+  [/^assets\/library\//, ['docs', 'unity-dienst'], 'Textur-Bibliothek'],
 ]
 export function pick(files) {
   const want = new Map() // name → Gründe
@@ -184,10 +133,9 @@ function report(r) {
 }
 async function pool(list, size) {
   const q = [...list]
-  await Promise.all(Array.from({ length: Math.min(size, q.length) }, async () => { while (q.length && !stopped) { const j = q.shift(); await runOne(process.execPath, [j.file], j.name, j.art, j.env) } }))
+  await Promise.all(Array.from({ length: Math.min(size, q.length) }, async () => { while (q.length && !stopped) { const j = q.shift(); await runOne(process.execPath, [j.file], j.name, j.art) } }))
 }
-// Aufträge: ein Test mit teile: n wird zu n Aufträgen „name:1“ … „name:n“
-const JOBS = chosen.flatMap(t => t.teile ? Array.from({ length: t.teile }, (_, k) => ({ ...t, name: `${nameOf(t)}:${k + 1}`, env: { HUB_TEIL: String(k + 1) }, allein: t.allein?.includes(k + 1) })) : [{ ...t, name: nameOf(t), env: {}, allein: !!t.allein }])
+const JOBS = chosen.map(t => ({ ...t, name: nameOf(t), allein: !!t.allein }))
 const nodeT = JOBS.filter(t => t.art === 'node'), browserT = JOBS.filter(t => t.art === 'browser')
 console.log(`${chosen.length} Tests: ${nodeT.length} ohne Browser (${NODE_POOL} parallel), ${browserT.length} Browser-Aufträge (${BROWSER_POOL} gleichzeitig)\n`)
 // Browser-Tests prüfen dist/hub: vorher einmal frisch bauen (dauert ~1 s), damit sie den aktuellen Code testen

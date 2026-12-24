@@ -27,7 +27,7 @@ Unity Personal ist kostenlos, solange Umsatz und Finanzierung in 12 Monaten unte
 
 - **Ein Unity-Projekt für alle Spiele:** `unity/GameCreationHub/`, je Spiel ein Ordner `Assets/Spiele/<Name>/`. Modelle, Shader und Waffen-Code liegen so nur einmal auf der Platte. Nachteil: Ein Fehler im gemeinsamen Code trifft alle Spiele, deshalb wird vor jedem Speichern gebaut.
 - **Spiellogik in C#**, Werte aus JSON.
-- **Level entstehen per Editor-Skript** aus `Assets/Daten/`. `tools/unity/export-haeuserkampf.mjs` liefert schon Straße von Mission 1, Waffen, Aufsätze, Gegner und alle sechs Missionstexte.
+- **Level entstehen per Editor-Skript** aus `Assets/Daten/`. Die JSON-Dateien stammen aus dem Browser-Spiel und sind seit dem 24.12.2026 selbst die Quelle (die Exporter sind entfernt).
 - **Claude im Editor:** Unity CLI mit dem Paket `com.unity.pipeline` (noch experimentell). `unity eval` führt C# im offenen Editor aus, `unity test` und `unity build` prüfen. Reicht das nicht, gibt es das freie „MCP for Unity“ (MIT).
 - **Modelle:** zuerst die vorhandene CC0-Bibliothek und freie CC0-Modelle, dann der Asset Store. Dateien aus dem Asset Store kommen nie ins Repo, denn es ist öffentlich. Im Repo steht nur eine Liste mit Link.
 
@@ -64,13 +64,12 @@ Von j am 24.12. neu festgelegt: erst Hub und Motocross, dann Pause. Alles darunt
 |---|---|---|
 | 0. Einrichten | Unity CLI, Editor 6.3, HDRP | fertig |
 | 1. Häuserkampf-Straße | Mission 1 bei Abendlicht, begehbar | fertig, 65–80 Bilder/s in Full HD (`docs/bilder/unity/`) |
-| 2. Hub | Unity-Spiele starten, neu anlegen und im Chat ändern | in Arbeit (Hub-Thread) |
-| 3. Motocross | Etappe 1 Fahrgefühl, Etappe 2 Grafik, Staub, Ton (`2026-12-24-motocross-etappe-2.md`) | Etappe 1 fertig: fahrbar, 139 Bilder/s |
-| **Pause** | | |
-| 4. Mission 1 spielbar | Laufen, Gewehr, fünf KORDON-Typen, Ziele, Gegenangriff; bessere Autos und Trümmer | wartet |
-| 5. Häuserkampf komplett | Alle Missionen, Waffen, Aufsätze | wartet |
-| 6. Pass 17 (Rallye), Falllinie (MTB) | auf der Gelände- und Fahrbasis aus Motocross | wartet |
-| 7. Straßenrausch, Nachtflut, Schrott-Derby, Sternensprung | Rest | wartet |
+| 2. Hub | Unity-Spiele starten, neu anlegen und im Chat ändern | fertig |
+| 3. Motocross | Etappe 1 Fahrgefühl, Etappe 2 Grafik, Staub, Ton (`2026-12-24-motocross-etappe-2.md`) | fertig (PR 44) |
+| 4. Mission 1 spielbar | Laufen, Gewehr, fünf KORDON-Typen, Ziele, Gegenangriff; bessere Autos und Trümmer | fertig (PR 51), Autos und Trümmer im Feinschliff |
+| 5. Häuserkampf komplett | Alle Missionen, Waffen, Aufsätze | fertig (PR 55), 72–81 Bilder/s |
+| 6. Pass 17 (Rallye), Falllinie (MTB) | auf der Gelände- und Fahrbasis aus Motocross | fertig (PR 51) |
+| 7. Straßenrausch, Nachtflut, Schrott-Derby, Sternensprung | Rest | fertig (PR 53, 54, 56, 57), Feinschliff läuft |
 
 Jede Browser-Version bleibt spielbar, bis ihr Ersatz da ist. Die Gegner bleiben in Art und Verhalten, wie sie sind, bis j etwas anderes sagt.
 

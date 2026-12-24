@@ -1,0 +1,8 @@
+{
+  "title": "Inselreiche",
+  "pitch": "Brettspiel für zwei Teams an einem Laptop: Insel besiedeln, Burgen bauen, Schlachten schlagen und den Drachen nicht wecken. Wer zuerst 12 Ruhm hat, gewinnt.",
+  "genre": "Brettspiel",
+  "szene": "Assets/Spiele/inselreiche/Erzeugt/Inselreiche.unity",
+  "bild": "vorschau.jpg",
+  "tasten": [["Maus", "alles anklicken"], ["Rechte Maustaste ziehen", "Brett drehen"], ["Mausrad", "näher, weiter"], ["Leertaste", "würfeln, weiter"], ["K", "Seekarte von oben"], ["Esc", "abbrechen, Menü"]]
+}
