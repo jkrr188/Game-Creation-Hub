@@ -1,0 +1,9 @@
+{
+  "title": "Häuserkampf",
+  "pitch": "Eine zerschossene Berliner Straße in der Abendsonne. Lauf durch die Kulisse der ersten Mission.",
+  "genre": "Ego-Shooter",
+  "szene": "Assets/Spiele/haeuserkampf/Strasse.unity",
+  "bild": "vorschau.jpg",
+  "bauen": "Strasse.Bauen",
+  "programm": "Strasse.Programm"
+}

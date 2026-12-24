@@ -1,5 +1,5 @@
 // Flammen: Bildfolge in Schleife, Farbe aus der Hitze. UV0 = Ecke, UV1 = Phase, Breite, Höhe, Helligkeit
-Shader "Haeuserkampf/Feuer"
+Shader "Basis/Feuer"
 {
     Properties { _Bild("Bild", 2D) = "white" {} _Nits("Nits", Float) = 11000 }
     HLSLINCLUDE

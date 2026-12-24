@@ -82,7 +82,7 @@ Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com),
 - Mid poly dirt bike von danilloribeiro (CC-BY 4.0, https://sketchfab.com/3d-models/mid-poly-dirt-bike-3009c80ec6cc47fcaad27cf96f2a0822) → games/dreckflug-mx/assets/mid-poly-dirt-bike/
 - Grass 001 von ambientCG (CC0, https://ambientcg.com/a/Grass001) → games/dreckflug-mx/assets/grass-001/
 
-## Unity-Fassung Häuserkampf (`unity/GameCreationHub/Assets/Spiele/Haeuserkampf/`)
+## Unity-Fassung Häuserkampf (`unity/GameCreationHub/Assets/Spiele/haeuserkampf/`)
 
 Modelle, Böden, Schäden und Himmel (alles CC0, Ordner `CC0/`, maschinenlesbar in `CC0/herkunft.json`):
 - `asphalt_02` „Asphalt 02“ – Poly Haven von Rob Tuytel – CC0 – https://polyhaven.com/a/asphalt_02
@@ -103,7 +103,7 @@ Modelle, Böden, Schäden und Himmel (alles CC0, Ordner `CC0/`, maschinenlesbar 
 - `barrel_03` „Barrel 03“ – Poly Haven von Serhii Khromov – CC0 – https://polyhaven.com/a/barrel_03
 - `wooden_military_crate` „Wooden Military Crate“ – Poly Haven von Prabhjinder Singh – CC0 – https://polyhaven.com/a/wooden_military_crate
 - `covered_car` „Covered Car“ – Poly Haven von MP – CC0 – https://polyhaven.com/a/covered_car
-- `belfast_sunset_puresky` „Belfast Sunset (Pure Sky)“ – Poly Haven von Greg Zaal, Dimitrios Savva, Jarod Guest – CC0 – https://polyhaven.com/a/belfast_sunset_puresky
+- `belfast_sunset_puresky` „Belfast Sunset (Pure Sky)“ – Poly Haven von Greg Zaal, Dimitrios Savva, Jarod Guest – CC0 – https://polyhaven.com/a/belfast_sunset_puresky (gemeinsam genutzt, liegt in `Assets/Basis/CC0/`)
 - `AsphaltDamage001` „AsphaltDamage001“ – ambientCG von Lennart Demes – CC0 – https://ambientcg.com/a/AsphaltDamage001
 
 Autos (CC0, Nozich auf Sketchfab, Ordner `CC0/autos/`, im Editor umgebaut: Schriftzüge entfernt, neue Materialien, Beulen, Brandschäden):
@@ -113,4 +113,11 @@ Autos (CC0, Nozich auf Sketchfab, Ordner `CC0/autos/`, im Editor umgebaut: Schri
 - `limousine_b.glb` „Tofaş Şahin (Fiat 131)“ – Nozich – CC0 – https://sketchfab.com/3d-models/b659e65f80bb4cf38c6756b7cc9ee244
 - `klein.glb` „Renault 5 (1972)“ – Nozich – CC0 – https://sketchfab.com/3d-models/04355f610a4f4d01a0c85773c6018ab4
 
-Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, Feuer) in `Texturen/`: erzeugt mit `tools/unity/texturen.py` – CC0. Häuser, Sandsäcke, Barrikaden, Laternen, Mannschaftswagen: eigener Code in `Editor/`, MIT.
+Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, Feuer) in `Texturen/`: erzeugt mit `unity/werkzeuge/texturen.py` – CC0. Häuser, Sandsäcke, Barrikaden, Laternen, Mannschaftswagen: eigener Code in `Editor/`, MIT.
+
+## Unity-Fassung Motocross (`unity/GameCreationHub/Assets/Spiele/motocross/`)
+
+- `CCBY/motorrad.glb` „2 stroke dirt-bike“ – moto man 135 – CC-BY 4.0 – https://sketchfab.com/3d-models/2-stroke-dirt-bike-703c2391f70c47bea4f86412c8b4738b (geändert: in Rahmen, Lenkung, Gabel, Schwinge und Räder zerlegt, vereinfacht, neue Materialien)
+- `CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 – https://sketchfab.com/3d-models/motocross-helmet-final-b8487c414e6641eda2bb4c952d3772f7 (geändert: Markenaufkleber entfernt, umgefärbt)
+- Himmel `belfast_sunset_puresky` (siehe oben) und Böden aus der Textur-Bibliothek `assets/library/` (CC0, Quellen oben)
+- Fahrer, Strecke, Startbogen, Motorklang: eigener Code, MIT. Trikot, Hose, Banner in `Texturen/`: erzeugt mit `unity/werkzeuge/motocross-texturen.py` – CC0

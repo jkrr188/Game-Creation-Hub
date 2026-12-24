@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 /// Alles Erzeugte landet in Assets/Erzeugt (nicht im Repo). Gleiche Daten → gleiche Straße.
 public static class Strasse
 {
-    public const string Szene = Materialien.Aus + "/Strasse.unity"; const float KANTE = .15f, HB = 5.5f, GW = 3.4f, AUSSEN = 128;
+    public const string Szene = Materialien.Spiel + "/Strasse.unity"; const float KANTE = .15f, HB = 5.5f, GW = 3.4f, AUSSEN = 128;
     static Transform welt; static NetzLager lager; static readonly Dictionary<string, (Mesh m, Material[] mat)> teile = new(); static readonly Dictionary<string, Material[]> modellMat = new(); static JObject D; static float[] sx, sz;
 
     static Vector3 V(JToken t) => new((float)t[0], (float)t[1], (float)t[2]);

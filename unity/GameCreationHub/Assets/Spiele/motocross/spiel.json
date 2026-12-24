@@ -1,0 +1,9 @@
+{
+  "title": "Motocross",
+  "pitch": "Eine Runde, zwölf Sprünge, ein Motorrad. Gas, Gewicht und Neigung in der Luft entscheiden über die Landung.",
+  "genre": "Rennspiel",
+  "szene": "Assets/Spiele/motocross/Motocross.unity",
+  "bild": "vorschau.jpg",
+  "bauen": "MotocrossBau.Bauen",
+  "programm": "MotocrossBau.Programm"
+}

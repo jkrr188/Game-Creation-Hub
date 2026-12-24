@@ -1,6 +1,6 @@
 // Rauchsäulen und Staub ohne Partikelsystem: jedes Viereck lebt im Shader (steigt, wächst, dreht sich, vergeht).
 // UV0 = Ecke, UV1 = Phase, Lebensdauer, Startgröße, Endgröße, UV2 = Steighöhe, Drift X, Drift Z, Dichte
-Shader "Haeuserkampf/Rauch"
+Shader "Basis/Rauch"
 {
     Properties { _Bild("Bild", 2D) = "white" {} _Farbe("Farbe", Color) = (.16,.145,.13,1) [HDR] _Sonne("Sonne", Color) = (5200,2700,1300,1) [HDR] _Himmel("Himmel", Color) = (900,950,1150,1) }
     HLSLINCLUDE

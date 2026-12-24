@@ -33,7 +33,7 @@ public class Fotograf : MonoBehaviour
     };
     static string Arg(string n) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, n); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void Los() { Aktiv = false; if (Arg("-fotos") == null && Arg("-messen") == null && Arg("-vergleich") == null) return; Aktiv = true; new GameObject("Fotograf").AddComponent<Fotograf>(); }
+    static void Los() { Aktiv = false; if (!FindAnyObjectByType<Rundgang>()) return; if (Arg("-fotos") == null && Arg("-messen") == null && Arg("-vergleich") == null) return; Aktiv = true; new GameObject("Fotograf").AddComponent<Fotograf>(); }
 
     IEnumerator Start()
     {

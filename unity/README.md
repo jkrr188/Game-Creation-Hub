@@ -1,28 +1,44 @@
-# Unity-Fassung (Häuserkampf, Mission 1)
+# Unity-Spiele
 
-Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Projekt: `unity/GameCreationHub`. Plan: `docs/superpowers/specs/2026-12-24-unity-umstieg-design.md`.
+Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele: `unity/GameCreationHub`. Plan: `docs/superpowers/specs/2026-12-24-unity-umstieg-design.md`.
+
+| Spiel | Ordner | Bauen im Menü | Stand |
+|---|---|---|---|
+| Häuserkampf | `Assets/Spiele/haeuserkampf` | Häuserkampf → Straße neu bauen | Kulisse zum Durchlaufen |
+| Motocross | `Assets/Spiele/motocross` | Motocross → Strecke neu bauen | fahrbar, Grafik kommt in Etappe 2 |
 
 ## Zum ersten Mal öffnen
 1. Projekt in Unity öffnen (`Add project from disk`). Der erste Import dauert ein paar Minuten.
-2. Menü **Häuserkampf → Straße neu bauen** (etwa 1 Minute). Danach `Assets/Erzeugt/Strasse.unity` öffnen und Play drücken.
-
-Laufen mit WASD, Umsehen mit der Maus, Umschalt = rennen, F1 = Bildrate, Esc = Maus frei.
+2. Im Menü das Spiel bauen (je etwa 1 Minute), die Szene aus `spiel.json` öffnen und Play drücken.
 
 ## Was wo liegt
-- `Assets/Daten/haeuserkampf/strasse-m1.json`: Vorgabe aus dem Browser-Spiel (Meter, X = Ost, Z = Nord).
-- `Assets/Spiele/Haeuserkampf/Editor/`: Bau-Skripte. `Strasse.cs` steuert alles, `Haus.cs`, `Autos.cs`, `Requisiten.cs` bauen die Netze, `Materialien.cs` und `Licht.cs` das Aussehen.
-- `Assets/Spiele/Haeuserkampf/CC0/`: fremde Modelle und Texturen (nur CC0, Quellen in `CREDITS.md`), nachladen mit `node tools/unity/cc0-laden.mjs`.
-- `Assets/Spiele/Haeuserkampf/Texturen/`: eigene Texturen, neu rechnen mit `python3 tools/unity/texturen.py [abschnitt …]`.
-- `Assets/Erzeugt/`: Ergebnis des Bau-Skripts, nicht im Repo. Nie von Hand ändern, der nächste Bau überschreibt es.
+- `Assets/Spiele/<slug>/spiel.json`: Titel, Kurztext, Genre, Szene, Bild. Dazu `bauen` und `programm`: die Methoden, die Szene und Linux-Programm erzeugen (`-executeMethod`).
+- `Assets/Spiele/<slug>/Editor` baut die Szene, `Laufzeit` läuft im Spiel. Die `.unity`-Szenen werden erzeugt und liegen nicht im Repo.
+- `Assets/Basis/`: gemeinsam für alle Spiele. `Stimmung.cs` (Licht, Himmel, Nebel, Nachbearbeitung), `Stoffe.cs` (Materialien, auch aus `assets/library`), `Netz.cs` und `Form.cs` (Netze aus Code), `Glb.cs` (GLB lesen), `Fotograf.cs`, Rauch und Feuer.
+- `Assets/Erzeugt/`: Ergebnis der Bau-Skripte, nicht im Repo. Nie von Hand ändern, der nächste Bau überschreibt es.
+- `unity/werkzeuge/`: `cc0-laden.mjs` (fremde CC0-Dateien nachladen), `texturen.py`, `motocross-texturen.py`, `motorrad-zerlegen.py`. Quellen aller fremden Dateien: `CREDITS.md`.
+
+## Motocross
+| | Tastatur | Gamepad |
+|---|---|---|
+| Gas / Bremse | W / S | RT / LT |
+| Lenken, in der Luft Whip | A / D | linker Stick |
+| In der Luft Nase hoch / runter | W / S | linker Stick |
+| Zurücklehnen · Handbremse | Umschalt · Leertaste | Stick zurück · – |
+| Trick (in der Luft halten) · Scrub | E · G | A · X |
+| Zurücksetzen · Neustart | R · N oder Rücktaste | B · Back |
+| Kamera · Regler · Pause | C · F2 · Esc | Y · – · Start |
+
+`Strecke.cs` plant Strecke und Gelände: Jeder Sprung wird so berechnet, dass man mit dem Tempo davor im Landehang ankommt. `Fahrwerk.cs` rechnet in festen 1/60-s-Schritten, Werte und Verfahren aus `src/kit/moto`. `Fahrtest.cs` lässt einen sauberen Bot und zwölf ungenaue Fahrer fahren und schreibt Rundenzeit, Stürze und Sprungweiten auf.
 
 ## Ohne Fenster (Unity = Pfad zum Editor, in `unity/GameCreationHub`)
-| Zweck | Aufruf |
-|---|---|
-| Straße bauen | `Unity -batchmode -quit -force-vulkan -projectPath . -executeMethod Strasse.Bauen` |
-| Nur Licht und Materialien | `… -executeMethod Strasse.NurLicht` |
-| Bilder 1920 × 1080 | `Unity -batchmode -force-vulkan -projectPath . -executeMethod Strasse.Bilder -fotos <ordner> [-nur start,mitte]` (ohne `-quit`) |
-| Programm bauen | `… -quit … -executeMethod Strasse.Programm` → `Build/Haeuserkampf/` |
-| Laufen prüfen | `Build/Haeuserkampf/Haeuserkampf -batchmode -laufprobe` |
-| Bildrate messen | `Build/Haeuserkampf/Haeuserkampf -messen <datei>` |
+| Zweck | Häuserkampf | Motocross |
+|---|---|---|
+| Szene bauen | `Unity -batchmode -quit -force-vulkan -projectPath . -executeMethod Strasse.Bauen` | `… MotocrossBau.Bauen` |
+| Nur Licht und Materialien | `… Strasse.NurLicht` | – |
+| Bilder 1920 × 1080 (ohne `-quit`) | `… Strasse.Bilder -fotos <ordner> [-nur start,mitte]` | `… MotocrossBau.Bilder -fotos <ordner> [-nur sprung,nah]` |
+| Programm bauen | `… Strasse.Programm` → `Build/Haeuserkampf/` | `… MotocrossBau.Programm` → `Build/motocross/` |
+| Prüfen | `Haeuserkampf -batchmode -laufprobe` | `motocross -batchmode -nographics -fahrtest <datei>`, `motocross -probe <bild.png>` (Tasten, Gamepad, Anzeigen) |
+| Bildrate messen | `Haeuserkampf -messen <datei>` | `motocross -messen <datei>` |
 
 Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only` davor.
