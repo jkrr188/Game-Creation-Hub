@@ -65,7 +65,7 @@ def lack():
         f.poly((250, 250, 246), *[(A(a), v) for a, v in ((m - .30, .485), (m + .30, .485), (m + .30, .815), (m - .30, .815))])
         f.text('PASS 17 RALLYE', A(m), .868, .050, GOLD)
         f.text('17', A(m), .650, .235, SCHWARZ, 'ExtraBold')
-        f.text('VUK SPORT', A(3.42), .85, .085, WEISS)
+        f.text('VUK SPORT', A(3.42), .752, .085, WEISS)
         f.text('BURA', A(.62), .770, .085, BLAU)
         f.text('reifen', A(.62), .700, .035, SCHWARZ, 'BoldItalic')
         f.text('KARST ÖL', A(2.12), .40, .055, WEISS)
