@@ -4,15 +4,12 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 
 | Spiel | Ordner | Bauen im Menü | Stand |
 |---|---|---|---|
-| Häuserkampf | `Assets/Spiele/haeuserkampf` | Häuserkampf → Straße neu bauen | sechs Missionen; Mission 1 in Unity geprüft (70–82 Bilder/s) |
-| Straßenrausch | `Assets/Spiele/strassenrausch` | Straßenrausch → Alles neu bauen | Einsätze s1–s3 mit Combos, Shooter und Schauplätze vom Häuserkampf (in Unity noch nicht geprüft) |
+| Häuserkampf | `Assets/Spiele/haeuserkampf` | Häuserkampf → Straße neu bauen | Mission 1 „Erste Barrikade“, in Unity geprüft (70–82 Bilder/s) |
 | Motocross | `Assets/Spiele/motocross` | Motocross → Strecke neu bauen | fahrbar, 2,1 km mit Wald, Fahrerlager, Zuschauern und Ego-Sicht (Etappe 2) |
+| Inselreiche | `Assets/Spiele/inselreiche` | Hub → Bauen (Bauplan) | Brettspiel für zwei Teams an einem Laptop, ganze Partie spielbar |
 | Pass 17 (Rallye) | `Assets/Spiele/rallye` | `Rallye.RallyeBau.Bauen` | drei Prüfungen, Cockpit, Beifahrer, in Unity geprüft (70–117 Bilder/s) |
 | Falllinie (MTB) | `Assets/Spiele/falllinie` | `Falllinie.FalllinieBau.Bauen` | drei Abfahrten, in Unity geprüft (63–65 Bilder/s) |
-| Nachtflut | `Assets/Spiele/nachtflut` | `NachtflutBau.Bauen` | drei Einsätze gegen Infizierte (in Unity noch nicht geprüft) |
 | Schrott-Derby | `Assets/Spiele/schrott-derby` | `Derby.DerbyBau.Bauen` | Wellen, Boss, drei Kameras, in Unity geprüft (67 Bilder/s) |
-| Sternensprung | `Assets/Spiele/sternensprung` | `Sternensprung.SternBau.Bauen` | vier Level (in Unity noch nicht geprüft) |
-| Inselreiche | `Assets/Spiele/inselreiche` | Hub → Bauen (Bauplan) | Brettspiel für zwei Teams an einem Laptop, ganze Partie spielbar |
 
 ## Zum ersten Mal öffnen
 1. Projekt in Unity öffnen (`Add project from disk`). Der erste Import dauert ein paar Minuten.
@@ -42,6 +39,12 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 
 `Helmsicht.cs` ist die Ego-Kamera: Augenpunkt fest am Motorrad, damit Lenker, Hände und Kotflügel immer im Bild sind. Wackeln und Unschärfe hängen am Regler „Kameraeffekte“ (0 = aus).
 
+## Inselreiche
+Regeln, Aufbau und Look: `docs/superpowers/specs/2026-12-24-inselreiche-design.md`. Alle Zahlen stehen in `Skripte/Regeln/Typen.cs` (Klasse `Zahlen`).
+- Regeln geändert? `dotnet run -c Release --project unity/werkzeuge/inselreiche-test` spielt 3000 Partien Computer gegen Computer. Es muss „GRÜN“ melden, die Mitte soll bei 7 bis 11 Runden liegen.
+- Bilderprobe des fertigen Programms: `-inselProbe <Ordner>`, Auswahl mit `-inselNur titel,spiel,wetter,nah,bauen,kampf,drache,auftritt,ende`. Bildraten und Fehler stehen in `bericht.txt`.
+- Klänge und Wetterbilder rechnen `unity/werkzeuge/inselreiche-klang.py` und `inselreiche-wetter.py`.
+
 ## Häuserkampf
 `Assets/Basis/Kampf` ist die gemeinsame Grundlage aller Ego-Shooter: `Vertrag.cs` (wer was voneinander weiß), `Spieler` (Bewegung, Klang der Welt), `Einsatz` (Ziele, Wertung, Spielstand, Waffenschrank, Ablauf), `Anzeige` (HUD und Menüs, eigene Zeichenschicht über IMGUI). Ein Spiel leitet von `Spielablauf` ab und nennt seine Kampagne, siehe `Haeuserkampf.cs`.
 
@@ -49,20 +52,14 @@ Neue Mission: Klasse wie `Laufzeit/Mission1.cs` (`Aufbau`, `Phase`, `Schritt`) u
 
 Startschalter: `-mission 1`, `-stufe 0` bis `2`. Ego-Bilder: `-fotos <ordner> -nur menue,huefte,visier,gegner,gefecht,ergebnis`.
 
-## Inselreiche
-Regeln, Aufbau und Look: `docs/superpowers/specs/2026-12-24-inselreiche-design.md`. Alle Zahlen stehen in `Skripte/Regeln/Typen.cs` (Klasse `Zahlen`).
-- Regeln geändert? `dotnet run -c Release --project unity/werkzeuge/inselreiche-test` spielt 3000 Partien Computer gegen Computer. Es muss „GRÜN“ melden, die Mitte soll bei 7 bis 11 Runden liegen.
-- Bilderprobe des fertigen Programms: `-inselProbe <Ordner>`, Auswahl mit `-inselNur titel,spiel,wetter,nah,bauen,kampf,drache,auftritt,ende`. Bildraten und Fehler stehen in `bericht.txt`.
-- Klänge und Wetterbilder rechnen `unity/werkzeuge/inselreiche-klang.py` und `inselreiche-wetter.py`.
-
 ## Ohne Fenster (Unity = Pfad zum Editor, in `unity/GameCreationHub`)
 | Zweck | Häuserkampf | Motocross |
 |---|---|---|
-| Szene bauen | `Unity -batchmode -quit -force-vulkan -projectPath . -executeMethod Strasse.Bauen [-einsatz m2]` (ohne `-einsatz` alle sechs Missionen) | `… MotocrossBau.Bauen` |
+| Szene bauen | `Unity -batchmode -quit -force-vulkan -projectPath . -executeMethod Strasse.Bauen` | `… MotocrossBau.Bauen` |
 | Nur Licht und Materialien | `… Strasse.NurLicht` | – |
 | Bilder 1920 × 1080 (ohne `-quit`) | `… Strasse.Bilder -fotos <ordner> [-nur start,mitte]` | `… MotocrossBau.Bilder -fotos <ordner> [-nur sprung,nah]` |
 | Programm bauen | `… Strasse.Programm` → `Build/Haeuserkampf/` | `… MotocrossBau.Programm` → `Build/motocross/` |
-| Prüfen | `Haeuserkampf -probe <bild.png>` (mit Fenster): Tasten, ganze Mission 1 mit Testspieler, Zwischenstand; mit `-mission <n>` ein anderer Einsatz; Prüfzeilen in `<bild>.txt` | `motocross -batchmode -nographics -fahrtest <datei>`, `motocross -probe <bild.png>` (Tasten, Gamepad, Anzeigen) |
+| Prüfen | `Haeuserkampf -probe <bild.png>` (mit Fenster): Tasten, ganze Mission 1 mit Testspieler, Zwischenstand; Prüfzeilen in `<bild>.txt` | `motocross -batchmode -nographics -fahrtest <datei>`, `motocross -probe <bild.png>` (Tasten, Gamepad, Anzeigen) |
 | Bildrate messen | `Haeuserkampf -messen <datei>` | `motocross -messen <datei>` |
 
 Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only` davor.
@@ -75,10 +72,8 @@ Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __V
 | `fahrtest` | Motocross: Sprünge, Whips, Tastatur |
 | `rallyetest` | Rallye: Bots und Tastatur-Fahrer auf allen drei Prüfungen |
 | `mtbtest` | MTB: Linie, Sprünge, Pumpen, Bremsen |
-| `kampftest` | Ego-Shooter: Verhalten der Gegner, Mission 1 gegen einen Bot; mit `-- alles` auch m2–m6, Straßenrausch und Combos |
-| `nachttest` | Nachtflut: Horde und drei Einsätze mit Bots |
+| `kampftest` | Ego-Shooter: Verhalten der Gegner, Mission 1 gegen einen Bot |
 | `derbytest` | Schrott-Derby: Fahrgefühl, Bot-Gefechte, Boss, Regler am Anschlag, Klang |
-| `sterntest` | Sternensprung: Sprünge, Sterne, Plattformen, Kamera, Bot in allen Leveln |
 
 Im Programm: `rallye -strecke 0|1|2` mit `-probe`, `-fotos`, `-messen`, `-rallyetest`; `falllinie` mit denselben Schaltern und `-mtbtest`.
 

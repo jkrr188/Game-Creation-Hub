@@ -53,8 +53,6 @@ namespace Figur
         /// Zittern der Infizierten, kleine Unterschiede im Atmen
         public float eigen;
         public bool infiziert;
-        /// Zivilisten und Begleiter ohne Waffe: Arme schwingen mit, in Deckung schützen die Hände den Kopf
-        public bool zivil;
 
         // ---------- Innerer Zustand ----------
         class Fuss
@@ -398,7 +396,6 @@ namespace Figur
             // Schlüsselbeine gehen ein Stück mit
             Haenge(K.SchulterL, C * Quaternion.Euler(0, 6 * zielen, 0));
             Haenge(K.SchulterR, C * Quaternion.Euler(0, 0, 0));
-            if (zivil) { Haende(sprint); return; }
             if (m.art == Waffenart.Keine) { Klauen(); return; }
 
             float rs = rueck.z, rn = rueck.y;
@@ -516,22 +513,6 @@ namespace Figur
             var d = C * Quaternion.LookRotation(new Vector3(0, Mathf.Lerp(.9f, -.3f, vor), Mathf.Lerp(-.3f, 1, vor)), new Vector3(.9f, .2f, .1f));
             ld = Quaternion.Slerp(ld, d, hol * (1 - zur));
             pol = Vector3.Lerp(pol, C * new Vector3(-1, .1f, .25f), hol * (1 - zur));
-        }
-
-        void Haende(float sprint)
-        {
-            float ph = phase * Mathf.PI * 2, eng = Mathf.Max(sprint, Weich(2, 4.6f, lokalWeich.magnitude)), duck = ducken;
-            var halb = Quaternion.Slerp(Quaternion.identity, dreh[(int)K.Brust], .5f);
-            for (int i = 0; i < 2; i++)
-            {
-                float s = i == 0 ? -1 : 1, schwung = Mathf.Sin(ph + (i == 0 ? 0 : Mathf.PI)) * laufen;
-                K o = i == 0 ? K.SchulterL : K.SchulterR;
-                var sch = ort[(int)o] + dreh[(int)o] * m.ab[(int)(o + 1)];
-                var p = Vector3.Lerp(new Vector3(s * .07f, -.49f, .06f + schwung * .17f), new Vector3(-s * .02f, -.24f + schwung * .06f, .24f + schwung * .15f), eng);
-                p = Vector3.Lerp(p, new Vector3(-s * .07f, .10f, .24f), duck * (1 - eng));
-                var finger = Vector3.Lerp(Vector3.Lerp(new Vector3(0, -1, .2f), new Vector3(0, .15f, 1), eng), new Vector3(-s * .3f, 1, -.1f), duck * (1 - eng));
-                Hand(i, sch + halb * p, Quaternion.LookRotation(halb * finger, new Vector3(-s, .3f, 0)), new Vector3(s * .5f, -.8f, -.6f), true);
-            }
         }
 
         void Klauen()

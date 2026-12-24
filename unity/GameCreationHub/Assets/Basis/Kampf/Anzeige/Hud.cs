@@ -72,13 +72,8 @@ namespace Kampf
             Form("raute", new Rect(m.ort.x - g / 2 - 1, m.ort.y - g / 2, g + 2, g + 2), Color.black.Mit(.4f * a));
             Form(m.gegner ? "raute-voll" : "raute", new Rect(m.ort.x - g / 2, m.ort.y - g / 2, g, g), c.Mit(a));
             if (m.gegner) return;
-            // Dunkle Schilder: Vor hellem Himmel wäre die Schrift sonst nicht zu lesen
-            string weit = Mathf.RoundToInt(m.meter) + " m";
-            float bT = Breite(m.text, 18, Schnitt.Halbfett) + 16, bM = Breite(weit, 18) + 14;
-            if (!string.IsNullOrEmpty(m.text)) Flaeche(new Rect(m.ort.x - bT / 2, m.ort.y - 39, bT, 25), Color.black.Mit(.5f * a));
-            Flaeche(new Rect(m.ort.x - bM / 2, m.ort.y + 13, bM, 24), Color.black.Mit(.45f * a));
             Text(m.ort.x, m.ort.y - 26, m.text, 18, Papier.Mit(a), Schnitt.Halbfett, Rand.Mitte, true);
-            Text(m.ort.x, m.ort.y + 25, weit, 18, Papier.Mit(.85f * a), Schnitt.Normal, Rand.Mitte, true);
+            Text(m.ort.x, m.ort.y + 25, Mathf.RoundToInt(m.meter) + " m", 18, Papier.Mit(.85f * a), Schnitt.Normal, Rand.Mitte, true);
         }
 
         static readonly string[] HIMMEL = { "N", "NO", "O", "SO", "S", "SW", "W", "NW" };

@@ -12,8 +12,7 @@ namespace Kampf
         readonly Einsatz e;
         readonly NavMeshPath weg = new();
         int ecke;
-        float neuerWeg, haengt, taste, springt, ausweichen, warten;
-        bool holen;
+        float neuerWeg, haengt, taste, springt, ausweichen;
         Vector3 alterOrt;
         public Gegner Ziel { get; private set; }
         /// Der Bot läuft, ohne zu schießen (Bilder)
@@ -40,10 +39,8 @@ namespace Kampf
                 }
             }
             if (k.waffen.Magazin == 0 || !Ziel && k.waffen.Magazin < 12) i.waffe.laden = true;
-            var stelle = Stelle();
-            if (stelle == Platz.Bleib) i.laufen = Vector2.zero; // Hände am Zünder, in der Stellung oder auf den Begleiter warten
-            else if (!Ziel || weit > 32 || stelle == Platz.Zurueck) Laufe(dt, Ziel != null, ref i);
-            else { ausweichen += dt; i.laufen.x = Mathf.Sin(ausweichen * 1.3f) * .7f; }
+            if (!Ziel || weit > 32) Laufe(dt, Ziel != null, ref i);
+            else if (weit < 32) { ausweichen += dt; i.laufen.x = Mathf.Sin(ausweichen * 1.3f) * .7f; }
             i.benutzen = Benutzt();
             i.waffe.blick = i.blick;
             return i;
@@ -53,31 +50,6 @@ namespace Kampf
         {
             foreach (var z in e.Kette.ziele) if (z.stand == Zielkette.Stand.Aktiv && z.werte.typ == "benutzen" && e.Nah(z.werte)) return true;
             return false;
-        }
-        enum Platz { Frei, Bleib, Zurueck }
-        /// Muss er wegen des Ziels stehen bleiben oder zurück, auch wenn gerade geschossen wird?
-        Platz Stelle()
-        {
-            var z = e.Kette?.Aktuell?.werte;
-            if (z == null || e.OrtVon(z.ort) is not { } ort) return Platz.Frei;
-            var hier = k.transform.position;
-            switch (z.typ)
-            {
-                case "benutzen":
-                    // Für den Griff nah heran, dann stehen: Wer vor dem Feind ausweicht, verliert den Zünder
-                    return Flach(ort - hier).magnitude < z.r * .8f && e.Nah(z) ? Platz.Bleib : Platz.Frei;
-                case "halten":
-                    float d = Flach(ort - hier).magnitude;
-                    return d > z.r * .6f ? Platz.Zurueck : Ziel ? Platz.Frei : d < z.r * .4f ? Platz.Bleib : Platz.Zurueck;
-                case "begleiten" when ((Zielkette.IWelt)e).Begleiter(z.wer, out var er):
-                    float ab = Vector3.Distance(er, hier);
-                    if (ab < 5) { warten = 0; holen = false; }
-                    if (ab > 18 || warten > 6) holen = true; // abgehängt oder hängen geblieben: zurück und ihn holen
-                    if (holen || Ziel || ab < 7) return Platz.Frei;
-                    warten += Time.deltaTime;
-                    return Platz.Bleib;
-                default: return Platz.Frei;
-            }
         }
         static Vector3 Zielpunkt(Gegner g)
         {
@@ -125,7 +97,6 @@ namespace Kampf
                 }
                 if (best != null) return best;
             }
-            if (holen && z.werte.typ == "begleiten" && ((Zielkette.IWelt)e).Begleiter(z.werte.wer, out var er)) return er;
             return e.OrtVon(z.werte.ort);
         }
         void Laufe(float dt, bool kaempft, ref SpielerEingabe i)
@@ -137,7 +108,7 @@ namespace Kampf
             var punkt = ziel;
             if (weg.status != NavMeshPathStatus.PathInvalid && weg.corners.Length > 1)
             {
-                while (ecke < weg.corners.Length - 1 && Flach(weg.corners[ecke] - hier).magnitude < .7f && Mathf.Abs(weg.corners[ecke].y - hier.y) < 1.2f) ecke++;
+                while (ecke < weg.corners.Length - 1 && Flach(weg.corners[ecke] - hier).magnitude < .7f) ecke++;
                 punkt = weg.corners[ecke];
             }
             var v = Flach(punkt - hier);
