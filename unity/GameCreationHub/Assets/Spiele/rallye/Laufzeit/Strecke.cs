@@ -94,7 +94,10 @@ namespace Rallye
                 if (t.art == 'G')
                 {
                     foreach (var (an, h, lang) in t.kuppen) Kuppen.Add(new Kuppe { s = s + an + lang / 2, h = h, laenge = lang, sprung = h / (lang * lang) > 7e-4f });
-                    int n = Mathf.RoundToInt(t.lang); for (int i = 0; i < n; i++) { kr.Add(0); st.Add(t.steigung); } s += n; continue;
+                    // Lange Geraden schlängeln sich ganz leicht (Radius um 300 m), wie es eine Bergstraße tut. Die Richtung am Ende bleibt gleich
+                    int n = Mathf.RoundToInt(t.lang), sinn = Kurven.Count % 2 == 0 ? 1 : -1; float wende = t.lang > 70 && s > 1 ? sinn / 300f : 0;
+                    for (int i = 0; i < n; i++) { kr.Add(wende * Mathf.Sin((i + .5f) / n * 2 * Mathf.PI)); st.Add(t.steigung); }
+                    s += n; continue;
                 }
                 // Krümmung steigt an, bleibt (oder wandert von r nach r2) und fällt wieder: so muss niemand das Lenkrad reißen
                 float a = t.grad * Mathf.Deg2Rad, k1 = 1 / t.r, k2 = 1 / t.r2, ein = Mathf.Clamp(Mathf.Min(t.r * .42f, a * .5f / Mathf.Max(k1, k2)), 6, 26), mitte = Mathf.Max(0, 2 * (a - ein * (k1 + k2) / 2) / (k1 + k2));
