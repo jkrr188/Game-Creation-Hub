@@ -58,7 +58,7 @@ function ausWelt(city, licht, { sperren, szenen, gegner, start, ziele, def, zeit
       ...city.hindernisse.map((h) => ({ art: 'parkluecke', ort: ort(h.x, h.z), yaw: yawFigur(h.yaw * GRAD), breite: m(h.w), tiefe: m(h.l) })),
       ...sperren.map((s) => ({ art: s.form, ort: ort(s.x, s.z), yaw: yawFigur(s.yaw || 0), breite: m(s.w), tiefe: m(s.d), hoehe: m(s.h) })),
     ],
-    szenen: szenen.map((s) => ({ art: s.name, ort: ort(s.x, s.z, s.y || 0), yaw: yawFigur(s.yaw || 0), brand: !!s.brand, ...(innen ? szenenArt(s) : {}) })),
+    szenen: szenen.map((s) => ({ art: s.name, ort: ort(s.x, s.z, s.y || 0), yaw: yawFigur(s.yaw || 0), brand: innen && s.name === 'barrikade' ? s.brand !== false : !!s.brand, ...(innen ? szenenArt(s) : {}) })),
     laternen: city.lights.filter((l) => l.strasse).map((l) => ({ ort: ort(l.pos[0], l.pos[2], l.pos[1]) })),
     gegner: gegner.map(alsGegner),
   }
