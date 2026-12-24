@@ -16,9 +16,10 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 - Hub-Chat-Internet: `WebSearch` + `WebFetch` nur für Code-Seiten (`WEB_HOSTS` in `tools/hub-server.mjs`). Gefundener Code nur mit MIT/ISC/BSD/Zlib/Apache-2.0/CC0/Unlicense nach `src/vendor/<name>/` (+ LICENSE, Zeile in `CREDITS.md`), nie zur Laufzeit nachladen.
 - Vorschau: `dist/hub/*` per `publish_files` auf das Artifact aus `artifact.json` (Slug + Version). Nach jedem Veröffentlichen `version` dort aktualisieren.
 
-## Unreal-Umstieg (ab 24.12.2026)
-- Alle Spiele und neue Spiele gehen nach Unreal 5.9, Plan und Reihenfolge: `docs/superpowers/specs/2026-12-24-unreal-umstieg-design.md`. Browser-Spiele bleiben, bis ihr Ersatz da ist.
-- `bash tools/unreal/pruefen.sh` prüft den Laptop (liest nur). `node tools/unreal/export-haeuserkampf.mjs` schreibt Straße, Waffen, Gegner und Missionen nach `unreal/Spielwerk/Daten/haeuserkampf/` (cm, X = Nord, Y = Ost); nach Änderungen am Häuserkampf neu laufen lassen. Test `tests/unreal.mjs`.
+## Unity-Umstieg (ab 24.12.2026)
+- Alle Spiele und neue Spiele gehen nach Unity 6.3 LTS mit HDRP, Plan und Reihenfolge: `docs/superpowers/specs/2026-12-24-unity-umstieg-design.md`. Browser-Spiele bleiben, bis ihr Ersatz da ist.
+- Ein Unity-Projekt für alle Spiele: `unity/GameCreationHub/`. Claude steuert den Editor mit der kostenlosen Unity CLI (`unity eval`, `unity test`, `unity build`).
+- `node tools/unity/export-haeuserkampf.mjs` schreibt Straße, Waffen, Gegner und Missionen nach `unity/GameCreationHub/Assets/Daten/haeuserkampf/` (Meter, X = Ost, Z = Nord); nach Änderungen am Häuserkampf neu laufen lassen. Test `tests/unity.mjs`.
 
 ## Spiel bauen oder ändern – zuerst lesen
 **Lies zuerst `docs/kit-api.md` und das passende Rezept in `docs/rezepte/`; `src/kit` nur bei Bedarf.**

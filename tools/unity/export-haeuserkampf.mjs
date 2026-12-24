@@ -1,17 +1,17 @@
-// Häuserkampf → Daten für das Unreal-Projekt (unreal/Spielwerk/Daten/haeuserkampf/*.json, Maße in cm, Achsen wie in Unreal).
-//   node tools/unreal/export-haeuserkampf.mjs            schreibt die Dateien
-//   node tools/unreal/export-haeuserkampf.mjs --pruefen  meldet nur, ob sie noch zum Browser-Spiel passen (Exit 1 = veraltet)
+// Häuserkampf → Daten für das Unity-Projekt (unity/GameCreationHub/Assets/Daten/haeuserkampf/*.json, Meter, Achsen wie in Unity).
+//   node tools/unity/export-haeuserkampf.mjs            schreibt die Dateien
+//   node tools/unity/export-haeuserkampf.mjs --pruefen  meldet nur, ob sie noch zum Browser-Spiel passen (Exit 1 = veraltet)
 import { build } from 'esbuild'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const ZIEL = fileURLToPath(new URL('../../unreal/Spielwerk/Daten/haeuserkampf/', import.meta.url))
+export const ZIEL = fileURLToPath(new URL('../../unity/GameCreationHub/Assets/Daten/haeuserkampf/', import.meta.url))
 
 /** → { 'strasse-m1.json': {…}, … } */
 export async function exportiere() {
-  const ordner = mkdtempSync(join(tmpdir(), 'unreal-')), aus = join(ordner, 'kern.mjs')
+  const ordner = mkdtempSync(join(tmpdir(), 'unity-')), aus = join(ordner, 'kern.mjs')
   try {
     await build({ entryPoints: [fileURLToPath(new URL('haeuserkampf-kern.mjs', import.meta.url))], bundle: true, format: 'esm', platform: 'node', outfile: aus, logLevel: 'error', banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" } })
     return (await import(pathToFileURL(aus).href)).default()
@@ -26,7 +26,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dateien = await exportiere()
   if (process.argv.includes('--pruefen')) {
     const alt = veraltet(dateien)
-    console.log(alt.length ? `Veraltet: ${alt.join(', ')} → node tools/unreal/export-haeuserkampf.mjs` : 'Unreal-Daten passen zum Browser-Spiel')
+    console.log(alt.length ? `Veraltet: ${alt.join(', ')} → node tools/unity/export-haeuserkampf.mjs` : 'Unity-Daten passen zum Browser-Spiel')
     process.exit(alt.length ? 1 : 0)
   }
   mkdirSync(ZIEL, { recursive: true })

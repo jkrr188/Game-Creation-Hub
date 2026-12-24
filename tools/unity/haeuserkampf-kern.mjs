@@ -1,9 +1,9 @@
-// Liest Straße, Waffen, Gegner und Missionen aus dem Browser-Häuserkampf und rechnet sie in Unreal-Maße um.
+// Liest Straße, Waffen, Gegner und Missionen aus dem Browser-Häuserkampf und rechnet sie in Unity-Achsen um.
 // Wird von export-haeuserkampf.mjs gebündelt (Kit-Module ziehen Bilder und three.js über den Bündler).
 //
-// Achsen: Browser x = Ost, y = oben, z = Süd (Meter) → Unreal X = Nord, Y = Ost, Z = oben (Zentimeter).
-// Drehung: Autos, Häuser und Gegner schauen im Browser bei 0° nach Süden → Unreal-Yaw = 180° − yaw.
-// Der Spieler-Start schaut bei 0° nach Norden → Unreal-Yaw = −yaw.
+// Achsen: Browser x = Ost, y = oben, z = Süd → Unity X = Ost, Y = oben, Z = Nord (beide in Metern).
+// Drehung: Autos, Häuser und Gegner schauen im Browser bei 0° nach Süden → Unity-Drehung um Y = 180° − yaw.
+// Der Spieler-Start schaut bei 0° nach Norden → −yaw.
 import * as THREE from 'three/webgpu'
 import { viertel, seeded } from '../../src/kit/bau/index.js'
 import { WEAPONS, ATTACHMENTS, TYPEN, SCHWIERIGKEIT, ZEITEN } from '../../src/kit/foot/data.js'
@@ -19,8 +19,8 @@ THREE.TextureLoader.prototype.load = () => new THREE.Texture() // ohne DOM keine
 
 const GRAD = 180 / Math.PI
 const rund = (v, n = 1) => { const r = Math.round(v * 10 ** n) / 10 ** n; return r === 0 ? 0 : r }
-export const cm = (m) => rund(m * 100)
-export const ort = (x, z, y = 0) => [cm(-z), cm(x), cm(y)]
+const m = (v) => rund(v, 3)
+export const ort = (x, z, y = 0) => [m(x), m(y), m(-z)]
 const winkel = (g) => rund(((((g + 180) % 360) + 360) % 360) - 180, 2)
 export const yawFigur = (grad) => winkel(180 - grad)
 export const yawSpieler = (grad) => winkel(-grad)
@@ -49,20 +49,20 @@ function strasse() {
   m1.phase.konter(g, M) // Gegenangriff aus den Seitenstraßen
   const b = city.bounds, licht = ZEITEN[SPIEL.world.zeit].light
   return {
-    hinweis: 'Erzeugt von tools/unreal/export-haeuserkampf.mjs – nicht von Hand ändern. Unreal: X = Nord, Y = Ost, Z = oben, cm, Grad.',
+    hinweis: 'Erzeugt von tools/unity/export-haeuserkampf.mjs – nicht von Hand ändern. Unity: X = Ost, Y = oben, Z = Nord, Meter, Grad.',
     mission: m1.id,
-    grenze: { min: [cm(-b.z1), cm(b.x0)], max: [cm(-b.z0), cm(b.x1)] },
-    bordstein: cm(city.kerb),
+    grenze: { min: ort(b.x0, b.z1), max: ort(b.x1, b.z0) },
+    bordstein: m(city.kerb),
     zeit: SPIEL.world.zeit,
-    sonne: { pitch: -licht.elevation, yaw: winkel(-licht.azimuth), farbe: '#' + licht.color.toString(16).padStart(6, '0') }, // Richtung, in die das Licht fällt
+    sonne: { rotation: [licht.elevation, winkel(-licht.azimuth), 0], farbe: '#' + licht.color.toString(16).padStart(6, '0') }, // Richtung, in die das Licht fällt
     start: { ort: ort(start.x, start.z), yaw: yawSpieler(start.yaw) },
-    ziele: m1.ziele.map((z) => { const o = ziele[z.ort]; return { id: z.id, typ: z.typ, text: z.text, ort: o && ort(...o.p), ...(z.r ? { radius: cm(z.r) } : {}) } }),
-    strassen: city.strassen.map((s) => ({ von: ort(...s.a), bis: ort(...s.b), breite: cm(s.breite) })),
-    haeuser: city.grundstuecke.map((l) => ({ ort: ort(l.x, l.z), breite: cm(l.w), tiefe: cm(l.d), yaw: yawFigur(l.yaw * GRAD), begehbar: !!l.haus, ...(l.haus ? { etagen: l.haus.plan.etagen } : {}) })),
-    autos: city.autos.map((a) => ({ art: a.kind, ort: ort(a.x, a.z), yaw: yawFigur(a.yaw * GRAD), laenge: cm(a.l), breite: cm(a.w), hoehe: cm(a.h), wrack: a.wrack, streife: !!a.streife, leben: a.hp })),
+    ziele: m1.ziele.map((z) => { const o = ziele[z.ort]; return { id: z.id, typ: z.typ, text: z.text, ort: o && ort(...o.p), ...(z.r ? { radius: m(z.r) } : {}) } }),
+    strassen: city.strassen.map((s) => ({ von: ort(...s.a), bis: ort(...s.b), breite: m(s.breite) })),
+    haeuser: city.grundstuecke.map((l) => ({ ort: ort(l.x, l.z), breite: m(l.w), tiefe: m(l.d), yaw: yawFigur(l.yaw * GRAD), begehbar: !!l.haus, ...(l.haus ? { etagen: l.haus.plan.etagen } : {}) })),
+    autos: city.autos.map((a) => ({ art: a.kind, ort: ort(a.x, a.z), yaw: yawFigur(a.yaw * GRAD), laenge: m(a.l), breite: m(a.w), hoehe: m(a.h), wrack: a.wrack, streife: !!a.streife, leben: a.hp })),
     deckung: [
-      ...city.hindernisse.map((h) => ({ art: 'parkluecke', ort: ort(h.x, h.z), yaw: yawFigur(h.yaw * GRAD), breite: cm(h.w), tiefe: cm(h.l) })),
-      ...sperren.map((s) => ({ art: s.form, ort: ort(s.x, s.z), yaw: yawFigur(s.yaw || 0), breite: cm(s.w), tiefe: cm(s.d), hoehe: cm(s.h) })),
+      ...city.hindernisse.map((h) => ({ art: 'parkluecke', ort: ort(h.x, h.z), yaw: yawFigur(h.yaw * GRAD), breite: m(h.w), tiefe: m(h.l) })),
+      ...sperren.map((s) => ({ art: s.form, ort: ort(s.x, s.z), yaw: yawFigur(s.yaw || 0), breite: m(s.w), tiefe: m(s.d), hoehe: m(s.h) })),
     ],
     szenen: szenen.map((s) => ({ art: s.name, ort: ort(s.x, s.z, s.y || 0), yaw: yawFigur(s.yaw || 0), brand: !!s.brand })),
     laternen: city.lights.filter((l) => l.strasse).map((l) => ({ ort: ort(l.pos[0], l.pos[2], l.pos[1]) })),
@@ -79,5 +79,5 @@ export default () => ({
   'aufsaetze.json': tabelle(ATTACHMENTS),
   'gegner.json': { basis: SPIEL.enemies, typen: tabelle(TYPEN), schwierigkeit: tabelle(SCHWIERIGKEIT) },
   'spieler.json': { ...SPIEL.player, loadout: SPIEL.loadout },
-  'missionen.json': [m1, m2, m3, m4, m5, m6].map((m) => ({ id: m.id, name: m.name, ort: m.ort, text: m.text, epilog: m.epilog, par: m.par, schaltetFrei: m.schaltetFrei, welt: m.patch?.world || {}, ziele: m.ziele })),
+  'missionen.json': [m1, m2, m3, m4, m5, m6].map((q) => ({ id: q.id, name: q.name, ort: q.ort, text: q.text, epilog: q.epilog, par: q.par, schaltetFrei: q.schaltetFrei, welt: q.patch?.world || {}, ziele: q.ziele })),
 })
