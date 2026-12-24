@@ -173,7 +173,8 @@ namespace Spiele.Inselreiche
             if (!Bereit()) return;
             Zeige(leiste, an);
             if (an) { SchliesseTitel(); Zeige(ende, false); }
-            else { Zeige(feldkarte, false); Zeige(feldmenue, false); Zeige(kampfkarte, false); Zeige(tatInfo, false); ZeigeChronik(false); }
+            else { Zeige(feldkarte, false); Zeige(feldmenue, false); Zeige(kampfkarte, false); Zeige(tatInfo, false); ZeigeChronik(false); Zeige(markenGrund, false); }
+            PruefeHilfe();
         }
 
         /// <summary>Alle Zahlen neu zeichnen: Waren, Ruhm beider Teams, Wetter und Vorhersage, Glut, Aufträge, Kosten, Chronik.</summary>
@@ -265,6 +266,7 @@ namespace Spiele.Inselreiche
 
             if (chronikOffen) FuelleChronik();
             fensterNeu?.Invoke();
+            PruefeHilfe();
         }
 
         static int DrachenOpfer(Spielstand s) => s.drachenTeam >= 0 ? 1 - s.drachenTeam : s.Ruhm(0) == s.Ruhm(1) ? s.amZug : s.Ruhm(0) > s.Ruhm(1) ? 0 : 1;
@@ -297,6 +299,8 @@ namespace Spiele.Inselreiche
                     k.frei = geld && s.Ziele(k.tat).Count > 0;
                     k.grund = k.frei ? null : !geld ? "Es fehlt: " + Fehlt(preis, haben) : KeinPlatz(k.tat);
                     Kosten(k.kosten, preis, haben);
+                    // Ab drei Waren ein festes Raster aus zwei Spalten statt zentrierter Reste.
+                    Klasse(k.kosten, "raster", k.kosten.childCount > 2);
                     break;
             }
             k.frei &= darfHandeln;

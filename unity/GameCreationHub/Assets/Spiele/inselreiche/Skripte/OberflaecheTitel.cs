@@ -58,8 +58,8 @@ namespace Spiele.Inselreiche
             Schalter(s, "Rückblick zeigen", () => partie.rueckblick, an => partie.rueckblick = an);
 
             VisualElement k = Kasten(t, "zeile titelknoepfe");
-            Knopf(k, "Neues Spiel", "messing gross", () => { Ordne(); SchliesseTitel(); NeuesSpiel?.Invoke(partie); }, null, Ton.Glocke);
-            if (kannFortsetzen) Knopf(k, "Fortsetzen", "messing gross", () => { SchliesseTitel(); Fortsetzen?.Invoke(); }, null, Ton.Glocke);
+            Knopf(k, "Neues Spiel", "messing gross", () => { Ordne(); SchliesseTitel(); NeuePartie(); NeuesSpiel?.Invoke(partie); }, null, Ton.Glocke);
+            if (kannFortsetzen) Knopf(k, "Fortsetzen", "messing gross", () => { SchliesseTitel(); NeuePartie(); Fortsetzen?.Invoke(); }, null, Ton.Glocke);
             Knopf(k, "Regeln", "holz", () => OeffneRegeln(0, null), "Buch");
             Knopf(k, "Beenden", "holz", () => Beenden?.Invoke());
             Zeige(titel, true);
@@ -248,7 +248,7 @@ namespace Spiele.Inselreiche
 
             VisualElement k = Kasten(f, "zeile knopfzeile");
             Knopf(k, "Zum Titel", "holz", () => { Zeige(ende, false); ZumTitel?.Invoke(); });
-            Knopf(k, "Nochmal", "messing", () => { Zeige(ende, false); NeuesSpiel?.Invoke(partie); }, null, Ton.Glocke);
+            Knopf(k, "Nochmal", "messing", () => { Zeige(ende, false); NeuePartie(); NeuesSpiel?.Invoke(partie); }, null, Ton.Glocke);
             Zeige(ende, true);
         }
 

@@ -47,6 +47,10 @@ namespace Spiele.Inselreiche
         /// <summary>So viele Ritter sollen vom <see cref="MenueFeld"/> aus ziehen.</summary>
         public int MenueAnzahl { get; private set; } = 1;
 
+        /// <summary>Automatische Probepartien: Übergabe, Abwehrruf und Handelsfrage bestätigen sich nach 0,3 s von selbst.</summary>
+        public static bool Selbst;
+        const float SelbstNach = 0.3f;
+
         VisualElement wurzel;
         Spielstand stand;
         Partie partie = new Partie();
@@ -87,6 +91,7 @@ namespace Spiele.Inselreiche
             grund.Clear();
             grund.pickingMode = PickingMode.Ignore;
             wurzel = Kasten(grund, "insel");
+            BaueMarken();
             BaueLeiste();
             BaueFeld();
             BaueChronik();

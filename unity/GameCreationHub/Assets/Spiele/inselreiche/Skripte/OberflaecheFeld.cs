@@ -142,9 +142,9 @@ namespace Spiele.Inselreiche
             Zeige(feldmenue, true);
             feldmenue.BringToFront();
             Klang.Spiel(Ton.HoloAuf, 0.5f);
-            LegeAn(feldmenue, bildschirm, 420f, 190f + zeilen * 76f);
+            LegeAn(feldmenue, bildschirm, 540f, 190f + zeilen * 86f);
             // Nach dem ersten Aufbau steht die echte Höhe fest.
-            Spaeter(feldmenue, 1, () => LegeAn(feldmenue, bildschirm, 420f, 300f));
+            Spaeter(feldmenue, 1, () => LegeAn(feldmenue, bildschirm, 540f, 300f));
         }
 
         void Menuezeile(string icon, string name, int[] preis, int[] haben, string grund, Action tue)

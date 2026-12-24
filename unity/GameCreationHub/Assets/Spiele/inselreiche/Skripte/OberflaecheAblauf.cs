@@ -55,15 +55,15 @@ namespace Spiele.Inselreiche
 
         static IEnumerator Warte(float sekunden) { for (float t = 0f; t < sekunden; t += Time.deltaTime) yield return null; }
 
-        /// <summary>Wartet auf Klick oder Leertaste. Das erste Bild zählt nicht, damit ein alter Tastendruck nicht durchrutscht.</summary>
         /// <summary>Drückt für die Bilderprobe den großen Knopf.</summary>
         public void ProbeKlick() { geklickt = true; }
 
+        /// <summary>Wartet auf Klick oder Leertaste. Das erste Bild zählt nicht, damit ein alter Tastendruck nicht durchrutscht.</summary>
         IEnumerator WarteAufKlick()
         {
             geklickt = false;
             yield return null;
-            while (!geklickt && !Input.GetKeyDown(KeyCode.Space)) yield return null;
+            for (float t = 0f; !geklickt && !Input.GetKeyDown(KeyCode.Space) && !(Selbst && t > SelbstNach); t += Time.unscaledDeltaTime) yield return null;
             geklickt = false;
         }
 
@@ -118,7 +118,7 @@ namespace Spiele.Inselreiche
             geklickt = false;
             float w = 0f;
             yield return null;
-            while (!geklickt && !Input.GetKeyDown(KeyCode.Space))
+            while (!geklickt && !Input.GetKeyDown(KeyCode.Space) && !(Selbst && w > SelbstNach))
             {
                 w += Time.deltaTime;
                 Drehe(uebRing, w * 7f, 1f);
