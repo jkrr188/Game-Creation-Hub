@@ -17,7 +17,11 @@ unity/*/Assets/AssetStore/
 unity/*/Assets/Spiele/*/Erzeugt/
 unity/*/Assets/Spiele/*/Erzeugt.meta
 unity/*/Assets/AssetStore.meta
+unity/*/Assets/Erzeugt/
+unity/*/Assets/Erzeugt.meta
 .spielwerk-probe
+unity/werkzeuge/*/bin/
+unity/werkzeuge/*/obj/
 # Repertoire: aus dem Netz geladen (tools/unity/repertoire.mjs) oder in Unity daraus gerechnet
 unity/*/Assets/Basis/Repertoire/Dateien/
 unity/*/Assets/Basis/Repertoire/Dateien.meta
