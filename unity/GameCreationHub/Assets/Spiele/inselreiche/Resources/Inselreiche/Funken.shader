@@ -5,13 +5,13 @@ Shader "Inselreiche/Funken"
     Properties
     {
         _Farbe("Farbe", Color) = (1,1,1,1) _Nits("Leuchtdichte (Nits)", Float) = 600 _Weich("Weicher Rand vor Flächen (Einheiten)", Float) = .08
-        _Rauch("0 = Lichtpunkt, 1 = Rauchklumpen", Range(0, 1)) = 0 _Kern("Kern", Range(0, 1)) = .5
+        _Rauch("0 = Lichtpunkt, 1 = Rauchklumpen", Range(0, 1)) = 0 _Kern("Kern", Range(0, 1)) = .5 _Zacken("Flammenzungen", Range(0, 1)) = 0
     }
     HLSLINCLUDE
     #pragma target 4.5
     #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
-    CBUFFER_START(UnityPerMaterial) float4 _Farbe; float _Nits, _Weich, _Rauch, _Kern; CBUFFER_END
+    CBUFFER_START(UnityPerMaterial) float4 _Farbe; float _Nits, _Weich, _Rauch, _Kern, _Zacken; CBUFFER_END
     struct A { float3 p : POSITION; float4 farbe : COLOR; float4 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
     struct V { float4 cs : SV_Position; float4 farbe : COLOR; float4 uv : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
     V vert(A i) { V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); o.cs = TransformWorldToHClip(TransformObjectToWorld(i.p)); o.farbe = i.farbe * _Farbe; o.uv = i.uv; return o; }
@@ -25,6 +25,7 @@ Shader "Inselreiche/Funken"
         float punkt = rund * rund * (.35 + _Kern * 3 * rund * rund * rund * rund), belichtung = GetCurrentExposureMultiplier();
         float2 z = frac(i.uv.zw) * 37; float w = wolke(e * 1.7 + z + float2(0, -_Time.y * .15)), o = wolke(e * 1.7 + z + float2(.22, .3)); // o: Dichte Richtung Licht, gibt dem Klumpen Form
         float dicht = saturate((w - .28 + rund * .55 - r2 * .35) * 1.9) * smoothstep(0, .35, rund), a = lerp(0, dicht * i.farbe.a, _Rauch) * weich;
+        punkt *= lerp(1, saturate((w - .32 + rund * .5 - r2 * .25) * 2.6), _Zacken);
         float3 klumpen = i.farbe.rgb * (.55 + 1.5 * saturate(w - o + .3)), licht = i.farbe.rgb * punkt + saturate(punkt - 1.1) * .3;
         return float4(lerp(licht * i.farbe.a * weich, klumpen * a, _Rauch) * _Nits * belichtung, a);
     }
