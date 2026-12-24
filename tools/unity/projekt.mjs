@@ -1,7 +1,7 @@
 // Unity-Spiele im Repo: Liste, Regler, neues Spiel aus der Vorlage. Ein Unity-Projekt für alle Spiele (unity/GameCreationHub).
 // Im Hub heißt ein Unity-Spiel „unity-<slug>“ – so kollidiert es nie mit einem Browser-Spiel gleichen Namens.
-// Je Spiel: Assets/Spiele/<Ordner>/spiel.json { title, pitch, genre, szene, bild, tasten, programm?, bauen?, szeneBauen? } und optional werte.json { regler }.
-//   programm = Pfad zum fertigen Spiel (ab Projektordner), bauen / szeneBauen = eigene Methoden „Klasse.Methode“ für Programm und Szene; ohne sie baut HubWerkzeug.cs.
+// Je Spiel: Assets/Spiele/<Ordner>/spiel.json { title, pitch, genre, szene, bild, tasten, start?, programm?, bauen? } und optional werte.json { regler }.
+//   start = fertiges Programm (ab Projektordner), bauen / programm = eigene Methoden „Klasse.Methode“ für Szene und Programm; ohne sie baut HubWerkzeug.cs.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSync, copyFileSync, rmSync } from 'node:fs'
 import { join, resolve, sep, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -42,9 +42,9 @@ function ausOrdner(root, name) {
     title: text(j.title, 60) || name, pitch: text(j.pitch, 300), genre: text(j.genre, 40),
     tasten: (Array.isArray(j.tasten) ? j.tasten : []).filter(t => Array.isArray(t) && t.length >= 2).slice(0, 20).map(t => [text(t[0], 30), text(t[1], 80)]),
     szene: typeof j.szene === 'string' && drin(projekt, j.szene) ? j.szene : `Assets/Spiele/${name}/Erzeugt/${name}.unity`,
-    programm: drin(projekt, j.programm) || join(projekt, 'Builds', slug, slug + '.x86_64'),
-    bauMethode: typeof j.bauen === 'string' && METHODE.test(j.bauen) ? j.bauen : null,
-    szeneMethode: typeof j.szeneBauen === 'string' && METHODE.test(j.szeneBauen) ? j.szeneBauen : null,
+    programm: drin(projekt, j.start) || join(projekt, 'Builds', slug, slug + '.x86_64'),
+    bauMethode: typeof j.programm === 'string' && METHODE.test(j.programm) ? j.programm : null,
+    szeneMethode: typeof j.bauen === 'string' && METHODE.test(j.bauen) ? j.bauen : null,
     bildDatei: drin(ordner, j.bild), regler: regler(ordner),
   }
 }

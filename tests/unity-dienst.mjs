@@ -12,7 +12,8 @@ const SLUG = 'hub-selbsttest-ae', ORDNER = `${P}/Assets/Spiele/${SLUG}`, ID = 'u
 let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
 const sleep = ms => new Promise(r => setTimeout(r, ms))
-const weg = () => { rmSync(ORDNER, { recursive: true, force: true }); rmSync(ORDNER + '.meta', { force: true }); rmSync(`${P}/Builds/${SLUG}`, { recursive: true, force: true }) }
+const EIGEN = `${P}/Assets/Spiele/hub-selbsttest-eigen`
+const weg = () => { rmSync(EIGEN, { recursive: true, force: true }); rmSync(`${P}/Builds/hub-selbsttest-eigen`, { recursive: true, force: true }); rmSync(ORDNER, { recursive: true, force: true }); rmSync(ORDNER + '.meta', { force: true }); rmSync(`${P}/Builds/${SLUG}`, { recursive: true, force: true }) }
 
 // ---------- Ohne Dienst ----------
 check(unitySlug('unity-motocross') === 'motocross' && !unitySlug('motocross') && !unitySlug('unity-../x'), 'Kennung unity-<slug>, nichts anderes')
@@ -75,6 +76,12 @@ try {
   const s = await chat('Der Sprung ist zu träge UMACHT', { typ: 'gefuehl' })
   check(s?.find(m => m.role === 'done')?.pfad === 'schnell' && s.find(m => m.role === 'done').phasen.some(p => p.name === 'build' && p.ok), 'Schneller Weg baut vor „Fertig“')
   check(!!(await bis(async () => !(await api('/api/checkliste?game=' + ID)).laeuft)), 'Nachprüfung läuft durch')
+
+  // Spiel mit eigenem Bau-Skript (wie Häuserkampf und Motocross): erst Szene, dann Programm
+  mkdirSync(EIGEN, { recursive: true })
+  writeFileSync(EIGEN + '/spiel.json', JSON.stringify({ title: 'Eigen', szene: 'Assets/Spiele/hub-selbsttest-eigen/A.unity', bauen: 'Eigen.Bauen', programm: 'Eigen.Programm', start: 'Builds/hub-selbsttest-eigen/A' }))
+  const eigen = async () => (await api('/api/unity')).spiele.find(s => s.slug === 'hub-selbsttest-eigen')
+  check((await api('/api/unity/start', { game: 'unity-hub-selbsttest-eigen' })).baut === true && !!(await bis(async () => (await eigen()).gebaut)) && existsSync(EIGEN + '/A.unity'), 'Eigenes Bau-Skript: erster Start baut Szene und Programm')
 
   // Werkzeug für Claude
   const hub = (...a) => new Promise(r => execFile(process.execPath, ['tools/unity/hub.mjs', ...a], { env: UENV }, (e, out) => r({ code: e?.code || 0, out })))

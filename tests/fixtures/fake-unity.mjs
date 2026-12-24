@@ -6,6 +6,15 @@ import { join, dirname } from 'node:path'
 const arg = k => { const i = process.argv.indexOf(k); return i < 0 ? null : process.argv[i + 1] }
 const projekt = arg('-projectPath'), log = arg('-logFile')
 if (process.env.FAKE_UNITY_LOG) appendFileSync(process.env.FAKE_UNITY_LOG, process.argv.slice(2).join(' ') + '\n')
+// Eigene Bau-Methode eines Spiels: „bauen“ schreibt die Szene, „programm“ das Programm aus „start“ (nur wenn die Szene da ist)
+const methode = arg('-executeMethod')
+if (!methode.startsWith('Basis.Hub')) {
+  const d = join(projekt, 'Assets/Spiele'), j = readdirSync(d).map(n => { try { return JSON.parse(readFileSync(join(d, n, 'spiel.json'), 'utf8')) } catch { return {} } }).find(x => x.bauen === methode || x.programm === methode)
+  if (!j) process.exit(1)
+  if (j.bauen === methode) writeFileSync(join(projekt, j.szene), 'szene')
+  else { readFileSync(join(projekt, j.szene)); mkdirSync(dirname(join(projekt, j.start)), { recursive: true }); writeFileSync(join(projekt, j.start), '#!/bin/sh\n'); chmodSync(join(projekt, j.start), 0o755) }
+  process.exit(0)
+}
 const a = JSON.parse(readFileSync(arg('-hubAuftrag'), 'utf8'))
 await new Promise(r => setTimeout(r, Number(process.env.FAKE_UNITY_MS || 300)))
 const alle = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? alle(join(d, e.name)) : [join(d, e.name)])
