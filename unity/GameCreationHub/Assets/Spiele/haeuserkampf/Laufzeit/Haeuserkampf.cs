@@ -17,7 +17,7 @@ using UnityEngine.InputSystem.LowLevel;
 ///   -mission <nr> [-stufe 0…2]    gleich in einen Einsatz springen
 public class Haeuserkampf : Spielablauf
 {
-    static readonly string[] EGO = { "menue", "huefte", "visier", "gegner", "gefecht", "ergebnis" };
+    static readonly string[] EGO = { "menue", "huefte", "visier", "gegner", "gefecht", "figuren", "ergebnis" };
     /// Zweiter Teil der Probe nach dem Neuladen der Szene
     static List<string> probeZeilen;
 
@@ -147,8 +147,8 @@ public class Haeuserkampf : Spielablauf
         yield return Warte(50);
         if (namen.Contains("visier")) yield return Knips("visier");
         ein.waffe.zielen = false;
-        // Ein Gegner 15 m voraus, frei auf der Straße
-        var wo = kaempfer.transform.position + Quaternion.Euler(0, 4, 0) * new Vector3(.6f, 0, 15);
+        // Ein Gegner 8 m voraus, frei auf der Straße
+        var wo = kaempfer.transform.position + Quaternion.Euler(0, 4, 0) * new Vector3(-1.2f, 0, 8);
         Gegner einer = Gegner.Stelle?.Invoke(new Aufstellung { typ = "soldat", ort = Einsatz.Boden(wo), yaw = 184, halten = true, trupp = "bild" });
         yield return Warte(45);
         if (namen.Contains("gegner")) yield return Knips("gegner");
@@ -164,6 +164,7 @@ public class Haeuserkampf : Spielablauf
             for (int i = 0; i < 90 && waffen.Magazin >= m; i++) { m = waffen.Magazin; yield return Warte(1); }
             yield return Knips("gefecht");
         }
+        if (namen.Contains("figuren")) yield return FigurenBilder(Warte, Knips);
         if (namen.Contains("ergebnis"))
         {
             einsatz.Zaehler.schuesse = 140;
@@ -175,6 +176,58 @@ public class Haeuserkampf : Spielablauf
             yield return Knips("ergebnis");
         }
         if (einer) Destroy(einer.gameObject);
+        if (hand) { kamera.targetTexture = null; kamera.enabled = true; } // der Fotograf sucht die eingeschaltete Hauptkamera
+    }
+    /// Alle Gegnertypen nebeneinander (zielen, laufen, hocken), danach fallen sie als Ragdoll. Ins Protokoll kommt, ob sie zur Ruhe kommen
+    IEnumerator FigurenBilder(Func<int, IEnumerator> warte, Func<string, IEnumerator> knips)
+    {
+        foreach (var g in Brett.gegner.ToArray()) if (g) Destroy(g.gameObject);
+        ohneAnzeige = true;
+        kaempfer.aktiv = false;
+        kaempfer.Bildkamera = true;
+        int maske = kamera.cullingMask;
+        kamera.cullingMask &= ~(1 << Ebene.WAFFE);
+        var mitte = Einsatz.Boden(new Vector3(25.8f, 0, -70f));
+        var typen = new[] { "soldat", "sturm", "schwer", "schild", "schuetze" };
+        var figuren = typen.Select((t, i) => Kampf.Figuren.Stelle(t, Einsatz.Boden(mitte + new Vector3(i * 1.25f - 2.5f, 0, 0)), 205)).ToArray();
+        kamera.transform.SetPositionAndRotation(mitte + new Vector3(0, 1.45f, -4.6f), Quaternion.Euler(4, 0, 0));
+        kamera.fieldOfView = 50;
+        IEnumerator Spiele(int bilder, Vector3 tempo, float hocke, bool zielt)
+        {
+            for (int b = 0; b < bilder; b++)
+            {
+                foreach (var f in figuren) f.transform.position = Einsatz.Boden(f.transform.position + f.transform.rotation * tempo * Kaempfer.DT); // Schritte passen nur zu echtem Weg
+                foreach (var f in figuren) f.Bewege(f.transform.rotation * tempo, zielt ? f.transform.position + f.transform.forward * 12 + Vector3.up * 1.4f : null, hocke, 0);
+                yield return warte(1);
+            }
+        }
+        yield return Spiele(70, default, 0, true);
+        yield return knips("figuren-zielen");
+        foreach (var f in figuren) f.transform.position -= f.transform.forward * 3;
+        yield return Spiele(47, new Vector3(0, 0, 3.7f), 0, false);
+        yield return knips("figuren-laufen");
+        yield return Spiele(60, default, 1, true);
+        yield return knips("figuren-hocken");
+        yield return Spiele(40, default, 0, true);
+        for (int i = 0; i < figuren.Length; i++)
+            figuren[i].Stirb(new Treffer { schaden = 100, ort = figuren[i].transform.position + Vector3.up * 1.25f, richtung = new Vector3(i % 2 * .4f - .2f, 0, 1).normalized, zone = i == 1 ? Zone.Kopf : Zone.Rumpf, wucht = 60, explosion = i == 2 });
+        kamera.transform.SetPositionAndRotation(mitte + new Vector3(0, 2.3f, -4.4f), Quaternion.Euler(22, 0, 0));
+        foreach (int bild in new[] { 20, 100, 180 })
+        {
+            yield return warte(bild == 20 ? 20 : 80);
+            foreach (var f in figuren)
+            {
+                var r = f.GetComponentsInChildren<Rigidbody>().Where(x => !x.isKinematic).ToArray();
+                string z = r.Length == 0 ? "liegt fest" : FormattableString.Invariant($"schnellstes Teil {r.Max(x => x.linearVelocity.magnitude):0.00} m/s, tiefstes {r.Min(x => x.position.y):0.00} m, weitestes {r.Max(x => (x.position - f.transform.position).magnitude):0.0} m");
+                Debug.Log($"BILD Ragdoll {f.typ} nach {bild / 60f:0.0} s: {z}");
+            }
+            yield return knips("figuren-fallen" + bild);
+        }
+        foreach (var f in figuren) Destroy(f.gameObject);
+        ohneAnzeige = false;
+        kaempfer.aktiv = true;
+        kaempfer.Bildkamera = false;
+        kamera.cullingMask = maske;
     }
     static void Speichere(RenderTexture rt, string datei)
     {
