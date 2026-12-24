@@ -47,6 +47,29 @@ public static class Stoffe
         s.maske = Maske(id, $"{Aus}/Texturen/{id}_maske.png", () => { var p = Pixel(o + "arm.jpg", out int w, out int h); for (int i = 0; i < p.Length; i++) { var c = p[i]; p[i] = new Color32(c.b, c.r, 0, (byte)(255 - c.g)); } return (p, w, h); });
         return saetze[id] = s;
     }
+    /// Bodensatz aus <ordner>/<id>/ mit color, normal_gl, rough, ao, displacement. Die Höhe kommt in den blauen Kanal, danach mischt das Gelände seine Schichten
+    public static Satz Boden(string ordner, string id)
+    {
+        if (saetze.TryGetValue(id, out var s)) return s; string o = $"{ordner}/{id}/{id}_"; s.farbe = Tex(o + "color.jpg"); s.normal = Tex(o + "normal_gl.jpg", normal: true);
+        s.maske = Maske(id, $"{Aus}/Texturen/{id}_maske.png", () => { var r = Pixel(o + "rough.jpg", out int w, out int h); var a = Pixel(o + "ao.jpg", out _, out _); var d = Pixel(o + "displacement.jpg", out _, out _); if (a.Length != r.Length || d.Length != r.Length) Debug.LogError("STOFF Bilder verschieden groß: " + id); for (int i = 0; i < r.Length; i++) r[i] = new Color32(0, a[i % a.Length].r, d[i % d.Length].r, (byte)(255 - r[i].r)); return (r, w, h); });
+        return saetze[id] = s;
+    }
+    /// Satz eines Modells: <pfad>_farbe_<g>.jpg|png, _nor_gl_<g>.jpg, _arm_<g>.jpg (Schatten, Rauheit, Metall). blatt = Farbe mit ausgeschnittenem Rand
+    public static Satz Modell(string pfad, string g = "2k", bool blatt = false)
+    {
+        string id = Path.GetFileName(pfad); if (saetze.TryGetValue(id, out var s)) return s; string Bild(string n) => File.Exists($"{pfad}_{n}_{g}.jpg") ? $"{pfad}_{n}_{g}.jpg" : $"{pfad}_{n}_{g}.png"; string f = File.Exists(Bild("farbe")) ? Bild("farbe") : Bild("diff"), arm = Bild("arm");
+        s.farbe = blatt ? TexBlatt(f) : Tex(f); s.normal = Tex(Bild("nor_gl"), normal: true); if (File.Exists(arm)) s.maske = Maske(id, $"{Aus}/Texturen/{id}_maske.png", () => { var p = Pixel(arm, out int w, out int h); for (int i = 0; i < p.Length; i++) { var c = p[i]; p[i] = new Color32(c.b, c.r, 0, (byte)(255 - c.g)); } return (p, w, h); });
+        return saetze[id] = s;
+    }
+    public const float SCHNITT = .4f;
+    /// Blattwerk: Deckung bleibt in den kleinen Mipmaps erhalten, sonst werden ferne Bäume löchrig
+    public static Texture2D TexBlatt(string pfad)
+    {
+        var t = Tex(pfad); if (!t || AssetImporter.GetAtPath(pfad) is not TextureImporter i) return t; if (!i.mipMapsPreserveCoverage || !i.alphaIsTransparency || i.alphaTestReferenceValue != SCHNITT) { i.mipMapsPreserveCoverage = true; i.alphaTestReferenceValue = SCHNITT; i.alphaIsTransparency = true; i.SaveAndReimport(); } return AssetDatabase.LoadAssetAtPath<Texture2D>(pfad);
+    }
+    /// Ausgeschnitten und doppelseitig, beide Seiten mit derselben Normale (Gras, Farn, Zweige)
+    public static Material Blatt(string n, Satz s, Color ton, float glatt = .35f, float nst = 1) => Lit(n, s, 1, ton, 0, glatt, nst, x => { x.SetFloat("_Metallic", 0); x.SetFloat("_AlphaCutoffEnable", 1); x.SetFloat("_AlphaCutoff", SCHNITT); x.SetFloat("_DoubleSidedEnable", 1); x.SetFloat("_DoubleSidedNormalMode", 2); });
+
     /// Satz aus der Bibliothek des Hubs (assets/library/<gruppe>/<id>) – wird nur kopiert, nicht doppelt ins Repo gelegt
     public static Satz Bib(string gruppe, string id)
     {
