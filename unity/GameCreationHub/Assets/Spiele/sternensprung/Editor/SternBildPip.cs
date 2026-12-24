@@ -15,8 +15,9 @@ namespace Sternensprung
         static float KopfForm(Vector3 p)
         {
             float d = Haut.Kugel(p, new(0, 1.0f, 0), new(.435f, .39f, .4f));
-            var w = new Vector3(Mathf.Abs(p.x), p.y, p.z);
-            return Haut.Weich(d, Haut.Kugel(w, new(.2f, .885f, .235f), new(.16f, .13f, .145f)), .16f);
+            // Backen links und rechts einzeln, sonst entsteht in der Mitte eine Kante
+            foreach (int q in new[] { -1, 1 }) d = Haut.Weich(d, Haut.Kugel(p, new(q * .19f, .885f, .225f), new(.17f, .13f, .15f)), .18f);
+            return d;
         }
         static float BauchForm(Vector3 p)
         {
@@ -33,8 +34,7 @@ namespace Sternensprung
         }
         static float BeinForm(Vector3 p)
         {
-            var w = new Vector3(Mathf.Abs(p.x), p.y, p.z);
-            return Haut.Kapsel(w, PipBild.HUEFTE, PipBild.KNOECHEL, .125f, .092f);
+            return Haut.Weich(Haut.Kapsel(p, S(PipBild.HUEFTE, -1), S(PipBild.KNOECHEL, -1), .125f, .092f), Haut.Kapsel(p, PipBild.HUEFTE, PipBild.KNOECHEL, .125f, .092f), .06f);
         }
         static float PipForm(Vector3 p) => Haut.Weich(Haut.Weich(Haut.Weich(KopfForm(p), BauchForm(p), .17f), ArmForm(p), .075f), BeinForm(p), .1f);
         /// Oberfläche von vorn: z an der Stelle x, y
@@ -49,7 +49,7 @@ namespace Sternensprung
         {
             if (Stoffe.Gibt("st_pip")) return;
             // u = Blau → Creme, v = Rosa: die Haut braucht nur weiche Übergänge
-            Color blau = Stoffe.Hex("#3d9cf5"), tief = Stoffe.Hex("#2b7fe0"), creme = Stoffe.Hex("#fff0da"), rosa = Stoffe.Hex("#ff8fa3");
+            Color blau = Stoffe.Hex("#4cc4f2"), tief = Stoffe.Hex("#1f8fdc"), creme = Stoffe.Hex("#fff0da"), rosa = Stoffe.Hex("#ff8fa3");
             var farbe = Bild("pip", 128, 128, (x, y) =>
             {
                 float u = x / 127f, v = y / 127f, k = Mathf.Clamp01((u - .5f) * 5 + .5f);
@@ -132,6 +132,8 @@ namespace Sternensprung
             return o;
         }
 
+        static readonly (float x, float y, float r)[] TUPFEN = { (0, 1.2f, .046f), (.13f, 1.11f, .036f), (0, 1.03f, .038f), (.15f, .52f, .034f), (.05f, .60f, .026f) };
+
         static void HautNetz(Transform o, PipBild b)
         {
             var (v, n, t) = Haut.Netz(PipForm, new(-.66f, .06f, -.52f), new(.66f, 1.5f, .56f), .0185f);
@@ -147,18 +149,20 @@ namespace Sternensprung
                 // Farbe: Bauch, Schnauze und Hände creme, Wangen rosa
                 float vorne = W(n[i].z, -.1f, .35f);
                 float bauch = 1 - new Vector2(p.x / .235f, (p.y - .43f) / .26f).magnitude, schnauze = 1 - new Vector2(p.x / .185f, (p.y - .845f) / .105f).magnitude;
-                float hand = .5f - ((new Vector3(ax, p.y, p.z) - PipBild.HAND - new Vector3(.02f, -.035f, .01f)).magnitude - .118f) * 9;
+                float hand = .5f + (Vector3.Dot(new Vector3(ax, p.y, p.z) - PipBild.HAND, (PipBild.HAND - PipBild.ELLE).normalized) + .012f) * 13 * W(ax, .37f, .4f) - (1 - W(ax, .37f, .4f));
                 float schwanz = .5f - ((p - new Vector3(0, .33f, -.35f)).magnitude - .062f) * 9;
-                float hell = Mathf.Max(Mathf.Max(bauch * 1.7f + .5f, schnauze * 1.2f + .5f) * vorne, Mathf.Max(hand, schwanz));
+                float hell = Mathf.Max((bauch * 1.7f + .5f) * vorne, Mathf.Max(hand, schwanz));
                 float grund = .38f * W(p.y, .3f, 1.25f) * (.55f + .45f * W(n[i].y, -.8f, .9f)); // oben eine Spur heller
+                // Schnauze nur eine Spur heller, auf dem Rücken helle Tupfen: die Kamera sieht Pip meist von hinten
+                grund = Mathf.Max(grund, .4f * W(schnauze, -.25f, .6f) * vorne);
+                if (n[i].z < 0) foreach (var (tx, ty, tr) in TUPFEN) hell = Mathf.Max(hell, .5f + (tr - new Vector2(ax - tx, p.y - ty).magnitude) * 11);
                 float wange = 1 - new Vector2((ax - .27f) / .085f, (p.y - .885f) / .062f).magnitude;
-                float nase = 1 - (p - new Vector3(0, .945f, Mathf.Max(.36f, p.z))).magnitude / .034f;
-                uv[i] = new(Mathf.Clamp(Mathf.Max(grund, hell), .01f, .99f), Mathf.Clamp01(Mathf.Max(W(wange, 0, .75f) * .8f * vorne, 0 * nase)));
+                uv[i] = new(Mathf.Clamp(Mathf.Max(grund, hell), .01f, .99f), W(wange, 0, .75f) * .8f * vorne);
                 uv1[i] = new(Mathf.Atan2(p.x, p.z) * .36f, p.y);
                 // Knochen: nächster Körper gewinnt, Übergänge weich
                 float dk = Mathf.Min(KopfForm(p), BauchForm(p)), da = ArmForm(p), db = BeinForm(p);
                 float wa = W(ax, .235f, .335f) * W(dk - da, -.03f, .05f), wu = W(Vector3.Dot(new Vector3(ax, p.y, p.z) - PipBild.ELLE, (PipBild.HAND - PipBild.SCHULTER).normalized), -.045f, .045f);
-                float wb = W(PipBild.HUEFTE.y - p.y, -.02f, .13f) * W(dk - db, -.05f, .06f), wk = W(p.y, .66f, .82f);
+                float wb = W(PipBild.HUEFTE.y - p.y, -.02f, .13f) * W(dk - db, -.05f, .06f), wk = W(p.y, .62f, .77f);
                 int r = p.x < 0 ? 0 : 1;
                 g[i] = Gewicht((0, (1 - wa) * (1 - wb) * (1 - wk)), (1, (1 - wa) * (1 - wb) * wk), (2 + r, wa * (1 - wu)), (4 + r, wa * wu), (6 + r, (1 - wa) * wb));
             }
@@ -205,7 +209,8 @@ namespace Sternensprung
             {
                 // halbe Schale mit gerundeter Kante, liegt knapp über dem Augapfel
                 var m = new Modell();
-                m.Dreh("st_pip", new Vector2[] { new(R * .99f, 0), new(R * 1.03f, -s * .006f), new(R * 1.085f, s * .004f), new(R * 1.08f, s * R * .2f), new(R * .95f, s * R * .52f), new(R * .62f, s * R * .88f), new(.003f, s * R * 1.08f) }, 36, null, (_, _) => blau, 3);
+                var profil = new Vector2[] { new(R * .99f, 0), new(R * 1.03f, -s * .006f), new(R * 1.085f, s * .004f), new(R * 1.08f, s * R * .2f), new(R * .95f, s * R * .52f), new(R * .62f, s * R * .88f), new(.003f, s * R * 1.08f) };
+                m.Dreh("st_pip", s > 0 ? profil : profil.Reverse().ToArray(), 36, null, (_, _) => blau, 3);
                 return Lege(m.AlsMesh("Lid", out _));
             }
             Mesh lo = Lid(1), lu = Lid(-1);
@@ -236,7 +241,7 @@ namespace Sternensprung
 
             // Nase
             var nase = new Modell();
-            nase.Kugel("st_glanz", new Vector3(0, .938f, Vorn(0, .938f) + .006f) - nk, new(.036f, .027f, .028f), 18, null, d => P(F.Pink, .62f + .2f * d.y));
+            nase.Kugel("st_glanz", new Vector3(0, .938f, Vorn(0, .938f) + .006f) - nk, new(.03f, .021f, .022f), 18, null, d => P(F.Blau, .3f + .2f * d.y));
             Setze(b.kopf, "Nase", nase);
             Mund(b, nk);
 
@@ -319,8 +324,15 @@ namespace Sternensprung
                     return new(d.x * Mathf.Lerp(.098f, .138f, vor), Mathf.Max(-.078f, d.y * Mathf.Lerp(.1f, .115f, vor) + .004f), .045f + d.z * .178f);
                 }
                 Kugelig(m, "st_schuh", Leib, 30);
-                m.Kissen("st_weiss", new(0, -.094f, .046f), new(.262f, .052f, .345f), .025f, 3);
-                m.Schlauch("st_weiss", Kreis(.098f, .052f, 29), _ => .03f, 10, null, false); // Bund
+                // Sohle folgt dem Umriss des Schuhs
+                Vector3 Sohle(int k, int j)
+                {
+                    float a = k % 36 * Mathf.PI * 2 / 36, y = j / 6f * Mathf.PI, dick = .82f + .2f * Mathf.Sin(y);
+                    float x = Mathf.Cos(a), z = Mathf.Sin(a), r = j == 0 || j == 6 ? 0 : 1;
+                    return new(x * Mathf.Lerp(.108f, .146f, z * .5f + .5f) * dick * r, -.094f - .026f * Mathf.Cos(y), .045f + z * .185f * dick * r);
+                }
+                m.Gitter("st_weiss", 36, 6, Sohle, (k, j) => new(k * .03f, j * .02f), true, p => p - new Vector3(0, -.094f, .045f));
+                m.Schlauch("st_schuh", Kreis(.078f, .07f, 29), _ => .03f, 10, null, false); // Bund
                 m.Schlauch("st_weiss", Enumerable.Range(0, 9).Select(k => { float u = k / 4f - 1; return new Vector3(u * .085f, .062f - .055f * u * u, .118f - .018f * u * u); }).ToList(), _ => .014f, 8);
                 Setze(b.fuss[i], "Schuh", m);
             }
@@ -351,7 +363,7 @@ namespace Sternensprung
                     while (r < .6f && PipForm(new Vector3(0, y, 0) + d * r) < 0 && r < .345f) r += .004f;
                     return new Vector3(0, y - hy, 0) + d * (r + dick * .28f);
                 }
-                m.Schlauch("st_schal", Enumerable.Range(0, N + 1).Select(Um).ToList(), t => dick * (1 + .09f * Mathf.Sin(t * 63 + lage) + .05f * Mathf.Sin(t * 27)), 14, (u, t) => new(Mathf.Repeat(u * 2, 1), .1f + .5f * Mathf.Repeat(t * 3, 1) * 1), false, Vector3.up);
+                m.Schlauch("st_schal", Enumerable.Range(0, N + 1).Select(Um).ToList(), t => dick * (1 + .09f * Mathf.Sin(t * Mathf.PI * 20 + lage) + .05f * Mathf.Sin(t * Mathf.PI * 8)), 14, (u, t) => new(Mathf.Repeat(u * 2, 1), .1f + .6f * Mathf.Abs(t * 2 - 1)), false, Vector3.up);
             }
             // Knoten hinten links
             var kn = new Vector3(-.13f, .69f - hy, -.335f);

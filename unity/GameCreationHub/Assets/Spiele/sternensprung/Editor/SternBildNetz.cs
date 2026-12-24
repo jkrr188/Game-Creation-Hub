@@ -112,8 +112,8 @@ namespace Sternensprung
         }
         public void Viereck(string mat, int a, int b, int c, int d) { Dreieck(mat, a, b, c); Dreieck(mat, a, c, d); }
 
-        /// Fläche aus (nu+1) × (nv+1) Punkten; rund = u schließt sich. aussen: Punkt, von dem die Normalen wegzeigen, sonst um = umdrehen
-        public void Gitter(string mat, int nu, int nv, Func<int, int, Vector3> p, Func<int, int, Vector2> u, bool rund = false, Func<Vector3, Vector3> aussen = null, bool um = false)
+        /// Fläche aus (nu+1) × (nv+1) Punkten; rund = u schließt sich, ring = v schließt sich. aussen: Punkt, von dem die Normalen wegzeigen, sonst um = umdrehen
+        public void Gitter(string mat, int nu, int nv, Func<int, int, Vector3> p, Func<int, int, Vector2> u, bool rund = false, Func<Vector3, Vector3> aussen = null, bool um = false, bool ring = false)
         {
             var q = new Vector3[nu + 1, nv + 1];
             var m = new Vector3[nu + 1, nv + 1];
@@ -124,6 +124,7 @@ namespace Sternensprung
                 m[i, j] += f; m[i + 1, j] += f; m[i, j + 1] += f; m[i + 1, j + 1] += f;
             }
             if (rund) for (int j = 0; j <= nv; j++) m[0, j] = m[nu, j] = m[0, j] + m[nu, j];
+            if (ring) for (int i = 0; i <= nu; i++) m[i, 0] = m[i, nv] = m[i, 0] + m[i, nv];
             int o = v.Count;
             for (int j = 0; j <= nv; j++) for (int i = 0; i <= nu; i++)
             {
@@ -157,6 +158,8 @@ namespace Sternensprung
             int N = p.Count;
             var punkte = new List<(Vector3 m, float r, float t, float l)>();
             float lang = 0;
+            bool ring = (p[0] - p[N - 1]).sqrMagnitude < 1e-7f; // Anfang = Ende: ohne Naht schließen
+            enden &= !ring;
             for (int i = 0; i < N; i++)
             {
                 if (i > 0) lang += (p[i] - p[i - 1]).magnitude;
@@ -178,7 +181,7 @@ namespace Sternensprung
             var vor = oben ?? (Mathf.Abs((p[1] - p[0]).normalized.y) > .9f ? Vector3.forward : Vector3.up);
             for (int i = 0; i < K; i++)
             {
-                var d = (punkte[Mathf.Min(K - 1, i + 1)].m - punkte[Mathf.Max(0, i - 1)].m).normalized;
+                var d = ring && (i == 0 || i == K - 1) ? (p[1] - p[N - 2]).normalized : (punkte[Mathf.Min(K - 1, i + 1)].m - punkte[Mathf.Max(0, i - 1)].m).normalized;
                 var s = Vector3.Cross(d, vor);
                 if (s.sqrMagnitude < 1e-6f) s = Vector3.Cross(d, Vector3.right);
                 x[i] = s.normalized;
@@ -189,7 +192,7 @@ namespace Sternensprung
             {
                 float a = i % seg * Mathf.PI * 2 / seg;
                 return punkte[j].m + (x[j] * Mathf.Cos(a) + z[j] * Mathf.Sin(a) * flach) * punkte[j].r;
-            }, (i, j) => u != null ? u(i / (float)seg, punkte[j].t) : new Vector2(i / (float)seg * 6.28f * Mathf.Max(.05f, punkte[j].r), punkte[j].l), true, null, true);
+            }, (i, j) => u != null ? u(i / (float)seg, punkte[j].t) : new Vector2(i / (float)seg * 6.28f * Mathf.Max(.05f, punkte[j].r), punkte[j].l), true, null, true, ring);
         }
 
         /// Drehkörper um y: profil (x = Halbmesser, y = Höhe) von unten nach oben; form verändert den Halbmesser je Winkel
@@ -205,7 +208,7 @@ namespace Sternensprung
             {
                 float a = i % seg * Mathf.PI * 2 / seg, r = q[j].x * (form?.Invoke(a, q[j].y) ?? 1);
                 return new Vector3(Mathf.Cos(a) * r, q[j].y, Mathf.Sin(a) * r);
-            }, (i, j) => u != null ? u(i / (float)seg, j / (q.Count - 1f)) : new Vector2(i / (float)seg * 6.28f * rm, l[j]), true, null, false);
+            }, (i, j) => u != null ? u(i / (float)seg, j / (q.Count - 1f)) : new Vector2(i / (float)seg * 6.28f * rm, l[j]), true, null, true);
         }
         static Vector2 Kurve(Vector2[] p, int i, float t)
         {
@@ -277,14 +280,15 @@ namespace Sternensprung
         /// Blatt aus zwei Dreiecken mit Knick; nn = weiche Normale der ganzen Pflanze
         public void Blatt(string mat, Vector3 p, Vector3 lang, Vector3 quer, Vector3 nn, Vector2 u0, Vector2 u1)
         {
+            u0.x = u1.x; // in einer Spalte der Palette bleiben
             int a = Ecke(p, nn, u0), b = Ecke(p + lang * .5f + quer, nn, (u0 + u1) / 2), c = Ecke(p + lang, nn, u1), d = Ecke(p + lang * .5f - quer, nn, (u0 + u1) / 2);
             Viereck(mat, a, b, c, d);
         }
         /// Halm: schmal, nach oben spitz, mit Biegung
         public void Halm(string mat, Vector3 p, Vector3 hoch, Vector3 bieg, Vector3 quer, Vector3 nn, float farbe)
         {
-            int a = Ecke(p - quer, nn, new(farbe, .06f)), b = Ecke(p + quer, nn, new(farbe, .06f));
-            int c = Ecke(p + hoch * .55f + bieg * .3f - quer * .7f, nn, new(farbe, .55f)), d = Ecke(p + hoch * .55f + bieg * .3f + quer * .7f, nn, new(farbe, .55f));
+            int a = Ecke(p - quer, nn, new(farbe, .22f)), b = Ecke(p + quer, nn, new(farbe, .22f));
+            int c = Ecke(p + hoch * .55f + bieg * .3f - quer * .7f, nn, new(farbe, .6f)), d = Ecke(p + hoch * .55f + bieg * .3f + quer * .7f, nn, new(farbe, .6f));
             int e = Ecke(p + hoch + bieg, nn, new(farbe, .96f));
             Viereck(mat, a, b, d, c);
             Dreieck(mat, c, d, e);

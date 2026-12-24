@@ -20,7 +20,7 @@ namespace Sternensprung
         }
         static readonly (string dunkel, string hell)[] FARBEN =
         {
-            ("#1f5a2a", "#8fd24a"), ("#256a2c", "#a9dc52"), ("#1c5230", "#6fc255"), ("#4a7a24", "#e3e26a"), ("#1d5a34", "#74c94e"), ("#2c6a2a", "#a3d84f"), ("#154a33", "#4fae58"), ("#0f3d38", "#3f9a6a"),
+            ("#2f7a30", "#97d84c"), ("#377f30", "#b2e256"), ("#2b7038", "#7acb58"), ("#5a8a2a", "#e6e46c"), ("#1d5a34", "#74c94e"), ("#2c6a2a", "#a3d84f"), ("#154a33", "#4fae58"), ("#0f3d38", "#3f9a6a"),
             ("#b8487a", "#ffc3d8"), ("#a83c7c", "#ff9fc6"), ("#c4617e", "#ffe0e6"), ("#4a2a1c", "#a8714a"), ("#573522", "#b98a5c"), ("#27592a", "#7fbf4e"), ("#cfc3b6", "#fffaf0"), ("#c79a6a", "#ffe9c6"),
             ("#e09a12", "#ffe45c"), ("#c8501a", "#ffad4a"), ("#8f1f28", "#ff5a4c"), ("#a82a6a", "#ff86b8"), ("#54309a", "#b795ff"), ("#1f4aa8", "#6cc0ff"), ("#0f7a86", "#7af0dc"), ("#9c1f2e", "#ff6a4e"),
             ("#a8660e", "#ffd75a"), ("#241a2c", "#4a3a52"), ("#7d6a66", "#dccbb6"), ("#8a9cc8", "#f4f6ff"), ("#17513f", "#6fc07c"), ("#33591f", "#9dbb45"), ("#a84a18", "#ffc04a"), ("#0b0a10", "#2a2732"),
@@ -68,13 +68,13 @@ namespace Sternensprung
             Gemalt("st_gras", "#3d8f35", "#93cf48", "#d9dd5c", "gelaende", "gras_kurz", 2.6f, .28f, .9f, fleck);
             Gemalt("st_erde", "#5f3524", "#9a5f3b", "#c98a56", "gelaende", "erde_trocken", 2, .22f, 1.2f, fleck);
             Gemalt("st_fels", "#7d5a57", "#b98872", "#e6bd98", "gelaende", "fels", 3.5f, .3f, 1.4f, fleck);
-            Gemalt("st_fels2", "#54425a", "#806074", "#ad8486", "gelaende", "fels", 3.1f, .3f, 1.4f, fleck);
+            Gemalt("st_fels2", "#66474e", "#94706e", "#bd968a", "gelaende", "fels", 3.1f, .3f, 1.4f, fleck);
             Gemalt("st_band", "#c08a66", "#e8c096", "#fbe3bd", "gelaende", "fels", 2.2f, .35f, 1, fleck);
             Gemalt("st_stein", "#a99480", "#d8c6ab", "#f3e7cf", "stadt", "beton_roh", 2.4f, .42f, .8f, fleck);
             Gemalt("st_stein2", "#7a6a72", "#a08f90", "#c4b3a8", "stadt", "beton_roh", 2.1f, .4f, .9f, fleck);
             Gemalt("st_lehm", "#b0582c", "#e88f4c", "#ffc67e", "gelaende", "lehm_rissig", 1.6f, .3f, 1.5f, fleck);
-            Holz("st_holz", "eiche_dielen", "#ffcf98");
-            Holz("st_holz2", "holz_dunkel", "#c98a62");
+            Holz("st_holz", "laminat", "#ffd6a0");
+            Holz("st_holz2", "eiche_dielen", "#f2b78a");
 
             Stoffe.Glatt("st_lack", "#3f86d8", .72f, 0, m => { m.SetFloat("_CoatMask", .9f); });
             Stoffe.Glatt("st_kante", "#ffb81f", .68f, 0, m => { m.SetFloat("_CoatMask", .7f); });

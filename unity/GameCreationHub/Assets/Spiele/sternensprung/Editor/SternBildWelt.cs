@@ -42,7 +42,7 @@ namespace Sternensprung
             },
             _ => new()
             {
-                sonne = new(19, 226, 0), licht = "#ffc083", oben = "#3a63b4", mitte = "#e59aa0", saum = "#ffd08a", unten = "#e9b7a6", wolkeHell = "#ffd9a6", wolkeDunkel = "#a8688f",
+                sonne = new(19, 226, 0), licht = "#ffc083", oben = "#3f6fd2", mitte = "#f29a9c", saum = "#ffbd78", unten = "#f0b6a0", wolkeHell = "#ffd9a6", wolkeDunkel = "#a8688f",
                 dunst = "#ffd6b0", meer = "#fff0de", meerTief = "#b07898", lux = 38000, himmel = 6800, sicht = 1100, waerme = 6, belichtung = .45f, kontrast = 6, saettigung = 8,
                 menge = .52f, scheibe = 60, glut = 1.2f, hell = new(10.6f, 13), voegel = 11,
             },
@@ -51,7 +51,6 @@ namespace Sternensprung
         public static void Welt(Transform welt, Level l)
         {
             Bereit();
-            if (!File.Exists($"{QUELLE}/staub.prefab") || effekteFuer != lager) { Effekte(); effekteFuer = lager; }
             var L = Stimmungen(l.stimmung);
             string aus = $"{Stoffe.Aus}/{l.id}";
             Directory.CreateDirectory(aus);
@@ -73,7 +72,6 @@ namespace Sternensprung
             Voegel(o, l, L, z);
             if (L.nacht || L.sturm) Laternen(o, l, L, z);
         }
-        static NetzLager effekteFuer;
 
         // ---------- Himmel ----------
         /// Gemalter Himmel, Sonne in der Bildmitte (u = 0,5). Zeilen von oben nach unten

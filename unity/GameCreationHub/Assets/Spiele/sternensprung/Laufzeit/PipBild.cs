@@ -272,7 +272,7 @@ namespace Sternensprung
             kopfGier = Weich(kopfGier, gier * .62f, 8, dt);
             kopfNick = Weich(kopfNick, nick * .55f, 8, dt);
             // Kopf gleicht die Neigung des Körpers teilweise aus und hinkt der Drehung nach
-            kopf.localRotation = Quaternion.Euler(kopfNick - neig * (s.dash > 0 ? .8f : .55f), kopfGier - hueftGier * .7f, -rolle * .5f + Mathf.Sin(zeit * .9f) * 1.5f);
+            kopf.localRotation = Quaternion.Euler(kopfNick - neig * (s.dash > 0 ? .62f : .55f), kopfGier - hueftGier * .7f, -rolle * .5f + Mathf.Sin(zeit * .9f) * 1.5f);
             float ax = Mathf.Clamp(nick - kopfNick, -20, 18), ay = Mathf.Clamp(gier - kopfGier, -24, 24);
 
             bool faellt = !s.grounded && s.vy < -9 && s.pound == 0, freut = s.happy > 0, kraft = s.pound > 0 || s.dash > 0, steigt = !s.grounded && s.vy > 2;
@@ -302,7 +302,7 @@ namespace Sternensprung
                 mund.SetBlendShapeWeight(1, oh * 100);
             }
         }
-        public static Vector3 BRAUE(float q) => new(q * .185f, 1.235f - NACKEN, .325f);
+        public static Vector3 BRAUE(float q) => new(q * .185f, 1.243f - NACKEN, .272f);
 
         Vector3 Blickziel(HeldStand s)
         {
