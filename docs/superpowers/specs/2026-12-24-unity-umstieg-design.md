@@ -69,7 +69,7 @@ Von j am 24.12. neu festgelegt: erst Hub und Motocross, dann Pause. Alles darunt
 | 4. Mission 1 spielbar | Laufen, Gewehr, fünf KORDON-Typen, Ziele, Gegenangriff; bessere Autos und Trümmer | fertig (PR 51), Autos und Trümmer im Feinschliff |
 | 5. Häuserkampf komplett | Alle Missionen, Waffen, Aufsätze | fertig (PR 55), 72–81 Bilder/s |
 | 6. Pass 17 (Rallye), Falllinie (MTB) | auf der Gelände- und Fahrbasis aus Motocross | fertig (PR 51) |
-| 7. Straßenrausch, Nachtflut, Schrott-Derby, Sternensprung | Rest | Schrott-Derby (PR 53), Sternensprung (PR 54), Nachtflut (PR 56) fertig; Straßenrausch in Arbeit |
+| 7. Straßenrausch, Nachtflut, Schrott-Derby, Sternensprung | Rest | fertig (PR 53, 54, 56, 57), Feinschliff läuft |
 
 Jede Browser-Version bleibt spielbar, bis ihr Ersatz da ist. Die Gegner bleiben in Art und Verhalten, wie sie sind, bis j etwas anderes sagt.
 
