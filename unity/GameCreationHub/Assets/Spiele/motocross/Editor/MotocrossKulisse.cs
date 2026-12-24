@@ -11,7 +11,7 @@ public static class MotocrossKulisse
         var N = new Netz(); var z = new Zufall(21); foreach (var p in Bewuchs.Lager(T))
         {
             N.Push(p.ort, p.yaw * Mathf.Rad2Deg); // z zeigt zur Strecke
-            switch (p.was) { case Bewuchs.Bau.Tribuene: Tribuene(N); break; case Bewuchs.Bau.Zelt: Zelt(N, ZELTE[p.nr % ZELTE.Length], z); break; case Bewuchs.Bau.Turm: Turm(N); break; default: Fahne(N, p.nr, z); break; } N.Pop();
+            switch (p.was) { case Bewuchs.Bau.Tribuene: Tribuene(N); break; case Bewuchs.Bau.Zelt: Zelt(N, ZELTE[p.nr % ZELTE.Length], z); break; case Bewuchs.Bau.Turm: Turm(N); break; case Bewuchs.Bau.Zaun: N.Push(Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(0, 0, p.neigung * Mathf.Rad2Deg), Vector3.one)); Gitter(N, p.nr); N.Pop(); break; case Bewuchs.Bau.Posten: Ballen(N, z); break; default: Fahne(N, p.nr, z); break; } N.Pop();
         }
         return N.AlsMesh("Fahrerlager", out mats);
     }
@@ -36,6 +36,15 @@ public static class MotocrossKulisse
         for (int i = 0; i < 4; i++) { N.Push(Vector3.zero, i * 90); for (float y = 0; y < h - .5f; y += 1.5f) { N.Rohr("traverse", new(-b, y, b), new(b, y + 1.5f, b), .025f); N.Rohr("traverse", new(-b, y + 1.5f, b), new(b, y + 1.5f, b), .025f); } N.Kasten("zelt_blau", new(0, h + .55f, b + .06f), new(2 * b + .2f, 1f, .05f)); N.Pop(); }
         N.Kasten("holzbank", new(0, h, 0), new(2 * b + .3f, .08f, 2 * b + .3f)); N.Kasten("zelt_ocker", new(0, h + 2.35f, 0), new(2 * b + .9f, .10f, 2 * b + .9f)); N.Rohr("traverse", new(0, h + 2.4f, 0), new(0, h + 4.2f, 0), .02f);
     }
+    /// Absperrgitter wie bei jedem Rennen: Rohrrahmen, Stäbe, Standfüße; an manchen hängt ein Werbetuch
+    static void Gitter(Netz N, int nr)
+    {
+        const float b = Bewuchs.GITTER / 2 - .03f, u = .20f, h = 1.10f; foreach (int s in new[] { -1, 1 }) { N.Rohr("traverse", new(s * b, 0, 0), new(s * b, h - .06f, 0), .019f); N.Rohr("traverse", new(s * b, h - .06f, 0), new(s * (b - .06f), h, 0), .019f); N.Rohr("traverse", new(s * (b - .22f), .02f, -.30f), new(s * (b - .22f), .02f, .30f), .016f); N.Rohr("traverse", new(s * (b - .22f), .02f, 0), new(s * (b - .22f), u, 0), .016f); }
+        N.Rohr("traverse", new(-b + .06f, h, 0), new(b - .06f, h, 0), .019f); N.Rohr("traverse", new(-b, u, 0), new(b, u, 0), .016f); if (Bewuchs.Zahl(nr / 3, 4, 61) < .45f) { foreach (int s in new[] { 1, -1 }) N.Flaeche("banden", new(b * .97f, u + .05f, .024f * s), new(b * .97f, h - .06f, .024f * s), new(-b * .97f, h - .06f, .024f * s), new(-b * .97f, u + .05f, .024f * s), new(0, 0, s), s > 0 ? new Rect(0, .25f * (nr / 3 % 4), 1, .25f) : new Rect(1, .25f * (nr / 3 % 4), -1, .25f)); return; }
+        for (int i = 1; i < 17; i++) { float x = -b + 2 * b * i / 17; N.Rohr("traverse", new(x, u, 0), new(x, h, 0), .0065f, -1, 5); }
+    }
+    /// Strohballen als Schutz vor dem Streckenposten
+    static void Ballen(Netz N, Zufall z) { foreach (float x in new[] { -.62f, .62f }) { N.Push(new Vector3(x, .22f, 1.05f), z.Z(-9, 9)); N.Kasten("stroh", Vector3.zero, new(1.15f, .52f, .52f), .05f); N.Pop(); } }
     static void Fahne(Netz N, int nr, Zufall z)
     {
         N.Rohr("traverse", new(0, -.3f, 0), new(0, 3.6f, 0), .022f); string m = ZELTE[(nr % 3 + 3) % 3]; const int n = 6; float a = z.Z(-.5f, .5f); // Segelfahne, leicht gewölbt
