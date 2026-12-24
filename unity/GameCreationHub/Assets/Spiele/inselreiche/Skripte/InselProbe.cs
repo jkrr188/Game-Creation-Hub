@@ -53,7 +53,7 @@ namespace Spiele.Inselreiche
                 yield return Warte(0.6f); yield return Bild("05-feldmenue");
                 ui.Feldmenue(s, -1, Vector2.zero);
                 spiel.Blick.Setze(1 - s.amZug, true);
-                ui.Spielansicht(false);
+                spiel.ProbeAnsicht(false);
                 yield return Warte(1.5f); yield return Bild("06-andere-seite");
                 spiel.Blick.vonOben = true;
                 yield return Warte(2f); yield return Bild("07-von-oben");
@@ -62,14 +62,14 @@ namespace Spiele.Inselreiche
             if (Will("wetter"))
             {
                 spiel.ProbeStand(s);
-                ui.Spielansicht(false);
+                spiel.ProbeAnsicht(false);
                 for (int w = 0; w < 6; w++) { WetterBild.Da.Setze((Wetter)w); yield return Warte(2.5f); yield return Bild("08-wetter-" + w + "-" + (Wetter)w); }
                 WetterBild.Da.Setze(Wetter.Sonne);
             }
             if (Will("nah"))
             {
                 spiel.ProbeStand(s);
-                ui.Spielansicht(false);
+                spiel.ProbeAnsicht(false);
                 Feld h = s.felder.First(x => x.besitzer == 0 && x.heimat);
                 spiel.Blick.Blick(Brett.Da.Ort(h.nummer), 4.2f, 30f); yield return Warte(2.5f); yield return Bild("09-nah-heimat");
                 Feld b = s.felder.FirstOrDefault(x => x.bau == Bauwerk.Burg) ?? h;
@@ -96,7 +96,7 @@ namespace Spiele.Inselreiche
             if (Will("kampf"))
             {
                 spiel.ProbeStand(s);
-                ui.Spielansicht(false);
+                spiel.ProbeAnsicht(false);
                 Feld ziel = s.felder.First(x => x.besitzer == 1 && !x.heimat && x.land != Landschaft.Drache), von = s.Nachbarn(ziel).First();
                 Kampfbild.Da.Abwehr(2, Bauwerk.Dorf);
                 var e = new Ereignis { was = Was.Kampf, team = 0, feld = ziel.nummer, von = von.nummer, anzahl = 3, wuerfelAngriff = new[] { 0, 2, 1 }, wuerfelAbwehr = new[] { 0, 1, 0 }, verluste = 0, verluste2 = 1 };
@@ -108,7 +108,7 @@ namespace Spiele.Inselreiche
             if (Will("drache"))
             {
                 spiel.ProbeStand(s);
-                ui.Spielansicht(false);
+                spiel.ProbeAnsicht(false);
                 Feld ziel = s.felder.First(x => x.besitzer == 0 && !x.heimat && x.land != Landschaft.Drache);
                 StartCoroutine(Hinter(spiel.ProbeZeige(new Ereignis { was = Was.DracheErwacht, team = 0, text = "Er hat es auf die Führenden abgesehen" }), spiel.ProbeZeige(new Ereignis { was = Was.FeldVerbrannt, team = 0, feld = ziel.nummer, text = "" })));
                 for (int i = 0; i < 9; i++) { yield return Warte(0.95f); yield return Bild("13-drache-" + i); }
@@ -118,12 +118,61 @@ namespace Spiele.Inselreiche
             {
                 Spielstand z = Mitte(11, 999);
                 spiel.ProbeStand(z);
-                ui.Spielansicht(false);
+                spiel.ProbeAnsicht(false);
                 ui.Ende(z);
                 yield return Warte(1.5f); yield return Bild("14-ende");
             }
+            if (Will("partie"))
+            {
+                yield return Partie(spiel, new Partie { drehung = 180 }, 21, true);
+                yield return Partie(spiel, new Partie { drehung = 150, computer = true }, 22, false);
+            }
+            Time.timeScale = 1f;
             File.WriteAllLines(Path.Combine(Ordner, "bericht.txt"), bericht.Distinct());
             Application.Quit();
+        }
+
+        /// <summary>
+        /// Spielt eine ganze Partie durch den echten Ablauf: Übergabe, Rückblick, Zurücknehmen, Speichern und Laden, Kampf, Ende. Achtfaches Tempo.
+        /// Bleibt der Ablauf 40 s stehen, steht das als Fehler im Bericht.
+        /// </summary>
+        IEnumerator Partie(Spiel spiel, Partie p, uint keim, bool bilder)
+        {
+            Oberflaeche.Selbst = true;
+            Time.timeScale = 8f;
+            string name = p.computer ? "Partie gegen Computer" : "Partie 2 gegen 2";
+            spiel.Beginne(p, keim);
+            var z = new Zufall(keim);
+            int taten = 0, zurueck = 0, geladen = 0, uebergabe = 0, runde = 0;
+            float ruhe = Time.realtimeSinceStartup, anfang = ruhe;
+            int altZug = spiel.Stand.amZug, altLaenge = 0;
+            while (spiel.Stand != null && spiel.Stand.sieger < 0)
+            {
+                Spielstand s = spiel.Stand;
+                if (s.chronik.Count != altLaenge) { altLaenge = s.chronik.Count; ruhe = Time.realtimeSinceStartup; }
+                if (Time.realtimeSinceStartup - ruhe > 40f || Time.realtimeSinceStartup - anfang > 420f) { bericht.Add("FEHLER " + name + " bleibt stehen: Runde " + s.runde + ", am Zug " + s.amZug + ", beschäftigt " + spiel.Beschaeftigt + ", letztes Ereignis " + s.chronik.Last().was); yield return Bild("20-haenger-" + keim); break; }
+                if (s.amZug != altZug)
+                {
+                    altZug = s.amZug;
+                    uebergabe++;
+                    if (bilder && uebergabe == 5) { Time.timeScale = 1f; Oberflaeche.Selbst = false; yield return Warte(1.6f); yield return Bild("15-uebergabe-gedreht"); Oberflaeche.Selbst = true; yield return Warte(3.2f); yield return Bild("15-uebergabe-schwenk"); yield return Warte(2f); yield return Bild("16-rueckblick-a"); yield return Warte(2f); yield return Bild("16-rueckblick-b"); Time.timeScale = 8f; }
+                }
+                if (!spiel.Beschaeftigt && !s.Dran.computer)
+                {
+                    if (taten > 0 && taten % 9 == 0 && zurueck <= taten / 9) { zurueck++; int vorher = s.chronik.Count; if (spiel.ProbeZurueck() && spiel.Stand.chronik.Count >= vorher) bericht.Add("FEHLER Zurücknehmen ändert nichts"); yield return null; taten++; continue; }
+                    if (s.runde == 4 && runde != 4) { runde = 4; geladen++; int ruhm = s.Ruhm(0) * 100 + s.Ruhm(1); spiel.ProbeFort(); yield return null; if (spiel.Stand.Ruhm(0) * 100 + spiel.Stand.Ruhm(1) != ruhm) bericht.Add("FEHLER Laden ergibt einen anderen Stand"); continue; }
+                    Aktion a = Bot.Naechste(s, z);
+                    if (bilder && a.tat == Tat.Angriff && s.runde < 4) a = Aktion.Beende();
+                    taten++;
+                    spiel.ProbeTat(a);
+                }
+                yield return null;
+            }
+            Time.timeScale = 1f;
+            Oberflaeche.Selbst = false;
+            if (spiel.Stand != null) bericht.Add(name + ": Sieger " + spiel.Stand.sieger + " nach Runde " + spiel.Stand.runde + ", " + taten + " Taten, " + uebergabe + " Wechsel, " + zurueck + "x zurückgenommen, " + geladen + "x geladen, " + (Time.realtimeSinceStartup - anfang).ToString("0") + " s");
+            yield return Warte(9f);
+            if (bilder) yield return Bild("17-partie-ende");
         }
 
         static IEnumerator Hinter(IEnumerator a, IEnumerator b) { yield return a; yield return b; }

@@ -9,7 +9,7 @@ Unity 6.3 LTS, HDRP 17.3, Linux/Vulkan, alte Eingabe (Input Manager) aktiv. Ein 
 | `werte.json` | `regler: [{ key, group, label, min, max, step, unit, hint, wert }]`, 6–12 Stück in 2–4 Gruppen |
 | `Editor/Bauplan.cs` | statische Methode mit `[HubSzene("<slug>")]`, baut die ganze Szene |
 | `Skripte/` | Spiel-Code, Namensraum `Spiele.<Name>` |
-| `Texturen/<name>/`, `CC0/<id>/` | Material-Ordner und geladene Modelle |
+| `Texturen/<name>/`, `CC0/<id>/` | nur Eigenes, das es im Repertoire nicht gibt |
 | `Erzeugt/` | Szene, Materialien, Netze. Schreibt nur der Bauplan, nicht im Repo |
 
 Alle Spiele landen in einem gemeinsamen Programm-Teil: Ein C#-Fehler in einem Spiel sperrt alle.
@@ -17,8 +17,9 @@ Alle Spiele landen in einem gemeinsamen Programm-Teil: Ein C#-Fehler in einem Sp
 ## Werkzeug: `node tools/unity/hub.mjs …`
 - `kompilieren` zeigt C#-Fehler mit Datei und Zeile (schnellster Test, immer zuerst).
 - `szene <slug>` baut nur die Szene. `fotos <slug>` baut alles, startet das Spiel, macht Bilder (`start`, `spiel`, `mitte`, `foto-…`), misst die Bildrate und zeigt Fehler.
-- `suchen modell|material|himmel <englische Wörter>` und `holen <id> <slug> [1k|2k|4k]`: CC0 von Poly Haven nach `CC0/<id>/`, die Zeile in `CREDITS.md` schreibt das Werkzeug.
-- `material [wort]` listet die eingebauten Materialien, `material <id> <slug>` kopiert eins nach `Texturen/<id>/`.
+- `suchen [modell|material|himmel|decal] <wörter>` zeigt zuerst das Repertoire (deutsch oder englisch) und nur bei wenig Treffern ganz Poly Haven (englische Wörter).
+- `holen <id>` lädt einen Repertoire-Eintrag sofort; `holen <id> <slug> [1k|2k|4k]` holt etwas anderes von Poly Haven nach `CC0/<id>/`, die Zeile in `CREDITS.md` schreibt das Werkzeug.
+- `material [wort]` listet alle Materialien des Repertoires.
 
 ## Szene bauen: `using Basis.Hub.Editor; using static Basis.Hub.Editor.HubSzenenBau;`
 „fuss“ ist immer die Mitte der Unterseite. Quelle mit allen Erklärungen: `Assets/Basis/Hub/Editor/HubSzenenBau.cs`, Beispiel: der `Bauplan.cs` jedes neuen Spiels.
@@ -48,7 +49,43 @@ Transform Gras(string name, Vector2 mitte, Vector2 groesse, Material material, F
 Transform Gruppe(string name, Transform eltern=null)   Mesh Netz(string name, Mesh netz)   GameObject Fest(GameObject go)
 ```
 
-Schon im Projekt (CC0, ohne Laden), für `Sorten`: `Assets/Spiele/motocross/Material/Modelle/` mit `fichten/fichte_a.fbx`, `fichte_b.fbx` (14–19 m), `fichte_jung_a.fbx`, `fichte_jung_c.fbx`, `farn`, `gras_wiese`, `gras_hoch`, `loewenzahn`, `felsen_moos_grau`, `felsen_moos_braun` (1–2 m), `felswand`, `baumstamm_tot`, `baumstumpf`; für `BodenLage`: `…/Material/Boden/` mit `wiese`, `waldboden_nadeln`, `lehm_fest`, `lehm_locker` (2 m), `schotter` (3 m); Abendhimmel `Assets/Basis/CC0/belfast_sunset_puresky/belfast_sunset_puresky.hdr` (`hdriDrehung = 37.7f - Sonnenrichtung`, `hdriLux` etwa 5000).
+## Repertoire: `using Rep = Basis.Repertoire.Repertoire;`
+Gemeinsame CC0-Bibliothek für alle Spiele: Materialien, Modelle, Pflanzen, Himmel, Aufkleber. Alles über die Kennung (`backstein_alt`), Kachelmaß, Farbe, Glätte und Sichtweite kommen aus dem Katalog. **Zuerst hier schauen, erst dann `suchen`/`holen`.** Suchen: `node tools/unity/hub.mjs suchen [modell|material|himmel|decal] <wörter>` (deutsch oder englisch), Übersichtsbilder in `docs/bilder/repertoire/`. Was als Text im Code steht (`"rep:<id>"`, `Rep.…("<id>")`), lädt der Bau von selbst. Setzt der Code Kennungen erst zusammen (`Rep.Suche`), vorher `hub.mjs holen <id>`; sonst baut er ohne das Teil weiter und meldet es.
+
+Überall, wo ein `ordner` steht (Material, BodenLage, Modell, Sorten, `HimmelWerte.hdri`), geht auch `"rep:<id>"`. Maße 0 oder weggelassen = aus dem Katalog.
+```csharp
+Material Rep.Oberflaeche(string id, float glaette=1, Color? toenung=null, float kachelMeter=0, bool tiefe=false, float nass=0, string name=null)   // mit Detailkarte für nahe Kameras; tiefe = echte Fugen (nur große, nahe Flächen), nass 0–1 = Regen
+Material Rep.Untergrund(string name, float breite, float laenge, Func<float,float,Color> anteile, params BodenLage[] lagen)   // wie BodenGemisch, aber Kies steht aus dem Schlamm heraus, und große Flecken brechen die Wiederholung
+Material Rep.Untergrund(…, anteile, new UntergrundWerte { uebergangCm=0.8f, flecken=0.35f, fleckenMeter=47, abwechslung=true, keim=1 }, params BodenLage[] lagen)
+new BodenLage("rep:<id>")
+Volume Rep.Stimmung(string id, float sonnenRichtung=235, HimmelWerte abweichung=null, float sonnenHoehe=0)   // Himmel, Sonne, Nebel, Belichtung, Farblook in einem; ersetzt Sonne() UND Himmel()
+HimmelWerte Rep.StimmungsWerte(string id, float sonnenRichtung=235)   // dieselben Werte zum Ändern
+DecalProjector Rep.Aufkleber(string id, Vector3 ort, Vector3 richtung, float breite=0, float drehung=0, float deckung=1, float hoehe=0, float tiefe=0.3f, float sicht=70, Color? toenung=null, float glaette=1, int reihenfolge=0, Transform eltern=null)   // richtung = in die Fläche hinein
+Transform Rep.Verwittern(string name, Vector3 von, Vector3 bis, float hoehe, float staerke=0.5f, int keim=1, bool feucht=false, Transform eltern=null)   // Läufer, Schmutzkante, Risse, Moos; von → bis = links nach rechts, wenn man vor der Wand steht
+Transform Rep.BodenSchmutz(string name, Vector2 mitte, Vector2 groesse, float staerke=0.5f, float nass=0, bool laub=false, Func<float,float,float> hoehe=null, Func<float,float,float> wo=null, int keim=1, Transform eltern=null)
+GameObject[] Rep.Sorten(string id, float weite=0, float stamm=0, bool fest=false, Color? toenung=null, float glaette=0.6f, int maxDreiecke=0)   // für Setze und Streuen; stamm -1 = ohne Kollision
+GameObject Modell(string name, "rep:<id>", Vector3 fuss, …, string teil=null)   // teil = nur ein Stück aus einem Satz (Namen stehen im Katalog unter teile)
+RepertoireEintrag[] Rep.Suche(string art, params string[] woerter)   RepertoireEintrag Rep.Eintrag(string id)   // art: material, modell, himmel, decal, detail
+```
+Beispiele:
+```csharp
+Rep.Stimmung("abend_gold", 235, new HimmelWerte { nebelSicht = 600 });   // nur Felder, die vom Standard abweichen, überschreiben den Katalog
+Material wand = Rep.Oberflaeche("backstein_alt", tiefe: true);
+Quader("Hauswand", new Vector3(0, 0, 6), new Vector3(12, 5, 0.4f), wand);
+Rep.Verwittern("Hauswand alt", new Vector3(-6, 0, 5.8f), new Vector3(6, 0, 5.8f), 5, 0.6f);
+Quader("Straße", new Vector3(0, -0.05f, 0), new Vector3(30, 0.1f, 7), Rep.Oberflaeche("asphalt_alt", nass: 0.6f));
+Rep.BodenSchmutz("Straße alt", Vector2.zero, new Vector2(28, 6), 0.5f, nass: 0.6f, hoehe: (x, z) => 0.05f);
+Rep.Aufkleber("russ_fenster_01", new Vector3(2, 3, 5.8f), Vector3.forward, breite: 1.6f);
+Material boden = Rep.Untergrund("Boden", 200, 200, (x, z) => new Color(Mathf.PerlinNoise(x * 0.05f, z * 0.05f), 0, 0), new BodenLage("rep:gras_kurz"), new BodenLage("rep:kies"));
+Boden("Gelände", 200, 200, boden);
+Modell("Hydrant", "rep:hydrant", new Vector3(4, 0, 3), 30, teil: "fire_hydrant_aged");
+foreach (RepertoireEintrag e in Rep.Suche("modell", "baum"))
+    Streuen(e.id, Rep.Sorten(e.id), Vector2.zero, new Vector2(150, 150), 9, wo: (x, z) => 0.4f);
+```
+- Immer den Alias `Rep` nehmen: `using Basis.Repertoire;` allein lässt die Klasse mit ihrem Namensraum zusammenstoßen.
+- Sparsam mit `tiefe`: 1 bis 3 Materialien je Spiel, sie kosten Bildrate. Aufkleber höchstens ein paar Hundert je Szene.
+- Bei `Rep.Stimmung` ist `sonnenRichtung` der Kompasswinkel, aus dem die Sonne scheint. Der Himmel dreht sich mit, Sonne im Bild und Schatten passen zusammen. `sonnenHoehe` nur setzen, wenn der Himmel die Sonne nicht zeigt.
+- Alles auf einmal ansehen: `Unity -batchmode -force-vulkan -projectPath unity/GameCreationHub -executeMethod Basis.Repertoire.Schaukasten.Bilder -fotos <ordner> [-nur <ids|gruppe|art>]` (ohne `-nographics`). Bilder und `bericht.json` mit Fehlern und Grafikspeicher liegen im Ordner.
 
 ## Im Spiel: `using Basis.Hub;`
 - `HubWerte.Zahl("tempo", 4.6f)`, `.An(…)`, `.Ganz(…)`, `.Text(…)`: Regler lesen, jedes Mal neu (sie ändern sich live), oder auf `HubWerte.Geaendert` hören.
@@ -56,10 +93,11 @@ Schon im Projekt (CC0, ohne Laden), für `Sorten`: `Assets/Spiele/motocross/Mate
 - `HubPruefung.Aktiv` / `HubPruefung.Beginn`: Bei der Prüfung läuft das Spiel allein. Dann Menü überspringen und selbst spielen (`HubEingabe.Ersatz` setzt künstliche Eingaben), sonst zeigen die Bilder nur das Menü.
 
 ## So wird es gut
-- Echte Modelle (`suchen`/`holen`) für alles, was man aus der Nähe sieht. Quader nur für Mauern, Wände und Böden.
+- Erst ins Repertoire schauen: `Rep.Oberflaeche`, `Rep.Untergrund`, `Rep.Stimmung`, `Rep.Sorten`, danach `Rep.Verwittern`, `Rep.BodenSchmutz` und Aufkleber gegen saubere, leere Flächen.
+- Echte Modelle (`suchen`) für alles, was man aus der Nähe sieht. Quader nur für Mauern, Wände und Böden.
 - Licht zuerst: tiefe Sonne von der Seite, klare Schatten, Nebel für die Tiefe, eine Lichtquelle als Blickfang.
 - Kachelmaß stimmt mit echten Größen, Flächen über 10 m brauchen Abwechslung (zweites Material, Kies, Gras, Schmutz am Rand).
 - Bruchstein (`steinmauer`) nur auf Mauern. Säulen, Stufen und Platten brauchen glatten Werkstein, sonst wirken sie tapeziert.
 - Bäume Richtung Sonne weglassen: Bei tiefer Sonne wirft eine Fichte 60 m Schatten und der Ort wird dunkel.
 - Dinge sitzen im Boden (5 bis 30 % versenkt), sind verschieden gedreht und stehen in Gruppen.
-- Leistung auf der RTX 4060 Laptop: 60 Bilder bei 1080p, höchstens etwa 2 Millionen sichtbare Dreiecke, wenige Lampen mit Schatten, Texturen meist 2k. HDRP hat unter Linux kein Raytracing.
+- Leistung auf der RTX 4060 Laptop: 60 Bilder bei 1080p, höchstens etwa 2 Millionen sichtbare Dreiecke, wenige Lampen mit Schatten, Texturen aus dem Repertoire in 4K (Unity hält nur scharf, was nah ist, höchstens 2 GB). HDRP hat unter Linux kein Raytracing.

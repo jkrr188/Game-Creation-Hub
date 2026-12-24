@@ -20,3 +20,10 @@ unity/*/Assets/AssetStore.meta
 .spielwerk-probe
 unity/werkzeuge/*/bin/
 unity/werkzeuge/*/obj/
+# Repertoire: aus dem Netz geladen (tools/unity/repertoire.mjs) oder in Unity daraus gerechnet
+unity/*/Assets/Basis/Repertoire/Dateien/
+unity/*/Assets/Basis/Repertoire/Dateien.meta
+unity/*/Assets/Basis/Repertoire/Eigen/**/*_maske*.png
+unity/*/Assets/Basis/Repertoire/Eigen/**/*_maske*.png.meta
+unity/*/Assets/Basis/Repertoire/Eigen/**/*_ausgestanzt.png
+unity/*/Assets/Basis/Repertoire/Eigen/**/*_ausgestanzt.png.meta

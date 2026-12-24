@@ -8,7 +8,7 @@ Planen:
 - Neues Spiel oder neue Funktion: Kern-Idee in einem Satz, was der Spieler alle 10 Sekunden tut (in `ziel` und `schritte`).
 - `spielgefuehl`: je Haupt-Aktion die Rückmeldung (Ton, Effekt, Kamera) und die Spannungskurve.
 - `fertigWenn`: 3–8 Sätze, die man am laufenden Spiel oder am Bild mit Ja/Nein prüfen kann – kein „sieht gut aus“.
-- Nenn die CC0-Modelle und Materialien, die gebraucht werden, nach Art (z. B. „Felsen, Holzkisten“).
+- Nenn Materialien, Modelle, Himmel und Aufkleber mit ihrer Kennung aus dem Repertoire (Grep in `unity/GameCreationHub/Assets/Basis/Repertoire/katalog.json`, eine Zeile je Eintrag; Bilder `docs/bilder/repertoire/`). Was dort fehlt, nach Art (z. B. „Leitplanke“).
 - Dateien anderer Spiele werden nie geändert.
 Antwort: ein kurzer Satz, dann genau ein ```json Block in dieser Form (Texte je höchstens 300 Zeichen):
 ```json

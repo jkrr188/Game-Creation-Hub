@@ -45,8 +45,8 @@ namespace Spiele.Inselreiche
         readonly Zufall botZufall = new Zufall(77);
 
         float Tempo => Mathf.Max(0.2f, HubWerte.Zahl("tempo", 1f));
-        static string Datei => Path.Combine(Application.persistentDataPath, "inselreiche.json");
-        static string ParteiDatei => Path.Combine(Application.persistentDataPath, "inselreiche-teams.json");
+        static string Datei => Path.Combine(Application.persistentDataPath, InselProbe.Ordner != null ? "inselreiche-probe.json" : "inselreiche.json");
+        static string ParteiDatei => Path.Combine(Application.persistentDataPath, InselProbe.Ordner != null ? "inselreiche-teams-probe.json" : "inselreiche-teams.json");
 
         // ---------- Start ----------
 
@@ -114,7 +114,7 @@ namespace Spiele.Inselreiche
             if (kampf != null) kampf.Raeume();
             if (Blick != null) { Blick.Loese(); Blick.Kreise(0f); Blick.frei = true; }
             ui.Schliesse();
-            ui.Spielansicht(false);
+            Ansicht(false);
             ui.Rueckblick(null);
         }
 
@@ -156,7 +156,7 @@ namespace Spiele.Inselreiche
         IEnumerator WiederDa()
         {
             if (!Stand.Dran.computer) yield return ui.Uebergabe(Stand.Dran.name, Stand.amZug, MausHat(Stand.amZug), 0);
-            ui.Spielansicht(true);
+            Ansicht(true);
             Frisch();
         }
 
@@ -223,7 +223,7 @@ namespace Spiele.Inselreiche
             zurueck.Clear();
             Blick.Loese();
             foreach (Ereignis e in ereignisse) yield return Zeige(e, Tempo, false);
-            ui.Spielansicht(true);
+            Ansicht(true);
             Frisch();
         }
 
@@ -240,11 +240,11 @@ namespace Spiele.Inselreiche
             zugFilm.AddRange(film);
             Sichere();
             bool gross = a.tat == Tat.Angriff || a.tat == Tat.Blitz;
-            if (gross) ui.Spielansicht(false); else Frisch();
+            if (gross) Ansicht(false); else Frisch();
             foreach (Ereignis e in film) yield return Zeige(e, Tempo * (Stand.Dran.computer ? 1.35f : 1f), false);
             Blick.Loese();
             if (Stand.sieger >= 0) { yield return Finale(); yield break; }
-            ui.Spielansicht(true);
+            Ansicht(true);
             Frisch();
             // Nicht gleich geschafft: Die Kampfkarte fragt, ob die Übrigen nachsetzen.
             if (a.tat == Tat.Angriff && !Stand.Dran.computer && Stand.Erlaubt(Aktion.Greife(a.feld, a.nach, 1))) ui.Kampfkarte(Stand, a.feld, a.nach);
@@ -262,7 +262,7 @@ namespace Spiele.Inselreiche
             zugFilm.AddRange(hier);
             Sichere();
             ui.Schliesse();
-            ui.Spielansicht(false);
+            Ansicht(false);
             Klang.Spiel(Ton.ZugEnde);
             foreach (Ereignis e in hier) yield return Zeige(e, Tempo, false);
             Blick.Loese();
@@ -441,7 +441,7 @@ namespace Spiele.Inselreiche
         IEnumerator Finale()
         {
             ui.Schliesse();
-            ui.Spielansicht(false);
+            Ansicht(false);
             Klang.Musik(1);
             Klang.Spiel(Ton.Sieg);
             Team t = Stand.teams[Stand.sieger];
@@ -572,6 +572,16 @@ namespace Spiele.Inselreiche
             Wolle(a);
         }
 
+        /// <summary>Marken erst nach der Kamerafahrt setzen, sonst zittern sie.</summary>
+        void LateUpdate()
+        {
+            if (ui == null || Blick == null) return;
+            ui.Feldmarken(imSpiel && marken ? Stand : null, Blick.Kamera);
+        }
+
+        bool marken;
+        void Ansicht(bool an) { marken = an; ui.Spielansicht(an); }
+
         void Vorschau(int f)
         {
             if (tat == null) return;
@@ -587,11 +597,11 @@ namespace Spiele.Inselreiche
 
         // ---------- Speichern ----------
 
-        void Sichere() { if (!autopilot && InselProbe.Ordner == null && Stand != null && Stand.sieger < 0) Schreibe(Datei, new Sicherung { stand = Stand, partie = partie }); }
+        void Sichere() { if (!autopilot && Stand != null && Stand.sieger < 0) Schreibe(Datei, new Sicherung { stand = Stand, partie = partie }); }
 
         static void Schreibe(string datei, object was)
         {
-            if (HubPruefung.Aktiv || InselProbe.Ordner != null) return;
+            if (HubPruefung.Aktiv) return;
             try
             {
                 string neu = datei + ".neu";
@@ -619,10 +629,14 @@ namespace Spiele.Inselreiche
             NachBau(s);
             Stelle(s);
             Blick.Setze(s.amZug, true);
-            ui.Spielansicht(true);
+            Ansicht(true);
             Frisch();
         }
 
+        public void ProbeAnsicht(bool an) { Ansicht(an); }
+        public void ProbeTat(Aktion a) { ui.Schliesse(); Wolle(a); }
+        public bool ProbeZurueck() { if (zurueck.Count == 0) return false; NimmZurueck(); return true; }
+        public void ProbeFort() { SetzeFort(); }
         public IEnumerator ProbeZeige(Ereignis e) { yield return Zeige(e, 1f, false); }
     }
 }

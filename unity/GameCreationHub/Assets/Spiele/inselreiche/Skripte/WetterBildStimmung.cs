@@ -32,7 +32,7 @@ namespace Spiele.Inselreiche
                     break;
                 case Wetter.Frost: // klar und kalt
                     s.sonne = 0.95f; s.kelvin = 8600f; s.drehung = -30f; s.kerzen = 0.92f; s.ton = new Color(0.90f, 0.96f, 1f);
-                    s.wolken = 0.16f; s.schnee = 0.85f; s.glitzer = 1f; s.reif = 0.62f; s.tempo = 0.5f;
+                    s.wolken = 0.16f; s.schnee = 0.85f; s.glitzer = 1f; s.reif = 0.36f; s.tempo = 0.5f;
                     s.wolkeHell = new Color(84f, 94f, 108f); s.wolkeDunkel = new Color(32f, 40f, 54f);
                     break;
                 case Wetter.Sterne: // Mondlicht, Sternschnuppen, Glühwürmchen
