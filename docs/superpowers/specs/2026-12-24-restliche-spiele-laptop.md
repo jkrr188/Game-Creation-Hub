@@ -39,3 +39,4 @@ Fehler in `Assets/Basis/Repertoire` und `Assets/Basis/Hub` nicht selbst ändern,
 |---|---|
 | Rallye | Felsplatten in der Wand an der Schotter-Kuppe stehen wie Regale heraus: dort weglassen oder tief einlassen (`Landschaft`, `Gewaechs.Wand`), sonst `rep:felswand_hoch`. Zuschauer durch die besseren Körper aus `Basis/Figuren` ersetzen (nah), Rückspiegel mit kleinem echten Bild oder dunkler Spiegelung, Aufkleber am Tankdeckel verschieben |
 | Häuserkampf | Autos und Trümmer: `rep:` Schutthaufen, Betonbrocken, rissiger Putz; Wracks aus `Basis/Modelle` |
+| Alle | Über Full HD rechnet der Hub kleiner und setzt hoch (`HubAufloesung`). Einmal Häuserkampf in allen vier Stilen und Rallye mit `-hubSchaerfe 67` ansehen: Kanten in Comic und Neon müssen genau auf den Dingen liegen, Anzeige scharf |
