@@ -143,3 +143,9 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Himmel `belfast_sunset_puresky` (siehe oben) und Böden aus der Textur-Bibliothek `assets/library/` (CC0, Quellen oben)
 - Fahrer, Strecke, Startbogen, Motorklang: eigener Code, MIT. Trikot, Hose, Banner, Banden in `Texturen/`: erzeugt mit `unity/werkzeuge/motocross-texturen.py` – CC0
 - `Texturen/spur_*`, `Texturen/wipfel_*`: gerechnet mit `unity/werkzeuge/motocross-boden.py` aus den Poly-Haven-Böden `brown_mud_dry`, `farm_soil`, `aerial_mud_1` (alle CC0) – CC0
+
+## Unity-Fassung Falllinie (`unity/GameCreationHub/Assets/Spiele/falllinie/`)
+
+- Rad, Fahrer, Stege, Tore, Wurzeln, Steine am Weg, Bergketten: eigener Code, MIT. `Texturen/` (Trikot, Hose, Helmfarbe, Fahnen, Laub): erzeugt mit `unity/werkzeuge/falllinie-texturen.py` – CC0
+- Helm: `motocross/CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 (Quelle siehe Motocross; hier umgefärbt)
+- Bäume, Felsen, Farn, Gras, Totholz, Böden, Himmel, Spuren und Staub: aus der Unity-Fassung Motocross und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
