@@ -51,8 +51,8 @@ namespace Rausch
             var bild = new Rect(0, 0, B, H);
             var farbe = Farbe(letzteStufe);
             float blitz = Blitz * Blitz;
-            if (blitz > 0) Form("rand", bild, farbe.Mit(Mathf.Min(1, blitz * wucht * (.35f + .45f * combo.Hitze))));
-            if (seitHeilung < .7f) Form("rand", bild, GRUEN.Mit(.32f * (1 - seitHeilung / .7f)));
+            if (blitz > 0) Form("rand", bild, farbe.Mit(Mathf.Min(1, blitz * wucht * (.06f + .18f * combo.Hitze))));
+            if (seitHeilung < .7f) Form("rand", bild, GRUEN.Mit(.06f * (1 - seitHeilung / .7f)));
             float x = B - 52, y = H * .40f;
             if (combo.Stufe >= 2) Laufend(x, y, farbe);
             else if (seitEnde < 1.1f) Gerissen(x, y);
