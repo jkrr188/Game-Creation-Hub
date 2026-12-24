@@ -9,12 +9,11 @@ Shader "Hidden/Basis/StilBild"
     #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/AmbientProbe.hlsl"
     TEXTURE2D_X(_StilQuelle); TEXTURE2D_X_FLOAT(_StilTiefe);
     float4 _StilMass;  // Breite und Höhe der Quelle, Kantenlänge eines groben Bildpunkts, Farbstufen je Kanal
-    float4 _StilTiefeMass; // Breite und Höhe der Tiefe: kleiner als das Bild, wenn HubAufloesung hochrechnet
     float4 _StilTon;   // Sättigung, Kontrast, Randabdunklung, Dithering 0…1
     float4 _StilDunst; // Anfang, Ende (Meter), Stärke, Helligkeit
 
     float3 Hol(int2 p) { return LOAD_TEXTURE2D_X(_StilQuelle, clamp(p, 0, int2(_StilMass.xy) - 1)).rgb; }
-    float Weit(int2 p) { return LinearEyeDepth(LOAD_TEXTURE2D_X(_StilTiefe, clamp(int2((p + .5) * _StilTiefeMass.xy / _StilMass.xy), 0, int2(_StilTiefeMass.xy) - 1)).r, _ZBufferParams); }
+    float Weit(int2 p) { return LinearEyeDepth(LOAD_TEXTURE2D_X(_StilTiefe, clamp(p, 0, int2(_StilMass.xy) - 1)).r, _ZBufferParams); }
     float3 Toene(float3 c, float2 uv) // c in sRGB
     {
         c = lerp(Luminance(c).xxx, c, _StilTon.x); c = saturate(c);

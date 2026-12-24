@@ -35,8 +35,8 @@ def ziel(name):
     return idx, np.stack(teile, 1)
 
 
-def form(muskel, gewicht, herkunft='caucasian', alter=0.0, mehr=None, art='male'):
-    """Körper, art = male oder female. muskel und gewicht 0…1 (0,5 = Durchschnitt), alter 0 = jung … 1 = alt"""
+def form(muskel, gewicht, herkunft='caucasian', alter=0.0, mehr=None):
+    """Männerkörper. muskel und gewicht 0…1 (0,5 = Durchschnitt), alter 0 = jung … 1 = alt"""
     p = BASIS['positions'].reshape(-1, 3).astype(np.float64).copy()
 
     def dazu(name, k):
@@ -47,11 +47,11 @@ def form(muskel, gewicht, herkunft='caucasian', alter=0.0, mehr=None, art='male'
     def drei(w, namen):
         return [(namen[0], max(0, 1 - 2 * w)), (namen[1], 1 - abs(2 * w - 1)), (namen[2], max(0, 2 * w - 1))]
     for a, ka in (('young', 1 - alter), ('old', alter)):
-        dazu(f'macrodetails/{herkunft}-{art}-{a}', ka)
+        dazu(f'macrodetails/{herkunft}-male-{a}', ka)
         for m, km in drei(muskel, ('minmuscle', 'averagemuscle', 'maxmuscle')):
             for g, kg in drei(gewicht, ('minweight', 'averageweight', 'maxweight')):
-                dazu(f'macrodetails/universal-{art}-{a}-{m}-{g}', ka * km * kg)
-                dazu(f'macrodetails/proportions/{art}-{a}-{m}-{g}-idealproportions', ka * km * kg * 0.35)
+                dazu(f'macrodetails/universal-male-{a}-{m}-{g}', ka * km * kg)
+                dazu(f'macrodetails/proportions/male-{a}-{m}-{g}-idealproportions', ka * km * kg * 0.35)
     for name, k in (mehr or {}).items():
         dazu(name, k)
     return p

@@ -67,11 +67,7 @@ namespace Kampf
             kammer,
             rakete,
             granate,
-            patrone,
-            deckel;
-
-        /// Scharnier des Deckels (Maschinengewehr): Achse quer durch diesen Punkt
-        public Vector3 deckelachse;
+            patrone;
 
         /// Visierlinie, Mündung und Griffe mit den montierten Aufsätzen
         [NonSerialized]

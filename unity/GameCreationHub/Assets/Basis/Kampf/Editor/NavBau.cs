@@ -15,15 +15,6 @@ public static class NavBau
     {
         if (grenze.size.y < 6) grenze.Expand(new Vector3(0, 6, 0));
         Physics.SyncTransforms(); // eben erst gesetzte Kollider mitnehmen
-        // Begehbare Häuser: Zimmertüren sind 0,9 m und Treppenläufe 1 m breit, dafür braucht es ein feineres Netz und Platz nach oben
-        bool haeuser = false;
-        foreach (var k in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None))
-        {
-            if (k.isTrigger || (Ebene.WELT & 1 << k.gameObject.layer) == 0 || !k.name.ToLowerInvariant().Contains("treppe")) continue;
-            haeuser = true;
-            float fehlt = k.bounds.max.y + 5.5f - grenze.max.y; // Obergeschoss samt Decke
-            if (fehlt > 0) grenze.max += Vector3.up * fehlt;
-        }
         var quellen = new List<NavMeshBuildSource>();
         NavMeshBuilder.CollectSources(grenze, Ebene.WELT, NavMeshCollectGeometry.PhysicsColliders, BEGEHBAR, new List<NavMeshBuildMarkup>(), quellen);
         var bloecke = new List<Block>();
@@ -40,13 +31,13 @@ public static class NavBau
         }
         if (bloecke.Count == 0) Debug.LogWarning("KI: keine Hindernisse erkannt, Dächer wären begehbar");
         var w = NavMesh.GetSettingsByID(0);
-        w.agentRadius = haeuser ? .26f : .34f;
+        w.agentRadius = .34f;
         w.agentHeight = 1.8f;
         w.agentClimb = .35f;
         w.agentSlope = 42;
         w.minRegionArea = 6; // keine Inseln zwischen Autos
         w.overrideVoxelSize = true;
-        w.voxelSize = haeuser ? .066f : .1f; // je Seite gehen vier Rasterschritte ab: Tür 0,9 m → 0,37 m Weg, bei 0,1 nur 0,1 m
+        w.voxelSize = .1f;
         foreach (var f in w.ValidationReport(grenze)) Debug.LogWarning("KI Wegenetz: " + f);
         var netz = NavMeshBuilder.BuildNavMeshData(w, quellen, new Bounds(grenze.center, grenze.size), Vector3.zero, Quaternion.identity);
         if (!netz) { Debug.LogError("KI: Wegenetz ließ sich nicht bauen, Quellen " + quellen.Count); return null; }
@@ -67,7 +58,7 @@ public static class NavBau
         foreach (var b in bloecke) DeckungsRaster.Sammle(b, p => Platz(p, b), d.punkte);
         geladen.Remove();
         int ecken = d.punkte.FindAll(p => p.seite != 0).Count;
-        Debug.Log($"KI Wegenetz: {quellen.Count} Quellen, {bloecke.Count} Hindernisse, {(haeuser ? "mit" : "ohne")} Obergeschoss, {d.punkte.Count} Deckungspunkte ({ecken} an Ecken) → {pfad}");
+        Debug.Log($"KI Wegenetz: {quellen.Count} Quellen, {bloecke.Count} Hindernisse, {d.punkte.Count} Deckungspunkte ({ecken} an Ecken) → {pfad}");
         if (d.punkte.Count == 0) Debug.LogWarning("KI: keine einzige Deckung gefunden");
         return o;
     }
@@ -79,14 +70,14 @@ public static class NavBau
         return t.position;
     }
 
-    /// Steht etwas auf dem Boden, statt Boden zu sein? Gehwegblöcke stecken in der Erde, Treppen und Decken heißen auch so, „innen“ = ganzes Hausinneres als ein Netz
+    /// Steht etwas auf dem Boden, statt Boden zu sein? Gehwegblöcke stecken in der Erde, Treppen und Decken heißen auch so
     static bool Hindernis(Collider k)
     {
         var g = k.bounds;
         if (k is TerrainCollider || g.size.y < .5f || g.min.y < -.5f) return false;
         if (k is MeshCollider && Mathf.Max(g.size.x, g.size.z) > 12) return false;
         string n = k.name.ToLowerInvariant();
-        foreach (var w in new[] { "treppe", "stufe", "decke", "boden", "podest", "rampe", "innen" }) if (n.Contains(w)) return false;
+        foreach (var w in new[] { "treppe", "stufe", "decke", "boden", "podest", "rampe" }) if (n.Contains(w)) return false;
         return true;
     }
 
