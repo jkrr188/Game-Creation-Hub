@@ -21,6 +21,8 @@ namespace Falllinie
         /// Beim Sturz: Ort des Fahrers und wie weit er sich überschlagen hat
         public Vector3 fahrer;
         public float fahrerRoll;
+        /// Kamera-Wackeln, 0 = aus … 1 (Regler „Kameraeffekte“)
+        public float effekte;
 
         public static Stand Zwischen(Stand a, Stand b, float t)
         {

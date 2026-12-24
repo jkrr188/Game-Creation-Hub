@@ -126,9 +126,9 @@ namespace Falllinie
                 ("Whip hin und her", (q, e) => { e.lenken = (int)(q / .25f) % 2 == 0 ? 1 : -1; return e; }), ("Nase hoch halten", (q, e) => { e.gas = 1; return e; }), ("Nase runter halten", (q, e) => { e.gas = -1; return e; }),
             })
             {
-                var b = new Fahrwerk(T, w); var bot = new Bot(b); b.Setze(t.s - 30, t.vRoll); b.tor = 99; float luft = 0, max = 0, wann = 0, rest = 0; Flugbericht q = default; bool da = false; b.Landung += l => { q = l; da = true; };
-                for (int i = 0; i < 600 && !da && b.sturz <= 0; i++) { var e = bot.Denk(); e.pad = false; if (!b.boden) { luft += DT; e = tu(luft, e); rest = b.Whip; } b.Schritt(e); if (Mathf.Abs(b.Whip) > max) { max = Mathf.Abs(b.Whip); wann = luft; } }
-                o.AppendLine($"  {name,-20} bis {F(max * 57.3f, "0")}° nach {F(wann, "0.00")} s, setzt mit {F(rest * 57.3f, "0")}° auf, Note {q.note}, {q.punkte} Punkte{(b.stuerze > 0 ? " STURZ " + b.sturzOrte[0].warum : "")}");
+                var b = new Fahrwerk(T, w); var bot = new Bot(b); b.Setze(t.s - 30, t.vRoll); b.tor = 99; float luft = 0, max = 0, wann = 0, rest = 0, nase = 0; Flugbericht q = default; bool da = false; b.Landung += l => { q = l; da = true; };
+                for (int i = 0; i < 600 && !da && b.sturz <= 0; i++) { var e = bot.Denk(); e.pad = false; if (!b.boden) { luft += DT; e = tu(luft, e); rest = b.Whip; float flug = b.neig - Mathf.Atan2(b.vy, Mathf.Sqrt(b.vx * b.vx + b.vz * b.vz)); if (Mathf.Abs(flug) > Mathf.Abs(nase)) nase = flug; } b.Schritt(e); if (Mathf.Abs(b.Whip) > max) { max = Mathf.Abs(b.Whip); wann = luft; } }
+                o.AppendLine($"  {name,-20} bis {F(max * 57.3f, "0")}° nach {F(wann, "0.00")} s, setzt mit {F(rest * 57.3f, "0")}° auf, Nase bis {F(nase * 57.3f, "0")}° gegen die Flugbahn, Note {q.note}, {q.punkte} Punkte{(b.stuerze > 0 ? " STURZ " + b.sturzOrte[0].warum : "")}");
             }
             float gerade = 0; for (int i = 40; i < T.N; i++) if (T.pts[i].k == 0 && T.Bei(T.pts[i].s, 20, 30) == null && T.pts[i].s > 480) { gerade = T.pts[i].s; break; }
             string Versuch(float v, int schritte, Func<int, Steuer> tu, Func<Fahrwerk, string> sag) { var b = new Fahrwerk(T, w); b.Setze(gerade, v); b.tor = 99; for (int i = 0; i < schritte && b.sturz <= 0; i++) b.Schritt(tu(i)); return sag(b); }
@@ -144,11 +144,21 @@ namespace Falllinie
             o.AppendLine(" km/h");
         }
 
+        /// Mit den Bäumen und Felsen aus Wald.cs (OHNE_WALD: nur im Prüf-Projekt, solange es die Datei nicht gibt)
+        public static string Voll()
+        {
+#if OHNE_WALD
+            return Alles(new Werte());
+#else
+            return Alles(new Werte(), Wald.Hindernisse);
+#endif
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Los()
         {
             var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-mtbtest"); if (i < 0 || i + 1 >= a.Length || Application.isEditor) return;
-            var t = Alles(new Werte()); File.WriteAllText(a[i + 1], t); Debug.Log(t); Application.Quit();
+            var t = Voll(); File.WriteAllText(a[i + 1], t); Debug.Log(t); Application.Quit();
         }
     }
 }

@@ -421,7 +421,7 @@ namespace Falllinie
             ecken = new float[N];
             for (int i = N - 1; i >= 0; i--)
             {
-                float k = Mathf.Abs(pts[i].k), v = k > .004f ? Mathf.Min(40, KurvenTempo(1 / k)) : 40, n = i < N - 1 ? ecken[i + 1] : 40;
+                float k = Mathf.Abs(pts[i].k), v = k > .004f ? Mathf.Min(40, KurvenTempo(1 / k) * 1.06f) : 40, n = i < N - 1 ? ecken[i + 1] : 40;
                 ecken[i] = Mathf.Min(v, Mathf.Sqrt(n * n + 2 * 6 * DS));
             }
             for (int i = 0; i < N; i++) { int a = Mathf.Max(0, i - 1), b = Mathf.Min(N - 1, i + 1); pts[i].steigung = (pts[b].y - pts[a].y) / ((b - a) * DS); }

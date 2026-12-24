@@ -1,0 +1,15 @@
+{
+  "regler": [
+    {"key": "fahrt.tempo", "group": "Fahrt", "label": "Tempo", "min": 54, "max": 126, "step": 1, "unit": "km/h", "hint": "Höchsttempo am Hang", "wert": 82.8},
+    {"key": "fahrt.antritt", "group": "Fahrt", "label": "Antritt", "min": 3, "max": 9, "step": 0.5, "hint": "Wie kräftig du in die Pedale trittst", "wert": 5},
+    {"key": "fahrt.bremse", "group": "Fahrt", "label": "Bremse", "min": 5, "max": 20, "step": 0.5, "wert": 11},
+    {"key": "fahrt.grip", "group": "Fahrt", "label": "Seitenhalt", "min": 5, "max": 22, "step": 0.5, "hint": "Wenig = rutscht in den Kurven", "wert": 12},
+    {"key": "fahrt.lenkung", "group": "Fahrt", "label": "Lenkung", "min": 1, "max": 3.5, "step": 0.1, "wert": 2.1},
+    {"key": "fahrt.pumpen", "group": "Fahrt", "label": "Pumpen", "min": 0, "max": 2, "step": 0.1, "hint": "Wie viel Schwung du aus den Wellen holst", "wert": 1},
+    {"key": "sprung.kraft", "group": "Sprung", "label": "Absprung", "min": 2, "max": 7, "step": 0.25, "unit": "m/s", "hint": "Mehr = höher und weiter, aber härtere Landungen", "wert": 4},
+    {"key": "sprung.whip", "group": "Sprung", "label": "Whip", "min": 2, "max": 14, "step": 0.5, "wert": 9},
+    {"key": "sprung.landehilfe", "group": "Sprung", "label": "Landehilfe", "min": 0, "max": 6, "step": 0.1, "hint": "Teilt Sprünge ein und legt das Rad vor der Landung in den Hang, 0 = du machst alles selbst", "wert": 3},
+    {"key": "kamera.sicht", "group": "Ego-Sicht", "label": "Blickwinkel", "min": 55, "max": 95, "step": 1, "unit": "°", "wert": 76},
+    {"key": "kamera.effekte", "group": "Ego-Sicht", "label": "Kameraeffekte", "min": 0, "max": 100, "step": 5, "unit": "%", "hint": "Wackeln und Unschärfe bei Tempo, 0 = aus", "wert": 60}
+  ]
+}

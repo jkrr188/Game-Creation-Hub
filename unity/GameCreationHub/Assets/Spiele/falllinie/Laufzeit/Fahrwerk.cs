@@ -206,11 +206,11 @@ namespace Falllinie
                 // Im Anlieger trägt die Schräge mit, weiter außen am Rand noch mehr
                 float bank = neben ? 0 : Mathf.Abs(p.bank) * (p.k * will > 0 ? 1 : 0) * (1 + .7f * K(-Mathf.Sign(p.k) * quer / (p.breite * .5f), 0, 1)) * Werte.G;
                 float max = (B.grip * halt + bank) * (1 + .12f * innen) * K(last, .3f, 1.35f) / v, slip = K(Dreh(yaw - hd), -rutsch, rutsch);
-                float drift = K(Mathf.Abs(will) / max - 1, 0, 1) * (.20f + .25f * brems) * K(1.3f - v * .02f, .6f, 1), soll = K(will, -max, max) / STEIF + Mathf.Sign(will) * drift;
+                float drift = K(Mathf.Abs(will) / max - 1, 0, 1) * (.24f + .21f * brems) * K(1.3f - v * .02f, .6f, 1), soll = K(will, -max, max) / STEIF + Mathf.Sign(will) * drift;
                 kurve = K(slip * STEIF, -max, max);
                 yv = Mathf.MoveTowards(yv, yv + (K(K(will, -max, max) + (soll - slip) * 7, -3.6f, 3.6f) - yv) * DT * 18, DT * 22);
                 yaw = hd + slip + yv * DT; hd += kurve * DT; schlupf = Mathf.Abs(slip);
-                tempo -= Mathf.Sign(tempo) * Mathf.Max(0, schlupf - .12f) * 13 * DT;
+                tempo -= Mathf.Sign(tempo) * Mathf.Max(0, schlupf - .14f) * 14 * DT;
             }
             else { yv = will; yaw += yv * DT; hd = yaw; schlupf = 0; }
             quertrieb = kurve * tempo;
@@ -228,12 +228,12 @@ namespace Falllinie
             pv = Bogen() * (hop && lF == null ? .5f : 1); yv = lF == null ? yv * .3f : K(lenk * 1.6f, -1.6f, 1.6f); // wer schon einlenkt, nimmt den Schwung in den Whip mit
             lT = lWhip = lDreh = 0; lx = x; lz = z; lScharf = !(e.gas > 0); Einteilen(); Absprung?.Invoke();
         }
-        /// An gebauten Sprüngen teilt sich der Fahrer den Absprung ein: bis 12 % kürzer oder weiter, je nachdem was der Landehang braucht
+        /// An gebauten Sprüngen teilt sich der Fahrer den Absprung ein: bis 14 % kürzer oder weiter, je nachdem was der Landehang braucht
         void Einteilen()
         {
             if (lF == null || s < lF.Kante - 2) return;
             float h = Mathf.Sqrt(vx * vx + vz * vz), v = Mathf.Sqrt(h * h + vy * vy); if (v < 4) return;
-            float q = Mathf.Lerp(1, K(lF.vKante / v, .88f, 1.12f), K(B.landehilfe / 3, 0, 1)); vx *= q; vy *= q; vz *= q;
+            float q = Mathf.Lerp(1, K(lF.vKante / v, .86f, 1.14f), K(B.landehilfe / 3, 0, 1)); vx *= q; vy *= q; vz *= q;
         }
         float Bogen() { float h = Mathf.Sqrt(vx * vx + vz * vz), v2 = h * h + vy * vy; return v2 > 9 ? -Werte.G * h / v2 : 0; }
 
