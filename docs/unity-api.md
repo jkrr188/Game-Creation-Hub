@@ -85,7 +85,8 @@ foreach (RepertoireEintrag e in Rep.Suche("modell", "baum"))
 - Immer den Alias `Rep` nehmen: `using Basis.Repertoire;` allein lässt die Klasse mit ihrem Namensraum zusammenstoßen.
 - Sparsam mit `tiefe`: 1 bis 3 Materialien je Spiel, sie kosten Bildrate. Aufkleber höchstens ein paar Hundert je Szene.
 - Bei `Rep.Stimmung` ist `sonnenRichtung` der Kompasswinkel, aus dem die Sonne scheint. Der Himmel dreht sich mit, Sonne im Bild und Schatten passen zusammen. `sonnenHoehe` nur setzen, wenn der Himmel die Sonne nicht zeigt.
-- Alles auf einmal ansehen: `Unity -batchmode -force-vulkan -projectPath unity/GameCreationHub -executeMethod Basis.Repertoire.Schaukasten.Bilder -fotos <ordner> [-nur <ids|gruppe|art>]` (ohne `-nographics`). Bilder und `bericht.json` mit Fehlern und Grafikspeicher liegen im Ordner.
+- Alles auf einmal ansehen: `Unity -batchmode -force-vulkan -projectPath unity/GameCreationHub -executeMethod Basis.Repertoire.Schaukasten.Bilder -fotos <ordner> [-nur <ids|gruppe|art>]` (ohne `-nographics`). Bilder und `bericht.json` mit Fehlern und Grafikspeicher liegen im Ordner. `-nur fern` stellt bei Bäumen die letzten beiden Detailstufen aus 150 m nebeneinander.
+- Modelle schauen mit ihrer Vorderseite nach +Z (Norden).
 
 ## Im Spiel: `using Basis.Hub;`
 - `HubWerte.Zahl("tempo", 4.6f)`, `.An(…)`, `.Ganz(…)`, `.Text(…)`: Regler lesen, jedes Mal neu (sie ändern sich live), oder auf `HubWerte.Geaendert` hören.

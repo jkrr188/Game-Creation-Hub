@@ -74,6 +74,7 @@ namespace Basis.Hub.Editor
             public bool stapel;
             public bool nachgefragt;
             public bool gewechselt;
+            public bool eingelesen;
         }
 
         const string Warten = "warten", Arbeiten = "arbeiten";
@@ -243,6 +244,8 @@ namespace Basis.Hub.Editor
                 return;
             }
 
+            if (LiesLoseSkripteNeu()) { ruhigSeit = -1; return; }
+
             if (lauf.auftrag.art == "bauen" && !lauf.gewechselt && !EditorUtility.scriptCompilationFailed
                 && EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneLinux64)
             {
@@ -254,6 +257,33 @@ namespace Basis.Hub.Editor
             }
 
             Fertig(Erledige(lauf.auftrag));
+        }
+
+        /// <summary>
+        /// Manchmal merkt sich Unity ein Skript ohne seine Klasse (nach einem Update des Hubs mit altem Library-Ordner). Bauteile daraus landen
+        /// kaputt in der Szene, und das gebaute Spiel stürzt beim Laden ab. Solche Skripte einmal neu einlesen und den Code neu laden.
+        /// true = es geht gleich weiter, erst wieder warten.
+        /// </summary>
+        static bool LiesLoseSkripteNeu()
+        {
+            if (lauf.eingelesen || lauf.auftrag.art == "kompilieren" || EditorUtility.scriptCompilationFailed) return false;
+            var orte = new[] { "Assets/Basis/Hub/Runtime", SpielOrdner(lauf.auftrag.slug) }.Where(AssetDatabase.IsValidFolder).ToArray();
+            string[] lose = AssetDatabase.FindAssets("t:MonoScript", orte).Select(AssetDatabase.GUIDToAssetPath).Distinct()
+                .Where(p => IstLose(AssetDatabase.LoadAssetAtPath<MonoScript>(p))).ToArray();
+            if (lose.Length == 0) return false;
+
+            lauf.eingelesen = true;
+            Merke();
+            Debug.Log("Hub: Skripte ohne Klasse, lese sie neu ein: " + string.Join(", ", lose.Select(Path.GetFileName)));
+            foreach (string pfad in lose) AssetDatabase.ImportAsset(pfad, ImportAssetOptions.ForceUpdate);
+            EditorUtility.RequestScriptReload();
+            return true;
+        }
+
+        static bool IstLose(MonoScript skript)
+        {
+            return skript != null && skript.GetClass() == null
+                && Regex.IsMatch(skript.text, @"\bclass\s+" + Regex.Escape(skript.name) + @"\s*:\s*[\w.]*(MonoBehaviour|ScriptableObject)\b");
         }
 
         /// <summary>Die eigentliche Arbeit, in einem Rutsch. Wirft nie.</summary>
@@ -320,7 +350,7 @@ namespace Basis.Hub.Editor
 
                 bool endetSofort = Environment.GetCommandLineArgs().Any(x => x == "-quit");
                 bool fehlerUnbekannt = EditorUtility.scriptCompilationFailed && LiesMeldungen().fehler.Count == 0;
-                if (!endetSofort && (fehlerUnbekannt || EditorApplication.isCompiling || EditorApplication.isUpdating))
+                if (!endetSofort && (fehlerUnbekannt || EditorApplication.isCompiling || EditorApplication.isUpdating || LiesLoseSkripteNeu()))
                 {
                     // Neu übersetzen geht nur im normalen Takt; Unity läuft ohne -quit weiter, Fertig() beendet es.
                     EditorApplication.update -= Takt;
@@ -376,6 +406,7 @@ namespace Basis.Hub.Editor
                 }
 
                 AssetDatabase.SaveAssets();
+                VerbindeSkripte(neu);
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(Projekt, szene)));
                 if (vorhanden) Sicherungskopie(slug, szene);
                 if (!EditorSceneManager.SaveScene(neu, szene)) throw new HubFehler("Unity konnte die Szene " + szene + " nicht speichern.");
@@ -390,6 +421,36 @@ namespace Basis.Hub.Editor
             string meldung = "Die Szene " + szene + " ist gebaut.";
             List<string> hinweise = HubSzenenBau.Hinweise.Concat(logFehler.Select(x => x.Split('\n')[0])).Distinct().ToList();
             return hinweise.Count == 0 ? meldung : meldung + " Hinweise: " + string.Join(" · ", hinweise);
+        }
+
+        /// <summary>
+        /// Kennt Unity zu einem Bauteil keine Skriptdatei, landet eine Kopie des Skripts in der Szene, und das gebaute Spiel stürzt beim Laden
+        /// ab („level0 is corrupted“). Darum muss jedes Bauteil auf seine Datei zeigen, sonst bricht der Bau hier mit klarem Grund ab.
+        /// </summary>
+        static void VerbindeSkripte(Scene szene)
+        {
+            var skripte = new Dictionary<Type, MonoScript>();
+            int neu = 0;
+            foreach (MonoBehaviour teil in szene.GetRootGameObjects().SelectMany(x => x.GetComponentsInChildren<MonoBehaviour>(true)))
+            {
+                if (teil == null) continue;
+                var daten = new SerializedObject(teil);
+                SerializedProperty feld = daten.FindProperty("m_Script");
+                if (feld.objectReferenceValue != null && EditorUtility.IsPersistent(feld.objectReferenceValue)) continue;
+                Type art = teil.GetType();
+                if (!skripte.TryGetValue(art, out MonoScript skript))
+                {
+                    skript = AssetDatabase.FindAssets(art.Name + " t:MonoScript").Select(AssetDatabase.GUIDToAssetPath)
+                        .Select(AssetDatabase.LoadAssetAtPath<MonoScript>).FirstOrDefault(x => x != null && x.GetClass() == art);
+                    skripte[art] = skript;
+                }
+                if (skript == null) throw new HubFehler("Das Bauteil " + art.Name + " ist mit keiner Skriptdatei verbunden, so stürzt das fertige Spiel ab. "
+                    + "Es braucht eine eigene Datei " + art.Name + ".cs; gibt es sie schon, in Unity Rechtsklick darauf, dann „Reimport“.");
+                feld.objectReferenceValue = skript;
+                daten.ApplyModifiedPropertiesWithoutUndo();
+                neu++;
+            }
+            if (neu > 0) Debug.Log("HUB Skripte neu verbunden: " + neu + " (" + string.Join(", ", skripte.Keys.Select(x => x.Name)) + ")");
         }
 
         static MethodInfo Bauplan(string slug)
@@ -520,6 +581,7 @@ namespace Basis.Hub.Editor
 
         static bool SzeneVeraltet(string slug, string szene)
         {
+            if (lauf != null && lauf.eingelesen) return true; // aus losen Skripten gebaut, die alte Szene ist kaputt
             string datei = Path.Combine(Projekt, szene);
             if (!File.Exists(datei)) return true;
             if (Bauplan(slug) == null) return false;

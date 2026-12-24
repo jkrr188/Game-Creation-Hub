@@ -36,6 +36,8 @@ namespace Basis.Repertoire
             var laub = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(LaubProfil);
             VolumeProfile p = volume.sharedProfile;
             if (laub != null && !p.Has<DiffusionProfileList>()) Bau.Teil<DiffusionProfileList>(p).diffusionProfiles.Override(new[] { laub });
+            // HDRP misst sonst vor allem den hellen Himmel, und Boden, Wände und Figuren versinken im Dunkeln. So zählt mehr, was unter dem Horizont liegt.
+            if (e.stimmung != "innen" && p.TryGet(out Exposure belichtung)) belichtung.histogramPercentages.Override(new Vector2(20f, 72f));
             EditorUtility.SetDirty(p);
             AssetDatabase.SaveAssetIfDirty(p);
             return volume;
