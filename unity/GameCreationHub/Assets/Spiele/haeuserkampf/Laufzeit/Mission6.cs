@@ -25,7 +25,7 @@ public class Mission6 : Mission
     {
         var k = M.Karte;
         kreuzungen = Plaetze.Kreuzungen(k);
-        nach = new Nachrueck(M, MAX);
+        nach = Plaetze.Nachrueck(M, MAX);
         ecke = k.Ziel("ecke") ?? Naechste(k.start + (k.grenze.center - k.start) * .6f, 30, k.start);
         funk = k.Ziel("funk") ?? kreuzungen[0];
         wagen = k.Ziel("abholung") ?? new Vector3(k.start.x < k.grenze.center.x ? k.grenze.max.x - 8 : k.grenze.min.x + 8, 0, k.grenze.max.z - 20);
