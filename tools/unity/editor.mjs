@@ -1,0 +1,161 @@
+// EINE Stelle für alles, was den Unity-Editor oder ein gebautes Unity-Spiel startet.
+// Auftrag an Unity = Datei Library/Hub/auftrag.json, Antwort = Library/Hub/ergebnis-<id>.json (Gegenstück: Assets/Basis/Hub/Editor/HubWerkzeug.cs).
+// Ist das Projekt im Editor offen, arbeitet der offene Editor den Auftrag ab (schnell); sonst startet Unity ohne Fenster (-batchmode).
+import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { homedir } from 'node:os'
+import { PROJEKT } from './projekt.mjs'
+
+const STANDARD = '6000.3.31f1'
+const MIN = 60000
+const json = f => { try { return JSON.parse(readFileSync(f, 'utf8')) } catch { return null } }
+const lebt = pid => { if (!Number.isInteger(pid) || pid < 2) return false; try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
+const schlaf = (ms, signal) => new Promise(ok => { const t = setTimeout(ende, ms); function ende() { clearTimeout(t); signal?.removeEventListener('abort', ende); ok() } signal?.addEventListener('abort', ende, { once: true }) })
+export const atomar = (f, v) => { writeFileSync(f + '.neu', typeof v === 'string' ? v : JSON.stringify(v)); renameSync(f + '.neu', f) }
+
+export function editorPfad(root, env = process.env) {
+  if (env.SPIELWERK_UNITY) return env.SPIELWERK_UNITY
+  let v = STANDARD
+  try { v = readFileSync(join(root, PROJEKT, 'ProjectSettings/ProjectVersion.txt'), 'utf8').match(/m_EditorVersion:\s*(\S+)/)?.[1] || v } catch { }
+  return join(env.HOME || homedir(), 'Unity/Hub/Editor', v, 'Editor/Unity')
+}
+// → { bereit, grund }: kann auf diesem Rechner gebaut werden?
+export function bereit(root, env = process.env) {
+  if (!existsSync(join(root, PROJEKT, 'ProjectSettings/ProjectVersion.txt'))) return { bereit: false, grund: 'Das Unity-Projekt ist noch nicht da.' }
+  const p = editorPfad(root, env)
+  return existsSync(p) ? { bereit: true, grund: null } : { bereit: false, grund: 'Unity ist auf diesem Rechner nicht installiert (gesucht: ' + p.replace(env.HOME || homedir(), '~') + ').' }
+}
+// Laptop mit zwei Grafikkarten: ohne diese Schalter rechnet die eingebaute
+export const grafikEnv = (env = process.env) => (existsSync('/proc/driver/nvidia') ? { ...env, __NV_PRIME_RENDER_OFFLOAD: '1', __GLX_VENDOR_LIBRARY_NAME: 'nvidia', __VK_LAYER_NV_optimus: 'NVIDIA_only' } : { ...env })
+
+const hubDir = root => join(root, PROJEKT, 'Library/Hub')
+// Offener Editor mit diesem Projekt (Lebenszeichen vom HubWerkzeug + Prozess lebt wirklich und ist Unity)
+export function editorOffen(root) {
+  const e = json(join(hubDir(root), 'editor.json'))
+  if (!e || !lebt(e.pid)) return null
+  try { if (!/unity/i.test(readFileSync(`/proc/${e.pid}/cmdline`, 'utf8'))) return null } catch { }
+  return e
+}
+
+// Ein Unity-Auftrag zur Zeit, auch über Prozesse hinweg (Dienst und tools/unity/hub.mjs)
+async function schloss(root, signal) {
+  const f = join(hubDir(root), 'schloss.json')
+  mkdirSync(hubDir(root), { recursive: true })
+  for (;;) {
+    if (signal?.aborted) return null
+    try { writeFileSync(f, JSON.stringify({ pid: process.pid }), { flag: 'wx' }); return () => rmSync(f, { force: true }) } catch (e) { if (e.code !== 'EEXIST') throw e }
+    const w = json(f)
+    if (w && !lebt(w.pid)) rmSync(f, { force: true }); else await schlaf(400, signal)
+  }
+}
+
+// Unity ohne Fenster. → { code, log, abgebrochen, zeit }
+function batch(root, args, { signal, timeout, env = process.env }) {
+  const log = join(hubDir(root), 'batch.log')
+  rmSync(log, { force: true })
+  return new Promise(ok => {
+    const c = spawn(editorPfad(root, env), ['-batchmode', '-force-vulkan', '-projectPath', join(root, PROJEKT), '-logFile', log, ...args], { cwd: join(root, PROJEKT), env: grafikEnv(env), stdio: 'ignore', detached: true })
+    let grund = null, fertig = false
+    const toete = g => { grund ??= g; try { process.kill(-c.pid, 'SIGTERM') } catch { } setTimeout(() => { if (!fertig) try { process.kill(-c.pid, 'SIGKILL') } catch { } }, 8000).unref() }
+    const stop = () => toete('abgebrochen'), uhr = setTimeout(() => toete('zeit'), timeout)
+    const ende = code => { if (fertig) return; fertig = true; clearTimeout(uhr); signal?.removeEventListener('abort', stop); let t = ''; try { t = readFileSync(log, 'utf8') } catch { } ok({ code, log: t, grund }) }
+    if (signal?.aborted) stop(); signal?.addEventListener('abort', stop, { once: true })
+    c.on('error', () => ende(-1)); c.on('close', ende)
+  })
+}
+// Fehler aus dem Unity-Log: C#-Fehler, sonst die bekannten Start-Probleme
+export function logFehler(log) {
+  const l = [...String(log).matchAll(/^(\S[^\n(]*\.cs)\((\d+),\d+\): error (CS\d+: [^\n]*)/gm)].map(m => ({ datei: m[1], zeile: +m[2], text: m[3].slice(0, 300) }))
+  const da = new Set()
+  return l.filter(f => { const k = f.datei + f.zeile + f.text; return !da.has(k) && da.add(k) }).slice(0, 20)
+}
+function logGrund(log) {
+  if (/another Unity instance is running/i.test(log)) return 'Das Projekt ist im Unity-Editor offen, aber der Editor antwortet dem Hub nicht. Klick einmal ins Unity-Fenster oder schließ es.'
+  if (/no valid.*license|license.*(expired|not found)|No ULF license/i.test(log)) return 'Unity findet keine Lizenz. Öffne einmal den Unity Hub und melde dich an.'
+  if (/no space left on device|disk full/i.test(log)) return 'Die Festplatte ist voll.'
+  const z = String(log).split('\n').filter(x => /exception|error/i.test(x) && !/^\s*at /.test(x)).at(-1)
+  return 'Unity hat abgebrochen' + (z ? ': ' + z.trim().slice(0, 300) : '. Mehr steht in unity/GameCreationHub/Library/Hub/batch.log.')
+}
+
+// art: 'kompilieren' | 'szene' | 'bauen' → { ok, meldung, fehler:[{datei,zeile,text}], sekunden, abgebrochen? }. Wirft nicht.
+export async function auftrag(root, { art, spiel = null }, { signal, timeout = 60 * MIN, env = process.env } = {}) {
+  const start = Date.now(), erg = o => ({ ok: false, meldung: '', fehler: [], sekunden: Math.round((Date.now() - start) / 1000), ...o })
+  const b = bereit(root, env); if (!b.bereit) return erg({ meldung: b.grund })
+  const auf = await schloss(root, signal)
+  if (!auf) return erg({ meldung: 'abgebrochen', abgebrochen: true })
+  try {
+    const offen = editorOffen(root)
+    // Eigene Bau-Methode eines Spiels: läuft nur ohne offenen Editor
+    if (art === 'bauen' && spiel?.bauMethode) {
+      if (offen) return erg({ meldung: 'Dieses Spiel lässt sich nur bei geschlossenem Unity-Editor bauen.' })
+      const r = await batch(root, ['-quit', '-executeMethod', spiel.bauMethode], { signal, timeout, env })
+      if (r.grund) return erg({ meldung: r.grund === 'zeit' ? 'Der Bau hat zu lange gedauert.' : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' })
+      return r.code === 0 && existsSync(spiel.programm) ? erg({ ok: true }) : erg({ meldung: logGrund(r.log), fehler: logFehler(r.log) })
+    }
+    const id = Date.now().toString(36) + randomBytes(3).toString('hex'), dir = hubDir(root), antwort = join(dir, `ergebnis-${id}.json`)
+    const a = { id, art, slug: spiel?.name || '', szene: spiel?.szene || '', ausgabe: spiel?.programm || '' }
+    const lies = () => { const r = json(antwort); if (r) rmSync(antwort, { force: true }); return r && erg({ ok: r.ok === true, meldung: String(r.meldung || ''), fehler: Array.isArray(r.fehler) ? r.fehler.slice(0, 20) : [] }) }
+    if (spiel) mkdirSync(join(spiel.programm, '..'), { recursive: true })
+    if (offen) {
+      atomar(join(dir, 'auftrag.json'), a)
+      while (Date.now() - start < timeout) {
+        const r = lies(); if (r) return r
+        if (signal?.aborted) { rmSync(join(dir, 'auftrag.json'), { force: true }); return erg({ meldung: 'abgebrochen', abgebrochen: true }) }
+        if (!lebt(offen.pid)) { await schlaf(300); return lies() || erg({ meldung: 'Der Unity-Editor wurde während des Auftrags geschlossen.' }) }
+        await schlaf(400, signal)
+      }
+      return erg({ meldung: 'Der Unity-Editor hat nicht geantwortet.' })
+    }
+    const datei = join(dir, 'batch-auftrag.json'); atomar(datei, a)
+    const r = await batch(root, ['-executeMethod', 'Basis.Hub.Editor.HubWerkzeug.Batch', '-hubAuftrag', datei], { signal, timeout, env })
+    if (r.grund) return erg({ meldung: r.grund === 'zeit' ? 'Unity hat zu lange gebraucht.' : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' })
+    const e = lies(); if (e) return e
+    const f = logFehler(r.log)
+    return erg({ meldung: f.length ? 'Der Code hat Fehler.' : r.code === -1 ? 'Unity ließ sich nicht starten.' : logGrund(r.log), fehler: f })
+  } finally { auf() }
+}
+export const ergebnisText = r => [r.meldung, ...(r.fehler || []).map(f => f.datei ? `${f.datei}:${f.zeile}: ${f.text}` : f.text)].filter(Boolean).join('\n')
+
+// Gebautes Spiel im eigenen Fenster starten → Kindprozess (läuft weiter, wenn der Dienst endet)
+export function starte(spiel, { log, werte, env = process.env, args = [] } = {}) {
+  const c = spawn(spiel.programm, ['-force-vulkan', ...(log ? ['-logFile', log] : []), ...(werte ? ['-hubWerte', werte] : []), ...args], { cwd: join(spiel.programm, '..'), env: grafikEnv(env), stdio: 'ignore', detached: true })
+  c.unref()
+  return c
+}
+
+// Prüflauf des echten Spiels: startet mit -hubPruefung, das Spiel fotografiert sich selbst und beendet sich (HubPruefung.cs).
+// → Bericht im Format der Fertig-Checkliste (wie tools/spielpruefung.mjs). Wirft nicht.
+export async function pruefe(spiel, { out, signal, dauer = 12, tiefe = 'kurz', env = process.env } = {}) {
+  const start = Date.now(), b = { version: 1, verfuegbar: true, slug: spiel.id, tiefe, bilder: [], pixel: {}, spielFehler: [] }
+  const ende = o => Object.assign(b, o, { secs: Math.round((Date.now() - start) / 1000) })
+  const startet = (ok, fehler = null, ladeSek = null) => ({ ok, fehler, titel: spiel.title, laufzeit: 'unity', ladeSek })
+  if (!env.DISPLAY && !env.WAYLAND_DISPLAY && !env.SPIELWERK_UNITY) return ende({ verfuegbar: false, grund: 'Kein Bildschirm da, das Spiel lässt sich nicht öffnen.' })
+  mkdirSync(out, { recursive: true })
+  const log = join(out, 'spiel.log'), bericht = join(out, 'spiel-bericht.json'); rmSync(bericht, { force: true })
+  const code = await new Promise(ok => {
+    let c; try { c = starte(spiel, { log, env, args: ['-hubPruefung', out, '-hubDauer', String(dauer), '-screen-fullscreen', '0', '-screen-width', '1600', '-screen-height', '900'] }) } catch { return ok('start') }
+    let grund = null
+    const toete = g => { grund ??= g; try { process.kill(-c.pid, 'SIGKILL') } catch { } }
+    const uhr = setTimeout(() => toete('zeit'), (dauer + 180) * 1000), stop = () => toete('abgebrochen')
+    signal?.addEventListener('abort', stop, { once: true }); if (signal?.aborted) stop()
+    const zu = x => { clearTimeout(uhr); signal?.removeEventListener('abort', stop); ok(grund ?? x) }
+    c.on('error', () => zu('start')); c.on('close', zu)
+  })
+  if (code === 'abgebrochen') return ende({ abgebrochen: 'abgebrochen' })
+  const r = json(bericht)
+  if (!r) {
+    let t = ''; try { t = readFileSync(log, 'utf8') } catch { }
+    const z = t.split('\n').find(x => /exception|crash|fatal/i.test(x))
+    return ende({ start: startet(false, code === 'start' ? 'Das Programm ließ sich nicht starten.' : code === 'zeit' ? 'Das Spiel hängt: nach ' + (dauer + 180) + ' s kam kein Bericht.' : `Das Spiel hat sich beendet (Code ${code})${z ? ': ' + z.trim().slice(0, 300) : ''}`) })
+  }
+  const l = v => (Array.isArray(v) ? v : [])
+  return ende({
+    start: startet(true, null, Number.isFinite(r.ladeSek) ? r.ladeSek : null),
+    spielFehler: l(r.fehler).slice(0, 20).map(m => ({ hook: 'spiel', msg: String(m) })),
+    bilder: l(r.bilder).filter(x => typeof x?.datei === 'string' && /^[a-z0-9_-]+\.jpg$/.test(x.datei) && existsSync(join(out, x.datei))).map(x => ({ name: String(x.name), datei: x.datei })),
+    pixel: Object.fromEntries(l(r.pixel).filter(p => p && typeof p.name === 'string').map(({ name, ...p }) => [name, p])),
+    unity: { fps: Number(r.fps) || null, p95: Number(r.p95ms) || null, pitchLen: spiel.pitch.length, tasten: spiel.tasten.length, regler: spiel.regler.length, gruppen: new Set(spiel.regler.map(x => x.group)).size },
+  })
+}

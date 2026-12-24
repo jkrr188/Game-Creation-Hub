@@ -200,7 +200,44 @@ export const PUNKTE = [
     },
     c => fixText(c, 'Das Spiel ist zu langsam.', `Ziel: Schrittzeit p95 unter ${SCHWELLEN.schrittP95Max} ms, höchstens ${SCHWELLEN.zeichenaufrufeMax} Zeichenaufrufe. Geometrie zusammenfassen oder instanzieren, Arbeit pro Schritt sparen (docs/kit-api.md §12, Leistung).`)),
 ]
-const BY_ID = new Map(PUNKTE.map(p => [p.id, p]))
+// Unity-Spiele: eigene Punkte, Werte aus dem Prüflauf des gebauten Spiels (tools/unity/editor.mjs)
+const U = { fpsMin: 50, bilderMin: 5 }
+const unityDa = b => (istObj(b.unity) ? b.unity : null)
+export const UNITY_PUNKTE = [
+  P('laeuft.unity-start', 'Läuft', 'Baut und startet ohne Fehler', true, 3, 'kurz',
+    b => {
+      if (!istObj(b.start) || typeof b.start.ok !== 'boolean') return { ok: null }
+      return b.start.ok ? { ok: true, detail: Number.isFinite(b.start.ladeSek) ? `geladen in ${zahl(b.start.ladeSek, 0)} s` : undefined } : { ok: false, detail: `${daten(b.start.fehler || 'unbekannt')} (Daten)` }
+    },
+    c => fixText(c, 'Das Unity-Spiel baut oder startet nicht.', 'Behebe die Ursache in der genannten Datei und prüfe mit „node tools/unity/hub.mjs kompilieren“.')),
+  P('laeuft.unity-fehlerfrei', 'Läuft', 'Keine Fehler beim Spielen', true, 3, 'kurz',
+    b => {
+      if (!b.start?.ok || !Array.isArray(b.spielFehler)) return { ok: null }
+      return b.spielFehler.length ? { ok: false, detail: `${b.spielFehler.length} Fehler: ${daten(b.spielFehler[0]?.msg ?? b.spielFehler[0])} (Daten)` } : { ok: true }
+    },
+    c => fixText(c, 'Beim Spielen treten Fehler auf.', 'Behebe die Ursache der Meldung, nicht nur das Symptom.')),
+  P('laeuft.unity-bild', 'Läuft', 'Bild ist nicht leer, schwarz oder weiß', true, 3, 'kurz',
+    b => bildOk(b.pixel?.spiel) || { ok: null },
+    c => fixText(c, 'Das Spielbild ist leer, schwarz oder weiß.', 'Prüfe Kamera, Sonne, Belichtung und Szene (docs/unity-api.md).')),
+  P('spielbar.unity-ziel', 'Spielbar', 'Ziel und Tasten erklärt', false, 2, 'kurz',
+    b => {
+      const u = unityDa(b); if (!u) return { ok: null }
+      const ok = u.pitchLen >= SCHWELLEN.pitchMin && u.tasten >= SCHWELLEN.keysMin
+      return { ok, detail: ok ? undefined : `pitch ${u.pitchLen} Zeichen (soll ≥ ${SCHWELLEN.pitchMin}), ${u.tasten} Tasten (soll ≥ ${SCHWELLEN.keysMin})` }
+    },
+    c => fixText(c, 'Ziel und Tasten sind nicht erklärt.', `Ergänze in spiel.json pitch (ein Satz mit dem Ziel) und tasten (mindestens ${SCHWELLEN.keysMin}).`)),
+  P('look.unity-bilder', 'Look', 'Genug Blickpunkte für die Bilder-Prüfung', false, 1, 'kurz',
+    b => { if (!unityDa(b) || !Array.isArray(b.bilder)) return { ok: null }; const n = b.bilder.length; return { ok: n >= U.bilderMin, detail: `${n} Bilder${n >= U.bilderMin ? '' : ` (soll ≥ ${U.bilderMin})`}` } },
+    c => fixText(c, 'Zu wenige Blickpunkte.', 'Setz im Bauplan mindestens drei FotoPunkt an die wichtigsten Stellen.')),
+  P('technik.unity-bildrate', 'Technik', `Mindestens ${U.fpsMin} Bilder pro Sekunde`, false, 2, 'kurz',
+    b => { const f = unityDa(b)?.fps; return Number.isFinite(f) ? { ok: f >= U.fpsMin, detail: `${zahl(f, 0)} Bilder/s${f >= U.fpsMin ? '' : ` (soll ≥ ${U.fpsMin})`}` } : { ok: null } },
+    c => fixText(c, 'Das Spiel ist zu langsam.', 'Senke zuerst Gras-Dichte, Lampen mit Schatten und Dreiecke, erst danach Effekte.')),
+  P('technik.unity-regler', 'Technik', '6–12 Regler in 2–4 Gruppen', false, 1, 'kurz',
+    b => { const u = unityDa(b); if (!u) return { ok: null }; const r = SCHWELLEN.regler.standard, ok = u.regler >= r.min && u.regler <= r.max && u.gruppen >= r.gruppenMin && u.gruppen <= r.gruppenMax; return { ok, detail: `${u.regler} Regler in ${u.gruppen} Gruppen` } },
+    c => fixText(c, 'Die Regler passen nicht.', '6–12 Regler in 2–4 Gruppen in werte.json, jeder über HubWerte gelesen und spürbar.')),
+]
+export const ALLE_PUNKTE = [...PUNKTE, ...UNITY_PUNKTE]
+const BY_ID = new Map(ALLE_PUNKTE.map(p => [p.id, p]))
 
 // ---------- Bewerten ----------
 function rechne(cl) {
@@ -250,7 +287,7 @@ export function bewerte(bericht, { slug, titel, lauf, laufzeit } = {}) {
     score: 0, fertig: false, pflichtOffen: 0, pflichtUngemessen: 0,
     punkte: [],
   }
-  for (const def of PUNKTE) {
+  for (const def of cl.laufzeit === 'unity' ? UNITY_PUNKTE : PUNKTE) {
     let erg = { ok: null }
     if (!(ohneBrowser && def.tiefe !== 'statisch')) {
       try { erg = def.pruefe(b, { laufzeit: cl.laufzeit }) || { ok: null } } catch { erg = { ok: null } }
@@ -297,7 +334,7 @@ export function fixAuftrag(cl, id) {
 export function vergleiche(a, b) {
   const okVon = cl => new Map((Array.isArray(cl?.punkte) ? cl.punkte : []).map(p => [p.id, p.ok]))
   const A = okVon(a), B = okVon(b), besser = [], schlechter = []
-  for (const { id } of PUNKTE) {
+  for (const { id } of ALLE_PUNKTE) {
     if (A.get(id) === false && B.get(id) === true) besser.push(id)
     if (A.get(id) === true && B.get(id) === false) schlechter.push(id)
   }

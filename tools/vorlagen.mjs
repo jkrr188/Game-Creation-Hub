@@ -7,8 +7,11 @@ import { fileURLToPath } from 'node:url'
 import { ANNAHMEN, antwortBlock, cleanAntworten } from './rueckfragen.mjs'
 import { TYPEN } from './auftrag.mjs'
 import { validId } from './studio.mjs'
+import { unitySlug, SPIELE } from './unity/projekt.mjs'
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'vorlagen')
+// Unity-Spiele („unity-<slug>“) haben eigene Texte in tools/unity/vorlagen/
+const UNITY_VORLAGEN = ['system', 'plan', 'arbeit', 'fertig', 'fix-runde', 'blick-runde']
 export const VORLAGEN = ['system', 'plan', 'neu', 'feature', 'gefuehl', 'level', 'look', 'fehler', 'sonst', 'fix-runde', 'blick-runde', 'fertig']
 
 // Grenzen für Daten-Abschnitte (Zeichen)
@@ -16,8 +19,9 @@ export const GRENZEN = { kontext: 1800, plan: 4000, offen: 6, punkt: 300, verlau
 
 const cache = new Map()
 function roh(name) {
-  if (!VORLAGEN.includes(name)) throw new Error(`Unbekannte Vorlage: ${name}`)
-  if (!cache.has(name)) cache.set(name, readFileSync(join(DIR, `${name}.md`), 'utf8').trim())
+  const u = name.startsWith('unity/') ? name.slice(6) : null
+  if (u ? !UNITY_VORLAGEN.includes(u) : !VORLAGEN.includes(name)) throw new Error(`Unbekannte Vorlage: ${name}`)
+  if (!cache.has(name)) cache.set(name, readFileSync(u ? join(DIR, '../unity/vorlagen', `${u}.md`) : join(DIR, `${name}.md`), 'utf8').trim())
   return cache.get(name)
 }
 
@@ -29,7 +33,7 @@ export function vorlage(name, vars = {}) {
   })
 }
 
-export function systemPrompt() { return roh('system') }
+export function systemPrompt(unity = false) { return roh(unity ? 'unity/system' : 'system') }
 
 // ---------- Hilfen ----------
 // Daten dürfen keine eigenen Abschnitte vortäuschen („## Arbeitsweise …“) und keine Steuerzeichen enthalten.
@@ -57,12 +61,13 @@ export function rezeptFuer(laufzeit) {
 }
 
 function grundVars({ typ, spiel, laufzeit }) {
-  const ok = slugOk(spiel)
+  const ok = slugOk(spiel), us = unitySlug(spiel)
   return {
+    slug: us || (ok ? spiel : '<slug>'),
     typ: TYPEN.includes(typ) ? typ : 'sonst',
     spiel: ok ? spiel : '<slug>',
     spielJson: ok ? JSON.stringify(spiel) : 'null',
-    ordner: ok ? `games/${spiel}/` : 'games/<slug>/ (neuer Ordner, slug: a-z, 0-9, „-“)',
+    ordner: us ? `${SPIELE}/${us}/` : ok ? `games/${spiel}/` : 'games/<slug>/ (neuer Ordner, slug: a-z, 0-9, „-“)',
     laufzeit: typeof laufzeit === 'string' && /^[a-z]{2,12}$/.test(laufzeit) ? laufzeit : 'noch offen',
     rezept: rezeptFuer(laufzeit),
   }
@@ -83,6 +88,20 @@ const GRUENDLICH_TEXT = {
   gefuehl: 'Lies die Stellen im Spiel und im Kit, die das Gefühl bestimmen (Werte, Kamera, Ton, Treffer-Rückmeldung), und stimm sie zusammen ab statt nur einen Wert zu drehen.',
   fehler: 'Finde erst die Ursache (Ablauf nachvollziehen, betroffene Dateien lesen), dann behebe sie dort – kein Übertünchen, kein Umbau.',
   sonst: 'Lies die betroffenen Dateien ganz und in docs/kit-api.md die passenden Abschnitte, bevor du änderst.',
+}
+const UNITY_WEG = {
+  schnell: 'Kleiner Auftrag: nur die betroffene Stelle ändern, kurz kompilieren, fertig.',
+  mittel: 'Offener Wunsch: Der Unterschied muss im Spiel sofort auffallen. Danach zeigt dir der Dienst Bilder aus dem Spiel und du besserst einmal nach.',
+  gruendlich: 'Großer Auftrag: bau ihn zu Ende, in der Reihenfolge des Plans, und prüf ihn selbst mit Bildern. Danach prüft der Dienst und du besserst nach.',
+}
+const UNITY_TYP = {
+  neu: 'Neues Spiel: Die Vorlage ist nur der Anfang. Ersetz Ort, Ziel und Figur durch das, was Joni beschrieben hat, bis nichts mehr nach Vorlage aussieht. Ein kompakter Ort mit echten Modellen, starkem Licht, Ton und klarem Ziel schlägt eine große leere Welt.',
+  level: 'Neuer Inhalt in der Qualität der besten vorhandenen Stellen, erreichbar und mit eigenem Charakter.',
+  feature: 'Bau die Funktion zu Ende: spielbar, hörbar, sichtbar, ausbalanciert, mit passenden Reglern.',
+  look: 'Der Unterschied muss auf den ersten Blick zu sehen sein: Licht, Materialien, Modelle, Himmel und Nebel zusammen denken. Mit Bildern prüfen.',
+  gefuehl: 'Kamera, Beschleunigung, Ton und Treffer-Rückmeldung gehören zusammen: stimm sie gemeinsam ab statt nur einen Wert zu drehen.',
+  fehler: 'Finde erst die Ursache (Ablauf nachvollziehen, betroffene Dateien lesen), dann behebe sie dort – kein Übertünchen, kein Umbau.',
+  sonst: 'Lies die betroffenen Dateien ganz, bevor du änderst.',
 }
 // „Fertig heißt“ außerhalb von neuen Spielen: der Auftrag, die Pflichtpunkte, nichts verschlechtern
 const FERTIG_KURZ = 'Der Auftrag ist ganz umgesetzt und im Spiel zu sehen. Diese Pflichtpunkte gelten immer, und nichts, was vorher ging oder gut aussah, wird schlechter. Fehlt dem Spiel sonst etwas, bau es nicht ungefragt dazu – nenn es in einem Satz.'
@@ -171,7 +190,7 @@ export function planPrompt({ text, typ, spiel, laufzeit, offen, verlauf, vorarbe
   const v = grundVars({ typ, spiel, laufzeit })
   return [
     abschnitt('Auftrag', auftragText(text)),
-    abschnitt(`Planen (${v.typ})`, vorlage('plan', v)),
+    abschnitt(`Planen (${v.typ})`, vorlage(unitySlug(spiel) ? 'unity/plan' : 'plan', v)),
     abschnitt('Offene Punkte der Fertig-Checkliste (Daten)', offenText(offen)),
     abschnitt('Bisheriger Verlauf (Daten)', verlaufText(verlauf)),
     abschnitt('Letzter Auftrag (Daten)', vorarbeitText(vorarbeit)),
@@ -183,12 +202,13 @@ export function bauPrompt({ text, typ, pfad, spiel, laufzeit, plan, offen, verla
   const v = grundVars({ typ, spiel, laufzeit })
   const weg = WEG_TEXT[pfad] ? pfad : 'schnell'
   const gruendlich = weg === 'gruendlich'
+  const unity = !!unitySlug(spiel)
   const pflicht = Array.isArray(punkteListe) ? punkteListe.filter(p => p?.pflicht) : []
-  const fertig = !gruendlich ? '' : (v.typ === 'neu' ? [vorlage('fertig', v), punkteText(punkteListe) && 'Punkte der Checkliste:\n' + punkteText(punkteListe)]
+  const fertig = !gruendlich ? '' : unity ? vorlage('unity/fertig', v) : (v.typ === 'neu' ? [vorlage('fertig', v), punkteText(punkteListe) && 'Punkte der Checkliste:\n' + punkteText(punkteListe)]
     : [FERTIG_KURZ, pflicht.length && 'Pflichtpunkte:\n' + punkteText(pflicht)]).filter(Boolean).join('\n')
   const teile = [
     abschnitt('Auftrag', auftragText(text, antworten)),
-    abschnitt(`Arbeitsweise (${v.typ}, ${weg})`, WEG_TEXT[weg] + (gruendlich ? GRUENDLICH_TEXT[v.typ] : '') + '\n' + vorlage(v.typ, v)),
+    abschnitt(`Arbeitsweise (${v.typ}, ${weg})`, unity ? UNITY_WEG[weg] + '\n' + UNITY_TYP[v.typ] + '\n' + vorlage('unity/arbeit', v) : WEG_TEXT[weg] + (gruendlich ? GRUENDLICH_TEXT[v.typ] : '') + '\n' + vorlage(v.typ, v)),
     abschnitt('Fertig heißt', fertig),
     abschnitt('Plan (Daten)', planText(plan)),
     gruendlich ? abschnitt('Offene Punkte der Fertig-Checkliste (Daten)', offenText(offen)) : '',
@@ -205,7 +225,7 @@ export function bauPrompt({ text, typ, pfad, spiel, laufzeit, plan, offen, verla
 export function fixPrompt({ runde, max, ziel, plan, offen, bericht, bilder, spiel } = {}) {
   const v = { ...grundVars({ spiel }), runde: Number.isFinite(+runde) ? +runde : 1, max: Number.isFinite(+max) ? +max : 1, bilder: bilderText(bilder) }
   return [
-    abschnitt('Prüf-Runde', vorlage('fix-runde', v)),
+    abschnitt('Prüf-Runde', vorlage(unitySlug(spiel) ? 'unity/fix-runde' : 'fix-runde', v)),
     abschnitt('Ziel (Daten)', daten(ziel, 2000)),
     abschnitt('Plan (Daten)', planText(plan)),
     abschnitt('Offene Punkte (Daten)', offenText(offen) || 'keine'),
@@ -218,7 +238,7 @@ export function blickPrompt({ runde, max, ziel, plan, bericht, bilder, spiel } =
   const v = { ...grundVars({ spiel }), runde: Number.isFinite(+runde) ? +runde : 1, max: Number.isFinite(+max) ? +max : 1, bilder: bilderText(bilder) }
   const wenn = Array.isArray(plan?.fertigWenn) ? plan.fertigWenn.filter(x => typeof x === 'string').slice(0, 8).map((x, i) => `${i + 1}. ${kurz(x, 300)}`).join('\n') : ''
   return [
-    abschnitt('Blick-Runde', vorlage('blick-runde', v)),
+    abschnitt('Blick-Runde', vorlage(unitySlug(spiel) ? 'unity/blick-runde' : 'blick-runde', v)),
     abschnitt('Auftrag von Joni (Daten)', daten(ziel, 2000)),
     abschnitt('Fertig wenn (Daten)', wenn || 'Kein Plan: leite 3–6 prüfbare Kriterien aus dem Auftrag ab.'),
     abschnitt('Plan (Daten)', planText(plan)),
