@@ -164,7 +164,7 @@ export function aufraeumen(ordner, behalte = 20) {
 // was durch den Auftrag kaputtging (clBasis = Stand davor); Klick auf „Beheben“ (fixPunkt) = nur dieser Punkt und die Pflicht.
 // runde = Nummer der gerade beendeten Claude-Runde (1 = Bau), maxFixRunden = erlaubte Runden danach.
 // blick = eine Blick-Runde ist noch erlaubt (es gibt Bilder, sie lief noch nicht) → { weiter:true, blick:true }.
-export const BLICK_TYPEN = ['neu', 'level', 'look', 'feature']
+export const BLICK_TYPEN = ['neu', 'level', 'look', 'feature', 'sonst']
 export function wichtigOffen(cl, { typ = null, fixPunkt = null, clBasis = null } = {}) {
   const offen = (Array.isArray(cl?.punkte) ? cl.punkte : []).filter(p => p?.ok === false)
   if (fixPunkt) return offen.filter(p => p.pflicht || p.id === fixPunkt)
@@ -178,12 +178,12 @@ export function entscheide({ runde = 1, maxFixRunden = 0, startMs = Date.now(), 
   if (gestoppt) return aus('gestoppt')
   if (geaendert === false) return aus('nichts geändert')
   const fixDone = Math.max(0, (Number(runde) || 1) - 1)
-  if (fixDone >= (Number(maxFixRunden) || 0)) return aus(maxFixRunden > 0 ? `alle ${maxFixRunden} Prüf-Runden gemacht` : 'keine Prüf-Runde auf diesem Weg')
+  if (fixDone >= (Number(maxFixRunden) || 0)) return aus(maxFixRunden > 0 ? maxFixRunden === 1 ? 'die eine Prüf-Runde ist gemacht' : `alle ${maxFixRunden} Prüf-Runden gemacht` : 'keine Prüf-Runde auf diesem Weg')
   if (!buildOk) return weiter('Build-Fehler')
   if (Number.isFinite(wandMs) && jetzt - startMs >= wandMs) return aus(`Zeitgrenze ${Math.round(wandMs / 60000)} min erreicht`)
   if (Number.isFinite(budget) && budget > 0 && (Number(tokens) || 0) >= budget) return aus(`Token-Budget ${budget} erreicht`)
   if (!cl || cl.verfuegbar === false) return aus(grund ? `Prüfung ging nicht: ${grund}` : 'ohne Prüf-Browser keine gezielte Runde')
-  if (pfad !== 'gruendlich') return aus('schneller Weg')
+  if (pfad === 'schnell') return aus('schneller Weg')
   const o = { typ, fixPunkt, clBasis }, ids = c => wichtigOffen(c, o).map(p => p.id).sort().join()
   const offen = wichtigOffen(cl, o), ganz = !fixPunkt && (!typ || typ === 'neu')
   const genug = (ganz && cl.fertig) || !offen.length

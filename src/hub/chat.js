@@ -10,12 +10,15 @@ const MODE_KEY = 'spielwerk-modus'
 const MODES = { schnell: 'Schnell', normal: 'Normal', gruendlich: 'Gründlich', meisterwerk: 'Meisterwerk' }
 const MODE_HINT = {
   schnell: 'Sonnet, wenig Denken: für Kleinigkeiten. Schont dein Limit.',
-  normal: 'Opus, mittleres Denken: gut für die meisten Aufträge.',
+  normal: 'Opus: gut für die meisten Aufträge. Bei offenen Wünschen sieht Claude sich das Ergebnis an und bessert einmal nach.',
   gruendlich: 'Opus, viel Denken: für schwere Umbauten. Dauert länger, braucht mehr Limit.',
   meisterwerk: 'Opus, sehr viel Denken + mehrere Agenten. Gilt nur für den nächsten Auftrag, danach wieder Normal. Braucht viel Limit.',
 }
 const TYPEN = ['neu', 'feature', 'gefuehl', 'level', 'look', 'fehler', 'sonst'] // Auftragsarten wie in tools/auftrag.mjs
 const SUGGEST = ['Mach die Gegner schneller und aggressiver', 'Neue Waffe: Flammenwerfer mit kurzer Reichweite', 'Füge eine Nacht-Arena mit Scheinwerfern hinzu', 'Erklär mir kurz, wie das Spiel aufgebaut ist']
+
+// 'claude-opus-5-6' → 'Opus 5.6'; Unbekanntes und Haiku (nur Hilfsarbeiten) → ''
+const modellName = id => { const [, n, a, b] = String(id).match(/^claude-(opus|sonnet|fable)-(\d+)(?:-(\d{1,2}))?(?!\d)/) || []; return n ? n[0].toUpperCase() + n.slice(1) + ' ' + a + (b ? '.' + b : '') : '' }
 
 async function api(path, data) {
   try {
@@ -300,6 +303,9 @@ export function startChat(project, editor) {
       const stats = [`${mmss(m.secs)} min`]
       if (m.usage?.tokens) stats.push(ktok(m.usage.tokens))
       if (m.mode in MODES) stats.push(MODES[m.mode])
+      // Modelle, die wirklich gearbeitet haben (aus dem Ergebnis von Claude Code), z. B. „Opus 5.6“
+      const echt = [...new Set((m.usage?.models || []).map(modellName).filter(Boolean))]
+      if (echt.length) stats.push(echt.join(' + '))
       // Ausweich-Modell: Opus gewählt, aber nur Sonnet hat gearbeitet
       const used = m.usage?.models || []
       if (m.model === 'opus' && used.some(x => /sonnet/i.test(x)) && !used.some(x => /opus/i.test(x))) stats.push('Opus war ausgelastet, lief mit Sonnet')
