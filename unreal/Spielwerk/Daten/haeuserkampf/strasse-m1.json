@@ -1,0 +1,5570 @@
+{
+ "hinweis": "Erzeugt von tools/unreal/export-haeuserkampf.mjs – nicht von Hand ändern. Unreal: X = Nord, Y = Ost, Z = oben, cm, Grad.",
+ "mission": "m1",
+ "grenze": {
+  "min": [
+   -8652,
+   -8088.1
+  ],
+  "max": [
+   8652,
+   8088.1
+  ]
+ },
+ "bordstein": 15,
+ "zeit": "abend",
+ "sonne": {
+  "pitch": -15,
+  "yaw": -167,
+  "farbe": "#ff8f47"
+ },
+ "start": {
+  "ort": [
+   -8102,
+   2579.4,
+   0
+  ],
+  "yaw": 0
+ },
+ "ziele": [
+  {
+   "id": "abschnitt1",
+   "typ": "ausschalten",
+   "text": "Abschnitt 1 freikämpfen",
+   "ort": [
+    -5125.6,
+    2579.4,
+    0
+   ]
+  },
+  {
+   "id": "abschnitt2",
+   "typ": "ausschalten",
+   "text": "Abschnitt 2 freikämpfen",
+   "ort": [
+    675.5,
+    2579.4,
+    0
+   ]
+  },
+  {
+   "id": "konter",
+   "typ": "ausschalten",
+   "text": "Gegenangriff des KORDON abwehren",
+   "ort": [
+    3500.2,
+    2579.4,
+    0
+   ]
+  },
+  {
+   "id": "sammeln",
+   "typ": "erreichen",
+   "text": "Zum Sammelpunkt der Kesselwehr",
+   "ort": [
+    8102,
+    2579.4,
+    0
+   ],
+   "radius": 400
+  }
+ ],
+ "strassen": [
+  {
+   "von": [
+    7552,
+    -7538.1,
+    0
+   ],
+   "bis": [
+    4050.2,
+    -7538.1,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    2950.2,
+    -7538.1,
+    0
+   ],
+   "bis": [
+    -1599.3,
+    -7538.1,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    -2699.3,
+    -7538.1,
+    0
+   ],
+   "bis": [
+    -7552,
+    -7538.1,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    7552,
+    -2446,
+    0
+   ],
+   "bis": [
+    4050.2,
+    -2446,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    2950.2,
+    -2446,
+    0
+   ],
+   "bis": [
+    -1599.3,
+    -2446,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    -2699.3,
+    -2446,
+    0
+   ],
+   "bis": [
+    -7552,
+    -2446,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    7552,
+    2579.4,
+    0
+   ],
+   "bis": [
+    4050.2,
+    2579.4,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    2950.2,
+    2579.4,
+    0
+   ],
+   "bis": [
+    -1599.3,
+    2579.4,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    -2699.3,
+    2579.4,
+    0
+   ],
+   "bis": [
+    -7552,
+    2579.4,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    7552,
+    7538.1,
+    0
+   ],
+   "bis": [
+    4050.2,
+    7538.1,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    2950.2,
+    7538.1,
+    0
+   ],
+   "bis": [
+    -1599.3,
+    7538.1,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    -2699.3,
+    7538.1,
+    0
+   ],
+   "bis": [
+    -7552,
+    7538.1,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    8102,
+    -6988.1,
+    0
+   ],
+   "bis": [
+    8102,
+    -2996,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    8102,
+    -1896,
+    0
+   ],
+   "bis": [
+    8102,
+    2029.4,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    8102,
+    3129.4,
+    0
+   ],
+   "bis": [
+    8102,
+    6988.1,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    3500.2,
+    -6988.1,
+    0
+   ],
+   "bis": [
+    3500.2,
+    -2996,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    3500.2,
+    -1896,
+    0
+   ],
+   "bis": [
+    3500.2,
+    2029.4,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    3500.2,
+    3129.4,
+    0
+   ],
+   "bis": [
+    3500.2,
+    6988.1,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    -2149.3,
+    -6988.1,
+    0
+   ],
+   "bis": [
+    -2149.3,
+    -2996,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    -2149.3,
+    -1896,
+    0
+   ],
+   "bis": [
+    -2149.3,
+    2029.4,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    -2149.3,
+    3129.4,
+    0
+   ],
+   "bis": [
+    -2149.3,
+    6988.1,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    -8102,
+    -6988.1,
+    0
+   ],
+   "bis": [
+    -8102,
+    -2996,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    -8102,
+    -1896,
+    0
+   ],
+   "bis": [
+    -8102,
+    2029.4,
+    0
+   ],
+   "breite": 1100
+  },
+  {
+   "von": [
+    -8102,
+    3129.4,
+    0
+   ],
+   "bis": [
+    -8102,
+    6988.1,
+    0
+   ],
+   "breite": 1100
+  }
+ ],
+ "haeuser": [
+  {
+   "ort": [
+    4955.7,
+    -6116.3,
+    0
+   ],
+   "breite": 1063.5,
+   "tiefe": 1130.9,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    4955.7,
+    -4908.6,
+    0
+   ],
+   "breite": 1351.7,
+   "tiefe": 1130.9,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    4955.7,
+    -3784.4,
+    0
+   ],
+   "breite": 896.8,
+   "tiefe": 1130.9,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    6646.6,
+    -3895.4,
+    0
+   ],
+   "breite": 1118.8,
+   "tiefe": 1130.9,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    6646.6,
+    -5029.1,
+    0
+   ],
+   "breite": 1148.5,
+   "tiefe": 1130.9,
+   "yaw": 0,
+   "begehbar": true,
+   "etagen": 2
+  },
+  {
+   "ort": [
+    6646.6,
+    -6125.7,
+    0
+   ],
+   "breite": 1044.7,
+   "tiefe": 1130.9,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -727.5,
+    -5927.2,
+    0
+   ],
+   "breite": 1441.8,
+   "tiefe": 1063.6,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -727.5,
+    -4271.1,
+    0
+   ],
+   "breite": 1870.2,
+   "tiefe": 1063.6,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    2078.4,
+    -4054.3,
+    0
+   ],
+   "breite": 1436.6,
+   "tiefe": 1063.6,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    2078.4,
+    -5710.3,
+    0
+   ],
+   "breite": 1875.4,
+   "tiefe": 1063.6,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    675.5,
+    -3867.8,
+    0
+   ],
+   "breite": 1742.4,
+   "tiefe": 1063.6,
+   "yaw": 90,
+   "begehbar": true,
+   "etagen": 2
+  },
+  {
+   "ort": [
+    675.5,
+    -6116.3,
+    0
+   ],
+   "breite": 1742.4,
+   "tiefe": 1063.6,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -6664.6,
+    -6107.2,
+    0
+   ],
+   "breite": 1081.7,
+   "tiefe": 1094.7,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -6664.6,
+    -5089.9,
+    0
+   ],
+   "breite": 952.8,
+   "tiefe": 1094.7,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -6664.6,
+    -3974.8,
+    0
+   ],
+   "breite": 1277.5,
+   "tiefe": 1094.7,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -3586.7,
+    -3744.2,
+    0
+   ],
+   "breite": 816.4,
+   "tiefe": 1094.7,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -3586.7,
+    -4842.3,
+    0
+   ],
+   "breite": 1379.9,
+   "tiefe": 1094.7,
+   "yaw": 0,
+   "begehbar": true,
+   "etagen": 2
+  },
+  {
+   "ort": [
+    -3586.7,
+    -6090.1,
+    0
+   ],
+   "breite": 1115.8,
+   "tiefe": 1094.7,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -5661.9,
+    -3883.4,
+    0
+   ],
+   "breite": 910.8,
+   "tiefe": 1094.7,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -4670.2,
+    -3883.4,
+    0
+   ],
+   "breite": 1072.4,
+   "tiefe": 1094.7,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -4549,
+    -6100.7,
+    0
+   ],
+   "breite": 830,
+   "tiefe": 1094.7,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -5540.7,
+    -6100.7,
+    0
+   ],
+   "breite": 1153.2,
+   "tiefe": 1094.7,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    4978.5,
+    -964.8,
+    0
+   ],
+   "breite": 1182.4,
+   "tiefe": 1176.6,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    4978.5,
+    109.3,
+    0
+   ],
+   "breite": 965.7,
+   "tiefe": 1176.6,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    4978.5,
+    1140.8,
+    0
+   ],
+   "breite": 1097.3,
+   "tiefe": 1176.6,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    6623.7,
+    1030.5,
+    0
+   ],
+   "breite": 1317.8,
+   "tiefe": 1176.6,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    6623.7,
+    -185.6,
+    0
+   ],
+   "breite": 1114.5,
+   "tiefe": 1176.6,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    6623.7,
+    -1149.5,
+    0
+   ],
+   "breite": 813.1,
+   "tiefe": 1176.6,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -658.4,
+    -790.3,
+    0
+   ],
+   "breite": 1531.4,
+   "tiefe": 1201.8,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -658.4,
+    832.4,
+    0
+   ],
+   "breite": 1714.1,
+   "tiefe": 1201.8,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    2009.3,
+    1044.4,
+    0
+   ],
+   "breite": 1290.1,
+   "tiefe": 1201.8,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    2009.3,
+    -105.1,
+    0
+   ],
+   "breite": 1008.7,
+   "tiefe": 1201.8,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    2009.3,
+    -1082.7,
+    0
+   ],
+   "breite": 946.6,
+   "tiefe": 1201.8,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    675.5,
+    1088.5,
+    0
+   ],
+   "breite": 1465.9,
+   "tiefe": 1201.8,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    675.5,
+    -955.1,
+    0
+   ],
+   "breite": 1465.9,
+   "tiefe": 1201.8,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -6684.5,
+    -1100.4,
+    0
+   ],
+   "breite": 911.2,
+   "tiefe": 1055,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -6684.5,
+    -185.5,
+    0
+   ],
+   "breite": 918.5,
+   "tiefe": 1055,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -6684.5,
+    981.6,
+    0
+   ],
+   "breite": 1415.7,
+   "tiefe": 1055,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -3566.8,
+    1002.1,
+    0
+   ],
+   "breite": 1374.6,
+   "tiefe": 1055,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -3566.8,
+    -86.9,
+    0
+   ],
+   "breite": 803.4,
+   "tiefe": 1055,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -3566.8,
+    -1022.3,
+    0
+   ],
+   "breite": 1067.4,
+   "tiefe": 1055,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -5688,
+    1161.9,
+    0
+   ],
+   "breite": 938,
+   "tiefe": 1055,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -4656.7,
+    1161.9,
+    0
+   ],
+   "breite": 1124.7,
+   "tiefe": 1055,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -4509.6,
+    -1028.5,
+    0
+   ],
+   "breite": 830.5,
+   "tiefe": 1055,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -5540.9,
+    -1028.5,
+    0
+   ],
+   "breite": 1232.2,
+   "tiefe": 1055,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    5028.8,
+    4191.2,
+    0
+   ],
+   "breite": 1443.6,
+   "tiefe": 1277.1,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    5028.8,
+    5780.5,
+    0
+   ],
+   "breite": 1735.1,
+   "tiefe": 1277.1,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    6573.4,
+    6146.5,
+    0
+   ],
+   "breite": 1003.1,
+   "tiefe": 1277.1,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    6573.4,
+    4557.2,
+    0
+   ],
+   "breite": 2175.5,
+   "tiefe": 1277.1,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -672.7,
+    4002.9,
+    0
+   ],
+   "breite": 1066.8,
+   "tiefe": 1173.2,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -672.7,
+    5592.2,
+    0
+   ],
+   "breite": 2111.8,
+   "tiefe": 1173.2,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    2023.6,
+    6104.6,
+    0
+   ],
+   "breite": 1087,
+   "tiefe": 1173.2,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    2023.6,
+    4934.7,
+    0
+   ],
+   "breite": 1252.7,
+   "tiefe": 1173.2,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    2023.6,
+    3888.9,
+    0
+   ],
+   "breite": 839,
+   "tiefe": 1173.2,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    675.5,
+    6061.5,
+    0
+   ],
+   "breite": 1523.1,
+   "tiefe": 1173.2,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    675.5,
+    4056,
+    0
+   ],
+   "breite": 1523.1,
+   "tiefe": 1173.2,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -6626.2,
+    3974.1,
+    0
+   ],
+   "breite": 1009.2,
+   "tiefe": 1171.7,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -6626.2,
+    5563.4,
+    0
+   ],
+   "breite": 2169.4,
+   "tiefe": 1171.7,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -3625.1,
+    6117,
+    0
+   ],
+   "breite": 1062.1,
+   "tiefe": 1171.7,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -3625.1,
+    5040.9,
+    0
+   ],
+   "breite": 1090,
+   "tiefe": 1171.7,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -3625.1,
+    3982.7,
+    0
+   ],
+   "breite": 1026.5,
+   "tiefe": 1171.7,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -5125.6,
+    6062.2,
+    0
+   ],
+   "breite": 1829.4,
+   "tiefe": 1171.7,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -5125.6,
+    4055.3,
+    0
+   ],
+   "breite": 1829.4,
+   "tiefe": 1171.7,
+   "yaw": -90,
+   "begehbar": false
+  }
+ ],
+ "autos": [
+  {
+   "art": "auto",
+   "ort": [
+    6582,
+    -7973.1,
+    0
+   ],
+   "yaw": -0.96,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    5799.6,
+    -7973.1,
+    0
+   ],
+   "yaw": -0.85,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    5196.8,
+    -7973.1,
+    0
+   ],
+   "yaw": -0.26,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    6063.3,
+    -7103.1,
+    0
+   ],
+   "yaw": 179.77,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    6448.4,
+    -7623.1,
+    0
+   ],
+   "yaw": 54.3,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    5143.3,
+    -7453.1,
+    0
+   ],
+   "yaw": -45.19,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    659.8,
+    -7973.1,
+    0
+   ],
+   "yaw": -0.91,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -63.9,
+    -7973.1,
+    0
+   ],
+   "yaw": 1.08,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -631.5,
+    -7973.1,
+    0
+   ],
+   "yaw": -0.1,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    1980.2,
+    -7103.1,
+    0
+   ],
+   "yaw": 179.63,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    1396.2,
+    -7103.1,
+    0
+   ],
+   "yaw": -179.82,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    813.7,
+    -7103.1,
+    0
+   ],
+   "yaw": 179.71,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    105.8,
+    -7103.1,
+    0
+   ],
+   "yaw": -179.97,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    1321.1,
+    -7453.1,
+    0
+   ],
+   "yaw": 119.98,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    0.4,
+    -7623.1,
+    0
+   ],
+   "yaw": -108.76,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -3669.3,
+    -7973.1,
+    0
+   ],
+   "yaw": 1.05,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -4449.3,
+    -7973.1,
+    0
+   ],
+   "yaw": 1.05,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -5236.7,
+    -7973.1,
+    0
+   ],
+   "yaw": -0.57,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -6542.8,
+    -7973.1,
+    0
+   ],
+   "yaw": 0.97,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -3669.3,
+    -7103.1,
+    0
+   ],
+   "yaw": 179.04,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -5730.8,
+    -7103.1,
+    0
+   ],
+   "yaw": 178.95,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -6371.5,
+    -7103.1,
+    0
+   ],
+   "yaw": -179.52,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -4487,
+    -7623.1,
+    0
+   ],
+   "yaw": -121.72,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    -6001.9,
+    -7453.1,
+    0
+   ],
+   "yaw": 129.79,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    6582,
+    -2881,
+    0
+   ],
+   "yaw": -0.99,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    5867,
+    -2881,
+    0
+   ],
+   "yaw": -0.25,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    5185.2,
+    -2881,
+    0
+   ],
+   "yaw": -0.82,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    6582,
+    -2011,
+    0
+   ],
+   "yaw": 179.88,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    5996.7,
+    -2011,
+    0
+   ],
+   "yaw": -179.39,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    5267.3,
+    -2011,
+    0
+   ],
+   "yaw": -179.53,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    6279.1,
+    -2361,
+    0
+   ],
+   "yaw": -44.38,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    5302.8,
+    -2531,
+    0
+   ],
+   "yaw": -136.9,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    1980.2,
+    -2881,
+    0
+   ],
+   "yaw": -0.68,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    1433.8,
+    -2881,
+    0
+   ],
+   "yaw": 0.04,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    812.1,
+    -2881,
+    0
+   ],
+   "yaw": 0.5,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    206.8,
+    -2881,
+    0
+   ],
+   "yaw": 0.92,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -475,
+    -2881,
+    0
+   ],
+   "yaw": 0.62,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    1965.2,
+    -2011,
+    0
+   ],
+   "yaw": 179.71,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    1200.7,
+    -2011,
+    0
+   ],
+   "yaw": -178.88,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    673.6,
+    -2011,
+    0
+   ],
+   "yaw": 178.89,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    100,
+    -2011,
+    0
+   ],
+   "yaw": -179.7,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    1263.9,
+    -2531,
+    0
+   ],
+   "yaw": 44.46,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -51.3,
+    -2361,
+    0
+   ],
+   "yaw": -47.99,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -3669.3,
+    -2881,
+    0
+   ],
+   "yaw": -1.05,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -5747.4,
+    -2881,
+    0
+   ],
+   "yaw": 0.49,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -6323.9,
+    -2881,
+    0
+   ],
+   "yaw": 0.79,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -4254.6,
+    -2011,
+    0
+   ],
+   "yaw": 179.22,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    -4804,
+    -2011,
+    0
+   ],
+   "yaw": 179.45,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -5372.9,
+    -2011,
+    0
+   ],
+   "yaw": 179.81,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -6042.3,
+    -2011,
+    0
+   ],
+   "yaw": 178.92,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -6604.2,
+    -2011,
+    0
+   ],
+   "yaw": 179.81,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -4290.8,
+    -2361,
+    0
+   ],
+   "yaw": 130,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -5755,
+    -2531,
+    0
+   ],
+   "yaw": -122.27,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    6582,
+    2144.4,
+    0
+   ],
+   "yaw": 0.42,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    5048.7,
+    2144.4,
+    0
+   ],
+   "yaw": 0.67,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    6582,
+    3014.4,
+    0
+   ],
+   "yaw": -179.69,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    5906.5,
+    3014.4,
+    0
+   ],
+   "yaw": -179.35,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    5118.3,
+    3014.4,
+    0
+   ],
+   "yaw": -179.07,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    6311.5,
+    2494.4,
+    0
+   ],
+   "yaw": -120.05,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 170
+  },
+  {
+   "art": "streife",
+   "ort": [
+    5293.6,
+    2664.4,
+    0
+   ],
+   "yaw": 130.91,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    1980.2,
+    2144.4,
+    0
+   ],
+   "yaw": 0.25,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    1239.5,
+    2144.4,
+    0
+   ],
+   "yaw": -0.33,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    544.7,
+    2144.4,
+    0
+   ],
+   "yaw": -0.44,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -170.5,
+    2144.4,
+    0
+   ],
+   "yaw": -0.06,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    -908,
+    2144.4,
+    0
+   ],
+   "yaw": 1.14,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    1980.2,
+    3014.4,
+    0
+   ],
+   "yaw": 179.15,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    541.2,
+    3014.4,
+    0
+   ],
+   "yaw": -179.98,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -13.8,
+    3014.4,
+    0
+   ],
+   "yaw": -179.59,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -684.1,
+    3014.4,
+    0
+   ],
+   "yaw": -178.86,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    1301.9,
+    2664.4,
+    0
+   ],
+   "yaw": -51.34,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 170
+  },
+  {
+   "art": "klein",
+   "ort": [
+    25.6,
+    2494.4,
+    0
+   ],
+   "yaw": 70.36,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -3669.3,
+    2144.4,
+    0
+   ],
+   "yaw": 0.51,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -5036.1,
+    2144.4,
+    0
+   ],
+   "yaw": 0.37,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -5679.3,
+    2144.4,
+    0
+   ],
+   "yaw": -0.29,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -6306.1,
+    2144.4,
+    0
+   ],
+   "yaw": -0.55,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -3684.3,
+    3014.4,
+    0
+   ],
+   "yaw": 179.75,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -4432.9,
+    3014.4,
+    0
+   ],
+   "yaw": 179.7,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    -5070.7,
+    3014.4,
+    0
+   ],
+   "yaw": -179.05,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -5675.1,
+    3014.4,
+    0
+   ],
+   "yaw": -179.59,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -6379.7,
+    3014.4,
+    0
+   ],
+   "yaw": 179.47,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -4439.6,
+    2494.4,
+    0
+   ],
+   "yaw": -119.1,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": true,
+   "leben": 170
+  },
+  {
+   "art": "streife",
+   "ort": [
+    -6008.9,
+    2664.4,
+    0
+   ],
+   "yaw": -45.36,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    6567,
+    7103.1,
+    0
+   ],
+   "yaw": 1.14,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    5835.8,
+    7103.1,
+    0
+   ],
+   "yaw": 0.42,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    5217.8,
+    7103.1,
+    0
+   ],
+   "yaw": -0.13,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    6582,
+    7973.1,
+    0
+   ],
+   "yaw": -179.23,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    5817.9,
+    7973.1,
+    0
+   ],
+   "yaw": -179.72,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    6285.8,
+    7623.1,
+    0
+   ],
+   "yaw": -46.89,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    5176.9,
+    7453.1,
+    0
+   ],
+   "yaw": 43.68,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    1965.2,
+    7103.1,
+    0
+   ],
+   "yaw": -0.02,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    1197.7,
+    7103.1,
+    0
+   ],
+   "yaw": -1.09,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -66.4,
+    7103.1,
+    0
+   ],
+   "yaw": 0.5,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -683.9,
+    7103.1,
+    0
+   ],
+   "yaw": -0.93,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    1965.2,
+    7973.1,
+    0
+   ],
+   "yaw": 179.4,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -44.4,
+    7973.1,
+    0
+   ],
+   "yaw": -179.02,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -647.3,
+    7973.1,
+    0
+   ],
+   "yaw": -179.21,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    1324.5,
+    7453.1,
+    0
+   ],
+   "yaw": -126.14,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -84.8,
+    7623.1,
+    0
+   ],
+   "yaw": 120.67,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -3684.3,
+    7103.1,
+    0
+   ],
+   "yaw": -1,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -4313.1,
+    7103.1,
+    0
+   ],
+   "yaw": -0.58,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    -5617.7,
+    7103.1,
+    0
+   ],
+   "yaw": -0.55,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -6152.5,
+    7103.1,
+    0
+   ],
+   "yaw": 0.16,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -6859.6,
+    7103.1,
+    0
+   ],
+   "yaw": 0.61,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -4431.3,
+    7973.1,
+    0
+   ],
+   "yaw": -179.85,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -5114.7,
+    7973.1,
+    0
+   ],
+   "yaw": -179.73,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    -5663.4,
+    7973.1,
+    0
+   ],
+   "yaw": 178.99,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -6194,
+    7973.1,
+    0
+   ],
+   "yaw": -179.95,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    -4269.6,
+    7623.1,
+    0
+   ],
+   "yaw": -70.73,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -6036.5,
+    7453.1,
+    0
+   ],
+   "yaw": -123.78,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    8537,
+    -5285,
+    0
+   ],
+   "yaw": -88.89,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    8537,
+    -3791.8,
+    0
+   ],
+   "yaw": -89.57,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    7667,
+    -6018.1,
+    0
+   ],
+   "yaw": 90.68,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    7667,
+    -4698.2,
+    0
+   ],
+   "yaw": 91.07,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    7667,
+    -3931,
+    0
+   ],
+   "yaw": 88.9,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    8187,
+    -5590.3,
+    0
+   ],
+   "yaw": 152.94,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    8017,
+    -4383.3,
+    0
+   ],
+   "yaw": 32.42,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    8537,
+    -926,
+    0
+   ],
+   "yaw": -91.02,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    8537,
+    489.3,
+    0
+   ],
+   "yaw": -90.39,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    8537,
+    1247.3,
+    0
+   ],
+   "yaw": -90.04,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    7667,
+    -961,
+    0
+   ],
+   "yaw": 89.07,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    7667,
+    417.3,
+    0
+   ],
+   "yaw": 89.05,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    7667,
+    1145.8,
+    0
+   ],
+   "yaw": 89.7,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    8017,
+    -507.4,
+    0
+   ],
+   "yaw": -139.96,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    8187,
+    842.7,
+    0
+   ],
+   "yaw": -30.38,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    8537,
+    4114.4,
+    0
+   ],
+   "yaw": -90.02,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    8537,
+    6262,
+    0
+   ],
+   "yaw": -89.43,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    7667,
+    4889.2,
+    0
+   ],
+   "yaw": 89.88,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    7667,
+    6110.8,
+    0
+   ],
+   "yaw": 90.29,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    8187,
+    4296.9,
+    0
+   ],
+   "yaw": -46.07,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    8017,
+    5781.9,
+    0
+   ],
+   "yaw": 27.85,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    3935.2,
+    -5274.2,
+    0
+   ],
+   "yaw": -89.76,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    3935.2,
+    -4702.8,
+    0
+   ],
+   "yaw": -90.7,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    3935.2,
+    -3958.2,
+    0
+   ],
+   "yaw": -90.01,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    3065.2,
+    -6053.1,
+    0
+   ],
+   "yaw": 89.41,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    3065.2,
+    -5433.9,
+    0
+   ],
+   "yaw": 90.14,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    3065.2,
+    -4867.3,
+    0
+   ],
+   "yaw": 90.64,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    3065.2,
+    -4116.1,
+    0
+   ],
+   "yaw": 90,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    3415.2,
+    -5712.9,
+    0
+   ],
+   "yaw": 26.66,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    3585.2,
+    -4476.7,
+    0
+   ],
+   "yaw": 146.6,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    3935.2,
+    -911,
+    0
+   ],
+   "yaw": -89.96,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    3935.2,
+    306,
+    0
+   ],
+   "yaw": -90.74,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    3935.2,
+    1019.6,
+    0
+   ],
+   "yaw": -89.61,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    3065.2,
+    -926,
+    0
+   ],
+   "yaw": 89.74,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    3065.2,
+    -384.7,
+    0
+   ],
+   "yaw": 90.5,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    3065.2,
+    1003.9,
+    0
+   ],
+   "yaw": 89.35,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    3585.2,
+    -691.9,
+    0
+   ],
+   "yaw": 145.52,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    3415.2,
+    672.4,
+    0
+   ],
+   "yaw": 30.22,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    3935.2,
+    5484.2,
+    0
+   ],
+   "yaw": -90.38,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    3935.2,
+    6210.2,
+    0
+   ],
+   "yaw": -89.31,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    3065.2,
+    4064.4,
+    0
+   ],
+   "yaw": 89.19,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    3065.2,
+    4652.5,
+    0
+   ],
+   "yaw": 89.83,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    3065.2,
+    5278.8,
+    0
+   ],
+   "yaw": 90.7,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    3065.2,
+    5993,
+    0
+   ],
+   "yaw": 89.04,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    3415.2,
+    4386.2,
+    0
+   ],
+   "yaw": -158.03,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    3585.2,
+    5630.6,
+    0
+   ],
+   "yaw": 157.75,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -1714.3,
+    -6003.1,
+    0
+   ],
+   "yaw": -90.48,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -1714.3,
+    -5436.9,
+    0
+   ],
+   "yaw": -90.16,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    -1714.3,
+    -4772.7,
+    0
+   ],
+   "yaw": -89.87,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -1714.3,
+    -4105.8,
+    0
+   ],
+   "yaw": -89.18,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -2584.3,
+    -6018.1,
+    0
+   ],
+   "yaw": 90.35,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -2584.3,
+    -5346.7,
+    0
+   ],
+   "yaw": 89.73,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -2584.3,
+    -4686.5,
+    0
+   ],
+   "yaw": 89.79,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -2584.3,
+    -3949.5,
+    0
+   ],
+   "yaw": 90.88,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -2064.3,
+    -5545.7,
+    0
+   ],
+   "yaw": 133.4,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -2234.3,
+    -4441.3,
+    0
+   ],
+   "yaw": 26.89,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -1714.3,
+    -238.3,
+    0
+   ],
+   "yaw": -90.29,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    -1714.3,
+    468.6,
+    0
+   ],
+   "yaw": -89,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -1714.3,
+    1210.3,
+    0
+   ],
+   "yaw": -89.53,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -2584.3,
+    -926,
+    0
+   ],
+   "yaw": 90.25,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -2584.3,
+    -342.2,
+    0
+   ],
+   "yaw": 90.77,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -2584.3,
+    954.9,
+    0
+   ],
+   "yaw": 90.68,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -2234.3,
+    -449.3,
+    0
+   ],
+   "yaw": 20.24,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -2064.3,
+    647.4,
+    0
+   ],
+   "yaw": -23.93,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -1714.3,
+    4064.4,
+    0
+   ],
+   "yaw": -89.98,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -1714.3,
+    5229.3,
+    0
+   ],
+   "yaw": -89.92,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -1714.3,
+    5945.5,
+    0
+   ],
+   "yaw": -90.7,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -2584.3,
+    4099.4,
+    0
+   ],
+   "yaw": 90.12,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -2584.3,
+    5334,
+    0
+   ],
+   "yaw": 89.14,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -2584.3,
+    6084.2,
+    0
+   ],
+   "yaw": 89.97,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -2064.3,
+    4591.1,
+    0
+   ],
+   "yaw": 151.58,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -2234.3,
+    5742.5,
+    0
+   ],
+   "yaw": -157.07,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -7667,
+    -6003.1,
+    0
+   ],
+   "yaw": -90.96,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    -7667,
+    -5410.4,
+    0
+   ],
+   "yaw": -89.75,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -7667,
+    -4633.4,
+    0
+   ],
+   "yaw": -89.34,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -7667,
+    -3916.3,
+    0
+   ],
+   "yaw": -89.72,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -8537,
+    -5400.8,
+    0
+   ],
+   "yaw": 89.78,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    -8537,
+    -4827.8,
+    0
+   ],
+   "yaw": 90.74,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -8537,
+    -4144.4,
+    0
+   ],
+   "yaw": 89.91,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    -8187,
+    -5527.8,
+    0
+   ],
+   "yaw": 39.47,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -8017,
+    -4227.9,
+    0
+   ],
+   "yaw": -30.46,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": true,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -7667,
+    -911,
+    0
+   ],
+   "yaw": -89.03,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -7667,
+    -367.6,
+    0
+   ],
+   "yaw": -89.04,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -7667,
+    365.8,
+    0
+   ],
+   "yaw": -90.78,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -7667,
+    1077.2,
+    0
+   ],
+   "yaw": -89.66,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -8537,
+    -911,
+    0
+   ],
+   "yaw": 90.08,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -8537,
+    1168.6,
+    0
+   ],
+   "yaw": 89.79,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -8017,
+    -456.3,
+    0
+   ],
+   "yaw": -22.97,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -8187,
+    827.9,
+    0
+   ],
+   "yaw": 41.51,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -7667,
+    4114.4,
+    0
+   ],
+   "yaw": -90.3,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -7667,
+    4772,
+    0
+   ],
+   "yaw": -90.52,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -7667,
+    5281.5,
+    0
+   ],
+   "yaw": -90.74,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -7667,
+    5904.4,
+    0
+   ],
+   "yaw": -89.21,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -8537,
+    4114.4,
+    0
+   ],
+   "yaw": 90.81,
+   "laenge": 470,
+   "breite": 185,
+   "hoehe": 150,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    -8537,
+    4820,
+    0
+   ],
+   "yaw": 90.05,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -8537,
+    6126.3,
+    0
+   ],
+   "yaw": 90.5,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -8187,
+    4442.4,
+    0
+   ],
+   "yaw": 33.38,
+   "laenge": 440,
+   "breite": 180,
+   "hoehe": 145,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -8017,
+    5775.9,
+    0
+   ],
+   "yaw": -38.85,
+   "laenge": 370,
+   "breite": 170,
+   "hoehe": 150,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  }
+ ],
+ "deckung": [
+  {
+   "art": "parkluecke",
+   "ort": [
+    6617,
+    -7103.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 250,
+   "tiefe": 62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    1980.2,
+    -7973.1,
+    0
+   ],
+   "yaw": 0,
+   "breite": 200,
+   "tiefe": 50
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    1880.2,
+    -7895.1,
+    0
+   ],
+   "yaw": 0,
+   "breite": 50,
+   "tiefe": 140
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    1343.8,
+    -7973.1,
+    0
+   ],
+   "yaw": 0,
+   "breite": 200,
+   "tiefe": 50
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    1243.8,
+    -7895.1,
+    0
+   ],
+   "yaw": 0,
+   "breite": 50,
+   "tiefe": 140
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -628.9,
+    -7103.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 200,
+   "tiefe": 50
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -528.9,
+    -7181.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 50,
+   "tiefe": 140
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -5888.3,
+    -7973.1,
+    0
+   ],
+   "yaw": 0,
+   "breite": 200,
+   "tiefe": 50
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -5988.3,
+    -7895.1,
+    0
+   ],
+   "yaw": 0,
+   "breite": 50,
+   "tiefe": 140
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -4279.4,
+    -7103.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 200,
+   "tiefe": 50
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -4179.4,
+    -7181.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 50,
+   "tiefe": 140
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -4393.1,
+    -2881,
+    0
+   ],
+   "yaw": 0,
+   "breite": 200,
+   "tiefe": 50
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -4493.1,
+    -2803,
+    0
+   ],
+   "yaw": 0,
+   "breite": 50,
+   "tiefe": 140
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -5082.6,
+    -2881,
+    0
+   ],
+   "yaw": 0,
+   "breite": 170,
+   "tiefe": 285
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -5082.6,
+    -2881,
+    0
+   ],
+   "yaw": 0,
+   "breite": 100,
+   "tiefe": 152
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -3634.3,
+    -2011,
+    0
+   ],
+   "yaw": -180,
+   "breite": 250,
+   "tiefe": 62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    5813.1,
+    2144.4,
+    0
+   ],
+   "yaw": 0,
+   "breite": 250,
+   "tiefe": 62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    1230,
+    3014.4,
+    0
+   ],
+   "yaw": -180,
+   "breite": 200,
+   "tiefe": 50
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    1330,
+    2936.4,
+    0
+   ],
+   "yaw": -180,
+   "breite": 50,
+   "tiefe": 140
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -4257.4,
+    2144.4,
+    0
+   ],
+   "yaw": 0,
+   "breite": 250,
+   "tiefe": 62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    5054.6,
+    7973.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 250,
+   "tiefe": 62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    1374.7,
+    7973.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 170,
+   "tiefe": 285
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    1374.7,
+    7973.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 100,
+   "tiefe": 152
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    625.2,
+    7973.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 170,
+   "tiefe": 285
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    625.2,
+    7973.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 100,
+   "tiefe": 152
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -5017.2,
+    7103.1,
+    0
+   ],
+   "yaw": 0,
+   "breite": 200,
+   "tiefe": 50
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -5117.2,
+    7181.1,
+    0
+   ],
+   "yaw": 0,
+   "breite": 50,
+   "tiefe": 140
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -3684.3,
+    7973.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 250,
+   "tiefe": 62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -6859.3,
+    7973.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 250,
+   "tiefe": 62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    8537,
+    -4560.1,
+    0
+   ],
+   "yaw": -90,
+   "breite": 170,
+   "tiefe": 285
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    8537,
+    -4560.1,
+    0
+   ],
+   "yaw": -90,
+   "breite": 100,
+   "tiefe": 152
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    7667,
+    -5438,
+    0
+   ],
+   "yaw": 90,
+   "breite": 200,
+   "tiefe": 50
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    7589,
+    -5538,
+    0
+   ],
+   "yaw": 90,
+   "breite": 50,
+   "tiefe": 140
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    8537,
+    -176.7,
+    0
+   ],
+   "yaw": -90,
+   "breite": 250,
+   "tiefe": 62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    8537,
+    4876.5,
+    0
+   ],
+   "yaw": -90,
+   "breite": 200,
+   "tiefe": 50
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    8615,
+    4976.5,
+    0
+   ],
+   "yaw": -90,
+   "breite": 50,
+   "tiefe": 140
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    7667,
+    4114.4,
+    0
+   ],
+   "yaw": 90,
+   "breite": 250,
+   "tiefe": 62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    7667,
+    5505.1,
+    0
+   ],
+   "yaw": 90,
+   "breite": 170,
+   "tiefe": 285
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    7667,
+    5505.1,
+    0
+   ],
+   "yaw": 90,
+   "breite": 100,
+   "tiefe": 152
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    3935.2,
+    -6018.1,
+    0
+   ],
+   "yaw": -90,
+   "breite": 200,
+   "tiefe": 50
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    4013.2,
+    -5918.1,
+    0
+   ],
+   "yaw": -90,
+   "breite": 50,
+   "tiefe": 140
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    3935.2,
+    -235,
+    0
+   ],
+   "yaw": -90,
+   "breite": 170,
+   "tiefe": 285
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    3935.2,
+    -235,
+    0
+   ],
+   "yaw": -90,
+   "breite": 100,
+   "tiefe": 152
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    3065.2,
+    290.3,
+    0
+   ],
+   "yaw": 90,
+   "breite": 200,
+   "tiefe": 50
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    2987.2,
+    190.3,
+    0
+   ],
+   "yaw": 90,
+   "breite": 50,
+   "tiefe": 140
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    3935.2,
+    4810.1,
+    0
+   ],
+   "yaw": -90,
+   "breite": 250,
+   "tiefe": 62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -1714.3,
+    -961,
+    0
+   ],
+   "yaw": -90,
+   "breite": 200,
+   "tiefe": 50
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -1636.3,
+    -861,
+    0
+   ],
+   "yaw": -90,
+   "breite": 50,
+   "tiefe": 140
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -2584.3,
+    347.8,
+    0
+   ],
+   "yaw": 90,
+   "breite": 250,
+   "tiefe": 62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -8537,
+    495.6,
+    0
+   ],
+   "yaw": 90,
+   "breite": 250,
+   "tiefe": 62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -8537,
+    5411.8,
+    0
+   ],
+   "yaw": 90,
+   "breite": 250,
+   "tiefe": 62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -1509.3,
+    -8033.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 58,
+   "tiefe": 58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -7462,
+    -7043.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 58,
+   "tiefe": 58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    7462,
+    -1951,
+    0
+   ],
+   "yaw": -180,
+   "breite": 58,
+   "tiefe": 58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    2860.2,
+    -2941,
+    0
+   ],
+   "yaw": -180,
+   "breite": 58,
+   "tiefe": 58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    7462,
+    2084.4,
+    0
+   ],
+   "yaw": -180,
+   "breite": 58,
+   "tiefe": 58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    2860.2,
+    3074.4,
+    0
+   ],
+   "yaw": -180,
+   "breite": 58,
+   "tiefe": 58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -7462,
+    3074.4,
+    0
+   ],
+   "yaw": -180,
+   "breite": 58,
+   "tiefe": 58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    7462,
+    7043.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 58,
+   "tiefe": 58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -7462,
+    8033.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 58,
+   "tiefe": 58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    7607,
+    -3086,
+    0
+   ],
+   "yaw": -180,
+   "breite": 58,
+   "tiefe": 58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    3995.2,
+    3219.4,
+    0
+   ],
+   "yaw": -180,
+   "breite": 58,
+   "tiefe": 58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -7607,
+    -3086,
+    0
+   ],
+   "yaw": -180,
+   "breite": 58,
+   "tiefe": 58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -8597,
+    6898.1,
+    0
+   ],
+   "yaw": -180,
+   "breite": 58,
+   "tiefe": 58
+  },
+  {
+   "art": "betonsperre",
+   "ort": [
+    -7942,
+    2579.4,
+    0
+   ],
+   "yaw": -180,
+   "breite": 240,
+   "tiefe": 50,
+   "hoehe": 105
+  },
+  {
+   "art": "sandsaecke",
+   "ort": [
+    -7782,
+    2379.4,
+    0
+   ],
+   "yaw": 174,
+   "breite": 240,
+   "tiefe": 50,
+   "hoehe": 105
+  },
+  {
+   "art": "betonsperre",
+   "ort": [
+    -7642,
+    2799.4,
+    0
+   ],
+   "yaw": -172,
+   "breite": 240,
+   "tiefe": 50,
+   "hoehe": 105
+  },
+  {
+   "art": "betonsperre",
+   "ort": [
+    -6581.5,
+    2506.1,
+    0
+   ],
+   "yaw": -159.01,
+   "breite": 240,
+   "tiefe": 50,
+   "hoehe": 105
+  },
+  {
+   "art": "sandsaecke",
+   "ort": [
+    -5028.6,
+    2726.9,
+    0
+   ],
+   "yaw": 162.01,
+   "breite": 240,
+   "tiefe": 50,
+   "hoehe": 105
+  },
+  {
+   "art": "betonsperre",
+   "ort": [
+    -689.4,
+    2620.8,
+    0
+   ],
+   "yaw": -172.28,
+   "breite": 240,
+   "tiefe": 50,
+   "hoehe": 105
+  },
+  {
+   "art": "betonsperre",
+   "ort": [
+    2222.3,
+    2655.9,
+    0
+   ],
+   "yaw": -178.21,
+   "breite": 240,
+   "tiefe": 50,
+   "hoehe": 105
+  },
+  {
+   "art": "sandsaecke",
+   "ort": [
+    4750.6,
+    2573.2,
+    0
+   ],
+   "yaw": -158.47,
+   "breite": 240,
+   "tiefe": 50,
+   "hoehe": 105
+  },
+  {
+   "art": "betonsperre",
+   "ort": [
+    5871.1,
+    2648.4,
+    0
+   ],
+   "yaw": -164.49,
+   "breite": 240,
+   "tiefe": 50,
+   "hoehe": 105
+  },
+  {
+   "art": "betonsperre",
+   "ort": [
+    6991.7,
+    2442.1,
+    0
+   ],
+   "yaw": -159.74,
+   "breite": 240,
+   "tiefe": 50,
+   "hoehe": 105
+  }
+ ],
+ "szenen": [
+  {
+   "art": "gekippt",
+   "ort": [
+    8862,
+    2619.4,
+    0
+   ],
+   "yaw": 172,
+   "brand": false
+  },
+  {
+   "art": "transporter",
+   "ort": [
+    3340.2,
+    3299.4,
+    0
+   ],
+   "yaw": 116,
+   "brand": true
+  },
+  {
+   "art": "gitter",
+   "ort": [
+    3500.2,
+    1919.4,
+    0
+   ],
+   "yaw": -90,
+   "brand": false
+  },
+  {
+   "art": "barrikade",
+   "ort": [
+    -2149.3,
+    1839.4,
+    0
+   ],
+   "yaw": -90,
+   "brand": false
+  }
+ ],
+ "laternen": [
+  {
+   "ort": [
+    3990.2,
+    -3688.1,
+    595
+   ]
+  },
+  {
+   "ort": [
+    7612,
+    -3896,
+    595
+   ]
+  },
+  {
+   "ort": [
+    7612,
+    -6296,
+    595
+   ]
+  },
+  {
+   "ort": [
+    4950.2,
+    -2936,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -1659.3,
+    -6088.1,
+    595
+   ]
+  },
+  {
+   "ort": [
+    3010.2,
+    -3896,
+    595
+   ]
+  },
+  {
+   "ort": [
+    3010.2,
+    -6296,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -699.3,
+    -2936,
+    595
+   ]
+  },
+  {
+   "ort": [
+    1700.7,
+    -2936,
+    595
+   ]
+  },
+  {
+   "ort": [
+    2050.2,
+    -7048.1,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -349.8,
+    -7048.1,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -7612,
+    -6088.1,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -7612,
+    -3688.1,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -2639.3,
+    -3896,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -2639.3,
+    -6296,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -6652,
+    -2936,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -4252,
+    -2936,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -3599.3,
+    -7048.1,
+    595
+   ]
+  },
+  {
+   "ort": [
+    3990.2,
+    1404,
+    595
+   ]
+  },
+  {
+   "ort": [
+    7612,
+    1129.4,
+    595
+   ]
+  },
+  {
+   "ort": [
+    7612,
+    -1270.6,
+    595
+   ]
+  },
+  {
+   "ort": [
+    4950.2,
+    2089.4,
+    595
+   ]
+  },
+  {
+   "ort": [
+    6652,
+    -1956,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -1659.3,
+    -996,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -1659.3,
+    1404,
+    595
+   ]
+  },
+  {
+   "ort": [
+    3010.2,
+    -1270.6,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -699.3,
+    2089.4,
+    595
+   ]
+  },
+  {
+   "ort": [
+    1700.7,
+    2089.4,
+    595
+   ]
+  },
+  {
+   "ort": [
+    2050.2,
+    -1956,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -349.8,
+    -1956,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -7612,
+    -996,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -2639.3,
+    -1270.6,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -4252,
+    2089.4,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -3599.3,
+    -1956,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -5999.3,
+    -1956,
+    595
+   ]
+  },
+  {
+   "ort": [
+    3990.2,
+    4029.4,
+    595
+   ]
+  },
+  {
+   "ort": [
+    7612,
+    6088.1,
+    595
+   ]
+  },
+  {
+   "ort": [
+    4950.2,
+    7048.1,
+    595
+   ]
+  },
+  {
+   "ort": [
+    6652,
+    3069.4,
+    595
+   ]
+  },
+  {
+   "ort": [
+    3010.2,
+    6088.1,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -699.3,
+    7048.1,
+    595
+   ]
+  },
+  {
+   "ort": [
+    1700.7,
+    7048.1,
+    595
+   ]
+  },
+  {
+   "ort": [
+    2050.2,
+    3069.4,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -349.8,
+    3069.4,
+    595
+   ]
+  },
+  {
+   "ort": [
+    -3599.3,
+    3069.4,
+    595
+   ]
+  }
+ ],
+ "gegner": [
+  {
+   "typ": "soldat",
+   "gruppe": "a1",
+   "ort": [
+    -5666.2,
+    2845.7,
+    0
+   ],
+   "yaw": 49.55,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "a1",
+   "ort": [
+    -4171,
+    2618.9,
+    0
+   ],
+   "yaw": -30.97,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "a1",
+   "ort": [
+    -4980.1,
+    2317.5,
+    0
+   ],
+   "yaw": 1.73,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "sturm",
+   "gruppe": "a1",
+   "ort": [
+    -3628.8,
+    2798.1,
+    0
+   ],
+   "yaw": 21.84,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "a1",
+   "ort": [
+    -3628.7,
+    2404.7,
+    0
+   ],
+   "yaw": -26.11,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "a2",
+   "ort": [
+    105.4,
+    2865.6,
+    0
+   ],
+   "yaw": -170.41,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "schwer",
+   "gruppe": "a2",
+   "ort": [
+    -428.8,
+    2971.2,
+    0
+   ],
+   "yaw": -164.06,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "schild",
+   "gruppe": "a2",
+   "ort": [
+    751.2,
+    2872.9,
+    0
+   ],
+   "yaw": -170.2,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "sturm",
+   "gruppe": "a2",
+   "ort": [
+    2275.9,
+    2956.9,
+    0
+   ],
+   "yaw": 164.04,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "a2",
+   "ort": [
+    1363,
+    2360,
+    0
+   ],
+   "yaw": -162.63,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "schwer",
+   "gruppe": "konter",
+   "ort": [
+    3657.9,
+    -957,
+    0
+   ],
+   "yaw": null,
+   "wartet": false,
+   "jagt": true
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "konter",
+   "ort": [
+    3567.2,
+    5917.4,
+    0
+   ],
+   "yaw": null,
+   "wartet": false,
+   "jagt": true
+  },
+  {
+   "typ": "sturm",
+   "gruppe": "konter",
+   "ort": [
+    3500.1,
+    -1738.8,
+    0
+   ],
+   "yaw": null,
+   "wartet": false,
+   "jagt": true
+  },
+  {
+   "typ": "schuetze",
+   "gruppe": "konter",
+   "ort": [
+    3689.5,
+    -963,
+    0
+   ],
+   "yaw": null,
+   "wartet": false,
+   "jagt": true
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "konter",
+   "ort": [
+    4750.6,
+    -2585,
+    0
+   ],
+   "yaw": null,
+   "wartet": false,
+   "jagt": true
+  },
+  {
+   "typ": "sturm",
+   "gruppe": "konter",
+   "ort": [
+    3577.5,
+    -904.2,
+    0
+   ],
+   "yaw": null,
+   "wartet": false,
+   "jagt": true
+  }
+ ]
+}
