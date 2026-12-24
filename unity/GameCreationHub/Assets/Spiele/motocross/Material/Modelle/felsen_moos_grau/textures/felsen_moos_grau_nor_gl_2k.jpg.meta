@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 7308fafd80587bd4880b31ad7dfa097f
+guid: 2b0098998f68cd70b82b108cd06471b0
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -12,7 +12,7 @@ TextureImporter:
     fadeOut: 0
     borderMipMap: 0
     mipMapsPreserveCoverage: 0
-    alphaTestReferenceValue: 0.5
+    alphaTestReferenceValue: 0.4
     mipMapFadeDistanceStart: 1
     mipMapFadeDistanceEnd: 3
   bumpmap:

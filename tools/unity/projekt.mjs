@@ -65,11 +65,14 @@ export function szeneAlt(root, spiel) {
 // Jüngste Quelldatei, von der ein Spiel abhängt (für „veraltet“). Erzeugtes und .meta schreibt Unity selbst.
 export function quellStand(root, spiel, mitBasis = true) {
   let neu = 0
+  // Eigenes Bau-Skript legt die Szene in den Spielordner: Sie ist Ergebnis, nicht Quelle – sonst gilt jeder frische Bau sofort als veraltet
+  const erzeugt = spiel.szeneMethode && spiel.szene ? join(root, PROJEKT, spiel.szene) : null
   const lauf = d => {
     let l; try { l = readdirSync(d, { withFileTypes: true }) } catch { return }
     for (const e of l) {
       if (e.name === 'Erzeugt' || e.name === 'AssetStore' || e.name.startsWith('.') || e.name.endsWith('.meta')) continue
       const p = join(d, e.name)
+      if (p === erzeugt) continue
       if (e.isDirectory()) lauf(p); else try { neu = Math.max(neu, statSync(p).mtimeMs) } catch { }
     }
   }
@@ -113,7 +116,7 @@ export function neu(root, { title, genre = 'frei' } = {}) {
   try {
     kopiere(VORLAGE, ziel)
     const [boden, wand] = TEXTUREN[genre]
-    for (const [von, name] of [[boden, 'boden'], [wand, 'wand'], ['gelaende/fels', 'fels']]) kopiereMaterial(root, von, join(ziel, 'Texturen', name))
+    for (const [von, name] of [[boden, 'boden'], [wand, 'wand'], ['gelaende/fels', 'fels'], ['gelaende/sand', 'stein']]) kopiereMaterial(root, von, join(ziel, 'Texturen', name))
   } catch (e) { rmSync(ziel, { recursive: true, force: true }); throw e }
   return { id: 'unity-' + slug, slug, title }
 }

@@ -7,7 +7,7 @@ using UnityEngine.Rendering.HighDefinition;
 public class Helmsicht
 {
     /// Augen und Schultern bezogen auf das Motorrad in Ruhe (Meter, z nach vorn). Mit dem echten Modell gerechnet: Ebene, Rampe, Flug, Landung, Kurve, Wheelie, Whip
-    public static readonly Vector3 AUGE = new(0, 1.62f, -.42f), SCHULTER = new(.21f, 1.36f, -.46f);
+    public static readonly Vector3 AUGE = new(0, 1.62f, -.42f), SCHULTER = new(.23f, 1.32f, -.51f);
     public float effekte = .6f, winkel = 72;
     const float BLICK = 13, NICK = .8f, WHEELIE = .6f, ROLL_BODEN = .55f, ROLL_LUFT = .4f, WHIP = .6f;
     float nick, roll, yaw, weite, tempoAlt, schub; Vector3 kopf, kopfV; readonly Volume linse; readonly MotionBlur wisch; readonly Vignette rand; readonly ChromaticAberration saum;

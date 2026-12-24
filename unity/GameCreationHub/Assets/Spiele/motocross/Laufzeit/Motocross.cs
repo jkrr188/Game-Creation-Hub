@@ -16,7 +16,7 @@ using UnityEngine.InputSystem;
 ///   -vorfuehren                  Bot fährt, bis jemand eine Taste drückt
 public class Motocross : MonoBehaviour
 {
-    public Motorrad rad; public Fahrer fahrer; public Camera kamera; public Motorklang klang; public ParticleSystem staub, brocken; public Natur natur; public MotorradWerte werte = new();
+    public Motorrad rad; public Fahrer fahrer; public Camera kamera; public Motorklang klang; Umgebungsklang umgebung; public Dreck dreck; public Natur natur; public MotorradWerte werte = new();
     Strecke T; Fahrwerk b; Bot bot; Lage vor, nun, bild; float rest, start = 3; bool pause, regler, ego, foto, resetTaste; string text = ""; float textZeit, hilfe = 9; bool warEgo; Vector3 kOrt, kBlick; float kYaw, wackel, kHoehe; Steuer ein; Helmsicht helm; Func<Steuer, Steuer> eingriff;
     struct Regler { public string name, key, einheit; public float min, max, faktor; public Func<MotorradWerte, float> hol; public Action<MotorradWerte, float> setz; }
     static readonly Regler[] REGLER =
@@ -38,9 +38,10 @@ public class Motocross : MonoBehaviour
         VomHub(true); HubWerte.Geaendert += HubNeu;
         b = new Fahrwerk(T, werte) { bestzeit = PlayerPrefs.GetFloat("mx2-bestzeit", 0) };
         if (natur) natur.Pflanze(T, b.baeume); else b.baeume.AddRange(new Bewuchs(T).Hindernisse());
-        b.Sturz += w => { klang.Sturz(); wackel = ruettel = 1; Sag(w switch { "wand" => "Zu kurz gesprungen", "baum" => "Hindernis getroffen", "trick" => "Trick zu spät beendet", "überschlag" => "Nach hinten übergeschlagen", _ => "Sturz!" }); Wolke(30, 3); };
-        b.Landung += s => { fahrer.Aufprall(s.aufprall); helm.Stoss(s.aufprall); ruettel = Mathf.Max(ruettel, Mathf.Clamp01(s.aufprall / 9)); klang.Aufprall(s.aufprall); wackel = Mathf.Max(wackel, s.aufprall / 26); Wolke(6 + (int)(s.aufprall * 1.6f), 2); if (s.zeit > .6f) Sag($"{s.weite:0} m" + (s.name.Contains(" · ") ? s.name[s.name.IndexOf(" · ")..] : "") + (s.note == 2 ? " · perfekt!" : s.daneben < 0 ? " · zu kurz" : s.daneben > 0 ? " · zu weit" : s.note == 0 ? " · hart" : "")); };
-        b.Runde += t => { bool neu = Mathf.Approximately(b.bestzeit, t); Sag(neu ? "Neue Bestzeit! " + Zeit(t) : "Runde " + Zeit(t), 3); if (neu && !test && bot == null) { PlayerPrefs.SetFloat("mx2-bestzeit", t); PlayerPrefs.Save(); } };
+        umgebung = Umgebungsklang.Baue(T, kamera.transform);
+        b.Sturz += w => { klang.Sturz(); wackel = ruettel = 1; Sag(w switch { "wand" => "Zu kurz gesprungen", "baum" => "Hindernis getroffen", "trick" => "Trick zu spät beendet", "überschlag" => "Nach hinten übergeschlagen", _ => "Sturz!" }); if (dreck) dreck.Sturz(); };
+        b.Landung += s => { fahrer.Aufprall(s.aufprall); helm.Stoss(s.aufprall); ruettel = Mathf.Max(ruettel, Mathf.Clamp01(s.aufprall / 9)); klang.Aufprall(s.aufprall); wackel = Mathf.Max(wackel, s.aufprall / 26); if (dreck) dreck.Aufprall(s.aufprall); if (s.zeit > .9f) Zuschauer.Jubel(new(b.x, b.y, b.z), .35f + s.zeit * .2f + (s.note == 2 ? .2f : 0)); if (s.note == 2 || s.weite > 40) umgebung.Jubel(s.note == 2 ? .9f : .5f); if (s.zeit > .6f) Sag($"{s.weite:0} m" + (s.name.Contains(" · ") ? s.name[s.name.IndexOf(" · ")..] : "") + (s.note == 2 ? " · perfekt!" : s.daneben < 0 ? " · zu kurz" : s.daneben > 0 ? " · zu weit" : s.note == 0 ? " · hart" : "")); };
+        b.Runde += t => { bool neu = Mathf.Approximately(b.bestzeit, t); umgebung.Jubel(neu ? 1 : .6f); Sag(neu ? "Neue Bestzeit! " + Zeit(t) : "Runde " + Zeit(t), 3); if (neu && !test && bot == null) { PlayerPrefs.SetFloat("mx2-bestzeit", t); PlayerPrefs.Save(); } };
         helm = new Helmsicht(transform); ego = !test && !pruefung && Arg("-probe") == null && PlayerPrefs.GetInt("mx2-ego", 0) == 1; vor = nun = bild = Lage.Von(b); kYaw = b.yaw; if (Arg("-vorfuehren") != null || Arg("-probe") != null || test || pruefung) { bot = new Bot(b); start = 0; } if (test || Arg("-probe") != null) AudioListener.volume = 0; if (test) { foto = true; hilfe = 0; b.bestzeit = 0; }
     }
     // Regler aus dem Hub (werte.json, in Anzeige-Einheiten). Ein im Hub geänderter Wert schlägt den F2-Regler, sonst gilt F2
@@ -71,27 +72,20 @@ public class Motocross : MonoBehaviour
     {
         if (foto) return; var k = Keyboard.current; var p = Gamepad.current; bool Taste(Func<Keyboard, bool> f) => k != null && f(k); bool Knopf(Func<Gamepad, bool> f) => p != null && f(p);
         if (Taste(x => x.escapeKey.wasPressedThisFrame || x.pKey.wasPressedThisFrame) || Knopf(x => x.startButton.wasPressedThisFrame)) pause = !pause; if (Taste(x => x.f2Key.wasPressedThisFrame)) regler = !regler; if (Taste(x => x.cKey.wasPressedThisFrame) || Knopf(x => x.buttonNorth.wasPressedThisFrame)) { ego = !ego; PlayerPrefs.SetInt("mx2-ego", ego ? 1 : 0); Kamera(1, true); }
-        if (Taste(x => x.backspaceKey.wasPressedThisFrame || x.nKey.wasPressedThisFrame) || Knopf(x => x.selectButton.wasPressedThisFrame)) Neustart(); if (Taste(x => x.rKey.wasPressedThisFrame) || Knopf(x => x.buttonEast.wasPressedThisFrame)) resetTaste = true; if (bot != null && Taste(x => x.anyKey.wasPressedThisFrame)) { bot = null; Neustart(); }
-        Cursor.visible = pause || regler; klang.laut = pause ? 0 : .8f; if (pause) return; float dt = Mathf.Min(Time.deltaTime, .1f); ein = bot?.Denk() ?? Eingabe();
+        if (Taste(x => x.backspaceKey.wasPressedThisFrame || x.nKey.wasPressedThisFrame) || Knopf(x => x.selectButton.wasPressedThisFrame)) Neustart(); if (Taste(x => x.rKey.wasPressedThisFrame) || Knopf(x => x.buttonEast.wasPressedThisFrame)) resetTaste = true; if (bot != null && !HubPruefung.Aktiv && Taste(x => x.anyKey.wasPressedThisFrame)) { bot = null; Neustart(); }
+        Cursor.visible = pause || regler; klang.laut = pause ? 0 : .8f; umgebung.laut = pause ? 0 : 1; if (pause) { Gamepad.current?.SetMotorSpeeds(0, 0); return; } float dt = Mathf.Min(Time.deltaTime, .1f); ein = bot?.Denk() ?? Eingabe();
         rest += dt; while (rest >= Fahrwerk.DT) { rest -= Fahrwerk.DT; Rechne(); } Zeichne(rest / Fahrwerk.DT, dt);
     }
-    void Neustart() { float bz = b.bestzeit; b.Neustart(); b.bestzeit = bz; vor = nun = Lage.Von(b); start = 3; textZeit = 0; kYaw = b.yaw; Kamera(1, true); }
+    void Neustart() { float bz = b.bestzeit; b.Neustart(); b.bestzeit = bz; vor = nun = bild = Lage.Von(b); start = 3; textZeit = 0; kYaw = b.yaw; Kamera(1, true); }
     void Rechne()
     {
         vor = nun; if (start > 0) { float a = Mathf.Ceil(start); start -= Fahrwerk.DT; if (start <= 0) Sag("LOS!", 1); b.drehzahl = Mathf.Lerp(b.drehzahl, .2f + .6f * Mathf.Max(0, ein.gas), .1f); return; }
         if (bot != null) ein = bot.Denk(); if (eingriff != null) ein = eingriff(ein); ein.zuruecksetzen = resetTaste; resetTaste = false; b.Schritt(ein); nun = Lage.Von(b);
-        if (b.boden && b.sturz <= 0) { var hinten = new Vector3(b.x - Mathf.Sin(b.yaw) * .85f, b.y + .08f, b.z - Mathf.Cos(b.yaw) * .85f); float n = (b.gas * b.gas * .5f + b.schlupf * 2.4f + b.brems * .25f) * Mathf.Clamp01(b.tempo / 8); if (UnityEngine.Random.value < n) Spritz(hinten, 1 + (int)(n * 2)); }
     }
-    void Spritz(Vector3 o, int n)
-    {
-        if (!staub) return; var rueck = new Vector3(-Mathf.Sin(b.yaw), 0, -Mathf.Cos(b.yaw)); staub.Emit(new ParticleSystem.EmitParams { position = o, velocity = new Vector3(b.vx, 0, b.vz) * .25f + rueck * 1.5f + Vector3.up * .8f + UnityEngine.Random.insideUnitSphere * .8f, startSize = UnityEngine.Random.Range(.5f, 1.1f), startLifetime = UnityEngine.Random.Range(.9f, 1.8f) }, 1);
-        for (int i = 0; i < n * 2; i++) brocken.Emit(new ParticleSystem.EmitParams { position = o, velocity = new Vector3(b.vx, 0, b.vz) * .35f + rueck * UnityEngine.Random.Range(3f, 8f) * (.3f + b.gas) + Vector3.up * UnityEngine.Random.Range(1.5f, 5f) + UnityEngine.Random.insideUnitSphere * 1.6f, startSize = UnityEngine.Random.Range(.012f, .05f) * (UnityEngine.Random.value < .1f ? 1.8f : 1), startLifetime = 1.1f }, 1);
-    }
-    void Wolke(int n, float k) { if (!staub) return; for (int i = 0; i < n; i++) { var r = UnityEngine.Random.insideUnitCircle; staub.Emit(new ParticleSystem.EmitParams { position = new(b.x + r.x * .6f, b.y + .15f, b.z + r.y * .6f), velocity = new Vector3(b.vx * .35f + r.x * k * 1.4f, .5f, b.vz * .35f + r.y * k * 1.4f), startSize = UnityEngine.Random.Range(.7f, 1.5f), startLifetime = UnityEngine.Random.Range(.9f, 2f) }, 1); } }
     void Zeichne(float t, float dt)
     {
-        bild = Lage.Zwischen(vor, nun, t); rad.Zeige(bild, dt); fahrer.ego = ego; fahrer.Zeige(bild, dt); Kamera(dt, false); Ruetteln(dt); wackel = Mathf.Max(0, wackel - dt * 2.5f); textZeit -= dt; hilfe -= dt * (b.tempo > 3 ? 1 : 0);
-        klang.drehzahl = b.drehzahl; klang.gas = b.gas; klang.tempo = Mathf.Abs(b.tempo); klang.schlupf = b.schlupf; klang.boden = b.boden; klang.schaltet = b.Schaltet;
+        bild = Lage.Zwischen(vor, nun, t); rad.Zeige(bild, dt); fahrer.ego = ego; fahrer.Zeige(bild, dt); Kamera(dt, false); if (dreck) { dreck.ego = ego; dreck.visier = werte.effekte; dreck.Zeige(b, dt); } Ruetteln(dt); wackel = Mathf.Max(0, wackel - dt * 2.5f); textZeit -= dt; hilfe -= dt * (b.tempo > 3 ? 1 : 0);
+        klang.drehzahl = b.drehzahl; klang.gas = b.gas; klang.tempo = Mathf.Abs(b.tempo); klang.schlupf = b.schlupf; klang.boden = b.boden; klang.schaltet = b.Schaltet; klang.whip = b.Whip; klang.innen = umgebung.innen = ego ? 1 : 0;
     }
     /// Gamepad: feines Kribbeln von Motor und Boden, kräftiger Schlag bei der Landung
     float ruettel; void Ruetteln(float dt) { ruettel = Mathf.Max(0, ruettel - dt * 4); if (Gamepad.current is { } p && bot == null) p.SetMotorSpeeds(pause ? 0 : Mathf.Clamp01(ruettel + (b.boden ? b.schlupf * .5f : 0)), pause || !b.boden ? 0 : .04f + .10f * Mathf.Clamp01(b.tempo / 30) * b.gas); }
@@ -117,7 +111,7 @@ public class Motocross : MonoBehaviour
         Kasten(new(40, 36, 300, 118), new(0, 0, 0, .38f)); Kasten(new(40, 36, 6, 118), gelb); klein.fontSize = 44; Schrift(new(62, 42, 270, 56), Zeit(start > 0 ? 0 : b.rundenzeit), klein, hell); klein.fontSize = 21; Schrift(new(62, 94, 270, 28), "Runde " + b.runde + (b.rundeGueltig ? "" : " · zählt nicht"), klein, matt); Schrift(new(62, 120, 270, 28), "Bestzeit " + (b.bestzeit > 0 ? Zeit(b.bestzeit) : "–"), klein, matt);
         Schrift(new(B - 460, 900, 330, 110), Mathf.RoundToInt(Mathf.Abs(b.tempo) * 3.6f).ToString(), rechts, hell); Schrift(new(B - 122, 948, 90, 40), "km/h", klein, matt); Schrift(new(B - 122, 918, 90, 40), "Gang " + b.gang, klein, matt); Kasten(new(B - 340, 1014, 300, 9), new(0, 0, 0, .45f)); Kasten(new(B - 340, 1014, 300 * b.drehzahl, 9), b.drehzahl > .9f ? new Color(1, .3f, .15f) : gelb);
         if (start > 0 && !pause) Schrift(new(B / 2 - 300, 300, 600, 140), Mathf.CeilToInt(start).ToString(), gross, gelb); if (textZeit > 0) Schrift(new(B / 2 - 600, 210, 1200, 70), text, mittel, new Color(hell.r, hell.g, hell.b, Mathf.Clamp01(textZeit * 3)));
-        if (hilfe > 0 && !pause) { Kasten(new(B / 2 - 640, 930, 1130, 96), new(0, 0, 0, .38f)); Schrift(new(B / 2 - 620, 936, 1100, 40), "W Gas · S Bremse · A/D lenken · Shift zurücklehnen · Leertaste Handbremse", klein, hell); Schrift(new(B / 2 - 620, 976, 1100, 40), "In der Luft: W/S drehen, A/D Whip, E Trick · R zurücksetzen · N Neustart · C Kamera", klein, matt); }
+        if (hilfe > 0 && !pause) { Kasten(new(B / 2 - 640, 890, 1080, 136), new(0, 0, 0, .38f)); Schrift(new(B / 2 - 616, 896, 1050, 40), "W Gas · S Bremse · A/D lenken · Shift zurücklehnen · Leertaste Handbremse", klein, hell); Schrift(new(B / 2 - 616, 936, 1050, 40), "In der Luft: A/D Whip, W/S Nase heben/senken (+ Shift Salto), E Trick", klein, matt); Schrift(new(B / 2 - 616, 976, 1050, 40), "R zurücksetzen · N Neustart · C Ego-Sicht · F2 Regler", klein, matt); }
         if (pause) { Kasten(new(0, 0, B, 1080), new(0, 0, 0, .55f)); Schrift(new(B / 2 - 400, 330, 800, 120), "Pause", gross, hell); if (Knopf(new(B / 2 - 170, 490, 340, 60), "Weiter")) pause = false; if (Knopf(new(B / 2 - 170, 565, 340, 60), "Neustart")) { pause = false; Neustart(); } if (Knopf(new(B / 2 - 170, 640, 340, 60), "Regler (F2)")) { pause = false; regler = true; } if (Knopf(new(B / 2 - 170, 715, 340, 60), "Beenden")) Application.Quit(); }
         if (regler) Regeln(B, hell, matt);
     }
@@ -145,9 +139,10 @@ public class Motocross : MonoBehaviour
         Directory.CreateDirectory(ordner); var nur = Arg("-nur")?.Split(','); var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); rt.Create(); kamera.targetTexture = rt; bool hand = Application.isBatchMode; if (hand) kamera.enabled = false; Time.captureDeltaTime = Fahrwerk.DT;
         foreach (var v in Blicke().Where(v => nur == null || nur.Contains(v.name)).OrderBy(v => v.s))
         {
-            const int BILDER = 50; ego = v.fov < 0; b.Neustart(); vor = nun = bild = Lage.Von(b); kYaw = b.yaw; Kamera(1, true); var spur = new List<float>(); for (int i = 0; i < 7200 && (b.s > T.L - 60 ? b.s - T.L : b.s) < v.s; i++) { b.Schritt(bot.Denk()); spur.Add(b.s); } int bis = spur.Count; b.Neustart(); bot = new Bot(b);
+            const int BILDER = 50; ego = v.fov < 0; b.Neustart(); vor = nun = bild = Lage.Von(b); kYaw = b.yaw; Kamera(1, true); var spur = new List<float>(); for (int i = 0; i < 7200 && b.prog < v.s; i++) { b.Schritt(bot.Denk()); spur.Add(b.s); } int bis = spur.Count; b.Neustart(); bot = new Bot(b);
             for (int i = 0; i < bis; i++) { bool ende = i > bis - 80; eingriff = !ende ? null : v.name.EndsWith("whip") ? e => { if (!b.boden) e.lenken = 1; return e; } : v.name == "ego-wheelie" ? e => { e.zurueck = true; e.gas = 1; return e; } : null; Rechne(); if (v.name == "sturz" && i == bis - 32) b.Stuerzen("schief"); bool zeig = i > bis - BILDER; if (!zeig) { bild = nun; if (i > bis - 200) { rad.Zeige(bild, Fahrwerk.DT); fahrer.ego = ego; fahrer.Zeige(bild, Fahrwerk.DT); Kamera(Fahrwerk.DT, false); } continue; } Zeichne(1, Fahrwerk.DT); Fest(v); yield return null; if (hand) kamera.Render(); }
-            for (int i = 0; i < 10; i++) { Fest(v); yield return null; if (hand) kamera.Render(); } if (!hand) yield return new WaitForEndOfFrame(); // Belichtung und Glättung beruhigen
+            var haut = fahrer.GetComponentsInChildren<SkinnedMeshRenderer>(); foreach (var r in haut) r.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion; // steht das Bild, behielte die Haut sonst die letzte Bewegung und verwischte
+            for (int i = 0; i < 10; i++) { Fest(v); yield return null; if (hand) kamera.Render(); } foreach (var r in haut) r.motionVectorGenerationMode = MotionVectorGenerationMode.Object; if (!hand) yield return new WaitForEndOfFrame(); // Belichtung und Glättung beruhigen
             var t = new Texture2D(1920, 1080, TextureFormat.RGB24, false); var alt = RenderTexture.active; RenderTexture.active = rt; t.ReadPixels(new(0, 0, 1920, 1080), 0, 0); RenderTexture.active = alt; File.WriteAllBytes(Path.Combine(ordner, v.name + ".png"), t.EncodeToPNG()); Destroy(t); Debug.Log($"BILD {v.name} bei {b.s:0} m, {b.tempo * 3.6f:0} km/h, {(b.boden ? "Boden" : "Luft")}");
         }
         eingriff = null; Ende();

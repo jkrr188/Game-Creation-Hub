@@ -37,9 +37,18 @@ GameObject Boden(string name, float breite, float laenge, Material material, Fun
 GameObject Quader(string name, Vector3 fuss, Vector3 groesse, Material material, float drehung=0, float fase=0.02f, Transform eltern=null, bool fest=true)
 GameObject Zylinder(string name, Vector3 fuss, float radius, float hoehe, Material material, float radiusOben=-1, int seiten=28, Transform eltern=null, bool fest=true)
 GameObject Fels(string name, Vector3 fuss, Vector3 groesse, Material material, int keim=1, float drehung=0, Transform eltern=null, bool fest=true)
+GameObject Mauer(string name, Vector3 von, Vector3 bis, Func<float,float> hoehe, float dicke, Material material, float bruch=0.12f, int keim=1, Transform eltern=null)   // gebrochene Krone, Textur läuft durch
+Material BodenGemisch(string name, float breite, float laenge, Func<float,float,Color> anteile, params BodenLage[] lagen)   // 2–4 Lagen, anteile: r = 2., g = 3., b = 4. Lage; für Boden() mit denselben Maßen
+new BodenLage(string ordner, float kachelMeter, Color? toenung=null, float glaette=0.8f, float normalStaerke=1)
+GameObject[] Sorten(string ordner, float weite=60, float stamm=0, bool fest=false, Color? toenung=null, float glaette=0.6f, int maxDreiecke=0)   // Pflanzen, Bäume, Felsen als Vorlagen mit Detailstufen; auch eine einzelne .fbx
+GameObject Setze(string name, GameObject sorte, Vector3 fuss, float drehung=0, float groesse=1, Transform eltern=null, Quaternion? lage=null)
+GameObject Lege(string name, GameObject sorte, float x, float z, Func<float,float,float> hoehe, float drehung=0, float groesse=1, float tiefer=0.08f, Transform eltern=null)   // Langes (Stamm, Balken): folgt der Bodenform, schwebt nicht
+Transform Streuen(string name, GameObject[] sorten, Vector2 mitte, Vector2 groesse, float abstand, Func<float,float,float> hoehe=null, Func<float,float,float> wo=null, float klein=0.8f, float gross=1.2f, float tiefer=0, float anlehnen=0, bool schatten=true, int keim=1)   // wo(x,z) = Wahrscheinlichkeit 0–1
 Transform Gras(string name, Vector2 mitte, Vector2 groesse, Material material, Func<float,float,float> hoehe=null, Func<float,float,bool> wo=null, float dichte=9, float halmHoehe=0.28f, int keim=1)
 Transform Gruppe(string name, Transform eltern=null)   Mesh Netz(string name, Mesh netz)   GameObject Fest(GameObject go)
 ```
+
+Schon im Projekt (CC0, ohne Laden), für `Sorten`: `Assets/Spiele/motocross/Material/Modelle/` mit `fichten/fichte_a.fbx`, `fichte_b.fbx` (14–19 m), `fichte_jung_a.fbx`, `fichte_jung_c.fbx`, `farn`, `gras_wiese`, `gras_hoch`, `loewenzahn`, `felsen_moos_grau`, `felsen_moos_braun` (1–2 m), `felswand`, `baumstamm_tot`, `baumstumpf`; für `BodenLage`: `…/Material/Boden/` mit `wiese`, `waldboden_nadeln`, `lehm_fest`, `lehm_locker` (2 m), `schotter` (3 m); Abendhimmel `Assets/Basis/CC0/belfast_sunset_puresky/belfast_sunset_puresky.hdr` (`hdriDrehung = 37.7f - Sonnenrichtung`, `hdriLux` etwa 5000).
 
 ## Im Spiel: `using Basis.Hub;`
 - `HubWerte.Zahl("tempo", 4.6f)`, `.An(…)`, `.Ganz(…)`, `.Text(…)`: Regler lesen, jedes Mal neu (sie ändern sich live), oder auf `HubWerte.Geaendert` hören.
@@ -50,5 +59,7 @@ Transform Gruppe(string name, Transform eltern=null)   Mesh Netz(string name, Me
 - Echte Modelle (`suchen`/`holen`) für alles, was man aus der Nähe sieht. Quader nur für Mauern, Wände und Böden.
 - Licht zuerst: tiefe Sonne von der Seite, klare Schatten, Nebel für die Tiefe, eine Lichtquelle als Blickfang.
 - Kachelmaß stimmt mit echten Größen, Flächen über 10 m brauchen Abwechslung (zweites Material, Kies, Gras, Schmutz am Rand).
+- Bruchstein (`steinmauer`) nur auf Mauern. Säulen, Stufen und Platten brauchen glatten Werkstein, sonst wirken sie tapeziert.
+- Bäume Richtung Sonne weglassen: Bei tiefer Sonne wirft eine Fichte 60 m Schatten und der Ort wird dunkel.
 - Dinge sitzen im Boden (5 bis 30 % versenkt), sind verschieden gedreht und stehen in Gruppen.
 - Leistung auf der RTX 4060 Laptop: 60 Bilder bei 1080p, höchstens etwa 2 Millionen sichtbare Dreiecke, wenige Lampen mit Schatten, Texturen meist 2k. HDRP hat unter Linux kein Raytracing.
