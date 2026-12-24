@@ -72,7 +72,7 @@ function alsGegner(e) {
 /** Der n-te Gegner derselben Platzliste bekommt den n-ten Platz */
 function platzWaehler() {
   const wievielte = new Map()
-  return (liste) => { const n = wievielte.get(liste) || 0; wievielte.set(liste, n + 1); return liste[(n * 5) % liste.length] }
+  return (liste) => { const n = wievielte.get(liste) || 0; wievielte.set(liste, n + 1); const l = liste.length, s = [5, 3, 7].find((k) => l > k && l % k) || 1; return liste[(n * s) % l] }
 }
 
 // Mission 1: die beiden Abschnitte und der Gegenangriff

@@ -11163,9 +11163,9 @@
    "typ": "soldat",
    "gruppe": "verfolger",
    "ort": [
-    -87.981,
+    -88.896,
     0,
-    -24.295
+    -25.264
    ],
    "yaw": null,
    "wartet": false,
@@ -11175,9 +11175,9 @@
    "typ": "sturm",
    "gruppe": "verfolger",
    "ort": [
-    -35.847,
+    -88.481,
     0,
-    -81.076
+    -20.349
    ],
    "yaw": null,
    "wartet": false,
@@ -11187,9 +11187,9 @@
    "typ": "schuetze",
    "gruppe": "verfolger",
    "ort": [
-    -34.609,
+    -87.486,
     0,
-    -77.479
+    -21.426
    ],
    "yaw": null,
    "wartet": false,
