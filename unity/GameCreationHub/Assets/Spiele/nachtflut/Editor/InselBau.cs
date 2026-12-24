@@ -501,14 +501,14 @@ namespace Nachtflut
             Stimmung.Baue(abend.transform, AUS + "/Abend", new Stimmung.Werte
             {
                 sonne = new Vector3(11, 90, 0), farbe = new Color(1, .56f, .32f), lux = 9000, himmel = 1500, sicht = 150, nebelboden = .5f, nebelhoehe = 22, waerme = 10, belichtung = .1f,
-                hell = new Vector2(8.2f, 10.4f), dunst = new Color(1, .80f, .66f), dunstlicht = new Color(1, .78f, .62f), schatten = 90,
+                hell = new Vector2(8.2f, 10.4f), dunst = new Color(1, .80f, .66f), dunstlicht = new Color(1, .78f, .62f), schatten = 55,
             });
             var nacht = Gruppe("Nacht");
             // Mond über dem Steg: Rückenlicht für alles, was aus dem Meer kommt
             Stimmung.Baue(nacht.transform, AUS + "/Nacht", new Stimmung.Werte
             {
-                bild = HIER + "/Texturen/himmel_mondnacht.hdr", sonne = new Vector3(27, 20, 0), farbe = new Color(.62f, .76f, 1), lux = 80, himmel = 14, sicht = 90, nebelboden = .3f, nebelhoehe = 16,
-                waerme = -14, belichtung = -.25f, hell = new Vector2(6.2f, 7.6f), dunst = new Color(.78f, .90f, 1), dunstlicht = new Color(.74f, .86f, 1), kontrast = 8, saettigung = -12, schatten = 90,
+                bild = HIER + "/Texturen/himmel_mondnacht.hdr", sonne = new Vector3(27, 20, 0), farbe = new Color(.62f, .76f, 1), lux = 120, himmel = 16, schattenlicht = 2.4f, sicht = 90, nebelboden = .3f, nebelhoehe = 16,
+                waerme = -14, belichtung = .05f, hell = new Vector2(4.8f, 6.6f), dunst = new Color(.78f, .90f, 1), dunstlicht = new Color(.74f, .86f, 1), kontrast = 8, saettigung = -12, schatten = 55,
             });
             var n = new GameObject("Bodennebel");
             n.transform.SetParent(o.transform, false);
