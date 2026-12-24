@@ -15,11 +15,15 @@ import { BUILD } from './models.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createFx } from './fx.js'
 import { loadModel, modelSpec, reportModelError, loadTextureSet, groundSpec, loadSky } from './assets.js'
-import { buildBike, textTex, mesh, box } from './moto/bike.js'
+import { bedienteile, buildBike, textTex, mesh, box } from './moto/bike.js'
+import { echtesMotorrad } from './moto/ausruestung.js'
+import { zerlegtesMotorrad } from './moto/zerlegen.js'
 import { buildDeko } from './moto/deko.js'
 import { createRivals, createRecorder, createDirector, newPose, applyPose, steerPivot, trackFrame, roostFx } from './moto/race.js'
 import { createMotoHud } from './moto/hud.js'
 import { ergebnis, fehlerListe } from './ergebnis.js'
+import { baueBerge } from './moto/berge.js'
+import { baueAlpin, HUETTE } from './moto/alpin.js'
 
 const DS = 0.5, SIDE = 14, BASE = 6, FACE = 1.8, BANK = 0.46, LAND = 5 // FACE: Krümmung der Absprungrampe, BANK: Neigung der Anlieger, LAND: Länge des Landehangs je Meter Höhe
 const COLORS = {
@@ -50,6 +54,7 @@ function featHeight(f, u, d) {
     if (v < f.gap) {
       if (f.fill) return f.h + (f.landH - f.h) * v / f.gap // Table: Lücke aufgefüllt, verzeiht zu kurze Sprünge
       for (let i = 0; i < (f.bus || 0); i++) if (Math.abs(v - 4 - i * 4) < 1.3 && Math.abs(d) < 5.5) return 2.8
+      if (f.huette) { const q = Math.abs(v - f.gap / 2); if (q < HUETTE.halb - 0.4 && Math.abs(d) < HUETTE.breit) return HUETTE.trauf + HUETTE.first * (1 - q / HUETTE.halb) } // Dach: rauf bis zum First, dahinter runter
       return v > f.gap - back ? f.landH * (v - f.gap + back) / back : 0
     }
     return f.landH * (1 - (v - f.gap) / f.land) ** 1.3
@@ -63,13 +68,16 @@ const accel = (B, v, thr, pitch, top, roll) => Math.max(-3, B.accel * wt(B) * (t
 
 // ---------- Anspruchsvolle Strecke (track.skill: true) ----------
 // Kurven-Tempo, das die Reifen mit dosiertem Gas sauber halten (Grip + Anlieger, 10 % Reserve)
-const cornerV = (R, B) => 0.9 * Math.sqrt(R * (B.grip + Math.min(BANK, 20 / R) * B.gravity))
+// bk = track.bank: steilere, hohle Anlieger. Gerechnet wird mit der Schräge auf der Fahrlinie (etwas außerhalb der Mitte)
+const cornerV = (R, B, bk) => 0.9 * Math.sqrt(R * (B.grip + (bk ? Math.min(bk, 20 / R * bk / BANK) * (1 + 0.8 * LINIE) : Math.min(BANK, 20 / R)) * B.gravity))
+const LINIE = 0.35 // Fahrlinie des Autopiloten in der Kurve: Anteil der halben Breite nach außen
 // Tempo-Verlust beim Aufsetzen: im Landehang fast nichts, im Flachen bis 35 %
 const landLoss = impact => clamp((impact - 7) * 0.05, 0, 0.35)
 // Flugbahn ab der Kante (Höhe h) bis sie im Sinken die Höhe end erreicht, mit Luftwiderstand wie beim Fahren
-function fly(v, theta, h, end, g) {
+// grade = Steigung der Geraden: h und end zählen dann ab der schrägen Grundlinie
+function fly(v, theta, h, end, g, grade = 0) {
   let x = 0, y = h, hv = v * Math.cos(theta), vy = v * Math.sin(theta)
-  for (let i = 0; i < 600 && !(vy < 0 && y <= end); i++) { vy -= g / 60; const k = 1 - 0.0015 * Math.hypot(hv, vy) / 60; hv *= k; vy *= k; x += hv / 60; y += vy / 60 }
+  for (let i = 0; i < 600 && !(vy < grade * hv && y - grade * x <= end); i++) { vy -= g / 60; const k = 1 - 0.0015 * Math.hypot(hv, vy) / 60; hv *= k; vy *= k; x += hv / 60; y += vy / 60 }
   return { x, hv, vy }
 }
 // Sprung so bauen, dass das geplante Tempo knapp vor der Mitte des Landehangs aufsetzt. Merkt sich das Tempo-Fenster am
@@ -77,27 +85,29 @@ function fly(v, theta, h, end, g) {
 const HIT = 0.45, SLOPE = 4.6
 // def.landing / f.long = Landehang länger (1 = Standard), def.hit = wo das geplante Tempo aufsetzt (0.45 = knapp vor der Mitte):
 // langer Hang + frühes Aufsetzen = weites Tempo-Fenster, auch Vollgas landet noch im Hang
-function fitJump(f, B, def = {}) {
+function fitJump(f, B, def = {}, grade = 0) {
   const v = f.vLip, g = B.gravity, th = f.theta, at = f.hit ?? def.hit ?? HIT, long = f.long ?? def.landing ?? 1
   f.land = f.landH * SLOPE * long
-  const hit = fly(v, th, f.h, f.landH * (1 - at) ** 1.3, g)
-  f.gap = Math.round(Math.max(6, f.bus ? f.bus * 4 + 2 + f.landH * 1.8 : 0, hit.x - at * f.land))
+  const hit = fly(v, th, f.h, f.landH * (1 - at) ** 1.3, g, grade)
+  f.gap = Math.round(Math.max(6, f.bus ? f.bus * 4 + 2 + f.landH * 1.8 : f.huette ? 2 * (HUETTE.halb + 3 + f.landH * 1.8) : 0, hit.x - at * f.land))
   const solve = ok => { let a = 0.3, c = 1.8; for (let i = 0; i < 18; i++) { const q = (a + c) / 2; if (ok(q)) c = q; else a = q } return c }
-  const lo = solve(q => fly(v * q, th, f.h, f.landH, g).x >= f.gap + 0.5), hi = solve(q => fly(v * q, th, f.h, f.landH * 0.1, g).x >= f.gap + 0.85 * f.land)
+  const lo = solve(q => fly(v * q, th, f.h, f.landH, g, grade).x >= f.gap + 0.5), hi = solve(q => fly(v * q, th, f.h, f.landH * 0.1, g, grade).x >= f.gap + 0.85 * f.land)
   const foot = q => Math.sqrt(Math.max(16, f.v0 * f.v0 + v * v * (q * q - 1)))
   f.min = foot(lo); f.max = foot(hi)
-  const a = Math.atan(1.3 / (SLOPE * long) * (1 - at) ** 0.3), impact = -hit.vy * Math.cos(a) - hit.hv * Math.sin(a)
+  const a = Math.atan(1.3 / (SLOPE * long) * (1 - at) ** 0.3 - grade), impact = -hit.vy * Math.cos(a) - hit.hv * Math.sin(a)
   return (hit.hv * Math.cos(a) - hit.vy * Math.sin(a)) * (1 - landLoss(impact))
 }
 
 // Streckenplaner: fährt jede Gerade mit normalem Gas (oder f.gas) durch und setzt jede Landung dorthin, wo man wirklich ankommt.
 function design(def, B) {
-  const segs = def.segments.map(([t, a, b]) => t === 'S' ? [t, a, (b || []).map(f => ({ ...f }))] : [t, a, b])
+  // Vierter Wert einer Geraden: { grade: Steigung (0.06 = 6 % bergauf), paar: 'name' = gleich lang wie alle mit demselben Namen }
+  const segs = def.segments.map(([t, a, b, o]) => t === 'S' ? [t, a, (b || []).map(f => ({ ...f })), o || {}] : [t, a, b])
   const straights = segs.filter(s => s[0] === 'S'), skill = def.skill && !def.id
   for (const seg of straights) {
     const turn = segs[(segs.indexOf(seg) - 1 + segs.length) % segs.length] // Kurve davor bestimmt das Tempo am Anfang der Geraden
-    let u = 0, v = skill && turn[0] !== 'S' ? Math.min(cornerV(turn[2], B), B.topSpeed * 0.85) : def.cornerSpeed, gas = B.cruise
-    const drive = (len, pitch) => { for (let x = 0; x < len; x += 0.25) v = Math.sqrt(Math.max(25, v * v + 0.5 * accel(B, v, gas, pitch(x), B.topSpeed, 0.3))) }
+    let u = 0, v = skill && turn[0] !== 'S' ? Math.min(cornerV(turn[2], B, def.bank), B.topSpeed * 0.85) : def.cornerSpeed, gas = B.cruise
+    const grade = seg[3].grade || 0, tilt = a => grade ? Math.atan(Math.tan(a) + grade) : a
+    const drive = (len, pitch) => { for (let x = 0; x < len; x += 0.25) v = Math.sqrt(Math.max(25, v * v + 0.5 * accel(B, v, gas, tilt(pitch(x)), B.topSpeed, 0.3))) }
     for (const f of seg[2]) {
       if (f.type === 'start') continue
       gas = skill ? 1 : f.gas ?? B.cruise; drive(f.run, () => 0); u += f.run; f.at = u
@@ -106,10 +116,10 @@ function design(def, B) {
       if (f.type === 'double') {
         const face = x => Math.atan(FACE * f.h / f.up * (x / f.up) ** (FACE - 1))
         drive(f.up, face)
-        f.theta = face(f.up * 0.93); f.vLip = v
+        f.theta = tilt(face(f.up * 0.93)); f.vLip = v
         if (skill) {
-          f.landH ??= f.h; v = fitJump(f, B, def)
-          drive(f.land * (1 - (f.hit ?? def.hit ?? HIT)), () => -Math.atan(0.8 / SLOPE)); u += featLen(f); continue
+          f.landH ??= f.h; v = fitJump(f, B, def, grade)
+          drive(f.land * (1 - (f.hit ?? def.hit ?? HIT)), () => -Math.atan(0.8 / (SLOPE * (f.long ?? def.landing ?? 1)))); u += featLen(f); continue
         }
         // Kurze Lücke, langer Landehang: ab rund 65 % des möglichen Tempos kommt man rüber, und wer voll
         // durchzieht, landet immer noch im Hang. landH höher als h = Step-up, niedriger = Step-down
@@ -127,6 +137,7 @@ function design(def, B) {
     }
     seg[1] = Math.max(seg[1], u + def.runout)
   }
+  for (const s of straights) if (s[3].paar) s[1] = Math.max(...straights.filter(q => q[3].paar === s[3].paar).map(q => q[1]))
   // Runde schließen: Strecke im Kopf abfahren und eine passend ausgerichtete Gerade um den Rest verlängern
   let x = 0, z = 0, yaw = 0
   const dirs = []
@@ -141,28 +152,51 @@ function design(def, B) {
 
 function buildTrack(def) {
   const W = def.width, pts = [], feats = []
-  let x = 0, z = 0, yaw = 0, s0 = 0
-  for (const [type, a, b] of def.segments) {
+  let x = 0, z = 0, yaw = 0, s0 = 0, up = 0
+  for (const [type, a, b, o] of def.segments) {
     const turn = type !== 'S', len = turn ? a * Math.PI / 180 * b : a
     const n = Math.round(len / DS), ds = len / n, k = turn ? (type === 'L' ? 1 : -1) / b : 0
     if (!turn) for (const f of b || []) { const at = s0 + f.at; feats.push({ ...f, s: at, end: at + featLen(f) }) }
     for (let i = 0; i < n; i++) {
-      pts.push({ x, z, yaw, k, s: s0 + i * ds })
+      pts.push({ x, z, yaw, k, s: s0 + i * ds, up })
+      if (!turn && o?.grade) up += o.grade * ds
       const m = yaw + k * ds / 2; x += Math.sin(m) * ds; z += Math.cos(m) * ds; yaw += k * ds
     }
     s0 += len
   }
   const N = pts.length, L = s0
-  pts.forEach((p, i) => { p.x -= x * i / N; p.z -= z * i / N }) // Restfehler verteilen, Runde schließt
+  pts.forEach((p, i) => { p.x -= x * i / N; p.z -= z * i / N; p.up -= up * i / N }) // Restfehler verteilen, Runde schließt
   const x0 = Math.floor(Math.min(...pts.map(p => p.x)) - 60), z0 = Math.floor(Math.min(...pts.map(p => p.z)) - 60)
   const nx = Math.ceil(Math.max(...pts.map(p => p.x)) + 60) - x0 + 1, nz = Math.ceil(Math.max(...pts.map(p => p.z)) + 60) - z0 + 1
   const ambient = (x, z) => {
     const e = Math.min(x - x0, z - z0, x0 + nx - 1 - x, z0 + nz - 1 - z)
-    return BASE + (def.base ?? 1) * (1.8 * Math.sin(x * 0.021 + 0.7) * Math.cos(z * 0.016) + 1.1 * Math.sin((x + z) * 0.037)) + (13 + 4*Math.sin(x*.085 + z*.06) + 2.8*Math.sin(x*.16-z*.12)) * (1 - smooth(0, def.id ? 14 : 34, e))
+    return BASE + (def.base ?? 1) * (1.8 * Math.sin(x * 0.021 + 0.7) * Math.cos(z * 0.016) + 1.1 * Math.sin((x + z) * 0.037)) + (13 + 4*Math.sin(x*.085 + z*.06) + 2.8*Math.sin(x*.16-z*.12)) * (def.rand ?? 1) * (1 - smooth(0, def.id ? 14 : 34, e))
   }
   const raw = pts.map(p => ambient(p.x, p.z))
-  const avg = (get, r) => pts.map((_, i) => { let a = 0, c = 0; for (let j = -r; j <= r; j += 4) { a += get((i + j + N) % N); c++ } return a / c })
-  const base = avg(i => raw[i], 60), bank = avg(i => -clamp(pts[i].k * 20, -BANK, BANK), 20)
+  const avg = (get, r, st = 4) => pts.map((_, i) => { let a = 0, c = 0; for (let j = -r; j <= r; j += st) { a += get((i + j + N) % N); c++ } return a / c })
+  // Höhenlage der Strecke (grade): die Fahrbahn folgt ihr genau, das Gelände über ein grobes Feld (8 m), nach Abstand gewichtet
+  const steigt = pts.some(p => Math.abs(p.up) > 0.01), upS = steigt ? avg(i => pts[i].up, 40) : null
+  let upAt = () => 0
+  if (steigt) {
+    const G = 8, gx = Math.ceil(nx / G) + 2, gz = Math.ceil(nz / G) + 2, F = new Float32Array(gx * gz)
+    for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) {
+      const X = x0 + i * G, Z = z0 + j * G; let a = 0, w = 0
+      for (let q = 0; q < N; q += 12) { const k = 1 / ((pts[q].x - X) ** 2 + (pts[q].z - Z) ** 2 + 40) ** 2; a += upS[q] * k; w += k }
+      F[j * gx + i] = a / w
+    }
+    upAt = (X, Z) => {
+      const u = (X - x0) / G, v = (Z - z0) / G, i = clamp(Math.floor(u), 0, gx - 2), j = clamp(Math.floor(v), 0, gz - 2), a = clamp(u - i, 0, 1), b = clamp(v - j, 0, 1), c = j * gx + i
+      return (F[c] * (1 - a) + F[c + 1] * a) * (1 - b) + (F[c + gx] * (1 - a) + F[c + gx + 1] * a) * b
+    }
+  }
+  const base = avg(i => raw[i], 60).map((h, i) => steigt ? h + upS[i] : h)
+  // Anlieger: in 0,5-m-Schritten mitteln (gröber ergibt Stufen in der Fahrbahn). Mit track.bank zweimal über 28 m:
+  // die Schräge kommt und geht ohne Knick, sonst hebt das Motorrad am Kurvenausgang ab
+  const BK = def.bank ?? BANK, bank1 = avg(i => -clamp(pts[i].k * 20 * BK / BANK, -BK, BK), def.bank ? 28 : 20, 1), bank = def.bank ? avg(i => bank1[i], 28, 1) : bank1
+  // track.bank: hohles Profil, nach außen immer steiler (am Rand 1,8-fach)
+  const quer = (i, d) => bank[i] * d * (def.bank && bank[i] * d > 0 ? 1 + 0.4 * Math.abs(d) / W : 1)
+  const steil = (i, d) => Math.abs(bank[i]) * (def.bank && bank[i] * d > 0 ? 1 + 0.8 * Math.min(1, Math.abs(d) / W) : 1)
+  const bogen = def.lines ? avg(i => clamp(pts[i].k * 40, -1, 1), 20) : null // Kurve mit Richtung, weich ein- und ausgeblendet (Fahrlinien)
   const featAt = s => feats.find(f => s >= f.s && s < f.end)
   const near = new Int32Array(nx * nz).fill(-1), best = new Float32Array(nx * nz).fill(1e9)
   const R = Math.ceil(W + SIDE)
@@ -175,7 +209,7 @@ function buildTrack(def) {
   })
   const H = new Float32Array(nx * nz), lat = new Float32Array(nx * nz).fill(999), dirt = new Float32Array(nx * nz)
   for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
-    const c = iz * nx + ix, X = ix + x0, Z = iz + z0, amb = ambient(X, Z), i = near[c]
+    const c = iz * nx + ix, X = ix + x0, Z = iz + z0, amb = ambient(X, Z) + upAt(X, Z), i = near[c]
     // Weite Hügel nur abseits der Strecke (nah an der Strecke bleibt alles wie geplant)
     const hill = (def.id ? .35 : .32) * (def.hills ?? 1) * (5.5 * Math.sin(X * 0.0105 + 1.3) * Math.cos(Z * 0.0125 - 0.4) + 2.4 * Math.sin(X * 0.026 + Z * 0.019) + 3)
     H[c] = amb + hill
@@ -183,7 +217,7 @@ function buildTrack(def) {
     const p = pts[i], dx = X - p.x, dz = Z - p.z
     const d = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw), dc = clamp(d, -W, W), along = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)
     const s = p.s + clamp(along, -DS, DS), f = featAt(s), ad = Math.sqrt(best[c])
-    const h = base[i] + bank[i] * dc, fh = f ? featHeight(f, s - f.s, d) : 0
+    const h = base[i] + quer(i, dc), fh = f ? featHeight(f, s - f.s, d) : 0
     const hp = hill * smooth(W + 5, R, ad)
     // Hindernisse haben steile Seitenwände (rund 45°) statt weicher Hügel: Absprung, Tisch und Landung lesen sich als Sprung
     const fs = fh * (1 - smooth(W - 0.2, W + 1.4 + fh * 0.85, ad))
@@ -191,14 +225,44 @@ function buildTrack(def) {
     lat[c] = ad
     dirt[c] = Math.max(1 - smooth(W, W + 2.5, ad), clamp(fs / 0.4, 0, 1), clamp((H[c] - fs - hp - amb - 0.6) / 1.5, 0, 1)) // Tisch-Seiten ganz aus Erde
   }
+  // Schlucht (f.schlucht = Tiefe): Graben quer durch die Lücke, unter der Fahrbahn gerade, daneben mit unruhigen Wänden
+  let schlucht = null
+  for (const f of feats) {
+    if (!f.schlucht || !(f.gap > 14)) continue
+    schlucht ||= new Float32Array(nx * nz)
+    const i0 = Math.floor((f.s + f.up) / L * N) % N, p = pts[i0], sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), RW = 62
+    f.grund = base[i0] - f.schlucht
+    for (let iz = 1; iz < nz - 1; iz++) for (let ix = 1; ix < nx - 1; ix++) {
+      const dx = ix + x0 - p.x, dz = iz + z0 - p.z, a = dx * sy + dz * cy
+      if (a <= -6 || a >= f.gap + 6) continue
+      const d = Math.abs(dx * cy - dz * sy); if (d > RW) continue
+      const c = iz * nx + ix, wild = smooth(W, W + 9, d) * (2.6 * Math.sin(d * 0.19 + a * 0.03) + 1.4 * Math.sin(d * 0.47 + 1))
+      const e = Math.min(a, f.gap - a) + wild
+      if (near[c] >= 0 && (pts[near[c]].s < f.s - 4 || pts[near[c]].s > f.end + 4)) continue // andere Streckenteile bleiben heil
+      const m = smooth(1.2, 8, e) * (1 - smooth(40, RW, d))
+      if (m <= 0) continue
+      H[c] += (f.grund - H[c]) * m; schlucht[c] = m; dirt[c] *= 1 - smooth(0.02, 0.2, m)
+    }
+  }
+  // Schnee ab einer Höhe (track.snow: { from, to } in m über dem Start), unruhige Grenze
+  let snow = null
+  if (def.snow) {
+    snow = new Float32Array(nx * nz)
+    for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
+      const X = ix + x0, Z = iz + z0
+      snow[iz * nx + ix] = smooth(def.snow.from, def.snow.to, upAt(X, Z) + 1.7 * Math.sin(X * 0.052 + 0.6) * Math.cos(Z * 0.047) + 0.8 * Math.sin(X * 0.17 + Z * 0.13) + 0.4 * Math.sin(X * 0.61 - Z * 0.53))
+    }
+  }
   const height = (x, z) => {
     const fx = clamp(x - x0, 0, nx - 1.001), fz = clamp(z - z0, 0, nz - 1.001), i = Math.floor(fx), j = Math.floor(fz), a = fx - i, b = fz - j, c = j * nx + i
     return (H[c] * (1 - a) + H[c + 1] * a) * (1 - b) + (H[c + nx] * (1 - a) + H[c + nx + 1] * a) * b
   }
   const cell = (x, z) => clamp(Math.round(z - z0), 0, nz - 1) * nx + clamp(Math.round(x - x0), 0, nx - 1)
   const at = s => pts[Math.floor((((s % L) + L) % L) / L * N) % N]
-  return { W, L, N, pts, feats, H, lat, dirt, near, x0, z0, nx, nz, height, cell, at, featAt, base }
+  return { W, L, N, pts, feats, H, lat, dirt, near, x0, z0, nx, nz, height, cell, at, featAt, base, bogen, schlucht, snow, bank: def.bank, steil }
 }
+// Track Builder und Jump Lab bauen auf flachem Grund ohne Alpen-Extras (Steigung, Schnee, Schlucht, Hütte, Fahrlinien)
+const flach = def => ({ ...def, snow: null, lines: false, bank: undefined, rand: 1, segments: def.segments.map(([t, a, b, o]) => t === 'S' ? [t, a, (b || []).map(({ schlucht, huette, ...f }) => schlucht || huette ? { ...f, fill: true } : f), o ? { ...o, grade: 0 } : o] : [t, a, b]) })
 
 function buildCow() {
   const g = new THREE.Group()
@@ -210,11 +274,11 @@ function buildCow() {
 export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   let workshop
   const building = !!spec.mxMode
-  const B = spec.bike, T = buildTrack(design(spec.track, B)), rnd = seeded(7)
+  const B = spec.bike, T = buildTrack(design(building ? flach(spec.track) : spec.track, B)), rnd = seeded(7)
   // Anspruchsvolle Strecke: Kurven mit Richttempo, Liste { s, v, k } für Anzeige, Gegner und Autopilot
   const SKILL = !!spec.track.skill && !spec.track.id, corners = []
   if (SKILL) {
-    T.cornerV = k => cornerV(1 / Math.abs(k), B)
+    T.cornerV = k => cornerV(1 / Math.abs(k), B, T.bank)
     T.pts.forEach((p, i) => { if (p.k && p.k !== T.pts[(i - 1 + T.N) % T.N].k) corners.push({ s: p.s, v: T.cornerV(p.k), k: p.k }) })
   }
   const ctx = { scene, renderer, lights: [], light: spec.world?.light, noCut: building }, fx = createFx(scene), root = new THREE.Group(); scene.add(root); fx.setGround(T.height)
@@ -249,18 +313,23 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     const w = Math.min(CH, T.nx - 1 - cx), l = Math.min(CH, T.nz - 1 - cz), P = [], Nn = [], UV = [], cells = [], I = []
     // Fern der Strecke reicht ein grobes Netz: spart bei der großen Karte den Großteil der Dreiecke
     let close = false
-    for (let j = 0; j <= l && !close; j++) for (let i = 0; i <= w; i++) if (T.lat[(cz + j) * T.nx + cx + i] < 900) { close = true; break }
-    const st = building || close ? 1 : 4, steps = n => { const a = []; for (let i = 0; i < n; i += st) a.push(i); a.push(n); return a }, xs = steps(w), zs = steps(l)
+    for (let j = 0; j <= l && !close; j++) for (let i = 0; i <= w; i++) { const c = (cz + j) * T.nx + cx + i; if (T.lat[c] < 900 || T.schlucht?.[c] > 0) { close = true; break } }
+    const st = building || close ? 1 : 4, steps = n => { const a = []; for (let i = 0; i < n; i += st) a.push(i); a.push(n); return a }, xs = steps(w), zs = steps(l), Mi = []
     for (const [jj, j] of zs.entries()) for (const [ii, i] of xs.entries()) {
       const X = cx + i + T.x0, Z = cz + j + T.z0, gx = T.height(X - 1, Z) - T.height(X + 1, Z), gz = T.height(X, Z - 1) - T.height(X, Z + 1), q = Math.hypot(gx, 2, gz)
       const c = (cz + j) * T.nx + cx + i
       P.push(X, T.H[c], Z); UV.push((cx + i) / 5, (cz + j) / 5);Nn.push(gx / q, 2 / q, gz / q); cells.push(c)
+      if (T.snow) { // Bodenmischung: Schnee, Fels (steile Hänge, Schlucht), Erde
+        const erde = T.dirt[c], fels = Math.max(smooth(0.84, 0.68, 2 / q), (T.schlucht?.[c] || 0) * 0.6) * (1 - erde)
+        Mi.push(T.snow[c] * (1 - 0.92 * erde) * (1 - 0.8 * fels), fels, erde)
+      }
       if (i < w && j < l) { const a = jj * xs.length + ii, b = a + xs.length; I.push(a, b, a + 1, a + 1, b, b + 1) }
     }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3))
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2))
     geo.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); geo.setIndex(I)
+    if (T.snow) geo.setAttribute('mischung', new THREE.Float32BufferAttribute(Mi, 3))
     const key = building ? cx+':'+cz : Math.floor(cx / (CH * 2)) + ':' + Math.floor(cz / (CH * 2))
     if (!blocks.has(key)) blocks.set(key, []); blocks.get(key).push({ geo, cells, w, l })
   }
@@ -279,10 +348,13 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       a.set(look.grass)
       b.lerp(new THREE.Color(look.road), .55)
     }
+    // Gemischter Boden: Schnee und Fels bringen ihre Farbe selbst mit, in Realistisch auch die Erde (Bild der Fahrbahn)
+    if (T.snow && trackTex && styleBase(style) === 'realistic' && texFor(trackTex.set, style)) b.set(look?.road ?? 0xffffff)
     for (const ch of chunks) {
-      const at = ch.geo.attributes.color
+      const at = ch.geo.attributes.color, mi = ch.geo.attributes.mischung
       ch.cells.forEach((k, i) => {
         c.copy(a).lerp(b, T.dirt[k])
+        if (mi) c.lerp(WHITE, Math.max(mi.getX(i), mi.getY(i)))
         const rut = T.lat[k] > 1 && T.lat[k] < 2.2 ? 0.8 : 1, X = k % T.nx, Z = Math.floor(k / T.nx)
         // große Flecken: feuchte und trockene Erde, sattes und helles Gras
         const patch = .92 + 0.19 * Math.sin(X * 0.13 + Math.sin(Z * 0.09) * 2) * Math.sin(Z * 0.11 + 1) + 0.06 * Math.sin(X * 0.37 + Z * 0.29)
@@ -295,11 +367,16 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   // ---------- Heruntergeladene Böden: world.ground = Gelände, track.surface = Fahrbahn (eigenes Band über der Strecke) ----------
   const W = spec.world || {}
   let groundTex = null, trackTex = null, ribbon = null
+  let schneeTex = null, felsTex = null // Bilder für track.snow (lib:schnee, lib:fels), lädt init()
+  const HELL = spec.track?.hell || 1 // track.hell: Fahrbahn-Bild aufhellen (dunkle Schlamm-Bilder)
   const tileOf = gs => gs.tile > 0 ? gs.tile : gs.repeat > 0 ? 120 / gs.repeat : 4
   function applyTerrain() {
+    const erde = trackTex && texFor(trackTex.set, 'realistic') ? trackTex : null
+    const mix = T.snow ? { snow: schneeTex?.map || null, rock: felsTex?.map || null, dirt: erde?.set.map || null, rs: 5 / 3.2, rr: 5 / 4.5, rd: erde ? 5 / tileOf(erde.spec) : 1, hell: HELL, wiese: true } : null
     for (const ch of chunks) {
       const o = ch.m.userData.matOpts
       o.nearDetail = true
+      if (mix) o.mix = mix
       if (groundTex) { o.texSet = groundTex.set; o.texRepeat = 5 / tileOf(groundTex.spec) } else { delete o.texSet; delete o.texRepeat }
     }
     paint()
@@ -313,8 +390,13 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     for (let k = 0; k < 7; k++) { const x0 = rnd() * w; c.strokeStyle = `rgba(60,60,60,${0.18 + rnd() * 0.2})`; c.lineWidth = 3 + rnd() * 6; c.beginPath(); for (let y = 0; y <= h; y += 16) c.lineTo(x0 + Math.sin(y * 0.03 + k) * 6, y); c.stroke() }
   })
   rutTex.wrapS = rutTex.wrapT = THREE.RepeatWrapping; rutTex.repeat.set(1 / 3, 1 / 3); rutTex.anisotropy = 8
+  // Spuren in der Kurve bei Seitenabstand d: [außen im Anlieger, innen in der Rinne, lose Mitte], je 0..1 (Bild und Seitenhalt)
+  function spuren(bogen, d) {
+    const k = Math.abs(bogen), o = -Math.sign(bogen) * d / T.W // o = +1 außen, −1 innen
+    return [k * Math.exp(-(((o - 0.62) / 0.24) ** 2)), k * Math.exp(-(((o + 0.56) / 0.19) ** 2)), k * Math.exp(-((o / 0.22) ** 2))]
+  }
   function buildRibbon() {
-    const hw = T.W + 0.5, n = 24, cols = n + 1, P = [], Nn = [], UV = [], C = [], I = []
+    const hw = T.W + 0.5, n = 24, cols = n + 1, P = [], Nn = [], UV = [], C = [], I = [], Mi = []
     const rows = []; for (let i = 0; i < T.N; i += 2) rows.push(T.pts[i]); rows.push({ ...T.pts[0], s: T.L })
     const cornerIn = new Float32Array(T.N) // 1 = kurz vor einer Kurve (Bremswellen)
     for (let i = 0; i < T.N; i++) if (Math.abs(T.pts[i].k) > 1e-4 && !T.pts[(i - 1 + T.N) % T.N].k) for (let j = 1; j < 50; j++) cornerIn[(i - j + T.N) % T.N] = Math.max(cornerIn[(i - j + T.N) % T.N], 1 - j / 50)
@@ -325,24 +407,30 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
         const gx = T.height(x - 1, z) - T.height(x + 1, z), gz = T.height(x, z - 1) - T.height(x, z + 1), q = Math.hypot(gx, 2, gz)
         P.push(x, T.height(x, z) + 0.05, z); Nn.push(gx / q, 2 / q, gz / q); UV.push(d, p.s)
         // Spurrillen: festgefahrene dunkle Ideallinie (schmal), zweite Linie daneben, dazwischen lockere helle Erde
-        let k = 1.07 - 0.34 * Math.exp(-((d - line) ** 2) / 0.7) - 0.14 * Math.exp(-((d - line) ** 2) / 4) - 0.2 * Math.exp(-((d - line - 2.6) ** 2) / 0.5)
+        let k = 1.07 - (0.34 * Math.exp(-((d - line) ** 2) / 0.7) + 0.14 * Math.exp(-((d - line) ** 2) / 4) + 0.2 * Math.exp(-((d - line - 2.6) ** 2) / 0.5)) * (T.bogen ? 1 - Math.abs(T.bogen[i]) : 1)
+        // Fahrlinien (track.lines): in der Kurve zwei dunkle, festgefahrene Spuren (außen im Anlieger, innen in der Rinne), dazwischen helle lose Erde
+        if (T.bogen) { const [au, inn, lose] = spuren(T.bogen[i], d); k *= 1 - 0.4 * au - 0.34 * inn + 0.2 * lose }
         k *= 1 - 0.16 * cornerIn[i] * Math.max(0, Math.sin(p.s * 4.4)) // Bremswellen
         // Sprünge: festgefahrene dunkle Rampe, heller trockener Lippen-Streifen an der Kante, dunkle Landekante
         if (f?.type === 'double') { const u = p.s % T.L - f.s, v = u - f.up - f.gap; if (u < f.up - 1.2) k *= 0.84 + 0.08 * (u / f.up); else if (u < f.up + 0.3) k *= 1.4; else if (v < 0) k *= 1.04; else if (v < 1.6) k *= 0.68; else k *= 0.9 }
         // Anlieger außen: dunkle Rinne im Hang, oben eine helle Lippe aus losem, herausgeschleudertem Dreck
-        if (p.k && Math.sign(d) === -Math.sign(p.k)) { const u = Math.abs(d) / hw, kk = clamp(Math.abs(p.k) * 40, 0, 1); k *= 1 - kk * (0.3 * Math.exp(-((u - 0.62) ** 2) / 0.012)) + kk * 0.28 * clamp((u - 0.8) / 0.2, 0, 1) }
+        if (p.k && !T.bogen && Math.sign(d) === -Math.sign(p.k)) { const u = Math.abs(d) / hw, kk = clamp(Math.abs(p.k) * 40, 0, 1); k *= 1 - kk * (0.3 * Math.exp(-((u - 0.62) ** 2) / 0.012)) + kk * 0.28 * clamp((u - 0.8) / 0.2, 0, 1) }
         if (Math.abs(d) > hw - 0.8) k *= 1.1
         C.push(k, k * 0.98, k * 0.95)
+        // Schneerand: weiß von außen hereingeweht, in der Mitte nur ein Hauch
+        if (T.snow) { const ad = Math.abs(d) + 0.7 * Math.sin(p.s * 0.61 + Math.sign(d)) + 0.4 * Math.sin(p.s * 1.7 + d * 2); Mi.push(T.snow[T.cell(x, z)] * Math.max(0.95 * smooth(hw - 2.6, hw - 0.3, ad), 0.16 * Math.max(0, Math.sin(p.s * 0.23 + d))), 0, 0) }
       }
     }
     // Über Bussen (Lücke eines Doubles mit bus) kein Band, sonst läge es auf den Dächern
-    const overBus = s => T.feats.some(f => f.bus && s > f.s + f.up + 1 && s < f.s + f.up + 4 + f.bus * 4 + 1)
+    // Auch nicht über der Sprung-Hütte und in der Schlucht (dort ist nur Fels)
+    const overBus = s => T.feats.some(f => f.bus && s > f.s + f.up + 1 && s < f.s + f.up + 4 + f.bus * 4 + 1 || f.huette && Math.abs(s - f.s - f.up - f.gap / 2) < HUETTE.halb + 1.5 || f.grund != null && s > f.s + f.up + 1.2 && s < f.s + f.up + f.gap - 1.2)
     for (let r = 0; r + 1 < rows.length; r++) {
       if (overBus(rows[r].s) || overBus(rows[r + 1].s)) continue
       for (let j = 0; j < n; j++) { const a = r * cols + j, b = a + cols; I.push(a, b, a + 1, a + 1, b, b + 1) }
     }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.setIndex(I)
+    if (T.snow) geo.setAttribute('mischung', new THREE.Float32BufferAttribute(Mi, 3))
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); m.userData.role = 'rock'; m.userData.castShadow = false; m.name = 'fahrbahn'
     root.add(m); return m
   }
@@ -354,6 +442,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     const road = spec.artStyles?.[style]?.road
     ribbon.userData.matOpts = tex ? { color: road ?? 0xffffff, texSet: trackTex.set, texRepeat: 1 / tileOf(trackTex.spec), nearDetail: true, polygonOffset: true, vertexColors: true }
       : { color: road ?? dirtCol.getHex(), map: rutTex, polygonOffset: true, vertexColors: true }
+    if (tex && HELL !== 1) ribbon.userData.matOpts.texSet = { ...trackTex.set, tint: new THREE.Color(road ?? 0xffffff).multiplyScalar(HELL) }
+    if (T.snow) ribbon.userData.matOpts.mix = { snow: schneeTex?.map || null, rock: null, dirt: null, rs: 1 / 3.2, rr: 1, rd: 1 }
   }
   // Deko-Modelle um die Strecke (ohne Kollision): world.scenery: [{ url, size, along, side, rotateY } | { url, size, pos: [x, y, z] }]
   const scenery = []
@@ -411,7 +501,20 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   const decorRoot = spec.mxMode === 2 ? new THREE.Group() : root
   if (decorRoot !== root) { root.add(decorRoot); decorRoot.visible = false }
   const deko = buildDeko({ T, root: decorRoot, rnd, side, spec, startS, gateS })
-  const blocked = (x, z) => building && (Math.abs(x)<40 && z<155 || spec.track.id && T.lat[T.cell(x,z)]>22) || deko.zones.some(q => Math.hypot(q.x - x, q.z - z) < q.r)
+  // Alpen: Bergpanorama (world.berge), Almhütten + Seilbahn (world.alpin), Teile der Sprünge huette/schlucht
+  const berge = W.berge && !building ? baueBerge(root, W.berge === true ? {} : W.berge) : null
+  const alpin = !building && (W.alpin || T.feats.some(f => f.huette || f.schlucht)) ? baueAlpin({ T, root, side, rnd: seeded(521), zones: deko.zones, deko: !!W.alpin }) : null
+  if (alpin) deko.zones.push(...alpin.zones)
+  const imSchnee = t => (T.snow?.[T.cell(t.x, t.z)] ?? 0) > 0.42, imLoch = (x, z) => (T.schlucht?.[T.cell(x, z)] ?? 0) > 0.01
+  const wiese = list => T.snow ? list.filter(t => !imSchnee(t) && !imLoch(t.x, t.z)) : list // Gras nur, wo Wiese ist
+  // Verschneite Fichte: innen weiß beladen, Astspitzen dunkel
+  const schneeFichte = () => {
+    const g = spruce(), p = g.attributes.position, C = new Float32Array(p.count * 3), hell = new THREE.Color(0xe6eef8), dunkel = new THREE.Color(0x2b4038), c = new THREE.Color()
+    for (let i = 0; i < p.count; i++) { c.copy(hell).lerp(dunkel, smooth(0.45, 1.25, Math.hypot(p.getX(i), p.getZ(i)) + 0.12 * (p.getY(i) - 1.6))); C.set([c.r, c.g, c.b], i * 3) }
+    g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g
+  }
+  const schneeBaum = m => { m.userData.matOpts = { color: 0xffffff, vertexColors: true }; return m }
+  const blocked = (x, z) => imLoch(x, z) || building && (Math.abs(x)<40 && z<155 || spec.track.id && T.lat[T.cell(x,z)]>22) || deko.zones.some(q => Math.hypot(q.x - x, q.z - z) < q.r)
   if(spec.track.id){
     // Forest beyond the construction pad. Keep the centre available for new lines.
     const forest=[]
@@ -432,11 +535,15 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
         const x = T.x0+(axis ? d : sign>0 ? inset : T.nx-inset)
         const z = T.z0+(axis ? sign>0 ? inset : T.nz-inset : d)
         if(T.lat[T.cell(x,z)]<T.W+12)continue
-        belt.push({x,z,y:T.height(x,z)-1.4,s:1.04+random()*1.35,c:.53+random()*.48,r:random()*6.28})
+        const t={x,z,y:T.height(x,z)-1.4,s:1.04+random()*1.35,c:.53+random()*.48,r:random()*6.28}
+        if(berge&&(random()<.5||imLoch(x,z)))continue // lichter Waldrand, damit man die Berge sieht
+        if(berge)t.s*=.8
+        belt.push(t)
       }
     }
-    const crown=instanced(spruce(),0x314d41,'tree',belt)
+    const crown=instanced(spruce(),0x314d41,'tree',belt.filter(t=>!imSchnee(t)))
     crown.userData.castShadow=false
+    if(T.snow)schneeBaum(instanced(schneeFichte(),null,'tree',belt.filter(imSchnee).map(t=>({...t,c:.85+t.c*.15})))).userData.castShadow=false
     instanced(new THREE.CylinderGeometry(.13,.25,2.4,5).translate(0,1.2,0),0x433125,'trunk',belt).userData.castShadow=false
   }
   const trees = []
@@ -445,19 +552,22 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     if (T.lat[T.cell(x, z)] > 17 && !blocked(x, z)) trees.push({ x, z, y: T.height(x, z) - 0.1, s: 0.9 + rnd() * 1.2, r: rnd() * 6.3, c: 0.75 + rnd() * 0.5 })
   }
   // Nadelbäume aus vier Etagen, Laubbäume aus drei Kronen-Ballen, Birken (weißer Stamm, helles Laub), Büsche
-  const firs = trees.filter((_, i) => i % 3 && i % 7), leafy = trees.filter((_, i) => !(i % 3)), birch = trees.filter((_, i) => i % 3 && !(i % 7))
-  instanced(new THREE.CylinderGeometry(0.14, 0.28, 2.6, 8).translate(0, 1.3, 0), null, 'trunk', [...firs, ...leafy])
+  // Alpen: im Schnee nur verschneite Fichten, unten viel mehr Fichten als Laub
+  const weiss = T.snow ? trees.filter(imSchnee) : [], gruen = T.snow ? trees.filter(t => !imSchnee(t)) : trees, L3 = T.snow ? 6 : 3
+  const firs = gruen.filter((_, i) => i % L3 && i % 7), leafy = gruen.filter((_, i) => !(i % L3)), birch = gruen.filter((_, i) => i % L3 && !(i % 7))
+  if (weiss.length) schneeBaum(instanced(schneeFichte(), null, 'tree', weiss.map(t => ({ ...t, c: 0.9 + (t.c - 1) * 0.2 }))))
+  instanced(new THREE.CylinderGeometry(0.14, 0.28, 2.6, 8).translate(0, 1.3, 0), null, 'trunk', [...firs, ...leafy, ...weiss])
   instanced(new THREE.CylinderGeometry(0.09, 0.15, 5.2, 7).translate(0, 2.6, 0), 0xe6e2d6, 'trunk', birch)
   instanced(spruce(), 0x35513f, 'tree', firs)
   instanced(mergeGeometries([[1.5, 0, 3.6, 0], [1.1, 0.9, 3.1, 0.4], [1.05, -0.8, 3.2, -0.5]].map(([r, x, y, z]) => canopy(r,x).scale(1, 0.85, 1).translate(x, y, z))), 0x52683f, 'tree', leafy)
   instanced(mergeGeometries([[0.95, 0, 5.0, 0], [0.75, 0.5, 4.1, 0.3], [0.7, -0.45, 4.4, -0.3]].map(([r, x, y, z]) => canopy(r,y).scale(0.9, 1.3, 0.9).translate(x, y, z))), 0x82934f, 'tree', birch)
-  { const bushes = []; for (let k = 0; k < 4000 && bushes.length < 360; k++) { const x = T.x0 + 6 + rnd() * (T.nx - 12), z = T.z0 + 6 + rnd() * (T.nz - 12), l = T.lat[T.cell(x, z)]; if (l > T.W + 12 && !blocked(x, z)) bushes.push({ x, z, y: T.height(x, z) - 0.15, s: 0.6 + rnd() * 0.9, r: rnd() * 6.3, c: 0.7 + rnd() * 0.5 }) }
+  { const bushes = []; for (let k = 0; k < 4000 && bushes.length < 360; k++) { const x = T.x0 + 6 + rnd() * (T.nx - 12), z = T.z0 + 6 + rnd() * (T.nz - 12), l = T.lat[T.cell(x, z)]; if (l > T.W + 12 && !blocked(x, z) && !(T.snow && imSchnee({ x, z }))) bushes.push({ x, z, y: T.height(x, z) - 0.15, s: 0.6 + rnd() * 0.9, r: rnd() * 6.3, c: 0.7 + rnd() * 0.5 }) }
     instanced(new THREE.IcosahedronGeometry(0.9, 1).scale(1.3, 0.75, 1.1).translate(0, 0.45, 0), 0x4f7a2e, 'tree', bushes) }
   // Grasbüschel, Steine, Erdklumpen, Strohballen: Kleinkram macht Tempo spürbar
   let alpineGrass=null
   if(!building){
     const grassRandom=seeded(839)
-    const tufts=scatter(3200,7,14,()=>({s:.55+grassRandom()*.92}),grassRandom)
+    const tufts=wiese(scatter(3200,T.snow?T.W+1:7,T.snow?T.W+8:14,()=>({s:.55+grassRandom()*.92}),grassRandom))
     alpineGrass=instanced(tussock(),0x9ca05b,'tree',tufts,2200)
     alpineGrass.userData.matOpts.vertexColors=true
     alpineGrass.userData.castShadow=false
@@ -475,7 +585,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3))
     // Erst die Grundmenge (100 %), dahinter die Reserve für den Regler „Gras & Steinchen“ (bis 300 %)
     const more = (n, a, b, s0, s1) => { const size = r => () => ({ s: s0 + r() * s1 }), first = scatter(n, a, b, size(rnd)); return [first.length, building ? first : [...first, ...scatter(n * 2, a, b, size(rndMore), rndMore)]] }
-    const [nG, grassList] = more(11000, T.W + 2.5, T.W + 13, 0.7, 1), grassMesh = instanced(geo, 0x6f8f42, 'tree', grassList, nG)
+    const [nG, grassList] = (([n, list]) => [wiese(list.slice(0, n)).length, wiese(list)])(more(11000, T.W + 2.5, T.W + 13, 0.7, 1)), grassMesh = instanced(geo, 0x6f8f42, 'tree', grassList, nG)
     grassMesh.userData.matOpts.vertexColors = true
     const [nP, pebbles] = more(3200, 2.4, T.W + 2, 0.3, 1.1)
     detail.push(grassMesh, instanced(new THREE.DodecahedronGeometry(0.1), 0x5d4330, 'rock', pebbles, nP))
@@ -498,9 +608,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   const arrows = textTex(256, 128, (c, w, h) => { c.fillStyle = '#ff7b00'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffe45e'; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(i * 64 + 8, 110); c.lineTo(i * 64 + 32, 18); c.lineTo(i * 64 + 56, 110); c.fill() } })
   const sign = (s, text) => {
     const p = side(s, 0), grp = new THREE.Group(); grp.position.set(p.x, p.y, p.z); grp.rotation.y = p.yaw
-    for (const x of [-7, 7]) grp.add(box(0.35, 8, 0.35, 0x30343c, [x, 3, 0]))
+    for (const x of [-T.W - 1, T.W + 1]) grp.add(box(0.35, 8, 0.35, 0x30343c, [x, 3, 0]))
     const tex = textTex(1024, 128, (c, w, h) => { c.fillStyle = '#e63946'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '900 92px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + 6, w - 40) })
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.75), new THREE.MeshBasicMaterial({ map: tex })); b.position.y = 6.2; b.rotation.y = Math.PI; grp.add(b); root.add(grp)
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(T.W * 2 + 2, 1.75), new THREE.MeshBasicMaterial({ map: tex })); b.position.y = 6.2; b.rotation.y = Math.PI; grp.add(b); root.add(grp)
   }
   for (const f of T.feats) {
     if (f.type === 'start') decal(f.s, 2.5, checker) // Zielbogen + Startgatter baut moto/deko.js
@@ -551,7 +661,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   let puffI = 0
   function puff(x, y, z, s, vx, vz) {
     const p = puffs[puffI++ % puffs.length], r = () => Math.random() - 0.5
-    p.m.material.color.set((COLORS[style] || COLORS[styleBase(style)] || COLORS.toon).dirt).lerp(WHITE, 0.3); p.m.position.set(x + r() * 0.5, y + 0.2, z + r() * 0.5); p.m.visible = true
+    p.m.material.color.set(dirtCol()).lerp(WHITE, 0.3); p.m.position.set(x + r() * 0.5, y + 0.2, z + r() * 0.5); p.m.visible = true
     p.t = 0; p.life = 0.8 + Math.random() * 0.7; p.s = s * (0.7 + Math.random() * 0.6); p.vx = vx + r() * 2; p.vy = 0.6 + Math.random(); p.vz = vz + r() * 2
   }
   function stepPuffs(dt) {
@@ -576,7 +686,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   const slope = (x, z, yaw, d0, d1) => Math.atan((H(x + Math.sin(yaw) * d1, z + Math.cos(yaw) * d1) - H(x + Math.sin(yaw) * d0, z + Math.cos(yaw) * d0)) / (d1 - d0))
   const frame = trackFrame(T)
 
-  let bigBore=false,manual=false, bestLift=0, shiftUp=false, shiftDown=false
+  let bigBore=false,manual=false, bestLift=0, wheelieStufe=0, shiftUp=false, shiftDown=false
   const riderKeys=e=>{
     if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]')||workshop?.working||workshop?.test||!document.querySelector('#startOv.hidden'))return
     if(e.code==='KeyH'){manual=!manual;hud.toast(manual?'Manuell · Bild ↑ / ↓':'Automatik',1200)}
@@ -624,7 +734,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     b.vx *= 0.55; b.vz *= 0.55; b.vy = 4; b.cRoll = 0; b.cSide = Math.random() < 0.5 ? -1 : 1; b.cpv = 5 + Math.random() * 4
     audio.play('crash'); audio.play('boing'); fx.shake(0.7); fx.slowmo(0.35); dust(25); call('crash', why)
   }
-  const dirtCol = () => (COLORS[style] || COLORS[styleBase(style)] || COLORS.toon).dirt
+  // Im Schnee fliegt Schnee statt Erde
+  const schneeHier = () => T.snow ? T.snow[T.cell(b.x, b.z)] : 0
+  const dirtCol = () => schneeHier() > 0.5 && style !== 'neon' && style !== 'regen' ? 0xd9e3ee : (COLORS[style] || COLORS[styleBase(style)] || COLORS.toon).dirt
   const dust = (n, o = {}) => { for (let i = 0; i < Math.min(8, Math.ceil(n / 2)); i++) puff(b.x - Math.sin(b.yaw) * 0.8, b.y, b.z - Math.cos(b.yaw) * 0.8, n > 5 ? 1.3 : 0.8, b.vx * 0.2, b.vz * 0.2); clods(Math.max(1, Math.round(n / 3)), { size: 0.08, ...o }) }
   const clods = (n, o = {}) => fx.spawn(new THREE.Vector3(b.x - Math.sin(b.yaw) * 0.8, b.y + 0.15, b.z - Math.cos(b.yaw) * 0.8), { n, color: dirtCol(), speed: 3, size: 0.22, life: 0.6, up: 2, glow: false, ...o })
   // Roost: Gas am Hinterrad schleudert Dreck nach hinten oben
@@ -649,7 +761,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     else b.scrub=0
     b.pitch+=b.lift
     b.lift=0;b.liftRate=0;b.balanceMetres=0
-    b.ground = false; b.pv = arcRate(); b.yv = 0; air = { t: 0, pitch: 0, yaw: 0, trick: 0, whip: 0, armP: !(inp.throttle > 0) } }
+    b.ground = false; b.pv = arcRate(); b.yv = 0; air = { t: 0, pitch: 0, yaw: 0, trick: 0, whip: 0, whipT: 0, armP: !(inp.throttle > 0) } }
   // Sekunden bis zum Aufsetzen (höchstens 0,6): Flugkurve gegen den Boden voraus
   function airLeft() {
     for (let t = 0.1; t < 0.6; t += 0.1) if (b.y + b.vy * t - B.gravity * t * t / 2 <= H(b.x + b.vx * t, b.z + b.vz * t)) return t
@@ -658,7 +770,10 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
 
   let landK = 0, legsOut = 0
   const f0 = f => f.s + f.up + f.gap // Anfang des Landehangs
+  // Unten in der Schlucht (track: schlucht) = Sturz, danach geht es vor dem Sprung weiter
+  const imGraben = () => T.schlucht && T.schlucht[T.cell(b.x, b.z)] > 0.25 && T.feats.some(f => f.grund != null && b.y < f.grund + f.schlucht * 0.8 && Math.abs(lastS - f.s - f.up - f.gap / 2) < f.gap / 2 + 8)
   function land(dt) {
+    if (imGraben()) return crash('schlucht')
     const gp = slope(b.x, b.z, b.yaw, -0.7, 0.7), hd = Math.atan2(b.vx, b.vz)
     const yd = Math.hypot(b.vx, b.vz) > 2 ? Math.abs(wrap(b.yaw - hd)) : 0, bad = Math.max(Math.abs(wrap(b.pitch - gp)), yd * 0.8)
     const a = air
@@ -688,9 +803,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     audio.play(q ? 'land' : 'hard'); if (q === 2) audio.play('perfect')
     const flips = Math.floor((Math.abs(a.pitch) + 0.9) / (2 * Math.PI)), spins = Math.floor((Math.abs(a.yaw) + 0.7) / (2 * Math.PI)), names = []
     if (flips) names.push((flips > 1 ? flips + '× ' : '') + (a.pitch > 0 ? 'BACKFLIP' : 'FRONTFLIP'))
-    if (spins) names.push(spins * 360 + 'er'); else if (a.whip > 0.45) names.push('WHIP')
+    if (spins) names.push(spins * 360 + 'er'); else if (a.whip > 0.45) names.push(a.whipT > 0.9 ? 'FETTER WHIP' : 'WHIP')
     if (a.trick > 0.3) names.push(b.side ? 'NAC-NAC' : 'SUPERMAN')
-    let pts = a.t * 100 + flips * 1000 + spins * 800 + (a.whip > 0.45 && !spins ? 300 : 0) + a.trick * 600
+    let pts = a.t * 100 + flips * 1000 + spins * 800 + (a.whip > 0.45 && !spins ? 300 + 350 * a.whipT : 0) + a.trick * 600 // Whip: je länger quer, desto mehr
     if (a.t > 0.7 || names.length) {
       pts = Math.round(pts * [0.5, 1, 1.5][q] * g.combo / 10) * 10; g.score += pts; hud.pop('+' + pts)
       if (q) { g.combo = Math.min(8, g.combo + 1); comboT = 9 } else g.combo = 1
@@ -702,6 +817,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     if (miss) g.toast(miss > 0 ? 'ZU WEIT – früher vom Gas!' : 'ZU KURZ – mehr Schwung!', 1300)
     else if (!q) call('hard')
     const f = T.feats.find(f => f.bus && lastS > f.s + f.up && lastS < f.s + f.up + f.gap); if (f) call('bus')
+    if (T.feats.some(f => f.huette && Math.abs(lastS - f.s - f.up - f.gap / 2) < HUETTE.halb)) call('huette')
   }
 
   // ---------- Rennen: Gegner, Start, Runden, Platz ----------
@@ -825,7 +941,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   // Linie der KI-Fahrer (moto/race.js): zielt auf einen Punkt 9 m voraus, hält ihr Tempo-Profil (track.skill),
   // auf der Rampe und vor Vollgas-Sprüngen Gas. → { throttle, steer } für den Boden; in der Luft steuert der Aufrufer selbst
   function pilot() {
-    const p = frame(lastS + 9 + b.speed * 0.25, 0), want = Math.atan2(p.x - b.x, p.z - b.z), nf = T.feats.find(f => f.v0 && f.s + f.up > lastS && f.s - lastS < 40)
+    const zs = lastS + 9 + b.speed * 0.25, zi = Math.floor((((zs % T.L) + T.L) % T.L) / T.L * T.N) % T.N
+    const p = frame(zs, T.bank && T.bogen ? -T.bogen[zi] * T.W * LINIE : 0), want = Math.atan2(p.x - b.x, p.z - b.z), nf = T.feats.find(f => f.v0 && f.s + f.up > lastS && f.s - lastS < 40)
     let gas = nf?.gas ? 1 : 0.8
     if (SKILL) { // Tempo-Profil der Gegner halten, auf der Rampe Gas stehen lassen
       const onRamp = T.feats.some(f => f.max && lastS >= f.s - 1 && lastS <= f.s + f.up), over = b.speed - rivals.prof[Math.max(0, T.near[T.cell(b.x, b.z)])]
@@ -901,6 +1018,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     const sIn = auto ? 9 : ri.pad ? (B.padSteer ?? 9) : (B.steerIn ?? 9), sOut = auto || ri.pad ? sIn : (B.steerOut ?? sIn)
     b.steer += (st - b.steer) * Math.min(1, dt * (Math.abs(st) > Math.abs(b.steer) && st * b.steer >= 0 ? sIn : sOut))
     if (b.ground) {
+      if (imGraben()) return crash('schlucht')
       if (SKILL) cornerCheck(idx, c, dt)
       const front = slope(b.x, b.z, b.hd, 0, 1)
       if (front > 1.1) { if (b.speed > 8) return crash('wall'); b.speed = Math.min(b.speed, -1.5) }
@@ -913,6 +1031,10 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       b.speed = workshop?.test ? workshop.speed : b.speed + push * dt
       b.wh += (clamp(push * 0.009, -0.07, 0.09) - b.wh) * Math.min(1, dt * 7) // Vorderrad wird beim Gasgeben leicht, taucht beim Bremsen
       if(!workshop?.test&&wheelie(b,{weight:ri.weight,rear,lt:ri.lt,hold:lean&&!ri.weight},dt,gp))return crash('loop')
+      // Langer Wheelie: alle 25 m ein Bonus, der mit der Weite wächst
+      const stufe=Math.floor(b.balanceMetres/25)
+      if(!stufe)wheelieStufe=0
+      else if(stufe>wheelieStufe){wheelieStufe=stufe;const pts=150*stufe*g.combo;g.score+=pts;comboT=Math.max(comboT,6);hud.pop(`WHEELIE ${stufe*25} m +${pts}`);audio.play('beep')}
       if(b.lift<.08&&b.balanceMetres>0){
         if(b.balanceMetres>=3){
           const best=b.balanceMetres>bestLift
@@ -928,17 +1050,28 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
         const tp = T.pts[idx], off = (b.x - tp.x) * Math.cos(tp.yaw) - (b.z - tp.z) * Math.sin(tp.yaw)
         const d = wrap(tp.yaw - off * 0.025 - b.yaw) // zieht ganz leicht zur Ideallinie
         if (Math.abs(d) < 1) b.yaw += T.pts[idx].k * b.speed * dt * (SKILL ? 0.5 : 0.8) + (Math.abs(st) < 0.1 ? d * 1.6 * dt : 0)
+        // Steiler Anlieger (track.bank): je weiter außen, desto mehr drückt der Hang das Motorrad zurück in die Kurve.
+        // Wer einlenkt, wird voll getragen, ohne Lenken nur halb; wer bewusst nach außen lenkt, kommt raus
+        const sg = Math.sign(tp.k)
+        if (T.bank && sg && st * sg > -0.1) {
+          const trag = smooth(0.3, 0.9, -sg * off / T.W) * (st * sg > 0.1 ? 1 : 0.5), weg = clamp(-sg * wrap(b.hd - tp.yaw), 0, 0.6)
+          b.yaw += sg * trag * (0.35 * Math.abs(tp.k) * b.speed + 3 * weg) * dt
+        }
       }
       for (const f of T.feats) if (f.type === 'turbo' && onTrack && lastS >= f.s && lastS < f.end && b.speed > 2 && b.speed < f.speed) { b.speed = f.speed; audio.play('turbo'); fx.shake(0.2); dust(12) }
       // Reifen: Fahrtrichtung folgt dem Lenker nur, soweit der Grip reicht. Zu schnell = Hinterrad rutscht.
       let turn = 0
       if (Math.abs(b.speed) > 2) {
-        const bank = onTrack && idx >= 0 ? Math.min(BANK, Math.abs(T.pts[idx].k) * 20) * B.gravity : 0
+        let bank = onTrack && idx >= 0 ? Math.min(BANK, Math.abs(T.pts[idx].k) * 20) * B.gravity : 0
+        if (T.bank && bank) { const tp = T.pts[idx]; bank = Math.max(bank, T.steil(idx, (b.x - tp.x) * Math.cos(tp.yaw) - (b.z - tp.z) * Math.sin(tp.yaw)) * B.gravity) } // echte Schräge unter den Rädern
         // Vollgas kostet Seitenhalt: in der Kurve bricht das Heck aus
         // Handbremse: Hinterrad rutscht, das Heck darf weiter herum; nach dem Loslassen fängt es sich weich
         b.slide = hand ? 0.95 : Math.max(0.6, b.slide - dt * 0.8)
         // Anspruchsvolle Strecke: schon ab halbem Gas geht Seitenhalt verloren (voll auf: ein Viertel) – in der Kurve dosieren, am Ausgang aufdrehen
-        const max = (1-wet*.23)*(onTrack ? B.grip + bank : B.grip * 0.6) * (SKILL ? 1 - (B.gasSlip ?? 0.5) * clamp(b.gas - 0.5, 0, 0.5) : 1 - clamp(b.gas - B.cruise, 0, 1)) * (hand ? 0.6 : 1) * clamp(b.n, 0.3, 1.25) / Math.abs(b.speed), slip = clamp(wrap(b.yaw - b.hd), -b.slide, b.slide)
+        // Fahrlinie (track.lines): Anlieger außen und Rinne innen halten mehr, die lose Mitte weniger
+        let linie = 1
+        if (T.bogen && idx >= 0 && onTrack) { const tp = T.pts[idx], [au, inn, lose] = spuren(T.bogen[idx], (b.x - tp.x) * Math.cos(tp.yaw) - (b.z - tp.z) * Math.sin(tp.yaw)); linie = 1 + 0.16 * au + 0.09 * inn - 0.06 * lose }
+        const max = linie*(1-wet*.23)*(onTrack ? B.grip + bank : B.grip * 0.6) * (SKILL ? 1 - (B.gasSlip ?? 0.5) * clamp(b.gas - 0.5, 0, 0.5) : 1 - clamp(b.gas - B.cruise, 0, 1)) * (hand ? 0.6 : 1) * clamp(b.n, 0.3, 1.25) / Math.abs(b.speed), slip = clamp(wrap(b.yaw - b.hd), -b.slide, b.slide)
         if (hand && b.speed > 4 && Math.random() < 0.5) dust(2)
         b.yaw = b.hd + slip; turn = clamp(slip * 12, -max, max); b.hd += turn * dt
         b.speed -= Math.sign(b.speed) * Math.max(0, Math.abs(slip) - 0.08) * 12 * dt
@@ -975,6 +1108,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       b.yv = whipRate(off, b.yv, y*(1-home), B.airSpin, AS, b.y-H(b.x,b.z), b.vy, dt)
       b.pitch += b.pv * dt; b.yaw += b.yv * dt; air.pitch += b.pv * dt; air.yaw += b.yv * dt
       air.whip = Math.max(air.whip, Math.abs(wrap(b.yaw - hd)))
+      if (Math.abs(wrap(b.yaw - hd)) > 0.45) air.whipT += dt
       if(rear)b.pv-=4*dt
       b.weight += ((ri.weight || 0) - b.weight) * Math.min(1, dt * 8)
       if (trick) { if (!air.trick) b.side = Math.sign(st); air.trick += dt }
@@ -1019,7 +1153,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     const f = k => 1 - Math.exp(-dt * k)
     pst.whip += (clamp(whipOff() / 0.8, -1.25, 1.25) - pst.whip) * f(14)
     pst.x = b.x; pst.y = b.y; pst.z = b.z; pst.yaw = b.yaw; pst.pitch = b.pitch - Math.abs(pst.whip) * 0.12; pst.lift=b.lift; pst.fork=b.fork; pst.shock=b.shock
-    pst.roll = b.crash ? b.lean : clamp(b.lean-(!b.ground&&b.scrub?b.scrub*.30*Math.sin(Math.min(1,(air?.t||0)/.85)*Math.PI):0), -1.45, 1.45); pst.steer = b.steer; pst.sus = b.sus; pst.wh = b.wh || 0
+    pst.roll = b.crash ? b.lean : clamp(b.lean-pst.whip*(B.whipFlat||0)-(!b.ground&&b.scrub?b.scrub*.30*Math.sin(Math.min(1,(air?.t||0)/.85)*Math.PI):0), -1.45, 1.45); pst.steer = b.steer; pst.sus = b.sus; pst.wh = b.wh || 0
     pst.speed = b.speed; pst.gas = b.gas || 0; pst.air = b.ground ? 0 : 1; pst.trick = b.trick; pst.side = b.side || 0
     const corner = b.ground && Math.abs(b.steer) > 0.45 && Math.abs(b.speed) < 20
     pst.stand += ((b.ground&&(b.lift>.12||b.back>.3)?0:!b.ground ? 0.9 : Math.abs(b.speed) > 11 && Math.abs(b.steer) < 0.35 ? 1 : 0) - pst.stand) * f(5)
@@ -1043,6 +1177,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   function restyle() {
     applyStyle(ctx, style, quality)
     direction.apply(style)
+    berge?.apply(style)
   }
   const weather=atmosphere(root,stage,ctx)
   const mx = createMotoHud(stage, { race: raceOn, onReplay: () => { if (!replay.on) startReplay() }, onSkip: stopReplay })
@@ -1102,7 +1237,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     }
     for (const r of rings) r.scale.setScalar(1 + Math.sin(clock * 4) * 0.04)
     if (replay.on && renderReplay(dt)) {
-      aimSun(rpPoses[0].x, rpPoses[0].y, rpPoses[0].z); cullWorld()
+      aimSun(rpPoses[0].x, rpPoses[0].y, rpPoses[0].z); cullWorld(); berge?.folge(camera, drawEnd()); alpin?.update(clock + replay.t)
       deko.update(clock + replay.t, cheer > 0 || rpPoses[0].air ? 1 : 0, rpPoses[0], camera.position, drawEnd() + 5); blobs(rpPoses); lods()
       mx.update({ paused: false, lines: 0 })
       return
@@ -1148,7 +1283,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     // Gegner direkt vor der Linse (oder zwischen Kamera und Spieler) ausblenden, sonst füllen sie das Bild
     for (const rv of rivals.riders) rv.model.bike.visible = !fixedCam?.solo && (!!fixedCam || ego || !blocksView(rv.st))
     if (fixedCam) { const c = fixedCam; camera.position.set(c.x, c.y, c.z); camera.lookAt(c.tx, c.ty, c.tz); camera.fov = c.fov || 50; camera.updateProjectionMatrix(); r.visible = !model.noRider }
-    aimSun(b.x, b.y, b.z); cullWorld()
+    aimSun(b.x, b.y, b.z); cullWorld(); berge?.folge(camera, drawEnd()); alpin?.update(clock)
     deko.update(clock, cheer, b, camera.position, drawEnd() + 5); blobs(livePoses); lods()
     // Motorklang mit Gängen (am Start: Gas = Drehzahl im Leerlauf)
     const thr=b.gas||0, revvingAtGate=race.phase==='start'
@@ -1196,9 +1331,12 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       const bm = modelSpec(B.model, { size: 2.1 })
       if (bm) {
         try {
-          const obj = await loadModel(bm.url, { spec, ...bm })
+          const obj = bm.zerlegen ? await zerlegtesMotorrad(bm, { spec, fein: true }) : await loadModel(bm.url, { spec, ...bm })
           for (const c of model.bike.children) if (c !== model.rider && !(bm.keepWheels && (c === model.wf || c === model.wr))) c.visible = false
-          steerPivot(model, obj); model.bike.add(obj); model.spin = wheelsOf(obj); model.custom = obj; model.noRider = bm.rider === false
+          echtesMotorrad(obj); steerPivot(model, obj)
+          const griffe = model.bars.userData.grips, lenkung = model.steer?.pivot
+          if (griffe && lenkung) { const teile = bedienteile(griffe, 0xffbf22); teile.updateMatrixWorld(true); lenkung.attach(teile) }
+          model.bike.add(obj); model.spin = wheelsOf(obj); model.custom = obj; model.noRider = bm.rider === false
         } catch (e) { reportModelError(e, hud) }
       }
       // Gegner-Modelle (spec.race.models: Liste): reihum auf die KI-Fahrer verteilt, Fahrer bleibt
@@ -1206,9 +1344,9 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if (rms.length) for (const r of rivals.riders) {
         const ms = rms[r.k % rms.length]
         try {
-          const obj = await loadModel(ms.url, { spec, ...ms })
+          const obj = ms.zerlegen ? await zerlegtesMotorrad(ms, { spec }) : await loadModel(ms.url, { spec, ...ms })
           for (const c of r.model.bike.children) if (c !== r.model.rider) c.visible = false
-          steerPivot(r.model, obj); r.model.bike.add(obj); r.model.spin = wheelsOf(obj)
+          echtesMotorrad(obj); steerPivot(r.model, obj); r.model.bike.add(obj); r.model.spin = wheelsOf(obj)
         } catch (e) { reportModelError(e, hud); break }
       }
       // Boden, Fahrbahn, Himmel, Deko aus dem Spec; fehlt etwas, bleibt der Standard (Meldung + Fehlerkarte)
@@ -1216,6 +1354,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
       if (gs) { try { groundTex = { set: await loadTextureSet(gs.texture, { spec, gs }), spec: gs } } catch (e) { reportModelError(e, hud, 'Boden fehlt – Standard genommen') } }
       if (ts) { try { trackTex = { set: await loadTextureSet(ts.texture, { spec, gs: ts }), spec: ts } } catch (e) { reportModelError(e, hud, 'Fahrbahn fehlt – Standard genommen') } }
       if (W.sky) { try { ctx.sky = await loadSky(W.sky, { spec }) } catch (e) { reportModelError(e, hud, 'Himmel fehlt – Standard genommen') } }
+      if (T.snow) { try { [schneeTex, felsTex] = await Promise.all(['lib:schnee', 'lib:fels'].map(id => loadTextureSet(id, { spec, gs: { texture: id } }))) } catch (e) { reportModelError(e, hud, 'Schnee-Bild fehlt – glatte Farbe genommen') } }
       if (W.scenery) await loadScenery(W.scenery)
       applyTerrain(); applyTrack()
       paint(); showDetail(); poseAll(0);
@@ -1264,7 +1403,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     },
     // Hub „Sofort anwenden“: Gelände-Boden, Fahrbahn und Himmel live tauschen (null = Standard)
     async setGround(v) { const gs = groundSpec(v); groundTex = gs ? { set: await loadTextureSet(gs.texture, { spec, gs }), spec: gs } : null; applyTerrain(); restyle(); return true },
-    async setTrackSurface(v) { const ts = groundSpec(v); trackTex = ts ? { set: await loadTextureSet(ts.texture, { spec, gs: ts }), spec: ts } : null; applyTrack(); restyle(); return true },
+    async setTrackSurface(v) { const ts = groundSpec(v); trackTex = ts ? { set: await loadTextureSet(ts.texture, { spec, gs: ts }), spec: ts } : null; if (T.snow) applyTerrain(); applyTrack(); restyle(); return true },
     async setSky(v) { ctx.sky = v ? await loadSky(v, { spec }) : null; restyle(); return true },
     world: () => ({ ground: groundTex?.set.dir || null, track: trackTex?.set.dir || null, sky: !!ctx.sky, scenery: scenery.map(o => o.userData.model?.url), ribbon: !!ribbon?.visible }),
     dispose() { direction.dispose(); tracks.dispose(); weather.dispose();window.removeEventListener('keydown',riderKeys);workshop?.dispose(); fx.clear(); mx.dispose(); scene.remove(root); loeseLichter(ctx); root.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.() }) },

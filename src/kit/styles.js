@@ -2,7 +2,7 @@
 // Jeder Stil hat eine Basis (toon | lowpoly | realistic): sie bestimmt die Material-Art (Material-Feinheiten je Stil in makeMaterial). Kits fragen styleBase(style),
 // Bild-Listen wie styles: ['realistic'] gelten auch für Stile mit dieser Basis (styleIn).
 import * as THREE from 'three/webgpu'
-import { fog as fogNode, rangeFogFactor, densityFogFactor, exponentialHeightFogFactor, uniform, max, min, float, pow, saturate, dot, normalView, positionViewDirection, vec2, vec3, vec4, Fn, cameraProjectionMatrix, cameraViewMatrix, positionWorld, positionView, fwidth, abs, fract, smoothstep, mix, texture, uv, materialColor, materialEmissive, materialRoughness, normalWorld, mx_noise_float, step, positionLocal, positionGeometry, cameraPosition } from 'three/tsl'
+import { fog as fogNode, rangeFogFactor, densityFogFactor, exponentialHeightFogFactor, uniform, max, min, float, pow, saturate, dot, normalView, positionViewDirection, vec2, vec3, vec4, Fn, cameraProjectionMatrix, cameraViewMatrix, positionWorld, positionView, fwidth, abs, fract, smoothstep, mix, texture, uv, materialColor, materialEmissive, materialRoughness, normalWorld, mx_noise_float, step, positionLocal, positionGeometry, cameraPosition, attribute } from 'three/tsl'
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'
 import { PREFS, shadowsOn, pick } from './prefs.js'
 import { atLeast, tierShadowSize } from './tiers.js'
@@ -145,6 +145,24 @@ function surface(m, style, role) {
     m.colorNode = vec4(materialColor.rgb.mul(float(0.93).add(wn(p, 0.25, 2.2).mul(0.12))), 1)
   }
 }
+// Gemischter Boden (matOpts.mix, Gelände der Alpen-Strecke): Vertex-Wert `mischung` = (Schnee, Fels, Erde), je 0..1, liegt über
+// dem normalen Boden. mix: { snow, rock, dirt } = Bilder (oder null), rs/rr/rd = Kacheln je UV-Einheit, hell = Helligkeit der Erde,
+// wiese: true = Grundboden ist Gras.
+// Realistisch mit Fotos + großen Wiesen-Flecken gegen sichtbare Kacheln, andere Stile mit glatten Farben.
+function mischeBoden(m, style, base, X) {
+  const a = attribute('mischung', 'vec3'), echt = base === 'realistic', nacht = style === 'neon' || style === 'regen' ? 0.28 : 1
+  const bild = (tex, r, k, farbe) => echt && tex ? texture(tex, uv().mul(r)).rgb.mul(k * nacht) : vec3(...farbe.map(v => v * nacht))
+  let c = (m.colorNode || materialColor).rgb
+  if (echt && X.wiese && !lowDetail) {
+    const w = smoothstep(-0.35, 0.4, mx_noise_float(positionWorld.mul(0.03)).add(mx_noise_float(positionWorld.mul(0.17)).mul(0.35)))
+    c = c.mul(mix(vec3(1.95, 1.55, 1.05), vec3(1.2, 1.32, 1.0), w))
+  }
+  if (echt && X.dirt) c = mix(c, bild(X.dirt, X.rd, X.hell || 1, [0.2, 0.12, 0.07]), a.z)
+  c = mix(c, bild(X.rock, X.rr, 1.15, [0.3, 0.29, 0.28]), a.y)
+  c = mix(c, bild(X.snow, X.rs, 1.8, [0.86, 0.91, 0.98]), a.x)
+  m.colorNode = vec4(c, 1)
+  if (echt) m.roughnessNode = mix(m.roughnessNode || materialRoughness, float(0.6), a.x)
+}
 // Flach (Low-Poly/Miniatur): statt des Bilds nur seine Mittelwert-Farbe (kleinste Mip-Stufe) – Flächen bleiben einfarbig
 const flatColor = (map, sat = 1, gain = 1) => {
   const c = materialColor.rgb.mul(texture(map, vec2(0.5, 0.5)).level(16).rgb)
@@ -282,6 +300,8 @@ export function makeMaterial(style, role, opts = {}) {
   if (style === 'retro') m.vertexNode = snapVertex()
   if (base === 'realistic' && !opts.emissive && !lowDetail) weather(m, style, role)
   if (!opts.emissive && !opts.vertexColors && !m.colorNode && !lowDetail) surface(m, style, role)
+  if (opts.mix) mischeBoden(m, style, base, opts.mix)
+  opts.nodes?.(m, style, base) // eigene Feinheiten eines Bauteils (z. B. Stoff der Fahrer-Kleidung)
   m.userData.role = role
   return m
 }

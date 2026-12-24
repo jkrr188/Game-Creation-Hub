@@ -56,7 +56,7 @@ function findGrips(parts) {
   })
   for (const s of [-1, 1]) {
     const own = pts.filter(v => v.x * s > 0); if (own.length < 6) return null
-    const edge = Math.max(...own.map(v => v.x * s)), tip = own.filter(v => v.x * s > edge - 0.04), back = Math.min(...tip.map(v => v.z))
+    const edge = own.reduce((m, v) => Math.max(m, v.x * s), 0), tip = own.filter(v => v.x * s > edge - 0.04), back = tip.reduce((m, v) => Math.min(m, v.z), 9) // reduce: feine Modelle haben zu viele Ecken für Math.max(...)
     const end = mean(tip.filter(v => v.z < back + 0.05)), usual = new THREE.Vector3(s * 0.963, 0.053, -0.267).normalize()
     const inner = own.filter(v => { const d = edge - v.x * s; return d > 0.07 && d < 0.17 && Math.hypot(v.y - end.y, v.z - end.z) < 0.05 })
     const dir = inner.length >= 3 ? end.clone().sub(mean(inner)).normalize() : usual.clone()

@@ -26,6 +26,7 @@ export const HALTUNGEN = {
   stuetz: { f: [[52, 58, 30, 0], [54, 60, 32, 0], [56, 60, 32, 0], [58, 60, 32, 0]], d: [0, 14, 4, 12, 8] },
   kugel: { f: [[44, 48, 26, 7], [44, 50, 28, 1], [46, 50, 28, -4], [50, 50, 28, -9]], d: [2, 26, 16, 24, 20] },
   patrone: { f: [[44, 52, 22, 0], [50, 58, 28, 0], [62, 74, 40, 0], [66, 76, 42, 0]], d: [4, 30, 20, 26, 18] },
+  lenker: { f: [[8, 40, 26, 2], [64, 76, 46, 0], [68, 76, 46, 0], [70, 74, 44, 0]], d: [6, 26, 18, 30, 34] }, // Motorrad: Faust um den Griff, Zeigefinger am Hebel
 }
 
 const Q = new THREE.Quaternion(), E = new THREE.Euler()
@@ -108,6 +109,33 @@ function spiegeln(G) {
   for (const k of ['position', 'normal']) { const a = g.attributes[k].array; for (let i = 0; i < a.length; i += 3) a[i] *= -1 }
   const I = g.index.array; for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t }
   return g
+}
+
+// Handschuh in einer Haltung eingefroren, ohne Gelenke (z. B. Motorrad-Fahrer): linke Hand im Handgelenk-System, x spiegeln = rechts.
+// farbe({ haut, gelenk, oben, teil }) → Hex je Ecke: haut = Handschuh selbst (oben = −1 Handfläche … 1 Handrücken), sonst
+// aufgesetztes Teil (teil = Name aus FARBE). Die Verdeckung steckt schon in den Eckenfarben.
+export function handStarr(haltung, farbe) {
+  const G = handGeometrie().links, A = G.attributes, n = A.position.count, eins = V(1, 1, 1)
+  const kette = qs => { const M = ruhe.map((r, i) => new THREE.Matrix4().compose(r.p, qs[i], eins)); for (let i = 1; i < M.length; i++) M[i].premultiply(M[ruhe[i].e]); return M }
+  const R = kette(ruhe.map(r => r.q)), B = kette(gelenke(haltung)).map((m, i) => m.multiply(R[i].invert()))
+  const namen = Object.keys(FARBE), töne = namen.map(k => new THREE.Color(FARBE[k])), f = new THREE.Color(), p = V(), q = V(), s = V(), t = V()
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) {
+    p.fromBufferAttribute(A.position, i); q.fromBufferAttribute(A.normal, i); s.set(0, 0, 0); t.set(0, 0, 0)
+    let summe = 0, best = 0, gelenk = 0
+    for (let k = 0; k < 4; k++) {
+      const w = A.skinWeight.array[i * 4 + k], j = A.skinIndex.array[i * 4 + k]; if (!w) continue
+      summe += w; if (w > best) { best = w; gelenk = j }
+      s.addScaledVector(eins.copy(p).applyMatrix4(B[j]), w); t.addScaledVector(eins.copy(q).transformDirection(B[j]), w)
+    }
+    s.divideScalar(summe || 1).toArray(pos, i * 3); t.normalize().toArray(nor, i * 3)
+    let teil = null
+    if (i >= ECKEN) { f.fromBufferAttribute(A.color, i); let d = 9; töne.forEach((c, k) => { const e = Math.abs(c.r - f.r) + Math.abs(c.g - f.g) + Math.abs(c.b - f.b); if (e < d) { d = e; teil = namen[k] } }) }
+    f.setHex(farbe({ haut: i < ECKEN, gelenk, oben: q.y, teil })).multiplyScalar(0.45 + 0.55 * A.vw.array[i * 2 + 1]).toArray(col, i * 3)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  g.setIndex(new THREE.BufferAttribute(G.index.array.slice(), 1)); return g
 }
 
 // Grobe Hand für Retro und Low-Poly: je Fingerglied ein Klotz, Handfläche ein Kasten – hängt an denselben Gelenken, alle Haltungen gelten

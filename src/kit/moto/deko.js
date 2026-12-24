@@ -15,7 +15,7 @@ const E = new THREE.Euler(), Q = new THREE.Quaternion(), M = new THREE.Matrix4()
 export const faceTrack = (yaw, d) => Math.atan2(-Math.sign(d) * Math.cos(yaw), Math.sign(d) * Math.sin(yaw))
 
 // Sammelt Teile (mit Farbe je Teil) und verschmilzt sie je Schlüssel zu einem Mesh mit Vertex-Farben
-function builder() {
+export function builder() {
   const parts = new Map()
   const api = {
     add(geo, color, key, pos, rot = [0, 0, 0], scale = [1, 1, 1], uvm = false) {
@@ -73,7 +73,7 @@ const SHIRTS = [0xe63946, 0xf1faee, 0x1d3557, 0xffb703, 0x2a9d8f, 0xff6b9d, 0x8a
 export function buildDeko({ T, root, rnd, side, spec, startS, gateS }) {
   const W = T.W, B = builder(), out = { cams: [], zones: [], crowd: [] } // zones = Plätze ohne Bäume (Tribünen, Lager) · crowd = Zuschauer-Abschnitte { s0, s1, sd } (TV-Kameras meiden sie)
   const H = T.height
-  const free = (x, z, m = 0.3) => T.lat[T.cell(x, z)] >= W + m
+  const free = (x, z, m = 0.3) => T.lat[T.cell(x, z)] >= W + m && !(T.schlucht?.[T.cell(x, z)] > 0.02) // nichts in die Schlucht stellen
   const inst = (geo, n, role, color, list = null) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial(), n); m.userData.role = role; m.userData.matOpts = { color: color ?? 0xffffff }; m.frustumCulled = false; root.add(m); return m }
   // ---------- Absteckstäbe + Flatterband ----------
   const stakes = [], tapeP = [], tapeC = []

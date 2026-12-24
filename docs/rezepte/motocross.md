@@ -35,6 +35,13 @@ Helmsicht (`camera: 'ego'`) einstellbar über `bike.cam: { fov: 76, maxFov: 84, 
 Fahrgefühl (freiwillig, ohne Angabe wie bisher): `bike.steerIn` / `bike.steerOut` (Standard 9) = wie weich der Lenker der Tastatur folgt (4/6 = ruhig), `bike.padSteer` (9) dasselbe für Controller, `bike.turnFade` (0.02) = Lenkung wird mit Tempo sanfter, `bike.gasSlip` (0.5) = Seitenhalt-Verlust bei Vollgas in Kurven (nur `track.skill`), `bike.padAssist` = eigene Landehilfe mit Controller (sonst `assist`). Autopilot lenkt immer direkt. `bike.gasUp` (z. B. 6) = Gas geht beim Durchdrücken sofort ganz auf (Arcade; ohne Angabe weich wie bisher).
 Große Sprünge mit weitem Tempo-Fenster (nur `track.skill`): `track.landing` (1) = Landehang länger, `track.hit` (0.45) = wo das geplante Tempo aufsetzt; je Sprung auch `long` / `hit`. Beispiel `landing: 2, hit: 0.3, slow: 0.85` = von gut 80 % Tempo bis Vollgas im Hang. Gelände: `track.hills` (1) = Hügel neben der Strecke, `track.base` (1) = wie stark die Strecke selbst rollt. Feste Längen für Geraden (`['S', 280, …]`) gelten als Mindestlänge; ein Layout aus zwei gleichen Hälften schließt immer sauber.
 
+Alpen (Berge, Schnee, Höhenmeter): `world: { berge: true, alpin: true }`, `graphics: { draw: 380 }`, `track: { snow: { from: 7, to: 10.5 }, rand: 0.35, lines: true }` und Geraden mit Steigung:
+```js
+['S', 260, [{ run: 26, type: 'double', up: 14, h: 2.6, landH: 4.2, fill: true }], { paar: 'quer', grade: 0.06 }],  // rauf
+['S', 300, [{ run: 34, type: 'double', up: 15, h: 3.4, schlucht: 9 }, { run: 24, type: 'double', up: 15, h: 3, huette: true }], { paar: 'lang' }],
+['S', 260, [{ run: 30, type: 'double', up: 18, h: 4.6, landH: 5.4, gas: 1, fill: true }], { paar: 'quer', grade: -0.06 }], // runter
+```
+
 Böden: Gelände `gras_wild`, `gras_kurz`, `waldboden`, `sand`, `schnee`; Fahrbahn `schlamm_reifenspuren`, `schlamm_nass`, `erde_trocken`, `piste_steinig`, `lehm_rissig`, `kies`.
 Wüste: Gelände `sand`, Fahrbahn `piste_steinig`, Abend-Himmel. Winter: Gelände `schnee`, Fahrbahn `schlamm_nass`.
 Deko-Modelle: `world.scenery: [{ url: 'assets/<name>/model.glb', size: 12, along: 120, side: 18, rotateY: 90 }]`.
