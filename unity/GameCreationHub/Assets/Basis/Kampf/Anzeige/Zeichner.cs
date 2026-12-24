@@ -148,6 +148,7 @@ namespace Kampf
             }
             switch (name)
             {
+                case "saum": { float k = Mathf.Clamp01((r - .92f) / .5f); return k * k; } // wie rand, nur ganz außen
                 case "rand": { float k = Mathf.Clamp01((r - .55f) / .85f); return k * k * (3 - 2 * k); }
                 case "links": { float k = 1 - u; return k * k * (3 - 2 * k); }
                 case "unten": { float k = 1 - v; return k * k * (3 - 2 * k); }
