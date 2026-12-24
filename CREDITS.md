@@ -152,3 +152,7 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 
 - `Anzeige/Resources/Schrift/Aileron-*.ttf`: Schrift „Aileron“ (Regular, SemiBold, Heavy) – Sora Sagano / dotcolon – CC0 1.0 – über das npm-Paket `@fontsource/aileron` 5.3.1 (geändert: woff2 → ttf)
 - Schritte, Funk, Zurufe, Wind, Feuer, ferne Schüsse (`Spieler/KlangBau.cs`): gerechnet, eigener Code, MIT
+## Unity-Fassung Pass 17 (`unity/GameCreationHub/Assets/Spiele/rallye/`)
+
+- Stimme des Beifahrers in `Resources/rallye/*.ogg`: vorab erzeugt mit `unity/werkzeuge/rallye-ansagen.py`, Sprachmodell Coqui VITS „de/css10/vits-neon“ von NeonGecko – BSD-3-Clause – https://github.com/coqui-ai/TTS (Umwandlung: https://github.com/k2-fsa/sherpa-onnx, Apache-2.0), gelernt aus CSS10 Deutsch (LibriVox-Aufnahmen, gemeinfrei). Das Modell selbst liegt nicht im Repo
+- Strecken, Fahrwerk, Motorklang, Kurvenzeichen: eigener Code, MIT
