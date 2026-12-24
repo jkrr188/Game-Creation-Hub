@@ -1,6 +1,5 @@
-import {brief} from './quality.js'
 import { chatOffen, setzeLeisten, werkstattOffen } from './bereiche.js'
-import { available, context, combine, read } from './modules.js'
+import { preferences, projektNotizen } from './einstellungen.js'
 import { stufenWahl, warteKarte, karte, zusammenfassung } from './rueckfragen.js'
 // Chat mit Claude Code – nur wenn der Hub über den lokalen Starter läuft (tools/hub-server.mjs).
 // Zeigt live, was Claude tut, fasst Arbeitsschritte zusammen und bietet „Rückgängig“ pro Auftrag.
@@ -15,8 +14,7 @@ const MODE_HINT = {
   meisterwerk: 'Opus, sehr viel Denken + mehrere Agenten. Gilt nur für den nächsten Auftrag, danach wieder Normal. Braucht viel Limit.',
 }
 const TYPEN = ['neu', 'feature', 'gefuehl', 'level', 'look', 'fehler', 'sonst'] // Auftragsarten wie in tools/auftrag.mjs
-const SUGGEST_UNITY = ['Mach das Licht stimmungsvoller, wie kurz vor Sonnenuntergang', 'Die Steuerung soll sich direkter anfühlen', 'Füge Staub und Funken bei Treffern und Landungen hinzu', 'Erklär mir kurz, wie das Spiel aufgebaut ist']
-const SUGGEST = ['Mach die Gegner schneller und aggressiver', 'Neue Waffe: Flammenwerfer mit kurzer Reichweite', 'Füge eine Nacht-Arena mit Scheinwerfern hinzu', 'Erklär mir kurz, wie das Spiel aufgebaut ist']
+const SUGGEST = ['Mach das Licht stimmungsvoller, wie kurz vor Sonnenuntergang', 'Die Steuerung soll sich direkter anfühlen', 'Füge Staub und Funken bei Treffern und Landungen hinzu', 'Erklär mir kurz, wie das Spiel aufgebaut ist']
 
 // 'claude-opus-5-6' → 'Opus 5.6'; Unbekanntes und Haiku (nur Hilfsarbeiten) → ''
 const modellName = id => { const [, n, a, b] = String(id).match(/^claude-(opus|sonnet|fable)-(\d+)(?:-(\d{1,2}))?(?!\d)/) || []; return n ? n[0].toUpperCase() + n.slice(1) + ' ' + a + (b ? '.' + b : '') : '' }
@@ -32,7 +30,7 @@ async function api(path, data) {
 let waiting = false
 function waitAndReload() {
   if (waiting) return; waiting = true
-  const tick = async () => { try { if ((await fetch('/api/ping')).ok) { saveDraft(); window.__hotSnapshot?.(); return location.reload() } } catch { } setTimeout(tick, 2000) }
+  const tick = async () => { try { if ((await fetch('/api/ping')).ok) { saveDraft(); return location.reload() } } catch { } setTimeout(tick, 2000) }
   setTimeout(tick, 1500)
 }
 let offen = null // Auftrag, der gerade auf Rückfragen wartet: { text, li }
@@ -69,21 +67,10 @@ function markdown(text) {
   return box
 }
 
-export function startChat(project, editor) {
-  if (!TOKEN) return
+// spiel = { game, rows } (Beschreibung und Regler aus src/hub/unity.js)
+export function startChat(project, { game, rows }) {
   const app = document.getElementById('app')
   app.classList.add('local')
-  // Bauen: Neues Spiel (Studio) · Bausteine (Workbench) · Versionen (Forge); Mehr: Technik
-  const bau = document.getElementById('bauKnoepfe'), create = document.getElementById('newGame')
-  const desk = bau.querySelector('.desk-open'), forge = bau.querySelector('.forge-launch'), technik = document.getElementById('technikBtn')
-  bau.hidden = false
-  // Unity-Spiele: Bausteine, Versionen und Technik arbeiten mit der WebGL-Vorschau, die es dort nicht gibt
-  const unity = editor.runtime === 'unity'
-  technik.hidden = desk.hidden = forge.hidden = unity
-  bau.classList.toggle('einer', unity)
-  const werkbank = async abschnitt => (await import('./workbench.js')).openWorkbench(project, editor, input.value, abschnitt)
-  desk.onclick = () => werkbank(0)
-  technik.onclick = () => werkbank(2)
   const el = h('aside', 'chat'); el.id = 'chat'; el.setAttribute('aria-label', 'Chat mit Claude')
   el.innerHTML = `
     <div class="chat-head">
@@ -143,51 +130,10 @@ export function startChat(project, editor) {
   const log = $('chatLog'), input = $('chatIn')
   const fragenWahl = stufenWahl()
   $('chatSend').before(fragenWahl)
-  window.addEventListener('sw-idea',async e=>(await import('./studio.js')).openStudio(api,e.detail))
-  create.onclick = async () => (await import('./studio.js')).openStudio(api, input.value)
-  if (!unity) import('./forge.js').then(m => m.mountForge({ project, editor, input, launch: forge, api }))
-  const local = h('button', 'local-match')
-  local.type = 'button'; local.hidden = true
-  // Fast path for compatible modules. Editing code still requires Send.
-  const instant=h('button','instant-module')
-  instant.type='button';instant.hidden=true
-  local.onclick=()=>desk.click()
-  input.after(instant)
-  const proposal=()=>combine(suggestions.filter(([,pattern])=>pattern.test(input.value)))
-  instant.onclick=()=>{
-    const ui=editor.controls()
-    if(!ui?.apply||ui.comparing)return
-    const plan=proposal()
-    const rows=editor.rows.filter(row=>Object.hasOwn(plan.values,row.key))
-    if(plan.conflicts.length||rows.some(row=>row.restart))return
-    const before=rows.map(row=>[row,read(editor.game,row.key)])
-    for(const row of rows)ui.apply(row,plan.values[row.key])
-    const undo=h('button','ghost sm','Rückgängig')
-    undo.type='button'
-    undo.onclick=()=>{
-      if(ui.comparing)return
-      for(const [row,value] of before)if(read(editor.game,row.key)===plan.values[row.key])ui.apply(row,value)
-      undo.remove()
-    }
-    const note=h('li','m',instant.textContent+' · lokal aktiv. '+(editor.runtime==='moto'&&/whip/i.test(input.value)?'In der Luft A/D halten, vor der Landung loslassen. ':''))
-    note.append(undo);log.append(note);scroll()
-    input.value='';match()
-  }
-  input.after(local)
-  const suggestions = available(editor.runtime, editor.rows)
-  function match() {
-    const names = suggestions.filter(([, pattern]) => pattern.test(input.value)).map(([name]) => name)
-    const p=proposal()
-    instant.hidden=!names.length||!!p.conflicts.length||editor.rows.some(r=>r.restart&&Object.hasOwn(p.values,r.key))
-    instant.textContent='Direkt spielen · '+names.join(' + ')
-    local.hidden = !names.length
-    local.textContent = 'Lokal prüfen · ' + names.join(' + ')
-  }
-  input.addEventListener('input', match)
-  input.form.addEventListener('submit', () => { instant.hidden=local.hidden = true })
+  window.addEventListener('sw-idea',async e=>(await import('./studio.js')).openStudio(e.detail))
+  document.getElementById('newGame').onclick = async () => (await import('./studio.js')).openStudio(input.value)
   let busy = false, act = null, offset = 0, liveBubble = null, steps = null, models = {}, efforts = {}, ultra = false, mode = 'normal', limits = null, baseTitle = document.title
   try { input.value = sessionStorage.getItem(DRAFT) || ''; sessionStorage.removeItem(DRAFT) } catch { }
-  match()
   // Werte aus dem Hub („An Claude geben“): ins Feld schreiben, nicht selbst senden.
   // detail: Text oder { text, typ } – der Typ geht beim nächsten Senden mit, solange das Feld nicht geleert wurde.
   let entwurfTyp = null
@@ -196,12 +142,11 @@ export function startChat(project, editor) {
     const d = e.detail, t = String(typeof d === 'string' ? d : d?.text || '').trim(); if (!t) return
     entwurfTyp = typeof d === 'object' && TYPEN.includes(d?.typ) ? d.typ : input.value.trim() ? entwurfTyp : null
     input.value = input.value.trim() ? input.value.trimEnd() + '\n\n' + t : t
-    match()
     zeigeChat(true)
     input.focus(); input.setSelectionRange(input.value.length, input.value.length); input.scrollTop = input.scrollHeight
   })
 
-  // Auftrag von außen (z. B. „Einbauen lassen“ im Assets-Reiter): Joni hat ausdrücklich geklickt → direkt senden.
+  // Auftrag von außen (z. B. „Beheben“ in der Checkliste): Joni hat ausdrücklich geklickt → direkt senden.
   // Arbeitet Claude gerade, landet er im Feld und wird nicht gesendet.
   // detail: Text oder { text, typ, fix: { punkt }, done } – läuft über send() (mit Spiel-Rahmen und Kennung), ohne Rückfragen.
   addEventListener('spielwerk:send', async e => {
@@ -250,19 +195,10 @@ export function startChat(project, editor) {
   }
   setInterval(() => showLimits(), 60000) // alte Werte ausblenden
   const scroll = () => { if (pinned) log.scrollTop = log.scrollHeight }
-  try {
-    const pending = sessionStorage.getItem('studio-next')
-    if (pending) {
-      sessionStorage.removeItem('studio-next')
-      const draft = JSON.parse(pending)
-      if (draft.slug === project) dispatchEvent(new CustomEvent('spielwerk:draft', { detail: { text: draft.text, typ: draft.typ } }))
-    }
-  } catch { /* Auch ohne Sitzungsspeicher bleibt der Chat nutzbar. */ }
-  const client=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
   // extra: { antworten } aus den Rückfragen-Karten oder { annahmen: true } (ohne Antworten: Claude nennt seine Annahmen),
   // { typ } (Auftragsart von der Quelle), { fix: { punkt } } (Fertig-Checkliste), { develop: true } (Studio)
-  const post = (text, { develop, typ, fix, ...extra } = {}) => api('/api/chat', { text, project, context: context(project, editor), client,
-    quality: { ...brief(project, editor, text), develop: develop === true }, ...(typ ? { typ } : {}), ...(fix ? { fix } : {}), ...extra })
+  const post = (text, { develop, typ, fix, ...extra } = {}) => api('/api/chat', { text, project, context: projektNotizen(game, rows),
+    quality: { budget: preferences().budget, develop: develop === true }, ...(typ ? { typ } : {}), ...(fix ? { fix } : {}), ...extra })
   const send = async (text, extra) => { const r = await post(text, extra); if (r.error) add({ role: 'error', text: r.error }); return !r.error }
 
   // ---------- Rückfragen vor dem Auftrag ----------
@@ -275,7 +211,7 @@ export function startChat(project, editor) {
     const ende = antworten => { if (offen !== runde) return; fragenWeg(); return antworten?.length ? send(text, { antworten, typ }).then(ok => { if (!ok && !input.value.trim()) input.value = text }) : direkt(text, typ) }
     runde.li = warteKarte(() => ende())
     log.append(runde.li); pinned = true; scroll()
-    const r = await api('/api/fragen', { text, project, context: context(project, editor), stufe: fragenWahl.querySelector('select').value })
+    const r = await api('/api/fragen', { text, project, context: projektNotizen(game, rows), stufe: fragenWahl.querySelector('select').value })
     if (offen !== runde) return // inzwischen übersprungen oder neuer Auftrag
     if (!r.fragen?.length) return ende() // keine Fragen oder Fehler: nie aufhalten
     const k = karte(r.fragen, { los: ende, skip: () => ende() })
@@ -322,7 +258,7 @@ export function startChat(project, editor) {
       if (m.usage?.cost != null) sl.title = `Entspricht etwa ${m.usage.cost.toLocaleString('de-DE', { minimumFractionDigits: 2 })} $ API-Preis (bei deinem Abo nur zur Orientierung)`
       li.append(sl)
       if (m.files?.length) { const ul = h('ul', 'files'); for (const f of m.files) ul.append(h('li', null, f)); li.append(ul) }
-      if (unity && m.ok && m.files?.length) { const b = h('button', 'ghost sm strong', 'Spielen'); b.type = 'button'; b.title = 'Startet das Spiel in einem eigenen Fenster'; b.onclick = () => dispatchEvent(new CustomEvent('spielwerk:spielen')); li.append(b, ' ') }
+      if (m.ok && m.files?.length) { const b = h('button', 'ghost sm strong', 'Spielen'); b.type = 'button'; b.title = 'Startet das Spiel in einem eigenen Fenster'; b.onclick = () => dispatchEvent(new CustomEvent('spielwerk:spielen')); li.append(b, ' ') }
       if (m.snap) { const b = h('button', 'ghost sm', 'Rückgängig'); b.title = 'Alle Dateien auf den Stand vor diesem Auftrag zurücksetzen'; b.onclick = () => undo(m.snap, b); li.append(b) }
     } else {
       li.textContent = m.text
@@ -342,9 +278,9 @@ export function startChat(project, editor) {
   }
   function empty() {
     const li = h('li', 'm welcome')
-    li.append(h('p', null, unity ? 'Beschreib, was sich am Spiel ändern soll. Claude arbeitet direkt in deinem Repo, das Spiel wird danach neu gebaut.' : 'Beschreib, was sich am Spiel ändern soll. Claude arbeitet direkt in deinem Repo, die Vorschau lädt danach neu.'))
+    li.append(h('p', null, 'Beschreib, was sich am Spiel ändern soll. Claude arbeitet direkt in deinem Repo, das Spiel wird danach neu gebaut.'))
     const row = h('div', 'suggest')
-    for (const s of unity ? SUGGEST_UNITY : SUGGEST) { const b = h('button', 'chip', s); b.type = 'button'; b.onclick = () => { input.value = s; input.focus() }; row.append(b) }
+    for (const s of SUGGEST) { const b = h('button', 'chip', s); b.type = 'button'; b.onclick = () => { input.value = s; input.focus() }; row.append(b) }
     li.append(row); log.append(li)
   }
   function errorCard(text, fix) {
@@ -451,7 +387,7 @@ export function startChat(project, editor) {
         verlauf.forEach(add); setBusy(ev.busy, ev.kind || 'run'); pinned = true; log.scrollTop = log.scrollHeight
         try{
           const next=JSON.parse(sessionStorage.getItem('studio-develop'))
-          if(next?.slug===project&&/^(studio|unity)-/.test(project)){
+          if(next?.slug===project){
             sessionStorage.removeItem('studio-develop')
             if(ev.busy||limitLevel()==='rot'){dispatchEvent(new CustomEvent('spielwerk:draft',{detail:{text:next.text,typ:'neu'}}))}
             else send(next.text,{develop:true,typ:'neu'}).then(ok=>{if(!ok)dispatchEvent(new CustomEvent('spielwerk:draft',{detail:{text:next.text,typ:'neu'}}))})
@@ -467,13 +403,13 @@ export function startChat(project, editor) {
       else if (ev.type === 'activity') { if (busy) showActivity(ev.a, ev.live) }
       else if (ev.type === 'settings') showSettings(ev)
       else if (ev.type === 'limits') showLimits(ev)
-      else if (ev.type === 'build' && !ev.ok) errorCard('Das Spiel lässt sich gerade nicht bauen. Die Vorschau zeigt den letzten guten Stand:\n' + ev.err, 'Der Bau ist fehlgeschlagen. Bitte repariere das:\n' + ev.err)
-      else if (ev.type === 'reload') { saveDraft(); window.__hotSnapshot?.(); location.reload() }
+      else if (ev.type === 'build' && !ev.ok) errorCard('Das Spiel lässt sich gerade nicht bauen. Es bleibt beim letzten guten Stand:\n' + ev.err, 'Der Bau ist fehlgeschlagen. Bitte repariere das:\n' + ev.err)
+      else if (ev.type === 'reload') { saveDraft(); location.reload() }
     }
     es.onerror = () => { $('chatState').textContent = 'Verbindung weg, warte …'; if (es.readyState === EventSource.CLOSED) waitAndReload() }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = baseTitle })
-  // Der Dienst prüft das Spiel in einem eigenen Browser: kurzer Hinweis, die Vorschau pausiert solange (main.js)
+  // Der Dienst prüft das Spiel: kurzer Hinweis, die Checkliste zeigt es auch
   let pruefAn = false
   function pruefHinweis(v) {
     $('pruefHint').hidden = !v
@@ -481,7 +417,7 @@ export function startChat(project, editor) {
     pruefAn = v; dispatchEvent(new CustomEvent('spielwerk:pruefung', { detail: { v } }))
   }
 
-  // Fehler im Spiel selbst: als Karte zeigen, mit „reparieren lassen“.
+  // Fehler in der Oberfläche des Hubs: als Karte zeigen, mit „reparieren lassen“.
   // Höchstens eine Karte für Laufzeitfehler; weitere zählen nur hoch.
   let errCard = null, errCount = 0
   const gameError = msg => {
@@ -525,7 +461,7 @@ export function startChat(project, editor) {
     bs[i].focus()
   })
   $('chatAmpel').onclick = () => { const o = $('ampelInfo').hidden; $('ampelInfo').hidden = !o; $('chatAmpel').setAttribute('aria-expanded', o) }
-  $('chatNew').onclick = async () => { if (confirm(`Neues Gespräch für „${editor.game.title}“ beginnen? Nur dieser Verlauf wird geleert, das Spiel und die anderen Gespräche bleiben.`)) await api('/api/new', { project }) }
+  $('chatNew').onclick = async () => { if (confirm(`Neues Gespräch für „${game.title}“ beginnen? Nur dieser Verlauf wird geleert, das Spiel und die anderen Gespräche bleiben.`)) await api('/api/new', { project }) }
   $('chatSave').onclick = async () => { $('chatState').textContent = 'speichert …'; const r = await api('/api/save', {}); if (r.error) add({ role: 'error', text: r.error }); status() }
   syncChat()
   connect()

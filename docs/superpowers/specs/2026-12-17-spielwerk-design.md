@@ -1,5 +1,7 @@
 # Spielwerk – Design
 
+> Veraltet: beschreibt den Hub mit Browser-Spielen, die am 24.12.2026 entfernt wurden (letzter Stand: Commit `5f1dc3b`).
+
 Stand: 17.12.2026 · Status: Entwurf, wartet auf Freigabe
 
 ## 1. Absicht und Warum

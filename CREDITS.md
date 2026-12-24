@@ -1,15 +1,11 @@
 # Credits
 
 ## Code-Bibliotheken
-- three.js 0.187.0 – MIT – https://threejs.org
-  - davon Grafik-Zusätze (TSL): FSR 1 (Portierung von AMD FidelityFX Super Resolution 1, © Advanced Micro Devices – MIT – https://github.com/GPUOpen-Effects/FidelityFX-FSR), TAAU/TRAA, SSR, SSGI, Godrays (nach three-good-godrays – MIT), Lensflare, CSM, GTAO, SMAA, FXAA – alle MIT
-- Rapier (@dimforge/rapier3d-compat 0.21.0) – Apache-2.0 – https://rapier.rs
-- nipplejs 1.0.4 – MIT
 - esbuild 0.28 – MIT
-- WebXR Input Profiles (`@webxr-input-profiles/assets` 1.0.20, Handmodell „generic-hand“, © 2019 Amazon) – MIT – https://github.com/immersive-web/webxr-input-profiles – Grundform und Gelenke der Ego-Hände in `src/kit/foot/hand-daten.js` (umgerechnet, für Unity auch in `unity/GameCreationHub/Assets/Basis/Kampf/Modelle/waffen.*`; Handschuh, Ärmel und Haltungen eigene Arbeit), Lizenztext in `src/kit/foot/hand-LICENSE.txt`
+- Electron – MIT – https://www.electronjs.org (Fenster der Hub-App, wird beim ersten Start geladen)
 
 ## Textur-Bibliothek (`assets/library/`, alle CC0)
-Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com), CC0, auf 1024 px verkleinert, Vorschaubilder 256 px.
+Fotos/Scans von Poly Haven (https://polyhaven.com), CC0, auf 1024 px verkleinert, Vorschaubilder 256 px.
 ### Gelände
 - `erde_trocken` „Erde, trocken“ – Poly Haven `dirt` von Charlotte Baglioni – CC0 – https://polyhaven.com/a/dirt
 - `schlamm_nass` „Schlamm, nass“ – Poly Haven `brown_mud_03` von Rob Tuytel – CC0 – https://polyhaven.com/a/brown_mud_03
@@ -73,14 +69,7 @@ Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com),
 - `abendrot` „Belfast Sunset (Pure Sky)“ – Dimitrios Savva, Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/belfast_sunset_puresky
 
 ## Assets
-- Alle Modelle außer der Handform (siehe oben) sind prozedural (Code in `src/kit/models.js`, `src/kit/foot/` – Waffen, Soldaten – und `src/kit/bau/` – Häuser, Möbel, Stadtviertel), MIT.
-- Schrift: Rubik (Google Fonts) – OFL.
-- Pixelschrift „Straßenblock“ (Anzeige im Stil Retro) – eigene Arbeit, Punktbilder in `tools/pixelschrift.py` – CC0 → src/kit/pixelschrift.js
-- Honda CRF 250 4 stroke dirt-bike von moto man 135 (CC-BY 4.0, https://sketchfab.com/3d-models/honda-crf-250-4-stroke-dirt-bike-15207bdc3a6f47039c85efb7b3ce3f88) → games/dreckflug-mx/assets/honda-crf-250-4-stroke-dirt-bike/
-- 2 stroke dirt-bike von moto man 135 (CC-BY 4.0, https://sketchfab.com/3d-models/2-stroke-dirt-bike-703c2391f70c47bea4f86412c8b4738b) → games/dreckflug-mx/assets/2-stroke-dirt-bike/
-- Dirt Bike von KobieCaestecker (CC-BY 4.0, https://sketchfab.com/3d-models/dirt-bike-792295f9b1c347a09d776edab55f997e) → games/dreckflug-mx/assets/dirt-bike/
-- Mid poly dirt bike von danilloribeiro (CC-BY 4.0, https://sketchfab.com/3d-models/mid-poly-dirt-bike-3009c80ec6cc47fcaad27cf96f2a0822) → games/dreckflug-mx/assets/mid-poly-dirt-bike/
-- Grass 001 von ambientCG (CC0, https://ambientcg.com/a/Grass001) → games/dreckflug-mx/assets/grass-001/
+- 2 stroke dirt-bike von moto man 135 (CC-BY 4.0, https://sketchfab.com/3d-models/2-stroke-dirt-bike-703c2391f70c47bea4f86412c8b4738b) → unity/werkzeuge/motorrad-quelle/ (Vorlage für `unity/werkzeuge/motorrad-zerlegen.py`)
 - Brown Mud Dry von Rob Tuytel (CC0, https://polyhaven.com/a/brown_mud_dry) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/lehm_locker/
 - Aerial Mud 1 von Rob Tuytel (CC0, https://polyhaven.com/a/aerial_mud_1) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/reifenspuren/
 - Farm Soil von Amal Kumar (CC0, https://polyhaven.com/a/farm_soil) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/lehm_fest/
@@ -150,6 +139,7 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Fernstufen gerechnet mit meshoptimizer 1.3.0 (© Arseny Kapoulkine) – MIT – https://github.com/zeux/meshoptimizer (nur Werkzeug, nicht im Spiel)
 ## Unity-Fassung Ego-Shooter (`unity/GameCreationHub/Assets/Basis/Kampf/`)
 
+- WebXR Input Profiles (`@webxr-input-profiles/assets` 1.0.20, Handmodell „generic-hand“, © 2019 Amazon) – MIT – https://github.com/immersive-web/webxr-input-profiles – Grundform und Gelenke der Ego-Hände in `unity/GameCreationHub/Assets/Basis/Kampf/Modelle/waffen.*` (umgerechnet; Handschuh, Ärmel und Haltungen eigene Arbeit), Lizenztext in `unity/werkzeuge/hand-LICENSE.txt`
 - `Anzeige/Resources/Schrift/Aileron-*.ttf`: Schrift „Aileron“ (Regular, SemiBold, Heavy) – Sora Sagano / dotcolon – CC0 1.0 – über das npm-Paket `@fontsource/aileron` 5.3.1 (geändert: woff2 → ttf)
 - Schritte, Funk, Zurufe, Wind, Feuer, ferne Schüsse (`Spieler/KlangBau.cs`): gerechnet, eigener Code, MIT
 - Waffen in der Ego-Ansicht: `Basis/Kampf/Modelle/netze/`, umgerechnet mit `unity/werkzeuge/waffen-modelle.py`. An allen geändert: Maßstab und Lage, in Teile zerlegt, Texturen verkleinert, Schriftzüge und Marken entfernt, teils nachgedunkelt.

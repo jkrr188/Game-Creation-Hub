@@ -1,7 +1,6 @@
 // Inspektor der Werkstatt: Regler-Zeilen, einklappbare Gruppen, Suche, Voreinstellungen, A/B-Vergleich.
-// Eintrag: { group, key: 'bike.topSpeed', label, min, max, step, show?, unit?, hint?, type?: 'range'|'toggle'|'choice'|'tiles', options?, swatch?, invert?, restart?, digits? }
-// 'tiles' = Bild-Auswahl (Kacheln, z. B. Art-Style); swatch: { key: [3 Farben] } bis ein Vorschaubild da ist (api.thumb(key, url))
-// min/max/step sind Rohwerte (wie in game.js); bei invert: true gelten sie für die Anzeige (Anzeige = show / Wert).
+// Eintrag: { group, key: 'werte.motorrad.tempo', label, min, max, step, show?, unit?, hint?, type?: 'range'|'toggle'|'choice', options?, invert?, restart?, digits? }
+// min/max/step sind Rohwerte (wie in werte.json); bei invert: true gelten sie für die Anzeige (Anzeige = show / Wert).
 // Bedienung eines Zahlenfelds (wie Blender/Figma): ziehen = verstellen (Shift fein), klicken = tippen,
 // Pfeiltasten = 1 Schritt (Strg = 10), Doppelklick = Standard. Gelber Strich links = geändert, Pfeil vor dem Feld = zurücksetzen.
 // Auswahl: bis 3 kurze Einträge (≤ 6 Zeichen, z. B. Auto/An/Aus) als Segment-Schalter, sonst als Ausklappliste – immer in der Zeile.
@@ -29,7 +28,7 @@ const fromDisp = (r, d) => r.invert ? show(r) / d : d / show(r)
 const toSlider = (r, v) => r.invert ? toDisp(r, v) : v
 const fromSlider = (r, s) => r.invert ? fromDisp(r, s) : s
 const digits = r => { if (r.digits != null) return r.digits; const s = r.invert ? r.step : r.step * show(r); return !s || s >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(s) - 1e-9)) }
-export const fmt = (r, v) => kind(r) === 'toggle' ? (v ? 'an' : 'aus') : kind(r) === 'choice' || kind(r) === 'tiles' ? (r.options.find(o => o[0] === v)?.[1] ?? String(v))
+export const fmt = (r, v) => kind(r) === 'toggle' ? (v ? 'an' : 'aus') : kind(r) === 'choice' ? (r.options.find(o => o[0] === v)?.[1] ?? String(v))
   : toDisp(r, v).toLocaleString('de-DE', { minimumFractionDigits: digits(r), maximumFractionDigits: digits(r), useGrouping: false })
 const clean = n => +(+n).toPrecision(6)
 export const same = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a)) : Object.is(a, b)
@@ -38,22 +37,13 @@ export const same = (a, b) => typeof a === 'number' && typeof b === 'number' ? M
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
 const svg = d => `<svg viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`
 export const ICON = {
-  // Neu starten (Spiel) und „wirkt erst nach Neustart“: Kreis im Uhrzeigersinn mit Start-Dreieck. Zurücksetzen: Pfeil gegen den Uhrzeigersinn.
-  restart: svg('<path d="M13.2 8.6A5.2 5.2 0 1 1 11.6 4.3"/><path d="M12.2 1.9v2.8H9.4"/><path d="M6.6 5.9v4.4L10 8.1z" class="fc"/>'),
   reset: svg('<path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2"/><path d="M3 2.6v2.6h2.6"/>'),
   chevron: svg('<path d="M6 4l4 4-4 4"/>'),
-  search: svg('<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L13.5 13.5"/>'),
   x: svg('<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>'),
   check: svg('<path d="M3.2 8.4l3 3 6.6-6.8"/>'),
   save: svg('<path d="M3 2.5h8l2.5 2.5v8.5h-10.5z"/><path d="M5.5 2.5v3.5h5v-3.5M5.5 13.5v-4h5v4"/>'),
   trash: svg('<path d="M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.6 9h5.8l.6-9"/>'),
   compare: svg('<path d="M8 2v12"/><path d="M2.5 4h4v8h-4z"/><path d="M9.5 4h4v8h-4z" stroke-dasharray="1.6 1.4"/>'),
-  sliders: svg('<path d="M2.5 4.5h11M2.5 11.5h11"/><circle cx="6" cy="4.5" r="1.6" class="f"/><circle cx="10.5" cy="11.5" r="1.6" class="f"/>'),
-  eye: svg('<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>'),
-  keys: svg('<rect x="1.5" y="4" width="13" height="8" rx="1.5"/><path d="M4 6.5h1M7.5 6.5h1M11 6.5h1M5 9.5h6"/>'),
-  box: svg('<path d="M8 1.8l5.5 3v6.4L8 14.2l-5.5-3V4.8z"/><path d="M2.5 4.8L8 7.8l5.5-3M8 7.8v6.4"/>'),
-  gauge: svg('<path d="M2.5 11a5.5 5.5 0 1 1 11 0"/><path d="M8 11l2.5-3.5"/>'),
-  camera: svg('<path d="M2 5h2.5l1.2-1.5h4.6L11.5 5H14v7.5H2z"/><circle cx="8" cy="8.6" r="2.3"/>'),
 }
 let uid = 0
 const nextId = p => p + ++uid
@@ -70,7 +60,7 @@ export function control(r, value, onChange) {
   const mk = h('span', 'mk'); mk.setAttribute('aria-hidden', 'true')
   const lab = h('label', 'tl'); lab.htmlFor = id; const lt = h('span', 'tl-t', r.label); lt.title = r.label; lab.append(lt)
   // „Wirkt erst nach Neustart“: kleines Text-Schild (kein Pfeil – Pfeile heißen hier immer „zurücksetzen“)
-  if (r.restart) { const t = h('span', 'tag', 'Neustart'); t.title = 'Wirkt erst nach „Neu starten“ (Knopf oben)'; lab.append(t) }
+  if (r.restart) { const t = h('span', 'tag', 'Neustart'); t.title = 'Wirkt erst beim nächsten Start des Spiels'; lab.append(t) }
   const def = () => fmt(r, r.def) + (r.unit && k === 'range' ? ' ' + r.unit : '')
   const rst = h('button', 'rst'); rst.type = 'button'; rst.innerHTML = ICON.reset; rst.setAttribute('aria-label', r.label + ' zurücksetzen')
   rst.onclick = () => onChange(r.def)
@@ -81,38 +71,11 @@ export function control(r, value, onChange) {
   const ctl = h('div', 'tctl')
   row.append(mk, lab, rst, ctl)
   let set
-  const extra = {}
   if (k === 'toggle') {
     const sw = h('button', 'switch'); sw.type = 'button'; sw.id = id; sw.setAttribute('role', 'switch')
     sw.append(h('i')); sw.onclick = () => onChange(!value); describe(sw, hint?.id)
     ctl.append(sw)
     set = v => { sw.setAttribute('aria-checked', !!v) }
-  } else if (k === 'tiles') {
-    // Bild-Auswahl (Art-Style): Kacheln mit Vorschaubild (oder Farbverlauf, solange es keins gibt) + Name, Pfeiltasten wie eine Radiogruppe
-    const now = h('span', 'tiles-now'); ctl.append(now)
-    const grid = h('div', 'tiles'); grid.id = id; grid.setAttribute('role', 'radiogroup'); grid.setAttribute('aria-label', r.label); describe(grid, hint?.id)
-    const tiles = new Map()
-    for (const [v, t, tip] of r.options) {
-      // tileGroups: { key: 'Überschrift' } → kleine Zwischen-Überschrift vor dieser Kachel (z. B. Basis Realistisch/Toon/Low-Poly)
-      if (r.tileGroups?.[v]) { const sub = h('span', 'tile-sub', r.tileGroups[v]); sub.setAttribute('aria-hidden', 'true'); grid.append(sub) }
-      const b = h('button', 'tile'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.k = v; b.title = tip ? `${t} – ${tip}` : t
-      const th = h('span', 'thumb'); th.setAttribute('aria-hidden', 'true')
-      const sw = r.swatch?.[v]; if (sw) th.style.background = `linear-gradient(165deg, ${sw[0]} 0 38%, ${sw[1]} 38% 62%, ${sw[2]} 62%)`
-      const img = h('img'); img.alt = ''; img.hidden = true; img.decoding = 'async'; th.append(img)
-      b.append(th, h('span', 'tn', t)); grid.append(b); tiles.set(String(v), { b, img })
-    }
-    const val = kk => r.options.find(o => String(o[0]) === kk)?.[0]
-    grid.onclick = e => { const b = e.target.closest('.tile'); if (b) onChange(val(b.dataset.k)) }
-    grid.onkeydown = e => {
-      const bs = [...grid.querySelectorAll('.tile')], i = Math.max(0, bs.indexOf(document.activeElement))
-      const cols = Math.max(1, bs.filter(b => b.offsetTop === bs[0].offsetTop).length)
-      const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols, Home: -i, End: bs.length - 1 - i }[e.key]; if (d === undefined) return
-      e.preventDefault(); const n = bs[Math.max(0, Math.min(bs.length - 1, i + d))]; n.focus(); onChange(val(n.dataset.k))
-    }
-    lab.onclick = e => { e.preventDefault(); grid.querySelector('[tabindex="0"]')?.focus() }
-    row.classList.add('has-tiles'); row.append(grid)
-    set = v => { for (const [kk, { b }] of tiles) { const on = kk === String(v); b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1 } now.textContent = fmt(r, v) }
-    extra.thumb = (kk, url) => { const t = tiles.get(String(kk)); if (!t || !url) return; t.img.src = url; t.img.hidden = false; t.b.classList.add('shot') }
   } else if (k === 'choice' && useSeg(r)) {
     const seg = segmented(r.options, value, v => onChange(v), r.label); seg.el.id = id; seg.el.classList.add('trow-seg'); describe(seg.el, hint?.id)
     ctl.append(seg.el); lab.onclick = e => { e.preventDefault(); seg.el.querySelector('[tabindex="0"]')?.focus() }
@@ -191,7 +154,7 @@ export function control(r, value, onChange) {
   // Doppelklick auf den Namen = Standard
   lab.addEventListener('dblclick', e => { e.preventDefault(); onChange(r.def) })
   if (hint) row.append(hint)
-  const api = { ...extra, el: row, r, set(v) { value = v; set(v); const ch = !same(v, r.def); row.classList.toggle('changed', ch); rst.disabled = !ch; rst.title = ch ? 'Zurück auf ' + def() + ' (Doppelklick auf den Wert)' : 'Standard' } }
+  const api = { el: row, r, set(v) { value = v; set(v); const ch = !same(v, r.def); row.classList.toggle('changed', ch); rst.disabled = !ch; rst.title = ch ? 'Zurück auf ' + def() + ' (Doppelklick auf den Wert)' : 'Standard' } }
   api.set(value)
   return api
 }
@@ -214,7 +177,7 @@ export function segmented(items, current, onPick, label) {
 }
 
 // ---------- Gruppen ----------
-// rows: Einträge mit group; o = { value(r), apply(r, v), closedKey, extra?(group, body) }. Einträge mit type 'custom' bringen el mit.
+// rows: Einträge mit group; o = { value(r), apply(r, v), closedKey }.
 export function mountGroups(root, rows, o) {
   const closed = new Set(store.list(o.closedKey).filter(x => typeof x === 'string'))
   const ctl = new Map(), groups = new Map()
@@ -232,9 +195,8 @@ export function mountGroups(root, rows, o) {
       g.setOpen = setOpen
       setOpen(!closed.has(r.group))
       tg.onclick = () => { const op = body.hidden; setOpen(op); op ? closed.delete(r.group) : closed.add(r.group); store.set(o.closedKey, [...closed]) }
-      gr.onclick = () => { for (const x of g.rows) if (x.type !== 'custom' && !same(o.value(x), x.def)) o.apply(x, x.def) }
+      gr.onclick = () => { for (const x of g.rows) if (!same(o.value(x), x.def)) o.apply(x, x.def) }
     }
-    if (r.type === 'custom') { r.el.dataset.search ??= [r.label, r.group, r.search].filter(Boolean).join(' ').toLowerCase(); g.body.append(r.el); continue }
     g.rows.push(r)
     const c = control(r, o.value(r), v => o.apply(r, v)); ctl.set(r.key, c); g.body.append(c.el)
   }
@@ -251,7 +213,7 @@ export function mountGroups(root, rows, o) {
 }
 
 // ---------- Spiel-Werte ----------
-// Vor dem Start: gespeicherte Werte anwenden, wenn der Standard in game.js noch derselbe ist.
+// Vor dem Start: gespeicherte Werte anwenden, wenn der Standard in werte.json noch derselbe ist.
 export function loadTune(slug, game) {
   const rows = (Array.isArray(game.tune) ? game.tune : []).filter(r => r && typeof r.key === 'string' && getPath(game, r.key) !== undefined)
     .map(r => ({ group: 'Werte', ...r, def: getPath(game, r.key) }))
@@ -268,8 +230,8 @@ export function loadTune(slug, game) {
 export const presetKey = slug => 'spielwerk-presets:' + slug
 
 // Werte-Panel: Werkzeugleiste (Voreinstellung, A/B), Gruppen, Fußzeile.
-// ctx = { slug, game, live(), api(), restart(), bar?: Element für die Werkzeugleiste (bleibt oben stehen), onCompare?(on),
-//         datei?: wohin Claude die Werte schreibt, name?(r): Name des Werts dort }
+// ctx = { slug, game, api(), bar?: Element für die Werkzeugleiste (bleibt oben stehen), onCompare?(on),
+//         datei: wohin Claude die Werte schreibt, name?(r): Name des Werts dort }
 export function mountTune(root, foot, rows, ctx) {
   root.textContent = ''; foot.textContent = ''
   const barRoot = ctx.bar || root
@@ -279,7 +241,7 @@ export function mountTune(root, foot, rows, ctx) {
     const e = h('div', 'empty')
     e.append(h('b', null, 'Noch keine Regler'), h('p', null, 'Schreib Claude im Chat: „Gib dem Spiel Regler für …“'))
     root.append(e); foot.hidden = true; if (ctx.bar) ctx.bar.hidden = true
-    return { refresh() { }, started() { }, rows, setAB() { }, get comparing() { return false } }
+    return { refresh() { }, rows, setAB() { }, get comparing() { return false } }
   }
   foot.hidden = false
   const value = r => getPath(ctx.game, r.key)
@@ -304,24 +266,10 @@ export function mountTune(root, foot, rows, ctx) {
   const abBack = h('button', 'btn sm', 'Zurück zu A'); abBack.type = 'button'; abBack.id = 'abBack'
   abNote.append(h('b', 'abpill', 'B'), h('span', 'abtx', 'Standardwerte laufen'), abBack)
   barRoot.append(bar, form, abNote)
-  // ---- Neustart-Hinweis ----
-  const note = h('div', 'tnote'); note.hidden = true; note.setAttribute('role', 'status')
-  const noteTxt = h('span'), noteBtn = h('button', 'btn sm', 'Neu starten'); noteBtn.type = 'button'
-  noteBtn.onclick = () => ctx.restart()
-  note.append(noteTxt, noteBtn)
-  root.append(note)
-  let built = new Map()
-  const started = () => { built = new Map(rows.filter(r => r.restart).map(r => [r.key, value(r)])); syncNote() }
-  function syncNote() {
-    const open = rows.filter(r => r.restart && built.has(r.key) && !same(value(r), built.get(r.key)))
-    note.hidden = !open.length
-    if (open.length) noteTxt.textContent = open.length === 1 ? `${open[0].label} wirkt erst nach Neustart.` : `${open.map(r => r.label).join(', ')} wirken erst nach Neustart.`
-  }
   // Wert setzen; persist = false beim A/B-Vergleich (nur vorführen, nichts speichern)
   function setVal(r, v, persist = true) {
-    setPath(ctx.game, r.key, v); const live = ctx.live(); if (live && live !== ctx.game) setPath(live, r.key, v)
-    if (!r.restart) { try { ctx.api()?.retune?.(r.key, v) } catch (e) { console.error('retune', e) } }
-    else syncNote()
+    setPath(ctx.game, r.key, v)
+    ctx.api().retune()
     if (persist) {
       const all = store.obj(KEY)
       if (same(v, r.def)) delete all[r.key]; else all[r.key] = { v, d: r.def }
@@ -343,7 +291,7 @@ export function mountTune(root, foot, rows, ctx) {
   all.onclick = () => { for (const r of changed()) apply(r, r.def) }
   give.onclick = async () => {
     const list = changed(); if (!list.length || ab) return
-    const text = `Übernimm diese Werte fest in ${ctx.datei || `games/${ctx.slug}/game.js`}:\n` + list.map(r => {
+    const text = `Übernimm diese Werte fest in ${ctx.datei}:\n` + list.map(r => {
       const u = r.unit && kind(r) === 'range' ? ' ' + r.unit : ''
       const disp = kind(r) === 'range' && (r.show || r.invert) ? ` (${r.label}: ${fmt(r, r.def)} → ${fmt(r, value(r))}${u})` : ` (${r.label})`
       return `- ${ctx.name?.(r) ?? r.key} ${JSON.stringify(r.def)} → ${JSON.stringify(value(r))}${disp}`
@@ -415,7 +363,7 @@ export function mountTune(root, foot, rows, ctx) {
   bAB.onclick = () => setAB(!ab)
   abBack.onclick = () => { setAB(false); bAB.focus() }
   addEventListener('keydown', e => {
-    if (e.code !== (ctx.game.runtime === 'moto' ? 'F9' : 'KeyV') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input,textarea,select,[contenteditable]')) return
+    if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input,textarea,select,[contenteditable]')) return
     if (!changed().length && !ab) return
     e.preventDefault(); setAB(!ab)
   })
@@ -428,8 +376,8 @@ export function mountTune(root, foot, rows, ctx) {
     bAB.disabled = !n && !ab
     G.refresh(); if (!ab) fillSel(); else bDel.disabled = true
   }
-  refresh(); started()
-  return { refresh, rows, started, apply, groups: G.groups, setAB, get comparing() { return !!ab } }
+  refresh()
+  return { refresh, rows, apply, groups: G.groups, setAB, get comparing() { return !!ab } }
 }
 
 // ---------- Suche über alle Einstellungen ----------

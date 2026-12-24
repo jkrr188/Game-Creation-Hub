@@ -1,5 +1,5 @@
 // Infizierte ansehen: node figuren.cjs <posen.json|-> <zielordner> [reihe …] [--nah] [--winkel=grad] [--stufe=0..2] [--nacht]
-// „-“ = Ruhelage aller neun Varianten. Braucht playwright (global) und three aus node_modules des Hubs
+// „-“ = Ruhelage aller neun Varianten. Braucht playwright (global) und three (nicht mehr dabei: `npm i --no-save three@0.187.0`)
 const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright'), http = require('http'), fs = require('fs'), path = require('path')
 const M = path.resolve(__dirname, '../../GameCreationHub/Assets/Basis/Figuren/Modelle/Infizierte'), N = process.env.THREE || '/home/user/Game-Creation-Hub/node_modules', PORT = +(process.env.PORT || 8171)
 const [posen, ziel, ...rest] = process.argv.slice(2), zahl = (n, v) => +(rest.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? v)

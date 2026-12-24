@@ -1,5 +1,5 @@
 {
- "hinweis": "Erzeugt von tools/unity/export-haeuserkampf.mjs – nicht von Hand ändern. Unity: X = Ost, Y = oben, Z = Nord, Meter, Grad.",
+ "hinweis": "Quelle der Schauplätze (früher aus dem Browser-Spiel erzeugt). Unity: X = Ost, Y = oben, Z = Nord, Meter, Grad.",
  "mission": "s2",
  "grenze": {
   "min": [

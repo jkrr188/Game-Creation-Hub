@@ -1,5 +1,5 @@
 // Insel ansehen (Kontrollbild, nicht HDRP): node insel.cjs <insel.json> <zielordner> [--nur=0,1,2,3,4] [--zeit=nacht|abend|beide]
-// insel.json schreibt insel/Los.cs. Braucht playwright (global) und three aus node_modules des Hubs
+// insel.json schreibt insel/Los.cs. Braucht playwright (global) und three (nicht mehr dabei: `npm i --no-save three@0.187.0`)
 const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright'), http = require('http'), fs = require('fs'), path = require('path')
 const W = path.resolve(__dirname, '../../..'), N = process.env.THREE || '/home/user/Game-Creation-Hub/node_modules', PORT = +(process.env.PORT || 8171)
 const [daten, ziel, ...rest] = process.argv.slice(2), opt = (n, v) => rest.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? v
