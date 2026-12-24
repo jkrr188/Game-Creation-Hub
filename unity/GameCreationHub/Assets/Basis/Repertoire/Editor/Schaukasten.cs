@@ -65,7 +65,7 @@ namespace Basis.Repertoire
                 Tafeln("material", da.Where(e => e.art == "material").ToArray(), 2, 2, ZeigeMaterial);
                 Tafeln("modell", da.Where(e => e.art == "modell").ToArray(), 3, 2, ZeigeModell);
                 Tafeln("decal", da.Where(e => e.art == "decal").ToArray(), 3, 2, ZeigeAufkleber);
-                if (nur.Contains("fern")) Fern(RepertoireKatalog.Alle.Where(e => e.gruppe == "baeume" && RepertoireKatalog.Vorhanden(e.id)).OrderBy(e => e.id, StringComparer.Ordinal).ToArray());
+                if (nur.Contains("fern")) Fern(RepertoireKatalog.Alle.Where(e => (e.gruppe == "baeume" || e.id == "busch_laub") && RepertoireKatalog.Vorhanden(e.id)).OrderBy(e => e.id, StringComparer.Ordinal).ToArray());
                 if (nur.Length == 0 || nur.Contains("verwittern")) Landschaft(null);
                 // Ohne Auswahl eine Stimmung je Art, sonst dauert es zu lange; mit -nur himmel alle.
                 RepertoireEintrag[] himmel = da.Where(e => e.art == "himmel").ToArray();

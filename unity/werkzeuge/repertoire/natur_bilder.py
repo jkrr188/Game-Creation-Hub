@@ -106,7 +106,9 @@ def main(a):
     elif a[0] == 'fern':
         id, sorten, ansichten = a[1], a[2].split(','), int(a[3]); o = f'{ARB}/fern/{id}'
         # Beim Backen werden die Farben rund ein Viertel dunkler als auf den Zweigen der Stufe davor. Das Laub ist im Zweig-Bild schon entsättigt, hier nicht noch einmal.
-        baum = {'laubb': (1.24, .3, .74), 'busch': (1.24, .3, .74), 'kiefe': (1.26, .3, .66), 'ficht': (1.2, .4, .78)}.get('' if id == 'busch_dunkel' else id[:5], (1.1, .55, .78))
+        # Werte in echtem Unity gegen die Stufe davor gemessen (Schaukasten -nur fern, Mittel aus beiden Seiten).
+        baum = {'laubb': (1., .3, .74), 'busch_laub': (1.07, .3, .74), 'kiefe': (1.12, .3, .56), 'ficht': (1.14, .4, .78), 'fichte_jung': (1.2, .4, .78)}
+        baum = baum.get(id) or baum.get(id[:5], (1.1, .55, .78))
         for s in sorten:
             w, h = Image.open(f'{o}/{s}_0_farbe.png').size
             lege([(o, f'{s}_{i}', i * w, 0) for i in range(ansichten)], (w * ansichten, h), f'{ZIEL}/{id}/textures/{s}_fern', flach=.45, rau=.8, hell=baum[0], schatten=baum[1], dicht=baum[2], q=80, hoch=512 if h > 600 else 256)
