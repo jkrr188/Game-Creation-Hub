@@ -1,0 +1,28 @@
+{
+ "titel": "«Progress» motorboat",
+ "autor": "isiosiusin",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/progress-motorboat-4d0e69bb45a34f669709c416eec37b15",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "boot_kajuete.glb",
+ "mb": 3.8,
+ "dreiecke": 12083,
+ "masse_xyz": [
+  4.7,
+  1.426,
+  1.698
+ ],
+ "texturen": "6 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "Default": 3536,
+  "Default_ncl1_1": 550,
+  "Default_ncl1_2": 3494,
+  "Default_ncl1_3": 2869,
+  "Default_ncl1_4": 1142,
+  "glass": 492
+ },
+ "notiz": "offenes Motorboot mit Außenborder und Scheibe"
+}
