@@ -16,7 +16,8 @@ Shader "Hidden/Basis/StilBild"
     float Weit(int2 p) { return LinearEyeDepth(LOAD_TEXTURE2D_X(_StilTiefe, clamp(p, 0, int2(_StilMass.xy) - 1)).r, _ZBufferParams); }
     float3 Toene(float3 c, float2 uv) // c in sRGB
     {
-        c = lerp(Luminance(c).xxx, c, _StilTon.x); c = (c - .5) * _StilTon.y + .5;
+        c = lerp(Luminance(c).xxx, c, _StilTon.x); c = saturate(c);
+        c += (_StilTon.y - 1) * (c - .5) * 4 * c * (1 - c); // Schwarz und Weiß bleiben stehen, nachts säuft nichts ab
         float2 r = uv - .5; return saturate(c * (1 - _StilTon.z * smoothstep(.2, .7, dot(r, r) * 1.6)));
     }
 
@@ -74,7 +75,7 @@ Shader "Hidden/Basis/StilBild"
         float3 c = saturate(Hol(p)); float l = Luminance(c), scharf = Kante(p, b), schein = 0;
         for (int k = 0; k < 8; k++) { float w = k * .7854 + .39; schein += Kante(p + int2(float2(cos(w), sin(w)) * b * (k & 1 ? 4 : 8)), b * 2) / 8; }
         float weit = Weit(p); float3 strich = lerp(float3(.05, .85, 1), float3(1, .12, .75), smoothstep(8, 45, weit));
-        float3 aus = lerp(l * float3(.16, .13, .34), c * .42, .5); // Nacht, aber die Farben der Dinge bleiben erkennbar
+        float3 aus = lerp(l * float3(.16, .13, .34), c * .42, .38); // Nacht, aber die Farben der Dinge bleiben erkennbar
         aus += c * smoothstep(.55, .95, l) * .6 + strich * (scharf * .95 + schein * .5);
         return float4(saturate(aus), 1);
     }
@@ -98,22 +99,38 @@ Shader "Hidden/Basis/StilBild"
     {
         Tags { "RenderPipeline" = "HDRenderPipeline" }
         Cull Off ZWrite Off ZTest Always
-        Pass { Name "Retro" HLSLPROGRAM
+        Pass
+        {
+            Name "Retro"
+            HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment fragRetro
-        ENDHLSL }
-        Pass { Name "Comic" HLSLPROGRAM
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "Comic"
+            HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment fragComic
-        ENDHLSL }
-        Pass { Name "Neon" HLSLPROGRAM
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "Neon"
+            HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment fragNeon
-        ENDHLSL }
-        Pass { Name "Hoch" HLSLPROGRAM
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "Hoch"
+            HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment fragHoch
-        ENDHLSL }
+            ENDHLSL
+        }
         Pass
         {
             Name "Dunst" Blend SrcAlpha OneMinusSrcAlpha ColorMask RGB

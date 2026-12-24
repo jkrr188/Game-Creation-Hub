@@ -150,7 +150,8 @@ Shader "Basis/StilRetro"
                     float3 v = GetWorldSpaceNormalizeViewDir(i.ws), dunst = max(EvaluateAmbientProbe(-v), 0) * belichtung;
                     float hell = smoothstep(.05, .22, Luminance(dunst)), fern = smoothstep(4, 18, w), rand = pow(1 - saturate(dot(n, v)), 3) * (1 - smoothstep(10, 22, w));
                     aus *= lerp(1, lerp(1.5, .42, hell), fern * .6 + .4 * (1 - hell));
-                    aus += float3(.066, .07, .075) * (farbe * 2.6 + .42) * lerp(.68, 1.3, fern) * (1 - hell);
+                    // nach oben heller, damit die Figur Form behält und nicht wie ein Scherenschnitt aussieht
+                    aus += float3(.066, .07, .075) * (farbe * 5 + .2) * lerp(.55, 1.35, n.y * .5 + .5) * lerp(.68, 1.3, fern) * (1 - hell);
                     aus += float3(1, .95, .85) * rand * lerp(.1, .035, hell);
                 }
                 float3 glut = _EmissiveColor.rgb * SAMPLE_TEXTURE2D(_EmissiveColorMap, sampler_EmissiveColorMap, uv * _EmissiveColorMap_ST.xy + _EmissiveColorMap_ST.zw).rgb;
