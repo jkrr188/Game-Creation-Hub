@@ -52,7 +52,7 @@ namespace Rallye
         IEnumerator Messen(string datei)
         {
             foto = true; QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; Ziel1080(kamera); for (int i = 0; i < 60; i++) { Zeichne(1, .016f); yield return null; } var dt = new List<float>(); var gpu = new List<double>(); var ft = new FrameTiming[1]; rest = 0;
-            while (!f.imZiel && dt.Count < 120000) { float d = Mathf.Min(Time.unscaledDeltaTime, .1f); rest += d; while (rest >= Fahrwerk.DT) { rest -= Fahrwerk.DT; Rechne(); } Zeichne(rest / Fahrwerk.DT, d); FrameTimingManager.CaptureFrameTimings(); yield return null; dt.Add(Time.unscaledDeltaTime * 1000); if (FrameTimingManager.GetLatestTimings(1, ft) > 0 && ft[0].gpuFrameTime > 0) gpu.Add(ft[0].gpuFrameTime); }
+            while (!f.imZiel && dt.Count < 120000) { float d = Mathf.Min(Time.unscaledDeltaTime, .1f); rest += d; while (rest >= Fahrwerk.DT) { rest -= Fahrwerk.DT; Rechne(); } Zeichne(rest / Fahrwerk.DT, d); FrameTimingManager.CaptureFrameTimings(); yield return null; dt.Add(Time.unscaledDeltaTime * 1000); if (FrameTimingManager.GetLatestTimings(1, ft) > 0 && ft[0].gpuFrameTime is > 0 and < 1000) gpu.Add(ft[0].gpuFrameTime); }
             float mittel = dt.Average(); dt.Sort(); string z = string.Format(CultureInfo.InvariantCulture, "MESSUNG {0} {1:0.0} s: {2:0.0} Bilder/s im Mittel, langsamstes 1 % {3:0.0} Bilder/s, GPU {4:0.00} ms, Kontakte {5}, zurückgesetzt {6}, {7}", T.name, f.Gesamtzeit, 1000 / mittel, 1000 / dt[(int)(dt.Count * .99f)], gpu.Count > 0 ? gpu.Average() : 0, f.kontakte, f.resets, SystemInfo.graphicsDeviceName); File.WriteAllText(datei, z); Debug.Log(z); Ende();
         }
 

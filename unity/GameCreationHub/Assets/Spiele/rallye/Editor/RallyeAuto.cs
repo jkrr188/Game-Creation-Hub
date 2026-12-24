@@ -12,7 +12,7 @@ namespace Rallye
     public static class RallyeAuto
     {
         const string ORDNER = "Assets/Spiele/rallye", MODELL = ORDNER + "/Modelle/rallyeauto.glb";
-        const int STUFEN = 6, STAND = 1;
+        const int STUFEN = 6, STAND = 3;
         // STAND erhöhen, wenn sich Lack oder Schmutz ändern
         static NetzLager lager;
         static Mesh Lege(Mesh m) { AssetDatabase.AddObjectToAsset(m, lager); return m; }

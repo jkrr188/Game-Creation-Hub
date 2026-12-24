@@ -53,7 +53,6 @@ namespace Rallye
 
         static void Pflanzen(Umgebung u, int v)
         {
-            PflanzenStoffe(v);
             var nah = new List<GameObject>();
             var weit = new List<GameObject>();
             // Sichtbare Höhe im Bild, ab der die nächste Stufe kommt (lodBias 1,5): eine 19-m-Fichte wechselt bei rund 26, 50 und 130 m
