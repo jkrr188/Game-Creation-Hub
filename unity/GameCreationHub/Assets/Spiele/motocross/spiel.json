@@ -4,6 +4,7 @@
   "genre": "Rennspiel",
   "szene": "Assets/Spiele/motocross/Motocross.unity",
   "bild": "vorschau.jpg",
+  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken, in der Luft Whip"], ["Shift", "zurücklehnen"], ["E", "Trick in der Luft"], ["R", "zurücksetzen"], ["C", "Kamera"], ["F2", "Regler"]],
   "bauen": "MotocrossBau.Bauen",
   "programm": "MotocrossBau.Programm",
   "fotos": "MotocrossBau.Bilder",

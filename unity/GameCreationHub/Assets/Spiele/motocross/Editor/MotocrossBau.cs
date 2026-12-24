@@ -20,7 +20,7 @@ public static class MotocrossBau
     {
         var uhr = System.Diagnostics.Stopwatch.StartNew(); Directory.CreateDirectory(Aus); Stimmung.Pipeline(); Stoffe.Neustart(Aus, Spiel + "/CC0"); Material(); var szene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         string np = Aus + "/Netze.asset"; AssetDatabase.DeleteAsset(np); lager = ScriptableObject.CreateInstance<NetzLager>(); AssetDatabase.CreateAsset(lager, np); T = new Strecke(); plan = new Bewuchs(T); var welt = new GameObject("Motocross").transform;
-        Gelaende(welt); Spur(welt); Rand(welt); Markierung(welt); var (rad, fahrer) = Fahrzeug(welt); Licht(welt, rad, fahrer); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(szene, Szene); Debug.Log($"STRASSE Motocross fertig in {uhr.Elapsed.TotalSeconds:0.0} s, Strecke {T.L:0} m, Netze {new FileInfo(np).Length / 1000000} MB");
+        Gelaende(welt); Spur(welt); Rand(welt); Markierung(welt); var (rad, fahrer) = Fahrzeug(welt); Licht(welt, rad, fahrer); FotoPunkte(welt); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(szene, Szene); Debug.Log($"STRASSE Motocross fertig in {uhr.Elapsed.TotalSeconds:0.0} s, Strecke {T.L:0} m, Netze {new FileInfo(np).Length / 1000000} MB");
     }
 
     static void Material()
@@ -130,6 +130,13 @@ public static class MotocrossBau
         Stimmung.Baue(w, Aus, new() { bild = Spiel + "/Material/Himmel/mittag_huegel/mittag_huegel_4k.hdr", sonne = new(41, 62, 0), farbe = new(1, .93f, .82f), lux = 92000, himmel = 15000, sicht = 3200, nebelboden = 0, nebelhoehe = 160, waerme = 5, schatten = 170, belichtung = .25f, hell = new(11.6f, 14.8f), dunst = new(.96f, .98f, 1), dunstlicht = new(.95f, .96f, 1), kontrast = 9, saettigung = 6 });
         var k = new GameObject("Kamera") { tag = "MainCamera" }; k.transform.SetParent(w); var c = k.AddComponent<Camera>(); c.nearClipPlane = .12f; c.farClipPlane = 4000; k.AddComponent<AudioListener>(); Stimmung.Kamera(k);
         var s = new GameObject("Spiel"); s.transform.SetParent(w); var m = s.AddComponent<Motocross>(); m.rad = rad; m.fahrer = fahrer; m.kamera = c; m.natur = new GameObject("Natur").AddComponent<Natur>(); m.natur.transform.SetParent(w); MotocrossNatur.Vorlagen(m.natur); s.AddComponent<AudioSource>(); m.klang = s.AddComponent<Motorklang>(); m.staub = Teilchen(s.transform, "staub", 600, 0, true); m.brocken = Teilchen(s.transform, "brocken", 900, 1, false);
+    }
+    /// Bilder für die Prüfung im Hub: Ort und Ziel als Meter entlang der Strecke, quer und über dem Boden
+    static void FotoPunkte(Transform w)
+    {
+        var g = Leer("Foto-Punkte", w); float Bei(string n) => T.teile.Find(f => f.name == n).s; Vector3 Ort(float s, float quer, float hoch) { var p = T.Ort(Mathf.Repeat(s, T.L), quer, out _); return new(p.x, T.Sicht(p.x, p.z) + hoch, p.z); }
+        void P(string titel, Vector3 von, Vector3 auf, float winkel) { var o = Leer(titel, g, von); o.rotation = Quaternion.LookRotation(auf - von); var f = o.gameObject.AddComponent<Basis.Hub.FotoPunkt>(); f.titel = titel; f.blickwinkel = winkel; }
+        P("Start", Ort(T.Start - 12, -3, 1.8f), Ort(T.Start + 30, 1, 2.2f), 58); P("Spurrillen", Ort(T.Start + 24, 1.2f, .7f), Ort(T.Start + 42, -.5f, .2f), 50); P("Sprung", Ort(Bei("Whip-Table") - 6, 10, 2.2f), Ort(Bei("Whip-Table") + 22, 0, 3), 60); P("Waldrand", Ort(Bei("Holeshot") + 10, -8, 1.7f), Ort(Bei("Holeshot") + 50, -45, 8), 60); P("Überblick", Ort(Bei("Holeshot"), -14, 26), Ort(Bei("Rhythmus 2"), 0, 0), 60);
     }
     static ParticleSystem Teilchen(Transform e, string mat, int max, float schwer, bool wolke)
     {

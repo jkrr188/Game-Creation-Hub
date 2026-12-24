@@ -16,6 +16,7 @@ Der größte Teil ist schon geschrieben, aber **noch nie in Unity gelaufen**. Er
 | Stoffe, LOD-Vorlagen, Grasbüschel aus `Material/` | `Editor/MotocrossNatur.cs` |
 | Neue Bodenschichten, Spurrillen als Decal-Netz, Waldhügel, Reifenstapel, Banden, Mittagshimmel | `Editor/MotocrossBau.cs` |
 | Eigener Himmel und Dunst je Spiel (Häuserkampf unverändert) | `Basis/Editor/Stimmung.cs` |
+| Regler im Hub (`werte.json`, live über `HubWerte`), Bot fährt bei der Hub-Prüfung, fünf Foto-Punkte | `Laufzeit/Motocross.cs`, `Editor/MotocrossBau.cs` |
 | Reifen, Wind, Aufprall, Sturz; zusammen mit dem Motor in `Laufzeit/Motorklang.cs` | `Basis/Ton/FahrKlang.cs` |
 
 Dann `MotocrossBau.Bauen`, Fehler beheben, Bilder ansehen. Darauf achten:

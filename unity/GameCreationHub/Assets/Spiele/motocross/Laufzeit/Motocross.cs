@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using Basis.Hub;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -17,14 +18,14 @@ public class Motocross : MonoBehaviour
 {
     public Motorrad rad; public Fahrer fahrer; public Camera kamera; public Motorklang klang; public ParticleSystem staub, brocken; public Natur natur; public MotorradWerte werte = new();
     Strecke T; Fahrwerk b; Bot bot; Lage vor, nun, bild; float rest, start = 3; bool pause, regler, ego, foto, resetTaste; string text = ""; float textZeit, hilfe = 9; Vector3 kOrt, kBlick; float kYaw, wackel, kHoehe; Steuer ein;
-    struct Regler { public string name, einheit; public float min, max, faktor; public Func<MotorradWerte, float> hol; public Action<MotorradWerte, float> setz; }
+    struct Regler { public string name, key, einheit; public float min, max, faktor; public Func<MotorradWerte, float> hol; public Action<MotorradWerte, float> setz; }
     static readonly Regler[] REGLER =
     {
-        new() { name = "Leistung", einheit = "PS", min = 6, max = 45, faktor = 1.6f, hol = w => w.leistung, setz = (w, v) => w.leistung = v }, new() { name = "Spitze", einheit = "km/h", min = 15, max = 60, faktor = 3.6f, hol = w => w.spitze, setz = (w, v) => w.spitze = v },
-        new() { name = "Gewicht", einheit = "kg", min = 90, max = 300, faktor = 1, hol = w => w.gewicht, setz = (w, v) => w.gewicht = v }, new() { name = "Bremse", min = 6, max = 45, faktor = 1, hol = w => w.bremse, setz = (w, v) => w.bremse = v },
-        new() { name = "Grip", min = 4, max = 30, faktor = 1, hol = w => w.grip, setz = (w, v) => w.grip = v }, new() { name = "Lenkung", min = .6f, max = 3.5f, faktor = 1, hol = w => w.lenkung, setz = (w, v) => w.lenkung = v },
-        new() { name = "Schwerkraft", einheit = "m/s²", min = 1.6f, max = 20, faktor = 1, hol = w => w.schwerkraft, setz = (w, v) => w.schwerkraft = v }, new() { name = "Rotation in der Luft", min = 2, max = 20, faktor = 1, hol = w => w.luftNicken, setz = (w, v) => w.luftNicken = v },
-        new() { name = "Whip", min = 1, max = 12, faktor = 1, hol = w => w.luftDrehen, setz = (w, v) => w.luftDrehen = v }, new() { name = "Landehilfe", min = 0, max = 6, faktor = 1, hol = w => w.landehilfe, setz = (w, v) => w.landehilfe = v },
+        new() { name = "Leistung", key = "motor.leistung", einheit = "PS", min = 6, max = 45, faktor = 1.6f, hol = w => w.leistung, setz = (w, v) => w.leistung = v }, new() { name = "Spitze", key = "motor.spitze", einheit = "km/h", min = 15, max = 60, faktor = 3.6f, hol = w => w.spitze, setz = (w, v) => w.spitze = v },
+        new() { name = "Gewicht", key = "motor.gewicht", einheit = "kg", min = 90, max = 300, faktor = 1, hol = w => w.gewicht, setz = (w, v) => w.gewicht = v }, new() { name = "Bremse", key = "fahrwerk.bremse", min = 6, max = 45, faktor = 1, hol = w => w.bremse, setz = (w, v) => w.bremse = v },
+        new() { name = "Grip", key = "fahrwerk.grip", min = 4, max = 30, faktor = 1, hol = w => w.grip, setz = (w, v) => w.grip = v }, new() { name = "Lenkung", key = "fahrwerk.lenkung", min = .6f, max = 3.5f, faktor = 1, hol = w => w.lenkung, setz = (w, v) => w.lenkung = v },
+        new() { name = "Schwerkraft", key = "luft.schwerkraft", einheit = "m/s²", min = 1.6f, max = 20, faktor = 1, hol = w => w.schwerkraft, setz = (w, v) => w.schwerkraft = v }, new() { name = "Rotation in der Luft", key = "luft.nicken", min = 2, max = 20, faktor = 1, hol = w => w.luftNicken, setz = (w, v) => w.luftNicken = v },
+        new() { name = "Whip", key = "luft.whip", min = 1, max = 12, faktor = 1, hol = w => w.luftDrehen, setz = (w, v) => w.luftDrehen = v }, new() { name = "Landehilfe", key = "luft.landehilfe", min = 0, max = 6, faktor = 1, hol = w => w.landehilfe, setz = (w, v) => w.landehilfe = v },
     };
     static string Arg(string n) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, n); return i >= 0 ? i + 1 < a.Length ? a[i + 1] : "" : null; }
     static string Zeit(float t) => string.Format(CultureInfo.InvariantCulture, "{0}:{1:00.00}", (int)(t / 60), t % 60).Replace('.', ',');
@@ -32,14 +33,23 @@ public class Motocross : MonoBehaviour
 
     void Awake()
     {
-        T = new Strecke(); bool test = Arg("-fotos") != null || Arg("-messen") != null; if (!test && Arg("-probe") == null) for (int i = 0; i < REGLER.Length; i++) { string k = "mx-" + REGLER[i].name; if (PlayerPrefs.HasKey(k)) REGLER[i].setz(werte, PlayerPrefs.GetFloat(k)); }
+        T = new Strecke(); bool test = Arg("-fotos") != null || Arg("-messen") != null, pruefung = HubPruefung.Aktiv; if (!test && !pruefung && Arg("-probe") == null) for (int i = 0; i < REGLER.Length; i++) { string k = "mx-" + REGLER[i].name; if (PlayerPrefs.HasKey(k)) REGLER[i].setz(werte, PlayerPrefs.GetFloat(k)); }
+        VomHub(true); HubWerte.Geaendert += HubNeu;
         b = new Fahrwerk(T, werte) { bestzeit = PlayerPrefs.GetFloat("mx-bestzeit", 0) };
         if (natur) natur.Pflanze(T, b.baeume); else b.baeume.AddRange(new Bewuchs(T).Hindernisse());
         b.Sturz += w => { klang.Sturz(); wackel = 1; Sag(w switch { "wand" => "Zu kurz gesprungen", "baum" => "Hindernis getroffen", "trick" => "Trick zu spät beendet", "überschlag" => "Nach hinten übergeschlagen", _ => "Sturz!" }); Wolke(30, 3); };
         b.Landung += s => { fahrer.Aufprall(s.aufprall); klang.Aufprall(s.aufprall); wackel = Mathf.Max(wackel, s.aufprall / 26); Wolke(6 + (int)(s.aufprall * 1.6f), 2); if (s.zeit > .6f) Sag($"{s.weite:0} m" + (s.name.Contains(" · ") ? s.name[s.name.IndexOf(" · ")..] : "") + (s.note == 2 ? " · perfekt!" : s.daneben < 0 ? " · zu kurz" : s.daneben > 0 ? " · zu weit" : s.note == 0 ? " · hart" : "")); };
         b.Runde += t => { bool neu = Mathf.Approximately(b.bestzeit, t); Sag(neu ? "Neue Bestzeit! " + Zeit(t) : "Runde " + Zeit(t), 3); if (neu && !test && bot == null) { PlayerPrefs.SetFloat("mx-bestzeit", t); PlayerPrefs.Save(); } };
-        vor = nun = bild = Lage.Von(b); kYaw = b.yaw; if (Arg("-vorfuehren") != null || Arg("-probe") != null || test) { bot = new Bot(b); start = 0; } if (test || Arg("-probe") != null) AudioListener.volume = 0; if (test) { foto = true; hilfe = 0; b.bestzeit = 0; }
+        vor = nun = bild = Lage.Von(b); kYaw = b.yaw; if (Arg("-vorfuehren") != null || Arg("-probe") != null || test || pruefung) { bot = new Bot(b); start = 0; } if (test || Arg("-probe") != null) AudioListener.volume = 0; if (test) { foto = true; hilfe = 0; b.bestzeit = 0; }
     }
+    // Regler aus dem Hub (werte.json, in Anzeige-Einheiten). Ein im Hub geänderter Wert schlägt den F2-Regler, sonst gilt F2
+    readonly float[] hub = new float[REGLER.Length];
+    void HubNeu() => VomHub(false);
+    void VomHub(bool start)
+    {
+        var std = new MotorradWerte(); for (int i = 0; i < REGLER.Length; i++) { var r = REGLER[i]; float w = HubWerte.Zahl(r.key, r.hol(std) * r.faktor) / r.faktor; bool neu = start ? Mathf.Abs(w - r.hol(std)) > 1e-3f * r.max : w != hub[i]; hub[i] = w; if (!neu) continue; r.setz(werte, w); PlayerPrefs.DeleteKey("mx-" + r.name); }
+    }
+    void OnDestroy() => HubWerte.Geaendert -= HubNeu;
     void Start() { Kamera(1, true); if (Arg("-fotos") is { Length: > 0 } o) StartCoroutine(Fotos(o)); else if (Arg("-probe") is { Length: > 0 } pr) StartCoroutine(Probe(pr)); else if (Arg("-messen") is { Length: > 0 } m) StartCoroutine(Messen(m)); }
 
     Steuer Eingabe()

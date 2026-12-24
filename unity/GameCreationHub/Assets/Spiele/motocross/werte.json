@@ -1,0 +1,14 @@
+{
+  "regler": [
+    {"key": "motor.leistung", "group": "Motor", "label": "Leistung", "min": 10, "max": 72, "step": 0.2, "unit": "PS", "hint": "Mehr = schneller aus der Kurve, schwerer zu bändigen", "wert": 44.8},
+    {"key": "motor.spitze", "group": "Motor", "label": "Spitze", "min": 54, "max": 216, "step": 1, "unit": "km/h", "hint": "Höchsttempo auf der Geraden", "wert": 144},
+    {"key": "motor.gewicht", "group": "Motor", "label": "Gewicht", "min": 90, "max": 300, "step": 5, "unit": "kg", "hint": "Leichter = beschleunigt stärker", "wert": 175},
+    {"key": "fahrwerk.bremse", "group": "Fahrwerk", "label": "Bremse", "min": 6, "max": 45, "step": 1, "wert": 22},
+    {"key": "fahrwerk.grip", "group": "Fahrwerk", "label": "Grip", "min": 4, "max": 30, "step": 0.5, "hint": "Wenig = rutscht in den Kurven", "wert": 16},
+    {"key": "fahrwerk.lenkung", "group": "Fahrwerk", "label": "Lenkung", "min": 0.6, "max": 3.5, "step": 0.1, "wert": 1.6},
+    {"key": "luft.schwerkraft", "group": "In der Luft", "label": "Schwerkraft", "min": 1.61, "max": 20.01, "step": 0.1, "unit": "m/s²", "hint": "Weniger = längere Sprünge, die Landungen passen dann nicht mehr", "wert": 9.81},
+    {"key": "luft.nicken", "group": "In der Luft", "label": "Rotation", "min": 2, "max": 20, "step": 0.5, "hint": "Wie schnell sich das Motorrad vor und zurück dreht", "wert": 15},
+    {"key": "luft.whip", "group": "In der Luft", "label": "Whip", "min": 1, "max": 12, "step": 0.5, "wert": 8.5},
+    {"key": "luft.landehilfe", "group": "In der Luft", "label": "Landehilfe", "min": 0, "max": 6, "step": 0.1, "hint": "0 = du landest ganz allein", "wert": 3.2}
+  ]
+}
