@@ -78,7 +78,7 @@ namespace Spiele.Inselreiche
             c.color = g;
             ParticleSystem.SizeOverLifetimeModule z = ps.sizeOverLifetime; z.enabled = true;
             z.size = new ParticleSystem.MinMaxCurve(1f, stoff == feuerStoff ? AnimationCurve.EaseInOut(0, 0.35f, 1, 1.25f) : stoff == rauchStoff ? AnimationCurve.EaseInOut(0, 0.35f, 1, 1.5f) : AnimationCurve.EaseInOut(0, 1f, 1, 0.25f));
-            ParticleSystem.LimitVelocityOverLifetimeModule b = ps.limitVelocityOverLifetime; b.enabled = !strich; b.dampen = 0.05f; b.limit = 0.35f;
+            ParticleSystem.LimitVelocityOverLifetimeModule b = ps.limitVelocityOverLifetime; b.enabled = !strich && stoff != feuerStoff; b.dampen = 0.05f; b.limit = 0.35f;
             if (stoff == punktStoff || stoff == rauchStoff)
             {
                 ParticleSystem.NoiseModule n = ps.noise; n.enabled = true; n.strength = strich ? 0.05f : 0.22f; n.frequency = 0.9f; n.scrollSpeed = 0.3f; n.quality = ParticleSystemNoiseQuality.Medium;
