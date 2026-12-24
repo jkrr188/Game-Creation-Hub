@@ -30,7 +30,7 @@ public static class Requisiten
         var N = new Netz(); var z = new Zufall(saat); const int n = 22; float s = z.Z(0, 90); float Y(float u, float v) { float d = Mathf.Sqrt(u * u + v * v); return Mathf.Max(-.04f, h * Mathf.Pow(Mathf.Clamp01(1 - d), .8f) * (1 + Hoch(u * 2.2f, v * 2.2f, s) * .9f) + Hoch(u * 7, v * 7, s) * .10f * Mathf.Clamp01(1.2f - d) - .02f); }
         var ix = new int[n + 1, n + 1]; for (int i = 0; i <= n; i++) for (int j = 0; j <= n; j++) { float u = i / (float)n * 2.3f - 1.15f, v = j / (float)n * 2.3f - 1.15f, e = .03f; var nn = new Vector3(-(Y(u + e, v) - Y(u - e, v)) / (2 * e * rx), 1, -(Y(u, v + e) - Y(u, v - e)) / (2 * e * rz)).normalized; ix[i, j] = N.Ecke(new(u * rx, Y(u, v), v * rz), nn, new(u * rx, v * rz)); }
         for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) { N.Dreieck("schutt", ix[i, j], ix[i, j + 1], ix[i + 1, j]); N.Dreieck("schutt", ix[i + 1, j], ix[i, j + 1], ix[i + 1, j + 1]); }
-        for (int i = 0; i < brocken; i++) { float w = z.Z(0, 6.28f), d = Mathf.Sqrt(z.Z()) * 1.25f, u = Mathf.Cos(w) * d, v = Mathf.Sin(w) * d; var p = new Vector3(u * rx, Mathf.Max(.02f, Y(u, v) + .03f), v * rz); if (z.Ja(.45f)) ZiegelStein(N, p, z); else { N.versatz = new(z.Z(0, 9), z.Z(0, 9)); N.Brocken(z.Aus("beton", "beton", "altputz", "ziegel"), p, new Vector3(z.Z(.6f, 1.4f), z.Z(.4f, .9f), z.Z(.6f, 1.3f)) * (z.Ja(.12f) ? z.Z(.3f, .55f) : z.Z(.06f, .26f)), z.r); } }
+        for (int i = 0; i < brocken; i++) { float w = z.Z(0, 6.28f), d = Mathf.Sqrt(z.Z()) * 1.25f, u = Mathf.Cos(w) * d, v = Mathf.Sin(w) * d; var p = new Vector3(u * rx, Mathf.Max(.02f, Y(u, v) + .03f), v * rz); if (z.Ja(.45f)) ZiegelStein(N, p, z); else { N.versatz = new(z.Z(0, 9), z.Z(0, 9)); N.Brocken(z.Aus("bruch", "bruch", "bruch_putz", "ziegel"), p, new Vector3(z.Z(.6f, 1.4f), z.Z(.4f, .9f), z.Z(.6f, 1.3f)) * (z.Ja(.12f) ? z.Z(.3f, .55f) : z.Z(.06f, .26f)), z.r); } }
         for (int i = 0; i < 6; i++) { float u = z.Z(-.6f, .6f), v = z.Z(-.6f, .6f); var p = new Vector3(u * rx, Y(u, v) + .1f, v * rz); var d = Quaternion.Euler(z.Z(-40, 10), z.Z(0, 360), 0) * Vector3.forward * z.Z(.5f, 1.1f); N.Rohr(i % 2 == 0 ? "bretter" : "rost", p - d, p + d, i % 2 == 0 ? .05f : .009f, -1, i % 2 == 0 ? 4 : 5, true); }
         return N;
     }
@@ -40,12 +40,24 @@ public static class Requisiten
         var N = new Netz(); var z = new Zufall(saat); for (int i = 0; i < n; i++)
         {
             float w = z.Z(0, 6.28f), d = r * Mathf.Pow(z.Z(), .8f); var p = new Vector3(Mathf.Cos(w) * d, .02f, Mathf.Sin(w) * d); float q = z.Z(); N.versatz = new(z.Z(0, 9), z.Z(0, 9));
-            if (q < .09f) ZiegelStein(N, p + Vector3.up * .02f, z); else if (q < .95f) N.Brocken(z.Aus("beton", "altputz", "schutt", "beton", "ziegel"), p, new Vector3(1, .6f, 1) * (z.Ja(.8f) ? z.Z(.012f, .05f) : z.Z(.05f, .15f)), z.r);
+            if (q < .09f) ZiegelStein(N, p + Vector3.up * .02f, z); else if (q < .95f) N.Brocken(z.Aus("bruch", "bruch_putz", "schutt", "bruch", "ziegel"), p, new Vector3(1, .6f, 1) * (z.Ja(.8f) ? z.Z(.012f, .05f) : z.Z(.05f, .15f)), z.r);
             else { float b = z.Z(.05f, .10f); N.Push(Matrix4x4.TRS(p, Quaternion.Euler(z.Z(-6, 6), z.Z(0, 360), z.Z(-6, 6)), Vector3.one)); N.Flaeche("papier", new(-b, 0, -b * 1.4f), new(-b, .02f, b * 1.4f), new(b, 0, b * 1.4f), new(b, .015f, -b * 1.4f), Vector3.up); N.Pop(); }
         }
         return N;
     }
     static void Palette(Netz N, Zufall z) { for (int i = 0; i < 7; i++) { N.versatz = new(z.Z(0, 9), z.Z(0, 9)); N.Kasten("bretter", new(-.54f + i * .18f, .13f, 0), new(.1f, .022f, .8f), .003f); } for (int i = -1; i <= 1; i++) { N.Kasten("bretter", new(0, .06f, i * .35f), new(1.2f, .09f, .09f), .004f); N.Kasten("bretter", new(0, .01f, i * .35f), new(1.2f, .02f, .1f), .002f); } }
+    /// Altes Türblatt, liegt in der XZ-Ebene: Füllungen mit Leisten, Klinke
+    static void Tuerblatt(Netz N, string mat)
+    {
+        N.Kasten(mat, Vector3.zero, new(.85f, .035f, 2), .005f);
+        foreach (var s in new[] { -1, 1 }) { foreach (var (z, l) in new[] { (-.5f, .72f), (.45f, .82f) }) { foreach (var a in new[] { -1, 1 }) { N.Kasten(mat, new(a * .28f, s * .021f, z), new(.035f, .014f, l), .004f); N.Kasten(mat, new(0, s * .021f, z + a * l / 2), new(.6f, .014f, .035f), .004f); } } N.Kasten("eisen", new(.36f, s * .05f, 0), new(.12f, .02f, .025f), .006f); }
+    }
+    /// Kommode mit Schubladen vorn (+Y) und Sockel
+    static void Kommode(Netz N, string mat)
+    {
+        N.Kasten(mat, Vector3.zero, new(.88f, .43f, 1.46f), .008f); N.Kasten(mat, new(0, .01f, .74f), new(.94f, .48f, .04f), .008f);
+        for (int i = 0; i < 4; i++) { float z = -.52f + i * .345f; if (i == 2) { N.Kasten("dunkel", new(0, .212f, z), new(.78f, .012f, .3f)); continue; } N.Kasten(mat, new(0, .222f, z), new(.78f, .022f, .31f), .006f); foreach (var a in new[] { -1, 1 }) N.Kasten("eisen", new(a * .2f, .245f, z), new(.1f, .022f, .018f), .005f); }
+    }
     /// Barrikade aus Paletten, Türen, Möbeln; Breite w, Höhe h
     public static Netz Barrikade(float w, float h, int saat)
     {
@@ -53,7 +65,7 @@ public static class Requisiten
         for (int i = 0; i < n; i++)
         {
             float x = -w / 2 + w * (i + .5f) / n, lauf = z.Z(); var q = Quaternion.Euler(z.Z(55, 100), z.Z(-35, 35), z.Z(-28, 28)); float y = z.Z(.35f, h * .62f);
-            N.Push(Matrix4x4.TRS(new(x, y, z.Z(-.35f, .35f)), q, Vector3.one)); if (lauf < .45f) Palette(N, z); else if (lauf < .65f) N.Kasten(z.Aus("holz", "tuer_gruen", "tuer_rot"), Vector3.zero, new(.85f, .045f, 2), .008f); else if (lauf < .8f) { N.Kasten("bretter", Vector3.zero, new(1.4f, .04f, .7f), .006f); foreach (var a in new[] { -1, 1 }) foreach (var b in new[] { -1, 1 }) N.Kasten("bretter", new(a * .62f, -.35f, b * .28f), new(.06f, .7f, .06f), .006f); } else N.Kasten("holz", Vector3.zero, new(.9f, .45f, 1.5f), .02f); N.Pop();
+            N.Push(Matrix4x4.TRS(new(x, y, z.Z(-.35f, .35f)), q, Vector3.one)); if (lauf < .45f) Palette(N, z); else if (lauf < .65f) Tuerblatt(N, z.Aus("moebel_alt", "tuer_gruen", "moebel_weiss")); else if (lauf < .8f) { N.Kasten("bretter", Vector3.zero, new(1.4f, .04f, .7f), .006f); foreach (var a in new[] { -1, 1 }) foreach (var b in new[] { -1, 1 }) N.Kasten("bretter", new(a * .62f, -.35f, b * .28f), new(.06f, .7f, .06f), .006f); } else Kommode(N, z.Aus("moebel_alt", "holz", "moebel_weiss")); N.Pop();
         }
         for (int i = 0; i < w * 4; i++) { var p = new Vector3(z.Z(-w / 2, w / 2), z.Z(.1f, h * .8f), z.Z(-.5f, .5f)); var d = Quaternion.Euler(z.Z(-70, 70), z.Z(0, 360), 0) * Vector3.forward * z.Z(.5f, 1.2f); N.versatz = new(z.Z(0, 9), z.Z(0, 9)); N.Push(Matrix4x4.TRS(p, Quaternion.LookRotation(d), Vector3.one)); N.Kasten("bretter", Vector3.zero, new(.13f, .03f, d.magnitude * 2), .004f); N.Pop(); }
         return N;

@@ -107,7 +107,7 @@ public static partial class Strasse
                 Setze(s.art, t, s.p, s.yaw, o.transform, 1, s.art is "balkon" or "markise").transform.SetLocalPositionAndRotation(s.p, Quaternion.Euler(0, s.yaw, 0)); nF++;
             }
             if (h.haupt) foreach (var f in H.flecken) Fleck(o.transform, f.mat, wo + q * f.p, q * f.richtung, f.g, f.dreh, f.uv, .22f, f.mat == "d_einschuss" ? 45 : 90);
-            foreach (var l in H.loecher) { var p = wo + q * l + q * Vector3.forward * .75f; int k = i % 3; Setze("Schutt", Teil($"Haufen {k}", () => Requisiten.Haufen(2.0f, 1.15f, .95f, 70 + k, 170)), p, h.yaw, o.transform); Setze("Streu", Teil($"Streu {k}", () => Requisiten.Streu(2.2f, 220, 80 + k)), p + q * Vector3.forward * 1.6f, i * 40f, o.transform, 1.2f); }
+            foreach (var l in H.loecher) { var p = wo + q * l + q * Vector3.forward * .75f; int k = i % 3; Setze("Schutt", Teil($"Haufen {k}", () => Requisiten.Haufen(2.0f, 1.15f, .95f, 70 + k, 170)), p, h.yaw, o.transform); Brocken(o.transform, p, h.yaw, new(2, .95f, 1.15f), 14, 500 + i * 7); Setze("Streu", Teil($"Streu {k}", () => Requisiten.Streu(2.2f, 220, 80 + k)), p + q * Vector3.forward * 1.6f, i * 40f, o.transform, 1.2f); }
         }
         Debug.Log($"STRASSE Häuser: {echte} aus den Daten, {L.Count - echte} Kulisse, {nF} Einzelteile, Löcher {loch.Count}");
     }
@@ -129,6 +129,35 @@ public static partial class Strasse
     }
     static GameObject Stell(string id, int teil, Vector3 p, Quaternion q, Transform e, float s = 1) { var m = Modell(id); var t = m[teil % m.Length]; return Setze(id, (t.m, t.mat), p, q, e, s); }
     static GameObject Stell(string id, int teil, Vector3 p, float yaw, Transform e, float s = 1) => Stell(id, teil, p, Quaternion.Euler(0, yaw, 0), e, s);
+
+    // ---------- Gescannte Brocken aus dem Repertoire ----------
+    static readonly Dictionary<string, (Mesh m, Material[] mat)[]> gescannt = new();
+    static (Mesh m, Material[] mat)[] Gescannt(string id)
+    {
+        if (gescannt.TryGetValue(id, out var t) && t.All(x => x.m)) return t;
+        string o = $"Assets/Basis/Repertoire/Eigen/{id}/", b = o + "textures/" + id; var liste = new List<(Mesh, Material[])>();
+        var satz = new Stoffe.Satz { farbe = Stoffe.Tex(b + "_diff.jpg"), normal = Stoffe.Tex(b + "_nor_gl.jpg", normal: true), maske = Stoffe.Maske(id, $"{Materialien.Aus}/Texturen/{id}_maske.png", () => { var p = Stoffe.Pixel(b + "_arm.jpg", out int w, out int h); for (int i = 0; i < p.Length; i++) { var c = p[i]; p[i] = new Color32(c.b, c.r, 0, (byte)(255 - c.g)); } return (p, w, h); }) };
+        var stoff = Stoffe.Lit("rep_" + id, satz, 1, new Color(.92f, .87f, .8f), 0, .8f);
+        foreach (var f in AssetDatabase.LoadAssetAtPath<GameObject>(o + id + ".fbx").GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (System.Text.RegularExpressions.Regex.IsMatch(f.name, "_LOD[1-9]")) continue;
+            var m = new Mesh { name = "Rep " + f.name, indexFormat = IndexFormat.UInt32 }; var q = f.sharedMesh; m.CombineMeshes(Enumerable.Range(0, q.subMeshCount).Select(i => new CombineInstance { mesh = q, subMeshIndex = i, transform = f.transform.localToWorldMatrix }).ToArray(), true, true);
+            var mitte = m.bounds.center; mitte.y = m.bounds.min.y; m.vertices = m.vertices.Select(x => x - mitte).ToArray(); m.RecalculateBounds(); try { MeshLodUtility.GenerateMeshLods(m, 6); } catch (Exception e) { Debug.LogWarning("STRASSE LOD " + f.name + ": " + e.Message); }
+            liste.Add((Gemeinsam(() => Ablegen(m)), new[] { stoff }));
+        }
+        Debug.Log($"STRASSE Rep {id}: " + string.Join(", ", liste.Select(x => $"{x.Item1.bounds.size} {x.Item1.GetIndexCount(0) / 3}"))); return gescannt[id] = liste.ToArray();
+    }
+    /// Verteilt n große Brocken auf und um einen Schutthaufen (Halbachsen g.x und g.z, Höhe g.y)
+    static void Brocken(Transform e, Vector3 p, float yaw, Vector3 g, int n, int saat)
+    {
+        var z = new Zufall(saat);
+        for (int i = 0; i < n; i++)
+        {
+            string id = i == 0 ? "betonplatte_gebrochen" : i % 5 == 1 ? "bretter_zersplittert" : i % 2 == 0 ? "ziegelbrocken" : "betonbrocken"; var s = Gescannt(id); var t = s[z.I(0, s.Length)]; float w = z.Z(0, 6.28f), d = Mathf.Lerp(.15f, 1.25f, Mathf.Sqrt(z.Z())), gross = Mathf.Max(t.m.bounds.size.x, t.m.bounds.size.z), soll = Mathf.Min(gross, id switch { "betonplatte_gebrochen" => 1.1f, "bretter_zersplittert" => 1.2f, "ziegelbrocken" => .3f, _ => .5f }) * z.Z(.75f, 1.15f);
+            var o = p + Quaternion.Euler(0, yaw, 0) * new Vector3(Mathf.Cos(w) * d * g.x, 0, Mathf.Sin(w) * d * g.z); o.y += g.y * Mathf.Pow(Mathf.Clamp01(1 - d), .8f) - .02f; float kipp = d < 1 ? 28 : 7;
+            Setze("Brocken", t, o, Quaternion.Euler(z.Z(-kipp, kipp), z.Z(0, 360), z.Z(-kipp, kipp)), e, soll / gross);
+        }
+    }
 
     // ---------- Autos ----------
     static readonly List<(Vector3 p, float g)> feuer = new();
@@ -173,7 +202,7 @@ public static partial class Strasse
             else if (Mathf.Approximately(w, .5f)) o = Setze("Säcke", Teil("Säcke 14", () => Requisiten.Sandsaecke(1.4f, .75f, 39)), p, yaw + 90, e);
             else if (Mathf.Approximately(w, 2.5f)) { o = Setze("Barrikade", Teil("Barrikade 25 " + k, () => Requisiten.Barrikade(2.5f, 1.25f, 50 + k)), p, yaw, e); Stell("old_tyre", 0, p + Quaternion.Euler(0, yaw, 0) * new Vector3(.6f, .1f, .6f), Quaternion.Euler(90, yaw, 0), e); }
             else if (Mathf.Approximately(w, .58f)) { o = Stell("barrel_03", 0, p, z.Z(0, 360), e); Kasten(o, new(0, .45f, 0), new(.6f, .9f, .6f)); feuer.Add((p + Vector3.up * .82f, .45f)); }
-            else if (Mathf.Approximately(w, 1.7f)) o = Setze("Schutt", Teil("Haufen P" + k, () => Requisiten.Haufen(1.1f, 1.75f, 1.1f, 60 + k, 150)), p, yaw, e);
+            else if (Mathf.Approximately(w, 1.7f)) o = Setze("Schutt", Teil("Haufen P" + k, () => Requisiten.Haufen(1.1f, 1.75f, 1.1f, 60 + k, 150)), p, yaw, e); if (Mathf.Approximately(w, 1.7f)) Brocken(e, p, yaw, new(1.1f, 1.1f, 1.75f), 14, 900 + n);
             if (o && !o.GetComponent<Collider>()) { var b = o.GetComponent<MeshFilter>().sharedMesh.bounds; Kasten(o, b.center, b.size * .9f); }
         }
         foreach (var s in D["szenen"])

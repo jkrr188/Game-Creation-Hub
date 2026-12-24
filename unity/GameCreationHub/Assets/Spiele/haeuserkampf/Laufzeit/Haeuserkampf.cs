@@ -18,7 +18,7 @@ using UnityEngine.InputSystem.LowLevel;
 ///   -mission <nr> [-stufe 0…2]    gleich in einen Einsatz springen
 public class Haeuserkampf : Spielablauf
 {
-    static readonly string[] EGO = { "menue", "huefte", "visier", "gegner", "gefecht", "figuren", "ergebnis", "waffen", "fern" };
+    static readonly string[] EGO = { "menue", "huefte", "visier", "gegner", "gefecht", "figuren", "ergebnis", "waffen", "fern", "nah" };
     /// Zweiter Teil der Probe nach dem Neuladen der Szene
     static List<string> probeZeilen;
     /// Läuft die Probe nach dem Neuladen am Zwischenstand weiter? Sonst wurde nur die Szene der Mission geladen
@@ -184,6 +184,22 @@ public class Haeuserkampf : Spielablauf
                 Gegner.Stelle?.Invoke(new Aufstellung { typ = typ, ort = Einsatz.Boden(kaempfer.transform.position + Quaternion.Euler(0, 4, 0) * new Vector3(nr++ * 1.3f - 2.4f, 0, 30)), yaw = 184, halten = true, trupp = "bild" });
             yield return Warte(60);
             yield return Knips("fern");
+        }
+        if (namen.Contains("nah"))
+        {   // Autos und Schutt aus drei Metern: Lack, Räder, Scheinwerfer, Brocken
+            kaempfer.ersatz = _ => ein;
+            foreach (var g in Brett.gegner.ToArray()) if (g) Destroy(g.gameObject);
+            var ziele = FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(t => t.name.StartsWith("Auto ") || t.name == "Schutt" || t.name == "Streifenwagen").OrderBy(t => (t.position - new Vector3(24, 0, -60)).sqrMagnitude).ToArray();
+            int nr = 0;
+            foreach (var t in ziele.Where(t => t.name != "Schutt").Take(5).Concat(ziele.Where(t => t.name == "Schutt").Take(3)))
+            {
+                var seite = t.position.x > 24 ? -1 : 1;
+                var steh = Einsatz.Boden(t.position + new Vector3(seite * 3.1f, 0, -2.6f));
+                var hin = t.position - steh;
+                kaempfer.Stelle(steh, Mathf.Atan2(hin.x, hin.z) * Mathf.Rad2Deg);
+                yield return Warte(50);
+                yield return Knips("nah" + ++nr);
+            }
         }
         if (namen.Contains("waffen"))
         {   // jede Waffe in der Hüfte und im Visier

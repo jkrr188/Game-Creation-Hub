@@ -164,7 +164,7 @@ public static partial class Strasse
         foreach (var (n, c) in new[] { (0, "#7f6a4c"), (1, "#5d7382"), (2, "#8c5a45"), (3, "#6d7a5b") }) Stoffe.Lit("in_bild" + n, new Stoffe.Satz { farbe = Stoffe.Tex(T + "plakate.png", klemmen: true) }, 1, Stoffe.Hex(c) * 1.6f, 0, .5f);
         // Zeichen und Parolen (eigene Zeichnung aus src/kit/bau/spuren.js), ausgeschnitten
         var z = new Stoffe.Satz { farbe = Stoffe.TexBlatt(T + "zeichen.png") }; foreach (var (n, c) in new[] { ("hell", "#e2dcca"), ("rot", "#7a1f16"), ("blau", "#1c2f4d"), ("gelb", "#d6a640") }) Stoffe.Blatt("zeichen_" + n, z, Stoffe.Hex(c), .2f);
-        Stoffe.Glatt("kordon_blau", "#22365a", .6f, 0, x => x.SetFloat("_CoatMask", .5f)); Stoffe.Glatt("kordon_weiss", "#c2c1b8", .6f); Stoffe.Glatt("warn_gelb", "#b5a63c", .5f); Stoffe.Glatt("warn_rot", "#a8321d", .5f); Stoffe.Glatt("huetchen", "#d8541e", .4f); Stoffe.Lit("tuch", stoff, 1.2f, Stoffe.Hex("#cfc7b2"), 0, .1f); Stoffe.Lit("plane", stoff, 1.2f, Stoffe.Hex("#3e4a5c"), 0, .2f);
+        Stoffe.Glatt("kordon_blau", "#22365a", .6f, 0, x => x.SetFloat("_CoatMask", .5f)); Stoffe.Glatt("kordon_weiss", "#c2c1b8", .6f); Stoffe.Glatt("warn_gelb", "#b5a63c", .5f); Stoffe.Glatt("warn_rot", "#a8321d", .5f); Stoffe.Glatt("huetchen", "#d8541e", .4f); Stoffe.Lit("matratze", new Stoffe.Satz { farbe = Stoffe.Tex(T + "matratze.jpg"), normal = stoff.normal }, .9f, w, 0, .15f, .6f); Stoffe.Lit("altes_blech", new Stoffe.Satz { farbe = Stoffe.Tex(T + "auto_lack2.jpg"), maske = Stoffe.Tex(T + "auto_maske.png", linear: true, klemmen: true) }, 3, w, .05f, .7f, .5f); Stoffe.Lit("tuch", stoff, 1.2f, Stoffe.Hex("#cfc7b2"), 0, .1f); Stoffe.Lit("plane", stoff, 1.2f, Stoffe.Hex("#3e4a5c"), 0, .2f);
         Stoffe.Glatt("flutlicht", "#ffffff", .5f, 0, x => Stoffe.Leuchtet(x, new Color(.86f, .92f, 1), 22000)); Stoffe.Glatt("blau_an", "#0a1c58", .9f, 0, x => Stoffe.Leuchtet(x, new Color(.15f, .35f, 1), 9000)); Stoffe.Glatt("kerze", "#ffd9a0", .3f, 0, x => Stoffe.Leuchtet(x, new Color(1, .62f, .25f), 9000)); Stoffe.Glatt("wachs", "#ded5bd", .4f);
     }
 
@@ -225,8 +225,8 @@ public static partial class Strasse
         string p = aus + "/Innen.asset"; AssetDatabase.DeleteAsset(p); var v = ScriptableObject.CreateInstance<VolumeProfile>(); AssetDatabase.CreateAsset(v, p);
         T Add<T>() where T : VolumeComponent { var c = v.Add<T>(true); c.name = typeof(T).Name; AssetDatabase.AddObjectToAsset(c, v); foreach (var q in c.parameters) q.overrideState = false; return c; }
         // Der Himmel leuchtet sonst durch die Wände: im Haus nur ein Rest davon, dafür belichtet das Auge länger
-        var i = Add<IndirectLightingController>(); i.indirectDiffuseLightingMultiplier.Override(W.zeit == "nacht" ? .5f : W.zeit == "tag" ? .07f : .12f); i.reflectionLightingMultiplier.Override(.35f);
-        var e = Add<Exposure>(); e.limitMin.Override(W.zeit == "nacht" ? 5 : 6.4f); e.limitMax.Override(W.zeit == "nacht" ? 8 : 10.5f); EditorUtility.SetDirty(v);
+        var i = Add<IndirectLightingController>(); i.indirectDiffuseLightingMultiplier.Override(W.zeit == "nacht" ? .5f : W.zeit == "tag" ? .17f : .22f); i.reflectionLightingMultiplier.Override(.35f);
+        var e = Add<Exposure>(); e.limitMin.Override(W.zeit == "nacht" ? 5 : 5.6f); e.limitMax.Override(W.zeit == "nacht" ? 8 : 9.7f); EditorUtility.SetDirty(v);
         var o = new GameObject("Innenstimmung"); o.transform.SetParent(licht); var vol = o.AddComponent<Volume>(); vol.isGlobal = true; vol.priority = 5; vol.weight = 0; vol.sharedProfile = v; var s = o.AddComponent<Innenstimmung>(); s.volumen = vol; s.raeume = innenRaeume.ToArray();
         foreach (var r in innenRaeume) { bool quer = Mathf.Abs(Mathf.Sin(r.yaw * Mathf.Deg2Rad)) > .5f; Stimmung.Sonde(licht, r.mitte + Vector3.down * (r.halb.y - 1.7f), quer ? new(r.halb.z * 2, r.halb.y * 2, r.halb.x * 2) : r.halb * 2); }
     }
