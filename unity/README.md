@@ -17,6 +17,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 - `Assets/Spiele/<slug>/spiel.json`: Titel, Kurztext, Genre, Szene, Bild. Dazu `bauen`, `programm` und `fotos`: die Methoden, die Szene, Linux-Programm und Bilder erzeugen (`-executeMethod`), und `start`: das fertige Programm, ab `unity/GameCreationHub`.
 - `Assets/Spiele/<slug>/Editor` baut die Szene, `Laufzeit` läuft im Spiel. Die `.unity`-Szenen werden erzeugt und liegen nicht im Repo.
 - `Assets/Basis/`: gemeinsam für alle Spiele. `Stimmung.cs` (Licht, Himmel, Nebel, Nachbearbeitung), `Stoffe.cs` (Materialien, auch aus `assets/library`), `Netz.cs` und `Form.cs` (Netze aus Code), `Glb.cs` (GLB lesen), `Fotograf.cs`, Rauch und Feuer.
+- `Assets/Basis/Repertoire/`: Bibliothek für alle Spiele (Materialien, Modelle, Pflanzen, Himmel, Aufkleber). Im Code `"rep:<id>"`, der Hub lädt fehlende Dateien vor dem Bau. Wer ohne Hub baut, ruft vorher `node tools/unity/repertoire.mjs laden --spiel <slug>` auf. Alles auf Bildern: `-executeMethod Basis.Repertoire.Schaukasten.Bilder -fotos <ordner> [-nur <ids|gruppe|art>]` (ohne `-nographics` und `-quit`).
 - `Assets/Erzeugt/`: Ergebnis der Bau-Skripte, nicht im Repo. Nie von Hand ändern, der nächste Bau überschreibt es.
 - `unity/werkzeuge/`: `cc0-laden.mjs` (fremde CC0-Dateien nachladen), `texturen.py`, `motocross-texturen.py`, `motocross-boden.py` (Spurrillen, Waldhügel), `motorrad-zerlegen.py`. Quellen aller fremden Dateien: `CREDITS.md`.
 

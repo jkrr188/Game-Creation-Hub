@@ -70,7 +70,8 @@ export function quellStand(root, spiel, mitBasis = true) {
   const lauf = d => {
     let l; try { l = readdirSync(d, { withFileTypes: true }) } catch { return }
     for (const e of l) {
-      if (e.name === 'Erzeugt' || e.name === 'AssetStore' || e.name.startsWith('.') || e.name.endsWith('.meta')) continue
+      // Dateien/ und die Masken im Repertoire entstehen erst beim Bau
+      if (e.name === 'Erzeugt' || e.name === 'AssetStore' || e.name === 'Dateien' || /_(maske\w*|ausgestanzt)\.png$/.test(e.name) || e.name.startsWith('.') || e.name.endsWith('.meta')) continue
       const p = join(d, e.name)
       if (p === erzeugt) continue
       if (e.isDirectory()) lauf(p); else try { neu = Math.max(neu, statSync(p).mtimeMs) } catch { }
@@ -83,7 +84,8 @@ export function quellStand(root, spiel, mitBasis = true) {
 
 // ---------- Neues Spiel ----------
 const ascii = t => t.replace(/[äÄ]/g, 'ae').replace(/[öÖ]/g, 'oe').replace(/[üÜ]/g, 'ue').replace(/ß/g, 'ss').normalize('NFKD').replace(/\p{M}/gu, '')
-const TEXTUREN = { shooter: ['stadt/asphalt_alt', 'aussen/backstein_rot'], rennen: ['gelaende/erde_trocken', 'aussen/steinmauer'], abenteuer: ['gelaende/waldboden', 'aussen/steinmauer'], huepf: ['gelaende/gras_kurz', 'aussen/steinmauer'], frei: ['gelaende/gras_kurz', 'aussen/steinmauer'] }
+// Je Spielart zwei Materialien aus dem Repertoire: [Weg, Mauer]
+const MATERIAL = { shooter: ['piste_steinig', 'backstein_alt'], rennen: ['schlamm_reifenspuren', 'steinmauer'], abenteuer: ['waldweg', 'steinmauer_moos'], huepf: ['waldweg', 'sandstein_quader'], frei: ['waldweg', 'steinmauer_moos'] }
 
 export function kopiereMaterial(root, von, ziel) {
   mkdirSync(ziel, { recursive: true })
@@ -104,8 +106,8 @@ export function neu(root, { title, genre = 'frei' } = {}) {
   let da = []; try { da = readdirSync(join(root, SPIELE)).map(n => n.toLowerCase()) } catch { }
   if (da.includes(slug)) throw Error('Titel schon vergeben. Wähle einen anderen Namen.')
   const ziel = join(root, SPIELE, slug), esc = t => JSON.stringify(t).slice(1, -1)
-  const werte = { SLUG: slug, NAMENSRAUM: ns, TITEL: esc(title), GENRE: genre, PITCH: esc('Finde den Weg durch die Anlage und erreiche das Ziel, bevor die Zeit abläuft.') }
-  const ersetze = t => t.replace(/__(SLUG|NAMENSRAUM|TITEL|GENRE|PITCH)__/g, (_, k) => werte[k])
+  const werte = { SLUG: slug, NAMENSRAUM: ns, TITEL: esc(title), GENRE: genre, BODEN: MATERIAL[genre][0], WAND: MATERIAL[genre][1], PITCH: esc('Finde den Weg durch die Anlage und erreiche das Ziel, bevor die Zeit abläuft.') }
+  const ersetze = t => t.replace(/__(SLUG|NAMENSRAUM|TITEL|GENRE|PITCH|BODEN|WAND)__/g, (_, k) => werte[k])
   const kopiere = (von, nach) => {
     mkdirSync(nach, { recursive: true })
     for (const e of readdirSync(von, { withFileTypes: true })) {
@@ -115,8 +117,6 @@ export function neu(root, { title, genre = 'frei' } = {}) {
   }
   try {
     kopiere(VORLAGE, ziel)
-    const [boden, wand] = TEXTUREN[genre]
-    for (const [von, name] of [[boden, 'boden'], [wand, 'wand'], ['gelaende/fels', 'fels'], ['gelaende/sand', 'stein']]) kopiereMaterial(root, von, join(ziel, 'Texturen', name))
   } catch (e) { rmSync(ziel, { recursive: true, force: true }); throw e }
   return { id: 'unity-' + slug, slug, title }
 }
