@@ -16,7 +16,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 - `Assets/Spiele/<slug>/Editor` baut die Szene, `Laufzeit` läuft im Spiel. Die `.unity`-Szenen werden erzeugt und liegen nicht im Repo.
 - `Assets/Basis/`: gemeinsam für alle Spiele. `Stimmung.cs` (Licht, Himmel, Nebel, Nachbearbeitung), `Stoffe.cs` (Materialien, auch aus `assets/library`), `Netz.cs` und `Form.cs` (Netze aus Code), `Glb.cs` (GLB lesen), `Fotograf.cs`, Rauch und Feuer.
 - `Assets/Erzeugt/`: Ergebnis der Bau-Skripte, nicht im Repo. Nie von Hand ändern, der nächste Bau überschreibt es.
-- `unity/werkzeuge/`: `cc0-laden.mjs` (fremde CC0-Dateien nachladen), `texturen.py`, `motocross-texturen.py`, `motorrad-zerlegen.py`. Quellen aller fremden Dateien: `CREDITS.md`.
+- `unity/werkzeuge/`: `cc0-laden.mjs` (fremde CC0-Dateien nachladen), `texturen.py`, `motocross-texturen.py`, `motocross-boden.py` (Spurrillen, Waldhügel), `motorrad-zerlegen.py`. Quellen aller fremden Dateien: `CREDITS.md`.
 
 ## Motocross
 | | Tastatur | Gamepad |

@@ -42,5 +42,12 @@ def banner():
         for a in range(8):
             for b in range(5): d.rectangle([x * 1744 + a * 38, 24 + b * 42, x * 1744 + a * 38 + 38, 66 + b * 42], fill=HELL if (a + b) % 2 else DUNKEL)
     i.save(T / 'banner.jpg', quality=92)
+def banden():  # vier Motive untereinander, je 3 × 0,8 m
+    H = 546; i = Image.new('RGB', (2048, 4 * H)); d = ImageDraw.Draw(i)
+    for k, (t, g, s, z) in enumerate((('GAME CREATION HUB', BLAU, HELL, OCKER), ('VOLLGAS', OCKER, DUNKEL, BLAU), ('MOTOCROSS', DUNKEL, OCKER, HELL), ('HOLESHOT', HELL, BLAU, OCKER))):
+        y = k * H; d.rectangle([0, y, 2048, y + H], fill=g); d.polygon([(0, y + H), (150, y), (230, y), (80, y + H)], fill=z); d.polygon([(1818, y + H), (1968, y), (2048, y), (1898, y + H)], fill=z); f = 330
+        while d.textlength(t, font=schrift(f)) > 1520: f -= 6
+        d.text((1024, y + H // 2), t, font=schrift(f), fill=s, anchor='mm'); d.rectangle([0, y, 2048, y + 10], fill=DUNKEL); d.rectangle([0, y + H - 10, 2048, y + H], fill=DUNKEL)
+    i.resize((2048, 2048), Image.LANCZOS).save(T / 'banden.jpg', quality=90)
 if len(sys.argv) > 1: helm(sys.argv[1])
-trikot(); banner(); print('fertig:', *sorted(p.name for p in T.glob('*.*g')))
+trikot(); banner(); banden(); print('fertig:', *sorted(p.name for p in T.glob('*.*g')))

@@ -1,0 +1,96 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+public enum Art { Fichte, Fels, Farn, Stumpf, Stamm }
+/// weit = steht so weit draußen, dass immer die einfachste Stufe reicht
+public struct Pflanze { public Art art; public int form; public bool weit; public float x, y, z, yaw, groesse; }
+
+/// Wo was wächst: reiner Rechenkern ohne Unity-Objekte, bei gleicher Strecke immer gleich. Natur.cs stellt danach die Modelle auf,
+/// Fahrwerk.baeume bekommt daraus die Hindernisse. Neben der Strecke bleibt überall ein freier Streifen.
+public class Bewuchs
+{
+    public const float FREI = 9, FELS_FREI = 8, AUSSEN = 260; // Meter neben der Fahrbahn bzw. um das Gelände herum
+    public readonly List<Pflanze> alle = new(); readonly Strecke T; readonly float ax, bx, az, bz;
+
+    static uint Misch(int x, int z, int s) { uint h = (uint)x * 374761393u + (uint)z * 668265263u + (uint)s * 2246822519u; h = (h ^ (h >> 13)) * 1274126177u; h = (h ^ (h >> 16)) * 2654435769u; return h ^ (h >> 15); }
+    public static float Zahl(int x, int z, int s) => Misch(x, z, s) / 4294967296f;
+    static float Weich(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
+    /// Weiches Rauschen 0…1 (Verlaufsrauschen, Mittelwert 0,5)
+    public static float Rausch(float x, float z, int s = 0)
+    {
+        int i = Mathf.FloorToInt(x), j = Mathf.FloorToInt(z); float a = x - i, b = z - j, u = a * a * a * (a * (a * 6 - 15) + 10), v = b * b * b * (b * (b * 6 - 15) + 10);
+        float G(int di, int dj) { float w = Zahl(i + di, j + dj, s) * 6.2831853f; return Mathf.Cos(w) * (a - di) + Mathf.Sin(w) * (b - dj); }
+        return Mathf.Clamp01(.5f + .7f * Mathf.Lerp(Mathf.Lerp(G(0, 0), G(1, 0), u), Mathf.Lerp(G(0, 1), G(1, 1), u), v));
+    }
+
+    // ---------- Hügelland um das Gelände (20-m-Gitter, siehe MotocrossBau.Rand) ----------
+    public const int RAND = 181; public const float RASTER = 20;
+    public static float RandEcke(Strecke T, int i, int j)
+    {
+        float cx = T.x0 + 256, cz = T.z0 + 256, x = cx + (i - RAND / 2) * RASTER, z = cz + (j - RAND / 2) * RASTER, r = Mathf.Max(Mathf.Abs(x - cx), Mathf.Abs(z - cz)) - 256, k = Mathf.Clamp01(r / 1500);
+        return T.Sicht(Mathf.Clamp(x, T.x0 + 1, T.x0 + 511), Mathf.Clamp(z, T.z0 + 1, T.z0 + 511)) + (r <= 0 ? -2.5f - Mathf.Min(30, -r) * .4f : -.6f + r * .05f + Rausch(x * .004f + 5, z * .004f) * 150 * k + Rausch(x * .009f, z * .009f + 7) * 14 * Mathf.Clamp01(r / 200));
+    }
+    /// Höhe auf dem gezeichneten Dreieck, damit Bäume weder schweben noch versinken
+    static float RandHoch(Strecke T, float x, float z)
+    {
+        float fx = (x - T.x0 - 256) / RASTER + RAND / 2, fz = (z - T.z0 - 256) / RASTER + RAND / 2; int i = Mathf.FloorToInt(fx), j = Mathf.FloorToInt(fz); float a = fx - i, b = fz - j, h10 = RandEcke(T, i + 1, j), h01 = RandEcke(T, i, j + 1);
+        if (a + b <= 1) { float h = RandEcke(T, i, j); return h + (h10 - h) * a + (h01 - h) * b; } float g = RandEcke(T, i + 1, j + 1); return g + (h01 - g) * (1 - a) + (h10 - g) * (1 - b);
+    }
+
+    bool Drin(float x, float z, float rand = 2) => x > T.x0 + rand && z > T.z0 + rand && x < T.x0 + 512 - rand && z < T.z0 + 512 - rand;
+    /// Auslauf: außen an Kurven und 40 m dahinter steht bis zum Ende des Streckenrasters (gut 18 m) nichts, dorthin rutscht man
+    bool Auslauf(float x, float z)
+    {
+        int c = T.Zelle(x, z); if (T.lat[c] > 900) return false; int n = T.nah[c]; var p = T.pts[n]; float quer = (x - p.x) * Mathf.Cos(p.yaw) - (z - p.z) * Mathf.Sin(p.yaw); for (int i = -80; i <= 16; i += 4) { float k = T.pts[(n + i + T.N) % T.N].k; if (Mathf.Abs(k) > .01f && k * quer < 0) return true; } return false;
+    }
+    /// 0 = Wiese, 1 = dichter Wald. Im Innenfeld nur lockere Gruppen, damit man die Strecke noch sieht; auf den Hügeln außen Wald
+    public float Wald(float x, float z)
+    {
+        float r = Fern(x, z), n = Rausch(x * .011f, z * .011f, 3) * .7f + Rausch(x * .035f, z * .035f, 4) * .3f;
+        return Weich(.52f, .64f, n + .20f * Weich(12, 70, r)) * Mathf.Lerp(.30f, 1, Weich(8, 45, r));
+    }
+
+    float Fern(float x, float z) => Mathf.Max(Mathf.Max(ax - x, x - bx), Mathf.Max(az - z, z - bz));
+
+    public Bewuchs(Strecke t)
+    {
+        T = t; ax = T.pts.Min(p => p.x); bx = T.pts.Max(p => p.x); az = T.pts.Min(p => p.z); bz = T.pts.Max(p => p.z);
+        Streue(1, 5.2f, AUSSEN, (x, z, frei, i, j) =>
+        {
+            float w = Wald(x, z), q = Zahl(i, j, 11); if (frei < FREI) return null; bool jung = w < .55f || frei < 14; if (q > w * .72f * Mathf.Lerp(1, .30f, Weich(150, 300, Fern(x, z))) + .006f) return null; // vereinzelt auch auf der Wiese; weit draußen dünner, dort zeigt der Boden schon Wipfel
+            float v = Zahl(i, j, 12); return new Pflanze { art = Art.Fichte, form = jung ? v < .4f ? 2 : v < .75f ? 3 : 1 : v < .5f ? 0 : v < .9f ? 1 : 2, groesse = .78f + .45f * Zahl(i, j, 13), weit = Fern(x, z) > 190 };
+        });
+        Streue(2, 9, 0, (x, z, frei, i, j) =>
+        {
+            float hang = Mathf.Max(Mathf.Abs(T.Sicht(x + 2, z) - T.Sicht(x - 2, z)), Mathf.Abs(T.Sicht(x, z + 2) - T.Sicht(x, z - 2))) / 4, n = Rausch(x * .02f, z * .02f, 5); if (frei < FELS_FREI) return null;
+            float p = .015f + .22f * Weich(.55f, .7f, n) + .18f * Weich(.25f, .6f, hang); if (Zahl(i, j, 21) > p) return null; float k = Zahl(i, j, 23); return new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 22) * 13), groesse = .35f + 1.1f * k * k };
+        });
+        Streue(3, 3.4f, 0, (x, z, frei, i, j) => { float w = Wald(x, z); if (frei < 3.5f || Zahl(i, j, 31) > .03f + .4f * w) return null; return new Pflanze { art = Art.Farn, form = (int)(Zahl(i, j, 32) * 4), groesse = .9f + .8f * Zahl(i, j, 33) }; });
+        Streue(4, 26, 0, (x, z, frei, i, j) => { float w = Wald(x, z); if (frei < FREI || Zahl(i, j, 41) > .5f * w) return null; bool st = Zahl(i, j, 42) < .4f; return new Pflanze { art = st ? Art.Stamm : Art.Stumpf, groesse = (st ? .9f : .45f) + .4f * Zahl(i, j, 43) }; });
+        // Was sich gegenseitig durchdringen würde, weicht: große Dinge zuerst, dann der Rest
+        var netz = new Dictionary<(int, int), List<(Pflanze p, float r)>>(); var gut = new List<Pflanze>();
+        foreach (var p in alle.OrderBy(p => p.art is Art.Fels or Art.Stamm or Art.Stumpf ? 0 : 1))
+        {
+            float r = Halbmesser(p) + .15f; int cx = Mathf.FloorToInt(p.x / 6), cz = Mathf.FloorToInt(p.z / 6); bool frei = true;
+            for (int i = -1; i <= 1 && frei; i++) for (int j = -1; j <= 1 && frei; j++) if (netz.TryGetValue((cx + i, cz + j), out var l)) foreach (var (o, q) in l) if ((o.x - p.x) * (o.x - p.x) + (o.z - p.z) * (o.z - p.z) < (r + q) * (r + q)) { frei = false; break; }
+            if (!frei) continue; gut.Add(p); if (!netz.TryGetValue((cx, cz), out var m)) netz[(cx, cz)] = m = new(); m.Add((p, r));
+        }
+        alle.Clear(); alle.AddRange(gut);
+    }
+    /// Fester Kern in Metern (Stamm, Fels), nicht die Krone
+    public static float Halbmesser(Pflanze p) => p.art switch { Art.Fichte => (p.form < 2 ? .32f : .16f) * p.groesse, Art.Fels => 1.15f * p.groesse, Art.Stamm => 1.7f * p.groesse, Art.Stumpf => .6f * p.groesse, _ => .1f };
+
+    void Streue(int saat, float weit, float aussen, Func<float, float, float, int, int, Pflanze?> was)
+    {
+        float x0 = T.x0 - aussen, z0 = T.z0 - aussen; int n = (int)((512 + 2 * aussen) / weit);
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++)
+        {
+            float x = x0 + (i + .1f + .8f * Zahl(i, j, saat * 100 + 1)) * weit, z = z0 + (j + .1f + .8f * Zahl(i, j, saat * 100 + 2)) * weit; bool drin = Drin(x, z); if (!drin && (aussen <= 0 || Drin(x, z, -8))) continue;
+            float lat = drin ? T.lat[T.Zelle(x, z)] : 999; if (saat != 3 && drin && Auslauf(x, z)) continue; if (was(x, z, lat - T.W, i + saat * 7919, j) is not { } p) continue; p.x = x; p.z = z; p.y = drin ? T.Sicht(x, z) : RandHoch(T, x, z); p.yaw = Zahl(i, j, saat * 100 + 3) * 360; alle.Add(p);
+        }
+    }
+    /// Für Fahrwerk.baeume: Ort und Halbmesser samt Lenkerbreite. Niedrige Steine bekommen ihre echte Höhe, darüber springt man
+    public IEnumerable<Vector4> Hindernisse() => alle.Where(p => p.art != Art.Farn && Drin(p.x, p.z)).Select(p => new Vector4(p.x, p.art == Art.Fichte ? p.y : p.y - 4 + 1.1f * p.groesse, p.z, Halbmesser(p) + .3f));
+}

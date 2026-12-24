@@ -139,7 +139,7 @@ namespace Basis.Ton
         // ------------------------------------------------------------------ Audio-Seite
 
         /// <summary>Überschreibt den Puffer. Bei mehreren Kanälen bekommt jeder denselben Wert.</summary>
-        public void Fuelle(float[] daten, int kanaele = 1)
+        public void Fuelle(Span<float> daten, int kanaele = 1)
         {
             int i = 0;
             if (kanaele > 0 && !Stumm())

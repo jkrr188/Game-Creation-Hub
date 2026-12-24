@@ -15,7 +15,7 @@ using UnityEngine.InputSystem;
 ///   -vorfuehren                  Bot fährt, bis jemand eine Taste drückt
 public class Motocross : MonoBehaviour
 {
-    public Motorrad rad; public Fahrer fahrer; public Camera kamera; public Motorklang klang; public ParticleSystem staub, brocken; public MotorradWerte werte = new();
+    public Motorrad rad; public Fahrer fahrer; public Camera kamera; public Motorklang klang; public ParticleSystem staub, brocken; public Natur natur; public MotorradWerte werte = new();
     Strecke T; Fahrwerk b; Bot bot; Lage vor, nun, bild; float rest, start = 3; bool pause, regler, ego, foto, resetTaste; string text = ""; float textZeit, hilfe = 9; Vector3 kOrt, kBlick; float kYaw, wackel, kHoehe; Steuer ein;
     struct Regler { public string name, einheit; public float min, max, faktor; public Func<MotorradWerte, float> hol; public Action<MotorradWerte, float> setz; }
     static readonly Regler[] REGLER =
@@ -34,7 +34,8 @@ public class Motocross : MonoBehaviour
     {
         T = new Strecke(); bool test = Arg("-fotos") != null || Arg("-messen") != null; if (!test && Arg("-probe") == null) for (int i = 0; i < REGLER.Length; i++) { string k = "mx-" + REGLER[i].name; if (PlayerPrefs.HasKey(k)) REGLER[i].setz(werte, PlayerPrefs.GetFloat(k)); }
         b = new Fahrwerk(T, werte) { bestzeit = PlayerPrefs.GetFloat("mx-bestzeit", 0) };
-        b.Sturz += w => { klang.Sturz(); wackel = 1; Sag(w switch { "wand" => "Zu kurz gesprungen", "baum" => "Baum getroffen", "trick" => "Trick zu spät beendet", "überschlag" => "Nach hinten übergeschlagen", _ => "Sturz!" }); Wolke(30, 3); };
+        if (natur) natur.Pflanze(T, b.baeume); else b.baeume.AddRange(new Bewuchs(T).Hindernisse());
+        b.Sturz += w => { klang.Sturz(); wackel = 1; Sag(w switch { "wand" => "Zu kurz gesprungen", "baum" => "Hindernis getroffen", "trick" => "Trick zu spät beendet", "überschlag" => "Nach hinten übergeschlagen", _ => "Sturz!" }); Wolke(30, 3); };
         b.Landung += s => { fahrer.Aufprall(s.aufprall); klang.Aufprall(s.aufprall); wackel = Mathf.Max(wackel, s.aufprall / 26); Wolke(6 + (int)(s.aufprall * 1.6f), 2); if (s.zeit > .6f) Sag($"{s.weite:0} m" + (s.name.Contains(" · ") ? s.name[s.name.IndexOf(" · ")..] : "") + (s.note == 2 ? " · perfekt!" : s.daneben < 0 ? " · zu kurz" : s.daneben > 0 ? " · zu weit" : s.note == 0 ? " · hart" : "")); };
         b.Runde += t => { bool neu = Mathf.Approximately(b.bestzeit, t); Sag(neu ? "Neue Bestzeit! " + Zeit(t) : "Runde " + Zeit(t), 3); if (neu && !test && bot == null) { PlayerPrefs.SetFloat("mx-bestzeit", t); PlayerPrefs.Save(); } };
         vor = nun = bild = Lage.Von(b); kYaw = b.yaw; if (Arg("-vorfuehren") != null || Arg("-probe") != null || test) { bot = new Bot(b); start = 0; } if (test || Arg("-probe") != null) AudioListener.volume = 0; if (test) { foto = true; hilfe = 0; b.bestzeit = 0; }

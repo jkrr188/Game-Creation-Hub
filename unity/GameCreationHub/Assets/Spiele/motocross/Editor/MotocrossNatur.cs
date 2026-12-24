@@ -1,0 +1,89 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+/// Macht aus dem CC0-Material (Material/liste.json) Stoffe und fertige Vorlagen: Fichten, Felsen, Farn, Totholz, Grasbüschel.
+/// Wo etwas steht, entscheidet Laufzeit/Bewuchs.cs; aufgestellt wird es beim Start von Laufzeit/Natur.cs.
+public static class MotocrossNatur
+{
+    const string M = MotocrossBau.Spiel + "/Material/Modelle/", BODEN = MotocrossBau.Spiel + "/Material/Boden"; static string Aus => MotocrossBau.Aus + "/Natur";
+    static readonly string[] BAEUME = { "fichte_a", "fichte_b", "fichte_jung_a", "fichte_jung_c" };
+    public static Stoffe.Satz Boden(string id) => Stoffe.Boden(BODEN, id);
+
+    public static void Material()
+    {
+        var w = Color.white; const string F = M + "fichten/textures/"; Stoffe.Blatt("fichte_zweige", Stoffe.Modell(F + "fichte_zweige", blatt: true), new(.92f, 1, .86f), .3f); Stoffe.Lit("fichte_rinde", Stoffe.Modell(F + "fichte_rinde"), 1, w, 0, .6f);
+        foreach (var b in BAEUME) { if (b is "fichte_a" or "fichte_b") Stoffe.Lit(b + "_stamm", Stoffe.Modell(F + b + "_stamm"), 1, w, 0, .6f); Stoffe.Blatt(b + "_fern", Stoffe.Modell(F + b + "_fern", blatt: true), new(.92f, 1, .86f), .2f); }
+        foreach (var n in new[] { "farn", "gras_hoch", "gras_wiese", "loewenzahn" }) Stoffe.Blatt(n, Stoffe.Modell($"{M}{n}/textures/{n}", blatt: true), n.StartsWith("gras") ? new(.94f, 1.03f, .80f) : w, .7f);
+        foreach (var n in new[] { "felsen_moos_braun", "felsen_moos_grau", "baumstamm_tot" }) Stoffe.Lit(n, Stoffe.Modell($"{M}{n}/textures/{n}"), 1, w, 0, .9f, 1.2f); foreach (var n in new[] { "baumstumpf", "altreifen" }) Stoffe.Lit(n, Stoffe.Modell($"{M}{n}/textures/{n}", "1k"), 1, w, 0, .9f, 1.2f);
+    }
+
+    // ---------- Modelle lesen ----------
+    /// Alle Teile einer FBX als Mesh in Metern, Y nach oben. Schlüssel = Name des Teils
+    static Dictionary<string, MeshFilter> Lies(string ordner, string datei = null)
+    {
+        string p = $"{M}{ordner}/{datei ?? ordner}.fbx"; if (AssetImporter.GetAtPath(p) is not ModelImporter i) { Debug.LogError("NATUR Modell fehlt: " + p); return new(); }
+        if (!i.isReadable || i.animationType != ModelImporterAnimationType.None || i.importCameras) { i.isReadable = true; i.animationType = ModelImporterAnimationType.None; i.importAnimation = i.importCameras = i.importLights = false; i.importNormals = ModelImporterNormals.Import; i.importTangents = ModelImporterTangents.CalculateMikk; i.meshCompression = ModelImporterMeshCompression.Off; i.SaveAndReimport(); }
+        var o = AssetDatabase.LoadAssetAtPath<GameObject>(p); var f = o.GetComponentsInChildren<MeshFilter>(true); var d = new Dictionary<string, MeshFilter>(); foreach (var x in f) d[x.name == o.name ? x.sharedMesh.name : x.name] = x; return d;
+    }
+    enum Fuss { Ursprung, Unterkante }
+    /// Kopie mit eingerechneter Lage: Fuß auf 0, seitlich in der Mitte. Größe wird ins Protokoll geschrieben, damit ein Einheitenfehler sofort auffällt
+    static Mesh Back(MeshFilter f, string name, Fuss fuss, bool lod = false, bool still = false)
+    {
+        var L = f.transform.localToWorldMatrix; var q = f.sharedMesh; Mesh Mach(Matrix4x4 m) { var z = new Mesh { name = name, indexFormat = IndexFormat.UInt32 }; z.CombineMeshes(Enumerable.Range(0, q.subMeshCount).Select(k => new CombineInstance { mesh = q, subMeshIndex = k, transform = m }).ToArray(), false, true); z.RecalculateBounds(); return z; }
+        var e = Mach(L); var b = e.bounds; Object.DestroyImmediate(e); var o = L.GetColumn(3); var weg = fuss == Fuss.Unterkante ? new Vector3(-b.center.x, -b.min.y, -b.center.z) : new Vector3(-o.x, -o.y, -o.z); var r = Mach(Matrix4x4.Translate(weg) * L); r.RecalculateUVDistributionMetrics(); r.UploadMeshData(false);
+        if (lod) try { MeshUtility.Optimize(r); MeshLodUtility.GenerateMeshLods(r, 5); } catch (System.Exception x) { Debug.LogWarning("NATUR LOD: " + x.Message); }
+        if (!still) Debug.Log($"NATUR {name}: {r.bounds.size.x:0.00} × {r.bounds.size.y:0.00} × {r.bounds.size.z:0.00} m, {q.triangles.Length / 3} Dreiecke"); return still ? r : MotocrossBau.Lege(r);
+    }
+    static Material[] Stoff(MeshFilter f, System.Func<string, string> name) => f.GetComponent<MeshRenderer>().sharedMaterials.Select(x => Stoffe.Hol(name(x ? x.name : ""))).ToArray();
+    static GameObject Vorlage(string name, params (Mesh m, Material[] s, float bis)[] stufen)
+    {
+        var o = new GameObject(name); GameObject Teil(GameObject z, Mesh m, Material[] s) { z.AddComponent<MeshFilter>().sharedMesh = m; z.AddComponent<MeshRenderer>().sharedMaterials = s; return z; }
+        var l = new List<LOD>(); foreach (var (m, s, bis) in stufen) { var t = new GameObject("LOD" + l.Count); t.transform.SetParent(o.transform, false); Teil(t, m, s); l.Add(new LOD(bis, new Renderer[] { t.GetComponent<MeshRenderer>() }) { fadeTransitionWidth = .12f }); }
+        var g = o.AddComponent<LODGroup>(); g.fadeMode = LODFadeMode.CrossFade; g.SetLODs(l.ToArray()); g.RecalculateBounds(); var p = PrefabUtility.SaveAsPrefabAsset(o, $"{Aus}/{name}.prefab"); Object.DestroyImmediate(o); return p;
+    }
+    static GameObject Einfach(string name, Mesh m, params Material[] s) { var o = new GameObject(name); o.AddComponent<MeshFilter>().sharedMesh = m; var r = o.AddComponent<MeshRenderer>(); r.sharedMaterials = s; r.shadowCastingMode = ShadowCastingMode.Off; var p = PrefabUtility.SaveAsPrefabAsset(o, $"{Aus}/{name}.prefab"); Object.DestroyImmediate(o); return p; }
+
+    /// Sichtbare Höhe im Bild, ab der die nächste Stufe kommt (lodBias 1,5): eine 19-m-Fichte ist bei 0,30 rund 80 m, bei 0,13 rund 190 m weg
+    public static void Vorlagen(Natur n)
+    {
+        System.IO.Directory.CreateDirectory(Aus); AssetDatabase.Refresh(); var nah = new List<GameObject>(); var fern = new List<GameObject>();
+        foreach (var b in BAEUME)
+        {
+            var t = Lies("fichten", b); (Mesh, Material[], float) S(int i, float bis) { if (!t.TryGetValue($"{b}_LOD{i}", out var f)) { Debug.LogError($"NATUR Stufe fehlt: {b}_LOD{i} (vorhanden: {string.Join(", ", t.Keys)})"); f = t.Values.First(); } return (Back(f, $"{b}_{i}", Fuss.Ursprung), Stoff(f, x => x.StartsWith("fichte_stamm") ? b + "_stamm" : x), bis); }
+            bool alt = !b.Contains("jung"); var l3 = S(3, .003f); nah.Add(Vorlage(b, S(0, alt ? .85f : .55f), S(1, alt ? .34f : .22f), S(2, alt ? .13f : .08f), l3)); fern.Add(Einfach(b + "_weit", l3.Item1, l3.Item2));
+        }
+        var felsen = new List<GameObject>(); foreach (var g in new[] { "felsen_moos_grau", "felsen_moos_braun" }) foreach (var (k, f) in Lies(g).OrderBy(x => x.Key, System.StringComparer.Ordinal)) felsen.Add(Vorlage(k, (Back(f, k, Fuss.Unterkante, true), new[] { Stoffe.Hol(g) }, .012f)));
+        var farn = Lies("farn").OrderBy(x => x.Key, System.StringComparer.Ordinal).Select(x => Vorlage(x.Key, (Back(x.Value, x.Key, Fuss.Ursprung), new[] { Stoffe.Hol("farn") }, .012f))).ToArray();
+        GameObject Holz(string d, string teil) { var t = Lies(d); if (!t.TryGetValue(teil, out var f)) f = t.Values.First(); return Vorlage(d, (Back(f, d, Fuss.Ursprung, true), new[] { Stoffe.Hol(d) }, .012f)); }
+        n.vorlagen = new[] { new Natur.Vorlagen { art = Art.Fichte, formen = nah.ToArray(), weit = fern.ToArray() }, new() { art = Art.Fels, formen = felsen.ToArray() }, new() { art = Art.Farn, formen = farn }, new() { art = Art.Stumpf, formen = new[] { Holz("baumstumpf", "tree_stump_01") } }, new() { art = Art.Stamm, formen = new[] { Holz("baumstamm_tot", "dead_tree_trunk_02_LOD2") } } };
+    }
+    public static Mesh Reifen() => Back(Lies("altreifen").Values.First(), "altreifen", Fuss.Unterkante);
+
+    // ---------- Gras ----------
+    /// Büschel aus einzelnen Halmgruppen: wenige Dreiecke je Quadratmeter, trotzdem dicht
+    static Mesh Bueschel(string name, Dictionary<string, MeshFilter> t, int saat, float weite, params (string teil, int zahl, float g)[] was)
+    {
+        var z = new Zufall(saat); var c = new List<CombineInstance>(); foreach (var (teil, zahl, g) in was) { if (!t.TryGetValue(teil, out var f)) { Debug.LogError("NATUR Gras fehlt: " + teil); continue; } var m = Back(f, teil, Fuss.Ursprung, still: true); for (int i = 0; i < zahl; i++) { float w = z.Z(0, 6.28f), r = weite * Mathf.Sqrt(z.Z()); c.Add(new CombineInstance { mesh = m, transform = Matrix4x4.TRS(new(Mathf.Cos(w) * r, 0, Mathf.Sin(w) * r), Quaternion.Euler(z.Z(-9, 9), z.Z(0, 360), z.Z(-9, 9)), Vector3.one * g * z.Z(.8f, 1.2f)) }); } }
+        var b = new Mesh { name = name, indexFormat = IndexFormat.UInt32 }; b.CombineMeshes(c.ToArray(), true, true); b.RecalculateBounds(); Debug.Log($"NATUR {name}: {b.triangles.Length / 3} Dreiecke, {b.bounds.size.y:0.00} m hoch"); return MotocrossBau.Lege(b);
+    }
+    /// Gras, hohes Gras am Waldrand und Löwenzahn als Gelände-Details. offen(x, z) = Anteil Wiese 0…1 (0 = Erde)
+    public static void Gras(TerrainData d, Strecke T, Bewuchs plan, System.Func<float, float, float> offen)
+    {
+        System.IO.Directory.CreateDirectory(Aus); AssetDatabase.Refresh(); var w = Lies("gras_wiese"); var h = Lies("gras_hoch"); var l = Lies("loewenzahn", "loewenzahn_a"); foreach (var (k, v) in Lies("loewenzahn", "loewenzahn_c")) l[k] = v; const string g1 = "grass_medium_01_", g2 = "grass_medium_02_";
+        DetailPrototype D(string n, Mesh m, string stoff, float min, float max) => new() { prototype = Einfach(n, m, Stoffe.Hol(stoff)), usePrototypeMesh = true, useInstancing = true, renderMode = DetailRenderMode.VertexLit, minWidth = min, maxWidth = max, minHeight = min * .85f, maxHeight = max * 1.1f, noiseSpread = .12f, healthyColor = Color.white, dryColor = Color.white, alignToGround = .8f, positionJitter = 1 };
+        d.SetDetailScatterMode(DetailScatterMode.InstanceCountMode); d.SetDetailResolution(1024, 16); d.detailPrototypes = new[]
+        {
+            D("gras_1", Bueschel("gras_1", w, 1, .34f, (g1 + "tall_a", 1, 1), (g1 + "tall_b", 1, 1), (g1 + "tiny_a", 5, 1.5f), (g1 + "tiny_f", 5, 1.6f)), "gras_wiese", .8f, 1.35f), D("gras_2", Bueschel("gras_2", w, 2, .34f, (g1 + "tall_c", 2, 1), (g1 + "tiny_a", 4, 1.7f), (g1 + "tiny_e", 6, 1.5f)), "gras_wiese", .8f, 1.35f),
+            D("gras_hoch", Bueschel("gras_hoch", h, 3, .25f, (g2 + "c", 1, 1.3f), (g2 + "a", 1, 1.6f)), "gras_hoch", .9f, 1.6f), D("loewenzahn", Bueschel("loewenzahn", l, 4, .3f, ("dandelion_01_a_LOD2", 1, 1), ("dandelion_01_c_LOD2", 1, 1)), "loewenzahn", .8f, 1.2f),
+        };
+        const int A = 1024; var a = Enumerable.Range(0, 4).Select(_ => new int[A, A]).ToArray(); int[] summe = new int[4]; for (int j = 0; j < A; j++) for (int i = 0; i < A; i++)
+        {
+            float x = T.x0 + (i + .5f) * .5f, z = T.z0 + (j + .5f) * .5f, frei = T.lat[T.Zelle(x, z)] - T.W, o = offen(x, z) * (1 - .8f * Mathf.Clamp01((plan.Wald(x, z) - .4f) * 3)); if (frei < .5f || o < .05f) continue; float p = Bewuchs.Zahl(i, j, 51), q = Bewuchs.Zahl(i, j, 52), dicht = Mathf.Clamp01(.35f + (Bewuchs.Rausch(x * .16f, z * .16f, 6) - .3f) * 1.6f);
+            void Setz(int k) { a[k][j, i] = 1; summe[k]++; } if (p < o * dicht * .85f) Setz(q < .5f ? 0 : 1); if (Bewuchs.Zahl(i, j, 53) < o * (.02f + .28f * Mathf.Clamp01((Bewuchs.Rausch(x * .05f, z * .05f, 7) - .55f) * 6))) Setz(2); if (Bewuchs.Zahl(i, j, 54) < o * .07f * Mathf.Clamp01((Bewuchs.Rausch(x * .06f, z * .06f, 8) - .5f) * 6)) Setz(3);
+        }
+        for (int k = 0; k < 4; k++) d.SetDetailLayer(0, 0, k, a[k]); Debug.Log($"NATUR Gras: {string.Join(" / ", summe)} Büschel");
+    }
+}
