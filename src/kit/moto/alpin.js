@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { builder, faceTrack } from './deko.js'
 
-const PARTS = { holz: { role: 'crate', lib: 'holz_dunkel' }, stein: { role: 'rock', lib: 'steinmauer' }, dach: { role: 'rock', lib: 'schieferdach' }, bunt: { role: 'crate' }, metall: { role: 'metal' } }
+const PARTS = { holz: { role: 'crate', lib: 'holz_dunkel' }, stein: { role: 'rock', lib: 'steinmauer' }, dach: { role: 'rock', lib: 'schieferdach' }, bunt: { role: 'crate' }, scheit: { role: 'trunk', lib: 'holz_fassade' }, metall: { role: 'metal', opts: { metalness: 0.35, rau: 0.55 } } }
 // Maße der Sprung-Hütte: das Gelände (moto.js, featHeight) formt daraus das befahrbare Dach
 export const HUETTE = { halb: 5, trauf: 2.5, first: 2.2, breit: 5.4 }
 
@@ -32,8 +32,9 @@ function huette(B, { x, y, z, yaw, w, l, wand, first, schnee = 0, sockel = 1.4 }
   B.box(1.1, 1.9, 0.08, 0x3a2416, 'bunt', at(0, 1.55, vz), R)
   for (const s of [-1, 1]) {
     const fx = s * w * 0.3
-    B.box(0.95, 0.85, 0.06, 0x26343f, 'bunt', at(fx, 1.8, vz), R)
-    for (const k of [-1, 1]) B.box(0.34, 0.95, 0.09, 0xa8322a, 'bunt', at(fx + k * 0.67, 1.8, vz), R)
+    B.box(0.95, 0.85, 0.06, 0x1b262e, 'bunt', at(fx, 1.8, vz), R)
+    for (const [w, h, dx, dy] of [[1.09, 0.07, 0, 0.45], [1.09, 0.07, 0, -0.45], [0.07, 0.9, -0.5, 0], [0.07, 0.9, 0.5, 0], [0.04, 0.85, 0, 0], [0.95, 0.04, 0, 0.08]]) B.box(w, h, 0.1, 0xcfc4ae, 'bunt', at(fx + dx, 1.8 + dy, vz), R) // Rahmen und Sprossen
+    for (const k of [-1, 1]) B.box(0.34, 0.95, 0.09, 0x6e2f28, 'bunt', at(fx + k * 0.74, 1.8, vz), R)
     B.box(1.25, 0.2, 0.28, 0x6b4426, 'bunt', at(fx, 1.22, vz + 0.12), R)
     for (let i = 0; i < 5; i++) B.box(0.2, 0.18, 0.2, i % 2 ? 0xd62a3c : 0xf08ab0, 'bunt', at(fx - 0.48 + i * 0.24, 1.4, vz + 0.14), R)
   }
@@ -80,7 +81,7 @@ export function baueAlpin({ T, root, side, rnd, zones = [], deko = true }) {
       const ax = Math.cos(yaw), az = -Math.sin(yaw), hx = p.x + ax * (w / 2 + 1.1), hz = p.z + az * (w / 2 + 1.1), hy = H(hx, hz)
       for (let r = 0; r < 4; r++) for (let i = 0; i < 8 - r; i++) {
         const q = (i - (7 - r) / 2) * 0.36
-        B.add(new THREE.CylinderGeometry(0.17, 0.17, 1.1, 7).rotateZ(Math.PI / 2), i % 3 ? 0x8a6238 : 0xa87c4a, 'bunt', [hx + Math.sin(yaw) * q, hy + 0.17 + r * 0.31, hz + Math.cos(yaw) * q], [0, yaw, 0])
+        B.add(new THREE.CylinderGeometry(0.17, 0.17, 1.1, 7).rotateZ(Math.PI / 2), i % 3 ? 0xd8b48a : 0xffe6c0, 'scheit', [hx + Math.sin(yaw) * q, hy + 0.17 + r * 0.31, hz + Math.cos(yaw) * q], [0, yaw, 0])
       }
       neu.push({ x: p.x, z: p.z, r: 9 })
     }
@@ -107,7 +108,7 @@ export function baueAlpin({ T, root, side, rnd, zones = [], deko = true }) {
     }
     const teil = (g, col) => { const q = g.index ? g.toNonIndexed() : g, c = new THREE.Color(col), n = q.attributes.position.count, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) C.set([c.r, c.g, c.b], i * 3); q.setAttribute('color', new THREE.BufferAttribute(C, 3)); return q }
     const box = (w, h, l, y, col) => teil(new THREE.BoxGeometry(w, h, l).translate(0, y, 0), col)
-    const kabine = mergeGeometries([box(2.5, 0.95, 2.1, -3.5, 0xc8202c), box(2.44, 0.95, 2.04, -2.55, 0x1c2a34), box(2.6, 0.2, 2.2, -2.0, 0xe8e8e8), box(0.12, 2, 0.12, -1, 0x4a5258), box(0.8, 0.2, 0.25, 0, 0x2f363c)])
+    const kabine = mergeGeometries([box(2.5, 0.95, 2.1, -3.5, 0x8c2a2c), box(2.44, 0.95, 2.04, -2.55, 0x1c2a34), box(2.6, 0.2, 2.2, -2.0, 0xe8e8e8), box(0.12, 2, 0.12, -1, 0x4a5258), box(0.8, 0.2, 0.25, 0, 0x2f363c)])
     const ANZ = 12, gondeln = new THREE.InstancedMesh(kabine, new THREE.MeshBasicMaterial(), ANZ), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1)
     gondeln.userData.role = 'crate'; gondeln.userData.matOpts = { color: 0xffffff, vertexColors: true }; gondeln.frustumCulled = false; gondeln.name = 'gondeln'; root.add(gondeln)
     update = clock => {

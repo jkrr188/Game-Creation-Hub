@@ -1,21 +1,21 @@
 // MX & Trackbuilding: Motocross in der Ego-Sicht. Strecke = Liste aus Geraden und Kurven, Sprünge hängen an den Geraden.
 // Zahlen hier einfach ändern: Sprünge höher, Lücken weiter, Motorrad schneller …
+// Karriere (sechs Events) steht in kampagne.js, die zwei anderen Strecken in strecken.js; hier ist Event 1, die Gipfelrunde.
 import { defineGame } from '../../src/kit/spec.js'
+import { kampagne } from '../dreckflug-mx/kampagne.js'
 
 const pick = (g, list) => list[Math.floor(g.rnd() * list.length)]
 
-// Honda CRF 250: zerlegen = Räder und Lenker beim Laden abtrennen und das sehr feine Modell vereinfachen
-const HONDA = { url: 'assets/honda-crf-250-4-stroke-dirt-bike/model.glb', rotateY: -90, zerlegen: true }
-
 export default defineGame({
   title: 'MX & Trackbuilding',
-  pitch: 'Zieh deine Linie im Rennen, bau mit schwerem Gerät deinen eigenen Track oder meistere sechs Sprünge im Jump Lab.',
+  pitch: 'Sechs Events auf drei Strecken: Rennen, K.O., Geisterjagd und die Flucht vor der Lawine. Oder bau mit schwerem Gerät deinen eigenen Track.',
   runtime: 'moto',
-  shell: false, // eigenes Menü (src/hub/mx-ride.js): kein Startschirm und keine Pause aus dem Kit, Musik und Spielstand schon
+  kampagne,
   // Vorschläge für „Assets suchen“ im Hub, je Kategorie (all = Alles)
-  assetIdeas: { all: ['Motocross-Bike', 'Helm', 'Rampe', 'Zuschauer'], places: ['Motocross-Strecke', 'Steinbruch', 'Scheune', 'Tribüne'], ground: ['Erde', 'Schlamm', 'Gras', 'Sand'], sky: ['Sonnenuntergang', 'Bewölkt', 'Klarer Himmel', 'Gewitter'] },
+  // Bäume und Felsen: nach dem Laden auf „Einbauen lassen“ → world.natur (docs/kit-api.md §6)
+  assetIdeas: { all: ['Fichte', 'Kiefer', 'Birke', 'Felsbrocken', 'Farn', 'Strohballen', 'Motocross-Bike', 'Transporter'], places: ['Tribüne', 'Almhütte', 'Scheune', 'Holzzaun', 'Steinbruch'], ground: ['Waldboden', 'Schlamm', 'Wiese', 'Schotter'], sky: ['Berge Morgen', 'Klarer Himmel', 'Bewölkt', 'Sonnenuntergang'] },
   artStyles: {
-    realistic: { name: 'Alpine MX', description: 'Bergwiesen, Schnee und Gipfel in klarer Sonne', accent: '#ffcf2b', grass: 0xd8f0a6, road: 0xe2ead8, leaves: 0xe2ecd8, kit: 0xffffff },
+    realistic: { name: 'Alpine MX', description: 'Bergwiesen, Schnee und Gipfel in klarer Sonne', accent: '#ffcf2b', grass: 0xfff0c4, road: 0xeae2d2, leaves: 0xf2f2e2, kit: 0xffffff },
     goldstunde: { name: 'Red Clay', description: 'Roter Lehm im tiefen Abendlicht', accent: '#ff995a', grass: 0xe7be85, road: 0xffab7b, leaves: 0xffc073, kit: 0xffe6d0 },
     neon: { name: 'Night Circuit', description: 'Petrolblau mit leuchtenden Streckenrändern', accent: '#65efde', grass: 0x78a4c4, road: 0x99d1f6, leaves: 0x65a6bc, kit: 0xbfeaff },
     comic: { name: 'Race Ink', description: 'Tusche, Ocker und kräftige Kontraste', accent: '#ffda49', grass: 0x9cad52, road: 0xde8542, leaves: 0xb8ef97, kit: 0xffefb5 },
@@ -25,12 +25,14 @@ export default defineGame({
   // Grafik-Profil + eigene Standardwerte (docs/kit-api.md §8): draw = Sichtgrenze in m (dahinter wird nichts gezeichnet, ab der Hälfte Dunst).
   // Die Leistung geht in die Nähe: Boden-Relief, dichtes Gras, scharfe Schatten, Texturfilter 16×. scale 100 = Bildschirm-Auflösung statt
   // 1,5-facher Überabtastung auf Ultra (spart dort gut die Hälfte der Pixel)
-  graphics: { preset: 'rennspiel', draw: 380, fog: 75, scale: '100', relief: 150, grass: 200, shadowDist: 75, lod: 130, aniso: '16', aoAmt: 75, motionAmt: 35, bloomAmt: 55, bloomThr: 120, ca: 0, sharp: 20, vigAmt: 80, contrast: 110, saturation: 106 },
+  graphics: { preset: 'rennspiel', draw: 380, fog: 75, scale: '100', relief: 150, grass: 200, shadowDist: 75, lod: 130, aniso: '16', aoAmt: 75, motionAmt: 35, bloomAmt: 35, bloomThr: 125, ca: 0, sharp: 25, vigAmt: 70, contrast: 107, saturation: 102 }, // Farben wie ein Foto: kaum Sättigung drauf, wenig Glühen
   // Böden aus der eingebauten Bibliothek (assets/library, CC0): Realistisch echte Fotos, Toon/Low-Poly bleibt gemalt
   // Himmel (HDRI) + Sonne nur in Realistisch: echter Wolkenhimmel, Spiegelungen, lange Schatten am Vormittag
-  // Stimmung: klarer Vormittag in den Alpen, warme Bergsonne mit längeren Schatten, kühles Himmelslicht in den Schatten, weite Sicht mit wenig Dunst
-  // berge = Bergkette mit Schneekappen ringsum, alpin = Almhütten, Holzstapel und Seilbahn
-  world: { berge: true, alpin: true, ground: { texture: 'assets/grass-001/', tile: 4 }, sky: { hdri: 'lib:mittag_wolken', intensity: 1, rotateY: 94, styles: ['realistic'] }, light: { elevation: 32, azimuth: 150, color: 0xffeed6, intensity: 5, exposure: 1, sky: 0x9cc2f0, fog: 0.35, dunst: 0xc4d9ef } },
+  // Stimmung: klarer Morgen in den Alpen. Die Sonne steht tief und seitlich (azimuth 105): lange Schatten quer über die Strecke, die Rillen und
+  // Grate bekommen Relief, die Tribüne liegt im Licht. Kühles Himmelslicht in den Schatten, weite Sicht mit wenig Dunst.
+  // sky.rotateY = azimuth − 56, damit das Leuchten im Himmelsbild zur Sonne passt
+  // berge = Bergkette mit Wald, Fels und Schnee ringsum, alpin = Almhütten, Holzstapel und Seilbahn
+  world: { berge: true, alpin: true, ground: { texture: 'assets/grass-001/', tile: 4 }, sky: { hdri: 'lib:mittag_wolken', intensity: 1, rotateY: 49, styles: ['realistic'] }, light: { elevation: 31, azimuth: 105, color: 0xfff0dc, intensity: 5.2, exposure: 1, sky: 0xa9c4e2, fog: 0.36, dunst: 0xc2d2e2 } },
   camera: ['ego', 'chase'], // Start in Helmsicht, C = Verfolger
   touchLabels: ['🦸', 'HOCH', '↺'],
   keys: [
@@ -40,6 +42,7 @@ export default defineGame({
     ['H', 'Schaltung wechseln · Bild ↑/↓ Gang'], ['RT / LT', 'Gas / Bremse · linker Stick lenken und balancieren'],
     ['W / S in der Luft', 'Gas dreht nach hinten / Bremse nach vorne (lange halten = Salto)'], ['A / D in der Luft', 'Whip (schon an der Kante halten = voller Style)'],
     ['E in der Luft', 'Superman, mit A / D zusammen: Nac-Nac – vor der Landung loslassen!'],
+    ['FLOW', 'Perfekte Landungen, Whips und saubere Kurven füllen die Leiste: bis 8 % mehr Spitze'],
     ['C', 'Kamera · R zurück auf Strecke · P Pause'], ['R in der Pause', 'Wiederholung der letzten Runde'],
   ],
 
@@ -50,12 +53,13 @@ export default defineGame({
   // steerIn/steerOut = wie schnell der Lenker der Taste folgt, turnFade = Lenkung wird bei Tempo sanfter,
   // gasSlip = wie viel Seitenhalt Vollgas in der Kurve kostet. Controller: padSteer + padAssist (weniger Landehilfe = echter)
   // cam = Helmsicht: fov Sichtfeld (Grad), maxFov bei Vollgas, head = Kopf nickt/federt mit, rumble = Rütteln vom Boden
-  // model = dein Motorrad: Honda CRF 250, farbe = Lack (passt zum blauen Trikot)
+  // werk = selbst gebautes Werksbike (src/kit/moto/werksbike.js) mit Tacho am Lenker, auch für die Gegner in ihren Farben; Farben: WERKSTEAM dort
+  // model: 'assets/…/model.glb' würde es durch ein heruntergeladenes Motorrad ersetzen
   // whipFlat = wie flach sich das Motorrad im Whip zusätzlich hinlegt (0 = gar nicht)
   bike: { topSpeed: 40, accel: 27, cruise: 0.9, brake: 24, turn: 1.75, grip: 18.5, gravity: 8.8, airPitch: 13, airSpin: 10.5, assist: 3.4, weight: 175,
     steerIn: 8, steerOut: 12, turnFade: 0.015, gasSlip: 0.12, gasUp: 6, padSteer: 8, padAssist: 1.6, whipFlat: 0.48,
     cam: { fov: 74, maxFov: 84, head: 0.5, rumble: 1 },
-    model: { ...HONDA, farbe: 0x1650c8 } },
+    werk: true },
 
   // Regler links im Hub („Werte“). show = Anzeige-Faktor (m/s × 3,6 = km/h). Joni kann sie live verstellen.
   tune: [
@@ -73,9 +77,9 @@ export default defineGame({
     { group: 'Rennen', key: 'race.laps', label: 'Runden', min: 1, max: 5, step: 1, restart: true },
   ],
 
-  // Rennen: Gegner am Startgatter (0 = freie Fahrt wie früher), Runden bis zum Ziel. Nach dem Ziel kommt die TV-Wiederholung.
-  // models = Gegner-Motorräder, reihum verteilt: Rot, Grün, Orange, Gelb, Violett – wie die Trikots der Fahrer
-  race: { opponents: 4, laps: 3, models: [0xd01420, 0x1c9a45, 0xff6a00, 0xffc21a, 0x7b2cbf].map(farbe => ({ ...HONDA, farbe })) },
+  // Rennen: Gegner am Startgatter (0 = freie Fahrt wie früher), Runden bis zum Ziel. race.modus setzen die Events. Nach dem Ziel kommt die TV-Wiederholung.
+  // Die Gegner fahren dasselbe Werksbike in den Farben ihrer Trikots: Rot, Grün, Orange, Gelb, Violett
+  race: { opponents: 4, laps: 3 },
 
   // Strecke „Gipfelrunde“: Start im Wiesental, hoch in den Schnee, wieder runter.
   // ['S', Länge, [Hindernisse], { grade, paar }] = Gerade, ['L'/'R', Grad, Radius] = Kurve (Anlieger)

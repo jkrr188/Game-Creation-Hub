@@ -7,7 +7,8 @@
 //                   Startschirm ohne Kampagne (Rennen, Hüpfspiel). knopf: null = kein eigener Start-Knopf.
 //   'missionen'     { missionen: [{ id, name, ort, text, offen, sterne, bestZeit }], gewaehlt, stufe, stufen: [{ id, name }], sterneGesamt }
 //                   -> 'mission' (id), 'stufe' (id), 'einstellungen'. Die schon gewählte Karte oder Stufe meldet nichts.
-//   'pause'         { ziele: [{ text, status }], checkpoint } -> 'weiter', 'neustart', 'checkpoint', 'einstellungen', 'menue'
+//   'pause'         { ziele: [{ text, status }], checkpoint, extra?: [{ id, name }] } -> 'weiter', 'neustart', 'checkpoint', 'einstellungen', 'menue'
+//                   extra = eigene Knöpfe des Spiels, jeder meldet seine id
 //   'einstellungen' { zeilen: [{ key, label, typ: 'bereich' | 'schalter' | 'wahl', wert, min, max, schritt, einheit, optionen }] }
 //                   -> 'einstellung' ({ key, wert }), 'zurueck'. optionen: [{ id, name }] oder schlichte Werte.
 //   'abschluss'     { geschafft, sterne, zeilen: [{ label, wert, punkte }], neu: [name], naechste, checkpoint, rekord? }
@@ -21,7 +22,7 @@
 // - 'einstellungen' legt sich über den gerade sichtbaren Schirm. Zurück (Knopf, Esc, B) schließt sie selbst
 //   und meldet danach 'zurueck'; der Schirm darunter erscheint wieder.
 // - Tasten: Pfeile/WASD bewegen den Fokus (auf einem Regler stellen links/rechts den Wert), Enter drückt,
-//   Esc heißt in den Einstellungen 'zurueck' und in der Pause 'weiter'. Nur diese Tasten werden abgefangen
+//   Esc heißt in den Einstellungen 'zurueck' und in der Pause 'weiter' (dort auch P auf einem Knopf). Nur diese Tasten werden abgefangen
 //   (Capture-Phase), alle anderen Kürzel des Hubs laufen weiter. Das Gamepad (Steuerkreuz/Stick, A, B) wird nur
 //   abgefragt, solange ein Schirm offen ist.
 // - Jede Aktion entsteht synchron im click-Handler eines echten <button>; Ton und Maus-Fang dürfen daran hängen.
@@ -246,6 +247,7 @@ export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = nul
     weiter.dataset.std = ''
     box.append(weiter, knopf('sw-m-knopf', 'Neustart', () => melde('neustart'), 'neustart'))
     if (d.checkpoint) box.append(knopf('sw-m-knopf', 'Ab Checkpoint', () => melde('checkpoint'), 'checkpoint'))
+    for (const x of d.extra || []) box.append(knopf('sw-m-knopf', x.name, () => melde(x.id), 'x:' + x.id))
     box.append(knopf('sw-m-knopf', 'Einstellungen', () => melde('einstellungen'), 'einstellungen'), knopf('sw-m-knopf', W.einheiten, () => melde('menue'), 'menue'))
     s.root.append(box)
   }
@@ -509,6 +511,9 @@ export function createMenue({ startSlot = null, endeSlot = null, pauseSlot = nul
     if (r) { schluck(); bewege(s, r[0], r[1]) }
     else if (e.code === 'Escape') {
       if (s.name !== 'einstellungen' && s.name !== 'pause') return
+      schluck()
+      if (!e.repeat) zurueckAus(s)
+    } else if (e.code === 'KeyP' && s.name === 'pause' && s.root.contains(e.target)) { // Fokus auf einem Knopf: input.js überhört P dort
       schluck()
       if (!e.repeat) zurueckAus(s)
     } else if (e.code === 'Enter' || e.code === 'NumpadEnter') {

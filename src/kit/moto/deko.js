@@ -36,7 +36,7 @@ export function builder() {
         const geo = mergeGeometries(gs, false); gs.forEach(g => g.dispose())
         const d = defs[key] || { role: key }
         const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); m.userData.role = d.role || 'crate'; m.userData.matOpts = { color: 0xffffff, vertexColors: true, ...(d.opts || {}) }
-        if (d.lib) applyMat(m, d.lib, { size: 1, role: m.userData.role })
+        if (d.lib) applyMat(m, d.lib, { size: 1, role: m.userData.role, tint: d.tint })
         if (d.noShadow) m.userData.castShadow = false
         out.push(m)
       }
@@ -46,20 +46,33 @@ export function builder() {
   return api
 }
 
-// Menschen: Körper (Hose, Schuhe, Haut, Haare) + Shirt mit Armen (unten / jubelnd oben). Instanzfarbe = Shirt bzw. Hautton.
+// Menschen: Körper (Hose, Schuhe, Haut, Haare) + Jacke mit Armen (vor dem Bauch / jubelnd oben). Instanzfarbe = Jacke bzw. Hautton.
 function personGeos() {
   const pick = (list) => { const gs = list.map(([geo, col, pos, rot, sc]) => { E.set(...(rot || [0, 0, 0])); Q.setFromEuler(E); M.compose(P.set(...pos), Q, S.set(...(sc || [1, 1, 1]))); const g = (geo.index ? geo.toNonIndexed() : geo).applyMatrix4(M); for (const a of Object.keys(g.attributes)) if (!['position', 'normal'].includes(a)) g.deleteAttribute(a); const c = new THREE.Color(col), n = g.attributes.position.count, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) arr.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); return g }); return mergeGeometries(gs, false) }
-  const SK = 0xe9b896, HAIR = 0x3a2a1e, PANTS = 0x3b4a66, SHOE = 0x2a2a2a
+  const SK = 0xd9a583, HAIR = 0x35281f, PANTS = 0x343f52, SHOE = 0x26231f
+  // Glied zwischen zwei Punkten, oben und unten verschieden dick
+  const glied = (a, b, r0, r1, col) => {
+    const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), l = d.length()
+    return [new THREE.CylinderGeometry(r1, r0, l, 6, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), col, [0, 0, 0]]
+  }
+  const kugel = (r, p, col, sc) => [new THREE.SphereGeometry(r, 6, 4), col, p, 0, sc]
   const body = pick([
-    [new THREE.CylinderGeometry(0.075, 0.065, 0.82, 6), PANTS, [-0.1, 0.43, 0]], [new THREE.CylinderGeometry(0.075, 0.065, 0.82, 6), PANTS, [0.1, 0.43, 0]],
-    [new THREE.BoxGeometry(0.12, 0.08, 0.24), SHOE, [-0.1, 0.04, 0.04]], [new THREE.BoxGeometry(0.12, 0.08, 0.24), SHOE, [0.1, 0.04, 0.04]],
-    [new THREE.SphereGeometry(0.115, 10, 8), SK, [0, 1.6, 0], 0, [0.95, 1.08, 1]], [new THREE.SphereGeometry(0.12, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), HAIR, [0, 1.63, -0.01]],
-    [new THREE.CylinderGeometry(0.05, 0.055, 0.1, 6), SK, [0, 1.47, 0]],
+    // ein Bein trägt, das andere steht locker: niemand steht wie ein Zinnsoldat
+    glied([-0.1, 0.06, -0.01], [-0.105, 0.47, 0.03], 0.05, 0.066, PANTS), glied([-0.105, 0.47, 0.03], [-0.085, 0.92, 0], 0.066, 0.09, PANTS),
+    glied([0.15, 0.06, 0.08], [0.13, 0.47, 0.09], 0.05, 0.066, PANTS), glied([0.13, 0.47, 0.09], [0.085, 0.92, 0], 0.066, 0.09, PANTS), kugel(0.155, [0, 0.93, 0], PANTS, [1.05, 0.75, 0.75]),
+    [new THREE.BoxGeometry(0.1, 0.08, 0.26), SHOE, [-0.1, 0.04, 0.04]], [new THREE.BoxGeometry(0.1, 0.08, 0.26), SHOE, [0.16, 0.04, 0.12], [0, 0.35, 0]],
+    [new THREE.SphereGeometry(0.105, 9, 7), SK, [0, 1.63, 0.01], 0, [0.9, 1.14, 1]], [new THREE.SphereGeometry(0.114, 9, 4, 0, Math.PI * 2, 0, Math.PI * 0.56), HAIR, [0, 1.655, -0.012], [-0.3, 0, 0], [0.95, 1.08, 1.04]],
+    [new THREE.CylinderGeometry(0.048, 0.056, 0.12, 7), SK, [0, 1.49, 0]], [new THREE.BoxGeometry(0.022, 0.03, 0.03), SK, [0, 1.62, 0.115]],
   ])
+  const JACKE = 0xffffff, SCHATTEN = 0xb4b4b4
   const shirt = (up) => pick([
-    [new THREE.CylinderGeometry(0.19, 0.16, 0.62, 8), 0xffffff, [0, 1.13, 0], 0, [1, 1, 0.62]],
-    ...[-1, 1].map(s => up ? [new THREE.CylinderGeometry(0.05, 0.045, 0.62, 6), 0xffffff, [s * 0.26, 1.67, 0], [0, 0, -s * 0.35]] : [new THREE.CylinderGeometry(0.05, 0.045, 0.62, 6), 0xffffff, [s * 0.24, 1.12, 0.02], [0.12, 0, s * 0.1]]),
-    ...[-1, 1].map(s => up ? [new THREE.SphereGeometry(0.05, 6, 5), SK, [s * 0.36, 1.97, 0]] : [new THREE.SphereGeometry(0.05, 6, 5), SK, [s * 0.26, 0.8, 0.06]]),
+    [new THREE.CylinderGeometry(0.2, 0.165, 0.42, 9, 1, true), JACKE, [0, 1.2, 0], 0, [1, 1, 0.6]], [new THREE.CylinderGeometry(0.165, 0.182, 0.2, 9), SCHATTEN, [0, 0.9, 0], 0, [1, 1, 0.68]],
+    [new THREE.SphereGeometry(0.2, 9, 3, 0, Math.PI * 2, 0, Math.PI / 2), JACKE, [0, 1.4, 0], 0, [1.02, 0.42, 0.62]], [new THREE.CylinderGeometry(0.062, 0.085, 0.07, 8), SCHATTEN, [0, 1.475, 0]], // Schultern, Kragen
+    [new THREE.BoxGeometry(0.018, 0.5, 0.01), 0x4a4a4a, [0, 1.16, 0.122]], // Reißverschluss
+    ...[-1, 1].flatMap(s => {
+      const o = [s * 0.2, 1.39, 0], e = up ? [s * 0.33, 1.6, 0.05] : [s * 0.27, 1.12, -0.03], h = up ? [s * 0.27, 1.9, 0.09] : [s * 0.08, 1.05 + (s > 0 ? 0.05 : 0), 0.2]
+      return [kugel(0.066, o, JACKE), glied(o, e, 0.062, 0.052, JACKE), kugel(0.053, e, SCHATTEN), glied(e, h, 0.052, 0.04, JACKE), kugel(0.043, h, SK, [1, 1.2, 0.8])]
+    }),
   ])
   const cap = pick([
     [new THREE.CylinderGeometry(.098,.126,.069,8),0xffffff,[0,1.71,-.005]],
@@ -68,7 +81,7 @@ function personGeos() {
   ])
   return { body, shirt: shirt(false), up: shirt(true), cap }
 }
-const SHIRTS = [0xe63946, 0xf1faee, 0x1d3557, 0xffb703, 0x2a9d8f, 0xff6b9d, 0x8ac926, 0xf77f00, 0x6a4c93, 0x222222, 0xd62828, 0x48cae4, 0xfdf0d5, 0x3a86ff]
+const SHIRTS = [0x9c3a38, 0xc9c6bb, 0x243650, 0xb98a34, 0x3f6d66, 0x8a4d5f, 0x5d6f3c, 0xa8602c, 0x4a4060, 0x26282b, 0x6d2f2c, 0x5a8196, 0xb8ab92, 0x36578c] // Jacken und Shirts, wie draußen getragen: gedeckt, einzelne Farbtupfer
 
 export function buildDeko({ T, root, rnd, side, spec, startS, gateS }) {
   const W = T.W, B = builder(), out = { cams: [], zones: [], crowd: [] } // zones = Plätze ohne Bäume (Tribünen, Lager) · crowd = Zuschauer-Abschnitte { s0, s1, sd } (TV-Kameras meiden sie)
@@ -113,7 +126,17 @@ export function buildDeko({ T, root, rnd, side, spec, startS, gateS }) {
     if (Math.floor(i / 40) % 3 === 2) { for (let k = 0; k < 3; k++) tires.push({ x, y: H(x, z) + 0.12 + k * 0.22, z, r: rnd() * 3 }) }
     else { hay.push({ x, z, y: H(x, z) + 0.3, r: p.yaw, c: 0.85 + rnd() * 0.25 }); if (i % 15 === 0) hay.push({ x, z, y: H(x, z) + 0.9, r: p.yaw + 0.1, c: 0.9 + rnd() * 0.2 }) }
   })
-  { const m = inst(new THREE.BoxGeometry(0.85, 0.6, 1.9), hay.length, 'crate', 0xd8b25a); const c = new THREE.Color(); hay.forEach((t, i) => { m.setMatrixAt(i, M.compose(P.set(t.x, t.y, t.z), Q.setFromAxisAngle(UP, t.r), S.set(1, 1, 1))); m.setColorAt(i, c.setRGB(t.c, t.c * 0.97, t.c * 0.85)) }) }
+  { // Strohballen: gemalte Halme, zwei Schnüre, leicht verbeulte Kanten
+    const stroh = textTex(256, 256, (g, w, h) => {
+      let q = 77; const r = () => (q = q * 16807 % 2147483647) / 2147483647
+      g.fillStyle = '#a88a4c'; g.fillRect(0, 0, w, h)
+      for (let i = 0; i < 2600; i++) { const x = r() * w, y = r() * h, a = (r() - 0.5) * 0.9 + (r() < 0.25 ? 1.4 : 0), l = 8 + r() * 26, k = r(); g.strokeStyle = k < 0.3 ? `rgba(92,68,30,${0.35 + r() * 0.4})` : `rgba(${205 + r() * 40},${175 + r() * 40},${105 + r() * 45},.75)`; g.lineWidth = 0.8 + r() * 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke() }
+      for (const x of [0.3, 0.7]) { g.fillStyle = 'rgba(60,42,18,.55)'; g.fillRect(w * x - 5, 0, 10, h); g.fillStyle = '#c9662e'; g.fillRect(w * x - 1.5, 0, 3, h) }
+    })
+    const ballen = new THREE.BoxGeometry(0.85, 0.6, 1.9, 3, 3, 6), a = ballen.attributes.position
+    for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), k = 1 - 0.07 * (Math.abs(x / 0.425) * Math.abs(y / 0.3) + Math.abs(z / 0.95) ** 6 * 0.4) + 0.025 * Math.sin(z * 9 + y * 7) * Math.cos(x * 8); a.setXYZ(i, x * k, y * k, z * (1 - 0.03 * Math.abs(x * y) * 8)) }
+    ballen.computeVertexNormals()
+    const m = inst(ballen, hay.length, 'crate', 0xffffff); m.userData.matOpts.map = stroh; m.userData.matOpts.metalness = 0; const c = new THREE.Color(); hay.forEach((t, i) => { m.setMatrixAt(i, M.compose(P.set(t.x, t.y, t.z), Q.setFromAxisAngle(UP, t.r), S.set(1, 1, 1))); m.setColorAt(i, c.setRGB(t.c, t.c * 0.97, t.c * 0.9)) }) }
   { const m = inst(new THREE.TorusGeometry(0.36, 0.13, 6, 14).rotateX(Math.PI / 2), tires.length, 'wheel', 0x1b1b1d); tires.forEach((t, i) => m.setMatrixAt(i, M.compose(P.set(t.x, t.y, t.z), Q.setFromAxisAngle(UP, t.r), S.set(1, 1, 1)))) }
 
   // ---------- Banner (Atlas: 8 Motive, ohne Marken) ----------
@@ -198,10 +221,22 @@ export function buildDeko({ T, root, rnd, side, spec, startS, gateS }) {
   // ---------- Zielbogen mit Schachbrett ----------
   {
     const sF = startS, ah = 6.2
-    for (const sd of [-1, 1]) { const [x, y, z] = at(sF, sd * (W + 1.3)); B.box(0.9, ah + 0.4, 0.9, 0x23262c, 'metal', [x, y + (ah + 0.4) / 2 - 0.2, z], [0, gyaw, 0]).box(1.1, 0.3, 1.1, 0xe63946, 'player', [x, y + 0.15, z], [0, gyaw, 0]) }
+    for (const sd of [-1, 1]) { // Turm aus Gerüstrohr mit Streben, unten Betonfuß
+      const [x, y, z] = at(sF, sd * (W + 1.3)), R = [0, gyaw, 0], q = (u, v, h) => [x + lx * u + fx * v, y + h, z + lz * u + fz * v]
+      B.box(1.2, 0.5, 1.2, 0x8c8a84, 'stein', q(0, 0, 0.1), R)
+      for (const u of [-0.4, 0.4]) for (const v of [-0.4, 0.4]) B.box(0.08, ah + 0.6, 0.08, 0x9ba1a6, 'alu', q(u, v, ah / 2), R)
+      for (let h = 0.7, i = 0; h < ah; h += 0.8, i++) for (const k of [-0.4, 0.4]) {
+        B.box(0.8, 0.045, 0.045, 0x9ba1a6, 'alu', q(0, k, h), R).box(0.045, 0.045, 0.8, 0x9ba1a6, 'alu', q(k, 0, h), R)
+        B.box(1.13, 0.035, 0.035, 0x8b9196, 'alu', q(0, k, h + 0.4), [0, gyaw, i % 2 ? 0.785 : -0.785])
+      }
+    }
     const [x, y, z] = at(sF, 0), yA = Math.max(H(...at(sF, -(W + 1.3)).filter((_, i) => i !== 1)), H(...at(sF, W + 1.3).filter((_, i) => i !== 1)), y)
-    B.box((W + 1.3) * 2 + 0.9, 0.5, 0.9, 0x23262c, 'metal', [x, yA + ah, z], [0, side(sF, 0).yaw, 0])
-    const fin = textTex(1024, 192, (c, w, h) => { for (let a = 0; a < 32; a++) for (let b = 0; b < 6; b++) { c.fillStyle = (a + b) % 2 ? '#111' : '#fff'; c.fillRect(a * 32, b * 32, 32, 32) } c.fillStyle = '#e63946'; c.fillRect(300, 20, 424, 152); c.fillStyle = '#fff'; c.font = 'italic 900 120px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ZIEL', 512, 100) })
+    { // Fachwerk-Träger
+      const py = side(sF, 0).yaw, L = (W + 1.3) * 2 + 0.9, cx = Math.cos(py), cz = -Math.sin(py)
+      for (const h of [-0.25, 0.3]) for (const v of [-0.4, 0.4]) B.box(L, 0.08, 0.08, 0x9ba1a6, 'alu', [x + Math.sin(py) * v, yA + ah + h, z + Math.cos(py) * v], [0, py, 0])
+      for (let u = -L / 2 + 0.3, i = 0; u < L / 2 - 0.2; u += 0.55, i++) for (const v of [-0.4, 0.4]) B.box(0.76, 0.04, 0.04, 0x8b9196, 'alu', [x + cx * u + Math.sin(py) * v, yA + ah + 0.02, z + cz * u + Math.cos(py) * v], [0, py, i % 2 ? 0.785 : -0.785])
+    }
+    const fin = textTex(1024, 192, (c, w, h) => { for (let a = 0; a < 32; a++) for (let b = 0; b < 6; b++) { c.fillStyle = (a + b) % 2 ? '#111' : '#fff'; c.fillRect(a * 32, b * 32, 32, 32) } c.fillStyle = '#9e2f2c'; c.fillRect(300, 20, 424, 152); c.fillStyle = '#f2ecdf'; c.font = 'italic 900 120px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ZIEL', 512, 100) })
     const py = side(sF, 0).yaw
     for (const k of [1, -1]) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry((W + 1.3) * 2, 1.25), new THREE.MeshBasicMaterial()); m.userData.role = 'crate'; m.userData.matOpts = { color: 0xffffff, map: fin, metalness: 0 }
@@ -223,26 +258,46 @@ export function buildDeko({ T, root, rnd, side, spec, startS, gateS }) {
     const rows = 6
     for (let r = 0; r < rows; r++) {
       const h = 0.5 + r * 0.45, back = 0.4 + r * 0.85, cx = c.x + bx * back, cz = c.z + bz * back
-      B.box(len, 0.12, 0.85, 0x9aa1a8, 'metal', [cx, base + h, cz], [0, yaw, 0]) // Stufe
-      B.box(len, 0.42, 0.06, 0x5b616a, 'metal', [cx - bx * 0.4, base + h - 0.27, cz - bz * 0.4], [0, yaw, 0])
+      B.box(len, 0.07, 0.8, 0xb8a58a, 'brett', [cx, base + h + 0.02, cz], [0, yaw, 0], true) // Stufe aus Bohlen
+      B.box(len, 0.05, 0.05, 0x8d9398, 'alu', [cx - bx * 0.41, base + h - 0.03, cz - bz * 0.41], [0, yaw, 0])
+      B.box(len, 0.05, 0.3, 0xa8957a, 'brett', [cx + bx * 0.2, base + h + 0.4, cz + bz * 0.2], [0, yaw, 0], true) // Sitzbank
+      for (let u = -len / 2 + 1; u < len / 2; u += 2.6) B.box(0.05, 0.36, 0.05, 0x8d9398, 'alu', [cx + bx * 0.2 + ax * u, base + h + 0.2, cz + bz * 0.2 + az * u], [0, yaw, 0])
       for (let u = -len / 2 + 0.4; u < len / 2; u += 0.62) addPeople(cx + ax * u, base + h + 0.06, cz + az * u, yaw, 1)
     }
     // Stützen + Rückwand + Seitenwände (bis zum Gelände)
     const depth = 0.4 + rows * 0.85, top = 0.5 + rows * 0.45
     for (let u = -len / 2; u <= len / 2 + 0.01; u += len / Math.max(2, Math.round(len / 5))) for (const v of [0.2, depth - 0.2]) {
       const x = c.x + ax * u + bx * v, z = c.z + az * u + bz * v, g = H(x, z), hh = base + (v > 1 ? top : 0.5) - g + 0.1
-      B.box(0.16, hh, 0.16, 0x3d434b, 'metal', [x, g + hh / 2, z], [0, yaw, 0])
+      B.box(0.1, hh, 0.1, 0x8d9398, 'alu', [x, g + hh / 2, z], [0, yaw, 0]).box(0.4, 0.12, 0.4, 0x8c8a84, 'stein', [x, g + 0.05, z], [0, yaw, 0])
     }
-    // Wände bis ganz zum Boden (kein hohler, dunkler Unterbau): Rückwand, Seiten, Sockel-Schürze vorn
-    const bot = low - 0.3, wallH = base + top + 1.2 - bot
-    B.box(len, wallH, 0.12, 0x7a5a3a, 'wood', [c.x + bx * (depth + 0.05), bot + wallH / 2, c.z + bz * (depth + 0.05)], [0, yaw, 0], true)
-    for (const k of [-1, 1]) B.box(0.1, base + top + 0.4 - bot, depth, 0x7a5a3a, 'wood', [c.x + ax * k * len / 2 + bx * depth / 2, bot + (base + top + 0.4 - bot) / 2, c.z + az * k * len / 2 + bz * depth / 2], [0, yaw, 0], true)
-    B.box(len, base + 0.45 - bot, 0.1, 0x5b616a, 'metal', [c.x + bx * 0.05, bot + (base + 0.45 - bot) / 2, c.z + bz * 0.05], [0, yaw, 0])
-    for (let r = 1; r < rows; r++) { const h = 0.5 + r * 0.45, back = 0.4 + r * 0.85; B.box(len, h - 0.4, 0.06, 0x4a4f56, 'metal', [c.x + bx * (back - 0.42), base + (h - 0.4) / 2 + 0.4, c.z + bz * (back - 0.42)], [0, yaw, 0]) }
+    // Rückwand aus Trapezblech, Seiten als offenes Gerüst mit Diagonalen und halbhoher Bretterwand, vorn eine Bretter-Schürze
+    const bot = low - 0.3, wallH = base + top + 1.2 - bot, R = [0, yaw, 0], ort = (u, v, y) => [c.x + ax * u + bx * v, y, c.z + az * u + bz * v]
+    // uv in Metern entlang der lokalen Achsen: Box erst ohne Drehung mit UV versehen, sonst laufen Sicken und Bretter schräg
+    const platte = (w, h, d, col, key, pos) => B.add(uvMeters(new THREE.BoxGeometry(w, h, d).toNonIndexed()), col, key, pos, R)
+    platte(len, wallH, 0.06, 0xc4c8c6, 'blech', ort(0, depth + 0.05, bot + wallH / 2))
+    for (const k of [-1, 1]) {
+      const u = k * len / 2, hs = top + 1
+      platte(0.06, base + 1.1 - bot, depth, 0xa08a6c, 'brett', ort(u, depth / 2, bot + (base + 1.1 - bot) / 2))
+      // Pfosten vor der Bretterwand, oben ein Balken und ein Stoffband: gliedert die große Seitenfläche
+      const wandH = base + 1.1 - bot
+      for (let v = 0; v <= 4; v++) B.box(0.1, wandH + 0.1, 0.1, 0x8d9398, 'alu', ort(u + k * 0.08, depth * v / 4, bot + wandH / 2), R)
+      B.box(0.14, 0.12, depth + 0.1, 0x8d9398, 'alu', ort(u + k * 0.06, depth / 2, base + 1.12), R).box(0.03, 0.75, depth, 0x2b3a4c, 'plane', ort(u + k * 0.15, depth / 2, base + 0.62), R)
+      const lang = Math.hypot(depth, hs - 1), nei = Math.atan2(hs - 1, depth)
+      for (const [w, y] of [[nei, base + 0.6 + (hs - 1) / 2], [-nei, base + 0.6 + (hs - 1) / 2]]) B.box(0.05, 0.05, lang, 0x8d9398, 'alu', ort(u, depth / 2, y), [w, yaw, 0])
+      // Geländer die Treppe hinauf
+      for (let r = 0; r < rows; r++) B.box(0.05, 1.05, 0.05, 0x9ba1a6, 'alu', ort(u, 0.4 + r * 0.85, base + 0.5 + r * 0.45 + 0.5), R)
+      for (const y of [0.55, 1.02]) B.box(0.045, 0.045, Math.hypot(5 * 0.85, 5 * 0.45), 0x9ba1a6, 'alu', ort(u, 0.4 + 2.5 * 0.85, base + 0.5 + 2.5 * 0.45 + y), [Math.atan2(0.45, 0.85), yaw, 0])
+    }
+    platte(len, base + 0.45 - bot, 0.06, 0xa08a6c, 'brett', ort(0, 0.05, bot + (base + 0.45 - bot) / 2))
+    for (let r = 1; r < rows; r++) platte(len, 0.4, 0.04, 0x8f7c62, 'brett', ort(0, 0.4 + r * 0.85 - 0.42, base + 0.5 + r * 0.45 - 0.2))
     if (roof) {
-      for (let u = -len / 2; u <= len / 2 + 0.01; u += len / 3) { const x = c.x + ax * u + bx * (depth - 0.1), z = c.z + az * u + bz * (depth - 0.1); B.box(0.14, 3.2, 0.14, 0x30343c, 'metal', [x, base + top + 1.6, z], [0, yaw, 0]) }
-      B.box(len + 1, 0.14, depth + 1.4, 0xd8dde2, 'metal', [c.x + bx * (depth / 2 - 0.2), base + top + 3.2, c.z + bz * (depth / 2 - 0.2)], [-0.12, yaw, 0])
-      B.box(len + 1, 0.55, 0.08, 0xe63946, 'player', [c.x - bx * 0.5, base + top + 3.0, c.z - bz * 0.5], [0, yaw, 0])
+      for (let u = -len / 2; u <= len / 2 + 0.01; u += len / 6) {
+        B.box(0.12, 3.3, 0.12, 0x8d9398, 'alu', ort(u, depth - 0.1, base + top + 1.6), R).box(0.08, 0.14, depth + 1.3, 0x7d8388, 'alu', ort(u, depth / 2 - 0.2, base + top + 3.08), [-0.12, yaw, 0])
+        B.box(0.06, 0.06, 2.4, 0x7d8388, 'alu', ort(u, depth - 1, base + top + 2.4), [0.75, yaw, 0]) // Strebe unter dem Dach
+      }
+      B.add(uvMeters(new THREE.BoxGeometry(len + 1, 0.05, depth + 1.4).toNonIndexed()), 0xcfd2cf, 'blech', ort(0, depth / 2 - 0.2, base + top + 3.2), [-0.12, yaw, 0])
+      B.box(len + 0.9, 0.02, depth + 1.3, 0xbfc2bd, 'dachunten', ort(0, depth / 2 - 0.2, base + top + 3.16), [-0.12, yaw, 0]) // helle Unterseite: nimmt das Licht vom Boden auf statt schwarz zu sein
+      B.box(len + 1, 0.42, 0.05, 0x7c2b29, 'plane', ort(0, -0.52, base + top + 3), R) // Stoffblende
     }
     out.crowd.push({ s0: s0 - 4, s1: s0 + len + 4, sd })
     // Zaun zwischen Strecke und Tribüne, Leute stehen auch davor
@@ -250,8 +305,9 @@ export function buildDeko({ T, root, rnd, side, spec, startS, gateS }) {
     for (let s = s0; s < s0 + len; s += 1.1) { const p = side(s, sd * (W + 5.2 + rnd() * 1.2)); if (rnd() < 0.55) addPeople(p.x, H(p.x, p.z), p.z, faceTrack(p.yaw, sd), 1) }
     // Kamera-Turm neben der Tribüne (TV-Kamera für die Wiederholung, frei über den Köpfen)
     { const tx = c.x + ax * (len / 2 + 2.2) + bx * 1.2, tz = c.z + az * (len / 2 + 2.2) + bz * 1.2, g0 = H(tx, tz), th = base - g0 + top + 2.6
-      for (const [u, v] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) B.box(0.1, th, 0.1, 0x3d434b, 'metal', [tx + ax * u + bx * v, g0 + th / 2, tz + az * u + bz * v], [0, yaw, 0])
-      B.box(1.6, 0.12, 1.6, 0x9aa1a8, 'metal', [tx, g0 + th, tz], [0, yaw, 0])
+      for (const [u, v] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) B.box(0.08, th, 0.08, 0x8d9398, 'alu', [tx + ax * u + bx * v, g0 + th / 2, tz + az * u + bz * v], [0, yaw, 0])
+      for (let y = 0.8, i = 0; y < th - 0.4; y += 1.2, i++) for (const k of [-0.6, 0.6]) B.box(1.7, 0.04, 0.04, 0x8d9398, 'alu', [tx + bx * k, g0 + y + 0.4, tz + bz * k], [0, yaw, i % 2 ? 0.76 : -0.76])
+      B.box(1.6, 0.1, 1.6, 0xb8a58a, 'brett', [tx, g0 + th, tz], [0, yaw, 0], true)
       B.box(0.5, 0.35, 0.3, 0x24282e, 'metal', [tx, g0 + th + 1.3, tz], [0, yaw, 0])
       out.cams.push({ x: tx - bx * 0.6, y: g0 + th + 1.5, z: tz - bz * 0.6, kind: 'tribuene' }) }
     out.zones.push({ x: c.x + bx * depth / 2, z: c.z + bz * depth / 2, r: len / 2 + 7 })
@@ -281,9 +337,10 @@ export function buildDeko({ T, root, rnd, side, spec, startS, gateS }) {
   // Zaun-Instanzen
   {
     const postsF = fence.filter(f => f.post), rails = fence.filter(f => f.rail)
-    const pm = inst(new THREE.BoxGeometry(0.12, 1.25, 0.12).translate(0, 0.6, 0), postsF.length, 'trunk', 0x8a6a48)
+    const holz = (geo, n, tint) => applyMat(inst(uvMeters(geo.toNonIndexed()), n, 'trunk', 0xffffff), 'holz_fassade', { size: 1, role: 'trunk', tint }) // verwittertes Holz
+    const pm = holz(new THREE.CylinderGeometry(0.06, 0.07, 1.3, 7).translate(0, 0.6, 0), postsF.length, 0xe2d6c0)
     postsF.forEach((f, i) => pm.setMatrixAt(i, M.compose(P.set(f.x, f.y, f.z), Q.setFromAxisAngle(UP, f.r), S.set(1, 1, 1))))
-    const rm = inst(new THREE.BoxGeometry(1, 0.11, 0.05), rails.length, 'trunk', 0xa07a52)
+    const rm = holz(new THREE.BoxGeometry(1, 0.12, 0.035), rails.length, 0xf6ecda)
     const dir = new THREE.Vector3()
     rails.forEach((f, i) => { const ax = (f.a.x + f.b.x) / 2, az = (f.a.z + f.b.z) / 2, ay = (f.a.y + f.b.y) / 2 + f.h; dir.set(f.b.x - f.a.x, f.b.y - f.a.y, f.b.z - f.a.z); const l = dir.length(); Q.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir.normalize()); rm.setMatrixAt(i, M.compose(P.set(ax, ay, az), Q, S.set(l + 0.1, 1, 1))) })
   }
@@ -302,17 +359,35 @@ export function buildDeko({ T, root, rnd, side, spec, startS, gateS }) {
     }
     if (spot) {
       const { c, yaw, ax, az, bx, bz } = spot
-      const TENT = [0xc92f3b, 0x1d4ed8, 0xe0a100, 0x24897d, 0xb8bcc2], VAN = [0xbfc3c8, 0x1d3557, 0x9ea3a9] // Weiß < 0,8: kein Ausbrennen im Glühen
+      const TENT = [0x8e2f33, 0x2b4778, 0xb08a36, 0x33655e, 0xa9aba9], VAN = [0xb9bcbd, 0x273a52, 0x8f9498] // Weiß < 0,8: kein Ausbrennen im Glühen
+      // Kastenwagen: Seitenriss mit schräger Haube und Scheibe, 2 m breit. Länge entlang +z (vorn), UV egal (Lack)
+      const riss = new THREE.Shape(); [[-2.6, 0.42], [2.55, 0.42], [2.62, 0.95], [2.45, 1.22], [1.75, 1.42], [1.05, 2.3], [0.7, 2.45], [-2.5, 2.45], [-2.62, 2.3]].forEach(([a, b], i) => i ? riss.lineTo(a, b) : riss.moveTo(a, b)); riss.closePath()
+      const kasten = new THREE.ExtrudeGeometry(riss, { depth: 1.86, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 2 }).translate(0, 0, -0.93).rotateY(-Math.PI / 2)
       for (let i = 0; i < 5; i++) {
         const u = -16 + i * 8, x = c.x + ax * u, z = c.z + az * u, y = H(x, z), col = TENT[i % TENT.length]
-        for (const [a, b] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) { const px = x + ax * a + bx * b, pz = z + az * a + bz * b; B.box(0.06, 2.3, 0.06, 0xb9c0c9, 'metal', [px, H(px, pz) + 1.15, pz], [0, yaw, 0]) }
-        B.add(new THREE.ConeGeometry(2.25, 0.8, 4, 1).rotateY(Math.PI / 4), col, 'tent', [x, y + 2.7, z], [0, yaw, 0])
-        B.box(3.1, 0.3, 0.02, col, 'tent', [x - bx * 1.52, y + 2.15, z - bz * 1.52], [0, yaw, 0])
+        for (const [a, b] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) { const px = x + ax * a + bx * b, pz = z + az * a + bz * b; B.box(0.05, 2.3, 0.05, 0x9ba1a6, 'alu', [px, H(px, pz) + 1.15, pz], [0, yaw, 0]) }
+        // Faltzelt: durchhängendes Dach, Volant ringsum, Rückwand
+        const dach = new THREE.PlaneGeometry(3.2, 3.2, 8, 8).rotateX(-Math.PI / 2), q = dach.attributes.position
+        for (let k = 0; k < q.count; k++) { const m = Math.max(Math.abs(q.getX(k)), Math.abs(q.getZ(k))) / 1.6; q.setY(k, 0.85 * Math.max(0, 1 - m) ** 1.25) } // max: 1,6 ist als Float32 minimal größer, sonst NaN am Rand
+        dach.computeVertexNormals(); B.add(dach, col, 'plane', [x, y + 2.3, z], [0, yaw, 0]).add(dach.clone().scale(1, -1, 1), col, 'plane', [x, y + 2.29, z], [Math.PI, yaw, 0])
+        for (const [u2, v2, w2, d2] of [[0, -1.6, 3.2, 0.02], [0, 1.6, 3.2, 0.02], [-1.6, 0, 0.02, 3.2], [1.6, 0, 0.02, 3.2]]) B.box(w2, 0.26, d2, col, 'plane', [x + ax * u2 + bx * v2, y + 2.19, z + az * u2 + bz * v2], [0, yaw, 0])
+        B.box(3.05, 2, 0.02, col, 'plane', [x + bx * 1.56, y + 1.1, z + bz * 1.56], [0, yaw, 0])
         // Transporter dahinter
         const vx = x + bx * 5.5, vz = z + bz * 5.5, vy = H(vx, vz), vc = VAN[i % VAN.length], vyaw = yaw + Math.PI / 2
-        B.box(5.2, 2.1, 2.1, vc, 'van', [vx, vy + 1.45, vz], [0, vyaw, 0]).box(5.24, 0.5, 2.14, 0x2b2d33, 'van', [vx, vy + 0.6, vz], [0, vyaw, 0])
-        B.box(0.05, 0.6, 1.8, 0x223344, 'glass', [vx + Math.sin(vyaw) * 2.63, vy + 2.0, vz + Math.cos(vyaw) * 2.63], [0, vyaw, 0])
-        for (const a of [-1.7, 1.7]) for (const b of [-1.06, 1.06]) B.add(new THREE.CylinderGeometry(0.38, 0.38, 0.24, 12).rotateZ(Math.PI / 2), 0x1b1b1d, 'wheels', [vx + Math.sin(vyaw) * a + Math.cos(vyaw) * b, vy + 0.38, vz + Math.cos(vyaw) * a - Math.sin(vyaw) * b], [0, vyaw, 0])
+        const V = (l, q, h) => [vx + Math.sin(vyaw) * l + Math.cos(vyaw) * q, vy + h, vz + Math.cos(vyaw) * l - Math.sin(vyaw) * q], VR = [0, vyaw, 0], DUNKEL = 0x1a1c1f
+        B.add(kasten, vc, 'van', V(0, 0, 0), VR)
+        B.box(1.76, 1.02, 0.05, 0x121a20, 'van', V(1.46, 0, 1.87), [-0.67, vyaw, 0]) // Frontscheibe
+        for (const s of [-1, 1]) {
+          B.box(0.04, 0.55, 0.85, 0x121a20, 'van', V(0.72, s * 1.0, 1.85), VR) // Türfenster
+          B.box(0.03, 1.7, 0.03, DUNKEL, 'wheels', V(0.15, s * 1.0, 1.4), VR).box(0.03, 1.7, 0.03, DUNKEL, 'wheels', V(-1.2, s * 1.0, 1.4), VR).box(0.05, 0.05, 1.3, DUNKEL, 'wheels', V(-0.5, s * 1.0, 1.35), VR) // Fugen, Schiene
+          B.box(0.22, 0.26, 0.1, DUNKEL, 'wheels', V(1.25, s * 1.14, 1.62), VR) // Spiegel
+          B.box(0.34, 0.2, 0.06, 0xe6e4da, 'van', V(2.62, s * 0.74, 0.92), VR).box(0.16, 0.4, 0.05, 0x8c1f1c, 'van', V(-2.67, s * 0.88, 1.2), VR) // Lichter
+        }
+        B.box(1.9, 0.26, 0.16, DUNKEL, 'wheels', V(2.62, 0, 0.55), VR).box(1.9, 0.24, 0.14, DUNKEL, 'wheels', V(-2.64, 0, 0.55), VR)
+        for (const a of [-1.65, 1.68]) for (const b of [-0.9, 0.9]) {
+          B.add(new THREE.CylinderGeometry(0.47, 0.47, 0.24, 18).rotateZ(Math.PI / 2), 0x0b0b0c, 'wheels', V(a, b, 0.46), VR) // Radhaus
+          B.add(new THREE.CylinderGeometry(0.37, 0.37, 0.27, 18).rotateZ(Math.PI / 2), 0x1b1b1d, 'wheels', V(a, b, 0.37), VR).add(new THREE.CylinderGeometry(0.2, 0.22, 0.29, 12).rotateZ(Math.PI / 2), 0x8b9094, 'alu', V(a, b, 0.37), VR)
+        }
         // Kisten, Tisch, ein paar Leute im Lager
         B.box(1.2, 0.75, 0.6, 0x6e5137, 'wood', [x + ax * 0.6, y + 0.375, z + az * 0.6], [0, yaw, 0], true)
         addPeople(x + bx * 0.5 - ax * 0.8, y, z + bz * 0.5 - az * 0.8, yaw + 2, 1); addPeople(x + bx * 2, y, z + bz * 2, yaw + 1, 1)
@@ -330,7 +405,8 @@ export function buildDeko({ T, root, rnd, side, spec, startS, gateS }) {
   }
 
   // ---------- zusammenbauen ----------
-  for (const m of B.meshes({ wood: { role: 'crate', lib: 'holz_dunkel' }, tent: { role: 'crate' }, van: { role: 'player' }, wheels: { role: 'wheel' } })) root.add(m)
+  // alu = mattes Gerüstrohr, blech = Trapezblech, brett = verwitterte Bretter, plane = Zeltstoff
+  for (const m of B.meshes({ wood: { role: 'crate', lib: 'holz_dunkel' }, brett: { role: 'crate', lib: 'holz_fassade', tint: new THREE.Color(1.85, 1.95, 1.95) }, blech: { role: 'metal', lib: 'wellblech', tint: new THREE.Color(1.9, 1.95, 1.95), opts: { metalness: 0.3 } }, alu: { role: 'metal', opts: { metalness: 0.35, rau: 0.55 } }, stein: { role: 'rock' }, dachunten: { role: 'crate', noShadow: true, opts: { rau: 0.9, emissive: 0x9a9486, emissiveIntensity: 0.3 } }, plane: { role: 'crate', opts: { rau: 0.85 } }, van: { role: 'player', opts: { metalness: 0 } }, wheels: { role: 'wheel' } })) root.add(m)
   if (banP.length) mkAtlasMesh(banP, banUV, banN)
   if (flagP.length) { const m = mkAtlasMesh(flagP, flagUV, flagN); m.userData.castShadow = false; Object.assign(m.userData.matOpts, { emissive: 0xffffff, emissiveIntensity: 0.18, emissiveMap: atlas }) } // Fahnen leuchten leicht durch
   { const m = inst(new THREE.CylinderGeometry(0.035, 0.04, 1, 6).translate(0, 0.5, 0), posts.length, 'metal', 0x6b7078); posts.forEach((p, i) => m.setMatrixAt(i, M.compose(P.set(p.x, p.y, p.z), Q.identity(), S.set(1, p.tall ? 3.7 : 1.45, 1)))) }

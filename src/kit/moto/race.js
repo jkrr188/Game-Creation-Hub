@@ -16,13 +16,13 @@ const dustHex = new Map()
 export function roostFx(fx, col, { x, y, z, yaw, v, side = 0, k = 1, dust = false }) {
   const bx = -Math.sin(yaw), bz = -Math.cos(yaw), lx = Math.cos(yaw), lz = -Math.sin(yaw), back = 3.5 + v * 0.16, sw = side * (1.5 + v * 0.06)
   const at = { x: x + bx * 0.85, y: y + 0.18, z: z + bz * 0.85 }
-  fx.spawn(at, { n: Math.max(1, Math.round(2 * k)), color: col, speed: 1.8, size: 0.05, life: 0.6, up: 1.2, glow: false, gravity: 15, vel: { x: bx * back + lx * sw, y: 3.4, z: bz * back + lz * sw } })
-  if (Math.random() < 0.45 * k) fx.spawn(at, { n: 1, color: col, speed: 1.2, size: 0.085, life: 0.7, up: 1, glow: false, gravity: 18, vel: { x: bx * back * 0.8 + lx * sw, y: 3.4, z: bz * back * 0.8 + lz * sw } })
+  fx.spawn(at, { n: Math.max(1, Math.round(3 * k)), color: col, speed: 1.9, size: 0.055, life: 0.7, up: 1.2, glow: false, gravity: 15, vel: { x: bx * back + lx * sw, y: 3.4, z: bz * back + lz * sw } })
+  if (Math.random() < 0.7 * k) fx.spawn(at, { n: 1, color: col, speed: 1.4, size: 0.12, life: 0.9, up: 1.2, glow: false, gravity: 18, vel: { x: bx * back * 0.8 + lx * sw, y: 3.4, z: bz * back * 0.8 + lz * sw } })
   if (dust) {
     // Mitte über dem Boden und steigend, damit die große Wolke nicht hart am Boden abgeschnitten wird
     // feste helle Staubfarbe je Bodenfarbe (fx legt je Farbe ein Material an)
     if (!dustHex.has(col)) dustHex.set(col, new THREE.Color(col).lerp(new THREE.Color(0xd9cbb4), 0.55).getHex())
-    fx.spawn({ x: at.x + bx * 0.6, y: y + 0.7, z: at.z + bz * 0.6 }, { n: 1, color: dustHex.get(col), speed: 0.8, size: 0.8 + v * 0.015, life: 1.3, up: 0.3, glow: false, gravity: -0.6, soft: true, grow: 2.6, vel: { x: bx * 1.5 + lx * sw * 0.6, y: 0.7, z: bz * 1.5 + lz * sw * 0.6 } })
+    fx.spawn({ x: at.x + bx * 0.6, y: y + 0.7, z: at.z + bz * 0.6 }, { n: 1, color: dustHex.get(col), speed: 0.9, size: 0.85 + v * 0.022, life: 1.6, up: 0.35, glow: false, gravity: -0.6, soft: true, grow: 3.1, vel: { x: bx * 1.5 + lx * sw * 0.6, y: 0.7, z: bz * 1.5 + lz * sw * 0.6 } })
   }
 }
 
@@ -116,6 +116,7 @@ export function applyPose(model, st, dt, root, clock = 0) {
   const bar = st.steer * 0.3 * (1 - wa) - whip * 0.5
   model.bars.rotation.y = bar; model.steer?.pivot.quaternion.setFromAxisAngle(model.steer.axis, bar); model.wf.rotation.x += st.speed * dt * 3; model.wr.rotation.x += st.speed * dt * 3
   model.wf.position.y = 0.35 + st.sus * 0.6 - st.wh * 0.75 + fork*.4; model.wr.position.y = 0.35 + st.sus * 0.6 + st.wh * 0.7 + shock*.4
+  model.federung?.() // Werksbike: Gabel und Schwinge folgen den Rädern
   if (model.spin) for (const w of model.spin) w.rotateX(-st.speed * dt * 3)
   const r = model.rider
   if (st.crash > 0.5) {
@@ -131,6 +132,10 @@ export function applyPose(model, st, dt, root, clock = 0) {
 // ---------- KI-Gegner ----------
 // Jeder Fahrer hat eine eigene Linie (Spur + innen/außen in Kurven, wechselt langsam), eigenes Können (±6 %),
 // eigenes Sprung-Tempo und macht ab und zu Fehler. Fahrer halten Abstand zueinander und zum Spieler.
+// Charakter reihum (r.art): 0 Angreifer (zieht schnell vorbei, patzt öfter) · 1 Verteidiger (macht vor dir die Linie zu) ·
+// 2 Showfahrer (jeder Sprung mit Whip). Dazu Windschatten auf Geraden und Können je Stufe (spec.rules.difficulty).
+// K.O.-Rennen: r.out = Runde, in der er rausfliegt (rollt an den Rand aus), r.weg = danach nicht mehr da.
+const KOENNEN = { leicht: 0.95, normal: 1, schwer: 1.045 }
 export function createRivals({ T, B, spec, root, startS, gateS, slots, rnd, fx, audio, dirt, n, lo = () => false }) {
   const at = trackFrame(T), H = T.height, W = T.W, L = T.L, N = T.N
   const fP = { x: 0, z: 0, yaw: 0, k: 0, i: 0 }, fA = { ...fP }, fB = { ...fP } // eigene Punkte für pose() (at() teilt sonst ein Objekt)
@@ -148,17 +153,17 @@ export function createRivals({ T, B, spec, root, startS, gateS, slots, rnd, fx, 
   for (let pass = 0; pass < 2; pass++) for (let j = N - 1; j >= 0; j--) { const i = j, nx = (j + 1) % N; prof[i] = Math.min(prof[i], Math.sqrt(prof[nx] * prof[nx] + 2 * 11 * (L / N))) }
   const firstTurn = (() => { for (let i = Math.floor(startS / L * N); i < N; i++) if (Math.abs(T.pts[i].k) > 1e-4) return T.pts[i].s; return startS + 40 })()
   const LANES = [-2.6, 2.2, -0.9, 3.0, 0.8], SKILL = [1.04, 0.97, 1.01, 0.94, 0.99]
-  const riders = []
+  const riders = [], koennen = KOENNEN[spec.rules?.difficulty] ?? 1
   for (let k = 0; k < n; k++) {
     const team = TEAMS[1 + (k % (TEAMS.length - 1))], num = [12, 23, 41, 5, 88, 31][k % 6]
-    const model = buildBike({ team, number: num, dash: false })
+    const model = buildBike({ team, number: num, dash: false, werk: !!spec.bike?.werk && !spec.race?.models?.length })
     root.add(model.bike)
     const skill = (SKILL[k] ?? 0.98) + (rnd() - 0.5) * 0.03
-    riders.push({ k, team, num, name: NAMES[k % NAMES.length], model, st: newPose(), skill, lane: LANES[k] ?? (rnd() - 0.5) * 5, line: k % 2 ? 1 : -1,
+    riders.push({ k, art: k % 3, out: 0, outT: 0, weg: false, team, num, name: NAMES[k % NAMES.length], model, st: newPose(), skill, lane: LANES[k] ?? (rnd() - 0.5) * 5, line: k % 2 ? 1 : -1,
       jumpK: 0.98 + rnd() * 0.06, phase: rnd() * 6.3, mistakeT: 0, nextMistake: 6 + rnd() * 14,
       s: gateS - 1.0, d: slots[k + 1] ?? 0, v: 0, y: 0, vy: 0, air: false, airT: 0, crashT: 0, rider: null, bikeC: null, finish: null, style: 0, styleAmt: 0, lapStart: 0, laps: 0, holeshot: false })
   }
-  function reset() { for (const r of riders) { Object.assign(r, { s: gateS - 1.0, d: slots[r.k + 1] ?? 0, v: 0, vy: 0, air: false, airT: 0, crashT: 0, rider: null, bikeC: null, finish: null, mistakeT: 0 }); const p = at(r.s, r.d); r.y = H(p.x, p.z); pose(r, 0, 0) } }
+  function reset() { for (const r of riders) { Object.assign(r, { s: gateS - 1.0, d: slots[r.k + 1] ?? 0, v: 0, vy: 0, air: false, airT: 0, crashT: 0, rider: null, bikeC: null, finish: null, mistakeT: 0, out: 0, outT: 0, weg: false }); const p = at(r.s, r.d); r.y = H(p.x, p.z); pose(r, 0, 0) } }
   const slope = (s, d) => { const a = at(s - 0.35, d), ya = H(a.x, a.z), b = at(s + 0.35, d); return (H(b.x, b.z) - ya) / 0.7 }
   function crash(r) {
     if (r.crashT > 0) return
@@ -172,6 +177,8 @@ export function createRivals({ T, B, spec, root, startS, gateS, slots, rnd, fx, 
   // ctx: { go (Gatter offen), others: [{ s, d, v, me? }], player: { prog }, raceT, laps }
   function step(dt, ctx) {
     for (const r of riders) {
+      if (r.weg) continue
+      if (r.out && (r.outT += dt) > 4.5) { r.weg = true; continue }
       const p0 = at(r.s, r.d), idx = p0.i, k0 = p0.k
       if (r.crashT > 0) {
         r.crashT -= dt; const q = r.rider
@@ -195,10 +202,10 @@ export function createRivals({ T, B, spec, root, startS, gateS, slots, rnd, fx, 
       }
       // Zielgeschwindigkeit: Profil × Können × Gummiband (sanft: vorne höchstens 7 % langsamer, hinten 7 % schneller)
       const gap = r.s - (ctx.player?.prog ?? r.s), rb = gap > 0 ? 1 - clamp(gap / 320, 0, 0.07) : 1 + clamp(-gap / 300, 0, 0.07)
-      let vt = ctx.go && !r.finish ? prof[idx] * r.skill * rb * (jumpZone[idx] ? r.jumpK : 1) : r.finish ? 9 : 0
+      let vt = r.out ? 5 : ctx.go && !r.finish ? prof[idx] * r.skill * koennen * rb * (jumpZone[idx] ? r.jumpK : 1) : r.finish ? 9 : 0
       // Fahrfehler: kurz aus dem Rhythmus (verbremst, Linie verpasst)
       if (ctx.go && !r.finish && !r.air) {
-        r.nextMistake -= dt
+        r.nextMistake -= dt * (r.art === 0 ? 1.25 : r.art === 1 ? 0.8 : 1)
         if (r.nextMistake <= 0) { r.mistakeT = 0.7 + rnd() * 0.9; r.nextMistake = 8 + rnd() * 18 * r.skill; r.mDir = rnd() < 0.5 ? -1 : 1 }
       }
       if (r.mistakeT > 0) { r.mistakeT -= dt; vt *= 0.8 }
@@ -208,14 +215,19 @@ export function createRivals({ T, B, spec, root, startS, gateS, slots, rnd, fx, 
       // Nicht auffahren: langsamer Fahrer vor einem in der gleichen Spur → vorbei (innen/außen) oder dahinter bleiben
       for (const o of ctx.others) {
         if (o === r) continue
+        if (o.weg) continue
         const ds = gapOf(o.s, r.s), dd = r.d - o.d
+        if (!k0 && !jumpZone[idx] && ds > 4 && ds < 16 && Math.abs(dd) < 1.4) vt = Math.max(vt, Math.min(vt * 1.03, B.topSpeed)) // Windschatten
+        if (r.art === 1 && o.me && !r.air && ds < -3 && ds > -13 && o.v > r.v - 1) dT = lerp(dT, o.d, 0.65) // Verteidiger macht zu
         if (ds > 0.5 && ds < 9 && Math.abs(dd) < 1.8 && o.v < r.v + 1.5) { dT = o.d + (Math.abs(o.d + 2.2) < Math.abs(o.d - 2.2) && o.d > -W + 3.4 ? -2.2 : 2.2); if (ds < 3.2) vt = Math.min(vt, o.v * 0.99) }
       }
+      if (r.out) dT = (r.d < 0 ? -1 : 1) * W // ausgeschieden: an den Rand
       dT = clamp(dT, -W + 1.1, W - 1.1)
-      if (!r.air && ctx.go) r.d += clamp(dT - r.d, -2.6 * dt, 2.6 * dt)
+      const quer = (r.art === 0 ? 3.4 : 2.6) * dt
+      if (!r.air && ctx.go) r.d += clamp(dT - r.d, -quer, quer)
       // Abstand halten: nebeneinander nie ineinander (Spieler mindestens 1,2 m seitlich)
       for (const o of ctx.others) {
-        if (o === r || (o.crashT > 0)) continue
+        if (o === r || o.weg || (o.crashT > 0)) continue
         const ds = gapOf(o.s, r.s), dd = r.d - o.d, minD = o.me ? 1.25 : 1.3
         if (Math.abs(ds) < 2.3 && Math.abs(dd) < minD) {
           const sgn = dd !== 0 ? Math.sign(dd) : (r.k % 2 ? 1 : -1)
@@ -235,7 +247,7 @@ export function createRivals({ T, B, spec, root, startS, gateS, slots, rnd, fx, 
         r.vy = flying ? free : surf
         r.s += r.v * dt; r.y += r.vy * dt
         const p = at(r.s, r.d), h = H(p.x, p.z)
-        if (r.y - h > (flying ? 0.1 : 0.3)) { r.air = true; r.airT = 0; r.whipLeft = 1; const q = rnd(); r.style = q < 0.35 ? 1 : q < 0.55 ? 2 : q < 0.62 ? 3 : 0; r.styleAmt = 0.6 + rnd() * 0.5 } // 1 Whip, 2 Scrub, 3 Superman
+        if (r.y - h > (flying ? 0.1 : 0.3)) { r.air = true; r.airT = 0; r.whipLeft = 1; const q = rnd(); r.style = q < 0.35 ? 1 : q < 0.55 ? 2 : q < 0.62 ? 3 : 0; r.styleAmt = 0.6 + rnd() * 0.5; if (r.art === 2 && !r.style) r.style = 1; if (r.art === 2) r.styleAmt = Math.min(1.15, r.styleAmt * 1.25) } // 1 Whip, 2 Scrub, 3 Superman
         else if (!flying || r.y < h) r.y = h
       } else {
         r.airT += dt; r.vy -= B.gravity * dt; r.s += r.v * dt; r.y += r.vy * dt
@@ -250,7 +262,7 @@ export function createRivals({ T, B, spec, root, startS, gateS, slots, rnd, fx, 
       // Runden + Ziel
       const lapNow = Math.floor((r.s - startS) / L) + 1
       if (lapNow > r.laps) { r.laps = lapNow; r.lapStart = ctx.raceT }
-      if (!r.finish && ctx.laps && r.s >= startS + ctx.laps * L) r.finish = ctx.raceT
+      if (!r.finish && !r.out && ctx.laps && r.s >= startS + ctx.laps * L) r.finish = ctx.raceT
       if (!r.holeshot && r.s >= firstTurn && ctx.go) r.holeshot = true
     }
   }

@@ -332,7 +332,7 @@ function syncPause() {
   // Kampagne: Pause-Schirm über der Bühne (nicht im Fotomodus, nicht über dem Ende-Schirm, nicht beim Stil-Durchlauf)
   if (menue && api) {
     // Solange der Maus-Fang angefordert ist (wartFang), bleibt der Schirm zu: er gäbe die Maus sofort wieder frei
-    const soll = p && running && !wartFang && !photo?.on && !thumbs.busy && $('overOv').classList.contains('hidden')
+    const soll = p && running && !wartFang && !photo?.on && !api.moto?.replay?.on && !thumbs.busy && $('overOv').classList.contains('hidden')
     if (soll !== menue.offen('pause')) { if (soll) zeigePause(); else menue.zu('pause') }
   }
   if (p === shownPause) return; shownPause = p
@@ -555,6 +555,7 @@ async function boot() {
           if (!probeStart) fortschritt.merke(auswahl)
         }
         running = false
+        mxMode = 0 // Motocross: Events gehören zum Rennen, nicht zum Track Builder
         document.exitPointerLock?.()
         $('startOv').classList.remove('hidden')
         zeigeStart()
@@ -578,7 +579,8 @@ async function boot() {
       const stand = api.state?.()?.mission
       cpStand = stand?.checkpoint ? stand : null
       document.exitPointerLock?.() // sonst erreicht die Maus die Knöpfe nicht
-      menue.zeige('pause', { ziele: api.g.einsatz?.mission?.ziele?.() || [], checkpoint: !!cpStand })
+      menue.zeige('pause', { ziele: api.g.einsatz?.mission?.ziele?.() || [], checkpoint: !!cpStand,
+        extra: api.moto && !mxMode ? [{ id: 'wiederholung', name: 'Wiederholung ansehen (R)' }] : [] })
     }
     // 'waffe:mp' → 'Maschinenpistole': Namen aus den Tabellen der Laufzeit, sonst die Kennung
     const tabellen = K && RT === 'foot' ? await import('../kit/foot/data.js') : null
@@ -597,6 +599,7 @@ async function boot() {
         menue.zeige('abschluss', { geschafft: !!e?.geschafft, zeilen, rekord: !!e?.rekord })
         $('overOv').classList.toggle('wertung', zeilen.length > 0) // die Tabelle ersetzt den Text der Endkarte
       }
+      if (RT === 'moto' && e && !e.geschafft) $('againBtn').focus({ preventScroll: true }) // verloren: Enter und A = gleich nochmal
       musik.stopp(1.2); if (e) musik.akzent(e.geschafft ? 'sieg' : 'niederlage')
     }
     // Einstellungen im Spiel-Menü: dieselben Werte wie im Reiter „Spiel“
@@ -638,6 +641,7 @@ async function boot() {
         return einzeln(async () => { await neuBauen(null); if (wartFang && document.pointerLockElement !== canvas) { api.g.paused = true; syncPause() } })
       },
       weiter: () => weiterSpielen(),
+      wiederholung: () => { api?.moto?.replay.start(); syncPause() }, // danach steht die Pause wieder da
       einstellungen: () => menue.zeige('einstellungen', { zeilen: zeilen() }),
       einstellung: ({ key, wert }) => { if (key === 'quality') setDisp('quality', wert); else setView(key, wert) },
     }
@@ -698,11 +702,11 @@ async function boot() {
       liveSpec.parkId=parkId
     }
     if (shell) { shell.probe = probeStart; menue.zu('pause'); menue.zu('abschluss') }
-    if (missionSpec) liveSpec = missionSpec(liveSpec, auswahl)
+    if (missionSpec && !mxMode) liveSpec = missionSpec(liveSpec, auswahl) // Track Builder: ohne Event
     tuneUI?.started() // Neustart-Hinweis zurücksetzen: das neue Spiel nutzt die aktuellen Werte
     const next = runGame({ R, scene, camera, renderer, spec: liveSpec, audio, hud })
     await next.init(restore)
-    if (bindeLauf) lauf = bindeLauf({ api: next, kampagne: K, wahl: liveSpec.einsatz, art, fortschritt: shell?.fortschritt, shell, hud })
+    if (bindeLauf && !mxMode) lauf = bindeLauf({ api: next, kampagne: K, wahl: liveSpec.einsatz, art, fortschritt: shell?.fortschritt, shell, hud })
     api = next
     chosenStyle = api.style
     mxMenu?.launch()
@@ -723,12 +727,21 @@ async function boot() {
     const ok = await audio.unlock(); metrics.audio = ok ? 'an' : 'blockiert'; running = true; $('startOv').classList.add('hidden'); canvas.focus?.(); renderMetrics()
     menue?.zu('missionen'); menue?.zu('start'); musik?.start(stueck)
   }
+  // MX: M / View blättert zwischen Fahrt und Menü. Die Events stehen im Menü immer frisch (Sterne, Freischaltung)
+  const mxUm = () => {
+    if (!running && api?.g.over) return $('playBtn').click() // Rennen schon vorbei: neu starten statt ins Ziel zurückzukehren
+    running = !running
+    if (!running) $('overOv').classList.add('hidden')
+    $('startOv').classList.toggle('hidden', running)
+    if (running) { menue?.zu('missionen'); menue?.zu('start') } else { document.exitPointerLock?.(); zeigeStart?.() }
+  }
   if (slug === 'dreckflug-mx') {
     const play = $('playBtn')
     // A gamepad may start the race before the browser permits audio playback.
     const launch = () => {
       running = true
       $('startOv').classList.add('hidden')
+      menue?.zu('missionen'); menue?.zu('start')
       canvas.focus?.()
       musik.start(stueck) // still, solange der Ton noch nicht freigeschaltet ist – dann startet ihn audio.unlock() unten
     }
@@ -748,7 +761,7 @@ async function boot() {
     picker.onchange()
     choices.before(label,picker,hint)
     let busy = false
-    for (const [mode,title] of ['Rennen','Track Builder','Jump Lab'].entries()) {
+    for (const [mode,title] of ['Rennen','Track Builder'].entries()) {
       const button = mode ? document.createElement('button') : play
       button.className = 'play'
       button.style.cssText = 'flex:1;min-width:105px;margin:0;padding:13px 10px;font-size:15px;white-space:nowrap;'+(mode?'background:#283542;color:white;border:1px solid #536474':'')
@@ -759,14 +772,14 @@ async function boot() {
         busy = true
         try {
           audio.unlock().then(ok => { metrics.audio = ok ? "an" : "blockiert"; renderMetrics(); if (ok && running) musik.start(stueck) })
-          if (mode !== mxMode || mode===1 && parkId!==picker.value) { mxMode = mode;parkId=picker.value; await startGameWithHooks(null) }
+          if (mode !== mxMode || mode===1 && parkId!==picker.value || api?.g.over) { mxMode = mode;parkId=picker.value; await startGameWithHooks(null) }
           mxMenu.launch()
           launch()
         } finally { busy = false }
       }
     }
     const note = document.createElement('p')
-    note.textContent = 'Track Builder · Freies Bauen und Fahren  /  Jump Lab · Sechs Sprungprüfungen  /  M · Menü'
+    note.textContent = 'M · Menü'
     choices.after(note)
     mxMenu=rideMenu({game,styles:STYLES,featured:looks.featured,
       bindLooks:selector=>{ lookSelector=selector },
@@ -774,9 +787,7 @@ async function boot() {
       overlay:$('startOv'),choices,picker,note,play,getApi:()=>api})
     addEventListener('keydown', e => {
       if(e.code !== 'KeyM'||e.repeat||busy||photo?.on||e.target.closest?.('input,textarea,select,[contenteditable]')) return
-      running = !running
-      $('startOv').classList.toggle('hidden',running)
-      if(!running) document.exitPointerLock?.()
+      mxUm()
     })
   }
   // Nochmal: den Maus-Fang gleich im Klick anfordern (Shooter), sonst liefe das neue Spiel mit freier Maus los
@@ -809,12 +820,14 @@ async function boot() {
       const i = window.__hub.autopilot ? { ...input.read(), ...window.__hub.autopilot() } : input.read()
       if(mxMenu){
         if (!$('overOv').classList.contains('hidden') && i.ride.pad) {
-          $('againBtn').textContent = 'A · Nochmal'
           const watch = $('overTxt').querySelector('.mx-endbtn')
           if (watch) watch.textContent = 'X · Wiederholung ansehen'
-          if (i.ride.accept) queueMicrotask(() => $('againBtn').click())
+          // Liegt der Fokus auf einem Knopf der Karte, drückt ihn das Kit-Menü (menue.js) mit A
+          const gewaehlt = document.activeElement?.closest?.('#overOv button')
+          if (i.ride.accept && !gewaehlt) queueMicrotask(() => $('againBtn').click())
           else if (i.ride.xTap) watch?.click()
-        } else if (i.ride.menu && !photo.on) {running=!running;$('startOv').classList.toggle('hidden',running)}
+        } else if (i.ride.menu && !photo.on) mxUm()
+        if (i.ride.reset && menue?.offen('pause')) i.flip = false // B schließt die Pause (menue.js) und startet nicht zugleich die Wiederholung
         const inMenu=!running
         mxMenu.read(i.ride)
         if(inMenu){i.pause=false;i.camNext=false;i.ride=undefined;i.fire=false}

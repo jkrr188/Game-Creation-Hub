@@ -1,12 +1,14 @@
 // Fahrer-Ausrüstung und Motorrad-Oberflächen: Handschuhe mit echten Fingern, Ärmel mit Falten, Stoff- und Lackmaterial mit Dreck.
 import * as THREE from 'three/webgpu'
-import { attribute, cross, dFdx, dFdy, dot, float, fwidth, materialColor, max, min, mix, mx_noise_float, normalView, positionGeometry, positionView, saturate, smoothstep, vec3, vec4 } from 'three/tsl'
+import { attribute, cross, dFdx, dFdy, dot, float, fwidth, materialColor, max, min, mix, mx_noise_float, normalView, positionGeometry, positionView, saturate, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { handStarr } from '../foot/haende.js'
 import { styleBase } from '../styles.js'
 import { shell } from './gear.js'
 
 const ERDE = [0.17, 0.105, 0.065] // trockener Streckendreck (linear)
+// Wie eingesaut Motorräder und Fahrer sind: −0,3 = frisch gewaschen, 0 = normal, +0,25 = nach drei Runden. Die Laufzeit zieht den Wert im Rennen hoch.
+export const schmutz = uniform(0)
 
 // Stoff und Leder (nur Stile mit echter Basis): Gewebe-Relief, Staub in Flecken. Hängt als matOpts.nodes an der Rolle 'crate'.
 function stoffNodes(m, style, base) {
@@ -14,7 +16,7 @@ function stoffNodes(m, style, base) {
   const p = positionGeometry, fein = mx_noise_float(p.mul(210)), fleck = mx_noise_float(p.mul(24)).add(mx_noise_float(p.mul(95)).mul(0.45))
   const c = (m.colorNode || materialColor).rgb.mul(float(0.95).add(fein.mul(0.14)))
   // three multipliziert die Eckenfarbe danach noch dazu, darum hier durch sie geteilt
-  m.colorNode = vec4(mix(c, vec3(...ERDE).div(attribute('color', 'vec3').max(0.02)), smoothstep(0.12, 0.75, fleck).mul(0.38)), 1)
+  m.colorNode = vec4(mix(c, vec3(...ERDE).div(attribute('color', 'vec3').max(0.02)), smoothstep(0.12, 0.75, fleck.add(schmutz)).mul(schmutz.mul(0.6).add(0.38))), 1)
   const faden = p.x.add(p.y).add(p.z).mul(1500), quer = p.y.sub(p.z).add(p.x).mul(1500)
   const sicht = float(1).sub(smoothstep(0.7, 1.7, max(fwidth(faden), fwidth(quer)))), nah = float(1).sub(smoothstep(0.9, 2, positionView.length()))
   const H = faden.sin().mul(quer.sin()).mul(sicht).mul(0.0001).add(fein.mul(0.00016)).mul(nah)
@@ -112,7 +114,7 @@ function lack(alt) {
   const bunt = smoothstep(0.35, 0.6, satt).mul(smoothstep(0.02, 0.06, hell)), grau = float(1).sub(bunt)
   const metall = grau.mul(smoothstep(0.08, 0.2, hell)).mul(float(1).sub(smoothstep(0.62, 0.8, hell))), gummi = grau.mul(float(1).sub(smoothstep(0.04, 0.09, hell)))
   const d = attribute('mxort', 'vec4'), p = d.xyz, grob = mx_noise_float(p.mul(9)), mittel = mx_noise_float(p.mul(38)), fein = mx_noise_float(p.mul(170))
-  const dreck = smoothstep(0, 0.42, d.w.mul(1.1).sub(0.55).add(grob.mul(0.5)).add(mittel.mul(0.4)).add(fein.mul(0.15)))
+  const dreck = smoothstep(0, 0.42, d.w.mul(1.1).sub(0.55).add(schmutz).add(grob.mul(0.5)).add(mittel.mul(0.4)).add(fein.mul(0.15)))
   const kratzer = smoothstep(0.38, 0.6, mx_noise_float(p.mul(vec3(26, 190, 34)))).mul(float(1).sub(gummi))
   const erde = vec3(...ERDE).mul(float(0.9).add(mittel.mul(0.35)))
   // Tiefe: zwischen Rahmen, Motor und Kühler (nah an der Mittelebene, unter Tank und Sitz) kommt wenig Licht hin

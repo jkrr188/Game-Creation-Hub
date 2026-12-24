@@ -4,6 +4,7 @@
 // zu einem Mesh verschmolzen (wenige Draw-Calls), Materialien folgen dem Stil über userData.role.
 import { aermel, handschuh } from './ausruestung.js'
 import { fahrerKoerper } from './koerper.js'
+import { werksbike } from './werksbike.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -60,7 +61,18 @@ export const TEAMS = [
   { main: 0x7b2cbf, accent: 0xf2f4f7, pants: 0x2b2d42, helmet: 0xf2f4f7 },
 ]
 
-export function buildBike({ team = TEAMS[0], number = 7, dash: withDash = true } = {}) {
+// werk = true: fein modelliertes Werksbike (werksbike.js) statt des einfachen Motorrads
+export function buildBike({ team = TEAMS[0], number = 7, dash: withDash = true, werk = false } = {}) {
+  if (werk) {
+    const bike = new THREE.Group(), bars = new THREE.Group(), W = werksbike(team, number, withDash)
+    bars.userData.grips = W.griffe; bars.userData.steer = { at: W.at, axis: W.achse } // Hände folgen der Lenkachse
+    if (withDash) W.innen.add(bedienteile(W.griffe, team.accent))
+    const R = buildRider(team, number, withDash), detail = [...W.detail, ...R.detail]
+    bike.add(W.root, bars, R.rider)
+    let far = false
+    return { bike, bars, rider: R.rider, wf: W.wf, wr: W.wr, steer: { pivot: W.lenkung, axis: W.achse }, axle: new THREE.Vector3(0, 0.35, -0.7), federung: W.federung, dash: W.dash, armsOnly: R.armsOnly,
+      lod: f => { if (f === far) return; far = f; for (const m of detail) m.visible = !f }, pose: p => R.pose(p, bars) }
+  }
   const bike = new THREE.Group(), bars = new THREE.Group(), rider = new THREE.Group(), detail = [] // detail: Kleinteile, die in der Ferne ausgeblendet werden
   const BLUE = team.main, NEON = team.accent, WHITE = 0xf2f4f7, BLACK = 0x16181d, STEEL = 0xb9c0c9, GOLD = 0xd9a520
   // Rohr zwischen zwei Punkten
@@ -197,6 +209,7 @@ function buildRider(team, number, fein) {
   const limbs = []
   for (const s of [-1, 1]) {
     const upper = seg(aermel(false, team, s, fein)), fore = seg(aermel(true, team, s, fein))
+    if (K.ellbogen) fore.add(K.ellbogen(s))
     // Handschuh als Faust um die Stange: Ursprung = Griffmitte, x = Stange, y = Handrücken, +z = Fingerseite, Handgelenk hinten
     const glove = new THREE.Group(); glove.add(handschuh(s, team)); rider.add(glove)
     limbs.push({ kind: 'arm', s, a: 0.3, b: 0.29, s1: upper, s2: fore, end: glove })

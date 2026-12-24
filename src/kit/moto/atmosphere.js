@@ -51,6 +51,9 @@ export function atmosphere(root, stage, ctx) {
     get wet() {
       return wet
     },
+    get mud() {
+      return mud
+    },
     splash(strength) {
       mud = Math.min(0.94, mud + strength)
     },

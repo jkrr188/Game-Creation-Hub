@@ -53,7 +53,7 @@ export function tyreLines(root, terrain, capacity) {
     count = 0,
     prev = null
   function edge(x, z) {
-    return [x, terrain.height(x, z) + (terrain.lat[terrain.cell(x, z)] < terrain.W + 0.45 ? 0.066 : 0.018), z]
+    return [x, terrain.height(x, z) + (terrain.lat[terrain.cell(x, z)] < terrain.W + 0.45 ? 0.098 : 0.018), z]
   }
   return {
     clear() {

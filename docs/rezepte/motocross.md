@@ -18,7 +18,7 @@ export default defineGame({
       ['S', 0, [{ run: 30, type: 'double', up: 16, h: 4.4, bus: 2, ring: true }, { run: 20, type: 'whoops', n: 6, len: 3, h: 0.8 }]],
       ['R', 180, 40],
     ] },
-  race: { opponents: 4, laps: 3 },   // 0 = freie Fahrt
+  race: { opponents: 4, laps: 3 },   // 0 = freie Fahrt · modus: 'ko' | 'geist' | 'lawine'
   text: { crash: ['Sturz!'], hard: ['Harte Landung'] },
   tune: [ /* siehe unten */ ],
   on: { crash(g, why) { g.toast((g.text[why] || g.text.crash)[0]) }, lap(g, l) { g.toast(`Runde ${l.lap} · ${l.time}`) },
@@ -44,8 +44,11 @@ Alpen (Berge, Schnee, Höhenmeter): `world: { berge: true, alpin: true }`, `grap
 
 Böden: Gelände `gras_wild`, `gras_kurz`, `waldboden`, `sand`, `schnee`; Fahrbahn `schlamm_reifenspuren`, `schlamm_nass`, `erde_trocken`, `piste_steinig`, `lehm_rissig`, `kies`.
 Wüste: Gelände `sand`, Fahrbahn `piste_steinig`, Abend-Himmel. Winter: Gelände `schnee`, Fahrbahn `schlamm_nass`.
+Landschaft: `world.berge: { art: 'alpen' | 'lehm' | 'wald' }` = Gebirge passend zum Ort. Boden mischt neben der Fahrbahn von selbst Wiese, Erde und Fels.
 Deko-Modelle: `world.scenery: [{ url: 'assets/<name>/model.glb', size: 12, along: 120, side: 18, rotateY: 90 }]`.
+Eigene Bäume und Felsen: `world.natur: { fichte: { url: 'assets/<name>/model.glb', hoch: 9 }, birke: …, laub: …, fels: … }` ersetzt die gebauten Pflanzen in der Nähe (bis 40 000 Dreiecke je Modell, leichte Modelle sind weiter zu sehen).
 
 Rennen: `race.opponents` (0–5 KI-Fahrer, 0 = freie Fahrt ohne Gatter) und `race.laps` (1–9). Start: Startgatter mit Ampel, Gas halten beim Fallen = guter Start, erster in Kurve 1 = Holeshot. Ziel → TV-Wiederholung der letzten Runde (Strecken-, Sprung-, Drohnen- und Heli-Kamera, Zeitlupe bei großen Sprüngen) → Ende-Karte mit Platz und Zeiten. R in der Pause zeigt die Wiederholung jederzeit.
+Modi: `race.modus: 'ko'` (je Runde fällt der Letzte raus), `'geist'` (eine Runde gegen die eigene Bestfahrt), `'lawine'` (Flucht vom höchsten Punkt auf halber Strecke bis ins Ziel). Karriere mit Sternen: `kampagne` wie in `games/dreckflug-mx/kampagne.js`, je Event ein `patch` mit Strecke und Modus (`strecken.js`: Grube und Wald über `world.ort`); Ziele `erreichen` + `zeit` + `sammeln` mit `tag: 'perfekt'`.
 Regler-Gruppe „Rennen“: Gegner `race.opponents` (0–5, `restart: true`, hint '0 = freie Fahrt') · Runden `race.laps` (1–5, `restart: true`).
 Streckenrand kommt automatisch: Absteckstäbe + Flatterband, Strohballen/Reifen in Kurven, Banner, Tribünen mit Zuschauern, Fahrerlager, Zielbogen – keine eigenen Teile nötig.

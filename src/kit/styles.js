@@ -2,7 +2,7 @@
 // Jeder Stil hat eine Basis (toon | lowpoly | realistic): sie bestimmt die Material-Art (Material-Feinheiten je Stil in makeMaterial). Kits fragen styleBase(style),
 // Bild-Listen wie styles: ['realistic'] gelten auch für Stile mit dieser Basis (styleIn).
 import * as THREE from 'three/webgpu'
-import { fog as fogNode, rangeFogFactor, densityFogFactor, exponentialHeightFogFactor, uniform, max, min, float, pow, saturate, dot, normalView, positionViewDirection, vec2, vec3, vec4, Fn, cameraProjectionMatrix, cameraViewMatrix, positionWorld, positionView, fwidth, abs, fract, smoothstep, mix, texture, uv, materialColor, materialEmissive, materialRoughness, normalWorld, mx_noise_float, step, positionLocal, positionGeometry, cameraPosition, attribute } from 'three/tsl'
+import { fog as fogNode, rangeFogFactor, densityFogFactor, exponentialHeightFogFactor, uniform, max, min, float, pow, saturate, dot, normalView, positionViewDirection, vec2, vec3, vec4, Fn, cameraProjectionMatrix, cameraViewMatrix, positionWorld, positionView, fwidth, abs, fract, smoothstep, mix, texture, uv, materialColor, materialEmissive, materialRoughness, normalWorld, mx_noise_float, step, positionLocal, positionGeometry, cameraPosition, attribute, time, sin, log2, normalMap as normalBild } from 'three/tsl'
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'
 import { PREFS, shadowsOn, pick } from './prefs.js'
 import { atLeast, tierShadowSize } from './tiers.js'
@@ -147,21 +147,75 @@ function surface(m, style, role) {
 }
 // Gemischter Boden (matOpts.mix, Gelände der Alpen-Strecke): Vertex-Wert `mischung` = (Schnee, Fels, Erde), je 0..1, liegt über
 // dem normalen Boden. mix: { snow, rock, dirt } = Bilder (oder null), rs/rr/rd = Kacheln je UV-Einheit, hell = Helligkeit der Erde,
-// wiese: true = Grundboden ist Gras.
-// Realistisch mit Fotos + großen Wiesen-Flecken gegen sichtbare Kacheln, andere Stile mit glatten Farben.
+// wiese: true = Grundboden ist Gras. Dazu (alles freiwillig): grund + rg = Bild und Kachel des Grundbodens, grundN/dirtN/rockN =
+// Relief-Bilder (werden mitgemischt), felsTon = [r, g, b] Färbung des Fels-Bilds.
+// Realistisch mit Fotos, einer zweiten, viel größeren Kachel gegen sichtbare Wiederholung und ausgefransten Übergängen, andere Stile mit glatten Farben.
 function mischeBoden(m, style, base, X) {
-  const a = attribute('mischung', 'vec3'), echt = base === 'realistic', nacht = style === 'neon' || style === 'regen' ? 0.28 : 1
-  const bild = (tex, r, k, farbe) => echt && tex ? texture(tex, uv().mul(r)).rgb.mul(k * nacht) : vec3(...farbe.map(v => v * nacht))
+  const roh = attribute('mischung', 'vec3'), echt = base === 'realistic', nacht = style === 'neon' || style === 'regen' ? 0.28 : 1, fein = echt && !lowDetail
+  const bild = (tex, r, k, farbe) => {
+    if (!echt || !tex) return vec3(...farbe.map(v => v * nacht))
+    const t = texture(tex, uv().mul(r)).rgb
+    return (fein ? t.mul(mix(vec3(1), grob(tex, r * 0.19), 0.5)) : t).mul(k * nacht)
+  }
+  const grob = (tex, r) => texture(tex, uv().mul(r)).rgb.div(texture(tex, vec2(0.5, 0.5)).level(16).rgb.max(0.02)).clamp(0.5, 1.7)
+  // Übergang Erde – Wiese fransig statt weichgezeichnet: Rauschen verschiebt die Grenze, ganz innen und außen bleibt alles, wie es ist
+  let erde = roh.z
+  if (fein) {
+    const zack = mx_noise_float(positionWorld.mul(1.3)).mul(0.5).add(mx_noise_float(positionWorld.mul(5.5)).mul(0.35))
+    erde = smoothstep(0.3, 0.7, roh.z.add(zack.mul(roh.z.mul(float(1).sub(roh.z)).mul(4))))
+  }
+  const a = vec3(roh.x, roh.y, erde)
   let c = (m.colorNode || materialColor).rgb
+  if (fein && X.grund) c = c.mul(mix(vec3(1), grob(X.grund, (X.rg || 1) * 0.17), 0.6))
   if (echt && X.wiese && !lowDetail) {
     const w = smoothstep(-0.35, 0.4, mx_noise_float(positionWorld.mul(0.03)).add(mx_noise_float(positionWorld.mul(0.17)).mul(0.35)))
-    c = c.mul(mix(vec3(1.95, 1.55, 1.05), vec3(1.2, 1.32, 1.0), w))
-  }
+    c = c.mul(mix(vec3(2.6, 1.75, 1.2), vec3(1.6, 1.4, 1), w))
+  } else if (echt && X.wiese) c = c.mul(mix(vec3(2.5, 1.7, 1.05), vec3(1.3, 1.2, 0.85), smoothstep(-0.4, 0.45, mx_noise_float(positionWorld.mul(0.09))))) // Niedrig: ein Rauschen für trockene und satte Flecken
+  if (echt && X.wiese && X.grund) c = c.mul(mix(vec3(1), grob(X.grund, X.rg || 1), lowDetail ? 0.9 : 0.45)) // das Wiesen-Bild ist flau: mehr Kontrast zwischen Halmen und Boden
   if (echt && X.dirt) c = mix(c, bild(X.dirt, X.rd, X.hell || 1, [0.2, 0.12, 0.07]), a.z)
-  c = mix(c, bild(X.rock, X.rr, 1.15, [0.3, 0.29, 0.28]), a.y)
+  c = mix(c, bild(X.rock, X.rr, 1.15, [0.3, 0.29, 0.28]).mul(vec3(...(echt && X.felsTon || [1, 1, 1]))), a.y)
   c = mix(c, bild(X.snow, X.rs, 1.8, [0.86, 0.91, 0.98]), a.x)
   m.colorNode = vec4(c, 1)
   if (echt) m.roughnessNode = mix(m.roughnessNode || materialRoughness, float(0.6), a.x)
+  // Relief: jede Bodenart bringt ihr eigenes mit, Schnee deckt es fast zu
+  if (fein && X.grundN && m.normalMap) {
+    const n = (tex, r) => texture(tex, uv().mul(r)).rgb
+    let N = n(X.grundN, X.rg || 1)
+    if (X.dirtN) N = mix(N, n(X.dirtN, X.rd), a.z)
+    if (X.rockN) N = mix(N, n(X.rockN, X.rr), a.y)
+    N = mix(N, vec3(0.5, 0.5, 1), a.x.mul(0.75))
+    m.normalMap = null; m.aoMap = null // höchstens 16 Bilder je Material
+    m.normalNode = normalBild(N, vec2(1, 1).mul(Math.max(0, PREFS.relief ?? 1)))
+  }
+}
+// Laub, Nadeln, Gras (matOpts.laub, nur mit matOpts.map): Karten mit ausgeschnittenem Umriss. laub = { schnitt: Alpha-Grenze (0.42),
+// wind: Ausschlag in m, hoch: 1 / Höhe der Pflanze, licht: so stark scheint die Sonne von hinten durch,
+// dicht: Ausgleich der Deckung in der Ferne (0.2; 0 = löst sich auf), sinkt: ab 60 % dieser Entfernung (m, Zahl oder Funktion) versinkt die Pflanze im Boden statt aufzupoppen }
+const sonneRichtung = uniform(new THREE.Vector3(0, 1, 0)), sonneFarbe = uniform(new THREE.Color(1, 1, 1))
+function laubMaterial(m, style, base, { map, laub, vertexColors }) {
+  m.map = map // auch in flachen Stilen: der Schatten liest den Umriss aus diesem Bild
+  m.flatShading = false
+  if (!m.colorNode || STYLES[style]?.tex === 'flat') m.colorNode = vec4(materialColor.rgb, 1)
+  // Kleine Bildstufen verlieren Deckung: je Stufe etwas ausgleichen (laub.dicht), sonst werden ferne Bäume durchsichtig. Zu viel füllt den Umriss zum glatten Kegel.
+  const klein = log2(fwidth(uv().mul(map.image?.width || 1024)).length().max(1))
+  m.opacityNode = texture(map, uv()).a.mul(klein.mul(laub.dicht ?? 0.2).add(1).min(2))
+  m.alphaTest = laub.schnitt ?? 0.42
+  const sinkt = typeof laub.sinkt === 'function' ? laub.sinkt() : laub.sinkt, wind = lowDetail ? 0 : laub.wind || 0
+  if (wind || sinkt) {
+    let p = positionLocal
+    if (wind) {
+      const q = p.x.mul(0.35).add(p.z.mul(0.27)), t = time.mul(1.5)
+      const b = sin(t.add(q)).add(sin(t.mul(2.7).add(q.mul(3.1))).mul(0.4)).mul(positionGeometry.y.max(0).mul(laub.hoch || 1)).mul(wind)
+      p = p.add(vec3(b, 0, b.mul(0.6)))
+    }
+    if (sinkt) p = p.sub(vec3(0, smoothstep(sinkt * 0.6, sinkt, cameraPosition.xz.sub(positionLocal.xz).length()).mul(0.7), 0))
+    m.positionNode = p
+  }
+  if (base === 'realistic' && laub.licht && !lowDetail) {
+    const gegen = pow(saturate(dot(positionWorld.sub(cameraPosition).normalize(), sonneRichtung)), 5)
+    const farbe = vertexColors ? materialColor.rgb.mul(attribute('color', 'vec3')) : materialColor.rgb
+    m.emissiveNode = (m.emissiveNode || materialEmissive).add(farbe.mul(sonneFarbe).mul(gegen).mul(laub.licht))
+  }
 }
 // Flach (Low-Poly/Miniatur): statt des Bilds nur seine Mittelwert-Farbe (kleinste Mip-Stufe) – Flächen bleiben einfarbig
 const flatColor = (map, sat = 1, gain = 1) => {
@@ -301,6 +355,8 @@ export function makeMaterial(style, role, opts = {}) {
   if (base === 'realistic' && !opts.emissive && !lowDetail) weather(m, style, role)
   if (!opts.emissive && !opts.vertexColors && !m.colorNode && !lowDetail) surface(m, style, role)
   if (opts.mix) mischeBoden(m, style, base, opts.mix)
+  if (opts.rau != null && 'roughness' in m && style !== 'miniatur') m.roughness = opts.rau // eigene Rauheit statt der Rolle (z. B. mattes Alu)
+  if (opts.laub && opts.map) laubMaterial(m, style, base, opts)
   opts.nodes?.(m, style, base) // eigene Feinheiten eines Bauteils (z. B. Stoff der Fahrer-Kleidung)
   m.userData.role = role
   return m
@@ -552,6 +608,7 @@ export function applyStyle(ctx, style, quality = 'high') {
       csm.isCSM = true; sun.shadow.shadowNode = csm; ctx.csm = csm
     } catch (e) { console.warn('Kaskaden-Schatten gehen nicht', e); ctx.csm = null }
   } else ctx.csm = null
+  sonneRichtung.value.copy(ctx.sunOff).normalize(); sonneFarbe.value.copy(sun.color).multiplyScalar(sun.intensity) // Durchlicht im Laub
   lights.push(sun, sun.target, hemi)
   for (const l of lights) scene.add(l)
   ctx.sun = sun

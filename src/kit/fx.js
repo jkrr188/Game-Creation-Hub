@@ -6,7 +6,8 @@ import { PREFS } from './prefs.js'
 // opts.camera: weiche Wolken (Rauch, Staub) laufen als EIN Instanz-Mesh, das zur Kamera zeigt (ein Draw-Call statt bis zu 160)
 // opts.lichter: so viele Blitz-Lichter gleich anlegen – kommt ein Licht erst beim ersten Schuss dazu, baut der Renderer alle
 // Materialien neu und das Bild hakt
-export function createFx(scene, { camera = null, lichter = 0 } = {}) {
+// opts.wolke: Funktion → Textur für weiche Wolken (z. B. wolkenBild aus moto/natur.js mit Ballen), sonst ein runder Verlauf
+export function createFx(scene, { camera = null, lichter = 0, wolke = null } = {}) {
   const parts = []
   // Kleine Partikel (Funken, Splitter, Erdklumpen, Konfetti): zwei Instanz-Meshes statt je ein Mesh pro Teilchen
   // (ein Draw-Call je Art). glow = hell und unbeleuchtet (Funken), sonst beleuchtete Brocken mit leichter Farbstreuung.
@@ -26,7 +27,7 @@ export function createFx(scene, { camera = null, lichter = 0 } = {}) {
   const softMats = new Map(), softPool = []
   const SOFT_STEPS = 6
   function softMap() {
-    if (softTex) return softTex
+    if (softTex || wolke) return (softTex ||= wolke())
     const c = document.createElement('canvas'); c.width = c.height = 64
     const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32)
     r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.7)'); r.addColorStop(0.7, 'rgba(255,255,255,.22)'); r.addColorStop(1, 'rgba(255,255,255,0)')

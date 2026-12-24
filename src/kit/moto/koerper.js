@@ -6,15 +6,16 @@ import * as THREE from 'three/webgpu'
 import { attribute, cross, dFdx, dFdy, dot, float, fwidth, materialColor, max, mix, mx_noise_float, normalView, positionGeometry, positionView, saturate, smoothstep, vec3, vec4 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { schmutz } from './ausruestung.js'
 
 const TAU = Math.PI * 2, SCHWARZ = 0x1c1e22, WEISS = 0xf0f1ee, ERDE = [0.17, 0.105, 0.065]
 const STOFF = [0, 0.92, 0, 0.3], HOSE = [0, 0.88, 0, 0.5], GUMMI = [1, 0.85, 0, 0.4], PLASTIK = [1, 0.36, 0, 0.3], LACK = [1, 0.16, 0, 0.12]
 const METALL = [1, 0.34, 0.9, 0.25], GLAS = [1, 0.07, 0.9, 0], STIEFEL = [1, 0.44, 0, 0.75]
-const klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
-const glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t) }
-const S = (x, e) => Math.sign(x) * Math.abs(x) ** e // e < 1 macht Querschnitte kastiger
+export const klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+export const glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t) }
+export const S = (x, e) => Math.sign(x) * Math.abs(x) ** e // e < 1 macht Querschnitte kastiger
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
-const glocke = x => Math.exp(-x * x)
+export const glocke = x => Math.exp(-x * x)
 
 // ---------- Material ----------
 function fahrerNodes(bild) {
@@ -23,7 +24,7 @@ function fahrerNodes(bild) {
     if (base !== 'realistic') return
     const a = attribute('fahrer', 'vec4'), hart = a.x, weich = float(1).sub(hart), p = positionGeometry
     const fein = mx_noise_float(p.mul(210)), mittel = mx_noise_float(p.mul(70)), fleck = mx_noise_float(p.mul(19)).add(mittel.mul(0.5))
-    const dreck = smoothstep(0.1, 0.85, fleck.add(a.w.sub(0.3).mul(1.1))).mul(mix(float(0.3), float(0.8), a.w))
+    const dreck = smoothstep(0.1, 0.85, fleck.add(a.w.sub(0.3).mul(1.1)).add(schmutz)).mul(mix(float(0.3), float(0.8), a.w))
     const c = (m.colorNode || materialColor).rgb.mul(float(1).add(fein.mul(0.12).sub(0.03).mul(weich)))
     // three multipliziert die Eckenfarbe danach noch dazu, darum hier durch sie geteilt
     m.colorNode = vec4(mix(c, vec3(...ERDE).div(attribute('color', 'vec3').max(0.02)), dreck), 1)
@@ -38,7 +39,7 @@ function fahrerNodes(bild) {
     m.normalNode = normalView.mul(det.abs()).sub(r1.mul(dFdx(H)).add(r2.mul(dFdy(H))).mul(det.sign())).normalize()
   }
 }
-function netz(teile, bild = null) {
+export function netz(teile, bild = null) {
   const geo = mergeGeometries(teile, false); for (const t of teile) t.dispose()
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial())
   m.userData.role = 'crate'; m.userData.matOpts = { color: 0xffffff, vertexColors: true, nodes: fahrerNodes(bild), ...(bild ? { map: bild } : {}) }
@@ -48,7 +49,7 @@ function netz(teile, bild = null) {
 // ---------- Flächen ----------
 const FREI = [0.969, 0.031] // weiße Ecke im Bild: Teile ohne Druck
 // Gitterfläche: f(u, v, o) setzt o.p (Punkt), auf Wunsch o.c (Farbe), o.m (Material), o.uv. Außen = weg von `mitte`.
-function flaeche(NU, NV, f, mitte = null) {
+export function flaeche(NU, NV, f, mitte = null) {
   const W = NU + 1, n = W * (NV + 1), pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3), mat = new Float32Array(n * 4), I = []
   const o = { p: new THREE.Vector3(), c: new THREE.Color(), m: STOFF, uv: FREI }, M = new THREE.Vector3()
   for (let j = 0, k = 0; j <= NV; j++) for (let i = 0; i <= NU; i++, k++) {
@@ -75,7 +76,7 @@ function flaeche(NU, NV, f, mitte = null) {
   return g
 }
 // Fertige three-Geometrie einfärben und platzieren
-function fest(geo, farbe, m = PLASTIK, pos = [0, 0, 0], rot = [0, 0, 0], sc = [1, 1, 1]) {
+export function fest(geo, farbe, m = PLASTIK, pos = [0, 0, 0], rot = [0, 0, 0], sc = [1, 1, 1]) {
   const n = geo.attributes.position.count, c = new THREE.Color(farbe), col = new Float32Array(n * 3), mat = new Float32Array(n * 4), uv = new Float32Array(n * 2)
   for (let i = 0; i < n; i++) { c.toArray(col, i * 3); mat.set(m, i * 4); uv.set(FREI, i * 2) }
   for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal') geo.deleteAttribute(k)
@@ -84,7 +85,7 @@ function fest(geo, farbe, m = PLASTIK, pos = [0, 0, 0], rot = [0, 0, 0], sc = [1
   geo.clearGroups()
   return geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...sc)))
 }
-const kasten = (w, h, l, r, ...rest) => fest(new RoundedBoxGeometry(w, h, l, 2, r), ...rest)
+export const kasten = (w, h, l, r, ...rest) => fest(new RoundedBoxGeometry(w, h, l, 2, r), ...rest)
 const schlauch = (pts, r, farbe, m, zu = false, n = 48) => fest(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, zu), n, r, 6, zu), farbe, m)
 
 // Querschnitte [y, halbe Breite, Tiefe vorn, Tiefe hinten, Versatz z], dazwischen weich
@@ -107,11 +108,12 @@ function rohr(R, NU, NV, { dreh = 0, off = () => 0, mal = () => { } } = {}) {
   return flaeche(NU, NV, (u, v, o) => { const a = (u - 0.5) * TAU + dreh, y = y0 + (y1 - y0) * v, h = off(a, y); punkt(R, a, y, h, o.p); mal(a, y, o, h, u) })
 }
 // Aufgesetzte Platte auf einem Querschnitt: Mitte (a0, y0), halbe Größe (da, dy), Ränder laufen in die Fläche hinein
-function platte(R, a0, y0, da, dy, hoch, farbe, m, NU = 14, NV = 12) {
+// mal(o, Winkel, y, s, t) färbt oder bedruckt nach Wunsch weiter
+function platte(R, a0, y0, da, dy, hoch, farbe, m, NU = 14, NV = 12, mal = null) {
   const [, , , z] = profil(R, y0, P4)
   return flaeche(NU, NV, (u, v, o) => {
     const s = u * 2 - 1, t = v * 2 - 1, rand = glatt(1, 0.72, Math.abs(s)) * glatt(1, 0.72, Math.abs(t))
-    punkt(R, a0 + s * da, y0 + t * dy, -0.004 + (hoch + 0.004) * rand, o.p); o.c.setHex(farbe).multiplyScalar(0.55 + 0.45 * rand); o.m = m
+    punkt(R, a0 + s * da, y0 + t * dy, -0.004 + (hoch + 0.004) * rand, o.p); o.c.setHex(farbe).multiplyScalar(0.55 + 0.45 * rand); o.m = m; mal?.(o, a0 + s * da, y0 + t * dy, s, t)
   }, [0, y0, z])
 }
 // Stoff-Falten: Summe schmaler Wülste; zonen = [Anzahl, y von, y bis, Höhe]
@@ -200,7 +202,25 @@ function rumpf(team, bild, fein) {
   ]
   const dunkel = new THREE.Color(team.main).multiplyScalar(0.8)
   for (const s of [-1, 1]) teile.push(fest(new THREE.SphereGeometry(1, fein ? 28 : 16, fein ? 20 : 12), dunkel, STOFF, [s * 0.172, 0.446, -0.002], [0, 0, 0], [0.092, 0.084, 0.092]))
+  if (team.schutz) { // Brust- und Rückenpanzer (hinten mit dem Trikot-Druck, die Nummer bleibt lesbar), Schulterkappen
+    const N = fein ? 1 : 0.6, z = n => Math.round(n * N)
+    teile.push(
+      platte(TRIKOT, 0, 0.325, 0.98, 0.135, 0.017, WEISS, PLASTIK, z(48), z(40), (o, a, y, s, t) => { if (Math.abs(s) > 0.62) o.c.setHex(Math.abs(s) < 0.7 ? team.accent : SCHWARZ) }),
+      platte(TRIKOT, 0, 0.375, 0.52, 0.06, 0.024, team.main, PLASTIK, z(30), z(20)),
+      ...[0.215, 0.243, 0.271].map(y => platte(TRIKOT, 0, y, 0.42, 0.0085, 0.022, SCHWARZ, GUMMI, z(24), 6)),
+      platte(TRIKOT, Math.PI, 0.285, 0.95, 0.165, 0.015, WEISS, PLASTIK, z(56), z(48), (o, a, y) => { o.uv = [klemm(a / TAU), 0.502 + 0.497 * klemm((y - 0.045) / 0.515)] }),
+      ...[-1, 1].flatMap(s => [
+        fest(new THREE.SphereGeometry(1, z(32), z(18), 0, TAU, 0, Math.PI * 0.45), WEISS, PLASTIK, [s * 0.18, 0.456, -0.002], [0, 0, -s * 0.62], [0.098, 0.092, 0.1]),
+        fest(new THREE.SphereGeometry(1, z(28), z(12), 0, TAU, 0, Math.PI * 0.25), team.main, PLASTIK, [s * 0.182, 0.46, -0.002], [0, 0, -s * 0.62], [0.1, 0.094, 0.102]),
+      ]))
+  }
   return netz(teile, bild)
+}
+// Ellbogenschützer am Unterarm (Achse +y ab Ellbogen), sitzt außen und oben
+const ARM = [[-0.01, 0.06, 0.057, 0.057], [0.07, 0.067, 0.064, 0.064], [0.16, 0.061, 0.058, 0.058], [0.23, 0.055, 0.052, 0.052]]
+function ellbogen(s, team, fein) {
+  const a = Math.atan2(s * 0.9, -0.45), N = fein ? 1 : 0.6
+  return netz([platte(ARM, a, 0.075, 1.05, 0.072, 0.012, SCHWARZ, GUMMI, Math.round(30 * N), Math.round(28 * N)), platte(ARM, a, 0.07, 0.72, 0.052, 0.017, WEISS, PLASTIK, Math.round(28 * N), Math.round(26 * N), (o, w, y, p, q) => { if (q > 0.35) o.c.setHex(q < 0.5 ? team.accent : team.main) })])
 }
 
 // ---------- Kopf ----------
@@ -213,6 +233,18 @@ function schale(a, th, off, out) { // Helmschale: a rundum (0 = vorn), th = Wink
 }
 const rand = a => 1.3 + (SEITE - 1.3) * glatt(0.95, 1.32, Math.abs(wrap(a))) // vorn endet die Schale an der Stirn: Platz für die Brille
 function linse(ph, t, vor, out) { return out.set(0.104 * Math.sin(ph), 0.04 + 0.039 * t + (t < 0 ? -t * 0.013 * glocke(ph / 0.22) : 0), 0.047 + 0.113 * Math.cos(ph) - 0.007 * t * t + vor) }
+// Vollvisier: verspiegelte Scheibe von der Stirn bis zum Kinnbügel, Dichtung ringsum, Drehpunkte an den Schläfen. Kein Gesicht zu sehen.
+function vollvisier(team, z) {
+  const A = 1.3, ort = (x, t, vor, out) => { const a = x * A, h = 0.5 + t * 0.5 * (1 - 0.42 * x ** 4); schale(a, 1.06 + h * 1.27, 0.005 + vor, out); out.z += 0.05 * h ** 1.6 * Math.max(0, Math.cos(a)) ** 2; return out } // x, t je −1…1
+  const rahmen = Array.from({ length: 64 }, (_, i) => { const w = i / 64 * TAU; return ort(S(Math.cos(w), 0.4), S(Math.sin(w), 0.4), 0.0005, new THREE.Vector3()) })
+  const blau = new THREE.Color(0x2f62ff), lila = new THREE.Color(0x9a45e8), gold = new THREE.Color(0xffa338), p = new THREE.Vector3()
+  return [
+    flaeche(z(64), z(28), (u, v, o) => { ort(u * 2 - 1, v * 2 - 1, 0, o.p); o.c.copy(blau).lerp(lila, glatt(0.1, 0.55, v)).lerp(gold, glatt(0.5, 1, v)); o.m = GLAS }, [0, 0.04, -0.05]),
+    schlauch(rahmen, 0.0036, SCHWARZ, GUMMI, true, z(140)),
+    ...[-1, 1].flatMap(s => { ort(s * 1.03, 0, 0.002, p); return [
+      fest(new THREE.CylinderGeometry(0.021, 0.024, 0.012, 24), SCHWARZ, PLASTIK, [p.x, p.y, p.z], [0, 0, -s * Math.PI / 2]), fest(new THREE.CylinderGeometry(0.009, 0.009, 0.015, 16), team.accent, METALL, [p.x, p.y, p.z], [0, 0, -s * Math.PI / 2])] }),
+  ]
+}
 function kopf(team, nummer, fein) {
   const V = () => new THREE.Vector3(), zweit = team.main === team.helmet ? team.accent : team.main, N = fein ? 1 : 0.55, z = n => Math.max(6, Math.round(n * N))
   const helm = netz([flaeche(z(84), z(48), (u, v, o) => {
@@ -241,13 +273,13 @@ function kopf(team, nummer, fein) {
       const an = Math.abs(t); o.c.setHex(Math.sin(b) < 0 ? SCHWARZ : an < 0.3 ? team.helmet : an < 0.4 ? team.accent : an < 0.86 ? zweit : SCHWARZ); o.m = Math.sin(b) < 0 ? GUMMI : LACK
     }),
     ...[-1, 1].map(s => fest(new THREE.CylinderGeometry(0.0115, 0.013, 0.009, 14), 0xaab0b8, METALL, [s * 0.117, 0.118, 0.018], [0, 0, -s * 1.15])),
-    // Brille: verspiegeltes Glas, Rahmen, Schaumstoff, Band rund um den Helm
-    flaeche(z(44), 8, (u, v, o) => { const w = u * TAU, k = 1 - v; linse(1.02 * k * S(Math.cos(w), 0.55), k * S(Math.sin(w), 0.6), 0, o.p); o.c.setHex(0xff8a24).lerp(new THREE.Color(0xc02f8a), glatt(-0.03, 0.04, o.p.y - 0.04) * 0.55); o.m = GLAS }, [0, 0.04, 0]),
+    // Vollvisier (team.visier) oder Brille: verspiegeltes Glas, Rahmen, Schaumstoff, Band rund um den Helm
+    ...(team.visier ? vollvisier(team, z) : [flaeche(z(44), 8, (u, v, o) => { const w = u * TAU, k = 1 - v; linse(1.02 * k * S(Math.cos(w), 0.55), k * S(Math.sin(w), 0.6), 0, o.p); o.c.setHex(0xff8a24).lerp(new THREE.Color(0xc02f8a), glatt(-0.03, 0.04, o.p.y - 0.04) * 0.55); o.m = GLAS }, [0, 0.04, 0]),
     schlauch(rahmen(48, 1.03, 0.001), 0.0085, SCHWARZ, PLASTIK, true, z(96)), schlauch(rahmen(48, 1.12, -0.002), 0.0045, team.accent, PLASTIK, true, z(96)), schlauch(rahmen(48, 1, -0.014), 0.013, 0x121316, STOFF, true, z(80)),
     flaeche(z(72), 6, (u, v, o) => {
       const t = v * 2 - 1, a = 1.02 + u * (TAU - 2.04); schale(a, Math.PI / 2 * (1.09 - t * 0.15), 0.0035 * Math.sqrt(1 - t ** 6) - 0.0005, o.p)
       o.c.setHex(Math.abs(t) > 0.6 ? SCHWARZ : team.accent); o.m = STOFF
-    }, [0, HY, 0]),
+    }, [0, HY, 0])]),
   ]
   return [helm, netz(teile)]
 }
@@ -297,5 +329,5 @@ function fuss(s, team, fein) {
 /** Alle Körperteile für buildRider (bike.js): { rumpf, kopf: [Mesh], schenkel(s), schienbein(s), fuss(s) }. fein = eigener Fahrer. */
 export function fahrerKoerper(team, nummer, fein) {
   const bild = druck(team, nummer)
-  return { rumpf: rumpf(team, bild, fein), kopf: kopf(team, nummer, fein), schenkel: s => schenkel(s, team, bild, fein), schienbein: s => schienbein(s, team, bild, fein), fuss: s => fuss(s, team, fein) }
+  return { rumpf: rumpf(team, bild, fein), kopf: kopf(team, nummer, fein), schenkel: s => schenkel(s, team, bild, fein), schienbein: s => schienbein(s, team, bild, fein), fuss: s => fuss(s, team, fein), ellbogen: team.schutz ? s => ellbogen(s, team, fein) : null }
 }

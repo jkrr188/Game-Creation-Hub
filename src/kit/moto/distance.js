@@ -8,11 +8,12 @@ export function slots(n, { at, put, clear }) {
     of,
     get top() { return top },
     reset() { of.fill(-1); free = []; top = 0 },
-    update(x, z, radius, limit = n) {
+    // weg(i) = true: nicht zeichnen (z. B. ferne Fassung, solange die nahe steht)
+    update(x, z, radius, limit = n, weg = null) {
       let changed = false
       for (let i = 0; i < n; i++) {
         const p = at(i), on = of[i] >= 0, r = on ? radius + 8 : radius
-        const want = i < limit && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r
+        const want = i < limit && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r && !(weg && weg(i))
         if (want === on) continue
         changed = true
         if (want) put(i, of[i] = free.length ? free.pop() : top++)
@@ -34,9 +35,9 @@ export function nearInstances(m, list) {
     clear(s) { m.instanceMatrix.array.fill(0, s * 16, s * 16 + 16) },
   })
   return {
-    reset: S.reset,
-    update(x, z, radius, limit) {
-      if (!S.update(x, z, radius, limit)) { m.count = S.top; return }
+    reset: S.reset, of: S.of,
+    update(x, z, radius, limit, weg) {
+      if (!S.update(x, z, radius, limit, weg)) { m.count = S.top; return }
       m.count = S.top; m.instanceMatrix.needsUpdate = true; if (col) m.instanceColor.needsUpdate = true
     },
   }

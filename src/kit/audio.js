@@ -53,6 +53,10 @@ export function createAudio() {
     rallyGravel: () => burst({dur:.15, freq:870, q:.63, vol:.12, sweep:.74}),
     rallyScrub: () => burst({dur:.17, freq:1480, q:6, vol:.14, sweep:.89}),
     cheer: () => { burst({ dur: 1.6, freq: 1100, q: 0.35, vol: 0.18, sweep: 0.8 }); burst({ dur: 1.2, freq: 2400, q: 0.6, vol: 0.08, sweep: 0.7 }) }, // Publikum jubelt
+    // Motocross: Schub nach perfekter Landung · Lawinen-Grollen (k = Nähe 0..1, alle 0,4 s neu) · Ausgeschieden
+    schub: () => { burst({ dur: 0.55, freq: 700, q: 0.7, vol: 0.2, sweep: 4 }); tone({ f0: 150, f1: 430, dur: 0.4, vol: 0.07, type: 'sawtooth' }) },
+    lawine: (k = 0.5) => { burst({ dur: 0.9, freq: 130, q: 0.4, vol: 0.12 + 0.5 * k, type: 'lowpass', sweep: 0.7 }); if (k > 0.45) burst({ dur: 0.6, freq: 900, q: 0.3, vol: 0.14 * k, sweep: 0.5 }) },
+    raus: () => { [0, 170, 340].forEach((t, i) => setTimeout(() => tone({ f0: 392 / (1 + i * 0.22), f1: 370 / (1 + i * 0.22), dur: 0.2, vol: 0.12, type: 'square' }), t)) },
   }
   return {
     async unlock() {
@@ -73,7 +77,7 @@ export function createAudio() {
         return ctx.state === 'running'
       } catch { return false }
     },
-    play(name) { try { sounds[name]?.() } catch { } },
+    play(name, k) { try { sounds[name]?.(k) } catch { } },
     engine(speed, throttle) {
       if (!ok()) return
       const t = ctx.currentTime

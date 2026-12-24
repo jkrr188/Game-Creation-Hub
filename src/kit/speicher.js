@@ -95,7 +95,7 @@ export function createSpeicher(slug, { version = 1 } = {}) {
 
 /** createFortschritt(speicher, kampagne | null) – Missionen, Sterne und Freischaltungen einer Kampagne.
  *  Ohne Kampagne (null) bleiben nur Bestwerte über rekord()/bestwert(); offen() und frei() sind dann false.
- *  Mission 1 ist immer offen, jede weitere, sobald die Vorgängerin geschafft ist.
+ *  Mission 1 ist immer offen (ebenso jede mit frei: true), jede weitere, sobald die Vorgängerin geschafft ist.
  *  Freigeschaltet ist, was kampagne.startFrei nennt, was geschaffte Missionen über schaltetFrei bringen und
  *  was kampagne.sterneFrei ab der erreichten Sternezahl freigibt – immer aus dem Stand berechnet, nie eigens gespeichert.
  *  melde(id, { sterne, zeit, punkte, geschafft = true }) → { sterne (Bestwert), rekord, neu: [key] }. */
@@ -127,7 +127,7 @@ export function createFortschritt(speicher, kampagne) {
   }
   function offenIn(st, id) {
     const i = idx(id)
-    return i === 0 || (i > 0 && ausStand(st, missionen[i - 1].id).geschafft)
+    return i === 0 || (i > 0 && (missionen[i].frei === true || ausStand(st, missionen[i - 1].id).geschafft))
   }
 
   return {

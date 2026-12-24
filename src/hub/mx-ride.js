@@ -50,9 +50,8 @@ export function rideMenu({
   title.innerHTML = '<span>MX</span>&amp; Trackbuilding'
   const pitch = card.querySelector('#ovPitch')
   const intros = [
-    'Vier Gegner, drei Runden. Hol dir den Holeshot und verteidige deine Linie.',
-    'Steig ab, beweg die Erde und teste deinen Sprung direkt auf dem Bike.',
-    'Sechs Lücken, festes Tempo. Bau Absprung und Landung für den perfekten Flug.',
+    'Rennen startet das gewählte Event.',
+    'Track Builder: Steig ab, beweg die Erde und teste deinen Sprung direkt auf dem Bike.',
   ]
   const describe = (i) => {
     pitch.textContent = intros[i]
@@ -75,16 +74,40 @@ export function rideMenu({
  .mx-look span{font:500 12px system-ui;color:#d4dfe3}
  @media (max-height:720px){.mx-paddock .card h1{font-size:26px}.mx-paddock h1 span{display:inline;font-size:1.35em;margin-right:.25em}.mx-paddock h1 span:after{display:none}.mx-paddock #ovPitch{margin:6px 0}.mx-paddock{align-items:safe center;padding:10px}}
  `
+  // Fahrerlager: links die Karriere mit dem Start, rechts Stil, Wetter und Strecke – dazwischen steht das Motorrad frei
   css.textContent += `
- @media(max-height:500px) and (min-width:690px){
-   .mx-paddock .card{width:min(650px,100%);display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}
-   .mx-paddock .card>*{grid-column:1}
-   .mx-paddock .card>.mx-look{grid-column:2;grid-row:1/3;align-self:start;margin:0}
-   .mx-paddock .card>.mx-options{grid-column:2;grid-row:3/5;align-self:start;margin:0}
-   .mx-paddock .card>details{grid-column:2;grid-row:5/8}
-   .mx-paddock .card h1{font-size:21px}
-   .mx-paddock .card p{margin:0;font-size:12px}
-   .mx-paddock .card .play{min-width:81px!important;font-size:13px!important;padding:8px 4px!important}
+ #startOv.mx-paddock.einsatz{padding:clamp(10px,2.4cqw,34px);background:linear-gradient(90deg,#0f151bf2 0%,#10141bb8 34%,transparent 62%),linear-gradient(270deg,#0f151bd9 0%,#10141880 18%,transparent 36%)}
+ #startOv.mx-paddock.einsatz .card{width:100%;max-width:none;max-height:100%;overflow:auto;padding:4px;display:grid;grid-template-columns:minmax(0,500px) minmax(0,270px);justify-content:space-between;align-items:end;gap:16px 24px}
+ #startOv.mx-paddock.einsatz .card h1{font-size:clamp(19px,2.5cqw,29px)}
+ #startOv.mx-paddock.einsatz #ovPitch{display:block;margin:0 0 6px;min-height:0;font-weight:600}
+ .mx-links,.mx-rechts{min-width:0;display:flex;flex-direction:column}
+ .mx-links>:where(.play,div,p,h1),.mx-rechts>*{flex:none}
+ .mx-paddock .mx-rechts p{margin:6px 0 12px}
+ .mx-paddock .mx-links>p:last-child{margin:0;font-size:12px;color:#c3ced4}
+ /* Start-Knöpfe kleben unten: auch in einer kleinen Vorschau immer im Bild, die Karten scrollen darunter durch */
+ .mx-paddock .mx-links>.mx-los{position:sticky;bottom:-4px;z-index:2;margin:0!important;padding:12px 0 10px;background:linear-gradient(transparent,#0d1419 28%)}
+ #startOv.mx-paddock.einsatz .card{scroll-padding-bottom:76px}
+ .mx-paddock .sw-m{--sw-m-ink:#f3f6f7;--sw-m-leise:#a9b7be;--sw-m-linie:#4b5a63;--sw-m-feld:#121c23e6;--sw-m-akzent:var(--mx-accent);--sw-m-akzent-ink:#141818;gap:9px;margin:12px 0 4px}
+ .mx-paddock .sw-m-karten{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .mx-paddock :is(.sw-m-karte,.sw-m-wahl,.sw-m-knopf){border-radius:4px}
+ .mx-paddock .sw-m-karte{min-height:88px;border-left-width:4px}
+ .mx-paddock .sw-m-name{font-style:italic;font-weight:850}
+ .mx-paddock .sw-m-brief p{text-shadow:none;margin:0;font-size:13px;min-height:2.7em}
+ @media (max-height:720px){
+   #startOv.mx-paddock.einsatz .card h1{font-size:19px}
+   .mx-paddock .sw-m-karte{min-height:0;padding:6px 8px}
+   .mx-paddock .sw-m-brief{padding:7px 11px}
+   .mx-paddock .sw-m-brief .sw-m-marke{display:none}
+ }
+ @container (max-width:820px){
+   #startOv.mx-paddock.einsatz{background:#0d1419c4;justify-items:center}
+   #startOv.mx-paddock.einsatz .card{grid-template-columns:minmax(0,560px);justify-content:center}
+ }
+ @media (max-height:500px){
+   #startOv.mx-paddock.einsatz .card{align-items:start}
+   #startOv.mx-paddock.einsatz #ovPitch,.mx-paddock .mx-links>p:last-child{display:none}
+   .mx-paddock .mx-links>.mx-los{order:1;margin:6px 0 0!important}
+   .mx-paddock .mx-links>#swStart{order:2}
  }
  `
   const looks = mountLooks(card, game, styles, featured, () => getApi()?.style || game.style, changeStyle)
@@ -95,8 +118,19 @@ export function rideMenu({
   const help = document.createElement('details')
   help.innerHTML =
     '<summary>Steuerung & Wheelie-Tipp</summary>Tastatur: Gas und Shift halten, der Wheelie balanciert sich selbst. Mit der Leertaste (Handbremse) kommt das Vorderrad herunter.<br>Pad: Ab 25 km/h Gas geben und kurz nach hinten ziehen. Sobald das Rad steigt, den Stick zurück zur Mitte führen. Mit RB abfangen.<br>Pad · Y Kamera · B zurücksetzen · A Trick · X Scrub · Start Pause · View Menü<br>Tastatur · W/S Gas/Bremse · Shift Wheelie · Leertaste Handbremse · E Trick · Q/F Gewicht von Hand · G Scrub · C Kamera · R Reset · H Schaltung · Bild ↑/↓ Gang · F7 Foto · F9 Vergleich'
-  choices.after(opts)
-  note.after(help)
+  // Zwei Spalten. Die Event-Karten (#swStart) und die Start-Knöpfe bleiben im selben Kasten: das Kit-Menü bewegt
+  // den Fokus mit Pfeilen und Steuerkreuz über alle Knöpfe neben seinem Slot
+  const links = document.createElement('div')
+  const rechts = document.createElement('div')
+  links.className = 'mx-links'
+  rechts.className = 'mx-rechts'
+  choices.classList.add('mx-los')
+  const look = card.querySelector('.mx-look')
+  const label = picker.previousElementSibling
+  const hint = picker.nextElementSibling
+  links.append(title, card.querySelector('#swStart'), choices, pitch, note)
+  rechts.append(...[look, opts, label, picker, hint, help].filter(Boolean))
+  card.prepend(links, rechts)
   const skies = ['Tag', 'Abend', 'Regen', 'Wechsel'],
     motors = ['250 F', '450 F']
   const settings = { sky: 0, motor: 0 }
@@ -118,12 +152,12 @@ export function rideMenu({
   let index = 0,
     controller = false
   function select(i) {
-    index = (i + 3) % 3
+    index = i
     describe(index)
     Array.from(choices.children).forEach((el, j) => (el.dataset.choice = String(j === index)))
     note.textContent = controller
-      ? '← → Modus · ↑ ↓ Strecke · A Start · X Wetter · Y Motor · LB/RB Stil'
-      : 'Q Gewicht zurück · X Hinterradbremse · M Menü'
+      ? 'Steuerkreuz Auswahl · A Start · R3 Bau-Strecke · X Wetter · Y Motor · LB/RB Stil'
+      : 'Pfeile und Enter = Auswahl · M = Menü auf und zu'
   }
   select(0)
   return {
@@ -140,15 +174,18 @@ export function rideMenu({
         const direction = Number(r.rb) - Number(r.lb)
         if (direction && direction !== bumper) looks?.cycle(direction)
         bumper = direction
-        if (r.left || r.right) select(index + (r.right ? 1 : -1))
-        if (r.up || r.down) {
-          picker.selectedIndex = (picker.selectedIndex + (r.down ? 1 : -1) + picker.length) % picker.length
+        if (r.toggle) {
+          picker.selectedIndex = (picker.selectedIndex + 1) % picker.length
           picker.onchange()
           select(1)
         }
         if (r.xTap) opts.children[0].click()
         if (r.cam) opts.children[1].click()
-        if (r.accept || r.pause) choices.children[index].click()
+        // Steuerkreuz und A auf einem Knopf gehören dem Kit-Menü (menue.js); A auf dem schon gewählten Event startet es
+        const knopf = document.activeElement?.closest?.('button')
+        const frei = !knopf || !card.contains(knopf)
+        if (knopf?.classList.contains('sw-m-gewaehlt') && r.accept) choices.children[0].click()
+        else if (r.pause || (r.accept && frei)) choices.children[index].click()
       }
     },
   }

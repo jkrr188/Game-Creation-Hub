@@ -12,7 +12,7 @@
 // Sturz      ohne gott wartet er, bis das Spiel ihn wieder aufsetzt (Rennen läuft weiter, zählt nicht als versetzt);
 //            mit gott setzt flip ihn sofort zurück auf die Strecke (versetzt + 1).
 // Hänger     unter 1 m/s am Boden für 4 s im Rennen → flip (versetzt + 1).
-// Fertig     g.ergebnis (Zieleinlauf) = 'sieg'. Freie Fahrt ohne Rennen: 'sieg' nach einer ganzen Runde.
+// Fertig     g.ergebnis: Zieleinlauf = 'sieg', K.O. oder Lawine = 'gescheitert'. Freie Fahrt ohne Rennen: 'sieg' nach einer ganzen Runde.
 
 const HAENGER_SEK = 4
 const DT = 1 / 60
@@ -20,6 +20,7 @@ const DT = 1 / 60
 /** motoFahrer(api, { seed, gott }) → Fahrer { eingabe, fertig, befreie, versetzt, lage } */
 export function motoFahrer(api, { gott = false } = {}) {
   const g = api.g
+  g.gott = gott // Lawine holt den Prüf-Bot nicht ein
   const inp = { throttle: 0, steer: 0, flip: false }
   let versetzt = 0, stuerze = 0, stehT = 0, flipOffen = false, gasLuft = false, warBoden = true, warSturz = false
   let lageText = 'noch kein Schritt'

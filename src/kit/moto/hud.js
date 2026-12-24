@@ -52,7 +52,22 @@ const CSS = `
 .mx-end tr.me td{background:#ffd21f;color:#14161a;font-weight:900}
 .mx-end .big{font-size:40px;font-weight:900;font-style:italic;line-height:1}.mx-end .sub{font-size:14px;opacity:.8}
 .mx-end i.c{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-@container (max-width:640px){.mx-hint,.mx-touch .mx-hint{bottom:auto;top:46%;font-size:13px}.mx-rec{font-size:12px;letter-spacing:.08em}.mx-rec small{font-size:10px}.mx-tower{display:none}.mx-pos .p b{font-size:34px}.mx-pos .l span{font-size:16px}.mx-race .hud-l{top:70px}}
+.mx-solo .mx-pos .p,.mx-solo .mx-tower{display:none}
+.mx-flow{position:absolute;right:14px;bottom:calc(20px + clamp(88px,10cqw,112px));width:clamp(88px,10cqw,112px);font-size:11px;letter-spacing:.14em}
+.mx-flow span{display:flex;justify-content:space-between}.mx-flow u{text-decoration:none;color:#ffd21f;letter-spacing:.02em}
+.mx-flow em{display:block;height:9px;margin-top:3px;border-radius:5px;background:rgba(12,16,20,.66);overflow:hidden;transform:skew(-18deg)}
+.mx-flow i{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,#ff7a1c,#ffd21f);transition:transform .16s}
+.mx-flow.voll i{background:linear-gradient(90deg,#ffd21f,#fff6c8)}.mx-flow.voll em{box-shadow:0 0 12px #ffd21f}
+.mx-flow.schub{animation:mxschub .5s ease-out;transform-origin:right bottom}
+@keyframes mxschub{0%{transform:scale(1.28)}100%{transform:scale(1)}}
+.mx-touch .mx-flow{right:50%;margin-right:-42px;width:84px;bottom:100px}.mx-touch .mx-hint{bottom:134px}
+.mx-ohne-tacho .mx-dash{display:none}.mx-ohne-tacho .mx-flow{bottom:16px}.mx-ohne-tacho.mx-touch .mx-hint{bottom:52px}
+.mx-chip{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:baseline;gap:8px;padding:6px 16px;border-radius:10px;background:rgba(14,18,24,.78);font-size:12px;letter-spacing:.12em;white-space:nowrap}
+.mx-chip:empty{display:none}.mx-chip b{font-size:26px;letter-spacing:-.01em;font-style:italic;font-variant-numeric:tabular-nums}
+.mx-chip.gut b{color:#7dffa8}.mx-chip.warn{background:rgba(196,30,24,.9)}.mx-chip.warn b{animation:mxblink .7s steps(2) infinite}
+#stage:has(#swPause:not([hidden])) .mx-pause{display:none}
+@container (max-width:760px){.mx-race .toast{top:32%}}
+@container (max-width:640px){.mx-chip{top:58px;padding:4px 12px}.mx-chip b{font-size:20px}.mx-hint,.mx-touch .mx-hint{bottom:auto;top:46%;font-size:13px}.mx-rec{font-size:12px;letter-spacing:.08em}.mx-rec small{font-size:10px}.mx-tower{display:none}.mx-pos .p b{font-size:34px}.mx-pos .l span{font-size:16px}.mx-race .hud-l{top:70px}}
 `
 import { isCoarsePointer } from '../input.js'
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
@@ -60,16 +75,19 @@ export const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4,
 const clamp01 = v => Math.max(0, Math.min(1, v))
 const hex = c => '#' + c.toString(16).padStart(6, '0')
 
-export function createMotoHud(stage, { race = false, onReplay, onSkip } = {}) {
+// solo = Modus ohne Gegner (Geisterjagd, Lawine): kein Platz, keine Rangliste · flow = Flow-Leiste über dem Tacho
+// tacho = false: kein runder Tacho im Bild (das Werksbike hat seinen am Lenker)
+export function createMotoHud(stage, { race = false, solo = false, flow = false, tacho = true, onReplay, onSkip } = {}) {
   if (!document.getElementById('mx-css')) { const s = el('style'); s.id = 'mx-css'; s.textContent = CSS; document.head.append(s) }
   stage.classList.toggle('mx-race', race)
   const touch = isCoarsePointer()
   stage.classList.add('mx-on')
-  const root = el('div', 'hud mx-hud' + (touch ? ' mx-touch' : ''))
+  const root = el('div', 'hud mx-hud' + (touch ? ' mx-touch' : '') + (solo ? ' mx-solo' : '') + (tacho ? '' : ' mx-ohne-tacho'))
   // Bögen des Tachos: 240°, pathLength 100 → Länge in Prozent
   const arc = (r, w, cls, dash = '') => { const c = r * Math.cos(Math.PI / 6), y = 60 + r / 2; return `<path class="${cls}" pathLength="100" stroke-width="${w}"${dash && ` stroke-dasharray="${dash}"`} d="M${60 - c} ${y}A${r} ${r} 0 1 1 ${60 + c} ${y}"/>` }
   root.innerHTML = `<div class="mx-lines"></div><div class="mx-pos" ${race ? '' : 'hidden'}><div class="p"><b>1</b><span>/1</span></div><div class="l"><b>RUNDE 1/3</b><span>0:00.0</span><i></i></div></div><div class="mx-tower"></div>`
     + `<div class="mx-lights"><i></i><i></i><i></i></div><div class="mx-big"></div><div class="mx-hint"></div>`
+    + `<div class="mx-chip"></div>${flow ? '<div class="mx-flow"><span>FLOW<u></u></span><em><i></i></em></div>' : ''}`
     + `<div class="mx-dash" aria-hidden="true"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="59"/>${arc(51, 6, 'tr')}${arc(51, 6, 'red', '0 86 14 100')}${arc(51, 6, 'rpm', '0 200')}${arc(43.5, 3, 'tr')}${arc(43.5, 3, 'gas', '0 200')}`
     + `<text class="kmh" x="60" y="69" font-size="35" font-weight="800">0</text><text x="60" y="82" font-size="10" font-weight="600" opacity=".7">km/h</text><text class="gear" x="60" y="106" font-size="17" font-weight="800">1</text></svg></div>`
     + `<div class="mx-pause"><b>PAUSE</b><button type="button">▶ Wiederholung ansehen (R)</button></div>`
@@ -79,6 +97,7 @@ export function createMotoHud(stage, { race = false, onReplay, onSkip } = {}) {
   const pos = q('.mx-pos'), posN = q('.mx-pos .p b'), posT = q('.mx-pos .p span'), lapE = q('.mx-pos .l b'), timeE = q('.mx-pos .l span'), bestE = q('.mx-pos .l i')
   const tower = q('.mx-tower'), big = q('.mx-big'), lights = q('.mx-lights'), hint = q('.mx-hint'), lines = q('.mx-lines'), pause = q('.mx-pause'), box = q('.mx-box'), cam = q('.mx-rec small')
   const dash = q('.mx-dash'), rpmE = q('.mx-dash .rpm'), gasE = q('.mx-dash .gas'), kmhE = q('.mx-dash .kmh'), gearE = q('.mx-dash .gear')
+  const chip = q('.mx-chip'), flowBox = q('.mx-flow'), flowE = q('.mx-flow i'), flowT = q('.mx-flow u')
   pause.querySelector('button').addEventListener('click', e => { e.stopPropagation(); onReplay?.() })
   root.addEventListener('pointerdown', () => { if (stage.classList.contains('mx-replay')) onSkip?.() })
   const last = {}
@@ -94,12 +113,15 @@ export function createMotoHud(stage, { race = false, onReplay, onSkip } = {}) {
         set('tower', s.tower, v => { tower.innerHTML = v })
       }
       // Tacho: { kmh, rpm 0–1, gas 0–1, gear }
-      if (s.dash) {
+      if (tacho && s.dash) {
         const d = s.dash
         set('kmh', d.kmh, v => { kmhE.textContent = v }); set('gear', d.gear, v => { gearE.textContent = v })
         set('rpm', Math.round(clamp01(d.rpm) * 100), v => { rpmE.setAttribute('stroke-dasharray', v + ' 200'); dash.classList.toggle('hot', v >= 86) })
         set('gas', Math.round(clamp01(d.gas) * 100), v => { gasE.setAttribute('stroke-dasharray', v + ' 200'); dash.classList.toggle('full', v >= 97) })
       }
+      if (flowBox && s.flow != null) set('flow', Math.round(clamp01(s.flow) * 50), v => { flowE.style.transform = `scaleX(${v / 50})`; flowBox.classList.toggle('voll', v >= 45); flowT.textContent = v >= 6 ? '+' + Math.round(v / 50 * 8) + ' %' : '' })
+      // Modus-Anzeige oben: { label, wert, art: 'gut' | 'warn' }
+      set('chip', s.chip ? [s.chip.label, s.chip.wert, s.chip.art].join('|') : '', v => { chip.className = 'mx-chip' + (s.chip?.art ? ' ' + s.chip.art : ''); chip.innerHTML = v ? `${s.chip.label} <b>${s.chip.wert}</b>` : '' })
       set('hint', s.hint || '', v => { hint.textContent = v })
       set('lines', Math.round((s.lines || 0) * 20), v => { lines.style.opacity = (v / 20).toFixed(2) })
       set('pause', !!s.paused, v => pause.classList.toggle('on', v))
@@ -108,15 +130,16 @@ export function createMotoHud(stage, { race = false, onReplay, onSkip } = {}) {
     towerHtml: rows => rows.map(r => `<div class="${r.me ? 'me' : ''}${r.out ? ' out' : ''}"><em>${r.place}</em><i style="background:${hex(r.color)}"></i><span>${r.me ? 'DU' : r.name.toUpperCase()} <small>#${r.num}</small></span><small>${r.gap}</small></div>`).join(''),
     big(text, go = false) { big.textContent = text; big.classList.toggle('go', go); big.classList.remove('on'); void big.offsetWidth; big.classList.add('on'); clearTimeout(bigT); bigT = setTimeout(() => big.classList.remove('on'), 1100) },
     lights(n, go) { lights.classList.toggle('on', n > 0 || go); lights.classList.toggle('go', !!go); [...lights.children].forEach((e, i) => e.classList.toggle('r', !go && i < n)) },
+    schub() { if (!flowBox) return; flowBox.classList.remove('schub'); void flowBox.offsetWidth; flowBox.classList.add('schub') },
     replay(on, label = '') { stage.classList.toggle('mx-replay', on); box.classList.toggle('on', on); cam.textContent = label },
     camLabel(t) { if (cam.textContent !== t) cam.textContent = t },
     touch,
-    // Ende-Karte im Ergebnis-Fenster des Hubs
-    endCard(e, { place, total, time, best, neu, rows, onReplay: rep }) {
+    // Ende-Karte im Ergebnis-Fenster des Hubs. gross/klein ersetzen Platz und Zeiten (Modi ohne Gegner, Niederlage)
+    endCard(e, { place, total, time, best, neu, rows, gross, klein, onReplay: rep }) {
       if (!e) return
       e.classList.add('mx-end')
-      e.innerHTML = `<span class="big">${place}. Platz</span><span class="sub">von ${total} · Zeit ${time} · ${neu ? 'Neue Bestrunde!' : 'Beste Runde'} ${best}</span>`
-        + `<table>${rows.map(r => `<tr class="${r.me ? 'me' : ''}"><td>${r.place}.</td><td><i class="c" style="background:${hex(r.color)}"></i>${r.me ? 'Du' : r.name} #${r.num}</td><td>${r.time}</td></tr>`).join('')}</table>`
+      e.innerHTML = `<span class="big">${gross || place + '. Platz'}</span><span class="sub">${klein || `von ${total} · Zeit ${time} · ${neu ? 'Neue Bestrunde!' : 'Beste Runde'} ${best}`}</span>`
+      if (rows?.length > 1) e.innerHTML += `<table>${rows.map(r => `<tr class="${r.me ? 'me' : ''}"><td>${r.place}.</td><td><i class="c" style="background:${hex(r.color)}"></i>${r.me ? 'Du' : r.name} #${r.num}</td><td>${r.time}</td></tr>`).join('')}</table>`
       if (rep) { const b = el('button', 'mx-endbtn', '▶ Wiederholung ansehen'); b.type = 'button'; b.onclick = rep; e.append(b) }
     },
     dispose() { root.remove(); stage.classList.remove('mx-on', 'mx-race', 'mx-replay'); clearTimeout(bigT); const e = document.getElementById('overTxt'); e?.classList.remove('mx-end') },
