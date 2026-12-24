@@ -24,6 +24,9 @@ namespace Spiele.Inselreiche
         readonly List<(Transform t, float weit)> straende = new List<(Transform, float)>();
         readonly List<Schiff> schiffe = new List<Schiff>();
         readonly Material[] grenzStoff = new Material[2];
+        /// <summary>Weicher Saum innen an der Grenze, je Team vier Streifen von hell nach blass.</summary>
+        readonly Material[,] saumStoff = new Material[2, SaumTeile];
+        const int SaumTeile = BrettFeld.SaumTeile;
         readonly Mesh[] tuecher = new Mesh[3];
         readonly Vector3[] tuchEcken = new Vector3[36], tuchNormalen = new Vector3[36];
         Mesh ringNetz;
@@ -48,7 +51,7 @@ namespace Spiele.Inselreiche
             st = new BrettStoffe(k, wurzel);
             land = new BrettLand(s.felder);
             for (int i = 0; i < tuecher.Length; i++) tuecher[i] = st.Merke(MacheTuch());
-            for (int t = 0; t < 2; t++) grenzStoff[t] = st.Merke(st.Licht(Mass.TeamLicht[t], 1300f, 0.75f, 0f));
+            for (int t = 0; t < 2; t++) { grenzStoff[t] = st.Merke(st.Licht(Mass.TeamLicht[t], 1500f, 0.8f, 0f)); for (int i = 0; i < SaumTeile; i++) saumStoff[t, i] = st.Merke(st.Licht(Mass.TeamLicht[t], 0f, 0f, 0f)); }
             ringNetz = st.Merke(MacheRing());
             foreach (Feld f in land.land) felder[f.nummer] = new BrettFeld(f, land, st, wurzel);
             BaueStrand();
@@ -74,7 +77,7 @@ namespace Spiele.Inselreiche
         void BaueStrand()
         {
             var eltern = new GameObject("Strand").transform; eltern.SetParent(wurzel, false);
-            Material sand = st.Erstes(st.Katalog.strand);
+            Material sand = st.Sand;
             for (int q = -InselMacher.Radius - 1; q <= InselMacher.Radius + 1; q++)
                 for (int r = -InselMacher.Radius - 1; r <= InselMacher.Radius + 1; r++)
                 {
@@ -112,7 +115,7 @@ namespace Spiele.Inselreiche
                 if (f.bau == Bauwerk.Dorf && b.bau != Bauwerk.Dorf && b.bau != Bauwerk.Nichts) b.haeuser = Mathf.Min(b.haeuser, 4);
                 b.SetzeBau(f.bau, tuecher[f.nummer % tuecher.Length]);
                 b.SetzeWunder(f.wunder); b.SetzeHafen(f.hafen); b.SetzeRitter(f.ritter); b.SetzeBrand(f.verbrannt);
-                foreach (GameObject g in new[] { b.dorf, b.burg, b.hafenbau, b.wunderbau, b.fahne }) if (g != null) { g.SetActive(true); g.transform.localScale = Vector3.one; }
+                foreach (GameObject g in new[] { b.dorf, b.burg, b.hafenbau, b.wunderbau, b.fahne }) if (g != null) { g.SetActive(true); g.transform.localScale = Vector3.one * (g == b.fahne ? BrettFeld.FahneGross : 1f); }
                 if (b.fahne != null) { b.fahne.transform.localPosition = b.FahnenOrt; b.fahne.transform.localRotation = Quaternion.identity; }
                 b.aufbau.gameObject.SetActive(true); b.wurzel.gameObject.SetActive(true); b.hebung = 0f;
             }
@@ -122,7 +125,7 @@ namespace Spiele.Inselreiche
         /// <summary>Grenzen, Blickrichtungen und Schiffe nach einer Änderung.</summary>
         void Nachziehen()
         {
-            foreach (BrettFeld b in felder.Values) b.ZeichneGrenze(f => felder.TryGetValue(f.nummer, out BrettFeld n) ? n.besitzer : -1, grenzStoff);
+            foreach (BrettFeld b in felder.Values) b.ZeichneGrenze(f => felder.TryGetValue(f.nummer, out BrettFeld n) ? n.besitzer : -1, grenzStoff, saumStoff);
             foreach (BrettFeld b in felder.Values)
             {
                 if (b.ritter.Count == 0) continue;
@@ -189,8 +192,9 @@ namespace Spiele.Inselreiche
             float dt = Time.deltaTime; zeit += dt; bild++;
             meer?.Tick(dt);
             for (int i = 0; i < tuecher.Length; i++) WehtTuch(tuecher[i], i * 2.1f);
-            float puls = 1300f + 260f * Mathf.Sin(zeit * 1.9f);
-            for (int t = 0; t < 2; t++) if (grenzStoff[t] != null) { grenzStoff[t].SetFloat("_Staerke", puls * grenzKraft); grenzStoff[t].SetFloat("_Deckung", 0.75f * Mathf.Clamp01(grenzKraft)); }
+            float puls = 1500f + 260f * Mathf.Sin(zeit * 1.9f);
+            for (int t = 0; t < 2; t++) if (grenzStoff[t] != null) { grenzStoff[t].SetFloat("_Staerke", puls * grenzKraft); grenzStoff[t].SetFloat("_Deckung", 0.8f * Mathf.Clamp01(grenzKraft)); }
+            for (int t = 0; t < 2; t++) for (int i = 0; i < SaumTeile; i++) if (saumStoff[t, i] != null) { float a = 1f - i / (float)SaumTeile; saumStoff[t, i].SetFloat("_Staerke", 330f * a * a * grenzKraft); saumStoff[t, i].SetFloat("_Deckung", 0.30f * a * Mathf.Clamp01(grenzKraft)); }
             foreach (BrettFeld b in felder.Values) b.Tick(zeit, dt, bild);
             foreach (Schiff s in schiffe)
             {

@@ -179,6 +179,16 @@ namespace Spiele.Inselreiche
         }
 
         public static float Rausch3(float x, float y, int s = 0) => (Rausch(x, y, s) + 0.5f * Rausch(x * 2.03f + 7.1f, y * 2.03f - 3.3f, s + 1) + 0.25f * Rausch(x * 4.1f - 1.7f, y * 4.1f + 9.2f, s + 2)) / 1.75f;
+        /// <summary>Kachelndes Rauschen -1 bis 1: u, v von 0 bis 1, zahl = Zellen je Kachel.</summary>
+        public static float Kachel(float u, float v, int zahl, int s)
+        {
+            float x = u * zahl, y = v * zahl; int ix = Mathf.FloorToInt(x), iy = Mathf.FloorToInt(y); float fx = x - ix, fy = y - iy;
+            fx = fx * fx * (3f - 2f * fx); fy = fy * fy * (3f - 2f * fy);
+            int x0 = (ix % zahl + zahl) % zahl, y0 = (iy % zahl + zahl) % zahl, x1 = (x0 + 1) % zahl, y1 = (y0 + 1) % zahl;
+            float a = Streu(x0, y0, s), b = Streu(x1, y0, s), c = Streu(x0, y1, s), d = Streu(x1, y1, s);
+            return (a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy) * 2f - 1f;
+        }
+
         /// <summary>Scharfe Grate, 0 bis 1.</summary>
         public static float Grat(float x, float y, int s = 0) { float a = 1f - Mathf.Abs(Rausch(x, y, s)), b = 1f - Mathf.Abs(Rausch(x * 2.1f + 5f, y * 2.1f, s + 3)); return (a * a + 0.5f * b * b) / 1.5f; }
 

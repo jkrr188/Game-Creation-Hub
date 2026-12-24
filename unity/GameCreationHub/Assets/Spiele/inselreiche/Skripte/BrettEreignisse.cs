@@ -138,8 +138,8 @@ namespace Spiele.Inselreiche
         {
             Ton ton = e.was == Was.BurgGebaut ? Ton.Burg : e.was == Was.HafenGebaut ? Ton.Hafen : e.was == Was.WunderGebaut ? Ton.Wunder : Ton.Bauen;
             GameObject neu; float radius = 0.44f;
-            if (e.was == Was.DorfGebaut) { b.haeuser = 3; yield return Schrumpfe(b.fahne, 0.2f / tempo); b.SetzeBau(Bauwerk.Dorf, Tuch(b)); neu = b.dorf; }
-            else if (e.was == Was.BurgGebaut) { yield return Schrumpfe(b.dorf, 0.28f / tempo); b.SetzeBau(Bauwerk.Burg, Tuch(b)); neu = b.burg; radius = 0.48f; }
+            if (e.was == Was.DorfGebaut) { b.haeuser = 3; yield return Schrumpfe(b.fahne, 0.2f / tempo); b.SetzeBau(Bauwerk.Dorf, Tuch(b)); neu = b.dorf; radius = 0.62f; }
+            else if (e.was == Was.BurgGebaut) { yield return Schrumpfe(b.dorf, 0.28f / tempo); b.SetzeBau(Bauwerk.Burg, Tuch(b)); neu = b.burg; radius = 0.6f; }
             else if (e.was == Was.HafenGebaut) { b.SetzeHafen(true); neu = b.hafenbau; radius = 0.34f; }
             else { b.SetzeWunder(e.anzahl > 0 ? Mathf.Min(3, e.anzahl) : Mathf.Min(3, b.wunder + 1)); neu = b.wunderbau; radius = 0.27f; }
             yield return BauHolo(neu, b.besitzer, tempo, ton, radius);
@@ -158,7 +158,7 @@ namespace Spiele.Inselreiche
             Klang.Spiel(Ton.Erschliessen, 1f, Ort(b.feld.nummer));
             yield return Welle(b, Mass.TeamLicht[Mathf.Clamp(team, 0, 1)], 0.6f / tempo);
             b.SetzeBesitzer(team, Tuch(b)); Nachziehen();
-            yield return BauHolo(b.fahne, team, tempo * 1.5f, Ton.Bauen, 0.12f);
+            yield return BauHolo(b.fahne, team, tempo * 1.5f, Ton.Bauen, 0.22f);
         }
 
         /// <summary>Lichtwelle, die sechseckig von der Mitte bis an die Grenze läuft.</summary>
@@ -252,7 +252,7 @@ namespace Spiele.Inselreiche
         {
             BrettFeld.Figur r = b.NeuerRitter(); Nachziehen(); r.t.localRotation = Quaternion.Euler(0f, r.gier, 0f); r.gefuehrt = true;
             Vector3 vorher = r.t.localPosition; r.t.localPosition = r.soll = vorher;
-            yield return BauHolo(r.t.gameObject, b.besitzer, tempo, Ton.Ritter, 0.15f);
+            yield return BauHolo(r.t.gameObject, b.besitzer, tempo, Ton.Ritter, 0.22f);
             r.gefuehrt = false;
         }
 
@@ -263,7 +263,7 @@ namespace Spiele.Inselreiche
             var zieht = new List<BrettFeld.Figur>();
             for (int i = 0; i < zahl; i++) { BrettFeld.Figur r = von.ritter[von.ritter.Count - 1]; von.ritter.RemoveAt(von.ritter.Count - 1); zieht.Add(r); }
             Versetze(zieht, nach);
-            for (int i = 0; i < zieht.Count; i++) laeufe.Add(Huepfe(zieht[i], weg, nach, i * 0.13f / tempo, dauer, (i - (zieht.Count - 1) * 0.5f) * 0.2f));
+            for (int i = 0; i < zieht.Count; i++) laeufe.Add(Huepfe(zieht[i], weg, nach, i * 0.13f / tempo, dauer, (i - (zieht.Count - 1) * 0.5f) * 0.34f));
             yield return Zugleich(laeufe);
             von.Ordne();
         }
@@ -395,7 +395,7 @@ namespace Spiele.Inselreiche
             foreach (BrettFeld b in felder.Values)
             {
                 b.wurzel.gameObject.SetActive(true); b.aufbau.gameObject.SetActive(true); b.boden.enabled = true; b.natur.gameObject.SetActive(true); b.hebung = 0f; b.Gruen(1f, true);
-                foreach (GameObject g in new[] { b.dorf, b.burg, b.hafenbau, b.wunderbau, b.fahne }) if (g != null) { g.SetActive(true); g.transform.localScale = Vector3.one; }
+                foreach (GameObject g in new[] { b.dorf, b.burg, b.hafenbau, b.wunderbau, b.fahne }) if (g != null) { g.SetActive(true); g.transform.localScale = Vector3.one * (g == b.fahne ? BrettFeld.FahneGross : 1f); }
                 foreach (BrettFeld.Figur r in b.ritter) { r.gefuehrt = false; if (r.t != null) { r.t.gameObject.SetActive(true); r.t.localScale = Vector3.one; } }
             }
             foreach (var s in straende) if (s.t != null) { Vector3 p = s.t.localPosition; p.y = s.t.name == "Strand" ? 0f : -0.035f; s.t.localPosition = p; s.t.gameObject.SetActive(true); }
@@ -408,7 +408,7 @@ namespace Spiele.Inselreiche
             foreach (BrettFeld b in felder.Values)
             {
                 Material m = st.Licht(Mass.Holo, 260f, 0.4f, 0.8f); BrettHolo h = new BrettHolo(null, m);
-                if (m != null) { MeshRenderer r = BrettStoffe.Teil("Feldlicht", kurz, b.netz, false, m, m, m); r.gameObject.SetActive(false); h = new BrettHolo(r.gameObject, m); }
+                if (m != null) { MeshRenderer r = BrettStoffe.Teil("Feldlicht", kurz, b.netz, false, m, m, m, m); r.gameObject.SetActive(false); h = new BrettHolo(r.gameObject, m); }
                 liste.Add((b, h, 0.55f + Weit(b.feld) * 0.31f + (Mathf.Atan2(b.feld.Z, b.feld.X) + Mathf.PI) * 0.045f, false));
                 b.boden.enabled = false; b.natur.gameObject.SetActive(false); b.Gruen(0f, false); b.aufbau.gameObject.SetActive(false);
             }
@@ -460,8 +460,8 @@ namespace Spiele.Inselreiche
                         foreach (BrettFeld b in felder.Values)
                         {
                             b.aufbau.gameObject.SetActive(true);
-                            foreach (GameObject g in new[] { b.dorf, b.burg, b.hafenbau, b.wunderbau, b.fahne }) if (g != null) l.Add(BauHolo(g, b.besitzer, 1.05f, Ton.Bauen, g == b.fahne ? 0.12f : 0.44f));
-                            foreach (BrettFeld.Figur r in b.ritter) { r.gefuehrt = true; l.Add(BauHolo(r.t.gameObject, b.besitzer, 1.05f, Ton.Ritter, 0.15f)); }
+                            foreach (GameObject g in new[] { b.dorf, b.burg, b.hafenbau, b.wunderbau, b.fahne }) if (g != null) l.Add(BauHolo(g, b.besitzer, 1.05f, Ton.Bauen, g == b.fahne ? 0.22f : 0.6f));
+                            foreach (BrettFeld.Figur r in b.ritter) { r.gefuehrt = true; l.Add(BauHolo(r.t.gameObject, b.besitzer, 1.05f, Ton.Ritter, 0.22f)); }
                         }
                         foreach (Schiff s in schiffe) if (s.go != null) s.go.SetActive(true);
                         bauten = Zugleich(l);

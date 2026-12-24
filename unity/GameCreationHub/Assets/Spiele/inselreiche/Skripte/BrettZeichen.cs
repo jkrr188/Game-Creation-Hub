@@ -110,7 +110,7 @@ namespace Spiele.Inselreiche
             int alt = b.besitzer; b.besitzer = team;
             switch (tat)
             {
-                case Tat.Erschliessen: b.BaueFahne(huelle.transform, team, tuecher[0], out _, 1.25f).transform.localPosition = b.FahnenOrt; break;
+                case Tat.Erschliessen: b.BaueFahne(huelle.transform, team, tuecher[0], out _, BrettFeld.FahneGross).transform.localPosition = b.FahnenOrt; break;
                 case Tat.Dorf: b.BaueDorf(huelle.transform, team, 3); break;
                 case Tat.Burg: b.BaueBurg(huelle.transform, team); break;
                 case Tat.Hafen: b.BaueHafen(huelle.transform, team); break;

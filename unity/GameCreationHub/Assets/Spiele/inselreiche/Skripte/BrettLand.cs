@@ -26,13 +26,13 @@ namespace Spiele.Inselreiche
                 if (f.Fest) land.Add(f);
                 if (f.land != Landschaft.Fels && f.land != Landschaft.Gold) continue;
                 var z = new System.Random(f.nummer * 7919 + 13);
-                float dreh = ((float)z.NextDouble() - 0.5f) * 0.5f, gross = f.land == Landschaft.Fels ? 0.62f : 0.34f;
+                float dreh = ((float)z.NextDouble() - 0.5f) * 0.5f, gross = f.land == Landschaft.Fels ? 0.86f : 0.40f;
                 var g = new Vector4[f.land == Landschaft.Fels ? 4 : 2];
                 for (int i = 0; i < 2; i++)
                 {
                     float w = dreh + i * Mathf.PI, h = gross * (i == 0 ? 1f : 0.74f);
-                    g[i] = new Vector4(Mathf.Cos(w) * 0.6f, Mathf.Sin(w) * 0.6f, 0.44f, h);
-                    if (g.Length == 4) { float w2 = w + (i == 0 ? 0.62f : -0.6f); g[2 + i] = new Vector4(Mathf.Cos(w2) * 0.62f, Mathf.Sin(w2) * 0.62f, 0.30f, h * 0.55f); }
+                    g[i] = new Vector4(Mathf.Cos(w) * 0.66f, Mathf.Sin(w) * 0.66f, 0.39f, h);
+                    if (g.Length == 4) { float w2 = w + (i == 0 ? 0.62f : -0.6f); g[2 + i] = new Vector4(Mathf.Cos(w2) * 0.66f, Mathf.Sin(w2) * 0.66f, 0.27f, h * 0.55f); }
                 }
                 gipfel[f.nummer] = g;
             }
@@ -79,7 +79,7 @@ namespace Spiele.Inselreiche
         }
 
         /// <summary>Breite des Strands an dieser Stelle.</summary>
-        public static float Strandbreite(float x, float z) => 0.27f + 0.13f * BrettNetz.Rausch(x * 1.9f, z * 1.9f, 5) + 0.05f * BrettNetz.Rausch(x * 6.1f, z * 6.1f, 9);
+        public static float Strandbreite(float x, float z) => 0.38f + 0.12f * BrettNetz.Rausch(x * 1.9f, z * 1.9f, 5) + 0.05f * BrettNetz.Rausch(x * 6.1f, z * 6.1f, 9);
 
         /// <summary>Höhe von Land und Strand an jeder Stelle.</summary>
         public float Hoehe(float x, float z)
@@ -88,11 +88,14 @@ namespace Spiele.Inselreiche
             if (f == null)
             {
                 float d = Weite(x, z), t = d / Strandbreite(x, z), l = Mass.Land - Fuge;
-                return l * (1f - Mathf.Pow(t, 1.3f)) + 0.006f * BrettNetz.Rausch(x * 9f, z * 9f, 3) * Mathf.Clamp01(d * 12f);
+                // Kurze Böschung, dann flacher breiter Strand; unter Wasser fällt der Grund ab
+                float q = 1f - t, h0 = t < 1f ? l * (0.72f * q * q + 0.28f * q) : -l * (0.28f * -q + 0.9f * q * q);
+                return h0 + 0.005f * BrettNetz.Rausch(x * 9f, z * 9f, 3) * Mathf.Clamp01(d * 12f);
             }
             float lx = x - f.X, lz = z - f.Z, e = Rand(lx, lz), r = Mathf.Sqrt(lx * lx + lz * lz);
             float h = Mass.Land - Fuge * (1f - BrettNetz.Weich(0.045f, 0.085f, e));
-            float huelle = BrettNetz.Weich(0.06f, 0.24f, e), aussen = BrettNetz.Weich(Platz, Platz + 0.12f, r);
+            // Bis 0.12 vor der Kante bleibt alles flach: Weg, Grenzlinie und Marken liegen dort sauber auf
+            float huelle = BrettNetz.Weich(0.12f, 0.27f, e), aussen = BrettNetz.Weich(Platz, Platz + 0.12f, r);
             switch (f.land)
             {
                 case Landschaft.Wald:
@@ -131,20 +134,20 @@ namespace Spiele.Inselreiche
             // Leichte Absätze wie gebrochener Stein
             float stufe = 0.075f, s = h / stufe, ganz = Mathf.Floor(s);
             h = Mathf.Lerp(h, (ganz + BrettNetz.Weich(0.25f, 0.85f, s - ganz)) * stufe, 0.55f);
-            return h * BrettNetz.Weich(0.05f, 0.17f, e);
+            return h * BrettNetz.Weich(0.12f, 0.24f, e);
         }
 
         static float Vulkan(float lx, float lz, float e, float r)
         {
             float w = Mathf.Atan2(lz, lx), kx = Mathf.Cos(w), kz = Mathf.Sin(w);
-            float weit = r / Mathf.Max(0.01f, r + Mathf.Max(0f, e - 0.05f)), t = Mathf.Clamp01((weit - 0.2f) / 0.8f);
+            float weit = r / Mathf.Max(0.01f, r + Mathf.Max(0f, e - 0.115f)), t = Mathf.Clamp01((weit - 0.2f) / 0.8f);
             float h = DrachenHoehe * (0.52f * (1f - t) + 0.48f * Mathf.Pow(1f - t, 2f));
             // Rinnen und Rippen laufen den Hang hinunter
             float rippe = BrettNetz.Grat(kx * 3.1f + 4f, kz * 3.1f + r * 0.8f, 31), mitte = 4f * t * (1f - t);
             h += mitte * (0.15f * (rippe - 0.5f) + 0.04f * BrettNetz.Rausch(lx * 8f, lz * 8f, 33));
             h += 0.035f * BrettNetz.Rausch(kx * 3f, kz * 3f, 35) * (1f - BrettNetz.Weich(0.25f, 0.4f, r));
             h -= KraterTief * (1f - BrettNetz.Weich(KraterR * 0.45f, KraterR * 1.15f, r));
-            return Mathf.Max(0f, h) * BrettNetz.Weich(0.045f, 0.11f, e);
+            return Mathf.Max(0f, h) * BrettNetz.Weich(0.115f, 0.16f, e);
         }
 
         public Vector3 Normale(float x, float z, float e = 0.012f)
@@ -166,26 +169,29 @@ namespace Spiele.Inselreiche
             }
         }
 
+        /// <summary>Über 0 = Schneekappe: hohe Lagen, an steilen Wänden erst weiter oben.</summary>
+        static float Schnee(Vector3 p, Vector3 n, Feld f) => p.y - Mass.Land - 0.36f - 0.16f * (1f - n.y) - 0.07f * BrettNetz.Rausch(p.x * 9f + f.nummer, p.z * 9f, 57);
+
         // ---------- Netze ----------
 
         static Vector2 AmRand(int sektor, float anteil) => Vector2.Lerp(Ecke(sektor), Ecke(sektor + 1), anteil);
 
         float Sandbreite(Feld f, int sektor, float s)
         {
-            float B(int k) { Feld n = Nachbar(f, (k + 6) % 6); return n != null && n.Fest ? 0.075f : 0.12f; }
+            float B(int k) { Feld n = Nachbar(f, (k + 6) % 6); return n != null && n.Fest ? 0.088f : 0.11f; }
             float m = B(sektor), a = (B(sektor - 1) + m) * 0.5f, b = (B(sektor + 1) + m) * 0.5f;
             float w = s < 0.5f ? Mathf.Lerp(a, m, BrettNetz.Weich(0f, 0.4f, s)) : Mathf.Lerp(m, b, BrettNetz.Weich(0.6f, 1f, s));
             Vector2 p = AmRand(sektor, s);
-            return w * (1f + 0.38f * BrettNetz.Rausch((p.x + f.X) * 4.3f + f.nummer * 0.7f * (m > 0.1f ? 1f : 0f), (p.y + f.Z) * 4.3f, 51));
+            return w * (1f + 0.26f * BrettNetz.Rausch((p.x + f.X) * 4.3f + f.nummer * 0.7f * (m > 0.1f ? 1f : 0f), (p.y + f.Z) * 4.3f, 51));
         }
 
-        /// <summary>Netz eines Felds, Ursprung in der Feldmitte auf y = 0. Teil 0 Hauptmaterial, 1 zweites Material, 2 Weg und Sand.</summary>
+        /// <summary>Netz eines Felds, Ursprung in der Feldmitte auf y = 0. Teil 0 Hauptmaterial, 1 zweites Material, 2 Weg und Sand, 3 Schnee (nur Gebirge).</summary>
         public BrettNetz Feldnetz(Feld f)
         {
             int n = f.land == Landschaft.Drache ? 52 : f.land == Landschaft.Korn ? 42 : f.land == Landschaft.Wald ? 28 : 38;
             const int weg = 4;
-            var b = new BrettNetz(3);
-            var werte = new List<float>();
+            var b = new BrettNetz(f.land == Landschaft.Fels ? 4 : 3);
+            var werte = new List<float>(); var kalt = new List<float>();
             var start = new int[n + 1];
             for (int k = 0; k <= n; k++)
             {
@@ -202,30 +208,35 @@ namespace Spiele.Inselreiche
                     Setze(rand.x * a, rand.y * a);
                 }
             }
-            void Setze(float lx, float lz) { Punkt(b, f, lx, lz); werte.Add(Sorte(f, lx, lz)); }
+            float Kalt(int i) => f.land != Landschaft.Fels ? -1f : Schnee(b.ecken[i], b.normalen[i], f);
+            void Setze(float lx, float lz) { Punkt(b, f, lx, lz); werte.Add(Sorte(f, lx, lz)); kalt.Add(Kalt(b.ecken.Count - 1)); }
 
-            var schnitt = new Dictionary<long, int>();
-            int Schnitt(int a, int c)
+            var schnitte = new[] { new Dictionary<long, int>(), new Dictionary<long, int>() };
+            int Schnitt(int a, int c, int lage)
             {
                 if (a > c) (a, c) = (c, a);
-                long k = (long)a << 32 | (uint)c;
-                if (schnitt.TryGetValue(k, out int i)) return i;
-                float t = Mathf.Clamp(werte[a] / (werte[a] - werte[c]), 0.02f, 0.98f);
+                List<float> wert = lage == 0 ? werte : kalt; long k = (long)a << 32 | (uint)c;
+                if (schnitte[lage].TryGetValue(k, out int i)) return i;
+                float t = Mathf.Clamp(wert[a] / (wert[a] - wert[c]), 0.02f, 0.98f);
                 Vector3 p = Vector3.Lerp(b.ecken[a], b.ecken[c], t);
-                Punkt(b, f, p.x, p.z);
-                i = b.ecken.Count - 1; werte.Add(0f);
-                return schnitt[k] = i;
+                Punkt(b, f, p.x, p.z); i = b.ecken.Count - 1;
+                werte.Add(lage == 0 ? 0f : 1f); kalt.Add(lage == 1 ? 0f : Kalt(i));
+                return schnitte[lage][k] = i;
             }
-            void Teile(int a, int c, int d)
+            // Zerlegt ein Dreieck an der Nulllinie: erst Hauptmaterial gegen Wiese (lage 0), dann Schnee gegen Fels (lage 1)
+            void Teile(int a, int c, int d, int lage)
             {
-                bool x = werte[a] > 0f, y = werte[c] > 0f, z = werte[d] > 0f;
-                if (x == y && y == z) { b.teil = x ? 0 : 1; b.DreieckRichtig(a, c, d); return; }
-                // allein = die Ecke, die auf ihrer Seite allein ist
+                List<float> wert = lage == 0 ? werte : kalt;
+                bool x = wert[a] > 0f, y = wert[c] > 0f, z = wert[d] > 0f;
+                if (x == y && y == z) { Fertig(a, c, d, x, lage); return; }
                 int allein = x == y ? d : y == z ? a : c, m = allein == a ? c : allein == c ? d : a, o = allein == a ? d : allein == c ? a : c;
-                bool haupt = werte[allein] > 0f;
-                int s1 = Schnitt(allein, m), s2 = Schnitt(allein, o);
-                b.teil = haupt ? 0 : 1; b.DreieckRichtig(allein, s1, s2);
-                b.teil = haupt ? 1 : 0; b.DreieckRichtig(s1, m, o); b.DreieckRichtig(s1, o, s2);
+                bool haupt = wert[allein] > 0f; int s1 = Schnitt(allein, m, lage), s2 = Schnitt(allein, o, lage);
+                Fertig(allein, s1, s2, haupt, lage); Fertig(s1, m, o, !haupt, lage); Fertig(s1, o, s2, !haupt, lage);
+            }
+            void Fertig(int a, int c, int d, bool ja, int lage)
+            {
+                if (lage == 0 && ja && f.land == Landschaft.Fels) { Teile(a, c, d, 1); return; }
+                b.teil = lage == 1 ? (ja ? 3 : 0) : ja ? 0 : 1; b.DreieckRichtig(a, c, d);
             }
             for (int k = 1; k <= n; k++)
                 for (int sek = 0; sek < 6; sek++)
@@ -234,7 +245,7 @@ namespace Spiele.Inselreiche
                         int a0 = start[k] + (sek * k + i) % (6 * k), a1 = start[k] + (sek * k + i + 1) % (6 * k);
                         int In(int j) => k == 1 ? start[0] : start[k - 1] + (sek * (k - 1) + j) % (6 * (k - 1));
                         if (k > n - weg) { b.teil = 2; b.DreieckRichtig(In(i), a0, a1); if (i < k - 1) b.DreieckRichtig(In(i), a1, In(i + 1)); }
-                        else { Teile(In(i), a0, a1); if (i < k - 1) Teile(In(i), a1, In(i + 1)); }
+                        else { Teile(In(i), a0, a1, 0); if (i < k - 1) Teile(In(i), a1, In(i + 1), 0); }
                     }
             // Schürze, nur beim Aufsteigen und Anheben zu sehen
             b.teil = 2;
@@ -350,8 +361,11 @@ namespace Spiele.Inselreiche
             return b;
         }
 
-        /// <summary>Leuchtende Grenze: nur Kanten, hinter denen ein anderes Reich liegt. gleich(kante) = Nachbar gehört dazu.</summary>
-        public BrettNetz Grenze(Feld f, System.Func<int, bool> gleich, float innen = 0.105f, float aussen = 0.072f, float ueber = 0.022f)
+        /// <summary>
+        /// Leuchtende Grenze: nur Kanten, hinter denen ein anderes Reich liegt. gleich(kante) = Nachbar gehört dazu. innen und aussen = Abstand von der Kante.
+        /// flach = Linie quer immer waagerecht über dem höchsten Punkt ihrer Breite; Höhen hängen nur vom Ort ab, deshalb treffen sich Nachbarstücke genau.
+        /// </summary>
+        public BrettNetz Grenze(Feld f, System.Func<int, bool> gleich, float innen, float aussen, float ueber, bool flach)
         {
             var b = new BrettNetz();
             for (int i = 0; i < 6; i++)
@@ -364,14 +378,15 @@ namespace Spiele.Inselreiche
                     if (gleich(neben)) return Vector2.Lerp(Ecke(ecke), Ecke(ende ? i + 2 : i - 1), ab / Kante);
                     return Ecke(ecke) * (1f - ab / Kante);
                 }
-                const int n = 12;
+                const int n = 14;
                 var l = new List<Vector3>(); var r = new List<Vector3>();
                 Vector2 a0 = P(aussen, false), a1 = P(aussen, true), i0 = P(innen, false), i1 = P(innen, true);
-                for (int k = 0; k <= n; k++) { l.Add(Lokal(f, Vector2.Lerp(a0, a1, k / (float)n), ueber)); r.Add(Lokal(f, Vector2.Lerp(i0, i1, k / (float)n), ueber)); }
-                // Quer immer waagerecht und nie steil den Hang hinauf, sonst klappt das Band an Ecken zu einem Fetzen hoch
-                var hoch = new List<float>(); for (int k = 0; k <= n; k++) hoch.Add(Mathf.Max(l[k].y, r[k].y));
-                var sortiert = new List<float>(hoch); sortiert.Sort(); float deckel = sortiert[n / 2] + 0.04f;
-                for (int k = 0; k <= n; k++) { float y = Mathf.Min(hoch[k], deckel); l[k] = new Vector3(l[k].x, y, l[k].z); r[k] = new Vector3(r[k].x, y, r[k].z); }
+                for (int k = 0; k <= n; k++)
+                {
+                    Vector3 u = Lokal(f, Vector2.Lerp(a0, a1, k / (float)n), ueber), v = Lokal(f, Vector2.Lerp(i0, i1, k / (float)n), ueber);
+                    if (flach) u.y = v.y = Mathf.Max(Mathf.Max(u.y, v.y), Mass.Land + ueber);
+                    l.Add(u); r.Add(v);
+                }
                 b.Band(l, r, false);
             }
             return b;
