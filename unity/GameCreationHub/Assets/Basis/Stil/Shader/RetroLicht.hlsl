@@ -16,21 +16,25 @@ float3 StilLicht(float2 ss, float tiefe, float w, float3 ws, float3 n)
 {
     float3 licht = max(EvaluateAmbientProbe(n), 0) * _StilFlaeche.w;
     HDShadowContext schatten = InitShadowContext();
-    for (uint i = 0; i < _DirectionalLightCount; i++)
+    // Schatten einmal vor der Schleife: Darin wollte der Übersetzer sie ausrollen und gab auf
+    int sonne = _DirectionalShadowIndex;
+    float hell = 1;
+    if (sonne >= 0)
+    {
+        DirectionalLightData d = _DirectionalLightDatas[sonne];
+        if (d.shadowIndex >= 0 && dot(n, -d.forward) > 0)
+            hell = lerp(1, GetDirectionalShadowAttenuation(schatten, ss, ws, n, d.shadowIndex, -d.forward), d.shadowDimmer);
+    }
+    [loop] for (uint i = 0; i < _DirectionalLightCount; i++)
     {
         DirectionalLightData d = _DirectionalLightDatas[i];
-        float3 zur = -d.forward;
-        float nl = saturate(dot(n, zur));
-        float s = 1;
-        if (nl > 0 && d.shadowIndex >= 0 && (int)i == _DirectionalShadowIndex)
-            s = lerp(1, GetDirectionalShadowAttenuation(schatten, ss, ws, n, d.shadowIndex, zur), d.shadowDimmer);
-        licht += d.color * (d.diffuseDimmer * nl * s * INV_PI);
+        licht += d.color * (d.diffuseDimmer * saturate(dot(n, -d.forward)) * ((int)i == sonne ? hell : 1) * INV_PI);
     }
     PositionInputs ort = GetPositionInput(ss, _ScreenSize.zw, tiefe, w, ws, uint2(ss) / GetTileSize());
     uint anfang, zahl;
     GetCountAndStart(ort, LIGHTCATEGORY_PUNCTUAL, anfang, zahl);
     zahl = min(zahl, 16);
-    for (uint k = 0; k < zahl; k++)
+    [loop] for (uint k = 0; k < zahl; k++)
     {
         LightData l = FetchLight(anfang, k);
         float3 L; float4 weit;
