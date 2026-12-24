@@ -40,8 +40,8 @@ Unity Personal ist kostenlos, solange Umsatz und Finanzierung in 12 Monaten unte
 | 2. Mission 1 spielbar | Laufen, Gewehr, fünf KORDON-Typen, Ziele, Gegenangriff | j findet das Schießgefühl gut |
 | 3. Hub | Unity-Spiele starten, „Neues Spiel“ legt ein Unity-Spiel an | – |
 | 4. Häuserkampf komplett | Alle Missionen, Waffen, Aufsätze | – |
-| 5. Straßenrausch | Gleicher Code wie Häuserkampf, Combo-Regeln | – |
-| 6. Pass 17 (Rallye), Falllinie, MX & Trackbuilding | Gemeinsames Gelände, Fahrzeuge, Motorrad | – |
+| 5. Pass 17 (Rallye), Falllinie (MTB), MX & Trackbuilding (Motocross) | Von j am 24.12. direkt nach dem Häuserkampf gewünscht. Zuerst eine gemeinsame Basis für Gelände und Fahrphysik, dann ein Spiel nach dem anderen | – |
+| 6. Straßenrausch | Gleicher Code wie Häuserkampf, Combo-Regeln | – |
 | 7. Nachtflut, Schrott-Derby, Sternensprung | Rest | – |
 
 Jede Browser-Version bleibt spielbar, bis ihr Ersatz da ist. Die Gegner bleiben in Art und Verhalten, wie sie sind, bis j etwas anderes sagt.
