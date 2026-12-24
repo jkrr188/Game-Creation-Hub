@@ -385,7 +385,8 @@ namespace Spiele.__NAMENSRAUM__
             Rep.Verwittern("Tormauer links", new Vector3(-6.8f, 0f, -7.38f), new Vector3(-2.8f, 0f, -7.38f), 1.8f, 0.6f, 3, true, gruppe);
             Rep.Verwittern("Tormauer rechts", new Vector3(2.8f, 0f, -7.38f), new Vector3(7.2f, 0f, -7.38f), 1.5f, 0.6f, 4, true, gruppe);
             Rep.Verwittern("Seitenmauer", new Vector3(-10.02f, 0f, -3.4f), new Vector3(-10.02f, 0f, 9f), 2.2f, 0.6f, 5, true, gruppe);
-            Rep.BodenSchmutz("Hofboden", new Vector2(0f, 4f), new Vector2(16f, 15f), 0.45f, 0f, true, Hoehe, null, 6, gruppe);
+            // Stärke 0: Ölflecken, Reifenspuren und Asphaltrisse gehören nicht in eine Waldruine, nur das Laub.
+            Rep.BodenSchmutz("Hofboden", new Vector2(0f, 4f), new Vector2(16f, 15f), 0f, 0f, true, Hoehe, null, 6, gruppe);
             for (int s = -1; s <= 1; s += 2)
                 Rep.Aufkleber("brandfleck_boden", new Vector3(s * 3.3f, 1.2f, 15.2f), Vector3.down, 1.5f, s * 40f, 0.7f, eltern: gruppe);
         }
