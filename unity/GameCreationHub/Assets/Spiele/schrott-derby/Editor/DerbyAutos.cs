@@ -262,8 +262,15 @@ namespace Derby
             foreach (float x in new[] { -.02f, .34f }) Platte(n, "rostig", new(x, 1.205f, .44f), new(.022f, .46f, .012f), Dreh(-56, 180, 0), 2);
             // Innenspiegel
             n.Kasten("schwarz", new(.02f, 1.275f, .30f), new(.24f, .062f, .025f), .012f);
-            n.Kasten("spiegel", new(.02f, 1.275f, .285f), new(.215f, .045f, .004f));
             Ding("Blech", o, n);
+            // Glas mit echtem Bild nach hinten, läuft nur in der Cockpit-Sicht
+            n = new Netz();
+            n.Kasten("spiegelbild", new(.02f, 1.275f, .288f), new(.215f, .045f, .004f));
+            var glas = Ding("Rückspiegel", o, Lege(Rueckspiegel.Flaeche(n.AlsMesh("Spiegelkasten", out _), 0)), new[] { "spiegelbild" });
+            glas.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var rs = glas.AddComponent<Rueckspiegel>();
+            rs.heck = new Vector3(0, 1.25f, -2.5f);
+            rs.winkel = 16;
             // Rundinstrumente: links Tempo, rechts Drehzahl
             var uhren = Leer("Uhren", o, new(-.42f, .972f, .386f), Dreh(-18, 180, 0));
             for (int i = 0; i < 2; i++)
