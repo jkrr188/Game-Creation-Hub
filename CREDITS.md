@@ -152,6 +152,19 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 
 - `Anzeige/Resources/Schrift/Aileron-*.ttf`: Schrift „Aileron“ (Regular, SemiBold, Heavy) – Sora Sagano / dotcolon – CC0 1.0 – über das npm-Paket `@fontsource/aileron` 5.3.1 (geändert: woff2 → ttf)
 - Schritte, Funk, Zurufe, Wind, Feuer, ferne Schüsse (`Spieler/KlangBau.cs`): gerechnet, eigener Code, MIT
+- Waffen in der Ego-Ansicht: `Basis/Kampf/Modelle/netze/`, umgerechnet mit `unity/werkzeuge/waffen-modelle.py`. An allen geändert: Maßstab und Lage, in Teile zerlegt, Texturen verkleinert, Schriftzüge und Marken entfernt, teils nachgedunkelt.
+  - Sturmgewehr mit Rotpunkt, Griff und Schalldämpfer (Dämpfer an allen Waffen): „AR-15“ – IVA – CC-BY 4.0 – https://sketchfab.com/3d-models/ar-15-8f566f036a87474b804c493397d0e3f3 → `gewehr.glb`
+  - Pistole: „G19 Pistol, Game Ready, Free version“ – Rotuma – CC-BY 4.0 – https://sketchfab.com/3d-models/g19-pistol-game-ready-free-version-e3412d9803f04bdaa97ad9b68ed665d7 → `pistole.glb`
+  - Maschinenpistole: „MP5 Submachine Gun“ – Rotuma – CC-BY 4.0 – https://sketchfab.com/3d-models/mp5-submachine-gun-a73b61932a0e4eecb5db5c63c158aa24 → `mp.glb`
+  - Schrotflinte: „Remington 870 Shotgun“ – Andrei Milin – CC-BY 4.0 – https://sketchfab.com/3d-models/remington-870-shotgun-6db0ad4764d14eee8f063eea3600071b → `schrotflinte.glb`
+  - Scharfschützengewehr: „Sniper“ – DJMaesen – CC-BY 4.0 – https://sketchfab.com/3d-models/sniper-cdefd833b4b5407ba32c53c9e7f50cae → `scharfschuetze.glb`
+  - Maschinengewehr: „LMG“ – DJMaesen – CC-BY 4.0 – https://sketchfab.com/3d-models/lmg-8c24d7374ea64bdab1c30f49c69d5ed8 → `mg.glb`
+  - Präzisionsgewehr: „HK G28 Sniper Rifle“ – trolosqlfod – CC-BY 4.0 – https://sketchfab.com/3d-models/hk-g28-sniper-rifle-997840668e1e4c1384c7220563323085 → `dmr.glb`
+  - Raketenwerfer und Rakete: „RPG 7 ( Free Model )“ – javadbayat – CC-BY 4.0 – https://sketchfab.com/3d-models/rpg-7-free-model-99c0af8a1803490a86edc48cd3bfc700 → `raketenwerfer.glb`
+  - Granate: „M67“ – Firewarden3D – CC-BY 4.0 – https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467 → `granate.glb`
+  - Rotpunktvisier an MP, MG, Schrotflinte, Präzisionsgewehr: „Generic Red Dot Scope / Rifle Attachment Lowpoly“ – valterjherson1 – CC-BY 4.0 – https://sketchfab.com/3d-models/generic-red-dot-scope-rifle-attachment-lowpoly-8bf2794c30d04fa0aed1e3df92cd8a9e → `mp.glb`
+  - Zielfernrohr am Sturmgewehr: „ACOG Scope“ – GC_3D_ART – CC-BY 4.0 – https://sketchfab.com/3d-models/acog-scope-286f48a9123c4f05be81147c85f8d0d7 → `gewehr.glb`
+
 ## Unity-Fassung Pass 17 (`unity/GameCreationHub/Assets/Spiele/rallye/`)
 
 - Stimme des Beifahrers in `Resources/rallye/*.ogg`: vorab erzeugt mit `unity/werkzeuge/rallye-ansagen.py`, Sprachmodell Coqui VITS „de/css10/vits-neon“ von NeonGecko – BSD-3-Clause – https://github.com/coqui-ai/TTS (Umwandlung: https://github.com/k2-fsa/sherpa-onnx, Apache-2.0), gelernt aus CSS10 Deutsch (LibriVox-Aufnahmen, gemeinfrei). Das Modell selbst liegt nicht im Repo

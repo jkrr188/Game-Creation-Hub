@@ -67,6 +67,42 @@ namespace Kampf
             (ZU + .03f, "zug"),
             (1, "links"),
         };
+        // Maschinengewehr: Deckel auf, Kasten samt Gurt tauschen, Deckel zu
+        static readonly (float t, string g)[] LADEN_MG =
+        {
+            (0, "links"),
+            (.02f, "links"),
+            (.08f, "deckel"),
+            (.13f, "deckelauf"),
+            (KASTEN_RAUS - .03f, "mag"),
+            (KASTEN_RAUS, "mag"),
+            (.33f, "gurt"),
+            (.37f, "gurt"),
+            (REIN - .07f, "unter"),
+            (REIN, "mag"),
+            (REIN + .05f, "mag"),
+            (.72f, "deckelauf"),
+            (.75f, "deckelauf"),
+            (ZU, "deckel"),
+            (ZU + .03f, "deckel"),
+            (1, "links"),
+        };
+
+        // Raketenwerfer: Rakete aus der Trage holen, vor die Mündung halten, einschieben
+        static readonly (float t, string g)[] LADEN_RAKETE =
+        {
+            (0, "links"),
+            (.04f, "links"),
+            (.2f, "gurt"),
+            (.24f, "gurt"),
+            (.4f, "davor"),
+            (.44f, "davor"),
+            (REIN, "rakete"),
+            (REIN + .06f, "rakete"),
+            (ZU, "links"),
+            (1, "links"),
+        };
+        const float KASTEN_RAUS = .22f;
         static readonly (float t, string g)[] WURF = { (0, "links"), (.2f, "aus"), (.45f, "hoch"), (.62f, "vor"), (1, "links") };
         static readonly Vector3 SCHULTER_L = new(-.2f, -.42f, -.06f),
             SCHULTER_R = new(.25f, -.33f, -.14f);
@@ -95,15 +131,16 @@ namespace Kampf
             verschlussZ,
             schlittenZ,
             kammerDreh,
-            kammerZ,
-            raketeZ;
+            kammerZ;
         public bool magSichtbar = true,
             magFaellt,
             raketeDa,
             granateDa,
             patroneDa;
         public Lage2 magazin,
-            patrone;
+            patrone,
+            rakete,
+            deckel;
 
         Feder stoss,
             kipp,
@@ -307,6 +344,12 @@ namespace Kampf
                     pz -= halt * .03f * frei;
                 }
                 pz -= (halt * .012f + zieh * .03f - schnapp * .022f) * frei;
+                if (m.rakete) // Mündung zu sich ziehen, damit der Arm davor kommt
+                {
+                    pz -= halt * .13f * frei;
+                    ry += halt * .30f * frei;
+                    px += halt * .05f * frei;
+                }
             }
             // Wechseln: neue Waffe kommt von unten hoch und fängt sich
             float wt = Mathf.Clamp01(l.wechsel / WaffenLogik.WECHSEL);
@@ -366,8 +409,10 @@ namespace Kampf
             spannZ = -gezogen * .066f;
             verschlussZ = -Mathf.Max(Mathf.Max(hub, gezogen), Mathf.Max(offen * .9f, m.pumpe ? schub : 0)) * .05f;
             schlittenZ = -Mathf.Max(hub * .03f, Mathf.Max(gezogen * .03f, offen * .026f));
-            raketeDa = l.munition > 0 || mitMag && rl > REIN;
-            raketeZ = mitMag && rl > REIN ? .16f * (1 - Stufe(REIN, REIN + .1f, rl)) : 0;
+            raketeDa = l.munition > 0 || mitMag && rl > .22f;
+            float auf = m.deckel && mitMag ? Stufe(.08f, .13f, rl) * (1 - Stufe(.75f, ZU, rl)) : 0;
+            var klapp = Achse(auf * 1.15f, Vector3.right);
+            deckel = new Lage2 { dreh = klapp, ort = m.deckelachse - klapp * m.deckelachse };
             granateDa = l.munition > 0 && !l.laedt;
         }
 
@@ -395,7 +440,7 @@ namespace Kampf
                 gurt = m.G("gurt"),
                 lade = m.G("lade");
             if (mitMag)
-                Nach(LADEN, rl);
+                Nach(m.deckel ? LADEN_MG : m.rakete ? LADEN_RAKETE : LADEN, rl);
             else if (l.laedt && l.einzeln && lade != null)
             {
                 bool hin = rl < .42f;
@@ -431,9 +476,11 @@ namespace Kampf
             zH = l.rennt || mitMag && rl < .9f ? "lang" : rechts.haltung;
             kammerDreh = 0;
             kammerZ = 0;
-            if (m.kammer && l.pumpe > 0 && m.G("kammer") is { } kg)
+            // Repetieren nach dem Schuss, und einmal, wenn das neue Magazin sitzt
+            float rep = mitMag ? Mathf.Clamp01((rl - .62f) / .34f) : l.pumpe;
+            if (m.kammer && rep > 0 && rep < 1 && m.G("kammer") is { } kg)
             {
-                float p = l.pumpe,
+                float p = rep,
                     hin = Stufe(.12f, .28f, p) * (1 - Stufe(.82f, .98f, p)),
                     auf = Stufe(.28f, .38f, p) * (1 - Stufe(.7f, .8f, p));
                 kammerZ = -(Stufe(.38f, .5f, p) - Stufe(.56f, .7f, p)) * .075f;
@@ -457,10 +504,14 @@ namespace Kampf
             patroneDa = l.laedt && l.einzeln && rl > .3f && rl < .95f && lade != null;
             if (patroneDa)
                 patrone = AnHand(lade);
+            rakete = new Lage2 { dreh = Quaternion.identity };
+            if (m.rakete && mitMag && rl > .22f && rl < REIN && m.G("rakete") is { } rk)
+                rakete = AnHand(rk);
             var mg = m.G("mag");
+            float raus = m.deckel ? KASTEN_RAUS : RAUS;
             magFaellt = false;
             magazin = new Lage2 { dreh = Quaternion.identity };
-            if (!mitMag || rl < RAUS || rl >= REIN || mg == null)
+            if (!mitMag || rl < raus || rl >= REIN || mg == null)
             {
                 magSichtbar = true;
                 magWeg = false;
@@ -469,7 +520,7 @@ namespace Kampf
             {
                 magFaellt = !magWeg;
                 magWeg = true;
-                magSichtbar = rl > .25f;
+                magSichtbar = rl > (m.deckel ? .35f : .25f);
                 magazin = AnHand(mg);
             }
         }
