@@ -52,7 +52,7 @@ namespace Rausch
             var farbe = Farbe(letzteStufe);
             float blitz = Blitz * Blitz;
             if (blitz > 0) Form("rand", bild, farbe.Mit(Mathf.Min(1, blitz * wucht * (.35f + .45f * combo.Hitze))));
-            if (seitHeilung < .7f) Form("rand", bild, GRUEN.Mit(.4f * (1 - seitHeilung / .7f)));
+            if (seitHeilung < .7f) Form("rand", bild, GRUEN.Mit(.32f * (1 - seitHeilung / .7f)));
             float x = B - 52, y = H * .40f;
             if (combo.Stufe >= 2) Laufend(x, y, farbe);
             else if (seitEnde < 1.1f) Gerissen(x, y);
@@ -88,7 +88,8 @@ namespace Rausch
             if (seitSchlag < .9f)
             {   // der letzte Abschuss steigt neben der Zahl auf
                 float t = seitSchlag / .9f;
-                Text(x - 250 - 30 * hitze, y + 18 - 44 * Aus(t), "+" + letztePunkte, 32, farbe.Mit(1 - t * t), Schnitt.Fett, Rand.Rechts, true);
+                float neben = Breite("×" + combo.Stufe, 104 + 40 * hitze, Schnitt.Fett) + 26;
+                Text(x - neben, y + 18 - 44 * Aus(t), "+" + letztePunkte, 32, farbe.Mit(1 - t * t), Schnitt.Fett, Rand.Rechts, true);
             }
         }
         void Gerissen(float x, float y)
