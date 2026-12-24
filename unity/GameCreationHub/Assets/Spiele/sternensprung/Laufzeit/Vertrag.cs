@@ -14,11 +14,17 @@ namespace Sternensprung
     //                                                 setzt SternBau danach. Keine Kollider nötig, das Spiel rechnet selbst.
     //   GameObject Pip(Transform eltern)              Figur mit PipBild. Ursprung zwischen den Füßen, Blick nach +z, 1,48 m hoch.
     //
+    // Feste Maße, mit denen das Spiel rechnet: Trampolin 0,46 m hoch · Checkpoint-Sockel r 0,8, 0,16 hoch · Ziel: Sockel r 2,5, 0,3 hoch,
+    //   zwei Pfeiler bei x ±1,75 (0,6 × 0,7, bis 3,4 hoch), Wirbel Mitte y 1,9 r 1,5 · Brücke 0,12 dick · Stachelplatte 0,2, Spitzen bis 0,75
+    //   Baumstamm r 0,22·s, frei bis 1,8·s (Krone darüber) · Fels r 0,6·s, 0,5·s hoch · Pilz r 0,3·s, 0,55·s hoch
+    //   Insel: Deckel folgt `umriss`, eben bei y 0. Gras und Blumen darauf macht SternBild selbst (höchstens 0,35 m hoch)
+    //
     // Kinder, die das Spiel bewegt, heißen so (fehlt eins, passiert nichts):
     //   Trampolin  „Kissen“  wird gestaucht (localScale um 1)
     //   Checkpoint „Fahne“   steigt um 1,65 m (localPosition.y ab Baulage); „FahneAus“/„FahneAn“ darin werden umgeschaltet
     //   Band       „Gurt“    Renderer, _BaseColorMap wandert mit der Laufrichtung +z (Textur wiederholt sich je 1 m in v)
-    //   Balken     „Arme“    wird ausgeblendet, wenn Gefahren aus sind. Der ganze Balken dreht sich um y
+    //   Balken     „Arme“    wird ausgeblendet, wenn Gefahren aus sind. Sie liegen auf der
+    //                      x-Achse (±laenge/2, Höhe `hoehe`), der ganze Balken dreht sich um y. In der Mitte ist ein Pfosten (r 0,32)
     //   Stacheln   „Spitzen“ wird ausgeblendet, wenn Gefahren aus sind
     //   Ziel       „Wirbel“  dreht sich um seine z-Achse
     //   Stern und Münze drehen sich als Ganzes um y, Ursprung = Mitte
