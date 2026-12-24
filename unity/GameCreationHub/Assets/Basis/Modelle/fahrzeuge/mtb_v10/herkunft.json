@@ -1,0 +1,37 @@
+{
+ "titel": "Santa Cruz V10 Downhill Mountain Bicycle",
+ "autor": "Arsen Ismailov",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/santa-cruz-v10-downhill-mountain-bicycle-65e16e9785de4a019e35f599e47c9ee6",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht, Dreiecke verringert, Teile gelöst und einzeln drehbar",
+ "datei": "mtb_v10.glb",
+ "mb": 11.0,
+ "dreiecke": 149902,
+ "masse_xyz": [
+  0.782,
+  1.086,
+  1.95
+ ],
+ "texturen": "51 Bilder, Farbe/Normal bis 1024",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "rad_v": 21529,
+  "rad_h": 36052,
+  "kurbel": 7880,
+  "pedal_l": 1848,
+  "pedal_r": 1848,
+  "lenker": 12282,
+  "gabel_unten": 7217,
+  "gabel_oben": 7121,
+  "umlenkung_oben": 2036,
+  "umlenkung_unten": 1168,
+  "schwinge": 12479,
+  "daempfer": 12066,
+  "kette": 14703,
+  "sattel": 5244,
+  "rahmen": 6429
+ },
+ "notiz": "vollgefedert, Drehpunkte der Räder in der Achse, fährt Richtung -z; Markenschriftzug auf dem Rahmen"
+}

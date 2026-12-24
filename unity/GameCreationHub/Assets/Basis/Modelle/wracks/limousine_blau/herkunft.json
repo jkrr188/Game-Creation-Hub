@@ -1,0 +1,38 @@
+{
+ "titel": "Abandoned Generic Sedan 1 - Game Ready",
+ "autor": "Rashad Ibrahimli",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/abandoned-generic-sedan-1-game-ready-6a2169dafc254f399387a679305bb1bf",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "limousine_blau.glb",
+ "mb": 2.5,
+ "dreiecke": 9591,
+ "masse_xyz": [
+  2.745,
+  1.672,
+  4.6
+ ],
+ "texturen": "4 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "KUZA_0_Material_1": 2296,
+  "KAPOT_1_Material_1": 430,
+  "ON_QAPI_2_Material_1": 432,
+  "ARXA_QAPI_3_Material_1": 278,
+  "BAQAJ_4_Material_1": 312,
+  "SALON_5_Material_1": 518,
+  "Seats.001_6_Material_1": 1668,
+  "SUSPENSION.001_7_Material_1": 764,
+  "Engine.001_8_Material_1": 799,
+  "Cylinder.004_9_Material_1": 404,
+  "TEKER.004_10_Material_1": 312,
+  "TEKER.003_11_Material_1": 312,
+  "ON_QAPI.001_12_Material_1": 432,
+  "ARXA_QAPI.001_13_Material_1": 278,
+  "TEKER.001_14_Material_1": 312,
+  "TEKER.002_15_Material_1": 44
+ },
+ "notiz": "Türen, Haube einzeln, ein Rad fehlt absichtlich"
+}

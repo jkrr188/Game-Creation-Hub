@@ -1,0 +1,23 @@
+{
+ "titel": "Destroyed Car 03 / Backrooms Car (Gameready ver)",
+ "autor": "Renafox",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/destroyed-car-03-backrooms-car-gameready-ver-efc4dfe2c7284a64bc9281eb4f61d402",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "limousine.glb",
+ "mb": 3.6,
+ "dreiecke": 9995,
+ "masse_xyz": [
+  4.7,
+  1.428,
+  2.447
+ ],
+ "texturen": "4 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "Box001_caprice_low_Material_u1_v1_0": 9995
+ },
+ "notiz": "aus echtem Scan"
+}

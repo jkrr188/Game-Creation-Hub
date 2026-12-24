@@ -1,0 +1,28 @@
+{
+ "titel": "RPG 7 ( Free Model )",
+ "autor": "javadbayat",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/rpg-7-free-model-99c0af8a1803490a86edc48cd3bfc700",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "raketenwerfer.glb",
+ "mb": 4.6,
+ "dreiecke": 13594,
+ "masse_xyz": [
+  0.156,
+  0.308,
+  0.95
+ ],
+ "texturen": "18 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "pCube12_black_metal_0": 6600,
+  "pCube12_plastek_0": 1202,
+  "pCube12_wood_0": 452,
+  "pCube12_with_metal_0": 976,
+  "pCube12_bast_0": 1064,
+  "pCylinder8_rocket_0": 3300
+ },
+ "notiz": "Rakete einzeln"
+}

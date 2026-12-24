@@ -1,0 +1,32 @@
+{
+ "titel": "M67",
+ "autor": "Firewarden3D",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467",
+ "geaendert": "Texturen verkleinert, Teile umbenannt",
+ "datei": "splittergranate.glb",
+ "mb": 2.8,
+ "dreiecke": 10092,
+ "masse_xyz": [
+  0.208,
+  0.167,
+  0.131
+ ],
+ "texturen": "4 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "m67_base_m_m67_0": 2144,
+  "m67_spoon_m_m67_0": 908,
+  "m67_striker_m_m67_0": 406,
+  "m67_ring_m_m67_0": 1172,
+  "m67_safety_pin_m_m67_0": 416,
+  "m67_base.001_m_m67_0": 2144,
+  "m67_spoon.001_m_m67_0": 908,
+  "m67_striker.001_m_m67_0": 406,
+  "m67_ring.001_m_m67_0": 1172,
+  "m67_safety_pin.001_m_m67_0": 416
+ },
+ "notiz": "zwei Granaten, Sicherungsbügel einzeln"
+}

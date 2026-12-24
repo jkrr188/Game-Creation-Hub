@@ -1,0 +1,24 @@
+{
+ "titel": "Free Burned Police Cars",
+ "autor": "Renafox",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/free-burned-police-cars-ad16f7085cb047b494997cf9efed5059",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht, Teile gelöst und einzeln drehbar",
+ "datei": "polizeiautos.glb",
+ "mb": 4.2,
+ "dreiecke": 21578,
+ "masse_xyz": [
+  6.006,
+  1.969,
+  6.9
+ ],
+ "texturen": "6 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "auto_1": 11229,
+  "auto_2": 10349
+ },
+ "notiz": "zwei Autos, eins auf dem Dach, einzeln platzierbar"
+}

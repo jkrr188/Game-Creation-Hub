@@ -1,0 +1,23 @@
+{
+ "titel": "Remington 870 Shotgun",
+ "autor": "Andrei Milin",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/remington-870-shotgun-6db0ad4764d14eee8f063eea3600071b",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "schrotflinte.glb",
+ "mb": 2.9,
+ "dreiecke": 6202,
+ "masse_xyz": [
+  1.0,
+  0.204,
+  0.043
+ ],
+ "texturen": "4 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "Remington870_Material_0": 6202
+ },
+ "notiz": "ein Teil, Repetierflinte"
+}

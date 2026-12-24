@@ -1,0 +1,22 @@
+{
+ "titel": "ACOG Scope",
+ "autor": "GC_3D_ART",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/acog-scope-286f48a9123c4f05be81147c85f8d0d7",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht, Dreiecke verringert",
+ "datei": "acog.glb",
+ "mb": 1.4,
+ "dreiecke": 14000,
+ "masse_xyz": [
+  0.15,
+  0.07,
+  0.051
+ ],
+ "texturen": "3 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "ACOG": 14000
+ }
+}

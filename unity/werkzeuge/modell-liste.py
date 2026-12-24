@@ -5,7 +5,7 @@ W = pathlib.Path(__file__).resolve().parents[2]; M = W / 'unity/GameCreationHub/
 G = {'waffen': 'Waffen', 'arme': 'Ego-Arme ohne Waffe', 'figuren': 'Figuren und Schilde', 'zubehoer': 'Granaten und Visiere', 'fahrzeuge': 'Fahrzeuge', 'wracks': 'Wracks'}
 alle = {}
 for f in sorted(M.glob('*/*/herkunft.json')): alle.setdefault(f.parts[-3], []).append((f.parent.name, json.loads(f.read_text())))
-z = ['# Modelle für die Unity-Spiele', '', 'Alles GLB, Farbe/Normal höchstens 2K, Lizenz CC0 oder CC-BY 4.0. Genaue Teile, Animationen und Quelle stehen je Modell in `herkunft.json`. Diese Liste schreibt `unity/werkzeuge/modell-liste.py`.', '']
+z = ['# Modelle für die Unity-Spiele', '', 'Alles GLB, Farbe/Normal höchstens 2K, Lizenz CC0 oder CC-BY 4.0. Genaue Teile, Animationen und Quelle stehen je Modell in `herkunft.json`. Bilder aller Modelle: `unity/modelle-uebersicht.jpg`. Diese Liste schreibt `unity/werkzeuge/modell-liste.py`.', '']
 c = ['## Modelle für alle Unity-Spiele (`unity/GameCreationHub/Assets/Basis/Modelle/`)', '', 'Alle geändert: Texturen verkleinert, Teile umbenannt, meist auf Meter gebracht (Einzelheiten in `herkunft.json`).', '']
 zahl = lambda n: f'{n:,}'.replace(',', '.'); text = lambda s: re.sub(r'[|\r\n]+', '/', s)
 for g in [*G, *(k for k in alle if k not in G)]:

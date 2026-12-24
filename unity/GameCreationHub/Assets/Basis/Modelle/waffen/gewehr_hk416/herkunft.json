@@ -3,10 +3,10 @@
  "autor": "r4m",
  "lizenz": "CC-BY 4.0",
  "link": "https://sketchfab.com/3d-models/hk-416-a7-free-download-a16768f0ffa24737a4fe324a411cfbd9",
- "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht, Teile gelöst und einzeln drehbar",
  "datei": "gewehr_hk416.glb",
- "mb": 5.6,
- "dreiecke": 30088,
+ "mb": 5.3,
+ "dreiecke": 24900,
  "masse_xyz": [
   0.89,
   0.264,
@@ -17,8 +17,8 @@
  "knochenzahl": 0,
  "animationen": [],
  "teile": {
-  "Upper_reciever_low_Low_0": 29172,
-  "Upper_reciever_low_Sights_0": 916
+  "magazin": 1592,
+  "gewehr": 23308
  },
- "notiz": "Reservemagazin und zwei Patronen liegen daneben, alles ein Netz"
+ "notiz": "Magazin einzeln"
 }

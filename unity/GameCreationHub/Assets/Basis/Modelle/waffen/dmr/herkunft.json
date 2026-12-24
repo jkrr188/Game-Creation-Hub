@@ -1,0 +1,29 @@
+{
+ "titel": "HK G28 Sniper Rifle",
+ "autor": "trolosqlfod",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/hk-g28-sniper-rifle-997840668e1e4c1384c7220563323085",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "dmr.glb",
+ "mb": 3.6,
+ "dreiecke": 27287,
+ "masse_xyz": [
+  1.0,
+  0.344,
+  0.234
+ ],
+ "texturen": "5 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "Body_0_mat0": 15698,
+  "Mag_1_mat0.001": 1344,
+  "Reciever_2_mat0.002": 247,
+  "Scope_3_mat0.003": 4876,
+  "Bipod_4_mat0.004": 5052,
+  "LenseF_5_mat0.005": 42,
+  "LenseR_6_mat0.006": 28
+ },
+ "notiz": "Magazin, Zielfernrohr, Zweibein einzeln"
+}

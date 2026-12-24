@@ -1,0 +1,48 @@
+{
+ "titel": "Zombie Soldier",
+ "autor": "Peter_D",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/zombie-soldier-176e930e63d144cc8f615b8dd3a8c74f",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "infiziert_soldat.glb",
+ "mb": 3.0,
+ "dreiecke": 7176,
+ "masse_xyz": [
+  0.938,
+  1.82,
+  0.338
+ ],
+ "texturen": "3 Bilder, Farbe/Normal bis 2048",
+ "knochen": true,
+ "knochenzahl": 56,
+ "animationen": [
+  {
+   "name": "zombie_02_Idle",
+   "sek": 5.33
+  },
+  {
+   "name": "zombie_02_Run",
+   "sek": 0.8
+  },
+  {
+   "name": "zombie_02_Walk",
+   "sek": 1.37
+  },
+  {
+   "name": "zombie_02_Attack",
+   "sek": 2.63
+  },
+  {
+   "name": "zombie_02_Death",
+   "sek": 4.5
+  },
+  {
+   "name": "zombie_02_Idle2",
+   "sek": 7.83
+  }
+ ],
+ "teile": {
+  "defaultMat": 7176
+ },
+ "notiz": "Stehen, Gehen, Rennen, Angriff, Sterben"
+}

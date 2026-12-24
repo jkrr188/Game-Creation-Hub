@@ -1,0 +1,24 @@
+{
+ "titel": "Burned-out Cars",
+ "autor": "Renafox",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/burned-out-cars-701066df6b914fd08318524c7ccd96a7",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht, Teile gelöst und einzeln drehbar",
+ "datei": "ausgebrannt.glb",
+ "mb": 3.5,
+ "dreiecke": 3451,
+ "masse_xyz": [
+  4.213,
+  1.293,
+  4.4
+ ],
+ "texturen": "8 Bilder, Farbe/Normal bis 1024",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "auto_1": 1957,
+  "auto_2": 1494
+ },
+ "notiz": "zwei Autos, einzeln platzierbar"
+}

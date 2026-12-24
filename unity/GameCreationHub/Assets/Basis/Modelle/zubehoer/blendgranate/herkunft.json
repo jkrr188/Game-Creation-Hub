@@ -1,0 +1,29 @@
+{
+ "titel": "Flashbang grenade",
+ "autor": "Nikolay Kudrin",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/flashbang-grenade-2799b0b859c74db6ae8752fdc6bb4c04",
+ "geaendert": "Texturen verkleinert, Teile umbenannt",
+ "datei": "blendgranate.glb",
+ "mb": 2.1,
+ "dreiecke": 8289,
+ "masse_xyz": [
+  0.117,
+  0.243,
+  0.108
+ ],
+ "texturen": "4 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "Object.001_low_flashbang_0": 3034,
+  "Object.003_low_flashbang_0": 360,
+  "Object.004_low_flashbang_0": 559,
+  "Object.005_low_flashbang_0": 1026,
+  "Object.007_low_flashbang_0": 1990,
+  "Object.009_low_flashbang_0": 740,
+  "Object.008_low_flashbang_0": 290,
+  "Object.010_low_flashbang_0": 290
+ }
+}

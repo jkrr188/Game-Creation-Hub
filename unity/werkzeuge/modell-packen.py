@@ -73,7 +73,7 @@ for i, m in enumerate(mats):
         p = m.get('pbrMetallicRoughness', {}); nimm(p.get('baseColorTexture'), 'farbe_a' if durch else 'farbe'); nimm(p.get('metallicRoughnessTexture'), 'mr')
     nimm(m.get('normalTexture'), 'normal'); nimm(m.get('occlusionTexture'), 'ao'); nimm(m.get('emissiveTexture'), 'licht')
     for k in list(e):
-        if k not in ('KHR_materials_transmission', 'KHR_materials_emissive_strength', 'KHR_materials_clearcoat', 'KHR_materials_unlit', 'KHR_materials_ior'): del e[k]
+        if k not in ('KHR_materials_transmission', 'KHR_materials_emissive_strength', 'KHR_materials_clearcoat', 'KHR_materials_unlit', 'KHR_materials_ior', 'KHR_materials_specular'): del e[k]
         elif isinstance(e[k], dict): e[k] = {x: y for x, y in e[k].items() if not x.endswith('Texture')}
     if not e: m.pop('extensions', None)
 
@@ -81,14 +81,18 @@ for i, m in enumerate(mats):
 brauch = set()
 for m in netze:
     for p in g['meshes'][m]['primitives']:
+        uv = set(map(int, re.findall(r"'texCoord': (\d)", str(mats[p['material']] if 'material' in p else '')))) | {0}
+        for k in [k for k in p['attributes'] if k == 'TANGENT' or (k.startswith('TEXCOORD_') and int(k[9:]) not in uv)]: del p['attributes'][k]  # rechnet Unity selbst bzw. unbenutzt
+        for t in p.get('targets', []): t.pop('TANGENT', None)
         brauch |= set(p['attributes'].values()) | ({p['indices']} if 'indices' in p else set())
         for t in p.get('targets', []): brauch |= set(t.values())
 sk = sorted({g['nodes'][i]['skin'] for i in teile.values() if 'skin' in g['nodes'][i]}); brauch |= {g['skins'][s]['inverseBindMatrices'] for s in sk if 'inverseBindMatrices' in g['skins'][s]}
 for x in g.get('animations', []): brauch |= {v for s in x['samplers'] for v in (s['input'], s['output'])}
-roh = bytearray(); sichten = []; acc = []; wo = {}; GR = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}; NK = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
+g_acc = g['accessors']; roh = bytearray(); sichten = []; acc = []; wo = {}; GR = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}; NK = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 def ablegen(d, **k):
     while len(roh) % 4: roh.append(0)
     sichten.append({'buffer': 0, 'byteOffset': len(roh), 'byteLength': len(d), **k}); roh.extend(d); return len(sichten) - 1
+kurven = {q['output'] for x in g.get('animations', []) for q in x['samplers'] if q.get('interpolation', 'LINEAR') != 'CUBICSPLINE'}; still = set()
 for i in sorted(brauch):
     x = dict(g['accessors'][i])
     if 'bufferView' in x:
@@ -97,6 +101,9 @@ for i in sorted(brauch):
         if x['type'] != 'SCALAR' and n % 4 and x['type'] != 'MAT4': pad = 4 - n % 4; d = np.pad(np.frombuffer(d, 'u1').reshape(-1, n), ((0, 0), (0, pad))).tobytes(); x['bufferView'] = ablegen(d, byteStride=n + pad)
         else: x['bufferView'] = ablegen(d)
         x.pop('byteOffset', None)
+        if i in kurven and x['componentType'] == 5126:  # Spur ohne Bewegung: zwei gleiche Schlüssel reichen
+            q = np.frombuffer(d, '<f4').reshape(x['count'], -1)
+            if x['count'] > 2 and np.ptp(q, axis=0).max() < 1e-5: roh_neu = q[:2].tobytes(); del roh[sichten[-1]['byteOffset']:]; sichten.pop(); x['bufferView'] = ablegen(roh_neu); x['count'] = 2; still.add(i)
     wo[i] = len(acc); acc.append(x)
 mneu = {m: k for k, m in enumerate(netze)}; sneu = {s: k for k, s in enumerate(sk)}; dreiecke = 0
 g['meshes'] = [g['meshes'][m] for m in netze]
@@ -112,7 +119,11 @@ for x in g['nodes']:
     if 'mesh' in x: x['mesh'] = mneu[x['mesh']]; 
     if 'skin' in x: x['skin'] = sneu[x['skin']]
 for x in g.get('animations', []):
-    for s in x['samplers']: s['input'] = wo[s['input']]; s['output'] = wo[s['output']]
+    for s in x['samplers']:
+        i, o = s['input'], s['output']; s['input'] = wo[i]; s['output'] = wo[o]
+        if o in still:
+            if (i, 'kurz') not in wo: t = g_acc[i]; wo[i, 'kurz'] = len(acc); lo, hi = t['min'][0], t['max'][0]; acc.append({'componentType': 5126, 'type': 'SCALAR', 'count': 2, 'min': [lo], 'max': [hi], 'bufferView': ablegen(np.array([lo, hi], '<f4').tobytes())})
+            s['input'] = wo[i, 'kurz']
 def drei(i): return sum(acc[p['indices'] if 'indices' in p else p['attributes']['POSITION']]['count'] // 3 for p in g['meshes'][g['nodes'][i]['mesh']]['primitives'])
 dreiecke = sum(map(drei, teile.values()))
 

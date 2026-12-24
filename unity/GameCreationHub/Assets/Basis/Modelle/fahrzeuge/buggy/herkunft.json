@@ -1,0 +1,28 @@
+{
+ "titel": "Dune Buggy \"jump\"",
+ "autor": "XP_Frost",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/dune-buggy-jump-c9838cac69904010923d5024168b0893",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht, Teile gelöst und einzeln drehbar",
+ "datei": "buggy.glb",
+ "mb": 6.5,
+ "dreiecke": 29282,
+ "masse_xyz": [
+  3.011,
+  1.644,
+  3.4
+ ],
+ "texturen": "4 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "rad_vl": 3056,
+  "rad_vr": 3056,
+  "rad_hl": 3100,
+  "rad_hr": 3100,
+  "lenkrad": 1080,
+  "karosserie": 15890
+ },
+ "notiz": "Rohrrahmen mit Sitzen, Räder und Lenkrad einzeln, fährt Richtung +z"
+}

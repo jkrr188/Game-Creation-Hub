@@ -1,0 +1,30 @@
+{
+ "titel": "Semi Truck Baked",
+ "autor": "3DE_Study",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/semi-truck-baked-3e8c5275aeab487fa37d227ce0bd1a9a",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht, Teile gelöst und einzeln drehbar",
+ "datei": "truck.glb",
+ "mb": 5.7,
+ "dreiecke": 40023,
+ "masse_xyz": [
+  3.081,
+  3.423,
+  6.5
+ ],
+ "texturen": "9 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "rad_vl": 1520,
+  "rad_vr": 1520,
+  "rad_ml": 2736,
+  "rad_mr": 2736,
+  "rad_hl": 2736,
+  "rad_hr": 2736,
+  "chrom": 15230,
+  "karosserie": 10809
+ },
+ "notiz": "Zugmaschine, sechs Räder einzeln, fährt Richtung +z, kein Innenraum"
+}

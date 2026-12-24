@@ -1,0 +1,30 @@
+{
+ "titel": "MP5 Submachine Gun",
+ "autor": "Rotuma",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/mp5-submachine-gun-a73b61932a0e4eecb5db5c63c158aa24",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "mp5.glb",
+ "mb": 3.8,
+ "dreiecke": 14248,
+ "masse_xyz": [
+  0.07,
+  0.27,
+  0.68
+ ],
+ "texturen": "7 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "Bolt_low_low_0": 124,
+  "Trigger_low_low_0": 204,
+  "CH_low_low_0": 374,
+  "Receiver_low_low_0": 8636,
+  "Barrel_low_low_0": 1708,
+  "Stock_low_low_0": 2482,
+  "Mag_low_Maglow_0": 556,
+  "FS_low_low_0": 164
+ },
+ "notiz": "Magazin, Verschluss, Abzug einzeln"
+}

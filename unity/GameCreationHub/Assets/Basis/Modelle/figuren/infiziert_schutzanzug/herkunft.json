@@ -1,0 +1,41 @@
+{
+ "titel": "Zombie Hazmat",
+ "autor": "LxNazarov",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/zombie-hazmat-49b3b4307f6a4d2386fdb02354158d04",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "infiziert_schutzanzug.glb",
+ "mb": 4.8,
+ "dreiecke": 15521,
+ "masse_xyz": [
+  0.851,
+  1.82,
+  1.039
+ ],
+ "texturen": "8 Bilder, Farbe/Normal bis 1024",
+ "knochen": true,
+ "knochenzahl": 53,
+ "animationen": [
+  {
+   "name": "Zombie_EnemySpotted",
+   "sek": 5.42
+  },
+  {
+   "name": "Zombie_Skill",
+   "sek": 3.54
+  },
+  {
+   "name": "Zombie_Idle",
+   "sek": 5.54
+  },
+  {
+   "name": "Zombie_Walk_Root",
+   "sek": 2.62
+  }
+ ],
+ "teile": {
+  "HazMatSuit": 9426,
+  "ZombieHead": 6095
+ },
+ "notiz": "Gehen, Angriff"
+}

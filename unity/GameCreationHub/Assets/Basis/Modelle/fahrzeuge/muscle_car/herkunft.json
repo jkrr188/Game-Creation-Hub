@@ -1,0 +1,28 @@
+{
+ "titel": "American Muscle car",
+ "autor": "massive-graphisme",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/american-muscle-car-35d0e4c2310344f88823d7dbf955af26",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht, Teile gelöst und einzeln drehbar",
+ "datei": "muscle_car.glb",
+ "mb": 6.8,
+ "dreiecke": 51382,
+ "masse_xyz": [
+  4.9,
+  1.37,
+  2.224
+ ],
+ "texturen": "32 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "rad_vl": 4992,
+  "rad_vr": 4992,
+  "rad_hl": 4992,
+  "rad_hr": 4992,
+  "scheiben": 712,
+  "karosserie": 30702
+ },
+ "notiz": "Räder und Scheiben einzeln, fährt Richtung +x, einfacher Innenraum"
+}

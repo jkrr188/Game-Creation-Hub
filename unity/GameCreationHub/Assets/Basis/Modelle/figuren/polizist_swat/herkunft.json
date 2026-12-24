@@ -5,7 +5,7 @@
  "link": "https://sketchfab.com/3d-models/swat-operator-9e82fabf26194896b5ad4a364d864eab",
  "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
  "datei": "polizist_swat.glb",
- "mb": 14.7,
+ "mb": 12.7,
  "dreiecke": 106711,
  "masse_xyz": [
   0.708,
@@ -64,5 +64,6 @@
   "part_2_low_101_material_13": 6617,
   "Circle_102_patch": 86,
   "Plane_103_patch": 88
- }
+ },
+ "notiz": "schwarze Uniform, Gewehr in der Hand, eine Haltung als Animation; Stoff glänzt zu stark, wenn KHR_materials_specular (0.16) nicht gelesen wird"
 }

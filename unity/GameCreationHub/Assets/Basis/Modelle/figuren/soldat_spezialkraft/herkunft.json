@@ -5,14 +5,14 @@
  "link": "https://sketchfab.com/3d-models/swat-operator-4k-followers-special-remaster-f6923917c8014578b1c1cb2b4c249268",
  "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
  "datei": "soldat_spezialkraft.glb",
- "mb": 8.2,
+ "mb": 9.4,
  "dreiecke": 71803,
  "masse_xyz": [
   0.763,
   1.88,
   0.676
  ],
- "texturen": "15 Bilder, Farbe/Normal bis 1024",
+ "texturen": "15 Bilder, Farbe/Normal bis 2048",
  "knochen": true,
  "knochenzahl": 65,
  "animationen": [],
@@ -52,5 +52,5 @@
   "trigger_low_94_KSVR": 224,
   "tShape_low_95_KSVR": 58
  },
- "notiz": "mit Gewehr in der Hand; Knochen, aber keine Animation"
+ "notiz": "neuere Fassung des Polizisten in Tarnfarbe, schwere Weste, mit Gewehr in der Hand; Knochen, aber keine Animation"
 }

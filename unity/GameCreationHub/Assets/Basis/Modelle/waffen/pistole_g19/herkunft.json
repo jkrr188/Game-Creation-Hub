@@ -3,10 +3,10 @@
  "autor": "Rotuma",
  "lizenz": "CC-BY 4.0",
  "link": "https://sketchfab.com/3d-models/g19-pistol-game-ready-free-version-e3412d9803f04bdaa97ad9b68ed665d7",
- "geaendert": "Texturen verkleinert, Teile umbenannt",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, Teile gelöst und einzeln drehbar",
  "datei": "pistole_g19.glb",
- "mb": 4.4,
- "dreiecke": 20382,
+ "mb": 3.7,
+ "dreiecke": 9080,
  "masse_xyz": [
   0.283,
   0.198,
@@ -17,8 +17,9 @@
  "knochenzahl": 0,
  "animationen": [],
  "teile": {
-  "Display1_mm1_0": 1440,
-  "Display1_Glock_Mat4_0": 18942
+  "schlitten": 5334,
+  "magazin": 782,
+  "griffstueck": 2964
  },
- "notiz": "zwei Pistolen und zwei Magazine nebeneinander in einem Netz"
+ "notiz": "Magazin und Schlitten einzeln beweglich"
 }

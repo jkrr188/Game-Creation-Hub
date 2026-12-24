@@ -1,0 +1,30 @@
+{
+ "titel": "Sniper",
+ "autor": "DJMaesen",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/sniper-cdefd833b4b5407ba32c53c9e7f50cae",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "scharfschuetzengewehr.glb",
+ "mb": 4.4,
+ "dreiecke": 13087,
+ "masse_xyz": [
+  0.079,
+  0.227,
+  1.18
+ ],
+ "texturen": "4 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "base_sniper_0": 7311,
+  "scope_sniper_0": 3820,
+  "boltback_sniper_0": 358,
+  "bolt_sniper_0": 874,
+  "release_sniper_0": 26,
+  "trigger_sniper_0": 114,
+  "mag_sniper_0": 296,
+  "bullet_sniper_0": 288
+ },
+ "notiz": "Verschluss, Magazin, Abzug, Zielfernrohr einzeln"
+}

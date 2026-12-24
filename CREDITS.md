@@ -148,19 +148,45 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 
 Alle geändert: Texturen verkleinert, Teile umbenannt, meist auf Meter gebracht (Einzelheiten in `herkunft.json`).
 
+- `waffen/dmr` „HK G28 Sniper Rifle“ – trolosqlfod – CC-BY 4.0 – https://sketchfab.com/3d-models/hk-g28-sniper-rifle-997840668e1e4c1384c7220563323085
 - `waffen/gewehr_ak` „AK-47  - Game Ready Assault Rifle Weapon“ – Billy Jackman – CC-BY 4.0 – https://sketchfab.com/3d-models/ak-47-game-ready-assault-rifle-weapon-dc58144409534abbb60970638d171f9f
 - `waffen/gewehr_ar15_teile` „AR-15“ – IVA – CC-BY 4.0 – https://sketchfab.com/3d-models/ar-15-8f566f036a87474b804c493397d0e3f3
 - `waffen/gewehr_hk416` „HK 416 A7 (free download)“ – r4m – CC-BY 4.0 – https://sketchfab.com/3d-models/hk-416-a7-free-download-a16768f0ffa24737a4fe324a411cfbd9
 - `waffen/gewehr_m4_ego` „M4 - FPS Weapon Animations Pack (v.1)“ – BarcodeGames – CC-BY 4.0 – https://sketchfab.com/3d-models/m4-fps-weapon-animations-pack-v1-662fc74dda2646cfb48fc610705768ef
+- `waffen/mg` „LMG“ – DJMaesen – CC-BY 4.0 – https://sketchfab.com/3d-models/lmg-8c24d7374ea64bdab1c30f49c69d5ed8
+- `waffen/mp5` „MP5 Submachine Gun“ – Rotuma – CC-BY 4.0 – https://sketchfab.com/3d-models/mp5-submachine-gun-a73b61932a0e4eecb5db5c63c158aa24
 - `waffen/mp_ego` „SMG FPS Animations“ – Cransh – CC-BY 4.0 – https://sketchfab.com/3d-models/smg-fps-animations-ca37ea9148dc4fcc9cc632175d311b23
 - `waffen/pistole_ego` „FPS pistol animations“ – Cransh – CC-BY 4.0 – https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d
 - `waffen/pistole_g19` „G19 Pistol, Game Ready, Free version“ – Rotuma – CC-BY 4.0 – https://sketchfab.com/3d-models/g19-pistol-game-ready-free-version-e3412d9803f04bdaa97ad9b68ed665d7
+- `waffen/raketenwerfer` „RPG 7 ( Free Model )“ – javadbayat – CC-BY 4.0 – https://sketchfab.com/3d-models/rpg-7-free-model-99c0af8a1803490a86edc48cd3bfc700
+- `waffen/scharfschuetzengewehr` „Sniper“ – DJMaesen – CC-BY 4.0 – https://sketchfab.com/3d-models/sniper-cdefd833b4b5407ba32c53c9e7f50cae
+- `waffen/schrotflinte` „Remington 870 Shotgun“ – Andrei Milin – CC-BY 4.0 – https://sketchfab.com/3d-models/remington-870-shotgun-6db0ad4764d14eee8f063eea3600071b
 - `waffen/schrotflinte_ego` „FPS Benelli M4 Animations“ – Cransh – CC-BY 4.0 – https://sketchfab.com/3d-models/fps-benelli-m4-animations-225a62190f6043ca975eaa2798ab7e2c
 - `arme/arme_schwarz` „Fps arms“ – DJMaesen – CC-BY 4.0 – https://sketchfab.com/3d-models/fps-arms-9452ce4cddde4110a4fd73e555a8e412
 - `arme/handschuh_taktisch` „Gloves for fps game“ – bobeer – CC-BY 4.0 – https://sketchfab.com/3d-models/gloves-for-fps-game-3b321da343714e9597e3e86af8a0a7a6
+- `figuren/infiziert_schutzanzug` „Zombie Hazmat“ – LxNazarov – CC-BY 4.0 – https://sketchfab.com/3d-models/zombie-hazmat-49b3b4307f6a4d2386fdb02354158d04
+- `figuren/infiziert_soldat` „Zombie Soldier“ – Peter_D – CC-BY 4.0 – https://sketchfab.com/3d-models/zombie-soldier-176e930e63d144cc8f615b8dd3a8c74f
 - `figuren/polizist_swat` „S.W.A.T. Operator“ – SpatialNeglect – CC-BY 4.0 – https://sketchfab.com/3d-models/swat-operator-9e82fabf26194896b5ad4a364d864eab
 - `figuren/scharfschuetze_tarn` „Russian sniper“ – Chernov-Egor – CC-BY 4.0 – https://sketchfab.com/3d-models/russian-sniper-0c9074d1f30a402fb9b77dedc1950f7c
-- `figuren/schild_polizei` „G-52 Tactical Shield“ – abbyrobb1417 – CC-BY 4.0 – https://sketchfab.com/3d-models/g-52-tactical-shield-84b284a995274a7ab5c4d8cf119392ec
 - `figuren/schilde` „Riot Shield“ – Foxx Assets – CC-BY 4.0 – https://sketchfab.com/3d-models/riot-shield-6e3d3ea43e6b4f4fbf959607e10f05ca
 - `figuren/soldat_spezialkraft` „S.W.A.T. Operator- 4k Followers Special Remaster“ – SpatialNeglect – CC-BY 4.0 – https://sketchfab.com/3d-models/swat-operator-4k-followers-special-remaster-f6923917c8014578b1c1cb2b4c249268
 - `figuren/soldat_volle_ausruestung` „Soldier Full Tactical Gear (LowPolyGameReady)“ – DanlyVostok – CC-BY 4.0 – https://sketchfab.com/3d-models/soldier-full-tactical-gear-lowpolygameready-850593a8c7114c188395ba1849a66eb9
+- `zubehoer/acog` „ACOG Scope“ – GC_3D_ART – CC-BY 4.0 – https://sketchfab.com/3d-models/acog-scope-286f48a9123c4f05be81147c85f8d0d7
+- `zubehoer/blendgranate` „Flashbang grenade“ – Nikolay Kudrin – CC-BY 4.0 – https://sketchfab.com/3d-models/flashbang-grenade-2799b0b859c74db6ae8752fdc6bb4c04
+- `zubehoer/rauchgranate` „M18 Smoke Grenade“ – Vanillatography – CC-BY 4.0 – https://sketchfab.com/3d-models/m18-smoke-grenade-46343925ad0e47cf927e66da7953c372
+- `zubehoer/rotpunkt` „Generic Red Dot Scope / Rifle Attachment Lowpoly“ – valterjherson1 – CC-BY 4.0 – https://sketchfab.com/3d-models/generic-red-dot-scope-rifle-attachment-lowpoly-8bf2794c30d04fa0aed1e3df92cd8a9e
+- `zubehoer/splittergranate` „M67“ – Firewarden3D – CC-BY 4.0 – https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467
+- `zubehoer/zielfernrohr` „Night-Force Scope“ – Steven Janes – CC-BY 4.0 – https://sketchfab.com/3d-models/night-force-scope-8348839d996f4cf9a7443f92b92d10c8
+- `fahrzeuge/boot_kajuete` „«Progress» motorboat“ – isiosiusin – CC-BY 4.0 – https://sketchfab.com/3d-models/progress-motorboat-4d0e69bb45a34f669709c416eec37b15
+- `fahrzeuge/buggy` „Dune Buggy "jump"“ – XP_Frost – CC-BY 4.0 – https://sketchfab.com/3d-models/dune-buggy-jump-c9838cac69904010923d5024168b0893
+- `fahrzeuge/mtb_v10` „Santa Cruz V10 Downhill Mountain Bicycle“ – Arsen Ismailov – CC-BY 4.0 – https://sketchfab.com/3d-models/santa-cruz-v10-downhill-mountain-bicycle-65e16e9785de4a019e35f599e47c9ee6
+- `fahrzeuge/muscle_car` „American Muscle car“ – massive-graphisme – CC-BY 4.0 – https://sketchfab.com/3d-models/american-muscle-car-35d0e4c2310344f88823d7dbf955af26
+- `fahrzeuge/pickup` „Rusty Abandoned Truck with Interior - Game Ready“ – Rashad Ibrahimli – CC-BY 4.0 – https://sketchfab.com/3d-models/rusty-abandoned-truck-with-interior-game-ready-68f715c39c07464db59e099bb8dc2d4e
+- `fahrzeuge/rallye_delta` „FREE Lancia Delta HF Integrale evo 2“ – TARANTULA – CC-BY 4.0 – https://sketchfab.com/3d-models/free-lancia-delta-hf-integrale-evo-2-85614131e0dc4613a948472aaa935fc7
+- `fahrzeuge/rallye_quattro` „1980 Audi Ur Quattro“ – Robert Doman – CC-BY 4.0 – https://sketchfab.com/3d-models/1980-audi-ur-quattro-b9ccdd8ddc154ee99ab153794042fd07
+- `fahrzeuge/truck` „Semi Truck Baked“ – 3DE_Study – CC-BY 4.0 – https://sketchfab.com/3d-models/semi-truck-baked-3e8c5275aeab487fa37d227ce0bd1a9a
+- `wracks/ausgebrannt` „Burned-out Cars“ – Renafox – CC-BY 4.0 – https://sketchfab.com/3d-models/burned-out-cars-701066df6b914fd08318524c7ccd96a7
+- `wracks/kombi` „Crashed Abandoned Car - Game Ready“ – Rashad Ibrahimli – CC-BY 4.0 – https://sketchfab.com/3d-models/crashed-abandoned-car-game-ready-66ef51a84c9843dda53bf0b4b9020011
+- `wracks/limousine` „Destroyed Car 03 / Backrooms Car (Gameready ver)“ – Renafox – CC-BY 4.0 – https://sketchfab.com/3d-models/destroyed-car-03-backrooms-car-gameready-ver-efc4dfe2c7284a64bc9281eb4f61d402
+- `wracks/limousine_blau` „Abandoned Generic Sedan 1 - Game Ready“ – Rashad Ibrahimli – CC-BY 4.0 – https://sketchfab.com/3d-models/abandoned-generic-sedan-1-game-ready-6a2169dafc254f399387a679305bb1bf
+- `wracks/polizeiautos` „Free Burned Police Cars“ – Renafox – CC-BY 4.0 – https://sketchfab.com/3d-models/free-burned-police-cars-ad16f7085cb047b494997cf9efed5059

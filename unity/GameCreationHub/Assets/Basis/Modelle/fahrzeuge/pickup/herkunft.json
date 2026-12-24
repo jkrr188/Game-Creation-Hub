@@ -1,0 +1,36 @@
+{
+ "titel": "Rusty Abandoned Truck with Interior - Game Ready",
+ "autor": "Rashad Ibrahimli",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/rusty-abandoned-truck-with-interior-game-ready-68f715c39c07464db59e099bb8dc2d4e",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht, Teile gelöst und einzeln drehbar",
+ "datei": "pickup.glb",
+ "mb": 3.3,
+ "dreiecke": 9728,
+ "masse_xyz": [
+  2.44,
+  2.007,
+  5.2
+ ],
+ "texturen": "4 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "rad_vl": 430,
+  "rad_vr": 430,
+  "rad_hl": 430,
+  "rad_hr": 430,
+  "lenkrad": 364,
+  "tuer_l": 430,
+  "tuer_r": 430,
+  "motorhaube": 232,
+  "motor": 952,
+  "heckklappe": 350,
+  "innenraum": 980,
+  "stossstange_v": 214,
+  "stossstange_h": 358,
+  "karosserie": 3698
+ },
+ "notiz": "rostig, mit Innenraum, Motor, Türen, Haube, Lenkrad und Rädern einzeln, fährt Richtung +z"
+}

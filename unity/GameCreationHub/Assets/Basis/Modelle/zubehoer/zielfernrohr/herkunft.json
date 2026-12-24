@@ -1,0 +1,22 @@
+{
+ "titel": "Night-Force Scope",
+ "autor": "Steven Janes",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/night-force-scope-8348839d996f4cf9a7443f92b92d10c8",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "zielfernrohr.glb",
+ "mb": 1.9,
+ "dreiecke": 7412,
+ "masse_xyz": [
+  0.064,
+  0.075,
+  0.35
+ ],
+ "texturen": "4 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "Cylinder001_02_-_Default_0": 7412
+ }
+}

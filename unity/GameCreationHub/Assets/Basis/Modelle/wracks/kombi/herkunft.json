@@ -1,0 +1,32 @@
+{
+ "titel": "Crashed Abandoned Car - Game Ready",
+ "autor": "Rashad Ibrahimli",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/crashed-abandoned-car-game-ready-66ef51a84c9843dda53bf0b4b9020011",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "kombi.glb",
+ "mb": 4.7,
+ "dreiecke": 8330,
+ "masse_xyz": [
+  2.963,
+  1.684,
+  4.4
+ ],
+ "texturen": "4 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "KAPOT_0_Material": 163,
+  "KUZA_1_Material": 5873,
+  "FRONT-BUFER_2_Material": 402,
+  "DRONT-QAPI_3_Material": 198,
+  "BACK-QAPI_4_Material": 194,
+  "BAQAJ_5_Material": 212,
+  "TEKER_6_Material": 322,
+  "TEKER.001_7_Material": 322,
+  "TEKER.002_8_Material": 322,
+  "TEKER.003_9_Material": 322
+ },
+ "notiz": "Türen einzeln, Innenraum"
+}

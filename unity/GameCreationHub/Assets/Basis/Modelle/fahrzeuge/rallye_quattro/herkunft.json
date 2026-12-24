@@ -1,0 +1,43 @@
+{
+ "titel": "1980 Audi Ur Quattro",
+ "autor": "Robert Doman",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/1980-audi-ur-quattro-b9ccdd8ddc154ee99ab153794042fd07",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht, Teile gelöst und einzeln drehbar",
+ "datei": "rallye_quattro.glb",
+ "mb": 6.3,
+ "dreiecke": 148992,
+ "masse_xyz": [
+  1.844,
+  1.308,
+  4.4
+ ],
+ "texturen": "58 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "ExportCar_Glass": 770,
+  "ExportCar_Chair": 3552,
+  "ExportCar_Inside_Metal": 1272,
+  "ExportCar_lambert1": 1056,
+  "ExportCar_lambert5": 1360,
+  "ExportCar_Orange": 4368,
+  "ExportCar_lambert4": 2992,
+  "ExportCar_AudiLogo": 820,
+  "ExportCar_material": 1584,
+  "ExportCar_Exhaust": 4992,
+  "ExportCar_BlackPaint": 2816,
+  "ExportCar_RedPaint": 14080,
+  "ExportCar_SilverPaint": 10368,
+  "ExportCar_Plastic": 67548,
+  "ExportCar_Metal": 22962,
+  "ExportCar_Under": 600,
+  "rad_vl": 1760,
+  "rad_vr": 1760,
+  "rad_hl": 1760,
+  "rad_hr": 1760,
+  "lenkrad": 812
+ },
+ "notiz": "Cockpit mit Sitzen, Käfig und Armaturen; Lenkrad und Räder einzeln, fährt Richtung +z; Sponsor-Aufkleber sind drauf"
+}

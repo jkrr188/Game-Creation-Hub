@@ -1,0 +1,31 @@
+{
+ "titel": "Generic Red Dot Scope / Rifle Attachment Lowpoly",
+ "autor": "valterjherson1",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/generic-red-dot-scope-rifle-attachment-lowpoly-8bf2794c30d04fa0aed1e3df92cd8a9e",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "rotpunkt.glb",
+ "mb": 2.2,
+ "dreiecke": 5182,
+ "masse_xyz": [
+  0.047,
+  0.049,
+  0.07
+ ],
+ "texturen": "4 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "wRing.010__0": 384,
+  "wRing.011__0": 384,
+  "wRing.013__0": 216,
+  "wRing.014__0": 216,
+  "wRing.015__0": 1014,
+  "wPlane.002__0": 288,
+  "wRing.016__0": 1698,
+  "wRing.017__0": 790,
+  "wSphere.002_Scope_0": 96,
+  "wSphere.003__0": 96
+ }
+}

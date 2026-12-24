@@ -5,14 +5,14 @@
  "link": "https://sketchfab.com/3d-models/smg-fps-animations-ca37ea9148dc4fcc9cc632175d311b23",
  "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
  "datei": "mp_ego.glb",
- "mb": 10.3,
+ "mb": 11.9,
  "dreiecke": 29282,
  "masse_xyz": [
   0.81,
   0.778,
   1.172
  ],
- "texturen": "10 Bilder, Farbe/Normal bis 512",
+ "texturen": "10 Bilder, Farbe/Normal bis 2048",
  "knochen": true,
  "knochenzahl": 83,
  "animationen": [
