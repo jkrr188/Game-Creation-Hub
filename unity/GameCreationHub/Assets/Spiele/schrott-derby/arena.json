@@ -9,8 +9,8 @@
     {"x": -42.43, "z": 42.43, "yaw": 135, "breite": 7, "hoehe": 4.2}
   ],
   "rampen": [
-    {"x": 0, "z": -13, "yaw": 0, "breite": 6, "laenge": 8, "hoehe": 1.8},
-    {"x": 0, "z": 13, "yaw": 180, "breite": 6, "laenge": 8, "hoehe": 1.8},
+    {"x": 0, "z": -11, "yaw": 0, "breite": 6, "laenge": 8, "hoehe": 1.8},
+    {"x": 0, "z": 11, "yaw": 180, "breite": 6, "laenge": 8, "hoehe": 1.8},
     {"x": -33, "z": 4, "yaw": 20, "breite": 6, "laenge": 8, "hoehe": 1.8},
     {"x": 33, "z": -4, "yaw": 200, "breite": 6, "laenge": 8, "hoehe": 1.8},
     {"x": 4, "z": 37, "yaw": 90, "breite": 6, "laenge": 8, "hoehe": 1.8}
