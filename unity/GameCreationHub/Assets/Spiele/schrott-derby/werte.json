@@ -1,0 +1,19 @@
+{
+  "regler": [
+    {"key": "auto.motor", "group": "Auto", "label": "Motor", "min": 100, "max": 600, "step": 5, "unit": "PS", "wert": 260},
+    {"key": "auto.grip", "group": "Auto", "label": "Grip", "min": 0.8, "max": 5, "step": 0.05, "hint": "Weniger = mehr Rutschen", "wert": 2.4},
+    {"key": "auto.lenkung", "group": "Auto", "label": "Lenkung", "min": 14, "max": 52, "step": 0.5, "unit": "°", "hint": "Größter Lenkeinschlag", "wert": 31.5},
+    {"key": "auto.bremse", "group": "Auto", "label": "Bremse", "min": 10, "max": 120, "step": 1, "wert": 40},
+    {"key": "auto.verhalten", "group": "Auto", "label": "Fahrverhalten", "type": "choice", "options": [["arcade", "Arcade"], ["drift", "Drift"], ["truck", "Schwer"]], "restart": true, "hint": "Gewicht und Federung", "wert": "arcade"},
+    {"key": "waffen.mgSchaden", "group": "Waffen", "label": "MG Schaden", "min": 1, "max": 40, "step": 1, "wert": 7},
+    {"key": "waffen.mgRate", "group": "Waffen", "label": "MG Feuerrate", "min": 2, "max": 25, "step": 0.5, "unit": "/s", "wert": 11},
+    {"key": "waffen.raketeSchaden", "group": "Waffen", "label": "Raketen Schaden", "min": 10, "max": 300, "step": 5, "wert": 70},
+    {"key": "waffen.raketeKreis", "group": "Waffen", "label": "Explosionsradius", "min": 2, "max": 20, "step": 0.5, "unit": "m", "wert": 7},
+    {"key": "waffen.raketen", "group": "Waffen", "label": "Raketen", "min": 1, "max": 40, "step": 1, "restart": true, "wert": 10},
+    {"key": "regeln.ramm", "group": "Regeln", "label": "Ramm-Schaden", "min": 0, "max": 500, "step": 5, "unit": "%", "wert": 100},
+    {"key": "regeln.bossAlle", "group": "Regeln", "label": "Boss alle", "min": 1, "max": 10, "step": 1, "unit": "Wellen", "wert": 4},
+    {"key": "bild.abstand", "group": "Bild", "label": "Kamera-Abstand", "min": 70, "max": 160, "step": 5, "unit": "%", "wert": 100},
+    {"key": "bild.wackeln", "group": "Bild", "label": "Kamera-Wackeln", "min": 0, "max": 150, "step": 10, "unit": "%", "wert": 100},
+    {"key": "bild.zeitlupe", "group": "Bild", "label": "Zeitlupe", "min": 0, "max": 200, "step": 10, "unit": "%", "hint": "Bei Volltreffern und Boss, 0 = aus", "wert": 100}
+  ]
+}
