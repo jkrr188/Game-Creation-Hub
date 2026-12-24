@@ -1,0 +1,7 @@
+Im Bilderlauf lief die Partieprobe gleichzeitig, diese Raten sind zu niedrig:
+Spielansicht: 32 Bilder/s, längstes Bild 36 ms, 1920x1011, NVIDIA GeForce RTX 4060 Laptop GPU
+Kampf: 21 Bilder/s, längstes Bild 51 ms, 1920x1011, NVIDIA GeForce RTX 4060 Laptop GPU
+
+Einzeln gemessen:
+Spielansicht: 64 Bilder/s, längstes Bild 24 ms, 1920x1011, NVIDIA GeForce RTX 4060 Laptop GPU
+Kampf: 68 Bilder/s, längstes Bild 16 ms, 1920x1011, NVIDIA GeForce RTX 4060 Laptop GPU
