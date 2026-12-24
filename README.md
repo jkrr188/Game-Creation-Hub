@@ -75,9 +75,7 @@ The patch protocol depends on Claude producing valid JSON lines. Interrupted or 
 
 ## Start a project locally
 
-Choose **＋ Neues Spiel** in the local app. Enter a title and try “Motocross mit 2 Runden und 3 Gegnern”, “Shooter bei Nacht mit 150 HP”, “Drift mit 350 PS” or “Plattformer mit Mondgravitation”. Choose a kit manually if needed. The preview lists the settings applied locally. Other ideas need further editing.
-
-**Lokal starten** builds a playable copy without contacting Claude. **Mit Chat-Entwurf öffnen** also prepares your request for review. Send it when ready. Each project has its own folder `games/studio-…/` with a full copy of the game code, including campaign, missions and levels, so changes never touch the original game. It shares the engine and asset library. The build discovers projects through `studio.json` and loads their code on demand. The manifest records the starting kit and applied settings. The free-form prompt stays out of project files.
+Choose **＋ Neues Spiel** in the local app. New games are Unity games: enter a title, describe your idea and pick a genre. **Anlegen** creates and builds a playable start scene. **Mit Claude entwickeln** also hands your idea to Claude, who plans, builds and checks the game. Unity must be installed, see `unity/README.md`.
 
 ## Studio workflow
 
@@ -106,7 +104,6 @@ Use **Lokal starten** for a local template or **Mit Claude entwickeln** to hand 
 
 ## Worlds, assets and play checks
 
-- **Neues Spiel → Weltgenerator** offers three blueprints per kit. Pick a seed from 1 to 50, toggle compact mode, or choose the unchanged layout. The diagram is schematic. Generated settings are saved in the project alongside the original kit logic.
 - **Assets → Assets suchen** lets you add up to 20 results to a per-project download queue. Review the licenses and click **Paket laden**. Existing imports are skipped. You can stop after the current item and resume later. The inventory counts files in completed download folders, excluding the built-in library.
 - **System → Leistung vergleichen** measures frame intervals for ten seconds. Repeat with the same window and camera. A lower quality trial is temporary. The target is a comparison criterion, not a frame limiter.
 - **Mehr → Technik → Start testen** simulates movement before starting a run, checks runtime-specific conditions, and reloads the preview. It does not prove that the entire game can be completed.
@@ -118,7 +115,7 @@ Seven games ship with Spielwerk. Each defines its gameplay in a single `game.js`
 
 ### Nachtflut – island survival
 
-Select **Nachtflut** to play immediately. To make your own version, try “Zombie-Survival auf einer Insel mit 6 Zombies” in **Neues Spiel**. Choose **Mit Live Forge öffnen** to carry the idea into the editor. Review the prompt and send it when you’re ready to use Claude.
+Select **Nachtflut** to play immediately.
 
 A campaign of three missions with stars and checkpoints: recover the three batteries from the sheds and fit them at the radio mast, send the distress call and hold the mast while its defensive pulse fights with you, then reach the southern beacon and board the boat before it leaves. Infected come in waves from the shore.
 

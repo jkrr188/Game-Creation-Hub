@@ -42,7 +42,7 @@ export async function home(games, slug, projects) {
     }
     location.reload()
   }
-  el('.play').onclick = () => launch('dreckflug-mx')
+  el('.play').onclick = () => launch(Object.hasOwn(games, 'unity-motocross') ? 'unity-motocross' : 'dreckflug-mx')
   function entry(k, area, show = false) {
     const btn = document.createElement('button')
     if (show) {
@@ -77,11 +77,11 @@ export async function home(games, slug, projects) {
     return base && Object.hasOwn(games, base.id) ? base : null
   }
   input.oninput = () => {
-    const m = match()
+    const m = !local && match()
     el('[role=status]').textContent = m
       ? [games[m.id].title, ...m.labels].join(' · ')
       : local
-        ? 'Im Studio kannst du den Baukasten auswählen.'
+        ? 'Daraus wird ein neues Unity-Spiel.'
         : 'Im Browser startest du Vorlagen. Eigene Projekte erstellst du im lokalen Studio.'
   }
   input.oninput()

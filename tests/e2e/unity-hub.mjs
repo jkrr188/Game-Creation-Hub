@@ -110,11 +110,9 @@ check(await warte(() => page.evaluate(() => window.__hub?.ready && window.__hub.
 
 // ---------- Neues Spiel ----------
 await page.waitForSelector('#unityStage'); await zeige(page, 'tab-werte'); await page.click('#newGame')
-await page.waitForSelector('.studio [data-art=unity][aria-pressed=true]')
-check(await page.isVisible('.studio .genres') && await page.isHidden('.studio .basis') && await page.isHidden('.studio [name=draft]') && await text('.studio [name=play]') === 'Anlegen', 'Neues Spiel: Unity ist Standard')
-await page.click('.studio [data-art=browser]')
-check(await page.isVisible('.studio .basis') && await page.isHidden('.studio .genres') && await text('.studio [name=play]') === 'Lokal starten', 'Neues Spiel: Browser bleibt wählbar')
-await page.click('.studio [data-art=unity]'); await page.fill('.studio [name=title]', 'Nachtlager'); await page.fill('.studio [name=idea]', 'Schleichen im Wald bei Nacht'); await page.click('.studio [data-genre=abenteuer]')
+await page.waitForSelector('.studio [name=play]:enabled')
+check(await page.isVisible('.studio .genres') && await page.locator('.studio .basis, .studio [data-art], .studio [name=draft]').count() === 0 && await page.isDisabled('.studio [name=develop]') && await text('.studio [name=play]') === 'Anlegen', 'Neues Spiel: nur Unity')
+await page.fill('.studio [name=title]', 'Nachtlager'); await page.fill('.studio [name=idea]', 'Schleichen im Wald bei Nacht'); await page.click('.studio [data-genre=abenteuer]')
 await page.screenshot({ path: '/tmp/unity-ui-neu.png' })
 rufe.length = 0
 await page.click('.studio [name=develop]')
@@ -126,8 +124,8 @@ check(/Noch nicht gebaut/.test(await text('#unityStand')) && /Noch keine Regler/
 // ---------- Unity nicht bereit ----------
 S.bereit = false; S.grund = 'Der Unity-Editor wurde nicht gefunden.'; melde()
 check(await warte(async () => /nicht gefunden/.test(await text('#unityStand'))) && await page.isDisabled('#unityPlay'), 'Ohne Unity: Grund auf der Bühne')
-await page.click('#newGame'); await page.waitForSelector('.studio .art:not([hidden])')
-check(await page.isDisabled('.studio [data-art=unity]') && await page.isVisible('.studio .basis') && /nicht gefunden/.test(await text('.studio .zeile')), 'Ohne Unity: Neues Spiel bietet Browser an')
+await page.click('#newGame'); await warte(async () => /geht gerade nicht/.test(await text('.studio .zeile')))
+check(await page.isDisabled('.studio [name=play]') && await page.isDisabled('.studio [name=develop]') && /nicht gefunden/.test(await text('.studio .zeile')), 'Ohne Unity: Neues Spiel nennt den Grund')
 await page.click('.studio header button')
 
 // ---------- Schmales Fenster ----------

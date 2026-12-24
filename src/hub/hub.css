@@ -824,6 +824,5 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .transport[hidden],.bau-knoepfe .btn[hidden],.areas button[hidden]{display:none}
 body[data-area=bauen] .bau-knoepfe.einer:not([hidden]){grid-template-columns:1fr}
 #swHome .ohneBild{display:block;width:100%;aspect-ratio:1.9;margin-bottom:16px;background:linear-gradient(150deg,#3a4650,#20272d 60%,#171b20)}
-.studio .art{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .studio .zeile{margin:0;font-size:13px;color:var(--mute)}
 .studio [hidden]{display:none}
