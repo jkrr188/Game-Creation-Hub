@@ -17,7 +17,7 @@ namespace Derby
         public int stufe = 1;
 
         public static readonly string[] STUFEN = { "Leicht", "Normal", "Schwer" };
-        public float GegnerSchaden => stufe == 0 ? .42f : stufe == 1 ? .68f : 1.05f;
+        public float GegnerSchaden => stufe == 0 ? .42f : stufe == 1 ? .6f : 1.05f;
         public float GegnerLeben => stufe == 0 ? 1.25f : stufe == 1 ? 1.6f : 2;
         public float GegnerDrang => stufe == 0 ? .82f : stufe == 1 ? .95f : 1.05f;
         /// Punkte-Faktor, damit sich „Schwer“ lohnt

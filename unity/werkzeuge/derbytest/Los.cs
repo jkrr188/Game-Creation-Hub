@@ -9,6 +9,7 @@ using UnityEngine;
 /// dotnet run -c Release              Fahrgefühl, Bot-Gefechte auf allen Stufen, Boss (Ende: ALLES GRÜN oder Liste der Mängel)
 /// dotnet run -c Release -- fahrt     nur das Fahrgefühl
 /// dotnet run -c Release -- lauf <stufe> <seed> [sekunden]   ein Gefecht mit Verlauf
+/// dotnet run -c Release -- klang [ordner]   Motor und Blech prüfen, mit Ordner auch als WAV
 /// dotnet run -c Release -- spur <seed> <sekunden> <datei>   Lagen aller Wagen als JSON, für Bilder außerhalb von Unity
 static class Los
 {
@@ -29,8 +30,9 @@ static class Los
         arena = JsonSerializer.Deserialize<Arena>(File.ReadAllText(datei), new JsonSerializerOptions { IncludeFields = true });
         if (a.Length > 2 && a[0] == "lauf") { Lauf(int.Parse(a[1]), int.Parse(a[2]), a.Length > 3 ? float.Parse(a[3]) : 400, true); return 0; }
         if (a.Length > 3 && a[0] == "spur") { Spur(int.Parse(a[1]), float.Parse(a[2]), a[3]); return 0; }
+        if (a.Length > 0 && a[0] == "klang") { Klang(a.Length > 1 ? a[1] : null); return maengel.Count; }
         Fahrt();
-        if (a.Length == 0) { Gefechte(); Boss(); }
+        if (a.Length == 0) { Gefechte(); Boss(); Klang(null); }
         Console.WriteLine(maengel.Count == 0 ? "ALLES GRÜN" : "MÄNGEL:\n  " + string.Join("\n  ", maengel));
         return maengel.Count;
     }
@@ -193,6 +195,50 @@ static class Los
         Console.WriteLine($"  {weg} von 6 geschafft, nach {string.Join(' ', zeiten.Select(z => z.ToString("0")))} s");
         Soll(weg >= 4, "Boss ist schaffbar");
         Soll(zeiten.Count == 0 || zeiten.Average() > 14, "Boss fällt nicht sofort um");
+    }
+
+    // ---------- Klang ----------
+    static void Klang(string ordner)
+    {
+        Console.WriteLine("Klang");
+        const int R = 48000;
+        var m = new V8Klang(R);
+        var x = new float[R * 14 * 2];
+        for (int i = 0; i < x.Length / 2; i++)
+        {
+            // Leerlauf, Vollgas durch die Gänge, Schub weg, Drift
+            float t = i / (float)R;
+            if (i % 800 == 0)
+            {
+                m.Gas = t < 2 ? 0 : t < 9 ? 1 : t < 11 ? 0 : 1;
+                m.Tempo = t < 2 ? 0 : MathF.Min(32, (t - 2) * 5);
+                m.Drehzahl = t < 2 ? 900 : 1500 + (t - 2) % 1.8f / 1.8f * 4300;
+                m.Schlupf = t > 11 ? .8f : 0;
+                m.Nitro = t > 7 && t < 9 ? 1 : 0;
+            }
+            m.Naechster(out x[i * 2], out x[i * 2 + 1]);
+        }
+        Pegel("motor", x, 2, ordner);
+        var b = new BlechKlang(5);
+        Pegel("krach", b.Krach(.95f), 1, ordner);
+        Pegel("stoss", b.Krach(.4f), 1, ordner);
+        Pegel("schepper", b.Scheppern(), 1, ordner);
+        Pegel("holz", b.Holz(), 1, ordner);
+        Pegel("horn", b.Horn(), 1, ordner);
+        Pegel("geschenk", b.Geschenk(), 1, ordner);
+        Pegel("gong", b.Gong(), 1, ordner);
+    }
+    static void Pegel(string name, float[] x, int kan, string ordner)
+    {
+        double q = x.Average(v => (double)v * v);
+        float spitze = x.Max(MathF.Abs);
+        Soll(!x.Any(float.IsNaN) && spitze < 1.001f && q > 1e-5, $"{name}: {x.Length / kan / 48000f:0.0} s, Pegel {Math.Sqrt(q):0.000}, Spitze {spitze:0.00}");
+        if (ordner == null) return;
+        using var w = new BinaryWriter(File.Create(Path.Combine(ordner, name + ".wav")));
+        void T(string s) => w.Write(System.Text.Encoding.ASCII.GetBytes(s));
+        T("RIFF"); w.Write(36 + x.Length * 2); T("WAVEfmt "); w.Write(16); w.Write((short)1); w.Write((short)kan); w.Write(48000); w.Write(48000 * 2 * kan);
+        w.Write((short)(2 * kan)); w.Write((short)16); T("data"); w.Write(x.Length * 2);
+        foreach (float v in x) w.Write((short)(Math.Clamp(v, -1, 1) * 32000));
     }
 
     static void Spur(int seed, float sek, string datei)
