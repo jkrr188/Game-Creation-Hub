@@ -31,7 +31,32 @@ Unity Personal ist kostenlos, solange Umsatz und Finanzierung in 12 Monaten unte
 - **Claude im Editor:** Unity CLI mit dem Paket `com.unity.pipeline` (noch experimentell). `unity eval` führt C# im offenen Editor aus, `unity test` und `unity build` prüfen. Reicht das nicht, gibt es das freie „MCP for Unity“ (MIT).
 - **Modelle:** zuerst die vorhandene CC0-Bibliothek und freie CC0-Modelle, dann der Asset Store. Dateien aus dem Asset Store kommen nie ins Repo, denn es ist öffentlich. Im Repo steht nur eine Liste mit Link.
 
-## 5. Reihenfolge
+## 5. Qualität und Tempo
+
+Vorgabe von j (24.12.): Grafik und Spielgefühl fast auf AAA-Niveau, aber keine 2–3 Stunden Arbeit pro Auftrag. Beides soll von Anfang an zusammen gedacht sein.
+
+**Gemeinsame Basis statt jedes Mal neu** (`Assets/Basis/`). Verbesserungen dort helfen allen Spielen:
+- Licht und Kamera: fertige Stimmungen (Tag, Abend, Nacht, Regen) mit Belichtung, Nebel und Nachbearbeitung
+- Material: geprüfte Oberflächen mit Schmutz, Nässe und Abnutzung
+- Figuren: Laufen, Zielen, Treffer, Ragdoll
+- Waffen: Rückstoß, Mündungsfeuer, Einschläge, Klang
+- Fahren: Reifen, Federung, Gelände, Staub (für Rallye, MTB und Motocross)
+
+**Fertige Modelle vor selbst gebauten.** Autos, Figuren, Pflanzen und Trümmer kommen aus freien Quellen mit passender Lizenz. Skripte bauen, was sich wiederholt: Straßen, Häuserreihen, Strecken.
+
+**Zeitrahmen je Auftrag** (Zielwerte, werden gemessen):
+
+| Auftrag | Ziel |
+|---|---|
+| Wert, Farbe, kleiner Fehler | bis 5 Minuten |
+| Neue Waffe, neuer Gegner, neuer Ort | bis 30 Minuten |
+| Große Etappe, etwa eine Mission oder Strecke | bis 60 Minuten, danach immer ein spielbarer Stand mit Bildern |
+
+Passt etwas nicht in 60 Minuten, wird es vorher in Etappen geteilt.
+
+**Qualitätsprüfung vor jedem „Fertig“:** feste Kamerapunkte je Spiel, Bilder ansehen, höchstens zwei gezielte Runden nachbessern, die größte Wirkung zuerst. Dazu Bildrate und Grafikspeicher messen. Kein Dauer-Feilen.
+
+## 6. Reihenfolge
 
 | Schritt | Ergebnis | Weiter, wenn |
 |---|---|---|
@@ -46,10 +71,11 @@ Unity Personal ist kostenlos, solange Umsatz und Finanzierung in 12 Monaten unte
 
 Jede Browser-Version bleibt spielbar, bis ihr Ersatz da ist. Die Gegner bleiben in Art und Verhalten, wie sie sind, bis j etwas anderes sagt.
 
-## 6. Hub (Schritt 3)
+## 7. Hub (Schritt 3)
 
 - Die Bibliothek zeigt beide Sorten. Ein Unity-Spiel öffnet ein eigenes Fenster statt der Vorschau.
 - „Neues Spiel“ legt einen Ordner in `Assets/Spiele/` und eine Startszene an. Bis Schritt 3 legt der Hub weiter Browser-Spiele an.
+- Zeitrahmen und Qualitätsprüfung aus Abschnitt 5 gelten auch für Aufträge im Hub.
 - „Fertig“ kommt erst, wenn das Projekt baut und Claude Bilder der Szene angesehen hat.
 - Die Regler (`tune`) schreiben in die JSON-Werte, die das Spiel liest.
 - Änderungen am Hub-Code vorher mit dem Hub-Thread abstimmen.
