@@ -3,7 +3,9 @@
 // Datei liegt in tools/ und ist damit für den Hub-Claude gesperrt.
 
 export const TYPEN = ['neu', 'feature', 'gefuehl', 'level', 'look', 'fehler', 'sonst']
-export const WEGE = ['schnell', 'gruendlich']
+// schnell = bauen, danach kurz nachprüfen · mittel = bauen, ansehen, einmal nachbessern, dann „Fertig“ · gruendlich = Plan + mehrere Runden
+export const WEGE = ['schnell', 'mittel', 'gruendlich']
+export const WEG_NAMEN = { schnell: 'schneller Weg', mittel: 'mit Blick aufs Ergebnis', gruendlich: 'gründlicher Weg' }
 export const TYP_NAMEN = { neu: 'Neues Spiel', feature: 'Neue Funktion', gefuehl: 'Spielgefühl', level: 'Neuer Inhalt', look: 'Look', fehler: 'Fehler', sonst: 'Sonstiges' }
 
 // Grenze für „langer Auftrag“ (Zeichen) – darüber gründlich.
@@ -30,7 +32,7 @@ const REGELN = [
   ['feature', new RegExp(String.raw`\b(?:fueg\w*|bau\w*|ergaenz\w*|erstell\w*|integrier\w*|pack\w*)\b[^.!?]*\b(?:ein|eine|einen|n|ne|nen) (?:[\w-]+ ){0,2}${DING}\b[^.!?]*\b(?:hinzu|ein|dazu|rein)\b`), 'Neue Funktion erkannt'],
   ['feature', /^(?!.*(\blook|grafik|aussehen|aussieht|textur|steuer|lenk))(?=.*\b(spiel|game|alles)\b).*(\b(viel|deutlich|wesentlich|richtig viel) besser\b|hochwertiger|abwechslungsreicher|umfangreicher|mehr (abwechslung|tiefe|umfang))/, 'Größerer Ausbau erkannt'],
   ['look', /\blook|\bstil\b|\bstile\b|\bstils\b|aussehen|aussieht|grafik|\blicht|beleuchtung|\bsonne|himmel|nebel|\bfarbe|\bfarben|farbig|textur|realistisch|\bretro\b|schoener|huebscher|atmosphaere|stimmung|schatten|\bhdri\b|sonnenuntergang|abendsonne/, 'Look-Wunsch erkannt'],
-  ['gefuehl', /gefuehl|\blenk|sprung|spring|steuer|schneller|langsamer|staerker|schwaecher|rueckstoss|\btempo|physik|regler|\bwerte\b|traeger|traege|schwammig|direkter|griffig|\bgrip\b|beschleunig|bremse|bremsen|federung|schwerer|leichter|einfacher|schwieriger|zu schwer\b|zu leicht\b|zu stark|zu schwach|zu schnell|zu langsam|empfindlich|sensibel|maus/, 'Spielgefühl erkannt'],
+  ['gefuehl', /gefuehl|\blenk|sprung|sprueng|spring|steuer|schneller|langsamer|staerker|schwaecher|rueckstoss|\btempo|physik|regler|\bwerte\b|traeger|traege|schwammig|direkter|griffig|\bgrip\b|beschleunig|bremse|bremsen|federung|schwerer|leichter|einfacher|schwieriger|zu schwer\b|zu leicht\b|zu stark|zu schwach|zu schnell|zu langsam|empfindlich|sensibel|maus/, 'Spielgefühl erkannt'],
 ]
 const GRUENDLICH = /komplett|ganz neu|umbauen|umbau\b|ueberarbeite|richtig gut|richtig schoen|fertig mach|fertig stellen|fertigstellen|grundlegend|von grund auf|vollstaendig/
 
@@ -48,7 +50,8 @@ export function einordnen({ text = '', typ, develop, project, mode } = {}) {
   if (art === 'neu' || art === 'level' || art === 'feature') { pfad = 'gruendlich'; warum = '' }
   else if (String(text || '').length > LANG) { pfad = 'gruendlich'; warum = 'langer Auftrag' }
   else if (GRUENDLICH.test(t)) { pfad = 'gruendlich'; warum = 'großer Umbau gewünscht' }
-  else { pfad = 'schnell'; warum = '' }
+  // Offene Wünsche („mach die Gegner cooler“, „Grafik schöner“) sieht Claude sich an, bevor „Fertig“ kommt; Werte und Fehler bleiben schnell.
+  else { pfad = art === 'look' || art === 'sonst' ? 'mittel' : 'schnell'; warum = '' }
   // Modus erzwingt den Weg. Ausnahme: ein Studio-Projekt (neues Spiel) ist nie ein kleiner Auftrag.
   if (mode === 'schnell' && develop !== true && pfad !== 'schnell') { pfad = 'schnell'; warum = 'Modus Schnell' }
   if ((mode === 'gruendlich' || mode === 'meisterwerk') && pfad !== 'gruendlich') { pfad = 'gruendlich'; warum = mode === 'meisterwerk' ? 'Modus Meisterwerk' : 'Modus Gründlich' }
@@ -64,12 +67,13 @@ const MODUS_MODELL = {
 }
 const NORMAL_MODELL = {
   schnell: { model: 'opus', effort: 'medium', ultracode: false },
+  mittel: { model: 'opus', effort: 'high', ultracode: false },
   gruendlich: { model: 'opus', effort: 'high', ultracode: false },
 }
 
 // → { model, effort, ultracode, plan, planModel, planEffort, pruefTiefe, nachpruefung, maxFixRunden, wandMs, budget, provision, mitCheckliste, resume }
 export function pfadOptionen({ pfad, typ, mode = 'normal', settings = {}, q } = {}) {
-  const weg = pfad === 'gruendlich' ? 'gruendlich' : 'schnell'
+  const weg = WEGE.includes(pfad) ? pfad : 'schnell'
   let modell
   if (mode === 'eigen') modell = { model: settings.model || '', effort: settings.effort || '', ultracode: settings.ultracode === true }
   else modell = { ...(MODUS_MODELL[mode] || NORMAL_MODELL[weg]) }
@@ -81,6 +85,8 @@ export function pfadOptionen({ pfad, typ, mode = 'normal', settings = {}, q } = 
   }
   if (weg === 'schnell') {
     if (mode === 'schnell') o.wandMs = 5 * MIN
+  } else if (weg === 'mittel') {
+    Object.assign(o, { nachpruefung: false, maxFixRunden: 1, wandMs: 15 * MIN })
   } else {
     Object.assign(o, { plan: true, planModel: 'opus', planEffort: 'medium', pruefTiefe: 'voll', nachpruefung: false, maxFixRunden: 2, wandMs: 30 * MIN, mitCheckliste: true })
     if (mode === 'gruendlich') Object.assign(o, { maxFixRunden: 3, wandMs: 45 * MIN })

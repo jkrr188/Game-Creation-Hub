@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { createForge } from './forge.mjs'
 import { createProject, validId } from './studio.mjs'
 import { createRueckfragen, STUFEN, cleanAntworten, antwortBlock } from './rueckfragen.mjs'
-import { TYPEN, TYP_NAMEN, einordnen, pfadOptionen } from './auftrag.mjs'
+import { TYPEN, TYP_NAMEN, WEG_NAMEN, einordnen, pfadOptionen } from './auftrag.mjs'
 import { systemPrompt, planPrompt, bauPrompt, fixPrompt, blickPrompt } from './vorlagen.mjs'
 import { lauefeOrdner, neuerLauf, phase, parsePlan, planDateien, laufzeitVon, aufraeumen, entscheide, kurzBericht, BLICK_TYPEN } from './pipeline.mjs'
 import { PUNKTE, bewerte, zusammenfuehren, offenePunkte, fixAuftrag } from './checkliste.mjs'
@@ -23,6 +23,8 @@ import { pruefeSpiel } from './spielpruefung.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.SPIELWERK_PORT || 5178)
 const CLAUDE = process.env.CLAUDE_BIN || 'claude'
+// „opus“ ist nur ein Alias: hier festgelegt, damit immer dieses Modell arbeitet (auch Hilfs-Agenten). Eigene Umgebungsvariable gewinnt.
+const CLAUDE_ENV = { ...process.env, ANTHROPIC_DEFAULT_OPUS_MODEL: process.env.ANTHROPIC_DEFAULT_OPUS_MODEL || 'claude-opus-5-6' }
 const DIST = join(ROOT, 'dist/hub')
 const STATE = resolve(process.env.SPIELWERK_STATE || join(ROOT, '.spielwerk'))
 const IDLE_MS = Number(process.env.SPIELWERK_IDLE_MIN || 45) * 60000
@@ -347,7 +349,7 @@ async function startRun(text, project, context, quality, client, antworten = [],
     lauf, typ: a.typ, pfad: a.pfad, popt, plan: null, phasen: lauf.phasen, sitzungKey: key, fix: fixPunkt, phase: 'auftrag',
     clStart: ladeCl(spiel), pruefAc: null, pruefSlug: null, buildOk: null, endCode: null }
   phase(lauf, 'auftrag', send).ende(true, a.grund)
-  notice('Auftrag · ' + (TYP_NAMEN[a.typ] || a.typ) + ' · ' + (a.pfad === 'schnell' ? 'schneller Weg' : 'gründlicher Weg'))
+  notice('Auftrag · ' + (TYP_NAMEN[a.typ] || a.typ) + ' · ' + WEG_NAMEN[a.pfad])
   if (verlauf) notice('Neues Gespräch für dieses Spiel (das alte war sehr lang) · die letzten Nachrichten gehen mit')
   // Meisterwerk gilt nur für diesen einen Auftrag.
   if (settings.mode === 'meisterwerk') { setMode(DEFAULT_MODE); save('settings.json', settings); send({ type: 'settings', ...view(), reset: 'meisterwerk' }) }
@@ -380,7 +382,7 @@ async function startRun(text, project, context, quality, client, antworten = [],
 // Claude-Aufruf mit Live-Ereignissen; → { code, err }
 function spawnClaude(args, input, image) {
   return new Promise(done => {
-    const child = spawn(CLAUDE, args, { cwd: ROOT, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] })
+    const child = spawn(CLAUDE, args, { cwd: ROOT, env: CLAUDE_ENV, stdio: ['pipe', 'pipe', 'pipe'] })
     run.child = child
     child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8')
     let buf = '', errBuf = ''

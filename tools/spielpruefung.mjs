@@ -229,7 +229,11 @@ async function pruefe({ dist, slug, tiefe, out, mission, maxSchritte, treiber, e
     window.__hub.game()?.moto?.skipStart?.() // wie der Kurztest: Motocross wartet sonst am Startgatter
     window.__hub.stepFrames(n, fahren ? { throttle: 1 } : { moveY: 1 })
   }, [SCHRITTE_KURZ, s.laufzeit])
+  // Spielbild so, wie Joni es sieht: mit Grafikkarte auf Hoch (die Messwerte darunter bleiben auf Niedrig)
+  const schoen = async an => { if (stand.browser.gpu || env.SPIELWERK_PRUEF_BILD === 'hoch') await seite.auswerten(k => { const H = window.__hub; H.setTier(k); H.stepFrames(2) }, an ? 'high' : 'low') }
+  await schoen(true)
   await bild('spiel')
+  await schoen(false)
   await spielFehler() // nach einem Neustart (Bot) gehören die Fehler zu einem anderen Spiel – deshalb jetzt schon sammeln
   bericht.zeichnen = await seite.auswerten(() => { const d = window.__hub.drawInfo(); return { calls: d.calls, tris: d.tris } })
 
@@ -255,6 +259,7 @@ async function pruefe({ dist, slug, tiefe, out, mission, maxSchritte, treiber, e
         await seite.auswerten(async () => { const H = window.__hub; if (H.shell) await H.neustart(H.shell.auswahl()); else await H.restart() })
       }
     }
+    await schoen(true)
     for (const [name, key] of STILE) {
       const da = await seite.auswerten(async ([key]) => {
         const H = window.__hub

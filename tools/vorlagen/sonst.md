@@ -1,5 +1,6 @@
 Aktives Spiel: `games/{{spiel}}/` (Laufzeit {{laufzeit}}).
-- Mach genau, was der Auftrag sagt – nicht mehr.
+- Konkreter Auftrag: mach genau das, zu Ende gebaut.
+- Offener Wunsch („besser“, „cooler“, „langweilig“): such die 2–4 Stellen, die Joni am meisten stören dürften, und verbessere sie deutlich sichtbar. Ein geänderter Zahlenwert reicht nicht.
 - Ist es nur eine Frage, antworte kurz, ohne Dateien zu ändern.
 - Lies zuerst `games/{{spiel}}/game.js`; `docs/kit-api.md` nur per Grep nach dem Stichwort.
 - Nutze vorhandene Kit-Bausteine (kit-api), statt Eigenes nachzubauen.
