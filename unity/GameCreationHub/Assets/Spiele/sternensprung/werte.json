@@ -1,0 +1,20 @@
+{
+  "regler": [
+    {"key": "player.jumpHeight", "group": "Sprung", "label": "Sprunghöhe", "min": 1, "max": 6, "step": 0.1, "unit": "m", "hint": "Taste lang halten = ganz hoch, kurz = kleiner Hüpfer", "wert": 2.6},
+    {"key": "player.doubleJump", "group": "Sprung", "label": "Doppelsprung", "type": "toggle", "hint": "In der Luft nochmal springen (mit Salto)", "wert": true},
+    {"key": "player.gravity", "group": "Sprung", "label": "Schwerkraft", "min": 10, "max": 70, "step": 1, "unit": "m/s²", "hint": "Mehr = knackiger, weniger = schwebend wie auf dem Mond", "wert": 34},
+    {"key": "player.coyote", "group": "Sprung", "label": "Kanten-Gnade", "min": 0, "max": 300, "step": 10, "unit": "ms", "hint": "So lange darf man nach der Kante noch springen", "wert": 120},
+    {"key": "player.speed", "group": "Laufen", "label": "Tempo", "min": 10.8, "max": 57.6, "step": 0.9, "unit": "km/h", "wert": 28.8},
+    {"key": "player.accel", "group": "Laufen", "label": "Antritt", "min": 10, "max": 160, "step": 5, "unit": "m/s²", "hint": "Wie schnell die Figur los- und wieder anhält", "wert": 70},
+    {"key": "player.airControl", "group": "Laufen", "label": "Luft-Lenkung", "min": 0, "max": 100, "step": 5, "unit": "%", "wert": 65},
+    {"key": "player.dash", "group": "Laufen", "label": "Dash", "min": 0, "max": 126, "step": 1.8, "unit": "km/h", "hint": "0 = aus · auch einmal in der Luft", "wert": 61.2},
+    {"key": "cam.distance", "group": "Kamera", "label": "Abstand", "min": 3, "max": 16, "step": 0.1, "unit": "m", "wert": 7.5},
+    {"key": "cam.height", "group": "Kamera", "label": "Höhe", "min": 0.3, "max": 8, "step": 0.1, "unit": "m", "wert": 2.6},
+    {"key": "cam.align", "group": "Kamera", "label": "Nachführen", "min": 0, "max": 100, "step": 5, "unit": "%", "hint": "Kamera dreht sich beim Laufen von selbst hinter die Figur", "wert": 55},
+    {"key": "spiel.maus", "group": "Kamera", "label": "Maus-Tempo", "min": 20, "max": 300, "step": 10, "unit": "%", "wert": 100},
+    {"key": "world.platformSpeed", "group": "Welt", "label": "Plattform-Tempo", "min": 0, "max": 300, "step": 5, "unit": "%", "hint": "Fahrende, drehende Plattformen und Balken", "wert": 100},
+    {"key": "world.hazards", "group": "Welt", "label": "Gefahren", "type": "toggle", "hint": "Stacheln und Drehbalken an/aus", "wert": true},
+    {"key": "world.ghost", "group": "Welt", "label": "Geist der Bestzeit", "type": "toggle", "wert": true},
+    {"key": "spiel.musik", "group": "Welt", "label": "Musik", "min": 0, "max": 100, "step": 5, "unit": "%", "wert": 50}
+  ]
+}
