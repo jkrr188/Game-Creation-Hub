@@ -143,3 +143,13 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Himmel `belfast_sunset_puresky` (siehe oben) und Böden aus der Textur-Bibliothek `assets/library/` (CC0, Quellen oben)
 - Fahrer, Strecke, Startbogen, Motorklang: eigener Code, MIT. Trikot, Hose, Banner, Banden in `Texturen/`: erzeugt mit `unity/werkzeuge/motocross-texturen.py` – CC0
 - `Texturen/spur_*`, `Texturen/wipfel_*`: gerechnet mit `unity/werkzeuge/motocross-boden.py` aus den Poly-Haven-Böden `brown_mud_dry`, `farm_soil`, `aerial_mud_1` (alle CC0) – CC0
+
+## Unity: Inselreiche (Brettspiel)
+Ordner `unity/GameCreationHub/Assets/Spiele/inselreiche/`.
+- KayKit Medieval Hexagon Pack 1.0 und KayKit Adventurers 1.0, Kay Lousberg – CC0 → Häuser, Burg, Bäume, Felsen, Schiff, Ritter (umgebaut, neue Materialien)
+- Poly Haven, Modelle – CC0: brass_candleholders, brass_goblets, book_encyclopedia_set_01, seadogs_compass, treasure_chest, ornate_medieval_dagger, magnifying_glass_01, wooden_bookshelf_worn
+- Poly Haven, Texturen – CC0: aerial_grass_rock, sparse_grass, forest_ground_04, withered_grass, aerial_rocks_02, aerial_sand, rocky_trail, burned_ground_01, wood_cabinet_worn_long, dark_paneled_wood, castle_wall_slates
+- Poly Haven, HDRI – CC0: fireplace
+- Schriften – OFL: IM Fell English SC (Igino Marini), Alegreya Sans (The Alegreya Sans Project Authors, gekürzt und umbenannt in „Insel Text“). Lizenztexte in `Resources/InselUI/`
+- Klänge – CC0: Oculus Audio Pack (Meta), Kenney Casino Audio und Impact Sounds, 80 CC0 RPG SFX (rubberduck), sfx-kit (wyzowl). Musik, Wetter und übrige Klänge: eigene Arbeit (`unity/werkzeuge/inselreiche-klang.py`)
+- Drache, Leuchtturm-Wunder, Drachenberg, Mine, Mühle, Seekarte, Messingring, Icons, Rahmen: eigene Arbeit
