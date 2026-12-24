@@ -33,3 +33,9 @@ Es gelten die Regeln und Schritte „Je Spiel“ aus `2026-12-24-drei-spiele-lap
 Ziel je Spiel: 60 Bilder/s im Schnitt bei 1920 × 1080, nie unter 45, höchstens 6,5 GB Grafikspeicher.
 
 Fehler in `Assets/Basis/Repertoire` und `Assets/Basis/Hub` nicht selbst ändern, sondern melden.
+
+## Feinschliff, wenn alle laufen
+| Spiel | Offen |
+|---|---|
+| Rallye | Felsplatten in der Wand an der Schotter-Kuppe stehen wie Regale heraus: dort weglassen oder tief einlassen (`Landschaft`, `Gewaechs.Wand`), sonst `rep:felswand_hoch`. Zuschauer durch die besseren Körper aus `Basis/Figuren` ersetzen (nah), Rückspiegel mit kleinem echten Bild oder dunkler Spiegelung, Aufkleber am Tankdeckel verschieben |
+| Häuserkampf | Autos und Trümmer: `rep:` Schutthaufen, Betonbrocken, rissiger Putz; Wracks aus `Basis/Modelle` |
