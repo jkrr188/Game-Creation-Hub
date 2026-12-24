@@ -57,8 +57,8 @@ namespace Nachtflut
             licht.transform.SetPositionAndRotation(ort, lage * Quaternion.Euler(runter * .5f, 0, 0));
             if (rand) rand.transform.SetPositionAndRotation(ort, licht.transform.rotation);
             // Dicht vor einer Wand würde der Kegel alles überstrahlen
-            bool wand = Physics.Raycast(k.position, k.forward, out var h, 6, Ebene.WELT | 1 << Ebene.TREFFER, QueryTriggerInteraction.Ignore);
-            nah = Mathf.Lerp(nah, wand ? Mathf.Clamp(h.distance / 6, .12f, 1) : 1, 1 - Mathf.Exp(-dt * 10));
+            bool wand = Physics.Raycast(k.position, k.forward, out var h, 8, Ebene.WELT | 1 << Ebene.TREFFER, QueryTriggerInteraction.Ignore);
+            nah = Mathf.Lerp(nah, wand ? Mathf.Clamp(Mathf.Pow(h.distance / 8, 1.6f), .03f, 1) : 1, 1 - Mathf.Exp(-dt * 10));
             Zeige(An && da ? nah : 0);
             if (Hordenregie.eins && Lage.spieler != null)
                 Hordenregie.eins.Horde.lampe = new Lichtkegel { an = An && da, ort = ort, richtung = lage * Vector3.forward, weit = weit, winkel = winkel };

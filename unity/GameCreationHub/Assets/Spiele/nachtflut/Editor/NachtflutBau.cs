@@ -126,21 +126,21 @@ public static class NachtflutBau
         var h = o.GetComponent<HDAdditionalLightData>();
         h.EnableShadows(true);
         h.SetShadowResolutionOverride(true);
-        h.SetShadowResolution(1024);
+        h.SetShadowResolution(512);
         return l;
     }
-    /// Kegel unter dem Lauf, dazu ein schwacher breiter Rand. Die Lampe ist auf die Nacht der Insel eingestellt (Belichtung um EV 7)
+    /// Kegel unter dem Lauf, dazu ein schwacher breiter Rand. Die Lampe ist auf die Nacht der Insel eingestellt (Belichtung um EV 6)
     static Lampe Lampenbau(Kaempfer spieler)
     {
         var o = new GameObject("Taschenlampe");
         o.transform.SetParent(welt);
         var p = o.AddComponent<Lampe>();
         p.kaempfer = spieler;
-        p.licht = Leuchte("Kegel", o.transform, LightType.Spot, new Color(1, .95f, .86f), 9000, 34, true);
-        p.licht.spotAngle = 30;
-        p.licht.innerSpotAngle = 9;
+        p.licht = Leuchte("Kegel", o.transform, LightType.Spot, new Color(1, .95f, .86f), 30000, 42, true);
+        p.licht.spotAngle = 42;
+        p.licht.innerSpotAngle = 12;
         p.licht.GetComponent<HDAdditionalLightData>().volumetricDimmer = .7f;
-        p.rand = Leuchte("Rand", o.transform, LightType.Spot, new Color(1, .93f, .84f), 420, 14, false);
+        p.rand = Leuchte("Rand", o.transform, LightType.Spot, new Color(1, .93f, .84f), 1400, 16, false);
         p.rand.spotAngle = 78;
         p.rand.innerSpotAngle = 20;
         p.rand.GetComponent<HDAdditionalLightData>().volumetricDimmer = 0;
