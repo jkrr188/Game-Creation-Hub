@@ -98,7 +98,7 @@ namespace Rallye
             if (e.taste) { bool weg = Mathf.Abs(stick) < Mathf.Abs(taste) || stick * taste < 0; taste = Geh(taste, stick, DT * (weg ? 8 : 4.2f / (1 + u / 45))); stick = taste; } else taste = stick;
             float halt = Mu * G, bogen = Mathf.Atan(Masse.RADSTAND * halt * 1.02f / (u * u)), grenze = Mathf.Min(.58f, bogen + reifen.quer * Mathf.Lerp(.95f, .72f, u / 35)) * B.lenkung;
             float beta = Drift, gegen = Mathf.Abs(beta) > .035f ? K((beta - Mathf.Sign(beta) * .035f) * (.35f + B.stabil * .85f), -.5f, .5f) : 0; // Räder in Fahrtrichtung drehen
-            float ziel = K(stick * grenze + (tempo > 4 ? gegen : 0), -.62f, .62f); bool zurueck = Mathf.Abs(ziel) < Mathf.Abs(lenk) || ziel * lenk < 0;
+            float ziel = K(stick * grenze + (tempo > 4 && !hand ? gegen : 0), -.62f, .62f); bool zurueck = Mathf.Abs(ziel) < Mathf.Abs(lenk) || ziel * lenk < 0;
             lenk = Geh(lenk, ziel, DT * (3.2f / (1 + u / 30)) * (zurueck ? 2 : 1) * Mathf.Max(.7f, B.lenkung));
         }
 
@@ -157,7 +157,7 @@ namespace Rallye
             if (boden > 1 && tempo > 4)
             {
                 float soll = K(tempo * Mathf.Tan(lenk) / Masse.RADSTAND, -Mu * G / tempo, Mu * G / tempo), mehr = w.y - soll; if (w.y * mehr < 0 && Mathf.Abs(Drift) < .1f) mehr *= .35f;
-                M -= oben * (TRAEGHEIT.y * mehr * (hand ? .4f : 1 + B.stabil * 4.4f));
+                M -= oben * (TRAEGHEIT.y * mehr * (hand ? .12f : 1 + B.stabil * 4.4f));
             }
             if (luft) { var auf = Vector3.Cross(oben, normal[0] * .6f + new Vector3(0, .4f, 0)); M += auf * 2600 - new Vector3(w.x, 0, w.z) * 900 + oben * (TRAEGHEIT.y * (.5f + B.stabil) * (4.5f * K(Drift, -.6f, .6f) - 2.6f * w.y)); } // in der Luft dreht sich die Nase ruhig in Flugrichtung und Hang
             Rumpf(ref F, ref M, oben);

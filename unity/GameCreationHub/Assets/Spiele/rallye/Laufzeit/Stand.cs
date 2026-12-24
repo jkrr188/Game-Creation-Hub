@@ -7,6 +7,8 @@ namespace Rallye
     {
         public const float RADSTAND = 2.55f, SPUR = 1.56f, RAD = .325f, VORN = 1.21f, HINTEN = RADSTAND - VORN;
         public const float LAENGE = 4.15f, BREITE = 1.84f, HOEHE = 1.38f;
+        /// Kameras im Wagen (Ursprung wie Stand.ort). Hat der Wagen Kinder namens „Auge“ oder „Haube“, gelten deren Lagen statt dieser Werte
+        public static readonly Vector3 AUGE = new(-.36f, 1.10f, -.18f), HAUBE = new(0, 1.12f, .62f);
         /// Radmitte im Wagen bei Federweg 0 (steht ruhig). Bei Federweg f rückt das Rad um f nach oben
         public static Vector3 Radmitte(int i) => new((i & 1) == 0 ? -SPUR / 2 : SPUR / 2, RAD, i < 2 ? VORN : -HINTEN);
     }
