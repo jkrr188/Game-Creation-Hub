@@ -1,4 +1,4 @@
-<!-- Kampftest ohne Unity, in diesem Ordner: dotnet run -c Release [alles | taktik | duell | m1 | faelle], KAMPF_LOG=1 nennt Hänger und Rucke einzeln -->
+<!-- Kampftest ohne Unity, in diesem Ordner: dotnet run -c Release [alles | taktik | duell | m1 | faelle | einsaetze], KAMPF_LOG=1 nennt Hänger und Rucke einzeln -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -16,5 +16,19 @@
     <Compile Include="*.cs"/>
     <Compile Include="$(Kampf)/Vertrag.cs;$(Kampf)/Gegner.cs;$(Kampf)/Koerper.cs"/>
     <Compile Include="$(Kampf)/KI/Taktik.cs;$(Kampf)/KI/Deckungspunkt.cs;$(Kampf)/KI/IUmwelt.cs;$(Kampf)/KI/Fuehrung.cs;$(Kampf)/KI/Hirn.cs"/>
+    <Compile Include="$(Kampf)/KampfDaten.cs;$(Kampf)/Trefferzone.cs;$(Kampf)/KI/Begleitkopf.cs;$(Kampf)/KI/Begleiter.cs"/>
+    <Compile Include="$(Kampf)/Einsatz/Einsatz.cs"/>
+    <Compile Include="$(Kampf)/Einsatz/Mission.cs"/>
+    <Compile Include="$(Kampf)/Einsatz/MissionsWerte.cs"/>
+    <Compile Include="$(Kampf)/Einsatz/Zielkette.cs"/>
+    <Compile Include="$(Kampf)/Einsatz/Karte.cs"/>
+    <Compile Include="$(Kampf)/Einsatz/Wertung.cs"/>
+    <Compile Include="$(Kampf)/Einsatz/Fortschritt.cs"/>
+    <Compile Include="$(Kampf)/Einsatz/Fahrzeug.cs"/>
+    <Compile Include="$(Kampf)/Einsatz/Nachrueck.cs"/>
+    <Compile Include="$(Kampf)/Einsatz/Plaetze.cs"/>
+    <Compile Include="$(Kampf)/Einsatz/Sprengsatz.cs"/>
+    <Compile Include="$(Kampf)/Einsatz/Munitionskiste.cs"/>
+    <Compile Include="../../GameCreationHub/Assets/Spiele/haeuserkampf/Laufzeit/Mission2.cs;../../GameCreationHub/Assets/Spiele/haeuserkampf/Laufzeit/Mission3.cs;../../GameCreationHub/Assets/Spiele/haeuserkampf/Laufzeit/Mission4.cs"/>
   </ItemGroup>
 </Project>
