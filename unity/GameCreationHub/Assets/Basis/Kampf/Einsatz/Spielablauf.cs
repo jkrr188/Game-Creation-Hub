@@ -61,7 +61,7 @@ namespace Kampf
             Einstellungen.Lade(KampfDaten.SpielerW.fov, !Pruefung);
             Regler();
             HubWerte.Geaendert += Regler;
-            Ausruestung = new Ausruestung(Stand, KampfDaten.SpielerW.loadout);
+            Ausruestung = new Ausruestung(Stand, KampfDaten.SpielerW.loadout, KampfDaten.eins.aufsaetze.text);
             Grafikstufe.Setze(kamera, Einstellungen.grafik);
             Menue = new Menue { stand = Stand, ausruestung = Ausruestung };
             Menue.Starten = (m, weiter) => Lade(m, weiter);

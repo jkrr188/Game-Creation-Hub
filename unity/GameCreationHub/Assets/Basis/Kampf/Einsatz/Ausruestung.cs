@@ -8,7 +8,7 @@ namespace Kampf
     /// Waffenschrank ohne Bild: Was gibt es, was ist frei, was ist dabei? (wie src/kit/foot/schrank.js)
     public class Ausruestung
     {
-        public class Aufsatz { public string id, name, platz, hinweis; public string[] passt; public AufsatzWerte werte; }
+        public class Aufsatz { public string id, name, platz, hinweis; public string[] passt; public JObject werte; }
 
         public readonly string[] schrank;
         public readonly int max;
@@ -19,19 +19,22 @@ namespace Kampf
         readonly Fortschritt stand;
         readonly JObject werk;
 
-        public Ausruestung(Fortschritt f, JObject loadout)
+        /// aufsatzText = aufsaetze.json roh: „Name“ (Kennung) und „name“ (Anzeige) unterscheiden sich nur in der Größe des N,
+        /// KampfDaten.Aufsaetze wirft beides zusammen
+        public Ausruestung(Fortschritt f, JObject loadout, string aufsatzText)
         {
             stand = f;
             werk = loadout;
             schrank = Liste(loadout["schrank"]) ?? KampfDaten.Waffen.Keys.ToArray();
             max = (int?)loadout["max"] ?? 3;
-            foreach (var a in KampfDaten.Aufsaetze.Values)
-                aufsaetze.Add(new Aufsatz { id = a.id, werte = a, name = Wort(a, "name"), platz = Wort(a, "platz"), hinweis = Wort(a, "hint"), passt = Liste(Hol(a, "fits")) ?? Array.Empty<string>() });
+            foreach (JObject a in JArray.Parse(aufsatzText))
+                aufsaetze.Add(new Aufsatz { id = Wort(a, "Name"), werte = a, name = Wort(a, "name"), platz = Wort(a, "platz"), hinweis = Wort(a, "hint"), passt = Liste(a["fits"]) ?? Array.Empty<string>() });
             Lade();
         }
         static string[] Liste(JToken t) => t is JArray a ? a.Select(x => (string)x).ToArray() : null;
-        static JToken Hol(AufsatzWerte a, string k) => a.rest != null && a.rest.TryGetValue(k, out var t) ? t : null;
-        static string Wort(AufsatzWerte a, string k) => (string)Hol(a, k) ?? "";
+        static string Wort(JObject a, string k) => (string)a[k] ?? "";
+        /// Anzeigename zu einer Aufsatz-Kennung
+        public string Aufsatzname(string id) => aufsaetze.Find(a => a.id == id)?.name ?? id;
 
         void Lade()
         {
@@ -45,6 +48,7 @@ namespace Kampf
                 var l = new HashSet<string>();
                 if (stand.stand.aufsaetze.TryGetValue(w, out var alt)) foreach (string a in alt) l.Add(a);
                 else if (werk[w] is JObject o) foreach (var p in o.Properties()) if (p.Value.Type == JTokenType.Boolean && (bool)p.Value) l.Add(p.Name);
+                if (w == "scharfschuetze" && !stand.stand.aufsaetze.ContainsKey(w)) l.Add("zielfernrohr"); // ab Werk
                 l.RemoveWhere(a => !AufsatzFrei(a));
                 an[w] = l;
             }
@@ -93,7 +97,7 @@ namespace Kampf
         void Merke()
         {
             stand.stand.waffen = dabei.ToList();
-            foreach (var (w, l) in an) stand.stand.aufsaetze[w] = l.ToList();
+            foreach (var (w, l) in an) if (Frei(w)) stand.stand.aufsaetze[w] = l.ToList();
             stand.Sichere();
         }
 
@@ -108,7 +112,7 @@ namespace Kampf
             };
             if (ohne) return v;
             foreach (var a in aufsaetze)
-                if (an[waffe].Contains(a.id) && Hol(a.werte, feld) is JValue { Type: JTokenType.Float or JTokenType.Integer } f) v *= (float)f;
+                if (an[waffe].Contains(a.id) && a.werte[feld] is JValue { Type: JTokenType.Float or JTokenType.Integer } f) v *= (float)f;
             return v;
         }
     }

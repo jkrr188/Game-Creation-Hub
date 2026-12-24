@@ -13,6 +13,9 @@ namespace Kampf
             float mx = B / 2, my = H / 2;
             float not = Mathf.Clamp01((.38f - d.leben01) / .38f);
             if (not > 0) Form("rand", new Rect(0, 0, B, H), new Color(.55f, .03f, .02f, .85f * not));
+            // Dunkler Verlauf oben, sonst gehen Kompass und Ziele im hellen Himmel unter
+            float oben = 130 + 230 * d.bannerDa;
+            Form("unten", new Rect(0, 0, B, oben), Color.black.Mit(.55f + .1f * d.bannerDa), 180);
             Fadenkreuz(d, mx, my);
             Wunden(d, mx, my);
             foreach (var m in d.marken) Marke(m);
@@ -59,7 +62,7 @@ namespace Kampf
         {
             var c = m.gegner ? Rot : Signal;
             // In Blickmitte zurückhaltend, damit die Marke nie das Ziel verdeckt
-            float a = Mathf.Lerp(.95f, .4f, m.blickNaehe);
+            float a = Mathf.Lerp(.95f, .5f, m.blickNaehe);
             if (m.rand)
             {
                 Form("dreieck", new Rect(m.ort.x - 11, m.ort.y - 11, 22, 22), c.Mit(a), m.winkel);
@@ -153,7 +156,7 @@ namespace Kampf
             if (d.bannerDa > 0)
             {
                 Text(mx, 172, d.bannerTitel, 40, Papier.Mit(d.bannerDa), Schnitt.Fett, Rand.Mitte, true);
-                Text(mx, 214, d.bannerText, 23, Papier.Mit(.88f * d.bannerDa), Schnitt.Normal, Rand.Mitte, true);
+                Text(mx, 214, d.bannerText, 23, Papier.Mit(.95f * d.bannerDa), Schnitt.Halbfett, Rand.Mitte, true);
             }
             if (d.balken >= 0)
             {

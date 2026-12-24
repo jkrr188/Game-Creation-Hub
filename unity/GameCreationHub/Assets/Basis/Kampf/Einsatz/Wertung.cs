@@ -27,7 +27,6 @@ namespace Kampf
         public List<string> neu = new();
         public bool hatCheckpoint;
 
-        static readonly CultureInfo DE = CultureInfo.GetCultureInfo("de-DE");
         public static string Uhr(float sek)
         {
             int s = Mathf.Max(0, Mathf.RoundToInt(sek));
@@ -58,7 +57,7 @@ namespace Kampf
             int summe = 0;
             foreach (var q in e.zeilen) summe += q.punkte;
             e.punkte = Mathf.RoundToInt(summe * faktor);
-            if (!Mathf.Approximately(faktor, 1)) Zeile("Schwierigkeit", "×" + faktor.ToString("0.0", DE).Replace('.', ','), e.punkte - summe);
+            if (!Mathf.Approximately(faktor, 1)) Zeile("Schwierigkeit", "×" + faktor.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ','), e.punkte - summe);
             // Die Sterne messen die Leistung vor dem Stufen-Faktor
             e.sterne = !geschafft ? 0 : summe >= m.par.punkte ? 3 : summe >= .6f * m.par.punkte ? 2 : 1;
             e.text = geschafft ? m.epilog : GrundText(grund);

@@ -228,6 +228,7 @@ namespace Kampf
         /// Zählt für jedes aktive Sammel-Ziel mit diesem tag; fertig wird es im nächsten Tick
         public bool Sammle(string tag, int n = 1)
         {
+            if (!Laeuft) return false;
             bool etwas = false;
             foreach (var z in ziele)
             {
@@ -235,7 +236,7 @@ namespace Kampf
                 z.t += n;
                 etwas = true;
             }
-            return Laeuft && etwas;
+            return etwas;
         }
 
         void Abschluss(Ziel z)
@@ -245,9 +246,10 @@ namespace Kampf
             post.Enqueue(() => ZielFertig?.Invoke(z.werte, Stand.Geschafft));
             // Der Zwischenstand trägt schon die nächsten Ziele und geht vor deren Meldung hinaus
             var danach = new List<ZielWerte>();
+            void Melde() { foreach (var w in danach) post.Enqueue(() => ZielAktiv?.Invoke(w)); }
             while (Laeuft && gruppen[gruppe].TrueForAll(q => q.werte.optional || q.stand == Stand.Geschafft))
             {
-                if (++gruppe >= gruppen.Count) { gruppe = gruppen.Count - 1; Ende(true, null); return; }
+                if (++gruppe >= gruppen.Count) { gruppe = gruppen.Count - 1; Melde(); Ende(true, null); return; }
                 foreach (var q in gruppen[gruppe]) if (Beginne(q)) danach.Add(q.werte);
             }
             if (z.werte.checkpoint)
@@ -255,7 +257,7 @@ namespace Kampf
                 var s = Merke();
                 post.Enqueue(() => Checkpoint?.Invoke(s));
             }
-            foreach (var w in danach) post.Enqueue(() => ZielAktiv?.Invoke(w));
+            Melde();
         }
         void Verfehlt(Ziel z, string warum)
         {

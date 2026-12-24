@@ -161,7 +161,7 @@ namespace Kampf
         // ---------- Pause ----------
         void Pause()
         {
-            Flaeche(new Rect(0, 0, B, H), Color.black.Mit(.38f));
+            Flaeche(new Rect(0, 0, B, H), Color.black.Mit(.64f));
             Feld(LINKS);
             Text(X - 3, 104, "Pause", 68, Papier, Schnitt.Fett);
             Text(X, 160, K.missionen[mission].name, 21, Papier.Mit(.7f));
@@ -309,7 +309,7 @@ namespace Kampf
             float mit = ausruestung.Wert(waffe, feld), ohne = ausruestung.Wert(waffe, feld, true);
             float v = Mathf.Clamp01(anteil(mit)), v0 = Mathf.Clamp01(anteil(ohne));
             Text(x, y, name, 21, Papier.Mit(.85f));
-            var r = new Rect(x + 170, y - 3, 380, 6);
+            var r = new Rect(x + 170, y - 3, Mathf.Min(380, B - x - 380), 6);
             Flaeche(r, Papier.Mit(.2f));
             Flaeche(new Rect(r.x, r.y, r.width * Mathf.Min(v, v0), r.height), Papier);
             // Was die Aufsätze ausmachen, in der Akzentfarbe
@@ -329,7 +329,7 @@ namespace Kampf
             Text(X - 3, y, e.geschafft ? "Einsatz geschafft" : "Einsatz gescheitert", 58, e.geschafft ? Papier : Rot, Schnitt.Fett);
             y += 48;
             if (!string.IsNullOrEmpty(e.text)) y += Absatz(X, y, BREIT - 2 * X, e.text, 23, Papier.Mit(.85f));
-            y += 26;
+            y += e.geschafft ? 26 : 52;
             if (e.geschafft)
             {   // die Sterne kommen nacheinander
                 for (int i = 0; i < 3; i++)
@@ -368,11 +368,11 @@ namespace Kampf
             if (Zeile(y + 116, BREIT, "Waffenschrank")) { Oeffne(Seite.Schrank); return; }
             if (Zeile(y + 174, BREIT, "Zur Missionswahl")) ZurWahl?.Invoke();
         }
-        static string Nenne(string schluessel)
+        string Nenne(string schluessel)
         {
             string id = schluessel[(schluessel.IndexOf(':') + 1)..];
             if (schluessel.StartsWith("waffe:") && KampfDaten.Waffen.TryGetValue(id, out var w)) return w.name;
-            return KampfDaten.Aufsaetze.TryGetValue(id, out var a) && a.rest != null && a.rest.TryGetValue("name", out var n) ? (string)n : id;
+            return ausruestung.Aufsatzname(id);
         }
     }
 }
