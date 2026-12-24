@@ -2,23 +2,34 @@ using System;
 using Basis.Ton;
 using UnityEngine;
 
-/// Mischt den Einzylinder (Basis/Ton/MotorKlang) mit Reifen, Wind, Aufprall und Sturz (Basis/Ton/FahrKlang)
+/// Klang des eigenen Motorrads. Gerechnet wird alles in Basis/Ton/MotorradMischung; hier kommen nur die Werte aus dem Spiel hinein
 [RequireComponent(typeof(AudioSource))]
 public class Motorklang : MonoBehaviour
 {
     public volatile float drehzahl = .2f, gas, tempo, schlupf, laut = .5f; public volatile bool boden = true, schaltet; public volatile float pegel, spitze; // zum Prüfen
-    volatile MotorKlang motor; FahrKlang fahrt; float[] puffer; float leise; bool schaltete;
-    void Awake()
+    /// innen: 1 = Ego-Sicht (Helm), 0 = Außenkamera · whip: Querlage in der Luft in Bogenmaß (Fahrwerk.Whip)
+    public volatile float innen, whip;
+    volatile MotorradMischung klang;
+    void Awake() { Neu(); AudioSettings.OnAudioConfigurationChanged += Umgesteckt; }
+    void OnDestroy() => AudioSettings.OnAudioConfigurationChanged -= Umgesteckt;
+    void Umgesteckt(bool geraet) => Neu(); // anderes Ausgabegerät: Unity hält alle Quellen an, die Abtastrate kann neu sein
+    void Neu()
     {
-        int sr = AudioSettings.outputSampleRate; puffer = new float[8192]; fahrt = new FahrKlang(sr, 3); motor = new MotorKlang(sr, 450, 7);
+        klang = new MotorradMischung(AudioSettings.outputSampleRate, 450, 7);
         var a = GetComponent<AudioSource>(); a.spatialBlend = 0; a.loop = true; a.playOnAwake = true; if (!a.isPlaying) a.Play();
     }
-    public void Aufprall(float a) => fahrt?.Aufprall(a); public void Sturz() => fahrt?.Sturz();
+    public void Aufprall(float a) => klang?.Aufprall(a); public void Sturz() => klang?.Sturz();
+    // Audio-Faden: keine Unity-Aufrufe, kein neuer Speicher
     void OnAudioFilterRead(float[] o, int kan)
     {
-        var m = motor; if (m == null || o.Length / kan > puffer.Length) return; int n = o.Length / kan;
-        bool wechsel = schaltet; if (wechsel && !schaltete) m.Schalten(); schaltete = wechsel; m.Setze(m.AusAnteil(drehzahl), gas, boden ? gas : 0); fahrt.Tempo = tempo; fahrt.Schlupf = schlupf; fahrt.Boden = boden;
-        var teil = new Span<float>(puffer, 0, n); m.Fuelle(teil);
-        for (int i = 0; i < n; i++) { leise += (laut - leise) * .0008f; float y = (float)Math.Tanh((teil[i] * .85f + fahrt.Naechster()) * 1.15f) * leise; pegel += (y * y - pegel) * .0002f; if (y > spitze) spitze = y; for (int k = 0; k < kan; k++) o[i * kan + k] += y; }
+        var m = klang; if (m == null || kan < 1) return;
+        m.Drehzahl = drehzahl; m.Gas = gas; m.Tempo = tempo; m.Schlupf = schlupf; m.Boden = boden; m.Schaltet = schaltet; m.Laut = laut; m.Innen = innen; m.Whip = whip;
+        float p = pegel, s = spitze;
+        for (int i = 0; i + kan <= o.Length; i += kan)
+        {
+            m.Naechster(out float l, out float r); float y = (l + r) * .5f; p += (y * y - p) * .0002f; s = Math.Max(s, Math.Max(Math.Abs(l), Math.Abs(r)));
+            if (kan == 1) o[i] += y; else for (int k = 0; k < kan; k++) o[i + k] += (k & 1) == 0 ? l : r;
+        }
+        pegel = p; spitze = s;
     }
 }

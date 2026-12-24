@@ -9,7 +9,7 @@ namespace Basis.Ton
     ///
     /// Aufbau: Ein Arbeitsspiel (zwei Kurbelumdrehungen) läuft als Phase 0…1. Bei 0 öffnet das Auslassventil
     /// und gibt einen Druckstoß ab, deshalb ist die Grundfrequenz Drehzahl / 120. Der Stoß läuft durch
-    /// Krümmer und Dämpfer (zwei Laufzeit-Schleifen). Dazu kommen Ansaugen, Ventiltrieb und Fehlzündungen.
+    /// Krümmer und Dämpfer (zwei Laufzeit-Schleifen). Dazu kommen das Prasseln am Ventil, Ansaugen, Ventiltrieb und Fehlzündungen.
     /// Jedes Arbeitsspiel fällt etwas anders aus, sonst klingt es nach Tongenerator.
     ///
     /// Threads: Setze, Schalten und An dürfen aus jedem Thread kommen. Fuelle und Multipliziere
@@ -43,16 +43,18 @@ namespace Basis.Ton
         float schaltZeit, begrenzerUhr, begrenzerFaktor = 1f, nachbrand, gasSpitze;
         bool begrenzerSperrt, warAus;
         float knallIn = -1f, knallStaerke;
+        float gasTraeg, biss;                // biss: 1 = Klappe gerade aufgerissen, klingt nach etwa 0,2 s ab
+        float wechsel = 0.07f; bool zweiter; // jede zweite Zündung etwas schwächer: das Knurren unter Last
 
         // ---- Klangquellen ----
         Stoss bauch, front, knall;
-        float schubRauschen, knallHuelle, tickHuelle, rausch1, klackHuelle;
-        readonly float kKnall, kTick, kKlack, kStroemung, rauschMass;
+        float schubRauschen, rissHuelle, rissZiel, kRiss, knallHuelle, tickHuelle, rausch1, klackHuelle;
+        readonly float kKnall, kTick, kKlack, kStroemung, kRissAuf, rauschMass;
         float pfeifPhase;
 
         // ---- Rohre und Filter ----
         readonly Rohr kruemmer, daempfer;
-        Filter blech, luftkasten, trichter, zisch, tick1, tick2, tick3, klack;
+        Filter blech, riss, luftkasten, trichter, zisch, tick1, tick2, tick3, klack;
         float tief1, tief2, kTief, hochEin, hochAus, ansaugTief;
         readonly float kHoch;
 
@@ -91,6 +93,8 @@ namespace Basis.Ton
             kTick = Glaettung(0.0009f);
             kKlack = Glaettung(0.006f);
             kStroemung = Glaettung(0.000035f);
+            kRissAuf = Glaettung(0.00012f);
+            kRiss = Glaettung(0.002f);
             rauschMass = (float)Math.Sqrt(rate / 48000f);   // gleich lautes Rauschen bei jeder Abtastrate
             kHoch = Glaettung(1f / (6.2832f * 32f));
 
@@ -101,7 +105,8 @@ namespace Basis.Ton
             tick2.Stelle(3150f, 9f, rate);
             tick3.Stelle(5300f, 8f, rate);
             klack.Stelle(420f, 3f, rate);
-            blech.Stelle(1120f / rohr, 1.5f, rate);
+            blech.Stelle(1120f / rohr, 0.9f, rate);
+            riss.Stelle(1750f / rohr, 0.55f, rate);
 
             Setze(Leerlauf, 0f, 0f);
             LiesStellung();
@@ -212,13 +217,20 @@ namespace Basis.Ton
             knallHuelle -= knallHuelle * kKnall;
             float schlag = knall.Naechster() + rausch1 * knallHuelle * 1.3f;
 
-            float nachKruemmer = kruemmer.Naechster(strom + schubRauschen + schlag * 0.45f);
+            // Riss: Das Gas verlässt das Ventil mit Schallgeschwindigkeit. Dieses kurze Prasseln je Zündung
+            // macht aus dem Brummen ein Knattern; ohne es verschmelzen die Stöße oben zu einem Ton
+            rissZiel -= rissZiel * kRiss;
+            rissHuelle += (rissZiel - rissHuelle) * kRissAuf;
+            float prasseln = riss.Band(weiss * rissHuelle);
+
+            float nachKruemmer = kruemmer.Naechster(strom + schubRauschen + schlag * 0.45f + prasseln * 0.35f);
             float nachDaempfer = daempfer.Naechster(nachKruemmer + schlag * 0.8f);
-            float auspuff = nachDaempfer + blech.Band(nachDaempfer) * 0.75f;
+            float auspuff = nachDaempfer + blech.Band(nachDaempfer) * 0.6f + prasseln * 1.5f + schlag * 0.35f;
             hochEin += (auspuff - hochEin) * kHoch;
             auspuff -= hochEin;
             // Laute Druckwellen steilen sich im Rohr auf: mit Last wird der Klang rauer, nicht nur lauter
-            auspuff = Weich(auspuff * mTreib);
+            auspuff *= mTreib;
+            auspuff = Weich(auspuff * (1f + 0.22f * Weich(auspuff)));   // Überdruck steiler als Unterdruck
             tief1 += (auspuff - tief1) * kTief;
             tief2 += (tief1 - tief2) * kTief;
 
@@ -240,7 +252,7 @@ namespace Basis.Ton
 
             float summe = tief2 * 0.92f + ansaug + mechanik;
             hochAus += (summe - hochAus) * kHoch;
-            return Weich((summe - hochAus) * 1.12f) * pegel;
+            return Weich((summe - hochAus) * 0.95f) * pegel;
         }
 
         // Einmal je Arbeitsspiel, genau wenn das Auslassventil öffnet: Zündet es, und wie kräftig?
@@ -260,6 +272,12 @@ namespace Basis.Ton
             float g = 1f - (1f - gas) * (1f - gas);                 // die Klappe wirkt am Anfang am stärksten
             fuellung = zu + (offen - zu) * g;
             fuellung *= 1f + Rauschen() * (0.18f - 0.05f * ruhe);
+
+            // Die Spülung schwankt mit jedem zweiten Spiel, bei hoher Drehzahl und offener Klappe am stärksten
+            zweiter = !zweiter;
+            wechsel = Klemme(wechsel + Rauschen() * 0.012f, 0.03f, 0.13f);
+            fuellung *= 1f + (zweiter ? wechsel : -wechsel) * ruhe * (0.4f + 0.6f * gas);
+            fuellung *= 1f + 0.30f * biss;                          // Beschleunigerpumpe: fettes Gemisch beim Aufreißen
 
             bool schieben = gas < 0.10f && anteil > 0.32f;
             if (schieben && Zufall01() < 0.22f) fuellung *= 0.35f;  // Aussetzer: Gemisch zu mager
@@ -286,7 +304,7 @@ namespace Basis.Ton
             else if (warAus && gas > 0.3f)
             {
                 fuellung *= 1.22f;                                  // unverbrannter Rest zündet mit
-                if (Zufall01() < 0.6f) PlaneKnall(0.10f + 0.25f * Zufall01(), dauer * 0.3f);
+                if (Zufall01() < 0.75f) PlaneKnall(begrenzerFaktor < 0.99f ? 0.30f + 0.45f * Zufall01() : 0.12f + 0.28f * Zufall01(), dauer * 0.3f);
             }
             warAus = aus;
 
@@ -295,6 +313,8 @@ namespace Basis.Ton
             float f = Math.Max(0f, fuellung);
             bauch.Anstossen(f * 0.95f, 0.00020f + kurbel * 0.85f, rate);
             front.Anstossen(f * (0.30f + 0.65f * f) * (1f + 0.35f * Rauschen()), (0.00030f - 0.00016f * Math.Min(1f, f)) * (1f + 0.25f * Rauschen()), rate);
+            rissZiel = Math.Min(1.1f, rissZiel + f * f * (0.16f + 0.62f * gas + 0.40f * biss) * (1f + 0.30f * Rauschen()));
+            kRiss = 1f - (float)Math.Exp(-dt / Math.Min(0.0024f, dauer * 0.13f));
 
             // ---- Knallen beim Gaswegnehmen: Restgemisch verbrennt im heißen Auspuff ----
             if (schieben && an)
@@ -303,7 +323,7 @@ namespace Basis.Ton
                 if (knallIn < 0f && Zufall01() < chance)
                 {
                     float w = Zufall01();
-                    PlaneKnall((0.14f + 0.80f * w * w * w) * (0.45f + 0.55f * nachbrand), dauer * (0.15f + 0.8f * Zufall01()));
+                    PlaneKnall((0.20f + 1.25f * w * w * w) * (0.45f + 0.55f * nachbrand), dauer * (0.15f + 0.8f * Zufall01()));
                 }
             }
         }
@@ -332,6 +352,8 @@ namespace Basis.Ton
             const float r = Regeltakt;
             if (klackHuelle < 1e-9f) klackHuelle = 0f;      // sehr kleine Zahlen bremsen die CPU
             if (knallHuelle < 1e-9f) knallHuelle = 0f;
+            if (rissZiel < 1e-9f) rissZiel = 0f;
+            if (rissHuelle < 1e-9f) rissHuelle = 0f;
             if (tickHuelle < 1e-9f) tickHuelle = 0f;
 
             int wunsch = Volatile.Read(ref schaltWunsch);
@@ -346,8 +368,12 @@ namespace Basis.Ton
             float anteil = Klemme(drehzahl / Begrenzer, 0f, 1f);
             bool zuendetNicht = schaltZeit > 0f || begrenzerSperrt;
 
+            gasTraeg += (gas - gasTraeg) * r * dt / 0.12f;
+            float ruck = Klemme((gas - gasTraeg - 0.08f) * 1.8f, 0f, 1f);
+            biss = ruck > biss ? ruck : biss - biss * r * dt / 0.11f;
+
             // Ohne Zündung fällt die Drehzahl hörbar ab, danach zieht sie wieder an
-            begrenzerFaktor += ((begrenzerSperrt ? 0.955f : 1f) - begrenzerFaktor) * r * dt / 0.022f;
+            begrenzerFaktor += ((begrenzerSperrt ? 0.94f : 1f) - begrenzerFaktor) * r * dt / 0.022f;
 
             // Nachbrand lädt sich unter Gas auf und entlädt sich beim Schieben
             gasSpitze = Math.Max(gas, gasSpitze - r * dt / 0.35f);
@@ -357,15 +383,15 @@ namespace Basis.Ton
             // Heißes Gas trägt den Schall schneller: unter Last rücken die Rohrtöne nach oben
             float waerme = 0.35f * anteil + 0.65f * gas * (0.4f + 0.6f * last);
             float schall = 470f + 110f * waerme;
-            kruemmer.Stelle(2f * 0.98f * rohr / schall, 0.66f, 0.30f + 0.18f * waerme);
-            daempfer.Stelle(2f * 0.37f * rohr / schall, 0.30f, 0.34f + 0.20f * waerme);
+            kruemmer.Stelle(2f * 0.98f * rohr / schall, 0.54f, 0.24f + 0.16f * waerme);
+            daempfer.Stelle(2f * 0.37f * rohr / schall, 0.24f, 0.30f + 0.18f * waerme);
 
-            float hell = 1500f + 1500f * anteil + 4300f * gas * (0.45f + 0.55f * last);
-            kTief = 1f - (float)Math.Exp(-6.2832f * Math.Min(hell, rate * 0.4f) * dt);
+            float hell = 1500f + 1500f * anteil + 4600f * gas * (0.45f + 0.55f * last) + 1800f * biss;
+            kTief = 1f - (float)Math.Exp(-6.2832f * Math.Min(hell, Math.Min(9000f, rate * 0.4f)) * dt);
 
             zSchub = 0.6f + 1.3f * gas;
             zTreib = 0.62f + 0.16f * gas * (0.35f + 0.65f * last);
-            zAnsaug = zuendetNicht ? 0.06f : (0.16f + 0.84f * gas) * (0.30f + 0.70f * anteil) * 0.62f;
+            zAnsaug = zuendetNicht ? 0.06f : (0.14f + 0.86f * gas) * (0.30f + 0.70f * anteil) * (0.70f + 0.25f * biss);
             // Je weiter die Klappe offen ist, desto höher schwingt der Luftkasten
             luftkasten.Stelle((165f + 130f * gas + 45f * anteil) / rohr, 2.2f, rate);
             trichter.Stelle((520f + 260f * gas) / rohr, 2.0f, rate);
