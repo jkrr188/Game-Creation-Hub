@@ -290,20 +290,20 @@ namespace Falllinie
             // Mittag im Wald: hell, harte Lichtflecken, klare Sicht
             1 => new()
             {
-                bild = MOTO + "/Material/Himmel/mittag_huegel/mittag_huegel_4k.hdr", sonne = new(44, 128, 0), farbe = new(1, .95f, .87f), lux = 78000, himmel = 15000, sicht = 3200, nebelboden = tal, nebelhoehe = tal + 700,
-                dunst = new(.90f, .95f, 1), dunstlicht = new(.93f, .97f, 1), waerme = 3, schatten = 85, belichtung = .75f, hell = new(9.0f, 14.2f), kontrast = 8, saettigung = 2,
+                bild = MOTO + "/Material/Himmel/mittag_huegel/mittag_huegel_4k.hdr", sonne = new(44, 128, 0), farbe = new(1, .95f, .87f), lux = 78000, himmel = 19000, schattenlicht = 1.7f, sicht = 3200, nebelboden = tal, nebelhoehe = tal + 700,
+                dunst = new(.90f, .95f, 1), dunstlicht = new(.93f, .97f, 1), waerme = 3, schatten = 70, belichtung = 1.0f, hell = new(9.0f, 14.2f), kontrast = 8, saettigung = 2,
             },
             // Abend: tiefe, warme Sonne wie beim Motocross
             2 => new()
             {
                 sonne = new(15, 152, 0), farbe = new(1, .77f, .52f), lux = 42000, himmel = 7000, sicht = 2300, nebelboden = tal, nebelhoehe = tal + 480,
-                waerme = 7, schatten = 85, belichtung = .95f, hell = new(8.4f, 13.3f), kontrast = 6, saettigung = 0,
+                waerme = 7, schatten = 70, belichtung = .95f, hell = new(8.4f, 13.3f), kontrast = 6, saettigung = 0,
             },
             // Morgennebel: kühles Licht, im Tal liegt ein Nebelmeer, oben schaut man darüber hinweg
             _ => new()
             {
                 sonne = new(20, 222, 0), farbe = new(1, .88f, .74f), lux = 34000, himmel = 8500, sicht = 420, nebelboden = tal + 10, nebelhoehe = tal + 150,
-                dunst = new(.93f, .96f, 1), dunstlicht = new(.96f, .97f, 1), waerme = -3, schatten = 85, belichtung = .95f, hell = new(8.3f, 13.2f), kontrast = 5, saettigung = -4,
+                dunst = new(.93f, .96f, 1), dunstlicht = new(.96f, .97f, 1), waerme = -3, schatten = 70, belichtung = .95f, hell = new(8.3f, 13.2f), kontrast = 5, saettigung = -4,
             },
         };
 

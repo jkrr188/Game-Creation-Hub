@@ -118,10 +118,10 @@ namespace Falllinie
                     }
                     return (Back(f, $"{b}_{i}"), Stoff(f, x => x.StartsWith("fichte_stamm") ? b + "_stamm" : x), bis);
                 }
-                // Der Wald steht viel dichter am Weg als beim Motocross, deshalb kommen die einfacheren Stufen früher
+                // Der Wald steht viel dichter am Weg als beim Motocross, deshalb kommen die einfacheren Stufen früher. Werte müssen unter 1 liegen und fallen, sonst zeigt Unity immer die volle Stufe
                 bool alt = !b.Contains("jung");
                 var l3 = S(3, .003f);
-                nah.Add(Vorlage(b, S(0, alt ? 1.4f : .95f), S(1, alt ? .78f : .48f), S(2, alt ? .31f : .19f), l3));
+                nah.Add(Vorlage(b, S(0, alt ? .995f : .97f), S(1, alt ? .92f : .60f), S(2, alt ? .52f : .32f), l3));
                 fern.Add(Speichern(Teil(b + "_weit", l3.Item1, l3.Item2, false)));
             }
             var felsen = new List<GameObject>();
@@ -129,7 +129,8 @@ namespace Falllinie
                 foreach (var (k, f) in Lies(g).OrderBy(x => x.Key, StringComparer.Ordinal))
                     felsen.Add(Vorlage(k, (Back(f, k, true, 5), new[] { Stoffe.Hol(g) }, .014f)));
             var farn = Lies("farn").OrderBy(x => x.Key, StringComparer.Ordinal)
-                .Select(x => Vorlage(x.Key, (Back(x.Value, x.Key), new[] { Stoffe.Hol("farn") }, .022f))).ToArray();
+                .Select(x => Vorlage(x.Key, (Back(x.Value, x.Key), new[] { Stoffe.Hol("farn") }, .030f))).ToArray();
+            foreach (var x in farn) foreach (var r in x.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = ShadowCastingMode.Off; // im Waldschatten sieht man ihren ohnehin nicht
             GameObject Holz(string d, string teil)
             {
                 var t = Lies(d);
