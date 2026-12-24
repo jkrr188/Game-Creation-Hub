@@ -455,6 +455,7 @@ namespace Derby
                 case Was.Abschuss:
                     if (bilder.TryGetValue(e.wagen, out var a) && a.bild) a.bild.Wrack();
                     Zahl(e.ort, "+" + e.zahl + (G.combo > 1 ? "  ×" + G.combo : ""), e.wagen.boss ? ROT : GELB);
+                    Zuschauer.Jubel(e.ort, e.wagen.boss ? 1 : .7f);
                     if (e.wagen.boss) { Sag("SCHROTTKÖNIG ZERLEGT!", 2.6f, GELB, 60); Lupe(1.4f); }
                     else { Halt(.04f); if (e.kraft > 0) Lupe(.28f); }
                     break;

@@ -13,7 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3"/>
-    <Compile Include="*.cs;../kampftest/Mathe.cs"/>
+    <Compile Include="*.cs"/>
     <Compile Include="$(Kampf)/Vertrag.cs;$(Kampf)/Gegner.cs;$(Kampf)/Koerper.cs"/>
     <Compile Include="$(Kampf)/KI/IUmwelt.cs;$(Kampf)/KI/Hordenfeld.cs;$(Kampf)/KI/Horde.cs;$(Kampf)/KI/Fuehrung.cs;$(Kampf)/KI/Hirn.cs;$(Kampf)/KI/Taktik.cs;$(Kampf)/KI/Deckungspunkt.cs"/>
     <Compile Include="$(Kampf)/Einsatz/Zielkette.cs;$(Kampf)/Einsatz/MissionsWerte.cs;$(Kampf)/Einsatz/Mission.cs"/>

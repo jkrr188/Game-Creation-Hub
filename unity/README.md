@@ -9,6 +9,9 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 | Motocross | `Assets/Spiele/motocross` | Motocross → Strecke neu bauen | fahrbar, 2,1 km mit Wald, Fahrerlager, Zuschauern und Ego-Sicht (Etappe 2) |
 | Pass 17 (Rallye) | `Assets/Spiele/rallye` | `Rallye.RallyeBau.Bauen` | drei Prüfungen, Cockpit, Beifahrer (in Unity noch nicht geprüft) |
 | Falllinie (MTB) | `Assets/Spiele/falllinie` | `Falllinie.FalllinieBau.Bauen` | drei Abfahrten (in Unity noch nicht geprüft) |
+| Nachtflut | `Assets/Spiele/nachtflut` | `NachtflutBau.Bauen` | drei Einsätze gegen Infizierte (in Unity noch nicht geprüft) |
+| Schrott-Derby | `Assets/Spiele/schrott-derby` | `Derby.DerbyBau.Bauen` | Wellen, Boss, drei Kameras (in Unity noch nicht geprüft) |
+| Sternensprung | `Assets/Spiele/sternensprung` | `Sternensprung.SternBau.Bauen` | vier Level (in Unity noch nicht geprüft) |
 
 ## Zum ersten Mal öffnen
 1. Projekt in Unity öffnen (`Add project from disk`). Der erste Import dauert ein paar Minuten.
@@ -65,7 +68,10 @@ Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __V
 | `fahrtest` | Motocross: Sprünge, Whips, Tastatur |
 | `rallyetest` | Rallye: Bots und Tastatur-Fahrer auf allen drei Prüfungen |
 | `mtbtest` | MTB: Linie, Sprünge, Pumpen, Bremsen |
-| `kampftest` | Ego-Shooter: Verhalten der Gegner, Mission 1 gegen einen Bot, Zielketten m2–m4 mit Begleiterin (`einsaetze` = nur diese) |
+| `kampftest` | Ego-Shooter: Verhalten der Gegner, Mission 1 gegen einen Bot; mit `-- alles` auch m2–m6, Straßenrausch und Combos |
+| `nachttest` | Nachtflut: Horde und drei Einsätze mit Bots |
+| `derbytest` | Schrott-Derby: Fahrgefühl, Bot-Gefechte, Boss, Regler am Anschlag, Klang |
+| `sterntest` | Sternensprung: Sprünge, Sterne, Plattformen, Kamera, Bot in allen Leveln |
 
 Im Programm: `rallye -strecke 0|1|2` mit `-probe`, `-fotos`, `-messen`, `-rallyetest`; `falllinie` mit denselben Schaltern und `-mtbtest`.
 

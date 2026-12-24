@@ -294,6 +294,20 @@ namespace Sternensprung
         }
         static float Winkel(float x) => Mathf.Atan2(Mathf.Sin(x), Mathf.Cos(x));
 
+        /// Steht Pip ruhig dicht an einer Kante, rudert er mit den Armen und schaut hinunter
+        void Randgefuehl(Vector3 p, float gier, Held h)
+        {
+            var frei = Vector3.zero;
+            if (h.amBoden && h.Laufen < .1f)
+                for (int i = 0; i < 8; i++)
+                {
+                    float w = i * Mathf.PI / 4;
+                    var r = new Vector3(Mathf.Sin(w), 0, Mathf.Cos(w));
+                    if (!lauf.welt.Boden(p + r * .3f + Vector3.up * .1f, 0, out float y, out _) || p.y - y > 1) frei += r;
+                }
+            pip.rand = Mathf.Clamp01(frei.magnitude / 2);
+            if (pip.rand > 0) pip.randRichtung = Quaternion.Euler(0, -gier * Mathf.Rad2Deg, 0) * frei.normalized;
+        }
         void PipZeigen(Vector3 p, float gier, float dt)
         {
             if (!pip) return;
@@ -309,6 +323,7 @@ namespace Sternensprung
             if (!da) return;
             h.Schreibe(ref stand);
             stand.neigung = neigung; stand.ruhe = ruhe; stand.happy = lauf.fertig ? Mathf.Clamp01(lauf.siegZeit / 1.2f) : 0;
+            Randgefuehl(p, gier, h);
             pip.Zeige(stand, dt);
             stand.squash = 0;
         }
