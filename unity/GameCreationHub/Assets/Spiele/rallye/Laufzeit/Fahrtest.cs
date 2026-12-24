@@ -24,11 +24,20 @@ namespace Rallye
             o.zeit = f.Gesamtzeit; o.imZiel = f.imZiel; o.mittel = (T.Ziel - T.Start) / f.zeit; o.kontakte = f.kontakte; o.resets = f.resets; ruck.Sort(); o.ruck = ruck[(int)(ruck.Count * .99f)]; o.orte = string.Join(" ", orte); return o;
         }
 
+        /// Einzelproben auf der Startgeraden: beschleunigen, bremsen, Handbremse ziehen und wieder abfangen
+        public static string Proben(Strecke T, WagenWerte B)
+        {
+            var f = new Fahrwerk(T, B); float t = 0, auf = -1; while (t < 14 && auf < 0) { f.Schritt(new Steuer { gas = 1, lenken = Mathf.Clamp(-f.quer * .3f - f.Drift * 2, -1, 1) }); t += Fahrwerk.DT; if (f.Tempo > 100 / 3.6f) auf = t; }
+            f.Setze(40, 80 / 3.6f); float von = f.s; t = 0; while (t < 12 && f.Tempo > .5f) { f.Schritt(new Steuer { gas = -1 }); t += Fahrwerk.DT; } float weg = f.s - von; if (t > 11.9f) weg = -1;
+            f.Setze(45, 60 / 3.6f); var m = new TastenMensch(f, 200, .7f, 5); float drift = 0, ruhig = -1; t = 0; while (t < 5) { bool zieh = t < .55f; var e = m.Denk(); if (zieh) e = new Steuer { lenken = 1, gas = 0, handbremse = true, taste = true }; f.Schritt(e); t += Fahrwerk.DT; float d = Mathf.Abs(f.Drift) * 57.3f; drift = Mathf.Max(drift, d); if (d > 5) ruhig = t; }
+            return FormattableString.Invariant($"  0–100 km/h {auf:0.0} s · Bremsweg aus 80 km/h {weg:0} m · Handbremse bei 60 km/h, 0,55 s mit vollem Einschlag: Heck kommt {drift:0}°, nach {ruhig:0.0} s wieder gerade, zurückgesetzt {f.resets}");
+        }
+
         public static string Lauf(WagenWerte B, int nur = -1, bool lang = false)
         {
             var o = new StringBuilder(); var c = CultureInfo.InvariantCulture; for (int v = 0; v < 3; v++)
             {
-                if (nur >= 0 && nur != v) continue; var T = new Strecke(v); o.AppendLine(string.Format(c, "{0} ({1}), {2:0} m, Sollzeit {3:0} s", T.name, T.Belag, T.Ziel - T.Start, T.Sollzeit));
+                if (nur >= 0 && nur != v) continue; var T = new Strecke(v); o.AppendLine(string.Format(c, "{0} ({1}), {2:0} m, Sollzeit {3:0} s", T.name, T.Belag, T.Ziel - T.Start, T.Sollzeit)); o.AppendLine(Proben(new Strecke(v), B));
                 void Zeile(string n, Fahrt r) => o.AppendLine(string.Format(c, "  {0,-22} {1} {2,6:0.0} s · {3,3:0} km/h im Mittel, {4,3:0} max · Kontakte {5}, zurückgesetzt {6}, daneben {7:0.0} s · Drift max {8:0}°, {9:0.0} s über 6° · Sprünge {10}, Luft {11:0.0} s · Ruck {12:0.0} rad/s² · Ansage ≥ {13:0.0} s vor der Kurve{14}",
                     n, r.kaputt ? "KAPUTT" : r.imZiel ? "Ziel" : "NICHT IM ZIEL", r.zeit, r.mittel * 3.6f, r.vmax * 3.6f, r.kontakte, r.resets, r.daneben, r.drift, r.driftZeit, r.spruenge, r.luft, r.ruck, r.ansage, lang || r.resets > 0 ? " [" + r.orte + "]" : ""));
                 Zeile("Bot sauber", Fahre(T, B, f => new Bot(f))); Zeile("Bot am Limit", Fahre(T, B, f => new Bot(f, .98f))); Zeile("Bot nur Vollgas", Fahre(T, B, f => new Bot(f, .9f, true)));

@@ -6,6 +6,7 @@ using UnityEngine;
 
 /// dotnet run -c Release                Fahrtest aller drei Prüfungen
 /// dotnet run -c Release -- strecke     Maße, Steigungen, Lücken im Gelände
+/// dotnet run -c Release -- spur <0|1|2> <Reaktion ms, 0 = Bot> [von] [bis]   Verlauf einer Fahrt alle 0,1 s
 /// dotnet run -c Release -- hoehen <ordner>   Höhenbild je Prüfung (PGM) zum Ansehen
 static class Los
 {
@@ -14,6 +15,7 @@ static class Los
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         if (a.Length > 0 && a[0] == "strecke") { for (int v = 0; v < 3; v++) Pruefe(v); return; }
         if (a.Length > 1 && a[0] == "hoehen") { for (int v = 0; v < 3; v++) Bild(v, a[1]); return; }
+        if (a.Length > 2 && a[0] == "spur") { Spur(int.Parse(a[1]), float.Parse(a[2]), a.Length > 3 ? float.Parse(a[3]) : 0, a.Length > 4 ? float.Parse(a[4]) : 9999); return; }
         Console.WriteLine(Rallye.Fahrtest.Lauf(new Rallye.WagenWerte(), a.Length > 0 && int.TryParse(a[0], out int n) ? n : -1, a.Contains("lang")));
     }
     static void Pruefe(int v)
@@ -28,6 +30,11 @@ static class Los
         }
         foreach (var p in T.pts) foreach (int q in new[] { -14, 14 }) { float x = p.x + MathF.Cos(p.yaw) * q, z = p.z - MathF.Sin(p.yaw) * q; hang += MathF.Abs(T.Hoch(x, z) - p.y); }
         Console.WriteLine($"{T.name}: {T.L:0} m, Wertung {T.Ziel - T.Start:0} m, Feld {T.Feld.width:0}×{T.Feld.height:0} m, Höhe {lo:0}…{hi:0} m, Steigung ≤ {steil * 100:0} %, Kurven {T.Kurven.Count} (Grade {string.Join(' ', T.Kurven.Select(k => (k.richtung < 0 ? "L" : "R") + k.grad + (k.kehre ? "K" : "") + (k.wird == "" ? "" : k.wird[0]) + (k.ueberKuppe ? "^" : "")))}), engster Abstand fremder Abschnitte {naechste:0.0} m, steilste Stelle {sprung:0.0} bei {wo}, steiler als 1,2: {graben / 2000:0.0} %, Hang ±14 m im Mittel {hang / T.N / 2:0.0} m, Planken {T.Planken.Count} ({T.Planken.Sum(p => p.bis - p.von):0} m), Hindernisse {T.Hindernisse.Count}, Bauzeit {bau:0.0} s");
+    }
+    static void Spur(int v, float ms, float von, float bis)
+    {
+        var T = new Rallye.Strecke(v); var f = new Rallye.Fahrwerk(T, new Rallye.WagenWerte()); var b = ms > 0 ? new Rallye.TastenMensch(f, ms, .75f, 7) : new Rallye.Bot(f);
+        for (int n = 0; n < 60 * 300 && !f.imZiel; n++) { var e = b.Denk(); f.Schritt(e); if (n % 6 == 0 && f.s > von && f.s < bis) Console.WriteLine($"{f.zeit,6:0.0} s{f.s,5:0} quer {f.quer,5:0.0} {f.Tempo * 3.6f,4:0} km/h Taste {e.lenken,4:0.0} lenk {f.lenk * 57.3f,5:0.0} Drift {f.Drift * 57.3f,5:0.0} Gier {f.Gier,5:0.00} Bahn {T.Bei(f.s).k * f.Tempo,5:0.00} Gas {f.gas:0.0} Br {f.bremse:0.0} G{f.gang} {f.drehzahl:0} Nick {MathF.Asin(f.Vorn.y) * 57.3f:0.0} Weg {string.Join(' ', f.weg.Select(w => (w * 100).ToString("0")))} {(f.luft ? "LUFT" : "")}"); }
     }
     static void Bild(int v, string ordner)
     {

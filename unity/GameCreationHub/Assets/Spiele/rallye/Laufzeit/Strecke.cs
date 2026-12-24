@@ -49,9 +49,9 @@ namespace Rallye
             0 => new[]
             {
                 G(150, -.02f), K(43, 62, -.03f), G(62, .01f, (12, .8f, 46)), R(82, 58, -.05f), G(96, -.03f), K(32, 92, -.02f), G(56, .02f),
-                K(75, 56, -.04f, 38), G(66, -.05f), R(124, 40, -.03f), G(76, .03f), K(58, 52, -.03f), G(185, -.02f, (70, 1.35f, 42)), R(39, 112, -.05f),
+                K(75, 56, -.04f, 38), G(66, -.05f), R(124, 40, -.03f), G(76, .03f), K(58, 52, -.03f), G(185, -.02f, (70, 1.15f, 44)), R(39, 112, -.05f),
                 G(48, -.03f), K(92, 44, -.05f), G(42, 0), R(55, 48, -.03f), G(105, .025f, (40, .9f, 48)), R(70, 34, -.05f), G(46, -.05f), K(110, 27, -.03f),
-                G(88, -.03f), R(60, 74, -.02f, 98), G(190, -.03f, (62, 1.3f, 42), (128, .6f, 36)), K(35, 130, -.06f), G(56, -.04f), R(75, 36, -.03f),
+                G(88, -.03f), R(60, 74, -.02f, 98), G(190, -.03f, (62, 1.1f, 44), (128, .6f, 36)), K(35, 130, -.06f), G(56, -.04f), R(75, 36, -.03f),
                 G(64, .02f), K(60, 56, -.04f), G(150, -.02f),
             },
             // Kehrenwand: Asphalt, durchgehend bergauf mit sechs echten Kehren
@@ -67,7 +67,7 @@ namespace Rallye
             {
                 G(160, .02f), K(39, 142, .01f), G(76, -.02f, (14, .8f, 50)), R(83, 84, .01f), G(52, .03f), K(44, 100, .02f), G(135, .03f, (50, 1.0f, 50)), K(52, 104, -.01f),
                 G(76, 0), R(105, 74, .02f), G(62, .04f), K(53, 86, .03f), G(150, .05f), R(45, 76, .02f), G(66, .03f), K(95, 50, .02f), G(96, .03f),
-                R(110, 44, 0, 58), G(78, .01f), K(60, 92, .02f), G(210, -.005f, (80, 1.55f, 48)), K(40, 124, -.06f), G(60, -.05f), R(78, 58, -.05f), G(56, -.05f),
+                R(110, 44, 0, 58), G(78, .01f), K(60, 92, .02f), G(210, -.005f, (80, 1.3f, 48)), K(40, 124, -.06f), G(60, -.05f), R(78, 58, -.05f), G(56, -.05f),
                 K(38, 88, -.05f), G(90, -.06f, (24, .7f, 48)), R(48, 66, -.06f), G(60, -.05f), K(86, 48, -.05f), G(70, -.04f), R(38, 90, -.05f), G(160, -.04f),
             },
         };
@@ -77,9 +77,9 @@ namespace Rallye
             this.variante = variante = Mathf.Clamp(variante, 0, 2);
             (name, ort, Belag, Haftung, Sollzeit) = variante switch
             {
-                0 => ("Kozji Pass", "Schotter · Morgen", "schotter", .86f, 130f),
-                1 => ("Kehrenwand", "Asphalt · Bergauf", "asphalt", 1.13f, 125f),
-                _ => ("Bijeli Vrh", "Schnee · Gipfel", "schnee", .57f, 140f),
+                0 => ("Kozji Pass", "Schotter · Morgen", "schotter", .86f, 120f),
+                1 => ("Kehrenwand", "Asphalt · Bergauf", "asphalt", 1.13f, 130f),
+                _ => ("Bijeli Vrh", "Schnee · Gipfel", "schnee", .57f, 155f),
             };
             Fahrbahn(); Zellen(); Berg(); Sichern(); Bepflanzen();
         }
@@ -93,7 +93,7 @@ namespace Rallye
             {
                 if (t.art == 'G')
                 {
-                    foreach (var (an, h, lang) in t.kuppen) Kuppen.Add(new Kuppe { s = s + an + lang / 2, h = h, laenge = lang, sprung = h / (lang * lang) > 7e-4f });
+                    foreach (var (an, h, lang) in t.kuppen) Kuppen.Add(new Kuppe { s = s + an + lang / 2, h = h, laenge = lang, sprung = h / (lang * lang) > 5.5e-4f });
                     // Lange Geraden schlängeln sich ganz leicht (Radius um 300 m), wie es eine Bergstraße tut. Die Richtung am Ende bleibt gleich
                     int n = Mathf.RoundToInt(t.lang), sinn = Kurven.Count % 2 == 0 ? 1 : -1; float wende = t.lang > 70 && s > 1 ? sinn / 300f : 0;
                     for (int i = 0; i < n; i++) { kr.Add(wende * Mathf.Sin((i + .5f) / n * 2 * Mathf.PI)); st.Add(t.steigung); }
@@ -130,7 +130,7 @@ namespace Rallye
             float h = 0; foreach (var k in Kuppen) { float u = (s - k.s) / k.laenge + .5f; if (u > 0 && u < 1) { float c = Mathf.Sin(u * Mathf.PI); h += k.h * c * c; } }
             float stark = variante == 0 ? 1 : variante == 1 ? .45f : .7f, sanft = Weich(20, 90, s);
             float gruppe = Mathf.Clamp01(Mathf.Sin(s * .013f + variante * 2) * 1.6f - .3f); // Wellen kommen in Gruppen, dazwischen ist es glatt
-            return h + stark * sanft * (.045f * Mathf.Sin(s * .61f) * gruppe + .10f * Mathf.Sin(s * .155f + 1) + .22f * Mathf.Sin(s * .052f + variante));
+            return h + stark * sanft * (.03f * Mathf.Sin(s * .61f) * gruppe + .10f * Mathf.Sin(s * .155f + 1) + .22f * Mathf.Sin(s * .052f + variante));
         }
 
         static float[] Mittel(List<float> a, int r)
