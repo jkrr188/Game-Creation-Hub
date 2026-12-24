@@ -261,12 +261,12 @@ namespace Falllinie
             for (int i = 0; i < 3; i++)
             {
                 var r = new Rect(x0 + i * (w + 24), 560, w, 330); bool an = i == wahl; Kasten(r, new Color(.05f, .07f, .07f, an ? .84f : .6f)); Kasten(new Rect(r.x, r.y, r.width, an ? 6 : 2), an ? GELB : MATT); var t = strecken[i];
-                Schrift(r.x + 24, r.y + 18, w - 48, 48, Strecke.NAMEN[i], 34, HELL, fett: true); Schrift(r.x + 24, r.y + 62, w - 48, 32, Kampagne.ORT[i] + (t != null ? $" · {t.L:0} m, {t.Hoehenmeter:0} Höhenmeter" : ""), 19, MATT); Schrift(r.x + 24, r.y + 100, w - 48, 110, Kampagne.TEXT[i], 21, HELL, TextAnchor.UpperLeft, false, true);
+                Schrift(r.x + 24, r.y + 18, w - 48, 48, Strecke.NAMEN[i], 34, HELL, fett: true); Schrift(r.x + 24, r.y + 62, w - 48, 32, Kampagne.ORT[i] + (t != null ? $" · {t.L:0} m, {t.Hoehenmeter:0} hm" : ""), 19, MATT); Schrift(r.x + 24, r.y + 100, w - 48, 110, Kampagne.TEXT[i], 21, HELL, TextAnchor.UpperLeft, false, true);
                 float best = Kampagne.Bestzeit(i); Schrift(r.x + 24, r.y + 214, w - 48, 30, $"Sollzeit {Zeit(Kampagne.Sollzeit(i, stufe))} · Punktziel {Kampagne.PUNKTE[i]}", 20, MATT); Schrift(r.x + 24, r.y + 244, w - 48, 30, best > 0 ? $"Bestzeit {Zeit(best)} · {Kampagne.BestePunkte(i)} Punkte" : "Noch nicht gefahren", 20, MATT); Sterne(r.x + 22, r.y + 278, Kampagne.BesteSterne(i, stufe));
                 if (GUI.Button(r, GUIContent.none, GUIStyle.none)) { if (an) Los(); else Waehle(i); }
             }
             for (int i = 0; i < 3; i++) if (Knopf(new Rect(x0 + i * 160, 920, 150, 56), Kampagne.STUFEN[i], i == stufe)) Stufe(i);
-            if (Knopf(new Rect(x0 + 2 * (w + 24) + w - 320, 920, 320, 56), "Abfahrt starten")) Los(); if (Knopf(new Rect(x0 + w + 24 + 120, 920, 170, 56), "Regler (F2)", regler)) regler = !regler; if (Knopf(new Rect(x0 + w + 24 + 304, 920, 150, 56), "Beenden")) Application.Quit();
+            if (Knopf(new Rect(x0 + 2 * (w + 24) + w - 320, 920, 320, 56), "Abfahrt starten")) Los(); if (Knopf(new Rect(x0 + w + 24 + 100, 920, 190, 56), "Regler (F2)", regler)) regler = !regler; if (Knopf(new Rect(x0 + w + 24 + 304, 920, 150, 56), "Beenden")) Application.Quit();
             Schrift(x0, 990, 1200, 34, "Pfeiltasten wählen Strecke und Stufe, Eingabe startet", 20, MATT);
         }
         void Ergebnis(float B)
@@ -276,7 +276,7 @@ namespace Falllinie
             Schrift(r.x, r.y + 166, r.width, 36, neueBestzeit ? "Neue Bestzeit!" : "Bestzeit " + Zeit(Kampagne.Bestzeit(variante)), 24, neueBestzeit ? GELB : MATT, TextAnchor.MiddleCenter); Sterne(r.x + r.width / 2 - 104, r.y + 208, st, 60);
             float weit = b.fluege.Count > 0 ? b.fluege.Max(f => f.weite) : 0; int sauber = b.fluege.Count(f => f.note == 2);
             string[] n = { "Im Ziel", "Sollzeit " + Zeit(soll), "Punktziel " + Kampagne.PUNKTE[variante], "Tore", "Airtime", "Stürze" };
-            string[] w = { "geschafft", b.zeit <= soll ? "geschafft" : "+" + Zeit(b.zeit - soll), $"{b.punkte:0}", $"{T.Tore.Count - b.verpasst} von {T.Tore.Count}" + (b.strafe > 0 ? $", Strafe {b.strafe:0} s" : ""), $"{b.flugzeit:0} s, weitester {weit:0} m, {sauber}× sauber", b.stuerze.ToString() };
+            string[] w = { "geschafft", b.zeit <= soll ? "geschafft" : "+" + Zeit(b.zeit - soll), $"{b.punkte:0}", $"{T.Tore.Count - b.verpasst} von {T.Tore.Count}" + (b.strafe > 0 ? $", Strafe {b.strafe:0} s" : ""), $"{b.flugzeit:0} s, max. {weit:0} m, {sauber}× sauber", b.stuerze.ToString() };
             bool[] ok = { true, b.zeit <= soll, b.punkte >= Kampagne.PUNKTE[variante], b.verpasst == 0, true, b.stuerze == 0 };
             for (int i = 0; i < n.Length; i++) { float y = r.y + 318 + i * 36; Schrift(r.x + 70, y, 300, 34, n[i], 22, MATT); Schrift(r.x + 330, y, r.width - 400, 34, w[i], 22, ok[i] ? HELL : ROT, TextAnchor.MiddleRight); }
             if (Knopf(new Rect(r.x + 40, r.yMax - 82, 216, 56), "Nochmal (N)")) Los(); if (Knopf(new Rect(r.x + 272, r.yMax - 82, 216, 56), "Nächste")) { wahl = (variante + 1) % 3; Los(); } if (Knopf(new Rect(r.x + 504, r.yMax - 82, 216, 56), "Menü (Esc)")) InsMenue();
@@ -304,7 +304,7 @@ namespace Falllinie
         static List<Blick> Blicke(Func<int, Strecke> hol)
         {
             var o = new List<Blick>(); void B(string n, int v, string teil, float m, float fov = 0, float x = 0, float y = 0, float z = 0) { var t = hol(v); o.Add(new Blick { name = n, v = v, s = (teil == null ? t.Start : t.Teile.Find(q => q.name == teil).s) + m, fov = fov, ab = new Vector3(x, y, z) }); }
-            B("start", 0, null, 12); B("anlieger", 0, "Anlieger 2", 20, 50, -4.5f, 1.3f, 5); B("sprung", 0, "Lichtung", 17, 44, 6.5f, .1f, 5); B("holzsteg", 0, "Holzsteg", 12, 55, 5, 1.2f, 4); B("nah", 0, "Pumptrack", -6, 42, 2.2f, .8f, 1.4f); B("oben", 0, "Hangsprung", 6, 60, -18, 14, -22); B("ziel", 0, "Zielsprung", 48);
+            B("start", 0, null, 12); B("anlieger", 0, "Anlieger 2", 20, 50, 3.6f, 1.5f, 6); B("sprung", 0, "Lichtung", 17, 44, 6.5f, .1f, 5); B("holzsteg", 0, "Holzsteg", 12, 55, 5, 1.2f, 4); B("nah", 0, "Pumptrack", -6, 42, 2.2f, .8f, 1.4f); B("oben", 0, "Hangsprung", 6, 60, -2.5f, 4.5f, -8); B("ziel", 0, "Zielsprung", 48);
             B("ego-ebene", 0, "Pumptrack", -8, -1); B("ego-kurve", 0, "Anlieger 4", 20, -1); B("ego-sprung", 0, "Waldrand", 16, -1); B("ego-landung", 0, "Waldrand", 29, -1);
             B("kehre", 1, "Anlieger 3", 12); B("wurzeln", 1, "Wurzelteppich", 12, 48, 3.6f, 1, 3); B("steinfeld", 1, "Felsband", 10); B("ego-kehre", 1, "Anlieger 5", 12, -1);
             B("doppel", 2, "Doppeldecker", 18, 50, 8, .5f, 6); B("whip", 2, "Whip-Table", 20, 46, 5, .4f, 6); B("ego-whip", 2, "Whip-Table", 20, -1); B("kanzel", 2, "Kanzel", 19, 52, -6, -.6f, 7); B("sturz", 2, "Rhythmus drei", 44, 60, 5, 2, 4); return o;
@@ -344,7 +344,7 @@ namespace Falllinie
                 while (!b.imZiel && dt.Count < 60000)
                 {
                     float d = Mathf.Min(Time.unscaledDeltaTime, .1f); rest += d; while (rest >= Fahrwerk.DT) { rest -= Fahrwerk.DT; Rechne(); } Zeichne(rest / Fahrwerk.DT, d); FrameTimingManager.CaptureFrameTimings(); yield return null;
-                    dt.Add(Time.unscaledDeltaTime * 1000); if (FrameTimingManager.GetLatestTimings(1, ft) > 0 && ft[0].gpuFrameTime > 0) gpu.Add(ft[0].gpuFrameTime);
+                    dt.Add(Time.unscaledDeltaTime * 1000); if (FrameTimingManager.GetLatestTimings(1, ft) > 0 && ft[0].gpuFrameTime is > 0 and < 1000) gpu.Add(ft[0].gpuFrameTime);
                 }
                 float mittel = dt.Average(); dt.Sort(); o.Add(string.Format(CultureInfo.InvariantCulture, "MESSUNG {0} {1:0.0} s: {2:0.0} Bilder/s im Mittel, langsamstes 1 % {3:0.0} Bilder/s, GPU {4:0.00} ms, {5} Bilder, Stürze {6}, {7}", Strecke.NAMEN[v], b.zeit, 1000 / mittel, 1000 / dt[(int)(dt.Count * .99f)], gpu.Count > 0 ? gpu.Average() : 0, dt.Count, b.stuerze, SystemInfo.graphicsDeviceName)); Debug.Log(o[^1]);
             }
@@ -357,7 +357,7 @@ namespace Falllinie
             var o = new List<string>(); void Pruef(string n, bool ok, float w) => o.Add(FormattableString.Invariant($"PROBE {(ok ? "ok" : "FEHLER")} {n}: {w:0.0}")); float Dreh(float y) => Mathf.DeltaAngle(y * 57.3f, b.yaw * 57.3f);
             yield return new WaitForSeconds(11); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(bildname); yield return new WaitForSeconds(.6f); Pruef("Klang (Pegel in %)", klang.pegel > 1e-6f && klang.spitze <= 1, Mathf.Sqrt(klang.pegel) * 100); Pruef("Bot fährt (km/h)", b.tempo > 5, b.tempo * 3.6f);
             Los(); Pruef("Neustart steht", b.tempo < .5f, b.tempo); yield return new WaitForSeconds(3.2f); Druck(Key.W); yield return new WaitForSeconds(2); Pruef("Taste W tritt (km/h)", b.tempo > 5, b.tempo * 3.6f); float y = b.yaw; Druck(Key.W, Key.D); yield return new WaitForSeconds(.4f); Pruef("Taste D lenkt nach rechts (Grad)", Dreh(y) > 2, Dreh(y));
-            Druck(Key.Space); yield return new WaitForSeconds(.4f); Druck(); yield return new WaitForSeconds(.15f); Pruef("Leertaste springt", !b.boden, b.boden ? 0 : 1); yield return new WaitForSeconds(1); float v = b.tempo; Druck(Key.S); yield return new WaitForSeconds(.5f); Pruef("Taste S bremst (km/h)", b.tempo < v - 2, b.tempo * 3.6f);
+            Druck(Key.Space); yield return new WaitForSeconds(.4f); Druck(); yield return new WaitForSeconds(.15f); Pruef("Leertaste springt", !b.boden, b.boden ? 0 : 1); Los(); yield return new WaitForSeconds(3.2f); Druck(Key.W); yield return new WaitForSeconds(2); float v = b.tempo; Druck(Key.S); yield return new WaitForSeconds(.5f); Pruef("Taste S bremst (km/h)", b.tempo < v - 2, b.tempo * 3.6f);
             Druck(Key.R); yield return new WaitForSeconds(.2f); Druck(); Pruef("Taste R setzt zurück (Abstand zur Mitte m)", Mathf.Abs(b.quer) < 1, b.quer); Druck(Key.F2); yield return null; yield return null; Pruef("F2 öffnet Regler", regler, regler ? 1 : 0); Druck(); yield return new WaitForSeconds(.3f); ScreenCapture.CaptureScreenshot(bildname.Replace(".png", "-regler.png")); yield return new WaitForSeconds(.3f); regler = false;
             Los(); yield return new WaitForSeconds(3.2f); Pad(1, 0); yield return new WaitForSeconds(2); Pruef("Gamepad tritt (km/h)", b.tempo > 5, b.tempo * 3.6f); y = b.yaw; Pad(1, -1); yield return new WaitForSeconds(.4f); Pruef("Gamepad lenkt nach links (Grad)", Dreh(y) < -2, Dreh(y)); Pad(0, 0);
             InsMenue(); yield return new WaitForSeconds(2); ScreenCapture.CaptureScreenshot(bildname.Replace(".png", "-menue.png")); yield return new WaitForSeconds(.3f); phase = Phase.Ergebnis; yield return new WaitForSeconds(.5f); ScreenCapture.CaptureScreenshot(bildname.Replace(".png", "-ergebnis.png")); yield return new WaitForSeconds(.5f);

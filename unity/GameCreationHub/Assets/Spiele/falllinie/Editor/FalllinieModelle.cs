@@ -121,7 +121,7 @@ namespace Falllinie
                 // Der Wald steht viel dichter am Weg als beim Motocross, deshalb kommen die einfacheren Stufen früher
                 bool alt = !b.Contains("jung");
                 var l3 = S(3, .003f);
-                nah.Add(Vorlage(b, S(0, alt ? 1.25f : .85f), S(1, alt ? .66f : .42f), S(2, alt ? .26f : .16f), l3));
+                nah.Add(Vorlage(b, S(0, alt ? 1.4f : .95f), S(1, alt ? .78f : .48f), S(2, alt ? .31f : .19f), l3));
                 fern.Add(Speichern(Teil(b + "_weit", l3.Item1, l3.Item2, false)));
             }
             var felsen = new List<GameObject>();
@@ -199,7 +199,7 @@ namespace Falllinie
                     if (rand < .25f) continue;
                     float offen = 1 - plan.Dichte(x, z), n = Strecke.Rausch(x * .22f, z * .22f, 41);
                     float amWeg = Wald.Weich(3.4f, .5f, rand) * Wald.Weich(.42f, .62f, n);
-                    float p = Mathf.Max(1.5f * amWeg, 2.6f * Wald.Weich(.35f, .85f, offen) * Wald.Weich(.25f, .5f, n)) * je; // Büschel je Quadratmeter mal Fläche
+                    float p = Mathf.Max(4.5f * amWeg, 4.5f * Wald.Weich(.35f, .85f, offen) * Wald.Weich(.25f, .5f, n)) * je; // Büschel je Quadratmeter mal Fläche
                     if (Wald.Zahl(i, j, 51) > p) continue;
                     a[j, i] = 1;
                     summe++;
