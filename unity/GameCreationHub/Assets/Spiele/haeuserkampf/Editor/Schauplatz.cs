@@ -52,6 +52,7 @@ public static partial class Strasse
     static void Lies(string id)
     {
         D = JObject.Parse(File.ReadAllText(DATEN + id + ".json"));
+        innenRaeume.Clear();
         float[] Linien(int a, int b) => D["strassen"].Where(s => Mathf.Abs((float)s["von"][a] - (float)s["bis"][a]) < .1f).Select(s => (float)s["von"][a]).Distinct().OrderBy(x => x).ToArray();
         sx = Linien(0, 2); sz = Linien(2, 0);
         W = new Werte { id = id, zeit = (string)D["zeit"] ?? "abend", loecher = new[] { (16.9f, -56.9f), (34.7f, -51.3f), (34.7f, -36.3f), (17.0f, 6.8f), (34.7f, 6.8f), (16.2f, 20f), (34.7f, 50f), (16f, 49.8f) } };
@@ -100,7 +101,7 @@ public static partial class Strasse
         var uhr = System.Diagnostics.Stopwatch.StartNew(); void Zeit(string n) => Debug.Log($"STRASSE {id} Zeit {n}: {uhr.Elapsed.TotalSeconds:0.0} s");
         if (!File.Exists(DATEN + id + ".json")) throw new FileNotFoundException("STRASSE Daten fehlen, erst node tools/unity/export-haeuserkampf.mjs", DATEN + id + ".json");
         if (!sammel) { Vorbereiten(null); Zeit("Vorlagen und Materialien"); }
-        Lies(id); feuer.Clear(); scharf.Clear(); innenRaeume.Clear(); AssetDatabase.SaveAssets();
+        Lies(id); feuer.Clear(); scharf.Clear(); AssetDatabase.SaveAssets();
         string pfad = Pfad(id), aus = Ordner(id), np = "Netze_" + id.ToUpperInvariant(); Directory.CreateDirectory(aus); Directory.CreateDirectory(Path.GetDirectoryName(pfad)); AssetDatabase.Refresh();
         var szene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); welt = new GameObject("Straße").transform; lager = NeuesLager(np);
         Aufbauen(Zeit);
@@ -136,7 +137,7 @@ public static partial class Strasse
     // ---------- Materialien ----------
     static void InnenStoffe()
     {
-        Color w = Color.white; string T = Materialien.Spiel + "/Texturen/"; Stoffe.Satz I(string id) => Stoffe.Bib("innen", id); var putz = Stoffe.CC0("painted_plaster_wall"); var wand = I("wand_gestrichen"); var holz = I("moebelholz"); var stoff = I("polsterstoff");
+        Color w = Color.white; string T = Materialien.Spiel + "/Texturen/"; Stoffe.Satz I(string id) => Stoffe.Bib("innen", id); var putz = Stoffe.CC0("painted_plaster_wall"); var wand = I("wand_gestrichen"); var holz = I("moebelholz"); var hell = I("laminat"); var stoff = I("polsterstoff"); stoff.farbe = null; // die Vorlage ist rot, hier zählen nur Webmuster und Glanz
         // Nasser Boden: dunkler und glatter, die Pfützen kommen aus der Maske
         var maske = Stoffe.Tex(T + "strasse_maske.png", linear: true, strom: false); Stoffe.Satz asph = Stoffe.CC0("asphalt_02"), pfl = Stoffe.CC0("cobblestone_05"), geh = Stoffe.Bib("stadt", "gehwegplatten"), schutt = Stoffe.CC0("concrete_debris");
         Stoffe.Schichten("fahrbahn_nass", maske, (asph, 3, new Color(.50f, .49f, .48f), .38f, .88f, 1), (pfl, 2.4f, new Color(.42f, .40f, .38f), .32f, .86f, 1.1f), (asph, 3, new Color(.10f, .10f, .10f), .95f, .985f, .05f), (schutt, 2, new Color(.32f, .29f, .26f), .2f, .6f, 1));
@@ -145,15 +146,16 @@ public static partial class Strasse
         foreach (var (n, c) in new[] { ("rosa", "#b98f7a"), ("blau", "#8a979c"), ("salbei", "#97a088"), ("grau", "#9b988f"), ("weiss", "#cfc8b8") }) Stoffe.Lit("fassade_" + n, putz, 3, Stoffe.Hex(c), 0, .45f, 1);
         // Böden
         Stoffe.Lit("in_parkett", I("parkett"), 2, w * .8f, .05f, .8f); Stoffe.Lit("in_laminat", I("laminat"), 2, w * .8f, 0, .75f); Stoffe.Lit("in_dielen", I("eiche_dielen"), 1.7f, new Color(.72f, .62f, .52f), 0, .7f);
-        Stoffe.Lit("in_fliesen_boden", I("bodenfliesen"), 1.6f, w * .8f, .1f, .9f); Stoffe.Lit("in_teppichboden", I("teppich"), 1.4f, new Color(.62f, .58f, .52f), 0, .2f); Stoffe.Lit("in_schwelle", I("holz_dunkel"), 2, w * .8f, 0, .6f);
-        foreach (var (n, c) in new[] { ("rot", "#7d3a30"), ("blau", "#3c5068"), ("beige", "#a4937a") }) Stoffe.Lit("in_teppich_" + n, I("teppich"), .9f, Stoffe.Hex(c) * 1.5f, 0, .15f);
+        Stoffe.Lit("in_fliesen_boden", I("bodenfliesen"), 1.6f, w * .8f, .1f, .9f); Stoffe.Lit("in_teppichboden", I("teppich"), 1.4f, new Color(2.2f, 2.1f, 2), 0, .2f); Stoffe.Lit("in_schwelle", I("holz_dunkel"), 2, w * .8f, 0, .6f);
+        foreach (var (n, c) in new[] { ("rot", "#7d3a30"), ("blau", "#3c5068"), ("beige", "#a4937a") }) Stoffe.Lit("in_teppich_" + n, I("teppich"), .9f, Stoffe.Hex(c) * 3.2f, 0, .15f);
         // Wände und Decke
-        foreach (var (n, c) in new[] { ("weiss", "#d8d2c4"), ("beige", "#cdbb99"), ("salbei", "#a3ab8f"), ("grau", "#a9a9a4"), ("blau", "#8fa0ad"), ("rosa", "#c4a197") }) Stoffe.Lit("in_wand_" + n, wand, 2.4f, Stoffe.Hex(c), 0, .35f);
-        Stoffe.Lit("in_tapete", I("tapete_alt"), 2.2f, w * .85f, 0, .35f); Stoffe.Lit("in_badfliesen", I("badfliesen"), 1.5f, w * .85f, .1f, .95f); Stoffe.Lit("in_fliesen_weiss", I("fliesen_weiss"), 1.5f, w * .85f, .1f, .95f); Stoffe.Lit("in_decke", wand, 2.6f, Stoffe.Hex("#d6d1c6"), 0, .2f);
+        foreach (var (n, c) in new[] { ("weiss", "#d8d2c4"), ("beige", "#cdbb99"), ("salbei", "#a3ab8f"), ("grau", "#a9a9a4"), ("blau", "#8fa0ad"), ("rosa", "#c4a197") }) Stoffe.Lit("in_wand_" + n, wand, 2.4f, Stoffe.Hex(c) * 1.45f, 0, .35f);
+        Stoffe.Lit("in_tapete", I("tapete_alt"), 2.2f, w * 1.3f, 0, .35f); Stoffe.Lit("in_badfliesen", I("badfliesen"), 1.5f, w * .85f, .1f, .95f); Stoffe.Lit("in_fliesen_weiss", I("fliesen_weiss"), 1.5f, w * .85f, .1f, .95f); Stoffe.Lit("in_decke", wand, 2.6f, Stoffe.Hex("#d6d1c6") * 1.45f, 0, .2f);
         // Möbel
-        foreach (var (n, c, g) in new[] { ("holz_hell", "#d9b98a", .55f), ("holz_mittel", "#a5794c", .55f), ("holz_dunkel", "#5b3b25", .6f), ("nussbaum", "#7a5236", .6f), ("eiche", "#c39a66", .6f) }) Stoffe.Lit("in_" + n, holz, 1.5f, Stoffe.Hex(c) * 1.35f, 0, g);
-        foreach (var (n, c) in new[] { ("beige", "#b5a68d"), ("grau", "#6f7174"), ("blau", "#3f556e"), ("gruen", "#4f5d45"), ("rot", "#8a3b2e") }) Stoffe.Lit("in_stoff_" + n, stoff, .8f, Stoffe.Hex(c) * 1.3f, 0, .2f);
-        Stoffe.Lit("in_bettwaesche", stoff, .8f, Stoffe.Hex("#d9d5ca") * 1.2f, 0, .15f, .5f); Stoffe.Lit("in_decke_bett", stoff, .8f, Stoffe.Hex("#56687a") * 1.3f, 0, .15f, .7f); Stoffe.Lit("in_leder", I("leder"), 1, new Color(.62f, .5f, .42f), .1f, .7f);
+        Stoffe.Lit("in_holz_hell", hell, 2.6f, new Color(1.35f, 1.35f, 1.3f), 0, .55f); Stoffe.Lit("in_eiche", hell, 2.6f, new Color(1.2f, 1.12f, 1), 0, .6f); Stoffe.Lit("in_holz_mittel", I("eiche_dielen"), 2.2f, new Color(1.2f, 1.1f, .95f), 0, .55f);
+        Stoffe.Lit("in_holz_dunkel", holz, 1.5f, new Color(1.15f, 1.05f, 1), 0, .6f); Stoffe.Lit("in_nussbaum", holz, 1.5f, new Color(1.7f, 1.5f, 1.35f), 0, .6f);
+        foreach (var (n, c) in new[] { ("beige", "#b5a68d"), ("grau", "#6f7174"), ("blau", "#3f556e"), ("gruen", "#4f5d45"), ("rot", "#8a3b2e") }) Stoffe.Lit("in_stoff_" + n, stoff, .8f, Stoffe.Hex(c), 0, .2f);
+        Stoffe.Lit("in_bettwaesche", stoff, .8f, Stoffe.Hex("#d9d5ca"), 0, .15f, .5f); Stoffe.Lit("in_decke_bett", stoff, .8f, Stoffe.Hex("#56687a"), 0, .15f, .7f); Stoffe.Lit("in_leder", I("leder"), 1, new Color(.62f, .5f, .42f), .1f, .7f);
         foreach (var (n, c) in new[] { ("weiss", "#cfccc4"), ("schwarz", "#1a1a1b"), ("anthrazit", "#34383b"), ("salbei", "#8b967c") }) Stoffe.Glatt("in_lack_" + n, c, .62f);
         Stoffe.Lit("in_marmor", I("marmor"), 1.6f, w * .85f, .3f, .95f); Stoffe.Glatt("in_arbeitsplatte", "#3a3a39", .6f); Stoffe.Glatt("in_keramik", "#d9d8d2", .9f); Stoffe.Lit("in_metall", I("metall_gebuerstet"), 1, w * .8f, .2f, .8f, .6f, x => x.SetFloat("_Metallic", 1)); Stoffe.Glatt("in_metall_dunkel", "#232425", .55f, .6f);
         Stoffe.Glatt("in_karton", "#8a6a45", .2f); Stoffe.Glatt("in_topf", "#8c4f35", .35f); Stoffe.Glatt("in_blatt", "#33502a", .45f); Stoffe.Glatt("in_bildschirm", "#07090b", .94f); Stoffe.Glatt("in_spiegel", "#c9ced0", .985f, 1); Stoffe.Glatt("in_wasser", "#4f6a70", .97f);
@@ -162,7 +164,7 @@ public static partial class Strasse
         foreach (var (n, c) in new[] { (0, "#7f6a4c"), (1, "#5d7382"), (2, "#8c5a45"), (3, "#6d7a5b") }) Stoffe.Lit("in_bild" + n, new Stoffe.Satz { farbe = Stoffe.Tex(T + "plakate.png", klemmen: true) }, 1, Stoffe.Hex(c) * 1.6f, 0, .5f);
         // Zeichen und Parolen (eigene Zeichnung aus src/kit/bau/spuren.js), ausgeschnitten
         var z = new Stoffe.Satz { farbe = Stoffe.TexBlatt(T + "zeichen.png") }; foreach (var (n, c) in new[] { ("hell", "#e2dcca"), ("rot", "#7a1f16"), ("blau", "#1c2f4d"), ("gelb", "#d6a640") }) Stoffe.Blatt("zeichen_" + n, z, Stoffe.Hex(c), .2f);
-        Stoffe.Glatt("kordon_blau", "#22365a", .6f, 0, x => x.SetFloat("_CoatMask", .5f)); Stoffe.Glatt("kordon_weiss", "#c2c1b8", .6f); Stoffe.Glatt("warn_gelb", "#b5a63c", .5f); Stoffe.Glatt("warn_rot", "#a8321d", .5f); Stoffe.Glatt("huetchen", "#d8541e", .4f); Stoffe.Lit("tuch", stoff, 1.2f, Stoffe.Hex("#cfc7b2") * 1.2f, 0, .1f); Stoffe.Lit("plane", stoff, 1.2f, Stoffe.Hex("#3e4a5c") * 1.2f, 0, .2f);
+        Stoffe.Glatt("kordon_blau", "#22365a", .6f, 0, x => x.SetFloat("_CoatMask", .5f)); Stoffe.Glatt("kordon_weiss", "#c2c1b8", .6f); Stoffe.Glatt("warn_gelb", "#b5a63c", .5f); Stoffe.Glatt("warn_rot", "#a8321d", .5f); Stoffe.Glatt("huetchen", "#d8541e", .4f); Stoffe.Lit("tuch", stoff, 1.2f, Stoffe.Hex("#cfc7b2"), 0, .1f); Stoffe.Lit("plane", stoff, 1.2f, Stoffe.Hex("#3e4a5c"), 0, .2f);
         Stoffe.Glatt("flutlicht", "#ffffff", .5f, 0, x => Stoffe.Leuchtet(x, new Color(.86f, .92f, 1), 22000)); Stoffe.Glatt("blau_an", "#0a1c58", .9f, 0, x => Stoffe.Leuchtet(x, new Color(.15f, .35f, 1), 9000)); Stoffe.Glatt("kerze", "#ffd9a0", .3f, 0, x => Stoffe.Leuchtet(x, new Color(1, .62f, .25f), 9000)); Stoffe.Glatt("wachs", "#ded5bd", .4f);
     }
 
@@ -186,9 +188,9 @@ public static partial class Strasse
             if (Moebel.Kollider(m) is { } g) { bool hart = art is "badewanne" or "waschmaschine" or "toilette"; s.name = (hart ? "Fliesen " : "Holz ") + art; Kasten(s, new(0, g.y / 2, Moebel.Mittig(m) ? 0 : g.z / 2), g); }
         }
         foreach (var l in h.innen["lampen"])
-        {   // Strahler nach unten: Er leuchtet nicht durch die Decke ins Zimmer darüber
-            var L = new GameObject("Zimmerlampe"); L.transform.SetParent(o.transform, false); L.transform.SetLocalPositionAndRotation(V(l["ort"]) + Vector3.up * .1f, Quaternion.Euler(90, 0, 0)); L.AddHDLight(LightType.Spot); var li = L.GetComponent<Light>();
-            li.color = new Color(1, .80f, .58f); li.spotAngle = 165; li.innerSpotAngle = 90; li.lightUnit = LightUnit.Candela; li.intensity = W.zimmer * (float)l["staerke"]; li.range = 5.5f; li.shadows = LightShadows.None; var hd = L.GetComponent<HDAdditionalLightData>(); hd.fadeDistance = 45; hd.affectsVolumetric = false;
+        {   // Ohne Schatten, deshalb kurze Reichweite: Sonst scheint es durch Wände und Decken
+            var L = new GameObject("Zimmerlampe"); L.transform.SetParent(o.transform, false); L.transform.SetLocalPositionAndRotation(V(l["ort"]) + Vector3.down * .12f, Quaternion.identity); L.AddHDLight(LightType.Point); var li = L.GetComponent<Light>();
+            li.color = new Color(1, .80f, .58f); li.lightUnit = LightUnit.Candela; li.intensity = W.zimmer * (float)l["staerke"]; li.range = 5.2f; li.shadows = LightShadows.None; var hd = L.GetComponent<HDAdditionalLightData>(); hd.fadeDistance = 45; hd.affectsVolumetric = false;
         }
         innenRaeume.Add(new Innenstimmung.Raum { mitte = wo + Vector3.up * t.haus.Hoehe / 2, halb = new(h.w / 2 + .2f, t.haus.Hoehe / 2 + .2f, h.t / 2 + .2f), yaw = h.yaw });
         if (!W.krieg) return; var z = new Zufall(900 + nr); for (int i = 0; i < 6; i++) Fleck(o.transform, "d_einschuss", wo + q * new Vector3(z.Z(-.45f, .45f) * h.w, z.Z(.6f, 5), h.t / 2 + .15f), q * Vector3.forward, Vector2.one * z.Z(.8f, 1.8f), z.Z(0, 360), new Rect(0, 0, 1, 1), .25f, 45);

@@ -98,6 +98,8 @@ public static partial class Strasse
             float u0 = i / (float)n, u1 = (i + 1f) / n, v0 = j / 3f, v1 = (j + 1) / 3f; foreach (var s in new[] { 1, -1 }) N.Flaeche("tuch", P(u0, v1, 0), P(u0, v0, 0), P(u1, v0, 0), P(u1, v1, 0), nn * s);
             // Von vorn gesehen liegt +X links: u läuft mit der Schrift
             N.Flaeche("zeichen_rot", P(u0, v1, .02f), P(u0, v0, .02f), P(u1, v0, .02f), P(u1, v1, .02f), nn, Rect.MinMaxRect(f.xMin + f.width * u0, f.yMax - f.height * v1, f.xMin + f.width * u1, f.yMax - f.height * v0));
+            // Rückseite: dieselbe Schrift, von hinten lesbar
+            N.Flaeche("zeichen_rot", P(u1, v1, -.02f), P(u1, v0, -.02f), P(u0, v0, -.02f), P(u0, v1, -.02f), -nn, Rect.MinMaxRect(f.xMax - f.width * u1, f.yMax - f.height * v1, f.xMax - f.width * u0, f.yMax - f.height * v0));
         }
     }
     static Netz Wachhaus()

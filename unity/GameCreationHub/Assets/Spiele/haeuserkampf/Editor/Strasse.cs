@@ -11,7 +11,7 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// Baut die Schauplätze aus Assets/Daten/haeuserkampf/strasse-<id>.json komplett neu, je Einsatz eine Szene (Liste und Werte: Schauplatz.cs).
-///   Menü „Häuserkampf / Straße neu bauen“ oder Unity -batchmode -executeMethod Strasse.Bauen [-einsatz m2]
+///   Menü „Häuserkampf / Alle Schauplätze neu bauen“ oder Unity -batchmode -executeMethod Strasse.Bauen [-einsatz m2]
 /// Alles Erzeugte landet in Assets/Erzeugt (nicht im Repo). Gleiche Daten → gleiche Straße.
 public static partial class Strasse
 {
@@ -32,7 +32,7 @@ public static partial class Strasse
     static Transform Gruppe(string n) { var o = new GameObject(n); o.transform.SetParent(welt); return o.transform; }
     static void Kasten(GameObject o, Vector3 m, Vector3 g) { var b = o.AddComponent<BoxCollider>(); b.center = m; b.size = g; }
 
-        static void Fleck(Transform e, string mat, Vector3 p, Vector3 richtung, Vector2 g, float dreh, Rect uv, float tiefe = .3f, float weit = 70)
+    static void Fleck(Transform e, string mat, Vector3 p, Vector3 richtung, Vector2 g, float dreh, Rect uv, float tiefe = .3f, float weit = 70)
     {
         var o = new GameObject(mat); o.transform.SetParent(e, false); o.transform.SetPositionAndRotation(p, Quaternion.LookRotation(-richtung, Mathf.Abs(richtung.y) > .9f ? Vector3.forward : Vector3.up) * Quaternion.Euler(0, 0, dreh)); var d = o.AddComponent<DecalProjector>(); d.material = Materialien.Hol(mat); d.size = new Vector3(g.x, g.y, tiefe * 2); d.pivot = Vector3.zero; d.uvScale = uv.size; d.uvBias = uv.position; d.drawDistance = weit; d.fadeScale = .85f; d.startAngleFade = 60; d.endAngleFade = 85;
     }

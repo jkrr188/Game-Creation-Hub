@@ -190,12 +190,13 @@ public class Innen
             else N.Flaeche("in_decke", new(x0, y + HD, vorn), new(x0, y + H, vorn), new(x1, y + H, vorn), new(x1, y + HD, vorn), Vector3.back); // Kante der Geschossdecke am Treppenloch
         }
         // Tragende Platten
-        float bi = B / 2 + .15f, ti = T / 2 + .15f, bx = B / 2, tz = T / 2;
+        float bx = B / 2, tz = T / 2;
         kloetze.Add(new Klotz { name = "Boden", mitte = new(0, -.1f, 0), groesse = new(B, .2f, T), dreh = Quaternion.identity });
         float lx = (float)Treppenhaus["x0"], rx = (float)Treppenhaus["x1"];
         void Platte(float a, float b, float c, float e, float y) { if (b - a > .01f && e - c > .01f) kloetze.Add(new Klotz { name = "Decke Holz", mitte = new((a + b) / 2, y, (c + e) / 2), groesse = new(b - a, H - HD, e - c), dreh = Quaternion.identity }); }
         for (int e = 1; e < etagen; e++) { float y = e * H - (H - HD) / 2; Platte(-bx, lx, -tz, tz, y); Platte(rx, bx, -tz, tz, y); Platte(lx, rx, vorn, tz, y); }
-        kloetze.Add(new Klotz { name = "Dach Beton", mitte = new(0, Hoehe - (H - HD) / 2, 0), groesse = new(bi * 2, H - HD, ti * 2), dreh = Quaternion.identity });
+        // Hoch genug, damit das Wegenetz das Dach als Hindernis nimmt und niemand darauf läuft
+        kloetze.Add(new Klotz { name = "Dach Beton", mitte = new(0, Hoehe + .1f, 0), groesse = new(B, .2f + 2 * (H - HD), T), dreh = Quaternion.identity });
     }
     JToken Treppenhaus => d["raeume"].First(r => (string)r["name"] == "Treppenhaus");
 
@@ -205,15 +206,16 @@ public class Innen
         float a0 = (float)t["lauf1"]["x0"], a1 = (float)t["lauf1"]["x1"], b0 = (float)t["lauf2"]["x0"], b1 = (float)t["lauf2"]["x1"], x0 = Mathf.Min(a0, b0), x1 = Mathf.Max(a1, b1), halb = H / 2;
         for (int k = 0; k < n; k++)
         {
-            float z1 = vorn - k * ts, z0 = k == n - 1 ? podest : z1 - ts, y = (k + 1) * halb / n; Stufe(a0, a1, z0, z1, y, k * halb / n, 1, k == 0 ? 0 : Mathf.Max(0, y - .34f));
-            float c0 = podest + k * ts, c1 = k == n - 1 ? vorn : c0 + ts, yy = halb + y; Stufe(b0, b1, c0, c1, yy, halb + k * halb / n, -1, yy - .34f);
+            float z1 = vorn - k * ts, z0 = k == n - 1 ? podest : z1 - ts, y = (k + 1) * halb / n; Stufe(a0, a1, z0, z1, y, k * halb / n, 1);
+            float c0 = podest + k * ts, c1 = k == n - 1 ? vorn : c0 + ts, yy = halb + y; Stufe(b0, b1, c0, c1, yy, halb + k * halb / n, -1);
         }
-        void Stufe(float l, float r, float za, float zb, float oben, float alt, int vor, float unten)
+        void Stufe(float l, float r, float za, float zb, float oben, float alt, int vor)
         {   // Trittstufe aus Holz mit Überstand, Setzstufe weiß, Wange darunter
             float m = (l + r) / 2, b = r - l; N.Kasten("in_dielen", new(m, oben - .018f, (za + zb) / 2 + vor * .012f), new(b, .036f, zb - za + .024f), .008f);
             float zf = vor > 0 ? zb : za; N.Flaeche("in_lack_weiss", new(l, alt, zf), new(l, oben - .03f, zf), new(r, oben - .03f, zf), new(r, alt, zf), Vector3.forward * vor);
-            foreach (var (x, nn) in new[] { (l, Vector3.left), (r, Vector3.right) }) N.Flaeche("in_lack_weiss", new(x, unten, za), new(x, oben - .03f, za), new(x, oben - .03f, zb), new(x, unten, zb), nn);
-            N.Flaeche("in_decke", new(l, unten, za), new(l, unten, zb), new(r, unten, zb), new(r, unten, za), Vector3.down);
+            float tief = Mathf.Max(0, alt - .2f), hoch = Mathf.Max(0, oben - .2f), ua = vor > 0 ? hoch : tief, ub = vor > 0 ? tief : hoch; // Unterseite läuft schräg mit
+            foreach (var (x, nn) in new[] { (l, Vector3.left), (r, Vector3.right) }) N.Flaeche("in_lack_weiss", new(x, ua, za), new(x, oben - .03f, za), new(x, oben - .03f, zb), new(x, ub, zb), nn);
+            N.Flaeche("in_decke", new(l, ua, za), new(l, ub, zb), new(r, ub, zb), new(r, ua, za), new Vector3(0, -ts, -vor * (hoch - tief)).normalized);
         }
         N.Kasten("in_dielen", new((x0 + x1) / 2, halb - .1f, (podest + hinten) / 2), new(x1 - x0, .2f, podest - hinten), .006f);
         kloetze.Add(new Klotz { name = "Podest Holz", mitte = new((x0 + x1) / 2, halb - .1f, (podest + hinten) / 2), groesse = new(x1 - x0, .2f, podest - hinten), dreh = Quaternion.identity });
@@ -233,7 +235,7 @@ public class Innen
 
     void Dach()
     {
-        var N = huelle; float y = Hoehe, bx = B / 2 + .15f, tz = T / 2 + .15f; bool sattel = (string)d["dach"] == "sattel";
+        var N = huelle; float y = Hoehe, bx = B / 2, tz = T / 2; bool sattel = (string)d["dach"] == "sattel";
         if (!sattel)
         {   // Flachdach mit Attika und Blechkappe
             N.Flaeche("beton", new(-bx, y + .02f, -tz), new(-bx, y + .02f, tz), new(bx, y + .02f, tz), new(bx, y + .02f, -tz), Vector3.up);
