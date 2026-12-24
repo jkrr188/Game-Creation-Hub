@@ -18,3 +18,5 @@ unity/*/Assets/Spiele/*/Erzeugt/
 unity/*/Assets/Spiele/*/Erzeugt.meta
 unity/*/Assets/AssetStore.meta
 .spielwerk-probe
+unity/werkzeuge/*/bin/
+unity/werkzeuge/*/obj/
