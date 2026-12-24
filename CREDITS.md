@@ -183,6 +183,16 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Rad, Fahrer, Stege, Tore, Wurzeln, Steine am Weg, Bergketten: eigener Code, MIT. `Texturen/` (Trikot, Hose, Helmfarbe, Fahnen, Laub): erzeugt mit `unity/werkzeuge/falllinie-texturen.py` – CC0
 - Helm: `motocross/CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 (Quelle siehe Motocross; hier umgefärbt)
 - Bäume, Felsen, Farn, Gras, Totholz, Böden, Himmel, Spuren und Staub: aus der Unity-Fassung Motocross und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
+
+## Unity: Inselreiche (Brettspiel)
+Ordner `unity/GameCreationHub/Assets/Spiele/inselreiche/`.
+- KayKit Medieval Hexagon Pack 1.0 und KayKit Adventurers 1.0, Kay Lousberg – CC0 → Häuser, Burg, Bäume, Felsen, Schiff, Ritter (umgebaut, neue Materialien)
+- Poly Haven, Modelle – CC0: brass_candleholders, brass_goblets, book_encyclopedia_set_01, seadogs_compass, treasure_chest, ornate_medieval_dagger, magnifying_glass_01, wooden_bookshelf_worn
+- Poly Haven, Texturen – CC0: aerial_grass_rock, sparse_grass, forest_ground_04, withered_grass, aerial_rocks_02, aerial_sand, rocky_trail, burned_ground_01, wood_cabinet_worn_long, dark_paneled_wood, castle_wall_slates
+- Poly Haven, HDRI – CC0: fireplace
+- Schriften – OFL: IM Fell English SC (Igino Marini), Alegreya Sans (The Alegreya Sans Project Authors, gekürzt und umbenannt in „Insel Text“). Lizenztexte in `Resources/InselUI/`
+- Klänge – CC0: Oculus Audio Pack (Meta), Kenney Casino Audio und Impact Sounds, 80 CC0 RPG SFX (rubberduck), sfx-kit (wyzowl). Musik, Wetter und übrige Klänge: eigene Arbeit (`unity/werkzeuge/inselreiche-klang.py`)
+- Drache, Leuchtturm-Wunder, Drachenberg, Mine, Mühle, Seekarte, Messingring, Icons, Rahmen: eigene Arbeit
 <!-- repertoire:anfang -->
 ## Unity-Repertoire (`unity/GameCreationHub/Assets/Basis/Repertoire/`)
 Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. Poly Haven (CC0) wird beim Bau geladen, „Eigen“ liegt im Repo.
@@ -575,7 +585,7 @@ Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. P
 - `aeste_boden` Äste am Boden – Rico Cilliers – CC0 – aus https://polyhaven.com/a/dry_branches_medium_01
 - `baumstumpf` Baumstumpf – Rob Tuytel – CC0 – aus https://polyhaven.com/a/tree_stump_01, https://polyhaven.com/a/tree_stump_02
 - `totholz` Toter Stamm – Jenelle van Heerden, Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/dead_tree_trunk, https://polyhaven.com/a/dead_tree_trunk_02
-- `wurzelstock` Erdböschung mit Wurzeln – Jenelle van Heerden, Rico Cilliers – CC0 – aus https://polyhaven.com/a/root_cluster_01
+- `wurzelstock` Erdhügel mit Wurzeln – Jenelle van Heerden, Rico Cilliers – CC0 – aus https://polyhaven.com/a/root_cluster_01
 - `betonbrocken` Betonbrocken – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/concrete_wall_007, https://polyhaven.com/a/rubble, https://polyhaven.com/a/concrete_debris, https://polyhaven.com/a/rusty_metal_04
 - `betonplatte_gebrochen` Betonplatte gebrochen – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/concrete_wall_007, https://polyhaven.com/a/rubble, https://polyhaven.com/a/rusty_metal_04
 - `blech_verbogen` Blech verbogen – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rusty_metal_04, https://polyhaven.com/a/rusty_metal_sheet

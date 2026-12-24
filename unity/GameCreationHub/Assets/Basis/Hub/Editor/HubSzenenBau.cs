@@ -392,6 +392,13 @@ namespace Basis.Hub.Editor
             var go = new GameObject("Foto " + titel);
             go.transform.SetPositionAndRotation(ort, Blick(ort, blickAuf));
             var f = go.AddComponent<FotoPunkt>();
+            // Veraltete Skript-Zuordnung (Library/ScriptMapper): Unity schriebe ein Ersatz-Skript in die Szene, und das fertige Spiel könnte sie nicht lesen.
+            if (!EditorUtility.IsPersistent(MonoScript.FromMonoBehaviour(f)))
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                Hinweis("Die Foto-Punkte fehlen: Unity findet ihr Skript nicht. Unity schließen, Library/ScriptMapper und Library/ScriptAssemblies löschen, neu bauen");
+                return null;
+            }
             f.titel = titel;
             f.blickwinkel = blickwinkel;
             return f;
@@ -743,6 +750,9 @@ namespace Basis.Hub.Editor
             return pfad == null ? null : Bild(pfad, TextureImporterType.Default, false);
         }
 
+        /// <summary>Ältere Masken wurden anders gerechnet und entstehen neu. Bei jeder Änderung an der Rechnung hochsetzen.</summary>
+        static readonly DateTime MaskenStand = new DateTime(2026, 12, 24, 18, 46, 0, DateTimeKind.Utc);
+
         /// <summary>Rechnet die Maske, wenn sie fehlt oder älter als ihre Quellen ist, und gibt ihren Pfad zurück (null = keine Quellen).</summary>
         internal static string MaskenDatei(string name, string rauh, string ao, string metall, float metallWert, string arm = null)
         {
@@ -753,7 +763,7 @@ namespace Basis.Hub.Editor
             string ziel = rep ? RepertoireMaske(ersteQuelle) : Erzeugtordner + "/Material/" + Dateiname(name) + "_maske_m"
                 + Mathf.RoundToInt(Mathf.Clamp01(metallWert) * 100f).ToString(CultureInfo.InvariantCulture) + ".png";
             DateTime stand = File.Exists(Platte(ziel)) ? File.GetLastWriteTimeUtc(Platte(ziel)) : DateTime.MinValue;
-            bool frisch = new[] { rauh, ao, metall }.Where(x => x != null).All(x => File.GetLastWriteTimeUtc(Platte(x)) <= stand);
+            bool frisch = new[] { rauh, ao, metall }.Where(x => x != null).All(x => File.GetLastWriteTimeUtc(Platte(x)) <= stand) && stand >= MaskenStand;
             if (!frisch)
             {
                 Color32[] r = Pixel(rauh, out int rb, out int rh);
@@ -761,6 +771,9 @@ namespace Basis.Hub.Editor
                 Color32[] m = Pixel(metall, out int mb, out int mh);
                 int b = Mathf.Max(rb, ab, mb), h = Mathf.Max(rh, ah, mh);
                 if (b == 0 || h == 0) return null;
+                // Manche Vorlagen haben keinen Schattenkanal und füllen ihn mit Schwarz. Als Maske wäre das Modell überall voll verschattet, also pechschwarz.
+                // Der Mittelwert zählt: JPEG-Rauschen macht einzelne Punkte bis 67 hell (echte Schattenkanäle liegen im Mittel über 100).
+                bool ohneSchatten = arm != null && r != null && r.Average(p => (double)p.r) < 8.0;
                 byte festMetall = (byte)Mathf.RoundToInt(Mathf.Clamp01(metallWert) * 255f);
                 byte detail = rep ? (byte)255 : (byte)128; // Anteil der Detailkarte
                 var aus = new Color32[b * h];
@@ -769,7 +782,7 @@ namespace Basis.Hub.Editor
                     {
                         Color32 rc = r == null ? new Color32(180, 180, 180, 255) : r[y * rh / h * rb + x * rb / b];
                         byte rau = arm != null ? rc.g : rc.r;
-                        byte occ = arm != null ? rc.r : a == null ? (byte)255 : a[y * ah / h * ab + x * ab / b].r;
+                        byte occ = ohneSchatten ? (byte)255 : arm != null ? rc.r : a == null ? (byte)255 : a[y * ah / h * ab + x * ab / b].r;
                         byte met = arm != null ? rc.b : m == null ? festMetall : m[y * mh / h * mb + x * mb / b].r;
                         aus[y * b + x] = new Color32(met, occ, detail, (byte)(255 - rau));
                     }
@@ -1090,6 +1103,7 @@ namespace Basis.Hub.Editor
             var halter = new GameObject(name);
             GameObject modell = UnityEngine.Object.Instantiate(vorlage, halter.transform, false);
             modell.name = vorlage.name;
+            MacheStarr(modell, Path.GetFileNameWithoutExtension(datei));
             if (!string.IsNullOrEmpty(teil))
             {
                 string[] objekte = null;
@@ -1178,6 +1192,57 @@ namespace Basis.Hub.Editor
         }
 
         /// <summary>
+        /// Manche Modelle (Schraubstock, Felge) haben Gelenke oder Formstufen. Requisiten bewegen sich nicht: Aus dem verformbaren Netz wird ein
+        /// starres in Ruhelage, sonst bekäme es weder Material noch Kollision und bliebe weiß.
+        /// </summary>
+        static void MacheStarr(GameObject modell, string kern)
+        {
+            foreach (SkinnedMeshRenderer alt in modell.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (alt.sharedMesh == null) continue;
+                GameObject go = alt.gameObject;
+                Material[] stoffe = alt.sharedMaterials;
+                string netzName = "starr_" + kern + "_" + go.name;
+                Mesh netz = VonHeute(netzName);
+                if (netz == null)
+                {
+                    netz = Netz(netzName, Ruhelage(alt));
+                }
+                UnityEngine.Object.DestroyImmediate(alt);
+                go.AddComponent<MeshFilter>().sharedMesh = netz;
+                go.AddComponent<MeshRenderer>().sharedMaterials = stoffe;
+            }
+        }
+
+        /// <summary>
+        /// Das Netz in Ruhelage. Je nach Aufbau der Datei rechnet BakeMesh den Maßstab anders (die Felge wurde 100-mal zu klein),
+        /// deshalb gewinnt die Fassung, deren Größe zur Grenze des Originals passt.
+        /// </summary>
+        static Mesh Ruhelage(SkinnedMeshRenderer alt)
+        {
+            float soll = GroessteSeite(alt.bounds.size);
+            var mit = new Mesh();
+            alt.BakeMesh(mit, true);
+            var ohne = new Mesh();
+            alt.BakeMesh(ohne, false);
+            var fassungen = new[] { mit, ohne, UnityEngine.Object.Instantiate(alt.sharedMesh) };
+            Matrix4x4 lage = alt.transform.localToWorldMatrix;
+            Mesh beste = fassungen.OrderBy(n => Mathf.Abs(Mathf.Log(Mathf.Max(GroessteSeite(Weltgroesse(n, lage)), 1e-6f) / Mathf.Max(soll, 1e-6f)))).First();
+            foreach (Mesh n in fassungen) if (n != beste) UnityEngine.Object.DestroyImmediate(n);
+            return beste;
+        }
+
+        static float GroessteSeite(Vector3 v) => Mathf.Max(v.x, Mathf.Max(v.y, v.z));
+
+        static Vector3 Weltgroesse(Mesh netz, Matrix4x4 lage)
+        {
+            netz.RecalculateBounds();
+            Bounds b = netz.bounds;
+            Vector3 x = lage.MultiplyVector(new Vector3(b.size.x, 0f, 0f)), y = lage.MultiplyVector(new Vector3(0f, b.size.y, 0f)), z = lage.MultiplyVector(new Vector3(0f, 0f, b.size.z));
+            return new Vector3(Mathf.Abs(x.x) + Mathf.Abs(y.x) + Mathf.Abs(z.x), Mathf.Abs(x.y) + Mathf.Abs(y.y) + Mathf.Abs(z.y), Mathf.Abs(x.z) + Mathf.Abs(y.z) + Mathf.Abs(z.z));
+        }
+
+        /// <summary>
         /// Schwere Netze ohne Detailstufen: Unity rechnet welche, sonst kostet ein Stein in der Ferne so viel wie vorn.
         /// Das Ergebnis liegt in Erzeugt/Netze, leichte Netze kommen unverändert zurück.
         /// </summary>
@@ -1213,6 +1278,7 @@ namespace Basis.Hub.Editor
                 var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(datei);
                 if (fbx == null) throw new InvalidOperationException("Das Modell " + datei + " lässt sich nicht einlesen");
                 GameObject ganz = UnityEngine.Object.Instantiate(fbx);
+                MacheStarr(ganz, Path.GetFileNameWithoutExtension(datei));
                 foreach (LODGroup alt in ganz.GetComponentsInChildren<LODGroup>(true)) UnityEngine.Object.DestroyImmediate(alt);
                 MeshRenderer[] teile = ganz.GetComponentsInChildren<MeshRenderer>(true);
                 foreach (MeshRenderer r in teile)
@@ -1334,7 +1400,9 @@ namespace Basis.Hub.Editor
                 m.SetFloat("_AlphaCutoffEnable", 1f);
                 m.SetFloat("_AlphaCutoff", 0.4f);
                 m.SetFloat("_DoubleSidedEnable", 1f);
-                m.SetFloat("_DoubleSidedNormalMode", 0f); // Rückseite dreht die Normale um
+                // Rückseite dreht die Normale um. Fernkarten und Gras behalten sie: sonst wird von zwei Seiten der halbe Baum dunkel, und Büschel im Schatten werden schwarz.
+                bool behalten = platz.EndsWith("_fern", StringComparison.Ordinal) || platz.StartsWith("gras_", StringComparison.Ordinal);
+                m.SetFloat("_DoubleSidedNormalMode", behalten ? 2f : 0f);
                 if (eintrag == null) Durchscheinend(m, 0.35f);
                 else if (eintrag.IstPflanze) Laub(m, glaette);
             }
