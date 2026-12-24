@@ -18,6 +18,8 @@ namespace Sternensprung
             public string licht, oben, mitte, saum, unten, wolkeHell, wolkeDunkel, dunst, meer, meerTief;
             public float lux, himmel, sicht, waerme, belichtung, kontrast, saettigung, menge, scheibe, glut, voegel;
             public Vector2 hell;
+            /// Licht in den Schatten, 1 = wie gerechnet
+            public float schattenlicht;
             public bool nacht, sturm;
             /// Farben des Himmels, linear; vorab gerechnet, weil die Zeilen auf allen Kernen laufen
             public Color fOben, fMitte, fSaum, fUnten, fSonne, fHell, fDunkel;
@@ -37,9 +39,9 @@ namespace Sternensprung
             },
             "daemmerung" => new()
             {
-                sonne = new(13, 236, 0), licht = "#ff9a63", oben = "#1f2450", mitte = "#5a4680", saum = "#f0805a", unten = "#5a4a78", wolkeHell = "#c4687a", wolkeDunkel = "#2a2648",
-                dunst = "#a888b0", meer = "#c4b4dc", meerTief = "#4a4a88", lux = 13000, himmel = 4200, sicht = 900, waerme = -2, belichtung = .75f, kontrast = 6, saettigung = 4,
-                menge = .66f, scheibe = 22, glut = .8f, hell = new(9, 11.4f), sturm = true, voegel = 5,
+                sonne = new(13, 236, 0), licht = "#ffc7a4", oben = "#1f2450", mitte = "#5a4680", saum = "#f0805a", unten = "#5a4a78", wolkeHell = "#c4687a", wolkeDunkel = "#2a2648",
+                dunst = "#9c98c0", meer = "#d2cbe6", meerTief = "#4a4a88", lux = 13000, himmel = 5600, sicht = 900, waerme = 0, belichtung = .75f, kontrast = 7, saettigung = 10,
+                menge = .66f, scheibe = 22, glut = .8f, hell = new(9, 11.4f), sturm = true, schattenlicht = 1.7f, voegel = 5,
             },
             "sternennacht" => new()
             {
@@ -49,9 +51,9 @@ namespace Sternensprung
             },
             _ => new()
             {
-                sonne = new(19, 226, 0), licht = "#ffc083", oben = "#3f6fd2", mitte = "#f29a9c", saum = "#ffbd78", unten = "#f0b6a0", wolkeHell = "#ffd9a6", wolkeDunkel = "#a8688f",
-                dunst = "#ffd6b0", meer = "#fff0de", meerTief = "#b07898", lux = 38000, himmel = 6800, sicht = 1100, waerme = 6, belichtung = .45f, kontrast = 6, saettigung = 8,
-                menge = .52f, scheibe = 60, glut = 1.2f, hell = new(10.6f, 13), voegel = 11,
+                sonne = new(19, 226, 0), licht = "#ffdcb4", oben = "#3f6fd2", mitte = "#f29a9c", saum = "#ffbd78", unten = "#f0b6a0", wolkeHell = "#ffd9a6", wolkeDunkel = "#a8688f",
+                dunst = "#fbdccb", meer = "#fff4ea", meerTief = "#a889b4", lux = 38000, himmel = 9500, sicht = 1100, waerme = 0, belichtung = .45f, kontrast = 8, saettigung = 12,
+                menge = .52f, scheibe = 60, glut = 1.2f, hell = new(10.6f, 13), schattenlicht = 1.35f, voegel = 11,
             },
         };
 
@@ -67,7 +69,7 @@ namespace Sternensprung
             float meer = l.tief - 16;
             Stimmung.Baue(welt, aus, new()
             {
-                bild = bild, sonne = L.sonne, farbe = Stoffe.Hex(L.licht), lux = L.lux, himmel = L.himmel, sicht = L.sicht, nebelboden = meer - 4, nebelhoehe = 70,
+                bild = bild, sonne = L.sonne, farbe = Stoffe.Hex(L.licht), lux = L.lux, himmel = L.himmel, sicht = L.sicht, nebelboden = meer - 4, nebelhoehe = 70, schattenlicht = L.schattenlicht > 0 ? L.schattenlicht : 1,
                 waerme = L.waerme, schatten = 130, belichtung = L.belichtung, hell = L.hell, dunst = Stoffe.Hex(L.dunst), dunstlicht = Stoffe.Hex(L.dunst), kontrast = L.kontrast,
                     saettigung = L.saettigung,
             });
