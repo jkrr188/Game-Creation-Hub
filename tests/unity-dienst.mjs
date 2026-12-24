@@ -6,11 +6,16 @@ import { liste, finde, unitySlug } from '../tools/unity/projekt.mjs'
 import { logFehler } from '../tools/unity/editor.mjs'
 import { bauPrompt, planPrompt, fixPrompt, blickPrompt, systemPrompt } from '../tools/vorlagen.mjs'
 import { bewerte, UNITY_PUNKTE, fixAuftrag } from '../tools/checkliste.mjs'
+import { mitNode } from '../tools/claude-env.mjs'
 
 const PORT = 5197, BASE = `http://127.0.0.1:${PORT}`, STATE = 'dist/test-unity', P = 'unity/GameCreationHub'
 const SLUG = 'hub-selbsttest-ae', ORDNER = `${P}/Assets/Spiele/${SLUG}`, ID = 'unity-' + SLUG
 let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
+{ // Snap-Node (Ubuntu): Claude muss das Programm selbst finden, nicht den Snap-Starter, sonst fehlt die Ausgabe von hub.mjs
+  const p = mitNode({ PATH: '/snap/bin:/usr/bin', A: '1' }, '/snap/node/1/bin/node'), q = mitNode({ PATH: '/x' }, '/opt/app/electron')
+  check(p.PATH === '/snap/node/1/bin:/snap/bin:/usr/bin' && p.A === '1' && q.PATH === '/x', 'Claude ruft Node direkt auf')
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const EIGEN = `${P}/Assets/Spiele/hub-selbsttest-eigen`
 const weg = () => { rmSync(EIGEN, { recursive: true, force: true }); rmSync(`${P}/Builds/hub-selbsttest-eigen`, { recursive: true, force: true }); rmSync(ORDNER, { recursive: true, force: true }); rmSync(ORDNER + '.meta', { force: true }); rmSync(`${P}/Builds/${SLUG}`, { recursive: true, force: true }) }

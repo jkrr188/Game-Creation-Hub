@@ -62,7 +62,7 @@ export const MAP = [
   [/^tools\/hub-server\.mjs$/, ['server', 'hub', 'app', 'rueckfragen', 'docs', 'auftrag'], 'lokaler Dienst'],
   [/^tools\/(build|game-packs)\.mjs$/, ['packs', 'hub', 'moto', 'huepf', 'haeuserkampf', 'server', 'app'], 'Bau von dist/hub'],
   [/^(unity|tools\/unity)\//, ['unity'], 'Unity-Projekt und Export'],
-  [/^tools\/unity\/(projekt|editor|dienst|hub|cc0)\.mjs$|^tools\/unity\/(vorlage|vorlagen)\/|^tools\/(hub-server|vorlagen|checkliste|pipeline)\.mjs$/, ['unity-dienst'], 'Unity-Spiele im Hub'],
+  [/^tools\/unity\/(projekt|editor|dienst|hub|cc0)\.mjs$|^tools\/unity\/(vorlage|vorlagen)\/|^tools\/(hub-server|claude-env|vorlagen|checkliste|pipeline)\.mjs$/, ['unity-dienst'], 'Unity-Spiele im Hub'],
   [/^src\/hub\/(unity|main|home|studio|chat)\.js$/, ['unity-hub'], 'Unity-Spiele in der Oberfläche'],
   [/^tools\/studio\.mjs$/, ['studio', 'hub', 'server'], 'Studio/Projektliste'],
   [/^tools\/forge\.mjs$/, ['forge'], 'Forge'],
