@@ -23,7 +23,7 @@ const weg = () => { rmSync(EIGEN, { recursive: true, force: true }); rmSync(`${P
 // ---------- Ohne Dienst ----------
 check(unitySlug('unity-motocross') === 'motocross' && !unitySlug('motocross') && !unitySlug('unity-../x'), 'Kennung unity-<slug>, nichts anderes')
 check(liste('.').every(s => s.szene.startsWith('Assets/') && s.programm.includes(P)), `Spiele im Projekt: ${liste('.').map(s => s.slug).join(', ') || 'keine'}`)
-check(logPhase('[Package Manager] Done\nStart importing Assets/a.png using Guid(1)\n -> (artifact id: 2)\n') === 'Dateien einlesen' && logPhase('Start importing a\nCompiling shader "HDRP/Lit" pass "GBuffer"\n') === 'Grafik vorbereiten (Shader)' && logPhase('nichts') === null, 'Aktueller Schritt aus dem Unity-Log')
+check(logPhase('[Package Manager] Done\nStart importing Assets/a.png using Guid(1)\n -> (artifact id: 2)\n') === 'Dateien einlesen' && logPhase('Start importing a\nCompiling shader "HDRP/Lit" pass "GBuffer"\n') === 'Grafik vorbereiten (Shader)' && logPhase('Compiling shader "HDRP/Lit"\n[Licensing::Client] Successfully resolved entitlement details\n') === 'Grafik vorbereiten (Shader)' && logPhase('Build Report\nLoaded scene \'Temp/__Backupscenes/0.backup\'\n[Package Manager] Server process was shutdown\n') === 'Programm schreiben' && logPhase('nichts') === null, 'Aktueller Schritt aus dem Unity-Log')
 check(logFehler('x\nAssets/a.cs(3,7): error CS1002: ; expected\nAssets/a.cs(3,7): error CS1002: ; expected\n').length === 1, 'C#-Fehler aus dem Unity-Log, ohne Doppelte')
 {
   const alle = { typ: 'neu', pfad: 'gruendlich', spiel: ID, laufzeit: 'unity', text: 'Test', plan: null, bilder: ['a.jpg'], runde: 2, max: 3 }

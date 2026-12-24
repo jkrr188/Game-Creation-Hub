@@ -68,10 +68,10 @@ function batch(root, args, { signal, timeout, env = process.env }) {
 // Woran arbeitet Unity gerade? Letzte bekannte Zeile am Ende des Logs → { text, still } (still = Sekunden ohne neue Log-Zeile) oder null
 const PHASEN = [
   [/^Start importing |^Refreshing native plugins|^Asset Pipeline Refresh/, 'Dateien einlesen'],
-  [/^\[Package Manager\]|^\[Licensing/, 'Unity startet'],
+  [/^\[Package Manager\] Done|^\[Licensing::Module\] Trying/, 'Unity startet'],
   [/^\[ScriptCompilation\]|^\*\*\* Tundra|^Reloading assemblies/, 'Code übersetzen'],
   [/^Compiling (compute )?shader|^\s*(Full|After \w+|After) .*variants?\b|Shader variants?/i, 'Grafik vorbereiten (Shader)'],
-  [/^Opening scene|^Loaded scene/, 'Szene laden'],
+  [/^Opening scene|^Loaded scene (?!'Temp\/)/, 'Szene laden'],
   [/^Building scene|^Build Report|^Build Finished/, 'Programm schreiben'],
 ]
 export function logPhase(text) {
