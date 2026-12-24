@@ -107,7 +107,8 @@ def karosserie():
         P, N = biege(P, N)
         if m == 'glas':
             mitte = P[I].mean(1)
-            vorn = (mitte[:, 2] > 0.27) & (np.abs(einheit_n(P, I)[:, 2]) > 0.3)
+            richtung = np.abs(einheit_n(P, I))
+            vorn = (mitte[:, 2] > 0.27) & (richtung[:, 2] > 0.3) & (richtung[:, 1] > 0.4) & (np.abs(P[I][:, :, 0]).max(1) < 0.73)  # Kanten der Seitenscheiben sind steil
             for t, ziel in ((vorn, 'frontscheibe'), (~vorn, 'glas')):
                 p, n, i = nur(P, N, I[t])
                 u = np.c_[(p[:, 0] + 0.76) / 1.52, (p[:, 1] - 0.95) / 0.48]
@@ -118,28 +119,23 @@ def karosserie():
                     glas.tri('scheibenschmutz', q, np.vstack([i[a], i[a][:, ::-1]]), n, u)
             continue
         if m == 'lack':
-            p, n, u, i = lack_uv(P, N, I)
+            drin = zeigt_nach_innen(P, I)
+            p, n, i = nur(P, N, I[drin])
+            if len(i):
+                innen.tri('innenblech', p, i, n)
+            p, n, u, i = lack_uv(P, N, I[~drin])
             k.tri('lack', p, i, n, u)
-            if name == 'Object_40':
-                innenhaut(innen, P, N, I)
             continue
         k.tri(m, P, I, N)
     anbau(k)
     return [k, scheiben, glas, innen]
 
 
-def innenhaut(ziel, P, N, I):
-    """Innenseite von Dach, Säulen und Türen: vereinfachte, nach innen versetzte Kopie der Karosserie"""
+def zeigt_nach_innen(P, I):
+    """Die Karosserie hat Außen- und Innenblech in einem Teil: Dreiecke, die zur Mitte der Kabine schauen, sind innen"""
     c = P[I].mean(1)
-    I = I[(c[:, 2] < 1.0) & (c[:, 2] > -1.9) & (c[:, 1] > 0.5)]
-    p, nr = np.unique(np.round(P, 4), axis=0, return_inverse=True)
-    nr = nr.reshape(-1)
-    n = np.zeros_like(p)
-    np.add.at(n, nr, N)
-    p = p - n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9) * 0.012
-    i = nr[I]
-    i = i[(i[:, 0] != i[:, 1]) & (i[:, 1] != i[:, 2]) & (i[:, 0] != i[:, 2])]
-    ziel.tri('innenblech', p, i[:, ::-1], kante=60)
+    mitte = np.c_[np.zeros(len(c)), np.full(len(c), 0.80), np.clip(c[:, 2], -1.2, 0.2)]
+    return (np.einsum('ij,ij->i', einheit_n(P, I), c - mitte) < 0) & (c[:, 2] < 0.95) & (c[:, 2] > -1.95) & (c[:, 1] > 0.45)
 
 
 def einheit_n(P, I):

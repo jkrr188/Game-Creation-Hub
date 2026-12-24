@@ -84,14 +84,14 @@ namespace Rallye
             {
                 new Schicht(Boden("wiese"), 3.4f, new(.42f, .58f, .42f), .30f),
                 new Schicht(Boden("fels_grau"), 7, new(.86f, .80f, .72f), .5f, 1.3f),
-                new Schicht(Boden("waldboden_nadeln"), 3, new(.34f, .39f, .38f), .25f),
+                new Schicht(Boden("waldboden_nadeln"), 3, new(.24f, .36f, .30f), .25f),
                 new Schicht(Boden("schotter"), 2.6f, new(1.02f, .93f, .80f), .4f, 1.2f),
             },
             1 => new[]
             {
-                new Schicht(Boden("wiese"), 3.4f, new(.62f, .74f, .58f), .25f),
+                new Schicht(Boden("wiese"), 3.4f, new(.52f, .70f, .50f), .25f),
                 new Schicht(Boden("fels_grau"), 7, new(1, .95f, .85f), .5f, 1.3f),
-                new Schicht(Boden("waldboden_nadeln"), 3, new(.46f, .50f, .48f), .25f),
+                new Schicht(Boden("waldboden_nadeln"), 3, new(.36f, .48f, .40f), .25f),
                 new Schicht(Boden("schotter"), 2.6f, new(1.1f, 1.05f, .95f), .4f, 1.2f),
             },
             _ => new[]
@@ -407,7 +407,7 @@ namespace Rallye
                 // Früher Morgen: tiefe warme Sonne, Nebel liegt unter der Straße im Tal
                 0 => new()
                 {
-                    sonne = new(20, 112, 0), farbe = new(1, .82f, .62f), lux = 45000, himmel = 5000, sicht = 420, nebelboden = -75, nebelhoehe = 60, bild = H("morgen"),
+                    sonne = new(20, -112, 0), farbe = new(1, .82f, .62f), lux = 45000, himmel = 5000, sicht = 420, nebelboden = -75, nebelhoehe = 60, bild = H("morgen"),
                     waerme = 5, schatten = 190, belichtung = .35f, hell = new(10, 13.6f), dunst = new(1, .95f, .88f), dunstlicht = new(1, .92f, .82f),
                 },
                 // Klarer Mittag am Fels: hartes Licht, tiefblauer Himmel
@@ -419,7 +419,7 @@ namespace Rallye
                 // Gipfel im Schnee: flache klare Sonne, lange blaue Schatten
                 _ => new()
                 {
-                    sonne = new(18.5f, -60, 0), farbe = new(1, .90f, .77f), lux = 70000, himmel = 8500, sicht = 3500, nebelboden = -40, nebelhoehe = 160, bild = H("klar"),
+                    sonne = new(18.5f, 120, 0), farbe = new(1, .90f, .77f), lux = 70000, himmel = 8500, sicht = 3500, nebelboden = -40, nebelhoehe = 160, bild = H("klar"),
                     waerme = -3, schatten = 190, belichtung = .45f, hell = new(11.5f, 15), dunst = Color.white, dunstlicht = new(.95f, .97f, 1),
                 },
             });

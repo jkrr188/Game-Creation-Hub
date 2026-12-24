@@ -115,7 +115,7 @@ namespace Rallye
                     if (j > 0) lang += (q[j] - q[j - 1]).magnitude;
                     Vector3 a = ecken[Mathf.Min(i + 1, zahl) * q.Length + j] - ecken[Mathf.Max(i - 1, 0) * q.Length + j];
                     Vector3 b = ecken[i * q.Length + Mathf.Min(j + 1, q.Length - 1)] - ecken[i * q.Length + Mathf.Max(j - 1, 0)];
-                    n.Ecke(ecken[k], Vector3.Cross(b, a).normalized * p.seite, new Vector2(s, lang));
+                    n.Ecke(ecken[k], Vector3.Cross(a, b).normalized * p.seite, new Vector2(s, lang));
                 }
             }
             for (int i = 0; i < zahl; i++) for (int j = 0; j < q.Length - 1; j++)

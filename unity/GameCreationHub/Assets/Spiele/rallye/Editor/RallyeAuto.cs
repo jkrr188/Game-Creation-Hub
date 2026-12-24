@@ -171,7 +171,7 @@ namespace Rallye
             Glas("streuglas", "#dfe6ea", .16f, .95f);
             string schmier = variante == 2 ? "#dfe5ec" : variante == 1 ? "#6b645a" : "#8b7455";
             Stoffe.Lit("scheibenschmutz", new Stoffe.Satz { farbe = Bild("scheibenschmutz") }, 1, Stoffe.Hex(schmier), 0, .1f, 1, x => { x.SetFloat("_Metallic", 0);
-                Stoffe.Durchsichtig(x, variante == 1 ? .55f : .85f); x.SetFloat("_EnableBlendModePreserveSpecularLighting", 0); x.SetFloat("_TransparentSortPriority", 2); });
+                Stoffe.Durchsichtig(x, variante == 1 ? .40f : .62f); x.SetFloat("_EnableBlendModePreserveSpecularLighting", 0); x.SetFloat("_TransparentSortPriority", 2); });
             // Cockpit
             G("spiegel", "#c4c9cd", .97f, 1);
             G("innenblech", "#8f959b", .55f);
