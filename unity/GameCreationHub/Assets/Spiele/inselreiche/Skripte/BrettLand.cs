@@ -368,6 +368,10 @@ namespace Spiele.Inselreiche
                 var l = new List<Vector3>(); var r = new List<Vector3>();
                 Vector2 a0 = P(aussen, false), a1 = P(aussen, true), i0 = P(innen, false), i1 = P(innen, true);
                 for (int k = 0; k <= n; k++) { l.Add(Lokal(f, Vector2.Lerp(a0, a1, k / (float)n), ueber)); r.Add(Lokal(f, Vector2.Lerp(i0, i1, k / (float)n), ueber)); }
+                // Quer immer waagerecht und nie steil den Hang hinauf, sonst klappt das Band an Ecken zu einem Fetzen hoch
+                var hoch = new List<float>(); for (int k = 0; k <= n; k++) hoch.Add(Mathf.Max(l[k].y, r[k].y));
+                var sortiert = new List<float>(hoch); sortiert.Sort(); float deckel = sortiert[n / 2] + 0.04f;
+                for (int k = 0; k <= n; k++) { float y = Mathf.Min(hoch[k], deckel); l[k] = new Vector3(l[k].x, y, l[k].z); r[k] = new Vector3(r[k].x, y, r[k].z); }
                 b.Band(l, r, false);
             }
             return b;

@@ -80,7 +80,7 @@ namespace Spiele.Inselreiche
             Flamme(feuer, new Vector3(0f, 0f, 0.5f), 5.6f, kamin, 7.4f);
             Flamme(feuer, new Vector3(-1.7f, 0f, 0f), 3.9f, kamin, 4.4f);
             Flamme(feuer, new Vector3(1.9f, 0f, -0.2f), 4.4f, kamin, 4.6f);
-            Kaminlicht("Kaminlicht", new Vector3(0f, Boden + 3.8f, z - 3.2f), 105000f, 1950f, 46f, gruppe);
+            Kaminlicht("Kaminlicht", new Vector3(0f, Boden + 3.8f, z - 3.2f), 210000f, 1950f, 46f, gruppe);
             // Auf dem Sims: Leuchter, Bücher und ein Modellschiff.
             GameObject k = Stell("kerze_a", -6.4f, Boden + hoch + 2.8f, z - 1.4f, 0f, 0.8f);
             if (k != null) Flamme(k.transform, new Vector3(-0.05f, 4.1f, 0.05f), 0.7f);
@@ -108,7 +108,7 @@ namespace Spiele.Inselreiche
             }
             Stell("truhe", 7.4f, Boden, z + 6.2f, -14f, 1.25f);
             Laterne(gruppe, new Vector3(-7.2f, Boden, z + 5.6f), balken);
-            Kaminlicht("Laternenlicht Süd", new Vector3(-7.2f, Boden + 4.2f, z + 7f), 72000f, 2100f, 40f, gruppe);
+            Kaminlicht("Laternenlicht Süd", new Vector3(-7.2f, Boden + 4.2f, z + 7f), 150000f, 2100f, 40f, gruppe);
             GameObject k = Stell("kerze_c", 21.5f, Boden, z + 4.5f, 40f, 1f);
             if (k != null)
                 foreach (Vector3 f in new[] { new Vector3(-0.08f, 9.61f, 0.07f), new Vector3(-2.14f, 8.6f, 0.07f), new Vector3(1.99f, 8.6f, 0.07f), new Vector3(-1.03f, 8.66f, 1.88f), new Vector3(1.08f, 8.66f, -1.69f), new Vector3(-1.14f, 8.66f, -1.84f), new Vector3(0.95f, 8.69f, 1.74f) })

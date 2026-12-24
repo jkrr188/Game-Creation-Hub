@@ -120,6 +120,9 @@ namespace Spiele.Inselreiche
             if (schaerfe != null)
             {
                 float s = HubWerte.Zahl("schaerfe", 1f);
+                // Nahaufnahmen: Was angeschaut wird, bleibt scharf
+                schaerfe.nearFocusStart.Override(istWeit * 0.15f);
+                schaerfe.nearFocusEnd.Override(istWeit * 0.45f);
                 schaerfe.farFocusStart.Override(istWeit + (fernAn - Weit) / Mathf.Max(0.05f, s));
                 schaerfe.farFocusEnd.Override(istWeit + (fernVoll - Weit) / Mathf.Max(0.05f, s));
             }

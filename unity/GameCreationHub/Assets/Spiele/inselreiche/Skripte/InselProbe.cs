@@ -101,7 +101,7 @@ namespace Spiele.Inselreiche
                 Kampfbild.Da.Abwehr(2, Bauwerk.Dorf);
                 var e = new Ereignis { was = Was.Kampf, team = 0, feld = ziel.nummer, von = von.nummer, anzahl = 3, wuerfelAngriff = new[] { 0, 2, 1 }, wuerfelAbwehr = new[] { 0, 1, 0 }, verluste = 0, verluste2 = 1 };
                 StartCoroutine(spiel.ProbeZeige(e));
-                for (int i = 0; i < 8; i++) { yield return Warte(1.05f); yield return Bild("12-kampf-" + i); }
+                for (int i = 0; i < 12; i++) { yield return Warte(1.05f); yield return Bild("12-kampf-" + i); if (i == 4) ui.ProbeKlick(); }
                 yield return Miss("Kampf");
                 yield return Warte(2f);
             }
@@ -136,7 +136,7 @@ namespace Spiele.Inselreiche
             Spielstand s = Spielstand.Neu(keim, "Team Rot", "Team Blau", out _);
             var z = new Zufall(4);
             int n = 0;
-            while (s.sieger < 0 && n < zuege) { Aktion a = Bot.Naechste(s, z); s.Tue(a); if (a.tat == Tat.ZugEnde) n++; }
+            while (s.sieger < 0 && n < zuege) { Aktion a = Regeln.Bot.Naechste(s, z); s.Tue(a); if (a.tat == Tat.ZugEnde) n++; }
             return s;
         }
 

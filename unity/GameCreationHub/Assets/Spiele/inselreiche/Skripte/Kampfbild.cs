@@ -100,7 +100,7 @@ namespace Spiele.Inselreiche
             wurzel.SetParent(transform, false);
             buehne = new KampfbildBuehne(wurzel, feld, seite, licht, gegner, true);
             KampfbildBuehne b = buehne;
-            Vector3 beideBlick = b.kreis - b.vor * 2.15f, wurfBlick = b.kreis - b.vor * 2.6f, kampfBlick = b.kreis + Vector3.up * 0.55f - b.vor * 0.5f;
+            Vector3 beideBlick = b.kreis - b.vor * 2.15f, wurfBlick = b.kreis - b.vor * 3.3f, kampfBlick = b.kreis + Vector3.up * 0.55f - b.vor * 0.5f;
             Blickpunkt = beideBlick; BlickAbstand = 12.2f;
 
             // Figuren: links die Angreifer, rechts die Verteidiger (aus Sicht des Betrachters)
@@ -133,8 +133,8 @@ namespace Spiele.Inselreiche
             if (gegenDrache) { drache.Stelle(Haltung.Bruellen); Klang.Spiel(Ton.Bruellen, 0.9f, b.kreis); }
 
             // 2. Angreifer würfelt
-            Vector3 kamera = wurfBlick + (Vector3.up * 0.694f - b.vor * 0.72f) * 11f;
-            Blickpunkt = wurfBlick; BlickAbstand = 11f;
+            Vector3 kamera = wurfBlick + (Vector3.up * 0.694f - b.vor * 0.72f) * 11.6f;
+            Blickpunkt = wurfBlick; BlickAbstand = 11.6f;
             const float halb = 2.02f;
             float tief = KampfbildBuehne.TablettTief - 0.12f;
             wurfAn = new WuerfelWurf(wurzel, b.tablett - b.rechts * 2.18f, b.rechts, b.vor, halb, tief, an, team, true);

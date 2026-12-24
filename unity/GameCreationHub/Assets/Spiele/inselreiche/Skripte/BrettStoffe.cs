@@ -34,6 +34,9 @@ namespace Spiele.Inselreiche
             return team < k.teamStoff.Length && k.teamStoff[team] != null ? k.teamStoff[team] : Farbstoff(Mass.TeamFarbe[team], 0.3f, 0f);
         }
 
+        /// <summary>Fahnentuch in Teamfarbe. Nicht Team(): Dessen Bild ist der Atlas der Miniaturen und auf einem ganzen Tuch fast schwarz.</summary>
+        public Material Fahne(int team) => Farbstoff(Mathf.Clamp(team, 0, 1) == 0 ? new Color(0.92f, 0.13f, 0.08f) : new Color(0.10f, 0.36f, 0.95f), 0.22f, 0f);
+
         /// <summary>Einfarbige Kopie eines Katalog-Materials. Die Bilder fallen weg, die Shader-Variante bleibt dieselbe wie im Bau.</summary>
         public Material Farbstoff(Color farbe, float glatt, float metall)
         {

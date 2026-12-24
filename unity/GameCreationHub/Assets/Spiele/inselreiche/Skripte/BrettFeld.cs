@@ -306,7 +306,7 @@ namespace Spiele.Inselreiche
         public GameObject BaueFahne(Transform eltern, int team, Mesh stoffbahn, out Transform bahn, float gross = 1f)
         {
             GameObject g = st.Stelle("Stange", null, () => BrettFormen.Stange(0.36f), eltern, Vector3.zero, 0f, 0f, 0f, team);
-            var r = BrettStoffe.Teil("Tuch", g.transform, stoffbahn, true, st.Team(team));
+            var r = BrettStoffe.Teil("Tuch", g.transform, stoffbahn, true, st.Fahne(team));
             r.transform.localPosition = new Vector3(0.008f, 0.345f, 0f);
             bahn = r.transform; g.transform.localScale = Vector3.one * gross;
             return g;

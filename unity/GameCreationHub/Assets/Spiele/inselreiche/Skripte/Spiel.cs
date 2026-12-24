@@ -179,7 +179,7 @@ namespace Spiele.Inselreiche
         IEnumerator Computerzug()
         {
             for (float t = 0f; t < 0.35f / Tempo; t += Time.deltaTime) yield return null;
-            Aktion a = Bot.Naechste(Stand, botZufall);
+            Aktion a = Regeln.Bot.Naechste(Stand, botZufall);
             yield return Fuehre(a);
         }
 
@@ -547,7 +547,7 @@ namespace Spiele.Inselreiche
             if (Beschaeftigt || Stand.Dran.computer || ui.Gesperrt) { if (zeiger >= 0) { zeiger = -1; brett.Zeiger(-1); ui.Feldkarte(Stand, -1, Vector2.zero); } return; }
 
             if (Blick.RechtsKlick && !drauf) { HebeAuf(); ui.Feldmenue(Stand, -1, Vector2.zero); }
-            int f = drauf || Input.GetMouseButton(1) ? -1 : brett.FeldUnter(Blick.Kamera.ScreenPointToRay(Input.mousePosition));
+            int f = drauf || InselProbe.Ordner != null || Input.GetMouseButton(1) ? -1 : brett.FeldUnter(Blick.Kamera.ScreenPointToRay(Input.mousePosition));
             if (f >= 0 && !Stand.felder[f].Fest) f = -1;
             if (f != zeiger)
             {

@@ -53,7 +53,7 @@
 .nackt { min-height: 44px; padding: 6px; }
 .nackt > .knopficon { width: 28px; height: 28px; margin: 0; -unity-background-image-tint-color: rgb(92, 55, 24); }
 .nackt:hover { scale: 1.15 1.15; }
-.gesperrt { opacity: 0.45; }
+.gesperrt { opacity: 0.62; }
 
 /* ---------- Spielansicht ---------- */
 .leiste { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
