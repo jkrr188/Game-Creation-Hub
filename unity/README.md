@@ -51,7 +51,7 @@ Startschalter: `-mission 1`, `-stufe 0` bis `2`. Ego-Bilder: `-fotos <ordner> -n
 | Nur Licht und Materialien | `… Strasse.NurLicht` | – |
 | Bilder 1920 × 1080 (ohne `-quit`) | `… Strasse.Bilder -fotos <ordner> [-nur start,mitte]` | `… MotocrossBau.Bilder -fotos <ordner> [-nur sprung,nah]` |
 | Programm bauen | `… Strasse.Programm` → `Build/Haeuserkampf/` | `… MotocrossBau.Programm` → `Build/motocross/` |
-| Prüfen | `Haeuserkampf -probe <bild.png>` (mit Fenster): Tasten, ganze Mission 1 mit Testspieler, Zwischenstand; Prüfzeilen in `<bild>.txt` | `motocross -batchmode -nographics -fahrtest <datei>`, `motocross -probe <bild.png>` (Tasten, Gamepad, Anzeigen) |
+| Prüfen | `Haeuserkampf -probe <bild.png>` (mit Fenster): Tasten, ganze Mission 1 mit Testspieler, Zwischenstand; mit `-mission <n>` ein anderer Einsatz; Prüfzeilen in `<bild>.txt` | `motocross -batchmode -nographics -fahrtest <datei>`, `motocross -probe <bild.png>` (Tasten, Gamepad, Anzeigen) |
 | Bildrate messen | `Haeuserkampf -messen <datei>` | `motocross -messen <datei>` |
 
 Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only` davor.
@@ -64,7 +64,7 @@ Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __V
 | `fahrtest` | Motocross: Sprünge, Whips, Tastatur |
 | `rallyetest` | Rallye: Bots und Tastatur-Fahrer auf allen drei Prüfungen |
 | `mtbtest` | MTB: Linie, Sprünge, Pumpen, Bremsen |
-| `kampftest` | Ego-Shooter: Verhalten der Gegner, Mission 1 gegen einen Bot |
+| `kampftest` | Ego-Shooter: Verhalten der Gegner, Mission 1 gegen einen Bot, Zielketten m2–m4 mit Begleiterin (`einsaetze` = nur diese) |
 
 Im Programm: `rallye -strecke 0|1|2` mit `-probe`, `-fotos`, `-messen`, `-rallyetest`; `falllinie` mit denselben Schaltern und `-mtbtest`.
 
