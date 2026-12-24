@@ -60,7 +60,7 @@ public static class MotocrossNatur
         GameObject Holz(string d, string teil) { var t = Lies(d); if (!t.TryGetValue(teil, out var f)) f = t.Values.First(); return Vorlage(d, (Back(f, d, Fuss.Ursprung, true), new[] { Stoffe.Hol(d) }, .012f)); }
         n.vorlagen = new[] { new Natur.Vorlagen { art = Art.Fichte, formen = nah.ToArray(), weit = fern.ToArray() }, new() { art = Art.Fels, formen = felsen.ToArray() }, new() { art = Art.Farn, formen = farn }, new() { art = Art.Stumpf, formen = new[] { Holz("baumstumpf", "tree_stump_01") } }, new() { art = Art.Stamm, formen = new[] { Holz("baumstamm_tot", "dead_tree_trunk_02_LOD2") } } };
     }
-    public static Mesh Reifen() => Back(Lies("altreifen").Values.First(), "altreifen", Fuss.Unterkante);
+    public static Mesh Reifen() => Back(Lies("altreifen").Values.First(), "altreifen", Fuss.Unterkante, lod: true);
 
     // ---------- Gras ----------
     /// Büschel aus einzelnen Halmgruppen: wenige Dreiecke je Quadratmeter, trotzdem dicht

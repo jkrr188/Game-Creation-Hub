@@ -31,10 +31,19 @@ Das Abendlicht ist schwächer als der Mittagshimmel, auf den Wiese und Wald abge
 
 Bildrate zu niedrig: zuerst die LOD-Grenzen in `MotocrossNatur.Vorlagen`, dann Grasdichte und `detailObjectDistance`.
 
-## Danach, wenn Zeit bleibt
-1. Staubfahne nach Tempo und Untergrund, Dreck, der am Motorrad hängen bleibt.
-2. Fahrer: Falten und Schmutz über Normalen, weichere Schultern und Knie. In der Ego-Sicht zählen Handschuhe und Ärmel am meisten.
-3. Berge in der Ferne, damit der Horizont nicht leer ist.
+## Zweite Ladung (Helfer, 24.12. nachmittags), ebenfalls nie in Unity gelaufen
+| Was | Wo | Darauf achten |
+|---|---|---|
+| **Fahrer** neu: durchgehende Haut mit Knochen, Federn statt Starre | `Laufzeit/Fahrer.cs`, `Editor/MotocrossFahrer.cs` | Sitzt er auf dem Motorrad (auf einem Hub-Prüfbild fehlte er)? Trick und Sturz ansehen. Beim großen Whip füllt der linke Arm viel vom Ego-Bild, notfalls Schulter weiter weg |
+| **Staub und Brocken**, eigener Shader | `Basis/Shader/Staub.shader`, `Laufzeit/Dreck.cs`, `Editor/MotocrossDreck.cs` | Übersetzt der Shader? Sonst steht „DRECK Shader“ im Protokoll und der alte Staub kommt. Helligkeit: `_Glut`, `_Dichte` |
+| **Berge** am Horizont | `Editor/MotocrossFerne.cs` | Helligkeit passend zum Abendhimmel, keine Kante zum Wald |
+| **279 Zuschauer**, Gitter, Posten | `Laufzeit/Zuschauer.cs`, `Editor/MotocrossZuschauer.cs` | Sichtbar auch im fertigen Programm (Instancing), Jubel bei Sprüngen, Bildrate |
+| **Klang**: Knallen beim Whip, Wind, Wald, Publikum | `Basis/Ton/`, `Laufzeit/Umgebungsklang.cs` | Kein Knacksen, Audiolast klein |
+| **Tastatur-Lenkung** | `Fahrwerk.cs` | Abschnitt `TASTATUR` im Fahrtest: fünf der sechs Fahrweisen höchstens 1 Sturz |
+
+Schon behoben: Fotos blieben an der Startlinie, Startbogen-Schrift war gespiegelt, Reifenstapel waren ein einziges Riesennetz, Gamepad rüttelte in der Pause, Tastenhinweise abgeschnitten.
+
+Bei zu niedriger Bildrate zusätzlich: `detailObjectDistance` 65 → 40, dann Schatten der Zuschauer aus. Lücken in den Spurrillen: `heightmapPixelError` 2 → 1.
 
 ## Fertig, wenn
 - alle Bilder angesehen sind (die sechs Ego-Bilder, `whip`, `sprung`, `start`, die Foto-Punkte) und die sechs Ego-Bilder plus `whip` und `sprung` als JPG in `docs/bilder/unity/` liegen,
