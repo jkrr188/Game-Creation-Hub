@@ -53,6 +53,7 @@ public static class SpielBau
         a.waffen = spieler.waffen;
         a.einsatz = o.AddComponent<Einsatz>();
         a.einsatz.ringStoff = Stoffe.Glatt("ring", "#20220a", .2f, 0, x => Stoffe.Leuchtet(x, new Color(.87f, .89f, .29f), 2600));
+        StilBau.Baue(welt, spieler.kamera, "haeuserkampf", "realistisch", "retro", "neon", "comic");
         a.welt = o.AddComponent<Weltklang>();
         a.welt.feuer = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.name == "Feuerschein").Select(l => l.transform.position).ToArray();
         // Langsame Fahrten hinter der Missionswahl, je Anfang und Ende

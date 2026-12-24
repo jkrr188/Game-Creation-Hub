@@ -88,7 +88,7 @@ namespace Kampf
         [JsonProperty("Name")] public string id; [JsonProperty("short")] public string kurz; [JsonProperty("name")] public string name; public string type, sound; public float dmg, rpm, reload, spread, ads, recoil = 1, range, fov, adsTime, mobility = 1, splash, fuse; [JsonProperty("throw")] public float wurf;
         public string[] modes; public int mag, reserve, pellets = 1, pierce; public bool perShell; public float[] kick, falloff;
     }
-    public class AufsatzWerte { [JsonProperty("Name")] public string id; [JsonExtensionData] public IDictionary<string, Newtonsoft.Json.Linq.JToken> rest; }
+    public class AufsatzWerte { [JsonProperty("Name")] public string id; [JsonProperty("name")] public string name; [JsonExtensionData] public IDictionary<string, Newtonsoft.Json.Linq.JToken> rest; }
     public class GegnerTyp { [JsonProperty("Name")] public string id; public string name, squad; public float hp = 1, tempo = 1, ziel = 1, salve = 1, schaden = 1, schild, dreh = 1, gross = 1, vorlauf; public bool zaeh, nah, fern; public int punkte = 1; }
     public class Stufe { [JsonProperty("Name")] public string id; public string name; public float schaden = 1, genau = 1, reaktion = 1, hp = 1, anzahl = 1, regen = 1, punkte = 1; }
     public class GegnerBasis { public float hp = 100, damage = 8, accuracy = .35f, reaction = .6f, sight = 55, speed = 3.7f, burst = 4, drop = .5f; public bool cover = true; }

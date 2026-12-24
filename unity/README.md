@@ -6,6 +6,8 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 |---|---|---|---|
 | Häuserkampf | `Assets/Spiele/haeuserkampf` | Häuserkampf → Straße neu bauen | Mission 1 „Erste Barrikade“ (in Unity noch nicht geprüft) |
 | Motocross | `Assets/Spiele/motocross` | Motocross → Strecke neu bauen | fahrbar, 2,1 km mit Wald, Fahrerlager, Zuschauern und Ego-Sicht (Etappe 2) |
+| Pass 17 (Rallye) | `Assets/Spiele/rallye` | `Rallye.RallyeBau.Bauen` | drei Prüfungen, Cockpit, Beifahrer (in Unity noch nicht geprüft) |
+| Falllinie (MTB) | `Assets/Spiele/falllinie` | `Falllinie.FalllinieBau.Bauen` | drei Abfahrten (in Unity noch nicht geprüft) |
 
 ## Zum ersten Mal öffnen
 1. Projekt in Unity öffnen (`Add project from disk`). Der erste Import dauert ein paar Minuten.
@@ -52,3 +54,18 @@ Startschalter: `-mission 1`, `-stufe 0` bis `2`. Ego-Bilder: `-fotos <ordner> -n
 | Bildrate messen | `Haeuserkampf -messen <datei>` | `motocross -messen <datei>` |
 
 Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only` davor.
+
+## Prüfen ganz ohne Unity
+`dotnet run -c Release --project unity/werkzeuge/<name>` rechnet mit denselben Dateien wie das Spiel:
+
+| Name | Prüft |
+|---|---|
+| `fahrtest` | Motocross: Sprünge, Whips, Tastatur |
+| `rallyetest` | Rallye: Bots und Tastatur-Fahrer auf allen drei Prüfungen |
+| `mtbtest` | MTB: Linie, Sprünge, Pumpen, Bremsen |
+| `kampftest` | Ego-Shooter: Verhalten der Gegner, Mission 1 gegen einen Bot |
+
+Im Programm: `rallye -strecke 0|1|2` mit `-probe`, `-fotos`, `-messen`, `-rallyetest`; `falllinie` mit denselben Schaltern und `-mtbtest`.
+
+## Stile
+`Assets/Basis/Stil`: Taste T schaltet Realistisch, Retro, Comic und Neon um. Ein Spiel bekommt sie mit einer Zeile beim Szenenbau (`StilBau.Baue(welt, kamera, "slug", "realistisch", "retro")`). Zur Laufzeit Erzeugtes mit `Stil.Schalter.Melde(objekt)` anmelden, Zeichnen ohne Renderer über `Stil.Schalter.Stoff(material)`.

@@ -70,7 +70,9 @@ namespace Kampf
                 Debug.LogError("WAFFEN Vorlage fehlt: Waffen/" + n);
                 return null;
             }
-            return Instantiate(v, e, false).GetComponent<T>();
+            var o = Instantiate(v, e, false);
+            Stil.Schalter.Melde(o);
+            return o.GetComponent<T>();
         }
 
         static void Schicht(Transform t)

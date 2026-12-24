@@ -21,6 +21,7 @@ namespace Kampf
             var regie = Regie.Hol();
             if (KampfDaten.Typen == null || !KampfDaten.Typen.TryGetValue(a.typ ?? "soldat", out var typ)) { typ = new GegnerTyp { id = a.typ ?? "soldat", name = "Soldat" }; Debug.LogWarning("KI: Typ fehlt in gegner.json: " + a.typ); }
             var k = Figuren.Stelle(typ.id, regie.AufBoden(a.ort), a.yaw);
+            if (k) Stil.Schalter.Melde(k.gameObject);
             if (!k) return null;
             var p = k.gameObject.AddComponent<Polizist>();
             p.Beginne(regie, k, typ, a);

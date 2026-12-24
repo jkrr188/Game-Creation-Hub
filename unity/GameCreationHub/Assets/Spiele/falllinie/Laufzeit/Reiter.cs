@@ -254,7 +254,7 @@ namespace Falllinie
             float whip = l.whip * Mathf.Rad2Deg;
             float zNick = -neig * .82f + 12, zYaw = -whip * .55f + (l.luft ? 0 : l.lenk * 7), zRoll = kipp * (l.luft ? .30f : .42f);
             Folge(ref blick, new Vector3(zNick, zYaw, zRoll), 15, 1, dt);
-            float z = (l.luft ? .12f : 1) * schnell;
+            float z = (l.luft ? .12f : 1) * schnell * l.effekte;
             var ruck = new Vector3(Rausch(zeit * 17, 21) * .45f, Rausch(zeit * 13, 22) * .32f, 0) * z;
             // Yaw läuft ohne Feder mit dem Rad mit, sonst hinge der Blick in schnellen Kurven nach
             var dreh = Quaternion.Euler(blick.x.x + ruck.x, yaw + blick.x.y + ruck.y, blick.x.z);

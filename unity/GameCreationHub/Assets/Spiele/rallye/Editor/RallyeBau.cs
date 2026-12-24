@@ -53,6 +53,7 @@ namespace Rallye
         static void Ablauf(Transform w, Strecke T, int v, Wagen wagen, Wagen geist)
         {
             var k = new GameObject("Kamera") { tag = "MainCamera" }; k.transform.SetParent(w); var c = k.AddComponent<Camera>(); c.nearClipPlane = .08f; c.farClipPlane = 6000; k.AddComponent<AudioListener>(); Stimmung.Kamera(k); var p = T.Ort(T.Start - 8, 1.5f, out _) + Vector3.up * 2; k.transform.SetPositionAndRotation(p, Quaternion.LookRotation(T.Ort(T.Start + 6, 0, out _) + Vector3.up - p));
+            StilBau.Baue(w, c, "rallye", "realistisch:Werks-Rallye", "retro:32-Bit Rallye");
             var s = new GameObject("Spiel"); s.transform.SetParent(w); s.AddComponent<AudioSource>(); var klang = s.AddComponent<Wagenklang>(); var m = s.AddComponent<Spiel>(); m.variante = v; m.kamera = c; m.wagen = wagen; m.geistWagen = geist; m.klang = klang; m.szenen = SZENEN.ToArray();
         }
 
