@@ -1,0 +1,23 @@
+{
+ "titel": "Gloves for fps game",
+ "autor": "bobeer",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/gloves-for-fps-game-3b321da343714e9597e3e86af8a0a7a6",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "handschuh_taktisch.glb",
+ "mb": 4.9,
+ "dreiecke": 4354,
+ "masse_xyz": [
+  0.561,
+  0.7,
+  0.172
+ ],
+ "texturen": "4 Bilder, Farbe/Normal bis 2048",
+ "knochen": true,
+ "knochenzahl": 47,
+ "animationen": [],
+ "teile": {
+  "hands": 2177,
+  "hands_2": 2177
+ }
+}

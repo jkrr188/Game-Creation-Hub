@@ -1,0 +1,59 @@
+{
+ "titel": "SMG FPS Animations",
+ "autor": "Cransh",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/smg-fps-animations-ca37ea9148dc4fcc9cc632175d311b23",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "mp_ego.glb",
+ "mb": 10.3,
+ "dreiecke": 29282,
+ "masse_xyz": [
+  0.81,
+  0.778,
+  1.172
+ ],
+ "texturen": "10 Bilder, Farbe/Normal bis 512",
+ "knochen": true,
+ "knochenzahl": 83,
+ "animationen": [
+  {
+   "name": "Rig|KDW_DPose_Idle",
+   "sek": 1.65
+  },
+  {
+   "name": "Rig|KDW_Draw",
+   "sek": 0.65
+  },
+  {
+   "name": "Rig|KDW_Ispect",
+   "sek": 7.27
+  },
+  {
+   "name": "Rig|KDW_Reload_fast",
+   "sek": 3.95
+  },
+  {
+   "name": "Rig|KDW_Reload_full",
+   "sek": 4.4
+  },
+  {
+   "name": "Rig|KDW_Run",
+   "sek": 0.48
+  },
+  {
+   "name": "Rig|KDW_Shot",
+   "sek": 0.31
+  },
+  {
+   "name": "Rig|KDW_Walk",
+   "sek": 0.73
+  }
+ ],
+ "teile": {
+  "arms": 14852,
+  "Material_457": 9439,
+  "Material_459": 3810,
+  "Material_457_2": 1181
+ },
+ "notiz": "Arme mit Handschuhen und Knochen, zwei Magazine getrennt"
+}

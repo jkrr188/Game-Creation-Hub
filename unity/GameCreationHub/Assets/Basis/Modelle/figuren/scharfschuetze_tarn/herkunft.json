@@ -1,0 +1,27 @@
+{
+ "titel": "Russian sniper",
+ "autor": "Chernov-Egor",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/russian-sniper-0c9074d1f30a402fb9b77dedc1950f7c",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "scharfschuetze_tarn.glb",
+ "mb": 1.7,
+ "dreiecke": 10464,
+ "masse_xyz": [
+  1.431,
+  1.8,
+  0.357
+ ],
+ "texturen": "3 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "lib_rus_sniper_Material.001_0": 4992,
+  "lib_rus_sniper.001_Default_OBJ_0": 4078,
+  "lib_rus_sniper.002_Default_OBJ_0": 480,
+  "lib_rus_sniper.003_Material.002_0": 434,
+  "lib_rus_sniper.004_Default_OBJ_0": 480
+ },
+ "notiz": "ohne Knochen, T-Pose"
+}

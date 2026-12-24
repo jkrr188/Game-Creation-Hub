@@ -1,0 +1,22 @@
+{
+ "titel": "Fps arms",
+ "autor": "DJMaesen",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/fps-arms-9452ce4cddde4110a4fd73e555a8e412",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "arme_schwarz.glb",
+ "mb": 1.3,
+ "dreiecke": 4760,
+ "masse_xyz": [
+  0.502,
+  0.288,
+  0.65
+ ],
+ "texturen": "3 Bilder, Farbe/Normal bis 1024",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "mesh_Mat_0": 4760
+ }
+}

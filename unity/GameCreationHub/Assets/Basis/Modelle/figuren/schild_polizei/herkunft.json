@@ -1,0 +1,25 @@
+{
+ "titel": "G-52 Tactical Shield",
+ "autor": "abbyrobb1417",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/g-52-tactical-shield-84b284a995274a7ab5c4d8cf119392ec",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "schild_polizei.glb",
+ "mb": 3.6,
+ "dreiecke": 1614,
+ "masse_xyz": [
+  0.658,
+  1.1,
+  0.102
+ ],
+ "texturen": "5 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "shield_low_blinn1_0": 388,
+  "board_frame_low_blinn1_0": 24,
+  "flash_board_low_blinn1_0": 2,
+  "handle_low_blinn1_0": 1200
+ }
+}

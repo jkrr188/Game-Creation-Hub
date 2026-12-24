@@ -143,3 +143,24 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Himmel `belfast_sunset_puresky` (siehe oben) und Böden aus der Textur-Bibliothek `assets/library/` (CC0, Quellen oben)
 - Fahrer, Strecke, Startbogen, Motorklang: eigener Code, MIT. Trikot, Hose, Banner, Banden in `Texturen/`: erzeugt mit `unity/werkzeuge/motocross-texturen.py` – CC0
 - `Texturen/spur_*`, `Texturen/wipfel_*`: gerechnet mit `unity/werkzeuge/motocross-boden.py` aus den Poly-Haven-Böden `brown_mud_dry`, `farm_soil`, `aerial_mud_1` (alle CC0) – CC0
+
+## Modelle für alle Unity-Spiele (`unity/GameCreationHub/Assets/Basis/Modelle/`)
+
+Alle geändert: Texturen verkleinert, Teile umbenannt, meist auf Meter gebracht (Einzelheiten in `herkunft.json`).
+
+- `waffen/gewehr_ak` „AK-47  - Game Ready Assault Rifle Weapon“ – Billy Jackman – CC-BY 4.0 – https://sketchfab.com/3d-models/ak-47-game-ready-assault-rifle-weapon-dc58144409534abbb60970638d171f9f
+- `waffen/gewehr_ar15_teile` „AR-15“ – IVA – CC-BY 4.0 – https://sketchfab.com/3d-models/ar-15-8f566f036a87474b804c493397d0e3f3
+- `waffen/gewehr_hk416` „HK 416 A7 (free download)“ – r4m – CC-BY 4.0 – https://sketchfab.com/3d-models/hk-416-a7-free-download-a16768f0ffa24737a4fe324a411cfbd9
+- `waffen/gewehr_m4_ego` „M4 - FPS Weapon Animations Pack (v.1)“ – BarcodeGames – CC-BY 4.0 – https://sketchfab.com/3d-models/m4-fps-weapon-animations-pack-v1-662fc74dda2646cfb48fc610705768ef
+- `waffen/mp_ego` „SMG FPS Animations“ – Cransh – CC-BY 4.0 – https://sketchfab.com/3d-models/smg-fps-animations-ca37ea9148dc4fcc9cc632175d311b23
+- `waffen/pistole_ego` „FPS pistol animations“ – Cransh – CC-BY 4.0 – https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d
+- `waffen/pistole_g19` „G19 Pistol, Game Ready, Free version“ – Rotuma – CC-BY 4.0 – https://sketchfab.com/3d-models/g19-pistol-game-ready-free-version-e3412d9803f04bdaa97ad9b68ed665d7
+- `waffen/schrotflinte_ego` „FPS Benelli M4 Animations“ – Cransh – CC-BY 4.0 – https://sketchfab.com/3d-models/fps-benelli-m4-animations-225a62190f6043ca975eaa2798ab7e2c
+- `arme/arme_schwarz` „Fps arms“ – DJMaesen – CC-BY 4.0 – https://sketchfab.com/3d-models/fps-arms-9452ce4cddde4110a4fd73e555a8e412
+- `arme/handschuh_taktisch` „Gloves for fps game“ – bobeer – CC-BY 4.0 – https://sketchfab.com/3d-models/gloves-for-fps-game-3b321da343714e9597e3e86af8a0a7a6
+- `figuren/polizist_swat` „S.W.A.T. Operator“ – SpatialNeglect – CC-BY 4.0 – https://sketchfab.com/3d-models/swat-operator-9e82fabf26194896b5ad4a364d864eab
+- `figuren/scharfschuetze_tarn` „Russian sniper“ – Chernov-Egor – CC-BY 4.0 – https://sketchfab.com/3d-models/russian-sniper-0c9074d1f30a402fb9b77dedc1950f7c
+- `figuren/schild_polizei` „G-52 Tactical Shield“ – abbyrobb1417 – CC-BY 4.0 – https://sketchfab.com/3d-models/g-52-tactical-shield-84b284a995274a7ab5c4d8cf119392ec
+- `figuren/schilde` „Riot Shield“ – Foxx Assets – CC-BY 4.0 – https://sketchfab.com/3d-models/riot-shield-6e3d3ea43e6b4f4fbf959607e10f05ca
+- `figuren/soldat_spezialkraft` „S.W.A.T. Operator- 4k Followers Special Remaster“ – SpatialNeglect – CC-BY 4.0 – https://sketchfab.com/3d-models/swat-operator-4k-followers-special-remaster-f6923917c8014578b1c1cb2b4c249268
+- `figuren/soldat_volle_ausruestung` „Soldier Full Tactical Gear (LowPolyGameReady)“ – DanlyVostok – CC-BY 4.0 – https://sketchfab.com/3d-models/soldier-full-tactical-gear-lowpolygameready-850593a8c7114c188395ba1849a66eb9

@@ -1,0 +1,24 @@
+{
+ "titel": "Riot Shield",
+ "autor": "Foxx Assets",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/riot-shield-6e3d3ea43e6b4f4fbf959607e10f05ca",
+ "geaendert": "Texturen verkleinert, Teile umbenannt",
+ "datei": "schilde.glb",
+ "mb": 2.3,
+ "dreiecke": 6394,
+ "masse_xyz": [
+  2.599,
+  1.202,
+  0.114
+ ],
+ "texturen": "3 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "shield_riot2_shield_riot_0": 2074,
+  "shield_riot3_shield_riot_0": 1048,
+  "shield_riot1_shield_riot_0": 3272
+ }
+}

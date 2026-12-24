@@ -1,0 +1,49 @@
+{
+ "titel": "Soldier Full Tactical Gear (LowPolyGameReady)",
+ "autor": "DanlyVostok",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/soldier-full-tactical-gear-lowpolygameready-850593a8c7114c188395ba1849a66eb9",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "soldat_volle_ausruestung.glb",
+ "mb": 8.9,
+ "dreiecke": 84154,
+ "masse_xyz": [
+  0.853,
+  1.88,
+  0.562
+ ],
+ "texturen": "31 Bilder, Farbe/Normal bis 512",
+ "knochen": true,
+ "knochenzahl": 114,
+ "animationen": [
+  {
+   "name": "Mark_Idle_Pose",
+   "sek": 16.63
+  }
+ ],
+ "teile": {
+  "Mark_HeadMasked": 3398,
+  "Mark_Helmet1": 256,
+  "Mark_Helmet1_2": 26532,
+  "Mark_Plate_1": 5324,
+  "Mark_Gloves_1": 6172,
+  "Mark_Pouches_1": 3456,
+  "Mark_Pouches_1_2": 1296,
+  "Mark_Pouches_1_3": 1056,
+  "Mark_Pouches_1_4": 620,
+  "Mark_Pouches_1_5": 2188,
+  "Mark_Pouches_1_6": 808,
+  "Mark_Pouches_1_7": 606,
+  "Mark_Pouches_1_8": 2524,
+  "Mark_Pouches_1_9": 3148,
+  "Mark_Pouches_1_10": 1574,
+  "Mark_Pouches_1_11": 1004,
+  "Mark_SunGlusses_Glus": 352,
+  "Mark_Boots_2": 5288,
+  "Mark_Kitel_1": 8524,
+  "Mark_Kitel_1_2": 232,
+  "Mark_Pants_1": 7876,
+  "Mark_Eye": 960,
+  "Mark_Eye_2": 960
+ }
+}

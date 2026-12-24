@@ -1,0 +1,61 @@
+{
+ "titel": "FPS Benelli M4 Animations",
+ "autor": "Cransh",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/fps-benelli-m4-animations-225a62190f6043ca975eaa2798ab7e2c",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "schrotflinte_ego.glb",
+ "mb": 9.8,
+ "dreiecke": 45748,
+ "masse_xyz": [
+  0.501,
+  0.871,
+  1.134
+ ],
+ "texturen": "17 Bilder, Farbe/Normal bis 1024",
+ "knochen": true,
+ "knochenzahl": 60,
+ "animationen": [
+  {
+   "name": "Rig|M4_Idle",
+   "sek": 2.98
+  },
+  {
+   "name": "Rig|M4_Walk",
+   "sek": 0.98
+  },
+  {
+   "name": "Rig|M4_Run",
+   "sek": 0.48
+  },
+  {
+   "name": "Rig|M4_Fire",
+   "sek": 0.65
+  },
+  {
+   "name": "Rig|M4_Fire_LastRoundCheck",
+   "sek": 2.15
+  },
+  {
+   "name": "Rig|M4_ReloadOne_type1",
+   "sek": 1.65
+  },
+  {
+   "name": "Rig|M4_ReloadFull_type1",
+   "sek": 7.07
+  },
+  {
+   "name": "Rig|M4_ReloadOne_type2",
+   "sek": 1.87
+  }
+ ],
+ "teile": {
+  "sleeve_st6_generalist": 8442,
+  "glove_hardknuckle": 11292,
+  "12gauge": 830,
+  "TTI_Benelli_M4": 24020,
+  "matchsaverz": 334,
+  "12gauge_2": 830
+ },
+ "notiz": "Arme mit Hartknöchel-Handschuhen; Waffe war im Original 100-fach zu groß, behoben. Kleiner Markenschriftzug an der Seite"
+}

@@ -1,0 +1,54 @@
+{
+ "titel": "M4 - FPS Weapon Animations Pack (v.1)",
+ "autor": "BarcodeGames",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/m4-fps-weapon-animations-pack-v1-662fc74dda2646cfb48fc610705768ef",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht, Spekular/Glanz in Metall/Rauheit umgerechnet",
+ "datei": "gewehr_m4_ego.glb",
+ "mb": 4.1,
+ "dreiecke": 14814,
+ "masse_xyz": [
+  0.433,
+  0.409,
+  0.98
+ ],
+ "texturen": "10 Bilder, Farbe/Normal bis 2048",
+ "knochen": true,
+ "knochenzahl": 56,
+ "animationen": [
+  {
+   "name": "Draw",
+   "sek": 10.0
+  },
+  {
+   "name": "Reload",
+   "sek": 3.67
+  },
+  {
+   "name": "Fire",
+   "sek": 8.33
+  },
+  {
+   "name": "Reload_Empty",
+   "sek": 7.5
+  },
+  {
+   "name": "Holster",
+   "sek": 8.93
+  }
+ ],
+ "teile": {
+  "Hand_D": 2068,
+  "Glove_D": 2412,
+  "Mag1_M4_D_0": 676,
+  "Bullet5_56x45mm_Bullet5_56x45mm_D_0": 376,
+  "Mag2_M4_D_0": 676,
+  "Bullet5_56x45mm_Bullet5_56x45mm_D_0_2": 376,
+  "Bolt_M4_D_0": 46,
+  "BoltCatch_M4_D_0": 38,
+  "Trigger_M4_D_0": 40,
+  "Main_M4_D_0": 7966,
+  "Safety_M4_D_0": 140
+ },
+ "notiz": "Ego-Arme mit Handschuhen, Magazin, Verschluss und Abzug getrennt; beste Wahl für das Sturmgewehr"
+}

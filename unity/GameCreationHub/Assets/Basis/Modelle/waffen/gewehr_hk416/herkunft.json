@@ -1,0 +1,24 @@
+{
+ "titel": "HK 416 A7 (free download)",
+ "autor": "r4m",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/hk-416-a7-free-download-a16768f0ffa24737a4fe324a411cfbd9",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, auf Meter gebracht",
+ "datei": "gewehr_hk416.glb",
+ "mb": 5.6,
+ "dreiecke": 30088,
+ "masse_xyz": [
+  0.89,
+  0.264,
+  0.23
+ ],
+ "texturen": "6 Bilder, Farbe/Normal bis 2048",
+ "knochen": false,
+ "knochenzahl": 0,
+ "animationen": [],
+ "teile": {
+  "Upper_reciever_low_Low_0": 29172,
+  "Upper_reciever_low_Sights_0": 916
+ },
+ "notiz": "Reservemagazin und zwei Patronen liegen daneben, alles ein Netz"
+}

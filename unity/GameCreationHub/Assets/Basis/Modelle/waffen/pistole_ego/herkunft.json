@@ -1,0 +1,47 @@
+{
+ "titel": "FPS pistol animations",
+ "autor": "Cransh",
+ "lizenz": "CC-BY 4.0",
+ "link": "https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d",
+ "geaendert": "Texturen verkleinert, Teile umbenannt, Spekular/Glanz in Metall/Rauheit umgerechnet",
+ "datei": "pistole_ego.glb",
+ "mb": 8.0,
+ "dreiecke": 32670,
+ "masse_xyz": [
+  0.583,
+  0.298,
+  0.636
+ ],
+ "texturen": "7 Bilder, Farbe/Normal bis 2048",
+ "knochen": true,
+ "knochenzahl": 81,
+ "animationen": [
+  {
+   "name": "Armature|FPS_Pistol_Idle",
+   "sek": 1.98
+  },
+  {
+   "name": "Armature|FPS_Pistol_Walk",
+   "sek": 0.65
+  },
+  {
+   "name": "Armature|FPS_Pistol_Fire",
+   "sek": 0.23
+  },
+  {
+   "name": "Armature|FPS_Pistol_Reload_easy",
+   "sek": 1.32
+  },
+  {
+   "name": "Armature|FPS_Pistol_Reload_full",
+   "sek": 1.65
+  }
+ ],
+ "teile": {
+  "arms": 14852,
+  "Material": 8139,
+  "Material_2": 4697,
+  "Material_3": 4982
+ },
+ "notiz": "Arme mit Handschuhen und Knochen, Pistole, Nachladen"
+}
