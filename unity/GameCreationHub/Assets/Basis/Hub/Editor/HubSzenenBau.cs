@@ -691,8 +691,10 @@ namespace Basis.Hub.Editor
             bool srgb = art == TextureImporterType.Default && farbe;
             bool passt = imp.textureType == art && imp.anisoLevel == 16 && imp.maxTextureSize == groesse && imp.mipmapEnabled && imp.streamingMipmaps
                 && imp.textureCompression == TextureImporterCompression.CompressedHQ && imp.wrapMode == rand && imp.mipMapsPreserveCoverage == ausstanzen
-                && imp.alphaIsTransparency == farbe && (art != TextureImporterType.Default || imp.sRGBTexture == srgb);
+                && imp.textureShape == TextureImporterShape.Texture2D && imp.alphaIsTransparency == farbe && (art != TextureImporterType.Default || imp.sRGBTexture == srgb);
             if (passt) return;
+            // Eine .meta, in der nur die Kennung steht, liest Unity als Würfelbild ein: Das Material bliebe weiß.
+            imp.textureShape = TextureImporterShape.Texture2D;
             imp.textureType = art;
             if (art == TextureImporterType.Default) imp.sRGBTexture = srgb;
             if (art == TextureImporterType.SingleChannel)

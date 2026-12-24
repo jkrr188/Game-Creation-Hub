@@ -9,6 +9,7 @@ using Basis.Hub.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 using Bau = Basis.Hub.Editor.HubSzenenBau;
 
@@ -141,16 +142,35 @@ namespace Basis.Repertoire
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             // Sonne von links vorn, flach genug, dass man das Relief sieht.
-            Bau.Sonne(38f, 235f, 70000f, 5600f);
-            Bau.Himmel(new HimmelWerte { nebelSicht = 0f, belichtungMin = 11f, belichtungMax = 14.5f, korrektur = 0.4f, vignette = 0f, korn = 0f, bluete = 0.05f, bewegungsunschaerfe = 0f });
-            Bau.Boden("Boden", 60f, 60f, Bau.Farbe("Studio", new Color(0.32f, 0.32f, 0.32f), 0.2f));
+            Bau.Sonne(38f, 235f, 45000f, 5600f);
+            var w = new HimmelWerte { nebelSicht = 0f, belichtungMin = 11f, belichtungMax = 14.5f, korrektur = 0.4f, vignette = 0f, korn = 0f, bluete = 0.05f, bewegungsunschaerfe = 0f };
+            // Der berechnete Himmel braucht laufende Bilder und bleibt hier schwarz, ohne Licht in den Schatten. Ein heller Foto-Himmel füllt sie neutral.
+            string himmel = Tageshimmel();
+            if (himmel != null)
+            {
+                HimmelWerte foto = Repertoire.StimmungsWerte(himmel, 235f);
+                w.hdri = foto.hdri; w.hdriDrehung = foto.hdriDrehung; w.hdriOberlicht = foto.hdriOberlicht; w.hdriLux = 14000f;
+            }
+            Bau.Himmel(w);
+            Bau.Boden("Boden", 60f, 60f, Bau.Farbe("Studio", new Color(0.46f, 0.46f, 0.46f), 0.2f));
             return Kamera();
+        }
+
+        /// <summary>Geladener neutraler Himmel fürs Studio, sonst null.</summary>
+        static string Tageshimmel()
+        {
+            string id = new[] { "bedeckt_hell", "mittag_klar", "vormittag_klar" }.FirstOrDefault(RepertoireKatalog.Vorhanden);
+            if (id == null) Debug.LogWarning("SCHAUKASTEN ohne Foto-Himmel bleiben die Schatten schwarz: node tools/unity/repertoire.mjs laden bedeckt_hell");
+            return id;
         }
 
         static Camera Kamera()
         {
             Camera kamera = Bau.Kamera(new Vector3(0f, 1.6f, -3f), Vector3.up);
             kamera.enabled = false; // zeichnet nur auf Zuruf
+            // Zwischen zwei Aufnahmen vergeht im Editor keine Zeit: Die Belichtung muss springen statt sich langsam anzupassen, sonst bleiben Bilder zu dunkel.
+            foreach (Volume v in UnityEngine.Object.FindObjectsByType<Volume>(FindObjectsSortMode.None))
+                if (v.sharedProfile != null && v.sharedProfile.TryGet(out Exposure b)) b.adaptationMode.Override(AdaptationMode.Fixed);
             kamera.GetComponent<HDAdditionalCameraData>().hasPersistentHistory = true; // sonst vergisst HDRP Belichtung und Glättung zwischen zwei Bildern
             return kamera;
         }
@@ -182,7 +202,7 @@ namespace Basis.Repertoire
                     x += halb * 2f + 0.15f;
                 }
             }
-            else go = Bau.Modell(e.id, "rep:" + e.id, Vector3.zero, 0f, 1f, buehne);
+            else go = Bau.Modell(e.id, "rep:" + e.id, Vector3.zero, 180f, 1f, buehne); // Modelle schauen nach Norden (+Z), die Kamera steht im Süden
 
             Bounds k = Kasten(go);
             if (e.masse.y > 0f && !e.streuen)
@@ -231,6 +251,7 @@ namespace Basis.Repertoire
                 const float richtung = 235f;
                 bool regen = e != null && e.stimmung == "regen";
                 if (e != null) Repertoire.Stimmung(e.id, richtung);
+                else if (Tageshimmel() is string tag) Repertoire.Stimmung(tag, richtung);
                 else { Bau.Sonne(32f, richtung, 80000f, 5400f); Bau.Himmel(new HimmelWerte { nebelSicht = 900f, belichtungMin = 10f, belichtungMax = 14f }); }
 
                 float Huegel(float x, float z) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(14f, 60f, new Vector2(x, z).magnitude)) * (3f + 5f * Mathf.PerlinNoise(x * 0.03f + 7f, z * 0.03f + 3f));
@@ -242,7 +263,7 @@ namespace Basis.Repertoire
                 Bau.Quader("Wand", new Vector3(0f, 0f, 4.2f), new Vector3(9f, 3.2f, 0.3f), putz, eltern: welt);
                 Repertoire.Verwittern("Alte Wand", new Vector3(-4.5f, 0f, 4.05f), new Vector3(4.5f, 0f, 4.05f), 3.2f, 0.7f, 3, eltern: welt);
                 Repertoire.BodenSchmutz("Alte Straße", Vector2.zero, new Vector2(18f, 5.4f), 1f, regen ? 1f : 0.25f, true, (x, z) => 0.03f, keim: 5, eltern: welt);
-                Kugel(new Vector3(-2.2f, 0.53f, -1.2f), 0.5f, Bau.Farbe("Grau", new Color(0.18f, 0.18f, 0.18f), 0.1f), welt);
+                Kugel(new Vector3(-2.2f, 0.53f, -1.2f), 0.5f, Bau.Farbe("Grau", new Color(0.46f, 0.46f, 0.46f), 0.1f), welt);
                 Kugel(new Vector3(-0.9f, 0.53f, -1.2f), 0.5f, Bau.Farbe("Spiegel", new Color(0.95f, 0.95f, 0.95f), 0.98f, 1f), welt);
                 Pflanze(welt, Huegel, new[] { "baum", "laubbaum", "nadelbaum", "tree" }, 260f, 14f, new Vector2(11f, 9f), new Vector2(-12f, 11f), new Vector2(15f, -6f), new Vector2(-16f, -10f));
                 Pflanze(welt, Huegel, new[] { "fels", "felsen", "stein", "rock" }, 170f, 2f, new Vector2(7.5f, -5.5f), new Vector2(-7f, -6f), new Vector2(9f, 5f));
