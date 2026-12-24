@@ -1,8 +1,30 @@
 # Motocross in Unity, Etappe 2: Grafik, Staub, Ton
 
-Start erst, wenn j ein paar Runden gefahren ist. Was j am Fahrgefühl stört, kommt zuerst dran. Danach höchstens 60 Minuten und zwei Blick-Runden (Plan §5).
+Was j am Fahrgefühl stört, kommt zuerst dran, sonst direkt los. Höchstens 60 Minuten und zwei Blick-Runden (Plan §5).
 
 Ziel: neben einem aktuellen Motocross-Spiel nicht abfallen, mindestens 60 Bilder/s in Full HD und unter 6,5 GB Grafikspeicher. Gemessen sind jetzt 139 Bilder/s und 2,2 GB, es ist also viel Luft.
+
+## Zuerst: Vorarbeit holen
+Der größte Teil ist schon geschrieben, aber **noch nie in Unity gelaufen**. Er liegt deshalb nicht hier, sondern im Zweig `claude/project-thread-muj0zo`:
+
+`git fetch origin claude/project-thread-muj0zo && git merge --no-edit origin/claude/project-thread-muj0zo`
+
+| Was | Wo |
+|---|---|
+| Wo Fichten, Felsen, Farn und Totholz stehen (reine Rechnung), freier Auslauf außen an Kurven | `Laufzeit/Bewuchs.cs` |
+| Aufstellen beim Start, Hindernisse an `Fahrwerk.baeume` | `Laufzeit/Natur.cs` |
+| Stoffe, LOD-Vorlagen, Grasbüschel aus `Material/` | `Editor/MotocrossNatur.cs` |
+| Neue Bodenschichten, Spurrillen als Decal-Netz, Waldhügel, Reifenstapel, Banden, Mittagshimmel | `Editor/MotocrossBau.cs` |
+| Eigener Himmel und Dunst je Spiel (Häuserkampf unverändert) | `Basis/Editor/Stimmung.cs` |
+| Reifen, Wind, Aufprall, Sturz; zusammen mit dem Motor in `Laufzeit/Motorklang.cs` | `Basis/Ton/FahrKlang.cs` |
+
+Dann `MotocrossBau.Bauen`, Fehler beheben, Bilder ansehen. Darauf achten:
+- Zeilen `NATUR …` im Protokoll: Größen in Metern (Fichte rund 19 / 14 / 9 / 6 m, Felsen 1 bis 3 m) und Dreiecke.
+- Spurrillen: flackern sie oder verschwinden sie in der Ferne, `_DecalMeshViewBias` in `Material()` ändern. Laufen sie längs?
+- Licht: `lux`, `himmel`, `hell`, `sicht` in `Licht()` sind geschätzt.
+- Bildrate: zuerst die LOD-Grenzen in `MotocrossNatur.Vorlagen`, dann Grasdichte und `detailObjectDistance`.
+- `Unity` legt `.meta`-Dateien für `Material/`, `Basis/Ton/` und die neuen Skripte an: mit einchecken.
+- Fahrtest ohne Unity (mit Hindernissen): sauberer Bot 70,8 / 69,9 / 69,9 s ohne Sturz wie vorher, grobe Fahrer 0,29 Stürze je Runde (vorher fast keine), alle an Bäumen neben der Strecke.
 
 ## Reihenfolge, größte Wirkung zuerst
 1. **Licht und Himmel.** Die Bilder sind jetzt flach und dunstig. `Material/Himmel/mittag_huegel` ausprobieren, Sonne passend zum Himmel (etwa 43° hoch), Dunst stark verringern, kräftigere Schatten. Vergleich mit dem heutigen Abendlicht, das bessere bleibt.
