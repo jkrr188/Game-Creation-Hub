@@ -363,7 +363,7 @@ namespace Basis.Ton
         public float[] Klein(string was, float k = 1)
         {
             Neu(
-                was is "kammer" or "pumpe" or "huelse" ? .75f
+                was is "kammer" or "pumpe" or "huelse" or "einschub" ? .75f
                 : was is "pfeif" or "abpraller" ? .5f
                 : .4f
             );
@@ -426,6 +426,23 @@ namespace Basis.Ton
                     Klick(0, 1300, .6f);
                     Ton(0, 240, 120, .06f, .4f);
                     Klick(.09f, 1900, .3f);
+                    break;
+                case "deckelauf": // MG: Riegel, dann klappt das Blech hoch
+                    Klick(0, 2100, .6f);
+                    Rausch(.03f, .12f, 1000, 1, .35f, 1.4f, .02f);
+                    Klick(.15f, 1300, .4f);
+                    Ton(.15f, 420, 330, .09f, .25f);
+                    break;
+                case "deckelzu":
+                    Klick(0, 1200, .8f);
+                    Ton(0, 210, 95, .09f, .6f);
+                    Klick(.03f, 2500, .4f);
+                    break;
+                case "einschub": // Rakete gleitet ins Rohr und rastet ein
+                    Rausch(0, .30f, 750, 1.6f, .55f, 1.7f, .05f);
+                    Klick(.31f, 1100, .7f);
+                    Ton(.31f, 170, 80, .10f, .6f);
+                    Klick(.36f, 2300, .35f);
                     break;
                 case "wurf":
                     Rausch(0, .22f, 700, .8f, .5f, 2.2f, .08f);

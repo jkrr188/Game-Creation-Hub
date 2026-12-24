@@ -22,6 +22,14 @@ const abstand = ([x, , z], t) => { const l = t.von[0] === t.bis[0], k = l ? 2 : 
 const nah = (p) => Math.min(...s.strassen.map((t) => abstand(p, t)))
 const falsch = s.haeuser.filter((h) => { const w = h.yaw * Math.PI / 180, r = h.tiefe / 2 + 3; return nah([h.ort[0] + Math.sin(w) * r, 0, h.ort[2] + Math.cos(w) * r]) >= nah([h.ort[0] - Math.sin(w) * r, 0, h.ort[2] - Math.cos(w) * r]) })
 check(!falsch.length, `Hausfronten zeigen zur Straße${falsch.length ? ` – ${falsch.length} falsch herum` : ''}`)
+// Die übrigen Einsätze: jeder Ort eines Ziels ist da, Gegner stehen frei, die Häuser haben Räume, Treppe, Türen und Möbel
+for (const datei of ['m2', 'm3', 'm4', 'm5', 'm6', 's1', 's2', 's3']) {
+  const d = D[`strasse-${datei}.json`], fehlt = d.ziele.filter((z) => z.typ !== 'ausschalten' && z.typ !== 'zeit' && z.id !== 'combo' && !z.ort).map((z) => z.id)
+  const klemmt = d.gegner.filter((e) => d.autos.some((a) => { const dx = e.ort[0] - a.ort[0], dz = e.ort[2] - a.ort[2], w = a.yaw * Math.PI / 180; return e.ort[1] < 1 && Math.abs(dx * Math.cos(w) - dz * Math.sin(w)) < a.breite / 2 && Math.abs(dx * Math.sin(w) + dz * Math.cos(w)) < a.laenge / 2 }))
+  const innen = d.haeuser.filter((h) => h.innen).map((h) => h.innen)
+  check(!fehlt.length && !klemmt.length && Object.keys(d.orte).length > 0 && d.gegner.length >= 10, `${datei}: ${Object.keys(d.orte).join(', ')} · ${d.gegner.length} Gegner${fehlt.length ? ` – ohne Ort: ${fehlt}` : ''}${klemmt.length ? ` – ${klemmt.length} im Auto` : ''}`)
+  check(innen.length > 0 && innen.every((q) => q.raeume.length >= 10 && q.treppe && q.moebel.length > 40 && q.waende.some((w) => w.oeffnungen.some((o) => o.art === 'haustuer'))), `${datei}: ${innen.length} Häuser von innen, ${innen.reduce((n, q) => n + q.moebel.length, 0)} Möbel`)
+}
 check(D['waffen.json'].length === 9 && D['waffen.json'].every((w) => w.Name && w.dmg > 0) && D['missionen.json'].length === 6, 'neun Waffen, sechs Missionen')
 
 // Motocross: werte.json (Hub) und REGLER (Motocross.cs) meinen dieselben Regler mit denselben Standardwerten wie MotorradWerte

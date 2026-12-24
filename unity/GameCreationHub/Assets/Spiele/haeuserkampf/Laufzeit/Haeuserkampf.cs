@@ -14,12 +14,17 @@ using UnityEngine.InputSystem.LowLevel;
 ///   -probe <bild.png>             Testspieler spielt Mission 1 im Zeitraffer, Prüfzeilen „PROBE …“, Bilder daneben
 ///   -fotos <ordner> [-nur a,b]    Ego-Bilder (hüfte, visier, gegner, gefecht, ergebnis, menue) und danach die Straße
 ///   -messen / -vergleich <datei>  Bildzeiten (Fotograf)
+///   -probe <bild.png> -mission 2  dasselbe mit einem anderen Einsatz: Ziele der Reihe nach, Zwischenstand, Tod
 ///   -mission <nr> [-stufe 0…2]    gleich in einen Einsatz springen
 public class Haeuserkampf : Spielablauf
 {
-    static readonly string[] EGO = { "menue", "huefte", "visier", "gegner", "gefecht", "figuren", "ergebnis" };
+    static readonly string[] EGO = { "menue", "huefte", "visier", "gegner", "gefecht", "figuren", "ergebnis", "waffen", "fern" };
     /// Zweiter Teil der Probe nach dem Neuladen der Szene
     static List<string> probeZeilen;
+    /// Läuft die Probe nach dem Neuladen am Zwischenstand weiter? Sonst wurde nur die Szene der Mission geladen
+    static bool probeWeiter;
+    /// Einsatz der Probe, ab 0
+    static int ProbeNr => Arg("-mission") is { Length: > 0 } m && int.TryParse(m, out int nr) ? Mathf.Max(0, nr - 1) : 0;
 
     static string Arg(string n)
     {
@@ -28,7 +33,7 @@ public class Haeuserkampf : Spielablauf
         return i >= 0 ? i + 1 < a.Length ? a[i + 1] : "" : null;
     }
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Leeren() => probeZeilen = null;
+    static void Leeren() { probeZeilen = null; probeWeiter = false; }
 
     protected override bool Pruefung => HubPruefung.Aktiv || Arg("-probe") != null || Bilder;
     static bool Bilder => Arg("-fotos") != null || Arg("-messen") != null || Arg("-vergleich") != null;
@@ -44,6 +49,11 @@ public class Haeuserkampf : Spielablauf
         klassen = new()
         {
             ["m1"] = () => new Mission1(),
+            ["m2"] = () => new Mission2(),
+            ["m3"] = () => new Mission3(),
+            ["m4"] = () => new Mission4(),
+            ["m5"] = () => new Mission5(),
+            ["m6"] = () => new Mission6(),
         },
     };
 
@@ -164,6 +174,35 @@ public class Haeuserkampf : Spielablauf
             for (int i = 0; i < 90 && waffen.Magazin >= m; i++) { m = waffen.Magazin; yield return Warte(1); }
             yield return Knips("gefecht");
         }
+        if (namen.Contains("fern"))
+        {   // Heben sich Uniformen auf 30 m ab? Der Schütze steht im Schatten der Häuser
+            kaempfer.ersatz = _ => ein;
+            foreach (var g in Brett.gegner.ToArray()) if (g) Destroy(g.gameObject);
+            kaempfer.Stelle(Einsatz.Boden(new Vector3(24.2f, 0, -72)), 4);
+            int nr = 0;
+            foreach (string typ in new[] { "soldat", "sturm", "schwer" })
+                Gegner.Stelle?.Invoke(new Aufstellung { typ = typ, ort = Einsatz.Boden(kaempfer.transform.position + Quaternion.Euler(0, 4, 0) * new Vector3(nr++ * 1.3f - 2.4f, 0, 30)), yaw = 184, halten = true, trupp = "bild" });
+            yield return Warte(60);
+            yield return Knips("fern");
+        }
+        if (namen.Contains("waffen"))
+        {   // jede Waffe in der Hüfte und im Visier
+            kaempfer.ersatz = _ => ein;
+            foreach (var g in Brett.gegner.ToArray()) if (g) Destroy(g.gameObject);
+            kaempfer.Stelle(Einsatz.Boden(new Vector3(24.2f, 0, -72)), 4);
+            foreach (string id in KampfDaten.Waffen.Keys.ToArray())
+            {
+                waffen.Tausche(new[] { id });
+                if (id == "scharfschuetze") waffen.Aufsatz(id, "zielfernrohr", true);
+                ein.waffe.zielen = false;
+                yield return Warte(90);
+                yield return Knips("waffe-" + id);
+                ein.waffe.zielen = true;
+                yield return Warte(60);
+                yield return Knips("waffe-" + id + "-visier");
+            }
+            ein.waffe.zielen = false;
+        }
         if (namen.Contains("figuren")) yield return FigurenBilder(Warte, Knips);
         if (namen.Contains("ergebnis"))
         {
@@ -258,7 +297,8 @@ public class Haeuserkampf : Spielablauf
         AudioListener.volume = 0;
         // Höchstens 5 Minuten echte Zeit, dann bricht die Probe mit einer Meldung ab
         StartCoroutine(Wachhund(bild));
-        if (probeZeilen != null) { yield return ProbeFortsetzen(bild); yield break; }
+        if (probeWeiter) { yield return ProbeNr == 0 ? ProbeFortsetzen(bild) : ProbeAb(bild); yield break; }
+        if (ProbeNr > 0 || Arg("-tempo") != null) { yield return ProbeEinsatz(bild, ProbeNr); yield break; }
         probeZeilen = new List<string>();
         IEnumerator Foto(string name)
         {
@@ -362,7 +402,116 @@ public class Haeuserkampf : Spielablauf
         else Pruef("Einsatz geschafft", false, "kein Ergebnis");
         // Zwischenstand: Szene neu laden und dort weitermachen
         if (einsatz.Merkpunkt == null) { Pruef("Zwischenstand gemerkt", false, 0); Schreibe(bild); Ende(); yield break; }
+        probeWeiter = true;
         Menue.Starten(0, true);
+    }
+
+    // ---------- Probe eines anderen Einsatzes (-probe … -mission n) ----------
+    /// Steuerung und Menü prüft die Probe von Mission 1. Hier: richtige Straße, Orte am Boden, alle Ziele, Bilder, Zwischenstand
+    IEnumerator ProbeEinsatz(string bild, int nr)
+    {
+        IEnumerator Foto(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            Speichere(null, bild.Replace(".png", "-" + name + ".png"));
+        }
+        if (nr >= Kampagne.missionen.Length || !Kampagne.klassen.ContainsKey(Kampagne.missionen[nr].id))
+        {
+            probeZeilen = new List<string>();
+            Pruef($"Einsatz {nr + 1} vorhanden", false, "nicht in der Kampagne");
+            Schreibe(bild);
+            Ende();
+            yield break;
+        }
+        bool erster = probeZeilen == null;
+        probeZeilen ??= new List<string>();
+        yield return new WaitForSeconds(1);
+        if (!ImEinsatz)
+        {
+            if (!erster) { Pruef("Einsatz startet nach dem Laden der Szene", false, "steht im Menü"); Schreibe(bild); Ende(); yield break; }
+            Beginne(nr, null); // lädt die eigene Straße, wenn sie im Programm steckt; danach geht es oben weiter
+        }
+        yield return new WaitForSeconds(1.5f);
+        var w = Kampagne.missionen[nr];
+        kaempfer.schadenFaktor = 0;
+        Pruef($"Einsatz {w.id} läuft", ImEinsatz && einsatz.Werte.id == w.id, einsatz.Werte?.id ?? "nichts");
+        Pruef("Szene", true, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+        Pruef("Spieler steht am Boden", kaempfer.AmBoden, kaempfer.transform.position.ToString("0.0"));
+        foreach (string ort in w.ziele.Select(z => z.ort).Where(o => !string.IsNullOrEmpty(o)).Distinct())
+        {
+            var p = einsatz.OrtVon(ort);
+            // Ein großer Ring darf um eine Barrikade liegen (Mission 4): Dann reicht ein Platz im Ring
+            float ring = Mathf.Max(2.5f, w.ziele.Where(z => z.ort == ort).Max(z => z.r) * .5f);
+            var weg = new UnityEngine.AI.NavMeshPath();
+            bool da = p != null && UnityEngine.AI.NavMesh.SamplePosition(kaempfer.transform.position, out var a, 3, -1) && UnityEngine.AI.NavMesh.SamplePosition(p.Value, out var b, ring, -1)
+                && UnityEngine.AI.NavMesh.CalculatePath(a.position, b.position, -1, weg) && weg.status == UnityEngine.AI.NavMeshPathStatus.PathComplete;
+            Pruef($"Weg zum Ort {ort}", da, p?.ToString("0.0") ?? "fehlt");
+        }
+        yield return Foto("start");
+        if (Arg("-tempo") is { Length: > 0 } wohin) { yield return Tempo(wohin, w.id); Ende(); yield break; }
+        yield return Orte(Foto);
+        yield return Durchspielen(Foto, nr);
+        yield return new WaitForSecondsRealtime(4);
+        yield return Foto("ergebnis");
+        Pruef("Einsatz geschafft", Ergebnis is { geschafft: true }, Ergebnis is { } e ? e.geschafft ? e.punkte + " Punkte, " + e.sterne + " Sterne" : e.text : "kein Ergebnis");
+        if (w.ziele.Any(z => z.checkpoint)) Pruef("Zwischenstand gemerkt", einsatz.Merkpunkt != null, einsatz.Merkpunkt != null);
+        if (einsatz.Merkpunkt == null) { Schreibe(bild); Ende(); yield break; }
+        probeWeiter = true;
+        Menue.Starten(nr, true);
+    }
+    /// Nach dem Zwischenstand: Einsatz läuft weiter, der Spieler steht am Boden, der Tod beendet ihn
+    IEnumerator ProbeAb(string bild)
+    {
+        yield return new WaitForSeconds(1.5f);
+        Pruef("Ab Zwischenstand: Einsatz läuft weiter", ImEinsatz && einsatz.Fortgesetzt, einsatz.Kette?.Aktuell?.werte.id ?? "nichts");
+        Pruef("Ab Zwischenstand: Spieler steht am Boden", kaempfer.AmBoden, kaempfer.transform.position.ToString("0.0"));
+        var beg = FindFirstObjectByType<Begleiter>();
+        if (beg) Pruef("Ab Zwischenstand: Begleiter ist da", beg.Lebt, beg.transform.position.ToString("0.0"));
+        kaempfer.schadenFaktor = 1;
+        kaempfer.Treffe(new Treffer { schaden = 999, richtung = Vector3.back, von = Seite.Gegner });
+        yield return new WaitForSecondsRealtime(4);
+        Pruef("Tod beendet den Einsatz", Ergebnis is { geschafft: false, grund: "tod" }, Ergebnis?.text ?? "nichts");
+        Schreibe(bild);
+        Ende();
+    }
+
+    /// Die Ansichten der Bild-Prüfung (Räume, Schauplätze), ohne Waffe und Anzeige
+    IEnumerator Orte(Func<string, IEnumerator> foto)
+    {
+        var punkte = FindObjectsByType<FotoPunkt>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        int maske = kamera.cullingMask;
+        ohneAnzeige = true;
+        kaempfer.aktiv = false;
+        kaempfer.Bildkamera = true;
+        kamera.cullingMask &= ~(1 << Ebene.WAFFE);
+        foreach (var p in punkte.OrderBy(p => p.titel))
+        {
+            kamera.transform.SetPositionAndRotation(p.transform.position, p.transform.rotation);
+            kamera.fieldOfView = p.blickwinkel;
+            yield return new WaitForSeconds(1.2f); // Belichtung und TAA beruhigen sich
+            yield return foto("ort-" + p.titel.ToLowerInvariant().Replace(' ', '-'));
+        }
+        kamera.cullingMask = maske;
+        kaempfer.Bildkamera = false;
+        kaempfer.aktiv = true;
+        ohneAnzeige = false;
+    }
+    /// -probe x.png -mission N -tempo <datei>: Der Testspieler spielt 45 s in echter Zeit, gemessen wird jedes Bild
+    IEnumerator Tempo(string datei, string id)
+    {
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = -1;
+        kaempfer.schadenFaktor = .05f;
+        var bot = new Testspieler(kaempfer, einsatz);
+        kaempfer.ersatz = bot.Denk;
+        yield return new WaitForSeconds(3);
+        var zeiten = new List<float>();
+        int meist = 0;
+        for (float t = 0; t < 45 && ImEinsatz; t += Time.unscaledDeltaTime) { yield return null; zeiten.Add(Time.unscaledDeltaTime * 1000); meist = Mathf.Max(meist, Brett.gegner.Count); }
+        zeiten.Sort();
+        string z = FormattableString.Invariant($"TEMPO {id}: {1000 / zeiten.Average():0.0} Bilder/s, langsamstes 1 % {1000 / zeiten[(int)(zeiten.Count * .99f)]:0.0}, längstes Bild {zeiten[^1]:0} ms, bis {meist} Gegner, {Screen.width}×{Screen.height}");
+        Debug.Log(z);
+        File.WriteAllText(datei, z + "\n");
     }
 
     IEnumerator Uebersteigen(Action<Key[]> druck)
@@ -380,7 +529,7 @@ public class Haeuserkampf : Spielablauf
         yield return new WaitForSeconds(.4f);
     }
 
-    IEnumerator Durchspielen(Func<string, IEnumerator> foto)
+    IEnumerator Durchspielen(Func<string, IEnumerator> foto, int nr = 0)
     {
         kaempfer.schadenFaktor = .12f; // Der Bot weicht nicht aus: Er soll den Ablauf prüfen, nicht die Schwierigkeit
         float erlitten = einsatz.Zaehler.erlitten;
@@ -388,10 +537,13 @@ public class Haeuserkampf : Spielablauf
         kaempfer.ersatz = bot.Denk;
         string altes = null;
         int bilder = 0;
-        float anfang = einsatz.Kette.Zeit;
+        float anfang = einsatz.Kette.Zeit, weit = 0;
+        Begleiter beg = null;
         Time.timeScale = 2.5f;
         while (ImEinsatz && einsatz.Kette.Zeit - anfang < 420)
         {
+            if (beg == null) beg = FindFirstObjectByType<Begleiter>();
+            else if (beg.folgt) weit = Mathf.Max(weit, Vector3.Distance(beg.transform.position, kaempfer.transform.position));
             string ziel = einsatz.Kette.Aktuell?.werte.id;
             if (ziel != altes)
             {
@@ -404,9 +556,10 @@ public class Haeuserkampf : Spielablauf
                 yield return foto("gefecht" + ++bilder);
             yield return null;
         }
-        if (ImEinsatz) Pruef($"Ziel {altes} geschafft", false, $"nach 420 s noch offen, Spieler bei {kaempfer.transform.position}, lebend {string.Join("/", Kampagne.missionen[0].ziele.Where(z => z.tag != null).Select(z => einsatz.Lebend(z.tag)))}");
+        if (ImEinsatz) Pruef($"Ziel {altes} geschafft", false, $"nach 420 s noch offen, Spieler bei {kaempfer.transform.position}, lebend {string.Join("/", Kampagne.missionen[nr].ziele.Where(z => z.tag != null).Select(z => einsatz.Lebend(z.tag)))}");
         Time.timeScale = 1;
-        Pruef("Schüsse, Treffer, Abschüsse", einsatz.Zaehler.abschuesse >= 10, $"{einsatz.Zaehler.schuesse}, {einsatz.Zaehler.treffer}, {einsatz.Zaehler.abschuesse}");
+        if (weit > 0) Pruef("Begleiter hält mit (größter Abstand, m)", weit < 25, weit.ToString("0.0"));
+        Pruef("Schüsse, Treffer, Abschüsse", einsatz.Zaehler.abschuesse >= (nr == 0 ? 10 : 5), $"{einsatz.Zaehler.schuesse}, {einsatz.Zaehler.treffer}, {einsatz.Zaehler.abschuesse}");
         Pruef("Gegner treffen den Spieler (Schaden)", einsatz.Zaehler.erlitten > erlitten, einsatz.Zaehler.erlitten.ToString("0"));
     }
 

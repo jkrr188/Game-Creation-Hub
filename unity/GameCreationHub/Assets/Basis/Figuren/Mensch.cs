@@ -47,7 +47,7 @@ namespace Figur
             get
             {
                 if (h != null) return h;
-                h = new Haltung(masse) { eigen = Random.value * 7, schildDa = schild, infiziert = typ == "infiziert" || masse.art == Waffenart.Keine };
+                h = new Haltung(masse) { eigen = Random.value * 7, schildDa = schild, infiziert = typ == "infiziert", zivil = typ != "infiziert" && masse.art == Waffenart.Keine };
                 h.boden = Boden;
                 return h;
             }

@@ -13,6 +13,8 @@ namespace Kampf
             public string text;
             public float meter, winkel, blickNaehe;
             public bool rand, gegner;
+            /// Zielt der Spieler durchs Visier? Dann weicht die Marke in Blickmitte ganz
+            public float zielen01;
         }
         public struct Zielzeile { public string text, zahl; public bool fertig, verpasst, neben; }
         public struct Wunde { public float winkel, da; }
