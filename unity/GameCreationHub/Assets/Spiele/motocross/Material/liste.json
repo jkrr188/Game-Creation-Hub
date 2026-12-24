@@ -1,0 +1,1364 @@
+[
+  {
+    "name": "lehm_locker",
+    "art": "boden",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/lehm_locker",
+    "dateien": [
+      "lehm_locker_ao.jpg",
+      "lehm_locker_color.jpg",
+      "lehm_locker_displacement.jpg",
+      "lehm_locker_normal_gl.jpg",
+      "lehm_locker_rough.jpg"
+    ],
+    "kachelMeter": 1.3,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/brown_mud_dry",
+    "wofuer": "Loser Lehm mit Klumpen: Streckenrand, Anlieger, Absprung- und Landehügel"
+  },
+  {
+    "name": "reifenspuren",
+    "art": "boden",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/reifenspuren",
+    "dateien": [
+      "reifenspuren_ao.jpg",
+      "reifenspuren_color.jpg",
+      "reifenspuren_displacement.jpg",
+      "reifenspuren_normal_gl.jpg",
+      "reifenspuren_rough.jpg"
+    ],
+    "kachelMeter": 8.0,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/aerial_mud_1",
+    "wofuer": "Fahrspur mit Rillen und Stollenabdrücken (Spuren laufen waagerecht im Bild, entlang U). Farbe ist dunkel-grau: im Material braun einfärben"
+  },
+  {
+    "name": "lehm_fest",
+    "art": "boden",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/lehm_fest",
+    "dateien": [
+      "lehm_fest_ao.jpg",
+      "lehm_fest_color.jpg",
+      "lehm_fest_displacement.jpg",
+      "lehm_fest_normal_gl.jpg",
+      "lehm_fest_rough.jpg"
+    ],
+    "kachelMeter": 2.0,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/farm_soil",
+    "wofuer": "Festgetretener, dunkelbrauner Lehm: Grundbelag der Strecke"
+  },
+  {
+    "name": "wiese",
+    "art": "boden",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/wiese",
+    "dateien": [
+      "wiese_ao.jpg",
+      "wiese_color.jpg",
+      "wiese_displacement.jpg",
+      "wiese_normal_gl.jpg",
+      "wiese_rough.jpg"
+    ],
+    "kachelMeter": 2.0,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/forrest_ground_01",
+    "wofuer": "Wiesenboden unter den 3D-Gräsern"
+  },
+  {
+    "name": "waldboden_nadeln",
+    "art": "boden",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/waldboden_nadeln",
+    "dateien": [
+      "waldboden_nadeln_ao.jpg",
+      "waldboden_nadeln_color.jpg",
+      "waldboden_nadeln_displacement.jpg",
+      "waldboden_nadeln_normal_gl.jpg",
+      "waldboden_nadeln_rough.jpg"
+    ],
+    "kachelMeter": 2.0,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/forrest_ground_03",
+    "wofuer": "Waldboden mit Nadelstreu unter den Fichten"
+  },
+  {
+    "name": "fels_grau",
+    "art": "boden",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/fels_grau",
+    "dateien": [
+      "fels_grau_ao.jpg",
+      "fels_grau_color.jpg",
+      "fels_grau_displacement.jpg",
+      "fels_grau_normal_gl.jpg",
+      "fels_grau_rough.jpg"
+    ],
+    "kachelMeter": 20.0,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/marble_cliff_05",
+    "wofuer": "Graue Felswand für Hänge und Berge (große Kachel, für Fernsicht gut)"
+  },
+  {
+    "name": "schotter",
+    "art": "boden",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/schotter",
+    "dateien": [
+      "schotter_ao.jpg",
+      "schotter_color.jpg",
+      "schotter_displacement.jpg",
+      "schotter_normal_gl.jpg",
+      "schotter_rough.jpg"
+    ],
+    "kachelMeter": 3.0,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/rock_ground_02",
+    "wofuer": "Schotter mit etwas Moos: Fahrerlager, Zufahrt, Wegrand"
+  },
+  {
+    "name": "mittag_huegel",
+    "art": "himmel",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Himmel/mittag_huegel",
+    "dateien": [
+      "mittag_huegel_4k.hdr"
+    ],
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/golden_gate_hills",
+    "sonnenhoeheGrad": 43,
+    "wofuer": "Himmel und Umgebungslicht: Mittagssonne mit Quellwolken über grünen Hügeln. Die Sonne steht im Bild bei rund 60 % der Breite; das Richtungslicht danach ausrichten"
+  },
+  {
+    "name": "felsen_moos_braun",
+    "art": "modell",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/felsen_moos_braun",
+    "dateien": [
+      "felsen_moos_braun.fbx",
+      "textures/felsen_moos_braun_arm_2k.jpg",
+      "textures/felsen_moos_braun_farbe_2k.jpg",
+      "textures/felsen_moos_braun_nor_gl_2k.jpg"
+    ],
+    "massMeter": [
+      2.66,
+      1.77,
+      3.37
+    ],
+    "dreiecke": 16548,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/rock_moss_set_01",
+    "wofuer": "6 bemooste Felsen (2–3 m) für Streckenrand und Waldrand",
+    "teile": [
+      {
+        "datei": "felsen_moos_braun.fbx",
+        "mesh": "rock_moss_set_01_rock01",
+        "dreiecke": 11000,
+        "massMeter": [
+          2.24,
+          1.47,
+          3.37
+        ]
+      },
+      {
+        "datei": "felsen_moos_braun.fbx",
+        "mesh": "rock_moss_set_01_rock02",
+        "dreiecke": 10996,
+        "massMeter": [
+          2.66,
+          1.26,
+          3.26
+        ]
+      },
+      {
+        "datei": "felsen_moos_braun.fbx",
+        "mesh": "rock_moss_set_01_rock03",
+        "dreiecke": 5000,
+        "massMeter": [
+          2.11,
+          1.1,
+          2.08
+        ]
+      },
+      {
+        "datei": "felsen_moos_braun.fbx",
+        "mesh": "rock_moss_set_01_rock04",
+        "dreiecke": 10589,
+        "massMeter": [
+          2.13,
+          1.77,
+          1.96
+        ]
+      },
+      {
+        "datei": "felsen_moos_braun.fbx",
+        "mesh": "rock_moss_set_01_rock05",
+        "dreiecke": 16548,
+        "massMeter": [
+          1.82,
+          1.21,
+          3.0
+        ]
+      },
+      {
+        "datei": "felsen_moos_braun.fbx",
+        "mesh": "rock_moss_set_01_rock06",
+        "dreiecke": 8994,
+        "massMeter": [
+          2.13,
+          1.26,
+          2.76
+        ]
+      }
+    ]
+  },
+  {
+    "name": "felsen_moos_grau",
+    "art": "modell",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/felsen_moos_grau",
+    "dateien": [
+      "felsen_moos_grau.fbx",
+      "textures/felsen_moos_grau_arm_2k.jpg",
+      "textures/felsen_moos_grau_farbe_2k.jpg",
+      "textures/felsen_moos_grau_nor_gl_2k.jpg"
+    ],
+    "massMeter": [
+      2.2,
+      1.31,
+      1.55
+    ],
+    "dreiecke": 9826,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/rock_moss_set_02",
+    "wofuer": "7 graue Felsen (1–2,5 m)",
+    "teile": [
+      {
+        "datei": "felsen_moos_grau.fbx",
+        "mesh": "rock_moss_set_02_rock07",
+        "dreiecke": 9826,
+        "massMeter": [
+          1.69,
+          0.74,
+          1.22
+        ]
+      },
+      {
+        "datei": "felsen_moos_grau.fbx",
+        "mesh": "rock_moss_set_02_rock08",
+        "dreiecke": 8000,
+        "massMeter": [
+          1.21,
+          0.53,
+          0.98
+        ]
+      },
+      {
+        "datei": "felsen_moos_grau.fbx",
+        "mesh": "rock_moss_set_02_rock09",
+        "dreiecke": 7894,
+        "massMeter": [
+          1.63,
+          0.61,
+          1.01
+        ]
+      },
+      {
+        "datei": "felsen_moos_grau.fbx",
+        "mesh": "rock_moss_set_02_rock10",
+        "dreiecke": 8000,
+        "massMeter": [
+          2.2,
+          0.77,
+          1.55
+        ]
+      },
+      {
+        "datei": "felsen_moos_grau.fbx",
+        "mesh": "rock_moss_set_02_rock11",
+        "dreiecke": 8000,
+        "massMeter": [
+          1.95,
+          1.31,
+          1.53
+        ]
+      },
+      {
+        "datei": "felsen_moos_grau.fbx",
+        "mesh": "rock_moss_set_02_rock12",
+        "dreiecke": 7999,
+        "massMeter": [
+          1.58,
+          0.74,
+          1.44
+        ]
+      },
+      {
+        "datei": "felsen_moos_grau.fbx",
+        "mesh": "rock_moss_set_02_rock13",
+        "dreiecke": 7928,
+        "massMeter": [
+          2.09,
+          1.26,
+          1.14
+        ]
+      }
+    ]
+  },
+  {
+    "name": "felswand",
+    "art": "modell",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/felswand",
+    "dateien": [
+      "felswand.fbx",
+      "textures/felswand_arm_2k.jpg",
+      "textures/felswand_farbe_2k.jpg",
+      "textures/felswand_nor_gl_2k.jpg"
+    ],
+    "massMeter": [
+      7.11,
+      4.98,
+      5.62
+    ],
+    "dreiecke": 20174,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/rock_face_01",
+    "wofuer": "Felswand-Stück für Hänge (nur Vorderseite, Rückseite in den Hang stecken)",
+    "teile": [
+      {
+        "datei": "felswand.fbx",
+        "mesh": "rock_face_01",
+        "dreiecke": 20174,
+        "massMeter": [
+          7.11,
+          4.98,
+          5.62
+        ]
+      }
+    ]
+  },
+  {
+    "name": "gras_wiese",
+    "art": "modell",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/gras_wiese",
+    "dateien": [
+      "gras_wiese.fbx",
+      "textures/gras_wiese_arm_2k.jpg",
+      "textures/gras_wiese_farbe_2k.png",
+      "textures/gras_wiese_nor_gl_2k.jpg"
+    ],
+    "massMeter": [
+      0.32,
+      0.32,
+      0.33
+    ],
+    "dreiecke": 6422,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/grass_medium_01",
+    "wofuer": "17 Wiesengräser in verschiedenen Größen, zum Ausstreuen",
+    "teile": [
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_large_a",
+        "dreiecke": 6422,
+        "massMeter": [
+          0.32,
+          0.15,
+          0.33
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_large_b",
+        "dreiecke": 4626,
+        "massMeter": [
+          0.28,
+          0.17,
+          0.28
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_large_c",
+        "dreiecke": 5945,
+        "massMeter": [
+          0.28,
+          0.14,
+          0.26
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_mid_a",
+        "dreiecke": 2287,
+        "massMeter": [
+          0.22,
+          0.22,
+          0.22
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_mid_b",
+        "dreiecke": 1257,
+        "massMeter": [
+          0.19,
+          0.18,
+          0.2
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_mid_c",
+        "dreiecke": 1466,
+        "massMeter": [
+          0.19,
+          0.14,
+          0.2
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_small_a",
+        "dreiecke": 833,
+        "massMeter": [
+          0.18,
+          0.14,
+          0.16
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_small_b",
+        "dreiecke": 653,
+        "massMeter": [
+          0.17,
+          0.1,
+          0.19
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_tall_a",
+        "dreiecke": 290,
+        "massMeter": [
+          0.16,
+          0.32,
+          0.16
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_tall_b",
+        "dreiecke": 310,
+        "massMeter": [
+          0.15,
+          0.29,
+          0.13
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_tall_c",
+        "dreiecke": 340,
+        "massMeter": [
+          0.15,
+          0.24,
+          0.13
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_tiny_a",
+        "dreiecke": 79,
+        "massMeter": [
+          0.07,
+          0.11,
+          0.07
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_tiny_b",
+        "dreiecke": 28,
+        "massMeter": [
+          0.02,
+          0.06,
+          0.03
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_tiny_c",
+        "dreiecke": 40,
+        "massMeter": [
+          0.02,
+          0.08,
+          0.03
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_tiny_d",
+        "dreiecke": 32,
+        "massMeter": [
+          0.04,
+          0.05,
+          0.09
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_tiny_e",
+        "dreiecke": 62,
+        "massMeter": [
+          0.09,
+          0.05,
+          0.07
+        ]
+      },
+      {
+        "datei": "gras_wiese.fbx",
+        "mesh": "grass_medium_01_tiny_f",
+        "dreiecke": 60,
+        "massMeter": [
+          0.06,
+          0.05,
+          0.07
+        ]
+      }
+    ]
+  },
+  {
+    "name": "gras_hoch",
+    "art": "modell",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/gras_hoch",
+    "dateien": [
+      "gras_hoch.fbx",
+      "textures/gras_hoch_arm_2k.jpg",
+      "textures/gras_hoch_farbe_2k.png",
+      "textures/gras_hoch_nor_gl_2k.jpg"
+    ],
+    "massMeter": [
+      0.36,
+      0.4,
+      0.43
+    ],
+    "dreiecke": 2481,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/grass_medium_02",
+    "wofuer": "5 hohe Grasbüschel",
+    "teile": [
+      {
+        "datei": "gras_hoch.fbx",
+        "mesh": "grass_medium_02_a",
+        "dreiecke": 712,
+        "massMeter": [
+          0.12,
+          0.16,
+          0.12
+        ]
+      },
+      {
+        "datei": "gras_hoch.fbx",
+        "mesh": "grass_medium_02_b",
+        "dreiecke": 1756,
+        "massMeter": [
+          0.18,
+          0.18,
+          0.2
+        ]
+      },
+      {
+        "datei": "gras_hoch.fbx",
+        "mesh": "grass_medium_02_c",
+        "dreiecke": 1211,
+        "massMeter": [
+          0.26,
+          0.23,
+          0.25
+        ]
+      },
+      {
+        "datei": "gras_hoch.fbx",
+        "mesh": "grass_medium_02_d",
+        "dreiecke": 2481,
+        "massMeter": [
+          0.32,
+          0.26,
+          0.36
+        ]
+      },
+      {
+        "datei": "gras_hoch.fbx",
+        "mesh": "grass_medium_02_e",
+        "dreiecke": 1664,
+        "massMeter": [
+          0.36,
+          0.4,
+          0.43
+        ]
+      }
+    ]
+  },
+  {
+    "name": "farn",
+    "art": "modell",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/farn",
+    "dateien": [
+      "farn.fbx",
+      "textures/farn_arm_2k.jpg",
+      "textures/farn_farbe_2k.png",
+      "textures/farn_nor_gl_2k.jpg"
+    ],
+    "massMeter": [
+      0.99,
+      0.43,
+      0.89
+    ],
+    "dreiecke": 2384,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/fern_02",
+    "wofuer": "4 Farne für den Waldrand",
+    "teile": [
+      {
+        "datei": "farn.fbx",
+        "mesh": "fern_02_a",
+        "dreiecke": 784,
+        "massMeter": [
+          0.55,
+          0.29,
+          0.61
+        ]
+      },
+      {
+        "datei": "farn.fbx",
+        "mesh": "fern_02_b",
+        "dreiecke": 2384,
+        "massMeter": [
+          0.99,
+          0.43,
+          0.89
+        ]
+      },
+      {
+        "datei": "farn.fbx",
+        "mesh": "fern_02_c",
+        "dreiecke": 2248,
+        "massMeter": [
+          0.87,
+          0.35,
+          0.77
+        ]
+      },
+      {
+        "datei": "farn.fbx",
+        "mesh": "fern_02_d",
+        "dreiecke": 816,
+        "massMeter": [
+          0.57,
+          0.21,
+          0.59
+        ]
+      }
+    ]
+  },
+  {
+    "name": "loewenzahn",
+    "art": "modell",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/loewenzahn",
+    "dateien": [
+      "loewenzahn_a.fbx",
+      "loewenzahn_b.fbx",
+      "loewenzahn_c.fbx",
+      "loewenzahn_d.fbx",
+      "loewenzahn_e.fbx",
+      "textures/loewenzahn_arm_2k.jpg",
+      "textures/loewenzahn_farbe_2k.png",
+      "textures/loewenzahn_nor_gl_2k.jpg"
+    ],
+    "massMeter": [
+      0.22,
+      0.16,
+      0.26
+    ],
+    "dreiecke": 23542,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/dandelion_01",
+    "wofuer": "5 Löwenzahn-Pflanzen für die Wiese, je 4 Detailstufen; a und b besser erst ab LOD1 nutzen (LOD0 hat je rund 23 000 Dreiecke)",
+    "teile": [
+      {
+        "datei": "loewenzahn_a.fbx",
+        "mesh": "dandelion_01_a_LOD0",
+        "dreiecke": 23542,
+        "massMeter": [
+          0.22,
+          0.16,
+          0.26
+        ]
+      },
+      {
+        "datei": "loewenzahn_a.fbx",
+        "mesh": "dandelion_01_a_LOD1",
+        "dreiecke": 1933,
+        "massMeter": [
+          0.22,
+          0.16,
+          0.26
+        ]
+      },
+      {
+        "datei": "loewenzahn_a.fbx",
+        "mesh": "dandelion_01_a_LOD2",
+        "dreiecke": 629,
+        "massMeter": [
+          0.22,
+          0.16,
+          0.26
+        ]
+      },
+      {
+        "datei": "loewenzahn_a.fbx",
+        "mesh": "dandelion_01_a_LOD3",
+        "dreiecke": 260,
+        "massMeter": [
+          0.22,
+          0.16,
+          0.25
+        ]
+      },
+      {
+        "datei": "loewenzahn_b.fbx",
+        "mesh": "dandelion_01_b_LOD0",
+        "dreiecke": 23358,
+        "massMeter": [
+          0.2,
+          0.11,
+          0.22
+        ]
+      },
+      {
+        "datei": "loewenzahn_b.fbx",
+        "mesh": "dandelion_01_b_LOD1",
+        "dreiecke": 1873,
+        "massMeter": [
+          0.2,
+          0.11,
+          0.22
+        ]
+      },
+      {
+        "datei": "loewenzahn_b.fbx",
+        "mesh": "dandelion_01_b_LOD2",
+        "dreiecke": 619,
+        "massMeter": [
+          0.2,
+          0.11,
+          0.22
+        ]
+      },
+      {
+        "datei": "loewenzahn_b.fbx",
+        "mesh": "dandelion_01_b_LOD3",
+        "dreiecke": 265,
+        "massMeter": [
+          0.2,
+          0.11,
+          0.21
+        ]
+      },
+      {
+        "datei": "loewenzahn_c.fbx",
+        "mesh": "dandelion_01_c_LOD0",
+        "dreiecke": 3180,
+        "massMeter": [
+          0.17,
+          0.1,
+          0.17
+        ]
+      },
+      {
+        "datei": "loewenzahn_c.fbx",
+        "mesh": "dandelion_01_c_LOD1",
+        "dreiecke": 998,
+        "massMeter": [
+          0.17,
+          0.1,
+          0.17
+        ]
+      },
+      {
+        "datei": "loewenzahn_c.fbx",
+        "mesh": "dandelion_01_c_LOD2",
+        "dreiecke": 326,
+        "massMeter": [
+          0.17,
+          0.1,
+          0.17
+        ]
+      },
+      {
+        "datei": "loewenzahn_c.fbx",
+        "mesh": "dandelion_01_c_LOD3",
+        "dreiecke": 156,
+        "massMeter": [
+          0.17,
+          0.09,
+          0.17
+        ]
+      },
+      {
+        "datei": "loewenzahn_d.fbx",
+        "mesh": "dandelion_01_d_LOD0",
+        "dreiecke": 2604,
+        "massMeter": [
+          0.12,
+          0.06,
+          0.14
+        ]
+      },
+      {
+        "datei": "loewenzahn_d.fbx",
+        "mesh": "dandelion_01_d_LOD1",
+        "dreiecke": 880,
+        "massMeter": [
+          0.12,
+          0.06,
+          0.14
+        ]
+      },
+      {
+        "datei": "loewenzahn_d.fbx",
+        "mesh": "dandelion_01_d_LOD2",
+        "dreiecke": 302,
+        "massMeter": [
+          0.12,
+          0.06,
+          0.14
+        ]
+      },
+      {
+        "datei": "loewenzahn_d.fbx",
+        "mesh": "dandelion_01_d_LOD3",
+        "dreiecke": 154,
+        "massMeter": [
+          0.12,
+          0.06,
+          0.14
+        ]
+      },
+      {
+        "datei": "loewenzahn_e.fbx",
+        "mesh": "dandelion_01_e_LOD0",
+        "dreiecke": 2080,
+        "massMeter": [
+          0.21,
+          0.05,
+          0.21
+        ]
+      },
+      {
+        "datei": "loewenzahn_e.fbx",
+        "mesh": "dandelion_01_e_LOD1",
+        "dreiecke": 520,
+        "massMeter": [
+          0.21,
+          0.05,
+          0.21
+        ]
+      },
+      {
+        "datei": "loewenzahn_e.fbx",
+        "mesh": "dandelion_01_e_LOD2",
+        "dreiecke": 280,
+        "massMeter": [
+          0.21,
+          0.05,
+          0.21
+        ]
+      },
+      {
+        "datei": "loewenzahn_e.fbx",
+        "mesh": "dandelion_01_e_LOD3",
+        "dreiecke": 140,
+        "massMeter": [
+          0.21,
+          0.04,
+          0.2
+        ]
+      }
+    ]
+  },
+  {
+    "name": "baumstamm_tot",
+    "art": "modell",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/baumstamm_tot",
+    "dateien": [
+      "baumstamm_tot.fbx",
+      "textures/baumstamm_tot_arm_2k.jpg",
+      "textures/baumstamm_tot_farbe_2k.jpg",
+      "textures/baumstamm_tot_nor_gl_2k.jpg"
+    ],
+    "massMeter": [
+      4.05,
+      1.06,
+      1.06
+    ],
+    "dreiecke": 83128,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/dead_tree_trunk_02",
+    "wofuer": "Liegender toter Stamm, 4 m, mit 4 Detailstufen",
+    "teile": [
+      {
+        "datei": "baumstamm_tot.fbx",
+        "mesh": "dead_tree_trunk_02_LOD0",
+        "dreiecke": 83128,
+        "massMeter": [
+          4.05,
+          1.06,
+          1.06
+        ]
+      },
+      {
+        "datei": "baumstamm_tot.fbx",
+        "mesh": "dead_tree_trunk_02_LOD1",
+        "dreiecke": 41564,
+        "massMeter": [
+          4.05,
+          1.06,
+          1.06
+        ]
+      },
+      {
+        "datei": "baumstamm_tot.fbx",
+        "mesh": "dead_tree_trunk_02_LOD2",
+        "dreiecke": 20782,
+        "massMeter": [
+          4.05,
+          1.06,
+          1.06
+        ]
+      },
+      {
+        "datei": "baumstamm_tot.fbx",
+        "mesh": "dead_tree_trunk_02_LOD3",
+        "dreiecke": 10390,
+        "massMeter": [
+          4.05,
+          1.05,
+          1.06
+        ]
+      }
+    ]
+  },
+  {
+    "name": "baumstumpf",
+    "art": "modell",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/baumstumpf",
+    "dateien": [
+      "baumstumpf.fbx",
+      "textures/baumstumpf_arm_1k.jpg",
+      "textures/baumstumpf_farbe_1k.jpg",
+      "textures/baumstumpf_nor_gl_1k.jpg"
+    ],
+    "massMeter": [
+      1.43,
+      0.57,
+      1.59
+    ],
+    "dreiecke": 41046,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/tree_stump_01",
+    "wofuer": "Baumstumpf (41 000 Dreiecke: beim Import Mesh LOD einschalten)",
+    "teile": [
+      {
+        "datei": "baumstumpf.fbx",
+        "mesh": "tree_stump_01",
+        "dreiecke": 41046,
+        "massMeter": [
+          1.43,
+          0.57,
+          1.59
+        ]
+      }
+    ]
+  },
+  {
+    "name": "altreifen",
+    "art": "modell",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/altreifen",
+    "dateien": [
+      "altreifen.fbx",
+      "textures/altreifen_arm_1k.jpg",
+      "textures/altreifen_farbe_1k.jpg",
+      "textures/altreifen_nor_gl_1k.jpg"
+    ],
+    "massMeter": [
+      0.6,
+      0.6,
+      0.17
+    ],
+    "dreiecke": 2880,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/old_tyre",
+    "wofuer": "Reifen für Reifenstapel und Streckenbegrenzung",
+    "teile": [
+      {
+        "datei": "altreifen.fbx",
+        "mesh": "old_tyre",
+        "dreiecke": 2880,
+        "massMeter": [
+          0.6,
+          0.6,
+          0.17
+        ]
+      }
+    ]
+  },
+  {
+    "name": "fichten",
+    "art": "modell",
+    "pfad": "unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten",
+    "dateien": [
+      "fichte_a.fbx",
+      "fichte_b.fbx",
+      "fichte_jung_a.fbx",
+      "fichte_jung_c.fbx",
+      "textures/fichte_a_fern_farbe_2k.png",
+      "textures/fichte_a_fern_nor_gl_2k.jpg",
+      "textures/fichte_a_stamm_arm_2k.jpg",
+      "textures/fichte_a_stamm_diff_2k.jpg",
+      "textures/fichte_a_stamm_nor_gl_2k.jpg",
+      "textures/fichte_b_fern_farbe_2k.png",
+      "textures/fichte_b_fern_nor_gl_2k.jpg",
+      "textures/fichte_b_stamm_arm_2k.jpg",
+      "textures/fichte_b_stamm_diff_2k.jpg",
+      "textures/fichte_b_stamm_nor_gl_2k.jpg",
+      "textures/fichte_jung_a_fern_farbe_2k.png",
+      "textures/fichte_jung_a_fern_nor_gl_2k.jpg",
+      "textures/fichte_jung_c_fern_farbe_2k.png",
+      "textures/fichte_jung_c_fern_nor_gl_2k.jpg",
+      "textures/fichte_rinde_arm_2k.jpg",
+      "textures/fichte_rinde_diff_2k.jpg",
+      "textures/fichte_rinde_nor_gl_2k.jpg",
+      "textures/fichte_zweige_farbe_2k.png",
+      "textures/fichte_zweige_nor_gl_2k.jpg"
+    ],
+    "massMeter": [
+      6.58,
+      18.97,
+      6.45
+    ],
+    "dreiecke": 57021,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/fir_tree_01, https://polyhaven.com/a/fir_sapling_medium",
+    "wofuer": "Nadelbäume mit 4 Detailstufen: 2 große (19 m, 14 m) für den Wald, 2 junge (9 m, 6 m) für den Waldrand",
+    "teile": [
+      {
+        "datei": "fichte_a.fbx",
+        "mesh": "fichte_a_LOD0",
+        "dreiecke": 57021,
+        "massMeter": [
+          6.58,
+          18.97,
+          6.45
+        ]
+      },
+      {
+        "datei": "fichte_a.fbx",
+        "mesh": "fichte_a_LOD1",
+        "dreiecke": 15250,
+        "massMeter": [
+          6.62,
+          18.91,
+          6.42
+        ]
+      },
+      {
+        "datei": "fichte_a.fbx",
+        "mesh": "fichte_a_LOD2",
+        "dreiecke": 2342,
+        "massMeter": [
+          7.02,
+          19.16,
+          6.7
+        ]
+      },
+      {
+        "datei": "fichte_a.fbx",
+        "mesh": "fichte_a_LOD3",
+        "dreiecke": 4,
+        "massMeter": [
+          7.23,
+          19.06,
+          7.23
+        ]
+      },
+      {
+        "datei": "fichte_b.fbx",
+        "mesh": "fichte_b_LOD0",
+        "dreiecke": 40460,
+        "massMeter": [
+          5.69,
+          14.05,
+          6.07
+        ]
+      },
+      {
+        "datei": "fichte_b.fbx",
+        "mesh": "fichte_b_LOD1",
+        "dreiecke": 10877,
+        "massMeter": [
+          5.78,
+          14.07,
+          6.15
+        ]
+      },
+      {
+        "datei": "fichte_b.fbx",
+        "mesh": "fichte_b_LOD2",
+        "dreiecke": 1892,
+        "massMeter": [
+          5.77,
+          14.22,
+          6.57
+        ]
+      },
+      {
+        "datei": "fichte_b.fbx",
+        "mesh": "fichte_b_LOD3",
+        "dreiecke": 4,
+        "massMeter": [
+          6.4,
+          14.12,
+          6.4
+        ]
+      },
+      {
+        "datei": "fichte_jung_a.fbx",
+        "mesh": "fichte_jung_a_LOD0",
+        "dreiecke": 15462,
+        "massMeter": [
+          5.13,
+          8.85,
+          5.44
+        ]
+      },
+      {
+        "datei": "fichte_jung_a.fbx",
+        "mesh": "fichte_jung_a_LOD1",
+        "dreiecke": 3650,
+        "massMeter": [
+          5.13,
+          8.88,
+          5.32
+        ]
+      },
+      {
+        "datei": "fichte_jung_a.fbx",
+        "mesh": "fichte_jung_a_LOD2",
+        "dreiecke": 658,
+        "massMeter": [
+          5.79,
+          9.08,
+          6.56
+        ]
+      },
+      {
+        "datei": "fichte_jung_a.fbx",
+        "mesh": "fichte_jung_a_LOD3",
+        "dreiecke": 4,
+        "massMeter": [
+          5.73,
+          8.89,
+          5.73
+        ]
+      },
+      {
+        "datei": "fichte_jung_c.fbx",
+        "mesh": "fichte_jung_c_LOD0",
+        "dreiecke": 10386,
+        "massMeter": [
+          4.47,
+          5.87,
+          4.24
+        ]
+      },
+      {
+        "datei": "fichte_jung_c.fbx",
+        "mesh": "fichte_jung_c_LOD1",
+        "dreiecke": 3168,
+        "massMeter": [
+          4.61,
+          5.89,
+          4.53
+        ]
+      },
+      {
+        "datei": "fichte_jung_c.fbx",
+        "mesh": "fichte_jung_c_LOD2",
+        "dreiecke": 655,
+        "massMeter": [
+          4.77,
+          5.96,
+          4.79
+        ]
+      },
+      {
+        "datei": "fichte_jung_c.fbx",
+        "mesh": "fichte_jung_c_LOD3",
+        "dreiecke": 4,
+        "massMeter": [
+          4.68,
+          5.9,
+          4.68
+        ]
+      }
+    ]
+  },
+  {
+    "name": "erde_trocken",
+    "art": "boden",
+    "pfad": "assets/library/gelaende/erde_trocken",
+    "dateien": [
+      "ao.jpg",
+      "color.jpg",
+      "normal.jpg",
+      "rough.jpg"
+    ],
+    "kachelMeter": 2.0,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/dirt",
+    "wofuer": "Trockene, feste Erde: helle Streckenteile",
+    "vorhanden": true,
+    "hinweis": "Schon in der Textur-Bibliothek, nur 1K und ohne Displacement; für Unity erst ins Projekt kopieren"
+  },
+  {
+    "name": "schlamm_nass",
+    "art": "boden",
+    "pfad": "assets/library/gelaende/schlamm_nass",
+    "dateien": [
+      "ao.jpg",
+      "color.jpg",
+      "normal.jpg",
+      "rough.jpg"
+    ],
+    "kachelMeter": 1.3,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/brown_mud_03",
+    "wofuer": "Nasser Schlamm: Pfützenränder, Rillengrund",
+    "vorhanden": true,
+    "hinweis": "Schon in der Textur-Bibliothek, nur 1K und ohne Displacement; für Unity erst ins Projekt kopieren"
+  },
+  {
+    "name": "schlamm_reifenspuren",
+    "art": "boden",
+    "pfad": "assets/library/gelaende/schlamm_reifenspuren",
+    "dateien": [
+      "ao.jpg",
+      "color.jpg",
+      "normal.jpg",
+      "rough.jpg"
+    ],
+    "kachelMeter": 2.25,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/muddy_tracks",
+    "wofuer": "Rotbrauner Schlamm mit schwachen Spuren",
+    "vorhanden": true,
+    "hinweis": "Schon in der Textur-Bibliothek, nur 1K und ohne Displacement; für Unity erst ins Projekt kopieren"
+  },
+  {
+    "name": "piste_steinig",
+    "art": "boden",
+    "pfad": "assets/library/gelaende/piste_steinig",
+    "dateien": [
+      "ao.jpg",
+      "color.jpg",
+      "normal.jpg",
+      "rough.jpg"
+    ],
+    "kachelMeter": 2.0,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/rocky_trail",
+    "wofuer": "Steiniger Weg",
+    "vorhanden": true,
+    "hinweis": "Schon in der Textur-Bibliothek, nur 1K und ohne Displacement; für Unity erst ins Projekt kopieren"
+  },
+  {
+    "name": "gras_wild",
+    "art": "boden",
+    "pfad": "assets/library/gelaende/gras_wild",
+    "dateien": [
+      "ao.jpg",
+      "color.jpg",
+      "normal.jpg",
+      "rough.jpg"
+    ],
+    "kachelMeter": 2.0,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/leafy_grass",
+    "wofuer": "Wildes Gras: zweite Wiesenschicht zum Mischen",
+    "vorhanden": true,
+    "hinweis": "Schon in der Textur-Bibliothek, nur 1K und ohne Displacement; für Unity erst ins Projekt kopieren"
+  },
+  {
+    "name": "waldboden",
+    "art": "boden",
+    "pfad": "assets/library/gelaende/waldboden",
+    "dateien": [
+      "ao.jpg",
+      "color.jpg",
+      "normal.jpg",
+      "rough.jpg"
+    ],
+    "kachelMeter": 3.0,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/forest_leaves_02",
+    "wofuer": "Waldboden mit Laub und Moos: Laubwald-Stellen",
+    "vorhanden": true,
+    "hinweis": "Schon in der Textur-Bibliothek, nur 1K und ohne Displacement; für Unity erst ins Projekt kopieren"
+  },
+  {
+    "name": "fels_bemoost",
+    "art": "boden",
+    "pfad": "assets/library/gelaende/fels_bemoost",
+    "dateien": [
+      "ao.jpg",
+      "color.jpg",
+      "normal.jpg",
+      "rough.jpg"
+    ],
+    "kachelMeter": 3.0,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/mossy_rock",
+    "wofuer": "Bemooster grauer Fels",
+    "vorhanden": true,
+    "hinweis": "Schon in der Textur-Bibliothek, nur 1K und ohne Displacement; für Unity erst ins Projekt kopieren"
+  },
+  {
+    "name": "kies",
+    "art": "boden",
+    "pfad": "assets/library/gelaende/kies",
+    "dateien": [
+      "ao.jpg",
+      "color.jpg",
+      "normal.jpg",
+      "rough.jpg"
+    ],
+    "kachelMeter": 2.0,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/gravel_stones",
+    "wofuer": "Dunkler, feiner Kies",
+    "vorhanden": true,
+    "hinweis": "Schon in der Textur-Bibliothek, nur 1K und ohne Displacement; für Unity erst ins Projekt kopieren"
+  },
+  {
+    "name": "holz_fassade",
+    "art": "boden",
+    "pfad": "assets/library/aussen/holz_fassade",
+    "dateien": [
+      "ao.jpg",
+      "color.jpg",
+      "normal.jpg",
+      "rough.jpg"
+    ],
+    "kachelMeter": 1.57,
+    "lizenz": "CC0",
+    "quelle": "https://polyhaven.com/a/weathered_plank_siding",
+    "wofuer": "Holz für selbst gebaute Zäune",
+    "vorhanden": true,
+    "hinweis": "Schon in der Textur-Bibliothek, nur 1K und ohne Displacement; für Unity erst ins Projekt kopieren"
+  }
+]

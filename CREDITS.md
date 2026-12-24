@@ -81,3 +81,23 @@ Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com),
 - Dirt Bike von KobieCaestecker (CC-BY 4.0, https://sketchfab.com/3d-models/dirt-bike-792295f9b1c347a09d776edab55f997e) → games/dreckflug-mx/assets/dirt-bike/
 - Mid poly dirt bike von danilloribeiro (CC-BY 4.0, https://sketchfab.com/3d-models/mid-poly-dirt-bike-3009c80ec6cc47fcaad27cf96f2a0822) → games/dreckflug-mx/assets/mid-poly-dirt-bike/
 - Grass 001 von ambientCG (CC0, https://ambientcg.com/a/Grass001) → games/dreckflug-mx/assets/grass-001/
+- Brown Mud Dry von Rob Tuytel (CC0, https://polyhaven.com/a/brown_mud_dry) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/lehm_locker/
+- Aerial Mud 1 von Rob Tuytel (CC0, https://polyhaven.com/a/aerial_mud_1) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/reifenspuren/
+- Farm Soil von Amal Kumar (CC0, https://polyhaven.com/a/farm_soil) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/lehm_fest/
+- Forest Ground 01 von Rob Tuytel (CC0, https://polyhaven.com/a/forrest_ground_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/wiese/
+- Forest Ground 03 von Rob Tuytel (CC0, https://polyhaven.com/a/forrest_ground_03) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/waldboden_nadeln/
+- Marble Cliff 05 von Amal Kumar (CC0, https://polyhaven.com/a/marble_cliff_05) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/fels_grau/
+- Rock Ground 02 von Rob Tuytel (CC0, https://polyhaven.com/a/rock_ground_02) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/schotter/
+- Golden Gate Hills von Dimitrios Savva, Jarod Guest (CC0, https://polyhaven.com/a/golden_gate_hills) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Himmel/mittag_huegel/
+- Rock Moss Set 01 von Kless Gyzen (CC0, https://polyhaven.com/a/rock_moss_set_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/felsen_moos_braun/
+- Rock Moss Set 02 von Kless Gyzen (CC0, https://polyhaven.com/a/rock_moss_set_02) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/felsen_moos_grau/
+- Rock Face 01 von Dario Barresi (CC0, https://polyhaven.com/a/rock_face_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/felswand/
+- Grass Medium 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/grass_medium_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/gras_wiese/
+- Grass Medium 02 von Rico Cilliers (CC0, https://polyhaven.com/a/grass_medium_02) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/gras_hoch/
+- Fern 02 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fern_02) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/farn/
+- Dandelion 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/dandelion_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/loewenzahn/
+- Dead Tree Trunk 02 von Jenelle van Heerden, Rico Cilliers (CC0, https://polyhaven.com/a/dead_tree_trunk_02) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/baumstamm_tot/
+- Tree Stump 01 von Rob Tuytel (CC0, https://polyhaven.com/a/tree_stump_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/baumstumpf/
+- Old Tyre von MP (CC0, https://polyhaven.com/a/old_tyre) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/altreifen/
+- Fir Tree 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_tree_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
+- Fir Sapling Medium von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_sapling_medium) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
