@@ -6,7 +6,7 @@
 - Rapier (@dimforge/rapier3d-compat 0.21.0) – Apache-2.0 – https://rapier.rs
 - nipplejs 1.0.4 – MIT
 - esbuild 0.28 – MIT
-- WebXR Input Profiles (`@webxr-input-profiles/assets` 1.0.20, Handmodell „generic-hand“, © 2019 Amazon) – MIT – https://github.com/immersive-web/webxr-input-profiles – Grundform und Gelenke der Ego-Hände in `src/kit/foot/hand-daten.js` (umgerechnet; Handschuh, Ärmel und Haltungen eigene Arbeit), Lizenztext in `src/kit/foot/hand-LICENSE.txt`
+- WebXR Input Profiles (`@webxr-input-profiles/assets` 1.0.20, Handmodell „generic-hand“, © 2019 Amazon) – MIT – https://github.com/immersive-web/webxr-input-profiles – Grundform und Gelenke der Ego-Hände in `src/kit/foot/hand-daten.js` (umgerechnet, für Unity auch in `unity/GameCreationHub/Assets/Basis/Kampf/Modelle/waffen.*`; Handschuh, Ärmel und Haltungen eigene Arbeit), Lizenztext in `src/kit/foot/hand-LICENSE.txt`
 
 ## Textur-Bibliothek (`assets/library/`, alle CC0)
 Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com), CC0, auf 1024 px verkleinert, Vorschaubilder 256 px.

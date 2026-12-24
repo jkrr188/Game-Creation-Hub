@@ -123,6 +123,9 @@ const FARBEN = Object.entries(FARBNAME).map(([h, n]) => [new THREE.Color(parseIn
 const farbname = (r, g, b) => { let best = null, d = 9; for (const [c, n] of FARBEN) for (const k of [1, 0.72]) { const e = Math.abs(c.r * k - r) + Math.abs(c.g * k - g) + Math.abs(c.b * k - b); if (e < d) { d = e; best = n } } return best }
 for (const links of [true, false]) {
   const arm = createArm(links, STIL), G = arm.mesh.geometry, C = G.attributes.color, I = G.index.array, je = {}
+  // Stulpe des Handschuhs schmaler: sonst sticht sie beim Beugen durch den Ärmel
+  const P = G.attributes.position
+  for (let i = 0; i < P.count; i++) { const k = 1 - 0.24 * Math.min(1, Math.max(0, (P.getZ(i) - 0.012) / 0.02)); P.setXY(i, P.getX(i) * k, P.getY(i) * k) }
   for (let i = 0; i < I.length; i += 3) {
     const namen = [0, 1, 2].map(k => farbname(C.getX(I[i + k]), C.getY(I[i + k]), C.getZ(I[i + k]))), n = namen[1] === namen[2] ? namen[1] : namen[0]
     ;(je[n] ||= []).push(I[i], I[i + 1], I[i + 2])
