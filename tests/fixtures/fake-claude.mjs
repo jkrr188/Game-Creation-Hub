@@ -111,6 +111,6 @@ process.stdin.on('end', async () => {
   // modelUsage: Ultracode = Haupt-Agent + Hilfs-Agenten (zählen mit), AUSWEICH = Opus ausgelastet, nur Sonnet lief
   const mu = (i, o, c) => ({ inputTokens: i, outputTokens: o, cacheCreationInputTokens: c, cacheReadInputTokens: 400000 })
   const modelUsage = input.startsWith('ultracode') ? { 'claude-opus-x': mu(1200, 9800, 30000), 'claude-sonnet-y': mu(5000, 20000, 25000) }
-    : input.includes('AUSWEICH') ? { 'claude-sonnet-y': mu(1200, 9800, 30000) } : { 'claude-opus-x': {} }
+    : input.includes('AUSWEICH') ? { 'claude-sonnet-y': mu(1200, 9800, 30000) } : { [process.env.ANTHROPIC_DEFAULT_OPUS_MODEL || 'claude-opus-x']: {} }
   out({ type: 'result', subtype: 'success', is_error: false, result: 'x', session_id: 'sess-1', duration_ms: 1200, total_cost_usd: 0.4213, usage: { input_tokens: 1200, cache_creation_input_tokens: 30000, cache_read_input_tokens: 500000, output_tokens: 9800 }, modelUsage })
 })

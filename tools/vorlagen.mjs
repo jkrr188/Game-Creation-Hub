@@ -71,6 +71,7 @@ function grundVars({ typ, spiel, laufzeit }) {
 // Wie gearbeitet wird – vor die Vorlage der Auftragsart
 const WEG_TEXT = {
   schnell: 'Kleiner Auftrag, schneller Weg: Lies nur game.js des aktiven Spiels und die Datei, die du ändern musst; kit-api.md nur per Grep nach dem Stichwort. Kleine, gezielte Änderung.',
+  mittel: 'Offener Wunsch, mittlerer Weg: Lies game.js des aktiven Spiels und die betroffenen Dateien ganz, kit-api.md per Grep nach den passenden Abschnitten. Der Unterschied muss im Spiel sofort auffallen. Danach zeigt dir der Dienst Bilder aus dem Spiel, und du besserst einmal nach.',
   gruendlich: 'Großer Auftrag, gründlicher Weg: ',
 }
 // Gründlich heißt je nach Auftragsart etwas anderes – ein neues Spiel braucht das ganze Vorbild, ein Look nicht.
@@ -180,7 +181,7 @@ export function planPrompt({ text, typ, spiel, laufzeit, offen, verlauf, vorarbe
 // Bau-Aufruf. Beginnt immer mit „## Auftrag“; der Annahmen-Hinweis ist – wenn gesetzt – der letzte Absatz.
 export function bauPrompt({ text, typ, pfad, spiel, laufzeit, plan, offen, verlauf, vorarbeit, kontext, guide, punkteListe, annahmen, antworten } = {}) {
   const v = grundVars({ typ, spiel, laufzeit })
-  const weg = pfad === 'gruendlich' ? 'gruendlich' : 'schnell'
+  const weg = WEG_TEXT[pfad] ? pfad : 'schnell'
   const gruendlich = weg === 'gruendlich'
   const pflicht = Array.isArray(punkteListe) ? punkteListe.filter(p => p?.pflicht) : []
   const fertig = !gruendlich ? '' : (v.typ === 'neu' ? [vorlage('fertig', v), punkteText(punkteListe) && 'Punkte der Checkliste:\n' + punkteText(punkteListe)]

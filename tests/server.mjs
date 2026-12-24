@@ -293,6 +293,12 @@ try {
       check(blRufe.length === 2 && /## Blick-Runde/.test(blRufe[1]) && /runde-1\/realistisch\.jpg/.test(blRufe[1]) && blRufe[1].indexOf('mitte.jpg') < blRufe[1].indexOf('retro.jpg') && bl.done.runden === 2 && bl.infos.includes('Auftrag erfüllt: 2 von 3') && bl.infos.some(t => /^Runde 2\/3 · Claude sieht sich das Ergebnis an$/.test(t)) && bl.done.checkliste?.score === 100, `Blick-Runde einmal nach der grünen Prüfung (${bl.infos.join(' / ')})`)
       const bl2 = await auftrag({ text: 'PRUEFBILD NURRUNDE1 Bau eine neue Mission am See', project: 'rallye' })
       check(bl2.done.runden === 2 && bl2.done.phasen.map(p => p.name).join() === 'auftrag,plan,bauen,build,pruefen,checkliste,fix', `Blick-Runde ohne Änderung: keine zweite Prüfung (${bl2.done.phasen.map(p => p.name)})`)
+      // Mittlerer Weg (offener Wunsch): ohne Plan, einmal ansehen und nachbessern, erst dann „Fertig“
+      e0 = evs.length
+      const mi = await auftrag({ text: 'PRUEFBILD Mach die Gegner cooler', project: 'rallye' })
+      const miRufe = evs.filter((e, k) => k >= e0 && e.type === 'msg' && e.m.role === 'claude').map(e => e.m.text)
+      check(mi.done.pfad === 'mittel' && mi.done.effort === 'high' && mi.done.runden === 2 && miRufe.length === 2 && /## Blick-Runde/.test(miRufe[1]) && mi.done.phasen.map(p => p.name).join() === 'auftrag,bauen,build,pruefen,checkliste,fix,build,pruefen,checkliste', `Mittlerer Weg: bauen, ansehen, nachbessern (${mi.done.pfad}, ${mi.done.phasen.map(p => p.name)})`)
+      check(mi.done.usage.models.join() === 'claude-opus-5-6', `Opus 5.6 ist festgelegt (${mi.done.usage.models})`)
       // Der Prüf-Browser fällt aus: keine Fix-Runde, kein falscher Stand, der Grund steht im Chat
       const aus = await auftrag({ text: 'PRUEFWEG Bau eine neue Mission im Tunnel', project: 'rallye' })
       check(aus.done.ok && aus.done.runden === 1 && !('checkliste' in aus.done) && aus.infos.some(t => /^Die Spielprüfung ging nicht: Prüf-Browser \(Electron\) beendet/.test(t)) && (await (await api('/api/checkliste?game=rallye')).json()).checkliste.score === 100, `Prüf-Browser fällt aus: keine Runde, alter Stand bleibt (${aus.infos.join(' / ')})`)
@@ -400,7 +406,7 @@ try {
   check((await page.textContent('.steps')).includes('games/__probe__.txt'), 'Schritte zeigen Datei')
   check(/^Fertig nach \d+:\d\d$/.test(await page.textContent('.m.done .done-line')), 'Abschluss-Karte: ohne echte Änderung keine Dateien')
   const stats = await page.textContent('.m.done .job-stats')
-  check(/^Dieser Auftrag: \d+:\d\d min · 41k Tokens · Normal$/.test(stats) && /0,42 \$/.test(await page.getAttribute('.m.done .job-stats', 'title')), `Verbrauch pro Auftrag (${stats})`)
+  check(/^Dieser Auftrag: \d+:\d\d min · 41k Tokens · Normal · Opus 5\.6$/.test(stats) && /0,42 \$/.test(await page.getAttribute('.m.done .job-stats', 'title')), `Verbrauch pro Auftrag (${stats})`)
   await page.waitForSelector('#chatAmpel:not([hidden])', { timeout: 5000 }).catch(() => { })
   check(await page.getAttribute('#chatAmpel', 'data-level') === 'gelb' && await page.getAttribute('#chatAmpel', 'title') === '5 Std: 56 % · Woche: 65 %', `Limit-Ampel gelb mit Werten (${await page.getAttribute('#chatAmpel', 'title')})`)
   // ---------- Fertig-Checkliste: Abzeichen, Reiter, „Beheben“, Typ aus Entwürfen ----------
@@ -418,7 +424,7 @@ try {
   check(chatPosts.at(-1)?.typ === 'gefuehl' && / \| weg=schnell \| typ=gefuehl /.test(tTyp + ' '), `Regler-Entwurf: typ gefuehl geht mit (${tTyp.slice(-60)})`)
   // Offener Pflichtpunkt (PRUEFROT): Fehlerkarte mit „Beheben“, Abzeichen nicht grün, „Beheben“ im Reiter Fertig
   const nRot = await doneCount()
-  await page.fill('#chatIn', 'PRUEFROT AENDERT kurz ansehen'); await page.click('#chatSend')
+  await page.fill('#chatIn', 'PRUEFROT AENDERT Mach die Sprünge weicher'); await page.click('#chatSend')
   check(await page.waitForSelector('#phasen .phase[data-name=auftrag]', { timeout: 10000 }).then(() => true, () => false), 'Phasen-Leiste erscheint während des Laufs')
   await page.waitForFunction(n => document.querySelectorAll('.m.done').length > n, nRot, { timeout: 15000 })
   check(await page.isHidden('#phasen'), 'Phasen-Leiste weg nach „Fertig“')
@@ -486,7 +492,7 @@ try {
   check(await page.getAttribute('#chatModes [data-mode=normal]', 'aria-checked') === 'true' && await page.getAttribute('#chatUltra', 'aria-pressed') === 'false', 'Nach Meisterwerk wieder Normal')
   check((await page.locator('.m.user .badge').last().textContent()) === 'Meisterwerk', 'Nachricht zeigt Modus Meisterwerk')
   const t5 = await runJob('Danach')
-  check(/model=opus \| effort=medium \| fallback=sonnet \| ultra=false/.test(t5), `Nächster Auftrag läuft mit Normal (${t5})`)
+  check(/model=opus \| effort=high \| fallback=sonnet \| ultra=false/.test(t5), `Nächster Auftrag läuft mit Normal (${t5})`)
   check(!/Sonnet/.test(await page.locator('.m.done .job-stats').last().textContent()), 'Opus lief: kein Ausweich-Hinweis')
   await runJob('AUSWEICH')
   const stF = await page.locator('.m.done .job-stats').last().textContent()
