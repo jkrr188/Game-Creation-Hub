@@ -605,3 +605,10 @@ Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. P
 - `werkzeugtruhe` Metal Tool Chest – Yann Kervran, John Hutcheson – CC0 – https://polyhaven.com/a/metal_tool_chest
 - `werkzeugwagen` Tool Cart – Savva Zakharov – CC0 – https://polyhaven.com/a/tool_cart
 <!-- repertoire:ende -->
+
+## Unity-Fassung Nachtflut (`unity/GameCreationHub/Assets/Spiele/nachtflut/`)
+
+- Insel, Mast, Schuppen, Steg, Laternen, Zäune, Kisten, Meer, Küstenklang (`Basis/Ton/KuestenKlang.cs`): eigener Code, MIT. `Texturen/` (Mondhimmel, Wellen, Schaum): erzeugt mit `unity/werkzeuge/nachtflut-texturen.py` – CC0
+- Boot: `Modelle/boot_kajuete.glb` „«Progress» motorboat“ – isiosiusin – CC-BY 4.0 – https://sketchfab.com/3d-models/progress-motorboat-4d0e69bb45a34f669709c416eec37b15 (Größe angepasst, Texturen verkleinert)
+- Infizierte (`Assets/Basis/Figuren/Modelle/Infizierte/`): Körper aus MakeHuman-Grundnetz (CC0, über das Paket `ara3d-data`), Kleidung, Wunden und Bilder erzeugt mit `unity/werkzeuge/figuren/infizierte.py`; vereinfacht mit meshoptimizer (MIT)
+- Bäume, Felsen, Farn, Gras, Totholz, Böden, Fass, Flammen, Abendhimmel: aus den Unity-Fassungen Motocross und Häuserkampf und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
