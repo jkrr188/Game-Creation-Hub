@@ -80,7 +80,7 @@ namespace Spiele.Inselreiche
                 {
                     float x = (i + 0.5f) * Gitter, z = (j + 0.5f) * Gitter;
                     if (x * x + z * z > (Mass.Ring + Gitter * 0.7f) * (Mass.Ring + Gitter * 0.7f)) continue;
-                    b.teil = Tiefe(x, z) < -0.17f ? 1 : 0; // Teil 1 liegt später unter dem Land und ist nur im Auftritt zu sehen
+                    b.teil = Tiefe(x, z) < -0.21f ? 1 : 0; // Teil 1 liegt später unter dem Land und ist nur im Auftritt zu sehen
                     int a = Punkt(i, j), c = Punkt(i, j + 1), d = Punkt(i + 1, j + 1), e = Punkt(i + 1, j);
                     b.Dreieck(a, c, d); b.Dreieck(a, d, e);
                 }

@@ -25,7 +25,7 @@ namespace Spiele.Inselreiche
         readonly BrettLand land; readonly BrettStoffe st; readonly Material[] echtBoden, brandBoden;
         readonly List<Pflanze> pflanzen = new List<Pflanze>();
         readonly System.Random zufall;
-        GameObject glut; MeshRenderer grenze; Transform fluegel;
+        GameObject glut; Transform fluegel;
         string grenzKennung = "";
 
         // Sichtbarer Stand
@@ -49,16 +49,16 @@ namespace Spiele.Inselreiche
             aufbau = new GameObject("Aufbau").transform; aufbau.SetParent(wurzel, false);
             netz = st.Merke(land.Feldnetz(f).Mache("Brett Feld " + f.nummer));
             Katalog k = st.Katalog;
-            Material sand = st.Erstes(k.strand), asche = st.Erstes(k.asche, k.fels);
+            Material sand = st.Wegsand, asche = st.Erstes(k.asche, k.fels);
             switch (f.land)
             {
                 case Landschaft.Wald: echtBoden = new[] { st.Erstes(k.waldboden, k.wiese), st.Erstes(k.wiese, k.waldboden), sand }; break;
-                case Landschaft.Korn: echtBoden = new[] { st.Erstes(k.acker, k.waldboden), st.Erstes(k.wiese), sand }; break;
-                case Landschaft.Fels: echtBoden = new[] { st.Erstes(k.fels), st.Erstes(k.wiese), sand }; break;
-                case Landschaft.Gold: echtBoden = new[] { st.Erstes(k.fels), st.Erstes(k.goldboden, k.acker), sand }; break;
+                case Landschaft.Korn: echtBoden = new[] { st.Boden("Kornboden", st.Erstes(k.acker), new Color(0.90f, 0.71f, 0.34f), new Color(0.72f, 0.51f, 0.22f), 0.7f), st.Boden("Stroh", st.Erstes(k.acker), new Color(0.95f, 0.82f, 0.50f), new Color(0.80f, 0.64f, 0.34f), 0.4f), sand }; break;
+                case Landschaft.Fels: echtBoden = new[] { st.Boden("Heller Fels", st.Erstes(k.fels), new Color(0.80f, 0.80f, 0.82f), new Color(0.50f, 0.50f, 0.53f), 1.1f), st.Erstes(k.wiese), sand, st.Boden("Schnee", st.Erstes(k.strand), new Color(1f, 1f, 1f), new Color(0.90f, 0.94f, 1f), 0.25f, 0.35f) }; break;
+                case Landschaft.Gold: echtBoden = new[] { st.Boden("Goldfels", st.Erstes(k.fels), new Color(0.72f, 0.50f, 0.24f), new Color(0.42f, 0.27f, 0.13f), 1.1f), st.Boden("Goldgrund", st.Erstes(k.goldboden, k.acker), new Color(0.94f, 0.61f, 0.15f), new Color(0.62f, 0.36f, 0.10f), 0.8f, 0.42f, 0.12f), sand }; break;
                 default: echtBoden = new[] { asche, st.Erstes(k.fels), sand }; break;
             }
-            brandBoden = new[] { asche, asche, sand };
+            brandBoden = new[] { asche, asche, sand, asche };
             boden = BrettStoffe.Teil("Boden", wurzel, netz, f.land == Landschaft.Fels || f.land == Landschaft.Gold || f.land == Landschaft.Drache, echtBoden);
             Bepflanze();
         }
@@ -96,21 +96,23 @@ namespace Spiele.Inselreiche
                 case Landschaft.Korn:
                 {
                     float w = BrettLand.Furche(feld); GameObject vor = k.getreide;
-                    float teil = 0.24f, mal = 1f;
-                    if (vor != null) { Vector3 g = st.Groesse(vor); mal = Mathf.Clamp(0.15f / Mathf.Max(0.01f, g.y), 0.05f, 20f); teil = Mathf.Clamp(Mathf.Max(g.x, g.z) * mal * 0.62f, 0.2f, 0.34f); }
+                    float teil = 0.24f, mal = 1f, rand = 0.19f;
+                    if (vor != null) { Vector3 g = st.Groesse(vor); mal = Mathf.Clamp(0.15f / Mathf.Max(0.01f, g.y), 0.05f, 20f); teil = Mathf.Clamp(Mathf.Max(g.x, g.z) * mal * 0.58f, 0.2f, 0.34f); rand = 0.1f + Mathf.Max(g.x, g.z) * mal * 0.36f; }
+                    var gold = new[] { st.Farbstoff(new Color(1f, 0.84f, 0.30f), 0.28f, 0f), st.Farbstoff(new Color(1f, 0.77f, 0.20f), 0.28f, 0f), st.Farbstoff(new Color(1f, 0.90f, 0.46f), 0.28f, 0f) };
                     int n = Mathf.CeilToInt(0.9f / teil); Vector2 a = new Vector2(Mathf.Cos(w), Mathf.Sin(w)), b = new Vector2(-a.y, a.x);
                     for (int j = -n; j <= n; j++)
                         for (int i = -n; i <= n; i++)
                         {
                             Vector2 p = a * ((i + (j & 1) * 0.5f) * teil) + b * (j * teil);
-                            if (Innen(p) < 0.17f) continue;
+                            if (Innen(p) < rand) continue;
                             int art = zufall.Next(0, 3);
                             var o = st.Stelle("Halme " + art, vor, () => BrettFormen.Halme(art), natur, Auf(p.x, p.y, -0.006f), -w * Mathf.Rad2Deg + (vor != null && zufall.Next(0, 2) == 0 ? 180f : 0f), vor != null ? 0.15f * R(0.92f, 1.1f) : 0f, 0f, -1, false, true);
+                            BrettStoffe.Ueberzieh(o, gold[zufall.Next(0, 3)]);
                             Pflanz(o, p, true);
                         }
                     if (nr % 2 == 0 || feld.heimat)
                     {
-                        float s = feld.Z > 0f ? 1f : -1f, x = nr % 4 < 2 ? 0.58f : -0.58f;
+                        float s = feld.Z > 0f ? 1f : -1f, x = nr % 4 < 2 ? 0.56f : -0.56f; muehle = new Vector2(x, s * -0.1f);
                         GameObject m = st.Stelle("Muehle", k.muehle, BrettFormen.Muehle, natur, Auf(x, s * -0.1f), s > 0f ? 0f : 180f, 0.52f, 0.5f, -1);
                         fluegel = Suche(m.transform, "fluegel", "flügel", "fluegel", "rotor", "wing", "blade", "rad");
                         if (fluegel == null && k.muehle == null)
@@ -124,15 +126,15 @@ namespace Spiele.Inselreiche
                     break;
                 }
                 case Landschaft.Fels:
-                    Pflanz(st.Stelle("Berg", BrettStoffe.Waehle(k.berge, nr), () => BrettFormen.Felsen(2), natur, Auf(0f, 0f, -0.03f), R(0f, 360f), k.berge != null && k.berge.Length > 0 ? 0.62f : 0.34f, 0.86f, -1, true, true), Vector2.zero, false);
+                    Pflanz(st.Stelle("Berg", BrettStoffe.Waehle(k.berge, nr), () => BrettFormen.Felsen(2), natur, Auf(0f, 0f, -0.03f), R(0f, 360f), k.berge != null && k.berge.Length > 0 ? 0.95f : 0.34f, 0.80f, -1, true, true), Vector2.zero, false);
                     Steine(9, 0.05f, 0.13f); Buesche(5, 0.4f);
                     for (int i = 0; i < 5; i++) { float w = R(0f, 6.28f); var p = new Vector2(Mathf.Cos(w), Mathf.Sin(w)) * R(0.45f, 0.66f); if (land.Hoehe(p.x + feld.X, p.y + feld.Z) < Mass.Land + 0.09f) Pflanz(st.Stelle("Nadelbaum", BrettStoffe.Waehle(k.nadelbaeume, i), BrettFormen.Nadelbaum, natur, Auf(p.x, p.y, -0.008f), R(0f, 360f), R(0.2f, 0.32f), 0.25f, -1, true, true), p, false); }
                     break;
                 case Landschaft.Gold:
-                    st.Stelle("Mine", k.mine, BrettFormen.Mine, natur, Auf(0.44f, -0.27f), 168f, 0.24f, 0.34f, -1);
-                    st.Stelle("Mine", k.mine, BrettFormen.Mine, natur, Auf(-0.44f, 0.27f), -12f, 0.24f, 0.34f, -1);
-                    Pflanz(st.Stelle("Goldfels", BrettStoffe.Waehle(k.felsen, nr), () => BrettFormen.Felsen(1), natur, Auf(0f, 0f, -0.02f), R(0f, 360f), 0.24f, 0.42f, -1, true, true), Vector2.zero, false);
-                    Adern(); Steine(7, 0.04f, 0.10f);
+                    st.Stelle("Mine", k.mine, BrettFormen.Mine, natur, Auf(0.55f, -0.34f), 172f, 0.34f, 0.34f, -1);
+                    st.Stelle("Mine", k.mine, BrettFormen.Mine, natur, Auf(-0.55f, 0.34f), -8f, 0.34f, 0.34f, -1);
+                    Klumpen(Vector2.zero, 0.21f, true); Klumpen(new Vector2(0.30f, 0.52f), 0.085f, true); Klumpen(new Vector2(-0.30f, -0.52f), 0.085f, true); Klumpen(new Vector2(0.70f, 0.18f), 0.07f, false); Klumpen(new Vector2(-0.70f, -0.18f), 0.07f, false);
+                    Adern(); Steine(4, 0.04f, 0.08f);
                     break;
                 case Landschaft.Drache: Lava(); Steine(8, 0.04f, 0.09f); break;
             }
@@ -152,7 +154,7 @@ namespace Spiele.Inselreiche
         {
             var bilder = g.GetComponentsInChildren<Renderer>(true); var echt = new Material[bilder.Length][];
             for (int i = 0; i < echt.Length; i++) echt[i] = bilder[i].sharedMaterials;
-            pflanzen.Add(new Pflanze { t = g.transform, p = p, halm = halm, phase = R(0f, 1f), ist = 1f, soll = true, gier = g.transform.localEulerAngles.y, bilder = bilder, echt = echt });
+            pflanzen.Add(new Pflanze { t = g.transform, p = p, halm = halm, mitte = p.sqrMagnitude < 0.0001f, phase = R(0f, 1f), ist = 1f, soll = true, gier = g.transform.localEulerAngles.y, bilder = bilder, echt = echt });
         }
 
         void Buesche(int zahl, float abR)
@@ -174,21 +176,41 @@ namespace Spiele.Inselreiche
             }
         }
 
-        /// <summary>Goldene Kristalle in den Felsen der Mine.</summary>
+        /// <summary>Haufen aus runden Goldklumpen. weicht = macht Platz für Bauten und Ritter.</summary>
+        void Klumpen(Vector2 p, float r, bool weicht)
+        {
+            int art = Mathf.RoundToInt(r * 1000f);
+            GameObject g = st.Stelle("Klumpen " + art, null, () =>
+            {
+                var b = new BrettNetz(12) { teil = (int)Stoffart.Gold }; var z = new System.Random(art);
+                for (int i = 0; i < 11; i++)
+                {
+                    float w = i * 2.4f, a = i == 0 ? 0f : 0.75f * Mathf.Sqrt(i / 11f), d = (i == 0 ? 0.62f : 0.42f - 0.02f * i) * (0.85f + 0.3f * (float)z.NextDouble());
+                    b.lage = Matrix4x4.TRS(new Vector3(Mathf.Cos(w) * a, d * 0.35f, Mathf.Sin(w) * a) * r, Quaternion.Euler(z.Next(0, 90), z.Next(0, 360), z.Next(0, 90)), Vector3.one);
+                    b.Kugel(Vector3.zero, new Vector3(d, d * 0.72f, d * 0.88f) * r, 7, 5);
+                }
+                b.lage = Matrix4x4.identity; return b;
+            }, natur, Auf(p.x, p.y, -0.01f), R(0f, 360f), 0f, 0f, -1);
+            if (weicht) Pflanz(g, p, false);
+        }
+
+        /// <summary>Breite Goldadern und Kristalle in den Felsen der Mine, ein Teil funkelt.</summary>
         void Adern()
         {
-            var b = new BrettNetz();
-            for (int i = 0; i < 260; i++)
+            var b = new BrettNetz(2);
+            for (int i = 0; i < 900; i++)
             {
-                Vector2 p = Streu(0.12f); Vector3 o = Auf(p.x, p.y);
-                if (o.y < Mass.Land + 0.075f) continue;
-                // Adern sind schmale Streifen im Rauschen, darin sitzen die Kristalle dicht
-                if (Mathf.Abs(BrettNetz.Rausch(p.x * 4.2f + feld.nummer, p.y * 4.2f, 61)) > 0.16f && zufall.NextDouble() > 0.04) continue;
-                Vector3 n = (land.Normale(p.x + feld.X, p.y + feld.Z) + new Vector3(R(-0.4f, 0.4f), R(-0.2f, 0.4f), R(-0.4f, 0.4f))).normalized; float l = R(0.018f, 0.045f), d = R(0.008f, 0.017f);
-                b.Rund(o - n * 0.01f, o + n * l * 0.55f, d, d * 0.9f, 5, false); b.Rund(o + n * l * 0.55f, o + n * l, d * 0.9f, 0f, 5, false);
+                Vector2 p = Streu(0.13f); Vector3 o = Auf(p.x, p.y);
+                if (o.y < Mass.Land + 0.06f) continue;
+                // Adern sind Streifen im Rauschen, darin sitzen die Kristalle dicht
+                if (Mathf.Abs(BrettNetz.Rausch(p.x * 4.2f + feld.nummer, p.y * 4.2f, 61)) > 0.13f && zufall.NextDouble() > 0.02) continue;
+                Vector3 n = (land.Normale(p.x + feld.X, p.y + feld.Z) + new Vector3(R(-0.5f, 0.5f), R(-0.2f, 0.4f), R(-0.5f, 0.5f))).normalized; float l = R(0.03f, 0.075f), d = R(0.016f, 0.034f);
+                b.teil = i % 9 == 0 ? 1 : 0; if (b.teil == 1) { l *= 0.7f; d *= 0.6f; }
+                b.Rund(o - n * 0.012f, o + n * l * 0.5f, d, d * 0.9f, 5, false); b.Rund(o + n * l * 0.5f, o + n * l, d * 0.9f, 0f, 5, false);
             }
             if (b.ecken.Count == 0) return;
-            BrettStoffe.Teil("Goldadern", natur, st.Merke(b.Mache("Brett Goldadern")), false, st.Art(Stoffart.Gold, 0));
+            Material funkel = st.Merke(st.Licht(new Color(1f, 0.72f, 0.22f), 900f, 0.9f, 0f));
+            BrettStoffe.Teil("Goldadern", natur, st.Merke(b.Mache("Brett Goldadern")), true, st.Art(Stoffart.Gold, 0), funkel != null ? funkel : st.Art(Stoffart.Gold, 0));
         }
 
         /// <summary>Lavasee im Krater und glühende Risse den Hang hinunter.</summary>
@@ -216,16 +238,18 @@ namespace Spiele.Inselreiche
         /// <summary>Wo gebaut ist oder Ritter stehen, weichen Bäume und Halme.</summary>
         public void Raeume()
         {
-            float platz = bau == Bauwerk.Nichts ? 0f : bau == Bauwerk.Burg ? 0.47f : 0.40f;
-            var weg = new List<Vector3>();
-            foreach (Figur r in ritter) weg.Add(new Vector3(r.soll.x, 0.115f, r.soll.z));
-            if (fahne != null) weg.Add(new Vector3(fahne.transform.localPosition.x, 0.1f, fahne.transform.localPosition.z));
-            if (wunder > 0) { Vector3 w = WunderOrt; weg.Add(new Vector3(w.x, 0.23f, w.z)); }
-            if (bau == Bauwerk.Dorf && haeuser > 6) { Vector3 h = HausOrt(6); weg.Add(new Vector3(h.x, 0.16f, h.z)); }
+            var weg = new List<Vector3>(); float vorn = Mathf.Sin(Vorn);
+            foreach (Figur r in ritter) weg.Add(new Vector3(r.soll.x, 0.25f, r.soll.z));
+            if (fahne != null) weg.Add(new Vector3(fahne.transform.localPosition.x, 0.14f, fahne.transform.localPosition.z));
+            if (wunder > 0) { Vector3 w = WunderOrt; weg.Add(new Vector3(w.x, 0.27f, w.z)); }
+            if (bau == Bauwerk.Burg) { Vector3 h = BurgOrt; weg.Add(new Vector3(h.x, 0.56f, h.z)); }
+            if (bau == Bauwerk.Dorf) for (int i = 0; i < haeuser && i < Plaetze.Count; i++) weg.Add(new Vector3(Plaetze[i].x, 0.25f, Plaetze[i].y));
+            // Zwischen Bau und Spieler bleibt die Sicht frei
+            bool sicht = bau != Bauwerk.Nichts || ritter.Count > 0;
             if (hafen) { Vector2 h = BrettLand.Aussen(HafenKante) * 0.8f; weg.Add(new Vector3(h.x, 0.2f, h.y)); }
             foreach (Pflanze p in pflanzen)
             {
-                bool da = !(verbrannt > 0 && p.halm) && p.p.magnitude >= platz;
+                bool da = !(verbrannt > 0 && p.halm) && !(sicht && p.p.y * vorn > 0.10f && Mathf.Abs(p.p.x) < 0.56f) && !(sicht && p.mitte);
                 foreach (Vector3 w in weg) if (da && (p.p.x - w.x) * (p.p.x - w.x) + (p.p.y - w.z) * (p.p.y - w.z) < (w.y + (p.halm ? 0.05f : 0f)) * (w.y + (p.halm ? 0.05f : 0f))) da = false;
                 p.soll = da;
             }
@@ -237,37 +261,52 @@ namespace Spiele.Inselreiche
 
         // ---------- Bauten ----------
 
-        Vector3 HausOrt(int i)
+        Vector2 muehle = new Vector2(9f, 9f); List<Vector2> plaetze; float plaetzeVorn;
+
+        /// <summary>Freie Hausplätze von der Mitte nach hinten; vorn stehen die Ritter. Zwischen Felsen ist es enger.</summary>
+        List<Vector2> Plaetze
         {
-            float w = Vorn;
-            if (i < 5) { float a = w + (i + 0.5f) * Mathf.PI * 0.4f; return Auf(a, 0.27f, 0f, true); }
-            return i == 5 ? Auf(0f, 0f) : Auf(w + Mathf.PI * 0.8f, 0.52f, 0f, true);
+            get
+            {
+                float v = Mathf.Sin(Vorn); if (plaetze != null && plaetzeVorn == v) return plaetze;
+                plaetzeVorn = v; plaetze = new List<Vector2>();
+                bool eng = feld.land == Landschaft.Fels || feld.land == Landschaft.Gold;
+                // x = zur Seite, y = nach vorn zum Spieler
+                Vector2[] wahl = eng ? new[] { new Vector2(-0.18f, 0.05f), new Vector2(0.18f, -0.02f), new Vector2(-0.17f, -0.32f), new Vector2(0.19f, -0.38f), new Vector2(-0.12f, -0.66f) }
+                    : new[] { new Vector2(0f, 0.04f), new Vector2(-0.38f, -0.06f), new Vector2(0.38f, -0.06f), new Vector2(-0.19f, -0.36f), new Vector2(0.20f, -0.38f), new Vector2(-0.54f, -0.36f), new Vector2(0.55f, -0.36f), new Vector2(0f, -0.66f) };
+                foreach (Vector2 p in wahl) { var q = new Vector2(p.x, p.y * v); if ((q - muehle).magnitude > 0.36f && plaetze.Count < 7) plaetze.Add(q); }
+                return plaetze;
+            }
         }
-        Vector3 WunderOrt => Auf(Vorn + Mathf.PI - 0.42f, 0.60f, 0f, true);
+
+        Vector3 HausOrt(int i) { Vector2 p = Plaetze[Mathf.Clamp(i, 0, Plaetze.Count - 1)]; return Auf(p.x, p.y, -0.004f); }
+        public Vector3 BurgOrt => Auf(0f, -0.21f * Mathf.Sin(Vorn));
+        /// <summary>Neben der Burg, auf der Seite ohne Mühle.</summary>
+        Vector3 WunderOrt => Auf(muehle.x > 0f && muehle.x < 5f ? -0.60f : 0.60f, 0.22f * Mathf.Sin(Vorn));
 
         static void Weg(ref GameObject g) { if (g != null) { g.SetActive(false); Object.Destroy(g); } g = null; }
 
         public GameObject BaueDorf(Transform eltern, int team, int zahl)
         {
             var g = new GameObject("Dorf"); g.transform.SetParent(eltern, false);
-            for (int i = 0; i < zahl; i++) BaueHaus(g.transform, team, i);
+            for (int i = 0; i < zahl && i < Plaetze.Count; i++) BaueHaus(g.transform, team, i);
             if (st.Lampe != null)
             {
-                var b = new BrettNetz(12); (Mesh n, Stoffart[] a) = st.Form("Laterne", () => { b.teil = (int)Stoffart.Holz; b.Rund(Vector3.zero, new Vector3(0, 0.12f, 0), 0.007f, 0.005f, 6); b.teil = (int)Stoffart.Licht; b.Kugel(new Vector3(0, 0.13f, 0), new Vector3(0.013f, 0.017f, 0.013f), 8, 6); return b; });
-                for (int i = 0; i < 2; i++) { var r = BrettStoffe.Teil("Laterne", g.transform, n, false, st.Art(a[0], team), st.Art(a[a.Length - 1], team)); r.transform.localPosition = Auf(Vorn + (i == 0 ? 0.1f : 2.6f), 0.11f + 0.29f * i, 0f, true); }
+                var b = new BrettNetz(12); (Mesh n, Stoffart[] a) = st.Form("Laterne", () => { b.teil = (int)Stoffart.Holz; b.Rund(Vector3.zero, new Vector3(0, 0.2f, 0), 0.011f, 0.008f, 6); b.teil = (int)Stoffart.Licht; b.Kugel(new Vector3(0, 0.215f, 0), new Vector3(0.022f, 0.028f, 0.022f), 8, 6); return b; });
+                for (int i = 0; i < 2; i++) { var r = BrettStoffe.Teil("Laterne", g.transform, n, false, st.Art(a[0], team), st.Art(a[a.Length - 1], team)); r.transform.localPosition = Auf(i == 0 ? -0.21f : 0.24f, (i == 0 ? 0.24f : 0.20f) * Mathf.Sin(Vorn)); }
             }
             return g;
         }
 
         GameObject BaueHaus(Transform eltern, int team, int i)
         {
-            Vector3 p = HausOrt(i); int art = (feld.nummer + i) % 3; float gier = i == 5 ? 90f - Vorn * Mathf.Rad2Deg : Mathf.Atan2(p.x, p.z) * Mathf.Rad2Deg + (i * 37 % 5 - 2) * 9f;
-            return st.Stelle("Haus " + art, BrettStoffe.Waehle(st.Katalog.haeuser, feld.nummer + i), () => BrettFormen.Haus(art), eltern, p, gier, Mass.Haus * (1f - 0.05f * (i % 3)), 0.24f, team);
+            Vector3 p = HausOrt(i); int art = (feld.nummer + i) % 3; float gier = 90f - Vorn * Mathf.Rad2Deg + (i * 37 % 5 - 2) * 13f + p.x * 40f * -Mathf.Sin(Vorn);
+            return st.Stelle("Haus " + art, BrettStoffe.Waehle(st.Katalog.haeuser, feld.nummer + i), () => BrettFormen.Haus(art), eltern, p, gier, Mass.Haus * 1.65f * (1f - 0.05f * (i % 3)), 0.37f, team, true, true);
         }
 
         public GameObject BaueBurg(Transform eltern, int team)
         {
-            return st.Stelle("Burg", st.Katalog.burg, BrettFormen.Burg, eltern, Auf(0f, 0f), 90f - Vorn * Mathf.Rad2Deg, Mass.Burg, 0.84f, team);
+            return st.Stelle("Burg", st.Katalog.burg, BrettFormen.Burg, eltern, BurgOrt, 90f - Vorn * Mathf.Rad2Deg, Mass.Burg * 1.25f, 1.05f, team, true, true);
         }
 
         public GameObject BaueWunder(Transform eltern, int team, int stufe)
@@ -301,7 +340,15 @@ namespace Spiele.Inselreiche
             return st.Stelle("Hafen", st.Katalog.hafen, BrettFormen.Hafen, eltern, new Vector3(a.x * (d - 0.06f), Mass.Meer + 0.015f, a.y * (d - 0.06f)), Mathf.Atan2(a.x, a.y) * Mathf.Rad2Deg, 0f, 0.95f, team);
         }
 
-        public GameObject BaueRitter(Transform eltern, int team) => st.Stelle("Ritter", st.Katalog.ritter, BrettFormen.Ritter, eltern, Vector3.zero, 0f, Mass.Ritter, 0.3f, team);
+        /// <summary>Spielfigur auf rundem Sockel in kräftiger Teamfarbe, aus Spielerabstand gut zu zählen.</summary>
+        public GameObject BaueRitter(Transform eltern, int team)
+        {
+            GameObject g = st.Stelle("Ritter", st.Katalog.ritter, BrettFormen.Ritter, eltern, Vector3.zero, 0f, Mass.Ritter * 1.6f, 0.44f, team, true, true);
+            foreach (Transform t in g.transform) t.localPosition += Vector3.up * 0.045f;
+            (Mesh n, _) = st.Form("Sockel", () => { var b = new BrettNetz(12) { teil = (int)Stoffart.Team }; b.Rund(new Vector3(0f, -0.02f, 0f), new Vector3(0f, 0.042f, 0f), 0.158f, 0.152f, 28); b.Rund(new Vector3(0f, 0.042f, 0f), new Vector3(0f, 0.056f, 0f), 0.152f, 0.136f, 28); b.teil = (int)Stoffart.Gold; b.Rund(new Vector3(0f, 0.034f, 0f), new Vector3(0f, 0.044f, 0f), 0.160f, 0.160f, 28); return b; });
+            BrettStoffe.Teil("Sockel", g.transform, n, true, st.Art(Stoffart.Gold, team), st.Fahne(team));
+            return g;
+        }
 
         public GameObject BaueFahne(Transform eltern, int team, Mesh stoffbahn, out Transform bahn, float gross = 1f)
         {
@@ -312,7 +359,8 @@ namespace Spiele.Inselreiche
             return g;
         }
 
-        public Vector3 FahnenOrt => feld.land == Landschaft.Drache ? Auf(Vorn + 1.15f, 0.60f, 0f, true) : feld.land == Landschaft.Fels || feld.land == Landschaft.Gold ? Auf(Vorn + 0.95f, 0.60f, 0f, true) : Auf(Vorn + 0.9f, 0.5f, 0f, true);
+        public const float FahneGross = 1.9f;
+        public Vector3 FahnenOrt => Auf(-0.44f, 0.42f * Mathf.Sin(Vorn));
 
         // ---------- Stand setzen ----------
 
@@ -336,19 +384,19 @@ namespace Spiele.Inselreiche
                 {
                     burg = BaueBurg(aufbau, besitzer);
                     float hoch = BrettStoffe.Hoch(burg);
-                    GameObject f = BaueFahne(burg.transform, besitzer, stoffbahn, out tuchBurg, 0.7f); f.transform.localPosition = new Vector3(0f, hoch - 0.05f, -0.03f);
+                    GameObject f = BaueFahne(burg.transform, besitzer, stoffbahn, out tuchBurg, 1.35f); f.transform.localPosition = new Vector3(0f, hoch - 0.08f, 0f);
                 }
             }
             bool flagge = bau == Bauwerk.Nichts && besitzer >= 0;
             if (!flagge) { Weg(ref fahne); tuch = null; }
-            else if (fahne == null) { fahne = BaueFahne(aufbau, besitzer, stoffbahn, out tuch); fahne.transform.localPosition = FahnenOrt; }
+            else if (fahne == null) { fahne = BaueFahne(aufbau, besitzer, stoffbahn, out tuch, FahneGross); fahne.transform.localPosition = FahnenOrt; }
             Raeume();
         }
 
         /// <summary>Ein Häuschen mehr, wenn noch Platz ist. Liefert das neue Haus oder null.</summary>
         public GameObject Wachse()
         {
-            if (bau != Bauwerk.Dorf || dorf == null || haeuser >= 7 || verbrannt > 0) return null;
+            if (bau != Bauwerk.Dorf || dorf == null || haeuser >= Plaetze.Count || verbrannt > 0) return null;
             GameObject h = BaueHaus(dorf.transform, besitzer, haeuser++); Raeume(); return h;
         }
 
@@ -385,7 +433,12 @@ namespace Spiele.Inselreiche
             Ordne();
         }
 
-        public Vector3 RitterOrt(int i, int n) { float w = Vorn + (i - (n - 1) * 0.5f) * 0.37f; return Auf(w, n > 3 && i % 2 == 1 ? 0.64f : 0.56f, 0f, true); }
+        /// <summary>Bis drei Ritter in einer Reihe vor dem Bau, bei vier und fünf stehen zwei auf Lücke dahinter.</summary>
+        public Vector3 RitterOrt(int i, int n)
+        {
+            int vorn = n <= 3 ? n : n == 4 ? 2 : 3; bool hinten = i >= vorn; int j = hinten ? i - vorn : i, m = hinten ? n - vorn : vorn; float v = Mathf.Sin(Vorn);
+            return Auf((j - (m - 1) * 0.5f) * (n == 4 && hinten ? 0.68f : 0.35f), (n <= 3 ? 0.54f : hinten ? 0.38f : 0.64f) * v);
+        }
 
         /// <summary>Stellt die Ritter im Halbkreis vor der Mitte auf.</summary>
         public void Ordne() { for (int i = 0; i < ritter.Count; i++) ritter[i].soll = RitterOrt(i, ritter.Count); Raeume(); }
@@ -435,21 +488,24 @@ namespace Spiele.Inselreiche
             return BrettStoffe.Teil("Glut", wurzel, st.Merke(b.Mache("Brett Glut")), false, glutStoff).gameObject;
         }
 
-        /// <summary>Grenzlinie neu, wenn sich hier oder nebenan der Besitzer geändert hat.</summary>
-        public void ZeichneGrenze(System.Func<Feld, int> besitz, Material[] stoff)
+        public const int SaumTeile = 4;
+        readonly List<GameObject> grenzTeile = new List<GameObject>();
+
+        /// <summary>Grenzlinie und weicher Saum neu, wenn sich hier oder nebenan der Besitzer geändert hat.</summary>
+        public void ZeichneGrenze(System.Func<Feld, int> besitz, Material[] linie, Material[,] saum)
         {
             string kennung = besitzer.ToString();
             for (int i = 0; i < 6; i++) { Feld n = land.Nachbar(feld, i); kennung += n != null && n.Fest && besitz(n) == besitzer ? "1" : "0"; }
             if (kennung == grenzKennung) return;
             grenzKennung = kennung;
-            if (grenze != null) { Object.Destroy(grenze.GetComponent<MeshFilter>().sharedMesh); Object.Destroy(grenze.gameObject); grenze = null; }
+            foreach (GameObject g in grenzTeile) if (g != null) { Object.Destroy(g.GetComponent<MeshFilter>().sharedMesh); Object.Destroy(g); }
+            grenzTeile.Clear();
             if (besitzer < 0) return;
-            BrettNetz b = land.Grenze(feld, i => kennung[kennung.Length - 6 + i] == '1');
-            if (b.ecken.Count == 0) return;
-            grenze = BrettStoffe.Teil("Grenze", wurzel, st.Merke(b.Mache("Brett Grenze")), false, stoff[besitzer]);
+            bool Gleich(int i) => kennung[kennung.Length - 6 + i] == '1';
+            void Dazu(string name, BrettNetz b, Material m) { if (b.ecken.Count > 0) grenzTeile.Add(BrettStoffe.Teil(name, wurzel, st.Merke(b.Mache("Brett " + name)), false, m).gameObject); }
+            Dazu("Grenze", land.Grenze(feld, Gleich, 0.115f, 0.068f, 0.034f, true), linie[besitzer]);
+            for (int i = 0; i < SaumTeile; i++) Dazu("Saum", land.Grenze(feld, Gleich, 0.115f + 0.065f * (i + 1), 0.115f + 0.065f * i, feld.land == Landschaft.Korn ? 0.05f : 0.024f, false), saum[besitzer, i]);
         }
-
-        public void GrenzeAn(bool an) { if (grenze != null) grenze.gameObject.SetActive(an); }
 
         // ---------- Bewegung ----------
 

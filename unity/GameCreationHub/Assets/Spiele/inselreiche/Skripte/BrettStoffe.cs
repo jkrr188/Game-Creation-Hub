@@ -18,7 +18,7 @@ namespace Spiele.Inselreiche
         public BrettStoffe(Katalog k, Transform lager) { this.k = k; this.lager = lager; }
         public Katalog Katalog => k;
         public T Merke<T>(T o) where T : UnityEngine.Object { if (o != null) muell.Add(o); return o; }
-        public void Weg() { foreach (UnityEngine.Object o in muell) if (o != null) UnityEngine.Object.Destroy(o); muell.Clear(); stoffe.Clear(); formen.Clear(); }
+        public void Weg() { foreach (UnityEngine.Object o in muell) if (o != null) UnityEngine.Object.Destroy(o); muell.Clear(); stoffe.Clear(); boeden.Clear(); formen.Clear(); }
 
         /// <summary>Erstes vorhandenes Material.</summary>
         public Material Erstes(params Material[] wahl)
@@ -36,6 +36,44 @@ namespace Spiele.Inselreiche
 
         /// <summary>Fahnentuch in Teamfarbe. Nicht Team(): Dessen Bild ist der Atlas der Miniaturen und auf einem ganzen Tuch fast schwarz.</summary>
         public Material Fahne(int team) => Farbstoff(Mathf.Clamp(team, 0, 1) == 0 ? new Color(0.92f, 0.13f, 0.08f) : new Color(0.10f, 0.36f, 0.95f), 0.22f, 0f);
+
+        readonly Dictionary<string, Material> boeden = new Dictionary<string, Material>();
+
+        /// <summary>
+        /// Heller, gut lesbarer Boden: Farbbild aus zwei Tönen gerechnet, Relief und Rauheit vom Katalog-Material. Die gemalten Bilder sind
+        /// bei Kerzenlicht aus Spielerabstand zu dunkel und zu ähnlich.
+        /// </summary>
+        public Material Boden(string name, Material quelle, Color hell, Color dunkel, float relief, float glatt = 0.25f, float metall = 0f)
+        {
+            if (boeden.TryGetValue(name, out Material m) && m != null) return m;
+            if (quelle == null) return Farbstoff(hell, glatt, metall);
+            m = new Material(quelle) { name = "Brett " + name };
+            const int n = 256; var p = new Color32[n * n]; int s = name.Length * 17 + name[0];
+            for (int j = 0; j < n; j++)
+                for (int i = 0; i < n; i++)
+                {
+                    float u = (i + 0.5f) / n, v = (j + 0.5f) / n, g = 0.5f + 0.42f * BrettNetz.Kachel(u, v, 5, s) + 0.26f * BrettNetz.Kachel(u, v, 13, s + 1) + 0.18f * BrettNetz.Kachel(u, v, 37, s + 2) + 0.16f * BrettNetz.Kachel(u, v, 110, s + 3);
+                    p[i + j * n] = Color.Lerp(dunkel, hell, Mathf.Clamp01(g));
+                }
+            var t = Merke(new Texture2D(n, n, TextureFormat.RGBA32, true, false) { name = "Brett " + name, wrapMode = TextureWrapMode.Repeat, anisoLevel = 8 });
+            t.SetPixels32(p); t.Apply(true, true);
+            if (m.HasProperty("_BaseColorMap")) m.SetTexture("_BaseColorMap", t);
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
+            Zahl(m, "_NormalScale", relief); Zahl(m, "_AORemapMin", 0.72f); Zahl(m, "_SmoothnessRemapMax", glatt * 2f); Zahl(m, "_Smoothness", glatt);
+            Zahl(m, "_Metallic", metall); Zahl(m, "_MetallicRemapMin", metall); Zahl(m, "_MetallicRemapMax", Mathf.Max(metall, 0.001f));
+            return boeden[name] = Merke(m);
+        }
+
+        public Material Sand => Boden("Sand", Erstes(k.strand), new Color(0.94f, 0.85f, 0.65f), new Color(0.84f, 0.71f, 0.49f), 0.35f);
+        /// <summary>Weg zwischen den Feldern: noch heller als der Strand, damit das Sechseckraster bei jedem Wetter lesbar bleibt.</summary>
+        public Material Wegsand => Boden("Wegsand", Erstes(k.strand), new Color(0.97f, 0.92f, 0.77f), new Color(0.90f, 0.81f, 0.61f), 0.25f);
+
+        /// <summary>Setzt ein Material auf alle Teile.</summary>
+        public static void Ueberzieh(GameObject g, Material m)
+        {
+            if (m == null) return;
+            foreach (Renderer r in g.GetComponentsInChildren<Renderer>(true)) { var l = new Material[r.sharedMaterials.Length]; for (int i = 0; i < l.Length; i++) l[i] = m; r.sharedMaterials = l; }
+        }
 
         /// <summary>Einfarbige Kopie eines Katalog-Materials. Die Bilder fallen weg, die Shader-Variante bleibt dieselbe wie im Bau.</summary>
         public Material Farbstoff(Color farbe, float glatt, float metall)
@@ -67,10 +105,10 @@ namespace Spiele.Inselreiche
                 case Stoffart.Dunkel: return Farbstoff(new Color(0.05f, 0.045f, 0.04f), 0.1f, 0f);
                 case Stoffart.Nadel: return Farbstoff(new Color(0.12f, 0.27f, 0.14f), 0.2f, 0f);
                 case Stoffart.Laub: return Farbstoff(new Color(0.32f, 0.46f, 0.14f), 0.2f, 0f);
-                case Stoffart.Gold: return Farbstoff(new Color(1f, 0.78f, 0.36f), 0.72f, 1f);
+                case Stoffart.Gold: return Farbstoff(new Color(1f, 0.76f, 0.26f), 0.74f, 0.55f); // nur halb Metall, sonst spiegelt es das dunkle Zimmer
                 case Stoffart.Licht: return Lampe != null ? Lampe : Farbstoff(new Color(1f, 0.8f, 0.4f), 0.5f, 0f);
                 case Stoffart.Team: return Team(team);
-                case Stoffart.Halm: return Farbstoff(new Color(0.86f, 0.64f, 0.25f), 0.3f, 0f);
+                case Stoffart.Halm: return Farbstoff(new Color(1f, 0.80f, 0.28f), 0.3f, 0f);
                 case Stoffart.Metall: return Farbstoff(new Color(0.72f, 0.74f, 0.77f), 0.7f, 1f);
                 default: return Farbstoff(new Color(0.90f, 0.87f, 0.80f), 0.2f, 0f);
             }
