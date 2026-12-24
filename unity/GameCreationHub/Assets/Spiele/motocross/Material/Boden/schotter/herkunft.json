@@ -1,0 +1,18 @@
+{
+  "source": "polyhaven",
+  "id": "rock_ground_02",
+  "name": "Rock Ground 02",
+  "author": "Rob Tuytel",
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/rock_ground_02",
+  "kind": "ground",
+  "file": "schotter_color.jpg",
+  "maps": [
+    "color",
+    "normal_gl",
+    "rough",
+    "ao",
+    "displacement"
+  ],
+  "geladen": "2026-12-24T14:17:39.000Z"
+}

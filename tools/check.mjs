@@ -51,7 +51,7 @@ const BY_NAME = Object.fromEntries(TESTS.map(t => [nameOf(t), t]))
 
 // ---------- Schnell-Modus: geänderte Datei → betroffene Tests (alle passenden Regeln zählen; keine Regel = alles) ----------
 const KIT_GEMEINSAM = ['hub', 'moto', 'foot', 'haeuserkampf', 'huepf'] // gemeinsame Kit-Teile (Stile, Nachbearbeitung, Stufen …) wirken in jedem Spiel
-const SPIEL_TESTS = { 'schrott-derby': ['hub'], 'dreckflug-mx': ['moto', 'hub', 'mx-flow'], haeuserkampf: ['haeuserkampf', 'hub', 'viertel', 'unity'], nachtflut: ['hub'], strassenrausch: ['hub', 'haeuserkampf'], sternensprung: ['huepf', 'hub'], rallye: ['rally', 'trail'], downhill: ['trail'] }
+const SPIEL_TESTS = { 'schrott-derby': ['hub'], 'dreckflug-mx': ['moto', 'hub', 'mx-flow', 'unity'], haeuserkampf: ['haeuserkampf', 'hub', 'viertel', 'unity'], nachtflut: ['hub'], strassenrausch: ['hub', 'haeuserkampf'], sternensprung: ['huepf', 'hub'], rallye: ['rally', 'trail'], downhill: ['trail'] }
 export const MAP = [
   [/^(package(-lock)?\.json|tools\/check\.mjs|tests\/fixtures\/)/, '*', 'betrifft alle Tests'],
   [/^(docs\/|CLAUDE\.md$|README\.md$|LOKAL-STARTEN\.md$|CREDITS\.md$)/, ['docs'], 'Doku'],
@@ -81,7 +81,7 @@ export const MAP = [
   [/^src\/kit\/foot\/(bot|ki|taktik)/, ['bot-kern', 'taktik'], 'Bot/KI'],
   [/^src\/kit\/bau\//, ['bau', 'haeuserkampf', 'viertel', 'unity'], 'Bau-Kit'],
   [/^src\/kit\/huepf\//, ['huepf', 'probespiel-alle'], 'Hüpfspiel-Kit'],
-  [/^src\/kit\/(moto\/|moto\.js$)/, ['moto', 'mx-flow', 'hub', 'probespiel-alle'], 'Motocross-Kit'],
+  [/^src\/kit\/(moto\/|moto\.js$)/, ['moto', 'mx-flow', 'hub', 'probespiel-alle', 'unity'], 'Motocross-Kit'],
   [/^src\/kit\/(rally\/|trail(-math)?\.js$)/, ['rally', 'trail', 'probespiel-alle'], 'Rallye/Downhill-Kit'],
   [/^src\/kit\/(alpine|frame-budget)\.js$/, ['alpine'], 'Alpine'],
   [/^src\/kit\/mesh-budget\.js$/, ['quality'], 'Mesh-Budget'],

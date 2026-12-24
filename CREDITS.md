@@ -81,3 +81,57 @@ Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com),
 - Dirt Bike von KobieCaestecker (CC-BY 4.0, https://sketchfab.com/3d-models/dirt-bike-792295f9b1c347a09d776edab55f997e) → games/dreckflug-mx/assets/dirt-bike/
 - Mid poly dirt bike von danilloribeiro (CC-BY 4.0, https://sketchfab.com/3d-models/mid-poly-dirt-bike-3009c80ec6cc47fcaad27cf96f2a0822) → games/dreckflug-mx/assets/mid-poly-dirt-bike/
 - Grass 001 von ambientCG (CC0, https://ambientcg.com/a/Grass001) → games/dreckflug-mx/assets/grass-001/
+- Brown Mud Dry von Rob Tuytel (CC0, https://polyhaven.com/a/brown_mud_dry) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/lehm_locker/
+- Aerial Mud 1 von Rob Tuytel (CC0, https://polyhaven.com/a/aerial_mud_1) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/reifenspuren/
+- Farm Soil von Amal Kumar (CC0, https://polyhaven.com/a/farm_soil) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/lehm_fest/
+- Forest Ground 01 von Rob Tuytel (CC0, https://polyhaven.com/a/forrest_ground_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/wiese/
+- Forest Ground 03 von Rob Tuytel (CC0, https://polyhaven.com/a/forrest_ground_03) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/waldboden_nadeln/
+- Marble Cliff 05 von Amal Kumar (CC0, https://polyhaven.com/a/marble_cliff_05) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/fels_grau/
+- Rock Ground 02 von Rob Tuytel (CC0, https://polyhaven.com/a/rock_ground_02) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/schotter/
+- Golden Gate Hills von Dimitrios Savva, Jarod Guest (CC0, https://polyhaven.com/a/golden_gate_hills) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Himmel/mittag_huegel/
+- Rock Moss Set 01 von Kless Gyzen (CC0, https://polyhaven.com/a/rock_moss_set_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/felsen_moos_braun/
+- Rock Moss Set 02 von Kless Gyzen (CC0, https://polyhaven.com/a/rock_moss_set_02) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/felsen_moos_grau/
+- Rock Face 01 von Dario Barresi (CC0, https://polyhaven.com/a/rock_face_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/felswand/
+- Grass Medium 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/grass_medium_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/gras_wiese/
+- Grass Medium 02 von Rico Cilliers (CC0, https://polyhaven.com/a/grass_medium_02) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/gras_hoch/
+- Fern 02 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fern_02) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/farn/
+- Dandelion 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/dandelion_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/loewenzahn/
+- Dead Tree Trunk 02 von Jenelle van Heerden, Rico Cilliers (CC0, https://polyhaven.com/a/dead_tree_trunk_02) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/baumstamm_tot/
+- Tree Stump 01 von Rob Tuytel (CC0, https://polyhaven.com/a/tree_stump_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/baumstumpf/
+- Old Tyre von MP (CC0, https://polyhaven.com/a/old_tyre) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/altreifen/
+- Fir Tree 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_tree_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
+- Fir Sapling Medium von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_sapling_medium) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
+
+
+## Unity-Fassung Häuserkampf (`unity/GameCreationHub/Assets/Spiele/Haeuserkampf/`)
+
+Modelle, Böden, Schäden und Himmel (alles CC0, Ordner `CC0/`, maschinenlesbar in `CC0/herkunft.json`):
+- `asphalt_02` „Asphalt 02“ – Poly Haven von Rob Tuytel – CC0 – https://polyhaven.com/a/asphalt_02
+- `cobblestone_05` „Cobblestone 05“ – Poly Haven von Rob Tuytel – CC0 – https://polyhaven.com/a/cobblestone_05
+- `plastered_wall_03` „Plastered Wall 03“ – Poly Haven von Rob Tuytel – CC0 – https://polyhaven.com/a/plastered_wall_03
+- `painted_plaster_wall` „Painted Plaster Wall“ – Poly Haven von Amal Kumar – CC0 – https://polyhaven.com/a/painted_plaster_wall
+- `broken_brick_wall` „Broken Brick Wall“ – Poly Haven von Amal Kumar – CC0 – https://polyhaven.com/a/broken_brick_wall
+- `concrete_debris` „Concrete Debris“ – Poly Haven von Amal Kumar – CC0 – https://polyhaven.com/a/concrete_debris
+- `damaged_plaster` „Damaged Plaster“ – Poly Haven von Amal Kumar – CC0 – https://polyhaven.com/a/damaged_plaster
+- `concrete_road_barrier` „Concrete Road Barrier“ – Poly Haven von Amal Kumar – CC0 – https://polyhaven.com/a/concrete_road_barrier
+- `concrete_road_barrier_02` „Concrete Road Barrier 02“ – Poly Haven von Amal Kumar – CC0 – https://polyhaven.com/a/concrete_road_barrier_02
+- `metal_trash_can` „Metal Trash Can“ – Poly Haven von GurJas Studios – CC0 – https://polyhaven.com/a/metal_trash_can
+- `water_manhole_cover` „Water Manhole Cover“ – Poly Haven von Raunox – CC0 – https://polyhaven.com/a/water_manhole_cover
+- `old_tyre` „Old Tyre“ – Poly Haven von MP – CC0 – https://polyhaven.com/a/old_tyre
+- `utility_box_01` „Utility Box 01“ – Poly Haven von James Ray Cock – CC0 – https://polyhaven.com/a/utility_box_01
+- `utility_box_02` „Utility Box 02“ – Poly Haven von James Ray Cock – CC0 – https://polyhaven.com/a/utility_box_02
+- `trashbag` „Trashbag“ – Poly Haven von Benny Weimer – CC0 – https://polyhaven.com/a/trashbag
+- `barrel_03` „Barrel 03“ – Poly Haven von Serhii Khromov – CC0 – https://polyhaven.com/a/barrel_03
+- `wooden_military_crate` „Wooden Military Crate“ – Poly Haven von Prabhjinder Singh – CC0 – https://polyhaven.com/a/wooden_military_crate
+- `covered_car` „Covered Car“ – Poly Haven von MP – CC0 – https://polyhaven.com/a/covered_car
+- `belfast_sunset_puresky` „Belfast Sunset (Pure Sky)“ – Poly Haven von Greg Zaal, Dimitrios Savva, Jarod Guest – CC0 – https://polyhaven.com/a/belfast_sunset_puresky
+- `AsphaltDamage001` „AsphaltDamage001“ – ambientCG von Lennart Demes – CC0 – https://ambientcg.com/a/AsphaltDamage001
+
+Autos (CC0, Nozich auf Sketchfab, Ordner `CC0/autos/`, im Editor umgebaut: Schriftzüge entfernt, neue Materialien, Beulen, Brandschäden):
+- `kleinwagen_a.glb` „Peugeot 205 GTi 1.6 (1984)“ – Nozich – CC0 – https://sketchfab.com/3d-models/54788c2293df4f6ba5f51c17336c893d
+- `kleinwagen_b.glb` „Volkswagen Golf Mk1 GTI 1.6 (1976)“ – Nozich – CC0 – https://sketchfab.com/3d-models/cf7574440ab9462f94fe50a491c884f0
+- `limousine_a.glb` „Renault 12 Toros Sedan (1989)“ – Nozich – CC0 – https://sketchfab.com/3d-models/aff16ccc5954483784224bc4d776eccf
+- `limousine_b.glb` „Tofaş Şahin (Fiat 131)“ – Nozich – CC0 – https://sketchfab.com/3d-models/b659e65f80bb4cf38c6756b7cc9ee244
+- `klein.glb` „Renault 5 (1972)“ – Nozich – CC0 – https://sketchfab.com/3d-models/04355f610a4f4d01a0c85773c6018ab4
+
+Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, Feuer) in `Texturen/`: erzeugt mit `tools/unity/texturen.py` – CC0. Häuser, Sandsäcke, Barrikaden, Laternen, Mannschaftswagen: eigener Code in `Editor/`, MIT.

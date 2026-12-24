@@ -1,0 +1,17 @@
+{
+  "source": "polyhaven",
+  "id": "rock_moss_set_02",
+  "name": "Rock Moss Set 02",
+  "author": "Kless Gyzen",
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/rock_moss_set_02",
+  "kind": "model",
+  "file": "felsen_moos_grau.fbx",
+  "maps": [
+    "farbe",
+    "nor_gl",
+    "arm"
+  ],
+  "geladen": "2026-12-24T14:17:39.000Z",
+  "bearbeitet": "FBX: Texturverweise auf die Dateien hier umgestellt"
+}
