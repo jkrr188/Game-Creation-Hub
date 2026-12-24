@@ -1,0 +1,20 @@
+<!-- Kampftest ohne Unity, Aufruf in unity/README.md. Teile: alles, m1, duell, faelle -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>LatestMajor</RollForward>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>CS0649;CS0169;CS0067</NoWarn>
+    <Kampf>../../GameCreationHub/Assets/Basis/Kampf</Kampf>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3"/>
+    <Compile Include="*.cs"/>
+    <Compile Include="$(Kampf)/Vertrag.cs;$(Kampf)/Gegner.cs;$(Kampf)/Koerper.cs"/>
+    <Compile Include="$(Kampf)/KI/Taktik.cs;$(Kampf)/KI/Deckungspunkt.cs;$(Kampf)/KI/IUmwelt.cs;$(Kampf)/KI/Fuehrung.cs;$(Kampf)/KI/Hirn.cs"/>
+  </ItemGroup>
+</Project>
