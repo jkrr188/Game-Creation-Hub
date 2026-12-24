@@ -36,14 +36,10 @@ namespace Spiele.Inselreiche
                 MeshRenderer r = Effekt.Teil("Ersatz", t, haus ? ersatzHaus : ersatzRitter, Effekt.HoloStoff);
                 r.transform.localScale = Vector3.one * hoehe;
             }
-            Material holo = Effekt.HoloStoff;
             foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
             {
                 if (r is ParticleSystemRenderer) { r.enabled = false; continue; }
-                var m = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
-                for (int i = 0; i < m.Length; i++) m[i] = holo;
-                r.sharedMaterials = m;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                Effekt.MachHolo(r);
                 bilder.Add(r);
             }
         }

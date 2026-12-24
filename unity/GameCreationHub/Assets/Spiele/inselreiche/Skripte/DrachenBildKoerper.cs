@@ -80,17 +80,7 @@ namespace Spiele.Inselreiche
                 DrachenBildNetz.Baue(gestalt, haut, fluegel, (t, art, seite, stufe) => gelenke.Add(new Gelenk { t = t, ruhe = t.localRotation, art = art, seite = seite, stufe = stufe }), out maul, out hals);
             }
             bilder.AddRange(wurzel.GetComponentsInChildren<Renderer>(true));
-            if (hologramm)
-            {
-                Material h = Effekt.HoloStoff;
-                foreach (Renderer r in bilder)
-                {
-                    var m = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
-                    for (int i = 0; i < m.Length; i++) m[i] = h;
-                    r.sharedMaterials = m;
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                }
-            }
+            if (hologramm) foreach (Renderer r in bilder) Effekt.MachHolo(r);
             Stelle(Haltung.Schlaf);
         }
 
@@ -148,20 +138,21 @@ namespace Spiele.Inselreiche
                     g.t.localRotation = g.art == "wing" ? Quaternion.AngleAxis(g.seite * (w * 32f * offen + spreiz * 10f) * (g.stufe > 0 ? 0.5f : 1f), Quaternion.Inverse(g.t.parent.rotation) * wurzel.forward) * g.ruhe : g.ruhe * Quaternion.Euler(0, Mathf.Sin(zeit * 1.7f - g.stufe * 0.5f) * 7f, 0);
                 return;
             }
-            gestalt.localPosition = Vector3.up * ((wach * 0.18f - offen * w * 0.07f) * gross);
+            gestalt.localPosition = Vector3.up * ((-0.13f * (1f - wach) - offen * w * 0.07f) * gross);
             foreach (Gelenk g in gelenke)
             {
                 Quaternion q = Quaternion.identity;
                 switch (g.art)
                 {
                     case "leib": g.t.localScale = new Vector3(1f + 0.03f * atem, 1f + 0.04f * atem, 1f); q = Quaternion.Euler(Haltung == Haltung.Bruellen ? -16f * wach : 0f, 0, 0); break;
-                    case "arm": q = Quaternion.Euler(0, g.seite * Mathf.Lerp(62f, 0f, spreiz), g.seite * (Mathf.Lerp(-34f, 12f, spreiz) + offen * w * 38f + (1f - offen) * spreiz * (22f + 5f * Mathf.Sin(zeit * 9f)))); break;
-                    case "hand": q = Quaternion.Euler(0, g.seite * Mathf.Lerp(-118f, -6f, spreiz), g.seite * (offen * Mathf.Sin(takt - 1.1f) * 30f - (1f - spreiz) * 6f)); break;
+                    case "arm": q = Quaternion.Euler(0, g.seite * Mathf.Lerp(58f, 0f, spreiz), 0) * Quaternion.Euler(0, 0, g.seite * (Mathf.Lerp(20f, 12f, spreiz) + offen * w * 38f + (1f - offen) * spreiz * (22f + 5f * Mathf.Sin(zeit * 9f)))) * Quaternion.Euler(Mathf.Lerp(-52f, 0f, spreiz), 0, 0); g.t.localScale = new Vector3(1f, 1f, Mathf.Lerp(0.55f, 1f, spreiz)); break;
+                    case "hand": q = Quaternion.Euler(0, g.seite * Mathf.Lerp(16f, 0f, spreiz), g.seite * (offen * Mathf.Sin(takt - 1.1f) * 30f - (1f - spreiz) * 26f)); g.t.localScale = new Vector3(Mathf.Lerp(0.9f, 1f, spreiz), 1f, Mathf.Lerp(0.42f, 1f, spreiz)); break;
                     case "hals": q = Quaternion.Euler(Mathf.Lerp(20f, Haltung == Haltung.Bruellen ? -30f : Haltung == Haltung.Feuer ? 5f : flug ? 2f : -20f, wach) + atem * 1.5f, Mathf.Lerp(34f, Mathf.Sin(zeit * 0.9f) * (flug ? 2f : 8f), wach), 0); break;
                     case "kopf": q = Quaternion.Euler(Mathf.Lerp(-6f, Haltung == Haltung.Bruellen ? 38f : flug ? 6f : 42f, wach), Mathf.Lerp(20f, 0f, wach), 0); break;
+                    case "auge": g.t.localScale = new Vector3(1f, Mathf.Lerp(0.02f, 1f, wach), 1f); break;
                     case "kiefer": q = Quaternion.Euler(kiefer * 34f, 0, 0); break;
                     case "tail": q = Quaternion.Euler(Mathf.Lerp(3f, flug ? 0f : -4f, wach), Mathf.Lerp(-34f, Mathf.Sin(zeit * 2.1f - g.stufe * 0.7f) * 12f, wach), 0); break;
-                    case "bein": q = Quaternion.Euler(offen * 58f, 0, 0); break;
+                    case "bein": q = Quaternion.Euler(offen * 58f + (1f - wach) * (g.stufe > 0 ? -38f : 30f), 0, 0); break;
                 }
                 g.t.localRotation = g.ruhe * q;
             }
@@ -212,7 +203,10 @@ namespace Spiele.Inselreiche
             Teil("Schaedel", kopf, n, haut);
             var augen = new EffektNetz();
             for (int s = -1; s <= 1; s += 2) augen.Schlauch(Weg(new Vector3(s * 0.088f, 0.075f, 0.125f), new Vector3(s * 0.093f, 0.077f, 0.15f), new Vector3(s * 0.084f, 0.068f, 0.18f)), Dick(0.002f, 0.002f, 0.017f, 0.014f, 0.002f, 0.002f), 8);
-            Renderer a = Teil("Augen", kopf, augen, Effekt.HoloStoff);
+            Transform lid = Gelenk("Lider", kopf, new Vector3(0, 0.07f, 0));
+            melde(lid, "auge", 0, 0);
+            Renderer a = Teil("Augen", lid, augen, Effekt.HoloStoff);
+            a.transform.localPosition = new Vector3(0, -0.07f, 0);
             Effekt.Holo(a, new Color(1f, 0.55f, 0.10f), 1600f, deckung: 1f, zeilen: 0f);
             Transform kiefer = Gelenk("Kiefer", kopf, new Vector3(0, -0.035f, 0.06f));
             melde(kiefer, "kiefer", 0, 0);
@@ -256,7 +250,7 @@ namespace Spiele.Inselreiche
                 n.Schlauch(Weg(Vector3.zero, new Vector3(s * 0.25f, 0.04f, 0.05f), new Vector3(s * 0.55f, 0.02f, 0.10f)), Dick(0.050f, 0.050f, 0.036f, 0.036f, 0.030f, 0.030f), 8);
                 Teil("Armknochen", arm, n, haut);
                 n = new EffektNetz();
-                Haut(n, Vector3.zero, new Vector3(s * 0.55f, 0.02f, 0.10f), new Vector3(s * 0.02f, -0.02f, -0.50f), new Vector3(s * 0.62f, -0.02f, -0.62f), 0.12f);
+                Haut(n, Vector3.zero, new Vector3(s * 0.02f, -0.02f, -0.50f), new Vector3(s * 0.55f, 0.02f, 0.10f), new Vector3(s * 0.62f, -0.02f, -0.62f), 0.10f);
                 Teil("Armhaut", arm, n, fluegel);
                 Transform hand = Gelenk("Hand", arm, new Vector3(s * 0.55f, 0.02f, 0.10f));
                 melde(hand, "hand", s, 1);

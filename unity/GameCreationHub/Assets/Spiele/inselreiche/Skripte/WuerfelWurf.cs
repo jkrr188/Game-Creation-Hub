@@ -211,7 +211,7 @@ namespace Spiele.Inselreiche
             for (int i = 0; i < n; i++)
             {
                 int reihe = i % reihen, spalte = i / reihen, inReihe = Mathf.CeilToInt((n - reihe) / (float)reihen);
-                nach[i] = mitte + rechts * ((spalte - (inReihe - 1) * 0.5f) * abstand) + vor * (reihen == 1 ? 0f : 0.45f - reihe * 0.95f) + Vector3.up * 0.62f;
+                nach[i] = mitte + rechts * ((spalte - (inReihe - 1) * 0.5f) * abstand) + vor * (reihen == 1 ? -0.30f : 0.20f - reihe * 0.95f) + Vector3.up * 0.62f;
                 Vector3 blick = (kamera - nach[i]).normalized;
                 von[i] = stuecke[i].Ort; vonQ[i] = stuecke[i].wurzel.rotation;
                 nachQ[i] = stuecke[i].Zeige(blick, Vector3.ProjectOnPlane(vor, blick).normalized);

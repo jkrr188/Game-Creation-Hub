@@ -109,8 +109,8 @@ namespace Spiele.Inselreiche
             Stelle(angreifer, zahlAn, -1.35f, b.rechts, licht);
             if (gegenDrache)
             {
-                drache = new DrachenBildKoerper(wurzel, 2.7f, true);
-                drache.wurzel.SetPositionAndRotation(b.kreis + b.rechts * 1.15f, Quaternion.LookRotation(-b.rechts - b.vor * 0.35f));
+                drache = new DrachenBildKoerper(wurzel, 2.4f, true);
+                drache.wurzel.SetPositionAndRotation(b.kreis + b.rechts * 1.5f, Quaternion.LookRotation(-b.rechts - b.vor * 0.35f));
                 drache.Stelle(Haltung.Wach);
                 foreach (Renderer r in drache.bilder) r.enabled = false;
             }
@@ -181,7 +181,7 @@ namespace Spiele.Inselreiche
             {
                 var f = new KampfbildFigur(wurzel, Vorlage(false), 3f, Mass.Ritter * 3f, farbe, 330f, 0.38f, false);
                 float reihe = i - (zahl - 1) * 0.5f, eng = zahl > 3 ? 0.62f : 0.92f;
-                f.platz = b.kreis + b.rechts * (x + Mathf.Sign(x) * (i % 2 == 0 ? 0f : 0.32f)) + b.vor * (reihe * eng);
+                f.platz = b.kreis + b.rechts * (x + reihe * 0.5f) + b.vor * (reihe * eng); // schräge Reihe, damit sich niemand verdeckt
                 f.lage = Quaternion.LookRotation(blick);
                 f.t.SetPositionAndRotation(f.platz, f.lage);
                 f.Zeichne(0f);
@@ -304,7 +304,7 @@ namespace Spiele.Inselreiche
 
         static int Uebrig(List<KampfbildFigur> l) { int n = 0; foreach (KampfbildFigur f in l) if (!f.gefallen) n++; return n; }
 
-        Vector3 Treff(int i, int zahl, float x) => buehne.kreis + buehne.rechts * x + buehne.vor * ((i - (zahl - 1) * 0.5f) * (zahl > 3 ? 0.6f : 0.85f));
+        Vector3 Treff(int i, int zahl, float x) => buehne.kreis + buehne.rechts * (x + (i - (zahl - 1) * 0.5f) * 0.45f) + buehne.vor * ((i - (zahl - 1) * 0.5f) * (zahl > 3 ? 0.6f : 0.85f));
 
         static void Renne(List<KampfbildFigur> liste, Vector3[] ziel, float k)
         {
@@ -383,7 +383,7 @@ namespace Spiele.Inselreiche
         {
             KampfbildBuehne b = buehne;
             var ziel = new Vector3[angreifer.Count];
-            for (int i = 0; i < ziel.Length; i++) ziel[i] = Treff(i, ziel.Length, -0.55f);
+            for (int i = 0; i < ziel.Length; i++) ziel[i] = Treff(i, ziel.Length, -1.05f);
             Klang.Spiel(Ton.Marsch, 1f, b.kreis);
             yield return Lauf(0.42f / tempo, k => { Renne(angreifer, ziel, k); b.Oeffne(1f, 0f); });
 
@@ -408,7 +408,7 @@ namespace Spiele.Inselreiche
             yield return Zerfall(tote, tempo);
 
             // Jeder Treffer schlägt Licht aus dem Drachen
-            Vector3 brust = b.kreis + b.rechts * 0.85f + Vector3.up * 1.0f;
+            Vector3 brust = b.kreis + b.rechts * 0.75f + Vector3.up * 1.0f;
             drache.Stelle(Haltung.Wach);
             for (int s = 0; s < Mathf.Max(1, e.verluste2); s++)
             {
@@ -418,7 +418,7 @@ namespace Spiele.Inselreiche
                 Effekt.Funken(p, sitzt ? Gold : DrachenLicht, sitzt ? 40 : 12, sitzt ? 3.4f : 1.8f, 0.6f);
                 if (sitzt) { Effekt.Staub(p, 0.4f, DrachenLicht, 26, 1.2f); b.Stoss(Gold, 1.6f, 0.3f / tempo); }
                 Klang.Spiel(sitzt ? Ton.Treffer : Ton.Block, 1f, p);
-                yield return Lauf(0.32f / tempo, k => { float w = Mathf.Sin(k * Mathf.PI); b.Oeffne(1f, 0f); Lebende(ziel, w); DrachenGlanz(1f, sitzt ? 1f - k : 0f); drache.wurzel.position = b.kreis + b.rechts * (1.15f + (sitzt ? 0.12f * w : 0f)); });
+                yield return Lauf(0.32f / tempo, k => { float w = Mathf.Sin(k * Mathf.PI); b.Oeffne(1f, 0f); Lebende(ziel, w); DrachenGlanz(1f, sitzt ? 1f - k : 0f); drache.wurzel.position = b.kreis + b.rechts * (1.5f + (sitzt ? 0.12f * w : 0f)); });
             }
             Klang.Spiel(Ton.Bruellen, e.gewonnen ? 0.5f : 1f, b.kreis);
             if (e.gewonnen)
@@ -440,7 +440,7 @@ namespace Spiele.Inselreiche
             {
                 KampfbildFigur f = angreifer[i];
                 if (f.gefallen) continue;
-                f.t.SetPositionAndRotation(ziel[i] + f.lage * Vector3.forward * (0.45f * wucht) + Vector3.up * (0.25f * wucht), f.lage * Quaternion.Euler(24f * wucht, -30f * wucht, 0));
+                f.t.SetPositionAndRotation(ziel[i] + f.lage * Vector3.forward * (0.75f * wucht) + Vector3.up * (0.3f * wucht), f.lage * Quaternion.Euler(24f * wucht, -30f * wucht, 0));
             }
         }
 

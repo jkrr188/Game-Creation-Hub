@@ -34,8 +34,8 @@ namespace Spiele.Inselreiche
             {
                 var n = new EffektNetz();
                 n.Kreis(0.965f, 0, 0, 1f, 0, 0.5f, Seite); n.Kreis(1f, 0, 0.5f, 1.035f, 0, 1f, Seite);
-                n.Kreis(0.80f, 0, 0.5f, 1f, 0, 0.72f, w => Seite(w) * 0.25f); // weicher Schimmer nach innen
-                n.Kreis(0.60f, 0, 0.93f, 0.80f, 0, 0.70f, w => Seite(w) * 0.25f);
+                n.Kreis(0.78f, 0, 0.74f, 1f, 0, 0.5f, w => Seite(w) * 0.16f); // weicher Schimmer nach innen
+                n.Kreis(0.50f, 0, 1f, 0.78f, 0, 0.74f, w => Seite(w) * 0.16f);
                 n.Kreis(1f, 0, 0.5f, 1.01f, 0.16f, 1f, w => Seite(w) * 0.5f); // Lichtsaum nach oben
                 ring = Lege("Ring", n, band, dreh);
                 n = new EffektNetz();
@@ -88,7 +88,7 @@ namespace Spiele.Inselreiche
         static Material Flaeche()
         {
             if (flaeche != null || Effekt.HoloStoff == null) return flaeche;
-            flaeche = new Material(Effekt.HoloStoff) { renderQueue = 3009 };
+            flaeche = new Material(Effekt.HoloStoff) { renderQueue = 3008 };
             flaeche.SetShaderPassEnabled("TransparentBackface", false);
             return flaeche;
         }
@@ -102,13 +102,17 @@ namespace Spiele.Inselreiche
 
         void Rand(EffektNetz n, Vector2[] u, float breite, float y, float hell)
         {
-            var weg = new List<Vector3>();
-            for (int i = 0; i <= u.Length; i++) weg.Add(new Vector3(u[i % u.Length].x, y, u[i % u.Length].y));
-            for (int i = 0; i < weg.Count - 1; i++) // je Strecke eigene Farbe, links Angreifer, rechts Verteidiger
+            int z = u.Length, start = 0;
+            for (int i = 0; i <= z; i++) // links Angreiferfarbe, rechts Verteidigerfarbe
             {
-                float x = (weg[i].x + weg[i + 1].x) * 0.5f / TablettBreit;
-                n.Band(new[] { weg[i], (weg[i] + weg[i + 1]) * 0.5f, weg[i + 1] }, breite, Vector3.up, Color.Lerp(links, drueben, Mathf.Clamp01(x * 3f + 0.5f)) * hell);
+                Vector2 p = u[i % z], v = u[(i + 1) % z] - u[(i + z - 1) % z];
+                Vector3 q = new Vector3(v.y, 0, -v.x).normalized * (breite * 0.5f), o = new Vector3(p.x, y, p.y);
+                Color c = Color.Lerp(links, drueben, Mathf.Clamp01(p.x / TablettBreit * 3f + 0.5f)) * hell;
+                int e = n.Punkt(o - q, Vector3.up, new Vector2(0.5f, 0f), c);
+                n.Punkt(o + q, Vector3.up, new Vector2(0.5f, 1f), c);
+                if (i == 0) start = e;
             }
+            for (int i = 0; i < z; i++) { int a = start + i * 2; n.Viereck(a, a + 1, a + 3, a + 2); }
         }
 
         static Vector2[] Rund(int n) { var p = new Vector2[n]; for (int i = 0; i < n; i++) { float w = i * Mathf.PI * 2f / n; p[i] = new Vector2(Mathf.Cos(w), Mathf.Sin(w)) * 1.02f; } return p; }

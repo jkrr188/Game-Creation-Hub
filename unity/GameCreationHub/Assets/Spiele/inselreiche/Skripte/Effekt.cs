@@ -154,6 +154,28 @@ namespace Spiele.Inselreiche
             }
         }
 
+        static Material tiefenStoff;
+        /// <summary>
+        /// Macht aus dem Renderer ein Lichtbild. Bei einteiligen Netzen kommt ein zweites Material dazu, das vor allen Lichtbildern nur die Tiefe zeichnet:
+        /// So sieht man bei Figuren aus vielen Teilen keine inneren Nähte.
+        /// </summary>
+        public static void MachHolo(Renderer r)
+        {
+            Material h = HoloStoff;
+            if (r == null || h == null) return;
+            if (tiefenStoff == null)
+            {
+                tiefenStoff = new Material(h) { renderQueue = 3009 };
+                tiefenStoff.SetShaderPassEnabled("ForwardOnly", false);
+            }
+            Material[] alt = r.sharedMaterials;
+            var m = new Material[alt.Length <= 1 ? 2 : alt.Length];
+            for (int i = 0; i < m.Length; i++) m[i] = h;
+            if (alt.Length <= 1) m[1] = tiefenStoff;
+            r.sharedMaterials = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
         /// <summary>Setzt die Werte des Hologramm-Shaders an einem Renderer.</summary>
         public static void Holo(Renderer r, Color farbe, float nits, float schnitt = 999f, float schnitt2 = -999f, float deckung = 0.4f, float zeilen = 0.6f)
         {
