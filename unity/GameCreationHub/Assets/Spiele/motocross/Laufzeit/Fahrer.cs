@@ -48,7 +48,7 @@ public class Fahrer : MonoBehaviour
             int s = g.s; var sh = innen ? Lok(new(s * Helmsicht.SCHULTER.x, Helmsicht.SCHULTER.y, Helmsicht.SCHULTER.z)) : torso.localRotation * new Vector3(s * .19f, .45f, 0);
             if (l.sturz) { Loese(g, sh, new(s * (.5f + Mathf.Sin(t * 9 + s) * .15f), .6f + Mathf.Cos(t * 8 + s) * .3f, .15f), new(s, -.4f, -.4f)); g.ende.localRotation = g.unten.localRotation * Quaternion.Euler(-90, 0, 0); continue; }
             var gr = Lok(Griff(s, out var achse)); achse = inv * achse; var zurElle = (sh + new Vector3(s * .14f, -.12f, 0) - gr).normalized; var hinten = (zurElle - achse * Vector3.Dot(zurElle, achse)).normalized; var oben = Vector3.Cross(hinten, achse) ; if (oben.y < 0) oben = -oben;
-            var gelenk = gr + hinten * .085f + oben * .03f; float dist = Vector3.Distance(sh, gelenk); Loese(g, sh, gelenk, new(s, .15f, -.35f), Mathf.Clamp(dist / .575f, 1, 1.2f)); g.ende.localPosition = gr; g.ende.localRotation = Quaternion.LookRotation(-hinten, oben);
+            var gelenk = gr + hinten * .085f + oben * .03f; float dist = Vector3.Distance(sh, gelenk); Loese(g, sh, gelenk, innen ? new(s, .15f, -.35f) : new(s, .02f, -.15f), Mathf.Clamp(dist / .575f, 1, 1.2f)); g.ende.localPosition = gr; g.ende.localRotation = Quaternion.LookRotation(-hinten, oben);
         }
         foreach (var g in beine)
         {

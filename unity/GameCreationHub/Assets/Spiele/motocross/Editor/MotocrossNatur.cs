@@ -14,8 +14,8 @@ public static class MotocrossNatur
 
     public static void Material()
     {
-        var w = Color.white; const string F = M + "fichten/textures/"; Stoffe.Blatt("fichte_zweige", Stoffe.Modell(F + "fichte_zweige", blatt: true), new(.92f, 1, .86f), .3f); Stoffe.Lit("fichte_rinde", Stoffe.Modell(F + "fichte_rinde"), 1, w, 0, .6f);
-        foreach (var b in BAEUME) { if (b is "fichte_a" or "fichte_b") Stoffe.Lit(b + "_stamm", Stoffe.Modell(F + b + "_stamm"), 1, w, 0, .6f); Stoffe.Blatt(b + "_fern", Stoffe.Modell(F + b + "_fern", blatt: true), new(.92f, 1, .86f), .2f); }
+        var w = Color.white; const string F = M + "fichten/textures/"; Stoffe.Blatt("fichte_zweige", Stoffe.Modell(F + "fichte_zweige", blatt: true), new(.78f, .90f, .62f), .08f); Stoffe.Lit("fichte_rinde", Stoffe.Modell(F + "fichte_rinde"), 1, w, 0, .6f);
+        foreach (var b in BAEUME) { if (b is "fichte_a" or "fichte_b") Stoffe.Lit(b + "_stamm", Stoffe.Modell(F + b + "_stamm"), 1, w, 0, .6f); Stoffe.Blatt(b + "_fern", Stoffe.Modell(F + b + "_fern", blatt: true), new(.76f, .88f, .60f), .05f); }
         foreach (var n in new[] { "farn", "gras_hoch", "gras_wiese", "loewenzahn" }) Stoffe.Blatt(n, Stoffe.Modell($"{M}{n}/textures/{n}", blatt: true), n.StartsWith("gras") ? new(.94f, 1.03f, .80f) : w, .7f);
         foreach (var n in new[] { "felsen_moos_braun", "felsen_moos_grau", "baumstamm_tot" }) Stoffe.Lit(n, Stoffe.Modell($"{M}{n}/textures/{n}"), 1, w, 0, .9f, 1.2f); foreach (var n in new[] { "baumstumpf", "altreifen" }) Stoffe.Lit(n, Stoffe.Modell($"{M}{n}/textures/{n}", "1k"), 1, w, 0, .9f, 1.2f);
     }
@@ -46,14 +46,14 @@ public static class MotocrossNatur
     }
     static GameObject Einfach(string name, Mesh m, params Material[] s) { var o = new GameObject(name); o.AddComponent<MeshFilter>().sharedMesh = m; var r = o.AddComponent<MeshRenderer>(); r.sharedMaterials = s; r.shadowCastingMode = ShadowCastingMode.Off; var p = PrefabUtility.SaveAsPrefabAsset(o, $"{Aus}/{name}.prefab"); Object.DestroyImmediate(o); return p; }
 
-    /// Sichtbare Höhe im Bild, ab der die nächste Stufe kommt (lodBias 1,5): eine 19-m-Fichte ist bei 0,30 rund 80 m, bei 0,13 rund 190 m weg
+    /// Sichtbare Höhe im Bild, ab der die nächste Stufe kommt (lodBias 1,5): eine 19-m-Fichte ist bei 0,50 rund 50 m, bei 0,19 rund 130 m weg
     public static void Vorlagen(Natur n)
     {
         System.IO.Directory.CreateDirectory(Aus); AssetDatabase.Refresh(); var nah = new List<GameObject>(); var fern = new List<GameObject>();
         foreach (var b in BAEUME)
         {
             var t = Lies("fichten", b); (Mesh, Material[], float) S(int i, float bis) { if (!t.TryGetValue($"{b}_LOD{i}", out var f)) { Debug.LogError($"NATUR Stufe fehlt: {b}_LOD{i} (vorhanden: {string.Join(", ", t.Keys)})"); f = t.Values.First(); } return (Back(f, $"{b}_{i}", Fuss.Ursprung), Stoff(f, x => x.StartsWith("fichte_stamm") ? b + "_stamm" : x), bis); }
-            bool alt = !b.Contains("jung"); var l3 = S(3, .003f); nah.Add(Vorlage(b, S(0, alt ? .85f : .55f), S(1, alt ? .34f : .22f), S(2, alt ? .13f : .08f), l3)); fern.Add(Einfach(b + "_weit", l3.Item1, l3.Item2));
+            bool alt = !b.Contains("jung"); var l3 = S(3, .003f); nah.Add(Vorlage(b, S(0, alt ? .95f : .65f), S(1, alt ? .50f : .32f), S(2, alt ? .19f : .12f), l3)); fern.Add(Einfach(b + "_weit", l3.Item1, l3.Item2));
         }
         var felsen = new List<GameObject>(); foreach (var g in new[] { "felsen_moos_grau", "felsen_moos_braun" }) foreach (var (k, f) in Lies(g).OrderBy(x => x.Key, System.StringComparer.Ordinal)) felsen.Add(Vorlage(k, (Back(f, k, Fuss.Unterkante, true), new[] { Stoffe.Hol(g) }, .012f)));
         var farn = Lies("farn").OrderBy(x => x.Key, System.StringComparer.Ordinal).Select(x => Vorlage(x.Key, (Back(x.Value, x.Key, Fuss.Ursprung), new[] { Stoffe.Hol("farn") }, .012f))).ToArray();

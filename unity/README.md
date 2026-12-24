@@ -5,7 +5,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 | Spiel | Ordner | Bauen im Menü | Stand |
 |---|---|---|---|
 | Häuserkampf | `Assets/Spiele/haeuserkampf` | Häuserkampf → Straße neu bauen | Kulisse zum Durchlaufen |
-| Motocross | `Assets/Spiele/motocross` | Motocross → Strecke neu bauen | fahrbar, Grafik kommt in Etappe 2 |
+| Motocross | `Assets/Spiele/motocross` | Motocross → Strecke neu bauen | fahrbar, 2,1 km mit Wald, Fahrerlager, Zuschauern und Ego-Sicht (Etappe 2) |
 
 ## Zum ersten Mal öffnen
 1. Projekt in Unity öffnen (`Add project from disk`). Der erste Import dauert ein paar Minuten.

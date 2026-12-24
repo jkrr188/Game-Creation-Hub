@@ -22,9 +22,9 @@ def ablegen(a, name, **k): Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(
 def spur():
     LU, LV = 8.0, 12.0; u = (np.arange(N) + .5) / N * LU; v = ((np.arange(N) + .5) / N - .5) * LV; U, V = np.meshgrid(u, v)
     hoch = np.zeros((N, N), np.float32); feucht = np.zeros_like(hoch); w = 2 * np.pi / LU  # Rillen kacheln entlang u; große Bögen macht das Netz
-    for mitte, tief, breit in ((-3.1, .035, .13), (-1.9, .06, .15), (-1.15, .045, .11), (-.2, .075, .17), (.75, .05, .12), (1.6, .065, .15), (2.7, .04, .13), (3.6, .03, .12)):
-        p = r.uniform(0, 6.28, 3); m = mitte + .07 * np.sin(w * U + p[0]) + .045 * np.sin(2 * w * U + p[1]) + .015 * np.sin(5 * w * U + p[2]); d = np.abs(V - m) / breit
-        hoch += -tief * np.exp(-d ** 2 * 1.1) + tief * .55 * np.exp(-((d - 1.55) / .5) ** 2); feucht += np.exp(-d ** 2 * 1.4)  # Rille mit aufgeworfenem Rand
+    for mitte, tief, breit in ((-3.2, .03, .12), (-2.05, .05, .15), (-1.7, .035, .10), (-.35, .07, .17), (.1, .04, .11), (1.35, .055, .15), (2.75, .035, .13), (3.05, .025, .10)):
+        p = r.uniform(0, 6.28, 3); m = mitte + .07 * np.sin(w * U + p[0]) + .045 * np.sin(2 * w * U + p[1]) + .015 * np.sin(5 * w * U + p[2]); d = np.abs(V - m) / breit; k = .22 + .78 * weich(-.5, .75, np.sin(w * U + p[1] * 1.7) + .5 * np.sin(3 * w * U + p[2]))  # jede Rille läuft zwischendurch aus
+        hoch += k * (-tief * np.exp(-d ** 2 * 1.1) + tief * .55 * np.exp(-((d - 1.55) / .5) ** 2)); feucht += k * np.exp(-d ** 2 * 1.4)  # Rille mit aufgeworfenem Rand
     feucht = np.clip(feucht, 0, 1); reifen = kachel(lade('reifenspuren', 'displacement', 'L'), N, N, 1, 1.5); klumpen = kachel(lade('lehm_locker', 'displacement', 'L'), N, N, 6, 9)
     hoch += (reifen - reifen.mean()) * .055 + (klumpen - klumpen.mean()) * .030 * (1 - .75 * feucht) + rausch(N, N, 60, 3) * .004
     fest = kachel(lade('lehm_fest', 'color', 'RGB'), N, N, 4, 6); locker = kachel(lade('lehm_locker', 'color', 'RGB'), N, N, 6, 9); q = weich(.42, .62, klumpen)[..., None] * (1 - feucht[..., None]) * .8
