@@ -1,0 +1,63 @@
+# Umstieg auf Unity 6.3 LTS – Design
+
+Stand: 24.12.2026 · Von j entschieden: alle Spiele und alle künftigen neuen Spiele verlassen den Browser, wegen der Grafik. Zuerst war Unreal 5.9 geplant; j hat auf Unity gewechselt, weil Unreal zu viel Platz braucht und Unity kostenlos ist. Alles andere hier sind Vorschläge von Claude und noch änderbar.
+
+## 1. Ziel
+
+Die Spiele sollen deutlich besser aussehen als im Browser und auf js Laptop flüssig laufen: Ubuntu 24.04, RTX 4060 Laptop (8 GB), 32 GB RAM, NVIDIA-Treiber 595, 47 GB frei (geprüft am 24.12.).
+
+**Fehlschlag wäre:** ein Unity-Spiel, das nicht klar besser aussieht als die Browser-Version, oder Kosten, denen j nicht zugestimmt hat.
+
+## 2. Kosten
+
+Unity Personal ist kostenlos, solange Umsatz und Finanzierung in 12 Monaten unter 200.000 USD bleiben. Die Unity CLI ist kostenlos. Der bezahlte „Unity AI Assistant“ wird nicht gebraucht. Kostet ein Modell Geld, entscheidet j vorher.
+
+## 3. Grafik: HDRP
+
+| Weg | Dafür | Dagegen |
+|---|---|---|
+| **HDRP (gewählt)** | Beste Grafik in Unity: indirektes Licht und Spiegelungen in Echtzeit (SSGI, SSR), DLSS | Nur noch Wartung. In Unity 7 als veraltet markiert, volle Unterstützung laut Unity bis mindestens Ende 2029 |
+| URP | Unitys Zukunft, läuft auch auf Handy und im Web | In 6.3 kein SSGI, kein SSR |
+
+- **Grenze unter Ubuntu:** kein Raytracing. Das kann HDRP nur unter Windows und auf Konsolen. An Unreals Lumen-Licht kommt es damit nicht heran.
+- Version: Unity 6.3 LTS, Unterstützung bis Dezember 2027.
+- Startwerte, werden auf dem Laptop gemessen: 1080p, 60 Bilder pro Sekunde, STP oder DLSS, Texturen höchstens 2K (Hände und Waffe 4K), unter 6,5 GB Grafikspeicher.
+
+## 4. Aufbau
+
+- **Ein Unity-Projekt für alle Spiele:** `unity/GameCreationHub/`, je Spiel ein Ordner `Assets/Spiele/<Name>/`. Modelle, Shader und Waffen-Code liegen so nur einmal auf der Platte. Nachteil: Ein Fehler im gemeinsamen Code trifft alle Spiele, deshalb wird vor jedem Speichern gebaut.
+- **Spiellogik in C#**, Werte aus JSON.
+- **Level entstehen per Editor-Skript** aus `Assets/Daten/`. `tools/unity/export-haeuserkampf.mjs` liefert schon Straße von Mission 1, Waffen, Aufsätze, Gegner und alle sechs Missionstexte.
+- **Claude im Editor:** Unity CLI mit dem Paket `com.unity.pipeline` (noch experimentell). `unity eval` führt C# im offenen Editor aus, `unity test` und `unity build` prüfen. Reicht das nicht, gibt es das freie „MCP for Unity“ (MIT).
+- **Modelle:** zuerst die vorhandene CC0-Bibliothek und freie CC0-Modelle, dann der Asset Store. Dateien aus dem Asset Store kommen nie ins Repo, denn es ist öffentlich. Im Repo steht nur eine Liste mit Link.
+
+## 5. Reihenfolge
+
+| Schritt | Ergebnis | Weiter, wenn |
+|---|---|---|
+| 0. Einrichten | Unity CLI, Editor 6.3, leere HDRP-Szene mit Bild | Editor läuft stabil, mindestens 15 GB bleiben frei |
+| 1. Straße | Mission 1 bei Abendlicht, Bilder neben dem Browser-Stand | j findet es klar besser |
+| 2. Mission 1 spielbar | Laufen, Gewehr, fünf KORDON-Typen, Ziele, Gegenangriff | j findet das Schießgefühl gut |
+| 3. Hub | Unity-Spiele starten, „Neues Spiel“ legt ein Unity-Spiel an | – |
+| 4. Häuserkampf komplett | Alle Missionen, Waffen, Aufsätze | – |
+| 5. Pass 17 (Rallye), Falllinie (MTB), MX & Trackbuilding (Motocross) | Von j am 24.12. direkt nach dem Häuserkampf gewünscht. Zuerst eine gemeinsame Basis für Gelände und Fahrphysik, dann ein Spiel nach dem anderen | – |
+| 6. Straßenrausch | Gleicher Code wie Häuserkampf, Combo-Regeln | – |
+| 7. Nachtflut, Schrott-Derby, Sternensprung | Rest | – |
+
+Jede Browser-Version bleibt spielbar, bis ihr Ersatz da ist. Die Gegner bleiben in Art und Verhalten, wie sie sind, bis j etwas anderes sagt.
+
+## 6. Hub (Schritt 3)
+
+- Die Bibliothek zeigt beide Sorten. Ein Unity-Spiel öffnet ein eigenes Fenster statt der Vorschau.
+- „Neues Spiel“ legt einen Ordner in `Assets/Spiele/` und eine Startszene an. Bis Schritt 3 legt der Hub weiter Browser-Spiele an.
+- „Fertig“ kommt erst, wenn das Projekt baut und Claude Bilder der Szene angesehen hat.
+- Die Regler (`tune`) schreiben in die JSON-Werte, die das Spiel liest.
+- Änderungen am Hub-Code vorher mit dem Hub-Thread abstimmen.
+
+## Quellen
+
+- [Unity Personal](https://unity.com/products/unity-personal)
+- [Anforderungen Unity 6.3](https://docs.unity.com/en-us/engine/6000.3/manual/get-started/install-and-upgrade/getting-started-installing-unity/system-requirements)
+- [Vergleich URP und HDRP](https://docs.unity.com/en-us/engine/6000.3/manual/render-pipelines/choose-a-render-pipeline/feature-comparison)
+- [Zukunft von HDRP](https://discussions.unity.com/t/the-path-to-a-single-render-pipeline-in-unity-7/1737908)
+- [Unity CLI](https://docs.unity.com/en-us/unity-cli/use-unity-cli), [kostenlos auch für Personal](https://dev.to/indiebots/unitys-mcp-server-is-deprecated-what-to-use-instead-2026-3khl)

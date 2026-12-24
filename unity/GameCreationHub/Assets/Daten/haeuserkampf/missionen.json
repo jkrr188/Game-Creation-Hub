@@ -1,0 +1,333 @@
+[
+ {
+  "id": "m1",
+  "name": "Erste Barrikade",
+  "ort": "Kesselviertel, Abend",
+  "text": "Seit drei Jahren hält der KORDON, die Sonderpolizei des Direktorats, das Kesselviertel besetzt. Heute holt ihr es zurück. Räum zwei Straßenabschnitte, wehr den Gegenangriff ab und schlag dich zum Sammelpunkt im Norden durch.",
+  "epilog": "Die erste Barrikade steht. Aber Mara, eure Stimme am Funk, antwortet nicht mehr.",
+  "par": {
+   "zeit": 210,
+   "punkte": 2600
+  },
+  "schaltetFrei": [
+   "waffe:mp",
+   "aufsatz:rotpunkt"
+  ],
+  "welt": {},
+  "ziele": [
+   {
+    "id": "abschnitt1",
+    "typ": "ausschalten",
+    "tag": "a1",
+    "ort": "abschnitt1",
+    "marke": "Abschnitt 1",
+    "text": "Abschnitt 1 freikämpfen",
+    "checkpoint": true
+   },
+   {
+    "id": "abschnitt2",
+    "typ": "ausschalten",
+    "tag": "a2",
+    "ort": "abschnitt2",
+    "marke": "Abschnitt 2",
+    "text": "Abschnitt 2 freikämpfen",
+    "checkpoint": true
+   },
+   {
+    "id": "konter",
+    "typ": "ausschalten",
+    "tag": "konter",
+    "ort": "kreuzung",
+    "marke": "Kreuzung",
+    "text": "Gegenangriff des KORDON abwehren"
+   },
+   {
+    "id": "sammeln",
+    "typ": "erreichen",
+    "ort": "sammelpunkt",
+    "r": 4,
+    "text": "Zum Sammelpunkt der Kesselwehr"
+   }
+  ]
+ },
+ {
+  "id": "m2",
+  "name": "Maras Stimme",
+  "ort": "Kesselviertel, Nacht",
+  "text": "Der KORDON hat Mara, eure Funkerin, und verhört sie in einem besetzten Haus. Räum das Haus, befrei Mara im Obergeschoss und bring sie sicher zur Kreuzung – dort wartet Tilo mit dem Wagen.",
+  "epilog": "Mara ist frei. Sie hat im Verhör zugehört: Das Direktorat will Straßen sprengen lassen.",
+  "par": {
+   "zeit": 300,
+   "punkte": 2600
+  },
+  "schaltetFrei": [
+   "waffe:schrotflinte",
+   "aufsatz:schalldaempfer"
+  ],
+  "welt": {
+   "zeit": "nacht",
+   "viertel": {
+    "begehbar": 0.35,
+    "maxBegehbar": 3,
+    "etagenHaus": 2
+   }
+  },
+  "ziele": [
+   {
+    "id": "tuer",
+    "typ": "erreichen",
+    "ort": "tuer",
+    "r": 3,
+    "marke": "Haustür",
+    "text": "Zur Haustür vorrücken"
+   },
+   {
+    "id": "haus",
+    "typ": "ausschalten",
+    "tag": "og",
+    "ort": "tuer",
+    "marke": "Haus",
+    "text": "Wachen im Haus ausschalten"
+   },
+   {
+    "id": "befreien",
+    "typ": "benutzen",
+    "dauer": 2,
+    "ort": "geisel",
+    "r": 2.2,
+    "marke": "Mara befreien",
+    "text": "Mara befreien",
+    "checkpoint": true
+   },
+   {
+    "id": "begleiten",
+    "typ": "begleiten",
+    "wer": "geisel",
+    "ort": "abholung",
+    "r": 5,
+    "marke": "Tilos Wagen",
+    "text": "Mara zu Tilo bringen"
+   }
+  ]
+ },
+ {
+  "id": "m3",
+  "name": "Zwei Zünder",
+  "ort": "Altstadt, Regentag",
+  "text": "Lieber legt der KORDON das Viertel in Trümmer, als es herzugeben. Zwei Sprengsätze ticken in den Straßen. Entschärf beide in vier Minuten. Die Reihenfolge ist frei, ein Treffer bricht das Entschärfen ab.",
+  "epilog": "Beide Zünder sind stumm, die Häuser stehen noch. Jetzt traut sich das ganze Viertel auf die Straße.",
+  "par": {
+   "zeit": 210,
+   "punkte": 2600
+  },
+  "schaltetFrei": [
+   "waffe:dmr",
+   "aufsatz:zielfernrohr"
+  ],
+  "welt": {
+   "zeit": "tag",
+   "nass": 0.6,
+   "sky": {
+    "hdri": "lib:abendrot",
+    "intensity": 0.55,
+    "rotateY": 94
+   },
+   "light": {
+    "elevation": 27,
+    "color": 16765856,
+    "intensity": 5,
+    "exposure": 1,
+    "fog": 5,
+    "dunst": 8747626
+   },
+   "viertel": {
+    "seed": 7
+   }
+  },
+  "ziele": [
+   {
+    "id": "auto",
+    "typ": "benutzen",
+    "dauer": 4,
+    "ort": "auto",
+    "r": 2.4,
+    "frist": 240,
+    "abbruchBeiTreffer": true,
+    "parallel": true,
+    "marke": "Zünder 1",
+    "text": "Zünder am Auto entschärfen"
+   },
+   {
+    "id": "sperre",
+    "typ": "benutzen",
+    "dauer": 4,
+    "ort": "sperre",
+    "r": 2.4,
+    "frist": 240,
+    "abbruchBeiTreffer": true,
+    "parallel": true,
+    "marke": "Zünder 2",
+    "text": "Zünder an der Sperre entschärfen"
+   }
+  ]
+ },
+ {
+  "id": "m4",
+  "name": "Der Kessel hält",
+  "ort": "Große Kreuzung, Abend",
+  "text": "Der KORDON schickt alles, was er hat. Halt die große Kreuzung drei Minuten, bis die Barrikaden dahinter stehen. Vier Wellen greifen an, die letzte von allen Seiten. Nach zehn Sekunden außerhalb ist die Stellung verloren.",
+  "epilog": "Die Kreuzung hat gehalten. Zum ersten Mal zieht sich der KORDON zurück.",
+  "par": {
+   "zeit": 180,
+   "punkte": 2400
+  },
+  "schaltetFrei": [
+   "waffe:mg",
+   "aufsatz:erweitertes_magazin"
+  ],
+  "welt": {
+   "zeit": "abend",
+   "light": {
+    "fog": 0.8
+   }
+  },
+  "ziele": [
+   {
+    "id": "halten",
+    "typ": "halten",
+    "ort": "kreuzung",
+    "r": 14,
+    "dauer": 180,
+    "maxDraussen": 10,
+    "marke": "Stellung",
+    "text": "Große Kreuzung halten"
+   }
+  ]
+ },
+ {
+  "id": "m5",
+  "name": "Drei Kommandanten",
+  "ort": "Oberstadt, Tag",
+  "text": "Varga, Orlo und Thane führen den KORDON im Viertel, jeder aus einem beschlagnahmten Haus. Schalt alle drei aus, die Reihenfolge ist frei – der letzte versucht zu fliehen. Danach zurück zum Ausgangspunkt.",
+  "epilog": "Der KORDON hat keine Führung mehr. Jetzt soll es die ganze Stadt erfahren.",
+  "par": {
+   "zeit": 300,
+   "punkte": 2600
+  },
+  "schaltetFrei": [
+   "waffe:scharfschuetze",
+   "aufsatz:laser"
+  ],
+  "welt": {
+   "zeit": "tag",
+   "viertel": {
+    "seed": 12,
+    "begehbar": 0.35,
+    "maxBegehbar": 3,
+    "etagenHaus": 2
+   }
+  },
+  "ziele": [
+   {
+    "id": "offizier1",
+    "typ": "ausschalten",
+    "tag": "offizier1",
+    "text": "Kommandant Varga ausschalten",
+    "parallel": true,
+    "checkpoint": true
+   },
+   {
+    "id": "offizier2",
+    "typ": "ausschalten",
+    "tag": "offizier2",
+    "text": "Kommandant Orlo ausschalten",
+    "parallel": true,
+    "checkpoint": true
+   },
+   {
+    "id": "offizier3",
+    "typ": "ausschalten",
+    "tag": "offizier3",
+    "text": "Kommandant Thane ausschalten",
+    "parallel": true,
+    "checkpoint": true
+   },
+   {
+    "id": "zurueck",
+    "typ": "erreichen",
+    "ort": "start",
+    "r": 4,
+    "marke": "Ausgangspunkt",
+    "text": "Zurück zum Ausgangspunkt"
+   }
+  ]
+ },
+ {
+  "id": "m6",
+  "name": "Auf Sendung",
+  "ort": "Kesselviertel, Regennacht",
+  "text": "Am Nordrand steht euer Sendewagen. Läuft er, hört die ganze Stadt: Das Kesselviertel ist frei. Schlag dich zur Kreuzung durch, ruf im besetzten Haus Tilo über Funk und halt am Wagen die Stellung. Jede Etappe hat ihre Uhr, der KORDON sitzt dir im Nacken.",
+  "epilog": "Maras Stimme geht über alle Dächer: „Hier spricht das Kesselviertel. Wir gehören wieder uns.“",
+  "par": {
+   "zeit": 270,
+   "punkte": 2600
+  },
+  "schaltetFrei": [
+   "waffe:raketenwerfer",
+   "aufsatz:muendungsbremse"
+  ],
+  "welt": {
+   "zeit": "nacht",
+   "nass": 0.8,
+   "viertel": {
+    "seed": 1,
+    "autos": 1,
+    "begehbar": 0.35,
+    "maxBegehbar": 3,
+    "etagenHaus": 2
+   }
+  },
+  "ziele": [
+   {
+    "id": "ecke",
+    "typ": "erreichen",
+    "ort": "ecke",
+    "r": 6,
+    "frist": 60,
+    "checkpoint": true,
+    "marke": "Kreuzung",
+    "text": "Zur Kreuzung durchschlagen"
+   },
+   {
+    "id": "funk",
+    "typ": "benutzen",
+    "dauer": 2,
+    "ort": "funk",
+    "r": 2.2,
+    "frist": 92,
+    "checkpoint": true,
+    "marke": "Funkgerät",
+    "text": "Im Haus Tilo anfunken"
+   },
+   {
+    "id": "abholung",
+    "typ": "erreichen",
+    "ort": "abholung",
+    "r": 5,
+    "frist": 70,
+    "marke": "Sendewagen",
+    "text": "Zum Sendewagen am Nordrand"
+   },
+   {
+    "id": "stellung",
+    "typ": "halten",
+    "ort": "abholung",
+    "r": 12,
+    "dauer": 45,
+    "maxDraussen": 8,
+    "marke": "Sendewagen",
+    "text": "Halten, bis der Sender läuft"
+   }
+  ]
+ }
+]

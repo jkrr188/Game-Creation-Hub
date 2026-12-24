@@ -1,0 +1,124 @@
+{
+ "basis": {
+  "hp": 100,
+  "damage": 8,
+  "accuracy": 0.35,
+  "reaction": 0.6,
+  "sight": 55,
+  "speed": 3.7,
+  "burst": 4,
+  "cover": true,
+  "drop": 0.5,
+  "squad": "stadt",
+  "uniform": {
+   "soldat": {
+    "squad": "pol_streife",
+    "name": "Streife"
+   },
+   "sturm": {
+    "squad": "pol_greifer",
+    "name": "Greifer"
+   },
+   "schwer": {
+    "squad": "pol_schwer",
+    "name": "Rammtrupp"
+   },
+   "schild": {
+    "squad": "pol_schild",
+    "name": "Schildträger"
+   },
+   "schuetze": {
+    "squad": "pol_schuetze",
+    "name": "Scharfschütze"
+   }
+  }
+ },
+ "typen": [
+  {
+   "Name": "soldat",
+   "name": "Soldat"
+  },
+  {
+   "Name": "schwer",
+   "name": "Schwerer",
+   "hp": 3.2,
+   "tempo": 0.68,
+   "ziel": 1.1,
+   "salve": 3,
+   "zaeh": true,
+   "squad": "schwer",
+   "gross": 1.05
+  },
+  {
+   "Name": "sturm",
+   "name": "Stürmer",
+   "hp": 0.75,
+   "tempo": 1.4,
+   "ziel": 0.8,
+   "salve": 1,
+   "nah": true,
+   "squad": "sturm"
+  },
+  {
+   "Name": "schild",
+   "name": "Schildträger",
+   "hp": 1.25,
+   "tempo": 0.6,
+   "ziel": 0.8,
+   "salve": 1,
+   "nah": true,
+   "zaeh": true,
+   "schild": 320,
+   "dreh": 1.15,
+   "punkte": 2,
+   "squad": "pol_schild"
+  },
+  {
+   "Name": "schuetze",
+   "name": "Scharfschütze",
+   "hp": 0.8,
+   "tempo": 0.9,
+   "ziel": 1.7,
+   "schaden": 2.6,
+   "fern": true,
+   "vorlauf": 1,
+   "punkte": 2,
+   "squad": "pol_schuetze"
+  }
+ ],
+ "schwierigkeit": [
+  {
+   "Name": "leicht",
+   "name": "Rekrut",
+   "schaden": 0.6,
+   "genau": 0.7,
+   "reaktion": 1.4,
+   "hp": 0.85,
+   "anzahl": 0.8,
+   "regen": 1.5,
+   "punkte": 0.8
+  },
+  {
+   "Name": "normal",
+   "name": "Soldat",
+   "schaden": 1,
+   "genau": 1,
+   "reaktion": 1,
+   "hp": 1,
+   "anzahl": 1,
+   "regen": 1,
+   "punkte": 1
+  },
+  {
+   "Name": "schwer",
+   "name": "Veteran",
+   "schaden": 1.4,
+   "genau": 1.25,
+   "reaktion": 0.7,
+   "hp": 1.15,
+   "anzahl": 1.25,
+   "regen": 0.6,
+   "punkte": 1.3
+  }
+ ]
+}

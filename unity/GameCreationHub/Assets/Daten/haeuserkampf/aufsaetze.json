@@ -1,0 +1,146 @@
+[
+ {
+  "Name": "zielfernrohr",
+  "name": "Zielfernrohr",
+  "platz": "Optik",
+  "fits": [
+   "gewehr",
+   "scharfschuetze",
+   "pistole",
+   "dmr"
+  ],
+  "fov": 0.42,
+  "adsTime": 1.35,
+  "ads": 0.6,
+  "hint": "Mehr Zoom beim Zielen"
+ },
+ {
+  "Name": "rotpunkt",
+  "name": "Rotpunkt",
+  "platz": "Optik",
+  "fits": [
+   "gewehr",
+   "mp",
+   "mg",
+   "dmr",
+   "schrotflinte"
+  ],
+  "fov": 0.86,
+  "adsTime": 0.88,
+  "ads": 0.8,
+  "hint": "Freie Sicht, schneller im Visier"
+ },
+ {
+  "Name": "schalldaempfer",
+  "name": "Schalldämpfer",
+  "platz": "Mündung",
+  "fits": [
+   "pistole",
+   "gewehr",
+   "scharfschuetze",
+   "mp",
+   "dmr"
+  ],
+  "dmg": 0.9,
+  "range": 0.85,
+  "loud": 0.3,
+  "flash": 0.15,
+  "kick": 0.92,
+  "hint": "Leiser, kaum Mündungsfeuer, etwas weniger Schaden"
+ },
+ {
+  "Name": "muendungsbremse",
+  "name": "Mündungsbremse",
+  "platz": "Mündung",
+  "fits": [
+   "gewehr",
+   "mp",
+   "mg",
+   "dmr",
+   "scharfschuetze"
+  ],
+  "kick": 0.68,
+  "loud": 1.25,
+  "flash": 1.3,
+  "hint": "Viel weniger Rückstoß, aber lauter"
+ },
+ {
+  "Name": "erweitertes_magazin",
+  "name": "Erweitertes Magazin",
+  "platz": "Magazin",
+  "fits": [
+   "pistole",
+   "gewehr",
+   "schrotflinte",
+   "scharfschuetze",
+   "mp",
+   "mg",
+   "dmr"
+  ],
+  "mag": 1.5,
+  "reload": 1.12,
+  "mobility": 0.98,
+  "hint": "+50 % Schuss, etwas langsamer nachladen"
+ },
+ {
+  "Name": "schnellmagazin",
+  "name": "Schnellmagazin",
+  "platz": "Magazin",
+  "fits": [
+   "pistole",
+   "gewehr",
+   "mp",
+   "mg",
+   "dmr",
+   "scharfschuetze"
+  ],
+  "reload": 0.68,
+  "hint": "Ein Drittel schneller nachladen"
+ },
+ {
+  "Name": "griff",
+  "name": "Griff",
+  "platz": "Vorderschaft",
+  "fits": [
+   "gewehr",
+   "schrotflinte",
+   "raketenwerfer",
+   "mp",
+   "mg"
+  ],
+  "kick": 0.62,
+  "spread": 0.85,
+  "hint": "Weniger Rückstoß"
+ },
+ {
+  "Name": "laser",
+  "name": "Laser",
+  "platz": "Seite",
+  "fits": [
+   "pistole",
+   "gewehr",
+   "schrotflinte",
+   "mp"
+  ],
+  "spread": 0.6,
+  "hint": "Genauer aus der Hüfte"
+ },
+ {
+  "Name": "panzermunition",
+  "name": "Panzermunition",
+  "platz": "Munition",
+  "fits": [
+   "pistole",
+   "gewehr",
+   "mp",
+   "mg",
+   "dmr",
+   "scharfschuetze"
+  ],
+  "dmg": 1.15,
+  "car": 2,
+  "kick": 1.15,
+  "mag": 0.8,
+  "hint": "+15 % Schaden, Autos doppelt, kleineres Magazin"
+ }
+]
