@@ -19,7 +19,7 @@ namespace Basis.Repertoire
     /// Fotografiert das ganze Repertoire, ohne ein Spiel zu brauchen:
     ///   Unity -batchmode -force-vulkan -projectPath . -executeMethod Basis.Repertoire.Schaukasten.Bilder -fotos &lt;ordner&gt; [-nur id,gruppe,art]
     /// (ohne -nographics; beendet Unity selbst). Es entstehen Tafeln in 1920 × 1080 und bericht.json: welches Bild was zeigt, was fehlt,
-    /// rosa Flächen und geschätzter Grafikspeicher. -nur nimmt Kennungen, Gruppen, Arten (material, modell, himmel, decal) und "verwittern".
+    /// rosa Flächen und geschätzter Grafikspeicher. -nur nimmt Kennungen, Gruppen, Arten (material, modell, himmel, decal), "verwittern" und "fern" (Bäume aus 150 m).
     /// </summary>
     public static class Schaukasten
     {
@@ -65,6 +65,7 @@ namespace Basis.Repertoire
                 Tafeln("material", da.Where(e => e.art == "material").ToArray(), 2, 2, ZeigeMaterial);
                 Tafeln("modell", da.Where(e => e.art == "modell").ToArray(), 3, 2, ZeigeModell);
                 Tafeln("decal", da.Where(e => e.art == "decal").ToArray(), 3, 2, ZeigeAufkleber);
+                if (nur.Contains("fern")) Fern(RepertoireKatalog.Alle.Where(e => e.gruppe == "baeume" && RepertoireKatalog.Vorhanden(e.id)).OrderBy(e => e.id, StringComparer.Ordinal).ToArray());
                 if (nur.Length == 0 || nur.Contains("verwittern")) Landschaft(null);
                 // Ohne Auswahl eine Stimmung je Art, sonst dauert es zu lange; mit -nur himmel alle.
                 RepertoireEintrag[] himmel = da.Where(e => e.art == "himmel").ToArray();
@@ -128,6 +129,52 @@ namespace Basis.Repertoire
                 Bau.Beende();
                 EditorUtility.UnloadUnusedAssetsImmediate();
                 Debug.Log("SCHAUKASTEN " + datei + ": " + string.Join(", ", eintraege.Skip(seite * je).Take(je).Select(e => e.id)));
+            }
+        }
+
+        /// <summary>
+        /// Bäume aus 150 m, je Zeile einer: vorletzte und letzte Detailstufe von Süden, dann dasselbe von Norden.
+        /// Die Paare müssen gleich hell und gleich dicht sein, sonst sieht man den Wechsel im Spiel.
+        /// </summary>
+        static void Fern(RepertoireEintrag[] baeume)
+        {
+            const int je = 3, b = Breite / 4, h = Hoehe / je;
+            for (int seite = 0; seite * je < baeume.Length; seite++)
+            {
+                Camera kamera = Studio();
+                var tafel = new Texture2D(Breite, Hoehe, TextureFormat.RGB24, false);
+                string datei = "fern-" + (seite + 1).ToString("00", CultureInfo.InvariantCulture) + ".png";
+                for (int i = 0; i < je && seite * je + i < baeume.Length; i++)
+                {
+                    RepertoireEintrag e = baeume[seite * je + i];
+                    var befund = new Befund { id = e.id, art = "fern", bild = datei + "#" + (i + 1) };
+                    befunde.Add(befund);
+                    Transform buehne = Bau.Gruppe("Bühne");
+                    try
+                    {
+                        GameObject baum = Bau.Setze(e.id, Repertoire.Sorten(e.id)[0], Vector3.zero, 0f, 1f, buehne);
+                        var gruppe = baum.GetComponentInChildren<LODGroup>();
+                        Bounds k = Kasten(baum);
+                        float winkel = 2f * Mathf.Atan(k.extents.magnitude / 150f) * Mathf.Rad2Deg;
+                        for (int s = 0; s < 4; s++)
+                        {
+                            gruppe.ForceLOD(gruppe.lodCount - (s % 2 == 0 ? 2 : 1));
+                            Vector3 von = k.center + new Vector3(0f, 12f, s < 2 ? -150f : 150f);
+                            Color32[] pixel = Knipse(kamera, von, k.center, winkel, b, h, 14);
+                            tafel.SetPixels32(s * b, Hoehe - (i + 1) * h, b, h, pixel);
+                        }
+                    }
+                    catch (Exception x) when (!(x is OutOfMemoryException))
+                    {
+                        befund.fehler.Add(x.Message);
+                    }
+                    UnityEngine.Object.DestroyImmediate(buehne.gameObject);
+                }
+                tafel.Apply();
+                File.WriteAllBytes(Path.Combine(ziel, datei), tafel.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(tafel);
+                Bau.Beende();
+                Debug.Log("SCHAUKASTEN " + datei + ": " + string.Join(", ", baeume.Skip(seite * je).Take(je).Select(e => e.id)));
             }
         }
 

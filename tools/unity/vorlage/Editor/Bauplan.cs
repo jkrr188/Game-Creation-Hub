@@ -102,7 +102,7 @@ namespace Spiele.__NAMENSRAUM__
                 float kies = Stufe(0.60f, 0.74f, Fleck(x, z, 0.21f, 51f)) * Mathf.Max(imHof, Pfad(x, z)) * 0.85f;
                 return new Color(erde, Mathf.Clamp01(Wald(x, z) * 1.3f - 0.1f) * Mathf.Lerp(0.45f, 1f, Stufe(0.32f, 0.55f, Fleck(x, z, 0.13f, 37f))), kies);
             },
-                new BodenLage("rep:gras_wild"), new BodenLage("rep:__BODEN__"), new BodenLage("rep:nadelboden"), new BodenLage("rep:kies"));
+                new BodenLage("rep:gras_wild"), new BodenLage("rep:__BODEN__"), new BodenLage("rep:nadelboden"), new BodenLage("rep:kies", toenung: new Color(1f, 0.87f, 0.72f)));
             Bau.Boden("Wiese", 270f, 270f, boden, Hoehe, 1f);
 
             Material gras = Bau.GrasMaterial("Gras", new Color(0.10f, 0.13f, 0.045f), new Color(0.44f, 0.47f, 0.19f));
