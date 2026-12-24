@@ -79,7 +79,7 @@ class Einsatzlauf : IAusfuehrung
     public void Setze(Vector3 p) => bot.transform.position = p;
     public int Kisten => bot.munition;
 
-    public Einsatzlauf(string daten, string id, GegnerWerte w, int stufe, int saat, Merkpunkt ab = null)
+    public Einsatzlauf(string daten, string id, GegnerWerte w, int stufe, int saat, Merkpunkt ab = null, float trupp = 5)
     {
         Szene.Leere();
         Debug.meldungen.Clear();
@@ -87,7 +87,8 @@ class Einsatzlauf : IAusfuehrung
         foreach (var p in str.deckung) { p.besetzt = null; p.gesperrtBis = 0; }
         Szene.str = str;
         var kd = new GameObject("Daten").AddComponent<KampfDaten>();
-        TextAsset T(string n) => new() { text = File.ReadAllText($"{daten}/{n}.json") };
+        string rausch = Path.Combine(Path.GetDirectoryName(daten), "strassenrausch");
+        TextAsset T(string n) => new() { text = File.ReadAllText($"{(id[0] == 's' && (n is "missionen" or "spieler") ? rausch : daten)}/{n}.json") };
         kd.waffen = T("waffen"); kd.aufsaetze = T("aufsaetze"); kd.gegner = T("gegner"); kd.spieler = T("spieler"); kd.missionen = T("missionen"); kd.strasse = T("strasse-" + id);
         Szene.Rufe(kd, 0);
         Brett.stufe = stufe;
@@ -110,6 +111,7 @@ class Einsatzlauf : IAusfuehrung
         var karte = new Karte(kd.strasse.text);
         M = new GameObject("Einsatz").AddComponent<Einsatz>();
         M.ringStoff = new Material();
+        M.truppgroesse = trupp;
         M.FunkSpruch += (wer, t) => funk.Add(wer + ": " + t);
         M.Hinweis += (t, s) => hinweise.Add(t);
         M.Meldung += t => meldungen.Add(t);
@@ -117,7 +119,8 @@ class Einsatzlauf : IAusfuehrung
         var mission = Newtonsoft.Json.JsonConvert.DeserializeObject<MissionsWerte[]>(kd.missionen.text).First(m => m.id == id);
         bot.transform.position = ab != null ? new(ab.x, ab.y, ab.z) : karte.start;
         Bild();
-        M.Beginne(mission, id switch { "m2" => new Mission2(), "m3" => new Mission3(), "m4" => new Mission4(), _ => null }, karte, ab);
+        M.Beginne(mission, id switch { "m2" => new Mission2(), "m3" => new Mission3(), "m4" => new Mission4(), "m5" => new Mission5(), "m6" => new Mission6(),
+            "s1" => new Rausch.Einsatz1(), "s2" => new Rausch.Einsatz2(), "s3" => new Rausch.Einsatz3(), _ => null }, karte, ab);
     }
     static readonly Dictionary<string, Strasse> Karten = new();
     float Z() => (float)zufall.NextDouble();

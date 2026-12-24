@@ -52,6 +52,8 @@ public class Haeuserkampf : Spielablauf
             ["m2"] = () => new Mission2(),
             ["m3"] = () => new Mission3(),
             ["m4"] = () => new Mission4(),
+            ["m5"] = () => new Mission5(),
+            ["m6"] = () => new Mission6(),
         },
     };
 

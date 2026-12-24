@@ -253,6 +253,7 @@ class Strasse : IUmwelt
         for (int k = vor[b]; k >= 0; k = vor[k]) roh.Add(Platz(k));
         roh.Add(a3);
         roh.Reverse();
+        if (Taktik.Flach(von, a3) > .1f) ecken[zahl++] = a3; // steht er zu dicht an einer Wand (Türrahmen), erst einen Schritt weg
         for (int i = 0; i < roh.Count - 1 && zahl < ecken.Length;)
         {
             int best = i + 1;
