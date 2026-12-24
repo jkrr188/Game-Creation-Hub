@@ -170,3 +170,8 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Rad, Fahrer, Stege, Tore, Wurzeln, Steine am Weg, Bergketten: eigener Code, MIT. `Texturen/` (Trikot, Hose, Helmfarbe, Fahnen, Laub): erzeugt mit `unity/werkzeuge/falllinie-texturen.py` – CC0
 - Helm: `motocross/CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 (Quelle siehe Motocross; hier umgefärbt)
 - Bäume, Felsen, Farn, Gras, Totholz, Böden, Himmel, Spuren und Staub: aus der Unity-Fassung Motocross und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
+
+## Unity-Fassung Sternensprung (`unity/GameCreationHub/Assets/Spiele/sternensprung/`)
+
+- Pip, Inseln, Bäume, alle Bausteine, Himmel, Wolkenmeer, Wasserfälle, Vögel und Teilchen: eigener Code, MIT (Netze und Bilder werden beim Bau gerechnet, keine fremden Modelle)
+- Oberflächen (Normale, Rauheit) und Holz: Textur-Bibliothek `assets/library/` (CC0, Quellen oben), nicht kopiert

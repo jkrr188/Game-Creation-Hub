@@ -104,7 +104,8 @@ namespace Sternensprung
                 for (float t = -lang / 2; t < lang / 2; t += .035f)
                 {
                     float h = z.Z(.12f, .3f) * (.6f + .8f * Rausch.Drei(t * 2.4f + seite * 9, g.x, 2));
-                    halme.Halm("st_blatt", aus * (weit - z.Z(0, .05f)) + quer * t + Vector3.down * .04f, aus * z.Z(.05f, .11f) + Vector3.down * h * .5f, Vector3.down * h * .5f, quer * .02f, (aus + Vector3.up * 1.2f).normalized, U(GRAESER[z.I(0, 5)]));
+                    halme.Halm("st_blatt", aus * (weit - z.Z(0, .05f)) + quer * t + Vector3.down * .04f, aus * z.Z(.05f, .11f) + Vector3.down * h * .5f, Vector3.down * h * .5f,
+                        quer * .02f, (aus + Vector3.up * 1.2f).normalized, U(GRAESER[z.I(0, 5)]));
                 }
             }
         }
@@ -187,7 +188,8 @@ namespace Sternensprung
             else
             {
                 float s = z.Z(0, 40);
-                m.Dreh("st_stein", new Vector2[] { new(.02f, -h), new(r * .72f, -h), new(r * .9f, -h * .72f), new(r * .97f, -.12f), new(r * .9f, -.02f) }, 40, (a, y) => 1 - .06f * Rausch.Drei(Mathf.Cos(a) * 3 + s, y * 4, Mathf.Sin(a) * 3), null, 4);
+                m.Dreh("st_stein", new Vector2[] { new(.02f, -h), new(r * .72f, -h), new(r * .9f, -h * .72f), new(r * .97f, -.12f), new(r * .9f, -.02f) }, 40, (a,
+                    y) => 1 - .06f * Rausch.Drei(Mathf.Cos(a) * 3 + s, y * 4, Mathf.Sin(a) * 3), null, 4);
                 Fels(m, a => r, r, Mathf.Max(.8f, r * .9f), z, 1.6f);
                 var gras = new Modell();
                 Wiese(gras, _ => r, r, z);
@@ -206,12 +208,14 @@ namespace Sternensprung
             m.Push(Vector3.zero, q);
             int n = Mathf.Max(3, Mathf.RoundToInt(l / .38f));
             for (int i = 0; i < n; i++)
-                m.Push(new(0, -.055f, (i + .5f) / n * l), Quaternion.Euler(0, z.Z(-1.6f, 1.6f), z.Z(-.6f, .6f))).Kissenlatte(i % 4 == 2 ? "st_holz2" : "st_holz", new(w + z.Z(-.03f, .06f), .11f, l / n - .035f), z.Z(0, 9)).Pop();
+                m.Push(new(0, -.055f, (i + .5f) / n * l), Quaternion.Euler(0, z.Z(-1.6f, 1.6f), z.Z(-.6f, .6f))).Kissenlatte(i % 4 == 2 ? "st_holz2" : "st_holz", new(w + z.Z(-.03f,
+                    .06f), .11f, l / n - .035f), z.Z(0, 9)).Pop();
             for (int s = -1; s <= 1; s += 2)
             {
                 float x = s * (w / 2 + .02f);
                 Vector3 Seil(float t, float hoch, float tief) => new(x + s * .05f, hoch - tief * 4 * t * (1 - t), t * l);
-                m.Schlauch("st_bunt", Enumerable.Range(0, 25).Select(i => Seil(i / 24f, .98f, Mathf.Min(.42f, l * .03f))).ToList(), _ => .036f, 7, (u, t) => P(F.Creme, .3f + .35f * Mathf.Abs(Mathf.Sin(u * 6.28f + t * l * 14))));
+                m.Schlauch("st_bunt", Enumerable.Range(0, 25).Select(i => Seil(i / 24f, .98f, Mathf.Min(.42f, l * .03f))).ToList(), _ => .036f, 7, (u, t) => P(F.Creme,
+                    .3f + .35f * Mathf.Abs(Mathf.Sin(u * 6.28f + t * l * 14))));
                 m.Schlauch("st_bunt", new[] { new Vector3(x - s * .12f, -.13f, 0), new(x - s * .12f, -.13f, l) }, _ => .045f, 7, (_, _) => P(F.Creme, .35f));
                 for (int i = 1; i < Mathf.RoundToInt(l / 1.1f); i++)
                 {
@@ -252,7 +256,8 @@ namespace Sternensprung
                 Vector2 a = q[i, k], c = q[i + 1, k], d = q[i + 1, k + 1], f = q[i, k + 1], mi = (a + c + d + f) / 4;
                 float h = g.y * z.Z(.6f, 1), s = z.Z(0, 9);
                 // Scherbe: Kissen im Einheitsraum, auf das Viereck gezogen
-                Vector3 Zieh(float u, float v, float y) { var p = Vector2.Lerp(Vector2.Lerp(a, c, u), Vector2.Lerp(f, d, u), v); p = Vector2.Lerp(p, mi, y < -.3f ? .22f : 0); return new(p.x, y * h, p.y); }
+                Vector3 Zieh(float u, float v, float y) { var p = Vector2.Lerp(Vector2.Lerp(a, c, u), Vector2.Lerp(f, d, u), v); p = Vector2.Lerp(p, mi, y < -.3f ? .22f : 0);
+                    return new(p.x, y * h, p.y); }
                 float rx = .035f / Mathf.Max(.2f, (c - a).magnitude), rz = .035f / Mathf.Max(.2f, (f - a).magnitude);
                 int R = 24, J = 6;
                 Vector3 Form(int n, int j)
@@ -270,7 +275,8 @@ namespace Sternensprung
                 m.Gitter("st_lehm", R, J, Form, (n, j) => { var p = Form(n, j); return new(p.x + s, p.z + (j > 1 ? p.y : 0)); }, true, p => p - new Vector3(mi.x, -h * .5f, mi.y));
             }
             // ein paar lose Bröckchen darunter
-            for (int i = 0; i < 6; i++) { float k0 = z.Z(0, 9), r = z.Z(.05f, .13f); m.Kugel("st_lehm", new(z.Z(-.4f, .4f) * g.x, -g.y - z.Z(.1f, .5f), z.Z(-.4f, .4f) * g.z), Vector3.one * r, 8, d => .7f + .5f * Rausch.Drei(d * 2 + Vector3.one * k0)); }
+            for (int i = 0; i < 6; i++) { float k0 = z.Z(0, 9), r = z.Z(.05f, .13f); m.Kugel("st_lehm", new(z.Z(-.4f, .4f) * g.x, -g.y - z.Z(.1f, .5f), z.Z(-.4f, .4f) * g.z),
+                Vector3.one * r, 8, d => .7f + .5f * Rausch.Drei(d * 2 + Vector3.one * k0)); }
             return Setze(e, "Wackelplatte", m);
         }
 
@@ -303,7 +309,8 @@ namespace Sternensprung
             Setze(k.transform, "Polster", p);
             return o;
         }
-        static List<Vector3> Kreis(float r, float y, int n) => Enumerable.Range(0, n).Select(i => new Vector3(Mathf.Cos(i * 6.28319f / (n - 1)) * r, y, Mathf.Sin(i * 6.28319f / (n - 1)) * r)).ToList();
+        static List<Vector3> Kreis(float r, float y, int n) => Enumerable.Range(0, n).Select(i => new Vector3(Mathf.Cos(i * 6.28319f / (n - 1)) * r, y,
+            Mathf.Sin(i * 6.28319f / (n - 1)) * r)).ToList();
 
         static GameObject Band(Transform e, Baustein b)
         {
@@ -328,7 +335,8 @@ namespace Sternensprung
             for (int i = 1; i <= 10; i++) { float a = i * Mathf.PI / 10; weg.Add((new(0, -g.y / 2 + Mathf.Cos(a) * rr, lang / 2 + Mathf.Sin(a) * rr), lang + a * rr)); }
             weg.Add((new(0, -g.y / 2 - rr, -lang / 2), lang * 2 + Mathf.PI * rr));
             for (int i = 1; i <= 10; i++) { float a = Mathf.PI + i * Mathf.PI / 10; weg.Add((new(0, -g.y / 2 + Mathf.Cos(a) * rr, -lang / 2 + Mathf.Sin(a) * rr), lang * 2 + a * rr)); }
-            gurt.Gitter("st_gurt", 1, weg.Count - 1, (i, j) => weg[j].p + Vector3.right * (i == 0 ? -w : w), (i, j) => new(i, weg[j].v), false, p => new Vector3(0, p.y + g.y / 2, Mathf.Abs(p.z) > lang / 2 ? p.z - Mathf.Sign(p.z) * lang / 2 : 0));
+            gurt.Gitter("st_gurt", 1, weg.Count - 1, (i, j) => weg[j].p + Vector3.right * (i == 0 ? -w : w), (i, j) => new(i, weg[j].v), false, p => new Vector3(0, p.y + g.y / 2,
+                Mathf.Abs(p.z) > lang / 2 ? p.z - Mathf.Sign(p.z) * lang / 2 : 0));
             Setze(o.transform, "Gurt", gurt);
             return o;
         }
@@ -367,7 +375,8 @@ namespace Sternensprung
             for (int i = 0; i < n; i++)
             {
                 float x0 = i * l / n - l / 2, x1 = x0 + l / n;
-                a.Schlauch(i % 2 == 0 ? "st_rot" : "st_weiss", new[] { new Vector3(x0 + .02f, h, 0), new((x0 + x1) / 2, h, 0), new(x1 - .02f, h, 0) }, t => .165f + .02f * Mathf.Sin(t * Mathf.PI), 18, null, false);
+                a.Schlauch(i % 2 == 0 ? "st_rot" : "st_weiss", new[] { new Vector3(x0 + .02f, h, 0), new((x0 + x1) / 2, h, 0), new(x1 - .02f, h, 0) },
+                    t => .165f + .02f * Mathf.Sin(t * Mathf.PI), 18, null, false);
                 float x = (x0 + x1) / 2;
                 if (Mathf.Abs(x) < .45f) continue;
                 for (int k = 0; k < 4; k++)
@@ -427,12 +436,11 @@ namespace Sternensprung
         {
             float w = Mathf.Repeat(a - Mathf.PI / 2, Mathf.PI * 2 / 5) / (Mathf.PI * 2 / 5); // 0 = Zacke, .5 = Tal
             float t = Mathf.Abs(w - .5f) * 2; // 1 = Zacke
-            float gerade = tief * Mathf.Cos(Mathf.PI / 5) / Mathf.Cos(Mathf.PI / 5 * 0) ;
             // Gerade zwischen Spitze (1) und Tal (tief) in Polarform, Spitzen gerundet
             float phi = (1 - t) * Mathf.PI / 5, x1 = 1, y1 = 0, x2 = tief * Mathf.Cos(Mathf.PI / 5), y2 = tief * Mathf.Sin(Mathf.PI / 5);
             float r = (x1 * y2 - x2 * y1) / (Mathf.Cos(phi) * (y2 - y1) + Mathf.Sin(phi) * (x1 - x2));
             float rund = .93f - .06f * phi * phi;
-            return -Mathf.Log(Mathf.Exp(-r * 14) + Mathf.Exp(-rund * 14)) / 14 + gerade * 0;
+            return -Mathf.Log(Mathf.Exp(-r * 14) + Mathf.Exp(-rund * 14)) / 14;
         }
         /// Pummeliger Stern, 1 m breit, gewölbt mit weicher Kante, Vorderseite ±z
         static void SternForm(Modell m, string mat, float r = .5f, float dick = .17f)
@@ -463,7 +471,8 @@ namespace Sternensprung
             {
                 var m = new Modell();
                 m.Push(Vector3.zero, Quaternion.Euler(90, 0, 0));
-                m.Dreh("st_gold", new Vector2[] { new(.003f, -.026f), new(.22f, -.026f), new(.235f, -.045f), new(.28f, -.045f), new(.3f, -.02f), new(.3f, .02f), new(.28f, .045f), new(.235f, .045f), new(.22f, .026f), new(.003f, .026f) }, 40);
+                m.Dreh("st_gold", new Vector2[] { new(.003f, -.026f), new(.22f, -.026f), new(.235f, -.045f), new(.28f, -.045f), new(.3f, -.02f), new(.3f, .02f), new(.28f, .045f),
+                    new(.235f, .045f), new(.22f, .026f), new(.003f, .026f) }, 40);
                 m.Pop();
                 SternForm(m, "st_gold", .16f, .05f);
                 muenzNetz = Lege(m.AlsMesh("Münze", out _));
@@ -483,7 +492,8 @@ namespace Sternensprung
             for (int s = -1; s <= 1; s += 2)
             {
                 m.Kissen("st_stein2", new(s * 1.78f, .42f, 0), new(.92f, .26f, 1), .07f);
-                for (int i = 0; i < 4; i++) { float k = z.Z(0, 40); m.Kissen(i % 2 == 0 ? "st_stein" : "st_stein2", new(s * 1.78f, .55f + .35f + i * .7f, 0), new(.7f - .03f * (i % 2), .69f, .76f - .03f * (i % 2)), .09f, 3, p => -.04f * Rausch.Drei(p * 2.4f + Vector3.one * k)); }
+                for (int i = 0; i < 4; i++) { float k = z.Z(0, 40); m.Kissen(i % 2 == 0 ? "st_stein" : "st_stein2", new(s * 1.78f, .55f + .35f + i * .7f, 0),
+                    new(.7f - .03f * (i % 2), .69f, .76f - .03f * (i % 2)), .09f, 3, p => -.04f * Rausch.Drei(p * 2.4f + Vector3.one * k)); }
                 m.Kissen("st_gold", new(s * 1.78f, 3.38f, 0), new(.86f, .12f, .92f), .05f);
                 // Laternen
                 m.Kugel("st_lampe", new(s * 1.78f, 1.95f, -.47f), new(.13f, .17f, .1f), 14);
@@ -493,16 +503,14 @@ namespace Sternensprung
             const int K = 11;
             for (int i = 0; i < K; i++)
             {
-                float a0 = Mathf.PI * i / K, a1 = Mathf.PI * (i + 1) / K, vor = i == K / 2 ? .08f : 0, k = z.Z(0, 40);
+                float a0 = Mathf.PI * i / K, a1 = Mathf.PI * (i + 1) / K, vor = i == K / 2 ? .08f : 0;
                 string mat = i == K / 2 ? "st_gold" : i % 2 == 0 ? "st_stein" : "st_stein2";
-                // Keilstein: Kissen im Winkelraum, danach um die Mitte gebogen
-                var teil = new Modell();
-                teil.Kissen(mat, Vector3.zero, new((a1 - a0) * 1.8f - .02f, .66f + vor, .74f + vor), .08f, 3, null);
                 m.Push(new Vector3(Mathf.Cos((a0 + a1) / 2) * 1.8f, 3.42f + Mathf.Sin((a0 + a1) / 2) * 1.8f, 0), Quaternion.Euler(0, 0, (a0 + a1) / 2 * Mathf.Rad2Deg - 90));
                 m.Kissen(mat, Vector3.zero, new((a1 - a0) * 1.86f, .66f + vor, .74f + vor), .08f, 3);
                 m.Pop();
             }
-            foreach (float zz in new[] { -.36f, .36f }) m.Schlauch("st_gold", Enumerable.Range(0, 33).Select(i => new Vector3(Mathf.Cos(i * Mathf.PI / 32) * 1.5f, 3.42f + Mathf.Sin(i * Mathf.PI / 32) * 1.5f, zz)).ToList(), _ => .05f, 8);
+            foreach (float zz in new[] { -.36f, .36f }) m.Schlauch("st_gold", Enumerable.Range(0, 33).Select(i => new Vector3(Mathf.Cos(i * Mathf.PI / 32) * 1.5f,
+                3.42f + Mathf.Sin(i * Mathf.PI / 32) * 1.5f, zz)).ToList(), _ => .05f, 8);
             // Kristalle am Fuß, Stern obenauf, Efeu am Bogen
             for (int i = 0; i < 10; i++)
             {
@@ -523,7 +531,8 @@ namespace Sternensprung
                 var p = saeule ? new Vector3(1.78f + z.Z(.3f, .42f), z.Z(1.2f, 3.6f), z.Z(-.42f, .42f)) : new Vector3(Mathf.Cos(a) * r, 3.42f + Mathf.Sin(a) * r, z.Z(-.42f, .42f));
                 var aus = saeule ? Vector3.right : new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0);
                 aus = (aus + new Vector3(z.Z(-.5f, .5f), z.Z(-.5f, .5f), z.Z(-.8f, .8f))).normalized;
-                efeu.Blatt("st_blatt", p, (Vector3.down * .8f + aus * .6f) * g, Vector3.Cross(aus, Vector3.down).normalized * g * .42f, (aus + Vector3.up * .5f).normalized, P(F.Ranke, .3f), P(z.Ja(.15f) ? F.Pink : F.Laub1, .9f));
+                efeu.Blatt("st_blatt", p, (Vector3.down * .8f + aus * .6f) * g, Vector3.Cross(aus, Vector3.down).normalized * g * .42f, (aus + Vector3.up * .5f).normalized,
+                    P(F.Ranke, .3f), P(z.Ja(.15f) ? F.Pink : F.Laub1, .9f));
             }
             Setze(o.transform, "Bogen", m);
             Setze(o.transform, "Efeu", efeu, false);

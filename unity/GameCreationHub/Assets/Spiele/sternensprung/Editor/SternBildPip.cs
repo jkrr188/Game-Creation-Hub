@@ -209,7 +209,8 @@ namespace Sternensprung
             {
                 // halbe Schale mit gerundeter Kante, liegt knapp über dem Augapfel
                 var m = new Modell();
-                var profil = new Vector2[] { new(R * .99f, 0), new(R * 1.03f, -s * .006f), new(R * 1.085f, s * .004f), new(R * 1.08f, s * R * .2f), new(R * .95f, s * R * .52f), new(R * .62f, s * R * .88f), new(.003f, s * R * 1.08f) };
+                var profil = new Vector2[] { new(R * .99f, 0), new(R * 1.03f, -s * .006f), new(R * 1.085f, s * .004f), new(R * 1.08f, s * R * .2f), new(R * .95f, s * R * .52f),
+                    new(R * .62f, s * R * .88f), new(.003f, s * R * 1.08f) };
                 m.Dreh("st_pip", s > 0 ? profil : profil.Reverse().ToArray(), 36, null, (_, _) => blau, 3);
                 return Lege(m.AlsMesh("Lid", out _));
             }
@@ -234,7 +235,8 @@ namespace Sternensprung
             {
                 var t = K(b.kopf, "Braue " + i, PipBild.BRAUE(q));
                 var m = new Modell();
-                m.Schlauch("st_braue", Enumerable.Range(0, 9).Select(k => { float u = k / 4f - 1; return new Vector3(u * .062f, -.018f * u * u, -.012f * u * u + .022f); }).ToList(), u => .0165f * (1 - .5f * Mathf.Pow(Mathf.Abs(u * 2 - 1), 2)), 10);
+                m.Schlauch("st_braue", Enumerable.Range(0, 9).Select(k => { float u = k / 4f - 1; return new Vector3(u * .062f, -.018f * u * u, -.012f * u * u + .022f);
+                    }).ToList(), u => .0165f * (1 - .5f * Mathf.Pow(Mathf.Abs(u * 2 - 1), 2)), 10);
                 Setze(t, "Braue", m);
                 return t;
             });
@@ -333,7 +335,8 @@ namespace Sternensprung
                 }
                 m.Gitter("st_weiss", 36, 6, Sohle, (k, j) => new(k * .03f, j * .02f), true, p => p - new Vector3(0, -.094f, .045f));
                 m.Schlauch("st_schuh", Kreis(.078f, .07f, 29), _ => .03f, 10, null, false); // Bund
-                m.Schlauch("st_weiss", Enumerable.Range(0, 9).Select(k => { float u = k / 4f - 1; return new Vector3(u * .085f, .062f - .055f * u * u, .118f - .018f * u * u); }).ToList(), _ => .014f, 8);
+                m.Schlauch("st_weiss", Enumerable.Range(0, 9).Select(k => { float u = k / 4f - 1; return new Vector3(u * .085f, .062f - .055f * u * u, .118f - .018f * u * u);
+                    }).ToList(), _ => .014f, 8);
                 Setze(b.fuss[i], "Schuh", m);
             }
         }
@@ -363,7 +366,9 @@ namespace Sternensprung
                     while (r < .6f && PipForm(new Vector3(0, y, 0) + d * r) < 0 && r < .345f) r += .004f;
                     return new Vector3(0, y - hy, 0) + d * (r + dick * .28f);
                 }
-                m.Schlauch("st_schal", Enumerable.Range(0, N + 1).Select(Um).ToList(), t => dick * (1 + .09f * Mathf.Sin(t * Mathf.PI * 20 + lage) + .05f * Mathf.Sin(t * Mathf.PI * 8)), 14, (u, t) => new(Mathf.Repeat(u * 2, 1), .1f + .6f * Mathf.Abs(t * 2 - 1)), false, Vector3.up);
+                m.Schlauch("st_schal", Enumerable.Range(0, N + 1).Select(Um).ToList(),
+                    t => dick * (1 + .09f * Mathf.Sin(t * Mathf.PI * 20 + lage) + .05f * Mathf.Sin(t * Mathf.PI * 8)), 14, (u, t) => new(Mathf.Repeat(u * 2, 1),
+                        .1f + .6f * Mathf.Abs(t * 2 - 1)), false, Vector3.up);
             }
             // Knoten hinten links
             var kn = new Vector3(-.13f, .69f - hy, -.335f);

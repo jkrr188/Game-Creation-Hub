@@ -31,15 +31,15 @@ namespace Sternensprung
         {
             "mittag" => new()
             {
-                sonne = new(47, 218, 0), licht = "#fff0d6", oben = "#2f7fd6", mitte = "#7fc0ee", saum = "#dcefF6", unten = "#cfe2ee", wolkeHell = "#ffffff", wolkeDunkel = "#9db8d6",
-                dunst = "#dcebf6", meer = "#ffffff", meerTief = "#8fb0d4", lux = 72000, himmel = 17000, sicht = 1500, waerme = 3, belichtung = .35f, kontrast = 5, saettigung = 6,
+                sonne = new(47, 218, 0), licht = "#fff0d6", oben = "#2f8af0", mitte = "#8fd2fb", saum = "#dcefF6", unten = "#cfe2ee", wolkeHell = "#ffffff", wolkeDunkel = "#9db8d6",
+                dunst = "#dcebf6", meer = "#ffffff", meerTief = "#b4d0f0", lux = 72000, himmel = 23000, sicht = 1500, waerme = 3, belichtung = .35f, kontrast = 5, saettigung = 6,
                 menge = .50f, scheibe = 60, glut = .5f, hell = new(12.6f, 14.6f), voegel = 9,
             },
             "daemmerung" => new()
             {
-                sonne = new(13, 236, 0), licht = "#ff9a63", oben = "#1f2450", mitte = "#5a4680", saum = "#ff9566", unten = "#6a5480", wolkeHell = "#ff9c78", wolkeDunkel = "#2a2648",
-                dunst = "#a888b0", meer = "#e6c8dc", meerTief = "#4a4478", lux = 11000, himmel = 2600, sicht = 700, waerme = 4, belichtung = .45f, kontrast = 8, saettigung = 6,
-                menge = .74f, scheibe = 22, glut = 1.4f, hell = new(8.4f, 10.6f), sturm = true, voegel = 5,
+                sonne = new(13, 236, 0), licht = "#ff9a63", oben = "#1f2450", mitte = "#5a4680", saum = "#f0805a", unten = "#5a4a78", wolkeHell = "#c4687a", wolkeDunkel = "#2a2648",
+                dunst = "#a888b0", meer = "#c4b4dc", meerTief = "#4a4a88", lux = 11000, himmel = 2600, sicht = 700, waerme = 4, belichtung = .1f, kontrast = 8, saettigung = 6,
+                menge = .66f, scheibe = 22, glut = .8f, hell = new(9, 11.4f), sturm = true, voegel = 5,
             },
             "sternennacht" => new()
             {
@@ -68,7 +68,8 @@ namespace Sternensprung
             Stimmung.Baue(welt, aus, new()
             {
                 bild = bild, sonne = L.sonne, farbe = Stoffe.Hex(L.licht), lux = L.lux, himmel = L.himmel, sicht = L.sicht, nebelboden = meer - 4, nebelhoehe = 70,
-                waerme = L.waerme, schatten = 130, belichtung = L.belichtung, hell = L.hell, dunst = Stoffe.Hex(L.dunst), dunstlicht = Stoffe.Hex(L.dunst), kontrast = L.kontrast, saettigung = L.saettigung,
+                waerme = L.waerme, schatten = 130, belichtung = L.belichtung, hell = L.hell, dunst = Stoffe.Hex(L.dunst), dunstlicht = Stoffe.Hex(L.dunst), kontrast = L.kontrast,
+                    saettigung = L.saettigung,
             });
             var o = Leer(welt, "Kulisse").transform;
             var z = new Zufall(l.id.Sum(c => c) + 3);
@@ -301,7 +302,8 @@ namespace Sternensprung
             for (int i = 0; i < 3; i++)
             {
                 float w = z.Z(0, 6.28f), q = r * z.Z(.2f, .45f), g = r * z.Z(.22f, .36f), s = z.Z(0, 50);
-                m.Kugel(i == 0 ? "st_fels" : "st_gras", new(Mathf.Cos(w) * q, -g * .12f, Mathf.Sin(w) * q), new(g, g * (i == 0 ? 1.5f : .7f), g), 20, d => .74f + .42f * Rausch.Fbm(d * 1.7f + Vector3.one * s, 3));
+                m.Kugel(i == 0 ? "st_fels" : "st_gras", new(Mathf.Cos(w) * q, -g * .12f, Mathf.Sin(w) * q), new(g, g * (i == 0 ? 1.5f : .7f), g), 20,
+                    d => .74f + .42f * Rausch.Fbm(d * 1.7f + Vector3.one * s, 3));
             }
         }
         static void Wasserfall(Transform e, float w, float r, float breit, float fall)

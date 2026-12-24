@@ -113,7 +113,8 @@ namespace Sternensprung
         public void Viereck(string mat, int a, int b, int c, int d) { Dreieck(mat, a, b, c); Dreieck(mat, a, c, d); }
 
         /// Fläche aus (nu+1) × (nv+1) Punkten; rund = u schließt sich, ring = v schließt sich. aussen: Punkt, von dem die Normalen wegzeigen, sonst um = umdrehen
-        public void Gitter(string mat, int nu, int nv, Func<int, int, Vector3> p, Func<int, int, Vector2> u, bool rund = false, Func<Vector3, Vector3> aussen = null, bool um = false, bool ring = false)
+        public void Gitter(string mat, int nu, int nv, Func<int, int, Vector3> p, Func<int, int, Vector2> u, bool rund = false, Func<Vector3, Vector3> aussen = null,
+            bool um = false, bool ring = false)
         {
             var q = new Vector3[nu + 1, nv + 1];
             var m = new Vector3[nu + 1, nv + 1];
