@@ -400,20 +400,20 @@ namespace Sternensprung
             }
             SchalNetz();
         }
-        /// Tuch bleibt außerhalb von Bauch und Kopf und über dem Boden
+        /// Tuch bleibt außerhalb von Schwanz, Bauch und Kopf und über dem Boden
         Vector3 Draussen(Vector3 p)
         {
             var q = transform.InverseTransformPoint(p);
-            foreach (var (y, r) in KUGELN)
+            foreach (var (y, z, r) in KUGELN)
             {
-                var d = q - new Vector3(0, y, 0);
+                var d = q - new Vector3(0, y, z);
                 float l = d.magnitude;
-                if (l < r && l > 1e-4f) q = new Vector3(0, y, 0) + d * (r / l);
+                if (l < r && l > 1e-4f) q = new Vector3(0, y, z) + d * (r / l);
             }
             if (amBoden && q.y < .03f) q.y = .03f;
             return transform.TransformPoint(q);
         }
-        static readonly (float y, float r)[] KUGELN = { (.48f, .365f), (1, .435f), (.72f, .33f) };
+        static readonly (float y, float z, float r)[] KUGELN = { (.33f, -.3f, .15f), (.48f, 0, .365f), (1, 0, .435f), (.72f, 0, .33f) }; // zuerst der Stummelschwanz
 
         void SchalNetz()
         {

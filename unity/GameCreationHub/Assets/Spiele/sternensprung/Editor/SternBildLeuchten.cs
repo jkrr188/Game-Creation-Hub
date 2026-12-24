@@ -38,7 +38,7 @@ namespace Sternensprung
                 EditorUtility.SetDirty(m);
                 return m;
             }
-            S("st_portal", 2, 0, "#ffffff", .85f, .5f);
+            S("st_portal", 2, 0, "#ffffff", .5f, .95f);
             S("st_schleier", 6, 0, "#ffffff", .6f, .8f, .1f);
             S("st_wasser", 3, 0, "#d9ecf7", .62f, 1, 2, 1);
             S("st_strahl", 4, 0, "#ffd9a0", .055f, 0, 6);

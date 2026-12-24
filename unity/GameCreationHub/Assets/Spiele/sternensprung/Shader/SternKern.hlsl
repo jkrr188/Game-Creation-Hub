@@ -19,9 +19,9 @@ float4 SternMuster(float art, float2 uv, float t, float phase)
         float w = atan2(p.y, p.x) / 6.28318, l = log(r + 0.05);
         float a = BILD(float2(w * 2.0 + l * 0.55 - t * 0.06, l * 0.42 + t * 0.22), 0.0).g, b = BILD(float2(w * 3.0 - l * 0.4 + t * 0.05, l * 0.6 + t * 0.34), 0.0).r;
         float arm = 0.5 + 0.5 * sin((w * 5.0 + l * 1.7) * 6.28318 - t * 1.6 + a * 5.0);
-        float k = saturate(0.30 + 0.55 * arm * a * 1.6 + 0.35 * b * b), kern = exp(-r * r * 9.0), rand = saturate((0.97 - r - 0.22 * a) * 5.0);
+        float k = saturate(0.30 + 0.55 * arm * a * 1.6 + 0.35 * b * b), kern = exp(-r * r * 16.0), rand = saturate((0.97 - r - 0.22 * a) * 5.0);
         float3 f = lerp(float3(0.10, 0.30, 0.95), float3(0.30, 0.95, 1.0), k); f = lerp(f, float3(0.85, 0.45, 1.0), saturate(b * 1.5 - 0.55) * 0.75);
-        return float4(f * (0.55 + 1.5 * k * k) + float3(1.0, 0.95, 0.85) * kern * 1.6, rand * saturate(k * 1.2 + kern));
+        return float4(f * (0.40 + 0.85 * k * k) + float3(0.75, 0.88, 1.0) * kern * 0.45, rand * saturate(k * 1.2 + kern));
     }
     if (art < 3.5)
     {
