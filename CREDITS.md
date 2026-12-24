@@ -148,3 +148,7 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Grundkörper, Gewichte und Grundkleidung der Gegner in `Modelle/*.glb`: MakeHuman-Daten (© Data Collection AB, Joel Palmius, Jonas Hauquier) – CC0 – http://www.makehumancommunity.org, bezogen über das npm-Paket `ara3d-data` 1.4.0 (geändert: umgeformt, vereinfacht, neu gepackt)
 - Ausrüstung, Waffen, Schild, Texturen, Bewegung: eigene Arbeit, erzeugt mit `unity/werkzeuge/figuren/` – MIT
 - Fernstufen gerechnet mit meshoptimizer 1.3.0 (© Arseny Kapoulkine) – MIT – https://github.com/zeux/meshoptimizer (nur Werkzeug, nicht im Spiel)
+## Unity-Fassung Ego-Shooter (`unity/GameCreationHub/Assets/Basis/Kampf/`)
+
+- `Anzeige/Resources/Schrift/Aileron-*.ttf`: Schrift „Aileron“ (Regular, SemiBold, Heavy) – Sora Sagano / dotcolon – CC0 1.0 – über das npm-Paket `@fontsource/aileron` 5.3.1 (geändert: woff2 → ttf)
+- Schritte, Funk, Zurufe, Wind, Feuer, ferne Schüsse (`Spieler/KlangBau.cs`): gerechnet, eigener Code, MIT

@@ -133,9 +133,11 @@ public static class Strasse
 
     // ---------- Autos ----------
     static readonly List<(Vector3 p, float g)> feuer = new();
+    static readonly List<Kampf.Fahrzeug> scharf = new();
     static void AutosSetzen()
     {
         var e = Gruppe("Autos"); var z = new Zufall(77); var quelle = new Dictionary<string, List<Autos.Teil>>(); var netze = new Dictionary<string, (Mesh, string[])>(); int i = 0, hell = 0;
+        var heil = new List<(GameObject o, string quelle, string lack, float leben)>();
         foreach (var a in D["autos"])
         {
             i++; string art = (string)a["art"]; bool wrack = (bool)a["wrack"], streife = (bool)a["streife"], schuss = art.EndsWith("_schuss"); float L = (float)a["laenge"], B = (float)a["breite"]; string g = art.StartsWith("klein") ? "klein" : art.StartsWith("kombi") ? "kombi" : "auto";
@@ -146,9 +148,17 @@ public static class Strasse
             string lack = streife ? "lack_streife" : "lack" + z.I(0, Materialien.Lacke.Length); var o = Setze($"Auto {i} {art}", (n.Item1, n.Item2.Select(x => Materialien.Hol(x == "lack" ? lack : x)).ToArray()), p, yaw, e); Kasten(o, new(0, .72f, 0), new(B, 1.44f, ziel));
             if (streife) { var b = Setze("Blaulicht", Teil("Blaulicht", () => { var N = new Netz(); N.Kasten("kunststoff", new(0, .03f, 0), new(1.15f, .05f, .24f), .015f); foreach (var s in new[] { -1, 1 }) N.Kasten("blaulicht", new(s * .38f, .10f, 0), new(.36f, .11f, .22f), .035f); N.Kasten("kunststoff", new(0, .09f, 0), new(.36f, .08f, .2f), .02f); return N; }), p + Vector3.up * (n.Item1.bounds.max.y - .02f), yaw, o.transform); }
             if (wrack) { Fleck(e, "d_brand", p + Vector3.up * .05f, Vector3.up, new(4.2f, 5.6f), yaw, new Rect(0, 0, 1, 1)); if (z.Ja(.16f)) { feuer.Add((p + Quaternion.Euler(0, yaw, 0) * new Vector3(0, .75f, 1.25f), .8f)); hell++; } }
-            else if (z.Ja(.3f)) Fleck(e, "d_brand", p + Vector3.up * .05f, Vector3.up, Vector2.one * z.Z(.6f, 1.3f), z.Z(0, 360), new Rect(0, 0, 1, 1), .2f, 40);
+            else heil.Add((o, $"{f} {ziel}", lack, (float?)a["leben"] ?? 420));
+            if (!wrack && z.Ja(.3f)) Fleck(e, "d_brand", p + Vector3.up * .05f, Vector3.up, Vector2.one * z.Z(.6f, 1.3f), z.Z(0, 360), new Rect(0, 0, 1, 1), .2f, 40);
         }
-        Debug.Log($"STRASSE Autos: {i}, Netze {netze.Count}, brennend {hell}");
+        // Jedes heile Auto kann in die Luft gehen. Die Wracks dazu entstehen erst jetzt, damit die Straße genauso aussieht wie vorher
+        foreach (var (o, q, lack, leben) in heil)
+        {
+            string key = q + " 2 0";
+            if (!netze.TryGetValue(key, out var n)) { var m = Autos.Baue(quelle[q], "Auto " + key, 2, 300 + netze.Count, out var mats); netze[key] = n = (Ablegen(m), mats); }
+            scharf.Add(SpielBau.Scharf(o, leben, n.Item1, n.Item2.Select(x => Materialien.Hol(x == "lack" ? lack : x)).ToArray()));
+        }
+        Debug.Log($"STRASSE Autos: {i}, Netze {netze.Count}, brennend {hell}, explosiv {scharf.Count}");
     }
 
     // ---------- Deckung, Szenen, Laternen ----------
@@ -220,11 +230,16 @@ public static class Strasse
     static void RauchUndFeuer()
     {
         var e = Gruppe("Rauch und Feuer"); int n = 0; var fl = Ablegen(Requisiten.Feuer("Feuer", 7, 1.15f, 1.7f, .42f, 3)); var ra = Ablegen(Requisiten.Rauch("Rauch", 26, 1.0f, 6, 17, 5.5f, 11, .40f, 4)); var kl = Ablegen(Requisiten.Rauch("Rauch klein", 16, .4f, 2.2f, 6, 2.2f, 7, .26f, 5, .1f)); var fern = Ablegen(Requisiten.Rauch("Rauch fern", 60, 11, 58, 130, 70, 46, .8f, 6, 5));
-        foreach (var (p, g) in feuer)
+        void Brand(Transform e, Vector3 p, float g, string schein)
         {
             n++; Setze("Feuer", (fl, new[] { Materialien.Hol("feuer") }), p, n * 77f, e, g, false); bool gr = g > .6f; Setze("Rauch", (gr ? ra : kl, new[] { Materialien.Hol(gr ? "rauch" : "rauch_hell") }), p + Vector3.up * .6f * g, 0f, e, gr ? Mathf.Lerp(.5f, 1, g) : 1, false);
-            var L = new GameObject("Feuerschein"); L.transform.SetParent(e); L.transform.position = p + Vector3.up * .8f * g; L.AddHDLight(LightType.Point); var li = L.GetComponent<Light>(); li.color = new Color(1, .48f, .16f); li.lightUnit = LightUnit.Candela; li.intensity = 9000 * g; li.range = 13 * Mathf.Sqrt(g); li.shadows = LightShadows.None; L.GetComponent<HDAdditionalLightData>().fadeDistance = 90;
+            var L = new GameObject(schein); L.transform.SetParent(e); L.transform.position = p + Vector3.up * .8f * g; L.AddHDLight(LightType.Point); var li = L.GetComponent<Light>(); li.color = new Color(1, .48f, .16f); li.lightUnit = LightUnit.Candela; li.intensity = 9000 * g; li.range = 13 * Mathf.Sqrt(g); li.shadows = LightShadows.None; L.GetComponent<HDAdditionalLightData>().fadeDistance = 90;
         }
+        foreach (var (p, g) in feuer) Brand(e, p, g, "Feuerschein");
+        // Vorlagen für Autos, die im Spiel Feuer fangen (bleiben ausgeschaltet)
+        var vf = new GameObject("Vorlage Feuer"); vf.transform.SetParent(e); Brand(vf.transform, Vector3.zero, .9f, "Schein"); n--;
+        var vq = new GameObject("Vorlage Qualm"); vq.transform.SetParent(e); Setze("Rauch", (kl, new[] { Materialien.Hol("rauch_hell") }), Vector3.zero, 0f, vq.transform, 1, false);
+        SpielBau.Feuervorlagen(scharf, vq, vf);
         foreach (var (w, d, g) in new[] { (-1.72f, 95f, 1f), (1.36f, 150f, 1.25f), (.5f, 120f, 1.1f), (2.0f, 130f, 1f), (-1.0f, 110f, 1.1f) }) Setze("Rauchsäule", (fern, new[] { Materialien.Hol("rauch") }), new(Mathf.Cos(w) * (81 + d), 0, Mathf.Sin(w) * (87 + d)), 0f, e, g, false);
         Debug.Log($"STRASSE Feuer: {n}");
     }
@@ -233,25 +248,25 @@ public static class Strasse
     public static void Bauen()
     {
         var uhr = System.Diagnostics.Stopwatch.StartNew(); void Zeit(string n) { Debug.Log($"STRASSE Zeit {n}: {uhr.Elapsed.TotalSeconds:0.0} s"); }
-        teile.Clear(); modelle.Clear(); feuer.Clear(); Directory.CreateDirectory(Materialien.Aus); Licht.Pipeline(); Materialien.Alle(); Zeit("Materialien");
+        teile.Clear(); modelle.Clear(); feuer.Clear(); scharf.Clear(); Directory.CreateDirectory(Materialien.Aus); Licht.Pipeline(); SpielBau.Vorlagen(); Zeit("Waffen und Figuren"); Materialien.Alle(); Zeit("Materialien");
         D = JObject.Parse(File.ReadAllText("Assets/Daten/haeuserkampf/strasse-m1.json")); sx = D["strassen"].Where(s => Mathf.Abs((float)s["von"][0] - (float)s["bis"][0]) < .1f).Select(s => (float)s["von"][0]).Distinct().OrderBy(x => x).ToArray(); sz = D["strassen"].Where(s => Mathf.Abs((float)s["von"][2] - (float)s["bis"][2]) < .1f).Select(s => (float)s["von"][2]).Distinct().OrderBy(x => x).ToArray();
         var szene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); welt = new GameObject("Straße").transform; string np = Materialien.Aus + "/Netze.asset"; AssetDatabase.DeleteAsset(np); lager = ScriptableObject.CreateInstance<NetzLager>(); AssetDatabase.CreateAsset(lager, np);
         AssetDatabase.StartAssetEditing(); AssetDatabase.StopAssetEditing(); Boden(); Zeit("Boden"); Haeuser(); Zeit("Häuser"); AutosSetzen(); Zeit("Autos"); DeckungSetzen(); Zeit("Deckung"); Spuren(); Zeit("Spuren"); RauchUndFeuer();
-        LichtSetzen();
+        LichtSetzen(); SpielBau.Wege(V(D["grenze"]["min"]), V(D["grenze"]["max"])); Zeit("Wegenetz");
         AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(szene, Szene); EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Szene, true) }; Zeit("fertig"); int t = Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None).Sum(m => m.sharedMesh ? (int)(m.sharedMesh.GetIndexCount(0) / 3) : 0);
         Debug.Log($"STRASSE fertig: {Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Length} Objekte, {Object.FindObjectsByType<DecalProjector>(FindObjectsSortMode.None).Length} Decals, {Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Length} Lichter, Netze {new FileInfo(np).Length / 1000000} MB");
     }
     static void LichtSetzen()
     {
-        foreach (var n in new[] { "Licht", "Spieler" }) { var a = welt.Find(n); if (a) Object.DestroyImmediate(a.gameObject); }
-        var s = D["sonne"]; ColorUtility.TryParseHtmlString((string)s["farbe"], out var f); var licht = Gruppe("Licht"); Licht.Baue(licht, V(s["rotation"]), f); foreach (var z in new[] { -66f, -38f, -8f, 17f, 35f, 58f, 80f }) Licht.Sonde(licht, new(25.8f, 3, z), new(18, 24, 32)); Licht.Kamera(welt, V(D["start"]["ort"]), (float)D["start"]["yaw"]);
+        foreach (var n in new[] { "Licht", "Spieler", "Ablauf" }) { var a = welt.Find(n); if (a) Object.DestroyImmediate(a.gameObject); }
+        var s = D["sonne"]; ColorUtility.TryParseHtmlString((string)s["farbe"], out var f); var licht = Gruppe("Licht"); Licht.Baue(licht, V(s["rotation"]), f); foreach (var z in new[] { -66f, -38f, -8f, 17f, 35f, 58f, 80f }) Licht.Sonde(licht, new(25.8f, 3, z), new(18, 24, 32)); SpielBau.Ablauf(welt, SpielBau.Spieler(welt, V(D["start"]["ort"]), (float)D["start"]["yaw"]));
     }
     /// Nur Licht, Materialien und Kamera neu (gut 10 s statt einer Minute)
     [MenuItem("Häuserkampf/Nur Licht und Materialien neu")]
     public static void NurLicht() { var szene = EditorSceneManager.OpenScene(Szene); Licht.Pipeline(); Materialien.Alle(); D = JObject.Parse(File.ReadAllText("Assets/Daten/haeuserkampf/strasse-m1.json")); welt = GameObject.Find("Straße").transform; LichtSetzen(); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(szene); }
     public static void NurLichtUndBilder() { NurLicht(); Bilder(); }
 
-    /// Bilder machen: Unity -batchmode -executeMethod Strasse.Bilder -fotos <ordner> (ohne -quit)
+    /// Bilder machen: Unity -batchmode -executeMethod Strasse.Bilder -fotos <ordner> (ohne -quit): Ego-Bilder und Straße, siehe Haeuserkampf.Fotos
     public static void Bilder() { ShaderUtil.allowAsyncCompilation = false; EditorSceneManager.OpenScene(Szene); EditorSettings.enterPlayModeOptionsEnabled = true; EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload; EditorApplication.EnterPlaymode(); }
     public static void BauenUndBilder() { Bauen(); Bilder(); }
     /// Spiel bauen: Unity -batchmode -executeMethod Strasse.Programm -quit → Build/Haeuserkampf

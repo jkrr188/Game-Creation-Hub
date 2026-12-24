@@ -4,7 +4,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 
 | Spiel | Ordner | Bauen im Menü | Stand |
 |---|---|---|---|
-| Häuserkampf | `Assets/Spiele/haeuserkampf` | Häuserkampf → Straße neu bauen | Kulisse zum Durchlaufen |
+| Häuserkampf | `Assets/Spiele/haeuserkampf` | Häuserkampf → Straße neu bauen | Mission 1 „Erste Barrikade“ (in Unity noch nicht geprüft) |
 | Motocross | `Assets/Spiele/motocross` | Motocross → Strecke neu bauen | fahrbar, 2,1 km mit Wald, Fahrerlager, Zuschauern und Ego-Sicht (Etappe 2) |
 
 ## Zum ersten Mal öffnen
@@ -34,6 +34,13 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 
 `Helmsicht.cs` ist die Ego-Kamera: Augenpunkt fest am Motorrad, damit Lenker, Hände und Kotflügel immer im Bild sind. Wackeln und Unschärfe hängen am Regler „Kameraeffekte“ (0 = aus).
 
+## Häuserkampf
+`Assets/Basis/Kampf` ist die gemeinsame Grundlage aller Ego-Shooter: `Vertrag.cs` (wer was voneinander weiß), `Spieler` (Bewegung, Klang der Welt), `Einsatz` (Ziele, Wertung, Spielstand, Waffenschrank, Ablauf), `Anzeige` (HUD und Menüs, eigene Zeichenschicht über IMGUI). Ein Spiel leitet von `Spielablauf` ab und nennt seine Kampagne, siehe `Haeuserkampf.cs`.
+
+Neue Mission: Klasse wie `Laufzeit/Mission1.cs` (`Aufbau`, `Phase`, `Schritt`) und eine Zeile in `Haeuserkampf.Beschreibe`. Texte, Ziele und Sollwerte kommen aus `Daten/haeuserkampf/missionen.json`.
+
+Startschalter: `-mission 1`, `-stufe 0` bis `2`. Ego-Bilder: `-fotos <ordner> -nur menue,huefte,visier,gegner,gefecht,ergebnis`.
+
 ## Ohne Fenster (Unity = Pfad zum Editor, in `unity/GameCreationHub`)
 | Zweck | Häuserkampf | Motocross |
 |---|---|---|
@@ -41,7 +48,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 | Nur Licht und Materialien | `… Strasse.NurLicht` | – |
 | Bilder 1920 × 1080 (ohne `-quit`) | `… Strasse.Bilder -fotos <ordner> [-nur start,mitte]` | `… MotocrossBau.Bilder -fotos <ordner> [-nur sprung,nah]` |
 | Programm bauen | `… Strasse.Programm` → `Build/Haeuserkampf/` | `… MotocrossBau.Programm` → `Build/motocross/` |
-| Prüfen | `Haeuserkampf -batchmode -laufprobe` | `motocross -batchmode -nographics -fahrtest <datei>`, `motocross -probe <bild.png>` (Tasten, Gamepad, Anzeigen) |
+| Prüfen | `Haeuserkampf -probe <bild.png>` (mit Fenster): Tasten, ganze Mission 1 mit Testspieler, Zwischenstand; Prüfzeilen in `<bild>.txt` | `motocross -batchmode -nographics -fahrtest <datei>`, `motocross -probe <bild.png>` (Tasten, Gamepad, Anzeigen) |
 | Bildrate messen | `Haeuserkampf -messen <datei>` | `motocross -messen <datei>` |
 
 Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only` davor.
