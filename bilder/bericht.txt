@@ -1,0 +1,13 @@
+Fotolauf (drei Spiele gleichzeitig, die Bildraten hier sind deshalb zu niedrig):
+
+
+
+Kampf: 20 Bilder/s, längstes Bild 64 ms, 1920x1011, NVIDIA GeForce RTX 4060 Laptop GPU
+
+Spielansicht: 20 Bilder/s, längstes Bild 65 ms, 1920x1011, NVIDIA GeForce RTX 4060 Laptop GPU
+
+Bildrate einzeln gemessen:
+
+Kampf: 69 Bilder/s, längstes Bild 17 ms, 1920x1011, NVIDIA GeForce RTX 4060 Laptop GPU
+
+Spielansicht: 63 Bilder/s, längstes Bild 29 ms, 1920x1011, NVIDIA GeForce RTX 4060 Laptop GPU

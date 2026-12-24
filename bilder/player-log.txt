@@ -1,0 +1,6 @@
+Player.log der Laufteile: Treffer auf Exception, Error, Warning, Missing
+== auftritt,wetter.log: keine Treffer
+== kampf,drache.log: keine Treffer
+== titel,spiel,nah,bauen,ende.log: keine Treffer
+== kampf.log: keine Treffer
+== spiel.log: keine Treffer
