@@ -1,7 +1,7 @@
 // Unity-Spiele im Repo: Liste, Regler, neues Spiel aus der Vorlage. Ein Unity-Projekt für alle Spiele (unity/GameCreationHub).
 // Im Hub heißt ein Unity-Spiel „unity-<slug>“ – so kollidiert es nie mit einem Browser-Spiel gleichen Namens.
-// Je Spiel: Assets/Spiele/<Ordner>/spiel.json { title, pitch, genre, szene, bild, tasten, programm?, bauen? } und optional werte.json { regler }.
-//   programm = Pfad zum fertigen Spiel (ab Projektordner), bauen = eigene Bau-Methode „Klasse.Methode“; ohne beides baut HubWerkzeug.cs.
+// Je Spiel: Assets/Spiele/<Ordner>/spiel.json { title, pitch, genre, szene, bild, tasten, programm?, bauen?, szeneBauen? } und optional werte.json { regler }.
+//   programm = Pfad zum fertigen Spiel (ab Projektordner), bauen / szeneBauen = eigene Methoden „Klasse.Methode“ für Programm und Szene; ohne sie baut HubWerkzeug.cs.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSync, copyFileSync, rmSync } from 'node:fs'
 import { join, resolve, sep, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -44,6 +44,7 @@ function ausOrdner(root, name) {
     szene: typeof j.szene === 'string' && drin(projekt, j.szene) ? j.szene : `Assets/Spiele/${name}/Erzeugt/${name}.unity`,
     programm: drin(projekt, j.programm) || join(projekt, 'Builds', slug, slug + '.x86_64'),
     bauMethode: typeof j.bauen === 'string' && METHODE.test(j.bauen) ? j.bauen : null,
+    szeneMethode: typeof j.szeneBauen === 'string' && METHODE.test(j.szeneBauen) ? j.szeneBauen : null,
     bildDatei: drin(ordner, j.bild), regler: regler(ordner),
   }
 }
@@ -56,8 +57,13 @@ export function liste(root) {
 }
 export const finde = (root, id) => { const s = unitySlug(id); return s ? liste(root).find(x => x.slug === s) || null : null }
 
+// Fehlt die erzeugte Szene oder ist ein Bau-Skript neuer?
+export function szeneAlt(root, spiel) {
+  let am; try { am = statSync(join(root, PROJEKT, spiel.szene)).mtimeMs } catch { return true }
+  return quellStand(root, { ordner: join(spiel.ordner, 'Editor') }, false) > am
+}
 // Jüngste Quelldatei, von der ein Spiel abhängt (für „veraltet“). Erzeugtes und .meta schreibt Unity selbst.
-export function quellStand(root, spiel) {
+export function quellStand(root, spiel, mitBasis = true) {
   let neu = 0
   const lauf = d => {
     let l; try { l = readdirSync(d, { withFileTypes: true }) } catch { return }
@@ -67,7 +73,8 @@ export function quellStand(root, spiel) {
       if (e.isDirectory()) lauf(p); else try { neu = Math.max(neu, statSync(p).mtimeMs) } catch { }
     }
   }
-  for (const d of [spiel.ordner, join(root, PROJEKT, 'Assets/Basis')]) lauf(d)
+  lauf(spiel.ordner)
+  if (mitBasis) lauf(join(root, PROJEKT, 'Assets/Basis'))
   return neu
 }
 

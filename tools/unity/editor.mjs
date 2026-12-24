@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
-import { PROJEKT } from './projekt.mjs'
+import { PROJEKT, szeneAlt } from './projekt.mjs'
 
 const STANDARD = '6000.3.31f1'
 const MIN = 60000
@@ -88,11 +88,15 @@ export async function auftrag(root, { art, spiel = null }, { signal, timeout = 6
   try {
     const offen = editorOffen(root)
     // Eigene Bau-Methode eines Spiels: läuft nur ohne offenen Editor
-    if (art === 'bauen' && spiel?.bauMethode) {
+    if (art !== 'kompilieren' && spiel?.bauMethode) {
       if (offen) return erg({ meldung: 'Dieses Spiel lässt sich nur bei geschlossenem Unity-Editor bauen.' })
-      const r = await batch(root, ['-quit', '-executeMethod', spiel.bauMethode], { signal, timeout, env })
-      if (r.grund) return erg({ meldung: r.grund === 'zeit' ? 'Der Bau hat zu lange gedauert.' : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' })
-      return r.code === 0 && existsSync(spiel.programm) ? erg({ ok: true }) : erg({ meldung: logGrund(r.log), fehler: logFehler(r.log) })
+      const schritte = [(art === 'szene' || szeneAlt(root, spiel)) && spiel.szeneMethode, art === 'bauen' && spiel.bauMethode].filter(Boolean)
+      for (const m of schritte) {
+        const r = await batch(root, ['-quit', '-executeMethod', m], { signal, timeout, env })
+        if (r.grund) return erg({ meldung: r.grund === 'zeit' ? 'Der Bau hat zu lange gedauert.' : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' })
+        if (r.code !== 0) return erg({ meldung: logGrund(r.log), fehler: logFehler(r.log) })
+      }
+      return art === 'szene' || existsSync(spiel.programm) ? erg({ ok: true }) : erg({ meldung: 'Unity hat kein Programm geschrieben.' })
     }
     const id = Date.now().toString(36) + randomBytes(3).toString('hex'), dir = hubDir(root), antwort = join(dir, `ergebnis-${id}.json`)
     const a = { id, art, slug: spiel?.name || '', szene: spiel?.szene || '', ausgabe: spiel?.programm || '' }

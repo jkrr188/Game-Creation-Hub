@@ -47,7 +47,7 @@ process.stdin.on('end', async () => {
     process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result }))
     return
   }
-  if (input.includes('FEHLER')) { process.stderr.write('Please run /login'); process.exit(1) }
+  if (input.includes('FEHLER') && !input.includes('UKAPUTT')) { process.stderr.write('Please run /login'); process.exit(1) }
   // Erlaubte Werkzeuge (zwischen --allowedTools und der nächsten Option); Plan-Aufruf = ohne Edit-Rechte
   const ai = args.indexOf('--allowedTools'), allowed = []
   if (ai >= 0) for (let i = ai + 1; i < args.length && !args[i].startsWith('--'); i++) allowed.push(args[i])
@@ -96,6 +96,11 @@ process.stdin.on('end', async () => {
   // Pipeline-Test (FAKE_AENDERT=1, AENDERT im Auftrag oder „Beheben“): jeder Bau ändert eine Datei, außer bei NURFRAGE oder in einer
   // Runde nach NURRUNDE1. Ordner „assets“, weil der Dienst dafür die Seite nicht neu lädt.
   if ((process.env.FAKE_AENDERT || input.includes('AENDERT') || /^## Auftrag\nFertig-Checkliste/m.test(input)) && !input.includes('NURFRAGE') && !(input.includes('NURRUNDE1') && !weg)) { mkdirSync('games/assets', { recursive: true }); appendFileSync('games/assets/__probe__.txt', Date.now() + '\n') }
+  // Unity-Test: ändert ein Skript des aktiven Unity-Spiels; UKAPUTT baut in Runde 1 einen C#-Fehler ein, die Prüf-Runde behebt ihn
+  if (/UMACHT|UKAPUTT/.test(input)) {
+    const ordner = (String(arg('--append-system-prompt') || '').match(/Aktives Spiel: (unity\/[^ ]+\/) /) || [])[1]
+    if (ordner) writeFileSync(ordner + 'Skripte/Test.cs', input.includes('UKAPUTT') && !/^## (Prüf|Blick)-Runde$/m.test(input) ? '// CSFEHLER\n' : `// ${Date.now()}\n`)
+  }
   // Messlatte-Test: kleine, baubare Änderung am aktiven Spiel (aus dem Systemprompt des Hubs)
   if (input.includes('MESSLATTE')) {
     const slug = (String(arg('--append-system-prompt') || '').match(/Aktives Spiel: games\/([a-z0-9][a-z0-9-]*)\/game\.js/) || [])[1]

@@ -5,11 +5,11 @@
 //   node tools/unity/hub.mjs suchen modell|material|himmel <englisches Wort …>
 //   node tools/unity/hub.mjs holen <id> <spiel> [1k|2k|4k]     CC0 von Poly Haven → Assets/Spiele/<spiel>/CC0/<id>/
 //   node tools/unity/hub.mjs material [suchwort]  ·  material <id> <spiel>    eingebaute Bibliothek → Texturen/<id>/
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, mkdirSync } from 'node:fs'
 import { join, resolve, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { finde, liste, kopiereMaterial } from './projekt.mjs'
-import { auftrag, ergebnisText, pruefe } from './editor.mjs'
+import { auftrag, atomar, ergebnisText, pruefe } from './editor.mjs'
 import { suchen, holen } from './cc0.mjs'
 
 const ROOT = resolve(process.env.SPIELWERK_ROOT || join(dirname(fileURLToPath(import.meta.url)), '../..'))
@@ -25,7 +25,10 @@ try {
   if (befehl === 'kompilieren') { const r = await lauf({ art: 'kompilieren' }); aus(`Kompiliert ohne Fehler (${r.sekunden} s).`) }
   if (befehl === 'szene') { const r = await lauf({ art: 'szene', spiel: spielVon(rest[0]) }); aus(`Szene gebaut (${r.sekunden} s). ${r.meldung}`) }
   if (befehl === 'fotos') {
-    const s = spielVon(rest[0]), r = await lauf({ art: 'bauen', spiel: s }), out = join(ROOT, '.spielwerk/unity/fotos', s.slug)
+    const zeit = Date.now(), s = spielVon(rest[0]), r = await lauf({ art: 'bauen', spiel: s }), out = join(ROOT, '.spielwerk/unity/fotos', s.slug)
+    // Bau-Zeitpunkt für den Dienst: ohne weitere Änderung baut er danach nicht noch einmal
+    const st = join(process.env.SPIELWERK_STATE || join(ROOT, '.spielwerk'), 'unity')
+    mkdirSync(st, { recursive: true }); atomar(join(st, `stand-${s.slug}.json`), { zeit, sekunden: r.sekunden })
     console.log(`Gebaut (${r.sekunden} s). ${r.meldung}`)
     const b = await pruefe(finde(ROOT, s.id), { out, signal: ac.signal })
     if (b.verfuegbar === false) aus('Keine Bilder: ' + b.grund, 1)

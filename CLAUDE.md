@@ -22,6 +22,11 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 - `node tools/unity/export-haeuserkampf.mjs` schreibt Straße, Waffen, Gegner und Missionen nach `unity/GameCreationHub/Assets/Daten/haeuserkampf/` (Meter, X = Ost, Z = Nord); nach Änderungen am Häuserkampf neu laufen lassen. Ebenso `export-motocross.mjs` (Strecke, Höhenkarte 0,5 m, Fahrwerte → `Assets/Daten/motocross/`) nach Änderungen an `games/dreckflug-mx` oder `src/kit/moto/strecke.js`. Test `tests/unity.mjs`.
 - Bauen, Bilder, Bildrate ohne Fenster: `unity/README.md`. Freies Material für Motocross: `Assets/Spiele/motocross/Material/liste.json`; Motorklang: `Assets/Basis/Ton/`.
 
+- Unity im Hub: Kennung `unity-<slug>`, Spiel = Ordner mit `spiel.json` in `Assets/Spiele/` (Felder in `tools/unity/projekt.mjs`, `programm`/`bauen`/`szeneBauen` nur für Spiele mit eigenem Bau-Skript). „Neues Spiel“ macht ein Unity-Spiel aus `tools/unity/vorlage/`, Browser bleibt wählbar.
+- Einzige Stelle, die Unity startet: `tools/unity/editor.mjs` (offener Editor über Dateien in `Library/Hub/`, sonst `-batchmode`); Gegenstück in Unity: `Assets/Basis/Hub/` (Bau-Werkzeug, Prüflauf mit Bildern, Regler, Szenen-Helfer). `tools/unity/dienst.mjs` = `/api/unity*`.
+- Chat bei Unity-Spielen: eigene Texte `tools/unity/vorlagen/`, Schreibrecht nur auf `Assets/Spiele|Basis|Daten` (nicht `Basis/Hub`), Bash nur `node tools/unity/hub.mjs …` (kompilieren, szene, fotos, suchen, holen, material). Doku für den Hub-Claude: `docs/unity-api.md`. Eigene Checkliste `UNITY_PUNKTE`. `Erzeugt/` ist nie im Repo, der Bauplan baut die Szene neu.
+- Tests ohne Unity: `tests/unity-dienst.mjs` (Ersatz-Editor `tests/fixtures/fake-unity.mjs`, `SPIELWERK_UNITY=<Pfad>` erzwingt einen Editor), `tests/e2e/unity-hub.mjs`.
+
 ## Spiel bauen oder ändern – zuerst lesen
 **Lies zuerst `docs/kit-api.md` und das passende Rezept in `docs/rezepte/`; `src/kit` nur bei Bedarf.**
 - `games/<slug>/game.js`: Spec (Teile per ID) + Hooks (`on:`). Neues Spiel: `docs/rezepte/neues-spiel.md` (Vorlage `games/_vorlage/`, Eintrag in `src/hub/main.js`).
