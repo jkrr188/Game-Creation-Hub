@@ -285,6 +285,7 @@ namespace Sternensprung
                 var wackel = ruettel > 0 ? new Vector3(Mathf.Sin(uhr * 71), Mathf.Sin(uhr * 83 + 1), Mathf.Sin(uhr * 64 + 2)) * (ruettel * ruettel * .16f) : Vector3.zero;
                 kamera.transform.SetPositionAndRotation(sicht.ort + wackel, Quaternion.LookRotation(sicht.blick - sicht.ort));
                 kamera.fieldOfView = sicht.sichtfeld;
+                LaubFrei(kamera.transform.position, p + Vector3.up * 1.1f);
             }
             ruettel = Mathf.Max(0, ruettel - dt * 3.5f);
             if (vorspiel == null) Gamepad.current?.SetMotorSpeeds(ruettel * .6f, ruettel * .4f + (h.dashRest > 0 ? .25f : 0));

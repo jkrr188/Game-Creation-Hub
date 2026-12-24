@@ -32,19 +32,19 @@ namespace Sternensprung
             "mittag" => new()
             {
                 sonne = new(47, 218, 0), licht = "#fff0d6", oben = "#2f8af0", mitte = "#8fd2fb", saum = "#dcefF6", unten = "#cfe2ee", wolkeHell = "#ffffff", wolkeDunkel = "#9db8d6",
-                dunst = "#dcebf6", meer = "#ffffff", meerTief = "#b4d0f0", lux = 72000, himmel = 23000, sicht = 1500, waerme = 3, belichtung = .35f, kontrast = 5, saettigung = 6,
+                dunst = "#dcebf6", meer = "#ffffff", meerTief = "#6f9fe0", lux = 72000, himmel = 23000, sicht = 1500, waerme = 3, belichtung = .3f, kontrast = 13, saettigung = 16,
                 menge = .50f, scheibe = 60, glut = .5f, hell = new(12.6f, 14.6f), voegel = 9,
             },
             "daemmerung" => new()
             {
                 sonne = new(13, 236, 0), licht = "#ff9a63", oben = "#1f2450", mitte = "#5a4680", saum = "#f0805a", unten = "#5a4a78", wolkeHell = "#c4687a", wolkeDunkel = "#2a2648",
-                dunst = "#a888b0", meer = "#c4b4dc", meerTief = "#4a4a88", lux = 11000, himmel = 2600, sicht = 700, waerme = 4, belichtung = .1f, kontrast = 8, saettigung = 6,
+                dunst = "#a888b0", meer = "#c4b4dc", meerTief = "#4a4a88", lux = 13000, himmel = 4200, sicht = 900, waerme = -2, belichtung = .75f, kontrast = 6, saettigung = 4,
                 menge = .66f, scheibe = 22, glut = .8f, hell = new(9, 11.4f), sturm = true, voegel = 5,
             },
             "sternennacht" => new()
             {
                 sonne = new(36, 206, 0), licht = "#b8ccff", oben = "#070d2c", mitte = "#16285e", saum = "#4a63a8", unten = "#243566", wolkeHell = "#7f96d8", wolkeDunkel = "#121a40",
-                dunst = "#6a82c8", meer = "#c4d2ff", meerTief = "#26346e", lux = 1100, himmel = 330, sicht = 900, waerme = -8, belichtung = .55f, kontrast = 7, saettigung = 8,
+                dunst = "#6a82c8", meer = "#c4d2ff", meerTief = "#1c2a66", lux = 1100, himmel = 420, sicht = 900, waerme = -8, belichtung = .8f, kontrast = 5, saettigung = 8,
                 menge = .36f, scheibe = 40, glut = .35f, hell = new(5.6f, 7.4f), nacht = true, voegel = 0,
             },
             _ => new()

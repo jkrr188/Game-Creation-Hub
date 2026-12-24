@@ -99,7 +99,7 @@ namespace Sternensprung
                     Laufe(Mathf.Min(Time.unscaledDeltaTime, .1f)); FrameTimingManager.CaptureFrameTimings();
                     yield return null;
                     dt.Add(Time.unscaledDeltaTime * 1000);
-                    if (FrameTimingManager.GetLatestTimings(1, ft) > 0 && ft[0].gpuFrameTime > 0) gpu.Add(ft[0].gpuFrameTime);
+                    if (FrameTimingManager.GetLatestTimings(1, ft) > 0 && ft[0].gpuFrameTime is > 0 and < 1000) gpu.Add(ft[0].gpuFrameTime);
                 }
                 float mittel = dt.Average(); dt.Sort();
                 zeilen.Add(string.Format(CultureInfo.InvariantCulture, "MESSUNG {0} {1:0.0} s: {2:0.0} Bilder/s im Mittel, langsamstes 1 % {3:0.0} Bilder/s, GPU {4:0.00} ms, {5}, Portal {6}", level[l].name, lauf.zeit,

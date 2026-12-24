@@ -45,7 +45,7 @@ Shader "Sternensprung/Wolken"
         float4 b = SAMPLE_TEXTURE2D(_Bild, sampler_Bild, i.uv); float2 q = b.rg * 2 - 1;
         float3 n = normalize(UNITY_MATRIX_V[0].xyz * q.x + UNITY_MATRIX_V[1].xyz * q.y + v * sqrt(saturate(1 - dot(q, q))));
         float a = b.a * i.farbe.a * saturate((tief - i.cs.w) / _Weich) * saturate((i.cs.w - 2) / 10), c0 = dot(-v, zur), p = min(.64 / pow(max(1.36 - 1.2 * c0, .01), 1.5), 5);
-        float3 f = max(0, EvaluateAmbientProbe(n)) * belichtet * lerp(_Schatten.rgb, 1, saturate(n.y * .5 + .6)) + sonne * (saturate(dot(n, zur) * .6 + .4) * .26 + p * _Glut * .08 * exp(-2 * b.b));
+        float3 f = max(0, EvaluateAmbientProbe(n)) * belichtet * lerp(_Schatten.rgb, 1, saturate(n.y * .5 + .85)) + sonne * (saturate(dot(n, zur) * .6 + .4) * .40 + p * _Glut * .08 * exp(-2 * b.b));
         f *= _Farbe.rgb; EvaluateAtmosphericScattering(o, v, nf, no); f = f * (1 - no) + nf; return float4(f * a, a);
     }
     ENDHLSL
