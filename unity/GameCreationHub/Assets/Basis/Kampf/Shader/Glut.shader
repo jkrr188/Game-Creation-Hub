@@ -28,12 +28,12 @@ Shader "Basis/Glut"
         if (_Punkt > .5)
         {
             float2 e = i.uv.xy * 2 - 1; float a = saturate(1 - abs(e.x)) * saturate((1 - abs(e.y)) * 4) * i.farbe.a;
-            return float4(Heiss(i.farbe.r) * _Nits * a * GetCurrentExposureMultiplier(), 0);
+            return float4(Heiss(i.farbe.r) * _Nits * a * min(GetCurrentExposureMultiplier(), .0016) /* nachts nicht das ganze Bild ausbrennen */, 0);
         }
         float4 b = lerp(SAMPLE_TEXTURE2D(_Bild, sampler_Bild, i.uv.xy), SAMPLE_TEXTURE2D(_Bild, sampler_Bild, i.uv.zw), i.misch);
         float tief = LinearEyeDepth(LoadCameraDepth(i.cs.xy), _ZBufferParams), a = b.a * i.farbe.a * saturate((tief - i.cs.w) / _Weich);
         float h = saturate(i.farbe.r * (.55 + b.b * .9) - (1 - i.farbe.r) * .5);
-        return float4(Heiss(h) * _Nits * h * h * a * GetCurrentExposureMultiplier(), saturate(a * i.farbe.g));
+        return float4(Heiss(h) * _Nits * h * h * a * min(GetCurrentExposureMultiplier(), .0016) /* nachts nicht das ganze Bild ausbrennen */, saturate(a * i.farbe.g));
     }
     ENDHLSL
     SubShader

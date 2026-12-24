@@ -419,10 +419,18 @@ namespace Kampf
             }
         }
 
+        /// Wie weit öffnet sich das Auge in dieser Szene? Abends 1, in dunkler Nacht rund ein Zwanzigstel: Ein Schuss leuchtet
+        /// die Umgebung aus, brennt aber nicht das ganze Bild weiß
+        static float Augenmass()
+        {
+            var e = UnityEngine.Rendering.VolumeManager.instance.stack?.GetComponent<Exposure>();
+            return e == null ? 1 : Mathf.Clamp(Mathf.Pow(2, e.limitMax.value - 11.5f), .05f, 1);
+        }
         public void Leuchte(Vector3 p, float candela, float dauer, float weite)
         {
             if (!licht)
                 return;
+            candela *= Augenmass();
             ref var l = ref lichter[lichtNr = (lichtNr + 1) % LICHTER];
             l.l.transform.position = p;
             l.l.range = weite;
