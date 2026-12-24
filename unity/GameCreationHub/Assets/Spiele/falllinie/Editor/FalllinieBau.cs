@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 
 namespace Falllinie
 {
-    /// Baut die Szene der Falllinie neu: drei Abfahrten (Gelände, Weg und Wald aus FalllinieBild), Rad mit Fahrer, Geist, Licht, Kamera, Spiel.
+    /// Baut die Szene der Falllinie neu: drei Abfahrten (Gelände, Weg und Wald aus FalllinieBild), Rad mit Fahrer, Geist, Kamera, Staub, Spiel.
     /// Unity -batchmode -quit -projectPath . -executeMethod Falllinie.FalllinieBau.Bauen
     public static class FalllinieBau
     {
@@ -24,7 +24,7 @@ namespace Falllinie
                 welt.gameObject.SetActive(v == 0); // immer nur eine Welt an, Spiel.cs schaltet um
                 Debug.Log($"FALLLINIE {Strecke.NAMEN[v]}: {T.L:0} m, {T.Hoehenmeter:0} Höhenmeter, nach {uhr.Elapsed.TotalSeconds:0.0} s");
             }
-            var rad = FalllinieRad.Baue(wurzel); var geist = Geist(wurzel); Licht(wurzel, rad, geist, welten);
+            var rad = FalllinieRad.Baue(wurzel); var geist = Geist(wurzel); Aufbau(wurzel, rad, geist, welten);
             AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(szene, Szene); Debug.Log($"FALLLINIE fertig in {uhr.Elapsed.TotalSeconds:0.0} s");
         }
 
@@ -41,13 +41,12 @@ namespace Falllinie
             r.gameObject.SetActive(false); return r;
         }
 
-        static void Licht(Transform w, Rad rad, Rad geist, GameObject[] welten)
+        /// Sonne und Himmel bringt jede Welt selbst mit (FalllinieBild.Baue), hier nur Kamera, Staub und Spiel
+        static void Aufbau(Transform w, Rad rad, Rad geist, GameObject[] welten)
         {
-            // Dasselbe warme Abendlicht wie beim Motocross (gefällt j), etwas höher, damit es zwischen die Bäume reicht. Die Sonne steht schräg hinter dem Fahrer
-            Stimmung.Baue(w, Aus, new() { sonne = new(24, 48, 0), farbe = new(1, .82f, .62f), lux = 46000, himmel = 7500, sicht = 700, nebelboden = 0, nebelhoehe = 160, waerme = 5, schatten = 120, belichtung = .35f, hell = new(9.8f, 13.4f) });
             var k = new GameObject("Kamera") { tag = "MainCamera" }; k.transform.SetParent(w); var c = k.AddComponent<Camera>(); c.nearClipPlane = .08f; c.farClipPlane = 4000; k.AddComponent<AudioListener>(); Stimmung.Kamera(k);
             var s = new GameObject("Spiel"); s.transform.SetParent(w); s.AddComponent<AudioSource>(); var klang = s.AddComponent<Klang>(); var m = s.AddComponent<Spiel>();
-            m.rad = rad; m.geistRad = geist; m.kamera = c; m.klang = klang; m.welten = welten;
+            m.rad = rad; m.geistRad = geist; m.kamera = c; m.klang = klang; m.welten = welten; m.wirbel = FalllinieBild.Wirbel(w, c);
         }
 
         /// Bilder für die Prüfung im Hub: Ort und Ziel als Meter entlang des Wegs, quer und über dem Boden

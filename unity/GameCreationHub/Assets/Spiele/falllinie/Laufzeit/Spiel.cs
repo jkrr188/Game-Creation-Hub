@@ -23,6 +23,7 @@ namespace Falllinie
         public Rad rad, geistRad;
         public Camera kamera;
         public Klang klang;
+        public Wirbel wirbel;
         /// Je Abfahrt eine fertige Welt; nur die gewählte ist eingeschaltet
         public GameObject[] welten;
         public Werte werte = new();
@@ -192,7 +193,7 @@ namespace Falllinie
         }
         void Zeichne(float t, float dt)
         {
-            bild = Stand.Zwischen(vor, nun, t); bool sicht = ego && phase != Phase.Menue; rad.Zeige(bild, sicht, dt); Kamera(dt, false);
+            bild = Stand.Zwischen(vor, nun, t); bool sicht = ego && phase != Phase.Menue; rad.Zeige(bild, sicht, dt); Kamera(dt, false); if (wirbel) wirbel.Zeige(bild, T, dt);
             bool g = geistRad && geistAn && geist.Da && phase == Phase.Fahrt && start <= 0 && bot == null && fahrzeit < geist.Dauer; if (geistRad && geistRad.gameObject.activeSelf != g) geistRad.gameObject.SetActive(g);
             if (g) { var s = geist.Bei(fahrzeit); if ((s.ort - bild.ort).sqrMagnitude > 4 || !sicht) geistRad.Zeige(s, false, dt); else geistRad.gameObject.SetActive(false); }
             klang.Zeige(b, sicht, phase == Phase.Menue ? .25f : .8f, dt); wackel = Mathf.Max(0, wackel - dt * 2.5f); textZeit -= dt; text2Zeit -= dt; if (phase == Phase.Fahrt) hilfe -= dt;

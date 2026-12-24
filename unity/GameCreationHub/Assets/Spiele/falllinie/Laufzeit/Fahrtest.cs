@@ -123,7 +123,7 @@ namespace Falllinie
             foreach (var (name, tu) in new (string, Func<float, Steuer, Steuer>)[]
             {
                 ("Whip antippen", (q, e) => { e.lenken = q < .12f ? 1 : 0; return e; }), ("Whip 0,5 s halten", (q, e) => { e.lenken = q < .5f ? 1 : 0; return e; }), ("Whip nie loslassen", (q, e) => { e.lenken = 1; return e; }),
-                ("Whip hin und her", (q, e) => { e.lenken = (int)(q / .25f) % 2 == 0 ? 1 : -1; return e; }), ("Nase hoch halten", (q, e) => { e.gas = 1; return e; }), ("Nase runter halten", (q, e) => { e.gas = -1; return e; }),
+                ("Whip hin und her", (q, e) => { e.lenken = (int)(q / .25f) % 2 == 0 ? 1 : -1; return e; }), ("Nase hoch halten", (q, e) => { e.gas = q < .06f ? 0 : 1; return e; }), ("Nase runter halten", (q, e) => { e.gas = -1; return e; }),
             })
             {
                 var b = new Fahrwerk(T, w); var bot = new Bot(b); b.Setze(t.s - 30, t.vRoll); b.tor = 99; float luft = 0, max = 0, wann = 0, rest = 0, nase = 0; Flugbericht q = default; bool da = false; b.Landung += l => { q = l; da = true; };
