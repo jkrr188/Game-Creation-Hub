@@ -625,3 +625,8 @@ Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. P
 - Lizenztext CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
 - Panzerung, Waffen, Cockpit, Arena, Tribünen, Kran, Presse: eigener Code, MIT. `Texturen/` (blech, spuren, arena_maske, banner, warn, fass, anzeigen): erzeugt mit `unity/werkzeuge/derby/arena.py`, erfundene Marken – CC0
 - Böden, Rost, Beton, Stoffe, Himmel, Rauch, Feuer, Staub: Textur-Bibliothek und Unity-Fassungen Häuserkampf und Motocross (Quellen oben), nicht kopiert
+
+## Unity-Fassung Sternensprung (`unity/GameCreationHub/Assets/Spiele/sternensprung/`)
+
+- Pip, Inseln, Bäume, alle Bausteine, Himmel, Wolkenmeer, Wasserfälle, Vögel und Teilchen: eigener Code, MIT (Netze und Bilder werden beim Bau gerechnet, keine fremden Modelle)
+- Oberflächen (Normale, Rauheit) und Holz: Textur-Bibliothek `assets/library/` (CC0, Quellen oben), nicht kopiert
