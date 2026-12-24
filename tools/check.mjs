@@ -11,6 +11,7 @@ import { basename } from 'node:path'
 export const TESTS = [
   { file: 'tests/kit-kern.mjs', art: 'node' },
   { file: 'tests/taktik.mjs', art: 'node' },
+  { file: 'tests/stand-holen.mjs', art: 'node' },
   { file: 'tests/bot-kern.mjs', art: 'node' },
   { file: 'tests/viertel.mjs', art: 'node' },
   { file: 'tests/unity.mjs', art: 'node' },
@@ -55,6 +56,7 @@ const SPIEL_TESTS = { 'schrott-derby': ['hub'], 'dreckflug-mx': ['moto', 'hub', 
 export const MAP = [
   [/^(package(-lock)?\.json|tools\/check\.mjs|tests\/fixtures\/)/, '*', 'betrifft alle Tests'],
   [/^(docs\/|CLAUDE\.md$|README\.md$|LOKAL-STARTEN\.md$|CREDITS\.md$)/, ['docs'], 'Doku'],
+  [/^(start-spielwerk|tools\/stand-holen)\.sh$/, ['stand-holen'], 'Update beim Start'],
   [/^(\.gitignore|LICENSE|artifact\.json)$/, [], 'ohne Test'],
   [/^tests\/app-smoke\.mjs$/, ['app'], 'App-Start-Test'],
   [/^tests\/(e2e\/)?([\w-]+)\.mjs$/, m => BY_NAME[m[2]] ? [m[2]] : [], 'Test selbst geändert'],
