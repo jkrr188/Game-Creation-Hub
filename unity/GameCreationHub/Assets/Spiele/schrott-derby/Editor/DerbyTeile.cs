@@ -120,6 +120,10 @@ namespace Derby
             Stoffe.Glatt("lampen", "#e6d2a6", .9f, 0, x => { x.SetFloat("_Metallic", 0); Stoffe.Leuchtet(x, new Color(1, .72f, .38f), 1500); });
             Stoffe.Glatt("nadel", "#ff4a1c", .4f, 0, x => Stoffe.Leuchtet(x, new Color(1, .22f, .06f), 1800));
             Stoffe.Glatt("licht_weiss", "#fff2dc", .5f, 0, x => Stoffe.Leuchtet(x, new Color(1, .82f, .58f), 90000));
+            Stoffe.Lit("handschuh", Stoffe.Bib("innen", "leder"), .06f, new Color(.09f, .085f, .08f), .1f, .4f);
+            Stoffe.Lit("jacke", Stoffe.Bib("innen", "leder"), .09f, new Color(.42f, .26f, .15f), .1f, .4f);
+            Stoffe.Glatt("spiegel", "#8d949c", .97f, 1);
+            Stoffe.Glatt("ruecklicht", "#6a0c08", .85f, 0, x => { x.SetFloat("_Metallic", 0); Stoffe.Leuchtet(x, new Color(1, .06f, .03f), 5000); });
             Stoffe.Glatt("licht_rot", "#ff3018", .5f, 0, x => Stoffe.Leuchtet(x, new Color(1, .10f, .04f), 30000));
             Stoffe.Glatt("licht_fenster", "#ffcf8a", .5f, 0, x => Stoffe.Leuchtet(x, new Color(1, .60f, .26f), 5200));
             Stoffe.Glatt("birne", "#ffd9a0", .5f, 0, x => Stoffe.Leuchtet(x, new Color(1, .62f, .26f), 26000));

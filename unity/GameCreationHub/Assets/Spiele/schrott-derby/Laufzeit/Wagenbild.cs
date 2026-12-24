@@ -27,6 +27,9 @@ namespace Derby
         public int[] radNr = new int[0];
         public Transform lenkrad, turm, rohr, tachoNadel, drehNadel;
         public float lenkradNeigung = 24;
+        /// Nur in der Cockpit-Sicht: Handschuhe am Kranz, dahinter Ober- und Unterarm (links, rechts)
+        public Transform haende;
+        public Transform[] oberarme = new Transform[0], unterarme = new Transform[0];
         public Teil[] teile = new Teil[0];
         /// Netze, die sich verbeulen lassen (liegen alle am Ursprung des Wagens oder an einem Teil)
         public MeshFilter[] blech = new MeshFilter[0];
@@ -94,12 +97,37 @@ namespace Derby
                 if (laeufer[i]) laeufer[i].localRotation = Quaternion.Euler(d, 0, 0) * Quaternion.Euler(0, (k & 1) == 0 ? 180 : 0, 0);
             }
             if (lenkrad) lenkrad.localRotation = Quaternion.Euler(lenkradNeigung, 0, 0) * Quaternion.Euler(0, 0, -s.lenk * 5) * Quaternion.Euler(-lenkradNeigung, 0, 0);
+            if (innen) Arme(s.lenk * 5);
             if (turm) turm.localRotation = Quaternion.Euler(0, s.turm, 0);
             if (rohr) rohr.localRotation = Quaternion.Euler(-s.turmHoch, 0, 0);
             if (tachoNadel) tachoNadel.localRotation = Quaternion.Euler(0, 0, 135 - 270 * Mathf.Clamp01(Mathf.Abs(s.tempo) * 3.6f / 240));
             if (drehNadel) drehNadel.localRotation = Quaternion.Euler(0, 0, 135 - 270 * Mathf.Clamp01(.11f + s.drehzahl * .72f));
             Klappern(s);
             Qualmen(s.schaden, dt);
+        }
+
+        /// Die Hände wandern bis gut 30 Grad mit, danach läuft der Kranz durch die Handschuhe. Maße der Arme wie bei der Rallye
+        void Arme(float rad)
+        {
+            if (!haende || oberarme.Length < 2 || unterarme.Length < 2) return;
+            const float OBEN = .29f, UNTEN = .27f;
+            haende.localRotation = Quaternion.Euler(lenkradNeigung, 0, 0) * Quaternion.Euler(0, 0, -26 * (float)Math.Tanh(rad / 48));
+            for (int i = 0; i < 2; i++)
+            {
+                float seite = i == 0 ? -1 : 1;
+                var griff = Quaternion.Euler(0, 0, seite * 14) * new Vector3(seite * .225f, -.023f, -.160f);
+                Vector3 h = haende.localPosition + haende.localRotation * griff, a = haende.localPosition + new Vector3(seite * .20f, -.10f, -.60f), d = h - a;
+                float l = Mathf.Min(d.magnitude, OBEN + UNTEN - .004f);
+                d = d.normalized;
+                float x = (OBEN * OBEN - UNTEN * UNTEN + l * l) / (2 * l), hoch = Mathf.Sqrt(Mathf.Max(0, OBEN * OBEN - x * x));
+                var knick = new Vector3(seite * .75f, -.65f, -.1f);
+                knick = (knick - d * Vector3.Dot(knick, d)).normalized;
+                var e = a + d * x + knick * hoch;
+                oberarme[i].localPosition = a;
+                oberarme[i].localRotation = Quaternion.FromToRotation(Vector3.up, e - a);
+                unterarme[i].localPosition = e;
+                unterarme[i].localRotation = Quaternion.FromToRotation(Vector3.up, h - e);
+            }
         }
 
         /// Lose Teile schlagen mit dem Tempo

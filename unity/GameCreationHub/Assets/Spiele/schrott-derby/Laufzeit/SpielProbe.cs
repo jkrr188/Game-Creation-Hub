@@ -43,19 +43,21 @@ namespace Derby
             /// Feste Kamera neben dem Wagen (rechts, hoch, vor), sonst die Spielkamera
             public Vector3? neben;
             public float fov;
+            /// Statt des Spielers einen anderen Wagen zeigen
+            public Func<Gefecht, Wagen> auf;
             /// So viele Bilder danach noch weiterlaufen, damit Feuer und Funken stehen
             public int nach;
         }
         static readonly Foto[] FOTOS =
         {
             new Foto { name = "start", wenn = _ => true, ab = 1, blick = Blick.Verfolger },
-            new Foto { name = "nah", wenn = _ => true, ab = 1.6f, neben = new Vector3(-3.4f, 1.15f, 3.9f), fov = 42 },
+            new Foto { name = "nah", wenn = _ => true, ab = 1.6f, neben = new Vector3(3.7f, 1.25f, 4.1f), fov = 42 },
             new Foto { name = "cockpit", wenn = g => g.Lebende > 0, ab = 4, blick = Blick.Cockpit },
             new Foto { name = "ramme", wenn = g => g.neu.Any(e => e.was == Was.Ramm && e.kraft > 11 && e.wagen.spieler), ab = 5, blick = Blick.Verfolger, nach = 6 },
             new Foto { name = "explosion", wenn = g => g.neu.Any(e => e.was == Was.Explosion && (e.ort - g.ich.f.p).magnitude < 26), ab = 9, blick = Blick.Verfolger, nach = 9 },
-            new Foto { name = "gegner", wenn = g => g.Lebende > 1, ab = 14, neben = new Vector3(4.6f, 1.6f, -5.5f), fov = 55 },
+            new Foto { name = "gegner", wenn = g => g.wagen.Any(w => !w.spieler && w.lebt && !w.einfahrt && (w.f.p - g.ich.f.p).magnitude < 16), ab = 14, neben = new Vector3(-3.6f, 2.6f, 6.2f), fov = 55, auf = g => g.wagen.Where(w => !w.spieler && w.lebt && !w.einfahrt).OrderBy(w => (w.f.p - g.ich.f.p).sqrMagnitude).FirstOrDefault() },
             new Foto { name = "oben", wenn = g => g.Lebende > 2, ab = 20, blick = Blick.Oben },
-            new Foto { name = "boss", wenn = g => g.wagen.Any(w => w.boss && w.lebt && !w.einfahrt && (w.f.p - g.ich.f.p).magnitude < 24), ab = 25, blick = Blick.Verfolger, nach = 2 },
+            new Foto { name = "boss", wenn = g => g.wagen.Any(w => w.boss && w.lebt && !w.einfahrt && (w.f.p - g.ich.f.p).magnitude < 24), ab = 25, neben = new Vector3(-4.2f, 2.0f, 8.5f), fov = 50, nach = 2, auf = g => g.wagen.FirstOrDefault(w => w.boss) },
             new Foto { name = "panorama", wenn = _ => true, ab = 30, neben = new Vector3(-16, 14, -24), fov = 58 },
         };
 
@@ -84,7 +86,7 @@ namespace Derby
                     if (!da && (G.zeit > grenze || G.zeit >= f.ab && f.wenn(G))) da = true;
                     if (da) warte--;
                     Zeichne(1, Gefecht.DT);
-                    if (f.neben != null) Fest(f.neben.Value, f.fov);
+                    if (f.neben != null) Fest(f.neben.Value, f.fov, f.auf?.Invoke(G) ?? G.ich);
                     // Vor dem Moment nur jedes vierte Bild zeichnen, sonst dauert es ewig
                     if (!da && ++still % 4 != 0 && G.zeit > 3) continue;
                     yield return null;
@@ -110,9 +112,9 @@ namespace Derby
             }
             Beenden();
         }
-        void Fest(Vector3 ab, float fov)
+        void Fest(Vector3 ab, float fov, Wagen wen)
         {
-            var s = bilder[G.ich].zeig;
+            var s = bilder[wen].zeig;
             var q = Quaternion.Euler(0, s.haltung.eulerAngles.y, 0);
             var o = s.ort + q * ab;
             float r = new Vector2(o.x, o.z).magnitude, R = arena.halbmesser - 1;
@@ -150,7 +152,7 @@ namespace Derby
                 FrameTimingManager.CaptureFrameTimings();
                 yield return null;
                 dt.Add(Time.unscaledDeltaTime * 1000);
-                if (FrameTimingManager.GetLatestTimings(1, ft) > 0 && ft[0].gpuFrameTime > 0) gpu.Add(ft[0].gpuFrameTime);
+                if (FrameTimingManager.GetLatestTimings(1, ft) > 0 && ft[0].gpuFrameTime is > 0 and < 1000) gpu.Add(ft[0].gpuFrameTime);
             }
             float mittel = dt.Average();
             dt.Sort();

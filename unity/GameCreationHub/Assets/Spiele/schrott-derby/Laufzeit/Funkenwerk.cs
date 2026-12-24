@@ -288,10 +288,10 @@ namespace Derby
                 ref var s = ref striche[i];
                 if (!s.an) continue;
                 s.zeit += dt;
-                float kopf = Mathf.Min(s.weit, s.zeit * 420 + 3), ende = Mathf.Max(0, kopf - 14);
+                float kopf = Mathf.Min(s.weit, s.zeit * 420 + 3), ende = Mathf.Max(0, kopf - 9);
                 if (ende >= s.weit - .5f || s.zeit > .35f) { s.an = false; s.t.gameObject.SetActive(false); continue; }
                 s.t.position = s.von + s.dir * ende;
-                s.t.localScale = new Vector3(.05f, .05f, kopf - ende);
+                s.t.localScale = new Vector3(.028f, .028f, kopf - ende);
             }
             for (int i = 0; i < BLITZE; i++)
             {

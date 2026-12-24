@@ -10,6 +10,9 @@ Shader "Sternensprung/Wolken"
     }
     HLSLINCLUDE
     #pragma target 4.5
+    #define DIRECTIONAL_SHADOW_LOW
+    #define PUNCTUAL_SHADOW_LOW
+    #define AREA_SHADOW_MEDIUM
     #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/LightLoop/HDShadow.hlsl"

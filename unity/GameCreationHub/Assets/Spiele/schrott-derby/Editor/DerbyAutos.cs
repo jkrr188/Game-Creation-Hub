@@ -116,6 +116,7 @@ namespace Derby
         {
             b.Modell("karosse", b.wurzel);
             var glas = b.Modell("glas", b.wurzel, default, false);
+            Ruecklichter(glas);
             b.aussen.Add(glas);
             b.Raeder("rad", "rad", new[] { b.mass.achse, -b.mass.achse }, new[] { 0, 1 });
 
@@ -189,10 +190,47 @@ namespace Derby
             // Fahrer nur von außen, Cockpit nur von innen
             b.aussen.Add(Fahrer(b, new(-.42f, .44f, -.28f), new(-.42f, .93f, .10f)));
             Cockpit(b);
-            Lenkrad(b, new(-.42f, .93f, .16f), 22);
-            b.bild.auge = Leer("Auge", b.wurzel, new(-.40f, 1.165f, -.16f));
+            Lenkrad(b, KRANZ, 15);
+            Haende(b, KRANZ);
+            b.bild.auge = Leer("Auge", b.wurzel, new(-.44f, 1.165f, -.18f));
         }
 
+        /// Das Modell kennt nur eine Lampenfarbe: alles hinter der Mitte leuchtet rot
+        static void Ruecklichter(GameObject o)
+        {
+            var r = o.GetComponent<MeshRenderer>();
+            var stoff = r.sharedMaterials;
+            int nr = System.Array.FindIndex(stoff, m => m && m.name == "lampen");
+            if (nr < 0) return;
+            var m = o.GetComponent<MeshFilter>().sharedMesh;
+            var v = m.vertices;
+            var t = m.GetTriangles(nr);
+            var vorn = new List<int>();
+            var hinten = new List<int>();
+            for (int i = 0; i < t.Length; i += 3) (v[t[i]].z < 0 ? hinten : vorn).AddRange(new[] { t[i], t[i + 1], t[i + 2] });
+            m.subMeshCount = stoff.Length + 1;
+            m.SetTriangles(vorn, nr);
+            m.SetTriangles(hinten, stoff.Length);
+            EditorUtility.SetDirty(m);
+            r.sharedMaterials = stoff.Append(Stoffe.Hol("ruecklicht")).ToArray();
+        }
+
+        /// Handschuhe und Arme kommen aus dem Cockpit der Rallye, der Kranz ist gleich groß
+        static void Haende(Bau b, Vector3 am)
+        {
+            var teile = Glb.Lies("Assets/Spiele/rallye/Modelle/rallyeauto.glb").ToDictionary(t => t.name);
+            var alle = Leer("Arme", b.wurzel);
+            b.innen.Add(alle.gameObject);
+            Transform Teil(string n, Transform an) => Ding(n, an, Lege(teile[n].mesh), teile[n].mats.Select(m => m switch { "handschuh" => "handschuh", "handschuh_grau" or "handschuh_rot" => "leder", _ => "jacke" }).ToArray()).transform;
+            b.bild.haende = Leer("Hände", alle, am);
+            Teil("hand_l", b.bild.haende);
+            Teil("hand_r", b.bild.haende);
+            b.bild.oberarme = new[] { Teil("oberarm", alle), Teil("oberarm", alle) };
+            b.bild.unterarme = new[] { Teil("unterarm", alle), Teil("unterarm", alle) };
+        }
+
+        /// Mitte des Lenkradkranzes: das Modell hat links einen Hebel, sein Mittelpunkt liegt daneben
+        static readonly Vector3 KRANZ = new(-.4475f, .93f, .154f);
         static void Lenkrad(Bau b, Vector3 am, float neigung)
         {
             b.bild.lenkrad = Leer("Lenkrad", b.wurzel, am);
@@ -224,7 +262,7 @@ namespace Derby
             foreach (float x in new[] { -.02f, .34f }) Platte(n, "rostig", new(x, 1.205f, .44f), new(.022f, .46f, .012f), Dreh(-56, 180, 0), 2);
             // Innenspiegel
             n.Kasten("schwarz", new(.02f, 1.275f, .30f), new(.24f, .062f, .025f), .012f);
-            n.Kasten("muscle_chrom", new(.02f, 1.275f, .285f), new(.215f, .045f, .004f));
+            n.Kasten("spiegel", new(.02f, 1.275f, .285f), new(.215f, .045f, .004f));
             Ding("Blech", o, n);
             // Rundinstrumente: links Tempo, rechts Drehzahl
             var uhren = Leer("Uhren", o, new(-.42f, .972f, .386f), Dreh(-18, 180, 0));
