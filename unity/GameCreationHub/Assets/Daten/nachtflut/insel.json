@@ -1,5 +1,5 @@
 {
- "hinweis": "Erzeugt von tools/unity/export-nachtflut.mjs – nicht von Hand ändern. Unity: X = Ost, Y = oben, Z = Nord, Meter, Grad.",
+ "hinweis": "Quelle der Schauplätze (früher aus dem Browser-Spiel erzeugt). Unity: X = Ost, Y = oben, Z = Nord, Meter, Grad.",
  "halb": 37,
  "rand": 37,
  "meer": -0.08,

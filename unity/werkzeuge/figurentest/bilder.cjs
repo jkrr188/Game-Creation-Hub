@@ -1,5 +1,5 @@
 // Haltungen aus posen.json mit three.js ansehen: node bilder.cjs <Modelle> <posen.json> <zielordner> [reihe …] [--nah] [--winkel=grad]
-// Braucht playwright (global) und three aus node_modules des Hubs
+// Braucht playwright (global) und three (nicht mehr dabei: `npm i --no-save three@0.187.0`)
 const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright'), http = require('http'), fs = require('fs'), path = require('path')
 const [M, posen, ziel, ...rest] = process.argv.slice(2), nah = rest.includes('--nah'), winkel = +(rest.find(a => a.startsWith('--winkel='))?.slice(9) ?? 25), stufe = +(rest.find(a => a.startsWith('--stufe='))?.slice(8) ?? 0), hub = path.resolve(__dirname, '../../..'), P = JSON.parse(fs.readFileSync(posen)), reihen = rest.filter(a => !a.startsWith('--')); if (!reihen.length) reihen.push(...Object.keys(P))
 const N = process.env.THREE || '/home/user/Game-Creation-Hub/node_modules'

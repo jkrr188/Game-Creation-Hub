@@ -1,14 +1,13 @@
-// Unity-Spiele im Hub: Bühne mit Vorschaubild und Knöpfen statt WebGL-Vorschau. Das Spiel selbst läuft in einem eigenen Fenster.
-// Daten kommen vom lokalen Dienst (GET /api/unity, Ereignis „unity“ über „spielwerk:server“). Ohne Dienst gibt es keine Unity-Spiele.
+// Unity-Spiele im Hub: Bühne mit Vorschaubild und Knöpfen. Das Spiel selbst läuft in einem eigenen Fenster.
+// Daten kommen vom lokalen Dienst (GET /api/unity, Ereignis „unity“ über „spielwerk:server“).
 import { starteBereiche, suchbareReiter, aktiverReiter, zeigeReiter, zeigeSuchbar, zeigeTreffer } from './bereiche.js'
+import { einstellungen } from './einstellungen.js'
 import { mountTune, setupSearch, setPath, getPath, same } from './tune.js'
 
 const TOKEN = document.querySelector('meta[name=spielwerk-token]')?.content
 const $ = id => document.getElementById(id)
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
 const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
-
-export const istUnity = id => typeof id === 'string' && id.startsWith('unity-')
 
 export async function unityApi(weg, data, signal) {
   try {
@@ -18,9 +17,8 @@ export async function unityApi(weg, data, signal) {
   } catch { return { error: 'Der Dienst antwortet nicht.' } }
 }
 
-// Stand aller Unity-Spiele oder null (Online-Hub, alter Dienst, keine Antwort). Der Start des Hubs wartet höchstens 3 s darauf.
+// Stand aller Unity-Spiele oder null (keine Antwort in 3 s)
 export async function ladeUnity() {
-  if (!TOKEN) return null
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 3000)
   const r = await unityApi('', null, ac.signal)
   clearTimeout(t)
@@ -28,19 +26,25 @@ export async function ladeUnity() {
 }
 export const bildUrl = s => s.bild ? `/api/unity/bild?game=${encodeURIComponent(s.id)}&t=${encodeURIComponent(TOKEN)}&v=${encodeURIComponent(s.bildStand ?? 0)}` : ''
 
-// Spiel-Beschreibung in der Form der Browser-Spiele. Regler liegen unter „werte.“, damit ein Name wie „title“ nichts überschreibt.
+// Anderes Spiel öffnen: Wahl merken und Seite neu laden. false = der Browser lässt kein Speichern zu.
+export function waehleSpiel(id) {
+  try { sessionStorage.setItem('sw-play', id); localStorage.setItem('spielwerk-spiel', id) } catch { return false }
+  location.reload(); return true
+}
+
+// Beschreibung für Werkstatt und Chat. Regler liegen unter „werte.“, damit ein Name wie „title“ nichts überschreibt.
 export function unitySpec(s) {
-  const spec = { title: s.title, pitch: s.pitch || '', keys: s.tasten || [], runtime: 'unity', style: 'realistic', quality: 'high', camera: ['ego'], unity: s, werte: {} }
+  const spec = { title: s.title, pitch: s.pitch || '', keys: s.tasten || [], unity: s, werte: {} }
   spec.tune = (s.regler || []).map(({ wert, ...r }) => { setPath(spec, 'werte.' + r.key, wert); return { ...r, key: 'werte.' + r.key } })
   return spec
 }
 
-export function starteUnity({ slug, game, games, rows, hud, settings }) {
-  let stand = game.unity, daten = { bereit: true }, meldung = '', wartet = false
+export function starteUnity({ slug, game, games, rows, hud, stand: anfang, app }) {
+  let stand = game.unity, daten = anfang, meldung = '', wartet = false
   const nameVon = id => games[id]?.title || 'ein anderes Spiel'
 
   // ---------- Bühne ----------
-  const stage = $('stage'); stage.classList.add('unity')
+  const stage = $('stage')
   const buehne = h('section', 'ubuehne'); buehne.id = 'unityStage'; buehne.setAttribute('aria-label', 'Unity-Spiel')
   const bild = h('img', 'ubild'); bild.id = 'unityBild'; bild.alt = ''; bild.hidden = true
   bild.onload = () => { bild.hidden = false }; bild.onerror = () => { bild.hidden = true }
@@ -74,15 +78,13 @@ export function starteUnity({ slug, game, games, rows, hud, settings }) {
   const api = { retune() { clearTimeout(werteUhr); werteUhr = setTimeout(sendeWerte, 150) } }
 
   // ---------- Leiste ----------
-  $('gameTitle').textContent = $('pitch').title = ''
   const sel = $('games'); sel.textContent = ''
-  for (const [k, v] of Object.entries(games)) { const o = h('option', null, v.unity ? v.title + ' · Unity' : v.title); o.value = k; o.selected = k === slug; sel.append(o) }
-  sel.onchange = () => { const k = sel.value; if (k === slug) return; try { sessionStorage.setItem('sw-play', k); localStorage.setItem('spielwerk-spiel', k) } catch { } location.reload() }
-  document.querySelector('.transport').hidden = true
+  for (const [k, v] of Object.entries(games)) { const o = h('option', null, v.title); o.value = k; o.selected = k === slug; sel.append(o) }
+  sel.onchange = () => { const k = sel.value; if (k !== slug) waehleSpiel(k) }
   let sucht = false
   const syncBar = () => { $('tuneBar').hidden = aktiverReiter()?.id !== 'tab-werte' || sucht || !rows.length }
   const tasten = game.keys.filter(k => Array.isArray(k) && k.length > 1)
-  starteBereiche({ ohneTasten: !tasten.length, ohneAussehen: true, lokal: true, wahl: syncBar })
+  starteBereiche({ ohneTasten: !tasten.length, wahl: syncBar })
   const kopf = h('section', 'tgroup'), body = h('div', 'tg-body')
   for (const [k, t] of tasten) {
     const row = h('div', 'trow krow'), lab = h('span', 'tl'), ctl = h('div', 'tctl kctl')
@@ -91,7 +93,7 @@ export function starteUnity({ slug, game, games, rows, hud, settings }) {
   }
   kopf.append(body); $('keymap').replaceChildren(kopf)
   const karte = $('spielBild'); karte.onload = () => { karte.hidden = false }; karte.onerror = () => { karte.hidden = true }
-  const tuneUI = mountTune($('tune'), $('tuneFoot'), rows, { slug, game, live: () => null, api: () => api, restart() { }, bar: $('tuneBar'),
+  const tuneUI = mountTune($('tune'), $('tuneFoot'), rows, { slug, game, api: () => api, bar: $('tuneBar'),
     datei: `unity/GameCreationHub/Assets/Spiele/${slug.replace(/^unity-/, '')}/werte.json`, name: r => r.key.slice('werte.'.length), onCompare: on => { $('abBadge').hidden = !on } })
   setupSearch($('setSearch'), $('setSearchX'), suchbareReiter().map(id => ({ pane: $(id.replace('tab-', 'pv-')), tab: $(id) })), on => { sucht = on; syncBar(); zeigeTreffer(on) })
   $('setSearch').addEventListener('input', () => {
@@ -103,10 +105,7 @@ export function starteUnity({ slug, game, games, rows, hud, settings }) {
     if (e.key !== '/' || e.ctrlKey || e.metaKey || e.target?.closest?.('input,textarea,select,[contenteditable]')) return
     e.preventDefault(); zeigeSuchbar(); $('setSearch').focus()
   })
-  $('settingsBtn').onclick = () => settings(slug, games)
-  $('perfState').textContent = 'Unity-Spiele rechnen in einem eigenen Fenster direkt auf deiner Grafikkarte.'
-  $('perfState').classList.add('ok')
-  for (const id of ['copyMetrics', 'forceWebgl', 'gpuMode']) $(id).hidden = true
+  $('settingsBtn').onclick = einstellungen
 
   // ---------- Anzeige ----------
   function lage() {
@@ -139,7 +138,7 @@ export function starteUnity({ slug, game, games, rows, hud, settings }) {
     editor.textContent = daten.editorOffen ? 'Unity ist offen' : 'In Unity öffnen'
     neu.hidden = !stand.gebaut && !stand.fehler; ende.hidden = !stand.laeuft; ende.disabled = wartet
     const dl = $('metrics'); dl.replaceChildren()
-    for (const [k, v] of [['Läuft in', 'Unity (eigenes Fenster)'], ['Unity', aus ? 'nicht bereit' : 'bereit'], ['Editor', daten.editorOffen ? 'offen' : 'zu'], ['Spiel', stand.laeuft ? 'läuft' : !stand.gebaut ? 'nicht gebaut' : stand.veraltet ? 'gebaut, nicht der neueste Stand' : 'gebaut']]) {
+    for (const [k, v] of [['Hub', app ? `Spielwerk-App ${app.version}${{ safe: ' (sicherer Grafik-Modus)', off: ' (Grafik-Extras aus)' }[app.gpuMode] || ''}` : 'Browser'], ['Unity', aus ? 'nicht bereit' : 'bereit'], ['Editor', daten.editorOffen ? 'offen' : 'zu'], ['Spiel', stand.laeuft ? 'läuft' : !stand.gebaut ? 'nicht gebaut' : stand.veraltet ? 'gebaut, nicht der neueste Stand' : 'gebaut']]) {
       const row = h('div', 'mrow'); row.append(h('dt', null, k), h('dd', null, v)); dl.append(row)
     }
   }
@@ -174,6 +173,5 @@ export function starteUnity({ slug, game, games, rows, hud, settings }) {
   unityApi('').then(uebernimm)
   if (rows.some(r => !same(getPath(game, r.key), r.def))) sendeWerte()
   $('loading').classList.add('hidden')
-  Object.assign(window.__hub, { ready: true, unity: () => ({ ...stand }), tune: () => tuneUI, gameDef: () => game, errors: () => [], laufzeit: () => 'unity' })
-  return tuneUI
+    return tuneUI
 }

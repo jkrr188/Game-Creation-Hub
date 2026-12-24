@@ -5,7 +5,7 @@ Winzige eingravierte Schriftzüge fallen weg. Aufruf: python3 unity/werkzeuge/mo
 import json, struct, pathlib
 import numpy as np
 W = pathlib.Path(__file__).resolve().parents[2]
-QUELLE = W / 'games/dreckflug-mx/assets/2-stroke-dirt-bike/model.glb'
+QUELLE = W / 'unity/werkzeuge/motorrad-quelle/model.glb'
 ZIEL = W / 'unity/GameCreationHub/Assets/Spiele/motocross/CCBY/motorrad.glb'
 STOFF = ['schwarzmetall', 'chrom', 'gold', 'kruemmer', 'kette', 'weiss', 'gummi', 'dunkelgrau', 'plastik', 'alu']
 b = QUELLE.read_bytes(); n = struct.unpack('<I', b[12:16])[0]; g = json.loads(b[20:20 + n]); B = b[28 + n:]

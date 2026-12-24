@@ -3,7 +3,7 @@ import { unityApi } from './unity.js'
 // Neue Spiele entstehen nur noch in Unity. Grundarten: [Kennung, Name]
 const GENRES = [['shooter', 'Shooter'], ['rennen', 'Rennen & Motorrad'], ['abenteuer', 'Abenteuer'], ['huepf', 'Hüpfspiel'], ['frei', 'Eigene Idee']]
 
-export function openStudio(api, initialIdea = '') {
+export function openStudio(initialIdea = '') {
   const box = document.createElement('dialog')
   box.className = 'studio'
   box.setAttribute('aria-labelledby', 'studioTitle')

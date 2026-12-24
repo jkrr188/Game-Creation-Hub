@@ -1,5 +1,7 @@
 # Etappe 1 – Häuserkampf-Kampagne
 
+> Veraltet: beschreibt den Hub mit Browser-Spielen, die am 24.12.2026 entfernt wurden (letzter Stand: Commit `5f1dc3b`).
+
 ## Vision
 Häuserkampf wird das Vorzeige-Spiel: Startbildschirm mit sechs Missionen und drei Schwierigkeitsgraden, ein Klick auf "Einsatz starten" (Ton, Musik und Maus-Fang im selben Klick), Sprinten, Rutschen und Lehnen, Waffen mit Wucht, Gegner, die als Trupp über ein echtes Wegenetz flankieren, Wertung mit Sternen, Freischaltungen und gespeicherter Fortschritt. Ein Bot spielt jede Mission durch und meldet Fehler, Schrittzeit und Bildrate.
 

@@ -2,8 +2,7 @@
 // Fragen zum Anklicken als JSON. Geht dabei etwas schief, gibt es einfach keine Fragen –
 // der Chat läuft dann direkt mit dem Auftrag weiter.
 import { spawn } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { finde } from './unity/projekt.mjs'
 
@@ -13,7 +12,7 @@ const ANZAHL = { '1-2': '1 bis 2', '3-4': '3 bis 4', viele: 'so viele wie wirkli
 // Hängt der Dienst an den Auftrag, wenn keine Rückfragen beantwortet wurden.
 export const ANNAHMEN = '(Hinweis vom Hub: Zu diesem Auftrag wurden keine Rückfragen beantwortet. Triff bei Unklarheiten selbst sinnvolle Annahmen und nenne sie am Ende deiner Antwort kurz in einer Zeile „Annahmen: …“. Gab es keine, lass die Zeile weg.)'
 const SYS = [
-  'Du bereitest einen Auftrag für Spielwerk vor, einen Baukasten für 3D-Spiele (Browser und Unity). Joni beschreibt, was sich an seinem Spiel ändern soll; danach setzt ein anderer Claude den Auftrag um.',
+  'Du bereitest einen Auftrag für den Game Creation Hub vor, eine Werkstatt für Unity-Spiele. Joni beschreibt, was sich an seinem Spiel ändern soll; danach setzt ein anderer Claude den Auftrag um.',
   'Stelle nur Rückfragen, deren Antwort das Ergebnis spürbar ändert und die sich nicht schon aus Auftrag, Spiel oder Gespräch ergeben. Frag nichts Technisches (Dateien, Code), sondern nach dem, was Joni im Spiel sehen und spüren will.',
   'Jede Frage: kurz, einfaches Deutsch, mit 2 bis 4 kurzen, klar verschiedenen Antworten zum Anklicken. „empfohlen“ ist die Nummer (ab 0) der Antwort, die du selbst nehmen würdest.',
   'Ist der Auftrag völlig eindeutig oder nur eine Frage an Claude, gib eine leere Liste zurück.',
@@ -68,12 +67,7 @@ export function createRueckfragen({ root, claude = 'claude', env = process.env, 
   if (claude.includes('/')) claude = resolve(root, claude) // Aufruf läuft in einem leeren Ordner
   function spiel(project) {
     const u = finde(root, project)
-    if (u) return [u.title + ' (Unity-Spiel)', u.pitch].filter(Boolean).join(' – ')
-    try {
-      const src = readFileSync(join(root, 'games', project, 'game.js'), 'utf8')
-      const pick = k => (src.match(new RegExp(`\\b${k}:\\s*(['"\`])((?:(?!\\1).){1,400})\\1`)) || [])[2] || ''
-      return [pick('title') || project, pick('pitch')].filter(Boolean).join(' – ')
-    } catch { return '' }
+    return u ? [u.title, u.pitch].filter(Boolean).join(' – ') : ''
   }
   // Gibt { result, stop } zurück. result löst immer auf: { fragen: [...] }, bei Fehlern mit leerer Liste und Grund.
   function ask({ text, project, stufe, context, verlauf }) {

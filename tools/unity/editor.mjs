@@ -161,11 +161,11 @@ export function starte(spiel, { log, werte, env = process.env, args = [] } = {})
 }
 
 // Prüflauf des echten Spiels: startet mit -hubPruefung, das Spiel fotografiert sich selbst und beendet sich (HubPruefung.cs).
-// → Bericht im Format der Fertig-Checkliste (wie tools/spielpruefung.mjs). Wirft nicht.
+// → Bericht für die Fertig-Checkliste (tools/checkliste.mjs). Wirft nicht.
 export async function pruefe(spiel, { out, signal, dauer = 12, tiefe = 'kurz', env = process.env } = {}) {
   const start = Date.now(), b = { version: 1, verfuegbar: true, slug: spiel.id, tiefe, bilder: [], pixel: {}, spielFehler: [] }
   const ende = o => Object.assign(b, o, { secs: Math.round((Date.now() - start) / 1000) })
-  const startet = (ok, fehler = null, ladeSek = null) => ({ ok, fehler, titel: spiel.title, laufzeit: 'unity', ladeSek })
+  const startet = (ok, fehler = null, ladeSek = null) => ({ ok, fehler, titel: spiel.title, ladeSek })
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY && !env.SPIELWERK_UNITY) return ende({ verfuegbar: false, grund: 'Kein Bildschirm da, das Spiel lässt sich nicht öffnen.' })
   mkdirSync(out, { recursive: true })
   const log = join(out, 'spiel.log'), bericht = join(out, 'spiel-bericht.json'); rmSync(bericht, { force: true })

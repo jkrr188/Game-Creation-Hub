@@ -12,7 +12,7 @@ Planen:
 - Dateien anderer Spiele werden nie geändert.
 Antwort: ein kurzer Satz, dann genau ein ```json Block in dieser Form (Texte je höchstens 300 Zeichen):
 ```json
-{ "ziel": "…", "typ": "{{typ}}", "spiel": {{spielJson}}, "laufzeit": "unity",
+{ "ziel": "…", "typ": "{{typ}}", "spiel": {{spielJson}},
   "schritte": [{ "was": "…", "dateien": ["{{ordner}}Skripte/…cs"] }],
-  "kitBausteine": [], "spielgefuehl": ["…"], "fertigWenn": ["…"], "risiken": ["…"] }
+  "spielgefuehl": ["…"], "fertigWenn": ["…"], "risiken": ["…"] }
 ```

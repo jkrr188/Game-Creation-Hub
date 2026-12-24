@@ -34,10 +34,10 @@ static class Los
         Console.WriteLine(fehler == 0 ? "ALLES GRÜN" : fehler + " FEHLER");
         return fehler == 0 ? 0 : 1;
     }
-    /// Dieselben Eingaben durch src/kit/foot/taktik.js (Node) und Taktik.cs: Jede Zahl muss gleich sein
+    /// Dieselben Eingaben durch taktik.js (Node) und Taktik.cs: Jede Zahl muss gleich sein
     static void GegenBrowser(string wurzel)
     {
-        string skript = "const { rollen, deckungsWert, trefferChance } = await import(process.env.WURZEL + '/src/kit/foot/taktik.js')" + @"
+        string skript = "const { rollen, deckungsWert, trefferChance } = await import(process.env.WURZEL + '/unity/werkzeuge/kampftest/taktik.js')" + @"
 let s = 1; const z = () => (s = s * 16807 % 2147483647) / 2147483647, r = (a, b) => a + z() * (b - a), typ = ['soldat', 'schwer', 'sturm', 'schild', 'schuetze']
 const aus = { chance: [], wert: [], rollen: [] }
 for (let i = 0; i < 400; i++) { const q = [r(0, 90), r(0, 9), r(0, 1), z() < .5 ? 1 : 0, r(0, 1), Math.floor(r(0, 4))]; aus.chance.push([...q, trefferChance({ dist: q[0], quer: q[1], deckung: q[2], supp: !!q[3], genau: q[4], salve: q[5] })]) }
@@ -73,7 +73,7 @@ console.log(JSON.stringify(aus))";
             int i = 0;
             foreach (var m in t) { zahl++; if (neu[i++].ToString().ToLowerInvariant() != (string)m["rolle"]) falsch++; }
         }
-        Console.WriteLine("\nGLEICH WIE IM BROWSER (src/kit/foot/taktik.js)");
+        Console.WriteLine("\nGLEICH WIE IM BROWSER (taktik.js)");
         Pruefe(chance < 1e-4f, $"Trefferchance: 400 Fälle, größte Abweichung {chance:E1}");
         Pruefe(wert < 1e-3f, $"Deckungswert: 2000 Fälle ({brauchbar} brauchbar), größte Abweichung {wert:E1}");
         Pruefe(falsch == 0, $"Rollen: 300 Trupps, {zahl} Mann, {falsch} anders verteilt");
