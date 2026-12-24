@@ -6,6 +6,23 @@ namespace Nachtflut
     /// Stoffnamen: holz, holz_alt, blech, beton, stahl, rost, lampe (warm), rot, relais, stein, kabel, gelb
     public static class InselTeile
     {
+        /// Netz fertigstellen. Stoffe mit „_hoch“ sind derselbe Stoff mit hochkant laufender Maserung (Bild um 90° gedreht)
+        public static Mesh AlsMesh(Netz n, string name, out string[] mats)
+        {
+            var m = n.AlsMesh(name, out mats);
+            var u = m.uv;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (!mats[i].EndsWith("_hoch")) continue;
+                mats[i] = mats[i].Substring(0, mats[i].Length - 5);
+                var fertig = new System.Collections.Generic.HashSet<int>();
+                foreach (int k in m.GetTriangles(i)) if (fertig.Add(k)) u[k] = new Vector2(u[k].y, u[k].x);
+            }
+            m.uv = u;
+            m.RecalculateTangents();
+            return m;
+        }
+
         /// Wand aus einzelnen Brettern von x0 bis x1 in der Ebene z, leicht versetzt, mit Fugen; hier und da ist eins abgebrochen
         static void Bretter(Netz n, float x0, float x1, float h, float z, int saat, float kaputt = .08f)
         {
@@ -15,7 +32,7 @@ namespace Nachtflut
                 float b = Mathf.Min(r.Z(.16f, .23f), x1 - x), oben = r.Ja(kaputt) ? r.Z(.55f, .9f) : 1;
                 n.versatz = new Vector2(r.Z(0, 5), r.Z(0, 5));
                 n.Push(Matrix4x4.TRS(new Vector3(x + b / 2, h * oben / 2, z + r.Z(-.012f, .012f)), Quaternion.Euler(0, 0, r.Z(-.5f, .5f)), Vector3.one));
-                n.Kasten(r.Ja(.3f) ? "holz_alt" : "holz", default, new Vector3(b - .012f, h * oben, .032f), .005f);
+                n.Kasten(r.Ja(.3f) ? "holz_alt_hoch" : "holz_hoch", default, new Vector3(b - .012f, h * oben, .032f), .005f);
                 n.Pop();
                 x += b;
             }
@@ -38,9 +55,9 @@ namespace Nachtflut
                 n.Kasten("holz_alt", new Vector3(2.34f, y, 0), new Vector3(.07f, .10f, 3.9f), .008f);
             }
             foreach (float x in new[] { -2.35f, 2.35f }) foreach (float z in new[] { -1.93f, 1.95f })
-                n.Kasten("holz_alt", new Vector3(x, 1.3f, z), new Vector3(.13f, 2.6f, .13f), .012f);
+                n.Kasten("holz_alt_hoch", new Vector3(x, 1.3f, z), new Vector3(.13f, 2.6f, .13f), .012f);
             foreach (float z in new[] { -1.93f, 0, 1.95f }) n.Kasten("holz_alt", new Vector3(0, 2.62f, z), new Vector3(5, .13f, .10f), .01f);
-            foreach (int s in new[] { -1, 1 }) n.Rohr("holz_alt", new Vector3(s * 2.33f, 1.9f, 1.95f), new Vector3(s * 1.75f, 2.58f, 1.95f), .035f, -1, 5);
+            foreach (int s in new[] { -1, 1 }) n.Rohr("holz_alt_hoch", new Vector3(s * 2.33f, 1.9f, 1.95f), new Vector3(s * 1.75f, 2.58f, 1.95f), .035f, -1, 5);
             // Dach: Blechbahnen mit Überstand, nach hinten geneigt, eine Bahn liegt schief
             for (int i = 0; i < 6; i++)
             {
@@ -69,12 +86,39 @@ namespace Nachtflut
                 n.Kasten(r.Aus("rost", "stahl", "holz", "gelb"), default, new Vector3(w, h, .2f), .01f);
                 n.Pop();
             }
-            n.Rohr("holz", new Vector3(1.7f, .05f, -1.55f), new Vector3(2.02f, 2.3f, -1.88f), .021f, -1, 6);
-            n.Kasten("holz", new Vector3(2.05f, 2.35f, -1.9f), new Vector3(.15f, .5f, .025f), .008f);
+            n.Rohr("holz_hoch", new Vector3(1.7f, .05f, -1.55f), new Vector3(2.02f, 2.3f, -1.88f), .021f, -1, 6);
+            n.Kasten("holz_hoch", new Vector3(2.05f, 2.35f, -1.9f), new Vector3(.15f, .5f, .025f), .008f);
             // Lampe am vorderen Rähm: Blechschirm mit Birne
             n.Rohr("kabel", new Vector3(0, 2.58f, .9f), new Vector3(0, 2.33f, .9f), .008f, -1, 5);
             n.Rohr("stahl", new Vector3(0, 2.33f, .9f), new Vector3(0, 2.24f, .9f), .03f, .19f, 12);
             n.Rohr("lampe", new Vector3(0, 2.27f, .9f), new Vector3(0, 2.19f, .9f), .045f, .03f, 8, true);
+            return n;
+        }
+
+        /// Holzkiste als Deckung, 1,1 × 0,74 × 0,7 m
+        public static Netz Kiste()
+        {
+            var n = new Netz();
+            const float X = 1.1f, Y = .74f, Z = .7f;
+            n.Kasten("holz", new Vector3(0, Y / 2, 0), new Vector3(X - .05f, Y - .04f, Z - .05f));
+            for (int s = -1; s <= 1; s += 2)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    n.versatz = new Vector2(i * .7f + s, i * .37f);
+                    n.Kasten(i == 2 ? "holz_alt" : "holz", new Vector3(0, .10f + i * .182f, s * (Z / 2 - .02f)), new Vector3(X - .04f, .172f, .026f), .005f);
+                }
+                foreach (float x in new[] { -X / 2 + .06f, X / 2 - .06f }) n.Kasten("holz_alt_hoch", new Vector3(x, Y / 2, s * (Z / 2 + .003f)), new Vector3(.10f, Y - .02f, .03f), .006f);
+                n.Kasten("holz_alt", new Vector3(s * (X / 2 - .005f), Y / 2, 0), new Vector3(.03f, .11f, Z - .06f), .006f);
+                n.Kasten("stahl", new Vector3(s * (X / 2 + .012f), Y * .68f, 0), new Vector3(.02f, .03f, .18f), .005f);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                n.versatz = new Vector2(i * 1.3f, i * .6f);
+                n.Kasten("holz", new Vector3(0, Y - .012f, -.262f + i * .175f), new Vector3(X, .026f, .165f), .005f);
+            }
+            n.versatz = default;
+            foreach (float x in new[] { -.3f, .3f }) n.Kasten("rost", new Vector3(x, Y + .003f, 0), new Vector3(.05f, .008f, Z + .01f));
             return n;
         }
 
@@ -179,13 +223,13 @@ namespace Nachtflut
                 float w = i * 2.399f, k = .16f + .22f * (i % 3) / 2;
                 var a = new Vector3(Mathf.Sin(w) * .62f, .06f + .03f * (i % 3), Mathf.Cos(w) * .62f);
                 n.versatz = new Vector2(i, i * .4f);
-                n.Rohr("kohle", a, new Vector3(-Mathf.Sin(w) * k * .4f, .62f + .06f * (i % 4), -Mathf.Cos(w) * k * .4f), .055f, .045f, 7, true);
+                n.Rohr("kohle_hoch", a, new Vector3(-Mathf.Sin(w) * k * .4f, .62f + .06f * (i % 4), -Mathf.Cos(w) * k * .4f), .055f, .045f, 7, true);
             }
             n.versatz = default;
             foreach (int s in new[] { -1, 1 })
             {
-                n.Rohr("holz_alt", new Vector3(s * 2, -.6f, 0), new Vector3(s * 1.96f, 4, 0), .085f, .065f, 8, true);
-                n.Rohr("holz_alt", new Vector3(s * 2, 3.2f, 0), new Vector3(s * 2.02f, 3.55f, -.5f), .03f, -1, 6);
+                n.Rohr("holz_alt_hoch", new Vector3(s * 2, -.6f, 0), new Vector3(s * 1.96f, 4, 0), .085f, .065f, 8, true);
+                n.Rohr("holz_alt_hoch", new Vector3(s * 2, 3.2f, 0), new Vector3(s * 2.02f, 3.55f, -.5f), .03f, -1, 6);
                 n.Push(new Vector3(s * 2.02f, 3.32f, -.5f));
                 Leuchte(n);
                 n.Pop();
@@ -217,9 +261,9 @@ namespace Nachtflut
         public static Netz Laterne()
         {
             var n = new Netz();
-            n.Rohr("holz_alt", new Vector3(0, -.5f, 0), new Vector3(.02f, 2.35f, 0), .065f, .05f, 8, true);
-            n.Rohr("holz_alt", new Vector3(-.12f, 2.16f, 0), new Vector3(.5f, 2.2f, 0), .032f, .026f, 6, true);
-            n.Rohr("holz_alt", new Vector3(.02f, 1.8f, 0), new Vector3(.3f, 2.17f, 0), .022f, -1, 5);
+            n.Rohr("holz_alt_hoch", new Vector3(0, -.5f, 0), new Vector3(.02f, 2.35f, 0), .065f, .05f, 8, true);
+            n.Rohr("holz_alt_hoch", new Vector3(-.12f, 2.16f, 0), new Vector3(.5f, 2.2f, 0), .032f, .026f, 6, true);
+            n.Rohr("holz_alt_hoch", new Vector3(.02f, 1.8f, 0), new Vector3(.3f, 2.17f, 0), .022f, -1, 5);
             n.Push(new Vector3(.42f, 2.16f, 0));
             Leuchte(n);
             n.Pop();
@@ -246,12 +290,9 @@ namespace Nachtflut
                 for (int i = 0; i < 4; i++)
                 {
                     float z = Mathf.Lerp(z0 - .5f, z1 + .15f, i / 3f), hoch = i == 3 || (i == 1 && x < m) ? .75f : .04f;
-                    n.Rohr("holz_alt", new Vector3(x + (x < m ? -.18f : .18f), -3.2f, z), new Vector3(x + (x < m ? -.18f : .18f), hoch, z), .085f, .075f, 8, true);
+                    n.Rohr("holz_alt_hoch", new Vector3(x + (x < m ? -.18f : .18f), -3.2f, z), new Vector3(x + (x < m ? -.18f : .18f), hoch, z), .085f, .075f, 8, true);
                 }
             }
-            // Tau zum Boot
-            Vector3 a = new(x1 - .02f, .55f, z1 + .15f), b = new(-.55f, .05f, z1 + 1.2f), v = a;
-            for (int i = 1; i <= 6; i++) { float t = i / 6f; var p = Vector3.Lerp(a, b, t) + Vector3.down * .3f * 4 * t * (1 - t); n.Rohr("seil", v, p, .016f, -1, 5); v = p; }
             return n;
         }
 
@@ -260,7 +301,7 @@ namespace Nachtflut
         {
             var n = new Netz();
             var r = new Zufall(300 + form);
-            n.Rohr("holz_alt", new Vector3(0, -.7f, 0), new Vector3(r.Z(-.07f, .07f), r.Z(1.02f, 1.2f), r.Z(-.06f, .06f)), .065f, .05f, 7, true);
+            n.Rohr("holz_alt_hoch", new Vector3(0, -.7f, 0), new Vector3(r.Z(-.07f, .07f), r.Z(1.02f, 1.2f), r.Z(-.06f, .06f)), .065f, .05f, 7, true);
             foreach (float y in new[] { .48f, .88f })
             {
                 if (form == 2 && y > .6f) continue; // Riegel fehlt

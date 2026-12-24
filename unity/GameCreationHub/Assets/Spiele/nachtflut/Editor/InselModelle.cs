@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 
 namespace Nachtflut
 {
-    /// Vorlagen aus fertigem CC0-Material anderer Spiele (über den Pfad geladen, nicht kopiert): Fichten, Felsen, Farn, Totholz, Gras, Kiste, Fass.
+    /// Vorlagen aus fertigem CC0-Material anderer Spiele (über den Pfad geladen, nicht kopiert): Fichten, Felsen, Farn, Totholz, Gras, Fass.
     /// Jede Form ist auf eine feste Größe gebracht: Höhe bei Pflanzen, längste Seite bei Felsen. Größe 1 im Plan = diese Größe
     public static class InselModelle
     {
@@ -112,8 +112,8 @@ namespace Nachtflut
             MotocrossNatur.Material();
             var d = new Dictionary<InselForm.Art, Form[]>();
             var fichten = new List<Form>();
-            // vom Wind klein gehaltene Bäume: alte Fichten 9,5 m, junge 4,5 m bei Größe 1
-            foreach (var (b, hoch) in new[] { ("fichte_a", 9.5f), ("fichte_b", 9.5f), ("fichte_jung_a", 4.5f), ("fichte_jung_c", 4.5f) })
+            // vom Wind klein gehaltene Bäume: alte Fichten 9,5 m, junge 6 m bei Größe 1
+            foreach (var (b, hoch) in new[] { ("fichte_a", 9.5f), ("fichte_b", 9.5f), ("fichte_jung_a", 6f), ("fichte_jung_c", 6f) })
             {
                 var t = Lies($"{M}fichten/{b}.fbx");
                 if (t.Count == 0) continue;
@@ -136,28 +136,27 @@ namespace Nachtflut
                 return Vorlage(n, true, (Lege(Back(f, n, false, gross / Mass(f, hoehe)), 5), new[] { Stoffe.Hol(n) }, .012f));
             }
             d[InselForm.Art.Stumpf] = new[] { Holz("baumstumpf", "tree_stump_01", 1.1f, false) };
-            d[InselForm.Art.Stamm] = new[] { Holz("baumstamm_tot", "dead_tree_trunk_02_LOD2", 4.2f, false) };
-            Form Ding(string n, float hoch)
+            d[InselForm.Art.Stamm] = new[] { Holz("baumstamm_tot", "dead_tree_trunk_02_LOD3", 4.2f, false) };
+            Form Ding(string n, float laengste)
             {
-                Stoffe.Lit(n, Stoffe.CC0(n), 1);
+                Stoffe.Lit(n, Stoffe.CC0(n), 1, new Color(.52f, .47f, .40f));
                 var f = Lies($"{CC0}{n}/{n}.fbx").Values.First();
-                return Vorlage(n, true, (Lege(Back(f, n, false, hoch / Mass(f, true)), 4), f.GetComponent<MeshRenderer>().sharedMaterials.Select(_ => Stoffe.Hol(n)).ToArray(), .012f));
+                return Vorlage(n, true, (Lege(Back(f, n, false, laengste / Mass(f, false)), 4), f.GetComponent<MeshRenderer>().sharedMaterials.Select(_ => Stoffe.Hol(n)).ToArray(), .012f));
             }
-            d[InselForm.Art.Kiste] = new[] { Ding("wooden_military_crate", .72f) };
             d[InselForm.Art.Fass] = new[] { Ding("barrel_03", .9f) };
             return d;
         }
 
-        /// Hohe Büschel aus Halmgruppen der CC0-Wiese, Höhe bei Größe 1 rund 75 cm
+        /// Hohe Büschel aus Halmgruppen der CC0-Wiese (je rund 1200 Dreiecke), Höhe bei Größe 1 rund 75 cm
         public static GameObject[] Gras()
         {
             var t = Lies($"{M}gras_hoch/gras_hoch.fbx").Concat(Lies($"{M}gras_wiese/gras_wiese.fbx")).ToDictionary(x => x.Key, x => x.Value);
             var r = new List<GameObject>();
             foreach (var (name, stoff, teile) in new[]
             {
-                ("inselgras_a", "gras_wiese", new[] { ("grass_medium_01_tall_a", 3, .80f), ("grass_medium_01_mid_a", 4, .52f) }),
-                ("inselgras_b", "gras_wiese", new[] { ("grass_medium_01_tall_b", 3, .72f), ("grass_medium_01_mid_b", 4, .48f) }),
-                ("inselgras_c", "gras_hoch", new[] { ("grass_medium_02_a", 2, .78f), ("grass_medium_02_c", 3, .6f) }),
+                ("inselgras_a", "gras_wiese", new[] { ("grass_medium_01_tall_a", 3, .80f), ("grass_medium_01_tall_c", 1, .55f) }),
+                ("inselgras_b", "gras_wiese", new[] { ("grass_medium_01_tall_b", 3, .72f), ("grass_medium_01_tall_c", 1, .50f) }),
+                ("inselgras_c", "gras_hoch", new[] { ("grass_medium_02_a", 2, .74f) }),
             })
             {
                 var z = new Zufall(name[^1]);
@@ -174,11 +173,17 @@ namespace Nachtflut
                     }
                 }
                 if (c.Count == 0) continue;
-                var b = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
-                b.CombineMeshes(c.ToArray(), true, true);
-                b.RecalculateBounds();
-                Debug.Log($"INSEL {name}: {b.triangles.Length / 3} Dreiecke, {b.bounds.size.y:0.00} m hoch");
-                r.Add(Vorlage(name, false, (Lege(b, 4), new[] { Stoffe.Hol(stoff) }, .018f)).vorlage);
+                Mesh Buendel(string n, CombineInstance[] l)
+                {
+                    var b = new Mesh { name = n, indexFormat = IndexFormat.UInt32 };
+                    b.CombineMeshes(l, true, true);
+                    b.RecalculateBounds();
+                    Debug.Log($"INSEL {n}: {b.triangles.Length / 3} Dreiecke, {b.bounds.size.y:0.00} m hoch");
+                    return Lege(b);
+                }
+                // Ab gut 12 m reicht eine Halmgruppe, ab 50 m nichts mehr
+                var s = new[] { Stoffe.Hol(stoff) };
+                r.Add(Vorlage(name, false, (Buendel(name, c.ToArray()), s, .08f), (Buendel(name + "_fern", c.Take(1).ToArray()), s, .018f)).vorlage);
             }
             return r.ToArray();
         }

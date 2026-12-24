@@ -11,7 +11,8 @@ using UnityEngine.Rendering.HighDefinition;
 namespace Nachtflut
 {
     /// Baut die Funkinsel: Boden, Meer, Mast, Schuppen, Steg, Pflanzen, Licht für Abend und Nacht, Bodennebel. Orte aus Daten/nachtflut/insel.json, Form aus InselForm.
-    /// Zum Greifen für das Spiel (Kinder von „Insel“): „Boot“, „Feuer“, „Batterie b1…b3“, „Mast“ (Funkmast.Stufe), „Abend“ und „Nacht“ (Inselwetter.Stelle)
+    /// Zum Greifen für das Spiel (Kinder von „Insel“): „Boot“, „Feuer“, „Batterie b1…b3“, „Relais 1…3“ (aus), „Impulslicht“ (aus),
+    /// „Abend“ und „Nacht“ (umschalten mit Inselwetter.Stelle). Bringt Sonne, Mond, Himmel und Nebel selbst mit: danach kein Stimmung.Baue mehr aufrufen
     public static class InselBau
     {
         const string AUS = "Assets/Erzeugt/Nachtflut/Insel", HIER = "Assets/Spiele/nachtflut", DATEN = "Assets/Daten/nachtflut/insel.json";
@@ -43,6 +44,7 @@ namespace Nachtflut
                 Bewuchs();
                 Grenze();
                 Wetter(meer);
+                new GameObject("Küstenton").AddComponent<Kuestenton>().transform.SetParent(insel, false);
                 Fotos();
                 AssetDatabase.SaveAssets();
                 return insel;
@@ -61,28 +63,26 @@ namespace Nachtflut
         // ---------- Stoffe ----------
         static void Material()
         {
-            var holz = Stoffe.Bib("innen", "holz_dunkel");
-            Stoffe.Lit("holz", holz, 1.1f, new Color(1.15f, 1.08f, .98f), 0, .32f, 1.2f);
-            Stoffe.Lit("holz_alt", holz, 1.3f, new Color(.80f, .82f, .82f), 0, .28f, 1.3f);
-            Stoffe.Lit("kohle", holz, .6f, new Color(.10f, .09f, .085f), 0, .25f, 1.4f, x => Stoffe.Leuchtet(x, new Color(1, .22f, .03f), 6));
+            var holz = Stoffe.Bib("aussen", "holz_fassade");
+            Stoffe.Lit("holz", holz, 2.6f, new Color(1.15f, 1.12f, 1.05f), 0, .32f, 1.2f);
+            Stoffe.Lit("holz_alt", holz, 2.4f, new Color(.92f, .98f, 1), 0, .28f, 1.3f);
+            Stoffe.Lit("kohle", holz, 1.4f, new Color(.16f, .15f, .14f), 0, .25f, 1.4f, x => Stoffe.Leuchtet(x, new Color(1, .22f, .03f), 6));
             Stoffe.Lit("blech", Stoffe.Bib("aussen", "wellblech"), 1.4f, new Color(.62f, .64f, .62f), 0, .6f);
             Stoffe.Lit("rost", Stoffe.Bib("aussen", "rost"), 1, new Color(.8f, .75f, .7f), 0, .5f);
             Stoffe.Lit("beton", Stoffe.Bib("stadt", "beton_roh"), 2, new Color(.72f, .73f, .70f), 0, .5f);
             Stoffe.Lit("stein", MotocrossNatur.Boden("fels_grau"), 1.2f, new Color(.7f, .7f, .7f), 0, .5f);
             Stoffe.Glatt("stahl", "#4b5052", .42f, .75f);
             Stoffe.Glatt("kabel", "#15171a", .4f);
-            Stoffe.Glatt("seil", "#8b7a5c", .1f);
+
             Stoffe.Glatt("gelb", "#a87a1e", .35f);
             Stoffe.Glatt("lampe", "#ffd9a0", .5f, 0, x => Stoffe.Leuchtet(x, WARM, 2600));
             Stoffe.Glatt("rot", "#5a0a08", .7f, 0, x => Stoffe.Leuchtet(x, new Color(1, .05f, .02f), 0));
             Stoffe.Glatt("relais", "#1f6a3a", .6f, 0, x => Stoffe.Leuchtet(x, new Color(.15f, 1, .45f), 900));
         }
 
-        static Material Eigenes(string n, Action<Material> mehr) { var x = Stoffe.Hol(n); mehr(x); Stoffe.Fertig(x); return x; }
-
         static GameObject Setze(string name, Netz n, Transform eltern, Vector3 ort, float yaw = 0, bool schatten = true)
         {
-            var m = n.AlsMesh(name, out var mats);
+            var m = InselTeile.AlsMesh(n, name, out var mats);
             return Setze(name, InselModelle.Lege(m), mats.Select(Stoffe.Hol).ToArray(), eltern, ort, yaw, schatten);
         }
         static GameObject Setze(string name, Mesh m, Material[] mats, Transform eltern, Vector3 ort, float yaw = 0, bool schatten = true)
@@ -146,7 +146,7 @@ namespace Nachtflut
             var w = Color.white;
             const float FELS = 3.2f;
             var stoff = Stoffe.Schichten("boden", Stoffe.Tex(p, linear: true, klemmen: true),
-                (MotocrossNatur.Boden("wiese"), 2.4f, new Color(.74f, .80f, .66f), 0, .5f, 1),
+                (MotocrossNatur.Boden("wiese"), 2.4f, new Color(.52f, .64f, .42f), 0, .5f, 1),
                 (MotocrossNatur.Boden("lehm_fest"), 2.6f, new Color(.70f, .68f, .66f), 0, .62f, 1),
                 (Stoffe.Bib("gelaende", "sand"), 2.2f, new Color(.72f, .70f, .66f), 0, .55f, 1),
                 (MotocrossNatur.Boden("fels_grau"), FELS, new Color(.66f, .67f, .68f), 0, .62f, 1.3f));
@@ -309,21 +309,22 @@ namespace Nachtflut
             Kasten(mast, new Vector3(0, .7f, 0), new Vector3(1.8f, 1.4f, 1.8f));
             Kasten(mast, new Vector3(0, hoch / 2, 0), new Vector3(.9f, hoch, .9f));
             foreach (float w in InselTeile.ANKER) Kasten(mast, new Vector3(Mathf.Sin(w * Mathf.Deg2Rad), .02f, Mathf.Cos(w * Mathf.Deg2Rad)) * 8.3f + Vector3.up * .1f, new Vector3(.6f, .5f, .6f));
-            var funk = mast.AddComponent<Funkmast>();
-            funk.relais = new GameObject[3];
             for (int i = 0; i < 3; i++)
             {
                 float y = 3.4f + i * 3;
-                funk.relais[i] = Setze("Relais " + (i + 1), InselTeile.Relais(y, hoch), mast.transform, new Vector3(0, y, 0), 0, false);
-                var l = Licht("Schein", funk.relais[i].transform, default, new Color(.35f, 1, .6f), 160, 9, Flackern.Art.Lampe);
-                l.art = Flackern.Art.Lampe;
+                var ring = Setze("Relais " + (i + 1), InselTeile.Relais(y, hoch), mast.transform, new Vector3(0, y, 0), 0, false);
+                Licht("Schein", ring.transform, default, new Color(.35f, 1, .6f), 160, 9, Flackern.Art.Lampe);
+                ring.SetActive(false);
             }
             var rot = Setze("Mastlicht", InselTeile.Spitze(), mast.transform, new Vector3(.0f, hoch + 2.68f, 0), 0, false);
-            funk.spitze = Licht("Blinklicht", rot.transform, default, new Color(1, .09f, .04f), 700, 26, Flackern.Art.Blinken);
-            funk.spitze.glas = rot.GetComponent<MeshRenderer>();
-            funk.spitze.glut = new Color(1, .05f, .02f) * 9000;
-            var arbeit = Licht("Schranklampe", mast.transform, new Vector3(0, 1.75f, -1.25f), WARM, 260, 8, Flackern.Art.Lampe);
-            arbeit.transform.localRotation = Quaternion.identity;
+            var blink = Licht("Blinklicht", rot.transform, default, new Color(1, .09f, .04f), 700, 26, Flackern.Art.Blinken);
+            blink.glas = rot.GetComponent<MeshRenderer>();
+            blink.glut = new Color(1, .05f, .02f) * 9000;
+            // Für die Entladung: Helligkeit steuert allein das Spiel, darum ohne Flackern
+            var impuls = Licht("Impulslicht", mast.transform, new Vector3(0, 4.5f, 0), new Color(.55f, .85f, 1), 900, 30, Flackern.Art.Lampe);
+            impuls.GetComponent<Light>().enabled = false;
+            UnityEngine.Object.DestroyImmediate(impuls);
+            Licht("Schranklampe", mast.transform, new Vector3(0, 1.75f, -1.25f), WARM, 260, 8, Flackern.Art.Lampe);
 
             var kisten = InselTeile.Batterie();
             for (int i = 0; i < 3; i++)
@@ -346,12 +347,12 @@ namespace Nachtflut
             }
 
             var f = D["feuer"]?["ort"] is { } fq ? V(fq) : new Vector3(InselForm.FEUER.x, 0, InselForm.FEUER.y);
-            var ring = Setze("Leuchtfeuer", InselTeile.Leuchtfeuer(), insel, f);
-            Kasten(ring, new Vector3(0, .3f, 0), new Vector3(1.5f, .6f, 1.5f));
+            var platz = Setze("Leuchtfeuer", InselTeile.Leuchtfeuer(), insel, f);
+            Kasten(platz, new Vector3(0, .3f, 0), new Vector3(1.5f, .6f, 1.5f));
             foreach (int s in new[] { -1, 1 })
             {
-                Kasten(ring, new Vector3(s * 2, 2, 0), new Vector3(.17f, 4, .17f));
-                Licht("Laterne", ring.transform, new Vector3(s * 2.02f, 3.1f, -.5f), WARM, 260, 10, Flackern.Art.Lampe);
+                Kasten(platz, new Vector3(s * 2, 2, 0), new Vector3(.17f, 4, .17f));
+                Licht("Laterne", platz.transform, new Vector3(s * 2.02f, 3.1f, -.5f), WARM, 260, 10, Flackern.Art.Lampe);
             }
             var feuer = new GameObject("Feuer").transform;
             feuer.SetParent(insel, false);
@@ -412,8 +413,11 @@ namespace Nachtflut
             var gruppen = new Dictionary<InselForm.Art, Transform>();
             Transform G(InselForm.Art a) { if (!gruppen.TryGetValue(a, out var t)) { gruppen[a] = t = new GameObject(a.ToString()).transform; t.SetParent(insel, false); } return t; }
             var baeume = D["baeume"]?.Select(b => new Vector3((float)b["ort"][0], (float)b["ort"][2], (float?)b["groesse"] ?? 1)).ToList();
-            var zaun = Enumerable.Range(0, 4).Select(i => { var m = InselTeile.Zaun(i).AlsMesh("Zaun " + i, out var s); return (InselModelle.Lege(m), s.Select(Stoffe.Hol).ToArray()); }).ToArray();
-            var laterne = InselTeile.Laterne().AlsMesh("Laterne", out var ls);
+            var zaun = Enumerable.Range(0, 4).Select(i => { var m = InselTeile.AlsMesh(InselTeile.Zaun(i), "Zaun " + i, out var s); return (InselModelle.Lege(m), s.Select(Stoffe.Hol).ToArray()); }).ToArray();
+            var laterne = InselTeile.AlsMesh(InselTeile.Laterne(), "Laterne", out var ls);
+            var kiste = InselTeile.AlsMesh(InselTeile.Kiste(), "Kiste", out var ks);
+            InselModelle.Lege(kiste, 3);
+            var km = ks.Select(Stoffe.Hol).ToArray();
             InselModelle.Lege(laterne);
             var lm = ls.Select(Stoffe.Hol).ToArray();
             int zahl = 0;
@@ -433,6 +437,13 @@ namespace Nachtflut
                     var z = Setze("Laterne", laterne, lm, G(d.art), ort, d.yaw);
                     Kasten(z, new Vector3(0, 1.1f, 0), new Vector3(.14f, 2.2f, .14f));
                     Licht("Licht", z.transform, InselTeile.LATERNE, WARM, 330, 10, Flackern.Art.Lampe);
+                    continue;
+                }
+                if (d.art == InselForm.Art.Kiste)
+                {
+                    var z = Setze("Kiste", kiste, km, G(d.art), ort, d.yaw);
+                    z.transform.localScale = Vector3.one * d.groesse;
+                    Kasten(z, new Vector3(0, .37f, 0), new Vector3(1.1f, .74f, .7f));
                     continue;
                 }
                 if (!formen.TryGetValue(d.art, out var l) || l.Length == 0) continue;
@@ -572,6 +583,7 @@ namespace Nachtflut
         {
             ("Vom Steg zum Mast", new Vector3(-2.2f, 1.75f, -34.6f), new Vector3(.6f, 3.4f, -8), 62),
             ("Schuppen am Weg", new Vector3(9.5f, 1.7f, -1.2f), new Vector3(21, 1.4f, -7.4f), 60),
+            ("Mond über dem Steg", new Vector3(2.6f, 1.7f, -15), new Vector3(-1.6f, 3.4f, -34), 64),
             ("Insel von oben", new Vector3(44, 21, -58), new Vector3(0, 1, -4), 46),
         };
     }

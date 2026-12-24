@@ -51,7 +51,7 @@ namespace Nachtflut
             float h = (Rau(x * .09f, z * .09f, 11) - .5f) * .75f * eben;
             h -= .05f * Weich(1.0f, .25f, WegAbstand(x, z));
             // Rand: im Norden Felskopf, sonst flacher Buckel mit Steinen
-            h += Weich(29.5f, 42, r) * (.35f + 3.6f * nord * nord) * (.7f + .6f * Rau(x * .16f, z * .16f, 15));
+            h += Weich(29.5f, 42, r) * (.6f + 3.8f * nord * nord) * (.7f + .6f * Rau(x * .16f, z * .16f, 15));
             float st = Strand(x, z);
             if (st > 0)
             {   // Strand: erst sanft, unter Wasser steiler
@@ -171,7 +171,7 @@ namespace Nachtflut
             {
                 n++;
                 if (Hoehe(b.x, b.y) < MEER + .5f) continue; // nicht im Wasser
-                Hin(Art.Fichte, b.x, b.y, Q(n, 4) * 360, .55f + b.z * .38f, n % 5 < 2 ? 0 : n % 5 < 4 ? 1 : 2, .12f);
+                Hin(Art.Fichte, b.x, b.y, Q(n, 4) * 360, .55f + b.z * .38f, n % 6 < 1 ? 0 : n % 6 < 3 ? 1 : n % 6 < 5 ? 2 : 3, .12f);
             }
             // Dahinter und dazwischen im Norden dichter: Der Felskopf trägt einen kleinen Wald
             for (int i = 0; i < 150; i++)
@@ -181,7 +181,7 @@ namespace Nachtflut
                 bool zuNah = false;
                 foreach (var d in l) if ((d.x - x) * (d.x - x) + (d.z - z) * (d.z - z) < 5.3f) { zuNah = true; break; }
                 if (zuNah) continue;
-                Hin(Art.Fichte, x, z, Q(i, 8) * 360, .55f + .5f * Q(i, 9), Q(i, 10) < .35f ? 0 : Q(i, 10) < .6f ? 1 : Q(i, 10) < .82f ? 2 : 3, .12f);
+                Hin(Art.Fichte, x, z, Q(i, 8) * 360, .55f + .5f * Q(i, 9), Q(i, 10) < .22f ? 0 : Q(i, 10) < .45f ? 1 : Q(i, 10) < .75f ? 2 : 3, .12f);
             }
             // Felsen: Kranz an der Kante, Brocken im Wasser, einzelne im Gras
             for (int i = 0; i < 130; i++)
