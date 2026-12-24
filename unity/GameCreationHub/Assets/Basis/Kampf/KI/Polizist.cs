@@ -95,7 +95,7 @@ namespace Kampf
         {
             if (!Lebt) return;
             var h = hirn;
-            var p = Vector3.Lerp(h.vorher, h.ort, anteil);
+            var p = Vector3.Lerp(h.vorher, h.ort, anteil) + h.versatz;
             float yaw = h.yawVorher + Taktik.Wickle(h.yaw - h.yawVorher) * anteil;
             transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0));
             Hoch(h.geduckt ? 1.2f : 1.75f);

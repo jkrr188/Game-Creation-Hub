@@ -1,4 +1,4 @@
-<!-- Kampftest ohne Unity, Aufruf in unity/README.md. Teile: alles, m1, duell, faelle -->
+<!-- Kampftest ohne Unity, in diesem Ordner: dotnet run -c Release [alles | taktik | duell | m1 | faelle], KAMPF_LOG=1 nennt Hänger und Rucke einzeln -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>

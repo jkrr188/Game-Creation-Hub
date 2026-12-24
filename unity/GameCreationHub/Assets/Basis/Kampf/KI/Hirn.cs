@@ -25,6 +25,8 @@ namespace Kampf
         public float hocke, lehnen, blind, blitz, offen;
         public bool geduckt, rennt;
         public Vector3? blickZiel;
+        /// Rest eines Sprungs (Platz im Netz berichtigt): wird im Bild in 0,3 s weich ausgeglichen
+        public Vector3 versatz;
 
         // ---------- Lage ----------
         public Zustand zustand = Zustand.Posten;
@@ -41,6 +43,8 @@ namespace Kampf
 
         /// Zahlen für den Test
         public int haenger, schuesse;
+        public string letzte = "";
+        public string Spur => $"Weg {wegI}/{wegN}" + (wegI < wegN ? $" → {weg[wegI].x:F1}/{weg[wegI].z:F1}" : "") + $", Tempo {tempo.x:F1}/{tempo.z:F1}, Entscheidung in {entscheidT:F1} s, ohne Sicht {ohneSicht:F0} s";
 
         readonly Fuehrung F;
         readonly bool jagt;
@@ -61,7 +65,8 @@ namespace Kampf
         Vector3 wegZiel, wurfTempo, ankerOrt, fluchtZiel, suchZiel;
         float ankerT, fluchtBis, fluchtAb = -1, suchT;
         int suchN;
-        bool flankeWeg, sucht;
+        bool flankeWeg, sucht, aufWeg, drangAlt;
+        float weiterT, stehT;
 
         public Hirn(Fuehrung f, GegnerTyp typ, Vector3 ort, float yawGrad, in Aufstellung a, int nummer)
         {
@@ -197,6 +202,7 @@ namespace Kampf
 
             Vector3? ziel = null, schau = null;
             float speed = 0;
+            aufWeg = false;
             bool ducken = false, eilt = false, festgenagelt = false, spaeht = false, frei = true;
             // Weicht einer Granate aus: geht allem anderen vor
             bool weicht = Ausweichen(ref ziel, ref speed, ref schau);
@@ -406,9 +412,12 @@ namespace Kampf
         // Ohne Deckung: flankieren, zur letzten Stelle laufen, Abstand halten und seitwärts pendeln
         void Offen(float dt, SpielerBild S, bool flankt, Vector3 fz, bool weit, ref Vector3? ziel, ref float speed, ref bool eilt)
         {
+            const float nahGrenze = 6;
             float v = F.basis.speed, lx = zuletzt.x - ort.x, lz = zuletzt.z - ort.z, ld = Mathf.Max(.1f, Laenge(lx, lz));
             if (flankt) { ziel = GehVerdeckt(fz, dt); speed = v * 1.3f; eilt = true; return; }
-            if (!sieht && (ld > 3 || Mathf.Abs(zuletzt.y - ort.y) > 1.5f) && !(rolle == Rolle.Feuer && ohneSicht < 6)) // wer niederhält, bleibt erst stehen
+            // Kaum hat er Sicht, geht er noch einen Schritt weiter, sonst pendelt er an der Hausecke zwischen sehen und nicht sehen
+            if (!sieht) weiterT = .55f; else weiterT -= dt;
+            if ((!sieht || weiterT > 0 && ohneSicht < .1f && wegI < wegN && ld > nahGrenze) && (ld > 3 || Mathf.Abs(zuletzt.y - ort.y) > 1.5f) && !(rolle == Rolle.Feuer && ohneSicht < 6)) // wer niederhält, bleibt erst stehen
             {
                 ziel = Geh(zuletzt, dt);
                 speed = v * (weit ? 1.25f : 1);
@@ -419,9 +428,12 @@ namespace Kampf
             float nah = art.fern ? 34 : Nah ? 9 : rolle == Rolle.Vor || jagt ? 12 : 22;
             float will = ld > nah ? 1 : ld < (art.fern ? 16 : Nah ? 4 : 9) ? -1 : 0;
             float vor = rolle == Rolle.Feuer ? 0 : will;
-            bool drang = vor > 0 && ld > nah + 4;
+            bool drang = vor > 0 && ld > nah + (drangAlt ? 2 : 4);
+            drangAlt = drang;
             speed = v * (rolle == Rolle.Feuer ? .35f : drang ? 1 : .6f);
             if (drang) { ziel = Geh(zuletzt, dt); return; }
+            // Kein Platz mehr zur Seite: kurz stehen und schießen statt hin und her zu zittern
+            if ((stehT -= dt) > 0) { speed = 0; return; }
             float seit = pendel * 3;
             ziel = new Vector3(ort.x - lz / ld * seit + lx / ld * vor * 3, ort.y, ort.z + lx / ld * seit + lz / ld * vor * 3);
         }
@@ -472,11 +484,11 @@ namespace Kampf
             if (Flach(suchZiel, ort) > 1)
             {
                 if (suchT < -14) suchT = 0; // kommt nicht hin
-                else { ziel = Geh(suchZiel, dt); speed = F.basis.speed * .62f; return; }
+                else { ziel = Geh(suchZiel, dt); speed = F.basis.speed * .75f; return; }
             }
             else if (suchT <= -.01f) { suchT = 1.6f + F.Z(); warteT = yaw; }
             if (suchT > 0) { wunschYaw = warteT + Mathf.Sin(suchT * 2.4f) * 1.1f; return; } // umsehen
-            if (suchN < 5) { NaechsterSuchort(); suchT = -.02f; return; }
+            if (suchN < 3) { NaechsterSuchort(); suchT = -.02f; return; }
             zustand = Zustand.Posten;
             sucht = true;
             trupp.besuche = 0;
@@ -641,7 +653,8 @@ namespace Kampf
         Vector3? Folge()
         {
             while (wegI < wegN && Flach(weg[wegI], ort) < (wegI == wegN - 1 ? .3f : .4f)) wegI++;
-            return wegI < wegN ? weg[wegI] : (Vector3?)null;
+            aufWeg = wegI < wegN;
+            return aufWeg ? weg[wegI] : (Vector3?)null;
         }
         /// Weg in die Flanke: direkt oder in zwei Bögen außen herum; Strecken in Sicht des Spielers zählen vierfach.
         /// Je Schritt wird ein Weg geprüft, der beste gewinnt
@@ -724,7 +737,10 @@ namespace Kampf
                     if (o != this && o.lebt) Schiebe(o.ort, .95f, ref vx, ref vz, o.nummer < nummer);
                 }
             if (S.lebt) Schiebe(S.ort, 1, ref vx, ref vz, true);
+            float v2 = Laenge(vx, vz);
+            if (v2 > MAX_TEMPO) { vx *= MAX_TEMPO / v2; vz *= MAX_TEMPO / v2; }
             tempo = new Vector3(Sanft(tempo.x, vx, 8, dt), 0, Sanft(tempo.z, vz, 8, dt));
+            versatz *= Mathf.Exp(-4 * dt);
             var neu = ort;
             float weite = Laenge(tempo.x, tempo.z) * dt;
             if (weite > 1e-4f)
@@ -734,13 +750,13 @@ namespace Kampf
                     float rein = tempo.x * n.x + tempo.z * n.z;
                     if (rein < 0) tempo = new Vector3(tempo.x - n.x * rein, 0, tempo.z - n.z * rein);
                     F.welt.Rand(neu, neu + tempo * dt, out neu, out _);
-                    if (Flach(neu, ort) < weite * .3f && zustand == Zustand.Kampf && wegI >= wegN) pendel = -pendel;
+                    if (Flach(neu, ort) < weite * .3f && zustand == Zustand.Kampf && !aufWeg && stehT <= 0) { pendel = -pendel; stehT = .9f + F.Z(); }
                 }
                 neu.y = F.welt.Hoehe(neu);
                 neu.y = Mathf.Abs(neu.y - ort.y) > 1 ? neu.y : Sanft(ort.y, neu.y, 14, dt);
             }
             float schritt = Flach(neu, ort) / dt;
-            ort = neu;
+            if (schritt > MAX_TEMPO) Versetze(neu); else ort = neu;
             rennt = eilt && schritt > 2.5f;
             // Klemmt er? neu planen, dann anders entscheiden, zuletzt auf freien Boden rücken
             if (soll > .5f && schritt < Mathf.Min(speed, soll) * .3f && trefferT <= 0)
@@ -749,11 +765,11 @@ namespace Kampf
                 if (klemmt > .7f) Klemmt();
             }
             else klemmt = Mathf.Max(0, klemmt - dt * 2);
-            if (soll > .5f)
+            if (soll > .5f && trefferT <= 0 && aufWeg)
             {
                 ankerT += dt;
                 if (Flach(ankerOrt, ort) > 1) { ankerOrt = ort; ankerT = 0; }
-                else if (ankerT > 4 && wegI < wegN) { ankerT = 0; haenger++; Klemmt(); }
+                else if (ankerT > 4) { ankerT = 0; haenger++; letzte = Spur; Klemmt(); }
             }
             else { ankerT = 0; ankerOrt = ort; }
         }
@@ -769,8 +785,10 @@ namespace Kampf
             if (zustand == Zustand.Posten) streifeI++;
             if (zustand == Zustand.Suche) suchT = -15;
             if (deckung != null) { deckung.gesperrtBis = F.zeit + 12; Loslassen(); zustand = Zustand.Kampf; }
-            if (F.welt.Boden(ort, 2, out var p) && Flach(p, ort) < 1) ort = p;
+            if (F.welt.Boden(ort, 2, out var p) && Flach(p, ort) < 1) Versetze(p);
         }
+        const float MAX_TEMPO = 8.2f;
+        void Versetze(Vector3 p) { versatz += ort - p; vorher += p - ort; ort = p; }
         void Schiebe(Vector3 o, float ab, ref float vx, ref float vz, bool weiche)
         {
             float dx = ort.x - o.x, dz = ort.z - o.z, d2 = dx * dx + dz * dz;

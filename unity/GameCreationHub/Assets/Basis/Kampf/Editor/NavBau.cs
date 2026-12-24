@@ -13,6 +13,7 @@ public static class NavBau
 
     public static GameObject Baue(Bounds grenze, string zielOrdner)
     {
+        if (grenze.size.y < 6) grenze.Expand(new Vector3(0, 6, 0));
         Physics.SyncTransforms(); // eben erst gesetzte Kollider mitnehmen
         var quellen = new List<NavMeshBuildSource>();
         NavMeshBuilder.CollectSources(grenze, Ebene.WELT, NavMeshCollectGeometry.PhysicsColliders, BEGEHBAR, new List<NavMeshBuildMarkup>(), quellen);
@@ -28,6 +29,7 @@ public static class NavBau
             quellen[i] = q;
             bloecke.Add(AlsBlock(k));
         }
+        if (bloecke.Count == 0) Debug.LogWarning("KI: keine Hindernisse erkannt, Dächer wären begehbar");
         var w = NavMesh.GetSettingsByID(0);
         w.agentRadius = .34f;
         w.agentHeight = 1.8f;

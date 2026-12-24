@@ -29,12 +29,16 @@ class Gefecht : IAusfuehrung
     int wegN, wegI, schritt;
 
     // Messwerte
-    public float ersterSchuss = 99, ersterTreffer = 99, schaden, ersteGranate, kampfzeit, botTreffer, botSchuesse;
-    public int gezielt, treffer, blind, maxZielende, haenger, inWand, ersteSalve, gefallen, granaten, ruckT, deckungen;
+    public float ersterSchuss = 99, ersterTreffer = 99, schaden, ersteGranate, kampfzeit, laufzeit, botTreffer, botSchuesse;
+    public int gezielt, treffer, blind, maxZielende, haenger, inWand, ersteSalve, gefallen, granaten, ruckT, wenden;
     readonly int[] quoteN = new int[6], quoteT = new int[6];
     readonly Dictionary<string, float[]> typZeit = new(); // Schüsse, Treffer, Schaden, Lebenszeit im Kampf
     readonly float[] rollenZeit = new float[5], zustandZeit = new float[6];
     readonly Dictionary<string, int> rufe = new();
+    readonly Dictionary<Hirn, Vector3> bildAlt = new();
+    readonly Dictionary<Hirn, Vector3> richtung = new();
+    readonly HashSet<(Hirn, int)> gemeldet = new();
+    static readonly bool LOG = Environment.GetEnvironmentVariable("KAMPF_LOG") == "1";
 
     public Gefecht(Strasse s, GegnerWerte w, Dictionary<string, WaffenWerte> waffen, int stufe, uint saat)
     {
@@ -194,7 +198,16 @@ class Gefecht : IAusfuehrung
             zustandZeit[(int)h.zustand] += DT;
             if (h.ImGefecht) { kampf = true; rollenZeit[(int)h.rolle] += DT; Typ(h)[3] += DT; }
             if (str.Drin(h.ort.x, h.ort.z, .2f)) inWand++;
-            if (Taktik.Flach(h.ort, h.vorher) > .15f) ruckT++;
+            var bild = h.ort + h.versatz;
+            if (bildAlt.TryGetValue(h, out var b) && Taktik.Flach(bild, b) > .15f) { ruckT++; if (LOG) Console.WriteLine($"    Ruck {F.zeit:F1} s {h.typ} {h.zustand} {h.rolle} bei {h.ort.x:F2}/{h.ort.z:F2} um {Taktik.Flach(bild, b):F2} m, {h.Spur}"); }
+            bildAlt[h] = bild;
+            if (Taktik.Laenge(h.tempo.x, h.tempo.z) > .4f)
+            {
+                laufzeit += DT;
+                if (richtung.TryGetValue(h, out var r) && r.x * h.tempo.x + r.z * h.tempo.z < 0) wenden++;
+                richtung[h] = h.tempo;
+            }
+            if (LOG && h.haenger > 0 && gemeldet.Add((h, h.haenger))) Console.WriteLine($"    Hänger {F.zeit:F1} s {h.typ} {h.zustand} {h.rolle} bei {h.ort.x:F2}/{h.ort.z:F2}, {h.letzte}");
         }
         haenger = F.alle.Sum(h => h.haenger);
         maxZielende = Math.Max(maxZielende, zielende);
@@ -202,7 +215,7 @@ class Gefecht : IAusfuehrung
     }
     public void Addiere(Gefecht g)
     {
-        schaden += g.schaden; kampfzeit += g.kampfzeit; gezielt += g.gezielt; treffer += g.treffer; blind += g.blind; granaten += g.granaten;
+        schaden += g.schaden; laufzeit += g.laufzeit; wenden += g.wenden; kampfzeit += g.kampfzeit; gezielt += g.gezielt; treffer += g.treffer; blind += g.blind; granaten += g.granaten;
         haenger += g.haenger; inWand += g.inWand; ersteSalve += g.ersteSalve; ruckT += g.ruckT; botSchuesse += g.botSchuesse; botTreffer += g.botTreffer;
         maxZielende = Math.Max(maxZielende, g.maxZielende);
         for (int i = 0; i < 6; i++) { quoteN[i] += g.quoteN[i]; quoteT[i] += g.quoteT[i]; zustandZeit[i] += g.zustandZeit[i]; }

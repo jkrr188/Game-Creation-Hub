@@ -25,12 +25,58 @@ static class Los
         werte = JsonConvert.DeserializeObject<GegnerWerte>(File.ReadAllText(daten + "/gegner.json"));
         waffen = JsonConvert.DeserializeObject<WaffenWerte[]>(File.ReadAllText(daten + "/waffen.json")).ToDictionary(w => w.id);
         string was = a.Length > 0 ? a[0] : "alles";
+        if (was is "alles" or "taktik") GegenBrowser(o.FullName);
         if (was is "alles" or "duell") Duelle();
         if (was is "alles" or "m1") Mission();
         if (was is "alles" or "faelle") Faelle();
         Console.WriteLine(fehler == 0 ? "ALLES GRÜN" : fehler + " FEHLER");
         return fehler == 0 ? 0 : 1;
     }
+    /// Dieselben Eingaben durch src/kit/foot/taktik.js (Node) und Taktik.cs: Jede Zahl muss gleich sein
+    static void GegenBrowser(string wurzel)
+    {
+        string skript = "const { rollen, deckungsWert, trefferChance } = await import(process.env.WURZEL + '/src/kit/foot/taktik.js')" + @"
+let s = 1; const z = () => (s = s * 16807 % 2147483647) / 2147483647, r = (a, b) => a + z() * (b - a), typ = ['soldat', 'schwer', 'sturm', 'schild', 'schuetze']
+const aus = { chance: [], wert: [], rollen: [] }
+for (let i = 0; i < 400; i++) { const q = [r(0, 90), r(0, 9), r(0, 1), z() < .5 ? 1 : 0, r(0, 1), Math.floor(r(0, 4))]; aus.chance.push([...q, trefferChance({ dist: q[0], quer: q[1], deckung: q[2], supp: !!q[3], genau: q[4], salve: q[5] })]) }
+for (let i = 0; i < 2000; i++) { const w = r(0, 6.283), q = [r(-15, 15), r(-15, 15), Math.sin(w), Math.cos(w), r(-20, 20), r(-20, 20), Math.floor(r(0, 3))], v = deckungsWert({ x: q[0], y: 0, z: q[1], nx: q[2], nz: q[3] }, { von: { x: 0, y: 0, z: 0 }, spieler: { x: q[4], z: q[5] }, zeit: 1, vor: q[6] === 1, zurueck: q[6] === 2 }); aus.wert.push([...q, v === -Infinity ? -999 : v]) }
+for (let i = 0; i < 300; i++) { const n = 1 + Math.floor(r(0, 8)), t = Array.from({ length: n }, () => ({ pos: { x: r(-20, 20), z: r(10, 40) }, hp: r(1, 100), maxHp: 100, sees: z() < .5, typ: typ[Math.floor(r(0, 5))] })), m = rollen(t, { spieler: { x: 0, z: 0 } }); aus.rollen.push(t.map(e => ({ x: e.pos.x, z: e.pos.z, hp: e.hp, sieht: e.sees, typ: e.typ, rolle: m.get(e) }))) }
+console.log(JSON.stringify(aus))";
+        var start = new System.Diagnostics.ProcessStartInfo("node") { RedirectStandardOutput = true, UseShellExecute = false };
+        start.ArgumentList.Add("--input-type=module");
+        start.ArgumentList.Add("-e");
+        start.ArgumentList.Add(skript);
+        start.Environment["WURZEL"] = wurzel;
+        Newtonsoft.Json.Linq.JObject d;
+        try { using var p = System.Diagnostics.Process.Start(start); d = Newtonsoft.Json.Linq.JObject.Parse(p.StandardOutput.ReadToEnd()); }
+        catch (Exception e) { Pruefe(false, "Vergleich mit taktik.js ging nicht: " + e.Message); return; }
+        float chance = 0, wert = 0;
+        foreach (var q in d["chance"]) chance = Math.Max(chance, Math.Abs(Taktik.Trefferchance((float)q[0], (float)q[1], (float)q[2], (int)q[3] == 1, (float)q[4], (int)q[5]) - (float)q[6]));
+        int brauchbar = 0;
+        foreach (var q in d["wert"])
+        {
+            var dp = new Deckungspunkt { ort = new((float)q[0], 0, (float)q[1]), normale = new((float)q[2], 0, (float)q[3]) };
+            float w = Taktik.DeckungsWert(dp, new(0, 0, 0), new((float)q[4], 0, (float)q[5]), null, 1, (int)q[6] == 1, (int)q[6] == 2);
+            if (w > -900) brauchbar++;
+            wert = Math.Max(wert, Math.Abs((w == Taktik.NIE ? -999 : w) - (float)q[7]));
+        }
+        int falsch = 0, zahl = 0;
+        var F0 = new Fuehrung(NeuLeer(), null) { basis = werte.basis, stufe = werte.stufen[1] };
+        var neu = new Rolle[16];
+        foreach (var t in d["rollen"])
+        {
+            var trupp = new List<Hirn>();
+            foreach (var m in t) trupp.Add(new Hirn(F0, new GegnerTyp { id = (string)m["typ"] }, new((float)m["x"], 0, (float)m["z"]), 0, default, 0) { hp = (float)m["hp"], maxHp = 100, sieht = (bool)m["sieht"] });
+            Taktik.Rollen(trupp, new(0, 0, 0), neu);
+            int i = 0;
+            foreach (var m in t) { zahl++; if (neu[i++].ToString().ToLowerInvariant() != (string)m["rolle"]) falsch++; }
+        }
+        Console.WriteLine("\nGLEICH WIE IM BROWSER (src/kit/foot/taktik.js)");
+        Pruefe(chance < 1e-4f, $"Trefferchance: 400 Fälle, größte Abweichung {chance:E1}");
+        Pruefe(wert < 1e-3f, $"Deckungswert: 2000 Fälle ({brauchbar} brauchbar), größte Abweichung {wert:E1}");
+        Pruefe(falsch == 0, $"Rollen: 300 Trupps, {zahl} Mann, {falsch} anders verteilt");
+    }
+
     static GegnerTyp Typ(string id) => werte.typen.First(t => t.id == id);
     static Strasse NeueStrasse() => new(daten + "/strasse-m1.json");
 
@@ -99,6 +145,7 @@ static class Los
             Pruefe(summe.ersteSalve == 0, $"erste Salve trifft nie ({summe.ersteSalve})");
             if (gott) Pruefe(siege == laeufe, "Mission läuft durch, kein Gegner bleibt unauffindbar");
             Pruefe(summe.haenger <= laeufe, $"Hänger über 4 s: {summe.haenger} in {laeufe} Läufen");
+            Pruefe(summe.wenden / summe.laufzeit < .5f, $"kein Zittern: {F(summe.wenden / summe.laufzeit, 2)} Kehrtwenden je Laufsekunde");
             Pruefe(summe.ruckT == 0, $"kein Ruck über 0,15 m je Schritt ({summe.ruckT})");
         }
     }
@@ -150,8 +197,10 @@ static class Los
         for (int i = 0; i < 4; i++) g.Stelle(Typ("soldat"), new(23 + i * 2, 0, -32), 180, "s", false, true, false);
         g.Laufe(3);
         g.Spieler(new(-70, 0, 60));
+        foreach (var x in g.F.alle) x.sieht = false; // er ist weg, bevor sie wieder hinschauen
         float gesucht = 0;
         for (int i = 0; i < 60 * 90; i++) { g.Schritt(); if (g.F.alle.Any(x => x.zustand == Zustand.Suche)) gesucht += 1 / 60f; }
+        if (Environment.GetEnvironmentVariable("KAMPF_LOG") == "1") foreach (var x in g.F.alle) Console.WriteLine($"    {x.zustand} {x.ort.x:F1}/{x.ort.z:F1} {x.Spur}");
         Pruefe(gesucht > 8 && g.F.alle.Count(x => x.zustand == Zustand.Posten) >= 3, $"Suche: {F(gesucht, 0)} s gesucht, danach {g.F.alle.Count(x => x.zustand == Zustand.Posten)} von 4 wieder auf Posten");
 
         // Langes Verschanzen lockt Granaten, auf leicht nie
