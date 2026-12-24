@@ -15,7 +15,7 @@ namespace Figur
     public static class Werkstatt
     {
         const string QUELLE = "Assets/Basis/Figuren/Modelle/", AUS = "Assets/Erzeugt/Figuren", VORLAGEN = AUS + "/Resources/Figuren";
-        static readonly (string typ, string waffe)[] TYPEN = { ("soldat", "gewehr"), ("sturm", "mp"), ("schwer", "mg"), ("schild", "pistole"), ("schuetze", "langgewehr"), ("infiziert", null) };
+        static readonly (string typ, string waffe)[] TYPEN = { ("soldat", "gewehr"), ("sturm", "mp"), ("schwer", "mg"), ("schild", "pistole"), ("schuetze", "langgewehr"), ("infiziert", null), ("mara", null) };
         /// Bildhöhe (Anteil), ab der auf die nächste Stufe gewechselt wird: etwa 10 m, 35 m, 250 m bei 60° Blickwinkel
         static readonly float[] WECHSEL = { .16f, .045f, .006f };
         static NetzLager lager;

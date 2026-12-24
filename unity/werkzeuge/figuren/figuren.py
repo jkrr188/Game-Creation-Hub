@@ -201,7 +201,7 @@ def hexl(h):
 class Figur:
     def __init__(self, typ, k):
         self.typ, self.k, self.teile, self.fest = typ, k, [], {}
-        p = form(k.get('muskel', .7), k.get('gewicht', .5), k.get('herkunft', 'caucasian'), k.get('alter', .1), k.get('mehr'))
+        p = form(k.get('muskel', .7), k.get('gewicht', .5), k.get('herkunft', 'caucasian'), k.get('alter', .1), k.get('mehr'), k.get('art', 'male'))
         self.gross = k.get('gross', 1.0)
         # erst Kleidung auf dem ungekrümmten Körper, dann Hände schließen
         self.anzug = kleide(p, 'proxies/outfit_male_casualsuit01.pack')
@@ -236,11 +236,12 @@ class Figur:
             for i_ in (0, 2):
                 w_[sein, i_] = m_[i_] + (w_[sein, i_] - m_[i_]) * (1 + .13 * hoch_[sein])
         faust = [(58, 72, 38), (62, 74, 40), (64, 76, 42)]
-        zeige = [(30, 42, 18)] if typ != 'infiziert' else [(38, 40, 25)]
-        if typ == 'infiziert':
+        frei = k.get('nackte_haende')  # ohne Waffe: offene Hand
+        zeige = [(30, 42, 18)] if not frei else [(38, 40, 25)]
+        if frei:
             faust = [(34, 44, 28), (30, 40, 24), (42, 48, 30)]
         p, self.griffR = schliesse_hand(p, 'R', zeige + faust, (12, 26, 30))
-        p, self.griffL = schliesse_hand(p, 'L', ([(46, 58, 30)] + [(48, 60, 32)] * 3) if typ != 'infiziert' else [(36, 38, 22), (30, 42, 26), (40, 46, 28), (30, 36, 30)], (8, 20, 22))
+        p, self.griffL = schliesse_hand(p, 'L', ([(46, 58, 30)] + [(48, 60, 32)] * 3) if not frei else [(36, 38, 22), (30, 42, 26), (40, 46, 28), (30, 36, 30)], (8, 20, 22))
         self.p = p
         self.gelenke = self._gelenke(p)
         self.haut_w = GW
@@ -317,7 +318,7 @@ class Figur:
             f = echt & (GW[B][:, :, NR['hand' + s]] > .35).all(1)
             self._koerperteil('hand' + s, q, B[f], uv, U[f], GW, self.mal_hand, (1536 if s == 'L' else 1792, 1280, 256, 256, u0, .005, u1, .203))
         a = self.anzug
-        lang = (a['v'][a['viereck']][..., 1].max(1) > .20 * self.gross) if k.get('waffe') else np.ones(len(a['viereck']), bool)
+        lang = (a['v'][a['viereck']][..., 1].max(1) > .20 * self.gross) if self.typ != 'infiziert' else np.ones(len(a['viereck']), bool)
         a['viereck'], a['fuv'] = a['viereck'][lang], a['fuv'][lang]
         self._koerperteil('anzug', a['v'], a['viereck'], a['uv'], a['fuv'], self.gew(a), self.mal_anzug, (0, 0, 1536, 1536, 0, 0, 1, 1))
         a = self.schuh
