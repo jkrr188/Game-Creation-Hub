@@ -1,0 +1,5 @@
+<!-- Rallye-Fahrtest ohne Unity, Aufruf in unity/README.md -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><RollForward>LatestMajor</RollForward><LangVersion>9.0</LangVersion><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>CS0649;CS0169</NoWarn></PropertyGroup>
+  <ItemGroup><Compile Include="*.cs"/><Compile Include="../../GameCreationHub/Assets/Spiele/rallye/Laufzeit/Strecke.cs;../../GameCreationHub/Assets/Spiele/rallye/Laufzeit/Stand.cs;../../GameCreationHub/Assets/Spiele/rallye/Laufzeit/Fahrwerk.cs;../../GameCreationHub/Assets/Spiele/rallye/Laufzeit/Fahrer.cs;../../GameCreationHub/Assets/Spiele/rallye/Laufzeit/Fahrtest.cs;../../GameCreationHub/Assets/Spiele/rallye/Laufzeit/Ansagen.cs;../../GameCreationHub/Assets/Spiele/rallye/Laufzeit/Geist.cs;../../GameCreationHub/Assets/Spiele/rallye/Laufzeit/WagenMischung.cs;../../GameCreationHub/Assets/Basis/Ton/FahrKlang.cs"/></ItemGroup>
+</Project>
