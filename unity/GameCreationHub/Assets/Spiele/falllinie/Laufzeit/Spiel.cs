@@ -341,7 +341,7 @@ namespace Falllinie
             {
                 Lade(v); phase = Phase.Fahrt; start = 0; for (int i = 0; i < 90; i++) { Zeichne(1, .016f); yield return null; }
                 var dt = new List<float>(); var gpu = new List<double>(); rest = 0;
-                while (!b.imZiel && dt.Count < 60000)
+                while (!b.imZiel && dt.Count < 60000 && !(Arg("-kurz") != null && b.zeit > 20))
                 {
                     float d = Mathf.Min(Time.unscaledDeltaTime, .1f); rest += d; while (rest >= Fahrwerk.DT) { rest -= Fahrwerk.DT; Rechne(); } Zeichne(rest / Fahrwerk.DT, d); FrameTimingManager.CaptureFrameTimings(); yield return null;
                     dt.Add(Time.unscaledDeltaTime * 1000); if (FrameTimingManager.GetLatestTimings(1, ft) > 0 && ft[0].gpuFrameTime is > 0 and < 1000) gpu.Add(ft[0].gpuFrameTime);
