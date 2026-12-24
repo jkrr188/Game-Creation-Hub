@@ -1,4 +1,4 @@
-"""Die fünf KORDON-Einheiten, die Infizierten und Mara vom Widerstand: Farben, Körperbau und Ausrüstung. KORDON ist erfunden, keine echten Abzeichen."""
+"""Die fünf KORDON-Einheiten und die Infizierten: Farben, Körperbau und Ausrüstung. KORDON ist erfunden, keine echten Abzeichen."""
 import math
 import numpy as np
 from baukasten import hexf, schrift, stufe, kratzer, rausch, stempel
@@ -33,9 +33,6 @@ TYPEN = {
     'schuetze': dict(muskel=.55, gewicht=.38, alter=.1, hemd='#3a4454', hose='#2a3240', weste='#2a3240', ruest='#20262f', tuch='#8a949c', signal='#ff3a2a', haube='#232a33', haut='skin_young_caucasian_male.jpg', tarn=('#2c3440', '#525c6a'), waffe='langgewehr'),
     # Infizierter: zerrissene, blutige Alltagskleidung, blasse Haut, leuchtende Augen
     'infiziert': dict(muskel=.45, gewicht=.22, alter=.35, hemd='#5d5046', hose='#3a3934', ruest='#241d18', nackte_haende=True, haut='skin_old_caucasian_male.jpg', hautton='#b4c4c2', hemd2='#5a5349', haar='#2b2621', kurzhaar=.75, stiefel='#2a2119', staub=1.1, bart=.35),
-    # Mara, Widerstand: Feldjacke, Strickmütze, senfgelbes Halstuch, Umhängetasche, Kopfhörer mit Mikrofon
-    'mara': dict(art='female', muskel=.55, gewicht=.42, alter=.12, gross=.985, hemd='#5a5d44', hose='#2e3138', ruest='#3a2a1d', nackte_haende=True, haut='skin_young_caucasian_female.jpg', hemd2='#8d8676', haar='#3a2115', bart=0,
-                 stiefel='#3b2a1e', tuch='#c08a2a', muetze='#4a3036', staub=.7, knie=True),
 }
 
 
@@ -63,13 +60,9 @@ def ruesten(F):
         return y * g - T.a[1]
     from baukasten import Mantel
     nk = Mantel(F.p[(F.haut_w[:, [NR['hals'], NR['brust']]].sum(1) > .7)], (0, G['hals'][1] - .13 * g, G['hals'][2] - .01), (0, G['hals'][1] + .10 * g, G['hals'][2] - .01), glatt=2)
-    if F.typ != 'mara':
-        F.flaeche('unterhemd', nk, -180, 180, .02, (.150 if F.typ in ('soldat', 'infiziert', 'mara') else .200) * g, 26, 9, .0035, .004, stoff(k.get('hemd2', '#14161a'), 0, staub=.1),
-                  knochen={'brust': .5, 'hals': .5}, kante=.001, dichte=.6)
+    F.flaeche('unterhemd', nk, -180, 180, .02, (.150 if F.typ in ('soldat', 'infiziert') else .200) * g, 26, 9, .0035, .004, stoff(k.get('hemd2', '#14161a'), 0, staub=.1),
+              knochen={'brust': .5, 'hals': .5}, kante=.001, dichte=.6)
     if F.typ == 'infiziert':
-        return
-    if F.typ == 'mara':
-        zivil(F, T, h)
         return
     V, R = k['weste'], k['ruest']
     platten = F.typ == 'schwer'
@@ -190,62 +183,6 @@ def ruesten(F):
     kopf(F)
     if F.typ == 'schuetze':
         umhang(F, T, h)
-
-
-def _strick(q):
-    q.hoehe += np.abs(np.sin(q.u * 2 * np.pi / .009)) * .0016 + np.sin(q.v * 2 * np.pi / .006) * .0003
-    q.farbe = q.farbe * (.8 + .3 * np.abs(np.sin(q.u * 2 * np.pi / .009)))[:, None]
-
-
-def _straehnen(q):
-    n = rausch(np.stack([q.u * 6, q.v * .35, q.u * 0], 1), .012, 3)
-    q.farbe = q.farbe * (.55 + .9 * n)[:, None]
-    q.hoehe += (n - .5) * .006
-    q.rau[:] = .5
-
-
-def zivil(F, T, h):
-    """Mara: Alltagskleidung mit Jackensaum, Kragen, Halstuch, Umhängetasche, Mütze und Kopfhörer"""
-    from baukasten import Teil, schale
-    k, G, g, R = F.k, F.gelenke, F.gross, F.k['ruest']
-    M, H = F.kopfmitte, F.kopfhalb
-    jacke = stoff(k['hemd'], .012, staub=.5)
-    F.flaeche('saum', T, 8, 352, h(.90), h(1.075), 40, 6, .010, .007, jacke, knochen='becken', dichte=.7, kante=.003, form_=lambda w, t, q: (1 - q) * (.012 + .006 * np.sin(w * GRAD * 7)))
-    for s, n in ((1, 'jackentasche'), (-1, 'jackentasche_r')):
-        F.tasche(n, T, s * 34, h(1.175), .080, .085, .016, jacke, ab=.004, karte='jackentasche', nx=4, ny=4, kante=.004)
-    bein = F.mantel(G['oberschenkelL'], G['unterschenkelL'], ('oberschenkelL',), glatt=2)
-    F.tasche('beintasche', bein, -92, .17 * g, .115, .14, .026, stoff(k['hose'], .008, staub=.7), knochen='oberschenkelL', ab=.002, nx=5, ny=5, kante=.010)
-    # Umhängetasche: Riemen von der rechten Schulter zur linken Hüfte
-    for n, w0, w1 in (('riemen', -34, 92), ('riemen_h', 326, 88)):
-        a, b = min(w0, w1), max(w0, w1)
-
-        def hoch(w, w0=w0, w1=w1):
-            return h(1.41) - (w - w0) / (w1 - w0) * .40 * g
-        F.flaeche(n, T, a, b, h(1.0), h(1.04), 24, 3, .014, .005, stoff(R, .004), karte='riemen', kante=.0015, oben=lambda w: hoch(w) + .019, unten=lambda w: hoch(w) - .019)
-    F.tasche('tasche', T, 96, h(.93), .24, .19, .075, stoff('#4d4433', .010, staub=.8), knochen='becken', ab=.022, nx=7, ny=6, kante=.016)
-    F.tasche('taschenklappe', T, 96, h(.975), .25, .10, .084, stoff('#574c39', .008, staub=.6), knochen='becken', ab=.022, nx=7, ny=4, kante=.010)
-    m = F.mantel((0, G['hals'][1] - .07, G['hals'][2]), (0, G['hals'][1] + .06, G['hals'][2]), ('hals', 'brust', 'kopf'), schwelle=.4, glatt=6)
-    F.flaeche('halstuch', m, -180, 180, .005, .095, 34, 8, .013, .012, stoff(k['tuch'], .008, staub=.35), knochen={'brust': .55, 'hals': .45}, dichte=.8, kante=.004,
-              form_=lambda w, t, q: .010 + .010 * np.sin(q * 11 + w * GRAD * 2) + .018 * (1 - q) + .018 * (1 - q) * np.exp(-(w / 28) ** 2))
-    # Haare bis zum Kiefer, darüber die Mütze
-    E = H + [.010, .010, .012]
-    F.bogen('haare', M, E, 46, 314, -58, 40, .012, stoff(k['haar'], 0, staub=0, mehr=_straehnen), nx=40, ny=9, kante=.004)
-    E = H + [.017, .020, .021]
-    F.kuppel('strickmuetze', M + [0, .006, -.008], E, lambda w: 15 - 15 * stufe(35, 110, abs(w)), stoff(k['muetze'], 0, staub=.2, rau=.96, mehr=_strick), dicke=.009, nx=36, ny=10,
-             beule=lambda w, e: .06 * max(0, -math.cos(w * GRAD)) * math.sin(max(0, e) * GRAD) + .02 * math.sin(max(0, e) * GRAD))
-    seite = H[0] + .016
-    for s, n in ((1, 'hoerer'), (-1, 'hoerer_r')):
-        o = np.array([s * seite, F.augenhoehe - .012 * g, G['kopf'][2] - .010])
-        F.rohr(n, o - [s * .012, 0, 0], o + [s * .022, 0, 0], .034, hart('#23262b', .5, .6), 'kopf', seg=16, karte='hoerer', stationen=[(0, .032), (.35, .035), (.8, .032), (1, .024)])
-    w = np.linspace(-108, 108, 21) * GRAD
-    P = np.stack([np.stack([np.sin(w) * (E[0] + .014), M[1] + .006 + np.cos(w) * (E[1] + .014), np.full(21, G['kopf'][2] - .010 + z)], 1) for z in (.012, -.012)])
-    v, f, uv = schale(P, .006, .002)
-    F.dazu(Teil('buegel', v, f, uv, f, F.fix(len(v), 'kopf'), hart('#23262b', .5, .5)))
-    a, b = np.array([seite + .012, F.augenhoehe - .03, G['kopf'][2] + .004]), np.array([.026, F.augenhoehe - .078, F.nase - .006])
-    m = (a + b) / 2 + [.020, -.012, .01]
-    F.rohr('mikro', a, m, .0026, hart('#111317', .6, .2), 'kopf', seg=6)
-    F.rohr('mikro2', m, b, .0026, hart('#111317', .6, .2), 'kopf', seg=6, karte='mikro')
-    F.kasten('mikrokopf', b, (.016, .012, .010), hart('#0c0d10', .9, 0), 'kopf', fase=.003)
 
 
 def F_g(F, o):

@@ -153,7 +153,6 @@ namespace Kampf
             }
             float h = Hoehe(m.text, breit, 24);
             y -= 30 + h;
-            Flaeche(new Rect(x - 28, y - 84, breit + 56, h + 92), Color.black.Mit(.42f));
             Absatz(x, y, breit, m.text, 24, Papier.Mit(.92f));
             Text(x - 2, y - 44, m.name, 54, Papier, Schnitt.Fett);
         }

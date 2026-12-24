@@ -1,0 +1,15 @@
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/bin/Release/net8.0/rallyetest
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/bin/Release/net8.0/rallyetest.deps.json
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/bin/Release/net8.0/rallyetest.runtimeconfig.json
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/bin/Release/net8.0/rallyetest.dll
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/bin/Release/net8.0/rallyetest.pdb
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/obj/Release/net8.0/rallyetest.GeneratedMSBuildEditorConfig.editorconfig
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/obj/Release/net8.0/rallyetest.AssemblyInfoInputs.cache
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/obj/Release/net8.0/rallyetest.AssemblyInfo.cs
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/obj/Release/net8.0/rallyetest.csproj.CoreCompileInputs.cache
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/obj/Release/net8.0/rallyetest.sourcelink.json
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/obj/Release/net8.0/rallyetest.dll
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/obj/Release/net8.0/refint/rallyetest.dll
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/obj/Release/net8.0/rallyetest.pdb
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/obj/Release/net8.0/rallyetest.genruntimeconfig.cache
+/home/user/Game-Creation-Hub/unity/werkzeuge/rallyetest/obj/Release/net8.0/ref/rallyetest.dll
