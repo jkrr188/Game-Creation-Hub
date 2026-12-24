@@ -69,6 +69,9 @@ namespace Falllinie
         public float Hoehenmeter => Ort(Start, 0, out _).y - Ort(Ziel, 0, out _).y;
         public readonly Werte B = new();
 
+        /// Höchstes Tempo je Wegpunkt, mit dem man die nächsten Kurven noch schafft (davor rechtzeitig gebremst)
+        public float[] ecken;
+
         class Stueck { public float grad, radius, von, lang; public float? bauAuslauf; public Teil[] teile; public bool Kurve => radius > 0; public float K => Mathf.Sign(grad) / radius; }
         Stueck[] plan;
         float breite, gefaelle;
@@ -81,7 +84,7 @@ namespace Falllinie
         static Stueck Kur(float grad, float radius) => new() { grad = grad, radius = radius, teile = new Teil[0] };
         static Teil Table(string n, float anlauf, float h, float rampe) => new() { name = n, art = "table", anlauf = anlauf, h = h, landeH = h * .9f, rampe = rampe };
         static Teil Double(string n, float anlauf, float h, float rampe) => new() { name = n, art = "double", anlauf = anlauf, h = h, landeH = h, rampe = rampe };
-        static Teil Drop(string n, float anlauf, float h) => new() { name = n, art = "drop", anlauf = anlauf, h = h, landeH = h * .75f, rampe = 9 };
+        static Teil Drop(string n, float anlauf, float h) => new() { name = n, art = "drop", anlauf = anlauf, h = h, landeH = h * .75f, rampe = 13 };
         static Teil Holz(string n, float anlauf, float h, float lang) => new() { name = n, art = "northshore", anlauf = anlauf, h = h, landeH = h * .8f, rampe = lang };
         static Teil Feld_(string n, string art, float anlauf, float lang) => new() { name = n, art = art, anlauf = anlauf, lang = lang };
         static Teil Wellen(string n, float anlauf, int zahl, float h = .55f, float welle = 9)
@@ -97,16 +100,16 @@ namespace Falllinie
                     Ger(12, Wellen("Einrollen", 22, 3)),
                     Kur(72, 14), Ger(12, Feld_("Wurzelteppich", "wurzeln", 14, 22)),
                     Kur(-146, 10), Ger(12, Feld_("Steinrutsche", "steinfeld", 12, 18)),
-                    Kur(148, 9.5f), Ger(14, Drop("Baumstumpf-Drop", 24, .7f)),
+                    Kur(148, 9.5f), Ger(14, Drop("Baumstumpf-Drop", 22, 1.2f)),
                     Kur(-144, 10), Ger(12, Feld_("Wurzelgasse", "wurzeln", 10, 16), Wellen("Mulden", 8, 3, .45f, 8)),
                     Kur(142, 10), Ger(8), Kur(-34, 16), Ger(5), Kur(36, 16), Ger(5), Kur(-34, 16), Ger(12, Feld_("Geröll", "steinfeld", 8, 16)),
-                    Kur(-108, 11), Ger(14, Holz("Hühnerleiter", 16, .7f, 16)),
+                    Kur(-108, 11), Ger(14, Holz("Hühnerleiter", 16, 1.1f, 18)),
                     Kur(146, 10), Ger(12, Feld_("Wurzeltreppe", "wurzeln", 12, 26)),
                     Kur(-146, 9.5f), Ger(14, Table("Waldtable", 26, .8f, 5)),
                     Kur(144, 10.5f), Ger(12, Feld_("Felsband", "steinfeld", 12, 22)),
                     Kur(-142, 10), Ger(12, Wellen("Rollen", 12, 4, .45f, 8)),
                     Kur(142, 11), Ger(12, Feld_("Wurzelsprint", "wurzeln", 12, 20)),
-                    Kur(-144, 10), Ger(14, Drop("Felsstufe", 26, .8f)),
+                    Kur(-144, 10), Ger(14, Drop("Felsstufe", 24, 1.4f)),
                     Kur(142, 10), Ger(10), Kur(-36, 15), Ger(5), Kur(36, 15), Ger(14, Feld_("Letzte Wurzeln", "wurzeln", 6, 18)),
                     Kur(-68, 14), Ger(48, Table("Zielsprung", 24, .9f, 5)),
                 };
@@ -120,12 +123,12 @@ namespace Falllinie
                     Ger(14, Table("Aufwärmer", 48, 1f, 5.5f)),
                     Kur(36, 26), Ger(14, Table("Table eins", 26, 1.3f, 6), Table("Table zwei", 24, 1.4f, 6)),
                     Kur(-74, 24), Ger(14, Wellen("Schwung", 14, 4), Double("Doppeldecker", 20, 1.5f, 6.5f)),
-                    Kur(72, 24), Ger(14, Drop("Kanzel", 26, 1.3f), Table("Flieger", 28, 1.6f, 7)),
+                    Kur(72, 24), Ger(14, Drop("Kanzel", 24, 1.8f), Table("Flieger", 28, 1.6f, 7)),
                     Kur(-70, 26), Ger(14, Double("Rhythmus eins", 22, 1f, 6), Double("Rhythmus zwei", 16, .9f, 6), Table("Rhythmus drei", 16, .9f, 6)),
-                    Kur(72, 24), Ger(14, Holz("Rampe im Wald", 18, 1.1f, 18), Wellen("Kuppen", 20, 5)),
-                    Kur(-72, 24), Ger(14, Table("Whip-Table", 32, 1.9f, 7.5f), Drop("Felskante", 28, 1.5f)),
+                    Kur(72, 24), Ger(14, Holz("Rampe im Wald", 18, 1.3f, 20), Wellen("Kuppen", 20, 5)),
+                    Kur(-72, 24), Ger(14, Table("Whip-Table", 32, 1.9f, 7.5f), Drop("Felskante", 28, 2f)),
                     Kur(70, 26), Ger(14, Double("Großer Double", 32, 1.8f, 7.5f), Table("Nachbrenner", 26, 1.4f, 6.5f)),
-                    Kur(-34, 28), Ger(50, Drop("Letzte Kante", 26, 1.2f), Table("Zielflug", 28, 1.7f, 7)),
+                    Kur(-34, 28), Ger(50, Drop("Letzte Kante", 26, 1.6f), Table("Zielflug", 28, 1.7f, 7)),
                 };
                 return;
             }
@@ -136,13 +139,13 @@ namespace Falllinie
                 Ger(14, Wellen("Startwellen", 28, 4)),
                 Kur(52, 24), Ger(14, Table("Erster Table", 34, 1f, 5.5f)),
                 Kur(-104, 21), Ger(16, Wellen("Pumptrack", 22, 5)),
-                Kur(106, 20), Ger(14, Table("Lichtung", 30, 1.3f, 6), Drop("Wurzelkante", 24, .9f)),
+                Kur(106, 20), Ger(14, Table("Lichtung", 30, 1.3f, 6), Drop("Wurzelkante", 24, 1.4f)),
                 Kur(-108, 20), Ger(14, Feld_("Steinfeld", "steinfeld", 30, 18), Table("Hangsprung", 24, 1.2f, 6)),
                 Kur(54, 30), Ger(14, Double("Falllinien-Double", 34, 1.3f, 6.5f)),
-                Kur(-56, 26), Ger(14, Holz("Holzsteg", 28, .9f, 20)),
+                Kur(-56, 26), Ger(14, Holz("Holzsteg", 28, 1.2f, 20)),
                 Kur(112, 20), Ger(16, Wellen("Bachbett", 26, 6)),
                 Kur(-112, 21), Ger(14, Feld_("Wurzelpassage", "wurzeln", 26, 20), Table("Waldrand", 24, 1.4f, 6)),
-                Kur(108, 22), Ger(14, Drop("Aussicht", 34, 1.2f)),
+                Kur(108, 22), Ger(14, Drop("Aussicht", 32, 1.9f)),
                 Kur(-110, 21), Ger(14, Wellen("Hangwellen", 24, 5), Table("Heuwiese", 26, 1.3f, 6)),
                 Kur(110, 22), Ger(16, Feld_("Felsplatten", "steinfeld", 30, 16)),
                 Kur(-54, 30), Ger(50, Table("Zielsprung", 34, 1.6f, 7)),
@@ -177,6 +180,9 @@ namespace Falllinie
             float q = Mathf.Clamp(s / DS, 0, N - 1.001f); int i = (int)q;
             return Mathf.Lerp(basis[i], basis[i + 1], q - i);
         }
+
+        /// Gefälle des Wegs ohne Wellen und Sprünge (Höhe je Meter)
+        public float Grundsteigung(float s) => (Grund(s + 1) - Grund(s - 1)) / 2;
 
         void Planen()
         {
@@ -226,9 +232,9 @@ namespace Falllinie
         {
             x = Mathf.Clamp(x, 0, t.rampe);
             if (t.art == "table" || t.art == "double") return KRUMM * t.h / t.rampe * Mathf.Pow(x / t.rampe, KRUMM - 1);
-            float auf = AufLaenge(t); return x < auf ? t.h / auf : 0; // Drop und Steg: erst hinauf, dann eben bis zur Kante
+            float auf = AufLaenge(t), q = x / auf; return q < 1 ? t.h / auf * 6 * q * (1 - q) : 0; // Drop und Steg: erst hinauf, dann eben bis zur Kante
         }
-        static float AufLaenge(Teil t) => t.art == "drop" ? t.rampe - 2.5f : Mathf.Min(6, t.rampe * .4f);
+        static float AufLaenge(Teil t) => t.art == "drop" ? t.rampe - 3 : Mathf.Min(11, t.rampe * .6f);
 
         /// Flug ab der Kante; ziel(x) = Höhe über der Kante, auf der man x Meter weiter aufsetzt
         static (float x, float hv, float vy) Flug(float v, float winkel, Func<float, float> ziel)
@@ -241,7 +247,7 @@ namespace Falllinie
         /// Legt Lücke und Landehang zum Tempo passend fest und gibt das Tempo nach der Landung zurück
         float Einpassen(Teil t, Func<float, float> grund)
         {
-            float v = t.vKante; t.hang = Mathf.Max(6, t.landeH * HANG);
+            float v = t.vKante; t.hang = Mathf.Max(8.5f, t.landeH * HANG);
             float Weite(float q, float hoch) => Flug(v * q, t.winkel, x => grund(x) + hoch - t.h).x;
             var hit = Flug(v, t.winkel, x => grund(x) + t.landeH * Mathf.Pow(1 - TREFFER, 1.3f) - t.h);
             t.luecke = Mathf.Max(1.5f, Mathf.Round((hit.x - TREFFER * t.hang) * 2) / 2);
@@ -261,7 +267,7 @@ namespace Falllinie
             if (u <= t.rampe)
             {
                 if (t.art == "table" || t.art == "double") return t.h * Mathf.Pow(Mathf.Max(0, u) / t.rampe, KRUMM);
-                float auf = AufLaenge(t), q = Mathf.Clamp01(u / auf); return t.h * Mathf.Lerp(q, q * q * (3 - 2 * q), .5f);
+                float auf = AufLaenge(t), q = Mathf.Clamp01(u / auf); return t.h * q * q * (3 - 2 * q);
             }
             float v = u - t.rampe;
             if (v < t.luecke)
@@ -412,6 +418,12 @@ namespace Falllinie
                 pts[i].breite = 2 * Halb(pts[i].s); pts[i].bank = bank[i];
                 pts[i].y = Hoch(pts[i].x, pts[i].z);
             }
+            ecken = new float[N];
+            for (int i = N - 1; i >= 0; i--)
+            {
+                float k = Mathf.Abs(pts[i].k), v = k > .004f ? Mathf.Min(40, KurvenTempo(1 / k)) : 40, n = i < N - 1 ? ecken[i + 1] : 40;
+                ecken[i] = Mathf.Min(v, Mathf.Sqrt(n * n + 2 * 6 * DS));
+            }
             for (int i = 0; i < N; i++) { int a = Mathf.Max(0, i - 1), b = Mathf.Min(N - 1, i + 1); pts[i].steigung = (pts[b].y - pts[a].y) / ((b - a) * DS); }
         }
         public int Index(float s) => Mathf.Clamp(Mathf.RoundToInt(s / DS), 0, N - 1);
@@ -435,8 +447,10 @@ namespace Falllinie
             for (int i = 1; i <= 11; i++)
             {
                 float s = Start + (Ziel - Start) * i / 12f;
-                for (int n = 0; n < 60 && Teile.Exists(t => t.Springt && s > t.s - 12 && s < t.ende + 4); n++) s += 1;
-                Tore.Add(new Tor { s = s, quer = Mathf.Sin(s) * pts[Index(s)].breite * .2f });
+                // die nächste freie Stelle: auf einer Geraden, 6 m nach der Kurve, nicht in Rampe oder Flug
+                bool Frei(float q) => Mathf.Abs(pts[Index(q)].k) < .002f && Mathf.Abs(pts[Index(q - 6)].k) < .002f && !Teile.Exists(t => t.Springt && q > t.s - 12 && q < t.ende + 4);
+                for (int n = 0; n < 80; n++) { float q = s + (n % 2 == 0 ? 1 : -1) * (n + 1) / 2 * .75f; if (Frei(q)) { s = q; break; } }
+                Tore.Add(new Tor { s = s, quer = Mathf.Sin(s) * pts[Index(s)].breite * .17f });
             }
         }
     }
