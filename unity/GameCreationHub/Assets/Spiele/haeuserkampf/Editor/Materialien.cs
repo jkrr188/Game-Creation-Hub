@@ -34,6 +34,7 @@ public static class Materialien
         Lit("dach", Bib("aussen", "dachziegel"), 2.5f, new Color(.62f, .52f, .48f), 0, .5f); Lit("schiefer", Bib("aussen", "schieferdach"), 3, new Color(.6f, .6f, .62f), 0, .7f);
         Glatt("blech", "#454a48", .25f, 0); Lit("eisen", Bib("aussen", "rost"), 1.2f, new Color(.20f, .19f, .18f), .1f, .6f, .5f); Lit("rost", Bib("aussen", "rost"), 1, w, 0, .6f);
         Lit("holz", Bib("innen", "holz_dunkel"), 2, new Color(.75f, .62f, .50f), 0, .6f); Lit("bretter", Bib("aussen", "holz_fassade"), 1.57f, new Color(1.45f, 1.32f, 1.1f), 0, .45f);
+        Lit("moebel_alt", Bib("innen", "moebelholz"), 1.4f, new Color(.62f, .52f, .42f), 0, .55f); Lit("moebel_weiss", Bib("aussen", "holz_fassade"), 1.1f, new Color(1.5f, 1.45f, 1.32f), 0, .4f, .7f);
         Lit("tuer_gruen", Bib("innen", "holz_dunkel"), 2, new Color(.42f, .62f, .48f), 0, .6f); Lit("tuer_rot", Bib("innen", "holz_dunkel"), 2, new Color(.72f, .32f, .24f), 0, .6f);
         Lit("rahmen0", putz, 1, new Color(.72f, .69f, .62f), .1f, .65f, .5f); Lit("rahmen1", Bib("innen", "holz_dunkel"), 2, new Color(.42f, .27f, .18f), 0, .6f); Lit("rahmen2", putz, 1, new Color(.27f, .33f, .28f), .1f, .6f, .5f);
         Lit("dielen", Bib("innen", "eiche_dielen"), 1.7f, new Color(.5f, .42f, .34f), 0, .5f); Lit("tapete", Bib("innen", "tapete_alt"), 2.5f, new Color(.55f, .5f, .4f), 0, .4f); Glatt("dunkel", "#0b0a09", .1f);
@@ -47,13 +48,16 @@ public static class Materialien
         Schichten("gehweg", strM, (geh, 1.8f, new Color(.66f, .64f, .61f), 0, .55f, 1.2f), (schutt, 2, new Color(.6f, .55f, .5f), 0, .3f, 1), (geh, 1.8f, new Color(.27f, .26f, .25f), .55f, .88f, .6f), (geh, 1.8f, new Color(.45f, .42f, .38f), 0, .4f, 1));
         Lit("pflaster", pfl, 2.4f, new Color(.55f, .52f, .48f), 0, .6f, 1.2f); Lit("bordstein", Bib("stadt", "beton_glatt"), 1.6f, new Color(1.5f, 1.45f, 1.36f), 0, .1f, .9f); Lit("beton", Bib("stadt", "beton_roh"), 2.7f, new Color(1.0f, .94f, .85f), 0, .4f, 1.2f);
         Lit("schutt", schutt, 2, new Color(.72f, .66f, .6f), 0, .3f, 1.3f); Lit("sandsack", new Satz { farbe = Tex(T + "jute_farbe.jpg"), normal = Tex(T + "jute_normal.png", normal: true) }, .5f, new Color(.95f, .92f, .86f), 0, .12f, 1.2f);
+        Lit("bruch", Bib("stadt", "beton_roh"), 1.3f, new Color(.56f, .53f, .49f), 0, .3f, 1.6f); Lit("bruch_putz", alt, .9f, new Color(.62f, .57f, .5f), 0, .3f, 1.6f);
         Glatt("papier", "#7a7466", .1f); Glatt("kabel", "#0c0c0c", .35f);
         // Autos
-        for (int i = 0; i < Lacke.Length; i++) { var c = Hex(Lacke[i]); Lit("lack" + i, new Satz { farbe = CC0("plastered_wall_03").farbe, maske = CC0("plastered_wall_03").maske }, 2.3f, c * 1.9f, .25f, .92f, 1, x => { x.SetFloat("_CoatMask", .75f); }); }
-        Glatt("lack_streife", "#c8c8c2", .75f, 0, x => x.SetFloat("_CoatMask", .7f)); Glatt("streifen_blau", "#14284f", .7f); Glatt("blaulicht", "#0a1c58", .9f);
-        Glatt("autoglas", "#0b0f0e", .96f, 0, x => Durchsichtig(x, .62f)); Lit("autoglas_kaputt", new Satz { normal = Tex(T + "riss_normal.png", normal: true) }, .9f, new Color(.42f, .46f, .45f), 0, .75f, 2, x => Durchsichtig(x, .72f));
-        Glatt("scheinwerfer", "#9a9a94", .92f, .6f, x => x.SetFloat("_CoatMask", 1)); Glatt("ruecklicht", "#4a0503", .9f, 0, x => x.SetFloat("_CoatMask", 1)); Glatt("blinker", "#8a3a04", .9f, 0, x => x.SetFloat("_CoatMask", 1));
-        Glatt("chrom", "#a9a9a6", .82f, 1); Glatt("felge", "#6f7072", .55f, .8f); Glatt("reifen", "#101010", .22f); Glatt("kunststoff", "#111111", .35f); Glatt("innenraum", "#1a1714", .2f); Glatt("kennzeichen", "#b5b2a6", .4f);
+        // Lack, Schmutz und Räder malt werkzeuge/autolack/malen.py
+        var am = Tex(T + "auto_maske.png", linear: true, klemmen: true); var an = Tex(T + "auto_normal.png", normal: true, klemmen: true); void Klar(Material x) { x.SetFloat("_MetallicRemapMax", .25f); x.SetFloat("_CoatMask", .3f); }
+        for (int i = 0; i < Lacke.Length; i++) Lit("lack" + i, new Satz { farbe = Tex(T + $"auto_lack{i}.jpg", klemmen: true), maske = am, normal = an }, 1, w, .05f, .93f, .5f, Klar);
+        Lit("lack_streife", new Satz { farbe = Tex(T + "auto_streife.jpg", klemmen: true), maske = am, normal = an }, 1, w, .05f, .93f, .4f, Klar); Glatt("streifen_blau", "#14284f", .7f); Glatt("blaulicht", "#0a1c58", .9f);
+        Glatt("autoglas", "#0b0f0e", .96f, 0, x => Durchsichtig(x, .62f)); Lit("autoglas_kaputt", new Satz { normal = Tex(T + "riss_normal.png", normal: true) }, .9f, new Color(.17f, .19f, .19f), 0, .75f, 2, x => Durchsichtig(x, .5f));
+        Lit("scheinwerfer", new Satz { normal = Tex(T + "riffel_normal.png", normal: true) }, .08f, Hex("#c4c4ba"), 0, .9f, 1, x => { x.SetFloat("_Metallic", .85f); x.SetFloat("_CoatMask", 1); }); Glatt("ruecklicht", "#4a0503", .9f, 0, x => x.SetFloat("_CoatMask", 1)); Glatt("blinker", "#8a3a04", .9f, 0, x => x.SetFloat("_CoatMask", 1));
+        Glatt("chrom", "#a9a9a6", .82f, 1); Satz rad = new Satz { farbe = Tex(T + "rad.jpg", klemmen: true), maske = Tex(T + "rad_maske.png", linear: true, klemmen: true), normal = Tex(T + "rad_normal.png", normal: true, klemmen: true) }; Lit("auto_felge", rad, 1, w, 0, 1, 1.2f); Lit("auto_reifen", rad, 1, w, 0, 1, 1.2f); Glatt("felge", "#6f7072", .55f, .8f); Glatt("reifen", "#101010", .22f); Glatt("kunststoff", "#111111", .35f); Glatt("innenraum", "#1a1714", .2f); Glatt("kennzeichen", "#b5b2a6", .4f);
         Lit("brandblech", Bib("aussen", "rost"), 1.1f, new Color(.50f, .43f, .38f), 0, .3f, 1.2f, x => x.SetFloat("_MetallicRemapMax", 0)); Glatt("verkohlt", "#1b1816", .12f);
         Glatt("glut", "#1a0702", .2f, 0, x => Leuchtet(x, new Color(1, .25f, .04f), 6000)); Glatt("lampenglas", "#d8c9a4", .6f, 0, x => Leuchtet(x, new Color(1, .74f, .42f), 14000)); Glatt("lampe_aus", "#6c6a62", .85f);
         // Decals

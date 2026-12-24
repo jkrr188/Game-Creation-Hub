@@ -27,9 +27,9 @@ public static class Autos
         if (m.Contains("amber")) return "blinker";
         if (m.Contains("tail_white")) return "scheinwerfer";
         if (m.Contains("red_lens") || m.Contains("tail")) return "ruecklicht";
-        if (m.Contains("tire")) return "reifen";
+        if (m.Contains("tire") || m.Contains("black_rubber")) return "reifen";
         if (m.Contains("chrome")) return "chrom";
-        if (m.Contains("rim") && !m.Contains("trim") || m.Contains("wheel") || m.Contains("exhaust")) return "felge";
+        if (m.Contains("rim") && !m.Contains("trim") || m.Contains("wheel")) return "felge";
         if (m.Contains("seat") || m.Contains("interior") || m.Contains("dash") || m.Contains("carpet") || m.Contains("headliner") || m.Contains("knob")) return "innenraum";
         return "kunststoff"; // Gummi, Zierleisten, Grill, Unterboden, Stoßstangen
     }
@@ -86,11 +86,37 @@ public static class Autos
         var z = new Zufall(saat); var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var sub = new SortedDictionary<string, List<int>>();
         var beulen = Enumerable.Range(0, zustand == 2 ? 9 : zustand == 1 ? 3 : 0).Select(_ => new Vector4(z.Z(-.9f, .9f), z.Z(.5f, 1.4f), z.Z(-2.1f, 2.1f), z.Z(.3f, .7f))).ToArray();
         float neig = zustand == 0 ? 0 : z.Z(-1.6f, 1.6f);
-        foreach (var T in teile)
+        // Lack und Räder haben gemalte Bilder: Der Lack ist wie ein Bastelbogen abgewickelt (siehe werkzeuge/autolack), das Rad liegt um seine Achse
+        var stahl = teile.First(x => x.art == "felge"); var gummi = teile.FirstOrDefault(x => x.art == "reifen"); var achse = new Vector3[2]; float radius = .3f;
+        for (int h = 0; h < 2; h++)
         {
-            var art = T.art;
+            var q = stahl.v.Where(x => x.z > 0 == (h > 0)).ToArray(); if (q.Length == 0) continue; float y0 = q.Min(x => x.y), y1 = q.Max(x => x.y); var a = achse[h] = new(0, (y0 + y1) / 2, (q.Min(x => x.z) + q.Max(x => x.z)) / 2);
+            radius = (y1 - y0) / 2 / .65f; if (gummi != null) foreach (var p in gummi.v) { float r = new Vector2(p.y - a.y, p.z - a.z).magnitude; if (r < .4f) radius = Mathf.Max(radius, r); }
+        }
+        var huelle = teile.First(x => x.art == "lack"); float hinten = huelle.v.Min(x => x.z), vorn = huelle.v.Max(x => x.z), halb = huelle.v.Max(x => Mathf.Abs(x.x));
+        float Lang(float q) => q < achse[0].z ? .2f * Mathf.InverseLerp(hinten, achse[0].z, q) : q > achse[1].z ? .8f + .2f * Mathf.InverseLerp(achse[1].z, vorn, q) : .2f + .6f * Mathf.InverseLerp(achse[0].z, achse[1].z, q);
+        Vector2 Bogen(Vector3 p, int seite)
+        {
+            float y = Mathf.Clamp(p.y, .01f, 1.59f), quer = Mathf.Clamp(p.x / halb, -1, 1) * .49f + .5f;
+            return seite switch { 0 => new(1 - Lang(p.z), y / 6), 1 => new(Lang(p.z), (1.6f + y) / 6), 2 => new(Lang(p.z), (3.2f + 1.8f * (1 - quer)) / 6), 3 => new(.5f * (1 - quer), (5 + Mathf.Clamp(p.y, .01f, .99f)) / 6), _ => new(.5f + .5f * quer, (5 + Mathf.Clamp(p.y, .01f, .99f)) / 6) };
+        }
+        foreach (var T0 in teile)
+        {
+            var T = T0; var art = T.art; Vector2[] eigen = null;
+            if (zustand < 2 && art == "lack")
+            {   // Jedes Dreieck gehört zu genau einer Seite des Bogens, an den Kanten werden die Ecken verdoppelt
+                var neu = new Teil { art = art }; var wo = new Dictionary<(int, int), int>(); var bild = new List<Vector2>();
+                for (int i = 0; i < T0.t.Count; i += 3)
+                {
+                    var q = T0.n[T0.t[i]] + T0.n[T0.t[i + 1]] + T0.n[T0.t[i + 2]]; float ax = Mathf.Abs(q.x), ay = Mathf.Abs(q.y) * 1.1f, az = Mathf.Abs(q.z); int s = ay > ax && ay > az ? 2 : az > ax ? (q.z > 0 ? 3 : 4) : q.x > 0 ? 1 : 0;
+                    for (int c = 0; c < 3; c++) { int e = T0.t[i + c]; if (!wo.TryGetValue((e, s), out int x)) { wo[(e, s)] = x = neu.v.Count; neu.v.Add(T0.v[e]); neu.n.Add(T0.n[e]); bild.Add(Bogen(T0.v[e], s)); } neu.t.Add(x); }
+                }
+                T = neu; eigen = bild.ToArray();
+            }
+            else if (zustand < 2 && art is ("reifen" or "felge")) eigen = T.v.Select(p => { var a = achse[p.z > 0 ? 1 : 0]; return new Vector2(.5f + (p.z - a.z) / (2 * radius), .5f + (p.y - a.y) / (2 * radius)); }).ToArray();
             if (zustand == 2) { if (art is "autoglas" or "scheinwerfer" or "ruecklicht" or "blinker" or "reifen" or "kennzeichen") continue; art = art is "lack" or "felge" or "chrom" ? "brandblech" : "verkohlt"; }
             else if (zustand == 1 && art == "autoglas") art = "autoglas_kaputt";
+            if (eigen != null && art is ("reifen" or "felge")) art = "auto_" + art;
             if (!sub.TryGetValue(art, out var tri)) sub[art] = tri = new(); int o = v.Count;
             for (int i = 0; i < T.v.Count; i++)
             {
@@ -99,7 +125,7 @@ public static class Autos
                 if (zustand == 2) { p.y = p.y * .97f - .11f * Mathf.Clamp01(p.y * 3); p += new Vector3(1, .6f, .5f) * (Rausch(p * 1.7f) * .035f * Mathf.Clamp01(p.y - .4f)); }
                 if (zustand > 0) p = Quaternion.Euler(neig * .5f, 0, neig) * p + Vector3.down * .02f;
                 v.Add(p); n.Add(T.n[i]); var q = T.n[i];
-                uv.Add(Mathf.Abs(q.y) > .7f ? new(p.x, p.z) : Mathf.Abs(q.x) > .6f ? new(p.z, p.y) : new(p.x, p.y));
+                uv.Add(eigen != null ? eigen[i] : Mathf.Abs(q.y) > .7f ? new(p.x, p.z) : Mathf.Abs(q.x) > .6f ? new(p.z, p.y) : new(p.x, p.y));
             }
             tri.AddRange(T.t.Select(x => x + o));
         }
