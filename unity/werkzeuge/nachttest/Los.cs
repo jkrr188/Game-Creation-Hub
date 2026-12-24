@@ -112,16 +112,19 @@ static class Los
         foreach (string m in new[] { "n1", "n2", "n3" }.Where(x => nur == null || x == nur))
         {
             var quote = new Dictionary<string, float>();
+            float hang = 0;
             foreach (var k in arten)
             {
                 var l = Enumerable.Range(1, N).Select(s => new Lauf(insel, m, k, s * 7).Spiele()).ToList();
                 var gut = l.Where(b => b.geschafft).ToList();
+                hang = Mathf.Max(hang, l.Max(b => b.haenger));
                 quote[k.name] = gut.Count / (float)N;
                 Console.WriteLine($"      {m} {k.name,-10} {gut.Count,2}/{N} geschafft, {(gut.Count > 0 ? gut.Average(b => b.zeit) : 0):0} s, Leben {(gut.Count > 0 ? gut.Average(b => b.leben) : 0):0}, Schaden {l.Average(b => b.schaden):0}, Wellen {l.Average(b => b.welle):0.0}, erledigt {l.Average(b => b.tote):0}, höchstens {l.Max(b => b.gleichzeitig)} zugleich, Hänger {l.Max(b => b.haenger):0.0} s, Ende {string.Join(" ", l.Where(b => !b.geschafft).GroupBy(b => b.grund ?? "zeit").Select(g => g.Key + " " + g.Count()))}");
             }
             Pruef(quote["geübt"] >= .75f, $"{m}: geübter Spieler schafft es meistens");
             Pruef(quote["mittel"] >= .4f, $"{m}: mittlerer Spieler schafft es oft");
             Pruef(quote["steht nur"] == 0, $"{m}: wer stehen bleibt, verliert");
+            Pruef(hang < 5, $"{m}: niemand hängt fest (längster Hänger {hang:0.0} s)");
             Pruef(quote["schwach"] < quote["geübt"] && quote["schwach"] < .9f && quote["rennt nur"] <= .5f, $"{m}: nicht geschenkt");
         }
     }

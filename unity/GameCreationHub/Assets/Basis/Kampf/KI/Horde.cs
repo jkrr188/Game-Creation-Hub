@@ -22,7 +22,7 @@ namespace Kampf
         public bool vorn;
         /// Sekunden, die er trotz Weg nicht vorankommt (Test)
         public float haengt;
-        internal float griff = -1, pause, taumel, schau, warte, kletterT, stimme, ausweich, druck;
+        internal float griff = -1, pause, taumel, schau, warte, kletterT, stimme, ausweich, druck, seite = 1;
         internal Vector3 von, nach, stoss, letzter;
         internal float messung;
         public float Breite => .34f * (art.gross > 0 ? art.gross : 1);
@@ -237,7 +237,7 @@ namespace Kampf
             if (h.ausweich > 0)
             {   // im Gedränge stecken geblieben: kurz seitwärts
                 h.ausweich -= dt;
-                float s = h.eigenTempo > 1 ? 1 : -1;
+                float s = h.seite;
                 soll = new Vector3(soll.x * .4f + soll.z * s, 0, soll.z * .4f - soll.x * s);
             }
             float zieh = 1 - Mathf.Exp(-dt * 8);
@@ -482,7 +482,12 @@ namespace Kampf
             bool will = h.lage == Infiziertenlage.Jagt && spieler.lebt && Flach(h.ort, spieler.ort) > RING_HINTEN + 1.4f && h.taumel <= 0;
             if (!will || weg > .3f) { h.haengt = 0; return; }
             h.haengt += .5f;
-            if (h.haengt >= 1) h.ausweich = .5f;
+            // Eine halbe Sekunde seitwärts, dann eine ganze wieder auf dem Weg, beim nächsten Mal zur anderen Seite: Dauerndes
+            // Ausweichen hielte ihn an einer Ecke im Gleichgewicht fest
+            int n = (int)(h.haengt * 2);
+            if (n % 3 != 2) return;
+            h.ausweich = .5f;
+            h.seite = (n / 3 % 2 == 0) == (h.eigenTempo > 1) ? 1 : -1;
         }
     }
 }

@@ -19,6 +19,8 @@ namespace Kampf
         public float rund;
         /// Strahlen beginnen so hoch über der Unterkante der Fläche: unter Dächern, über Kisten
         public float decke = 2.4f;
+        /// Tiefer liegender Boden zählt nicht (Meer)
+        public float tiefste = -50;
 
         Horde horde;
         /// Entsteht beim ersten Gebrauch, wenn alle Kollider der Szene stehen
@@ -77,6 +79,7 @@ namespace Kampf
             if (rund > 0 && dx * dx + dz * dz > rund * rund) return (false, unten);
             if (!Physics.Raycast(new Vector3(x, unten + decke, z), Vector3.down, out var t, decke + 3, Ebene.WELT, OHNE)) return (false, unten);
             var p = t.point;
+            if (p.y < tiefste) return (false, p.y);
             // Schmal genug für Türen, breit genug, dass keine Schulter in der Wand steckt
             bool frei = t.normal.y > .55f && !Physics.CheckCapsule(p + Vector3.up * .74f, p + Vector3.up * 1.2f, .4f, Ebene.WELT, OHNE);
             // Steht dort etwas, über das niemand steigt?
