@@ -368,7 +368,7 @@ namespace Basis.Hub.Editor
                 Scene neu = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 HubSzenenBau.Beginne(slug);
                 HubWerte.Lade(Path.Combine(Projekt, SpielOrdner(slug), "werte.json"));
-                try { bauplan.Invoke(null, null); }
+                try { bauplan.Invoke(null, null); HubSzenenBau.Beende(); }
                 catch (TargetInvocationException e) when (e.InnerException != null)
                 {
                     Exception innen = e.InnerException;
@@ -489,7 +489,7 @@ namespace Basis.Hub.Editor
                     target = BuildTarget.StandaloneLinux64,
                     subtarget = (int)StandaloneBuildSubtarget.Player,
                     // Ohne CleanBuildCache baut Unity nur neu, was sich geändert hat.
-                    options = BuildOptions.Development | BuildOptions.CompressWithLz4,
+                    options = BuildOptions.CompressWithLz4,
                 });
             }
             finally

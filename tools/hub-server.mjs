@@ -6,6 +6,7 @@ import { spawn, execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, watch, statSync, rmSync } from 'node:fs'
 import { createTracker } from './claude-activity.mjs'
+import { mitNode } from './claude-env.mjs'
 import { createAssets } from './asset-search.mjs'
 import { normalize, briefText, provision } from './quality.mjs'
 import { inventory } from './inventory.mjs'
@@ -26,7 +27,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.SPIELWERK_PORT || 5178)
 const CLAUDE = process.env.CLAUDE_BIN || 'claude'
 // „opus“ ist nur ein Alias: hier festgelegt, damit immer dieses Modell arbeitet (auch Hilfs-Agenten). Eigene Umgebungsvariable gewinnt.
-const CLAUDE_ENV = { ...process.env, ANTHROPIC_DEFAULT_OPUS_MODEL: process.env.ANTHROPIC_DEFAULT_OPUS_MODEL || 'claude-opus-5-6' }
+const CLAUDE_ENV = { ...mitNode(process.env), ANTHROPIC_DEFAULT_OPUS_MODEL: process.env.ANTHROPIC_DEFAULT_OPUS_MODEL || 'claude-opus-5-6' }
 const DIST = join(ROOT, 'dist/hub')
 const STATE = resolve(process.env.SPIELWERK_STATE || join(ROOT, '.spielwerk'))
 const IDLE_MS = Number(process.env.SPIELWERK_IDLE_MIN || 45) * 60000

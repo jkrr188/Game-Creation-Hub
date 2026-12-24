@@ -3,14 +3,19 @@ import { spawn, execFile } from 'node:child_process'
 import { rmSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { liste, finde, unitySlug } from '../tools/unity/projekt.mjs'
-import { logFehler } from '../tools/unity/editor.mjs'
+import { logFehler, logPhase } from '../tools/unity/editor.mjs'
 import { bauPrompt, planPrompt, fixPrompt, blickPrompt, systemPrompt } from '../tools/vorlagen.mjs'
 import { bewerte, UNITY_PUNKTE, fixAuftrag } from '../tools/checkliste.mjs'
+import { mitNode } from '../tools/claude-env.mjs'
 
 const PORT = 5197, BASE = `http://127.0.0.1:${PORT}`, STATE = 'dist/test-unity', P = 'unity/GameCreationHub'
 const SLUG = 'hub-selbsttest-ae', ORDNER = `${P}/Assets/Spiele/${SLUG}`, ID = 'unity-' + SLUG
 let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
+{ // Snap-Node (Ubuntu): Claude muss das Programm selbst finden, nicht den Snap-Starter, sonst fehlt die Ausgabe von hub.mjs
+  const p = mitNode({ PATH: '/snap/bin:/usr/bin', A: '1' }, '/snap/node/1/bin/node'), q = mitNode({ PATH: '/x' }, '/opt/app/electron')
+  check(p.PATH === '/snap/node/1/bin:/snap/bin:/usr/bin' && p.A === '1' && q.PATH === '/x', 'Claude ruft Node direkt auf')
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const EIGEN = `${P}/Assets/Spiele/hub-selbsttest-eigen`
 const weg = () => { rmSync(EIGEN, { recursive: true, force: true }); rmSync(`${P}/Builds/hub-selbsttest-eigen`, { recursive: true, force: true }); rmSync(ORDNER, { recursive: true, force: true }); rmSync(ORDNER + '.meta', { force: true }); rmSync(`${P}/Builds/${SLUG}`, { recursive: true, force: true }) }
@@ -18,6 +23,7 @@ const weg = () => { rmSync(EIGEN, { recursive: true, force: true }); rmSync(`${P
 // ---------- Ohne Dienst ----------
 check(unitySlug('unity-motocross') === 'motocross' && !unitySlug('motocross') && !unitySlug('unity-../x'), 'Kennung unity-<slug>, nichts anderes')
 check(liste('.').every(s => s.szene.startsWith('Assets/') && s.programm.includes(P)), `Spiele im Projekt: ${liste('.').map(s => s.slug).join(', ') || 'keine'}`)
+check(logPhase('[Package Manager] Done\nStart importing Assets/a.png using Guid(1)\n -> (artifact id: 2)\n') === 'Dateien einlesen' && logPhase('Start importing a\nCompiling shader "HDRP/Lit" pass "GBuffer"\n') === 'Grafik vorbereiten (Shader)' && logPhase('Compiling shader "HDRP/Lit"\n[Licensing::Client] Successfully resolved entitlement details\n') === 'Grafik vorbereiten (Shader)' && logPhase('Build Report\nLoaded scene \'Temp/__Backupscenes/0.backup\'\n[Package Manager] Server process was shutdown\n') === 'Programm schreiben' && logPhase('nichts') === null, 'Aktueller Schritt aus dem Unity-Log')
 check(logFehler('x\nAssets/a.cs(3,7): error CS1002: ; expected\nAssets/a.cs(3,7): error CS1002: ; expected\n').length === 1, 'C#-Fehler aus dem Unity-Log, ohne Doppelte')
 {
   const alle = { typ: 'neu', pfad: 'gruendlich', spiel: ID, laufzeit: 'unity', text: 'Test', plan: null, bilder: ['a.jpg'], runde: 2, max: 3 }
@@ -81,7 +87,7 @@ try {
   mkdirSync(EIGEN, { recursive: true })
   writeFileSync(EIGEN + '/spiel.json', JSON.stringify({ title: 'Eigen', szene: 'Assets/Spiele/hub-selbsttest-eigen/A.unity', bauen: 'Eigen.Bauen', programm: 'Eigen.Programm', start: 'Builds/hub-selbsttest-eigen/A' }))
   const eigen = async () => (await api('/api/unity')).spiele.find(s => s.slug === 'hub-selbsttest-eigen')
-  check((await api('/api/unity/start', { game: 'unity-hub-selbsttest-eigen' })).baut === true && !!(await bis(async () => (await eigen()).gebaut)) && existsSync(EIGEN + '/A.unity'), 'Eigenes Bau-Skript: erster Start baut Szene und Programm')
+  check((await api('/api/unity/start', { game: 'unity-hub-selbsttest-eigen' })).baut === true && !!(await bis(async () => (await eigen()).gebaut)) && existsSync(EIGEN + '/A.unity') && !(await eigen()).veraltet, 'Eigenes Bau-Skript: erster Start baut Szene und Programm, danach aktuell')
 
   // Werkzeug für Claude
   const hub = (...a) => new Promise(r => execFile(process.execPath, ['tools/unity/hub.mjs', ...a], { env: UENV }, (e, out) => r({ code: e?.code || 0, out })))

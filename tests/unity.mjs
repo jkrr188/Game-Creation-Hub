@@ -1,4 +1,5 @@
 // Unity-Umstieg ohne Unity: Export des Häuserkampfs (tools/unity/export-haeuserkampf.mjs).
+import { readFileSync } from 'node:fs'
 import { exportiere, veraltet } from '../tools/unity/export-haeuserkampf.mjs'
 let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
@@ -22,6 +23,15 @@ const nah = (p) => Math.min(...s.strassen.map((t) => abstand(p, t)))
 const falsch = s.haeuser.filter((h) => { const w = h.yaw * Math.PI / 180, r = h.tiefe / 2 + 3; return nah([h.ort[0] + Math.sin(w) * r, 0, h.ort[2] + Math.cos(w) * r]) >= nah([h.ort[0] - Math.sin(w) * r, 0, h.ort[2] - Math.cos(w) * r]) })
 check(!falsch.length, `Hausfronten zeigen zur Straße${falsch.length ? ` – ${falsch.length} falsch herum` : ''}`)
 check(D['waffen.json'].length === 9 && D['waffen.json'].every((w) => w.Name && w.dmg > 0) && D['missionen.json'].length === 6, 'neun Waffen, sechs Missionen')
+
+// Motocross: werte.json (Hub) und REGLER (Motocross.cs) meinen dieselben Regler mit denselben Standardwerten wie MotorradWerte
+{
+  const S = 'unity/GameCreationHub/Assets/Spiele/motocross/', lies = (f) => readFileSync(new URL('../' + S + f, import.meta.url), 'utf8')
+  const std = Object.fromEntries([...lies('Laufzeit/Strecke.cs').match(/class MotorradWerte\s*\{\s*public float ([^;]+);/)[1].matchAll(/(\w+) = ([\d.]+)f?/g)].map(([, k, v]) => [k, +v]))
+  const code = Object.fromEntries([...lies('Laufzeit/Motocross.cs').matchAll(/key = "([\w.]+)".*?faktor = ([\d.]+)f?, hol = w => w\.(\w+)/g)].map(([, key, f, feld]) => [key, std[feld] * f]))
+  const hub = JSON.parse(lies('werte.json')).regler, falschW = hub.filter((r) => !(Math.abs(code[r.key] - r.wert) < 1e-6) || r.wert < r.min || r.wert > r.max)
+  check(hub.length === 12 && Object.keys(code).length === 12 && !falschW.length, `Motocross: ${hub.length} Hub-Regler passen zum Spiel${falschW.length ? ' – falsch: ' + falschW.map((r) => r.key) : ''}`)
+}
 
 console.log(fail ? `FEHLER (${fail})` : 'ALLES OK')
 process.exit(fail ? 1 : 0)

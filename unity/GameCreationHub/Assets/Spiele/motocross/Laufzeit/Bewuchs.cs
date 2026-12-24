@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+public enum Art { Fichte, Fels, Farn, Stumpf, Stamm }
+/// weit = steht so weit draußen, dass immer die einfachste Stufe reicht
+public struct Pflanze { public Art art; public int form; public bool weit; public float x, y, z, yaw, groesse; }
+
+/// Wo was wächst: reiner Rechenkern ohne Unity-Objekte, bei gleicher Strecke immer gleich. Natur.cs stellt danach die Modelle auf,
+/// Fahrwerk.baeume bekommt daraus die Hindernisse. Neben der Strecke bleibt überall ein freier Streifen.
+public class Bewuchs
+{
+    public const float FREI = 12, FELS_FREI = 11, AUSSEN = 260; // Meter neben der Fahrbahn bzw. um das Gelände herum
+    public readonly List<Pflanze> alle = new(); readonly Strecke T; readonly float ax, bx, az, bz;
+
+    static uint Misch(int x, int z, int s) { uint h = (uint)x * 374761393u + (uint)z * 668265263u + (uint)s * 2246822519u; h = (h ^ (h >> 13)) * 1274126177u; h = (h ^ (h >> 16)) * 2654435769u; return h ^ (h >> 15); }
+    public static float Zahl(int x, int z, int s) => Misch(x, z, s) / 4294967296f;
+    static float Weich(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
+    /// Weiches Rauschen 0…1 (Verlaufsrauschen, Mittelwert 0,5)
+    public static float Rausch(float x, float z, int s = 0)
+    {
+        int i = Mathf.FloorToInt(x), j = Mathf.FloorToInt(z); float a = x - i, b = z - j, u = a * a * a * (a * (a * 6 - 15) + 10), v = b * b * b * (b * (b * 6 - 15) + 10);
+        float G(int di, int dj) { float w = Zahl(i + di, j + dj, s) * 6.2831853f; return Mathf.Cos(w) * (a - di) + Mathf.Sin(w) * (b - dj); }
+        return Mathf.Clamp01(.5f + .7f * Mathf.Lerp(Mathf.Lerp(G(0, 0), G(1, 0), u), Mathf.Lerp(G(0, 1), G(1, 1), u), v));
+    }
+
+    // ---------- Hügelland um das Gelände (20-m-Gitter, siehe MotocrossBau.Rand) ----------
+    public const int RAND = 181; public const float RASTER = 20;
+    public static float RandEcke(Strecke T, int i, int j)
+    {
+        float cx = T.x0 + 256, cz = T.z0 + 256, x = cx + (i - RAND / 2) * RASTER, z = cz + (j - RAND / 2) * RASTER, r = Mathf.Max(Mathf.Abs(x - cx), Mathf.Abs(z - cz)) - 256, k = Mathf.Clamp01(r / 1500);
+        return T.Sicht(Mathf.Clamp(x, T.x0 + 1, T.x0 + 511), Mathf.Clamp(z, T.z0 + 1, T.z0 + 511)) + (r <= 0 ? -2.5f - Mathf.Min(30, -r) * .4f : -.6f + r * .05f + Rausch(x * .004f + 5, z * .004f) * 150 * k + Rausch(x * .009f, z * .009f + 7) * 14 * Mathf.Clamp01(r / 200));
+    }
+    /// Höhe auf dem gezeichneten Dreieck, damit Bäume weder schweben noch versinken
+    static float RandHoch(Strecke T, float x, float z)
+    {
+        float fx = (x - T.x0 - 256) / RASTER + RAND / 2, fz = (z - T.z0 - 256) / RASTER + RAND / 2; int i = Mathf.FloorToInt(fx), j = Mathf.FloorToInt(fz); float a = fx - i, b = fz - j, h10 = RandEcke(T, i + 1, j), h01 = RandEcke(T, i, j + 1);
+        if (a + b <= 1) { float h = RandEcke(T, i, j); return h + (h10 - h) * a + (h01 - h) * b; } float g = RandEcke(T, i + 1, j + 1); return g + (h01 - g) * (1 - a) + (h10 - g) * (1 - b);
+    }
+
+    bool Drin(float x, float z, float rand = 2) => x > T.x0 + rand && z > T.z0 + rand && x < T.x0 + 512 - rand && z < T.z0 + 512 - rand;
+    /// Auslauf: außen an Kurven und 40 m dahinter steht bis AUSLAUF Meter neben der Mitte nichts, dorthin rutscht man. Das Streckenraster reicht nur gut 18 m weit, dahinter wird der nächste Punkt gesucht
+    const float AUSLAUF = 30;
+    bool Auslauf(float x, float z)
+    {
+        int c = T.Zelle(x, z), n = T.nah[c]; if (T.lat[c] > 900) { float d = AUSLAUF * AUSLAUF; n = -1; for (int i = 0; i < T.N; i += 3) { float dx = x - T.pts[i].x, dz = z - T.pts[i].z, e = dx * dx + dz * dz; if (e < d) { d = e; n = i; } } if (n < 0) return false; } var p = T.pts[n]; float quer = (x - p.x) * Mathf.Cos(p.yaw) - (z - p.z) * Mathf.Sin(p.yaw); for (int i = -80; i <= 16; i += 4) { float k = T.pts[(n + i + T.N) % T.N].k; if (Mathf.Abs(k) > .01f && k * quer < 0) return true; } return false;
+    }
+    // ---------- Fahrerlager innen neben der Startgeraden ----------
+    public enum Bau { Tribuene, Zelt, Turm, Fahne, Zaun, Posten }
+    public struct Platz { public Bau was; public int nr; public Vector3 ort; public float yaw, radius, neigung; } // neigung: Gefälle längs der Strecke (Bogenmaß), nur beim Zaun
+    /// Orte und Drehung (Bogenmaß, vorn zeigt zur Strecke). MotocrossKulisse.cs baut es, Hindernisse() macht es fest
+    public static List<Platz> Lager(Strecke T)
+    {
+        var o = new List<Platz>(); void Hin(Bau was, float s, float quer, float radius, int nr = 0) { var p = T.Ort(Mathf.Repeat(s, T.L), quer, out float yaw); p.y = T.Sicht(p.x, p.z); if (T.lat[T.Zelle(p.x, p.z)] < T.W + 1.8f) return; o.Add(new Platz { was = was, nr = nr, ort = p, yaw = yaw + (quer < 0 ? 1 : -1) * Mathf.PI / 2, radius = radius }); }
+        float s0 = T.Start, w = T.W; for (int i = -1; i <= 1; i++) Hin(Bau.Tribuene, s0 + 14 + i * 9, -w - 9, 0, i + 1); Hin(Bau.Turm, s0 + 4, w + 14, 1.8f);
+        for (int r = 0; r < 2; r++) for (int i = 0; i < 9; i++) if ((i * 5 + r * 3) % 7 != 0) Hin(Bau.Zelt, s0 - 26 + i * 8.5f + r * 3, -w - 27 - r * 11, 0, i + r * 2);
+        for (int i = -4; i <= 6; i++) { Hin(Bau.Fahne, s0 + 4 + i * 9, w + 2.7f, .1f, i + 4); if (i < 0 || i > 2) Hin(Bau.Fahne, s0 + 4 + i * 9, -w - 2.7f, .1f, i + 6); }
+        // Absperrgitter, dahinter stehen Zuschauer: Landehang vom Zielsprung bis zur Tribüne, Startgerade, beide Seiten am Whip-Table. Am Zielsprung 14 m und rechts am Start 11,5 m neben der Bahn: Näher dran fuhren im Fahrtest die hinein, die spät oder zu lang lenken. Nur auf Geraden und nur, wo der Hang flach genug ist
+        Hindernis F(string n) => T.teile.Find(f => f.name == n); int nr = 0; void Reihe(float von, float bis, float quer)
+        {
+            for (float s = von; s < bis; s += GITTER) { var p = T.Ort(Mathf.Repeat(s, T.L), quer, out _); int c = T.Zelle(p.x, p.z), k = T.Index(s); if (T.lat[c] < Mathf.Abs(quer) - .4f || Mathf.Abs(T.pts[k].k) > .001f || Kurve(T, k)) continue; float h(float d) { var q = T.Ort(Mathf.Repeat(s + d, T.L), quer, out _); return T.Sicht(q.x, q.z); } float g = Mathf.Atan((h(GITTER / 2) - h(-GITTER / 2)) / GITTER); if (Mathf.Abs(g) > .30f) continue; int n = o.Count; Hin(Bau.Zaun, s, quer, .62f, nr++); if (o.Count > n) { var q = o[n]; q.neigung = quer < 0 ? g : -g; o[n] = q; } }
+        }
+        if (F("Zielsprung") is { } ziel) Reihe(ziel.ende - 20, s0 - 1.5f + (s0 < ziel.s ? T.L : 0), -w - 14); Reihe(s0 + 29.5f, s0 + 52, -w - 8.6f); Reihe(s0 + 14, s0 + 44, w + 11.5f); if (F("Whip-Table") is { } tisch) foreach (int q in new[] { -1, 1 }) Reihe(tisch.s + 4, tisch.ende + 4, q * (w + 8.6f));
+        // Streckenposten mit gelber Flagge neben dem Landehügel, wo man sie schon beim Absprung sieht
+        int m = 0; foreach (var (name, seite) in new[] { ("Whip-Table", -1), ("Klippe", 1), ("Vollgas-Sprung", 1), ("Holeshot", 1) }) if (F(name) is { } f) Hin(Bau.Posten, f.s + f.rampe + 9, seite * (w + 4.6f), .25f, m++);
+        return o;
+    }
+    public const float GITTER = 2.28f; // Länge eines Absperrgitters
+    /// Liegt bis 45 m davor oder 8 m dahinter eine Kurve? Dorthin rutscht man
+    static bool Kurve(Strecke T, int k) { for (int i = -90; i <= 16; i += 4) if (Mathf.Abs(T.pts[(k + i + T.N) % T.N].k) > .01f) return true; return false; }
+    bool ImLager(float x, float z) { var p = T.Ort(Mathf.Repeat(T.Start + 12, T.L), 0, out float yaw); float dx = x - p.x, dz = z - p.z, quer = dx * Mathf.Cos(yaw) - dz * Mathf.Sin(yaw), laengs = dx * Mathf.Sin(yaw) + dz * Mathf.Cos(yaw); return quer < 0 && quer > -58 && Mathf.Abs(laengs) < 58; }
+    /// Westen: dichter Wald, durch den die Strecke wie durch eine Schneise läuft. Osten: offene Wiese mit einzelnen Gruppen
+    float Waldseite(float x) => Weich(ax + 190, ax + 90, x);
+    /// 0 = Wiese, 1 = dichter Wald. Im offenen Teil des Innenfelds nur lockere Gruppen, damit man die Strecke noch sieht; auf den Hügeln außen Wald
+    public float Wald(float x, float z)
+    {
+        float r = Fern(x, z), n = Rausch(x * .011f, z * .011f, 3) * .7f + Rausch(x * .035f, z * .035f, 4) * .3f;
+        float west = Waldseite(x); if (ImLager(x, z)) return 0; return Weich(.52f, .64f, n + Mathf.Max(.20f * Weich(12, 70, r), .17f * west)) * Mathf.Lerp(Mathf.Lerp(.34f, .95f, west), 1, Weich(8, 45, r));
+    }
+
+    float Fern(float x, float z) => Mathf.Max(Mathf.Max(ax - x, x - bx), Mathf.Max(az - z, z - bz));
+
+    public Bewuchs(Strecke t)
+    {
+        T = t; ax = T.pts.Min(p => p.x); bx = T.pts.Max(p => p.x); az = T.pts.Min(p => p.z); bz = T.pts.Max(p => p.z);
+        Streue(1, 5.2f, AUSSEN, (x, z, frei, i, j) =>
+        {
+            float w = Wald(x, z), q = Zahl(i, j, 11); if (frei < FREI || ImLager(x, z)) return null; bool jung = w < .55f || frei < 14; if (q > w * .72f * Mathf.Lerp(1, .30f, Weich(150, 300, Fern(x, z))) + .006f) return null; // vereinzelt auch auf der Wiese; weit draußen dünner, dort zeigt der Boden schon Wipfel
+            float v = Zahl(i, j, 12); return new Pflanze { art = Art.Fichte, form = jung ? v < .4f ? 2 : v < .75f ? 3 : 1 : v < .5f ? 0 : v < .9f ? 1 : 2, groesse = .78f + .45f * Zahl(i, j, 13), weit = Fern(x, z) > 190 };
+        });
+        Streue(2, 9, 0, (x, z, frei, i, j) =>
+        {
+            float hang = Mathf.Max(Mathf.Abs(T.Sicht(x + 2, z) - T.Sicht(x - 2, z)), Mathf.Abs(T.Sicht(x, z + 2) - T.Sicht(x, z - 2))) / 4, n = Rausch(x * .02f, z * .02f, 5); if (frei < FELS_FREI || ImLager(x, z)) return null;
+            float p = .015f + .22f * Weich(.55f, .7f, n) + .18f * Weich(.25f, .6f, hang); if (Zahl(i, j, 21) > p) return null; float k = Zahl(i, j, 23); return new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 22) * 13), groesse = .35f + 1.1f * k * k };
+        });
+        Streue(3, 3.4f, 0, (x, z, frei, i, j) => { float w = Wald(x, z); if (frei < 3.5f || Zahl(i, j, 31) > .03f + .4f * w) return null; return new Pflanze { art = Art.Farn, form = (int)(Zahl(i, j, 32) * 4), groesse = .9f + .8f * Zahl(i, j, 33) }; });
+        Streue(4, 26, 0, (x, z, frei, i, j) => { float w = Wald(x, z); if (frei < FREI || Zahl(i, j, 41) > .5f * w) return null; bool st = Zahl(i, j, 42) < .4f; return new Pflanze { art = st ? Art.Stamm : Art.Stumpf, groesse = (st ? .9f : .45f) + .4f * Zahl(i, j, 43) }; });
+        // Was sich gegenseitig durchdringen würde, weicht: große Dinge zuerst, dann der Rest
+        var netz = new Dictionary<(int, int), List<(Pflanze p, float r)>>(); var gut = new List<Pflanze>();
+        foreach (var p in alle.OrderBy(p => p.art is Art.Fels or Art.Stamm or Art.Stumpf ? 0 : 1))
+        {
+            float r = Halbmesser(p) + .15f; int cx = Mathf.FloorToInt(p.x / 6), cz = Mathf.FloorToInt(p.z / 6); bool frei = true;
+            for (int i = -1; i <= 1 && frei; i++) for (int j = -1; j <= 1 && frei; j++) if (netz.TryGetValue((cx + i, cz + j), out var l)) foreach (var (o, q) in l) if ((o.x - p.x) * (o.x - p.x) + (o.z - p.z) * (o.z - p.z) < (r + q) * (r + q)) { frei = false; break; }
+            if (!frei) continue; gut.Add(p); if (!netz.TryGetValue((cx, cz), out var m)) netz[(cx, cz)] = m = new(); m.Add((p, r));
+        }
+        alle.Clear(); alle.AddRange(gut);
+    }
+    /// Fester Kern in Metern (Stamm, Fels), nicht die Krone
+    public static float Halbmesser(Pflanze p) => p.art switch { Art.Fichte => (p.form < 2 ? .32f : .16f) * p.groesse, Art.Fels => 1.15f * p.groesse, Art.Stamm => 1.7f * p.groesse, Art.Stumpf => .6f * p.groesse, _ => .1f };
+
+    void Streue(int saat, float weit, float aussen, Func<float, float, float, int, int, Pflanze?> was)
+    {
+        float x0 = T.x0 - aussen, z0 = T.z0 - aussen; int n = (int)((512 + 2 * aussen) / weit);
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++)
+        {
+            float x = x0 + (i + .1f + .8f * Zahl(i, j, saat * 100 + 1)) * weit, z = z0 + (j + .1f + .8f * Zahl(i, j, saat * 100 + 2)) * weit; bool drin = Drin(x, z); if (!drin && (aussen <= 0 || Drin(x, z, -8))) continue;
+            float lat = drin ? T.lat[T.Zelle(x, z)] : 999; if (saat != 3 && drin && Auslauf(x, z)) continue; if (was(x, z, lat - T.W, i + saat * 7919, j) is not { } p) continue; p.x = x; p.z = z; p.y = drin ? T.Sicht(x, z) : RandHoch(T, x, z); p.yaw = Zahl(i, j, saat * 100 + 3) * 360; alle.Add(p);
+        }
+    }
+    /// Für Fahrwerk.baeume: Ort und Halbmesser samt Lenkerbreite. Niedrige Steine bekommen ihre echte Höhe, darüber springt man
+    public IEnumerable<Vector4> Hindernisse() => alle.Where(p => p.art != Art.Farn && Drin(p.x, p.z)).Select(p => new Vector4(p.x, p.art == Art.Fichte ? p.y : p.y - 4 + 1.1f * p.groesse, p.z, Halbmesser(p) + .3f))
+        .Concat(Lager(T).Where(p => p.was != Bau.Fahne).SelectMany(p => { // Tribüne, Zelte und Gitter als Reihe von Kreisen, Fahnen geben nach
+            int n = p.was == Bau.Tribuene ? 4 : p.was is Bau.Zelt or Bau.Zaun ? 2 : 1; float b = p.was == Bau.Tribuene ? 9 : p.was == Bau.Zelt ? 4 : p.was == Bau.Zaun ? GITTER : 0, r = p.was == Bau.Tribuene ? 1.6f : p.was == Bau.Zelt ? 1.5f : p.radius; var seit = new Vector3(Mathf.Cos(p.yaw), 0, -Mathf.Sin(p.yaw)); return Enumerable.Range(0, n).Select(k => { var q = p.ort + seit * (((k + .5f) / n - .5f) * b); return new Vector4(q.x, p.ort.y, q.z, r + .3f); }); }));
+}
