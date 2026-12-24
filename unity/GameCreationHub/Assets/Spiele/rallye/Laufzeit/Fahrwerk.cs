@@ -169,7 +169,7 @@ namespace Rallye
         /// Haftung und Rollwiderstand (m/s²) neben der Fahrbahn
         float Untergrund(Vector3 p, out float bremst)
         {
-            float d = Mathf.Abs(quer + Vector3.Dot(p - com, Bahnquer)), W = T.pts[0].breite / 2, lose = Strecke.Weich(W + .1f, W + 1.5f, d); bremst = lose * (T.variante switch { 0 => 1.5f, 1 => 1.7f, _ => 2.2f }); return 1 - lose * (T.variante switch { 0 => .22f, 1 => .42f, _ => .15f });
+            float d = Mathf.Abs(quer + Vector3.Dot(p - com, Bahnquer)), W = T.pts[0].breite / 2, lose = Strecke.Weich(W + .1f, W + 1.5f, d); bremst = lose * (T.variante switch { 0 => 1.5f, 1 => 1.7f, _ => 2.2f }); return 1 - lose * (T.variante switch { 0 => .22f, 1 => .30f, _ => .15f });
         }
         Vector3 Bahnquer = new(1, 0, 0);
 
