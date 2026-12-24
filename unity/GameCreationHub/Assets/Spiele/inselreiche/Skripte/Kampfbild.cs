@@ -157,7 +157,7 @@ namespace Spiele.Inselreiche
                     IEnumerator warte = warteAbwehr();
                     if (warte != null)
                     {
-                        Schau(1.75f, 8.2f); // Unten steht die Aufforderung: Tablett darüber heben
+                        Schau(1.5f, 9.4f); // Unten steht die Aufforderung: Tablett darüber heben
                         yield return warte;
                         Schau(0.98f, 7.0f);
                     }

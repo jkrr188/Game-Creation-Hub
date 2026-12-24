@@ -385,6 +385,7 @@ namespace Spiele.Inselreiche
                 {
                     Vector3 u = Lokal(f, Vector2.Lerp(a0, a1, k / (float)n), ueber), v = Lokal(f, Vector2.Lerp(i0, i1, k / (float)n), ueber);
                     if (flach) u.y = v.y = Mathf.Max(Mathf.Max(u.y, v.y), Mass.Land + ueber);
+                    else { u.y = Mathf.Min(u.y, Mass.Land + ueber + 0.1f); v.y = Mathf.Min(v.y, Mass.Land + ueber + 0.1f); } // sonst zieht der Saum steile Gebirge wie ein Zelt ein
                     l.Add(u); r.Add(v);
                 }
                 b.Band(l, r, false);

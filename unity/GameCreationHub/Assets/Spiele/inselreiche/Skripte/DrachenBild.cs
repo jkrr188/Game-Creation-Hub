@@ -58,9 +58,12 @@ namespace Spiele.Inselreiche
             Lege();
         }
 
+        /// <summary>Hier liegt er: etwas im Krater, sonst schwebt der Bauch über dem Rand.</summary>
+        Vector3 Bett => krater + Vector3.down * 0.17f;
+
         void Lege()
         {
-            koerper.wurzel.SetPositionAndRotation(krater, Quaternion.Euler(0, blick, 0));
+            koerper.wurzel.SetPositionAndRotation(Bett, Quaternion.Euler(0, blick, 0));
             koerper.Stelle(Haltung.Schlaf);
         }
 
@@ -283,7 +286,7 @@ namespace Spiele.Inselreiche
             if (staerke <= 0.01f) { feuerlicht.Setze(0f); return; }
             float t = Time.time;
             feuerlicht.Ort = ziel + Vector3.up * 0.8f;
-            feuerlicht.Setze(staerke * (1.5f + 0.9f * Mathf.PerlinNoise(t * 13f, 0f) + 0.35f * Mathf.Sin(t * 31f)));
+            feuerlicht.Setze(staerke * 0.65f * (1.5f + 0.9f * Mathf.PerlinNoise(t * 13f, 0f) + 0.35f * Mathf.Sin(t * 31f)));
             if (Random.value < staerke * Time.deltaTime * 75f)
             {
                 Vector2 r = Random.insideUnitCircle * 0.72f;
@@ -304,7 +307,7 @@ namespace Spiele.Inselreiche
             Vector3 her = Ort, weg = her - krater; weg.y = 0;
             weg = weg.sqrMagnitude < 0.5f ? Quaternion.Euler(0, blick, 0) * Vector3.back : weg.normalized;
             Vector3 quer = Vector3.Cross(Vector3.up, weg);
-            var punkte = new List<Vector3> { her, her * 0.6f + krater * 0.4f + quer * 1.6f + Vector3.up * 2.2f, krater + quer * 1.8f - weg * 1.4f + Vector3.up * 1.9f, krater - Quaternion.Euler(0, blick, 0) * Vector3.forward * 1.3f + Vector3.up * 1.1f, krater };
+            var punkte = new List<Vector3> { her, her * 0.6f + krater * 0.4f + quer * 1.6f + Vector3.up * 2.2f, krater + quer * 1.8f - weg * 1.4f + Vector3.up * 1.9f, krater - Quaternion.Euler(0, blick, 0) * Vector3.forward * 1.3f + Vector3.up * 1.1f, Bett };
             yield return Fliege(punkte, 2.3f / tempo, Quaternion.Euler(0, blick, 0));
             Lege();
             Effekt.Rauch(krater, 0.45f, 1.2f);

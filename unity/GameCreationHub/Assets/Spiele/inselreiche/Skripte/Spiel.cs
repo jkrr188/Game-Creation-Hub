@@ -426,9 +426,11 @@ namespace Spiele.Inselreiche
             yield return null;
             while (laeuft)
             {
+                Blick.klar = kampf.Laeuft;
                 if (kampf.Laeuft) Blick.Blick(kampf.Blickpunkt, kampf.BlickAbstand, kampf.BlickNeigung);
                 yield return null;
             }
+            Blick.klar = false;
             Blick.Blick(brett.Ort(e.feld) * 0.8f, 11f, 44f);
             yield return brett.Spiele(e, tempo);
             if (!e.gewonnen) Klang.Musik(1); else StartCoroutine(Spaeter(4f, () => Klang.Musik(1)));

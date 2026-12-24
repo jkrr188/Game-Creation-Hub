@@ -161,7 +161,7 @@ namespace Spiele.Inselreiche
                 {
                     if (taten > 0 && taten % 9 == 0 && zurueck <= taten / 9) { zurueck++; int vorher = s.chronik.Count; if (spiel.ProbeZurueck() && spiel.Stand.chronik.Count >= vorher) bericht.Add("FEHLER Zurücknehmen ändert nichts"); yield return null; taten++; continue; }
                     if (s.runde == 4 && runde != 4) { runde = 4; geladen++; int ruhm = s.Ruhm(0) * 100 + s.Ruhm(1); spiel.ProbeFort(); yield return null; if (spiel.Stand.Ruhm(0) * 100 + spiel.Stand.Ruhm(1) != ruhm) bericht.Add("FEHLER Laden ergibt einen anderen Stand"); continue; }
-                    Aktion a = Bot.Naechste(s, z);
+                    Aktion a = Regeln.Bot.Naechste(s, z);
                     if (bilder && a.tat == Tat.Angriff && s.runde < 4) a = Aktion.Beende();
                     taten++;
                     spiel.ProbeTat(a);
