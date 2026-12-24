@@ -94,7 +94,7 @@ namespace Falllinie
         public void Schritt(Steuer e)
         {
             aufprall = 0; if (!imZiel) zeit += DT;
-            if (sturz > 0) { SturzSchritt(); return; }
+            if (sturz > 0) { if (e.zuruecksetzen && !imZiel) { sturz = 0; Zuruecksetzen(false); } else SturzSchritt(); return; } // R kürzt den Sturz ab
             if (e.zuruecksetzen && !imZiel) { Zuruecksetzen(true); return; }
             Eingabe(ref e);
             if (boden) Am_Boden(e); else In_der_Luft(e);

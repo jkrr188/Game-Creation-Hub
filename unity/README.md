@@ -8,7 +8,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 | Straßenrausch | `Assets/Spiele/strassenrausch` | Straßenrausch → Alles neu bauen | Einsätze s1–s3 mit Combos, Shooter und Schauplätze vom Häuserkampf (in Unity noch nicht geprüft) |
 | Motocross | `Assets/Spiele/motocross` | Motocross → Strecke neu bauen | fahrbar, 2,1 km mit Wald, Fahrerlager, Zuschauern und Ego-Sicht (Etappe 2) |
 | Pass 17 (Rallye) | `Assets/Spiele/rallye` | `Rallye.RallyeBau.Bauen` | drei Prüfungen, Cockpit, Beifahrer, in Unity geprüft (70–117 Bilder/s) |
-| Falllinie (MTB) | `Assets/Spiele/falllinie` | `Falllinie.FalllinieBau.Bauen` | drei Abfahrten (in Unity noch nicht geprüft) |
+| Falllinie (MTB) | `Assets/Spiele/falllinie` | `Falllinie.FalllinieBau.Bauen` | drei Abfahrten, in Unity geprüft (63–65 Bilder/s) |
 | Nachtflut | `Assets/Spiele/nachtflut` | `NachtflutBau.Bauen` | drei Einsätze gegen Infizierte (in Unity noch nicht geprüft) |
 | Schrott-Derby | `Assets/Spiele/schrott-derby` | `Derby.DerbyBau.Bauen` | Wellen, Boss, drei Kameras (in Unity noch nicht geprüft) |
 | Sternensprung | `Assets/Spiele/sternensprung` | `Sternensprung.SternBau.Bauen` | vier Level (in Unity noch nicht geprüft) |

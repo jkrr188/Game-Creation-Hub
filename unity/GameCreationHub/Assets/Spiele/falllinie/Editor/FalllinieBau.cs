@@ -15,7 +15,7 @@ namespace Falllinie
         [MenuItem("Falllinie/Strecken neu bauen")]
         public static void Bauen()
         {
-            var uhr = System.Diagnostics.Stopwatch.StartNew(); Directory.CreateDirectory(Aus); Stimmung.Pipeline(); Stoffe.Neustart(Aus, Spielordner + "/CC0"); FalllinieBild.Material();
+            var uhr = System.Diagnostics.Stopwatch.StartNew(); Directory.CreateDirectory(Aus + "/Natur"); Stimmung.Pipeline(); Stoffe.Neustart(Aus, Spielordner + "/CC0"); FalllinieBild.Material();
             var szene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); var wurzel = new GameObject("Falllinie").transform; var welten = new GameObject[3];
             for (int v = 0; v < 3; v++)
             {

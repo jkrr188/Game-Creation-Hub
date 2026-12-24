@@ -164,7 +164,7 @@ namespace Falllinie
             }
             d.terrainLayers = new[]
             {
-                Schicht("moos", Stoffe.Bib("gelaende", "waldboden"), 3.4f, new Color(.62f, .74f, .46f), .25f, 1.2f, true), Schicht("nadeln", MotocrossNatur.Boden("waldboden_nadeln"), 2.7f, new Color(.50f, .42f, .33f), .22f, 1.4f),
+                Schicht("moos", Stoffe.Bib("gelaende", "waldboden"), 3.4f, new Color(.50f, .70f, .48f), .25f, 1.2f, true), Schicht("nadeln", MotocrossNatur.Boden("waldboden_nadeln"), 2.7f, new Color(.50f, .42f, .33f), .22f, 1.4f),
                 Schicht("lehm_locker", MotocrossNatur.Boden("lehm_locker"), 1.8f, new Color(.66f, .56f, .46f), .28f, 1.5f), Schicht("lehm_fest", MotocrossNatur.Boden("lehm_fest"), 2.3f, new Color(.78f, .66f, .54f), .38f, 1.4f),
             };
             var a = new float[A, A, 4];
@@ -291,25 +291,31 @@ namespace Falllinie
             1 => new()
             {
                 bild = MOTO + "/Material/Himmel/mittag_huegel/mittag_huegel_4k.hdr", sonne = new(44, 128, 0), farbe = new(1, .95f, .87f), lux = 78000, himmel = 15000, sicht = 3200, nebelboden = tal, nebelhoehe = tal + 700,
-                dunst = new(.90f, .95f, 1), dunstlicht = new(.93f, .97f, 1), waerme = 3, schatten = 95, belichtung = .30f, hell = new(9.6f, 14.2f), kontrast = 8, saettigung = 2,
+                dunst = new(.90f, .95f, 1), dunstlicht = new(.93f, .97f, 1), waerme = 3, schatten = 85, belichtung = .75f, hell = new(9.0f, 14.2f), kontrast = 8, saettigung = 2,
             },
             // Abend: tiefe, warme Sonne wie beim Motocross
             2 => new()
             {
                 sonne = new(15, 152, 0), farbe = new(1, .77f, .52f), lux = 42000, himmel = 7000, sicht = 2300, nebelboden = tal, nebelhoehe = tal + 480,
-                waerme = 7, schatten = 105, belichtung = .35f, hell = new(8.9f, 13.3f), kontrast = 6, saettigung = 0,
+                waerme = 7, schatten = 85, belichtung = .95f, hell = new(8.4f, 13.3f), kontrast = 6, saettigung = 0,
             },
             // Morgennebel: kühles Licht, im Tal liegt ein Nebelmeer, oben schaut man darüber hinweg
             _ => new()
             {
                 sonne = new(20, 222, 0), farbe = new(1, .88f, .74f), lux = 34000, himmel = 8500, sicht = 420, nebelboden = tal + 10, nebelhoehe = tal + 150,
-                dunst = new(.93f, .96f, 1), dunstlicht = new(.96f, .97f, 1), waerme = -3, schatten = 105, belichtung = .35f, hell = new(8.8f, 13.2f), kontrast = 5, saettigung = -4,
+                dunst = new(.93f, .96f, 1), dunstlicht = new(.96f, .97f, 1), waerme = -3, schatten = 85, belichtung = .95f, hell = new(8.3f, 13.2f), kontrast = 5, saettigung = -4,
             },
         };
 
         static void Licht(Transform welt, Strecke T, int variante, string aus, Bepflanzung wald)
         {
             Stimmung.Baue(Leer("Licht", welt), aus, Tageszeit(variante, FalllinieFerne.Tal(T)));
+            // Im trockenen Wald spiegelt nichts: ohne Spiegelungen gut 1 ms je Bild gespart
+            if (AssetDatabase.LoadAssetAtPath<VolumeProfile>(aus + "/Stimmung.asset") is { } profil && profil.TryGet(out ScreenSpaceReflection spiegel))
+            {
+                spiegel.enabled.Override(false);
+                EditorUtility.SetDirty(profil);
+            }
             // Dichterer Dunst nur in der Nähe: In ihm zeichnen sich die Lichtstrahlen ab, der Blick ins Tal bleibt frei
             var o = Leer("Walddunst", welt);
             var nebel = o.gameObject.AddComponent<LocalVolumetricFog>();
