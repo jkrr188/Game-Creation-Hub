@@ -143,3 +143,8 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Himmel `belfast_sunset_puresky` (siehe oben) und Böden aus der Textur-Bibliothek `assets/library/` (CC0, Quellen oben)
 - Fahrer, Strecke, Startbogen, Motorklang: eigener Code, MIT. Trikot, Hose, Banner, Banden in `Texturen/`: erzeugt mit `unity/werkzeuge/motocross-texturen.py` – CC0
 - `Texturen/spur_*`, `Texturen/wipfel_*`: gerechnet mit `unity/werkzeuge/motocross-boden.py` aus den Poly-Haven-Böden `brown_mud_dry`, `farm_soil`, `aerial_mud_1` (alle CC0) – CC0
+
+## Unity-Figuren (`unity/GameCreationHub/Assets/Basis/Figuren/`)
+- Grundkörper, Gewichte und Grundkleidung der Gegner in `Modelle/*.glb`: MakeHuman-Daten (© Data Collection AB, Joel Palmius, Jonas Hauquier) – CC0 – http://www.makehumancommunity.org, bezogen über das npm-Paket `ara3d-data` 1.4.0 (geändert: umgeformt, vereinfacht, neu gepackt)
+- Ausrüstung, Waffen, Schild, Texturen, Bewegung: eigene Arbeit, erzeugt mit `unity/werkzeuge/figuren/` – MIT
+- Fernstufen gerechnet mit meshoptimizer 1.3.0 (© Arseny Kapoulkine) – MIT – https://github.com/zeux/meshoptimizer (nur Werkzeug, nicht im Spiel)
