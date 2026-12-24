@@ -100,8 +100,21 @@ namespace Spiele.Inselreiche
         }
 
         public Transform Hals => hals;
+        /// <summary>Lage eines Halsbands: Ort und Richtung des Halses aus zwei Knochen, unabhängig davon, wie deren Achsen liegen.</summary>
+        public bool HalsLage(out Vector3 ort, out Quaternion drehung)
+        {
+            ort = wurzel.position; drehung = wurzel.rotation;
+            if (hals == null) return false;
+            Transform weiter = null;
+            foreach (Transform k in hals) { string n = k.name.ToLowerInvariant(); if (n.Contains("hals") || n.Contains("neck") || n.Contains("kopf") || n.Contains("head")) { weiter = k; break; } }
+            if (weiter == null) return false;
+            Vector3 v = weiter.position - hals.position;
+            if (v.sqrMagnitude < 1e-6f) return false;
+            ort = hals.position + v * 0.4f; drehung = Quaternion.LookRotation(v, wurzel.up);
+            return true;
+        }
         /// <summary>Spitze des Mauls in der Welt; ohne Knochen aus der Größe geschätzt.</summary>
-        public Vector3 Maul => maul != null ? (eigener ? maul.position : maul.position + wurzel.forward * (0.18f * gross)) : wurzel.TransformPoint(new Vector3(0, 0.85f, 0.9f) * gross);
+        public Vector3 Maul => maul != null ? (eigener ? maul.position : maul.position + wurzel.forward * (0.30f * gross)) : wurzel.TransformPoint(new Vector3(0, 0.85f, 0.9f) * gross);
 
         public void Stelle(Haltung h)
         {
@@ -126,6 +139,7 @@ namespace Spiele.Inselreiche
             spreiz = Mathf.MoveTowards(spreiz, flug || Haltung == Haltung.Bruellen ? 1f : 0f, dt * 2.5f);
             kiefer = Mathf.MoveTowards(kiefer, Haltung == Haltung.Feuer || Haltung == Haltung.Bruellen ? 1f : 0f, dt * 6f);
             if (film != null) film.speed = flug ? schlag : 1f;
+            if (altFilm != null) foreach (string c in clips) if (c != "" && altFilm[c] != null) altFilm[c].speed = flug ? schlag : 1f;
             float atem = Mathf.Sin(zeit * (Haltung == Haltung.Schlaf ? 1.5f : 2.6f));
             if (hatClips) return;
             float takt = zeit * 8.5f * schlag, w = Mathf.Sin(takt);

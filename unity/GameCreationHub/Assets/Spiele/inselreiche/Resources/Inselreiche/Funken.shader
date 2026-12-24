@@ -20,10 +20,13 @@ Shader "Inselreiche/Funken"
     float wolke(float2 p) { return rausch(p) * .5 + rausch(p * 2.1 + 7) * .27 + rausch(p * 4.3 + 19) * .15 + rausch(p * 8.7 + 41) * .08; }
     float4 frag(V i) : SV_Target
     {
-        UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); float2 e = i.uv.xy * 2 - 1; float r2 = dot(e, e), rund = saturate(1 - r2);
+        UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); float2 e = i.uv.xy * 2 - 1; float saum = smoothstep(0, .3, saturate(1 - dot(e, e)));
+        float2 z = frac(i.uv.zw) * 37; // Flammen: Der Punkt wird von aufsteigendem Rauschen verzogen, dadurch entstehen Zungen statt Bälle
+        if (_Zacken > 0) { float2 q = e * 1.9 + z + float2(0, -_Time.y * 2.6); e += (float2(rausch(q), rausch(q + 23)) - .5 + (float2(rausch(q * 2.3), rausch(q * 2.3 + 11)) - .5) * .5) * 1.25 * _Zacken; }
+        float r2 = dot(e, e), rund = saturate(1 - r2) * lerp(1, saum, _Zacken);
         float tief = LinearEyeDepth(LoadCameraDepth(i.cs.xy), _ZBufferParams), weich = saturate((tief - i.cs.w) / max(_Weich, .001));
         float punkt = rund * rund * (.35 + _Kern * 3 * rund * rund * rund * rund), belichtung = GetCurrentExposureMultiplier();
-        float2 z = frac(i.uv.zw) * 37; float w = wolke(e * 1.7 + z + float2(0, -_Time.y * .15)), o = wolke(e * 1.7 + z + float2(.22, .3)); // o: Dichte Richtung Licht, gibt dem Klumpen Form
+        float w = wolke(e * 1.7 + z + float2(0, -_Time.y * .15)), o = wolke(e * 1.7 + z + float2(.22, .3)); // o: Dichte Richtung Licht, gibt dem Klumpen Form
         float dicht = saturate((w - .28 + rund * .55 - r2 * .35) * 1.9) * smoothstep(0, .35, rund), a = lerp(0, dicht * i.farbe.a, _Rauch) * weich;
         punkt *= lerp(1, saturate((w - .32 + rund * .5 - r2 * .25) * 2.6), _Zacken);
         float3 klumpen = i.farbe.rgb * (.55 + 1.5 * saturate(w - o + .3)), licht = i.farbe.rgb * punkt + saturate(punkt - 1.1) * .3;
