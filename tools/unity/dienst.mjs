@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, statSync, copyFileS
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { liste, finde, neu, quellStand, PROJEKT } from './projekt.mjs'
-import { auftrag, bereit, editorOffen, editorPfad, ergebnisText, starte, pruefe, atomar, grafikEnv } from './editor.mjs'
+import { auftrag, bereit, editorOffen, editorPfad, ergebnisText, starte, pruefe, atomar, grafikEnv, bauPhase, ersterStart } from './editor.mjs'
 
 const mtime = f => { try { return statSync(f).mtimeMs } catch { return 0 } }
 const TEXT = { bauen: 'Unity baut das Spiel', szene: 'Unity baut die Szene', pruefen: 'Das Spiel wird geprüft' }
@@ -22,7 +22,7 @@ export function createUnity({ ROOT, STATE, send, melde }) {
   function stand() {
     const b = bereit(ROOT)
     return {
-      ...b, editorOffen: b.bereit && !!editorOffen(ROOT), job: job && { game: job.game, art: job.art, text: job.text, seit: job.seit },
+      ...b, editorOffen: b.bereit && !!editorOffen(ROOT), job: job && { game: job.game, art: job.art, text: job.text, seit: job.seit, zuletzt: job.zuletzt },
       spiele: liste(ROOT).map(s => {
         const am = gebautAm(s), bild = bildVon(s)
         return { id: s.id, slug: s.slug, title: s.title, pitch: s.pitch, genre: s.genre, tasten: s.tasten, regler: s.regler, bild: !!bild, bildStand: bild ? Math.round(mtime(bild)) : 0,
@@ -33,8 +33,21 @@ export function createUnity({ ROOT, STATE, send, melde }) {
   const zeige = () => send({ type: 'unity', ...stand() })
   function beginne(s, art) {
     const ac = new AbortController(), j = job = { game: s.id, art, text: TEXT[art], seit: Date.now(), ac }
+    // Beim Bauen zeigen, woran Unity arbeitet, und wie lange es beim letzten Mal dauerte
+    let uhr
+    if (art === 'bauen') {
+      const erst = ersterStart(ROOT)
+      try { j.zuletzt = JSON.parse(lies(datei('stand', s)) || 'null')?.sekunden || 0 } catch { j.zuletzt = 0 }
+      if (erst) j.text = 'Erster Bau: Unity richtet das Projekt ein, das dauert länger'
+      uhr = setInterval(() => {
+        const p = editorOffen(ROOT) ? null : bauPhase(ROOT); if (!p) return
+        const t = `${erst ? 'Erster Bau, dauert länger' : TEXT[art]}: ${p.text}${p.still >= 180 ? ` (seit ${Math.floor(p.still / 60)} min keine neue Meldung von Unity)` : ''}`
+        if (t !== j.text) { j.text = t; zeige() }
+      }, 2000)
+      uhr.unref()
+    }
     zeige()
-    return { j, ende() { if (job === j) job = null; zeige() } }
+    return { j, ende() { clearInterval(uhr); if (job === j) job = null; zeige() } }
   }
   const mitSignal = (ac, signal) => { if (signal?.aborted) ac.abort(); signal?.addEventListener('abort', () => ac.abort(), { once: true }) }
 

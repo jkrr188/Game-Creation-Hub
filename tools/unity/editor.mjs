@@ -3,7 +3,7 @@
 // Ist das Projekt im Editor offen, arbeitet der offene Editor den Auftrag ab (schnell); sonst startet Unity ohne Fenster (-batchmode).
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync, openSync, readSync, closeSync, fstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { PROJEKT, szeneAlt } from './projekt.mjs'
@@ -65,6 +65,30 @@ function batch(root, args, { signal, timeout, env = process.env }) {
     c.on('error', () => ende(-1)); c.on('close', ende)
   })
 }
+// Woran arbeitet Unity gerade? Letzte bekannte Zeile am Ende des Logs → { text, still } (still = Sekunden ohne neue Log-Zeile) oder null
+const PHASEN = [
+  [/^Start importing |^Refreshing native plugins|^Asset Pipeline Refresh/, 'Dateien einlesen'],
+  [/^\[Package Manager\]|^\[Licensing/, 'Unity startet'],
+  [/^\[ScriptCompilation\]|^\*\*\* Tundra|^Reloading assemblies/, 'Code übersetzen'],
+  [/^Compiling (compute )?shader|^\s*(Full|After \w+|After) .*variants?\b|Shader variants?/i, 'Grafik vorbereiten (Shader)'],
+  [/^Opening scene|^Loaded scene/, 'Szene laden'],
+  [/^Building scene|^Build Report|^Build Finished/, 'Programm schreiben'],
+]
+export function logPhase(text) {
+  for (const z of String(text).split('\n').reverse()) { const t = PHASEN.find(([re]) => re.test(z)); if (t) return t[1] }
+  return null
+}
+export function bauPhase(root) {
+  let fd
+  try {
+    fd = openSync(join(hubDir(root), 'batch.log'), 'r')
+    const st = fstatSync(fd), n = Math.min(st.size, 65536), b = Buffer.alloc(n)
+    readSync(fd, b, 0, n, st.size - n)
+    return { text: logPhase(b.toString('utf8')) || 'Unity startet', still: Math.round((Date.now() - st.mtimeMs) / 1000) }
+  } catch { return null } finally { if (fd !== undefined) closeSync(fd) }
+}
+// Noch nie geöffnet: Unity muss erst das ganze Projekt einlesen
+export const ersterStart = root => !existsSync(join(root, PROJEKT, 'Library/ArtifactDB'))
 // Fehler aus dem Unity-Log: C#-Fehler, sonst die bekannten Start-Probleme
 export function logFehler(log) {
   const l = [...String(log).matchAll(/^(\S[^\n(]*\.cs)\((\d+),\d+\): error (CS\d+: [^\n]*)/gm)].map(m => ({ datei: m[1], zeile: +m[2], text: m[3].slice(0, 300) }))
