@@ -27,7 +27,7 @@ Unity Personal ist kostenlos, solange Umsatz und Finanzierung in 12 Monaten unte
 
 - **Ein Unity-Projekt für alle Spiele:** `unity/GameCreationHub/`, je Spiel ein Ordner `Assets/Spiele/<Name>/`. Modelle, Shader und Waffen-Code liegen so nur einmal auf der Platte. Nachteil: Ein Fehler im gemeinsamen Code trifft alle Spiele, deshalb wird vor jedem Speichern gebaut.
 - **Spiellogik in C#**, Werte aus JSON.
-- **Level entstehen per Editor-Skript** aus `Assets/Daten/`. `tools/unity/export-haeuserkampf.mjs` liefert schon Straße von Mission 1, Waffen, Aufsätze, Gegner und alle sechs Missionstexte.
+- **Level entstehen per Editor-Skript** aus `Assets/Daten/`. Die JSON-Dateien stammen aus dem Browser-Spiel und sind seit dem 24.12.2026 selbst die Quelle (die Exporter sind entfernt).
 - **Claude im Editor:** Unity CLI mit dem Paket `com.unity.pipeline` (noch experimentell). `unity eval` führt C# im offenen Editor aus, `unity test` und `unity build` prüfen. Reicht das nicht, gibt es das freie „MCP for Unity“ (MIT).
 - **Modelle:** zuerst die vorhandene CC0-Bibliothek und freie CC0-Modelle, dann der Asset Store. Dateien aus dem Asset Store kommen nie ins Repo, denn es ist öffentlich. Im Repo steht nur eine Liste mit Link.
 

@@ -37,11 +37,11 @@ const REGELN = [
 const GRUENDLICH = /komplett|ganz neu|umbauen|umbau\b|ueberarbeite|richtig gut|richtig schoen|fertig mach|fertig stellen|fertigstellen|grundlegend|von grund auf|vollstaendig/
 
 // → { typ, pfad: 'schnell'|'gruendlich', grund }
-export function einordnen({ text = '', typ, develop, project, mode } = {}) {
+export function einordnen({ text = '', typ, develop, mode } = {}) {
   const t = norm(text)
   let art = null, grund = ''
   if (TYPEN.includes(typ)) { art = typ; grund = 'Typ von der Oberfläche' }
-  else if (develop === true) { art = 'neu'; grund = 'Studio-Projekt: neues Spiel' }
+  else if (develop === true) { art = 'neu'; grund = '„Mit Claude entwickeln“: neues Spiel' }
   else {
     for (const [k, re, g] of REGELN) if (re.test(t)) { art = k; grund = g; break }
     if (!art) { art = 'sonst'; grund = 'Keine besondere Auftragsart erkannt' }
@@ -52,7 +52,7 @@ export function einordnen({ text = '', typ, develop, project, mode } = {}) {
   else if (GRUENDLICH.test(t)) { pfad = 'gruendlich'; warum = 'großer Umbau gewünscht' }
   // Offene Wünsche („mach die Gegner cooler“, „Grafik schöner“) sieht Claude sich an, bevor „Fertig“ kommt; Werte und Fehler bleiben schnell.
   else { pfad = art === 'look' || art === 'sonst' ? 'mittel' : 'schnell'; warum = '' }
-  // Modus erzwingt den Weg. Ausnahme: ein Studio-Projekt (neues Spiel) ist nie ein kleiner Auftrag.
+  // Modus erzwingt den Weg. Ausnahme: „Mit Claude entwickeln“ (neues Spiel) ist nie ein kleiner Auftrag.
   if (mode === 'schnell' && develop !== true && pfad !== 'schnell') { pfad = 'schnell'; warum = 'Modus Schnell' }
   if ((mode === 'gruendlich' || mode === 'meisterwerk') && pfad !== 'gruendlich') { pfad = 'gruendlich'; warum = mode === 'meisterwerk' ? 'Modus Meisterwerk' : 'Modus Gründlich' }
   return { typ: art, pfad, grund: warum ? `${grund} – ${warum}` : grund }
@@ -71,32 +71,19 @@ const NORMAL_MODELL = {
   gruendlich: { model: 'opus', effort: 'high', ultracode: false },
 }
 
-// → { model, effort, ultracode, plan, planModel, planEffort, pruefTiefe, nachpruefung, maxFixRunden, wandMs, budget, provision, mitCheckliste, resume }
-export function pfadOptionen({ pfad, typ, mode = 'normal', settings = {}, q, unity = false } = {}) {
+// → { model, effort, ultracode, plan, planModel, planEffort, pruefTiefe, nachpruefung, maxFixRunden, wandMs, budget }
+// wandMs = bis dahin darf noch eine Prüf-Runde beginnen (Bauen und Fotografieren in Unity dauert Minuten)
+export function pfadOptionen({ pfad, mode = 'normal', settings = {}, budget } = {}) {
   const weg = WEGE.includes(pfad) ? pfad : 'schnell'
   let modell
   if (mode === 'eigen') modell = { model: settings.model || '', effort: settings.effort || '', ultracode: settings.ultracode === true }
   else modell = { ...(MODUS_MODELL[mode] || NORMAL_MODELL[weg]) }
-  const o = {
-    ...modell,
-    plan: false, planModel: null, planEffort: null,
-    pruefTiefe: 'kurz', nachpruefung: true, maxFixRunden: 0, wandMs: 8 * MIN, budget: null,
-    provision: false, mitCheckliste: false, resume: true,
+  const o = { ...modell, plan: false, planModel: null, planEffort: null, pruefTiefe: 'kurz', nachpruefung: true, maxFixRunden: 0, wandMs: 16 * MIN, budget: null }
+  if (weg === 'mittel') Object.assign(o, { nachpruefung: false, maxFixRunden: 1, wandMs: 30 * MIN })
+  else if (weg === 'gruendlich') {
+    Object.assign(o, { plan: true, planModel: 'opus', planEffort: 'medium', pruefTiefe: 'voll', nachpruefung: false, maxFixRunden: 2, wandMs: 60 * MIN })
+    if (mode === 'gruendlich') Object.assign(o, { maxFixRunden: 3, wandMs: 90 * MIN })
+    if (mode === 'meisterwerk') Object.assign(o, { maxFixRunden: 6, wandMs: 180 * MIN, budget: Number(budget) > 0 && Number.isFinite(Number(budget)) ? Number(budget) : 60000 })
   }
-  if (weg === 'schnell') {
-    if (mode === 'schnell') o.wandMs = 5 * MIN
-  } else if (weg === 'mittel') {
-    Object.assign(o, { nachpruefung: false, maxFixRunden: 1, wandMs: 15 * MIN })
-  } else {
-    Object.assign(o, { plan: true, planModel: 'opus', planEffort: 'medium', pruefTiefe: 'voll', nachpruefung: false, maxFixRunden: 2, wandMs: 30 * MIN, mitCheckliste: true })
-    if (mode === 'gruendlich') Object.assign(o, { maxFixRunden: 3, wandMs: 45 * MIN })
-    if (mode === 'meisterwerk') {
-      const b = Number(q?.budget)
-      Object.assign(o, { maxFixRunden: 6, wandMs: 90 * MIN, budget: Number.isFinite(b) && b > 0 ? b : 60000 })
-    }
-    o.provision = (typ === 'neu' || typ === 'look') && q?.auto === true
-  }
-  // Unity: Bauen und Fotografieren dauert länger, Modelle sucht Claude dort selbst (tools/unity/hub.mjs)
-  if (unity) Object.assign(o, { wandMs: o.wandMs * 2, provision: false })
   return o
 }

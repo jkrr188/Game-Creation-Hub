@@ -2,9 +2,8 @@
 // Daten kommen vom lokalen Dienst (GET/POST /api/checkliste, SSE „checkliste“/„pruefung“ über das Ereignis „spielwerk:server“).
 // „Beheben“ schickt den Punkt über den normalen Chat-Weg (send → „spielwerk:send“); arbeitet Claude gerade, landet er im Eingabefeld.
 import { zeigeReiter } from './bereiche.js'
-const GRUPPEN = ['Läuft', 'Spielbar', 'Rahmen', 'Inhalt', 'Look', 'Technik']
-const TIEFE = { kurz: 'kurze Prüfung', voll: 'gründliche Prüfung', statisch: 'nur aus dem Code' }
-const OHNE_TOKEN = 'Die Checkliste gibt es im lokalen Hub (start-spielwerk.sh).'
+const GRUPPEN = ['Läuft', 'Spielbar', 'Look', 'Technik']
+const TIEFE = { kurz: 'kurze Prüfung', voll: 'gründliche Prüfung' }
 
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
 const istGruen = cl => Number(cl?.score) >= 90 && !cl?.pflichtOffen
@@ -32,20 +31,14 @@ export function fertigApi(token) {
   }
 }
 
-// Der Prüf-Browser fiel aus: eine Prozentzahl wäre geraten
+// Die Prüfung fiel aus: eine Prozentzahl wäre geraten
 const ungemessen = cl => cl?.verfuegbar === false
 
 // pane: #pv-fertig · api: { get(slug), pruefen(slug, tiefe) } · send(text, { typ, fix, done })
-export function mountFertig(pane, { slug, api, send, hatToken, unity = false }) {
+export function mountFertig(pane, { slug, api, send }) {
   const root = pane.querySelector('.pane-scroll') || pane
   const badge = document.getElementById('fertigBadge')
   root.replaceChildren()
-  if (!hatToken) {
-    const blk = h('section', 'blk'); blk.append(h('h2', 'cap', 'Fertig-Checkliste'), h('p', 'hint fertig-aus', OHNE_TOKEN))
-    root.append(blk)
-    if (badge) badge.hidden = true
-    return
-  }
   let cl = null, laeuft = false, busy = false, msg = ''
   const kopf = h('section', 'blk fertig-kopf')
   const liste = h('div', 'fertig-liste')
@@ -65,7 +58,7 @@ export function mountFertig(pane, { slug, api, send, hatToken, unity = false }) 
   function knopf(text, tiefe, id) {
     const b = h('button', 'ghost sm', text); b.type = 'button'; if (id) b.id = id
     b.disabled = busy || laeuft
-    b.title = unity ? 'Baut das Spiel, startet es kurz, misst die Bildrate und macht Bilder.' : tiefe === 'voll' ? 'Bot spielt das Spiel, misst Leistung und beide Looks. Dauert länger.' : 'Start, Fehler, Bild und Steuerung. Dauert etwa eine Minute.'
+    b.title = 'Baut das Spiel, startet es kurz, misst die Bildrate und macht Bilder.'
     b.onclick = async () => {
       laeuft = true; msg = ''; zeichne()
       const r = await api.pruefen(slug, tiefe)
@@ -114,15 +107,14 @@ export function mountFertig(pane, { slug, api, send, hatToken, unity = false }) 
 
   function zeile(p) {
     const st = p.ok === true ? 'ok' : p.ok === false ? 'fehlt' : 'leer'
-    const li = h('li', `fpunkt ${st}${p.alt ? ' alt' : ''}`); li.dataset.id = p.id
+    const li = h('li', `fpunkt ${st}`); li.dataset.id = p.id
     const mk = h('span', 'fp-mk', p.ok === true ? '✔' : p.ok === false ? '✖' : '–'); mk.setAttribute('aria-hidden', 'true')
     const body = h('div', 'fp-body')
     const t = h('span', 'fp-text', p.text)
     const sr = h('span', 'sr', p.ok === true ? 'erfüllt: ' : p.ok === false ? 'offen: ' : 'nicht gemessen: '); t.prepend(sr)
     if (p.pflicht) t.append(h('span', 'fp-pflicht', 'Pflicht'))
     body.append(t)
-    const detail = [p.detail, p.alt ? '(ältere Prüfung)' : ''].filter(Boolean).join(' ')
-    if (detail) body.append(h('span', 'fp-detail', detail))
+    if (p.detail) body.append(h('span', 'fp-detail', p.detail))
     li.append(mk, body)
     if (p.ok === false && p.fix?.text) {
       const b = h('button', 'ghost sm fix', 'Beheben'); b.type = 'button'

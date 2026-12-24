@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "verfuegbar": true,
+  "slug": "unity-schrott-derby",
+  "tiefe": "voll",
+  "secs": 42,
+  "start": {
+    "ok": true,
+    "fehler": null,
+    "titel": "Schrott-Derby",
+    "ladeSek": 4
+  },
+  "spielFehler": [],
+  "bilder": [
+    {
+      "name": "start",
+      "datei": "start.jpg"
+    },
+    {
+      "name": "foto-huegel",
+      "datei": "foto-huegel.jpg"
+    },
+    {
+      "name": "spiel",
+      "datei": "spiel.jpg"
+    },
+    {
+      "name": "mitte",
+      "datei": "mitte.jpg"
+    },
+    {
+      "name": "foto-ziel",
+      "datei": "foto-ziel.jpg"
+    }
+  ],
+  "pixel": {
+    "start": {
+      "sd": 41.2,
+      "dunkel": 0.12,
+      "weiss": 0.02,
+      "farben": 180
+    },
+    "spiel": {
+      "sd": 38.5,
+      "dunkel": 0.18,
+      "weiss": 0.02,
+      "farben": 164
+    },
+    "mitte": {
+      "sd": 36.9,
+      "dunkel": 0.2,
+      "weiss": 0.02,
+      "farben": 151
+    }
+  },
+  "unity": {
+    "fps": 71,
+    "p95": 16,
+    "pitchLen": 120,
+    "tasten": 1,
+    "regler": 3,
+    "gruppen": 1
+  }
+}

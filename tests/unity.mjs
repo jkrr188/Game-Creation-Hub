@@ -1,11 +1,10 @@
-// Unity-Umstieg ohne Unity: Export des Häuserkampfs (tools/unity/export-haeuserkampf.mjs).
-import { readFileSync } from 'node:fs'
-import { exportiere, veraltet } from '../tools/unity/export-haeuserkampf.mjs'
+// Spieldaten in unity/GameCreationHub/Assets/Daten: Straßen, Häuser, Ziele, Gegner und Waffen passen zusammen. Ohne Unity.
+import { readFileSync, readdirSync } from 'node:fs'
 let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
 
-const D = await exportiere(), s = D['strasse-m1.json'], alt = veraltet(D)
-check(!alt.length, `Dateien in unity/ passen zum Browser-Spiel${alt.length ? ` – veraltet: ${alt} → node tools/unity/export-haeuserkampf.mjs` : ''}`)
+const DATEN = new URL('../unity/GameCreationHub/Assets/Daten/', import.meta.url)
+const D = Object.fromEntries(readdirSync(new URL('haeuserkampf/', DATEN)).filter((f) => f.endsWith('.json')).map((f) => [f, JSON.parse(readFileSync(new URL('haeuserkampf/' + f, DATEN), 'utf8'))])), s = D['strasse-m1.json']
 check(!JSON.stringify(D).includes('null,null') && s.haeuser.length > 30 && s.autos.length > 50 && s.laternen.length > 10, `Straße: ${s.haeuser.length} Häuser, ${s.autos.length} Autos, ${s.laternen.length} Laternen`)
 check(s.haeuser.some((h) => h.begehbar && h.etagen >= 2), 'begehbare Häuser mit Obergeschoss')
 check(s.gegner.length === 16 && ['a1', 'a2', 'konter'].every((t) => s.gegner.some((g) => g.gruppe === t)), `${s.gegner.length} Gegner in zwei Abschnitten und einem Gegenangriff`)
@@ -31,6 +30,11 @@ for (const datei of ['m2', 'm3', 'm4', 'm5', 'm6', 's1', 's2', 's3']) {
   check(innen.length > 0 && innen.every((q) => q.raeume.length >= 10 && q.treppe && q.moebel.length > 40 && q.waende.some((w) => w.oeffnungen.some((o) => o.art === 'haustuer'))), `${datei}: ${innen.length} Häuser von innen, ${innen.reduce((n, q) => n + q.moebel.length, 0)} Möbel`)
 }
 check(D['waffen.json'].length === 9 && D['waffen.json'].every((w) => w.Name && w.dmg > 0) && D['missionen.json'].length === 6, 'neun Waffen, sechs Missionen')
+
+for (const d of ['nachtflut', 'sternensprung', 'strassenrausch']) {
+  const leer = readdirSync(new URL(d + '/', DATEN)).filter((f) => f.endsWith('.json')).filter((f) => { try { const j = JSON.parse(readFileSync(new URL(`${d}/${f}`, DATEN), 'utf8')); return !j || !Object.keys(j).length } catch { return true } })
+  check(!leer.length, `${d}: Daten lesbar${leer.length ? ' – kaputt: ' + leer : ''}`)
+}
 
 // Motocross: werte.json (Hub) und REGLER (Motocross.cs) meinen dieselben Regler mit denselben Standardwerten wie MotorradWerte
 {

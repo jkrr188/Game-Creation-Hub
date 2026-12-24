@@ -1,6 +1,6 @@
 // Tafel der Ego-Waffen mit three.js: node bilder.cjs <Modelle> <lagen.json> <ziel.png> [szene,szene…] [waffe,waffe…] [--seite] [--breit=480] [--nah]
 // Zeigt die Netze aus waffen.{json,bytes} und, wo vorhanden, die geladenen aus netze.json + netze/<id>.glb. ALT=1 zeigt nur die alten.
-// --seite = Waffe allein von links und rechts, ohne Hände. Braucht playwright (global) und three aus node_modules des Hubs
+// --seite = Waffe allein von links und rechts, ohne Hände. Braucht playwright (global) und three (nicht mehr dabei: `npm i --no-save three@0.187.0`)
 const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright')
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib')
 const args = process.argv.slice(2), offen = args.filter(a => !a.startsWith('--')), [M, lagen, ziel, szenen, waffen] = offen

@@ -1,4 +1,4 @@
-// Oberfläche: vier Bereiche oben (Spielen · Bauen · Aussehen · Mehr). Jeder Bereich zeigt nur seine Reiter.
+// Oberfläche: drei Bereiche oben (Spielen · Bauen · Mehr). Jeder Bereich zeigt nur seine Reiter.
 // Dazu die zwei Leisten: links Werkstatt (#side), rechts Chat (#chat). Ein Klick auf einen Bereich öffnet, was er braucht;
 // die Knöpfe ganz links und ganz rechts in der Kopfzeile klappen sie einzeln ein und aus.
 import { store } from './tune.js'
@@ -6,10 +6,9 @@ import { store } from './tune.js'
 export const BEREICHE = {
   spielen: ['tab-spiel', 'tab-tasten'],
   bauen: ['tab-werte', 'tab-fertig'],
-  aussehen: ['tab-ansicht', 'tab-assets'],
   mehr: ['tab-system'],
 }
-const SUCHBAR = ['tab-werte', 'tab-spiel', 'tab-ansicht', 'tab-tasten', 'tab-system'] // Reiter mit Suchfeld, in Sprung-Reihenfolge
+const SUCHBAR = ['tab-werte', 'tab-tasten', 'tab-system'] // Reiter mit Suchfeld, in Sprung-Reihenfolge
 const KEY = 'spielwerk-bereich', TAB = 'spielwerk-tab', JE = 'spielwerk-reiter', LEISTEN = 'spielwerk-leisten'
 const $ = id => document.getElementById(id)
 const breit = matchMedia('(min-width:901px)') // darunter: Werkstatt als Schublade
@@ -21,7 +20,7 @@ const chatArbeitet = () => leisten.chat && !!$('chat')?.classList.contains('busy
 
 export const bereichVon = id => Object.keys(BEREICHE).find(b => BEREICHE[b].includes(id))
 export const aktiverReiter = () => document.querySelector('#side [role=tab][aria-selected=true]')
-const da = id => $(id) && !('aus' in $(id).dataset) // „Tasten“ gibt es am Handy nicht
+const da = id => $(id) && !('aus' in $(id).dataset) // „Tasten“ fehlt, wenn das Spiel keine nennt
 const reiterIn = b => BEREICHE[b].filter(da)
 const knoepfe = () => [...document.querySelectorAll('#areas [data-area]')]
 
@@ -108,14 +107,12 @@ export function zeigeTreffer(aktiv) {
   }
 }
 
-// ohneTasten: reines Touch-Gerät · ohneAussehen: Unity-Spiele (Stil und Grafik stecken im Spiel selbst)
-// · lokal: mit Dienst (Chat) → beim ersten Mal „Bauen“, sonst „Spielen“
-export function starteBereiche({ ohneTasten, ohneAussehen, lokal, wahl }) {
+// ohneTasten: das Spiel nennt keine Tasten · wahl(id): Reiter gewechselt. Beim ersten Mal steht „Bauen“ offen.
+export function starteBereiche({ ohneTasten, wahl }) {
   nachWahl = wahl
   if (ohneTasten) $('tab-tasten').dataset.aus = ''
-  if (ohneAussehen) { for (const id of BEREICHE.aussehen) $(id).dataset.aus = ''; document.querySelector('#areas [data-area=aussehen]').hidden = true }
   offen = store.obj(JE)
-  // Mit der Maus geklickt: den Fokus wieder abgeben, sonst löst die Leertaste (Springen, Handbremse) den Knopf erneut aus
+  // Mit der Maus geklickt: den Fokus wieder abgeben, sonst löst die Leertaste den Knopf erneut aus
   const maus = (k, fn) => { k.onclick = e => { fn(); if (e.detail > 0) k.blur() } }
   for (const k of knoepfe()) maus(k, () => {
     zeigeBereich(k.dataset.area)
@@ -130,7 +127,7 @@ export function starteBereiche({ ohneTasten, ohneAussehen, lokal, wahl }) {
     }
   }
   const alt = store.get(TAB, ''), gemerkt = store.get(KEY, '')
-  const b = Object.hasOwn(BEREICHE, gemerkt) && reiterIn(gemerkt).length ? gemerkt : (da(alt) && bereichVon(alt)) || (lokal ? 'bauen' : 'spielen')
+  const b = Object.hasOwn(BEREICHE, gemerkt) && reiterIn(gemerkt).length ? gemerkt : (da(alt) && bereichVon(alt)) || 'bauen'
   if (reiterIn(b).includes(alt)) offen[b] = alt
   setzeBereich(b); waehle(start(b))
   let l = null; try { l = JSON.parse(sessionStorage.getItem(LEISTEN)) } catch { }
@@ -144,7 +141,7 @@ export function starteBereiche({ ohneTasten, ohneAussehen, lokal, wahl }) {
     if (e.key !== 'Escape' || e.defaultPrevented || breit.matches || !$('side').classList.contains('open') || document.querySelector('dialog[open]')) return
     e.preventDefault(); werkstattOffen(false); $('panelBtn').focus()
   })
-  // Schmales Fenster: die vier Bereiche wandern aus der Kopfzeile oben in die Werkstatt-Schublade
+  // Schmales Fenster: die Bereiche wandern aus der Kopfzeile oben in die Werkstatt-Schublade
   const nav = $('areas'), platz = () => { if (breit.matches) $('topR').before(nav); else document.querySelector('#side .side-head').prepend(nav); syncLeisten() }
   breit.addEventListener('change', platz); platz()
 }

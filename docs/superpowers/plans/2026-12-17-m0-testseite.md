@@ -1,5 +1,7 @@
 # M0 Testseite – Implementation Plan
 
+> Veraltet: beschreibt den Hub mit Browser-Spielen, die am 24.12.2026 entfernt wurden (letzter Stand: Commit `5f1dc3b`).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Eine private Claude-Seite (Artifact) beweist, ob three.js (WebGPU/WebGL2), Rapier-WASM, ein meshopt-.glb, Klang, Pointer-Lock/Touch und `claude.hot` im echten Seitenfenster am PC und am Handy laufen, und misst fps und Ladezeiten. Der Code dafür ist zugleich das Fundament des Kits.

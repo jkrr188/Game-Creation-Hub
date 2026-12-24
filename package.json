@@ -7,14 +7,7 @@
     "build": "node tools/build.mjs",
     "check": "node tools/check.mjs",
     "check:schnell": "node tools/check.mjs --schnell",
-    "bot": "node tools/probespiel.mjs haeuserkampf",
-    "messlatte": "node tools/messlatte.mjs",
     "start": "node tools/hub-server.mjs"
-  },
-  "dependencies": {
-    "@dimforge/rapier3d-compat": "0.21.0",
-    "nipplejs": "1.0.4",
-    "three": "0.187.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
