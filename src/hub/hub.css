@@ -797,3 +797,33 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .pruef-hint{margin:0;padding:5px 14px;font-size:12.5px;color:var(--mute);border-top:1px solid var(--line);background:var(--panel-2)}
 .pruef-hint[hidden]{display:none}
 @media (max-width:620px){.fertig-badge{padding:3px 8px}}
+
+/* Unity-Spiele: Bühne mit Vorschaubild statt WebGL-Vorschau (src/hub/unity.js) */
+.stage.unity>:not(.ubuehne,.ab-badge,.loading,.hud){display:none}
+.stage.unity>#c{display:none}
+.stage.unity .hud>:not(.toast){display:none}
+.ubuehne{position:absolute;inset:0;z-index:2;display:grid;align-items:end;color:#eef3f5;background:radial-gradient(120% 90% at 70% 10%,#26323a,#0e1214 70%);overflow:auto}
+.ubild{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ubild:not([hidden])+.utext{background:linear-gradient(0deg,#080b0df2,#080b0dbf 55%,transparent)}
+.utext{position:relative;padding:clamp(80px,16cqh,160px) clamp(20px,5cqw,64px) clamp(20px,4cqw,44px)}
+.utext h1{margin:0;font-size:clamp(32px,5.4cqw,64px);line-height:1.02;font-weight:800;letter-spacing:-.03em;text-wrap:balance}
+.upitch{margin:10px 0 0;max-width:56ch;color:#c9d3d8;font-size:16px}
+.ureihe{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 0}
+.ureihe .play{min-width:168px;margin-right:6px}
+.ureihe .play:disabled{background:#39454b;box-shadow:none;color:#d5dde1;cursor:default}
+.ub{height:40px;padding:0 14px;border:1px solid #ffffff3d;border-radius:10px;background:#0e1214a6;color:inherit;font-size:14px;font-weight:600}
+.ub:hover:not(:disabled){background:#2a3439}
+.ub:disabled{color:#a3afb5;border-color:#ffffff24;cursor:default}
+.ureihe [hidden]{display:none}
+.ustand{margin:18px 0 0;max-width:80ch;font-size:14px;color:#d5dde1;overflow-wrap:anywhere;white-space:pre-line;max-height:9.5em;overflow:auto}
+.ustand::before{content:'';display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#8b989e}
+.ustand[data-art=ok]::before{background:#45c7b0}
+.ustand[data-art=warn]::before,.ustand[data-art=laeuft]::before{background:var(--sig)}
+.ustand[data-art=fehler]::before{background:#ff6a52}
+.uzeit{font-variant-numeric:tabular-nums}
+.transport[hidden],.bau-knoepfe .btn[hidden],.areas button[hidden]{display:none}
+body[data-area=bauen] .bau-knoepfe.einer:not([hidden]){grid-template-columns:1fr}
+#swHome .ohneBild{display:block;width:100%;aspect-ratio:1.9;margin-bottom:16px;background:linear-gradient(150deg,#3a4650,#20272d 60%,#171b20)}
+.studio .art{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.studio .zeile{margin:0;font-size:13px;color:var(--mute)}
+.studio [hidden]{display:none}

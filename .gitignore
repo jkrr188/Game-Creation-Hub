@@ -13,4 +13,7 @@ unity/*/UserSettings/
 unity/*/*.csproj
 unity/*/*.sln*
 unity/*/Assets/AssetStore/
+# baut der Bauplan jedes Spiels neu (Szene, Materialien, Netze)
+unity/*/Assets/Spiele/*/Erzeugt/
+unity/*/Assets/Spiele/*/Erzeugt.meta
 unity/*/Assets/AssetStore.meta

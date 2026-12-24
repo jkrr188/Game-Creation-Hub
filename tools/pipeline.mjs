@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto'
 import { TYPEN } from './auftrag.mjs'
 import { validId } from './studio.mjs'
 import { vergleiche } from './checkliste.mjs'
+import { istUnity } from './unity/projekt.mjs'
 
 // Läufe müssen innerhalb des Projekts liegen: der Hub-Claude darf nur Read(./**).
 export function lauefeOrdner(root, env = process.env) {
@@ -70,7 +71,7 @@ export function phase(lauf, name, notify = () => { }) {
 
 // ---------- Plan (nur lesender Claude-Aufruf, gründlicher Weg) ----------
 export const PLAN_GRENZEN = { schritte: 12, text: 300, dateien: 8, datei: 200, liste: 8, gesamt: 4000 }
-export const LAUFZEITEN = ['foot', 'huepf', 'trail', 'rally', 'moto', 'car']
+export const LAUFZEITEN = ['foot', 'huepf', 'trail', 'rally', 'moto', 'car', 'unity']
 const KIT = ['shell', 'musik', 'speicher', 'mission', 'fahrer', 'menue']
 
 const text = (s, n = PLAN_GRENZEN.text) => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : ''
@@ -134,6 +135,7 @@ const laufzeitAus = src => {
 }
 export function laufzeitVon(root, slug) {
   if (!validId(slug)) return null
+  if (istUnity(slug)) return 'unity'
   const lies = (s, f) => { try { return readFileSync(join(root, 'games', s, f), 'utf8') } catch { return '' } }
   const src = lies(slug, 'game.js'), direkt = laufzeitAus(src)
   if (direkt) return direkt
@@ -215,6 +217,7 @@ export function kurzBericht(bericht, cl) {
     (b.bot.schrittMs ? `, Schrittzeit p95 ${b.bot.schrittMs.p95} ms` : ''))
   else if (b.botFehler) z.push('Bot: ' + zeile(b.botFehler))
   if (b.zeichnen) z.push(`Zeichnen: ${b.zeichnen.calls} Aufrufe, ${b.zeichnen.tris} Dreiecke`)
+  if (b.unity) z.push(`Unity: ${b.unity.fps ?? '?'} Bilder/s, p95 ${b.unity.p95 ?? '?'} ms, ${Array.isArray(b.bilder) ? b.bilder.length : 0} Bilder, ${b.unity.regler} Regler in ${b.unity.gruppen} Gruppen`)
   const f = b.fakten
   if (f && typeof f === 'object') {
     const sh = f.shell && typeof f.shell === 'object' ? Object.entries(f.shell).filter(([, v]) => v === false).map(([k]) => k) : []
