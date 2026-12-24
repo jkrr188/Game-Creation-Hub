@@ -47,7 +47,7 @@ Startschalter: `-mission 1`, `-stufe 0` bis `2`. Ego-Bilder: `-fotos <ordner> -n
 ## Ohne Fenster (Unity = Pfad zum Editor, in `unity/GameCreationHub`)
 | Zweck | Häuserkampf | Motocross |
 |---|---|---|
-| Szene bauen | `Unity -batchmode -quit -force-vulkan -projectPath . -executeMethod Strasse.Bauen` | `… MotocrossBau.Bauen` |
+| Szene bauen | `Unity -batchmode -quit -force-vulkan -projectPath . -executeMethod Strasse.Bauen [-einsatz m2]` (ohne `-einsatz` alle sechs Missionen) | `… MotocrossBau.Bauen` |
 | Nur Licht und Materialien | `… Strasse.NurLicht` | – |
 | Bilder 1920 × 1080 (ohne `-quit`) | `… Strasse.Bilder -fotos <ordner> [-nur start,mitte]` | `… MotocrossBau.Bilder -fotos <ordner> [-nur sprung,nah]` |
 | Programm bauen | `… Strasse.Programm` → `Build/Haeuserkampf/` | `… MotocrossBau.Programm` → `Build/motocross/` |
