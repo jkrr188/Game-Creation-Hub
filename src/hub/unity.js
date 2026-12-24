@@ -122,7 +122,7 @@ export function starteUnity({ slug, game, games, rows, hud, settings }) {
     return ['Bereit. Öffnet ein eigenes Fenster.', 'ok']
   }
   let seit = null
-  const tick = () => { zeit.textContent = seit ? ' · ' + mmss((Date.now() - seit) / 1000) : '' }
+  const tick = () => { zeit.textContent = seit ? ' · ' + mmss((Date.now() - seit) / 1000) + (daten.job?.game === slug && daten.job.zuletzt ? ` (letztes Mal ${mmss(daten.job.zuletzt)})` : '') : '' }
   function zeichne() {
     titel.textContent = $('gameTitle').textContent = stand.title
     pitch.textContent = $('pitch').textContent = $('pitch').title = stand.pitch || ''
