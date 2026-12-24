@@ -15,7 +15,7 @@ Die Spiele sollen aussehen, wie es nur Unreal kann (Lumen-Licht, Nanite-Modelle)
 | Weg | Dafür | Dagegen |
 |---|---|---|
 | **A. Unreal unter Ubuntu (gewählt)** | Spielwerk, Claude Code und Repo sind schon dort | Unter 5.8 gab es Vulkan-Abstürze mit NVIDIA; für 5.9 ist keine Behebung bestätigt |
-| B. Unreal unter Windows (Ausweichplan) | Epics Hauptplattform, DirectX 12, Epic-Launcher mit Fab | Spielwerk müsste mit umziehen, Windows muss vorhanden sein |
+| B. Unreal unter Windows (Ausweichplan) | Epics Hauptplattform, DirectX 12, Epic-Launcher mit Fab | Auf dem Laptop ist kein Windows (geprüft 24.12.), der Hub müsste mit umziehen |
 | C. Unreal mit Web-Export | Läuft weiter im Hub-Fenster | Verliert genau die Grafik, um die es geht |
 
 Von Ubuntu aus entstehen nur Linux-Spiele. Windows-Versionen zum Weitergeben brauchen später einen Windows-Rechner.
@@ -61,8 +61,8 @@ Jede Browser-Version bleibt spielbar, bis ihr Unreal-Ersatz da ist. Die Gegner b
 
 ## 7. Offen
 
-- Gibt es Windows auf dem Laptop? (nur für Weg B)
-- Freier Platz und Treiber: klärt `pruefen.sh`.
+- Laptop geprüft am 24.12.: Ubuntu 24.04, Treiber 595 (open), alles passt außer dem freien Platz (47 GB, etwa 150 GB nötig).
+- Treiber 595 war bei den Abstürzen mit 5.8 dabei. Stürzt 5.9 ab: zuerst Treiber 580 (open).
 
 ## Quellen
 
