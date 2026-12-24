@@ -174,8 +174,8 @@ namespace Derby
             }
             if (p.y > 2.5f) return;
             var f = braende[brandNr = (brandNr + 1) % BRAENDE];
-            f.transform.SetPositionAndRotation(new Vector3(p.x, 1.2f, p.z), Quaternion.Euler(90, Z(0, 360), 0));
-            f.size = new Vector3(r * .85f, r * .85f, 3);
+            f.transform.SetPositionAndRotation(new Vector3(p.x, .15f, p.z), Quaternion.Euler(90, Z(0, 360), 0));
+            f.size = new Vector3(r * .85f, r * .85f, .5f);
             f.pivot = Vector3.zero;
             f.enabled = true;
         }

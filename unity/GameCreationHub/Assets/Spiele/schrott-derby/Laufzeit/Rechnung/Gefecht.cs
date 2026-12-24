@@ -197,7 +197,7 @@ namespace Derby
             }
             float tempo = (w.spieler ? 540 : 200) * DT;
             w.turm = Mathf.DeltaAngle(0, w.turm + Mathf.Clamp(Mathf.DeltaAngle(w.turm, soll), -tempo, tempo));
-            w.turmHoch = Mathf.MoveTowards(w.turmHoch, Mathf.Clamp(hoch, -14, 30), tempo * .5f);
+            w.turmHoch = Mathf.MoveTowards(w.turmHoch, Mathf.Clamp(hoch, -28, 30), tempo * .5f);
 
             w.mgPause -= DT;
             w.raketePause -= DT;

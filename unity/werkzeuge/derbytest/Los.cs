@@ -32,7 +32,7 @@ static class Los
         if (a.Length > 3 && a[0] == "spur") { Spur(int.Parse(a[1]), float.Parse(a[2]), a[3]); return 0; }
         if (a.Length > 0 && a[0] == "klang") { Klang(a.Length > 1 ? a[1] : null); return maengel.Count; }
         Fahrt();
-        if (a.Length == 0) { Gefechte(); Boss(); Klang(null); }
+        if (a.Length == 0) { Gefechte(); Boss(); Anschlag(); Klang(null); }
         Console.WriteLine(maengel.Count == 0 ? "ALLES GRÜN" : "MÄNGEL:\n  " + string.Join("\n  ", maengel));
         return maengel.Count;
     }
@@ -124,9 +124,9 @@ static class Los
         public float zeit, raus, hoch, laengsterHaenger, ms;
         public bool tot;
     }
-    static Bericht Lauf(int stufe, int seed, float sek, bool zeigen, int stopp = 99)
+    static Bericht Lauf(int stufe, int seed, float sek, bool zeigen, int stopp = 99, Regeln regeln = null)
     {
-        var g = new Gefecht(arena, new Regeln { stufe = stufe }, seed);
+        var g = new Gefecht(arena, regeln ?? new Regeln { stufe = stufe }, seed);
         var p = new Pruefer(g);
         var b = new Bericht();
         var steht = new Dictionary<Wagen, (Vector3 o, float t)>();
@@ -239,6 +239,22 @@ static class Los
         T("RIFF"); w.Write(36 + x.Length * 2); T("WAVEfmt "); w.Write(16); w.Write((short)1); w.Write((short)kan); w.Write(48000); w.Write(48000 * 2 * kan);
         w.Write((short)(2 * kan)); w.Write((short)16); T("data"); w.Write(x.Length * 2);
         foreach (float v in x) w.Write((short)(Math.Clamp(v, -1, 1) * 32000));
+    }
+
+    /// Alle Regler am Anschlag (Grenzen aus werte.json): es darf wild werden, aber nichts kaputtgehen
+    static void Anschlag()
+    {
+        Console.WriteLine("Regler am Anschlag");
+        foreach (var (name, r) in new[]
+        {
+            ("alles hoch", new Regeln { auto = new Fahrwerte { motor = 6000, haftung = 5, einschlag = .9f, bremse = 120 }, raketeKreis = 20, raketeSchaden = 300, raketen = 40, ramm = 5, mgSchaden = 40, mgPause = .04f, bossAlle = 1 }),
+            ("alles niedrig", new Regeln { auto = new Fahrwerte { motor = 1000, haftung = .8f, einschlag = .25f, bremse = 10 }, raketeKreis = 2, raketeSchaden = 10, raketen = 1, ramm = 0, mgSchaden = 1, mgPause = .5f, bossAlle = 10, stufe = 0 }),
+            ("Drift am Limit", new Regeln { auto = new Fahrwerte { masse = 1150, motor = 6000, haftung = .8f, einschlag = .9f }, stufe = 0 }),
+        })
+        {
+            var b = Lauf(r.stufe, 4, 150, false, 99, r);
+            Soll(b.verloren == 0 && b.raus < arena.halbmesser && b.hoch < 25, $"{name}: Welle {b.welle}, Radius {b.raus:0.0} m, Höhe {b.hoch:0.0} m, Hänger {b.laengsterHaenger:0.0} s, {b.zeit:0} s{(b.tot ? ", tot" : "")}");
+        }
     }
 
     static void Spur(int seed, float sek, string datei)

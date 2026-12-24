@@ -57,9 +57,13 @@ namespace Derby
             Regler();
             HubWerte.Geaendert += Regler;
             if (Pruefend) AudioListener.volume = 0;
-            if (Pruefend || Arg("-vorfuehren") != null) Los(true); else Menue();
         }
-        void Start() => Probelauf();
+        /// Erst hier: Funken und Klang müssen ihr Awake hinter sich haben
+        void Start()
+        {
+            if (Pruefend || Arg("-vorfuehren") != null) Los(true); else Menue();
+            Probelauf();
+        }
         void OnDestroy()
         {
             HubWerte.Geaendert -= Regler;

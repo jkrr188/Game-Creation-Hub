@@ -34,6 +34,8 @@ namespace Derby
         }
 
         // ---------- Zeichnen ----------
+        /// 12345 → 12.345, ohne die Sprachdaten des Systems
+        static string Tausender(int n) => n < 1000 ? n.ToString() : n < 1000000 ? $"{n / 1000}.{n % 1000:000}" : $"{n / 1000000}.{n / 1000 % 1000:000}.{n % 1000:000}";
         static void Kasten(Rect r, Color c)
         {
             GUI.color = c;
@@ -143,8 +145,8 @@ namespace Derby
             if (ich.lebt && sicht.blick != Blick.Oben) Fadenkreuz(s);
 
             // Punkte und Combo
-            Schrift(new Rect(44, 30, 500, 64), G.punkte.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("de-DE")), 58, HELL, links);
-            Schrift(new Rect(46, 92, 500, 28), best > 0 ? $"Bestwert {best:N0}" : "Noch kein Bestwert", 19, MATT, links, false);
+            Schrift(new Rect(44, 30, 500, 64), Tausender(G.punkte), 58, HELL, links);
+            Schrift(new Rect(46, 92, 500, 28), best > 0 ? $"Bestwert {Tausender(best)}" : "Noch kein Bestwert", 19, MATT, links, false);
             if (G.combo > 1)
             {
                 float a = Mathf.Clamp01(G.comboZeit / 3);
@@ -315,7 +317,7 @@ namespace Derby
                 if (i == stufe) Kasten(new Rect(r.x, r.yMax + 6, r.width, 5), GELB);
             }
             int punkte = PlayerPrefs.GetInt(BestSchluessel, 0), w = PlayerPrefs.GetInt(WelleSchluessel, 0);
-            Schrift(new Rect(84, 646, 620, 36), punkte > 0 ? $"Bestwert {punkte:N0} Punkte, Welle {w}" : "Auf dieser Stufe noch kein Bestwert", 23, HELL, links, false);
+            Schrift(new Rect(84, 646, 620, 36), punkte > 0 ? $"Bestwert {Tausender(punkte)} Punkte, Welle {w}" : "Auf dieser Stufe noch kein Bestwert", 23, HELL, links, false);
             if (Knopf(new Rect(84, 716, 240, 58), "Beenden", 4)) Application.Quit();
             string[] t =
             {
@@ -350,8 +352,8 @@ namespace Derby
             Streifen(new Rect(x, 210, 760, 14), Color.white);
             Kasten(new Rect(x, 224, 760, 610), new Color(.07f, .065f, .06f, .93f));
             Schrift(new Rect(x + 44, 244, 680, 100), "WRACK!", 88, ROT, links);
-            Schrift(new Rect(x + 44, 344, 680, 76), $"{G.punkte:N0} Punkte", 58, GELB, links);
-            Schrift(new Rect(x + 44, 414, 680, 34), rekord ? "Neuer Bestwert!" : $"Bestwert {best:N0}", 24, rekord ? GRUEN : MATT, links, false);
+            Schrift(new Rect(x + 44, 344, 680, 76), $"{Tausender(G.punkte)} Punkte", 58, GELB, links);
+            Schrift(new Rect(x + 44, 414, 680, 34), rekord ? "Neuer Bestwert!" : $"Bestwert {Tausender(best)}", 24, rekord ? GRUEN : MATT, links, false);
             var z = new[]
             {
                 ("Welle", G.welle.ToString()), ("Abschüsse", G.abschuesse.ToString()), ("Volltreffer", G.volltreffer.ToString()),
