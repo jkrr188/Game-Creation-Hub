@@ -119,6 +119,6 @@ public static class Los
         }
         bin.Close();
         Console.WriteLine($"Szene: {ding.Count} Dinge, {tri} Dreiecke (alles nah), {rufe} Teilnetze, {js.Count} Stoffe, {netze.Count} Netze, {new FileInfo(KRATZ + "/szene.bin").Length / 1000000} MB");
-        File.WriteAllText(KRATZ + "/szene.json", JsonConvert.SerializeObject(new { netze = jn, stoffe = js, dinge = ding, aufkleber = aufkleber.Select(q => new { p = new[] { q.p.x, q.p.y, q.p.z }, q.yaw, g = new[] { q.g.x, q.g.y }, b = new[] { q.b.x, q.b.y, q.b.width, q.b.height }, q.a }), leute = leute.Select(q => new { p = new[] { q.ort.x, q.ort.y, q.ort.z }, q.yaw, sitzt = q.haltung == Zuschauer.Haltung.Sitzen }), flut = flut.Select(q => new { p = new[] { q.p.x, q.p.y, q.p.z }, z = new[] { q.ziel.x, q.ziel.y, q.ziel.z } }), sonne = new[] { DerbyLicht.SONNE.x, DerbyLicht.SONNE.y } }));
+        File.WriteAllText(KRATZ + "/szene.json", JsonConvert.SerializeObject(new { netze = jn, stoffe = js, dinge = ding, aufkleber = aufkleber.Select(q => new { p = new[] { q.p.x, q.p.y, q.p.z }, q.yaw, g = new[] { q.g.x, q.g.y }, b = new[] { q.b.x, q.b.y, q.b.width, q.b.height }, q.a }), leute = leute.Select(q => new { p = new[] { q.ort.x, q.ort.y, q.ort.z }, q.yaw, sitzt = q.haltung == Zuschauer.Haltung.Sitzen }), flut = flut.Select(q => new { p = new[] { q.p.x, q.p.y, q.p.z }, z = new[] { q.ziel.x, q.ziel.y, q.ziel.z } }), spuren = Path.GetFullPath("Assets/Spiele/schrott-derby/Texturen/spuren.png"), sonne = new[] { DerbyLicht.SONNE.x, DerbyLicht.SONNE.y } }));
     }
 }

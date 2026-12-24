@@ -89,8 +89,8 @@ namespace Derby
             }
             var rost = Stoffe.Bib("aussen", "rost");
             var blech = Satz("blech");
-            Stoffe.Lit("derby_platte", rost, 1.7f, new Color(.62f, .56f, .52f), .08f, .55f, 1, x => x.SetFloat("_Metallic", .3f));
-            Stoffe.Lit("rostig", rost, 2.3f, new Color(.92f, .80f, .72f), 0, .4f);
+            Stoffe.Lit("derby_platte", rost, 1.7f, new Color(.42f, .38f, .36f), .08f, .58f, 1, x => x.SetFloat("_Metallic", .3f));
+            Stoffe.Lit("rostig", rost, 2.3f, new Color(.60f, .50f, .44f), 0, .4f);
             Stoffe.Lit("riffel", Stoffe.Bib("stadt", "riffelblech"), 1.2f, new Color(.62f, .58f, .54f), .1f, .62f);
             Stoffe.Lit("stahl", Stoffe.Bib("innen", "metall_gebuerstet"), 1, new Color(.30f, .29f, .28f), .2f, .7f, .6f, x => x.SetFloat("_Metallic", .8f));
             foreach (var (n, f) in new[] { ("rot", "#a5331f"), ("blau", "#2c5570"), ("gruen", "#4c6242"), ("ocker", "#bd8430"), ("grau", "#8b8d8a"), ("weiss", "#cfc8b8") })
@@ -100,13 +100,14 @@ namespace Derby
             Stoffe.Lit("banner_licht", new Stoffe.Satz { farbe = Stoffe.Tex(BILDER + "banner.jpg", klemmen: true) }, 1, w, 0, .22f, 1, x => Stoffe.Leuchtet(x, Color.white, 2600, Stoffe.Tex(BILDER + "banner.jpg", klemmen: true)));
             Stoffe.Lit("anzeigen", new Stoffe.Satz { farbe = Stoffe.Tex(BILDER + "anzeigen.jpg", klemmen: true) }, 1, w, 0, .6f, 1, x => Stoffe.Leuchtet(x, new Color(1, .86f, .66f), 350, Stoffe.Tex(BILDER + "anzeigen.jpg", klemmen: true)));
             Stoffe.Lit("fass", new Stoffe.Satz { farbe = Stoffe.Tex(BILDER + "fass.jpg") }, 1, w, 0, .45f);
+            Stoffe.Glatt("auspuff", "#8a7460", .62f, .95f);
             Stoffe.Glatt("schwarz", "#121213", .35f, .1f);
             Stoffe.Lit("gummi", Satz("muscle_reifen"), 1, new Color(.8f, .78f, .75f), 0, .3f);
             Stoffe.Lit("reifen_alt", default, 1, new Color(.045f, .043f, .042f), 0, .22f);
             Stoffe.Lit("reifen_rot", default, 1, new Color(.45f, .07f, .05f), 0, .25f);
             Stoffe.Lit("reifen_weiss", default, 1, new Color(.60f, .57f, .50f), 0, .25f);
             Stoffe.Lit("holz", Stoffe.Bib("aussen", "holz_fassade"), 1.2f, new Color(.80f, .66f, .50f), 0, .3f);
-            Stoffe.Lit("beton", Stoffe.Bib("stadt", "beton_roh"), 2.4f, new Color(.74f, .69f, .63f), 0, .35f);
+            Stoffe.Lit("beton", Stoffe.Bib("stadt", "beton_roh"), 2.4f, new Color(.50f, .475f, .45f), 0, .35f);
             Stoffe.Lit("wellblech", Stoffe.Bib("aussen", "wellblech"), 2.2f, new Color(.72f, .62f, .54f), 0, .5f);
             Stoffe.Lit("tuch", Stoffe.Bib("innen", "polsterstoff"), .6f, new Color(.20f, .18f, .16f), 0, .2f, 1, Seiten);
             Stoffe.Lit("leder", Stoffe.Bib("innen", "leder"), .5f, new Color(.32f, .23f, .16f), .1f, .45f);
@@ -127,11 +128,11 @@ namespace Derby
             Stoffe.Schichten("arenaboden", maske,
                 (Stoffe.Bib("stadt", "asphalt_alt"), 5.5f, new Color(.66f, .60f, .55f), 0, .55f, 1.5f),
                 (Stoffe.Bib("gelaende", "sand"), 3.4f, new Color(.80f, .62f, .46f), 0, .22f, 1.3f),
-                (Stoffe.Bib("stadt", "strasse_flicken"), 4.5f, new Color(.30f, .27f, .25f), .25f, .86f, 1),
+                (Stoffe.Bib("stadt", "strasse_flicken"), 4.5f, new Color(.24f, .215f, .20f), .15f, .66f, 1),
                 (Stoffe.Bib("stadt", "kies_parkplatz"), 3.2f, new Color(.70f, .60f, .50f), 0, .3f, 1.4f));
-            Stoffe.Lit("hofboden", Stoffe.Bib("gelaende", "lehm_rissig"), 7, new Color(.62f, .50f, .40f), 0, .25f, 1.2f);
+            Stoffe.Lit("hofboden", Stoffe.Bib("gelaende", "erde_trocken"), 9, new Color(.44f, .37f, .32f), 0, .22f, 1);
             var spuren = Stoffe.Tex(BILDER + "spuren.png", klemmen: true);
-            Stoffe.Decal("spuren", spuren, null, Color.white, .42f, .9f);
+            Stoffe.Decal("spuren", spuren, null, Color.white, .18f, .9f);
 
             Rauch("derby_rauch", new Color(.10f, .09f, .085f));
             Rauch("derby_dampf", new Color(.42f, .39f, .36f));
@@ -174,6 +175,14 @@ namespace Derby
         /// Links und rechts gleich
         public static void Beide(System.Action<float> f) { f(-1); f(1); }
         public static void Stachel(Netz n, Vector3 p, Vector3 richtung, float l, float r = .035f) => n.Rohr("stahl", p, p + richtung.normalized * l, r, .003f, 6, true);
+        /// Viereck a-b-d-e mit weichem Übergang: na an a und b, nb an d und e
+        public static void Woelbung(Netz n, string mat, Vector3 a, Vector3 b, Vector3 d, Vector3 e, Vector3 na, Vector3 nb, Rect? r = null)
+        {
+            Vector2? U(float x, float y) => r is { } q ? new Vector2(q.x + q.width * x, q.y + q.height * y) : null;
+            int i = n.Ecke(a, na, U(0, 0)), j = n.Ecke(b, na, U(0, 1)), k = n.Ecke(d, nb, U(1, 1)), l = n.Ecke(e, nb, U(1, 0));
+            if (Vector3.Dot(Vector3.Cross(b - a, d - a), na + nb) >= 0) { n.Dreieck(mat, i, j, k); n.Dreieck(mat, i, k, l); }
+            else { n.Dreieck(mat, i, k, j); n.Dreieck(mat, i, l, k); }
+        }
         /// Reifen als Ring, Achse = Y
         public static void Reifen(Netz n, string mat, Vector3 m, float aussen, float hoch, int seg = 14)
         {
@@ -187,8 +196,8 @@ namespace Derby
                 {
                     Vector3 P(Vector3 w, Vector2 s) => m + w * (R + s.x) + Vector3.up * s.y;
                     var d = q[k + 1] - q[k];
-                    var nn = ((A + B).normalized * d.y - Vector3.up * d.x).normalized;
-                    n.Flaeche(mat, P(A, q[k]), P(A, q[k + 1]), P(B, q[k + 1]), P(B, q[k]), nn);
+                    Vector3 na = (A * d.y - Vector3.up * d.x).normalized, nb = (B * d.y - Vector3.up * d.x).normalized;
+                    Woelbung(n, mat, P(A, q[k]), P(A, q[k + 1]), P(B, q[k + 1]), P(B, q[k]), na, nb);
                 }
             }
         }

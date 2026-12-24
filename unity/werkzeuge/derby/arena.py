@@ -10,11 +10,11 @@ def bild(a): return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
 def maske(g=1024, m=140):
     """R = Sand, G = dunkler, nasser Asphalt (Öl), B = grober Kies; Kante m Meter, Mitte = Arenamitte"""
     X, Q, p = feld(g, m); r = np.hypot(X, Q); a = rausch(p, 9, 1, 4); b = rausch(p, 2.2, 5, 4); c = rausch(p, .7, 8, 2)
-    sand = weich(.50, .66, a * .62 + b * .38 + .34 * weich(46, 61, r)) ; kies = weich(.60, .70, rausch(p, 6, 11, 4) * .7 + c * .3 + .22 * weich(52, 60, r))
-    oel = weich(.66, .72, rausch(p, 3.4, 15, 3) + .05 * weich(30, 5, r)) * weich(56, 44, r)
+    sand = weich(.48, .74, a * .50 + b * .28 + c * .22 + .34 * weich(46, 61, r)) ; kies = weich(.60, .70, rausch(p, 6, 11, 4) * .7 + c * .3 + .22 * weich(52, 60, r))
+    oel = weich(.70, .80, rausch(p, 2.6, 15, 4) + .10 * (c - .5)) * weich(56, 44, r) * .8
     for q in A['rampen'] + A['felsen']:
         w = np.hypot(X - q['x'], Q - q['z']); sand = np.maximum(sand, weich(q.get('laenge', 4) * .85, q.get('laenge', 4) * .35, w + 3 * (b - .5)) * .9)
-    for q in A['faesser'][::3]: oel = np.maximum(oel, weich(2.4, 1.2, np.hypot(X - q['x'], Q - q['z']) + 2.2 * (b - .5)))
+    for q in A['faesser'][::3]: oel = np.maximum(oel, weich(2.4, .8, np.hypot(X - q['x'], Q - q['z']) + 2.6 * (b - .5) + 1.4 * (c - .5)) * .85)
     ring = weich(3.2, 0, np.abs(r - 47 + 5 * (a - .5))) * .55 + weich(3, 0, np.abs(r - 24 + 7 * (rausch(p, 14, 21, 2) - .5))) * .5; sand *= 1 - ring   # wo dauernd gefahren wird, ist der Sand weg
     o = np.stack([sand * (1 - oel), oel, kies * (1 - oel)], -1); bild(o).save(T + 'arena_maske.png')
 
@@ -78,4 +78,4 @@ def klein():
     im = Image.new('RGB', (512, 512), '#a51c12'); d = ImageDraw.Draw(im); d.rectangle((0, 0, 512, 40), '#2a2523'); d.rectangle((0, 472, 512, 512), '#2a2523'); d.rectangle((0, 200, 512, 312), '#e2b01c')
     for c in (128, 384): d.polygon([(c, 130), (c - 105, 330), (c + 105, 330)], '#e8c81e', '#1a1a1a'); d.polygon([(c, 170), (c + 30, 235), (c + 42, 270), (c + 18, 312), (c - 18, 312), (c - 42, 270), (c - 18, 232), (c - 6, 250)], '#1a1a1a')
     a = np.asarray(im).astype(np.float32) / 255; w = rausch(np.stack([X, Y, X * 0], -1) / 100., .6, 5, 4); k = weich(.55, .66, w)[..., None]; a = a * (.8 + .3 * w[..., None]) * (1 - k) + np.array([.27, .13, .07]) * k; bild(a).save(T + 'fass.jpg', quality=86)
-maske(); spuren(); banner(); blech(); klein()
+for f in sys.argv[2].split(',') if len(sys.argv) > 2 else ('maske', 'spuren', 'banner', 'blech', 'klein'): globals()[f]()

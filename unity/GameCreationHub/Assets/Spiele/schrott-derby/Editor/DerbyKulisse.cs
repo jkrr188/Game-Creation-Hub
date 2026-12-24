@@ -26,6 +26,7 @@ namespace Derby
             PresseFuss(e);
             Hallen(e);
             Berge(e);
+            Ferne(e);
             Feuertonnen(e);
         }
 
@@ -369,16 +370,57 @@ namespace Derby
             {
                 var n = new Netz();
                 float R = h * 1.35f;
-                for (int i = 0; i < 230; i++)
+                const int N = 620;
+                for (int i = 0; i < N; i++)
                 {
-                    float a = i * 2.39996f, q = Mathf.Sqrt(i / 230f), k = z.Z(.8f, 2.4f);
-                    var p = new Vector3(Mathf.Cos(a) * q * R, (1 - q) * h + z.Z(-.5f, .4f), Mathf.Sin(a) * q * R);
+                    float a = i * 2.39996f, q = Mathf.Sqrt(i / (float)N), k = z.Z(.35f, 1.25f);
+                    var p = new Vector3(Mathf.Cos(a) * q * R, (1 - q) * h + z.Z(-.45f, .3f), Mathf.Sin(a) * q * R);
                     n.versatz = new(i * .73f, i * .41f);
-                    n.Brocken(z.Aus("rostig", "rostig", "derby_platte", "blech_rot", "blech_blau", "blech_grau", "blech_ocker", "stahl"), p, new(k * z.Z(.7f, 1.8f), k * z.Z(.2f, .7f), k * z.Z(.6f, 1.3f)), z.r);
+                    string stoff = z.Ja(.80f) ? z.Aus("rostig", "rostig", "derby_platte", "stahl", "riffel") : z.Aus("blech_rot", "blech_blau", "blech_grau", "blech_ocker", "blech_gruen");
+                    n.Brocken(stoff, p, new(k * z.Z(.7f, 2.6f), k * z.Z(.12f, .5f), k * z.Z(.5f, 1.3f)), z.r);
+                    if (i % 9 == 0) n.Rohr("rostig", p, p + new Vector3(z.Z(-1.6f, 1.6f), z.Z(.2f, 1.5f), z.Z(-1.6f, 1.6f)), z.Z(.03f, .09f), -1, 5);
                 }
                 var o = Ding("Halde", g, n, Rund(w, r));
-                for (int i = 0; i < 9; i++) { float a = z.Z(0, 6.28f), q = z.Z(.15f, .8f); Wrack(o.transform, z.I(1, 6), z.I(0, 3), new(Mathf.Cos(a) * q * R, (1 - q) * h + .2f, Mathf.Sin(a) * q * R), Quaternion.FromToRotation(Vector3.up, new Vector3(Mathf.Cos(a) * h, R, Mathf.Sin(a) * h).normalized) * Dreh(0, z.Z(0, 360), 0), z.Z(.5f, .95f)); }
+                for (int i = 0; i < 18; i++) { float a = i * 2.4f + z.Z(-.4f, .4f), q = z.Z(.12f, .92f); Wrack(o.transform, z.I(1, 6), z.I(0, 3), new(Mathf.Cos(a) * q * R, (1 - q) * h + .2f, Mathf.Sin(a) * q * R), Quaternion.FromToRotation(Vector3.up, new Vector3(Mathf.Cos(a) * h, R, Mathf.Sin(a) * h).normalized) * Dreh(0, z.Z(0, 360), 0), z.Z(.5f, .95f)); }
             }
+        }
+        /// Silhouetten bis zum Horizont: Werke, Silos, Schlote, Hochspannung, dahinter flache Höhenzüge. Der Dunst macht daraus Schichten
+        static void Ferne(Transform e)
+        {
+            var z = new Zufall(505);
+            var n = new Netz();
+            for (int i = 0; i < 90; i++)
+            {
+                float w = i * 4 + z.Z(-1.5f, 1.5f), r = z.Z(210, 430);
+                n.Push(Matrix4x4.TRS(Rund(w, r, -1), Hinein(w) * Dreh(0, z.Z(-25, 25), 0), Vector3.one));
+                n.versatz = new(i * 1.7f, 0);
+                int art = z.I(0, 6);
+                float b = z.Z(16, 52), h = z.Z(7, 19);
+                if (art < 3)
+                {
+                    n.Kasten(art == 0 ? "beton" : "wellblech", new(0, h / 2, 0), new(b, h, z.Z(12, 24)));
+                    if (art == 1) n.Kasten("wellblech", new(b * .22f, h * .8f, 0), new(b * .3f, h * 1.6f, 10));
+                    for (float x = -b / 2 + 3; x < b / 2 - 2; x += 5) if (z.Ja(.35f)) n.Kasten("licht_fenster", new(x, h * .6f, 12.1f), new(2, 1.4f, .2f));
+                }
+                else if (art == 3) for (int k = 0; k < 4; k++) n.Rohr("beton", new((k - 1.5f) * 9, 0, 0), new((k - 1.5f) * 9, 26, 0), 4.2f, -1, 14, true);
+                else if (art == 4) { n.Rohr("beton", default, new(0, z.Z(34, 62), 0), 2.6f, 1.5f, 10); n.Kasten("wellblech", new(12, 6, 0), new(22, 12, 14)); }
+                else
+                {
+                    // Hochspannungsmast
+                    Gitter(n, "rostig", default, new(0, 38, 0), 6, 1.2f, 7, Vector3.forward);
+                    foreach (float y in new[] { 25f, 31f, 36f }) Rohre(n, "rostig", .18f, new(-8, y, 0), new(0, y + 1.2f, 0), new(8, y, 0));
+                }
+                n.Pop();
+            }
+            n.versatz = default;
+            const int S = 120;
+            for (int ring = 0; ring < 2; ring++)
+            {
+                float r = ring == 0 ? 640 : 980, hoch = ring == 0 ? 26 : 70;
+                Vector3 P(int i, bool oben) { float w = i % S * 360f / S; return Rund(w, r + (oben ? 90 : 0), oben ? hoch * (.35f + .9f * Mathf.PerlinNoise(i % S * .31f + ring * 9, 2.5f + ring)) : -6); }
+                for (int i = 0; i < S; i++) n.Flaeche("hofboden", P(i, false), P(i, true), P(i + 1, true), P(i + 1, false), (Hinein((i + .5f) * 360f / S) * Vector3.forward + Vector3.up * .5f).normalized);
+            }
+            Ding("Ferne", e, n).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
         /// Brennende Tonnen neben den Toren und auf der Mauer: warme Punkte im Bild
         static void Feuertonnen(Transform e)

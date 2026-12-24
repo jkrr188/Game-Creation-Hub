@@ -21,10 +21,10 @@ def ab(name, farbe, normal, ao, rauh, metall, g=None, ng=None):
 
 def altern(p, n, farbe, rauh, metall, rost=.5, dreck=.5, saat=1, unten=.75):
     """Rost frisst sich von unten und an Flecken durch den Lack, Dreck spritzt von den Rädern hoch"""
-    y = p[..., 1]; gross = rausch(p, .55, saat, 3); fein = rausch(p, .06, saat + 5, 3)
+    y = p[..., 1]; gross = rausch(p, .42, saat, 5); fein = rausch(p, .035, saat + 5, 3)
     kante = gross * .62 + fein * .38 + .16 * weich(unten, .25, y) + .05 * weich(.7, 1, n[..., 1]) - .30 + rost * .22
     r = weich(.42, .47, kante); rand = weich(.36, .42, kante) * (1 - r)
-    f = misch(farbe, farbe * .45 + np.array([.10, .05, .03]), rand * .8); rt = dreiseitig(ROST, p, n, 1.3) * (.75 + .5 * gross[..., None]); f = misch(f, rt, r); rauh = rauh + (.86 - rauh) * r + .15 * rand; metall = metall * (1 - r) + .25 * r
+    f = misch(farbe, farbe * .45 + np.array([.10, .05, .03]), rand * .8); rt = dreiseitig(ROST, p, n, .8); rt = (rt * .72 + rt.mean(-1, keepdims=True) * .28) * (.34 + .52 * gross[..., None]); f = misch(f, rt, r); rauh = rauh + (.86 - rauh) * r + .15 * rand; metall = metall * (1 - r) + .25 * r
     kratz = weich(.72, .78, rausch(p * np.array([1, 1, .10]), .025, saat + 9, 2)) * .35 * (1 - r); f = misch(f, f * .5 + .28, kratz)
     d = np.clip(dreck * (weich(.95, .15, y) * .95 + .35 * weich(.5, 1, n[..., 1])) * weich(.25, .75, rausch(p, .22, saat + 13, 4) + .25 * weich(.8, .2, y)), 0, .92); f = misch(f, LEHM * (.7 + .5 * fein[..., None]), d); rauh = rauh + (.95 - rauh) * d; metall = metall * (1 - d)
     return f, np.clip(rauh, .12, 1), np.clip(metall, 0, 1)
@@ -55,7 +55,7 @@ def muscle():
     lr = lenk(C); li = lenk(K['innen']); o = (.42, .93, .16)
     aus += [teil('karosse', [wahl(L, ~(haube | tr | tl)), wahl(C, ~(sv | sh | lr)), wahl(K['innen'], ~li), K['reifen'], K['unten']]), teil('glas', [K['glas'], K['lampen']]), teil('haube', [wahl(L, haube)], (0, .98, .72)), teil('tuer_r', [wahl(L, tr)], (-.95, .65, .66)), teil('tuer_l', [wahl(L, tl)], (.95, .65, .66)), teil('stoss_v', [wahl(C, sv)], (0, .58, 2.3)), teil('stoss_h', [wahl(C, sh)], (0, .6, -2.4)), teil('lenkrad', [wahl(C, lr), wahl(K['innen'], li)], o)]
     rad = [t for t in raeder if t['name'] == 'rad_vr']; z = np.concatenate([t['P'] for t in rad]); c = (z.min(0) + z.max(0)) / 2
-    for t in rad: t['P'] = (t['P'] - c) * .36 / .34
+    for t in rad: t['P'] = (t['P'] - c) * [1.3 * .36 / .34, .36 / .34, .36 / .34]  # breite Schlappen
     aus.append(teil('rad', rad)); schreibe(ZIEL + '/Modelle/muscle.glb', aus)
     # Lack
     p, no, da = karte([L], G); X = -p[..., 0]; y, zz = p[..., 1], p[..., 2]; f0, nb, ao, rh, me = bilder(d, '05___Default', G); lum = f0.max(-1); schwarz = lum < .2
@@ -69,7 +69,7 @@ def muscle():
         lack = misch(lack, np.array([.36, .02, .015]), maul); lack = misch(lack, weiss, maul * np.maximum(weich(.0, .05, (y - .53) - .12 * zahn), weich(.0, .05, .53 - y - .10 * (1 - zahn)))) # Haifischmaul an der Front
     oben = no[..., 1] > .6; dach = oben & (zz > -.75) & (zz < .35) & (y > 1.15); lack = misch(lack, weiss, dach * kreis(X, zz, 0, -.18, .42) * weich(.25, .33, rausch(p, .1, 22, 3))); lack = misch(lack, np.array([.03, .03, .03]), dach * stempel(zahl, X, zz, 0, -.18, .60, .50))
     strich = seite & (zz < -1.72) & (zz > -2.2) & (y > .72) & (y < .90) & (((zz * 14) % 1) < .35); lack = misch(lack, weiss, strich * 1.)   # Abschuss-Striche
-    f, r, mm = altern(p, no, lack, np.full(y.shape, .38), np.zeros(y.shape), .55, .75, 4); ab('muscle_lack', f, nb, ao, r, mm)
+    f, r, mm = altern(p, no, lack, np.full(y.shape, .38), np.zeros(y.shape), .42, .7, 4); ab('muscle_lack', f, nb, ao, r, mm)
     for mat, neu, g, rost, dr in (('chrome', 'muscle_chrom', 1024, .55, .5), ('insidebasis', 'muscle_innen', 1024, .2, .3), ('tires', 'muscle_reifen', 512, .0, .55), ('underhull', 'muscle_unten', 512, .7, .7)):
         q = {'chrome': 'chrom', 'insidebasis': 'innen', 'tires': 'reifen', 'underhull': 'unten'}[mat]; f, nb, ao, rh, me = bilder(d, mat, g); netze = [t for t in rest if t['mat'] == q] + ([dict(t, P=t['P'] + [0, .36, 0]) for t in rad if t['mat'] == q]); p, no, da = karte(netze, g)
         f, rh, me = altern(p, no, f * (.75 if q == 'chrom' else 1.25) + (.02 if q != 'chrom' else 0), np.clip(rh + (.12 if q == 'chrom' else 0), 0, 1), me, rost, dr, 31); ab(neu, f, nb, ao, rh, me, g)
@@ -120,7 +120,6 @@ def bosstruck():
     blau = (fa[..., 2] > fa[..., 0] * 1.08) & (fa.max(-1) > .08); l = fa.max(-1, keepdims=True); rot = np.array([.36, .022, .016]); schw = np.array([.035, .033, .032])
     fl = z - 1.7 + (rausch(p * np.array([1, 1, .35]), .28, 5, 3) - .5) * 3.0 - .35 * (y - 1.6); neu = np.zeros_like(fa) + rot * (.7 + 1.0 * l); neu = misch(neu, schw, weich(.35, .25, fl)); neu = misch(neu, np.array([.85, .42, .03]), weich(.18, .24, fl) * weich(.40, .32, fl)) # Flammen von der Front nach hinten
     k = np.array(blau, np.float32); fa = misch(fa, neu, k); weiss = np.array([.78, .74, .64]); seite = (np.abs(no[..., 0]) > .7) & blau
-    for q in (1, -1): fa = misch(fa, weiss, seite * (X * q > 0) * stempel(schrift('SCHROTTKÖNIG'), z * q, y, 1.45 * q, 1.62, 2.3, .34) * weich(.28, .36, rausch(p, .1, 9, 3)))
     rh = np.where(blau, .45, rh); me = np.where(blau, 0, me); fa, rh, me = altern(p, no, fa, rh, me, .32, .6, 41, 1.3); ab('boss_lack', fa, nb, ao, rh, me)
     for mat, q, neu, ro, dr in (('truck_chrome_pieces_baked', [C], 'boss_chrom', .35, .3), ('truck_wheels_baked', [K['rad_vr'], K['rad_hr']], 'boss_raeder', .35, .6)):
         fa, nb, ao, rh, me = bilder(d, mat, 1024); p, no, da = karte(q, 1024); fa, rh, me = altern(p, no, fa * .8, np.clip(rh + .1, 0, 1), me, ro, dr, 47); ab(neu, fa, nb, ao, rh, me, 1024)

@@ -153,8 +153,8 @@ namespace Derby
             n = new Netz();
             Beide(s =>
             {
-                for (int i = 0; i < 4; i++) Rohre(n, "muscle_chrom", .030f, new(s * .86f, .60f, 1.02f - i * .13f), new(s * 1.04f, .55f, .98f - i * .13f), new(s * 1.07f, .33f, .80f - i * .10f));
-                n.Rohr("muscle_chrom", new(s * 1.07f, .31f, .86f), new(s * 1.07f, .30f, -.86f), .052f, -1, 12);
+                for (int i = 0; i < 4; i++) Rohre(n, "auspuff", .030f, new(s * .86f, .60f, 1.02f - i * .13f), new(s * 1.04f, .55f, .98f - i * .13f), new(s * 1.07f, .33f, .80f - i * .10f));
+                n.Rohr("auspuff", new(s * 1.07f, .31f, .86f), new(s * 1.07f, .30f, -.86f), .052f, -1, 12);
                 n.Rohr("dunkel", new(s * 1.07f, .30f, -.86f), new(s * 1.13f, .33f, -1.02f), .05f, .062f, 12, true);
                 // Kotflügelverbreiterung, genietet
                 for (int i = 0; i < 6; i++)
@@ -291,7 +291,7 @@ namespace Derby
             {
                 Rohre(n, "stahl", .04f, new(s * .84f, 1.38f, -.42f), new(s * .84f, 2.10f, -.46f), new(0, 2.14f, -.46f));
                 Rohre(n, "stahl", .034f, new(s * .84f, 2.05f, -.46f), new(s * .88f, 1.40f, -1.75f));
-                n.Rohr("boss_chrom", new(s * .92f, 1.3f, -.52f), new(s * .92f, 2.25f, -.58f), .06f, -1, 12);
+                n.Rohr("auspuff", new(s * .92f, 1.3f, -.52f), new(s * .92f, 2.25f, -.58f), .06f, -1, 12);
                 n.Rohr("dunkel", new(s * .92f, 2.25f, -.58f), new(s * .92f, 2.36f, -.66f), .058f, .07f, 12, true);
                 Platte(n, "derby_platte", new(s * 1.07f, .93f, -1.6f), new(.55f, .22f, .02f), Dreh(0, s * 90, s * 3), 3);
                 Platte(n, "blech_ocker", new(s * 1.065f, .72f, -.62f), new(.72f, .26f, .02f), Dreh(0, s * 90, -s * 2), 4);
@@ -392,6 +392,7 @@ namespace Derby
             Rohre(n, "stahl", .045f, new(-1.3f, 3.62f, 2.7f), new(1.3f, 3.62f, 2.7f));
             Rohre(n, "stahl", .045f, new(-1.3f, 3.62f, .4f), new(1.3f, 3.62f, .4f));
             for (int i = 0; i < 6; i++) { float x = -1.05f + i * .42f; n.Kasten("schwarz", new(x, 3.76f, 2.7f), new(.32f, .20f, .12f), .02f); n.Kasten("licht_weiss", new(x, 3.76f, 2.765f), new(.27f, .15f, .01f)); }
+            Beide(s => Tafel(n, "banner", 14, new(s * 1.475f, 1.62f, 1.15f), 2.2f, .52f, Dreh(0, s * 90, s * -2)));
             // Pritsche: Stahlwanne mit Reifen, Fässern und Generator
             n.Kasten("riffel", new(0, 1.56f, -1.95f), new(2.5f, .08f, 2.9f), .01f);
             Beide(s =>
@@ -416,10 +417,10 @@ namespace Derby
             b.Netz("Panzerung", b.wurzel, n);
             // Geschützstand hinter der Kabine, höher als das Dach
             n = new Netz();
-            n.Rohr("derby_platte", new(0, 1.6f, -1.05f), new(0, 3.42f, -1.05f), .30f, .24f, 14, true);
+            n.Rohr("derby_platte", new(0, 1.6f, -1.05f), new(0, 3.10f, -1.05f), .30f, .24f, 14, true);
             for (int i = 0; i < 6; i++) { float w = i * Mathf.PI / 3; Stachel(n, new(Mathf.Cos(w) * .3f, 1.62f, -1.05f + Mathf.Sin(w) * .3f), new(-Mathf.Cos(w) * .2f, 1, -Mathf.Sin(w) * .2f), .8f, .04f); }
             b.Netz("Geschützsockel", b.wurzel, n);
-            Turm(b, b.wurzel, new(0, 3.42f, -1.05f), 1.9f, true);
+            Turm(b, b.wurzel, new(0, 3.10f, -1.05f), 1.9f, true);
             b.bild.raketen = Raketenkasten(b, new(.78f, 3.42f, 1.1f), Dreh(-3, 0, 0), 4, 3, 1.5f);
             b.bild.auge = Leer("Auge", b.wurzel, new(-.6f, 2.62f, 2.7f));
         }

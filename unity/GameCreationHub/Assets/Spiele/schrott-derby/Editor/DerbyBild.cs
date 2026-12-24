@@ -63,7 +63,7 @@ namespace Derby
             // Hof drumherum: leicht wellig, läuft weit hinaus
             v = new();
             tri = new();
-            float[] weit = { INNEN - .5f, 70, 80, 95, 115, 150, 210, 320, 600 };
+            float[] weit = { INNEN - .5f, 70, 80, 95, 115, 150, 210, 320, 700 };
             for (int i = 0; i < weit.Length; i++) for (int k = 0; k <= S; k++)
             {
                 float w = k % S * 360f / S, h = i < 3 ? -.02f : (Mathf.PerlinNoise(i * .9f + 3, k % S * .37f) - .45f) * Mathf.Min(4, (weit[i] - 80) * .05f);
@@ -386,10 +386,12 @@ namespace Derby
             var z = new Zufall((int)(f.x * 13 + f.z * 7));
             var n = new Netz();
             float r = f.r;
-            for (int i = 0; i < 16; i++)
+            for (int i = 0; i < 46; i++)
             {
-                float w = i * 2.4f, q = r * Mathf.Sqrt(i / 16f) * .72f, g = Mathf.Lerp(1.15f, .55f, i / 16f) * r * .62f;
-                n.Brocken(i % 3 == 1 ? "rostig" : "beton", new(Mathf.Cos(w) * q, g * .32f + (1 - q / r) * f.hoehe * .30f, Mathf.Sin(w) * q), new Vector3(z.Z(.8f, 1.3f), z.Z(.6f, 1), z.Z(.8f, 1.3f)) * g, z.r);
+                // Spirale von innen nach außen: innen hoch und grob, außen klein
+                float t = i / 46f, w = i * 2.4f, q = r * Mathf.Sqrt(t) * .92f, g = Mathf.Lerp(.62f, .26f, t) * r * z.Z(.6f, 1.15f);
+                n.versatz = new(i * .53f, i * .29f);
+                n.Brocken(i % 7 == 3 ? "rostig" : i % 11 == 5 ? "derby_platte" : "beton", new(Mathf.Cos(w) * q, (1 - t) * f.hoehe * .52f + g * .15f, Mathf.Sin(w) * q), new Vector3(z.Z(.8f, 1.5f), z.Z(.45f, .8f), z.Z(.8f, 1.3f)) * g, z.r);
             }
             for (int i = 0; i < 9; i++)
             {
@@ -397,9 +399,9 @@ namespace Derby
                 Vector3 a = new(Mathf.Cos(w) * r * .4f, f.hoehe * z.Z(.3f, .7f), Mathf.Sin(w) * r * .4f), c = a + new Vector3(Mathf.Cos(w) * z.Z(.2f, .6f), z.Z(.4f, .9f), Mathf.Sin(w) * z.Z(.2f, .6f));
                 Rohre(n, "rostig", .018f, a, c, c + new Vector3(z.Z(-.3f, .3f), z.Z(-.1f, .3f), z.Z(-.3f, .3f)));
             }
-            for (int i = 0; i < 40; i++) { float w = z.Z(0, 6.28f), q = r * z.Z(.75f, 1.25f), g = z.Z(.06f, .22f); n.Brocken(i % 4 == 0 ? "rostig" : "beton", new(Mathf.Cos(w) * q, g * .25f, Mathf.Sin(w) * q), new(g, g * .7f, g), z.r); }
+            for (int i = 0; i < 70; i++) { float w = z.Z(0, 6.28f), q = r * z.Z(.8f, 1.3f), g = z.Z(.05f, .20f); n.Brocken(i % 4 == 0 ? "rostig" : "beton", new(Mathf.Cos(w) * q, g * .25f, Mathf.Sin(w) * q), new(g, g * .7f, g), z.r); }
             Ding("Brocken", o, n);
-            Wrack(o, 1 + z.I(0, 5), z.I(0, 3), new(0, f.hoehe * .50f, 0), Dreh(z.Z(-16, 16), z.Z(0, 360), z.Z(-14, 14)), .42f).transform.localScale = new Vector3(.85f, .5f, .62f) * (r / 1.8f);
+            Wrack(o, 1 + z.I(0, 5), z.I(0, 3), new(0, f.hoehe * .42f, 0), Dreh(z.Z(-16, 16), z.Z(0, 360), z.Z(-14, 14)), .42f).transform.localScale = new Vector3(.95f, .62f, .70f) * (r / 1.8f);
         }
 
         // ---------- Fässer und Kisten ----------
@@ -414,8 +416,8 @@ namespace Derby
             {
                 float a = i * Mathf.PI * 2 / S, b = (i + 1) * Mathf.PI * 2 / S;
                 Vector3 P(float w, (float y, float r) q) => new(Mathf.Cos(w) * q.r, q.y, Mathf.Sin(w) * q.r);
-                Vector3 nn = new(Mathf.Cos((a + b) / 2), 0, Mathf.Sin((a + b) / 2));
-                n.Flaeche("fass", P(b, mantel[k]), P(b, mantel[k + 1]), P(a, mantel[k + 1]), P(a, mantel[k]), nn, Rect.MinMaxRect(1 - (i + 1f) / S, (mantel[k].y + H) / (2 * H), 1 - i / (float)S, (mantel[k + 1].y + H) / (2 * H)));
+                Vector3 na = new(Mathf.Cos(a), 0, Mathf.Sin(a)), nb = new(Mathf.Cos(b), 0, Mathf.Sin(b));
+                Woelbung(n, "fass", P(b, mantel[k]), P(b, mantel[k + 1]), P(a, mantel[k + 1]), P(a, mantel[k]), nb, na, Rect.MinMaxRect(1 - (i + 1f) / S, (mantel[k].y + H) / (2 * H), 1 - i / (float)S, (mantel[k + 1].y + H) / (2 * H)));
             }
             n.Rohr("derby_platte", new(0, H - .035f, 0), new(0, H - .03f, 0), R * .97f, -1, S, true);
             n.Rohr("stahl", new(.22f, H - .03f, 0), new(.22f, H - .01f, 0), .045f, -1, 10, true);
