@@ -52,17 +52,10 @@ namespace Kampf
         /// Merkort aus der Straßendatei anlegen; fehlt er dort, gilt der Ersatz
         public static Vector3 Merke(Einsatz m, string name, float r, Vector3 ersatz)
         {
-            var da = m.Karte.Ziel(name) ?? AusDatei(name);
+            var da = m.Karte.Ziel(name);
             if (da == null) Debug.LogWarning("EINSATZ: Ort „" + name + "“ fehlt in der Straßendatei, Ersatzplatz " + ersatz);
             m.Merkort(name, da ?? ersatz, r);
             return m.OrtVon(name) ?? ersatz;
-        }
-
-        static Vector3? AusDatei(string name)
-        {
-            if (!KampfDaten.eins || !KampfDaten.eins.strasse) return null;
-            var p = JObject.Parse(KampfDaten.eins.strasse.text)["orte"]?[name]?["p"];
-            return p == null ? null : new Vector3((float)p[0], (float)p[1], (float)p[2]);
         }
 
         public struct Ding { public Vector3 ort; public float yaw; }
