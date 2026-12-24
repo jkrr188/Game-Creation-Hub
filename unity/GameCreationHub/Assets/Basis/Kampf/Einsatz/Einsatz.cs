@@ -46,6 +46,7 @@ namespace Kampf
         readonly Dictionary<string, Ort> orte = new();
         readonly Dictionary<string, List<Gegner>> trupps = new();
         readonly Dictionary<string, Transform> begleiter = new();
+        readonly Dictionary<ZielWerte, float> griff = new();
         readonly Dictionary<string, GameObject> ringe = new();
         readonly List<Termin> termine = new();
         float markenTakt;
@@ -97,8 +98,14 @@ namespace Kampf
                 was();
             }
             mission.Schritt(this, dt);
+            griff.Clear();
+            foreach (var z in Kette.ziele)
+                if (z.stand == Zielkette.Stand.Aktiv && z.werte.abbruchBeiTreffer && z.t > .2f) griff[z.werte] = z.t;
             Kette.Tick(dt);
             if (!Laeuft) return;
+            // Ein Treffer hat das Halten auf null gesetzt
+            foreach (var z in Kette.ziele)
+                if (z.t <= 0 && z.stand == Zielkette.Stand.Aktiv && griff.ContainsKey(z.werte)) Tipp("Unterbrochen!", .9f);
             markenTakt -= dt;
             if (markenTakt <= 0) { markenTakt = .1f; Markiere(); }
         }
@@ -207,6 +214,8 @@ namespace Kampf
         }
         public void Funk(string wer, string text) => FunkSpruch?.Invoke(wer, text);
         public void Tipp(string text, float sek = 3) => Hinweis?.Invoke(text, sek);
+        /// Kurze Meldung in der Liste („Zünder entschärft“)
+        public void Melde(string text) => Meldung?.Invoke(text);
         public void Nach(float sek, Action was) => termine.Add(new Termin { t = sek, was = () => { if (Laeuft) was(); } });
         public void Erfuelle(string ziel) => Kette.Erfuelle(ziel);
         public void Scheitere(string grund) => Kette.Scheitere(grund);
@@ -214,6 +223,25 @@ namespace Kampf
         public void Munition(float anteil = .5f) => Lage.spieler?.Munition(anteil);
         /// Wem ein „begleiten“-Ziel folgt
         public void Begleite(string wer, Transform t) => begleiter[wer] = t;
+
+        /// Begleiter am Merkort aufstellen und mit Marke versehen. Stirbt er, ist der Einsatz gescheitert (tot = Meldung).
+        /// name = „wer“ im Ziel. Er bleibt am Ort, bis die Mission b.folgt = Kampf.Lage.spieler.Koerper setzt
+        public Begleiter Geisel(string ort, string name, string typ, string text, string tot, float yaw = 180)
+        {
+            if (!orte.TryGetValue(ort, out var o)) { Debug.LogError("EINSATZ: Ort fehlt für Begleiter: " + ort); return null; }
+            var b = Begleiter.Stelle(typ, o.p, yaw, transform);
+            if (!b) return null;
+            string id = "wer:" + name;
+            Begleite(name, b.transform);
+            marken.Add(new Marke { id = id, folgt = b.transform, hoehe = 2.05f, text = text });
+            b.Gefallen += _ =>
+            {
+                begleiter.Remove(name);
+                marken.RemoveAll(m => m.id == id);
+                Nach(.8f, () => Scheitere(tot));
+            };
+            return b;
+        }
 
         /// Leuchtring am Boden eines Merkorts
         public void Ring(string ort)

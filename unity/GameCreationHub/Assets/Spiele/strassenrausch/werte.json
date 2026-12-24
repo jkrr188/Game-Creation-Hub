@@ -1,0 +1,16 @@
+{
+  "regler": [
+    {"key": "combo.fenster", "group": "Combo", "label": "Combo-Zeit", "min": 2, "max": 12, "step": 0.5, "unit": "s", "hint": "So lange hält eine Combo bis zum nächsten Abschuss", "wert": 6},
+    {"key": "combo.wucht", "group": "Combo", "label": "Wucht", "min": 0, "max": 200, "step": 10, "unit": "%", "hint": "Aufblitzen, Wackeln und Ton bei jedem Combo-Treffer", "wert": 100},
+    {"key": "spieler.tempo", "group": "Spieler", "label": "Lauftempo", "min": 9, "max": 27, "step": 0.18, "unit": "km/h", "hint": "Gehen ohne Umschalt", "wert": 15.84},
+    {"key": "spieler.sprung", "group": "Spieler", "label": "Sprungkraft", "min": 3, "max": 9, "step": 0.1, "unit": "m/s", "wert": 5.2},
+    {"key": "spieler.leben", "group": "Spieler", "label": "Leben", "min": 40, "max": 400, "step": 10, "hint": "Gilt ab dem nächsten Einsatz", "wert": 150},
+    {"key": "spieler.erholung", "group": "Spieler", "label": "Erholung", "min": 0, "max": 40, "step": 1, "unit": "/s", "hint": "0 = nur Combos und Etappen heilen", "wert": 0},
+    {"key": "gegner.tempo", "group": "Gegner", "label": "Tempo", "min": 8, "max": 30, "step": 1, "unit": "km/h", "hint": "Häuserkampf hat gut 13", "wert": 18},
+    {"key": "gegner.treffsicherheit", "group": "Gegner", "label": "Treffsicherheit", "min": 5, "max": 90, "step": 1, "unit": "%", "wert": 35},
+    {"key": "gegner.reaktion", "group": "Gegner", "label": "Reaktionszeit", "min": 0.15, "max": 2, "step": 0.05, "unit": "s", "hint": "Weniger = schneller am Abzug", "wert": 0.6},
+    {"key": "gegner.schaden", "group": "Gegner", "label": "Schaden", "min": 1, "max": 40, "step": 1, "hint": "Je Kugel, von 150 Leben", "wert": 8},
+    {"key": "einsatz.truppgroesse", "group": "Einsatz", "label": "Truppgröße", "min": 1, "max": 12, "step": 1, "hint": "Gegner je Trupp, gilt ab dem nächsten Einsatz", "wert": 7},
+    {"key": "waffe.rueckstoss", "group": "Einsatz", "label": "Rückstoß", "min": 0, "max": 200, "step": 5, "unit": "%", "hint": "Gilt ab dem nächsten Einsatz", "wert": 100}
+  ]
+}

@@ -1,0 +1,50 @@
+{
+ "hp": 150,
+ "speed": 4.4,
+ "sprint": 1.6,
+ "crouch": 0.5,
+ "jump": 5.2,
+ "gravity": 15,
+ "fov": 75,
+ "regen": 0,
+ "regenDelay": 4,
+ "stamina": 6,
+ "height": 1.8,
+ "sens": 1,
+ "loadout": {
+  "weapons": [
+   "gewehr",
+   "schrotflinte",
+   "pistole",
+   "granate"
+  ],
+  "start": "gewehr",
+  "gewehr": {
+   "zielfernrohr": false,
+   "schalldaempfer": false,
+   "griff": true,
+   "laser": false
+  },
+  "max": 3,
+  "schrank": [
+   "gewehr",
+   "mp",
+   "mg",
+   "dmr",
+   "schrotflinte",
+   "scharfschuetze",
+   "pistole",
+   "raketenwerfer",
+   "granate"
+  ],
+  "mp": {
+   "rotpunkt": true
+  },
+  "mg": {
+   "griff": true
+  },
+  "dmr": {
+   "zielfernrohr": true
+  }
+ }
+}
