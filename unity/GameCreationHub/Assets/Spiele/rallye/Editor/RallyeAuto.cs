@@ -12,7 +12,7 @@ namespace Rallye
     public static class RallyeAuto
     {
         const string ORDNER = "Assets/Spiele/rallye", MODELL = ORDNER + "/Modelle/rallyeauto.glb";
-        const int STUFEN = 6, STAND = 3;
+        const int STUFEN = 6, STAND = 5;
         // STAND erhöhen, wenn sich Lack oder Schmutz ändern
         static NetzLager lager;
         static Mesh Lege(Mesh m) { AssetDatabase.AddObjectToAsset(m, lager); return m; }
@@ -74,6 +74,9 @@ namespace Rallye
                 if (r) r.shadowCastingMode = ShadowCastingMode.Off;
             }
             Teil("cockpit", a);
+            var glas = Ding("Rückspiegel", a, Lege(Rueckspiegel.Flaeche(teile["cockpit"].mesh, System.Array.IndexOf(teile["cockpit"].mats, "spiegel"))), new[] { "spiegelbild" });
+            glas.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            glas.AddComponent<Rueckspiegel>().heck = new Vector3(0, 1.12f, -2.15f);
             w.fahrer = Teil("fahrer", a);
 
             // Räder: Nabe lenkt und federt, darin dreht sich das Rad; der Sattel dreht nicht mit
@@ -173,7 +176,9 @@ namespace Rallye
             Stoffe.Lit("scheibenschmutz", new Stoffe.Satz { farbe = Bild("scheibenschmutz") }, 1, Stoffe.Hex(schmier), 0, .1f, 1, x => { x.SetFloat("_Metallic", 0);
                 Stoffe.Durchsichtig(x, variante == 1 ? .40f : .62f); x.SetFloat("_EnableBlendModePreserveSpecularLighting", 0); x.SetFloat("_TransparentSortPriority", 2); });
             // Cockpit
-            G("spiegel", "#c4c9cd", .97f, 1);
+            G("spiegel", "#6d747b", .97f, 1);
+            var sb = Stoffe.Neu("spiegelbild", "HDRP/Unlit");
+            Stoffe.Fertig(sb);
             G("innenblech", "#8f959b", .55f);
             G("kaefig", "#c6cacd", .62f, 0, x => x.SetFloat("_CoatMask", .3f));
             G("nabe", "#1b49b4", .6f);

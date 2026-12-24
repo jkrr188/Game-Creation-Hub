@@ -17,7 +17,7 @@ namespace Rallye
         static void PflanzenStoffe(int v)
         {
             MotocrossNatur.Material();
-            Stoffe.Lit("felswand", Stoffe.Modell(MODELLE + "felswand/textures/felswand"), 1, v == 1 ? new Color(1.25f, 1.2f, 1.12f) : Color.white, 0, .9f, 1.2f);
+            foreach (var id in new[] { "felswand_hoch", "felswand_breit" }) Stoffe.Lit(id, FelsSatz(id), 1, id == "felswand_hoch" ? new Color(1.42f, 1.42f, 1.36f) : new Color(1.3f, 1.28f, 1.2f), 0, .9f, 1.2f);
             if (v != 2) return;
             // Verschneite Zweige: Schnee liegt in Flecken auf den hellen Nadeln
             const string F = MODELLE + "fichten/textures/";
@@ -43,13 +43,14 @@ namespace Rallye
                 Stoffe.Blatt(n, s, Color.white, .2f);
             }
             // Felsen: oben liegt Schnee. Wo oben ist, steht in den Eckenfarben (Back, schnee)
-            foreach (var (n, pfad) in new[] { ("felsen_moos_grau", "felsen_moos_grau/textures/felsen_moos_grau"), ("felswand", "felswand/textures/felswand") })
+            foreach (var (n, fels) in new[] { ("felsen_moos_grau", Stoffe.Modell(MODELLE + "felsen_moos_grau/textures/felsen_moos_grau")), ("felswand_hoch", FelsSatz("felswand_hoch")), ("felswand_breit", FelsSatz("felswand_breit")) })
             {
-                var fels = Stoffe.Modell(MODELLE + pfad);
-                Stoffe.Schichten(n + "_schnee", null, (fels, 1, new Color(.85f, .87f, .92f), 0, .9f, 1.2f), (Schnee, n == "felswand" ? .22f : .5f, new Color(1.1f,
+                Stoffe.Schichten(n + "_schnee", null, (fels, 1, new Color(.85f, .87f, .92f), 0, .9f, 1.2f), (Schnee, n != "felsen_moos_grau" ? .22f : .5f, new Color(1.1f,
                     1.12f, 1.16f), 0, .5f, .7f));
             }
         }
+
+        static Stoffe.Satz FelsSatz(string id) => new() { farbe = Stoffe.Tex($"{REP}{id}/textures/{id}_diff.jpg"), normal = Stoffe.Tex($"{REP}{id}/textures/{id}_nor_gl.jpg", normal: true) };
 
         static void Pflanzen(Umgebung u, int v)
         {
@@ -77,18 +78,45 @@ namespace Rallye
                 return Lies(ordner).OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => Vorlage(x.Key, (Back(x.Value, x.Key, true, lod: true, schnee: v == 2),
                     new[] { stoff }, .010f))).ToArray();
             }
+            // Zwei gescannte Steilwände, die zusammen eine Felsböschung ergeben (Ränder und Rückseite stecken im Hang)
+            GameObject[] Wand() => new[] { "felswand_hoch", "felswand_breit" }.Select(id =>
+            {
+                var t = Lies(id, id, REP);
+                Quaternion? dreh = null;
+                // Vorderseite nach +z drehen: Die Scans sind hinten offen, ihre Normalen zeigen im Mittel nach vorn
+                Mesh Vorn(Mesh m)
+                {
+                    var n = m.normals;
+                    if (dreh == null)
+                    {
+                        var summe = Vector3.zero;
+                        foreach (var x in n) summe += x;
+                        dreh = Quaternion.Euler(0, -Mathf.Atan2(summe.x, summe.z) * Mathf.Rad2Deg, 0);
+                        Debug.Log($"RALLYE {id} schaut nach {summe / n.Length}");
+                    }
+                    var d = dreh.Value;
+                    m.vertices = m.vertices.Select(x => d * x).ToArray();
+                    m.normals = n.Select(x => d * x).ToArray();
+                    m.tangents = m.tangents.Select(x => { var y = d * (Vector3)x; return new Vector4(y.x, y.y, y.z, x.w); }).ToArray();
+                    m.RecalculateBounds();
+                    return m;
+                }
+                (Mesh, Material[], float) S(int i, float bis) => (Vorn(Back(t[$"{id}_LOD{i}"], $"{id}_{i}", true, schnee: v == 2)), new[] { Stoffe.Hol(v == 2 ? id + "_schnee" : id) }, bis);
+                return Vorlage(id, S(0, .55f), S(1, .24f), S(2, .09f), S(3, .012f));
+            }).ToArray();
             u.vorlagen = new[]
             {
                 new Umgebung.Vorlagen { art = Gewaechs.Baum, formen = nah.ToArray(), weit = weit.ToArray() },
                 new Umgebung.Vorlagen { art = Gewaechs.Fels, formen = Steine("felsen_moos_grau") },
-                new Umgebung.Vorlagen { art = Gewaechs.Wand, formen = Steine("felswand") },
+                new Umgebung.Vorlagen { art = Gewaechs.Wand, formen = Wand() },
             };
         }
 
         /// Alle Teile einer FBX, Schlüssel = Name des Teils
-        static Dictionary<string, MeshFilter> Lies(string ordner, string datei = null)
+        const string REP = "Assets/Basis/Repertoire/Eigen/";
+        static Dictionary<string, MeshFilter> Lies(string ordner, string datei = null, string wo = MODELLE)
         {
-            string p = $"{MODELLE}{ordner}/{datei ?? ordner}.fbx";
+            string p = $"{wo}{ordner}/{datei ?? ordner}.fbx";
             if (AssetImporter.GetAtPath(p) is not ModelImporter i) { Debug.LogError("RALLYE Modell fehlt: " + p); return new(); }
             if (!i.isReadable || i.importCameras || i.animationType != ModelImporterAnimationType.None)
             {

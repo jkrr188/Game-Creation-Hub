@@ -15,6 +15,8 @@ namespace Rallye
         public bool weit;
         public Vector3 ort;
         public float yaw, groesse;
+        /// Grad nach hinten geneigt (nur Felswände)
+        public float lehnt;
     }
 
     /// Netz als reine Zahlen, damit es auch ohne Unity geprüft werden kann. uv = Meter (quer, längs), uv1 = Kachel der Mischmaske
@@ -37,6 +39,9 @@ namespace Rallye
         public readonly float x0, z0;
         public readonly int kacheln;
         readonly float[] mittel; const float SCHRITT = 60;
+        /// Größe der beiden Felswände (hoch, breit), und so weit schaut ihre Vorderseite im Mittel aus dem Hang
+        static readonly Vector3[] WAND = { new(10.2f, 10.5f, 5.2f), new(20.2f, 7.2f, 6.6f) };
+        const float WAND_VOR = 2.7f;
         /// Bergseite: −1 = Westen, 1 = Osten (wie Strecke.Roh)
         readonly int berg;
 
@@ -279,22 +284,25 @@ namespace Rallye
                 if (Zahl(i, j, 125) > p) return null;
                 return new Ding { art = Gewaechs.Fels, form = (int)(Zahl(i, j, 126) * 97), groesse = d < 14 ? .16f + .22f * k : .35f + 1.5f * k * k };
             });
-            // Felswände: dort, wo der Hang neben der Straße steil hinaufgeht. Sie stecken im Hang und schauen zur Straße
-            for (float s = T.Start - 10, weiter = 0; s < T.L - 20; s += 2) foreach (int seite in new[] { -1, 1 })
+            // Felswände: dort, wo der Hang neben der Straße steil hinaufgeht. Gescannte Wände liegen im Hang an, nur ihre Vorderseite schaut heraus
+            foreach (int seite in new[] { -1, 1 }) for (float s = T.Start - 10; s < T.L - 20; s += 2)
             {
-                if (seite == -1 && s < weiter) continue;
                 var p = T.Bei(s);
                 if (Mathf.Abs(p.k) > .03f && Mathf.Sign(p.k) == seite) continue;
-                float C(float q) => Hoch(p.x + Mathf.Cos(p.yaw) * q, p.z - Mathf.Sin(p.yaw) * q);
-                float steigt = C(seite * (W + 11)) - p.y, dicht = variante == 1 ? 2.8f : variante == 0 ? 4.6f : 4.2f;
-                int a = (int)s;
-                if (steigt < dicht || a % 6 >= 2) continue;
-                float g = Mathf.Clamp(steigt * .19f, .8f, 1.6f) * (.85f + .3f * Zahl(a, seite, 133)), quer = seite * (W + 5.4f + 1.6f * g + 1.3f * Zahl(a, seite, 131)), x = p.x + Mathf.Cos(p.yaw) * quer, z = p.z - Mathf.Sin(p.yaw) * quer;
-                if (T.Abstand(x, z) < W + 5.6f) continue;
-                // Die Unterkante richtet sich nach dem Boden an der Straßenseite, sonst schwebt die Platte vorne über dem Hang
-                float unten = C(quer - seite * 1.9f * g) - .5f * g;
-                o.Add(new Ding { art = Gewaechs.Wand, form = a, ort = new Vector3(x, Mathf.Min(unten, Hoch(x, z) - .9f), z), yaw = p.yaw * Mathf.Rad2Deg - 90 * seite + (Zahl(a, seite,
-                    132) - .5f) * 34, groesse = g });
+                float C(float q) => Hoch(p.x + Mathf.Cos(p.yaw) * q * seite, p.z - Mathf.Sin(p.yaw) * q * seite);
+                float steigt = C(W + 11) - p.y, dicht = variante == 1 ? 3.2f : variante == 0 ? 5 : 4.6f;
+                if (steigt < dicht) continue;
+                int a = (int)s, form = Zahl(a, seite, 131) < .62f ? 0 : 1;
+                var mass = WAND[form];
+                float g = Mathf.Clamp(steigt * 1.25f / mass.y, .55f, 1.2f) * (.9f + .25f * Zahl(a, seite, 133)), quer = W + 8.5f, x = p.x + Mathf.Cos(p.yaw) * quer * seite, z = p.z - Mathf.Sin(p.yaw) * quer * seite;
+                var n = Normale(x, z, 3);
+                if (T.Abstand(x, z) < W + 7 || n.y > .84f) continue;
+                // Mitte der Wand ein Stück unter dem Hang, weniger geneigt als er: So steckt die offene Unterkante tief drin
+                float lehnt = Mathf.Asin(Mathf.Clamp01(n.y)) * Mathf.Rad2Deg * .5f, yaw = Mathf.Atan2(n.x, n.z) * Mathf.Rad2Deg + (Zahl(a, seite, 132) - .5f) * 24;
+                var auf = Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(-lehnt, 0, 0) * Vector3.up;
+                var mitte = new Vector3(x, Hoch(x, z), z) - n * (mass.z * .5f - WAND_VOR) * g;
+                o.Add(new Ding { art = Gewaechs.Wand, form = form, ort = mitte - auf * mass.y * .78f * g, yaw = yaw, lehnt = lehnt, groesse = g });
+                s += mass.x * g * (.62f + .5f * Zahl(a, seite, 134));
             }
             return o;
         }
