@@ -1,0 +1,13 @@
+{
+  "regler": [
+    { "key": "tempo", "group": "Spiel", "label": "Tempo", "min": 0.5, "max": 2, "step": 0.05, "unit": "×", "hint": "Wie schnell Bauen, Kämpfe und Drache ablaufen", "wert": 1 },
+    { "key": "kamera", "group": "Kamera", "label": "Blickwinkel", "min": 35, "max": 60, "step": 1, "unit": "°", "hint": "Größer = man sieht mehr vom Tisch", "wert": 45 },
+    { "key": "neigung", "group": "Kamera", "label": "Neigung", "min": 30, "max": 70, "step": 1, "unit": "°", "hint": "Größer = steiler von oben", "wert": 43 },
+    { "key": "schaerfe", "group": "Kamera", "label": "Tiefenschärfe", "min": 0, "max": 1, "step": 0.05, "unit": "", "hint": "Unschärfe hinter dem Tisch, 0 = alles scharf", "wert": 1 },
+    { "key": "licht", "group": "Licht", "label": "Brettlicht", "min": 0.3, "max": 2, "step": 0.05, "unit": "×", "hint": "Helligkeit über der Insel", "wert": 1 },
+    { "key": "kerzen", "group": "Licht", "label": "Kerzenschein", "min": 0, "max": 2.5, "step": 0.05, "unit": "×", "hint": "Wie stark die Kerzen leuchten", "wert": 1 },
+    { "key": "wellen", "group": "Meer", "label": "Wellen", "min": 0, "max": 2, "step": 0.05, "unit": "×", "hint": "Höhe und Tempo der Wellen", "wert": 1 },
+    { "key": "musik", "group": "Ton", "label": "Musik", "min": 0, "max": 1, "step": 0.05, "unit": "", "hint": "Lautstärke der Musik", "wert": 0.6 },
+    { "key": "ton", "group": "Ton", "label": "Geräusche", "min": 0, "max": 1, "step": 0.05, "unit": "", "hint": "Lautstärke von Meer, Kampf und Klicks", "wert": 0.8 }
+  ]
+}

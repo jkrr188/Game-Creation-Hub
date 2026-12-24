@@ -6,6 +6,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 |---|---|---|---|
 | Häuserkampf | `Assets/Spiele/haeuserkampf` | Häuserkampf → Straße neu bauen | Kulisse zum Durchlaufen |
 | Motocross | `Assets/Spiele/motocross` | Motocross → Strecke neu bauen | fahrbar, 2,1 km mit Wald, Fahrerlager, Zuschauern und Ego-Sicht (Etappe 2) |
+| Inselreiche | `Assets/Spiele/inselreiche` | Hub → Bauen (Bauplan) | Brettspiel für zwei Teams an einem Laptop, ganze Partie spielbar |
 
 ## Zum ersten Mal öffnen
 1. Projekt in Unity öffnen (`Add project from disk`). Der erste Import dauert ein paar Minuten.
@@ -34,6 +35,12 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 `Strecke.cs` plant Strecke und Gelände: Jeder Sprung wird so berechnet, dass man mit vollem Gas im Landehang ankommt, gebremst wird nur für Kurven. `Fahrwerk.cs` rechnet in festen 1/60-s-Schritten, Werte und Verfahren aus `src/kit/moto`. `Fahrtest.cs` lässt einen sauberen Bot, vier Vollgas-Fahrer, Whips und zwölf ungenaue Fahrer laufen und schreibt Rundenzeit, Stürze und Landestellen auf. Nach jeder Änderung an Strecke oder Fahrwerk laufen lassen, geht auch ohne Unity: `dotnet run -c Release --project unity/werkzeuge/fahrtest`. In der Zeile `VOLLGAS` müssen „zu kurz“ und „zu weit“ 0 sein.
 
 `Helmsicht.cs` ist die Ego-Kamera: Augenpunkt fest am Motorrad, damit Lenker, Hände und Kotflügel immer im Bild sind. Wackeln und Unschärfe hängen am Regler „Kameraeffekte“ (0 = aus).
+
+## Inselreiche
+Regeln, Aufbau und Look: `docs/superpowers/specs/2026-12-24-inselreiche-design.md`. Alle Zahlen stehen in `Skripte/Regeln/Typen.cs` (Klasse `Zahlen`).
+- Regeln geändert? `dotnet run -c Release --project unity/werkzeuge/inselreiche-test` spielt 3000 Partien Computer gegen Computer. Es muss „GRÜN“ melden, die Mitte soll bei 7 bis 11 Runden liegen.
+- Bilderprobe des fertigen Programms: `-inselProbe <Ordner>`, Auswahl mit `-inselNur titel,spiel,wetter,nah,bauen,kampf,drache,auftritt,ende`. Bildraten und Fehler stehen in `bericht.txt`.
+- Klänge und Wetterbilder rechnen `unity/werkzeuge/inselreiche-klang.py` und `inselreiche-wetter.py`.
 
 ## Ohne Fenster (Unity = Pfad zum Editor, in `unity/GameCreationHub`)
 | Zweck | Häuserkampf | Motocross |
