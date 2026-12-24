@@ -33,6 +33,8 @@ const K = katalog('.'), nach = Object.fromEntries(K.map(e => [e.id, e])), eigen 
   const metas = [], ohne = []
   const lauf = o => { for (const e of readdirSync(o, { withFileTypes: true })) { if (e.name.endsWith('.meta')) { metas.push(join(o, e.name)); continue } if (e.name === 'Dateien' || /_(maske\w*|ausgestanzt)\.png$/.test(e.name)) continue; if (!existsSync(join(o, e.name + '.meta'))) ohne.push(join(o, e.name)); if (e.isDirectory()) lauf(join(o, e.name)) } }
   lauf(REPERTOIRE)
+  const leer = metas.filter(f => /\.(jpg|png|fbx)\.meta$/.test(f) && !/^(Texture|Model)Importer:/m.test(readFileSync(f, 'utf8')))
+  check(!leer.length, 'Eigene Bilder und Modelle haben vollständige Import-Einstellungen (nur mit Kennung liest Unity Bilder als Würfel ein)' + (leer.length ? ': ' + liste5(leer) : ''))
   const guids = metas.filter(f => !/Dateien\.meta|_(maske\w*|ausgestanzt)\.png\.meta$/.test(f)).map(f => readFileSync(f, 'utf8').match(/^guid: ([0-9a-f]{32})$/m)?.[1])
   check(!ohne.length && guids.every(Boolean) && new Set(guids).size === guids.length, `${eigen.length} eigene Einträge, jede Datei mit eigener Unity-Kennung${ohne.length ? ' – ohne .meta: ' + liste5(ohne) : ''}`)
   const gross = eigen.filter(e => { const o = join(REPERTOIRE, 'Eigen', e.id); return e.art === 'modell' ? !readdirSync(o).some(f => f.endsWith('.fbx')) : !readdirSync(o).some(f => /\.(png|jpg)$/.test(f)) }).map(e => e.id)

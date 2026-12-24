@@ -205,7 +205,8 @@ namespace Basis.Repertoire
             Verteile(Waehle("boden", "oelfleck_01", "oelfleck_02", "oelfleck_02"), flaeche * staerke / 70f, 1, 0.4f, 0.9f);
             Verteile(Waehle("boden", "bremsspur", "reifen_gerade"), flaeche * staerke / 160f, 1, 0.35f, 0.8f);
             if (nass > 0f) Verteile(Waehle("boden", "pfuetze_01", "pfuetze_02"), flaeche * nass / 35f, 2, 0.85f, 1f);
-            if (laub) Verteile(Waehle("boden", "laub_01", "laub_02"), flaeche / 22f, 3, 0.9f, 1f);
+            // laub_02 ist ein Streifen für Kanten, frei auf der Fläche sähe man seine gerade Seite.
+            if (laub) Verteile(Waehle("boden", "laub_01"), flaeche / 22f, 3, 0.9f, 1f);
             return gruppe;
 
             void Verteile(RepertoireEintrag[] auswahl, float erwartet, int reihenfolge, float zart, float stark)
