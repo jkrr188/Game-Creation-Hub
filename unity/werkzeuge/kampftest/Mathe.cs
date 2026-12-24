@@ -65,6 +65,12 @@ namespace UnityEngine
         public static Quaternion Euler(float x, float y, float z) => new() { yaw = y };
         public static Quaternion Euler(Vector3 w) => Euler(w.x, w.y, w.z);
         public Vector3 eulerAngles => new(0, yaw, 0);
+        /// Nur um die Hochachse, wie die Karte es braucht
+        public static Vector3 operator *(Quaternion q, Vector3 v)
+        {
+            float s = Mathf.Sin(q.yaw * Mathf.Deg2Rad), c = Mathf.Cos(q.yaw * Mathf.Deg2Rad);
+            return new(v.x * c + v.z * s, v.y, v.z * c - v.x * s);
+        }
     }
     public struct Color
     {
