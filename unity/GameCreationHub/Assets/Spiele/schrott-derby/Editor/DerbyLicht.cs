@@ -55,7 +55,7 @@ namespace Derby
             var l = o.GetComponent<Light>();
             l.color = new Color(1, .80f, .56f);
             l.lightUnit = LightUnit.Candela;
-            l.intensity = 5200000;
+            l.intensity = 3400000;
             l.range = 125;
             l.spotAngle = 62;
             l.innerSpotAngle = 30;

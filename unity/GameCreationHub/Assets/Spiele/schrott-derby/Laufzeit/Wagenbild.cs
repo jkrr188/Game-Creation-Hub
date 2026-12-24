@@ -146,10 +146,10 @@ qualm.Emit(new ParticleSystem.EmitParams
         {
             Bereit();
             staerke = Mathf.Clamp01(staerke);
-            if (staerke <= .02f) return;
+            if (staerke <= .05f) return;
             var mitte = new Vector3(0, mass.h * .45f, Mathf.Clamp(lokal.z, -.9f, .9f));
             var rein = (mitte - lokal).normalized;
-            float r = .28f + .62f * staerke, tief = .05f + .30f * staerke;
+            float r = .28f + .62f * staerke, tief = .07f + .38f * staerke;
             foreach (var f in blech) if (f) Druecke(f, lokal, rein, r, tief);
             for (int i = 0; i < teile.Length; i++)
             {
@@ -186,15 +186,16 @@ qualm.Emit(new ParticleSystem.EmitParams
                 float q = (o.ruhe[i] - p).sqrMagnitude;
                 if (q >= r2) continue;
                 float k = 1 - q / r2;
-                k *= k;
+                k *= Mathf.Sqrt(k);
                 // Knitterfalten: gleiche Stelle → gleiche Falte, damit Nähte zu bleiben
                 var w = o.ruhe[i] * 9.5f;
                 float falte = Mathf.Sin(w.x * 1.7f + w.y * 2.3f) * Mathf.Sin(w.z * 1.9f + w.y * 1.1f + 1);
-                var ziel = o.v[i] + d * (tief * k * (1 + .45f * falte));
-                var weg = Vector3.ClampMagnitude(ziel - o.ruhe[i], .42f);
+                falte = 1 - 2 * Mathf.Sqrt(Mathf.Abs(falte));
+                var ziel = o.v[i] + d * (tief * k * (1 + .5f * falte));
+                var weg = Vector3.ClampMagnitude(ziel - o.ruhe[i], .48f);
                 o.v[i] = o.ruhe[i] + weg;
                 var kipp = new Vector3(Mathf.Cos(w.x * 1.7f + w.y * 2.3f), Mathf.Sin(w.y * 2.1f + w.z), Mathf.Cos(w.z * 1.9f + w.y * 1.1f + 1));
-                o.n[i] = (o.n[i] + kipp * (k * tief * 1.9f)).normalized;
+                o.n[i] = (o.n[i] + kipp * (k * tief * 3.2f)).normalized;
                 was = true;
             }
             if (!was) return;
@@ -226,6 +227,8 @@ qualm.Emit(new ParticleSystem.EmitParams
             foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
             {
                 var m = r.sharedMaterials;
+                // Fahrer und Scheiben sind weg
+                if (r.name == "Fahrer" || (m.Length > 0 && m[0] && m[0].name == "glas")) { r.enabled = false; continue; }
                 bool neu = false;
                 for (int i = 0; i < m.Length; i++) if (m[i] && tausch.TryGetValue(m[i], out var v)) { m[i] = v; neu = true; }
                 if (!neu) continue;
@@ -234,7 +237,9 @@ qualm.Emit(new ParticleSystem.EmitParams
             }
             // Die Explosion wirft weg, was noch lose hängt, und drückt den Wagen ein
             Beule(new Vector3(.3f, .9f, mass.achse * .8f), .7f);
-            Beule(new Vector3(-.6f, .8f, -.6f), .55f);
+            Beule(new Vector3(-mass.b * .5f, .8f, -.6f), .7f);
+            Beule(new Vector3(mass.b * .5f, .8f, .4f), .8f);
+            Beule(new Vector3(.4f, mass.h * .92f, .35f), .4f);
             foreach (var t in teile) if (t.ort && t.klappt != default) Ab(t, (t.mitte + Vector3.up).normalized, .8f);
             if (brand) brand.SetActive(true);
         }

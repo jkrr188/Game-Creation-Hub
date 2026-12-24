@@ -29,6 +29,13 @@ namespace Derby
             while (alle.Count > HOECHSTENS) { var alt = alle.Dequeue(); if (alt) Destroy(alt.gameObject); }
         }
 
+        /// Verbeulte Netze sind eigene Kopien und müssen mit weg
+        void OnDestroy()
+        {
+            foreach (var f in GetComponentsInChildren<MeshFilter>(true))
+                if (f.sharedMesh && f.sharedMesh.name.EndsWith("(Clone)")) Destroy(f.sharedMesh);
+        }
+
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, .05f);

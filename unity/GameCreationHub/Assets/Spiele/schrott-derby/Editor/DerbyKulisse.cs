@@ -222,11 +222,11 @@ namespace Derby
                 }
             }
         }
-        const float KRANHOCH = 34;
+        const float KRANHOCH = 46;
         static void KranFuss(Transform e)
         {
             var n = new Netz();
-            Gitter(n, "blech_ocker", Vector3.zero, new(0, KRANHOCH, 0), 2.4f, 2.0f, 16, Vector3.forward);
+            Gitter(n, "blech_ocker", Vector3.zero, new(0, KRANHOCH, 0), 2.4f, 2.0f, 21, Vector3.forward);
             n.Kasten("beton", new(0, .5f, 0), new(6, 1, 6), .08f);
             Ding("Kranturm", e, n, Rund(KRAN, 96));
         }
@@ -247,7 +247,7 @@ namespace Derby
             n.Kasten("licht_rot", new(0, 8.8f, 0), new(.3f, .3f, .3f), .08f);
             n.Kasten("licht_rot", new(0, 2.3f, 62), new(.3f, .3f, .3f), .08f);
             Ding("Ausleger", k, n);
-            const float SEIL = 17;
+            const float SEIL = 29;
             var h = Leer("Haken", k, new(0, .8f, 52));
             var p = h.gameObject.AddComponent<Getriebe>();
             p.dreht = new Vector3(3.2f, 0, 2.1f);

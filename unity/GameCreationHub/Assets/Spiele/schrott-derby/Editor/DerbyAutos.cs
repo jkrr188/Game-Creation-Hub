@@ -227,7 +227,7 @@ namespace Derby
             n.Kasten("muscle_chrom", new(.02f, 1.275f, .285f), new(.215f, .045f, .004f));
             Ding("Blech", o, n);
             // Rundinstrumente: links Tempo, rechts Drehzahl
-            var uhren = Leer("Uhren", o, new(-.42f, 1.045f, .452f), Dreh(-18, 180, 0));
+            var uhren = Leer("Uhren", o, new(-.42f, .972f, .386f), Dreh(-18, 180, 0));
             for (int i = 0; i < 2; i++)
             {
                 // Fläche zeigt zum Fahrer (+Z des gedrehten Halters); links vom Fahrer aus = +X des Halters

@@ -112,7 +112,7 @@ public static class Los
         {
             var f = t.gameObject.GetComponent<MeshFilter>();
             var r = t.gameObject.GetComponent<MeshRenderer>();
-            if (!f || !r || !f.sharedMesh) continue;
+            if (!f || !r || !r.enabled || !f.sharedMesh) continue;
             ding.Add(new { netz = Netz(f.sharedMesh), m = (S * t.localToWorldMatrix * S).Zahlen, stoffe = r.mats.Select((m, i) => Stoff(m, r.ton.TryGetValue(i, out var c) ? c : null)).ToArray() });
             tri += f.sharedMesh.tri.Sum(q => q.Length / 3);
             rufe += r.mats.Length;

@@ -51,10 +51,11 @@ namespace Derby
             var m = Lege(netz.AlsMesh(n, out var mats));
             return Ding(n, e, m, mats, ort, dreh);
         }
-        /// Fest stehende Kulisse
+        /// Fest stehende Kulisse. Ohne „Batching Static“: Das verträgt sich nicht mit HDRPs GPU-Zeichner und den Rauch-Shadern
         public static GameObject Fest(GameObject o)
         {
-            foreach (var t in o.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = true;
+            const StaticEditorFlags f = StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic;
+            foreach (var t in o.GetComponentsInChildren<Transform>(true)) GameObjectUtility.SetStaticEditorFlags(t.gameObject, f);
             return o;
         }
 
@@ -65,8 +66,10 @@ namespace Derby
         {
             brennbar.Add(n);
             var s = Satz(bild);
-            // Ausgebrannt: gleiche Beulen und Fugen, aber Ruß und Rost statt Lack
-            Stoffe.Lit(n + "_brand", s, 1, new Color(.20f, .155f, .13f), 0, .22f, nst * 1.2f, Seiten);
+            // Ausgebrannt: blanker, rußiger Rost statt Lack, innen und an den Reifen nur Ruß
+            bool aussen = n.Contains("lack") || n.Contains("chrom");
+            if (aussen) Stoffe.Lit(n + "_brand", Stoffe.Bib("aussen", "rost"), .34f, new Color(.40f, .33f, .30f), 0, .25f, 1.2f, Seiten);
+            else Stoffe.Lit(n + "_brand", s, 1, new Color(.20f, .155f, .13f), 0, .22f, nst * 1.2f, Seiten);
             return Stoffe.Lit(n, s, 1, ton ?? Color.white, 0, glatt, nst, Seiten);
         }
         public static (Material[] heil, Material[] verbrannt) Brandpaare()

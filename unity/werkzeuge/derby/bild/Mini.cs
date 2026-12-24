@@ -61,7 +61,7 @@ namespace UnityEngine
         public T[] GetComponentsInChildren<T>(bool aus = false) where T : Component => gameObject.GetComponentsInChildren<T>(aus);
     }
     public class Behaviour : Component { } public class MonoBehaviour : Behaviour { }
-    public class Renderer : Component { public Material[] mats = new Material[0]; public Material[] sharedMaterials { get => mats; set => mats = value; } public Material sharedMaterial { get => mats[0]; set => mats = new[] { value }; } public ShadowCastingMode shadowCastingMode = ShadowCastingMode.On; public LightProbeUsage lightProbeUsage; public Bounds bounds; public Dictionary<int, Color> ton = new(); public void SetPropertyBlock(MaterialPropertyBlock b, int i) { if (b == null) ton.Remove(i); else ton[i] = b.ton; } }
+    public class Renderer : Component { public bool enabled = true; public Material[] mats = new Material[0]; public Material[] sharedMaterials { get => mats; set => mats = value; } public Material sharedMaterial { get => mats[0]; set => mats = new[] { value }; } public ShadowCastingMode shadowCastingMode = ShadowCastingMode.On; public LightProbeUsage lightProbeUsage; public Bounds bounds; public Dictionary<int, Color> ton = new(); public void SetPropertyBlock(MaterialPropertyBlock b, int i) { if (b == null) ton.Remove(i); else ton[i] = b.ton; } }
     public class MeshRenderer : Renderer { } public class MeshFilter : Component { public Mesh sharedMesh; }
     public class ParticleSystem : Component { public struct EmitParams { public Vector3 position, velocity; public float startSize, startLifetime; public Color startColor; } public void Emit(EmitParams p, int n) { } }
     public struct LOD { public LOD(float f, Renderer[] r) { this.f = f; this.r = r; } public float f; public Renderer[] r; }
@@ -87,7 +87,7 @@ namespace UnityEngine
     public static class JsonUtility { public static T FromJson<T>(string s) => Newtonsoft.Json.JsonConvert.DeserializeObject<T>(s); }
     public static class Application { public static string dataPath => ""; }
 }
-namespace UnityEditor { using UnityEngine; public static class AssetDatabase { public static bool Contains(Object o) => false; public static void AddObjectToAsset(Object a, Object b) { } public static void DeleteAsset(string p) { } public static void CreateAsset(Object o, string p) { } public static void ImportAsset(string p) { } } public static class EditorUtility { public static void SetDirty(Object o) { } } }
+namespace UnityEditor { using UnityEngine; public enum StaticEditorFlags { OccluderStatic = 1, OccludeeStatic = 2, ReflectionProbeStatic = 4 } public static class GameObjectUtility { public static void SetStaticEditorFlags(GameObject o, StaticEditorFlags f) { } } public static class AssetDatabase { public static bool Contains(Object o) => false; public static void AddObjectToAsset(Object a, Object b) { } public static void DeleteAsset(string p) { } public static void CreateAsset(Object o, string p) { } public static void ImportAsset(string p) { } } public static class EditorUtility { public static void SetDirty(Object o) { } } }
 
 /// Gleiche Aufrufe wie Basis/Editor/Stoffe.cs, merkt sich nur Farben, Texturen und Kachelgröße
 public static class Stoffe
