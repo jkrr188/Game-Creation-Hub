@@ -50,7 +50,7 @@ namespace Spiele.Inselreiche
         public void Zeichne(float auf, float blitz = 0f)
         {
             float y = auf >= 0.999f ? 999f : t.position.y - 0.05f + auf * (hoehe * 1.12f + 0.1f);
-            foreach (Renderer r in bilder) { if (r == null) continue; r.enabled = auf > 0.01f; Effekt.Holo(r, farbe, nits * (1f + blitz * 2.5f), y, -999f, deckung, 0.6f); }
+            foreach (Renderer r in bilder) { if (r == null) continue; r.enabled = auf > 0.01f; Effekt.Holo(r, farbe, nits * (1f + blitz * 1.4f), y, -999f, deckung, 0.75f, 0.32f); }
         }
 
         /// <summary>Lichtpunkte an der wandernden Schnittkante.</summary>

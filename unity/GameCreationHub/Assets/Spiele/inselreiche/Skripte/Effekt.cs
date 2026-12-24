@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
 
 namespace Spiele.Inselreiche
 {
@@ -18,7 +20,7 @@ namespace Spiele.Inselreiche
         Transform lager;
         static MaterialPropertyBlock block;
         static readonly int IdFarbe = Shader.PropertyToID("_Farbe"), IdStaerke = Shader.PropertyToID("_Staerke"), IdDeckung = Shader.PropertyToID("_Deckung"),
-            IdZeilen = Shader.PropertyToID("_Zeilen"), IdSchnitt = Shader.PropertyToID("_Schnitt"), IdSchnitt2 = Shader.PropertyToID("_Schnitt2");
+            IdZeilen = Shader.PropertyToID("_Zeilen"), IdSchnitt = Shader.PropertyToID("_Schnitt"), IdSchnitt2 = Shader.PropertyToID("_Schnitt2"), IdInnen = Shader.PropertyToID("_Innen");
 
         static Effekt Da
         {
@@ -98,11 +100,25 @@ namespace Spiele.Inselreiche
         static void Setze(ParticleSystem ps, Vector3 ort, Vector3 tempo, Color farbe, float groesse, float dauer)
         {
             if (ps == null) return;
-            var p = new ParticleSystem.EmitParams { position = ort, velocity = tempo, startColor = farbe, startSize = groesse, startLifetime = Mathf.Max(0.05f, dauer), rotation = UnityEngine.Random.value * 360f };
+            var p = new ParticleSystem.EmitParams { position = ort, velocity = tempo, startColor = farbe, startSize = groesse, startLifetime = Mathf.Max(0.05f, dauer), rotation = Random.value * 360f };
             ps.Emit(p, 1);
         }
 
-        static Vector3 Streu(float r) => UnityEngine.Random.insideUnitSphere * r;
+        /// <summary>Spielt einen Ablauf samt allem, was er verschachtelt aufruft, und hört auf, sobald weiter() falsch liefert (Rückblick abgebrochen).</summary>
+        public static IEnumerator Solange(IEnumerator ablauf, Func<bool> weiter)
+        {
+            var stapel = new Stack<IEnumerator>();
+            stapel.Push(ablauf);
+            while (stapel.Count > 0)
+            {
+                if (!weiter()) yield break;
+                IEnumerator oben = stapel.Peek();
+                if (!oben.MoveNext()) { stapel.Pop(); continue; }
+                if (oben.Current is IEnumerator tiefer) stapel.Push(tiefer); else yield return oben.Current;
+            }
+        }
+
+        static Vector3 Streu(float r) => Random.insideUnitSphere * r;
 
         // ---------- Teilchen ----------
 
@@ -111,8 +127,8 @@ namespace Spiele.Inselreiche
         {
             for (int i = 0; i < anzahl; i++)
             {
-                Vector3 d = UnityEngine.Random.onUnitSphere; d.y = Mathf.Abs(d.y) * 0.9f + 0.1f;
-                Setze(Da.striche, ort + d * 0.03f, d * (tempo * UnityEngine.Random.Range(0.35f, 1f)), Color.Lerp(farbe, Color.white, UnityEngine.Random.value * 0.4f), UnityEngine.Random.Range(0.035f, 0.075f), dauer * UnityEngine.Random.Range(0.5f, 1f));
+                Vector3 d = Random.onUnitSphere; d.y = Mathf.Abs(d.y) * 0.9f + 0.1f;
+                Setze(Da.striche, ort + d * 0.03f, d * (tempo * Random.Range(0.35f, 1f)), Color.Lerp(farbe, Color.white, Random.value * 0.4f), Random.Range(0.035f, 0.075f), dauer * Random.Range(0.5f, 1f));
             }
         }
 
@@ -122,7 +138,7 @@ namespace Spiele.Inselreiche
         /// <summary>Wolke aus Lichtpunkten, die langsam aufsteigt (Zerfall, Verzauberung).</summary>
         public static void Staub(Vector3 ort, float radius, Color farbe, int anzahl, float dauer)
         {
-            for (int i = 0; i < anzahl; i++) Setze(Da.punkte, ort + Streu(radius), Streu(0.35f) + Vector3.up * UnityEngine.Random.Range(0.1f, 0.7f), farbe, UnityEngine.Random.Range(0.04f, 0.11f), dauer * UnityEngine.Random.Range(0.6f, 1f));
+            for (int i = 0; i < anzahl; i++) Setze(Da.punkte, ort + Streu(radius), Streu(0.35f) + Vector3.up * Random.Range(0.1f, 0.7f), farbe, Random.Range(0.04f, 0.11f), dauer * Random.Range(0.6f, 1f));
         }
 
         /// <summary>Eine Flamme (Farbe kommt aus dem Feuerverlauf).</summary>
@@ -133,7 +149,7 @@ namespace Spiele.Inselreiche
 
         public static void Rauch(Vector3 ort, float groesse, float dauer, Color farbe, int anzahl)
         {
-            for (int i = 0; i < anzahl; i++) Setze(Da.rauch, ort + Streu(groesse * 0.35f), Vector3.up * (groesse * UnityEngine.Random.Range(0.3f, 0.8f)) + Streu(groesse * 0.25f), farbe, groesse * UnityEngine.Random.Range(0.7f, 1.2f), dauer * UnityEngine.Random.Range(0.7f, 1f));
+            for (int i = 0; i < anzahl; i++) Setze(Da.rauch, ort + Streu(groesse * 0.35f), Vector3.up * (groesse * Random.Range(0.3f, 0.8f)) + Streu(groesse * 0.25f), farbe, groesse * Random.Range(0.7f, 1.2f), dauer * Random.Range(0.7f, 1f));
         }
 
         // ---------- Licht ----------
@@ -177,12 +193,12 @@ namespace Spiele.Inselreiche
         }
 
         /// <summary>Setzt die Werte des Hologramm-Shaders an einem Renderer.</summary>
-        public static void Holo(Renderer r, Color farbe, float nits, float schnitt = 999f, float schnitt2 = -999f, float deckung = 0.4f, float zeilen = 0.6f)
+        public static void Holo(Renderer r, Color farbe, float nits, float schnitt = 999f, float schnitt2 = -999f, float deckung = 0.4f, float zeilen = 0.6f, float innen = 1f)
         {
             if (r == null) return;
             block ??= new MaterialPropertyBlock();
             block.Clear();
-            block.SetColor(IdFarbe, farbe); block.SetFloat(IdStaerke, nits); block.SetFloat(IdSchnitt, schnitt); block.SetFloat(IdSchnitt2, schnitt2); block.SetFloat(IdDeckung, deckung); block.SetFloat(IdZeilen, zeilen);
+            block.SetColor(IdFarbe, farbe); block.SetFloat(IdStaerke, nits); block.SetFloat(IdSchnitt, schnitt); block.SetFloat(IdSchnitt2, schnitt2); block.SetFloat(IdDeckung, deckung); block.SetFloat(IdZeilen, zeilen); block.SetFloat(IdInnen, innen);
             r.SetPropertyBlock(block);
         }
 
@@ -284,7 +300,7 @@ namespace Spiele.Inselreiche
             var farbe = new Color(0.72f, 0.84f, 1f);
             EffektLicht licht = Licht("Blitzlicht", transform, farbe, 16f);
             licht.Ort = ort + Vector3.up * 1.2f;
-            Vector3 oben = ort + new Vector3(UnityEngine.Random.Range(-1.6f, 1.6f), 9f, UnityEngine.Random.Range(-0.5f, 1.2f));
+            Vector3 oben = ort + new Vector3(Random.Range(-1.6f, 1.6f), 9f, Random.Range(-0.5f, 1.2f));
             Funken(ort + Vector3.up * 0.1f, farbe, 70, 4.5f, 0.8f);
             Ring(ort + Vector3.up * 0.15f, farbe, 1.6f, 0.6f);
             Rauch(ort + Vector3.up * 0.1f, 0.55f, 1.6f);
@@ -296,8 +312,8 @@ namespace Spiele.Inselreiche
                 n.Band(weg, 0.55f, blick, new Color(0.35f, 0.55f, 1f, 0.45f)); n.Band(weg, 0.16f, blick, new Color(1f, 1f, 1f, 3f));
                 for (int i = 0; i < 6; i++)
                 {
-                    int k = UnityEngine.Random.Range(4, weg.Count - 6);
-                    Vector3 ende = weg[k] + new Vector3(UnityEngine.Random.Range(-1.7f, 1.7f), UnityEngine.Random.Range(-1.8f, -0.5f), UnityEngine.Random.Range(-0.8f, 0.8f));
+                    int k = Random.Range(4, weg.Count - 6);
+                    Vector3 ende = weg[k] + new Vector3(Random.Range(-1.7f, 1.7f), Random.Range(-1.8f, -0.5f), Random.Range(-0.8f, 0.8f));
                     List<Vector3> ast = Zacken(weg[k], ende, 4, 0.2f);
                     n.Band(ast, 0.07f, blick, new Color(0.8f, 0.9f, 1f, 1.4f)); n.Band(ast, 0.25f, blick, new Color(0.35f, 0.55f, 1f, 0.25f));
                 }
@@ -329,6 +345,68 @@ namespace Spiele.Inselreiche
         void OnDestroy() { if (da == this) da = null; }
     }
 
+    /// <summary>Flammenstrahl vom Maul zum Ziel: heller Kern, breiter Mantel, dazu dichte Flammen. Jedes Bild Setze aufrufen, am Ende Weg.</summary>
+    public sealed class EffektFeuerstrahl
+    {
+        readonly MeshRenderer kern, mantel;
+        readonly float gross;
+        float rest;
+        static Mesh netz;
+
+        public EffektFeuerstrahl(Transform eltern, float gross)
+        {
+            this.gross = gross;
+            if (Effekt.BandStoff == null) return;
+            if (netz == null)
+            {
+                // Entlang +Z von 0 bis 1, X quer: vorn schmal, zum Ziel hin breit und dunkler
+                var n = new EffektNetz();
+                int start = 0;
+                for (int i = 0; i <= 12; i++)
+                {
+                    float t = i / 12f, b = Mathf.Lerp(0.10f, 0.5f, Mathf.Pow(t, 0.8f));
+                    Color c = Color.Lerp(new Color(1f, 0.80f, 0.42f), new Color(1f, 0.26f, 0.04f), t);
+                    c.a = Mathf.Min(1f, t * 9f) * Mathf.Lerp(1f, 0.35f, t) * (i == 12 ? 0f : 1f);
+                    int e = n.Punkt(new Vector3(-b, 0, t), Vector3.up, new Vector2(0.5f, 0f), c);
+                    n.Punkt(new Vector3(b, 0, t), Vector3.up, new Vector2(0.5f, 1f), c);
+                    if (i == 0) start = e;
+                }
+                for (int i = 0; i < 12; i++) { int a = start + i * 2; n.Viereck(a, a + 2, a + 3, a + 1); }
+                netz = n.Fertig("Feuerstrahl");
+            }
+            mantel = Effekt.Teil("Feuermantel", eltern, netz, Effekt.BandStoff); kern = Effekt.Teil("Feuerkern", eltern, netz, Effekt.BandStoff);
+            mantel.enabled = kern.enabled = false;
+        }
+
+        /// <summary>staerke 0 bis 1; jeSekunde = Zahl der Flammen.</summary>
+        public void Setze(Vector3 von, Vector3 nach, float staerke, float jeSekunde)
+        {
+            if (kern != null) kern.enabled = mantel.enabled = staerke > 0.01f;
+            if (staerke <= 0.01f) return;
+            Vector3 v = nach - von;
+            float lang = v.magnitude, t = Time.time;
+            if (lang < 0.05f) return;
+            if (kern != null)
+            {
+                Camera k = Camera.main;
+                Vector3 blick = k != null ? k.transform.position - von : Vector3.up;
+                Quaternion q = Quaternion.LookRotation(v, blick);
+                kern.transform.SetPositionAndRotation(von, q); mantel.transform.SetPositionAndRotation(von, q);
+                float f = 0.85f + 0.3f * Mathf.PerlinNoise(t * 19f, 0.5f);
+                kern.transform.localScale = new Vector3(0.55f * gross * f, 1f, lang); mantel.transform.localScale = new Vector3(1.7f * gross * f, 1f, lang * 1.03f);
+                Effekt.Tint(kern, new Color(1f, 1f, 1f, staerke * 1.5f * f)); Effekt.Tint(mantel, new Color(1f, 0.55f, 0.4f, staerke * 0.42f * f));
+            }
+            rest += Time.deltaTime * jeSekunde * staerke;
+            for (; rest > 1f; rest -= 1f)
+            {
+                float dauer = Random.Range(0.24f, 0.36f);
+                Effekt.Flamme(von + v * Random.Range(0f, 0.12f), (v * Random.Range(0.85f, 1.05f) + Random.insideUnitSphere * (0.55f * gross)) / dauer, Random.Range(0.45f, 0.95f) * gross, dauer * 1.25f);
+            }
+        }
+
+        public void Weg() { if (kern != null) { Object.Destroy(kern.gameObject); Object.Destroy(mantel.gameObject); } }
+    }
+
     /// <summary>Kurzlebiges Punktlicht; 1 = so hell wie eine Tischkerze. Ohne Vorbild tun alle Aufrufe nichts.</summary>
     public sealed class EffektLicht
     {
@@ -343,6 +421,6 @@ namespace Spiele.Inselreiche
             licht.enabled = staerke > 0.001f;
             licht.intensity = kerze * staerke;
         }
-        public void Weg() { if (licht != null) UnityEngine.Object.Destroy(licht.gameObject); }
+        public void Weg() { if (licht != null) Object.Destroy(licht.gameObject); }
     }
 }

@@ -8,7 +8,7 @@ namespace Spiele.Inselreiche
     public static class Wuerfel
     {
         public const float Kante = 0.62f;
-        const float Fase = 0.085f;
+        const float Fase = 0.065f;
         /// <summary>Team 0, Team 1, Drache.</summary>
         public const int Drache = 2;
 
@@ -36,6 +36,7 @@ namespace Spiele.Inselreiche
                 MeshRenderer r = Effekt.Teil(Zeichen[i].ToString(), s.bild, zeichenNetz[(int)Zeichen[i]], art == Drache ? Effekt.HoloStoff : gold, false);
                 r.transform.localPosition = Flaeche[i] * (Kante * 0.5f - 0.002f);
                 r.transform.localRotation = Quaternion.LookRotation(Oben[i], Flaeche[i]);
+                r.transform.localScale = new Vector3(1.05f, 1.5f, 1.05f);
                 if (art == Drache) Effekt.Holo(r, new Color(1f, 0.42f, 0.10f), 700f, deckung: 1f, zeilen: 0f);
                 s.zeichen[i] = r;
             }
@@ -53,9 +54,9 @@ namespace Spiele.Inselreiche
                 if (stoff[i] != null) continue;
                 Material vorlage = k == null ? null : i < 2 && k.teamStoff.Length > i ? k.teamStoff[i] : k.teamStoff.Length > 0 ? k.teamStoff[0] : null;
                 if (vorlage == null) continue;
-                stoff[i] = Glatt(new Material(vorlage), i == Drache ? new Color(0.018f, 0.016f, 0.020f) : Mass.TeamFarbe[i] * 0.8f, 0f, i == Drache ? 0.86f : 0.74f);
+                stoff[i] = Glatt(new Material(vorlage), i == Drache ? new Color(0.018f, 0.016f, 0.020f) : Mass.TeamFarbe[i] * 0.8f, 0f, i == Drache ? 0.5f : 0.36f);
             }
-            if (gold == null && k != null && k.messing != null) gold = Glatt(new Material(k.messing), new Color(1f, 0.76f, 0.36f), 1f, 0.68f);
+            if (gold == null && k != null && k.messing != null) gold = Glatt(new Material(k.messing), new Color(1f, 0.66f, 0.17f), 0.75f, 0.48f);
         }
 
         /// <summary>Einfarbig poliert: Bilder und Relief der Vorlage weg, Glanz direkt.</summary>
@@ -104,10 +105,10 @@ namespace Spiele.Inselreiche
         static Mesh Schwert()
         {
             var n = new EffektNetz { lage = Matrix4x4.Rotate(Quaternion.Euler(0, 45, 0)) };
-            n.Koerper(new[] { new Vector2(-0.052f, -0.10f), new Vector2(-0.052f, 0.215f), new Vector2(0, 0.315f), new Vector2(0.052f, 0.215f), new Vector2(0.052f, -0.10f) }, 0.010f, 0.030f);
+            n.Koerper(new[] { new Vector2(-0.066f, -0.10f), new Vector2(-0.066f, 0.205f), new Vector2(0, 0.315f), new Vector2(0.066f, 0.205f), new Vector2(0.066f, -0.10f) }, 0.010f, 0.030f);
             n.Koerper(new[] { new Vector2(-0.150f, -0.150f), new Vector2(-0.165f, -0.105f), new Vector2(0, -0.090f), new Vector2(0.165f, -0.105f), new Vector2(0.150f, -0.150f), new Vector2(0, -0.142f) }, 0.018f, 0.034f);
-            n.Koerper(new[] { new Vector2(-0.028f, -0.250f), new Vector2(-0.028f, -0.140f), new Vector2(0.028f, -0.140f), new Vector2(0.028f, -0.250f) }, 0.014f, 0.024f);
-            n.Koerper(Vieleck(8, 0.046f, 0.046f, new Vector2(0, -0.275f)), 0.014f, 0.032f);
+            n.Koerper(new[] { new Vector2(-0.036f, -0.250f), new Vector2(-0.036f, -0.140f), new Vector2(0.036f, -0.140f), new Vector2(0.036f, -0.250f) }, 0.014f, 0.024f);
+            n.Koerper(Vieleck(8, 0.056f, 0.056f, new Vector2(0, -0.275f)), 0.014f, 0.032f);
             return n.Fertig("Schwert");
         }
 

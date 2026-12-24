@@ -14,7 +14,7 @@ namespace Spiele.Inselreiche
     {
         public readonly List<WuerfelStueck> stuecke = new List<WuerfelStueck>();
         readonly Transform wurzel;
-        readonly Vector3 mitte, rechts, vor;
+        readonly Vector3 mitte, rechts, vor, hoch;
         readonly float halbBreit, halbTief;
         readonly Color licht;
         int schritte;
@@ -24,10 +24,10 @@ namespace Spiele.Inselreiche
         static Scene welt;
         static readonly List<GameObject> waende = new List<GameObject>();
 
-        /// <summary>vonLinks: Der Wurf kommt von links herein, sonst von rechts.</summary>
-        public WuerfelWurf(Transform eltern, Vector3 mitte, Vector3 rechts, Vector3 vor, float halbBreit, float halbTief, int[] seiten, int art, bool vonLinks)
+        /// <summary>hoch = Normale der Wurffläche (sie darf zum Betrachter geneigt sein), vor liegt darin. vonLinks: Der Wurf kommt von links herein, sonst von rechts.</summary>
+        public WuerfelWurf(Transform eltern, Vector3 mitte, Vector3 rechts, Vector3 vor, Vector3 hoch, float halbBreit, float halbTief, int[] seiten, int art, bool vonLinks)
         {
-            this.mitte = mitte; this.rechts = rechts; this.vor = vor; this.halbBreit = halbBreit; this.halbTief = halbTief;
+            this.mitte = mitte; this.rechts = rechts; this.vor = vor; this.hoch = hoch; this.halbBreit = halbBreit; this.halbTief = halbTief;
             wurzel = new GameObject("Wurf").transform;
             wurzel.SetParent(eltern, false);
             foreach (int s in seiten) stuecke.Add(Wuerfel.Neu(wurzel, art, (Seite)Mathf.Clamp(s, 0, 2)));
@@ -57,7 +57,7 @@ namespace Spiele.Inselreiche
             Wand(new Vector3(0, 5, -halbTief - 0.5f), new Vector3(40, 14, 1), 0.35f, 0.1f); Wand(new Vector3(0, 5, halbTief + 0.5f), new Vector3(40, 14, 1), 0.35f, 0.1f);
 
             int n = stuecke.Count;
-            Quaternion inWelt = Quaternion.LookRotation(vor, Vector3.up);
+            Quaternion inWelt = Quaternion.LookRotation(vor, hoch);
             var koerper = new Rigidbody[n];
             for (int i = 0; i < n; i++)
             {
@@ -70,7 +70,7 @@ namespace Spiele.Inselreiche
                 koerper[i].useGravity = false; koerper[i].maxAngularVelocity = 40f; koerper[i].collisionDetectionMode = CollisionDetectionMode.Continuous; koerper[i].sleepThreshold = 0f;
             }
             bool gut = false;
-            for (int versuch = 0; versuch < 24 && !gut; versuch++) gut = Versuche(physik, koerper, inWelt, vonLinks ? 1f : -1f);
+            for (int versuch = 0; versuch < 40 && !gut; versuch++) gut = Versuche(physik, koerper, inWelt, vonLinks ? 1f : -1f);
             for (int i = 0; i < n; i++)
             {
                 WuerfelStueck s = stuecke[i];
@@ -93,8 +93,8 @@ namespace Spiele.Inselreiche
                 orte[i] = new List<Vector3>(); lagen[i] = new List<Quaternion>();
                 k[i].isKinematic = true; // löscht den Schwung vom letzten Versuch
                 Transform t = k[i].transform;
-                float reihe = (i % 3 - 1) * 0.95f;
-                t.SetPositionAndRotation(new Vector3(-vonLinks * (halbBreit - 0.45f - 0.2f * (i / 3)), 1.4f + 0.95f * (i / 3), Mathf.Clamp(reihe, -halbTief + 0.45f, halbTief - 0.45f)), Random.rotation);
+                int lage = i / 4;
+                t.SetPositionAndRotation(new Vector3(-vonLinks * (halbBreit - 0.55f - 1.0f * (i % 2)), 1.0f + 0.98f * lage + 0.1f * (i % 2), (i / 2 % 2 == 0 ? -0.5f : 0.5f) * Mathf.Min(1f, (halbTief - 0.45f) * 2f)), Random.rotation);
                 k[i].isKinematic = false;
             }
             Physics.SyncTransforms();
@@ -160,11 +160,11 @@ namespace Spiele.Inselreiche
             foreach (WuerfelStueck s in stuecke)
             {
                 if (s.schein == null) continue;
-                float h = Mathf.Max(0f, s.Ort.y - mitte.y - Wuerfel.Kante * 0.5f);
+                float h = Mathf.Max(0f, Vector3.Dot(s.Ort - mitte, hoch) - Wuerfel.Kante * 0.5f);
                 s.schein.gameObject.SetActive(true);
-                s.schein.transform.position = new Vector3(s.Ort.x, mitte.y + 0.02f, s.Ort.z);
+                s.schein.transform.SetPositionAndRotation(s.Ort - hoch * (h + Wuerfel.Kante * 0.5f - 0.02f), Quaternion.LookRotation(vor, hoch));
                 s.schein.transform.localScale = Vector3.one * (1.25f + h * 0.7f);
-                Effekt.Tint(s.schein, new Color(licht.r, licht.g, licht.b, 0.20f / (1f + h * 2.5f)));
+                Effekt.Tint(s.schein, new Color(licht.r, licht.g, licht.b, 0.13f / (1f + h * 2.5f)));
             }
         }
 
@@ -187,7 +187,7 @@ namespace Spiele.Inselreiche
                     {
                         float ein = s.orte[i].y - s.orte[i - 1].y, aus = s.orte[i + 1].y - s.orte[i].y;
                         if (ein > -0.035f || aus < ein + 0.045f) continue; // Aufschlag: fällt schnell, danach nicht mehr
-                        Effekt.Funken(s.orte[i] + Vector3.down * 0.28f, funken, 5, 1.8f, 0.35f);
+                        Effekt.Funken(s.orte[i] - hoch * 0.28f, funken, 5, 1.8f, 0.35f);
                         if (t - letzterTon > 0.09f) { letzterTon = t; Klang.Spiel(Ton.WuerfelLiegt, Mathf.Clamp01(-ein * 5f), s.orte[i]); }
                     }
                 zuvor = Mathf.Max(zuvor, a + 1);
@@ -197,8 +197,8 @@ namespace Spiele.Inselreiche
             Klang.Spiel(Ton.WuerfelLiegt, 0.8f, mitte);
         }
 
-        /// <summary>Hebt die Würfel an und reiht sie so auf, dass die gewürfelten Zeichen zum Betrachter schauen.</summary>
-        public IEnumerator Ordne(float tempo, Vector3 kamera)
+        /// <summary>Hebt die Würfel an und reiht sie so auf, dass die gewürfelten Zeichen in Richtung blick (zur Kamera) schauen.</summary>
+        public IEnumerator Ordne(float tempo, Vector3 blick)
         {
             int n = stuecke.Count;
             if (n == 0) yield break;
@@ -207,12 +207,11 @@ namespace Spiele.Inselreiche
             var vonQ = new Quaternion[n]; var nachQ = new Quaternion[n];
             // Wer links liegt, bleibt links, damit sich keine Bahnen kreuzen
             stuecke.Sort((x, y) => Vector3.Dot(x.Ort - y.Ort, rechts).CompareTo(0f));
-            float abstand = Mathf.Min(0.92f, halbBreit * 2f / Mathf.Max(1, jeReihe));
+            float abstand = Mathf.Min(0.92f, (halbBreit * 2f + 0.15f) / Mathf.Max(1, jeReihe));
             for (int i = 0; i < n; i++)
             {
                 int reihe = i % reihen, spalte = i / reihen, inReihe = Mathf.CeilToInt((n - reihe) / (float)reihen);
-                nach[i] = mitte + rechts * ((spalte - (inReihe - 1) * 0.5f) * abstand) + vor * (reihen == 1 ? -0.30f : 0.20f - reihe * 0.95f) + Vector3.up * 0.62f;
-                Vector3 blick = (kamera - nach[i]).normalized;
+                nach[i] = mitte + rechts * ((spalte - (inReihe - 1) * 0.5f) * abstand) + vor * (reihen == 1 ? -0.22f : 0.24f - reihe * 0.86f) + hoch * 0.5f;
                 von[i] = stuecke[i].Ort; vonQ[i] = stuecke[i].wurzel.rotation;
                 nachQ[i] = stuecke[i].Zeige(blick, Vector3.ProjectOnPlane(vor, blick).normalized);
             }

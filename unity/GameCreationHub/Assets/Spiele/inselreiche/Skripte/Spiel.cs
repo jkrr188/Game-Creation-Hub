@@ -365,23 +365,21 @@ namespace Spiele.Inselreiche
                     break;
                 case Was.DracheErwacht:
                     StartCoroutine(ui.Banner("Der Drache erwacht", e.text, new Color(1f, 0.45f, 0.15f), tempo * 0.7f));
-                    Blick.Blick(new Vector3(0f, 1.2f, 0f), 10.5f, 34f);
                     Blick.Stoss(0.22f);
                     Klang.Musik(2);
-                    yield return drache.Spiele(e, tempo);
+                    yield return MitDrache(e, tempo);
                     break;
                 case Was.FeldVerbrannt:
-                    Blick.Blick(ort * 0.7f, 11f, 40f);
-                    yield return drache.Spiele(e, tempo);
+                    yield return MitDrache(e, tempo);
+                    Blick.Blick(ort * 0.85f + Vector3.up * 0.3f, 7.5f, 34f);
                     Blick.Stoss(0.15f);
                     yield return brett.Spiele(e, tempo);
                     Klang.Musik(1);
                     break;
                 case Was.DracheGezaehmt:
                     StartCoroutine(ui.Banner("Drache gezähmt", e.text, Mass.TeamLicht[e.team], tempo * 0.7f));
-                    Blick.Blick(new Vector3(0f, 1f, 0f), 10f, 34f);
                     StartCoroutine(brett.Spiele(e, tempo));
-                    yield return drache.Spiele(e, tempo);
+                    yield return MitDrache(e, tempo);
                     break;
                 case Was.GlutSteigt:
                     StartCoroutine(drache.Spiele(e, tempo));
@@ -406,6 +404,14 @@ namespace Spiele.Inselreiche
             filmLaeuft = false;
         }
 
+        /// <summary>Spielt ein Drachen-Ereignis ab, die Kamera folgt ihm dabei.</summary>
+        IEnumerator MitDrache(Ereignis e, float tempo)
+        {
+            bool laeuft = true;
+            StartCoroutine(Danach(drache.Spiele(e, tempo), () => laeuft = false));
+            while (laeuft) { Blick.Blick(drache.BlickOrt, drache.BlickWeit, drache.BlickNeigung); yield return null; }
+        }
+
         IEnumerator Schlacht(Ereignis e, float tempo, bool rueck)
         {
             Klang.Musik(2);
@@ -420,7 +426,7 @@ namespace Spiele.Inselreiche
             yield return null;
             while (laeuft)
             {
-                if (kampf.Laeuft) Blick.Blick(kampf.Blickpunkt, kampf.BlickAbstand, 44f);
+                if (kampf.Laeuft) Blick.Blick(kampf.Blickpunkt, kampf.BlickAbstand, kampf.BlickNeigung);
                 yield return null;
             }
             Blick.Blick(brett.Ort(e.feld) * 0.8f, 11f, 44f);

@@ -13,13 +13,17 @@ namespace Spiele.Inselreiche
         public static Kampfbild Da { get; private set; }
         void Awake() { Da = this; }
 
-        /// <summary>Wohin die Kamera während des Kampfs schauen soll und aus welcher Entfernung (Neigung wie auf dem Brett: 44 Grad). Nur gültig, solange Laeuft.</summary>
+        /// <summary>Wohin die Kamera während des Kampfs schauen soll und aus welcher Entfernung und mit welcher Neigung. Nur gültig, solange Laeuft.</summary>
         public Vector3 Blickpunkt { get; private set; }
         public float BlickAbstand { get; private set; } = 12f;
+        public float BlickNeigung { get; private set; } = 30f;
         public bool Laeuft { get; private set; }
 
+        /// <summary>Sattere Teamfarben als auf dem Brett, damit Rot und Blau als Licht klar auseinanderfallen.</summary>
+        static readonly Color[] KampfLicht = { new Color(1f, 0.13f, 0.06f), new Color(0.10f, 0.42f, 1f) };
         static readonly Color Gold = new Color(1f, 0.72f, 0.26f), DrachenLicht = new Color(1f, 0.42f, 0.10f);
         readonly List<KampfbildFigur> angreifer = new List<KampfbildFigur>(), verteidiger = new List<KampfbildFigur>(), kulisse = new List<KampfbildFigur>();
+        int nummer;
         Transform wurzel;
         KampfbildBuehne buehne;
         WuerfelWurf wurfAn, wurfAb;
@@ -42,17 +46,20 @@ namespace Spiele.Inselreiche
             if (e == null) yield break;
             tempo = Mathf.Max(0.1f, tempo);
             Raeume();
+            int meine = nummer;
             Vector3 feld = Brett.Da != null && e.feld >= 0 ? Brett.Da.Ort(e.feld) : new Vector3(0, Mass.Land, 0);
-            if (e.was == Was.BlitzSchlag) yield return Blitz(feld, e, tempo);
-            else if (e.was == Was.Kampf || e.was == Was.DrachenKampf) yield return Schlacht(feld, e, seite, tempo, warteAbwehr);
+            if (e.was == Was.BlitzSchlag) yield return Effekt.Solange(Blitz(feld, e, tempo), () => nummer == meine);
+            else if (e.was == Was.Kampf || e.was == Was.DrachenKampf) yield return Effekt.Solange(Schlacht(feld, e, seite, tempo, warteAbwehr), () => nummer == meine);
+            if (nummer != meine) yield break; // abgebrochen, vielleicht läuft schon der nächste Kampf
             bekannteRitter = -1; bekannterBau = Bauwerk.Nichts;
             Raeume();
         }
 
-        /// <summary>Bricht alles ab und räumt weg (auch nach StopCoroutine aufrufbar).</summary>
+        /// <summary>Bricht einen laufenden Kampf ab und räumt weg.</summary>
         public void Raeume()
         {
             Laeuft = false;
+            nummer++;
             wurfAn = wurfAb = null; buehne = null; drache = null;
             angreifer.Clear(); verteidiger.Clear(); kulisse.Clear();
             if (wurzel != null) Destroy(wurzel.gameObject);
@@ -66,7 +73,7 @@ namespace Spiele.Inselreiche
         IEnumerator Blitz(Vector3 feld, Ereignis e, float tempo)
         {
             Laeuft = true;
-            Blickpunkt = feld + Vector3.up * 0.8f; BlickAbstand = 9f;
+            Blickpunkt = feld + Vector3.up * 0.9f; BlickAbstand = 6.5f; BlickNeigung = 32f;
             wurzel = new GameObject("Kampf").transform;
             wurzel.SetParent(transform, false);
             yield return Lauf(0.35f / tempo, k => { if (Random.value < 0.35f) Effekt.Punkt(feld + Random.insideUnitSphere * 0.6f + Vector3.up * 0.7f, Vector3.up * 1.2f, new Color(0.6f, 0.8f, 1f), 0.05f, 0.4f); });
@@ -93,24 +100,24 @@ namespace Spiele.Inselreiche
             bool gegenDrache = e.was == Was.DrachenKampf;
             int team = Mathf.Clamp(e.team, 0, 1);
             int[] an = e.wuerfelAngriff ?? new int[0], ab = e.wuerfelAbwehr ?? new int[0];
-            Color licht = Mass.TeamLicht[team], gegner = gegenDrache ? DrachenLicht : Mass.TeamLicht[1 - team];
+            Color licht = KampfLicht[team], gegner = gegenDrache ? DrachenLicht : KampfLicht[1 - team];
             Laeuft = true;
-            if (gegenDrache) feld = DrachenBild.Da != null ? new Vector3(feld.x, Mathf.Max(feld.y, DrachenBild.Da.krater.y + 0.2f), feld.z) : feld + Vector3.up;
+            if (gegenDrache && DrachenBild.Da != null) feld.y = Mathf.Max(feld.y, DrachenBild.Da.krater.y);
             wurzel = new GameObject("Kampf").transform;
             wurzel.SetParent(transform, false);
             buehne = new KampfbildBuehne(wurzel, feld, seite, licht, gegner, true);
             KampfbildBuehne b = buehne;
-            Vector3 beideBlick = b.kreis - b.vor * 2.15f, wurfBlick = b.kreis - b.vor * 3.3f, kampfBlick = b.kreis + Vector3.up * 0.55f - b.vor * 0.5f;
-            Blickpunkt = beideBlick; BlickAbstand = 12.2f;
+            BlickNeigung = 30f;
+            Schau(0.4f, 7.4f);
 
             // Figuren: links die Angreifer, rechts die Verteidiger (aus Sicht des Betrachters)
             int zahlAn = Mathf.Clamp(e.anzahl > 0 ? e.anzahl : an.Length, 1, Zahlen.MaxAngreifer);
             zahlAn = Mathf.Max(zahlAn, Mathf.Min(e.verluste, 5));
-            Stelle(angreifer, zahlAn, -1.35f, b.rechts, licht);
+            Stelle(angreifer, zahlAn, -1.30f, b.rechts, licht);
             if (gegenDrache)
             {
                 drache = new DrachenBildKoerper(wurzel, 2.4f, true);
-                drache.wurzel.SetPositionAndRotation(b.kreis + b.rechts * 1.5f, Quaternion.LookRotation(-b.rechts - b.vor * 0.35f));
+                drache.wurzel.SetPositionAndRotation(b.kreis + b.rechts * 1.45f + b.vor * 0.25f, Quaternion.LookRotation(-b.rechts - b.vor * 0.35f));
                 drache.Stelle(Haltung.Wach);
                 foreach (Renderer r in drache.bilder) r.enabled = false;
             }
@@ -118,8 +125,8 @@ namespace Spiele.Inselreiche
             {
                 int zahlAb = bekannteRitter >= 0 ? bekannteRitter : Mathf.Max(e.verluste2, Mathf.Min(3, ab.Length));
                 Stelle(verteidiger, Mathf.Min(zahlAb, 5), 1.15f, -b.rechts, gegner);
-                if (bekannterBau == Bauwerk.Burg) Kulisse(Katalog.Da != null ? Katalog.Da.burg : null, 2.1f, Mass.Burg * 2.1f, b.rechts * 1.85f + b.vor * 0.55f, gegner);
-                else if (bekannterBau == Bauwerk.Dorf) { Kulisse(Vorlage(true), 3f, Mass.Haus * 3f, b.rechts * 1.95f + b.vor * 0.85f, gegner); Kulisse(Vorlage(true), 2.6f, Mass.Haus * 2.6f, b.rechts * 2.05f - b.vor * 0.55f, gegner); }
+                if (bekannterBau == Bauwerk.Burg) Kulisse(Katalog.Da != null ? Katalog.Da.burg : null, 2.1f, Mass.Burg * 2.1f, b.rechts * 1.45f + b.vor * 1.55f, gegner);
+                else if (bekannterBau == Bauwerk.Dorf) { Kulisse(Vorlage(true), 3f, Mass.Haus * 3f, b.rechts * 0.75f + b.vor * 1.95f, gegner); Kulisse(Vorlage(true), 2.6f, Mass.Haus * 2.6f, b.rechts * 2.0f + b.vor * 1.15f, gegner); }
             }
 
             // 1. Hologramm auf
@@ -133,14 +140,14 @@ namespace Spiele.Inselreiche
             if (gegenDrache) { drache.Stelle(Haltung.Bruellen); Klang.Spiel(Ton.Bruellen, 0.9f, b.kreis); }
 
             // 2. Angreifer würfelt
-            Vector3 kamera = wurfBlick + (Vector3.up * 0.694f - b.vor * 0.72f) * 11.6f;
-            Blickpunkt = wurfBlick; BlickAbstand = 11.6f;
-            const float halb = 2.02f;
-            float tief = KampfbildBuehne.TablettTief - 0.12f;
-            wurfAn = new WuerfelWurf(wurzel, b.tablett - b.rechts * 2.18f, b.rechts, b.vor, halb, tief, an, team, true);
+            Schau(0.98f, 7.0f); // Kreis in der Mitte, Tablett im unteren Drittel
+            Vector3 zurKamera = (Kamera - Blickpunkt).normalized;
+            const float halb = 1.62f;
+            float tief = KampfbildBuehne.TablettTief - 0.06f;
+            wurfAn = new WuerfelWurf(wurzel, b.tablett - b.rechts * 1.74f, b.rechts, b.tablettVor, b.tablettHoch, halb, tief, an, team, true);
             yield return MitBuehne(wurfAn.Rolle(tempo, licht));
             if (gegenDrache) drache.Stelle(Haltung.Wach);
-            yield return MitBuehne(wurfAn.Ordne(tempo, kamera));
+            yield return MitBuehne(wurfAn.Ordne(tempo, zurKamera));
 
             // 3. Verteidiger würfelt
             if (ab.Length > 0)
@@ -148,13 +155,18 @@ namespace Spiele.Inselreiche
                 if (warteAbwehr != null)
                 {
                     IEnumerator warte = warteAbwehr();
-                    if (warte != null) yield return warte;
+                    if (warte != null)
+                    {
+                        Schau(1.75f, 8.2f); // Unten steht die Aufforderung: Tablett darüber heben
+                        yield return warte;
+                        Schau(0.98f, 7.0f);
+                    }
                 }
                 if (gegenDrache) { drache.Stelle(Haltung.Bruellen); Klang.Spiel(Ton.Grollen, 1f, b.kreis); }
-                wurfAb = new WuerfelWurf(wurzel, b.tablett + b.rechts * 2.18f, b.rechts, b.vor, halb, tief, ab, gegenDrache ? Wuerfel.Drache : 1 - team, false);
+                wurfAb = new WuerfelWurf(wurzel, b.tablett + b.rechts * 1.74f, b.rechts, b.tablettVor, b.tablettHoch, halb, tief, ab, gegenDrache ? Wuerfel.Drache : 1 - team, false);
                 yield return MitBuehne(wurfAb.Rolle(tempo, gegner));
                 if (gegenDrache) drache.Stelle(Haltung.Wach);
-                yield return MitBuehne(wurfAb.Ordne(tempo, kamera));
+                yield return MitBuehne(wurfAb.Ordne(tempo, zurKamera));
             }
 
             // 4. Auszählen: Schilde löschen Schwerter, erst die einen, dann die anderen
@@ -162,7 +174,7 @@ namespace Spiele.Inselreiche
             if (wurfAb != null) yield return Zaehle(wurfAb, wurfAn, gegner, licht, tempo);
 
             // 5. Kampf der Lichtfiguren
-            Blickpunkt = kampfBlick; BlickAbstand = 9f;
+            Schau(-0.08f, 5.9f);
             WuerfelWurf w1 = wurfAn, w2 = wurfAb;
             yield return Lauf(0.3f / tempo, k => { b.Oeffne(1f, 1f - k); w1.Groesse(1f - k); w2?.Groesse(1f - k); });
             w1.Weg(); w2?.Weg();
@@ -174,14 +186,24 @@ namespace Spiele.Inselreiche
             yield return Lauf(0.4f / tempo, k => { b.Oeffne(1f - k, 0f); Zeichne(1f - Mathf.Clamp01(k * 1.3f)); });
         }
 
+        /// <summary>Kamera so, dass der Kreis hoehe Einheiten über der Bildmitte liegt.</summary>
+        void Schau(float hoehe, float abstand)
+        {
+            float w = BlickNeigung * Mathf.Deg2Rad;
+            Blickpunkt = buehne.kreis - (Vector3.up * Mathf.Cos(w) + buehne.vor * Mathf.Sin(w)) * hoehe;
+            BlickAbstand = abstand;
+        }
+
+        Vector3 Kamera { get { float w = BlickNeigung * Mathf.Deg2Rad; return Blickpunkt + (Vector3.up * Mathf.Sin(w) - buehne.vor * Mathf.Cos(w)) * BlickAbstand; } }
+
         void Stelle(List<KampfbildFigur> liste, int zahl, float x, Vector3 blick, Color farbe)
         {
             KampfbildBuehne b = buehne;
             for (int i = 0; i < zahl; i++)
             {
-                var f = new KampfbildFigur(wurzel, Vorlage(false), 3f, Mass.Ritter * 3f, farbe, 330f, 0.38f, false);
+                var f = new KampfbildFigur(wurzel, Vorlage(false), 3.5f, Mass.Ritter * 3.5f, farbe, 300f, 0.35f, false);
                 float reihe = i - (zahl - 1) * 0.5f, eng = zahl > 3 ? 0.62f : 0.92f;
-                f.platz = b.kreis + b.rechts * (x + reihe * 0.5f) + b.vor * (reihe * eng); // schräge Reihe, damit sich niemand verdeckt
+                f.platz = b.kreis + b.rechts * (x + reihe * 0.62f) + b.vor * (reihe * eng); // schräge Reihe, damit sich niemand verdeckt
                 f.lage = Quaternion.LookRotation(blick);
                 f.t.SetPositionAndRotation(f.platz, f.lage);
                 f.Zeichne(0f);
@@ -191,7 +213,7 @@ namespace Spiele.Inselreiche
 
         void Kulisse(GameObject vorlage, float mass, float hoehe, Vector3 versatz, Color farbe)
         {
-            var f = new KampfbildFigur(wurzel, vorlage, mass, hoehe, farbe, 130f, 0.22f, true);
+            var f = new KampfbildFigur(wurzel, vorlage, mass, hoehe, farbe, 170f, 0.25f, true);
             f.t.SetPositionAndRotation(buehne.kreis + versatz, Quaternion.LookRotation(-buehne.rechts));
             f.Zeichne(0f);
             kulisse.Add(f);
@@ -208,8 +230,8 @@ namespace Spiele.Inselreiche
 
         void DrachenGlanz(float auf, float blitz)
         {
-            float y = auf >= 0.999f ? 999f : buehne.kreis.y + auf * 3.2f;
-            foreach (Renderer r in drache.bilder) { if (r == null) continue; r.enabled = auf > 0.01f; Effekt.Holo(r, Color.Lerp(DrachenLicht, Color.white, blitz * 0.6f), 300f * (1f + blitz * 2f), y, -999f, 0.42f, 0.6f); }
+            float y = auf >= 0.999f ? 999f : buehne.kreis.y + auf * 3.4f;
+            foreach (Renderer r in drache.bilder) { if (r == null) continue; r.enabled = auf > 0.01f; Effekt.Holo(r, Color.Lerp(DrachenLicht, Color.white, blitz * 0.6f), 290f * (1f + blitz * 1.4f), y, -999f, 0.4f, 0.75f, 0.34f); }
         }
 
         /// <summary>Lässt die Bühne weiter leuchten und die Figuren atmen, während die Würfel laufen.</summary>
@@ -281,7 +303,7 @@ namespace Spiele.Inselreiche
                     {
                         Vector3 p = (zielA[i % zielA.Length] + zielV[i % zielV.Length]) * 0.5f + Vector3.up * (0.75f + Random.Range(-0.15f, 0.2f));
                         Effekt.Funken(p, Gold, 12, 2.6f, 0.45f);
-                        Hieb(p, links ? 1f : -1f, links ? Mass.TeamLicht[Mathf.Clamp(e.team, 0, 1)] : Mass.TeamLicht[1 - Mathf.Clamp(e.team, 0, 1)], tempo);
+                        Hieb(p, links ? 1f : -1f, links ? KampfLicht[Mathf.Clamp(e.team, 0, 1)] : KampfLicht[1 - Mathf.Clamp(e.team, 0, 1)], tempo);
                     }
                     b.Stoss(Gold, 0.9f, 0.18f / tempo);
                     Klang.Spiel(links ? Ton.Treffer : Ton.Block, 0.8f, mitte);
@@ -297,14 +319,14 @@ namespace Spiele.Inselreiche
 
             // Sieger
             List<KampfbildFigur> sieger = e.gewonnen ? angreifer : Uebrig(verteidiger) > 0 ? verteidiger : null;
-            Color jubel = e.gewonnen ? Mass.TeamLicht[Mathf.Clamp(e.team, 0, 1)] : Mass.TeamLicht[1 - Mathf.Clamp(e.team, 0, 1)];
+            Color jubel = e.gewonnen ? KampfLicht[Mathf.Clamp(e.team, 0, 1)] : KampfLicht[1 - Mathf.Clamp(e.team, 0, 1)];
             if (sieger != null) yield return Jubel(sieger, jubel, tempo);
             else yield return Lauf(0.3f / tempo, k => b.Oeffne(1f, 0f));
         }
 
         static int Uebrig(List<KampfbildFigur> l) { int n = 0; foreach (KampfbildFigur f in l) if (!f.gefallen) n++; return n; }
 
-        Vector3 Treff(int i, int zahl, float x) => buehne.kreis + buehne.rechts * (x + (i - (zahl - 1) * 0.5f) * 0.45f) + buehne.vor * ((i - (zahl - 1) * 0.5f) * (zahl > 3 ? 0.6f : 0.85f));
+        Vector3 Treff(int i, int zahl, float x) => buehne.kreis + buehne.rechts * (x + (i - (zahl - 1) * 0.5f) * 0.55f) + buehne.vor * ((i - (zahl - 1) * 0.5f) * (zahl > 3 ? 0.6f : 0.85f));
 
         static void Renne(List<KampfbildFigur> liste, Vector3[] ziel, float k)
         {
@@ -338,7 +360,7 @@ namespace Spiele.Inselreiche
         {
             if (tote.Count == 0) yield break;
             Klang.Spiel(Ton.Fallen, 1f, buehne.kreis);
-            foreach (KampfbildFigur f in tote) { f.gefallen = true; Effekt.Ring(f.t.position + Vector3.up * 0.05f, Color.white, 0.6f, 0.5f / tempo); }
+            foreach (KampfbildFigur f in tote) { f.gefallen = true; Effekt.Ring(f.t.position + Vector3.up * 0.05f, new Color(0.5f, 0.55f, 0.6f), 0.6f, 0.5f / tempo); }
             yield return Lauf(0.55f / tempo, k =>
             {
                 buehne.Oeffne(1f, 0f);
@@ -390,19 +412,16 @@ namespace Spiele.Inselreiche
             // Der Drache faucht, danach fallen die Verluste
             drache.Stelle(Haltung.Feuer);
             Klang.Spiel(Ton.Feuer, 1f, b.kreis);
-            float rest = 0f;
-            yield return Lauf(0.75f / tempo, k =>
+            var strahl = new EffektFeuerstrahl(wurzel, 0.7f);
+            yield return Lauf(0.85f / tempo, k =>
             {
                 b.Oeffne(1f, 0f);
-                rest += Time.deltaTime * 130f * tempo;
-                Vector3 maul = drache.Maul;
-                for (; rest > 1f; rest -= 1f)
-                {
-                    Vector3 z = ziel[Random.Range(0, ziel.Length)] + Vector3.up * 0.5f - maul;
-                    Effekt.Flamme(maul, (z + Random.insideUnitSphere * 0.45f) / 0.34f, Random.Range(0.22f, 0.5f), 0.40f);
-                }
+                // Der Strahl streicht über die Reihe der Angreifer
+                Vector3 z = Vector3.Lerp(ziel[0], ziel[ziel.Length - 1], 0.5f - 0.5f * Mathf.Cos(k * Mathf.PI * 2f)) + Vector3.up * 0.45f;
+                strahl.Setze(drache.Maul, z, Mathf.Clamp01(Mathf.Min(k * 8f, (1f - k) * 6f)), 170f * tempo);
                 Schlage(angreifer, ziel, -0.3f * Mathf.Sin(k * Mathf.PI));
             });
+            strahl.Weg();
             var tote = new List<KampfbildFigur>();
             for (int i = 0; i < Mathf.Min(e.verluste, angreifer.Count); i++) tote.Add(angreifer[i]);
             yield return Zerfall(tote, tempo);
@@ -414,17 +433,17 @@ namespace Spiele.Inselreiche
             {
                 bool sitzt = s < e.verluste2;
                 Vector3 p = brust + Random.insideUnitSphere * 0.35f;
-                Hieb(p - b.rechts * 0.2f, 1f, Mass.TeamLicht[Mathf.Clamp(e.team, 0, 1)], tempo);
+                Hieb(p - b.rechts * 0.2f, 1f, KampfLicht[Mathf.Clamp(e.team, 0, 1)], tempo);
                 Effekt.Funken(p, sitzt ? Gold : DrachenLicht, sitzt ? 40 : 12, sitzt ? 3.4f : 1.8f, 0.6f);
                 if (sitzt) { Effekt.Staub(p, 0.4f, DrachenLicht, 26, 1.2f); b.Stoss(Gold, 1.6f, 0.3f / tempo); }
                 Klang.Spiel(sitzt ? Ton.Treffer : Ton.Block, 1f, p);
-                yield return Lauf(0.32f / tempo, k => { float w = Mathf.Sin(k * Mathf.PI); b.Oeffne(1f, 0f); Lebende(ziel, w); DrachenGlanz(1f, sitzt ? 1f - k : 0f); drache.wurzel.position = b.kreis + b.rechts * (1.5f + (sitzt ? 0.12f * w : 0f)); });
+                yield return Lauf(0.32f / tempo, k => { float w = Mathf.Sin(k * Mathf.PI); b.Oeffne(1f, 0f); Lebende(ziel, w); DrachenGlanz(1f, sitzt ? 1f - k : 0f); drache.wurzel.position = b.kreis + b.vor * 0.25f + b.rechts * (1.45f + (sitzt ? 0.12f * w : 0f)); });
             }
             Klang.Spiel(Ton.Bruellen, e.gewonnen ? 0.5f : 1f, b.kreis);
             if (e.gewonnen)
             {
                 drache.Stelle(Haltung.Schlaf);
-                yield return Jubel(angreifer, Mass.TeamLicht[Mathf.Clamp(e.team, 0, 1)], tempo);
+                yield return Jubel(angreifer, KampfLicht[Mathf.Clamp(e.team, 0, 1)], tempo);
             }
             else
             {
