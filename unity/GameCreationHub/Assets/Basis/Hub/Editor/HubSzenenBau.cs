@@ -17,6 +17,8 @@ namespace Basis.Hub.Editor
         public string hdri = null;
         /// <summary>Helligkeit des Bild-Himmels in Blendenstufen (EV), nur mit hdri.</summary>
         public float hdriBelichtung = 12f;
+        /// <summary>Beleuchtungsstärke des Bild-Himmels in Lux, über 0 gilt sie statt hdriBelichtung. Tiefe Sonne etwa 4000, Mittag 20000.</summary>
+        public float hdriLux = 0f;
         /// <summary>Drehung des Bild-Himmels in Grad, damit seine Sonne zum Licht passt.</summary>
         public float hdriDrehung = 0f;
         /// <summary>Farbe des fernen Bodens unter dem Horizont.</summary>
@@ -53,6 +55,18 @@ namespace Basis.Hub.Editor
         public float bewegungsunschaerfe = 0.25f;
     }
 
+    /// <summary>Eine Schicht für <see cref="HubSzenenBau.BodenGemisch"/>.</summary>
+    public sealed class BodenLage
+    {
+        public string ordner;
+        public float kachelMeter = 2f, glaette = 0.8f, normalStaerke = 1f;
+        public Color toenung = Color.white;
+        public BodenLage(string ordner, float kachelMeter, Color? toenung = null, float glaette = 0.8f, float normalStaerke = 1f)
+        {
+            this.ordner = ordner; this.kachelMeter = kachelMeter; this.toenung = toenung ?? Color.white; this.glaette = glaette; this.normalStaerke = normalStaerke;
+        }
+    }
+
     /// <summary>
     /// Bausteine für Szenen aus Code ([HubSzene]). Alle Maße in Metern, X = Ost, Y = oben, Z = Nord.
     /// "fuss" ist immer die Mitte der Unterseite. Alles, was hier entsteht, liegt in Assets/Spiele/&lt;slug&gt;/Erzeugt
@@ -75,6 +89,7 @@ namespace Basis.Hub.Editor
             Spielordner = "Assets/Spiele/" + slug;
             fertig.Clear();
             hinweise.Clear();
+            vorlagen.Clear();
         }
 
         public static void Hinweis(string text)
@@ -155,7 +170,8 @@ namespace Basis.Hub.Editor
                 umgebung.skyType.Override((int)SkyType.HDRI);
                 var himmel = Teil<HDRISky>(p);
                 himmel.hdriSky.Override(bild);
-                himmel.skyIntensityMode.Override(SkyIntensityMode.Exposure);
+                himmel.skyIntensityMode.Override(w.hdriLux > 0f ? SkyIntensityMode.Lux : SkyIntensityMode.Exposure);
+                himmel.desiredLuxValue.Override(Mathf.Max(1f, w.hdriLux));
                 himmel.exposure.Override(w.hdriBelichtung);
                 himmel.rotation.Override(Mathf.Repeat(w.hdriDrehung, 360f));
             }
@@ -305,10 +321,11 @@ namespace Basis.Hub.Editor
                 Hinweis("Himmelsbild " + pfad + " fehlt, der berechnete Himmel springt ein");
                 return null;
             }
-            if (imp.textureShape != TextureImporterShape.TextureCube || imp.maxTextureSize != 2048)
+            // Ein Himmel, den schon ein anderes Spiel eingestellt hat, bleibt, wie er ist: Sonst stellen ihn sich beide bei jedem Bau gegenseitig um.
+            if (imp.textureShape != TextureImporterShape.TextureCube)
             {
                 imp.textureShape = TextureImporterShape.TextureCube;
-                imp.maxTextureSize = 2048;
+                imp.maxTextureSize = 4096;
                 imp.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Cubemap>(pfad);
@@ -391,18 +408,18 @@ namespace Basis.Hub.Editor
             m.SetFloat("_Metallic", metall);
             m.SetFloat("_Smoothness", 0.3f * glaette);
 
-            string farbe = Finde(quelle, "color", "albedo", "basecolor", "diff", "diffuse");
+            string farbe = Finde(quelle, FarbArten);
             if (farbe == null) Hinweis("Kein Farbbild (color.jpg) in " + quelle + ", das Material " + name + " bleibt einfarbig");
             else m.SetTexture("_BaseColorMap", Bild(farbe, TextureImporterType.Default, true));
             float n = 1f / Mathf.Max(0.01f, kachelMeter);
             m.SetTextureScale("_BaseColorMap", new Vector2(n, n));
 
-            string normal = Finde(quelle, "normal", "nor_gl", "normalgl", "nor");
+            string normal = Finde(quelle, NormalArten);
             m.SetTexture("_NormalMap", normal == null ? null : Bild(normal, TextureImporterType.NormalMap, false));
             m.SetFloat("_NormalScale", normalStaerke);
 
             Texture2D maske = MaskenBild(name, Finde(quelle, "rough", "roughness"), Finde(quelle, "ao", "ambientocclusion"),
-                Finde(quelle, "metal", "metallic", "metalness"), metall);
+                Finde(quelle, "metal", "metallic", "metalness"), metall, Finde(quelle, "arm"));
             m.SetTexture("_MaskMap", maske);
             if (maske != null)
             {
@@ -456,9 +473,58 @@ namespace Basis.Hub.Editor
             Material m = HoleMaterial(name);
             m.SetColor("_BaseColor", Color.white);
             m.SetTexture("_BaseColorMap", Bild(pfad, TextureImporterType.Default, true));
-            m.SetFloat("_Smoothness", 0.25f);
+            // Fast matt: Mit Glanz spiegeln die nach oben gerichteten Normalen den Himmel und die Wiese wird blau.
+            m.SetFloat("_Smoothness", 0.06f);
+            Durchscheinend(m, 0.5f);
             m.SetFloat("_DoubleSidedEnable", 1f);
             m.SetFloat("_DoubleSidedNormalMode", 2f); // Rückseite behält die Richtung nach oben
+            return Speichere(m);
+        }
+
+        /// <summary>
+        /// Boden aus bis zu vier Lagen, die ineinander übergehen (HDRP/LayeredLit), für ein Gelände aus <see cref="Boden"/> mit denselben Maßen.
+        /// anteile(x, z) gibt die Deckung der oberen Lagen: r = zweite, g = dritte, b = vierte; der Rest zeigt die erste.
+        /// </summary>
+        public static Material BodenGemisch(string name, float breite, float laenge, Func<float, float, Color> anteile, params BodenLage[] lagen)
+        {
+            if (lagen.Length < 2 || lagen.Length > 4) throw new ArgumentException("BodenGemisch braucht zwei bis vier Lagen");
+            const int n = 2048;
+            var farben = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    Color c = anteile(((x + 0.5f) / n - 0.5f) * breite, ((y + 0.5f) / n - 0.5f) * laenge);
+                    c.a = 1f; // Lage 1 darf überall sein
+                    farben[y * n + x] = c;
+                }
+            var bild = new Texture2D(n, n, TextureFormat.RGBA32, false);
+            bild.SetPixels32(farben);
+            string pfad = SchreibePng(name + "_lagen", bild);
+            UnityEngine.Object.DestroyImmediate(bild);
+
+            Material m = HoleMaterial(name, "HDRP/LayeredLit");
+            m.SetFloat("_LayerCount", lagen.Length);
+            m.SetTexture("_LayerMaskMap", Bild(pfad, TextureImporterType.Default, false));
+            m.SetFloat("_UVBlendMask", 0f);
+            m.SetColor("_UVMappingMaskBlendMask", new Color(1f, 0f, 0f, 0f));
+            m.SetTextureScale("_LayerMaskMap", new Vector2(1f / breite, 1f / laenge));
+            m.SetTextureOffset("_LayerMaskMap", new Vector2(0.5f, 0.5f));
+            for (int i = 0; i < lagen.Length; i++)
+            {
+                BodenLage l = lagen[i];
+                string quelle = Voll(l.ordner);
+                string farbe = Finde(quelle, FarbArten), normal = Finde(quelle, NormalArten);
+                if (farbe == null) Hinweis("Kein Farbbild in " + quelle + ", die Lage " + (i + 1) + " von " + name + " bleibt einfarbig");
+                else m.SetTexture("_BaseColorMap" + i, Bild(farbe, TextureImporterType.Default, true));
+                if (normal != null) m.SetTexture("_NormalMap" + i, Bild(normal, TextureImporterType.NormalMap, false));
+                m.SetTexture("_MaskMap" + i, MaskenBild(name + "_" + (i + 1), Finde(quelle, "rough", "roughness"), Finde(quelle, "ao", "ambientocclusion"), null, 0f, Finde(quelle, "arm")));
+                m.SetTextureScale("_BaseColorMap" + i, Vector2.one / Mathf.Max(0.01f, l.kachelMeter));
+                m.SetColor("_BaseColor" + i, l.toenung);
+                m.SetFloat("_NormalScale" + i, l.normalStaerke);
+                m.SetFloat("_SmoothnessRemapMin" + i, 0f);
+                m.SetFloat("_SmoothnessRemapMax" + i, Mathf.Clamp01(l.glaette));
+                m.SetFloat("_UVBase" + i, 0f);
+            }
             return Speichere(m);
         }
 
@@ -468,11 +534,11 @@ namespace Basis.Hub.Editor
             return Directory.Exists(Platte(Voll(ordner)));
         }
 
-        static Material HoleMaterial(string name)
+        static Material HoleMaterial(string name, string shader = "HDRP/Lit")
         {
             string pfad = Erzeugtordner + "/Material/" + Dateiname(name) + ".mat";
-            Shader lit = Shader.Find("HDRP/Lit");
-            if (lit == null) throw new InvalidOperationException("Der Shader HDRP/Lit fehlt.");
+            Shader lit = Shader.Find(shader);
+            if (lit == null) throw new InvalidOperationException("Der Shader " + shader + " fehlt.");
             var m = AssetDatabase.LoadAssetAtPath<Material>(pfad);
             if (m == null)
             {
@@ -500,25 +566,47 @@ namespace Basis.Hub.Editor
             return m;
         }
 
-        static string Finde(string ordner, params string[] arten)
+        static readonly string[] FarbArten = { "color", "farbe", "albedo", "basecolor", "diff", "diffuse" };
+        static readonly string[] NormalArten = { "normal", "nor_gl", "normalgl", "normal_gl", "nor" };
+
+        /// <summary>Bilddateien eines Ordners (auch in textures/) als "Pfad im Projekt" → "Name ohne Endung und ohne _2k".</summary>
+        static List<KeyValuePair<string, string>> Bilder(string ordner)
         {
-            string platte = Platte(ordner);
-            if (!Directory.Exists(platte)) { Hinweis("Der Ordner " + ordner + " fehlt"); return null; }
-            string[] dateien = Directory.GetFiles(platte).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
-            foreach (string art in arten)
-                foreach (string d in dateien)
+            var liste = new List<KeyValuePair<string, string>>();
+            if (!Directory.Exists(Platte(ordner))) { Hinweis("Der Ordner " + ordner + " fehlt"); return liste; }
+            foreach (string o in new[] { ordner, ordner + "/textures" })
+            {
+                if (!Directory.Exists(Platte(o))) continue;
+                foreach (string d in Directory.GetFiles(Platte(o)).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal))
                 {
                     string endung = Path.GetExtension(d).ToLowerInvariant();
                     if (endung != ".jpg" && endung != ".jpeg" && endung != ".png") continue;
                     string kern = Path.GetFileNameWithoutExtension(d).ToLowerInvariant();
-                    if (kern == art || kern.EndsWith("_" + art, StringComparison.Ordinal) || kern.EndsWith("-" + art, StringComparison.Ordinal))
-                        return ordner + "/" + d;
+                    foreach (string stufe in new[] { "_1k", "_2k", "_4k" }) if (kern.EndsWith(stufe, StringComparison.Ordinal)) kern = kern.Substring(0, kern.Length - 3);
+                    liste.Add(new KeyValuePair<string, string>(o + "/" + d, kern));
                 }
+            }
+            return liste;
+        }
+
+        static string Finde(string ordner, params string[] arten)
+        {
+            return FindeSatz(Bilder(ordner), null, arten);
+        }
+
+        /// <summary>satz = Vorsatz der Dateinamen, wenn ein Ordner mehrere Materialien hat (fichte_zweige_farbe.png), sonst null.</summary>
+        static string FindeSatz(List<KeyValuePair<string, string>> bilder, string satz, params string[] arten)
+        {
+            foreach (string art in arten)
+                foreach (KeyValuePair<string, string> b in bilder)
+                    if (satz != null ? b.Value == satz + "_" + art
+                        : b.Value == art || b.Value.EndsWith("_" + art, StringComparison.Ordinal) || b.Value.EndsWith("-" + art, StringComparison.Ordinal))
+                        return b.Key;
             return null;
         }
 
         /// <summary>Lädt ein Bild und stellt den Import passend ein (Datenbilder ohne Farbraum).</summary>
-        static Texture2D Bild(string pfad, TextureImporterType art, bool farbe)
+        static Texture2D Bild(string pfad, TextureImporterType art, bool farbe, bool ausstanzen = false)
         {
             if (!(AssetImporter.GetAtPath(pfad) is TextureImporter imp))
             {
@@ -528,12 +616,15 @@ namespace Basis.Hub.Editor
             }
             // Unity schaltet sRGB bei Normalen-Bildern selbst ab.
             bool passt = imp.textureType == art && imp.anisoLevel == 8 && imp.maxTextureSize == 2048 && imp.mipmapEnabled
-                && imp.wrapMode == TextureWrapMode.Repeat && (art == TextureImporterType.NormalMap || imp.sRGBTexture == farbe);
+                && imp.mipMapsPreserveCoverage == ausstanzen && imp.wrapMode == TextureWrapMode.Repeat && (art == TextureImporterType.NormalMap || imp.sRGBTexture == farbe);
             if (!passt)
             {
                 imp.textureType = art;
                 if (art != TextureImporterType.NormalMap) imp.sRGBTexture = farbe;
                 imp.mipmapEnabled = true;
+                // Sonst werden ausgestanzte Blätter in der Ferne immer dünner.
+                imp.mipMapsPreserveCoverage = ausstanzen;
+                imp.alphaTestReferenceValue = 0.4f;
                 imp.anisoLevel = 8;
                 imp.maxTextureSize = 2048;
                 imp.wrapMode = TextureWrapMode.Repeat;
@@ -543,8 +634,9 @@ namespace Basis.Hub.Editor
         }
 
         /// <summary>HDRP-Maske: R = Metall, G = Umgebungsschatten, B = Detail, A = Glätte (Gegenteil von Rauheit).</summary>
-        static Texture2D MaskenBild(string name, string rauh, string ao, string metall, float metallWert)
+        static Texture2D MaskenBild(string name, string rauh, string ao, string metall, float metallWert, string arm = null)
         {
+            if (arm != null && rauh == null) rauh = arm; else arm = null; // arm = Schatten, Rauheit, Metall in einem Bild
             if (rauh == null && ao == null && metall == null) return null;
             string ziel = Erzeugtordner + "/Material/" + Dateiname(name) + "_maske_m"
                 + Mathf.RoundToInt(Mathf.Clamp01(metallWert) * 100f).ToString(CultureInfo.InvariantCulture) + ".png";
@@ -562,9 +654,10 @@ namespace Basis.Hub.Editor
                 for (int y = 0; y < h; y++)
                     for (int x = 0; x < b; x++)
                     {
-                        byte rau = r == null ? (byte)180 : r[y * rh / h * rb + x * rb / b].r;
-                        byte occ = a == null ? (byte)255 : a[y * ah / h * ab + x * ab / b].r;
-                        byte met = m == null ? festMetall : m[y * mh / h * mb + x * mb / b].r;
+                        Color32 rc = r == null ? new Color32(180, 180, 180, 255) : r[y * rh / h * rb + x * rb / b];
+                        byte rau = arm != null ? rc.g : rc.r;
+                        byte occ = arm != null ? rc.r : a == null ? (byte)255 : a[y * ah / h * ab + x * ab / b].r;
+                        byte met = arm != null ? rc.b : m == null ? festMetall : m[y * mh / h * mb + x * mb / b].r;
                         aus[y * b + x] = new Color32(met, occ, 128, (byte)(255 - rau));
                     }
                 var bild = new Texture2D(b, h, TextureFormat.RGBA32, false);
@@ -689,6 +782,48 @@ namespace Basis.Hub.Editor
             c.sharedMesh = netz;
             c.convex = true;
             return fest ? Fest(go) : go;
+        }
+
+        /// <summary>
+        /// Alte Mauer von Fußpunkt zu Fußpunkt mit gebrochener Krone, Textur läuft ohne Stoß durch, mit Kollision.
+        /// hoehe(m) = Höhe über dem Fuß nach m Metern. bruch = wie stark die Krone Stein für Stein springt (0 = glatt).
+        /// </summary>
+        public static GameObject Mauer(string name, Vector3 von, Vector3 bis, Func<float, float> hoehe, float dicke, Material material,
+            float bruch = 0.12f, int keim = 1, Transform eltern = null)
+        {
+            var zufall = new System.Random(keim);
+            float Z(float a, float b) => a + (b - a) * (float)zufall.NextDouble();
+            Vector3 strecke = bis - von;
+            float lang = strecke.magnitude, h2 = dicke * 0.5f;
+            var n = new NetzBau();
+            void Viereck(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normale, Func<Vector3, Vector2> t)
+            {
+                int i = n.Punkt(a, normale, t(a)), j = n.Punkt(b, normale, t(b)), k = n.Punkt(c, normale, t(c)), l = n.Punkt(d, normale, t(d));
+                n.Dreieck(i, j, k); n.Dreieck(i, k, l);
+            }
+            float vorher = 0f;
+            for (float x = 0f; x < lang - 0.001f;)
+            {
+                float x2 = lang - x < 0.4f ? lang : Mathf.Min(lang, x + (zufall.Next(4) == 0 ? Z(0.55f, 0.95f) : Z(0.16f, 0.42f)));
+                float h = Mathf.Max(0.05f, hoehe((x + x2) * 0.5f) + Z(-bruch, bruch));
+                // Vorder- und Rückseite, Krone; dazu die Stirnseite zum niedrigeren Nachbarn. Oben leicht schräg, kein Stein liegt gerade.
+                float s1 = Z(-0.03f, 0.03f) * Mathf.Min(1f, bruch * 10f), s2 = -s1;
+                Viereck(new Vector3(x, 0, -h2), new Vector3(x2, 0, -h2), new Vector3(x2, h + s2, -h2), new Vector3(x, h + s1, -h2), Vector3.back, v => new Vector2(v.x, v.y));
+                Viereck(new Vector3(x, 0, h2), new Vector3(x2, 0, h2), new Vector3(x2, h + s2, h2), new Vector3(x, h + s1, h2), Vector3.forward, v => new Vector2(-v.x + 0.7f, v.y));
+                Viereck(new Vector3(x, h + s1, -h2), new Vector3(x2, h + s2, -h2), new Vector3(x2, h + s2, h2), new Vector3(x, h + s1, h2), Vector3.up, v => new Vector2(v.x, v.z));
+                float unten = Mathf.Min(vorher, h + s1), oben = Mathf.Max(vorher, h + s1);
+                Vector3 seite = h + s1 > vorher ? Vector3.left : Vector3.right;
+                Viereck(new Vector3(x, unten, -h2), new Vector3(x, oben, -h2), new Vector3(x, oben, h2), new Vector3(x, unten, h2), seite, v => new Vector2(v.z, v.y));
+                vorher = h + s2;
+                x = x2;
+            }
+            Viereck(new Vector3(lang, 0, -h2), new Vector3(lang, vorher, -h2), new Vector3(lang, vorher, h2), new Vector3(lang, 0, h2), Vector3.right, v => new Vector2(v.z, v.y));
+
+            Mesh netz = Netz("mauer_" + name + "_" + Mass(von.x) + "_" + Mass(von.z) + "_" + Mass(bis.x) + "_" + Mass(bis.z), n.Fertig());
+            float winkel = Mathf.Atan2(-strecke.z, strecke.x) * Mathf.Rad2Deg;
+            GameObject go = Ding(name, netz, material, von, Quaternion.Euler(0f, winkel, 0f), eltern);
+            go.AddComponent<MeshCollider>().sharedMesh = netz;
+            return Fest(go);
         }
 
         /// <summary>Unregelmäßiger Stein. Gleicher Keim = gleiche Form. Zehn bis dreißig Prozent im Boden versenken.</summary>
@@ -828,11 +963,243 @@ namespace Basis.Hub.Editor
             return fest ? Fest(halter) : halter;
         }
 
+        /// <summary>
+        /// Macht aus einem Ordner (oder einer .fbx) mit Pflanzen, Bäumen oder Steinen Vorlagen für <see cref="Streuen"/> und <see cref="Setze"/>:
+        /// jede Spielart im Modell ist eine Vorlage, Mitte unten im Ursprung, mit Detailstufen. PNG-Farbbilder mit Durchsicht werden ausgestanzt.
+        /// weite = ab hier (Meter) verschwindet ein Stück der Größe 1. stamm > 0 = Kollision als Säule mit diesem Radius, fest = Kollision als Netz.
+        /// maxDreiecke > 0 lässt aufwendigere Spielarten weg (für Gras, das hundertfach steht).
+        /// Die Vorlagen räumt das Werkzeug nach dem Bauplan selbst weg.
+        /// </summary>
+        public static GameObject[] Sorten(string ordner, float weite = 60f, float stamm = 0f, bool fest = false, Color? toenung = null, float glaette = 0.6f, int maxDreiecke = 0)
+        {
+            string quelle = Voll(ordner);
+            bool einzeln = quelle.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
+            string bildOrdner = einzeln ? Path.GetDirectoryName(quelle).Replace('\\', '/') : quelle;
+            string[] dateien = einzeln ? new[] { quelle }
+                : Directory.Exists(Platte(quelle)) ? Directory.GetFiles(Platte(quelle), "*.fbx").Select(f => quelle + "/" + Path.GetFileName(f)).OrderBy(f => f, StringComparer.Ordinal).ToArray() : new string[0];
+            if (dateien.Length == 0) throw new InvalidOperationException("Kein 3D-Modell (.fbx) in " + quelle);
+
+            var fertigeSorten = new List<GameObject>();
+            foreach (string datei in dateien)
+            {
+                var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(datei);
+                if (fbx == null) throw new InvalidOperationException("Das Modell " + datei + " lässt sich nicht einlesen");
+                GameObject ganz = UnityEngine.Object.Instantiate(fbx);
+                foreach (LODGroup alt in ganz.GetComponentsInChildren<LODGroup>(true)) UnityEngine.Object.DestroyImmediate(alt);
+                MeshRenderer[] teile = ganz.GetComponentsInChildren<MeshRenderer>(true);
+                foreach (MeshRenderer r in teile)
+                    r.sharedMaterials = r.sharedMaterials.Select(x => SortenMaterial(bildOrdner, Path.GetFileNameWithoutExtension(datei), x == null ? "" : x.name, toenung, glaette)).ToArray();
+
+                // name_LOD0, name_LOD1 … gehören zusammen, alles andere ist eine eigene Spielart.
+                foreach (IGrouping<string, MeshRenderer> art in teile.GroupBy(r => System.Text.RegularExpressions.Regex.Replace(r.name, "_LOD[0-9]+$", "")).OrderBy(g => g.Key, StringComparer.Ordinal))
+                {
+                    MeshRenderer[] stufen = art.OrderBy(r => r.name, StringComparer.Ordinal).ToArray();
+                    if (maxDreiecke > 0 && Dreiecke(stufen[0]) > maxDreiecke) continue;
+                    // Schwere Modelle ohne Detailstufen: Unity rechnet welche, sonst kostet ein Stein in der Ferne so viel wie vorn.
+                    if (stufen.Length == 1 && Dreiecke(stufen[0]) > 2500)
+                    {
+                        var filter = stufen[0].GetComponent<MeshFilter>();
+                        string netzName = "sorte_" + art.Key.Replace("(Clone)", "");
+                        Mesh mitStufen = VonHeute(netzName);
+                        if (mitStufen == null)
+                        {
+                            Mesh kopie = UnityEngine.Object.Instantiate(filter.sharedMesh);
+                            try { MeshLodUtility.GenerateMeshLods(kopie, 5); }
+                            catch (Exception e) { Hinweis("Keine Detailstufen für " + art.Key + ": " + e.Message); }
+                            mitStufen = Netz(netzName, kopie);
+                        }
+                        filter.sharedMesh = mitStufen;
+                    }
+                    var halter = new GameObject(art.Key);
+                    Bounds b = stufen[0].bounds;
+                    halter.transform.position = new Vector3(b.center.x, b.min.y, b.center.z);
+                    foreach (MeshRenderer r in stufen) r.transform.SetParent(halter.transform, true);
+                    halter.transform.position = Vector3.zero;
+
+                    float groesse = Mathf.Max(b.size.x, b.size.y, b.size.z);
+                    float ende = Mathf.Clamp(groesse / (Mathf.Max(1f, weite) * 1.155f), 0.002f, 0.5f); // Bildhöhe bei 60 Grad
+                    var lod = halter.AddComponent<LODGroup>();
+                    lod.fadeMode = LODFadeMode.CrossFade;
+                    lod.animateCrossFading = false;
+                    lod.SetLODs(stufen.Select((r, i) =>
+                    {
+                        float hoch = i == stufen.Length - 1 ? ende : Mathf.Max(ende * (stufen.Length - i), 0.5f * Mathf.Pow(0.42f, i));
+                        return new LOD(hoch, new Renderer[] { r }) { fadeTransitionWidth = 0.15f };
+                    }).ToArray());
+                    lod.RecalculateBounds();
+
+                    if (stamm > 0f)
+                    {
+                        var k = halter.AddComponent<CapsuleCollider>();
+                        k.radius = stamm; k.height = Mathf.Max(b.size.y * 0.8f, stamm * 2f); k.center = new Vector3(0f, k.height * 0.5f, 0f);
+                    }
+                    else if (fest) stufen[0].gameObject.AddComponent<MeshCollider>().sharedMesh = stufen[0].GetComponent<MeshFilter>().sharedMesh;
+                    halter.SetActive(false);
+                    vorlagen.Add(halter);
+                    Debug.Log("Hub-Sorte " + art.Key + ": " + b.size.x.ToString("0.00") + " x " + b.size.y.ToString("0.00") + " x " + b.size.z.ToString("0.00") + " m, Dreiecke " + string.Join("/", stufen.Select(Dreiecke)));
+                    fertigeSorten.Add(halter);
+                }
+                UnityEngine.Object.DestroyImmediate(ganz);
+            }
+            return fertigeSorten.ToArray();
+        }
+
+        static long Dreiecke(MeshRenderer r)
+        {
+            Mesh m = r.GetComponent<MeshFilter>().sharedMesh;
+            long d = 0;
+            for (int i = 0; i < m.subMeshCount; i++) d += m.GetIndexCount(i) / 3;
+            return d;
+        }
+
+        static readonly List<GameObject> vorlagen = new List<GameObject>();
+
+        /// <summary>Räumt die Vorlagen aus <see cref="Sorten"/> weg. Das Werkzeug ruft das nach dem Bauplan auf.</summary>
+        public static void Beende()
+        {
+            foreach (GameObject v in vorlagen) if (v != null) UnityEngine.Object.DestroyImmediate(v);
+            vorlagen.Clear();
+        }
+
+        /// <summary>Material zu einem Material-Platz im Modell: sucht den passenden Bildersatz (fichte_zweige → fichte_zweige_farbe.png).</summary>
+        static Material SortenMaterial(string ordner, string datei, string platz, Color? toenung, float glaette)
+        {
+            List<KeyValuePair<string, string>> bilder = Bilder(ordner);
+            platz = platz.ToLowerInvariant();
+            string[] versuche = { platz, datei.ToLowerInvariant() + "_" + platz.Split('_').Last() };
+            string satz = versuche.FirstOrDefault(v => FindeSatz(bilder, v, FarbArten) != null);
+            string name = "sorte_" + Path.GetFileName(ordner) + (satz == null ? "" : "_" + satz) + (toenung == null ? "" : "_" + ColorUtility.ToHtmlStringRGB(toenung.Value));
+            string pfad = Erzeugtordner + "/Material/" + Dateiname(name) + ".mat";
+            if (!fertig.Add(pfad)) return AssetDatabase.LoadAssetAtPath<Material>(pfad);
+
+            Material m = HoleMaterial(name);
+            m.SetColor("_BaseColor", toenung ?? Color.white);
+            string farbe = FindeSatz(bilder, satz, FarbArten), normal = FindeSatz(bilder, satz, NormalArten);
+            if (farbe == null) Hinweis("Kein Farbbild für " + platz + " in " + ordner);
+            bool blatt = farbe != null && farbe.EndsWith(".png", StringComparison.OrdinalIgnoreCase);
+            if (farbe != null) m.SetTexture("_BaseColorMap", Bild(farbe, TextureImporterType.Default, true, blatt));
+            if (normal != null) m.SetTexture("_NormalMap", Bild(normal, TextureImporterType.NormalMap, false));
+            Texture2D maske = MaskenBild(name, FindeSatz(bilder, satz, "rough", "roughness"), FindeSatz(bilder, satz, "ao"), null, 0f, FindeSatz(bilder, satz, "arm"));
+            m.SetTexture("_MaskMap", maske);
+            m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_MetallicRemapMax", 0f);
+            m.SetFloat("_Smoothness", 0.3f * glaette);
+            m.SetFloat("_SmoothnessRemapMin", 0f);
+            m.SetFloat("_SmoothnessRemapMax", Mathf.Clamp01(glaette));
+            if (blatt)
+            {
+                m.SetFloat("_AlphaCutoffEnable", 1f);
+                m.SetFloat("_AlphaCutoff", 0.4f);
+                m.SetFloat("_DoubleSidedEnable", 1f);
+                m.SetFloat("_DoubleSidedNormalMode", 0f); // Rückseite dreht die Normale um
+                Durchscheinend(m, 0.35f);
+            }
+            return Speichere(m);
+        }
+
+        /// <summary>Licht scheint durch die Blätter: macht Wiese und Bäume gegen die Sonne lebendig. dicke 0 = viel, 1 = wenig.</summary>
+        static void Durchscheinend(Material m, float dicke)
+        {
+            var profil = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>("Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/FoliageDiffusionProfile.asset");
+            if (profil == null) return;
+            m.SetFloat("_MaterialID", 5f);
+            m.SetFloat("_TransmissionEnable", 1f);
+            m.SetFloat("_Thickness", dicke);
+            HDMaterial.SetDiffusionProfile(m, profil);
+        }
+
+        /// <summary>Stellt eine Vorlage aus <see cref="Sorten"/> auf. fuss = Mitte der Unterseite.</summary>
+        public static GameObject Setze(string name, GameObject sorte, Vector3 fuss, float drehung = 0f, float groesse = 1f, Transform eltern = null, Quaternion? lage = null)
+        {
+            GameObject go = UnityEngine.Object.Instantiate(sorte, eltern, false);
+            go.name = name;
+            go.SetActive(true);
+            go.transform.localPosition = fuss;
+            go.transform.localRotation = (lage ?? Quaternion.identity) * Quaternion.Euler(0f, drehung, 0f);
+            go.transform.localScale = Vector3.one * groesse;
+            return go;
+        }
+
+        /// <summary>
+        /// Legt etwas Langes (Stamm, Balken) so auf den Boden, dass es der Bodenform folgt und nirgends schwebt.
+        /// tiefer = wie viele Meter es zusätzlich einsinkt.
+        /// </summary>
+        public static GameObject Lege(string name, GameObject sorte, float x, float z, Func<float, float, float> hoehe,
+            float drehung = 0f, float groesse = 1f, float tiefer = 0.08f, Transform eltern = null)
+        {
+            GameObject go = Setze(name, sorte, new Vector3(x, hoehe(x, z), z), drehung, groesse, eltern);
+            var filter = go.GetComponentInChildren<MeshFilter>(true);
+            Vector3[] punkte = filter.sharedMesh.vertices;
+            const int stuecke = 10;
+            // Abstand der Unterseite zum Boden, Stück für Stück entlang der langen Seite.
+            float[] Luft(Vector3 entlang, out float halb)
+            {
+                Matrix4x4 m = filter.transform.localToWorldMatrix;
+                Vector3[] welt = punkte.Select(p => m.MultiplyPoint3x4(p)).ToArray();
+                float[] s = welt.Select(p => Vector3.Dot(p - go.transform.position, entlang)).ToArray();
+                float a = s.Min(), b = s.Max();
+                var luft = Enumerable.Repeat(float.MaxValue, stuecke).ToArray();
+                for (int i = 0; i < welt.Length; i++)
+                {
+                    int k = Mathf.Clamp((int)((s[i] - a) / Mathf.Max(0.001f, b - a) * stuecke), 0, stuecke - 1);
+                    luft[k] = Mathf.Min(luft[k], welt[i].y - hoehe(welt[i].x, welt[i].z));
+                }
+                halb = (b - a) * 0.5f;
+                return luft;
+            }
+            Quaternion yaw = Quaternion.Euler(0f, drehung, 0f);
+            float Laenge(Vector3 d) { Matrix4x4 m = filter.transform.localToWorldMatrix; float[] s = punkte.Select(p => Vector3.Dot(m.MultiplyPoint3x4(p), d)).ToArray(); return s.Max() - s.Min(); }
+            Vector3 achse = Laenge(yaw * Vector3.right) > Laenge(yaw * Vector3.forward) ? yaw * Vector3.right : yaw * Vector3.forward;
+            for (int runde = 0; runde < 2; runde++)
+            {
+                float[] luft = Luft(achse, out float halb);
+                float mittel = 0f, oben = 0f, unten = 0f; int zahl = 0;
+                for (int k = 0; k < stuecke; k++) if (luft[k] < 1000f) { mittel += luft[k]; zahl++; }
+                mittel /= Mathf.Max(1, zahl);
+                for (int k = 0; k < stuecke; k++)
+                    if (luft[k] < 1000f) { float t = ((k + 0.5f) / stuecke * 2f - 1f) * halb; oben += t * (luft[k] - mittel); unten += t * t; }
+                go.transform.rotation = Quaternion.AngleAxis(Mathf.Atan(oben / Mathf.Max(0.001f, unten)) * Mathf.Rad2Deg, Vector3.Cross(Vector3.up, achse)) * go.transform.rotation;
+            }
+            // Vier von fünf Stücken berühren den Boden: kleine Aststümpfe drücken sich hinein, statt alles hochzuhalten.
+            float[] rest = Luft(achse, out _).Where(l => l < 1000f).OrderBy(l => l).ToArray();
+            go.transform.position += Vector3.down * (rest[Mathf.Clamp(rest.Length * 4 / 5, 0, rest.Length - 1)] + tiefer);
+            return go;
+        }
+
+        /// <summary>
+        /// Verteilt Vorlagen aus <see cref="Sorten"/> auf einem Rechteck: höchstens eine je abstand × abstand Meter, zufällig versetzt und gedreht.
+        /// wo(x, z) = Wahrscheinlichkeit 0 bis 1. klein/gross = Größe, tiefer = Meter im Boden, anlehnen = 0 (aufrecht) bis 1 (liegt am Hang an).
+        /// </summary>
+        public static Transform Streuen(string name, GameObject[] sorten, Vector2 mitte, Vector2 groesse, float abstand,
+            Func<float, float, float> hoehe = null, Func<float, float, float> wo = null, float klein = 0.8f, float gross = 1.2f,
+            float tiefer = 0f, float anlehnen = 0f, bool schatten = true, int keim = 1)
+        {
+            hoehe = hoehe ?? ((x, z) => 0f);
+            Transform gruppe = Gruppe(name);
+            var zufall = new System.Random(keim);
+            float Z(float a, float b) => a + (b - a) * (float)zufall.NextDouble();
+            int nx = Mathf.Max(1, Mathf.FloorToInt(groesse.x / abstand)), nz = Mathf.Max(1, Mathf.FloorToInt(groesse.y / abstand));
+            for (int j = 0; j < nz; j++)
+                for (int i = 0; i < nx; i++)
+                {
+                    float x = mitte.x + (i + 0.5f - nx * 0.5f + Z(-0.45f, 0.45f)) * abstand, z = mitte.y + (j + 0.5f - nz * 0.5f + Z(-0.45f, 0.45f)) * abstand;
+                    GameObject sorte = sorten[zufall.Next(sorten.Length)];
+                    float dreh = Z(0f, 360f), g = Z(klein, gross), wurf = Z(0f, 1f);
+                    if (wo != null && wurf >= wo(x, z)) continue;
+                    const float e = 0.4f;
+                    var oben = new Vector3(hoehe(x - e, z) - hoehe(x + e, z), 2f * e, hoehe(x, z - e) - hoehe(x, z + e)).normalized;
+                    Quaternion lage = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, oben), anlehnen);
+                    GameObject go = Setze(sorte.name, sorte, new Vector3(x, hoehe(x, z) - tiefer * g, z), dreh, g, gruppe, lage);
+                    if (!schatten) foreach (Renderer r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+                }
+            return gruppe;
+        }
+
         /// <summary>Markiert ein Objekt samt Kindern als unbewegt (Zusammenfassen, Verdecken, Spiegelungen).</summary>
         public static GameObject Fest(GameObject go)
         {
-            const StaticEditorFlags f = StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic
-                | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic;
+            // Ohne BatchingStatic: Der GPU-Zeichner von HDRP (GPU Resident Drawer) fasst selbst zusammen und kann zusammengebackene Netze nicht nehmen.
+            const StaticEditorFlags f = StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic;
             foreach (Transform t in go.GetComponentsInChildren<Transform>(true)) GameObjectUtility.SetStaticEditorFlags(t.gameObject, f);
             return go;
         }
@@ -1065,7 +1432,7 @@ namespace Basis.Hub.Editor
                 int halme = zufall.Next(5, 9);
                 for (int k = 0; k < halme; k++)
                 {
-                    float w = Z(0f, Mathf.PI * 2f), h = halmHoehe * Z(0.55f, 1.25f), breit = Z(0.006f, 0.012f), bogen = h * Z(0.15f, 0.65f);
+                    float w = Z(0f, Mathf.PI * 2f), h = halmHoehe * Z(0.55f, 1.25f), breit = Z(0.0035f, 0.0075f), bogen = h * Z(0.15f, 0.65f);
                     var weg = new Vector3(Mathf.Cos(w), 0f, Mathf.Sin(w));
                     var quer = new Vector3(-weg.z, 0f, weg.x) * breit;
                     Vector3 a = fuss + weg * Z(0f, 0.05f), b = a + weg * (bogen * 0.35f) + Vector3.up * (h * 0.6f), c = a + weg * bogen + Vector3.up * h;
