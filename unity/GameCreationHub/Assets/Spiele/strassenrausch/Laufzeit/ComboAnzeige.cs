@@ -88,7 +88,7 @@ namespace Rausch
             if (seitSchlag < .9f)
             {   // der letzte Abschuss steigt neben der Zahl auf
                 float t = seitSchlag / .9f;
-                float neben = Breite("×" + combo.Stufe, 104 + 40 * hitze, Schnitt.Fett) + 26;
+                float neben = Breite("×" + combo.Stufe, g, Schnitt.Fett) + 26;
                 Text(x - neben, y + 18 - 44 * Aus(t), "+" + letztePunkte, 32, farbe.Mit(1 - t * t), Schnitt.Fett, Rand.Rechts, true);
             }
         }
