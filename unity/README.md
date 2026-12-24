@@ -23,13 +23,16 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 |---|---|---|
 | Gas / Bremse | W / S | RT / LT |
 | Lenken, in der Luft Whip | A / D | linker Stick |
-| In der Luft Nase hoch / runter | W / S | linker Stick |
-| Zurücklehnen · Handbremse | Umschalt · Leertaste | Stick zurück · – |
+| In der Luft Nase hoch / runter | W / S | rechter Stick |
+| Gewicht verlagern | Umschalt (hinten), Q / F | rechter Stick, auch seitlich |
+| Handbremse | Leertaste | – |
 | Trick (in der Luft halten) · Scrub | E · G | A · X |
 | Zurücksetzen · Neustart | R · N oder Rücktaste | B · Back |
-| Kamera · Regler · Pause | C · F2 · Esc | Y · – · Start |
+| Ego-Sicht · Regler · Pause | C · F2 · Esc | Y · – · Start |
 
-`Strecke.cs` plant Strecke und Gelände: Jeder Sprung wird so berechnet, dass man mit dem Tempo davor im Landehang ankommt. `Fahrwerk.cs` rechnet in festen 1/60-s-Schritten, Werte und Verfahren aus `src/kit/moto`. `Fahrtest.cs` lässt einen sauberen Bot und zwölf ungenaue Fahrer fahren und schreibt Rundenzeit, Stürze und Sprungweiten auf.
+`Strecke.cs` plant Strecke und Gelände: Jeder Sprung wird so berechnet, dass man mit vollem Gas im Landehang ankommt, gebremst wird nur für Kurven. `Fahrwerk.cs` rechnet in festen 1/60-s-Schritten, Werte und Verfahren aus `src/kit/moto`. `Fahrtest.cs` lässt einen sauberen Bot, vier Vollgas-Fahrer, Whips und zwölf ungenaue Fahrer laufen und schreibt Rundenzeit, Stürze und Landestellen auf. Nach jeder Änderung an Strecke oder Fahrwerk laufen lassen, geht auch ohne Unity: `dotnet run -c Release --project unity/werkzeuge/fahrtest`. In der Zeile `VOLLGAS` müssen „zu kurz“ und „zu weit“ 0 sein.
+
+`Helmsicht.cs` ist die Ego-Kamera: Augenpunkt fest am Motorrad, damit Lenker, Hände und Kotflügel immer im Bild sind. Wackeln und Unschärfe hängen am Regler „Kameraeffekte“ (0 = aus).
 
 ## Ohne Fenster (Unity = Pfad zum Editor, in `unity/GameCreationHub`)
 | Zweck | Häuserkampf | Motocross |

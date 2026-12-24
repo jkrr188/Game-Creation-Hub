@@ -6,7 +6,7 @@ using UnityEngine;
 /// Motorrad-Werte, bewährt aus dem Browser-Spiel (games/dreckflug-mx, bike: {…}). Tempo in m/s.
 [Serializable] public class MotorradWerte
 {
-    public float spitze = 40, leistung = 23, gas = .9f, bremse = 22, lenkung = 1.6f, grip = 16, schwerkraft = 9.81f, luftNicken = 15, luftDrehen = 8.5f, landehilfe = 3.2f, gewicht = 175;
+    public float spitze = 40, leistung = 23, gas = .9f, bremse = 22, lenkung = 1.6f, grip = 16, schwerkraft = 9.81f, luftNicken = 15, luftDrehen = 8.5f, landehilfe = 3.2f, gewicht = 175, sicht = 72, effekte = .6f; // die letzten zwei nur für die Ego-Sicht
     public MotorradWerte Kopie() => (MotorradWerte)MemberwiseClone();
     /// Längsbeschleunigung: Gasstellung bestimmt Kraft und Endtempo, dazu Hangabtrieb, Luft- und Rollwiderstand (auch für die Streckenplanung)
     public float Zug(float v, float g, float neigung, float top, float rollen) => Mathf.Max(-3, leistung * 175 / gewicht * (g - v / top)) - schwerkraft * Mathf.Sin(neigung) - v * Mathf.Abs(v) * .001f - Mathf.Clamp(v, -1, 1) * rollen;

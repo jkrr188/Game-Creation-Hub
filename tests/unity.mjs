@@ -30,7 +30,7 @@ check(D['waffen.json'].length === 9 && D['waffen.json'].every((w) => w.Name && w
   const std = Object.fromEntries([...lies('Laufzeit/Strecke.cs').match(/class MotorradWerte\s*\{\s*public float ([^;]+);/)[1].matchAll(/(\w+) = ([\d.]+)f?/g)].map(([, k, v]) => [k, +v]))
   const code = Object.fromEntries([...lies('Laufzeit/Motocross.cs').matchAll(/key = "([\w.]+)".*?faktor = ([\d.]+)f?, hol = w => w\.(\w+)/g)].map(([, key, f, feld]) => [key, std[feld] * f]))
   const hub = JSON.parse(lies('werte.json')).regler, falschW = hub.filter((r) => !(Math.abs(code[r.key] - r.wert) < 1e-6) || r.wert < r.min || r.wert > r.max)
-  check(hub.length === 10 && Object.keys(code).length === 10 && !falschW.length, `Motocross: ${hub.length} Hub-Regler passen zum Spiel${falschW.length ? ' – falsch: ' + falschW.map((r) => r.key) : ''}`)
+  check(hub.length === 12 && Object.keys(code).length === 12 && !falschW.length, `Motocross: ${hub.length} Hub-Regler passen zum Spiel${falschW.length ? ' – falsch: ' + falschW.map((r) => r.key) : ''}`)
 }
 
 console.log(fail ? `FEHLER (${fail})` : 'ALLES OK')

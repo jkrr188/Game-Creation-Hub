@@ -9,7 +9,10 @@ public class Fahrer : MonoBehaviour
     public Transform torso, kopf, lenkung; public Glied[] arme, beine;
     static readonly Vector3 SITZ = new(0, 1.0f, -.30f), STAND = new(0, 1.16f, -.22f), RASTE = new(.17f, .45f, -.10f), GRIFF = new(.325f, 1.165f, .225f);
     float stand, dab, raus, landen, whipW, dabSeite = 1, lean, gew; Transform bike;
-    void Awake() => bike = transform.parent;
+    /// Ego-Sicht: Von einem selbst bleiben Arme, Hände und Beine. Rumpf und Kopf werfen nur noch Schatten, die Schultern sitzen neben der Kamera
+    public bool ego; Renderer[] weg; bool versteckt;
+    void Awake() { bike = transform.parent; var l = new System.Collections.Generic.List<Renderer>(kopf.GetComponentsInChildren<Renderer>()); if (torso.TryGetComponent<Renderer>(out var r)) l.Add(r); if (transform.Find("Becken") is { } b) l.AddRange(b.GetComponentsInChildren<Renderer>()); weg = l.ToArray(); }
+    void Verstecke(bool v) { if (v == versteckt) return; versteckt = v; foreach (var r in weg) r.shadowCastingMode = v ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On; }
     public void Aufprall(float a) { landen = Mathf.Clamp(a / 9, .3f, 1.5f); if (a > 9) raus = 1; }
 
     static void Lege(Transform g, Vector3 von, Vector3 nach, Vector3 vorn)
@@ -27,7 +30,7 @@ public class Fahrer : MonoBehaviour
         float F(float k) => 1 - Mathf.Exp(-dt * k); landen = Mathf.Max(0, landen - dt * 3); raus = Mathf.Max(0, raus - dt * 1.6f); bool kurve = !l.luft && Mathf.Abs(l.lenk) > .45f && Mathf.Abs(l.tempo) < 20; float vt = Mathf.Abs(l.tempo);
         stand += ((!l.luft && (l.heben > .12f || l.rueck > .3f) ? 0 : l.luft ? .9f : vt > 11 && Mathf.Abs(l.lenk) < .35f ? 1 : 0) - stand) * F(5); dab += ((kurve ? 1 : 0) - dab) * F(6); if (kurve) dabSeite = Mathf.Sign(l.lenk); whipW += (Mathf.Clamp(l.whip / .8f, -1.25f, 1.25f) - whipW) * F(14);
         lean += (l.kipp * .35f - lean) * F(10); float druck = Mathf.Min(1, Mathf.Max(0, l.gabel + l.daempfer) * 2.2f + landen * .65f), nick = (l.luft ? -.12f : l.gas > .9f ? .15f : .04f) + druck * .12f - (l.gewicht * .27f + l.heben * .15f) * (1 - l.rueck) + l.rueck * .12f; gew += (Mathf.Max(l.gewicht, l.rueck * 1.3f) + .36f * l.brems - .16f * l.gas - gew) * F(12);
-        float tr = l.trick, wh = whipW, t = Time.time;
+        float tr = l.trick, wh = whipW, t = Time.time; bool innen = ego && !l.sturz; Verstecke(innen);
         if (l.sturz)
         {
             transform.SetParent(bike.parent.parent ? bike.root : null, true); transform.position = l.fahrer + Vector3.up * .15f; transform.rotation = Quaternion.Euler(l.fahrerRoll * Mathf.Rad2Deg * .8f + 70, l.yaw * Mathf.Rad2Deg, l.fahrerRoll * 20); torso.localRotation = Quaternion.Euler(12 + Mathf.Sin(t * 7) * 14, 0, Mathf.Sin(t * 5) * 10); kopf.localRotation = Quaternion.identity;
@@ -36,12 +39,13 @@ public class Fahrer : MonoBehaviour
         {
             if (transform.parent != bike) transform.SetParent(bike, false); var p = Vector3.Lerp(SITZ, STAND, stand); p.y += tr * .32f - druck * .09f - Mathf.Abs(wh) * .05f; p.z -= tr * .25f + gew * .16f; p.x = -l.kipp * .085f + l.seite * tr * .3f - wh * .05f; transform.localPosition = p; transform.localRotation = Quaternion.Euler(0, 0, (lean + wh * .36f) * Mathf.Rad2Deg);
             float tx = .55f + stand * .2f + nick + tr * .6f + Mathf.Abs(wh) * .1f; torso.localRotation = Quaternion.Euler(tx * Mathf.Rad2Deg, -wh * .2f * Mathf.Rad2Deg, l.seite * tr * 14); kopf.localRotation = Quaternion.Euler((-tx * .78f + l.heben * .59f) * Mathf.Rad2Deg, (l.lenk * .3f - wh * .5f) * Mathf.Rad2Deg, (-lean * .64f + wh * .45f) * Mathf.Rad2Deg);
-            for (int i = 0; i < 3; i++) foreach (var g in arme) { var sh = transform.localPosition + transform.localRotation * (torso.localRotation * new Vector3(g.s * .19f, .45f, 0)); var gr = Griff(g.s, out _); var w = gr - sh; float len = w.magnitude; if (len > .63f) { w *= .7f * (1 - .63f / len); transform.localPosition += new Vector3(w.x, w.y * .3f, w.z); } }
+            if (innen) { transform.localPosition = new(p.x, 1.0f + stand * .06f, -.52f); transform.localRotation = Quaternion.identity; }
+            else for (int i = 0; i < 3; i++) foreach (var g in arme) { var sh = transform.localPosition + transform.localRotation * (torso.localRotation * new Vector3(g.s * .19f, .45f, 0)); var gr = Griff(g.s, out _); var w = gr - sh; float len = w.magnitude; if (len > .63f) { w *= .7f * (1 - .63f / len); transform.localPosition += new Vector3(w.x, w.y * .3f, w.z); } }
         }
         var inv = Quaternion.Inverse(transform.localRotation); Vector3 Lok(Vector3 q) => inv * (q - transform.localPosition);
         foreach (var g in arme)
         {
-            int s = g.s; var sh = torso.localRotation * new Vector3(s * .19f, .45f, 0);
+            int s = g.s; var sh = innen ? Lok(new(s * Helmsicht.SCHULTER.x, Helmsicht.SCHULTER.y, Helmsicht.SCHULTER.z)) : torso.localRotation * new Vector3(s * .19f, .45f, 0);
             if (l.sturz) { Loese(g, sh, new(s * (.5f + Mathf.Sin(t * 9 + s) * .15f), .6f + Mathf.Cos(t * 8 + s) * .3f, .15f), new(s, -.4f, -.4f)); g.ende.localRotation = g.unten.localRotation * Quaternion.Euler(-90, 0, 0); continue; }
             var gr = Lok(Griff(s, out var achse)); achse = inv * achse; var zurElle = (sh + new Vector3(s * .14f, -.12f, 0) - gr).normalized; var hinten = (zurElle - achse * Vector3.Dot(zurElle, achse)).normalized; var oben = Vector3.Cross(hinten, achse) ; if (oben.y < 0) oben = -oben;
             var gelenk = gr + hinten * .085f + oben * .03f; float dist = Vector3.Distance(sh, gelenk); Loese(g, sh, gelenk, new(s, .15f, -.35f), Mathf.Clamp(dist / .575f, 1, 1.2f)); g.ende.localPosition = gr; g.ende.localRotation = Quaternion.LookRotation(-hinten, oben);

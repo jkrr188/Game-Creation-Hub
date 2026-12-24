@@ -1,0 +1,44 @@
+using UnityEngine;
+
+/// Fahrerlager an der Startgeraden: Tribüne, Zelte, Zielturm, Fahnen. Wo was steht, plant Bewuchs.Lager
+public static class MotocrossKulisse
+{
+    static readonly string[] ZELTE = { "zelt_blau", "zelt_weiss", "zelt_ocker", "zelt_rot", "zelt_schwarz" };
+    public static void Material() { foreach (var (n, f) in new[] { ("zelt_blau", "#1b4aa0"), ("zelt_weiss", "#dfe0dc"), ("zelt_ocker", "#d9971c"), ("zelt_rot", "#a3241d"), ("zelt_schwarz", "#1d1f22") }) Stoffe.Glatt(n, f, .22f); Stoffe.Glatt("holzbank", "#8a6a48", .25f); }
+
+    public static Mesh Baue(Strecke T, out string[] mats)
+    {
+        var N = new Netz(); var z = new Zufall(21); foreach (var p in Bewuchs.Lager(T))
+        {
+            N.Push(p.ort, p.yaw * Mathf.Rad2Deg); // z zeigt zur Strecke
+            switch (p.was) { case Bewuchs.Bau.Tribuene: Tribuene(N); break; case Bewuchs.Bau.Zelt: Zelt(N, ZELTE[p.nr % ZELTE.Length], z); break; case Bewuchs.Bau.Turm: Turm(N); break; default: Fahne(N, p.nr, z); break; } N.Pop();
+        }
+        return N.AlsMesh("Fahrerlager", out mats);
+    }
+    static void Tribuene(Netz N)
+    {
+        const float B = 8.8f; const int R = 6; for (int i = 0; i < R; i++) { float y = .45f + i * .42f, t = 1.6f - i * .78f; N.Kasten("holzbank", new(0, y + .40f, t - .1f), new(B, .05f, .30f)); N.Kasten("alu", new(0, y, t + .12f), new(B, .04f, .62f)); foreach (float x in new[] { -4.2f, -1.4f, 1.4f, 4.2f }) { N.Rohr("traverse", new(x, -.6f, t), new(x, y, t), .025f); N.Rohr("traverse", new(x, y, t - .1f), new(x, y + .38f, t - .1f), .02f); } }
+        float h = .45f + (R - 1) * .42f, hin = 1.6f - (R - 1) * .78f - .42f; foreach (float x in new[] { -4.35f, -2.2f, 0, 2.2f, 4.35f }) { N.Rohr("traverse", new(x, -.6f, hin), new(x, h + 1.1f, hin), .028f); } foreach (float y in new[] { .55f, 1.1f }) N.Rohr("traverse", new(-4.35f, h + y, hin), new(4.35f, h + y, hin), .022f);
+        foreach (float x in new[] { -4.4f, 4.4f }) { N.Rohr("traverse", new(x, .5f, 1.9f), new(x, h, hin), .03f); N.Rohr("traverse", new(x, 1.5f, 1.9f), new(x, h + 1.1f, hin), .022f); N.Rohr("traverse", new(x, -.6f, 1.9f), new(x, 1.5f, 1.9f), .025f); }
+        foreach (int s in new[] { -1, 1 }) N.Flaeche("banner", new(-4.35f * s, h + .15f, hin - .05f * s), new(-4.35f * s, h + 1.05f, hin - .05f * s), new(4.35f * s, h + 1.05f, hin - .05f * s), new(4.35f * s, h + .15f, hin - .05f * s), new(0, 0, -s), new Rect(0, 0, 1, 1));
+    }
+    static void Zelt(Netz N, string stoff, Zufall z)
+    {
+        const float b = 2.2f, t = 2.6f, s = 3.5f; foreach (int x in new[] { -1, 1 }) foreach (int q in new[] { -1, 1 }) N.Rohr("traverse", new(x * b, -.5f, q * b), new(x * b, t, q * b), .022f);
+        for (int i = 0; i < 4; i++) { N.Push(Vector3.zero, i * 90); var nn = new Vector3(0, b, s - t).normalized; Vector3 l = new(-b - .06f, t, b + .06f), r = new(b + .06f, t, b + .06f), o = new(0, s, 0);
+            foreach (int k in new[] { 1, -1 }) { var ab = nn * (.004f * k); N.Dreieck(stoff, N.Ecke(l + ab, nn * k), N.Ecke((k > 0 ? r : o) + ab, nn * k), N.Ecke((k > 0 ? o : r) + ab, nn * k)); N.Flaeche(stoff, l + ab, l + ab + Vector3.down * .32f, r + ab + Vector3.down * .32f, r + ab, new(0, 0, k)); }
+            if (i == 2) foreach (int k in new[] { 1, -1 }) N.Flaeche(stoff, new(-b, .05f, b + .01f * k), new(-b, t, b + .01f * k), new(b, t, b + .01f * k), new(b, .05f, b + .01f * k), new(0, 0, k)); N.Pop(); } // Rückwand
+        N.Kasten("holzbank", new(z.Z(-.6f, .6f), .74f, -1.1f), new(1.8f, .04f, .7f)); foreach (float x in new[] { -.7f, .7f }) N.Kasten("alu", new(x, .36f, -1.1f), new(.04f, .72f, .6f)); for (int i = 0; i < 3; i++) if (z.Ja(.7f)) N.Kasten(z.Aus("zelt_rot", "schwarzmetall", "zelt_weiss"), new(z.Z(-1.7f, 1.7f), .2f, z.Z(-.4f, 1.5f)), new(z.Z(.3f, .6f), .4f, z.Z(.25f, .4f)));
+    }
+    static void Turm(Netz N)
+    {
+        const float b = 1.3f, h = 4.6f; foreach (int x in new[] { -1, 1 }) foreach (int q in new[] { -1, 1 }) N.Rohr("traverse", new(x * b, -.6f, q * b), new(x * b, h + 2.3f, q * b), .05f);
+        for (int i = 0; i < 4; i++) { N.Push(Vector3.zero, i * 90); for (float y = 0; y < h - .5f; y += 1.5f) { N.Rohr("traverse", new(-b, y, b), new(b, y + 1.5f, b), .025f); N.Rohr("traverse", new(-b, y + 1.5f, b), new(b, y + 1.5f, b), .025f); } N.Kasten("zelt_blau", new(0, h + .55f, b + .06f), new(2 * b + .2f, 1f, .05f)); N.Pop(); }
+        N.Kasten("holzbank", new(0, h, 0), new(2 * b + .3f, .08f, 2 * b + .3f)); N.Kasten("zelt_ocker", new(0, h + 2.35f, 0), new(2 * b + .9f, .10f, 2 * b + .9f)); N.Rohr("traverse", new(0, h + 2.4f, 0), new(0, h + 4.2f, 0), .02f);
+    }
+    static void Fahne(Netz N, int nr, Zufall z)
+    {
+        N.Rohr("traverse", new(0, -.3f, 0), new(0, 3.6f, 0), .022f); string m = ZELTE[(nr % 3 + 3) % 3]; const int n = 6; float a = z.Z(-.5f, .5f); // Segelfahne, leicht gewölbt
+        for (int i = 0; i < n; i++) { Vector3 P(int k, float y) { float x = k / (float)n * .72f; return new(Mathf.Sin(a + 1.57f) * x, y - x * .25f * (y > 2 ? 1 : 0), Mathf.Cos(a + 1.57f) * x + .07f * Mathf.Sin(k * 1.4f)); } var q = Vector3.Cross(Vector3.up, P(i + 1, 1) - P(i, 1)).normalized; foreach (int k in new[] { 1, -1 }) N.Flaeche(m, P(i, 1.1f) + q * (.003f * k), P(i, 3.5f) + q * (.003f * k), P(i + 1, 3.5f) + q * (.003f * k), P(i + 1, 1.1f) + q * (.003f * k), q * k); }
+    }
+}
