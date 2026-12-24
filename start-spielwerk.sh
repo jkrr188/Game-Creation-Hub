@@ -118,18 +118,16 @@ if git grep -qE '^(<<<<<<<|>>>>>>>) ' -- games src tools 2>/dev/null; then
   fail "Konflikt-Reste in den Dateien (<<<<<<<). Bitte Claude Code fragen – Spielwerk startet so nicht."
 fi
 OLD="$(git rev-parse HEAD 2>/dev/null)"
-if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
-  git add -A >>"$LOG" 2>&1 && git commit -q -m "Stand aus dem Hub (automatisch vor Update)" >>"$LOG" 2>&1
-fi
-if ! git pull --no-rebase --no-edit --quiet >>"$LOG" 2>&1; then
-  git merge --abort >/dev/null 2>&1
-  say "Neuester Stand konnte nicht geholt werden (offline oder Konflikt). Spielwerk startet mit dem lokalen Stand."
+if ! GRUND="$(bash tools/stand-holen.sh "$DIR/$LOG")"; then
+  GRUND="$(printf '%s\n' "$GRUND" | tail -n 1)"
+  say "Neuester Stand konnte nicht geholt werden. ${GRUND:-Details: $DIR/$LOG} Der Hub startet mit dem Stand, den du schon hast."
 fi
 NEW="$(git rev-parse HEAD 2>/dev/null)"
 
 # Läuft schon? Bei neuem Stand neu starten, sonst nur Browser öffnen.
 if alive; then
-  if [ "$OLD" = "$NEW" ]; then open_browser; fetch_app; exit 0; fi
+  # server.stand = Stand, mit dem der Dienst läuft (der Ordner kann inzwischen von Hand aktualisiert sein)
+  if [ "$OLD" = "$NEW" ] && [ "$(cat .spielwerk/server.stand 2>/dev/null)" = "$NEW" ]; then open_browser; fetch_app; exit 0; fi
   say "Neue Version – starte Spielwerk neu …"
   pkill -f "node tools/hub-server.mjs" 2>/dev/null
   for i in $(seq 1 20); do alive || break; sleep 0.25; done
@@ -161,6 +159,7 @@ command -v claude >/dev/null || say "Hinweis: Claude Code fehlt – Vorschau geh
 echo "--- Start $(date) ---" >>"$LOG"
 nohup node tools/hub-server.mjs >>"$LOG" 2>&1 9>&- &
 PID=$!
+echo "$NEW" >.spielwerk/server.stand
 for i in $(seq 1 120); do
   alive && break
   kill -0 "$PID" 2>/dev/null || fail "Spielwerk startet nicht: $(tail -n 3 "$LOG")"
