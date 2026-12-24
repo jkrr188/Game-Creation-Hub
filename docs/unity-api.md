@@ -91,6 +91,7 @@ foreach (RepertoireEintrag e in Rep.Suche("modell", "baum"))
 ## Im Spiel: `using Basis.Hub;`
 - `HubWerte.Zahl("tempo", 4.6f)`, `.An(…)`, `.Ganz(…)`, `.Text(…)`: Regler lesen, jedes Mal neu (sie ändern sich live), oder auf `HubWerte.Geaendert` hören.
 - `HubEingabe`: `Bewegung`, `Blick` (Grad in diesem Bild), `SpringenGedrueckt/Gehalten`, `RennenGehalten`, `AktionGedrueckt/Gehalten`, `FeuerGedrueckt/Gehalten`, `PauseGedrueckt`, `NeustartGedrueckt`. Tastatur, Maus und Gamepad.
+- Bildschirme über Full HD: `HubAufloesung` (Basis) rechnet dort von selbst kleiner und setzt mit STP ein scharfes Bild zusammen. Im Spiel nichts dafür tun, `allowDynamicResolution` nicht selbst setzen. Zum Vergleichen: Startargument `-hubSchaerfe 100` (aus) oder `-hubSchaerfe 60`.
 - `HubPruefung.Aktiv` / `HubPruefung.Beginn`: Bei der Prüfung läuft das Spiel allein. Dann Menü überspringen und selbst spielen (`HubEingabe.Ersatz` setzt künstliche Eingaben), sonst zeigen die Bilder nur das Menü.
 
 ## So wird es gut
