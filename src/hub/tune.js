@@ -268,7 +268,8 @@ export function loadTune(slug, game) {
 export const presetKey = slug => 'spielwerk-presets:' + slug
 
 // Werte-Panel: Werkzeugleiste (Voreinstellung, A/B), Gruppen, Fußzeile.
-// ctx = { slug, game, live(), api(), restart(), bar?: Element für die Werkzeugleiste (bleibt oben stehen), onCompare?(on) }
+// ctx = { slug, game, live(), api(), restart(), bar?: Element für die Werkzeugleiste (bleibt oben stehen), onCompare?(on),
+//         datei?: wohin Claude die Werte schreibt, name?(r): Name des Werts dort }
 export function mountTune(root, foot, rows, ctx) {
   root.textContent = ''; foot.textContent = ''
   const barRoot = ctx.bar || root
@@ -342,10 +343,10 @@ export function mountTune(root, foot, rows, ctx) {
   all.onclick = () => { for (const r of changed()) apply(r, r.def) }
   give.onclick = async () => {
     const list = changed(); if (!list.length || ab) return
-    const text = `Übernimm diese Werte fest in games/${ctx.slug}/game.js:\n` + list.map(r => {
+    const text = `Übernimm diese Werte fest in ${ctx.datei || `games/${ctx.slug}/game.js`}:\n` + list.map(r => {
       const u = r.unit && kind(r) === 'range' ? ' ' + r.unit : ''
       const disp = kind(r) === 'range' && (r.show || r.invert) ? ` (${r.label}: ${fmt(r, r.def)} → ${fmt(r, value(r))}${u})` : ` (${r.label})`
-      return `- ${r.key} ${JSON.stringify(r.def)} → ${JSON.stringify(value(r))}${disp}`
+      return `- ${ctx.name?.(r) ?? r.key} ${JSON.stringify(r.def)} → ${JSON.stringify(value(r))}${disp}`
     }).join('\n')
     window.dispatchEvent(new CustomEvent('spielwerk:draft', { detail: { text, typ: 'gefuehl' } }))
     if (document.getElementById('chatIn')) msg.textContent = 'Steht im Chat-Feld. Abschicken, wenn es passt.'

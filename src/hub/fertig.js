@@ -36,7 +36,7 @@ export function fertigApi(token) {
 const ungemessen = cl => cl?.verfuegbar === false
 
 // pane: #pv-fertig · api: { get(slug), pruefen(slug, tiefe) } · send(text, { typ, fix, done })
-export function mountFertig(pane, { slug, api, send, hatToken }) {
+export function mountFertig(pane, { slug, api, send, hatToken, unity = false }) {
   const root = pane.querySelector('.pane-scroll') || pane
   const badge = document.getElementById('fertigBadge')
   root.replaceChildren()
@@ -65,7 +65,7 @@ export function mountFertig(pane, { slug, api, send, hatToken }) {
   function knopf(text, tiefe, id) {
     const b = h('button', 'ghost sm', text); b.type = 'button'; if (id) b.id = id
     b.disabled = busy || laeuft
-    b.title = tiefe === 'voll' ? 'Bot spielt das Spiel, misst Leistung und beide Looks. Dauert länger.' : 'Start, Fehler, Bild und Steuerung. Dauert etwa eine Minute.'
+    b.title = unity ? 'Baut das Spiel, startet es kurz, misst die Bildrate und macht Bilder.' : tiefe === 'voll' ? 'Bot spielt das Spiel, misst Leistung und beide Looks. Dauert länger.' : 'Start, Fehler, Bild und Steuerung. Dauert etwa eine Minute.'
     b.onclick = async () => {
       laeuft = true; msg = ''; zeichne()
       const r = await api.pruefen(slug, tiefe)

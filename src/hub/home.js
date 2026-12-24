@@ -2,6 +2,7 @@ import { plan, kits } from './blueprints.js'
 import { settings, enablePacks } from './storage.js'
 import { store } from './tune.js'
 import { zumSpielen } from './bereiche.js'
+import { bildUrl } from './unity.js'
 
 export async function home(games, slug, projects) {
   const local = !!document.querySelector('meta[name=spielwerk-token]')
@@ -45,21 +46,26 @@ export async function home(games, slug, projects) {
   function entry(k, area, show = false) {
     const btn = document.createElement('button')
     if (show) {
-      const img = new Image()
-      img.alt = ''
-      img.src = './covers/' + k + '.jpg'
+      const u = games[k].unity
+      const img = u && !u.bild ? document.createElement('span') : new Image()
+      if (u && !u.bild) img.className = 'ohneBild'
+      else {
+        img.alt = ''
+        img.src = u ? bildUrl(u) : './covers/' + k + '.jpg'
+      }
       const caption = document.createElement('small')
-      caption.textContent = kits[k].name
+      caption.textContent = u ? ['Unity', u.genre].filter(Boolean).join(' · ') : kits[k].name
       btn.append(img, caption)
     }
     const title = document.createElement('b')
-    title.textContent = games[k].title
+    title.textContent = games[k].title + (games[k].unity && !show ? ' · Unity' : '')
     btn.append(title)
     btn.onclick = () => launch(k)
     el(area).append(btn)
   }
+  for (const k of Object.keys(games)) if (games[k].unity) entry(k, '.shelf', true)
   for (const k of Object.keys(games))
-    if (!projects[k] && k !== 'dreckflug-mx' && k !== 'schrott-derby') entry(k, '.shelf', true)
+    if (!games[k].unity && !projects[k] && k !== 'dreckflug-mx' && k !== 'schrott-derby') entry(k, '.shelf', true)
   for (const k of recent) entry(k, '.recent div')
   for (const k of Object.keys(projects)) entry(k, '.mine div')
   el('.recent').hidden = !recent.length

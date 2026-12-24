@@ -1,0 +1,33 @@
+#!/usr/bin/env node
+// Ersatz für den Unity-Editor (-batchmode) im Test: kennt den Auftrag des Hubs, „baut“ ein kleines Skript als Spiel.
+// CSFEHLER in einer .cs-Datei des Spiels → Compilerfehler im Log und kein Ergebnis (so bricht Unity beim Start ab).
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, chmodSync, appendFileSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+const arg = k => { const i = process.argv.indexOf(k); return i < 0 ? null : process.argv[i + 1] }
+const projekt = arg('-projectPath'), log = arg('-logFile')
+if (process.env.FAKE_UNITY_LOG) appendFileSync(process.env.FAKE_UNITY_LOG, process.argv.slice(2).join(' ') + '\n')
+// Eigene Bau-Methode eines Spiels: „bauen“ schreibt die Szene, „programm“ das Programm aus „start“ (nur wenn die Szene da ist)
+const methode = arg('-executeMethod')
+if (!methode.startsWith('Basis.Hub')) {
+  const d = join(projekt, 'Assets/Spiele'), j = readdirSync(d).map(n => { try { return JSON.parse(readFileSync(join(d, n, 'spiel.json'), 'utf8')) } catch { return {} } }).find(x => x.bauen === methode || x.programm === methode)
+  if (!j) process.exit(1)
+  if (j.bauen === methode) writeFileSync(join(projekt, j.szene), 'szene')
+  else { readFileSync(join(projekt, j.szene)); mkdirSync(dirname(join(projekt, j.start)), { recursive: true }); writeFileSync(join(projekt, j.start), '#!/bin/sh\n'); chmodSync(join(projekt, j.start), 0o755) }
+  process.exit(0)
+}
+const a = JSON.parse(readFileSync(arg('-hubAuftrag'), 'utf8'))
+await new Promise(r => setTimeout(r, Number(process.env.FAKE_UNITY_MS || 300)))
+const alle = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? alle(join(d, e.name)) : [join(d, e.name)])
+const kaputt = a.slug && alle(join(projekt, 'Assets/Spiele', a.slug)).find(f => f.endsWith('.cs') && readFileSync(f, 'utf8').includes('CSFEHLER'))
+if (kaputt) { writeFileSync(log, `Start\n${kaputt.slice(projekt.length + 1)}(3,7): error CS1002: ; expected\n`); process.exit(1) }
+if (a.art === 'bauen') {
+  mkdirSync(dirname(a.ausgabe), { recursive: true })
+  writeFileSync(a.ausgabe, '#!/bin/sh\nexec node "$0.cjs" "$@"\n')
+  writeFileSync(a.ausgabe + '.cjs', `const fs = require('fs'), i = process.argv.indexOf('-hubPruefung')
+if (i < 0) setInterval(() => {}, 1000)
+else { const o = process.argv[i + 1], namen = ['start', 'spiel', 'mitte', 'foto-a', 'foto-b']
+  for (const n of namen) fs.writeFileSync(o + '/' + n + '.jpg', 'bild')
+  fs.writeFileSync(o + '/spiel-bericht.json', JSON.stringify({ ok: true, szene: 'Test', ladeSek: 1.5, fps: 71, p95ms: 16, fehler: [], warnungen: 0, bilder: namen.map(name => ({ name, datei: name + '.jpg' })), pixel: namen.map(name => ({ name, sd: 40, dunkel: 0.1, weiss: 0, farben: 300 })) })) }
+`); chmodSync(a.ausgabe, 0o755)
+}
+writeFileSync(join(projekt, 'Library/Hub', `ergebnis-${a.id}.json`), JSON.stringify({ id: a.id, ok: true, meldung: '', fehler: [], warnungen: 0, sekunden: 1 }))

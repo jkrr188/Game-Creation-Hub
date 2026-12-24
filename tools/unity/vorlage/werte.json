@@ -1,0 +1,12 @@
+{
+  "regler": [
+    { "key": "tempo", "group": "Bewegung", "label": "Lauftempo", "min": 2, "max": 9, "step": 0.1, "unit": "m/s", "hint": "Geschwindigkeit beim normalen Laufen", "wert": 4.6 },
+    { "key": "rennen", "group": "Bewegung", "label": "Rennen", "min": 1, "max": 2.5, "step": 0.05, "unit": "×", "hint": "So viel schneller mit Umschalt", "wert": 1.65 },
+    { "key": "sprung", "group": "Bewegung", "label": "Sprunghöhe", "min": 0.3, "max": 3, "step": 0.05, "unit": "m", "hint": "Höhe eines Sprungs", "wert": 1.1 },
+    { "key": "schwerkraft", "group": "Bewegung", "label": "Schwerkraft", "min": 6, "max": 40, "step": 0.5, "unit": "m/s²", "hint": "Mehr = knackigere Sprünge", "wert": 20 },
+    { "key": "maus", "group": "Kamera", "label": "Maus-Tempo", "min": 0.2, "max": 3, "step": 0.05, "unit": "×", "hint": "Wie schnell sich der Blick dreht", "wert": 1 },
+    { "key": "blickwinkel", "group": "Kamera", "label": "Blickwinkel", "min": 45, "max": 85, "step": 1, "unit": "°", "hint": "Größer = man sieht mehr auf einmal", "wert": 60 },
+    { "key": "wackeln", "group": "Kamera", "label": "Schritt-Wackeln", "min": 0, "max": 2, "step": 0.05, "unit": "×", "hint": "Bewegung der Kamera beim Gehen, 0 = aus", "wert": 0.7 },
+    { "key": "zeitlimit", "group": "Runde", "label": "Zeitlimit", "min": 0, "max": 300, "step": 5, "unit": "s", "hint": "So lange hast du Zeit, 0 = ohne Limit", "wert": 120 }
+  ]
+}
