@@ -10,7 +10,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 | Pass 17 (Rallye) | `Assets/Spiele/rallye` | `Rallye.RallyeBau.Bauen` | drei Prüfungen, Cockpit, Beifahrer, in Unity geprüft (70–117 Bilder/s) |
 | Falllinie (MTB) | `Assets/Spiele/falllinie` | `Falllinie.FalllinieBau.Bauen` | drei Abfahrten, in Unity geprüft (63–65 Bilder/s) |
 | Nachtflut | `Assets/Spiele/nachtflut` | `NachtflutBau.Bauen` | drei Einsätze gegen Infizierte (in Unity noch nicht geprüft) |
-| Schrott-Derby | `Assets/Spiele/schrott-derby` | `Derby.DerbyBau.Bauen` | Wellen, Boss, drei Kameras (in Unity noch nicht geprüft) |
+| Schrott-Derby | `Assets/Spiele/schrott-derby` | `Derby.DerbyBau.Bauen` | Wellen, Boss, drei Kameras, in Unity geprüft (67 Bilder/s) |
 | Sternensprung | `Assets/Spiele/sternensprung` | `Sternensprung.SternBau.Bauen` | vier Level (in Unity noch nicht geprüft) |
 | Inselreiche | `Assets/Spiele/inselreiche` | Hub → Bauen (Bauplan) | Brettspiel für zwei Teams an einem Laptop, ganze Partie spielbar |
 
