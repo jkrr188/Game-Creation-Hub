@@ -214,6 +214,8 @@ namespace Kampf
         }
         public void Funk(string wer, string text) => FunkSpruch?.Invoke(wer, text);
         public void Tipp(string text, float sek = 3) => Hinweis?.Invoke(text, sek);
+        /// Kurze Meldung in der Liste („Zünder entschärft“)
+        public void Melde(string text) => Meldung?.Invoke(text);
         public void Nach(float sek, Action was) => termine.Add(new Termin { t = sek, was = () => { if (Laeuft) was(); } });
         public void Erfuelle(string ziel) => Kette.Erfuelle(ziel);
         public void Scheitere(string grund) => Kette.Scheitere(grund);

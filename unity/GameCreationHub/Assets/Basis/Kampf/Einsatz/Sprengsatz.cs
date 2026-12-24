@@ -42,7 +42,7 @@ namespace Kampf
             s.wagen = wagen;
             s.zielName = ziel;
             // Der Wagen hält Beschuss aus: Hoch geht er nur über die Uhr
-            if (wagen) { s.wagenLeben = wagen.leben; wagen.leben = 1e6f; }
+            if (wagen) { s.wagenLeben = Mathf.Min(wagen.leben, 420); wagen.leben = 1e6f; }
             s.Baue(m.ringStoff);
             m.Vorbei += s.Schluss;
             return s;

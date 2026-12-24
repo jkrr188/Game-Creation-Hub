@@ -17,6 +17,8 @@ namespace Kampf
         readonly int max;
         readonly float takt;
         readonly Queue<Wartender> schlange = new();
+        readonly Vector3?[] letzte = new Vector3?[2];
+        int letzteNr;
         float uhr;
 
         public int Wartend => schlange.Count;
@@ -62,8 +64,15 @@ namespace Kampf
         Vector3 Waehle(IList<Vector3> plaetze)
         {
             var p = plaetze[zufall.Next(plaetze.Count)];
-            for (int t = 0; geeignet != null && t < 8 && !geeignet(p); t++) p = plaetze[zufall.Next(plaetze.Count)];
+            for (int t = 0; t < 8 && plaetze.Count > 1 && (Belegt(p) || geeignet != null && !geeignet(p)); t++) p = plaetze[zufall.Next(plaetze.Count)];
+            letzte[letzteNr = (letzteNr + 1) % letzte.Length] = p;
             return p;
+        }
+        /// Dort ist gerade erst einer erschienen
+        bool Belegt(Vector3 p)
+        {
+            foreach (var q in letzte) if (q is { } l && (l - p).magnitude < .8f) return true;
+            return false;
         }
     }
 }

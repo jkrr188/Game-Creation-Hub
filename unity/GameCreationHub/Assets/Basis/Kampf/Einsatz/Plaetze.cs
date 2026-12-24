@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace Kampf
@@ -48,6 +49,35 @@ namespace Kampf
             return l;
         }
 
+        /// Merkort aus der Straßendatei anlegen; fehlt er dort, gilt der Ersatz
+        public static Vector3 Merke(Einsatz m, string name, float r, Vector3 ersatz)
+        {
+            var da = m.Karte.Ziel(name);
+            if (da == null) Debug.LogWarning("EINSATZ: Ort „" + name + "“ fehlt in der Straßendatei, Ersatzplatz " + ersatz);
+            m.Merkort(name, da ?? ersatz, r);
+            return m.OrtVon(name) ?? ersatz;
+        }
+
+        public struct Ding { public Vector3 ort; public float yaw; }
+        /// Dinge der Mission aus der Straßendatei („zuender“, „munition“, „funkgeraet“)
+        public static List<Ding> Dinge(string art)
+        {
+            var l = new List<Ding>();
+            if (!KampfDaten.eins || !KampfDaten.eins.strasse) return l;
+            if (JObject.Parse(KampfDaten.eins.strasse.text)["dinge"] is not JArray dinge) return l;
+            foreach (var d in dinge)
+                if ((string)d["art"] == art)
+                    l.Add(new Ding { ort = new Vector3((float)d["ort"][0], (float)d["ort"][1], (float)d["ort"][2]), yaw = (float?)d["yaw"] ?? 0 });
+            return l;
+        }
+        /// Plätze einer Gruppe aus der Straßendatei
+        public static List<Vector3> Gruppe(Einsatz m, string gruppe)
+        {
+            var l = new List<Vector3>();
+            foreach (var g in m.Karte.gegner) if (g.gruppe == gruppe) l.Add(g.ort);
+            return l;
+        }
+
         static float Z(Einsatz m) => (float)m.Zufall.NextDouble();
         static Vector3 Drinnen(Karte k, float x, float z, float rand = 5) =>
             new(Mathf.Clamp(x, k.grenze.min.x + rand, k.grenze.max.x - rand), 0, Mathf.Clamp(z, k.grenze.min.z + rand, k.grenze.max.z - rand));
@@ -66,7 +96,7 @@ namespace Kampf
 
         /// Stellt Posten: zuerst die Plätze dieser Gruppe aus der Straßendatei, dann freie Plätze rund um den Punkt.
         /// zahl = fertige Kopfzahl (M.Staerke schon gerechnet). Gibt zurück, wie viele stehen
-        public static int Posten(Einsatz m, string gruppe, Vector3 um, int zahl, float radius, Func<int, string> typ, float? yaw = null)
+        public static int Posten(Einsatz m, string gruppe, Vector3 um, int zahl, float radius, Func<int, string> typ, float? yaw = null, Vector3? blickZu = null)
         {
             var fest = m.Karte.gegner.FindAll(g => g.gruppe == gruppe);
             var da = new List<Vector3>();
@@ -80,12 +110,9 @@ namespace Kampf
                     a.ort = fest[i].ort;
                     a.yaw = fest[i].yaw;
                 }
-                else
-                {
-                    a.ort = Freier(m, um, radius, da);
-                    // ohne feste Richtung schaut er vom Punkt nach außen
-                    a.yaw = yaw ?? Blick(um, a.ort) + (Z(m) - .5f) * 60;
-                }
+                else a.ort = Freier(m, um, radius, da);
+                // 0 heißt in der Straßendatei „ohne feste Richtung“: Er schaut nach blickZu, sonst vom Punkt nach außen
+                if (a.yaw == 0) a.yaw = yaw ?? (blickZu is { } zu ? Blick(a.ort, zu) : Blick(um, a.ort)) + (Z(m) - .5f) * 60;
                 da.Add(a.ort);
                 if (m.Stelle(a)) n++;
             }
