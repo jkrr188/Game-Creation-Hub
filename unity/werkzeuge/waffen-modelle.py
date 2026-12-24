@@ -167,6 +167,8 @@ def groesse(a, n):
 
 def satz(name, glb, mat, farbe=2048, normal=2048, orm=1024, weg=(), schrift=None, wandel=None, rechne=False, guete=88):
     """Schreibt <name>_{farbe,normal,orm}.jpg. weg = Rechtecke (0…1) mit Schrift, schrift = Funktion Farbe → Maske"""
+    if '--netze' in sys.argv:  # nur Formen und Griffe, Bilder bleiben
+        return
     f = glb.bild(mat, 'farbe')
     n, mr, ao = (glb.bild(mat, k) for k in ('normal', 'mr', 'ao'))
     m = schrift(f) if schrift else None
@@ -186,8 +188,9 @@ def satz(name, glb, mat, farbe=2048, normal=2048, orm=1024, weg=(), schrift=None
         gy, gx = np.gradient(np.clip(h, -30, 30) * .035)
         k = 1 / np.sqrt(gx * gx + gy * gy + 1)
         n = np.stack([(-gx * k * .5 + .5) * 255, (gy * k * .5 + .5) * 255, (k * .5 + .5) * 255], -1)
-        rau = 150 - 40 * metall - np.clip(h, -20, 20) * .8
-        mr = np.stack([rau * 0 + 255, rau, metall * 190], -1)
+        rau = 168 - 28 * metall - np.clip(h, -20, 20) * .8
+        mr = np.stack([rau * 0 + 255, rau, metall * 110], -1)
+        f = f * .82  # die Vorlage hat Licht mit eingemalt
     else:
         n, mr = sauber(n), sauber(mr)
     if ao is not None:
@@ -293,6 +296,15 @@ class Waffe:
                     g[n]['dreh'] = [round(float(x), 6) for x in mal(euler(*dreh), g[n]['dreh'])]
                 if haltung and n == name:
                     g[n]['haltung'] = haltung
+
+    def drehe(self, name, winkel, um=(0, 0, 0)):
+        """Griff um einen Punkt der Waffe drehen (Grad)"""
+        q = euler(*winkel)
+        for g in [self.w['griffe']] + [a['griffe'] for a in self.w['aufsaetze']]:
+            v = [*(np.array(g[name]['ort']) - um), 0]
+            v = mal(mal(q, v), [-q[0], -q[1], -q[2], q[3]])[:3]
+            g[name]['ort'] = [round(float(x), 6) for x in np.array(v) + um]
+            g[name]['dreh'] = [round(float(x), 6) for x in mal(q, g[name]['dreh'])]
 
     def anker(self, **k):
         """Für alle Fassungen gleich; Optik und Mündung der Aufsätze setzt aufsatz()"""

@@ -59,7 +59,7 @@ w.aufsatz('rotpunkt', sichtY=.119, zielZ=.2)
 magazin(w, ar('Mag'), 'ar_unten', -.06, (0, -.06, .012))
 AC = Glb('acog')
 satz('acog', AC, 0, farbe=1024, normal=1024, orm=512)
-b = w.leg(AC.teile['ACOG'], stoff('acog'), an='zielfernrohr', A=VORN_PLUS_X, ort=(0, .087, .03))
+b = w.leg(AC.teile['ACOG'], stoff('acog'), an='zielfernrohr', A=np.diag([-1, 1, -1]) @ VORN_PLUS_X, ort=(0, .087, .03))
 w.aufsatz('zielfernrohr', sichtY=.128)
 daempfer(w, .0556, .39)
 w.alt(ohne='schalldaempfer,muendungsbremse', ort=(0, .0056, -.1))
@@ -87,7 +87,7 @@ w.fertig()
 # ---------- Pistole ----------
 G = Glb('pistole_g19')
 S = 960.
-satz('pistole', G, G.teile['schlitten'][4], normal=2048, orm=1024, weg=[(a / S, b / S, c / S, d / S) for a, b, c, d in [
+satz('pistole', G, G.teile['schlitten'][4], normal=1024, orm=1024, weg=[(a / S, b / S, c / S, d / S) for a, b, c, d in [
     (355, 650, 392, 676), (406, 650, 456, 676), (356, 526, 408, 544), (222, 92, 244, 142), (906, 20, 950, 40), (912, 242, 950, 258), (472, 104, 534, 128)]])
 stoff('pistole')
 w = Waffe('pistole', VORN_PLUS_Z, .95, (0, .0085, .028))
@@ -143,6 +143,8 @@ w.leg(t, 'schrotflinte', nur=lambda P, I: ~np.isin(k, (2, 10, 25, 22)))
 w.leg(t, 'schrotflinte', 'pump', nur=lambda P, I: np.isin(k, (2, 10, 25)))
 w.leg(t, 'schrotflinte', 'abzug', nur=lambda P, I: k == 22)
 rotpunkt(w, .067, .09, 1.1)
+w.drehe('rechts', (12, 0, 0), um=(0, -.005, -.01))  # Hand liegt am Schafthals, es gibt keinen Pistolengriff
+w.griff('rechts', 0, .004, -.002)
 w.alt(gruppe='patrone')
 w.alt('griff', gruppe='pump', ort=(0, -.013, .02))
 w.alt('laser', ort=(0, -.01, -.02))
@@ -247,7 +249,7 @@ T = {n: t[4] for n, t in G.teile.items()}
 satz('rakw_rohr', G, T['pCube12_black_metal_0'], farbe=1024, normal=1024, orm=512, wandel=nachdunkeln(.62))
 satz('rakw_griff', G, T['pCube12_plastek_0'], farbe=512, normal=512, orm=256, wandel=nachdunkeln(.45, saettigung=.55))
 satz('rakw_holz', G, T['pCube12_wood_0'], farbe=1024, normal=1024, orm=512, wandel=nachdunkeln(.5, saettigung=.62))
-satz('rakw_abzug', G, T['pCube12_with_metal_0'], farbe=512, normal=512, orm=256, wandel=nachdunkeln(.4))
+satz('rakw_abzug', G, T['pCube12_with_metal_0'], farbe=512, normal=512, orm=256, weg=[(.70, 0, .86, .34)], wandel=nachdunkeln(.4))
 satz('rakw_band', G, T['pCube12_bast_0'], farbe=512, normal=512, orm=256, wandel=nachdunkeln(.4))
 
 

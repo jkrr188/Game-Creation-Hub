@@ -1,4 +1,4 @@
-// Tafel der Ego-Waffen mit three.js: node bilder.cjs <Modelle> <lagen.json> <ziel.png> [szene,szene…] [waffe,waffe…] [--seite] [--breit=480]
+// Tafel der Ego-Waffen mit three.js: node bilder.cjs <Modelle> <lagen.json> <ziel.png> [szene,szene…] [waffe,waffe…] [--seite] [--breit=480] [--nah]
 // Zeigt die Netze aus waffen.{json,bytes} und, wo vorhanden, die geladenen aus netze.json + netze/<id>.glb. ALT=1 zeigt nur die alten.
 // --seite = Waffe allein von links und rechts, ohne Hände. Braucht playwright (global) und three aus node_modules des Hubs
 const { chromium } = require(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright')
@@ -10,7 +10,7 @@ const roh = zlib.gunzipSync(fs.readFileSync(path.join(M, 'waffen.bytes')))
 const seite = `<body style="margin:0;background:#888"><script type="importmap">{"imports":{"three":"/n/three/build/three.module.js","three/addons/":"/n/three/examples/jsm/"}}</script><script type="module">
 import * as T from 'three';import{GLTFLoader}from'three/addons/loaders/GLTFLoader.js';import{RoomEnvironment}from'three/addons/environments/RoomEnvironment.js'
 const J=await(await fetch('/m/waffen.json')).json(),B=await(await fetch('/roh')).arrayBuffer(),NEU=${process.env.ALT ? 'null' : "await(await fetch('/m/netze.json')).json().catch(()=>null)"}
-const W=${+(schalter('breit') || 480)},H=Math.round(W*9/16)
+const NAH=${!!schalter('nah')},W=${+(schalter('breit') || 480)},H=Math.round(W*9/16)
 const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.15
 const S=new T.Scene();S.background=new T.Color(0x9aa3a8);S.environment=new T.PMREMGenerator(R).fromScene(new RoomEnvironment()).texture;S.environmentIntensity=.75
 const so=new T.DirectionalLight(0xffe2bd,3.4);so.position.set(-3,6,3);S.add(so)
@@ -35,7 +35,7 @@ function arm(i){const a=J.arme[i],o=new T.Group(),hand=new T.Group(),b=[];o.add(
 const ae=new T.Group(),u=new T.Bone(),ob=new T.Bone();o.add(ae);ae.add(u);u.add(ob);ob.position.z=.29;ae.updateMatrixWorld(true);const s2=new T.Skeleton([u,ob]);for(const n of a.aermel){const m=new T.SkinnedMesh(netz(n,1),mat.aermel);m.frustumCulled=false;ae.add(m);m.bind(s2,new T.Matrix4())}for(const n of a.anbauten)M(netz(n),n.stoff,u);return{o,hand,b,ae,ob,links:a.links}}
 const A=J.arme.map((_,i)=>arm(i));for(const a of A)S.add(a.o);let akt=null
 const Z=(g,z)=>{if(g)g.position.z=-z}
-window.zeig=async(e,name,seite)=>{if(akt)S.remove(akt.o);akt=await baue(e.id,e.an);S.add(akt.o);const l=e.bilder[name],g=akt.gr,cam=new T.PerspectiveCamera(seite?20:l.fov,W/H,.01,60);
+window.zeig=async(e,name,seite)=>{if(akt)S.remove(akt.o);akt=await baue(e.id,e.an);S.add(akt.o);const l=e.bilder[name],g=akt.gr,cam=new T.PerspectiveCamera(seite?20:l.fov,W/H,.01,60);if(NAH&&!seite)cam.setViewOffset(W*2.2,H*2.2,W*.6,H*1.2,W,H);
 if(seite){for(const a of A)a.o.visible=false;for(const n of['patrone'])if(g[n])g[n].visible=false;const b=new T.Box3().setFromObject(akt.o),c=b.getCenter(new T.Vector3()),s=b.getSize(new T.Vector3());const d=Math.max(s.z,s.y*W/H)/2/Math.tan(10*Math.PI/180)/(W/H)*1.12;const r=seite==='rechts';if(seite==='schraeg'){cam.position.set(c.x-d*.62,c.y+d*.35,c.z+d*.72)}else cam.position.set(c.x+(r?d:-d),c.y,c.z);cam.lookAt(c);R.render(S,cam);return R.domElement.toDataURL('image/jpeg',.92)}
 for(const a of A){a.o.visible=true;PQ(a.hand,a.links?l.handL:l.handR);PQ(a.ae,a.links?l.aermelL:l.aermelR);Q(a.ob,a.links?l.ellbogenL:l.ellbogenR);const h=J.haltungen[a.links?l.haltungL:l.haltungR]?.[a.links?'links':'rechts'];if(h)h.forEach((q,i)=>{if(i)Q(a.b[i],q)})}
 PQ(akt.o,l.waffe);Z(g.pump,l.pumpZ);Z(g.slide,l.slideZ);Z(g.verschluss,l.verschlussZ);Z(g.spann,l.spannZ);if(g.rocket){g.rocket.visible=l.rocketDa;PQ(g.rocket,l.rocket)}if(g.nade)g.nade.visible=l.nadeDa
