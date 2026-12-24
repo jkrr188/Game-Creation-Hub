@@ -170,3 +170,10 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Rad, Fahrer, Stege, Tore, Wurzeln, Steine am Weg, Bergketten: eigener Code, MIT. `Texturen/` (Trikot, Hose, Helmfarbe, Fahnen, Laub): erzeugt mit `unity/werkzeuge/falllinie-texturen.py` – CC0
 - Helm: `motocross/CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 (Quelle siehe Motocross; hier umgefärbt)
 - Bäume, Felsen, Farn, Gras, Totholz, Böden, Himmel, Spuren und Staub: aus der Unity-Fassung Motocross und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
+
+## Unity-Fassung Nachtflut (`unity/GameCreationHub/Assets/Spiele/nachtflut/`)
+
+- Insel, Mast, Schuppen, Steg, Laternen, Zäune, Kisten, Meer, Küstenklang (`Basis/Ton/KuestenKlang.cs`): eigener Code, MIT. `Texturen/` (Mondhimmel, Wellen, Schaum): erzeugt mit `unity/werkzeuge/nachtflut-texturen.py` – CC0
+- Boot: `Modelle/boot_kajuete.glb` „«Progress» motorboat“ – isiosiusin – CC-BY 4.0 – https://sketchfab.com/3d-models/progress-motorboat-4d0e69bb45a34f669709c416eec37b15 (Größe angepasst, Texturen verkleinert)
+- Infizierte (`Assets/Basis/Figuren/Modelle/Infizierte/`): Körper aus MakeHuman-Grundnetz (CC0, über das Paket `ara3d-data`), Kleidung, Wunden und Bilder erzeugt mit `unity/werkzeuge/figuren/infizierte.py`; vereinfacht mit meshoptimizer (MIT)
+- Bäume, Felsen, Farn, Gras, Totholz, Böden, Fass, Flammen, Abendhimmel: aus den Unity-Fassungen Motocross und Häuserkampf und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert

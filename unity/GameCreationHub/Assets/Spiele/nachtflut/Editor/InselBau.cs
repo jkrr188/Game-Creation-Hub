@@ -149,7 +149,7 @@ namespace Nachtflut
                 (MotocrossNatur.Boden("wiese"), 2.4f, new Color(.52f, .64f, .42f), 0, .5f, 1),
                 (MotocrossNatur.Boden("lehm_fest"), 2.6f, new Color(.70f, .68f, .66f), 0, .62f, 1),
                 (Stoffe.Bib("gelaende", "sand"), 2.2f, new Color(.72f, .70f, .66f), 0, .55f, 1),
-                (MotocrossNatur.Boden("fels_grau"), FELS, new Color(.66f, .67f, .68f), 0, .62f, 1.3f));
+                (MotocrossNatur.Boden("fels_grau"), FELS, new Color(.42f, .44f, .46f), 0, .62f, 1.3f));
             // Klippen von drei Seiten belegen, sonst zieht sich der Fels in die Länge
             stoff.SetFloat("_UVBase3", 5);
             stoff.SetFloat("_TexWorldScale3", 1 / FELS);

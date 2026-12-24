@@ -64,6 +64,9 @@ namespace Nachtflut
                 float furche = Rau(x * .35f, z * .35f, 21), k = Weich(-.6f, 2.8f + 1.4f * furche, weg);
                 float fuss = MEER - .4f + .9f * furche - Weich(3, 13, weg) * 3.6f;
                 h = Mathf.Lerp(h, Mathf.Lerp(fuss, Mathf.Min(h, fuss), st), k);
+                // Bänke und Rippen im Fels, nur in der Wand selbst
+                float wand = 4 * k * (1 - k) * (1 - st);
+                h += wand * ((Rau(x * .8f, z * .8f, 23) - .5f) * 2.2f + .28f * Mathf.Sin(h * 6 + 3 * furche));
             }
             return Mathf.Max(h, GRUND);
         }
@@ -189,7 +192,7 @@ namespace Nachtflut
                 float w = i * 2 * Mathf.PI / 130 + Q(i, 11) * .05f, a = Mathf.Sin(w), c = Mathf.Cos(w), rand = Rand(a * 40, c * 40);
                 if (Strand(a * 34, c * 34) > .35f && Q(i, 12) > .22f) continue;
                 float k = Q(i, 13), r = rand + (k < .4f ? -1.2f + 1.4f * Q(i, 14) : 1 + 5.5f * Q(i, 14)), g = k < .4f ? .5f + .9f * Q(i, 15) : 1 + 1.7f * Q(i, 15) * Q(i, 16);
-                Hin(Art.Fels, a * r, c * r, Q(i, 17) * 360, g, i, .30f * g);
+                Hin(Art.Fels, a * r, c * r, Q(i, 17) * 360, g, i, .45f * g);
             }
             for (int i = 0; i < 26; i++)
             {
