@@ -46,16 +46,28 @@ public class Bewuchs
         int c = T.Zelle(x, z); if (T.lat[c] > 900) return false; int n = T.nah[c]; var p = T.pts[n]; float quer = (x - p.x) * Mathf.Cos(p.yaw) - (z - p.z) * Mathf.Sin(p.yaw); for (int i = -80; i <= 16; i += 4) { float k = T.pts[(n + i + T.N) % T.N].k; if (Mathf.Abs(k) > .01f && k * quer < 0) return true; } return false;
     }
     // ---------- Fahrerlager innen neben der Startgeraden ----------
-    public enum Bau { Tribuene, Zelt, Turm, Fahne }
-    public struct Platz { public Bau was; public int nr; public Vector3 ort; public float yaw, radius; }
+    public enum Bau { Tribuene, Zelt, Turm, Fahne, Zaun, Posten }
+    public struct Platz { public Bau was; public int nr; public Vector3 ort; public float yaw, radius, neigung; } // neigung: Gefälle längs der Strecke (Bogenmaß), nur beim Zaun
     /// Orte und Drehung (Bogenmaß, vorn zeigt zur Strecke). MotocrossKulisse.cs baut es, Hindernisse() macht es fest
     public static List<Platz> Lager(Strecke T)
     {
         var o = new List<Platz>(); void Hin(Bau was, float s, float quer, float radius, int nr = 0) { var p = T.Ort(Mathf.Repeat(s, T.L), quer, out float yaw); p.y = T.Sicht(p.x, p.z); if (T.lat[T.Zelle(p.x, p.z)] < T.W + 1.8f) return; o.Add(new Platz { was = was, nr = nr, ort = p, yaw = yaw + (quer < 0 ? 1 : -1) * Mathf.PI / 2, radius = radius }); }
-        float s0 = T.Start, w = T.W; for (int i = -1; i <= 1; i++) Hin(Bau.Tribuene, s0 + 14 + i * 9, -w - 9, 0, i + 1); Hin(Bau.Turm, s0 + 4, w + 6.5f, 1.8f);
+        float s0 = T.Start, w = T.W; for (int i = -1; i <= 1; i++) Hin(Bau.Tribuene, s0 + 14 + i * 9, -w - 9, 0, i + 1); Hin(Bau.Turm, s0 + 4, w + 10.5f, 1.8f);
         for (int r = 0; r < 2; r++) for (int i = 0; i < 9; i++) if ((i * 5 + r * 3) % 7 != 0) Hin(Bau.Zelt, s0 - 26 + i * 8.5f + r * 3, -w - 27 - r * 11, 0, i + r * 2);
-        for (int i = -4; i <= 6; i++) { Hin(Bau.Fahne, s0 + 4 + i * 9, w + 2.7f, .1f, i + 4); if (i < 0 || i > 2) Hin(Bau.Fahne, s0 + 4 + i * 9, -w - 2.7f, .1f, i + 6); } return o;
+        for (int i = -4; i <= 6; i++) { Hin(Bau.Fahne, s0 + 4 + i * 9, w + 2.7f, .1f, i + 4); if (i < 0 || i > 2) Hin(Bau.Fahne, s0 + 4 + i * 9, -w - 2.7f, .1f, i + 6); }
+        // Absperrgitter, dahinter stehen Zuschauer: Landehang vom Zielsprung bis zur Tribüne, Startgerade, beide Seiten am Whip-Table. Am Zielsprung und rechts am Start 11,5 m neben der Bahn: Näher dran fuhren die groben Fahrer im Fahrtest hinein. Nur auf Geraden und nur, wo der Hang flach genug ist
+        Hindernis F(string n) => T.teile.Find(f => f.name == n); int nr = 0; void Reihe(float von, float bis, float quer)
+        {
+            for (float s = von; s < bis; s += GITTER) { var p = T.Ort(Mathf.Repeat(s, T.L), quer, out _); int c = T.Zelle(p.x, p.z), k = T.Index(s); if (T.lat[c] < Mathf.Abs(quer) - .4f || Mathf.Abs(T.pts[k].k) > .001f || Kurve(T, k)) continue; float h(float d) { var q = T.Ort(Mathf.Repeat(s + d, T.L), quer, out _); return T.Sicht(q.x, q.z); } float g = Mathf.Atan((h(GITTER / 2) - h(-GITTER / 2)) / GITTER); if (Mathf.Abs(g) > .30f) continue; int n = o.Count; Hin(Bau.Zaun, s, quer, .62f, nr++); if (o.Count > n) { var q = o[n]; q.neigung = quer < 0 ? g : -g; o[n] = q; } }
+        }
+        if (F("Zielsprung") is { } ziel) Reihe(ziel.ende - 20, s0 - 1.5f + (s0 < ziel.s ? T.L : 0), -w - 11.5f); Reihe(s0 + 29.5f, s0 + 52, -w - 8.6f); Reihe(s0 + 14, s0 + 44, w + 11.5f); if (F("Whip-Table") is { } tisch) foreach (int q in new[] { -1, 1 }) Reihe(tisch.s + 4, tisch.ende + 4, q * (w + 8.6f));
+        // Streckenposten mit gelber Flagge neben dem Landehügel, wo man sie schon beim Absprung sieht
+        int m = 0; foreach (var (name, seite) in new[] { ("Whip-Table", -1), ("Klippe", 1), ("Vollgas-Sprung", 1), ("Holeshot", 1) }) if (F(name) is { } f) Hin(Bau.Posten, f.s + f.rampe + 9, seite * (w + 4.6f), .25f, m++);
+        return o;
     }
+    public const float GITTER = 2.28f; // Länge eines Absperrgitters
+    /// Liegt bis 45 m davor oder 8 m dahinter eine Kurve? Dorthin rutscht man
+    static bool Kurve(Strecke T, int k) { for (int i = -90; i <= 16; i += 4) if (Mathf.Abs(T.pts[(k + i + T.N) % T.N].k) > .01f) return true; return false; }
     bool ImLager(float x, float z) { var p = T.Ort(Mathf.Repeat(T.Start + 12, T.L), 0, out float yaw); float dx = x - p.x, dz = z - p.z, quer = dx * Mathf.Cos(yaw) - dz * Mathf.Sin(yaw), laengs = dx * Mathf.Sin(yaw) + dz * Mathf.Cos(yaw); return quer < 0 && quer > -58 && Mathf.Abs(laengs) < 58; }
     /// Westen: dichter Wald, durch den die Strecke wie durch eine Schneise läuft. Osten: offene Wiese mit einzelnen Gruppen
     float Waldseite(float x) => Weich(ax + 190, ax + 90, x);
@@ -107,6 +119,6 @@ public class Bewuchs
     }
     /// Für Fahrwerk.baeume: Ort und Halbmesser samt Lenkerbreite. Niedrige Steine bekommen ihre echte Höhe, darüber springt man
     public IEnumerable<Vector4> Hindernisse() => alle.Where(p => p.art != Art.Farn && Drin(p.x, p.z)).Select(p => new Vector4(p.x, p.art == Art.Fichte ? p.y : p.y - 4 + 1.1f * p.groesse, p.z, Halbmesser(p) + .3f))
-        .Concat(Lager(T).Where(p => p.was != Bau.Fahne).SelectMany(p => { // Tribüne und Zelte als Reihe von Kreisen, Fahnen geben nach
-            int n = p.was == Bau.Tribuene ? 4 : p.was == Bau.Zelt ? 2 : 1; float b = p.was == Bau.Tribuene ? 9 : p.was == Bau.Zelt ? 4 : 0, r = p.was == Bau.Tribuene ? 1.6f : p.was == Bau.Zelt ? 1.5f : p.radius; var seit = new Vector3(Mathf.Cos(p.yaw), 0, -Mathf.Sin(p.yaw)); return Enumerable.Range(0, n).Select(k => { var q = p.ort + seit * (((k + .5f) / n - .5f) * b); return new Vector4(q.x, p.ort.y, q.z, r + .3f); }); }));
+        .Concat(Lager(T).Where(p => p.was != Bau.Fahne).SelectMany(p => { // Tribüne, Zelte und Gitter als Reihe von Kreisen, Fahnen geben nach
+            int n = p.was == Bau.Tribuene ? 4 : p.was is Bau.Zelt or Bau.Zaun ? 2 : 1; float b = p.was == Bau.Tribuene ? 9 : p.was == Bau.Zelt ? 4 : p.was == Bau.Zaun ? GITTER : 0, r = p.was == Bau.Tribuene ? 1.6f : p.was == Bau.Zelt ? 1.5f : p.radius; var seit = new Vector3(Mathf.Cos(p.yaw), 0, -Mathf.Sin(p.yaw)); return Enumerable.Range(0, n).Select(k => { var q = p.ort + seit * (((k + .5f) / n - .5f) * b); return new Vector4(q.x, p.ort.y, q.z, r + .3f); }); }));
 }
