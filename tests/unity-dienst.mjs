@@ -81,7 +81,7 @@ try {
   mkdirSync(EIGEN, { recursive: true })
   writeFileSync(EIGEN + '/spiel.json', JSON.stringify({ title: 'Eigen', szene: 'Assets/Spiele/hub-selbsttest-eigen/A.unity', bauen: 'Eigen.Bauen', programm: 'Eigen.Programm', start: 'Builds/hub-selbsttest-eigen/A' }))
   const eigen = async () => (await api('/api/unity')).spiele.find(s => s.slug === 'hub-selbsttest-eigen')
-  check((await api('/api/unity/start', { game: 'unity-hub-selbsttest-eigen' })).baut === true && !!(await bis(async () => (await eigen()).gebaut)) && existsSync(EIGEN + '/A.unity'), 'Eigenes Bau-Skript: erster Start baut Szene und Programm')
+  check((await api('/api/unity/start', { game: 'unity-hub-selbsttest-eigen' })).baut === true && !!(await bis(async () => (await eigen()).gebaut)) && existsSync(EIGEN + '/A.unity') && !(await eigen()).veraltet, 'Eigenes Bau-Skript: erster Start baut Szene und Programm, danach aktuell')
 
   // Werkzeug für Claude
   const hub = (...a) => new Promise(r => execFile(process.execPath, ['tools/unity/hub.mjs', ...a], { env: UENV }, (e, out) => r({ code: e?.code || 0, out })))
