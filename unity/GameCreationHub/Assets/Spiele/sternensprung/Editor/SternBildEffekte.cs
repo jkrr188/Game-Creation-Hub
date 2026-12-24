@@ -183,6 +183,8 @@ namespace Sternensprung
             r.renderMode = ParticleSystemRenderMode.Mesh;
             r.SetMeshes(netze);
             r.alignment = ParticleSystemRenderSpace.World;
+            r.enableGPUInstancing = false; // HDRP/Lit kennt die Teilchen-Instanzen nicht
+            r.SetActiveVertexStreams(new List<ParticleSystemVertexStream> { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Normal, ParticleSystemVertexStream.Tangent, ParticleSystemVertexStream.UV });
             r.shadowCastingMode = ShadowCastingMode.On;
             var h = p.main;
             h.startRotation3D = true;

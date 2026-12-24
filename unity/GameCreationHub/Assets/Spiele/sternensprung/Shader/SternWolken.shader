@@ -5,7 +5,7 @@ Shader "Sternensprung/Wolken"
 {
     Properties
     {
-        _Bild("Rauschen oder Wolkenbild", 2D) = "gray" {} _Meer("1 = Wolkenmeer", Float) = 0 _Farbe("Farbe", Color) = (1,1,1,1) _Schatten("Farbe in der Tiefe", Color) = (.5,.5,.6,1)
+        _Bild("Rauschen oder Wolkenbild", 2D) = "gray" {} _Meer("1 = Wolkenmeer", Float) = 0 [HDR] _Farbe("Farbe", Color) = (1,1,1,1) [HDR] _Schatten("Farbe in der Tiefe", Color) = (.5,.5,.6,1)
         _Dick("Dicke (m)", Float) = 16 _Weit("Sicht (m)", Float) = 1100 _Weich("Weicher Rand (m)", Float) = 3 _Glut("Gegenlicht", Range(0, 3)) = 1
     }
     HLSLINCLUDE

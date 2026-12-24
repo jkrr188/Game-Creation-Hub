@@ -38,11 +38,11 @@ namespace Sternensprung
                 EditorUtility.SetDirty(m);
                 return m;
             }
-            S("st_portal", 2, 0, "#ffffff", 1.5f, .35f);
-            S("st_schleier", 6, 0, "#ffffff", 1.1f, .55f, .1f);
-            S("st_wasser", 3, 0, "#ffffff", 1, 1, 2, 1);
-            S("st_strahl", 4, 0, "#ffd9a0", .11f, 0, 6);
-            S("st_strahl_nacht", 4, 0, "#9fb8ff", .06f, 0, 6);
+            S("st_portal", 2, 0, "#ffffff", .85f, .5f);
+            S("st_schleier", 6, 0, "#ffffff", .6f, .8f, .1f);
+            S("st_wasser", 3, 0, "#d9ecf7", .62f, 1, 2, 1);
+            S("st_strahl", 4, 0, "#ffd9a0", .055f, 0, 6);
+            S("st_strahl_nacht", 4, 0, "#9fb8ff", .035f, 0, 6);
             S("st_funkeln", 1, 1, "#fff0c8", 2.4f);
             S("st_teil_funke", 1, 0, "#ffe9b0", 2.2f, 0, .1f);
             S("st_teil_schein", 0, 0, "#ffffff", 1.6f, 0, .1f);
@@ -80,8 +80,8 @@ namespace Sternensprung
             const float e = .012f;
             n = new Vector2(H(u - e, v) - H(u + e, v), H(u, v - e) - H(u, v + e)) / (2 * e);
             n /= Mathf.Sqrt(1 + n.sqrMagnitude);
-            float rand = Mathf.Clamp01((1 - Mathf.Max(Mathf.Abs(u), Mathf.Abs(v))) * 9), a0 = Mathf.Clamp01((hoch - .03f) * 5.5f);
-            return new Color(n.x * .5f + .5f, n.y * .5f + .5f, Mathf.Clamp01(hoch * 1.6f), a0 * a0 * (3 - 2 * a0) * rand);
+            float rand = Mathf.Clamp01((1 - Mathf.Max(Mathf.Abs(u), Mathf.Abs(v))) * 9), a0 = Mathf.Clamp01((hoch - .02f) * 3);
+            return new Color(n.x * .4f + .5f, n.y * .4f + .5f, Mathf.Clamp01(hoch * 1.6f), a0 * a0 * (3 - 2 * a0) * rand);
         }
         static readonly Vector3[][] BALLEN = Enumerable.Range(0, 4).Select(f =>
         {

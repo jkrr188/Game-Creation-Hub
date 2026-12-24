@@ -19,6 +19,13 @@ namespace Sternensprung
             public float lux, himmel, sicht, waerme, belichtung, kontrast, saettigung, menge, scheibe, glut, voegel;
             public Vector2 hell;
             public bool nacht, sturm;
+            /// Farben des Himmels, linear; vorab gerechnet, weil die Zeilen auf allen Kernen laufen
+            public Color fOben, fMitte, fSaum, fUnten, fSonne, fHell, fDunkel;
+            public void Farben()
+            {
+                Color L(string h) => Stoffe.Hex(h).linear;
+                fOben = L(oben); fMitte = L(mitte); fSaum = L(saum); fUnten = L(unten); fSonne = L(licht); fHell = L(wolkeHell); fDunkel = L(wolkeDunkel);
+            }
         }
         static Laune Stimmungen(string s) => s switch
         {
@@ -56,7 +63,7 @@ namespace Sternensprung
             Directory.CreateDirectory(aus);
             string bild = $"{aus}/himmel.hdr";
             File.WriteAllBytes(bild, HimmelBild(L, 2048, 1024));
-            AssetDatabase.ImportAsset(bild);
+            AssetDatabase.Refresh(); // Ordner und Bild bekannt machen, bevor Stimmung dort speichert
             float meer = l.tief - 16;
             Stimmung.Baue(welt, aus, new()
             {
@@ -82,7 +89,7 @@ namespace Sternensprung
             float sh = L.sonne.x * Mathf.Deg2Rad;
             var s = new Vector3(0, Mathf.Sin(sh), Mathf.Cos(sh));
             float nah = Mathf.Clamp01(Vector3.Dot(d, s)), winkel = Mathf.Acos(Mathf.Min(1, nah));
-            Color oben = Stoffe.Hex(L.oben).linear, mitte = Stoffe.Hex(L.mitte).linear, saum = Stoffe.Hex(L.saum).linear, unten = Stoffe.Hex(L.unten).linear, sonne = Stoffe.Hex(L.licht).linear;
+            Color oben = L.fOben, mitte = L.fMitte, saum = L.fSaum, unten = L.fUnten, sonne = L.fSonne;
             // Verlauf: Saum am Horizont, zur Sonne hin breiter und heller
             float zur = Mathf.Pow(Mathf.Cos(seite) * .5f + .5f, 2), y = Mathf.Max(0, d.y);
             float a = Mathf.Exp(-y * Mathf.Lerp(9, 4.2f, zur)), b = Mathf.Exp(-y * Mathf.Lerp(3.2f, 1.9f, zur));
@@ -102,8 +109,7 @@ namespace Sternensprung
                     var zu = (s - d).normalized;
                     float w2 = Rausch.Fbm(p + new Vector3(zu.x, 0, zu.z) * .16f - Vector3.up * .05f, 5);
                     float licht = Mathf.Clamp01(.55f + (w - w2) * 5 - dicht * .28f), rand = (1 - dicht) * dicht * 4;
-                    Color hell = Stoffe.Hex(L.wolkeHell).linear, dunkel = Stoffe.Hex(L.wolkeDunkel).linear;
-                    var f = Color.Lerp(dunkel, hell, licht) * (.75f + .9f * zur) + sonne * (rand * Mathf.Pow(nah, 5) * L.glut * 1.7f);
+                    var f = Color.Lerp(L.fDunkel, L.fHell, licht) * (.75f + .9f * zur) + sonne * (rand * Mathf.Pow(nah, 5) * L.glut * 1.7f);
                     float weg = Mathf.Clamp01((d.y - .012f) * 9);
                     c = Color.Lerp(c, f, dicht * (.45f + .55f * weg) * Mathf.Clamp01((d.y - .012f) * 26) * .94f);
                 }
@@ -147,28 +153,33 @@ namespace Sternensprung
         /// Radiance-HDR mit Lauflängen-Kopf je Zeile (dieses Format liest auch Stimmung.SonneImHimmel)
         static byte[] HimmelBild(Laune L, int w, int h)
         {
-            var o = new MemoryStream();
+            L.Farben();
             var kopf = System.Text.Encoding.ASCII.GetBytes($"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {h} +X {w}\n");
-            o.Write(kopf, 0, kopf.Length);
-            var z = new byte[4][] { new byte[w], new byte[w], new byte[w], new byte[w] };
-            for (int y = 0; y < h; y++)
+            int bloecke = (w + 127) / 128, zeile = 4 + 4 * (w + bloecke);
+            var o = new byte[kopf.Length + zeile * h];
+            Array.Copy(kopf, o, kopf.Length);
+            System.Threading.Tasks.Parallel.For(0, h, y =>
             {
+                int a = kopf.Length + y * zeile;
+                o[a] = o[a + 1] = 2;
+                o[a + 2] = (byte)(w >> 8);
+                o[a + 3] = (byte)(w & 255);
+                a += 4;
+                for (int k = 0; k < 4; k++) for (int b = 0; b < bloecke; b++) o[a + k * (w + bloecke) + b * 129] = (byte)Mathf.Min(128, w - b * 128);
                 for (int x = 0; x < w; x++)
                 {
                     var c = Himmel(L, (x + .5f) / w, (y + .5f) / h);
                     float g = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
-                    if (g < 1e-6f) { for (int k = 0; k < 4; k++) z[k][x] = 0; continue; }
-                    int e = Mathf.FloorToInt(Mathf.Log(g, 2)) + 1;
+                    if (g < 1e-6f) continue;
+                    int e = Mathf.FloorToInt(Mathf.Log(g, 2)) + 1, q = a + x + x / 128 + 1;
                     float m = 256 / Mathf.Pow(2, e);
-                    z[0][x] = (byte)Mathf.Clamp(c.r * m, 0, 255);
-                    z[1][x] = (byte)Mathf.Clamp(c.g * m, 0, 255);
-                    z[2][x] = (byte)Mathf.Clamp(c.b * m, 0, 255);
-                    z[3][x] = (byte)(e + 128);
+                    o[q] = (byte)Mathf.Clamp(c.r * m, 0, 255);
+                    o[q + w + bloecke] = (byte)Mathf.Clamp(c.g * m, 0, 255);
+                    o[q + 2 * (w + bloecke)] = (byte)Mathf.Clamp(c.b * m, 0, 255);
+                    o[q + 3 * (w + bloecke)] = (byte)(e + 128);
                 }
-                o.WriteByte(2); o.WriteByte(2); o.WriteByte((byte)(w >> 8)); o.WriteByte((byte)(w & 255));
-                foreach (var k in z) for (int x = 0; x < w; x += 128) { int n = Mathf.Min(128, w - x); o.WriteByte((byte)n); o.Write(k, x, n); }
-            }
-            return o.ToArray();
+            });
+            return o;
         }
 
         // ---------- Wolken ----------
@@ -182,6 +193,7 @@ namespace Sternensprung
             m.SetFloat("_Dick", L.sturm ? 26 : 19);
             m.SetFloat("_Weit", 1500);
             m.SetFloat("_Weich", 5);
+            m.renderQueue = 2940; // vor allen anderen durchsichtigen Dingen, die schweben immer darüber
             EditorUtility.SetDirty(m);
             const float R = 1500;
             var netz = VierecksNetz("Wolkenmeer", new[] { (Vector3.zero, Vector3.right * R, Vector3.forward * R, Color.white) });
@@ -197,7 +209,7 @@ namespace Sternensprung
             m.SetColor("_Farbe", Stoffe.Hex(L.meer));
             m.SetColor("_Schatten", Stoffe.Hex(L.meerTief));
             m.SetFloat("_Weich", 6);
-            m.SetFloat("_Glut", 1.1f);
+            m.SetFloat("_Glut", .45f);
             EditorUtility.SetDirty(m);
             for (int g = 0; g < 4; g++)
             {
@@ -337,10 +349,10 @@ namespace Sternensprung
             if (L.sonne.x < 25) d = Quaternion.Euler(27, L.sonne.y, 0) * Vector3.forward;
             var quer = Vector3.Cross(d, Vector3.up).normalized;
             var teile = new List<(Vector3, Vector3, Vector3, Color)>();
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < 6; i++)
             {
                 var m = new Vector3(z.Z(-.8f, .8f) * (l.ausdehnung.x + 40), z.Z(-6, 16), z.Z(-.55f, .6f) * (l.ausdehnung.z + 30));
-                float lang = z.Z(38, 62), breit = z.Z(2.5f, 6.5f);
+                float lang = z.Z(38, 62), breit = z.Z(6, 14);
                 teile.Add((m, quer * breit, -d * lang, new Color(1, 1, 1, z.Z(.5f, 1))));
             }
             var o = Setze(e, "Lichtstrahlen", VierecksNetz("Lichtstrahlen", teile), new[] { Stoffe.Hol(L.nacht ? "st_strahl_nacht" : "st_strahl") }, false);

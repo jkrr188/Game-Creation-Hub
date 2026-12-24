@@ -289,7 +289,7 @@ namespace Sternensprung
         {
             int a = Ecke(p - quer, nn, new(farbe, .22f)), b = Ecke(p + quer, nn, new(farbe, .22f));
             int c = Ecke(p + hoch * .55f + bieg * .3f - quer * .7f, nn, new(farbe, .6f)), d = Ecke(p + hoch * .55f + bieg * .3f + quer * .7f, nn, new(farbe, .6f));
-            int e = Ecke(p + hoch + bieg, nn, new(farbe, .96f));
+            int e = Ecke(p + hoch + bieg, nn, new(farbe, .88f));
             Viereck(mat, a, b, d, c);
             Dreieck(mat, c, d, e);
         }

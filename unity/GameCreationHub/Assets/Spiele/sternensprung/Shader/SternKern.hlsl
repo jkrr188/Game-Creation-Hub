@@ -29,7 +29,7 @@ float4 SternMuster(float art, float2 uv, float t, float phase)
         float y = 1.0 - uv.y, f = sqrt(y + 0.05) * 2.4 - t * 0.42;
         float a = BILD(float2(uv.x * 1.3 + phase, f * 0.55), 0.0).g, b = BILD(float2(uv.x * 2.7 - phase, f * 0.9 + 0.3), 0.0).r;
         float rand = saturate((0.5 - abs(uv.x - 0.5)) * 7.0 - 0.9 * a), n = saturate(0.42 + 0.9 * (a * b * 1.7 - 0.22));
-        return float4(lerp(float3(0.62, 0.84, 0.97), float3(1.0, 1.0, 1.0), n), rand * lerp(0.92, n, saturate(y * 1.4)) * saturate((1.0 - y) * 2.2) * saturate(y * 40.0));
+        return float4(lerp(float3(0.30, 0.58, 0.78), float3(1.0, 1.0, 1.0), n * n), rand * lerp(0.92, n, saturate(y * 1.4)) * saturate((1.0 - y) * 2.2) * saturate(y * 40.0));
     }
     if (art < 4.5)
     {
