@@ -19,7 +19,7 @@ public static class InfizierteBau
     };
     static readonly string[] KLEIDER = { "a", "b", "c" };
     /// Bildhöhe (Anteil), ab der die nächste Stufe kommt: etwa 9 m, 28 m, 250 m bei 60° Blickwinkel
-    static readonly float[] WECHSEL = { .18f, .055f, .006f };
+    static readonly float[] WECHSEL = { .27f, .075f, .006f };
     static NetzLager lager;
 
     [MenuItem("Nachtflut/Infizierte bauen")]

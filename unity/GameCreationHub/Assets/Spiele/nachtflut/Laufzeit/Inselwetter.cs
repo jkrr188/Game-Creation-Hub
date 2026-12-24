@@ -34,8 +34,8 @@ namespace Nachtflut
             if (nacht) nacht.SetActive(dunkel);
             var welt = (dunkel ? nacht : abend)?.GetComponentInChildren<Volume>(true);
             // „profile“ legt eine eigene Kopie an, die gespeicherte Stimmung bleibt unberührt
-            if (welt && welt.profile.TryGet(out Fog f)) f.meanFreePath.Override(dunkel ? Mathf.Lerp(120, 38, nebel) : Mathf.Lerp(170, 60, nebel));
-            if (bodennebel) bodennebel.parameters.meanFreePath = Mathf.Lerp(34, 15, nebel) * (dunkel ? 1 : 1.6f);
+            if (welt && welt.profile.TryGet(out Fog f)) f.meanFreePath.Override(dunkel ? Mathf.Lerp(120, 38, nebel) : Mathf.Lerp(320, 60, nebel));
+            if (bodennebel) bodennebel.parameters.meanFreePath = Mathf.Lerp(34, 15, nebel) * (dunkel ? 1 : 4);
             if (meer) meer.seegang = dunkel ? 1.25f : 1;
         }
     }

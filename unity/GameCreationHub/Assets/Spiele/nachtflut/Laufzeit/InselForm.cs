@@ -33,7 +33,7 @@ namespace Nachtflut
         public static float Rand(float x, float z)
         {
             float r = Mathf.Max(.01f, Mathf.Sqrt(x * x + z * z)), a = x / r, b = z / r;
-            return 40.5f + (Rausch(a * 2.2f + 9, b * 2.2f + 9, 3) - .5f) * 7 + (Rausch(a * 7 + 20, b * 7 + 20, 4) - .5f) * 3 + 2 * Mathf.Max(0, b);
+            return (1 - .11f * Bucht(x, z)) * (40.5f + (Rausch(a * 2.2f + 9, b * 2.2f + 9, 3) - .5f) * 7 + (Rausch(a * 7 + 20, b * 7 + 20, 4) - .5f) * 3 + 2 * Mathf.Max(0, b));
         }
         /// 1 = Sandstrand im Süden
         public static float Strand(float x, float z)
@@ -41,6 +41,14 @@ namespace Nachtflut
             float r = Mathf.Max(.01f, Mathf.Sqrt(x * x + z * z));
             return Weich(.74f, .90f, -z / r + (Rausch(x * .15f, z * .15f, 6) - .5f) * .06f) * Weich(20, 27, r);
         }
+        /// 1 = Blick frei aufs Meer: eine Bucht im Nordosten (vom Start aus zu sehen), dazu Lücken im Westen und Osten
+        public static float Bucht(float x, float z)
+        {
+            float a = Mathf.Atan2(x, z) * Mathf.Rad2Deg, b = 0;
+            foreach (var (mitte, halb) in BUCHTEN) b = Mathf.Max(b, Weich(halb + 5, halb - 5, Mathf.Abs(Mathf.DeltaAngle(a, mitte))));
+            return b;
+        }
+        static readonly (float, float)[] BUCHTEN = { (30, 23), (-84, 14), (100, 11) };
         public static float Hoehe(float x, float z)
         {
             float r = Mathf.Sqrt(x * x + z * z), nord = Weich(-.15f, .85f, z / Mathf.Max(r, .01f));
@@ -51,13 +59,15 @@ namespace Nachtflut
             float h = (Rau(x * .09f, z * .09f, 11) - .5f) * .75f * eben;
             h -= .05f * Weich(1.0f, .25f, WegAbstand(x, z));
             // Rand: im Norden Felskopf, sonst flacher Buckel mit Steinen
-            h += Weich(29.5f, 42, r) * (.6f + 3.8f * nord * nord) * (.7f + .6f * Rau(x * .16f, z * .16f, 15));
+            h += Weich(29.5f, 42, r) * (1 - .92f * Bucht(x, z)) * (.6f + 3.8f * nord * nord) * (.7f + .6f * Rau(x * .16f, z * .16f, 15));
             float st = Strand(x, z);
             if (st > 0)
             {   // Strand: erst sanft, unter Wasser steiler
                 float d = -z - 30.2f, sand = d <= 0 ? 0 : -(d * .26f + d * d * .022f);
                 h = Mathf.Lerp(h, Mathf.Max(GRUND, sand + (Rausch(x * .4f, z * .4f, 17) - .5f) * .06f), st);
             }
+            float bucht = Bucht(x, z) * Weich(23, 37, r);
+            if (bucht > 0) h = Mathf.Lerp(h, -.38f + (Rausch(x * .4f, z * .4f, 17) - .5f) * .1f, bucht); // läuft flach zum Wasser aus
             float weg = r - Rand(x, z);
             if (weg > -.6f)
             {   // Klippe: zerfurcht, unten Geröllfuß
@@ -134,9 +144,9 @@ namespace Nachtflut
             float hof = Weich(4.6f, 2.2f, r + n * 2);
             foreach (var s in SCHUPPEN) hof = Mathf.Max(hof, Weich(4.4f, 2.4f, Mathf.Sqrt((x - s.x) * (x - s.x) + (z - s.y) * (z - s.y)) + n * 1.6f));
             float erde = Mathf.Max(hof, Weich(1.25f, .45f, WegAbstand(x, z) + (n - .5f) * .9f));
-            float sand = Mathf.Max(Strand(x, z) * Weich(26, 30, -z + (n - .5f) * 5), Weich(MEER + .25f, MEER - .15f, h));
+            float sand = Mathf.Max(Mathf.Max(Strand(x, z) * Weich(26, 30, -z + (n - .5f) * 5), Bucht(x, z) * Weich(31, 34, r + (n - .5f) * 5)), Weich(MEER + .25f, MEER - .15f, h));
             float fels = Mathf.Max(Weich(.16f, .34f, steil + (n - .5f) * .14f), Weich(-1.8f, .4f, r - Rand(x, z) + (n - .5f) * 3) * (1 - Strand(x, z)));
-            fels = Mathf.Max(fels, Weich(.66f, .80f, Rau(x * .22f, z * .22f, 45)) * Weich(24, 31, r) * .9f) * (1 - .85f * Strand(x, z));
+            fels = Mathf.Max(fels, Weich(.66f, .80f, Rau(x * .22f, z * .22f, 45)) * Weich(24, 31, r) * .9f) * (1 - .85f * Mathf.Max(Strand(x, z), Bucht(x, z)));
             sand *= 1 - fels;
             erde *= (1 - fels) * (1 - sand * .85f);
             return new Vector3(erde, sand, fels);
@@ -150,7 +160,7 @@ namespace Nachtflut
         }
 
         // ---------- Was wo steht ----------
-        public enum Art { Fichte, Fels, Stumpf, Stamm, Farn, Kiste, Fass, Laterne, Zaun }
+        public enum Art { Fichte, Fels, Stumpf, Stamm, Farn, Kiste, Fass, Laterne, Zaun, Fichtenwald, Kiefer, Laubbaum, Jungfichte, Busch }
         public struct Ding { public Art art; public int form; public float x, y, z, yaw, groesse; }
 
         /// baeume: x, z, Größe aus insel.json (leer = eigener Kranz)
@@ -159,6 +169,12 @@ namespace Nachtflut
             var l = new List<Ding>();
             void Hin(Art a, float x, float z, float yaw, float g, int form = 0, float tief = 0) => l.Add(new Ding { art = a, form = form, x = x, z = z, y = Hoehe(x, z) - tief, yaw = yaw, groesse = g });
             float Q(int i, int s) => Zahl(i, 77, s);
+            bool Platz(float x, float z, float weit)
+            {
+                foreach (var d in l) if ((d.x - x) * (d.x - x) + (d.z - z) * (d.z - z) < weit * weit) return false;
+                foreach (var s in SCHUPPEN) if ((x - s.x) * (x - s.x) + (z - s.y) * (z - s.y) < 22) return false;
+                return true;
+            }
             if (baeume == null || baeume.Count == 0)
             {
                 var b = new List<Vector3>();
@@ -169,22 +185,36 @@ namespace Nachtflut
                 }
                 baeume = b;
             }
+            // Gruppen aus vier Arten: Fichten im Norden, Kiefern an der Kante, dazwischen Laubbäume, dazu Jungwuchs
+            void Baum(float x, float z, int nr, float g)
+            {
+                float feld = Rausch(x * .11f + 40, z * .11f + 40, 81) + (Q(nr, 82) - .5f) * .35f;
+                Hin(feld < .36f ? Art.Kiefer : feld < .60f ? Art.Fichtenwald : feld < .74f ? Art.Laubbaum : Art.Fichte, x, z, Q(nr, 83) * 360, g * (.82f + .4f * Q(nr, 84)), (int)(Q(nr, 85) * 60), .12f);
+            }
             int n = 0;
             foreach (var b in baeume)
             {
                 n++;
                 if (Hoehe(b.x, b.y) < MEER + .5f) continue; // nicht im Wasser
-                Hin(Art.Fichte, b.x, b.y, Q(n, 4) * 360, .55f + b.z * .38f, n % 6 < 1 ? 0 : n % 6 < 3 ? 1 : n % 6 < 5 ? 2 : 3, .12f);
+                if (Bucht(b.x, b.y) > .4f) continue;
+                Baum(b.x, b.y, n, .8f + b.z * .22f);
             }
             // Dahinter und dazwischen im Norden dichter: Der Felskopf trägt einen kleinen Wald
-            for (int i = 0; i < 150; i++)
+            for (int i = 0; i < 460; i++)
             {
-                float w = (Q(i, 5) - .5f) * 4.3f, r = 30.5f + 9.5f * Q(i, 6), x = Mathf.Sin(w) * r, z = Mathf.Cos(w) * r;
-                if (r > Rand(x, z) - 1.6f || Q(i, 7) > .30f + .45f * Weich(-.2f, .8f, z / r)) continue;
-                bool zuNah = false;
-                foreach (var d in l) if ((d.x - x) * (d.x - x) + (d.z - z) * (d.z - z) < 5.3f) { zuNah = true; break; }
-                if (zuNah) continue;
-                Hin(Art.Fichte, x, z, Q(i, 8) * 360, .55f + .5f * Q(i, 9), Q(i, 10) < .22f ? 0 : Q(i, 10) < .45f ? 1 : Q(i, 10) < .75f ? 2 : 3, .12f);
+                float w = Q(i, 5) * 2 * Mathf.PI, r = 30.5f + 10 * Q(i, 6), x = Mathf.Sin(w) * r, z = Mathf.Cos(w) * r;
+                if (r > Rand(x, z) - 1.4f || Strand(x, z) > .05f || Bucht(x, z) > .35f || Rausch(x * .16f, z * .16f, 86) < .60f - .34f * Weich(-.3f, .7f, z / r) || Hoehe(x, z) < MEER + .5f) continue;
+                if (!Platz(x, z, 1.9f)) continue;
+                Baum(x, z, i + 500, .86f);
+            }
+            // Unterholz: Jungfichten und Büsche dicht bei den Bäumen, davor ein lockerer Saum
+            for (int i = 0; i < 520; i++)
+            {
+                float w = Q(i, 87) * 2 * Mathf.PI, r = 28.5f + 11.5f * Q(i, 88), x = Mathf.Sin(w) * r, z = Mathf.Cos(w) * r;
+                if (r > Rand(x, z) - 1 || Strand(x, z) > .05f || Bucht(x, z) > .5f || WegAbstand(x, z) < 2.5f || Hoehe(x, z) < MEER + .4f) continue;
+                bool amBaum = !Platz(x, z, 3.4f);
+                if (!Platz(x, z, 1.05f) || Q(i, 89) > (amBaum ? .75f : .12f)) continue;
+                Hin(Q(i, 90) < .4f ? Art.Jungfichte : Art.Busch, x, z, Q(i, 91) * 360, .55f + .5f * Q(i, 92), (int)(Q(i, 93) * 60), .06f);
             }
             // Felsen: Kranz an der Kante, Brocken im Wasser, einzelne im Gras
             for (int i = 0; i < 130; i++)
@@ -192,6 +222,7 @@ namespace Nachtflut
                 float w = i * 2 * Mathf.PI / 130 + Q(i, 11) * .05f, a = Mathf.Sin(w), c = Mathf.Cos(w), rand = Rand(a * 40, c * 40);
                 if (Strand(a * 34, c * 34) > .35f && Q(i, 12) > .22f) continue;
                 float k = Q(i, 13), r = rand + (k < .4f ? -1.2f + 1.4f * Q(i, 14) : 1 + 5.5f * Q(i, 14)), g = k < .4f ? .5f + .9f * Q(i, 15) : 1 + 1.7f * Q(i, 15) * Q(i, 16);
+                if (Bucht(a, c) > .4f) g *= .45f;
                 Hin(Art.Fels, a * r, c * r, Q(i, 17) * 360, g, i, .45f * g);
             }
             for (int i = 0; i < 26; i++)
