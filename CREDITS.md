@@ -6,7 +6,7 @@
 - Rapier (@dimforge/rapier3d-compat 0.21.0) – Apache-2.0 – https://rapier.rs
 - nipplejs 1.0.4 – MIT
 - esbuild 0.28 – MIT
-- WebXR Input Profiles (`@webxr-input-profiles/assets` 1.0.20, Handmodell „generic-hand“, © 2019 Amazon) – MIT – https://github.com/immersive-web/webxr-input-profiles – Grundform und Gelenke der Ego-Hände in `src/kit/foot/hand-daten.js` (umgerechnet; Handschuh, Ärmel und Haltungen eigene Arbeit), Lizenztext in `src/kit/foot/hand-LICENSE.txt`
+- WebXR Input Profiles (`@webxr-input-profiles/assets` 1.0.20, Handmodell „generic-hand“, © 2019 Amazon) – MIT – https://github.com/immersive-web/webxr-input-profiles – Grundform und Gelenke der Ego-Hände in `src/kit/foot/hand-daten.js` (umgerechnet, für Unity auch in `unity/GameCreationHub/Assets/Basis/Kampf/Modelle/waffen.*`; Handschuh, Ärmel und Haltungen eigene Arbeit), Lizenztext in `src/kit/foot/hand-LICENSE.txt`
 
 ## Textur-Bibliothek (`assets/library/`, alle CC0)
 Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com), CC0, auf 1024 px verkleinert, Vorschaubilder 256 px.
@@ -575,3 +575,30 @@ Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. P
 - `werkzeugtruhe` Metal Tool Chest – Yann Kervran, John Hutcheson – CC0 – https://polyhaven.com/a/metal_tool_chest
 - `werkzeugwagen` Tool Cart – Savva Zakharov – CC0 – https://polyhaven.com/a/tool_cart
 <!-- repertoire:ende -->
+
+## Unity-Figuren (`unity/GameCreationHub/Assets/Basis/Figuren/`)
+- Grundkörper, Gewichte und Grundkleidung der Gegner in `Modelle/*.glb`: MakeHuman-Daten (© Data Collection AB, Joel Palmius, Jonas Hauquier) – CC0 – http://www.makehumancommunity.org, bezogen über das npm-Paket `ara3d-data` 1.4.0 (geändert: umgeformt, vereinfacht, neu gepackt)
+- Ausrüstung, Waffen, Schild, Texturen, Bewegung: eigene Arbeit, erzeugt mit `unity/werkzeuge/figuren/` – MIT
+- Fernstufen gerechnet mit meshoptimizer 1.3.0 (© Arseny Kapoulkine) – MIT – https://github.com/zeux/meshoptimizer (nur Werkzeug, nicht im Spiel)
+## Unity-Fassung Ego-Shooter (`unity/GameCreationHub/Assets/Basis/Kampf/`)
+
+- `Anzeige/Resources/Schrift/Aileron-*.ttf`: Schrift „Aileron“ (Regular, SemiBold, Heavy) – Sora Sagano / dotcolon – CC0 1.0 – über das npm-Paket `@fontsource/aileron` 5.3.1 (geändert: woff2 → ttf)
+- Schritte, Funk, Zurufe, Wind, Feuer, ferne Schüsse (`Spieler/KlangBau.cs`): gerechnet, eigener Code, MIT
+## Unity-Fassung Pass 17 (`unity/GameCreationHub/Assets/Spiele/rallye/`)
+
+- Stimme des Beifahrers in `Resources/rallye/*.ogg`: vorab erzeugt mit `unity/werkzeuge/rallye-ansagen.py`, Sprachmodell Coqui VITS „de/css10/vits-neon“ von NeonGecko – BSD-3-Clause – https://github.com/coqui-ai/TTS (Umwandlung: https://github.com/k2-fsa/sherpa-onnx, Apache-2.0), gelernt aus CSS10 Deutsch (LibriVox-Aufnahmen, gemeinfrei). Das Modell selbst liegt nicht im Repo
+- Strecken, Fahrwerk, Motorklang, Kurvenzeichen: eigener Code, MIT
+## Unity-Fassung Rallye (`unity/GameCreationHub/Assets/Spiele/rallye/`)
+
+- `Modelle/rallyeauto.glb`: Karosserie aus „Peugeot 205 GTi 1.6 (1984)“ – Nozich – CC0 – https://sketchfab.com/3d-models/54788c2293df4f6ba5f51c17336c893d (Markenzeichen, Grill, Räder und Innenraum entfernt, verbreitert, umgebaut); Cockpit, Käfig, Räder, Flügel, Fahrer: eigener Code `unity/werkzeuge/rallye/rallye-auto.py`, CC0
+- `CC0/himmel/morgen.hdr` – Poly Haven `qwantani_morning_puresky` von Jarod Guest – CC0 – https://polyhaven.com/a/qwantani_morning_puresky (Sonne gekappt)
+- `CC0/himmel/mittag.hdr` – Poly Haven `kloofendal_48d_partly_cloudy_puresky` von Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky (Sonne gekappt)
+- `CC0/himmel/klar.hdr` – Poly Haven `syferfontein_18d_clear_puresky` von Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/syferfontein_18d_clear_puresky (Sonne gekappt)
+- `CC0/snow_02/` – Poly Haven `snow_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/snow_02 (Kontrast verringert)
+- `Texturen/`: Lack, Schmutz, Anzeigen, Schilder, erzeugt mit `unity/werkzeuge/rallye/rallye-lack.py`, erfundene Marken – CC0
+- Fichten, Felsen, Gras, Böden und Staub aus `Assets/Spiele/motocross/` und `assets/library/` (Quellen oben)
+## Unity-Fassung Falllinie (`unity/GameCreationHub/Assets/Spiele/falllinie/`)
+
+- Rad, Fahrer, Stege, Tore, Wurzeln, Steine am Weg, Bergketten: eigener Code, MIT. `Texturen/` (Trikot, Hose, Helmfarbe, Fahnen, Laub): erzeugt mit `unity/werkzeuge/falllinie-texturen.py` – CC0
+- Helm: `motocross/CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 (Quelle siehe Motocross; hier umgefärbt)
+- Bäume, Felsen, Farn, Gras, Totholz, Böden, Himmel, Spuren und Staub: aus der Unity-Fassung Motocross und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
