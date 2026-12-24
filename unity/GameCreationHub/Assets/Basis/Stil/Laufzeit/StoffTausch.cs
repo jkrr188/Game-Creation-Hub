@@ -113,6 +113,8 @@ namespace Stil
         public void GelaendeHin()
         {
             if (!boden) return;
+            // Mehrere Kacheln (Rallye): Mit dem Retro-Boden schien an den Nähten der Himmel durch. Dort bleibt der echte Boden, grob wird er im Bild
+            if (Terrain.activeTerrains.Length > 1) return;
             foreach (var t in Terrain.activeTerrains)
             {
                 var alt = t.materialTemplate;

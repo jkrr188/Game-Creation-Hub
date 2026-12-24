@@ -35,6 +35,7 @@ namespace Rallye
             var e = new GameObject("Landschaft").transform;
             e.SetParent(welt, false);
             var L = new Landschaft(T);
+            PflanzenStoffe(variante); // zuerst: das Gelände braucht die Gras-Stoffe
             Gelaende(e, L);
             Fahrbahn(e, L);
             Ferne(e, L);
@@ -82,7 +83,7 @@ namespace Rallye
         {
             0 => new[]
             {
-                new Schicht(Boden("wiese"), 3.4f, new(.42f, .58f, .42f), .30f),
+                new Schicht(Boden("wiese"), 3.4f, new(.46f, .66f, .40f), .30f),
                 new Schicht(Boden("fels_grau"), 7, new(.86f, .80f, .72f), .5f, 1.3f),
                 new Schicht(Boden("waldboden_nadeln"), 3, new(.24f, .36f, .30f), .25f),
                 new Schicht(Boden("schotter"), 2.6f, new(1.02f, .93f, .80f), .4f, 1.2f),
@@ -208,9 +209,9 @@ namespace Rallye
             };
             return new[]
             {
-                D("rgras_1", Bueschel("rgras_1", w, 1, .42f, (G1 + "tall_a", 2, 1), (G1 + "tiny_a", 5, 1.7f), (G1 + "tiny_f", 5, 1.7f)), "gras_wiese", .9f, 1.5f),
-                D("rgras_2", Bueschel("rgras_2", w, 2, .42f, (G1 + "tall_c", 2, 1), (G1 + "tiny_a", 4, 1.8f), (G1 + "tiny_e", 6, 1.6f)), "gras_wiese", .9f, 1.5f),
-                D("rgras_hoch", Bueschel("rgras_hoch", h, 3, .3f, (G2 + "c", 1, 1.3f), (G2 + "a", 1, 1.6f)), "gras_hoch", 1, 1.7f),
+                D("rgras_1", Bueschel("rgras_1", w, 1, .42f, (G1 + "tall_a", 2, 1), (G1 + "tiny_a", 5, 1.7f), (G1 + "tiny_f", 5, 1.7f)), "gras_wiese", 1.1f, 1.9f),
+                D("rgras_2", Bueschel("rgras_2", w, 2, .42f, (G1 + "tall_c", 2, 1), (G1 + "tiny_a", 4, 1.8f), (G1 + "tiny_e", 6, 1.6f)), "gras_wiese", 1.1f, 1.9f),
+                D("rgras_hoch", Bueschel("rgras_hoch", h, 3, .3f, (G2 + "c", 1, 1.3f), (G2 + "a", 1, 1.6f)), "gras_hoch", 1.1f, 2),
             };
         }
 
@@ -243,17 +244,17 @@ namespace Rallye
             d.SetDetailResolution(A, 16);
             d.detailPrototypes = arten;
             var a = arten.Select(_ => new int[A, A]).ToArray();
-            float schritt = Landschaft.KACHEL / A, W = L.T.pts[0].breite / 2, dichte = L.variante == 0 ? 1 : .55f;
+            float schritt = Landschaft.KACHEL / A, W = L.T.pts[0].breite / 2, dichte = L.variante == 0 ? 1 : .8f;
             int summe = 0;
             for (int j = 0; j < A; j++) for (int i = 0; i < A; i++)
             {
                 float x = L.x0 + (i + .5f) * schritt, z = z0 + (j + .5f) * schritt, frei = L.T.Abstand(x, z) - W;
                 if (frei < 1.6f || frei > 34) continue; // weiter weg sieht man die Halme nicht mehr
-                float offen = Mathf.Clamp01(boden[j, i, 0] + boden[j, i, 2] * .25f) * dichte, p = Bewuchs.Zahl(i, j, 51);
+                float offen = Mathf.Clamp01(boden[j, i, 0] + boden[j, i, 2] * .45f) * dichte, p = Bewuchs.Zahl(i, j, 51);
                 if (p > offen) continue;
                 float hohes = Bewuchs.Rausch(x * .07f, z * .07f, 7);
                 int art = hohes > .60f && Bewuchs.Zahl(i, j, 53) < .5f ? 2 : p < offen * .5f ? 0 : 1;
-                a[art][j, i] = 1 + (int)(Bewuchs.Zahl(i, j, 52) * 1.99f);
+                a[art][j, i] = (art == 2 ? 1 : 2) + (int)(Bewuchs.Zahl(i, j, 52) * 2.99f);
                 summe++;
             }
             for (int k = 0; k < arten.Length; k++) d.SetDetailLayer(0, 0, k, a[k]);
@@ -408,19 +409,19 @@ namespace Rallye
                 0 => new()
                 {
                     sonne = new(20, -112, 0), farbe = new(1, .82f, .62f), lux = 45000, himmel = 5000, sicht = 420, nebelboden = -75, nebelhoehe = 60, bild = H("morgen"),
-                    waerme = 5, schatten = 190, belichtung = .35f, hell = new(10, 13.6f), dunst = new(1, .95f, .88f), dunstlicht = new(1, .92f, .82f),
+                    waerme = 5, schatten = 190, belichtung = 1.05f, hell = new(9, 13.6f), dunst = new(1, .95f, .88f), dunstlicht = new(1, .92f, .82f),
                 },
                 // Klarer Mittag am Fels: hartes Licht, tiefblauer Himmel
                 1 => new()
                 {
                     sonne = new(46, -120, 0), farbe = new(1, .95f, .87f), lux = 85000, himmel = 14000, sicht = 5000, nebelboden = -20, nebelhoehe = 300, bild = H("mittag"),
-                    waerme = 3, schatten = 190, belichtung = .2f, hell = new(11, 14.6f), dunst = Color.white, dunstlicht = Color.white,
+                    waerme = 3, schatten = 190, belichtung = 1.0f, hell = new(10, 14.6f), dunst = Color.white, dunstlicht = Color.white,
                 },
                 // Gipfel im Schnee: flache klare Sonne, lange blaue Schatten
                 _ => new()
                 {
                     sonne = new(18.5f, 120, 0), farbe = new(1, .90f, .77f), lux = 70000, himmel = 8500, sicht = 3500, nebelboden = -40, nebelhoehe = 160, bild = H("klar"),
-                    waerme = -3, schatten = 190, belichtung = .45f, hell = new(11.5f, 15), dunst = Color.white, dunstlicht = new(.95f, .97f, 1),
+                    waerme = -3, schatten = 190, belichtung = 1.5f, hell = new(10, 15), dunst = Color.white, dunstlicht = new(.95f, .97f, 1),
                 },
             });
         }

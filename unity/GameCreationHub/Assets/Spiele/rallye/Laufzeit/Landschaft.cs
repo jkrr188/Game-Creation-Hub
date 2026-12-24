@@ -125,6 +125,7 @@ namespace Rallye
             if (variante == 1) fels = Mathf.Max(fels, .75f * Weich(.56f, .68f, grob * .6f + fein * .4f));
             float wald = Wald(x, z, y) * (variante == 2 ? .7f : 1);
             wald = Weich(.25f, .75f, wald + (fein - .5f) * .5f);
+            if (variante != 2) wald *= Mathf.Lerp(.25f, 1, Weich(W + 7, W + 24, d + (grob - .5f) * 18)); // am Straßenrand fällt Licht ein: dort wächst Gras
             fels *= 1 - rand * .8f;
             float rest = 1 - fels, a = rest * rand, b = (rest - a) * wald;
             return new Color(rest - a - b, fels, b, a);
@@ -288,10 +289,12 @@ namespace Rallye
                 float steigt = C(seite * (W + 11)) - p.y, dicht = variante == 1 ? 2.8f : variante == 0 ? 4.6f : 4.2f;
                 int a = (int)s;
                 if (steigt < dicht || a % 6 >= 2) continue;
-                float quer = seite * (W + 6.6f + 1.3f * Zahl(a, seite, 131)), x = p.x + Mathf.Cos(p.yaw) * quer, z = p.z - Mathf.Sin(p.yaw) * quer;
+                float g = Mathf.Clamp(steigt * .19f, .8f, 1.6f) * (.85f + .3f * Zahl(a, seite, 133)), quer = seite * (W + 5.4f + 1.6f * g + 1.3f * Zahl(a, seite, 131)), x = p.x + Mathf.Cos(p.yaw) * quer, z = p.z - Mathf.Sin(p.yaw) * quer;
                 if (T.Abstand(x, z) < W + 5.6f) continue;
-                o.Add(new Ding { art = Gewaechs.Wand, form = a, ort = new Vector3(x, Hoch(x, z) - .9f, z), yaw = p.yaw * Mathf.Rad2Deg - 90 * seite + (Zahl(a, seite,
-                    132) - .5f) * 34, groesse = Mathf.Clamp(steigt * .16f, .62f, 1.35f) * (.85f + .3f * Zahl(a, seite, 133)) });
+                // Die Unterkante richtet sich nach dem Boden an der Straßenseite, sonst schwebt die Platte vorne über dem Hang
+                float unten = C(quer - seite * 1.9f * g) - .5f * g;
+                o.Add(new Ding { art = Gewaechs.Wand, form = a, ort = new Vector3(x, Mathf.Min(unten, Hoch(x, z) - .9f), z), yaw = p.yaw * Mathf.Rad2Deg - 90 * seite + (Zahl(a, seite,
+                    132) - .5f) * 34, groesse = g });
             }
             return o;
         }
