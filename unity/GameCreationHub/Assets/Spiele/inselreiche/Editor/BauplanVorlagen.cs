@@ -16,6 +16,8 @@ namespace Spiele.Inselreiche
         /// <summary>Material-Platz im Modell → Material.</summary>
         static readonly Dictionary<string, Material> plaetze = new Dictionary<string, Material>();
 
+        static readonly Color[] TeamLack = { new Color(1f, 0.13f, 0.07f), new Color(0.10f, 0.40f, 1f) };
+
         static void Materialien()
         {
             // Boden der Felder: eine Kachel ist 1,5 Einheiten groß, das liest sich wie Miniaturgelände.
@@ -35,8 +37,9 @@ namespace Spiele.Inselreiche
             katalog.messing.SetFloat("_Metallic", 1f);
             EditorUtility.SetDirty(katalog.messing);
 
+            // Stoff und Lack leuchten kräftiger als die Schriftfarbe, damit beide Reiche aus Spielersicht sofort auffallen.
             for (int i = 0; i < 2; i++)
-                katalog.teamStoff[i] = Bau.Material(i == 0 ? "Team Rot" : "Team Blau", "Texturen/miniatur", 1f, 1f, 1f, 0f, Mass.TeamFarbe[i]);
+                katalog.teamStoff[i] = Bau.Material(i == 0 ? "Team Rot" : "Team Blau", "Texturen/miniatur", 1f, 1f, 1f, 0f, TeamLack[i]);
 
             plaetze.Clear();
             plaetze["Miniatur"] = Bau.Material("Miniatur", "Texturen/miniatur", 1f, 1f, 1f, 1f);
@@ -46,6 +49,7 @@ namespace Spiele.Inselreiche
             plaetze["Deko"] = deko = Bau.Material("Deko", "Texturen/deko", 1f, 1f, 1f, 1f);
             plaetze["Licht"] = Bau.Farbe("Fensterlicht", new Color(1f, 0.70f, 0.36f), 0.4f, 0f, 420f);
             plaetze["Lava"] = Bau.Farbe("Lava", new Color(1f, 0.36f, 0.10f), 0.3f, 0f, 700f);
+            plaetze["Gold"] = Bau.Farbe("Minengold", new Color(1f, 0.68f, 0.16f), 0.74f, 1f, 11f); // glimmt leicht, sonst geht Gold im Fels unter
             plaetze["Auge"] = Bau.Farbe("Drachenauge", new Color(1f, 0.62f, 0.14f), 0.85f, 0f, 500f);
 
             flamme = EigenesMaterial("Kerzenflamme", "Inselreiche/Flamme");

@@ -59,11 +59,11 @@ namespace Spiele.Inselreiche
 
         /// <summary>
         /// Schlüssellicht über dem Brett. Es steht im Westen, so liegen die Schatten für beide Seiten gleich.
-        /// Ein Lichtkegel als Maske lässt es zum Rand des Tischs auslaufen. Mitte des Kegels = Ort des Lichts, deshalb steht es im Ursprung und darf gedreht werden.
+        /// Ein Lichtkegel als Maske lässt es zum Rand des Tischs auslaufen. Der Kegel ist bis zum Ring voll und auf der Karte ein Drittel schwächer. Mitte des Kegels = Ort des Lichts, deshalb steht es im Ursprung und darf gedreht werden.
         /// </summary>
         static Light Brettlicht()
         {
-            Light licht = Bau.Sonne(hoehe: 52f, richtung: 270f, lux: 620f, kelvin: 4800f);
+            Light licht = Bau.Sonne(hoehe: 52f, richtung: 270f, lux: 790f, kelvin: 4800f);
             licht.name = "Brettlicht";
             licht.transform.position = Vector3.zero;
             var hd = licht.GetComponent<HDAdditionalLightData>();
@@ -79,7 +79,7 @@ namespace Spiele.Inselreiche
             Volume v = Bau.Himmel(new HimmelWerte
             {
                 // Innenraum als Umgebung: warmes Restlicht statt blauem Himmel.
-                hdri = "Texturen/kaminzimmer.hdr", hdriLux = 32f, hdriDrehung = 0f,
+                hdri = "Texturen/kaminzimmer.hdr", hdriLux = 38f, hdriDrehung = 0f,
                 nebelSicht = 230f, nebelUnten = -12f, nebelHoehe = 60f, nebelTiefe = 60f, nebelFarbe = new Color(1f, 0.86f, 0.70f),
                 belichtungMin = Belichtung, belichtungMax = Belichtung, korrektur = 0f,
                 schattenWeite = 46f, umgebungsSchatten = 1.15f, bluete = 0.16f,

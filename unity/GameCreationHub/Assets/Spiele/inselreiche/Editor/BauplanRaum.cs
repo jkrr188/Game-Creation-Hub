@@ -17,14 +17,14 @@ namespace Spiele.Inselreiche
         {
             Transform gruppe = Bau.Gruppe("Zimmer");
             dekoGruppe = gruppe;
-            Material wand = Bau.Material("Wandtäfelung", "Texturen/wandholz", 9f, 0.8f, 1f, 0f, new Color(0.95f, 0.80f, 0.70f));
-            Material dielen = Bau.Material("Dielen", "Texturen/tisch", 10f, 0.8f, 1f, 0f, new Color(0.40f, 0.34f, 0.31f));
-            Material mauer = Bau.Material("Kaminstein", "Texturen/kamin", 7f, 0.7f, 1.2f, 0f, new Color(0.72f, 0.66f, 0.60f));
-            Material balken = Bau.Material("Balken", "Texturen/tisch", 6f, 0.7f, 1f, 0f, new Color(0.36f, 0.30f, 0.27f));
-            Material teppich = Bau.Farbe("Teppich", new Color(0.24f, 0.045f, 0.04f), 0.08f);
+            Material wand = Bau.Material("Wandtäfelung", "Texturen/wandholz", 9f, 0.8f, 1f, 0f, new Color(1f, 0.88f, 0.76f));
+            Material dielen = Bau.Material("Dielen", "Texturen/tisch", 10f, 0.8f, 1f, 0f, new Color(0.66f, 0.56f, 0.50f));
+            Material mauer = Bau.Material("Kaminstein", "Texturen/kamin", 7f, 0.7f, 1.2f, 0f, new Color(0.95f, 0.87f, 0.78f));
+            Material balken = Bau.Material("Balken", "Texturen/tisch", 6f, 0.7f, 1f, 0f, new Color(0.62f, 0.52f, 0.46f));
+            Material teppich = Bau.Farbe("Teppich", new Color(0.40f, 0.065f, 0.05f), 0.08f);
             Material borte = Bau.Farbe("Teppichborte", new Color(0.46f, 0.31f, 0.13f), 0.1f);
             Material russ = Bau.Farbe("Ruß", new Color(0.022f, 0.018f, 0.016f), 0.1f);
-            Material nacht = Bau.Farbe("Nachtfenster", new Color(0.32f, 0.48f, 0.85f), 0.9f, 0f, 16f);
+            Material nacht = Bau.Farbe("Nachtfenster", new Color(0.32f, 0.48f, 0.85f), 0.9f, 0f, 30f);
 
             Bau.Quader("Dielenboden", new Vector3(0f, Boden - 0.5f, 0f), new Vector3(RaumX * 2f, 0.5f, RaumZ * 2f), dielen, 0f, 0f, gruppe);
             Bau.Quader("Teppich", new Vector3(0f, Boden, 0f), new Vector3(46f, 0.12f, 38f), borte, 0f, 0.04f, gruppe);
@@ -42,6 +42,12 @@ namespace Spiele.Inselreiche
             Kaminecke(gruppe, mauer, balken, russ);
             Suedwand(gruppe, balken);
             Fenster(gruppe, balken, nacht);
+            foreach (int k in new[] { -1, 1 })
+            {
+                Wandleuchte(gruppe, new Vector3(k * 19f, -2.5f, RaumZ), Vector3.back);
+                Wandleuchte(gruppe, new Vector3(k * 24.5f, -1.5f, -RaumZ), Vector3.forward);
+                Wandleuchte(gruppe, new Vector3(k * RaumX, -2f, 0f), Vector3.left * k);
+            }
 
             foreach (Renderer r in gruppe.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
             foreach (GameObject v in dekoTeile.Values) if (v != null) Object.DestroyImmediate(v);
@@ -80,7 +86,7 @@ namespace Spiele.Inselreiche
             Flamme(feuer, new Vector3(0f, 0f, 0.5f), 5.6f, kamin, 7.4f);
             Flamme(feuer, new Vector3(-1.7f, 0f, 0f), 3.9f, kamin, 4.4f);
             Flamme(feuer, new Vector3(1.9f, 0f, -0.2f), 4.4f, kamin, 4.6f);
-            Kaminlicht("Kaminlicht", new Vector3(0f, Boden + 3.8f, z - 3.2f), 210000f, 1950f, 46f, gruppe);
+            Kaminlicht("Kaminlicht", new Vector3(0f, Boden + 3.8f, z - 3.2f), 380000f, 2050f, 52f, gruppe);
             // Auf dem Sims: Leuchter, Bücher und ein Modellschiff.
             GameObject k = Stell("kerze_a", -6.4f, Boden + hoch + 2.8f, z - 1.4f, 0f, 0.8f);
             if (k != null) Flamme(k.transform, new Vector3(-0.05f, 4.1f, 0.05f), 0.7f);
@@ -108,7 +114,7 @@ namespace Spiele.Inselreiche
             }
             Stell("truhe", 7.4f, Boden, z + 6.2f, -14f, 1.25f);
             Laterne(gruppe, new Vector3(-7.2f, Boden, z + 5.6f), balken);
-            Kaminlicht("Laternenlicht Süd", new Vector3(-7.2f, Boden + 4.2f, z + 7f), 150000f, 2100f, 40f, gruppe);
+            Kaminlicht("Laternenlicht Süd", new Vector3(-7.2f, Boden + 4.2f, z + 7f), 260000f, 2200f, 42f, gruppe);
             GameObject k = Stell("kerze_c", 21.5f, Boden, z + 4.5f, 40f, 1f);
             if (k != null)
                 foreach (Vector3 f in new[] { new Vector3(-0.08f, 9.61f, 0.07f), new Vector3(-2.14f, 8.6f, 0.07f), new Vector3(1.99f, 8.6f, 0.07f), new Vector3(-1.03f, 8.66f, 1.88f), new Vector3(1.08f, 8.66f, -1.69f), new Vector3(-1.14f, 8.66f, -1.84f), new Vector3(0.95f, 8.69f, 1.74f) })
@@ -159,6 +165,23 @@ namespace Spiele.Inselreiche
             hd.volumetricDimmer = 1.4f;
             Bau.Quader("Türblatt", new Vector3(-RaumX + 0.2f, Boden, 8f), new Vector3(0.5f, 17f, 9f), balken, 0f, 0.1f, gruppe);
             Stell("regal", -RaumX + 3f, Boden, -9f, 90f, 1.05f);
+        }
+
+        /// <summary>Messingarm mit Kerze an der Wand. Die Reichweite endet vor dem Brett, so wird nur der Raum heller.</summary>
+        static void Wandleuchte(Transform gruppe, Vector3 ort, Vector3 vor)
+        {
+            Transform arm = Bau.Gruppe("Wandleuchte", gruppe);
+            arm.localPosition = ort;
+            arm.localRotation = Quaternion.LookRotation(vor);
+            Bau.Quader("Wandplatte", new Vector3(0f, -0.9f, 0.08f), new Vector3(0.9f, 1.8f, 0.16f), katalog.messing, 0f, 0.05f, arm);
+            Bau.Quader("Arm", new Vector3(0f, -0.5f, 0.75f), new Vector3(0.2f, 0.2f, 1.4f), katalog.messing, 0f, 0.04f, arm);
+            Bau.Zylinder("Teller", new Vector3(0f, -0.35f, 1.4f), 0.6f, 0.14f, katalog.messing, 0.7f, 20, arm);
+            Flamme(arm, new Vector3(0f, -0.2f, 1.4f), 1.5f);
+            Light l = Bau.Lampe("Wandlicht", ort + vor * 5.5f + Vector3.up * 0.5f, 105000f, 2250f, 23f);
+            l.transform.SetParent(gruppe, true);
+            var hd = l.GetComponent<HDAdditionalLightData>();
+            hd.shapeRadius = 1.6f;
+            hd.volumetricDimmer = 0.5f;
         }
 
         static void Kaminlicht(string name, Vector3 ort, float lumen, float kelvin, float weite, Transform gruppe)
