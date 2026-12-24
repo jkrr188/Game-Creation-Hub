@@ -1,0 +1,17 @@
+{
+  "source": "polyhaven",
+  "id": "grass_medium_02",
+  "name": "Grass Medium 02",
+  "author": "Rico Cilliers",
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/grass_medium_02",
+  "kind": "model",
+  "file": "gras_hoch.fbx",
+  "maps": [
+    "farbe",
+    "nor_gl",
+    "arm"
+  ],
+  "geladen": "2026-12-24T14:17:39.000Z",
+  "bearbeitet": "FBX: Texturverweise auf die Dateien hier umgestellt; Farbe und Deckkraft zu einem PNG zusammengelegt"
+}

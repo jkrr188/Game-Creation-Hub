@@ -1,0 +1,17 @@
+{
+  "source": "polyhaven",
+  "id": "tree_stump_01",
+  "name": "Tree Stump 01",
+  "author": "Rob Tuytel",
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/tree_stump_01",
+  "kind": "model",
+  "file": "baumstumpf.fbx",
+  "maps": [
+    "farbe",
+    "nor_gl",
+    "arm"
+  ],
+  "geladen": "2026-12-24T14:17:39.000Z",
+  "bearbeitet": "FBX: Texturverweise auf die Dateien hier umgestellt"
+}

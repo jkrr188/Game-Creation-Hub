@@ -1,0 +1,28 @@
+{
+  "source": "polyhaven",
+  "id": "fir_tree_01",
+  "name": "Fir Tree 01",
+  "author": "Rob Tuytel, Rico Cilliers",
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/fir_tree_01",
+  "kind": "model",
+  "file": "fichte_a.fbx",
+  "maps": [
+    "farbe",
+    "nor_gl",
+    "arm"
+  ],
+  "geladen": "2026-12-24T14:17:39.000Z",
+  "bearbeitet": "Nadeln (bis 4 Mio. Dreiecke) zu Zweig-Karten gebacken, Stamm und Äste vereinfacht, 4 Detailstufen (_LOD0 bis _LOD3) als neues FBX gebaut",
+  "weitere": [
+    {
+      "source": "polyhaven",
+      "id": "fir_sapling_medium",
+      "name": "Fir Sapling Medium",
+      "author": "Rob Tuytel, Rico Cilliers",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/fir_sapling_medium",
+      "file": "fichte_jung_a.fbx, fichte_jung_c.fbx"
+    }
+  ]
+}

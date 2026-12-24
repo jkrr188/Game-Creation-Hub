@@ -1,6 +1,8 @@
-// Unity-Umstieg ohne Unity: Export des Häuserkampfs (tools/unity/export-haeuserkampf.mjs).
+// Unity-Umstieg ohne Unity: Export von Häuserkampf und Motocross (tools/unity/export-*.mjs).
 import { exportiere, veraltet } from '../tools/unity/export-haeuserkampf.mjs'
+import * as moto from '../tools/unity/export-motocross.mjs'
 let fail = 0
+const winkelDiff = (a, b) => ((a - b + 540) % 360) - 180
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
 
 const D = await exportiere(), s = D['strasse-m1.json'], alt = veraltet(D)
@@ -22,6 +24,22 @@ const nah = (p) => Math.min(...s.strassen.map((t) => abstand(p, t)))
 const falsch = s.haeuser.filter((h) => { const w = h.yaw * Math.PI / 180, r = h.tiefe / 2 + 3; return nah([h.ort[0] + Math.sin(w) * r, 0, h.ort[2] + Math.cos(w) * r]) >= nah([h.ort[0] - Math.sin(w) * r, 0, h.ort[2] - Math.cos(w) * r]) })
 check(!falsch.length, `Hausfronten zeigen zur Straße${falsch.length ? ` – ${falsch.length} falsch herum` : ''}`)
 check(D['waffen.json'].length === 9 && D['waffen.json'].every((w) => w.Name && w.dmg > 0) && D['missionen.json'].length === 6, 'neun Waffen, sechs Missionen')
+
+// ---------- Motocross ----------
+const X = await moto.exportiere(), st = X['strecke.json'], ge = st.gelaende, altX = moto.veraltet(X)
+check(!altX.length, `Motocross-Daten passen zum Browser-Spiel${altX.length ? ` – veraltet: ${altX} → node tools/unity/export-motocross.mjs` : ''}`)
+const hoehen = new Float32Array(new Uint8Array(X['gelaende-hoehe.bytes']).buffer)
+check(hoehen.length === ge.spalten * ge.zeilen && hoehen.every(Number.isFinite), `Gelände ${ge.spalten} × ${ge.zeilen} Punkte, alle Höhen gültig`)
+const hoehe = (x, z) => hoehen[Math.round((z - ge.ursprung[2]) / ge.raster) * ge.spalten + Math.round((x - ge.ursprung[0]) / ge.raster)]
+// Zeilen und Achsen stimmen: die Mittellinie liegt auf der Höhenkarte, und jeder Punkt liegt in Blickrichtung vor dem letzten
+const daneben = st.linie.filter((p) => Math.abs(hoehe(p.ort[0], p.ort[2]) - p.ort[1]) > 0.35).length
+check(daneben < st.linie.length * 0.01, `Mittellinie liegt auf dem Gelände (${daneben} von ${st.linie.length} Punkten daneben)`)
+check(st.linie.every((p, i) => { const n = st.linie[(i + 1) % st.linie.length], w = p.yaw * Math.PI / 180, dx = n.ort[0] - p.ort[0], dz = n.ort[2] - p.ort[2]; return (dx * Math.sin(w) + dz * Math.cos(w)) / Math.hypot(dx, dz) > 0.98 }), 'Blickrichtung zeigt entlang der Strecke, die Runde schließt sich')
+const rechts = st.linie.find((p) => p.kurve > 0.01), rn = st.linie[st.linie.indexOf(rechts) + 3]
+check(winkelDiff(rn.yaw, rechts.yaw) > 0, 'positive Kurve = Rechtskurve in Unity')
+const spruenge = st.hindernisse.filter((h) => h.art === 'double')
+check(spruenge.length >= 10 && spruenge.every((h) => h.tempo.mindestens < h.tempo.geplant && h.tempo.geplant < h.tempo.hoechstens && h.kante.ort[1] - h.start.ort[1] > h.rampe.hoehe * 0.6), `${spruenge.length} Sprünge mit Tempo-Fenster, Kanten liegen über dem Rampenfuß`)
+check(X['motorrad.json'].regler.length >= 6 && X['motorrad.json'].regler.every((r) => Number.isFinite(r.wert) && r.wert >= r.min && r.wert <= r.max), 'Fahrwerte und Regler vollständig')
 
 console.log(fail ? `FEHLER (${fail})` : 'ALLES OK')
 process.exit(fail ? 1 : 0)
