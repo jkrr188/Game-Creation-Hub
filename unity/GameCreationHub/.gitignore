@@ -2,3 +2,5 @@
 /Assets/Erzeugt/
 /Assets/Erzeugt.meta
 /Assets/Resources/PerformanceTestRun*.json*
+/Assets/Spiele/*/*.unity
+/Assets/Spiele/*/*.unity.meta

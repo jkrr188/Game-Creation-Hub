@@ -65,7 +65,7 @@ Von j am 24.12. neu festgelegt: erst Hub und Motocross, dann Pause. Alles darunt
 | 0. Einrichten | Unity CLI, Editor 6.3, HDRP | fertig |
 | 1. Häuserkampf-Straße | Mission 1 bei Abendlicht, begehbar | fertig, 65–80 Bilder/s in Full HD (`docs/bilder/unity/`) |
 | 2. Hub | Unity-Spiele starten, neu anlegen und im Chat ändern | in Arbeit (Hub-Thread) |
-| 3. Motocross | Etappe 1 Fahrgefühl, Etappe 2 Grafik, Staub, Ton. Strecke aus `tools/unity/export-motocross.mjs` | in Arbeit |
+| 3. Motocross | Etappe 1 Fahrgefühl, Etappe 2 Grafik, Staub, Ton (`2026-12-24-motocross-etappe-2.md`) | Etappe 1 fertig: fahrbar, 139 Bilder/s |
 | **Pause** | | |
 | 4. Mission 1 spielbar | Laufen, Gewehr, fünf KORDON-Typen, Ziele, Gegenangriff; bessere Autos und Trümmer | wartet |
 | 5. Häuserkampf komplett | Alle Missionen, Waffen, Aufsätze | wartet |
