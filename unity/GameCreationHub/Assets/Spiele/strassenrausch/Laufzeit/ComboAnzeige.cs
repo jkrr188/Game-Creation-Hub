@@ -51,8 +51,8 @@ namespace Rausch
             var bild = new Rect(0, 0, B, H);
             var farbe = Farbe(letzteStufe);
             float blitz = Blitz * Blitz;
-            if (blitz > 0) Form("rand", bild, farbe.Mit(Mathf.Min(1, blitz * wucht * (.35f + .45f * combo.Hitze))));
-            if (seitHeilung < .7f) Form("rand", bild, GRUEN.Mit(.32f * (1 - seitHeilung / .7f)));
+            if (blitz > 0) Form("saum", bild, farbe.Mit(Mathf.Min(1, blitz * wucht * (.06f + .18f * combo.Hitze))));
+            if (seitHeilung < .7f) Form("saum", bild, GRUEN.Mit(.06f * (1 - seitHeilung / .7f)));
             float x = B - 52, y = H * .40f;
             if (combo.Stufe >= 2) Laufend(x, y, farbe);
             else if (seitEnde < 1.1f) Gerissen(x, y);
@@ -64,7 +64,11 @@ namespace Rausch
             if (wort != null && seitWort < 1.5f)
             {
                 float da = Mathf.Clamp01(seitWort * 9), a = Mathf.Min(da, Mathf.Clamp01((1.5f - seitWort) * 3));
-                Text(B / 2, H * .30f, wort, Mathf.Lerp(104, 62, Aus(da)), farbe.Mit(a), Schnitt.Fett, Rand.Mitte, true);
+                float groesse = Mathf.Lerp(104, 62, Aus(da)), breit = Breite(wort, groesse, Schnitt.Fett);
+                // Dunkles Schild und helle Schrift: vor pinken Neonkanten sonst nicht zu lesen
+                Flaeche(new Rect(B / 2 - breit / 2 - 28, H * .30f - groesse * .62f, breit + 56, groesse * 1.24f), Nacht.Mit(.72f * a));
+                Flaeche(new Rect(B / 2 - breit / 2 - 28, H * .30f + groesse * .62f - 4, breit + 56, 4), farbe.Mit(a));
+                Text(B / 2, H * .30f, wort, groesse, Color.Lerp(farbe, Color.white, .55f).Mit(a), Schnitt.Fett, Rand.Mitte);
             }
         }
 

@@ -63,6 +63,7 @@ public partial class Strassenrausch
         kaempfer.schadenFaktor = .1f;
         var bot = new Testspieler(kaempfer, einsatz);
         kaempfer.ersatz = bot.Denk;
+        if (Arg("-tempo") is { Length: > 0 } wohin) { yield return Tempo(wohin, "s" + (nr + 1)); Ende(); yield break; }
         Time.timeScale = 2.5f;
         int bilder = 0;
         string altes = null;
@@ -84,6 +85,21 @@ public partial class Strassenrausch
         yield return new WaitForSecondsRealtime(4);
         yield return Foto("ergebnis");
         Fertig(bild);
+    }
+
+    /// -probe x.png -mission N -tempo <datei>: Der Testspieler spielt 60 s in echter Zeit, gemessen wird jedes Bild
+    IEnumerator Tempo(string datei, string id)
+    {
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = -1;
+        yield return new WaitForSeconds(2);
+        var zeiten = new List<float>();
+        int meist = 0;
+        for (float t = 0; t < 60 && ImEinsatz; t += Time.unscaledDeltaTime) { yield return null; zeiten.Add(Time.unscaledDeltaTime * 1000); meist = Mathf.Max(meist, Brett.gegner.Count); }
+        zeiten.Sort();
+        string z = FormattableString.Invariant($"TEMPO {id}: {1000 / zeiten.Average():0.0} Bilder/s, langsamstes 1 % {1000 / zeiten[(int)(zeiten.Count * .99f)]:0.0}, längstes Bild {zeiten[^1]:0} ms, bis {meist} Gegner, {Screen.width}×{Screen.height}");
+        Debug.Log(z);
+        File.WriteAllText(datei, z + "\n");
     }
 
     /// Ohne Fenster (-batchmode) zeichnet Unity nicht von selbst: Dann wird von Hand in ein Bild gerechnet, ohne Anzeige
