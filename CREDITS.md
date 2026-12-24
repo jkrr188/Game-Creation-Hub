@@ -602,3 +602,17 @@ Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. P
 - Rad, Fahrer, Stege, Tore, Wurzeln, Steine am Weg, Bergketten: eigener Code, MIT. `Texturen/` (Trikot, Hose, Helmfarbe, Fahnen, Laub): erzeugt mit `unity/werkzeuge/falllinie-texturen.py` – CC0
 - Helm: `motocross/CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 (Quelle siehe Motocross; hier umgefärbt)
 - Bäume, Felsen, Farn, Gras, Totholz, Böden, Himmel, Spuren und Staub: aus der Unity-Fassung Motocross und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
+
+## Unity-Fassung Schrott-Derby (`unity/GameCreationHub/Assets/Spiele/schrott-derby/`)
+
+- `Modelle/muscle.glb`, `Texturen/muscle_*`: „American Muscle car“ – massive-graphisme – CC-BY 4.0 – https://sketchfab.com/3d-models/american-muscle-car-35d0e4c2310344f88823d7dbf955af26 (umgebaut, Texturen neu bemalt und gealtert, Kennzeichen entfernt)
+- `Modelle/pickup.glb`, `Texturen/pickup_*`: „Rusty Abandoned Truck with Interior - Game Ready“ – Rashad Ibrahimli – CC-BY 4.0 – https://sketchfab.com/3d-models/rusty-abandoned-truck-with-interior-game-ready-68f715c39c07464db59e099bb8dc2d4e (umgebaut, Texturen neu bemalt und gealtert)
+- `Modelle/buggy.glb`, `Texturen/buggy_*`: „Dune Buggy "jump"“ – XP_Frost – CC-BY 4.0 – https://sketchfab.com/3d-models/dune-buggy-jump-c9838cac69904010923d5024168b0893 (umgebaut, Texturen neu bemalt und gealtert)
+- `Modelle/bosstruck.glb`, `Texturen/boss_*`: „Semi Truck Baked“ – 3DE_Study – CC-BY 4.0 – https://sketchfab.com/3d-models/semi-truck-baked-3e8c5275aeab487fa37d227ce0bd1a9a (umgebaut, Texturen neu bemalt und gealtert)
+- `Modelle/wracks.glb` wrack1 + wrack2, `Texturen/wrack1_*`, `wrack2_*`: „Burned-out Cars“ – Renafox – CC-BY 4.0 – https://sketchfab.com/3d-models/burned-out-cars-701066df6b914fd08318524c7ccd96a7 (Netze vereinfacht, Texturen verkleinert, umgefärbt)
+- `Modelle/wracks.glb` wrack3, `Texturen/wrack3_*`: „Crashed Abandoned Car - Game Ready“ – Rashad Ibrahimli – CC-BY 4.0 – https://sketchfab.com/3d-models/crashed-abandoned-car-game-ready-66ef51a84c9843dda53bf0b4b9020011 (Netz vereinfacht, Texturen verkleinert, umgefärbt)
+- `Modelle/wracks.glb` wrack4, `Texturen/wrack4_*`: „Abandoned Generic Sedan 1 - Game Ready“ – Rashad Ibrahimli – CC-BY 4.0 – https://sketchfab.com/3d-models/abandoned-generic-sedan-1-game-ready-6a2169dafc254f399387a679305bb1bf (Netz vereinfacht, Texturen verkleinert, umgefärbt)
+- `Modelle/wracks.glb` wrack5, `Texturen/wrack5_*`: „Destroyed Car 03 / Backrooms Car (Gameready ver)“ – Renafox – CC-BY 4.0 – https://sketchfab.com/3d-models/destroyed-car-03-backrooms-car-gameready-ver-efc4dfe2c7284a64bc9281eb4f61d402 (Netz vereinfacht, Texturen verkleinert, umgefärbt)
+- Lizenztext CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Panzerung, Waffen, Cockpit, Arena, Tribünen, Kran, Presse: eigener Code, MIT. `Texturen/` (blech, spuren, arena_maske, banner, warn, fass, anzeigen): erzeugt mit `unity/werkzeuge/derby/arena.py`, erfundene Marken – CC0
+- Böden, Rost, Beton, Stoffe, Himmel, Rauch, Feuer, Staub: Textur-Bibliothek und Unity-Fassungen Häuserkampf und Motocross (Quellen oben), nicht kopiert
