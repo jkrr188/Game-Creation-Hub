@@ -1,0 +1,6 @@
+<!-- Insel und Küstenklang ohne Unity prüfen, Aufruf in Los.cs -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><RollForward>LatestMajor</RollForward><LangVersion>9.0</LangVersion><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup><Compile Include="Los.cs"/><Compile Include="Mathe.cs"/><Compile Include="../../../GameCreationHub/Assets/Basis/Editor/Netz.cs"/><Compile Include="../../../GameCreationHub/Assets/Basis/Ton/KuestenKlang.cs"/>
+  <Compile Include="../../../GameCreationHub/Assets/Spiele/nachtflut/Laufzeit/InselForm.cs"/><Compile Include="../../../GameCreationHub/Assets/Spiele/nachtflut/Editor/InselTeile.cs"/></ItemGroup>
+</Project>

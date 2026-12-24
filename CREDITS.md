@@ -144,6 +144,46 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Fahrer, Strecke, Startbogen, Motorklang: eigener Code, MIT. Trikot, Hose, Banner, Banden in `Texturen/`: erzeugt mit `unity/werkzeuge/motocross-texturen.py` – CC0
 - `Texturen/spur_*`, `Texturen/wipfel_*`: gerechnet mit `unity/werkzeuge/motocross-boden.py` aus den Poly-Haven-Böden `brown_mud_dry`, `farm_soil`, `aerial_mud_1` (alle CC0) – CC0
 
+## Unity-Figuren (`unity/GameCreationHub/Assets/Basis/Figuren/`)
+- Grundkörper, Gewichte und Grundkleidung der Gegner in `Modelle/*.glb`: MakeHuman-Daten (© Data Collection AB, Joel Palmius, Jonas Hauquier) – CC0 – http://www.makehumancommunity.org, bezogen über das npm-Paket `ara3d-data` 1.4.0 (geändert: umgeformt, vereinfacht, neu gepackt)
+- Ausrüstung, Waffen, Schild, Texturen, Bewegung: eigene Arbeit, erzeugt mit `unity/werkzeuge/figuren/` – MIT
+- Fernstufen gerechnet mit meshoptimizer 1.3.0 (© Arseny Kapoulkine) – MIT – https://github.com/zeux/meshoptimizer (nur Werkzeug, nicht im Spiel)
+## Unity-Fassung Ego-Shooter (`unity/GameCreationHub/Assets/Basis/Kampf/`)
+
+- `Anzeige/Resources/Schrift/Aileron-*.ttf`: Schrift „Aileron“ (Regular, SemiBold, Heavy) – Sora Sagano / dotcolon – CC0 1.0 – über das npm-Paket `@fontsource/aileron` 5.3.1 (geändert: woff2 → ttf)
+- Schritte, Funk, Zurufe, Wind, Feuer, ferne Schüsse (`Spieler/KlangBau.cs`): gerechnet, eigener Code, MIT
+- Waffen in der Ego-Ansicht: `Basis/Kampf/Modelle/netze/`, umgerechnet mit `unity/werkzeuge/waffen-modelle.py`. An allen geändert: Maßstab und Lage, in Teile zerlegt, Texturen verkleinert, Schriftzüge und Marken entfernt, teils nachgedunkelt.
+  - Sturmgewehr mit Rotpunkt, Griff und Schalldämpfer (Dämpfer an allen Waffen): „AR-15“ – IVA – CC-BY 4.0 – https://sketchfab.com/3d-models/ar-15-8f566f036a87474b804c493397d0e3f3 → `gewehr.glb`
+  - Pistole: „G19 Pistol, Game Ready, Free version“ – Rotuma – CC-BY 4.0 – https://sketchfab.com/3d-models/g19-pistol-game-ready-free-version-e3412d9803f04bdaa97ad9b68ed665d7 → `pistole.glb`
+  - Maschinenpistole: „MP5 Submachine Gun“ – Rotuma – CC-BY 4.0 – https://sketchfab.com/3d-models/mp5-submachine-gun-a73b61932a0e4eecb5db5c63c158aa24 → `mp.glb`
+  - Schrotflinte: „Remington 870 Shotgun“ – Andrei Milin – CC-BY 4.0 – https://sketchfab.com/3d-models/remington-870-shotgun-6db0ad4764d14eee8f063eea3600071b → `schrotflinte.glb`
+  - Scharfschützengewehr: „Sniper“ – DJMaesen – CC-BY 4.0 – https://sketchfab.com/3d-models/sniper-cdefd833b4b5407ba32c53c9e7f50cae → `scharfschuetze.glb`
+  - Maschinengewehr: „LMG“ – DJMaesen – CC-BY 4.0 – https://sketchfab.com/3d-models/lmg-8c24d7374ea64bdab1c30f49c69d5ed8 → `mg.glb`
+  - Präzisionsgewehr: „HK G28 Sniper Rifle“ – trolosqlfod – CC-BY 4.0 – https://sketchfab.com/3d-models/hk-g28-sniper-rifle-997840668e1e4c1384c7220563323085 → `dmr.glb`
+  - Raketenwerfer und Rakete: „RPG 7 ( Free Model )“ – javadbayat – CC-BY 4.0 – https://sketchfab.com/3d-models/rpg-7-free-model-99c0af8a1803490a86edc48cd3bfc700 → `raketenwerfer.glb`
+  - Granate: „M67“ – Firewarden3D – CC-BY 4.0 – https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467 → `granate.glb`
+  - Rotpunktvisier an MP, MG, Schrotflinte, Präzisionsgewehr: „Generic Red Dot Scope / Rifle Attachment Lowpoly“ – valterjherson1 – CC-BY 4.0 – https://sketchfab.com/3d-models/generic-red-dot-scope-rifle-attachment-lowpoly-8bf2794c30d04fa0aed1e3df92cd8a9e → `mp.glb`
+  - Zielfernrohr am Sturmgewehr: „ACOG Scope“ – GC_3D_ART – CC-BY 4.0 – https://sketchfab.com/3d-models/acog-scope-286f48a9123c4f05be81147c85f8d0d7 → `gewehr.glb`
+
+## Unity-Fassung Pass 17 (`unity/GameCreationHub/Assets/Spiele/rallye/`)
+
+- Stimme des Beifahrers in `Resources/rallye/*.ogg`: vorab erzeugt mit `unity/werkzeuge/rallye-ansagen.py`, Sprachmodell Coqui VITS „de/css10/vits-neon“ von NeonGecko – BSD-3-Clause – https://github.com/coqui-ai/TTS (Umwandlung: https://github.com/k2-fsa/sherpa-onnx, Apache-2.0), gelernt aus CSS10 Deutsch (LibriVox-Aufnahmen, gemeinfrei). Das Modell selbst liegt nicht im Repo
+- Strecken, Fahrwerk, Motorklang, Kurvenzeichen: eigener Code, MIT
+## Unity-Fassung Rallye (`unity/GameCreationHub/Assets/Spiele/rallye/`)
+
+- `Modelle/rallyeauto.glb`: Karosserie aus „Peugeot 205 GTi 1.6 (1984)“ – Nozich – CC0 – https://sketchfab.com/3d-models/54788c2293df4f6ba5f51c17336c893d (Markenzeichen, Grill, Räder und Innenraum entfernt, verbreitert, umgebaut); Cockpit, Käfig, Räder, Flügel, Fahrer: eigener Code `unity/werkzeuge/rallye/rallye-auto.py`, CC0
+- `CC0/himmel/morgen.hdr` – Poly Haven `qwantani_morning_puresky` von Jarod Guest – CC0 – https://polyhaven.com/a/qwantani_morning_puresky (Sonne gekappt)
+- `CC0/himmel/mittag.hdr` – Poly Haven `kloofendal_48d_partly_cloudy_puresky` von Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky (Sonne gekappt)
+- `CC0/himmel/klar.hdr` – Poly Haven `syferfontein_18d_clear_puresky` von Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/syferfontein_18d_clear_puresky (Sonne gekappt)
+- `CC0/snow_02/` – Poly Haven `snow_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/snow_02 (Kontrast verringert)
+- `Texturen/`: Lack, Schmutz, Anzeigen, Schilder, erzeugt mit `unity/werkzeuge/rallye/rallye-lack.py`, erfundene Marken – CC0
+- Fichten, Felsen, Gras, Böden und Staub aus `Assets/Spiele/motocross/` und `assets/library/` (Quellen oben)
+## Unity-Fassung Falllinie (`unity/GameCreationHub/Assets/Spiele/falllinie/`)
+
+- Rad, Fahrer, Stege, Tore, Wurzeln, Steine am Weg, Bergketten: eigener Code, MIT. `Texturen/` (Trikot, Hose, Helmfarbe, Fahnen, Laub): erzeugt mit `unity/werkzeuge/falllinie-texturen.py` – CC0
+- Helm: `motocross/CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 (Quelle siehe Motocross; hier umgefärbt)
+- Bäume, Felsen, Farn, Gras, Totholz, Böden, Himmel, Spuren und Staub: aus der Unity-Fassung Motocross und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
+
 ## Unity: Inselreiche (Brettspiel)
 Ordner `unity/GameCreationHub/Assets/Spiele/inselreiche/`.
 - KayKit Medieval Hexagon Pack 1.0 und KayKit Adventurers 1.0, Kay Lousberg – CC0 → Häuser, Burg, Bäume, Felsen, Schiff, Ritter (umgebaut, neue Materialien)
@@ -576,33 +616,12 @@ Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. P
 - `werkzeugwagen` Tool Cart – Savva Zakharov – CC0 – https://polyhaven.com/a/tool_cart
 <!-- repertoire:ende -->
 
-## Unity-Figuren (`unity/GameCreationHub/Assets/Basis/Figuren/`)
-- Grundkörper, Gewichte und Grundkleidung der Gegner in `Modelle/*.glb`: MakeHuman-Daten (© Data Collection AB, Joel Palmius, Jonas Hauquier) – CC0 – http://www.makehumancommunity.org, bezogen über das npm-Paket `ara3d-data` 1.4.0 (geändert: umgeformt, vereinfacht, neu gepackt)
-- Ausrüstung, Waffen, Schild, Texturen, Bewegung: eigene Arbeit, erzeugt mit `unity/werkzeuge/figuren/` – MIT
-- Fernstufen gerechnet mit meshoptimizer 1.3.0 (© Arseny Kapoulkine) – MIT – https://github.com/zeux/meshoptimizer (nur Werkzeug, nicht im Spiel)
-## Unity-Fassung Ego-Shooter (`unity/GameCreationHub/Assets/Basis/Kampf/`)
+## Unity-Fassung Nachtflut (`unity/GameCreationHub/Assets/Spiele/nachtflut/`)
 
-- `Anzeige/Resources/Schrift/Aileron-*.ttf`: Schrift „Aileron“ (Regular, SemiBold, Heavy) – Sora Sagano / dotcolon – CC0 1.0 – über das npm-Paket `@fontsource/aileron` 5.3.1 (geändert: woff2 → ttf)
-- Schritte, Funk, Zurufe, Wind, Feuer, ferne Schüsse (`Spieler/KlangBau.cs`): gerechnet, eigener Code, MIT
-## Unity-Fassung Pass 17 (`unity/GameCreationHub/Assets/Spiele/rallye/`)
-
-- Stimme des Beifahrers in `Resources/rallye/*.ogg`: vorab erzeugt mit `unity/werkzeuge/rallye-ansagen.py`, Sprachmodell Coqui VITS „de/css10/vits-neon“ von NeonGecko – BSD-3-Clause – https://github.com/coqui-ai/TTS (Umwandlung: https://github.com/k2-fsa/sherpa-onnx, Apache-2.0), gelernt aus CSS10 Deutsch (LibriVox-Aufnahmen, gemeinfrei). Das Modell selbst liegt nicht im Repo
-- Strecken, Fahrwerk, Motorklang, Kurvenzeichen: eigener Code, MIT
-## Unity-Fassung Rallye (`unity/GameCreationHub/Assets/Spiele/rallye/`)
-
-- `Modelle/rallyeauto.glb`: Karosserie aus „Peugeot 205 GTi 1.6 (1984)“ – Nozich – CC0 – https://sketchfab.com/3d-models/54788c2293df4f6ba5f51c17336c893d (Markenzeichen, Grill, Räder und Innenraum entfernt, verbreitert, umgebaut); Cockpit, Käfig, Räder, Flügel, Fahrer: eigener Code `unity/werkzeuge/rallye/rallye-auto.py`, CC0
-- `CC0/himmel/morgen.hdr` – Poly Haven `qwantani_morning_puresky` von Jarod Guest – CC0 – https://polyhaven.com/a/qwantani_morning_puresky (Sonne gekappt)
-- `CC0/himmel/mittag.hdr` – Poly Haven `kloofendal_48d_partly_cloudy_puresky` von Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky (Sonne gekappt)
-- `CC0/himmel/klar.hdr` – Poly Haven `syferfontein_18d_clear_puresky` von Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/syferfontein_18d_clear_puresky (Sonne gekappt)
-- `CC0/snow_02/` – Poly Haven `snow_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/snow_02 (Kontrast verringert)
-- `Texturen/`: Lack, Schmutz, Anzeigen, Schilder, erzeugt mit `unity/werkzeuge/rallye/rallye-lack.py`, erfundene Marken – CC0
-- Fichten, Felsen, Gras, Böden und Staub aus `Assets/Spiele/motocross/` und `assets/library/` (Quellen oben)
-## Unity-Fassung Falllinie (`unity/GameCreationHub/Assets/Spiele/falllinie/`)
-
-- Rad, Fahrer, Stege, Tore, Wurzeln, Steine am Weg, Bergketten: eigener Code, MIT. `Texturen/` (Trikot, Hose, Helmfarbe, Fahnen, Laub): erzeugt mit `unity/werkzeuge/falllinie-texturen.py` – CC0
-- Helm: `motocross/CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 (Quelle siehe Motocross; hier umgefärbt)
-- Bäume, Felsen, Farn, Gras, Totholz, Böden, Himmel, Spuren und Staub: aus der Unity-Fassung Motocross und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
-
+- Insel, Mast, Schuppen, Steg, Laternen, Zäune, Kisten, Meer, Küstenklang (`Basis/Ton/KuestenKlang.cs`): eigener Code, MIT. `Texturen/` (Mondhimmel, Wellen, Schaum): erzeugt mit `unity/werkzeuge/nachtflut-texturen.py` – CC0
+- Boot: `Modelle/boot_kajuete.glb` „«Progress» motorboat“ – isiosiusin – CC-BY 4.0 – https://sketchfab.com/3d-models/progress-motorboat-4d0e69bb45a34f669709c416eec37b15 (Größe angepasst, Texturen verkleinert)
+- Infizierte (`Assets/Basis/Figuren/Modelle/Infizierte/`): Körper aus MakeHuman-Grundnetz (CC0, über das Paket `ara3d-data`), Kleidung, Wunden und Bilder erzeugt mit `unity/werkzeuge/figuren/infizierte.py`; vereinfacht mit meshoptimizer (MIT)
+- Bäume, Felsen, Farn, Gras, Totholz, Böden, Fass, Flammen, Abendhimmel: aus den Unity-Fassungen Motocross und Häuserkampf und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
 ## Unity-Fassung Schrott-Derby (`unity/GameCreationHub/Assets/Spiele/schrott-derby/`)
 
 - `Modelle/muscle.glb`, `Texturen/muscle_*`: „American Muscle car“ – massive-graphisme – CC-BY 4.0 – https://sketchfab.com/3d-models/american-muscle-car-35d0e4c2310344f88823d7dbf955af26 (umgebaut, Texturen neu bemalt und gealtert, Kennzeichen entfernt)

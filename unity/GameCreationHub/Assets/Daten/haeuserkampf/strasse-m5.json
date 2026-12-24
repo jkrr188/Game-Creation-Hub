@@ -1,0 +1,11211 @@
+{
+ "hinweis": "Erzeugt von tools/unity/export-haeuserkampf.mjs – nicht von Hand ändern. Unity: X = Ost, Y = oben, Z = Nord, Meter, Grad.",
+ "mission": "m5",
+ "grenze": {
+  "min": [
+   -96.957,
+   0,
+   -86.076
+  ],
+  "max": [
+   96.957,
+   0,
+   86.076
+  ]
+ },
+ "bordstein": 0.15,
+ "zeit": "tag",
+ "sonne": {
+  "rotation": [
+   38,
+   -146,
+   0
+  ],
+  "farbe": "#ffe9cc"
+ },
+ "wetter": {
+  "nass": 0.15,
+  "nebel": 2.2,
+  "dunst": "#a39d92",
+  "sonnenstaerke": 3.6,
+  "belichtung": 1,
+  "nacht": 0
+ },
+ "stadtteil": {
+  "seed": 12,
+  "krieg": 1
+ },
+ "start": {
+  "ort": [
+   -91.457,
+   0,
+   -80.576
+  ],
+  "yaw": 90
+ },
+ "ziele": [
+  {
+   "id": "offizier1",
+   "typ": "ausschalten",
+   "text": "Kommandant Varga ausschalten"
+  },
+  {
+   "id": "offizier2",
+   "typ": "ausschalten",
+   "text": "Kommandant Orlo ausschalten"
+  },
+  {
+   "id": "offizier3",
+   "typ": "ausschalten",
+   "text": "Kommandant Thane ausschalten"
+  },
+  {
+   "id": "zurueck",
+   "typ": "erreichen",
+   "text": "Zurück zum Ausgangspunkt",
+   "ort": [
+    -91.457,
+    0.1,
+    -80.576
+   ],
+   "radius": 4
+  }
+ ],
+ "strassen": [
+  {
+   "von": [
+    -91.457,
+    0,
+    75.076
+   ],
+   "bis": [
+    -91.457,
+    0,
+    29.065
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    -91.457,
+    0,
+    18.065
+   ],
+   "bis": [
+    -91.457,
+    0,
+    -19.223
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    -91.457,
+    0,
+    -30.223
+   ],
+   "bis": [
+    -91.457,
+    0,
+    -75.076
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    -35.101,
+    0,
+    75.076
+   ],
+   "bis": [
+    -35.101,
+    0,
+    29.065
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    -35.101,
+    0,
+    18.065
+   ],
+   "bis": [
+    -35.101,
+    0,
+    -19.223
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    -35.101,
+    0,
+    -30.223
+   ],
+   "bis": [
+    -35.101,
+    0,
+    -75.076
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    28.44,
+    0,
+    75.076
+   ],
+   "bis": [
+    28.44,
+    0,
+    29.065
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    28.44,
+    0,
+    18.065
+   ],
+   "bis": [
+    28.44,
+    0,
+    -19.223
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    28.44,
+    0,
+    -30.223
+   ],
+   "bis": [
+    28.44,
+    0,
+    -75.076
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    91.457,
+    0,
+    75.076
+   ],
+   "bis": [
+    91.457,
+    0,
+    29.065
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    91.457,
+    0,
+    18.065
+   ],
+   "bis": [
+    91.457,
+    0,
+    -19.223
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    91.457,
+    0,
+    -30.223
+   ],
+   "bis": [
+    91.457,
+    0,
+    -75.076
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    -85.957,
+    0,
+    80.576
+   ],
+   "bis": [
+    -40.601,
+    0,
+    80.576
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    -29.601,
+    0,
+    80.576
+   ],
+   "bis": [
+    22.94,
+    0,
+    80.576
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    33.94,
+    0,
+    80.576
+   ],
+   "bis": [
+    85.957,
+    0,
+    80.576
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    -85.957,
+    0,
+    23.565
+   ],
+   "bis": [
+    -40.601,
+    0,
+    23.565
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    -29.601,
+    0,
+    23.565
+   ],
+   "bis": [
+    22.94,
+    0,
+    23.565
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    33.94,
+    0,
+    23.565
+   ],
+   "bis": [
+    85.957,
+    0,
+    23.565
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    -85.957,
+    0,
+    -24.723
+   ],
+   "bis": [
+    -40.601,
+    0,
+    -24.723
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    -29.601,
+    0,
+    -24.723
+   ],
+   "bis": [
+    22.94,
+    0,
+    -24.723
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    33.94,
+    0,
+    -24.723
+   ],
+   "bis": [
+    85.957,
+    0,
+    -24.723
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    -85.957,
+    0,
+    -80.576
+   ],
+   "bis": [
+    -40.601,
+    0,
+    -80.576
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    -29.601,
+    0,
+    -80.576
+   ],
+   "bis": [
+    22.94,
+    0,
+    -80.576
+   ],
+   "breite": 11
+  },
+  {
+   "von": [
+    33.94,
+    0,
+    -80.576
+   ],
+   "bis": [
+    85.957,
+    0,
+    -80.576
+   ],
+   "breite": 11
+  }
+ ],
+ "haeuser": [
+  {
+   "ort": [
+    -76.24,
+    0,
+    38.754
+   ],
+   "breite": 12.634,
+   "tiefe": 12.579,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -65.114,
+    0,
+    38.754
+   ],
+   "breite": 9.617,
+   "tiefe": 12.579,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -52.153,
+    0,
+    38.754
+   ],
+   "breite": 16.305,
+   "tiefe": 12.579,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -50.432,
+    0,
+    65.386
+   ],
+   "breite": 12.862,
+   "tiefe": 12.579,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -63.233,
+    0,
+    65.386
+   ],
+   "breite": 12.741,
+   "tiefe": 12.579,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -76.08,
+    0,
+    65.386
+   ],
+   "breite": 12.953,
+   "tiefe": 12.579,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -50.29,
+    0,
+    52.07
+   ],
+   "breite": 14.053,
+   "tiefe": 12.579,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -76.268,
+    0,
+    52.07
+   ],
+   "breite": 14.053,
+   "tiefe": 12.579,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -75.089,
+    0,
+    -9.626
+   ],
+   "breite": 14.935,
+   "tiefe": 12.395,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -62.59,
+    0,
+    -9.626
+   ],
+   "breite": 10.064,
+   "tiefe": 12.395,
+   "yaw": -180,
+   "begehbar": true,
+   "etagen": 2,
+   "innen": {
+    "boden": 0.17,
+    "breite": 10.044,
+    "tiefe": 12.395,
+    "etagen": 2,
+    "geschoss": 3,
+    "decke": 0.22,
+    "aussenwand": 0.3,
+    "innenwand": 0.12,
+    "fassade": "putz_rosa",
+    "dach": "flach",
+    "raeume": [
+     {
+      "id": 0,
+      "name": "Bad",
+      "etage": 0,
+      "x0": 1.257,
+      "x1": 4.722,
+      "z0": -5.897,
+      "z1": 0.004,
+      "boden": "fliesen_boden",
+      "wand": "badfliesen"
+     },
+     {
+      "id": 1,
+      "name": "Arbeitszimmer",
+      "etage": 0,
+      "x0": 1.257,
+      "x1": 4.722,
+      "z0": 0.124,
+      "z1": 5.897,
+      "boden": "parkett",
+      "wand": "wand_grau"
+     },
+     {
+      "id": 2,
+      "name": "Wohnzimmer",
+      "etage": 0,
+      "x0": -4.722,
+      "x1": -1.163,
+      "z0": -5.897,
+      "z1": -0.766,
+      "boden": "parkett",
+      "wand": "wand_weiss"
+     },
+     {
+      "id": 3,
+      "name": "Küche",
+      "etage": 0,
+      "x0": -4.722,
+      "x1": -1.163,
+      "z0": -0.646,
+      "z1": 5.897,
+      "boden": "fliesen_boden",
+      "wand": "wand_weiss"
+     },
+     {
+      "id": 4,
+      "name": "Flur",
+      "etage": 0,
+      "x0": -1.043,
+      "x1": 1.137,
+      "z0": -2.457,
+      "z1": 5.897,
+      "boden": "fliesen_boden",
+      "wand": "wand_weiss"
+     },
+     {
+      "id": 5,
+      "name": "Treppenhaus",
+      "etage": 0,
+      "x0": -1.043,
+      "x1": 1.137,
+      "z0": -5.897,
+      "z1": -2.457,
+      "boden": "fliesen_boden",
+      "wand": "wand_weiss"
+     },
+     {
+      "id": 6,
+      "name": "Bad",
+      "etage": 1,
+      "x0": 1.257,
+      "x1": 4.722,
+      "z0": -5.897,
+      "z1": 0.004,
+      "boden": "fliesen_boden",
+      "wand": "badfliesen"
+     },
+     {
+      "id": 7,
+      "name": "Kinderzimmer",
+      "etage": 1,
+      "x0": 1.257,
+      "x1": 4.722,
+      "z0": 0.124,
+      "z1": 5.897,
+      "boden": "teppichboden",
+      "wand": "wand_rosa"
+     },
+     {
+      "id": 8,
+      "name": "Schlafzimmer",
+      "etage": 1,
+      "x0": -4.722,
+      "x1": -1.163,
+      "z0": -5.897,
+      "z1": -0.766,
+      "boden": "parkett",
+      "wand": "tapete"
+     },
+     {
+      "id": 9,
+      "name": "Kinderzimmer",
+      "etage": 1,
+      "x0": -4.722,
+      "x1": -1.163,
+      "z0": -0.646,
+      "z1": 5.897,
+      "boden": "teppichboden",
+      "wand": "wand_blau"
+     },
+     {
+      "id": 10,
+      "name": "Flur",
+      "etage": 1,
+      "x0": -1.043,
+      "x1": 1.137,
+      "z0": -2.457,
+      "z1": 5.897,
+      "boden": "dielen",
+      "wand": "wand_beige"
+     },
+     {
+      "id": 11,
+      "name": "Treppenhaus",
+      "etage": 1,
+      "x0": -1.043,
+      "x1": 1.137,
+      "z0": -5.897,
+      "z1": -2.457,
+      "boden": "fliesen_boden",
+      "wand": "wand_weiss",
+      "offen": true
+     }
+    ],
+    "waende": [
+     {
+      "etage": 0,
+      "achse": "x",
+      "lage": 6.047,
+      "von": -5.022,
+      "bis": 5.022,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "vorn",
+      "oeffnungen": [
+       {
+        "art": "haustuer",
+        "bei": 0.047,
+        "breite": 1.05,
+        "unten": 0,
+        "oben": 2.2
+       },
+       {
+        "art": "fenster",
+        "bei": 2.989,
+        "breite": 1.5,
+        "unten": 0.9,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": -2.943,
+        "breite": 1.5,
+        "unten": 1.05,
+        "oben": 2.25
+       }
+      ]
+     },
+     {
+      "etage": 0,
+      "achse": "x",
+      "lage": -6.047,
+      "von": -5.022,
+      "bis": 5.022,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "hinten",
+      "oeffnungen": [
+       {
+        "art": "fenster",
+        "bei": 0.047,
+        "breite": 1.2,
+        "unten": 1.95,
+        "oben": 2.65
+       },
+       {
+        "art": "fenster",
+        "bei": 2.989,
+        "breite": 0.8,
+        "unten": 1.45,
+        "oben": 2.15
+       },
+       {
+        "art": "fenster",
+        "bei": -2.943,
+        "breite": 2.2,
+        "unten": 0.05,
+        "oben": 2.25
+       }
+      ]
+     },
+     {
+      "etage": 0,
+      "achse": "z",
+      "lage": 4.872,
+      "von": -5.897,
+      "bis": 5.897,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "rechts",
+      "oeffnungen": []
+     },
+     {
+      "etage": 0,
+      "achse": "z",
+      "lage": -4.872,
+      "von": -5.897,
+      "bis": 5.897,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "links",
+      "oeffnungen": []
+     },
+     {
+      "etage": 0,
+      "achse": "z",
+      "lage": 1.197,
+      "von": -5.897,
+      "bis": 5.897,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "tuer",
+        "bei": -0.696,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       },
+       {
+        "art": "tuer",
+        "bei": 0.824,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       }
+      ]
+     },
+     {
+      "etage": 0,
+      "achse": "z",
+      "lage": -1.103,
+      "von": -5.897,
+      "bis": 5.897,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "tuer",
+        "bei": -1.466,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       },
+       {
+        "art": "tuer",
+        "bei": 0.054,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       }
+      ]
+     },
+     {
+      "etage": 0,
+      "achse": "x",
+      "lage": 0.064,
+      "von": 1.257,
+      "bis": 4.722,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": []
+     },
+     {
+      "etage": 0,
+      "achse": "x",
+      "lage": -0.706,
+      "von": -4.722,
+      "bis": -1.163,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "durchgang",
+        "bei": -2.563,
+        "breite": 1.1,
+        "unten": 0,
+        "oben": 2.15
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "x",
+      "lage": 6.047,
+      "von": -5.022,
+      "bis": 5.022,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "vorn",
+      "oeffnungen": [
+       {
+        "art": "fenster",
+        "bei": 0.047,
+        "breite": 1,
+        "unten": 0.95,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": 2.989,
+        "breite": 1.5,
+        "unten": 0.9,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": -2.943,
+        "breite": 1.5,
+        "unten": 0.9,
+        "oben": 2.25
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "x",
+      "lage": -6.047,
+      "von": -5.022,
+      "bis": 5.022,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "hinten",
+      "oeffnungen": [
+       {
+        "art": "fenster",
+        "bei": 0.047,
+        "breite": 1.2,
+        "unten": 1.95,
+        "oben": 2.65
+       },
+       {
+        "art": "fenster",
+        "bei": 2.989,
+        "breite": 0.8,
+        "unten": 1.45,
+        "oben": 2.15
+       },
+       {
+        "art": "fenster",
+        "bei": -2.943,
+        "breite": 2.2,
+        "unten": 0.9,
+        "oben": 2.25
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "z",
+      "lage": 4.872,
+      "von": -5.897,
+      "bis": 5.897,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "rechts",
+      "oeffnungen": []
+     },
+     {
+      "etage": 1,
+      "achse": "z",
+      "lage": -4.872,
+      "von": -5.897,
+      "bis": 5.897,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "links",
+      "oeffnungen": []
+     },
+     {
+      "etage": 1,
+      "achse": "z",
+      "lage": 1.197,
+      "von": -5.897,
+      "bis": 5.897,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "tuer",
+        "bei": -0.696,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       },
+       {
+        "art": "tuer",
+        "bei": 0.824,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "z",
+      "lage": -1.103,
+      "von": -5.897,
+      "bis": 5.897,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "tuer",
+        "bei": -1.466,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       },
+       {
+        "art": "tuer",
+        "bei": 0.054,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "x",
+      "lage": 0.064,
+      "von": 1.257,
+      "bis": 4.722,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": []
+     },
+     {
+      "etage": 1,
+      "achse": "x",
+      "lage": -0.706,
+      "von": -4.722,
+      "bis": -1.163,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": []
+     }
+    ],
+    "treppe": {
+     "hoehe": 0.188,
+     "tiefe": 0.28,
+     "stufen": 8,
+     "vorn": -2.457,
+     "hinten": -5.897,
+     "podest": -4.747,
+     "lauf1": {
+      "x0": 0.137,
+      "x1": 1.137
+     },
+     "lauf2": {
+      "x0": -1.043,
+      "x1": -0.043
+     }
+    },
+    "lampen": [
+     {
+      "ort": [
+       2.989,
+       2.45,
+       -2.947
+      ],
+      "raum": "Bad",
+      "staerke": 0.8
+     },
+     {
+      "ort": [
+       2.989,
+       2.45,
+       3.011
+      ],
+      "raum": "Arbeitszimmer",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       -2.943,
+       1.95,
+       -3.331
+      ],
+      "raum": "Wohnzimmer",
+      "staerke": 1.2
+     },
+     {
+      "ort": [
+       -2.943,
+       2.45,
+       2.626
+      ],
+      "raum": "Küche",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       0.047,
+       2.45,
+       2.723
+      ],
+      "raum": "Flur",
+      "staerke": 0.9
+     },
+     {
+      "ort": [
+       0.047,
+       2.4,
+       -4.177
+      ],
+      "raum": "Treppenhaus",
+      "staerke": 0.6
+     },
+     {
+      "ort": [
+       2.989,
+       5.45,
+       -2.947
+      ],
+      "raum": "Bad",
+      "staerke": 0.8
+     },
+     {
+      "ort": [
+       2.989,
+       5.45,
+       3.011
+      ],
+      "raum": "Kinderzimmer",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       -2.943,
+       5.45,
+       -3.331
+      ],
+      "raum": "Schlafzimmer",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       -2.943,
+       5.45,
+       2.626
+      ],
+      "raum": "Kinderzimmer",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       0.047,
+       5.45,
+       2.723
+      ],
+      "raum": "Flur",
+      "staerke": 0.9
+     }
+    ],
+    "plaetze": [
+     {
+      "raum": "draußen",
+      "etage": 0,
+      "ort": [
+       0.047,
+       0.05,
+       7.797
+      ]
+     },
+     {
+      "raum": "Bad",
+      "etage": 0,
+      "ort": [
+       2.989,
+       0.05,
+       -2.947
+      ]
+     },
+     {
+      "raum": "Arbeitszimmer",
+      "etage": 0,
+      "ort": [
+       2.989,
+       0.05,
+       3.011
+      ]
+     },
+     {
+      "raum": "Wohnzimmer",
+      "etage": 0,
+      "ort": [
+       -3.475,
+       0.05,
+       -3.778
+      ]
+     },
+     {
+      "raum": "Küche",
+      "etage": 0,
+      "ort": [
+       -2.267,
+       0.05,
+       4.274
+      ]
+     },
+     {
+      "raum": "Flur",
+      "etage": 0,
+      "ort": [
+       0.08,
+       0.05,
+       2.416
+      ]
+     },
+     {
+      "raum": "Bad",
+      "etage": 1,
+      "ort": [
+       2.989,
+       3.05,
+       -2.947
+      ]
+     },
+     {
+      "raum": "Kinderzimmer",
+      "etage": 1,
+      "ort": [
+       3.64,
+       3.05,
+       4.43
+      ]
+     },
+     {
+      "raum": "Schlafzimmer",
+      "etage": 1,
+      "ort": [
+       -3.705,
+       3.05,
+       -3.805
+      ]
+     },
+     {
+      "raum": "Kinderzimmer",
+      "etage": 1,
+      "ort": [
+       -2.267,
+       3.05,
+       4.274
+      ]
+     },
+     {
+      "raum": "Flur",
+      "etage": 1,
+      "ort": [
+       0.358,
+       3.05,
+       3.907
+      ]
+     }
+    ],
+    "moebel": [
+     {
+      "w": 0.8,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       2.989,
+       0,
+       -5.897
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "badewanne",
+      "ort": [
+       4.722,
+       0,
+       -0.876
+      ],
+      "yaw": -90
+     },
+     {
+      "art": "waschtisch",
+      "ort": [
+       2.769,
+       0,
+       0.004
+      ],
+      "yaw": -180
+     },
+     {
+      "art": "toilette",
+      "ort": [
+       1.527,
+       0,
+       -5.897
+      ],
+      "yaw": 0
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       2.989,
+       0,
+       -2.947
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       2.989,
+       0,
+       5.897
+      ],
+      "yaw": -180
+     },
+     {
+      "seed": 2,
+      "art": "schreibtisch",
+      "ort": [
+       4.722,
+       0,
+       3.011
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.9,
+      "seed": 38,
+      "holz": "holz_dunkel",
+      "art": "regal",
+      "ort": [
+       1.257,
+       0,
+       3.011
+      ],
+      "yaw": 90
+     },
+     {
+      "w": 0.9,
+      "seed": 11,
+      "holz": "holz_dunkel",
+      "art": "regal",
+      "ort": [
+       1.257,
+       0,
+       5.417
+      ],
+      "yaw": 90
+     },
+     {
+      "w": 1.865567193612117,
+      "d": 1.7,
+      "farbe": "teppich_blau",
+      "art": "teppich",
+      "ort": [
+       2.989,
+       0,
+       3.011
+      ],
+      "yaw": 0
+     },
+     {
+      "stoff": "leder",
+      "art": "sessel",
+      "ort": [
+       1.257,
+       0,
+       4.477
+      ],
+      "yaw": 90
+     },
+     {
+      "art": "stehlampe",
+      "ort": [
+       1.257,
+       0,
+       3.777
+      ],
+      "yaw": 90
+     },
+     {
+      "seed": 36,
+      "farbe": "nussbaum",
+      "art": "kommode",
+      "ort": [
+       4.722,
+       0,
+       1.711
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 41,
+      "art": "pflanze",
+      "ort": [
+       2.989,
+       0,
+       0.124
+      ],
+      "yaw": 0
+     },
+     {
+      "h": 0.8,
+      "seed": 84,
+      "art": "pflanze",
+      "ort": [
+       1.257,
+       0,
+       1.669
+      ],
+      "yaw": 90
+     },
+     {
+      "w": 0.7,
+      "h": 0.5,
+      "y": 1.6,
+      "rahmen": "holz_dunkel",
+      "muster": 2,
+      "art": "bild",
+      "ort": [
+       3.167,
+       0,
+       0.124
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.7,
+      "h": 0.5,
+      "y": 1.6,
+      "rahmen": "lack_weiss",
+      "muster": 1,
+      "art": "bild",
+      "ort": [
+       4.722,
+       0,
+       2.818
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.7,
+      "h": 0.5,
+      "y": 1.6,
+      "rahmen": "lack_schwarz",
+      "muster": 3,
+      "art": "bild",
+      "ort": [
+       1.257,
+       0,
+       3.282
+      ],
+      "yaw": 90
+     },
+     {
+      "h": 2.78,
+      "muster": 2,
+      "art": "deckenlampe",
+      "ort": [
+       2.989,
+       0,
+       3.011
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 2.4,
+      "stoff": "stoff_grau",
+      "kissen": "stoff_beige",
+      "seed": 75,
+      "art": "sofa",
+      "ort": [
+       -1.163,
+       0,
+       -3.331
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.8,
+      "seed": 13,
+      "art": "tvboard",
+      "ort": [
+       -4.722,
+       0,
+       -3.331
+      ],
+      "yaw": 90
+     },
+     {
+      "w": 2.6,
+      "d": 1.9,
+      "farbe": "teppich_beige",
+      "art": "teppich",
+      "ort": [
+       -2.613,
+       0,
+       -3.331
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 12,
+      "art": "couchtisch",
+      "ort": [
+       -2.613,
+       0,
+       -3.331
+      ],
+      "yaw": -90
+     },
+     {
+      "art": "stehlampe",
+      "ort": [
+       -1.163,
+       0,
+       -4.831
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1,
+      "h": 0.7,
+      "y": 1.55,
+      "rahmen": "lack_schwarz",
+      "muster": 2,
+      "art": "bild",
+      "ort": [
+       -1.163,
+       0,
+       -3.331
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.9,
+      "seed": 56,
+      "holz": "holz_mittel",
+      "art": "regal",
+      "ort": [
+       -4.722,
+       0,
+       -5.417
+      ],
+      "yaw": 90
+     },
+     {
+      "seed": 83,
+      "art": "pflanze",
+      "ort": [
+       -1.163,
+       0,
+       -5.652
+      ],
+      "yaw": -90
+     },
+     {
+      "h": 2.78,
+      "muster": 0,
+      "art": "deckenlampe",
+      "ort": [
+       -2.943,
+       0,
+       -3.331
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -2.943,
+       0,
+       5.897
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 3.6,
+      "front": "lack_anthrazit",
+      "platte": "marmor",
+      "seed": 81,
+      "art": "kueche",
+      "ort": [
+       -1.163,
+       0,
+       4.077
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.1,
+      "d": 0.75,
+      "stuehle": 4,
+      "seed": 8,
+      "art": "esstisch",
+      "ort": [
+       -2.943,
+       0,
+       2.826
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "muelleimer",
+      "ort": [
+       -4.722,
+       0,
+       5.677
+      ],
+      "yaw": 90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       -2.943,
+       0,
+       2.626
+      ],
+      "yaw": 0
+     },
+     {
+      "seed": 50,
+      "art": "garderobe",
+      "ort": [
+       1.137,
+       0,
+       4.377
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 5.954624954738945,
+      "d": 0.8,
+      "farbe": "teppich_rot",
+      "art": "teppich",
+      "ort": [
+       0.047,
+       0,
+       2.12
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.6,
+      "h": 0.8,
+      "y": 1.6,
+      "rahmen": "holz_dunkel",
+      "muster": 3,
+      "art": "bild",
+      "ort": [
+       1.137,
+       0,
+       1.72
+      ],
+      "yaw": -90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       0.047,
+       0,
+       2.723
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.8,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       2.989,
+       3,
+       -5.897
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "badewanne",
+      "ort": [
+       4.722,
+       3,
+       -0.876
+      ],
+      "yaw": -90
+     },
+     {
+      "art": "waschtisch",
+      "ort": [
+       2.769,
+       3,
+       0.004
+      ],
+      "yaw": -180
+     },
+     {
+      "art": "toilette",
+      "ort": [
+       1.527,
+       3,
+       -5.897
+      ],
+      "yaw": 0
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       2.989,
+       3,
+       -2.947
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       2.989,
+       3,
+       5.897
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 0.9,
+      "decke": "bettwaesche",
+      "kopf": "stoff_grau",
+      "seed": 3,
+      "art": "bett",
+      "ort": [
+       4.722,
+       3,
+       3.281
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 90,
+      "art": "nachttisch",
+      "ort": [
+       4.722,
+       3,
+       2.541
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.6,
+      "h": 0.5,
+      "y": 1.65,
+      "rahmen": "lack_weiss",
+      "muster": 3,
+      "art": "bild",
+      "ort": [
+       4.722,
+       3,
+       3.011
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.6,
+      "d": 0.8,
+      "farbe": "teppich_blau",
+      "art": "teppich",
+      "ort": [
+       3.422,
+       3,
+       2.061
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 1.2,
+      "farbe": "lack_weiss",
+      "art": "kleiderschrank",
+      "ort": [
+       4.722,
+       3,
+       5.277
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.2,
+      "seed": 32,
+      "art": "schreibtisch",
+      "ort": [
+       2.989,
+       3,
+       0.124
+      ],
+      "yaw": 0
+     },
+     {
+      "seed": 58,
+      "art": "spielkiste",
+      "ort": [
+       4.722,
+       3,
+       1.861
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.8,
+      "h": 1.6,
+      "seed": 10,
+      "holz": "lack_weiss",
+      "art": "regal",
+      "ort": [
+       4.722,
+       3,
+       4.161
+      ],
+      "yaw": -90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       2.989,
+       3,
+       3.011
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -2.943,
+       3,
+       -5.897
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1.8,
+      "decke": "decke_bett",
+      "kopf": "stoff_blau",
+      "seed": 9,
+      "art": "bett",
+      "ort": [
+       -1.163,
+       3,
+       -3.531
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 66,
+      "art": "nachttisch",
+      "ort": [
+       -1.163,
+       3,
+       -2.341
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 74,
+      "art": "nachttisch",
+      "ort": [
+       -1.163,
+       3,
+       -4.721
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.1,
+      "h": 0.7,
+      "y": 1.65,
+      "rahmen": "lack_weiss",
+      "muster": 1,
+      "art": "bild",
+      "ort": [
+       -1.163,
+       3,
+       -3.531
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.6,
+      "d": 0.8,
+      "farbe": "teppich_beige",
+      "art": "teppich",
+      "ort": [
+       -2.463,
+       3,
+       -4.931
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 2,
+      "farbe": "holz_mittel",
+      "art": "kleiderschrank",
+      "ort": [
+       -4.722,
+       3,
+       -4.877
+      ],
+      "yaw": 90
+     },
+     {
+      "seed": 61,
+      "art": "kommode",
+      "ort": [
+       -4.722,
+       3,
+       -3.281
+      ],
+      "yaw": 90
+     },
+     {
+      "seed": 18,
+      "art": "pflanze",
+      "ort": [
+       -1.527,
+       3,
+       -5.897
+      ],
+      "yaw": 0
+     },
+     {
+      "stoff": "stoff_gruen",
+      "art": "sessel",
+      "ort": [
+       -4.722,
+       3,
+       -2.227
+      ],
+      "yaw": 90
+     },
+     {
+      "art": "stehlampe",
+      "ort": [
+       -4.722,
+       3,
+       -1.527
+      ],
+      "yaw": 90
+     },
+     {
+      "h": 2.78,
+      "muster": 2,
+      "art": "deckenlampe",
+      "ort": [
+       -2.943,
+       3,
+       -3.331
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -2.943,
+       3,
+       5.897
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 0.9,
+      "decke": "stoff_beige",
+      "kopf": "holz_dunkel",
+      "seed": 14,
+      "art": "bett",
+      "ort": [
+       -1.163,
+       3,
+       2.896
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 41,
+      "art": "nachttisch",
+      "ort": [
+       -1.163,
+       3,
+       2.156
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.6,
+      "h": 0.5,
+      "y": 1.65,
+      "rahmen": "lack_schwarz",
+      "muster": 2,
+      "art": "bild",
+      "ort": [
+       -1.163,
+       3,
+       2.626
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.6,
+      "d": 0.8,
+      "farbe": "teppich_blau",
+      "art": "teppich",
+      "ort": [
+       -2.463,
+       3,
+       1.676
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 1.2,
+      "farbe": "holz_hell",
+      "art": "kleiderschrank",
+      "ort": [
+       -1.163,
+       3,
+       5.277
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.2,
+      "seed": 91,
+      "art": "schreibtisch",
+      "ort": [
+       -2.943,
+       3,
+       -0.646
+      ],
+      "yaw": 0
+     },
+     {
+      "seed": 28,
+      "art": "spielkiste",
+      "ort": [
+       -3.943,
+       3,
+       -0.646
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.8,
+      "h": 1.6,
+      "seed": 31,
+      "holz": "lack_weiss",
+      "art": "regal",
+      "ort": [
+       -1.163,
+       3,
+       1.476
+      ],
+      "yaw": -90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       -2.943,
+       3,
+       2.626
+      ],
+      "yaw": 0
+     },
+     {
+      "seed": 46,
+      "art": "garderobe",
+      "ort": [
+       1.137,
+       3,
+       1.92
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 5.954624954738945,
+      "d": 0.8,
+      "farbe": "teppich_rot",
+      "art": "teppich",
+      "ort": [
+       0.047,
+       3,
+       2.12
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.6,
+      "h": 0.8,
+      "y": 1.6,
+      "rahmen": "lack_schwarz",
+      "muster": 0,
+      "art": "bild",
+      "ort": [
+       1.137,
+       3,
+       1.72
+      ],
+      "yaw": -90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       0.047,
+       3,
+       2.723
+      ],
+      "yaw": 0
+     }
+    ]
+   }
+  },
+  {
+   "ort": [
+    -50.779,
+    0,
+    -9.626
+   ],
+   "breite": 13.557,
+   "tiefe": 12.395,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -49.695,
+    0,
+    8.468
+   ],
+   "breite": 11.389,
+   "tiefe": 12.395,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -63.029,
+    0,
+    8.468
+   ],
+   "breite": 15.279,
+   "tiefe": 12.395,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -76.613,
+    0,
+    8.468
+   ],
+   "breite": 11.889,
+   "tiefe": 12.395,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -78.212,
+    0,
+    -65.489
+   ],
+   "breite": 8.69,
+   "tiefe": 12.374,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -69.769,
+    0,
+    -65.489
+   ],
+   "breite": 8.195,
+   "tiefe": 12.374,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -54.836,
+    0,
+    -65.489
+   ],
+   "breite": 21.671,
+   "tiefe": 12.374,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -49.563,
+    0,
+    -39.81
+   ],
+   "breite": 11.125,
+   "tiefe": 12.374,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -60.682,
+    0,
+    -39.81
+   ],
+   "breite": 11.114,
+   "tiefe": 12.374,
+   "yaw": 0,
+   "begehbar": true,
+   "etagen": 2,
+   "innen": {
+    "boden": 0.17,
+    "breite": 11.094,
+    "tiefe": 12.374,
+    "etagen": 2,
+    "geschoss": 3,
+    "decke": 0.22,
+    "aussenwand": 0.3,
+    "innenwand": 0.12,
+    "fassade": "betonstein",
+    "dach": "flach",
+    "raeume": [
+     {
+      "id": 0,
+      "name": "Bad",
+      "etage": 0,
+      "x0": 0.828,
+      "x1": 5.247,
+      "z0": -5.887,
+      "z1": 0.609,
+      "boden": "fliesen_boden",
+      "wand": "fliesen_weiss"
+     },
+     {
+      "id": 1,
+      "name": "Arbeitszimmer",
+      "etage": 0,
+      "x0": 0.828,
+      "x1": 5.247,
+      "z0": 0.729,
+      "z1": 5.887,
+      "boden": "laminat",
+      "wand": "tapete"
+     },
+     {
+      "id": 2,
+      "name": "Wohnzimmer",
+      "etage": 0,
+      "x0": -5.247,
+      "x1": -1.592,
+      "z0": -5.887,
+      "z1": 0.226,
+      "boden": "dielen",
+      "wand": "wand_weiss"
+     },
+     {
+      "id": 3,
+      "name": "Küche",
+      "etage": 0,
+      "x0": -5.247,
+      "x1": -1.592,
+      "z0": 0.346,
+      "z1": 5.887,
+      "boden": "fliesen_boden",
+      "wand": "wand_weiss"
+     },
+     {
+      "id": 4,
+      "name": "Flur",
+      "etage": 0,
+      "x0": -1.472,
+      "x1": 0.708,
+      "z0": -2.447,
+      "z1": 5.887,
+      "boden": "fliesen_boden",
+      "wand": "wand_weiss"
+     },
+     {
+      "id": 5,
+      "name": "Treppenhaus",
+      "etage": 0,
+      "x0": -1.472,
+      "x1": 0.708,
+      "z0": -5.887,
+      "z1": -2.447,
+      "boden": "fliesen_boden",
+      "wand": "wand_weiss"
+     },
+     {
+      "id": 6,
+      "name": "Bad",
+      "etage": 1,
+      "x0": 0.828,
+      "x1": 5.247,
+      "z0": -5.887,
+      "z1": 0.609,
+      "boden": "fliesen_boden",
+      "wand": "badfliesen"
+     },
+     {
+      "id": 7,
+      "name": "Kinderzimmer",
+      "etage": 1,
+      "x0": 0.828,
+      "x1": 5.247,
+      "z0": 0.729,
+      "z1": 5.887,
+      "boden": "laminat",
+      "wand": "wand_rosa"
+     },
+     {
+      "id": 8,
+      "name": "Schlafzimmer",
+      "etage": 1,
+      "x0": -5.247,
+      "x1": -1.592,
+      "z0": -5.887,
+      "z1": 0.226,
+      "boden": "teppichboden",
+      "wand": "wand_weiss"
+     },
+     {
+      "id": 9,
+      "name": "Kinderzimmer",
+      "etage": 1,
+      "x0": -5.247,
+      "x1": -1.592,
+      "z0": 0.346,
+      "z1": 5.887,
+      "boden": "teppichboden",
+      "wand": "wand_rosa"
+     },
+     {
+      "id": 10,
+      "name": "Flur",
+      "etage": 1,
+      "x0": -1.472,
+      "x1": 0.708,
+      "z0": -2.447,
+      "z1": 5.887,
+      "boden": "dielen",
+      "wand": "wand_beige"
+     },
+     {
+      "id": 11,
+      "name": "Treppenhaus",
+      "etage": 1,
+      "x0": -1.472,
+      "x1": 0.708,
+      "z0": -5.887,
+      "z1": -2.447,
+      "boden": "fliesen_boden",
+      "wand": "wand_weiss",
+      "offen": true
+     }
+    ],
+    "waende": [
+     {
+      "etage": 0,
+      "achse": "x",
+      "lage": 6.037,
+      "von": -5.547,
+      "bis": 5.547,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "vorn",
+      "oeffnungen": [
+       {
+        "art": "haustuer",
+        "bei": -0.382,
+        "breite": 1.05,
+        "unten": 0,
+        "oben": 2.2
+       },
+       {
+        "art": "fenster",
+        "bei": 3.037,
+        "breite": 1.5,
+        "unten": 0.9,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": -3.42,
+        "breite": 1.5,
+        "unten": 1.05,
+        "oben": 2.25
+       }
+      ]
+     },
+     {
+      "etage": 0,
+      "achse": "x",
+      "lage": -6.037,
+      "von": -5.547,
+      "bis": 5.547,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "hinten",
+      "oeffnungen": [
+       {
+        "art": "fenster",
+        "bei": -0.382,
+        "breite": 1.2,
+        "unten": 1.95,
+        "oben": 2.65
+       },
+       {
+        "art": "fenster",
+        "bei": 3.037,
+        "breite": 0.8,
+        "unten": 1.45,
+        "oben": 2.15
+       },
+       {
+        "art": "fenster",
+        "bei": -3.42,
+        "breite": 2.2,
+        "unten": 0.05,
+        "oben": 2.25
+       }
+      ]
+     },
+     {
+      "etage": 0,
+      "achse": "z",
+      "lage": 5.397,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "rechts",
+      "oeffnungen": []
+     },
+     {
+      "etage": 0,
+      "achse": "z",
+      "lage": -5.397,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "links",
+      "oeffnungen": []
+     },
+     {
+      "etage": 0,
+      "achse": "z",
+      "lage": 0.768,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "tuer",
+        "bei": -0.091,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       },
+       {
+        "art": "tuer",
+        "bei": 1.429,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       }
+      ]
+     },
+     {
+      "etage": 0,
+      "achse": "z",
+      "lage": -1.532,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "tuer",
+        "bei": -0.474,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       },
+       {
+        "art": "tuer",
+        "bei": 1.046,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       }
+      ]
+     },
+     {
+      "etage": 0,
+      "achse": "x",
+      "lage": 0.669,
+      "von": 0.828,
+      "bis": 5.247,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": []
+     },
+     {
+      "etage": 0,
+      "achse": "x",
+      "lage": 0.286,
+      "von": -5.247,
+      "bis": -1.592,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "durchgang",
+        "bei": -2.992,
+        "breite": 1.1,
+        "unten": 0,
+        "oben": 2.15
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "x",
+      "lage": 6.037,
+      "von": -5.547,
+      "bis": 5.547,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "vorn",
+      "oeffnungen": [
+       {
+        "art": "fenster",
+        "bei": -0.382,
+        "breite": 1,
+        "unten": 0.95,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": 3.037,
+        "breite": 1.5,
+        "unten": 0.9,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": -3.42,
+        "breite": 1.5,
+        "unten": 0.9,
+        "oben": 2.25
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "x",
+      "lage": -6.037,
+      "von": -5.547,
+      "bis": 5.547,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "hinten",
+      "oeffnungen": [
+       {
+        "art": "fenster",
+        "bei": -0.382,
+        "breite": 1.2,
+        "unten": 1.95,
+        "oben": 2.65
+       },
+       {
+        "art": "fenster",
+        "bei": 3.037,
+        "breite": 0.8,
+        "unten": 1.45,
+        "oben": 2.15
+       },
+       {
+        "art": "fenster",
+        "bei": -3.42,
+        "breite": 2.2,
+        "unten": 0.9,
+        "oben": 2.25
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "z",
+      "lage": 5.397,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "rechts",
+      "oeffnungen": []
+     },
+     {
+      "etage": 1,
+      "achse": "z",
+      "lage": -5.397,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "links",
+      "oeffnungen": []
+     },
+     {
+      "etage": 1,
+      "achse": "z",
+      "lage": 0.768,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "tuer",
+        "bei": -0.091,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       },
+       {
+        "art": "tuer",
+        "bei": 1.429,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "z",
+      "lage": -1.532,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "tuer",
+        "bei": -0.474,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       },
+       {
+        "art": "tuer",
+        "bei": 1.046,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "x",
+      "lage": 0.669,
+      "von": 0.828,
+      "bis": 5.247,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": []
+     },
+     {
+      "etage": 1,
+      "achse": "x",
+      "lage": 0.286,
+      "von": -5.247,
+      "bis": -1.592,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": []
+     }
+    ],
+    "treppe": {
+     "hoehe": 0.188,
+     "tiefe": 0.28,
+     "stufen": 8,
+     "vorn": -2.447,
+     "hinten": -5.887,
+     "podest": -4.737,
+     "lauf1": {
+      "x0": -0.292,
+      "x1": 0.708
+     },
+     "lauf2": {
+      "x0": -1.472,
+      "x1": -0.472
+     }
+    },
+    "lampen": [
+     {
+      "ort": [
+       3.037,
+       2.45,
+       -2.639
+      ],
+      "raum": "Bad",
+      "staerke": 0.8
+     },
+     {
+      "ort": [
+       3.037,
+       2.45,
+       3.308
+      ],
+      "raum": "Arbeitszimmer",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       -3.42,
+       1.95,
+       -2.831
+      ],
+      "raum": "Wohnzimmer",
+      "staerke": 1.2
+     },
+     {
+      "ort": [
+       -3.42,
+       2.45,
+       3.116
+      ],
+      "raum": "Küche",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       -0.382,
+       2.45,
+       2.72
+      ],
+      "raum": "Flur",
+      "staerke": 0.9
+     },
+     {
+      "ort": [
+       -0.382,
+       2.4,
+       -4.167
+      ],
+      "raum": "Treppenhaus",
+      "staerke": 0.6
+     },
+     {
+      "ort": [
+       3.037,
+       5.45,
+       -2.639
+      ],
+      "raum": "Bad",
+      "staerke": 0.8
+     },
+     {
+      "ort": [
+       3.037,
+       5.45,
+       3.308
+      ],
+      "raum": "Kinderzimmer",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       -3.42,
+       5.45,
+       -2.831
+      ],
+      "raum": "Schlafzimmer",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       -3.42,
+       5.45,
+       3.116
+      ],
+      "raum": "Kinderzimmer",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       -0.382,
+       5.45,
+       2.72
+      ],
+      "raum": "Flur",
+      "staerke": 0.9
+     }
+    ],
+    "plaetze": [
+     {
+      "raum": "draußen",
+      "etage": 0,
+      "ort": [
+       -0.382,
+       0.05,
+       7.787
+      ]
+     },
+     {
+      "raum": "Bad",
+      "etage": 0,
+      "ort": [
+       3.037,
+       0.05,
+       -2.639
+      ]
+     },
+     {
+      "raum": "Arbeitszimmer",
+      "etage": 0,
+      "ort": [
+       3.037,
+       0.05,
+       3.308
+      ]
+     },
+     {
+      "raum": "Wohnzimmer",
+      "etage": 0,
+      "ort": [
+       -3.733,
+       0.05,
+       -3.349
+      ]
+     },
+     {
+      "raum": "Küche",
+      "etage": 0,
+      "ort": [
+       -2.719,
+       0.05,
+       4.467
+      ]
+     },
+     {
+      "raum": "Flur",
+      "etage": 0,
+      "ort": [
+       -0.349,
+       0.05,
+       2.414
+      ]
+     },
+     {
+      "raum": "Bad",
+      "etage": 1,
+      "ort": [
+       3.037,
+       3.05,
+       -2.639
+      ]
+     },
+     {
+      "raum": "Kinderzimmer",
+      "etage": 1,
+      "ort": [
+       2.634,
+       3.05,
+       2.887
+      ]
+     },
+     {
+      "raum": "Schlafzimmer",
+      "etage": 1,
+      "ort": [
+       -4.211,
+       3.05,
+       -3.417
+      ]
+     },
+     {
+      "raum": "Kinderzimmer",
+      "etage": 1,
+      "ort": [
+       -2.719,
+       3.05,
+       4.467
+      ]
+     },
+     {
+      "raum": "Flur",
+      "etage": 1,
+      "ort": [
+       -0.071,
+       3.05,
+       3.901
+      ]
+     }
+    ],
+    "moebel": [
+     {
+      "w": 0.8,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       3.037,
+       0,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "badewanne",
+      "ort": [
+       5.247,
+       0,
+       -0.271
+      ],
+      "yaw": -90
+     },
+     {
+      "art": "waschtisch",
+      "ort": [
+       2.107,
+       0,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "toilette",
+      "ort": [
+       3.748,
+       0,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "waschmaschine",
+      "ort": [
+       3.037,
+       0,
+       0.609
+      ],
+      "yaw": -180
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       3.037,
+       0,
+       -2.639
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       3.037,
+       0,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "seed": 36,
+      "art": "schreibtisch",
+      "ort": [
+       5.247,
+       0,
+       3.308
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.9,
+      "seed": 53,
+      "holz": "holz_dunkel",
+      "art": "regal",
+      "ort": [
+       0.828,
+       0,
+       5.407
+      ],
+      "yaw": 90
+     },
+     {
+      "w": 0.9,
+      "seed": 71,
+      "holz": "holz_mittel",
+      "art": "regal",
+      "ort": [
+       0.828,
+       0,
+       2.509
+      ],
+      "yaw": 90
+     },
+     {
+      "w": 0.9,
+      "seed": 42,
+      "holz": "holz_dunkel",
+      "art": "regal",
+      "ort": [
+       3.037,
+       0,
+       0.729
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 2.4,
+      "d": 1.7,
+      "farbe": "teppich_rot",
+      "art": "teppich",
+      "ort": [
+       3.037,
+       0,
+       3.308
+      ],
+      "yaw": 0
+     },
+     {
+      "stoff": "leder",
+      "art": "sessel",
+      "ort": [
+       4.777,
+       0,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "art": "stehlampe",
+      "ort": [
+       4.102,
+       0,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "seed": 70,
+      "farbe": "nussbaum",
+      "art": "kommode",
+      "ort": [
+       0.828,
+       0,
+       3.608
+      ],
+      "yaw": 90
+     },
+     {
+      "seed": 45,
+      "art": "pflanze",
+      "ort": [
+       2.337,
+       0,
+       0.729
+      ],
+      "yaw": 0
+     },
+     {
+      "h": 0.8,
+      "seed": 70,
+      "art": "pflanze",
+      "ort": [
+       5.002,
+       0,
+       0.729
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.7,
+      "h": 0.5,
+      "y": 1.6,
+      "rahmen": "holz_dunkel",
+      "muster": 0,
+      "art": "bild",
+      "ort": [
+       2.861,
+       0,
+       0.729
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.7,
+      "h": 0.5,
+      "y": 1.6,
+      "rahmen": "lack_weiss",
+      "muster": 2,
+      "art": "bild",
+      "ort": [
+       5.247,
+       0,
+       3.045
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.7,
+      "h": 0.5,
+      "y": 1.6,
+      "rahmen": "lack_schwarz",
+      "muster": 3,
+      "art": "bild",
+      "ort": [
+       0.828,
+       0,
+       3.101
+      ],
+      "yaw": 90
+     },
+     {
+      "h": 2.78,
+      "muster": 2,
+      "art": "deckenlampe",
+      "ort": [
+       3.037,
+       0,
+       3.308
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 2.4,
+      "stoff": "stoff_beige",
+      "kissen": "stoff_beige",
+      "seed": 46,
+      "art": "sofa",
+      "ort": [
+       -1.592,
+       0,
+       -2.831
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.8,
+      "seed": 29,
+      "art": "tvboard",
+      "ort": [
+       -5.247,
+       0,
+       -2.831
+      ],
+      "yaw": 90
+     },
+     {
+      "w": 2.6,
+      "d": 1.9,
+      "farbe": "teppich_beige",
+      "art": "teppich",
+      "ort": [
+       -3.042,
+       0,
+       -2.831
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 48,
+      "art": "couchtisch",
+      "ort": [
+       -3.042,
+       0,
+       -2.831
+      ],
+      "yaw": -90
+     },
+     {
+      "art": "stehlampe",
+      "ort": [
+       -1.592,
+       0,
+       -4.331
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1,
+      "h": 0.7,
+      "y": 1.55,
+      "rahmen": "lack_schwarz",
+      "muster": 2,
+      "art": "bild",
+      "ort": [
+       -1.592,
+       0,
+       -2.831
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.9,
+      "seed": 48,
+      "holz": "lack_weiss",
+      "art": "regal",
+      "ort": [
+       -1.592,
+       0,
+       -5.407
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 28,
+      "art": "pflanze",
+      "ort": [
+       -5.247,
+       0,
+       -5.642
+      ],
+      "yaw": 90
+     },
+     {
+      "h": 2.78,
+      "muster": 0,
+      "art": "deckenlampe",
+      "ort": [
+       -3.42,
+       0,
+       -2.831
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -3.42,
+       0,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 3.6,
+      "front": "lack_salbei",
+      "platte": "marmor",
+      "seed": 52,
+      "art": "kueche",
+      "ort": [
+       -1.592,
+       0,
+       4.067
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.1,
+      "d": 0.75,
+      "stuehle": 2,
+      "seed": 99,
+      "art": "esstisch",
+      "ort": [
+       -3.42,
+       0,
+       3.316
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "muelleimer",
+      "ort": [
+       -5.027,
+       0,
+       0.346
+      ],
+      "yaw": 0
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       -3.42,
+       0,
+       3.116
+      ],
+      "yaw": 0
+     },
+     {
+      "seed": 84,
+      "art": "garderobe",
+      "ort": [
+       0.708,
+       0,
+       4.367
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 5.934319477646762,
+      "d": 0.8,
+      "farbe": "teppich_rot",
+      "art": "teppich",
+      "ort": [
+       -0.382,
+       0,
+       2.12
+      ],
+      "yaw": -90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       -0.382,
+       0,
+       2.72
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.8,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       3.037,
+       3,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "badewanne",
+      "ort": [
+       5.247,
+       3,
+       -0.271
+      ],
+      "yaw": -90
+     },
+     {
+      "art": "waschtisch",
+      "ort": [
+       2.107,
+       3,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "toilette",
+      "ort": [
+       3.748,
+       3,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "waschmaschine",
+      "ort": [
+       0.828,
+       3,
+       -2.639
+      ],
+      "yaw": 90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       3.037,
+       3,
+       -2.639
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       3.037,
+       3,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 0.9,
+      "decke": "stoff_beige",
+      "kopf": "stoff_grau",
+      "seed": 74,
+      "art": "bett",
+      "ort": [
+       5.247,
+       3,
+       3.578
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 7,
+      "art": "nachttisch",
+      "ort": [
+       5.247,
+       3,
+       2.838
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.6,
+      "h": 0.5,
+      "y": 1.65,
+      "rahmen": "lack_schwarz",
+      "muster": 2,
+      "art": "bild",
+      "ort": [
+       5.247,
+       3,
+       3.308
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.6,
+      "d": 0.8,
+      "farbe": "teppich_blau",
+      "art": "teppich",
+      "ort": [
+       3.947,
+       3,
+       2.358
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 1.2,
+      "farbe": "holz_hell",
+      "art": "kleiderschrank",
+      "ort": [
+       5.247,
+       3,
+       5.267
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.2,
+      "seed": 39,
+      "art": "schreibtisch",
+      "ort": [
+       3.037,
+       3,
+       0.729
+      ],
+      "yaw": 0
+     },
+     {
+      "seed": 93,
+      "art": "spielkiste",
+      "ort": [
+       5.247,
+       3,
+       2.158
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.8,
+      "h": 1.6,
+      "seed": 11,
+      "holz": "lack_weiss",
+      "art": "regal",
+      "ort": [
+       0.828,
+       3,
+       3.308
+      ],
+      "yaw": 90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       3.037,
+       3,
+       3.308
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -3.42,
+       3,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1.8,
+      "decke": "stoff_beige",
+      "kopf": "stoff_blau",
+      "seed": 79,
+      "art": "bett",
+      "ort": [
+       -1.592,
+       3,
+       -2.831
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 81,
+      "art": "nachttisch",
+      "ort": [
+       -1.592,
+       3,
+       -1.641
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 66,
+      "art": "nachttisch",
+      "ort": [
+       -1.592,
+       3,
+       -4.021
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.1,
+      "h": 0.7,
+      "y": 1.65,
+      "rahmen": "holz_dunkel",
+      "muster": 3,
+      "art": "bild",
+      "ort": [
+       -1.592,
+       3,
+       -2.831
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.6,
+      "d": 0.8,
+      "farbe": "teppich_beige",
+      "art": "teppich",
+      "ort": [
+       -2.892,
+       3,
+       -4.231
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 2,
+      "farbe": "holz_mittel",
+      "art": "kleiderschrank",
+      "ort": [
+       -5.247,
+       3,
+       -4.867
+      ],
+      "yaw": 90
+     },
+     {
+      "seed": 86,
+      "art": "kommode",
+      "ort": [
+       -3.42,
+       3,
+       0.226
+      ],
+      "yaw": -180
+     },
+     {
+      "seed": 43,
+      "art": "pflanze",
+      "ort": [
+       -2.002,
+       3,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "stoff": "stoff_beige",
+      "art": "sessel",
+      "ort": [
+       -4.777,
+       3,
+       0.226
+      ],
+      "yaw": -180
+     },
+     {
+      "h": 2.78,
+      "muster": 2,
+      "art": "deckenlampe",
+      "ort": [
+       -3.42,
+       3,
+       -2.831
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -3.42,
+       3,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 0.9,
+      "decke": "stoff_gruen",
+      "kopf": "holz_dunkel",
+      "seed": 84,
+      "art": "bett",
+      "ort": [
+       -1.592,
+       3,
+       3.386
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 57,
+      "art": "nachttisch",
+      "ort": [
+       -1.592,
+       3,
+       2.646
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.6,
+      "h": 0.5,
+      "y": 1.65,
+      "rahmen": "holz_dunkel",
+      "muster": 2,
+      "art": "bild",
+      "ort": [
+       -1.592,
+       3,
+       3.116
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.6,
+      "d": 0.8,
+      "farbe": "teppich_blau",
+      "art": "teppich",
+      "ort": [
+       -2.892,
+       3,
+       2.166
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 1.2,
+      "farbe": "holz_mittel",
+      "art": "kleiderschrank",
+      "ort": [
+       -1.592,
+       3,
+       5.267
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.2,
+      "seed": 98,
+      "art": "schreibtisch",
+      "ort": [
+       -3.42,
+       3,
+       0.346
+      ],
+      "yaw": 0
+     },
+     {
+      "seed": 63,
+      "art": "spielkiste",
+      "ort": [
+       -4.37,
+       3,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 0.8,
+      "h": 1.6,
+      "seed": 33,
+      "holz": "lack_weiss",
+      "art": "regal",
+      "ort": [
+       -5.247,
+       3,
+       3.116
+      ],
+      "yaw": 90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       -3.42,
+       3,
+       3.116
+      ],
+      "yaw": 0
+     },
+     {
+      "seed": 81,
+      "art": "garderobe",
+      "ort": [
+       0.708,
+       3,
+       2.52
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 5.934319477646762,
+      "d": 0.8,
+      "farbe": "teppich_rot",
+      "art": "teppich",
+      "ort": [
+       -0.382,
+       3,
+       2.12
+      ],
+      "yaw": -90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       -0.382,
+       3,
+       2.72
+      ],
+      "yaw": 0
+     }
+    ]
+   }
+  },
+  {
+   "ort": [
+    -74.398,
+    0,
+    -39.81
+   ],
+   "breite": 16.317,
+   "tiefe": 12.374,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -50.188,
+    0,
+    -52.649
+   ],
+   "breite": 13.304,
+   "tiefe": 12.374,
+   "yaw": 90,
+   "begehbar": true,
+   "etagen": 2,
+   "innen": {
+    "boden": 0.17,
+    "breite": 13.284,
+    "tiefe": 12.374,
+    "etagen": 2,
+    "geschoss": 3,
+    "decke": 0.22,
+    "aussenwand": 0.3,
+    "innenwand": 0.12,
+    "fassade": "putz_rosa",
+    "dach": "sattel",
+    "raeume": [
+     {
+      "id": 0,
+      "name": "Wohnzimmer",
+      "etage": 0,
+      "x0": 1.559,
+      "x1": 6.342,
+      "z0": -5.887,
+      "z1": 0.351,
+      "boden": "dielen",
+      "wand": "wand_salbei"
+     },
+     {
+      "id": 1,
+      "name": "Küche",
+      "etage": 0,
+      "x0": 1.559,
+      "x1": 6.342,
+      "z0": 0.471,
+      "z1": 5.887,
+      "boden": "laminat",
+      "wand": "wand_grau"
+     },
+     {
+      "id": 2,
+      "name": "Bad",
+      "etage": 0,
+      "x0": -6.342,
+      "x1": -0.861,
+      "z0": -5.887,
+      "z1": 0.446,
+      "boden": "fliesen_boden",
+      "wand": "fliesen_weiss"
+     },
+     {
+      "id": 3,
+      "name": "Arbeitszimmer",
+      "etage": 0,
+      "x0": -6.342,
+      "x1": -0.861,
+      "z0": 0.566,
+      "z1": 5.887,
+      "boden": "laminat",
+      "wand": "tapete"
+     },
+     {
+      "id": 4,
+      "name": "Flur",
+      "etage": 0,
+      "x0": -0.741,
+      "x1": 1.439,
+      "z0": -2.447,
+      "z1": 5.887,
+      "boden": "fliesen_boden",
+      "wand": "wand_beige"
+     },
+     {
+      "id": 5,
+      "name": "Treppenhaus",
+      "etage": 0,
+      "x0": -0.741,
+      "x1": 1.439,
+      "z0": -5.887,
+      "z1": -2.447,
+      "boden": "fliesen_boden",
+      "wand": "wand_weiss"
+     },
+     {
+      "id": 6,
+      "name": "Schlafzimmer",
+      "etage": 1,
+      "x0": 1.559,
+      "x1": 6.342,
+      "z0": -5.887,
+      "z1": 0.351,
+      "boden": "dielen",
+      "wand": "wand_rosa"
+     },
+     {
+      "id": 7,
+      "name": "Kinderzimmer",
+      "etage": 1,
+      "x0": 1.559,
+      "x1": 6.342,
+      "z0": 0.471,
+      "z1": 5.887,
+      "boden": "laminat",
+      "wand": "wand_salbei"
+     },
+     {
+      "id": 8,
+      "name": "Bad",
+      "etage": 1,
+      "x0": -6.342,
+      "x1": -0.861,
+      "z0": -5.887,
+      "z1": 0.446,
+      "boden": "fliesen_boden",
+      "wand": "badfliesen"
+     },
+     {
+      "id": 9,
+      "name": "Kinderzimmer",
+      "etage": 1,
+      "x0": -6.342,
+      "x1": -0.861,
+      "z0": 0.566,
+      "z1": 5.887,
+      "boden": "teppichboden",
+      "wand": "wand_salbei"
+     },
+     {
+      "id": 10,
+      "name": "Flur",
+      "etage": 1,
+      "x0": -0.741,
+      "x1": 1.439,
+      "z0": -2.447,
+      "z1": 5.887,
+      "boden": "dielen",
+      "wand": "wand_weiss"
+     },
+     {
+      "id": 11,
+      "name": "Treppenhaus",
+      "etage": 1,
+      "x0": -0.741,
+      "x1": 1.439,
+      "z0": -5.887,
+      "z1": -2.447,
+      "boden": "fliesen_boden",
+      "wand": "wand_weiss",
+      "offen": true
+     }
+    ],
+    "waende": [
+     {
+      "etage": 0,
+      "achse": "x",
+      "lage": 6.037,
+      "von": -6.642,
+      "bis": 6.642,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "vorn",
+      "oeffnungen": [
+       {
+        "art": "haustuer",
+        "bei": 0.349,
+        "breite": 1.05,
+        "unten": 0,
+        "oben": 2.2
+       },
+       {
+        "art": "fenster",
+        "bei": 5.146,
+        "breite": 1.5,
+        "unten": 1.05,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": 2.755,
+        "breite": 1.5,
+        "unten": 1.05,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": -2.231,
+        "breite": 1.5,
+        "unten": 0.9,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": -4.972,
+        "breite": 1.5,
+        "unten": 0.9,
+        "oben": 2.25
+       }
+      ]
+     },
+     {
+      "etage": 0,
+      "achse": "x",
+      "lage": -6.037,
+      "von": -6.642,
+      "bis": 6.642,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "hinten",
+      "oeffnungen": [
+       {
+        "art": "fenster",
+        "bei": 0.349,
+        "breite": 1.2,
+        "unten": 1.95,
+        "oben": 2.65
+       },
+       {
+        "art": "fenster",
+        "bei": 5.146,
+        "breite": 1.592,
+        "unten": 0.05,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": 2.755,
+        "breite": 1.592,
+        "unten": 0.05,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": -2.231,
+        "breite": 0.8,
+        "unten": 1.45,
+        "oben": 2.15
+       },
+       {
+        "art": "fenster",
+        "bei": -4.972,
+        "breite": 0.8,
+        "unten": 1.45,
+        "oben": 2.15
+       }
+      ]
+     },
+     {
+      "etage": 0,
+      "achse": "z",
+      "lage": 6.492,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "rechts",
+      "oeffnungen": []
+     },
+     {
+      "etage": 0,
+      "achse": "z",
+      "lage": -6.492,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "links",
+      "oeffnungen": []
+     },
+     {
+      "etage": 0,
+      "achse": "z",
+      "lage": 1.499,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "tuer",
+        "bei": -0.349,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       },
+       {
+        "art": "tuer",
+        "bei": 1.171,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       }
+      ]
+     },
+     {
+      "etage": 0,
+      "achse": "z",
+      "lage": -0.801,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "tuer",
+        "bei": -0.254,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       },
+       {
+        "art": "tuer",
+        "bei": 1.266,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       }
+      ]
+     },
+     {
+      "etage": 0,
+      "achse": "x",
+      "lage": 0.411,
+      "von": 1.559,
+      "bis": 6.342,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "durchgang",
+        "bei": 4.942,
+        "breite": 1.1,
+        "unten": 0,
+        "oben": 2.15
+       }
+      ]
+     },
+     {
+      "etage": 0,
+      "achse": "x",
+      "lage": 0.506,
+      "von": -6.342,
+      "bis": -0.861,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": []
+     },
+     {
+      "etage": 1,
+      "achse": "x",
+      "lage": 6.037,
+      "von": -6.642,
+      "bis": 6.642,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "vorn",
+      "oeffnungen": [
+       {
+        "art": "fenster",
+        "bei": 0.349,
+        "breite": 1,
+        "unten": 0.95,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": 5.146,
+        "breite": 1.5,
+        "unten": 0.9,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": 2.755,
+        "breite": 1.5,
+        "unten": 0.9,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": -2.231,
+        "breite": 1.5,
+        "unten": 0.9,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": -4.972,
+        "breite": 1.5,
+        "unten": 0.9,
+        "oben": 2.25
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "x",
+      "lage": -6.037,
+      "von": -6.642,
+      "bis": 6.642,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "hinten",
+      "oeffnungen": [
+       {
+        "art": "fenster",
+        "bei": 0.349,
+        "breite": 1.2,
+        "unten": 1.95,
+        "oben": 2.65
+       },
+       {
+        "art": "fenster",
+        "bei": 5.146,
+        "breite": 1.592,
+        "unten": 0.9,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": 2.755,
+        "breite": 1.592,
+        "unten": 0.9,
+        "oben": 2.25
+       },
+       {
+        "art": "fenster",
+        "bei": -2.231,
+        "breite": 0.8,
+        "unten": 1.45,
+        "oben": 2.15
+       },
+       {
+        "art": "fenster",
+        "bei": -4.972,
+        "breite": 0.8,
+        "unten": 1.45,
+        "oben": 2.15
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "z",
+      "lage": 6.492,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "rechts",
+      "oeffnungen": []
+     },
+     {
+      "etage": 1,
+      "achse": "z",
+      "lage": -6.492,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.3,
+      "aussen": true,
+      "seite": "links",
+      "oeffnungen": []
+     },
+     {
+      "etage": 1,
+      "achse": "z",
+      "lage": 1.499,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "tuer",
+        "bei": -0.349,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       },
+       {
+        "art": "tuer",
+        "bei": 1.171,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "z",
+      "lage": -0.801,
+      "von": -5.887,
+      "bis": 5.887,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": [
+       {
+        "art": "tuer",
+        "bei": -0.254,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       },
+       {
+        "art": "tuer",
+        "bei": 1.266,
+        "breite": 0.9,
+        "unten": 0,
+        "oben": 2.1
+       }
+      ]
+     },
+     {
+      "etage": 1,
+      "achse": "x",
+      "lage": 0.411,
+      "von": 1.559,
+      "bis": 6.342,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": []
+     },
+     {
+      "etage": 1,
+      "achse": "x",
+      "lage": 0.506,
+      "von": -6.342,
+      "bis": -0.861,
+      "dicke": 0.12,
+      "aussen": false,
+      "oeffnungen": []
+     }
+    ],
+    "treppe": {
+     "hoehe": 0.188,
+     "tiefe": 0.28,
+     "stufen": 8,
+     "vorn": -2.447,
+     "hinten": -5.887,
+     "podest": -4.737,
+     "lauf1": {
+      "x0": 0.439,
+      "x1": 1.439
+     },
+     "lauf2": {
+      "x0": -0.741,
+      "x1": 0.259
+     }
+    },
+    "lampen": [
+     {
+      "ort": [
+       3.951,
+       1.95,
+       -2.768
+      ],
+      "raum": "Wohnzimmer",
+      "staerke": 1.2
+     },
+     {
+      "ort": [
+       3.951,
+       2.45,
+       3.179
+      ],
+      "raum": "Küche",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       -3.602,
+       2.45,
+       -2.721
+      ],
+      "raum": "Bad",
+      "staerke": 0.8
+     },
+     {
+      "ort": [
+       -3.602,
+       2.45,
+       3.226
+      ],
+      "raum": "Arbeitszimmer",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       0.349,
+       2.45,
+       2.72
+      ],
+      "raum": "Flur",
+      "staerke": 0.9
+     },
+     {
+      "ort": [
+       0.349,
+       2.4,
+       -4.167
+      ],
+      "raum": "Treppenhaus",
+      "staerke": 0.6
+     },
+     {
+      "ort": [
+       3.951,
+       5.45,
+       -2.768
+      ],
+      "raum": "Schlafzimmer",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       3.951,
+       5.45,
+       3.179
+      ],
+      "raum": "Kinderzimmer",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       -3.602,
+       5.45,
+       -2.721
+      ],
+      "raum": "Bad",
+      "staerke": 0.8
+     },
+     {
+      "ort": [
+       -3.602,
+       5.45,
+       3.226
+      ],
+      "raum": "Kinderzimmer",
+      "staerke": 1
+     },
+     {
+      "ort": [
+       0.349,
+       5.45,
+       2.72
+      ],
+      "raum": "Flur",
+      "staerke": 0.9
+     }
+    ],
+    "plaetze": [
+     {
+      "raum": "draußen",
+      "etage": 0,
+      "ort": [
+       0.349,
+       0.05,
+       7.787
+      ]
+     },
+     {
+      "raum": "Wohnzimmer",
+      "etage": 0,
+      "ort": [
+       4.949,
+       0.05,
+       -1.211
+      ]
+     },
+     {
+      "raum": "Küche",
+      "etage": 0,
+      "ort": [
+       4.949,
+       0.05,
+       4.492
+      ]
+     },
+     {
+      "raum": "Bad",
+      "etage": 0,
+      "ort": [
+       -3.602,
+       0.05,
+       -2.721
+      ]
+     },
+     {
+      "raum": "Arbeitszimmer",
+      "etage": 0,
+      "ort": [
+       -3.602,
+       0.05,
+       3.226
+      ]
+     },
+     {
+      "raum": "Flur",
+      "etage": 0,
+      "ort": [
+       0.382,
+       0.05,
+       2.414
+      ]
+     },
+     {
+      "raum": "Schlafzimmer",
+      "etage": 1,
+      "ort": [
+       3.504,
+       3.05,
+       -3.299
+      ]
+     },
+     {
+      "raum": "Kinderzimmer",
+      "etage": 1,
+      "ort": [
+       3.504,
+       3.05,
+       2.731
+      ]
+     },
+     {
+      "raum": "Bad",
+      "etage": 1,
+      "ort": [
+       -3.602,
+       3.05,
+       -2.721
+      ]
+     },
+     {
+      "raum": "Kinderzimmer",
+      "etage": 1,
+      "ort": [
+       -3.602,
+       3.05,
+       3.226
+      ]
+     },
+     {
+      "raum": "Flur",
+      "etage": 1,
+      "ort": [
+       0.661,
+       3.05,
+       3.901
+      ]
+     }
+    ],
+    "moebel": [
+     {
+      "w": 2.4,
+      "stoff": "stoff_blau",
+      "kissen": "stoff_grau",
+      "seed": 51,
+      "art": "sofa",
+      "ort": [
+       6.342,
+       0,
+       -2.768
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.8,
+      "seed": 70,
+      "art": "tvboard",
+      "ort": [
+       1.559,
+       0,
+       -2.768
+      ],
+      "yaw": 90
+     },
+     {
+      "w": 2.6,
+      "d": 1.9,
+      "farbe": "teppich_blau",
+      "art": "teppich",
+      "ort": [
+       4.892,
+       0,
+       -2.768
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 57,
+      "art": "couchtisch",
+      "ort": [
+       4.892,
+       0,
+       -2.768
+      ],
+      "yaw": -90
+     },
+     {
+      "art": "stehlampe",
+      "ort": [
+       6.342,
+       0,
+       -4.268
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1,
+      "h": 0.7,
+      "y": 1.55,
+      "rahmen": "lack_schwarz",
+      "muster": 1,
+      "art": "bild",
+      "ort": [
+       6.342,
+       0,
+       -2.768
+      ],
+      "yaw": -90
+     },
+     {
+      "stoff": "stoff_beige",
+      "art": "sessel",
+      "ort": [
+       4.821,
+       0,
+       -4.868
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.9,
+      "seed": 96,
+      "holz": "holz_mittel",
+      "art": "regal",
+      "ort": [
+       3.762,
+       0,
+       0.351
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 0.9,
+      "seed": 58,
+      "holz": "lack_weiss",
+      "art": "regal",
+      "ort": [
+       1.559,
+       0,
+       -4.407
+      ],
+      "yaw": 90
+     },
+     {
+      "seed": 41,
+      "art": "esstisch",
+      "ort": [
+       3.667,
+       0,
+       -2.389
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 50,
+      "art": "pflanze",
+      "ort": [
+       6.097,
+       0,
+       0.351
+      ],
+      "yaw": -180
+     },
+     {
+      "h": 0.8,
+      "seed": 49,
+      "art": "pflanze",
+      "ort": [
+       6.342,
+       0,
+       -1.342
+      ],
+      "yaw": -90
+     },
+     {
+      "h": 2.78,
+      "muster": 0,
+      "art": "deckenlampe",
+      "ort": [
+       3.951,
+       0,
+       -2.768
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       5.146,
+       0,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       2.755,
+       0,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 3.6,
+      "front": "lack_anthrazit",
+      "platte": "marmor",
+      "seed": 57,
+      "art": "kueche",
+      "ort": [
+       6.342,
+       0,
+       4.067
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.1,
+      "d": 0.75,
+      "stuehle": 2,
+      "seed": 89,
+      "art": "esstisch",
+      "ort": [
+       3.951,
+       0,
+       3.379
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "muelleimer",
+      "ort": [
+       4.372,
+       0,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       3.951,
+       0,
+       3.179
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.8,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -2.231,
+       0,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.8,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -4.972,
+       0,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "badewanne",
+      "ort": [
+       -0.861,
+       0,
+       -1.734
+      ],
+      "yaw": -90
+     },
+     {
+      "art": "waschtisch",
+      "ort": [
+       -3.382,
+       0,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "toilette",
+      "ort": [
+       -6.072,
+       0,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "waschmaschine",
+      "ort": [
+       -6.342,
+       0,
+       -2.721
+      ],
+      "yaw": 90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       -3.602,
+       0,
+       -2.721
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -2.231,
+       0,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -4.972,
+       0,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "seed": 76,
+      "art": "schreibtisch",
+      "ort": [
+       -3.602,
+       0,
+       0.566
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.9,
+      "seed": 96,
+      "holz": "holz_mittel",
+      "art": "regal",
+      "ort": [
+       -4.752,
+       0,
+       0.566
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.9,
+      "seed": 38,
+      "holz": "holz_dunkel",
+      "art": "regal",
+      "ort": [
+       -0.861,
+       0,
+       3.226
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.9,
+      "seed": 49,
+      "holz": "holz_mittel",
+      "art": "regal",
+      "ort": [
+       -3.602,
+       0,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 2.4,
+      "d": 1.7,
+      "farbe": "teppich_blau",
+      "art": "teppich",
+      "ort": [
+       -3.602,
+       0,
+       3.226
+      ],
+      "yaw": -90
+     },
+     {
+      "stoff": "leder",
+      "art": "sessel",
+      "ort": [
+       -0.861,
+       0,
+       4.136
+      ],
+      "yaw": -90
+     },
+     {
+      "art": "stehlampe",
+      "ort": [
+       -0.861,
+       0,
+       2.536
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 24,
+      "art": "pflanze",
+      "ort": [
+       -6.342,
+       0,
+       3.226
+      ],
+      "yaw": 90
+     },
+     {
+      "h": 0.8,
+      "seed": 53,
+      "art": "pflanze",
+      "ort": [
+       -2.106,
+       0,
+       0.566
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.7,
+      "h": 0.5,
+      "y": 1.6,
+      "rahmen": "lack_schwarz",
+      "muster": 1,
+      "art": "bild",
+      "ort": [
+       -3.501,
+       0,
+       0.566
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.7,
+      "h": 0.5,
+      "y": 1.6,
+      "rahmen": "lack_schwarz",
+      "muster": 2,
+      "art": "bild",
+      "ort": [
+       -3.623,
+       0,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 0.7,
+      "h": 0.5,
+      "y": 1.6,
+      "rahmen": "lack_schwarz",
+      "muster": 1,
+      "art": "bild",
+      "ort": [
+       -0.861,
+       0,
+       3.344
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.7,
+      "h": 0.5,
+      "y": 1.6,
+      "rahmen": "holz_dunkel",
+      "muster": 1,
+      "art": "bild",
+      "ort": [
+       -6.342,
+       0,
+       3.432
+      ],
+      "yaw": 90
+     },
+     {
+      "h": 2.78,
+      "muster": 2,
+      "art": "deckenlampe",
+      "ort": [
+       -3.602,
+       0,
+       3.226
+      ],
+      "yaw": 0
+     },
+     {
+      "seed": 92,
+      "art": "garderobe",
+      "ort": [
+       1.439,
+       0,
+       4.367
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 5.934319477646762,
+      "d": 0.8,
+      "farbe": "teppich_rot",
+      "art": "teppich",
+      "ort": [
+       0.349,
+       0,
+       2.12
+      ],
+      "yaw": -90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       0.349,
+       0,
+       2.72
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       5.146,
+       3,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       2.755,
+       3,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1.8,
+      "decke": "decke_bett",
+      "kopf": "stoff_grau",
+      "seed": 84,
+      "art": "bett",
+      "ort": [
+       6.342,
+       3,
+       -2.768
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 23,
+      "art": "nachttisch",
+      "ort": [
+       6.342,
+       3,
+       -1.578
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 55,
+      "art": "nachttisch",
+      "ort": [
+       6.342,
+       3,
+       -3.958
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.1,
+      "h": 0.7,
+      "y": 1.65,
+      "rahmen": "lack_schwarz",
+      "muster": 3,
+      "art": "bild",
+      "ort": [
+       6.342,
+       3,
+       -2.768
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.6,
+      "d": 0.8,
+      "farbe": "teppich_beige",
+      "art": "teppich",
+      "ort": [
+       5.042,
+       3,
+       -4.168
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 2,
+      "farbe": "holz_mittel",
+      "art": "kleiderschrank",
+      "ort": [
+       1.559,
+       3,
+       -1.969
+      ],
+      "yaw": 90
+     },
+     {
+      "seed": 68,
+      "art": "kommode",
+      "ort": [
+       1.559,
+       3,
+       -3.568
+      ],
+      "yaw": 90
+     },
+     {
+      "seed": 69,
+      "art": "pflanze",
+      "ort": [
+       3.904,
+       3,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "stoff": "stoff_blau",
+      "art": "sessel",
+      "ort": [
+       3.029,
+       3,
+       0.351
+      ],
+      "yaw": -180
+     },
+     {
+      "art": "stehlampe",
+      "ort": [
+       3.729,
+       3,
+       0.351
+      ],
+      "yaw": -180
+     },
+     {
+      "h": 2.78,
+      "muster": 2,
+      "art": "deckenlampe",
+      "ort": [
+       3.951,
+       3,
+       -2.768
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       5.146,
+       3,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       2.755,
+       3,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 0.9,
+      "decke": "stoff_beige",
+      "kopf": "holz_dunkel",
+      "seed": 89,
+      "art": "bett",
+      "ort": [
+       6.342,
+       3,
+       3.449
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 98,
+      "art": "nachttisch",
+      "ort": [
+       6.342,
+       3,
+       2.709
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 0.6,
+      "h": 0.5,
+      "y": 1.65,
+      "rahmen": "holz_dunkel",
+      "muster": 1,
+      "art": "bild",
+      "ort": [
+       6.342,
+       3,
+       3.179
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.6,
+      "d": 0.8,
+      "farbe": "teppich_blau",
+      "art": "teppich",
+      "ort": [
+       5.042,
+       3,
+       2.229
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 1.2,
+      "farbe": "holz_hell",
+      "art": "kleiderschrank",
+      "ort": [
+       6.342,
+       3,
+       1.091
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.2,
+      "seed": 62,
+      "art": "schreibtisch",
+      "ort": [
+       3.951,
+       3,
+       0.471
+      ],
+      "yaw": 0
+     },
+     {
+      "seed": 12,
+      "art": "spielkiste",
+      "ort": [
+       3.951,
+       3,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 0.8,
+      "h": 1.6,
+      "seed": 34,
+      "holz": "lack_weiss",
+      "art": "regal",
+      "ort": [
+       6.342,
+       3,
+       4.379
+      ],
+      "yaw": -90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       3.951,
+       3,
+       3.179
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.8,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -2.231,
+       3,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.8,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -4.972,
+       3,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "badewanne",
+      "ort": [
+       -0.861,
+       3,
+       -1.734
+      ],
+      "yaw": -90
+     },
+     {
+      "art": "waschtisch",
+      "ort": [
+       -3.382,
+       3,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "toilette",
+      "ort": [
+       -6.072,
+       3,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "art": "waschmaschine",
+      "ort": [
+       -1.452,
+       3,
+       -5.887
+      ],
+      "yaw": 0
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       -3.602,
+       3,
+       -2.721
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -2.231,
+       3,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 1,
+      "h": 0.55,
+      "art": "heizkoerper",
+      "ort": [
+       -4.972,
+       3,
+       5.887
+      ],
+      "yaw": -180
+     },
+     {
+      "w": 0.9,
+      "decke": "stoff_gruen",
+      "kopf": "stoff_blau",
+      "seed": 1,
+      "art": "bett",
+      "ort": [
+       -3.332,
+       3,
+       0.566
+      ],
+      "yaw": 0
+     },
+     {
+      "seed": 50,
+      "art": "nachttisch",
+      "ort": [
+       -4.072,
+       3,
+       0.566
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 0.6,
+      "h": 0.5,
+      "y": 1.65,
+      "rahmen": "lack_schwarz",
+      "muster": 1,
+      "art": "bild",
+      "ort": [
+       -3.602,
+       3,
+       0.566
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1.6,
+      "d": 0.8,
+      "farbe": "teppich_blau",
+      "art": "teppich",
+      "ort": [
+       -4.552,
+       3,
+       1.866
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 1.2,
+      "farbe": "holz_mittel",
+      "art": "kleiderschrank",
+      "ort": [
+       -5.722,
+       3,
+       0.566
+      ],
+      "yaw": 0
+     },
+     {
+      "w": 1.2,
+      "seed": 23,
+      "art": "schreibtisch",
+      "ort": [
+       -0.861,
+       3,
+       3.226
+      ],
+      "yaw": -90
+     },
+     {
+      "seed": 81,
+      "art": "spielkiste",
+      "ort": [
+       -6.342,
+       3,
+       3.226
+      ],
+      "yaw": 90
+     },
+     {
+      "w": 0.8,
+      "h": 1.6,
+      "seed": 55,
+      "holz": "lack_weiss",
+      "art": "regal",
+      "ort": [
+       -6.342,
+       3,
+       4.026
+      ],
+      "yaw": 90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       -3.602,
+       3,
+       3.226
+      ],
+      "yaw": 0
+     },
+     {
+      "seed": 88,
+      "art": "garderobe",
+      "ort": [
+       1.439,
+       3,
+       2.27
+      ],
+      "yaw": -90
+     },
+     {
+      "w": 5.934319477646762,
+      "d": 0.8,
+      "farbe": "teppich_rot",
+      "art": "teppich",
+      "ort": [
+       0.349,
+       3,
+       2.12
+      ],
+      "yaw": -90
+     },
+     {
+      "h": 2.78,
+      "muster": 1,
+      "art": "deckenlampe",
+      "ort": [
+       0.349,
+       3,
+       2.72
+      ],
+      "yaw": 0
+     }
+    ]
+   }
+  },
+  {
+   "ort": [
+    -76.37,
+    0,
+    -52.649
+   ],
+   "breite": 13.304,
+   "tiefe": 12.374,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -21.109,
+    0,
+    38.701
+   ],
+   "breite": 10.184,
+   "tiefe": 12.473,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -11.744,
+    0,
+    38.701
+   ],
+   "breite": 8.546,
+   "tiefe": 12.473,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -2.999,
+    0,
+    38.701
+   ],
+   "breite": 8.944,
+   "tiefe": 12.473,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    10.506,
+    0,
+    38.701
+   ],
+   "breite": 18.067,
+   "tiefe": 12.473,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    13.54,
+    0,
+    65.439
+   ],
+   "breite": 12,
+   "tiefe": 12.473,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    2.528,
+    0,
+    65.439
+   ],
+   "breite": 10.023,
+   "tiefe": 12.473,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -8.804,
+    0,
+    65.439
+   ],
+   "breite": 12.642,
+   "tiefe": 12.473,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -20.663,
+    0,
+    65.439
+   ],
+   "breite": 11.076,
+   "tiefe": 12.473,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    13.304,
+    0,
+    52.07
+   ],
+   "breite": 14.265,
+   "tiefe": 12.473,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -19.964,
+    0,
+    52.07
+   ],
+   "breite": 14.265,
+   "tiefe": 12.473,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -19.349,
+    0,
+    -10.23
+   ],
+   "breite": 13.703,
+   "tiefe": 11.187,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -5.714,
+    0,
+    -10.23
+   ],
+   "breite": 13.569,
+   "tiefe": 11.187,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    6.272,
+    0,
+    -10.23
+   ],
+   "breite": 10.402,
+   "tiefe": 11.187,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    15.506,
+    0,
+    -10.23
+   ],
+   "breite": 8.067,
+   "tiefe": 11.187,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    12.741,
+    0,
+    9.072
+   ],
+   "breite": 13.599,
+   "tiefe": 11.187,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -1.638,
+    0,
+    9.072
+   ],
+   "breite": 15.159,
+   "tiefe": 11.187,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -17.709,
+    0,
+    9.072
+   ],
+   "breite": 16.983,
+   "tiefe": 11.187,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    13.947,
+    0,
+    -0.579
+   ],
+   "breite": 8.115,
+   "tiefe": 11.187,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -20.607,
+    0,
+    -0.579
+   ],
+   "breite": 8.115,
+   "tiefe": 11.187,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -21.097,
+    0,
+    -65.503
+   ],
+   "breite": 10.207,
+   "tiefe": 12.346,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -10.661,
+    0,
+    -65.503
+   ],
+   "breite": 10.665,
+   "tiefe": 12.346,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    0.255,
+    0,
+    -65.503
+   ],
+   "breite": 11.167,
+   "tiefe": 12.346,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    12.689,
+    0,
+    -65.503
+   ],
+   "breite": 13.701,
+   "tiefe": 12.346,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    14.078,
+    0,
+    -39.796
+   ],
+   "breite": 10.924,
+   "tiefe": 12.346,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    0.821,
+    0,
+    -39.796
+   ],
+   "breite": 15.591,
+   "tiefe": 12.346,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -12.368,
+    0,
+    -39.796
+   ],
+   "breite": 10.787,
+   "tiefe": 12.346,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -21.981,
+    0,
+    -39.796
+   ],
+   "breite": 8.439,
+   "tiefe": 12.346,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    13.367,
+    0,
+    -52.649
+   ],
+   "breite": 13.36,
+   "tiefe": 12.346,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    -20.028,
+    0,
+    -52.649
+   ],
+   "breite": 13.36,
+   "tiefe": 12.346,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    43.214,
+    0,
+    38.007
+   ],
+   "breite": 11.749,
+   "tiefe": 11.085,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    56.673,
+    0,
+    38.007
+   ],
+   "breite": 15.169,
+   "tiefe": 11.085,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    73.407,
+    0,
+    38.007
+   ],
+   "breite": 18.299,
+   "tiefe": 11.085,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    77.667,
+    0,
+    66.133
+   ],
+   "breite": 9.78,
+   "tiefe": 11.085,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    66.99,
+    0,
+    66.133
+   ],
+   "breite": 11.574,
+   "tiefe": 11.085,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    54.03,
+    0,
+    66.133
+   ],
+   "breite": 14.347,
+   "tiefe": 11.085,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    42.098,
+    0,
+    66.133
+   ],
+   "breite": 9.516,
+   "tiefe": 11.085,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    77.015,
+    0,
+    52.07
+   ],
+   "breite": 17.042,
+   "tiefe": 11.085,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    42.882,
+    0,
+    52.07
+   ],
+   "breite": 17.042,
+   "tiefe": 11.085,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    44.019,
+    0,
+    -10.446
+   ],
+   "breite": 13.358,
+   "tiefe": 10.755,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    54.84,
+    0,
+    -10.446
+   ],
+   "breite": 8.284,
+   "tiefe": 10.755,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    64.062,
+    0,
+    -10.446
+   ],
+   "breite": 10.159,
+   "tiefe": 10.755,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    75.849,
+    0,
+    -10.446
+   ],
+   "breite": 13.416,
+   "tiefe": 10.755,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    74.785,
+    0,
+    9.288
+   ],
+   "breite": 15.545,
+   "tiefe": 10.755,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    61.209,
+    0,
+    9.288
+   ],
+   "breite": 11.606,
+   "tiefe": 10.755,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    46.373,
+    0,
+    9.288
+   ],
+   "breite": 18.067,
+   "tiefe": 10.755,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    77.18,
+    0,
+    -0.579
+   ],
+   "breite": 8.979,
+   "tiefe": 10.755,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    42.717,
+    0,
+    -0.579
+   ],
+   "breite": 8.979,
+   "tiefe": 10.755,
+   "yaw": -90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    43.261,
+    0,
+    -66.33
+   ],
+   "breite": 11.842,
+   "tiefe": 10.691,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    53.575,
+    0,
+    -66.33
+   ],
+   "breite": 8.786,
+   "tiefe": 10.691,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    65.956,
+    0,
+    -66.33
+   ],
+   "breite": 15.976,
+   "tiefe": 10.691,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    78.25,
+    0,
+    -66.33
+   ],
+   "breite": 8.613,
+   "tiefe": 10.691,
+   "yaw": -180,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    75.459,
+    0,
+    -38.969
+   ],
+   "breite": 14.196,
+   "tiefe": 10.691,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    60.98,
+    0,
+    -38.969
+   ],
+   "breite": 14.761,
+   "tiefe": 10.691,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    45.47,
+    0,
+    -38.969
+   ],
+   "breite": 16.26,
+   "tiefe": 10.691,
+   "yaw": 0,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    77.211,
+    0,
+    -52.649
+   ],
+   "breite": 16.67,
+   "tiefe": 10.691,
+   "yaw": 90,
+   "begehbar": false
+  },
+  {
+   "ort": [
+    42.686,
+    0,
+    -52.649
+   ],
+   "breite": 16.67,
+   "tiefe": 10.691,
+   "yaw": -90,
+   "begehbar": false
+  }
+ ],
+ "autos": [
+  {
+   "art": "kombi",
+   "ort": [
+    -95.807,
+    0,
+    65.226
+   ],
+   "yaw": 0.05,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -95.807,
+    0,
+    58.051
+   ],
+   "yaw": -0.85,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -95.807,
+    0,
+    52.093
+   ],
+   "yaw": -0.65,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -95.807,
+    0,
+    45.982
+   ],
+   "yaw": 0.23,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -95.807,
+    0,
+    39.117
+   ],
+   "yaw": 0.14,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -87.107,
+    0,
+    65.226
+   ],
+   "yaw": 179.33,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -87.107,
+    0,
+    57.236
+   ],
+   "yaw": -179.28,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -87.107,
+    0,
+    51.443
+   ],
+   "yaw": 179.5,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -87.107,
+    0,
+    45.7
+   ],
+   "yaw": 178.93,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -87.107,
+    0,
+    38.357
+   ],
+   "yaw": 179.49,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -92.307,
+    0,
+    58.323
+   ],
+   "yaw": -110.69,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -90.607,
+    0,
+    44.452
+   ],
+   "yaw": 128.05,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -95.807,
+    0,
+    8.215
+   ],
+   "yaw": 0.57,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -95.807,
+    0,
+    0.912
+   ],
+   "yaw": 0.24,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -87.107,
+    0,
+    8.715
+   ],
+   "yaw": 179.07,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -87.107,
+    0,
+    1.432
+   ],
+   "yaw": 179.01,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -87.107,
+    0,
+    -5.924
+   ],
+   "yaw": 179.91,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -87.107,
+    0,
+    -12.103
+   ],
+   "yaw": 179.66,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -90.607,
+    0,
+    6.112
+   ],
+   "yaw": -64.41,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -92.307,
+    0,
+    -7.607
+   ],
+   "yaw": -130.25,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -95.807,
+    0,
+    -39.923
+   ],
+   "yaw": -0.74,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -95.807,
+    0,
+    -59.629
+   ],
+   "yaw": -0.59,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -95.807,
+    0,
+    -64.952
+   ],
+   "yaw": -1.14,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -87.107,
+    0,
+    -39.573
+   ],
+   "yaw": -179.31,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -87.107,
+    0,
+    -44.955
+   ],
+   "yaw": 179.94,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -87.107,
+    0,
+    -59.27
+   ],
+   "yaw": -179.8,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -87.107,
+    0,
+    -65.489
+   ],
+   "yaw": 179.05,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -92.307,
+    0,
+    -44.921
+   ],
+   "yaw": -117.91,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    -90.607,
+    0,
+    -60.821
+   ],
+   "yaw": 134.46,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -39.451,
+    0,
+    65.376
+   ],
+   "yaw": -0.26,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    -39.451,
+    0,
+    52.815
+   ],
+   "yaw": 0.93,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -39.451,
+    0,
+    47.693
+   ],
+   "yaw": 0.98,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -39.451,
+    0,
+    42.012
+   ],
+   "yaw": 0.58,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -30.751,
+    0,
+    65.376
+   ],
+   "yaw": -179.47,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    -30.751,
+    0,
+    58.783
+   ],
+   "yaw": -179.67,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    -30.751,
+    0,
+    52.05
+   ],
+   "yaw": 179.31,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -30.751,
+    0,
+    44.682
+   ],
+   "yaw": 178.98,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -30.751,
+    0,
+    38.428
+   ],
+   "yaw": 179.11,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -34.251,
+    0,
+    58.985
+   ],
+   "yaw": 110.1,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -35.951,
+    0,
+    45.989
+   ],
+   "yaw": 44.84,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -39.451,
+    0,
+    8.215
+   ],
+   "yaw": -0.86,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -39.451,
+    0,
+    0.389
+   ],
+   "yaw": -0.81,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -39.451,
+    0,
+    -6.124
+   ],
+   "yaw": -0.31,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -30.751,
+    0,
+    8.715
+   ],
+   "yaw": -179.84,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -30.751,
+    0,
+    -4.758
+   ],
+   "yaw": 179.11,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -35.951,
+    0,
+    5.929
+   ],
+   "yaw": -116.6,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -34.251,
+    0,
+    -5.668
+   ],
+   "yaw": -67.78,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -39.451,
+    0,
+    -40.073
+   ],
+   "yaw": 1.09,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -39.451,
+    0,
+    -46.899
+   ],
+   "yaw": -0.18,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -39.451,
+    0,
+    -53.894
+   ],
+   "yaw": 0.98,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -39.451,
+    0,
+    -60.42
+   ],
+   "yaw": -0.24,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -39.451,
+    0,
+    -67.805
+   ],
+   "yaw": -0.94,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -30.751,
+    0,
+    -46.216
+   ],
+   "yaw": -179.66,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -30.751,
+    0,
+    -52.547
+   ],
+   "yaw": -179.68,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -30.751,
+    0,
+    -59.699
+   ],
+   "yaw": -178.97,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -30.751,
+    0,
+    -65.619
+   ],
+   "yaw": -179.06,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    -34.251,
+    0,
+    -44.285
+   ],
+   "yaw": 125.29,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -35.951,
+    0,
+    -61.221
+   ],
+   "yaw": -115.9,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    24.09,
+    0,
+    58.226
+   ],
+   "yaw": 0.95,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    24.09,
+    0,
+    50.318
+   ],
+   "yaw": -0.04,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    24.09,
+    0,
+    43.229
+   ],
+   "yaw": 0.07,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    32.79,
+    0,
+    65.376
+   ],
+   "yaw": 179.09,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    32.79,
+    0,
+    58.668
+   ],
+   "yaw": 179.22,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    32.79,
+    0,
+    51.475
+   ],
+   "yaw": -179.33,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    32.79,
+    0,
+    44.215
+   ],
+   "yaw": 179.61,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    27.59,
+    0,
+    58.875
+   ],
+   "yaw": 63.75,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    29.29,
+    0,
+    44.914
+   ],
+   "yaw": -52.1,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    24.09,
+    0,
+    8.215
+   ],
+   "yaw": -1.11,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    24.09,
+    0,
+    2.369
+   ],
+   "yaw": 0.78,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    24.09,
+    0,
+    -4.481
+   ],
+   "yaw": 0.83,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    24.09,
+    0,
+    -11.506
+   ],
+   "yaw": 0.02,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    32.79,
+    0,
+    8.365
+   ],
+   "yaw": 179.75,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    32.79,
+    0,
+    0.667
+   ],
+   "yaw": -179.02,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    32.79,
+    0,
+    -10.991
+   ],
+   "yaw": 179.56,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    29.29,
+    0,
+    4.073
+   ],
+   "yaw": 135.46,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    27.59,
+    0,
+    -5.752
+   ],
+   "yaw": -109.14,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    24.09,
+    0,
+    -40.073
+   ],
+   "yaw": 0.85,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    24.09,
+    0,
+    -54.241
+   ],
+   "yaw": 0.96,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    24.09,
+    0,
+    -60.926
+   ],
+   "yaw": -0.05,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    32.79,
+    0,
+    -40.073
+   ],
+   "yaw": 179.56,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    32.79,
+    0,
+    -45.997
+   ],
+   "yaw": 179.47,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    32.79,
+    0,
+    -53.366
+   ],
+   "yaw": -178.95,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    32.79,
+    0,
+    -60.274
+   ],
+   "yaw": 179.59,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    27.59,
+    0,
+    -45.883
+   ],
+   "yaw": -115.04,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    29.29,
+    0,
+    -58.489
+   ],
+   "yaw": -62.07,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    87.107,
+    0,
+    65.226
+   ],
+   "yaw": 0.12,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    87.107,
+    0,
+    59.414
+   ],
+   "yaw": -0.74,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    87.107,
+    0,
+    54.146
+   ],
+   "yaw": -0.04,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    87.107,
+    0,
+    47.452
+   ],
+   "yaw": 1.11,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    87.107,
+    0,
+    40.882
+   ],
+   "yaw": -0.56,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    95.807,
+    0,
+    65.376
+   ],
+   "yaw": -179.27,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    95.807,
+    0,
+    58.76
+   ],
+   "yaw": 179.94,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    95.807,
+    0,
+    52.432
+   ],
+   "yaw": -179.35,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    95.807,
+    0,
+    46.53
+   ],
+   "yaw": -179.6,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    95.807,
+    0,
+    39.208
+   ],
+   "yaw": 178.94,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    92.307,
+    0,
+    58.969
+   ],
+   "yaw": -61.26,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    90.607,
+    0,
+    43.914
+   ],
+   "yaw": 55.93,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    87.107,
+    0,
+    8.365
+   ],
+   "yaw": -1.04,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    87.107,
+    0,
+    1.366
+   ],
+   "yaw": -0.05,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    87.107,
+    0,
+    -4.228
+   ],
+   "yaw": 0.35,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    87.107,
+    0,
+    -11.034
+   ],
+   "yaw": -0.36,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    95.807,
+    0,
+    8.365
+   ],
+   "yaw": -179.46,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    95.807,
+    0,
+    0.906
+   ],
+   "yaw": 179.74,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    95.807,
+    0,
+    -5.372
+   ],
+   "yaw": -179.15,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    95.807,
+    0,
+    -12.254
+   ],
+   "yaw": -179.21,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    90.607,
+    0,
+    5.025
+   ],
+   "yaw": 55.8,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    92.307,
+    0,
+    -7.239
+   ],
+   "yaw": -44.13,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    87.107,
+    0,
+    -40.073
+   ],
+   "yaw": 0.9,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    87.107,
+    0,
+    -47.961
+   ],
+   "yaw": -0.17,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    87.107,
+    0,
+    -54.574
+   ],
+   "yaw": 0.82,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    87.107,
+    0,
+    -60.651
+   ],
+   "yaw": 0.41,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    87.107,
+    0,
+    -68.088
+   ],
+   "yaw": -0.07,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    95.807,
+    0,
+    -39.573
+   ],
+   "yaw": -179.85,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    95.807,
+    0,
+    -46.981
+   ],
+   "yaw": -179.24,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    95.807,
+    0,
+    -53.127
+   ],
+   "yaw": 179.75,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    95.807,
+    0,
+    -59.097
+   ],
+   "yaw": -179.98,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    92.307,
+    0,
+    -46.309
+   ],
+   "yaw": 108.54,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    90.607,
+    0,
+    -60.108
+   ],
+   "yaw": -110.51,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -76.257,
+    0,
+    84.926
+   ],
+   "yaw": -90.55,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -69.612,
+    0,
+    84.926
+   ],
+   "yaw": -88.93,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -63.534,
+    0,
+    84.926
+   ],
+   "yaw": -88.89,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -56.422,
+    0,
+    84.926
+   ],
+   "yaw": -89.84,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -50.034,
+    0,
+    84.926
+   ],
+   "yaw": -90.23,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -76.107,
+    0,
+    76.226
+   ],
+   "yaw": 90.95,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -69.831,
+    0,
+    76.226
+   ],
+   "yaw": 89.94,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -62.169,
+    0,
+    76.226
+   ],
+   "yaw": 90.98,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -69.586,
+    0,
+    81.426
+   ],
+   "yaw": 142.77,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -56.427,
+    0,
+    79.726
+   ],
+   "yaw": -150.26,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -19.751,
+    0,
+    84.926
+   ],
+   "yaw": -89.93,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -6.445,
+    0,
+    84.926
+   ],
+   "yaw": -90.91,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -0.22,
+    0,
+    84.926
+   ],
+   "yaw": -89.92,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    12.303,
+    0,
+    84.926
+   ],
+   "yaw": -90.1,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -19.751,
+    0,
+    76.226
+   ],
+   "yaw": 90.18,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    -13.59,
+    0,
+    76.226
+   ],
+   "yaw": 88.92,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    8.195,
+    0,
+    76.226
+   ],
+   "yaw": 89.71,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    14.637,
+    0,
+    76.226
+   ],
+   "yaw": 91.14,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -10.77,
+    0,
+    79.726
+   ],
+   "yaw": -144.33,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    5.902,
+    0,
+    81.426
+   ],
+   "yaw": -39.6,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    50.643,
+    0,
+    84.926
+   ],
+   "yaw": -88.94,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    56.872,
+    0,
+    84.926
+   ],
+   "yaw": -89.16,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    63.377,
+    0,
+    84.926
+   ],
+   "yaw": -90.75,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    71.17,
+    0,
+    84.926
+   ],
+   "yaw": -89.83,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    78.882,
+    0,
+    84.926
+   ],
+   "yaw": -90.94,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    43.79,
+    0,
+    76.226
+   ],
+   "yaw": 90.67,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    50.173,
+    0,
+    76.226
+   ],
+   "yaw": 89.67,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    55.431,
+    0,
+    76.226
+   ],
+   "yaw": 89.59,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    61.338,
+    0,
+    76.226
+   ],
+   "yaw": 90.24,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    72.454,
+    0,
+    76.226
+   ],
+   "yaw": 90.96,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    78.898,
+    0,
+    76.226
+   ],
+   "yaw": 89.06,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    53.004,
+    0,
+    81.426
+   ],
+   "yaw": 142.74,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    68.306,
+    0,
+    79.726
+   ],
+   "yaw": -149.58,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -76.257,
+    0,
+    27.915
+   ],
+   "yaw": -90.69,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -68.678,
+    0,
+    27.915
+   ],
+   "yaw": -91,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -61.495,
+    0,
+    27.915
+   ],
+   "yaw": -89.02,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -55.81,
+    0,
+    27.915
+   ],
+   "yaw": -89.6,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -47.912,
+    0,
+    27.915
+   ],
+   "yaw": -89.64,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -76.257,
+    0,
+    19.215
+   ],
+   "yaw": 89.77,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -70.106,
+    0,
+    19.215
+   ],
+   "yaw": 90.58,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -63.319,
+    0,
+    19.215
+   ],
+   "yaw": 89.52,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -49.576,
+    0,
+    19.215
+   ],
+   "yaw": 89.01,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    -71.355,
+    0,
+    22.715
+   ],
+   "yaw": 21.07,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -57.274,
+    0,
+    24.415
+   ],
+   "yaw": 145.46,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -19.901,
+    0,
+    27.915
+   ],
+   "yaw": -90.53,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -13.042,
+    0,
+    27.915
+   ],
+   "yaw": -89.67,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -7.324,
+    0,
+    27.915
+   ],
+   "yaw": -90.16,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    0.234,
+    0,
+    27.915
+   ],
+   "yaw": -89.31,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    7.201,
+    0,
+    27.915
+   ],
+   "yaw": -91.02,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    12.581,
+    0,
+    27.915
+   ],
+   "yaw": -90.43,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -19.751,
+    0,
+    19.215
+   ],
+   "yaw": 89.6,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -12.655,
+    0,
+    19.215
+   ],
+   "yaw": 88.99,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    -6.556,
+    0,
+    19.215
+   ],
+   "yaw": 90.05,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    0.969,
+    0,
+    19.215
+   ],
+   "yaw": 89.53,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    8.675,
+    0,
+    19.215
+   ],
+   "yaw": 90.52,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -11.005,
+    0,
+    24.415
+   ],
+   "yaw": 156.85,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    6.37,
+    0,
+    22.715
+   ],
+   "yaw": -159.19,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    43.64,
+    0,
+    27.915
+   ],
+   "yaw": -90.55,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    49.963,
+    0,
+    27.915
+   ],
+   "yaw": -90.28,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    56.167,
+    0,
+    27.915
+   ],
+   "yaw": -89.03,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    61.951,
+    0,
+    27.915
+   ],
+   "yaw": -89.19,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    68.151,
+    0,
+    27.915
+   ],
+   "yaw": -89.84,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    74.158,
+    0,
+    27.915
+   ],
+   "yaw": -90.77,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    43.29,
+    0,
+    19.215
+   ],
+   "yaw": 90.65,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    49.241,
+    0,
+    19.215
+   ],
+   "yaw": 91.14,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    63.439,
+    0,
+    19.215
+   ],
+   "yaw": 89.12,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    69.225,
+    0,
+    19.215
+   ],
+   "yaw": 90.76,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    75.667,
+    0,
+    19.215
+   ],
+   "yaw": 89.6,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    52.963,
+    0,
+    22.715
+   ],
+   "yaw": -140.58,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    69.089,
+    0,
+    24.415
+   ],
+   "yaw": -21.42,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -68.818,
+    0,
+    -20.373
+   ],
+   "yaw": -90.96,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -63.043,
+    0,
+    -20.373
+   ],
+   "yaw": -89.52,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -56.72,
+    0,
+    -20.373
+   ],
+   "yaw": -89.76,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -49.9,
+    0,
+    -20.373
+   ],
+   "yaw": -90.12,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    -76.607,
+    0,
+    -29.073
+   ],
+   "yaw": 88.98,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -70.276,
+    0,
+    -29.073
+   ],
+   "yaw": 90.84,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    -64.578,
+    0,
+    -29.073
+   ],
+   "yaw": 89.1,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -57.493,
+    0,
+    -29.073
+   ],
+   "yaw": 90.08,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -71.652,
+    0,
+    -23.873
+   ],
+   "yaw": -28.92,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -55.212,
+    0,
+    -25.573
+   ],
+   "yaw": 38.91,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -20.251,
+    0,
+    -20.373
+   ],
+   "yaw": -90.7,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -13.628,
+    0,
+    -20.373
+   ],
+   "yaw": -89.84,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -7.099,
+    0,
+    -20.373
+   ],
+   "yaw": -89.04,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    0.05,
+    0,
+    -20.373
+   ],
+   "yaw": -90.48,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    7.494,
+    0,
+    -20.373
+   ],
+   "yaw": -90.88,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    13.541,
+    0,
+    -20.373
+   ],
+   "yaw": -91.07,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -19.751,
+    0,
+    -29.073
+   ],
+   "yaw": 90.2,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -13.493,
+    0,
+    -29.073
+   ],
+   "yaw": 89.86,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -6.277,
+    0,
+    -29.073
+   ],
+   "yaw": 90.58,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    1.154,
+    0,
+    -29.073
+   ],
+   "yaw": 89.89,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    7.76,
+    0,
+    -29.073
+   ],
+   "yaw": 89.3,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    14.899,
+    0,
+    -29.073
+   ],
+   "yaw": 88.96,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -10.676,
+    0,
+    -25.573
+   ],
+   "yaw": 33.18,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    4.002,
+    0,
+    -23.873
+   ],
+   "yaw": -43.63,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    43.29,
+    0,
+    -20.373
+   ],
+   "yaw": -89.04,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    50.195,
+    0,
+    -20.373
+   ],
+   "yaw": -89.57,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    56.064,
+    0,
+    -20.373
+   ],
+   "yaw": -90.62,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    63.434,
+    0,
+    -20.373
+   ],
+   "yaw": -89.77,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    69.03,
+    0,
+    -20.373
+   ],
+   "yaw": -91.1,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    43.64,
+    0,
+    -29.073
+   ],
+   "yaw": 90.3,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    50.265,
+    0,
+    -29.073
+   ],
+   "yaw": 89.58,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    63.56,
+    0,
+    -29.073
+   ],
+   "yaw": 88.88,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    70.991,
+    0,
+    -29.073
+   ],
+   "yaw": 88.94,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    77.377,
+    0,
+    -29.073
+   ],
+   "yaw": 89.27,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    51.827,
+    0,
+    -23.873
+   ],
+   "yaw": -39.38,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    69.334,
+    0,
+    -25.573
+   ],
+   "yaw": 40.46,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -70.147,
+    0,
+    -76.226
+   ],
+   "yaw": -89.02,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -62.899,
+    0,
+    -76.226
+   ],
+   "yaw": -89.48,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -55.63,
+    0,
+    -76.226
+   ],
+   "yaw": -89.05,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    -48.749,
+    0,
+    -76.226
+   ],
+   "yaw": -90.14,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -69.901,
+    0,
+    -84.926
+   ],
+   "yaw": 89.49,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -64.083,
+    0,
+    -84.926
+   ],
+   "yaw": 90.61,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -56.268,
+    0,
+    -84.926
+   ],
+   "yaw": 90.69,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    -71.379,
+    0,
+    -81.426
+   ],
+   "yaw": 32.25,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -56.135,
+    0,
+    -79.726
+   ],
+   "yaw": 159.49,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -19.751,
+    0,
+    -76.226
+   ],
+   "yaw": -90.22,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    -13.049,
+    0,
+    -76.226
+   ],
+   "yaw": -90.28,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    6.371,
+    0,
+    -76.226
+   ],
+   "yaw": -90.38,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    12.084,
+    0,
+    -76.226
+   ],
+   "yaw": -90.96,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -19.901,
+    0,
+    -84.926
+   ],
+   "yaw": 90.2,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    -13.887,
+    0,
+    -84.926
+   ],
+   "yaw": 90.01,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    5.695,
+    0,
+    -84.926
+   ],
+   "yaw": 89.64,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    12.083,
+    0,
+    -84.926
+   ],
+   "yaw": 90.85,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    -10.796,
+    0,
+    -79.726
+   ],
+   "yaw": -21.47,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    5.454,
+    0,
+    -81.426
+   ],
+   "yaw": 32.46,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "streife",
+   "ort": [
+    43.64,
+    0,
+    -76.226
+   ],
+   "yaw": -89.25,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": true,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    50.683,
+    0,
+    -76.226
+   ],
+   "yaw": -90.31,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    77.362,
+    0,
+    -76.226
+   ],
+   "yaw": -89.74,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi",
+   "ort": [
+    50.749,
+    0,
+    -84.926
+   ],
+   "yaw": 90.15,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto",
+   "ort": [
+    58.295,
+    0,
+    -84.926
+   ],
+   "yaw": 89.08,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "kombi_schuss",
+   "ort": [
+    64.252,
+    0,
+    -84.926
+   ],
+   "yaw": 90.53,
+   "laenge": 4.7,
+   "breite": 1.85,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    71.687,
+    0,
+    -84.926
+   ],
+   "yaw": 89.14,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "auto_schuss",
+   "ort": [
+    77.076,
+    0,
+    -84.926
+   ],
+   "yaw": 91.01,
+   "laenge": 4.4,
+   "breite": 1.8,
+   "hoehe": 1.45,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein_schuss",
+   "ort": [
+    51.854,
+    0,
+    -81.426
+   ],
+   "yaw": 35.82,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": false,
+   "streife": false,
+   "leben": 420
+  },
+  {
+   "art": "klein",
+   "ort": [
+    68.574,
+    0,
+    -79.726
+   ],
+   "yaw": -21.2,
+   "laenge": 3.7,
+   "breite": 1.7,
+   "hoehe": 1.5,
+   "wrack": true,
+   "streife": false,
+   "leben": 420
+  }
+ ],
+ "deckung": [
+  {
+   "art": "parkluecke",
+   "ort": [
+    -95.807,
+    0,
+    -5.589
+   ],
+   "yaw": 0,
+   "breite": 2,
+   "tiefe": 0.5
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -95.027,
+    0,
+    -6.589
+   ],
+   "yaw": 0,
+   "breite": 0.5,
+   "tiefe": 1.4
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -95.807,
+    0,
+    -46.476
+   ],
+   "yaw": 0,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -95.807,
+    0,
+    -53.763
+   ],
+   "yaw": 0,
+   "breite": 2,
+   "tiefe": 0.5
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -95.027,
+    0,
+    -54.763
+   ],
+   "yaw": 0,
+   "breite": 0.5,
+   "tiefe": 1.4
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -87.107,
+    0,
+    -52.052
+   ],
+   "yaw": -180,
+   "breite": 2,
+   "tiefe": 0.5
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -87.887,
+    0,
+    -51.052
+   ],
+   "yaw": -180,
+   "breite": 0.5,
+   "tiefe": 1.4
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -30.751,
+    0,
+    2.728
+   ],
+   "yaw": -180,
+   "breite": 1.7,
+   "tiefe": 2.85
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -30.751,
+    0,
+    2.728
+   ],
+   "yaw": -180,
+   "breite": 1,
+   "tiefe": 1.52
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -30.751,
+    0,
+    -10.108
+   ],
+   "yaw": -180,
+   "breite": 2,
+   "tiefe": 0.5
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -31.531,
+    0,
+    -9.108
+   ],
+   "yaw": -180,
+   "breite": 0.5,
+   "tiefe": 1.4
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -30.751,
+    0,
+    -40.073
+   ],
+   "yaw": -180,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    24.09,
+    0,
+    65.226
+   ],
+   "yaw": 0,
+   "breite": 2,
+   "tiefe": 0.5
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    24.87,
+    0,
+    64.226
+   ],
+   "yaw": 0,
+   "breite": 0.5,
+   "tiefe": 1.4
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    24.09,
+    0,
+    37.056
+   ],
+   "yaw": 0,
+   "breite": 1.7,
+   "tiefe": 2.85
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    24.09,
+    0,
+    37.056
+   ],
+   "yaw": 0,
+   "breite": 1,
+   "tiefe": 1.52
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    32.79,
+    0,
+    36.36
+   ],
+   "yaw": -180,
+   "breite": 1.7,
+   "tiefe": 2.85
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    32.79,
+    0,
+    36.36
+   ],
+   "yaw": -180,
+   "breite": 1,
+   "tiefe": 1.52
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    24.09,
+    0,
+    -47.01
+   ],
+   "yaw": 0,
+   "breite": 2,
+   "tiefe": 0.5
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    24.87,
+    0,
+    -48.01
+   ],
+   "yaw": 0,
+   "breite": 0.5,
+   "tiefe": 1.4
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    32.79,
+    0,
+    -66.233
+   ],
+   "yaw": -180,
+   "breite": 1.7,
+   "tiefe": 2.85
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    32.79,
+    0,
+    -66.233
+   ],
+   "yaw": -180,
+   "breite": 1,
+   "tiefe": 1.52
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    95.807,
+    0,
+    -66.633
+   ],
+   "yaw": -180,
+   "breite": 1.7,
+   "tiefe": 2.85
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    95.807,
+    0,
+    -66.633
+   ],
+   "yaw": -180,
+   "breite": 1,
+   "tiefe": 1.52
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -56.236,
+    0,
+    76.226
+   ],
+   "yaw": 90,
+   "breite": 2,
+   "tiefe": 0.5
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -57.236,
+    0,
+    75.446
+   ],
+   "yaw": 90,
+   "breite": 0.5,
+   "tiefe": 1.4
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -50.367,
+    0,
+    76.226
+   ],
+   "yaw": 90,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -13.476,
+    0,
+    84.926
+   ],
+   "yaw": -90,
+   "breite": 2,
+   "tiefe": 0.5
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -12.476,
+    0,
+    85.706
+   ],
+   "yaw": -90,
+   "breite": 0.5,
+   "tiefe": 1.4
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    5.869,
+    0,
+    84.926
+   ],
+   "yaw": -90,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -6.305,
+    0,
+    76.226
+   ],
+   "yaw": 90,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    1.493,
+    0,
+    76.226
+   ],
+   "yaw": 90,
+   "breite": 2,
+   "tiefe": 0.5
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    0.493,
+    0,
+    75.446
+   ],
+   "yaw": 90,
+   "breite": 0.5,
+   "tiefe": 1.4
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    43.64,
+    0,
+    84.926
+   ],
+   "yaw": -90,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    67.106,
+    0,
+    76.226
+   ],
+   "yaw": 90,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -55.835,
+    0,
+    19.215
+   ],
+   "yaw": 90,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    57.027,
+    0,
+    19.215
+   ],
+   "yaw": 90,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -76.107,
+    0,
+    -20.373
+   ],
+   "yaw": -90,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -50.424,
+    0,
+    -29.073
+   ],
+   "yaw": 90,
+   "breite": 1.7,
+   "tiefe": 2.85
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -50.424,
+    0,
+    -29.073
+   ],
+   "yaw": 90,
+   "breite": 1,
+   "tiefe": 1.52
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    73.951,
+    0,
+    -20.373
+   ],
+   "yaw": -90,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    56.274,
+    0,
+    -29.073
+   ],
+   "yaw": 90,
+   "breite": 2,
+   "tiefe": 0.5
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    55.274,
+    0,
+    -29.853
+   ],
+   "yaw": 90,
+   "breite": 0.5,
+   "tiefe": 1.4
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -76.257,
+    0,
+    -76.226
+   ],
+   "yaw": -90,
+   "breite": 2,
+   "tiefe": 0.5
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -75.257,
+    0,
+    -75.446
+   ],
+   "yaw": -90,
+   "breite": 0.5,
+   "tiefe": 1.4
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -76.107,
+    0,
+    -84.926
+   ],
+   "yaw": 90,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -50.651,
+    0,
+    -84.926
+   ],
+   "yaw": 90,
+   "breite": 1.7,
+   "tiefe": 2.475
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -50.651,
+    0,
+    -84.926
+   ],
+   "yaw": 90,
+   "breite": 1,
+   "tiefe": 1.32
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -7.19,
+    0,
+    -76.226
+   ],
+   "yaw": -90,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -0.362,
+    0,
+    -76.226
+   ],
+   "yaw": -90,
+   "breite": 1.7,
+   "tiefe": 2.85
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -0.362,
+    0,
+    -76.226
+   ],
+   "yaw": -90,
+   "breite": 1,
+   "tiefe": 1.52
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -0.739,
+    0,
+    -84.926
+   ],
+   "yaw": 90,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    58.15,
+    0,
+    -76.226
+   ],
+   "yaw": -90,
+   "breite": 2,
+   "tiefe": 0.5
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    59.15,
+    0,
+    -75.446
+   ],
+   "yaw": -90,
+   "breite": 0.5,
+   "tiefe": 1.4
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    64.254,
+    0,
+    -76.226
+   ],
+   "yaw": -90,
+   "breite": 2.5,
+   "tiefe": 0.62
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    43.79,
+    0,
+    -84.926
+   ],
+   "yaw": 90,
+   "breite": 2,
+   "tiefe": 0.5
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    42.79,
+    0,
+    -85.706
+   ],
+   "yaw": 90,
+   "breite": 0.5,
+   "tiefe": 1.4
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -40.051,
+    0,
+    -74.176
+   ],
+   "yaw": -180,
+   "breite": 0.58,
+   "tiefe": 0.58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    33.39,
+    0,
+    74.176
+   ],
+   "yaw": -180,
+   "breite": 0.58,
+   "tiefe": 0.58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    96.407,
+    0,
+    -74.176
+   ],
+   "yaw": -180,
+   "breite": 0.58,
+   "tiefe": 0.58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -41.501,
+    0,
+    18.615
+   ],
+   "yaw": -180,
+   "breite": 0.58,
+   "tiefe": 0.58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -28.701,
+    0,
+    18.615
+   ],
+   "yaw": -180,
+   "breite": 0.58,
+   "tiefe": 0.58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    34.84,
+    0,
+    18.615
+   ],
+   "yaw": -180,
+   "breite": 0.58,
+   "tiefe": 0.58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    -85.057,
+    0,
+    -29.673
+   ],
+   "yaw": -180,
+   "breite": 0.58,
+   "tiefe": 0.58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    22.04,
+    0,
+    -19.773
+   ],
+   "yaw": -180,
+   "breite": 0.58,
+   "tiefe": 0.58
+  },
+  {
+   "art": "parkluecke",
+   "ort": [
+    34.84,
+    0,
+    -85.526
+   ],
+   "yaw": -180,
+   "breite": 0.58,
+   "tiefe": 0.58
+  }
+ ],
+ "szenen": [
+  {
+   "art": "sprecher",
+   "ort": [
+    -35.101,
+    0,
+    -22.923
+   ],
+   "yaw": -180,
+   "brand": false
+  },
+  {
+   "art": "transporter",
+   "ort": [
+    -35.101,
+    0,
+    -16.723
+   ],
+   "yaw": -78,
+   "brand": false,
+   "an": true
+  },
+  {
+   "art": "streife",
+   "ort": [
+    -35.101,
+    0,
+    -12.723
+   ],
+   "yaw": -60,
+   "brand": false
+  },
+  {
+   "art": "gitter",
+   "ort": [
+    -91.457,
+    0,
+    -18.123
+   ],
+   "yaw": 0,
+   "brand": false
+  },
+  {
+   "art": "barrikade",
+   "ort": [
+    -91.457,
+    0,
+    -72.576
+   ],
+   "yaw": 0,
+   "brand": true,
+   "breite": 6,
+   "banner": "bleiben"
+  }
+ ],
+ "laternen": [
+  {
+   "ort": [
+    -49.601,
+    5.95,
+    75.676
+   ]
+  },
+  {
+   "ort": [
+    -40.001,
+    5.95,
+    38.065
+   ]
+  },
+  {
+   "ort": [
+    -40.001,
+    5.95,
+    62.065
+   ]
+  },
+  {
+   "ort": [
+    -86.557,
+    5.95,
+    66.076
+   ]
+  },
+  {
+   "ort": [
+    -49.601,
+    5.95,
+    18.665
+   ]
+  },
+  {
+   "ort": [
+    -73.601,
+    5.95,
+    18.665
+   ]
+  },
+  {
+   "ort": [
+    -40.001,
+    5.95,
+    -10.223
+   ]
+  },
+  {
+   "ort": [
+    -86.557,
+    5.95,
+    9.065
+   ]
+  },
+  {
+   "ort": [
+    -76.957,
+    5.95,
+    -75.676
+   ]
+  },
+  {
+   "ort": [
+    -52.957,
+    5.95,
+    -75.676
+   ]
+  },
+  {
+   "ort": [
+    -49.601,
+    5.95,
+    -29.623
+   ]
+  },
+  {
+   "ort": [
+    -73.601,
+    5.95,
+    -29.623
+   ]
+  },
+  {
+   "ort": [
+    -40.001,
+    5.95,
+    -66.076
+   ]
+  },
+  {
+   "ort": [
+    -86.557,
+    5.95,
+    -39.223
+   ]
+  },
+  {
+   "ort": [
+    -86.557,
+    5.95,
+    -63.223
+   ]
+  },
+  {
+   "ort": [
+    -20.601,
+    5.95,
+    28.465
+   ]
+  },
+  {
+   "ort": [
+    3.399,
+    5.95,
+    28.465
+   ]
+  },
+  {
+   "ort": [
+    13.94,
+    5.95,
+    75.676
+   ]
+  },
+  {
+   "ort": [
+    -10.06,
+    5.95,
+    75.676
+   ]
+  },
+  {
+   "ort": [
+    23.54,
+    5.95,
+    62.065
+   ]
+  },
+  {
+   "ort": [
+    -30.201,
+    5.95,
+    66.076
+   ]
+  },
+  {
+   "ort": [
+    -20.601,
+    5.95,
+    -19.823
+   ]
+  },
+  {
+   "ort": [
+    -10.06,
+    5.95,
+    18.665
+   ]
+  },
+  {
+   "ort": [
+    23.54,
+    5.95,
+    -10.223
+   ]
+  },
+  {
+   "ort": [
+    -30.201,
+    5.95,
+    9.065
+   ]
+  },
+  {
+   "ort": [
+    13.94,
+    5.95,
+    -29.623
+   ]
+  },
+  {
+   "ort": [
+    23.54,
+    5.95,
+    -66.076
+   ]
+  },
+  {
+   "ort": [
+    23.54,
+    5.95,
+    -42.076
+   ]
+  },
+  {
+   "ort": [
+    -30.201,
+    5.95,
+    -63.223
+   ]
+  },
+  {
+   "ort": [
+    66.94,
+    5.95,
+    28.465
+   ]
+  },
+  {
+   "ort": [
+    52.957,
+    5.95,
+    75.676
+   ]
+  },
+  {
+   "ort": [
+    86.557,
+    5.95,
+    62.065
+   ]
+  },
+  {
+   "ort": [
+    33.34,
+    5.95,
+    66.076
+   ]
+  },
+  {
+   "ort": [
+    42.94,
+    5.95,
+    -19.823
+   ]
+  },
+  {
+   "ort": [
+    66.94,
+    5.95,
+    -19.823
+   ]
+  },
+  {
+   "ort": [
+    76.957,
+    5.95,
+    18.665
+   ]
+  },
+  {
+   "ort": [
+    52.957,
+    5.95,
+    18.665
+   ]
+  },
+  {
+   "ort": [
+    86.557,
+    5.95,
+    -10.223
+   ]
+  },
+  {
+   "ort": [
+    42.94,
+    5.95,
+    -75.676
+   ]
+  },
+  {
+   "ort": [
+    52.957,
+    5.95,
+    -29.623
+   ]
+  },
+  {
+   "ort": [
+    86.557,
+    5.95,
+    -42.076
+   ]
+  },
+  {
+   "ort": [
+    33.34,
+    5.95,
+    -39.223
+   ]
+  }
+ ],
+ "gegner": [
+  {
+   "typ": "schwer",
+   "gruppe": "offizier1",
+   "ort": [
+    -66.23,
+    3.22,
+    -14.056
+   ],
+   "yaw": null,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "offizier1",
+   "ort": [
+    -62.948,
+    3.22,
+    -13.532
+   ],
+   "yaw": null,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "wache0",
+   "ort": [
+    -63.861,
+    0,
+    -23.576
+   ],
+   "yaw": null,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "schwer",
+   "gruppe": "offizier2",
+   "ort": [
+    -58.048,
+    3.22,
+    -36.924
+   ],
+   "yaw": null,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "offizier2",
+   "ort": [
+    -60.753,
+    3.22,
+    -35.909
+   ],
+   "yaw": null,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "schild",
+   "gruppe": "wache1",
+   "ort": [
+    -63.336,
+    0,
+    -24.601
+   ],
+   "yaw": null,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "schwer",
+   "gruppe": "offizier3",
+   "ort": [
+    -53.487,
+    3.22,
+    -56.154
+   ],
+   "yaw": null,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "offizier3",
+   "ort": [
+    -46.287,
+    3.22,
+    -53.31
+   ],
+   "yaw": null,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "wache2",
+   "ort": [
+    -34.411,
+    0,
+    -54.912
+   ],
+   "yaw": null,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "streife",
+   "ort": [
+    -32.986,
+    0,
+    -81.083
+   ],
+   "yaw": null,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "schuetze",
+   "gruppe": "streife",
+   "ort": [
+    -38.688,
+    0,
+    -78.632
+   ],
+   "yaw": null,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "sturm",
+   "gruppe": "streife",
+   "ort": [
+    -30.638,
+    0,
+    -78.436
+   ],
+   "yaw": null,
+   "wartet": true,
+   "jagt": false
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "verfolger",
+   "ort": [
+    -87.505,
+    0,
+    -25.449
+   ],
+   "yaw": null,
+   "wartet": false,
+   "jagt": true
+  },
+  {
+   "typ": "soldat",
+   "gruppe": "verfolger",
+   "ort": [
+    -88.896,
+    0,
+    -25.264
+   ],
+   "yaw": null,
+   "wartet": false,
+   "jagt": true
+  },
+  {
+   "typ": "sturm",
+   "gruppe": "verfolger",
+   "ort": [
+    -88.481,
+    0,
+    -20.349
+   ],
+   "yaw": null,
+   "wartet": false,
+   "jagt": true
+  },
+  {
+   "typ": "schuetze",
+   "gruppe": "verfolger",
+   "ort": [
+    -87.486,
+    0,
+    -21.426
+   ],
+   "yaw": null,
+   "wartet": false,
+   "jagt": true
+  }
+ ],
+ "orte": {
+  "start": {
+   "p": [
+    -91.457,
+    0.1,
+    -80.576
+   ],
+   "r": 4,
+   "yaw": 0
+  }
+ },
+ "dinge": []
+}
