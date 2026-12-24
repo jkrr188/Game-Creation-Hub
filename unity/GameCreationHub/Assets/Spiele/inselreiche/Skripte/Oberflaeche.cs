@@ -2,16 +2,21 @@ using System;
 using System.Collections;
 using Spiele.Inselreiche.Regeln;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace Spiele.Inselreiche
 {
-    /// <summary>Alle Anzeigen (UI Toolkit). Kennt nur den Spielstand zum Zeigen, ändert ihn nie, sondern meldet Wünsche als Ereignis.</summary>
-    public sealed class Oberflaeche : MonoBehaviour
+    /// <summary>
+    /// Alle Anzeigen (UI Toolkit). Kennt nur den Spielstand zum Zeigen, ändert ihn nie, sondern meldet Wünsche als Ereignis.
+    /// Aufgeteilt in Oberflaeche*.cs: Bauteile, Leiste (Spielansicht), Fenster, Feld, Titel, Ablauf. Aussehen: Resources/InselUI/Inselreiche.uss.
+    /// </summary>
+    public sealed partial class Oberflaeche : MonoBehaviour
     {
         public static Oberflaeche Da { get; private set; }
-        void Awake() { Da = this; }
 
-#pragma warning disable CS0067
+        /// <summary>Setzt der Bauplan (OberflaecheBau). Fehlt es, legt Awake selbst eins an.</summary>
+        public UIDocument dokument;
+
         public event Action<Partie> NeuesSpiel;
         public event Action Fortsetzen, ZumTitel, Beenden;
         /// <summary>Tat in der Leiste gewählt, die noch ein Feld braucht. null = Auswahl aufheben.</summary>
@@ -20,43 +25,129 @@ namespace Spiele.Inselreiche
         public event Action<Aktion> Gewollt;
         public event Action Weiter;
         public event Action Rueckgaengig;
-#pragma warning restore CS0067
 
         /// <summary>Liegt die Maus über einer Anzeige? Dann ignoriert das Brett Klicks.</summary>
-        public bool MausDrauf => false;
-        /// <summary>Ist ein Fenster offen (Markt, Regeln, Menü, Übergabe), das das Brett sperrt?</summary>
-        public bool Gesperrt => false;
+        public bool MausDrauf
+        {
+            get
+            {
+                if (Gesperrt) return true;
+                IPanel p = wurzel?.panel;
+                if (p == null) return false;
+                VisualElement v = p.Pick(Punkt(Input.mousePosition));
+                return v != null && v != p.visualTree && v != wurzel && v != dokument.rootVisualElement;
+            }
+        }
 
-        public void Titel(bool kannFortsetzen, Partie vorgabe) { }
-        /// <summary>Spielanzeige ein- oder ausblenden (aus während Auftritt, Übergabe, Rückblick).</summary>
-        public void Spielansicht(bool an) { }
-        /// <summary>Alle Zahlen neu zeichnen: Waren, Ruhm beider Teams, Wetter und Vorhersage, Glut, Aufträge, Kosten, Chronik.</summary>
-        public void Aktualisiere(Spielstand s, bool darfRueckgaengig) { }
-        /// <summary>Markiert die gewählte Tat in der Leiste.</summary>
-        public void Auswahl(Tat? tat) { }
-        /// <summary>Kurzer Satz unten in der Mitte, verschwindet von selbst.</summary>
-        public void Hinweis(string text, bool fehler = false) { }
-        /// <summary>Großer Schriftzug in der Mitte (Wetter, Auftrag erfüllt, Drache erwacht). Etwa 1,6 s / tempo.</summary>
-        public IEnumerator Banner(string gross, string klein, Color farbe, float tempo) { yield break; }
-        /// <summary>Kleine Karte neben der Maus zum Feld unter dem Zeiger. feld = -1 blendet aus.</summary>
-        public void Feldkarte(Spielstand s, int feld, Vector2 bildschirm) { }
-        /// <summary>Menü am angeklickten Feld mit allem, was hier geht (Kosten, Gründe). Wahl kommt über Gewollt.</summary>
-        public void Feldmenue(Spielstand s, int feld, Vector2 bildschirm) { }
-        /// <summary>Vor dem Kampf: Anzahl Ritter wählen, Würfel beider Seiten, Siegchance. Wahl kommt über Gewollt (Angriff) oder TatGewaehlt(null).</summary>
-        public void Kampfkarte(Spielstand s, int von, int nach) { }
-        /// <summary>Während des Kampfs: großer Aufruf an die Verteidiger, bis Weiter kommt (Leertaste oder Klick).</summary>
-        public IEnumerator Abwehrruf(string teamname, int team, int wuerfel) { yield break; }
-        /// <summary>
-        /// Vollbild zwischen den Zügen: Ring aus Messing, „Laptop zu Team Blau drehen“, wer diese Runde die Maus hat, Knopf „Wir sind da“.
-        /// gedreht = Text steht um so viele Grad gedreht, damit ihn das andere Team schon beim Drehen lesen kann; nach dem Drehen richtet er sich auf. Endet nach dem Klick.
-        /// </summary>
-        public IEnumerator Uebergabe(string teamname, int team, string spieler, int gedreht) { yield break; }
-        /// <summary>Balken „Rückblick“ mit Satz zum Ereignis und Knopf Überspringen (setzt RueckblickAbgebrochen). null = ausblenden.</summary>
-        public void Rueckblick(string text) { }
-        public bool RueckblickAbgebrochen { get; set; }
-        /// <summary>Endtafel: Sieger, Ruhm-Aufschlüsselung, kleine Statistik, „Nochmal“ und „Zum Titel“.</summary>
-        public void Ende(Spielstand s) { }
+        /// <summary>Ist ein Fenster offen (Markt, Regeln, Menü, Übergabe), das das Brett sperrt?</summary>
+        public bool Gesperrt => fenster != null || Sichtbar(titel) || Sichtbar(uebergabe) || Sichtbar(abwehr) || Sichtbar(ende);
+
+        /// <summary>Feld, zu dem das Feldmenü zuletzt offen war: Ausgangsfeld, wenn danach TatGewaehlt(Ziehen) kommt. -1 = keins.</summary>
+        public int MenueFeld { get; private set; } = -1;
+        /// <summary>So viele Ritter sollen vom <see cref="MenueFeld"/> aus ziehen.</summary>
+        public int MenueAnzahl { get; private set; } = 1;
+
+        VisualElement wurzel;
+        Spielstand stand;
+        Partie partie = new Partie();
+
+        void Awake()
+        {
+            Da = this;
+            LadeLautstaerke();
+            SichereEingabe();
+        }
+
+        void Start() { Bereit(); }
+
+        /// <summary>Baut alle Anzeigen beim ersten Gebrauch auf.</summary>
+        bool Bereit()
+        {
+            if (wurzel != null) return true;
+            if (dokument == null) dokument = GetComponent<UIDocument>();
+            if (dokument == null) dokument = gameObject.AddComponent<UIDocument>();
+            if (dokument.panelSettings == null)
+            {
+                var p = ScriptableObject.CreateInstance<PanelSettings>();
+                p.themeStyleSheet = Resources.Load<ThemeStyleSheet>("InselUI/Thema");
+                p.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+                p.referenceResolution = new Vector2Int(1920, 1080);
+                p.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+                p.match = 0.5f;
+                dokument.panelSettings = p;
+            }
+            VisualElement grund = dokument.rootVisualElement;
+            if (grund == null) return false;
+            BaueAlles(grund);
+            return true;
+        }
+
+        void BaueAlles(VisualElement grund)
+        {
+            grund.Clear();
+            grund.pickingMode = PickingMode.Ignore;
+            wurzel = Kasten(grund, "insel");
+            BaueLeiste();
+            BaueFeld();
+            BaueChronik();
+            BaueAblauf();
+            BaueTitel();
+            fensterGrund = Kasten(wurzel, "fenstergrund aus", true);
+            BaueBanner();
+        }
+
+        void Update()
+        {
+            if (wurzel == null) return;
+            ZaehleWaren(Time.unscaledDeltaTime);
+            if (Input.GetKeyDown(KeyCode.Escape)) { Zurueck(); return; }
+            if (Sichtbar(rueckblick) && Input.GetKeyDown(KeyCode.Space)) { RueckblickAbgebrochen = true; return; }
+            if (stand == null || !Sichtbar(leiste) || Gesperrt) return;
+            if (Input.GetKeyDown(KeyCode.C)) { ZeigeChronik(!chronikOffen); return; }
+            if (Sichtbar(kampfkarte)) { KampfTasten(); return; }
+            if (!darfHandeln) return;
+            for (int i = 0; i < karten.Count; i++)
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i)) { KarteGeklickt(karten[i]); return; }
+            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) BeendeZug();
+            else if (Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.Backspace)) NimmZurueck();
+        }
+
+        /// <summary>Esc: schließt das Oberste, hebt sonst die Auswahl auf und öffnet zuletzt das Menü.</summary>
+        void Zurueck()
+        {
+            if (Sichtbar(uebergabe) || Sichtbar(abwehr)) return;
+            if (fenster != null) { Klang.Spiel(Ton.HoloZu, 0.6f); if (fensterZurueck != null) fensterZurueck(); else SchliesseFenster(); return; }
+            if (Sichtbar(titel) || Sichtbar(ende)) return;
+            if (Sichtbar(rueckblick)) { RueckblickAbgebrochen = true; return; }
+            if (Sichtbar(kampfkarte)) { BrichKampfAb(); return; }
+            if (Sichtbar(feldmenue)) { Zeige(feldmenue, false); return; }
+            if (auswahl != null) { Auswahl(null); TatGewaehlt?.Invoke(null); return; }
+            if (chronikOffen) { ZeigeChronik(false); return; }
+            if (stand != null) OeffneMenue();
+        }
+
         /// <summary>Alles schließen (Fenster, Menüs, Karten).</summary>
-        public void Schliesse() { }
+        public void Schliesse()
+        {
+            if (!Bereit()) return;
+            SchliesseFenster();
+            Zeige(feldkarte, false);
+            Zeige(feldmenue, false);
+            Zeige(kampfkarte, false);
+            ZeigeChronik(false);
+            Zeige(ende, false);
+            SchliesseTitel();
+        }
+
+        /// <summary>
+        /// Klicks und Textfelder laufen über das alte Input: Ein EventSystem mit StandaloneInputModule leitet beides an die Anzeigen weiter.
+        /// </summary>
+        void SichereEingabe()
+        {
+            if (FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() != null) return;
+            var go = new GameObject("Eingabe");
+            go.AddComponent<UnityEngine.EventSystems.EventSystem>();
+            go.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+        }
     }
 }
