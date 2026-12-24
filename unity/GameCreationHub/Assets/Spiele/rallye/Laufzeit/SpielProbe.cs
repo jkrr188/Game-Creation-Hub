@@ -30,7 +30,7 @@ namespace Rallye
         {
             var eng = T.Kurven.OrderBy(k => k.radius).First(); var weit = T.Kurven.Where(k => k.grad >= 3 && k.s > 300).First(); var sprung = T.Kuppen.OrderByDescending(k => k.h).First(); float M(Kurve k) => k.s + k.laenge * .55f;
             return new() { ("start", T.Start + 25, Blick.Verfolger, null, 0), ("cockpit", T.Start + 70, Blick.Cockpit, null, 0), ("cockpit-kurve", M(weit), Blick.Cockpit, null, 0), ("cockpit-eng", M(eng), Blick.Cockpit, null, 0), ("verfolger-kurve", M(weit), Blick.Verfolger, null, 0), ("haube", weit.s - 20, Blick.Haube, null, 0), ("weit", eng.s, Blick.Weit, null, 0),
-                ("sprung", sprung.s + 9, Blick.Verfolger, new Vector3(5.5f, .9f, 6.5f), 42), ("nah", M(eng), Blick.Verfolger, new Vector3(-3.6f, 1.1f, 4.4f), 40), ("seite", M(weit), Blick.Verfolger, new Vector3(4.6f, 1.0f, .4f), 44), ("panorama", eng.s - 40, Blick.Verfolger, new Vector3(-16, 13, -26), 55), ("ziel", T.Ziel - 30, Blick.Verfolger, null, 0) };
+                ("sprung", sprung.s + 9, Blick.Verfolger, new Vector3(5.5f, .9f, 6.5f), 42), ("nah", M(eng), Blick.Verfolger, new Vector3(-3.6f, 1.1f, 4.4f), 40), ("seite", M(weit), Blick.Verfolger, new Vector3(4.6f, 1.0f, .4f), 44), ("panorama", eng.s - 40, Blick.Verfolger, new Vector3(-16, 13, -26), 55), ("leute", T.Kurven.Where(k => k.s > 200 && k.s < T.Ziel - 150).OrderBy(k => k.radius).First() is var lk ? lk.s + lk.laenge * .5f + 4 : 0, Blick.Verfolger, new Vector3(-lk.richtung * 4, 1.5f, 1), 60), ("ziel", T.Ziel - 30, Blick.Verfolger, null, 0) };
         }
         static RenderTexture Ziel1080(Camera c) { var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); rt.Create(); c.targetTexture = rt; return rt; }
 
