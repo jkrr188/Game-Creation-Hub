@@ -18,7 +18,7 @@ using UnityEngine.InputSystem.LowLevel;
 ///   -mission <nr> [-stufe 0…2]    gleich in einen Einsatz springen
 public class Haeuserkampf : Spielablauf
 {
-    static readonly string[] EGO = { "menue", "huefte", "visier", "gegner", "gefecht", "figuren", "ergebnis" };
+    static readonly string[] EGO = { "menue", "huefte", "visier", "gegner", "gefecht", "figuren", "ergebnis", "waffen", "fern" };
     /// Zweiter Teil der Probe nach dem Neuladen der Szene
     static List<string> probeZeilen;
     /// Läuft die Probe nach dem Neuladen am Zwischenstand weiter? Sonst wurde nur die Szene der Mission geladen
@@ -174,6 +174,35 @@ public class Haeuserkampf : Spielablauf
             for (int i = 0; i < 90 && waffen.Magazin >= m; i++) { m = waffen.Magazin; yield return Warte(1); }
             yield return Knips("gefecht");
         }
+        if (namen.Contains("fern"))
+        {   // Heben sich Uniformen auf 30 m ab? Der Schütze steht im Schatten der Häuser
+            kaempfer.ersatz = _ => ein;
+            foreach (var g in Brett.gegner.ToArray()) if (g) Destroy(g.gameObject);
+            kaempfer.Stelle(Einsatz.Boden(new Vector3(24.2f, 0, -72)), 4);
+            int nr = 0;
+            foreach (string typ in new[] { "soldat", "sturm", "schwer" })
+                Gegner.Stelle?.Invoke(new Aufstellung { typ = typ, ort = Einsatz.Boden(kaempfer.transform.position + Quaternion.Euler(0, 4, 0) * new Vector3(nr++ * 1.3f - 2.4f, 0, 30)), yaw = 184, halten = true, trupp = "bild" });
+            yield return Warte(60);
+            yield return Knips("fern");
+        }
+        if (namen.Contains("waffen"))
+        {   // jede Waffe in der Hüfte und im Visier
+            kaempfer.ersatz = _ => ein;
+            foreach (var g in Brett.gegner.ToArray()) if (g) Destroy(g.gameObject);
+            kaempfer.Stelle(Einsatz.Boden(new Vector3(24.2f, 0, -72)), 4);
+            foreach (string id in KampfDaten.Waffen.Keys.ToArray())
+            {
+                waffen.Tausche(new[] { id });
+                if (id == "scharfschuetze") waffen.Aufsatz(id, "zielfernrohr", true);
+                ein.waffe.zielen = false;
+                yield return Warte(90);
+                yield return Knips("waffe-" + id);
+                ein.waffe.zielen = true;
+                yield return Warte(60);
+                yield return Knips("waffe-" + id + "-visier");
+            }
+            ein.waffe.zielen = false;
+        }
         if (namen.Contains("figuren")) yield return FigurenBilder(Warte, Knips);
         if (namen.Contains("ergebnis"))
         {
@@ -269,7 +298,7 @@ public class Haeuserkampf : Spielablauf
         // Höchstens 5 Minuten echte Zeit, dann bricht die Probe mit einer Meldung ab
         StartCoroutine(Wachhund(bild));
         if (probeWeiter) { yield return ProbeNr == 0 ? ProbeFortsetzen(bild) : ProbeAb(bild); yield break; }
-        if (ProbeNr > 0) { yield return ProbeEinsatz(bild, ProbeNr); yield break; }
+        if (ProbeNr > 0 || Arg("-tempo") != null) { yield return ProbeEinsatz(bild, ProbeNr); yield break; }
         probeZeilen = new List<string>();
         IEnumerator Foto(string name)
         {
@@ -411,12 +440,16 @@ public class Haeuserkampf : Spielablauf
         foreach (string ort in w.ziele.Select(z => z.ort).Where(o => !string.IsNullOrEmpty(o)).Distinct())
         {
             var p = einsatz.OrtVon(ort);
+            // Ein großer Ring darf um eine Barrikade liegen (Mission 4): Dann reicht ein Platz im Ring
+            float ring = Mathf.Max(2.5f, w.ziele.Where(z => z.ort == ort).Max(z => z.r) * .5f);
             var weg = new UnityEngine.AI.NavMeshPath();
-            bool da = p != null && UnityEngine.AI.NavMesh.SamplePosition(kaempfer.transform.position, out var a, 3, -1) && UnityEngine.AI.NavMesh.SamplePosition(p.Value, out var b, 2.5f, -1)
+            bool da = p != null && UnityEngine.AI.NavMesh.SamplePosition(kaempfer.transform.position, out var a, 3, -1) && UnityEngine.AI.NavMesh.SamplePosition(p.Value, out var b, ring, -1)
                 && UnityEngine.AI.NavMesh.CalculatePath(a.position, b.position, -1, weg) && weg.status == UnityEngine.AI.NavMeshPathStatus.PathComplete;
             Pruef($"Weg zum Ort {ort}", da, p?.ToString("0.0") ?? "fehlt");
         }
         yield return Foto("start");
+        if (Arg("-tempo") is { Length: > 0 } wohin) { yield return Tempo(wohin, w.id); Ende(); yield break; }
+        yield return Orte(Foto);
         yield return Durchspielen(Foto, nr);
         yield return new WaitForSecondsRealtime(4);
         yield return Foto("ergebnis");
@@ -440,6 +473,45 @@ public class Haeuserkampf : Spielablauf
         Pruef("Tod beendet den Einsatz", Ergebnis is { geschafft: false, grund: "tod" }, Ergebnis?.text ?? "nichts");
         Schreibe(bild);
         Ende();
+    }
+
+    /// Die Ansichten der Bild-Prüfung (Räume, Schauplätze), ohne Waffe und Anzeige
+    IEnumerator Orte(Func<string, IEnumerator> foto)
+    {
+        var punkte = FindObjectsByType<FotoPunkt>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        int maske = kamera.cullingMask;
+        ohneAnzeige = true;
+        kaempfer.aktiv = false;
+        kaempfer.Bildkamera = true;
+        kamera.cullingMask &= ~(1 << Ebene.WAFFE);
+        foreach (var p in punkte.OrderBy(p => p.titel))
+        {
+            kamera.transform.SetPositionAndRotation(p.transform.position, p.transform.rotation);
+            kamera.fieldOfView = p.blickwinkel;
+            yield return new WaitForSeconds(1.2f); // Belichtung und TAA beruhigen sich
+            yield return foto("ort-" + p.titel.ToLowerInvariant().Replace(' ', '-'));
+        }
+        kamera.cullingMask = maske;
+        kaempfer.Bildkamera = false;
+        kaempfer.aktiv = true;
+        ohneAnzeige = false;
+    }
+    /// -probe x.png -mission N -tempo <datei>: Der Testspieler spielt 45 s in echter Zeit, gemessen wird jedes Bild
+    IEnumerator Tempo(string datei, string id)
+    {
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = -1;
+        kaempfer.schadenFaktor = .05f;
+        var bot = new Testspieler(kaempfer, einsatz);
+        kaempfer.ersatz = bot.Denk;
+        yield return new WaitForSeconds(3);
+        var zeiten = new List<float>();
+        int meist = 0;
+        for (float t = 0; t < 45 && ImEinsatz; t += Time.unscaledDeltaTime) { yield return null; zeiten.Add(Time.unscaledDeltaTime * 1000); meist = Mathf.Max(meist, Brett.gegner.Count); }
+        zeiten.Sort();
+        string z = FormattableString.Invariant($"TEMPO {id}: {1000 / zeiten.Average():0.0} Bilder/s, langsamstes 1 % {1000 / zeiten[(int)(zeiten.Count * .99f)]:0.0}, längstes Bild {zeiten[^1]:0} ms, bis {meist} Gegner, {Screen.width}×{Screen.height}");
+        Debug.Log(z);
+        File.WriteAllText(datei, z + "\n");
     }
 
     IEnumerator Uebersteigen(Action<Key[]> druck)

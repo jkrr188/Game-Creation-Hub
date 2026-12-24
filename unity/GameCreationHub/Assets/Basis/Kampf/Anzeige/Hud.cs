@@ -62,7 +62,7 @@ namespace Kampf
         {
             var c = m.gegner ? Rot : Signal;
             // In Blickmitte zurückhaltend, damit die Marke nie das Ziel verdeckt
-            float a = Mathf.Lerp(.95f, .5f, m.blickNaehe);
+            float a = Mathf.Lerp(.95f, .35f, m.blickNaehe) * (1 - m.zielen01 * Mathf.Clamp01(m.blickNaehe * 2.2f) * .92f);
             if (m.rand)
             {
                 Form("dreieck", new Rect(m.ort.x - 11, m.ort.y - 11, 22, 22), c.Mit(a), m.winkel);

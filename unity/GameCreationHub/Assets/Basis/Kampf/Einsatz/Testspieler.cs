@@ -137,7 +137,7 @@ namespace Kampf
             var punkt = ziel;
             if (weg.status != NavMeshPathStatus.PathInvalid && weg.corners.Length > 1)
             {
-                while (ecke < weg.corners.Length - 1 && Flach(weg.corners[ecke] - hier).magnitude < .7f && Mathf.Abs(weg.corners[ecke].y - hier.y) < 1.2f) ecke++;
+                while (ecke < weg.corners.Length - 1 && Flach(weg.corners[ecke] - hier).magnitude < .28f && Mathf.Abs(weg.corners[ecke].y - hier.y) < 1.2f) ecke++;
                 punkt = weg.corners[ecke];
             }
             var v = Flach(punkt - hier);
@@ -148,9 +148,28 @@ namespace Kampf
             // Hängt er fest, springt oder steigt er drüber
             haengt = Flach(hier - alterOrt).magnitude < dt * 1.2f ? haengt + dt : 0;
             alterOrt = hier;
-            if (haengt > .7f) { springt = .25f; haengt = 0; neuerWeg = 0; }
+            if (haengt > .7f)
+            {
+                // Erst zurück und zur Seite (Türrahmen, Geländer), jedes zweite Mal springen
+                if (fest % 2 == 0) { loest = .45f; seite = -seite; } else springt = .25f;
+                haengt = 0; neuerWeg = 0;
+                if (++fest <= 12) Debug.Log($"BOT hängt bei {hier:0.00}, will nach {punkt:0.00} (Ecke {ecke}/{weg.corners.Length}, {weg.status}, Ziel {ziel:0.0}): {Davor(v)}");
+            }
+            loest -= dt;
+            if (loest > 0) { i.laufen = new Vector2(seite * .8f, -1); i.sprinten = false; }
             springt -= dt;
             i.springen = springt > 0;
+        }
+        int fest;
+        float loest, seite = 1;
+        /// Was steht im Weg? Fürs Protokoll
+        string Davor(Vector3 v)
+        {
+            var p = k.transform.position;
+            var namen = new System.Collections.Generic.List<string>();
+            foreach (var t in Physics.CapsuleCastAll(p + Vector3.up * .5f, p + Vector3.up * 1.4f, .3f, v.normalized, .5f, ~0, QueryTriggerInteraction.Ignore))
+                if (!t.collider.transform.IsChildOf(k.transform)) namen.Add($"{t.collider.name} {t.collider.bounds.center:0.0}/{t.collider.bounds.size:0.0}");
+            return string.Join(", ", namen);
         }
         void Plane(Vector3 ziel)
         {

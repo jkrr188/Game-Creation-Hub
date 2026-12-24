@@ -80,7 +80,7 @@ public static class WaffenNetze
                 return (p, w, h);
             }
         );
-        return stoff[n] = Stoffe.Lit("waffe_netz_" + n, s, 1, null, 0, 1, 1);
+        return stoff[n] = Stoffe.Lit("waffe_netz_" + n, s, 1, n.StartsWith("ar_") || n.StartsWith("dmr") ? new Color(.92f, 1, 1) : new Color(1.8f, 1.8f, 1.8f), 0, 1, 1) /* schwarze Waffen sonst als Loch im Bild */;
     }
 
     // ---------- Netze ----------
