@@ -289,7 +289,7 @@ namespace Spiele.Inselreiche
                     b.Ecke(new Vector3(p.x, Hoehe(x, z), p.y), Normale(x, z), new Vector2(x, z));
                 }
             }
-            void Drei(int a, int c, int d) { if (b.ecken[a].y > -0.09f || b.ecken[c].y > -0.09f || b.ecken[d].y > -0.09f) b.DreieckRichtig(a, c, d); }
+            void Drei(int a, int c, int d) { if (b.ecken[a].y > -0.3f || b.ecken[c].y > -0.3f || b.ecken[d].y > -0.3f) b.DreieckRichtig(a, c, d); }
             for (int k = 1; k <= n; k++)
                 for (int s = 0; s < 6; s++)
                     for (int i = 0; i < k; i++)
