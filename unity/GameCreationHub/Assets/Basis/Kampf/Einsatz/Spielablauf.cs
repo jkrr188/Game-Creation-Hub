@@ -426,7 +426,7 @@ namespace Kampf
             hud.kompass.Add((richtung, m.gegner));
             var v = kamera.WorldToViewportPoint(o);
             float b = Zeichner.B, h = Zeichner.H;
-            var r = new HudDaten.Marke { text = m.text, gegner = m.gegner, meter = new Vector2(weg.x, weg.z).magnitude, ort = new Vector2(v.x * b, (1 - v.y) * h) };
+            var r = new HudDaten.Marke { text = m.text, gegner = m.gegner, zielen01 = hud.zielen01, meter = new Vector2(weg.x, weg.z).magnitude, ort = new Vector2(v.x * b, (1 - v.y) * h) };
             r.rand = v.z < 0 || v.x < .03f || v.x > .97f || v.y < .06f || v.y > .92f;
             if (r.rand)
             {   // an den Rand schieben, in Blickrichtung zum Ziel

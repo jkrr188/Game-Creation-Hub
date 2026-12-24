@@ -64,6 +64,9 @@ public static class Materialien
         foreach (var id in new[] { "concrete_road_barrier", "concrete_road_barrier_02", "metal_trash_can", "water_manhole_cover", "old_tyre", "utility_box_01", "utility_box_02", "trashbag", "barrel_03", "wooden_military_crate", "covered_car" })
             Lit("ph_" + id, CC0(id), 1, w, 0, 1, 1, x => { x.SetFloat("_MetallicRemapMax", 1); x.SetFloat("_Metallic", 1); });
         var ra = Neu("rauch", "Basis/Rauch"); ra.SetTexture("_Bild", Tex(T + "rauch.png", linear: true, klemmen: true)); var rh = Neu("rauch_hell", "Basis/Rauch"); rh.SetTexture("_Bild", ra.GetTexture("_Bild")); rh.SetColor("_Farbe", new Color(.36f, .34f, .32f)); var fe = Neu("feuer", "Basis/Feuer"); fe.SetTexture("_Bild", Tex(T + "feuer.png", linear: true, klemmen: true));
+        // Bei Nacht öffnet sich das Auge weit: Mit den Abendwerten wären Rauch und Flammen weiß ausgebrannt
+        foreach (var n in new[] { "rauch", "rauch_hell" }) { var x = Neu(n + "_nacht", "Basis/Rauch"); x.SetTexture("_Bild", ra.GetTexture("_Bild")); x.SetColor("_Farbe", n == "rauch" ? ra.GetColor("_Farbe") : rh.GetColor("_Farbe")); x.SetColor("_Sonne", new Color(60, 32, 15)); x.SetColor("_Himmel", new Color(20, 24, 36)); }
+        var fn = Neu("feuer_nacht", "Basis/Feuer"); fn.SetTexture("_Bild", fe.GetTexture("_Bild")); fn.SetFloat("_Nits", 1500);
         AssetDatabase.SaveAssets();
     }
 }

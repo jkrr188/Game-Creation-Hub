@@ -208,10 +208,10 @@ public static partial class Strasse
         switch (W.zeit)
         {
             case "nacht": // Mondlicht wie im Film: blau und dunkel, aber lesbar
-                s.bild = Mittag(); s.lux = 55; s.himmel = 30; s.hell = new(5.6f, 9); s.belichtung = -.1f; s.sicht = 95; s.dunst = new(.46f, .56f, .82f); s.dunstlicht = new(.62f, .72f, 1); s.waerme = -10; s.saettigung = -4; s.kontrast = 8; break;
+                s.bild = Mittag(); s.lux = 55; s.himmel = 30; s.hell = new(5.6f, 9); s.belichtung = -.1f; s.sicht = 95; s.dunst = new(.46f, .56f, .82f); s.dunstlicht = new(.62f, .72f, 1); s.waerme = -10; s.saettigung = -4; s.kontrast = 5; s.schattenlicht = 3; break;
             case "tag":
-                bool regen = W.nass > .4f; s.bild = Mittag(); s.lux = regen ? 17000 : 46000; s.himmel = regen ? 9000 : 11000; s.hell = new(9, 13.8f); s.belichtung = .2f; s.sicht = regen ? 150 : 260; s.dunst = new(.93f, .95f, 1); s.dunstlicht = new(.95f, .95f, .95f); s.waerme = 3; s.saettigung = -8; s.kontrast = 6; break;
-            default: s.farbe = Color.Lerp(farbe, new Color(1, .74f, .48f), .5f); s.lux = 27000; s.himmel = 3000; s.hell = new(8.6f, 12.4f); s.belichtung = .3f; break;
+                bool regen = W.nass > .4f; s.bild = Mittag(); s.lux = regen ? 17000 : 46000; s.himmel = regen ? 9000 : 11000; s.hell = new(9, 13.8f); s.belichtung = .2f; s.sicht = regen ? 150 : 260; s.dunst = new(.93f, .95f, 1); s.dunstlicht = new(.95f, .95f, .95f); s.waerme = 3; s.saettigung = -8; s.kontrast = 6; s.schattenlicht = 1.4f; break;
+            default: s.farbe = Color.Lerp(farbe, new Color(1, .74f, .48f), .5f); s.lux = 27000; s.himmel = 3000; s.hell = new(8.6f, 12.4f); s.belichtung = .3f; s.schattenlicht = 1.6f; break;
         }
         string aus = Ordner(W.id); Stimmung.Baue(licht, aus, s);
         var sonden = new List<Vector3>(); foreach (var p in W.plaetze) { var m = Strassenmitte(p); if (sonden.Count < 8 && sonden.All(x => Vector3.Distance(x, m) > 20)) sonden.Add(m); } foreach (var p in sonden) Stimmung.Sonde(licht, p + Vector3.up * 3, new(24, 24, 24));
@@ -249,6 +249,13 @@ public static partial class Strasse
         }
         return l;
     }
+    /// 11 m vor einem Schauplatz, näher heran, wenn dort schon ein Haus steht
+    static Vector3 FreierBlick(Vector3 p, Quaternion q)
+    {
+        Physics.SyncTransforms();
+        for (float z = 11; z > 5; z -= 1.5f) { var o = p + q * new Vector3(2 * z / 11, 1.7f, z); if (!Physics.CheckSphere(o, .5f) && !Physics.Linecast(o, p + Vector3.up * 1.7f + q * Vector3.forward * 2.5f)) return o; }
+        return p + q * new Vector3(1, 1.7f, 5);
+    }
     static List<SpielBau.Ansicht> Bilderpunkte()
     {
         var l = new List<SpielBau.Ansicht> { Blick("Start", V(D["start"]["ort"]), 1.7f) };
@@ -258,7 +265,7 @@ public static partial class Strasse
             Vector3 von = raum == "Treppenhaus" ? new((x0 + x1) / 2, 1.6f, z1 + 2.2f) : new(x0 + .6f, 1.6f, z1 - .5f), nach = raum == "Treppenhaus" ? new((x0 + x1) / 2, 1.5f, z0) : new(x1 - .5f, .8f, z0 + .8f); var d = q * (nach - von);
             l.Add(new SpielBau.Ansicht { name = titel, ort = V(h["ort"]) + Vector3.up * (float)h["innen"]["boden"] + q * von, nick = -Mathf.Asin(d.normalized.y) * Mathf.Rad2Deg, yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg });
         }
-        foreach (var s in D["szenen"].Take(2)) { var p = V(s["ort"]); var q = Quaternion.Euler(0, (float)s["yaw"], 0); l.Add(new SpielBau.Ansicht { name = char.ToUpper(((string)s["art"])[0]) + ((string)s["art"])[1..], ort = p + q * new Vector3(2, 1.7f, 11), yaw = (float)s["yaw"] + 180 + 9 }); }
+        foreach (var s in D["szenen"].Take(2)) { var p = V(s["ort"]); var q = Quaternion.Euler(0, (float)s["yaw"], 0); l.Add(new SpielBau.Ansicht { name = char.ToUpper(((string)s["art"])[0]) + ((string)s["art"])[1..], ort = FreierBlick(p, q), yaw = (float)s["yaw"] + 180 + 9 }); }
         if (D["orte"] is JObject orte) foreach (var o in orte.Properties().Take(2)) l.Add(Blick("Ort " + o.Name, V(o.Value["p"]), 1.7f)); return l;
     }
 }

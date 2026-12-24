@@ -228,18 +228,18 @@ public static partial class Strasse
 
     static void RauchUndFeuer()
     {
-        var e = Gruppe("Rauch und Feuer"); int n = 0; var fl = Wolke(() => Requisiten.Feuer("Feuer", 7, 1.15f, 1.7f, .42f, 3), "Feuer"); var ra = Wolke(() => Requisiten.Rauch("Rauch", 26, 1.0f, 6, 17, 5.5f, 11, .40f, 4), "Rauch"); var kl = Wolke(() => Requisiten.Rauch("Rauch klein", 16, .4f, 2.2f, 6, 2.2f, 7, .26f, 5, .1f), "Rauch klein"); var fern = Wolke(() => Requisiten.Rauch("Rauch fern", 60, 11, 58, 130, 70, 46, .8f, 6, 5), "Rauch fern");
+        string nacht = W.zeit == "nacht" ? "_nacht" : ""; var e = Gruppe("Rauch und Feuer"); int n = 0; var fl = Wolke(() => Requisiten.Feuer("Feuer", 7, 1.15f, 1.7f, .42f, 3), "Feuer"); var ra = Wolke(() => Requisiten.Rauch("Rauch", 26, 1.0f, 6, 17, 5.5f, 11, .40f, 4), "Rauch"); var kl = Wolke(() => Requisiten.Rauch("Rauch klein", 16, .4f, 2.2f, 6, 2.2f, 7, .26f, 5, .1f), "Rauch klein"); var fern = Wolke(() => Requisiten.Rauch("Rauch fern", 60, 11, 58, 130, 70, 46, .8f, 6, 5), "Rauch fern");
         void Brand(Transform e, Vector3 p, float g, string schein)
         {
-            n++; Setze("Feuer", (fl, new[] { Materialien.Hol("feuer") }), p, n * 77f, e, g, false); bool gr = g > .6f; Setze("Rauch", (gr ? ra : kl, new[] { Materialien.Hol(gr ? "rauch" : "rauch_hell") }), p + Vector3.up * .6f * g, 0f, e, gr ? Mathf.Lerp(.5f, 1, g) : 1, false);
+            n++; Setze("Feuer", (fl, new[] { Materialien.Hol("feuer" + nacht) }), p, n * 77f, e, g, false); bool gr = g > .6f; Setze("Rauch", (gr ? ra : kl, new[] { Materialien.Hol((gr ? "rauch" : "rauch_hell") + nacht) }), p + Vector3.up * .6f * g, 0f, e, gr ? Mathf.Lerp(.5f, 1, g) : 1, false);
             var L = new GameObject(schein); L.transform.SetParent(e); L.transform.position = p + Vector3.up * .8f * g; L.AddHDLight(LightType.Point); var li = L.GetComponent<Light>(); li.color = new Color(1, .48f, .16f); li.lightUnit = LightUnit.Candela; li.intensity = W.feuer * g; li.range = 13 * Mathf.Sqrt(g); li.shadows = LightShadows.None; L.GetComponent<HDAdditionalLightData>().fadeDistance = 90;
         }
         foreach (var (p, g) in feuer) Brand(e, p, g, "Feuerschein");
         // Vorlagen für Autos, die im Spiel Feuer fangen (bleiben ausgeschaltet)
         var vf = new GameObject("Vorlage Feuer"); vf.transform.SetParent(e); Brand(vf.transform, Vector3.zero, .9f, "Schein"); n--;
-        var vq = new GameObject("Vorlage Qualm"); vq.transform.SetParent(e); Setze("Rauch", (kl, new[] { Materialien.Hol("rauch_hell") }), Vector3.zero, 0f, vq.transform, 1, false);
+        var vq = new GameObject("Vorlage Qualm"); vq.transform.SetParent(e); Setze("Rauch", (kl, new[] { Materialien.Hol("rauch_hell" + nacht) }), Vector3.zero, 0f, vq.transform, 1, false);
         SpielBau.Feuervorlagen(scharf, vq, vf);
-        foreach (var (w, d, g) in new[] { (-1.72f, 95f, 1f), (1.36f, 150f, 1.25f), (.5f, 120f, 1.1f), (2.0f, 130f, 1f), (-1.0f, 110f, 1.1f) }) if (W.krieg) Setze("Rauchsäule", (fern, new[] { Materialien.Hol("rauch") }), new(Mathf.Cos(w) * (81 + d), 0, Mathf.Sin(w) * (87 + d)), 0f, e, g, false);
+        foreach (var (w, d, g) in new[] { (-1.72f, 95f, 1f), (1.36f, 150f, 1.25f), (.5f, 120f, 1.1f), (2.0f, 130f, 1f), (-1.0f, 110f, 1.1f) }) if (W.krieg) Setze("Rauchsäule", (fern, new[] { Materialien.Hol("rauch" + nacht) }), new(Mathf.Cos(w) * (81 + d), 0, Mathf.Sin(w) * (87 + d)), 0f, e, g, false);
         Debug.Log($"STRASSE Feuer: {n}");
     }
 
