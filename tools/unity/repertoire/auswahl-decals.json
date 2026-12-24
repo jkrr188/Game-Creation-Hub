@@ -1,0 +1,2012 @@
+[
+  {
+    "id": "laeufer_regen_01",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Regenläufer dunkel",
+    "tags": [
+      "regen",
+      "wasser",
+      "streifen",
+      "läufer",
+      "rain",
+      "streak",
+      "leak",
+      "runoff",
+      "wand",
+      "wall"
+    ],
+    "wofuer": "Unter Fensterbänken, Gesimsen und Balkonen; Oberkante bündig an die Kante setzen. Nicht für waagerechte Flächen.",
+    "quelle": "eigen",
+    "quellId": "laeufer_regen_01",
+    "masse": [
+      1.2,
+      2.4
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "concrete_wall_006",
+        "link": "https://polyhaven.com/a/concrete_wall_006",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "laeufer_regen_02",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Regenläufer fein, grau",
+    "tags": [
+      "regen",
+      "wasser",
+      "streifen",
+      "läufer",
+      "rain",
+      "streak",
+      "leak",
+      "runoff",
+      "wand",
+      "wall"
+    ],
+    "wofuer": "Feine Schmutzfahnen auf hellem Putz unter Gesimsen. Nicht auf dunklem Beton, dort fällt er kaum auf.",
+    "quelle": "eigen",
+    "quellId": "laeufer_regen_02",
+    "masse": [
+      1.0,
+      2.0
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "red_plaster_weathered",
+        "link": "https://polyhaven.com/a/red_plaster_weathered",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "laeufer_rost_01",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Rostläufer breit",
+    "tags": [
+      "regen",
+      "wasser",
+      "streifen",
+      "läufer",
+      "rain",
+      "streak",
+      "leak",
+      "runoff",
+      "wand",
+      "wall",
+      "rost",
+      "rust"
+    ],
+    "wofuer": "Unter Balkongittern, Trägern und Blechen auf Putz oder Beton. Nicht unter Holz.",
+    "quelle": "eigen",
+    "quellId": "laeufer_rost_01",
+    "masse": [
+      0.8,
+      1.6
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rusty_metal_03",
+        "link": "https://polyhaven.com/a/rusty_metal_03",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "laeufer_rost_02",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Rostnase schmal",
+    "tags": [
+      "regen",
+      "wasser",
+      "streifen",
+      "läufer",
+      "rain",
+      "streak",
+      "leak",
+      "runoff",
+      "wand",
+      "wall",
+      "rost",
+      "rust",
+      "schraube"
+    ],
+    "wofuer": "Unter einzelnen Bolzen, Haken, Rohrschellen. Nicht als breite Fläche ziehen.",
+    "quelle": "eigen",
+    "quellId": "laeufer_rost_02",
+    "masse": [
+      0.3,
+      1.2
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rusty_metal_04",
+        "link": "https://polyhaven.com/a/rusty_metal_04",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "schmutzkante_wand",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Schmutzkante am Wandfuß",
+    "tags": [
+      "schmutz",
+      "kante",
+      "sockel",
+      "fuß",
+      "übergang",
+      "dirt",
+      "edge",
+      "base",
+      "wall",
+      "grunge"
+    ],
+    "wofuer": "Macht den Übergang Wand/Boden weich; Unterkante auf den Boden setzen, waagerecht endlos.",
+    "quelle": "eigen",
+    "quellId": "schmutzkante_wand",
+    "masse": [
+      3.6,
+      0.9
+    ],
+    "flaeche": "wand",
+    "kachelt": "x",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "worn_mossy_plasterwall",
+        "link": "https://polyhaven.com/a/worn_mossy_plasterwall",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "concrete_wall_003",
+        "link": "https://polyhaven.com/a/concrete_wall_003",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "schlammkante_wand",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Schlammspritzer am Sockel",
+    "tags": [
+      "schlamm",
+      "spritzer",
+      "sockel",
+      "mud",
+      "splash",
+      "base",
+      "wall",
+      "rallye"
+    ],
+    "wofuer": "Angespritzter Dreck an Sockel, Bordstein, Leitplanke; waagerecht endlos.",
+    "quelle": "eigen",
+    "quellId": "schlammkante_wand",
+    "masse": [
+      2.6,
+      0.65
+    ],
+    "flaeche": "wand",
+    "kachelt": "x",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "brown_mud",
+        "link": "https://polyhaven.com/a/brown_mud",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "moos_fuss",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Moos am Wandfuß",
+    "tags": [
+      "moos",
+      "algen",
+      "feucht",
+      "moss",
+      "algae",
+      "base",
+      "wall",
+      "sockel"
+    ],
+    "wofuer": "Feuchte Nordseiten, Mauerfüße, Brücken. Nicht auf frisch verputzten oder verbrannten Wänden.",
+    "quelle": "eigen",
+    "quellId": "moos_fuss",
+    "masse": [
+      3.0,
+      0.75
+    ],
+    "flaeche": "wand",
+    "kachelt": "x",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "concrete_moss",
+        "link": "https://polyhaven.com/a/concrete_moss",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "russ_fenster_01",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Rußfahne über Fenster",
+    "tags": [
+      "ruß",
+      "rauch",
+      "brand",
+      "feuer",
+      "soot",
+      "smoke",
+      "fire",
+      "fenster",
+      "window"
+    ],
+    "wofuer": "Über ausgebrannten Fenstern und Türen: Unterkante an den Sturz, Breite etwa Fensterbreite + 0,6 m.",
+    "quelle": "eigen",
+    "quellId": "russ_fenster_01",
+    "masse": [
+      2.0,
+      2.6
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "white_plaster_rough_01",
+        "link": "https://polyhaven.com/a/white_plaster_rough_01",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "russ_fenster_02",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Rußfahne schräg verweht",
+    "tags": [
+      "ruß",
+      "rauch",
+      "brand",
+      "feuer",
+      "soot",
+      "smoke",
+      "fire",
+      "fenster",
+      "window",
+      "wind"
+    ],
+    "wofuer": "Zweite Form gegen Wiederholung, vom Wind nach rechts gezogen; spiegeln erlaubt.",
+    "quelle": "eigen",
+    "quellId": "russ_fenster_02",
+    "masse": [
+      2.4,
+      2.4
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "white_plaster_rough_01",
+        "link": "https://polyhaven.com/a/white_plaster_rough_01",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "brandfleck_boden",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Brandfleck mit Asche",
+    "tags": [
+      "brand",
+      "asche",
+      "feuer",
+      "verkohlt",
+      "burn",
+      "scorch",
+      "ash",
+      "boden",
+      "ground"
+    ],
+    "wofuer": "Unter Wracks, Feuertonnen, Barrikaden. Nicht auf Wänden.",
+    "quelle": "eigen",
+    "quellId": "brandfleck_boden",
+    "masse": [
+      2.4,
+      2.4
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "burned_ground_01",
+        "link": "https://polyhaven.com/a/burned_ground_01",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "dirty_concrete",
+        "link": "https://polyhaven.com/a/dirty_concrete",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "explosionsspur_boden",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Explosionsspur mit Trichter",
+    "tags": [
+      "explosion",
+      "krater",
+      "granate",
+      "trichter",
+      "blast",
+      "crater",
+      "scorch",
+      "grenade"
+    ],
+    "wofuer": "Einschlag von Granate oder Mine auf Asphalt/Pflaster. Mit losen Brocken und Schutt darum am besten.",
+    "quelle": "eigen",
+    "quellId": "explosionsspur_boden",
+    "masse": [
+      3.2,
+      3.2
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rubble",
+        "link": "https://polyhaven.com/a/rubble",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "burned_ground_01",
+        "link": "https://polyhaven.com/a/burned_ground_01",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "clean_asphalt",
+        "link": "https://polyhaven.com/a/clean_asphalt",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "einschuss_putz_01",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Einschuss Putz, groß",
+    "tags": [
+      "einschuss",
+      "einschussloch",
+      "kugel",
+      "treffer",
+      "bullet",
+      "hole",
+      "impact",
+      "putz",
+      "plaster"
+    ],
+    "wofuer": "Einzelner Treffer auf Putzfassade, Ziegel schimmert im Grund. Nicht auf Metall oder Holz.",
+    "quelle": "eigen",
+    "quellId": "einschuss_putz_01",
+    "masse": [
+      0.4,
+      0.4
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rubble",
+        "link": "https://polyhaven.com/a/rubble",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rough_concrete",
+        "link": "https://polyhaven.com/a/rough_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "white_plaster_rough_01",
+        "link": "https://polyhaven.com/a/white_plaster_rough_01",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "einschuss_putz_02",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Einschuss Putz, klein",
+    "tags": [
+      "einschuss",
+      "einschussloch",
+      "kugel",
+      "treffer",
+      "bullet",
+      "hole",
+      "impact",
+      "putz",
+      "plaster"
+    ],
+    "wofuer": "Kleinkaliber-Treffer auf Putz; mit einschuss_putz_01 mischen und drehen.",
+    "quelle": "eigen",
+    "quellId": "einschuss_putz_02",
+    "masse": [
+      0.24,
+      0.24
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rubble",
+        "link": "https://polyhaven.com/a/rubble",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rough_concrete",
+        "link": "https://polyhaven.com/a/rough_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "white_plaster_rough_01",
+        "link": "https://polyhaven.com/a/white_plaster_rough_01",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "einschuss_putz_salve",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Salve auf Putz",
+    "tags": [
+      "einschuss",
+      "einschussloch",
+      "kugel",
+      "treffer",
+      "bullet",
+      "hole",
+      "impact",
+      "putz",
+      "plaster",
+      "salve",
+      "burst"
+    ],
+    "wofuer": "Streuung um Fenster und Deckungen in einem Decal, spart viele einzelne.",
+    "quelle": "eigen",
+    "quellId": "einschuss_putz_salve",
+    "masse": [
+      1.6,
+      1.6
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rubble",
+        "link": "https://polyhaven.com/a/rubble",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rough_concrete",
+        "link": "https://polyhaven.com/a/rough_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "white_plaster_rough_01",
+        "link": "https://polyhaven.com/a/white_plaster_rough_01",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "einschuss_beton_01",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Einschuss Beton",
+    "tags": [
+      "einschuss",
+      "einschussloch",
+      "kugel",
+      "treffer",
+      "bullet",
+      "hole",
+      "impact",
+      "beton",
+      "concrete"
+    ],
+    "wofuer": "Treffer auf Beton, Bordstein, Betonsperren.",
+    "quelle": "eigen",
+    "quellId": "einschuss_beton_01",
+    "masse": [
+      0.35,
+      0.35
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rubble",
+        "link": "https://polyhaven.com/a/rubble",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rough_concrete",
+        "link": "https://polyhaven.com/a/rough_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "white_plaster_rough_01",
+        "link": "https://polyhaven.com/a/white_plaster_rough_01",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "einschuss_beton_salve",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Salve auf Beton",
+    "tags": [
+      "einschuss",
+      "einschussloch",
+      "kugel",
+      "treffer",
+      "bullet",
+      "hole",
+      "impact",
+      "beton",
+      "concrete",
+      "salve",
+      "burst"
+    ],
+    "wofuer": "Streuung auf Betonsperren und Pfeilern.",
+    "quelle": "eigen",
+    "quellId": "einschuss_beton_salve",
+    "masse": [
+      1.4,
+      1.4
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rubble",
+        "link": "https://polyhaven.com/a/rubble",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rough_concrete",
+        "link": "https://polyhaven.com/a/rough_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "white_plaster_rough_01",
+        "link": "https://polyhaven.com/a/white_plaster_rough_01",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "einschuss_metall_01",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Durchschuss Blech",
+    "tags": [
+      "einschuss",
+      "einschussloch",
+      "kugel",
+      "treffer",
+      "bullet",
+      "hole",
+      "impact",
+      "metall",
+      "blech",
+      "metal",
+      "auto"
+    ],
+    "wofuer": "Karosserie, Tore, Fässer, Schilder: blanker Kragen und dunkles Loch.",
+    "quelle": "eigen",
+    "quellId": "einschuss_metall_01",
+    "masse": [
+      0.12,
+      0.12
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rusty_metal_04",
+        "link": "https://polyhaven.com/a/rusty_metal_04",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rusty_metal_03",
+        "link": "https://polyhaven.com/a/rusty_metal_03",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "einschuss_metall_salve",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Durchschüsse Blech, Streuung",
+    "tags": [
+      "einschuss",
+      "einschussloch",
+      "kugel",
+      "treffer",
+      "bullet",
+      "hole",
+      "impact",
+      "metall",
+      "blech",
+      "metal",
+      "auto",
+      "salve"
+    ],
+    "wofuer": "Autotüren und Rolltore mit mehreren Treffern.",
+    "quelle": "eigen",
+    "quellId": "einschuss_metall_salve",
+    "masse": [
+      0.9,
+      0.9
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rusty_metal_04",
+        "link": "https://polyhaven.com/a/rusty_metal_04",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rusty_metal_03",
+        "link": "https://polyhaven.com/a/rusty_metal_03",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "einschuss_glas_01",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Durchschuss Scheibe",
+    "tags": [
+      "einschuss",
+      "einschussloch",
+      "kugel",
+      "treffer",
+      "bullet",
+      "hole",
+      "impact",
+      "glas",
+      "scheibe",
+      "glass",
+      "crack"
+    ],
+    "wofuer": "Fenster und Autoscheiben, Sprungnetz strahlt aus. Rissbild gezeichnet, Bruchkorn aus Scan.",
+    "quelle": "eigen",
+    "quellId": "einschuss_glas_01",
+    "masse": [
+      0.5,
+      0.5
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rubble",
+        "link": "https://polyhaven.com/a/rubble",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "einschuss_glas_02",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Drei Durchschüsse Scheibe",
+    "tags": [
+      "einschuss",
+      "einschussloch",
+      "kugel",
+      "treffer",
+      "bullet",
+      "hole",
+      "impact",
+      "glas",
+      "scheibe",
+      "glass",
+      "crack"
+    ],
+    "wofuer": "Windschutzscheiben und Schaufenster mit Salve.",
+    "quelle": "eigen",
+    "quellId": "einschuss_glas_02",
+    "masse": [
+      0.9,
+      0.9
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rubble",
+        "link": "https://polyhaven.com/a/rubble",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "putz_ab_gross",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Putz großflächig ab, Ziegel frei",
+    "tags": [
+      "putz",
+      "abgeplatzt",
+      "ziegel",
+      "schaden",
+      "plaster",
+      "broken",
+      "brick",
+      "damage",
+      "wand",
+      "wall"
+    ],
+    "wofuer": "Große Fehlstelle auf Gründerzeitfassaden. Ziegellagen müssen waagerecht bleiben: nicht drehen, nur spiegeln.",
+    "quelle": "eigen",
+    "quellId": "putz_ab_gross",
+    "masse": [
+      2.0,
+      2.0
+    ],
+    "flaeche": "wand",
+    "drehen": false,
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "church_bricks_02",
+        "link": "https://polyhaven.com/a/church_bricks_02",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rough_concrete",
+        "link": "https://polyhaven.com/a/rough_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "cracked_concrete_wall",
+        "link": "https://polyhaven.com/a/cracked_concrete_wall",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "putz_ab_ecke",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Putz senkrecht abgeplatzt",
+    "tags": [
+      "putz",
+      "abgeplatzt",
+      "ziegel",
+      "schaden",
+      "plaster",
+      "broken",
+      "brick",
+      "damage",
+      "wand",
+      "wall",
+      "kante",
+      "ecke"
+    ],
+    "wofuer": "Neben Fenstern, an Hausecken und Fallrohren. Nicht drehen.",
+    "quelle": "eigen",
+    "quellId": "putz_ab_ecke",
+    "masse": [
+      1.0,
+      2.0
+    ],
+    "flaeche": "wand",
+    "drehen": false,
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "red_brick_03",
+        "link": "https://polyhaven.com/a/red_brick_03",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rough_concrete",
+        "link": "https://polyhaven.com/a/rough_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "cracked_concrete_wall",
+        "link": "https://polyhaven.com/a/cracked_concrete_wall",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "putz_ab_klein",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Putzflecken klein",
+    "tags": [
+      "putz",
+      "abgeplatzt",
+      "ziegel",
+      "schaden",
+      "plaster",
+      "broken",
+      "brick",
+      "damage",
+      "wand",
+      "wall",
+      "flecken"
+    ],
+    "wofuer": "Kleine Fehlstellen zum Verteilen zwischen den großen; meist nur bis zum Unterputz.",
+    "quelle": "eigen",
+    "quellId": "putz_ab_klein",
+    "masse": [
+      1.1,
+      1.1
+    ],
+    "flaeche": "wand",
+    "drehen": false,
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "red_brick_03",
+        "link": "https://polyhaven.com/a/red_brick_03",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rough_concrete",
+        "link": "https://polyhaven.com/a/rough_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "cracked_concrete_wall",
+        "link": "https://polyhaven.com/a/cracked_concrete_wall",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "beton_ab_bewehrung",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Beton abgeplatzt, Stahl frei",
+    "tags": [
+      "beton",
+      "bewehrung",
+      "stahl",
+      "abgeplatzt",
+      "rebar",
+      "concrete",
+      "spall",
+      "wand"
+    ],
+    "wofuer": "Echte Fehlstelle aus dem Scan: Pfeiler, Brücken, Balkonunterseiten, Betonsperren. Nicht auf Ziegelwänden.",
+    "quelle": "eigen",
+    "quellId": "beton_ab_bewehrung",
+    "masse": [
+      1.5,
+      1.5
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rebar_reinforced_concrete",
+        "link": "https://polyhaven.com/a/rebar_reinforced_concrete",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "riss_asphalt_lang",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Langer Riss im Asphalt",
+    "tags": [
+      "riss",
+      "sprung",
+      "crack",
+      "fracture",
+      "asphalt",
+      "straße"
+    ],
+    "wofuer": "Längs- oder Querriss über die Fahrbahn; mehrere aneinander setzen und drehen.",
+    "quelle": "eigen",
+    "quellId": "riss_asphalt_lang",
+    "masse": [
+      0.75,
+      3.0
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "asphalt_02",
+        "link": "https://polyhaven.com/a/asphalt_02",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "riss_asphalt_netz",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Rissnetz im Belag",
+    "tags": [
+      "riss",
+      "sprung",
+      "crack",
+      "fracture",
+      "asphalt",
+      "beton",
+      "netz"
+    ],
+    "wofuer": "Ermüdeter Belag an Fahrbahnrändern und unter Kettenspuren, auch auf Betonböden.",
+    "quelle": "eigen",
+    "quellId": "riss_asphalt_netz",
+    "masse": [
+      1.8,
+      1.8
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "cracked_concrete",
+        "link": "https://polyhaven.com/a/cracked_concrete",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "riss_asphalt_fein",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Feiner Riss im Asphalt",
+    "tags": [
+      "riss",
+      "sprung",
+      "crack",
+      "fracture",
+      "asphalt",
+      "straße",
+      "fein"
+    ],
+    "wofuer": "Dünner, unterbrochener Riss zwischen den großen.",
+    "quelle": "eigen",
+    "quellId": "riss_asphalt_fein",
+    "masse": [
+      0.7,
+      2.8
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "asphalt_02",
+        "link": "https://polyhaven.com/a/asphalt_02",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "riss_wand_02",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Setzriss, verzweigt",
+    "tags": [
+      "riss",
+      "sprung",
+      "crack",
+      "fracture",
+      "putz",
+      "setzriss",
+      "wand"
+    ],
+    "wofuer": "Von Fensterecken schräg nach oben oder unten. Linienverlauf gezeichnet, Bruchkante aus Scan.",
+    "quelle": "eigen",
+    "quellId": "riss_wand_02",
+    "masse": [
+      1.0,
+      2.5
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rough_concrete",
+        "link": "https://polyhaven.com/a/rough_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "white_plaster_rough_01",
+        "link": "https://polyhaven.com/a/white_plaster_rough_01",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "pfuetze_01",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Pfütze groß",
+    "tags": [
+      "pfütze",
+      "wasser",
+      "nass",
+      "regen",
+      "puddle",
+      "water",
+      "wet",
+      "boden",
+      "ground"
+    ],
+    "wofuer": "Senken in Asphalt und Pflaster, spiegelt über die Glätte. Nur auf waagerechten Flächen.",
+    "quelle": "eigen",
+    "quellId": "pfuetze_01",
+    "masse": [
+      3.0,
+      3.0
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "road_damaged_2",
+        "link": "https://polyhaven.com/a/road_damaged_2",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "pfuetze_02",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Pfützen klein, mehrere",
+    "tags": [
+      "pfütze",
+      "wasser",
+      "nass",
+      "regen",
+      "puddle",
+      "water",
+      "wet",
+      "boden",
+      "ground"
+    ],
+    "wofuer": "Mehrere kleine Lachen, zum Verteilen zwischen großen.",
+    "quelle": "eigen",
+    "quellId": "pfuetze_02",
+    "masse": [
+      2.4,
+      2.4
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "damaged_concrete_floor_03",
+        "link": "https://polyhaven.com/a/damaged_concrete_floor_03",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "pfuetze_bordstein",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Rinnsal am Bordstein",
+    "tags": [
+      "pfütze",
+      "wasser",
+      "nass",
+      "regen",
+      "puddle",
+      "water",
+      "wet",
+      "boden",
+      "ground",
+      "bordstein",
+      "rinne",
+      "curb"
+    ],
+    "wofuer": "Lang und schmal für Rinnstein und Spurrillen; auch in Reifenspuren.",
+    "quelle": "eigen",
+    "quellId": "pfuetze_bordstein",
+    "masse": [
+      4.0,
+      1.0
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "dirty_concrete",
+        "link": "https://polyhaven.com/a/dirty_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "road_damaged_2",
+        "link": "https://polyhaven.com/a/road_damaged_2",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "oelfleck_01",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Ölfleck frisch",
+    "tags": [
+      "öl",
+      "ölfleck",
+      "werkstatt",
+      "oil",
+      "stain",
+      "leak",
+      "boden",
+      "ground"
+    ],
+    "wofuer": "Unter Motoren, in Werkstätten, Tankstellen; die Mitte glänzt noch.",
+    "quelle": "eigen",
+    "quellId": "oelfleck_01",
+    "masse": [
+      1.2,
+      1.2
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "dirty_concrete",
+        "link": "https://polyhaven.com/a/dirty_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "clean_asphalt",
+        "link": "https://polyhaven.com/a/clean_asphalt",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "oelfleck_02",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Öltropfen, eingetrocknet",
+    "tags": [
+      "öl",
+      "ölfleck",
+      "werkstatt",
+      "oil",
+      "stain",
+      "leak",
+      "boden",
+      "ground",
+      "tropfen",
+      "drops"
+    ],
+    "wofuer": "Parkplätze und Boxengasse: viele kleine alte Tropfen.",
+    "quelle": "eigen",
+    "quellId": "oelfleck_02",
+    "masse": [
+      1.4,
+      1.4
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "dirty_concrete",
+        "link": "https://polyhaven.com/a/dirty_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "clean_asphalt",
+        "link": "https://polyhaven.com/a/clean_asphalt",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "reifen_gerade",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Reifenspur gerade",
+    "tags": [
+      "reifen",
+      "reifenspur",
+      "spur",
+      "gummi",
+      "tire",
+      "tyre",
+      "track",
+      "skid",
+      "asphalt",
+      "straße",
+      "rallye"
+    ],
+    "wofuer": "Eine Radspur auf Asphalt, längs endlos; für Autos doppelt mit etwa 1,45 m Abstand.",
+    "quelle": "eigen",
+    "quellId": "reifen_gerade",
+    "masse": [
+      0.5,
+      4.0
+    ],
+    "flaeche": "boden",
+    "kachelt": "y",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "clean_asphalt",
+        "link": "https://polyhaven.com/a/clean_asphalt",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "dirty_concrete",
+        "link": "https://polyhaven.com/a/dirty_concrete",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "bremsspur",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Bremsspur blockiert",
+    "tags": [
+      "reifen",
+      "reifenspur",
+      "spur",
+      "gummi",
+      "tire",
+      "tyre",
+      "track",
+      "skid",
+      "asphalt",
+      "straße",
+      "rallye",
+      "bremsspur",
+      "brake"
+    ],
+    "wofuer": "Vollbremsung vor Kurven und Unfallstellen; Anfang zart, Ende hart. Paarweise setzen.",
+    "quelle": "eigen",
+    "quellId": "bremsspur",
+    "masse": [
+      0.5,
+      5.0
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "clean_asphalt",
+        "link": "https://polyhaven.com/a/clean_asphalt",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "dirty_concrete",
+        "link": "https://polyhaven.com/a/dirty_concrete",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "reifen_kurve",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Driftspur Kurve, zwei Räder",
+    "tags": [
+      "reifen",
+      "reifenspur",
+      "spur",
+      "gummi",
+      "tire",
+      "tyre",
+      "track",
+      "skid",
+      "asphalt",
+      "straße",
+      "rallye",
+      "drift",
+      "kurve",
+      "donut"
+    ],
+    "wofuer": "Viertelkreis mit 3,7 m Außenradius, Kurveninneres unten links. Rallye-Kehren, Straßenkampf mit Autos.",
+    "quelle": "eigen",
+    "quellId": "reifen_kurve",
+    "masse": [
+      5.0,
+      5.0
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "clean_asphalt",
+        "link": "https://polyhaven.com/a/clean_asphalt",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "dirty_concrete",
+        "link": "https://polyhaven.com/a/dirty_concrete",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "reifen_erde",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Reifenspur in Erde",
+    "tags": [
+      "reifen",
+      "reifenspur",
+      "schlamm",
+      "erde",
+      "profil",
+      "tire",
+      "track",
+      "mud",
+      "dirt",
+      "offroad",
+      "motocross",
+      "rallye"
+    ],
+    "wofuer": "Stollenprofil in weichem Boden, längs endlos. Nicht auf Asphalt (dort reifen_gerade).",
+    "quelle": "eigen",
+    "quellId": "reifen_erde",
+    "masse": [
+      0.6,
+      2.4
+    ],
+    "flaeche": "boden",
+    "kachelt": "y",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "brown_mud",
+        "link": "https://polyhaven.com/a/brown_mud",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "schlammspritzer",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Schlammspritzer",
+    "tags": [
+      "schlamm",
+      "spritzer",
+      "dreck",
+      "mud",
+      "splash",
+      "splatter",
+      "rallye",
+      "motocross",
+      "auto"
+    ],
+    "wofuer": "Auf Banden, Autos, Mauern neben der Strecke; frei drehen.",
+    "quelle": "eigen",
+    "quellId": "schlammspritzer",
+    "masse": [
+      1.4,
+      1.4
+    ],
+    "flaeche": "wand",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "brown_mud",
+        "link": "https://polyhaven.com/a/brown_mud",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "laub_01",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Laub verstreut",
+    "tags": [
+      "laub",
+      "blätter",
+      "herbst",
+      "leaves",
+      "autumn",
+      "fall",
+      "boden"
+    ],
+    "wofuer": "Einzelne Blätter auf Gehweg und Waldweg; drehen und mit laub_02 mischen.",
+    "quelle": "eigen",
+    "quellId": "laub_01",
+    "masse": [
+      1.6,
+      1.6
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "leaves_forest_ground",
+        "link": "https://polyhaven.com/a/leaves_forest_ground",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "laub_02",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Laub angehäuft, länglich",
+    "tags": [
+      "laub",
+      "blätter",
+      "herbst",
+      "leaves",
+      "autumn",
+      "fall",
+      "boden",
+      "bordstein",
+      "verwehung"
+    ],
+    "wofuer": "Angewehtes Laub entlang Bordstein und Mauern.",
+    "quelle": "eigen",
+    "quellId": "laub_02",
+    "masse": [
+      2.4,
+      0.8
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "leaves_forest_ground",
+        "link": "https://polyhaven.com/a/leaves_forest_ground",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "kies_kante",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Kies- und Schuttkante",
+    "tags": [
+      "kante",
+      "rand",
+      "verwehung",
+      "bordstein",
+      "edge",
+      "drift",
+      "boden",
+      "ground",
+      "kies",
+      "schutt",
+      "gravel"
+    ],
+    "wofuer": "Entlang von Mauern, Bordsteinen, Streckenrändern; dichte Seite an die Wand, waagerecht endlos.",
+    "quelle": "eigen",
+    "quellId": "kies_kante",
+    "masse": [
+      4.0,
+      1.0
+    ],
+    "flaeche": "boden",
+    "kachelt": "x",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "concrete_debris",
+        "link": "https://polyhaven.com/a/concrete_debris",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "staub_kante",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Staubverwehung",
+    "tags": [
+      "kante",
+      "rand",
+      "verwehung",
+      "bordstein",
+      "edge",
+      "drift",
+      "boden",
+      "ground",
+      "staub",
+      "sand",
+      "dust"
+    ],
+    "wofuer": "Weicher Sand- und Staubsaum am Übergang Wand/Boden oder Fahrbahnrand, waagerecht endlos.",
+    "quelle": "eigen",
+    "quellId": "staub_kante",
+    "masse": [
+      4.2,
+      1.05
+    ],
+    "flaeche": "boden",
+    "kachelt": "x",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "sandy_gravel",
+        "link": "https://polyhaven.com/a/sandy_gravel",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "markierung_linie",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Fahrbahnlinie abgenutzt",
+    "tags": [
+      "markierung",
+      "fahrbahn",
+      "straße",
+      "linie",
+      "farbe",
+      "road",
+      "marking",
+      "line",
+      "paint"
+    ],
+    "wofuer": "Rand- und Mittellinie 12 cm breit, längs endlos.",
+    "quelle": "eigen",
+    "quellId": "markierung_linie",
+    "masse": [
+      0.25,
+      2.0
+    ],
+    "flaeche": "boden",
+    "kachelt": "y",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "concrete_floor_painted",
+        "link": "https://polyhaven.com/a/concrete_floor_painted",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "clean_asphalt",
+        "link": "https://polyhaven.com/a/clean_asphalt",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "markierung_balken",
+    "art": "decal",
+    "gruppe": "decals",
+    "name": "Zebrabalken abgenutzt",
+    "tags": [
+      "markierung",
+      "fahrbahn",
+      "straße",
+      "linie",
+      "farbe",
+      "road",
+      "marking",
+      "line",
+      "paint",
+      "zebrastreifen",
+      "crosswalk"
+    ],
+    "wofuer": "Ein Balken eines Zebrastreifens (50 cm) oder Haltelinie; Abstand 50 cm.",
+    "quelle": "eigen",
+    "quellId": "markierung_balken",
+    "masse": [
+      0.62,
+      3.1
+    ],
+    "flaeche": "boden",
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "concrete_floor_painted",
+        "link": "https://polyhaven.com/a/concrete_floor_painted",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "clean_asphalt",
+        "link": "https://polyhaven.com/a/clean_asphalt",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "beton_fein",
+    "art": "detail",
+    "gruppe": "detail",
+    "name": "Detail Beton fein",
+    "tags": [
+      "beton",
+      "concrete",
+      "fein",
+      "pore"
+    ],
+    "wofuer": "Für Beton, Estrich, Bordstein; Kachelmaß etwa 30 cm.",
+    "quelle": "eigen",
+    "quellId": "beton_fein",
+    "kachelMeter": 0.3,
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rough_concrete",
+        "link": "https://polyhaven.com/a/rough_concrete",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "putz_koernig",
+    "art": "detail",
+    "gruppe": "detail",
+    "name": "Detail Putz körnig",
+    "tags": [
+      "putz",
+      "plaster",
+      "korn",
+      "wand"
+    ],
+    "wofuer": "Für Fassadenputz und Innenwände.",
+    "quelle": "eigen",
+    "quellId": "putz_koernig",
+    "kachelMeter": 0.3,
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "white_plaster_rough_01",
+        "link": "https://polyhaven.com/a/white_plaster_rough_01",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "ziegel_poren",
+    "art": "detail",
+    "gruppe": "detail",
+    "name": "Detail Ziegel Poren",
+    "tags": [
+      "ziegel",
+      "brick",
+      "poren",
+      "ton"
+    ],
+    "wofuer": "Für Ziegel und Dachziegel; nur Steinflächen, keine Fugen.",
+    "quelle": "eigen",
+    "quellId": "ziegel_poren",
+    "kachelMeter": 0.15,
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "red_brick_03",
+        "link": "https://polyhaven.com/a/red_brick_03",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "asphalt_korn",
+    "art": "detail",
+    "gruppe": "detail",
+    "name": "Detail Asphalt Korn",
+    "tags": [
+      "asphalt",
+      "straße",
+      "road",
+      "korn",
+      "splitt"
+    ],
+    "wofuer": "Für Straßen und Rennstrecken.",
+    "quelle": "eigen",
+    "quellId": "asphalt_korn",
+    "kachelMeter": 0.4,
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "clean_asphalt",
+        "link": "https://polyhaven.com/a/clean_asphalt",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "metall_kratzer",
+    "art": "detail",
+    "gruppe": "detail",
+    "name": "Detail Metall Kratzer",
+    "tags": [
+      "metall",
+      "metal",
+      "kratzer",
+      "scratches",
+      "lack"
+    ],
+    "wofuer": "Für Blech, Lack, Waffen, Geländer. Kratzer gezeichnet, Grundkorn aus Scan.",
+    "quelle": "eigen",
+    "quellId": "metall_kratzer",
+    "kachelMeter": 0.3,
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "blue_metal_plate",
+        "link": "https://polyhaven.com/a/blue_metal_plate",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "holz_faser",
+    "art": "detail",
+    "gruppe": "detail",
+    "name": "Detail Holzfaser",
+    "tags": [
+      "holz",
+      "wood",
+      "faser",
+      "maserung"
+    ],
+    "wofuer": "Für Bretter und Balken; Faser läuft senkrecht (V).",
+    "quelle": "eigen",
+    "quellId": "holz_faser",
+    "kachelMeter": 0.15,
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rough_wood",
+        "link": "https://polyhaven.com/a/rough_wood",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "stoff_gewebe",
+    "art": "detail",
+    "gruppe": "detail",
+    "name": "Detail Gewebe",
+    "tags": [
+      "stoff",
+      "gewebe",
+      "fabric",
+      "leinen",
+      "jute",
+      "sack"
+    ],
+    "wofuer": "Für Kleidung, Planen, Sandsäcke, Vorhänge.",
+    "quelle": "eigen",
+    "quellId": "stoff_gewebe",
+    "kachelMeter": 0.09,
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "hessian_230",
+        "link": "https://polyhaven.com/a/hessian_230",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "erde_krume",
+    "art": "detail",
+    "gruppe": "detail",
+    "name": "Detail Erde krümelig",
+    "tags": [
+      "erde",
+      "boden",
+      "soil",
+      "dirt",
+      "krume",
+      "motocross"
+    ],
+    "wofuer": "Für Erde, Schlamm, Feldwege.",
+    "quelle": "eigen",
+    "quellId": "erde_krume",
+    "kachelMeter": 0.4,
+    "autoren": [
+      "Spielwerk (eigene Arbeit aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "brown_mud",
+        "link": "https://polyhaven.com/a/brown_mud",
+        "lizenz": "CC0"
+      }
+    ]
+  }
+]
