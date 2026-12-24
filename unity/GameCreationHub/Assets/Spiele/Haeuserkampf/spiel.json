@@ -1,0 +1,11 @@
+{
+  "title": "Häuserkampf",
+  "pitch": "Straßenkampf in einer belagerten Stadt. Bisher: die Straße aus Mission 1 zum Herumlaufen.",
+  "genre": "Ego-Shooter",
+  "szene": "Assets/Erzeugt/Strasse.unity",
+  "bild": "vorschau.jpg",
+  "programm": "Build/Haeuserkampf/Haeuserkampf",
+  "szeneBauen": "Strasse.Bauen",
+  "bauen": "Strasse.Programm",
+  "fotos": "Strasse.Bilder"
+}

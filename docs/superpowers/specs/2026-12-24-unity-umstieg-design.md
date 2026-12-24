@@ -58,23 +58,26 @@ Passt etwas nicht in 60 Minuten, wird es vorher in Etappen geteilt.
 
 ## 6. Reihenfolge
 
-| Schritt | Ergebnis | Weiter, wenn |
+Von j am 24.12. neu festgelegt: erst Hub und Motocross, dann Pause. Alles darunter wartet, bis j sich meldet.
+
+| Schritt | Ergebnis | Stand |
 |---|---|---|
-| 0. Einrichten | Unity CLI, Editor 6.3, leere HDRP-Szene mit Bild | Editor läuft stabil, mindestens 15 GB bleiben frei |
-| 1. Straße | Mission 1 bei Abendlicht, Bilder neben dem Browser-Stand | j findet es klar besser |
-| 2. Mission 1 spielbar | Laufen, Gewehr, fünf KORDON-Typen, Ziele, Gegenangriff | j findet das Schießgefühl gut |
-| 3. Hub | Unity-Spiele starten, „Neues Spiel“ legt ein Unity-Spiel an | – |
-| 4. Häuserkampf komplett | Alle Missionen, Waffen, Aufsätze | – |
-| 5. Pass 17 (Rallye), Falllinie (MTB), MX & Trackbuilding (Motocross) | Von j am 24.12. direkt nach dem Häuserkampf gewünscht. Zuerst eine gemeinsame Basis für Gelände und Fahrphysik, dann ein Spiel nach dem anderen | – |
-| 6. Straßenrausch | Gleicher Code wie Häuserkampf, Combo-Regeln | – |
-| 7. Nachtflut, Schrott-Derby, Sternensprung | Rest | – |
+| 0. Einrichten | Unity CLI, Editor 6.3, HDRP | fertig |
+| 1. Häuserkampf-Straße | Mission 1 bei Abendlicht, begehbar | fertig, 65–80 Bilder/s in Full HD (`docs/bilder/unity/`) |
+| 2. Hub | Unity-Spiele starten, neu anlegen und im Chat ändern | in Arbeit (Hub-Thread) |
+| 3. Motocross | Etappe 1 Fahrgefühl, Etappe 2 Grafik, Staub, Ton. Strecke aus `tools/unity/export-motocross.mjs` | in Arbeit |
+| **Pause** | | |
+| 4. Mission 1 spielbar | Laufen, Gewehr, fünf KORDON-Typen, Ziele, Gegenangriff; bessere Autos und Trümmer | wartet |
+| 5. Häuserkampf komplett | Alle Missionen, Waffen, Aufsätze | wartet |
+| 6. Pass 17 (Rallye), Falllinie (MTB) | auf der Gelände- und Fahrbasis aus Motocross | wartet |
+| 7. Straßenrausch, Nachtflut, Schrott-Derby, Sternensprung | Rest | wartet |
 
 Jede Browser-Version bleibt spielbar, bis ihr Ersatz da ist. Die Gegner bleiben in Art und Verhalten, wie sie sind, bis j etwas anderes sagt.
 
-## 7. Hub (Schritt 3)
+## 7. Hub (Schritt 2)
 
 - Die Bibliothek zeigt beide Sorten. Ein Unity-Spiel öffnet ein eigenes Fenster statt der Vorschau.
-- „Neues Spiel“ legt einen Ordner in `Assets/Spiele/` und eine Startszene an. Bis Schritt 3 legt der Hub weiter Browser-Spiele an.
+- „Neues Spiel“ legt einen Ordner in `Assets/Spiele/` und eine Startszene an. Bis dahin legt der Hub weiter Browser-Spiele an.
 - Zeitrahmen und Qualitätsprüfung aus Abschnitt 5 gelten auch für Aufträge im Hub.
 - „Fertig“ kommt erst, wenn das Projekt baut und Claude Bilder der Szene angesehen hat.
 - Die Regler (`tune`) schreiben in die JSON-Werte, die das Spiel liest.

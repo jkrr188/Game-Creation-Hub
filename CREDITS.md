@@ -101,3 +101,37 @@ Kürzel im Spec: `lib:<id>`. Fotos/Scans von Poly Haven (https://polyhaven.com),
 - Old Tyre von MP (CC0, https://polyhaven.com/a/old_tyre) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/altreifen/
 - Fir Tree 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_tree_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
 - Fir Sapling Medium von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_sapling_medium) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
+
+
+## Unity-Fassung Häuserkampf (`unity/GameCreationHub/Assets/Spiele/Haeuserkampf/`)
+
+Modelle, Böden, Schäden und Himmel (alles CC0, Ordner `CC0/`, maschinenlesbar in `CC0/herkunft.json`):
+- `asphalt_02` „Asphalt 02“ – Poly Haven von Rob Tuytel – CC0 – https://polyhaven.com/a/asphalt_02
+- `cobblestone_05` „Cobblestone 05“ – Poly Haven von Rob Tuytel – CC0 – https://polyhaven.com/a/cobblestone_05
+- `plastered_wall_03` „Plastered Wall 03“ – Poly Haven von Rob Tuytel – CC0 – https://polyhaven.com/a/plastered_wall_03
+- `painted_plaster_wall` „Painted Plaster Wall“ – Poly Haven von Amal Kumar – CC0 – https://polyhaven.com/a/painted_plaster_wall
+- `broken_brick_wall` „Broken Brick Wall“ – Poly Haven von Amal Kumar – CC0 – https://polyhaven.com/a/broken_brick_wall
+- `concrete_debris` „Concrete Debris“ – Poly Haven von Amal Kumar – CC0 – https://polyhaven.com/a/concrete_debris
+- `damaged_plaster` „Damaged Plaster“ – Poly Haven von Amal Kumar – CC0 – https://polyhaven.com/a/damaged_plaster
+- `concrete_road_barrier` „Concrete Road Barrier“ – Poly Haven von Amal Kumar – CC0 – https://polyhaven.com/a/concrete_road_barrier
+- `concrete_road_barrier_02` „Concrete Road Barrier 02“ – Poly Haven von Amal Kumar – CC0 – https://polyhaven.com/a/concrete_road_barrier_02
+- `metal_trash_can` „Metal Trash Can“ – Poly Haven von GurJas Studios – CC0 – https://polyhaven.com/a/metal_trash_can
+- `water_manhole_cover` „Water Manhole Cover“ – Poly Haven von Raunox – CC0 – https://polyhaven.com/a/water_manhole_cover
+- `old_tyre` „Old Tyre“ – Poly Haven von MP – CC0 – https://polyhaven.com/a/old_tyre
+- `utility_box_01` „Utility Box 01“ – Poly Haven von James Ray Cock – CC0 – https://polyhaven.com/a/utility_box_01
+- `utility_box_02` „Utility Box 02“ – Poly Haven von James Ray Cock – CC0 – https://polyhaven.com/a/utility_box_02
+- `trashbag` „Trashbag“ – Poly Haven von Benny Weimer – CC0 – https://polyhaven.com/a/trashbag
+- `barrel_03` „Barrel 03“ – Poly Haven von Serhii Khromov – CC0 – https://polyhaven.com/a/barrel_03
+- `wooden_military_crate` „Wooden Military Crate“ – Poly Haven von Prabhjinder Singh – CC0 – https://polyhaven.com/a/wooden_military_crate
+- `covered_car` „Covered Car“ – Poly Haven von MP – CC0 – https://polyhaven.com/a/covered_car
+- `belfast_sunset_puresky` „Belfast Sunset (Pure Sky)“ – Poly Haven von Greg Zaal, Dimitrios Savva, Jarod Guest – CC0 – https://polyhaven.com/a/belfast_sunset_puresky
+- `AsphaltDamage001` „AsphaltDamage001“ – ambientCG von Lennart Demes – CC0 – https://ambientcg.com/a/AsphaltDamage001
+
+Autos (CC0, Nozich auf Sketchfab, Ordner `CC0/autos/`, im Editor umgebaut: Schriftzüge entfernt, neue Materialien, Beulen, Brandschäden):
+- `kleinwagen_a.glb` „Peugeot 205 GTi 1.6 (1984)“ – Nozich – CC0 – https://sketchfab.com/3d-models/54788c2293df4f6ba5f51c17336c893d
+- `kleinwagen_b.glb` „Volkswagen Golf Mk1 GTI 1.6 (1976)“ – Nozich – CC0 – https://sketchfab.com/3d-models/cf7574440ab9462f94fe50a491c884f0
+- `limousine_a.glb` „Renault 12 Toros Sedan (1989)“ – Nozich – CC0 – https://sketchfab.com/3d-models/aff16ccc5954483784224bc4d776eccf
+- `limousine_b.glb` „Tofaş Şahin (Fiat 131)“ – Nozich – CC0 – https://sketchfab.com/3d-models/b659e65f80bb4cf38c6756b7cc9ee244
+- `klein.glb` „Renault 5 (1972)“ – Nozich – CC0 – https://sketchfab.com/3d-models/04355f610a4f4d01a0c85773c6018ab4
+
+Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, Feuer) in `Texturen/`: erzeugt mit `tools/unity/texturen.py` – CC0. Häuser, Sandsäcke, Barrikaden, Laternen, Mannschaftswagen: eigener Code in `Editor/`, MIT.

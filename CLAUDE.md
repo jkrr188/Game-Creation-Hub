@@ -19,7 +19,8 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 ## Unity-Umstieg (ab 24.12.2026)
 - Alle Spiele und neue Spiele gehen nach Unity 6.3 LTS mit HDRP, Plan und Reihenfolge: `docs/superpowers/specs/2026-12-24-unity-umstieg-design.md`. Browser-Spiele bleiben, bis ihr Ersatz da ist.
 - Ein Unity-Projekt für alle Spiele: `unity/GameCreationHub/`. Claude steuert den Editor mit der kostenlosen Unity CLI (`unity eval`, `unity test`, `unity build`).
-- `node tools/unity/export-haeuserkampf.mjs` schreibt Straße, Waffen, Gegner und Missionen nach `unity/GameCreationHub/Assets/Daten/haeuserkampf/` (Meter, X = Ost, Z = Nord); nach Änderungen am Häuserkampf neu laufen lassen. Test `tests/unity.mjs`.
+- `node tools/unity/export-haeuserkampf.mjs` schreibt Straße, Waffen, Gegner und Missionen nach `unity/GameCreationHub/Assets/Daten/haeuserkampf/` (Meter, X = Ost, Z = Nord); nach Änderungen am Häuserkampf neu laufen lassen. Ebenso `export-motocross.mjs` (Strecke, Höhenkarte 0,5 m, Fahrwerte → `Assets/Daten/motocross/`) nach Änderungen an `games/dreckflug-mx` oder `src/kit/moto/strecke.js`. Test `tests/unity.mjs`.
+- Bauen, Bilder, Bildrate ohne Fenster: `unity/README.md`. Freies Material für Motocross: `Assets/Spiele/motocross/Material/liste.json`; Motorklang: `Assets/Basis/Ton/`.
 
 ## Spiel bauen oder ändern – zuerst lesen
 **Lies zuerst `docs/kit-api.md` und das passende Rezept in `docs/rezepte/`; `src/kit` nur bei Bedarf.**
