@@ -23,7 +23,7 @@ namespace Spiele.__NAMENSRAUM__
         {
             wand = Rep.Oberflaeche("__WAND__", tiefe: true);
             // Glatter Werkstein für Säulen, Bogen und Stufen: Bruchstein-Mauerwerk sähe dort falsch aus.
-            stein = Rep.Oberflaeche("beton_rissig", 0.75f, new Color(0.86f, 0.82f, 0.74f), name: "Werkstein");
+            stein = Rep.Oberflaeche("beton_rissig", 0.75f, new Color(1f, 0.96f, 0.89f), name: "Werkstein");
             platten = Rep.Oberflaeche("beton_abgeplatzt", 0.9f, new Color(0.66f, 0.65f, 0.62f), name: "Wegplatten");
             metall = Bau.Farbe("Dunkles Metall", new Color(0.09f, 0.08f, 0.075f), 0.55f, 1f);
             glut = Bau.Farbe("Glut", new Color(1f, 0.42f, 0.12f), 0.2f, 0f, 14000f);

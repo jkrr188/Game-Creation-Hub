@@ -38,4 +38,9 @@ Fehler in `Assets/Basis/Repertoire` und `Assets/Basis/Hub` nicht selbst ändern,
 | Spiel | Offen |
 |---|---|
 | Rallye | Felsplatten in der Wand an der Schotter-Kuppe stehen wie Regale heraus: dort weglassen oder tief einlassen (`Landschaft`, `Gewaechs.Wand`), sonst `rep:felswand_hoch`. Zuschauer durch die besseren Körper aus `Basis/Figuren` ersetzen (nah), Rückspiegel mit kleinem echten Bild oder dunkler Spiegelung, Aufkleber am Tankdeckel verschieben |
-| Häuserkampf | Autos und Trümmer: `rep:` Schutthaufen, Betonbrocken, rissiger Putz; Wracks aus `Basis/Modelle` |
+| Häuserkampf | Autos und Trümmer: `rep:` Schutthaufen, Betonbrocken, rissiger Putz; Wracks aus `Basis/Modelle`. Polizeiauto (m2) und PKW nah: Lack, Schmutz, Scheiben, Scheinwerfer und Fugen, heute glatte weiße Fläche. Ball aus Brettern in m4: Plane dahinter einfarbig. Räume am Tag heller (Fensterlicht), MP-Schaft beim Zielen kleiner im Bild |
+| Nachtflut | Wald zu dünn und gleich: dichte Gruppen aus `rep:`-Bäumen in 3 bis 4 Arten und Größen mit Unterholz, Insel soll nach Küste aussehen (Meer und Strand vom Start aus sichtbar). Horde in mittlerer Entfernung besser vom Boden absetzen (Mondkante). Unbedingt 60 Bilder/s mit 40 Infizierten halten |
+| Sternensprung | Abendrot und Dämmerung: Farbstich zurücknehmen, damit Grün, Pip und Sterne eigene Farben behalten. Ferne Wolkenballen plastischer |
+| Schrott-Derby | Innenspiegel mit kleinem echten Bild (halbe Bildrate reicht), Boden im Schatten von oben heller |
+| MTB | Bildrate im dichten Wald, dunkler Weg im Kehrenwald, Boden ganz nah, Retro-Stil |
+| Alle | Über Full HD rechnet der Hub kleiner und setzt hoch (`HubAufloesung`). Einmal Häuserkampf in allen vier Stilen und Rallye mit `-hubSchaerfe 67` ansehen: Kanten in Comic und Neon müssen genau auf den Dingen liegen, Anzeige scharf |
