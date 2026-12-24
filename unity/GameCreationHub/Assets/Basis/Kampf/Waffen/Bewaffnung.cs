@@ -319,6 +319,29 @@ namespace Kampf
                 : id is "mg" or "raketenwerfer" ? .7f
                 : id is "scharfschuetze" or "dmr" ? .85f
                 : 1; // schwere Waffen klingen tiefer
+            float ladezeit = logik.s.w.reload; // eigene Handgriffe, Zeiten wie in EgoRechnung
+            switch (id, nr)
+            {
+                case ("mg", 0):
+                    Klang("deckelauf", .55f);
+                    Klang("raus", .55f, .12f * ladezeit, k);
+                    return;
+                case ("mg", 2):
+                    Klang("deckelzu", .6f);
+                    return;
+                case ("raketenwerfer", 0):
+                    Klang("griff", .5f, 0, k);
+                    return;
+                case ("raketenwerfer", 1):
+                    Klang("einschub", .6f);
+                    return;
+                case ("scharfschuetze", 1):
+                    Klang("rein", .55f, 0, k);
+                    Klang("kammer", .55f, .16f * ladezeit, k);
+                    return;
+                case ("scharfschuetze", 2):
+                    return; // steckt schon im Repetieren
+            }
             Klang(
                 nr switch
                 {

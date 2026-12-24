@@ -31,3 +31,4 @@ unity/*/Assets/Basis/Repertoire/Eigen/**/*_ausgestanzt.png
 unity/*/Assets/Basis/Repertoire/Eigen/**/*_ausgestanzt.png.meta
 unity/werkzeuge/**/bin/
 unity/werkzeuge/**/obj/
+__pycache__/

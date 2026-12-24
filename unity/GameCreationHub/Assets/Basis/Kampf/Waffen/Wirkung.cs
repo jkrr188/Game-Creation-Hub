@@ -142,12 +142,14 @@ namespace Kampf
         {
             var o = new GameObject("Loch") { layer = Ebene.LOSE };
             o.transform.SetParent(transform, false);
+            o.SetActive(false); // ohne Material meldet der Decal beim Anlegen einen Fehler
             var d = o.AddComponent<DecalProjector>();
             d.material = m;
             d.size = Vector3.one * .1f;
             d.pivot = new Vector3(0, 0, .5f);
             d.drawDistance = 70;
             d.enabled = false;
+            o.SetActive(true);
             return new Loch { d = d, t = o.transform };
         }
 

@@ -207,7 +207,6 @@ namespace Kampf
             Z(m.spannhebel, r.spannZ);
             Z(m.verschluss, r.verschlussZ);
             Z(m.schlitten, r.schlittenZ);
-            Z(m.rakete, r.raketeZ);
             if (m.kammer)
             {
                 float w = r.kammerDreh,
@@ -216,7 +215,12 @@ namespace Kampf
                 m.kammer.localPosition = new Vector3(Mathf.Sin(w) * y, y - Mathf.Cos(w) * y, r.kammerZ);
             }
             if (m.rakete)
+            {
                 Sicht(m.rakete, r.raketeDa);
+                Lege(m.rakete, r.rakete);
+            }
+            if (m.deckel)
+                Lege(m.deckel, r.deckel);
             if (m.granate)
                 Sicht(m.granate, r.granateDa);
             if (m.patrone)
