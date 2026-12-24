@@ -135,7 +135,7 @@
 .kostenreihe { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; }
 .kosten { flex-direction: row; align-items: center; margin-left: 4px; margin-right: 4px; height: 30px; flex-shrink: 0; }
 .raster { width: 104px; justify-content: flex-start; }
-.raster > .kosten { width: 48px; margin-left: 2px; margin-right: 2px; }
+.raster > .kosten { width: 49px; margin-left: 1px; margin-right: 1px; }
 .kostenicon { width: 22px; height: 22px; margin-right: 4px; }
 .kostenzahl { font-size: 23px; height: 30px; margin-top: -3px; -unity-text-align: middle-left; }
 .kurs { font-size: 24px; color: rgb(208, 188, 148); }

@@ -19,7 +19,9 @@ namespace Spiele.Inselreiche
 
         Camera kamera;
         DepthOfField schaerfe;
-        float fernAn = 21f, fernVoll = 32f;
+        float fernAn = 21f, fernVoll = 32f, istKlar;
+        /// <summary>Hinten nichts verwischen. Lichtfiguren haben keine Tiefe, sonst werden sie so unscharf wie die Wand dahinter.</summary>
+        [System.NonSerialized] public bool klar;
         float seite, dreh, kipp, nah = 1f;
         float istAzimut, istNeigung = 44f, istWeit = 24f, traege = 3.2f;
         Vector3 istZiel;
@@ -67,7 +69,7 @@ namespace Spiele.Inselreiche
 
         /// <summary>Näher heran an diesen Ort, bis <see cref="Loese"/>.</summary>
         public void Blick(Vector3 ort, float weit, float neigung = 44f) { fokus = ort; fokusWeit = weit; fokusNeigung = neigung; }
-        public void Loese() { fokus = null; }
+        public void Loese() { fokus = null; klar = false; }
         /// <summary>Langsam um die Insel kreisen (Titel, Ende). Grad je Sekunde, 0 = aus.</summary>
         public void Kreise(float gradJeSekunde) { kreisen = gradJeSekunde; }
         /// <summary>Kurze Erschütterung, zum Beispiel beim Drachengebrüll.</summary>
@@ -123,8 +125,9 @@ namespace Spiele.Inselreiche
                 // Nahaufnahmen: Was angeschaut wird, bleibt scharf
                 schaerfe.nearFocusStart.Override(istWeit * 0.15f);
                 schaerfe.nearFocusEnd.Override(istWeit * 0.45f);
-                schaerfe.farFocusStart.Override(istWeit + (fernAn - Weit) / Mathf.Max(0.05f, s));
-                schaerfe.farFocusEnd.Override(istWeit + (fernVoll - Weit) / Mathf.Max(0.05f, s));
+                istKlar = Mathf.MoveTowards(istKlar, klar ? 60f : 0f, dt * 120f);
+                schaerfe.farFocusStart.Override(istWeit + istKlar + (fernAn - Weit) / Mathf.Max(0.05f, s));
+                schaerfe.farFocusEnd.Override(istWeit + istKlar + (fernVoll - Weit) / Mathf.Max(0.05f, s));
             }
         }
     }
