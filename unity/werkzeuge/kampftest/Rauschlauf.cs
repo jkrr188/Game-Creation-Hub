@@ -124,7 +124,25 @@ static class Rauschlauf
         S1();
         S2();
         S3();
+        Console.WriteLine("\nDURCHGESPIELT (echte Köpfe als Gegner, Bot als Spieler)");
+        Durchspielen();
         Szene.Leere();
+    }
+
+    /// Einsatzlauf schickt den Bot über das echte Wegenetz: Jeder Einsatz muss auf jeder Schwierigkeit zu schaffen sein
+    static void Durchspielen()
+    {
+        var w = KampfDaten.GegnerW;
+        for (int stufe = 0; stufe < 3; stufe++)
+            foreach (string id in new[] { "m5", "m6", "s1", "s2", "s3" })
+            {
+                var e = new Einsatzlauf(daten + "/haeuserkampf", id, w, stufe, 21 + stufe, null, id[0] == 's' ? 7 : 5);
+                e.Laufe(480);
+                bool gut = e.ergebnis is { geschafft: true };
+                string zeiten = string.Join(", ", e.zeiten.Select(z => $"{z.Key} {z.Value:0} s"));
+                P(gut, $"{id} {w.stufen[stufe].id}: {(gut ? "geschafft" : e.ergebnis?.text ?? "hängt bei " + e.M.Kette.Aktuell?.werte.id + ", Bot " + e.SpielerOrt)} · {zeiten} · {e.gestellt} Gegner, höchstens {e.meiste} zugleich");
+                P(e.inWand == 0, $"{id} {w.stufen[stufe].id}: niemand steckt in einer Wand ({e.inWand} Schritte)");
+            }
     }
 
     static void ComboRechnung()

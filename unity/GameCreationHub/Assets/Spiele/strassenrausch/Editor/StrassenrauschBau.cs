@@ -21,25 +21,21 @@ public static class StrassenrauschBau
     public static void Bauen()
     {
         Directory.CreateDirectory(AUS);
+        Strasse.Vorbereiten("Netze_Rausch"); // eigene Netz-Datei: Die vom Häuserkampf bleibt heil
         for (int i = 0; i < IDS.Length; i++)
         {
             var uhr = System.Diagnostics.Stopwatch.StartNew();
-            Strassenbau(IDS[i]);
+            Strasse.Einsatz(IDS[i]);
             Umbauen(IDS[i]);
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), SZENEN[i]);
             Debug.Log($"RAUSCH {IDS[i]} fertig in {uhr.Elapsed.TotalSeconds:0} s: {SZENEN[i]}");
         }
-        Liste();
+        Strasse.Fertig();
+        Liste(); // danach, Fertig trägt die Häuserkampf-Szenen ein
         AssetDatabase.SaveAssets();
         EditorSceneManager.OpenScene(SZENEN[0]);
     }
     static void Liste() => EditorBuildSettings.scenes = SZENEN.Where(File.Exists).Select(s => new EditorBuildSettingsScene(s, true)).ToArray();
-
-    /// Straße dieses Einsatzes bauen und offen lassen
-    static void Strassenbau(string id)
-    {
-        Strasse.Bauen();
-    }
 
     /// Aus der gebauten Häuserkampf-Szene wird Straßenrausch: gleicher Shooter, anderer Ablauf
     static void Umbauen(string id)
