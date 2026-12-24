@@ -169,7 +169,7 @@ function mischeBoden(m, style, base, X) {
   if (fein && X.grund) c = c.mul(mix(vec3(1), grob(X.grund, (X.rg || 1) * 0.17), 0.6))
   if (echt && X.wiese && !lowDetail) {
     const w = smoothstep(-0.35, 0.4, mx_noise_float(positionWorld.mul(0.03)).add(mx_noise_float(positionWorld.mul(0.17)).mul(0.35)))
-    c = c.mul(mix(vec3(2.6, 1.75, 1.2), vec3(1.6, 1.4, 1), w))
+    c = c.mul(mix(vec3(1.95, 1.5, 0.85), vec3(1.1, 1.24, 0.62), w)) // trocken: strohig, satt: kräftiges Wiesengrün
   } else if (echt && X.wiese) c = c.mul(mix(vec3(2.5, 1.7, 1.05), vec3(1.3, 1.2, 0.85), smoothstep(-0.4, 0.45, mx_noise_float(positionWorld.mul(0.09))))) // Niedrig: ein Rauschen für trockene und satte Flecken
   if (echt && X.wiese && X.grund) c = c.mul(mix(vec3(1), grob(X.grund, X.rg || 1), lowDetail ? 0.9 : 0.45)) // das Wiesen-Bild ist flau: mehr Kontrast zwischen Halmen und Boden
   if (echt && X.dirt) c = mix(c, bild(X.dirt, X.rd, X.hell || 1, [0.2, 0.12, 0.07]), a.z)
@@ -213,7 +213,8 @@ function laubMaterial(m, style, base, { map, laub, vertexColors }) {
   }
   if (base === 'realistic' && laub.licht && !lowDetail) {
     const gegen = pow(saturate(dot(positionWorld.sub(cameraPosition).normalize(), sonneRichtung)), 5)
-    const farbe = vertexColors ? materialColor.rgb.mul(attribute('color', 'vec3')) : materialColor.rgb
+    const blatt = texture(map, uv()).rgb.mul(vec3(3.6, 3.9, 2.2)) // Durchlicht hat die Farbe des Blatts, nicht Weiß: sonst wird Laub gegen die Sonne milchig
+    const farbe = (vertexColors ? materialColor.rgb.mul(attribute('color', 'vec3')) : materialColor.rgb).mul(blatt)
     m.emissiveNode = (m.emissiveNode || materialEmissive).add(farbe.mul(sonneFarbe).mul(gegen).mul(laub.licht))
   }
 }
@@ -363,8 +364,9 @@ export function makeMaterial(style, role, opts = {}) {
 }
 
 const skyCache = {}
-function skyTexture(style) {
-  const key = style === 'noir' ? 'realistic' : STYLES[style] ? style : styleBase(style)
+// berge = das Spiel hat ein echtes Bergpanorama (ctx.berge): Retro malt dann keine Berge in den Himmel, das Abendrot steht höher dahinter
+function skyTexture(style, berge = false) {
+  const key = berge && style === 'retro' ? 'retro_frei' : style === 'noir' ? 'realistic' : STYLES[style] ? style : styleBase(style)
   const painted = key === 'gemalt'
   if (skyCache[key]) return skyCache[key]
   const c = document.createElement('canvas'); c.width = 2048; c.height = 1024
@@ -378,6 +380,7 @@ function skyTexture(style) {
     comic: [[0, '#1c6fd6'], [0.26, '#3fa6f5'], [0.4, '#8fd0f8'], [0.47, '#ffe0a8'], [0.5, '#ffc87a'], [1, '#c98f5a']],
     aquarell: [[0, '#a9c9dc'], [0.5, '#f3ecdc'], [1, '#d9c89a']],
     retro: [[0, '#1a1850'], [0.2, '#1a1850'], [0.2, '#2c2a78'], [0.32, '#2c2a78'], [0.32, '#4a3f98'], [0.41, '#4a3f98'], [0.41, '#7a5aa8'], [0.46, '#7a5aa8'], [0.46, '#c07a9a'], [0.5, '#f0b080'], [0.5, '#3a5a30'], [1, '#2a4020']],
+    retro_frei: [[0, '#1e1c60'], [0.16, '#1e1c60'], [0.16, '#33328c'], [0.27, '#33328c'], [0.27, '#5a4cae'], [0.35, '#5a4cae'], [0.35, '#8e66b8'], [0.41, '#8e66b8'], [0.41, '#d07f9c'], [0.45, '#d98c98'], [0.45, '#f0a883'], [0.5, '#f8c890'], [0.5, '#3a5a30'], [1, '#2a4020']],
     neon: [[0, '#07040f'], [0.32, '#1a0b33'], [0.46, '#5a1a6e'], [0.5, '#ff4fa8'], [0.505, '#1a0f2e'], [1, '#0a0614']],
     toon: [[0, '#48b5f0'], [0.5, '#cdeffd'], [1, '#e9c46a']],
     goldstunde: [[0, '#1d2f5a'], [0.28, '#4a5f8f'], [0.4, '#c88a6a'], [0.47, '#ffb070'], [0.5, '#ffe2a0'], [0.52, '#6a4a32'], [1, '#2a1f18']],
@@ -434,9 +437,9 @@ function skyTexture(style) {
     const s = g.createRadialGradient(150, 112, 0, 150, 112, 60); s.addColorStop(0, 'rgba(255,236,214,.95)'); s.addColorStop(1, 'rgba(255,236,214,0)')
     g.fillStyle = s; g.fillRect(80, 50, 140, 80)
     for (const [col, h, n] of [['#b9c8d8', 22, 9], ['#a3b8c8', 14, 13]]) { g.fillStyle = col; g.beginPath(); g.moveTo(0, 128); for (let i = 0; i <= n; i++) g.lineTo(i * 512 / n, 128 - (i % 2 ? h * (0.6 + rnd() * 0.6) : h * 0.2)); g.lineTo(512, 128); g.fill() }
-  } else if (key === 'retro') { // Sterne + gepixelte Berge
+  } else if (key === 'retro' || key === 'retro_frei') { // Sterne + gepixelte Berge
     for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + rnd() * 0.5})`; g.fillRect(Math.floor(rnd() * 512), Math.floor(rnd() * 70), 1, 1) }
-    g.fillStyle = '#2a2050'; for (let x = 0; x < 512; x += 4) { const h = 6 + Math.abs(Math.sin(x * 0.03) * 14 + Math.sin(x * 0.011) * 8); g.fillRect(x, 128 - h, 4, h) }
+    if (key === 'retro') { g.fillStyle = '#2a2050'; for (let x = 0; x < 512; x += 4) { const h = 6 + Math.abs(Math.sin(x * 0.03) * 14 + Math.sin(x * 0.011) * 8); g.fillRect(x, 128 - h, 4, h) } }
   } else if (painted) { // gemalter Himmel: Pinselstriche
     for (let i = 0; i < 900; i++) { const y = rnd() * 120, l = 6 + rnd() * 18, v = 200 + rnd() * 55; g.strokeStyle = `rgba(${v},${v - 10 * rnd()},${v - 30 * (y / 128)},.18)`; g.lineWidth = 1 + rnd() * 3; const x = rnd() * 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y + (rnd() - 0.5) * 3); g.stroke() }
   }
@@ -478,7 +481,8 @@ function fogOf(scene, low, end) {
   return fogNode(col, k)
 }
 // Dunstwand an der Sichtgrenze: Ring um die Kamera in Nebelfarbe, nach oben in den Himmel auslaufend. Versteckt die Schnittkante.
-function mistRing(scene, end) {
+// hoch = Höhe der Wand (world.light.wand, 1): kleiner = der Fuß ferner Berge bleibt sichtbar
+function mistRing(scene, end, hoch = 1) {
   const old = scene.userData.mist
   if (old) { scene.remove(old); old.geometry.dispose(); old.material.dispose(); scene.userData.mist = null }
   scene.userData.drawEnd = end || 0
@@ -486,7 +490,7 @@ function mistRing(scene, end) {
   const R = end * 0.985, lo = -0.3 * R, hi = 0.17 * R
   const m = new THREE.MeshBasicNodeMaterial({ color: scene.fog.color, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false })
   m.positionNode = positionLocal.add(cameraPosition)
-  m.opacityNode = float(1).sub(smoothstep(0.035 * R, 0.16 * R, positionGeometry.y))
+  m.opacityNode = float(1).sub(smoothstep(0.035 * R * hoch, 0.16 * R * hoch, positionGeometry.y))
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(R, R, hi - lo, 64, 1, true).translate(0, (hi + lo) / 2, 0), m)
   ring.name = 'dunstwand'; ring.frustumCulled = false; ring.renderOrder = -10; ring.raycast = () => { } // vor allen anderen durchsichtigen Teilen malen
   scene.add(ring); scene.userData.mist = ring
@@ -505,6 +509,7 @@ function dropCsm(l) {
 let ps1Aktiv = false // Retro läuft gerade als PS1-Shooter (ctx.ps1)
 let activeStyle = 'realistic', lowDetail = false // lowDetail: Stufe Niedrig → keine Rausch-Effekte auf Oberflächen (teuer je Pixel)
 export const currentStyle = () => activeStyle
+export const wenigDetail = () => lowDetail // Stufe Niedrig: eigene Knoten (matOpts.nodes) lassen dann ihre feinen Rauschen weg
 // Kamera je Stil (Miniatur: höher, steiler – Blick wie auf eine Modell-Landschaft). h = Faktor Höhe, pitch = zusätzliche Neigung (rad)
 const NOCAM = { h: 1, pitch: 0 }
 export const styleCam = () => STYLES[activeStyle]?.cam || NOCAM
@@ -561,7 +566,7 @@ export function applyStyle(ctx, style, quality = 'high') {
     // rotateY (Grad): Himmel drehen, damit das Sonnenleuchten im HDRI zur Sonne (world.light.azimuth) passt
     const ry = (sky.rotateY || 0) * Math.PI / 180
     scene.backgroundRotation?.set(0, ry, 0); scene.environmentRotation?.set(0, ry, 0)
-  } else { scene.background = skyTexture(style); scene.backgroundIntensity = 1; scene.backgroundRotation?.set(0, 0, 0); scene.environmentRotation?.set(0, 0, 0) }
+  } else { scene.background = skyTexture(style, ctx.berge); scene.backgroundIntensity = 1; scene.backgroundRotation?.set(0, 0, 0); scene.environmentRotation?.set(0, 0, 0) }
   scene.backgroundBlurriness = 0
   if (ps1) { // Tageszeit statt immer Abendlila; der Nebel hat die Farbe des Horizonts und liegt hinter der Kampfentfernung
     sun.intensity = ps1.sonne[0]; sun.color.set(ps1.sonne[1]); hemi.intensity = ps1.himmel[0]; hemi.color.set(ps1.himmel[1]); hemi.groundColor.set(ps1.himmel[2])
@@ -599,7 +604,8 @@ export function applyStyle(ctx, style, quality = 'high') {
   // Sichtgrenze in Metern (ctx.noCut: Bau-Ansichten von oben sehen immer alles)
   const end = PREFS.draw < 600 && !ctx.noCut ? Math.max(60, PREFS.draw) : 0
   scene.fogNode = lowFog || end ? fogOf(scene, lowFog, end) : null
-  mistRing(scene, end)
+  mistRing(scene, end, L.wand ?? 1)
+  scene.userData.bild = L.kontrast || L.saettigung ? { kontrast: L.kontrast || 1, saettigung: L.saettigung || 1 } : null // Entwicklung des Bilds je Strecke (nur Realistisch), liest post.js
   if (ps1 && !end && !ctx.noCut && scene.fog?.isFog) scene.userData.drawEnd = scene.fog.far // hinter dem Nebel nichts mehr malen
   // Kaskaden-Schatten (große Welten): drei Schattenkarten, nah scharf, fern grob. Nur WebGPU-Renderer (auch WebGL2-Ersatz).
   if (shadows && pick(PREFS.csm, false)) {

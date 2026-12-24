@@ -1,8 +1,10 @@
 // Natur für die Motocross-Strecken: Fichten, Laubbäume, Birken, Büsche und Gras aus Karten mit gemalten Zweigen, Blättern und Halmen.
-// Ein einziges Bild (1024²) trägt alle Pflanzen, die Rinde und die fernen Baum-Bilder: wenige Materialien, wenige Draw-Calls.
+// Ein einziges Bild (2048²) trägt alle Pflanzen, die Rinde und die fernen Baum-Bilder: wenige Materialien, wenige Draw-Calls.
 // Nah stehen echte Äste (2–3 Fassungen je Art), fern drei gekreuzte Bilder. Alles entsteht erst beim Aufruf (Tests laden die Datei ohne Browser).
 import * as THREE from 'three/webgpu'
-import { attribute, float, materialColor, materialRoughness, mix, mx_noise_float, positionWorld, smoothstep, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, float, materialColor, materialRoughness, max, mix, mx_noise_float, normalMap as normalBild, normalWorld, positionGeometry, positionView, positionWorld, smoothstep, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { PREFS } from '../prefs.js'
+import { wenigDetail } from '../styles.js'
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -12,7 +14,7 @@ const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / 
 const noise = new ImprovedNoise()
 
 // ---------- Das Bild ----------
-const BILD = 1024
+const BILD = 1024, SCHARF = 2 // gezeichnet und gerechnet in 1024er-Einheiten, das Bild selbst ist SCHARF-mal so groß
 // Felder [x, y, Breite, Höhe]. ast/schneeast wachsen von links nach rechts, alles andere von unten nach oben
 const FELD = {
   ast: [0, 0, 512, 256], laub: [512, 0, 256, 256], birke: [768, 0, 256, 256],
@@ -25,14 +27,14 @@ function male(c) {
   const r = zufall(1907), hsl = (h, s, l, a = 1) => `hsla(${h.toFixed(0)},${s.toFixed(0)}%,${l.toFixed(0)}%,${a})`
   const feld = (name, fn) => { const [x, y, w, h] = FELD[name]; c.save(); c.beginPath(); c.rect(x + 1, y + 1, w - 2, h - 2); c.clip(); c.translate(x, y); fn(w, h); c.restore() }
   const strich = (x, y, x2, y2, b, f) => { c.strokeStyle = f; c.lineWidth = b; c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke() }
-  const nadel = (hell, weiss, k = 1) => r() < weiss ? hsl(212, 28, (84 + r() * 13) * Math.min(1, 0.55 + 0.45 * k)) : hsl(90 + r() * 32, 22 + r() * 15, (17 + hell * 17 + r() * 9) * k)
+  const nadel = (hell, weiss, k = 1) => r() < weiss ? hsl(212, 28, (84 + r() * 13) * Math.min(1, 0.55 + 0.45 * k)) : hsl(84 + r() * 34, 26 + r() * 18, (13 + hell * 15 + r() * 8) * k) // Fichtengrün wie auf Fotos: dunkel, Spitzen heller
   // Nadelzweig: Holz in der Mitte, Nadeln schräg nach vorn auf beiden Seiten
-  const zweig = (x, y, w, len, nl, weiss = 0, dicht = 2.6, hell = 1) => { // hell = Helligkeit des ganzen Zweigs
+  const zweig = (x, y, w, len, nl, weiss = 0, dicht = 1.7, hell = 1) => { // hell = Helligkeit des ganzen Zweigs
     const cx = Math.cos(w), cy = Math.sin(w)
     strich(x, y, x + cx * len, y + cy * len, 2.2, hsl(26, 26, 20))
     for (let s = 0; s < len; s += dicht) for (const sd of [-1, 1]) {
       const t = s / len, a = w + sd * (0.62 + r() * 0.5), l = nl * (0.75 + r() * 0.45) * (1 - 0.45 * t), px = x + cx * s, py = y + cy * s
-      strich(px, py, px + Math.cos(a) * l, py + Math.sin(a) * l, 1.5 + r() * 0.8, nadel(0.35 + 0.65 * t, weiss * (1.15 - t), hell))
+      strich(px, py, px + Math.cos(a) * l, py + Math.sin(a) * l, 1 + r() * 0.7, nadel(0.35 + 0.65 * t, weiss * (1.15 - t), hell))
     }
   }
   const ast = weiss => (w, h) => {
@@ -64,17 +66,17 @@ function male(c) {
   const wiese = (n, f, ls = 1) => (w, h) => {
     for (let i = 0; i < n; i++) { const x = w * (0.1 + 0.8 * r()), rand = 1 - ((x / w - 0.5) * 1.5) ** 2; halm(x, h, h * (0.4 + 0.56 * r()) * (0.6 + 0.4 * rand), (x / w - 0.5) * w * 0.38 + (r() - 0.5) * 44, (3.1 + r() * 3.2) * ls, f(i / n)) }
   }
-  const gruen = t => hsl(64 + r() * 28, 34 + r() * 14, 17 + 29 * t + r() * 10) // hinten dunkel, vorn hell: einzelne Halme heben sich ab
+  const gruen = t => r() < 0.09 ? hsl(44 + r() * 12, 34 + r() * 12, 30 + 22 * t) : hsl(70 + r() * 28, 38 + r() * 18, 11 + 25 * t + r() * 9) // hinten dunkel, vorn hell, dazwischen einzelne trockene Halme
 
   feld('ast', ast(0)); feld('schneeast', ast(0.72))
-  feld('laub', buschel({ n: 330, l: 30, b: 9, h: 76, hs: 26, s: 34, li: 17, ls: 23, r0: 104 }))
-  feld('birke', buschel({ n: 250, l: 21, b: 7.5, h: 64, hs: 22, s: 40, li: 24, ls: 25, r0: 106 }))
+  feld('laub', buschel({ n: 470, l: 25, b: 7.5, h: 74, hs: 30, s: 36, li: 12, ls: 20, r0: 104 }))
+  feld('birke', buschel({ n: 360, l: 18, b: 6.4, h: 62, hs: 26, s: 42, li: 18, ls: 23, r0: 106 }))
   feld('gras', (w, h) => {
-    wiese(50, gruen)(w, h)
+    wiese(92, gruen, 0.62)(w, h)
     for (let i = 0; i < 6; i++) { const x = w * (0.2 + 0.6 * r()), hh = h * (0.72 + r() * 0.24), k = (x / w - 0.5) * 70; halm(x, h, hh, k, 1.3, hsl(58, 34, 46)); for (let j = 0; j < 9; j++) blatt(x + k * (1 - j * 0.03), h - hh + j * 4, -1.57 + (j % 2 ? 0.5 : -0.5), 8, 2.4, 50, 34, 52) }
   })
   feld('blumen', (w, h) => {
-    wiese(34, gruen)(w, h)
+    wiese(60, gruen, 0.65)(w, h)
     for (let i = 0; i < 13; i++) {
       const x = w * (0.14 + 0.72 * r()), hh = h * (0.42 + r() * 0.48), k = (x / w - 0.5) * 60, art = i % 3, X = x + k, Y = h - hh; halm(x, h, hh, k, 1.7, hsl(88, 34, 30))
       if (art === 0) { for (let j = 0; j < 9; j++) blatt(X, Y, j * 0.7, 14, 4, 48, 14, 90); c.fillStyle = hsl(46, 88, 52); c.beginPath(); c.arc(X, Y, 4.6, 0, 7); c.fill() } // Margerite
@@ -82,7 +84,7 @@ function male(c) {
       else for (let j = 0; j < 14; j++) blatt(X + (r() - 0.5) * 10, Y + j * 3.2, -1.57 + (r() - 0.5) * 2.4, 9, 3, 272 + r() * 26, 38, 50 + r() * 12) // Salbei
     }
   })
-  feld('duerr', wiese(38, t => hsl(34 + r() * 14, 34 + r() * 14, 33 + 24 * t + r() * 8), 0.8))
+  feld('duerr', wiese(56,t => hsl(34 + r() * 14, 34 + r() * 14, 27 + 25 * t + r() * 8), 0.6))
   feld('rinde', (w, h) => {
     c.fillStyle = hsl(24, 20, 24); c.fillRect(0, 0, w, h)
     for (let i = 0; i < 420; i++) { const x = r() * w, y = r() * h, l = 8 + r() * 34, d = r() < 0.55; strich(x, y, x + (r() - 0.5) * 6, y + l, 1 + r() * 2.6, d ? hsl(22, 24, 10 + r() * 7, 0.8) : hsl(27, 18, 32 + r() * 15, 0.7)) }
@@ -124,34 +126,36 @@ function male(c) {
       }
     }
   }
-  feld('laubFern', krone({ stamm: hsl(24, 22, 20), breit: 15, ballen: [[0.5, 0.3, 0.33], [0.3, 0.42, 0.25], [0.71, 0.42, 0.25], [0.5, 0.15, 0.22], [0.5, 0.48, 0.27]], l: 12, b: 4.4, hh: 76, hs: 26, s: 34, li: 16, ls: 27, n: 460 }))
-  feld('birkeFern', krone({ stamm: hsl(44, 12, 80), breit: 8, ballen: [[0.5, 0.17, 0.2], [0.42, 0.33, 0.25], [0.6, 0.38, 0.25], [0.48, 0.52, 0.25]], l: 9, b: 3.2, hh: 64, hs: 22, s: 38, li: 24, ls: 28, n: 250 }))
+  feld('laubFern', krone({ stamm: hsl(24, 22, 20), breit: 15, ballen: [[0.5, 0.3, 0.33], [0.3, 0.42, 0.25], [0.71, 0.42, 0.25], [0.5, 0.15, 0.22], [0.5, 0.48, 0.27]], l: 12, b: 4.4, hh: 76, hs: 26, s: 36, li: 12, ls: 22, n: 460 }))
+  feld('birkeFern', krone({ stamm: hsl(44, 12, 80), breit: 8, ballen: [[0.5, 0.17, 0.2], [0.42, 0.33, 0.25], [0.6, 0.38, 0.25], [0.48, 0.52, 0.25]], l: 9, b: 3.2, hh: 64, hs: 22, s: 40, li: 18, ls: 25, n: 250 }))
 }
 
 let bild = null
 /** Das gemeinsame Pflanzen-Bild. Durchsichtige Pixel tragen die Mittelwert-Farbe ihres Felds, sonst bekämen ferne Blätter dunkle Säume. */
 export function pflanzenBild() {
   if (bild) return bild
-  const k = document.createElement('canvas'); k.width = k.height = BILD
-  const c = k.getContext('2d', { willReadFrequently: true }); male(c)
-  const D = c.getImageData(0, 0, BILD, BILD), d = D.data
-  for (const [x, y, w, h] of Object.values(FELD)) {
+  const P = BILD * SCHARF, k = document.createElement('canvas'); k.width = k.height = P
+  const c = k.getContext('2d', { willReadFrequently: true }); c.scale(SCHARF, SCHARF); male(c)
+  const D = c.getImageData(0, 0, P, P), d = D.data
+  for (const [x, y, w, h] of Object.values(FELD).map(f => f.map(v => v * SCHARF))) {
     let R = 0, G = 0, B = 0, n = 0
-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const q = (j * BILD + i) * 4; if (d[q + 3] > 200) { R += d[q]; G += d[q + 1]; B += d[q + 2]; n++ } }
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const q = (j * P + i) * 4; if (d[q + 3] > 200) { R += d[q]; G += d[q + 1]; B += d[q + 2]; n++ } }
     if (!n) continue
     R /= n; G /= n; B /= n
-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const q = (j * BILD + i) * 4, a = d[q + 3] / 255; if (a < 1) { d[q] = d[q] * a + R * (1 - a); d[q + 1] = d[q + 1] * a + G * (1 - a); d[q + 2] = d[q + 2] * a + B * (1 - a) } }
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const q = (j * P + i) * 4, a = d[q + 3] / 255; if (a < 1) { d[q] = d[q] * a + R * (1 - a); d[q + 1] = d[q + 1] * a + G * (1 - a); d[q + 2] = d[q + 2] * a + B * (1 - a) } }
   }
-  bild = new THREE.DataTexture(new Uint8Array(d.buffer.slice(0)), BILD, BILD)
+  bild = new THREE.DataTexture(new Uint8Array(d.buffer.slice(0)), P, P)
   bild.colorSpace = THREE.SRGBColorSpace; bild.generateMipmaps = true; bild.minFilter = THREE.LinearMipmapLinearFilter; bild.magFilter = THREE.LinearFilter; bild.anisotropy = 8; bild.needsUpdate = true
   return bild
 }
 
 /** matOpts für eine Pflanze (role 'tree'). art: 'fichte' | 'laub' | 'birke' | 'busch' | 'gras'; sinkt = Entfernung (m), ab der Gras im Boden verschwindet */
 export function pflanzenMaterial(art, { color = 0xffffff, sinkt = null } = {}) {
-  const L = { fichte: { wind: 0.07, hoch: 1 / 7.6, licht: 0.05 }, laub: { wind: 0.1, hoch: 1 / 6, licht: 0.11 }, birke: { wind: 0.16, hoch: 1 / 6.6, licht: 0.13 }, busch: { wind: 0.05, hoch: 0.8, licht: 0.1 }, gras: { wind: 0.07, hoch: 2, licht: 0.14, schnitt: 0.38, dicht: 0.13 } }[art] || {}
-  return { color, map: pflanzenBild(), vertexColors: true, laub: { ...L, sinkt } }
+  const L = { fichte: { wind: 0.07, hoch: 1 / 7.6, licht: 0.08, dicht: 0.17 }, laub: { wind: 0.1, hoch: 1 / 6, licht: 0.2, dicht: 0.17 }, birke: { wind: 0.16, hoch: 1 / 6.6, licht: 0.24, dicht: 0.17 }, busch: { wind: 0.05, hoch: 0.8, licht: 0.18, dicht: 0.17 }, gras: { wind: 0.07, hoch: 2, licht: 0.26, schnitt: 0.36, dicht: 0.12 } }[art] || {}
+  return { color, map: pflanzenBild(), vertexColors: true, laub: { ...L, sinkt }, nodes: heller }
 }
+// Das Bild ist so dunkel wie echtes Laub. Stile ohne Fotolicht (Retro, Toon, Low-Poly) brauchen es kräftiger, sonst versinken die Bäume im Dunkeln
+const heller = (m, style, base) => { if (base !== 'realistic') m.color.multiplyScalar(1.6) }
 
 // ---------- Netze ----------
 function netz() {
@@ -193,12 +197,13 @@ function netz() {
 
 /** Fichte, 7,6 m hoch: Astquirle aus je zwei gekippten Zweig-Karten, unten hängend, oben aufrecht. schnee = beladene Äste */
 export function fichte(seed = 1, schnee = false) {
-  const r = zufall(seed * 131), B = netz(), H = 7.6, n = 14, zelle = schnee ? 'schneeast' : 'ast', schlank = 0.9 + r() * 0.22
+  const r = zufall(seed * 131), B = netz(), H = 7.6, n = 20, zelle = schnee ? 'schneeast' : 'ast', schlank = 0.9 + r() * 0.22
   B.stamm('rinde', [[-1.3, 0.25], [1.2, 0.19], [4, 0.12], [7.1, 0.03]])
   for (let j = 0; j < n; j++) {
-    const t = j / (n - 1), y = 0.8 + (H - 1.45) * t ** 0.94, R = (1.95 * (1 - t) ** 0.82 + 0.26) * schlank, k = Math.round(7 - 2.4 * t), hang = 0.42 - 0.75 * t
+    const t = j / (n - 1), y = 0.8 + (H - 1.45) * t ** 0.94, R = (1.95 * (1 - t) ** 0.82 + 0.26) * schlank * (0.82 + r() * 0.32), k = Math.round(6.6 - 2.2 * t), hang = 0.42 - 0.75 * t // jeder Quirl anders weit: unruhiger Umriss statt Kegel
     for (let i = 0; i < k; i++) {
-      const a = i / k * 6.283 + j * 2.4 + r() * 0.5, L = R * (0.78 + r() * 0.36), h = hang + (r() - 0.5) * 0.2, sx = Math.sin(a), cz = Math.cos(a), w = L * 0.3 + 0.1, nn = norm([sx, 0.75, cz]), y0 = y + (r() - 0.5) * 0.24
+      if (r() < 0.07) continue // fehlende Äste
+      const a = i / k * 6.283 + j * 2.4 + r() * 0.5, L = R * (0.72 + r() * 0.46), h = hang + (r() - 0.5) * 0.26, sx = Math.sin(a), cz = Math.cos(a), w = L * 0.27 + 0.1, nn = norm([sx, 0.75, cz]), y0 = y + (r() - 0.5) * 0.24
       const bis = [sx * L * Math.cos(h), y0 - L * Math.sin(h), cz * L * Math.cos(h)]
       for (const kipp of [-0.62, 0.62]) { const q = Math.cos(kipp) * w, o = Math.sin(kipp) * w; B.karte(zelle, [sx * 0.04, y0, cz * 0.04], bis, [cz * q, o, -sx * q], nn, (p, s) => (0.42 + 0.58 * s) * (0.72 + 0.28 * clamp(p[1] / H, 0, 1)), { teile: 2, bogen: 0.09 * L }) }
     }
@@ -257,7 +262,7 @@ export function felsForm(seed = 1, fein = 3) {
   for (let i = 0; i < p.count; i++) {
     const v = [p.getX(i), p.getY(i), p.getZ(i)]; let k = 1
     for (const f of flaechen) { const s = v[0] * f.n[0] + v[1] * f.n[1] + v[2] * f.n[2]; if (s * k > f.d) k = f.d / s } // Kugel an Ebenen abschneiden = Bruchkanten
-    k *= 1 + 0.13 * noise.noise(v[0] * 2.3 + seed, v[1] * 2.3, v[2] * 2.3) + 0.05 * noise.noise(v[0] * 7, v[1] * 7 + seed, v[2] * 7)
+    k *= 1 + 0.13 * noise.noise(v[0] * 2.3 + seed, v[1] * 2.3, v[2] * 2.3) + 0.05 * noise.noise(v[0] * 7, v[1] * 7 + seed, v[2] * 7) + (fein > 4 ? 0.028 * noise.noise(v[0] * 17, v[1] * 26 + seed, v[2] * 17) : 0) // feine Schichten nur, wo das Netz sie zeigen kann
     p.setXYZ(i, v[0] * k * 1.35, Math.max(-0.45, v[1] * k), v[2] * k * 1.12)
   }
   g = g.toNonIndexed(); g.computeVertexNormals()
@@ -288,16 +293,40 @@ export function wolkenBild() {
   return wolke
 }
 
+// Belag auf Felsen (linear): oben Moos bzw. Staub, unten die Erde, in der sie stecken
+const BELAG = { alpen: [[0.075, 0.09, 0.028], [0.11, 0.075, 0.045]], wald: [[0.05, 0.095, 0.02], [0.07, 0.05, 0.032]], grube: [[0.36, 0.16, 0.085], [0.27, 0.105, 0.055]] }
+/** Felsen in Realistisch (matOpts.nodes): Moos oder Staub auf den Oberseiten, Erde am Fuß. ort = 'alpen' | 'wald' | 'grube' */
+export function felsNodes(ort = 'alpen') {
+  const [oben, unten] = BELAG[ort] || BELAG.alpen
+  return (m, style, base) => {
+    if (base !== 'realistic' || wenigDetail()) return
+    const grob = mx_noise_float(positionWorld.mul(1.7)), fein = mx_noise_float(positionWorld.mul(9))
+    const auf = smoothstep(0.4, 0.85, normalWorld.y.add(grob.mul(0.5)).add(fein.mul(0.25))).mul(0.8), fuss = float(1).sub(smoothstep(0, 0.34, positionGeometry.y.add(grob.mul(0.14)).add(fein.mul(0.06)))).mul(0.85)
+    const c = (m.colorNode || materialColor).rgb.mul(fein.mul(0.22).add(grob.mul(0.18)).add(1))
+    m.colorNode = vec4(mix(mix(c, vec3(...oben).mul(fein.mul(0.5).add(1)), auf), vec3(...unten).mul(fein.mul(0.3).add(1)), fuss), 1)
+    m.roughnessNode = mix(m.roughnessNode || materialRoughness, float(0.95), max(auf, fuss))
+  }
+}
+
 /** Fahrbahn in Realistisch (matOpts.nodes): große Flecken aus feuchter und trockener Erde, zweite Kachelgröße gegen Wiederholung.
- *  Feuchte Rillen (dunkle Vertex-Farbe) glänzen leicht, lose helle Erde bleibt matt. */
-export function fahrbahnNodes(map, r) {
+ *  Rillen (dunkle Vertex-Farbe) sind nass und glänzen, lose helle Erde bleibt matt. relief = Relief-Bild: kommt nah noch einmal feiner dazu.
+ *  naesse (track.nass) = 0 staubtrocken … 1 frisch gewässert */
+export function fahrbahnNodes(map, r, relief = null, naesse = 0.5) {
   return (m, style, base) => {
     if (base !== 'realistic' || !m.normalMap && !m.map) return
     const fleck = smoothstep(-0.3, 0.45, mx_noise_float(positionWorld.mul(0.11)).add(mx_noise_float(positionWorld.mul(0.6)).mul(0.35)))
     const grob = texture(map, uv().mul(r * 0.23)).rgb.div(texture(map, vec2(0.5, 0.5)).level(16).rgb.max(0.02)).clamp(0.55, 1.6)
-    const feucht = float(1).sub(smoothstep(0.5, 0.86, attribute('color', 'vec3').r)).mul(float(1).sub(fleck.mul(0.6)))
-    m.colorNode = vec4((m.colorNode || materialColor).rgb.mul(mix(vec3(1), grob, 0.55)).mul(mix(vec3(0.84, 0.82, 0.8), vec3(1.1, 1.08, 1.04), fleck)), 1)
-    m.roughnessNode = (m.roughnessNode || materialRoughness).mul(float(1).sub(feucht.mul(0.42))).clamp(0.3, 1)
+    // Wasser sammelt sich in den Rillen und in feuchten Flecken; Rauschen franst den Rand aus
+    const rinne = float(1).sub(smoothstep(0.5, 0.95, attribute('color', 'vec3').r)), wasser = rinne.mul(0.8).add(float(1).sub(fleck).mul(0.42)).add(mx_noise_float(positionWorld.mul(2.3)).mul(0.2)).mul(Math.min(1.4, 0.35 + 0.65 * naesse))
+    const feucht = smoothstep(0.12, 0.7, wasser), nass = smoothstep(0.58, 0.98, wasser)
+    m.colorNode = vec4((m.colorNode || materialColor).rgb.mul(mix(vec3(1), grob, 0.6)).mul(mix(vec3(1.12, 1.14, 1.14), vec3(0.76, 0.76, 0.76), feucht)).mul(mix(float(1), float(0.74), nass)), 1)
+    m.roughnessNode = mix((m.roughnessNode || materialRoughness).mul(float(1).sub(feucht.mul(0.3))), float(0.2), nass.mul(0.85)).clamp(0.16, 1)
+    if (relief && m.normalMap) {
+      const n = k => texture(relief, uv().mul(k)).rgb, nah = float(1).sub(smoothstep(6, 28, positionView.length())), N = n(r)
+      const xy = N.xy.add(n(r * 4.3).xy.sub(0.5).mul(nah.mul(0.85))).add(n(r * 0.27).xy.sub(0.5).mul(0.55)) // Krümel ganz nah, große Mulden für die Weite
+      m.normalMap = null
+      m.normalNode = normalBild(mix(vec3(xy, N.z), vec3(0.5, 0.5, 1), nass.mul(0.5)), vec2(1, 1).mul(Math.max(0, PREFS.relief ?? 1))) // Wasser füllt die feinen Poren
+    }
   }
 }
 

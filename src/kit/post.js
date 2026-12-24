@@ -380,8 +380,9 @@ export function createPost(renderer, scene, camera) {
     const light = R === 1 && !photo.on && P.look === 'auto' // Mittel: nur dezenter Look, keine Vignette/Korn
     const film = photo.on || pick(P.grain, R >= 2) // Filmkorn + Vignette
     const t = +P.temp || 0, ti = +P.tint || 0
-    u.sat.value = (light ? 1 + (g.sat - 1) * 0.5 : g.sat) * P.saturation
-    u.con.value = (light ? 1 + (g.con - 1) * 0.5 : g.con) * P.contrast
+    const bild = scene.userData.bild // world.light.kontrast / saettigung: Entwicklung je Strecke, nur Realistisch (applyStyle)
+    u.sat.value = (light ? 1 + (g.sat - 1) * 0.5 : g.sat) * P.saturation * (bild?.saettigung ?? 1)
+    u.con.value = (light ? 1 + (g.con - 1) * 0.5 : g.con) * P.contrast * (bild?.kontrast ?? 1)
     u.tint.value.set(g.tint[0] * (1 + 0.12 * t) * (1 + 0.05 * ti), g.tint[1] * (1 + 0.02 * t) * (1 - 0.09 * ti), g.tint[2] * (1 - 0.12 * t) * (1 + 0.05 * ti))
     u.lo.value.set(...g.lo); u.hi.value.set(...g.hi); u.lift.value = g.lift || 0
     u.vig.value = (film ? g.vig : 0) * P.vigAmt

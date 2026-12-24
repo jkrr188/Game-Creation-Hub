@@ -24,10 +24,11 @@ export const ROTE_GRUBE = {
     ground: { texture: 'lib:erde_trocken', tile: 5 },
     // Sonne tief hinter den Hügeln, warmes Streiflicht, rötlicher Dunst
     sky: { hdri: 'lib:abendrot', intensity: 0.6, rotateY: 95 },
-    light: { elevation: 17, azimuth: 147, color: 0xffb070, intensity: 4.8, exposure: 0.95, sky: 0xa9a4d8, fog: 0.5, dunst: 0xd99a78 },
+    light: { elevation: 17, azimuth: 147, color: 0xffb070, intensity: 4.8, exposure: 0.95, sky: 0xa9a4d8, fog: 0.4, dunst: 0xd2906c, wand: 0.6, kontrast: 0.97, saettigung: 0.88 },
   },
   track: {
-    version: 'grube-1', width: 7, hell: 1.95, bank: 0.55, runout: 24,
+    version: 'grube-1', width: 7, hell: 1.95, nass: 0.15, // trockener Lehm, nur in den Rillen dunkler
+    bank: 0.55, runout: 24,
     hills: 1, base: 0.4, rand: 1.9, // hoher Rand ringsum = Grubenwand
     snow: null,
     segments: [
@@ -86,10 +87,10 @@ export const WALDKESSEL = {
     ground: { texture: 'lib:waldboden', tile: 4 },
     // Bedeckter Vormittag: weiches, kühles Licht durch die Wipfel, grüngrauer Dunst zwischen den Bäumen
     sky: { hdri: 'lib:mittag_wolken', intensity: 0.7, rotateY: 74 },
-    light: { elevation: 40, azimuth: 130, color: 0xf2f3dc, intensity: 3.6, exposure: 1.05, sky: 0xa9c4c0, fog: 1.9, dunst: 0x9fb3a6 },
+    light: { elevation: 40, azimuth: 130, color: 0xf2f3dc, intensity: 3.6, exposure: 1.05, sky: 0xa9c4c0, fog: 1.5, dunst: 0x93a99a, wand: 1, kontrast: 0.98, saettigung: 0.85 },
   },
   track: {
-    version: 'wald-1', width: 6.5, bank: 0.5, runout: 26, hell: 1.6,
+    version: 'wald-1', width: 6.5, bank: 0.5, runout: 26, hell: 1.6, nass: 1, // nach dem Regen: Wasser in den Rillen
     surface: { texture: 'lib:schlamm_nass', tile: 4 },
     hills: 2.2, base: 0.6, rand: 1.3,
     snow: null,

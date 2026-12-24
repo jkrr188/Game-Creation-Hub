@@ -2,7 +2,7 @@
 // (2-Knochen-IK), Körper steht/sitzt/legt sich in die Kurve, Bein raus in engen Kurven und nach harten Landungen.
 // Gleiche Funktion für Spieler und KI-Gegner (andere Farben + Startnummer). Statische Teile werden je Material
 // zu einem Mesh verschmolzen (wenige Draw-Calls), Materialien folgen dem Stil über userData.role.
-import { aermel, handschuh } from './ausruestung.js'
+import { aermel, aermelDruck, handschuh } from './ausruestung.js'
 import { fahrerKoerper } from './koerper.js'
 import { werksbike } from './werksbike.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -54,11 +54,12 @@ export function mergeStatic(group, one = false) {
 
 export const TEAMS = [
   { main: 0x184793, accent: 0xffbf22, pants: 0x18202d, helmet: 0xf6f2de }, // Spieler: Blau/Ocker
-  { main: 0xd62828, accent: 0xf2f4f7, pants: 0x1d1f24, helmet: 0xd62828 },
-  { main: 0x22a04b, accent: 0x16181d, pants: 0x16181d, helmet: 0x22a04b },
-  { main: 0xff7b00, accent: 0x16181d, pants: 0xf2f4f7, helmet: 0xff7b00 },
-  { main: 0xffc21a, accent: 0x1747c9, pants: 0x1747c9, helmet: 0xffc21a },
-  { main: 0x7b2cbf, accent: 0xf2f4f7, pants: 0x2b2d42, helmet: 0xf2f4f7 },
+  // Gegner: Farben wie echte Werksteams, gedeckter als Spielzeug-Lack; helle Hose oder heller Helm trennt Fahrer und Motorrad
+  { main: 0xb8141c, accent: 0xf2f4f7, pants: 0xe4e5e2, helmet: 0xb8141c },
+  { main: 0x1f8f3a, accent: 0xe9ebe8, pants: 0x1b1d22, helmet: 0xf6f2de },
+  { main: 0xe8620a, accent: 0x16181d, pants: 0x1c2534, helmet: 0xe8620a },
+  { main: 0xeab208, accent: 0x1a3f9e, pants: 0x1a3f9e, helmet: 0xf6f2de },
+  { main: 0x64289c, accent: 0xf2f4f7, pants: 0xe4e5e2, helmet: 0xf6f2de },
 ]
 
 // werk = true: fein modelliertes Werksbike (werksbike.js) statt des einfachen Motorrads
@@ -206,9 +207,9 @@ function buildRider(team, number, fein) {
   head.position.set(0, 0.6, 0.03); head.add(...K.kopf)
   // Glieder: Gruppe je Segment, Geometrie entlang +y von 0 bis Länge
   const seg = part => { const g = new THREE.Group(); g.add(part); rider.add(g); return g }
-  const limbs = []
+  const limbs = [], bild = aermelDruck(team, number, fein)
   for (const s of [-1, 1]) {
-    const upper = seg(aermel(false, team, s, fein)), fore = seg(aermel(true, team, s, fein))
+    const upper = seg(aermel(false, bild, s, fein)), fore = seg(aermel(true, bild, s, fein))
     if (K.ellbogen) fore.add(K.ellbogen(s))
     // Handschuh als Faust um die Stange: Ursprung = Griffmitte, x = Stange, y = Handrücken, +z = Fingerseite, Handgelenk hinten
     const glove = new THREE.Group(); glove.add(handschuh(s, team)); rider.add(glove)

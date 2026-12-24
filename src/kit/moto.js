@@ -34,7 +34,7 @@ const COLORS = {
   toon: { dirt: 0xc07f45, grass: 0x76bf63 },
   lowpoly: { dirt: 0xd4a77a, grass: 0xa6c98a }, miniatur: { dirt: 0xd9904a, grass: 0x6fd04f }, gemalt: { dirt: 0x8a6440, grass: 0x5a7a38 },
   realistic: { dirt: 0x6e4f35, grass: 0x4c6a36 },
-  comic: { dirt: 0xd08a40, grass: 0x55d040 }, aquarell: { dirt: 0xc09a70, grass: 0x9cbf80 }, retro: { dirt: 0xa07040, grass: 0x6fae4a }, pixel: { dirt: 0xa07040, grass: 0x6fae4a }, neon: { dirt: 0x2a2038, grass: 0x182828 }, regen: { dirt: 0x26222a, grass: 0x16201e }, goldstunde: { dirt: 0x7a5636, grass: 0x5a6a2a }, endzeit: { dirt: 0x9a7048, grass: 0x8a7a48 }, frost: { dirt: 0x8a8278, grass: 0xc8d4de }, nebel: { dirt: 0x4a4034, grass: 0x2e3a28 },
+  comic: { dirt: 0xd08a40, grass: 0x55d040 }, aquarell: { dirt: 0xc09a70, grass: 0x9cbf80 }, retro: { dirt: 0xb8743a, grass: 0x7cc83c }, pixel: { dirt: 0xa07040, grass: 0x6fae4a }, neon: { dirt: 0x2a2038, grass: 0x182828 }, regen: { dirt: 0x26222a, grass: 0x16201e }, goldstunde: { dirt: 0x7a5636, grass: 0x5a6a2a }, endzeit: { dirt: 0x9a7048, grass: 0x8a7a48 }, frost: { dirt: 0x8a8278, grass: 0xc8d4de }, nebel: { dirt: 0x4a4034, grass: 0x2e3a28 },
 }
 const WHITE = new THREE.Color(0xffffff)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -285,7 +285,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     T.cornerV = k => cornerV(1 / Math.abs(k), B, T.bank)
     T.pts.forEach((p, i) => { if (p.k && p.k !== T.pts[(i - 1 + T.N) % T.N].k) corners.push({ s: p.s, v: T.cornerV(p.k), k: p.k }) })
   }
-  const ctx = { scene, renderer, lights: [], light: spec.world?.light, noCut: building }, fx = createFx(scene, { wolke: NATUR.wolkenBild }), root = new THREE.Group(); scene.add(root); fx.setGround(T.height)
+  const ctx = { scene, renderer, lights: [], light: spec.world?.light, noCut: building, berge: !building && !!spec.world?.berge }, fx = createFx(scene, { wolke: NATUR.wolkenBild }), root = new THREE.Group(); scene.add(root); fx.setGround(T.height)
   const cams = spec.camera; let camIndex = 0, style = spec.style, quality = spec.quality, inp = {}
   // Rennen: spec.race = { opponents: 0–5 (0 = freie Fahrt), laps } – Startgatter vor der Ziellinie (Hindernis „start“)
   // race.modus: 'rennen' | 'ko' (je Runde fällt der Letzte raus) | 'geist' (gegen die eigene Bestfahrt) | 'lawine' (vor der Schneewand her), siehe moto/modi.js
@@ -352,7 +352,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     const pal = COLORS[style] || COLORS[styleBase(style)] || COLORS.toon, a = new THREE.Color(pal.grass), b = new THREE.Color(pal.dirt), c = new THREE.Color()
     const look = spec.artStyles?.[style]
     // Mit heruntergeladenem Gelände-Boden: Bild in Originalfarbe, Fahrbahn nur leicht erdig getönt
-    if (groundTex && texFor(groundTex.set, style) && !texFlat(style)) { if (styleBase(style) === 'realistic') a.set(0xffffff); else a.lerp(WHITE, 0.6); b.lerp(WHITE, 0.45) }
+    if (groundTex && texFor(groundTex.set, style) && !texFlat(style)) { if (styleBase(style) === 'realistic') a.set(0xffffff); else a.lerp(WHITE, style === 'retro' ? 0.25 : 0.6); b.lerp(WHITE, style === 'retro' ? 0.2 : 0.45) } // Retro: satte Wiese, sonst wird der Hang im Abendlicht grau
     if (look) {
       a.set(look.grass)
       b.lerp(new THREE.Color(look.road), .55)
@@ -414,8 +414,10 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   function buildRibbon() {
     // Relief (nur im Bild, die Fahrphysik bleibt auf dem Gelände): Rillen, Grate, Bremswellen, loser Wall am Kurvenrand, höchstens ±4 cm. Um Start und Turbo flach.
     const glatt = T.feats.filter(f => f.type === 'start' || f.type === 'turbo').map(f => f.type === 'turbo' ? f.s + 2 : f.s)
-    const hw = T.W + 0.5, n = building ? 24 : quality === 'low' ? 40 : 52, cols = n + 1, P = [], Nn = [], UV = [], C = [], I = [], Mi = []
-    const rows = []; for (let i = 0; i < T.N; i += 2) rows.push(T.pts[i]); rows.push({ ...T.pts[0], s: T.L })
+    // Ab Hoch doppelt so viele Reihen; `krume` = feine Unebenheit (Höhe in m), kippt auch die Normale: Streiflicht zeigt Buckel und Tritte
+    const dicht = !building && quality !== 'low' && quality !== 'medium', krume = (s, d) => 0.013 * fleckig.noise(s * 0.95, 7.7, d * 1.9) + 0.008 * fleckig.noise(s * 0.5, 2.1, d * 3.7)
+    const hw = T.W + 0.5, n = building ? 24 : quality === 'low' ? 40 : dicht ? 64 : 52, cols = n + 1, P = [], Nn = [], UV = [], C = [], I = [], Mi = []
+    const rows = []; for (let i = 0; i < T.N; i += dicht ? 1 : 2) rows.push(T.pts[i]); rows.push({ ...T.pts[0], s: T.L })
     const cornerIn = new Float32Array(T.N) // 1 = kurz vor einer Kurve (Bremswellen)
     for (let i = 0; i < T.N; i++) if (Math.abs(T.pts[i].k) > 1e-4 && !T.pts[(i - 1 + T.N) % T.N].k) for (let j = 1; j < 50; j++) cornerIn[(i - j + T.N) % T.N] = Math.max(cornerIn[(i - j + T.N) % T.N], 1 - j / 50)
     for (const p of rows) {
@@ -435,14 +437,17 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
           dunkel += tief * (e - 0.4 * Math.exp(-((Math.abs(u) - 1.8) ** 2) / 0.4)); kipp -= 1.5 * tief * u * e / breit
         }
         let k = 1.1 - dunkel * gerade
-        let relief = 0
+        let relief = 0, qx = 0, qz = 0
         if (!building) {
           const frei = Math.min(1, ...glatt.map(s => smooth(2.5, 6, Math.abs(p.s - s)))), kurve = clamp(Math.abs(p.k) * 40, 0, 1), aussen = p.k ? -Math.sign(p.k) * d / hw : 0
-          relief = -0.09 * (dunkel - 0.08) * gerade + 0.02 * cornerIn[i] * Math.sin(p.s * 2.1) + 0.035 * kurve * smooth(0.6, 0.85, aussen) + 0.014 * fleckig.noise(p.s * 0.55, 3.3, d * 0.9)
-          relief = clamp(relief, -0.025, 0.04) * frei * smooth(hw, hw - 0.7, Math.abs(d))
+          relief = -0.09 * (dunkel - 0.08) * gerade + 0.02 * cornerIn[i] * Math.sin(p.s * 2.1) + 0.035 * kurve * smooth(0.6, 0.85, aussen) + 0.014 * fleckig.noise(p.s * 0.55, 3.3, d * 0.9) + krume(p.s, d)
+          const rand = frei * smooth(hw, hw - 0.7, Math.abs(d))
+          relief = clamp(relief, -0.025, 0.04) * rand
+          const fd = (krume(p.s, d + 0.08) - krume(p.s, d - 0.08)) / 0.16 * 2.2 * rand, fs = (krume(p.s + 0.2, d) - krume(p.s - 0.2, d)) / 0.4 * 2.2 * rand // Gefälle quer und längs, im Licht etwas übertrieben
+          qx = -(fd * Math.cos(p.yaw) + fs * Math.sin(p.yaw)); qz = fd * Math.sin(p.yaw) - fs * Math.cos(p.yaw)
         }
         P.push(x, T.height(x, z) + 0.055 + relief, z)
-        const nx = gx / q + (building ? 0 : kipp * gerade * Math.cos(p.yaw)), ny = 2 / q, nz = gz / q - (building ? 0 : kipp * gerade * Math.sin(p.yaw)), nl = Math.hypot(nx, ny, nz)
+        const nx = gx / q + (building ? 0 : kipp * gerade * Math.cos(p.yaw)) + qx, ny = 2 / q, nz = gz / q - (building ? 0 : kipp * gerade * Math.sin(p.yaw)) + qz, nl = Math.hypot(nx, ny, nz)
         Nn.push(nx / nl, ny / nl, nz / nl)
         // Fahrlinien (track.lines): in der Kurve zwei dunkle, festgefahrene Spuren (außen im Anlieger, innen in der Rinne), dazwischen helle lose Erde
         if (T.bogen) { const [au, inn, lose] = spuren(T.bogen[i], d); k *= 1 - 0.4 * au - 0.34 * inn + 0.2 * lose }
@@ -478,7 +483,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     const road = spec.artStyles?.[style]?.road
     ribbon.userData.matOpts = tex ? { color: road ?? 0xffffff, texSet: trackTex.set, texRepeat: 1 / tileOf(trackTex.spec), nearDetail: true, polygonOffset: true, vertexColors: true }
       : { color: road ?? dirtCol.getHex(), map: rutTex, polygonOffset: true, vertexColors: true }
-    if (tex) { const nodes = NATUR.fahrbahnNodes(trackTex.set.map, 1 / tileOf(trackTex.spec)); ribbon.userData.matOpts.nodes = (...a) => { if (quality !== 'low') nodes(...a) } }
+    if (tex) { const nodes = NATUR.fahrbahnNodes(trackTex.set.map, 1 / tileOf(trackTex.spec), trackTex.set.normalMap || null, spec.track?.nass ?? 0.5); ribbon.userData.matOpts.nodes = (...a) => { if (quality !== 'low') nodes(...a) } }
     if (tex && HELL !== 1) ribbon.userData.matOpts.texSet ={ ...trackTex.set, tint: new THREE.Color(road ?? 0xffffff).multiplyScalar(HELL) }
     if (T.snow) ribbon.userData.matOpts.mix = { snow: schneeTex?.map || null, rock: null, dirt: null, rs: 1 / 3.2, rr: 1, rd: 1 }
   }
@@ -516,7 +521,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial(), list.length), tint = new THREE.Color(), dreh = new THREE.Quaternion(); m.frustumCulled = building // t.hang = Normale des Hangs (Gras)
     list.forEach((t, i) => {
       m.setMatrixAt(i, M.compose(V.set(t.x, t.y, t.z), t.hang ? Q.setFromUnitVectors(UP, t.hang).multiply(dreh.setFromAxisAngle(UP, t.r || 0)) : Q.setFromAxisAngle(UP, t.r || 0), S.setScalar(t.s || 1)))
-      if (t.c) m.setColorAt(i, tint.setRGB(t.c, t.c, t.c * 0.92))
+      const ton = t.r ? ((t.r * 7.3) % 1 - 0.5) * 0.18 : 0 // jede Pflanze etwas gelber oder kühler: kein Einheitsgrün
+      if (t.c) m.setColorAt(i, tint.setRGB(t.c * (1 + ton), t.c, t.c * 0.92 * (1 - ton)))
     })
     root.add(m); return m
   }
@@ -554,7 +560,8 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     cutKey = ''; return true
   }
   // Fels mit Foto, Farbe passend zum Ort
-  const felsStoff = m => applyMat(m, 'fels', { size: 1, tile: 2.4, role: 'rock', tint: new THREE.Color(...FELS_TON) })
+  const felsBelag = NATUR.felsNodes(W.ort || 'alpen')
+  const felsStoff = m => { m.userData.matOpts = { ...m.userData.matOpts, nodes: felsBelag }; return applyMat(m, 'fels', { size: 1, tile: 2.4, role: 'rock', tint: new THREE.Color(...FELS_TON) }) }
   const pflanze = (art, o) => m => { m.userData.role = 'tree'; m.userData.matOpts = NATUR.pflanzenMaterial(art, o) }
   const rndMain = rnd, rndMore = seeded(77) // eigene Zufallsfolge für die Gras-Reserve: alles andere bleibt, wo es war
   // Zufallspunkte, deren Abstand zur Streckenmitte zwischen a und b liegt
@@ -572,7 +579,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   if (decorRoot !== root) { root.add(decorRoot); decorRoot.visible = false }
   const deko = buildDeko({ T, root: decorRoot, rnd, side, spec, startS, gateS })
   // Alpen: Bergpanorama (world.berge), Almhütten + Seilbahn (world.alpin), Teile der Sprünge huette/schlucht
-  const berge = W.berge && !building ? baueBerge(root, { luft: W.light?.dunst, ...(W.berge === true ? {} : W.berge) }) : null
+  const berge = W.berge && !building ? baueBerge(root, { luft: W.light?.dunst, fein: quality !== 'low' && quality !== 'medium', ...(W.berge === true ? {} : W.berge) }) : null
   const alpin = !building && (W.alpin || T.feats.some(f => f.huette || f.schlucht)) ? baueAlpin({ T, root, side, rnd: seeded(521), zones: deko.zones, deko: !!W.alpin }) : null
   if (alpin) deko.zones.push(...alpin.zones)
   const imSchnee = t => (T.snow?.[T.cell(t.x, t.z)] ?? 0) > 0.42, imLoch = (x, z) => (T.schlucht?.[T.cell(x, z)] ?? 0) > 0.01
@@ -641,15 +648,18 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
     const saat = (art, n, ...o) => {
       const list = halme(Math.round(n * (building ? 0.6 : 2.5) * menge), ...o); if (!list.length) return
       const m = instanced(NATUR.grasbueschel(art), null, 'tree', list, Math.round(list.length / 2.5)); pflanze('gras', { color: farbe, sinkt })(m); m.userData.castShadow = false
+      return m
     }
     if (W.ort === 'grube') saat('duerr', 12000, 16, 0.95, 3, 0.6, 0.9)
     else { saat('gras', building ? 11000 : 18000, 15, 0.6, 3, 0.75, 0.85); if (!building) { saat('duerr', 1500, 15, 1, 40, 0.7, 0.7); if (!WALD) saat('blumen', 1500, 11, 1, 80, 0.7, 0.6) } }
+    // Kurzer, dichter Bewuchs direkt an der Fahrbahn: weicher Übergang von Erde zu Wiese (auf Niedrig aus)
+    if (!building) { const saum = W.ort === 'grube' ? saat('duerr', 7000, 5, 0.7, 7, 0.28, 0.3) : saat('gras', 13000, 4.5, 0.3, 5, 0.34, 0.34); if (saum) detail.push(saum) }
     const more = (n, a, b, s0, s1) => { const size = r => () => ({ s: s0 + r() * s1 }), first = scatter(n, a, b, size(rnd)); return [first.length, building ? first : [...first, ...scatter(n * 2, a, b, size(rndMore), rndMore)]] }
     const klumpen = W.ort === 'grube' ? 0x8a4a2e : 0x5d4330
-    for (const [nP, list] of [more(2600, 2.4, T.W + 2, 0.3, 1), more(2200, T.W - 0.9, T.W + 1.2, 0.5, 1.5)]) detail.push(instanced(new THREE.DodecahedronGeometry(0.1).scale(1.2, 0.7, 1), klumpen, 'rock', list, nP)) // lose Klumpen, am Rand am dichtesten
+    for (const [nP, list] of [more(2600, 2.4, T.W + 2, 0.3, 1), more(2200, T.W - 0.9, T.W + 1.2, 0.5, 1.5)]) detail.push(instanced(NATUR.felsForm(21, 1).scale(0.088, 0.076, 0.09), klumpen, 'rock', list, nP)) // lose Klumpen, am Rand am dichtesten
     for (const m of detail) m.userData.castShadow = false
     const steine = scatter(200, T.W + 5, T.W + 16, () => ({ s: 0.3 + rnd() ** 2 * 1.1 })).map(t => ({ ...t, y: t.y - 0.1 * t.s }))
-    if (steine.length) bestand('fels', [1, 2, 3].map(s => () => NATUR.felsForm(s, 3)), NATUR.felsForm(1, 1), steine, felsStoff)
+    if (steine.length) bestand('fels', [1, 2, 3].map(s => () => NATUR.felsForm(s, 6)), NATUR.felsForm(1, 1), steine, felsStoff)
   }
   // Fahnen, Rauchfackeln und die Ausstattung des Ortes (world.ort: 'grube' | 'wald') – eigene Zufallsfolge
   const orte = building ? null : baueOrte({ T, root, side, instanced, bestand, felsStoff, scatter, crowd: deko.crowd, blocked, ort: W.ort, rnd: seeded(4242), startS })
@@ -1384,7 +1394,7 @@ export function runMoto({ scene, camera, renderer, spec, audio, hud }) {
   }
   function render(dt, snap) {
     weather.update(g.paused?0:dt,camera,quality,ribbon,cams[camIndex%cams.length]==='ego'&&!workshop?.working)
-    schmutz.value = building ? 0 : -0.3 + 0.55 * clamp(b.prog / (T.L * (raceOn ? LAPS : 3)), 0, 1) // sauber am Gatter, eingesaut im Ziel
+    schmutz.value = building ? 0 : -0.3 + 0.22 * clamp(b.prog / (T.L * (raceOn ? LAPS : 3)), 0, 1) // sauber am Gatter, im Ziel leicht eingesaut: Spritzer unten, Farben und Schriften bleiben klar
     const parked=workshop?.render(dt)
     if (workshop) {
       const eye=parked?camera.position:b

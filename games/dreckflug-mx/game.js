@@ -23,16 +23,18 @@ export default defineGame({
   },
   style: 'realistic', quality: 'high',
   // Grafik-Profil + eigene Standardwerte (docs/kit-api.md §8): draw = Sichtgrenze in m (dahinter wird nichts gezeichnet, ab der Hälfte Dunst).
-  // Die Leistung geht in die Nähe: Boden-Relief, dichtes Gras, scharfe Schatten, Texturfilter 16×. scale 100 = Bildschirm-Auflösung statt
-  // 1,5-facher Überabtastung auf Ultra (spart dort gut die Hälfte der Pixel)
-  graphics: { preset: 'rennspiel', draw: 380, fog: 75, scale: '100', relief: 150, grass: 200, shadowDist: 75, lod: 130, aniso: '16', aoAmt: 75, motionAmt: 35, bloomAmt: 35, bloomThr: 125, ca: 0, sharp: 25, vigAmt: 70, contrast: 107, saturation: 102 }, // Farben wie ein Foto: kaum Sättigung drauf, wenig Glühen
+  // Bild vor Tempo (Jonis Wahl): weite Sicht, Boden-Relief, dichtes Gras, Bäume lange in der feinen Fassung, Texturfilter 16×. scale 'auto' = auf
+  // Ultra überabgetastet; schafft die Grafikkarte die 60 FPS nicht, senkt der Hub nur die Auflösung (bis 72 %). Mehr Tempo: scale '100', draw 380
+  graphics: { preset: 'rennspiel', draw: 520, fog: 75, scale: 'auto', relief: 165, grass: 250, shadowDist: 75, lod: 150, aniso: '16', aoAmt: 90, motionAmt: 35, bloomAmt: 35, bloomThr: 125, ca: 0, sharp: 30, vigAmt: 70, contrast: 107, saturation: 102 }, // Farben wie ein Foto: kaum Sättigung drauf, wenig Glühen
   // Böden aus der eingebauten Bibliothek (assets/library, CC0): Realistisch echte Fotos, Toon/Low-Poly bleibt gemalt
   // Himmel (HDRI) + Sonne nur in Realistisch: echter Wolkenhimmel, Spiegelungen, lange Schatten am Vormittag
-  // Stimmung: klarer Morgen in den Alpen. Die Sonne steht tief und seitlich (azimuth 105): lange Schatten quer über die Strecke, die Rillen und
-  // Grate bekommen Relief, die Tribüne liegt im Licht. Kühles Himmelslicht in den Schatten, weite Sicht mit wenig Dunst.
+  // Stimmung: klarer Morgen in den Alpen, die Strecke ist frisch gewässert (track.nass). Die Sonne steht tief und seitlich (azimuth 105): lange
+  // Schatten quer über die Strecke, nasse Rillen glänzen, Grate bekommen Relief. Kühles Himmelslicht in den Schatten, weite Sicht mit wenig Dunst.
+  // wand = Höhe der Dunstwand vor den Bergen, kontrast/saettigung = Entwicklung wie beim Foto: der Kino-Look legt schon zu, unter 1
+  // bleibt der Dreck braun statt orange und Kunststoff sieht nicht nach Spielzeug aus (beides nur Realistisch)
   // sky.rotateY = azimuth − 56, damit das Leuchten im Himmelsbild zur Sonne passt
   // berge = Bergkette mit Wald, Fels und Schnee ringsum, alpin = Almhütten, Holzstapel und Seilbahn
-  world: { berge: true, alpin: true, ground: { texture: 'assets/grass-001/', tile: 4 }, sky: { hdri: 'lib:mittag_wolken', intensity: 1, rotateY: 49, styles: ['realistic'] }, light: { elevation: 31, azimuth: 105, color: 0xfff0dc, intensity: 5.2, exposure: 1, sky: 0xa9c4e2, fog: 0.36, dunst: 0xc2d2e2 } },
+  world: { berge: true, alpin: true, ground: { texture: 'assets/grass-001/', tile: 4 }, sky: { hdri: 'lib:mittag_wolken', intensity: 1, rotateY: 49, styles: ['realistic'] }, light: { elevation: 26, azimuth: 105, color: 0xffe7c8, intensity: 5.4, exposure: 1, sky: 0xa3c0e4, fog: 0.28, dunst: 0xb2c7dd, wand: 0.5, kontrast: 0.95, saettigung: 0.82 } },
   camera: ['ego', 'chase'], // Start in Helmsicht, C = Verfolger
   touchLabels: ['🦸', 'HOCH', '↺'],
   keys: [
@@ -53,7 +55,8 @@ export default defineGame({
   // steerIn/steerOut = wie schnell der Lenker der Taste folgt, turnFade = Lenkung wird bei Tempo sanfter,
   // gasSlip = wie viel Seitenhalt Vollgas in der Kurve kostet. Controller: padSteer + padAssist (weniger Landehilfe = echter)
   // cam = Helmsicht: fov Sichtfeld (Grad), maxFov bei Vollgas, head = Kopf nickt/federt mit, rumble = Rütteln vom Boden
-  // werk = selbst gebautes Werksbike (src/kit/moto/werksbike.js) mit Tacho am Lenker, auch für die Gegner in ihren Farben; Farben: WERKSTEAM dort
+  // werk = selbst gebautes Werksbike (src/kit/moto/werksbike.js) mit Tacho am Lenker, auch für die Gegner in ihren Farben; Farben: WERKSTEAM dort,
+  // Gegner: TEAMS in src/kit/moto/bike.js. Bike und Fahrer starten sauber und sind im Ziel leicht eingesaut (Jonis Wahl)
   // model: 'assets/…/model.glb' würde es durch ein heruntergeladenes Motorrad ersetzen
   // whipFlat = wie flach sich das Motorrad im Whip zusätzlich hinlegt (0 = gar nicht)
   bike: { topSpeed: 40, accel: 27, cruise: 0.9, brake: 24, turn: 1.75, grip: 18.5, gravity: 8.8, airPitch: 13, airSpin: 10.5, assist: 3.4, weight: 175,
@@ -89,6 +92,7 @@ export default defineGame({
     width: 7,       // breit genug für zwei Linien: außen im Anlieger oder innen in der Rinne
     surface: { texture: 'lib:schlamm_reifenspuren', tile: 4, styles: ['realistic'] }, // echter Dreck mit Reifenspuren (Band über der Strecke)
     hell: 1.7,      // das Schlamm-Bild ist dunkel: so viel heller
+    nass: 0.85,     // frisch gewässert: 0 = staubtrocken, 1 = Wasser steht in den Rillen (nur Aussehen, Realistisch)
     lines: true,    // Fahrlinien: dunkle, festgefahrene Spuren in den Kurven haben mehr Grip, die helle lose Mitte weniger
     skill: true,    // jeder Sprung passt zum Tempo, das man dort wirklich haben kann
     bank: 0.5,      // steile, hohle Anlieger: Neigung in der Mitte, außen fast doppelt so steil – dort hält es am meisten

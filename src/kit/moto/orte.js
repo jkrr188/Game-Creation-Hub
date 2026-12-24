@@ -103,7 +103,7 @@ export function baueOrte({ T, root, side, instanced, bestand, felsStoff, scatter
   // ---------- Rote Grube ----------
   if (ort === 'grube') {
     const steine = scatter(170, W + 15, W + 32, () => ({ s: 1.3 + rnd() ** 2 * 3.4 }), rnd).filter(t => !blocked(t.x, t.z)).map(t => ({ ...t, y: t.y - 0.25 * t.s }))
-    if (steine.length) bestand('block', [11, 12, 13].map(s => () => felsForm(s, 4)), felsForm(11, 1), steine, felsStoff)
+    if (steine.length) bestand('block', [11, 12, 13].map(s => () => felsForm(s, 7)), felsForm(11, 2), steine, felsStoff)
     const klein = scatter(420, W + 3, W + 14, () => ({ s: 0.18 + rnd() ** 2 * 0.5 }), rnd)
     if (klein.length) { const m = instanced(felsForm(14, 1), null, 'rock', klein, klein.length); felsStoff(m); m.userData.castShadow = false }
     const masten = []

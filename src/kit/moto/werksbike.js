@@ -3,14 +3,15 @@
 // sitzt in der Startnummer-Tafel. Flächen und Material kommen aus koerper.js, deshalb passen Fahrer und Motorrad im Bild zusammen.
 // Motorrad-Raum: +z vorn, +y oben, +x links (Kette, Schalthebel), −x rechts (Auspuff, Kupplungsdeckel).
 import * as THREE from 'three/webgpu'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { fest, flaeche, glatt, glocke, kasten, klemm, netz, S } from './koerper.js'
 
 const TAU = Math.PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z), vec = p => V(...p)
 /** Farben des Spielers: Kobaltblau, Weiß, Neongelb; Fahrer voll geschützt mit verspiegeltem Vollvisier */
-export const WERKSTEAM = { main: 0x123f9e, accent: 0xd2f000, pants: 0xdfe2e0, helmet: 0xf6f2de, visier: true, schutz: true }
+export const WERKSTEAM = { main: 0x0d4a96, accent: 0xd2f000, pants: 0xdfe2e0, helmet: 0xf6f2de, visier: true, schutz: true }
 
 // Oberflächen: [hart, Rauheit, Metall, Dreck]
-const ALU = [1, 0.38, 0.9, 0.3], GUSS = [1, 0.55, 0.75, 0.42], CHROM = [1, 0.13, 1, 0.12], ELOX = [1, 0.3, 0.85, 0.2], KUNST = [1, 0.27, 0, 0.28], MATT = [1, 0.7, 0, 0.36], SITZ = [0, 0.9, 0, 0.32], REIFEN = [1, 0.92, 0, 0.62], RAD = [1, 0.32, 0.85, 0.45]
+const ALU = [1, 0.38, 0.9, 0.3], GUSS = [1, 0.55, 0.75, 0.42], CHROM = [1, 0.13, 1, 0.12], ELOX = [1, 0.3, 0.85, 0.2], KUNST = [1, 0.27, 0, 0.28], MATT = [1, 0.7, 0, 0.3], INNEN = [1, 0.55, 0, 0.36], GLATT = [1, 0.8, 0, 0.06], SITZ = [1, 0.8, 0, 0.24], REIFEN = [1, 0.92, 0, 0.62], RAD = [1, 0.32, 0.85, 0.45]
 const F = { alu: 0xa2a8b0, guss: 0x666b72, magnesium: 0x2d3035, titan: 0xa99d8e, stahl: 0xc4c9cf, gold: 0xa8782a, schwarz: 0x17181b, weiss: 0xf0f1ee, gummi: 0x151516 }
 
 // ---------- Bausteine ----------
@@ -82,6 +83,18 @@ function fertig(teile, bild, tief = false) {
 // ---------- Dekor: ein Bild je Motorrad, in Metern gezeichnet ----------
 // Oben die linke, unten die rechte Seite (z −1,2 … 0,8 · y 0,25 … 1,25). Die Startnummer-Tafel liegt links unten in einer freien Ecke.
 const seitenBild = (o, s) => { o.uv = [(s > 0 ? 0.8 - o.p.z : o.p.z + 1.2) / 2, 1 - ((s > 0 ? 0 : 1) + 1.25 - o.p.y) / 2] }
+// Freie Stellen im Bild: Sitzbezug (Streifen ganz oben, x = Länge), Tankschultern (rechts neben der Tafel), Lenkerpolster (unten links)
+const sitzBild = (o, a, t) => { o.uv = [(0.02 + 1.96 * t) / 2, 1 - (0.01 + 0.17 * (1 + Math.cos(a)) / 2) / 2] }
+const schulterBild = (o, s, t, v) => { o.uv = [(1.28 + 0.66 * (s > 0 ? v : 1 - v)) / 2, 1 - ((s > 0 ? 0.62 : 0.8) + 0.15 * (1 - t) / 2) / 2] }
+// Polster: Druck aus Sicht des Fahrers aufgelegt, die abgewandte Seite bleibt einfarbig
+function polsterBild(g, y0, z0, b) {
+  const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv
+  for (let i = 0; i < P.count; i++) {
+    const hin = N.getY(i) * 0.55 - N.getZ(i) * 0.834 > -0.05, c = (P.getY(i) - y0) * 0.834 + (P.getZ(i) - z0) * 0.55
+    U.setXY(i, (0.06 + 0.46 * klemm(0.5 - P.getX(i) / b)) / 2, 1 - (hin ? 1.32 + 0.15 * klemm(0.5 - c / 0.064) : 1.312) / 2)
+  }
+  return g
+}
 const tafelBild = o => { o.uv = [(0.9 + 0.3 * klemm(o.p.x / 0.22 + 0.5)) / 2, 1 - (0.68 + 0.3 * klemm((1.255 - o.p.y) / 0.31)) / 2] }
 function dekor(team, nummer, fein) {
   const c = document.createElement('canvas'); c.width = c.height = fein ? 2048 : 1024
@@ -97,9 +110,10 @@ function dekor(team, nummer, fein) {
     g.fillStyle = M; g.fillRect(0, 0, 2 * k, 2 * k)
     // Kühlerverkleidung: Kobalt oben, dunkler Keil unten, dazwischen ein weißer und ein neongelber Blitz
     form(D, [[0.5, 0.85], [0.22, 0.81], [-0.1, 0.905], [-0.1, 0.6], [0.5, 0.6]])
+    g.fillStyle = M; for (let i = 0; i < 34; i++) for (let j = 0; j < 14; j++) { const r = 0.0062 * (1 - j / 14); g.beginPath(); g.arc(X(0.49 - i * 0.0175 - (j % 2) * 0.00875) * k, Y(0.835 - j * 0.0155) * k, r * k, 0, 7); g.fill() } // Punkte laufen nach unten aus
     form(W, [[0.5, 0.876], [0.22, 0.838], [-0.1, 0.93], [-0.1, 0.904], [0.22, 0.808], [0.5, 0.85]])
     form(A, [[0.5, 0.842], [0.22, 0.798], [-0.1, 0.896], [-0.1, 0.882], [0.22, 0.778], [0.5, 0.826]])
-    for (let i = 0; i < 5; i++) form(i % 2 ? A : M, [[0.42 - i * 0.03, 0.79 - i * 0.006], [0.405 - i * 0.03, 0.789 - i * 0.006], [0.33 - i * 0.03, 0.64], [0.345 - i * 0.03, 0.64]])
+    for (let i = 0; i < 5; i++) form(i ? M : W, [[0.42 - i * 0.03, 0.79 - i * 0.006], [0.405 - i * 0.03, 0.789 - i * 0.006], [0.33 - i * 0.03, 0.64], [0.345 - i * 0.03, 0.64]])
     text('SPIELWERK', 0.235, 0.922, 0.047, W, null, 0.13); text('MX1', 0.2, 0.735, 0.062, W, null, 0.1)
     // Seitenteil mit Startnummer
     form(W, [[-0.095, 1.05], [-0.095, 0.5], [-1.2, 0.5], [-1.2, 1.05]])
@@ -113,6 +127,20 @@ function dekor(team, nummer, fein) {
   // Startnummer-Tafel vorn
   g.fillStyle = W; g.fillRect(0.88 * k, 0.66 * k, 0.34 * k, 0.33 * k); g.fillStyle = M; g.fillRect(0.88 * k, 0.945 * k, 0.34 * k, 0.045 * k); g.fillStyle = A; g.fillRect(0.88 * k, 0.936 * k, 0.34 * k, 0.009 * k)
   schrift(String(nummer), 1.05, 0.845, 0.17, N); schrift('SPIELWERK', 1.05, 0.725, 0.032, M)
+  const feld = (farbe, x, y, w, h) => { g.fillStyle = farbe; g.fillRect(x * k, y * k, w * k, h * k) }
+  // Sitzbezug: schwarze, griffige Mitte mit Noppen, Flanken in Teamfarbe, weißer Keder, Schriftzug zum Heck hin
+  feld(N, 0, 0, 2, 0.195); if (fein) { g.fillStyle = '#2b2d32'; for (let i = 0; i < 180; i++) for (let j = 0; j < 9; j++) g.fillRect((0.01 + i * 0.011 + (j % 2) * 0.0055) * k, (0.05 + j * 0.0108) * k, 0.0042 * k, 0.0042 * k) }
+  for (const s of [1, -1]) { feld(M, 0, s > 0 ? 0.149 : 0, 2, 0.046); feld(W, 0, s > 0 ? 0.145 : 0.041, 2, 0.004); for (const x of [0.5, 1.35]) schrift('SPIELWERK', x, s > 0 ? 0.171 : 0.02, 0.026, W, null, s > 0 ? 0 : Math.PI) }
+  // Tankschultern: f = 0 vorn … 1 hinten, e = 0 Tankmitte … 1 Außenkante
+  for (const s of [1, -1]) {
+    const y0 = s > 0 ? 0.62 : 0.8, bahn = (farbe, pts) => { g.fillStyle = farbe; g.beginPath(); pts.forEach(([f, e], i) => g[i ? 'lineTo' : 'moveTo']((1.28 + 0.66 * (s > 0 ? f : 1 - f)) * k, (y0 + 0.15 * e) * k)); g.closePath(); g.fill() }
+    feld(M, 1.26, y0 - 0.014, 0.7, 0.178)
+    bahn(D, [[0.5, 0], [1, 0], [1, 0.42], [0.78, 0.2]]); bahn(W, [[0, 0.62], [0.45, 0.5], [1, 0.66], [1, 0.84], [0.45, 0.66], [0, 0.84]]); bahn(A, [[0, 0.9], [0.45, 0.72], [1, 0.9], [1, 0.96], [0.45, 0.78], [0, 0.96]])
+    schrift('SPIELWERK', 1.28 + 0.66 * (s > 0 ? 0.32 : 0.68), y0 + 0.04, 0.036, W)
+  }
+  // Lenkerpolster
+  feld(M, 0.03, 1.3, 0.52, 0.2); for (const [f, x] of [[W, 0.085], [A, 0.115], [W, 0.468], [A, 0.438]]) { g.fillStyle = f; g.beginPath(); g.moveTo((x + 0.03) * k, 1.31 * k); g.lineTo((x + 0.046) * k, 1.31 * k); g.lineTo((x - 0.014) * k, 1.48 * k); g.lineTo((x - 0.03) * k, 1.48 * k); g.fill() }
+  schrift('SPIELWERK', 0.29, 1.395, 0.044, W)
   g.fillStyle = '#fff'; g.fillRect(1.875 * k, 1.875 * k, 0.125 * k, 0.125 * k) // weiße Ecke für Teile ohne Druck
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t
 }
@@ -127,6 +155,11 @@ function rad(vorn, team, fein) {
     dreh([[0.012, -0.05], [0.044, -0.05], [0.044, -0.041], [0.025, -0.032], [0.021, 0], [0.025, 0.032], [0.044, 0.041], [0.044, 0.05], [0.012, 0.05]], team.main, ELOX, [0, 0, 0], fein ? 32 : 18),
     deckel(-0.074, 0.074, 0.011, 0, 0, F.stahl, CHROM, 14),
   ]
+  // Reifenflanke: umlaufende Ringe wie in der Gussform, Ventil
+  if (fein) {
+    for (const s of [-1, 1]) for (const [k, x, d] of [[0.12, 0.84, 0.0014], [0.3, 1, 0.0011], [0.37, 0.995, 0.0008], [0.5, 0.985, 0.0014]]) rund.push(fest(new THREE.TorusGeometry(ri + k * H, d, 5, 96).rotateY(Math.PI / 2), F.gummi, REIFEN, [s * x * B, 0, 0]))
+    rund.push(stab([0, ri - 0.014, 0], [0, ri - 0.048, 0], 0.0036, F.stahl, CHROM, 0.0036, 10), stab([0, ri - 0.044, 0], [0, ri - 0.058, 0], 0.0048, F.schwarz, MATT, 0.0044, 10))
+  }
   // Bremsscheibe in Wellenform auf sechs Stegen
   const bs = vorn ? 1 : -1, br = vorn ? 0.132 : 0.12, bx = bs * 0.06
   rund.push(scheibe(a => br + 0.0035 * Math.cos(a * 12), a => br - 0.034 + 0.003 * Math.cos(a * 6), 0.0035, fein ? 96 : 48, F.stahl, CHROM, [bx, 0, 0], fein ? [[24, br - 0.01, 0.0036, 0], [24, br - 0.022, 0.0036, 0.5]] : []))
@@ -138,7 +171,9 @@ function rad(vorn, team, fein) {
   g.add(netz(rund))
   // Stollen in versetzten Reihen und gekreuzte Speichen: eigenes Mesh, fällt in der Ferne weg
   const kl = [], M = new THREE.Matrix4(), T = new THREE.Matrix4(), Z = new THREE.Matrix4()
-  const klotz = (x, r, a, b, h, l, kipp) => { const q = fest(new THREE.BoxGeometry(b, h, l), F.gummi, REIFEN); kl.push(q.applyMatrix4(M.makeRotationX(a).multiply(T.makeTranslation(x, r, 0)).multiply(Z.makeRotationZ(kipp)))) }
+  // Stollen: oben schmaler als am Fuß, beim eigenen Motorrad mit runden Kanten
+  const klotz = (x, r, a, b, h, l, kipp) => { const roh = fein ? new RoundedBoxGeometry(b, h, l, 1, 0.0022) : new THREE.BoxGeometry(b, h, l), P = roh.attributes.position; for (let i = 0; i < P.count; i++) { const t = P.getY(i) / h + 0.5; P.setX(i, P.getX(i) * (1.1 - 0.2 * t)); P.setZ(i, P.getZ(i) * (1.14 - 0.28 * t)) }
+    const q = fest(roh, F.gummi, REIFEN); kl.push(q.applyMatrix4(M.makeRotationX(a).multiply(T.makeTranslation(x, r, 0)).multiply(Z.makeRotationZ(kipp)))) }
   const n = vorn ? 40 : 34
   for (let i = 0; i < n; i++) {
     const a = i / n * TAU, h = 0.026
@@ -189,7 +224,7 @@ export function werksbike(team, nummer, fein) {
       ...(fein ? Array.from({ length: 12 }, (_, i) => fest(new THREE.ConeGeometry(0.0045, 0.009, 4), F.stahl, GUSS, [s * (0.16 + (i % 6) * 0.014), 0.337, i < 6 ? 0.012 : -0.022])) : []),
       // Kühler mit Rahmen und Lamellen
       kasten(0.088, 0.225, 0.026, 0.006, 0x202226, MATT, [s * 0.105, 0.775, 0.3], [-0.12, 0, 0]), kasten(0.094, 0.018, 0.036, 0.005, F.alu, ALU, [s * 0.105, 0.888, 0.286], [-0.12, 0, 0]), kasten(0.094, 0.018, 0.036, 0.005, F.alu, ALU, [s * 0.105, 0.662, 0.314], [-0.12, 0, 0]),
-      ...Array.from({ length: fein ? 15 : 7 }, (_, i, k = i / (fein ? 14 : 6)) => fest(new THREE.BoxGeometry(0.084, 0.0035, 0.033), F.alu, ALU, [s * 0.105, 0.68 + k * 0.19, 0.3125 - k * 0.023], [-0.12, 0, 0])),
+      ...Array.from({ length: fein ? 27 : 7 }, (_, i, k = i / (fein ? 26 : 6)) => fest(new THREE.BoxGeometry(0.084, fein ? 0.0018 : 0.0035, 0.033), F.alu, ALU, [s * 0.105, 0.68 + k * 0.19, 0.3125 - k * 0.023], [-0.12, 0, 0])),
     ]),
     stab([0, 0.9, 0.449], [0, 1.045, 0.379], 0.029, F.alu, ALU, 0.029, 20),
     // Motorgehäuse, Zylinder, Kopf
@@ -216,17 +251,22 @@ export function werksbike(team, nummer, fein) {
     // Luftfilterkasten, Tank mit Deckel und Entlüftung
     koerper([[0, 0.79, -0.13], [0, 0.82, -0.32], [0, 0.87, -0.52]], [[0.07, 0.085], [0.078, 0.07], [0.06, 0.035]], 0x1b1c1f, MATT, { e: 0.6, NU: n(20), NV: 14 }),
     koerper([[0, 0.925, 0.36], [0, 0.955, 0.24], [0, 0.945, 0.08], [0, 0.9, -0.08]], [[0.075, 0.04], [0.112, 0.07], [0.1, 0.066], [0.075, 0.05]], 0x1d1e21, MATT, { e: 0.75, NU: n(36), NV: n(28) }),
-    fest(new THREE.CylinderGeometry(0.03, 0.033, 0.022, n(28)), team.accent, ELOX, [0, 1.033, 0.23], [0.06, 0, 0]), zug([[0, 1.045, 0.23], [0.01, 1.085, 0.27], [0.012, 1.085, 0.33], [0, 1.045, 0.372]], 0.004, 0x111214, MATT, 18, 7),
-    // Sitzbank: Rippen gegen Rutschen, Keder in der Zweitfarbe
-    koerper([[0, 0.985, 0.17], [0, 0.94, 0.02], [0, 0.905, -0.2], [0, 0.905, -0.42], [0, 0.935, -0.66]], [[0.05, 0.026], [0.062, 0.036], [0.078, 0.04], [0.084, 0.038], [0.062, 0.022]], 0x1c1d21, SITZ, { e: 0.62, NU: n(44), NV: fein ? 132 : 40,
-      off: (a, t) => fein && t > 0.12 && t < 0.9 ? 0.0018 * glatt(0.2, 0.7, Math.sin(t * 150)) * glatt(0, 0.4, Math.abs(Math.sin(a))) : 0,
-      mal(o, a, t) { if (Math.abs(Math.cos(a)) > 0.93) o.c.setHex(team.main); if (t > 0.86 || t < 0.06) o.c.setHex(0x26282d) } }),
+    // Tankdeckel: Gummiring, schwarz eloxierter Körper mit Rändelung, Einlage in Teamfarbe, Entlüftung mit Nippel
+    fest(new THREE.CylinderGeometry(0.033, 0.037, 0.014, n(32)), 0x111214, MATT, [0, 1.029, 0.23]), fest(new THREE.CylinderGeometry(0.0275, 0.0285, 0.018, n(32)), F.schwarz, ELOX, [0, 1.044, 0.23]), fest(new THREE.CylinderGeometry(0.019, 0.021, 0.0035, n(28)), team.main, ELOX, [0, 1.0545, 0.23]), stab([0, 1.055, 0.23], [0, 1.067, 0.23], 0.0065, F.stahl, CHROM, 0.0045, 10),
+    ...(fein ? Array.from({ length: 22 }, (_, i) => { const a = i / 22 * TAU; return kasten(0.0042, 0.015, 0.0042, 0.0012, F.schwarz, ELOX, [Math.sin(a) * 0.0288, 1.044, 0.23 + Math.cos(a) * 0.0288], [0, a, 0]) }) : []),
+    zug([[0, 1.062, 0.23], [0.004, 1.092, 0.25], [0.012, 1.094, 0.32], [0, 1.05, 0.372]], 0.004, 0x111214, MATT, 22, 8),
+    // Sitzbank: läuft bis an den Tankdeckel hoch; Rippen gegen Rutschen, Bezug mit Flanken in Teamfarbe aus dem Dekor
+    koerper([[0, 1.006, 0.172], [0, 0.984, 0.06], [0, 0.943, -0.08], [0, 0.908, -0.24], [0, 0.905, -0.44], [0, 0.935, -0.66]], [[0.042, 0.02], [0.058, 0.03], [0.07, 0.036], [0.08, 0.04], [0.084, 0.038], [0.062, 0.022]], 0xffffff, SITZ, { e: 0.62, NU: n(52), NV: fein ? 160 : 44,
+      off: (a, t) => fein && t > 0.1 && t < 0.92 ? 0.0024 * glatt(0.2, 0.7, Math.sin(t * 150)) * glatt(0.35, 0.7, Math.abs(Math.sin(a))) : 0, mal: sitzBild }),
     // Kühlerverkleidung und Seitenteile mit Dekor
     ...beide(s => {
-      const innenSchwarz = (o, t, v, inn) => { if (inn) { o.c.setHex(0x1a1b1e); o.m = MATT } else seitenBild(o, s) }, x = p => p.map(([a, y, z]) => [s * a, y, z]), opt = { NU: n(40), NV: n(48), mal: innenSchwarz }
+      // Durchgefärbter Kunststoff: innen dieselbe Farbe, nur matt und im Schatten
+      const innenMatt = (o, t, v, inn) => { if (inn) { o.c.setHex(team.main).multiplyScalar(0.55); o.m = INNEN } else seitenBild(o, s) }, x = p => p.map(([a, y, z]) => [s * a, y, z]), opt = { NU: n(40), NV: n(48), mal: innenMatt }
       return [
         panel(x([[0.138, 0.985, 0.47], [0.158, 1.003, 0.36], [0.142, 0.99, 0.18], [0.108, 0.96, 0.02], [0.09, 0.935, -0.1]]), x([[0.148, 0.865, 0.445], [0.172, 0.735, 0.37], [0.162, 0.665, 0.22], [0.122, 0.775, 0.04], [0.09, 0.885, -0.1]]), [s, 0, 0], { ...opt, dick: 0.0045, bauch: 0.014, linie: (t, v) => 0.011 * glatt(-0.06, 0.06, t + 0.5 - v * 0.9) * glatt(1, 0.6, v) }),
         panel(x([[0.1, 0.898, -0.07], [0.108, 0.895, -0.22], [0.108, 0.9, -0.36], [0.098, 0.91, s < 0 ? -0.45 : -0.6]]), x([[0.102, 0.74, -0.09], [0.12, 0.675, -0.21], [0.128, 0.7, -0.33], [0.112, 0.85, s < 0 ? -0.45 : -0.59]]), [s, 0, 0], { ...opt, dick: 0.004, bauch: 0.008 }),
+        // Tankschulter: schließt die Lücke zwischen Verkleidung und Tank, vorn schmal, damit die Gabel beim Einlenken frei bleibt
+        panel(x([[0.118, 1, 0.345], [0.074, 1.02, 0.27], [0.054, 1.027, 0.18], [0.057, 1.004, 0.04], [0.064, 0.968, -0.1]]), x([[0.157, 1.003, 0.352], [0.152, 0.998, 0.26], [0.142, 0.99, 0.18], [0.111, 0.963, 0.03], [0.09, 0.936, -0.1]]), [s * 0.3, 1, 0], { ...opt, NU: n(28), dick: 0.0035, bauch: 0.005, mal: (o, t, v, inn) => { schulterBild(o, s, t, v); if (inn) o.c.setScalar(0.4) } }),
         // Lufteinlass: drei Lamellen vor dem Kühler
         ...[0, 1, 2].map(i => kasten(0.06, 0.005, 0.03, 0.002, F.schwarz, MATT, [s * 0.112, 0.73 + i * 0.055, 0.345 - i * 0.006], [0.45, 0, 0])),
       ]
@@ -244,6 +284,23 @@ export function werksbike(team, nummer, fein) {
     ...Array.from({ length: 9 }, (_, i) => { const a = i / 9 * TAU, y = 0.425 + Math.cos(a) * 0.07, z = -0.03 + Math.sin(a) * 0.07; return stab([-0.11, y, z], [-0.12, y, z], 0.005, F.stahl, CHROM, 0.005, 6) }),
     ...Array.from({ length: 7 }, (_, i) => { const a = i / 7 * TAU, y = 0.415 + Math.cos(a) * 0.057, z = 0.09 + Math.sin(a) * 0.057; return stab([0.1, y, z], [0.111, y, z], 0.005, F.stahl, CHROM, 0.005, 6) }),
   ]
+  if (fein) { // nur am eigenen Motorrad: Schweißnähte, Schellen, Nieten, Lagerschrauben
+    const raupe = (a, b, r, k = 16) => { // Ring aus kleinen Schweißperlen um die Achse a → b
+      const A = vec(a), d = vec(b).sub(A).normalize(), q = V(1, 0, 0); if (Math.abs(d.x) > 0.9) q.set(0, 1, 0)
+      const e1 = q.addScaledVector(d, -q.dot(d)).normalize(), e2 = V().crossVectors(d, e1)
+      return Array.from({ length: k }, (_, i) => { const w = i / k * TAU, p = A.clone().addScaledVector(e1, Math.cos(w) * r).addScaledVector(e2, Math.sin(w) * r); return fest(new THREE.SphereGeometry(0.0042, 7, 5), F.alu, ALU, p.toArray()) })
+    }
+    const niete = (x, y, z, w, h) => Array.from({ length: 12 }, (_, i) => { const a = (i + 0.5) / 12 * TAU; return fest(new THREE.SphereGeometry(0.0034, 8, 6), F.stahl, CHROM, [x + S(Math.cos(a), 0.6) * w, y + S(Math.sin(a), 0.6) * h, z]) })
+    klein.push(
+      ...raupe([0, 0.915, 0.4417], [0, 1.045, 0.379], 0.0295, 22), ...raupe([0, 1.028, 0.3872], [0, 1.045, 0.379], 0.0295, 22),
+      ...niete(-0.1294, 0.8395, -0.536, 0.0425, 0.0535), ...niete(-0.1354, 0.8975, -0.782, 0.0418, 0.0527),
+      ...beide(s => [
+        ...raupe([s * 0.075, 0.857, 0], [s * 0.075, 0.885, -0.3], 0.0112, 12), ...raupe([s * 0.0943, 0.569, -0.13], [s * 0.082, 0.72, -0.3], 0.0098, 12),
+        stab([s * 0.084, 0.898, 0.277], [s * 0.074, 0.892, 0.272], 0.0127, F.stahl, CHROM, 0.0127, 14), // Schlauchschelle
+        stab([s * 0.09, 0.43, -0.17], [s * 0.122, 0.43, -0.17], 0.0145, F.stahl, CHROM, 0.0125, 6), // Schwingenlager
+        stab([s * 0.108, 0.685, -0.015], [s * 0.126, 0.685, -0.015], 0.0072, F.stahl, CHROM, 0.0066, 6), stab([s * 0.1, 0.8, 0.125], [s * 0.126, 0.8, 0.125], 0.0072, F.stahl, CHROM, 0.0066, 6), // Motorhalter
+      ]))
+  }
   const kleinMesh = fertig(klein); root.add(kleinMesh); detail.push(kleinMesh)
 
   // --- Schwinge mit Hinterrad ---
@@ -265,21 +322,24 @@ export function werksbike(team, nummer, fein) {
 
   // --- Lenkung: Standrohre, Brücken, Lenker, Kotflügel, Tafel (dreht um die Lenkachse) ---
   const griffe = Object.fromEntries([-1, 1].map(s => [s, { at: V(s * 0.355, 1.2, 0.326), axis: V(0.963, s * 0.036, -s * 0.26).normalize() }]))
-  const bruecke = (y, h, t) => koerper([[-0.128, y, fz(y)], [-0.09, y, fz(y)], [0, y, fz(y) - 0.012], [0.09, y, fz(y)], [0.128, y, fz(y)]], [[0.034, h], [0.042, h], [t, h * 0.85], [0.042, h], [0.034, h]], team.main, ELOX, { seite: [0, 0, 1], e: 0.6, NU: n(24), NV: n(36) })
+  const bruecke = (y, h, t) => koerper([[-0.128, y, fz(y)], [-0.09, y, fz(y)], [0, y, fz(y) - 0.012], [0.09, y, fz(y)], [0.128, y, fz(y)]], [[0.034, h], [0.042, h], [t, h * 0.85], [0.042, h], [0.034, h]], 0x3a3e45, ELOX, // gefrästes Alu, dunkel eloxiert: trennt Lenker und Gabel von der farbigen Verkleidung
+ { seite: [0, 0, 1], e: 0.6, NU: n(24), NV: n(36) })
   const T = V(0, 1.232, 0.425), nT = V(0, Math.sin(0.5), -Math.cos(0.5)), oT = V(0, Math.cos(0.5), Math.sin(0.5)), amTacho = (x, h, d) => T.clone().addScaledVector(oT, h).addScaledVector(nT, d).setX(x).toArray()
   const vorn = [
     ...beide(s => [
       stab([s * 0.1, 0.64, fz(0.64)], [s * 0.1, 0.9, fz(0.9)], 0.0285, F.gold, ELOX, 0.03, n(28)), stab([s * 0.1, 0.9, fz(0.9)], [s * 0.1, 1.082, fz(1.082)], 0.027, F.gold, ELOX, 0.027, n(28)), stab([s * 0.1, 0.628, fz(0.628)], [s * 0.1, 0.655, fz(0.655)], 0.031, F.schwarz, MATT, 0.031, n(28)),
-      stab([s * 0.1, 1.08, fz(1.08)], [s * 0.1, 1.09, fz(1.09)], 0.019, team.accent, ELOX, 0.017, 6),
+      // Gabelkappe: schwarz eloxierter Deckel, Sechskant aus Stahl, kleiner Klicker in der Zweitfarbe; dazu Klemmschrauben der oberen Brücke
+      stab([s * 0.1, 1.08, fz(1.08)], [s * 0.1, 1.087, fz(1.087)], 0.0262, F.schwarz, ELOX, 0.0245, n(28)), stab([s * 0.1, 1.086, fz(1.086)], [s * 0.1, 1.093, fz(1.093)], 0.0145, F.stahl, CHROM, 0.0138, 6), stab([s * 0.1, 1.092, fz(1.092)], [s * 0.1, 1.0965, fz(1.0965)], 0.0068, team.accent, ELOX, 0.0062, 14),
+      ...(fein ? [0.079, 0.113].map(x => stab([s * x, 1.055, 0.362], [s * x, 1.0555, 0.3465], 0.0055, F.stahl, CHROM, 0.0055, 6)) : []),
       stab([s * 0.045, 1.06, 0.392], [s * 0.045, 1.128, 0.386], 0.014, F.schwarz, ELOX), kasten(0.03, 0.022, 0.05, 0.005, F.schwarz, ELOX, [s * 0.045, 1.143, 0.385]),
       // Handschutz mit Halter
-      koerper([[s * 0.245, 1.188, 0.415], [s * 0.3, 1.203, 0.452], [s * 0.37, 1.207, 0.45], [s * 0.437, 1.203, 0.395]], [[0.016, 0.0035], [0.036, 0.004], [0.04, 0.004], [0.02, 0.0035]], F.weiss, KUNST, { seite: [0, 1, 0], e: 0.8, NU: n(24), NV: n(26), mal: (o, a, t) => { const q = Math.cos(a) + (t - 0.5) * 0.9; o.c.setHex(q < -0.15 ? team.main : q < 0.08 ? team.accent : F.weiss) } }),
+      koerper([[s * 0.245, 1.188, 0.415], [s * 0.3, 1.203, 0.452], [s * 0.37, 1.207, 0.45], [s * 0.437, 1.203, 0.395]], [[0.016, 0.0035], [0.036, 0.004], [0.04, 0.004], [0.02, 0.0035]], F.weiss, KUNST, { seite: [0, 1, 0], e: 0.8, NU: n(24), NV: n(26), mal: (o, a, t) => { if (Math.sin(a) * s < -0.12) { o.c.setHex(0x1b1d21); o.m = GLATT; return } const q = Math.cos(a) + (t - 0.5) * 0.9; o.c.setHex(q < -0.15 ? team.main : q < 0.08 ? team.accent : F.weiss) } }),
       stab([s * 0.235, 1.196, 0.366], [s * 0.262, 1.194, 0.428], 0.006, F.schwarz, ELOX, 0.006, 8),
       ...(fein ? [] : [stab([s * 0.292, 1.198, 0.343], [s * 0.42, 1.2025, 0.309], 0.0175, F.gummi, MATT), stab([s * 0.27, 1.196, 0.395], [s * 0.4, 1.2, 0.375], 0.005, F.alu, ALU)]),
     ]),
     bruecke(0.885, 0.019, 0.05), bruecke(1.055, 0.013, 0.036), stab([0, 1.05, 0.376], [0, 1.076, 0.364], 0.016, F.stahl, CHROM, 0.016, 6),
     zug([[-0.425, 1.2025, 0.308], [-0.29, 1.198, 0.343], [-0.215, 1.193, 0.373], [-0.13, 1.15, 0.386], [-0.06, 1.136, 0.385], [0, 1.135, 0.385], [0.06, 1.136, 0.385], [0.13, 1.15, 0.386], [0.215, 1.193, 0.373], [0.29, 1.198, 0.343], [0.425, 1.2025, 0.308]], 0.0125, F.schwarz, ELOX, n(72), n(14)),
-    kasten(0.17, 0.036, 0.046, 0.012, team.main, SITZ, [0, 1.158, 0.385]), kasten(0.12, 0.004, 0.03, 0.002, team.accent, SITZ, [0, 1.1765, 0.383]),
+    polsterBild(fest(new RoundedBoxGeometry(0.19, 0.04, 0.052, 5, 0.015), 0xffffff, SITZ, [0, 1.16, 0.385]), 1.16, 0.385, 0.19),
     // Kotflügel vorn
     blech([[0.838, 0.42, 0.072, 0.012], [0.893, 0.58, 0.09, 0.026], [0.905, 0.76, 0.088, 0.03], [0.88, 0.96, 0.076, 0.024], [0.825, 1.14, 0.046, 0.01]], 0.004, (o, t, v, unten) => { const a = Math.abs(t); o.c.setHex(unten ? 0x1a1b1e : a > 0.62 ? team.main : a > 0.52 ? team.accent : F.weiss); if (unten) o.m = MATT }, { NU: n(56), NV: n(48) }),
     // Startnummer-Tafel: läuft oben als Haube um den Tacho

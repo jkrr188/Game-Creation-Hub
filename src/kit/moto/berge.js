@@ -20,8 +20,8 @@ const ARTEN = {
 }
 
 /** baueBerge(root, { art: 'alpen' | 'lehm' | 'wald', hoehe, seed, luft }) → { mesh, apply(style, stufe), folge(kamera, sichtgrenze) } */
-export function baueBerge(root, { art = 'alpen', hoehe = 1, seed = 3, luft = null } = {}) {
-  const L = ARTEN[art] || ARTEN.alpen, NA = 640, NR = 52, R0 = 800, R1 = 3600, noise = new ImprovedNoise()
+export function baueBerge(root, { art = 'alpen', hoehe = 1, seed = 3, luft = null, fein: dicht = false } = {}) { // fein = engeres Netz (ab Stufe Hoch): scharfe Grate
+  const L = ARTEN[art] || ARTEN.alpen, NA = dicht ? 1000 : 640, NR = dicht ? 80 : 52, R0 = 800, R1 = 3600, noise = new ImprovedNoise()
   const fbm = (x, z, f, n, o = 0) => { let h = 0, a = 0.5; for (let i = 0; i < n; i++) { h += a * noise.noise(x * f + seed * 3.7 + o, i * 4.1 + o, z * f - seed * 1.9); a *= 0.5; f *= 2.07 } return h }
   // Massiv: breite Formen entscheiden, wo es hoch ist; Grate sitzen nur oben drauf, Rinnen ziehen die Flanken hinunter
   const relief = (x, z) => {
@@ -66,9 +66,12 @@ export function baueBerge(root, { art = 'alpen', hoehe = 1, seed = 3, luft = nul
     let s = f(L.matte).mul(float(0.85).add(fein.mul(0.5)).add(grob.mul(0.3)))
     s = mix(s, wand, smoothstep(0.25, 0.7, b.y.add(fein.mul(0.35)).add(grob.mul(0.2))))
     s = mix(s, f(L.wald).mul(float(0.85).add(wipfel.mul(0.9)).add(fein.mul(0.3))).max(0.004), smoothstep(0.3, 0.62, b.x.add(fein.mul(0.4)).add(wipfel.mul(0.15))))
-    s = mix(s, vec3(0.64, 0.69, 0.78),smoothstep(0.35, 0.6, b.z.add(fein.mul(0.45)).add(grob.mul(0.25))))
-    m.colorNode = vec4(s.mul(float(1).sub(b.w)), 1)
-    m.emissiveNode = f(luft ?? L.luft).mul(b.w).mul(0.62) // Luft leuchtet selbst: hellt auch die Schattenseiten auf
+    const rinnen = einfach ? fein : mx_noise_float(o.mul(vec3(0.021, 0.0045, 0.021))) // steile Rinnen: dunkle Streifen in Fallrichtung
+    s = s.mul(smoothstep(-0.45, 0.3, rinnen).mul(0.5).add(0.6))
+    s = mix(s, vec3(0.74, 0.79, 0.88), smoothstep(0.38, 0.56, b.z.add(fein.mul(0.45)).add(grob.mul(0.25)).add(rinnen.mul(0.22))))
+    const dunst = b.w.mul(0.62) // klare Luft: der Fels bleibt bis zum Gipfel lesbar
+    m.colorNode = vec4(s.mul(float(1).sub(dunst)), 1)
+    m.emissiveNode = f(luft ?? L.luft).mul(dunst).mul(0.62) // Luft leuchtet selbst: hellt auch die Schattenseiten auf
     return m
   }
   const material = (style, stufe) => {
