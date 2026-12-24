@@ -64,13 +64,12 @@ Von j am 24.12. neu festgelegt: erst Hub und Motocross, dann Pause. Alles darunt
 |---|---|---|
 | 0. Einrichten | Unity CLI, Editor 6.3, HDRP | fertig |
 | 1. Häuserkampf-Straße | Mission 1 bei Abendlicht, begehbar | fertig, 65–80 Bilder/s in Full HD (`docs/bilder/unity/`) |
-| 2. Hub | Unity-Spiele starten, neu anlegen und im Chat ändern | in Arbeit (Hub-Thread) |
-| 3. Motocross | Etappe 1 Fahrgefühl, Etappe 2 Grafik, Staub, Ton (`2026-12-24-motocross-etappe-2.md`) | Etappe 1 fertig: fahrbar, 139 Bilder/s |
-| **Pause** | | |
-| 4. Mission 1 spielbar | Laufen, Gewehr, fünf KORDON-Typen, Ziele, Gegenangriff; bessere Autos und Trümmer | wartet |
-| 5. Häuserkampf komplett | Alle Missionen, Waffen, Aufsätze | wartet |
-| 6. Pass 17 (Rallye), Falllinie (MTB) | auf der Gelände- und Fahrbasis aus Motocross | wartet |
-| 7. Straßenrausch, Nachtflut, Schrott-Derby, Sternensprung | Rest | wartet |
+| 2. Hub | Unity-Spiele starten, neu anlegen und im Chat ändern | fertig |
+| 3. Motocross | Etappe 1 Fahrgefühl, Etappe 2 Grafik, Staub, Ton (`2026-12-24-motocross-etappe-2.md`) | fertig (PR 44) |
+| 4. Mission 1 spielbar | Laufen, Gewehr, fünf KORDON-Typen, Ziele, Gegenangriff; bessere Autos und Trümmer | fertig (PR 51), Autos und Trümmer im Feinschliff |
+| 5. Häuserkampf komplett | Alle Missionen, Waffen, Aufsätze | fertig (PR 55), 72–81 Bilder/s |
+| 6. Pass 17 (Rallye), Falllinie (MTB) | auf der Gelände- und Fahrbasis aus Motocross | fertig (PR 51) |
+| 7. Straßenrausch, Nachtflut, Schrott-Derby, Sternensprung | Rest | Schrott-Derby (PR 53), Sternensprung (PR 54), Nachtflut (PR 56) fertig; Straßenrausch in Arbeit |
 
 Jede Browser-Version bleibt spielbar, bis ihr Ersatz da ist. Die Gegner bleiben in Art und Verhalten, wie sie sind, bis j etwas anderes sagt.
 
