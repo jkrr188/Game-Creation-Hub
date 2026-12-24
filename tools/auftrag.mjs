@@ -72,7 +72,7 @@ const NORMAL_MODELL = {
 }
 
 // → { model, effort, ultracode, plan, planModel, planEffort, pruefTiefe, nachpruefung, maxFixRunden, wandMs, budget, provision, mitCheckliste, resume }
-export function pfadOptionen({ pfad, typ, mode = 'normal', settings = {}, q } = {}) {
+export function pfadOptionen({ pfad, typ, mode = 'normal', settings = {}, q, unity = false } = {}) {
   const weg = WEGE.includes(pfad) ? pfad : 'schnell'
   let modell
   if (mode === 'eigen') modell = { model: settings.model || '', effort: settings.effort || '', ultracode: settings.ultracode === true }
@@ -96,5 +96,7 @@ export function pfadOptionen({ pfad, typ, mode = 'normal', settings = {}, q } = 
     }
     o.provision = (typ === 'neu' || typ === 'look') && q?.auto === true
   }
+  // Unity: Bauen und Fotografieren dauert länger, Modelle sucht Claude dort selbst (tools/unity/hub.mjs)
+  if (unity) Object.assign(o, { wandMs: o.wandMs * 2, provision: false })
   return o
 }

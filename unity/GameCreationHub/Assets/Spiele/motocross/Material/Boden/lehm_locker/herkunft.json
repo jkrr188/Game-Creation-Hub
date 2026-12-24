@@ -1,0 +1,18 @@
+{
+  "source": "polyhaven",
+  "id": "brown_mud_dry",
+  "name": "Brown Mud Dry",
+  "author": "Rob Tuytel",
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/brown_mud_dry",
+  "kind": "ground",
+  "file": "lehm_locker_color.jpg",
+  "maps": [
+    "color",
+    "normal_gl",
+    "rough",
+    "ao",
+    "displacement"
+  ],
+  "geladen": "2026-12-24T14:17:39.000Z"
+}

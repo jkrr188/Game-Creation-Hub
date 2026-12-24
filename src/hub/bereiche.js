@@ -108,10 +108,12 @@ export function zeigeTreffer(aktiv) {
   }
 }
 
-// ohneTasten: reines Touch-Gerät · lokal: mit Dienst (Chat) → beim ersten Mal „Bauen“, sonst „Spielen“
-export function starteBereiche({ ohneTasten, lokal, wahl }) {
+// ohneTasten: reines Touch-Gerät · ohneAussehen: Unity-Spiele (Stil und Grafik stecken im Spiel selbst)
+// · lokal: mit Dienst (Chat) → beim ersten Mal „Bauen“, sonst „Spielen“
+export function starteBereiche({ ohneTasten, ohneAussehen, lokal, wahl }) {
   nachWahl = wahl
   if (ohneTasten) $('tab-tasten').dataset.aus = ''
+  if (ohneAussehen) { for (const id of BEREICHE.aussehen) $(id).dataset.aus = ''; document.querySelector('#areas [data-area=aussehen]').hidden = true }
   offen = store.obj(JE)
   // Mit der Maus geklickt: den Fokus wieder abgeben, sonst löst die Leertaste (Springen, Handbremse) den Knopf erneut aus
   const maus = (k, fn) => { k.onclick = e => { fn(); if (e.detail > 0) k.blur() } }
@@ -128,7 +130,7 @@ export function starteBereiche({ ohneTasten, lokal, wahl }) {
     }
   }
   const alt = store.get(TAB, ''), gemerkt = store.get(KEY, '')
-  const b = Object.hasOwn(BEREICHE, gemerkt) ? gemerkt : bereichVon(alt) || (lokal ? 'bauen' : 'spielen')
+  const b = Object.hasOwn(BEREICHE, gemerkt) && reiterIn(gemerkt).length ? gemerkt : (da(alt) && bereichVon(alt)) || (lokal ? 'bauen' : 'spielen')
   if (reiterIn(b).includes(alt)) offen[b] = alt
   setzeBereich(b); waehle(start(b))
   let l = null; try { l = JSON.parse(sessionStorage.getItem(LEISTEN)) } catch { }

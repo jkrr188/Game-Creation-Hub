@@ -16,6 +16,17 @@ Antworten an Joni: Deutsch, kurz und klar. Design: `docs/superpowers/specs/2026-
 - Hub-Chat-Internet: `WebSearch` + `WebFetch` nur für Code-Seiten (`WEB_HOSTS` in `tools/hub-server.mjs`). Gefundener Code nur mit MIT/ISC/BSD/Zlib/Apache-2.0/CC0/Unlicense nach `src/vendor/<name>/` (+ LICENSE, Zeile in `CREDITS.md`), nie zur Laufzeit nachladen.
 - Vorschau: `dist/hub/*` per `publish_files` auf das Artifact aus `artifact.json` (Slug + Version). Nach jedem Veröffentlichen `version` dort aktualisieren.
 
+## Unity-Umstieg (ab 24.12.2026)
+- Alle Spiele und neue Spiele gehen nach Unity 6.3 LTS mit HDRP, Plan und Reihenfolge: `docs/superpowers/specs/2026-12-24-unity-umstieg-design.md`. Browser-Spiele bleiben, bis ihr Ersatz da ist.
+- Ein Unity-Projekt für alle Spiele: `unity/GameCreationHub/`. Claude steuert den Editor mit der kostenlosen Unity CLI (`unity eval`, `unity test`, `unity build`).
+- `node tools/unity/export-haeuserkampf.mjs` schreibt Straße, Waffen, Gegner und Missionen nach `unity/GameCreationHub/Assets/Daten/haeuserkampf/` (Meter, X = Ost, Z = Nord); nach Änderungen am Häuserkampf neu laufen lassen. Test `tests/unity.mjs`.
+- Bauen, Bilder, Bildrate ohne Fenster: `unity/README.md`; Methoden und Programm je Spiel stehen in `Assets/Spiele/<slug>/spiel.json`. Motocross plant seine Strecke selbst (`Laufzeit/Strecke.cs`). Freies Material für Motocross: `Assets/Spiele/motocross/Material/liste.json`; Motorklang: `Assets/Basis/Ton/`.
+
+- Unity im Hub: Kennung `unity-<slug>`, Spiel = Ordner mit `spiel.json` in `Assets/Spiele/` (Felder in `tools/unity/projekt.mjs`, `start`/`bauen`/`programm` nur für Spiele mit eigenem Bau-Skript). „Neues Spiel“ macht ein Unity-Spiel aus `tools/unity/vorlage/`, Browser bleibt wählbar.
+- Einzige Stelle, die Unity startet: `tools/unity/editor.mjs` (offener Editor über Dateien in `Library/Hub/`, sonst `-batchmode`); Gegenstück in Unity: `Assets/Basis/Hub/` (Bau-Werkzeug, Prüflauf mit Bildern, Regler, Szenen-Helfer). `tools/unity/dienst.mjs` = `/api/unity*`.
+- Chat bei Unity-Spielen: eigene Texte `tools/unity/vorlagen/`, Schreibrecht nur auf `Assets/Spiele|Basis|Daten` (nicht `Basis/Hub`), Bash nur `node tools/unity/hub.mjs …` (kompilieren, szene, fotos, suchen, holen, material). Doku für den Hub-Claude: `docs/unity-api.md`. Eigene Checkliste `UNITY_PUNKTE`. `Erzeugt/` ist nie im Repo, der Bauplan baut die Szene neu.
+- Tests ohne Unity: `tests/unity-dienst.mjs` (Ersatz-Editor `tests/fixtures/fake-unity.mjs`, `SPIELWERK_UNITY=<Pfad>` erzwingt einen Editor), `tests/e2e/unity-hub.mjs`.
+
 ## Spiel bauen oder ändern – zuerst lesen
 **Lies zuerst `docs/kit-api.md` und das passende Rezept in `docs/rezepte/`; `src/kit` nur bei Bedarf.**
 - `games/<slug>/game.js`: Spec (Teile per ID) + Hooks (`on:`). Neues Spiel: `docs/rezepte/neues-spiel.md` (Vorlage `games/_vorlage/`, Eintrag in `src/hub/main.js`).

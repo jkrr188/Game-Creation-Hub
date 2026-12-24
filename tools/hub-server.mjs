@@ -18,8 +18,10 @@ import { createRueckfragen, STUFEN, cleanAntworten, antwortBlock } from './rueck
 import { TYPEN, TYP_NAMEN, WEG_NAMEN, einordnen, pfadOptionen } from './auftrag.mjs'
 import { systemPrompt, planPrompt, bauPrompt, fixPrompt, blickPrompt } from './vorlagen.mjs'
 import { lauefeOrdner, neuerLauf, phase, parsePlan, planDateien, laufzeitVon, aufraeumen, entscheide, kurzBericht, BLICK_TYPEN } from './pipeline.mjs'
-import { PUNKTE, bewerte, zusammenfuehren, offenePunkte, fixAuftrag } from './checkliste.mjs'
+import { PUNKTE, ALLE_PUNKTE, bewerte, zusammenfuehren, offenePunkte, fixAuftrag } from './checkliste.mjs'
 import { pruefeSpiel } from './spielpruefung.mjs'
+import { createUnity } from './unity/dienst.mjs'
+import { istUnity, SPIELE as UNITY_SPIELE } from './unity/projekt.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.SPIELWERK_PORT || 5178)
 const CLAUDE = process.env.CLAUDE_BIN || 'claude'
@@ -41,6 +43,15 @@ const ALLOWED_TOOLS = ['WebSearch', ...WEB_HOSTS.map(d => `WebFetch(domain:${d})
 const DENIED_TOOLS = ['Edit(./package.json)', 'Write(./package.json)', 'Edit(./package-lock.json)', 'Write(./package-lock.json)', 'Edit(./tools/**)', 'Write(./tools/**)', 'Edit(./tests/**)', 'Write(./tests/**)', 'Edit(./.git/**)', 'Write(./.git/**)']
 // Systemprompt (Rolle, Rechte, Web/Lizenz-Regeln) steht in tools/vorlagen/system.md – wortgleiche Rechte-Sätze prüft tests/auftrag.mjs.
 const SYSTEM = systemPrompt()
+// Unity-Spiele: Claude ändert nur C#, Daten und Texturen im Unity-Projekt und steuert Unity über genau ein Werkzeug (tools/unity/hub.mjs).
+const UNITY_BASIS = './unity/GameCreationHub/Assets'
+const UNITY_EDITABLE = [`${UNITY_BASIS}/Spiele/**`, `${UNITY_BASIS}/Basis/**`, `${UNITY_BASIS}/Daten/**`, './CREDITS.md']
+const UNITY_ALLOWED = [...ALLOWED_TOOLS.filter(t => !/^(Edit|Write)\(/.test(t)), ...UNITY_EDITABLE.flatMap(p => [`Edit(${p})`, `Write(${p})`]),
+  ...['kompilieren', 'szene', 'fotos', 'suchen', 'holen', 'material'].map(b => `Bash(node tools/unity/hub.mjs ${b}:*)`)]
+const UNITY_DENIED = [...DENIED_TOOLS, ...['Edit', 'Write'].flatMap(w => [`${w}(${UNITY_BASIS}/Basis/Hub/**)`, `${w}(${UNITY_BASIS}/**/*.meta)`, `${w}(${UNITY_BASIS}/Spiele/*/Erzeugt/**)`, `${w}(./games/**)`, `${w}(./src/**)`])]
+const UNITY_SYSTEM = systemPrompt(true)
+// Bauen dauert Minuten: der Bash-Aufruf darf so lange warten
+const UNITY_ENV = { ...CLAUDE_ENV, BASH_DEFAULT_TIMEOUT_MS: '2700000', BASH_MAX_TIMEOUT_MS: '3600000' }
 // Plan-Schritt: nur lesen (Read/Glob/Grep), alles Schreibende und Web zusätzlich gesperrt
 const PLAN_ALLOWED = ['Read(./**)', 'Glob', 'Grep']
 const PLAN_DENIED = [...DENIED_TOOLS, 'Edit(./**)', 'Write(./**)', 'Bash', 'WebFetch', 'WebSearch']
@@ -77,7 +88,7 @@ const LAEUFE = lauefeOrdner(ROOT)
 // SPIELWERK_PRUEFUNG: '' = echte Prüfung (Browser), 'attrappe' = Test-Fixtures, 'aus' = nur statische Checkliste.
 const PRUEFUNG = String(process.env.SPIELWERK_PRUEFUNG || '').trim().toLowerCase()
 const CL_DIR = join(STATE, 'checkliste')
-const spielDa = slug => validId(slug) && existsSync(join(ROOT, 'games', slug, 'game.js'))
+const spielDa = slug => istUnity(slug) ? !!unity.finde(slug) : validId(slug) && existsSync(join(ROOT, 'games', slug, 'game.js'))
 function ladeCl(slug) {
   if (!validId(slug)) return null
   try { const c = JSON.parse(readFileSync(join(CL_DIR, slug + '.json'), 'utf8')); return c && typeof c === 'object' && Array.isArray(c.punkte) ? c : null } catch { return null }
@@ -86,6 +97,7 @@ function speichereCl(slug, cl) {
   try { mkdirSync(CL_DIR, { recursive: true }); writeFileSync(join(CL_DIR, slug + '.json'), JSON.stringify(cl, null, 2) + '\n') } catch (e) { console.error('Checkliste', e.message) }
 }
 function spielTitel(slug) {
+  if (istUnity(slug)) return unity.finde(slug)?.title || null
   try { return readFileSync(join(ROOT, 'games', slug, 'game.js'), 'utf8').match(/\btitle\s*:\s*(['"])(.{1,60}?)\1/)?.[2] || null } catch { return null }
 }
 function schreibeZeile(z) {
@@ -111,6 +123,7 @@ let lastActive = Date.now()
 
 // ---------- Ereignisse an den Browser ----------
 function send(ev) { const line = `data: ${JSON.stringify(ev)}\n\n`; for (const c of clients) c.write(line) }
+const unity = createUnity({ ROOT, STATE, send, melde: (project, text) => push({ role: 'error', text, project }) })
 function push(item) { history.push(item); if (history.length > 400) history = history.slice(-400); save('chat.json', history); send({ type: 'msg', m: item }) }
 
 // ---------- Bauen + Neuladen ----------
@@ -190,8 +203,10 @@ if (saved && typeof saved === 'object') {
 const view = () => ({ mode: settings.mode, model: settings.model, effort: settings.effort, ultracode: settings.ultracode, modeSaved: existsSync(join(STATE, 'settings.json')) })
 function setMode(mode) { settings = { mode, ...MODES[mode] } }
 // allowed/denied: Standard = volle Hub-Rechte (oben); der Plan-Schritt gibt PLAN_ALLOWED/PLAN_DENIED mit.
-function claudeArgs(o = settings, project, { resume = null, allowed = ALLOWED_TOOLS, denied = DENIED_TOOLS, system = SYSTEM } = {}) {
-  const active = validId(project) && existsSync(join(ROOT, 'games', project, 'game.js'))
+function claudeArgs(o = settings, project, { resume = null, allowed, denied, system } = {}) {
+  const u = istUnity(project) ? unity.finde(project) : null
+  allowed ??= u ? UNITY_ALLOWED : ALLOWED_TOOLS; denied ??= u ? UNITY_DENIED : DENIED_TOOLS; system ??= u ? UNITY_SYSTEM : SYSTEM
+  const active = u ? `\nAktives Spiel: ${u.rel}/ („${u.title}“, im Werkzeug „${u.slug}“). Ändere bei Spielwünschen nur dieses Spiel.` : validId(project) && existsSync(join(ROOT, 'games', project, 'game.js'))
     ? `\nAktives Spiel: games/${project}/game.js. Ändere bei Spielwünschen dieses Projekt. Nutze zuerst vorhandene Kit-Bausteine. Studio-Projekte sind automatisch registriert.` : ''
   const a = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-mode', 'default',
     '--allowedTools', ...allowed, '--disallowedTools', ...denied, '--append-system-prompt', system + active]
@@ -320,7 +335,7 @@ async function startRun(text, project, context, quality, client, antworten = [],
   const mode = settings.mode
   const spiel = validId(project) ? project : null
   // Studio („Mit Claude entwickeln“) = neues Spiel, gründlich – Meisterwerk nur, wenn Joni den Modus wählt.
-  const studio = quality?.develop === true && !!spiel && spiel.startsWith('studio-')
+  const studio = quality?.develop === true && !!spiel && (spiel.startsWith('studio-') || istUnity(spiel))
   const fixPunkt = typeof fix?.punkt === 'string' ? fix.punkt : null
   // Klick auf „Beheben“: den Auftrag baut der Dienst selbst aus der gespeicherten Checkliste (Typ und Weg aus dem Prüfpunkt).
   const fa = fixPunkt ? fixAuftrag(ladeCl(spiel) || { slug: spiel || '', titel: (spiel && spielTitel(spiel)) || spiel || 'Spiel', punkte: [] }, fixPunkt) : null
@@ -328,7 +343,7 @@ async function startRun(text, project, context, quality, client, antworten = [],
   const a = einordnen({ text, typ, develop: studio, project: spiel, mode })
   if (fa && (mode === 'normal' || mode === 'eigen') && !studio) a.pfad = fa.pfad
   const q = normalize(quality || {})
-  const popt = pfadOptionen({ ...a, mode, settings, q })
+  const popt = pfadOptionen({ ...a, mode, settings, q, unity: istUnity(spiel) })
   const opts = { mode, model: popt.model, effort: popt.effort, ultracode: popt.ultracode }
   // Fehler und Checklisten-Klick laufen ohne Rückfragen – dann auch kein Annahmen-Hinweis.
   if (a.typ === 'fehler' || fixPunkt) annahmen = false
@@ -355,7 +370,7 @@ async function startRun(text, project, context, quality, client, antworten = [],
   if (settings.mode === 'meisterwerk') { setMode(DEFAULT_MODE); save('settings.json', settings); send({ type: 'settings', ...view(), reset: 'meisterwerk' }) }
   liveText = ''
   send({ type: 'busy', v: true, kind: 'run' }); sendActivity()
-  run.snap = run.letzterSnap = await snapshot().catch(() => null)   // Stand vor Claudes Änderungen (für „Rückgängig“)
+  run.snap = run.letzterSnap = await snapshot(istUnity(spiel)).catch(() => null)   // Stand vor Claudes Änderungen (für „Rückgängig“)
   if (run.stopped) return finishRun(null)
   let guide = ''
   if (popt.provision && spiel) {
@@ -382,7 +397,7 @@ async function startRun(text, project, context, quality, client, antworten = [],
 // Claude-Aufruf mit Live-Ereignissen; → { code, err }
 function spawnClaude(args, input, image) {
   return new Promise(done => {
-    const child = spawn(CLAUDE, args, { cwd: ROOT, env: CLAUDE_ENV, stdio: ['pipe', 'pipe', 'pipe'] })
+    const child = spawn(CLAUDE, args, { cwd: ROOT, env: istUnity(run.project) ? UNITY_ENV : CLAUDE_ENV, stdio: ['pipe', 'pipe', 'pipe'] })
     run.child = child
     child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8')
     let buf = '', errBuf = ''
@@ -475,6 +490,7 @@ async function attrappe({ slug, tiefe, out, signal, runde, original }) {
 }
 // → Bericht (PLAN §2.8). Wirft nicht; ohne Prüf-Browser { verfuegbar:false, grund }.
 async function pruefeJetzt({ slug, tiefe, out, signal, runde = 1, original = '', mission = null }) {
+  if (istUnity(slug)) return PRUEFUNG === 'aus' ? { version: 1, verfuegbar: false, grund: 'Die Spielprüfung ist ausgeschaltet.', slug, tiefe } : unity.pruefen(slug, { out, signal, tiefe })
   if (PRUEFUNG === 'attrappe') return attrappe({ slug, tiefe, out, signal, runde, original })
   if (PRUEFUNG === 'aus') return { version: 1, verfuegbar: false, grund: 'Die Spielprüfung ist ausgeschaltet (SPIELWERK_PRUEFUNG=aus).', slug, tiefe }
   try { return await pruefeSpiel({ dist: DIST, slug, tiefe, out, signal, ...(mission ? { mission } : {}) }) }
@@ -524,19 +540,24 @@ function pruefBilder(bericht, lauf, n, blick = false) {
   if (l.length) try { const buf = readFileSync(join(dir, l[0].datei)); if (buf.length < 4e6) erstes = 'data:image/jpeg;base64,' + buf.toString('base64') } catch { }
   return { pfade, erstes }
 }
-async function buildPhase(r) {
+async function buildPhase(r, slug = r.project) {
   const ph = phase(r.lauf, 'build', send)
-  const b = await buildWennNoetig()
-  r.buildOk = b.ok
+  // Unity-Spiel: das Programm bauen (abbrechbar), Browser-Spiel: den Hub neu bündeln
+  let b
+  if (istUnity(slug)) {
+    r.pruefAc = new AbortController()
+    try { b = await unity.bauen(slug, { signal: r.pruefAc.signal, nurWennNoetig: true }) } finally { r.pruefAc = null }
+  } else b = await buildWennNoetig()
+  r.buildOk = b.ok; r.buildErr = b.ok ? null : b.err || lastBuild.err
   ph.ende(b.ok, b.ok ? (b.uebersprungen ? 'unverändert' : '') : 'Build-Fehler')
   return b
 }
 
-const buildFehlerBericht = (slug, tiefe) => ({ version: 1, verfuegbar: true, slug, tiefe, start: { ok: false, fehler: 'Build fehlgeschlagen: ' + kuerzen(lastBuild.err, 1200), titel: null, laufzeit: null, ladeSek: null } })
+const buildFehlerBericht = (slug, tiefe, err = lastBuild.err) => ({ version: 1, verfuegbar: true, slug, tiefe, start: { ok: false, fehler: 'Build fehlgeschlagen: ' + (istUnity(slug) ? String(err).slice(0, 1200) : kuerzen(err, 1200)), titel: null, laufzeit: null, ladeSek: null } })
 // Hat Claude seit dem letzten Aufruf Dateien geändert? Ohne Git unbekannt → ja
 async function geaendertSeitRunde(r) {
   if (!r.letzterSnap) return true
-  const jetzt = await snapshot().catch(() => null)
+  const jetzt = await snapshot(istUnity(r.project)).catch(() => null)
   if (!jetzt) return true
   const neu = jetzt !== r.letzterSnap
   r.letzterSnap = jetzt
@@ -555,7 +576,7 @@ async function pruefSchleife(r, slug) {
   const tiefe = r.popt.pruefTiefe, mission = missionAusPlan(r.plan, slug)
   let cl = null, clVorher = null, fixTokens = 0, geblickt = false, imBlick = false
   for (;;) {
-    const b = await buildPhase(r)
+    const b = await buildPhase(r, slug)
     if (r.stopped) return cl
     const out = rundeDir(r.lauf, r.round)
     let bericht
@@ -568,7 +589,7 @@ async function pruefSchleife(r, slug) {
       ph.ende(!r.stopped && !bericht.abgebrochen && bericht.verfuegbar !== false, r.stopped ? 'gestoppt' : bericht.abgebrochen || (bericht.verfuegbar === false ? 'ohne Browser' : `${bericht.secs ?? 0} s`))
       if (r.stopped) return cl
       ohneBrowserHinweis(bericht, slug)
-    } else bericht = buildFehlerBericht(slug, tiefe)
+    } else bericht = buildFehlerBericht(slug, tiefe, r.buildErr)
     const phc = phase(r.lauf, 'checkliste', send)
     cl = checklisteAus(slug, bericht, r.lauf, out)
     phc.ende(true, cl.score + ' %')
@@ -647,8 +668,8 @@ function starteHandpruefung(slug, tiefe) {
     let bericht
     try {
       // Erst bauen (falls sich etwas geändert hat): sonst prüft „Jetzt prüfen“ den alten Stand
-      const b = await buildWennNoetig()
-      bericht = ac.signal.aborted ? null : b.ok ? await pruefeJetzt({ slug, tiefe, out, signal: ac.signal }) : buildFehlerBericht(slug, tiefe)
+      const b = istUnity(slug) ? await unity.bauen(slug, { signal: ac.signal, nurWennNoetig: true }) : await buildWennNoetig()
+      bericht = ac.signal.aborted ? null : b.ok ? await pruefeJetzt({ slug, tiefe, out, signal: ac.signal }) : buildFehlerBericht(slug, tiefe, b.err || lastBuild.err)
     }
     finally { send({ type: 'pruefung', v: false }) }
     if (ac.signal.aborted) { ph.ende(false, 'abgebrochen'); return }
@@ -670,7 +691,7 @@ async function finishRun(code) {
   const pruefbar = !!pruefSpiel && geaendert && !r.stopped
   if (pruefbar) {
     try {
-      if (r.popt.nachpruefung) await buildPhase(r) // schneller Weg: erst „Fertig“, dann Nachprüfung
+      if (r.popt.nachpruefung) await buildPhase(r, pruefSpiel) // schneller Weg: erst „Fertig“, dann Nachprüfung
       else cl = await pruefSchleife(r, pruefSpiel)
     } catch (e) { console.error('Prüfung', e); notice('Prüfung beendet · ' + e.message) }
   }
@@ -680,10 +701,13 @@ async function finishRun(code) {
   let files = r.tracker.files()
   if (r.snap) {
     try {
-      const after = await snapshot()
+      const after = await snapshot(istUnity(r.project))
       files = await zwischenDateien(r.snap, after)
       // Ein Auftrag gehört zu einem Spiel: hat Claude dabei ein anderes verändert, muss Joni das wissen
-      if (validId(r.project)) {
+      if (istUnity(r.project)) {
+        const eigen = unity.finde(r.project)?.rel + '/', fremd = [...new Set((await zwischenDateien(r.snap, after, 'MD')).filter(f => f.startsWith(UNITY_SPIELE + '/') && !f.startsWith(eigen)).map(f => f.split('/')[4]))]
+        if (fremd.length) notice('Achtung: Dabei wurde auch ein anderes Unity-Spiel geändert (' + fremd.join(', ') + '). Mit „Rückgängig“ holst du den Stand davor zurück.')
+      } else if (validId(r.project)) {
         const fremd = [...new Set((await zwischenDateien(r.snap, after, 'MD')).map(f => f.match(/^games\/([a-z0-9][a-z0-9-]*)\//)?.[1]).filter(x => x !== r.project && spielDa(x)))]
         if (fremd.length) notice('Achtung: Dabei wurde auch ein anderes Spiel geändert (' + fremd.map(x => spielTitel(x) || x).join(', ') + '). Mit „Rückgängig“ holst du den Stand davor zurück.')
       }
@@ -702,7 +726,8 @@ async function finishRun(code) {
     lauf: r.lauf?.id || null, typ: r.typ, pfad: r.pfad, phasen: (r.lauf?.phasen || []).map(x => ({ ...x })), runden: r.round,
     ...(gemessen ? { checkliste: { score: cl.score, fertig: cl.fertig, pflichtOffen: cl.pflichtOffen } } : {}), scoreVorher, ...projektFeld(r.project) })
   send({ type: 'busy', v: false })
-  if (r.buildOk === false) send({ type: 'build', ok: false, err: lastBuild.err })
+  if (r.buildOk === false && !r.stopped) send({ type: 'build', ok: false, err: r.buildErr })
+  if (istUnity(r.project)) unity.zeige()
   if (pendingReload) { pendingReload = false; rebuildAndReload(true) }
   try { aufraeumen(LAEUFE, 20) } catch { }
   const zeile = { id: r.lauf?.id || null, slug: validId(r.project) ? r.project : null, typ: r.typ, pfad: r.pfad, mode: r.opts.mode, model: r.opts.model, effort: r.opts.effort,
@@ -718,12 +743,14 @@ const gitStdin = (env, input, ...a) => new Promise(res => {
 })
 // ---------- Rückgängig: Schnappschüsse der Spiel-Dateien als Git-Baum (ohne Commit) ----------
 const SNAP_PATHS = ['games', 'src', 'docs', 'CREDITS.md']
+// Unity-Aufträge haben einen eigenen Schnappschuss (nur Spiel-Quellen, .gitignore gilt). Der Index bleibt liegen: so liest Git nur geänderte Dateien neu.
+const UNITY_SNAP = ['unity/GameCreationHub/Assets', 'CREDITS.md']
 // Nacheinander: ein gemeinsamer Index (Auftrag, Prüf-Build und Nachprüfung können sich überschneiden)
 let snapKette = Promise.resolve()
-function snapshot() { const p = snapKette.then(snapshotJetzt); snapKette = p.catch(() => { }); return p }
-async function snapshotJetzt() {
-  const idx = join(STATE, 'snap.idx'); rmSync(idx, { force: true })
-  const paths = SNAP_PATHS.filter(x => existsSync(join(ROOT, x)))
+function snapshot(unity = false) { const p = snapKette.then(() => snapshotJetzt(unity)); snapKette = p.catch(() => { }); return p }
+async function snapshotJetzt(unity) {
+  const idx = join(STATE, unity ? 'snap-unity.idx' : 'snap.idx'); if (!unity) rmSync(idx, { force: true })
+  const paths = (unity ? UNITY_SNAP : SNAP_PATHS).filter(x => existsSync(join(ROOT, x)))
   const add = await git({ GIT_INDEX_FILE: idx }, 'add', '-A', '--', ...paths)
   if (!add.ok) throw new Error(add.err)
   const t = await git({ GIT_INDEX_FILE: idx }, 'write-tree')
@@ -733,7 +760,9 @@ async function snapshotJetzt() {
 // Gibt den Stand vor dem Zurücksetzen zurück (für „Doch wiederherstellen“) – auch wenn etwas schiefgeht.
 async function restore(tree) {
   if (!/^[0-9a-f]{40,64}$/.test(tree) || (await git('cat-file', '-t', tree)).out !== 'tree') throw new Error('Unbekannter Stand')
-  const now = await snapshot()
+  // Der Stand sagt selbst, was er umfasst: Unity-Quellen oder Browser-Spiele. Verglichen wird nur Gleiches mit Gleichem.
+  const u = (await git('ls-tree', '--name-only', tree, 'unity')).out === 'unity', pfade = u ? UNITY_SNAP : SNAP_PATHS
+  const now = await snapshot(u)
   const names = async filter => (await git('diff-tree', '-r', '-z', '--name-only', '--no-renames', `--diff-filter=${filter}`, tree, now)).out.split('\0').filter(Boolean)
   try {
     // Erst geänderte/gelöschte Dateien zurückschreiben, dann neu dazugekommene entfernen.
@@ -747,7 +776,7 @@ async function restore(tree) {
     }
     for (const f of await names('A')) {
       const abs = resolve(ROOT, f)
-      if (SNAP_PATHS.some(x => abs === join(ROOT, x) || abs.startsWith(join(ROOT, x) + sep))) rmSync(abs, { force: true })
+      if (pfade.some(x => abs === join(ROOT, x) || abs.startsWith(join(ROOT, x) + sep))) rmSync(abs, { force: true })
     }
   } catch (e) { e.redo = now; throw e }
   return now
@@ -857,6 +886,17 @@ async function handle(req, res) {
       return
     }
     if (p.startsWith('/api/assets/')) return await assetRoute(req, res, p, url)
+    if (p === '/api/unity' && req.method === 'GET') return json(res, 200, unity.stand())
+    if (p === '/api/unity/bild' && req.method === 'GET') {
+      const f = unity.bild(url.searchParams.get('game'))
+      if (!f) return json(res, 404, { error: 'Kein Bild' })
+      res.writeHead(200, { 'content-type': TYPES[extname(f)] || 'image/jpeg', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' })
+      return res.end(readFileSync(f))
+    }
+    if (p.startsWith('/api/unity/') && req.method === 'POST') {
+      const [code, antwort] = await unity.route(p, await body(req), run ? 'Claude arbeitet noch.' : saving || creating ? 'Werkstatt beschäftigt.' : pruefJob ? 'Es läuft gerade eine Prüfung.' : null)
+      return json(res, code, antwort)
+    }
     // Fertig-Checkliste: GET = gespeicherter Stand, POST = jetzt prüfen (ohne Claude, Ergebnis per SSE „checkliste“)
     if (p === '/api/checkliste' && req.method === 'GET') {
       const game = url.searchParams.get('game')
@@ -921,14 +961,14 @@ async function handle(req, res) {
       if (typeof text !== 'string' || !text.trim()) return json(res, 400, { error: 'Leere Nachricht' })
       // typ: Auftragsart aus der Oberfläche (gewinnt immer); fix: Klick auf „Beheben“ in der Fertig-Checkliste
       if (typ != null && !TYPEN.includes(typ)) return json(res, 400, { error: 'Unbekannte Auftragsart' })
-      if (fix != null && !(fix && typeof fix === 'object' && typeof fix.punkt === 'string' && /^[a-z][a-z0-9.-]{0,60}$/.test(fix.punkt) && PUNKTE.some(x => x.id === fix.punkt))) return json(res, 400, { error: 'Unbekannter Prüfpunkt' })
+      if (fix != null && !(fix && typeof fix === 'object' && typeof fix.punkt === 'string' && /^[a-z][a-z0-9.-]{0,60}$/.test(fix.punkt) && ALLE_PUNKTE.some(x => x.id === fix.punkt))) return json(res, 400, { error: 'Unbekannter Prüfpunkt' })
       if (run || saving || creating) return json(res, 409, { error: saving ? 'Speichere gerade' : 'Claude arbeitet noch' })
       const qa = cleanAntworten(antworten)
       stoppeHintergrund() // laufende Nachprüfung/Prüfung abbrechen: der neue Auftrag hat Vorrang
       startRun(text.trim().slice(0, 20000), project, context, quality, client, qa, annahmen === true && !qa.length, { typ: typ ?? undefined, fix: fix ? { punkt: fix.punkt } : null })
       return json(res, 200, { ok: true })
     }
-    if (p === '/api/stop') { if (run) { run.stopped = true; run.pruefAc?.abort(); run.child?.kill('SIGTERM') } else stoppeHintergrund(); return json(res, 200, { ok: true }) }
+    if (p === '/api/stop') { if (run) { run.stopped = true; run.pruefAc?.abort(); run.child?.kill('SIGTERM') } else { stoppeHintergrund(); unity.stoppe() }; return json(res, 200, { ok: true }) }
     if (p === '/api/settings') {
       const b = await body(req)
       if ('mode' in b) { if (!(b.mode in MODES)) return json(res, 400, { error: 'Unbekannter Modus' }); setMode(b.mode) }
@@ -1013,7 +1053,7 @@ async function assetRoute(req, res, p, url) {
 }
 
 // Beendet sich selbst, wenn lange kein Browser mehr offen ist.
-setInterval(() => { if (!run && !pruefJob && clients.size === 0 && Date.now() - lastActive > IDLE_MS) { console.log('Leerlauf – beende.'); process.exit(0) } }, 60000).unref()
+setInterval(() => { if (!run && !pruefJob && !unity.job && clients.size === 0 && Date.now() - lastActive > IDLE_MS) { console.log('Leerlauf – beende.'); process.exit(0) } }, 60000).unref()
 
 process.on('unhandledRejection', e => console.error('unhandledRejection', e))
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} ist belegt.` : e.message); process.exit(1) })

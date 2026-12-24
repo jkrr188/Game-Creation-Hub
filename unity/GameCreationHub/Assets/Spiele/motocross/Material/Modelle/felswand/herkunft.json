@@ -1,0 +1,17 @@
+{
+  "source": "polyhaven",
+  "id": "rock_face_01",
+  "name": "Rock Face 01",
+  "author": "Dario Barresi",
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/rock_face_01",
+  "kind": "model",
+  "file": "felswand.fbx",
+  "maps": [
+    "farbe",
+    "nor_gl",
+    "arm"
+  ],
+  "geladen": "2026-12-24T14:17:39.000Z",
+  "bearbeitet": "FBX: Texturverweise auf die Dateien hier umgestellt"
+}

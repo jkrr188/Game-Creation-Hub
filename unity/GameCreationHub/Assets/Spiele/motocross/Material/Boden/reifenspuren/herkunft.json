@@ -1,0 +1,18 @@
+{
+  "source": "polyhaven",
+  "id": "aerial_mud_1",
+  "name": "Aerial Mud 1",
+  "author": "Rob Tuytel",
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/aerial_mud_1",
+  "kind": "ground",
+  "file": "reifenspuren_color.jpg",
+  "maps": [
+    "color",
+    "normal_gl",
+    "rough",
+    "ao",
+    "displacement"
+  ],
+  "geladen": "2026-12-24T14:17:39.000Z"
+}

@@ -15,6 +15,7 @@ const MODE_HINT = {
   meisterwerk: 'Opus, sehr viel Denken + mehrere Agenten. Gilt nur für den nächsten Auftrag, danach wieder Normal. Braucht viel Limit.',
 }
 const TYPEN = ['neu', 'feature', 'gefuehl', 'level', 'look', 'fehler', 'sonst'] // Auftragsarten wie in tools/auftrag.mjs
+const SUGGEST_UNITY = ['Mach das Licht stimmungsvoller, wie kurz vor Sonnenuntergang', 'Die Steuerung soll sich direkter anfühlen', 'Füge Staub und Funken bei Treffern und Landungen hinzu', 'Erklär mir kurz, wie das Spiel aufgebaut ist']
 const SUGGEST = ['Mach die Gegner schneller und aggressiver', 'Neue Waffe: Flammenwerfer mit kurzer Reichweite', 'Füge eine Nacht-Arena mit Scheinwerfern hinzu', 'Erklär mir kurz, wie das Spiel aufgebaut ist']
 
 // 'claude-opus-5-6' → 'Opus 5.6'; Unbekanntes und Haiku (nur Hilfsarbeiten) → ''
@@ -75,7 +76,11 @@ export function startChat(project, editor) {
   // Bauen: Neues Spiel (Studio) · Bausteine (Workbench) · Versionen (Forge); Mehr: Technik
   const bau = document.getElementById('bauKnoepfe'), create = document.getElementById('newGame')
   const desk = bau.querySelector('.desk-open'), forge = bau.querySelector('.forge-launch'), technik = document.getElementById('technikBtn')
-  bau.hidden = technik.hidden = false
+  bau.hidden = false
+  // Unity-Spiele: Bausteine, Versionen und Technik arbeiten mit der WebGL-Vorschau, die es dort nicht gibt
+  const unity = editor.runtime === 'unity'
+  technik.hidden = desk.hidden = forge.hidden = unity
+  bau.classList.toggle('einer', unity)
   const werkbank = async abschnitt => (await import('./workbench.js')).openWorkbench(project, editor, input.value, abschnitt)
   desk.onclick = () => werkbank(0)
   technik.onclick = () => werkbank(2)
@@ -140,7 +145,7 @@ export function startChat(project, editor) {
   $('chatSend').before(fragenWahl)
   window.addEventListener('sw-idea',async e=>(await import('./studio.js')).openStudio(api,e.detail))
   create.onclick = async () => (await import('./studio.js')).openStudio(api, input.value)
-  import('./forge.js').then(m => m.mountForge({ project, editor, input, launch: forge, api }))
+  if (!unity) import('./forge.js').then(m => m.mountForge({ project, editor, input, launch: forge, api }))
   const local = h('button', 'local-match')
   local.type = 'button'; local.hidden = true
   // Fast path for compatible modules. Editing code still requires Send.
@@ -317,6 +322,7 @@ export function startChat(project, editor) {
       if (m.usage?.cost != null) sl.title = `Entspricht etwa ${m.usage.cost.toLocaleString('de-DE', { minimumFractionDigits: 2 })} $ API-Preis (bei deinem Abo nur zur Orientierung)`
       li.append(sl)
       if (m.files?.length) { const ul = h('ul', 'files'); for (const f of m.files) ul.append(h('li', null, f)); li.append(ul) }
+      if (unity && m.ok && m.files?.length) { const b = h('button', 'ghost sm strong', 'Spielen'); b.type = 'button'; b.title = 'Startet das Spiel in einem eigenen Fenster'; b.onclick = () => dispatchEvent(new CustomEvent('spielwerk:spielen')); li.append(b, ' ') }
       if (m.snap) { const b = h('button', 'ghost sm', 'Rückgängig'); b.title = 'Alle Dateien auf den Stand vor diesem Auftrag zurücksetzen'; b.onclick = () => undo(m.snap, b); li.append(b) }
     } else {
       li.textContent = m.text
@@ -336,9 +342,9 @@ export function startChat(project, editor) {
   }
   function empty() {
     const li = h('li', 'm welcome')
-    li.append(h('p', null, 'Beschreib, was sich am Spiel ändern soll. Claude arbeitet direkt in deinem Repo, die Vorschau lädt danach neu.'))
+    li.append(h('p', null, unity ? 'Beschreib, was sich am Spiel ändern soll. Claude arbeitet direkt in deinem Repo, das Spiel wird danach neu gebaut.' : 'Beschreib, was sich am Spiel ändern soll. Claude arbeitet direkt in deinem Repo, die Vorschau lädt danach neu.'))
     const row = h('div', 'suggest')
-    for (const s of SUGGEST) { const b = h('button', 'chip', s); b.type = 'button'; b.onclick = () => { input.value = s; input.focus() }; row.append(b) }
+    for (const s of unity ? SUGGEST_UNITY : SUGGEST) { const b = h('button', 'chip', s); b.type = 'button'; b.onclick = () => { input.value = s; input.focus() }; row.append(b) }
     li.append(row); log.append(li)
   }
   function errorCard(text, fix) {
@@ -445,7 +451,7 @@ export function startChat(project, editor) {
         verlauf.forEach(add); setBusy(ev.busy, ev.kind || 'run'); pinned = true; log.scrollTop = log.scrollHeight
         try{
           const next=JSON.parse(sessionStorage.getItem('studio-develop'))
-          if(next?.slug===project&&project.startsWith('studio-')){
+          if(next?.slug===project&&/^(studio|unity)-/.test(project)){
             sessionStorage.removeItem('studio-develop')
             if(ev.busy||limitLevel()==='rot'){dispatchEvent(new CustomEvent('spielwerk:draft',{detail:{text:next.text,typ:'neu'}}))}
             else send(next.text,{develop:true,typ:'neu'}).then(ok=>{if(!ok)dispatchEvent(new CustomEvent('spielwerk:draft',{detail:{text:next.text,typ:'neu'}}))})

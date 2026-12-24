@@ -1,0 +1,18 @@
+{
+  "source": "polyhaven",
+  "id": "forrest_ground_03",
+  "name": "Forest Ground 03",
+  "author": "Rob Tuytel",
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/forrest_ground_03",
+  "kind": "ground",
+  "file": "waldboden_nadeln_color.jpg",
+  "maps": [
+    "color",
+    "normal_gl",
+    "rough",
+    "ao",
+    "displacement"
+  ],
+  "geladen": "2026-12-24T14:17:39.000Z"
+}

@@ -1,0 +1,18 @@
+{
+  "source": "polyhaven",
+  "id": "marble_cliff_05",
+  "name": "Marble Cliff 05",
+  "author": "Amal Kumar",
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/marble_cliff_05",
+  "kind": "ground",
+  "file": "fels_grau_color.jpg",
+  "maps": [
+    "color",
+    "normal_gl",
+    "rough",
+    "ao",
+    "displacement"
+  ],
+  "geladen": "2026-12-24T14:17:39.000Z"
+}

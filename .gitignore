@@ -3,3 +3,17 @@ dist
 vendor-drop
 .venv
 .spielwerk
+# Unity: vom Editor erzeugt, und Asset-Store-Dateien (Lizenz: nicht in ein öffentliches Repo)
+unity/*/[Ll]ibrary/
+unity/*/[Tt]emp/
+unity/*/[Ll]ogs/
+unity/*/[Oo]bj/
+unity/*/[Bb]uild*/
+unity/*/UserSettings/
+unity/*/*.csproj
+unity/*/*.sln*
+unity/*/Assets/AssetStore/
+# baut der Bauplan jedes Spiels neu (Szene, Materialien, Netze)
+unity/*/Assets/Spiele/*/Erzeugt/
+unity/*/Assets/Spiele/*/Erzeugt.meta
+unity/*/Assets/AssetStore.meta

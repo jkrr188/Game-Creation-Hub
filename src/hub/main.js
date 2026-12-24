@@ -30,9 +30,13 @@ import moto from '../../games/dreckflug-mx/game.js'
 import haeuserkampf from '../../games/haeuserkampf/game.js'
 import sternensprung from '../../games/sternensprung/game.js'
 
+import { ladeUnity, unitySpec, starteUnity } from './unity.js'
 import projects from 'studio:projects'
 const GAMES = { 'dreckflug-mx': moto, 'downhill':downhill,'rallye':rallye,'nachtflut':nachtflut,'strassenrausch':strassenrausch, 'haeuserkampf': haeuserkampf, 'sternensprung': sternensprung }
 Object.assign(GAMES, projects)
+// Unity-Spiele kennt nur der lokale Dienst; ohne ihn bleibt alles wie bisher
+const unity = window.parent === window ? await ladeUnity() : null
+for (const s of unity?.spiele || []) GAMES[s.id] = unitySpec(s)
 let slug = 'dreckflug-mx'
 try { const s = localStorage.getItem('spielwerk-spiel'); if(s==='schrott-derby'){
   // Keep the last opened legacy project recoverable without advertising it.
@@ -189,7 +193,7 @@ function setupUI(spec) {
   if (spec.keys) $('keys').innerHTML = spec.keys.map(([k, t]) => `<li><kbd>${k}</kbd> ${t}</li>`).join('')
   // Spiel-Umschalter
   const sel = $('games'); sel.textContent = ''
-  for (const [k, v] of Object.entries(GAMES)) { const o = document.createElement('option'); o.value = k; o.textContent = v.title; o.selected = k === slug; sel.append(o) }
+  for (const [k, v] of Object.entries(GAMES)) { const o = document.createElement('option'); o.value = k; o.textContent = v.unity ? v.title + ' · Unity' : v.title; o.selected = k === slug; sel.append(o) }
   sel.onchange = () => { const k = sel.value; if (k === slug) return; window.__hotSnapshot?.(); try { sessionStorage.setItem('sw-play',k);localStorage.setItem('spielwerk-spiel', k) } catch { } location.reload() }
   starteBereiche({ ohneTasten: touchOnly, lokal: !!document.querySelector('meta[name=spielwerk-token]'), wahl: id => { if (id === 'tab-system') renderMetrics(); syncBar() } })
   // Titelbild wie in der Bibliothek (eigene Projekte und das Derby haben keins)
@@ -376,6 +380,7 @@ const hud = {
 
 // ---------- Start ----------
 async function boot() {
+  if (game.unity) { tuneUI = starteUnity({ slug, game, games: GAMES, rows: tuneRows, hud, settings }); return }
   setupUI(game)
   $('loadTxt').textContent = 'Lade Engine …'
   const [{ createRenderer, createStats }, THREE, { initPhysics }, runGame, { createInput }, { createAudio }, { createPost }, { createPhoto }] = await Promise.all([
@@ -1030,12 +1035,12 @@ let pruefPause = false
 addEventListener('spielwerk:pruefung', e => { pruefPause = !!e.detail?.v })
 if (!probe) import('./fertig.js').then(m => {
   const token = document.querySelector('meta[name=spielwerk-token]')?.content
-  m.mountFertig($('pv-fertig'), { slug, hatToken: !!token, api: m.fertigApi(token),
+  m.mountFertig($('pv-fertig'), { slug, hatToken: !!token, unity: !!game.unity, api: m.fertigApi(token),
     send: (text, { done, ...extra } = {}) => dispatchEvent(new CustomEvent('spielwerk:send', { detail: { text, ...extra, done } })) })
 }).catch(e => console.error('Fertig', e))
 if (!probe && document.querySelector('meta[name=spielwerk-token]')) {
   import('./chat.js').then(m => m.startChat(slug, {
-    capture: () => captureFeedback?.(), playcheck, scene: () => exportSource, game, runtime: RT, rows: tuneRows,
+    capture: () => captureFeedback?.(), playcheck, scene: () => exportSource, game, runtime: game.unity ? 'unity' : RT, rows: tuneRows,
     controls: () => tuneUI, restart: () => restartGame?.(), metrics,
   })).catch(e => console.error('Chat', e))
 }

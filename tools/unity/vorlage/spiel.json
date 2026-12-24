@@ -1,0 +1,15 @@
+{
+  "title": "__TITEL__",
+  "pitch": "__PITCH__",
+  "genre": "__GENRE__",
+  "szene": "Assets/Spiele/__SLUG__/Erzeugt/__NAMENSRAUM__.unity",
+  "bild": "vorschau.jpg",
+  "tasten": [
+    ["W A S D", "Laufen"],
+    ["Maus", "Umsehen"],
+    ["Umschalt", "Rennen"],
+    ["Leertaste", "Springen"],
+    ["Esc", "Pause"],
+    ["R", "Neu starten (in der Pause)"]
+  ]
+}
