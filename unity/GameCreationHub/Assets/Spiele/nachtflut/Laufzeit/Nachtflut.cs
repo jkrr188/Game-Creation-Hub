@@ -138,7 +138,7 @@ namespace Nachtflut
             kaempfer.schadenFaktor = 0;
             kaempfer.ersatz = _ => default;
             Leere();
-            kaempfer.Stelle(Einsatz.Boden(new Vector3(2, 0, -14)), 20);
+            kaempfer.Stelle(Einsatz.Boden(new Vector3(4.5f, 0, -14)), 12);
             yield return Warte(80);
             yield return Nimm("abend");
 

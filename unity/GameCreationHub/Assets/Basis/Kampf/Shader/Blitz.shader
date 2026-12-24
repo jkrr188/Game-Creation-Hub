@@ -20,7 +20,7 @@ Shader "Basis/Blitz"
         UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
         float k = dot(SAMPLE_TEXTURE2D(_Bild, sampler_Bild, i.uv).rgb, _Kanal.rgb);
         float3 c = lerp(_Farbe.rgb, float3(1, .88, .66), smoothstep(.35, .95, k)); // innen fast weiß
-        return float4(c * _Nits * k * k * GetCurrentExposureMultiplier(), 0);
+        return float4(c * _Nits * k * k * min(GetCurrentExposureMultiplier(), .0007) /* nachts nicht das ganze Bild ausbrennen */, 0);
     }
     ENDHLSL
     SubShader
