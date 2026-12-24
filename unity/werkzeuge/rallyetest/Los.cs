@@ -1,0 +1,42 @@
+using System;
+using System.IO;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+
+/// dotnet run -c Release                Fahrtest aller drei Prüfungen
+/// dotnet run -c Release -- strecke     Maße, Steigungen, Lücken im Gelände
+/// dotnet run -c Release -- hoehen <ordner>   Höhenbild je Prüfung (PGM) zum Ansehen
+static class Los
+{
+    static void Main(string[] a)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        if (a.Length > 0 && a[0] == "strecke") { for (int v = 0; v < 3; v++) Pruefe(v); return; }
+        if (a.Length > 1 && a[0] == "hoehen") { for (int v = 0; v < 3; v++) Bild(v, a[1]); return; }
+        Console.WriteLine(Rallye.Fahrtest.Lauf(new Rallye.WagenWerte(), a.Length > 0 && int.TryParse(a[0], out int n) ? n : -1, a.Contains("lang")));
+    }
+    static void Pruefe(int v)
+    {
+        var uhr = System.Diagnostics.Stopwatch.StartNew(); var T = new Rallye.Strecke(v); double bau = uhr.Elapsed.TotalSeconds;
+        float steil = T.pts.Max(p => Math.Abs(p.steigung)), lo = T.pts.Min(p => p.y), hi = T.pts.Max(p => p.y), naechste = 1e9f, sprung = 0, hang = 0, graben = 0;
+        for (int i = 0; i < T.N; i += 3) for (int j = i + 90; j < T.N; j += 3) { float d = MathF.Sqrt((T.pts[i].x - T.pts[j].x) * (T.pts[i].x - T.pts[j].x) + (T.pts[i].z - T.pts[j].z) * (T.pts[i].z - T.pts[j].z)); if (d < naechste) naechste = d; }
+        var r = new Random(1); string wo = ""; for (int n = 0; n < 200000; n++)
+        {
+            var p = T.pts[r.Next(T.N)]; float x = p.x + (float)(r.NextDouble() - .5) * 60, z = p.z + (float)(r.NextDouble() - .5) * 60, h = T.Hoch(x, z), w = MathF.Abs(T.Hoch(x + .05f, z + .03f) - h) / .058f;
+            if (w > sprung) { sprung = w; wo = $"{T.Lage(x, z)}"; } if (w > 1.2f) graben++;
+        }
+        foreach (var p in T.pts) foreach (int q in new[] { -14, 14 }) { float x = p.x + MathF.Cos(p.yaw) * q, z = p.z - MathF.Sin(p.yaw) * q; hang += MathF.Abs(T.Hoch(x, z) - p.y); }
+        Console.WriteLine($"{T.name}: {T.L:0} m, Wertung {T.Ziel - T.Start:0} m, Feld {T.Feld.width:0}×{T.Feld.height:0} m, Höhe {lo:0}…{hi:0} m, Steigung ≤ {steil * 100:0} %, Kurven {T.Kurven.Count} (Grade {string.Join(' ', T.Kurven.Select(k => (k.richtung < 0 ? "L" : "R") + k.grad + (k.kehre ? "K" : "") + (k.wird == "" ? "" : k.wird[0]) + (k.ueberKuppe ? "^" : "")))}), engster Abstand fremder Abschnitte {naechste:0.0} m, steilste Stelle {sprung:0.0} bei {wo}, steiler als 1,2: {graben / 2000:0.0} %, Hang ±14 m im Mittel {hang / T.N / 2:0.0} m, Planken {T.Planken.Count} ({T.Planken.Sum(p => p.bis - p.von):0} m), Hindernisse {T.Hindernisse.Count}, Bauzeit {bau:0.0} s");
+    }
+    static void Bild(int v, string ordner)
+    {
+        var T = new Rallye.Strecke(v); int w = (int)(T.Feld.width / 2), h = (int)(T.Feld.height / 2); var o = new byte[w * h * 3]; var sonne = new Vector3(-.5f, .7f, -.5f).normalized;
+        for (int j = 0; j < h; j++) for (int i = 0; i < w; i++)
+        {
+            float x = T.Feld.x + i * 2, z = T.Feld.y + j * 2, a = T.Hoch(x, z); var n = new Vector3(a - T.Hoch(x + 1, z), 1, a - T.Hoch(x, z + 1)).normalized; float l = Math.Clamp(Vector3.Dot(n, sonne), 0, 1) * .8f + .2f; int c = ((h - 1 - j) * w + i) * 3; bool bahn = T.Abstand(x, z) < 3.8f;
+            o[c] = (byte)(l * (bahn ? 255 : 120)); o[c + 1] = (byte)(l * (bahn ? 200 : 150)); o[c + 2] = (byte)(l * (bahn ? 120 : 100));
+        }
+        using var f = File.Create(Path.Combine(ordner, $"hoehe{v}.ppm")); f.Write(System.Text.Encoding.ASCII.GetBytes($"P6\n{w} {h}\n255\n")); f.Write(o);
+    }
+}
