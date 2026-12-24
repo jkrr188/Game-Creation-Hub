@@ -36,7 +36,7 @@
 .messing { background-image: url("Knopf.png"); }
 .messing:hover { background-image: url("KnopfHell.png"); }
 .messing:active { background-image: url("KnopfTief.png"); }
-.messing > .knopftext { color: rgb(48, 26, 8); text-shadow: 0 1px 0 rgba(255, 238, 196, 0.75); }
+.messing > .knopftext { color: rgb(34, 16, 4); text-shadow: 0 1px 0 rgba(255, 238, 196, 0.45); }
 .messing > .knopficon { -unity-background-image-tint-color: rgb(48, 26, 8); }
 .holz { background-image: url("KnopfHolz.png"); }
 .holz:hover { background-image: url("KnopfHolzHell.png"); }
@@ -71,8 +71,8 @@
 .ruhmteam.rechts { flex-direction: row-reverse; }
 .ruhmteam.links { margin-right: -20px; padding-right: 34px; }
 .ruhmteam.rechts { margin-left: -20px; padding-left: 34px; }
-.dranschein { position: absolute; left: -60px; right: -60px; top: -56px; bottom: -56px; background-size: 100% 100%; opacity: 0; transition-property: opacity; transition-duration: 0.6s; }
-.dran > .dranschein { opacity: 0.85; }
+.dranschein { position: absolute; left: -14px; right: -14px; top: -16px; bottom: -16px; background-size: 100% 100%; opacity: 0; transition-property: opacity; transition-duration: 0.6s; }
+.dran > .dranschein { opacity: 0.5; }
 .ruhmwappen { width: 76px; height: 76px; }
 .ruhmspalte { flex-grow: 1; margin-left: 8px; margin-right: 8px; }
 .ruhmkopf { flex-direction: row; align-items: center; height: 38px; margin-bottom: 4px; }
@@ -123,7 +123,7 @@
 .taten-luecke { width: 14px; }
 .tatkarte { width: 129px; height: 182px; margin-left: -2px; margin-right: -2px; align-items: center; padding: 14px 8px 8px 8px; background-image: url("Karte.png"); -unity-slice-left: 48; -unity-slice-right: 48; -unity-slice-top: 48; -unity-slice-bottom: 48; -unity-slice-scale: 0.5px; transition-property: translate; transition-duration: 0.14s; }
 .taticon { width: 58px; height: 58px; -unity-background-image-tint-color: rgb(148, 124, 92); }
-.tatname { font-size: 21px; letter-spacing: -0.5px; margin-top: 2px; color: rgb(178, 156, 120); }
+.tatname { font-size: 20px; letter-spacing: -0.5px; margin-top: 2px; color: rgb(178, 156, 120); }
 .taste { position: absolute; left: 17px; top: 11px; font-size: 21px; color: rgb(140, 116, 82); }
 .tatkarte.frei { background-image: url("KarteFrei.png"); }
 .tatkarte.frei .taticon { -unity-background-image-tint-color: rgb(246, 217, 154); }
@@ -133,9 +133,11 @@
 .tatkarte.gewaehlt { background-image: url("KarteWahl.png"); translate: 0 -14px; }
 .taten.ruht { opacity: 0.6; }
 .kostenreihe { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; }
-.kosten { flex-direction: row; align-items: center; margin-left: 4px; margin-right: 4px; height: 27px; }
+.kosten { flex-direction: row; align-items: center; margin-left: 4px; margin-right: 4px; height: 30px; flex-shrink: 0; }
+.raster { width: 104px; justify-content: flex-start; }
+.raster > .kosten { width: 48px; margin-left: 2px; margin-right: 2px; }
 .kostenicon { width: 22px; height: 22px; margin-right: 4px; }
-.kostenzahl { font-size: 23px; }
+.kostenzahl { font-size: 23px; height: 30px; margin-top: -3px; -unity-text-align: middle-left; }
 .kurs { font-size: 24px; color: rgb(208, 188, 148); }
 .ab { margin-right: 2px; color: rgb(208, 188, 148); }
 .tatinfo { position: absolute; bottom: 196px; left: 50%; translate: -50% 0; width: 560px; }
@@ -145,14 +147,34 @@
 .zugknoepfe { position: absolute; right: 8px; bottom: 2px; width: 296px; }
 .zugreihe > .dehn { flex-basis: 0; }
 
+/* ---------- Feldmarken ---------- */
+.marken { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.marke { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.markenzeile { position: absolute; left: 0; top: 0; translate: -50% -50%; flex-direction: row; align-items: center; }
+.markenschild { flex-direction: row; align-items: center; height: 44px; padding: 0 13px 2px 12px; -unity-slice-left: 48; -unity-slice-right: 48; -unity-slice-top: 48; -unity-slice-bottom: 48; -unity-slice-scale: 0.44px; background-image: url("Marke0.png"); }
+.blau .markenschild { background-image: url("Marke1.png"); }
+.marke .markenbau { background-image: url("MarkeBau.png"); margin-left: -13px; }
+.marke .markenbau.allein { margin-left: 0; }
+.rot .markenbau.allein { background-image: url("MarkeBau0.png"); }
+.blau .markenbau.allein { background-image: url("MarkeBau1.png"); }
+.markenicon { width: 25px; height: 25px; margin-right: 4px; -unity-background-image-tint-color: rgb(255, 246, 226); }
+.markenbauicon { -unity-background-image-tint-color: rgb(246, 217, 154); }
+.markenzahl { font-size: 24px; height: 40px; -unity-text-align: middle-left; color: rgb(255, 250, 238); }
+.markenruhm { color: rgb(246, 217, 154); }
+
+.hilfe { position: absolute; left: 14px; top: 286px; width: 372px; padding: 32px 38px 34px 38px; transition-property: scale, opacity; transition-duration: 0.25s; }
+.hilfetitel { font-size: 33px; margin-bottom: 6px; }
+.hilfetext { font-size: 24px; margin-bottom: 16px; }
+
 /* ---------- Karten am Feld ---------- */
 .feldkarte { position: absolute; width: 384px; }
 .feldicon { width: 58px; height: 58px; margin-right: 14px; }
 .feldtitel { font-size: 32px; }
 .feldzeile { margin-top: 6px; }
 .zeilenicon { width: 28px; height: 28px; margin-right: 12px; }
-.feldmenue { position: absolute; width: 440px; }
-.menuezeile { flex-direction: row; align-items: center; min-height: 70px; padding: 10px 20px; margin-left: -10px; margin-right: -10px; background-image: url("Karte.png"); -unity-slice-left: 48; -unity-slice-right: 48; -unity-slice-top: 48; -unity-slice-bottom: 48; -unity-slice-scale: 0.5px; }
+.feldmenue { position: absolute; width: 540px; }
+.menuezeile .kostenreihe { flex-wrap: nowrap; flex-shrink: 0; margin-left: 12px; }
+.menuezeile { flex-direction: row; align-items: center; min-height: 80px; padding: 10px 20px; margin-left: -10px; margin-right: -10px; background-image: url("Karte.png"); -unity-slice-left: 48; -unity-slice-right: 48; -unity-slice-top: 48; -unity-slice-bottom: 48; -unity-slice-scale: 0.5px; }
 .menuezeile.frei { background-image: url("KarteFrei.png"); }
 .menuezeile.frei:hover { background-image: url("KarteSchwebe.png"); }
 .menueicon { width: 36px; height: 36px; margin-right: 14px; }
@@ -209,7 +231,7 @@
 .angebotzahl { font-size: 76px; margin-right: 14px; }
 .angeboticon { width: 78px; height: 78px; }
 .zauber { width: 1240px; }
-.zauber .kostenreihe { margin-left: 14px; }
+.zauber .kostenreihe { margin-left: 14px; flex-wrap: nowrap; flex-shrink: 0; }
 .wetterwahl { flex-direction: row; flex-wrap: wrap; justify-content: center; margin-bottom: 10px; }
 .zauberkarte { flex-direction: row; align-items: center; padding: 14px 24px; background-image: url("Karte.png"); -unity-slice-left: 48; -unity-slice-right: 48; -unity-slice-top: 48; -unity-slice-bottom: 48; -unity-slice-scale: 0.5px; }
 .zauberkarte.frei { background-image: url("KarteFrei.png"); }

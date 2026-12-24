@@ -170,7 +170,9 @@ namespace Spiele.Inselreiche
             Angebot(z, "Ihr gebt", a.willMenge, a.will);
             VisualElement k = Kasten(f, "zeile knopfzeile");
             Knopf(k, "Nein", "holz", () => { SchliesseFenster(); Hinweis(die.name + " lehnt ab"); }, "Kreuz");
-            Knopf(k, "Abgemacht", "messing", () => { SchliesseFenster(); Gewollt?.Invoke(a); }, "Haken", Ton.Tausch);
+            void Ja() { SchliesseFenster(); Gewollt?.Invoke(a); }
+            Knopf(k, "Abgemacht", "messing", Ja, "Haken", Ton.Tausch);
+            if (Selbst) Spaeter(f, (long)(SelbstNach * 1000f), () => { if (fenster == f) Ja(); });
         }
 
         static void Angebot(VisualElement z, string kopf, int menge, Ware w)
