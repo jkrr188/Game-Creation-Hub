@@ -142,7 +142,7 @@ def fernkarten(name, H, b, ansichten, unten):
     """Gekreuzte Karten, jede mit ihrem eigenen Bild; Normalen leicht nach oben."""
     N = Netz()
     for i in range(ansichten):
-        w = math.pi * i / ansichten; q = np.array([math.cos(w), math.sin(w), 0]); n = np.array([math.sin(w), -math.cos(w), 0]) * .4 + np.array([0, 0, 1.])  # fast gleich für alle Karten, sonst sieht man die Kreuzung
+        w = math.pi * i / ansichten; q = np.array([math.cos(w), math.sin(w), 0]); n = np.array([math.sin(w), -math.cos(w), 0]) * .12 + np.array([0, 0, 1.])  # fast gleich für alle Karten, sonst sieht man die Kreuzung
         zz = np.linspace(-unten, H, 3)
         N.gitter([[q * sx * b / 2 + np.array([0, 0, z]) for z in zz] for sx in (-1, 1)], [[n] * 3] * 2, [[((i + .5 + sx * .5) / ansichten, (z + unten) / (H + unten)) for z in zz] for sx in (-1, 1)], 0)
     return N
