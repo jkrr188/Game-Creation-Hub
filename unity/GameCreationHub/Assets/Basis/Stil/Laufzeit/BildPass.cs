@@ -10,7 +10,7 @@ namespace Stil
     [System.Serializable]
     public class BildPass : CustomPass
     {
-        static readonly int QUELLE = Shader.PropertyToID("_StilQuelle"), TIEFE = Shader.PropertyToID("_StilTiefe"), MASS = Shader.PropertyToID("_StilMass"), TON = Shader.PropertyToID("_StilTon");
+        static readonly int QUELLE = Shader.PropertyToID("_StilQuelle"), TIEFE = Shader.PropertyToID("_StilTiefe"), MASS = Shader.PropertyToID("_StilMass"), TIEFE_MASS = Shader.PropertyToID("_StilTiefeMass"), TON = Shader.PropertyToID("_StilTon");
         const int HOCH = 3;
 
         public Material stoff;
@@ -43,6 +43,9 @@ namespace Stil
             p.SetTexture(QUELLE, ctx.cameraColorBuffer);
             p.SetTexture(TIEFE, ctx.cameraDepthBuffer);
             p.SetVector(MASS, new Vector4(b, h, f, stufen));
+            // Die Farbe ist hier schon auf Monitorgröße hochgerechnet, die Tiefe nicht
+            float s = DynamicResolutionHandler.instance.GetCurrentScale();
+            p.SetVector(TIEFE_MASS, new Vector4(Mathf.Ceil(b * s), Mathf.Ceil(h * s)));
             p.SetVector(TON, ton);
             CoreUtils.SetRenderTarget(ctx.cmd, klein);
             CoreUtils.DrawFullScreen(ctx.cmd, stoff, p, durchgang);

@@ -53,6 +53,7 @@ public static class WaffenBau
             BaueWirkung();
             EditorUtility.SetDirty(lager);
             AssetDatabase.SaveAssets();
+            WaffenNetze.Baue(); // geladene Netze statt der gerechneten, siehe Modelle/netze.json
             Debug.Log($"WAFFEN gebaut: {daten["waffen"].Count()} Waffen, {netze.Count} Netze, {stoff.Count} Stoffe");
         }
         finally

@@ -29,6 +29,8 @@ static class Los
         if (was is "alles" or "duell") Duelle();
         if (was is "alles" or "m1") Mission();
         if (was is "alles" or "faelle") Faelle();
+        if (was is "alles" or "einsaetze") Einsatzlauf.Alle(daten, werte, Pruefe, F);
+        if (was is "alles" or "rausch") Rauschlauf.Alles(Path.GetDirectoryName(daten), Pruefe);
         Console.WriteLine(fehler == 0 ? "ALLES GRÜN" : fehler + " FEHLER");
         return fehler == 0 ? 0 : 1;
     }
