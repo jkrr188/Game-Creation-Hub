@@ -36,7 +36,7 @@ E = {
     'felswand_breit': ('felsen', 'Felswand, breit', 'felswand klippe schlucht abbruch cliff canyon rock wall', 'Etwa 20 m breite Felskante für Schlucht, Steinbruch und Hang; Ränder und Rückseite im Hang verstecken.', ['namaqualand_cliff_02'], 700, 0),
     'baumstumpf': ('totholz', 'Baumstumpf', 'baumstumpf stumpf stubben wald holz tree stump forest', 'Zwei verwitterte Stümpfe auf eigenem Erdhügel für Waldboden und Lichtung; etwas in den Boden einsenken.', ['tree_stump_01', 'tree_stump_02'], 90, 0),
     'totholz': ('totholz', 'Toter Stamm', 'totholz baumstamm stamm liegend wald log fallen trunk dead tree', 'Zwei liegende Stämme als Hindernis oder Deckung im Wald; der große liegt auf einem Aststumpf auf.', ['dead_tree_trunk', 'dead_tree_trunk_02'], 130, 0),
-    'wurzelstock': ('totholz', 'Erdböschung mit Wurzeln', 'wurzel wurzeln wurzelstock böschung hang abbruch erde roots root bank', 'Etwa 4 m breites Stück Erdhang mit freiliegenden Wurzeln für Böschung, Ufer und Hohlweg; in den Hang einsenken, Rückseite offen.', ['root_cluster_01'], 120, 0),
+    'wurzelstock': ('totholz', 'Erdhügel mit Wurzeln', 'wurzel wurzeln wurzelstock böschung hang abbruch erde roots root bank', 'Etwa 4 m breiter Erdhügel mit freiliegenden Wurzeln für Wald, Böschung, Ufer und Hohlweg; von allen Seiten geschlossen.', ['root_cluster_01'], 120, 0),
     'aeste_boden': ('totholz', 'Äste am Boden', 'ast äste zweig bruchholz waldboden branch twigs debris', 'Drei trockene Äste zum Streuen auf Waldboden und Wegen.', ['dry_branches_medium_01'], 45, 0),
 }
 meta = json.load(open(sys.argv[sys.argv.index('--') + 1])); aus = []; fehler = 0; summe = 0

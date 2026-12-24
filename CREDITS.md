@@ -536,7 +536,7 @@ Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. P
 - `aeste_boden` Äste am Boden – Rico Cilliers – CC0 – aus https://polyhaven.com/a/dry_branches_medium_01
 - `baumstumpf` Baumstumpf – Rob Tuytel – CC0 – aus https://polyhaven.com/a/tree_stump_01, https://polyhaven.com/a/tree_stump_02
 - `totholz` Toter Stamm – Jenelle van Heerden, Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/dead_tree_trunk, https://polyhaven.com/a/dead_tree_trunk_02
-- `wurzelstock` Erdböschung mit Wurzeln – Jenelle van Heerden, Rico Cilliers – CC0 – aus https://polyhaven.com/a/root_cluster_01
+- `wurzelstock` Erdhügel mit Wurzeln – Jenelle van Heerden, Rico Cilliers – CC0 – aus https://polyhaven.com/a/root_cluster_01
 - `betonbrocken` Betonbrocken – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/concrete_wall_007, https://polyhaven.com/a/rubble, https://polyhaven.com/a/concrete_debris, https://polyhaven.com/a/rusty_metal_04
 - `betonplatte_gebrochen` Betonplatte gebrochen – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/concrete_wall_007, https://polyhaven.com/a/rubble, https://polyhaven.com/a/rusty_metal_04
 - `blech_verbogen` Blech verbogen – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rusty_metal_04, https://polyhaven.com/a/rusty_metal_sheet

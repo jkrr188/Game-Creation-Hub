@@ -66,7 +66,7 @@ def baue(id, s, busch, m, plan, stufe, stamm):
         mitt = (a + b) / 2 + np.array([rnd.uniform(-.09, .09), rnd.uniform(-.09, .09), rnd.uniform(-.02, .12)]) * lg
         l = [a * (1 - t) ** 2 + 2 * mitt * t * (1 - t) + b * t * t for t in np.linspace(0, 1, k)]; ra = r[i] * 1.0 if e < 0 else min(r[e], r[i] * 1.25)
         N.rohr(l, np.linspace(ra, r[i] * .8, k), 5 if r[i] > .05 and stufe == 0 else 3, 1, kachel=1.0 if not busch else .4)
-    fak = {0: 1., 1: 1.06, 2: 1.42}[stufe]; anteil = {0: 1., 1: .92, 2: .5 if len(m) > 500 else .88}[stufe]
+    fak = {0: 1., 1: 1.06, 2: 1.32}[stufe]; anteil = {0: 1., 1: .92, 2: .95 if len(m) > 500 else .92}[stufe]
     for i, p in enumerate(m):
         rr = random.Random(s['keim'] * 1000 + i)
         if rr.random() > anteil: continue

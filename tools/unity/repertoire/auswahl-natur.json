@@ -375,7 +375,7 @@
     "stufen": [
      28310,
      8191,
-     1776,
+     2306,
      12
     ]
    },
@@ -390,7 +390,7 @@
     "stufen": [
      27014,
      7633,
-     1522,
+     2082,
      12
     ]
    }
@@ -464,7 +464,7 @@
     "stufen": [
      13718,
      3589,
-     817,
+     827,
      12
     ]
    },
@@ -479,7 +479,7 @@
     "stufen": [
      13390,
      3317,
-     769,
+     799,
      12
     ]
    }
@@ -2192,7 +2192,7 @@
   "id": "wurzelstock",
   "art": "modell",
   "gruppe": "totholz",
-  "name": "Erdböschung mit Wurzeln",
+  "name": "Erdhügel mit Wurzeln",
   "tags": [
    "wurzel",
    "wurzeln",
@@ -2205,16 +2205,16 @@
    "root",
    "bank"
   ],
-  "wofuer": "Etwa 4 m breites Stück Erdhang mit freiliegenden Wurzeln für Böschung, Ufer und Hohlweg; in den Hang einsenken, Rückseite offen.",
+  "wofuer": "Etwa 4 m breiter Erdhügel mit freiliegenden Wurzeln für Wald, Böschung, Ufer und Hohlweg; von allen Seiten geschlossen.",
   "quelle": "eigen",
   "quellId": "wurzelstock",
   "stufe": "2k",
   "masse": [
    4.12,
    1.51,
-   2.69
+   5.37
   ],
-  "dreiecke": 9000,
+  "dreiecke": 13384,
   "satz": false,
   "teile": [
    {
@@ -2222,14 +2222,14 @@
     "masse": [
      4.12,
      1.51,
-     2.69
+     5.37
     ],
-    "dreiecke": 9000,
+    "dreiecke": 13384,
     "stufen": [
-     9000,
-     2999,
-     900,
-     329
+     13384,
+     4592,
+     1378,
+     702
     ]
    }
   ],

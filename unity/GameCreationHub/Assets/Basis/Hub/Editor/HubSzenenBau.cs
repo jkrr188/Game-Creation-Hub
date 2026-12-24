@@ -1334,7 +1334,8 @@ namespace Basis.Hub.Editor
                 m.SetFloat("_AlphaCutoffEnable", 1f);
                 m.SetFloat("_AlphaCutoff", 0.4f);
                 m.SetFloat("_DoubleSidedEnable", 1f);
-                m.SetFloat("_DoubleSidedNormalMode", 0f); // Rückseite dreht die Normale um
+                // Rückseite dreht die Normale um; Fernkarten behalten sie, sonst wird von zwei Seiten der halbe Baum dunkel.
+                m.SetFloat("_DoubleSidedNormalMode", platz.EndsWith("_fern", StringComparison.Ordinal) ? 2f : 0f);
                 if (eintrag == null) Durchscheinend(m, 0.35f);
                 else if (eintrag.IstPflanze) Laub(m, glaette);
             }
