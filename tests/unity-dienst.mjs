@@ -1,6 +1,6 @@
 // Selbsttest Unity-Spiele im Hub-Dienst: anlegen, bauen, starten, Regler, Chat mit Prüf-Runde, Rückgängig – mit Ersatz-Unity und Ersatz-Claude.
 import { spawn, execFile } from 'node:child_process'
-import { rmSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { rmSync, existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { liste, finde, unitySlug } from '../tools/unity/projekt.mjs'
 import { logFehler, logPhase } from '../tools/unity/editor.mjs'
@@ -62,6 +62,9 @@ try {
   await api('/api/unity/werte', { game: ID, werte: { tempo: 7, quatsch: 1, sprung: 'x' } })
   check(JSON.stringify(JSON.parse(readFileSync(`${STATE}/unity/werte-${SLUG}.json`)).werte) === '[{"key":"tempo","wert":7}]', 'Regler: nur bekannte Werte mit richtigem Typ')
   await api('/api/unity/stop', { game: ID }); check(!(await spiel()).laeuft, 'Spiel lässt sich beenden')
+  appendFileSync(ORDNER + '/spiel.json', '\n')
+  check((await spiel()).veraltet && (await api('/api/unity/start', { game: ID })).baut === true && !!(await bis(async () => { const s = await spiel(); return s?.laeuft && !s.veraltet })), 'Veraltetes Spiel: „Spielen“ baut zuerst neu und startet dann')
+  await api('/api/unity/stop', { game: ID })
 
   // Chat: kaputter Bau in Runde 1 → Prüf-Runde behebt ihn → Prüfung mit Bildern
   const l = await chat('Mach den Ort schöner UKAPUTT', { typ: 'look' }), done = l?.find(m => m.role === 'done')

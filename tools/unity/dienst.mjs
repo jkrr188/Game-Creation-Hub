@@ -142,7 +142,9 @@ export function createUnity({ ROOT, STATE, send, melde }) {
     if (p === '/api/unity/stop') { beende(s); if (job?.game === s.id && !belegt) job.ac.abort(); zeige(); return [200, { ok: true }] }
     if (p === '/api/unity/start') {
       if (job?.game === s.id) return [409, { error: 'Das Spiel wird gerade gebaut oder geprüft.' }]
-      if (existsSync(s.programm)) { oeffne(s); return [200, { ok: true, gestartet: true }] }
+      // Veraltet: erst neu bauen. Ging der letzte Bau schief oder kann gerade nicht gebaut werden, startet das vorhandene Programm.
+      const am = gebautAm(s), frisch = am > 0 && quellStand(ROOT, s) <= am
+      if (existsSync(s.programm) && (frisch || laufend.has(s.slug) || fehler.has(s.slug) || belegt || job || !bereit(ROOT).bereit)) { oeffne(s); return [200, { ok: true, gestartet: true }] }
     } else if (p !== '/api/unity/bauen') return [404, { error: 'Unbekannt' }]
     if (belegt || job) return [409, { error: belegt || 'Unity arbeitet noch.' }]
     const b = bereit(ROOT); if (!b.bereit) return [409, { error: b.grund }]

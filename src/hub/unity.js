@@ -118,7 +118,7 @@ export function starteUnity({ slug, game, games, rows, hud, settings }) {
     if (stand.fehler) return [stand.fehler, 'fehler']
     if (job) return [`Unity arbeitet gerade an „${nameVon(job.game)}“`, 'laeuft', job.seit]
     if (!stand.gebaut) return ['Noch nicht gebaut. „Spielen“ baut es zuerst, beim ersten Mal dauert das länger.', '']
-    if (stand.veraltet) return ['Seit dem letzten Bau hat sich etwas geändert. „Neu bauen“ holt den neuesten Stand.', 'warn']
+    if (stand.veraltet) return ['Seit dem letzten Bau hat sich etwas geändert. „Spielen“ baut es zuerst neu.', 'warn']
     return ['Bereit. Öffnet ein eigenes Fenster.', 'ok']
   }
   let seit = null
