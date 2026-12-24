@@ -152,6 +152,19 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 
 - `Anzeige/Resources/Schrift/Aileron-*.ttf`: Schrift „Aileron“ (Regular, SemiBold, Heavy) – Sora Sagano / dotcolon – CC0 1.0 – über das npm-Paket `@fontsource/aileron` 5.3.1 (geändert: woff2 → ttf)
 - Schritte, Funk, Zurufe, Wind, Feuer, ferne Schüsse (`Spieler/KlangBau.cs`): gerechnet, eigener Code, MIT
+- Waffen in der Ego-Ansicht: `Basis/Kampf/Modelle/netze/`, umgerechnet mit `unity/werkzeuge/waffen-modelle.py`. An allen geändert: Maßstab und Lage, in Teile zerlegt, Texturen verkleinert, Schriftzüge und Marken entfernt, teils nachgedunkelt.
+  - Sturmgewehr mit Rotpunkt, Griff und Schalldämpfer (Dämpfer an allen Waffen): „AR-15“ – IVA – CC-BY 4.0 – https://sketchfab.com/3d-models/ar-15-8f566f036a87474b804c493397d0e3f3 → `gewehr.glb`
+  - Pistole: „G19 Pistol, Game Ready, Free version“ – Rotuma – CC-BY 4.0 – https://sketchfab.com/3d-models/g19-pistol-game-ready-free-version-e3412d9803f04bdaa97ad9b68ed665d7 → `pistole.glb`
+  - Maschinenpistole: „MP5 Submachine Gun“ – Rotuma – CC-BY 4.0 – https://sketchfab.com/3d-models/mp5-submachine-gun-a73b61932a0e4eecb5db5c63c158aa24 → `mp.glb`
+  - Schrotflinte: „Remington 870 Shotgun“ – Andrei Milin – CC-BY 4.0 – https://sketchfab.com/3d-models/remington-870-shotgun-6db0ad4764d14eee8f063eea3600071b → `schrotflinte.glb`
+  - Scharfschützengewehr: „Sniper“ – DJMaesen – CC-BY 4.0 – https://sketchfab.com/3d-models/sniper-cdefd833b4b5407ba32c53c9e7f50cae → `scharfschuetze.glb`
+  - Maschinengewehr: „LMG“ – DJMaesen – CC-BY 4.0 – https://sketchfab.com/3d-models/lmg-8c24d7374ea64bdab1c30f49c69d5ed8 → `mg.glb`
+  - Präzisionsgewehr: „HK G28 Sniper Rifle“ – trolosqlfod – CC-BY 4.0 – https://sketchfab.com/3d-models/hk-g28-sniper-rifle-997840668e1e4c1384c7220563323085 → `dmr.glb`
+  - Raketenwerfer und Rakete: „RPG 7 ( Free Model )“ – javadbayat – CC-BY 4.0 – https://sketchfab.com/3d-models/rpg-7-free-model-99c0af8a1803490a86edc48cd3bfc700 → `raketenwerfer.glb`
+  - Granate: „M67“ – Firewarden3D – CC-BY 4.0 – https://sketchfab.com/3d-models/m67-52dc34ff97984927b0322326e3171467 → `granate.glb`
+  - Rotpunktvisier an MP, MG, Schrotflinte, Präzisionsgewehr: „Generic Red Dot Scope / Rifle Attachment Lowpoly“ – valterjherson1 – CC-BY 4.0 – https://sketchfab.com/3d-models/generic-red-dot-scope-rifle-attachment-lowpoly-8bf2794c30d04fa0aed1e3df92cd8a9e → `mp.glb`
+  - Zielfernrohr am Sturmgewehr: „ACOG Scope“ – GC_3D_ART – CC-BY 4.0 – https://sketchfab.com/3d-models/acog-scope-286f48a9123c4f05be81147c85f8d0d7 → `gewehr.glb`
+
 ## Unity-Fassung Pass 17 (`unity/GameCreationHub/Assets/Spiele/rallye/`)
 
 - Stimme des Beifahrers in `Resources/rallye/*.ogg`: vorab erzeugt mit `unity/werkzeuge/rallye-ansagen.py`, Sprachmodell Coqui VITS „de/css10/vits-neon“ von NeonGecko – BSD-3-Clause – https://github.com/coqui-ai/TTS (Umwandlung: https://github.com/k2-fsa/sherpa-onnx, Apache-2.0), gelernt aus CSS10 Deutsch (LibriVox-Aufnahmen, gemeinfrei). Das Modell selbst liegt nicht im Repo
@@ -170,3 +183,460 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Rad, Fahrer, Stege, Tore, Wurzeln, Steine am Weg, Bergketten: eigener Code, MIT. `Texturen/` (Trikot, Hose, Helmfarbe, Fahnen, Laub): erzeugt mit `unity/werkzeuge/falllinie-texturen.py` – CC0
 - Helm: `motocross/CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 (Quelle siehe Motocross; hier umgefärbt)
 - Bäume, Felsen, Farn, Gras, Totholz, Böden, Himmel, Spuren und Staub: aus der Unity-Fassung Motocross und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
+
+## Unity: Inselreiche (Brettspiel)
+Ordner `unity/GameCreationHub/Assets/Spiele/inselreiche/`.
+- KayKit Medieval Hexagon Pack 1.0 und KayKit Adventurers 1.0, Kay Lousberg – CC0 → Häuser, Burg, Bäume, Felsen, Schiff, Ritter (umgebaut, neue Materialien)
+- Poly Haven, Modelle – CC0: brass_candleholders, brass_goblets, book_encyclopedia_set_01, seadogs_compass, treasure_chest, ornate_medieval_dagger, magnifying_glass_01, wooden_bookshelf_worn
+- Poly Haven, Texturen – CC0: aerial_grass_rock, sparse_grass, forest_ground_04, withered_grass, aerial_rocks_02, aerial_sand, rocky_trail, burned_ground_01, wood_cabinet_worn_long, dark_paneled_wood, castle_wall_slates
+- Poly Haven, HDRI – CC0: fireplace
+- Schriften – OFL: IM Fell English SC (Igino Marini), Alegreya Sans (The Alegreya Sans Project Authors, gekürzt und umbenannt in „Insel Text“). Lizenztexte in `Resources/InselUI/`
+- Klänge – CC0: Oculus Audio Pack (Meta), Kenney Casino Audio und Impact Sounds, 80 CC0 RPG SFX (rubberduck), sfx-kit (wyzowl). Musik, Wetter und übrige Klänge: eigene Arbeit (`unity/werkzeuge/inselreiche-klang.py`)
+- Drache, Leuchtturm-Wunder, Drachenberg, Mine, Mühle, Seekarte, Messingring, Icons, Rahmen: eigene Arbeit
+<!-- repertoire:anfang -->
+## Unity-Repertoire (`unity/GameCreationHub/Assets/Basis/Repertoire/`)
+Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. Poly Haven (CC0) wird beim Bau geladen, „Eigen“ liegt im Repo.
+- `beton_ab_bewehrung` Beton abgeplatzt, Stahl frei – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rebar_reinforced_concrete
+- `brandfleck_boden` Brandfleck mit Asche – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/burned_ground_01, https://polyhaven.com/a/dirty_concrete
+- `bremsspur` Bremsspur blockiert – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/clean_asphalt, https://polyhaven.com/a/dirty_concrete
+- `einschuss_beton_01` Einschuss Beton – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rubble, https://polyhaven.com/a/rough_concrete, https://polyhaven.com/a/white_plaster_rough_01
+- `einschuss_beton_salve` Salve auf Beton – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rubble, https://polyhaven.com/a/rough_concrete, https://polyhaven.com/a/white_plaster_rough_01
+- `einschuss_glas_01` Durchschuss Scheibe – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rubble
+- `einschuss_glas_02` Drei Durchschüsse Scheibe – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rubble
+- `einschuss_metall_01` Durchschuss Blech – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rusty_metal_04, https://polyhaven.com/a/rusty_metal_03
+- `einschuss_metall_salve` Durchschüsse Blech, Streuung – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rusty_metal_04, https://polyhaven.com/a/rusty_metal_03
+- `einschuss_putz_01` Einschuss Putz, groß – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rubble, https://polyhaven.com/a/rough_concrete, https://polyhaven.com/a/white_plaster_rough_01
+- `einschuss_putz_02` Einschuss Putz, klein – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rubble, https://polyhaven.com/a/rough_concrete, https://polyhaven.com/a/white_plaster_rough_01
+- `einschuss_putz_salve` Salve auf Putz – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rubble, https://polyhaven.com/a/rough_concrete, https://polyhaven.com/a/white_plaster_rough_01
+- `explosionsspur_boden` Explosionsspur mit Trichter – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rubble, https://polyhaven.com/a/burned_ground_01, https://polyhaven.com/a/clean_asphalt
+- `kies_kante` Kies- und Schuttkante – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/concrete_debris
+- `laeufer_regen_01` Regenläufer dunkel – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/concrete_wall_006
+- `laeufer_regen_02` Regenläufer fein, grau – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/red_plaster_weathered
+- `laeufer_rost_01` Rostläufer breit – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rusty_metal_03
+- `laeufer_rost_02` Rostnase schmal – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rusty_metal_04
+- `laub_01` Laub verstreut – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/leaves_forest_ground
+- `laub_02` Laub angehäuft, länglich – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/leaves_forest_ground
+- `markierung_balken` Zebrabalken abgenutzt – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/concrete_floor_painted, https://polyhaven.com/a/clean_asphalt
+- `markierung_linie` Fahrbahnlinie abgenutzt – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/concrete_floor_painted, https://polyhaven.com/a/clean_asphalt
+- `moos_fuss` Moos am Wandfuß – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/concrete_moss
+- `oelfleck_01` Ölfleck frisch – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/dirty_concrete, https://polyhaven.com/a/clean_asphalt
+- `oelfleck_02` Öltropfen, eingetrocknet – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/dirty_concrete, https://polyhaven.com/a/clean_asphalt
+- `pfuetze_01` Pfütze groß – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/road_damaged_2
+- `pfuetze_02` Pfützen klein, mehrere – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/damaged_concrete_floor_03
+- `pfuetze_bordstein` Rinnsal am Bordstein – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/dirty_concrete, https://polyhaven.com/a/road_damaged_2
+- `putz_ab_ecke` Putz senkrecht abgeplatzt – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/red_brick_03, https://polyhaven.com/a/rough_concrete, https://polyhaven.com/a/cracked_concrete_wall
+- `putz_ab_gross` Putz großflächig ab, Ziegel frei – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/church_bricks_02, https://polyhaven.com/a/rough_concrete, https://polyhaven.com/a/cracked_concrete_wall
+- `putz_ab_klein` Putzflecken klein – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/red_brick_03, https://polyhaven.com/a/rough_concrete, https://polyhaven.com/a/cracked_concrete_wall
+- `reifen_erde` Reifenspur in Erde – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/brown_mud
+- `reifen_gerade` Reifenspur gerade – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/clean_asphalt, https://polyhaven.com/a/dirty_concrete
+- `reifen_kurve` Driftspur Kurve, zwei Räder – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/clean_asphalt, https://polyhaven.com/a/dirty_concrete
+- `riss_asphalt_fein` Feiner Riss im Asphalt – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/asphalt_02
+- `riss_asphalt_lang` Langer Riss im Asphalt – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/asphalt_02
+- `riss_asphalt_netz` Rissnetz im Belag – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/cracked_concrete
+- `riss_wand_02` Setzriss, verzweigt – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rough_concrete, https://polyhaven.com/a/white_plaster_rough_01
+- `russ_fenster_01` Rußfahne über Fenster – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/white_plaster_rough_01
+- `russ_fenster_02` Rußfahne schräg verweht – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/white_plaster_rough_01
+- `schlammkante_wand` Schlammspritzer am Sockel – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/brown_mud
+- `schlammspritzer` Schlammspritzer – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/brown_mud
+- `schmutzkante_wand` Schmutzkante am Wandfuß – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/worn_mossy_plasterwall, https://polyhaven.com/a/concrete_wall_003
+- `staub_kante` Staubverwehung – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/sandy_gravel
+- `asphalt_korn` Detail Asphalt Korn – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/clean_asphalt
+- `beton_fein` Detail Beton fein – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rough_concrete
+- `erde_krume` Detail Erde krümelig – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/brown_mud
+- `holz_faser` Detail Holzfaser – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rough_wood
+- `metall_kratzer` Detail Metall Kratzer – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/blue_metal_plate
+- `putz_koernig` Detail Putz körnig – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/white_plaster_rough_01
+- `stoff_gewebe` Detail Gewebe – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/hessian_230
+- `ziegel_poren` Detail Ziegel Poren – Spielwerk (eigene Arbeit aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/red_brick_03
+- `abend_gold` Qwantani Sunset (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/qwantani_sunset_puresky
+- `abend_klar` Syferfontein 6d Clear (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/syferfontein_6d_clear_puresky
+- `abend_schleier` Scythian Tombs (Pure Sky) – Jarod Guest, Sergej Majboroda – CC0 – https://polyhaven.com/a/scythian_tombs_puresky
+- `abend_wolken` Kloppenheim 06 (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/kloppenheim_06_puresky
+- `abendrot` Belfast Sunset (Pure Sky) – Greg Zaal, Dimitrios Savva, Jarod Guest – CC0 – https://polyhaven.com/a/belfast_sunset_puresky
+- `daemmerung_blau` Syferfontein 0d Clear (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/syferfontein_0d_clear_puresky
+- `daemmerung_violett` Qwantani Dusk 2 (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/qwantani_dusk_2_puresky
+- `bedeckt_dunkel` Overcast Soil (Pure Sky) – Jarod Guest, Sergej Majboroda – CC0 – https://polyhaven.com/a/overcast_soil_puresky
+- `bedeckt_hell` Kloofendal Overcast (Pure Sky) – Greg Zaal – CC0 – https://polyhaven.com/a/kloofendal_overcast_puresky
+- `kulisse_nebelwald` Misty Pines – Greg Zaal – CC0 – https://polyhaven.com/a/misty_pines
+- `schnee_hell` Snow Field (Pure Sky) – Jarod Guest, Sergej Majboroda – CC0 – https://polyhaven.com/a/snow_field_puresky
+- `halle_licht` Small Hangar 01 – Sergej Majboroda – CC0 – https://polyhaven.com/a/small_hangar_01
+- `studio_hell` Studio Small 09 – Sergej Majboroda – CC0 – https://polyhaven.com/a/studio_small_09
+- `morgen_dunst` Kloofendal 28d Misty (Pure Sky) – Greg Zaal, Jenelle van Heerden – CC0 – https://polyhaven.com/a/kloofendal_28d_misty_puresky
+- `morgen_klar` Qwantani Morning (Pure Sky) – Jarod Guest – CC0 – https://polyhaven.com/a/qwantani_morning_puresky
+- `morgenrot_wolken` Citrus Orchard Road (Pure Sky) – Dimitrios Savva, Jarod Guest – CC0 – https://polyhaven.com/a/citrus_orchard_road_puresky
+- `sonnenaufgang` Qwantani Sunrise (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/qwantani_sunrise_puresky
+- `nacht_milchstrasse` Rogland Clear Night – Greg Zaal – CC0 – https://polyhaven.com/a/rogland_clear_night
+- `nacht_mond` Kloppenheim 02 (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/kloppenheim_02_puresky
+- `nacht_stadtlicht` Kloppenheim 07 (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/kloppenheim_07_puresky
+- `gewitter_front` Quarry Cloudy – Dimitrios Savva, Jarod Guest – CC0 – https://polyhaven.com/a/quarry_cloudy
+- `regen_grau` Mud Road (Pure Sky) – Sergey Rudavin, Jarod Guest – CC0 – https://polyhaven.com/a/mud_road_puresky
+- `kueste_wolken` Aristea Wreck (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/aristea_wreck_puresky
+- `kulisse_alpen` Alps Field – Andreas Mischok – CC0 – https://polyhaven.com/a/alps_field
+- `mittag_klar` Qwantani Noon (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/qwantani_noon_puresky
+- `mittag_schleier` Kloppenheim 03 (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/kloppenheim_03_puresky
+- `mittag_wolken` Kloofendal 48d Partly Cloudy (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+- `nachmittag_wolken` Table Mountain 1 (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/table_mountain_1_puresky
+- `schnee_klar` Passendorf Snow – Grzegorz Wronkowski – CC0 – https://polyhaven.com/a/passendorf_snow
+- `sommer_wolken` Sunflowers (Pure Sky) – Jarod Guest, Sergej Majboroda – CC0 – https://polyhaven.com/a/sunflowers_puresky
+- `vormittag_klar` Rustig Koppie (Pure Sky) – Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/rustig_koppie_puresky
+- `wueste_mittag` Goegap – Greg Zaal – CC0 – https://polyhaven.com/a/goegap
+- `bitumendach` Bitumen – Rob Tuytel – CC0 – https://polyhaven.com/a/bitumen
+- `dachziegel` Clay Roof Tiles 03 – Amal Kumar – CC0 – https://polyhaven.com/a/clay_roof_tiles_03
+- `dachziegel_alt` Roof 07 – Rob Tuytel – CC0 – https://polyhaven.com/a/roof_07
+- `dachziegel_moos` Roof Tiles 14 – Rob Tuytel – CC0 – https://polyhaven.com/a/roof_tiles_14
+- `dachziegel_sued` Clay Roof Tiles 02 – Amal Kumar – CC0 – https://polyhaven.com/a/clay_roof_tiles_02
+- `holzschindeln` Roof Slates 02 – Rob Tuytel – CC0 – https://polyhaven.com/a/roof_slates_02
+- `schieferdach` Grey Roof Tiles 02 – Rob Tuytel – CC0 – https://polyhaven.com/a/grey_roof_tiles_02
+- `backstein_alt` Brick Wall 001 – Rob Tuytel, Dimitrios Savva – CC0 – https://polyhaven.com/a/brick_wall_001
+- `backstein_broeckelnd` Castle Brick Broken 06 – Rob Tuytel – CC0 – https://polyhaven.com/a/castle_brick_broken_06
+- `backstein_dunkel` Brick Wall 10 – Dimitrios Savva – CC0 – https://polyhaven.com/a/brick_wall_10
+- `backstein_gelb` Yellow Brick – Rob Tuytel – CC0 – https://polyhaven.com/a/yellow_brick
+- `backstein_hell` Whitewashed Brick – Charlotte Baglioni – CC0 – https://polyhaven.com/a/whitewashed_brick
+- `backstein_rot` Brick Wall 006 – Jan Burghardt – CC0 – https://polyhaven.com/a/brick_wall_006
+- `betonstein_wand` Stone Wall 05 – Charlotte Baglioni – CC0 – https://polyhaven.com/a/stone_wall_05
+- `gruenderzeit_band` Sandstone Brick Wall 01 – Rob Tuytel – CC0 – https://polyhaven.com/a/sandstone_brick_wall_01
+- `holz_fassade` Weathered Plank Siding – Dimitrios Savva – CC0 – https://polyhaven.com/a/weathered_plank_siding
+- `plattenbau` Concrete Wall 002 – Dimitrios Savva, Rico Cilliers – CC0 – https://polyhaven.com/a/t_concrete_wall_002
+- `putz_abgeblaettert` White Rough Plaster – Rob Tuytel – CC0 – https://polyhaven.com/a/white_rough_plaster
+- `putz_broeckelnd` Damaged Plaster – Amal Kumar – CC0 – https://polyhaven.com/a/damaged_plaster
+- `putz_gerissen` Cracked Concrete Wall – Dimitrios Savva, Rico Cilliers – CC0 – https://polyhaven.com/a/cracked_concrete_wall
+- `putz_moosig` Worn Mossy Plasterwall – Amal Kumar – CC0 – https://polyhaven.com/a/worn_mossy_plasterwall
+- `putz_sauber` White Stucco – Amal Kumar – CC0 – https://polyhaven.com/a/white_stucco
+- `putz_schmutzig` Yellow Plaster – Rob Tuytel – CC0 – https://polyhaven.com/a/yellow_plaster
+- `sandstein_bossen` Sandstone Blocks 05 – Rob Tuytel – CC0 – https://polyhaven.com/a/sandstone_blocks_05
+- `sandstein_quader` Sandstone Blocks 08 – Rob Tuytel – CC0 – https://polyhaven.com/a/sandstone_blocks_08
+- `stahlbeton_offen` Rebar Reinforced Concrete – Amal Kumar – CC0 – https://polyhaven.com/a/rebar_reinforced_concrete
+- `steinmauer` Stone Wall – Dario Barresi, Charlotte Baglioni – CC0 – https://polyhaven.com/a/stone_wall
+- `steinmauer_moos` Mossy Stone Wall – Amal Kumar – CC0 – https://polyhaven.com/a/mossy_stone_wall
+- `boden_verbrannt` Burned Ground 01 – Rob Tuytel – CC0 – https://polyhaven.com/a/burned_ground_01
+- `erde_trocken` Dirt – Charlotte Baglioni – CC0 – https://polyhaven.com/a/dirt
+- `fels` Rock Face 03 – Dario Barresi, Rico Cilliers – CC0 – https://polyhaven.com/a/rock_face_03
+- `fels_bemoost` Mossy Rock – Rob Tuytel – CC0 – https://polyhaven.com/a/mossy_rock
+- `felswand_hell` Marble Cliff 01 – Amal Kumar – CC0 – https://polyhaven.com/a/marble_cliff_01
+- `felswand_rot` Marble Cliff 02 – Amal Kumar – CC0 – https://polyhaven.com/a/marble_cliff_02
+- `flusskiesel` Ganges River Pebbles – Amal Kumar – CC0 – https://polyhaven.com/a/ganges_river_pebbles
+- `geroell` Gray Rocks – Dimitrios Savva – CC0 – https://polyhaven.com/a/gray_rocks
+- `gras_kurz` Grass Ground – Charlotte Baglioni – CC0 – https://polyhaven.com/a/grass_ground
+- `gras_trocken` Withered Grass – Charlotte Baglioni – CC0 – https://polyhaven.com/a/withered_grass
+- `gras_wild` Forest Ground 01 – Rob Tuytel – CC0 – https://polyhaven.com/a/forrest_ground_01
+- `hangschutt` Rocks Ground 08 – Rob Tuytel – CC0 – https://polyhaven.com/a/rocks_ground_08
+- `kies` Gravel Stones – Amal Kumar – CC0 – https://polyhaven.com/a/gravel_stones
+- `laub_herbst` Leaves Forest Ground – Dario Barresi, Dimitrios Savva – CC0 – https://polyhaven.com/a/leaves_forest_ground
+- `lehm_fest` Forest Ground 05 – Charlotte Baglioni – CC0 – https://polyhaven.com/a/forest_ground_05
+- `lehm_locker` Brown Mud Dry – Rob Tuytel – CC0 – https://polyhaven.com/a/brown_mud_dry
+- `lehm_rissig` Mud Cracked Dry 03 – Dario Barresi, Dimitrios Savva – CC0 – https://polyhaven.com/a/mud_cracked_dry_03
+- `lehm_rot` Red Mud Stones – Rob Tuytel – CC0 – https://polyhaven.com/a/red_mud_stones
+- `moos` Concrete Moss – Rob Tuytel – CC0 – https://polyhaven.com/a/concrete_moss
+- `nadelboden` Forest Ground 03 – Rob Tuytel – CC0 – https://polyhaven.com/a/forrest_ground_03
+- `piste_steinig` Rocky Trail – Amal Kumar – CC0 – https://polyhaven.com/a/rocky_trail
+- `sand` Dense Sand – Dimitrios Savva – CC0 – https://polyhaven.com/a/dense_sand
+- `schlamm_nass` Brown Mud 03 – Rob Tuytel – CC0 – https://polyhaven.com/a/brown_mud_03
+- `schlamm_reifenspuren` Aerial Mud 1 – Rob Tuytel – CC0 – https://polyhaven.com/a/aerial_mud_1
+- `schnee` Flour – Jenelle van Heerden – CC0 – https://polyhaven.com/a/flour
+- `schnee_festgetreten` Snow 01 – Rob Tuytel – CC0 – https://polyhaven.com/a/snow_01
+- `schnee_tauend` Snow 03 – Rob Tuytel – CC0 – https://polyhaven.com/a/snow_03
+- `schnee_verharscht` Snow 02 – Rob Tuytel – CC0 – https://polyhaven.com/a/snow_02
+- `schotter` Rocks Ground 01 – Rob Tuytel – CC0 – https://polyhaven.com/a/rocks_ground_01
+- `waldboden` Forest Leaves 03 – Rob Tuytel, Dimitrios Savva – CC0 – https://polyhaven.com/a/forest_leaves_03
+- `waldweg` Stony Dirt Path – eye-candy.xyz – CC0 – https://polyhaven.com/a/stony_dirt_path
+- `wiese_fern` Rocky Terrain 02 – Amal Kumar – CC0 – https://polyhaven.com/a/rocky_terrain_02
+- `wurzelboden` Roots – Dario Barresi, Dimitrios Savva – CC0 – https://polyhaven.com/a/roots
+- `balken` Rough Wood – Rob Tuytel – CC0 – https://polyhaven.com/a/rough_wood
+- `bretter_blau` Blue Painted Planks – Rob Tuytel – CC0 – https://polyhaven.com/a/blue_painted_planks
+- `bretter_braun` Weathered Brown Planks – Dimitrios Savva, Rico Cilliers – CC0 – https://polyhaven.com/a/weathered_brown_planks
+- `bretter_neu` Raw Plank Wall – Dimitrios Savva – CC0 – https://polyhaven.com/a/raw_plank_wall
+- `bretter_verwittert` Brown Planks 03 – Rob Tuytel – CC0 – https://polyhaven.com/a/brown_planks_03
+- `holz_dunkel` Dark Wood – Dario Barresi, Dimitrios Savva, Rico Cilliers – CC0 – https://polyhaven.com/a/dark_wood
+- `moebelholz` Oak Veneer 01 – Jenelle van Heerden – CC0 – https://polyhaven.com/a/oak_veneer_01
+- `osb` Oriented Strand Board – Dimitrios Savva – CC0 – https://polyhaven.com/a/oriented_strand_board
+- `palettenholz` Plank Flooring 03 – Jenelle van Heerden, Matterfield – CC0 – https://polyhaven.com/a/plank_flooring_03
+- `rinde` Pine Bark – Dimitrios Savva – CC0 – https://polyhaven.com/a/pine_bark
+- `sperrholz` Plywood – Rob Tuytel – CC0 – https://polyhaven.com/a/plywood
+- `badfliesen` Rounded Square Tiled Wall – Charlotte Baglioni – CC0 – https://polyhaven.com/a/rounded_square_tiled_wall
+- `bodenfliesen` Floor Tiles 06 – Rob Tuytel – CC0 – https://polyhaven.com/a/floor_tiles_06
+- `dielen_alt` Wood Floor Worn – Dimitrios Savva – CC0 – https://polyhaven.com/a/wood_floor_worn
+- `eiche_dielen` Wood Floor – Dimitrios Savva – CC0 – https://polyhaven.com/a/wood_floor
+- `fliesen_kaputt` Worn Tile Floor – Dimitrios Savva – CC0 – https://polyhaven.com/a/worn_tile_floor
+- `fliesen_weiss` Long White Tiles – Jenelle van Heerden, Sergej Majboroda – CC0 – https://polyhaven.com/a/long_white_tiles
+- `laminat` Laminate Floor 02 – Dario Barresi, Charlotte Baglioni – CC0 – https://polyhaven.com/a/laminate_floor_02
+- `linoleum` Linoleum Brown – Rob Tuytel – CC0 – https://polyhaven.com/a/linoleum_brown
+- `marmor` Marble 01 – Rob Tuytel – CC0 – https://polyhaven.com/a/marble_01
+- `parkett` Herringbone Parquet – Jenelle van Heerden, Sergej Majboroda – CC0 – https://polyhaven.com/a/herringbone_parquet
+- `tapete_alt` Decrepit Wallpaper – Rob Tuytel – CC0 – https://polyhaven.com/a/decrepit_wallpaper
+- `teppich` Dirty Carpet – Rohit Seervi – CC0 – https://polyhaven.com/a/dirty_carpet
+- `terrazzo` Terrazzo Tiles – Amal Kumar – CC0 – https://polyhaven.com/a/terrazzo_tiles
+- `wand_gestrichen` Plastered Wall – Amal Kumar – CC0 – https://polyhaven.com/a/plastered_wall
+- `container` Container Side – Dimitrios Savva – CC0 – https://polyhaven.com/a/container_side
+- `lack_blau` Blue Metal Plate – Rob Tuytel – CC0 – https://polyhaven.com/a/blue_metal_plate
+- `lack_gruen` Green Metal Rust – Rob Tuytel – CC0 – https://polyhaven.com/a/green_metal_rust
+- `metall_fassade` Box Profile Metal Sheet – Amal Kumar – CC0 – https://polyhaven.com/a/box_profile_metal_sheet
+- `metall_gebuerstet` Corrugated Iron – Jenelle van Heerden, Dimitrios Savva – CC0 – https://polyhaven.com/a/corrugated_iron
+- `riffelblech` Metal Plate – Rob Tuytel – CC0 – https://polyhaven.com/a/metal_plate
+- `rolltor` Painted Metal Shutter – Dario Barresi, Rico Cilliers, Charlotte Baglioni – CC0 – https://polyhaven.com/a/painted_metal_shutter
+- `rolltor_rost` Rusted Shutter – Dimitrios Savva – CC0 – https://polyhaven.com/a/rusted_shutter
+- `rost` Rust Coarse 01 – Dimitrios Savva, Rico Cilliers – CC0 – https://polyhaven.com/a/rust_coarse_01
+- `rost_lack_gelb` Rusty Metal 03 – Amal Kumar – CC0 – https://polyhaven.com/a/rusty_metal_03
+- `rost_lack_weiss` Rusty Metal 04 – Amal Kumar – CC0 – https://polyhaven.com/a/rusty_metal_04
+- `stahlplatten` Metal Plate 02 – Rob Tuytel – CC0 – https://polyhaven.com/a/metal_plate_02
+- `wellblech` Corrugated Iron 02 – Jenelle van Heerden, Sergej Majboroda – CC0 – https://polyhaven.com/a/corrugated_iron_02
+- `wellblech_rost` Rusty Corrugated Iron – Charlotte Baglioni – CC0 – https://polyhaven.com/a/rusty_corrugated_iron
+- `asphalt_alt` Worn Asphalt – Amal Kumar – CC0 – https://polyhaven.com/a/worn_asphalt
+- `asphalt_kopfstein` Cobblestone Embedded Asphalt – Amal Kumar – CC0 – https://polyhaven.com/a/cobblestone_embedded_asphalt
+- `asphalt_nass` Clean Asphalt – Dimitrios Savva – CC0 – https://polyhaven.com/a/clean_asphalt
+- `asphalt_neu` Asphalt Pit Lane – Dimitrios Savva – CC0 – https://polyhaven.com/a/asphalt_pit_lane
+- `asphalt_rissig` Cracked Concrete 02 – Charlotte Baglioni – CC0 – https://polyhaven.com/a/cracked_concrete_02
+- `beton_abgeplatzt` Hacked Concrete – Dimitrios Savva – CC0 – https://polyhaven.com/a/hacked_concrete
+- `beton_gestrichen` Concrete Floor Painted – Rob Tuytel – CC0 – https://polyhaven.com/a/concrete_floor_painted
+- `beton_glatt` Concrete Floor Worn 001 – Dimitrios Savva, Rico Cilliers – CC0 – https://polyhaven.com/a/concrete_floor_worn_001
+- `beton_rissig` Cracked Concrete – Dimitrios Savva – CC0 – https://polyhaven.com/a/cracked_concrete
+- `beton_roh` Concrete Wall 008 – Dario Barresi, Charlotte Baglioni – CC0 – https://polyhaven.com/a/concrete_wall_008
+- `beton_schalung` Concrete Layers 02 – Rob Tuytel – CC0 – https://polyhaven.com/a/concrete_layers_02
+- `betonpflaster` Concrete Pavers – Amal Kumar – CC0 – https://polyhaven.com/a/concrete_pavers
+- `gehweg_granit` Rock Tile Floor – Charlotte Baglioni – CC0 – https://polyhaven.com/a/rock_tile_floor
+- `gehwegplatten` Concrete Pavement – Charlotte Baglioni – CC0 – https://polyhaven.com/a/concrete_pavement
+- `kies_parkplatz` Gravel Floor 02 – Jenelle van Heerden, Dimitrios Savva – CC0 – https://polyhaven.com/a/gravel_floor_02
+- `klinkerpflaster` Short Bricks Floor – Dimitrios Savva – CC0 – https://polyhaven.com/a/short_bricks_floor
+- `kopfstein` Cobblestone Floor 08 – Rob Tuytel – CC0 – https://polyhaven.com/a/cobblestone_floor_08
+- `kopfstein_basalt` Cobblestone Floor 07 – Rob Tuytel – CC0 – https://polyhaven.com/a/cobblestone_floor_07
+- `mosaikpflaster` Cobblestone 03 – Charlotte Baglioni – CC0 – https://polyhaven.com/a/cobblestone_03
+- `schutt` Rubble – Amal Kumar – CC0 – https://polyhaven.com/a/rubble
+- `segmentbogen` Floor Pattern 02 – Rob Tuytel – CC0 – https://polyhaven.com/a/floor_pattern_02
+- `strasse_flicken` Road Damaged – Dimitrios Savva – CC0 – https://polyhaven.com/a/road_damaged
+- `truemmer_fein` Concrete Debris – Amal Kumar – CC0 – https://polyhaven.com/a/concrete_debris
+- `ziegelschutt` Brick Gravel – Dimitrios Savva – CC0 – https://polyhaven.com/a/brick_gravel
+- `jeans` Denim Fabric 02 – Rob Tuytel – CC0 – https://polyhaven.com/a/denmin_fabric_02
+- `jute` Hessian 380 – colormass, Rico Cilliers – CC0 – https://polyhaven.com/a/hessian_380
+- `leder` Brown Leather – Rob Tuytel – CC0 – https://polyhaven.com/a/brown_leather
+- `leinen` Rough Linen – colormass, Rico Cilliers – CC0 – https://polyhaven.com/a/rough_linen
+- `polsterstoff` Velour Velvet – colormass, Rico Cilliers – CC0 – https://polyhaven.com/a/velour_velvet
+- `wolle` Caban – colormass, Rico Cilliers – CC0 – https://polyhaven.com/a/caban
+- `fichte_gross` Fichte, groß – Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/fir_tree_01
+- `fichte_jung` Fichte, jung – Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/fir_tree_01
+- `fichte_mittel` Fichte, mittel – Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/fir_tree_01
+- `kiefer_gross` Kiefer, groß – Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/pine_tree_01
+- `laubbaum_gross` Laubbaum, groß – Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/jacaranda_tree, https://polyhaven.com/a/tree_small_02
+- `laubbaum_schlank` Laubbaum, schlank – Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/tree_small_02, https://polyhaven.com/a/jacaranda_tree
+- `fassade_fabrik` Modular Factory Facade – James Ray Cock – CC0 – https://polyhaven.com/a/modular_factory_facade
+- `fassade_wohnhaus` Modular Urban Apartments Facade – James Ray Cock – CC0 – https://polyhaven.com/a/modular_urban_apartments_facade
+- `festung_modular` Modular Fort 01 – Rico Cilliers – CC0 – https://polyhaven.com/a/modular_fort_01
+- `feuerleiter` Modular Fire Escape – Juniix – CC0 – https://polyhaven.com/a/modular_fire_escape
+- `maschendrahtzaun` Modular Chainlink Fence – James Ray Cock, Amal Kumar – CC0 – https://polyhaven.com/a/modular_chainlink_fence
+- `regenrinne` Modular Metal Gutter – Maxim Domnin – CC0 – https://polyhaven.com/a/modular_metal_gutter
+- `rollladen_a` Rollershutter Window 01 – MP – CC0 – https://polyhaven.com/a/rollershutter_window_01
+- `rollladen_b` Rollershutter Window 02 – MP – CC0 – https://polyhaven.com/a/rollershutter_window_02
+- `rollladen_c` Rollershutter Window 03 – MP – CC0 – https://polyhaven.com/a/rollershutter_window_03
+- `rollladen_tuer` Rollershutter Door – MP – CC0 – https://polyhaven.com/a/rollershutter_door
+- `steg_modular` Modular Wooden Pier – Rico Cilliers – CC0 – https://polyhaven.com/a/modular_wooden_pier
+- `tor_eisen` Large Iron Gate – Josh Dean – CC0 – https://polyhaven.com/a/large_iron_gate
+- `tuer_burg` Large Castle Door – Tina – CC0 – https://polyhaven.com/a/large_castle_door
+- `behaelter_industrie` Industrial Plastic Container – Galo Benivegna – CC0 – https://polyhaven.com/a/industrial_pastic_container
+- `bottich_holz` Wooden Bucket 02 – James Ray Cock – CC0 – https://polyhaven.com/a/wooden_bucket_02
+- `eimer_holz_a` Wooden Bucket 01 – James Ray Cock – CC0 – https://polyhaven.com/a/wooden_bucket_01
+- `faesser_holz` Wooden Barrels 01 – James Ray Cock – CC0 – https://polyhaven.com/a/wooden_barrels_01
+- `fass_a` Barrel_01 – Jorge Camacho – CC0 – https://polyhaven.com/a/Barrel_01
+- `fass_blau` Barrel 03 – Serhii Khromov – CC0 – https://polyhaven.com/a/barrel_03
+- `fass_kunststoff` Barrel 02 – Jorge Camacho – CC0 – https://polyhaven.com/a/Barrel_02
+- `fass_wein` Wine Barrel 01 – James Ray Cock – CC0 – https://polyhaven.com/a/wine_barrel_01
+- `gartensaecke` Compost Bags – James Ray Cock – CC0 – https://polyhaven.com/a/compost_bags
+- `gasflasche_a` Propane Tank – Slinc – CC0 – https://polyhaven.com/a/propane_tank
+- `gasflasche_b` Small Lpg Tank – Ulan Cabanilla – CC0 – https://polyhaven.com/a/small_lpg_tank
+- `kanister_gruen` Metal Jerrycan Green – Ulan Cabanilla – CC0 – https://polyhaven.com/a/metal_jerrycan_green
+- `kanister_kunststoff` Plastic Jerrycan – Ulan Cabanilla – CC0 – https://polyhaven.com/a/plastic_jerrycan
+- `kanister_metall` Metal Jerrycan – Sean Buckley – CC0 – https://polyhaven.com/a/metal_jerrycan
+- `karton` Cardboard Box 01 – Rahul Chaudhary – CC0 – https://polyhaven.com/a/cardboard_box_01
+- `kiste_holz_a` Wooden Crate 01 – James Ray Cock – CC0 – https://polyhaven.com/a/wooden_crate_01
+- `kiste_holz_b` Wooden Crate 02 – James Ray Cock, Jurita Burger – CC0 – https://polyhaven.com/a/wooden_crate_02
+- `kiste_kunststoff_a` Plastic Crate 01 – PierreB3D – CC0 – https://polyhaven.com/a/plastic_crate_01
+- `kiste_kunststoff_b` Plastic Crate 02 – Fabi_G – CC0 – https://polyhaven.com/a/plastic_crate_02
+- `kiste_militaer_a` Wooden Military Crate – Prabhjinder Singh – CC0 – https://polyhaven.com/a/wooden_military_crate
+- `kiste_militaer_b` Old Military Crate – Jack Mavar – CC0 – https://polyhaven.com/a/old_military_crate
+- `munitionskiste` Ammo Box – DanKit – CC0 – https://polyhaven.com/a/ammo_box
+- `pflanzkasten_c` Planter Box 03 – James Ray Cock – CC0 – https://polyhaven.com/a/planter_box_03
+- `zementsack` Cement Bag – PierreB3D – CC0 – https://polyhaven.com/a/cement_bag
+- `busch_dunkel` Busch, großblättrig – Rico Cilliers – CC0 – aus https://polyhaven.com/a/shrub_04
+- `busch_laub` Busch, belaubt – James Ray Cock, Jenelle van Heerden, Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/searsia_lucida, https://polyhaven.com/a/tree_small_02, https://polyhaven.com/a/jacaranda_tree
+- `badeente` Rubber Duck Toy – Plat251 – CC0 – https://polyhaven.com/a/rubber_duck_toy
+- `baseballschlaeger` Baseball Bat – Enrique Martín – CC0 – https://polyhaven.com/a/baseball_bat
+- `bild_quer` Hanging Picture Frame 02 – James Ray Cock – CC0 – https://polyhaven.com/a/hanging_picture_frame_02
+- `blumentopf` Planter Pot Clay – Amal Kumar – CC0 – https://polyhaven.com/a/planter_pot_clay
+- `buecher` Book Encyclopedia Set 01 – John Malcolm – CC0 – https://polyhaven.com/a/book_encyclopedia_set_01
+- `bueste_marmor` Marble Bust 01 – Rico Cilliers – CC0 – https://polyhaven.com/a/marble_bust_01
+- `dartscheibe` Dartboard – Satyaki Mandal – CC0 – https://polyhaven.com/a/dartboard
+- `feuerstelle` Stone Fire Pit – Sebastian Platen – CC0 – https://polyhaven.com/a/stone_fire_pit
+- `fussball` Dirty Football – Rohit Seervi – CC0 – https://polyhaven.com/a/dirty_football
+- `gartenzwerg` Garden Gnome – Bhargav Kubal – CC0 – https://polyhaven.com/a/garden_gnome
+- `koffer` Vintage Suitcase – Maximilian Schuster – CC0 – https://polyhaven.com/a/vintage_suitcase
+- `rollstuhl` Wheelchair 01 – Garreth Dean – CC0 – https://polyhaven.com/a/wheelchair_01
+- `spiegel` Ornate Mirror 01 – James Ray Cock – CC0 – https://polyhaven.com/a/ornate_mirror_01
+- `spruehdosen` Spray Paint Bottles – James Ray Cock – CC0 – https://polyhaven.com/a/spray_paint_bottles
+- `statue_gotisch` Gothic Statue – Benny Weimer – CC0 – https://polyhaven.com/a/gothic_statue
+- `statue_wal` Bronze Whale Statue – Tina – CC0 – https://polyhaven.com/a/bronze_whale_statue
+- `vase_antik` Antique Ceramic Vase 01 – James Ray Cock – CC0 – https://polyhaven.com/a/antique_ceramic_vase_01
+- `verbandskasten` Medical Box – Ulan Cabanilla – CC0 – https://polyhaven.com/a/medical_box
+- `apfel` Food Apple 01 – Oliver Harries – CC0 – https://polyhaven.com/a/food_apple_01
+- `bananen` Bananas – Alexander Shulha – CC0 – https://polyhaven.com/a/bananas
+- `broetchen` Hamburger Buns – Alexander Shulha – CC0 – https://polyhaven.com/a/hamburger_buns
+- `croissant` Croissant – Greg Zaal, Dario Barresi – CC0 – https://polyhaven.com/a/croissant
+- `konserven` Russian Food Cans 01 – Kosan Aziz – CC0 – https://polyhaven.com/a/russian_food_cans_01
+- `lebensmittel_packungen` Long Life Food – Mia Pecina Zorko – CC0 – https://polyhaven.com/a/long_life_food
+- `teeservice` Tea Set 01 – James Ray Cock, Rico Cilliers, Jurita Burger – CC0 – https://polyhaven.com/a/tea_set_01
+- `auto_abgedeckt` Covered Car – MP – CC0 – https://polyhaven.com/a/covered_car
+- `autoreifen` Old Tyre – MP – CC0 – https://polyhaven.com/a/old_tyre
+- `boje` Ocean Buoy – Mateusz Sadek – CC0 – https://polyhaven.com/a/ocean_buoy
+- `felge_rostig_a` Rusted Wheel Rim 01 – John Hutcheson – CC0 – https://polyhaven.com/a/rusted_wheel_rim_01
+- `rettungsring` Lifebuoy – Hank Kaamura – CC0 – https://polyhaven.com/a/lifebuoy
+- `seezeichen` Lateral Sea Marker – James Ray Cock, Kuutti Siitonen – CC0 – https://polyhaven.com/a/lateral_sea_marker
+- `segelschiff` Dutch Ship Medium – James Ray Cock, Rico Cilliers, Nicolò Zubbini – CC0 – https://polyhaven.com/a/dutch_ship_medium
+- `fels_moos` Felsen, moosig – Kless Gyzen – CC0 – aus https://polyhaven.com/a/rock_moss_set_01
+- `fels_moos_klein` Steine, moosig – Kless Gyzen – CC0 – aus https://polyhaven.com/a/rock_moss_set_02
+- `fels_trocken` Felsen, trocken – Dario Barresi, Greg Zaal, Jenelle van Heerden, Rico Cilliers – CC0 – aus https://polyhaven.com/a/boulder_01, https://polyhaven.com/a/namaqualand_boulder_02, https://polyhaven.com/a/namaqualand_boulder_03, https://polyhaven.com/a/namaqualand_boulder_04
+- `felswand_breit` Felswand, breit – Dario Barresi, Rico Cilliers – CC0 – aus https://polyhaven.com/a/namaqualand_cliff_02
+- `felswand_hoch` Felswand, hoch – Dario Barresi, Rico Cilliers – CC0 – aus https://polyhaven.com/a/mountainside
+- `grasbueschel_hoch` Gras, hoch – Rico Cilliers – CC0 – aus https://polyhaven.com/a/grass_medium_02
+- `grasbueschel_kurz` Gras, kurz – Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/grass_medium_01
+- `grasbueschel_trocken` Gras, trocken – Rico Cilliers – CC0 – aus https://polyhaven.com/a/grass_medium_02
+- `feuerloescher` Korean Fire Extinguisher 01 – UM JOORIN – CC0 – https://polyhaven.com/a/korean_fire_extinguisher_01
+- `feuermelder` Fire Alarm – Slinc – CC0 – https://polyhaven.com/a/fire_alarm
+- `generator` Portable Generator – James Ray Cock – CC0 – https://polyhaven.com/a/portable_generator
+- `hallenkran` Overhead Crane – Timothy3D – CC0 – https://polyhaven.com/a/overhead_crane
+- `kabel_modular` Modular Electric Cables – Kuutti Siitonen – CC0 – https://polyhaven.com/a/modular_electric_cables
+- `kamera_a` Security Camera 01 – Alexander Otterbeck, Yann Kervran – CC0 – https://polyhaven.com/a/security_camera_01
+- `kamera_b` Security Camera 02 – Garrison Gager, Yann Kervran – CC0 – https://polyhaven.com/a/security_camera_02
+- `klimaanlage` Exterior Aircon Unit – Monsta3D – CC0 – https://polyhaven.com/a/exterior_aircon_unit
+- `lagerwagen` Industrial Storage Cart – Jule Bielitz – CC0 – https://polyhaven.com/a/industrial_storage_cart
+- `lueftung_eckig` Modular Airduct Rectangular 01 – James Ray Cock – CC0 – https://polyhaven.com/a/modular_airduct_rectangular_01
+- `lueftung_rund` Modular Airduct Circular 01 – Riley Queen – CC0 – https://polyhaven.com/a/modular_airduct_circular_01
+- `rohre_industrie` Modular Industrial Pipes 01 – Jorge Camacho – CC0 – https://polyhaven.com/a/modular_industrial_pipes_01
+- `rohre_wand` Modular Pipes – Kuutti Siitonen – CC0 – https://polyhaven.com/a/modular_pipes
+- `schaltkasten_a` Utility Box 01 – James Ray Cock – CC0 – https://polyhaven.com/a/utility_box_01
+- `schaltkasten_b` Utility Box 02 – James Ray Cock – CC0 – https://polyhaven.com/a/utility_box_02
+- `stromkasten` Power Box 01 – Rico Cilliers, Yann Kervran – CC0 – https://polyhaven.com/a/power_box_01
+- `strommast_satz` Modular Electricity Poles – James Ray Cock – CC0 – https://polyhaven.com/a/modular_electricity_poles
+- `brennnessel` Brennnessel – Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/nettle_plant
+- `farn` Farn – Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/fern_02
+- `loewenzahn` Löwenzahn – Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/dandelion_01
+- `scharbockskraut` Scharbockskraut – Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/celandine_01
+- `wegerich` Unkraut, breitblättrig – Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/weed_plant_02
+- `wildkraut` Wildkraut, blühend – Rico Cilliers – CC0 – aus https://polyhaven.com/a/shrub_03
+- `flutlicht` Flood Lights – James Ray Cock – CC0 – https://polyhaven.com/a/flood_lights
+- `haengelampe_industrie` Hanging Industrial Lamp – Kuutti Siitonen – CC0 – https://polyhaven.com/a/hanging_industrial_lamp
+- `haengelampe_kaefig` Caged Hanging Light – Ulan Cabanilla – CC0 – https://polyhaven.com/a/caged_hanging_light
+- `hoflampe` Security Light – Maximilian Schuster – CC0 – https://polyhaven.com/a/security_light
+- `kronleuchter_a` Chandelier 01 – Kirill Sannikov – CC0 – https://polyhaven.com/a/Chandelier_01
+- `laterne_holz` Wooden Lantern 01 – James Ray Cock – CC0 – https://polyhaven.com/a/wooden_lantern_01
+- `laterne_petroleum` Lantern 01 – Rajil Jose Macatangay – CC0 – https://polyhaven.com/a/Lantern_01
+- `leuchtstofflampen` Mounted Fluorescent Lights – Ulan Cabanilla – CC0 – https://polyhaven.com/a/mounted_fluorescent_lights
+- `taschenlampe` Small Plastic Torch – Abiyyu Panggalih (Abiyyu_xyz) – CC0 – https://polyhaven.com/a/small_plastic_torch
+- `tischlampe_rohr` Industrial Pipe Lamp – Mateusz Sadek – CC0 – https://polyhaven.com/a/industrial_pipe_lamp
+- `wandlampe_industrie` Industrial Wall Lamp – Kuutti Siitonen – CC0 – https://polyhaven.com/a/industrial_wall_lamp
+- `wandlampe_kaefig` Industrial Caged Sconce – Ulan Cabanilla – CC0 – https://polyhaven.com/a/industrial_caged_sconce
+- `wandlaterne` Street Lamp 02 – Josh Dean – CC0 – https://polyhaven.com/a/street_lamp_02
+- `barhocker` Bar Chair Round 01 – Dairon Sanchez – CC0 – https://polyhaven.com/a/bar_chair_round_01
+- `bett_alt` Old Bed Frame – Luca B – CC0 – https://polyhaven.com/a/old_bed_frame
+- `buecherregal` Wooden Bookshelf Worn – Ulan Cabanilla – CC0 – https://polyhaven.com/a/wooden_bookshelf_worn
+- `couchtisch_industrie` Industrial Coffee Table – Ulan Cabanilla – CC0 – https://polyhaven.com/a/industrial_coffee_table
+- `couchtisch_modern` Modern Coffee Table 01 – Amin – CC0 – https://polyhaven.com/a/modern_coffee_table_01
+- `esstisch` Dining Table – Aron Łyczek – CC0 – https://polyhaven.com/a/dining_table
+- `friseurstuhl` Barber Shop Chair 01 – Fernando Quinn – CC0 – https://polyhaven.com/a/BarberShopChair_01
+- `hocker_metall` Metal Stool 01 – Ulan Cabanilla – CC0 – https://polyhaven.com/a/metal_stool_01
+- `regal_metall_alt` Worn Metal Rack – Luca B – CC0 – https://polyhaven.com/a/worn_metal_rack
+- `regal_stahl_a` Steel Frame Shelves 01 – James Ray Cock – CC0 – https://polyhaven.com/a/steel_frame_shelves_01
+- `regal_stahl_b` Steel Frame Shelves 03 – Ulan Cabanilla – CC0 – https://polyhaven.com/a/steel_frame_shelves_03
+- `regal_wuerfel` Wooden Display Shelves 01 – James Ray Cock – CC0 – https://polyhaven.com/a/wooden_display_shelves_01
+- `schrank_alt` Painted Wooden Cabinet – Kirill Sannikov – CC0 – https://polyhaven.com/a/painted_wooden_cabinet
+- `schrank_modern` Modern Wooden Cabinet – Patrik Pangerl – CC0 – https://polyhaven.com/a/modern_wooden_cabinet
+- `schrank_vitrine` Vintage Cabinet 01 – Rico Cilliers – CC0 – https://polyhaven.com/a/vintage_cabinet_01
+- `schreibtisch_metall` Metal Office Desk – Ulan Cabanilla – CC0 – https://polyhaven.com/a/metal_office_desk
+- `schultisch` School Desk 01 – Ethan Place – CC0 – https://polyhaven.com/a/SchoolDesk_01
+- `sessel_lounge` Mid Century Lounge Chair – Kuutti Siitonen – CC0 – https://polyhaven.com/a/mid_century_lounge_chair
+- `sessel_modern` Modern Arm Chair 01 – Vibrant Nordic – CC0 – https://polyhaven.com/a/modern_arm_chair_01
+- `sofa_leder` Sofa 02 – Kirill Sannikov – CC0 – https://polyhaven.com/a/sofa_02
+- `sofa_rustikal` Sofa 03 – Fran Calvente – CC0 – https://polyhaven.com/a/sofa_03
+- `stuhl_esszimmer` Dining Chair 02 – James Ray Cock – CC0 – https://polyhaven.com/a/dining_chair_02
+- `stuhl_plastik` Plastic Monobloc Chair 01 – Kuutti Siitonen – CC0 – https://polyhaven.com/a/plastic_monobloc_chair_01
+- `stuhl_schule` School Chair 01 – Ethan Place – CC0 – https://polyhaven.com/a/SchoolChair_01
+- `betonsperre_a` Concrete Road Barrier – Amal Kumar – CC0 – https://polyhaven.com/a/concrete_road_barrier
+- `betonsperre_b` Concrete Road Barrier 02 – Amal Kumar – CC0 – https://polyhaven.com/a/concrete_road_barrier_02
+- `feuertonne` Barrel Stove – MP – CC0 – https://polyhaven.com/a/barrel_stove
+- `gartentisch_stuehle` Outdoor Table Chair Set 01 – James Ray Cock – CC0 – https://polyhaven.com/a/outdoor_table_chair_set_01
+- `gullydeckel` Water Manhole Cover – Raunox – CC0 – https://polyhaven.com/a/water_manhole_cover
+- `hydrant` Fire Hydrant – Gonçalo Felício – CC0 – https://polyhaven.com/a/fire_hydrant
+- `muellsack` Trashbag – Benny Weimer – CC0 – https://polyhaven.com/a/trashbag
+- `muelltonne` Metal Trash Can – GurJas Studios – CC0 – https://polyhaven.com/a/metal_trash_can
+- `picknicktisch` Wooden Picnic Table – Ulan Cabanilla – CC0 – https://polyhaven.com/a/wooden_picnic_table
+- `schild_nass` Wet Floor Sign 01 – Fran Calvente – CC0 – https://polyhaven.com/a/WetFloorSign_01
+- `sitzbank_modular` Modular Street Seating – Stuart Attenborrow – CC0 – https://polyhaven.com/a/modular_street_seating
+- `strassenlaterne_a` Street Lamp 01 – Josh Dean – CC0 – https://polyhaven.com/a/street_lamp_01
+- `tafel_aufsteller` Standing Chalkboard 01 – ParzivalCG – CC0 – https://polyhaven.com/a/standing_chalkboard_01
+- `telefon_oeffentlich` Korean Public Payphone 01 – UM JOORIN – CC0 – https://polyhaven.com/a/korean_public_payphone_01
+- `deckenventilator` Ceiling Fan – Ulan Cabanilla – CC0 – https://polyhaven.com/a/ceiling_fan
+- `fernseher_a` Television 01 – Gabriel Radić – CC0 – https://polyhaven.com/a/Television_01
+- `fernseher_b` Television 02 – Benny Weimer – CC0 – https://polyhaven.com/a/television_02
+- `funkgeraet` Vintage Radio Transceiver – Mateusz Sadek – CC0 – https://polyhaven.com/a/vintage_radio_transceiver
+- `herd` Electric Stove – Kuutti Siitonen – CC0 – https://polyhaven.com/a/electric_stove
+- `kaffeewagen` Coffee Cart 01 – Joe Seabuhr – CC0 – https://polyhaven.com/a/CoffeeCart_01
+- `kasse` Cash Register 01 – Joe Seabuhr – CC0 – https://polyhaven.com/a/CashRegister_01
+- `laborsatz` Chemistry Set – Jiří Ptáček – CC0 – https://polyhaven.com/a/chemistry_set
+- `laptop` Classic Laptop – Arrangemonk – CC0 – https://polyhaven.com/a/classic_laptop
+- `megafon` Megaphone 01 – Ethan Simon-Law – CC0 – https://polyhaven.com/a/Megaphone_01
+- `mikrowelle` Vintage Microwave – Adam Nekola – CC0 – https://polyhaven.com/a/vintage_microwave
+- `radio_ghettoblaster` Boombox – Thomas Paul Mouilleron – CC0 – https://polyhaven.com/a/boombox
+- `wanduhr` Wall Clock – PierreB3D – CC0 – https://polyhaven.com/a/wall_clock
+- `aeste_boden` Äste am Boden – Rico Cilliers – CC0 – aus https://polyhaven.com/a/dry_branches_medium_01
+- `baumstumpf` Baumstumpf – Rob Tuytel – CC0 – aus https://polyhaven.com/a/tree_stump_01, https://polyhaven.com/a/tree_stump_02
+- `totholz` Toter Stamm – Jenelle van Heerden, Rico Cilliers, Rob Tuytel – CC0 – aus https://polyhaven.com/a/dead_tree_trunk, https://polyhaven.com/a/dead_tree_trunk_02
+- `wurzelstock` Erdhügel mit Wurzeln – Jenelle van Heerden, Rico Cilliers – CC0 – aus https://polyhaven.com/a/root_cluster_01
+- `betonbrocken` Betonbrocken – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/concrete_wall_007, https://polyhaven.com/a/rubble, https://polyhaven.com/a/concrete_debris, https://polyhaven.com/a/rusty_metal_04
+- `betonplatte_gebrochen` Betonplatte gebrochen – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/concrete_wall_007, https://polyhaven.com/a/rubble, https://polyhaven.com/a/rusty_metal_04
+- `blech_verbogen` Blech verbogen – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rusty_metal_04, https://polyhaven.com/a/rusty_metal_sheet
+- `bretter_zersplittert` Bretter zersplittert – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/weathered_brown_planks, https://polyhaven.com/a/rough_wood
+- `dachbalken_verkohlt` Dachbalken verkohlt – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/rough_wood, https://polyhaven.com/a/burned_ground_01
+- `glasscherben` Glasscherben – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/dirty_concrete, https://polyhaven.com/a/worn_mossy_plasterwall
+- `schutthaufen` Schutthaufen klein, mittel, groß – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/red_brick_03, https://polyhaven.com/a/brown_mud_03, https://polyhaven.com/a/concrete_wall_007, https://polyhaven.com/a/rubble, https://polyhaven.com/a/concrete_debris
+- `ziegelbrocken` Ziegelbrocken – Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans) – CC0 – aus https://polyhaven.com/a/red_brick_03, https://polyhaven.com/a/brown_mud_03, https://polyhaven.com/a/rough_concrete, https://polyhaven.com/a/rubble
+- `akkuschrauber` Drill 01 – Fernando Quinn – CC0 – https://polyhaven.com/a/Drill_01
+- `axt` Wooden Axe 02 – Ulan Cabanilla – CC0 – https://polyhaven.com/a/wooden_axe_02
+- `besen_holz` Wooden Broom – Balen – CC0 – https://polyhaven.com/a/wooden_broom
+- `bolzenschneider` Bolt Cutters 01 – Yann Kervran, Antanas Kep – CC0 – https://polyhaven.com/a/bolt_cutters_01
+- `brechstange` Crowbar 01 – Alexander Otterbeck – CC0 – https://polyhaven.com/a/crowbar_01
+- `gartenschlauch` Garden Hose Wall Mounted 01 – Kuutti Siitonen – CC0 – https://polyhaven.com/a/garden_hose_wall_mounted_01
+- `leiter_anlege` Ladder Sectioned 01 – MP – CC0 – https://polyhaven.com/a/ladder_sectioned_01
+- `luftpumpe` Tire Pump – Garrison Gager – CC0 – https://polyhaven.com/a/tire_pump
+- `rohrzange` Pipe Wrench – Will Evarts – CC0 – https://polyhaven.com/a/pipe_wrench
+- `sackkarre` Hand Truck – Mutanzom3D – CC0 – https://polyhaven.com/a/hand_truck
+- `schraubstock` Bench Vice 01 – Yann Kervran, Antanas Kep – CC0 – https://polyhaven.com/a/bench_vice_01
+- `schweisswagen` Portable Welding Cart – Georgii Gorbunov – CC0 – https://polyhaven.com/a/portable_welding_cart
+- `spaten` Rusted Spade 01 – Blemonade – CC0 – https://polyhaven.com/a/rusted_spade_01
+- `spitzhacke` Picke Dirty 01 – Dennis Halbeck – CC0 – https://polyhaven.com/a/picke_dirty_01
+- `standbohrmaschine` Old Drill Press – Harsh Vardhan Singh – CC0 – https://polyhaven.com/a/old_drill_press
+- `stehleiter` Wooden Ladder 02 – JN_3DPRINTINGNERD – CC0 – https://polyhaven.com/a/wooden_ladder_02
+- `vorschlaghammer` Sledgehammer 01 – Dylan Guzman – CC0 – https://polyhaven.com/a/sledgehammer_01
+- `werkzeugkasten` Metal Toolbox – Mateusz Sadek – CC0 – https://polyhaven.com/a/metal_toolbox
+- `werkzeugtruhe` Metal Tool Chest – Yann Kervran, John Hutcheson – CC0 – https://polyhaven.com/a/metal_tool_chest
+- `werkzeugwagen` Tool Cart – Savva Zakharov – CC0 – https://polyhaven.com/a/tool_cart
+<!-- repertoire:ende -->
+
+## Unity-Fassung Nachtflut (`unity/GameCreationHub/Assets/Spiele/nachtflut/`)
+
+- Insel, Mast, Schuppen, Steg, Laternen, Zäune, Kisten, Meer, Küstenklang (`Basis/Ton/KuestenKlang.cs`): eigener Code, MIT. `Texturen/` (Mondhimmel, Wellen, Schaum): erzeugt mit `unity/werkzeuge/nachtflut-texturen.py` – CC0
+- Boot: `Modelle/boot_kajuete.glb` „«Progress» motorboat“ – isiosiusin – CC-BY 4.0 – https://sketchfab.com/3d-models/progress-motorboat-4d0e69bb45a34f669709c416eec37b15 (Größe angepasst, Texturen verkleinert)
+- Infizierte (`Assets/Basis/Figuren/Modelle/Infizierte/`): Körper aus MakeHuman-Grundnetz (CC0, über das Paket `ara3d-data`), Kleidung, Wunden und Bilder erzeugt mit `unity/werkzeuge/figuren/infizierte.py`; vereinfacht mit meshoptimizer (MIT)
+- Bäume, Felsen, Farn, Gras, Totholz, Böden, Fass, Flammen, Abendhimmel: aus den Unity-Fassungen Motocross und Häuserkampf und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
+## Unity-Fassung Schrott-Derby (`unity/GameCreationHub/Assets/Spiele/schrott-derby/`)
+
+- `Modelle/muscle.glb`, `Texturen/muscle_*`: „American Muscle car“ – massive-graphisme – CC-BY 4.0 – https://sketchfab.com/3d-models/american-muscle-car-35d0e4c2310344f88823d7dbf955af26 (umgebaut, Texturen neu bemalt und gealtert, Kennzeichen entfernt)
+- `Modelle/pickup.glb`, `Texturen/pickup_*`: „Rusty Abandoned Truck with Interior - Game Ready“ – Rashad Ibrahimli – CC-BY 4.0 – https://sketchfab.com/3d-models/rusty-abandoned-truck-with-interior-game-ready-68f715c39c07464db59e099bb8dc2d4e (umgebaut, Texturen neu bemalt und gealtert)
+- `Modelle/buggy.glb`, `Texturen/buggy_*`: „Dune Buggy "jump"“ – XP_Frost – CC-BY 4.0 – https://sketchfab.com/3d-models/dune-buggy-jump-c9838cac69904010923d5024168b0893 (umgebaut, Texturen neu bemalt und gealtert)
+- `Modelle/bosstruck.glb`, `Texturen/boss_*`: „Semi Truck Baked“ – 3DE_Study – CC-BY 4.0 – https://sketchfab.com/3d-models/semi-truck-baked-3e8c5275aeab487fa37d227ce0bd1a9a (umgebaut, Texturen neu bemalt und gealtert)
+- `Modelle/wracks.glb` wrack1 + wrack2, `Texturen/wrack1_*`, `wrack2_*`: „Burned-out Cars“ – Renafox – CC-BY 4.0 – https://sketchfab.com/3d-models/burned-out-cars-701066df6b914fd08318524c7ccd96a7 (Netze vereinfacht, Texturen verkleinert, umgefärbt)
+- `Modelle/wracks.glb` wrack3, `Texturen/wrack3_*`: „Crashed Abandoned Car - Game Ready“ – Rashad Ibrahimli – CC-BY 4.0 – https://sketchfab.com/3d-models/crashed-abandoned-car-game-ready-66ef51a84c9843dda53bf0b4b9020011 (Netz vereinfacht, Texturen verkleinert, umgefärbt)
+- `Modelle/wracks.glb` wrack4, `Texturen/wrack4_*`: „Abandoned Generic Sedan 1 - Game Ready“ – Rashad Ibrahimli – CC-BY 4.0 – https://sketchfab.com/3d-models/abandoned-generic-sedan-1-game-ready-6a2169dafc254f399387a679305bb1bf (Netz vereinfacht, Texturen verkleinert, umgefärbt)
+- `Modelle/wracks.glb` wrack5, `Texturen/wrack5_*`: „Destroyed Car 03 / Backrooms Car (Gameready ver)“ – Renafox – CC-BY 4.0 – https://sketchfab.com/3d-models/destroyed-car-03-backrooms-car-gameready-ver-efc4dfe2c7284a64bc9281eb4f61d402 (Netz vereinfacht, Texturen verkleinert, umgefärbt)
+- Lizenztext CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Panzerung, Waffen, Cockpit, Arena, Tribünen, Kran, Presse: eigener Code, MIT. `Texturen/` (blech, spuren, arena_maske, banner, warn, fass, anzeigen): erzeugt mit `unity/werkzeuge/derby/arena.py`, erfundene Marken – CC0
+- Böden, Rost, Beton, Stoffe, Himmel, Rauch, Feuer, Staub: Textur-Bibliothek und Unity-Fassungen Häuserkampf und Motocross (Quellen oben), nicht kopiert
+
+## Unity-Fassung Sternensprung (`unity/GameCreationHub/Assets/Spiele/sternensprung/`)
+
+- Pip, Inseln, Bäume, alle Bausteine, Himmel, Wolkenmeer, Wasserfälle, Vögel und Teilchen: eigener Code, MIT (Netze und Bilder werden beim Bau gerechnet, keine fremden Modelle)
+- Oberflächen (Normale, Rauheit) und Holz: Textur-Bibliothek `assets/library/` (CC0, Quellen oben), nicht kopiert

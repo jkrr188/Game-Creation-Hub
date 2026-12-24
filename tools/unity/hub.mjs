@@ -2,15 +2,16 @@
 //   node tools/unity/hub.mjs kompilieren            C#-Fehler aller Spiele zeigen (schnell)
 //   node tools/unity/hub.mjs szene <spiel>          Szene aus dem [HubSzene]-Code neu bauen
 //   node tools/unity/hub.mjs fotos <spiel>          bauen, starten, Bilder + Bildrate + Fehler
-//   node tools/unity/hub.mjs suchen modell|material|himmel <englisches Wort …>
-//   node tools/unity/hub.mjs holen <id> <spiel> [1k|2k|4k]     CC0 von Poly Haven → Assets/Spiele/<spiel>/CC0/<id>/
-//   node tools/unity/hub.mjs material [suchwort]  ·  material <id> <spiel>    eingebaute Bibliothek → Texturen/<id>/
+//   node tools/unity/hub.mjs suchen [modell|material|himmel|decal] <Wort …>   zuerst das Repertoire (deutsch/englisch), danach ganz Poly Haven (englisch)
+//   node tools/unity/hub.mjs holen <id> [spiel] [1k|2k|4k]     Repertoire sofort laden; anderes CC0 von Poly Haven → Assets/Spiele/<spiel>/CC0/<id>/
+//   node tools/unity/hub.mjs material [suchwort]               Materialien im Repertoire
 import { existsSync, readFileSync, mkdirSync } from 'node:fs'
 import { join, resolve, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { finde, liste, kopiereMaterial } from './projekt.mjs'
 import { auftrag, atomar, ergebnisText, pruefe } from './editor.mjs'
 import { suchen, holen } from './cc0.mjs'
+import { katalog, laden, suchText } from './repertoire.mjs'
 
 const ROOT = resolve(process.env.SPIELWERK_ROOT || join(dirname(fileURLToPath(import.meta.url)), '../..'))
 const [befehl, ...rest] = process.argv.slice(2)
@@ -37,15 +38,27 @@ try {
     for (const f of b.spielFehler) console.log('- ' + f.msg)
     aus('Bilder (mit Read ansehen):\n' + b.bilder.map(x => relative(ROOT, join(out, x.datei))).join('\n'), b.spielFehler.length ? 1 : 0)
   }
-  if (befehl === 'suchen') aus(await suchen(rest[0], rest.slice(1).join(' ')))
-  if (befehl === 'holen') { const s = spielVon(rest[1]); aus(await holen(ROOT, rest[0], s, rest[2] || '2k')) }
+  if (befehl === 'suchen') {
+    const art = ['modell', 'material', 'himmel', 'decal'].includes(rest[0]) ? rest[0] : null, w = art ? rest.slice(1) : rest
+    if (!rest.length) aus('Suchwort fehlt', 2)
+    const eigen = suchText(ROOT, w, { art })
+    // Poly Haven nur dazu, wenn das Repertoire wenig hat: Dort ist nichts ausgesucht und geprüft
+    let mehr = ''
+    if (w.length && art !== 'decal' && eigen.split(' → ').length < 6) try { mehr = await suchen(art || 'modell', w.join(' ')) } catch (e) { mehr = eigen ? '' : 'FEHLER: ' + e.message }
+    aus([eigen || 'Im Repertoire nichts gefunden.', mehr && 'Bei Poly Haven (ungeprüft, mit „holen <id> <spiel>“):\n' + mehr].filter(Boolean).join('\n\n'))
+  }
+  if (befehl === 'holen') {
+    const e = katalog(ROOT).find(x => x.id === rest[0])
+    if (e) { const r = await laden(ROOT, [e], { signal: ac.signal }); aus(r.fehler.join('\n') || `Da: "rep:${e.id}"${e.kachelMeter ? `, Kachel ${e.kachelMeter} m` : ''}${e.masse ? `, ${e.masse.join(' × ')} m` : ''}`, r.fehler.length ? 1 : 0) }
+    const s = spielVon(rest[1]); aus(await holen(ROOT, rest[0], s, rest[2] || '2k'))
+  }
   if (befehl === 'material') {
-    const lib = JSON.parse(readFileSync(join(ROOT, 'assets/library/library.json'), 'utf8')).filter(m => Array.isArray(m.maps) && m.maps.includes('color'))
-    if (rest.length < 2) { const w = (rest[0] || '').toLowerCase(); aus(lib.filter(m => !w || (m.id + m.name_de + m.tags_de).toLowerCase().includes(w)).map(m => `${m.id} – ${m.name_de}, Kachel ${m.scale_m} m`).join('\n') || 'Nichts gefunden.') }
-    const m = lib.find(x => x.id === rest[0]), s = spielVon(rest[1])
+    if (rest.length < 2) aus(suchText(ROOT, rest, { art: 'material', max: 200 }) || 'Nichts gefunden.')
+    // Alter Weg: Kopie der kleinen 1K-Bibliothek im Spielordner
+    const lib = JSON.parse(readFileSync(join(ROOT, 'assets/library/library.json'), 'utf8')), m = lib.find(x => x.id === rest[0] && x.maps?.includes('color')), s = spielVon(rest[1])
     if (!m || !existsSync(join(ROOT, 'assets/library', m.group, m.id))) aus('Dieses Material gibt es nicht. Liste: node tools/unity/hub.mjs material', 2)
     kopiereMaterial(ROOT, m.group + '/' + m.id, join(s.ordner, 'Texturen', m.id))
-    aus(`${s.rel}/Texturen/${m.id}/ (color, normal, rough, ao), Kachel ${m.scale_m} m`)
+    aus(`${s.rel}/Texturen/${m.id}/ (nur 1K), Kachel ${m.scale_m} m. Besser: Rep.Oberflaeche("${m.id}") in 4K`)
   }
   aus(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\nimport')[0].replace(/^\/\/ ?/gm, ''), befehl ? 2 : 0)
 } catch (e) { aus('FEHLER: ' + e.message, 1) }

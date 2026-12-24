@@ -1,0 +1,12 @@
+{
+  "title": "Schrott-Derby",
+  "pitch": "Autospiel mit Waffen: Überlebe Welle um Welle in der Arena. Rammen, ballern, Fässer hochjagen.",
+  "genre": "Autospiel",
+  "szene": "Assets/Spiele/schrott-derby/SchrottDerby.unity",
+  "bild": "vorschau.jpg",
+  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken"], ["Leertaste", "Handbremse"], ["Maus / Pfeile", "zielen"], ["Klick / Shift", "MG"], ["Rechtsklick / E", "Rakete"], ["Q", "Schub"], ["C", "Kamera"], ["R", "aufrichten"], ["Esc", "Pause"]],
+  "bauen": "Derby.DerbyBau.Bauen",
+  "programm": "Derby.DerbyBau.Programm",
+  "fotos": "Derby.DerbyBau.Bilder",
+  "start": "Build/schrott-derby/schrott-derby"
+}

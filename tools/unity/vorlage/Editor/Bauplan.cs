@@ -1,46 +1,36 @@
 using Basis.Hub.Editor;
 using UnityEngine;
 using Bau = Basis.Hub.Editor.HubSzenenBau;
+using Rep = Basis.Repertoire.Repertoire;
 
 namespace Spiele.__NAMENSRAUM__
 {
     /// <summary>
     /// Baut die Szene per Code. Nach Änderungen im Hub "Bauen" oder in Unity "Hub > Szene neu bauen".
     /// Ort: Ruine eines Säulenhofs auf einer Waldlichtung, tiefe Sonne von links hinten.
+    /// Materialien, Pflanzen, Himmel und Aufkleber kommen aus dem gemeinsamen Repertoire (Rep), Liste: node tools/unity/hub.mjs suchen.
     /// Maße in Metern, X = Ost, Z = Nord. Der Weg führt von Süden durch den Torbogen zu den Stufen mit dem Pfeiler.
     /// </summary>
     public static class Bauplan
     {
-        /// <summary>Bäume, Felsen und Kräuter (CC0, Poly Haven), die alle Spiele teilen.</summary>
-        const string Natur = "Assets/Spiele/motocross/Material/Modelle/", Boeden = "Assets/Spiele/motocross/Material/Boden/";
         /// <summary>Hier steht die Sonne (Kompass). In dieser Richtung bleibt der Wald offen, sonst läge der Hof im Schatten.</summary>
         const float SonnenRichtung = 238f;
 
-        static Material boden, wand, stein, platten, fels, metall, glut, kristall;
+        static Material boden, wand, stein, platten, metall, glut, kristall;
 
         [HubSzene("__SLUG__")]
         public static void Baue()
         {
-            // Kachelgröße = scale_m des Materials in assets/library/library.json.
-            wand = Bau.Material("Wand", "Texturen/wand", 2f, 0.8f, 1.2f);
+            wand = Rep.Oberflaeche("__WAND__", tiefe: true);
             // Glatter Werkstein für Säulen, Bogen und Stufen: Bruchstein-Mauerwerk sähe dort falsch aus.
-            stein = Bau.Material("Werkstein", "Texturen/stein", 2.3f, 0.7f, 0.8f, 0f, new Color(0.83f, 0.82f, 0.85f));
-            platten = Bau.Material("Wegplatten", "Texturen/stein", 1.9f, 0.9f, 1f, 0f, new Color(0.60f, 0.60f, 0.62f));
-            fels = Bau.Vorhanden("Texturen/fels")
-                ? Bau.Material("Fels", "Texturen/fels", 2.7f, 0.8f)
-                : Bau.Farbe("Fels", new Color(0.27f, 0.25f, 0.215f), 0.18f);
+            stein = Rep.Oberflaeche("beton_rissig", 0.75f, new Color(0.86f, 0.82f, 0.74f), name: "Werkstein");
+            platten = Rep.Oberflaeche("beton_abgeplatzt", 0.9f, new Color(0.66f, 0.65f, 0.62f), name: "Wegplatten");
             metall = Bau.Farbe("Dunkles Metall", new Color(0.09f, 0.08f, 0.075f), 0.55f, 1f);
             glut = Bau.Farbe("Glut", new Color(1f, 0.42f, 0.12f), 0.2f, 0f, 14000f);
             kristall = Bau.Farbe("Leuchtstein", new Color(0.35f, 0.85f, 1f), 0.85f, 0f, 9000f);
 
-            Bau.Sonne(hoehe: 14f, richtung: SonnenRichtung, lux: 36000f, kelvin: 3900f);
-            Bau.Himmel(new HimmelWerte
-            {
-                // Foto-Himmel mit Abendwolken. Drehung: Die Sonne im Bild steht dort, wo das Licht herkommt.
-                hdri = "Assets/Basis/CC0/belfast_sunset_puresky/belfast_sunset_puresky.hdr", hdriLux = 7500f, hdriDrehung = 37.7f - SonnenRichtung,
-                nebelSicht = 210f, nebelHoehe = 32f, nebelFarbe = new Color(1f, 0.88f, 0.74f),
-                belichtungMin = 9.4f, belichtungMax = 13f, korrektur = 0.8f, waerme = 4f, kontrast = 3f,
-            });
+            // Himmel, Sonne, Nebel, Belichtung und Farblook in einem; die Felder hier gehen vor.
+            Rep.Stimmung("abend_schleier", SonnenRichtung, new HimmelWerte { nebelSicht = 210f, nebelHoehe = 32f });
 
             Gelaende();
             Weg();
@@ -48,6 +38,7 @@ namespace Spiele.__NAMENSRAUM__
             Hof();
             Stufen(out Transform ziel, out Light zielLicht);
             Umland();
+            Spuren();
 
             Bau.Reflexionssonde("Spiegelung Hof", new Vector3(0f, 2.5f, 5f), new Vector3(26f, 12f, 30f));
             Figur(ziel, zielLicht);
@@ -104,30 +95,27 @@ namespace Spiele.__NAMENSRAUM__
 
         static void Gelaende()
         {
-            if (Bau.Vorhanden(Boeden + "wiese"))
-                boden = Bau.BodenGemisch("Boden", 270f, 270f, (x, z) =>
-                {
-                    float imHof = 1f - Stufe(8.5f, 11.5f, Mathf.Max(Mathf.Abs(x), Mathf.Abs(z - 5f) * 0.72f));
-                    float erde = Mathf.Max(Pfad(x, z), imHof * Stufe(0.38f, 0.62f, Fleck(x, z, 0.3f, 17f)) * 0.9f);
-                    float kies = Stufe(0.60f, 0.74f, Fleck(x, z, 0.21f, 51f)) * Mathf.Max(imHof, Pfad(x, z)) * 0.85f;
-                    return new Color(erde, Mathf.Clamp01(Wald(x, z) * 1.3f - 0.1f) * Mathf.Lerp(0.45f, 1f, Stufe(0.32f, 0.55f, Fleck(x, z, 0.13f, 37f))), kies);
-                },
-                    new BodenLage(Boeden + "wiese", 2f, new Color(0.95f, 0.96f, 0.82f), 0.45f),
-                    new BodenLage("Texturen/boden", 2f, new Color(0.85f, 0.83f, 0.80f), 0.55f),
-                    new BodenLage(Boeden + "waldboden_nadeln", 2f, new Color(0.62f, 0.68f, 0.52f), 0.4f),
-                    new BodenLage(Boeden + "schotter", 3f, new Color(0.95f, 0.92f, 0.88f), 0.6f));
-            else boden = Bau.Material("Boden", "Texturen/boden", 2f, 0.85f);
+            boden = Rep.Untergrund("Boden", 270f, 270f, (x, z) =>
+            {
+                float imHof = 1f - Stufe(8.5f, 11.5f, Mathf.Max(Mathf.Abs(x), Mathf.Abs(z - 5f) * 0.72f));
+                float erde = Mathf.Max(Pfad(x, z), imHof * Stufe(0.38f, 0.62f, Fleck(x, z, 0.3f, 17f)) * 0.9f);
+                float kies = Stufe(0.60f, 0.74f, Fleck(x, z, 0.21f, 51f)) * Mathf.Max(imHof, Pfad(x, z)) * 0.85f;
+                return new Color(erde, Mathf.Clamp01(Wald(x, z) * 1.3f - 0.1f) * Mathf.Lerp(0.45f, 1f, Stufe(0.32f, 0.55f, Fleck(x, z, 0.13f, 37f))), kies);
+            },
+                new BodenLage("rep:gras_wild"), new BodenLage("rep:__BODEN__"), new BodenLage("rep:nadelboden"), new BodenLage("rep:kies", toenung: new Color(1f, 0.87f, 0.72f)));
             Bau.Boden("Wiese", 270f, 270f, boden, Hoehe, 1f);
 
             Material gras = Bau.GrasMaterial("Gras", new Color(0.10f, 0.13f, 0.045f), new Color(0.44f, 0.47f, 0.19f));
             Bau.Gras("Gras vorn", new Vector2(-4f, -4f), new Vector2(76f, 66f), gras, Hoehe, (x, z) => Bewuchs(x, z) > 0.4f, 28f, 0.2f);
-            if (!Bau.Vorhanden(Natur + "gras_wiese")) return;
-            Bau.Streuen("Grasbüschel", Bau.Sorten(Natur + "gras_wiese", 60f, toenung: new Color(0.86f, 0.88f, 0.74f), maxDreiecke: 1500), new Vector2(-4f, -2f), new Vector2(76f, 66f), 0.85f,
-                Hoehe, (x, z) => Bewuchs(x, z) * 0.8f, 0.75f, 1.35f, 0.01f, 0.7f, false, 3);
-            Bau.Streuen("Hohes Gras", Bau.Sorten(Natur + "gras_hoch", 60f, toenung: new Color(0.9f, 0.88f, 0.72f), maxDreiecke: 1800), new Vector2(-4f, -2f), new Vector2(76f, 66f), 1.3f,
+            Bau.Streuen("Grasbüschel", Rep.Sorten("grasbueschel_kurz"), new Vector2(-4f, -2f), new Vector2(76f, 66f), 0.7f,
+                Hoehe, (x, z) => Bewuchs(x, z) * 0.85f, 0.75f, 1.35f, 0.01f, 0.7f, false, 3);
+            Bau.Streuen("Hohes Gras", Rep.Sorten("grasbueschel_hoch"), new Vector2(-4f, -2f), new Vector2(76f, 66f), 1.1f,
                 Hoehe, (x, z) => Bewuchs(x, z) * Stufe(0.5f, 0.7f, Fleck(x, z, 0.12f, 71f)), 0.7f, 1.2f, 0.01f, 0.5f, false, 4);
-            Bau.Streuen("Löwenzahn", Bau.Sorten(Natur + "loewenzahn", 45f), new Vector2(0f, -4f), new Vector2(46f, 44f), 1.6f,
+            Bau.Streuen("Löwenzahn", Rep.Sorten("loewenzahn"), new Vector2(0f, -4f), new Vector2(46f, 44f), 1.8f,
                 Hoehe, (x, z) => Bewuchs(x, z) * Stufe(0.55f, 0.72f, Fleck(x, z, 0.16f, 91f)) * 0.7f, 0.8f, 1.2f, 0f, 0.6f, false, 5);
+            // Kräuter wachsen am dichtesten dort, wo Mauern und Steine Schatten werfen.
+            Bau.Streuen("Wegerich", Rep.Sorten("wegerich"), new Vector2(0f, 3f), new Vector2(30f, 34f), 1.5f,
+                Hoehe, (x, z) => Bewuchs(x, z) * Stufe(0.45f, 0.65f, Fleck(x, z, 0.2f, 113f)) * 0.6f, 0.8f, 1.3f, 0f, 0.6f, false, 6);
         }
 
         /// <summary>Wie dicht es hier wächst (0 bis 1): nichts auf Weg und Stufen, wenig im Hof und unter Bäumen.</summary>
@@ -345,60 +333,63 @@ namespace Spiele.__NAMENSRAUM__
             foreach (Vector3 s in new[] { new Vector3(-21f, 4.2f, 21f), new Vector3(18f, 1.9f, 25f), new Vector3(20f, 3.4f, 15f) })
                 Saeule(gruppe, AmBoden(s.x, s.z, 0.1f), s.y, fern++);
 
-            if (!Bau.Vorhanden(Natur + "fichten"))
-            {
-                var zufall = new System.Random(5);
-                for (int i = 0; i < 26; i++)
-                {
-                    double w = zufall.NextDouble() * System.Math.PI * 2, r = 17 + zufall.NextDouble() * 42;
-                    float x = (float)(System.Math.Cos(w) * r), z = (float)(System.Math.Sin(w) * r) + 3f, g = new[] { 0.7f, 1.2f, 2f, 3.4f }[i % 4];
-                    if (Mathf.Abs(x) > 4f || z > 0f) Stein(gruppe, x, z, new Vector3(g * 1.3f, g * 0.8f, g), 10 + i % 4, zufall.Next(360));
-                }
-                return;
-            }
-
-            GameObject[] gross = { Bau.Sorten(Natur + "fichten/fichte_a.fbx", 260f, 0.3f)[0], Bau.Sorten(Natur + "fichten/fichte_b.fbx", 260f, 0.3f)[0] };
-            GameObject[] jung = { Bau.Sorten(Natur + "fichten/fichte_jung_a.fbx", 150f, 0.12f)[0], Bau.Sorten(Natur + "fichten/fichte_jung_c.fbx", 150f, 0.12f)[0] };
-            var alles = new Vector2(230f, 230f);
-            Bau.Streuen("Fichten", gross, new Vector2(0f, 3f), alles, 5.4f, Hoehe, (x, z) => Wald(x, z) * Mathf.Lerp(0.9f, 0.6f, Stufe(50f, 110f, Abstand(x, z))), 0.8f, 1.3f, 0.12f, 0f, true, 11);
-            Bau.Streuen("Junge Fichten", jung, new Vector2(0f, 3f), new Vector2(110f, 110f), 3.4f, Hoehe,
+            var mitte = new Vector2(0f, 3f);
+            Bau.Streuen("Fichten", Rep.Sorten("fichte_mittel"), mitte, new Vector2(230f, 230f), 5.4f, Hoehe,
+                (x, z) => Wald(x, z) * Mathf.Lerp(0.85f, 0.5f, Stufe(50f, 110f, Abstand(x, z))), 0.8f, 1.3f, 0.12f, 0f, true, 11);
+            Bau.Streuen("Alte Fichten", Rep.Sorten("fichte_gross"), mitte, new Vector2(200f, 200f), 13f, Hoehe,
+                (x, z) => Stufe(0.6f, 1f, Wald(x, z)) * 0.55f, 0.8f, 1.05f, 0.15f, 0f, true, 15);
+            Bau.Streuen("Junge Fichten", Rep.Sorten("fichte_jung"), mitte, new Vector2(110f, 110f), 3.4f, Hoehe,
                 (x, z) => Stufe(0.05f, 0.45f, Wald(x, z)) * (1f - 0.6f * Wald(x, z)) * 0.6f, 0.7f, 1.4f, 0.05f, 0f, true, 12);
-            Bau.Streuen("Farn", Bau.Sorten(Natur + "farn", 55f), new Vector2(0f, 3f), new Vector2(84f, 84f), 1.25f, Hoehe,
+            Bau.Streuen("Büsche", Rep.Sorten("busch_laub"), mitte, new Vector2(90f, 90f), 6f, Hoehe,
+                (x, z) => Stufe(0.05f, 0.3f, Wald(x, z)) * (1f - Wald(x, z)) * Stufe(0.45f, 0.6f, Fleck(x, z, 0.11f, 83f)), 0.5f, 0.95f, 0.08f, 0.2f, true, 16);
+            Bau.Streuen("Farn", Rep.Sorten("farn"), mitte, new Vector2(84f, 84f), 1.25f, Hoehe,
                 (x, z) => Stufe(0.1f, 0.6f, Wald(x, z)) * Stufe(0.42f, 0.6f, Fleck(x, z, 0.14f, 23f)), 0.8f, 1.5f, 0.02f, 0.4f, false, 13);
-            // Zwei der Felsen sind fast würfelförmig: einzeln am Weg gut, im Wald sähen sie wie Kisten aus.
-            GameObject[] flach = System.Array.FindAll(Bau.Sorten(Natur + "felsen_moos_grau", 170f, fest: true, glaette: 0.8f), f => !f.name.Contains("rock11") && !f.name.Contains("rock13"));
-            Bau.Streuen("Moosfelsen", flach, new Vector2(0f, 3f), new Vector2(120f, 120f), 5.5f, Hoehe,
-                (x, z) => (Abstand(x, z) > 17f && Mathf.Abs(x) > 4f ? 1f : 0f) * Stufe(0.5f, 0.72f, Fleck(x, z, 0.09f, 63f)) * 0.75f, 0.7f, 1.7f, 0.12f, 0.6f, true, 14);
+            Bau.Streuen("Moosfelsen", Rep.Sorten("fels_moos_klein", fest: true), mitte, new Vector2(120f, 120f), 5.5f, Hoehe,
+                (x, z) => (Abstand(x, z) > 17f && Mathf.Abs(x) > 4f ? 1f : 0f) * Stufe(0.5f, 0.72f, Fleck(x, z, 0.09f, 63f)) * 0.75f, 0.6f, 1.6f, 0.12f, 0.6f, true, 14);
+            Bau.Streuen("Äste", Rep.Sorten("aeste_boden"), mitte, new Vector2(80f, 80f), 3.2f, Hoehe,
+                (x, z) => Stufe(0.2f, 0.7f, Wald(x, z)) * 0.5f, 0.8f, 1.3f, 0.02f, 0.8f, false, 17);
 
-            // Von Hand gesetzt: ein gestürzter Stamm und ein Stumpf am Weg, Farn an den Mauern, einzelne Fichten für lange Schatten.
-            GameObject stamm = Bau.Sorten(Natur + "baumstamm_tot", 160f, fest: true)[0], stumpf = Bau.Sorten(Natur + "baumstumpf", 110f, fest: true)[0];
-            Bau.Lege("Toter Stamm", stamm, -9.5f, -12.2f, Hoehe, 24f, 1f, 0.1f, gruppe);
-            Bau.Lege("Toter Stamm", stamm, 19f, 3.5f, Hoehe, 35f, 1.1f, 0.1f, gruppe);
-            Bau.Setze("Stumpf", stumpf, AmBoden(6.4f, -11.6f, 0.06f), 70f, 1f, gruppe);
-            GameObject[] farn = Bau.Sorten(Natur + "farn", 60f);
+            // Von Hand gesetzt: gestürzte Stämme, Wurzelstock und Stumpf am Weg, Farn an den Mauern, eine Fichte für lange Schatten.
+            GameObject[] stamm = Rep.Sorten("totholz", fest: true), stumpf = Rep.Sorten("baumstumpf", fest: true);
+            Bau.Lege("Toter Stamm", stamm[0], -9.5f, -12.2f, Hoehe, 24f, 1f, 0.1f, gruppe);
+            Bau.Lege("Toter Stamm", stamm[stamm.Length - 1], 19f, 3.5f, Hoehe, 35f, 1.1f, 0.1f, gruppe);
+            Bau.Setze("Wurzelstock", Rep.Sorten("wurzelstock", fest: true)[0], AmBoden(-14.5f, -16.5f, 0.12f), 130f, 1f, gruppe);
+            Bau.Setze("Stumpf", stumpf[0], AmBoden(6.4f, -11.6f, 0.06f), 70f, 1f, gruppe);
+            GameObject[] farn = Rep.Sorten("farn"), nessel = Rep.Sorten("brennnessel");
             var orte = new[] { new Vector2(-9.7f, 2.2f), new Vector2(-9.6f, 3.1f), new Vector2(-9.5f, 9.4f), new Vector2(8.9f, 8.8f), new Vector2(9f, 9.6f), new Vector2(-3.9f, -6.2f), new Vector2(4.4f, -8f), new Vector2(-5.9f, -14.3f), new Vector2(6.9f, -16.6f), new Vector2(-8.6f, -11.4f), new Vector2(6.2f, 13.2f), new Vector2(-6.1f, 13.6f) };
-            for (int i = 0; i < orte.Length; i++) Bau.Setze("Farn", farn[i % farn.Length], AmBoden(orte[i].x, orte[i].y, 0.02f), i * 67f, 1f + i % 3 * 0.18f, gruppe);
-            foreach (Vector3 b in new[] { new Vector3(-12f, -33f, 0.9f) })
-                Bau.Setze("Fichte", gross[b.z > 1f ? 1 : 0], AmBoden(b.x, b.y, 0.1f), b.x * 13f, b.z, gruppe);
+            for (int i = 0; i < orte.Length; i++)
+            {
+                GameObject[] art = i % 3 == 2 ? nessel : farn;
+                Bau.Setze("Kraut", art[i % art.Length], AmBoden(orte[i].x, orte[i].y, 0.02f), i * 67f, 1f + i % 3 * 0.18f, gruppe);
+            }
+            Bau.Setze("Fichte", Rep.Sorten("fichte_mittel")[0], AmBoden(-12f, -33f, 0.1f), 24f, 0.9f, gruppe);
         }
 
         static void Stein(Transform gruppe, float x, float z, Vector3 groesse, int keim, float drehung)
         {
-            // Die moosigen Felsen sind echte Scans; ohne sie springt der gerechnete Stein ein.
-            if (Bau.Vorhanden(Natur + "felsen_moos_grau"))
-            {
-                felsen = felsen != null && felsen[0] != null ? felsen : Bau.Sorten(Natur + "felsen_moos_grau", 170f, fest: true, glaette: 0.8f);
-                GameObject f = felsen[keim % felsen.Length];
-                Bounds b = f.GetComponentInChildren<MeshFilter>(true).sharedMesh.bounds;
-                Vector3 m = Vector3.Scale(b.size, f.GetComponentInChildren<MeshFilter>(true).transform.lossyScale);
-                float g = groesse.x / Mathf.Max(0.1f, Mathf.Max(m.x, m.y, m.z));
-                Bau.Setze("Stein", f, AmBoden(x, z, groesse.y * 0.16f), drehung, g, gruppe);
-                return;
-            }
-            Bau.Fels("Stein", AmBoden(x, z, groesse.y * 0.22f), groesse, fels, keim, drehung, gruppe);
+            // Vorlagen räumt das Werkzeug nach dem Bauplan weg, dann neu holen.
+            if (felsen == null || felsen[0] == null) felsen = Rep.Sorten("fels_moos", fest: true);
+            GameObject f = felsen[keim % felsen.Length];
+            var netz = f.GetComponentInChildren<MeshFilter>(true);
+            Vector3 m = Vector3.Scale(netz.sharedMesh.bounds.size, netz.transform.lossyScale);
+            Bau.Setze("Stein", f, AmBoden(x, z, groesse.y * 0.16f), drehung, groesse.x / Mathf.Max(0.1f, m.x, m.y, m.z), gruppe);
         }
 
         static GameObject[] felsen;
+
+        /// <summary>Was die Zeit hinterlässt: Moos und Läufer an den Mauern, Laub und Risse am Boden, Ruß an den Feuerschalen.</summary>
+        static void Spuren()
+        {
+            Transform gruppe = Bau.Gruppe("Spuren");
+            // von → bis läuft von links nach rechts, wenn man vor der Fläche steht.
+            Rep.Verwittern("Tormauer links", new Vector3(-6.8f, 0f, -7.38f), new Vector3(-2.8f, 0f, -7.38f), 1.8f, 0.6f, 3, true, gruppe);
+            Rep.Verwittern("Tormauer rechts", new Vector3(2.8f, 0f, -7.38f), new Vector3(7.2f, 0f, -7.38f), 1.5f, 0.6f, 4, true, gruppe);
+            Rep.Verwittern("Seitenmauer", new Vector3(-10.02f, 0f, -3.4f), new Vector3(-10.02f, 0f, 9f), 2.2f, 0.6f, 5, true, gruppe);
+            // Stärke 0: Ölflecken, Reifenspuren und Asphaltrisse gehören nicht in eine Waldruine, nur das Laub.
+            Rep.BodenSchmutz("Hofboden", new Vector2(0f, 4f), new Vector2(16f, 15f), 0f, 0f, true, Hoehe, null, 6, gruppe);
+            for (int s = -1; s <= 1; s += 2)
+                Rep.Aufkleber("brandfleck_boden", new Vector3(s * 3.3f, 1.2f, 15.2f), Vector3.down, 1.5f, s * 40f, 0.7f, eltern: gruppe);
+        }
 
         // ---------- Spiel ----------
 

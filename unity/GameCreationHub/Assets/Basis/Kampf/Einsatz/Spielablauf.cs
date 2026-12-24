@@ -165,9 +165,27 @@ namespace Kampf
         {
             var punkt = einsatz.Merkpunkt ?? Stand.stand.merkpunkt;
             letzteMission = mission;
-            if (lauf == Lauf.Menue && string.IsNullOrEmpty(Kampagne.klassen[Kampagne.missionen[mission].id]().Szene)) { Beginne(mission, weiter ? punkt : null); return; }
+            if (!Kampagne.klassen.ContainsKey(Kampagne.missionen[mission].id)) { Debug.LogError("ABLAUF Mission fehlt: " + Kampagne.missionen[mission].id); return; }
+            if (lauf == Lauf.Menue && SzeneOffen(mission)) { Beginne(mission, weiter ? punkt : null); return; }
             naechster = new Auftrag { mission = mission, weiter = weiter, merkpunkt = punkt };
-            NeueSzene(Kampagne.klassen[Kampagne.missionen[mission].id]().Szene);
+            NeueSzene(SzeneVon(mission));
+        }
+        /// Szene einer Mission: Mission.Szene, sonst „<Id>.unity“ neben der offenen Szene, für die erste Mission die Hauptszene.
+        /// null = steckt nicht im Programm, dann läuft die Mission auf der offenen Straße
+        protected virtual string SzeneVon(int mission)
+        {
+            string id = Kampagne.missionen[mission].id;
+            string eigene = Kampagne.klassen.TryGetValue(id, out var klasse) ? klasse().Szene : null;
+            string offen = SceneManager.GetActiveScene().path, ordner = offen[..(offen.LastIndexOf('/') + 1)];
+            foreach (var pfad in new[] { eigene, ordner + id.ToUpperInvariant() + ".unity", mission == 0 ? ordner + "Strasse.unity" : null })
+                if (!string.IsNullOrEmpty(pfad) && (pfad == offen || SceneUtility.GetBuildIndexByScenePath(pfad) >= 0)) return pfad;
+            Debug.LogWarning($"ABLAUF Szene für {id} fehlt im Programm, die Mission läuft auf {offen}");
+            return null;
+        }
+        bool SzeneOffen(int mission)
+        {
+            string soll = SzeneVon(mission);
+            return soll == null || soll == SceneManager.GetActiveScene().path;
         }
         void NeueSzene(string szene = null)
         {
@@ -179,6 +197,12 @@ namespace Kampf
         {
             var werte = Kampagne.missionen[nr];
             letzteMission = Menue.mission = nr;
+            if (!SzeneOffen(nr))
+            {   // direkter Sprung (-mission, Prüfung) auf eine andere Straße: Nach dem Laden geht es in Start weiter
+                naechster = new Auftrag { mission = nr, weiter = weiterAb != null, merkpunkt = weiterAb };
+                NeueSzene(SzeneVon(nr));
+                return;
+            }
             if (weiterAb != null && weiterAb.mission == werte.id) Lage.stufe = weiterAb.stufe;
             else { weiterAb = null; Lage.stufe = Stand.stand.stufe; }
             var karte = new Karte(KampfDaten.eins.strasse.text);

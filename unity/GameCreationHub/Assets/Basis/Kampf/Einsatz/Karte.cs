@@ -38,7 +38,7 @@ namespace Kampf
                 autos.Add(new Vector2((float)a["ort"][0], (float)a["ort"][2]));
             }
             foreach (var a in d["deckung"]) hindernisse.Add(K(a["ort"], (float)a["yaw"], (float)a["breite"], (float)a["tiefe"]));
-            foreach (var a in d["szenen"]) hindernisse.Add(K(a["ort"], (float)a["yaw"], 5.5f, 4.5f));
+            foreach (var a in d["szenen"]) Sperre(a);
             foreach (var g in d["gegner"])
                 gegner.Add(new Platz
                 {
@@ -54,12 +54,41 @@ namespace Kampf
         static Kasten K(JToken ort, float yaw, float b, float l) =>
             new() { x = (float)ort[0], z = (float)ort[2], yaw = yaw * Mathf.Deg2Rad, halbB = b / 2, halbL = l / 2 };
 
-        /// Ort eines Ziels aus der Datei (null, wenn die Mission ihn selbst festlegt)
+        /// Platz, den eine besondere Stelle belegt (Breite quer, Tiefe längs, im Raum der Stelle)
+        void Sperre(JToken a)
+        {
+            float yaw = (float?)a["yaw"] ?? 0;
+            void Block(float x, float z, float b, float t)
+            {
+                var p = V(a["ort"]) + Quaternion.Euler(0, yaw, 0) * new Vector3(x, 0, z);
+                hindernisse.Add(new Kasten { x = p.x, z = p.z, yaw = yaw * Mathf.Deg2Rad, halbB = b / 2, halbL = t / 2 });
+            }
+            switch ((string)a["art"])
+            {
+                case "bus": Block(0, 0, 10.6f, 2.8f); break;
+                case "turm": Block(0, 0, 6, 6); break;
+                case "wand": Block(0, .3f, 7.2f, 1.4f); break;
+                case "sprecher": Block(0, 0, 1.6f, 1.6f); Block(0, 3, 4.2f, 2.8f); Block(-2.6f, .2f, 2.4f, .8f); Block(1.7f, .3f, 1.2f, 1.5f); break;
+                case "posten": Block(4.3f, -.2f, 2.2f, 2.4f); Block(1, .25f, 4.2f, .5f); Block(-4, .2f, 2.5f, .7f); Block(-3.8f, -3.6f, 2, 4.6f); break;
+                case "streife": Block(0, 0, 1.9f, 4.6f); break;
+                case "flutlicht": Block(0, 0, 1.3f, 1.9f); break;
+                case "barrikade" when a["breite"] != null: Block(0, 0, (float)a["breite"] + .4f, 2); break;
+                default: Block(0, 0, 5.5f, 4.5f); break;
+            }
+        }
+
+        /// Ort aus der Datei: erst die benannten Plätze („orte“), dann die Ziele. null, wenn die Mission ihn selbst festlegt
         public Vector3? Ziel(string id)
         {
-            foreach (var z in d["ziele"]) if ((string)z["id"] == id) return V(z["ort"]);
+            if (d["orte"]?[id]?["p"] is JArray p) return V(p);
+            if (d["ziele"] is JArray ziele)
+                foreach (var z in ziele)
+                    if ((string)z["id"] == id && z["ort"] is JArray ort) return V(ort);
             return null;
         }
+        /// Umkreis und Blickrichtung eines benannten Platzes
+        public float Radius(string id, float sonst = 4) => (float?)d["orte"]?[id]?["r"] ?? sonst;
+        public float Richtung(string id) => (float?)d["orte"]?[id]?["yaw"] ?? 0;
 
         /// Abschnitte einer Längsstraße von Süd nach Nord
         public List<Abschnitt> Abschnitte(float x)

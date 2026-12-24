@@ -1,0 +1,956 @@
+[
+  {
+    "id": "ziegelbrocken",
+    "art": "modell",
+    "gruppe": "truemmer",
+    "name": "Ziegelbrocken",
+    "tags": [
+      "ziegel",
+      "stein",
+      "brocken",
+      "trümmer",
+      "schutt",
+      "brick",
+      "rubble",
+      "debris",
+      "chunk"
+    ],
+    "wofuer": "Lose Ziegel, Hälften und Stücke mit Mörtel zum Streuen vor Einschusslöchern und Ruinen. Für dichte Haufen schutthaufen nehmen.",
+    "quelle": "eigen",
+    "quellId": "ziegelbrocken",
+    "masse": [
+      0.254,
+      0.084,
+      0.135
+    ],
+    "dreiecke": 1300,
+    "stufe": "2k",
+    "weite": 25.0,
+    "sorten": [
+      {
+        "name": "ziegel_ganz_a",
+        "masse": [
+          0.254,
+          0.068,
+          0.123
+        ],
+        "dreiecke": [
+          1300,
+          266,
+          62
+        ]
+      },
+      {
+        "name": "ziegel_ganz_b",
+        "masse": [
+          0.254,
+          0.084,
+          0.135
+        ],
+        "dreiecke": [
+          1298,
+          264,
+          60
+        ]
+      },
+      {
+        "name": "ziegel_halb_a",
+        "masse": [
+          0.156,
+          0.068,
+          0.122
+        ],
+        "dreiecke": [
+          1299,
+          265,
+          61
+        ]
+      },
+      {
+        "name": "ziegel_halb_b",
+        "masse": [
+          0.182,
+          0.086,
+          0.128
+        ],
+        "dreiecke": [
+          1296,
+          264,
+          62
+        ]
+      },
+      {
+        "name": "ziegel_dreiviertel",
+        "masse": [
+          0.231,
+          0.084,
+          0.126
+        ],
+        "dreiecke": [
+          1298,
+          264,
+          62
+        ]
+      },
+      {
+        "name": "ziegel_ecke",
+        "masse": [
+          0.126,
+          0.068,
+          0.09
+        ],
+        "dreiecke": [
+          1300,
+          266,
+          62
+        ]
+      },
+      {
+        "name": "ziegel_keil",
+        "masse": [
+          0.145,
+          0.067,
+          0.122
+        ],
+        "dreiecke": [
+          1300,
+          266,
+          60
+        ]
+      },
+      {
+        "name": "ziegel_splitter_a",
+        "masse": [
+          0.099,
+          0.048,
+          0.062
+        ],
+        "dreiecke": [
+          1300,
+          266,
+          62
+        ]
+      },
+      {
+        "name": "ziegel_splitter_b",
+        "masse": [
+          0.084,
+          0.067,
+          0.11
+        ],
+        "dreiecke": [
+          1300,
+          266,
+          62
+        ]
+      },
+      {
+        "name": "ziegel_verbund",
+        "masse": [
+          0.236,
+          0.16,
+          0.125
+        ],
+        "dreiecke": [
+          1295,
+          261,
+          61
+        ]
+      }
+    ],
+    "autoren": [
+      "Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "red_brick_03",
+        "link": "https://polyhaven.com/a/red_brick_03",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "brown_mud_03",
+        "link": "https://polyhaven.com/a/brown_mud_03",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rough_concrete",
+        "link": "https://polyhaven.com/a/rough_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rubble",
+        "link": "https://polyhaven.com/a/rubble",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "betonbrocken",
+    "art": "modell",
+    "gruppe": "truemmer",
+    "name": "Betonbrocken",
+    "tags": [
+      "beton",
+      "stein",
+      "brocken",
+      "trümmer",
+      "schutt",
+      "bewehrung",
+      "concrete",
+      "rubble",
+      "debris",
+      "chunk",
+      "rebar"
+    ],
+    "wofuer": "Raue Brocken, drei davon mit verbogenem Stahl. Neben Kratern, Betonsperren, Brücken. Nicht für Ziegelruinen allein.",
+    "quelle": "eigen",
+    "quellId": "betonbrocken",
+    "masse": [
+      0.657,
+      0.584,
+      0.455
+    ],
+    "dreiecke": 1300,
+    "stufe": "2k",
+    "weite": 35.0,
+    "sorten": [
+      {
+        "name": "beton_gross_a",
+        "masse": [
+          0.657,
+          0.584,
+          0.455
+        ],
+        "dreiecke": [
+          1299,
+          409,
+          111
+        ]
+      },
+      {
+        "name": "beton_gross_b",
+        "masse": [
+          0.611,
+          0.194,
+          0.386
+        ],
+        "dreiecke": [
+          1300,
+          362,
+          98
+        ]
+      },
+      {
+        "name": "beton_mittel_a",
+        "masse": [
+          0.288,
+          0.188,
+          0.314
+        ],
+        "dreiecke": [
+          1299,
+          265,
+          69
+        ]
+      },
+      {
+        "name": "beton_mittel_b",
+        "masse": [
+          0.333,
+          0.169,
+          0.288
+        ],
+        "dreiecke": [
+          1300,
+          314,
+          84
+        ]
+      },
+      {
+        "name": "beton_mittel_c",
+        "masse": [
+          0.241,
+          0.243,
+          0.186
+        ],
+        "dreiecke": [
+          1300,
+          266,
+          70
+        ]
+      },
+      {
+        "name": "beton_flach",
+        "masse": [
+          0.313,
+          0.104,
+          0.296
+        ],
+        "dreiecke": [
+          700,
+          154,
+          48
+        ]
+      },
+      {
+        "name": "beton_klein_a",
+        "masse": [
+          0.154,
+          0.095,
+          0.149
+        ],
+        "dreiecke": [
+          700,
+          154,
+          48
+        ]
+      },
+      {
+        "name": "beton_klein_b",
+        "masse": [
+          0.128,
+          0.08,
+          0.123
+        ],
+        "dreiecke": [
+          700,
+          154,
+          48
+        ]
+      },
+      {
+        "name": "beton_splitter",
+        "masse": [
+          0.156,
+          0.064,
+          0.087
+        ],
+        "dreiecke": [
+          700,
+          154,
+          48
+        ]
+      }
+    ],
+    "autoren": [
+      "Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "concrete_wall_007",
+        "link": "https://polyhaven.com/a/concrete_wall_007",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rubble",
+        "link": "https://polyhaven.com/a/rubble",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "concrete_debris",
+        "link": "https://polyhaven.com/a/concrete_debris",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rusty_metal_04",
+        "link": "https://polyhaven.com/a/rusty_metal_04",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "schutthaufen",
+    "art": "modell",
+    "gruppe": "truemmer",
+    "name": "Schutthaufen klein, mittel, groß",
+    "tags": [
+      "schutt",
+      "haufen",
+      "trümmer",
+      "ziegel",
+      "beton",
+      "rubble",
+      "pile",
+      "heap",
+      "debris"
+    ],
+    "wofuer": "Fertige Kegel aus Staub, Ziegeln und Beton (1,2 / 2,4 / 4 m) an Hauswänden und als Deckung. Rand mit kies_kante und losen Brocken weich machen.",
+    "quelle": "eigen",
+    "quellId": "schutthaufen",
+    "masse": [
+      4.556,
+      1.13,
+      4.46
+    ],
+    "dreiecke": 24464,
+    "stufe": "2k",
+    "weite": 90.0,
+    "sorten": [
+      {
+        "name": "haufen_klein",
+        "masse": [
+          1.451,
+          0.375,
+          1.39
+        ],
+        "dreiecke": [
+          7996,
+          1999,
+          382
+        ]
+      },
+      {
+        "name": "haufen_mittel",
+        "masse": [
+          2.73,
+          0.643,
+          2.769
+        ],
+        "dreiecke": [
+          15869,
+          3977,
+          719
+        ]
+      },
+      {
+        "name": "haufen_gross",
+        "masse": [
+          4.556,
+          1.13,
+          4.46
+        ],
+        "dreiecke": [
+          24464,
+          6076,
+          982
+        ]
+      }
+    ],
+    "autoren": [
+      "Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "red_brick_03",
+        "link": "https://polyhaven.com/a/red_brick_03",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "brown_mud_03",
+        "link": "https://polyhaven.com/a/brown_mud_03",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "concrete_wall_007",
+        "link": "https://polyhaven.com/a/concrete_wall_007",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rubble",
+        "link": "https://polyhaven.com/a/rubble",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "concrete_debris",
+        "link": "https://polyhaven.com/a/concrete_debris",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "betonplatte_gebrochen",
+    "art": "modell",
+    "gruppe": "truemmer",
+    "name": "Betonplatte gebrochen",
+    "tags": [
+      "beton",
+      "platte",
+      "decke",
+      "bruch",
+      "bewehrung",
+      "concrete",
+      "slab",
+      "broken",
+      "rebar"
+    ],
+    "wofuer": "Zwei gegeneinander verkippte Deckenstücke mit heraushängendem Stahl; Deckung, Straßensperre, eingestürzte Decke.",
+    "quelle": "eigen",
+    "quellId": "betonplatte_gebrochen",
+    "masse": [
+      2.01,
+      0.861,
+      1.323
+    ],
+    "dreiecke": 5198,
+    "stufe": "2k",
+    "weite": 90.0,
+    "sorten": [
+      {
+        "name": "betonplatte",
+        "masse": [
+          2.01,
+          0.861,
+          1.323
+        ],
+        "dreiecke": [
+          5198,
+          1480,
+          404
+        ]
+      }
+    ],
+    "autoren": [
+      "Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "concrete_wall_007",
+        "link": "https://polyhaven.com/a/concrete_wall_007",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rubble",
+        "link": "https://polyhaven.com/a/rubble",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rusty_metal_04",
+        "link": "https://polyhaven.com/a/rusty_metal_04",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "dachbalken_verkohlt",
+    "art": "modell",
+    "gruppe": "truemmer",
+    "name": "Dachbalken verkohlt",
+    "tags": [
+      "balken",
+      "holz",
+      "verkohlt",
+      "verbrannt",
+      "dach",
+      "charred",
+      "burned",
+      "beam",
+      "timber"
+    ],
+    "wofuer": "Drei angebrannte Balken für Brandruinen und Barrikaden; schräg an Haufen lehnen. Nicht für heile Dachstühle.",
+    "quelle": "eigen",
+    "quellId": "dachbalken_verkohlt",
+    "masse": [
+      2.67,
+      0.2,
+      0.161
+    ],
+    "dreiecke": 4200,
+    "stufe": "2k",
+    "weite": 60.0,
+    "sorten": [
+      {
+        "name": "balken_lang",
+        "masse": [
+          2.67,
+          0.2,
+          0.161
+        ],
+        "dreiecke": [
+          4200,
+          840,
+          322
+        ]
+      },
+      {
+        "name": "balken_kurz",
+        "masse": [
+          1.608,
+          0.181,
+          0.141
+        ],
+        "dreiecke": [
+          4200,
+          838,
+          208
+        ]
+      },
+      {
+        "name": "balken_stumpf",
+        "masse": [
+          0.922,
+          0.16,
+          0.16
+        ],
+        "dreiecke": [
+          4200,
+          840,
+          210
+        ]
+      }
+    ],
+    "autoren": [
+      "Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rough_wood",
+        "link": "https://polyhaven.com/a/rough_wood",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "burned_ground_01",
+        "link": "https://polyhaven.com/a/burned_ground_01",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "bretter_zersplittert",
+    "art": "modell",
+    "gruppe": "truemmer",
+    "name": "Bretter zersplittert",
+    "tags": [
+      "brett",
+      "bretter",
+      "holz",
+      "splitter",
+      "kaputt",
+      "planks",
+      "wood",
+      "broken",
+      "splinter"
+    ],
+    "wofuer": "Fünf gebrochene Bretter für vernagelte Fenster, Barrikaden, Zäune.",
+    "quelle": "eigen",
+    "quellId": "bretter_zersplittert",
+    "masse": [
+      1.755,
+      0.036,
+      0.141
+    ],
+    "dreiecke": 1500,
+    "stufe": "2k",
+    "weite": 40.0,
+    "sorten": [
+      {
+        "name": "brett_lang",
+        "masse": [
+          1.755,
+          0.036,
+          0.141
+        ],
+        "dreiecke": [
+          1500,
+          314,
+          76
+        ]
+      },
+      {
+        "name": "brett_mittel",
+        "masse": [
+          1.221,
+          0.032,
+          0.162
+        ],
+        "dreiecke": [
+          1500,
+          314,
+          76
+        ]
+      },
+      {
+        "name": "brett_kurz",
+        "masse": [
+          0.756,
+          0.026,
+          0.121
+        ],
+        "dreiecke": [
+          1500,
+          314,
+          76
+        ]
+      },
+      {
+        "name": "brett_splitter_a",
+        "masse": [
+          0.609,
+          0.027,
+          0.051
+        ],
+        "dreiecke": [
+          1500,
+          314,
+          76
+        ]
+      },
+      {
+        "name": "brett_splitter_b",
+        "masse": [
+          0.454,
+          0.022,
+          0.036
+        ],
+        "dreiecke": [
+          1500,
+          314,
+          76
+        ]
+      }
+    ],
+    "autoren": [
+      "Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "weathered_brown_planks",
+        "link": "https://polyhaven.com/a/weathered_brown_planks",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rough_wood",
+        "link": "https://polyhaven.com/a/rough_wood",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "glasscherben",
+    "art": "modell",
+    "gruppe": "truemmer",
+    "name": "Glasscherben",
+    "tags": [
+      "glas",
+      "scherben",
+      "fenster",
+      "splitter",
+      "glass",
+      "shards",
+      "broken"
+    ],
+    "wofuer": "Scherben zum Streuen unter kaputten Fenstern. Undurchsichtig gerechnet (dunkles, glänzendes Fensterglas), nicht als stehende Scheibe.",
+    "quelle": "eigen",
+    "quellId": "glasscherben",
+    "masse": [
+      0.269,
+      0.004,
+      0.152
+    ],
+    "dreiecke": 240,
+    "stufe": "1k",
+    "weite": 14.0,
+    "sorten": [
+      {
+        "name": "scherbe_gross_a",
+        "masse": [
+          0.269,
+          0.004,
+          0.152
+        ],
+        "dreiecke": [
+          240,
+          120,
+          40
+        ]
+      },
+      {
+        "name": "scherbe_gross_b",
+        "masse": [
+          0.233,
+          0.004,
+          0.154
+        ],
+        "dreiecke": [
+          144,
+          72,
+          24
+        ]
+      },
+      {
+        "name": "scherbe_dolch",
+        "masse": [
+          0.294,
+          0.004,
+          0.089
+        ],
+        "dreiecke": [
+          192,
+          96,
+          32
+        ]
+      },
+      {
+        "name": "scherbe_mittel_a",
+        "masse": [
+          0.152,
+          0.004,
+          0.099
+        ],
+        "dreiecke": [
+          192,
+          96,
+          32
+        ]
+      },
+      {
+        "name": "scherbe_mittel_b",
+        "masse": [
+          0.151,
+          0.004,
+          0.052
+        ],
+        "dreiecke": [
+          240,
+          120,
+          40
+        ]
+      },
+      {
+        "name": "scherbe_klein_a",
+        "masse": [
+          0.056,
+          0.004,
+          0.056
+        ],
+        "dreiecke": [
+          144,
+          72,
+          24
+        ]
+      },
+      {
+        "name": "scherbe_klein_b",
+        "masse": [
+          0.054,
+          0.004,
+          0.028
+        ],
+        "dreiecke": [
+          192,
+          96,
+          32
+        ]
+      },
+      {
+        "name": "scherbe_klein_c",
+        "masse": [
+          0.039,
+          0.004,
+          0.039
+        ],
+        "dreiecke": [
+          144,
+          72,
+          24
+        ]
+      }
+    ],
+    "autoren": [
+      "Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "dirty_concrete",
+        "link": "https://polyhaven.com/a/dirty_concrete",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "worn_mossy_plasterwall",
+        "link": "https://polyhaven.com/a/worn_mossy_plasterwall",
+        "lizenz": "CC0"
+      }
+    ]
+  },
+  {
+    "id": "blech_verbogen",
+    "art": "modell",
+    "gruppe": "truemmer",
+    "name": "Blech verbogen",
+    "tags": [
+      "blech",
+      "wellblech",
+      "metall",
+      "rost",
+      "verbogen",
+      "sheet",
+      "metal",
+      "bent",
+      "corrugated"
+    ],
+    "wofuer": "Zwei Wellbleche und ein Glattblech, zerknittert und rostig; Barrikaden, Dachreste, Hinterhöfe.",
+    "quelle": "eigen",
+    "quellId": "blech_verbogen",
+    "masse": [
+      1.377,
+      0.607,
+      0.86
+    ],
+    "dreiecke": 3300,
+    "stufe": "2k",
+    "weite": 60.0,
+    "sorten": [
+      {
+        "name": "wellblech_gross",
+        "masse": [
+          1.377,
+          0.607,
+          0.86
+        ],
+        "dreiecke": [
+          3288,
+          984,
+          268
+        ]
+      },
+      {
+        "name": "wellblech_fetzen",
+        "masse": [
+          0.801,
+          0.234,
+          0.591
+        ],
+        "dreiecke": [
+          3300,
+          1032,
+          296
+        ]
+      },
+      {
+        "name": "blech_glatt",
+        "masse": [
+          0.87,
+          0.406,
+          0.605
+        ],
+        "dreiecke": [
+          3272,
+          984,
+          272
+        ]
+      }
+    ],
+    "autoren": [
+      "Spielwerk (eigene Arbeit, Oberflächen aus Poly-Haven-Scans)"
+    ],
+    "lizenz": "CC0",
+    "quellen": [
+      {
+        "id": "rusty_metal_04",
+        "link": "https://polyhaven.com/a/rusty_metal_04",
+        "lizenz": "CC0"
+      },
+      {
+        "id": "rusty_metal_sheet",
+        "link": "https://polyhaven.com/a/rusty_metal_sheet",
+        "lizenz": "CC0"
+      }
+    ]
+  }
+]
