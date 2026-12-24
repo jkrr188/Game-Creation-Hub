@@ -5,6 +5,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 | Spiel | Ordner | Bauen im Menü | Stand |
 |---|---|---|---|
 | Häuserkampf | `Assets/Spiele/haeuserkampf` | Häuserkampf → Straße neu bauen | Mission 1 „Erste Barrikade“ (in Unity noch nicht geprüft) |
+| Straßenrausch | `Assets/Spiele/strassenrausch` | Straßenrausch → Alles neu bauen | Einsätze s1–s3 mit Combos, Shooter und Schauplätze vom Häuserkampf (in Unity noch nicht geprüft) |
 | Motocross | `Assets/Spiele/motocross` | Motocross → Strecke neu bauen | fahrbar, 2,1 km mit Wald, Fahrerlager, Zuschauern und Ego-Sicht (Etappe 2) |
 | Pass 17 (Rallye) | `Assets/Spiele/rallye` | `Rallye.RallyeBau.Bauen` | drei Prüfungen, Cockpit, Beifahrer (in Unity noch nicht geprüft) |
 | Falllinie (MTB) | `Assets/Spiele/falllinie` | `Falllinie.FalllinieBau.Bauen` | drei Abfahrten (in Unity noch nicht geprüft) |
