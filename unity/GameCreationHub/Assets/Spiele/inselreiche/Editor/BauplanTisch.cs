@@ -178,7 +178,7 @@ namespace Spiele.Inselreiche
             {
                 Vector3 ort = Quaternion.Euler(0f, 45f + i * 90f, 0f) * new Vector3(0f, -0.10f, Mass.Ring + 0.83f);
                 Bau.Zylinder("Zierknopf", ort, 0.17f, 0.10f, katalog.messing, 0.13f, 28);
-                Bau.Zylinder("Zierstein", ort + Vector3.up * 0.10f, 0.085f, 0.05f, katalog.teamStoff[0], 0.05f, 8);
+                Bau.Zylinder("Zierstein", ort + Vector3.up * 0.10f, 0.085f, 0.05f, Bau.Farbe("Zierstein", new Color(0.72f, 0.05f, 0.05f), 0.85f), 0.05f, 8);
             }
         }
 

@@ -136,6 +136,8 @@ namespace Spiele.Inselreiche
             Zeige(kampfkarte, false);
             ZeigeChronik(false);
             Zeige(ende, false);
+            Zeige(uebergabe, false);
+            Zeige(abwehr, false);
             SchliesseTitel();
         }
 

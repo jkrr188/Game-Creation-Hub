@@ -379,6 +379,13 @@ namespace Basis.Hub.Editor
             var go = new GameObject("Foto " + titel);
             go.transform.SetPositionAndRotation(ort, Blick(ort, blickAuf));
             var f = go.AddComponent<FotoPunkt>();
+            // Veraltete Skript-Zuordnung (Library/ScriptMapper): Unity schriebe ein Ersatz-Skript in die Szene, und das fertige Spiel könnte sie nicht lesen.
+            if (!EditorUtility.IsPersistent(MonoScript.FromMonoBehaviour(f)))
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                Hinweis("Die Foto-Punkte fehlen: Unity findet ihr Skript nicht. Unity schließen, Library/ScriptMapper und Library/ScriptAssemblies löschen, neu bauen");
+                return null;
+            }
             f.titel = titel;
             f.blickwinkel = blickwinkel;
             return f;

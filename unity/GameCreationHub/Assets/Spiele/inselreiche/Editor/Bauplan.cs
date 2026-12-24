@@ -15,7 +15,7 @@ namespace Spiele.Inselreiche
     /// </summary>
     public static partial class Bauplan
     {
-        /// <summary>Feste Belichtung. Weiß liegt damit bei etwa 80 Nits, volles Licht bei 250 bis 400 lx.</summary>
+        /// <summary>Feste Belichtung. Weiß liegt damit bei etwa 80 Nits, volles Licht bei 500 bis 900 lx.</summary>
         const float Belichtung = 6f;
 
         static Katalog katalog;
@@ -31,6 +31,7 @@ namespace Spiele.Inselreiche
                 if (t != null && typeof(Component).IsAssignableFrom(t) && spiel.GetComponent(t) == null) spiel.AddComponent(t);
             if (haupt == null) Bau.Hinweis("Die Klasse Spiele.Inselreiche.Spiel fehlt, die Szene hat noch keinen Ablauf");
 
+            OberflaecheBau.Baue(spiel.GetComponent<Oberflaeche>());
             Materialien();
             Vorlagen(spiel.transform);
 
@@ -62,7 +63,7 @@ namespace Spiele.Inselreiche
         /// </summary>
         static Light Brettlicht()
         {
-            Light licht = Bau.Sonne(hoehe: 52f, richtung: 270f, lux: 330f, kelvin: 4300f);
+            Light licht = Bau.Sonne(hoehe: 52f, richtung: 270f, lux: 620f, kelvin: 4800f);
             licht.name = "Brettlicht";
             licht.transform.position = Vector3.zero;
             var hd = licht.GetComponent<HDAdditionalLightData>();
@@ -78,11 +79,11 @@ namespace Spiele.Inselreiche
             Volume v = Bau.Himmel(new HimmelWerte
             {
                 // Innenraum als Umgebung: warmes Restlicht statt blauem Himmel.
-                hdri = "Texturen/kaminzimmer.hdr", hdriLux = 15f, hdriDrehung = 0f,
+                hdri = "Texturen/kaminzimmer.hdr", hdriLux = 32f, hdriDrehung = 0f,
                 nebelSicht = 230f, nebelUnten = -12f, nebelHoehe = 60f, nebelTiefe = 60f, nebelFarbe = new Color(1f, 0.86f, 0.70f),
                 belichtungMin = Belichtung, belichtungMax = Belichtung, korrektur = 0f,
                 schattenWeite = 46f, umgebungsSchatten = 1.15f, bluete = 0.16f,
-                kontrast = 10f, saettigung = 6f, waerme = 3f, vignette = 0.30f, korn = 0.08f, bewegungsunschaerfe = 0f,
+                kontrast = 10f, saettigung = 6f, waerme = 3f, vignette = 0.24f, korn = 0.08f, bewegungsunschaerfe = 0f,
             });
             VolumeProfile p = v.sharedProfile;
             if (p.TryGet(out Exposure belichtung))
@@ -118,8 +119,8 @@ namespace Spiele.Inselreiche
             if (p.TryGet(out DepthOfField schaerfe))
             {
                 schaerfe.focusMode.Override(DepthOfFieldMode.Manual);
-                schaerfe.nearFocusStart.Override(3.5f);
-                schaerfe.nearFocusEnd.Override(7f);
+                schaerfe.nearFocusStart.Override(1f); // die Tischkamera zieht Nah und Fern mit
+                schaerfe.nearFocusEnd.Override(3f);
                 schaerfe.farFocusStart.Override(21f);
                 schaerfe.farFocusEnd.Override(32f);
                 schaerfe.quality.Override((int)ScalableSettingLevelParameter.Level.Medium);

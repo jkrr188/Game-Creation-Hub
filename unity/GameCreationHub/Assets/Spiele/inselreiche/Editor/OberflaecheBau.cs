@@ -3,7 +3,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-namespace Spiele.Inselreiche.Bau
+namespace Spiele.Inselreiche
 {
     /// <summary>Hängt die Anzeigen an die Szene: PanelSettings mit Thema, UIDocument, Bild-Einstellungen. Der Bauplan ruft nur <see cref="Baue"/>.</summary>
     public static class OberflaecheBau

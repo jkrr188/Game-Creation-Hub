@@ -78,8 +78,8 @@ namespace Spiele.Inselreiche
 
             // Kraterglut: je heißer, desto heller, röter und unruhiger
             float puls = 0.75f + 0.25f * Mathf.Sin(t * Mathf.Lerp(1.4f, 5.5f, g)) + 0.18f * (Mathf.PerlinNoise(t * 7f, 0.3f) - 0.5f);
-            kraterlicht.Farbe = Color.Lerp(Glutgelb, Glutrot, Mathf.Clamp01(g * 1.1f));
-            kraterlicht.Setze((0.10f + 1.1f * g * g + stoss * 1.6f) * puls);
+            kraterlicht.Farbe = Color.Lerp(Glutgelb, Glutrot, Mathf.Clamp01(g * 0.7f));
+            kraterlicht.Setze((0.10f + 0.55f * g * g + stoss * 1.6f) * puls);
             funkenRest += dt * (1.5f + 26f * g * g + stoss * 70f);
             for (; funkenRest > 1f; funkenRest -= 1f)
             {

@@ -56,6 +56,9 @@ namespace Spiele.Inselreiche
         static IEnumerator Warte(float sekunden) { for (float t = 0f; t < sekunden; t += Time.deltaTime) yield return null; }
 
         /// <summary>Wartet auf Klick oder Leertaste. Das erste Bild zählt nicht, damit ein alter Tastendruck nicht durchrutscht.</summary>
+        /// <summary>Drückt für die Bilderprobe den großen Knopf.</summary>
+        public void ProbeKlick() { geklickt = true; }
+
         IEnumerator WarteAufKlick()
         {
             geklickt = false;

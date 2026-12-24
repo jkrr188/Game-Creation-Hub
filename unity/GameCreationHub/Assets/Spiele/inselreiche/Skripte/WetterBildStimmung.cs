@@ -21,12 +21,12 @@ namespace Spiele.Inselreiche
             switch (w)
             {
                 case Wetter.Sonne: // warmes, tiefes Licht, kleine Wolken, Möwen
-                    s.sonne = 1.12f; s.kelvin = 4100f; s.neigung = -14f; s.ton = new Color(1f, 0.95f, 0.86f);
+                    s.sonne = 1.35f; s.kelvin = 5300f; s.neigung = -8f; s.ton = new Color(1f, 0.97f, 0.92f);
                     s.wolken = 0.26f; s.schatten = 0.42f; s.moewen = 1f; s.durch = 0.045f;
                     s.wolkeHell = new Color(104f, 90f, 68f); s.wolkeDunkel = new Color(33f, 36f, 44f);
                     break;
                 case Wetter.Regen: // graue Decke, kühles, gedämpftes Licht
-                    s.sonne = 0.52f; s.kelvin = 7400f; s.neigung = 12f; s.drehung = 25f; s.kerzen = 1.02f; s.ton = new Color(0.90f, 0.96f, 1f);
+                    s.sonne = 0.66f; s.kelvin = 7400f; s.neigung = 12f; s.drehung = 25f; s.kerzen = 1.02f; s.ton = new Color(0.90f, 0.96f, 1f);
                     s.wolken = 0.95f; s.regen = 0.72f; s.naesse = 0.16f; s.tempo = 1.6f; s.schraege = 0.07f; s.durch = 0.035f;
                     s.wolkeHell = new Color(17f, 19f, 22f); s.wolkeDunkel = new Color(6f, 7f, 9f);
                     break;
@@ -36,12 +36,12 @@ namespace Spiele.Inselreiche
                     s.wolkeHell = new Color(84f, 94f, 108f); s.wolkeDunkel = new Color(32f, 40f, 54f);
                     break;
                 case Wetter.Sterne: // Mondlicht, Sternschnuppen, Glühwürmchen
-                    s.sonne = 0.42f; s.kelvin = 11500f; s.neigung = 14f; s.drehung = 60f; s.kerzen = 0.95f; s.ton = new Color(0.66f, 0.82f, 1f);
+                    s.sonne = 0.52f; s.kelvin = 11500f; s.neigung = 14f; s.drehung = 60f; s.kerzen = 0.95f; s.ton = new Color(0.66f, 0.82f, 1f);
                     s.wolken = 0.10f; s.gluehwuermchen = 1f; s.schnuppen = 1f; s.tempo = 0.4f;
                     s.wolkeHell = new Color(19f, 25f, 38f); s.wolkeDunkel = new Color(5f, 7f, 13f);
                     break;
                 case Wetter.Sturm: // dunkle schnelle Wolken, Schrägregen, Blitze
-                    s.sonne = 0.36f; s.kelvin = 8000f; s.neigung = 6f; s.drehung = 40f; s.kerzen = 1.08f; s.ton = new Color(0.84f, 0.93f, 1f);
+                    s.sonne = 0.5f; s.kelvin = 8000f; s.neigung = 6f; s.drehung = 40f; s.kerzen = 1.08f; s.ton = new Color(0.84f, 0.93f, 1f);
                     s.wolken = 1f; s.regen = 1f; s.naesse = 0.24f; s.blitze = 1f; s.tempo = 5f; s.fall = 8.5f; s.schraege = 0.5f; s.durch = 0.05f;
                     s.wolkeHell = new Color(9.5f, 11f, 14f); s.wolkeDunkel = new Color(3f, 3.6f, 5.2f); s.regenFarbe = new Color(48f, 56f, 70f);
                     break;
