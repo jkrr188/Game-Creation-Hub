@@ -1,0 +1,1252 @@
+[
+ {
+  "id": "sonnenaufgang",
+  "art": "himmel",
+  "gruppe": "Morgen",
+  "name": "Sonnenaufgang klar",
+  "tags": [
+   "morgen",
+   "sunrise",
+   "früh",
+   "klar",
+   "orange",
+   "horizont",
+   "warm"
+  ],
+  "wofuer": "Allererstes Licht mit Sonne knapp über dem Horizont: sehr lange Schatten, nur für offene Orte, in engen Straßen liegt alles im Schatten.",
+  "quelle": "polyhaven",
+  "quellId": "qwantani_sunrise_puresky",
+  "stufe": "4k",
+  "stimmung": "morgen",
+  "sonne": {
+   "hoehe": 2.08,
+   "u": 0.6
+  },
+  "sonnenLux": 12000,
+  "himmelLux": 1800,
+  "kelvin": 2600,
+  "nebelSicht": 380,
+  "nebelFarbe": [
+   1,
+   0.84,
+   0.7
+  ],
+  "belichtung": [
+   7.6,
+   11.2
+  ],
+  "korrektur": 0.6
+ },
+ {
+  "id": "morgen_klar",
+  "art": "himmel",
+  "gruppe": "Morgen",
+  "name": "Morgen klar",
+  "tags": [
+   "morgen",
+   "morning",
+   "klar",
+   "clear",
+   "blau",
+   "frisch",
+   "rennen"
+  ],
+  "wofuer": "Klarer Morgen mit langen harten Schatten, guter Standard für Rennen und offene Landschaft; der Himmel selbst ist fast leer.",
+  "quelle": "polyhaven",
+  "quellId": "qwantani_morning_puresky",
+  "stufe": "4k",
+  "stimmung": "morgen",
+  "sonne": {
+   "hoehe": 20.17,
+   "u": 0.6
+  },
+  "sonnenLux": 60000,
+  "himmelLux": 11000,
+  "kelvin": 4800,
+  "nebelSicht": 800,
+  "nebelFarbe": [
+   1,
+   0.95,
+   0.88
+  ],
+  "belichtung": [
+   10.0,
+   13.6
+  ],
+  "korrektur": 0.5,
+  "kappe": 762.0
+ },
+ {
+  "id": "morgen_dunst",
+  "art": "himmel",
+  "gruppe": "Morgen",
+  "name": "Morgen im Dunst",
+  "tags": [
+   "morgen",
+   "dunst",
+   "mist",
+   "haze",
+   "nebel",
+   "weich",
+   "hell"
+  ],
+  "wofuer": "Sonne hinter Dunst mit sanften Schatten und Tiefe, schön für Wald, Felder und alte Straßen; nicht für knackige Fernsicht.",
+  "quelle": "polyhaven",
+  "quellId": "kloofendal_28d_misty_puresky",
+  "stufe": "4k",
+  "stimmung": "morgen",
+  "sonne": {
+   "hoehe": 28.51,
+   "u": 0.47
+  },
+  "sonnenLux": 26000,
+  "himmelLux": 13000,
+  "kelvin": 5000,
+  "nebelSicht": 170,
+  "nebelFarbe": [
+   1,
+   0.96,
+   0.9
+  ],
+  "belichtung": [
+   9.7,
+   13.3
+  ],
+  "korrektur": 0.4,
+  "kappe": 139.0
+ },
+ {
+  "id": "morgenrot_wolken",
+  "art": "himmel",
+  "gruppe": "Morgen",
+  "name": "Morgenrot mit Wolken",
+  "tags": [
+   "morgenrot",
+   "dawn",
+   "wolken",
+   "rosa",
+   "blau",
+   "dramatisch"
+  ],
+  "wofuer": "Rosa angestrahlte Wolkendecke kurz vor Sonnenaufgang, ruhig und dramatisch; kaum Schatten.",
+  "quelle": "polyhaven",
+  "quellId": "citrus_orchard_road_puresky",
+  "stufe": "8k",
+  "stimmung": "morgen",
+  "sonne": {
+   "hoehe": 35.7,
+   "u": 0.604
+  },
+  "sonnenLux": 1500,
+  "himmelLux": 2800,
+  "kelvin": 4200,
+  "nebelSicht": 420,
+  "nebelFarbe": [
+   1,
+   0.88,
+   0.86
+  ],
+  "belichtung": [
+   6.9,
+   10.5
+  ],
+  "korrektur": 0.4,
+  "weich": true
+ },
+ {
+  "id": "vormittag_klar",
+  "art": "himmel",
+  "gruppe": "Tag",
+  "name": "Vormittag klar",
+  "tags": [
+   "vormittag",
+   "morning",
+   "klar",
+   "clear",
+   "blau",
+   "sonne",
+   "sport"
+  ],
+  "wofuer": "Kräftiges Blau und harte Schatten bei halb hoher Sonne, der neutrale Alleskönner für Tagspiele.",
+  "quelle": "polyhaven",
+  "quellId": "rustig_koppie_puresky",
+  "stufe": "4k",
+  "stimmung": "tag",
+  "sonne": {
+   "hoehe": 28.29,
+   "u": 0.597
+  },
+  "sonnenLux": 76000,
+  "himmelLux": 14000,
+  "kelvin": 5300,
+  "nebelSicht": 1200,
+  "nebelFarbe": [
+   1,
+   0.95,
+   0.88
+  ],
+  "belichtung": [
+   10.7,
+   14.3
+  ],
+  "korrektur": 0.4,
+  "kappe": 36.5
+ },
+ {
+  "id": "mittag_klar",
+  "art": "himmel",
+  "gruppe": "Tag",
+  "name": "Mittag klar",
+  "tags": [
+   "mittag",
+   "noon",
+   "midday",
+   "klar",
+   "clear",
+   "hart",
+   "hell"
+  ],
+  "wofuer": "Voller Mittag ohne Wolken mit kurzen harten Schatten; ehrlich und hell, für Stimmung lieber eine tiefere Sonne nehmen.",
+  "quelle": "polyhaven",
+  "quellId": "qwantani_noon_puresky",
+  "stufe": "4k",
+  "stimmung": "tag",
+  "sonne": {
+   "hoehe": 49.83,
+   "u": 0.601
+  },
+  "sonnenLux": 100000,
+  "himmelLux": 20000,
+  "kelvin": 5600,
+  "nebelSicht": 1500,
+  "nebelFarbe": [
+   1,
+   1,
+   1
+  ],
+  "belichtung": [
+   11.6,
+   15.2
+  ],
+  "korrektur": 0.3,
+  "kappe": 24.0
+ },
+ {
+  "id": "mittag_wolken",
+  "art": "himmel",
+  "gruppe": "Tag",
+  "name": "Mittag mit Quellwolken",
+  "tags": [
+   "mittag",
+   "midday",
+   "wolken",
+   "clouds",
+   "cumulus",
+   "blau",
+   "sommer"
+  ],
+  "wofuer": "Blauer Himmel mit klar gezeichneten Quellwolken, der Klassiker für fröhliche Tagspiele.",
+  "quelle": "polyhaven",
+  "quellId": "kloofendal_48d_partly_cloudy_puresky",
+  "stufe": "8k",
+  "stimmung": "tag",
+  "sonne": {
+   "hoehe": 47.88,
+   "u": 0.595
+  },
+  "sonnenLux": 95000,
+  "himmelLux": 20000,
+  "kelvin": 5600,
+  "nebelSicht": 1300,
+  "nebelFarbe": [
+   1,
+   1,
+   1
+  ],
+  "belichtung": [
+   11.5,
+   15.1
+  ],
+  "korrektur": 0.3,
+  "kappe": 57.9
+ },
+ {
+  "id": "sommer_wolken",
+  "art": "himmel",
+  "gruppe": "Tag",
+  "name": "Sommerhimmel voller Wölkchen",
+  "tags": [
+   "sommer",
+   "summer",
+   "wolken",
+   "clouds",
+   "schäfchen",
+   "warm",
+   "landschaft"
+  ],
+  "wofuer": "Viele kleine Sommerwolken bis zum Horizont geben Tiefe, ideal für Landschaft, Strecken und Fliegen.",
+  "quelle": "polyhaven",
+  "quellId": "sunflowers_puresky",
+  "stufe": "8k",
+  "stimmung": "tag",
+  "sonne": {
+   "hoehe": 43.0,
+   "u": 0.6
+  },
+  "sonnenLux": 88000,
+  "himmelLux": 18000,
+  "kelvin": 5400,
+  "nebelSicht": 1000,
+  "nebelFarbe": [
+   1,
+   0.98,
+   0.93
+  ],
+  "belichtung": [
+   11.3,
+   14.9
+  ],
+  "korrektur": 0.3,
+  "kappe": 685.0
+ },
+ {
+  "id": "mittag_schleier",
+  "art": "himmel",
+  "gruppe": "Tag",
+  "name": "Mittag mit Schleierwolken",
+  "tags": [
+   "mittag",
+   "midday",
+   "schleierwolken",
+   "cirrus",
+   "tiefblau",
+   "weit"
+  ],
+  "wofuer": "Große weiße Wolkenschwünge vor tiefem Blau, spannender als klarer Mittag; Sonne sehr hoch, kurze Schatten.",
+  "quelle": "polyhaven",
+  "quellId": "kloppenheim_03_puresky",
+  "stufe": "8k",
+  "stimmung": "tag",
+  "sonne": {
+   "hoehe": 58.64,
+   "u": 0.6
+  },
+  "sonnenLux": 70000,
+  "himmelLux": 19000,
+  "kelvin": 5700,
+  "nebelSicht": 1100,
+  "nebelFarbe": [
+   1,
+   1,
+   1
+  ],
+  "belichtung": [
+   11.3,
+   14.9
+  ],
+  "korrektur": 0.3,
+  "kappe": 111.0
+ },
+ {
+  "id": "nachmittag_wolken",
+  "art": "himmel",
+  "gruppe": "Tag",
+  "name": "Spätnachmittag mit Wolken",
+  "tags": [
+   "spätnachmittag",
+   "nachmittag",
+   "afternoon",
+   "wolken",
+   "blau",
+   "tief"
+  ],
+  "wofuer": "Tiefe Sonne, sattes Blau und helle Wolkenbänke: lange Schatten bei noch neutralem Licht, stark für Rennen.",
+  "quelle": "polyhaven",
+  "quellId": "table_mountain_1_puresky",
+  "stufe": "8k",
+  "stimmung": "tag",
+  "sonne": {
+   "hoehe": 12.84,
+   "u": 0.637
+  },
+  "sonnenLux": 42000,
+  "himmelLux": 7500,
+  "kelvin": 4300,
+  "nebelSicht": 700,
+  "nebelFarbe": [
+   1,
+   0.94,
+   0.84
+  ],
+  "belichtung": [
+   9.5,
+   13.1
+  ],
+  "korrektur": 0.6,
+  "kappe": 152.0
+ },
+ {
+  "id": "abend_klar",
+  "art": "himmel",
+  "gruppe": "Abend",
+  "name": "Abend klar",
+  "tags": [
+   "abend",
+   "evening",
+   "goldene",
+   "stunde",
+   "golden",
+   "hour",
+   "klar",
+   "streiflicht"
+  ],
+  "wofuer": "Goldene Stunde ohne Wolken mit hartem Streiflicht; betont Oberflächen und Silhouetten am stärksten.",
+  "quelle": "polyhaven",
+  "quellId": "syferfontein_6d_clear_puresky",
+  "stufe": "4k",
+  "stimmung": "abend",
+  "sonne": {
+   "hoehe": 5.84,
+   "u": 0.6
+  },
+  "sonnenLux": 28000,
+  "himmelLux": 3600,
+  "kelvin": 3300,
+  "nebelSicht": 420,
+  "nebelFarbe": [
+   1,
+   0.86,
+   0.7
+  ],
+  "belichtung": [
+   8.8,
+   12.4
+  ],
+  "korrektur": 0.6,
+  "kappe": 2010.0
+ },
+ {
+  "id": "abend_gold",
+  "art": "himmel",
+  "gruppe": "Abend",
+  "name": "Goldene Stunde im Dunst",
+  "tags": [
+   "goldene",
+   "stunde",
+   "golden",
+   "hour",
+   "sunset",
+   "dunst",
+   "haze",
+   "warm",
+   "orange"
+  ],
+  "wofuer": "Sonne in goldenem Dunst, sehr warm und filmisch; gut für Endszenen, Wüste und staubige Pisten.",
+  "quelle": "polyhaven",
+  "quellId": "qwantani_sunset_puresky",
+  "stufe": "4k",
+  "stimmung": "abend",
+  "sonne": {
+   "hoehe": 6.09,
+   "u": 0.6
+  },
+  "sonnenLux": 26000,
+  "himmelLux": 3800,
+  "kelvin": 3000,
+  "nebelSicht": 260,
+  "nebelFarbe": [
+   1,
+   0.82,
+   0.62
+  ],
+  "belichtung": [
+   8.7,
+   12.3
+  ],
+  "korrektur": 0.6,
+  "kappe": 19100.0
+ },
+ {
+  "id": "abend_wolken",
+  "art": "himmel",
+  "gruppe": "Abend",
+  "name": "Abendsonne hinter Wolken",
+  "tags": [
+   "abend",
+   "sunset",
+   "wolken",
+   "strahlen",
+   "goldene",
+   "stunde",
+   "sonnenstrahlen"
+  ],
+  "wofuer": "Sonnenstrahlen brechen hinter Wolken hervor, blauer Himmel darüber: der schönste Allzweck-Abend.",
+  "quelle": "polyhaven",
+  "quellId": "kloppenheim_06_puresky",
+  "stufe": "8k",
+  "stimmung": "abend",
+  "sonne": {
+   "hoehe": 6.75,
+   "u": 0.61
+  },
+  "sonnenLux": 27000,
+  "himmelLux": 4600,
+  "kelvin": 3400,
+  "nebelSicht": 450,
+  "nebelFarbe": [
+   1,
+   0.88,
+   0.74
+  ],
+  "belichtung": [
+   8.9,
+   12.5
+  ],
+  "korrektur": 0.6
+ },
+ {
+  "id": "abend_schleier",
+  "art": "himmel",
+  "gruppe": "Abend",
+  "name": "Später Tag mit Wolkenstreifen",
+  "tags": [
+   "abend",
+   "nachmittag",
+   "wolkenstreifen",
+   "zirren",
+   "warm",
+   "weich"
+  ],
+  "wofuer": "Warmes Licht durch lange Wolkenstreifen mit milderen Schatten, für ruhige Orte und Erkundung.",
+  "quelle": "polyhaven",
+  "quellId": "scythian_tombs_puresky",
+  "stufe": "8k",
+  "stimmung": "abend",
+  "sonne": {
+   "hoehe": 13.17,
+   "u": 0.599
+  },
+  "sonnenLux": 30000,
+  "himmelLux": 6800,
+  "kelvin": 3800,
+  "nebelSicht": 380,
+  "nebelFarbe": [
+   1,
+   0.88,
+   0.74
+  ],
+  "belichtung": [
+   9.2,
+   12.8
+  ],
+  "korrektur": 0.6
+ },
+ {
+  "id": "abendrot",
+  "art": "himmel",
+  "gruppe": "Abend",
+  "name": "Abendrot",
+  "tags": [
+   "abendrot",
+   "sunset",
+   "dramatisch",
+   "violett",
+   "wolken",
+   "belfast"
+  ],
+  "wofuer": "Dramatisches Abendrot mit violetten Wolken und Sonne am Horizont, bisheriger Himmel der Vorlage; für Kämpfe, Ruinen, Straßen.",
+  "quelle": "polyhaven",
+  "quellId": "belfast_sunset_puresky",
+  "stufe": "8k",
+  "stimmung": "abend",
+  "sonne": {
+   "hoehe": 2.09,
+   "u": 0.605
+  },
+  "sonnenLux": 30000,
+  "himmelLux": 4500,
+  "kelvin": 3000,
+  "nebelSicht": 260,
+  "nebelFarbe": [
+   1,
+   0.84,
+   0.7
+  ],
+  "belichtung": [
+   8.9,
+   12.5
+  ],
+  "korrektur": 0.6
+ },
+ {
+  "id": "daemmerung_blau",
+  "art": "himmel",
+  "gruppe": "Abend",
+  "name": "Blaue Stunde",
+  "tags": [
+   "dämmerung",
+   "blaue",
+   "stunde",
+   "blue",
+   "hour",
+   "dusk",
+   "klar",
+   "kalt"
+  ],
+  "wofuer": "Blaue Stunde ohne Sonne mit schmalem rötlichem Horizont; Lampen und Fenster leuchten schön, ohne eigene Lichter wirkt es flach.",
+  "quelle": "polyhaven",
+  "quellId": "syferfontein_0d_clear_puresky",
+  "stufe": "4k",
+  "stimmung": "abend",
+  "sonne": {
+   "hoehe": 9.3,
+   "u": 0.592
+  },
+  "sonnenLux": 45,
+  "himmelLux": 320,
+  "kelvin": 8500,
+  "nebelSicht": 420,
+  "nebelFarbe": [
+   0.8,
+   0.88,
+   1
+  ],
+  "belichtung": [
+   3.5,
+   7.1
+  ],
+  "korrektur": 0.0,
+  "weich": true
+ },
+ {
+  "id": "daemmerung_violett",
+  "art": "himmel",
+  "gruppe": "Abend",
+  "name": "Violette Dämmerung",
+  "tags": [
+   "dämmerung",
+   "dusk",
+   "violett",
+   "rosa",
+   "lila",
+   "ruhig"
+  ],
+  "wofuer": "Zarte rosa-violette Dämmerung, verträumt; für ruhige oder märchenhafte Spiele, nicht für Kontrast.",
+  "quelle": "polyhaven",
+  "quellId": "qwantani_dusk_2_puresky",
+  "stufe": "4k",
+  "stimmung": "abend",
+  "sonne": {
+   "hoehe": 19.5,
+   "u": 0.602
+  },
+  "sonnenLux": 150,
+  "himmelLux": 850,
+  "kelvin": 5200,
+  "nebelSicht": 320,
+  "nebelFarbe": [
+   1,
+   0.86,
+   0.94
+  ],
+  "belichtung": [
+   4.9,
+   8.5
+  ],
+  "korrektur": 0.1,
+  "weich": true
+ },
+ {
+  "id": "nacht_mond",
+  "art": "himmel",
+  "gruppe": "Nacht",
+  "name": "Mondnacht mit Sternen",
+  "tags": [
+   "nacht",
+   "night",
+   "mond",
+   "moon",
+   "sterne",
+   "stars",
+   "klar",
+   "blau"
+  ],
+  "wofuer": "Klare Vollmondnacht mit Sternen, der Mond wirft lange Schatten; eigene Lampen sind trotzdem nötig.",
+  "quelle": "polyhaven",
+  "quellId": "kloppenheim_02_puresky",
+  "stufe": "8k",
+  "stimmung": "nacht",
+  "sonne": {
+   "hoehe": 17.03,
+   "u": 0.599
+  },
+  "sonnenLux": 0.8,
+  "himmelLux": 0.2,
+  "kelvin": 7500,
+  "nebelSicht": 450,
+  "nebelFarbe": [
+   0.78,
+   0.87,
+   1
+  ],
+  "belichtung": [
+   -1.5,
+   4.5
+  ],
+  "korrektur": -0.4,
+  "kappe": 1750.0
+ },
+ {
+  "id": "nacht_stadtlicht",
+  "art": "himmel",
+  "gruppe": "Nacht",
+  "name": "Bewölkte Nacht mit Stadtlicht",
+  "tags": [
+   "nacht",
+   "night",
+   "wolken",
+   "stadt",
+   "city",
+   "light",
+   "bewölkt",
+   "mond"
+  ],
+  "wofuer": "Wolkendecke, vom Mond und von Stadtlicht angestrahlt; für nächtliche Straßen mit Laternen und Leuchtschrift.",
+  "quelle": "polyhaven",
+  "quellId": "kloppenheim_07_puresky",
+  "stufe": "8k",
+  "stimmung": "nacht",
+  "sonne": {
+   "hoehe": 38.3,
+   "u": 0.599
+  },
+  "sonnenLux": 0.3,
+  "himmelLux": 0.8,
+  "kelvin": 6200,
+  "nebelSicht": 300,
+  "nebelFarbe": [
+   0.95,
+   0.92,
+   0.9
+  ],
+  "belichtung": [
+   -1.5,
+   5.5
+  ],
+  "korrektur": -0.4,
+  "weich": true
+ },
+ {
+  "id": "nacht_milchstrasse",
+  "art": "himmel",
+  "gruppe": "Nacht",
+  "name": "Milchstraße über Felsland",
+  "tags": [
+   "nacht",
+   "night",
+   "sterne",
+   "milchstraße",
+   "milky",
+   "way",
+   "wüste",
+   "felsen",
+   "kulisse"
+  ],
+  "wofuer": "Kulisse: Sternenhimmel mit Milchstraße, ringsum dunkle Felshügel im Bild; für Wüste, Lagerfeuer und Menüs, nicht für Stadt oder Meer.",
+  "quelle": "polyhaven",
+  "quellId": "rogland_clear_night",
+  "stufe": "4k",
+  "stimmung": "nacht",
+  "sonne": {
+   "hoehe": 39.7,
+   "u": 0.621
+  },
+  "sonnenLux": 0.05,
+  "himmelLux": 0.3,
+  "kelvin": 8000,
+  "nebelSicht": 900,
+  "nebelFarbe": [
+   0.85,
+   0.9,
+   1
+  ],
+  "belichtung": [
+   -2.5,
+   4
+  ],
+  "korrektur": -0.3,
+  "weich": true
+ },
+ {
+  "id": "bedeckt_hell",
+  "art": "himmel",
+  "gruppe": "Bedeckt",
+  "name": "Hell bedeckt",
+  "tags": [
+   "bedeckt",
+   "overcast",
+   "hell",
+   "weich",
+   "neutral",
+   "grau"
+  ],
+  "wofuer": "Helles weiches Licht mit dünner Wolkendecke, zeigt Material neutral; Formen brauchen dunkle Ecken und Schmutz, sonst flach.",
+  "quelle": "polyhaven",
+  "quellId": "kloofendal_overcast_puresky",
+  "stufe": "4k",
+  "stimmung": "bedeckt",
+  "sonne": {
+   "hoehe": 34.2,
+   "u": 0.639
+  },
+  "sonnenLux": 1800,
+  "himmelLux": 13000,
+  "kelvin": 6000,
+  "nebelSicht": 700,
+  "nebelFarbe": [
+   1,
+   1,
+   1
+  ],
+  "belichtung": [
+   8.8,
+   12.4
+  ],
+  "korrektur": 0.3,
+  "weich": true
+ },
+ {
+  "id": "bedeckt_dunkel",
+  "art": "himmel",
+  "gruppe": "Bedeckt",
+  "name": "Dunkle Wolkendecke",
+  "tags": [
+   "bedeckt",
+   "overcast",
+   "dunkel",
+   "schwere",
+   "wolken",
+   "düster",
+   "endzeit"
+  ],
+  "wofuer": "Schwere zerrissene Wolken mit warmem Streifen am Horizont, düster und ernst; für Krieg, Endzeit, Horror am Tag.",
+  "quelle": "polyhaven",
+  "quellId": "overcast_soil_puresky",
+  "stufe": "8k",
+  "stimmung": "bedeckt",
+  "sonne": {
+   "hoehe": 62.3,
+   "u": 0.541
+  },
+  "sonnenLux": 900,
+  "himmelLux": 6000,
+  "kelvin": 5800,
+  "nebelSicht": 380,
+  "nebelFarbe": [
+   0.96,
+   0.97,
+   1
+  ],
+  "belichtung": [
+   7.8,
+   11.4
+  ],
+  "korrektur": 0.1,
+  "weich": true
+ },
+ {
+  "id": "regen_grau",
+  "art": "himmel",
+  "gruppe": "Regen",
+  "name": "Regenhimmel",
+  "tags": [
+   "regen",
+   "rain",
+   "grau",
+   "grey",
+   "nass",
+   "trüb",
+   "nieselregen"
+  ],
+  "wofuer": "Tief hängendes gleichmäßiges Grau für Regen, Pfützen und Nebel; ohne nasse Flächen wirkt es langweilig.",
+  "quelle": "polyhaven",
+  "quellId": "mud_road_puresky",
+  "stufe": "4k",
+  "stimmung": "regen",
+  "sonne": {
+   "hoehe": 82.9,
+   "u": 0.076
+  },
+  "sonnenLux": 400,
+  "himmelLux": 4500,
+  "kelvin": 6600,
+  "nebelSicht": 190,
+  "nebelFarbe": [
+   0.92,
+   0.95,
+   1
+  ],
+  "belichtung": [
+   7.3,
+   10.9
+  ],
+  "korrektur": 0.1,
+  "weich": true
+ },
+ {
+  "id": "gewitter_front",
+  "art": "himmel",
+  "gruppe": "Regen",
+  "name": "Gewitterfront",
+  "tags": [
+   "gewitter",
+   "storm",
+   "thunder",
+   "dramatisch",
+   "wolkentürme",
+   "front",
+   "kulisse"
+  ],
+  "wofuer": "Kulisse: aufgetürmte Gewitterwolken mit Lichtlücken, am Horizont Hügel und Steinbruchsee; Gelände oder Bäume vor den Horizont stellen.",
+  "quelle": "polyhaven",
+  "quellId": "quarry_cloudy",
+  "stufe": "8k",
+  "stimmung": "regen",
+  "sonne": {
+   "hoehe": 67.2,
+   "u": 0.659
+  },
+  "sonnenLux": 1600,
+  "himmelLux": 6500,
+  "kelvin": 6200,
+  "nebelSicht": 420,
+  "nebelFarbe": [
+   0.9,
+   0.96,
+   1
+  ],
+  "belichtung": [
+   8.0,
+   11.6
+  ],
+  "korrektur": 0.1,
+  "weich": true
+ },
+ {
+  "id": "schnee_hell",
+  "art": "himmel",
+  "gruppe": "Bedeckt",
+  "name": "Schneehimmel",
+  "tags": [
+   "schnee",
+   "snow",
+   "winter",
+   "hell",
+   "milchig",
+   "bedeckt"
+  ],
+  "wofuer": "Milchig heller Winterhimmel mit Sonne hinter Wolken, für Schneefall und verschneite Orte ohne harte Schatten.",
+  "quelle": "polyhaven",
+  "quellId": "snow_field_puresky",
+  "stufe": "4k",
+  "stimmung": "bedeckt",
+  "sonne": {
+   "hoehe": 35.5,
+   "u": 0.595
+  },
+  "sonnenLux": 1500,
+  "himmelLux": 14000,
+  "kelvin": 6000,
+  "nebelSicht": 320,
+  "nebelFarbe": [
+   1,
+   0.99,
+   0.97
+  ],
+  "belichtung": [
+   8.9,
+   12.5
+  ],
+  "korrektur": 0.5,
+  "weich": true
+ },
+ {
+  "id": "schnee_klar",
+  "art": "himmel",
+  "gruppe": "Tag",
+  "name": "Klarer Wintertag",
+  "tags": [
+   "schnee",
+   "snow",
+   "winter",
+   "klar",
+   "sonne",
+   "eis",
+   "kulisse"
+  ],
+  "wofuer": "Kulisse: Schneefeld mit verschneiten Hügeln am Horizont und tiefer Wintersonne; nur für Schnee-Spiele, der Boden im Bild ist weiß.",
+  "quelle": "polyhaven",
+  "quellId": "passendorf_snow",
+  "stufe": "4k",
+  "stimmung": "tag",
+  "sonne": {
+   "hoehe": 17.93,
+   "u": 0.601
+  },
+  "sonnenLux": 62000,
+  "himmelLux": 12000,
+  "kelvin": 5200,
+  "nebelSicht": 1000,
+  "nebelFarbe": [
+   0.93,
+   0.96,
+   1
+  ],
+  "belichtung": [
+   10.1,
+   13.7
+  ],
+  "korrektur": 0.3,
+  "kappe": 678.0
+ },
+ {
+  "id": "wueste_mittag",
+  "art": "himmel",
+  "gruppe": "Tag",
+  "name": "Wüste am Mittag",
+  "tags": [
+   "wüste",
+   "desert",
+   "sand",
+   "felsen",
+   "heiß",
+   "berge",
+   "kulisse"
+  ],
+  "wofuer": "Kulisse: heiße Wüstenebene mit Felsbergen ringsum und tiefblauem Himmel; für Wüste, Western und Rallye, nicht fürs Grüne.",
+  "quelle": "polyhaven",
+  "quellId": "goegap",
+  "stufe": "4k",
+  "stimmung": "tag",
+  "sonne": {
+   "hoehe": 46.51,
+   "u": 0.608
+  },
+  "sonnenLux": 98000,
+  "himmelLux": 18000,
+  "kelvin": 5500,
+  "nebelSicht": 900,
+  "nebelFarbe": [
+   1,
+   0.93,
+   0.8
+  ],
+  "belichtung": [
+   11.5,
+   15.1
+  ],
+  "korrektur": 0.3,
+  "kappe": 7.5
+ },
+ {
+  "id": "kueste_wolken",
+  "art": "himmel",
+  "gruppe": "Tag",
+  "name": "Küstenhimmel",
+  "tags": [
+   "küste",
+   "coast",
+   "meer",
+   "sea",
+   "ocean",
+   "wolken",
+   "blau",
+   "maritim"
+  ],
+  "wofuer": "Hohe Wolkendecke vom Meer, die ins tiefe Blau aufreißt; für Strand, Hafen und Schiffe, Schatten bleiben sanft.",
+  "quelle": "polyhaven",
+  "quellId": "aristea_wreck_puresky",
+  "stufe": "8k",
+  "stimmung": "tag",
+  "sonne": {
+   "hoehe": 47.35,
+   "u": 0.624
+  },
+  "sonnenLux": 14000,
+  "himmelLux": 17000,
+  "kelvin": 6000,
+  "nebelSicht": 600,
+  "nebelFarbe": [
+   0.94,
+   0.98,
+   1
+  ],
+  "belichtung": [
+   9.8,
+   13.4
+  ],
+  "korrektur": 0.3,
+  "weich": true
+ },
+ {
+  "id": "kulisse_alpen",
+  "art": "himmel",
+  "gruppe": "Tag",
+  "name": "Alpental",
+  "tags": [
+   "berge",
+   "gebirge",
+   "alpen",
+   "mountains",
+   "alps",
+   "tal",
+   "wiese",
+   "kulisse"
+  ],
+  "wofuer": "Kulisse: grünes Tal mit bewaldeten Bergen ringsum, ersetzt eine ferne Bergkette; der Wiesenboden im Bild muss verdeckt sein.",
+  "quelle": "polyhaven",
+  "quellId": "alps_field",
+  "stufe": "4k",
+  "stimmung": "tag",
+  "sonne": {
+   "hoehe": 42.09,
+   "u": 0.6
+  },
+  "sonnenLux": 88000,
+  "himmelLux": 18000,
+  "kelvin": 5500,
+  "nebelSicht": 1400,
+  "nebelFarbe": [
+   0.95,
+   0.97,
+   1
+  ],
+  "belichtung": [
+   11.3,
+   14.9
+  ],
+  "korrektur": 0.3,
+  "kappe": 78.2
+ },
+ {
+  "id": "kulisse_nebelwald",
+  "art": "himmel",
+  "gruppe": "Bedeckt",
+  "name": "Kiefernwald im Nebel",
+  "tags": [
+   "wald",
+   "forest",
+   "kiefern",
+   "pines",
+   "nebel",
+   "fog",
+   "mystisch",
+   "kulisse"
+  ],
+  "wofuer": "Kulisse: Stämme im Nebel in jede Richtung, für Lichtungen, Menüs und Spiegelungen; Stämme im Bild bewegen sich beim Laufen nicht mit.",
+  "quelle": "polyhaven",
+  "quellId": "misty_pines",
+  "stufe": "4k",
+  "stimmung": "bedeckt",
+  "sonne": {
+   "hoehe": 78.6,
+   "u": 0.944
+  },
+  "sonnenLux": 700,
+  "himmelLux": 4000,
+  "kelvin": 6200,
+  "nebelSicht": 70,
+  "nebelFarbe": [
+   0.95,
+   0.98,
+   1
+  ],
+  "belichtung": [
+   7.3,
+   10.9
+  ],
+  "korrektur": 0.2,
+  "weich": true
+ },
+ {
+  "id": "studio_hell",
+  "art": "himmel",
+  "gruppe": "Innen",
+  "name": "Fotostudio",
+  "tags": [
+   "studio",
+   "menü",
+   "menu",
+   "garage",
+   "produkt",
+   "spiegelung",
+   "reflexion",
+   "innen"
+  ],
+  "wofuer": "Studio mit großen Softboxen für Fahrzeug- und Waffen-Menüs: saubere lange Glanzkanten; als sichtbarer Hintergrund ausblenden.",
+  "quelle": "polyhaven",
+  "quellId": "studio_small_09",
+  "stufe": "4k",
+  "stimmung": "innen",
+  "sonne": {
+   "hoehe": 22.0,
+   "u": 0.6
+  },
+  "sonnenLux": 1500,
+  "himmelLux": 900,
+  "kelvin": 5600,
+  "nebelSicht": 0,
+  "nebelFarbe": [
+   1,
+   1,
+   1
+  ],
+  "belichtung": [
+   5.6,
+   9.2
+  ],
+  "korrektur": 0.2,
+  "weich": true
+ },
+ {
+  "id": "halle_licht",
+  "art": "himmel",
+  "gruppe": "Innen",
+  "name": "Alte Halle mit Tor",
+  "tags": [
+   "halle",
+   "hangar",
+   "warehouse",
+   "industrie",
+   "innen",
+   "garage",
+   "werkstatt",
+   "spiegelung",
+   "kulisse"
+  ],
+  "wofuer": "Alte Backsteinhalle mit offenem Tor und hohen Fenstern, für Werkstatt-Menüs und Spiegelungen in Innenräumen.",
+  "quelle": "polyhaven",
+  "quellId": "small_hangar_01",
+  "stufe": "4k",
+  "stimmung": "innen",
+  "sonne": {
+   "hoehe": 12.0,
+   "u": 0.694
+  },
+  "sonnenLux": 500,
+  "himmelLux": 450,
+  "kelvin": 5600,
+  "nebelSicht": 0,
+  "nebelFarbe": [
+   1,
+   0.97,
+   0.92
+  ],
+  "belichtung": [
+   4.4,
+   8.0
+  ],
+  "korrektur": 0.3,
+  "weich": true
+ }
+]
