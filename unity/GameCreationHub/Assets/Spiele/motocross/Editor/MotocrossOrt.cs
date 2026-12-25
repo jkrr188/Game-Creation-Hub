@@ -25,7 +25,7 @@ public static class MotocrossOrt
     // ---------- Farben ----------
     static bool Grube => Strecken.Aktiv == "grube";
     /// Ton der Spurrillen, die als Aufkleber auf der Fahrbahn liegen
-    public static Color Spurton => Grube ? new(1.18f, .68f, .50f) : new(.62f, .56f, .50f);
+    public static Color Spurton => Grube ? new(1.40f, .97f, .80f) : new(.84f, .76f, .68f);
     /// Glätte der Spurrillen: Lehm staubtrocken, Matsch glänzt
     public static float Spurglanz => Grube ? .55f : 1;
     public static Color Brocken => Grube ? new(.95f, .56f, .42f) : new(.42f, .36f, .31f);
@@ -40,7 +40,7 @@ public static class MotocrossOrt
         ? new()
         {
             bild = Himmel("rep:abend_schleier"), sonne = new(17, 35, 0), farbe = new(1, .74f, .48f), lux = 36000, himmel = 6000, sicht = 420, nebelboden = 4, nebelhoehe = 90,
-            dunst = new(1, .82f, .64f), dunstlicht = new(1, .80f, .60f), waerme = 10, saettigung = 0, kontrast = 7, schatten = 150, belichtung = .3f, hell = new(10, 13.2f),
+            dunst = new(1, .82f, .64f), dunstlicht = new(1, .80f, .60f), waerme = 7, saettigung = 0, kontrast = 7, schatten = 150, belichtung = .3f, hell = new(10, 13.2f),
         }
         // Morgendunst: Der Himmel macht das Licht, die Sonne ist nur ein heller Fleck darin. Der Dunst steht unter den Kronen am dichtesten
         : new()
@@ -76,13 +76,13 @@ public static class MotocrossOrt
         return Grube
             ? new[]
             {
-                L("grund", Satz("rep:lehm_rot"), 4.6f, new(1.06f, .84f, .72f), .35f, 1.3f), L("rand", locker, 1.9f, new(1.04f, .60f, .44f), .3f, 1.6f),
-                L("bahn", fest, 2.6f, new(1.30f, .78f, .60f), .4f, 1.5f), L("schutt", Satz("rep:hangschutt"), 3.8f, new(.98f, .62f, .46f), .3f, 1.5f),
+                L("grund", Satz("rep:lehm_rot"), 4.6f, new(1.14f, 1.00f, .90f), .35f, 1.3f), L("rand", locker, 1.9f, new(1.12f, .80f, .66f), .3f, 1.6f),
+                L("bahn", fest, 2.6f, new(1.50f, 1.08f, .92f), .4f, 1.5f), L("schutt", Satz("rep:hangschutt"), 3.8f, new(1.08f, .80f, .66f), .3f, 1.5f),
             }
             : new[]
             {
-                L("grund", Satz("rep:waldboden"), 3.4f, new(.92f, .90f, .84f), .7f, 1.3f), L("rand", Satz("rep:schlamm_nass"), 2.8f, new(.74f, .68f, .62f), 1, 1.4f, .20f),
-                L("bahn", locker, 2.1f, new(.50f, .43f, .38f), 1, 1.7f, .38f), L("moos", Satz("rep:moos"), 3.1f, new(.72f, .82f, .62f), .5f, 1.2f),
+                L("grund", Satz("rep:waldboden"), 3.4f, new(.92f, .90f, .84f), .7f, 1.3f), L("rand", Satz("rep:schlamm_nass"), 2.8f, new(.84f, .78f, .71f), 1, 1.4f, .20f),
+                L("bahn", locker, 2.1f, new(.68f, .59f, .52f), 1, 1.7f, .38f), L("moos", Satz("rep:moos"), 3.1f, new(.72f, .82f, .62f), .5f, 1.2f),
             };
     }
     /// Anteil der vierten Lage neben der Bahn. fein = Rauschen 0…1 für ausgefranste Ränder

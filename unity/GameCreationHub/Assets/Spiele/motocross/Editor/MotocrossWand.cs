@@ -12,8 +12,8 @@ public static class MotocrossWand
     /// Farblagen von unten nach oben: Dicke in Metern (zusammen KACHEL), Farbe, wie weit sie vorsteht (−1…1)
     public static readonly (float dick, Color farbe, float vor)[] LAGEN =
     {
-        (1.05f, new(.43f, .16f, .09f), .3f), (.30f, new(.72f, .47f, .28f), 1), (.85f, new(.52f, .21f, .11f), -.3f), (.50f, new(.36f, .14f, .10f), -.9f), (.95f, new(.62f, .29f, .15f), .4f), (.22f, new(.82f, .64f, .45f), 1), (.70f, new(.50f, .19f, .10f), -.2f),
-        (1.10f, new(.58f, .25f, .13f), .2f), (.34f, new(.33f, .15f, .12f), -1), (.60f, new(.70f, .40f, .22f), .7f), (.95f, new(.47f, .17f, .09f), 0), (.24f, new(.80f, .60f, .42f), .9f), (1.20f, new(.55f, .23f, .12f), -.1f),
+        (1.05f, new(.46f, .23f, .16f), .3f), (.30f, new(.75f, .54f, .35f), 1), (.85f, new(.55f, .28f, .18f), -.3f), (.50f, new(.39f, .21f, .17f), -.9f), (.95f, new(.65f, .36f, .22f), .4f), (.22f, new(.85f, .71f, .52f), 1), (.70f, new(.53f, .26f, .17f), -.2f),
+        (1.10f, new(.61f, .32f, .20f), .2f), (.34f, new(.36f, .22f, .19f), -1), (.60f, new(.73f, .47f, .29f), .7f), (.95f, new(.50f, .24f, .16f), 0), (.24f, new(.83f, .67f, .49f), .9f), (1.20f, new(.58f, .30f, .19f), -.1f),
     };
     /// Lage in der Höhe y (Meter), an den Grenzen weich
     public static (Color farbe, float vor) Lage(float y)
@@ -33,7 +33,7 @@ public static class MotocrossWand
         var strahl = new List<(float x, float z, float nx, float nz)>(); foreach (var (a, b, nx, nz, mx, mz) in g.Kanten())
         {
             float l = Mathf.Sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)); int n = Mathf.Max(1, Mathf.RoundToInt(l / SCHRITT)); for (int i = 0; i < n; i++) strahl.Add((a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n, nx, nz));
-            float w0 = Mathf.Atan2(nx, nz), dw = Mathf.Atan2(nx * mz - nz * mx, nx * mx + nz * mz); int f = Mathf.RoundToInt(Mathf.Abs(dw) * (Grubenkern.ABSTAND + 12) / SCHRITT); for (int i = 0; i < f; i++) { float w = w0 + dw * i / f; strahl.Add((b.x, b.y, Mathf.Sin(w), Mathf.Cos(w))); }
+            float w0 = Mathf.Atan2(nx, nz), dw = Mathf.Atan2(mx * nz - mz * nx, nx * mx + nz * mz); int f = Mathf.RoundToInt(Mathf.Abs(dw) * (Grubenkern.ABSTAND + 12) / SCHRITT); for (int i = 0; i < f; i++) { float w = w0 + dw * i / f; strahl.Add((b.x, b.y, Mathf.Sin(w), Mathf.Cos(w))); }
         }
         for (int st = 0; st < Grubenkern.STUFEN.Length; st++)
         {
