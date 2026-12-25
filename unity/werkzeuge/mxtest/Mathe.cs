@@ -1,0 +1,17 @@
+// Die paar Unity-Rechenhilfen, die Strecke, Fahrwerk, Feld und die Regeln der Karriere brauchen: So läuft mxtest ohne Unity (Grundlage: ../fahrtest/Mathe.cs)
+using System;using System.Collections.Generic;
+namespace UnityEngine{
+public static class Mathf{public const float PI=(float)Math.PI,Deg2Rad=PI/180,Rad2Deg=180/PI;
+public static float Abs(float a)=>Math.Abs(a);public static int Abs(int a)=>Math.Abs(a);public static float Atan(float a)=>(float)Math.Atan(a);public static float Atan2(float a,float b)=>(float)Math.Atan2(a,b);public static int CeilToInt(float a)=>(int)Math.Ceiling(a);public static float Ceil(float a)=>(float)Math.Ceiling(a);
+public static float Clamp(float v,float a,float b)=>v<a?a:v>b?b:v;public static int Clamp(int v,int a,int b)=>v<a?a:v>b?b:v;public static float Clamp01(float v)=>v<0?0:v>1?1:v;public static float Cos(float a)=>(float)Math.Cos(a);public static float Sin(float a)=>(float)Math.Sin(a);public static float Tan(float a)=>(float)Math.Tan(a);public static float Exp(float a)=>(float)Math.Exp(a);public static float Floor(float a)=>(float)Math.Floor(a);public static int FloorToInt(float a)=>(int)Math.Floor(a);
+public static float Lerp(float a,float b,float t)=>a+(b-a)*Clamp01(t);public static float LerpUnclamped(float a,float b,float t)=>a+(b-a)*t;public static float Max(float a,float b)=>a>b?a:b;public static float Min(float a,float b)=>a<b?a:b;public static int Max(int a,int b)=>a>b?a:b;public static int Min(int a,int b)=>a<b?a:b;public static float Max(params float[] v){float m=v[0];foreach(var x in v)if(x>m)m=x;return m;}public static float Min(params float[] v){float m=v[0];foreach(var x in v)if(x<m)m=x;return m;}
+public static float Pow(float a,float b)=>(float)Math.Pow(a,b);public static float Repeat(float t,float l)=>Clamp(t-Floor(t/l)*l,0,l);public static float Round(float a)=>(float)Math.Round(a);public static int RoundToInt(float a)=>(int)Math.Round(a);public static float Sign(float a)=>a>=0?1:-1;public static float Sqrt(float a)=>(float)Math.Sqrt(a);public static bool Approximately(float a,float b)=>Abs(b-a)<Max(1e-6f*Max(Abs(a),Abs(b)),1e-44f*8);
+public static float MoveTowards(float a,float b,float d)=>Abs(b-a)<=d?b:a+Sign(b-a)*d;public static float DeltaAngle(float a,float b){float d=Repeat(b-a,360);return d>180?d-360:d;}}
+public struct Vector2{public float x,y;public float magnitude=>Mathf.Sqrt(x*x+y*y);public Vector2(float a,float b){x=a;y=b;}}
+public struct Vector3{public float x,y,z;public Vector3(float a,float b,float c){x=a;y=b;z=c;}public static Vector3 operator+(Vector3 a,Vector3 b)=>new(a.x+b.x,a.y+b.y,a.z+b.z);public static Vector3 operator-(Vector3 a,Vector3 b)=>new(a.x-b.x,a.y-b.y,a.z-b.z);public static Vector3 operator*(Vector3 a,float b)=>new(a.x*b,a.y*b,a.z*b);public float magnitude=>Mathf.Sqrt(x*x+y*y+z*z);public static Vector3 zero=>default;}
+public struct Vector4{public float x,y,z,w;public Vector4(float a,float b,float c,float d){x=a;y=b;z=c;w=d;}}
+public struct Color{public float r,g,b,a;public Color(float r,float g,float b,float a=1){this.r=r;this.g=g;this.b=b;this.a=a;}}
+public static class Debug{public static void Log(object o)=>Console.WriteLine(o);}
+public static class Application{public static bool isEditor=true;public static void Quit(){}}
+public enum RuntimeInitializeLoadType{BeforeSceneLoad}public class RuntimeInitializeOnLoadMethodAttribute:Attribute{public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType t){}}
+}

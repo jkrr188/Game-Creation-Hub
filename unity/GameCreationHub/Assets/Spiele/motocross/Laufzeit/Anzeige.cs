@@ -1,0 +1,212 @@
+using System.Collections.Generic;
+using Kampf;
+using UnityEngine;
+
+namespace Mx
+{
+    /// Anzeige beim Fahren: Platz auf der Startnummerntafel, Runde, Zeit, Nachbarn, Karte, Tacho mit Gang und Drehzahl, Flow und kurze Meldungen.
+    /// Bekommt nur Rennen und Fahrwerk, keine Szene
+    public class Anzeige
+    {
+        class Meldung { public string gross, klein; public float zeit, dauer; public Color farbe; }
+        readonly Rennen r;
+        readonly StreckenBild karte;
+        Meldung meldung;
+        readonly List<(string text, float zeit)> boni = new();
+        float flow, tempo, drehzahl, platzHub, hilfe;
+        int platz;
+
+        public Anzeige(Rennen r, StreckenBild karte, bool mitHilfe)
+        {
+            this.r = r;
+            this.karte = karte;
+            hilfe = mitHilfe ? 9 : 0;
+            platz = r.platz;
+        }
+        public void OhneHilfe() => hilfe = 0;
+
+        public void Sag(string gross, string klein = "", float dauer = 1.6f, Color? farbe = null) =>
+            meldung = new Meldung { gross = gross, klein = klein, zeit = dauer, dauer = dauer, farbe = farbe ?? Zeichen.PAPIER };
+        public void Bonus(string text) => boni.Add((text, 1.5f));
+        public void Leere() { meldung = null; boni.Clear(); }
+
+        /// Einmal je Bild, hält in der Pause an
+        public void Schritt(float dt)
+        {
+            var b = r.b;
+            float F(float k) => 1 - Mathf.Exp(-k * dt);
+            flow += (r.flow.wert - flow) * F(6);
+            tempo += (Mathf.Abs(b.tempo) * 3.6f - tempo) * F(18);
+            drehzahl += (b.drehzahl - drehzahl) * F(22);
+            platzHub = Mathf.Max(0, platzHub - dt * 2.5f);
+            if (platz != r.platz) { platz = r.platz; platzHub = 1; }
+            if (b.tempo > 3) hilfe -= dt;
+            if (meldung != null && (meldung.zeit -= dt) <= 0) meldung = null;
+            for (int i = boni.Count - 1; i >= 0; i--)
+            {
+                boni[i] = (boni[i].text, boni[i].zeit - dt);
+                if (boni[i].zeit <= 0) boni.RemoveAt(i);
+            }
+        }
+
+        public void Zeichne()
+        {
+            float B = Zeichner.B, H = Zeichner.H;
+            // Leichte Verläufe oben und unten: Schrift bleibt vor hellem Abendhimmel lesbar
+            Zeichner.Form("unten", new Rect(0, H - 260, B, 260), Zeichen.ERDE.Mit(.50f));
+            Zeichner.Form("unten", new Rect(0, 0, B, 210), Zeichen.ERDE.Mit(.42f), 180);
+            Links();
+            Uhr(B);
+            Karte(H);
+            Tacho(B, H);
+            Mitte(B, H);
+        }
+
+        // ---------- Oben links: Platz, Runde, Nachbarn ----------
+        void Links()
+        {
+            const float X = 44, Y = 38, TB = 104, TH = 116;
+            float tx = X + TB + 24;
+            string zeile1, zeile2;
+            switch (r.lauf.modus)
+            {
+                case Modus.Front:
+                    Abstandsmesser(X, Y);
+                    return;
+                case Modus.Geist:
+                    if (r.geist is { Da: true } && r.phase != Phase.Start)
+                    {
+                        float d = r.phase == Phase.Ziel ? r.ergebnis?.geist ?? 0 : r.geist.Abstand(r.b.prog, r.zeit);
+                        Zeichner.Text(X, Y + 32, Wertung.Abstand(d) + " s", 60, d <= 0 ? Zeichen.GELB : Zeichen.PAPIER, Schnitt.Fett, Rand.Links, true);
+                        Zeichner.Text(X, Y + 84, d <= 0 ? "vor deinem Geist" : "hinter deinem Geist", 24, Zeichen.Matt, Schnitt.Normal, Rand.Links, true);
+                    }
+                    else
+                    {
+                        Zeichner.Text(X, Y + 28, r.geist is { Da: true } ? "Geist " + Wertung.Uhr(r.geist.zeit, 2) : "Erste Fahrt", 44, Zeichen.PAPIER, Schnitt.Fett, Rand.Links, true);
+                        Zeichner.Text(X, Y + 76, r.geist is { Da: true } ? "Schlag deine beste Runde" : "Sie wird dein Geist", 24, Zeichen.Matt, Schnitt.Normal, Rand.Links, true);
+                    }
+                    return;
+                case Modus.Frei:
+                    zeile1 = "Freies Fahren";
+                    zeile2 = "Runde " + r.b.runde + (r.b.rundeGueltig ? "" : ", zählt nicht");
+                    Zeichner.Text(X, Y + 26, zeile1, 36, Zeichen.PAPIER, Schnitt.Fett, Rand.Links, true);
+                    Zeichner.Text(X, Y + 66, zeile2, 24, Zeichen.Matt, Schnitt.Normal, Rand.Links, true);
+                    return;
+            }
+            bool fuehrt = r.platz == 1;
+            float g = 1 + .10f * platzHub * platzHub;
+            var tafel = new Rect(X - TB * (g - 1) / 2, Y - TH * (g - 1) / 2, TB * g, TH * g);
+            Zeichen.Tafel(tafel, r.platz.ToString(), fuehrt ? Zeichen.ROT : Zeichen.PAPIER, fuehrt ? Zeichen.PAPIER : Zeichen.TINTE);
+            zeile1 = $"Runde {r.Runde}/{r.Runden}";
+            zeile2 = $"von {(r.lauf.modus == Modus.KO ? r.Gesamt - r.koRunde + 1 : r.Gesamt)}";
+            Zeichner.Text(tx, Y + 26, zeile1, 36, Zeichen.PAPIER, Schnitt.Fett, Rand.Links, true);
+            Zeichner.Text(tx, Y + 64, "Platz " + r.platz + " " + zeile2, 24, Zeichen.Matt, Schnitt.Normal, Rand.Links, true);
+            if (r.Gefahr) Zeichner.Text(tx, Y + 98, "Letzter fliegt raus", 24, Zeichen.ROT, Schnitt.Fett, Rand.Links, true);
+            if (r.phase != Phase.Fahrt || r.zeit < 4) return;
+            float y = Y + TH + 28;
+            if (r.Nachbar(true) is { } vorn) { Nachbar(X, y, vorn.r, "–" + vorn.sek.ToString("0.0").Replace('.', ',')); y += 36; }
+            if (r.Nachbar(false) is { } hinten) Nachbar(X, y, hinten.r, "+" + hinten.sek.ToString("0.0").Replace('.', ','));
+        }
+        static void Nachbar(float x, float y, Rivale v, string sek)
+        {
+            Zeichner.Flaeche(new Rect(x, y - 12, 6, 24), v.farbe);
+            Zeichner.Text(x + 18, y, v.name, 24, Zeichen.PAPIER, Schnitt.Halbfett, Rand.Links, true);
+            Zeichner.Text(x + 262, y, sek, 24, Zeichen.PAPIER, Schnitt.Normal, Rand.Rechts, true);
+        }
+        void Abstandsmesser(float x, float y)
+        {
+            var f = r.front;
+            bool nah = f.abstand < 25;
+            Zeichner.Text(x, y + 32, $"{Mathf.Max(0, f.abstand):0} m", 64, nah ? Zeichen.ROT : Zeichen.PAPIER, Schnitt.Fett, Rand.Links, true);
+            Zeichner.Text(x, y + 84, "vor der Sturmfront", 24, Zeichen.Matt, Schnitt.Normal, Rand.Links, true);
+            var balken = new Rect(x, y + 112, 300, 8);
+            Zeichner.Flaeche(balken, Zeichen.ERDE.Mit(.6f));
+            Zeichner.Flaeche(new Rect(x, y + 112, 300 * Mathf.Clamp01(f.abstand / 100), 8), nah ? Zeichen.ROT : Zeichen.GELB);
+            float weg = Mathf.Clamp01(1 - (r.T.Start + r.T.L - r.b.prog) / (r.T.L * Kampagne.FRONTWEG));
+            Zeichner.Text(x, y + 146, $"Noch {(1 - weg) * r.T.L * Kampagne.FRONTWEG:0} m bis ins Ziel", 24, Zeichen.Matt, Schnitt.Normal, Rand.Links, true);
+        }
+
+        // ---------- Oben rechts: Zeit ----------
+        void Uhr(float B)
+        {
+            float x = B - 44;
+            bool frei = r.Endlos;
+            Zeichner.Text(x, 66, Wertung.Uhr(frei ? r.phase == Phase.Start ? 0 : r.b.rundenzeit : r.zeit, frei ? 2 : 1), 60, Zeichen.PAPIER, Schnitt.Fett, Rand.Rechts, true);
+            string klein = frei || r.lauf.modus == Modus.Rennen
+                ? r.b.bestzeit > 0 ? "Beste Runde " + Wertung.Uhr(r.b.bestzeit, 2) : "Noch keine Bestzeit"
+                : r.lauf.modus == Modus.Geist ? "Sollzeit " + Wertung.Uhr(r.Sollzeit, 0) : "";
+            Zeichner.Text(x, 112, klein, 24, Zeichen.Matt, Schnitt.Normal, Rand.Rechts, true);
+            if (r.lauf.modus != Modus.Frei && r.lauf.perfekt > 0)
+                Zeichner.Text(x, 146, $"Perfekte Landungen {r.flow.perfekt}/{r.lauf.perfekt}", 24, r.flow.perfekt >= r.lauf.perfekt ? Zeichen.GELB : Zeichen.Matt, Schnitt.Normal, Rand.Rechts, true);
+        }
+
+        void Karte(float H)
+        {
+            var q = new Rect(36, H - 268, 232, 232);
+            karte.Zeichne(q, Zeichen.PAPIER.Mit(.92f));
+            if (r.front != null)
+            {
+                var p = r.T.Ort(Mathf.Repeat(r.front.s, r.T.L), 0, out _);
+                karte.Fahrer(q, p.x, p.z, 8, Zeichen.ROT);
+            }
+            if (r.feld != null) foreach (var v in r.feld.alle) if (!v.raus) karte.Fahrer(q, v.b.x, v.b.z, 5.5f, v.farbe);
+            karte.Fahrer(q, r.b.x, r.b.z, 8, Zeichen.GELB);
+        }
+
+        // ---------- Unten rechts: Drehzahl als Treppe, Tempo, Gang, Flow ----------
+        void Tacho(float B, float H)
+        {
+            const int STUFEN = 26;
+            const float WEIT = 14.4f;
+            float x0 = B - 44 - STUFEN * WEIT, y0 = H - 74;
+            for (int i = 0; i < STUFEN; i++)
+            {
+                float t = (i + 1f) / STUFEN, h = 10 + 26 * t * t;
+                bool an = drehzahl >= t - .5f / STUFEN;
+                var c = t > .88f ? Zeichen.ROT : t > .7f ? Zeichen.GELB : Zeichen.PAPIER;
+                Zeichner.Flaeche(new Rect(x0 + i * WEIT, y0 - h, WEIT - 5, h), an ? c : Zeichen.PAPIER.Mit(.20f));
+            }
+            float y = y0 - 82;
+            Zeichner.Text(B - 126, y, Mathf.RoundToInt(tempo).ToString(), 104, Zeichen.PAPIER, Schnitt.Fett, Rand.Rechts, true);
+            Zeichner.Text(B - 44, y + 24, "km/h", 24, Zeichen.Matt, Schnitt.Normal, Rand.Rechts, true);
+            Zeichen.Tafel(new Rect(B - 90, y - 46, 46, 52), r.b.gang.ToString(), Zeichen.GELB, Zeichen.TINTE);
+
+            var balken = new Rect(x0 + 62, H - 50, STUFEN * WEIT - 5 - 62, 8);
+            Zeichner.Text(x0, balken.center.y, "Flow", 24, flow > .75f ? Zeichen.GELB : Zeichen.Matt, Schnitt.Halbfett, Rand.Links, true);
+            Zeichner.Flaeche(balken, Zeichen.PAPIER.Mit(.20f));
+            Zeichner.Flaeche(new Rect(balken.x, balken.y, balken.width * flow, balken.height), Zeichen.GELB);
+        }
+
+        // ---------- Mitte: Ampel, Meldungen, Hilfe ----------
+        void Mitte(float B, float H)
+        {
+            if (r.phase == Phase.Start) Ampel(B / 2);
+            if (meldung is { } m)
+            {
+                float an = Mathf.Clamp01(m.zeit * 4) * Mathf.Clamp01((m.dauer - m.zeit) * 14), y = 236 - 10 * (1 - Mathf.Clamp01((m.dauer - m.zeit) * 9));
+                float breit = Mathf.Max(Zeichner.Breite(m.gross, 62, Schnitt.Fett), Zeichner.Breite(m.klein, 28, Schnitt.Halbfett)) + 260;
+                Zeichen.Form("schein", new Rect(B / 2 - breit / 2, y - 80, breit, 210), Zeichen.ERDE.Mit(.62f * an));
+                Zeichner.Text(B / 2, y, m.gross, 62, m.farbe.Mit(an), Schnitt.Fett, Rand.Mitte, true);
+                Zeichner.Text(B / 2, y + 52, m.klein, 28, Zeichen.GELB.Mit(an), Schnitt.Halbfett, Rand.Mitte, true);
+            }
+            for (int i = 0; i < boni.Count; i++)
+                Zeichner.Text(B / 2, 334 + i * 36, boni[i].text, 28, Zeichen.PAPIER.Mit(Mathf.Clamp01(boni[i].zeit * 3)), Schnitt.Halbfett, Rand.Mitte, true);
+            if (hilfe <= 0) return;
+            float a = Mathf.Clamp01(hilfe), hy = H - 128;
+            Zeichner.Text(B / 2, hy, "W Gas   S Bremse   A D lenken, in der Luft Whip   Shift zurücklehnen", 24, Zeichen.PAPIER.Mit(a), Schnitt.Normal, Rand.Mitte, true);
+            Zeichner.Text(B / 2, hy + 36, "R zurücksetzen   N Neustart   C Ego-Sicht   Esc Pause", 24, Zeichen.PAPIER.Mit(.74f * a), Schnitt.Normal, Rand.Mitte, true);
+        }
+        void Ampel(float x)
+        {
+            int noch = Mathf.CeilToInt(r.ampel);
+            const float y = 110;
+            for (int i = 0; i < 3; i++)
+            {
+                float lx = x + (i - 1) * 74;
+                Zeichen.Kreis(lx, y, 28, Zeichen.ERDE.Mit(.72f));
+                Zeichen.Kreis(lx, y, 20, 3 - noch >= i ? Zeichen.ROT : Zeichen.PAPIER.Mit(.16f));
+            }
+            Zeichen.Tafel(new Rect(x - 60, y + 46, 120, 134), noch.ToString(), Zeichen.GELB, Zeichen.TINTE);
+        }
+    }
+}

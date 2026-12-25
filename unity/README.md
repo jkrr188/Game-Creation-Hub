@@ -38,6 +38,11 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 | Trick (in der Luft halten) · Scrub | E · G | A · X |
 | Zurücksetzen · Neustart | R · N oder Rücktaste | B · Back |
 | Ego-Sicht · Regler · Pause | C · F2 · Esc | Y · – · Start |
+| Menü: wählen · bestätigen · zurück | Pfeile · Enter · Esc | Steuerkreuz · A · B |
+
+**Karriere:** Events, Stufen und Texte stehen in `Laufzeit/Kampagne.cs`, Punkte und Sterne in `Wertung.cs`, die Regeln der Modi (Rennen, K.O., Sturmfront, Geist) in `Rennen.cs`. Nach Änderungen `dotnet run -c Release --project unity/werkzeuge/mxtest`, es muss „ALLES GRÜN“ melden. Bild und Ablauf: `Motocross.cs` (Ablauf), `Kameramann.cs`, `Anzeige.cs`, `Menue.cs`, `MotocrossPruefung.cs`. Jede Strecke hat eine eigene Szene. Fehlt sie im Programm, ist das Event sichtbar gesperrt.
+
+Startschalter ohne Menü: `-event gipfel|grube|lawine|ko|wald|geist`, `-stufe 0` bis `2`, `-strecke heide|grube|wald` (alle auch mit `-messen`, `-fotos`, `-vorfuehren`). `-menue <bild.png>` macht Bilder aller Menüseiten.
 
 `Strecke.cs` plant Strecke und Gelände: Jeder Sprung wird so berechnet, dass man mit vollem Gas im Landehang ankommt, gebremst wird nur für Kurven. `Fahrwerk.cs` rechnet in festen 1/60-s-Schritten, Werte und Verfahren stammen aus dem früheren Browser-Spiel. `Fahrtest.cs` lässt einen sauberen Bot, vier Vollgas-Fahrer, Whips und zwölf ungenaue Fahrer laufen und schreibt Rundenzeit, Stürze und Landestellen auf. Nach jeder Änderung an Strecke oder Fahrwerk laufen lassen, geht auch ohne Unity: `dotnet run -c Release --project unity/werkzeuge/fahrtest`. In der Zeile `VOLLGAS` müssen „zu kurz“ und „zu weit“ 0 sein.
 
@@ -63,7 +68,7 @@ Regeln, Aufbau und Look: `docs/superpowers/specs/2026-12-24-inselreiche-design.m
 | Nur Licht und Materialien | `… Strasse.NurLicht` | – |
 | Bilder 1920 × 1080 (ohne `-quit`) | `… Strasse.Bilder -fotos <ordner> [-nur start,mitte]` | `… MotocrossBau.Bilder -fotos <ordner> [-nur sprung,nah]` |
 | Programm bauen | `… Strasse.Programm` → `Build/Haeuserkampf/` | `… MotocrossBau.Programm` → `Build/motocross/` |
-| Prüfen | `Haeuserkampf -probe <bild.png>` (mit Fenster): Tasten, ganze Mission 1 mit Testspieler, Zwischenstand; mit `-mission <n>` ein anderer Einsatz; Prüfzeilen in `<bild>.txt` | `motocross -batchmode -nographics -fahrtest <datei>`, `motocross -probe <bild.png>` (Tasten, Gamepad, Anzeigen) |
+| Prüfen | `Haeuserkampf -probe <bild.png>` (mit Fenster): Tasten, ganze Mission 1 mit Testspieler, Zwischenstand; mit `-mission <n>` ein anderer Einsatz; Prüfzeilen in `<bild>.txt` | `motocross -batchmode -nographics -fahrtest <datei>`, `motocross -probe <bild.png>` (Tasten, Gamepad, Menü, ein ganzes Event, K.O., Geist, Sturmfront; Befund in `<bild>.txt`) |
 | Bildrate messen | `Haeuserkampf -messen <datei>` | `motocross -messen <datei>` |
 
 Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only` davor.
@@ -74,6 +79,7 @@ Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __V
 | Name | Prüft |
 |---|---|
 | `fahrtest` | Motocross: Sprünge, Whips, Tastatur; Abschnitt `FELD`: Rennen gegen fünf Gegner je Strecke und Stufe (`-- feld [heide]` nur dieser Teil) |
+| `mxtest` | Motocross: Karriere, Wertung, Freischaltung, Rennen, K.O., Sturmfront, Geist |
 | `rallyetest` | Rallye: Bots und Tastatur-Fahrer auf allen drei Prüfungen |
 | `mtbtest` | MTB: Linie, Sprünge, Pumpen, Bremsen |
 | `kampftest` | Ego-Shooter: Verhalten der Gegner, Mission 1 gegen einen Bot; mit `-- alles` auch m2–m6, Straßenrausch und Combos |
