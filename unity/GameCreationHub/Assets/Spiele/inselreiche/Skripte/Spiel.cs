@@ -73,6 +73,7 @@ namespace Spiele.Inselreiche
             Titelbild();
 
             if (InselProbe.Ordner != null) gameObject.AddComponent<InselProbe>();
+            else if (Stil.Stilprobe.Aktiv) Autopilot();
             else if (HubPruefung.Aktiv)
             {
                 if (HubPruefung.Begonnen) Autopilot(); else HubPruefung.Beginn += Autopilot;

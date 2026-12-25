@@ -98,6 +98,8 @@ public partial class Motocross : MonoBehaviour
     partial void VerlasseGarage();
     partial void ZeigeQualm(bool ego);
     partial void Geparkt();
+    partial void Stiltest(string datei);
+    partial void SetzeStil(int n, ref string name);
 
     // ---------- Regler (F2 und Hub) ----------
     struct Regler
@@ -147,7 +149,7 @@ public partial class Motocross : MonoBehaviour
         if (!string.IsNullOrEmpty(strecke)) Strecken.Aktiv = strecke;
         T = new Strecke();
         bool pruefung = HubPruefung.Aktiv, test = Hat("-fotos") || Hat("-messen");
-        probe = test || pruefung || Hat("-probe") || Hat("-menue");
+        probe = test || pruefung || Hat("-probe") || Hat("-menue") || Hat("-stiltest");
         vorfuehren = Hat("-vorfuehren") && !uebernommen;
         foto = Hat("-fotos");
         if (!test && !pruefung && !Hat("-probe")) LadeRegler();
@@ -164,7 +166,7 @@ public partial class Motocross : MonoBehaviour
         b.Sturz += BeiSturz;
         b.Landung += BeiLandung;
         b.Runde += BeiRunde;
-        if (test || Hat("-probe") || Hat("-menue")) AudioListener.volume = 0;
+        if (test || Hat("-probe") || Hat("-menue") || Hat("-stiltest")) AudioListener.volume = 0;
 
         menue = new Menue
         {
@@ -198,7 +200,7 @@ public partial class Motocross : MonoBehaviour
             Debug.LogWarning($"Szene der Strecke {auftrag.strecke} fehlt im Programm");
             auftrag = null;
         }
-        bool faehrtSelbst = probe && !Hat("-menue") || vorfuehren;
+        bool faehrtSelbst = probe && !Hat("-menue") && !Hat("-stiltest") || vorfuehren;
         if (auftrag == null && faehrtSelbst) auftrag = Freifahrt(T.id);
         if (auftrag == null) { ZumMenue(); return; }
         if (faehrtSelbst) bot = new Bot(b);
@@ -213,6 +215,7 @@ public partial class Motocross : MonoBehaviour
         else if (Arg("-probe") is { Length: > 0 } p) StartCoroutine(vorWechsel != null ? ProbeNachWechsel(p) : Probe(p));
         else if (Arg("-messen") is { Length: > 0 } m) StartCoroutine(Messen(m));
         else if (Arg("-menue") is { Length: > 0 } n) StartCoroutine(MenueBilder(n));
+        else if (Arg("-stiltest") is { Length: > 0 } t) Stiltest(t);
     }
     void OnDestroy() => HubWerte.Geaendert -= HubNeu;
     void OnDisable() => UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0);

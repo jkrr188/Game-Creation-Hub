@@ -116,7 +116,7 @@ namespace Stil
                 Destroy(decke);
             }
             Wechsle(wahl, false);
-            if (pruefung || !tasteT || stile.Length < 2) yield break;
+            if (pruefung && !Stilprobe.Aktiv || !tasteT || stile.Length < 2) yield break;
             hinweis = gameObject.AddComponent<Hinweis>();
             hinweis.imMenue = hinweisImMenue;
             zeigeBis = Time.unscaledTime + 9;
@@ -207,6 +207,24 @@ namespace Stil
         {
             if (!Da || !o || Aktuell != RETRO) return;
             foreach (var r in o.GetComponentsInChildren<Renderer>(true)) Da.tausch.Hin(r, IstFigur(r));
+        }
+        /// Sichtbare Flächen, die nicht zum laufenden Stil passen: rosa, in Retro noch glatt, sonst noch grob. Für Prüfläufe
+        public static string Reste(out int zahl)
+        {
+            var namen = new HashSet<string>();
+            zahl = 0;
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (!r.enabled || r is not (MeshRenderer or SkinnedMeshRenderer)) continue;
+                foreach (var m in r.sharedMaterials)
+                {
+                    bool rosa = m && (!m.shader || m.shader.name == "Hidden/InternalErrorShader"), falsch = m && Da && (Aktuell == RETRO ? Da.tausch.Kopie(m, false) != m : Original(m) != m);
+                    if (!rosa && !falsch) continue;
+                    zahl++;
+                    if (namen.Count < 6) namen.Add($"{r.name}/{m.name}{(rosa ? " ROSA" : "")}");
+                }
+            }
+            return string.Join(", ", namen);
         }
         /// Für Zeichnen ohne Renderer (Graphics.RenderMesh…): das Material, das gerade gilt
         public static Material Stoff(Material m, bool figur = false) => Da && Aktuell == RETRO ? Da.tausch.Kopie(m, figur) : m;
