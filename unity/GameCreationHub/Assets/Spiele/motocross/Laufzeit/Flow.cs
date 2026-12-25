@@ -21,6 +21,8 @@ namespace Mx
         bool kurveSauber, warLuft;
 
         public void Neustart() { wert = hoechst = whip = wheelie = kurve = 0; perfekt = whips = 0; warLuft = false; }
+        /// Weiterfahren nach dem Neuladen: Punkte behalten
+        public void Setze(float w, float h, int landungen, int zahl) { wert = w; hoechst = h; perfekt = landungen; whips = zahl; }
         void Plus(float v)
         {
             wert = Mathf.Clamp01(wert + v);
