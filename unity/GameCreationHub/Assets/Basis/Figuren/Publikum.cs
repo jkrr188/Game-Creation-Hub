@@ -25,7 +25,9 @@ namespace Figuren
         /// Haut bis nahBis, eingebackene Netze mit Schatten bis mittelBis, danach die grobe Stufe bis weg. spiegelBis: so weit auch hinter der Kamera
         public float nahBis = 13, mittelBis = 28, weg = 420, spiegelBis = 60;
 
-        const int NAH = 6, FASSUNGEN = 3;
+        /// Ab VOLL Leuten in der Mitte (dicht vor einer Tribüne) reicht jedes zweite Bild der Bewegungen, das hält die Zeichenaufrufe klein
+        const int NAH = 6, FASSUNGEN = 3, VOLL = 60;
+        bool voll;
 
         static Publikum da;
 
@@ -75,7 +77,8 @@ namespace Figuren
             stand = new Zustand[n];
             for (int i = 0; i < n; i++) stand[i] = new Zustand { phase = Zahl(i, 3) * 40, art = Zahl(i, 9), yaw = leute[i].yaw * Mathf.Rad2Deg };
             if (!daten || daten.typen == null || daten.typen.Length == 0) { benutzt = zahl = KEINE; return; }
-            int k = daten.typen.Length * FASSUNGEN * 2 * Posen.GESAMT;
+            // Je Typ: drei Fassungen in zwei Stufen, dazu eine Liste für die Schatten
+            int k = daten.typen.Length * (FASSUNGEN * 2 + 1) * Posen.GESAMT;
             paket = new Matrix4x4[k][];
             zahl = new int[k];
             benutzt = new int[k];
@@ -177,6 +180,7 @@ namespace Figuren
             for (int i = 0; i < benutztN; i++) zahl[benutzt[i]] = 0;
             benutztN = 0;
             Array.Clear(dingZahl, 0, dingZahl.Length);
+            voll = mittelZahl > VOLL;
             mittelZahl = fernZahl = aufrufe = 0;
             GeometryUtility.CalculateFrustumPlanes(kam, ebenen);
 
@@ -331,11 +335,13 @@ namespace Figuren
             }
             else satz = Freude(p, z, w, out anteil);
             int n = Posen.BILDER[(int)satz], bild = Mathf.Min(n - 1, (int)(anteil * n));
-            if (!mittel && Posen.Schleife(satz)) bild &= ~1;
+            if ((!mittel || voll) && Posen.Schleife(satz)) bild &= ~1;
             int nr = Posen.ANFANG[(int)satz] + bild;
             Aussehen(wer, out int typ, out int fassung);
             var M = Stelle(p, z, w);
             Dazu(paket, zahl, ((typ * FASSUNGEN + fassung) * 2 + (mittel ? 0 : 1)) * Posen.GESAMT + nr, M, true);
+            // Schatten sieht man die Farbe nicht an: Fassungen zusammen, das spart Aufrufe in jeder Schattenstufe
+            if (mittel) Dazu(paket, zahl, (daten.typen.Length * FASSUNGEN * 2 + typ) * Posen.GESAMT + nr, M, true);
             if (satz is Satz.Handy or Satz.Fahne) Dazu(dingPaket, dingZahl, DingBild(satz, w), M * daten.typen[typ].ding[nr], false);
         }
 
@@ -356,9 +362,12 @@ namespace Figuren
             for (int i = 0; i < benutztN; i++)
             {
                 int k = benutzt[i], bild = k % Posen.GESAMT, rest = k / Posen.GESAMT, aussehen = rest / 2;
-                bool mittel = rest % 2 == 0;
-                var q = daten.typen[aussehen / FASSUNGEN];
-                var p = new RenderParams(q.stoff[aussehen % FASSUNGEN]) { worldBounds = raum, layer = gameObject.layer, receiveShadows = true, shadowCastingMode = mittel ? ShadowCastingMode.On : ShadowCastingMode.Off };
+                bool schatten = rest >= daten.typen.Length * FASSUNGEN * 2, mittel = schatten || rest % 2 == 0;
+                var q = daten.typen[schatten ? rest - daten.typen.Length * FASSUNGEN * 2 : aussehen / FASSUNGEN];
+                var p = new RenderParams(q.stoff[schatten ? 0 : aussehen % FASSUNGEN])
+                {
+                    worldBounds = raum, layer = gameObject.layer, receiveShadows = true, shadowCastingMode = schatten ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.Off,
+                };
                 Graphics.RenderMeshInstanced(p, (mittel ? q.mittel : q.fern)[bild], 0, paket[k], zahl[k]);
                 aufrufe++;
             }

@@ -80,6 +80,7 @@ Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __V
 | `autolack` | Häuserkampf: malt Lack, Schmutz, Räder und KORDON-Beklebung der Autos (`python3 malen.py`) |
 | `nachttest` | Nachtflut: Horde und drei Einsätze mit Bots |
 | `derbytest` | Schrott-Derby: Fahrgefühl, Bot-Gefechte, Boss, Regler am Anschlag, Klang |
+| `publikumtest` | Publikum: 67 eingebackene Haltungen je Figur (Knochenlängen, Füße, Hände, kein Zucken) |
 | `sterntest` | Sternensprung: Sprünge, Sterne, Plattformen, Kamera, Bot in allen Leveln |
 
 Im Programm: `rallye -strecke 0|1|2` mit `-probe`, `-fotos`, `-messen`, `-rallyetest`; `falllinie` mit denselben Schaltern und `-mtbtest`.

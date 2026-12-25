@@ -79,8 +79,8 @@ namespace Figuren
                     break;
                 case Satz.Taschen:
                     v.stand = .9f;
-                    Arm(m, V(f.huefte - .008f, hueft + .030f, .055f), V(.9f, 0, -.9f), false, ref v);
-                    Arm(m, V(-f.huefte - .005f, hueft + .035f, .055f), V(-.9f, 0, -.9f), true, ref v);
+                    Arm(m, V(f.huefte - .018f, hueft + .045f, .005f), V(.9f, 0, -.9f), false, ref v);
+                    Arm(m, V(-f.huefte + .018f, hueft + .050f, .005f), V(-.9f, 0, -.9f), true, ref v);
                     break;
                 case Satz.Huefte:
                     v.stand = -.9f;
