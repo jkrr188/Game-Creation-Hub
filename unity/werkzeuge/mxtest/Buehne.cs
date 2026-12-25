@@ -78,6 +78,7 @@ public static class Buehne
     /// Ein Bild wie in Unity: Eingabe, Update, Coroutinen, OnGUI (Layout, Maus, Repaint), dann ein Szenenwechsel
     public static void Bild(Vector2? klick = null)
     {
+        Time.time += Time.deltaTime;
         Keyboard.current?.Bild();
         Gamepad.current?.Bild();
         Ruf("Update");
@@ -278,3 +279,5 @@ namespace Kampf
         public static float Absatz(float x, float y, float b, string s, float g, Color c, Schnitt w = Schnitt.Normal) { Text(x, y, s, g, c); return g * 3; }
     }
 }
+/// Schalter zum Messen (echt in MotocrossAbschalten.cs): ohne Bild gibt es nichts wegzulassen
+public partial class Motocross { static void Abschalten(string was) { } }

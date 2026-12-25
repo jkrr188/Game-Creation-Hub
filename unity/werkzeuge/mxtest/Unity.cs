@@ -38,7 +38,7 @@ namespace UnityEngine
     public class Camera : Behaviour { public RenderTexture targetTexture; public void Render() { } }
     public static class AudioListener { public static float volume = 1; }
     public static class Cursor { public static bool visible; }
-    public static class Time { public static float deltaTime = 1 / 60f, unscaledDeltaTime = 1 / 60f, captureDeltaTime; }
+    public static class Time { public static float deltaTime = 1 / 60f, unscaledDeltaTime = 1 / 60f, captureDeltaTime, time; }
     public static class QualitySettings { public static int vSyncCount; }
     public class WaitForSeconds { public readonly float sek; public WaitForSeconds(float s) => sek = s; }
     public class WaitForEndOfFrame { }

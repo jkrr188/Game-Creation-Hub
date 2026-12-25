@@ -166,32 +166,6 @@ public partial class Motocross
         Ende();
     }
 
-    /// -aus schatten,nebel,gi,spiegel,gras,natur,publikum: Teile weglassen, um zu sehen, was sie kosten. -dauer <s>: kürzer als eine Runde messen
-    static void Abschalten(string was)
-    {
-        if (was == "") return;
-        var v = new GameObject("Abgeschaltet").AddComponent<UnityEngine.Rendering.Volume>();
-        v.isGlobal = true;
-        v.priority = 99;
-        var p = v.profile = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();
-        UnityEngine.Rendering.HighDefinition.HDShadowSettings Schatten() => p.TryGet<UnityEngine.Rendering.HighDefinition.HDShadowSettings>(out var s) ? s : p.Add<UnityEngine.Rendering.HighDefinition.HDShadowSettings>();
-        foreach (string w in was.Split(','))
-        {
-            if (w == "schatten") foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) l.shadows = LightShadows.None;
-            if (w == "nebel") p.Add<UnityEngine.Rendering.HighDefinition.Fog>().enableVolumetricFog.Override(false);
-            if (w == "gi") p.Add<UnityEngine.Rendering.HighDefinition.GlobalIllumination>().enable.Override(false);
-            if (w == "spiegel") p.Add<UnityEngine.Rendering.HighDefinition.ScreenSpaceReflection>().enabled.Override(false);
-            if (w is "s1024" or "s2048") foreach (var l in FindObjectsByType<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(FindObjectsSortMode.None)) l.SetShadowResolution(int.Parse(w[1..]));
-            if (w is "k1" or "k2") Schatten().cascadeShadowSplitCount.Override(w[1] - '0');
-            if (w is "w40" or "w60") Schatten().maxShadowDistance.Override(int.Parse(w[1..]));
-            if (w == "bodenschatten" && Terrain.activeTerrain) Terrain.activeTerrain.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            if (w == "kontakt") p.Add<UnityEngine.Rendering.HighDefinition.ContactShadows>().enable.Override(false);
-            if (w == "gras" && Terrain.activeTerrain) Terrain.activeTerrain.detailObjectDistance = 0;
-            if (w == "natur") FindAnyObjectByType<Natur>()?.gameObject.SetActive(false);
-            if (w == "publikum") foreach (var o in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)) if (o.GetType().Name == "Publikum") o.gameObject.SetActive(false);
-        }
-    }
-
     // ---------- Programm-Probe ----------
     Keyboard tastatur;
     Gamepad pad;
