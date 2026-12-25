@@ -21,6 +21,8 @@ namespace Stil
         /// Gespeichertes Material, damit der Shader im fertigen Programm ist
         public Material stoff;
 
+        /// Zum Messen: „-ohnebahn“ lässt die Bänder weg
+        static readonly bool AUSGELASSEN = Array.IndexOf(Environment.GetCommandLineArgs(), "-ohnebahn") >= 0;
         const float AN = 3, AUS = 1.5f; // m/s
         static readonly int FARBE = Shader.PropertyToID("_UnlitColor");
         [NonSerialized] Lichtband[] baender;
@@ -43,7 +45,7 @@ namespace Stil
             if (bild) Destroy(bild.gameObject);
             if (netz) Destroy(netz);
         }
-        void Stelle(string stil) => enabled = stil == Schalter.NEON;
+        void Stelle(string stil) => enabled = stil == Schalter.NEON && !AUSGELASSEN;
 
         // Auch beim Ausblenden des Fahrzeugs: Danach beginnt ein neues Band
         void OnDisable()

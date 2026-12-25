@@ -17,7 +17,7 @@ public static class NachtflutNeon
                     .Linie(new[] { new Vector3(X0, Y, Z1), new Vector3(X1, Y, Z1) }, false, .09f, .09f).Fertig(t, "Leuchtkante", StilNeon.PINK);
                 steg = true;
             }
-            if (!t.name.StartsWith("Schuppen ")) continue;
+            if (!t.name.StartsWith("Schuppen b")) continue; // b1 bis b3. „Schuppen am Weg“ ist nur ein Blickpunkt für Fotos
             // Das Blechdach steigt nach vorn um 3,5 Grad
             const float X = 2.72f, HINTEN = -2.31f, VORN = 2.41f, TIEF = 2.63f, HOCH = 2.92f;
             new StilNeon.Kanten().Rahmen(new(-X, TIEF, HINTEN), new(-X, HOCH, VORN), new(X, HOCH, VORN), new(X, TIEF, HINTEN), .09f, .09f).Fertig(t, "Leuchtkante", StilNeon.TUERKIS);
