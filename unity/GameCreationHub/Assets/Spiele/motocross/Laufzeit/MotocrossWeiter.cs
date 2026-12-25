@@ -70,6 +70,7 @@ public partial class Motocross
                 r.imZiel = g.imZiel;
                 r.zielzeit = g.zielzeit;
             }
+        rennen.ZaehlePlatz();
         vor = nun = bild = Lage.Von(b);
         kam.Springe(bild, b.yaw);
     }
@@ -86,11 +87,27 @@ public partial class Motocross
                 alle.Add((g.prog, vorn => f.Fortsetzen(g.prog, g.runde, 0, 0, 0, g.seite, vorn), f));
             }
         alle.Sort((p, q) => q.prog.CompareTo(p.prog));
+        // Bis die Ampel grün ist, stehen alle. Dann hat jeder den Schwung, den er für den nächsten Sprung braucht
+        bool wartet = rennen.phase == Phase.Start;
+        var schwung = new List<(Fahrwerk f, float tempo, float gas)>();
         float vorn = float.MaxValue;
         foreach (var (_, setze, f) in alle)
         {
             setze(vorn);
             vorn = f.prog - LUECKE;
+            if (!wartet) continue;
+            schwung.Add((f, f.tempo, f.gas));
+            f.tempo = f.hv = f.gas = 0;
         }
+        if (!wartet) return;
+        var r = rennen;
+        Action los = null;
+        los = () =>
+        {
+            r.Los -= los;
+            if (r.zeit != v.zeit) return; // inzwischen neu gestartet
+            foreach (var (f, tempo, gas) in schwung) { f.tempo = f.hv = tempo; f.gas = gas; }
+        };
+        r.Los += los;
     }
 }
