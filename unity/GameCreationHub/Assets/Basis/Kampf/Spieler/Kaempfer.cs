@@ -60,8 +60,8 @@ namespace Kampf
         float yaw, neig, rest, hocke01, hocke01Vorher, lehnen, lehnWeite, lehnVorher, sprungPuffer, kantenZeit, letzterSchaden = -99, uhr;
         float rutschZeit, rutschSperre, rutschTempo, rutschYaw, rutschBlick, rutsch01, hoechster, absprung;
         float steigZeit, steigDauer, steigHoch, nick, nickTempo, einsacken, wackeln, gang, gangStaerke, gangVorher, stufenVersatz, todZeit, kippen;
-        Vector3 steigVon, steigNach;
-        bool hockt, sprungGehalten, sprungNeu, wand;
+        Vector3 steigVon, steigNach, letzterStand;
+        bool hockt, sprungGehalten = true, sprungNeu, wand;
 
         void Awake()
         {
@@ -80,7 +80,7 @@ namespace Kampf
             Trefferkoerper();
             MaxLeben = Leben = W.hp;
             yaw = transform.eulerAngles.y;
-            vorher = transform.position;
+            vorher = letzterStand = transform.position;
             hoechster = absprung = vorher.y;
         }
 
@@ -120,6 +120,7 @@ namespace Kampf
             tempo = Vector3.zero;
             rutschZeit = steigZeit = rest = 0;
             vorher = transform.position;
+            letzterStand = ort;
             hoechster = absprung = vorher.y;
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             leser.Leere();
@@ -131,7 +132,8 @@ namespace Kampf
         void Update()
         {
             float dt = Time.deltaTime;
-            if (dt <= 0) { Eingabe = default; return; } // Pause: Kein Tastendruck darf danach noch gelten
+            // Pause: Kein Tastendruck darf danach noch gelten, auch nicht das A, das „Weiter“ gedrückt hat
+            if (dt <= 0) { Eingabe = default; sprungGehalten = true; return; }
             uhr += dt;
             if (!Lebt) { Sterben(dt); return; }
             float zoom = kamera ? kamera.fieldOfView / Mathf.Max(1, Einstellungen.sichtfeld) : 1;
@@ -142,7 +144,7 @@ namespace Kampf
             neig = Mathf.Clamp(neig - e.blick.y - stoss.y, -86, 86);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             if (e.springen && !sprungGehalten) sprungNeu = true;
-            sprungGehalten = e.springen;
+            sprungGehalten = e.springen || !aktiv;
             if (aktiv)
             {
                 rest += dt;
@@ -273,6 +275,7 @@ namespace Kampf
                 float tief = hoechster - transform.position.y;
                 if (!warUnten && tief > 1.1f) nickTempo -= Mathf.Min(4, .6f + (tief - 1.1f) * 1.4f);
                 hoechster = absprung = transform.position.y;
+                letzterStand = transform.position;
             }
             else
             {
@@ -290,7 +293,7 @@ namespace Kampf
                     if (Eingabe.sprinten) leser.SteheAuf(); // wer weiterrennt, bleibt nicht in der Hocke hängen
                 }
             }
-            if (transform.position.y < -30) Stelle(Einsatz.Boden(new Vector3(transform.position.x, 1, transform.position.z)), yaw);
+            if (transform.position.y < -30) Stelle(letzterStand, yaw); // aus der Welt gefallen: zurück auf den letzten festen Stand
         }
 
         void OnControllerColliderHit(ControllerColliderHit h)
@@ -384,6 +387,9 @@ namespace Kampf
             for (float d = .55f; d <= 1.9f; d += .15f)
             {
                 var q = w.point + vorn * (d + RADIUS);
+                // Steht hinter der Deckung eine höhere Wand, geht es nicht durch sie hindurch
+                float luft = oben + RADIUS + .25f;
+                if (Physics.Linecast(new Vector3(an.x, luft, an.z), new Vector3(q.x, luft, q.z), Ebene.WELT, QueryTriggerInteraction.Ignore)) break;
                 float hier = Oberkante(q, von, out float y) ? y : von;
                 if (Mathf.Abs(hier - von) > .3f || !Frei(new Vector3(q.x, hier, q.z))) continue;
                 steigNach = new Vector3(q.x, hier + .03f, q.z);

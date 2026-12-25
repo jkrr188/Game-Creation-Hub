@@ -107,12 +107,7 @@ namespace Kampf
         /// Setzt an einem Zwischenstand fort (ohne ZielAktiv; wer fortsetzt, fragt die aktiven Ziele selbst ab)
         public bool Fortsetzen(Zwischenstand s)
         {
-            if (s == null || s.id != id || s.ziele == null || s.ziele.Count != ziele.Count) { Start(); return false; }
-            for (int i = 0; i < ziele.Count; i++)
-            {
-                var alt = s.ziele[i];
-                if (alt.id != ziele[i].werte.id || alt.s == Stand.Gescheitert) { Start(); return false; }
-            }
+            if (!Passt(id, ziele.ConvertAll(z => z.werte), s)) { Start(); return false; }
             Laeuft = true;
             Zeit = s.zeit;
             for (int i = 0; i < ziele.Count; i++)
@@ -125,6 +120,13 @@ namespace Kampf
             Aktiviere(true);
             Weiter(true);
             post.Clear();
+            return true;
+        }
+
+        public static bool Passt(string id, IReadOnlyList<ZielWerte> ziele, Zwischenstand s)
+        {
+            if (s == null || s.id != id || s.ziele == null || s.ziele.Count != ziele.Count) return false;
+            for (int i = 0; i < ziele.Count; i++) if (s.ziele[i].id != ziele[i].id || s.ziele[i].s == Stand.Gescheitert) return false;
             return true;
         }
 
