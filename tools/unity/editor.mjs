@@ -5,9 +5,10 @@ import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync, openSync, readSync, closeSync, fstatSync } from 'node:fs'
 import { join } from 'node:path'
-import { homedir } from 'node:os'
+import { homedir, setPriority } from 'node:os'
 import { PROJEKT, szeneAlt } from './projekt.mjs'
 import { sicherstellen } from './repertoire.mjs'
+import { machPlatz, wirdGespielt } from './wunsch.mjs'
 
 const STANDARD = '6000.3.31f1'
 const MIN = 60000
@@ -40,6 +41,9 @@ export function editorOffen(root) {
   return e
 }
 
+// Arbeitet gerade ein Prozess (Dienst oder hub.mjs) mit Unity?
+export const wirdGebaut = root => lebt(json(join(hubDir(root), 'schloss.json'))?.pid)
+
 // Ein Unity-Auftrag zur Zeit, auch über Prozesse hinweg (Dienst und tools/unity/hub.mjs)
 async function schloss(root, signal) {
   const f = join(hubDir(root), 'schloss.json')
@@ -58,6 +62,8 @@ function batch(root, args, { signal, timeout, env = process.env }) {
   rmSync(log, { force: true })
   return new Promise(ok => {
     const c = spawn(editorPfad(root, env), ['-batchmode', '-force-vulkan', '-projectPath', join(root, PROJEKT), '-logFile', log, ...args], { cwd: join(root, PROJEKT), env: grafikEnv(env), stdio: 'ignore', detached: true })
+    // Spielt Joni nebenher, geht das Spiel vor
+    if (c.pid && wirdGespielt(root)) try { setPriority(c.pid, 10) } catch { }
     let grund = null, fertig = false
     const toete = g => { grund ??= g; try { process.kill(-c.pid, 'SIGTERM') } catch { } setTimeout(() => { if (!fertig) try { process.kill(-c.pid, 'SIGKILL') } catch { } }, 8000).unref() }
     const stop = () => toete('abgebrochen'), uhr = setTimeout(() => toete('zeit'), timeout)
@@ -107,8 +113,8 @@ function logGrund(log) {
 
 // art: 'kompilieren' | 'szene' | 'bauen' → { ok, meldung, fehler:[{datei,zeile,text}], sekunden, abgebrochen? }. Wirft nicht.
 export async function auftrag(root, { art, spiel = null }, { signal, timeout = 60 * MIN, env = process.env } = {}) {
-  let hinweise = []
-  const start = Date.now(), erg = o => ({ ok: false, fehler: [], sekunden: Math.round((Date.now() - start) / 1000), ...o, meldung: [o.meldung, ...hinweise].filter(Boolean).join('\n') })
+  let hinweise = [], platz = null, gut = false
+  const start = Date.now(), erg = o => { gut = o.ok === true; return { ok: false, fehler: [], sekunden: Math.round((Date.now() - start) / 1000), ...o, meldung: [o.meldung, ...hinweise].filter(Boolean).join('\n') } }
   const b = bereit(root, env); if (!b.bereit) return erg({ meldung: b.grund })
   const auf = await schloss(root, signal)
   if (!auf) return erg({ meldung: 'abgebrochen', abgebrochen: true })
@@ -118,6 +124,7 @@ export async function auftrag(root, { art, spiel = null }, { signal, timeout = 6
     if (signal?.aborted) return erg({ meldung: 'abgebrochen', abgebrochen: true })
     rmSync(join(hubDir(root), 'laden.txt'), { force: true })
     const offen = editorOffen(root)
+    if (art === 'bauen' && spiel) platz = machPlatz(spiel)
     // Eigene Bau-Methode eines Spiels: läuft nur ohne offenen Editor
     if (art !== 'kompilieren' && spiel?.bauMethode) {
       if (offen) return erg({ meldung: 'Dieses Spiel lässt sich nur bei geschlossenem Unity-Editor bauen.' })
@@ -149,7 +156,7 @@ export async function auftrag(root, { art, spiel = null }, { signal, timeout = 6
     const e = lies(); if (e) return e
     const f = logFehler(r.log)
     return erg({ meldung: f.length ? 'Der Code hat Fehler.' : r.code === -1 ? 'Unity ließ sich nicht starten.' : logGrund(r.log), fehler: f })
-  } finally { auf() }
+  } finally { try { platz?.(gut && existsSync(spiel.programm)) } finally { auf() } }
 }
 export const ergebnisText = r => [r.meldung, ...(r.fehler || []).map(f => f.datei ? `${f.datei}:${f.zeile}: ${f.text}` : f.text)].filter(Boolean).join('\n')
 

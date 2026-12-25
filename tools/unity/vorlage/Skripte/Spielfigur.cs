@@ -133,10 +133,13 @@ namespace Spiele.__NAMENSRAUM__
         }
 
         /// <summary>Zurück an den Start, zum Beispiel nach einem Sturz aus der Welt.</summary>
-        public void Zuruecksetzen()
+        public void Zuruecksetzen() => Setze(start, drehung);
+
+        public void Setze(Vector3 ort, float blick)
         {
             koerper.enabled = false;
-            transform.position = start;
+            drehung = blick;
+            transform.SetPositionAndRotation(ort, Quaternion.Euler(0f, blick, 0f));
             koerper.enabled = true;
             tempo = Vector3.zero;
         }

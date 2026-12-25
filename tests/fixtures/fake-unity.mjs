@@ -24,7 +24,18 @@ if (a.art === 'bauen') {
   mkdirSync(dirname(a.ausgabe), { recursive: true })
   writeFileSync(a.ausgabe, '#!/bin/sh\nexec node "$0.cjs" "$@"\n')
   writeFileSync(a.ausgabe + '.cjs', `const fs = require('fs'), i = process.argv.indexOf('-hubPruefung')
-if (i < 0) setInterval(() => {}, 1000)
+const w = process.argv.indexOf('-hubWunsch'), d = process.argv[w + 1], neu = process.argv.indexOf('-hubWeiter')
+if (i < 0 && w < 0) setInterval(() => {}, 1000)
+else if (i < 0) { // F8: meldet sich, schreibt mit, was der Hub anzeigt, und lädt neu, sobald ein neuer Stand da ist
+  fs.writeFileSync(d + '/da.json', '{}')
+  fs.appendFileSync(d + '/../spiel-test.log', 'START ' + (neu < 0 ? 'frisch' : fs.readFileSync(process.argv[neu + 1], 'utf8')) + '\\n')
+  setInterval(() => {
+    let s; try { s = JSON.parse(fs.readFileSync(d + '/stand.json', 'utf8')) } catch { return }
+    fs.appendFileSync(d + '/../spiel-test.log', s.lage + ' ' + s.text + '\\n')
+    if (!s.neu) return
+    fs.writeFileSync(d + '/weiter.json', '{"ort":7}'); fs.writeFileSync(d + '/neustart.json', '{"weiter":true}'); process.exit(0)
+  }, 100)
+}
 else { const o = process.argv[i + 1], namen = ['start', 'spiel', 'mitte', 'foto-a', 'foto-b']
   for (const n of namen) fs.writeFileSync(o + '/' + n + '.jpg', 'bild')
   fs.writeFileSync(o + '/spiel-bericht.json', JSON.stringify({ ok: true, szene: 'Test', ladeSek: 1.5, fps: 71, p95ms: 16, fehler: [], warnungen: 0, bilder: namen.map(name => ({ name, datei: name + '.jpg' })), pixel: namen.map(name => ({ name, sd: 40, dunkel: 0.1, weiss: 0, farben: 300 })) })) }

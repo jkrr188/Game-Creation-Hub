@@ -61,8 +61,28 @@ namespace Derby
         /// Erst hier: Funken und Klang müssen ihr Awake hinter sich haben
         void Start()
         {
-            if (Pruefend || Arg("-vorfuehren") != null) Los(true); else Menue();
+            if (Pruefend || Arg("-vorfuehren") != null) Los(true);
+            else if (HubWeiter.Hole(out Verlauf da)) Fortsetzen(da);
+            else Menue();
+            if (!Pruefend) HubWeiter.Sichern = () => phase == Phase.Gefecht && bot == null && G.ich.lebt
+                ? new Verlauf { stufe = stufe, welle = G.welle, punkte = wellePunkte, abschuesse = welleAbschuesse, raketen = G.ich.raketen, leben = G.ich.leben, ort = G.ich.f.Fuss, yaw = G.ich.f.Yaw } : null;
             Probelauf();
+        }
+        /// Gefecht nach dem Neuladen (F8): gleiche Stelle, die laufende Welle beginnt noch einmal
+        [Serializable] class Verlauf { public int stufe, welle, punkte, abschuesse, raketen; public float leben, yaw; public Vector3 ort; }
+        int wellePunkte, welleAbschuesse;
+        void Fortsetzen(Verlauf a)
+        {
+            stufe = Mathf.Clamp(a.stufe, 0, 2);
+            Los();
+            G.Fortsetzen(a.welle, wellePunkte = a.punkte, welleAbschuesse = a.abschuesse);
+            var ich = G.ich;
+            ich.f.Setze(new Vector3(a.ort.x, G.F.Hoch(a.ort.x, a.ort.z, a.ort.y + .5f, out _), a.ort.z), a.yaw, 0);
+            ich.leben = Mathf.Clamp(a.leben, ich.voll * .3f, ich.voll);
+            ich.raketen = a.raketen;
+            bilder[ich].Schritt();
+            bilder[ich].Schritt(); // zweimal: auch das Bild davor steht dann schon hier
+            sicht.Neu();
         }
         void OnDestroy()
         {
@@ -119,6 +139,7 @@ namespace Derby
             bot = mitBot ? new Pruefer(G) : null;
             pause = regler = false;
             best = PlayerPrefs.GetInt(BestSchluessel, 0);
+            wellePunkte = welleAbschuesse = 0;
         }
         void Aufbauen(int seed)
         {
@@ -481,6 +502,8 @@ namespace Derby
                     break;
                 case Was.Horn: klang.Spiele("horn", e.ort, 1); break;
                 case Was.Welle:
+                    wellePunkte = G.punkte;
+                    welleAbschuesse = G.abschuesse;
                     klang.Spiele("gong", e.ort, .8f, 1, true);
                     Sag(e.text, 2.2f, e.text.Contains("KÖNIG") ? ROT : HELL, 60);
                     if (e.text.Contains("KÖNIG")) Sag("Vorn gepanzert. Das Heck ist weich, Raketen gehen immer.", 4, HELL, 26);
