@@ -23,7 +23,7 @@ namespace Nachtflut
     {
         public Buehne buehne;
         Kuestenton kueste;
-        static readonly string[] BILDER = { "menue", "abend", "lampe", "horde", "nebel", "steg" };
+        static readonly string[] BILDER = { "menue", "abend", "lampe", "horde", "nebel", "steg", "feuer" };
         /// Die Probe läuft über drei Szenen-Ladungen: Zeilen und nächster Einsatz überleben das Laden
         static List<string> probeZeilen;
         static int probeNr;
@@ -165,6 +165,21 @@ namespace Nachtflut
             buehne.lampe.Schalte(false);
             yield return Warte(80);
             yield return Nimm("steg");
+            // Mündungsfeuer dicht neben dem hellen Betonsockel des Masts: darf das Bild nicht weiß brennen
+            Inselwetter.Stelle(true, .15f);
+            for (int i = 0; i < 24; i++)
+            {
+                var d = Quaternion.Euler(0, i * 15, 0) * Vector3.forward;
+                var ort = Einsatz.Boden(d * 7);
+                if (!Physics.Raycast(ort + Vector3.up * .8f, -d, out var t, 7, Ebene.WELT) || new Vector2(t.point.x, t.point.z).magnitude > 2) continue;
+                var quer = Vector3.Cross(Vector3.up, d);
+                kaempfer.Stelle(Einsatz.Boden(t.point + d * 1.1f - quer * .6f), Quaternion.LookRotation(quer).eulerAngles.y);
+                break;
+            }
+            yield return Warte(80);
+            Wirkung.Eins.Leuchte(kamera.transform.position + kamera.transform.forward * .7f + kamera.transform.right * .12f, 60000, .06f, 15);
+            yield return Warte(1);
+            yield return Nimm("feuer");
             if (!string.IsNullOrEmpty(mess)) File.WriteAllLines(mess, zeilen);
             Ende();
         }

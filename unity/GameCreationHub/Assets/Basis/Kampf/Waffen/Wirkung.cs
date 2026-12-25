@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 
@@ -426,11 +427,24 @@ namespace Kampf
             var e = UnityEngine.Rendering.VolumeManager.instance.stack?.GetComponent<Exposure>();
             return e == null ? 1 : Mathf.Clamp(Mathf.Pow(2, e.limitMax.value - 11.5f), .05f, 1);
         }
+        static readonly Vector3[] RUNDUM = Enumerable.Range(0, 8).Select(i => Quaternion.Euler(20, i * 45, 0) * Vector3.forward).ToArray(); // leicht nach unten: trifft auch hüfthohe Sockel, nicht den Boden
+        /// Licht wird mit dem Quadrat der Nähe heller: Dicht neben einer hellen Wand bliebe das ganze Bild kurz weiß.
+        /// Eine Wand bekommt deshalb nie mehr ab als aus drei Metern
+        static float Wandmass(Vector3 p)
+        {
+            float nah = 3;
+            foreach (var d in RUNDUM)
+                if (Physics.Raycast(p - d * .1f, d, out var t, nah + .1f, Ebene.WELT, QueryTriggerInteraction.Ignore))
+                    nah = Mathf.Max(.1f, t.distance - .1f);
+            return Mathf.Max(.05f, nah * nah / 9);
+        }
         public void Leuchte(Vector3 p, float candela, float dauer, float weite)
         {
             if (!licht)
                 return;
             candela *= Augenmass();
+            if (dauer < .1f) // nur Mündungsfeuer, Explosionen dürfen blenden
+                candela *= Wandmass(p);
             ref var l = ref lichter[lichtNr = (lichtNr + 1) % LICHTER];
             l.l.transform.position = p;
             l.l.range = weite;
