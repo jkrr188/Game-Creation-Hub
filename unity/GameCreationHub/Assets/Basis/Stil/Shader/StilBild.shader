@@ -11,6 +11,7 @@ Shader "Hidden/Basis/StilBild"
     float4 _StilMass;  // Breite und Höhe der Quelle, Kantenlänge eines groben Bildpunkts, Farbstufen je Kanal
     float4 _StilTiefeMass; // Breite und Höhe der Tiefe: kleiner als das Bild, wenn HubAufloesung hochrechnet
     float4 _StilTon;   // Sättigung, Kontrast, Randabdunklung, Dithering 0…1
+    float4 _StilNeon;  // Laub beruhigen, Leuchtfarben behalten, Himmel dämpfen (je 0…1)
     float4 _StilDunst; // Anfang, Ende (Meter), Stärke, Helligkeit
 
     float3 Hol(int2 p) { return LOAD_TEXTURE2D_X(_StilQuelle, clamp(p, 0, int2(_StilMass.xy) - 1)).rgb; }
@@ -73,11 +74,19 @@ Shader "Hidden/Basis/StilBild"
     {
         UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
         int2 p = int2(i.positionCS.xy); int b = max(1, (int)round(_StilMass.y / 1080));
-        float3 c = saturate(Hol(p)); float l = Luminance(c), scharf = Kante(p, b), schein = 0;
-        for (int k = 0; k < 8; k++) { float w = k * .7854 + .39; schein += Kante(p + int2(float2(cos(w), sin(w)) * b * (k & 1 ? 4 : 8)), b * 2) / 8; }
+        float3 c = saturate(Hol(p)); float l = Luminance(c), scharf = Kante(p, b), schein = 0, dicht = 0;
+        for (int k = 0; k < 8; k++) { float w = k * .7854 + .39, e = Kante(p + int2(float2(cos(w), sin(w)) * b * (k & 1 ? 4 : 8)), b * 2); schein += e / 8; dicht += step(.4, e) / 8; }
+        // Rundum nur Kanten: Laub und Gras. Dort leuchtet fast nichts, sonst geht der Weg im Funkeln unter
+        float ruhig = 1 - _StilNeon.x * smoothstep(.4, .8, dicht);
         float weit = Weit(p); float3 strich = lerp(float3(.05, .85, 1), float3(1, .12, .75), smoothstep(8, 45, weit));
         float3 aus = lerp(l * float3(.16, .13, .34), c * .42, .38); // Nacht, aber die Farben der Dinge bleiben erkennbar
-        aus += c * smoothstep(.55, .95, l) * .6 + strich * (scharf * .95 + schein * .5);
+        aus += c * smoothstep(.55, .95, l) * .6 + strich * (scharf * .95 + schein * .5) * ruhig;
+        // Was selbst leuchtet, behält seine Farbe: Leuchtspuren, Feuer, Lampen
+        float hoch = max(c.r, max(c.g, c.b)), satt = hoch - min(c.r, min(c.g, c.b));
+        aus += c * _StilNeon.y * smoothstep(.55, .85, hoch) * smoothstep(.45, .75, satt);
+        // Heller Tageshimmel wird Nacht, die Wolken bleiben als violetter Schimmer
+        float himmel = _StilNeon.z * step(_ProjectionParams.z * .95, weit);
+        aus = lerp(aus, l * l * float3(.20, .07, .34) + float3(.012, .008, .035), himmel);
         return float4(saturate(aus), 1);
     }
     float4 fragHoch(Varyings i) : SV_Target

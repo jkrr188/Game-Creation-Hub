@@ -281,3 +281,5 @@ namespace Kampf
 }
 /// Schalter zum Messen (echt in MotocrossAbschalten.cs): ohne Bild gibt es nichts wegzulassen
 public partial class Motocross { static void Abschalten(string was) { } }
+/// Die Stile (Basis/Stil) ändern nur das Bild
+namespace Stil { public static class Schalter { public static Material Original(Material m) => m; public static Material Stoff(Material m) => m; public static void Melde(GameObject o) { } } }

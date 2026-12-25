@@ -68,10 +68,10 @@ public partial class Feld
         foreach (var x in r.teile)
         {
             x.shadowCastingMode = ShadowCastingMode.On; x.enabled = true; if (satz == null) continue; var m = x.sharedMaterials;
-            for (int i = 0; i < m.Length; i++) { int n = System.Array.IndexOf(stoffe.alt, m[i]); if (n >= 0 && satz.neu[n]) m[i] = satz.neu[n]; } x.sharedMaterials = m;
+            for (int i = 0; i < m.Length; i++) { int n = System.Array.IndexOf(stoffe.alt, Stil.Schalter.Original(m[i])); if (n >= 0 && satz.neu[n]) m[i] = satz.neu[n]; } x.sharedMaterials = m;
         }
         var s = new List<Renderer>(); if (satz != null) { var eigene = o.GetComponent<Rivalenstoffe>(); Schild(s, stoffe.schildVorn, eigene.ortVorn, satz.schild); Schild(s, stoffe.schildSeite, eigene.ortSeite, satz.schild); Object.Destroy(eigene); }
-        r.schilder = s.ToArray(); r.sichtbar = r.schatten = r.schild = true;
+        r.schilder = s.ToArray(); Stil.Schalter.Melde(o); if (r.fahrer) Stil.Schalter.Melde(r.fahrer.gameObject); r.sichtbar = r.schatten = r.schild = true;
     }
     static void Schild(List<Renderer> liste, Mesh netz, Transform ort, Material stoff)
     {

@@ -10,7 +10,7 @@ namespace Stil
     [System.Serializable]
     public class BildPass : CustomPass
     {
-        static readonly int QUELLE = Shader.PropertyToID("_StilQuelle"), TIEFE = Shader.PropertyToID("_StilTiefe"), MASS = Shader.PropertyToID("_StilMass"), TIEFE_MASS = Shader.PropertyToID("_StilTiefeMass"), TON = Shader.PropertyToID("_StilTon");
+        static readonly int QUELLE = Shader.PropertyToID("_StilQuelle"), TIEFE = Shader.PropertyToID("_StilTiefe"), MASS = Shader.PropertyToID("_StilMass"), TIEFE_MASS = Shader.PropertyToID("_StilTiefeMass"), TON = Shader.PropertyToID("_StilTon"), NEON = Shader.PropertyToID("_StilNeon");
         const int HOCH = 3;
 
         public Material stoff;
@@ -22,6 +22,8 @@ namespace Stil
         public float stufen = 31;
         /// Sättigung, Kontrast, Randabdunklung, Dithering
         public Vector4 ton = new(1, 1, 0, 1);
+        /// Neon: Laub beruhigen, Leuchtfarben behalten, Himmel dämpfen
+        public Vector4 neon;
         RTHandle klein;
 
         protected override bool executeInSceneView => false;
@@ -47,6 +49,7 @@ namespace Stil
             float s = DynamicResolutionHandler.instance.GetCurrentScale();
             p.SetVector(TIEFE_MASS, new Vector4(Mathf.Ceil(b * s), Mathf.Ceil(h * s)));
             p.SetVector(TON, ton);
+            p.SetVector(NEON, neon);
             CoreUtils.SetRenderTarget(ctx.cmd, klein);
             CoreUtils.DrawFullScreen(ctx.cmd, stoff, p, durchgang);
             p.SetTexture(QUELLE, klein);

@@ -27,6 +27,7 @@ public class Fuhrpark : MonoBehaviour
         foreach (var t in teile) t.o.SetActive(Array.IndexOf(t.bikes, id) >= 0);
         foreach (var f in faerben) f.r.sharedMaterials = f.je[i].m;
         foreach (var d in dekor) d.SetActive(mitDekor);
+        Stil.Schalter.Melde(gameObject);
     }
     public void Aufbocken(bool an) { if (staender && staender.activeSelf != an) staender.SetActive(an); }
 }

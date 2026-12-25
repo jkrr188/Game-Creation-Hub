@@ -29,7 +29,7 @@ namespace Mx
                 o.transform.SetParent(wurzel.transform, false);
                 o.transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0));
                 o.AddComponent<MeshFilter>().sharedMesh = netz;
-                o.AddComponent<MeshRenderer>().sharedMaterial = stoff;
+                o.AddComponent<MeshRenderer>().sharedMaterial = Stil.Schalter.Stoff(stoff);
                 buegel.Add((o.transform, o.transform.localRotation));
             }
         }

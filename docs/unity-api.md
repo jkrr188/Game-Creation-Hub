@@ -103,3 +103,10 @@ foreach (RepertoireEintrag e in Rep.Suche("modell", "baum"))
 - Bäume Richtung Sonne weglassen: Bei tiefer Sonne wirft eine Fichte 60 m Schatten und der Ort wird dunkel.
 - Dinge sitzen im Boden (5 bis 30 % versenkt), sind verschieden gedreht und stehen in Gruppen.
 - Leistung auf der RTX 4060 Laptop: 60 Bilder bei 1080p, höchstens etwa 2 Millionen sichtbare Dreiecke, wenige Lampen mit Schatten, Texturen aus dem Repertoire in 4K (Unity hält nur scharf, was nah ist, höchstens 2 GB). HDRP hat unter Linux kein Raytracing.
+
+## Stile (Taste T)
+Jedes Spiel kann vier Looks haben: Realistisch, Retro (PS1), Neon, Comic. Umgeschaltet wird im laufenden Spiel, eine eigene Szene je Stil braucht es nicht.
+- Einrichten im Szenenbau: `StilBau.Baue(welt, kamera, "<slug>", "realistisch", "retro", "neon", "comic");` Der erste ist die Vorgabe.
+- Zur Laufzeit erzeugte Dinge anmelden: `Stil.Schalter.Melde(objekt);` Materialvergleiche über `Stil.Schalter.Original(material)`.
+- Im Freien `stil.neon = new(.9f, 1, 1)` (Laub beruhigen, Leuchtfarben behalten, Himmel dunkel). Wege und Strecken mit `StilBau.Leuchtspur(…)` säumen, sonst sieht man sie in Neon schlecht.
+- Bilder in einem Stil: Startschalter `-stil neon`. Den Hinweis auf T zeigt `Basis/Stil` selbst.

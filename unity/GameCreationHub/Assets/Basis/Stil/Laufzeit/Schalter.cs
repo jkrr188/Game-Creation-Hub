@@ -36,7 +36,13 @@ namespace Stil
         public Vector4 dunst = new(48, 135, 1, 1);
         /// Sättigung, Kontrast, Randabdunklung, Dithering
         public Vector4 ton = new(1.06f, 1.06f, .12f, 1);
+        /// Neon im Freien: Laub beruhigen, Leuchtfarben behalten, Himmel dämpfen (je 0…1). 0 = Stadt bei Nacht
+        public Vector4 neon;
         public bool tasteT = true;
+        /// Hinweis auf die Taste T auch in Menüs zeigen. Aus bei Spielen, in denen die Maus immer zu sehen ist
+        public bool hinweisImMenue = true;
+        /// Alle paar Sekunden nachsehen, ob neue Flächen ohne Retro-Stoff da sind. Aus bei Szenen mit Zehntausenden Dingen: Dann meldet das Spiel sie selbst (Melde)
+        public bool nachschauen = true;
         /// Einmal unsichtbar beim Laden zeichnen, damit der erste Druck auf T nicht ruckelt (nur im fertigen Programm)
         public bool vorwaermen = true;
 
@@ -68,6 +74,8 @@ namespace Stil
         HDAdditionalCameraData.AntialiasingMode altGlatt;
         Coroutine nachsehen;
         int altHoehe, altBreite;
+        Hinweis hinweis;
+        float zeigeBis;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Leeren() { Aktuell = REALISTISCH; Da = null; Gewechselt = null; IstFigur = VorgabeFigur; }
@@ -94,7 +102,7 @@ namespace Stil
             // Bilder, Messungen und Prüfläufe sehen immer den gebauten Zustand. Mit „-stil retro“ geht auch dort ein anderer
             var worte = Environment.GetCommandLineArgs();
             int wo = Array.IndexOf(worte, "-stil");
-            bool pruefung = Application.isBatchMode || Fotograf.Aktiv || Array.Exists(worte, w => w is "-fotos" or "-messen" or "-vergleich" or "-probe" or "-fahrtest");
+            bool pruefung = Application.isBatchMode || Fotograf.Aktiv || Array.Exists(worte, w => w is "-fotos" or "-messen" or "-menue" or "-vergleich" or "-probe" or "-fahrtest" or "-hubPruefung");
             string wahl = wo >= 0 && wo + 1 < worte.Length ? worte[wo + 1] : pruefung ? REALISTISCH : PlayerPrefs.GetString(Schluessel, stile.Length > 0 ? stile[0].id : REALISTISCH);
             if (!Erlaubt(wahl)) wahl = REALISTISCH;
             if (vorwaermen && !pruefung && !Application.isEditor && wahl != RETRO && Erlaubt(RETRO))
@@ -108,11 +116,21 @@ namespace Stil
                 Destroy(decke);
             }
             Wechsle(wahl, false);
+            if (pruefung || !tasteT || stile.Length < 2) yield break;
+            hinweis = gameObject.AddComponent<Hinweis>();
+            hinweis.imMenue = hinweisImMenue;
+            zeigeBis = Time.unscaledTime + 9;
         }
 
         void Update()
         {
-            if (tasteT && stile.Length > 1 && Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame) Weiter();
+            if (tasteT && stile.Length > 1 && Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame)
+            {
+                Weiter();
+                zeigeBis = Mathf.Max(zeigeBis, Time.unscaledTime + 3);
+            }
+            // In Menüs und Pausen ist die Maus zu sehen: Dort steht der Hinweis immer
+            if (hinweis) hinweis.enabled = hinweisImMenue && Cursor.visible || Time.unscaledTime < zeigeBis;
             if (Aktuell == RETRO && kamera && (kamera.pixelHeight != altHoehe || kamera.pixelWidth != altBreite)) Raster();
         }
 
@@ -169,9 +187,12 @@ namespace Stil
         IEnumerator Nachsehen()
         {
             var warte = new WaitForSecondsRealtime(.75f);
+            bool einmal = false;
             while (true)
             {
                 yield return warte;
+                if (!nachschauen && einmal) yield break;
+                einmal = true;
                 var alle = FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
                 for (int i = 0; i < alle.Length; i++)
                 {
@@ -267,6 +288,7 @@ namespace Stil
             bildPass.durchgang = id == COMIC ? 1 : id == NEON ? 2 : 0;
             bildPass.zeilen = id == RETRO ? zeilen : 0;
             bildPass.ton = id == COMIC ? new Vector4(1.3f, 1.08f, .1f, 0) : ton;
+            bildPass.neon = neon;
             dunstPass.werte = dunst;
             bildVolumen.gameObject.SetActive(id != REALISTISCH);
             dunstVolumen.gameObject.SetActive(id == RETRO);

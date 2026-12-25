@@ -86,7 +86,7 @@ namespace Sternensprung
             k.AddComponent<AudioListener>();
             Stimmung.Kamera(k);
             k.transform.SetPositionAndRotation(l.start + new Vector3(0, 3, -8), Quaternion.Euler(10, 0, 0));
-            StilBau.Baue(w, c, "sternensprung", "realistisch:Trickfilm", "retro:64-Bit Hüpfspiel");
+            StilBau.Baue(w, c, "sternensprung", "realistisch:Trickfilm", "retro:64-Bit Hüpfspiel", "neon", "comic").neon = new(.6f, 1, 1);
 
             var o = new GameObject("Spiel");
             o.transform.SetParent(w, false);

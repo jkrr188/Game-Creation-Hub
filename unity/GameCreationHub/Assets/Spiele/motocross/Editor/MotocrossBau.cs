@@ -143,9 +143,34 @@ public static class MotocrossBau
     {
         // Dieses Abendlicht gefällt j ausdrücklich (24.12.2026): nicht umbauen, höchstens Kleinigkeiten
         Stimmung.Baue(w, Aus, !Heide ? MotocrossOrt.Licht() : new() { sonne = new(17, 62, 0), farbe = new(1, .80f, .58f), lux = 42000, himmel = 6500, sicht = 900, nebelboden = 0, nebelhoehe = 70, waerme = 6, schatten = 150, belichtung = .35f, hell = new(10.2f, 13.4f) });
-        var k = new GameObject("Kamera") { tag = "MainCamera" }; k.transform.SetParent(w); var c = k.AddComponent<Camera>(); c.nearClipPlane = .12f; c.farClipPlane = 4000; k.AddComponent<AudioListener>(); Stimmung.Kamera(k);
+        var k = new GameObject("Kamera") { tag = "MainCamera" }; k.transform.SetParent(w); var c = k.AddComponent<Camera>(); c.nearClipPlane = .12f; c.farClipPlane = 4000; k.AddComponent<AudioListener>(); Stimmung.Kamera(k); Stile(w, c);
         var s = new GameObject("Spiel"); s.transform.SetParent(w); var m = s.AddComponent<Motocross>(); m.strecke = T.id; m.geistStoff = MotocrossGeist.Stoff(); m.rad = rad; m.fahrer = fahrer; m.kamera = c; m.natur = new GameObject("Natur").AddComponent<Natur>(); m.natur.transform.SetParent(w); if (Heide) MotocrossNatur.Vorlagen(m.natur); else MotocrossOrt.Vorlagen(m.natur); s.AddComponent<AudioSource>(); m.klang = s.AddComponent<Motorklang>(); m.dreck = MotocrossDreck.Baue(w, T); m.dreck.kamera = c; if (!Heide) MotocrossOrt.Nach(w, T, plan, m.dreck);
         var so = new SerializedObject(m); if (so.FindProperty("strecke") is { } feld) { feld.stringValue = T.id; so.ApplyModifiedPropertiesWithoutUndo(); } // die Szene weiß, welche Strecke sie zeigt
+    }
+    /// Vier Stile, Taste T. Umgeschaltet wird im laufenden Spiel, die Szene bleibt eine. Realistisch ist genau das Bild von oben
+    static void Stile(Transform w, Camera kamera)
+    {
+        var stil = StilBau.Baue(w, kamera, "motocross", "realistisch", "retro", "neon", "comic");
+        stil.neon = new(.9f, 1, 1);
+        stil.dunst = new(80, 230, 1, 1); // bei 110 km/h braucht man mehr Sicht als zu Fuß
+        stil.nachschauen = false; // über 10.000 Pflanzen: Was dazukommt, melden Feld und Fuhrpark selbst
+        var spuren = Leer("Leuchtspuren", w);
+        void Spur(string name, int ab, int bis, float breite, bool rund)
+        {
+            foreach (int seite in new[] { -1, 1 })
+            {
+                var punkte = new List<Vector3>();
+                for (int i = ab; i < bis + (rund ? 1 : 0); i += 2)
+                {
+                    var o = T.pts[i < bis ? i : ab];
+                    float q = seite * (breite + .3f), x = o.x + Mathf.Cos(o.yaw) * q, z = o.z - Mathf.Sin(o.yaw) * q;
+                    punkte.Add(new(x, T.Sicht(x, z), z));
+                }
+                if (rund) punkte.Add(punkte[0]);
+                StilBau.Leuchtspur(spuren, $"Leuchtspur {name} {(seite < 0 ? "links" : "rechts")}", punkte, seite < 0);
+            }
+        }
+        if (T.frei) foreach (var l in T.linien) Spur(l.name, l.ab, l.bis, l.Breite, l.rund); else Spur("Strecke", 0, T.N, T.W, true);
     }
     /// Bilder für die Prüfung im Hub: Ort und Ziel als Meter entlang der Strecke, quer und über dem Boden
     static void FotoPunkte(Transform w)

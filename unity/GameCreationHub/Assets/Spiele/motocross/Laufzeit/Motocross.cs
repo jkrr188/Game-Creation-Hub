@@ -265,8 +265,9 @@ public partial class Motocross : MonoBehaviour
         Material erstes = null;
         foreach (var r in rad.GetComponentsInChildren<MeshRenderer>(true)) foreach (var m in r.sharedMaterials)
         {
-            if (m && m.name == "alu") return m;
-            erstes = erstes ? erstes : m;
+            var echt = Stil.Schalter.Original(m);
+            if (echt && echt.name == "alu") return echt;
+            erstes = erstes ? erstes : echt;
         }
         return erstes;
     }
