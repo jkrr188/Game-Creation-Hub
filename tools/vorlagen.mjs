@@ -128,11 +128,13 @@ function auftragText(text, antworten) {
 const karteText = k => abschnitt('Karte des Spiels (Daten)', typeof k === 'string' ? daten(k, GRENZEN.karte) : '')
 const annahmenText = a => a === true ? ANNAHMEN : typeof a === 'string' && a.trim() ? a.trim() : ''
 
-// F8 im laufenden Spiel: wo Joni gerade steht. stelle = { szene, ort, blick, vorn } aus tools/unity/wunsch.mjs
+// F8 im laufenden Spiel: wo Joni gerade steht. stelle = { szene, ort, blick, vorn, dinge } aus tools/unity/wunsch.mjs
 export function spielStelle(stelle) {
   if (!stelle || typeof stelle !== 'object') return ''
   const p = q => `${q?.x ?? 0} / ${q?.y ?? 0} / ${q?.z ?? 0}`, vorn = Array.isArray(stelle.vorn) ? stelle.vorn.map(x => kurz(x, 120)) : []
-  return abschnitt('Aus dem laufenden Spiel (Daten)', [`Szene: ${kurz(stelle.szene || '?', 80)}`, `Kamera steht bei (x/y/z in Metern): ${p(stelle.ort)}`, `Blickrichtung: ${p(stelle.blick)}`, vorn.length ? 'Vor der Kamera, nächstes zuerst: ' + vorn.join(' · ') : ''].filter(Boolean).join('\n'))
+  const e = q => `[${q?.x ?? 0}, ${q?.y ?? 0}, ${q?.z ?? 0}]`
+  const dinge = (Array.isArray(stelle.dinge) ? stelle.dinge : []).map(d => `- ${kurz(d.pfad, 160)} · ort ${e(d.ort)} · Größe ${d.gross?.x ?? 0}x${d.gross?.y ?? 0}x${d.gross?.z ?? 0} m · ${Math.round(d.weit) || 0} m weg · im Bild ${d.bild?.x ?? 0} % von links, ${d.bild?.y ?? 0} % von oben`)
+  return abschnitt('Aus dem laufenden Spiel (Daten)', [`Szene: ${kurz(stelle.szene || '?', 80)}`, `Kamera steht bei (x/y/z in Metern): ${p(stelle.ort)}`, `Blickrichtung: ${p(stelle.blick)}`, vorn.length ? 'Vor der Kamera, nächstes zuerst: ' + vorn.join(' · ') : '', dinge.length ? 'Dinge im Bild (Größe = Breite x Höhe x Tiefe):\n' + dinge.join('\n') : ''].filter(Boolean).join('\n'))
 }
 
 // ---------- Prompts ----------

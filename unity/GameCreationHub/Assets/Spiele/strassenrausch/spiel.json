@@ -8,5 +8,6 @@
   "bauen": "StrassenrauschBau.Bauen",
   "programm": "StrassenrauschBau.Programm",
   "fotos": "StrassenrauschBau.Bilder",
-  "start": "Build/strassenrausch/strassenrausch"
+  "start": "Build/strassenrausch/strassenrausch",
+  "daten": ["haeuserkampf"]
 }
