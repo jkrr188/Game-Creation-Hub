@@ -28,7 +28,7 @@ namespace Rallye
         void Fahranzeige()
         {
             // Uhr, Abstand zur Bestzeit, Fortschritt
-            Tafel(new(40, 34, 340, 128)); Schrift(new(64, 38, 300, 28), T.name.ToUpperInvariant(), 18, GOLD, links); Schrift(new(64, 62, 300, 56), Wertung.Uhr(phase == Phase.Countdown ? 0 : f.Gesamtzeit), 46, HELL, links); float weg = Mathf.Clamp01((f.s - T.Start) / (T.Ziel - T.Start));
+            Tafel(new(40, 34, 340, 128)); Schrift(new(64, 38, 300, 28), T.name.ToUpperInvariant(), 18, GOLD, links); Schrift(new(64, 62, 300, 56), Wertung.Uhr(f.Gesamtzeit), 46, HELL, links); float weg = Mathf.Clamp01((f.s - T.Start) / (T.Ziel - T.Start));
             if (GegenGeist() is { } g) Schrift(new(250, 66, 116, 50), Wertung.Abstand(g), 25, g <= 0 ? GRUEN : ORANGE, rechts); Schrift(new(64, 118, 300, 28), bestzeit > 0 ? "Bestzeit " + Wertung.Uhr(bestzeit) : "Soll " + Wertung.Uhr(Wertung.Sollzeit(T, stufe)), 18, MATT, links, false);
             Kasten(new(45, 154, 335, 8), new(1, 1, 1, .14f)); Kasten(new(45, 154, 335 * weg, 8), GOLD); foreach (float x in new[] { 1 / 3f, 2 / 3f }) Kasten(new(45 + 335 * x, 152, 2, 12), HELL);
             // Tempo, Gang, Drehzahl
@@ -39,7 +39,7 @@ namespace Rallye
             if (phase != Phase.Ergebnis) Ansagetafel();
             if (phase == Phase.Countdown && !pause) { int n = Mathf.CeilToInt(start); Schrift(new(B / 2 - 200, 330, 400, 220), n.ToString(), 170, n == 1 ? GRUEN : GOLD, mitte); }
             if (textZeit > 0) { var c = textFarbe; c.a = Mathf.Clamp01(textZeit * 3); Schrift(new(B / 2 - 600, 262, 1200, 60), text, 38, c, mitte); if (textZeit2 > 0 && text2 != "") Schrift(new(B / 2 - 600, 312, 1200, 46), text2, 30, c, mitte); }
-            if (!wertbar && phase != Phase.Ergebnis) Schrift(new(40, 168, 500, 26), "Training: Fahrwerte geändert, zählt nicht als Bestzeit", 16, MATT, links, false);
+            if (!wertbar && phase != Phase.Ergebnis) Schrift(new(40, 168, 500, 26), fortgesetzt ? "Nach dem Neuladen fortgesetzt, zählt nicht als Bestzeit" : "Training: Fahrwerte geändert, zählt nicht als Bestzeit", 16, MATT, links, false);
             if (hilfe > 0 && !pause) { float a = Mathf.Clamp01(hilfe); Kasten(new(B / 2 - 520, 962, 1000, 80), new(.05f, .085f, .14f, .62f * a)); Schrift(new(B / 2 - 520, 966, 1000, 36), "W Gas · S Bremse · A/D lenken · Leertaste Handbremse", 22, new(.97f, .97f, .95f, a), mitte); Schrift(new(B / 2 - 520, 1000, 1000, 36), "C Kamera · R zurücksetzen (+3 s) · N Neustart · F2 Regler · Esc Pause", 19, new(.97f, .97f, .95f, .75f * a), mitte, false); }
         }
 

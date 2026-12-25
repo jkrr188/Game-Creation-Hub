@@ -134,9 +134,9 @@ namespace Sternensprung
             if (hinweis > 0 && phase == Phase.Lauf && !pause)
             {
                 float a = Mathf.Clamp01(hinweis);
-                Tafel(new(B / 2 - 620, 968, 1240, 82), Mit(TAFEL, .6f * a));
-                Schrift(new(B / 2 - 610, 972, 1220, 40), "WASD laufen · Leertaste springen, in der Luft noch einmal · Umschalt Dash · C Stampfer", 23, Mit(HELL, a), mitte);
-                Schrift(new(B / 2 - 610, 1008, 1220, 34), "Umdrehen und springen = Salto · Dash und springen = Weitsprung · R zum Checkpoint · Esc Pause", 20, Mit(MATT, a * .8f), mitte, false);
+                Tafel(new(B / 2 - 700, 968, 1400, 82), Mit(TAFEL, .6f * a));
+                Schrift(new(B / 2 - 690, 972, 1380, 40), "WASD laufen · Leertaste springen, in der Luft noch einmal · Umschalt Dash · C Stampfer", 23, Mit(HELL, a), mitte);
+                Schrift(new(B / 2 - 690, 1008, 1380, 34), "Umdrehen und springen = Salto · Dash und springen = Weitsprung · R zum Checkpoint · Esc Pause", 20, Mit(MATT, a * .8f), mitte, false);
             }
         }
         static Color Mit(Color c, float a) { c.a = a; return c; }
