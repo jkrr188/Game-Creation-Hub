@@ -88,10 +88,12 @@ public class Haeuserkampf : Spielablauf
         else if (Arg("-mission") is { Length: > 0 } m && int.TryParse(m, out int nr) && !ImEinsatz && Stand.Spielbar(nr - 1)) Beginne(nr - 1, null);
     }
 
-    /// Prüfung im Hub: Mission 1 läuft sofort, nach dem ersten Bild übernimmt der Testspieler
+    /// Prüfung im Hub: Die Mission der gewünschten Szene (-hubSzene, sonst die erste) läuft sofort, nach dem ersten Bild übernimmt der Testspieler
     void HubLauf()
     {
-        Beginne(0, null);
+        // Liegt der Einsatz auf einer anderen Straße, lädt Beginne sie, und Start läuft dort noch einmal: Dann ist er schon im Gang
+        if (!ImEinsatz) Beginne(Mathf.Max(0, Array.FindIndex(Kampagne.missionen, m => m.id == HubPruefung.Szene)), null);
+        if (!ImEinsatz) return;
         kaempfer.schadenFaktor = .2f; // er soll die Prüfzeit überleben
         kaempfer.ersatz = _ => default;
         var bot = new Testspieler(kaempfer, einsatz);

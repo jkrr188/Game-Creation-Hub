@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path'
 const arg = k => { const i = process.argv.indexOf(k); return i < 0 ? null : process.argv[i + 1] }
 const projekt = arg('-projectPath'), log = arg('-logFile')
 if (process.env.FAKE_UNITY_LOG) appendFileSync(process.env.FAKE_UNITY_LOG, process.argv.slice(2).join(' ') + '\n')
-// Library/Hub/fake-unity.json steuert die eigene Bau-Methode: { fehlt: Kennung (wird übersprungen, Material fehlt), wirft: Kennung, szeneMs, programmMs, haengt: so viele Läufe bleiben stehen }
+// Library/Hub/fake-unity.json steuert die eigene Bau-Methode: { fehlt: Kennung (wird übersprungen, Material fehlt), wirft: Kennung, szeneMs, programmMs, haengt: so viele Läufe bleiben stehen, zeile: letzte Log-Zeile davor }
 let wie = {}; try { wie = JSON.parse(readFileSync(join(projekt, 'Library/Hub/fake-unity.json'), 'utf8')) } catch { }
 const warte = ms => new Promise(r => setTimeout(r, ms || 0))
 // Eigene Bau-Methode eines Spiels: „bauen“ schreibt die Szene, „programm“ das Programm aus „start“ (nur wenn die Szene da ist)
@@ -14,7 +14,7 @@ const methode = arg('-executeMethod')
 if (!methode.startsWith('Basis.Hub')) {
   const d = join(projekt, 'Assets/Spiele'), j = readdirSync(d).map(n => { try { return JSON.parse(readFileSync(join(d, n, 'spiel.json'), 'utf8')) } catch { return {} } }).find(x => x.bauen === methode || x.programm === methode)
   if (!j) process.exit(1)
-  if (wie.haengt) { writeFileSync(join(projekt, 'Library/Hub/fake-unity.json'), JSON.stringify({ ...wie, haengt: wie.haengt - 1 })); await warte(60000) }
+  if (wie.haengt) { writeFileSync(join(projekt, 'Library/Hub/fake-unity.json'), JSON.stringify({ ...wie, haengt: wie.haengt - 1 })); writeFileSync(log, `${wie.zeile || 'Start'}\n`); await warte(60000) }
   if (j.bauen === methode) for (const s of j.szenen?.filter(s => !arg('-hubSzenen') || arg('-hubSzenen').split(',').includes(s.id)) || [{ id: 'szene', szene: j.szene }]) {
     if (wie.fehlt === s.id) { appendFileSync(log, `TEST Ort ${s.id} nicht gebaut, aus dem Repertoire fehlt rep:gibtsnicht. Laden: node x\n`); continue }
     if (wie.wirft === s.id) process.exit(1)

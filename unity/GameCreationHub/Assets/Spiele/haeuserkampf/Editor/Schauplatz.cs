@@ -11,9 +11,9 @@ using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// Zweiter Teil von Strasse: was die Schauplätze unterscheidet (Tageszeit, Nässe, Krieg), begehbare Häuser, besondere Orte
-/// und der Ablauf über mehrere Szenen. Mehrere Szenen teilen sich Materialien und Netze:
-///   Strasse.Vorbereiten("Netze"); foreach (id) Strasse.Einsatz(id); Strasse.Fertig();
-/// Ein einzelner Strasse.Einsatz("m2") bereitet selbst vor und legt alles in die Netz-Datei seiner Szene.
+/// und der Ablauf über mehrere Szenen. Mehrere Szenen teilen sich die Materialien, ein voller Lauf auch die Netze:
+///   Strasse.Vorbereiten("Netze", alle); foreach (id) Strasse.Einsatz(id); Strasse.Fertig();
+/// Ein Teilbau (alle = false) und ein einzelner Strasse.Einsatz("m2") legen alles in die Netz-Datei der eigenen Szene.
 public static partial class Strasse
 {
     public static readonly string[] Missionen = { "m1", "m2", "m3", "m4", "m5", "m6" };
@@ -86,27 +86,43 @@ public static partial class Strasse
         try { return bau(); } finally { lager = alt; }
     }
 
-    /// Einmal vor mehreren Einsätzen: Pipeline, Waffen, Figuren, Materialien, leere Netz-Datei „name“ (null = jede Szene für sich)
-    public static void Vorbereiten(string name)
+    static bool vorbereitet;
+    /// Einmal vor mehreren Einsätzen: Pipeline, Waffen, Figuren, Materialien. alle = true: leere Netz-Datei „name“ für alle zusammen.
+    /// false (Teilbau): jede Szene für sich. „name“ bleibt dann, wie sie ist, daran hängen die Szenen, die gerade nicht gebaut werden
+    public static void Vorbereiten(string name, bool alle = true)
     {
-        teile.Clear(); modelle.Clear(); autoQuelle.Clear(); autoNetze.Clear(); hausNetze.Clear(); innenNetze.Clear();
+        var uhr = System.Diagnostics.Stopwatch.StartNew(); autoQuelle.Clear(); VergissNetze();
         Directory.CreateDirectory(Materialien.Aus); Licht.Pipeline(); SpielBau.Vorlagen(); Materialien.Alle(); InnenStoffe();
-        sammel = name == null ? null : NeuesLager(name);
+        sammel = alle ? NeuesLager(name) : null; bauartDatei = $"{Materialien.Aus}/{name}_Bauart.json"; bauart.Clear();
+        if (!alle && File.Exists(bauartDatei))
+            try { foreach (var p in JObject.Parse(File.ReadAllText(bauartDatei)).Properties()) bauart[p.Name] = p.Value.ToObject<float[]>(); } catch (Newtonsoft.Json.JsonException) { Debug.LogWarning("STRASSE Bauart unlesbar, Häuser können etwas anders aussehen: " + bauartDatei); }
+        vorbereitet = true; Debug.Log($"STRASSE Vorlagen und Materialien: {uhr.Elapsed.TotalSeconds:0.0} s, Netze {(alle ? "gemeinsam" : "je Szene")}");
     }
-    public static void Fertig() { sammel = null; SzenenListe(); }
+    public static void Fertig() { sammel = null; vorbereitet = false; SzenenListe(); }
+    static void VergissNetze() { teile.Clear(); modelle.Clear(); gescannt.Clear(); autoNetze.Clear(); hausNetze.Clear(); innenNetze.Clear(); }
+
+    /// Wer ein Haus oder Auto als Erster baut, gibt den späteren Einsätzen Startzahl, Schaden und Loch vor. Ein voller Lauf schreibt das auf,
+    /// damit ein Teilbau dieselben Häuser und Beulen bekommt
+    static readonly Dictionary<string, float[]> bauart = new(); static string bauartDatei;
+    static float[] Bauart(string wer, params float[] werte) { if (!bauart.TryGetValue(wer, out var b)) bauart[wer] = b = werte; return b; }
 
     /// Einen Einsatz als Szene bauen, speichern und offen lassen
     public static void Einsatz(string id)
     {
+        if (vorbereitet) { BaueSzene(id); return; }
+        Vorbereiten(id[0] == 's' ? "Netze_Rausch" : "Netze", false); try { BaueSzene(id); } finally { vorbereitet = false; }
+    }
+    static void BaueSzene(string id)
+    {
         var uhr = System.Diagnostics.Stopwatch.StartNew(); void Zeit(string n) => Debug.Log($"STRASSE {id} Zeit {n}: {uhr.Elapsed.TotalSeconds:0.0} s");
         if (!File.Exists(DATEN + id + ".json")) throw new FileNotFoundException("STRASSE Daten fehlen, erst node tools/unity/export-haeuserkampf.mjs", DATEN + id + ".json");
-        if (!sammel) { Vorbereiten(null); Zeit("Vorlagen und Materialien"); }
+        if (!sammel) VergissNetze(); // sonst hinge die Szene an der Netz-Datei der vorigen
         Lies(id); feuer.Clear(); scharf.Clear(); AssetDatabase.SaveAssets();
         string pfad = Pfad(id), aus = Ordner(id), np = "Netze_" + id.ToUpperInvariant(); Directory.CreateDirectory(aus); Directory.CreateDirectory(Path.GetDirectoryName(pfad)); AssetDatabase.Refresh();
         var szene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); welt = new GameObject("Straße").transform; lager = NeuesLager(np);
         Aufbauen(Zeit);
         SpielBau.Wege(V(D["grenze"]["min"]), V(D["grenze"]["max"]), W.innen ? 8 : 5, aus); Zeit("Wegenetz");
-        AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(szene, pfad); if (id[0] == 'm') SzenenListe(); Zeit("fertig");
+        AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(szene, pfad); if (id[0] == 'm') SzenenListe(); if (sammel) File.WriteAllText(bauartDatei, JObject.FromObject(bauart).ToString()); Zeit("fertig");
         long Kb(string p) => File.Exists(p) ? new FileInfo(p).Length / 1000 : 0; int Zahl<T>() where T : Object => Object.FindObjectsByType<T>(FindObjectsSortMode.None).Length;
         Debug.Log($"STRASSE {id} fertig: {Zahl<MeshRenderer>()} Objekte, {Zahl<DecalProjector>()} Decals, {Zahl<Light>()} Lichter, Szene {Kb(pfad)} KB, eigene Netze {Kb($"{Materialien.Aus}/{np}.asset")} KB, gemeinsame {(sammel ? Kb(AssetDatabase.GetAssetPath(sammel)) : 0)} KB");
     }
@@ -127,11 +143,11 @@ public static partial class Strasse
         if (!teile.TryGetValue(wer, out var t) || !t.m) teile[wer] = t = Gemeinsam(() => Fest(name, n)); return t;
     }
     /// Dasselbe Haus steht in mehreren Einsätzen: Fassade nur einmal rechnen und ablegen
-    static Fund Hausnetz(Platz h, int[] seiten, int nr, Func<Haus> bau)
+    static Fund Hausnetz(Platz h, int[] seiten, int nr, float schaden, int loch)
     {
         string wer = $"{h.p.x:0.0} {h.p.z:0.0} {h.w:0.0} {h.t:0.0} {h.yaw:0} {string.Concat(seiten)} {W.krieg}";
         if (hausNetze.TryGetValue(wer, out var f) && f.netz.Item1) return f;
-        var H = bau(); return hausNetze[wer] = new Fund { Hoehe = H.Hoehe, stuecke = H.stuecke, flecken = H.flecken, loecher = H.loecher, netz = Gemeinsam(() => Fest($"Haus {nr}", H.N)) };
+        var a = Bauart(wer, 100 + nr * 7, schaden, loch); var H = new Haus((int)a[0], a[1]); H.Baue(h.w, h.t, seiten, (int)a[2]); return hausNetze[wer] = new Fund { Hoehe = H.Hoehe, stuecke = H.stuecke, flecken = H.flecken, loecher = H.loecher, netz = Gemeinsam(() => Fest($"Haus {nr}", H.N)) };
     }
 
     // ---------- Materialien ----------

@@ -237,9 +237,10 @@ try {
   await baue(); check((await verlauf()).some(m => m.project === eid && /^Nicht neu gebaut: Ort b/.test(m.text || '')) && !(await eigen()).veraltet, 'Material fehlt: der Dienst sagt es im Chat')
   fake(); await spaeter('NurB'); await baue(); check(existsSync(EIGEN + '/B.unity') && !(await eigen()).veraltet, 'Material wieder da: Szene wird gebaut')
   // Unity bleibt stehen (kein Log, keine Rechenzeit): beenden und einmal neu versuchen
-  { const db = `${P}/Library/ArtifactDB`, neu = !existsSync(db), log = `${P}/Library/Hub/batch-haengt.log`; if (neu) writeFileSync(db, ''); const steh = async n => { fake({ haengt: n }); rmSync(ulog, { force: true }); process.env.SPIELWERK_STILL_MS = UENV.SPIELWERK_STILL_MS = '1200'; const r = await eh('szene', eid); delete UENV.SPIELWERK_STILL_MS; delete process.env.SPIELWERK_STILL_MS; return { ...r, laeufe: aufrufe() } }
+  { const db = `${P}/Library/ArtifactDB`, neu = !existsSync(db), log = `${P}/Library/Hub/batch-haengt.log`; if (neu) writeFileSync(db, ''); const steh = async (n, ms = 1200, zeile = '') => { fake({ haengt: n, zeile }); rmSync(ulog, { force: true }); process.env.SPIELWERK_STILL_MS = UENV.SPIELWERK_STILL_MS = String(ms); const r = await eh('szene', eid); delete UENV.SPIELWERK_STILL_MS; delete process.env.SPIELWERK_STILL_MS; return { ...r, laeufe: aufrufe() } }
     const eins = await steh(1); check(eins.code === 0 && eins.laeufe === 2 && !alt() && existsSync(EIGEN + '/B.unity'), `Unity steht still: neu gestartet, dann fertig (${eins.laeufe} Läufe)`)
-    const zwei = await steh(2); check(zwei.code !== 0 && zwei.laeufe === 2 && /zweimal hintereinander stehen geblieben/.test(zwei.out) && alt() === 'a,b', `Unity steht zweimal still: klare Meldung statt endlos (${zwei.laeufe} Läufe)`)
+    const t = Date.now(), burst = await steh(1, 18000, 'Unloading 14 Unused Serialized files (Serialized files now loaded: 0)'), sek = (Date.now() - t) / 1000; check(burst.code === 0 && burst.laeufe === 2 && sek > 3 && sek < 12, `Unity hängt an der bekannten Stelle: nach einem Sechstel der Wartezeit neu gestartet (${sek.toFixed(1)} s)`)
+    const oft = await steh(3); check(oft.code !== 0 && oft.laeufe === 3 && /dreimal hintereinander stehen geblieben/.test(oft.out) && alt() === 'a,b', `Unity steht jedes Mal still: klare Meldung statt endlos (${oft.laeufe} Läufe)`)
     fake({ szeneMs: 0 }); if (neu) rmSync(db); rmSync(log, { force: true }) }
   fake(); await baue()
   // Quellen unter Assets/Daten, als Datei und als Ordner

@@ -38,23 +38,26 @@ public class Grubenkern : Gelaendekern
     public const float STEIL = 1.7f; // so viele Meter braucht eine Stufe bis oben
     /// Wo Stufe i an dieser Stelle beginnt, Meter hinter dem Fuß: Die Absätze sind verschieden breit
     public float Stufe(int i, float x, float z) => STUFEN[i].ab * (.8f + .5f * Bewuchs.Rausch(x * .025f, z * .025f, 214 + i));
-    readonly List<Vector4> kegel = new(); // Mitte x, z, Höhe, Halbmesser
+    Vector4[] kegel; // Mitte x, z, Höhe, Halbmesser
 
     public override void Neu(Punkt[] p, float W, string id)
     {
-        base.Neu(p, W, id); kegel.Clear();
+        base.Neu(p, W, id); var neu = new List<Vector4>();
         for (int j = -7; j <= 7; j++) for (int i = -7; i <= 7; i++)
         {
             float x = cx + (i + .7f * (Bewuchs.Zahl(i, j, 201) - .5f)) * 34, z = cz + (j + .7f * (Bewuchs.Zahl(i, j, 202) - .5f)) * 34, h = 2.6f + 5f * Bewuchs.Zahl(i, j, 203), r = h * 1.75f;
-            if (Bewuchs.Zahl(i, j, 204) > .62f || Huelle(x, z) > ABSTAND - r - 3 || ZurStrecke(x, z) < r + W + 9) continue; kegel.Add(new(x, z, h, r));
+            if (Bewuchs.Zahl(i, j, 204) > .62f || Huelle(x, z) > ABSTAND - r - 3 || ZurStrecke(x, z) < r + W + 9) continue; neu.Add(new(x, z, h, r));
         }
+        kegel = neu.ToArray();
     }
     /// Meter hinter dem Fuß der untersten Wand, mit Buchten und Regenrinnen
-    public float HinterFuss(float x, float z) => Huelle(x, z) - ABSTAND - 9 * Bewuchs.Rausch(x * .017f, z * .017f, 211) - 2.2f * (Bewuchs.Rausch(x * .11f, z * .11f, 212) - .5f) - .9f * (Bewuchs.Rausch(x * .33f, z * .33f, 213) - .5f);
+    public float HinterFuss(float x, float z) => HinterFuss(x, z, Huelle(x, z));
+    /// huelle = Huelle(x, z), wenn sie schon gerechnet ist
+    float HinterFuss(float x, float z, float huelle) => huelle - ABSTAND - 9 * Bewuchs.Rausch(x * .017f, z * .017f, 211) - 2.2f * (Bewuchs.Rausch(x * .11f, z * .11f, 212) - .5f) - .9f * (Bewuchs.Rausch(x * .33f, z * .33f, 213) - .5f);
     public override float Grund(float x, float z)
     {
         float dx = x - cx, dz = z - cz, h = Strecke.BODEN + 2.4f * Mathf.Sin(x * .021f + .6f) * Mathf.Cos(z * .018f + 1.1f) + 1.0f * Mathf.Sin((x - z) * .033f) - 7.5f * Mathf.Exp(-(dx * dx + dz * dz) / (95 * 95));
-        if (Huelle(x, z) < ABSTAND - 8) return h; float d = HinterFuss(x, z);
+        float aussen = Huelle(x, z); if (aussen < ABSTAND - 8) return h; float d = HinterFuss(x, z, aussen);
         h += 1.6f * Weich(-9, 0, d); // Schuttfuß vor der Wand
         for (int i = 0; i < STUFEN.Length; i++) { float a = Stufe(i, x, z); h += STUFEN[i].hoch * Weich(a, a + STEIL, d); }
         return h + Mathf.Min(Mathf.Max(0, d - 20) * .09f, 6) + 2.5f * Weich(18, 40, d) * (Bewuchs.Rausch(x * .03f, z * .03f, 219) - .3f);
