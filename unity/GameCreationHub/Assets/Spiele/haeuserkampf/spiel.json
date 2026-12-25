@@ -8,6 +8,6 @@
   "bauen": "Strasse.Bauen",
   "programm": "Strasse.Programm",
   "fotos": "Strasse.Bilder",
-  "quellen": ["CC0/autos"],
+  "quellen": ["CC0/autos", "Assets/Daten/haeuserkampf/strasse-m1.json", "Assets/Daten/haeuserkampf/strasse-m2.json", "Assets/Daten/haeuserkampf/strasse-m3.json", "Assets/Daten/haeuserkampf/strasse-m4.json", "Assets/Daten/haeuserkampf/strasse-m5.json", "Assets/Daten/haeuserkampf/strasse-m6.json"],
   "start": "Build/Haeuserkampf/Haeuserkampf"
 }
