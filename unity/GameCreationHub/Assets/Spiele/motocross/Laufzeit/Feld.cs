@@ -8,11 +8,12 @@ public partial class Feld
 {
     /// Können einer Stufe. mut = Anteil des Kurventempos, gas = Vollgas auf Geraden, zoegern = Reaktion am Start (s),
     /// fehler, sturz (je Landung), whip = Häufigkeit, bandVorn/bandHinten = größter Ausgleich für den Abstand zum Spieler
-    public class Koennen { public float mut, gas, zoegern, fehler, sturz, whip, bandVorn, bandHinten; }
+    /// nachsicht = so viel Tempo nimmt das ganze Feld nach und nach heraus, wenn der Spieler nicht hinterherkommt
+    public class Koennen { public float mut, gas, zoegern, fehler, sturz, whip, bandVorn, bandHinten, nachsicht; }
     public static readonly string[] STUFEN = { "Rookie", "Amateur", "Profi" };
     static readonly Koennen[] KOENNEN =
     {
-        new() { mut = .745f, gas = .97f, zoegern = .15f, fehler = 1.5f, sturz = .008f, whip = .5f, bandVorn = .11f, bandHinten = .12f },
+        new() { mut = .745f, gas = .97f, zoegern = .15f, fehler = 1.5f, sturz = .008f, whip = .5f, bandVorn = .11f, bandHinten = .12f, nachsicht = .55f },
         new() { mut = .83f, gas = .98f, zoegern = .06f, fehler = 1, sturz = .007f, whip = .8f, bandVorn = .11f, bandHinten = .09f },
         new() { mut = .875f, gas = 1, zoegern = 0, fehler = .6f, sturz = .004f, whip = 1, bandVorn = .11f, bandHinten = .08f },
     };
@@ -58,10 +59,21 @@ public partial class Feld
     /// Alle zurück ans Startgatter (den Spieler setzt Fahrwerk.Neustart zurück)
     public void Neustart()
     {
-        rennen++; SpielerZeit = spielerSchutz = 0; spielerResets = spieler.resets; kontakte = kontaktStuerze = 0; for (int i = 0; i < alle.Count; i++) { alle[i].Aufstellen(PLAETZE[i], rennen * 101 + i * 7 + 3); Merke(alle[i], true); } Sammle();
+        rennen++; SpielerZeit = spielerSchutz = nachsicht = 0; spielerResets = spieler.resets; kontakte = kontaktStuerze = 0; for (int i = 0; i < alle.Count; i++) { alle[i].Aufstellen(PLAETZE[i], rennen * 101 + i * 7 + 3); Merke(alle[i], true); } Sammle();
     }
     /// Anzeige: Lage vor und nach dem Schritt festhalten (FeldAnzeige.cs, fehlt im Rechentest)
     partial void Merke(Rivale r, bool neu);
+
+    /// 0 = das Feld fährt, was es kann … 1 = volle Nachsicht. Wächst in 20 s, solange der Beste davonzieht, und schwindet, sobald der Spieler führt
+    internal float nachsicht;
+    void Nachsicht()
+    {
+        if (Stufe.nachsicht <= 0 || SpielerZeit > 0) return;
+        float vorn = -999;
+        foreach (var r in alle) if (!r.raus) vorn = Mathf.Max(vorn, r.b.prog - spieler.prog);
+        float wohin = vorn > 30 ? 1 / 20f : vorn < -15 ? -1 / 20f : 0;
+        nachsicht = Mathf.Clamp01(nachsicht + wohin * Fahrwerk.DT);
+    }
 
     /// Tempo über Grund. Fahrwerk.tempo bleibt im Flug auf dem Wert vom Absprung stehen
     static float Fahrt(Fahrwerk b) => Mathf.Sqrt(b.vx * b.vx + b.vz * b.vz);
@@ -80,7 +92,7 @@ public partial class Feld
     /// Ein Schritt von 1/60 s, nur nach dem Start
     public void Schritt()
     {
-        Sammle(); foreach (var r in alle) r.Schritt();
+        Sammle(); Nachsicht(); foreach (var r in alle) r.Schritt();
         for (int i = 0; i < zahl; i++) for (int j = i + 1; j < zahl; j++) Beruehre(i, j);
         if (runden > 0) Ziel(); foreach (var r in alle) if (!r.weg) Merke(r, false);
     }

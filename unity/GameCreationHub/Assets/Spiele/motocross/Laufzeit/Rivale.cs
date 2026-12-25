@@ -84,6 +84,7 @@ public partial class Rivale
 
         // Tempo: Bremsprofil der Kurven mal Können, dazu ein kleiner Ausgleich für den Abstand zum Spieler
         bandGlatt += (Band() - bandGlatt) * DT * .5f; float ziel = T.ecken[i] * mut * bandGlatt; if (patzerDauer > 0 && patzerArt < .5f) ziel *= .82f;
+        float ruhig = feld.nachsicht * feld.Stufe.nachsicht; if (ruhig > 0 && !sprung) ziel = Mathf.Min(ziel * (1 - ruhig * .6f), b.B.spitze * .92f * (1 - ruhig)); // Anfänger bleiben dran, vor Sprüngen fährt trotzdem jeder voll
         if (imZiel) ziel = Mathf.Min(ziel, sprung ? 24 : 15); if (raus) ziel = 6; ziel = Mathf.Min(ziel, bremse);
         float zu = b.tempo - ziel; e.gas = rampe && !raus ? 1 : zu > .8f ? -Mathf.Clamp(zu * .35f, .25f, 1) : zu > 0 ? .3f : 1;
         if (e.gas > .9f && !sprung) e.gas = Mathf.Lerp(feld.Stufe.gas, 1, Mathf.Clamp01((bandGlatt - 1) * 25));

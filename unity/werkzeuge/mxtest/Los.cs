@@ -15,8 +15,9 @@ static class Los
         if (!ok) fehler++;
     }
 
-    static int Main()
+    static int Main(string[] a)
     {
+        if (a.Length > 0 && a[0] == "spass") { Spass.Messen(a); return 0; }
         Tabelle();
         Freischaltung();
         Texte();
@@ -26,6 +27,8 @@ static class Los
         Ko(heide);
         Sturm(heide);
         GeistFahrt(heide);
+        Spass.Pruefe(Pruef);
+        Strecken.Aktiv = "heide";
         Ablaeufe.Alle(Pruef);
         Console.WriteLine(fehler == 0 ? "ALLES GRÜN" : $"{fehler} FEHLER");
         return fehler == 0 ? 0 : 1;
