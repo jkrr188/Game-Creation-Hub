@@ -77,6 +77,9 @@ namespace Basis.Hub
             w.tafel = go.AddComponent<Tafel>();
             w.tafel.w = w;
             w.tafel.enabled = false;
+            // Daran sieht der Hub, dass dieses Programm neu laden kann. Ältere beendet er vor dem Bauen
+            try { HubDatei.SchreibeAtomar(Path.Combine(w.ordner, "da.json"), "{}"); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("Hub: " + e.Message); }
         }
 
         void OnDestroy()

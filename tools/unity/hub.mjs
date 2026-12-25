@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { finde, liste, kopiereMaterial } from './projekt.mjs'
 import { auftrag, atomar, ergebnisText, pruefe } from './editor.mjs'
 import { suchen, holen } from './cc0.mjs'
+import { wirdGespielt } from './wunsch.mjs'
 import { katalog, laden, suchText } from './repertoire.mjs'
 
 const ROOT = resolve(process.env.SPIELWERK_ROOT || join(dirname(fileURLToPath(import.meta.url)), '../..'))
@@ -31,6 +32,7 @@ try {
     const st = join(process.env.SPIELWERK_STATE || join(ROOT, '.spielwerk'), 'unity')
     mkdirSync(st, { recursive: true }); atomar(join(st, `stand-${s.slug}.json`), { zeit, sekunden: r.sekunden })
     console.log(`Gebaut (${r.sekunden} s). ${r.meldung}`)
+    if (wirdGespielt(ROOT, s.slug)) aus('Keine Bilder: Joni spielt gerade, ein zweites Fenster würde stören. Der neue Stand lädt im Spiel von selbst, wenn du fertig bist.')
     const b = await pruefe(finde(ROOT, s.id), { out, signal: ac.signal })
     if (b.verfuegbar === false) aus('Keine Bilder: ' + b.grund, 1)
     if (!b.start?.ok) aus('Start-Fehler: ' + (b.start?.fehler || 'unbekannt'), 1)

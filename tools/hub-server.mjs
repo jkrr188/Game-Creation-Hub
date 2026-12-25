@@ -11,7 +11,7 @@ import { join, extname, resolve, sep, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRueckfragen, STUFEN, cleanAntworten, antwortBlock } from './rueckfragen.mjs'
 import { TYPEN, TYP_NAMEN, WEG_NAMEN, einordnen, pfadOptionen } from './auftrag.mjs'
-import { systemPrompt, planPrompt, bauPrompt, fixPrompt, blickPrompt } from './vorlagen.mjs'
+import { systemPrompt, planPrompt, bauPrompt, fixPrompt, blickPrompt, spielStelle } from './vorlagen.mjs'
 import { lauefeOrdner, neuerLauf, phase, parsePlan, planDateien, aufraeumen, entscheide, kurzBericht, BLICK_TYPEN } from './pipeline.mjs'
 import { PUNKTE, bewerte, offenePunkte, fixAuftrag } from './checkliste.mjs'
 import { createUnity } from './unity/dienst.mjs'
@@ -102,7 +102,7 @@ let lastActive = Date.now()
 
 // ---------- Ereignisse an den Browser ----------
 function send(ev) { const line = `data: ${JSON.stringify(ev)}\n\n`; for (const c of clients) c.write(line) }
-const unity = createUnity({ ROOT, STATE, send, melde: (project, text) => push({ role: 'error', text, project }) })
+const unity = createUnity({ ROOT, STATE, send, melde: (project, text) => push({ role: 'error', text, project }), wunsch: (id, w) => annehmen(id, w), arbeit: id => arbeitAn(id) })
 function push(item) { history.push(item); if (history.length > 400) history = history.slice(-400); save('chat.json', history); send({ type: 'msg', m: item }) }
 
 // ---------- Oberfläche bauen + neu laden (die Spiele baut unity.bauen) ----------
@@ -284,7 +284,7 @@ const verlaufVon = project => history.filter(m => (m.role === 'user' || m.role =
 
 // Pipeline-Vorderseite (PLAN §2.1): Auftrag einordnen → Weg/Modell → (Plan, nur lesend) → Bauen mit Vorlage
 // spiel = Kennung eines vorhandenen Unity-Spiels (prüft /api/chat) · develop = „Mit Claude entwickeln“: neues Spiel, gründlich
-async function startRun(text, spiel, context, antworten = [], annahmen = false, { typ, fix, develop = false, budget } = {}) {
+async function startRun(text, spiel, context, antworten = [], annahmen = false, { typ, fix, develop = false, budget, live = null } = {}) {
   pendingFragen?.stop(); pendingFragen = null
   const mode = settings.mode
   const fixPunkt = typeof fix?.punkt === 'string' ? fix.punkt : null
@@ -294,6 +294,8 @@ async function startRun(text, spiel, context, antworten = [], annahmen = false, 
   const a = einordnen({ text, typ, develop, mode })
   if (fa && (mode === 'normal' || mode === 'eigen')) a.pfad = fa.pfad
   const popt = pfadOptionen({ pfad: a.pfad, mode, settings, budget })
+  // F8: Joni spielt weiter und sieht das Ergebnis selbst. Ein Baufehler wird trotzdem behoben, sonst käme der Wunsch nie an.
+  if (live) Object.assign(popt, { nachpruefung: false, maxFixRunden: Math.max(1, popt.maxFixRunden) })
   const opts = { mode, model: popt.model, effort: popt.effort, ultracode: popt.ultracode }
   // Fehler und Checklisten-Klick laufen ohne Rückfragen – dann auch kein Annahmen-Hinweis.
   if (a.typ === 'fehler' || fixPunkt) annahmen = false
@@ -311,9 +313,9 @@ async function startRun(text, spiel, context, antworten = [], annahmen = false, 
   run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), snap: null, opts, usage: null, usageSumme: null,
     project: spiel, original, round: 1, annahmen, startMs: Date.now(), previousSteps: 0, previousAgents: 0,
     lauf, typ: a.typ, pfad: a.pfad, popt, plan: null, phasen: lauf.phasen, fix: fixPunkt, phase: 'auftrag',
-    clStart: ladeCl(spiel), pruefAc: null, pruefSlug: null, buildOk: null, endCode: null }
+    live, clStart: ladeCl(spiel), pruefAc: null, pruefSlug: null, buildOk: null, endCode: null }
   phase(lauf, 'auftrag', send).ende(true, a.grund)
-  notice('Auftrag · ' + (TYP_NAMEN[a.typ] || a.typ) + ' · ' + WEG_NAMEN[a.pfad])
+  notice('Auftrag · ' + (TYP_NAMEN[a.typ] || a.typ) + ' · ' + WEG_NAMEN[a.pfad] + (live ? ' · aus dem laufenden Spiel' : ''))
   if (verlauf) notice('Neues Gespräch für dieses Spiel (das alte war sehr lang) · die letzten Nachrichten gehen mit')
   // Meisterwerk gilt nur für diesen einen Auftrag.
   if (settings.mode === 'meisterwerk') { setMode(DEFAULT_MODE); save('settings.json', settings); send({ type: 'settings', ...view(), reset: 'meisterwerk' }) }
@@ -322,16 +324,42 @@ async function startRun(text, spiel, context, antworten = [], annahmen = false, 
   run.snap = run.letzterSnap = await snapshot().catch(() => null)   // Stand vor Claudes Änderungen (für „Rückgängig“)
   if (run.stopped) return finishRun(null)
   if (popt.plan) {
-    const abbruch = await planSchritt(original, verlauf, vorarbeit)
+    const abbruch = await planSchritt(original + (live ? '\n\n' + spielStelle(live.stelle) : ''), verlauf, vorarbeit)
     if (run.stopped) return finishRun(null)
     if (abbruch) return finishRun(1)
   }
   // Offene Punkte der gespeicherten Checkliste gehen als Daten mit (nur gründlich, höchstens 6)
   let prompt = bauPrompt({ text, antworten, typ: a.typ, pfad: a.pfad, spiel, plan: run.plan, verlauf, vorarbeit, offen: run.clStart ? offenMitPflicht(run.clStart, 6) : null,
-    kontext: typeof context === 'string' ? context : '', annahmen: run.annahmen })
+    kontext: typeof context === 'string' ? context : '', annahmen: run.annahmen, live: live?.stelle })
   // „ultracode“ am Anfang schaltet bei Claude Code die Mehr-Agenten-Arbeit (Workflows) frei – nur in Runde 1.
   if (popt.ultracode) prompt = 'ultracode\n\n' + prompt
-  return finishRun(await claudeRunde(prompt))
+  return finishRun(await claudeRunde(prompt, live?.bild))
+}
+
+// ---------- F8 im laufenden Spiel (tools/unity/wunsch.mjs) ----------
+const schlange = [] // Wünsche, die warten: { id, w }
+const kontexte = {} // letzter Zusatz-Text der Oberfläche je Spiel, den ein Wunsch aus dem Spiel nicht mitbringen kann
+function annehmen(id, w) {
+  if (run || saving) { if (schlange.length < 10) schlange.push({ id, w }); return }
+  if (!spielDa(id)) return
+  stoppeHintergrund()
+  lastActive = Date.now()
+  startRun(w.text, id, kontexte[id] || '', [], true, { live: w }).catch(e => { console.error('Wunsch', e); push({ role: 'error', text: 'Der Wunsch aus dem Spiel ging nicht: ' + e.message, project: id }); if (run?.live === w) return finishRun(1) })
+}
+function naechsterWunsch() { const n = !run && !saving && schlange.shift(); if (n) annehmen(n.id, n.w) }
+// Was die Anzeige im Spiel zeigt, solange Claude an diesem Spiel arbeitet
+function arbeitAn(id) {
+  const wartend = schlange.filter(x => x.id === id).length
+  if (run?.project === id) return { text: run.phase === 'plan' ? 'Claude plant' : run.round > 1 ? 'Claude bessert nach' : 'Claude arbeitet daran', auftrag: run.original.replace(/\s+/g, ' ').slice(0, 60), seit: run.startMs, wartend }
+  return wartend ? { text: 'Dein Wunsch wartet, Claude ist noch an einem anderen Auftrag', auftrag: '', seit: 0, wartend: wartend - 1 } : null
+}
+// Claudes Antwort als eine kurze Zeile
+const zeileAus = t => { const s = String(t || '').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim(), e = s.search(/[.!?](\s|$)/); return kuerzenVorn(e > 0 && e < 150 ? s.slice(0, e + 1) : s, 150) }
+const kuerzenVorn = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t)
+function sageImSpiel(r, ok) {
+  if (r.stopped) return unity.sage(r.project, 'fehler', 'Gestoppt')
+  if (r.buildOk === false) return unity.sage(r.project, 'fehler', 'Der neue Stand hat noch einen Fehler, du spielst den alten weiter')
+  unity.sage(r.project, ok ? 'fertig' : 'fehler', ok ? zeileAus(r.letzterText) || 'Fertig' : 'Das hat nicht geklappt, mehr steht im Hub')
 }
 
 // Claude-Aufruf mit Live-Ereignissen; → { code, err }
@@ -496,6 +524,7 @@ async function pruefSchleife(r) {
     if (r.stopped) return cl
     const out = rundeDir(r.lauf, r.round)
     let bericht
+    if (b.ok && unity.spielt(slug)) { notice(b.live ? 'Nur Werte geändert, die wirken im Spiel sofort' : 'Ohne Prüfung, du spielst gerade · Das Spiel lädt den neuen Stand'); return cl }
     if (b.ok) {
       const ph = phase(r.lauf, 'pruefen', send)
       r.pruefAc = new AbortController(); r.pruefSlug = slug
@@ -644,8 +673,10 @@ async function finishRun(code) {
   const zeile = { id: r.lauf?.id || null, slug: r.project, typ: r.typ, pfad: r.pfad, mode: r.opts.mode, model: r.opts.model, effort: r.opts.effort,
     phasen: (r.lauf?.phasen || []).map(x => ({ ...x })), runden: r.round, scoreVorher, scoreNachher: gemessen ? cl.score : null, fertig: gemessen ? cl.fertig : null,
     tokens: usage?.tokens ?? null, cost: usage?.cost ?? null, files: files.length, ok }
-  if (pruefbar && r.popt.nachpruefung && r.buildOk && ok) starteNachpruefung(r, zeile)
+  sageImSpiel(r, ok)
+  if (pruefbar && r.popt.nachpruefung && r.buildOk && ok && !unity.spielt(r.project)) starteNachpruefung(r, zeile)
   else schreibeZeile(zeile)
+  naechsterWunsch()
 }
 
 const gitStdin = (env, input, ...a) => new Promise(res => {
@@ -837,11 +868,12 @@ async function handle(req, res) {
       if (run || saving) return json(res, 409, { error: saving ? 'Speichere gerade' : 'Claude arbeitet noch' })
       if (!spielDa(project)) return json(res, 400, { error: 'Dieses Spiel gibt es nicht (mehr). Wähl oben ein Spiel oder leg mit „Neues Spiel“ eins an.' })
       const qa = cleanAntworten(antworten)
+      if (typeof context === 'string') kontexte[project] = context
       stoppeHintergrund() // laufende Nachprüfung/Prüfung abbrechen: der neue Auftrag hat Vorrang
       startRun(text.trim().slice(0, 20000), project, context, qa, annahmen === true && !qa.length, { typ: typ ?? undefined, fix: fix ? { punkt: fix.punkt } : null, develop: quality?.develop === true, budget: quality?.budget })
       return json(res, 200, { ok: true })
     }
-    if (p === '/api/stop') { if (run) { run.stopped = true; run.pruefAc?.abort(); run.child?.kill('SIGTERM') } else { stoppeHintergrund(); unity.stoppe() }; return json(res, 200, { ok: true }) }
+    if (p === '/api/stop') { schlange.length = 0; if (run) { run.stopped = true; run.pruefAc?.abort(); run.child?.kill('SIGTERM') } else { stoppeHintergrund(); unity.stoppe() }; return json(res, 200, { ok: true }) }
     if (p === '/api/settings') {
       const b = await body(req)
       if ('mode' in b) { if (!(b.mode in MODES)) return json(res, 400, { error: 'Unbekannter Modus' }); setMode(b.mode) }
@@ -863,7 +895,7 @@ async function handle(req, res) {
       saving = true; send({ type: 'busy', v: true, kind: 'undo' })
       try { const back = await restore(snap); unity.zeige(); push({ role: 'info', text: 'Zurückgesetzt auf den Stand davor. „Spielen“ baut das Spiel vorher neu.', snap: back, redo: true }) }
       catch (e) { push(e.redo ? { role: 'error', text: 'Rückgängig ging nur teilweise: ' + e.message + ' Mit dem Knopf holst du den Stand von vorher zurück.', snap: e.redo, redo: true } : { role: 'error', text: 'Rückgängig ging nicht: ' + e.message }) }
-      finally { saving = false; send({ type: 'busy', v: false }) }
+      finally { saving = false; send({ type: 'busy', v: false }); naechsterWunsch() }
       return json(res, 200, { ok: true })
     }
     if (p === '/api/new') {
@@ -881,6 +913,7 @@ async function handle(req, res) {
       let r
       try { r = await saveWork() } finally { saving = false; send({ type: 'busy', v: false }) }
       push({ role: r.ok ? 'info' : 'error', text: r.text })
+      naechsterWunsch()
       return json(res, 200, r)
     }
     json(res, 404, { error: 'Unbekannt' })
@@ -888,7 +921,7 @@ async function handle(req, res) {
 }
 
 // Beendet sich selbst, wenn lange kein Browser mehr offen ist.
-setInterval(() => { if (!run && !pruefJob && !unity.job && clients.size === 0 && Date.now() - lastActive > IDLE_MS) { console.log('Leerlauf – beende.'); process.exit(0) } }, 60000).unref()
+setInterval(() => { if (!run && !pruefJob && !unity.job && !unity.gespielt && clients.size === 0 && Date.now() - lastActive > IDLE_MS) { console.log('Leerlauf – beende.'); process.exit(0) } }, 60000).unref()
 
 process.on('unhandledRejection', e => console.error('unhandledRejection', e))
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} ist belegt.` : e.message); process.exit(1) })

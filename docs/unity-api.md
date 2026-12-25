@@ -92,6 +92,7 @@ foreach (RepertoireEintrag e in Rep.Suche("modell", "baum"))
 - `HubWerte.Zahl("tempo", 4.6f)`, `.An(…)`, `.Ganz(…)`, `.Text(…)`: Regler lesen, jedes Mal neu (sie ändern sich live), oder auf `HubWerte.Geaendert` hören.
 - `HubEingabe`: `Bewegung`, `Blick` (Grad in diesem Bild), `SpringenGedrueckt/Gehalten`, `RennenGehalten`, `AktionGedrueckt/Gehalten`, `FeuerGedrueckt/Gehalten`, `PauseGedrueckt`, `NeustartGedrueckt`. Tastatur, Maus und Gamepad.
 - Bildschirme über Full HD: `HubAufloesung` (Basis) rechnet dort von selbst kleiner und setzt mit STP ein scharfes Bild zusammen. Im Spiel nichts dafür tun, `allowDynamicResolution` nicht selbst setzen. Zum Vergleichen: Startargument `-hubSchaerfe 100` (aus) oder `-hubSchaerfe 60`.
+- `HubWeiter`: Joni drückt im Spiel F8, schreibt einen Wunsch und spielt weiter, danach lädt das Spiel den neuen Stand. Damit es an derselben Stelle weitergeht, meldet sich jedes Spiel an: `HubWeiter.Sichern = () => laeuft ? new Verlauf { … } : null;` ([Serializable], öffentliche Felder) und beim Start `if (HubWeiter.Hole(out Verlauf v)) { … dorthin setzen, gleich loslegen }`. Alles zum Spielverlauf gehört hinein (Ort, Blick, Zeit, Punkte, Leben, Welle), nie Stellwerte. Ein fortgesetzter Lauf zählt nicht als Bestzeit. Beispiel: `Spiel.cs` jedes neuen Spiels. F8 und F9 gehören dem Hub.
 - `HubPruefung.Aktiv` / `HubPruefung.Beginn`: Bei der Prüfung läuft das Spiel allein. Dann Menü überspringen und selbst spielen (`HubEingabe.Ersatz` setzt künstliche Eingaben), sonst zeigen die Bilder nur das Menü.
 
 ## So wird es gut

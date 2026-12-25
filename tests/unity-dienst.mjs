@@ -1,6 +1,6 @@
 // Selbsttest Unity-Spiele im Hub-Dienst: anlegen, bauen, starten, Regler, Chat mit Prüf-Runde, Rückgängig – mit Ersatz-Unity und Ersatz-Claude.
 import { spawn, execFile } from 'node:child_process'
-import { rmSync, existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync } from 'node:fs'
+import { rmSync, existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, readdirSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { liste, finde, unitySlug } from '../tools/unity/projekt.mjs'
 import { logFehler, logPhase } from '../tools/unity/editor.mjs'
@@ -18,7 +18,9 @@ const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fa
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const EIGEN = `${P}/Assets/Spiele/hub-selbsttest-eigen`
-const weg = () => { rmSync(EIGEN, { recursive: true, force: true }); rmSync(`${P}/Builds/hub-selbsttest-eigen`, { recursive: true, force: true }); rmSync(ORDNER, { recursive: true, force: true }); rmSync(ORDNER + '.meta', { force: true }); rmSync(`${P}/Builds/${SLUG}`, { recursive: true, force: true }) }
+// Übrig gebliebene Spiele aus der Kopie zum Spielen beenden (nur die des Selbsttests)
+const KOPIEN = `${P}/Builds/.laeuft`
+const weg = () => { for (const k of existsSync(KOPIEN) ? readdirSync(KOPIEN).filter(x => x.startsWith(SLUG)) : []) { try { process.kill(-JSON.parse(readFileSync(`${KOPIEN}/${k}/lauf.json`)).pid, 'SIGKILL') } catch { } rmSync(`${KOPIEN}/${k}`, { recursive: true, force: true }) } rmSync(EIGEN, { recursive: true, force: true }); rmSync(`${P}/Builds/hub-selbsttest-eigen`, { recursive: true, force: true }); rmSync(ORDNER, { recursive: true, force: true }); rmSync(ORDNER + '.meta', { force: true }); rmSync(`${P}/Builds/${SLUG}`, { recursive: true, force: true }) }
 
 // ---------- Ohne Dienst ----------
 check(unitySlug('unity-motocross') === 'motocross' && !unitySlug('motocross') && !unitySlug('unity-../x'), 'Kennung unity-<slug>, nichts anderes')
@@ -85,6 +87,38 @@ try {
   const s = await chat('Der Sprung ist zu träge UMACHT', { typ: 'gefuehl' })
   check(s?.find(m => m.role === 'done')?.pfad === 'schnell' && s.find(m => m.role === 'done').phasen.some(p => p.name === 'build' && p.ok), 'Schneller Weg baut vor „Fertig“')
   check(!!(await bis(async () => !(await api('/api/checkliste?game=' + ID)).laeuft)), 'Nachprüfung läuft durch')
+
+  // F8 im laufenden Spiel: Wunsch als Datei → Claude → Bau neben dem Spiel → neu laden an derselben Stelle
+  await api('/api/unity/start', { game: ID }); await bis(async () => (await spiel()).laeuft && !(await api('/api/unity')).job)
+  const dir = `${STATE}/unity/spiel-${SLUG}`, log = () => { try { return readFileSync(`${STATE}/unity/spiel-test.log`, 'utf8') } catch { return '' } }, kopien = () => { try { return readdirSync(`${P}/Builds/.laeuft`).filter(x => x.startsWith(SLUG)) } catch { return [] } }
+  const wunsch = (text, nr) => { const f = `${dir}/wunsch-20261225120000-00000${nr}`; writeFileSync(f + '.jpg', Buffer.alloc(500, 1)); writeFileSync(f + '.neu', JSON.stringify({ id: 'x', text, szene: 'Test', ort: { x: 1.234, y: 2, z: 3 }, blick: { x: 0, y: 0, z: 1 }, vorn: ['Hügel (12 m)'] })); renameSync(f + '.neu', f + '.json') }
+  const fertig = async (n, ms = 30000) => { const l = await bis(async () => { const l = (await verlauf()).slice(vorF8); return l.filter(m => m.role === 'done').length >= n && l }, ms); return l || [] }
+  check(!!(await bis(() => existsSync(dir + '/da.json') && existsSync(dir + '/stand.json'))) && kopien().length === 1 && (await spiel()).f8, 'F8: Spiel läuft aus eigener Kopie und hört den Hub')
+  let vorF8 = (await verlauf()).length
+  const kopie = kopien()[0]
+  wunsch('Mach den Hügel hier höher UMACHT', 1); wunsch('Und der Sprung UWERT', 2)
+  let f8 = await fertig(1)
+  check(f8.some(m => m.role === 'user' && /Hügel hier höher/.test(m.text)) && /live=mit Bild, Vor der Kamera[^|]*Hügel \(12 m\)/.test(f8.find(m => m.role === 'claude')?.text || ''), 'F8: Wunsch kommt mit Bild und Stelle bei Claude an')
+  check(f8.find(m => m.role === 'done')?.phasen.some(p => p.name === 'build' && p.ok) && !f8.find(m => m.role === 'done').phasen.some(p => p.name === 'pruefen') && existsSync(`${P}/Builds/.laeuft/${kopie}`), 'F8: baut neben dem laufenden Spiel, ohne Prüffenster')
+  f8 = await fertig(2)
+  check(!!(await bis(() => /START \{"ort":7\}/.test(log()))) && !!(await bis(async () => (await spiel()).laeuft && kopien().length === 1 && kopien()[0] !== kopie)), 'F8: Spiel lädt neu und bekommt seinen Verlauf zurück')
+  check(/arbeit Claude/.test(log()) && /arbeit (Unity baut|Erster Bau)/.test(log()) && !!(await bis(() => /fertig Neuer Stand ist geladen · Echo/.test(log()))) && !(await spiel()).fehler, 'F8: Anzeige im Spiel zeigt Claude, Bau und den neuen Stand')
+  check(f8.filter(m => m.role === 'user').length === 2 && JSON.parse(readFileSync(ORDNER + '/werte.json')).regler.find(r => r.key === 'tempo').wert === 9, 'F8: zweiter Wunsch wartet und kommt danach dran')
+  // Nur Werte: wirkt sofort, ohne Bau
+  { const j = JSON.parse(readFileSync(ORDNER + '/werte.json')); j.regler.find(r => r.key === 'tempo').wert = 4; writeFileSync(ORDNER + '/werte.json', JSON.stringify(j)) }
+  await api('/api/unity/bauen', { game: ID }); await bis(async () => { const s = await spiel(); return s.laeuft && !s.veraltet && !(await api('/api/unity')).job }); await sleep(1500)
+  await api('/api/unity/werte', { game: ID, werte: { tempo: 3 } })
+  const starts = log().match(/START/g).length; vorF8 = (await verlauf()).length
+  wunsch('Schneller UWERT', 3); f8 = await fertig(1); await sleep(1200)
+  const live = JSON.parse(readFileSync(`${P}/Builds/.laeuft/${kopien()[0]}/werte.json`)).regler.find(r => r.key === 'tempo').wert
+  check(live === 9 && !JSON.parse(readFileSync(`${STATE}/unity/werte-${SLUG}.json`)).werte.length && log().match(/START/g).length === starts && f8.some(m => /wirken im Spiel sofort/.test(m.text || '')), `F8: geänderter Wert wirkt sofort, ohne Bau und Neuladen (${live})`)
+  // Baufehler: das Spiel läuft auf dem alten Stand weiter, Claude behebt ihn, der alte Bau bleibt solange erhalten
+  vorF8 = (await verlauf()).length
+  wunsch('Noch ein Hügel UKAPUTT', 4); f8 = await fertig(1)
+  check(f8.find(m => m.role === 'done')?.phasen.filter(p => p.name === 'build').map(p => p.ok).join() === 'false,true' && !!(await bis(() => log().match(/START/g).length === starts + 1)), 'F8: Baufehler wird behoben, dann erst neu geladen')
+  await bis(async () => (await spiel()).laeuft)
+  await api('/api/unity/stop', { game: ID })
+  check(!!(await bis(() => !kopien().length)) && !(await spiel()).laeuft && !existsSync(`${P}/Builds/${SLUG}.vorher`), 'F8: Beenden räumt die Kopie weg')
 
   // Spiel mit eigenem Bau-Skript (wie Häuserkampf und Motocross): erst Szene, dann Programm
   mkdirSync(EIGEN, { recursive: true })

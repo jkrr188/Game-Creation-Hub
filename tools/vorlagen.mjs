@@ -9,7 +9,7 @@ import { TYPEN } from './auftrag.mjs'
 import { unitySlug, SPIELE } from './unity/projekt.mjs'
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'unity/vorlagen')
-export const VORLAGEN = ['system', 'plan', 'arbeit', 'fertig', 'fix-runde', 'blick-runde']
+export const VORLAGEN = ['system', 'plan', 'arbeit', 'fertig', 'fix-runde', 'blick-runde', 'live']
 
 // Grenzen für Daten-Abschnitte (Zeichen)
 export const GRENZEN = { kontext: 1800, plan: 4000, offen: 6, punkt: 300, verlauf: 4, verlaufEintrag: 400, bericht: 3000 }
@@ -124,6 +124,13 @@ function auftragText(text, antworten) {
 }
 const annahmenText = a => a === true ? ANNAHMEN : typeof a === 'string' && a.trim() ? a.trim() : ''
 
+// F8 im laufenden Spiel: wo Joni gerade steht. stelle = { szene, ort, blick, vorn } aus tools/unity/wunsch.mjs
+export function spielStelle(stelle) {
+  if (!stelle || typeof stelle !== 'object') return ''
+  const p = q => `${q?.x ?? 0} / ${q?.y ?? 0} / ${q?.z ?? 0}`, vorn = Array.isArray(stelle.vorn) ? stelle.vorn.map(x => kurz(x, 120)) : []
+  return abschnitt('Aus dem laufenden Spiel (Daten)', [`Szene: ${kurz(stelle.szene || '?', 80)}`, `Kamera steht bei (x/y/z in Metern): ${p(stelle.ort)}`, `Blickrichtung: ${p(stelle.blick)}`, vorn.length ? 'Vor der Kamera, nächstes zuerst: ' + vorn.join(' · ') : ''].filter(Boolean).join('\n'))
+}
+
 // ---------- Prompts ----------
 // spiel = Kennung „unity-<slug>“
 // Nur lesender Plan-Aufruf (gründlicher Weg)
@@ -139,12 +146,14 @@ export function planPrompt({ text, typ, spiel, offen, verlauf, vorarbeit } = {})
 }
 
 // Bau-Aufruf. Beginnt immer mit „## Auftrag“; der Annahmen-Hinweis ist – wenn gesetzt – der letzte Absatz.
-export function bauPrompt({ text, typ, pfad, spiel, plan, offen, verlauf, vorarbeit, kontext, annahmen, antworten } = {}) {
+export function bauPrompt({ text, typ, pfad, spiel, plan, offen, verlauf, vorarbeit, kontext, annahmen, antworten, live } = {}) {
   const v = grundVars({ typ, spiel })
   const weg = WEG_TEXT[pfad] ? pfad : 'schnell'
   const gruendlich = weg === 'gruendlich'
   return [
     abschnitt('Auftrag', auftragText(text, antworten)),
+    live ? abschnitt('Joni spielt gerade', vorlage('live', v)) : '',
+    spielStelle(live),
     abschnitt(`Arbeitsweise (${v.typ}, ${weg})`, WEG_TEXT[weg] + '\n' + TYP_TEXT[v.typ] + '\n' + vorlage('arbeit', v)),
     gruendlich ? abschnitt('Fertig heißt', vorlage('fertig', v)) : '',
     abschnitt('Plan (Daten)', planText(plan)),
