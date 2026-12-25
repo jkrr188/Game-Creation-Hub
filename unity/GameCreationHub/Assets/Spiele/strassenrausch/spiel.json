@@ -13,5 +13,7 @@
     { "id": "s2", "szene": "Assets/Spiele/strassenrausch/S2.unity", "nur": ["Assets/Daten/haeuserkampf/strasse-s2.json"] },
     { "id": "s3", "szene": "Assets/Spiele/strassenrausch/S3.unity", "nur": ["Assets/Daten/haeuserkampf/strasse-s3.json"] }
   ],
-  "start": "Build/strassenrausch/strassenrausch"
+  "start": "Build/strassenrausch/strassenrausch",
+  "start": "Build/strassenrausch/strassenrausch",
+  "daten": ["haeuserkampf"]
 }

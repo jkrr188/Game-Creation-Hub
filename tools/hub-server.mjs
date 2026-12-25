@@ -37,7 +37,7 @@ const EDITABLE = [`${ASSETS}/Spiele/**`, `${ASSETS}/Basis/**`, `${ASSETS}/Daten/
 // Internet nur zum Suchen und zum Lesen von Quellcode auf Code-Seiten (fremde Domains werden abgelehnt).
 const WEB_HOSTS = ['github.com', 'raw.githubusercontent.com', 'gist.githubusercontent.com', 'gitlab.com', 'codeberg.org', 'www.npmjs.com', 'unpkg.com', 'cdn.jsdelivr.net', 'opensource.org', 'spdx.org']
 const ALLOWED_TOOLS = ['WebSearch', ...WEB_HOSTS.map(d => `WebFetch(domain:${d})`), 'Read(./**)', 'Glob', 'Grep', 'Agent', 'Workflow', 'Skill', 'TodoWrite', ...EDITABLE.flatMap(p => [`Edit(${p})`, `Write(${p})`]), 'Bash(git status)', 'Bash(git diff)', 'Bash(git diff --stat)', 'Bash(git log --oneline -20)',
-  ...['kompilieren', 'szene', 'fotos', 'suchen', 'holen', 'material'].map(b => `Bash(node tools/unity/hub.mjs ${b}:*)`)]
+  ...['kompilieren', 'szene', 'fotos', 'welt', 'suchen', 'holen', 'material'].map(b => `Bash(node tools/unity/hub.mjs ${b}:*)`)]
 const DENIED_TOOLS = ['./package.json', './package-lock.json', './tools/**', './tests/**', './src/**', './app/**', './.git/**', `${ASSETS}/Basis/Hub/**`, `${ASSETS}/**/*.meta`, `${ASSETS}/Spiele/*/Erzeugt/**`].flatMap(p => [`Edit(${p})`, `Write(${p})`])
 const SYSTEM = systemPrompt() // tools/unity/vorlagen/system.md
 // Bauen dauert Minuten: der Bash-Aufruf darf so lange warten. Auf Helfer im Hintergrund wartet Claude Code sonst nur 10 Minuten
@@ -343,16 +343,27 @@ async function startRun(text, spiel, context, antworten = [], annahmen = false, 
 }
 
 // ---------- F8 im laufenden Spiel (tools/unity/wunsch.mjs) ----------
-const schlange = [] // Wünsche, die warten: { id, w }
+// Wünsche, die warten: { id, w }. Liegt auch auf der Platte: Ein Neustart des Dienstes verliert keinen
+const schlange = (l => (Array.isArray(l) ? l : []).filter(x => istUnity(x?.id) && typeof x.w?.text === 'string' && x.w.text.trim()))(load('schlange.json', []))
+const sichereSchlange = () => save('schlange.json', schlange)
 const kontexte = {} // letzter Zusatz-Text der Oberfläche je Spiel, den ein Wunsch aus dem Spiel nicht mitbringen kann
 function annehmen(id, w) {
-  if (run || saving) { if (schlange.length < 10) schlange.push({ id, w }); return }
-  if (!spielDa(id)) return
+  if (run || saving) {
+    if (schlange.length < 10) { schlange.push({ id, w }); sichereSchlange() }
+    else verworfen([{ id, w }], 'Es warten schon 10 Wünsche')
+    return
+  }
+  if (!spielDa(id)) return naechsterWunsch()
   stoppeHintergrund()
   lastActive = Date.now()
   startRun(w.text, id, kontexte[id] || '', [], true, { live: w }).catch(e => { console.error('Wunsch', e); push({ role: 'error', text: 'Der Wunsch aus dem Spiel ging nicht: ' + e.message, project: id }); if (run?.live === w) return finishRun(1) })
 }
-function naechsterWunsch() { const n = !run && !saving && schlange.shift(); if (n) annehmen(n.id, n.w) }
+function naechsterWunsch() { const n = !run && !saving && schlange.shift(); if (n) { sichereSchlange(); annehmen(n.id, n.w) } }
+// Wünsche, aus denen nichts wird, bleiben im Chat stehen, und im Spiel steht es auch
+function verworfen(l, grund) {
+  for (const { id, w } of l) push({ role: 'info', text: `${grund}. Nicht bearbeitet: „${w.text}“`, project: id })
+  for (const id of new Set(l.map(x => x.id))) { const n = l.filter(x => x.id === id).length; unity.sage(id, 'fehler', `${grund} · ${n === 1 ? 'dein Wunsch steht' : n + ' Wünsche stehen'} im Hub-Chat`) }
+}
 // Was die Anzeige im Spiel zeigt, solange Claude an diesem Spiel arbeitet
 function arbeitAn(id) {
   const wartend = schlange.filter(x => x.id === id).length
@@ -363,9 +374,9 @@ function arbeitAn(id) {
 const zeileAus = t => { const s = String(t || '').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim(), e = s.search(/[.!?](\s|$)/); return kuerzenVorn(e > 0 && e < 150 ? s.slice(0, e + 1) : s, 150) }
 const kuerzenVorn = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t)
 function sageImSpiel(r, ok) {
-  if (r.stopped) return unity.sage(r.project, 'fehler', 'Gestoppt')
+  if (r.stopped) return r.nichtMehr ? undefined : unity.sage(r.project, 'fehler', 'Gestoppt')
   if (r.buildOk === false) return unity.sage(r.project, 'fehler', 'Der neue Stand hat noch einen Fehler, du spielst den alten weiter')
-  unity.sage(r.project, ok ? 'fertig' : 'fehler', ok ? zeileAus(r.letzterText) || 'Fertig' : 'Das hat nicht geklappt, mehr steht im Hub')
+  unity.sage(r.project, ok ? 'fertig' : 'fehler', ok ? (r.imSpiel ? 'Schon im Spiel' + (r.letzterText ? ' · ' + zeileAus(r.letzterText) : '') : zeileAus(r.letzterText) || 'Fertig') : 'Das hat nicht geklappt, mehr steht im Hub')
 }
 
 // Claude-Aufruf mit Live-Ereignissen; → { code, err }
@@ -506,7 +517,10 @@ async function buildPhase(r) {
   let b
   try { b = await baueSpiel(r.project, r.pruefAc.signal, r.live?.stelle?.szene) } finally { r.pruefAc = null }
   r.buildOk = b.ok; r.buildErr = b.ok ? null : b.err; r.rest = b.rest === true
-  ph.ende(b.ok, b.ok ? (b.uebersprungen ? 'unverändert' : '') : 'Build-Fehler')
+  ph.ende(b.ok, b.ok ? (b.live ? 'nicht nötig' : b.uebersprungen ? 'unverändert' : '') : 'Build-Fehler')
+  // Nur Werte, Licht oder Dinge geändert: Das liest das laufende Spiel selbst
+  r.imSpiel = b.live === true
+  if (r.imSpiel) notice('Ohne Bau · Die Änderung ist schon im Spiel')
   return b
 }
 
@@ -530,7 +544,8 @@ async function pruefSchleife(r) {
     if (r.stopped) return cl
     const out = rundeDir(r.lauf, r.round)
     let bericht
-    if (b.ok && unity.spielt(slug)) { notice(b.live ? 'Nur Werte geändert, die wirken im Spiel sofort' : 'Ohne Prüfung, du spielst gerade · Das Spiel lädt den neuen Stand'); return cl }
+    // Solange gespielt wird, geht kein Prüffenster auf, auch nicht für ein anderes Spiel
+    if (b.ok && unity.gespielt) { if (!b.live) notice('Ohne Prüfung, du spielst gerade' + (unity.spielt(slug) ? ' · Das Spiel lädt den neuen Stand' : ' ein anderes Spiel')); return cl }
     if (b.ok) {
       const ph = phase(r.lauf, 'pruefen', send)
       r.pruefAc = new AbortController(); r.pruefSlug = slug
@@ -689,7 +704,7 @@ async function finishRun(code) {
     tokens: usage?.tokens ?? null, cost: usage?.cost ?? null, files: files.length, ok, zeiten: r.zeiten.summe() }
   if (r.lauf?.dir) try { writeFileSync(join(r.lauf.dir, 'schritte.json'), JSON.stringify(r.zeiten.schritte()) + '\n') } catch { }
   sageImSpiel(r, ok)
-  if (pruefbar && r.popt.nachpruefung && r.buildOk && ok && !unity.spielt(r.project)) starteNachpruefung(r, zeile)
+  if (pruefbar && r.popt.nachpruefung && r.buildOk && ok && !unity.gespielt) starteNachpruefung(r, zeile)
   else schreibeZeile(zeile)
   if (r.rest && r.buildOk && !r.stopped) starteRestbau(r.project)
   naechsterWunsch()
@@ -889,7 +904,7 @@ async function handle(req, res) {
       startRun(text.trim().slice(0, 20000), project, context, qa, annahmen === true && !qa.length, { typ: typ ?? undefined, fix: fix ? { punkt: fix.punkt } : null, develop: quality?.develop === true, budget: quality?.budget })
       return json(res, 200, { ok: true })
     }
-    if (p === '/api/stop') { schlange.length = 0; if (run) { run.stopped = true; run.pruefAc?.abort(); run.child?.kill('SIGTERM') } else { stoppeHintergrund(); unity.stoppe() }; return json(res, 200, { ok: true }) }
+    if (p === '/api/stop') { const weg = schlange.splice(0); if (weg.length) { sichereSchlange(); verworfen(weg, 'Gestoppt') } if (run) run.nichtMehr = weg.some(x => x.id === run.project); if (run) { run.stopped = true; run.pruefAc?.abort(); run.child?.kill('SIGTERM') } else { stoppeHintergrund(); unity.stoppe() }; return json(res, 200, { ok: true }) }
     if (p === '/api/settings') {
       const b = await body(req)
       if ('mode' in b) { if (!(b.mode in MODES)) return json(res, 400, { error: 'Unbekannter Modus' }); setMode(b.mode) }
@@ -945,6 +960,7 @@ server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} 
 // Erst den Port belegen (verhindert zwei Dienste gleichzeitig), dann bauen.
 server.listen(PORT, '127.0.0.1', async () => {
   console.log(`Spielwerk läuft: http://localhost:${PORT}`)
+  naechsterWunsch() // Rest aus der Zeit vor dem Neustart
   // SKIP_BUILD (Tests): dist gilt als aktuell
   if (process.env.SPIELWERK_SKIP_BUILD && existsSync(join(DIST, 'index.html'))) { lastBuild = { ok: true }; return }
   console.log('Baue …'); const r = await build(); console.log(r.ok ? 'Gebaut.' : 'Bau fehlgeschlagen:\n' + r.err)

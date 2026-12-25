@@ -2,6 +2,7 @@
 //   node tools/unity/hub.mjs kompilieren            C#-Fehler aller Spiele zeigen (schnell)
 //   node tools/unity/hub.mjs szene <spiel> [szene]  Szene aus dem [HubSzene]-Code neu bauen
 //   node tools/unity/hub.mjs fotos <spiel> [szene]  bauen, starten, Bilder + Bildrate + Fehler (szene: nur diese neu bauen und zeigen, siehe „szenen“ in spiel.json)
+//   node tools/unity/hub.mjs welt <spiel>           welt.json prüfen: Hat das laufende Spiel Licht und Dinge übernommen, und was hat es nicht gefunden?
 //   node tools/unity/hub.mjs suchen [modell|material|himmel|decal] <Wort …>   zuerst das Repertoire (deutsch/englisch), danach ganz Poly Haven (englisch)
 //   node tools/unity/hub.mjs holen <id> [spiel] [1k|2k|4k]     Repertoire sofort laden; anderes CC0 von Poly Haven → Assets/Spiele/<spiel>/CC0/<id>/
 //   node tools/unity/hub.mjs material [suchwort]               Materialien im Repertoire
@@ -11,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { finde, liste, kopiereMaterial } from './projekt.mjs'
 import { auftrag, atomar, ergebnisText, pruefe } from './editor.mjs'
 import { suchen, holen } from './cc0.mjs'
-import { wirdGespielt } from './wunsch.mjs'
+import { wirdGespielt, laufende, pruefeWelt, weltAntwort } from './wunsch.mjs'
 import { katalog, laden, suchText } from './repertoire.mjs'
 
 const ROOT = resolve(process.env.SPIELWERK_ROOT || join(dirname(fileURLToPath(import.meta.url)), '../..'))
@@ -33,13 +34,23 @@ try {
     const st = join(process.env.SPIELWERK_STATE || join(ROOT, '.spielwerk'), 'unity')
     mkdirSync(st, { recursive: true }); atomar(join(st, `stand-${s.slug}.json`), { zeit: r.zeit, sekunden: r.sekunden })
     console.log(`Gebaut (${r.sekunden} s). ${r.meldung}`)
-    if (wirdGespielt(ROOT, s.slug)) aus('Keine Bilder: Joni spielt gerade, ein zweites Fenster würde stören. Der neue Stand lädt im Spiel von selbst, wenn du fertig bist.')
+    if (wirdGespielt(ROOT)) aus('Keine Bilder: Joni spielt gerade, ein zweites Fenster würde stören.' + (wirdGespielt(ROOT, s.slug) ? ' Der neue Stand lädt im Spiel von selbst, wenn du fertig bist.' : ''))
     const b = await pruefe(finde(ROOT, s.id), { out, signal: ac.signal, szene: nurSzene })
     if (b.verfuegbar === false) aus('Keine Bilder: ' + b.grund, 1)
     if (!b.start?.ok) aus('Start-Fehler: ' + (b.start?.fehler || 'unbekannt'), 1)
     console.log(`Bildrate ${b.unity.fps ?? '?'} fps, p95 ${b.unity.p95 ?? '?'} ms. Fehler im Spiel: ${b.spielFehler.length || 'keine'}`)
     for (const f of b.spielFehler) console.log('- ' + f.msg)
     aus('Bilder (mit Read ansehen):\n' + b.bilder.map(x => relative(ROOT, join(out, x.datei))).join('\n'), b.spielFehler.length ? 1 : 0)
+  }
+  if (befehl === 'welt') {
+    const s = spielVon(rest[0]), p = pruefeWelt(s)
+    if (!p.da) aus(`${s.rel}/welt.json gibt es nicht.`, 2)
+    if (!p.ok) aus(`FEHLER in ${s.rel}/welt.json: ${p.fehler}`, 1)
+    const l = laufende(ROOT).find(x => x.id === s.id && x.dir)
+    if (!l) aus('Die Datei ist in Ordnung. Das Spiel läuft gerade nicht, sie gilt ab dem nächsten Start.')
+    let a = null
+    for (const t = Date.now(); !(a = weltAntwort(s, l.dir)) && Date.now() - t < 6000 && !ac.signal.aborted;) await new Promise(r => setTimeout(r, 150))
+    aus(a ? [`Angewendet: ${a.gefunden} Dinge`, ...a.meldungen.map(m => '- ' + m)].join('\n') : 'Die Datei ist in Ordnung, das laufende Spiel hat aber nicht geantwortet. Sie gilt spätestens ab dem nächsten Start.')
   }
   if (befehl === 'suchen') {
     const art = ['modell', 'material', 'himmel', 'decal'].includes(rest[0]) ? rest[0] : null, w = art ? rest.slice(1) : rest
