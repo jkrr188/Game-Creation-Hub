@@ -59,7 +59,7 @@ namespace Falllinie
 
         public void Neustart()
         {
-            zeit = punkte = strafe = flugzeit = 0; tor = verpasst = stuerze = resets = 0; imZiel = false; fluege.Clear(); sturzOrte.Clear(); kurbel = 0;
+            zeit = punkte = strafe = flugzeit = 0; tor = verpasst = stuerze = resets = 0; imZiel = false; fluege.Clear(); sturzOrte.Clear(); kurbel = 0; gewertet = float.MinValue;
             Setze(T.Start, 0);
         }
         public void Setze(float wo, float v)
@@ -280,6 +280,7 @@ namespace Falllinie
             float w = K(zu * 1.6f, -.16f, .16f) * Mathf.Min(1.5f, B.landehilfe / 3) * DT, si = Mathf.Sin(w), co = Mathf.Cos(w), a = vx;
             vx = a * co + vz * si; vz = vz * co - a * si; yaw += w; d += w;
         }
+        float gewertet = float.MinValue; // Strecken-Meter der letzten gewerteten Landung
         void Landen()
         {
             float h = Mathf.Sqrt(vx * vx + vz * vz), d = h > 2 ? Mathf.Atan2(vx, vz) : yaw, querstand = h > 2 ? Mathf.Abs(Dreh(yaw - d)) : 0;
@@ -298,6 +299,7 @@ namespace Falllinie
             float grad = lWhip * Mathf.Rad2Deg; int p = note == 0 ? 0 : Mathf.RoundToInt(100 * lT * (note == 2 ? 1.5f : 1) + (grad > 20 ? grad : 0) + (Mathf.Abs(lDreh) > 5 ? 400 : 0));
             string name = lF?.name ?? "Absprung"; if (Mathf.Abs(lDreh) > 5) name += lDreh > 0 ? " · Backflip" : " · Frontflip"; else if (grad > 25) name += $" · Whip {grad:0}°";
             var q = new Flugbericht { name = name, zeit = lT, weite = Mathf.Sqrt((x - lx) * (x - lx) + (z - lz) * (z - lz)), aufprall = auf, whip = lWhip, note = note, daneben = neben, punkte = p };
+            if (s - q.weite < gewertet - 3) q.punkte = p = 0; else if (p > 0) gewertet = s; // dieselbe Stelle zählt nach dem Zurücksetzen nicht noch einmal
             if (!imZiel) { punkte += p; flugzeit += lT; } fluege.Add(q); Landung?.Invoke(q);
         }
 

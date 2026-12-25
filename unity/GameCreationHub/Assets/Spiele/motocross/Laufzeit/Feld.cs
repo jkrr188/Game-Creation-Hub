@@ -18,7 +18,7 @@ public partial class Feld
     };
     public static readonly Charakter[] FAHRER =
     {
-        new() { name = "Rossi", nummer = 41, farbe = "#c4161c", akzent = "#f2f2f0", tempo = .026f, whip = .35f, fehler = 1.2f, draengt = 1, linie = 1 },
+        new() { name = "Ricci", nummer = 41, farbe = "#c4161c", akzent = "#f2f2f0", tempo = .026f, whip = .35f, fehler = 1.2f, draengt = 1, linie = 1 },
         new() { name = "Lindqvist", nummer = 5, farbe = "#2f9e3f", akzent = "#f0d020", tempo = .011f, whip = .15f, fehler = .6f, draengt = .3f, linie = -.4f },
         new() { name = "Moreau", nummer = 88, farbe = "#7a35b5", akzent = "#35cfc4", tempo = -.002f, whip = .9f, fehler = 1.1f, draengt = .6f, linie = -1 },
         new() { name = "Kowalski", nummer = 12, farbe = "#ec6410", akzent = "#f4f1ea", tempo = -.015f, whip = .5f, fehler = 1, draengt = .8f, linie = .6f },

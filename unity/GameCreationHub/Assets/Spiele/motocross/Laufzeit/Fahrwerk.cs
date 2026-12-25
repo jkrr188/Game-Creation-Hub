@@ -159,7 +159,7 @@ public class Fahrwerk
             float kurve = 0; if (v > 2)
             {   // Reifen: Bis zur Haftgrenze fährt das Motorrad genau den Bogen, den der Lenker will. Wer mehr verlangt, bringt das Heck zum Rutschen: mit Gas weit, ohne Gas wenig.
                 // Der Winkel hängt immer am Lenker, deshalb fängt sich das Heck beim Loslassen sofort und Gegenlenken wirft es auf die andere Seite
-                float bank = auf && idx >= 0 ? Mathf.Min(Strecke.NEIGUNG, Mathf.Abs(T.pts[idx].k) * 20) * B.schwerkraft : 0; rutsch = Mathf.Max(hand ? .95f : .6f, rutsch - DT * 1.2f);
+                float bank = auf && idx >= 0 ? Mathf.Min(T.bank, Mathf.Abs(T.pts[idx].k) * 20) * B.schwerkraft : 0; rutsch = Mathf.Max(hand ? .95f : .6f, rutsch - DT * 1.2f);
                 float max = (auf ? B.grip + bank : B.grip * .75f) * (1 - .3f * K(gas - .5f, 0, .5f)) * (hand ? .6f : 1) * (1 + .12f * innen) * K(last, .3f, 1.25f) / v, slip = K(Dreh(yaw - hd), -rutsch, rutsch);
                 float drift = K(Mathf.Abs(will) / max - 1, 0, 1) * (hand ? .75f : (.08f + .32f * gas * gas + .12f * brems) * K(1.45f - v * .025f, .5f, 1)), soll = K(will, -max, max) / STEIF + Mathf.Sign(will) * drift;
                 kurve = K(slip * STEIF, -max, max); yv = Mathf.MoveTowards(yv, yv + (K(K(will, -max, max) + (soll - slip) * 7, -3.4f, 3.4f) - yv) * DT * 18, DT * 20); yaw = hd + slip + yv * DT; hd += kurve * DT; schlupf = Mathf.Abs(slip); tempo -= Mathf.Sign(tempo) * Mathf.Max(0, schlupf - .1f) * 10 * DT;

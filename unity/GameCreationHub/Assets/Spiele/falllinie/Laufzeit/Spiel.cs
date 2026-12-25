@@ -108,6 +108,7 @@ namespace Falllinie
             b.Landung += q =>
             {
                 klang.Aufprall(q.aufprall); ruettel = Mathf.Max(ruettel, Mathf.Clamp01(q.aufprall / 8)); wackel = Mathf.Max(wackel, q.aufprall / 22); if (phase != Phase.Fahrt || q.zeit < .4f) return;
+                Figuren.Publikum.Jubel(rad.transform.position, .35f + .12f * q.zeit);
                 string wie = q.note == 2 ? "sauber" : q.daneben < 0 ? "zu kurz" : q.daneben > 0 ? "zu weit" : q.note == 1 ? "" : "harte Landung", art = q.name.Contains(" · ") ? q.name[(q.name.IndexOf(" · ") + 3)..] + " · " : "";
                 Sag($"{art}{q.zeit.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',')} s Airtime{(wie != "" ? " · " + wie : "")}{(q.punkte > 0 ? "  +" + q.punkte : "")}");
             };

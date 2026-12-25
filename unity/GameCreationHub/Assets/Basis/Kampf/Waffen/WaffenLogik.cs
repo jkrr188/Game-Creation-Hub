@@ -65,6 +65,11 @@ namespace Kampf
         {
             string alt = waffen.Count > 0 ? Id : null;
             waffen.Clear();
+            // Die neue Waffe erbt weder Nachladen noch Salve noch eine gehaltene Granate der alten
+            ladeRest = 0;
+            salve = 0;
+            granateGehalten = false;
+            selbstLaden = -1;
             foreach (var id in liste)
                 if (!waffen.Contains(id) && werte(id) != null)
                     waffen.Add(id);
