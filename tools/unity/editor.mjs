@@ -58,30 +58,34 @@ async function schloss(root, signal) {
   }
 }
 
-// Unity bleibt selten ganz stehen (25.12.2026, 20 Minuten ohne CPU und ohne Log-Zeile, vermutlich in seiner Speicherbereinigung). Dann beenden und einmal neu versuchen.
-const STILL_MS = 120000, HAENGT = 'Unity ist zweimal hintereinander stehen geblieben. Versuch es gleich noch einmal.'
+// Unity bleibt manchmal stehen (25.12.2026: 2 von 14 Starts): Burst lädt seine Bibliothek, während die Speicherbereinigung alle Threads anhält, beide warten für immer.
+// Das passiert vor unserem Bau, letzte Log-Zeile ist „Unloading … Unused Serialized files“, dort reicht ein Sechstel der Wartezeit. Dann beenden und neu versuchen.
+const BURST_HAENGER = /Unloading \d+ Unused Serialized files[^\n]*\s*$/, LAEUFE = 3
+const STILL_MS = 120000, HAENGT = 'Unity ist dreimal hintereinander stehen geblieben. Versuch es gleich noch einmal.'
 // Rechenzeit aller Prozesse eines Laufs (Unity, Shader-Compiler …) in Hundertstelsekunden: Map pid → Zeit, null = lässt sich nicht lesen
 function rechenzeit(sitzung) {
   const m = new Map()
   try { for (const p of readdirSync('/proc')) if (/^\d+$/.test(p)) try { const s = readFileSync(`/proc/${p}/stat`, 'utf8'), f = s.slice(s.lastIndexOf(')') + 2).split(' '); if (+f[3] === sitzung) m.set(p, +f[11] + +f[12]) } catch { } } catch { return null }
   return m.size ? m : null
 }
+const logEnde = f => { let fd; try { fd = openSync(f, 'r'); const g = fstatSync(fd).size, b = Buffer.alloc(Math.min(g, 400)); readSync(fd, b, 0, b.length, g - b.length); return b.toString('utf8') } catch { return '' } finally { if (fd !== undefined) closeSync(fd) } }
 // ruft haengt(), wenn stillMs lang weder das Log wächst noch gerechnet wird (unter 3 % eines Kerns) → Funktion zum Aufhören
 function wacheStillstand(pid, log, stillMs, haengt) {
-  const takt = stillMs / 12, groesse = () => { try { return statSync(log).size } catch { return 0 } }
+  const takt = stillMs / 24, groesse = () => { try { return statSync(log).size } catch { return 0 } }
   let cpu = rechenzeit(pid), gr = groesse(), seit = Date.now()
   const uhr = setInterval(() => {
     const c = rechenzeit(pid), g = groesse(); let mehr = 0
     for (const [p, z] of c || []) mehr += Math.max(0, z - (cpu?.get(p) || 0))
     if (!c || g !== gr || mehr > takt / 10 * 0.03) seit = Date.now()
     cpu = c; gr = g
-    if (Date.now() - seit >= stillMs) { clearInterval(uhr); haengt() }
+    const still = Date.now() - seit
+    if (still >= stillMs || (still >= stillMs / 6 && BURST_HAENGER.test(logEnde(log)))) { clearInterval(uhr); haengt() }
   }, takt)
   return () => clearInterval(uhr)
 }
 async function batch(root, args, o) {
   let r = await einLauf(root, args, o)
-  if (r.grund === 'haengt' && !o.signal?.aborted) { console.error('Unity stand still und wurde neu gestartet, Log: Library/Hub/batch-haengt.log'); r = await einLauf(root, args, o) }
+  for (let i = 1; i < LAEUFE && r.grund === 'haengt' && !o.signal?.aborted; i++) { console.error('Unity stand still und wird neu gestartet, Log: Library/Hub/batch-haengt.log'); r = await einLauf(root, args, o) }
   if (r.grund === 'haengt' && o.signal?.aborted) r.grund = 'abgebrochen'
   return r
 }
