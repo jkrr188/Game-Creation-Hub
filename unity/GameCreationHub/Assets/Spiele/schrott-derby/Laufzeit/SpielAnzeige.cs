@@ -38,6 +38,7 @@ namespace Derby
         static string Tausender(int n) => n < 1000 ? n.ToString() : n < 1000000 ? $"{n / 1000}.{n % 1000:000}" : $"{n / 1000000}.{n / 1000 % 1000:000}.{n % 1000:000}";
         static void Kasten(Rect r, Color c)
         {
+            if (Stil.Kleid.Flaeche(r, c)) return;
             GUI.color = c;
             GUI.DrawTexture(r, Texture2D.whiteTexture);
             GUI.color = Color.white;
@@ -52,6 +53,7 @@ namespace Derby
         {
             g.font = dick ? fett : normal;
             g.fontSize = gross;
+            if (Stil.Kleid.Text(r, s, g, c)) return;
             g.normal.textColor = g.hover.textColor = new Color(0, 0, 0, c.a * .6f);
             GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), s, g);
             g.normal.textColor = g.hover.textColor = c;
