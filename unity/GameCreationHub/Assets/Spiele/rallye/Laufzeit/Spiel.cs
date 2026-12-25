@@ -22,6 +22,7 @@ namespace Rallye
         static bool sofortStart; // nach dem Szenenwechsel gleich losfahren
 
         static string Arg(string n) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, n); return i >= 0 ? i + 1 < a.Length ? a[i + 1] : "" : null; }
+        static bool Pruefend => HubPruefung.Aktiv || Arg("-fotos") != null || Arg("-messen") != null || Arg("-probe") != null;
         string Merk(string was) => "pass17-" + variante + "-" + was;
         string GeistPfad => Path.Combine(Application.persistentDataPath, "rallye-geist-" + variante + ".bin");
         void Sag(string s, float t = 1.8f, Color? c = null) { text = s; textZeit = t; textFarbe = c ?? HELL; }
@@ -45,11 +46,17 @@ namespace Rallye
         void OnDestroy() { HubWerte.Geaendert -= HubNeu; }
         void OnDisable() => Gamepad.current?.SetMotorSpeeds(0, 0);
         void Start() { if (T != null) Probelauf(); }
+        /// Fenster gewechselt: anhalten, sonst fährt der Wagen allein weiter
+        void OnApplicationFocus(bool da)
+        {
+            if (!da && !pause && bot == null && phase is Phase.Countdown or Phase.Fahrt && !Pruefend) Halte();
+        }
+        void Halte() { pause = true; knopf = 0; }
 
-        void Menue() { phase = Phase.Menue; pause = false; menueUhr = 0; f.Neustart(); f.Schreibe(ref nun); Uebernimm(ref vor, nun); beifahrer.Still(); bot = null; if (geistWagen) geistWagen.gameObject.SetActive(false); }
+        void Menue() { phase = Phase.Menue; pause = false; Gamepad.current?.SetMotorSpeeds(0, 0); menueUhr = 0; f.Neustart(); f.Schreibe(ref nun); Uebernimm(ref vor, nun); beifahrer.Still(); bot = null; if (geistWagen) geistWagen.gameObject.SetActive(false); }
         void Los(float countdown)
         {
-            f.B = werte; f.Neustart(); f.Schreibe(ref nun); Uebernimm(ref vor, nun); phase = Phase.Countdown; start = countdown; pause = false; rest = 0; textZeit = textZeit2 = 0; hilfe = 10; imZielSeit = 0; wertbar = werte.Wertung; jetzt.Leer(); beifahrer.Still(); ansagen.Neustart(f.s); zeigt = T.Kurven[0]; danach = ansagen.Danach(zeigt); sicht.Zeige(nun, default, 0, kamera, 0, true);
+            f.B = werte; f.Neustart(); f.Schreibe(ref nun); Uebernimm(ref vor, nun); phase = Phase.Countdown; start = countdown; pause = resetTaste = false; rest = 0; textZeit = textZeit2 = 0; hilfe = 10; imZielSeit = 0; wertbar = werte.Wertung; jetzt.Leer(); beifahrer.Still(); ansagen.Neustart(f.s); zeigt = T.Kurven[0]; danach = ansagen.Danach(zeigt); sicht.Zeige(nun, default, 0, kamera, 0, true);
             if (countdown <= 0) phase = Phase.Fahrt;
         }
         void ImZiel()
@@ -115,7 +122,11 @@ namespace Rallye
             if (bot != null && !HubPruefung.Aktiv && Arg("-vorfuehren") != null && Taste(x => x.anyKey.wasPressedThisFrame)) { Menue(); return; }
             if (phase == Phase.Menue) MenueTasten(dt); else if (phase == Phase.Ergebnis) ErgebnisTasten(); else
             {
-                if (Taste(x => x.escapeKey.wasPressedThisFrame || x.pKey.wasPressedThisFrame) || Pad(x => x.startButton.wasPressedThisFrame)) pause = !pause; if (Taste(x => x.rKey.wasPressedThisFrame) || Pad(x => x.buttonEast.wasPressedThisFrame)) resetTaste = true; if (Taste(x => x.nKey.wasPressedThisFrame) || Pad(x => x.selectButton.wasPressedThisFrame)) Los(3);
+                if (Taste(x => x.escapeKey.wasPressedThisFrame || x.pKey.wasPressedThisFrame) || Pad(x => x.startButton.wasPressedThisFrame)) { if (pause) pause = false; else Halte(); }
+                else if (pause) PauseTasten();
+                // Zurücksetzen nur in der Fahrt: In Pause oder Countdown gedrückt, kostete es sonst danach 3 s Strafe
+                else if (phase == Phase.Fahrt && (Taste(x => x.rKey.wasPressedThisFrame) || Pad(x => x.buttonEast.wasPressedThisFrame))) resetTaste = true;
+                if (Taste(x => x.nKey.wasPressedThisFrame) || Pad(x => x.selectButton.wasPressedThisFrame)) Los(3);
             }
             Cursor.visible = pause || regler || phase == Phase.Menue || phase == Phase.Ergebnis; beifahrer.laut = werte.stimme > .5f ? 1 : 0; beifahrer.Schritt(pause); klang.laut = pause ? 0 : phase == Phase.Menue ? .35f : phase == Phase.Ergebnis ? .5f : beifahrer.Spricht ? .62f : .8f; // unter der Ansage wird der Motor etwas leiser
             if (pause) { Gamepad.current?.SetMotorSpeeds(0, 0); return; } if (phase == Phase.Menue) { MenueBild(dt); return; }
@@ -137,7 +148,7 @@ namespace Rallye
         void Zeichne(float t, float dt)
         {
             Mische(t); if (wagen) wagen.Zeige(bild, sicht.Innen, dt); sicht.kopf = werte.kopf; sicht.winkel = werte.sicht; sicht.Zeige(bild, f.v, f.Gier, kamera, dt, false); GeistZeigen(dt); Toene(); textZeit -= dt; textZeit2 -= dt; sprungZeit -= dt; if (sprungZeit < 0) sprungNah = false; if (phase == Phase.Ergebnis) imZielSeit += dt; if (f.Tempo > 3) hilfe -= dt;
-            ruettel = Mathf.Max(0, ruettel - dt * 4); if (Gamepad.current is { } p && bot == null) { float rutsch = Mathf.Max(bild.schlupf[2], bild.schlupf[3]); p.SetMotorSpeeds(Mathf.Clamp01(ruettel + rutsch * .3f), f.luft ? 0 : Mathf.Clamp01(.05f + rutsch * .4f + (variante == 0 ? .12f : .03f) * Mathf.Clamp01(f.Tempo / 30))); }
+            ruettel = Mathf.Max(0, ruettel - dt * 4); if (Gamepad.current is { } p && bot == null) { if (phase == Phase.Ergebnis && f.Tempo < 1) { p.SetMotorSpeeds(0, 0); return; } float rutsch = Mathf.Max(bild.schlupf[2], bild.schlupf[3]); p.SetMotorSpeeds(Mathf.Clamp01(ruettel + rutsch * .3f), f.luft ? 0 : Mathf.Clamp01(.05f + rutsch * .4f + (variante == 0 ? .12f : .03f) * Mathf.Clamp01(f.Tempo / 30))); }
         }
         void Mische(float t)
         {

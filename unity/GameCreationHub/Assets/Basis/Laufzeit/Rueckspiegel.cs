@@ -62,6 +62,8 @@ public class Rueckspiegel : MonoBehaviour
         k.enabled = drin && ((Time.frameCount - versatz) & 1) == 0;
     }
     int versatz;
+    /// Ohne LateUpdate bliebe die Spiegelkamera sonst an und zeichnete jedes Bild
+    void OnDisable() { if (k) k.enabled = false; }
     void OnDestroy() { if (bild) { bild.Release(); Destroy(bild); } if (stoff) Destroy(stoff); }
 
     /// Schneidet die Spiegelfläche aus dem Netz, hebt sie einen Millimeter zum Fahrer hin ab und legt das Bild seitenverkehrt darauf

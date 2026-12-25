@@ -60,6 +60,8 @@ namespace Rallye
             Schneien(dt);
             if (!wagen || !wagen.gezeigt || !wagen.isActiveAndEnabled) return;
 
+            // Nur wenn der Wagen in diesem Bild bewegt wurde: In der Pause staubt nichts weiter
+            wagen.gezeigt = false;
             var s = wagen.stand;
             for (int i = 0; i < 4; i++)
             {

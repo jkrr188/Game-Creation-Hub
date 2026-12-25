@@ -56,11 +56,18 @@ namespace Sternensprung
         void OnDestroy() => HubWerte.Geaendert -= HubNeu;
         void OnDisable() { Gamepad.current?.SetMotorSpeeds(0, 0); Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
 
+        /// Fenster gewechselt: anhalten, sonst läuft die Uhr weiter und Pip steht in der Gefahr
+        void OnApplicationFocus(bool da)
+        {
+            if (!da && !pause && phase == Phase.Lauf && !lauf.fertig && vorspiel == null && !Pruefung) { pause = true; auswahl = 0; }
+        }
+
         // ---------- Level und Ablauf ----------
         /// Level zeigen und ins Menü gehen
         void Waehle(int i)
         {
             bool neu = nr != i || lauf == null;
+            LaubZurueck();
             nr = i;
             for (int k = 0; k < welten.Length; k++) if (welten[k].gameObject.activeSelf != (k == i)) welten[k].gameObject.SetActive(k == i);
             if (neu && Stil.Schalter.Aktuell != Stil.Schalter.REALISTISCH) Stil.Schalter.Melde(welten[i].gameObject);
@@ -229,6 +236,8 @@ namespace Sternensprung
         }
         void LaufTasten()
         {
+            // Regler in der Pause offen: Esc, Start oder B schließen erst die Tafel. Mit dem Gamepad kam man sonst nicht mehr heraus
+            if (pause && regler && (Taste(k => k.escapeKey.wasPressedThisFrame) || Pad(p => p.startButton.wasPressedThisFrame || p.buttonEast.wasPressedThisFrame))) { regler = false; return; }
             if (Taste(k => k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame) || Pad(p => p.startButton.wasPressedThisFrame)) { pause = !pause; auswahl = 0; klang.Spiele("klick"); return; }
             if (pause) PauseTasten();
             else if (Taste(k => k.nKey.wasPressedThisFrame)) Los();

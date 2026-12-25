@@ -12,6 +12,18 @@ namespace Sternensprung
         Baumkrone[] kronen;
         LevelWelt kronenWelt;
 
+        /// Ausgeblendete Bäume wieder zeigen: vor einem Levelwechsel und im Menü, dort läuft LaubFrei nicht
+        void LaubZurueck()
+        {
+            if (kronen == null) return;
+            for (int i = 0; i < kronen.Length; i++)
+            {
+                if (!kronen[i].weg) continue;
+                kronen[i].weg = false;
+                foreach (var r in kronen[i].teile) if (r) r.shadowCastingMode = ShadowCastingMode.On;
+            }
+        }
+
         void LaubFrei(Vector3 auge, Vector3 kopf)
         {
             if (kronenWelt != welten[nr])
