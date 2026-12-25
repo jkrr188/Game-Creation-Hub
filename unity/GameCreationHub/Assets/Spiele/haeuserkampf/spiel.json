@@ -9,13 +9,5 @@
   "programm": "Strasse.Programm",
   "fotos": "Strasse.Bilder",
   "quellen": ["CC0/autos"],
-  "szenen": [
-    { "id": "m1", "szene": "Assets/Spiele/haeuserkampf/Strasse.unity", "nur": ["Assets/Daten/haeuserkampf/strasse-m1.json"] },
-    { "id": "m2", "szene": "Assets/Spiele/haeuserkampf/M2.unity", "nur": ["Assets/Daten/haeuserkampf/strasse-m2.json"] },
-    { "id": "m3", "szene": "Assets/Spiele/haeuserkampf/M3.unity", "nur": ["Assets/Daten/haeuserkampf/strasse-m3.json"] },
-    { "id": "m4", "szene": "Assets/Spiele/haeuserkampf/M4.unity", "nur": ["Assets/Daten/haeuserkampf/strasse-m4.json"] },
-    { "id": "m5", "szene": "Assets/Spiele/haeuserkampf/M5.unity", "nur": ["Assets/Daten/haeuserkampf/strasse-m5.json"] },
-    { "id": "m6", "szene": "Assets/Spiele/haeuserkampf/M6.unity", "nur": ["Assets/Daten/haeuserkampf/strasse-m6.json"] }
-  ],
   "start": "Build/Haeuserkampf/Haeuserkampf"
 }
