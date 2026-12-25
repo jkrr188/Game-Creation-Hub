@@ -382,6 +382,10 @@ namespace Kampf
             if (!Oberkante(an, von, out float oben) || oben - von < .45f || oben - von > 1.4f) return false;
             // Ist oben Luft für den Körper beim Drübersteigen?
             if (Physics.CheckSphere(new Vector3(an.x, oben + RADIUS + .25f, an.z), RADIUS, Ebene.WELT, QueryTriggerInteraction.Ignore)) return false;
+            // Über den unsichtbaren Rand der Karte (Ebene 2) klettert keiner, auch nicht über ein Auto, das mitten darin steht
+            const int RAND = 1 << 2;
+            var brust = Vector3.up * 1.1f;
+            if (Physics.Linecast(p + brust, an + vorn * RADIUS + brust, RAND, QueryTriggerInteraction.Ignore)) return false;
             steigVon = p;
             steigHoch = oben;
             for (float d = .55f; d <= 1.9f; d += .15f)
@@ -389,7 +393,7 @@ namespace Kampf
                 var q = w.point + vorn * (d + RADIUS);
                 // Steht hinter der Deckung eine höhere Wand, geht es nicht durch sie hindurch
                 float luft = oben + RADIUS + .25f;
-                if (Physics.Linecast(new Vector3(an.x, luft, an.z), new Vector3(q.x, luft, q.z), Ebene.WELT, QueryTriggerInteraction.Ignore)) break;
+                if (Physics.Linecast(new Vector3(an.x, luft, an.z), new Vector3(q.x, luft, q.z), Ebene.WELT | RAND, QueryTriggerInteraction.Ignore)) break;
                 float hier = Oberkante(q, von, out float y) ? y : von;
                 if (Mathf.Abs(hier - von) > .3f || !Frei(new Vector3(q.x, hier, q.z))) continue;
                 steigNach = new Vector3(q.x, hier + .03f, q.z);

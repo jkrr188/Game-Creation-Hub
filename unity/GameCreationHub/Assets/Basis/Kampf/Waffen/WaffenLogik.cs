@@ -81,6 +81,13 @@ namespace Kampf
                 }
             platz = Mathf.Max(0, waffen.IndexOf(alt));
             Neu();
+            // Dieselbe Waffe war gerade leer und lud nach: von vorn anfangen, sonst bliebe sie leer (eine Granate käme gar nicht wieder)
+            if (waffen.Count == 0)
+                return;
+            if (Granate)
+                NachGranate();
+            else if (V.magazin <= 0 && V.reserve > 0)
+                selbstLaden = .25f;
         }
 
         /// Werte neu lesen (Aufsatz gewechselt); überzählige Schuss zurück in den Vorrat
