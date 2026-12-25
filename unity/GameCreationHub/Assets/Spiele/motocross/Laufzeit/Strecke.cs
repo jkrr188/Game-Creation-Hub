@@ -115,8 +115,10 @@ public class Strecke
         return f.landeH * Mathf.Pow(Mathf.Max(0, 1 - (v - f.luecke) / f.hang), 1.3f);
     }
 
-    public Strecke()
+    public readonly string id;
+    public Strecke(string id = null)
     {
+        this.id = id ??= Strecken.Aktiv;
         // Sprünge und Gelände hängen voneinander ab (bergab fliegt man weiter, dadurch verschiebt sich die Strecke): ein paar Durchgänge, bis beides passt
         plan = Standard(); float[] unten = null; for (int d = 0; d < 6; d++)
         {

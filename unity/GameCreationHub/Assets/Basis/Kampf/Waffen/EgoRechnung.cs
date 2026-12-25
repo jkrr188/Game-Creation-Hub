@@ -227,6 +227,8 @@ namespace Kampf
             var a = m.aktiv;
             float e = l.zielen * l.zielen * (3 - 2 * l.zielen),
                 frei = 1 - e; // voll im Visier: kein Schwanken → Kimme und Korn bleiben genau auf der Bildmitte
+            if (m.schaft && m.schaft.activeSelf != e < .7f)
+                m.schaft.SetActive(e < .7f);
             var h = m.huefte;
             float px = Mathf.Lerp(h.x, -a.sichtX, e),
                 py = Mathf.Lerp(h.y, -a.sichtY, e),

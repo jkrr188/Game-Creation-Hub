@@ -80,8 +80,11 @@ public static class WaffenNetze
                 return (p, w, h);
             }
         );
-        return stoff[n] = Stoffe.Lit("waffe_netz_" + n, s, 1, n.StartsWith("ar_") || n.StartsWith("dmr") ? new Color(.92f, 1, 1) : new Color(1.8f, 1.8f, 1.8f), 0, 1, 1) /* schwarze Waffen sonst als Loch im Bild */;
+        return stoff[n] = Stoffe.Lit("waffe_netz_" + n, s, 1, Ton(n), 0, 1, 1);
     }
+
+    /// Schwarze Waffen heller, sonst sind sie ein Loch im Bild. Die MP nur wenig: Ihr Lack bekam davon helle Sprenkel wie Stein
+    static Color Ton(string n) => n.StartsWith("ar_") || n.StartsWith("dmr") ? new Color(.92f, 1, 1) : n.StartsWith("mp") ? new Color(1.1f, 1.1f, 1.12f) : new Color(1.8f, 1.8f, 1.8f);
 
     // ---------- Netze ----------
     static List<Glb.Teil> Lies(string id)
@@ -98,6 +101,52 @@ public static class WaffenNetze
             AssetDatabase.AddObjectToAsset(t.mesh, lager);
         }
         return l;
+    }
+
+    /// Trennt alles hinter z ab und gibt es als eigenes Netz zurück. Die Schnittfläche vorn bekommt einen Deckel
+    static Mesh Schnitt(Mesh m, float z)
+    {
+        var p = m.vertices; var n = m.normals; var u = m.uv; var t = m.triangles;
+        var hinten = (p: new List<Vector3>(), n: new List<Vector3>(), u: new List<Vector2>());
+        var vorn = (p: new List<Vector3>(), n: new List<Vector3>(), u: new List<Vector2>());
+        var rand = new List<Vector3>();
+        for (int i = 0; i < t.Length; i += 3)
+            foreach (bool h in new[] { true, false })
+            {
+                // Dreieck an der Ebene kappen (Sutherland-Hodgman), dann als Fächer ablegen
+                var e = new List<(Vector3 p, Vector3 n, Vector2 u)>();
+                for (int k = 0; k < 3; k++)
+                {
+                    int a = t[i + k], b = t[i + (k + 1) % 3];
+                    bool da = p[a].z < z == h, db = p[b].z < z == h;
+                    if (da) e.Add((p[a], n[a], u[a]));
+                    if (da == db) continue;
+                    float q = (z - p[a].z) / (p[b].z - p[a].z);
+                    e.Add((Vector3.Lerp(p[a], p[b], q), Vector3.Lerp(n[a], n[b], q).normalized, Vector2.Lerp(u[a], u[b], q)));
+                    if (h) rand.Add(e[^1].p);
+                }
+                var ziel = h ? hinten : vorn;
+                for (int k = 2; k < e.Count; k++)
+                    foreach (var c in new[] { e[0], e[k - 1], e[k] }) { ziel.p.Add(c.p); ziel.n.Add(c.n); ziel.u.Add(c.u); }
+            }
+        // Deckel: Umriss als weitester Punkt je Winkel um die Mitte, nur der Kasten oben, nicht der Griff darunter
+        var oben = rand.Where(r => r.y > .02f).ToList();
+        var mitte = new Vector3(0, (oben.Min(r => r.y) + oben.Max(r => r.y)) / 2, z);
+        var kreis = oben.GroupBy(r => Mathf.FloorToInt((Mathf.Atan2(r.y - mitte.y, r.x) + Mathf.PI) / (Mathf.PI * 2) * 90)).OrderBy(g => g.Key).Select(g => g.OrderByDescending(r => (r - mitte).sqrMagnitude).First()).ToList();
+        var fleck = u[Array.FindIndex(p, a => a.y > .1f && a.z > 0 && a.z < .1f)];
+        for (int k = 0; k < kreis.Count; k++)
+            foreach (var c in new[] { mitte, kreis[(k + 1) % kreis.Count], kreis[k] }) { vorn.p.Add(c); vorn.n.Add((((c - mitte) * 22) + new Vector3(0, .5f, -.8f)).normalized); vorn.u.Add(fleck + new Vector2(c.x, c.y) * .25f); } // gewölbt, sonst sieht er wie ein Loch aus
+        void Fuelle(Mesh x, (List<Vector3> p, List<Vector3> n, List<Vector2> u) d)
+        {
+            x.Clear();
+            x.indexFormat = IndexFormat.UInt32;
+            x.SetVertices(d.p); x.SetNormals(d.n); x.SetUVs(0, d.u);
+            x.SetTriangles(Enumerable.Range(0, d.p.Count).ToArray(), 0);
+            x.RecalculateTangents(); x.RecalculateBounds(); x.Optimize();
+        }
+        var o = new Mesh { name = m.name + "_schaft" };
+        Fuelle(o, hinten); Fuelle(m, vorn);
+        return o;
     }
 
     static GameObject Teil(string name, Transform eltern, Mesh m, Material mat, ShadowCastingMode schatten)
@@ -145,6 +194,13 @@ public static class WaffenNetze
                     eltern = new GameObject(g).transform;
                     eltern.SetParent(o.transform, false);
                     gruppen[g] = eltern;
+                }
+                if (id == "mp" && t.name.StartsWith("base_") && t.mesh.bounds.min.z < -.3f)
+                {
+                    // Beim Zielen läge der Schaft dicht vor dem Auge: eigenes Teil, die Ansicht blendet es dann aus
+                    var hinten = Schnitt(t.mesh, -.052f);
+                    AssetDatabase.AddObjectToAsset(hinten, lager);
+                    m.schaft = Teil("Schaft", eltern, hinten, Stoff(t.mats[0]), ShadowCastingMode.Off);
                 }
                 var x = Teil(t.name, eltern, t.mesh, Stoff(t.mats[0]), ShadowCastingMode.Off);
                 if (an != "" || ohne != "")
