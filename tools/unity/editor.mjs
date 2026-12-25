@@ -3,7 +3,7 @@
 // Ist das Projekt im Editor offen, arbeitet der offene Editor den Auftrag ab (schnell); sonst startet Unity ohne Fenster (-batchmode).
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync, openSync, readSync, closeSync, fstatSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync, openSync, readSync, closeSync, fstatSync, statSync, readdirSync, copyFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { homedir, setPriority } from 'node:os'
 import { PROJEKT, alteSzenen, beginneSzenen } from './projekt.mjs'
@@ -58,10 +58,38 @@ async function schloss(root, signal) {
   }
 }
 
-// Unity ohne Fenster. → { code, log, abgebrochen, zeit }
-function batch(root, args, { signal, timeout, env = process.env }) {
+// Unity bleibt selten ganz stehen (25.12.2026, 20 Minuten ohne CPU und ohne Log-Zeile, vermutlich in seiner Speicherbereinigung). Dann beenden und einmal neu versuchen.
+const STILL_MS = 120000, HAENGT = 'Unity ist zweimal hintereinander stehen geblieben. Versuch es gleich noch einmal.'
+// Rechenzeit aller Prozesse eines Laufs (Unity, Shader-Compiler …) in Hundertstelsekunden: Map pid → Zeit, null = lässt sich nicht lesen
+function rechenzeit(sitzung) {
+  const m = new Map()
+  try { for (const p of readdirSync('/proc')) if (/^\d+$/.test(p)) try { const s = readFileSync(`/proc/${p}/stat`, 'utf8'), f = s.slice(s.lastIndexOf(')') + 2).split(' '); if (+f[3] === sitzung) m.set(p, +f[11] + +f[12]) } catch { } } catch { return null }
+  return m.size ? m : null
+}
+// ruft haengt(), wenn stillMs lang weder das Log wächst noch gerechnet wird (unter 3 % eines Kerns) → Funktion zum Aufhören
+function wacheStillstand(pid, log, stillMs, haengt) {
+  const takt = stillMs / 12, groesse = () => { try { return statSync(log).size } catch { return 0 } }
+  let cpu = rechenzeit(pid), gr = groesse(), seit = Date.now()
+  const uhr = setInterval(() => {
+    const c = rechenzeit(pid), g = groesse(); let mehr = 0
+    for (const [p, z] of c || []) mehr += Math.max(0, z - (cpu?.get(p) || 0))
+    if (!c || g !== gr || mehr > takt / 10 * 0.03) seit = Date.now()
+    cpu = c; gr = g
+    if (Date.now() - seit >= stillMs) { clearInterval(uhr); haengt() }
+  }, takt)
+  return () => clearInterval(uhr)
+}
+async function batch(root, args, o) {
+  let r = await einLauf(root, args, o)
+  if (r.grund === 'haengt' && !o.signal?.aborted) { console.error('Unity stand still und wurde neu gestartet, Log: Library/Hub/batch-haengt.log'); r = await einLauf(root, args, o) }
+  if (r.grund === 'haengt' && o.signal?.aborted) r.grund = 'abgebrochen'
+  return r
+}
+// Unity ohne Fenster. → { code, log, grund: null | 'abgebrochen' | 'zeit' | 'haengt' }
+function einLauf(root, args, { signal, timeout, env = process.env }) {
   const log = join(hubDir(root), 'batch.log')
   rmSync(log, { force: true })
+  const erster = ersterStart(root) // richtet das Projekt ein und lädt Pakete: dabei darf es lange still sein
   return new Promise(ok => {
     const c = spawn(editorPfad(root, env), ['-batchmode', '-force-vulkan', '-projectPath', join(root, PROJEKT), '-logFile', log, ...args], { cwd: join(root, PROJEKT), env: grafikEnv(env), stdio: 'ignore', detached: true })
     if (c.pid) try { atomar(join(hubDir(root), 'schloss.json'), { pid: process.pid, unity: c.pid }) } catch { }
@@ -70,7 +98,8 @@ function batch(root, args, { signal, timeout, env = process.env }) {
     let grund = null, fertig = false
     const toete = g => { grund ??= g; try { process.kill(-c.pid, 'SIGTERM') } catch { } setTimeout(() => { if (!fertig) try { process.kill(-c.pid, 'SIGKILL') } catch { } }, 8000).unref() }
     const stop = () => toete('abgebrochen'), uhr = setTimeout(() => toete('zeit'), timeout)
-    const ende = code => { if (fertig) return; fertig = true; clearTimeout(uhr); signal?.removeEventListener('abort', stop); let t = ''; try { t = readFileSync(log, 'utf8') } catch { } ok({ code, log: t, grund }) }
+    const ruhe = !c.pid || erster ? () => { } : wacheStillstand(c.pid, log, Number(env.SPIELWERK_STILL_MS) || STILL_MS, () => { try { copyFileSync(log, join(hubDir(root), 'batch-haengt.log')) } catch { } toete('haengt') })
+    const ende = code => { if (fertig) return; fertig = true; clearTimeout(uhr); ruhe(); signal?.removeEventListener('abort', stop); let t = ''; try { t = readFileSync(log, 'utf8') } catch { } ok({ code, log: t, grund }) }
     if (signal?.aborted) stop(); signal?.addEventListener('abort', stop, { once: true })
     c.on('error', () => ende(-1)); c.on('close', ende)
   })
@@ -142,7 +171,7 @@ export async function auftrag(root, { art, spiel = null, nurSzene = null }, { si
       if (offen) return erg({ meldung: 'Dieses Spiel lässt sich nur bei geschlossenem Unity-Editor bauen.' })
       const lauf = async (...m) => {
         const r = await batch(root, ['-quit', '-executeMethod', ...m], { signal, timeout, env }), fehler = logFehler(r.log)
-        return { log: r.log, wie: fehler.length ? 'nichts' : r.grund || r.code !== 1 ? 'abbruch' : 'fehler', err: r.grund ? { meldung: r.grund === 'zeit' ? 'Der Bau hat zu lange gedauert.' : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' } : r.code !== 0 ? { meldung: logGrund(r.log), fehler } : null }
+        return { log: r.log, wie: fehler.length ? 'nichts' : r.grund || r.code !== 1 ? 'abbruch' : 'fehler', err: r.grund ? { meldung: r.grund === 'zeit' ? 'Der Bau hat zu lange gedauert.' : r.grund === 'haengt' ? HAENGT : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' } : r.code !== 0 ? { meldung: logGrund(r.log), fehler } : null }
       }
       // Mehrere Szenen: nur die bauen, die sich geändert haben (szene ohne Angabe = alle). Ist alles Material da, bekommen auch zuletzt übersprungene eine neue Chance
       const alt = art === 'szene' ? spiel.szenen.length ? spiel.szenen.map(s => s.id) : ['szene'] : alteSzenen(root, spiel, !hinweise.length), dran = nurSzene ? alt.filter(s => s === nurSzene) : alt
@@ -171,7 +200,7 @@ export async function auftrag(root, { art, spiel = null, nurSzene = null }, { si
     }
     const datei = join(dir, 'batch-auftrag.json'); atomar(datei, a)
     const r = await batch(root, ['-executeMethod', 'Basis.Hub.Editor.HubWerkzeug.Batch', '-hubAuftrag', datei], { signal, timeout, env })
-    if (r.grund) return erg({ meldung: r.grund === 'zeit' ? 'Unity hat zu lange gebraucht.' : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' })
+    if (r.grund) return erg({ meldung: r.grund === 'zeit' ? 'Unity hat zu lange gebraucht.' : r.grund === 'haengt' ? HAENGT : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' })
     const e = lies(); if (e) return e
     const f = logFehler(r.log)
     return erg({ meldung: f.length ? 'Der Code hat Fehler.' : r.code === -1 ? 'Unity ließ sich nicht starten.' : logGrund(r.log), fehler: f })

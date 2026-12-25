@@ -236,6 +236,12 @@ try {
   { const m = `${P}/Library/Hub/szenen-hub-selbsttest-eigen.json`, j = JSON.parse(readFileSync(m, 'utf8')); writeFileSync(m, JSON.stringify({ ...j, fehlt: { b: Date.now() - 31 * 60000 } })); const spaet = alt(); writeFileSync(m, JSON.stringify(j)); await spaeter('NurB'); check(spaet === 'b' && alt() === 'b', 'Material fehlt: neuer Versuch nach 30 Minuten oder nach einer Änderung') }
   await baue(); check((await verlauf()).some(m => m.project === eid && /^Nicht neu gebaut: Ort b/.test(m.text || '')) && !(await eigen()).veraltet, 'Material fehlt: der Dienst sagt es im Chat')
   fake(); await spaeter('NurB'); await baue(); check(existsSync(EIGEN + '/B.unity') && !(await eigen()).veraltet, 'Material wieder da: Szene wird gebaut')
+  // Unity bleibt stehen (kein Log, keine Rechenzeit): beenden und einmal neu versuchen
+  { const db = `${P}/Library/ArtifactDB`, neu = !existsSync(db), log = `${P}/Library/Hub/batch-haengt.log`; if (neu) writeFileSync(db, ''); const steh = async n => { fake({ haengt: n }); rmSync(ulog, { force: true }); process.env.SPIELWERK_STILL_MS = UENV.SPIELWERK_STILL_MS = '1200'; const r = await eh('szene', eid); delete UENV.SPIELWERK_STILL_MS; delete process.env.SPIELWERK_STILL_MS; return { ...r, laeufe: aufrufe() } }
+    const eins = await steh(1); check(eins.code === 0 && eins.laeufe === 2 && !alt() && existsSync(EIGEN + '/B.unity'), `Unity steht still: neu gestartet, dann fertig (${eins.laeufe} Läufe)`)
+    const zwei = await steh(2); check(zwei.code !== 0 && zwei.laeufe === 2 && /zweimal hintereinander stehen geblieben/.test(zwei.out) && alt() === 'a,b', `Unity steht zweimal still: klare Meldung statt endlos (${zwei.laeufe} Läufe)`)
+    fake({ szeneMs: 0 }); if (neu) rmSync(db); rmSync(log, { force: true }) }
+  fake(); await baue()
   // Quellen unter Assets/Daten, als Datei und als Ordner
   mkdirSync(FREMD + '/insel/tief', { recursive: true }); for (const f of ['m1.json', 'insel/tief/a.json']) writeFileSync(`${FREMD}/${f}`, '{}')
   { const j = JSON.parse(readFileSync(EIGEN + '/spiel.json', 'utf8')), D = 'Assets/Daten/hub-selbsttest/'; j.quellen = [D + 'm1.json', 'Assets/Daten/../Spiele/x.json', '../x.json']; j.szenen[1].nur.push(D + 'insel'); writeFileSync(EIGEN + '/spiel.json', JSON.stringify(j)) }
