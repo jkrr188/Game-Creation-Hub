@@ -112,6 +112,9 @@ public partial class Motocross : MonoBehaviour
     // ---------- Aufbau ----------
     void Awake()
     {
+        // Der Pfad der Szene ist eindeutig, das Feld gilt für kopierte oder umbenannte Szenen
+        var ausSzene = Array.Find(Strecken.Alle, s => s.szene == gameObject.scene.path);
+        if (ausSzene != null) strecke = ausSzene.id;
         if (!string.IsNullOrEmpty(strecke)) Strecken.Aktiv = strecke;
         T = new Strecke();
         bool pruefung = HubPruefung.Aktiv, test = Hat("-fotos") || Hat("-messen");
@@ -184,7 +187,13 @@ public partial class Motocross : MonoBehaviour
         int stufe = menue.stand.stufe;
         if (l.gegner > 0) feld = new Feld(T, werte, b, l.gegner, stufe, l.modus == Modus.Rennen ? l.runden : 0) { Beruehrung = BeiBeruehrung };
         var geist = l.modus == Modus.Geist ? Geist.Lade(GeistDatei, T.L) : null;
-        if (geist is { Da: true }) geistFahrer = new GeistFahrer(rad, geistStoff);
+        if (geist is { Da: true })
+        {
+            // Nach einem Sturz liegt der Fahrer neben dem Motorrad: erst aufsetzen, dann kopieren
+            b.Neustart();
+            fahrer.Zeige(Lage.Von(b), Fahrwerk.DT);
+            geistFahrer = new GeistFahrer(rad, geistStoff);
+        }
         rennen = new Rennen(l, stufe, b, feld, geist);
         rennen.Los += BeiLos;
         rennen.Fertig += BeiZiel;
@@ -445,6 +454,7 @@ public partial class Motocross : MonoBehaviour
             if (noch != letzteAmpel && noch > 0) toene.Ampel();
             letzteAmpel = noch;
             rennen.Ampel();
+            feld?.Warten();
             b.drehzahl = Mathf.Lerp(b.drehzahl, .2f + .6f * Mathf.Max(0, ein.gas), .1f);
             return;
         }
@@ -467,10 +477,10 @@ public partial class Motocross : MonoBehaviour
         rad.Zeige(bild, dt);
         fahrer.ego = ego;
         fahrer.Zeige(bild, dt);
-        feld?.Zeige(t, dt);
         gatter?.Zeige(dt);
         if (rueckblick) kam.BlickZurueck(bild, (Rennen.AMPEL - rennen.ampel) / (Rennen.AMPEL - .9f));
         else kam.Zeige(bild, dt, rennen.front != null && rennen.phase == Phase.Start && rennen.ampel > .85f);
+        feld?.Zeige(t, dt);
         geistFahrer?.Zeige(rennen.geist, rennen.phase == Phase.Start ? 0 : rennen.zeit + rennen.seitZiel, dt, kamera.transform.position);
         if (sturm != null)
         {

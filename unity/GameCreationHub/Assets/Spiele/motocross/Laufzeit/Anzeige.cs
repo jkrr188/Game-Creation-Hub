@@ -184,6 +184,8 @@ namespace Mx
             if (meldung is { } m)
             {
                 float an = Mathf.Clamp01(m.zeit * 4) * Mathf.Clamp01((m.dauer - m.zeit) * 14), y = 236 - 10 * (1 - Mathf.Clamp01((m.dauer - m.zeit) * 9));
+                float breit = Mathf.Max(Zeichner.Breite(m.gross, 62, Schnitt.Fett), Zeichner.Breite(m.klein, 28, Schnitt.Halbfett)) + 260;
+                Zeichen.Form("schein", new Rect(B / 2 - breit / 2, y - 80, breit, 210), Zeichen.ERDE.Mit(.62f * an));
                 Zeichner.Text(B / 2, y, m.gross, 62, m.farbe.Mit(an), Schnitt.Fett, Rand.Mitte, true);
                 Zeichner.Text(B / 2, y + 52, m.klein, 28, Zeichen.GELB.Mit(an), Schnitt.Halbfett, Rand.Mitte, true);
             }
@@ -197,14 +199,14 @@ namespace Mx
         void Ampel(float x)
         {
             int noch = Mathf.CeilToInt(r.ampel);
-            float teil = r.ampel - Mathf.Floor(r.ampel), y = 150;
+            const float y = 110;
             for (int i = 0; i < 3; i++)
             {
                 float lx = x + (i - 1) * 74;
                 Zeichen.Kreis(lx, y, 28, Zeichen.ERDE.Mit(.72f));
                 Zeichen.Kreis(lx, y, 20, 3 - noch >= i ? Zeichen.ROT : Zeichen.PAPIER.Mit(.16f));
             }
-            Zeichner.Text(x, y + 104, noch.ToString(), 104 + 26 * teil * teil, Zeichen.PAPIER, Schnitt.Fett, Rand.Mitte, true);
+            Zeichen.Tafel(new Rect(x - 60, y + 46, 120, 134), noch.ToString(), Zeichen.GELB, Zeichen.TINTE);
         }
     }
 }

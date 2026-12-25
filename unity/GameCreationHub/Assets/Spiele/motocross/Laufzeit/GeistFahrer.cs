@@ -9,6 +9,7 @@ namespace Mx
         readonly Motorrad rad;
         readonly Fahrer fahrer;
 
+        /// Der Fahrer muss auf der Vorlage sitzen (nicht gestürzt sein).
         /// stoff = halb durchsichtiges Material aus MotocrossGeist (Editor). Fehlt es, fährt der Geist deckend hellblau
         public GeistFahrer(Motorrad vorlage, Material stoff)
         {
@@ -33,8 +34,17 @@ namespace Mx
             Sichtbar(false);
         }
 
-        public void Sichtbar(bool an) { if (rad.gameObject.activeSelf != an) rad.gameObject.SetActive(an); }
-        public void Weg() => Object.Destroy(rad.gameObject);
+        // Bei einem Sturz löst sich der Fahrer vom Motorrad (Fahrer.cs), deshalb immer beide
+        public void Sichtbar(bool an)
+        {
+            if (rad.gameObject.activeSelf != an) rad.gameObject.SetActive(an);
+            if (fahrer.gameObject.activeSelf != an) fahrer.gameObject.SetActive(an);
+        }
+        public void Weg()
+        {
+            Object.Destroy(fahrer.gameObject);
+            Object.Destroy(rad.gameObject);
+        }
 
         /// auge = Kamera: Direkt vor der Linse würde er das ganze Bild färben
         public void Zeige(Geist g, float t, float dt, Vector3 auge)

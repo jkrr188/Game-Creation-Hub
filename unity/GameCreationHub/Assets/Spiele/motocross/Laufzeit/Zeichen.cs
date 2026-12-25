@@ -13,7 +13,7 @@ namespace Mx
         public static Color Matt => PAPIER.Mit(.74f);
         static readonly Dictionary<string, Texture2D> formen = new();
 
-        /// tafel = Startnummerntafel (oben breit, unten schmal) · kreis · ring
+        /// tafel = Startnummerntafel (oben breit, unten schmal) · kreis · schein (weicher dunkler Fleck hinter Schrift)
         public static void Form(string name, Rect r, Color c)
         {
             if (Event.current.type != EventType.Repaint || c.a <= .002f) return;
@@ -53,7 +53,7 @@ namespace Mx
                 switch (name)
                 {
                     case "kreis": return r < .96f ? 1 : 0;
-                    case "ring": return r < .96f && r > .74f ? 1 : 0;
+                    case "schein": { float k = Mathf.Clamp01(1 - r); return k * k * (3 - 2 * k); }
                     default:
                         // Tafel: gerade Oberkante mit runden Ecken, zur Unterkante hin schmaler
                         float halb = Mathf.Lerp(.60f, .97f, Mathf.Clamp01((y + 1) / 1.25f)), ax = Mathf.Abs(x), ecke = .22f;

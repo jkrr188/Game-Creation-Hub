@@ -23,6 +23,8 @@ namespace Mx
         string freieStrecke = "heide";
         float auf;
         int vorwahl = -1;
+        /// Seite gewechselt, aber noch nicht gezeichnet: Die Felder in Bedienung gehören noch zur alten
+        bool frisch;
         const float X = 110;
 
         // Ergebnis der letzten Fahrt
@@ -36,13 +38,14 @@ namespace Mx
         {
             seite = s;
             auf = 0;
+            frisch = true;
             vorwahl = s == Seite.Karriere ? Kampagne.Nummer(wahl) : s == Seite.Frei ? Array.FindIndex(Strecken.Alle, x => x.id == freieStrecke) : 0;
             Bedienung.Leere();
         }
         /// Nach Bedienung.Beende: Auf einer neuen Seite ist gleich ein Feld gewählt, Enter wirkt also sofort. Die Maus übernimmt, sobald sie sich bewegt
         public void Vorwaehlen()
         {
-            if (vorwahl < 0 || seite == Seite.Keine || Event.current.type != EventType.Repaint) return;
+            if (vorwahl < 0 || frisch || seite == Seite.Keine || Event.current.type != EventType.Repaint) return;
             for (int i = 0; i <= vorwahl; i++) Bedienung.Bewege(0, 1);
             vorwahl = -1;
         }
@@ -77,6 +80,7 @@ namespace Mx
         public void Zeichne(float dt)
         {
             auf = Mathf.Min(1, auf + dt * 5);
+            frisch = false;
             switch (seite)
             {
                 case Seite.Start: Titel(); break;

@@ -91,6 +91,8 @@ namespace Mx
             w.punkte = (int)Math.Round(summe * faktor);
             if (faktor != 1) w.Neu("Stufe " + Kampagne.Stufen[stufe].name, "×" + faktor.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ','), w.punkte - summe);
             w.sterne = !e.geschafft ? 0 : summe >= l.par ? 3 : summe >= .6f * l.par ? 2 : 1;
+            // Ohne Podest gibt es im Rennen nur einen Stern, auch bei lauter perfekten Landungen
+            if (l.modus == Modus.Rennen && e.platz > 3) w.sterne = Math.Min(w.sterne, 1);
             return w;
         }
         void Verfehlt(Lauf l, Ergebnis e)

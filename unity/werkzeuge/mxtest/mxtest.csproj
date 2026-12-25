@@ -14,7 +14,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs"/>
-    <Compile Include="$(Quelle)Strecke.cs;$(Quelle)Strecken.cs;$(Quelle)Fahrwerk.cs;$(Quelle)Bewuchs.cs;$(Quelle)Feld.cs"/>
+    <Compile Include="$(Quelle)Strecke.cs;$(Quelle)Strecken.cs;$(Quelle)Fahrwerk.cs;$(Quelle)Bewuchs.cs;$(Quelle)Feld.cs;$(Quelle)Rivale.cs"/>
     <Compile Include="$(Hier)Kampagne.cs;$(Hier)Wertung.cs;$(Hier)Spielstand.cs;$(Hier)Flow.cs;$(Hier)Front.cs;$(Hier)Geist.cs;$(Hier)Rennen.cs"/>
   </ItemGroup>
 </Project>

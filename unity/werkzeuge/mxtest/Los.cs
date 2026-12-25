@@ -39,6 +39,8 @@ static class Los
         var mitte = Wertung.Rechne(r, 1, new Ergebnis { geschafft = true, platz = 3, gesamt = 5, zeit = soll * 1.02f, perfekt = 10 });
         var hinten = Wertung.Rechne(r, 1, new Ergebnis { geschafft = true, platz = 5, gesamt = 5, zeit = soll * 1.3f, perfekt = 2 });
         Pruef(sieg.sterne == 3 && mitte.sterne == 2 && hinten.sterne == 1, $"Rennen: Sieg {sieg.punkte} P 3 Sterne, Platz 3 {mitte.punkte} P 2 Sterne, Letzter {hinten.punkte} P 1 Stern (sind {sieg.sterne}/{mitte.sterne}/{hinten.sterne})");
+        var fuenfter = Wertung.Rechne(r, 1, new Ergebnis { geschafft = true, platz = 5, gesamt = 5, zeit = soll * .98f, perfekt = 36 });
+        Pruef(fuenfter.sterne == 1, $"Letzter mit perfekten Landungen bekommt nur einen Stern ({fuenfter.punkte} P)");
         var ab = Wertung.Rechne(r, 1, new Ergebnis { geschafft = false, grund = "Abgebrochen", zeit = 20 });
         Pruef(ab.sterne == 0 && ab.punkte == 0, "Abgebrochenes Rennen gibt nichts");
         var profi = Wertung.Rechne(r, 2, new Ergebnis { geschafft = true, platz = 3, gesamt = 5, zeit = soll * 1.02f, perfekt = 10 });
@@ -97,14 +99,13 @@ static class Los
         Pruef(zeit > 0 && zeit < soll * 1.1f && zeit > soll * .85f, $"{T.id}: ungenauer Bot fährt {zeit:0.0} s, gute Runde ist mit {soll:0} s angesetzt ({T.L:0} m)");
     }
 
-    /// Fahrerfeld. Solange Feld.cs noch keine Fahrer hat, fahren hier einfache Bots mit
+    /// Ein Event mit Bot auf dem Platz des Spielers, so abgearbeitet wie in Motocross.Rechne
     class Probe
     {
         public Fahrwerk b;
         public Feld feld;
         public Rennen r;
         public Bot bot;
-        readonly List<(Rivale r, Bot b)> eigene = new();
         /// Fahrer ab dieser Rennzeit stehen lassen
         public Func<float, bool> steht = _ => false;
         public Action<Fahrwerk, float> extra;
@@ -114,20 +115,7 @@ static class Los
             var w = new MotorradWerte();
             b = new Fahrwerk(T, w);
             bot = new Bot(b, grob, 5);
-            if (l.gegner > 0)
-            {
-                int runden = l.modus == Modus.Rennen ? l.runden : 0;
-                feld = new Feld(T, w, b, l.gegner, stufe, runden);
-                if (feld.alle.Count == 0) for (int i = 0; i < l.gegner; i++)
-                {
-                    var g = new Rivale { name = "Bot " + (i + 1), nummer = 10 + i, b = new Fahrwerk(T, w.Kopie()) };
-                    g.b.B.leistung *= .9f - .05f * i;
-                    int soll = runden;
-                    g.b.Runde += _ => { if (soll > 0 && g.b.runde > soll && !g.imZiel) { g.imZiel = true; g.zielzeit = g.b.gesamt; } };
-                    feld.alle.Add(g);
-                    eigene.Add((g, new Bot(g.b, true, i + 2)));
-                }
-            }
+            if (l.gegner > 0) feld = new Feld(T, w, b, l.gegner, stufe, l.modus == Modus.Rennen ? l.runden : 0);
             r = new Rennen(l, stufe, b, feld, geist);
             b.Landung += r.flow.Landung;
         }
@@ -136,9 +124,8 @@ static class Los
             int n = 0;
             for (; n < sek * 60 && r.phase != Phase.Ziel; n++)
             {
-                if (r.phase == Phase.Start) { r.Ampel(); continue; }
+                if (r.phase == Phase.Start) { r.Ampel(); feld?.Warten(); continue; }
                 b.Schritt(steht(r.zeit) ? new Steuer { gas = -1 } : bot.Denk());
-                foreach (var (g, kopf) in eigene) if (!g.raus) g.b.Schritt(kopf.Denk());
                 feld?.Schritt();
                 extra?.Invoke(b, r.zeit);
                 r.Schritt();

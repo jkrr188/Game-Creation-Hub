@@ -18,29 +18,28 @@ public partial class Motocross
 
     List<Blick> Blicke()
     {
-        var spruenge = T.teile.Where(f => f.art == "sprung").ToList();
-        // Andere Strecken haben andere Sprünge: Dann nimmt das Bild den Sprung an derselben Stelle der Reihe
-        float Bei(string name, int nr, float m) => (T.teile.Find(f => f.name == name) ?? spruenge[nr % spruenge.Count]).s + m;
-        float kurve = T.pts.First(p => p.k != 0).s, wellen = (T.teile.Find(f => f.art == "wellen") ?? spruenge[0]).s;
+        // Namen der Sprünge gelten nur für eine Strecke, Rollen für alle (siehe Streckenplan)
+        float Bei(string rolle, float m) => T.Rolle(rolle).s + m;
+        float kurve = T.pts.First(p => p.k != 0).s;
         var o = new List<Blick>();
         void Neu(string name, float s, float fov = 0, Vector3 ab = default) => o.Add(new Blick { name = name, s = s, fov = fov, ab = ab });
         Neu("start", T.Start + 14);
-        Neu("sprung", Bei("Whip-Table", 3, 25), 42, new(7.5f, .2f, 5.5f));
-        Neu("strecke", Bei("Whip-Table", 3, -8));
+        Neu("sprung", Bei("tisch", 25), 42, new(7.5f, .2f, 5.5f));
+        Neu("strecke", Bei("tisch", -8));
         Neu("anlieger", kurve + 16, 45, new(-5, 1.6f, 6));
         Neu("nah", T.Start + 34, 42, new(2.4f, .9f, 1.3f));
-        Neu("landung", Bei("Weitsprung", 10, 62));
-        Neu("wellen", wellen + 12, 45, new(4.2f, .9f, 1.5f));
-        Neu("sturz", Bei("Klippe", 2, 60), 62, new(6, 2.2f, 4));
-        Neu("oben", Bei("Holeshot", 0, 26), 55, new(-26, 22, -34));
+        Neu("landung", Bei("weit", 62));
+        Neu("wellen", Bei("wellen", 12), 45, new(4.2f, .9f, 1.5f));
+        Neu("sturz", Bei("klippe", 60), 62, new(6, 2.2f, 4));
+        Neu("oben", Bei("erster", 26), 55, new(-26, 22, -34));
         Neu("hinten", T.Start + 30, 50, new(-1.6f, 1.5f, -2.6f));
-        Neu("ego-ebene", Bei("Vollgas-Sprung", 9, -22), -1);
-        Neu("ego-sprung", Bei("Klippe", 2, 38), -1);
-        Neu("ego-landung", Bei("Klippe", 2, 72), -1);
+        Neu("ego-ebene", Bei("gross", -22), -1);
+        Neu("ego-sprung", Bei("klippe", 38), -1);
+        Neu("ego-landung", Bei("klippe", 72), -1);
         Neu("ego-kurve", kurve + 20, -1);
-        Neu("ego-wheelie", Bei("Weitsprung", 10, -4), -1);
-        Neu("ego-whip", Bei("Whip-Table", 3, 44), -1);
-        Neu("whip", Bei("Whip-Table", 3, 44), 46, new(5.5f, .4f, 6.5f));
+        Neu("ego-wheelie", Bei("weit", -4), -1);
+        Neu("ego-whip", Bei("tisch", 44), -1);
+        Neu("whip", Bei("tisch", 44), 46, new(5.5f, .4f, 6.5f));
         return o;
     }
 
