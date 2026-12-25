@@ -98,7 +98,7 @@ public class Strecke
         return f.landeH * Mathf.Pow(Mathf.Max(0, 1 - (v - f.luecke) / f.hang), 1.3f);
     }
 
-    public readonly string id; readonly Streckenplan vorlage;
+    public readonly string id; public readonly Streckenplan vorlage;
     public Strecke(string id = null)
     {
         this.id = id ??= Strecken.Aktiv; vorlage = Streckenplan.Fuer(id); W = vorlage.breite; bank = vorlage.bank; steilrand = vorlage.steilrand; auslauf = vorlage.auslauf;

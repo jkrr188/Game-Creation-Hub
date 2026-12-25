@@ -27,6 +27,7 @@ public class Streckenplan
     public float breite = 6, bank = Strecke.NEIGUNG, steilrand = 2.2f, auslauf = Strecke.AUSLAUF; // halbe Fahrbahn, stärkste Querneigung, Wand außen am Anlieger, freie Strecke nach dem letzten Sprung einer Geraden
     public float richtung; // Himmelsrichtung der ersten Geraden in Grad, dreht die ganze Runde
     public bool achsen; // Runde über Geraden in Nord-Süd- und Ost-West-Richtung schließen statt über Paare
+    public int lagerSeite = -1; public float lagerBei; // Fahrerlager: −1 links, 1 rechts neben der Bahn, so viele Meter hinter dem Start
     public Gelaendekern kern; // null = Hügel der Waldheide
 
     public static Streckenplan Fuer(string id) => id switch { "grube" => Grube(), "wald" => Wald(), _ => Heide() };
@@ -67,44 +68,44 @@ public class Streckenplan
     /// Lehmgrube: zwei gleiche Hälften aus langer Geraden, engem Anlieger, hinunter in den Kessel, Gegenkurve und wieder heraus. Kurze Sprünge im Takt
     static Streckenplan Grube() => new()
     {
-        breite = 7, bank = .55f, steilrand = 2.6f, auslauf = 28, kern = new Grubenkern(),
+        breite = 7, bank = .55f, steilrand = 2.6f, auslauf = 28, lagerBei = 118, kern = new Grubenkern(),
         teile = new[]
         {
             P("lang", 0, Tor(), S("Erdrutsch", 45, 13, 1.9f, 2.4f, true), S("Takt 1", 20, 10, 1.3f, 1.8f, true), S("Takt 2", 18, 10, 1.2f, 1.8f, true)),
             K('R', 140, 27),
-            P("runter", 0, S("Grubensprung", 24, 13, 2.2f, 2.8f, true), S("Takt 3", 20, 10, 1.3f, 1.8f, true)),
+            P("runter", 0, S("Grubensprung", 32, 13, 2.2f, 2.8f, true), S("Takt 3", 20, 10, 1.3f, 1.8f, true)),
             K('L', 100, 28),
-            P("rauf", 0, S("Kante", 22, 12, 1.9f, 3f, true), Wellen("Baggerwellen", 14, 3, 13, .55f)),
+            P("rauf", 0, S("Kante", 30, 12, 1.9f, 3f, true), Wellen("Baggerwellen", 14, 5, 13, .55f)),
             K('R', 140, 27),
-            P("lang", 1, S("Roter Riese", 36, 16, 3f, 3.6f, true), S("Takt 4", 24, 10, 1.3f, 1.8f, true), S("Takt 5", 18, 10, 1.2f, 1.8f, true)),
+            P("lang", 1, S("Roter Riese", 50, 16, 3f, 3.6f, true), S("Takt 4", 24, 10, 1.3f, 1.8f, true), S("Takt 5", 18, 10, 1.2f, 1.8f, true)),
             K('R', 140, 27),
-            P("runter", 1, S("Lehmflug", 24, 12, 2f, 2.6f, true), S("Takt 6", 20, 10, 1.3f, 1.8f, true)),
+            P("runter", 1, S("Lehmflug", 32, 12, 2f, 2.6f, true), S("Takt 6", 20, 10, 1.3f, 1.8f, true)),
             K('L', 100, 28),
-            P("rauf", 1, S("Raus hier", 24, 13, 2.1f, 3f, true), S("Takt 7", 20, 10, 1.3f, 1.8f, true)),
+            P("rauf", 1, S("Raus hier", 32, 13, 2.1f, 3f, true), S("Takt 7", 20, 10, 1.3f, 1.8f, true)),
             K('R', 140, 27),
             Frei(40, "lang", 0),
         },
         rollen = new() { ["erster"] = "Erdrutsch", ["tisch"] = "Roter Riese", ["klippe"] = "Kante", ["gross"] = "Grubensprung", ["wald"] = "Takt 1", ["weit"] = "Lehmflug", ["ziel"] = "Raus hier", ["wellen"] = "Baggerwellen" },
     };
 
-    /// Nasser Waldkessel: bergauf mit zwei Step-ups, weite Kehre, schräg hinunter, viele Wellen quer durch den Grund, bergab der große Sprung
+    /// Nasser Waldkessel: bergauf mit zwei Step-ups, weite Linkskehre, schräg zurück, viele Wellen quer durch den Grund, bergab der große Sprung
     static Streckenplan Wald() => new()
     {
-        breite = 6.5f, bank = .5f, auslauf = 28, kern = new Waldkern(), 
+        breite = 6.5f, bank = .5f, auslauf = 28, richtung = 90, lagerSeite = 1, lagerBei = 118, kern = new Waldkern(),
         teile = new[]
         {
             P("lang", 0, Tor(), S("Wurzelsprung", 44, 13, 1.8f, 2.8f, true), S("Hochstand", 26, 14, 2.2f, 3.6f, true), Wellen("Wurzelwellen", 18, 3, 14, .6f)),
-            K('R', 140, 28),
-            P("schraeg", 0, S("Schneise", 24, 13, 2.2f, 2.7f, true), Wellen("Hohlweg", 16, 4, 14, .6f)),
-            K('L', 100, 28),
-            P("quer", 0, Wellen("Kesselwellen", 22, 6, 14, .6f)),
-            K('R', 140, 28),
+            K('L', 150, 27),
+            P("schraeg", 0, S("Schneise", 40, 13, 2.2f, 2.7f, true)),
+            K('R', 90, 27),
+            P("quer", 0, S("Windwurf", 32, 12, 1.8f, 2.4f, true), Wellen("Kesselwellen", 18, 9, 14, .62f)),
+            K('L', 120, 27),
             P("lang", 1, S("Baumwipfel", 30, 16, 2.8f, 3.4f, true), S("Farnhüpfer", 22, 11, 1.4f, 2f, true), S("Moosbuckel", 20, 10, 1.2f, 1.8f, true)),
-            K('R', 140, 28),
-            P("schraeg", 1, S("Kesselrand", 24, 13, 2f, 3f, true), S("Windwurf", 20, 10, 1.3f, 1.9f, true)),
-            K('L', 100, 28),
-            P("quer", 1, S("Nebelflug", 22, 12, 1.8f, 2.4f, true), S("Lichtung", 20, 10, 1.3f, 1.8f, true)),
-            K('R', 140, 28),
+            K('L', 150, 27),
+            P("schraeg", 1, S("Kesselrand", 40, 13, 2f, 3f, true)),
+            K('R', 90, 27),
+            P("quer", 1, S("Nebelflug", 24, 12, 1.8f, 2.4f, true), S("Lichtung", 22, 10, 1.3f, 1.8f, true), Wellen("Hohlweg", 14, 2, 14, .6f)),
+            K('L', 120, 27),
             Frei(40, "lang", 0),
         },
         rollen = new() { ["erster"] = "Wurzelsprung", ["tisch"] = "Baumwipfel", ["klippe"] = "Hochstand", ["gross"] = "Schneise", ["wald"] = "Farnhüpfer", ["weit"] = "Kesselrand", ["ziel"] = "Nebelflug", ["wellen"] = "Kesselwellen" },
@@ -140,6 +141,12 @@ public abstract class Gelaendekern
         }
         return tief > 0 ? Mathf.Sqrt(d) : -Mathf.Sqrt(d);
     }
+    /// Kanten der Hülle mit Außenrichtung und der Außenrichtung der nächsten Kante. Hülle läuft gegen den Uhrzeiger (von oben, x rechts, z oben)
+    public IEnumerable<(Vector2 a, Vector2 b, float nx, float nz, float mx, float mz)> Kanten()
+    {
+        int n = hx.Length; (float x, float z) N(int i) { i %= n; int j = (i + 1) % n; float ex = hx[j] - hx[i], ez = hz[j] - hz[i], l = Mathf.Sqrt(ex * ex + ez * ez); return (ez / l, -ex / l); }
+        for (int i = 0; i < n; i++) { int j = (i + 1) % n; var (nx, nz) = N(i); var (mx, mz) = N(i + 1); yield return (new(hx[i], hz[i]), new(hx[j], hz[j]), nx, nz, mx, mz); }
+    }
     public float ZurStrecke(float x, float z) { float d = 1e9f; for (int i = 0; i < pts.Length; i += 4) { float dx = x - pts[i].x, dz = z - pts[i].z; d = Mathf.Min(d, dx * dx + dz * dz); } return Mathf.Sqrt(d); }
     protected static float Weich(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
     /// Höhe unter der Strecke und ringsum
@@ -151,9 +158,12 @@ public abstract class Gelaendekern
 /// Abgebaute Lehmgrube: flacher Boden mit einem tieferen Kessel in der Mitte, ringsum senkrechte Wände in drei Stufen, dazwischen Abraumkegel
 public class Grubenkern : Gelaendekern
 {
-    public const float ABSTAND = 27; // Fuß der ersten Wand, von der Hülle der Strecke aus
+    public const float ABSTAND = 30; // Fuß der ersten Wand, von der Hülle der Strecke aus
     /// Stufen der Wand: wo sie steht (Meter hinter dem Fuß), wie hoch sie ist
     public static readonly (float ab, float hoch)[] STUFEN = { (0, 7), (8.5f, 6), (17, 5) };
+    public const float STEIL = 1.7f; // so viele Meter braucht eine Stufe bis oben
+    /// Wo Stufe i an dieser Stelle beginnt, Meter hinter dem Fuß: Die Absätze sind verschieden breit
+    public float Stufe(int i, float x, float z) => STUFEN[i].ab * (.8f + .5f * Bewuchs.Rausch(x * .025f, z * .025f, 214 + i));
     readonly List<Vector4> kegel = new(); // Mitte x, z, Höhe, Halbmesser
 
     public override void Neu(Punkt[] p, float W, string id)
@@ -172,7 +182,7 @@ public class Grubenkern : Gelaendekern
         float dx = x - cx, dz = z - cz, h = Strecke.BODEN + 2.4f * Mathf.Sin(x * .021f + .6f) * Mathf.Cos(z * .018f + 1.1f) + 1.0f * Mathf.Sin((x - z) * .033f) - 7.5f * Mathf.Exp(-(dx * dx + dz * dz) / (95 * 95));
         if (Huelle(x, z) < ABSTAND - 8) return h; float d = HinterFuss(x, z);
         h += 1.6f * Weich(-9, 0, d); // Schuttfuß vor der Wand
-        for (int i = 0; i < STUFEN.Length; i++) { var (ab, hoch) = STUFEN[i]; float a = ab * (.8f + .5f * Bewuchs.Rausch(x * .025f, z * .025f, 214 + i)); h += hoch * Weich(a, a + 1.7f, d); }
+        for (int i = 0; i < STUFEN.Length; i++) { float a = Stufe(i, x, z); h += STUFEN[i].hoch * Weich(a, a + STEIL, d); }
         return h + Mathf.Min(Mathf.Max(0, d - 20) * .09f, 6) + 2.5f * Weich(18, 40, d) * (Bewuchs.Rausch(x * .03f, z * .03f, 219) - .3f);
     }
     public override float Huegel(float x, float z)
@@ -181,12 +191,12 @@ public class Grubenkern : Gelaendekern
     }
 }
 
-/// Waldkessel: Der Boden steigt nach Norden an, ringsum stehen runde bewaldete Hänge, dazwischen Buckel und Senken
+/// Waldkessel: Der Boden steigt nach Osten an, ringsum stehen runde bewaldete Hänge, dazwischen Buckel und Senken
 public class Waldkern : Gelaendekern
 {
     public override float Grund(float x, float z)
     {
-        float h = Strecke.BODEN + 4 + (z - cz) * .042f + (x - cx) * .012f + 3.4f * Mathf.Sin(x * .0205f + 2.1f) * Mathf.Cos(z * .0175f + .9f) + 1.5f * Mathf.Sin((x + z) * .029f + 1);
+        float h = Strecke.BODEN + 4 + (x - cx) * .042f + (z - cz) * .012f + 3.4f * Mathf.Sin(x * .0205f + 2.1f) * Mathf.Cos(z * .0175f + .9f) + 1.5f * Mathf.Sin((x + z) * .029f + 1);
         float d = Huelle(x, z) - 10; if (d > 0) h += (15 + 7 * Mathf.Sin(x * .028f + z * .021f)) * Weich(0, 85, d) + d * .10f; return h;
     }
     public override float Huegel(float x, float z) => 2.6f * Bewuchs.Rausch(x * .035f, z * .035f, 231) + .9f * Bewuchs.Rausch(x * .13f, z * .13f, 232);
