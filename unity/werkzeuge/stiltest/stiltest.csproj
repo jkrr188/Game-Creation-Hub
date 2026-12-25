@@ -1,0 +1,15 @@
+<!-- Prüft Basis/Stil/Laufzeit/StoffTausch.cs ohne Unity auf nachgebauten Flächen, Aufruf im Kopf von Los.cs -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>LatestMajor</RollForward>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Quelle Condition="'$(Quelle)' == ''">../../GameCreationHub/Assets/Basis/Stil/Laufzeit/</Quelle>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;$(Quelle)StoffTausch.cs"/>
+  </ItemGroup>
+</Project>

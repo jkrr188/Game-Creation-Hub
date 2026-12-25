@@ -39,7 +39,14 @@ namespace Kampf
             return new Rect(x, y, Mathf.Max(1, Mathf.Round(r.xMax * S) - x), Mathf.Max(1, Mathf.Round(r.yMax * S) - y));
         }
 
-        public static void Flaeche(Rect r, Color c)
+        /// rand = false: ohne den Rand, den große Flächen in Retro, Neon und Comic bekommen (für Flächen, die ineinander liegen)
+        public static void Flaeche(Rect r, Color c, bool rand = true)
+        {
+            if (!Malt || c.a <= .002f || global::Stil.Kleid.Flaeche(r, c, S, rand)) return;
+            Echt(r, c);
+        }
+        /// Fläche in genau dieser Farbe, in jedem Stil: für Farben, die es in der Welt wirklich gibt (Fahrer, Wegschilder, Lack)
+        public static void Echt(Rect r, Color c)
         {
             if (!Malt || c.a <= .002f) return;
             GUI.color = c;
@@ -59,7 +66,7 @@ namespace Kampf
             if (!Malt || c.a <= .002f) return;
             var alt = GUI.matrix;
             GUIUtility.RotateAroundPivot(grad, m * S);
-            GUI.color = c;
+            GUI.color = global::Stil.Kleid.Farbe(c, true);
             GUI.DrawTexture(new Rect((m.x - laenge / 2) * S, (m.y - dicke / 2) * S, laenge * S, Mathf.Max(1, dicke * S)), Texture2D.whiteTexture);
             GUI.color = Color.white;
             GUI.matrix = alt;
@@ -72,8 +79,8 @@ namespace Kampf
             stil.wordWrap = umbruch;
             return stil;
         }
-        /// Eine Zeile Schrift, y = Mitte der Zeile
-        public static void Text(float x, float y, string s, float groesse, Color c, Schnitt w = Schnitt.Normal, Rand rand = Rand.Links, bool schatten = false)
+        /// Eine Zeile Schrift, y = Mitte der Zeile. platz = freie Breite, falls bekannt: Danach richtet sich die Größe der Pixelschrift in Retro
+        public static void Text(float x, float y, string s, float groesse, Color c, Schnitt w = Schnitt.Normal, Rand rand = Rand.Links, bool schatten = false, float platz = 0)
         {
             if (!Malt || string.IsNullOrEmpty(s) || c.a <= .002f) return;
             var g = Stil(groesse, w, false);
@@ -81,6 +88,7 @@ namespace Kampf
             const float WEIT = 1200;
             float links = rand switch { Rand.Links => x, Rand.Rechts => x - WEIT, _ => x - WEIT / 2 };
             var r = new Rect(Mathf.Round(links * S), Mathf.Round((y - groesse) * S), WEIT * S, 2 * groesse * S);
+            if (global::Stil.Kleid.Text(r, s, g, c, schatten, 1, platz * S)) return;
             if (schatten)
             {
                 g.normal.textColor = new Color(0, 0, 0, .55f * c.a);
@@ -92,8 +100,11 @@ namespace Kampf
         }
         public static float Breite(string s, float groesse, Schnitt w = Schnitt.Normal)
         {
+            var g = Stil(groesse, w, false);
+            float stilbreite = global::Stil.Kleid.Breite(s, g.fontSize);
+            if (stilbreite > 0) return stilbreite / S;
             inhalt.text = s;
-            return Stil(groesse, w, false).CalcSize(inhalt).x / S;
+            return g.CalcSize(inhalt).x / S;
         }
         /// Mehrzeiliger Text ab der oberen linken Ecke, gibt die Höhe zurück
         public static float Absatz(float x, float y, float breite, string s, float groesse, Color c, Schnitt w = Schnitt.Normal)
@@ -101,9 +112,13 @@ namespace Kampf
             if (string.IsNullOrEmpty(s)) return 0;
             var g = Stil(groesse, w, true);
             g.alignment = TextAnchor.UpperLeft;
-            inhalt.text = s;
-            float h = g.CalcHeight(inhalt, breite * S);
-            if (Malt) { g.normal.textColor = c; GUI.Label(new Rect(x * S, y * S, breite * S, h), s, g); }
+            float h = global::Stil.Kleid.Hoehe(s, g, breite * S);
+            if (h <= 0)
+            {
+                inhalt.text = s;
+                h = g.CalcHeight(inhalt, breite * S);
+            }
+            if (Malt && !global::Stil.Kleid.Text(new Rect(x * S, y * S, breite * S, h), s, g, c, false, 1, 0)) { g.normal.textColor = c; GUI.Label(new Rect(x * S, y * S, breite * S, h), s, g); }
             return h / S;
         }
 
@@ -115,11 +130,18 @@ namespace Kampf
             if (!formen.TryGetValue(name, out var t) || !t) formen[name] = t = Baue(name);
             var alt = GUI.matrix;
             if (grad != 0) GUIUtility.RotateAroundPivot(grad, r.center * S);
-            GUI.color = c;
+            if (!Verlauf(name) && global::Stil.Kleid.Kontur(r, c, out var gross, out var tusche))
+            {
+                GUI.color = tusche;
+                GUI.DrawTexture(new Rect(gross.x * S, gross.y * S, gross.width * S, gross.height * S), t);
+            }
+            GUI.color = global::Stil.Kleid.Farbe(c, true);
             GUI.DrawTexture(new Rect(r.x * S, r.y * S, r.width * S, r.height * S), t);
             GUI.color = Color.white;
             GUI.matrix = alt;
         }
+
+        static bool Verlauf(string name) => name is "rand" or "saum" or "links" or "unten";
 
         static Texture2D Baue(string name)
         {

@@ -96,13 +96,27 @@ public partial class Motocross
                 yield return null;
                 if (hand) kamera.Render();
             }
-            foreach (var r in haut) r.motionVectorGenerationMode = MotionVectorGenerationMode.Object;
             if (!hand) yield return new WaitForEndOfFrame();
             Schreibe(rt, Path.Combine(ordner, v.name + ".png"));
+            if (Hat("-stile")) yield return InAllenStilen(rt, Path.Combine(ordner, v.name), v);
+            foreach (var r in haut) r.motionVectorGenerationMode = MotionVectorGenerationMode.Object;
             Debug.Log($"BILD {v.name} bei {b.s:0} m, {b.tempo * 3.6f:0} km/h, {(b.boden ? "Boden" : "Luft")}");
         }
         eingriff = null;
         Ende();
+    }
+    /// „-fotos ordner -stile“: dasselbe stehende Bild noch einmal in jedem anderen Stil
+    IEnumerator InAllenStilen(RenderTexture rt, string datei, Blick v)
+    {
+        for (int n = 1; ; n++)
+        {
+            string name = null;
+            SetzeStil(n, ref name);
+            for (int i = 0; i < 40; i++) { Fest(v); yield return null; } // Retro räumt über mehrere Bilder um
+            if (name == null) yield break;
+            yield return new WaitForEndOfFrame();
+            Schreibe(rt, datei + "-" + name + ".png");
+        }
     }
     void NeuFuerBild()
     {
@@ -387,6 +401,9 @@ public partial class Motocross
         menue.Oeffne(Menue.Seite.Frei);
         yield return new WaitForSeconds(2);
         yield return Bild(Neben(datei, "frei"));
+        menue.OeffneGarage();
+        yield return new WaitForSeconds(1.5f);
+        yield return Bild(Neben(datei, "garage"));
         yield return Raffe(Kampagne.Finde("gipfel"), 20, null);
         menue.Oeffne(Menue.Seite.Pause);
         yield return new WaitForSeconds(.5f);

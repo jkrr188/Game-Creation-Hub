@@ -91,7 +91,7 @@ namespace Mx
                     }
                     return;
                 case Modus.Frei when r.T.frei:
-                    Zeichner.Flaeche(new Rect(X, Y + 6, 8, 76), linie == null ? Zeichen.Matt : linie.Farbe);
+                    Zeichner.Echt(new Rect(X, Y + 6, 8, 76), linie == null ? Zeichen.Matt : linie.Farbe);
                     Zeichner.Text(X + 26, Y + 26, linie == null ? "Offenes Gelände" : linie.name, 42, Zeichen.PAPIER, Schnitt.Fett, Rand.Links, true);
                     Zeichner.Text(X + 26, Y + 68, linie == null ? "Fahr, wo du willst" : Stil(linie.stil), 24, Zeichen.Matt, Schnitt.Normal, Rand.Links, true);
                     return;
@@ -134,7 +134,7 @@ namespace Mx
         }
         static void Nachbar(float x, float y, Rivale v, string sek)
         {
-            Zeichner.Flaeche(new Rect(x, y - 12, 6, 24), v.farbe);
+            Zeichner.Echt(new Rect(x, y - 12, 6, 24), v.farbe);
             Zeichner.Text(x + 18, y, v.name, 24, Zeichen.PAPIER, Schnitt.Halbfett, Rand.Links, true);
             Zeichner.Text(x + 262, y, sek, 24, Zeichen.PAPIER, Schnitt.Normal, Rand.Rechts, true);
         }

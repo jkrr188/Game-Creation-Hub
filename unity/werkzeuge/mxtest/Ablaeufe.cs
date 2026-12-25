@@ -424,7 +424,7 @@ static class Ablaeufe
         Pruef(!PlayerPrefs.HasKey("mx2-karriere"), "-probe rührt den Spielstand nicht an");
         Buehne.Starte("-menue", bild);
         Bis(() => beendet, 60);
-        Pruef(beendet && bilder.Count == 5, $"-menue macht {bilder.Count} Bilder");
+        Pruef(beendet && bilder.Count == 6, $"-menue macht {bilder.Count} Bilder");
     }
 
     static void HubLauf()

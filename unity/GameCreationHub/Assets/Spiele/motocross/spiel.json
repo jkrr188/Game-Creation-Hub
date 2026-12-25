@@ -4,7 +4,7 @@
   "genre": "Rennspiel",
   "szene": "Assets/Spiele/motocross/Motocross.unity",
   "bild": "vorschau.jpg",
-  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken, in der Luft Whip (länger halten = größer)"], ["Shift", "zurücklehnen"], ["E", "Trick in der Luft"], ["R", "zurücksetzen"], ["N", "Neustart, im Freeride zurück auf den Gipfel"], ["C", "Ego-Sicht an / aus"], ["G (im Menü)", "Garage: Bike wechseln"], ["F2", "Regler"], ["Esc", "Pause und Menü"], ["Pfeile, Enter", "Menü bedienen, geht auch mit Maus und Gamepad"]],
+  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken, in der Luft Whip (länger halten = größer)"], ["Shift", "zurücklehnen"], ["E", "Trick in der Luft"], ["R", "zurücksetzen"], ["N", "Neustart, im Freeride zurück auf den Gipfel"], ["C", "Ego-Sicht an / aus"], ["G (im Menü)", "Garage: Bike wechseln"], ["T", "Stil: Realistisch, Retro, Neon, Comic"], ["F2", "Regler"], ["Esc", "Pause und Menü"], ["Pfeile, Enter", "Menü bedienen, geht auch mit Maus und Gamepad"]],
   "bauen": "MotocrossBau.Bauen",
   "programm": "MotocrossBau.Programm",
   "fotos": "MotocrossBau.Bilder",
