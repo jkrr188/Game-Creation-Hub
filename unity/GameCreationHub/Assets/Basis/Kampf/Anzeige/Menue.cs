@@ -146,14 +146,16 @@ namespace Kampf
             string soll = $"Sollzeit {Uhrzeit(m.par.zeit)}" + (b != null ? $"   Bestzeit {Uhrzeit(b.zeit)}   {Ergebnis.Tausend(b.punkte)} Punkte" : "");
             Text(x + stufen.Length * 158 + 18, y, soll, 19, Papier.Mit(.75f));
             y -= 58 + m.ziele.Length * 32;
+            float h = Hoehe(m.text, breit, 24), oben = y - 30 - h;
+            // Außerhalb von Realistisch hat der Kasten einen Rand: Dann gehören die Ziele mit hinein, sonst stehen sie auf leuchtenden Linien
+            float ziele = global::Stil.Schalter.Aktuell == global::Stil.Schalter.REALISTISCH ? 0 : m.ziele.Length * 32 + 14;
+            Flaeche(new Rect(x - 28, oben - 84, breit + 56, h + 92 + ziele), Color.black.Mit(ziele > 0 ? .6f : .42f));
             for (int i = 0; i < m.ziele.Length; i++)
             {
                 Form("raute-voll", new Rect(x, y + i * 32 - 6, 12, 12), m.ziele[i].optional ? Papier.Mit(.5f) : Signal);
                 Text(x + 26, y + i * 32, m.ziele[i].text, 21, Papier.Mit(.92f));
             }
-            float h = Hoehe(m.text, breit, 24);
-            y -= 30 + h;
-            Flaeche(new Rect(x - 28, y - 84, breit + 56, h + 92), Color.black.Mit(.42f));
+            y = oben;
             Absatz(x, y, breit, m.text, 24, Papier.Mit(.92f));
             Text(x - 2, y - 44, m.name, 54, Papier, Schnitt.Fett);
         }

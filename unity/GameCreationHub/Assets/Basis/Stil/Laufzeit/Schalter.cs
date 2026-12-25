@@ -140,7 +140,7 @@ namespace Stil
                 zeigeBis = Mathf.Max(zeigeBis, Time.unscaledTime + 3);
             }
             // In Menüs und Pausen ist die Maus zu sehen: Dort steht der Hinweis immer
-            if (hinweis) hinweis.enabled = hinweisImMenue && Cursor.visible || Time.unscaledTime < zeigeBis;
+            if (hinweis) hinweis.enabled = (hinweis.unten = hinweisImMenue && Cursor.visible) || Time.unscaledTime < zeigeBis;
             if (Aktuell == RETRO && kamera && (kamera.pixelHeight != altHoehe || kamera.pixelWidth != altBreite)) Raster();
         }
 
