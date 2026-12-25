@@ -410,6 +410,29 @@ namespace Nachtflut
         static void Bewuchs()
         {
             var formen = InselModelle.Alle();
+            // Bäume aus dem Repertoire, vom Seewind klein gehalten: 9 bis 15 m statt 12 bis 28 m
+            Basis.Hub.Editor.HubSzenenBau.Beginne("nachtflut");
+            GameObject[] R(string id, float weite, float stamm = 0) 
+            {
+                var l = Basis.Hub.Editor.HubSzenenBau.Sorten("rep:" + id, weite, stamm);
+                // Die volle Stufe nur ganz nah: am Rand stehen über hundert Pflanzen, und jede kostet auch im Schatten
+                foreach (var o in l)
+                {
+                    var g = o.GetComponent<LODGroup>();
+                    var st = g.GetLODs();
+                    for (int i = 0; i < st.Length - 1; i++) st[i].screenRelativeTransitionHeight = Mathf.Max(new[] { 1.1f, .48f, .17f, .1f }[Mathf.Min(i, 3)] * (stamm < 0 ? .45f : 1), st[^1].screenRelativeTransitionHeight * (st.Length - i));
+                    // fallend und unter 1 halten, sonst nimmt Unity die Stufen nicht an
+                    for (int i = 0; i < st.Length - 1; i++) st[i].screenRelativeTransitionHeight = Mathf.Min(st[i].screenRelativeTransitionHeight, .98f - i * .02f);
+                    g.SetLODs(st);
+                    if (stamm < 0) foreach (var r in o.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                return l;
+            }
+            var wald = new Dictionary<InselForm.Art, (GameObject[] vorlagen, float mass)>
+            {
+                [InselForm.Art.Fichtenwald] = (R("fichte_gross", 160).Concat(R("fichte_mittel", 160)).ToArray(), .58f), [InselForm.Art.Fichte] = (R("fichte_mittel", 160), .86f), [InselForm.Art.Kiefer] = (R("kiefer_gross", 160), .62f),
+                [InselForm.Art.Laubbaum] = (R("laubbaum_schlank", 160), .78f), [InselForm.Art.Jungfichte] = (R("fichte_jung", 70, -1), .95f), [InselForm.Art.Busch] = (R("busch_laub", 70, -1).Concat(R("busch_dunkel", 70, -1)).ToArray(), .8f),
+            };
             var gruppen = new Dictionary<InselForm.Art, Transform>();
             Transform G(InselForm.Art a) { if (!gruppen.TryGetValue(a, out var t)) { gruppen[a] = t = new GameObject(a.ToString()).transform; t.SetParent(insel, false); } return t; }
             var baeume = D["baeume"]?.Select(b => new Vector3((float)b["ort"][0], (float)b["ort"][2], (float?)b["groesse"] ?? 1)).ToList();
@@ -446,6 +469,17 @@ namespace Nachtflut
                     Kasten(z, new Vector3(0, .37f, 0), new Vector3(1.1f, .74f, .7f));
                     continue;
                 }
+                if (wald.TryGetValue(d.art, out var w) && w.vorlagen.Length > 0)
+                {
+                    var v = w.vorlagen[d.form % w.vorlagen.Length];
+                    var b = UnityEngine.Object.Instantiate(v, G(d.art));
+                    b.name = v.name;
+                    b.transform.localPosition = ort;
+                    b.transform.localRotation = Quaternion.Euler(0, d.yaw, 0);
+                    b.transform.localScale = Vector3.one * d.groesse * w.mass;
+                    b.SetActive(true);
+                    continue;
+                }
                 if (!formen.TryGetValue(d.art, out var l) || l.Length == 0) continue;
                 var f = l[d.form % l.Length];
                 var o = (GameObject)PrefabUtility.InstantiatePrefab(f.vorlage, G(d.art));
@@ -465,7 +499,8 @@ namespace Nachtflut
             var gras = new GameObject("Gras").AddComponent<Inselgras>();
             gras.transform.SetParent(insel, false);
             gras.bueschel = InselModelle.Gras();
-            Debug.Log($"INSEL {zahl} Dinge aufgestellt");
+            Basis.Hub.Editor.HubSzenenBau.Beende();
+            Debug.Log($"INSEL {zahl} Dinge aufgestellt: " + string.Join(", ", gruppen.Select(g => $"{g.Key} {g.Value.childCount}")));
         }
 
         /// Unsichtbarer Ring im knietiefen Wasser und an der Klippenkante. Ebene 2 (Ignore Raycast): hält Figuren auf, nicht Schüsse
@@ -484,9 +519,10 @@ namespace Nachtflut
                 Vector3 a = P(i), b = P((i + 1) % 72), m = (a + b) / 2, d = b - a;
                 var o = new GameObject("Wand") { layer = 2 };
                 o.transform.SetParent(e, false);
-                o.transform.localPosition = new Vector3(m.x, 2.5f, m.z);
+                // 18 m hoch, damit auch vom Felskopf im Norden kein Sprung hinüberreicht
+                o.transform.localPosition = new Vector3(m.x, 8, m.z);
                 o.transform.localRotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0);
-                o.AddComponent<BoxCollider>().size = new Vector3(.3f, 9, d.magnitude + .3f);
+                o.AddComponent<BoxCollider>().size = new Vector3(.3f, 20, d.magnitude + .3f);
             }
         }
 
@@ -510,6 +546,20 @@ namespace Nachtflut
                 bild = HIER + "/Texturen/himmel_mondnacht.hdr", sonne = new Vector3(27, 20, 0), farbe = new Color(.62f, .76f, 1), lux = 120, himmel = 16, schattenlicht = 2.4f, sicht = 90, nebelboden = .3f, nebelhoehe = 16,
                 waerme = -14, belichtung = .05f, hell = new Vector2(4.8f, 6.6f), dunst = new Color(.78f, .90f, 1), dunstlicht = new Color(.74f, .86f, 1), kontrast = 8, saettigung = -12, schatten = 55,
             });
+            // Schwacher Himmelsschein flach aus Norden, ohne Schatten: gibt Figuren eine helle Kante, der Boden bekommt fast nichts ab
+            var kante = new GameObject("Mondkante");
+            kante.transform.SetParent(nacht.transform, false);
+            kante.transform.localRotation = Quaternion.Euler(9, 196, 0);
+            kante.AddHDLight(LightType.Directional);
+            var kl = kante.GetComponent<Light>();
+            kl.color = new Color(.56f, .74f, 1);
+            kl.lightUnit = LightUnit.Lux;
+            kl.intensity = 70;
+            kl.shadows = LightShadows.None;
+            var kh = kante.GetComponent<HDAdditionalLightData>();
+            kh.interactsWithSky = false;
+            kh.affectsVolumetric = true; // der Dunst hinter den Figuren leuchtet, davor stehen sie als dunkle Umrisse
+            kh.volumetricDimmer = 1.1f;
             var n = new GameObject("Bodennebel");
             n.transform.SetParent(o.transform, false);
             n.transform.localPosition = new Vector3(0, InselForm.MEER + 1.45f, 0);

@@ -23,7 +23,11 @@ namespace Kampf
             if (e.type == EventType.MouseDown && e.button == 0) { unten = maus; gezogen = true; }
             if (e.type == EventType.MouseDrag && e.button == 0) gezogen = true;
             if (e.type == EventType.MouseUp && e.button == 0) losgelassen = true;
-            if ((maus - letzteMaus).sqrMagnitude > 9) { mitTasten = false; letzteMaus = maus; }
+            if ((maus - letzteMaus).sqrMagnitude > 9)
+            {   // Erst über einem Feld übernimmt die Maus. Ein Stups daneben löschte sonst die Auswahl, und Enter täte nichts mehr
+                letzteMaus = maus;
+                if (UnterMaus >= 0) mitTasten = false;
+            }
             jetzt.Clear();
         }
         /// Am Ende von OnGUI
@@ -85,6 +89,17 @@ namespace Kampf
             }
             if (best >= 0) fokus = best;
         }
-        public static void Druecke() { if (mitTasten && fokus >= 0) druecken = true; }
+        public static void Druecke()
+        {
+            if (!mitTasten)
+            {   // Enter löst aus, was unter der Maus hell ist. Ist nichts hell, zeigt es erst die Auswahl, statt blind etwas auszulösen
+                int nr = UnterMaus;
+                if (nr < 0) { Bewege(0, 1); return; }
+                fokus = nr;
+                mitTasten = true;
+            }
+            if (fokus >= 0) druecken = true;
+        }
+        static int UnterMaus => bereit.FindIndex(r => r.Contains(maus));
     }
 }

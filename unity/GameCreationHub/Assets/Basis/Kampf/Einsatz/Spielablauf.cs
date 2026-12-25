@@ -110,6 +110,8 @@ namespace Kampf
             einsatz.Hinweis += (text, sek) => { hud.hinweis = text; hinweisZeit = sek + .4f; };
             einsatz.Meldung += text => { hud.meldung = text; meldungZeit = 3; };
             einsatz.Vorbei += Abschluss;
+            // Gleich sichern: Wer danach zur Missionswahl geht oder das Spiel beendet, behält ihn
+            einsatz.Gemerkt += m => { Stand.stand.merkpunkt = m; Stand.Sichere(); };
             kaempfer.Getroffen += t =>
             {
                 einsatz.Zaehler.erlitten += t.schaden * kaempfer.schadenFaktor;
@@ -203,9 +205,10 @@ namespace Kampf
                 NeueSzene(SzeneVon(nr));
                 return;
             }
-            if (weiterAb != null && weiterAb.mission == werte.id) Lage.stufe = weiterAb.stufe;
+            if (weiterAb != null && weiterAb.Passt(werte)) Lage.stufe = weiterAb.stufe;
             else { weiterAb = null; Lage.stufe = Stand.stand.stufe; }
             var karte = new Karte(KampfDaten.eins.strasse.text);
+            if (KartenrandNoetig && !rand) rand = Kartenrand(karte.grenze);
             schwarz = 1;
             Ergebnis = null;
             waffen.Tausche(Ausruestung.dabei);
@@ -219,6 +222,28 @@ namespace Kampf
             altesLeben = kaempfer.Leben;
             Maus(true);
             einsatz.Beginne(werte, Kampagne.klassen[werte.id](), karte, weiterAb);
+        }
+        /// true = die Straßen laufen als Kulisse weiter, der Spieler muss am Rand der Karte aufgehalten werden
+        protected virtual bool KartenrandNoetig => false;
+        GameObject rand;
+        /// Vier unsichtbare Wände knapp hinter den äußeren Häuserfronten (wie im Original).
+        /// Ebene 2 (Ignore Raycast): hält Figuren auf, nicht Schüsse und Blicke
+        static GameObject Kartenrand(Bounds g)
+        {
+            const float ABSTAND = 3.5f, DICK = 1, HOCH = 40;
+            var o = new GameObject("Kartenrand") { layer = 2 };
+            float x = g.extents.x + ABSTAND + DICK / 2, z = g.extents.z + ABSTAND + DICK / 2;
+            void Wand(float dx, float dz, float breit, float tief)
+            {
+                var b = o.AddComponent<BoxCollider>();
+                b.center = new Vector3(g.center.x + dx, HOCH / 2 - 2, g.center.z + dz);
+                b.size = new Vector3(breit, HOCH, tief);
+            }
+            Wand(x, 0, DICK, 2 * z + DICK);
+            Wand(-x, 0, DICK, 2 * z + DICK);
+            Wand(0, z, 2 * x + DICK, DICK);
+            Wand(0, -z, 2 * x + DICK, DICK);
+            return o;
         }
         void Halte(bool an)
         {
@@ -244,9 +269,11 @@ namespace Kampf
         void Abschluss(Ergebnis e)
         {
             Ergebnis = e;
-            if (e.geschafft) { Stand.Melde(e); Stand.stand.merkpunkt = null; }
-            else Stand.stand.merkpunkt = einsatz.Merkpunkt;
-            Stand.Sichere();
+            if (e.geschafft)
+            {   // nur der Zwischenstand dieser Mission ist verbraucht, der einer anderen bleibt
+                if (Stand.stand.merkpunkt?.mission == e.mission) Stand.stand.merkpunkt = null;
+                Stand.Melde(e);
+            }
             Menue.ergebnis = e;
             lauf = Lauf.Ende;
             endeZeit = e.grund == "tod" ? 2.2f : 1.3f;

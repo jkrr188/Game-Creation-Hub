@@ -1,0 +1,341 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using Basis.Ton;
+using Kampf;
+
+/// Hörprobe ohne Unity. `dotnet run -c Release [Filter] [-o Ordner]` schreibt WAV und werte.tsv, danach malt `bilder.py Ordner` Wellenform und Spektrogramm
+public static class Los
+{
+    const int R = Messung.RATE;
+    sealed class Probe
+    {
+        public string gruppe, name;
+        public float[] x;
+        public int kan;
+        public bool schleife, dauernd;
+        public float pegel = 1; // Lautstärke, mit der das Spiel ihn abspielt (nah am Ohr)
+        public double zuend, rechen; // erwartete Zündfrequenz, Millisekunden je Sekunde Klang
+        public long speicher;
+    }
+    static readonly List<Probe> alle = new();
+    static string filter = "";
+
+    static void Clip(string g, string n, int kan, float pegel, Func<float[]> bau, bool schleife = false)
+    {
+        if (filter != "" && !(g + " " + n).Contains(filter)) return;
+        var u = Stopwatch.StartNew();
+        var x = bau();
+        alle.Add(new Probe { gruppe = g, name = n, x = x, kan = kan, pegel = pegel, schleife = schleife, rechen = u.Elapsed.TotalMilliseconds / (x.Length / kan / (double)R) });
+    }
+    delegate void Zwei(out float l, out float r);
+    /// Laufender Klang: Das Spiel stellt 60-mal je Sekunde, der Ton-Faden rechnet dazwischen. Die ersten 0,5 s (Einschwingen) fallen weg
+    static void Lauf(string g, string n, float sek, Action<float> stelle, Zwei naechster, double zuend = 0, float vor = .5f)
+    {
+        if (filter != "" && !(g + " " + n).Contains(filter)) return;
+        int v = (int)(vor * R), m = (int)(sek * R);
+        var x = new float[m * 2];
+        for (int i = 0; i < v; i++) { if (i % 800 == 0) stelle(0); naechster(out _, out _); }
+        var u = Stopwatch.StartNew();
+        long speicher = 0;
+        for (int i = 0; i < m; i++)
+        {
+            if (i % 800 == 0) stelle(i / (float)R);
+            if (i % 512 == 0) // nur das Rechnen zählt, nicht das Anmelden durch das Spiel
+            {
+                long vorher = GC.GetAllocatedBytesForCurrentThread();
+                naechster(out x[i * 2], out x[i * 2 + 1]);
+                speicher += GC.GetAllocatedBytesForCurrentThread() - vorher;
+            }
+            else naechster(out x[i * 2], out x[i * 2 + 1]);
+        }
+        alle.Add(new Probe { gruppe = g, name = n, x = x, kan = 2, dauernd = true, zuend = zuend, rechen = u.Elapsed.TotalMilliseconds / sek, speicher = speicher });
+    }
+
+    public static int Main(string[] arg)
+    {
+        System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+        string ziel = "/tmp/klangtest";
+        for (int i = 0; i < arg.Length; i++) if (arg[i] == "-o") ziel = arg[++i]; else filter = arg[i];
+        Directory.CreateDirectory(ziel);
+        Waffen();
+        Koerper();
+        Insel();
+        Rallye();
+        DerbyKlang();
+        Raeder();
+        Stern();
+        Combo();
+        Alles();
+        return Bericht(ziel);
+    }
+
+    static void Waffen()
+    {
+        const string G = "schuss";
+        foreach (var a in new[] { "gewehr", "pistole", "mp", "schrot", "mg", "dmr", "sniper", "rakete" })
+        {
+            Clip(G, a, 2, SchussKlang.Laut(a) * .9f, () => new SchussKlang(3).Schuss(a));
+            Clip(G, a + "_fern", 2, SchussKlang.Laut(a), () => new SchussKlang(4).Fern(a));
+        }
+        foreach (var a in new[] { "gewehr", "pistole", "mp", "sniper" }) Clip(G, a + "_leise", 2, .42f, () => new SchussKlang(5).Schuss(a, true));
+        Clip(G, "explosion", 2, 1, () => new SchussKlang(6).Explosion());
+        // Feuerstoß, wie ihn das Spiel mischt: drei Fassungen im Wechsel, Tonhöhe ±3,5 %
+        Clip(G, "gewehr_dauerfeuer", 2, 1, () => Feuerstoss("gewehr", 10, .092f));
+        Clip(G, "gewehr_dauerfeuer_endstufe", 2, 1, () => Endstufe(Feuerstoss("gewehr", 10, .092f)));
+        Clip(G, "mp_dauerfeuer", 2, 1, () => Feuerstoss("mp", 12, .070f));
+        foreach (var k in new[] { "griff", "raus", "rein", "spannen", "patrone", "pumpe", "kammer", "leer", "wechsel", "huelse", "magazin", "deckelauf", "deckelzu", "einschub", "wurf", "prall", "pfeif", "abpraller", "treffer", "kopf", "tot", "messer" })
+            Clip("nachladen", k, 2, k is "huelse" ? .16f : k is "pfeif" ? .9f : k is "abpraller" ? .35f : .5f, () => new SchussKlang(7).Klein(k));
+        foreach (var k in new[] { "putz", "ziegel", "asphalt", "metall", "holz", "glas", "erde", "mensch" }) Clip("einschlag", k, 2, .6f, () => new SchussKlang(8).Einschlag(k));
+    }
+    static float[] Feuerstoss(string art, int zahl, float takt)
+    {
+        var clips = Enumerable.Range(0, 3).Select(i => new SchussKlang(20 + i).Schuss(art)).ToArray();
+        var x = new float[(int)((zahl * takt + 1.4f) * R) * 2];
+        var z = new Random(1);
+        for (int s = 0; s < zahl; s++)
+        {
+            var c = clips[z.Next(3)];
+            double hoch = .965 + .07 * z.NextDouble(), p = 0;
+            for (int i = (int)(s * takt * R); i < x.Length / 2 && p < c.Length / 2 - 2; i++, p += hoch)
+            {
+                int a = (int)p;
+                float t = (float)(p - a), v = SchussKlang.Laut(art) * .9f;
+                for (int k = 0; k < 2; k++) x[i * 2 + k] += (c[a * 2 + k] * (1 - t) + c[a * 2 + 2 + k] * t) * v;
+            }
+        }
+        return x;
+    }
+
+    static void Koerper()
+    {
+        foreach (KlangBau.Boden b in Enum.GetValues(typeof(KlangBau.Boden)))
+        {
+            Clip("schritt", b.ToString().ToLower(), 1, .34f, () => KlangBau.Tritt(b, 1, R));
+            Clip("schritt", b.ToString().ToLower() + "_gehen", 1, .34f, () => Gehen(b));
+        }
+        Clip("koerper", "landung", 1, .55f, () => KlangBau.Landung(R));
+        Clip("koerper", "absprung", 1, .3f, () => KlangBau.Stoff(.22f, R, 3));
+        Clip("koerper", "rutschen", 1, .5f, () => KlangBau.Stoff(.75f, R, 4));
+        Clip("koerper", "getroffen", 1, .75f, () => KlangBau.Koerpertreffer(0, R));
+        Clip("koerper", "herz", 1, .8f, () => KlangBau.Herz(R));
+        Clip("stimme", "funk", 1, .5f, () => KlangBau.Funk(10, 99, R));
+        Clip("stimme", "zuruf", 1, 1, () => KlangBau.Zuruf(4, 55, R));
+        Clip("umgebung", "stadtwind", 2, .22f, () => KlangBau.Wind(14, R), true);
+        Clip("umgebung", "feuer", 1, .55f, () => KlangBau.Feuer(7, R), true);
+        Clip("umgebung", "ferne_schuesse", 1, .55f, () => KlangBau.FerneSchuesse(5, 760, 62, R));
+        Clip("umgebung", "ferne_explosion", 1, .9f, () => KlangBau.FerneExplosion(80, R));
+    }
+    static float[] Gehen(KlangBau.Boden b)
+    {
+        var x = new float[(int)(4.2f * R)];
+        var z = new Random(3);
+        for (int s = 0; s < 8; s++)
+        {
+            var c = KlangBau.Tritt(b, z.Next(5), R);
+            for (int i = 0, a = (int)((.05f + s * .5f) * R); i < c.Length && a + i < x.Length; i++) x[a + i] += c[i];
+        }
+        return x;
+    }
+
+    static void Insel()
+    {
+        const string G = "nachtflut";
+        Clip(G, "meer", 2, .24f, () => Nachtflut.Stimmen.Meer(23, R), true);
+        Clip(G, "brecher", 1, .5f, () => KuestenKlang.Brecher(1, R));
+        Clip(G, "boe", 1, .2f, () => KuestenKlang.Boe(1, R));
+        Clip(G, "mastbrummen", 1, .32f, () => KuestenKlang.Mastbrummen(R), true);
+        Clip(G, "druck", 1, .34f, () => Nachtflut.Stimmen.Druck(R), true);
+        Clip(G, "stoehnen", 1, .55f, () => Nachtflut.Stimmen.Stoehnen(1, R));
+        Clip(G, "greifen", 1, .9f, () => Nachtflut.Stimmen.Greifen(1, R));
+        Clip(G, "schrei", 1, 1, () => Nachtflut.Stimmen.Schrei(1, R));
+        Clip(G, "tod", 1, .7f, () => Nachtflut.Stimmen.Tod(1, R));
+        Clip(G, "horde", 1, .95f, () => Nachtflut.Stimmen.Horde(4, R));
+        Clip(G, "entladung", 1, 1, () => Nachtflut.Stimmen.Entladung(R));
+        Clip(G, "lampe", 1, .35f, () => Nachtflut.Stimmen.Klick(R));
+    }
+
+    static void Rallye()
+    {
+        void W(string n, float sek, Action<global::Rallye.WagenMischung, float> s, double zuend = 0)
+        {
+            var w = new global::Rallye.WagenMischung(R);
+            Lauf("rallye", n, sek, t => s(w, t), w.Naechster, zuend);
+        }
+        W("leerlauf", 3, (w, t) => { w.Drehzahl = 950; }, 950 / 120.0 * 5);
+        W("vollgas_6000", 3, (w, t) => { w.Drehzahl = 6000; w.Gas = 1; w.Tempo = 30; w.Lader = 1; }, 6000 / 120.0 * 5);
+        W("cockpit_6000", 3, (w, t) => { w.Drehzahl = 6000; w.Gas = 1; w.Tempo = 30; w.Lader = 1; w.Innen = 1; }, 250);
+        W("hochdrehen", 5, (w, t) => // zwei Gänge hoch, dann Gas weg: Abblasen und Knallen
+        {
+            float g = t < 1.9f ? t / 1.9f : t < 3.6f ? (t - 1.9f) / 1.7f : 1 - (t - 3.6f) / 1.4f;
+            w.Schaltet = t > 1.9f && t < 2.02f;
+            w.Drehzahl = t < 3.6f ? (t < 1.9f ? 2500 + 5000 * g : 5000 + 2500 * g) : 2500 + 5000 * Math.Max(0, g);
+            w.Gas = t < 3.6f ? 1 : 0;
+            w.Lader = t < 3.6f ? Math.Min(1, t) : Math.Max(0, 1 - (t - 3.6f) * 5);
+            w.Tempo = 12 + Math.Min(t, 3.6f) * 6;
+        });
+        W("rutsch_asphalt", 3, (w, t) => { w.Belag = 1; w.Drehzahl = 4500; w.Gas = .4f; w.Tempo = 22; w.Schlupf = t < 2.3f ? .7f : 0; });
+        W("rutsch_schotter", 3, (w, t) => { w.Drehzahl = 4500; w.Gas = .4f; w.Tempo = 22; w.Schlupf = .7f; });
+        bool dran = false;
+        W("landung", 2, (w, t) => { w.Drehzahl = 5200; w.Gas = .6f; w.Tempo = 28; w.Boden = t > .5f; if (t > .5f && !dran) { dran = true; w.Aufprall(9); } });
+    }
+
+    static void DerbyKlang()
+    {
+        void V(string n, float sek, Action<Derby.V8Klang, float> s, double zuend = 0)
+        {
+            var w = new Derby.V8Klang(R);
+            Lauf("derby", n, sek, t => { w.Laut = .62f; s(w, t); }, w.Naechster, zuend);
+        }
+        V("leerlauf", 3, (w, t) => { w.Drehzahl = 900; }, 900 / 120.0 * 8);
+        V("vollgas_4800", 3, (w, t) => { w.Drehzahl = 4800; w.Gas = 1; w.Tempo = 22; }, 4800 / 120.0 * 8);
+        V("cockpit_4800", 3, (w, t) => { w.Drehzahl = 4800; w.Gas = 1; w.Tempo = 22; w.Innen = 1; }, 320);
+        V("hochdrehen", 5, (w, t) => { w.Gas = t < 3.4f ? 1 : 0; w.Drehzahl = t < 3.4f ? 1200 + t % 1.7f / 1.7f * 4600 : 5800 - (t - 3.4f) * 2800; w.Tempo = t * 6; });
+        V("nitro_rutsch", 3, (w, t) => { w.Drehzahl = 5600; w.Gas = 1; w.Nitro = 1; w.Tempo = 26; w.Schlupf = .6f; });
+        MitGegner();
+        var b = new Derby.BlechKlang(5);
+        Clip("derby", "krach", 1, .9f, () => b.Krach(.95f));
+        Clip("derby", "stoss", 1, .7f, () => b.Krach(.4f));
+        Clip("derby", "schepper", 1, .5f, () => b.Scheppern());
+        Clip("derby", "holz", 1, .8f, () => b.Holz());
+        Clip("derby", "horn", 1, 1, () => b.Horn());
+        Clip("derby", "geschenk", 1, .8f, () => b.Geschenk());
+        Clip("derby", "gong", 1, .8f, () => b.Gong());
+        Clip("derby", "mg", 2, .5f, () => new SchussKlang(20).Schuss("mg", false, .35f));
+        Clip("derby", "knall", 2, .95f, () => new SchussKlang(50).Explosion());
+        Clip("derby", "einschlag", 2, .5f, () => new SchussKlang(60).Einschlag("metall"));
+    }
+    static void MitGegner()
+    {
+        var m = new Derby.V8Klang(R, 20, true);
+        Lauf("derby", "gegnermotor", 3, t => { m.Drehzahl = 1350 + t % 1.5f / 1.5f * 3300 + 500; m.Gas = 1; }, (out float l, out float r) => { m.Naechster(out l, out r); l = r = (l + r) * .5f * .55f; });
+    }
+
+    static void Raeder()
+    {
+        void F(string n, float sek, Action<Falllinie.RadKlang, float> s)
+        {
+            var w = new Falllinie.RadKlang(R);
+            Lauf("mtb", n, sek, t => s(w, t), w.Naechster);
+        }
+        F("rollen_30", 3, (w, t) => { w.Tempo = 8.3f; w.Rau = .2f; });
+        F("wurzeln_50", 3, (w, t) => { w.Tempo = 14; w.Rau = .8f; });
+        F("bremsen", 3, (w, t) => { w.Tempo = 12 - t * 2.5f; w.Bremse = 1; w.Schlupf = .4f; });
+        bool f1 = false, f2 = false;
+        F("sprung", 3, (w, t) => { w.Tempo = 14; w.Rau = .3f; w.Boden = t < .6f || t > 1.7f; if (t > 1.7f && !f1) { f1 = true; w.Aufprall(8); } });
+        F("sturz", 3, (w, t) => { w.Tempo = t < .4f ? 12 : 1; w.Boden = t < .4f; if (t > .4f && !f2) { f2 = true; w.Sturz(); w.Aufprall(9); } });
+        bool f3 = false;
+        F("glocke", 1.5f, (w, t) => { w.Tempo = 0; if (t > .1f && !f3) { f3 = true; w.Glocke(988, .5f); } });
+
+        void M(string n, float sek, Action<MotorradMischung, float> s)
+        {
+            var w = new MotorradMischung(R);
+            Lauf("motocross", n, sek, t => s(w, t), w.Naechster);
+        }
+        M("leerlauf", 3, (w, t) => { w.Drehzahl = .19f; });
+        M("vollgas", 3, (w, t) => { w.Drehzahl = .8f; w.Gas = 1; w.Tempo = 20; });
+        bool g1 = false;
+        M("sprung", 4, (w, t) => { w.Drehzahl = .75f; w.Gas = 1; w.Tempo = 20; w.Boden = t < .8f || t > 2.4f; w.Whip = t > 1 && t < 2 ? .8f : 0; if (t > 2.4f && !g1) { g1 = true; w.Aufprall(9); } });
+
+        void N(string n, float sek, Action<NaturKlang, float> s)
+        {
+            var w = new NaturKlang(R);
+            Lauf("umgebung", n, sek, t => s(w, t), w.Naechster, 0, 3);
+        }
+        N("wald", 8, (w, t) => { w.Wald = 1; });
+        N("publikum", 5, (w, t) => { w.Wald = .2f; w.Publikum = 1; });
+        bool j = false;
+        N("jubel", 5, (w, t) => { w.Wald = .2f; w.Publikum = 1; if (t > .5f && !j) { j = true; w.Jubel(1); } });
+    }
+
+    static void Stern()
+    {
+        for (int s = 0; s < 4; s++)
+        {
+            var m = new Sternensprung.SternMischung(R) { Stueck = s, Musik = .3f, Laut = .8f };
+            Lauf("stern", "musik_" + s, 20, _ => { }, m.Naechster, 0, 9);
+        }
+        foreach (var (was, wert, sek) in new[] { ("sprung", 0f, .8f), ("doppel", 0, .8f), ("salto", 0, .8f), ("wand", 0, .8f), ("dash", 0, .8f), ("trampolin", 0, .8f), ("landen", 12, .6f), ("stampf", 0, .8f), ("schritt", 0, .4f), ("muenze", 2, 1), ("stern", 3, 1.6f), ("checkpoint", 0, 1.4f), ("stachel", 0, .8f), ("absturz", 0, 1), ("ziel", 0, 3.4f), ("rakete", 0, 1), ("klick", 0, .5f) })
+        {
+            var m = new Sternensprung.SternMischung(R) { Musik = 0, Laut = .8f };
+            bool da = false;
+            Lauf("stern", was, sek, t => { if (t > .04f && !da) { da = true; m.Spiele(was, wert); } }, m.Naechster);
+        }
+    }
+    static void Combo()
+    {
+        foreach (int s in new[] { 1, 5, 12 }) Clip("strassenrausch", "stufe_" + s, 1, .42f + .3f * (s - 1) / 11f, () => Rausch.Rauschklang.Stufe(s, R));
+        Clip("strassenrausch", "heilung", 1, .45f, () => Rausch.Rauschklang.Heilung(R));
+        Clip("strassenrausch", "ende", 1, .5f, () => Rausch.Rauschklang.Ende(R));
+        Clip("strassenrausch", "leiter", 1, .5f, () => // alle Stufen hintereinander
+        {
+            var x = new float[(int)(5.2f * R)];
+            for (int s = 0; s < 12; s++)
+            {
+                var c = Rausch.Rauschklang.Stufe(s + 1, R);
+                for (int i = 0, a = (int)(s * .36f * R); i < c.Length && a + i < x.Length; i++) x[a + i] += c[i] * .6f;
+            }
+            return x;
+        });
+    }
+
+    /// Das Schlimmste, was zusammenkommt: Motor auf Vollgas, Dauerfeuer, drei Explosionen. Danach läuft die Endstufe darüber
+    static void Alles()
+    {
+        Clip("summe", "ohne_endstufe", 2, 1, Gewitter);
+        Clip("summe", "mit_endstufe", 2, 1, () => Endstufe(Gewitter()));
+    }
+    static float[] Endstufe(float[] x)
+    {
+        var g = new Begrenzer(R);
+        var puffer = new float[2048];
+        Array.Resize(ref x, x.Length / 2048 * 2048);
+        for (int i = 0; i + 2048 <= x.Length; i += 2048) // wie Unity: blockweise
+        {
+            Array.Copy(x, i, puffer, 0, 2048);
+            g.Rechne(puffer, 2);
+            Array.Copy(puffer, 0, x, i, 2048);
+        }
+        return x;
+    }
+    static float[] Gewitter()
+    {
+        var x = Feuerstoss("mg", 30, .1f);
+        Array.Resize(ref x, x.Length / 2048 * 2048);
+        var m = new Derby.V8Klang(R) { Drehzahl = 4800, Gas = 1, Tempo = 22, Laut = .62f };
+        for (int i = 0; i < x.Length / 2; i++) { m.Naechster(out float l, out float r); x[i * 2] += l; x[i * 2 + 1] += r; }
+        for (int e = 0; e < 3; e++)
+        {
+            var k = new SchussKlang(90 + e).Explosion();
+            for (int i = 0, a = (int)((.6f + e * .7f) * R) * 2; i < k.Length && a + i < x.Length; i++) x[a + i] += k[i];
+        }
+        return x;
+    }
+
+    static int Bericht(string ziel)
+    {
+        var zeilen = new List<string> { "gruppe\tname\tkan\tdauer\tspitze_db\tlufs\tlufs_spiel\tgleich\tnaht\tknacks\tknacks_s\tvoll\tstill\tschwerpunkt\tterzen\tstaerkster\tanstieg_ms\tzuend_db\tms_je_s\tspeicher" };
+        int fehler = 0;
+        Console.WriteLine($"{"Klang",-32}{"s",5}{"Spitze",8}{"LUFS",7}{"Spiel",7}{"Gleich",8}{"Naht",6}{"Knack",7}{"Hz",7}{"Terz",5}{"Zünd",6}{"ms/s",7}");
+        foreach (var p in alle)
+        {
+            Messung.Wav(Path.Combine(ziel, p.gruppe + "_" + p.name + ".wav"), p.x, p.kan);
+            var m = Messung.Von(p.x, p.kan, p.schleife);
+            double spiel = m.laut + Messung.Db(p.pegel), zuend = p.zuend > 0 ? m.Linie(p.zuend) : 0;
+            var arg = new List<string>();
+            if (m.voll > 0 && !(p.name is "ohne_endstufe" or "gewehr_dauerfeuer")) arg.Add("übersteuert " + m.voll);
+            if (Math.Abs(m.gleich) > .01) arg.Add("Gleichanteil");
+            if (p.schleife && m.naht > 4) arg.Add("Naht knackt");
+            if (!p.schleife && !p.dauernd && p.gruppe != "summe" && m.naht > .5) arg.Add("bricht ab");
+            if (p.speicher > 0) arg.Add("Speicher " + p.speicher);
+            fehler += arg.Count;
+            Console.WriteLine($"{p.gruppe + " " + p.name,-32}{m.dauer,5:0.0}{Messung.Db(m.spitze),8:0.0}{m.laut,7:0.0}{spiel,7:0.0}{m.gleich,8:0.000}{m.naht,6:0.0}{m.knacks,7:0.0}{m.schwerpunkt,7:0}{m.breite,5:0}{zuend,6:0}{p.rechen,7:0.00}  {string.Join(", ", arg)}");
+            zeilen.Add($"{p.gruppe}\t{p.name}\t{p.kan}\t{m.dauer:0.00}\t{Messung.Db(m.spitze):0.0}\t{m.laut:0.0}\t{spiel:0.0}\t{m.gleich:0.0000}\t{m.naht:0.00}\t{m.knacks:0.0}\t{m.knacksBei / (double)R:0.000}\t{m.voll}\t{m.still:0.00}\t{m.schwerpunkt:0}\t{m.breite}\t{m.ton:0}\t{m.anstieg:0.0}\t{zuend:0}\t{p.rechen:0.00}\t{p.speicher}");
+        }
+        File.WriteAllLines(Path.Combine(ziel, "werte.tsv"), zeilen);
+        Console.WriteLine(fehler == 0 ? "GRÜN: nichts übersteuert, keine Naht knackt" : fehler + " Auffälligkeiten");
+        return 0;
+    }
+}

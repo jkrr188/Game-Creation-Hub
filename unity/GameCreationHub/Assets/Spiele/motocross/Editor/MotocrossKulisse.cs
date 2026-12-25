@@ -50,7 +50,7 @@ public static class MotocrossKulisse
     {
         N.Rohr("traverse", new(0, -.3f, 0), new(0, 3.6f, 0), .022f); string m = ZELTE[(nr % 3 + 3) % 3]; const int n = 6; float a = z.Z(-.5f, .5f); // Segelfahne, leicht gewölbt
         // Beachflag: unten schmal, oben in einem Bogen zum Mast, vom Wind gewölbt
-        const int hoch = 14; Vector3 P(int k, int j) { float h = j / (float)hoch, breit = .74f * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Lerp(.16f, 1, h)), .55f), x = k / (float)n * breit, w = a + 1.57f; return new(Mathf.Sin(w) * x + Mathf.Cos(w) * .10f * x * Mathf.Sin(h * 5 + a * 9), .75f + h * 2.8f - x * .12f, Mathf.Cos(w) * x - Mathf.Sin(w) * .16f * x * Mathf.Sin(k * 1.1f + h * 4 + a * 7)); }
+        const int hoch = 14; Vector3 P(int k, int j) { float h = j / (float)hoch, breit = .74f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(Mathf.PI * Mathf.Lerp(.16f, 1, h))), .55f), x = k / (float)n * breit, w = a + 1.57f; return new(Mathf.Sin(w) * x + Mathf.Cos(w) * .10f * x * Mathf.Sin(h * 5 + a * 9), .75f + h * 2.8f - x * .12f, Mathf.Cos(w) * x - Mathf.Sin(w) * .16f * x * Mathf.Sin(k * 1.1f + h * 4 + a * 7)); }
         for (int i = 0; i < n; i++) for (int j = 0; j < hoch; j++) { var q = Vector3.Cross(P(i, j + 1) - P(i, j) + Vector3.up * .01f, P(i + 1, j) - P(i, j)).normalized; string st = j is 3 or 4 ? ZELTE[(nr % 3 + 4) % 3] : m; foreach (int k in new[] { 1, -1 }) N.Flaeche(st, P(i, j) + q * (.003f * k), P(i, j + 1) + q * (.003f * k), P(i + 1, j + 1) + q * (.003f * k), P(i + 1, j) + q * (.003f * k), q * k); }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Mx;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -33,7 +34,36 @@ public static class MotocrossFahrer
         // Stoffe, die es sonst nirgends gibt; der Rest steht in MotocrossBau.Material
         Stoffe.Glatt("panzer", "#1b1d21", .5f); Stoffe.Glatt("panzer_hell", "#dfe1e3", .6f); Stoffe.Glatt("schnalle", "#3a3d42", .6f, .6f); Stoffe.Glatt("naht", "#23262b", .22f);
         var o = Leer("Fahrer", r.koerper); var f = o.gameObject.AddComponent<Fahrer>(); f.lenkung = r.lenkung; f.becken = Leer("Becken", o); f.torso = Leer("Torso", o, Fahrer.LENDE); f.brust = Leer("Brust", f.torso, Fahrer.BRUST); f.kopf = Leer("Kopf", f.brust, Fahrer.HALS);
-        f.rumpf = new[] { Rumpf(o, f) }.Concat(Kopf(f.kopf)).ToArray(); f.arme = new[] { Arm(o, -1), Arm(o, 1) }; f.beine = new[] { Bein(o, -1), Bein(o, 1) }; return f;
+        f.rumpf = new[] { Rumpf(o, f) }.Concat(Kopf(f.kopf)).ToArray(); f.arme = new[] { Arm(o, -1), Arm(o, 1) }; f.beine = new[] { Bein(o, -1), Bein(o, 1) }; Gegnerstoffe(r); return f;
+    }
+
+    /// Umgefärbte Stoffe für das Fahrerfeld (Laufzeit/Feld.cs): Kopien der Stoffe des Spielers mit eigenem Bild. Bilder: unity/werkzeuge/motocross-gegner.py
+    static void Gegnerstoffe(Motorrad r)
+    {
+        var s = r.gameObject.AddComponent<Rivalenstoffe>(); string[] bilder = { "trikot", "aermel", "oberarm", "hose", "helm", "plastik" }; string ordner = MotocrossBau.Spiel + "/Texturen/gegner/";
+        s.alt = bilder.Append("ocker").Select(Stoffe.Hol).ToArray();
+        Material Kopie(string n, string von) { var x = Stoffe.Neu(n, "HDRP/Lit"); x.CopyPropertiesFromMaterial(Stoffe.Hol(von)); x.enableInstancing = true; return x; }
+        s.saetze = Feld.FAHRER.Select(c =>
+        {
+            Texture2D Bild(string n) => Stoffe.Tex($"{ordner}{c.nummer}_{n}.jpg", klemmen: n != "plastik");
+            var neu = bilder.Select(n => { var x = Kopie($"gegner_{c.nummer}_{n}", n); x.SetTexture("_BaseColorMap", Bild(n)); Stoffe.Fertig(x); return x; }).ToList();
+            var akzent = Kopie($"gegner_{c.nummer}_akzent", "ocker"); akzent.SetColor("_BaseColor", Stoffe.Hex(c.akzent)); Stoffe.Fertig(akzent); neu.Add(akzent);
+            return new Rivalenstoffe.Satz { nummer = c.nummer, neu = neu.ToArray(), schild = Stoffe.Lit($"gegner_{c.nummer}_schild", new Stoffe.Satz { farbe = Bild("nummer") }, 1, Color.white, 0, .55f) };
+        }).ToArray();
+        (s.schildVorn, s.ortVorn) = Schild(r, "lenkung", true); (s.schildSeite, s.ortSeite) = Schild(r, "rahmen", false);
+    }
+
+    /// Schneidet die weißen Schildflächen aus dem Motorrad aus und hebt sie 3 mm an. So folgt die Startnummer genau der Form
+    static (Mesh, Transform) Schild(Motorrad r, string teil, bool vorn)
+    {
+        var f = r.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(x => x.name == teil); int unter = f ? Array.FindIndex(f.GetComponent<MeshRenderer>().sharedMaterials, m => m && m.name == "weiss") : -1; if (unter < 0) { Debug.LogWarning("FELD kein Schild gefunden an " + teil); return (null, null); }
+        var p = f.sharedMesh.vertices; var n = f.sharedMesh.normals; var d = f.sharedMesh.GetTriangles(unter); List<Vector3> v = new(), no = new(); List<Vector2> u = new(); var t = new List<int>();
+        for (int i = 0; i < d.Length; i += 3)
+        {
+            var N = (n[d[i]] + n[d[i + 1]] + n[d[i + 2]]).normalized; var m = (p[d[i]] + p[d[i + 1]] + p[d[i + 2]]) / 3; if (vorn ? N.z < .3f : Mathf.Abs(N.x) < .6f || N.x * m.x < 0) continue;
+            for (int k = 0; k < 3; k++) { var q = p[d[i + k]]; t.Add(v.Count); v.Add(q + N * .003f); no.Add(n[d[i + k]]); u.Add(vorn ? new(.5f - (q.x - .012f) / .24f, (q.y - 1.05f) / .24f + .5f) : new((q.z + .56f) * Mathf.Sign(m.x) / .27f + .5f, (q.y - .81f) / .27f + .5f)); }
+        }
+        var g = new Mesh { name = "Startnummer " + teil }; g.SetVertices(v); g.SetNormals(no); g.SetUVs(0, u); g.SetTriangles(t, 0); g.RecalculateTangents(); g.RecalculateBounds(); g.UploadMeshData(false); return (MotocrossBau.Lege(g), f.transform);
     }
 
     static Renderer Rumpf(Transform o, Fahrer f)

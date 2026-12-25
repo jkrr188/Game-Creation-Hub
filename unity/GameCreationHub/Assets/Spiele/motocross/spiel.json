@@ -1,10 +1,10 @@
 {
   "title": "Motocross",
-  "pitch": "Eine Runde, zwölf Sprünge, ein Motorrad. Gas, Gewicht und Neigung in der Luft entscheiden über die Landung.",
+  "pitch": "Sechs Events auf drei Strecken: Rennen, K.O., die Flucht vor der Sturmfront und die Jagd auf deinen eigenen Geist. Gas, Gewicht und Neigung in der Luft entscheiden über die Landung.",
   "genre": "Rennspiel",
   "szene": "Assets/Spiele/motocross/Motocross.unity",
   "bild": "vorschau.jpg",
-  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken, in der Luft Whip (länger halten = größer)"], ["Shift", "zurücklehnen"], ["E", "Trick in der Luft"], ["R", "zurücksetzen"], ["C", "Ego-Sicht an / aus"], ["F2", "Regler"]],
+  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken, in der Luft Whip (länger halten = größer)"], ["Shift", "zurücklehnen"], ["E", "Trick in der Luft"], ["R", "zurücksetzen"], ["N", "Neustart"], ["C", "Ego-Sicht an / aus"], ["F2", "Regler"], ["Esc", "Pause und Menü"], ["Pfeile, Enter", "Menü bedienen, geht auch mit Maus und Gamepad"]],
   "bauen": "MotocrossBau.Bauen",
   "programm": "MotocrossBau.Programm",
   "fotos": "MotocrossBau.Bilder",

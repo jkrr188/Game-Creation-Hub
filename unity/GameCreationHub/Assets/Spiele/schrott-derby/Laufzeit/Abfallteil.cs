@@ -29,6 +29,13 @@ namespace Derby
             while (alle.Count > HOECHSTENS) { var alt = alle.Dequeue(); if (alt) Destroy(alt.gameObject); }
         }
 
+        /// Neues Spiel: Blech aus dem letzten Gefecht wegräumen
+        public static void Weg()
+        {
+            foreach (var a in alle) if (a) Destroy(a.gameObject);
+            alle.Clear();
+        }
+
         /// Verbeulte Netze sind eigene Kopien und müssen mit weg
         void OnDestroy()
         {

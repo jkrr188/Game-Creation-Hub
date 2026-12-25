@@ -24,14 +24,11 @@ public partial class Strassenrausch : Spielablauf
     AudioClip[] stufen;
     AudioClip heilung, ende;
     Zielkette kette;
-    Merkpunkt merkpunkt;
     int tonNr;
     float wucht = 1;
-    /// Punkte und beste Combo am letzten Zwischenstand (überlebt das Neuladen der Szene)
-    static int merkPunkte, merkBeste;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Leeren() { merkPunkte = merkBeste = 0; gesprungen = false; probeZeilen = null; }
+    static void Leeren() { gesprungen = false; probeZeilen = null; }
 
     static string Arg(string n)
     {
@@ -41,6 +38,7 @@ public partial class Strassenrausch : Spielablauf
     }
     static bool Bilder => Arg("-fotos") != null;
     protected override bool Pruefung => HubPruefung.Aktiv || Arg("-probe") != null || Bilder;
+    protected override bool KartenrandNoetig => true;
     protected override bool OhneAnzeige => HubPruefung.Aktiv && GameObject.Find("Hub Foto");
 
     protected override Kampagne Beschreibe() => new()
@@ -85,6 +83,7 @@ public partial class Strassenrausch : Spielablauf
         Klaenge();
         // Vor der Wertung des Ablaufs anmelden: Die Combo-Punkte müssen drin sein, bevor der Spielstand sie bekommt
         einsatz.Vorbei += Rechne;
+        einsatz.Gemerkt += m => { m.punkte = combo.Punkte; m.beste = combo.Beste; };
         base.Start();
         // Alles, was nicht der Gegner selbst angerichtet hat, zählt: auch ein Auto, das der Spieler hochjagt
         Brett.Getoetet += (_, t) => { if (t.von != Seite.Gegner && ImEinsatz) combo.Abschuss(); };
@@ -154,15 +153,8 @@ public partial class Strassenrausch : Spielablauf
         if (einsatz.Kette != kette)
         {   // ein neuer Einsatz hat begonnen
             kette = einsatz.Kette;
-            merkpunkt = einsatz.Merkpunkt;
-            if (!einsatz.Fortgesetzt) merkPunkte = merkBeste = 0;
-            combo.Beginne(merkPunkte, merkBeste);
-        }
-        if (einsatz.Merkpunkt != merkpunkt)
-        {
-            merkpunkt = einsatz.Merkpunkt;
-            merkPunkte = combo.Punkte;
-            merkBeste = combo.Beste;
+            var ab = einsatz.Fortgesetzt ? einsatz.Merkpunkt : null;
+            combo.Beginne(ab?.punkte ?? 0, ab?.beste ?? 0);
         }
         if (ImEinsatz) combo.Tick(Time.deltaTime);
         anzeige.Tick(InPause ? 0 : Time.unscaledDeltaTime);

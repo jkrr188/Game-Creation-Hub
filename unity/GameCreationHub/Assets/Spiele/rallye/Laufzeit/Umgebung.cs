@@ -46,7 +46,7 @@ namespace Rallye
                 // Bäume und Wände stehen gerade, Brocken liegen im Hang
                 var hoch = d.art == Gewaechs.Fels ? Vector3.Slerp(Vector3.up, L.Normale(d.ort.x, d.ort.z), .8f) : Vector3.up;
                 float tief = d.art == Gewaechs.Fels ? .22f : d.art == Gewaechs.Baum ? .12f : 0;
-                var dreh = Quaternion.FromToRotation(Vector3.up, hoch) * Quaternion.Euler(0, d.yaw, 0);
+                var dreh = Quaternion.FromToRotation(Vector3.up, hoch) * Quaternion.Euler(0, d.yaw, 0) * Quaternion.Euler(-d.lehnt, 0, 0);
                 t.SetPositionAndRotation(d.ort + Vector3.down * tief * d.groesse, dreh);
                 t.localScale = Vector3.one * d.groesse;
             }
@@ -60,6 +60,8 @@ namespace Rallye
             Schneien(dt);
             if (!wagen || !wagen.gezeigt || !wagen.isActiveAndEnabled) return;
 
+            // Nur wenn der Wagen in diesem Bild bewegt wurde: In der Pause staubt nichts weiter
+            wagen.gezeigt = false;
             var s = wagen.stand;
             for (int i = 0; i < 4; i++)
             {

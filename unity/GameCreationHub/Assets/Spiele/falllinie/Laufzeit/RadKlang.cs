@@ -76,7 +76,7 @@ namespace Falllinie
             float hz = (260f + 620f * tempo) * (1f + .2f * boe + .2f * flug), sog = tempo * tempo * (.34f + .30f * flug) * (1f + .4f * boe) * (1f + .35f * innen);
             fWind.Stelle(hz, .6f, rate); fWind2.Stelle(hz * 1.17f, .6f, rate); float wl = fWind.Band(Rausch()) * sog, wr = fWind2.Band(Rausch()) * sog;
 
-            mitte += Schlaege(r); float ping = 0; if (ton > 1e-4f) { ton -= ton * kStoss * .28f; tonPhase += tonHz / rate; if (tonPhase >= 1f) tonPhase -= 1f; ping = (Sinus(tonPhase) + .3f * Sinus(tonPhase * 2f % 1f)) * ton * .22f; }
+            mitte += Schlaege(r); float ping = 0; if (ton > 1e-4f) { ton -= ton * kStoss * .28f; tonPhase += tonHz / rate; if (tonPhase >= 1f) tonPhase -= 1f; ping = (Sinus(tonPhase) + .3f * Sinus(tonPhase * 2f % 1f)) * ton * .38f; }
 
             // Im Helm klingt das Rad dumpfer, der Wind näher
             links = mitte + wl; rechts = mitte + wr; helmL += (links - helmL) * kHelm; helmR += (rechts - helmR) * kHelm; float zu = .55f * innen;

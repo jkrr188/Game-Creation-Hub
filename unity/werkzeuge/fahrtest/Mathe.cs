@@ -10,6 +10,7 @@ public static float MoveTowards(float a,float b,float d)=>Abs(b-a)<=d?b:a+Sign(b
 public struct Vector2{public float x,y;public float magnitude=>Mathf.Sqrt(x*x+y*y);public Vector2(float a,float b){x=a;y=b;}}
 public struct Vector3{public float x,y,z;public Vector3(float a,float b,float c){x=a;y=b;z=c;}public static Vector3 operator+(Vector3 a,Vector3 b)=>new(a.x+b.x,a.y+b.y,a.z+b.z);public static Vector3 operator-(Vector3 a,Vector3 b)=>new(a.x-b.x,a.y-b.y,a.z-b.z);public static Vector3 operator*(Vector3 a,float b)=>new(a.x*b,a.y*b,a.z*b);public float magnitude=>Mathf.Sqrt(x*x+y*y+z*z);public static Vector3 zero=>default;}
 public struct Vector4{public float x,y,z,w;public Vector4(float a,float b,float c,float d){x=a;y=b;z=c;w=d;}}
+public struct Color{public float r,g,b,a;public Color(float r,float g,float b,float a=1){this.r=r;this.g=g;this.b=b;this.a=a;}}
 public static class Debug{public static void Log(object o)=>Console.WriteLine(o);}
 public static class Application{public static bool isEditor=true;public static void Quit(){}}
 public enum RuntimeInitializeLoadType{BeforeSceneLoad}public class RuntimeInitializeOnLoadMethodAttribute:Attribute{public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType t){}}

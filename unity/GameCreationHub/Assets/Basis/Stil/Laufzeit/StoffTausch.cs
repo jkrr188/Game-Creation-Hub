@@ -15,7 +15,7 @@ namespace Stil
         readonly Shader retro, boden;
         readonly List<Material> originale = new();
         readonly Dictionary<(Material, bool), Material> kopien = new();
-        readonly Dictionary<Terrain, (Material alt, Material neu)> gelaende = new();
+        readonly Dictionary<Terrain, (Material alt, Material neu, float grund)> gelaende = new();
         readonly List<Material> faecher = new();
 
         public StoffTausch(Material retro, Material boden)
@@ -126,12 +126,14 @@ namespace Stil
                     // Den Schalter für acht Schichten setzt Unity selbst; hier nur zur Sicherheit, falls es ihn vom Material erwartet
                     if (t.terrainData.alphamapLayers > 4) paar.neu.EnableKeyword("_TERRAIN_8_LAYERS");
                 }
+                // Ab basemapDistance zeichnet HDRP mit eigenem Shader weiter: An der Grenze deckte ein heller Streifen die Bäume zu
+                paar.grund = t.basemapDistance; t.basemapDistance = 20000;
                 paar.alt = alt; gelaende[t] = paar; t.materialTemplate = paar.neu;
             }
         }
         public void GelaendeZurueck()
         {
-            foreach (var (t, paar) in gelaende) if (t && t.materialTemplate == paar.neu) t.materialTemplate = paar.alt;
+            foreach (var (t, paar) in gelaende) if (t && t.materialTemplate == paar.neu) { t.materialTemplate = paar.alt; t.basemapDistance = paar.grund; }
         }
 
         public void Wegwerfen()

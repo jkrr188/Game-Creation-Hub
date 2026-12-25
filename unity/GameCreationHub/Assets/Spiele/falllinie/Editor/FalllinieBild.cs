@@ -75,29 +75,7 @@ namespace Falllinie
             Stoffe.Lit("fahne", new Stoffe.Satz { farbe = Stoffe.Tex(Spiel + "/Texturen/fahne.jpg") }, 1, w, 0, .25f, 1, x => x.SetFloat("_Metallic", 0));
             var wipfel = new Stoffe.Satz { farbe = Stoffe.Tex(MOTO + "/Texturen/wipfel_farbe.jpg"), normal = Stoffe.Tex(MOTO + "/Texturen/wipfel_normal.jpg", normal: true) };
             Stoffe.Lit("fernwald", wipfel, 64, new Color(.72f, .84f, .66f), 0, .12f, 1.2f, x => x.SetFloat("_Metallic", 0));
-            Spurrillen();
-        }
-
-        static void Spurrillen()
-        {
-            Texture2D Rand(string n, bool normal = false, bool linear = false)
-            {
-                string p = $"{MOTO}/Texturen/{n}";
-                var t = Stoffe.Tex(p, normal, linear);
-                if (AssetImporter.GetAtPath(p) is not TextureImporter i || i.wrapModeV == TextureWrapMode.Clamp) return t;
-                i.wrapModeU = TextureWrapMode.Repeat;
-                i.wrapModeV = TextureWrapMode.Clamp;
-                i.SaveAndReimport();
-                return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
-            }
-            var x = Stoffe.Decal("wegspur", Rand("spur_farbe.png"), Rand("spur_normal.jpg", normal: true), new Color(.62f, .52f, .43f), .4f, .8f);
-            x.SetTexture("_MaskMap", Rand("spur_maske.png", linear: true));
-            x.SetFloat("_MaskBlendSrc", 0);
-            x.SetFloat("_NormalBlendSrc", 0);
-            x.SetFloat("_SmoothnessRemapMax", .6f);
-            x.SetFloat("_DecalMeshBiasType", 1);
-            x.SetFloat("_DecalMeshViewBias", .10f);
-            Stoffe.Fertig(x);
+            FalllinieBoden.Material();
         }
 
         // ---------- Eine Abfahrt ----------
@@ -109,11 +87,19 @@ namespace Falllinie
             if (!lager) Material();
             var plan = Wald.Von(T);
             Gelaende(welt, T, plan, aus);
-            Spur(welt, T);
+            void Klebe(string name, Transform eltern, Mesh netz, string stoff) => Ding(name, eltern, Lege(netz), new[] { stoff }, false);
+            FalllinieBoden.Spur(welt, T, Klebe);
+            FalllinieBoden.Kehren(welt, T, Klebe);
+            var streu = Leer("Nadeln und Laub", welt);
+            foreach (var (stoff, nr, netz) in FalllinieBoden.Streu(T)) FalllinieBoden.NurNah(Ding($"{stoff} {nr}", streu, Lege(netz), new[] { stoff }, false), 48);
             foreach (var (name, schatten, sammler) in FalllinieWeg.Baue(T))
             {
                 var g = Leer(name, welt);
-                foreach (var (nr, teil) in sammler.Alle) Ding($"{name} {nr}", g, Lege(teil.AlsMesh($"{name} {nr}", out var mats), 3), mats, schatten);
+                foreach (var (nr, teil) in sammler.Alle)
+                {
+                    var o = Ding($"{name} {nr}", g, Lege(teil.AlsMesh($"{name} {nr}", out var mats), 3), mats, schatten);
+                    if (sammler.nurNah > 0) FalllinieBoden.NurNah(o, sammler.nurNah);
+                }
             }
             Ferne(welt, T, variante);
             var b = Leer("Wald", welt).gameObject.AddComponent<Bepflanzung>();
@@ -150,23 +136,7 @@ namespace Falllinie
             AssetDatabase.CreateAsset(d, p);
 
             // Schichten: Moosboden, Nadelstreu, loser Lehm am Wegrand, fest gefahrene Spur
-            TerrainLayer Schicht(string id, Stoffe.Satz s, float g, Color ton, float glatt, float nst, bool ohneHoehe = false)
-            {
-                string q = $"{aus}/{id}.terrainlayer";
-                AssetDatabase.DeleteAsset(q);
-                var l = new TerrainLayer
-                {
-                    diffuseTexture = s.farbe, normalMapTexture = s.normal, maskMapTexture = s.maske, tileSize = new Vector2(g, g), normalScale = nst, diffuseRemapMin = Vector4.zero, diffuseRemapMax = ton,
-                    maskMapRemapMin = new Vector4(0, 0, ohneHoehe ? .5f : 0, 0), maskMapRemapMax = new Vector4(0, 1, ohneHoehe ? .5f : 1, glatt),
-                };
-                AssetDatabase.CreateAsset(l, q);
-                return l;
-            }
-            d.terrainLayers = new[]
-            {
-                Schicht("moos", Stoffe.Bib("gelaende", "waldboden"), 3.4f, new Color(.50f, .70f, .48f), .25f, 1.2f, true), Schicht("nadeln", MotocrossNatur.Boden("waldboden_nadeln"), 2.7f, new Color(.50f, .42f, .33f), .22f, 1.4f),
-                Schicht("lehm_locker", MotocrossNatur.Boden("lehm_locker"), 1.8f, new Color(.66f, .56f, .46f), .28f, 1.5f), Schicht("lehm_fest", MotocrossNatur.Boden("lehm_fest"), 2.3f, new Color(.78f, .66f, .54f), .38f, 1.4f),
-            };
+            d.terrainLayers = FalllinieBoden.Schichten(aus);
             var a = new float[A, A, 4];
             Parallel.For(0, A, j =>
             {
@@ -174,15 +144,16 @@ namespace Falllinie
                 {
                     float x = f.x + (i + .5f) * f.width / A, z = f.y + (j + .5f) * f.height / A, weg = 0, fest = 0, rand = 99;
                     float q = Strecke.Rausch(x * .30f, z * .30f, 42), fein = Strecke.Rausch(x * 1.3f, z * 1.3f, 43);
+                    float weit = Strecke.Rausch(x * .045f, z * .045f, 45) - .5f; // große Flecken: keine zwei Ecken im Wald sehen gleich aus
                     if (T.Lage(x, z, out float s, out float quer))
                     {
                         float halb = T.pts[T.Index(s)].breite / 2;
                         rand = Mathf.Abs(quer) - halb;
                         weg = Mathf.Clamp01(.5f - (rand + (q - .5f) * 1.1f + (fein - .5f) * .7f) * 1.8f); // ausgefranster Rand
-                        fest = weg * Mathf.Clamp01(1.25f - Mathf.Abs(quer) / halb * 1.5f + (q - .5f) * .9f);
+                        fest = weg * Mathf.Clamp01(1.25f - Mathf.Abs(quer) / halb * 1.5f + (q - .5f) * .9f + (fein - .5f) * .35f + weit * .6f);
                         if (T.Bei(s) is { art: "northshore" } t && s < t.Kante) { weg *= .25f; fest = 0; }
                     }
-                    float schatten = plan.Dichte(x, z), nadel = Mathf.Clamp01((q - .38f) * 2.4f + (fein - .5f) * .8f) * Mathf.Lerp(.25f, 1, schatten);
+                    float schatten = plan.Dichte(x, z), nadel = Mathf.Clamp01((q - .38f) * 2.4f + (fein - .5f) * .8f + weit * 1.3f) * Mathf.Lerp(.25f, 1, schatten);
                     if (rand < 1.6f) nadel = Mathf.Max(nadel, .6f * Mathf.Clamp01(1.6f - rand)); // am Weg ist das Moos abgetreten
                     a[j, i, 3] = fest;
                     a[j, i, 2] = weg - fest;
@@ -199,53 +170,18 @@ namespace Falllinie
             Object.DestroyImmediate(o.GetComponent<TerrainCollider>());
             var m = Stoffe.Neu("waldgelaende", "HDRP/TerrainLit");
             m.SetFloat("_EnableHeightBlend", 1);
-            m.SetFloat("_HeightTransition", .25f);
+            m.SetFloat("_HeightTransition", .18f); // schmaler Übergang: Steinchen und Wurzeln stehen klar aus dem Moos heraus
             Stoffe.Fertig(m);
             var e = o.GetComponent<Terrain>();
             e.materialTemplate = m;
             e.heightmapPixelError = 2.5f;
             e.basemapDistance = 160;
-            e.detailObjectDistance = 42;
+            e.detailObjectDistance = 38;
             e.detailObjectDensity = 1;
             e.drawTreesAndFoliage = true;
             e.shadowCastingMode = ShadowCastingMode.On;
             e.drawInstanced = true;
             EditorUtility.SetDirty(d);
-        }
-
-        /// Reifenspuren als Decal-Netz, u läuft mit dem Weg, v quer
-        static void Spur(Transform welt, Strecke T)
-        {
-            const int Q = 8, JE = 140; // Punkte je Stück (70 m)
-            var g = Leer("Spur", welt);
-            for (int von = 0; von < T.N - 1; von += JE)
-            {
-                int n = Mathf.Min(JE, T.N - 1 - von);
-                var v = new List<Vector3>();
-                var u = new List<Vector2>();
-                var t = new List<int>();
-                for (int i = 0; i <= n; i++)
-                    for (int k = 0; k <= Q; k++)
-                    {
-                        var o = T.pts[von + i];
-                        float q = (k / (float)Q - .5f) * (o.breite - .5f);
-                        v.Add(T.Ort(o.s, q, out _) + Vector3.up * .035f);
-                        float zug = .7f * (Strecke.Rausch(o.s * .05f, 3, 44) - .5f);
-                        u.Add(new Vector2(o.s / 8, .5f + (q * 1.5f + zug) / 12));
-                        if (i == n || k == Q || T.Bei(o.s, 1) is { art: "northshore" } h && o.s < h.Kante) continue;
-                        int c = i * (Q + 1) + k;
-                        t.AddRange(new[] { c, c + Q + 1, c + 1, c + 1, c + Q + 1, c + Q + 2 });
-                    }
-                if (t.Count == 0) continue;
-                var m = new Mesh { name = "Spur " + von / JE };
-                m.SetVertices(v);
-                m.SetUVs(0, u);
-                m.SetTriangles(t, 0);
-                m.RecalculateNormals();
-                m.RecalculateTangents();
-                m.RecalculateBounds();
-                Ding(m.name, g, Lege(m), new[] { "wegspur" }, false);
-            }
         }
 
         // ---------- Ferne ----------
@@ -290,30 +226,34 @@ namespace Falllinie
             // Mittag im Wald: hell, harte Lichtflecken, klare Sicht
             1 => new()
             {
-                bild = MOTO + "/Material/Himmel/mittag_huegel/mittag_huegel_4k.hdr", sonne = new(44, 128, 0), farbe = new(1, .95f, .87f), lux = 78000, himmel = 15000, sicht = 3200, nebelboden = tal, nebelhoehe = tal + 700,
-                dunst = new(.90f, .95f, 1), dunstlicht = new(.93f, .97f, 1), waerme = 3, schatten = 85, belichtung = .75f, hell = new(9.0f, 14.2f), kontrast = 8, saettigung = 2,
+                bild = MOTO + "/Material/Himmel/mittag_huegel/mittag_huegel_4k.hdr", sonne = new(44, 128, 0), farbe = new(1, .95f, .87f), lux = 78000, himmel = 19000, schattenlicht = 1.7f, sicht = 3200, nebelboden = tal, nebelhoehe = tal + 700,
+                dunst = new(.90f, .95f, 1), dunstlicht = new(.93f, .97f, 1), waerme = 3, schatten = 70, belichtung = 1.0f, hell = new(9.0f, 14.2f), kontrast = 8, saettigung = 2,
             },
             // Abend: tiefe, warme Sonne wie beim Motocross
             2 => new()
             {
                 sonne = new(15, 152, 0), farbe = new(1, .77f, .52f), lux = 42000, himmel = 7000, sicht = 2300, nebelboden = tal, nebelhoehe = tal + 480,
-                waerme = 7, schatten = 85, belichtung = .95f, hell = new(8.4f, 13.3f), kontrast = 6, saettigung = 0,
+                waerme = 7, schatten = 70, belichtung = .95f, hell = new(8.4f, 13.3f), kontrast = 6, saettigung = 0,
             },
             // Morgennebel: kühles Licht, im Tal liegt ein Nebelmeer, oben schaut man darüber hinweg
             _ => new()
             {
                 sonne = new(20, 222, 0), farbe = new(1, .88f, .74f), lux = 34000, himmel = 8500, sicht = 420, nebelboden = tal + 10, nebelhoehe = tal + 150,
-                dunst = new(.93f, .96f, 1), dunstlicht = new(.96f, .97f, 1), waerme = -3, schatten = 85, belichtung = .95f, hell = new(8.3f, 13.2f), kontrast = 5, saettigung = -4,
+                dunst = new(.93f, .96f, 1), dunstlicht = new(.96f, .97f, 1), waerme = -3, schatten = 70, belichtung = .95f, hell = new(8.3f, 13.2f), kontrast = 5, saettigung = -4,
             },
         };
 
         static void Licht(Transform welt, Strecke T, int variante, string aus, Bepflanzung wald)
         {
-            Stimmung.Baue(Leer("Licht", welt), aus, Tageszeit(variante, FalllinieFerne.Tal(T)));
+            var werte = Tageszeit(variante, FalllinieFerne.Tal(T));
+            Stimmung.Baue(Leer("Licht", welt), aus, werte);
+            FalllinieBoden.Himmelslicht(welt, T, aus, werte.schattenlicht);
             // Im trockenen Wald spiegelt nichts: ohne Spiegelungen gut 1 ms je Bild gespart
             if (AssetDatabase.LoadAssetAtPath<VolumeProfile>(aus + "/Stimmung.asset") is { } profil && profil.TryGet(out ScreenSpaceReflection spiegel))
             {
                 spiegel.enabled.Override(false);
+                // Kontaktschatten liest man nur nah am Rad ab, dahinter tasten sie jeden Bildpunkt umsonst ab
+                if (profil.TryGet(out ContactShadows kontakt)) kontakt.maxDistance.Override(22);
                 EditorUtility.SetDirty(profil);
             }
             // Dichterer Dunst nur in der Nähe: In ihm zeichnen sich die Lichtstrahlen ab, der Blick ins Tal bleibt frei

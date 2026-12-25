@@ -165,6 +165,10 @@ static class Los
         // Salto aus dem Umdrehen
         var hs = Neu(); for (int i = 0; i < 30; i++) hs.Schritt(new Eingabe { lauf = new(0, 1) }); hs.Schritt(new Eingabe { lauf = new(0, -1) }); hs.Schritt(new Eingabe { lauf = new(0, -1) }); bool sal = false; hs.Gesprungen += a => sal = a == Sprung.Salto; hs.Schritt(new Eingabe { lauf = new(0, -1), springen = true, halten = true }); float sm = 0; for (int i = 0; i < 60; i++) { hs.Schritt(new Eingabe { lauf = new(0, -1), halten = true }); sm = Math.Max(sm, hs.pos.y); }
         Pruef(sal && sm > 3.2f, $"Umdrehen und springen = Salto, {sm:0.00} m hoch");
+        // Dash-Regler mitten im Dash auf 0 gezogen: Pip darf nicht verschwinden (Position NaN)
+        var w0 = new HeldWerte(); var h0 = new Held(new Welt(l), w0); h0.Setze(new(0, 0, 0), 0);
+        for (int i = 0; i < 60; i++) { if (i == 10) w0.dash = 0; h0.Schritt(new Eingabe { lauf = new(0, 1), dash = i == 5 }); }
+        Pruef(h0.pos.z > 1 && h0.pos.z < 20, $"Dash-Regler mitten im Dash auf 0: Pip läuft weiter ({h0.pos.z:0.0} m)");
         // Zwei gleiche Läufe ergeben dasselbe
         var r = new System.Random(3); var ein = Enumerable.Range(0, 1200).Select(_ => new Eingabe { lauf = new((float)r.NextDouble() * 2 - 1, (float)r.NextDouble() * 2 - 1), springen = r.Next(20) == 0, halten = r.Next(2) == 0, dash = r.Next(60) == 0, stampfen = r.Next(90) == 0 }).ToArray();
         var x1 = Neu(); var x2 = Neu(); foreach (var e in ein) { x1.Schritt(e); x2.Schritt(e); }

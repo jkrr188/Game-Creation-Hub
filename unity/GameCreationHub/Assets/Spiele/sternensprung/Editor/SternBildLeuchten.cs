@@ -74,7 +74,7 @@ namespace Sternensprung
                     if (d > 0) s += Mathf.Pow(Mathf.Sqrt(d) * k.z, 5);
                 }
                 float h = Mathf.Pow(s, .2f);
-                return h * (1 + .5f * (Rausch.Fbm(new Vector3(a * 6 + feld * 9, b * 6, 2), 4) - .5f)) - .10f * Rausch.Fbm(new Vector3(a * 11, b * 11, 7 + feld), 3);
+                return h * (1 + .42f * (Rausch.Fbm(new Vector3(a * 4 + feld * 9, b * 4, 2), 3) - .5f)) - .045f * Rausch.Fbm(new Vector3(a * 9, b * 9, 7 + feld), 3);
             }
             hoch = H(u, v);
             const float e = .012f;

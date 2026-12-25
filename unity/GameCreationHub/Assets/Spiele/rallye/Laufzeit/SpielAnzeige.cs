@@ -76,18 +76,35 @@ namespace Rallye
             {
                 var r = new Rect(90 + i * (w + 30), y, w, 290); bool an = i == wahl; Kasten(r, new Color(TAFEL.r, TAFEL.g, TAFEL.b, an ? .94f : .74f)); Kasten(new(r.x, r.y, r.width, an ? 7 : 3), an ? GOLD : new Color(1, 1, 1, .3f)); Schrift(new(r.x + 24, r.y + 20, w - 48, 28), $"WP {i + 1}  ·  {Wertung.ORTE[i]}", 18, GOLD, links); Schrift(new(r.x + 24, r.y + 50, w - 48, 54), Wertung.PRUEFUNGEN[i], 40, HELL, links);
                 links.wordWrap = true; Schrift(new(r.x + 24, r.y + 106, w - 48, 80), Wertung.TEXTE[i], 20, MATT, links, false); links.wordWrap = false; float bz = PlayerPrefs.GetFloat("pass17-" + i + "-best", -1); Schrift(new(r.x + 24, r.y + 198, w - 48, 30), bz > 0 ? "Bestzeit " + Wertung.Uhr(bz) : "Noch nicht gefahren", 21, HELL, links, false); Sterne(r.x + 24, r.y + 236, 34, PlayerPrefs.GetInt("pass17-" + i + "-sterne", 0));
-                if (GUI.Button(r, GUIContent.none, GUIStyle.none)) { if (an) Wechsle(i, true); wahl = i; }
+                // Die Regler-Tafel liegt über der dritten Karte: Solange sie offen ist, gehört der Klick ihr
+                if (!regler && GUI.Button(r, GUIContent.none, GUIStyle.none)) { if (an) Wechsle(i, true); wahl = i; }
             }
             for (int i = 0; i < 3; i++) if (Knopf(new(90 + i * 170, 930, 160, 58), Wertung.STUFEN[i], i == stufe)) Stufe(i); if (Knopf(new(630, 930, 340, 58), "Prüfung starten", true)) Wechsle(wahl, true); if (Knopf(new(990, 930, 170, 58), "Regler (F2)")) regler = !regler; if (Knopf(new(1180, 930, 170, 58), "Beenden")) Application.Quit();
             Schrift(new(90, 1004, 1400, 34), "Pfeile wählen · Enter startet · W/S oder Trigger Gas und Bremse · A/D oder Stick lenken · Leertaste oder A Handbremse · C Kamera · R zurücksetzen", 19, MATT, links, false);
         }
 
+        static readonly string[] PAUSE = { "Weiter", "Neustart", "Regler (F2)", "Zum Menü", "Beenden" };
+        int knopf;
+        void PauseTasten()
+        {
+            if (Taste(x => x.downArrowKey.wasPressedThisFrame || x.sKey.wasPressedThisFrame) || Pad(x => x.dpad.down.wasPressedThisFrame)) knopf = (knopf + 1) % PAUSE.Length;
+            if (Taste(x => x.upArrowKey.wasPressedThisFrame || x.wKey.wasPressedThisFrame) || Pad(x => x.dpad.up.wasPressedThisFrame)) knopf = (knopf + PAUSE.Length - 1) % PAUSE.Length;
+            bool ja = Taste(x => x.enterKey.wasPressedThisFrame || x.numpadEnterKey.wasPressedThisFrame || x.spaceKey.wasPressedThisFrame) || Pad(x => x.buttonSouth.wasPressedThisFrame);
+            if (ja) PauseTat(knopf);
+        }
+        void PauseTat(int i)
+        {
+            if (i == 0) pause = false;
+            else if (i == 1) Los(3);
+            else if (i == 2) regler = !regler;
+            else if (i == 3) Menue();
+            else Application.Quit();
+        }
         void PauseZeigen()
         {
-            Kasten(new(0, 0, B, 1080), new(.02f, .04f, .08f, .62f)); Schrift(new(B / 2 - 400, 300, 800, 110), "Pause", 84, HELL, mitte); string[] n = { "Weiter", "Neustart", "Regler (F2)", "Zum Menü", "Beenden" }; for (int i = 0; i < n.Length; i++)
-            {
-                if (!Knopf(new(B / 2 - 180, 440 + i * 76, 360, 62), n[i])) continue; if (i == 0) pause = false; else if (i == 1) Los(3); else if (i == 2) { regler = !regler; } else if (i == 3) Menue(); else Application.Quit();
-            }
+            Kasten(new(0, 0, B, 1080), new(.02f, .04f, .08f, .62f));
+            Schrift(new(B / 2 - 400, 300, 800, 110), "Pause", 84, HELL, mitte);
+            for (int i = 0; i < PAUSE.Length; i++) if (Knopf(new(B / 2 - 180, 440 + i * 76, 360, 62), PAUSE[i], i == knopf)) PauseTat(i);
         }
 
         void ErgebnisTasten()

@@ -171,6 +171,9 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 ## Unity-Fassung Falllinie (`unity/GameCreationHub/Assets/Spiele/falllinie/`)
 
 - Rad, Fahrer, Stege, Tore, Wurzeln, Steine am Weg, Bergketten: eigener Code, MIT. `Texturen/` (Trikot, Hose, Helmfarbe, Fahnen, Laub): erzeugt mit `unity/werkzeuge/falllinie-texturen.py` – CC0
+- `Texturen/wegspur_*`, `kehre_*`, `nadelstreu_*`: gerechnet mit `unity/werkzeuge/falllinie-boden.py` – CC0
+- `CC0/waldmoos/` – Poly Haven `forest_leaves_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/forest_leaves_02
+- Laub am Weg: `laub_01` aus dem Repertoire (Quelle dort)
 - Helm: `motocross/CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 (Quelle siehe Motocross; hier umgefärbt)
 - Bäume, Felsen, Farn, Gras, Totholz, Böden, Himmel, Spuren und Staub: aus der Unity-Fassung Motocross und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
 
@@ -612,6 +615,10 @@ Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. P
 - Boot: `Modelle/boot_kajuete.glb` „«Progress» motorboat“ – isiosiusin – CC-BY 4.0 – https://sketchfab.com/3d-models/progress-motorboat-4d0e69bb45a34f669709c416eec37b15 (Größe angepasst, Texturen verkleinert)
 - Infizierte (`Assets/Basis/Figuren/Modelle/Infizierte/`): Körper aus MakeHuman-Grundnetz (CC0, über das Paket `ara3d-data`), Kleidung, Wunden und Bilder erzeugt mit `unity/werkzeuge/figuren/infizierte.py`; vereinfacht mit meshoptimizer (MIT)
 - Bäume, Felsen, Farn, Gras, Totholz, Böden, Fass, Flammen, Abendhimmel: aus den Unity-Fassungen Motocross und Häuserkampf und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
+## Publikum aller Unity-Spiele (`unity/GameCreationHub/Assets/Basis/Figuren/Modelle/Zivil/`)
+- Acht Menschen in Alltagskleidung: Körper, Gewichte, Haut, Frisuren und Grundkleidung aus MakeHuman-Daten (© Data Collection AB, Joel Palmius, Jonas Hauquier; Zusatzpakete von Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, wdg) – CC0 – http://www.makehumancommunity.org, bezogen über das npm-Paket `ara3d-data` 1.4.0 (geändert: umgeformt, Stoffe und Farben neu gemalt, ohne Logos, neu gepackt)
+- Rucksack, Mützen, Kapuzen, Taschen, Handy, Fahnen: eigener Code (`unity/werkzeuge/figuren/zivil.py`, `Basis/Figuren/Editor/PublikumBau.cs`), MIT; vereinfacht mit meshoptimizer (MIT)
+
 ## Unity-Fassung Schrott-Derby (`unity/GameCreationHub/Assets/Spiele/schrott-derby/`)
 
 - `Modelle/muscle.glb`, `Texturen/muscle_*`: „American Muscle car“ – massive-graphisme – CC-BY 4.0 – https://sketchfab.com/3d-models/american-muscle-car-35d0e4c2310344f88823d7dbf955af26 (umgebaut, Texturen neu bemalt und gealtert, Kennzeichen entfernt)

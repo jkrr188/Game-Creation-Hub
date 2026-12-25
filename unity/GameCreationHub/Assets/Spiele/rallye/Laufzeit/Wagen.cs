@@ -126,7 +126,7 @@ namespace Rallye
             if (an != altLed)
             {
                 altLed = an;
-                for (int i = 0; i < leds.Length; i++) if (leds[i]) leds[i].sharedMaterial = blitz[i >= an ? 0 : i < 5 ? 1 : i < 8 ? 2 : 3];
+                for (int i = 0; i < leds.Length; i++) if (leds[i]) leds[i].sharedMaterial = Stil.Schalter.Stoff(blitz[i >= an ? 0 : i < 5 ? 1 : i < 8 ? 2 : 3]);
             }
             int stufe = Mathf.Clamp((int)(schmutz * lack.Length), 0, lack.Length - 1), brems = s.bremse > .05f || s.handbremse ? 1 : 0;
             if (stufe == altStufe && brems == altBrems) return;
@@ -135,6 +135,8 @@ namespace Rallye
             satz[lackNr] = lack[stufe];
             if (ruecklichtNr >= 0 && ruecklichtNr < satz.Length) satz[ruecklichtNr] = ruecklicht[brems];
             karosse.sharedMaterials = satz;
+            // Im Retro-Stil gleich wieder tauschen, sonst blitzt bei jedem Bremsen der normale Lack auf
+            Stil.Schalter.Melde(karosse.gameObject);
         }
     }
 }

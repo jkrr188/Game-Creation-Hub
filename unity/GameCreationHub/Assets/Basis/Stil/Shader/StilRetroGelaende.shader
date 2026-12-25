@@ -92,15 +92,17 @@ Shader "Basis/StilRetroGelaende"
             #pragma multi_compile_fragment DECALS_OFF DECALS_3RT DECALS_4RT
             #pragma multi_compile_fragment USE_FPTL_LIGHTLIST USE_CLUSTERED_LIGHTLIST
             #include "RetroLicht.hlsl"
-            float3 Schicht(TEXTURE2D_PARAM(t, s), float2 uv, float4 st, float4 pixel, float3 ton, float anteil, float weit)
+            float3 Schicht(TEXTURE2D_PARAM(t, s), float2 uv, float4 st, float3 ton, float anteil, float weit)
             {
                 uv = uv * st.xy + st.zw;
-                float punkte = clamp(exp2(round(log2(24 * _StilBreite / max(st.x, 1e-3)))), 16, 128), stufe = StilStufe(uv, pixel.zw, punkte);
+                float2 groesse = StilGroesse(t);
+                float punkte = clamp(exp2(round(log2(24 * _StilBreite / max(st.x, 1e-3)))), 16, 128);
+                float stufe = StilStufe(uv, groesse, punkte), korn = StilKorn(uv, groesse, punkte, stufe);
                 if (anteil < .01) return 0;
-                float3 c = SAMPLE_TEXTURE2D_LOD(t, s, StilPunkt(uv, uv, pixel.zw, stufe), stufe).rgb, mittel = SAMPLE_TEXTURE2D_LOD(t, s, float2(.5, .5), 16).rgb;
+                float3 c = SAMPLE_TEXTURE2D_LOD(t, s, StilPunkt(uv, uv, groesse, stufe), korn).rgb, mittel = SAMPLE_TEXTURE2D_LOD(t, s, float2(.5, .5), 16).rgb;
                 return StilKontrast(c, mittel, weit) * ton * anteil;
             }
-            #define SCHICHT(i, a) Schicht(TEXTURE2D_ARGS(_Splat##i, sampler_Splat0), i_uv, _Splat##i##_ST, _Splat##i##_TexelSize, _DiffuseRemapScale##i.rgb, a, w)
+            #define SCHICHT(i, a) Schicht(TEXTURE2D_ARGS(_Splat##i, sampler_Splat0), i_uv, _Splat##i##_ST, _DiffuseRemapScale##i.rgb, a, w)
             float4 frag(V i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); Loch(i.uv);

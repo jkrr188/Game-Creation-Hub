@@ -13,7 +13,7 @@ namespace Derby
     /// Prüfen ohne Mensch, alles über Startargumente:
     ///   -stufe 0|1|2                  Schwierigkeit
     ///   -fotos <ordner> [-nur a,b]    Computer spielt, Bilder an festen Zeitpunkten (1920 × 1080, ohne Anzeigen)
-    ///   -messen <datei>               Computer spielt 60 s in Echtzeit, Bildzeiten
+    ///   -messen <datei> [-tribuene]   Computer spielt 60 s in Echtzeit, Bildzeiten; mit -tribuene 25 s dicht vor den Leuten
     ///   -probe <bild.png>             Anzeigen fotografieren, dann Tastatur, Maus und Gamepad simulieren, Ergebnis als .txt
     ///   -vorfuehren                   Computer spielt, bis jemand eine Taste drückt
     public partial class Spiel
@@ -136,7 +136,8 @@ namespace Derby
             var gpu = new List<double>();
             var ft = new FrameTiming[1];
             int hoechstens = 0;
-            while (G.zeit < 60)
+            bool dicht = Arg("-tribuene") != null;
+            while (G.zeit < (dicht ? 25 : 60))
             {
                 float d = Mathf.Min(Time.unscaledDeltaTime, .1f);
                 rest += d;
@@ -148,6 +149,11 @@ namespace Derby
                     if (G.ich.lebt) G.ich.leben = 100;
                 }
                 Zeichne(rest / Gefecht.DT, d);
+                if (dicht)
+                {   // dicht vor der Osttribüne hin und her, Blick auf die Leute
+                    kamera.transform.SetPositionAndRotation(new Vector3(53, 1.7f, Mathf.Sin(G.zeit * .5f) * 13), Quaternion.Euler(-9, 90 + Mathf.Sin(G.zeit * .8f) * 35, 0));
+                    kamera.fieldOfView = 62;
+                }
                 hoechstens = Mathf.Max(hoechstens, G.wagen.Count);
                 FrameTimingManager.CaptureFrameTimings();
                 yield return null;
@@ -181,6 +187,7 @@ namespace Derby
             yield return new WaitForSeconds(.5f);
             Pruef("Computer fährt und trifft (Geräusche)", klang.gespielt > 5, klang.gespielt);
             Pruef("Motor klingt (Pegel in %)", klang.motor.pegel > .0002f && klang.motor.spitze < 1, Mathf.Sqrt(klang.motor.pegel) * 100);
+            Pruef("Gegner haben eigene Motoren (gerade zu hören)", klang.GegnerZuHoeren > 0, klang.GegnerZuHoeren);
             Pruef("Alle Fässer und Kisten verbunden", dinge.Count == G.dinge.Count, dinge.Count);
             Pruef("Jeder Wagen hat ein Modell", bilder.Values.All(b => b.bild), bilder.Count);
             Menue();

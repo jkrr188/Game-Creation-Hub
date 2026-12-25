@@ -20,11 +20,11 @@ namespace Falllinie
             for (int v = 0; v < 3; v++)
             {
                 var T = new Strecke(v); var welt = new GameObject("Welt " + Strecke.NAMEN[v]).transform; welt.SetParent(wurzel, false); welten[v] = welt.gameObject;
-                FalllinieBild.Baue(welt, T, v); if (v == 0) FotoPunkte(welt, T);
+                FalllinieBild.Baue(welt, T, v); FalllinieLeute.Baue(welt, T); if (v == 0) FotoPunkte(welt, T);
                 welt.gameObject.SetActive(v == 0); // immer nur eine Welt an, Spiel.cs schaltet um
                 Debug.Log($"FALLLINIE {Strecke.NAMEN[v]}: {T.L:0} m, {T.Hoehenmeter:0} Höhenmeter, nach {uhr.Elapsed.TotalSeconds:0.0} s");
             }
-            var rad = FalllinieRad.Baue(wurzel); var geist = Geist(wurzel); Aufbau(wurzel, rad, geist, welten);
+            var rad = FalllinieRad.Baue(wurzel); FalllinieLeute.Schaut(wurzel, rad.transform); var geist = Geist(wurzel); Aufbau(wurzel, rad, geist, welten);
             AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(szene, Szene); Debug.Log($"FALLLINIE fertig in {uhr.Elapsed.TotalSeconds:0.0} s");
         }
 
@@ -45,6 +45,7 @@ namespace Falllinie
         static void Aufbau(Transform w, Rad rad, Rad geist, GameObject[] welten)
         {
             var k = new GameObject("Kamera") { tag = "MainCamera" }; k.transform.SetParent(w); var c = k.AddComponent<Camera>(); c.nearClipPlane = .08f; c.farClipPlane = 4000; k.AddComponent<AudioListener>(); Stimmung.Kamera(k);
+            StilBau.Baue(w, c, "falllinie", "realistisch:Bergwald", "retro:32-Bit Abfahrt", "comic:Comic") /* Neon nicht: Im Wald leuchtet jede Nadel, der Weg geht unter */;
             var s = new GameObject("Spiel"); s.transform.SetParent(w); s.AddComponent<AudioSource>(); var klang = s.AddComponent<Klang>(); var m = s.AddComponent<Spiel>();
             m.rad = rad; m.geistRad = geist; m.kamera = c; m.klang = klang; m.welten = welten; m.wirbel = FalllinieBild.Wirbel(w, c);
         }

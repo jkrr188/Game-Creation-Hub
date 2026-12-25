@@ -38,6 +38,11 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 | Trick (in der Luft halten) · Scrub | E · G | A · X |
 | Zurücksetzen · Neustart | R · N oder Rücktaste | B · Back |
 | Ego-Sicht · Regler · Pause | C · F2 · Esc | Y · – · Start |
+| Menü: wählen · bestätigen · zurück | Pfeile · Enter · Esc | Steuerkreuz · A · B |
+
+**Karriere:** Events, Stufen und Texte stehen in `Laufzeit/Kampagne.cs`, Punkte und Sterne in `Wertung.cs`, die Regeln der Modi (Rennen, K.O., Sturmfront, Geist) in `Rennen.cs`. Nach Änderungen `dotnet run -c Release --project unity/werkzeuge/mxtest`, es muss „ALLES GRÜN“ melden. Bild und Ablauf: `Motocross.cs` (Ablauf), `Kameramann.cs`, `Anzeige.cs`, `Menue.cs`, `MotocrossPruefung.cs`. Jede Strecke hat eine eigene Szene. Fehlt sie im Programm, ist das Event sichtbar gesperrt.
+
+Startschalter ohne Menü: `-event gipfel|grube|lawine|ko|wald|geist`, `-stufe 0` bis `2`, `-strecke heide|grube|wald` (alle auch mit `-messen`, `-fotos`, `-vorfuehren`). `-menue <bild.png>` macht Bilder aller Menüseiten.
 
 `Strecke.cs` plant Strecke und Gelände: Jeder Sprung wird so berechnet, dass man mit vollem Gas im Landehang ankommt, gebremst wird nur für Kurven. `Fahrwerk.cs` rechnet in festen 1/60-s-Schritten, Werte und Verfahren stammen aus dem früheren Browser-Spiel. `Fahrtest.cs` lässt einen sauberen Bot, vier Vollgas-Fahrer, Whips und zwölf ungenaue Fahrer laufen und schreibt Rundenzeit, Stürze und Landestellen auf. Nach jeder Änderung an Strecke oder Fahrwerk laufen lassen, geht auch ohne Unity: `dotnet run -c Release --project unity/werkzeuge/fahrtest`. In der Zeile `VOLLGAS` müssen „zu kurz“ und „zu weit“ 0 sein.
 
@@ -63,7 +68,7 @@ Regeln, Aufbau und Look: `docs/superpowers/specs/2026-12-24-inselreiche-design.m
 | Nur Licht und Materialien | `… Strasse.NurLicht` | – |
 | Bilder 1920 × 1080 (ohne `-quit`) | `… Strasse.Bilder -fotos <ordner> [-nur start,mitte]` | `… MotocrossBau.Bilder -fotos <ordner> [-nur sprung,nah]` |
 | Programm bauen | `… Strasse.Programm` → `Build/Haeuserkampf/` | `… MotocrossBau.Programm` → `Build/motocross/` |
-| Prüfen | `Haeuserkampf -probe <bild.png>` (mit Fenster): Tasten, ganze Mission 1 mit Testspieler, Zwischenstand; mit `-mission <n>` ein anderer Einsatz; Prüfzeilen in `<bild>.txt` | `motocross -batchmode -nographics -fahrtest <datei>`, `motocross -probe <bild.png>` (Tasten, Gamepad, Anzeigen) |
+| Prüfen | `Haeuserkampf -probe <bild.png>` (mit Fenster): Tasten, ganze Mission 1 mit Testspieler, Zwischenstand; mit `-mission <n>` ein anderer Einsatz; Prüfzeilen in `<bild>.txt` | `motocross -batchmode -nographics -fahrtest <datei>`, `motocross -probe <bild.png>` (Tasten, Gamepad, Menü, ein ganzes Event, K.O., Geist, Sturmfront; Befund in `<bild>.txt`) |
 | Bildrate messen | `Haeuserkampf -messen <datei>` | `motocross -messen <datei>` |
 
 Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only` davor.
@@ -73,16 +78,29 @@ Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __V
 
 | Name | Prüft |
 |---|---|
-| `fahrtest` | Motocross: Sprünge, Whips, Tastatur |
+| `fahrtest` | Motocross: Sprünge, Whips, Tastatur; Abschnitt `FELD`: Rennen gegen fünf Gegner je Strecke und Stufe (`-- feld [heide]` nur dieser Teil, `-- alles grube` bzw. `wald` = Fahrtest auf einer anderen Strecke) |
+| `mxtest` | Motocross: Karriere, Wertung, Freischaltung und alle Modi; dazu ganze Abläufe mit dem echten `Motocross.cs` auf einer nachgebauten Unity-Bühne (Menü, Szenenwechsel, Pause, Neustart, Schalter, kaputter Spielstand). `-- spass [grube,ko] [rookie]` misst, wie schwer jedes Event für verschieden gute Fahrer ist |
 | `rallyetest` | Rallye: Bots und Tastatur-Fahrer auf allen drei Prüfungen |
 | `mtbtest` | MTB: Linie, Sprünge, Pumpen, Bremsen |
 | `kampftest` | Ego-Shooter: Verhalten der Gegner, Mission 1 gegen einen Bot; mit `-- alles` auch m2–m6, Straßenrausch und Combos |
 | `autolack` | Häuserkampf: malt Lack, Schmutz, Räder und KORDON-Beklebung der Autos (`python3 malen.py`) |
 | `nachttest` | Nachtflut: Horde und drei Einsätze mit Bots |
 | `derbytest` | Schrott-Derby: Fahrgefühl, Bot-Gefechte, Boss, Regler am Anschlag, Klang |
+| `publikumtest` | Publikum: 67 eingebackene Haltungen je Figur (Knochenlängen, Füße, Hände, kein Zucken) |
 | `sterntest` | Sternensprung: Sprünge, Sterne, Plattformen, Kamera, Bot in allen Leveln |
+| `klangtest` | Alle Klänge: schreibt je Situation eine WAV, misst Lautheit, Übersteuern, Knackser, Zündfrequenz und Rechenzeit (`-- [Filter] -o <ordner>`); `python3 bilder.py <ordner>` malt Wellenform und Spektrogramm |
 
 Im Programm: `rallye -strecke 0|1|2` mit `-probe`, `-fotos`, `-messen`, `-rallyetest`; `falllinie` mit denselben Schaltern und `-mtbtest`.
+
+### C# übersetzen
+`node unity/werkzeuge/uebersetzen/pruefe.mjs` übersetzt alle C#-Dateien wie Unity: fünf Assemblies für den Editor, zwei für das fertige Programm. Vor jedem Push laufen lassen, ein C#-Fehler sperrt alle Spiele. Fehler stehen als `Datei:Zeile` da, Ende mit 0 heißt alles übersetzt, sonst 1 (auch wenn der Compiler gar nichts liefert).
+
+- Braucht `git`, Node und das .NET-SDK 8, kein Unity. Beim ersten Mal holt es die öffentlichen Unity-Quellen (rund 220 MB, etwa 1 Minute) nach `~/.cache/game-creation-hub/uebersetzen` (anderer Ort: `UEBERSETZEN_SPEICHER`), danach dauert es etwa 10 Sekunden. Davon kommt nie etwas ins Repo.
+- `--wurzel <Repo>` prüft einen anderen Arbeitsordner, `--alle` zeigt mehr als 40 Fehler. Nach dem Beheben noch einmal laufen lassen: Solange Deklarationen falsch sind, prüft der Compiler keine Methodenrümpfe.
+- Neue Unity-, HDRP- oder InputSystem-Version: Commits in `verweise.mjs` nachziehen, bis dahin bricht das Werkzeug ab. Nicht enthalten sind die Editor-Teile von HDRP (`UnityEditor.Rendering.*`). Shader, Szenen und Importe prüft nur Unity.
+
+## Klang
+Alles wird gerechnet, es gibt kaum Tondateien. Gemeinsames Lautstärke-Ziel in `Assets/Basis/Ton/Lautheit.cs` (LUFS am Ohr: eigener Schuss −11, Motor bei Vollgas −13, Nachladen −21, Musik −23, Schritte −26, Umgebung −29). Neue Clips mit `Lautheit.Bringe(…)` abschließen statt nur auf eine Spitze zu ziehen. `Endstufe` hängt sich in jedem Spiel selbst an den AudioListener und verhindert, dass die Summe übersteuert. Nach Änderungen `klangtest` laufen lassen, er muss „GRÜN“ melden.
 
 ## Stile
 `Assets/Basis/Stil`: Taste T schaltet Realistisch, Retro, Comic und Neon um. Ein Spiel bekommt sie mit einer Zeile beim Szenenbau (`StilBau.Baue(welt, kamera, "slug", "realistisch", "retro")`). Zur Laufzeit Erzeugtes mit `Stil.Schalter.Melde(objekt)` anmelden, Zeichnen ohne Renderer über `Stil.Schalter.Stoff(material)`.

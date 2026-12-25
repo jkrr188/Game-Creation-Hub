@@ -85,7 +85,7 @@ namespace Derby
                     if (!z.Ja(.66f - r * .015f)) continue;
                     bool steht = r == REIHEN - 1 || z.Ja(.16f);
                     var p = ort + dreh * new Vector3(x + z.Z(-.07f, .07f), VORN + r * STUFE + (steht ? .03f : .445f), -r * TIEF + (steht ? .12f : -.16f));
-                    leute.Add(new() { ort = p, yaw = yaw + z.Z(-.25f, .25f), groesse = z.Z(.94f, 1.06f), koerper = steht ? z.I(0, 8) : 8 + z.I(0, 10), haltung = steht ? (Zuschauer.Haltung)z.I(0, 6) : Zuschauer.Haltung.Sitzen });
+                    leute.Add(new() { ort = p, yaw = yaw + z.Z(-.25f, .25f), groesse = z.Z(.94f, 1.06f), koerper = z.I(0, Zuschauer.AUSSEHEN), haltung = steht ? Zuschauer.Steht(z.Z()) : Zuschauer.Haltung.Sitzen });
                 }
         }
         /// Einzelne Leute auf der Containerkante der Tore
@@ -99,22 +99,14 @@ namespace Derby
                 {
                     if (!z.Ja(.75f)) continue;
                     var p = new Vector3(t.x, 5.2f, t.z) + dreh * new Vector3(s * (t.breite / 2 + z.Z(.5f, 2.3f)), 0, -.75f - i * 1.1f);
-                    leute.Add(new() { ort = p, yaw = t.yaw * Mathf.Deg2Rad + z.Z(-.4f, .4f), groesse = z.Z(.95f, 1.05f), koerper = z.I(0, 8), haltung = (Zuschauer.Haltung)z.I(0, 6) });
+                    leute.Add(new() { ort = p, yaw = t.yaw * Mathf.Deg2Rad + z.Z(-.4f, .4f), groesse = z.Z(.95f, 1.05f), koerper = z.I(0, Zuschauer.AUSSEHEN), haltung = Zuschauer.Steht(z.Z()) });
                 }
             }
         }
         static void Publikum(Transform e, List<Zuschauer.Person> leute)
         {
-            string p = Stoffe.Aus + "/Texturen/derby_zuschauer.png";
-            const int G = 1024;
-            var t = new Texture2D(G, G, TextureFormat.RGB24, false);
-            t.SetPixels32(MotocrossZuschauer.Bild(G));
-            File.WriteAllBytes(p, t.EncodeToPNG());
-            Object.DestroyImmediate(t);
-            AssetDatabase.ImportAsset(p);
             var o = Leer("Zuschauer", e).gameObject.AddComponent<Zuschauer>();
-            o.stoff = Stoffe.Lit("derby_zuschauer", new Stoffe.Satz { farbe = Stoffe.Tex(p, klemmen: true, strom: false) }, 1, Color.white, 0, .22f);
-            o.koerper = MotocrossZuschauer.Koerper(Lege);
+            o.daten = Figuren.PublikumBau.Baue();
             o.leute = leute.ToArray();
             Debug.Log($"DERBY Zuschauer: {leute.Count}");
         }

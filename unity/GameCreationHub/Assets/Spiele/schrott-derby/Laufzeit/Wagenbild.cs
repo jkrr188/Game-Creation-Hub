@@ -258,11 +258,13 @@ qualm.Emit(new ParticleSystem.EmitParams
                 // Fahrer und Scheiben sind weg
                 if (r.name == "Fahrer" || (m.Length > 0 && m[0] && m[0].name == "glas")) { r.enabled = false; continue; }
                 bool neu = false;
-                for (int i = 0; i < m.Length; i++) if (m[i] && tausch.TryGetValue(m[i], out var v)) { m[i] = v; neu = true; }
+                for (int i = 0; i < m.Length; i++) if (m[i] && tausch.TryGetValue(Stil.Schalter.Original(m[i]), out var v)) { m[i] = v; neu = true; }
                 if (!neu) continue;
                 r.sharedMaterials = m;
                 for (int i = 0; i < m.Length; i++) r.SetPropertyBlock(null, i);
             }
+            // Im Retro-Stil trugen die Flächen Kopien, die verbrannten Stoffe brauchen auch eine
+            Stil.Schalter.Melde(gameObject);
             // Die Explosion wirft weg, was noch lose hängt, und drückt den Wagen ein
             Beule(new Vector3(.3f, .9f, mass.achse * .8f), .7f);
             Beule(new Vector3(-mass.b * .5f, .8f, -.6f), .7f);

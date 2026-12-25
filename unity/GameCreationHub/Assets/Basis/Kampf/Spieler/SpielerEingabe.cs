@@ -32,7 +32,7 @@ namespace Kampf
             float fein = Einstellungen.maus * zoom * (zielt ? Einstellungen.zielmaus : 1);
             if (Keyboard.current is { } k) Tasten(k, zielt, ref e);
             if (Mouse.current is { } m) Maus(m, fein, ref e);
-            if (Gamepad.current is { } p) Pad(p, zoom, dt, ref e);
+            if (Gamepad.current is { } p) Pad(p, fein, dt, ref e);
             if (Einstellungen.umgekehrt) e.blick.y = -e.blick.y;
             if (hockeAn) e.hocken = true;
             e.laufen = Vector2.ClampMagnitude(e.laufen, 1);
@@ -75,13 +75,13 @@ namespace Kampf
             if (Mathf.Abs(rad) > .01f) e.waffe.scroll = rad > 0 ? -1 : 1;
         }
 
-        void Pad(Gamepad p, float zoom, float dt, ref SpielerEingabe e)
+        void Pad(Gamepad p, float fein, float dt, ref SpielerEingabe e)
         {
             var l = p.leftStick.ReadValue();
             var r = p.rightStick.ReadValue();
             if (l.magnitude > .15f) e.laufen += l;
             // quadratisch: fein in der Mitte
-            if (r.magnitude > .12f) e.blick += r * (r.magnitude * STICK_GRAD * Einstellungen.maus * zoom * dt);
+            if (r.magnitude > .12f) e.blick += r * (r.magnitude * STICK_GRAD * fein * dt);
             e.waffe.feuer |= p.rightTrigger.isPressed;
             e.waffe.feuerNeu |= p.rightTrigger.wasPressedThisFrame;
             e.waffe.zielen |= p.leftTrigger.isPressed;

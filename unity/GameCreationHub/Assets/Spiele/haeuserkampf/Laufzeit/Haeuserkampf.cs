@@ -38,6 +38,7 @@ public class Haeuserkampf : Spielablauf
     protected override bool Pruefung => HubPruefung.Aktiv || Arg("-probe") != null || Bilder;
     static bool Bilder => Arg("-fotos") != null || Arg("-messen") != null || Arg("-vergleich") != null;
     bool ohneAnzeige;
+    protected override bool KartenrandNoetig => true;
     protected override bool OhneAnzeige => ohneAnzeige || HubPruefung.Aktiv && GameObject.Find("Hub Foto");
 
     protected override Kampagne Beschreibe() => new()
@@ -406,6 +407,9 @@ public class Haeuserkampf : Spielablauf
         Druck();
         yield return new WaitForSecondsRealtime(.2f);
         Pruef("Esc geht weiter", ImEinsatz, ImEinsatz);
+        Nachpruefung.Ton((n, gut, wert) => Pruef(n, gut, wert));
+        yield return Nachpruefung.Rand(kaempfer, new Karte(KampfDaten.eins.strasse.text).grenze, 3.6f, (n, gut, wert) => Pruef(n, gut, wert));
+        yield return Nachpruefung.Waffen(kaempfer, waffen, (n, gut, wert) => Pruef(n, gut, wert));
 
         yield return Durchspielen(Foto);
         yield return new WaitForSecondsRealtime(4);
@@ -466,6 +470,7 @@ public class Haeuserkampf : Spielablauf
         yield return Foto("start");
         if (Arg("-tempo") is { Length: > 0 } wohin) { yield return Tempo(wohin, w.id); Ende(); yield break; }
         yield return Orte(Foto);
+        yield return Wandfeuer(Foto);
         yield return Durchspielen(Foto, nr);
         yield return new WaitForSecondsRealtime(4);
         yield return Foto("ergebnis");
@@ -489,6 +494,41 @@ public class Haeuserkampf : Spielablauf
         Pruef("Tod beendet den Einsatz", Ergebnis is { geschafft: false, grund: "tod" }, Ergebnis?.text ?? "nichts");
         Schreibe(bild);
         Ende();
+    }
+
+    /// Dicht an einer Hauswand schießen, einmal daran entlang, einmal mit dem Lauf fast in der Wand: Das Bild darf nicht weiß werden
+    IEnumerator Wandfeuer(Func<string, IEnumerator> foto)
+    {
+        var zurueck = kaempfer.transform.position;
+        float yaw = kaempfer.Yaw;
+        var ein = new SpielerEingabe();
+        kaempfer.ersatz = _ => ein;
+        RaycastHit wand = default;
+        bool da = false;
+        for (int i = 0; i < 12 && !da; i++) da = Physics.Raycast(zurueck + Vector3.up * 1.5f + Vector3.forward * i, Vector3.left, out wand, 14, Ebene.WELT, QueryTriggerInteraction.Ignore) && wand.normal.x > .9f && wand.distance > 1.5f;
+        if (!da) { Pruef("Mündungsfeuer an der Wand: Wand gefunden", false, zurueck.ToString("0.0")); yield break; }
+        foreach (float dreh in new[] { -20f, -55f })
+        {
+            kaempfer.Stelle(Einsatz.Boden(wand.point + new Vector3(.75f, -1.5f, 0)), dreh);
+            ein.waffe.zielen = true;
+            yield return new WaitForSeconds(1.2f);
+            int m = waffen.Magazin;
+            ein.waffe.feuer = ein.waffe.feuerNeu = true;
+            for (int i = 0; i < 30 && waffen.Magazin >= m; i++) yield return null;
+            yield return new WaitForEndOfFrame();
+            var t = ScreenCapture.CaptureScreenshotAsTexture();
+            var pixel = t.GetPixels32();
+            Destroy(t);
+            int weiss = 0;
+            for (int i = 0; i < pixel.Length; i += 7) if (pixel[i].r > 245 && pixel[i].g > 235 && pixel[i].b > 200) weiss++;
+            float anteil = weiss * 700f / pixel.Length;
+            Pruef($"Mündungsfeuer an der Wand, {-dreh:0} Grad (weiße Fläche in %)", anteil < 12, anteil.ToString("0.0"));
+            yield return foto($"wand{-dreh:0}");
+            ein.waffe = default;
+            yield return new WaitForSeconds(.4f);
+        }
+        kaempfer.Stelle(zurueck, yaw);
+        kaempfer.Munition(1);
     }
 
     /// Die Ansichten der Bild-Prüfung (Räume, Schauplätze), ohne Waffe und Anzeige

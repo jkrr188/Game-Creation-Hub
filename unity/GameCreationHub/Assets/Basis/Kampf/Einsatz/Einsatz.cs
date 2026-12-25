@@ -41,6 +41,8 @@ namespace Kampf
         public event Action<string, float> Hinweis;
         public event Action<string> Meldung;
         public event Action<Ergebnis> Vorbei;
+        /// Ein neuer Zwischenstand liegt vor (wer etwas dazulegt, muss sich vor dem Sichern anmelden)
+        public event Action<Merkpunkt> Gemerkt;
 
         Mission mission;
         readonly Dictionary<string, Ort> orte = new();
@@ -65,7 +67,7 @@ namespace Kampf
             Kette.Checkpoint += s => { Merke(s); Meldung?.Invoke("Zwischenstand gesichert"); };
             Kette.Sieg += () => Schluss(true, null);
             Kette.Gescheitert += g => Schluss(false, g);
-            Fortgesetzt = weiterAb?.ziele != null && weiterAb.mission == werte.id;
+            Fortgesetzt = weiterAb != null && weiterAb.Passt(werte);
             mission.Aufbau(this);
             if (Fortgesetzt)
             {
@@ -96,6 +98,7 @@ namespace Kampf
                 var was = termine[i].was;
                 termine.RemoveAt(i);
                 was();
+                if (!Laeuft) return; // der Termin hat den Einsatz beendet, die Liste ist schon leer
             }
             mission.Schritt(this, dt);
             griff.Clear();
@@ -131,6 +134,7 @@ namespace Kampf
                 mission = Werte.id, stufe = Lage.stufe, ziele = s, zaehler = Zaehler.Kopie(),
                 x = p.x, y = p.y, z = p.z, yaw = sp.Koerper.eulerAngles.y,
             };
+            Gemerkt?.Invoke(Merkpunkt);
         }
 
         void Schluss(bool geschafft, string grund)

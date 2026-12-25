@@ -1,4 +1,5 @@
 using System;
+using Basis.Ton;
 
 namespace Kampf
 {
@@ -77,14 +78,21 @@ namespace Kampf
                 Boden.Metall => (.5f, 700f, 2900f, 2),
                 _ => (.55f, 1100f, 4200f, 26),
             };
-            Ton(d, rate, 0, .07f, 105 * s, 55, tief);
+            Ton(d, rate, 0, .055f, 112 * s, 62, tief * .6f);
+            Stoss(d, rate, z, 0, .05f, 260 * s, .8f, tief * 1.1f);
             Stoss(d, rate, z, 0, .045f, mitte * s, .8f, 1.5f);
             Stoss(d, rate, z, 0, .02f, hell * s, 1, .9f);
+            // Ballen: weicher als die Ferse, der Sohlengummi reibt kurz nach
+            Stoss(d, rate, z, rollt, .05f, 210 * s, .8f, tief * .55f, true, .004f);
             Stoss(d, rate, z, rollt, .06f, mitte * 1.3f * s, .7f, .75f, true, .006f);
+            Stoss(d, rate, z, rollt + .03f, .07f, hell * 1.1f * s, .7f, .16f, true, .02f);
+            // Hose und Ausrüstung
+            Stoss(d, rate, z, .02f + .03f * (float)z.NextDouble(), .13f, 3300, .6f, .07f + .06f * (float)z.NextDouble(), true, .03f);
             for (int i = 0; i < korn; i++) Stoss(d, rate, z, .01f + .16f * (float)z.NextDouble(), .006f, hell * (.8f + .8f * (float)z.NextDouble()), 2, .3f + .5f * (float)z.NextDouble());
             if (art == Boden.Holz) { Ton(d, rate, 0, .12f, 190 * s, 170, .7f); Ton(d, rate, .004f, .08f, 340 * s, 320, .35f); }
-            if (art == Boden.Metall) { Ton(d, rate, 0, .22f, 730 * s, 720, .3f); Ton(d, rate, 0, .16f, 1910 * s, 1900, .16f); }
-            return Pegel(d, .8f);
+            if (art == Boden.Metall) { foreach (var (f, l) in new[] { (430f, .22f), (730f, .22f), (1130f, .15f), (1910f, .12f), (2870f, .08f) })
+                    Ton(d, rate, 0, .20f * (.6f + .6f * (float)z.NextDouble()), f * s, f * s * .99f, l * (.5f + .8f * (float)z.NextDouble())); }
+            return Lautheit.Bringe(d, 1, rate, Lautheit.SCHRITT + 9.4f, .9f); // gespielt mit .34
         }
 
         /// Körper und Ausrüstung setzen auf
@@ -92,11 +100,12 @@ namespace Kampf
         {
             var z = new Random(7);
             var d = new float[(int)(.5f * rate)];
-            Ton(d, rate, 0, .16f, 95, 42, 1.2f);
+            Ton(d, rate, 0, .10f, 98, 46, .9f);
+            Stoss(d, rate, z, 0, .09f, 230, .8f, 1.2f);
             Stoss(d, rate, z, 0, .09f, 500, .7f, 1.6f);
             Stoss(d, rate, z, .05f, .14f, 2400, .8f, .35f, true, .01f);
             Stoss(d, rate, z, .09f, .03f, 3300, 3, .5f);
-            return Pegel(d, .85f);
+            return Lautheit.Bringe(d, 1, rate, -16);
         }
         /// Stoff streift: Absprung, Rutschen
         public static float[] Stoff(float dauer, float rate, int saat)
@@ -118,10 +127,11 @@ namespace Kampf
         {
             var z = new Random(40 + variante);
             var d = new float[(int)(.3f * rate)];
-            Ton(d, rate, 0, .1f, 170 - 12 * variante, 70, 1);
+            Ton(d, rate, 0, .06f, 165 - 12 * variante, 80, .8f);
             Stoss(d, rate, z, 0, .06f, 340, .7f, 2);
-            Stoss(d, rate, z, .002f, .03f, 1700, 1, .8f);
-            return Pegel(d, .9f);
+            Stoss(d, rate, z, .002f, .03f, 1700, 1, .9f);
+            Stoss(d, rate, z, .03f, .09f, 2600, .7f, .22f, true, .01f); // Weste und Atem
+            return Lautheit.Bringe(d, 1, rate, -15);
         }
         /// Zwei Herzschläge, für wenig Leben
         public static float[] Herz(float rate)
@@ -162,7 +172,7 @@ namespace Kampf
             for (int i = 0; i < d.Length; i++) d[i] = e.Durch((float)Math.Tanh(d[i] * 2.6f) + R(z) * .02f * (i < d.Length * .7f ? 1 : 0));
             int echo = (int)(.13f * rate);
             for (int i = d.Length - 1; i >= echo; i--) d[i] += d[i - echo] * .22f; // Hauswand gegenüber
-            return Pegel(d, .8f);
+            return Lautheit.Bringe(d, 1, rate, -12);
         }
         static void Silbe(float[] d, float rate, Random z, float t0, float dauer)
         {

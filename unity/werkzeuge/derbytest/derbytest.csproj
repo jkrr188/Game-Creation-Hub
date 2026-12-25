@@ -10,6 +10,6 @@
     <Compile Include="../../GameCreationHub/Assets/Spiele/schrott-derby/Laufzeit/Rechnung/*.cs"/>
     <Compile Include="../../GameCreationHub/Assets/Spiele/schrott-derby/Laufzeit/Vertrag.cs"/>
     <Compile Include="../../GameCreationHub/Assets/Spiele/schrott-derby/Laufzeit/Ton/*.cs"/>
-    <Compile Include="../../GameCreationHub/Assets/Basis/Ton/FahrKlang.cs"/>
+    <Compile Include="../../GameCreationHub/Assets/Basis/Ton/FahrKlang.cs;../../GameCreationHub/Assets/Basis/Ton/Lautheit.cs"/>
   </ItemGroup>
 </Project>
