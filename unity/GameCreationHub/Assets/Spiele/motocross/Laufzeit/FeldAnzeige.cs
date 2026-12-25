@@ -9,6 +9,8 @@ public partial class Rivale
     internal Motorrad rad; internal Fahrer fahrer; internal Lage vor, nun, bild; internal Renderer[] teile, schilder; internal float wartet, abstand, staub; internal bool sichtbar = true, schatten = true, schild = true; internal Vector3 spurAlt;
 }
 
+namespace Mx
+{
 /// Anzeige des Fahrerfelds: Kopien von Motorrad und Fahrer aus der Szene in eigenen Farben, dazu Staub und Motoren.
 /// Was weit weg oder hinter der Kamera ist, wird seltener bewegt und wirft keinen Schatten
 public partial class Feld
@@ -105,4 +107,5 @@ public partial class Feld
     {
         foreach (var r in alle) { if (r.fahrer) Object.Destroy(r.fahrer.gameObject); if (r.rad) Object.Destroy(r.rad.gameObject); r.rad = null; r.fahrer = null; } if (eltern) Object.Destroy(eltern.gameObject); gebaut = geht = false; wolken = null; toene = null;
     }
+}
 }

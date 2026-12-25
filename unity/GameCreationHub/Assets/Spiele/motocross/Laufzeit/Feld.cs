@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+// Im namespace Mx: Inselreiche hat eine eigene Klasse Feld, eine globale würde sie dort verdecken
+namespace Mx
+{
 /// Das Fahrerfeld. Rechnung hier (läuft auch ohne Szene), Anzeige in FeldAnzeige.cs, der Kopf jedes Gegners in Rivale.cs.
 /// Reihenfolge je 1/60-s-Schritt: erst Fahrwerk des Spielers, dann Feld.Schritt, dann Lage.Von(spieler)
 public partial class Feld
@@ -118,4 +121,5 @@ public partial class Feld
     public int Platz { get { int p = 1; foreach (var r in alle) if (!r.raus && (SpielerZeit > 0 ? r.imZiel && r.zielzeit < SpielerZeit : r.imZiel || r.b.prog > spieler.prog)) p++; return p; } }
     /// Gegner scheidet aus, fährt an den Rand und verschwindet nach 6 Sekunden
     public void Raus(Rivale r) { if (r != null) r.raus = true; }
+}
 }

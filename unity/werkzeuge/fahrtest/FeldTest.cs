@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using Mx;
 
 /// Abschnitt FELD: Rennen über 3 Runden mit fünf Gegnern auf jeder Strecke und Stufe. Der Spieler ist ein Mensch an der Tastatur (Fahrtest.cs)
 static class FeldTest
