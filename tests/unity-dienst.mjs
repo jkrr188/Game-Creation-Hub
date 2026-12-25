@@ -2,7 +2,7 @@
 import { spawn, execFile } from 'node:child_process'
 import { rmSync, existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, readdirSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
-import { liste, finde, unitySlug } from '../tools/unity/projekt.mjs'
+import { liste, finde, unitySlug, alteSzenen } from '../tools/unity/projekt.mjs'
 import { logFehler, logPhase } from '../tools/unity/editor.mjs'
 import { bauPrompt, planPrompt, fixPrompt, blickPrompt, systemPrompt } from '../tools/vorlagen.mjs'
 import { bewerte, PUNKTE, fixAuftrag } from '../tools/checkliste.mjs'
@@ -77,6 +77,9 @@ try {
   check(existsSync(`${STATE}/unity/bild-${SLUG}.jpg`) && (await spiel()).bild, 'Bild aus dem Spiel wird Vorschaubild')
   const blick = await chat('Mach den Ort noch schöner UMACHT', { typ: 'look' })
   check(blick?.some(m => /sieht sich das Ergebnis an/.test(m.text || '')), 'Chat: Claude sieht sich die Bilder an')
+  check(/karte=ja/.test(echo) && /helfer=ja/.test(echo) && !/karte=ja/.test(blick?.find(m => m.role === 'claude')?.text), 'Chat: Karte des Spiels nur am Anfang des Gesprächs, Helfer stehen bereit')
+  const selbst = await chat('Mach den Ort viel schöner UMACHT UGESEHEN', { typ: 'look' }), zeile = JSON.parse(readFileSync(`${STATE}/laeufe.jsonl`, 'utf8').trim().split('\n').at(-1))
+  check(selbst?.find(m => m.role === 'done')?.runden === 1 && zeile.zeiten?.fotos === 1 && existsSync(`${STATE}/laeufe/${zeile.id}/schritte.json`), 'Chat: selbst angesehene Bilder brauchen keine zweite Runde, Zeiten je Schritt stehen im Lauf')
   // Rückgängig betrifft nur die Spiel-Quellen
   const fremd = 'docs/__unity-probe__.txt'; writeFileSync(fremd, 'bleibt')
   await api('/api/undo', { snap: done.snap })
@@ -91,7 +94,7 @@ try {
   // F8 im laufenden Spiel: Wunsch als Datei → Claude → Bau neben dem Spiel → neu laden an derselben Stelle
   await api('/api/unity/start', { game: ID }); await bis(async () => (await spiel()).laeuft && !(await api('/api/unity')).job)
   const dir = `${STATE}/unity/spiel-${SLUG}`, log = () => { try { return readFileSync(`${STATE}/unity/spiel-test.log`, 'utf8') } catch { return '' } }, kopien = () => { try { return readdirSync(`${P}/Builds/.laeuft`).filter(x => x.startsWith(SLUG)) } catch { return [] } }
-  const wunsch = (text, nr) => { const f = `${dir}/wunsch-20261225120000-00000${nr}`; writeFileSync(f + '.jpg', Buffer.alloc(500, 1)); writeFileSync(f + '.neu', JSON.stringify({ id: 'x', text, szene: 'Test', ort: { x: 1.234, y: 2, z: 3 }, blick: { x: 0, y: 0, z: 1 }, vorn: ['Hügel (12 m)'] })); renameSync(f + '.neu', f + '.json') }
+  const wunsch = (text, nr, dir = `${STATE}/unity/spiel-${SLUG}`, szene = 'Test') => { const f = `${dir}/wunsch-20261225120000-00000${nr}`; writeFileSync(f + '.jpg', Buffer.alloc(500, 1)); writeFileSync(f + '.neu', JSON.stringify({ id: 'x', text, szene, ort: { x: 1.234, y: 2, z: 3 }, blick: { x: 0, y: 0, z: 1 }, vorn: ['Hügel (12 m)'] })); renameSync(f + '.neu', f + '.json') }
   const fertig = async (n, ms = 30000) => { const l = await bis(async () => { const l = (await verlauf()).slice(vorF8); return l.filter(m => m.role === 'done').length >= n && l }, ms); return l || [] }
   check(!!(await bis(() => existsSync(dir + '/da.json') && existsSync(dir + '/stand.json'))) && kopien().length === 1 && (await spiel()).f8, 'F8: Spiel läuft aus eigener Kopie und hört den Hub')
   let vorF8 = (await verlauf()).length
@@ -125,6 +128,33 @@ try {
   writeFileSync(EIGEN + '/spiel.json', JSON.stringify({ title: 'Eigen', szene: 'Assets/Spiele/hub-selbsttest-eigen/A.unity', bauen: 'Eigen.Bauen', programm: 'Eigen.Programm', start: 'Builds/hub-selbsttest-eigen/A' }))
   const eigen = async () => (await api('/api/unity')).spiele.find(s => s.slug === 'hub-selbsttest-eigen')
   check((await api('/api/unity/start', { game: 'unity-hub-selbsttest-eigen' })).baut === true && !!(await bis(async () => (await eigen()).gebaut)) && existsSync(EIGEN + '/A.unity') && !(await eigen()).veraltet, 'Eigenes Bau-Skript: erster Start baut Szene und Programm, danach aktuell')
+
+  await api('/api/unity/stop', { game: 'unity-hub-selbsttest-eigen' })
+
+  // Mehrere Szenen: nur bauen, was sich geändert hat
+  const E = 'Assets/Spiele/hub-selbsttest-eigen/', ulog = join(process.cwd(), STATE, 'unity-aufrufe.log'), eid = 'unity-hub-selbsttest-eigen', szenen = () => { const t = readFileSync(ulog, 'utf8').trim().split('\n').filter(l => l.includes('Eigen.Bauen')).map(l => l.match(/-hubSzenen (\S+)/)?.[1]); rmSync(ulog); return t.join(' ') }
+  mkdirSync(EIGEN + '/Editor'); for (const f of ['Bau', 'NurB']) writeFileSync(`${EIGEN}/Editor/${f}.cs`, '//')
+  writeFileSync(EIGEN + '/spiel.json', JSON.stringify({ title: 'Eigen', szene: E + 'A.unity', bauen: 'Eigen.Bauen', programm: 'Eigen.Programm', start: 'Builds/hub-selbsttest-eigen/A', szenen: [{ id: 'a', szene: E + 'A.unity' }, { id: 'b', szene: E + 'B.unity', nur: ['Editor/NurB.cs'] }, { id: '../x', szene: '../x' }] }))
+  const eh = (...a) => new Promise(r => execFile(process.execPath, ['tools/unity/hub.mjs', ...a], { env: { ...UENV, FAKE_UNITY_LOG: ulog, SPIELWERK_STATE: join(process.cwd(), STATE) } }, (e, out) => r({ code: e?.code || 0, out }))), spaeter = async f => { await sleep(30); writeFileSync(`${EIGEN}/Editor/${f}.cs`, '// ' + Date.now()); await sleep(30) }
+  await eh('szene', 'hub-selbsttest-eigen')
+  check(szenen() === 'a,b' && alteSzenen('.', finde('.', 'unity-hub-selbsttest-eigen')).length === 0, 'Mehrere Szenen: „szene“ ohne Namen baut alle')
+  await spaeter('NurB'); const altB = alteSzenen('.', finde('.', 'unity-hub-selbsttest-eigen')).join()
+  await spaeter('Bau'); const altAlle = alteSzenen('.', finde('.', 'unity-hub-selbsttest-eigen')).join()
+  check(altB === 'b' && altAlle === 'a,b', `Mehrere Szenen: Datei nur einer Szene betrifft nur diese (${altB} · ${altAlle})`)
+  await eh('fotos', 'hub-selbsttest-eigen', 'a'); const erst = szenen(), offen = (await eigen()).veraltet
+  await api('/api/unity/bauen', { game: 'unity-hub-selbsttest-eigen' }); const zu = await bis(async () => !(await eigen()).veraltet && !(await api('/api/unity')).job)
+  check(erst === 'a' && offen === true && zu && !alteSzenen('.', finde('.', 'unity-hub-selbsttest-eigen')).length, 'Mehrere Szenen: Ausprobieren baut nur eine, der Dienst baut danach den Rest')
+  check((await eh('fotos', 'hub-selbsttest-eigen', 'c')).code === 2, 'Mehrere Szenen: unbekannter Name abgelehnt')
+
+  // F8 in einem Spiel mit mehreren Szenen: erst die, in der Joni spielt, dann neu laden, die anderen im Hintergrund ohne zweites Neuladen
+  await api('/api/unity/start', { game: eid }); const edir = `${STATE}/unity/spiel-hub-selbsttest-eigen`, geladen = () => (readFileSync(`${STATE}/unity/spiel-test.log`, 'utf8').match(/START \{"ort":7\}/g) || []).length, vor = geladen()
+  await bis(() => existsSync(edir + '/da.json')); await sleep(600); vorF8 = (await verlauf()).length
+  wunsch('Neue Reifen UBAU', 5, edir, E + 'B.unity'); f8 = await fertig(1)
+  const danach = alteSzenen('.', finde('.', eid)).join()
+  check(danach === 'a' && f8.find(m => m.role === 'done')?.ok, `F8: baut zuerst nur die Szene, in der gespielt wird (offen: ${danach})`)
+  check(!!(await bis(() => geladen() === vor + 1)) && !!(await bis(async () => !alteSzenen('.', finde('.', eid)).length && !(await api('/api/unity')).job)), 'F8: die übrigen Szenen folgen im Hintergrund')
+  await sleep(1200); { const e = await eigen(); check(geladen() === vor + 1 && e.laeuft && !e.veraltet, `F8: danach lädt das Spiel kein zweites Mal neu (${geladen() - vor}× geladen${e.laeuft ? '' : ', läuft nicht'}${e.veraltet ? ', veraltet' : ''})`) }
+  await api('/api/unity/stop', { game: eid })
 
   // Werkzeug für Claude
   const hub = (...a) => new Promise(r => execFile(process.execPath, ['tools/unity/hub.mjs', ...a], { env: UENV }, (e, out) => r({ code: e?.code || 0, out })))

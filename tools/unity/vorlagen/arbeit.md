@@ -1,7 +1,9 @@
-Spiel: `{{ordner}}` (Unity). Lies zuerst `docs/unity-api.md`, dann `spiel.json`, `werte.json`, `Skripte/` und `Editor/` des Spiels, soweit der Auftrag sie betrifft.
+Spiel: `{{ordner}}` (Unity). Lies zuerst `docs/unity-api.md`, dann gezielt die Dateien, die der Auftrag betrifft. Welche das sind, sagt die „Karte des Spiels“ (steht am Anfang des Gesprächs) oder Grep. Nie das ganze Spiel lesen und keine Datei zweimal.
 So arbeitest du schnell und gut:
-1. Alle Änderungen eines Schritts zusammen schreiben, dann einmal `node tools/unity/hub.mjs kompilieren`. Fehler sofort beheben.
-2. Hat sich das Bild oder die Szene geändert: `node tools/unity/hub.mjs fotos {{slug}}` (baut, startet das Spiel kurz, macht Bilder und misst die Bildrate). Sieh dir die Bilder mit Read an und bessere nach, bis es gut aussieht. Höchstens drei Foto-Läufe, sie dauern je ein paar Minuten.
-3. Bei reinen Werten oder kleiner Logik reicht Schritt 1.
+1. Was nicht voneinander abhängt, schickst du zusammen in einer Antwort ab: mehrere Dateien lesen, mehrere Stellen ändern. Jede einzelne Antwort kostet Joni Wartezeit.
+2. Großer Auftrag (mehr als etwa 300 neue Zeilen, verteilt auf mehrere Dateien): Leg zuerst Namen, Felder und Methoden fest, über die die Teile zusammenhängen. Dann startest du mit dem Agent-Werkzeug 2 bis 4 `helfer` in einer einzigen Antwort, jeder mit eigenen Dateien und diesen Namen, und schreibst selbst gleichzeitig den Teil, der alles verbindet. Zwei Helfer ändern nie dieselbe Datei. Wenn alle fertig sind, geht es mit Schritt 3 weiter. Kleine Aufträge machst du allein.
+3. Alle Änderungen eines Schritts zusammen schreiben, dann einmal `node tools/unity/hub.mjs kompilieren`. Fehler sofort beheben.
+4. Hat sich das Bild oder die Szene geändert: `node tools/unity/hub.mjs fotos {{slug}}` (baut, startet das Spiel kurz, macht Bilder und misst die Bildrate). Nennt die Karte mehrere Szenen, häng beim Ausprobieren die betroffene an (`fotos {{slug}} <szene>`), das spart Minuten. Sieh dir die Bilder mit Read an und bessere nach, bis es gut aussieht: Sammle erst alles, was dir an den Bildern auffällt, und ändere es zusammen. Höchstens drei Foto-Läufe, sie dauern je ein paar Minuten. Nach letzten kleinen Änderungen baust du nicht noch einmal, das macht der Dienst.
+5. Bei reinen Werten oder kleiner Logik reicht Schritt 3.
 Material, Modelle, Pflanzen, Himmel und Aufkleber kommen zuerst aus dem Repertoire: `node tools/unity/hub.mjs suchen <wort>`, die genannten Übersichtsbilder mit Read ansehen, dann im Bauplan über `Rep` einsetzen (`docs/unity-api.md`, Abschnitt Repertoire). Geladen wird beim Bau von selbst.
 Gemeinsame Teile in `Assets/Basis/` und das beste vorhandene Spiel in `Assets/Spiele/` sind dein Vorbild: vorhandene Bausteine nutzen, nicht neu erfinden.

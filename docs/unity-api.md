@@ -16,7 +16,7 @@ Alle Spiele landen in einem gemeinsamen Programm-Teil: Ein C#-Fehler in einem Sp
 
 ## Werkzeug: `node tools/unity/hub.mjs …`
 - `kompilieren` zeigt C#-Fehler mit Datei und Zeile (schnellster Test, immer zuerst).
-- `szene <slug>` baut nur die Szene. `fotos <slug>` baut alles, startet das Spiel, macht Bilder (`start`, `spiel`, `mitte`, `foto-…`), misst die Bildrate und zeigt Fehler.
+- `szene <slug>` baut nur die Szene. `fotos <slug> [szene]` baut alles, startet das Spiel, macht Bilder (`start`, `spiel`, `mitte`, `foto-…`), misst die Bildrate und zeigt Fehler. Hat ein Spiel mehrere Szenen (`szenen` in `spiel.json`), baut und zeigt `[szene]` nur diese; den Rest baut am Ende der Dienst.
 - `suchen [modell|material|himmel|decal] <wörter>` zeigt zuerst das Repertoire (deutsch oder englisch) und nur bei wenig Treffern ganz Poly Haven (englische Wörter).
 - `holen <id>` lädt einen Repertoire-Eintrag sofort; `holen <id> <slug> [1k|2k|4k]` holt etwas anderes von Poly Haven nach `CC0/<id>/`, die Zeile in `CREDITS.md` schreibt das Werkzeug.
 - `material [wort]` listet alle Materialien des Repertoires.

@@ -16,7 +16,7 @@ namespace Rallye
         public static string Aus(int v) => $"{Erzeugt}/{v}";
 
         [MenuItem("Rallye/Alle drei Prüfungen neu bauen")]
-        public static void Bauen() { for (int v = 0; v < 3; v++) Szene(v); EditorSceneManager.OpenScene(SZENEN[0]); }
+        public static void Bauen() { for (int v = 0; v < 3; v++) if (Basis.Hub.Editor.HubSzenenBau.Gewaehlt(Spiel.PRUEFUNGEN[v])) Szene(v); EditorSceneManager.OpenScene(SZENEN[0]); }
         [MenuItem("Rallye/Nur Kozji Pass (Schotter)")] public static void Bauen0() => Szene(0);
         [MenuItem("Rallye/Nur Kehrenwand (Asphalt)")] public static void Bauen1() => Szene(1);
         [MenuItem("Rallye/Nur Bijeli Vrh (Schnee)")] public static void Bauen2() => Szene(2);

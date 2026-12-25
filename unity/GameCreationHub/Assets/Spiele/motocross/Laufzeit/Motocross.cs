@@ -194,7 +194,8 @@ public partial class Motocross : MonoBehaviour
         if (auftrag == null && id != null) auftrag = Kampagne.Finde(id);
         if (auftrag == null && Array.Exists(Strecken.Szenen, s => s.id == wo)) auftrag = Freifahrt(wo);
 #if UNITY_5_3_OR_NEWER // nicht im Rechentest unity/werkzeuge/mxtest, der prüft die Waldheide
-        // Die Prüfung im Hub schaut sich den Freeride-Park an: Dort steckt am meisten Gelände
+        // Die Prüfung im Hub schaut sich die gewünschte Strecke an, sonst den Freeride-Park: Dort steckt am meisten Gelände
+        if (auftrag == null && HubPruefung.Szene is { } gewuenscht && Spielbar(gewuenscht)) auftrag = Freifahrt(gewuenscht);
         if (auftrag == null && HubPruefung.Aktiv && Spielbar(Strecken.Park.id)) auftrag = Freifahrt(Strecken.Park.id);
 #endif
         if (auftrag != null && !Spielbar(auftrag.strecke))
