@@ -4,7 +4,7 @@
   "genre": "Ego-Shooter",
   "szene": "Assets/Spiele/strassenrausch/S1.unity",
   "bild": "vorschau.jpg",
-  "tasten": [["WASD", "laufen, Umschalt = sprinten"], ["Maus", "zielen (rechts) und schießen (links)"], ["C", "hocken, im Sprint rutschen"], ["Leertaste", "springen, über Deckung steigen"], ["Q / E", "beim Zielen lehnen"], ["R / B", "nachladen, Feuermodus"], ["G / V", "Granate, Nahkampf"], ["1 – 4, Mausrad", "Waffe wechseln"], ["E", "Waffenschrank"], ["T", "Stil: Realistisch, Retro, Neon, Comic"], ["Esc", "Pause"]],
+  "tasten": [["WASD", "laufen, Umschalt = sprinten"], ["Maus", "zielen (rechts) und schießen (links)"], ["C", "hocken, im Sprint rutschen"], ["Leertaste", "springen, über Deckung steigen"], ["Q / E", "beim Zielen lehnen"], ["R / B", "nachladen, Feuermodus"], ["G / V", "Granate, Nahkampf"], ["1 – 4, Mausrad", "Waffe wechseln"], ["E", "Waffenschrank"], ["T", "Stil wechseln (Neon, Realistisch, Comic, Retro)"], ["Esc", "Pause"]],
   "bauen": "StrassenrauschBau.Bauen",
   "programm": "StrassenrauschBau.Programm",
   "fotos": "StrassenrauschBau.Bilder",
