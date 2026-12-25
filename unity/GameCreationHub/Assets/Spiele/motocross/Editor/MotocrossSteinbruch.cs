@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Ding = Kulissenplan.Ding;
+
+/// Netze für das Gerät der Roten Grube: Brecheranlage mit Förderbändern, Bagger, Radlader, Muldenkipper, Container, Teamtransporter,
+/// Werbewände und Halden. Reiner Netzbau; wo es steht, sagt Laufzeit/Kulissenplan.cs, aufgestellt wird es in MotocrossOrt.Bauen.
+/// Eigenes Maß jedes Stücks: x quer, y hoch, z nach vorn, Boden bei y = 0.
+public static class MotocrossSteinbruch
+{
+    const string LACK = "maschinenlack", DUNKEL = "maschinendunkel", GLAS = "fensterglas", GUMMI = "gummi", STAHL = "traverse", ERDE = "halde";
+
+    /// tief = so weit müssen Stützen und Sockel unter den Boden reichen, damit am Hang nichts schwebt
+    public static void Baue(Netz N, Ding was, int nr, float tief)
+    {
+        switch (was)
+        {
+            case Ding.Brecher: Brecher(N, tief); break;
+            case Ding.Bagger: Bagger(N, nr); break;
+            case Ding.Radlader: Radlader(N); break;
+            case Ding.Kipper: Kipper(N, nr); break;
+            case Ding.Container: Container(N, CONTAINER[nr % CONTAINER.Length], tief); break;
+            case Ding.Buero: Buero(N, tief); break;
+            case Ding.Transporter: Transporter(N, nr); break;
+            case Ding.Bannerwand: Bannerwand(N, nr, tief); break;
+        }
+    }
+    static readonly string[] CONTAINER = { "container_blau", "container_rot", "container_grau" };
+
+    // ---------- Bausteine ----------
+    /// Gewölbter Körper aus einem Umriss in der Seitenansicht (z, y), quer von x0 bis x1. Die Reihenfolge der Punkte ist egal, solange sie herumläuft
+    public static void Koerper(Netz N, string stoff, float x0, float x1, params Vector2[] p)
+    {
+        float mz = 0, my = 0;
+        foreach (var q in p) { mz += q.x / p.Length; my += q.y / p.Length; }
+        for (int i = 0; i < p.Length; i++)
+        {
+            Vector2 a = p[i], b = p[(i + 1) % p.Length];
+            var nn = new Vector3(0, b.x - a.x, a.y - b.y).normalized;
+            if (nn.z * ((a.x + b.x) / 2 - mz) + nn.y * ((a.y + b.y) / 2 - my) < 0) nn = nn * -1;
+            N.Flaeche(stoff, new(x0, a.y, a.x), new(x0, b.y, b.x), new(x1, b.y, b.x), new(x1, a.y, a.x), nn);
+            foreach (int s in new[] { -1, 1 })
+            {
+                float x = s < 0 ? x0 : x1;
+                Vector3 A = new(x, a.y, a.x), B = new(x, b.y, b.x), M = new(x, my, mz), n = new(s, 0, 0);
+                int k = N.Ecke(M, n), l = N.Ecke(A, n), m = N.Ecke(B, n);
+                if (Vector3.Dot(Vector3.Cross(A - M, B - M), n) >= 0) N.Dreieck(stoff, k, l, m); else N.Dreieck(stoff, k, m, l);
+            }
+        }
+    }
+    /// Kastenträger zwischen zwei Punkten der Seitenansicht (z, y), h0 und h1 = Bauhöhe an den Enden
+    static void Traeger(Netz N, string stoff, float x, float breit, Vector2 a, Vector2 b, float h0, float h1)
+    {
+        var d = (b - a).normalized;
+        Vector2 q = new(-d.y, d.x);
+        Koerper(N, stoff, x - breit / 2, x + breit / 2, a + q * (h0 / 2), b + q * (h1 / 2), b - q * (h1 / 2), a - q * (h0 / 2));
+    }
+    /// Hydraulikzylinder: dickes dunkles Rohr, blanke Stange
+    static void Zylinder(Netz N, float x, Vector2 a, Vector2 b, float r = .075f)
+    {
+        var m = a + (b - a) * .58f;
+        N.Rohr(DUNKEL, new(x, a.y, a.x), new(x, m.y, m.x), r, -1, 10, true);
+        N.Rohr("chrom", new(x, m.y, m.x), new(x, b.y, b.x), r * .55f, -1, 8);
+    }
+    static void Rad(Netz N, float x, float y, float z, float r, float breit)
+    {
+        float s = Mathf.Sign(x), innen = x - s * breit;
+        N.Rohr(GUMMI, new(innen, y, z), new(x, y, z), r, -1, 20, true);
+        N.Rohr(LACK, new(x, y, z), new(x + s * .03f, y, z), r * .52f, -1, 14, true);
+        for (int i = 0; i < 20; i++) // Stollen
+        {
+            float w = i * Mathf.PI / 10;
+            N.Push(Matrix4x4.TRS(new(x - s * breit * (i % 2 == 0 ? .3f : .7f), y + Mathf.Cos(w) * r, z + Mathf.Sin(w) * r), Quaternion.Euler(w * Mathf.Rad2Deg, 0, 0), Vector3.one));
+            N.Kasten(GUMMI, Vector3.zero, new(breit * .52f, .07f, r * .16f));
+            N.Pop();
+        }
+    }
+    static void Kette(Netz N, float x, float lang, float hoch, float breit)
+    {
+        float h = lang / 2, r = hoch / 2;
+        var p = new List<Vector2>();
+        for (int i = 0; i <= 6; i++) { float w = -Mathf.PI / 2 + i * Mathf.PI / 6; p.Add(new(h - r + Mathf.Cos(w) * r, r + Mathf.Sin(w) * r)); }
+        for (int i = 0; i <= 6; i++) { float w = Mathf.PI / 2 + i * Mathf.PI / 6; p.Add(new(-h + r + Mathf.Cos(w) * r, r + Mathf.Sin(w) * r)); }
+        Koerper(N, DUNKEL, x - breit / 2, x + breit / 2, p.ToArray());
+        Koerper(N, LACK, x - breit * .52f, x + breit * .52f, new(-h + r, hoch * .30f), new(-h + r * 1.2f, hoch * .70f), new(h - r * 1.2f, hoch * .70f), new(h - r, hoch * .30f));
+        int n = Mathf.RoundToInt(lang / .20f); // Kettenglieder oben und unten
+        for (int i = 0; i < n; i++) foreach (float y in new[] { .0f, hoch }) N.Kasten(DUNKEL, new(x, y, -h + r + (lang - 2 * r) * i / (n - 1)), new(breit * 1.04f, .06f, .11f));
+        for (int i = 0; i < 6; i++) N.Rohr(STAHL, new(x - breit * .55f, r * .75f, -h + r + (lang - 2 * r) * i / 5), new(x + breit * .55f, r * .75f, -h + r + (lang - 2 * r) * i / 5), r * .42f, -1, 10, true);
+    }
+    /// Geländer entlang einer Linie
+    static void Gelaender(Netz N, Vector3 a, Vector3 b)
+    {
+        float l = Vector3.Distance(a, b);
+        int n = Mathf.Max(1, Mathf.RoundToInt(l / 1.5f));
+        var o = Vector3.up;
+        for (int i = 0; i <= n; i++) { var p = a + (b - a) * (i / (float)n); N.Rohr("ocker", p, p + o * 1.05f, .022f, -1, 6); }
+        foreach (float h in new[] { .55f, 1.05f }) N.Rohr("ocker", a + o * h, b + o * h, .02f, -1, 6);
+    }
+
+    // ---------- Bagger, Lader, Kipper ----------
+    static void Bagger(Netz N, int nr)
+    {
+        foreach (int s in new[] { -1, 1 }) Kette(N, s * 1.25f, 4.6f, .95f, .62f);
+        N.Kasten(DUNKEL, new(0, .78f, 0), new(1.9f, .5f, 2.4f), .06f);
+        N.Rohr(DUNKEL, new(0, .9f, 0), new(0, 1.22f, 0), .85f, -1, 20, true);
+        N.Push(new Vector3(0, 0, 0), nr % 2 == 0 ? 28 : -35); // Oberwagen gedreht: so liest man ihn von überall
+        Koerper(N, LACK, -1.35f, 1.35f, new(-2.75f, 1.35f), new(-2.9f, 1.75f), new(-2.8f, 2.45f), new(-1.1f, 2.55f), new(-.2f, 2.2f), new(1.35f, 2.05f), new(1.35f, 1.22f));
+        N.Kasten(DUNKEL, new(1.365f, 1.95f, -1.8f), new(.03f, .7f, 1.1f));
+        for (int i = 0; i < 6; i++) N.Kasten(STAHL, new(1.385f, 1.68f + i * .11f, -1.8f), new(.02f, .03f, 1.0f));
+        N.Rohr(DUNKEL, new(.7f, 2.4f, -2.1f), new(.7f, 3.0f, -2.1f), .07f, -1, 10, true);
+        // Kabine links vorn, rundum Glas
+        Koerper(N, GLAS, -1.32f, -.32f, new(-.25f, 1.45f), new(-.25f, 2.95f), new(1.0f, 2.95f), new(1.5f, 2.1f), new(1.42f, 1.45f));
+        Koerper(N, LACK, -1.36f, -.28f, new(-.35f, 2.93f), new(-.35f, 3.06f), new(1.08f, 3.06f), new(1.12f, 2.93f));
+        foreach (float x in new[] { -1.33f, -.31f }) foreach (var (a, b) in new[] { (new Vector2(-.27f, 1.4f), new Vector2(-.27f, 2.95f)), (new(.45f, 1.4f), new(.45f, 2.95f)), (new(1.45f, 2.1f), new(1.02f, 2.95f)), (new(1.44f, 1.4f), new(1.5f, 2.1f)) }) Traeger(N, DUNKEL, x, .06f, a, b, .08f, .08f);
+        // Ausleger, Stiel, Löffel
+        Vector2 fuss = new(.7f, 1.7f), knick = new(2.9f, 4.55f), kopf = new(5.4f, 4.75f), ende = new(6.35f, 1.85f);
+        Traeger(N, LACK, .22f, .46f, fuss, knick, .55f, .78f);
+        Traeger(N, LACK, .22f, .46f, knick, kopf, .78f, .42f);
+        Traeger(N, LACK, .22f, .34f, kopf + new Vector2(-.42f, .95f), kopf, .30f, .62f);
+        Traeger(N, LACK, .22f, .34f, kopf, ende, .62f, .32f);
+        Zylinder(N, -.06f, new(1.3f, 1.55f), new(2.75f, 3.9f)); Zylinder(N, .50f, new(1.3f, 1.55f), new(2.75f, 3.9f));
+        Zylinder(N, .22f, new(3.1f, 5.1f), kopf + new Vector2(-.40f, .95f)); Zylinder(N, .22f, new(5.75f, 4.75f), new(6.55f, 2.35f), .06f);
+        Loeffel(N, ende);
+        N.Pop();
+    }
+    static void Loeffel(Netz N, Vector2 e)
+    {
+        var p = new[] { e + new Vector2(.15f, .10f), e + new Vector2(.42f, -.35f), e + new Vector2(.30f, -.95f), e + new Vector2(-.25f, -1.20f), e + new Vector2(-.85f, -1.02f), e + new Vector2(-.30f, -.25f) };
+        Koerper(N, DUNKEL, -.42f, .86f, p);
+        for (int i = 0; i < 5; i++) Traeger(N, STAHL, -.34f + i * .28f, .09f, e + new Vector2(-.80f, -1.0f), e + new Vector2(-1.08f, -.92f), .10f, .03f);
+    }
+    static void Radlader(Netz N)
+    {
+        foreach (float z in new[] { -2.0f, 1.35f }) foreach (int s in new[] { -1, 1 }) Rad(N, s * 1.42f, .84f, z, .84f, .62f);
+        Koerper(N, LACK, -.95f, .95f, new(-3.7f, 1.05f), new(-3.75f, 1.9f), new(-3.4f, 2.25f), new(-.9f, 2.45f), new(-.9f, .8f), new(-2.9f, .7f));
+        Koerper(N, LACK, -.62f, .62f, new(-.9f, .75f), new(-.9f, 1.7f), new(.3f, 2.1f), new(2.0f, 1.55f), new(2.1f, .7f));
+        foreach (float z in new[] { -2.0f, 1.35f }) foreach (int s in new[] { -1, 1 }) Koerper(N, LACK, s * 1.12f - .32f, s * 1.12f + .32f, new(z - .95f, 1.62f), new(z - .75f, 1.84f), new(z + .75f, 1.84f), new(z + .95f, 1.62f));
+        Koerper(N, GLAS, -.78f, .78f, new(-.95f, 2.4f), new(-.85f, 3.22f), new(.45f, 3.22f), new(.75f, 2.0f), new(-.1f, 1.95f));
+        Koerper(N, LACK, -.86f, .86f, new(-1.0f, 3.2f), new(-1.0f, 3.36f), new(.6f, 3.36f), new(.62f, 3.2f));
+        foreach (float x in new[] { -.79f, .79f }) foreach (var (a, b) in new[] { (new Vector2(-.95f, 2.3f), new Vector2(-.85f, 3.25f)), (new(-.05f, 1.95f), new(-.05f, 3.25f)), (new(.76f, 1.95f), new(.46f, 3.25f)) }) Traeger(N, DUNKEL, x, .06f, a, b, .08f, .08f);
+        N.Rohr(DUNKEL, new(.5f, 2.3f, -2.6f), new(.5f, 3.1f, -2.6f), .06f, -1, 10, true);
+        foreach (int s in new[] { -1, 1 }) { Traeger(N, LACK, s * .55f, .16f, new(.7f, 1.95f), new(2.4f, 1.55f), .30f, .42f); Traeger(N, LACK, s * .55f, .16f, new(2.4f, 1.55f), new(3.15f, .62f), .42f, .26f); Zylinder(N, s * .55f, new(.9f, 1.0f), new(2.2f, 1.45f), .06f); }
+        // Schaufel, angehoben und voll
+        Koerper(N, DUNKEL, -1.45f, 1.45f, new(3.05f, .25f), new(3.0f, .95f), new(3.25f, 1.45f), new(3.75f, 1.05f), new(4.25f, .38f), new(4.2f, .25f));
+        Koerper(N, ERDE, -1.36f, 1.36f, new(3.12f, 1.1f), new(3.35f, 1.62f), new(3.75f, 1.45f), new(4.15f, .55f), new(3.6f, .5f));
+    }
+    static void Kipper(Netz N, int nr)
+    {
+        foreach (float z in new[] { 2.7f, -1.3f, -2.95f }) foreach (int s in new[] { -1, 1 }) Rad(N, s * 1.45f, .80f, z, .80f, .58f);
+        N.Kasten(DUNKEL, new(0, 1.0f, -.4f), new(.9f, .42f, 7.4f), .05f);
+        Koerper(N, LACK, -1.15f, 1.15f, new(1.9f, 1.2f), new(1.9f, 1.95f), new(3.3f, 2.0f), new(4.45f, 1.75f), new(4.55f, 1.0f), new(3.7f, .9f));
+        N.Kasten(DUNKEL, new(0, 1.42f, 4.53f), new(1.5f, .5f, .06f));
+        Koerper(N, GLAS, -.95f, .75f, new(1.75f, 1.95f), new(1.8f, 2.98f), new(3.05f, 2.98f), new(3.4f, 1.98f));
+        Koerper(N, LACK, -1.02f, .82f, new(1.65f, 2.96f), new(1.65f, 3.12f), new(3.18f, 3.12f), new(3.2f, 2.96f));
+        // Mulde: außen Lack mit Rippen, innen dunkel, oben Ladung
+        Vector2[] m = { new(1.55f, 1.55f), new(1.75f, 3.05f), new(-3.3f, 2.95f), new(-4.3f, 2.55f), new(-3.4f, 1.35f), new(-.6f, 1.25f) };
+        Koerper(N, LACK, -1.5f, 1.5f, m);
+        for (int i = 0; i < 6; i++) foreach (int s in new[] { -1, 1 }) N.Kasten(LACK, new(s * 1.53f, 2.15f, 1.2f - i * .88f), new(.09f, 1.45f, .14f));
+        foreach (int s in new[] { -1, 1 }) N.Kasten(LACK, new(s * 1.52f, 3.0f, -.8f), new(.16f, .14f, 5.0f), .03f);
+        if (nr % 2 == 0) Koerper(N, ERDE, -1.38f, 1.38f, new(1.55f, 2.95f), new(.7f, 3.45f), new(-1.0f, 3.7f), new(-2.6f, 3.3f), new(-3.5f, 2.8f));
+        else Koerper(N, DUNKEL, -1.36f, 1.36f, new(1.6f, 3.04f), new(1.6f, 3.07f), new(-3.2f, 2.98f), new(-3.2f, 2.94f));
+    }
+
+    // ---------- Brecheranlage ----------
+    static void Brecher(Netz N, float tief)
+    {
+        foreach (int s in new[] { -1, 1 }) Kette(N, s * 1.5f, 6.5f, 1.05f, .6f);
+        foreach (int s in new[] { -1, 1 }) { N.Kasten(LACK, new(s * .95f, 1.45f, .5f), new(.35f, .55f, 15.5f), .04f); }
+        for (int i = 0; i < 7; i++) N.Kasten(LACK, new(0, 1.45f, -6.5f + i * 2.3f), new(1.7f, .3f, .22f));
+        // Aufgabetrichter hinten: umgedrehte Pyramide auf vier Stützen, randvoll
+        foreach (int s in new[] { -1, 1 })
+        {
+            Vector3 u0 = new(s * .75f, 2.6f, -7.6f), u1 = new(s * .75f, 2.6f, -3.6f), o0 = new(s * 2.35f, 4.9f, -8.9f), o1 = new(s * 2.35f, 4.9f, -2.9f);
+            var nn = Vector3.Cross(u1 - u0, o0 - u0).normalized; if (nn.x * s < 0) nn = nn * -1;
+            N.Flaeche(LACK, u0, o0, o1, u1, nn); N.Flaeche(DUNKEL, u0 - nn * .06f, o0 - nn * .06f, o1 - nn * .06f, u1 - nn * .06f, nn * -1);
+            for (int i = 0; i < 5; i++) { float t = i / 4f; var a = u0 + (u1 - u0) * t; var b = o0 + (o1 - o0) * t; N.Rohr(LACK, a + nn * .05f, b + nn * .05f, .07f, -1, 6); }
+            foreach (float z in new[] { -8.3f, -3.4f }) N.Rohr(LACK, new(s * 2.0f, -tief - .4f, z), new(s * 1.9f, 4.3f, z), .12f, -1, 10);
+        }
+        foreach (var (z0, z1, s) in new[] { (-7.6f, -8.9f, -1), (-3.6f, -2.9f, 1) })
+        {
+            var nn = new Vector3(0, -.45f, s).normalized;
+            N.Flaeche(LACK, new(-.75f, 2.6f, z0), new(-2.35f, 4.9f, z1), new(2.35f, 4.9f, z1), new(.75f, 2.6f, z0), nn);
+            N.Flaeche(DUNKEL, new Vector3(-.75f, 2.6f, z0) - nn * .06f, new Vector3(-2.35f, 4.9f, z1) - nn * .06f, new Vector3(2.35f, 4.9f, z1) - nn * .06f, new Vector3(.75f, 2.6f, z0) - nn * .06f, nn * -1);
+        }
+        Koerper(N, ERDE, -2.0f, 2.0f, new(-8.5f, 4.55f), new(-7.2f, 5.3f), new(-5.4f, 5.6f), new(-3.4f, 4.6f));
+        N.Kasten(LACK, new(0, 2.35f, -5.6f), new(1.6f, .6f, 5), .05f);
+        // Brechergehäuse mit Schwungrädern
+        Koerper(N, LACK, -1.35f, 1.35f, new(-2.9f, 1.8f), new(-2.7f, 4.7f), new(-1.2f, 5.1f), new(.4f, 4.4f), new(.7f, 1.8f));
+        foreach (int s in new[] { -1, 1 }) { N.Rohr(DUNKEL, new(s * 1.37f, 3.6f, -1.1f), new(s * 1.72f, 3.6f, -1.1f), .95f, -1, 24, true); N.Rohr(LACK, new(s * 1.72f, 3.6f, -1.1f), new(s * 1.80f, 3.6f, -1.1f), .30f, -1, 14, true); }
+        // Motorhaus und Sieb
+        N.Kasten(LACK, new(0, 3.0f, 2.9f), new(2.7f, 2.3f, 3.6f), .06f);
+        foreach (int s in new[] { -1, 1 }) for (int i = 0; i < 9; i++) N.Kasten(DUNKEL, new(s * 1.36f, 2.35f + i * .16f, 2.7f), new(.03f, .08f, 2.4f));
+        N.Rohr(DUNKEL, new(.8f, 4.1f, 3.6f), new(.8f, 5.3f, 3.6f), .11f, -1, 12, true);
+        Koerper(N, LACK, -1.2f, 1.2f, new(5.1f, 1.9f), new(4.9f, 3.3f), new(8.2f, 4.0f), new(8.4f, 2.6f));
+        // Laufsteg mit Geländer rechts, Leiter
+        N.Kasten(STAHL, new(2.05f, 2.3f, 1.0f), new(1.0f, .06f, 8.4f));
+        Gelaender(N, new(2.5f, 2.33f, -3.1f), new(2.5f, 2.33f, 5.1f));
+        foreach (float z in new[] { -2.6f, .8f, 4.4f }) N.Rohr(LACK, new(1.1f, 1.5f, z), new(2.5f, 2.27f, z), .05f, -1, 6);
+        foreach (float z in new[] { 5.2f, 5.65f }) N.Rohr("ocker", new(2.35f, -tief - .2f, z), new(2.35f, 3.2f, z), .03f, -1, 6);
+        for (float y = .2f; y < 2.3f; y += .3f) N.Rohr("ocker", new(2.35f, y, 5.2f), new(2.35f, y, 5.65f), .018f, -1, 6);
+        foreach (var (ab, richtung, lang, hoch) in Kulissenplan.BAENDER) { N.Push(ab, richtung); Band(N, lang, hoch - ab.y, ab.y + tief); N.Pop(); }
+    }
+    /// Förderband: Gitterträger, Gurt mit Schüttgut, Stützen. Beginnt im Ursprung und steigt nach vorn auf hoch
+    static void Band(Netz N, float lang, float hoch, float boden)
+    {
+        Vector3 P(float t, float x, float y) => new(x, hoch * t + y, lang * t);
+        int n = Mathf.RoundToInt(lang / 1.1f);
+        foreach (int s in new[] { -1, 1 })
+        {
+            float x = s * .62f;
+            N.Rohr(LACK, P(0, x, 0), P(1, x, 0), .055f, -1, 6); N.Rohr(LACK, P(0, x, -.62f), P(1, x, -.62f), .055f, -1, 6);
+            for (int i = 0; i < n; i++) { N.Rohr(LACK, P(i / (float)n, x, i % 2 == 0 ? 0 : -.62f), P((i + 1f) / n, x, i % 2 == 0 ? -.62f : 0), .03f, -1, 5); N.Rohr(LACK, P(i / (float)n, x, 0), P(i / (float)n, x, -.62f), .03f, -1, 5); }
+        }
+        for (int i = 0; i <= n; i++) { N.Rohr(STAHL, P(i / (float)n, -.6f, .02f), P(i / (float)n, .6f, .02f), .05f, -1, 8); N.Rohr(LACK, P(i / (float)n, -.62f, -.62f), P(i / (float)n, .62f, -.62f), .03f, -1, 5); }
+        float g = Mathf.Sqrt(lang * lang + hoch * hoch), w = Mathf.Atan2(hoch, lang) * Mathf.Rad2Deg;
+        N.Push(Matrix4x4.TRS(P(.5f, 0, .10f), Quaternion.Euler(-w, 0, 0), Vector3.one));
+        N.Kasten(GUMMI, Vector3.zero, new(1.02f, .04f, g + .4f));
+        Koerper(N, ERDE, -.34f, .34f, new(-g / 2, .02f), new(-g / 2 + .3f, .17f), new(g / 2 - .2f, .15f), new(g / 2, .02f));
+        N.Kasten(GUMMI, new(0, -.5f, 0), new(1.02f, .04f, g));
+        N.Pop();
+        N.Rohr(DUNKEL, P(1, -.72f, -.12f), P(1, .72f, -.12f), .28f, -1, 16, true); N.Rohr(DUNKEL, P(0, -.72f, -.12f), P(0, .72f, -.12f), .28f, -1, 16, true);
+        foreach (float t in new[] { .48f, .84f }) foreach (int s in new[] { -1, 1 })
+        {
+            var o = P(t, s * .62f, -.62f);
+            N.Rohr(LACK, o, new(s * (1.1f + .10f * o.y), -boden - .4f, o.z), .075f, -1, 8);
+            N.Rohr(LACK, new(o.x, o.y * .45f - boden * .5f, o.z), new(-o.x, o.y * .45f - boden * .5f, o.z), .04f, -1, 6);
+        }
+        // Wartungssteg an der linken Seite
+        N.Flaeche(STAHL, P(.05f, -.7f, -.55f), P(1, -.7f, -.55f), P(1, -1.3f, -.55f), P(.05f, -1.3f, -.55f), Vector3.up);
+        N.Flaeche(STAHL, P(.05f, -.7f, -.58f), P(1, -.7f, -.58f), P(1, -1.3f, -.58f), P(.05f, -1.3f, -.58f), Vector3.down);
+        Gelaender(N, P(.05f, -1.3f, -.55f), P(1, -1.3f, -.55f));
+    }
+
+    // ---------- Container, Transporter, Werbung ----------
+    static void Container(Netz N, string stoff, float tief)
+    {
+        const float L = 3.03f, B = 1.22f, H = 2.59f;
+        foreach (int s in new[] { -1, 1 })
+        {
+            // Wellblech der langen Seiten: echte Sicken, weil man an Containern vorbeifährt
+            const int n = 22;
+            for (int i = 0; i < n; i++)
+            {
+                float x0 = -L + .12f + (2 * L - .24f) * i / n, d = (2 * L - .24f) / n, t0 = B - .05f, t1 = B - .012f;
+                foreach (var (a, b, ta, tb) in new[] { (0f, .32f, t0, t0), (.32f, .5f, t0, t1), (.5f, .82f, t1, t1), (.82f, 1f, t1, t0) })
+                {
+                    var nn = new Vector3(-(tb - ta), 0, (b - a) * d).normalized; nn.z *= s;
+                    N.Flaeche(stoff, new(x0 + a * d, .15f, s * ta), new(x0 + a * d, H - .12f, s * ta), new(x0 + b * d, H - .12f, s * tb), new(x0 + b * d, .15f, s * tb), nn);
+                }
+            }
+            foreach (float y in new[] { .08f, H - .06f }) N.Kasten(stoff, new(0, y, s * (B - .06f)), new(2 * L, y < 1 ? .16f : .12f, .12f));
+            foreach (int q in new[] { -1, 1 }) N.Kasten(stoff, new(q * (L - .07f), H / 2, s * (B - .07f)), new(.15f, H, .15f), .01f);
+        }
+        N.Kasten(stoff, new(0, H - .03f, 0), new(2 * L - .02f, .04f, 2 * B - .05f)); N.Kasten(stoff, new(-L + .05f, H / 2, 0), new(.05f, H - .1f, 2 * B - .1f));
+        foreach (int s in new[] { -1, 1 }) { N.Kasten(stoff, new(L - .05f, H / 2, s * B / 2), new(.05f, H - .2f, B - .12f), .01f); foreach (float z in new[] { .28f, .82f }) N.Rohr(STAHL, new(L, .15f, s * z), new(L, H - .15f, s * z), .018f, -1, 6); }
+        foreach (int s in new[] { -1, 1 }) foreach (int q in new[] { -1, 1 }) N.Kasten(DUNKEL, new(s * (L - .3f), -tief / 2 - .1f, q * (B - .2f)), new(.4f, tief + .2f, .3f)); // Unterlegklötze
+    }
+    static void Buero(Netz N, float tief)
+    {
+        Container(N, "container_grau", tief);
+        foreach (float x in new[] { -1.7f, 1.6f }) { N.Kasten(DUNKEL, new(x, 1.55f, 1.23f), new(1.3f, 1.0f, .05f)); N.Kasten(GLAS, new(x, 1.55f, 1.25f), new(1.18f, .88f, .05f)); }
+        N.Kasten("zelt_blau", new(0, 1.12f, 1.24f), new(.92f, 2.0f, .06f), .01f); N.Rohr(STAHL, new(.36f, 1.0f, 1.3f), new(.36f, 1.2f, 1.3f), .02f, -1, 6);
+        for (int i = 0; i < 2; i++) N.Kasten(STAHL, new(0, .10f - i * .22f, 1.5f + i * .28f), new(1.1f, .05f, .30f));
+        foreach (int s in new[] { -1, 1 }) N.Kasten(STAHL, new(s * .5f, -tief / 2 - .05f, 1.62f), new(.06f, tief + .4f, .5f));
+        N.Kasten("zelt_weiss", new(2.2f, 2.85f, 0), new(.9f, .5f, .7f), .03f);
+        N.Flaeche("banden", new(1.3f, 2.62f, 1.18f), new(1.3f, 3.32f, 1.18f), new(-1.3f, 3.32f, 1.18f), new(-1.3f, 2.62f, 1.18f), Vector3.forward, new Rect(0, .5f, 1, .25f));
+        N.Kasten(DUNKEL, new(0, 2.97f, 1.14f), new(2.64f, .74f, .04f));
+    }
+    static readonly string[] TEAM = { "zelt_blau", "zelt_rot", "zelt_ocker", "zelt_schwarz" };
+    /// Koffer-Lkw eines Teams mit ausgefahrener Markise zur rechten Seite
+    static void Transporter(Netz N, int nr)
+    {
+        string f = TEAM[nr % 4];
+        N.Push(new Vector3(-1.1f, 0, 0));
+        foreach (float z in new[] { 2.9f, -1.9f }) foreach (int s in new[] { -1, 1 }) Rad(N, s * 1.12f, .48f, z, .48f, .30f);
+        N.Kasten(DUNKEL, new(0, .72f, -.6f), new(1.0f, .25f, 7.2f), .03f);
+        N.Kasten("zelt_weiss", new(0, 2.15f, -1.25f), new(2.46f, 2.45f, 5.9f), .05f);
+        foreach (int s in new[] { -1, 1 })
+        {
+            N.Kasten(f, new(s * 1.235f, 1.35f, -1.25f), new(.02f, .75f, 5.8f));
+            N.Flaeche("banden", new(1.24f * s, 1.95f, -1.25f + 1.8f * s), new(1.24f * s, 2.9f, -1.25f + 1.8f * s), new(1.24f * s, 2.9f, -1.25f - 1.8f * s), new(1.24f * s, 1.95f, -1.25f - 1.8f * s), new(s, 0, 0), new Rect(1, .25f * (nr % 4), -1, .25f));
+        }
+        Koerper(N, f, -1.15f, 1.15f, new(1.75f, .55f), new(1.75f, 2.75f), new(3.05f, 2.75f), new(3.65f, 1.75f), new(3.8f, 1.4f), new(3.8f, .5f));
+        Koerper(N, GLAS, -1.02f, 1.02f, new(3.02f, 2.62f), new(3.14f, 2.66f), new(3.70f, 1.76f), new(3.55f, 1.72f));
+        foreach (int s in new[] { -1, 1 }) { Koerper(N, GLAS, s * 1.16f - .012f, s * 1.16f + .012f, new(2.1f, 1.75f), new(2.1f, 2.55f), new(2.95f, 2.55f), new(3.35f, 1.75f)); N.Kasten("zelt_weiss", new(s * .85f, .95f, 3.81f), new(.32f, .22f, .04f)); N.Kasten(DUNKEL, new(s * 1.38f, 2.0f, 3.25f), new(.2f, .4f, .1f), .02f); }
+        N.Kasten(DUNKEL, new(0, .55f, 3.82f), new(2.3f, .28f, .12f), .03f);
+        N.Pop();
+        // Markise, Tisch und Werkbank darunter
+        N.Flaeche(f, new(.13f, 2.75f, -3.6f), new(.13f, 2.75f, 1.0f), new(2.45f, 2.3f, 1.0f), new(2.45f, 2.3f, -3.6f), new Vector3(.19f, .98f, 0));
+        N.Flaeche(f, new(.13f, 2.74f, -3.6f), new(.13f, 2.74f, 1.0f), new(2.45f, 2.29f, 1.0f), new(2.45f, 2.29f, -3.6f), new Vector3(-.19f, -.98f, 0));
+        foreach (float z in new[] { -3.55f, .95f }) N.Rohr(STAHL, new(2.42f, -.5f, z), new(2.42f, 2.3f, z), .02f, -1, 6);
+        N.Kasten("holzbank", new(1.2f, .82f, -2.7f), new(1.7f, .05f, .7f)); foreach (float x in new[] { .45f, 1.95f }) N.Kasten(STAHL, new(x, .4f, -2.7f), new(.05f, .8f, .6f));
+        N.Kasten("zelt_rot", new(.8f, .98f, -2.7f), new(.5f, .28f, .3f), .02f);
+    }
+    static void Bannerwand(Netz N, int nr, float tief)
+    {
+        const float B = 4.0f, u = .85f, o = 2.98f;
+        foreach (int s in new[] { 1, -1 }) N.Flaeche(s > 0 ? "banden" : DUNKEL, new(B * s, u, .03f * s), new(B * s, o, .03f * s), new(-B * s, o, .03f * s), new(-B * s, u, .03f * s), new(0, 0, s), new Rect(0, .25f * (nr % 4), 1, .25f));
+        for (int i = 0; i < 4; i++) { float x = -B + 2 * B * i / 3; N.Rohr(STAHL, new(x, -tief - .5f, 0), new(x, o + .1f, 0), .035f); N.Rohr(STAHL, new(x, -tief - .5f, -1.5f), new(x, 2.2f, -.03f), .028f); }
+        foreach (float y in new[] { u, o }) N.Rohr(STAHL, new(-B, y, 0), new(B, y, 0), .03f);
+    }
+
+    // ---------- Halden ----------
+    /// Schüttkegel auf dem Gelände, Netz um seine Mitte. boden(x, z) = Höhe darunter in Weltmaßen
+    public static Mesh Kegel(string name, Vector3 mitte, float hoch, float r, int keim, Func<float, float, float> boden)
+    {
+        const int RUND = 56, RING = 13;
+        var v = new List<Vector3>(); var u = new List<Vector2>(); var t = new List<int>();
+        for (int j = 0; j <= RING; j++) for (int i = 0; i <= RUND; i++)
+        {
+            float w = i % RUND * Mathf.PI * 2 / RUND, q = j / (float)RING, buckel = 1 + .16f * (Bewuchs.Rausch(Mathf.Cos(w) * 1.6f + keim * 3.1f, Mathf.Sin(w) * 1.6f, 401) - .5f) * 2;
+            float x = Mathf.Cos(w) * r * q * buckel, z = Mathf.Sin(w) * r * q * buckel, X = mitte.x + x, Z = mitte.z + z;
+            // Schüttwinkel gut 33°, oben rund, unten flach auslaufend; feine Rinnen vom abrutschenden Material
+            float a = 1 - q, form = Mathf.Lerp(Mathf.Sin(a * Mathf.PI / 2), a, .75f) - .06f * Mathf.Sin(a * Mathf.PI), rinne = .16f * (Bewuchs.Rausch(w * 7 + keim, q * 1.7f, 402) - .5f) + .10f * (Bewuchs.Rausch(X * 1.9f, Z * 1.9f, 403) - .5f);
+            float h = hoch * form + rinne * Mathf.Min(1, a * 5) * Mathf.Min(1, hoch / 3);
+            v.Add(new(x, boden(X, Z) - mitte.y + h - (j == RING ? .25f : .02f), z)); u.Add(new(X, Z));
+        }
+        for (int j = 0; j < RING; j++) for (int i = 0; i < RUND; i++) { int a = j * (RUND + 1) + i, b = a + RUND + 1; t.AddRange(new[] { a, a + 1, b, a + 1, b + 1, b }); }
+        var m = new Mesh { name = name }; m.SetVertices(v); m.SetUVs(0, u); m.subMeshCount = 1; m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateTangents(); m.RecalculateBounds(); return m;
+    }
+}

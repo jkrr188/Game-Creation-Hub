@@ -19,9 +19,13 @@ namespace Falllinie
         public class Sammler
         {
             readonly Dictionary<int, Bauteil> d = new();
+            readonly float stueck;
+            /// > 0: ab dieser Entfernung in Metern ausblenden
+            public readonly float nurNah;
+            public Sammler(float stueck = STUECK, float nurNah = 0) { this.stueck = stueck; this.nurNah = nurNah; }
             public Bauteil Bei(float s)
             {
-                int k = Mathf.FloorToInt(s / STUECK);
+                int k = Mathf.FloorToInt(s / stueck);
                 if (!d.TryGetValue(k, out var b)) d[k] = b = new Bauteil();
                 return b;
             }
@@ -42,6 +46,7 @@ namespace Falllinie
             yield return ("Absperrung", false, Absperrung(T));
             yield return ("Wurzeln", false, Wurzeln(T));
             yield return ("Steine", true, Steine(T));
+            yield return ("Kleinkram", false, Kleinkram(T));
         }
 
         // ---------- Holz ----------
@@ -322,6 +327,34 @@ namespace Falllinie
                 int q = z.Ja(.5f) ? 1 : -1;
                 float r = .03f + .11f * Mathf.Pow(z.Z(), 3);
                 Stein(o.Bei(s), T, s, q * (halb + z.Z(-.35f, .75f)), r, r * .55f, z);
+            }
+            return o;
+        }
+
+        // ---------- Zapfen und Zweige ----------
+        /// Liegt nur am Rand, die Fahrlinie bleibt frei. Billige kleine Netze, die nach 45 m wegfallen
+        static Sammler Kleinkram(Strecke T)
+        {
+            var o = new Sammler(FalllinieBoden.KLEIN, 45);
+            var z = new Zufall(75);
+            for (float s = 2; s < T.L - 2; s += .7f)
+            {
+                if (T.Bei(s, 1, 1) is { art: "northshore" }) continue;
+                float halb = T.pts[T.Index(s)].breite / 2, quer = (z.Ja(.5f) ? 1 : -1) * (halb + z.Z(-.45f, 1.7f));
+                var p = T.Ort(s, quer, out _);
+                if (z.Ja(.62f))
+                {   // Fichtenzapfen, 8 bis 13 cm lang, liegt auf der Seite
+                    float lang = z.Z(.040f, .065f), dick = lang * z.Z(.28f, .36f);
+                    o.Bei(s).Kugel("zapfen", p + Vector3.up * dick * .7f, V(dick, lang, dick), Quaternion.Euler(z.Z(78, 102), z.Z(0, 360), 0), 6);
+                    continue;
+                }
+                float w = z.Z(0, 6.28f), l = z.Z(.12f, .42f), r = z.Z(.004f, .011f), krumm = z.Z(-.06f, .06f);
+                Vector3 Auf(float t, float seite)
+                {
+                    float x = p.x + Mathf.Sin(w) * l * t + Mathf.Cos(w) * seite, y = p.z + Mathf.Cos(w) * l * t - Mathf.Sin(w) * seite;
+                    return V(x, T.Hoch(x, y) + r * .7f, y);
+                }
+                o.Bei(s).Schlauch("rinde", new[] { Auf(-1, 0), Auf(0, krumm), Auf(1, 0) }, new[] { r, r * .85f, r * .45f }, 5, 2);
             }
             return o;
         }

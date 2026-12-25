@@ -148,7 +148,7 @@ namespace Sternensprung
             tempo = new(dashRichtung.x * w.dash, Mathf.Max(tempo.y, 0) * .2f, dashRichtung.z * w.dash);
             if (amBoden) tempo.y = -.5f;
             if (dashRest > 0) return;
-            float k = Mathf.Min(w.dash, w.speed * 1.08f) / w.dash;
+            float k = w.dash > 0 ? Mathf.Min(w.dash, w.speed * 1.08f) / w.dash : 0; // Regler auf 0: sonst 0 / 0
             tempo.x *= k; tempo.z *= k;
         }
         /// Sprung mitten aus dem Dash am Boden: flach und weit

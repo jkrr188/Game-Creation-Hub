@@ -81,6 +81,7 @@ namespace Nachtflut
                 Kuendigt?.Invoke(Richtung);
             }
             if (Bis > 0) return;
+            if (HOECHSTENS - lebende < 4) { Bis = 1; return; } // Insel voll: Die Welle wartet, bis wieder Platz ist
             welle++;
             Bis = Abstand;
             angesagt = false;

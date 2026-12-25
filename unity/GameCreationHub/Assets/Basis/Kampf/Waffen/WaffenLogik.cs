@@ -65,6 +65,11 @@ namespace Kampf
         {
             string alt = waffen.Count > 0 ? Id : null;
             waffen.Clear();
+            // Die neue Waffe erbt weder Nachladen noch Salve noch eine gehaltene Granate der alten
+            ladeRest = 0;
+            salve = 0;
+            granateGehalten = false;
+            selbstLaden = -1;
             foreach (var id in liste)
                 if (!waffen.Contains(id) && werte(id) != null)
                     waffen.Add(id);
@@ -76,6 +81,13 @@ namespace Kampf
                 }
             platz = Mathf.Max(0, waffen.IndexOf(alt));
             Neu();
+            // Dieselbe Waffe war gerade leer und lud nach: von vorn anfangen, sonst bliebe sie leer (eine Granate käme gar nicht wieder)
+            if (waffen.Count == 0)
+                return;
+            if (Granate)
+                NachGranate();
+            else if (V.magazin <= 0 && V.reserve > 0)
+                selbstLaden = .25f;
         }
 
         /// Werte neu lesen (Aufsatz gewechselt); überzählige Schuss zurück in den Vorrat

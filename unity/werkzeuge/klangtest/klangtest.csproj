@@ -1,0 +1,24 @@
+<!-- Hörprobe ohne Unity: rechnet jeden Klang der Spiele als WAV, misst ihn und malt Bilder. Aufruf in unity/README.md -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>LatestMajor</RollForward>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Assets>../../GameCreationHub/Assets</Assets>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs"/>
+    <Compile Include="$(Assets)/Basis/Ton/*.cs" Exclude="$(Assets)/Basis/Ton/MotorTon.cs;$(Assets)/Basis/Ton/Endstufe.cs"/>
+    <Compile Include="$(Assets)/Basis/Kampf/Spieler/KlangBau.cs"/>
+    <Compile Include="$(Assets)/Spiele/nachtflut/Laufzeit/Stimmen.cs"/>
+    <Compile Include="$(Assets)/Spiele/strassenrausch/Laufzeit/Rauschklang.cs"/>
+    <Compile Include="$(Assets)/Spiele/sternensprung/Laufzeit/SternMischung.cs"/>
+    <Compile Include="$(Assets)/Spiele/falllinie/Laufzeit/RadKlang.cs"/>
+    <Compile Include="$(Assets)/Spiele/rallye/Laufzeit/WagenMischung.cs"/>
+    <Compile Include="$(Assets)/Spiele/schrott-derby/Laufzeit/Ton/*.cs"/>
+  </ItemGroup>
+</Project>

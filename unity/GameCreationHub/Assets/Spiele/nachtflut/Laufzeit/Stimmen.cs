@@ -1,4 +1,5 @@
 using System;
+using Basis.Ton;
 
 namespace Nachtflut
 {
@@ -45,11 +46,12 @@ namespace Nachtflut
             var f2 = new Band(980 * kopf * weit, rate, 5);
             var f3 = new Band(2350 * kopf, rate, 6);
             var hauch = new Band(1500, rate, .7f);
-            float phase = 0, wackel = 0, tief = 0;
+            float phase = 0, wackel = 0, tief = 0, gleich = 0, gurgeln = 0, gurgelHz = 28;
             for (int i = 0; i < n; i++)
             {
                 float k = i / (float)n;
                 if (i % 220 == 0) wackel = R(z);
+                if (i % 3000 == 0) gurgelHz = 30 + 9 * R(z); // Schleim in der Kehle: Die Stimme setzt unregelmäßig aus
                 float hz = verlauf(k) * (1 + rau * .16f * wackel);
                 phase += hz / rate;
                 float saege = phase % 1 * 2 - 1;
@@ -58,7 +60,10 @@ namespace Nachtflut
                 float q = saege + halb * .6f + R(z) * .25f * rau;
                 float s = f1.Durch(q) * 1.6f + f2.Durch(q) * .9f + f3.Durch(q) * .3f + hauch.Durch(R(z)) * atem;
                 tief += (s - tief) * .55f;
-                d[i] = (float)Math.Tanh(tief * 2.6f) * laut(k);
+                gurgeln += gurgelHz / rate;
+                float y = (float)Math.Tanh(tief * 2.6f) * (1 - .5f * rau * Math.Max(0, (float)Math.Sin(gurgeln * TAU)));
+                gleich += (y - gleich) * TAU * 40 / rate;
+                d[i] = (y - gleich) * laut(k);
             }
             return d;
         }
@@ -68,13 +73,13 @@ namespace Nachtflut
         {
             var z = new Random(saat * 31);
             float von = 78 + 40 * (float)z.NextDouble(), zieht = .7f + .5f * (float)z.NextDouble(), dauer = 1.1f + (float)z.NextDouble();
-            return Pegel(Kehle(dauer, saat, rate, k => von * (1 + (zieht - 1) * k + .05f * (float)Math.Sin(k * 19)), k => Bogen(k, .25f, .45f), .7f, .5f, 1), .7f);
+            return Lautheit.Bringe(Kehle(dauer, saat, rate, k => von * (1 + (zieht - 1) * k + .05f * (float)Math.Sin(k * 19)), k => Bogen(k, .25f, .45f), .7f, .5f, 1), 1, rate, -10);
         }
         public static float[] Greifen(int saat, float rate)
         {
             var z = new Random(saat * 17);
             float von = 130 + 50 * (float)z.NextDouble();
-            return Pegel(Kehle(.55f, saat, rate, k => von * (1.35f - .5f * k), k => Bogen(k, .06f, .5f), 1, .9f, 1.2f), .9f);
+            return Lautheit.Bringe(Kehle(.55f, saat, rate, k => von * (1.35f - .5f * k), k => Bogen(k, .06f, .5f), 1, .9f, 1.2f), 1, rate, -9);
         }
         /// Einer hat dich entdeckt
         public static float[] Schrei(int saat, float rate)
@@ -82,13 +87,13 @@ namespace Nachtflut
             var z = new Random(saat * 13);
             float von = 230 + 90 * (float)z.NextDouble();
             var d = Kehle(1.5f, saat, rate, k => von * (.7f + 1.1f * (float)Math.Sin(Math.Min(1, k * 1.6f) * 1.9f)), k => Bogen(k, .05f, .55f), .9f, .7f, 1.45f);
-            return Pegel(Hall(d, rate, .11f, .3f), .95f);
+            return Lautheit.Bringe(Hall(d, rate, .11f, .3f), 1, rate, -8);
         }
         public static float[] Tod(int saat, float rate)
         {
             var z = new Random(saat * 7);
             float von = 120 + 40 * (float)z.NextDouble();
-            return Pegel(Kehle(.8f, saat, rate, k => von * (1.1f - .75f * k), k => Bogen(k, .03f, .85f), .9f, .8f, .9f), .75f);
+            return Lautheit.Bringe(Kehle(.8f, saat, rate, k => von * (1.1f - .75f * k), k => Bogen(k, .03f, .85f), .9f, .8f, .9f), 1, rate, -9);
         }
         /// Viele Kehlen weit weg, anschwellend: Eine Welle kündigt sich an
         public static float[] Horde(int saat, float rate)
@@ -105,7 +110,7 @@ namespace Nachtflut
             }
             float tief = 0;
             for (int i = 0; i < n; i++) { tief += (d[i] - tief) * .12f; d[i] = tief; } // Ferne nimmt die Höhen
-            return Pegel(Hall(d, rate, .23f, .45f), .9f);
+            return Lautheit.Bringe(Hall(d, rate, .23f, .45f), 1, rate, -12);
         }
         static float[] Hall(float[] d, float rate, float zeit, float staerke)
         {

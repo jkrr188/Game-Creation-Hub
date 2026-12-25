@@ -275,7 +275,7 @@ namespace Kampf
                     wucht = 60 + schaden * k,
                 };
                 t.schaden = ziel.Treffe(t);
-                Getroffen?.Invoke(t, !ziel.Lebt);
+                if (ziel is not ISpieler) Getroffen?.Invoke(t, !ziel.Lebt); // Eigenschaden ist kein Treffer
             }
             Array.Clear(erledigt, 0, m);
             var sp = Lage.spieler;

@@ -36,7 +36,7 @@ namespace Basis.Ton
             {
                 float t = i / rate, r = Rausch(z), nach = t - schlag;
                 float roll = a.Tief(b.Tief(r, 210, rate), 160, rate) * 9 * Weich(0, schlag, t) * Weich(schlag + 1.1f, schlag, t);
-                float wucht = nach > 0 ? c.Tief(r, 900 * (float)Math.Exp(-nach * 1.1f) + 260, rate) * 2.6f * Weich(0, .09f, nach) * (float)Math.Exp(-nach * 1.5f) : 0;
+                float wucht = nach > -.12f ? c.Tief(r, 900 * (float)Math.Exp(-Math.Max(0, nach) * 1.1f) + 260, rate) * 2.6f * Weich(-.12f, .26f, nach) * (float)Math.Exp(-Math.Max(0, nach) * 1.5f) : 0;
                 float zisch = r - e.Tief(r, 2600, rate); // nur Höhen: Schaum auf Sand
                 zisch *= .42f * Weich(.05f, .7f, nach) * (float)Math.Exp(-Math.Max(0, nach - .6f) * .95f);
                 // Kiesel, die mit dem Wasser zurückrollen
@@ -76,7 +76,7 @@ namespace Basis.Ton
             int n = (int)(4 * rate);
             var d = new float[n];
             var z = new Random(77);
-            float knack = 0;
+            float knack = 0, funke = 0;
             for (int i = 0; i < n; i++)
             {
                 double t = i * 4.0 / n, schweb = .8 + .2 * Math.Sin(TAU * .5 * t);
@@ -84,8 +84,9 @@ namespace Basis.Ton
                 y += Math.Sin(TAU * 2350 * t + 2 * Math.Sin(TAU * .25 * t)) * .012;
                 // Knistern sitzt auf den Spitzen der Netzspannung; an der Naht still
                 if (Math.Abs(Math.Sin(TAU * 50 * t)) > .97 && z.NextDouble() < 260 / rate) knack = Rausch(z);
-                knack *= 1 - 5200 / rate;
-                d[i] = (float)Math.Tanh(y * .8) + knack * .5f * Weich(0, .05f, i / (float)n) * Weich(1, .95f, i / (float)n);
+                knack *= 1 - 2600 / rate;
+                funke += (knack - funke) * Math.Min(1, 16000 / rate); // rundet die Kante, sonst klingt es nach digitalem Knacken
+                d[i] = (float)Math.Tanh(y * .8) + funke * .5f * Weich(0, .05f, i / (float)n) * Weich(1, .95f, i / (float)n);
             }
             return Pegel(d, .55f);
         }

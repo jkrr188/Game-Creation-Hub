@@ -4,11 +4,13 @@ using System.Collections.Generic;
 using UnityEngine;
 public class Zuschauer : MonoBehaviour
 {
-    public enum Haltung { Haengend, Verschraenkt, Taschen, Huefte, Gelaender, Klatschen, Sitzen, Posten }
-    public struct Koerper { } public struct Person { public Vector3 ort; public float yaw, groesse; public int koerper; public Haltung haltung; }
-    public Material stoff; public Koerper[] koerper; public Person[] leute { set => Los.leute.AddRange(value); }
+    public const int AUSSEHEN = 24;
+    public enum Haltung { Haengend, Verschraenkt, Taschen, Huefte, Gelaender, Klatschen, Sitzen, Posten, Handy, Fahne }
+    public struct Person { public Vector3 ort; public float yaw, groesse; public int koerper; public Haltung haltung; }
+    public static Haltung Steht(float zufall, bool gelaender = false) => (Haltung)(int)(zufall * 5.99f);
+    public object daten; public Person[] leute { set => Los.leute.AddRange(value); }
 }
-public static class MotocrossZuschauer { public static Color32[] Bild(int g) => null; public static Zuschauer.Koerper[] Koerper(Func<Mesh, Mesh> l) => null; }
+namespace Figuren { public static class PublikumBau { public static object Baue() => null; } }
 public static class Requisiten
 {
     public static Mesh Rauch(string name, int n, float g0, float g1, float hoch, float drift, float dauer, float dichte, int saat, float streu = .3f) => new() { name = name };

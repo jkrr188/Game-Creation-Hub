@@ -87,6 +87,9 @@ namespace Falllinie
         }
         void OnDestroy() => HubWerte.Geaendert -= HubNeu;
         void OnDisable() => Gamepad.current?.SetMotorSpeeds(0, 0);
+        /// Fenster gewechselt: anhalten, sonst rollt das Rad allein weiter
+        void OnApplicationFocus(bool da) { if (!da && !pause && phase == Phase.Fahrt && bot == null && !automatik) Halte(); }
+        void Halte() { pause = true; knopf = 0; }
 
         /// Welt einschalten, Strecke rechnen (einmal etwa 0,1 s) und das Rad an den Start stellen. Dahinter fährt im Menü der Bot
         void Lade(int v)
@@ -105,6 +108,7 @@ namespace Falllinie
             b.Landung += q =>
             {
                 klang.Aufprall(q.aufprall); ruettel = Mathf.Max(ruettel, Mathf.Clamp01(q.aufprall / 8)); wackel = Mathf.Max(wackel, q.aufprall / 22); if (phase != Phase.Fahrt || q.zeit < .4f) return;
+                Figuren.Publikum.Jubel(rad.transform.position, .35f + .12f * q.zeit);
                 string wie = q.note == 2 ? "sauber" : q.daneben < 0 ? "zu kurz" : q.daneben > 0 ? "zu weit" : q.note == 1 ? "" : "harte Landung", art = q.name.Contains(" · ") ? q.name[(q.name.IndexOf(" · ") + 3)..] + " · " : "";
                 Sag($"{art}{q.zeit.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',')} s Airtime{(wie != "" ? " · " + wie : "")}{(q.punkte > 0 ? "  +" + q.punkte : "")}");
             };
@@ -121,7 +125,7 @@ namespace Falllinie
         {
             if (wahl != variante) Lade(wahl); phase = Phase.Fahrt; bot = null; pause = false; start = 3; textZeit = text2Zeit = 0; Stelle(); if (automatik) return; PlayerPrefs.SetInt("falllinie-strecke", variante); klang.Glocke(440);
         }
-        void InsMenue() { phase = Phase.Menue; pause = regler = false; wahl = variante; Stelle(); bot = new Bot(b); textZeit = text2Zeit = 0; }
+        void InsMenue() { phase = Phase.Menue; pause = regler = false; Gamepad.current?.SetMotorSpeeds(0, 0); wahl = variante; Stelle(); bot = new Bot(b); textZeit = text2Zeit = 0; }
         void Angekommen()
         {
             if (phase != Phase.Fahrt) return; seitZiel = 0; klang.Glocke(1318, .8f); neueBestzeit = false; Sag("Ziel!", 2);
@@ -173,13 +177,22 @@ namespace Falllinie
         void FahrtTasten()
         {
             if (bot != null && !automatik && Taste(k => k.anyKey.wasPressedThisFrame)) { Los(); return; }
-            if (phase == Phase.Ergebnis) { if (Taste(k => k.enterKey.wasPressedThisFrame || k.nKey.wasPressedThisFrame) || Pad(p => p.buttonSouth.wasPressedThisFrame)) { Los(); return; } if (Taste(k => k.escapeKey.wasPressedThisFrame) || Pad(p => p.buttonEast.wasPressedThisFrame)) { InsMenue(); return; } }
-            else if (Taste(k => k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame) || Pad(p => p.startButton.wasPressedThisFrame)) pause = !pause;
+            if (phase == Phase.Ergebnis)
+            {
+                // Wer im Ziel noch lenkt oder springt, soll das Ergebnis nicht gleich wegdrücken
+                if (seitZiel < 2.6f) return;
+                if (Taste(k => k.enterKey.wasPressedThisFrame || k.nKey.wasPressedThisFrame) || Pad(p => p.buttonSouth.wasPressedThisFrame)) { Los(); return; }
+                if (Taste(k => k.escapeKey.wasPressedThisFrame) || Pad(p => p.buttonEast.wasPressedThisFrame)) { InsMenue(); return; }
+                if (Taste(k => k.rightArrowKey.wasPressedThisFrame) || Pad(p => p.dpad.right.wasPressedThisFrame)) { Naechste(); return; }
+            }
+            else if (Taste(k => k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame) || Pad(p => p.startButton.wasPressedThisFrame)) { if (pause) pause = false; else Halte(); }
+            else if (pause) { PauseTasten(); if (phase == Phase.Menue) return; }
             if (Taste(k => k.f2Key.wasPressedThisFrame)) regler = !regler;
             if (Taste(k => k.cKey.wasPressedThisFrame) || Pad(p => p.buttonNorth.wasPressedThisFrame)) { ego = !ego; PlayerPrefs.SetInt("falllinie-ego", ego ? 1 : 0); Zeichne(rest / Fahrwerk.DT, 0); Kamera(1, true); }
             if (Taste(k => k.gKey.wasPressedThisFrame)) { geistAn = !geistAn; PlayerPrefs.SetInt("falllinie-geist", geistAn ? 1 : 0); Sag(geistAn ? "Geist an" : "Geist aus", 1); }
             if (Taste(k => k.backspaceKey.wasPressedThisFrame || k.nKey.wasPressedThisFrame) || Pad(p => p.selectButton.wasPressedThisFrame)) Los();
-            if (Taste(k => k.rKey.wasPressedThisFrame) || Pad(p => p.buttonEast.wasPressedThisFrame)) resetTaste = true;
+            // In der Pause gedrückt, kostete es sonst nach „Weiter“ 2 s Strafe
+            if (!pause && (Taste(k => k.rKey.wasPressedThisFrame) || Pad(p => p.buttonEast.wasPressedThisFrame))) resetTaste = true;
         }
 
         // ---------- Rechnen und Zeigen ----------
@@ -263,7 +276,8 @@ namespace Falllinie
                 var r = new Rect(x0 + i * (w + 24), 560, w, 330); bool an = i == wahl; Kasten(r, new Color(.05f, .07f, .07f, an ? .84f : .6f)); Kasten(new Rect(r.x, r.y, r.width, an ? 6 : 2), an ? GELB : MATT); var t = strecken[i];
                 Schrift(r.x + 24, r.y + 18, w - 48, 48, Strecke.NAMEN[i], 34, HELL, fett: true); Schrift(r.x + 24, r.y + 62, w - 48, 32, Kampagne.ORT[i] + (t != null ? $" · {t.L:0} m, {t.Hoehenmeter:0} hm" : ""), 19, MATT); Schrift(r.x + 24, r.y + 100, w - 48, 110, Kampagne.TEXT[i], 21, HELL, TextAnchor.UpperLeft, false, true);
                 float best = Kampagne.Bestzeit(i); Schrift(r.x + 24, r.y + 214, w - 48, 30, $"Sollzeit {Zeit(Kampagne.Sollzeit(i, stufe))} · Punktziel {Kampagne.PUNKTE[i]}", 20, MATT); Schrift(r.x + 24, r.y + 244, w - 48, 30, best > 0 ? $"Bestzeit {Zeit(best)} · {Kampagne.BestePunkte(i)} Punkte" : "Noch nicht gefahren", 20, MATT); Sterne(r.x + 22, r.y + 278, Kampagne.BesteSterne(i, stufe));
-                if (GUI.Button(r, GUIContent.none, GUIStyle.none)) { if (an) Los(); else Waehle(i); }
+                // Die Regler-Tafel liegt über der dritten Karte: Solange sie offen ist, gehört der Klick ihr
+                if (!regler && GUI.Button(r, GUIContent.none, GUIStyle.none)) { if (an) Los(); else Waehle(i); }
             }
             for (int i = 0; i < 3; i++) if (Knopf(new Rect(x0 + i * 160, 920, 150, 56), Kampagne.STUFEN[i], i == stufe)) Stufe(i);
             if (Knopf(new Rect(x0 + 2 * (w + 24) + w - 320, 920, 320, 56), "Abfahrt starten")) Los(); if (Knopf(new Rect(x0 + w + 24 + 100, 920, 190, 56), "Regler (F2)", regler)) regler = !regler; if (Knopf(new Rect(x0 + w + 24 + 304, 920, 150, 56), "Beenden")) Application.Quit();
@@ -279,13 +293,30 @@ namespace Falllinie
             string[] w = { "geschafft", b.zeit <= soll ? "geschafft" : "+" + Zeit(b.zeit - soll), $"{b.punkte:0}", $"{T.Tore.Count - b.verpasst} von {T.Tore.Count}" + (b.strafe > 0 ? $", Strafe {b.strafe:0} s" : ""), $"{b.flugzeit:0} s, max. {weit:0} m, {sauber}× sauber", b.stuerze.ToString() };
             bool[] ok = { true, b.zeit <= soll, b.punkte >= Kampagne.PUNKTE[variante], b.verpasst == 0, true, b.stuerze == 0 };
             for (int i = 0; i < n.Length; i++) { float y = r.y + 318 + i * 36; Schrift(r.x + 70, y, 300, 34, n[i], 22, MATT); Schrift(r.x + 330, y, r.width - 400, 34, w[i], 22, ok[i] ? HELL : ROT, TextAnchor.MiddleRight); }
-            if (Knopf(new Rect(r.x + 40, r.yMax - 82, 216, 56), "Nochmal (N)")) Los(); if (Knopf(new Rect(r.x + 272, r.yMax - 82, 216, 56), "Nächste")) { wahl = (variante + 1) % 3; Los(); } if (Knopf(new Rect(r.x + 504, r.yMax - 82, 216, 56), "Menü (Esc)")) InsMenue();
+            if (Knopf(new Rect(r.x + 40, r.yMax - 82, 216, 56), "Nochmal (N)")) Los(); if (Knopf(new Rect(r.x + 272, r.yMax - 82, 216, 56), "Nächste (→)")) Naechste(); if (Knopf(new Rect(r.x + 504, r.yMax - 82, 216, 56), "Menü (Esc)")) InsMenue();
+        }
+        void Naechste() { wahl = (variante + 1) % 3; Los(); }
+        static readonly string[] PAUSE = { "Weiter", "Neustart", "Regler (F2)", "Streckenwahl", "Beenden" };
+        int knopf;
+        void PauseTasten()
+        {
+            if (Taste(k => k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame) || Pad(p => p.dpad.down.wasPressedThisFrame)) knopf = (knopf + 1) % PAUSE.Length;
+            if (Taste(k => k.upArrowKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame) || Pad(p => p.dpad.up.wasPressedThisFrame)) knopf = (knopf + PAUSE.Length - 1) % PAUSE.Length;
+            if (Taste(k => k.enterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame) || Pad(p => p.buttonSouth.wasPressedThisFrame)) PauseTat(knopf);
+        }
+        void PauseTat(int i)
+        {
+            if (i == 0) pause = false;
+            else if (i == 1) Los();
+            else if (i == 2) { pause = false; regler = !regler; }
+            else if (i == 3) InsMenue();
+            else Application.Quit();
         }
         void Pause(float B)
         {
-            Kasten(new Rect(0, 0, B, 1080), new Color(0, 0, 0, .55f)); Schrift(B / 2 - 400, 300, 800, 120, "Pause", 84, HELL, TextAnchor.MiddleCenter, true); float x = B / 2 - 170;
-            if (Knopf(new Rect(x, 460, 340, 60), "Weiter")) pause = false; if (Knopf(new Rect(x, 535, 340, 60), "Neustart")) Los(); if (Knopf(new Rect(x, 610, 340, 60), "Regler (F2)")) { pause = false; regler = true; }
-            if (Knopf(new Rect(x, 685, 340, 60), "Streckenwahl")) InsMenue(); if (Knopf(new Rect(x, 760, 340, 60), "Beenden")) Application.Quit();
+            Kasten(new Rect(0, 0, B, 1080), new Color(0, 0, 0, .55f));
+            Schrift(B / 2 - 400, 300, 800, 120, "Pause", 84, HELL, TextAnchor.MiddleCenter, true);
+            for (int i = 0; i < PAUSE.Length; i++) if (Knopf(new Rect(B / 2 - 170, 460 + i * 75, 340, 60), PAUSE[i], i == knopf)) PauseTat(i);
         }
         void Regeln(float B)
         {
@@ -348,6 +379,7 @@ namespace Falllinie
                 }
                 float mittel = dt.Average(); dt.Sort(); o.Add(string.Format(CultureInfo.InvariantCulture, "MESSUNG {0} {1:0.0} s: {2:0.0} Bilder/s im Mittel, langsamstes 1 % {3:0.0} Bilder/s, GPU {4:0.00} ms, {5} Bilder, Stürze {6}, {7}", Strecke.NAMEN[v], b.zeit, 1000 / mittel, 1000 / dt[(int)(dt.Count * .99f)], gpu.Count > 0 ? gpu.Average() : 0, dt.Count, b.stuerze, SystemInfo.graphicsDeviceName)); Debug.Log(o[^1]);
             }
+            o.Add("MESSUNG " + BodenScharf.Stand()); Debug.Log(o[^1]);
             File.WriteAllLines(datei, o); Ende();
         }
         IEnumerator Probe(string datei)

@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Derby
 {
-    /// Alle Geräusche: eigener V8, Motoren der nächsten Gegner aus Basis/Ton, Schüsse, Explosionen, Blech. Kurze Klänge werden beim
+    /// Alle Geräusche: eigener V8, Motoren der nächsten Gegner (Gegnermotor), Schüsse, Explosionen, Blech. Kurze Klänge werden beim
     /// Start im Hintergrund gerechnet, bis dahin bleibt es dort still
     public class Derbyklang : MonoBehaviour
     {
@@ -25,7 +25,7 @@ namespace Derby
         struct Motor
         {
             public AudioSource quelle;
-            public MotorTon ton;
+            public Gegnermotor ton;
             public Wagen wagen;
         }
 
@@ -41,9 +41,8 @@ namespace Derby
             {
                 var a = Quelle("Gegnermotor " + i, 5, 70);
                 a.volume = 0;
-                var t = a.gameObject.AddComponent<MotorTon>();
-                t.Hubraum = i % 2 == 0 ? 450 : 330;
-                t.An = false;
+                var t = a.gameObject.AddComponent<Gegnermotor>();
+                t.saat = 20 + i * 7;
                 motoren[i] = new Motor { quelle = a, ton = t };
             }
         }
@@ -151,15 +150,15 @@ namespace Derby
             {
                 ref var m = ref motoren[i];
                 bool an = m.wagen != null && laut > 0;
-                m.ton.An = an;
+                m.ton.an = an;
                 m.quelle.volume = Mathf.MoveTowards(m.quelle.volume, an ? .55f * laut : 0, Time.unscaledDeltaTime * 3);
                 if (!an) continue;
                 var f = m.wagen.f;
                 m.quelle.transform.position = f.p;
                 float t = Mathf.Abs(f.Tempo);
-                m.ton.Drehzahl = (m.wagen.boss ? 1100 : 1700) + Mathf.Repeat(t, 11) / 11 * (m.wagen.boss ? 1500 : 3600) + t * 45;
-                m.ton.Gas = Mathf.Abs(f.gas);
-                m.ton.Last = f.raederAmBoden > 0 ? Mathf.Abs(f.gas) : 0;
+                m.ton.drehzahl = (m.wagen.boss ? 750 : 1100) + Mathf.Repeat(t, 11) / 11 * (m.wagen.boss ? 1400 : 3300) + t * 35 + Mathf.Abs(f.gas) * 250;
+                m.ton.gas = Mathf.Abs(f.gas);
+                m.ton.boden = f.raederAmBoden > 0;
             }
         }
     }

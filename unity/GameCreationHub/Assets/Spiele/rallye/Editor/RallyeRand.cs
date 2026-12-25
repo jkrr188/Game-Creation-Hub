@@ -319,27 +319,18 @@ namespace Rallye
                     if (T.Hindernisse.Any(h => (h.x - ort.x) * (h.x - ort.x) + (h.z - ort.z) * (h.z - ort.z) < 1.6f)) continue;
                     var zur = Neben(T, w, 0) - ort;
                     int wer;
-                    do wer = z.I(0, 8); while (wer == letzter);
-                    letzter = wer;
-                    var haltung = (Zuschauer.Haltung)z.I(0, 6);
-                    if (haltung == Zuschauer.Haltung.Gelaender) haltung = Zuschauer.Haltung.Haengend; // hinter Band lehnt sich keiner an
+                    do wer = z.I(0, Zuschauer.AUSSEHEN); while (wer % 8 == letzter);
+                    letzter = wer % 8;
+                    var haltung = Zuschauer.Steht(z.Z());
                     leute.Add(new Zuschauer.Person { ort = ort, yaw = Mathf.Atan2(zur.x, zur.z) + z.Z(-.25f, .25f), groesse = z.Z(.94f, 1.05f), koerper = wer, haltung = haltung });
                 }
             }
             Fertig(e, n, "Absperrband");
             if (leute.Count == 0) return;
 
-            string pfad = $"{Aus}/Texturen/zuschauer.png";
-            if (!File.Exists(pfad))
-            {
-                var c = MotocrossZuschauer.Bild();
-                int g = Mathf.RoundToInt(Mathf.Sqrt(c.Length));
-                Schreibe(pfad, c, g, g, false);
-            }
             var o = new GameObject("Zuschauer").AddComponent<Zuschauer>();
             o.transform.SetParent(e, false);
-            o.stoff = Stoffe.Lit("zuschauer", new Stoffe.Satz { farbe = Stoffe.Tex(pfad, klemmen: true, strom: false) }, 1, Color.white, 0, .22f, 1, x => x.SetFloat("_Metallic", 0));
-            o.koerper = MotocrossZuschauer.Koerper(Lege);
+            o.daten = Figuren.PublikumBau.Baue();
             o.leute = leute.ToArray();
             Debug.Log($"RALLYE Zuschauer: {leute.Count}");
         }

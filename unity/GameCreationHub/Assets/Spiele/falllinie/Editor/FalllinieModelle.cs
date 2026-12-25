@@ -16,7 +16,7 @@ namespace Falllinie
         static string Aus => FalllinieBild.Aus + "/Natur";
         static readonly string[] BAEUME = { "fichte_a", "fichte_b", "fichte_jung_a", "fichte_jung_c" };
         static Bepflanzung.Vorlage[] fertig;
-        public static void Neustart() => fertig = null;
+        public static void Neustart() { fertig = null; gras.Clear(); }
 
         /// Alle Teile einer FBX, Schlüssel = Name des Teils
         static Dictionary<string, MeshFilter> Lies(string ordner, string datei = null)
@@ -78,7 +78,10 @@ namespace Falllinie
         }
 
         /// bis = sichtbare Höhe im Bild, unter der die nächste Stufe kommt
-        static GameObject Vorlage(string name, params (Mesh m, Material[] s, float bis)[] stufen)
+        static GameObject Vorlage(string name, params (Mesh m, Material[] s, float bis)[] stufen) => Vorlage(name, 1, stufen);
+
+        /// mass < 1 rechnet die Pflanze kleiner, als sie ist: Unity erlaubt nur Schwellen unter 1, bei 19 m hohen Fichten käme die zweite Stufe sonst erst nach 25 m
+        static GameObject Vorlage(string name, float mass, params (Mesh m, Material[] s, float bis)[] stufen)
         {
             var o = new GameObject(name);
             var l = new List<LOD>();
@@ -92,6 +95,7 @@ namespace Falllinie
             g.fadeMode = LODFadeMode.CrossFade;
             g.SetLODs(l.ToArray());
             g.RecalculateBounds();
+            g.size *= mass;
             return Speichern(o);
         }
 
@@ -120,8 +124,9 @@ namespace Falllinie
                 }
                 // Der Wald steht viel dichter am Weg als beim Motocross, deshalb kommen die einfacheren Stufen früher. Werte müssen unter 1 liegen und fallen, sonst zeigt Unity immer die volle Stufe
                 bool alt = !b.Contains("jung");
-                var l3 = S(3, .003f);
-                nah.Add(Vorlage(b, S(0, alt ? .995f : .97f), S(1, alt ? .92f : .60f), S(2, alt ? .52f : .32f), l3));
+                // Große Fichten zählen halb so hoch: volle Stufe (bis 57 000 Dreiecke) nur bis etwa 14 m statt 25 m, die weiteren Grenzen bleiben, wo sie waren
+                var l3 = S(3, alt ? .0015f : .003f);
+                nah.Add(alt ? Vorlage(b, .5f, S(0, .86f), S(1, .46f), S(2, .26f), l3) : Vorlage(b, S(0, .97f), S(1, .60f), S(2, .32f), l3));
                 fern.Add(Speichern(Teil(b + "_weit", l3.Item1, l3.Item2, false)));
             }
             var felsen = new List<GameObject>();
@@ -148,15 +153,15 @@ namespace Falllinie
         }
 
         // ---------- Gras ----------
-        static GameObject gras;
+        static readonly Dictionary<string, GameObject> gras = new();
 
-        static GameObject Bueschel()
+        static GameObject Bueschel(string name, params (string teil, int zahl, float gross)[] halme)
         {
-            if (gras) return gras;
+            if (gras.TryGetValue(name, out var schon) && schon) return schon;
             var t = Lies("gras_wiese");
             var z = new Zufall(5);
             var c = new List<CombineInstance>();
-            foreach (var (teil, zahl, gross) in new[] { ("grass_medium_01_tall_b", 1, 1f), ("grass_medium_01_tiny_a", 5, 1.6f), ("grass_medium_01_tiny_f", 5, 1.6f) })
+            foreach (var (teil, zahl, gross) in halme)
             {
                 if (!t.TryGetValue(teil, out var f)) { Debug.LogError("FALLLINIE Gras fehlt: " + teil); continue; }
                 var m = Back(f, teil, ablegen: false);
@@ -167,10 +172,10 @@ namespace Falllinie
                     c.Add(new CombineInstance { mesh = m, transform = Matrix4x4.TRS(new Vector3(Mathf.Cos(w) * r, 0, Mathf.Sin(w) * r), dreh, Vector3.one * gross * z.Z(.8f, 1.2f)) });
                 }
             }
-            var b = new Mesh { name = "waldgras", indexFormat = IndexFormat.UInt32 };
+            var b = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
             b.CombineMeshes(c.ToArray(), true, true);
             b.RecalculateBounds();
-            return gras = Speichern(Teil("waldgras", FalllinieBild.Lege(b, 0), new[] { Stoffe.Hol("gras_wiese") }, false));
+            return gras[name] = Speichern(Teil(name, FalllinieBild.Lege(b, 0), new[] { Stoffe.Hol("gras_wiese") }, false));
         }
 
         /// Wenig Gras: am Wegrand büschelweise, auf den Lichtungen dichter, im dunklen Wald keins
@@ -179,16 +184,18 @@ namespace Falllinie
             const int A = 2048;
             d.SetDetailScatterMode(DetailScatterMode.InstanceCountMode);
             d.SetDetailResolution(A, 32);
-            d.detailPrototypes = new[]
-            {
+            // Volle Büschel (1005 Dreiecke) am Weg, in den Lichtungen meist leichte (366): Dort stehen Tausende auf einmal im Bild
+            const string G = "grass_medium_01_";
+            var voll = Bueschel("waldgras", (G + "tall_b", 1, 1f), (G + "tiny_a", 5, 1.6f), (G + "tiny_f", 5, 1.6f));
+            var leicht = Bueschel("waldgras_leicht", (G + "tiny_a", 2, 2.1f), (G + "tiny_e", 2, 1.9f), (G + "tiny_b", 3, 2.2f));
+            d.detailPrototypes = new[] { voll, leicht }.Select(g =>
                 new DetailPrototype
                 {
-                    prototype = Bueschel(), usePrototypeMesh = true, useInstancing = true, renderMode = DetailRenderMode.VertexLit, minWidth = .7f, maxWidth = 1.25f, minHeight = .6f, maxHeight = 1.3f,
+                    prototype = g, usePrototypeMesh = true, useInstancing = true, renderMode = DetailRenderMode.VertexLit, minWidth = .7f, maxWidth = 1.25f, minHeight = .6f, maxHeight = 1.3f,
                     noiseSpread = .12f, healthyColor = Color.white, dryColor = Color.white, alignToGround = .8f, positionJitter = 1,
-                },
-            };
-            var a = new int[A, A];
-            int summe = 0;
+                }).ToArray();
+            int[,] a = new int[A, A], b = new int[A, A];
+            int summe = 0, leichte = 0;
             var f = T.Feld;
             float dx = f.width / A, dz = f.height / A, je = dx * dz;
             for (int j = 0; j < A; j++)
@@ -202,11 +209,14 @@ namespace Falllinie
                     float amWeg = Wald.Weich(3.4f, .5f, rand) * Wald.Weich(.42f, .62f, n);
                     float p = Mathf.Max(4.5f * amWeg, 4.5f * Wald.Weich(.35f, .85f, offen) * Wald.Weich(.25f, .5f, n)) * je; // Büschel je Quadratmeter mal Fläche
                     if (Wald.Zahl(i, j, 51) > p) continue;
-                    a[j, i] = 1;
                     summe++;
+                    if (rand < 3.4f || Wald.Zahl(i, j, 52) < .25f) { a[j, i] = 1; continue; }
+                    b[j, i] = 1;
+                    leichte++;
                 }
             d.SetDetailLayer(0, 0, 0, a);
-            Debug.Log($"FALLLINIE Gras: {summe} Büschel");
+            d.SetDetailLayer(0, 0, 1, b);
+            Debug.Log($"FALLLINIE Gras: {summe} Büschel, davon {leichte} leichte");
         }
     }
 }

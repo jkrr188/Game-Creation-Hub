@@ -6,14 +6,16 @@ namespace Sternensprung
     /// Keine Unity-Aufrufe und kein neuer Speicher beim Rechnen. Ein Faden meldet Töne an, der Audio-Faden holt sie ab
     public sealed class SternMischung
     {
-        public enum Klang { Sinus, Glocke, Marimba, Weich, Rauschen, Blase }
+        public enum Klang { Sinus, Glocke, Marimba, Weich, Rauschen, Blase, Bass, Flaeche, Trommel }
         struct Note { public Klang art; public float hz, nach, laut, seite, dauer, wartet, zeit, phase, phase2, zustand; public bool an; }
 
-        const int STIMMEN = 40, RING = 128;
+        const int STIMMEN = 56, RING = 128;
         readonly Note[] stimmen = new Note[STIMMEN], ring = new Note[RING];
         volatile int schreib, lies;
         readonly float dt;
         readonly float[] echoL, echoR; int e1;
+        // Kleiner heller Raum hinter Glocken und Marimba: vier Schleifen verschiedener Länge, gegenseitig verflochten
+        readonly float[][] raum = new float[4][]; readonly int[] raumStelle = new int[4]; readonly float[] raumTief = new float[4];
         uint zufall = 7919;
         /// 0…1
         public volatile float Musik = .5f, Laut = .8f, Dumpf;
@@ -25,6 +27,8 @@ namespace Sternensprung
         {
             dt = 1f / Math.Max(8000, rate);
             echoL = new float[(int)(.27f / dt)]; echoR = new float[(int)(.27f / dt)];
+            float[] sek = { .0297f, .0371f, .0411f, .0437f };
+            for (int i = 0; i < 4; i++) raum[i] = new float[(int)(sek[i] / dt)];
         }
 
         // ---------- Anmelden (Haupt-Faden) ----------
@@ -49,14 +53,18 @@ namespace Sternensprung
                 case "salto": Ton(Klang.Blase, 380 * bunt, .24f, .28f, 1150 * bunt); Ton(Klang.Rauschen, 900, .2f, .1f, 2600); break;
                 case "weit": Ton(Klang.Blase, 260 * bunt, .22f, .28f, 700 * bunt); Ton(Klang.Rauschen, 600, .25f, .12f, 1800); break;
                 case "wand": Ton(Klang.Marimba, 392 * bunt, .16f, .3f); Ton(Klang.Blase, 420 * bunt, .15f, .2f, 780); break;
-                case "dash": Ton(Klang.Rauschen, 500, .2f, .2f, 3200); break;
+                case "dash": Ton(Klang.Rauschen, 500, .22f, .55f, 3200); Ton(Klang.Blase, 300 * bunt, .16f, .12f, 760 * bunt); break;
                 case "trampolin": Ton(Klang.Blase, 180, .4f, .4f, 720); Ton(Klang.Marimba, 262, .3f, .22f); break;
-                case "landen": Ton(Klang.Rauschen, 260 + wert * 8, .09f, Math.Min(.24f, .03f + wert * .011f), 120); if (wert > 8) Ton(Klang.Sinus, 110, .1f, Math.Min(.3f, wert * .014f), 60); break;
+                case "landen": Ton(Klang.Rauschen, 260 + wert * 8, .09f, Math.Min(.30f, .06f + wert * .013f), 120); if (wert > 8) Ton(Klang.Sinus, 110, .1f, Math.Min(.3f, wert * .014f), 60); break;
                 case "stampfStart": Ton(Klang.Blase, 700, .16f, .2f, 300); break;
                 case "stampf": Ton(Klang.Sinus, 130, .3f, .5f, 42); Ton(Klang.Rauschen, 700, .22f, .32f, 140); break;
                 case "knacks": for (int i = 0; i < 4; i++) Ton(Klang.Rauschen, 1200 + i * 230, .035f, .2f, 700, i * .05f + Zufall() * .02f); break;
                 case "quietsch": Ton(Klang.Rauschen, 1500, .12f, .08f, 1000); break;
-                case "schritt": Ton(Klang.Rauschen, wert > 1.5f ? 900 : wert > .5f ? 520 : 320, .045f, .05f, 160); break;
+                case "schritt": // Metall klingt nach, Holz pocht, Gras raschelt nur
+                    Ton(Klang.Rauschen, (wert > 1.5f ? 1500 : wert > .5f ? 800 : 1100) * bunt, .06f, .30f + .10f * Zufall(), 300);
+                    Ton(Klang.Sinus, (wert > .5f ? 210 : 130) * bunt, .06f, wert > .5f ? .10f : .06f, 80);
+                    if (wert > 1.5f) Ton(Klang.Glocke, 1150 * bunt, .09f, .025f);
+                    break;
                 case "muenze": Ton(Klang.Glocke, Hz(83 + LEITER[(int)wert % 5]), .3f, .15f); Ton(Klang.Glocke, Hz(88 + LEITER[(int)wert % 5]), .4f, .13f, 0, .06f); break;
                 case "stern": // jeder Stern eine Stufe höher
                     int basis = 67 + LEITER[(int)wert % 5] + 12 * ((int)wert / 5 % 2);
@@ -74,7 +82,7 @@ namespace Sternensprung
                     foreach (int h in new[] { 60, 64, 67, 72 }) Ton(Klang.Weich, Hz(h), 1.8f, .14f, 0, 1.2f);
                     break;
                 }
-                case "rakete": Ton(Klang.Rauschen, 300, .5f, .24f, 90, wert); Ton(Klang.Rauschen, 3800, .5f, .06f, 2000, wert + .1f); break;
+                case "rakete": Ton(Klang.Rauschen, 420, .5f, .5f, 90, 0, wert); Ton(Klang.Sinus, 90, .22f, .22f, 40, 0, wert); Ton(Klang.Rauschen, 3800, .7f, .14f, 2000, .1f, wert); break;
                 case "klick": Ton(Klang.Marimba, Hz(79), .12f, .2f); break;
                 case "wahl": Ton(Klang.Marimba, Hz(72 + LEITER[(int)wert % 5]), .14f, .16f); break;
             }
@@ -96,21 +104,25 @@ namespace Sternensprung
         void Nur(Klang a, float hz, float dauer, float laut, float seite)
         {
             for (int i = 0; i < STIMMEN; i++)
-                if (!stimmen[i].an) { stimmen[i] = new Note { art = a, hz = hz, nach = hz, dauer = dauer, laut = laut * musikLaut, seite = seite, an = true }; return; }
+                if (!stimmen[i].an) { stimmen[i] = new Note { art = a, hz = hz, nach = hz, dauer = dauer, laut = laut * musikLaut * (.62f + .16f * Zufall()), seite = seite, an = true }; return; }
         }
         void Takt(int n)
         {
             int s = ((Stueck % 4) + 4) % 4, takt = n / 16, k = n % 16, akkord = AKKORD[s][takt % 4], grund = GRUND[s];
             bool moll = akkord is 9 or 2 or 4; int terz = moll ? 3 : 4;
-            if (k == 0 || k == 10) Nur(Klang.Sinus, Hz(grund - 12 + akkord % 12), .5f, .26f, 0);
-            if (k == 0) for (int i = 0; i < 3; i++) Nur(Klang.Weich, Hz(grund + 12 + akkord + (i == 1 ? terz : i == 2 ? 7 : 0) - (akkord > 6 ? 12 : 0)), 60f / TEMPO[s] * 4.2f, .045f, i * .5f - .5f);
+            if (k == 0 || k == 10) Nur(Klang.Bass, Hz(grund - 12 + akkord % 12), k == 0 ? .6f : .4f, k == 0 ? .52f : .42f, 0);
+            if (k == 0 || k == 8 && takt % 4 == 3) Nur(Klang.Trommel, 48, .20f, .34f, 0);
+            if (k == 0) for (int i = 0; i < 3; i++) Nur(Klang.Flaeche, Hz(grund + 12 + akkord + (i == 1 ? terz : i == 2 ? 7 : 0) - (akkord > 6 ? 12 : 0)), 60f / TEMPO[s] * 4.6f, .10f, i * .5f - .5f);
             // Begleitung: gebrochener Akkord auf der Marimba, setzt alle acht Takte zwei aus
-            if (k % 2 == 0 && takt % 8 < 6) { int i = k / 2 % 4; Nur(Klang.Marimba, Hz(grund + 12 + akkord % 12 + (i == 1 ? terz : i == 2 ? 7 : i == 3 ? 12 : 0)), .22f, .07f, (i - 1.5f) * .3f); }
-            if (k % 4 == 2) Nur(Klang.Rauschen, 6500, .03f, .018f, .35f);
-            // Melodie: zwei Takte Motiv, erst nach vier Takten, in jedem zweiten Durchgang eine Oktave höher
+            if (k % 2 == 0 && takt % 8 < 6) { int i = k / 2 % 4; Nur(Klang.Marimba, Hz(grund + 12 + akkord % 12 + (i == 1 ? terz : i == 2 ? 7 : i == 3 ? 12 : 0)), .26f, k % 4 == 0 ? .17f : .12f, (i - 1.5f) * .4f); }
+            if (k % 2 == 0) Nur(Klang.Rauschen, 7200, k % 4 == 2 ? .05f : .025f, k % 4 == 2 ? .075f : .03f, .35f); // Schüttelei
+            if (k % 8 == 4 && takt % 8 > 1) Nur(Klang.Rauschen, 2100, .06f, .085f, -.2f); // Besen
+            // Melodie: zwei Takte Motiv, erst nach vier Takten; im zweiten Durchgang spielt die Marimba eine Oktave tiefer mit
             if (takt % 16 < 4 || takt % 16 >= 12 && takt % 2 == 1) return;
             int m = MOTIV[s][n % 32]; if (m < 0) return;
-            Nur(Klang.Glocke, Hz(grund + 24 + LEITER[m % 5] + 12 * (m / 5) + (takt % 16 >= 8 ? 0 : 0)), .55f, .085f, -.15f);
+            int ton = grund + 24 + LEITER[m % 5] + 12 * (m / 5);
+            Nur(Klang.Glocke, Hz(ton), .6f, .20f, -.15f);
+            if (takt % 16 >= 8) Nur(Klang.Marimba, Hz(ton - 12), .4f, .12f, .25f);
         }
 
         // ---------- Rechnen (Audio-Faden) ----------
@@ -124,7 +136,9 @@ namespace Sternensprung
             }
             musikLaut += (Musik - musikLaut) * dt * 2;
             schlag += dt * TEMPO[((Stueck % 4) + 4) % 4] / 15.0;
-            if (musikLaut > .01f && (int)schlag != sechzehntel) { sechzehntel = (int)schlag; Takt(sechzehntel); }
+            // Leichter Schwung: Jedes zweite Sechzehntel kommt etwas später
+            int jetzt = (int)schlag; if ((jetzt & 1) == 1 && schlag - jetzt < .16) jetzt--;
+            if (musikLaut > .01f && jetzt != sechzehntel) { sechzehntel = jetzt; Takt(sechzehntel); }
             l = r = 0; float nassL = 0, nassR = 0;
             for (int i = 0; i < STIMMEN; i++)
             {
@@ -138,12 +152,29 @@ namespace Sternensprung
             float eL = echoL[e1], eR = echoR[e1];
             echoL[e1] = nassL * .32f + eR * .34f; echoR[e1] = nassR * .32f + eL * .34f; e1 = (e1 + 1) % echoL.Length;
             l += eL; r += eR;
+            float s0 = 0, s1 = 0, rein = (nassL + nassR) * .22f + (eL + eR) * .2f;
+            for (int i = 0; i < 4; i++)
+            {
+                var p = raum[i]; int o = raumStelle[i]; float y = p[o];
+                raumTief[i] += (y - raumTief[i]) * .5f; p[o] = rein + raumTief[i] * .80f + 1e-18f;
+                if (++o == p.Length) o = 0; raumStelle[i] = o;
+                if ((i & 1) == 0) s0 += y; else s1 += y;
+            }
+            l += s0 * .34f; r += s1 * .34f;
             // Pause und Absturz: alles etwas dumpfer
             dumpf += (Dumpf - dumpf) * dt * 8; float k = 1 - .93f * dumpf;
             dumpfL += (l - dumpfL) * k; dumpfR += (r - dumpfR) * k;
-            l = Weich(dumpfL * Laut); r = Weich(dumpfR * Laut);
+            l = Weich(dumpfL * Laut * 1.35f); r = Weich(dumpfR * Laut * 1.35f);
         }
-        static float Weich(float x) => x / (1 + Math.Abs(x) * .45f);
+        /// Leise Werte fast unverändert, zusammen nie über 0,95
+        static float Weich(float x) => .95f * (float)Math.Tanh(x);
+        /// Sinus als Näherung, Phase in Umdrehungen
+        static float Sin(float p)
+        {
+            p = (p - (int)p) * 2 - 1;
+            float y = -4 * p * (1 - (p < 0 ? -p : p));
+            return y * (.775f + .225f * (y < 0 ? -y : y));
+        }
         float Rechne(ref Note n)
         {
             float u = n.zeit / n.dauer;
@@ -159,17 +190,25 @@ namespace Sternensprung
                 return n.zustand * auf * ab * ab * 1.6f;
             }
             n.phase += hz * dt; if (n.phase > 1) n.phase -= 1;
-            float s = (float)Math.Sin(n.phase * V);
+            float s = Sin(n.phase);
             switch (n.art)
             {
                 case Klang.Glocke:
                     n.phase2 += hz * 2.756f * dt; if (n.phase2 > 1) n.phase2 -= 1;
-                    return (s + (float)Math.Sin(n.phase2 * V) * .35f * ab * ab * ab) * auf * (float)Math.Exp(-4.5f * u) * Math.Min(1, ab * 8);
+                    return (s + Sin(n.phase2) * .35f * ab * ab * ab) * auf * (float)Math.Exp(-4.5f * u) * Math.Min(1, ab * 8);
                 case Klang.Marimba:
                     n.phase2 += hz * 3.98f * dt; if (n.phase2 > 1) n.phase2 -= 1;
-                    return (s + (float)Math.Sin(n.phase2 * V) * .5f * (float)Math.Exp(-u * 22)) * auf * (float)Math.Exp(-5 * u) * Math.Min(1, ab * 8);
-                case Klang.Weich: return (s + (float)Math.Sin(n.phase * V * 2) * .25f) * Math.Min(1, u * 6) * Math.Min(1, ab * 3);
-                case Klang.Blase: return (s + (float)Math.Sin(n.phase * V * 2) * .18f) * auf * ab;
+                    return (s + Sin(n.phase2) * .5f * (float)Math.Exp(-u * 22)) * auf * (float)Math.Exp(-5 * u) * Math.Min(1, ab * 8);
+                case Klang.Bass: // gezupft: Obertöne sterben zuerst
+                    return (s + Sin(n.phase * 2) * .45f * ab * ab + Sin(n.phase * 3) * .28f * ab * ab * ab * ab) * Math.Min(1, n.zeit * 220) * (float)Math.Exp(-2.6f * u) * Math.Min(1, ab * 8);
+                case Klang.Flaeche: // zwei leicht verstimmte Stimmen, weich auf und ab
+                    n.phase2 += hz * 1.0045f * dt; if (n.phase2 > 1) n.phase2 -= 1;
+                    return (s + Sin(n.phase2) + (Sin(n.phase * 2) + Sin(n.phase2 * 2)) * .22f + Sin(n.phase2 * 3) * .10f) * .5f * Math.Min(1, u * 5) * Math.Min(1, ab * 5);
+                case Klang.Trommel: // weicher Fußtritt: fällt schnell in die Tiefe
+                    n.phase2 += hz * (1 + 2.4f * (float)Math.Exp(-n.zeit * 45)) * dt; if (n.phase2 > 1) n.phase2 -= 1;
+                    return Sin(n.phase2) * auf * ab * ab;
+                case Klang.Weich: return (s + Sin(n.phase * 2) * .25f) * Math.Min(1, u * 6) * Math.Min(1, ab * 3);
+                case Klang.Blase: return (s + Sin(n.phase * 2) * .18f) * auf * ab;
                 default: return s * auf * ab * ab;
             }
         }
