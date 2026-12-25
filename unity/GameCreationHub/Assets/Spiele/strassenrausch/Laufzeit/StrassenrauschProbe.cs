@@ -59,6 +59,12 @@ public partial class Strassenrausch
         kaempfer.schadenFaktor = 0;
         yield return new WaitForSeconds(1.5f);
         Pruef("Leben und Gegnertempo", kaempfer.MaxLeben == 150 && Mathf.Abs(KampfDaten.GegnerW.basis.speed - 5) < .01f, $"{kaempfer.MaxLeben}, {KampfDaten.GegnerW.basis.speed}");
+        if (Arg("-tempo") == null)
+        {
+            // Mission 2 hält eine Stellung: Wer zum Kartenrand läuft, hat verloren
+            if (nr != 1) yield return Nachpruefung.Rand(kaempfer, new Karte(KampfDaten.eins.strasse.text).grenze, 3.6f, (n, gut, wert) => Pruef(n, gut, wert));
+            yield return Nachpruefung.Waffen(kaempfer, waffen, (n, gut, wert) => Pruef(n, gut, wert));
+        }
         // Testspieler: weicht nicht aus, er prüft den Ablauf und nicht die Schwierigkeit
         kaempfer.schadenFaktor = .1f;
         var bot = new Testspieler(kaempfer, einsatz);

@@ -433,6 +433,9 @@ namespace Kampf
         static float Wandmass(Vector3 p)
         {
             float nah = 3;
+            // Der Lauf steckt in der Wand (dicht davor gedreht): Von innen trifft kein Strahl, das Licht wäre ungebremst
+            if (Physics.CheckSphere(p, .12f, Ebene.WELT, QueryTriggerInteraction.Ignore) || Camera.main is { } auge && (auge.transform.position - p).sqrMagnitude < 4 && Physics.Linecast(auge.transform.position, p, Ebene.WELT, QueryTriggerInteraction.Ignore))
+                return .05f;
             foreach (var d in RUNDUM)
                 if (Physics.Raycast(p - d * .1f, d, out var t, nah + .1f, Ebene.WELT, QueryTriggerInteraction.Ignore))
                     nah = Mathf.Max(.1f, t.distance - .1f);
@@ -443,8 +446,10 @@ namespace Kampf
             if (!licht)
                 return;
             candela *= Augenmass();
-            if (dauer < .1f) // nur Mündungsfeuer, Explosionen dürfen blenden
+            if (dauer < .1f) // nur Mündungsfeuer
                 candela *= Wandmass(p);
+            else // Explosionen dürfen blenden, nachts aber nur halb so stark: Eine helle Wand daneben füllt sonst das halbe Bild weiß
+                candela *= Mathf.Pow(Augenmass(), .25f);
             ref var l = ref lichter[lichtNr = (lichtNr + 1) % LICHTER];
             l.l.transform.position = p;
             l.l.range = weite;

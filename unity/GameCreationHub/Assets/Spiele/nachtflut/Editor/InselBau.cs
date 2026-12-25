@@ -519,9 +519,10 @@ namespace Nachtflut
                 Vector3 a = P(i), b = P((i + 1) % 72), m = (a + b) / 2, d = b - a;
                 var o = new GameObject("Wand") { layer = 2 };
                 o.transform.SetParent(e, false);
-                o.transform.localPosition = new Vector3(m.x, 2.5f, m.z);
+                // 18 m hoch, damit auch vom Felskopf im Norden kein Sprung hinüberreicht
+                o.transform.localPosition = new Vector3(m.x, 8, m.z);
                 o.transform.localRotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0);
-                o.AddComponent<BoxCollider>().size = new Vector3(.3f, 9, d.magnitude + .3f);
+                o.AddComponent<BoxCollider>().size = new Vector3(.3f, 20, d.magnitude + .3f);
             }
         }
 
