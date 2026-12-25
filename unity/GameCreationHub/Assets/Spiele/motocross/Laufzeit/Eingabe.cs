@@ -62,6 +62,8 @@ namespace Mx
         public static bool Neustart => Keyboard.current is { } k && (k.backspaceKey.wasPressedThisFrame || k.nKey.wasPressedThisFrame) || Gamepad.current is { } p && p.selectButton.wasPressedThisFrame;
         public static bool Zuruecksetzen => Keyboard.current is { } k && k.rKey.wasPressedThisFrame || Gamepad.current is { } p && p.buttonEast.wasPressedThisFrame;
         public static bool Regler => Keyboard.current is { } k && k.f2Key.wasPressedThisFrame;
+        /// Nur im Menü: Garage öffnen
+        public static bool Garage => Keyboard.current is { } k && k.gKey.wasPressedThisFrame || Gamepad.current is { } p && p.buttonNorth.wasPressedThisFrame;
         public static bool Irgendwas => Keyboard.current is { } k && k.anyKey.wasPressedThisFrame;
 
         public static bool Bestaetigen => Keyboard.current is { } k && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame)

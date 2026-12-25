@@ -127,7 +127,7 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 
 ## Unity-Fassung Motocross (`unity/GameCreationHub/Assets/Spiele/motocross/`)
 
-- `CCBY/motorrad.glb` „2 stroke dirt-bike“ – moto man 135 – CC-BY 4.0 – https://sketchfab.com/3d-models/2-stroke-dirt-bike-703c2391f70c47bea4f86412c8b4738b (geändert: in Rahmen, Lenkung, Gabel, Schwinge und Räder zerlegt, vereinfacht, neue Materialien)
+- `CCBY/motorrad.glb` „2 stroke dirt-bike“ – moto man 135 – CC-BY 4.0 – https://sketchfab.com/3d-models/2-stroke-dirt-bike-703c2391f70c47bea4f86412c8b4738b (geändert: in Rahmen, Lenkung, Gabel, Schwinge und Räder zerlegt, vereinfacht, neue Materialien; für die fünf Bikes Motor und Auspuff herausgetrennt und durch eigene Teile ersetzt, umgefärbt, eigene Aufkleber)
 - `CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 – https://sketchfab.com/3d-models/motocross-helmet-final-b8487c414e6641eda2bb4c952d3772f7 (geändert: Markenaufkleber entfernt, umgefärbt)
 - Himmel `belfast_sunset_puresky` (siehe oben) und Böden aus der Textur-Bibliothek `assets/library/` (CC0, Quellen oben)
 - Fahrer, Strecke, Startbogen, Motorklang: eigener Code, MIT. Trikot, Hose, Banner, Banden in `Texturen/`: erzeugt mit `unity/werkzeuge/motocross-texturen.py` – CC0

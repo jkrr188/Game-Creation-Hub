@@ -77,12 +77,12 @@ public static class MotocrossNatur
     {
         System.IO.Directory.CreateDirectory(Aus); AssetDatabase.Refresh(); var w = Lies("gras_wiese"); var h = Lies("gras_hoch"); var l = Lies("loewenzahn", "loewenzahn_a"); foreach (var (k, v) in Lies("loewenzahn", "loewenzahn_c")) l[k] = v; const string g1 = "grass_medium_01_", g2 = "grass_medium_02_";
         DetailPrototype D(string n, Mesh m, string stoff, float min, float max) => new() { prototype = Einfach(n, m, Stoffe.Hol(stoff)), usePrototypeMesh = true, useInstancing = true, renderMode = DetailRenderMode.VertexLit, minWidth = min, maxWidth = max, minHeight = min * .85f, maxHeight = max * 1.1f, noiseSpread = .12f, healthyColor = Color.white, dryColor = Color.white, alignToGround = .8f, positionJitter = 1 };
-        d.SetDetailScatterMode(DetailScatterMode.InstanceCountMode); d.SetDetailResolution(1024, 16); d.detailPrototypes = new[]
+        int A = T.frei ? 2048 : 1024; d.SetDetailScatterMode(DetailScatterMode.InstanceCountMode); d.SetDetailResolution(A, 16); d.detailPrototypes = new[]
         {
             D("gras_1", Bueschel("gras_1", w, 1, .34f, (g1 + "tall_a", 1, 1), (g1 + "tall_b", 1, 1), (g1 + "tiny_a", 5, 1.5f), (g1 + "tiny_f", 5, 1.6f)), "gras_wiese", .8f, 1.35f), D("gras_2", Bueschel("gras_2", w, 2, .34f, (g1 + "tall_c", 2, 1), (g1 + "tiny_a", 4, 1.7f), (g1 + "tiny_e", 6, 1.5f)), "gras_wiese", .8f, 1.35f),
             D("gras_hoch", Bueschel("gras_hoch", h, 3, .25f, (g2 + "c", 1, 1.3f), (g2 + "a", 1, 1.6f)), "gras_hoch", .9f, 1.6f), D("loewenzahn", Bueschel("loewenzahn", l, 4, .3f, ("dandelion_01_a_LOD2", 1, 1), ("dandelion_01_c_LOD2", 1, 1)), "loewenzahn", .8f, 1.2f),
         };
-        const int A = 1024; var a = Enumerable.Range(0, 4).Select(_ => new int[A, A]).ToArray(); int[] summe = new int[4]; for (int j = 0; j < A; j++) for (int i = 0; i < A; i++)
+        var a = Enumerable.Range(0, 4).Select(_ => new int[A, A]).ToArray(); int[] summe = new int[4]; for (int j = 0; j < A; j++) for (int i = 0; i < A; i++)
         {
             float x = T.x0 + (i + .5f) * .5f, z = T.z0 + (j + .5f) * .5f, frei = T.lat[T.Zelle(x, z)] - T.W, o = offen(x, z) * (1 - .8f * Mathf.Clamp01((plan.Wald(x, z) - .4f) * 3)); if (frei < .5f || o < .05f) continue; float p = Bewuchs.Zahl(i, j, 51), q = Bewuchs.Zahl(i, j, 52), dicht = Mathf.Clamp01(.35f + (Bewuchs.Rausch(x * .16f, z * .16f, 6) - .3f) * 1.6f);
             void Setz(int k) { a[k][j, i] = 1; summe[k]++; } if (p < o * dicht * .85f) Setz(q < .5f ? 0 : 1); if (Bewuchs.Zahl(i, j, 53) < o * (.02f + .28f * Mathf.Clamp01((Bewuchs.Rausch(x * .05f, z * .05f, 7) - .55f) * 6))) Setz(2); if (Bewuchs.Zahl(i, j, 54) < o * .07f * Mathf.Clamp01((Bewuchs.Rausch(x * .06f, z * .06f, 8) - .5f) * 6)) Setz(3);

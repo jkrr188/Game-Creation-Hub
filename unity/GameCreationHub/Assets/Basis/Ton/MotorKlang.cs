@@ -24,7 +24,9 @@ namespace Basis.Ton
 
         readonly float rate, dt;
         readonly float rohr;                 // Rohrlängen-Faktor: kleiner Hubraum = kürzer = heller
-        readonly float bauchigkeit;          // 0 = 250er, 1 = 450er
+        readonly float bauchigkeit;          // 0 = 250er, 1 = 450er (Zweitakt: 125er und 500er)
+        readonly bool zwei;                  // Zweitakter
+        readonly float proSpiel;             // Drehzahl / proSpiel = Zündungen je Sekunde
 
         // ---- Übergabe vom Spiel ----
         long stellung;                       // Drehzahl (32 Bit) + Gas (16) + Last (16) in einem Wort, damit nie halb Altes gelesen wird
@@ -71,8 +73,10 @@ namespace Basis.Ton
         /// <param name="abtastrate">Abtastwerte pro Sekunde</param>
         /// <param name="hubraum">250 bis 450 cm³; mehr = tiefer, langsamer, bauchiger</param>
         /// <param name="saat">Zufalls-Start. Je Motorrad eine andere Zahl, sonst laufen zwei Motoren im Gleichklang.</param>
-        public MotorKlang(int abtastrate, float hubraum = 450f, int saat = 1)
+        /// <param name="zweitakt">Zweitakter (125 bis 500 cm³): eine Zündung je Umdrehung, keine Ventile, Resonanzauspuff.</param>
+        public MotorKlang(int abtastrate, float hubraum = 450f, int saat = 1, bool zweitakt = false)
         {
+            zwei = zweitakt; proSpiel = zweitakt ? 60f : 120f;
             if (abtastrate < 8000) throw new ArgumentOutOfRangeException(nameof(abtastrate));
             rate = abtastrate;
             dt = 1f / rate;
@@ -83,6 +87,13 @@ namespace Basis.Ton
             Leerlauf = 1950f - 200f * bauchigkeit;
             Begrenzer = 13200f - 2000f * bauchigkeit;
             rohr = (0.84f + 0.16f * bauchigkeit) * (1f + 0.025f * Rauschen());
+            if (zwei)
+            {
+                bauchigkeit = Klemme((hubraum - 125f) / 375f, 0f, 1f);
+                Leerlauf = 1900f - 500f * bauchigkeit;
+                Begrenzer = 12600f - 4700f * bauchigkeit;
+                rohr = 0.62f + 0.34f * bauchigkeit;
+            }
 
             kDrehzahl = Glaettung(0.012f);
             kGas = Glaettung(0.014f);
@@ -193,7 +204,7 @@ namespace Basis.Ton
             rausch1 += (weiss - rausch1) * kStroemung;
 
             // ---- Kurbelwelle ----
-            float schritt = drehzahl * begrenzerFaktor * taktFaktor * dt * (1f / 120f);
+            float schritt = drehzahl * begrenzerFaktor * taktFaktor * dt / proSpiel;
             phase += schritt;
             if (phase >= 1f)
             {
@@ -258,7 +269,7 @@ namespace Basis.Ton
         // Einmal je Arbeitsspiel, genau wenn das Auslassventil öffnet: Zündet es, und wie kräftig?
         void NeuesArbeitsspiel()
         {
-            float dauer = 120f / Math.Max(drehzahl, 300f);
+            float dauer = proSpiel / Math.Max(drehzahl, 300f);
             float anteil = drehzahl / Begrenzer;
             float ruhe = Klemme((anteil - 0.15f) * 3f, 0f, 1f);     // im Leerlauf läuft ein Einzylinder deutlich unrunder
 
@@ -279,7 +290,9 @@ namespace Basis.Ton
             fuellung *= 1f + (zweiter ? wechsel : -wechsel) * ruhe * (0.4f + 0.6f * gas);
             fuellung *= 1f + 0.30f * biss;                          // Beschleunigerpumpe: fettes Gemisch beim Aufreißen
 
-            bool schieben = gas < 0.10f && anteil > 0.32f;
+            // Zweitakter: Mit wenig Gas zündet nur jedes zweite Spiel richtig (Reng-deng-deng), im Resonanzbereich füllt der Auspuff den Zylinder nach
+            if (zwei) fuellung *= (1f + (zweiter ? 0.35f : -0.60f) * Klemme(1f - gas * 2.6f, 0f, 1f)) * (0.86f + 0.42f * gas * Klemme((anteil - 0.58f) * 6f, 0f, 1f));
+            bool schieben = !zwei && gas < 0.10f && anteil > 0.32f;
             if (schieben && Zufall01() < 0.22f) fuellung *= 0.35f;  // Aussetzer: Gemisch zu mager
 
             // ---- Begrenzer: taktet nach Zeit, damit er bei gehaltener Drehzahl weiterstottert ----
@@ -399,6 +412,14 @@ namespace Basis.Ton
 
             zMechanik = 0.38f + 0.34f * anteil;
             zPfeif = 0.010f * anteil * anteil * (0.4f + 0.6f * last);
+            if (!zwei) return;
+            // Birne statt Rohr: starker, heller Nachhall, der den Ton im Resonanzbereich zum Kreischen bringt. Keine Ventile, kaum Mechanik
+            float reso = gas * Klemme((anteil - 0.55f) * 5f, 0f, 1f);
+            kruemmer.Stelle(2f * 0.72f * rohr / schall, 0.60f + 0.08f * reso, 0.34f + 0.22f * reso);
+            daempfer.Stelle(2f * 0.21f * rohr / schall, 0.34f, 0.45f + 0.15f * reso);
+            kTief = 1f - (float)Math.Exp(-6.2832f * Math.Min(hell + 1400f + 2600f * reso, Math.Min(10500f, rate * 0.4f)) * dt);
+            zTreib *= 0.92f + 0.40f * reso;
+            zMechanik *= 0.35f; zPfeif *= 1.6f;
         }
 
         void LiesStellung()

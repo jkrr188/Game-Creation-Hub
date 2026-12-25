@@ -21,7 +21,8 @@ using Menue = Mx.Menue;
 ///   -probe <bild.png>            Programm-Probe: Anzeigen, Tastatur, Gamepad, Menü, ein ganzes Event, K.o. und Geist
 ///   -vorfuehren                  Bot fährt, bis jemand eine Taste drückt
 ///   -event <id>  -stufe <0..2>   dieses Event sofort starten, auch zusammen mit -messen oder -vorfuehren
-///   -strecke <id>                heide, grube oder wald, auch zusammen mit -fotos
+///   -bike <id>                   wespe, luchs, donner, furie oder volt statt des gewählten
+///   -strecke <id>                heide, grube, wald oder freeride, auch zusammen mit -fotos
 ///   -menue <bild.png>            Bilder aller Menüseiten, dann Ende
 public partial class Motocross : MonoBehaviour
 {
@@ -71,6 +72,33 @@ public partial class Motocross : MonoBehaviour
     Lauf neuOffen;
     int letzteAmpel;
 
+    // ---------- Bike ----------
+    /// Gewähltes Bike. Der 450er fährt genau die Werte der Regler, alle anderen rechnen darauf ihre Faktoren
+    Bike bike = Bikes.Standard;
+    bool inGarage;
+    MotorradWerte BikeWerte()
+    {
+        if (bike.Standard) return werte;
+        var w = new MotorradWerte();
+        bike.Fuelle(werte, w);
+        return w;
+    }
+    /// Nach jeder Änderung an den Reglern
+    void NeueWerte() { if (b != null) b.B = BikeWerte(); }
+    void NimmBike(Bike x)
+    {
+        bike = menue.bike = x;
+        NeueWerte();
+        if (!probe) PlayerPrefs.SetString("mx2-bike", x.id);
+        ZeigeBike(x);
+    }
+    // Umgesetzt in MotocrossBikes.cs. Der Rechentest übersetzt die Datei nicht mit, dann bleiben die Aufrufe leer
+    partial void ZeigeBike(Bike x);
+    partial void ZeigeGarage(Bike x, float dt);
+    partial void VerlasseGarage();
+    partial void ZeigeQualm(bool ego);
+    partial void Geparkt();
+
     // ---------- Regler (F2 und Hub) ----------
     struct Regler
     {
@@ -106,7 +134,7 @@ public partial class Motocross : MonoBehaviour
     bool Spielbar(string id)
     {
         if (id == T.id) return true;
-        var info = Array.Find(Strecken.Alle, s => s.id == id);
+        var info = Array.Find(Strecken.Szenen, s => s.id == id);
         return info != null && SceneUtility.GetBuildIndexByScenePath(info.szene) >= 0;
     }
 
@@ -114,7 +142,7 @@ public partial class Motocross : MonoBehaviour
     void Awake()
     {
         // Der Pfad der Szene ist eindeutig, das Feld gilt für kopierte oder umbenannte Szenen
-        var ausSzene = Array.Find(Strecken.Alle, s => s.szene == gameObject.scene.path);
+        var ausSzene = Array.Find(Strecken.Szenen, s => s.szene == gameObject.scene.path);
         if (ausSzene != null) strecke = ausSzene.id;
         if (!string.IsNullOrEmpty(strecke)) Strecken.Aktiv = strecke;
         T = new Strecke();
@@ -126,8 +154,10 @@ public partial class Motocross : MonoBehaviour
         VomHub(true);
         HubWerte.Geaendert += HubNeu;
 
-        b = new Fahrwerk(T, werte) { bestzeit = test ? 0 : PlayerPrefs.GetFloat(BestSchluessel, 0) };
+        bike = Bikes.Finde(Arg("-bike") ?? (probe ? "" : PlayerPrefs.GetString("mx2-bike", ""))) ?? Bikes.Standard;
+        b = new Fahrwerk(T, BikeWerte()) { bestzeit = test ? 0 : PlayerPrefs.GetFloat(BestSchluessel, 0) };
         if (natur) natur.Pflanze(T, b.baeume); else b.baeume.AddRange(new Bewuchs(T).Hindernisse());
+        Geparkt();
         umgebung = Umgebungsklang.Baue(T, kamera.transform);
         toene = RennKlang.Baue(transform);
         kam = new Kameramann(kamera, rad, T, werte, transform) { ego = !probe && PlayerPrefs.GetInt("mx2-ego", 0) == 1 };
@@ -141,7 +171,9 @@ public partial class Motocross : MonoBehaviour
             stand = Spielstand.Lies(probe ? "" : PlayerPrefs.GetString("mx2-karriere", "")), spielbar = Spielbar,
             Starten = Starte, FreiFahren = id => Starte(Freifahrt(id)), Weiter = () => menue.Oeffne(Menue.Seite.Keine), Neustart = Neustart,
             ZumMenue = ZumMenue, Regler = () => regler = true, Beenden = Beende,
+            bike = bike, NimmBike = NimmBike,
         };
+        ZeigeBike(bike);
         menue.stand.spielbar = Spielbar;
         StreckenBild.Setze(T);
         Beginne();
@@ -156,7 +188,11 @@ public partial class Motocross : MonoBehaviour
         // Im Menü gewählt schlägt den Startschalter: Die Stufe steht dann schon im Spielstand
         if ((auftrag == null || probe) && int.TryParse(Arg("-stufe"), out int stufe)) menue.stand.stufe = Mathf.Clamp(stufe, 0, 2);
         if (auftrag == null && id != null) auftrag = Kampagne.Finde(id);
-        if (auftrag == null && Array.Exists(Strecken.Alle, s => s.id == wo)) auftrag = Freifahrt(wo);
+        if (auftrag == null && Array.Exists(Strecken.Szenen, s => s.id == wo)) auftrag = Freifahrt(wo);
+#if UNITY_5_3_OR_NEWER // nicht im Rechentest unity/werkzeuge/mxtest, der prüft die Waldheide
+        // Die Prüfung im Hub schaut sich den Freeride-Park an: Dort steckt am meisten Gelände
+        if (auftrag == null && HubPruefung.Aktiv && Spielbar(Strecken.Park.id)) auftrag = Freifahrt(Strecken.Park.id);
+#endif
         if (auftrag != null && !Spielbar(auftrag.strecke))
         {
             Debug.LogWarning($"Szene der Strecke {auftrag.strecke} fehlt im Programm");
@@ -238,7 +274,7 @@ public partial class Motocross : MonoBehaviour
     {
         laedt = Strecken.Info(l.strecke).name;
         nachSzene = l;
-        for (int i = 0; i < 3; i++) yield return null; // „wird geladen“ erst ins Bild bringen
+        for (int i = 0; i < (probe ? 0 : 3); i++) yield return null; // „wird geladen“ erst ins Bild bringen
         SceneManager.LoadScene(Strecken.Info(l.strecke).szene);
     }
     void Neustart()
@@ -250,6 +286,7 @@ public partial class Motocross : MonoBehaviour
         b.bestzeit = bz;
         feld?.Neustart();
         rennen.Neustart();
+        if (T.frei) rennen.OhneAmpel(); // Freeride: einfach losfahren
         gatter?.Zu();
         sturm?.Neustart();
         zielBot = null;
@@ -291,9 +328,9 @@ public partial class Motocross : MonoBehaviour
         b.Neustart();
         b.bestzeit = bz;
         vor = nun = bild = Lage.Von(b);
-        if (war is { modus: Modus.Frei }) menue.WaehleStrecke(T.id);
+        if (war is { modus: Modus.Frei } && !T.frei) menue.WaehleStrecke(T.id);
         else menue.Waehle(war);
-        menue.Oeffne(war == null ? Menue.Seite.Start : war.modus == Modus.Frei ? Menue.Seite.Frei : Menue.Seite.Karriere);
+        menue.Oeffne(war == null || T.frei ? Menue.Seite.Start : war.modus == Modus.Frei ? Menue.Seite.Frei : Menue.Seite.Karriere);
     }
 
     // ---------- Was gespeichert wird ----------
@@ -338,7 +375,7 @@ public partial class Motocross : MonoBehaviour
         kam.wackel = Mathf.Max(kam.wackel, s.aufprall / 26);
         bool perfekt = s.note == 2;
         if (s.zeit > .9f) Zuschauer.Jubel(new(b.x, b.y, b.z), .35f + s.zeit * .2f + (perfekt ? .2f : 0));
-        if (perfekt || s.weite > 40) umgebung.Jubel(perfekt ? .9f : .5f);
+        if (!T.frei && (perfekt || s.weite > 40)) umgebung.Jubel(perfekt ? .9f : .5f);
         if (s.zeit <= .6f) return;
         // „Weitsprung · Whip 42°“ → nur die Kunststücke
         int punkt = s.name.IndexOf(" · ", StringComparison.Ordinal);
@@ -420,12 +457,22 @@ public partial class Motocross : MonoBehaviour
         Tasten();
         if (laedt != null) return;
         if (!ReglerPlatz) regler = false;
-        bool offen = menue.seite != Menue.Seite.Keine, halt = menue.seite == Menue.Seite.Pause;
+        bool garage = menue.seite == Menue.Seite.Garage, offen = menue.seite != Menue.Seite.Keine, halt = menue.seite == Menue.Seite.Pause || garage && !imMenue;
         Cursor.visible = offen || regler;
         klang.laut = imMenue || halt ? 0 : offen ? .3f : .8f;
         umgebung.laut = halt ? 0 : imMenue ? .7f : 1;
         toene.laut = halt || imMenue ? 0 : 1;
-        if (imMenue) { ZeichneMenue(dt); return; }
+        if (inGarage && !garage)
+        {
+            VerlasseGarage();
+            ZeigeBike(bike); // zurück ohne Auswahl: wieder das alte
+            if (!imMenue) Zeichne(1, 0);
+            if (!imMenue) kam.Springe(bild, b.yaw);
+        }
+        inGarage = garage;
+        if (garage) ZeigeGarage(menue.vorschau, dt);
+        else if (imMenue) ZeichneMenue(dt);
+        if (garage || imMenue) return;
         if (halt) { UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0); return; }
         ein = bot?.Denk() ?? (offen ? default : Eingabe.Lies());
         rest += dt;
@@ -440,7 +487,7 @@ public partial class Motocross : MonoBehaviour
     void ZeigeErgebnis() => menue.ZeigeErgebnis(rennen, wertung, rekord, menue.stand.Naechstes(rennen.lauf, l => Spielbar(l.strecke)), neuOffen);
 
     /// Auf diesen Seiten liegen rechts Knöpfe, das Reglerfenster läge darüber und ein Klick träfe beide
-    bool ReglerPlatz => menue.seite is not (Menue.Seite.Karriere or Menue.Seite.Frei or Menue.Seite.Ergebnis);
+    bool ReglerPlatz => menue.seite is not (Menue.Seite.Karriere or Menue.Seite.Frei or Menue.Seite.Ergebnis or Menue.Seite.Garage);
 
     void Tasten()
     {
@@ -449,6 +496,8 @@ public partial class Motocross : MonoBehaviour
         {
             if (regler && Eingabe.Zurueck) { regler = false; return; }
             if (menue.seite == Menue.Seite.Ergebnis && Eingabe.Neustart) { Neustart(); return; }
+            menue.freieFahrt = rennen?.lauf.modus == Modus.Frei;
+            if (Eingabe.Garage && menue.BikeWaehlbar) { menue.OeffneGarage(); return; }
             var (x, y) = Eingabe.Schritt();
             menue.Tasten(x, y, Eingabe.Bestaetigen, Eingabe.Zurueck || menue.seite == Menue.Seite.Pause && Eingabe.Pause);
             return;
@@ -482,7 +531,7 @@ public partial class Motocross : MonoBehaviour
             letzteAmpel = noch;
             rennen.Ampel();
             feld?.Warten();
-            b.drehzahl = Mathf.Lerp(b.drehzahl, .2f + .6f * Mathf.Max(0, ein.gas), .1f);
+            b.drehzahl = Mathf.Lerp(b.drehzahl, b.B.motor == MotorArt.Elektro ? .19f : .2f + .6f * Mathf.Max(0, ein.gas), .1f); // ohne Kupplung steht ein Elektromotor mit dem Rad
             return;
         }
         if (bot != null) ein = bot.Denk();
@@ -524,6 +573,7 @@ public partial class Motocross : MonoBehaviour
             dreck.visier = werte.effekte;
             dreck.Zeige(b, dt);
         }
+        ZeigeQualm(ego);
         Ruetteln(dt);
         kam.Beruhige(dt);
         anzeige.Schritt(dt);

@@ -100,6 +100,16 @@ namespace Mx
             var rechts = Vector3.Cross(Vector3.up, -weg).normalized;
             Stelle(ort, l.ort + Vector3.up * 1.0f - rechts * 1.15f, 44);
         }
+        /// Garage: näher und tiefer, von der Seite mit Motor und Auspuff
+        public void Garage(Lage l, float dt)
+        {
+            if (warEgo) { warEgo = false; helm.Aus(); }
+            menueZeit += dt;
+            float winkel = l.yaw * Mathf.Rad2Deg + 66 + 24 * Mathf.Sin(menueZeit * .22f);
+            var weg = Quaternion.Euler(0, winkel, 0) * Vector3.forward;
+            var rechts = Vector3.Cross(Vector3.up, -weg).normalized;
+            Stelle(l.ort + weg * 3.5f + Vector3.up * .95f, l.ort + Vector3.up * .62f - rechts * .88f, 42);
+        }
         /// Sturmfront am Start: erst der Blick zurück auf die Wand, dann hinter das Motorrad. t = 0 … 1
         public void BlickZurueck(Lage l, float t)
         {

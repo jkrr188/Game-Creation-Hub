@@ -24,22 +24,22 @@ public static class MotocrossOrt
         "rep:morgen_dunst", "rep:waldboden", "rep:moos", "rep:schlamm_nass", "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_jung", "rep:totholz", "rep:baumstumpf", "rep:pfuetze_01", "rep:pfuetze_02",
         "rep:farn", "rep:brennnessel", "rep:wurzelstock", "rep:aeste_boden", "rep:bretter_verwittert",
     };
-    public static string[] Fehlt(string id) => (id == "grube" ? GRUBE : id == "wald" ? WALD : new string[0]).Where(x => !RepertoireKatalog.Vorhanden(x)).ToArray();
+    public static string[] Fehlt(string id) => (id == "grube" ? GRUBE : id == "wald" ? WALD : id == "freeride" ? MotocrossPark.BRAUCHT : new string[0]).Where(x => !RepertoireKatalog.Vorhanden(x)).ToArray();
 
     // ---------- Farben ----------
-    static bool Grube => Strecken.Aktiv == "grube";
+    static bool Grube => Strecken.Aktiv == "grube"; static bool Park => Strecken.Aktiv == "freeride";
     /// Ton der Spurrillen, die als Aufkleber auf der Fahrbahn liegen
-    public static Color Spurton => Grube ? new(1.40f, .97f, .80f) : new(.84f, .76f, .68f);
+    public static Color Spurton => Grube ? new(1.40f, .97f, .80f) : Park ? MotocrossPark.ERDE : new(.84f, .76f, .68f);
     /// Glätte der Spurrillen: Lehm staubtrocken, Matsch glänzt
-    public static float Spurglanz => Grube ? .55f : 1;
-    public static Color Brocken => Grube ? new(.95f, .56f, .42f) : new(.42f, .36f, .31f);
-    static Color Staub => Grube ? new(.66f, .37f, .23f) : new(.27f, .23f, .18f);
+    public static float Spurglanz => Grube ? .55f : Park ? MotocrossPark.GLANZ : 1;
+    public static Color Brocken => Grube ? new(.95f, .56f, .42f) : Park ? MotocrossPark.BROCKEN : new(.42f, .36f, .31f);
+    static Color Staub => Grube ? new(.66f, .37f, .23f) : Park ? MotocrossPark.STAUB : new(.27f, .23f, .18f);
 
     /// Staub und Erdklumpen in der Farbe des Bodens
     public static void Staubfarbe() { foreach (var n in new[] { "staub_licht", "schwebstaub" }) if (Stoffe.Gibt(n)) { var m = Stoffe.Hol(n); m.SetColor("_Farbe", Staub); EditorUtility.SetDirty(m); } }
 
     // ---------- Licht ----------
-    public static Stimmung.Werte Licht() => Grube
+    public static Stimmung.Werte Licht() => Park ? MotocrossPark.Licht() : Grube
         // Tief stehende Sonne aus Südwest, quer zu den langen Geraden: Jede Kante im Lehm wirft einen Schatten, die Bahn selbst bleibt hell.
         // Ändern sich Sonne oder Himmel, MotocrossFerne.GRUBE mitziehen
         ? new()
@@ -57,7 +57,7 @@ public static class MotocrossOrt
     /// Nach Licht und Staub: Farbe des Staubs, Staubfahnen über den Förderbändern, Lichtbahnen im Nebel
     public static void Nach(Transform welt, Strecke T, Bewuchs plan, Dreck dreck)
     {
-        Staubfarbe();
+        Staubfarbe(); if (Park) return;
         if (Grube) { Staubfahnen(welt, T, plan, dreck); return; }
         foreach (var hd in welt.GetComponentsInChildren<HDAdditionalLightData>()) if (hd.name == "Sonne") { hd.volumetricDimmer = 1.35f; hd.SetShadowResolution(2048); } // nur im Nebel heller, nicht auf dem Boden
         var profil = AssetDatabase.LoadAssetAtPath<VolumeProfile>(MotocrossBau.Aus + "/Stimmung.asset");
@@ -76,11 +76,11 @@ public static class MotocrossOrt
             var g = p.limitVelocityOverLifetime; g.enabled = false;
         }
     }
-    static string Himmel(string rep) => $"{RepertoireKatalog.Ordner(rep)}/{RepertoireKatalog.Kennung(rep)}.hdr";
+    public static string Himmel(string rep) => $"{RepertoireKatalog.Ordner(rep)}/{RepertoireKatalog.Kennung(rep)}.hdr";
 
     // ---------- Boden ----------
     /// Bodensatz aus dem Repertoire als eigene Kopie mit halber Kante. Die Höhe kommt in den blauen Kanal, danach mischt das Gelände
-    static Stoffe.Satz Satz(string rep)
+    public static Stoffe.Satz Satz(string rep)
     {
         string id = RepertoireKatalog.Kennung(rep), q = $"{RepertoireKatalog.Ordner(rep)}/{id}_", z = $"{MotocrossBau.Aus}/Texturen/rep_{id}_";
         foreach (var b in new[] { "color.jpg", "normal.jpg" }) if (!File.Exists(z + b)) { File.Copy(q + b, z + b); AssetDatabase.ImportAsset(z + b); }
@@ -99,6 +99,7 @@ public static class MotocrossOrt
     /// nass = Glätte, die auch die rauste Stelle noch hat. Vier Lagen in der Reihenfolge Grund, Rand der Bahn, Bahn, zweiter Grund (Wandfuß bzw. Nadeln)
     public static Lage[] Boden()
     {
+        if (Park) return MotocrossPark.Boden();
         static Lage L(string name, Stoffe.Satz s, float kachel, Color ton, float glatt, float relief, float nass = 0) => new() { nass = nass, name = name, satz = s, kachel = kachel, ton = ton, glatt = glatt, relief = relief };
         var locker = MotocrossNatur.Boden("lehm_locker"); var fest = MotocrossNatur.Boden("lehm_fest");
         return Grube
@@ -123,6 +124,7 @@ public static class MotocrossOrt
     /// Hügelland bis zum Horizont: rote Steppe hinter der Grube, Wald im Dunst um den Kessel
     public static void Fernstoffe()
     {
+        if (Park) { MotocrossPark.Fernstoffe(); return; }
         if (Grube) { Stoffe.Lit("fernwiese", Satz("rep:lehm_rot"), 9, new(.92f, .72f, .58f), 0, .25f, 1.2f); Stoffe.Lit("fernwald", Satz("rep:hangschutt"), 26, new(.62f, .46f, .33f), 0, .2f, 1); return; }
         Stoffe.Lit("fernwiese", Satz("rep:moos"), 9, new(.60f, .70f, .52f), 0, .3f, 1.2f);
         Stoffe.Lit("fernwald", new Stoffe.Satz { farbe = Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/wipfel_farbe.jpg"), normal = Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/wipfel_normal.jpg", normal: true) }, 64, new(.62f, .72f, .62f), 0, .15f, 1, x => x.SetFloat("_Metallic", 0));
@@ -141,7 +143,7 @@ public static class MotocrossOrt
     }
     /// Spielarten eines Repertoire-Modells als gespeicherte Vorlagen. meter = bis dahin gilt die jeweilige Detailstufe (volle zuerst, die letzte ist bei Bäumen ein flaches Bild).
     /// ab = so viele der feinsten Stufen weglassen. weit = dieselben Spielarten nur mit der einfachsten Stufe, für alles weit draußen
-    static (GameObject[] nah, GameObject[] weit) Sorten(string rep, float[] meter, bool schatten, Color? ton = null, float glatt = .6f, int nur = -1, int ab = 0)
+    public static (GameObject[] nah, GameObject[] weit) Sorten(string rep, float[] meter, bool schatten, Color? ton = null, float glatt = .6f, int nur = -1, int ab = 0)
     {
         var nah = new List<GameObject>(); var fern = new List<GameObject>(); string id = RepertoireKatalog.Kennung(rep);
         foreach (var o in HubSzenenBau.Sorten(rep, meter[^1], -1, false, ton, glatt))
@@ -157,13 +159,13 @@ public static class MotocrossOrt
         if (nah.Count == 0) throw new System.InvalidOperationException("Keine Vorlagen aus " + rep); return (nah.ToArray(), fern.ToArray());
     }
     /// Gespeicherte Vorlage aus MotocrossNatur mit engeren Umschaltpunkten. Im Wald stehen fünfmal so viele Bäume nah an der Bahn wie in der Heide
-    static void Umstufen(GameObject vorlage, float[] meter)
+    public static void Umstufen(GameObject vorlage, float[] meter)
     {
         string p = AssetDatabase.GetAssetPath(vorlage); var o = PrefabUtility.LoadPrefabContents(p);
         if (o.TryGetComponent<LODGroup>(out var g)) { Umschalten(g, meter); PrefabUtility.SaveAsPrefabAsset(o, p); } PrefabUtility.UnloadPrefabContents(o);
     }
     /// Schatten wirft bei Bäumen immer die dritte, einfache Stufe, auch wenn die feine im Bild steht: Im Wald kostete der Schatten der feinen Nadeln fast die halbe Bildzeit
-    static void Schattenstufe(GameObject vorlage)
+    public static void Schattenstufe(GameObject vorlage)
     {
         string p = AssetDatabase.GetAssetPath(vorlage); var o = PrefabUtility.LoadPrefabContents(p);
         if (o.TryGetComponent<LODGroup>(out var g) && g.GetLODs() is { Length: > 3 } st && !o.transform.Find("Schatten"))
@@ -180,7 +182,7 @@ public static class MotocrossOrt
     /// Vorlagen für Natur.cs. Reihenfolge der Formen wie in Bewuchs.Grube() und Bewuchs.Waldkessel() beschrieben
     public static void Vorlagen(Natur n)
     {
-        Directory.CreateDirectory(Ordner); AssetDatabase.Refresh();
+        Directory.CreateDirectory(Ordner); AssetDatabase.Refresh(); if (Park) { MotocrossPark.Vorlagen(n); return; }
         if (Grube)
         {
             var kiefer = Sorten("rep:kiefer_gross", KIEFER, true); var fels = Sorten("rep:fels_trocken", new float[] { 20, 45, 90, 200 }, true, new Color(1.08f, .70f, .52f)); var rot = new Color(1.14f, .70f, .50f);
