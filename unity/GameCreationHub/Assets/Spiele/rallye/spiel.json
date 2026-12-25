@@ -9,7 +9,7 @@
     { "id": "bijeli", "szene": "Assets/Spiele/rallye/Rallye-Bijeli.unity" }
   ],
   "bild": "vorschau.jpg",
-  "tasten": [["W / S", "Gas, Bremse (halten = rückwärts)"], ["A / D", "lenken und gegenlenken"], ["Leertaste", "Handbremse"], ["C", "Kamera: Cockpit, Verfolger, Haube, Weit"], ["R", "zurücksetzen (+3 s)"], ["N", "Neustart"], ["T", "Stil: Realistisch, Retro, Neon, Comic"], ["Esc", "Pause und Menü"], ["F2", "Regler"]],
+  "tasten": [["W / S", "Gas, Bremse (halten = rückwärts)"], ["A / D", "lenken und gegenlenken"], ["Leertaste", "Handbremse"], ["C", "Kamera: Cockpit, Verfolger, Haube, Weit"], ["R", "zurücksetzen (+3 s)"], ["N", "Neustart"], ["Esc", "Pause und Menü"], ["F2", "Regler"]],
   "bauen": "Rallye.RallyeBau.Bauen",
   "programm": "Rallye.RallyeBau.Programm",
   "fotos": "Rallye.RallyeBau.Bilder",

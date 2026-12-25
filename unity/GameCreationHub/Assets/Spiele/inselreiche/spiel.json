@@ -4,5 +4,5 @@
   "genre": "Brettspiel",
   "szene": "Assets/Spiele/inselreiche/Erzeugt/Inselreiche.unity",
   "bild": "vorschau.jpg",
-  "tasten": [["Maus", "alles anklicken"], ["Rechte Maustaste ziehen", "Brett drehen"], ["Mausrad", "näher, weiter"], ["Leertaste", "würfeln, weiter"], ["K", "Seekarte von oben"], ["T", "Stil: Realistisch, Retro, Neon, Comic"], ["Esc", "abbrechen, Menü"]]
+  "tasten": [["Maus", "alles anklicken"], ["Rechte Maustaste ziehen", "Brett drehen"], ["Mausrad", "näher, weiter"], ["Leertaste", "würfeln, weiter"], ["K", "Seekarte von oben"], ["Esc", "abbrechen, Menü"]]
 }

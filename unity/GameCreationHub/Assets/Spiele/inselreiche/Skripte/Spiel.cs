@@ -76,7 +76,6 @@ namespace Spiele.Inselreiche
             HubWeiter.Sichern = () => imSpiel && !autopilot && Stand != null && Stand.sieger < 0 && File.Exists(Datei) ? new Verlauf { lief = true } : null;
 
             if (InselProbe.Ordner != null) gameObject.AddComponent<InselProbe>();
-            else if (Stil.Stilprobe.Aktiv) Autopilot();
             else if (HubPruefung.Aktiv)
             {
                 if (HubPruefung.Begonnen) Autopilot(); else HubPruefung.Beginn += Autopilot;

@@ -8,11 +8,11 @@ namespace Rallye
     {
         static readonly Color GOLD = new(1, .80f, .22f), HELL = new(.97f, .97f, .95f), MATT = new(.97f, .97f, .95f, .70f), ORANGE = new(1, .52f, .26f), GRUEN = new(.55f, .92f, .48f), TAFEL = new(.05f, .085f, .14f, .80f);
         GUIStyle links, mitte, rechts; float B;
-        static void Kasten(Rect r, Color c) { if (Stil.Kleid.Flaeche(r, c)) return; GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white; }
+        static void Kasten(Rect r, Color c) { GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white; }
         void Tafel(Rect r, bool rechteKante = false) { Kasten(r, TAFEL); Kasten(new(rechteKante ? r.xMax - 5 : r.x, r.y, 5, r.height), GOLD); }
         void Schrift(Rect r, string s, int gross, Color c, GUIStyle g, bool fett = true)
         {
-            g.fontSize = gross; g.fontStyle = fett ? FontStyle.Bold : FontStyle.Normal; if (Stil.Kleid.Text(r, s, g, c)) return; g.normal.textColor = g.hover.textColor = new Color(0, 0, 0, c.a * .5f); GUI.Label(new(r.x + 2, r.y + 2, r.width, r.height), s, g); g.normal.textColor = g.hover.textColor = c; GUI.Label(r, s, g);
+            g.fontSize = gross; g.fontStyle = fett ? FontStyle.Bold : FontStyle.Normal; g.normal.textColor = g.hover.textColor = new Color(0, 0, 0, c.a * .5f); GUI.Label(new(r.x + 2, r.y + 2, r.width, r.height), s, g); g.normal.textColor = g.hover.textColor = c; GUI.Label(r, s, g);
         }
         bool Knopf(Rect r, string s, bool an = false)
         {

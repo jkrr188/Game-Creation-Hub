@@ -4,7 +4,7 @@
   "genre": "Hüpfspiel",
   "szene": "Assets/Spiele/sternensprung/Sternensprung.unity",
   "bild": "vorschau.jpg",
-  "tasten": [["W A S D / Pfeile", "laufen"], ["Leertaste", "springen (halten = höher, in der Luft = Doppelsprung)"], ["Umschalt / rechte Maus", "Dash (danach Leertaste = Weitsprung)"], ["C", "Stampfer in der Luft"], ["umdrehen + Leertaste", "Salto, extra hoch"], ["an der Wand + Leertaste", "Wandsprung"], ["Maus", "Kamera, auch Q / E"], ["R", "zum Checkpoint"], ["N", "neu anfangen"], ["T", "Stil: Realistisch, Retro, Neon, Comic"], ["Esc", "Pause und Menü"], ["F2", "Regler"]],
+  "tasten": [["W A S D / Pfeile", "laufen"], ["Leertaste", "springen (halten = höher, in der Luft = Doppelsprung)"], ["Umschalt / rechte Maus", "Dash (danach Leertaste = Weitsprung)"], ["C", "Stampfer in der Luft"], ["umdrehen + Leertaste", "Salto, extra hoch"], ["an der Wand + Leertaste", "Wandsprung"], ["Maus", "Kamera, auch Q / E"], ["R", "zum Checkpoint"], ["N", "neu anfangen"], ["Esc", "Pause und Menü"], ["F2", "Regler"], ["T", "Stil"]],
   "bauen": "Sternensprung.SternBau.Bauen",
   "programm": "Sternensprung.SternBau.Programm",
   "fotos": "Sternensprung.SternBau.Bilder",
