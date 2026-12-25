@@ -26,6 +26,25 @@ float StilStufe(float2 uv, float2 groesse, float punkte)
     return floor(max(max(fern, klein), 0) + .5);
 }
 
+/// Feinere Verkleinerung für die Probe in der Mitte eines groben Bildpunkts. Der Mittelwert über den ganzen Punkt machte Moos, Nadeln und Erde
+/// fast einfarbig; eine einzelne Probe behält die Körnung, wie bei den von Hand verkleinerten Bildern der alten Spiele.
+/// Nur nah: Sobald die Ferne die Stufe bestimmt, wird wieder gemittelt, sonst flimmert es
+float StilKorn(float2 uv, float2 groesse, float punkte, float stufe)
+{
+    float2 d = max(abs(ddx(uv)), abs(ddy(uv))) * groesse * _StilRaster.w;
+    float fern = log2(max(max(d.x, d.y), 1e-4)), klein = log2(max(groesse.x / max(punkte, 1), 1));
+    return max(stufe - 2 * saturate(klein - fern), 0);
+}
+
+/// Größe der wirklich geladenen Fassung. _TexelSize nennt immer die volle Größe, auch wenn das Mipmap-Streaming nur eine kleine geladen hat:
+/// Dann zählte die gewünschte Stufe doppelt, und die Fläche wurde einfarbig
+float2 StilGroesse(Texture2D t)
+{
+    uint b, h;
+    t.GetDimensions(b, h);
+    return float2(b, h);
+}
+
 /// uv = richtig, schief = ohne Tiefenausgleich wie auf der PS1. Der Fehler ist auf etwa fünf Bildpunkte begrenzt, sonst schwimmen große Wände
 float2 StilPunkt(float2 uv, float2 schief, float2 groesse, float stufe)
 {

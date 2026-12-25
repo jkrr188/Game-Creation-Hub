@@ -348,6 +348,7 @@ namespace Falllinie
                 }
                 float mittel = dt.Average(); dt.Sort(); o.Add(string.Format(CultureInfo.InvariantCulture, "MESSUNG {0} {1:0.0} s: {2:0.0} Bilder/s im Mittel, langsamstes 1 % {3:0.0} Bilder/s, GPU {4:0.00} ms, {5} Bilder, Stürze {6}, {7}", Strecke.NAMEN[v], b.zeit, 1000 / mittel, 1000 / dt[(int)(dt.Count * .99f)], gpu.Count > 0 ? gpu.Average() : 0, dt.Count, b.stuerze, SystemInfo.graphicsDeviceName)); Debug.Log(o[^1]);
             }
+            o.Add("MESSUNG " + BodenScharf.Stand()); Debug.Log(o[^1]);
             File.WriteAllLines(datei, o); Ende();
         }
         IEnumerator Probe(string datei)

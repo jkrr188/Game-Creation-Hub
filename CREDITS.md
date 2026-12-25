@@ -171,6 +171,9 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 ## Unity-Fassung Falllinie (`unity/GameCreationHub/Assets/Spiele/falllinie/`)
 
 - Rad, Fahrer, Stege, Tore, Wurzeln, Steine am Weg, Bergketten: eigener Code, MIT. `Texturen/` (Trikot, Hose, Helmfarbe, Fahnen, Laub): erzeugt mit `unity/werkzeuge/falllinie-texturen.py` – CC0
+- `Texturen/wegspur_*`, `kehre_*`, `nadelstreu_*`: gerechnet mit `unity/werkzeuge/falllinie-boden.py` – CC0
+- `CC0/waldmoos/` – Poly Haven `forest_leaves_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/forest_leaves_02
+- Laub am Weg: `laub_01` aus dem Repertoire (Quelle dort)
 - Helm: `motocross/CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 (Quelle siehe Motocross; hier umgefärbt)
 - Bäume, Felsen, Farn, Gras, Totholz, Böden, Himmel, Spuren und Staub: aus der Unity-Fassung Motocross und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
 

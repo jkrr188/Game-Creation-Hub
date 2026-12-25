@@ -1,0 +1,12 @@
+{
+  "source": "polyhaven",
+  "id": "forest_leaves_02",
+  "name": "Forest Leaves 02",
+  "author": "Rob Tuytel",
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/forest_leaves_02",
+  "kind": "ground",
+  "file": "waldmoos_color.jpg",
+  "maps": ["color", "normal_gl", "rough", "ao", "displacement"],
+  "geladen": "2026-12-25T00:00:00.000Z"
+}
