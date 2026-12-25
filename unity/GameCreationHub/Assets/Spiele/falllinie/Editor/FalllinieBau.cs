@@ -47,6 +47,7 @@ namespace Falllinie
         {
             var k = new GameObject("Kamera") { tag = "MainCamera" }; k.transform.SetParent(w); var c = k.AddComponent<Camera>(); c.nearClipPlane = .08f; c.farClipPlane = 4000; k.AddComponent<AudioListener>(); Stimmung.Kamera(k);
             StilBau.Baue(w, c, "falllinie", "realistisch:Bergwald", "retro:32-Bit Abfahrt", "neon", "comic").neon = new(.95f, 1, 1); // Laub leuchtet kaum, sonst geht der Weg unter
+            StilNeon.Bahn(rad, new Color(1, .62f, .05f), .24f, .11f, new Vector3(0, .03f, Rad.HINTEN.z)); // Lichtbahn am Hinterrad
             var s = new GameObject("Spiel"); s.transform.SetParent(w); s.AddComponent<AudioSource>(); var klang = s.AddComponent<Klang>(); var m = s.AddComponent<Spiel>();
             m.rad = rad; m.geistRad = geist; m.kamera = c; m.klang = klang; m.welten = welten; m.wirbel = FalllinieBild.Wirbel(w, c);
         }

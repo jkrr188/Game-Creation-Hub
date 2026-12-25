@@ -38,6 +38,7 @@ namespace Derby
             s.funken = DerbyFunken.Baue(welt);
             s.klang = Klang(welt);
             s.vorlagen = Wagen(welt);
+            DerbyNeon.Baue(welt, arena, s.vorlagen);
             s.feld = welt.GetComponentsInChildren<Feldding>(true);
             int soll = arena.faesser.Length + arena.kisten.Length;
             if (s.feld.Length != soll) Debug.LogError($"DERBY {s.feld.Length} Fässer und Kisten in der Szene, {soll} in arena.json");

@@ -146,6 +146,7 @@ public static class MotocrossBau
         var k = new GameObject("Kamera") { tag = "MainCamera" }; k.transform.SetParent(w); var c = k.AddComponent<Camera>(); c.nearClipPlane = .12f; c.farClipPlane = 4000; k.AddComponent<AudioListener>(); Stimmung.Kamera(k); Stile(w, c);
         var s = new GameObject("Spiel"); s.transform.SetParent(w); var m = s.AddComponent<Motocross>(); m.strecke = T.id; m.geistStoff = MotocrossGeist.Stoff(); m.rad = rad; m.fahrer = fahrer; m.kamera = c; m.natur = new GameObject("Natur").AddComponent<Natur>(); m.natur.transform.SetParent(w); if (Heide) MotocrossNatur.Vorlagen(m.natur); else MotocrossOrt.Vorlagen(m.natur); s.AddComponent<AudioSource>(); m.klang = s.AddComponent<Motorklang>(); m.dreck = MotocrossDreck.Baue(w, T); m.dreck.kamera = c; if (!Heide) MotocrossOrt.Nach(w, T, plan, m.dreck);
         var so = new SerializedObject(m); if (so.FindProperty("strecke") is { } feld) { feld.stringValue = T.id; so.ApplyModifiedPropertiesWithoutUndo(); } // die Szene weiß, welche Strecke sie zeigt
+        MotocrossNeon.Baue(w, T, rad); // Lichtbahnen und Absprungkanten, nur im Stil Neon zu sehen
     }
     /// Vier Stile, Taste T. Umgeschaltet wird im laufenden Spiel, die Szene bleibt eine. Realistisch ist genau das Bild von oben
     static void Stile(Transform w, Camera kamera)

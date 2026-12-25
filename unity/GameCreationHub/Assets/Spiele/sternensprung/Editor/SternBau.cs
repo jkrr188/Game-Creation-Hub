@@ -28,6 +28,7 @@ namespace Sternensprung
             var welten = LEVEL.Where(id => File.Exists($"{DATEN}/{id}.json")).Select(id => Welt(wurzel, id)).ToArray();
             SternBild.Effekte();
             Spiel(wurzel, welten);
+            SternNeon.Baue(welten);
             FotoPunkte(wurzel, welten);
             for (int i = 0; i < welten.Length; i++) welten[i].gameObject.SetActive(i == 0);
             AssetDatabase.SaveAssets();

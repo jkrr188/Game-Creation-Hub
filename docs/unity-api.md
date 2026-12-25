@@ -110,4 +110,5 @@ Jedes Spiel kann vier Looks haben: Realistisch, Retro (PS1), Neon, Comic. Umgesc
 - Einrichten im Szenenbau: `StilBau.Baue(welt, kamera, "<slug>", "realistisch", "retro", "neon", "comic");` Der erste ist die Vorgabe.
 - Zur Laufzeit erzeugte Dinge anmelden: `Stil.Schalter.Melde(objekt);` Materialvergleiche über `Stil.Schalter.Original(material)`.
 - Im Freien `stil.neon = new(.9f, 1, 1)` (Laub beruhigen, Leuchtfarben behalten, Himmel dunkel). Wege und Strecken mit `StilBau.Leuchtspur(…)` säumen, sonst sieht man sie in Neon schlecht.
+- Nur in Neon: `StilNeon.Bahn(fahrzeug, farbe, hoch, breit, punkte…)` zieht ein Lichtband hinter einem Fahrzeug her (Farbe im Lauf: `Stil.Lichtbahn.Faerbe`), `new StilNeon.Kanten().Linie(…).Fertig(eltern, name, StilNeon.GELB)` baut feste Leuchtkanten. Beides kostet in den anderen Stilen nichts. Farben: Türkis Rand und Boden, Pink Bauwerk, Gelb Absprung, Grün fährt, Orange bröckelt, Rot Gefahr.
 - Bilder in einem Stil: Startschalter `-stil neon`. Den Hinweis auf T zeigt `Basis/Stil` selbst.

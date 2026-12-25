@@ -85,6 +85,7 @@ public static class NachtflutBau
         a.einsatz.ringStoff = Stoffe.Hol("ring");
         a.buehne = buehne;
         StilBau.Baue(welt, spieler.kamera, "nachtflut", "realistisch", "retro", "neon", "comic").neon = new(.9f, 1, .6f);
+        NachtflutNeon.Baue(welt);
         // Langsame Fahrten hinter der Missionswahl, je Anfang und Ende
         a.menueblicke = new[]
         {
