@@ -22,6 +22,7 @@ public partial class Motocross
             r.setz(werte, w);
             PlayerPrefs.DeleteKey("mx2-" + r.name);
         }
+        NeueWerte();
     }
     void LadeRegler()
     {
@@ -51,6 +52,7 @@ public partial class Motocross
             Zeichen.Kreis(bahn.x + bahn.width * t, bahn.center.y, hell ? 11 : 9, Zeichen.PAPIER);
             if (Mathf.Abs(neu - t) < 1e-5f) continue;
             r.setz(werte, Mathf.Lerp(r.min, r.max, neu));
+            NeueWerte();
             if (!probe) PlayerPrefs.SetFloat("mx2-" + r.name, r.hol(werte));
         }
         var knopf = new Rect(f.x + 28, f.yMax - 60, BREIT - 56, 44);
@@ -63,5 +65,6 @@ public partial class Motocross
             r.setz(werte, r.hol(std));
             PlayerPrefs.DeleteKey("mx2-" + r.name);
         }
+        NeueWerte();
     }
 }

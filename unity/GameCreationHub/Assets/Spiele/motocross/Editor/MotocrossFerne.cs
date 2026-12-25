@@ -22,7 +22,13 @@ public static class MotocrossFerne
         sonne = new(-.549f, .292f, -.783f), abend = 215, sonnenlicht = new(38000, 29600, 20500), himmelslicht = new(6300, 6000, 5400), wiese = new(.20f, .125f, .060f), fels = new(.30f, .125f, .062f), wald = new(.085f, .070f, .034f), schnee = new(.30f, .125f, .062f), hoch = .62f, waldgrenze = .22f, lagen = true,
         dunst = new Color[] { new(6890, 4815, 3027), new(4689, 3783, 2801), new(3128, 2769, 2291), new(2282, 2115, 1865), new(1763, 1727, 1623), new(1412, 1475, 1473), new(1348, 1397, 1387), new(1273, 1299, 1301), new(1276, 1309, 1320), new(1265, 1278, 1283) },
     };
-    static Stil L => Strecken.Aktiv == "grube" ? GRUBE : HEIDE;
+    /// Freeride-Park, Licht aus MotocrossPark.Licht(): Sonne (47,9°, 40°), 50 000 lx × Farbe, Himmel 11 000 lx. Grüne Vorberge, klarer blauer Dunst
+    static readonly Stil PARK = new()
+    {
+        sonne = new(-.431f, .742f, -.514f), abend = 220, sonnenlicht = new(50000, 47500, 43500), himmelslicht = new(9600, 10900, 13200), wiese = new(.095f, .140f, .048f), fels = new(.20f, .192f, .185f), wald = new(.030f, .052f, .022f), schnee = new(.62f, .65f, .70f), hoch = 1.1f,
+        dunst = new Color[] { new(4700, 5300, 6300), new(4600, 5200, 6250), new(4300, 4950, 6100), new(4000, 4700, 5900), new(3750, 4450, 5700), new(3550, 4250, 5500), new(3400, 4100, 5400), new(3300, 4000, 5300), new(3250, 3950, 5250), new(3200, 3900, 5200) },
+    };
+    static Stil L => Strecken.Aktiv switch { "grube" => GRUBE, "freeride" => PARK, _ => HEIDE };
     /// Leuchtdichte des Himmelsbilds 1 bis 12° über dem Horizont, alle 20° von der Sonne weg gemessen (Mittel aus tief und hoch): So geht der Dunst nahtlos in den Himmel über
     static readonly Color[] DUNST = { new(12000, 8800, 6700), new(12000, 9600, 8200), new(9000, 6700, 5400), new(4780, 3650, 3400), new(2900, 2350, 2500), new(2200, 1930, 2250), new(1850, 1650, 2000), new(1700, 1540, 1920), new(1550, 1420, 1800), new(1500, 1400, 1780) };
     static readonly (float fuss, float kamm, float hoch, float welle, float wald, float luft)[] K = { (420, 2480, 330, 720, 900, .9f), (560, 3040, 600, 980, 560, 1.05f), (520, 3500, 860, 1180, 360, 1.25f) }; // Breite vom Fuß zum Kamm, Abstand, Höhe, Größe der Gipfel, Waldgrenze (alles Meter), Dunst
@@ -46,7 +52,7 @@ public static class MotocrossFerne
 
     public static Mesh Netz(Strecke T, int k)
     {
-        var v = new List<Vector3>(); var u = new List<Vector2>(); var t = new List<int>(); int n = ZEILEN.Length; float cx = T.x0 + 256, cz = T.z0 + 256;
+        var v = new List<Vector3>(); var u = new List<Vector2>(); var t = new List<int>(); int n = ZEILEN.Length; float cx = T.x0 + T.weit / 2, cz = T.z0 + T.weit / 2;
         for (int i = 0; i <= SPALTEN; i++) for (int j = 0; j < n; j++) { float w = i * 2 * Mathf.PI / SPALTEN, s = Zeile(ZEILEN[j]), r = Kamm(k, w) + (s - 1) * K[k].fuss; v.Add(new(cx + Mathf.Sin(w) * r, TALBODEN - (j == 0 ? 110 : 0) + Hoehe(k, w, s), cz + Mathf.Cos(w) * r)); u.Add(new(i / (float)SPALTEN, ZEILEN[j])); }
         for (int i = 0; i < SPALTEN; i++) for (int j = 0; j < n - 1; j++) { int a = i * n + j, b = a + n; t.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1 }); } // Vorderseite zeigt zur Strecke
         var m = new Mesh { name = "Bergkette " + (k + 1) }; m.SetVertices(v); m.SetUVs(0, u); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateTangents(); m.RecalculateBounds(); return m;
@@ -79,7 +85,7 @@ public static class MotocrossFerne
 
 #if !OHNE_UNITY
     /// Legt die Ketten in die Szene. Die Bilder werden nur neu gerechnet, wenn sie fehlen (ein paar Sekunden je Kette); nach Änderungen hier STAND erhöhen
-    static int STAND => Strecken.Aktiv == "grube" ? 3 : 2;
+    static int STAND => Strecken.Aktiv == "grube" ? 3 : Strecken.Aktiv == "freeride" ? 5 : 2;
     public static void Bauen(Transform welt, Strecke T, string aus, Func<Mesh, Mesh> lege)
     {
         var e = new GameObject("Ferne").transform; e.SetParent(welt, false); for (int k = 0; k < KETTEN; k++)

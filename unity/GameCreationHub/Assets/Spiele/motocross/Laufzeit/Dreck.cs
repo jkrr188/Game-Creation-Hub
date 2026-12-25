@@ -71,7 +71,7 @@ public class Dreck : MonoBehaviour
     /// Alter Staub, der weiter vorn noch über der Bahn hängt: Darin sieht man das Gegenlicht auch, wenn die eigene Fahne hinter einem liegt
     void Dunst(float dt)
     {
-        for (restDunst += Mathf.Clamp01(Mathf.Abs(b.tempo) / 20) * 1.8f * menge * dt; restDunst >= 1; restDunst--) { var o = b.T.Ort(b.s + R.Range(35f, 75f), R.Range(-7f, 7f), out _); o.y = b.T.Sicht(o.x, o.z) + R.Range(.3f, 1.1f); Wolke(o, Vector3.up * .1f, R.Range(2f, 3f), R.Range(5f, 7f), R.Range(.07f, .16f)); }
+        for (restDunst += Mathf.Clamp01(Mathf.Abs(b.tempo) / 20) * 1.8f * menge * dt; restDunst >= 1; restDunst--) { var o = b.T.Ort(b.T.Vor(b.s, R.Range(35f, 75f)), R.Range(-7f, 7f), out _); o.y = b.T.Sicht(o.x, o.z) + R.Range(.3f, 1.1f); Wolke(o, Vector3.up * .1f, R.Range(2f, 3f), R.Range(5f, 7f), R.Range(.07f, .16f)); }
     }
 
     /// Brocken fallen auf das echte Gelände, prallen einmal ab und bleiben dann liegen (die Szene hat keine Kollisionskörper)

@@ -22,6 +22,7 @@ namespace Mx
             this.karte = karte;
             hilfe = mitHilfe ? 9 : 0;
             platz = r.platz;
+            if (r.T.frei) linie = neueLinie = r.T.linien[0];
         }
         public void OhneHilfe() => hilfe = 0;
 
@@ -40,6 +41,7 @@ namespace Mx
             drehzahl += (b.drehzahl - drehzahl) * F(22);
             platzHub = Mathf.Max(0, platzHub - dt * 2.5f);
             if (platz != r.platz) { platz = r.platz; platzHub = 1; }
+            if (r.T.frei) SucheLinie(dt);
             if (b.tempo > 3) hilfe -= dt;
             if (meldung != null && (meldung.zeit -= dt) <= 0) meldung = null;
             for (int i = boni.Count - 1; i >= 0; i--)
@@ -56,9 +58,9 @@ namespace Mx
             Zeichner.Form("unten", new Rect(0, H - 260, B, 260), Zeichen.ERDE.Mit(.50f));
             Zeichner.Form("unten", new Rect(0, 0, B, 210), Zeichen.ERDE.Mit(.42f), 180);
             Zeichen.Form("schein", new Rect(-220, -150, 860, 460), Zeichen.ERDE.Mit(.60f)); // Tageshimmel über Grube und Wald ist heller als der Abend in der Heide
-            Zeichen.Form("schein", new Rect(B - 640, -150, 860, 460), Zeichen.ERDE.Mit(.60f));
+            if (!r.T.frei) Zeichen.Form("schein", new Rect(B - 640, -150, 860, 460), Zeichen.ERDE.Mit(.60f));
             Links();
-            Uhr(B);
+            if (!r.T.frei) Uhr(B); // Freeride: keine Zeiten
             Karte(H);
             Tacho(B, H);
             Mitte(B, H);
@@ -88,6 +90,11 @@ namespace Mx
                         Zeichner.Text(X, Y + 76, r.geist is { Da: true } ? "Schlag deine beste Runde" : "Sie wird dein Geist", 24, Zeichen.Matt, Schnitt.Normal, Rand.Links, true);
                     }
                     return;
+                case Modus.Frei when r.T.frei:
+                    Zeichner.Flaeche(new Rect(X, Y + 6, 8, 76), linie == null ? Zeichen.Matt : linie.Farbe);
+                    Zeichner.Text(X + 26, Y + 26, linie == null ? "Offenes Gelände" : linie.name, 42, Zeichen.PAPIER, Schnitt.Fett, Rand.Links, true);
+                    Zeichner.Text(X + 26, Y + 68, linie == null ? "Fahr, wo du willst" : Stil(linie.stil), 24, Zeichen.Matt, Schnitt.Normal, Rand.Links, true);
+                    return;
                 case Modus.Frei:
                     zeile1 = "Freies Fahren";
                     zeile2 = "Runde " + r.b.runde + (r.b.rundeGueltig ? "" : ", zählt nicht");
@@ -108,6 +115,22 @@ namespace Mx
             float y = Y + TH + 28;
             if (r.Nachbar(true) is { } vorn) { Nachbar(X, y, vorn.r, "–" + vorn.sek.ToString("0.0").Replace('.', ',')); y += 36; }
             if (r.Nachbar(false) is { } hinten) Nachbar(X, y, hinten.r, "+" + hinten.sek.ToString("0.0").Replace('.', ','));
+        }
+        // ---------- Freeride: auf welcher Line fährt man gerade ----------
+        /// null = daneben im Gelände
+        Linie linie;
+        Linie neueLinie;
+        float linieZeit;
+        static string Stil(char s) => s switch { 'N' => "Naturpfad", 'F' => "Flow", 'S' => "Sprünge", _ => "Große Sprünge" };
+        /// Erst nach einer halben Sekunde umschalten, sonst flackert der Name an jeder Kreuzung. In der Luft bleibt er stehen
+        void SucheLinie(float dt)
+        {
+            var b = r.b;
+            if (!b.boden) return;
+            var hier = b.AufBahn ? r.T.LinieBei(r.T.nah[r.T.Zelle(b.x, b.z)]) : null;
+            if (hier != neueLinie) { neueLinie = hier; linieZeit = 0; }
+            linieZeit += dt;
+            if (linieZeit > .45f) linie = neueLinie;
         }
         static void Nachbar(float x, float y, Rivale v, string sek)
         {
@@ -144,7 +167,9 @@ namespace Mx
 
         void Karte(float H)
         {
-            var q = new Rect(36, H - 268, 232, 232);
+            float g = r.T.frei ? 316 : 232; // das Netz der Lines braucht mehr Platz als eine Runde
+            var q = new Rect(36, H - 36 - g, g, g);
+            if (r.T.frei) Zeichen.Form("schein", new Rect(q.x - 150, q.y - 150, g + 300, g + 300), Zeichen.ERDE.Mit(.55f));
             karte.Zeichne(q, Zeichen.PAPIER.Mit(.92f));
             if (r.front != null)
             {
@@ -171,7 +196,7 @@ namespace Mx
             float y = y0 - 82;
             Zeichner.Text(B - 126, y, Mathf.RoundToInt(tempo).ToString(), 104, Zeichen.PAPIER, Schnitt.Fett, Rand.Rechts, true);
             Zeichner.Text(B - 44, y + 24, "km/h", 24, Zeichen.Matt, Schnitt.Normal, Rand.Rechts, true);
-            Zeichen.Tafel(new Rect(B - 90, y - 46, 46, 52), r.b.gang.ToString(), Zeichen.GELB, Zeichen.TINTE);
+            Zeichen.Tafel(new Rect(B - 90, y - 46, 46, 52), r.b.B.motor == MotorArt.Elektro ? "E" : r.b.gang.ToString(), Zeichen.GELB, Zeichen.TINTE);
 
             var balken = new Rect(x0 + 62, H - 50, STUFEN * WEIT - 5 - 62, 8);
             Zeichner.Text(x0, balken.center.y, "Flow", 24, flow > .75f ? Zeichen.GELB : Zeichen.Matt, Schnitt.Halbfett, Rand.Links, true);
@@ -196,7 +221,7 @@ namespace Mx
             if (hilfe <= 0) return;
             float a = Mathf.Clamp01(hilfe), hy = H - 128;
             Zeichner.Text(B / 2, hy, "W Gas   S Bremse   A D lenken, in der Luft Whip   Shift zurücklehnen", 24, Zeichen.PAPIER.Mit(a), Schnitt.Normal, Rand.Mitte, true);
-            Zeichner.Text(B / 2, hy + 36, "R zurücksetzen   N Neustart   C Ego-Sicht   Esc Pause", 24, Zeichen.PAPIER.Mit(.74f * a), Schnitt.Normal, Rand.Mitte, true);
+            Zeichner.Text(B / 2, hy + 36, r.T.frei ? "R ein Stück zurück   N wieder auf den Gipfel   C Ego-Sicht   Esc Pause" : "R zurücksetzen   N Neustart   C Ego-Sicht   Esc Pause", 24, Zeichen.PAPIER.Mit(.74f * a), Schnitt.Normal, Rand.Mitte, true);
         }
         void Ampel(float x)
         {

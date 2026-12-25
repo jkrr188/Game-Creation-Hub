@@ -10,7 +10,7 @@ public class Natur : MonoBehaviour
 
     public void Pflanze(Strecke T, List<Vector4> hindernisse)
     {
-        var plan = new Bewuchs(T); foreach (var p in plan.alle)
+        var plan = Bewuchs.Von(T); foreach (var p in plan.alle)
         {
             var q = Array.Find(vorlagen, q => q.art == p.art); var v = p.weit && q.weit is { Length: > 0 } ? q.weit : q.formen; if (v == null || v.Length == 0) continue; var o = Instantiate(v[p.form % v.Length], transform);
             var hoch = p.art is Art.Fichte or Art.Felswand ? Vector3.up : Vector3.Slerp(Vector3.up, Boden(T, p.x, p.z), .8f); // Bäume wachsen gerade, Steine liegen im Hang
