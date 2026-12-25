@@ -8,5 +8,10 @@
   "bauen": "StrassenrauschBau.Bauen",
   "programm": "StrassenrauschBau.Programm",
   "fotos": "StrassenrauschBau.Bilder",
+  "szenen": [
+    { "id": "s1", "szene": "Assets/Spiele/strassenrausch/S1.unity", "nur": ["Assets/Daten/haeuserkampf/strasse-s1.json"] },
+    { "id": "s2", "szene": "Assets/Spiele/strassenrausch/S2.unity", "nur": ["Assets/Daten/haeuserkampf/strasse-s2.json"] },
+    { "id": "s3", "szene": "Assets/Spiele/strassenrausch/S3.unity", "nur": ["Assets/Daten/haeuserkampf/strasse-s3.json"] }
+  ],
   "start": "Build/strassenrausch/strassenrausch"
 }

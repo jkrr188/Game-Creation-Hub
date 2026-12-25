@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
 using Basis.Hub.Editor;
@@ -130,13 +131,13 @@ public static partial class MotocrossPark
     {
         string z = MotocrossBau.Aus + "/Texturen/schilder.png"; const int B = 2 * ZB, H = REIHEN * ZH; var schrift = Schrift(linien.Select(l => l.name).ToArray(), 2, REIHEN, ZB, 256, 724, 1);
         var holz = Stoffe.Pixel($"{RepertoireKatalog.Ordner("rep:bretter_verwittert")}/{RepertoireKatalog.Kennung("rep:bretter_verwittert")}_color.jpg", out int hw, out int hh); var o = new Color[B * H];
-        for (int y = 0; y < H; y++) for (int x = 0; x < B; x++)
+        Parallel.For(0, H, y => { for (int x = 0; x < B; x++)
         {
             int nr = y / ZH * 2 + x / ZB; var h = (Color)holz[(y * 2 + nr * 311) % hh * hw + (x * 2 + nr * 977) % hw]; if (nr >= linien.Length) { o[y * B + x] = h; continue; }
             var l = linien[nr]; int u = x % ZB, v = y % ZH; float hell = (h.r + h.g + h.b) / 3, ab = Bewuchs.Rausch(x * .021f, y * .06f, 501) * .6f + Bewuchs.Rausch(x * .11f, y * .19f, 502) * .4f, rand = Mathf.Min(Mathf.Min(u, ZB - 1 - u), Mathf.Min(v, ZH - 1 - v));
             float deckt = Mathf.Clamp01((ab - .30f + Mathf.Min(rand, 40) * .004f) * 9) * .94f, weiss = Mathf.Max(schrift == null ? 0 : schrift[y * B + x] / 255f, Zeichen(l.stil, u, v)), rahmen = rand > 9 && rand < 16 ? .8f : 0;
             var farbe = Color.Lerp(Lack(l), new Color(.93f, .91f, .85f), Mathf.Max(weiss, rahmen)) * (.72f + .56f * hell); var c = Color.Lerp(h, farbe, deckt); c.a = 1; o[y * B + x] = c;
-        }
+        } });
         var t = new Texture2D(B, H, TextureFormat.RGBA32, false); t.SetPixels(o); File.WriteAllBytes(z, t.EncodeToPNG()); Object.DestroyImmediate(t); AssetDatabase.ImportAsset(z); Stoffe.Lit("schilder", new Stoffe.Satz { farbe = Stoffe.Tex(z) }, 1, Color.white, 0, .35f);
     }
     /// Kreis = leicht, Quadrat = mittel, Raute = Sprünge, zwei Rauten = groß
@@ -150,11 +151,11 @@ public static partial class MotocrossPark
     {
         string z = MotocrossBau.Aus + "/Texturen/banner_park.png"; const int B = 2048, H = ZH; var schrift = Schrift(new[] { "FREERIDE" }, 1, 2, B, 560, 928, .757f); var o = new Color[B * H];
         var streifen = new[] { new Color(.20f, .62f, .28f), new(.16f, .45f, .92f), new(.90f, .20f, .14f), new(.94f, .93f, .89f) };
-        for (int y = 0; y < H; y++) for (int x = 0; x < B; x++)
+        Parallel.For(0, H, y => { for (int x = 0; x < B; x++)
         {
             float quer = Mathf.Min(x, B - 1 - x) - y * .5f - 60; var c = new Color(.045f, .05f, .06f); int k = Mathf.FloorToInt(quer / 72); if (k >= 0 && k < 4 && quer - k * 72 < 56) c = streifen[k];
             c = Color.Lerp(c, new Color(.95f, .94f, .90f), schrift == null ? 0 : schrift[y * B + x] / 255f); if (y < 10 || y >= H - 10) c = new Color(.94f, .93f, .89f); c *= .93f + .07f * Bewuchs.Rausch(x * .012f, y * .02f, 503); c.a = 1; o[y * B + x] = c;
-        }
+        } });
         var t = new Texture2D(B, H, TextureFormat.RGBA32, false); t.SetPixels(o); File.WriteAllBytes(z, t.EncodeToPNG()); Object.DestroyImmediate(t); AssetDatabase.ImportAsset(z); Stoffe.Lit("banner_park", new Stoffe.Satz { farbe = Stoffe.Tex(z) }, 1, Color.white, 0, .3f);
     }
 
@@ -177,11 +178,14 @@ public static partial class MotocrossPark
     /// Fährt jede Linie einmal im Kopf ab und schreibt ins Protokoll, ob man heil ankommt
     public static void Probe(Strecke T, Bewuchs plan)
     {
-        var zeilen = new List<string>(); void Sag(string t) { zeilen.Add(t); Debug.Log("FREERIDE " + t); } var baeume = plan.Hindernisse().ToList(); int stuerze = 0; foreach (var l in T.linien) foreach (bool gas in new[] { false, true })
+        var zeilen = new List<string>(); void Sag(string t) { zeilen.Add(t); Debug.Log("FREERIDE " + t); } var baeume = plan.Hindernisse().ToList(); int stuerze = 0; var fahrten = T.linien.SelectMany(l => new[] { (l, gas: false), (l, gas: true) }).ToArray(); var werte = new (Fahrwerk f, float zeit, bool da)[fahrten.Length]; Parallel.For(0, fahrten.Length, nr => // jede Fahrt hat ihr eigenes Fahrwerk, Strecke und Bäume werden nur gelesen
         {
-            var f = new Fahrwerk(T, new MotorradWerte()) { baeume = baeume }; f.Aufsetzen(l.ab * Strecke.DS + (l.rund ? T.Start : 1), 10); f.prog = f.s; float von = f.prog; var b = new Bot(f) { linie = l, vollgas = gas ? 1 : 0 }; float zeit = 0; bool da = false;
-            while (zeit < 240 && !da) { f.Schritt(b.Denk()); zeit += Fahrwerk.DT; da = l.rund ? f.prog - von > T.L - 5 : b.Rest < 12; }
-            int zahl = T.teile.Count(t => t.art == "sprung" && t.s >= l.ab * Strecke.DS && t.s < l.bis * Strecke.DS); stuerze += f.stuerze;
+            var (l, gas) = fahrten[nr]; var f = new Fahrwerk(T, new MotorradWerte()) { baeume = baeume }; f.Aufsetzen(l.ab * Strecke.DS + (l.rund ? T.Start : 1), 10); f.prog = f.s; float von = f.prog; var b = new Bot(f) { linie = l, vollgas = gas ? 1 : 0 }; float zeit = 0; bool da = false;
+            while (zeit < 240 && !da) { f.Schritt(b.Denk()); zeit += Fahrwerk.DT; da = l.rund ? f.prog - von > T.L - 5 : b.Rest < 12; } werte[nr] = (f, zeit, da);
+        });
+        for (int nr = 0; nr < fahrten.Length; nr++)
+        {
+            var (l, gas) = fahrten[nr]; var (f, zeit, da) = werte[nr]; int zahl = T.teile.Count(t => t.art == "sprung" && t.s >= l.ab * Strecke.DS && t.s < l.bis * Strecke.DS); stuerze += f.stuerze;
             Sag($"{l.name} ({l.stil}{(gas ? ", Vollgas" : "")}): {(l.bis - l.ab) * Strecke.DS:0} m, {zahl} Sprünge, {(da ? $"{zeit:0} s" : "NICHT ANGEKOMMEN")}, {f.stuerze} Stürze {string.Join(" ", f.sturzOrte.Select(q => $"{q.warum}@{q.s - l.ab * Strecke.DS:0}"))} · Flüge {string.Join(" ", f.spruenge.Where(q => q.zeit > .5f).Select(q => $"{q.weite:0}m/{q.zeit:0.0}s/{q.aufprall:0}"))}");
         }
         Sag($"Probefahrt: {stuerze} Stürze, {plan.alle.Count(p => p.art == Art.Fichte)} Bäume, {plan.alle.Count} Pflanzen und Steine"); Directory.CreateDirectory("Library/Hub"); File.WriteAllLines("Library/Hub/freeride-probe.txt", zeilen);
