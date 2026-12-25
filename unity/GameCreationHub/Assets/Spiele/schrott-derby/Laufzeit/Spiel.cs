@@ -71,6 +71,11 @@ namespace Derby
             Cursor.lockState = CursorLockMode.None;
         }
         void OnDisable() => Gamepad.current?.SetMotorSpeeds(0, 0);
+        /// Fenster gewechselt: anhalten, sonst wird der stehende Wagen zerlegt
+        void OnApplicationFocus(bool da)
+        {
+            if (!da && !pause && phase == Phase.Gefecht && bot == null && !Pruefend) { pause = true; knopf = 0; }
+        }
 
         /// Werte aus werte.json (Regler im Hub). Namen und Zahlen wie tune im Browser-Original
         void Regler()
@@ -105,6 +110,7 @@ namespace Derby
             phase = Phase.Menue;
             bot = new Pruefer(G); // im Hintergrund fährt der Computer
             pause = false;
+            Gamepad.current?.SetMotorSpeeds(0, 0);
         }
         void Los(bool mitBot = false)
         {
@@ -123,6 +129,7 @@ namespace Derby
             raketen.Clear();
             geschenke.Clear();
             funken.Aufraeumen();
+            Abfallteil.Weg();
             regeln.stufe = Arg("-stufe") is { } s && int.TryParse(s, out int n) ? Mathf.Clamp(n, 0, 2) : stufe;
             G = new Gefecht(arena, regeln, seed);
             dinge.Clear();
@@ -134,6 +141,9 @@ namespace Derby
             zielWinkel = 0;
             rekord = false;
             meldungen.Clear();
+            zahlen.Clear();
+            schaden = 0;
+            aufrichten = false;
             Time.timeScale = 1;
             Bilder();
             Zeichne(1, 0);
@@ -230,7 +240,7 @@ namespace Derby
             Zeitlauf(echt);
             float dt = Mathf.Min(Time.deltaTime, .1f);
             Toene();
-            if (pause) return;
+            if (pause) { Gamepad.current?.SetMotorSpeeds(0, 0); return; }
             if (phase == Phase.Gefecht && bot == null) ein = Eingabe(echt);
             rest += dt;
             while (rest >= Gefecht.DT) { rest -= Gefecht.DT; Rechne(); }
@@ -255,14 +265,15 @@ namespace Derby
                 if (Bestaetigt()) PauseTat(knopf);
                 return;
             }
-            if (Taste(k => k.cKey.wasPressedThisFrame) || Pad(p => p.buttonNorth.wasPressedThisFrame))
-            {
-                sicht.blick = (Blick)(((int)sicht.blick + 1) % 3);
-                sicht.Neu();
-                zielWinkel = 0;
-                PlayerPrefs.SetInt("schrottderby-kamera", (int)sicht.blick);
-                Sag("Kamera: " + Sicht.NAMEN[(int)sicht.blick], .9f, HELL, 26);
-            }
+            if (Taste(k => k.cKey.wasPressedThisFrame) || Pad(p => p.buttonNorth.wasPressedThisFrame)) KameraWeiter();
+        }
+        void KameraWeiter()
+        {
+            sicht.blick = (Blick)(((int)sicht.blick + 1) % 3);
+            sicht.Neu();
+            zielWinkel = 0;
+            PlayerPrefs.SetInt("schrottderby-kamera", (int)sicht.blick);
+            Sag("Kamera: " + Sicht.NAMEN[(int)sicht.blick], .9f, HELL, 26);
         }
 
         /// Zeitlupe und kurzer Halt bei Volltreffern
@@ -320,7 +331,7 @@ namespace Derby
             sicht.Zeige(kamera, ich.zeig, G.ich.f.v, ich.bild, phase == Phase.Menue ? uhr * 6 : zielWinkel, G.F, dt);
             if (phase == Phase.Ende) endeZeit += Time.unscaledDeltaTime;
             ruettel = Mathf.Max(0, ruettel - Time.unscaledDeltaTime * 3);
-            if (Gamepad.current is { } g && bot == null) g.SetMotorSpeeds(Mathf.Clamp01(ruettel), ein.mg ? .25f : Mathf.Clamp01(ruettel * .6f));
+            if (Gamepad.current is { } g && bot == null) g.SetMotorSpeeds(Mathf.Clamp01(ruettel), ein.mg && phase == Phase.Gefecht ? .25f : Mathf.Clamp01(ruettel * .6f));
         }
 
         void Raketen(float t)

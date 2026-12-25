@@ -190,6 +190,9 @@ namespace Stil
         /// Für Zeichnen ohne Renderer (Graphics.RenderMesh…): das Material, das gerade gilt
         public static Material Stoff(Material m, bool figur = false) => Da && Aktuell == RETRO ? Da.tausch.Kopie(m, figur) : m;
 
+        /// Gegenstück: das Original zu einer Retro-Kopie, sonst das Material selbst. Für Spiele, die ihre Materialien wiedererkennen müssen
+        public static Material Original(Material m) => Da && Da.tausch?.Original(m) is { } o && o ? o : m;
+
         void Raster()
         {
             altBreite = kamera ? kamera.pixelWidth : Screen.width; altHoehe = kamera ? kamera.pixelHeight : Screen.height;

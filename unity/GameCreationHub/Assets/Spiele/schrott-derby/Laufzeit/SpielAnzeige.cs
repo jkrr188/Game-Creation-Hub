@@ -340,7 +340,7 @@ namespace Derby
         {
             if (tat == 0) pause = false;
             else if (tat == 1) Los();
-            else if (tat == 2) { sicht.blick = (Blick)(((int)sicht.blick + 1) % 3); sicht.Neu(); pause = false; }
+            else if (tat == 2) { KameraWeiter(); pause = false; }
             else if (tat == 3) Menue();
             else if (tat == 4) Application.Quit();
         }
