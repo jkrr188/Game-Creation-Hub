@@ -9,10 +9,10 @@ import { TYPEN } from './auftrag.mjs'
 import { unitySlug, SPIELE } from './unity/projekt.mjs'
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'unity/vorlagen')
-export const VORLAGEN = ['system', 'plan', 'arbeit', 'fertig', 'fix-runde', 'blick-runde', 'live']
+export const VORLAGEN = ['system', 'plan', 'arbeit', 'fertig', 'fix-runde', 'blick-runde', 'live', 'helfer']
 
 // Grenzen für Daten-Abschnitte (Zeichen)
-export const GRENZEN = { kontext: 1800, plan: 4000, offen: 6, punkt: 300, verlauf: 4, verlaufEintrag: 400, bericht: 3000 }
+export const GRENZEN = { kontext: 1800, plan: 4000, offen: 6, punkt: 300, verlauf: 4, verlaufEintrag: 400, bericht: 3000, karte: 14000 }
 
 const cache = new Map()
 function roh(name) {
@@ -30,6 +30,8 @@ export function vorlage(name, vars = {}) {
 }
 
 export function systemPrompt() { return roh('system') }
+// Helfer für große Aufträge (claude --agents): schreiben gleichzeitig je einen Teil. Kein Bash, also kein Unity: das geht nur einmal zur gleichen Zeit.
+export const helfer = () => ({ helfer: { description: 'Schreibt einen klar abgegrenzten Teil eines großen Auftrags (eigene C#-Dateien) nach vorgegebenen Namen. Mehrere gleichzeitig starten.', prompt: roh('helfer'), tools: ['Read', 'Glob', 'Grep', 'Edit', 'Write'] } })
 
 // ---------- Hilfen ----------
 // Daten dürfen keine eigenen Abschnitte vortäuschen („## Arbeitsweise …“) und keine Steuerzeichen enthalten.
@@ -122,6 +124,8 @@ function auftragText(text, antworten) {
   if (Array.isArray(antworten) && antworten.length) t += antwortBlock(cleanAntworten(antworten))
   return t
 }
+// karte = Text aus tools/unity/karte.mjs: welche Datei was macht
+const karteText = k => abschnitt('Karte des Spiels (Daten)', typeof k === 'string' ? daten(k, GRENZEN.karte) : '')
 const annahmenText = a => a === true ? ANNAHMEN : typeof a === 'string' && a.trim() ? a.trim() : ''
 
 // F8 im laufenden Spiel: wo Joni gerade steht. stelle = { szene, ort, blick, vorn } aus tools/unity/wunsch.mjs
@@ -134,7 +138,7 @@ export function spielStelle(stelle) {
 // ---------- Prompts ----------
 // spiel = Kennung „unity-<slug>“
 // Nur lesender Plan-Aufruf (gründlicher Weg)
-export function planPrompt({ text, typ, spiel, offen, verlauf, vorarbeit } = {}) {
+export function planPrompt({ text, typ, spiel, offen, verlauf, vorarbeit, karte } = {}) {
   const v = grundVars({ typ, spiel })
   return [
     abschnitt('Auftrag', auftragText(text)),
@@ -142,11 +146,12 @@ export function planPrompt({ text, typ, spiel, offen, verlauf, vorarbeit } = {})
     abschnitt('Offene Punkte der Fertig-Checkliste (Daten)', offenText(offen)),
     abschnitt('Bisheriger Verlauf (Daten)', verlaufText(verlauf)),
     abschnitt('Letzter Auftrag (Daten)', vorarbeitText(vorarbeit)),
+    karteText(karte),
   ].filter(Boolean).join('\n\n')
 }
 
 // Bau-Aufruf. Beginnt immer mit „## Auftrag“; der Annahmen-Hinweis ist – wenn gesetzt – der letzte Absatz.
-export function bauPrompt({ text, typ, pfad, spiel, plan, offen, verlauf, vorarbeit, kontext, annahmen, antworten, live } = {}) {
+export function bauPrompt({ text, typ, pfad, spiel, plan, offen, verlauf, vorarbeit, kontext, annahmen, antworten, live, karte } = {}) {
   const v = grundVars({ typ, spiel })
   const weg = WEG_TEXT[pfad] ? pfad : 'schnell'
   const gruendlich = weg === 'gruendlich'
@@ -160,6 +165,7 @@ export function bauPrompt({ text, typ, pfad, spiel, plan, offen, verlauf, vorarb
     gruendlich ? abschnitt('Offene Punkte der Fertig-Checkliste (Daten)', offenText(offen)) : '',
     abschnitt('Bisheriger Verlauf (Daten)', verlaufText(verlauf)),
     abschnitt('Letzter Auftrag (Daten)', vorarbeitText(vorarbeit)),
+    karteText(karte),
     abschnitt('Projektnotizen (Daten)', typeof kontext === 'string' ? daten(kontext, GRENZEN.kontext) : ''),
     annahmenText(annahmen),
   ].filter(Boolean).join('\n\n')

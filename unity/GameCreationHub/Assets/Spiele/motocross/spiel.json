@@ -8,5 +8,12 @@
   "bauen": "MotocrossBau.Bauen",
   "programm": "MotocrossBau.Programm",
   "fotos": "MotocrossBau.Bilder",
-  "start": "Build/motocross/motocross"
+  "start": "Build/motocross/motocross",
+  "quellen": ["Laufzeit/Strecke.cs", "Laufzeit/Strecken.cs", "Laufzeit/Bewuchs.cs", "Laufzeit/Kulissenplan.cs", "Laufzeit/StreckeHeide.cs", "Laufzeit/StreckeGrube.cs", "Laufzeit/StreckeWald.cs", "Laufzeit/StreckePark.cs"],
+  "szenen": [
+    { "id": "heide", "szene": "Assets/Spiele/motocross/Motocross.unity", "nur": ["Laufzeit/StreckeHeide.cs"] },
+    { "id": "grube", "szene": "Assets/Spiele/motocross/RoteGrube.unity", "nur": ["Laufzeit/StreckeGrube.cs", "Laufzeit/Kulissenplan.cs", "Editor/MotocrossOrt.cs", "Editor/MotocrossSteinbruch.cs", "Editor/MotocrossWand.cs"] },
+    { "id": "wald", "szene": "Assets/Spiele/motocross/Waldkessel.unity", "nur": ["Laufzeit/StreckeWald.cs", "Laufzeit/Kulissenplan.cs", "Editor/MotocrossOrt.cs", "Editor/MotocrossWaldbau.cs"] },
+    { "id": "freeride", "szene": "Assets/Spiele/motocross/Freeride.unity", "nur": ["Laufzeit/StreckePark.cs", "Editor/MotocrossOrt.cs", "Editor/MotocrossPark.cs"] }
+  ]
 }

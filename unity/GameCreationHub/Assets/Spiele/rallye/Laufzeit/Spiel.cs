@@ -23,6 +23,8 @@ namespace Rallye
 
         static string Arg(string n) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, n); return i >= 0 ? i + 1 < a.Length ? a[i + 1] : "" : null; }
         static bool Pruefend => HubPruefung.Aktiv || Arg("-fotos") != null || Arg("-messen") != null || Arg("-probe") != null;
+        /// Kennungen der drei Szenen für den Hub, wie in spiel.json „szenen“
+        public static readonly string[] PRUEFUNGEN = { "kozji", "kehrenwand", "bijeli" };
         string Merk(string was) => "pass17-" + variante + "-" + was;
         string GeistPfad => Path.Combine(Application.persistentDataPath, "rallye-geist-" + variante + ".bin");
         void Sag(string s, float t = 1.8f, Color? c = null) { text = s; textZeit = t; textFarbe = c ?? HELL; }
@@ -30,6 +32,7 @@ namespace Rallye
         void Awake()
         {
             if (Arg("-strecke") is { Length: > 0 } st && int.TryParse(st, out int soll) && soll != variante && soll >= 0 && soll < szenen.Length && !gewechselt) { gewechselt = true; Wechsle(soll, false); return; }
+            if (Array.IndexOf(PRUEFUNGEN, HubPruefung.Szene) is >= 0 and var zeig && zeig != variante && !gewechselt) { gewechselt = true; Wechsle(zeig, false); return; }
             if (HubWeiter.Sieh(out Verlauf w) && w.variante != variante && w.variante >= 0 && w.variante < szenen.Length && !gewechselt) { gewechselt = true; Wechsle(w.variante, false); return; }
             T = new Strecke(variante); bool pruefung = HubPruefung.Aktiv, probe = Arg("-fotos") != null || Arg("-messen") != null || Arg("-probe") != null, vorfuehren = Arg("-vorfuehren") != null; wahl = variante;
             stufe = Mathf.Clamp(PlayerPrefs.GetInt("pass17-stufe", 1), 0, 2); if (!probe && !pruefung) foreach (var r in REGLER) if (PlayerPrefs.HasKey("pass17-r-" + r.key)) r.setz(werte, PlayerPrefs.GetFloat("pass17-r-" + r.key));

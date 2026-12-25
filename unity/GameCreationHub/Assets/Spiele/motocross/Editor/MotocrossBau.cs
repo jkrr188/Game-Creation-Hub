@@ -22,10 +22,10 @@ public static class MotocrossBau
 
     /// Wert hinter einem Schalter der Kommandozeile, null wenn er fehlt
     static string Arg(string name) { var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, name); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
-    /// -strecke <id>: nur diese, sonst alle
+    /// -strecke <id>: nur diese, sonst was der Hub mit -hubSzenen nennt, sonst alle. Welche Datei zu welcher Strecke gehört, steht in spiel.json
     static StreckenInfo[] Gewaehlt()
     {
-        string id = Arg("-strecke"); if (id == null) return Strecken.Szenen; var s = Strecken.Szenen.Where(x => x.id == id).ToArray();
+        string id = Arg("-strecke"); if (id == null) return Strecken.Szenen.Where(x => HubSzenenBau.Gewaehlt(x.id)).ToArray(); var s = Strecken.Szenen.Where(x => x.id == id).ToArray();
         return s.Length > 0 ? s : throw new System.ArgumentException($"Strecke „{id}“ gibt es nicht, nur {string.Join(", ", Strecken.Szenen.Select(x => x.id))}");
     }
 
