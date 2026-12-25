@@ -10,6 +10,8 @@ namespace Rallye
         public static readonly Color ROT = new(1, .36f, .24f), GELB = new(1, .80f, .20f), GRUEN = new(.52f, .90f, .44f);
         public static Color Farbe(Kurve k) => k.grad <= 1 ? ROT : k.grad <= 3 ? GELB : GRUEN;
 
+        /// Alles vor dem Start zeichnen: Jedes neue Zeichen hielt die Fahrt sonst rund 40 ms an
+        public static void Vorab(IEnumerable<Kurve> kurven) { foreach (var k in kurven) Hol(k); Stern(); }
         public static Texture2D Hol(Kurve k)
         {
             int id = (k.kehre ? 0 : k.grad) * 2 + (k.richtung < 0 ? 1 : 0); if (bilder.TryGetValue(id, out var t) && t) return t;

@@ -36,7 +36,7 @@ namespace Stil
         public Vector4 dunst = new(48, 135, 1, 1);
         /// Sättigung, Kontrast, Randabdunklung, Dithering
         public Vector4 ton = new(1.06f, 1.06f, .12f, 1);
-        /// Neon im Freien: Laub beruhigen, Leuchtfarben behalten, Himmel dämpfen (je 0…1). 0 = Stadt bei Nacht
+        /// Neon im Freien: Laub beruhigen, Leuchtfarben behalten, Himmel dämpfen, hohes Gras nah vor der Kamera beruhigen (je 0…1). 0 = Stadt bei Nacht
         public Vector4 neon;
         public bool tasteT = true;
         /// Hinweis auf die Taste T auch in Menüs zeigen. Aus bei Spielen, in denen die Maus immer zu sehen ist oder unten rechts schon etwas steht
@@ -140,7 +140,7 @@ namespace Stil
                 zeigeBis = Mathf.Max(zeigeBis, Time.unscaledTime + 3);
             }
             // In Menüs und Pausen ist die Maus zu sehen: Dort steht der Hinweis immer
-            if (hinweis) hinweis.enabled = hinweisImMenue && Cursor.visible || Time.unscaledTime < zeigeBis;
+            if (hinweis) hinweis.enabled = (hinweis.unten = hinweisImMenue && Cursor.visible) || Time.unscaledTime < zeigeBis;
             if (Aktuell == RETRO && kamera && (kamera.pixelHeight != altHoehe || kamera.pixelWidth != altBreite)) Raster();
         }
 
