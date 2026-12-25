@@ -1,0 +1,5 @@
+<!-- Haltungen des Publikums ohne Unity rechnen, Aufruf in Los.cs -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><RollForward>LatestMajor</RollForward><LangVersion>9.0</LangVersion><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup><Compile Include="Los.cs;../figurentest/Mathe.cs;../../GameCreationHub/Assets/Basis/Figuren/Haltung.cs;../../GameCreationHub/Assets/Basis/Figuren/Posen.cs"/></ItemGroup>
+</Project>

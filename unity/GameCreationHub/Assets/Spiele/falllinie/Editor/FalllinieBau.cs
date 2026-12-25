@@ -20,11 +20,11 @@ namespace Falllinie
             for (int v = 0; v < 3; v++)
             {
                 var T = new Strecke(v); var welt = new GameObject("Welt " + Strecke.NAMEN[v]).transform; welt.SetParent(wurzel, false); welten[v] = welt.gameObject;
-                FalllinieBild.Baue(welt, T, v); if (v == 0) FotoPunkte(welt, T);
+                FalllinieBild.Baue(welt, T, v); FalllinieLeute.Baue(welt, T); if (v == 0) FotoPunkte(welt, T);
                 welt.gameObject.SetActive(v == 0); // immer nur eine Welt an, Spiel.cs schaltet um
                 Debug.Log($"FALLLINIE {Strecke.NAMEN[v]}: {T.L:0} m, {T.Hoehenmeter:0} Höhenmeter, nach {uhr.Elapsed.TotalSeconds:0.0} s");
             }
-            var rad = FalllinieRad.Baue(wurzel); var geist = Geist(wurzel); Aufbau(wurzel, rad, geist, welten);
+            var rad = FalllinieRad.Baue(wurzel); FalllinieLeute.Schaut(wurzel, rad.transform); var geist = Geist(wurzel); Aufbau(wurzel, rad, geist, welten);
             AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(szene, Szene); Debug.Log($"FALLLINIE fertig in {uhr.Elapsed.TotalSeconds:0.0} s");
         }
 
