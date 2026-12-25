@@ -45,7 +45,7 @@ namespace Falllinie
         static void Aufbau(Transform w, Rad rad, Rad geist, GameObject[] welten)
         {
             var k = new GameObject("Kamera") { tag = "MainCamera" }; k.transform.SetParent(w); var c = k.AddComponent<Camera>(); c.nearClipPlane = .08f; c.farClipPlane = 4000; k.AddComponent<AudioListener>(); Stimmung.Kamera(k);
-            StilBau.Baue(w, c, "falllinie", "realistisch:Bergwald", "retro:32-Bit Abfahrt");
+            StilBau.Baue(w, c, "falllinie", "realistisch:Bergwald", "retro:32-Bit Abfahrt", "comic:Comic") /* Neon nicht: Im Wald leuchtet jede Nadel, der Weg geht unter */;
             var s = new GameObject("Spiel"); s.transform.SetParent(w); s.AddComponent<AudioSource>(); var klang = s.AddComponent<Klang>(); var m = s.AddComponent<Spiel>();
             m.rad = rad; m.geistRad = geist; m.kamera = c; m.klang = klang; m.welten = welten; m.wirbel = FalllinieBild.Wirbel(w, c);
         }

@@ -70,6 +70,9 @@ namespace Kampf
             patrone,
             deckel;
 
+        /// Schulterstütze, die beim Zielen dicht vor dem Auge läge: Dann blendet die Ansicht sie aus. Sonst leer
+        public GameObject schaft;
+
         /// Scharnier des Deckels (Maschinengewehr): Achse quer durch diesen Punkt
         public Vector3 deckelachse;
 
