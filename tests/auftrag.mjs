@@ -4,7 +4,9 @@ import { readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TYPEN, einordnen, pfadOptionen, norm } from '../tools/auftrag.mjs'
-import { VORLAGEN, vorlage, systemPrompt, planPrompt, bauPrompt, fixPrompt, blickPrompt, daten } from '../tools/vorlagen.mjs'
+import { VORLAGEN, vorlage, systemPrompt, planPrompt, bauPrompt, fixPrompt, blickPrompt, daten, helfer, GRENZEN } from '../tools/vorlagen.mjs'
+import { karte, zweck } from '../tools/unity/karte.mjs'
+import { finde } from '../tools/unity/projekt.mjs'
 import { ANNAHMEN } from '../tools/rueckfragen.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -173,6 +175,16 @@ check(notiz.length <= 1800 + ANNAHMEN.length + 2 && !/^## /m.test(notiz) && noti
 check(!bauPrompt({ text: 'x', typ: 'look', pfad: S, spiel: ID, offen: ['a'] }).includes('Offene Punkte'), 'schnell: keine offenen Punkte')
 check(daten('a\u0000b\u0007c') === 'abc' && daten('x'.repeat(50), 10).length === 10, 'Daten: Steuerzeichen raus, Länge begrenzt')
 check(bauPrompt({ text: 'x', typ: 'sonst', pfad: S, spiel: ID, vorarbeit: { plan: { ziel: 'Brücke bauen', schritte: [] }, dateien: ['a.cs'] } }).includes('## Letzter Auftrag (Daten)'), 'Neues Gespräch: letzter Plan und geänderte Dateien gehen mit')
+
+// ---------- Karte des Spiels und Helfer ----------
+{
+  const k = karte(finde(ROOT, ID)), m = bauPrompt({ text: 'x', typ: 'feature', pfad: G, spiel: ID, karte: k })
+  check(/^Laufzeit\/Strecke\.cs \(\d+ KB\)/m.test(k) && k.length < GRENZEN.karte && !/^\S*Erzeugt\//m.test(k), `Karte: eine Zeile je Datei, passt in den Auftrag (${k.length} Zeichen)`)
+  check(m.includes('## Karte des Spiels (Daten)\n') && !bauPrompt({ text: 'x', typ: 'sonst', pfad: S, spiel: ID, karte: '' }).includes('## Karte') && planPrompt({ text: 'x', typ: 'neu', spiel: ID, karte: k }).includes('## Karte des Spiels (Daten)'), 'Karte geht in Bau und Plan mit, leer kein Abschnitt')
+  check(zweck('using X;\n/// <summary>Fährt <see cref="Rad"/> an</summary>\n[A]\npublic sealed class Auto : B {').zweck === 'Fährt Rad an' && zweck('// Oben\nusing X;\nclass A {}').zweck === 'Oben' && zweck('').name === '', 'Karte: Zweck aus dem Kommentar der Klasse, sonst vom Dateianfang')
+  const h = helfer().helfer
+  check(h.tools.join() === 'Read,Glob,Grep,Edit,Write' && h.prompt.length > 300 && h.description, 'Helfer: schreiben ja, Unity und Internet nein')
+}
 
 // ---------- planPrompt ----------
 const pp = planPrompt({ text: 'Neues Level Eisgipfel', typ: 'level', spiel: ID, offen: ['Zu wenige Tasten'], verlauf: [{ role: 'user', text: 'vorher' }] })

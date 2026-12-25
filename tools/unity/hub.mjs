@@ -1,7 +1,7 @@
 // Werkzeug für den Hub-Claude (einziger erlaubter Befehl bei Unity-Spielen) und von Hand:
 //   node tools/unity/hub.mjs kompilieren            C#-Fehler aller Spiele zeigen (schnell)
-//   node tools/unity/hub.mjs szene <spiel>          Szene aus dem [HubSzene]-Code neu bauen
-//   node tools/unity/hub.mjs fotos <spiel>          bauen, starten, Bilder + Bildrate + Fehler
+//   node tools/unity/hub.mjs szene <spiel> [szene]  Szene aus dem [HubSzene]-Code neu bauen
+//   node tools/unity/hub.mjs fotos <spiel> [szene]  bauen, starten, Bilder + Bildrate + Fehler (szene: nur diese neu bauen und zeigen, siehe „szenen“ in spiel.json)
 //   node tools/unity/hub.mjs suchen [modell|material|himmel|decal] <Wort …>   zuerst das Repertoire (deutsch/englisch), danach ganz Poly Haven (englisch)
 //   node tools/unity/hub.mjs holen <id> [spiel] [1k|2k|4k]     Repertoire sofort laden; anderes CC0 von Poly Haven → Assets/Spiele/<spiel>/CC0/<id>/
 //   node tools/unity/hub.mjs material [suchwort]               Materialien im Repertoire
@@ -18,6 +18,7 @@ const ROOT = resolve(process.env.SPIELWERK_ROOT || join(dirname(fileURLToPath(im
 const [befehl, ...rest] = process.argv.slice(2)
 const aus = (t, code = 0) => { console.log(t); process.exit(code) }
 const spielVon = n => finde(ROOT, 'unity-' + String(n || '').toLowerCase().replace(/^unity-/, '')) || aus(`Spiel „${n || ''}“ gibt es nicht. Da sind: ${liste(ROOT).map(s => s.slug).join(', ') || 'keine'}`, 2)
+const szeneVon = (s, n) => !n ? null : s.szenen.some(x => x.id === n) ? n : aus(`Szene „${n}“ gibt es in „${s.slug}“ nicht. Da sind: ${s.szenen.map(x => x.id).join(', ') || 'nur eine, ohne Namen'}`, 2)
 // Stopp im Chat: auch das gestartete Unity und das Spiel beenden
 const ac = new AbortController()
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => ac.abort())
@@ -25,15 +26,15 @@ const lauf = async a => { const r = await auftrag(ROOT, a, { signal: ac.signal }
 
 try {
   if (befehl === 'kompilieren') { const r = await lauf({ art: 'kompilieren' }); aus(`Kompiliert ohne Fehler (${r.sekunden} s).`) }
-  if (befehl === 'szene') { const r = await lauf({ art: 'szene', spiel: spielVon(rest[0]) }); aus(`Szene gebaut (${r.sekunden} s). ${r.meldung}`) }
+  if (befehl === 'szene') { const s = spielVon(rest[0]), r = await lauf({ art: 'szene', spiel: s, nurSzene: szeneVon(s, rest[1]) }); aus(`Szene gebaut (${r.sekunden} s). ${r.meldung}`) }
   if (befehl === 'fotos') {
-    const zeit = Date.now(), s = spielVon(rest[0]), r = await lauf({ art: 'bauen', spiel: s }), out = join(ROOT, '.spielwerk/unity/fotos', s.slug)
+    const zeit = Date.now(), s = spielVon(rest[0]), nurSzene = szeneVon(s, rest[1]), r = await lauf({ art: 'bauen', spiel: s, nurSzene }), out = join(ROOT, '.spielwerk/unity/fotos', s.slug)
     // Bau-Zeitpunkt für den Dienst: ohne weitere Änderung baut er danach nicht noch einmal
     const st = join(process.env.SPIELWERK_STATE || join(ROOT, '.spielwerk'), 'unity')
     mkdirSync(st, { recursive: true }); atomar(join(st, `stand-${s.slug}.json`), { zeit, sekunden: r.sekunden })
     console.log(`Gebaut (${r.sekunden} s). ${r.meldung}`)
     if (wirdGespielt(ROOT, s.slug)) aus('Keine Bilder: Joni spielt gerade, ein zweites Fenster würde stören. Der neue Stand lädt im Spiel von selbst, wenn du fertig bist.')
-    const b = await pruefe(finde(ROOT, s.id), { out, signal: ac.signal })
+    const b = await pruefe(finde(ROOT, s.id), { out, signal: ac.signal, szene: nurSzene })
     if (b.verfuegbar === false) aus('Keine Bilder: ' + b.grund, 1)
     if (!b.start?.ok) aus('Start-Fehler: ' + (b.start?.fehler || 'unbekannt'), 1)
     console.log(`Bildrate ${b.unity.fps ?? '?'} fps, p95 ${b.unity.p95 ?? '?'} ms. Fehler im Spiel: ${b.spielFehler.length || 'keine'}`)

@@ -1,4 +1,5 @@
 // Einheitstest: Auswertung der Claude-Live-Ereignisse.
+import { createSchrittzeiten } from '../tools/schrittzeiten.mjs'
 import { createTracker } from '../tools/claude-activity.mjs'
 let fail = 0, t = 1000
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
@@ -41,4 +42,17 @@ tr.feed({ type: 'system', subtype: 'task_progress', description: 'Edit: build:va
 check(tr.state().bg?.desc === 'Baut 3 Varianten' && tr.state().agents === 2 && tr.state().bg.tokens === 9000, `Workflow: Agenten gezählt (${tr.state().agents})`)
 tr.feed({ type: 'system', subtype: 'task_notification', status: 'completed' }); check(tr.state().bg.done, 'Workflow fertig erkannt')
 tr.feed({ type: 'garbage' }); tr.feed({ type: 'stream_event' }); tr.feed({ type: 'assistant' }); check(true, 'Unbekanntes bricht nichts')
+// ---------- Zeit je Schritt (tools/schrittzeiten.mjs) ----------
+{
+  let t = 0
+  const z = createSchrittzeiten(() => t), start = (id, name, input, sub) => z.feed({ type: 'assistant', ...(sub ? { parent_tool_use_id: sub } : {}), message: { content: [{ type: 'tool_use', id, name, input }] } }), ende = id => z.feed({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] } })
+  start('h1', 'Agent', { description: 'Teil A' }); start('h2', 'Agent', { description: 'Teil B' }); start('x', 'Write', { file_path: 'a.cs' }, 'h1')
+  t = 60000; ende('h1'); ende('h2'); start('u1', 'Bash', { command: 'node tools/unity/hub.mjs kompilieren' }); t = 75000; ende('u1')
+  start('u2', 'Bash', { command: 'node tools/unity/hub.mjs fotos motocross grube' }); t = 175000; ende('u2')
+  check(JSON.stringify(z.summe()) === '{"unity":115,"kompilieren":1,"fotos":1,"schritte":4,"helfer":2}', 'Schrittzeiten: Unity-Wartezeit und Helfer gezählt')
+  check(z.schritte().at(-1).was === 'motocross grube' && z.schritte().at(-1).secs === 100 && !z.selbstGesehen(), 'Schrittzeiten: Szene und Dauer, Bilder noch nicht angesehen')
+  for (const n of ['spiel', 'mitte']) { start(n, 'Read', { file_path: `/x/fotos/motocross/${n}.jpg` }); ende(n) }
+  check(z.selbstGesehen(), 'Schrittzeiten: Claude hat seine Bilder angesehen')
+  z.feed({}); z.feed(null)
+}
 console.log(fail ? `${fail} FEHLER` : 'AKTIVITÄT GRÜN'); process.exit(fail ? 1 : 0)

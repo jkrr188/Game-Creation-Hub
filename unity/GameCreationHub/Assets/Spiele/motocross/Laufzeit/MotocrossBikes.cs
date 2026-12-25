@@ -14,6 +14,7 @@ public partial class Motocross
     {
         if (!park) park = rad.GetComponent<Fuhrpark>();
         if (park) park.Setze(x.id);
+        if (rad.TryGetComponent<Stil.Lichtbahn>(out var bahn)) bahn.Faerbe(Feld.Farbe(x.farbe), Feld.Farbe(x.akzent));
         klang.Setze(x.motor, x.hubraum);
     }
 

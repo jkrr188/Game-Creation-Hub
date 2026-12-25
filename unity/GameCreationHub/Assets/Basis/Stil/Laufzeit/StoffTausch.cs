@@ -12,9 +12,22 @@ namespace Stil
         static readonly HashSet<string> LIT = new() { "HDRP/Lit", "HDRP/LitTessellation", "HDRP/LayeredLit", "HDRP/LayeredLitTessellation" };
         const string GELAENDE = "HDRP/TerrainLit";
 
+        /// Vergleicht Materialien nur als Objekte. Unitys eigener Vergleich fragt jedes Mal nach, ob sie noch leben
+        sealed class Gleich : IEqualityComparer<Material>
+        {
+            public static readonly Gleich Sein = new();
+            public bool Equals(Material a, Material b) => ReferenceEquals(a, b);
+            public int GetHashCode(Material m) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(m);
+        }
+
         readonly Shader retro, boden;
         readonly List<Material> originale = new();
-        readonly Dictionary<(Material, bool), Material> kopien = new();
+        /// Original → Kopie, [1] für Figuren
+        readonly Dictionary<Material, Material>[] kopien = { new(Gleich.Sein), new(Gleich.Sein) };
+        /// Kopie → Original, der schnelle Weg zurück. Von renderer.material vervielfältigte Kopien stehen hier nicht, die finden über ihre Nummer heim
+        readonly Dictionary<Material, Material> heim = new(Gleich.Sein);
+        /// Materialien ohne Retro-Fassung (Glas, Himmel, die Kopien selbst). Die Prüfung kostet je Material einen Text, bei 60.000 Flächen zu viel
+        readonly HashSet<Material> ohne = new(Gleich.Sein);
         readonly Dictionary<Terrain, (Material alt, Material neu, float grund)> gelaende = new();
         readonly List<Material> faecher = new();
 
@@ -26,7 +39,7 @@ namespace Stil
         /// Ein Shader, den die Grafikkarte nicht kann, bleibt draußen: lieber das normale Material als Rosa
         static Shader Geht(Material m) => m && m.shader && m.shader.isSupported ? m.shader : null;
 
-        public int Zahl => kopien.Count;
+        public int Zahl => kopien[0].Count + kopien[1].Count;
 
         static bool Passt(Material m)
         {
@@ -38,13 +51,16 @@ namespace Stil
         /// PS1-Kopie eines Materials, oder das Material selbst, wenn es keine braucht
         public Material Kopie(Material m, bool figur)
         {
-            if (!retro || !Passt(m)) return m;
-            if (kopien.TryGetValue((m, figur), out var k) && k) return k;
+            if (!retro || m is null || ohne.Contains(m)) return m;
+            var fach = kopien[figur ? 1 : 0];
+            if (fach.TryGetValue(m, out var k) && k) return k;
+            if (!Passt(m)) { ohne.Add(m); return m; }
             k = new Material(retro) { name = m.name + " (Retro)", hideFlags = HideFlags.DontSave };
             int nummer = originale.IndexOf(m);
             if (nummer < 0) { nummer = originale.Count; originale.Add(m); }
             Uebernimm(m, k, figur, nummer);
-            return kopien[(m, figur)] = k;
+            heim[k] = m; ohne.Add(k);
+            return fach[m] = k;
         }
 
         static void Uebernimm(Material m, Material k, bool figur, int nummer)
@@ -75,26 +91,49 @@ namespace Stil
         /// Original zu einer Kopie, auch wenn das Spiel sie über renderer.material vervielfältigt hat. null = keine Kopie
         public Material Original(Material k)
         {
-            if (!k || !retro || k.shader != retro) return null;
+            if (k is null || !retro) return null;
+            if (heim.TryGetValue(k, out var o)) return o;
+            if (!k || k.shader != retro) return null;
             int n = Mathf.RoundToInt(k.GetFloat(NUMMER));
             return n >= 0 && n < originale.Count ? originale[n] : null;
         }
 
-        /// Werte, die das Spiel seit dem letzten Mal an den Originalen geändert hat, nachziehen
+        /// Vor jedem Wechsel zu Retro, solange alles seine Originale trägt: Werte nachziehen, die das Spiel seit dem letzten Mal geändert hat
         public void Auffrischen()
         {
-            foreach (var ((m, figur), k) in kopien) if (m && k) Uebernimm(m, k, figur, originale.IndexOf(m));
+            ohne.Clear();
+            for (int f = 0; f < 2; f++)
+            {
+                List<Material> weg = null;
+                foreach (var (m, k) in kopien[f])
+                {
+                    if (Passt(m) && k) { Uebernimm(m, k, f == 1, originale.IndexOf(m)); ohne.Add(k); }
+                    else (weg ??= new()).Add(m); // inzwischen gelöscht oder durchsichtig geworden
+                }
+                if (weg == null) continue;
+                foreach (var m in weg)
+                {
+                    var k = kopien[f][m];
+                    kopien[f].Remove(m);
+                    heim.Remove(k);
+                    if (k) Object.Destroy(k);
+                }
+            }
         }
 
-        public void Hin(Renderer r, bool figur)
+        /// figur wird nur gefragt, wenn die Fläche wirklich etwas zu tauschen hat
+        public void Hin(Renderer r, System.Func<Renderer, bool> figur)
         {
-            if (!retro || !r || r is not (MeshRenderer or SkinnedMeshRenderer)) return;
+            if (!retro || r is not (MeshRenderer or SkinnedMeshRenderer) || !r) return;
             r.GetSharedMaterials(faecher);
-            bool neu = false;
+            bool neu = false, gefragt = false, istFigur = false;
             for (int i = 0; i < faecher.Count; i++)
             {
-                var k = Kopie(faecher[i], figur);
-                if (k == faecher[i]) continue;
+                var m = faecher[i];
+                if (m is null || ohne.Contains(m)) continue;
+                if (!gefragt) { istFigur = figur(r); gefragt = true; }
+                var k = Kopie(m, istFigur);
+                if (ReferenceEquals(k, m)) continue;
                 faecher[i] = k; neu = true;
             }
             if (neu) r.SetSharedMaterials(faecher);
@@ -102,7 +141,7 @@ namespace Stil
 
         public void Zurueck(Renderer r)
         {
-            if (!r || r is not (MeshRenderer or SkinnedMeshRenderer)) return;
+            if (r is not (MeshRenderer or SkinnedMeshRenderer) || !r) return;
             r.GetSharedMaterials(faecher);
             bool neu = false;
             for (int i = 0; i < faecher.Count; i++)
@@ -138,9 +177,13 @@ namespace Stil
 
         public void Wegwerfen()
         {
-            foreach (var k in kopien.Values) if (k) Object.Destroy(k);
+            foreach (var fach in kopien)
+            {
+                foreach (var k in fach.Values) if (k) Object.Destroy(k);
+                fach.Clear();
+            }
             foreach (var paar in gelaende.Values) if (paar.neu) Object.Destroy(paar.neu);
-            kopien.Clear(); gelaende.Clear(); originale.Clear();
+            heim.Clear(); ohne.Clear(); gelaende.Clear(); originale.Clear();
         }
     }
 }

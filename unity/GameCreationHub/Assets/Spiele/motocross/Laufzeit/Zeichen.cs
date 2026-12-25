@@ -18,7 +18,9 @@ namespace Mx
         {
             if (Event.current.type != EventType.Repaint || c.a <= .002f) return;
             if (!formen.TryGetValue(name, out var t) || !t) formen[name] = t = Baue(name);
-            Bild(r, t, c);
+            // Kreise zeigen Fahrer und Ampeln: Deren Farben gelten in jedem Stil
+            if (name == "tafel" && global::Stil.Kleid.Kontur(r, c, out var gross, out var tusche)) Bild(gross, t, tusche);
+            Bild(r, t, name == "kreis" ? c : global::Stil.Kleid.Farbe(c, true));
         }
         public static void Bild(Rect r, Texture2D t, Color c)
         {
@@ -36,7 +38,7 @@ namespace Mx
             Form("tafel", new Rect(r.x + 2, r.y + 4, r.width, r.height), Color.black.Mit(.35f * grund.a));
             Form("tafel", r, grund);
             float gross = r.height * (zahl.Length > 1 ? .56f : .70f);
-            Zeichner.Text(r.center.x, r.y + r.height * .47f, zahl, gross, schrift, Schnitt.Fett, Rand.Mitte);
+            Zeichner.Text(r.center.x, r.y + r.height * .47f, zahl, gross, schrift, Schnitt.Fett, Rand.Mitte, false, r.width * .8f);
         }
         /// Drei Sterne, die erreichten gelb
         public static void Sterne(float x, float y, float g, int n, float dunkel = .16f)

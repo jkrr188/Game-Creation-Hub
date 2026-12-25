@@ -6,8 +6,8 @@ using UnityEngine;
 using Basis.Hub.Editor;
 
 /// Aussehen des Freeride-Parks: Farben, Licht, Boden, Bergwald, Spuren, Pfosten, Fahnen und Holzschilder. Wo die Linien laufen, steht in
-/// Laufzeit/Strecken.cs (Park), was wächst, in Laufzeit/Bewuchs.cs. MotocrossOrt verteilt die Aufrufe
-public static class MotocrossPark
+/// Laufzeit/StreckePark.cs, was wächst, in Laufzeit/Bewuchs.cs. MotocrossOrt verteilt die Aufrufe
+public static partial class MotocrossPark
 {
     /// Alles, was der Bau aus dem Repertoire braucht. Die Kennungen stehen ganz da, damit der Hub sie vor dem Bau lädt
     public static readonly string[] BRAUCHT = { "rep:mittag_wolken","rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_jung", "rep:busch_dunkel", "rep:bretter_verwittert" };
@@ -118,7 +118,7 @@ public static class MotocrossPark
         N.Rohr("pfosten", new(0, -.4f, 0), new(0, 2.5f, 0), .02f, .014f); const int n = 7; Vector3 P(int i, float y) { float t = i / (float)n; return new(seite * .02f + seite * t * .62f, y - .10f * t * t, .09f * t * Mathf.Sin(t * 7 + phase)); }
         for (int i = 0; i < n; i++) { float a0 = 1.25f + .30f * i / n, a1 = 1.25f + .30f * (i + 1) / n; Vector3 a = P(i, a0), b = P(i, 2.46f), c = P(i + 1, 2.46f), d = P(i + 1, a1); foreach (int k in new[] { 1, -1 }) N.Flaeche(stoff, a, b, c, d, new Vector3(0, 0, k)); }
     }
-    const int ZB = 1024, ZH = 256, REIHEN = 8; const float BREIT = 2.4f, HOCH = .6f;
+    const int ZB = 1024, REIHEN = 8; const float BREIT = 2.4f, HOCH = .6f;
     static void Schild(Netz N, int nr)
     {
         foreach (float x in new[] { -.95f, .95f }) N.Rohr("waldbalken", new(x, -.5f, -.09f), new(x, 2.22f, -.09f), .07f, .06f, 10, true);
@@ -156,29 +156,6 @@ public static class MotocrossPark
             c = Color.Lerp(c, new Color(.95f, .94f, .90f), schrift == null ? 0 : schrift[y * B + x] / 255f); if (y < 10 || y >= H - 10) c = new Color(.94f, .93f, .89f); c *= .93f + .07f * Bewuchs.Rausch(x * .012f, y * .02f, 503); c.a = 1; o[y * B + x] = c;
         }
         var t = new Texture2D(B, H, TextureFormat.RGBA32, false); t.SetPixels(o); File.WriteAllBytes(z, t.EncodeToPNG()); Object.DestroyImmediate(t); AssetDatabase.ImportAsset(z); Stoffe.Lit("banner_park", new Stoffe.Satz { farbe = Stoffe.Tex(z) }, 1, Color.white, 0, .3f);
-    }
-    /// Texte in der Hausschrift, weiß auf schwarz, einer je Feld (Reihe 0 unten, die oberste Reihe muss leer bleiben). links und platz = Beginn und größte Breite in Bildpunkten, quer = schmaler setzen, wenn das Bild später gestreckt wird.
-    /// null, wenn die Schrift fehlt: Dann bleiben die Zeichen allein
-    public static byte[] Schrift(string[] namen, int spalten, int reihen, int zb, float links, float platz, float quer)
-    {
-        int B = spalten * zb, H = reihen * ZH;
-        const int G = 160; var f = Resources.Load<Font>("Schrift/Aileron-Heavy"); if (!f) { Debug.LogError("FREERIDE Schrift für die Schilder fehlt"); return null; }
-        f.RequestCharactersInTexture(string.Concat(namen), G); var rt = RenderTexture.GetTemporary(B, H, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear); var vorher = RenderTexture.active; var stoff = new Material(f.material) { color = Color.white };
-        Graphics.SetRenderTarget(rt); GL.Clear(true, true, Color.black); GL.PushMatrix(); GL.LoadPixelMatrix(0, B, 0, H); stoff.SetPass(0); GL.Begin(GL.QUADS); GL.Color(Color.white);
-        for (int nr = 0; nr < namen.Length; nr++)
-        {
-            float lang = 0; foreach (char c in namen[nr]) if (f.GetCharacterInfo(c, out var i, G)) lang += i.advance; float k = Mathf.Min(quer < 1 ? 1.35f : .86f, platz / Mathf.Max(1, lang * quer)), x = nr % spalten * zb + links + (quer < 1 ? (platz - lang * k * quer) / 2 : 0), y = nr / spalten * ZH + ZH / 2f - G * .35f * k;
-            foreach (char c in namen[nr])
-            {
-                if (!f.GetCharacterInfo(c, out var i, G)) continue; void E(Vector2 uv, float a, float b) { GL.TexCoord(uv); GL.Vertex3(x + a * k * quer, y + b * k, 0); }
-                E(i.uvBottomLeft, i.minX, i.minY); E(i.uvTopLeft, i.minX, i.maxY); E(i.uvTopRight, i.maxX, i.maxY); E(i.uvBottomRight, i.maxX, i.minY); x += i.advance * k * quer;
-            }
-        }
-        GL.End(); GL.PopMatrix(); var t = new Texture2D(B, H, TextureFormat.RGBA32, false, true); t.ReadPixels(new Rect(0, 0, B, H), 0, 0); t.Apply(); RenderTexture.active = vorher; RenderTexture.ReleaseTemporary(rt); Object.DestroyImmediate(stoff);
-        var o = t.GetPixels32().Select(c => c.r).ToArray(); Object.DestroyImmediate(t); long unten = 0, oben = 0; for (int i = 0; i < B * ZH; i++) { unten += o[i]; oben += o[o.Length - 1 - i]; }
-        if (unten + oben == 0) { Debug.LogError("FREERIDE Schrift der Schilder blieb leer"); return null; }
-        if (oben > unten) for (int y = 0; y < H / 2; y++) for (int x = 0; x < B; x++) (o[y * B + x], o[(H - 1 - y) * B + x]) = (o[(H - 1 - y) * B + x], o[y * B + x]); // manche Grafiktreiber liefern das Bild kopfüber
-        return o;
     }
 
     // ---------- Bilder und Probefahrt ----------

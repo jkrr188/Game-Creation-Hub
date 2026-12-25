@@ -19,7 +19,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 2. Im Menü das Spiel bauen (je etwa 1 Minute), die Szene aus `spiel.json` öffnen und Play drücken.
 
 ## Was wo liegt
-- `Assets/Spiele/<slug>/spiel.json`: Titel, Kurztext, Genre, Szene, Bild. Dazu `bauen`, `programm` und `fotos`: die Methoden, die Szene, Linux-Programm und Bilder erzeugen (`-executeMethod`), und `start`: das fertige Programm, ab `unity/GameCreationHub`.
+- `Assets/Spiele/<slug>/spiel.json`: Titel, Kurztext, Genre, Szene, Bild. Dazu `bauen`, `programm` und `fotos`: die Methoden, die Szene, Linux-Programm und Bilder erzeugen (`-executeMethod`), und `start`: das fertige Programm, ab `unity/GameCreationHub`. Mehrere Szenen stehen in `szenen` (`id`, `szene`, `nur` = Dateien, die nur diese Szene betreffen), in `quellen` die Dateien außerhalb von `Editor/`, aus denen Szenen entstehen (Streckenverlauf): Dann baut der Hub nur die veralteten (`-hubSzenen a,b`, im Bau-Skript `HubSzenenBau.Gewaehlt(id)`; `-hubSzene a` wählt die Szene im Prüflauf, `HubPruefung.Szene`).
 - `Assets/Daten/<slug>/`: Straßen, Missionen, Gegner und Inseln als JSON. Das ist die Quelle, direkt ändern; `node tests/unity.mjs` prüft sie.
 - `Assets/Spiele/<slug>/Editor` baut die Szene, `Laufzeit` läuft im Spiel. Die `.unity`-Szenen werden erzeugt und liegen nicht im Repo.
 - `Assets/Basis/`: gemeinsam für alle Spiele. `Stimmung.cs` (Licht, Himmel, Nebel, Nachbearbeitung), `Stoffe.cs` (Materialien, auch aus `assets/library`), `Netz.cs` und `Form.cs` (Netze aus Code), `Glb.cs` (GLB lesen), `Fotograf.cs`, Rauch und Feuer.
@@ -80,6 +80,7 @@ Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __V
 |---|---|
 | `fahrtest` | Motocross: Sprünge, Whips, Tastatur; Abschnitt `FELD`: Rennen gegen fünf Gegner je Strecke und Stufe (`-- feld [heide]` nur dieser Teil, `-- alles grube` bzw. `wald` = Fahrtest auf einer anderen Strecke) |
 | `mxtest` | Motocross: Karriere, Wertung, Freischaltung und alle Modi; dazu ganze Abläufe mit dem echten `Motocross.cs` auf einer nachgebauten Unity-Bühne (Menü, Szenenwechsel, Pause, Neustart, Schalter, kaputter Spielstand). `-- spass [grube,ko] [rookie]` misst, wie schwer jedes Event für verschieden gute Fahrer ist |
+| `stiltest` | Stile: Wechsel zu Retro und zurück, jede Fläche bekommt genau ihr Original |
 | `rallyetest` | Rallye: Bots und Tastatur-Fahrer auf allen drei Prüfungen |
 | `mtbtest` | MTB: Linie, Sprünge, Pumpen, Bremsen |
 | `kampftest` | Ego-Shooter: Verhalten der Gegner, Mission 1 gegen einen Bot; mit `-- alles` auch m2–m6, Straßenrausch und Combos |

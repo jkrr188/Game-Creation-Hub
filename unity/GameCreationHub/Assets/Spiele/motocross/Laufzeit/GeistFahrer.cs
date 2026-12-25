@@ -17,6 +17,7 @@ namespace Mx
             rad.name = "Geist";
             fahrer = rad.GetComponentInChildren<Fahrer>(true);
             fahrer.ego = false;
+            if (rad.TryGetComponent<Stil.Lichtbahn>(out var bahn)) Object.Destroy(bahn); // ein Geist zieht kein Band
             if (!stoff)
             {
                 stoff = new Material(vorlage.GetComponentInChildren<MeshRenderer>().sharedMaterial);

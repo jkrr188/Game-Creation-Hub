@@ -46,8 +46,8 @@ namespace Sternensprung
             rechts = new(links) { alignment = TextAnchor.MiddleRight };
             rundStil = new() { border = new(30, 30, 30, 30), normal = { background = rund } };
         }
-        void Tafel(Rect r, Color c) { if (Event.current.type != EventType.Repaint) return; GUI.color = c; rundStil.Draw(r, false, false, false, false); GUI.color = Color.white; }
-        static void Flaeche(Rect r, Color c) { GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white; }
+        void Tafel(Rect r, Color c, bool rand = true) { if (Event.current.type != EventType.Repaint || Stil.Kleid.Rund(r, c, rundStil, rand)) return; GUI.color = c; rundStil.Draw(r, false, false, false, false); GUI.color = Color.white; }
+        static void Flaeche(Rect r, Color c) { if (Stil.Kleid.Flaeche(r, c)) return; GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white; }
         void Zeichen(Texture2D t, float x, float y, float g, Color c, float drehung = 0)
         {
             var m = GUI.matrix;
@@ -59,6 +59,7 @@ namespace Sternensprung
         void Schrift(Rect r, string s, int groesse, Color c, GUIStyle g, bool fett = true)
         {
             g.fontSize = groesse; g.fontStyle = fett ? FontStyle.Bold : FontStyle.Normal;
+            if (Stil.Kleid.Text(r, s, g, c)) return;
             float t = Mathf.Max(1.5f, groesse * .06f);
             g.normal.textColor = g.hover.textColor = new(.1f, .05f, .2f, c.a * .6f); GUI.Label(new(r.x, r.y + t, r.width, r.height), s, g);
             g.normal.textColor = g.hover.textColor = c; GUI.Label(r, s, g);
@@ -164,7 +165,7 @@ namespace Sternensprung
             {
                 bool an = i == nr; var l = level[i]; var r = new Rect(90 + i * (w + 26), an ? y - 18 : y, w, 272); var ton = TON[i % TON.Length];
                 if (an) Tafel(new(r.x - 5, r.y - 5, r.width + 10, r.height + 10), GOLD);
-                Tafel(r, an ? DUNKEL : TAFEL);
+                Tafel(r, an ? DUNKEL : TAFEL, !an);
                 Tafel(new(r.x + 22, r.y + 20, 62, 62), ton); Schrift(new(r.x + 22, r.y + 20, 62, 60), (i + 1).ToString(), 34, HELL, mitte);
                 Schrift(new(r.x + 100, r.y + 18, w - 116, 40), l.name, 30, HELL, links); Schrift(new(r.x + 100, r.y + 52, w - 116, 30), l.ort, 20, ton, links);
                 links.wordWrap = true; Schrift(new(r.x + 24, r.y + 92, w - 48, 82), l.text, 19, MATT, links, false); links.wordWrap = false;

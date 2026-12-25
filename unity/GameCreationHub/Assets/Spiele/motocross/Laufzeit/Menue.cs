@@ -121,7 +121,7 @@ namespace Mx
             var r = new Rect(x - 24, y - 32, breite, 64);
             bool los = Bedienung.Knopf(r, out bool hell);
             if (hell) Zeichner.Flaeche(r, Zeichen.GELB.Mit(auf));
-            Zeichner.Text(x, y, s, 36, (hell ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Schnitt.Fett, Rand.Links, !hell);
+            Zeichner.Text(x, y, s, 36, (hell ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Schnitt.Fett, Rand.Links, !hell, breite - 48);
             return los;
         }
         bool Knopf(Rect r, string s, bool wichtig)
@@ -129,7 +129,7 @@ namespace Mx
             bool los = Bedienung.Knopf(r, out bool hell);
             var grund = wichtig ? Zeichen.GELB : Zeichen.PAPIER.Mit(.14f);
             Zeichner.Flaeche(r, hell ? Zeichen.PAPIER : grund);
-            Zeichner.Text(r.center.x, r.center.y, s, 28, hell || wichtig ? Zeichen.TINTE : Zeichen.PAPIER, Schnitt.Fett, Rand.Mitte);
+            Zeichner.Text(r.center.x, r.center.y, s, 28, hell || wichtig ? Zeichen.TINTE : Zeichen.PAPIER, Schnitt.Fett, Rand.Mitte, false, r.width - 24);
             return los;
         }
         void Abdunkeln(float a) => Zeichner.Flaeche(new Rect(0, 0, Zeichner.B, Zeichner.H), Zeichen.ERDE.Mit(a * auf));
@@ -163,14 +163,14 @@ namespace Mx
         /// Zwei schräge Balken in den Farben des Bikes
         void Farbfeld(Rect r, Bike x)
         {
-            Zeichner.Flaeche(r, Farbe(x.farbe).Mit(auf));
-            Zeichner.Flaeche(new Rect(r.xMax - r.width * .3f, r.y, r.width * .3f, r.height), Farbe(x.akzent).Mit(auf));
+            Zeichner.Echt(r, Farbe(x.farbe).Mit(auf));
+            Zeichner.Echt(new Rect(r.xMax - r.width * .3f, r.y, r.width * .3f, r.height), Farbe(x.akzent).Mit(auf));
         }
         void BikeKarte(Rect r)
         {
             bool los = Bedienung.Knopf(r, out bool hell);
             Zeichner.Flaeche(r, (hell ? Zeichen.GELB : Zeichen.PAPIER.Mit(.30f)).Mit(auf));
-            Zeichner.Flaeche(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), Zeichen.ERDE.Mit(auf));
+            Zeichner.Flaeche(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), Zeichen.ERDE.Mit(auf), false);
             Farbfeld(new Rect(r.x + 4, r.y + 4, 22, r.height - 8), bike);
             Zeichner.Text(r.x + 50, r.y + 44, bike.name, 40, (hell ? Zeichen.GELB : Zeichen.PAPIER).Mit(auf), Schnitt.Fett);
             Zeichner.Text(r.x + 50, r.y + 86, bike.art, 24, Zeichen.PAPIER.Mit(.80f * auf));
@@ -232,7 +232,7 @@ namespace Mx
             bool da = spielbar(info.id), los = Bedienung.Knopf(r, out bool hell);
             var karte = StreckenBild.Hol(info.id);
             Zeichner.Flaeche(r, (hell ? Zeichen.GELB : Zeichen.PAPIER.Mit(.30f)).Mit(auf));
-            Zeichner.Flaeche(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), Zeichen.ERDE.Mit(auf));
+            Zeichner.Flaeche(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), Zeichen.ERDE.Mit(auf), false);
             float gross = r.height - 36;
             karte.Zeichne(new Rect(r.xMax - gross - 18, r.y + 18, gross, gross), Zeichen.PAPIER.Mit(auf));
             float x = r.x + 32;

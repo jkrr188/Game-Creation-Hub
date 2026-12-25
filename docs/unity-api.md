@@ -16,7 +16,7 @@ Alle Spiele landen in einem gemeinsamen Programm-Teil: Ein C#-Fehler in einem Sp
 
 ## Werkzeug: `node tools/unity/hub.mjs …`
 - `kompilieren` zeigt C#-Fehler mit Datei und Zeile (schnellster Test, immer zuerst).
-- `szene <slug>` baut nur die Szene. `fotos <slug>` baut alles, startet das Spiel, macht Bilder (`start`, `spiel`, `mitte`, `foto-…`), misst die Bildrate und zeigt Fehler.
+- `szene <slug>` baut nur die Szene. `fotos <slug> [szene]` baut alles, startet das Spiel, macht Bilder (`start`, `spiel`, `mitte`, `foto-…`), misst die Bildrate und zeigt Fehler. Hat ein Spiel mehrere Szenen (`szenen` in `spiel.json`), baut und zeigt `[szene]` nur diese; den Rest baut am Ende der Dienst.
 - `suchen [modell|material|himmel|decal] <wörter>` zeigt zuerst das Repertoire (deutsch oder englisch) und nur bei wenig Treffern ganz Poly Haven (englische Wörter).
 - `holen <id>` lädt einen Repertoire-Eintrag sofort; `holen <id> <slug> [1k|2k|4k]` holt etwas anderes von Poly Haven nach `CC0/<id>/`, die Zeile in `CREDITS.md` schreibt das Werkzeug.
 - `material [wort]` listet alle Materialien des Repertoires.
@@ -110,4 +110,6 @@ Jedes Spiel kann vier Looks haben: Realistisch, Retro (PS1), Neon, Comic. Umgesc
 - Einrichten im Szenenbau: `StilBau.Baue(welt, kamera, "<slug>", "realistisch", "retro", "neon", "comic");` Der erste ist die Vorgabe.
 - Zur Laufzeit erzeugte Dinge anmelden: `Stil.Schalter.Melde(objekt);` Materialvergleiche über `Stil.Schalter.Original(material)`.
 - Im Freien `stil.neon = new(.9f, 1, 1)` (Laub beruhigen, Leuchtfarben behalten, Himmel dunkel). Wege und Strecken mit `StilBau.Leuchtspur(…)` säumen, sonst sieht man sie in Neon schlecht.
+- Nur in Neon: `StilNeon.Bahn(fahrzeug, farbe, hoch, breit, punkte…)` zieht ein Lichtband hinter einem Fahrzeug her (Farbe im Lauf: `Stil.Lichtbahn.Faerbe`), `new StilNeon.Kanten().Linie(…).Fertig(eltern, name, StilNeon.GELB)` baut feste Leuchtkanten. Beides kostet in den anderen Stilen nichts. Farben: Türkis Rand und Boden, Pink Bauwerk, Gelb Absprung, Grün fährt, Orange bröckelt, Rot Gefahr.
+- Anzeigen und Menüs ziehen mit (`Stil.Kleid`: Pixelschrift, Neonrand, Tuschekontur): Wer `Kampf.Zeichner` benutzt, bekommt das geschenkt. Eigene IMGUI-Helfer fragen zuerst nach: `if (Stil.Kleid.Flaeche(r, farbe)) return;` und `if (Stil.Kleid.Text(r, text, stil, farbe)) return;`. Farben, die es in der Welt gibt (Fahrer, Lack), mit `Zeichner.Echt` zeichnen.
 - Bilder in einem Stil: Startschalter `-stil neon`. Den Hinweis auf T zeigt `Basis/Stil` selbst.

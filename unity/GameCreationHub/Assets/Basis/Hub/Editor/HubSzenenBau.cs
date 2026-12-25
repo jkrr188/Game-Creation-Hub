@@ -102,6 +102,16 @@ namespace Basis.Hub.Editor
             RepertoireKatalog.Vergiss();
         }
 
+        /// <summary>
+        /// Für Spiele mit mehreren Szenen und eigener Bau-Methode: Soll diese Szene jetzt gebaut werden? Der Hub nennt mit -hubSzenen
+        /// nur die Kennungen (spiel.json "szenen"), die sich geändert haben. Ohne Angabe immer true.
+        /// </summary>
+        public static bool Gewaehlt(string kennung)
+        {
+            string nur = HubDatei.Argument("-hubSzenen");
+            return string.IsNullOrEmpty(nur) || System.Array.IndexOf(nur.Split(','), kennung) >= 0;
+        }
+
         public static void Hinweis(string text)
         {
             if (!hinweise.Contains(text)) hinweise.Add(text);

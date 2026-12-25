@@ -39,6 +39,9 @@ namespace Basis.Hub
         /// <summary>Läuft gerade eine Prüfung? Schon in Awake richtig. Menüs dann überspringen, Autopilot an.</summary>
         public static bool Aktiv { get; private set; }
 
+        /// <summary>Szene, die diese Prüfung zeigen soll (Kennung aus spiel.json "szenen"), oder null: Das Spiel sucht selbst eine aus.</summary>
+        public static string Szene => Aktiv ? HubDatei.Argument("-hubSzene") : null;
+
         /// <summary>
         /// Startsignal für den Autopiloten, nach dem ersten Bild (etwa 2 s nach dem Laden).
         /// Wer sich erst danach anmeldet, prüft zusätzlich <see cref="Begonnen"/>.
