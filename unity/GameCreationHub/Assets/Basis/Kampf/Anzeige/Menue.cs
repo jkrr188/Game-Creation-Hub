@@ -76,14 +76,14 @@ namespace Kampf
             var r = new Rect(0, y, breit, 58);
             bool los = Bedienung.Knopf(r, out bool hell);
             if (hell) { Flaeche(r, Papier.Mit(.09f)); Flaeche(new Rect(0, y, 5, 58), Signal); }
-            Text(X, y + 29, text, 26, wichtig || hell ? Papier : Papier.Mit(.8f), Schnitt.Halbfett);
+            Text(X, y + 29, text, 26, wichtig || hell ? Papier : Papier.Mit(.8f), Schnitt.Halbfett, platz: breit - X - 24);
             return los;
         }
         static bool Hauptknopf(Rect r, string text)
         {
             bool los = Bedienung.Knopf(r, out bool hell);
             Flaeche(r, hell ? Color.Lerp(Signal, Color.white, .3f) : Signal);
-            Text(r.center.x, r.center.y, text, 26, Nacht, Schnitt.Fett, Rand.Mitte);
+            Text(r.center.x, r.center.y, text, 26, Nacht, Schnitt.Fett, Rand.Mitte, false, r.width - 24);
             return los;
         }
         static bool Nebenknopf(Rect r, string text, bool an = false)
@@ -91,7 +91,7 @@ namespace Kampf
             bool los = Bedienung.Knopf(r, out bool hell);
             Flaeche(r, an ? Papier.Mit(.95f) : Nacht.Mit(.78f));
             Rahmen(r, Papier.Mit(an ? 1 : hell ? .9f : .35f), 1.5f);
-            Text(r.center.x, r.center.y, text, 22, an ? Nacht : Papier, Schnitt.Halbfett, Rand.Mitte);
+            Text(r.center.x, r.center.y, text, 22, an ? Nacht : Papier, Schnitt.Halbfett, Rand.Mitte, false, r.width - 16);
             return los;
         }
         static void Sterne(float x, float y, int n, float g, float a = 1)
