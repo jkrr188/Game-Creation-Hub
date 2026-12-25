@@ -96,8 +96,10 @@ Shader "Hidden/Basis/StilBild"
         float3 aus = lerp(l * float3(.16, .13, .34), c * .42, .38); // Nacht, aber die Farben der Dinge bleiben erkennbar
         aus += c * smoothstep(.55, .95, l) * .6 + strich * (scharf * .95 + schein * .5) * ruhig;
         // Was selbst leuchtet, behält seine Farbe, ohne den Weißanteil der hellen Belichtung: Leuchtspuren, Feuer, Lampen
-        float hoch = max(c.r, max(c.g, c.b)), tief = min(c.r, min(c.g, c.b));
-        aus = lerp(aus, saturate(c - tief * .93) * 1.5, _StilNeon.y * smoothstep(.65, .92, hoch) * smoothstep(.25, .5, (hoch - tief) / max(hoch, 1e-3)));
+        float hoch = max(1e-3, max(c.r, max(c.g, c.b))), tief = min(c.r, min(c.g, c.b));
+        // Sonnige rote Erde ist auch satt und hell, soll aber nicht glitzern: Orange zählt nur schwach
+        float erde = step(c.b, c.g) * smoothstep(.2, .3, c.g / hoch) * (1 - smoothstep(.62, .74, c.g / hoch));
+        aus = lerp(aus, saturate(c - tief * .93) * 1.5, _StilNeon.y * (1 - .75 * erde) * smoothstep(.65, .92, hoch) * smoothstep(.25, .5, (hoch - tief) / max(hoch, 1e-3)));
         // Heller Tageshimmel wird Nacht, die Wolken bleiben als violetter Schimmer, ferne Berge als Umriss davor
         float himmel = _StilNeon.z * max(step(_ProjectionParams.z * .95, weit), .8 * smoothstep(150, 500, weit));
         aus = lerp(aus, l * l * float3(.11, .035, .20) + float3(.010, .007, .032), himmel);
