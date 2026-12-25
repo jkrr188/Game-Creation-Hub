@@ -65,8 +65,8 @@ namespace Mx
             if (!Da || Event.current.type != EventType.Repaint) return;
             if (!linie)
             {
-                linie = Male(5.5f);
-                saum = Male(11);
+                linie = Male(8);
+                saum = Male(15);
             }
             Zeichen.Bild(r, saum, Color.black.Mit(.45f * farbe.a));
             Zeichen.Bild(r, linie, farbe);

@@ -531,7 +531,7 @@ public partial class Motocross : MonoBehaviour
             Zeichner.Text(114, Zeichner.H - 84, "Strecke wird geladen", 28, Zeichen.Matt);
             return;
         }
-        if (!imMenue && menue.seite is Menue.Seite.Keine or Menue.Seite.Pause) anzeige.Zeichne();
+        if (!imMenue && menue.seite == Menue.Seite.Keine) anzeige.Zeichne();
         menue.Zeichne(Event.current.type == EventType.Repaint ? Time.unscaledDeltaTime : 0);
         if (regler) ReglerFenster();
         Bedienung.Beende();

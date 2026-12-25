@@ -112,7 +112,7 @@ namespace Mx
         // ---------- Startseite ----------
         void Titel()
         {
-            Zeichner.Form("links", new Rect(0, 0, 980, Zeichner.H), Zeichen.ERDE.Mit(.88f * auf));
+            Zeichner.Form("links", new Rect(0, 0, 1250, Zeichner.H), Zeichen.ERDE.Mit(.90f * auf));
             Zeichner.Text(X - 6, 236, "Motocross", 124, Zeichen.PAPIER.Mit(auf), Schnitt.Fett);
             int n = stand.Sterne;
             string bisher = n == 0 ? "Sechs Events, drei Strecken" : $"{n} von {Kampagne.Alle.Length * 3} Sternen, {Wertung.Tausender(stand.Punkte)} Punkte";
@@ -173,9 +173,11 @@ namespace Mx
             bool da = spielbar(l.strecke), offen = da && stand.Offen(l);
             var karte = StreckenBild.Hol(l.strecke);
             const float KARTE = 330;
-            karte.Zeichne(new Rect(r.xMax - KARTE, r.y, KARTE, KARTE), Zeichen.PAPIER);
-            Zeichner.Text(r.xMax, r.y + KARTE + 14, Meter(karte), 22, Zeichen.Matt, Schnitt.Normal, Rand.Rechts);
-            float breit = r.width - KARTE - 40, y = r.y + 30;
+            // Auf 4:3-Bildschirmen reicht der Platz nicht für Karte und Text
+            bool platz = r.width > 700;
+            if (platz) karte.Zeichne(new Rect(r.xMax - KARTE, r.y, KARTE, KARTE), Zeichen.PAPIER);
+            if (platz) Zeichner.Text(r.xMax, r.y + KARTE + 14, Meter(karte), 22, Zeichen.Matt, Schnitt.Normal, Rand.Rechts);
+            float breit = platz ? r.width - KARTE - 40 : r.width, y = r.y + 30;
             Zeichner.Text(r.x, y, l.name, breit > 440 ? 44 : 36, Zeichen.PAPIER, Schnitt.Fett);
             y += 48;
             y += Zeichner.Absatz(r.x, y, breit, l.text, 26, Zeichen.PAPIER.Mit(.86f)) + 14;
@@ -272,7 +274,7 @@ namespace Mx
         {
             var e = rennen.ergebnis;
             string wo = $"{rennen.lauf.name}, {Kampagne.Stufen[rennen.stufe].name}";
-            if (!e.geschafft) return e.grund + ". " + wo;
+            if (!e.geschafft) return rennen.lauf.modus == Modus.KO ? $"In Runde {e.runde}. {wo}" : wo;
             if (rennen.lauf.modus == Modus.Geist && e.geist == null) return "Beim nächsten Versuch fährt diese Runde als Geist mit";
             return wo;
         }

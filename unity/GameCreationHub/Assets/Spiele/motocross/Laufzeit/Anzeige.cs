@@ -104,7 +104,7 @@ namespace Mx
             if (r.Gefahr) Zeichner.Text(tx, Y + 98, "Letzter fliegt raus", 24, Zeichen.ROT, Schnitt.Fett, Rand.Links, true);
             if (r.phase != Phase.Fahrt || r.zeit < 4) return;
             float y = Y + TH + 28;
-            if (r.Nachbar(true) is { } vorn) { Nachbar(X, y, vorn.r, "−" + vorn.sek.ToString("0.0").Replace('.', ',')); y += 36; }
+            if (r.Nachbar(true) is { } vorn) { Nachbar(X, y, vorn.r, "–" + vorn.sek.ToString("0.0").Replace('.', ',')); y += 36; }
             if (r.Nachbar(false) is { } hinten) Nachbar(X, y, hinten.r, "+" + hinten.sek.ToString("0.0").Replace('.', ','));
         }
         static void Nachbar(float x, float y, Rivale v, string sek)
@@ -197,14 +197,14 @@ namespace Mx
         void Ampel(float x)
         {
             int noch = Mathf.CeilToInt(r.ampel);
-            float teil = r.ampel - Mathf.Floor(r.ampel), y = 300;
+            float teil = r.ampel - Mathf.Floor(r.ampel), y = 150;
             for (int i = 0; i < 3; i++)
             {
                 float lx = x + (i - 1) * 74;
                 Zeichen.Kreis(lx, y, 28, Zeichen.ERDE.Mit(.72f));
                 Zeichen.Kreis(lx, y, 20, 3 - noch >= i ? Zeichen.ROT : Zeichen.PAPIER.Mit(.16f));
             }
-            Zeichner.Text(x, y + 110, noch.ToString(), 104 + 26 * teil * teil, Zeichen.PAPIER, Schnitt.Fett, Rand.Mitte, true);
+            Zeichner.Text(x, y + 104, noch.ToString(), 104 + 26 * teil * teil, Zeichen.PAPIER, Schnitt.Fett, Rand.Mitte, true);
         }
     }
 }

@@ -47,7 +47,7 @@ static class Los
         var erste = Wertung.Rechne(geist, 1, new Ergebnis { geschafft = true, zeit = 78, perfekt = 5 });
         var besser = Wertung.Rechne(geist, 1, new Ergebnis { geschafft = true, zeit = 78, perfekt = 5, geist = -.4f });
         Pruef(besser.punkte == erste.punkte + 300 && erste.zeilen.Any(z => z.wert == "erste Fahrt"), "Geist geschlagen: +300 Punkte");
-        Pruef(Wertung.Uhr(83.456f, 2) == "1:23,45" && Wertung.Uhr(59.99f) == "0:59,9" && Wertung.Uhr(240, 0) == "4:00" && Wertung.Tausender(12345) == "12.345" && Wertung.Abstand(-.34f) == "−0,3", "Uhr und Zahlen");
+        Pruef(Wertung.Uhr(83.456f, 2) == "1:23,45" && Wertung.Uhr(59.99f) == "0:59,9" && Wertung.Uhr(240, 0) == "4:00" && Wertung.Tausender(12345) == "12.345" && Wertung.Abstand(-.34f) == "–0,3", "Uhr und Zahlen");
         foreach (var l in Kampagne.Alle) Pruef(Strecken.Alle.Any(s => s.id == l.strecke), $"{l.id}: Strecke {l.strecke} gibt es");
     }
 

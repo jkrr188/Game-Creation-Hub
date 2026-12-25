@@ -39,8 +39,8 @@ namespace Mx
             return $"{ganz / 60}:{ganz % 60:00},{(n % teiler).ToString(stellen == 1 ? "0" : "00")}";
         }
         public static string Tausender(int n) => n.ToString("N0", CultureInfo.InvariantCulture).Replace(',', '.');
-        /// Abstand in Sekunden mit Vorzeichen: „+1,4“ oder „−0,3“
-        public static string Abstand(float s) => (s < 0 ? "−" : "+") + Math.Abs(s).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',');
+        /// Abstand in Sekunden mit Vorzeichen: „+1,4“ oder „–0,3“
+        public static string Abstand(float s) => (s < 0 ? "–" : "+") + Math.Abs(s).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',');
 
         void Neu(string name, string wert, float p) => zeilen.Add(new Zeile { name = name, wert = wert, punkte = (int)Math.Round(p) });
         void Landungen(Ergebnis e, Lauf l) => Neu("Perfekte Landungen", e.perfekt.ToString(), 600f * Math.Min(1, e.perfekt / (float)Math.Max(1, l.perfekt)));
