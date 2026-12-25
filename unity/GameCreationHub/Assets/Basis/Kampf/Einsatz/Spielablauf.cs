@@ -81,7 +81,9 @@ namespace Kampf
                 naechster = null;
                 Beginne(a.mission, a.weiter ? a.merkpunkt : null);
             }
+            else if (HubWeiter.Hole(out Merkpunkt hier) && Array.FindIndex(Kampagne.missionen, m => m.id == hier.mission) is >= 0 and var nr) Beginne(nr, hier);
             else InsMenue();
+            if (!Pruefung) HubWeiter.Sichern = () => lauf is Lauf.Einsatz or Lauf.Pause && kaempfer.Lebt ? einsatz.MerkeJetzt() : null;
         }
         protected virtual void OnDestroy()
         {
