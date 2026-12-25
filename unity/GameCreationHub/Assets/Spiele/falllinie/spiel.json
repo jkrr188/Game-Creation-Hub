@@ -4,7 +4,7 @@
   "genre": "Rennspiel",
   "szene": "Assets/Spiele/falllinie/Falllinie.unity",
   "bild": "vorschau.jpg",
-  "tasten": [["W / S", "treten, bremsen"], ["A / D", "lenken, in der Luft Whip"], ["Leertaste", "halten und loslassen = Absprung"], ["Shift", "pumpen (drücken, wo es hinuntergeht)"], ["Q / E", "Gewicht nach hinten, nach vorn"], ["F", "nur Vorderradbremse"], ["R", "zurücksetzen, +2 s"], ["C", "Ego-Sicht an / aus"], ["F2", "Regler"]],
+  "tasten": [["W / S", "treten, bremsen"], ["A / D", "lenken, in der Luft Whip"], ["Leertaste", "halten und loslassen = Absprung"], ["Shift", "pumpen (drücken, wo es hinuntergeht)"], ["Q / E", "Gewicht nach hinten, nach vorn"], ["F", "nur Vorderradbremse"], ["R", "zurücksetzen, +2 s"], ["C", "Ego-Sicht an / aus"], ["T", "Stil: Realistisch, Retro, Neon, Comic"], ["F2", "Regler"]],
   "bauen": "Falllinie.FalllinieBau.Bauen",
   "programm": "Falllinie.FalllinieBau.Programm",
   "fotos": "Falllinie.FalllinieBau.Bilder",

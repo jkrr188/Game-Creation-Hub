@@ -28,7 +28,7 @@ namespace Derby
             var daten = AssetDatabase.LoadAssetAtPath<TextAsset>(ORDNER + "/arena.json");
             var arena = JsonUtility.FromJson<Arena>(daten.text);
             var kamera = Kamera(welt, arena);
-            StilBau.Baue(welt, kamera, "schrott-derby", "realistisch:Schrottplatz", "retro:Konsole 1997");
+            StilBau.Baue(welt, kamera, "schrott-derby", "realistisch:Schrottplatz", "retro:Konsole 1997", "neon", "comic").neon = new(.6f, 1, 1);
 
             var o = new GameObject("Spiel");
             o.transform.SetParent(welt);
@@ -38,6 +38,7 @@ namespace Derby
             s.funken = DerbyFunken.Baue(welt);
             s.klang = Klang(welt);
             s.vorlagen = Wagen(welt);
+            DerbyNeon.Baue(welt, arena, s.vorlagen);
             s.feld = welt.GetComponentsInChildren<Feldding>(true);
             int soll = arena.faesser.Length + arena.kisten.Length;
             if (s.feld.Length != soll) Debug.LogError($"DERBY {s.feld.Length} Fässer und Kisten in der Szene, {soll} in arena.json");

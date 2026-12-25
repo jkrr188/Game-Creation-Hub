@@ -38,6 +38,7 @@ namespace Derby
         static string Tausender(int n) => n < 1000 ? n.ToString() : n < 1000000 ? $"{n / 1000}.{n % 1000:000}" : $"{n / 1000000}.{n / 1000 % 1000:000}.{n % 1000:000}";
         static void Kasten(Rect r, Color c)
         {
+            if (Stil.Kleid.Flaeche(r, c)) return;
             GUI.color = c;
             GUI.DrawTexture(r, Texture2D.whiteTexture);
             GUI.color = Color.white;
@@ -52,6 +53,7 @@ namespace Derby
         {
             g.font = dick ? fett : normal;
             g.fontSize = gross;
+            if (Stil.Kleid.Text(r, s, g, c)) return;
             g.normal.textColor = g.hover.textColor = new Color(0, 0, 0, c.a * .6f);
             GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), s, g);
             g.normal.textColor = g.hover.textColor = c;
@@ -183,7 +185,7 @@ namespace Derby
             Schrift(new Rect(rx + 170, 956, 140, 62), Mathf.RoundToInt(Mathf.Abs(ich.f.Tempo) * 3.6f).ToString(), 54, HELL, rechts);
             Schrift(new Rect(rx + 316, 976, 60, 34), "km/h", 18, MATT, links, false);
             Schrift(new Rect(rx + 16, 958, 90, 56), ich.raketen.ToString(), 48, ich.raketen > 0 ? GELB : ROT, links);
-            Schrift(new Rect(rx + 16, 1010, 160, 24), "Raketen", 17, MATT, links, false);
+            Schrift(new Rect(rx + 16, 1010, 76, 24), "Raketen", 17, MATT, links, false);
             float laden = 1 - Mathf.Clamp01(ich.raketePause / Mathf.Max(.1f, regeln.raketePause));
             Kasten(new Rect(rx + 96, 1020, 96 * laden, 5), laden < 1 ? MATT : GELB);
 
@@ -203,7 +205,7 @@ namespace Derby
             if (G.zeit < 9 && bot == null && !pause)
             {
                 float a = Mathf.Clamp01(9 - G.zeit);
-                Schrift(new Rect(B / 2 - 700, 1000, 1400, 34), "W/S Gas und Bremse · A/D lenken · Leertaste Handbremse · Maus zielt · Klick MG · Rechtsklick Rakete · Q Schub", 21, new Color(.96f, .94f, .89f, a), mitte, false);
+                Schrift(new Rect(B / 2 - 526, 1000, 1052, 34), "W/S Gas und Bremse · A/D lenken · Leertaste Handbremse · Maus zielt · Klick MG · Rechtsklick Rakete · Q Schub", 21, new Color(.96f, .94f, .89f, a), mitte, false);
             }
             if (ich.lebt && ich.f.kopfueber > .4f) Schrift(new Rect(B / 2 - 300, 620, 600, 40), "R: aufrichten", 30, HELL, mitte);
         }
