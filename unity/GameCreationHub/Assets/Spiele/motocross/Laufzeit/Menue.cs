@@ -9,7 +9,21 @@ namespace Mx
     /// Kennt keine Szene: Was ein Knopf bewirkt, steckt in den Aktionen
     public class Menue
     {
-        public enum Seite { Keine, Start, Karriere, Frei, Pause, Ergebnis }
+        public enum Seite { Keine, Start, Karriere, Frei, Pause, Ergebnis, Garage }
+
+        /// Gewähltes Bike und das, was in der Garage gerade gezeigt wird
+        public Bike bike = Bikes.Standard, vorschau = Bikes.Standard;
+        public Action<Bike> NimmBike;
+        /// Läuft gerade freies Fahren? Nur dann darf man das Bike in der Pause wechseln
+        public bool freieFahrt;
+        Seite garageVon = Seite.Start;
+        public bool BikeWaehlbar => seite is Seite.Start or Seite.Karriere or Seite.Frei || seite == Seite.Pause && freieFahrt;
+        public void OeffneGarage()
+        {
+            garageVon = seite;
+            vorschau = bike;
+            Oeffne(Seite.Garage);
+        }
 
         public Seite seite;
         public Spielstand stand;
@@ -41,7 +55,7 @@ namespace Mx
             seite = s;
             auf = 0;
             frisch = true;
-            vorwahl = s == Seite.Karriere ? Kampagne.Nummer(wahl) : s == Seite.Frei ? Array.FindIndex(Strecken.Alle, x => x.id == freieStrecke) : 0;
+            vorwahl = s == Seite.Karriere ? Kampagne.Nummer(wahl) : s == Seite.Frei ? Array.FindIndex(Strecken.Alle, x => x.id == freieStrecke) : s == Seite.Garage ? Array.IndexOf(Bikes.Alle, bike) : 0;
             Bedienung.Leere();
         }
         /// Nach Bedienung.Beende: Auf einer neuen Seite ist gleich ein Feld gewählt, Enter wirkt also sofort. Die Maus übernimmt, sobald sie sich bewegt
@@ -75,6 +89,7 @@ namespace Mx
             if (ja) Bedienung.Druecke();
             if (!zurueck) return;
             if (seite is Seite.Karriere or Seite.Frei) Oeffne(Seite.Start);
+            else if (seite == Seite.Garage) Oeffne(garageVon);
             else if (seite == Seite.Pause) Weiter();
             else if (seite == Seite.Ergebnis) ZumMenue();
         }
@@ -93,6 +108,7 @@ namespace Mx
                 case Seite.Start: Titel(); break;
                 case Seite.Karriere: Karriere(); break;
                 case Seite.Frei: Freies(); break;
+                case Seite.Garage: Garage(); break;
                 case Seite.Pause: Pause(); break;
                 case Seite.Ergebnis: Ergebnis(); break;
             }
@@ -132,7 +148,98 @@ namespace Mx
             if (Punkt(X, 526, "Freies Fahren")) Oeffne(Seite.Frei);
             if (Punkt(X, 600, "Regler")) Regler();
             if (Punkt(X, 674, "Beenden")) Beenden();
-            Hinweis("Pfeiltasten wählen, Enter bestätigt");
+            Freeride(new Rect(570, 330, 590, 318)); // nach der Liste: Enter auf der frischen Seite wählt weiter „Karriere“
+            BikeKarte(new Rect(570, 664, 590, 120));
+            Hinweis("Pfeiltasten wählen, rechts geht es zum Freeride, Enter bestätigt, G öffnet die Garage");
+        }
+
+        // ---------- Garage ----------
+        /// „#rrggbb“. Gezeichnet wird in linearen Farben, sonst wirkt alles blass
+        static Color Farbe(string hex)
+        {
+            float K(int i) => Mathf.Pow(Convert.ToInt32(hex.Substring(i, 2), 16) / 255f, 2.2f);
+            return new Color(K(1), K(3), K(5), 1);
+        }
+        /// Zwei schräge Balken in den Farben des Bikes
+        void Farbfeld(Rect r, Bike x)
+        {
+            Zeichner.Flaeche(r, Farbe(x.farbe).Mit(auf));
+            Zeichner.Flaeche(new Rect(r.xMax - r.width * .3f, r.y, r.width * .3f, r.height), Farbe(x.akzent).Mit(auf));
+        }
+        void BikeKarte(Rect r)
+        {
+            bool los = Bedienung.Knopf(r, out bool hell);
+            Zeichner.Flaeche(r, (hell ? Zeichen.GELB : Zeichen.PAPIER.Mit(.30f)).Mit(auf));
+            Zeichner.Flaeche(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), Zeichen.ERDE.Mit(auf));
+            Farbfeld(new Rect(r.x + 4, r.y + 4, 22, r.height - 8), bike);
+            Zeichner.Text(r.x + 50, r.y + 44, bike.name, 40, (hell ? Zeichen.GELB : Zeichen.PAPIER).Mit(auf), Schnitt.Fett);
+            Zeichner.Text(r.x + 50, r.y + 86, bike.art, 24, Zeichen.PAPIER.Mit(.80f * auf));
+            Zeichner.Text(r.xMax - 28, r.center.y, "Bike wechseln", 24, Zeichen.Matt.Mit(auf), Schnitt.Halbfett, Rand.Rechts);
+            if (los) OeffneGarage();
+        }
+        /// Kleine Fassung neben „Zurück“
+        void BikeKnopf(Rect r)
+        {
+            bool los = Bedienung.Knopf(r, out bool hell);
+            Zeichner.Flaeche(r, hell ? Zeichen.GELB : Zeichen.PAPIER.Mit(.14f));
+            Farbfeld(new Rect(r.x, r.y, 14, r.height), bike);
+            Zeichner.Text(r.x + 34, r.center.y, "Bike: " + bike.name, 26, hell ? Zeichen.TINTE : Zeichen.PAPIER, Schnitt.Halbfett);
+            if (los) OeffneGarage();
+        }
+        static readonly string[] BALKEN = { "Durchzug", "Spitze", "Wendigkeit", "Beherrschbar" };
+        void Garage()
+        {
+            Zeichner.Form("links", new Rect(0, 0, 1180, Zeichner.H), Zeichen.ERDE.Mit(.92f * auf));
+            Zeichner.Text(X, 100, "Garage", 60, Zeichen.PAPIER.Mit(auf), Schnitt.Fett);
+            float y = 158;
+            Bike nimm = null;
+            foreach (var x in Bikes.Alle)
+            {
+                var r = new Rect(X - 24, y, 640, 98);
+                bool los = Bedienung.Knopf(r, out bool hell);
+                if (hell) vorschau = x;
+                bool an = vorschau == x;
+                var schrift = an ? Zeichen.TINTE : Zeichen.PAPIER;
+                Zeichner.Flaeche(r, (an ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.07f)).Mit(an ? auf : .07f * auf));
+                Farbfeld(new Rect(r.x, r.y, 26, r.height), x);
+                Zeichner.Text(r.x + 52, r.center.y - 17, x.name, 34, schrift.Mit(auf), Schnitt.Fett);
+                Zeichner.Text(r.x + 52, r.center.y + 22, x.art, 23, schrift.Mit(.74f * auf));
+                if (x == bike) Zeichner.Text(r.xMax - 24, r.center.y, "Dein Bike", 23, schrift.Mit(.85f * auf), Schnitt.Halbfett, Rand.Rechts);
+                if (los) nimm = x;
+                y += 106;
+            }
+            y += 18;
+            Zeichner.Absatz(X, y, 600, vorschau.text, 25, Zeichen.PAPIER.Mit(.88f * auf));
+            y += 118;
+            for (int i = 0; i < BALKEN.Length; i++)
+            {
+                float bx = X + i % 2 * 316, by = y + i / 2 * 54;
+                Zeichner.Text(bx, by, BALKEN[i], 22, Zeichen.PAPIER.Mit(.78f * auf));
+                Zeichner.Flaeche(new Rect(bx, by + 17, 284, 8), Zeichen.PAPIER.Mit(.20f * auf));
+                Zeichner.Flaeche(new Rect(bx, by + 17, 284 * vorschau.balken[i] * auf, 8), Zeichen.GELB.Mit(auf));
+            }
+            y += 128;
+            if (Punkt(X, y, "Zurück", 220)) { Oeffne(garageVon); return; }
+            Hinweis("Hoch und runter zeigt ein Bike, Enter nimmt es, Esc zurück");
+            if (nimm == null) return;
+            NimmBike(nimm);
+            Oeffne(garageVon);
+        }
+        /// Große Karte neben der Liste. Ihre Mitte liegt zwischen den ersten zwei Zeilen, so führt Pfeil rechts von beiden hierher
+        void Freeride(Rect r)
+        {
+            var info = Strecken.Park;
+            bool da = spielbar(info.id), los = Bedienung.Knopf(r, out bool hell);
+            var karte = StreckenBild.Hol(info.id);
+            Zeichner.Flaeche(r, (hell ? Zeichen.GELB : Zeichen.PAPIER.Mit(.30f)).Mit(auf));
+            Zeichner.Flaeche(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), Zeichen.ERDE.Mit(auf));
+            float gross = r.height - 36;
+            karte.Zeichne(new Rect(r.xMax - gross - 18, r.y + 18, gross, gross), Zeichen.PAPIER.Mit(auf));
+            float x = r.x + 32;
+            Zeichner.Text(x, r.y + 62, info.name, 54, (hell ? Zeichen.GELB : Zeichen.PAPIER).Mit(auf), Schnitt.Fett);
+            Zeichner.Absatz(x, r.y + 104, r.width - gross - 74, info.text, 24, Zeichen.PAPIER.Mit(.80f * auf));
+            Zeichner.Text(x, r.yMax - 40, da ? Meter(karte) : "Fehlt in diesem Programm", 22, Zeichen.Matt.Mit(auf));
+            if (los && da) FreiFahren(info.id);
         }
 
         // ---------- Karriere ----------
@@ -144,9 +251,10 @@ namespace Mx
             Zeichner.Text(X + 640, 104, $"{stand.Sterne}/{Kampagne.Alle.Length * 3} Sterne", 26, Zeichen.Matt, Schnitt.Halbfett, Rand.Rechts);
             float y = 178;
             for (int i = 0; i < Kampagne.Alle.Length; i++, y += 112) Zeile(Kampagne.Alle[i], i + 1, new Rect(X - 24, y, 688, 104));
-            if (Punkt(X, y + 42, "Zurück", 220)) { Oeffne(Seite.Start); return; }
+            if (Punkt(X, y + 42, "Zurück", 340)) { Oeffne(Seite.Start); return; } // so breit, dass „runter“ vom letzten Event hier landet
+            BikeKnopf(new Rect(X + 330, y + 10, 334, 64));
             Einzelheiten(new Rect(X + 740, 74, Mathf.Min(B - X - 740 - 90, 900), 860));
-            Hinweis("Hoch und runter wählt das Event, links und rechts die Stufe, Enter startet, Esc zurück");
+            Hinweis("Hoch und runter wählt das Event, links und rechts die Stufe, G das Bike, Enter startet, Esc zurück");
         }
         string Warum(Lauf l, bool da) => !da ? "Strecke fehlt in diesem Programm" : $"Erst {stand.Vorgaenger(l)?.name} schaffen";
         void Zeile(Lauf l, int nr, Rect r)
@@ -244,14 +352,15 @@ namespace Mx
                 if (los && da) FreiFahren(s.id);
                 y += 128;
             }
-            if (Punkt(X, y + 46, "Zurück", 220)) { Oeffne(Seite.Start); return; }
+            if (Punkt(X, y + 46, "Zurück", 340)) { Oeffne(Seite.Start); return; }
+            BikeKnopf(new Rect(X + 330, y + 14, 334, 64));
             var info = Strecken.Info(freieStrecke);
             var karte = StreckenBild.Hol(info.id);
             float kx = X + 780, breit = Mathf.Min(Zeichner.B - kx - 90, 620);
             karte.Zeichne(new Rect(kx, 130, breit, breit), Zeichen.PAPIER);
             Zeichner.Text(kx, 130 + breit + 34, Meter(karte), 26, Zeichen.PAPIER, Schnitt.Halbfett);
             Zeichner.Absatz(kx, 130 + breit + 62, breit, info.text, 26, Zeichen.Matt);
-            Hinweis("Hoch und runter wählt die Strecke, Enter startet, Esc zurück");
+            Hinweis("Hoch und runter wählt die Strecke, G das Bike, Enter startet, Esc zurück");
         }
 
         // ---------- Pause ----------
@@ -265,6 +374,7 @@ namespace Mx
             if (Punkt(X, 548, "Regler")) Regler();
             if (Punkt(X, 622, "Zum Menü")) ZumMenue();
             if (Punkt(X, 696, "Beenden")) Beenden();
+            if (freieFahrt && Punkt(X, 796, "Bike wechseln")) { OeffneGarage(); return; }
             Hinweis("Pfeiltasten wählen, Enter bestätigt, Esc fährt weiter");
         }
 

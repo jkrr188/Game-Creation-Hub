@@ -14,9 +14,9 @@ public class Umgebungsklang : MonoBehaviour
 
     public static Umgebungsklang Baue(Strecke T, Transform hoerer)
     {
-        var g = new GameObject("Umgebungsklang"); var u = g.AddComponent<Umgebungsklang>(); u.hoerer = hoerer; u.wald = new Bewuchs(T);
+        var g = new GameObject("Umgebungsklang"); var u = g.AddComponent<Umgebungsklang>(); u.hoerer = hoerer; u.wald = Bewuchs.Von(T);
         foreach (var p in Bewuchs.Lager(T)) if (p.was == Bewuchs.Bau.Tribuene) u.leute.Add((p.ort, 1));
-        var ziel = T.teile.FindLast(f => f.art == "sprung"); if (ziel != null) u.leute.Add((T.Ort((ziel.s + ziel.ende) / 2, -T.W - 5, out _), .7f)); u.Miss(); return u;
+        var ziel = T.teile.FindLast(f => f.art == "sprung"); if (ziel != null && !T.frei) u.leute.Add((T.Ort((ziel.s + ziel.ende) / 2, -T.W - 5, out _), .7f)); u.Miss(); return u;
     }
     void Awake() { Neu(); AudioSettings.OnAudioConfigurationChanged += Umgesteckt; }
     void OnDestroy() => AudioSettings.OnAudioConfigurationChanged -= Umgesteckt;

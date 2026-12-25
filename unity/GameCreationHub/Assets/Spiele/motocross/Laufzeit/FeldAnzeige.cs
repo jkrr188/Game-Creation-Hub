@@ -62,6 +62,8 @@ public partial class Feld
     {
         // Der Elternknoten braucht selbst einen darüber: Dorthin löst sich ein gestürzter Fahrer (Fahrer.Stuerze)
         var o = Object.Instantiate(rad.gameObject, eltern); o.name = "Gegner " + r.nummer + " " + r.name; o.SetActive(true); r.rad = o.GetComponent<Motorrad>(); r.fahrer = o.GetComponentInChildren<Fahrer>(true); r.fahrer.ego = false; r.fahrer.gameObject.SetActive(true);
+        // Alle Gegner fahren den 450er, egal welches Bike der Spieler gewählt hat
+        if (o.TryGetComponent<Fuhrpark>(out var park)) { park.Setze(Bikes.Standard.id, false); park.Aufbocken(false); Object.Destroy(park); }
         r.teile = o.GetComponentsInChildren<Renderer>(true); var satz = stoffe ? stoffe.Fuer(r.nummer) : null;
         foreach (var x in r.teile)
         {

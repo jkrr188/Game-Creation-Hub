@@ -15,6 +15,8 @@ namespace Mx
 
         Task<StreckenBild> rechnet;
         Vector2[] punkte;
+        /// Nur im Freeride-Park: jede Linie in der Farbe ihrer Schilder
+        Color[] farben;
         float x0, z0, weite;
         int start;
         Texture2D linie, saum;
@@ -26,8 +28,14 @@ namespace Mx
         StreckenBild(Strecke T)
         {
             float ax = 1e9f, bx = -1e9f, az = 1e9f, bz = -1e9f;
-            punkte = new Vector2[T.N];
-            for (int i = 0; i < T.N; i++)
+            int zahl = T.frei ? T.pts.Length : T.N;
+            punkte = new Vector2[zahl];
+            if (T.frei)
+            {
+                farben = new Color[zahl];
+                foreach (var l in T.linien) for (int i = l.ab; i < l.bis; i++) farben[i] = l.Farbe;
+            }
+            for (int i = 0; i < zahl; i++)
             {
                 var p = T.pts[i];
                 punkte[i] = new Vector2(p.x, p.z);
@@ -40,7 +48,7 @@ namespace Mx
             x0 = (ax + bx) / 2 - weite / 2;
             z0 = (az + bz) / 2 - weite / 2;
             start = T.Index(T.Start);
-            Laenge = T.L;
+            Laenge = T.frei ? zahl * Strecke.DS : T.L;
             foreach (var f in T.teile) if (f.art == "sprung") Spruenge++;
         }
 
@@ -49,7 +57,7 @@ namespace Mx
         /// Beliebige Strecke: beim ersten Mal erst nach etwa einer Sekunde fertig (siehe Da)
         public static StreckenBild Hol(string id)
         {
-            if (!alle.TryGetValue(id, out var b)) alle[id] = b = new StreckenBild { rechnet = Task.Run(() => new StreckenBild(new Strecke(id))) };
+            if (!alle.TryGetValue(id, out var b)) alle[id] = b = new StreckenBild { rechnet = Task.Run(() => new StreckenBild(new Strecke(id, id == Strecken.Park.id))) };
             if (b.rechnet is not { IsCompleted: true } t) return b;
             b.rechnet = null;
             if (t.Status == TaskStatus.RanToCompletion) return alle[id] = t.Result;
@@ -65,8 +73,8 @@ namespace Mx
             if (!Da || Event.current.type != EventType.Repaint) return;
             if (!linie)
             {
-                linie = Male(8);
-                saum = Male(15);
+                linie = Male(farben == null ? 8 : 7, farben);
+                saum = Male(farben == null ? 15 : 13);
             }
             Zeichen.Bild(r, saum, Color.black.Mit(.45f * farbe.a));
             Zeichen.Bild(r, linie, farbe);
@@ -86,22 +94,28 @@ namespace Mx
         }
 
         /// Dicke in Bildpunkten: um jeden Streckenpunkt ein weicher Kreis
-        Texture2D Male(float dicke)
+        Texture2D Male(float dicke, Color[] bunt = null)
         {
             var a = new float[N * N];
-            foreach (var p in punkte)
+            var ton = new Color32[N * N];
+            for (int nr = 0; nr < punkte.Length; nr++)
             {
+                var p = punkte[nr];
+                Color32 c = bunt == null ? Color.white : bunt[nr];
                 float u = (p.x - x0) / weite * N, v = (p.y - z0) / weite * N;
                 int r = Mathf.CeilToInt(dicke / 2 + 1);
                 for (int j = Mathf.Max(0, (int)v - r); j <= Mathf.Min(N - 1, (int)v + r); j++)
                     for (int i = Mathf.Max(0, (int)u - r); i <= Mathf.Min(N - 1, (int)u + r); i++)
                     {
                         float dx = i + .5f - u, dy = j + .5f - v;
-                        a[j * N + i] = Mathf.Max(a[j * N + i], Mathf.Clamp01(dicke / 2 + .5f - Mathf.Sqrt(dx * dx + dy * dy)));
+                        float v2 = Mathf.Clamp01(dicke / 2 + .5f - Mathf.Sqrt(dx * dx + dy * dy));
+                        if (v2 <= a[j * N + i]) continue;
+                        a[j * N + i] = v2;
+                        ton[j * N + i] = c;
                     }
             }
             var o = new Color32[N * N];
-            for (int i = 0; i < o.Length; i++) o[i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255 * a[i]));
+            for (int i = 0; i < o.Length; i++) o[i] = new Color32(ton[i].r, ton[i].g, ton[i].b, (byte)Mathf.RoundToInt(255 * a[i]));
             return Zeichen.Fertig(N, o);
         }
     }

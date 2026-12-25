@@ -13,9 +13,12 @@ public class Motorklang : MonoBehaviour
     void Awake() { Neu(); AudioSettings.OnAudioConfigurationChanged += Umgesteckt; }
     void OnDestroy() => AudioSettings.OnAudioConfigurationChanged -= Umgesteckt;
     void Umgesteckt(bool geraet) => Neu(); // anderes Ausgabegerät: Unity hält alle Quellen an, die Abtastrate kann neu sein
+    MotorArt art = MotorArt.Viertakt; int hubraum = 450;
+    /// Anderer Motor (gewähltes Bike)
+    public void Setze(MotorArt a, int cm3) { if (a == art && cm3 == hubraum) return; art = a; hubraum = cm3; Neu(); }
     void Neu()
     {
-        klang = new MotorradMischung(AudioSettings.outputSampleRate, 450, 7);
+        klang = new MotorradMischung(AudioSettings.outputSampleRate, hubraum, 7, art == MotorArt.Zweitakt, art == MotorArt.Elektro);
         var a = GetComponent<AudioSource>(); a.spatialBlend = 0; a.loop = true; a.playOnAwake = true; if (!a.isPlaying) a.Play();
     }
     public void Aufprall(float a) => klang?.Aufprall(a); public void Sturz() => klang?.Sturz();

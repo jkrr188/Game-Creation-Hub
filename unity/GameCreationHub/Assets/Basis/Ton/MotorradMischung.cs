@@ -23,15 +23,19 @@ namespace Basis.Ton
         public volatile float Laut = .8f;
         public volatile bool Boden = true, Schaltet;
 
+        readonly ElektroKlang strom; // statt des Verbrenners, sonst null
         readonly MotorKlang motor; readonly FahrKlang fahrt; readonly float rate, dt, kLaut, kInnen, kHelm, kEcho, kDuck; readonly float[] teil = new float[Takt], echo; readonly int maske, e1, e2, e3, e4;
         int stelle, i0 = Takt; float n = Leer, gasTraeg, gasVorher, uebermut, whipUhr, halten = 1, gelandet = 1, leise, innen, helmL, helmR, bauch1, bauch2, echoTief, duck, ruhe, wumms; bool schaltete, whipDa;
 
         /// <summary>Drehzahl der Kurbelwelle, die gerade zu hören ist (1/min).</summary>
         public float Kurbel { get; private set; }
 
-        public MotorradMischung(int abtastrate, float hubraum = 450f, int saat = 7)
+        /// <param name="zweitakt">Zweitakter: zündet jede Umdrehung, singt und kreischt statt zu bollern</param>
+        /// <param name="elektro">Elektromotor, Hubraum zählt dann nicht</param>
+        public MotorradMischung(int abtastrate, float hubraum = 450f, int saat = 7, bool zweitakt = false, bool elektro = false)
         {
-            motor = new MotorKlang(abtastrate, hubraum, saat); fahrt = new FahrKlang(abtastrate, saat + 1); rate = abtastrate; dt = Takt / rate;
+            if (elektro) strom = new ElektroKlang(abtastrate, saat);
+            motor = new MotorKlang(abtastrate, hubraum, saat, zweitakt); fahrt = new FahrKlang(abtastrate, saat + 1); rate = abtastrate; dt = Takt / rate;
             float K(float sek) => 1f - (float)Math.Exp(-1.0 / (sek * rate));
             kLaut = K(.025f); kInnen = K(.06f); kHelm = K(1 / (6.2832f * 1500)); kEcho = K(1 / (6.2832f * 1300)); kDuck = K(.12f);
             int g = 1024; while (g < rate * .5f) g *= 2; echo = new float[g]; maske = g - 1; e1 = (int)(.127f * rate); e2 = (int)(.171f * rate); e3 = (int)(.293f * rate); e4 = (int)(.367f * rate);
@@ -75,7 +79,8 @@ namespace Basis.Ton
             ruhe += (Anteil(1f - (n - Leer) * 5f) * (1f - hand) - ruhe) * dt / .08f;        // Standgas etwas anheben, sonst geht das Blubbern unter
             bool wechsel = Schaltet; if (wechsel && !schaltete && boden) motor.Schalten(); schaltete = wechsel;
             Kurbel = motor.Leerlauf + (n - Leer) / (1f - Leer) * (motor.Begrenzer * .985f - motor.Leerlauf);
-            motor.Setze(Kurbel, hand, boden ? hand : hand * (uebermut > 0 ? .95f : .35f));
+            if (strom != null) { Kurbel = (n - Leer) / (1f - Leer) * ElektroKlang.Hoechst; strom.Setze(Kurbel, hand); ruhe = 0; }
+            else motor.Setze(Kurbel, hand, boden ? hand : hand * (uebermut > 0 ? .95f : .35f));
             wumms += ((!boden && uebermut > 0 ? hand : 0f) - wumms) * dt / .02f;             // der Gasstoß in der Luft soll knallen
             fahrt.Tempo = Tempo; fahrt.Schlupf = Schlupf; fahrt.Boden = boden;
         }
@@ -93,7 +98,7 @@ namespace Basis.Ton
 
         public void Naechster(out float l, out float r)
         {
-            if (i0 >= Takt) { i0 = 0; Regle(); motor.Fuelle(teil); }
+            if (i0 >= Takt) { i0 = 0; Regle(); if (strom != null) strom.Fuelle(teil); else motor.Fuelle(teil); }
             leise += (Anteil(Laut) - leise) * kLaut; innen += (Anteil(Innen) - innen) * kInnen;
             float m = teil[i0++], f = fahrt.Naechster(), seite = fahrt.Seite;
 

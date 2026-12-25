@@ -4,6 +4,24 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Spiele/haeuserkampf/Strasse.unity
+    guid: 96bb78927f6262637b9c791cf8c3dbb4
+  - enabled: 1
+    path: Assets/Spiele/haeuserkampf/M2.unity
+    guid: b4d80c83e03956b4893f13cbee5949fa
+  - enabled: 1
+    path: Assets/Spiele/haeuserkampf/M3.unity
+    guid: 133763f7a1b5bb29391964052f8a82a2
+  - enabled: 1
+    path: Assets/Spiele/haeuserkampf/M4.unity
+    guid: 7fa43197b79a83f5d82f2f23ba2b4c46
+  - enabled: 1
+    path: Assets/Spiele/haeuserkampf/M5.unity
+    guid: 537a9a9321ff1b07c9782b464a8b5f2a
+  - enabled: 1
+    path: Assets/Spiele/haeuserkampf/M6.unity
+    guid: 20fa95714feac3addb6598d0df35cad4
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

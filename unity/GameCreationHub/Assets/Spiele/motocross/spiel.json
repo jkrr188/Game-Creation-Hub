@@ -1,10 +1,10 @@
 {
   "title": "Motocross",
-  "pitch": "Sechs Events auf drei Strecken: Rennen, K.O., die Flucht vor der Sturmfront und die Jagd auf deinen eigenen Geist. Gas, Gewicht und Neigung in der Luft entscheiden über die Landung.",
+  "pitch": "Sechs Events auf drei Strecken: Rennen, K.O., die Flucht vor der Sturmfront und die Jagd auf deinen eigenen Geist. Dazu ein großer Freeride-Park mit 14 Lines, die du frei kombinierst. In der Garage stehen fünf Bikes, vom giftigen 125er Zweitakter bis zum leisen Elektro-Bike, und jedes fährt sich anders. Gas, Gewicht und Neigung in der Luft entscheiden über die Landung.",
   "genre": "Rennspiel",
   "szene": "Assets/Spiele/motocross/Motocross.unity",
   "bild": "vorschau.jpg",
-  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken, in der Luft Whip (länger halten = größer)"], ["Shift", "zurücklehnen"], ["E", "Trick in der Luft"], ["R", "zurücksetzen"], ["N", "Neustart"], ["C", "Ego-Sicht an / aus"], ["F2", "Regler"], ["Esc", "Pause und Menü"], ["Pfeile, Enter", "Menü bedienen, geht auch mit Maus und Gamepad"]],
+  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken, in der Luft Whip (länger halten = größer)"], ["Shift", "zurücklehnen"], ["E", "Trick in der Luft"], ["R", "zurücksetzen"], ["N", "Neustart, im Freeride zurück auf den Gipfel"], ["C", "Ego-Sicht an / aus"], ["G (im Menü)", "Garage: Bike wechseln"], ["F2", "Regler"], ["Esc", "Pause und Menü"], ["Pfeile, Enter", "Menü bedienen, geht auch mit Maus und Gamepad"]],
   "bauen": "MotocrossBau.Bauen",
   "programm": "MotocrossBau.Programm",
   "fotos": "MotocrossBau.Bilder",
