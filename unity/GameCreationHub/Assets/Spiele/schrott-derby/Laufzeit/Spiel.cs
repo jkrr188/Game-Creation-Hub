@@ -256,6 +256,7 @@ namespace Derby
             Bedienung();
             bool zeiger = phase != Phase.Gefecht || pause || regler || bot != null;
             Cursor.visible = zeiger;
+            if (Stil.Schalter.Da) Stil.Schalter.Da.hinweisImMenue = phase != Phase.Gefecht; // unten rechts stehen im Gefecht Raketen und Tempo
             Cursor.lockState = zeiger ? CursorLockMode.None : sicht.blick == Blick.Oben ? CursorLockMode.Confined : CursorLockMode.Locked;
             klang.laut = pause ? 0 : phase == Phase.Menue ? .25f : 1;
             Zeitlauf(echt);
