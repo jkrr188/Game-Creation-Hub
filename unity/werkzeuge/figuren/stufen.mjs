@@ -1,5 +1,6 @@
 // Fernstufen: vereinfacht jedes Netz einer GLB mit meshoptimizer (MIT, npm) und schreibt <name>_0, _1, _2 zurück.
 // node stufen.mjs <datei.glb> <d0> <d1> <d2>   (Dreiecke je Stufe; für Waffen als Anteil 0…1)
+// Teilnetze mit Stoff „…fest“ kommen nur in die Fernstufen, „koerper“/„haar“ daneben nur in die Nahstufe (zivil.py).
 import fs from 'node:fs'
 const { MeshoptSimplifier: M } = await import(process.env.MESHOPT || '/tmp/swarm/tmp-figuren/laden/meshopt/package/meshopt_simplifier.js')
 await M.ready
@@ -15,17 +16,31 @@ const feld = (a, typ, grenzen) => {
   return neu.accessors.length - 1
 }
 for (const s of j.skins || []) s.inverseBindMatrices = feld(lies(s.inverseBindMatrices), 'MAT4')
+// Leute: Der Kopf zählt beim Vereinfachen mehr, die Finger weniger. Dafür nur zum Rechnen vergrößern oder verkleinern
+const gewichtet = (A, stufe) => {
+  const P = new Float32Array(A.POSITION), J = A.JOINTS_0, W = A.WEIGHTS_0, n = P.length / 3
+  const gruppe = i => { let b = 0; for (let q = 1; q < 4; q++) if (W[i * 4 + q] > W[i * 4 + b]) b = q; const k = J[i * 4 + b]; return k === 4 ? 0 : k === 8 ? 1 : k === 12 ? 2 : -1 }
+  const m = [0, 1, 2].map(() => [0, 0, 0, 0]); const g = Array.from({ length: n }, (_, i) => gruppe(i))
+  g.forEach((k, i) => { if (k >= 0) { for (let q = 0; q < 3; q++) m[k][q] += P[i * 3 + q]; m[k][3]++ } })
+  g.forEach((k, i) => { if (k < 0) return; const f = k ? (stufe > 1 ? .45 : .7) : 2.2; for (let q = 0; q < 3; q++) { const c = m[k][q] / m[k][3]; P[i * 3 + q] = c + (P[i * 3 + q] - c) * f } })
+  return P
+}
 const netze = [], ergebnis = []
 for (const m of j.meshes) {
   const ganz = m.primitives.reduce((s, p) => s + alt[p.indices].count / 3, 0), name = m.name.replace(/_0$/, ''), zahlen = []
+  const leute = m.primitives.some(p => j.materials[p.material].name === 'koerperfest')
   ziele.forEach((z, stufe) => {
-    const anteil = Math.min(1, z > 1 ? z / ganz : +z), prim = []; let summe = 0
+    const teile = m.primitives.filter(p => !leute || stufe > 0 === j.materials[p.material].name.endsWith('fest')), menge = teile.reduce((s, p) => s + alt[p.indices].count / 3, 0)
+    const anteil = Math.min(1, z > 1 ? z / (leute ? menge : ganz) : +z), prim = []; let summe = 0
     for (const p of m.primitives) {
+      const stoff = j.materials[p.material].name
+      if (leute && stufe === 0 === stoff.endsWith('fest')) continue
       const A = Object.fromEntries(Object.entries(p.attributes).map(([k, i]) => [k, lies(i)])), idx = lies(p.indices), n = A.POSITION.length / 3
       const at = new Float32Array(n * 5); for (let i = 0; i < n; i++) { at.set(A.NORMAL.subarray(i * 3, i * 3 + 3), i * 5); at.set(A.TEXCOORD_0.subarray(i * 2, i * 2 + 2), i * 5 + 3) }
       const soll = Math.max(12, Math.floor(idx.length / 3 * anteil)) * 3
-      let [neuIdx] = anteil >= 1 ? [idx] : M.simplifyWithAttributes(new Uint32Array(idx), A.POSITION, 3, at, 5, stufe ? [.25, .25, .25, .6, .6] : [.5, .5, .5, 1.5, 1.5], null, soll, 1, stufe > 1 ? ['Permissive'] : [])
-      if (neuIdx.length > soll * 1.25 && stufe) [neuIdx] = M.simplifySloppy(new Uint32Array(idx), A.POSITION, 3, null, soll, 1)
+      const ort = leute && stufe ? gewichtet(A, stufe) : A.POSITION
+      let [neuIdx] = anteil >= 1 ? [idx] : leute && stufe ? M.simplifyWithAttributes(new Uint32Array(idx), ort, 3, at, 5, stufe > 1 ? [.12, .12, .12, 3.4, 3.4] : [.2, .2, .2, 2.2, 2.2], null, soll, 1, ['Permissive']) : M.simplifyWithAttributes(new Uint32Array(idx), A.POSITION, 3, at, 5, stufe ? [.25, .25, .25, .6, .6] : [.5, .5, .5, 1.5, 1.5], null, soll, 1, stufe > 1 ? ['Permissive'] : [])
+      if (neuIdx.length > soll * 1.25 && stufe && !leute) [neuIdx] = M.simplifySloppy(new Uint32Array(idx), A.POSITION, 3, null, soll, 1)
       const um = new Int32Array(n).fill(-1), behalten = []; const ix = new Uint32Array(neuIdx.length)
       neuIdx.forEach((v, i) => { if (um[v] < 0) { um[v] = behalten.length; behalten.push(v) } ix[i] = um[v] })
       const nimm = (a, k) => { const r = new a.constructor(behalten.length * k); behalten.forEach((v, i) => { for (let q = 0; q < k; q++) r[i * k + q] = a[v * k + q] }); return r }
