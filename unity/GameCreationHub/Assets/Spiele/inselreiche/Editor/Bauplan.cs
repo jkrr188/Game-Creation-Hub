@@ -47,6 +47,10 @@ namespace Spiele.Inselreiche
             Camera kamera = Bau.Kamera(new Vector3(0f, 10.5f, -11.5f), new Vector3(0f, 0f, -0.6f), 45f);
             kamera.nearClipPlane = 0.2f;
             kamera.farClipPlane = 160f;
+            var stil = StilBau.Baue(null, kamera, "inselreiche", "realistisch", "retro", "neon", "comic");
+            stil.neon = new Vector4(.4f, 1f, 0f, 0f);
+            stil.dunst = new Vector4(60f, 160f, 0f, 1f); // am Tisch gibt es keinen Dunst
+            stil.hinweisImMenue = false; // die Maus ist hier immer zu sehen
 
             Bau.FotoPunkt("Süd Brett", new Vector3(0f, 10.5f, -11.5f), new Vector3(0f, 0f, -0.6f), 45f);
             Bau.FotoPunkt("Nord Brett", new Vector3(0f, 10.5f, 11.5f), new Vector3(0f, 0f, 0.6f), 45f);
