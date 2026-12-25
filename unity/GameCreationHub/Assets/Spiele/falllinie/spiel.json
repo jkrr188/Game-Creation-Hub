@@ -8,5 +8,6 @@
   "bauen": "Falllinie.FalllinieBau.Bauen",
   "programm": "Falllinie.FalllinieBau.Programm",
   "fotos": "Falllinie.FalllinieBau.Bilder",
+  "quellen": ["Laufzeit/Strecke.cs", "Laufzeit/Wald.cs", "Laufzeit/Rad.cs", "Laufzeit/Reiter.cs", "Laufzeit/Wirbel.cs"],
   "start": "Build/falllinie/falllinie"
 }

@@ -9,7 +9,7 @@
   "programm": "MotocrossBau.Programm",
   "fotos": "MotocrossBau.Bilder",
   "start": "Build/motocross/motocross",
-  "quellen": ["Laufzeit/Strecke.cs", "Laufzeit/Strecken.cs", "Laufzeit/Bewuchs.cs", "Laufzeit/Kulissenplan.cs", "Laufzeit/StreckeHeide.cs", "Laufzeit/StreckeGrube.cs", "Laufzeit/StreckeWald.cs", "Laufzeit/StreckePark.cs"],
+  "quellen": ["Laufzeit/Strecke.cs", "Laufzeit/Strecken.cs", "Laufzeit/Bewuchs.cs", "Laufzeit/Kulissenplan.cs", "Laufzeit/StreckeHeide.cs", "Laufzeit/StreckeGrube.cs", "Laufzeit/StreckeWald.cs", "Laufzeit/StreckePark.cs", "Laufzeit/Bikes.cs", "Laufzeit/Motorrad.cs"],
   "szenen": [
     { "id": "heide", "szene": "Assets/Spiele/motocross/Motocross.unity", "nur": ["Laufzeit/StreckeHeide.cs"] },
     { "id": "grube", "szene": "Assets/Spiele/motocross/RoteGrube.unity", "nur": ["Laufzeit/StreckeGrube.cs", "Laufzeit/Kulissenplan.cs", "Editor/MotocrossOrt.cs", "Editor/MotocrossSteinbruch.cs", "Editor/MotocrossWand.cs"] },

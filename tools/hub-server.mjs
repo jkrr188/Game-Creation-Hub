@@ -923,6 +923,7 @@ async function handle(req, res) {
       if (run || saving) return json(res, 409, { error: 'Claude arbeitet noch' })
       const { snap } = await body(req)
       if (!history.some(m => m.snap === snap)) return json(res, 400, { error: 'Diesen Stand kenne ich nicht' })
+      stoppeHintergrund(); unity.stoppe() // sonst baut Unity mit einer Mischung aus altem und neuem Stand weiter
       saving = true; send({ type: 'busy', v: true, kind: 'undo' })
       try { const back = await restore(snap); unity.zeige(); push({ role: 'info', text: 'Zurückgesetzt auf den Stand davor. „Spielen“ baut das Spiel vorher neu.', snap: back, redo: true }) }
       catch (e) { push(e.redo ? { role: 'error', text: 'Rückgängig ging nur teilweise: ' + e.message + ' Mit dem Knopf holst du den Stand von vorher zurück.', snap: e.redo, redo: true } : { role: 'error', text: 'Rückgängig ging nicht: ' + e.message }) }
