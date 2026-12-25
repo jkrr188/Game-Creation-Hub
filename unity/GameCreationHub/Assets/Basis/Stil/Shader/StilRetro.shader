@@ -113,11 +113,12 @@ Shader "Basis/StilRetro"
                 }
                 o.uv = float4(uv, i.uv1); o.schief = float3(uv * o.cs.w, o.cs.w); o.farbe = i.farbe; return o;
             }
-            float3 Bild(TEXTURE2D_PARAM(t, s), float2 uv, float2 schief, float4 st, float4 pixel, float punkte, float3 ton, float weit)
+            float3 Bild(TEXTURE2D_PARAM(t, s), float2 uv, float2 schief, float4 st, float punkte, float3 ton, float weit)
             {
                 uv = uv * st.xy + st.zw; schief = schief * st.xy + st.zw;
-                float stufe = StilStufe(uv, pixel.zw, punkte);
-                float3 c = SAMPLE_TEXTURE2D_LOD(t, s, StilPunkt(uv, schief, pixel.zw, stufe), stufe).rgb, mittel = SAMPLE_TEXTURE2D_LOD(t, s, float2(.5, .5), 16).rgb;
+                float2 groesse = StilGroesse(t);
+                float stufe = StilStufe(uv, groesse, punkte);
+                float3 c = SAMPLE_TEXTURE2D_LOD(t, s, StilPunkt(uv, schief, groesse, stufe), stufe).rgb, mittel = SAMPLE_TEXTURE2D_LOD(t, s, float2(.5, .5), 16).rgb;
                 return StilKontrast(c, mittel, weit) * ton;
             }
             float4 frag(V i, bool vorn : SV_IsFrontFace) : SV_Target
@@ -133,12 +134,12 @@ Shader "Basis/StilRetro"
                 if (_VertexColorMode > 1.5) m = saturate(m + i.farbe * 2 - 1); else if (_VertexColorMode > .5) m *= saturate(i.farbe);
                 // wie LayeredLitData.hlsl: oberste Schicht zuerst, der Rest geht an die nächste
                 float g3 = _LayerCount > 3.5 ? m.b : 0, g2 = min(_LayerCount > 2.5 ? m.g : 0, 1 - g3), g1 = min(m.r, 1 - saturate(g3 + g2)), g0 = min(m.a, 1 - saturate(g3 + g2 + g1));
-                farbe = g0 * Bild(TEXTURE2D_ARGS(_BaseColorMap0, sampler_BaseColorMap0), uv, schief, _BaseColorMap0_ST, _BaseColorMap0_TexelSize, _StilPunkte.x, _BaseColor0.rgb, w);
-                farbe += g1 * Bild(TEXTURE2D_ARGS(_BaseColorMap1, sampler_BaseColorMap0), uv, schief, _BaseColorMap1_ST, _BaseColorMap1_TexelSize, _StilPunkte.y, _BaseColor1.rgb, w);
-                farbe += g2 * Bild(TEXTURE2D_ARGS(_BaseColorMap2, sampler_BaseColorMap0), uv, schief, _BaseColorMap2_ST, _BaseColorMap2_TexelSize, _StilPunkte.z, _BaseColor2.rgb, w);
-                farbe += g3 * Bild(TEXTURE2D_ARGS(_BaseColorMap3, sampler_BaseColorMap0), uv, schief, _BaseColorMap3_ST, _BaseColorMap3_TexelSize, _StilPunkte.w, _BaseColor3.rgb, w);
+                farbe = g0 * Bild(TEXTURE2D_ARGS(_BaseColorMap0, sampler_BaseColorMap0), uv, schief, _BaseColorMap0_ST, _StilPunkte.x, _BaseColor0.rgb, w);
+                farbe += g1 * Bild(TEXTURE2D_ARGS(_BaseColorMap1, sampler_BaseColorMap0), uv, schief, _BaseColorMap1_ST, _StilPunkte.y, _BaseColor1.rgb, w);
+                farbe += g2 * Bild(TEXTURE2D_ARGS(_BaseColorMap2, sampler_BaseColorMap0), uv, schief, _BaseColorMap2_ST, _StilPunkte.z, _BaseColor2.rgb, w);
+                farbe += g3 * Bild(TEXTURE2D_ARGS(_BaseColorMap3, sampler_BaseColorMap0), uv, schief, _BaseColorMap3_ST, _StilPunkte.w, _BaseColor3.rgb, w);
             #else
-                farbe = Bild(TEXTURE2D_ARGS(_BaseColorMap, sampler_BaseColorMap), uv, schief, _BaseColorMap_ST, _BaseColorMap_TexelSize, _StilPunkte.x, _BaseColor.rgb, w);
+                farbe = Bild(TEXTURE2D_ARGS(_BaseColorMap, sampler_BaseColorMap), uv, schief, _BaseColorMap_ST, _StilPunkte.x, _BaseColor.rgb, w);
             #endif
                 farbe = StilDecals(farbe, i.cs.xy);
                 float3 n = SafeNormalize(i.n); if (!vorn) n = -n;

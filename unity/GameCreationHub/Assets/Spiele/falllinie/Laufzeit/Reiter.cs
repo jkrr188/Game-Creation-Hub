@@ -27,6 +27,8 @@ namespace Falllinie
         static readonly Vector3 STAND = new(0, 1.07f, -.43f), TIEF = new(0, .955f, -.55f), TRITT = new(0, 1.10f, -.30f);
         /// Augen in der Ego-Sicht und Schultern dazu (x außen, y, z)
         static readonly Vector3 AUGE = new(0, 1.60f, -.34f), EGO_SCHULTER = new(.235f, -.31f, -.13f);
+        /// Aus nächster Nähe wirkt der Ärmel wuchtig, deshalb ist er in der Ego-Sicht etwas schmaler
+        const float EGO_ARM = .84f;
 
         public Rad rad;
         public Transform becken, torso, brust, kopf;
@@ -51,7 +53,7 @@ namespace Falllinie
             public void Ist(Vector3 z) { x = z; v = default; }
         }
 
-        // haltung: Hocke, Wiegetritt, Kurve · hand: Whip, Bremse, Gewicht · auge: seitlich, Anheben, – · blick: Nicken, Drehen, Neigen
+        // haltung: Hocke, Wiegetritt, Kurve · hand: Whip, Bremse, Gewicht · auge: seitlich, Anheben, zurück · blick: Nicken, Drehen, Neigen
         Feder haltung, huefte, stoss, rumpfW, kopfW, hand, auge, blick, spreiz;
         Vector3 ortAlt, vAlt, sturzOrt;
         Quaternion sturzDreh;
@@ -79,12 +81,12 @@ namespace Falllinie
             g.localRotation = Quaternion.LookRotation(z, y);
         }
 
-        /// Streckt das Glied von A nach C, pol = wohin Ellbogen oder Knie zeigen, ansatz = Richtung, in der der Stoff aus dem Rumpf kommt
-        void Loese(Glied g, Vector3 A, Vector3 C, Vector3 pol, Vector3 ansatz)
+        /// Streckt das Glied von A nach C, pol = wohin Ellbogen oder Knie zeigen, ansatz = Richtung, in der der Stoff aus dem Rumpf kommt, dick = Umfang
+        void Loese(Glied g, Vector3 A, Vector3 C, Vector3 pol, Vector3 ansatz, float dick = 1)
         {
             var d = C - A;
             float l = d.magnitude, dehn = Mathf.Clamp(l / ((g.a + g.b) * .985f), 1, 1.2f), la = g.a * dehn, lb = g.b * dehn;
-            g.oben.localScale = g.unten.localScale = new Vector3(1, dehn, 1);
+            g.oben.localScale = g.unten.localScale = new Vector3(dick, dehn, dick);
             l = Mathf.Clamp(l, Mathf.Abs(la - lb) + .02f, la + lb - .002f);
             var u = d.normalized;
             float c = (la * la + l * l - lb * lb) / (2 * la * l), s = Mathf.Sqrt(Mathf.Max(0, 1 - c * c));
@@ -209,7 +211,7 @@ namespace Falllinie
                     hinten = (hinten - achse * Vector3.Dot(hinten, achse)).normalized;
                     rauf = Vector3.Cross(achse, hinten);
                     var gelenk = Lok(gr + hinten * -HANDGELENK.z + rauf * HANDGELENK.y);
-                    Loese(g, Lok(sh), gelenk, inv * pol, ego ? inv * new Vector3(s, .1f, -.3f) : oben * new Vector3(s, .10f, .12f));
+                    Loese(g, Lok(sh), gelenk, inv * pol, ego ? inv * new Vector3(s, .1f, -.3f) : oben * new Vector3(s, .10f, .12f), ego ? EGO_ARM : 1);
                     zurElle = (p + R * g.knick - gr).normalized;
                 }
                 if (ego)
@@ -245,14 +247,17 @@ namespace Falllinie
         }
 
         // ---------- Sicht aus dem Helm ----------
-        /// Größter Tangens, unter dem ein Griff im Bild stehen darf (−.36 = etwa die Hälfte zwischen Mitte und unterem Rand bei 72°)
-        const float GRIFF_TIEF = -.38f;
+        /// Tangens unter der Bildmitte, in dem die Griffe stehen sollen: höher verdeckt die Hand die Bahn, tiefer fällt sie aus dem Bild
+        /// (unterer Bildrand bei 76° Blickwinkel: −.78)
+        const float GRIFF_OBEN = -.38f, GRIFF_UNTEN = -.70f;
 
         void Sehen(Stand l, float neig, float yaw, float kipp, float w, float tief, float schnell, float dt)
         {
-            // Der Kopf gleicht Nicken und Rollen zum Teil aus und schaut in die Kurve, im Whip dorthin, wo es hingeht
-            float whip = l.whip * Mathf.Rad2Deg;
-            float zNick = -neig * .82f + 12, zYaw = -whip * .55f + (l.luft ? 0 : l.lenk * 7), zRoll = kipp * (l.luft ? .30f : .42f);
+            // Der Kopf gleicht Nicken und Rollen zum Teil aus und schaut in die Kurve. Im Whip dreht und neigt er sich ein Stück mit dem Rad mit,
+            // sonst steht der Lenker hochkant im Bild und die untere Hand verschwindet
+            float whip = l.whip * Mathf.Rad2Deg, quer = l.luft ? Weich(Mathf.Abs(whip), 6, 40) : 0;
+            float zNick = -neig * .82f + 12 + 6 * quer, zYaw = -whip * Mathf.Lerp(.55f, .40f, quer) + (l.luft ? 0 : l.lenk * 7);
+            float zRoll = kipp * (l.luft ? Mathf.Lerp(.30f, .80f, quer) : .42f);
             Folge(ref blick, new Vector3(zNick, zYaw, zRoll), 15, 1, dt);
             float z = (l.luft ? .12f : 1) * schnell * l.effekte;
             var ruck = new Vector3(Rausch(zeit * 17, 21) * .45f, Rausch(zeit * 13, 22) * .32f, 0) * z;
@@ -260,18 +265,22 @@ namespace Falllinie
             var dreh = Quaternion.Euler(blick.x.x + ruck.x, yaw + blick.x.y + ruck.y, blick.x.z);
             var ort = AUGE + new Vector3(Rausch(zeit * 21, 23) * .004f * z, tief * .55f + Rausch(zeit * 27, 24) * .006f * z, -Mathf.Max(0, -tief) * .12f);
 
-            // Steht beim Whip oder in Schräglage ein Griff zu hoch im Bild, hebt sich der Kopf, bis die Bahn wieder frei ist
+            // Steht ein Griff zu hoch im Bild, hebt sich der Kopf, bis die Bahn wieder frei ist, aber nur so weit, dass die andere Hand unten im Bild bleibt.
+            // Reicht das nicht, geht er etwas zurück
             var inv = Quaternion.Inverse(dreh);
             var basis = rad.koerper.TransformPoint(ort + new Vector3(auge.x.x, 0, 0));
-            float heben = 0, seite = 0;
+            float heben = 0, seite = 0, halten = 9;
             foreach (var g in arme)
             {
                 var q = inv * (rad.koerper.TransformPoint(rad.Griff(g.s, out _)) - basis);
-                heben = Mathf.Max(heben, q.y - GRIFF_TIEF * Mathf.Max(.30f, q.z));
+                q.z = Mathf.Max(.30f, q.z + auge.x.z);
+                heben = Mathf.Max(heben, q.y - GRIFF_OBEN * q.z);
+                halten = Mathf.Min(halten, q.y - GRIFF_UNTEN * q.z);
                 seite += q.x * .5f;
             }
-            Folge(ref auge, new Vector3(Mathf.Clamp(auge.x.x + seite * .5f, -.10f, .10f), Mathf.Min(heben, .42f), 0), 13, 1, dt);
-            rad.Auge.position = basis + dreh * Vector3.up * auge.x.y;
+            heben = Mathf.Clamp(Mathf.Min(heben, halten), -.22f, .42f);
+            Folge(ref auge, new Vector3(Mathf.Clamp(auge.x.x + seite * .5f, -.10f, .10f), heben, .12f * quer), 13, 1, dt);
+            rad.Auge.position = basis + dreh * new Vector3(0, auge.x.y, -auge.x.z);
             rad.Auge.rotation = dreh;
         }
 
