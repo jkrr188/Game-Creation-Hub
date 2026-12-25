@@ -14,20 +14,23 @@ namespace Derby
         const int TAKT = 32;
         // Welche Zylinderbank zündet (0 links, 1 rechts) und wie kräftig: nie ganz gleich
         static readonly int[] BANK = { 0, 1, 1, 0, 1, 0, 0, 1 };
-        static readonly float[] KRAFT = { 1, .92f, 1.08f, .95f, 1.04f, .90f, 1.06f, .98f };
+        static readonly float[] KRAFT = { 1, .66f, 1.22f, .86f, 1.18f, .64f, 1.14f, .92f };
         static readonly float[] ABSTAND = { .125f, .121f, .129f, .124f, .127f, .123f, .128f, .123f };
 
         readonly FahrKlang fahrt;
         readonly float dt, rate;
+        readonly bool nurMotor;
         readonly Rohr links, rechts;
-        Band kasten, blech, luft, reifen;
+        Band kasten, blech, rasseln, luft, reifen;
         uint zufall;
         int takt, zylinder, reste;
         float n = 800, gas, last, laut, innen, nitro, bis, vorgas, pulsL, pulsR, stossL, stossR;
-        float knall, knallTon, heul, quietsch, quietschTon, tiefL, tiefR, bauchL, bauchR, dumpfL, dumpfR;
+        float knall, knallTon, heul, quietsch, quietschTon, quietschTon2, ruhe, gleich, gleichL, gleichR, tiefL, tiefR, bauchL, bauchR, dumpfL, dumpfR;
 
-        public V8Klang(int abtastrate, int saat = 8)
+        /// nurMotor: für Gegner, ohne Reifen, Wind und Schläge
+        public V8Klang(int abtastrate, int saat = 8, bool nurMotor = false)
         {
+            this.nurMotor = nurMotor;
             rate = abtastrate;
             dt = 1f / abtastrate;
             zufall = (uint)saat * 2654435761u | 1;
@@ -36,8 +39,11 @@ namespace Derby
             rechts = new Rohr(rate, .0131f, .50f, .30f);
             kasten.Stelle(86, 1.3f, rate);
             blech.Stelle(1150, 1.1f, rate);
+            rasseln.Stelle(2400, .9f, rate);
             reifen.Stelle(980, 7, rate);
         }
+        /// Ausgeschaltet und ausgeklungen: braucht nicht mehr gerechnet zu werden
+        public bool Stumm => !An && laut < 1e-4f;
         public void Aufprall(float staerke) => fahrt.Aufprall(staerke);
 
         float Rausch()
@@ -48,7 +54,13 @@ namespace Derby
             return zufall / 2147483648f - 1;
         }
         static float A(float x) => x > 0 ? x < 1 ? x : 1 : 0; // auch gegen NaN
-        static float Sin(float p) => (float)Math.Sin(p * 6.2831853f);
+        /// Sinus als Parabel-Näherung (Phase in Umdrehungen), spart im Ton-Faden ein Vielfaches
+        static float Sin(float p)
+        {
+            p = (p - (float)Math.Floor(p)) * 2 - 1;
+            float y = -4 * p * (1 - (p < 0 ? -p : p));
+            return y * (.775f + .225f * (y < 0 ? -y : y));
+        }
 
         /// Alle 32 Abtastwerte: Stellwerte nachziehen
         void Regle()
@@ -60,6 +72,7 @@ namespace Derby
             gas += (A(Gas) - gas) * Math.Min(1, t / .02f);
             nitro += (A(Nitro) - nitro) * Math.Min(1, t / .06f);
             last += (Math.Min(1.2f, gas * (Boden ? 1 : .4f) + nitro * .3f) - last) * Math.Min(1, t / .04f);
+            ruhe += (A(1 - (n - 900) / 1700) * (1 - gas) - ruhe) * Math.Min(1, t / .1f); // Standgas anheben, sonst geht es unter
             laut += ((An ? A(Laut) : 0) - laut) * Math.Min(1, t / .06f);
             innen += (A(Innen) - innen) * Math.Min(1, t / .08f);
             vorgas += (gas - vorgas) * Math.Min(1, t / .1f);
@@ -87,7 +100,7 @@ namespace Derby
             if (bis <= 0)
             {
                 bis += ABSTAND[zylinder] * (1 + .015f * Rausch());
-                float k = KRAFT[zylinder] * (.34f + .75f * last + .06f * Rausch());
+                float k = KRAFT[zylinder] * (.34f + .75f * last) * (1 + .11f * Rausch());
                 if (n < 1100) k *= .8f + .5f * Math.Abs(Rausch()); // unrunder Leerlauf mit scharfer Nockenwelle
                 if (BANK[zylinder] == 0) stossL += k; else stossR += k;
                 zylinder = (zylinder + 1) & 7;
@@ -107,27 +120,36 @@ namespace Derby
             bauchR += (b - bauchR) * dt * 150;
             tiefL += (a - bauchL - tiefL) * hell;
             tiefR += (b - bauchR - tiefR) * hell;
-            float summe = tiefL + tiefR;
-            float grund = kasten.Naechster(summe) * .55f + blech.Naechster(summe) * .42f * (.45f + last);
+            float summe = tiefL * 1.25f + tiefR * .75f; // näher am linken Rohr: Das Ohr hört dessen ungleichen Takt, das Brabbeln
+            float grund = kasten.Naechster(summe) * .55f + (blech.Naechster(summe) * .5f + rasseln.Naechster(summe) * .3f) * (.35f + last);
             float ansaug = luft.Naechster(w * (.3f + pulsL + pulsR)) * (.04f + .16f * last);
             // Kompressor: Heulen, das mit der Drehzahl steigt; der Nachbrenner zischt dazu
             heul += dt * n * .19f;
             heul -= (int)heul;
             float pfeif = (Sin(heul) + .4f * Sin(heul * 2)) * (.012f + .03f * last) * A(n / 5000) + w * nitro * .10f;
-            float motor = Weich(grund * (1 + .7f * last)) * .85f + ansaug + pfeif;
+            grund *= 1.5f + 1.4f * last;
+            grund = Weich(grund * (1 + .3f * Weich(grund)));
+            gleich += (grund - gleich) * dt * 150; // die Schieflage macht rauer, der Gleichanteil kommt wieder heraus
+            float motor = (grund - gleich) * (.86f + .06f * last + .75f * ruhe) + ansaug + pfeif;
 
-            float f = fahrt.Naechster(), seite = fahrt.Seite;
-            if (quietsch > .001f)
+            float f = nurMotor ? 0 : fahrt.Naechster(), seite = nurMotor ? 0 : fahrt.Seite;
+            if (quietsch > .001f && !nurMotor)
             {
                 quietschTon += dt * (690 + 240 * quietsch + 55 * w);
                 quietschTon -= (int)quietschTon;
-                f += (Sin(quietschTon) * .15f + reifen.Naechster(w) * .30f) * quietsch * .5f;
+                quietschTon2 += dt * (1010 + 280 * quietsch + 80 * w);
+                quietschTon2 -= (int)quietschTon2;
+                f += (Sin(quietschTon) * .10f + Sin(quietschTon2) * .07f + reifen.Naechster(w) * .30f) * quietsch * .5f;
             }
-            l = motor + Weich(tiefL * 1.4f) * .30f + f * .85f + seite;
-            r = motor + Weich(tiefR * 1.4f) * .30f + f * .85f - seite;
+            l = motor + Weich(tiefL * 1.4f) * .36f + f + seite;
+            r = motor + Weich(tiefR * 1.4f) * .36f + f - seite;
             float k2 = Math.Min(.8f, 6.2832f * 1700 * dt);
             dumpfL += (l - dumpfL) * k2;
             dumpfR += (r - dumpfR) * k2;
+            gleichL += (l - gleichL) * dt * 130;
+            gleichR += (r - gleichR) * dt * 130;
+            l -= gleichL;
+            r -= gleichR;
             l = Deckel(l + (dumpfL - l) * .55f * innen) * laut;
             r = Deckel(r + (dumpfR - r) * .55f * innen) * laut;
         }

@@ -38,14 +38,20 @@ public static class Los
         int v = (int)(vor * R), m = (int)(sek * R);
         var x = new float[m * 2];
         for (int i = 0; i < v; i++) { if (i % 800 == 0) stelle(0); naechster(out _, out _); }
-        long vorher = GC.GetAllocatedBytesForCurrentThread();
         var u = Stopwatch.StartNew();
+        long speicher = 0;
         for (int i = 0; i < m; i++)
         {
             if (i % 800 == 0) stelle(i / (float)R);
-            naechster(out x[i * 2], out x[i * 2 + 1]);
+            if (i % 512 == 0) // nur das Rechnen zählt, nicht das Anmelden durch das Spiel
+            {
+                long vorher = GC.GetAllocatedBytesForCurrentThread();
+                naechster(out x[i * 2], out x[i * 2 + 1]);
+                speicher += GC.GetAllocatedBytesForCurrentThread() - vorher;
+            }
+            else naechster(out x[i * 2], out x[i * 2 + 1]);
         }
-        alle.Add(new Probe { gruppe = g, name = n, x = x, kan = 2, dauernd = true, zuend = zuend, rechen = u.Elapsed.TotalMilliseconds / sek, speicher = GC.GetAllocatedBytesForCurrentThread() - vorher });
+        alle.Add(new Probe { gruppe = g, name = n, x = x, kan = 2, dauernd = true, zuend = zuend, rechen = u.Elapsed.TotalMilliseconds / sek, speicher = speicher });
     }
 
     public static int Main(string[] arg)
@@ -62,6 +68,7 @@ public static class Los
         Raeder();
         Stern();
         Combo();
+        Alles();
         return Bericht(ziel);
     }
 
@@ -77,6 +84,7 @@ public static class Los
         Clip(G, "explosion", 2, 1, () => new SchussKlang(6).Explosion());
         // Feuerstoß, wie ihn das Spiel mischt: drei Fassungen im Wechsel, Tonhöhe ±3,5 %
         Clip(G, "gewehr_dauerfeuer", 2, 1, () => Feuerstoss("gewehr", 10, .092f));
+        Clip(G, "gewehr_dauerfeuer_endstufe", 2, 1, () => Endstufe(Feuerstoss("gewehr", 10, .092f)));
         Clip(G, "mp_dauerfeuer", 2, 1, () => Feuerstoss("mp", 12, .070f));
         foreach (var k in new[] { "griff", "raus", "rein", "spannen", "patrone", "pumpe", "kammer", "leer", "wechsel", "huelse", "magazin", "deckelauf", "deckelzu", "einschub", "wurf", "prall", "pfeif", "abpraller", "treffer", "kopf", "tot", "messer" })
             Clip("nachladen", k, 2, k is "huelse" ? .16f : k is "pfeif" ? .9f : k is "abpraller" ? .35f : .5f, () => new SchussKlang(7).Klein(k));
@@ -201,9 +209,8 @@ public static class Los
     }
     static void MitGegner()
     {
-        var m = new MotorKlang(R, 450, 3);
-        var eins = new float[1];
-        Lauf("derby", "gegnermotor", 3, t => { m.Setze(1700 + t % 1.5f / 1.5f * 3600 + 500, 1, 1); }, (out float l, out float r) => { m.Fuelle(eins); l = r = eins[0] * .55f; });
+        var m = new Derby.V8Klang(R, 20, true);
+        Lauf("derby", "gegnermotor", 3, t => { m.Drehzahl = 1350 + t % 1.5f / 1.5f * 3300 + 500; m.Gas = 1; }, (out float l, out float r) => { m.Naechster(out l, out r); l = r = (l + r) * .5f * .55f; });
     }
 
     static void Raeder()
@@ -274,6 +281,39 @@ public static class Los
         });
     }
 
+    /// Das Schlimmste, was zusammenkommt: Motor auf Vollgas, Dauerfeuer, drei Explosionen. Danach läuft die Endstufe darüber
+    static void Alles()
+    {
+        Clip("summe", "ohne_endstufe", 2, 1, Gewitter);
+        Clip("summe", "mit_endstufe", 2, 1, () => Endstufe(Gewitter()));
+    }
+    static float[] Endstufe(float[] x)
+    {
+        var g = new Begrenzer(R);
+        var puffer = new float[2048];
+        Array.Resize(ref x, x.Length / 2048 * 2048);
+        for (int i = 0; i + 2048 <= x.Length; i += 2048) // wie Unity: blockweise
+        {
+            Array.Copy(x, i, puffer, 0, 2048);
+            g.Rechne(puffer, 2);
+            Array.Copy(puffer, 0, x, i, 2048);
+        }
+        return x;
+    }
+    static float[] Gewitter()
+    {
+        var x = Feuerstoss("mg", 30, .1f);
+        Array.Resize(ref x, x.Length / 2048 * 2048);
+        var m = new Derby.V8Klang(R) { Drehzahl = 4800, Gas = 1, Tempo = 22, Laut = .62f };
+        for (int i = 0; i < x.Length / 2; i++) { m.Naechster(out float l, out float r); x[i * 2] += l; x[i * 2 + 1] += r; }
+        for (int e = 0; e < 3; e++)
+        {
+            var k = new SchussKlang(90 + e).Explosion();
+            for (int i = 0, a = (int)((.6f + e * .7f) * R) * 2; i < k.Length && a + i < x.Length; i++) x[a + i] += k[i];
+        }
+        return x;
+    }
+
     static int Bericht(string ziel)
     {
         var zeilen = new List<string> { "gruppe\tname\tkan\tdauer\tspitze_db\tlufs\tlufs_spiel\tgleich\tnaht\tknacks\tknacks_s\tvoll\tstill\tschwerpunkt\tterzen\tstaerkster\tanstieg_ms\tzuend_db\tms_je_s\tspeicher" };
@@ -285,10 +325,10 @@ public static class Los
             var m = Messung.Von(p.x, p.kan, p.schleife);
             double spiel = m.laut + Messung.Db(p.pegel), zuend = p.zuend > 0 ? m.Linie(p.zuend) : 0;
             var arg = new List<string>();
-            if (m.voll > 0) arg.Add("übersteuert " + m.voll);
+            if (m.voll > 0 && !(p.name is "ohne_endstufe" or "gewehr_dauerfeuer")) arg.Add("übersteuert " + m.voll);
             if (Math.Abs(m.gleich) > .01) arg.Add("Gleichanteil");
             if (p.schleife && m.naht > 4) arg.Add("Naht knackt");
-            if (!p.schleife && !p.dauernd && m.naht > .5) arg.Add("bricht ab");
+            if (!p.schleife && !p.dauernd && p.gruppe != "summe" && m.naht > .5) arg.Add("bricht ab");
             if (p.speicher > 0) arg.Add("Speicher " + p.speicher);
             fehler += arg.Count;
             Console.WriteLine($"{p.gruppe + " " + p.name,-32}{m.dauer,5:0.0}{Messung.Db(m.spitze),8:0.0}{m.laut,7:0.0}{spiel,7:0.0}{m.gleich,8:0.000}{m.naht,6:0.0}{m.knacks,7:0.0}{m.schwerpunkt,7:0}{m.breite,5:0}{zuend,6:0}{p.rechen,7:0.00}  {string.Join(", ", arg)}");

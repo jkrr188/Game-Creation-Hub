@@ -6,7 +6,7 @@ namespace Kampf
     /// Schritte, Absprung, Landung, Rutschen und Treffer am eigenen Körper. Der Untergrund kommt aus Name oder Stoff des Bodens
     public class Schrittklang : MonoBehaviour
     {
-        const int VARIANTEN = 5;
+        const int VARIANTEN = 6;
         readonly Dictionary<KlangBau.Boden, AudioClip[]> tritte = new();
         readonly Dictionary<Collider, KlangBau.Boden> gemerkt = new();
         AudioClip landung, sprung, rutsch;
