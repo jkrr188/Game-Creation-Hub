@@ -51,8 +51,42 @@ namespace Spiele.__NAMENSRAUM__
             bool los = sofortLos || HubPruefung.Begonnen;
             sofortLos = false;
             if (HubPruefung.Aktiv && !HubPruefung.Begonnen) HubPruefung.Beginn += Los;
-            if (los) Los();
+            if (HubWeiter.Hole(out Verlauf da)) Fortsetzen(da);
+            else if (los) Los();
             else Wechsle(Zustand.Start);
+            HubWeiter.Sichern = () => zustand == Zustand.Laeuft || zustand == Zustand.Pause ? Merke() : null;
+        }
+
+        // ---------- Weiterspielen nach dem Neuladen (F8 im Spiel) ----------
+
+        /// <summary>Alles, was den Lauf ausmacht. Neue Dinge im Spiel (Punkte, Leben, Welle) gehören auch hierher, Stellwerte nie.</summary>
+        [System.Serializable]
+        class Verlauf
+        {
+            public Vector3 ort;
+            public float blick, zeit;
+            public bool[] geholt;
+        }
+
+        Verlauf Merke()
+        {
+            var v = new Verlauf { ort = figur.transform.position, blick = figur.transform.eulerAngles.y, zeit = zeit, geholt = new bool[leuchtsteine.Length] };
+            for (int i = 0; i < leuchtsteine.Length; i++) v.geholt[i] = !leuchtsteine[i].gameObject.activeSelf;
+            return v;
+        }
+
+        void Fortsetzen(Verlauf v)
+        {
+            Los();
+            zeit = v.zeit;
+            figur.Setze(v.ort + Vector3.up * 0.05f, v.blick);
+            for (int i = 0; i < leuchtsteine.Length && i < v.geholt.Length; i++)
+            {
+                if (!v.geholt[i]) continue;
+                leuchtsteine[i].gameObject.SetActive(false);
+                gefunden++;
+            }
+            if (gefunden == leuchtsteine.Length && zielLicht != null) zielLicht.enabled = true;
         }
 
         void OnDestroy()

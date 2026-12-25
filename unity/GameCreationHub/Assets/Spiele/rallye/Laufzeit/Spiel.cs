@@ -30,6 +30,7 @@ namespace Rallye
         void Awake()
         {
             if (Arg("-strecke") is { Length: > 0 } st && int.TryParse(st, out int soll) && soll != variante && soll >= 0 && soll < szenen.Length && !gewechselt) { gewechselt = true; Wechsle(soll, false); return; }
+            if (HubWeiter.Sieh(out Verlauf w) && w.variante != variante && w.variante >= 0 && w.variante < szenen.Length && !gewechselt) { gewechselt = true; Wechsle(w.variante, false); return; }
             T = new Strecke(variante); bool pruefung = HubPruefung.Aktiv, probe = Arg("-fotos") != null || Arg("-messen") != null || Arg("-probe") != null, vorfuehren = Arg("-vorfuehren") != null; wahl = variante;
             stufe = Mathf.Clamp(PlayerPrefs.GetInt("pass17-stufe", 1), 0, 2); if (!probe && !pruefung) foreach (var r in REGLER) if (PlayerPrefs.HasKey("pass17-r-" + r.key)) r.setz(werte, PlayerPrefs.GetFloat("pass17-r-" + r.key));
             VomHub(true); HubWerte.Geaendert += HubNeu; f = new Fahrwerk(T, werte); ansagen = new Ansagen(T); beifahrer = new Beifahrer(gameObject, T); sicht = new Sicht(transform, T, wagen ? wagen.transform : null); plan = new Tempoplan(T, f.Mu, werte.spitze, .8f, .6f);
@@ -40,9 +41,17 @@ namespace Rallye
             f.Sektor += (n, t) => { float alt = bestZwischen[n - 1]; text2 = alt > 0 ? Wertung.Abstand(t - alt) + " s" : ""; textZeit2 = 3; Sag($"Sektor {n} · {Wertung.Uhr(t)}", 3, alt > 0 ? t <= alt ? GRUEN : ORANGE : HELL); };
             f.Zurueck += w => { Sag(w + " · +3 s", 1.8f, ORANGE); beifahrer.Still(); ansagen.Neustart(f.s); f.Schreibe(ref nun); Uebernimm(ref vor, nun); sicht.Zeige(nun, f.v, 0, kamera, 0, true); };
             f.Ziel += ImZiel; if (geistWagen) geistWagen.gameObject.SetActive(false); klang.belag = variante; if (probe || pruefung) AudioListener.volume = 0;
-            if (probe || pruefung || vorfuehren) { bot = new Bot(f); Los(probe || pruefung ? 0 : 3); } else if (sofortStart) { sofortStart = false; Los(3); } else Menue();
+            if (probe || pruefung || vorfuehren) { bot = new Bot(f); Los(probe || pruefung ? 0 : 3); } else if (sofortStart) { sofortStart = false; Los(3); } else if (HubWeiter.Hole(out Verlauf da) && da.variante == variante) Fortsetzen(da); else Menue();
+            if (!Pruefend) HubWeiter.Sichern = () => bot == null && phase is Phase.Countdown or Phase.Fahrt ? new Verlauf { variante = variante, s = f.s, zeit = f.zeit, strafe = f.strafe, schaden = f.schaden, kontakte = f.kontakte, resets = f.resets, zwischen = f.zwischen.ToArray() } : null;
         }
         static bool gewechselt;
+        /// Fahrt nach dem Neuladen (F8): an derselben Stelle aus dem Stand weiter. Zählt nicht als Bestzeit
+        [Serializable] class Verlauf { public int variante, kontakte, resets; public float s, zeit, strafe, schaden; public float[] zwischen; }
+        void Fortsetzen(Verlauf a)
+        {
+            Los(3); wertbar = false; f.Setze(Mathf.Clamp(a.s, T.Start, T.Ziel - 5), 0); f.zeit = a.zeit; f.strafe = a.strafe; f.schaden = a.schaden; f.kontakte = a.kontakte; f.resets = a.resets; if (a.zwischen != null) f.zwischen.AddRange(a.zwischen);
+            ansagen.Neustart(f.s); f.Schreibe(ref nun); Uebernimm(ref vor, nun); sicht.Zeige(nun, f.v, 0, kamera, 0, true);
+        }
         void OnDestroy() { HubWerte.Geaendert -= HubNeu; }
         void OnDisable() => Gamepad.current?.SetMotorSpeeds(0, 0);
         void Start() { if (T != null) Probelauf(); }

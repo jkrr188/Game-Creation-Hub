@@ -100,6 +100,9 @@ public partial class Motocross : MonoBehaviour
     partial void Geparkt();
     partial void Stiltest(string datei);
     partial void SetzeStil(int n, ref string name);
+    // Umgesetzt in MotocrossWeiter.cs: nach dem Neuladen mit F8 an derselben Stelle weiter
+    partial void Weiterfahren(ref Lauf auftrag);
+    partial void SetzeEin();
 
     // ---------- Regler (F2 und Hub) ----------
     struct Regler
@@ -186,6 +189,7 @@ public partial class Motocross : MonoBehaviour
     {
         var auftrag = nachSzene;
         nachSzene = null;
+        Weiterfahren(ref auftrag);
         string id = Arg("-event"), wo = Arg("-strecke");
         // Im Menü gewählt schlägt den Startschalter: Die Stufe steht dann schon im Spielstand
         if ((auftrag == null || probe) && int.TryParse(Arg("-stufe"), out int stufe)) menue.stand.stufe = Mathf.Clamp(stufe, 0, 2);
@@ -205,6 +209,7 @@ public partial class Motocross : MonoBehaviour
         if (auftrag == null) { ZumMenue(); return; }
         if (faehrtSelbst) bot = new Bot(b);
         Starte(auftrag);
+        SetzeEin();
     }
     static Lauf Freifahrt(string id) => new() { id = "frei", name = Strecken.Info(id).name, strecke = id, modus = Modus.Frei };
 

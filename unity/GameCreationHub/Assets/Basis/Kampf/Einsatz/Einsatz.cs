@@ -124,6 +124,13 @@ namespace Kampf
             ringe.Remove(z.ort);
         }
 
+        /// Zwischenstand genau hier und jetzt (Neuladen mit F8). null = gerade geht es nicht
+        public Merkpunkt MerkeJetzt()
+        {
+            if (!Laeuft || Lage.spieler == null) return null;
+            Merke(Kette.Merke());
+            return Merkpunkt;
+        }
         void Merke(Zielkette.Zwischenstand s)
         {
             var sp = Lage.spieler;

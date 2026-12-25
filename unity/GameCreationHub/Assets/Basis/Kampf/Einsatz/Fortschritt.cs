@@ -111,6 +111,7 @@ namespace Kampf
     }
 
     /// Zwischenstand eines laufenden Einsatzes: Ziele, Ort, Zählwerk
+    [System.Serializable]
     public class Merkpunkt
     {
         public string mission;

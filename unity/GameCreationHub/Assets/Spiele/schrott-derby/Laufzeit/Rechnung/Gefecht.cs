@@ -73,6 +73,15 @@ namespace Derby
         public int Lebende => Uebrig - warten.Count;
 
         // ---------- Wellen ----------
+        /// Nach dem Neuladen: Diese Welle beginnt gleich noch einmal, mit den Punkten von ihrem Anfang
+        public void Fortsetzen(int ab, int punkteBisher, int abschuesseBisher)
+        {
+            punkte = punkteBisher;
+            abschuesse = abschuesseBisher;
+            if (ab < 2) return;
+            welle = ab - 1;
+            wellePause = 1.2f;
+        }
         void Naechste()
         {
             welle++;

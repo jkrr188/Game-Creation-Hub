@@ -20,6 +20,7 @@ Antworten an Joni: Deutsch, kurz und klar. Seit dem 24.12.2026 gibt es nur noch 
 - Texte für den Hub-Claude: `tools/unity/vorlagen/` (gebaut von `tools/vorlagen.mjs`), Anleitung `docs/unity-api.md`. Schreibrecht nur auf `Assets/Spiele|Basis|Daten` (nicht `Basis/Hub`), Bash nur `node tools/unity/hub.mjs …` (kompilieren, szene, fotos, suchen, holen, material).
 - Fertig-Checkliste (`tools/checkliste.mjs`): Schwellen nur dort, für den Hub-Claude gesperrt. Unity baut das Spiel, startet es, macht Bilder und misst die Bildrate.
 - Rückfragen-Karten: `src/hub/rueckfragen.js`, `tools/rueckfragen.mjs`. Läufe: `.spielwerk/laeufe/<id>/` (die letzten 20), Gespräch je Spiel in `sessions.json`.
+- F8 im laufenden Spiel (`tools/unity/wunsch.mjs`, in Unity `Basis/Hub/Runtime/HubWunsch|HubStopp|HubWeiter.cs`): Das Spiel läuft aus einer Kopie (`Builds/.laeuft/`, feste Verknüpfungen), Unity baut daneben, danach lädt es neu und macht an derselben Stelle weiter (`HubWeiter`, je Spiel). Geänderte Werte in `werte.json` wirken sofort. Während gespielt wird, öffnet niemand ein Prüffenster.
 - Internet im Chat: `WebSearch` + `WebFetch` nur für Code-Seiten (`WEB_HOSTS` in `tools/hub-server.mjs`).
 
 ## Unity (`unity/GameCreationHub/`, ein Projekt für alle Spiele)

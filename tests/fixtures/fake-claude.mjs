@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Ersatz für „claude -p … --output-format stream-json --include-partial-messages“ im Test.
-import { writeFileSync, appendFileSync } from 'node:fs'
+import { writeFileSync, appendFileSync, readFileSync } from 'node:fs'
 const DATEN = 'unity/GameCreationHub/Assets/Daten/'
 let input = ''
 process.stdin.on('data', d => input += d)
@@ -14,7 +14,8 @@ process.stdin.on('end', async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const se = event => out({ type: 'stream_event', event, session_id: 'sess-1' })
   // Mit Bild kommt der Auftrag als JSON-Zeile: daraus nur den Text
-  if (arg('--input-format') === 'stream-json') try { input = JSON.parse(input).message.content.find(c => c.type === 'text').text } catch { }
+  let mitBild = false
+  if (arg('--input-format') === 'stream-json') try { const c = JSON.parse(input).message.content; mitBild = c.some(x => x.type === 'image'); input = c.find(c => c.type === 'text').text } catch { }
   if (args.includes('--tools') && arg('--tools') === '' && arg('--output-format') === 'json') {
     const ok = arg('--model') === 'haiku' && args.includes('--no-session-persistence') && !args.includes('--allowedTools')
     // Rückfragen vor dem Chat-Auftrag (Haiku, ohne Werkzeuge): Fragen zum Anklicken als JSON
@@ -88,13 +89,17 @@ process.stdin.on('end', async () => {
   // Runde nach NURRUNDE1.
   if ((process.env.FAKE_AENDERT || input.includes('AENDERT') || /^## Auftrag\nFertig-Checkliste/m.test(input)) && !input.includes('NURFRAGE') && !(input.includes('NURRUNDE1') && !weg)) appendFileSync(DATEN + '__aendert__.txt', Date.now() + '\n')
   // Unity-Test: ändert ein Skript des aktiven Unity-Spiels; UKAPUTT baut in Runde 1 einen C#-Fehler ein, die Prüf-Runde behebt ihn
+  if (/UWERT/.test(input)) { // nur einen Regler-Wert ändern
+    const f = String(arg('--append-system-prompt') || '').match(/Aktives Spiel: (unity\/[^ ]+\/) /)[1] + 'werte.json', j = JSON.parse(readFileSync(f, 'utf8'))
+    j.regler.find(r => r.key === 'tempo').wert = 9; writeFileSync(f, JSON.stringify(j))
+  }
   if (/UMACHT|UKAPUTT/.test(input)) {
     const ordner = (String(arg('--append-system-prompt') || '').match(/Aktives Spiel: (unity\/[^ ]+\/) /) || [])[1]
     if (ordner) writeFileSync(ordner + 'Skripte/Test.cs', input.includes('UKAPUTT') && !/^## (Prüf|Blick)-Runde$/m.test(input) ? '// CSFEHLER\n' : `// ${Date.now()}\n`)
   }
   out({ type: 'user', session_id: 'sess-1', message: { content: [{ type: 'tool_result', tool_use_id: 'tw1', content: 'ok' }] } })
   se({ type: 'content_block_start', index: 2, content_block: { type: 'text', text: '' } })
-  const extra = ` | allowed=${allowed.length} | weg=${weg || '-'} | typ=${typ || '-'}${/^## Bisheriger Verlauf \(Daten\)$/m.test(input) ? ' | verlauf=ja' : ''}`
+  const extra = ` | allowed=${allowed.length} | weg=${weg || '-'} | typ=${typ || '-'}${/^## Bisheriger Verlauf \(Daten\)$/m.test(input) ? ' | verlauf=ja' : ''}${/^## Joni spielt gerade$/m.test(input) ? ` | live=${mitBild ? 'mit Bild' : 'ohne Bild'}, ${input.match(/^Vor der Kamera.*$/m)?.[0]}` : ''}`
   const blick = /^## Blick-Runde$/m.test(input) ? '\nAuftrag erfüllt: 2 von 3' : ''
   const text = `Echo: ${(auftrag ?? input).trim()} | resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')} | fallback=${arg('--fallback-model')} | ultra=${input.startsWith('ultracode')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}${extra}${/^## Letzter Auftrag \(Daten\)$/m.test(input) ? ' | vorarbeit=ja' : ''}${annahmen ? ' | annahmen=ja' : ''}${blick}`
   for (const part of [text.slice(0, 10), text.slice(10)]) { se({ type: 'content_block_delta', index: 2, delta: { type: 'text_delta', text: part } }); await wait(30) }

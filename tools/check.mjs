@@ -41,7 +41,7 @@ export const MAP = [
   [/^(games\/|src\/kit\/|artifact\.json$)/, ['docs'], 'entfernte Browser-Spiele'],
   [/^(unity|tools\/unity)\//, ['unity'], 'Unity-Projekt'],
   [/^tools\/unity\/(repertoire|vorlage|vorlagen)|^tools\/unity\/(hub|editor|projekt)\.mjs$|^unity\/GameCreationHub\/Assets\/(Basis\/(Repertoire|Hub|Modelle)|Spiele)\/|^CREDITS\.md$|^docs\/(unity-api|bilder\/repertoire)/, ['repertoire'], 'Unity-Repertoire'],
-  [/^tools\/unity\/(projekt|editor|dienst|hub|cc0)\.mjs$|^tools\/unity\/(vorlage|vorlagen)\/|^tools\/(hub-server|claude-env|vorlagen|checkliste|pipeline)\.mjs$/, ['unity-dienst'], 'Unity-Spiele im Hub'],
+  [/^tools\/unity\/(projekt|editor|dienst|hub|cc0|wunsch)\.mjs$|^tools\/unity\/(vorlage|vorlagen)\/|^tools\/(hub-server|claude-env|vorlagen|checkliste|pipeline)\.mjs$/, ['unity-dienst'], 'Unity-Spiele im Hub'],
   [/^tools\/unity\/vorlagen\//, ['auftrag'], 'Texte für den Hub-Claude'],
   [/^tools\/rueckfragen\.mjs$/, ['rueckfragen', 'server', 'auftrag'], 'Rückfragen'],
   [/^tools\/checkliste\.mjs$/, ['checkliste', 'server'], 'Fertig-Checkliste'],

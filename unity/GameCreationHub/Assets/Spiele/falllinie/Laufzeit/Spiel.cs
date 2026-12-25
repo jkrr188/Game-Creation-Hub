@@ -80,6 +80,16 @@ namespace Falllinie
             if (Arg("-fotos") != null || Arg("-messen") != null || Arg("-probe") != null) AudioListener.volume = 0;
             Lade(automatik ? 0 : Mathf.Clamp(PlayerPrefs.GetInt("falllinie-strecke", 0), 0, 2)); wahl = variante;
             if (automatik || vorfuehren) { Los(); bot = new Bot(b); start = 0; hilfe = 0; }
+            else if (HubWeiter.Hole(out Verlauf da)) Fortsetzen(da);
+            if (!automatik) HubWeiter.Sichern = () => bot == null && phase == Phase.Fahrt && !b.imZiel ? new Verlauf { variante = variante, s = b.s, zeit = b.zeit, punkte = b.punkte, strafe = b.strafe, flugzeit = b.flugzeit, fahrzeit = fahrzeit, tor = b.tor, verpasst = b.verpasst, stuerze = b.stuerze, resets = b.resets } : null;
+        }
+        /// Abfahrt nach dem Neuladen (F8): an derselben Stelle aus dem Stand weiter. Zählt nicht als Bestzeit
+        [Serializable] class Verlauf { public int variante, tor, verpasst, stuerze, resets; public float s, zeit, punkte, strafe, flugzeit, fahrzeit; }
+        bool fortgesetzt;
+        void Fortsetzen(Verlauf a)
+        {
+            wahl = Mathf.Clamp(a.variante, 0, 2); Los(); fortgesetzt = true; b.Setze(Mathf.Clamp(a.s, T.Start, T.Ziel - 5), 0); b.zeit = a.zeit; b.punkte = a.punkte; b.strafe = a.strafe; b.flugzeit = a.flugzeit; b.tor = Mathf.Min(a.tor, T.Tore.Count);
+            b.verpasst = a.verpasst; b.stuerze = a.stuerze; b.resets = a.resets; fahrzeit = a.fahrzeit; vor = nun = bild = Bild(); kYaw = b.yaw; Kamera(1, true);
         }
         void Start()
         {
@@ -115,12 +125,12 @@ namespace Falllinie
             b.TorDurch += durch =>
             {
                 spur.tore.Add(fahrzeit); if (phase != Phase.Fahrt) return; klang.Glocke(durch ? 988 : 311, .5f); gut = durch; text2Zeit = 1.8f; text2 = durch ? "Tor  +150" : "Tor verpasst  +2 s";
-                int i = spur.tore.Count - 1; if (geist.Da && i < geist.tore.Count) { float d = fahrzeit - geist.tore[i]; text2 += $"   {(d < 0 ? "−" : "+")}{Mathf.Abs(d).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',')} s"; }
+                int i = spur.tore.Count - 1; if (geist.Da && !fortgesetzt && i < geist.tore.Count) { float d = fahrzeit - geist.tore[i]; text2 += $"   {(d < 0 ? "−" : "+")}{Mathf.Abs(d).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',')} s"; }
             };
             b.Ziel += Angekommen;
         }
         Stand Bild() { var s = b.Bild(); s.effekte = werte.effekte; return s; }
-        void Stelle() { b.Neustart(); spur.Leeren(); fahrzeit = rest = seitZiel = 0; vor = nun = bild = Bild(); kYaw = b.yaw; Kamera(1, true); }
+        void Stelle() { fortgesetzt = false; b.Neustart(); spur.Leeren(); fahrzeit = rest = seitZiel = 0; vor = nun = bild = Bild(); kYaw = b.yaw; Kamera(1, true); }
         void Los()
         {
             if (wahl != variante) Lade(wahl); phase = Phase.Fahrt; bot = null; pause = false; start = 3; textZeit = text2Zeit = 0; Stelle(); if (automatik) return; PlayerPrefs.SetInt("falllinie-strecke", variante); klang.Glocke(440);
@@ -129,7 +139,7 @@ namespace Falllinie
         void Angekommen()
         {
             if (phase != Phase.Fahrt) return; seitZiel = 0; klang.Glocke(1318, .8f); neueBestzeit = false; Sag("Ziel!", 2);
-            if (bot != null || automatik) return;
+            if (bot != null || automatik || fortgesetzt) return;
             neueBestzeit = Kampagne.Melde(variante, stufe, b.zeit, b.punkte); klang.Jubel(neueBestzeit ? 1 : .6f); if (neueBestzeit) { spur.Speichere(variante); }
         }
 

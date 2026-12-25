@@ -51,6 +51,32 @@ namespace Sternensprung
             stand.flip = -1;
             Waehle(start);
             if (HubPruefung.Aktiv) Vorspielen();
+            else if (HubWeiter.Hole(out Verlauf da) && Array.FindIndex(level, l => l.id == da.level) is >= 0 and var bei) Fortsetzen(bei, da);
+            if (!Pruefung) HubWeiter.Sichern = Verlaufen;
+        }
+        /// Lauf nach dem Neuladen (F8): am letzten Halt weiter, mit allem Gesammelten. Zählt nicht als Bestzeit
+        [Serializable] class Verlauf { public string level; public Vector3 halt; public float gier, zeit; public int checkpoint, stuerze; public int[] geholt; }
+        Vector3 halt;
+        object Verlaufen()
+        {
+            if (phase != Phase.Lauf || lauf.fertig || vorspiel != null) return null;
+            var geholt = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < lauf.funde.Count; i++) if (lauf.funde[i].weg) geholt.Add(i);
+            return new Verlauf { level = level[nr].id, halt = halt, gier = lauf.held.gier, zeit = lauf.zeit, checkpoint = lauf.checkpoint, stuerze = lauf.stuerze, geholt = geholt.ToArray() };
+        }
+        void Fortsetzen(int i, Verlauf a)
+        {
+            Waehle(i); Los(); wertbar = false;
+            // Fahrende Plattformen dorthin bringen, wo sie waren, sonst steht Pip in der Luft
+            for (float t = 0; t < Mathf.Min(a.zeit, 600); t += Held.DT) lauf.welt.Schritt(Held.DT, werte.plattformTempo);
+            foreach (int k in a.geholt ?? new int[0])
+            {
+                if (k >= lauf.funde.Count) continue;
+                var f = lauf.funde[k]; f.weg = true; f.t = 9;
+                if (f.stern) lauf.sterne++; else lauf.muenzen++;
+            }
+            lauf.zeit = a.zeit; lauf.stuerze = a.stuerze; lauf.checkpoint = Mathf.Min(a.checkpoint, lauf.checkpoints.Count - 1); lauf.schutz = 1.5f;
+            lauf.held.Setze(a.halt + Vector3.up * .1f, a.gier); halt = a.halt; vorPos = lauf.held.pos; vorGier = altGier = a.gier; sicht.Springe(a.gier);
         }
         void Start() => Probelauf();
         void OnDestroy() => HubWerte.Geaendert -= HubNeu;
@@ -81,7 +107,7 @@ namespace Sternensprung
             bestzeit = Pruefung ? -1 : PlayerPrefs.GetFloat(Merk(nr, "best"), -1);
             geist = Pruefung ? null : LadeGeist();
             spur = new Geist();
-            vorPos = lauf.held.pos; vorGier = altGier = lauf.held.gier; vorHub = 0;
+            halt = vorPos = lauf.held.pos; vorGier = altGier = lauf.held.gier; vorHub = 0;
             sicht.Springe(level[nr].startGier * Mathf.Deg2Rad);
             pause = false; rest = 0; zeitlupe = 1; zeitlupeRest = stoppRest = ruettel = 0; ergebnisZeit = 0; textZeit = 0; hinweis = 9; vorspiel = null; raketen = 0;
             wertbar = werte.Wertung();
@@ -259,7 +285,7 @@ namespace Sternensprung
             vorPos = h.pos; vorGier = h.gier; vorHub = h.hub;
             if (vorspiel != null) { ein = vorspielBei < vorspiel.Count ? vorspiel[vorspielBei++] : default; }
             if (phase == Phase.Lauf && !lauf.fertig && Mathf.RoundToInt(lauf.zeit / Held.DT) % Geist.JE == 0) spur.Merke(h);
-            lauf.Schritt(ein, zurueckTaste);
+            lauf.Schritt(ein, zurueckTaste); if (lauf.held.amBoden && !lauf.tot) halt = lauf.held.pos;
             ein.springen = ein.dash = ein.stampfen = false; zurueckTaste = false;
             sicht.gier += h.mitgedreht * .85f;
             if (h.stoss != 0) { stand.squash += h.stoss; h.stoss = 0; }

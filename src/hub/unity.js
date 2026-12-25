@@ -113,7 +113,7 @@ export function starteUnity({ slug, game, games, rows, hud, stand: anfang, app }
     if (meldung) return [meldung, 'fehler']
     if (daten.bereit === false) return [daten.grund || 'Unity ist auf diesem Rechner noch nicht eingerichtet.', 'fehler']
     if (job?.game === slug) return [job.text || { bauen: 'Wird gebaut', szene: 'Szene wird angelegt', pruefen: 'Wird geprüft' }[job.art] || 'Unity arbeitet', 'laeuft', job.seit]
-    if (stand.laeuft) return ['Läuft in eigenem Fenster', 'ok']
+    if (stand.laeuft) return ['Läuft in eigenem Fenster' + (stand.f8 ? ' · F8 im Spiel: Wunsch an Claude' : ''), 'ok']
     if (stand.fehler) return [stand.fehler, 'fehler']
     if (job) return [`Unity arbeitet gerade an „${nameVon(job.game)}“`, 'laeuft', job.seit]
     if (!stand.gebaut) return ['Noch nicht gebaut. „Spielen“ baut es zuerst, beim ersten Mal dauert das länger.', '']
