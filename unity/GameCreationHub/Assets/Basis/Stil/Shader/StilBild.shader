@@ -97,8 +97,8 @@ Shader "Hidden/Basis/StilBild"
         aus += c * smoothstep(.55, .95, l) * .6 + strich * (scharf * .95 + schein * .5) * ruhig;
         // Was selbst leuchtet, behält seine Farbe, ohne den Weißanteil der hellen Belichtung: Leuchtspuren, Feuer, Lampen
         float hoch = max(1e-3, max(c.r, max(c.g, c.b))), tief = min(c.r, min(c.g, c.b));
-        // Sonnige rote Erde ist auch satt und hell, soll aber nicht glitzern: Orange zählt nur schwach
-        float erde = step(c.b, c.g) * smoothstep(.2, .3, c.g / hoch) * (1 - smoothstep(.62, .74, c.g / hoch));
+        // Sonnige Erde und Sand sind auch satt und hell, sollen aber nicht glitzern: Warme Farben zählen nur, wenn sie gleißend hell sind wie Lichtbahnen und Leuchtkanten
+        float erde = step(c.b, c.g) * step(c.g, c.r) * smoothstep(.2, .3, c.g / hoch) * (1 - smoothstep(.88, .97, hoch));
         aus = lerp(aus, saturate(c - tief * .93) * 1.5, _StilNeon.y * (1 - .75 * erde) * smoothstep(.65, .92, hoch) * smoothstep(.25, .5, (hoch - tief) / max(hoch, 1e-3)));
         // Heller Tageshimmel wird Nacht, die Wolken bleiben als violetter Schimmer, ferne Berge als Umriss davor
         float himmel = _StilNeon.z * max(step(_ProjectionParams.z * .95, weit), .8 * smoothstep(150, 500, weit));
