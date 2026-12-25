@@ -44,6 +44,8 @@ namespace Mx
         /// Sekunden hinter (+) oder vor (−) dem Geist: Wann war er an derselben Stelle?
         public float Abstand(float prog, float t)
         {
+            // Nach dem Zurücksetzen steht man weiter hinten als vorher
+            while (zeiger > 0 && bahn[zeiger][BREITE - 1] > prog) zeiger--;
             while (zeiger < bahn.Count - 2 && bahn[zeiger + 1][BREITE - 1] < prog) zeiger++;
             float p0 = bahn[zeiger][BREITE - 1], p1 = bahn[zeiger + 1][BREITE - 1];
             float teil = p1 - p0 > .01f ? Math.Clamp((prog - p0) / (p1 - p0), 0, 1) : 0;

@@ -31,6 +31,8 @@ namespace Mx
         Rennen rennen;
         Wertung wertung;
         List<Rang> rangliste;
+        /// Sekunden, bis die Rangliste neu gelesen wird: Die anderen fahren noch ins Ziel
+        float listeAlt;
         bool rekord;
         Lauf naechstes, neuOffen;
 
@@ -81,6 +83,11 @@ namespace Mx
         {
             auf = Mathf.Min(1, auf + dt * 5);
             frisch = false;
+            if (seite == Seite.Ergebnis && rangliste != null && (listeAlt += dt) > .5f)
+            {
+                listeAlt = 0;
+                rangliste = rennen.Rangliste();
+            }
             switch (seite)
             {
                 case Seite.Start: Titel(); break;
@@ -141,7 +148,7 @@ namespace Mx
             Einzelheiten(new Rect(X + 740, 74, Mathf.Min(B - X - 740 - 90, 900), 860));
             Hinweis("Hoch und runter wählt das Event, links und rechts die Stufe, Enter startet, Esc zurück");
         }
-        static string Warum(Lauf l, bool da) => !da ? "Strecke fehlt in diesem Programm" : $"Erst {Kampagne.Alle[Mathf.Max(0, Kampagne.Nummer(l) - 1)].name} schaffen";
+        string Warum(Lauf l, bool da) => !da ? "Strecke fehlt in diesem Programm" : $"Erst {stand.Vorgaenger(l)?.name} schaffen";
         void Zeile(Lauf l, int nr, Rect r)
         {
             bool da = spielbar(l.strecke), offen = da && stand.Offen(l);

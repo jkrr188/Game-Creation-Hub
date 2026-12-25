@@ -78,8 +78,8 @@ Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __V
 
 | Name | Prüft |
 |---|---|
-| `fahrtest` | Motocross: Sprünge, Whips, Tastatur; Abschnitt `FELD`: Rennen gegen fünf Gegner je Strecke und Stufe (`-- feld [heide]` nur dieser Teil) |
-| `mxtest` | Motocross: Karriere, Wertung, Freischaltung, Rennen, K.O., Sturmfront, Geist |
+| `fahrtest` | Motocross: Sprünge, Whips, Tastatur; Abschnitt `FELD`: Rennen gegen fünf Gegner je Strecke und Stufe (`-- feld [heide]` nur dieser Teil, `-- alles grube` bzw. `wald` = Fahrtest auf einer anderen Strecke) |
+| `mxtest` | Motocross: Karriere, Wertung, Freischaltung und alle Modi; dazu ganze Abläufe mit dem echten `Motocross.cs` auf einer nachgebauten Unity-Bühne (Menü, Szenenwechsel, Pause, Neustart, Schalter, kaputter Spielstand). `-- spass [grube,ko] [rookie]` misst, wie schwer jedes Event für verschieden gute Fahrer ist |
 | `rallyetest` | Rallye: Bots und Tastatur-Fahrer auf allen drei Prüfungen |
 | `mtbtest` | MTB: Linie, Sprünge, Pumpen, Bremsen |
 | `kampftest` | Ego-Shooter: Verhalten der Gegner, Mission 1 gegen einen Bot; mit `-- alles` auch m2–m6, Straßenrausch und Combos |

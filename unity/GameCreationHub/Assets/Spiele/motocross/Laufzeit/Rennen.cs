@@ -149,7 +149,7 @@ namespace Mx
         int Platz()
         {
             int n = 1;
-            foreach (var r in feld.alle) if (!r.raus && (r.imZiel || r.b.prog > b.prog)) n++;
+            foreach (var r in feld.alle) if (!r.raus && (r.imZiel && r.zielzeit < zeit || r.b.prog > b.prog)) n++; // im selben Schritt über die Linie: Es zählt, wer weiter ist
             return n;
         }
 
@@ -231,9 +231,8 @@ namespace Mx
                 string t = r.raus ? $"raus in Runde {rausIn[r]}" : r.imZiel ? Wertung.Uhr(r.zielzeit, 2) : ko ? "weiter" : "noch unterwegs";
                 o.Add(new Rang { rivale = r, name = r.name, nummer = r.nummer, farbe = r.farbe, zeit = t });
             }
-            // Der Spieler steht vorn in der Liste und rückt auf seinen Platz
-            int nach = 0;
-            foreach (var r in andere) if (!r.raus && (r.imZiel ? r.zielzeit < zeit : r.b.prog > b.prog || verloren)) nach++;
+            // Der Spieler steht vorn in der Liste und rückt auf seinen Platz. Im Ziel zählt der gewertete, nicht wo er danach ausrollt
+            int nach = (ergebnis?.platz ?? Platz()) - 1;
             var ich = o[0];
             o.RemoveAt(0);
             o.Insert(Mathf.Min(nach, o.Count), ich);
