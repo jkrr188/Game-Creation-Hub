@@ -182,7 +182,7 @@ public static class MotocrossOrt
     /// Vorlagen für Natur.cs. Reihenfolge der Formen wie in Bewuchs.Grube() und Bewuchs.Waldkessel() beschrieben
     public static void Vorlagen(Natur n)
     {
-        Directory.CreateDirectory(Ordner); AssetDatabase.Refresh(); if (Park) { MotocrossPark.Vorlagen(n); return; }
+        MotocrossBau.Ordner(Ordner); if (Park) { MotocrossPark.Vorlagen(n); return; }
         if (Grube)
         {
             var kiefer = Sorten("rep:kiefer_gross", KIEFER, true); var fels = Sorten("rep:fels_trocken", new float[] { 20, 45, 90, 200 }, true, new Color(1.08f, .70f, .52f)); var rot = new Color(1.14f, .70f, .50f);

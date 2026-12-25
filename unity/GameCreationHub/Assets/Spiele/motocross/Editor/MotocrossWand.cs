@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 /// Geschichtete Lehmwände der Roten Grube. Das Gelände selbst ist dort fast senkrecht und würde die Textur verziehen,
@@ -37,12 +38,16 @@ public static class MotocrossWand
         }
         for (int st = 0; st < Grubenkern.STUFEN.Length; st++)
         {
-            float u = 0; Stueck s = null; bool alt = false; Vector2 vorher = default;
+            float u = 0; Stueck s = null; bool alt = false; Vector2 vorher = default; int stufe = st; var grenzen = new (float von, float bis)[strahl.Count];
+            Parallel.For(0, strahl.Count, i =>
+            {
+                var r = strahl[i]; float Hinter(float t) { float x = r.x + r.nx * t, z = r.z + r.nz * t; return g.HinterFuss(x, z) - g.Stufe(stufe, x, z); }
+                float Finde(float ziel) { float t = Grubenkern.ABSTAND - 4; while (t < 90 && Hinter(t) < ziel) t += .5f; float a = t - .5f, b = t; for (int k = 0; k < 7; k++) { float m = (a + b) / 2; if (Hinter(m) < ziel) a = m; else b = m; } return b; }
+                float a0 = Finde(-.45f); grenzen[i] = (a0, Mathf.Max(a0 + 1, Finde(Grubenkern.STEIL + .55f)));
+            });
             for (int i = 0; i <= strahl.Count; i++)
             {
-                var r = strahl[i % strahl.Count]; float Hinter(float t) { float x = r.x + r.nx * t, z = r.z + r.nz * t; return g.HinterFuss(x, z) - g.Stufe(st, x, z); }
-                float Finde(float ziel) { float t = Grubenkern.ABSTAND - 4; while (t < 90 && Hinter(t) < ziel) t += .5f; float a = t - .5f, b = t; for (int k = 0; k < 7; k++) { float m = (a + b) / 2; if (Hinter(m) < ziel) a = m; else b = m; } return b; }
-                float von = Finde(-.45f), bis = Mathf.Max(von + 1, Finde(Grubenkern.STEIL + .55f)); float px = r.x + r.nx * von, pz = r.z + r.nz * von; bool gut = bis < 89 && Drin(px, pz) && Drin(r.x + r.nx * bis, r.z + r.nz * bis);
+                var r = strahl[i % strahl.Count]; var (von, bis) = grenzen[i % strahl.Count]; float px = r.x + r.nx * von, pz = r.z + r.nz * von; bool gut = bis < 89 && Drin(px, pz) && Drin(r.x + r.nx * bis, r.z + r.nz * bis);
                 if (i > 0) u += Mathf.Min(4, Mathf.Sqrt((px - vorher.x) * (px - vorher.x) + (pz - vorher.y) * (pz - vorher.y))); vorher = new(px, pz); if (!gut) { alt = false; continue; }
                 if (s == null || u - s.uv[0].x * KACHEL > LANG) { var neu = new Stueck(); if (alt) for (int k = 0; k < REIHEN; k++) { neu.v.Add(s.v[s.v.Count - REIHEN + k]); neu.uv.Add(s.uv[s.uv.Count - REIHEN + k]); } o.Add(s = neu); }
                 int c = s.v.Count; for (int k = 0; k < REIHEN; k++)

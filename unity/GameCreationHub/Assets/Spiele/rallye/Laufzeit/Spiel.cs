@@ -13,7 +13,7 @@ namespace Rallye
     {
         enum Phase { Menue, Countdown, Fahrt, Ergebnis }
         public int variante; public Camera kamera; public Wagen wagen, geistWagen; public Wagenklang klang; public string[] szenen = new string[0];
-        public WagenWerte werte = new();
+        [NonSerialized] public WagenWerte werte = new(); // nicht in die Szene speichern, sonst gälten geänderte Vorgaben erst nach dem nächsten Szenenbau
 
         Strecke T; Fahrwerk f; Bot bot; Ansagen ansagen; Beifahrer beifahrer; Sicht sicht; Tempoplan plan; Phase phase; Stand vor = Stand.Neu(), nun = Stand.Neu(), bild = Stand.Neu();
         float rest, start, textZeit, textZeit2, hilfe = 10, uhr, menueUhr, ruettel, imZielSeit; bool pause, regler, foto, resetTaste, wertbar; string text = "", text2 = ""; Color textFarbe = Color.white; Steuer ein; Func<Steuer, Steuer> eingriff;

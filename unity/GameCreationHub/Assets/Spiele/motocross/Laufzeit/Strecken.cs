@@ -109,7 +109,7 @@ public partial class Streckenplan
 /// Gelände unter und neben einer Strecke. Neu() bekommt in jedem Planungsdurchgang den Verlauf, danach fragen alle nur noch Höhen ab
 public abstract class Gelaendekern
 {
-    protected Punkt[] pts; protected float cx, cz; float[] hx, hz; // hx, hz = Hülle: das kleinste Vieleck ohne Dellen um die ganze Strecke
+    protected Punkt[] pts; protected float cx, cz; float[] hx, hz, kx, kz, kl; // hx, hz = Hülle: das kleinste Vieleck ohne Dellen um die ganze Strecke; kx, kz, kl = ihre Kanten und deren Länge
     public virtual void Neu(Punkt[] p, float W, string id)
     {
         pts = p; var q = p.Where((_, i) => i % 6 == 0).OrderBy(a => a.x).ThenBy(a => a.z).ToArray(); var h = new List<Punkt>();
@@ -123,15 +123,16 @@ public abstract class Gelaendekern
             h.RemoveAt(h.Count - 1);
         }
         hx = h.Select(a => a.x).ToArray(); hz = h.Select(a => a.z).ToArray(); cx = (hx.Min() + hx.Max()) / 2; cz = (hz.Min() + hz.Max()) / 2;
+        int n = hx.Length; kx = new float[n]; kz = new float[n]; kl = new float[n]; for (int i = 0; i < n; i++) { int j = (i + 1) % n; kx[i] = hx[j] - hx[i]; kz[i] = hz[j] - hz[i]; kl[i] = Mathf.Sqrt(kx[i] * kx[i] + kz[i] * kz[i]); }
     }
     /// Abstand zur Hülle in Metern: außen positiv, innen negativ
     public float Huelle(float x, float z)
     {
-        float d = 1e9f, tief = -1e9f; int n = hx.Length;
-        for (int i = 0; i < n; i++)
+        float d = 1e9f, tief = -1e9f; float[] X = hx, Z = hz, KX = kx, KZ = kz, KL = kl; // läuft für jede Zelle des Geländes: Kanten fertig gerechnet, keine Hilfsaufrufe
+        for (int i = 0; i < X.Length; i++)
         {
-            int j = (i + 1) % n; float ex = hx[j] - hx[i], ez = hz[j] - hz[i], px = x - hx[i], pz = z - hz[i], l = Mathf.Sqrt(ex * ex + ez * ez), t = Mathf.Clamp01((px * ex + pz * ez) / (l * l));
-            float ax = px - ex * t, az = pz - ez * t; d = Mathf.Min(d, ax * ax + az * az); tief = Mathf.Max(tief, (px * ez - pz * ex) / l); // Hülle läuft gegen den Uhrzeiger
+            float ex = KX[i], ez = KZ[i], px = x - X[i], pz = z - Z[i], l = KL[i], t = (px * ex + pz * ez) / (l * l); if (t < 0) t = 0; else if (t > 1) t = 1;
+            float ax = px - ex * t, az = pz - ez * t, q = ax * ax + az * az, s = (px * ez - pz * ex) / l; if (q < d) d = q; if (s > tief) tief = s; // Hülle läuft gegen den Uhrzeiger
         }
         return tief > 0 ? Mathf.Sqrt(d) : -Mathf.Sqrt(d);
     }
@@ -141,7 +142,7 @@ public abstract class Gelaendekern
         int n = hx.Length; (float x, float z) N(int i) { i %= n; int j = (i + 1) % n; float ex = hx[j] - hx[i], ez = hz[j] - hz[i], l = Mathf.Sqrt(ex * ex + ez * ez); return (ez / l, -ex / l); }
         for (int i = 0; i < n; i++) { int j = (i + 1) % n; var (nx, nz) = N(i); var (mx, mz) = N(i + 1); yield return (new(hx[i], hz[i]), new(hx[j], hz[j]), nx, nz, mx, mz); }
     }
-    public float ZurStrecke(float x, float z) { float d = 1e9f; for (int i = 0; i < pts.Length; i += 4) { float dx = x - pts[i].x, dz = z - pts[i].z; d = Mathf.Min(d, dx * dx + dz * dz); } return Mathf.Sqrt(d); }
+    public float ZurStrecke(float x, float z) { float d = 1e9f; for (int i = 0; i < pts.Length; i += 4) { float dx = x - pts[i].x, dz = z - pts[i].z, q = dx * dx + dz * dz; if (q < d) d = q; } return Mathf.Sqrt(d); }
     protected static float Weich(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
     /// Höhe unter der Strecke und ringsum
     public abstract float Grund(float x, float z);

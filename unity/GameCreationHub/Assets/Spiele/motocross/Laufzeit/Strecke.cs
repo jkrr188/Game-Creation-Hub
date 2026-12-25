@@ -8,7 +8,7 @@ using UnityEngine;
 [Serializable] public class MotorradWerte
 {
     public float spitze = 40, leistung = 23, gas = .9f, bremse = 22, lenkung = 1.6f, grip = 16, schwerkraft = 9.81f, luftNicken = 15, luftDrehen = 8.5f, landehilfe = 3.2f, gewicht = 175, sicht = 72, effekte = .6f; // die letzten zwei nur für die Ego-Sicht
-    // ---- Charakter des Motors (setzt das gewählte Bike, siehe Mx.Bikes in Kampagne.cs). Grundstellung = 450er Viertakter, für den die Strecken geplant sind ----
+    // ---- Charakter des Motors (setzt das gewählte Bike, siehe Mx.Bikes in Bikes.cs). Grundstellung = 450er Viertakter, für den die Strecken geplant sind ----
     public MotorArt motor = MotorArt.Viertakt;
     /// Höchsttempo je Gang in m/s, Platz 0 bleibt leer
     public float[] gaenge = { 0, 10, 16, 23, 30, 37, 48 };
@@ -170,13 +170,16 @@ public class Strecke
     {
         var neig = Mittel(i => -Mathf.Clamp(pts[i].k * 20, -bank, bank), 24); var weich = Mittel(i => neig[i], 20); neig = weich; // Querneigung langsam auf- und abbauen, sonst hebt man am Kurvenausgang ab
         nah = new int[FELD * FELD]; Array.Fill(nah, -1); var best = new float[FELD * FELD]; Array.Fill(best, 1e9f); int R = Mathf.CeilToInt((W + SEITE) / RASTER);
-        for (int i = 0; i < N; i++)
+        const int BAND = 16; Parallel.For(0, (FELD + BAND - 1) / BAND, b => // streifenweise: Jeder Streifen sieht die Punkte in derselben Reihenfolge, so gewinnt überall derselbe
         {
-            var p = pts[i]; int cx = Mathf.RoundToInt((p.x - x0) / RASTER), cz = Mathf.RoundToInt((p.z - z0) / RASTER);
-            for (int iz = cz - R; iz <= cz + R; iz++) for (int ix = cx - R; ix <= cx + R; ix++) { float dx = ix * RASTER + x0 - p.x, dz = iz * RASTER + z0 - p.z, q = dx * dx + dz * dz; int k = iz * FELD + ix; if (q < best[k]) { best[k] = q; nah[k] = i; } }
-        }
+            int von = b * BAND, bis = Mathf.Min(FELD, von + BAND) - 1; for (int i = 0; i < N; i++)
+            {
+                var p = pts[i]; int cx = Mathf.RoundToInt((p.x - x0) / RASTER), cz = Mathf.RoundToInt((p.z - z0) / RASTER); if (cz + R < von || cz - R > bis) continue;
+                for (int iz = Mathf.Max(von, cz - R); iz <= Mathf.Min(bis, cz + R); iz++) for (int ix = cx - R; ix <= cx + R; ix++) { float dx = ix * RASTER + x0 - p.x, dz = iz * RASTER + z0 - p.z, q = dx * dx + dz * dz; int k = iz * FELD + ix; if (q < best[k]) { best[k] = q; nah[k] = i; } }
+            }
+        });
         H = new float[FELD, FELD]; F = new float[FELD, FELD]; lat = new float[FELD * FELD]; erde = new float[FELD * FELD];
-        for (int iz = 0; iz < FELD; iz++) for (int ix = 0; ix < FELD; ix++)
+        Parallel.For(0, FELD, iz => { for (int ix = 0; ix < FELD; ix++)
         {
             int k = iz * FELD + ix, i = nah[k]; float X = ix * RASTER + x0, Z = iz * RASTER + z0, amb = Grund(X, Z), huegel = vorlage.kern != null ? vorlage.kern.Huegel(X, Z) : .32f * (5.5f * Mathf.Sin(X * .0105f + 1.3f) * Mathf.Cos(Z * .0125f - .4f) + 2.4f * Mathf.Sin(X * .026f + Z * .019f) + 3);
             F[iz, ix] = H[iz, ix] = amb + huegel; lat[k] = 999; if (i < 0) continue;
@@ -186,7 +189,7 @@ public class Strecke
             float aussen = Mathf.Clamp01(Mathf.Sign(ne) * q / W), lippe = Mathf.Abs(ne) * steilrand * Weich(.35f, 1.05f, aussen); // Anlieger: außen steiler werdende Wand
             float fs = fh * (1 - Weich(W - .2f, W + 1.4f + fh * .85f, ad)), w = Weich(W, W + SEITE, ad); H[iz, ix] = h + (amb - h) * w + lippe * (1 - Weich(W + 1.2f, W + 8, ad)) + fs + hp; F[iz, ix] = H[iz, ix] - (f?.art == "wellen" ? fs * f.schluck : 0); lat[k] = ad;
             erde[k] = Mathf.Max(1 - Weich(W, W + 2.5f, ad), Mathf.Max(Mathf.Clamp01(fs / .4f), Mathf.Clamp01((H[iz, ix] - fs - hp - amb - .6f) / 1.5f)));
-        }
+        } });
     }
 
     // ---------- Freeride-Park ----------
@@ -216,12 +219,12 @@ public class Strecke
     bool[] Besetzt()
     {
         var zu = new bool[pts.Length]; const int G = 3;
-        foreach (var l in linien) for (int i = l.ab; i < l.bis; i += G)
+        foreach (var l in linien) Parallel.For(0, (l.bis - l.ab + G - 1) / G, nr =>
         {
-            var p = pts[i]; bool da = false; foreach (var q in Parkkern.PLAETZE) da |= (p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z) < (q.r + 7) * (q.r + 7);
+            int i = l.ab + nr * G; var p = pts[i]; bool da = false; foreach (var q in Parkkern.PLAETZE) da |= (p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z) < (q.r + 7) * (q.r + 7);
             foreach (var o in linien) { if (da || o == l) continue; float r = l.Breite + o.Breite + 6; for (int j = o.ab; j < o.bis; j += G) { float dx = pts[j].x - p.x, dz = pts[j].z - p.z; if (dx * dx + dz * dz < r * r) { da = true; break; } } }
             if (da) for (int j = i; j < Mathf.Min(l.bis, i + G); j++) zu[j] = true;
-        }
+        });
         return zu;
     }
     void Bestuecke(Linie l, bool[] zu)

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -52,7 +53,7 @@ public static class MotocrossNatur
     /// Sichtbare Höhe im Bild, ab der die nächste Stufe kommt (lodBias 1,5): eine 19-m-Fichte ist bei 0,50 rund 50 m, bei 0,19 rund 130 m weg
     public static void Vorlagen(Natur n)
     {
-        System.IO.Directory.CreateDirectory(Aus); AssetDatabase.Refresh(); var nah = new List<GameObject>(); var fern = new List<GameObject>();
+        MotocrossBau.Ordner(Aus); var nah = new List<GameObject>(); var fern = new List<GameObject>();
         foreach (var b in BAEUME)
         {
             var t = Lies("fichten", b); (Mesh, Material[], float) S(int i, float bis) { if (!t.TryGetValue($"{b}_LOD{i}", out var f)) { Debug.LogError($"NATUR Stufe fehlt: {b}_LOD{i} (vorhanden: {string.Join(", ", t.Keys)})"); f = t.Values.First(); } return (Back(f, $"{b}_{i}", Fuss.Ursprung), Stoff(f, x => x.StartsWith("fichte_stamm") ? b + "_stamm" : x), bis); }
@@ -75,18 +76,18 @@ public static class MotocrossNatur
     /// Gras, hohes Gras am Waldrand und Löwenzahn als Gelände-Details. offen(x, z) = Anteil Wiese 0…1 (0 = Erde)
     public static void Gras(TerrainData d, Strecke T, Bewuchs plan, System.Func<float, float, float> offen)
     {
-        System.IO.Directory.CreateDirectory(Aus); AssetDatabase.Refresh(); var w = Lies("gras_wiese"); var h = Lies("gras_hoch"); var l = Lies("loewenzahn", "loewenzahn_a"); foreach (var (k, v) in Lies("loewenzahn", "loewenzahn_c")) l[k] = v; const string g1 = "grass_medium_01_", g2 = "grass_medium_02_";
+        MotocrossBau.Ordner(Aus); var w = Lies("gras_wiese"); var h = Lies("gras_hoch"); var l = Lies("loewenzahn", "loewenzahn_a"); foreach (var (k, v) in Lies("loewenzahn", "loewenzahn_c")) l[k] = v; const string g1 = "grass_medium_01_", g2 = "grass_medium_02_";
         DetailPrototype D(string n, Mesh m, string stoff, float min, float max) => new() { prototype = Einfach(n, m, Stoffe.Hol(stoff)), usePrototypeMesh = true, useInstancing = true, renderMode = DetailRenderMode.VertexLit, minWidth = min, maxWidth = max, minHeight = min * .85f, maxHeight = max * 1.1f, noiseSpread = .12f, healthyColor = Color.white, dryColor = Color.white, alignToGround = .8f, positionJitter = 1 };
         int A = T.frei ? 2048 : 1024; d.SetDetailScatterMode(DetailScatterMode.InstanceCountMode); d.SetDetailResolution(A, 16); d.detailPrototypes = new[]
         {
             D("gras_1", Bueschel("gras_1", w, 1, .34f, (g1 + "tall_a", 1, 1), (g1 + "tall_b", 1, 1), (g1 + "tiny_a", 5, 1.5f), (g1 + "tiny_f", 5, 1.6f)), "gras_wiese", .8f, 1.35f), D("gras_2", Bueschel("gras_2", w, 2, .34f, (g1 + "tall_c", 2, 1), (g1 + "tiny_a", 4, 1.7f), (g1 + "tiny_e", 6, 1.5f)), "gras_wiese", .8f, 1.35f),
             D("gras_hoch", Bueschel("gras_hoch", h, 3, .25f, (g2 + "c", 1, 1.3f), (g2 + "a", 1, 1.6f)), "gras_hoch", .9f, 1.6f), D("loewenzahn", Bueschel("loewenzahn", l, 4, .3f, ("dandelion_01_a_LOD2", 1, 1), ("dandelion_01_c_LOD2", 1, 1)), "loewenzahn", .8f, 1.2f),
         };
-        var a = Enumerable.Range(0, 4).Select(_ => new int[A, A]).ToArray(); int[] summe = new int[4]; for (int j = 0; j < A; j++) for (int i = 0; i < A; i++)
+        var a = Enumerable.Range(0, 4).Select(_ => new int[A, A]).ToArray(); var zahl = new int[A, 4]; Parallel.For(0, A, j => { for (int i = 0; i < A; i++)
         {
-            float x = T.x0 + (i + .5f) * .5f, z = T.z0 + (j + .5f) * .5f, frei = T.lat[T.Zelle(x, z)] - T.W, o = offen(x, z) * (1 - .8f * Mathf.Clamp01((plan.Wald(x, z) - .4f) * 3)); if (frei < .5f || o < .05f) continue; float p = Bewuchs.Zahl(i, j, 51), q = Bewuchs.Zahl(i, j, 52), dicht = Mathf.Clamp01(.35f + (Bewuchs.Rausch(x * .16f, z * .16f, 6) - .3f) * 1.6f);
-            void Setz(int k) { a[k][j, i] = 1; summe[k]++; } if (p < o * dicht * .85f) Setz(q < .5f ? 0 : 1); if (Bewuchs.Zahl(i, j, 53) < o * (.02f + .28f * Mathf.Clamp01((Bewuchs.Rausch(x * .05f, z * .05f, 7) - .55f) * 6))) Setz(2); if (Bewuchs.Zahl(i, j, 54) < o * .07f * Mathf.Clamp01((Bewuchs.Rausch(x * .06f, z * .06f, 8) - .5f) * 6)) Setz(3);
-        }
-        for (int k = 0; k < 4; k++) d.SetDetailLayer(0, 0, k, a[k]); Debug.Log($"NATUR Gras: {string.Join(" / ", summe)} Büschel");
+            float x = T.x0 + (i + .5f) * .5f, z = T.z0 + (j + .5f) * .5f, frei = T.lat[T.Zelle(x, z)] - T.W, o = offen(x, z); if (frei < .5f || o < .05f) continue; o *= 1 - .8f * Mathf.Clamp01((plan.Wald(x, z) - .4f) * 3); if (o < .05f) continue; float p = Bewuchs.Zahl(i, j, 51), q = Bewuchs.Zahl(i, j, 52), dicht = Mathf.Clamp01(.35f + (Bewuchs.Rausch(x * .16f, z * .16f, 6) - .3f) * 1.6f);
+            void Setz(int k) { a[k][j, i] = 1; zahl[j, k]++; } if (p < o * dicht * .85f) Setz(q < .5f ? 0 : 1); if (Bewuchs.Zahl(i, j, 53) < o * (.02f + .28f * Mathf.Clamp01((Bewuchs.Rausch(x * .05f, z * .05f, 7) - .55f) * 6))) Setz(2); if (Bewuchs.Zahl(i, j, 54) < o * .07f * Mathf.Clamp01((Bewuchs.Rausch(x * .06f, z * .06f, 8) - .5f) * 6)) Setz(3);
+        } });
+        var summe = Enumerable.Range(0, 4).Select(k => Enumerable.Range(0, A).Sum(j => zahl[j, k])); for (int k = 0; k < 4; k++) d.SetDetailLayer(0, 0, k, a[k]); Debug.Log($"NATUR Gras: {string.Join(" / ", summe)} Büschel");
     }
 }

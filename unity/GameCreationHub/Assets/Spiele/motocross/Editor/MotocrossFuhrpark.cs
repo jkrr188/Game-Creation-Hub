@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Mx;
 using UnityEditor;
 using UnityEngine;
@@ -114,7 +115,7 @@ public static class MotocrossFuhrpark
         Stoffe.Glatt("guss", "#77787a", .50f, 1); Stoffe.Glatt("topfalu", "#a6a8aa", .60f, 1); Stoffe.Glatt("titan", "#8d8279", .70f, 1); Stoffe.Glatt("russ", "#0b0b0b", .15f); Stoffe.Glatt("schlauch", "#141518", .45f); Stoffe.Glatt("rohstahl", "#7c7369", .58f, 1); Stoffe.Glatt("anlauf", "#6b4f63", .66f, 1); Stoffe.Glatt("topfschwarz", "#1c1d20", .62f, .6f); Stoffe.Glatt("magnesium", "#4b4a45", .5f, .9f); Stoffe.Glatt("kabel", "#ff6a00", .55f);
         var strom = Bikes.Finde("volt"); Stoffe.Glatt("leuchtband", strom.akzent, .5f, 0, x => Stoffe.Leuchtet(x, Stoffe.Hex(strom.akzent).linear, 9000)); Dreckig("akku", "#2c3036", .6f);
         MotocrossBau.Teilchen("qualm", new Color(.70f, .75f, .84f, .20f), (Texture2D)Stoffe.Hol("staub").GetTexture("_BaseColorMap"));
-        var text = MotocrossPark.Schrift(Bikes.Alle.Select(b => b.name.ToUpperInvariant().Replace(" ", "  ")).Concat(Bikes.Alle.Select(Nummer)).ToArray(), 1, 11, TEXT_B, 40, TEXT_B - 80, .999f);
+        var schrift = new Lazy<byte[]>(() => MotocrossPark.Schrift(Bikes.Alle.Select(b => b.name.ToUpperInvariant().Replace(" ", "  ")).Concat(Bikes.Alle.Select(Nummer)).ToArray(), 1, 11, TEXT_B, 40, TEXT_B - 80, .999f)); // erst, wenn wirklich ein Bild fehlt
         for (int i = 0; i < Bikes.Alle.Length; i++)
         {
             var b = Bikes.Alle[i]; string v = $"bike_{b.id}_";
@@ -124,8 +125,8 @@ public static class MotocrossFuhrpark
                 Dreckig(v + "lack", b.farbe, .74f); bool farbig = Stoffe.Hex(b.rahmen).maxColorComponent > .9f; Stoffe.Glatt(v + "rahmen", b.rahmen, .7f, farbig ? 0 : 1); Stoffe.Glatt(v + "gabel", b.gabel, .74f, 1); if (b.felge != Bikes.Standard.felge) Stoffe.Glatt(v + "felge", b.felge, .62f, b.motor == MotorArt.Elektro ? .3f : 1);
             }
             if (b.schild != Bikes.Standard.schild) { var t = Kopie(v + "tafel", "weiss"); t.SetColor("_BaseColor", Stoffe.Hex(b.schild)); Stoffe.Fertig(t); }
-            Stoffe.Lit(v + "nummer", new Stoffe.Satz { farbe = Bild(v + "nummer", 256, 256, (x, y) => { float d = Text(text, 5 + i, x / 256f, (y / 256f - .5f) * 2.0f + .5f, .64f); return Color.Lerp(Stoffe.Hex(b.schild), Stoffe.Hex(b.ziffer), d); }) }, 1, Color.white, 0, .55f);
-            Stoffe.Lit(v + "dekor", new Stoffe.Satz { farbe = Bild(v + "dekor", DEKOR_B, DEKOR_H * 2, (x, y) => Muster(b, i, text, y >= DEKOR_H ? x : DEKOR_B - 1 - x, x, y % DEKOR_H)) }, 1, Color.white, 0, .72f, 1, x => { x.SetFloat("_AlphaCutoffEnable", 1); x.SetFloat("_AlphaCutoff", .5f); });
+            Stoffe.Lit(v + "nummer", new Stoffe.Satz { farbe = Bild(v + "nummer", 256, 256, (x, y) => { float d = Text(schrift.Value, 5 + i, x / 256f, (y / 256f - .5f) * 2.0f + .5f, .64f); return Color.Lerp(Stoffe.Hex(b.schild), Stoffe.Hex(b.ziffer), d); }) }, 1, Color.white, 0, .55f);
+            Stoffe.Lit(v + "dekor", new Stoffe.Satz { farbe = Bild(v + "dekor", DEKOR_B, DEKOR_H * 2, (x, y) => Muster(b, i, schrift.Value, y >= DEKOR_H ? x : DEKOR_B - 1 - x, x, y % DEKOR_H)) }, 1, Color.white, 0, .72f, 1, x => { x.SetFloat("_AlphaCutoffEnable", 1); x.SetFloat("_AlphaCutoff", .5f); });
         }
     }
     static string Nummer(Bike b) => b.hubraum > 0 ? b.hubraum.ToString() : "E";
@@ -297,18 +298,20 @@ public static class MotocrossFuhrpark
     /// Jedes Bike fährt die Strecke im Kopf ab: Kommt es über alle Sprünge, und wie verschieden sind die Zeiten? Ergebnis in Library/Hub/bikes-probe-<strecke>.txt
     public static void Probe(Strecke T, Bewuchs plan)
     {
-        var zeilen = new List<string>(); var baeume = plan.Hindernisse().ToList(); foreach (var bike in Bikes.Alle)
+        var baeume = plan.Hindernisse().ToList(); var zeilen = new string[Bikes.Alle.Length]; Parallel.For(0, zeilen.Length, nr => // jede Fahrt hat ihr eigenes Fahrwerk, Strecke und Bäume werden nur gelesen
         {
+            var bike = Bikes.Alle[nr];
             MotorradWerte W() { var w = new MotorradWerte(); if (!bike.Standard) bike.Fuelle(new MotorradWerte(), w); return w; }
             var a = new Fahrwerk(T, W()); float zeit = 0, weg = 0, t50 = 0, t100 = 0, x0 = a.x, z0 = a.z; while (zeit < 7) { a.Schritt(new Steuer { gas = 1 }); zeit += Fahrwerk.DT; if (t50 == 0 && a.tempo > 50 / 3.6f) t50 = zeit; if (t100 == 0 && a.tempo > 100 / 3.6f) t100 = zeit; if (zeit <= 3) weg = new Vector2(a.x - x0, a.z - z0).magnitude; }
-            var s = new List<string> { FormattableString.Invariant($"{bike.name}: 0-50 {t50:0.00} s, 0-100 {t100:0.00} s, nach 3 s {weg:0} m") };
-            foreach (var (art, gas) in new[] { ("ruhig", 0f), ("Vollgas", .95f) })
+            var kopf = FormattableString.Invariant($"{bike.name}: 0-50 {t50:0.00} s, 0-100 {t100:0.00} s, nach 3 s {weg:0} m"); var arten = new[] { ("ruhig", 0f), ("Vollgas", .95f) }; var s = new string[arten.Length];
+            Parallel.For(0, arten.Length, k =>
             {
+                var (art, gas) = arten[k];
                 var f = new Fahrwerk(T, W()) { baeume = baeume }; var bot = new Bot(f) { vollgas = gas }; float von = f.prog, uhr = 0; while (uhr < 300 && f.prog - von < T.L) { f.Schritt(bot.Denk()); uhr += Fahrwerk.DT; }
-                s.Add(FormattableString.Invariant($"{art} {uhr:0.0} s, {f.stuerze} Stürze {string.Join(" ", f.sturzOrte.Select(q => $"{q.warum}@{q.s:0}"))}, zu kurz/weit {f.spruenge.Count(q => q.daneben < 0)}/{f.spruenge.Count(q => q.daneben > 0)}"));
-            }
-            zeilen.Add(string.Join(" · ", s)); Debug.Log("BIKES " + T.id + " " + zeilen[^1]);
-        }
-        Directory.CreateDirectory("Library/Hub"); File.WriteAllLines($"Library/Hub/bikes-probe-{T.id}.txt", zeilen);
+                s[k] = FormattableString.Invariant($"{art} {uhr:0.0} s, {f.stuerze} Stürze {string.Join(" ", f.sturzOrte.Select(q => $"{q.warum}@{q.s:0}"))}, zu kurz/weit {f.spruenge.Count(q => q.daneben < 0)}/{f.spruenge.Count(q => q.daneben > 0)}");
+            });
+            zeilen[nr] = kopf + " · " + string.Join(" · ", s);
+        });
+        foreach (var z in zeilen) Debug.Log("BIKES " + T.id + " " + z); Directory.CreateDirectory("Library/Hub"); File.WriteAllLines($"Library/Hub/bikes-probe-{T.id}.txt", zeilen);
     }
 }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Basis.Hub.Editor;
 using Kampf;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -11,6 +12,7 @@ using UnityEngine.Rendering.HighDefinition;
 /// Baut Straßenrausch: Die Schauplätze s1–s3 kommen vom selben Bauer wie der Häuserkampf (Strasse), hier werden daraus drei eigene
 /// Szenen mit eigenem Ablauf, eigenen Werten und knalligerem Bild.
 ///   Menü „Straßenrausch / Alles neu bauen“ oder Unity -batchmode -executeMethod StrassenrauschBau.Bauen -quit
+///   Der Hub nennt mit „-hubSzenen s1,s3“ nur die veralteten
 public static class StrassenrauschBau
 {
     const string DATEN = "Assets/Daten/strassenrausch/", STRASSEN = "Assets/Daten/haeuserkampf/", AUS = "Assets/Erzeugt/strassenrausch";
@@ -21,19 +23,26 @@ public static class StrassenrauschBau
     public static void Bauen()
     {
         Directory.CreateDirectory(AUS);
-        Strasse.Vorbereiten("Netze_Rausch"); // eigene Netz-Datei: Die vom Häuserkampf bleibt heil
-        for (int i = 0; i < IDS.Length; i++)
+        var dran = Enumerable.Range(0, IDS.Length).Where(i => HubSzenenBau.Gewaehlt(IDS[i])).ToArray();
+        Strasse.Vorbereiten("Netze_Rausch", dran.Length == IDS.Length); // eigene Netz-Datei: Die vom Häuserkampf bleibt heil
+        try
         {
-            var uhr = System.Diagnostics.Stopwatch.StartNew();
-            Strasse.Einsatz(IDS[i]);
-            Umbauen(IDS[i]);
-            EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), SZENEN[i]);
-            Debug.Log($"RAUSCH {IDS[i]} fertig in {uhr.Elapsed.TotalSeconds:0} s: {SZENEN[i]}");
+            foreach (int i in dran)
+            {
+                var uhr = System.Diagnostics.Stopwatch.StartNew();
+                Strasse.Einsatz(IDS[i]);
+                Umbauen(IDS[i]);
+                EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), SZENEN[i]);
+                Debug.Log($"RAUSCH {IDS[i]} fertig in {uhr.Elapsed.TotalSeconds:0} s: {SZENEN[i]}");
+            }
         }
-        Strasse.Fertig();
-        Liste(); // danach, Fertig trägt die Häuserkampf-Szenen ein
+        finally
+        {
+            Strasse.Fertig();
+            Liste(); // danach, Fertig trägt die Häuserkampf-Szenen ein
+        }
         AssetDatabase.SaveAssets();
-        EditorSceneManager.OpenScene(SZENEN[0]);
+        if (File.Exists(SZENEN[0])) EditorSceneManager.OpenScene(SZENEN[0]);
     }
     static void Liste() => EditorBuildSettings.scenes = SZENEN.Where(File.Exists).Select(s => new EditorBuildSettingsScene(s, true)).ToArray();
 
@@ -58,8 +67,9 @@ public static class StrassenrauschBau
         // Neon ist die erste Wahl, mit T geht es weiter zu Realistisch, Comic und Retro
         foreach (var s in Object.FindObjectsByType<Stil.Schalter>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Object.DestroyImmediate(s.gameObject);
         StilBau.Baue(o.transform.root, neu.kamera, "strassenrausch", "neon", "realistisch", "comic", "retro");
-        Volumen(o.transform, "Knalliger", Grundlook(), 2, 1);
-        neu.rausch = Volumen(o.transform, "Rausch", Rauschlook(), 3, 0);
+        // Profile je Szene: Jeder Bau legt sie neu an, eine andere Szene würde ihres dabei verlieren
+        Volumen(o.transform, "Knalliger", Grundlook(id), 2, 1);
+        neu.rausch = Volumen(o.transform, "Rausch", Rauschlook(id), 3, 0);
     }
     static TextAsset Text(string pfad)
     {
@@ -98,9 +108,9 @@ public static class StrassenrauschBau
         return c;
     }
     /// Immer da: satte Farben, mehr Kontrast, Lichter glühen
-    static VolumeProfile Grundlook()
+    static VolumeProfile Grundlook(string id)
     {
-        var v = Profil("Knalliger");
+        var v = Profil("Knalliger_" + id);
         var farbe = Effekt<ColorAdjustments>(v);
         farbe.saturation.Override(20);
         farbe.contrast.Override(14);
@@ -111,9 +121,9 @@ public static class StrassenrauschBau
         return v;
     }
     /// Volle Stärke bei heißer Combo: Farben drehen auf, Farbsäume und leichter Zug zur Mitte
-    static VolumeProfile Rauschlook()
+    static VolumeProfile Rauschlook(string id)
     {
-        var v = Profil("Rausch");
+        var v = Profil("Rausch_" + id);
         var farbe = Effekt<ColorAdjustments>(v);
         farbe.saturation.Override(48);
         farbe.contrast.Override(24);
