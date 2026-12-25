@@ -3,8 +3,10 @@
 // Je Spiel: Assets/Spiele/<Ordner>/spiel.json { title, pitch, genre, szene, bild, tasten, start?, programm?, bauen? } und optional werte.json { regler }.
 //   szenen? = mehrere Szenen [{ id, szene, nur? }]: „bauen“ bekommt „-hubSzenen id,id“ und baut nur diese (HubSzenenBau.Gewaehlt).
 //     nur = Dateien (ab Spielordner), die nur diese Szene betreffen (oder nur die Szenen, die sie auch nennen). Die übrigen bleiben dann, wie sie sind.
+//   daten? = weitere Ordner in Assets/Daten/, aus denen das Spiel seine Welt baut (der eigene, Assets/Daten/<Ordner>, zählt immer)
 //   quellen? = Dateien oder Ordner außerhalb von Editor/, aus denen beim Bau Szenen entstehen (Streckenverlauf …): Sind sie neuer, wird neu gebaut.
 //     Pfade ab Spielordner („Laufzeit/Strecke.cs“) oder ab Projektordner unter Assets/Daten („Assets/Daten/haeuserkampf/m1.json“), bei „nur“ genauso.
+//     Nennen die quellen Daten, bauen nur diese die Szenen neu, sonst jede Datei aus den Daten-Ordnern. Das Programm wird bei beidem neu gebaut.
 //   start = fertiges Programm (ab Projektordner), bauen / programm = eigene Methoden „Klasse.Methode“ für Szene und Programm; ohne sie baut HubWerkzeug.cs.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSync, copyFileSync, rmSync, renameSync, utimesSync } from 'node:fs'
 import { join, resolve, sep, dirname } from 'node:path'
@@ -49,7 +51,8 @@ function ausOrdner(root, name) {
   if (!SLUG.test(slug)) return null
   const j = lies(join(ordner, 'spiel.json'))
   if (!j || typeof j !== 'object' || Array.isArray(j)) return null
-  const mehrere = typeof j.bauen === 'string' ? szenen(projekt, ordner, j) : [], daten = resolve(projekt, DATEN) + sep
+  const mehrere = typeof j.bauen === 'string' ? szenen(projekt, ordner, j) : [], daten = resolve(projekt, DATEN) + sep, istDaten = f => f.startsWith(daten)
+  const eigene = quellPfade(projekt, ordner, j.quellen), ordnerDaten = [name, ...(Array.isArray(j.daten) ? j.daten : []).filter(d => typeof d === 'string' && SLUG.test(d))].map(d => join(projekt, DATEN, d))
   return {
     id: 'unity-' + slug, slug, name, ordner, rel: SPIELE + '/' + name,
     title: text(j.title, 60) || name, pitch: text(j.pitch, 300), genre: text(j.genre, 40),
@@ -60,7 +63,8 @@ function ausOrdner(root, name) {
     szeneMethode: typeof j.bauen === 'string' && METHODE.test(j.bauen) ? j.bauen : null,
     szenen: mehrere,
     // Daten, die nur bei „nur“ stehen, sind auch Quellen: Sonst liefe eine Änderung daran ins Leere
-    quellen: [...new Set([...quellPfade(projekt, ordner, j.quellen), ...mehrere.flatMap(s => s.nur).filter(f => f.startsWith(daten))])],
+    quellen: [...new Set([...eigene, ...mehrere.flatMap(s => s.nur).filter(istDaten), ...(eigene.some(istDaten) ? [] : ordnerDaten)])],
+    daten: ordnerDaten,
     bildDatei: drin(ordner, j.bild), regler: regler(ordner),
   }
 }
@@ -92,10 +96,11 @@ function setzeMarke(root, spiel, m) {
   mkdirSync(dirname(f), { recursive: true }); writeFileSync(f + '.neu', JSON.stringify(m)); renameSync(f + '.neu', f)
 }
 
+// Was nur andere Szenen betrifft
+const fremd = (spiel, s) => new Set(jede(spiel).flatMap(x => x.nur).filter(f => !deckt(s.nur, f)))
 function istAlt(root, spiel, s, m, ohneRuhe) {
   if (m.halb.includes(s.id)) return true
-  const ohne = new Set(jede(spiel).flatMap(x => x.nur).filter(f => !deckt(s.nur, f)))
-  const quelle = Math.max(quellStand(root, { ordner: join(spiel.ordner, 'Editor'), quellen: spiel.quellen }, false, false, ohne), ...s.nur.map(f => neuste(f))), am = zeitVon(szenenDatei(root, s)), ruht = m.fehlt[s.id]
+  const quelle = Math.max(quellStand(root, { ordner: join(spiel.ordner, 'Editor'), quellen: spiel.quellen }, false, false, fremd(spiel, s)), ...s.nur.map(f => neuste(f))), am = zeitVon(szenenDatei(root, s)), ruht = m.fehlt[s.id]
   if (!ohneRuhe && ruht <= Date.now() && Date.now() - ruht < RUHE && quelle <= ruht) return false
   return !am || quelle > am
 }
@@ -125,17 +130,18 @@ export function beginneSzenen(root, spiel, ids, zeit) {
 export function zuerstSzene(root, spiel, name) {
   const alt = alteSzenen(root, spiel), s = spiel.szenen?.find(x => x.szene === name)
   if (!s || alt.length < 2 || !alt.includes(s.id) || marke(root, spiel).halb.some(id => id !== s.id)) return null
-  return spiel.szenen.some(x => x !== s && alt.includes(x.id) && spiel.quellen.some(f => (deckt(x.nur, f) || !spiel.szenen.some(y => deckt(y.nur, f))) && neuste(f) > zeitVon(szenenDatei(root, x)))) ? null : s.id
+  return spiel.szenen.some(x => x !== s && alt.includes(x.id) && quellStand(root, { quellen: spiel.quellen }, false, false, fremd(spiel, x)) > zeitVon(szenenDatei(root, x))) ? null : s.id
 }
-// Jüngste Quelldatei, von der ein Spiel abhängt (für „veraltet“). Erzeugtes und .meta schreibt Unity selbst.
+// Jüngste Quelldatei, von der ein Spiel abhängt (für „veraltet“), samt seinen Daten. Erzeugtes und .meta schreibt Unity selbst.
+// welt.json zählt nie: Das Spiel liest sie beim Laufen selbst (tools/unity/wunsch.mjs, legWelt)
 // ohneWerte: werte.json zählt nicht mit (Werte wirken auch ohne Bau) · ohne: Menge von Dateien, die nicht zählen
 export function quellStand(root, spiel, mitBasis = true, ohneWerte = false, ohne = null) {
   // Eigenes Bau-Skript legt seine Szenen in den Spielordner (nie im Repo): Ergebnis, nicht Quelle – sonst gilt jeder frische Bau sofort als veraltet
   // Dateien/ und die Masken im Repertoire entstehen erst beim Bau
   const egal = (n, p) => n === 'Erzeugt' || n === 'AssetStore' || n === 'Dateien' || /_(maske\w*|ausgestanzt)\.png$/.test(n) || n.startsWith('.') || n.endsWith('.meta') || (!!spiel.szeneMethode && n.endsWith('.unity')) ||
-    ohne?.has(p) || (ohneWerte && p === resolve(spiel.ordner, 'werte.json'))
-  const extra = (spiel.quellen || []).filter(f => !ohne || !deckt([...ohne], f))
-  return Math.max(neuste(resolve(spiel.ordner), egal), mitBasis ? neuste(resolve(root, PROJEKT, 'Assets/Basis'), egal) : 0, ...extra.map(f => neuste(f, egal)))
+    ohne?.has(p) || (!!spiel.ordner && p === resolve(spiel.ordner, 'welt.json')) || (ohneWerte && p === resolve(spiel.ordner, 'werte.json'))
+  const extra = [...(spiel.quellen || []), ...(spiel.daten || [])].filter(f => !ohne || !deckt([...ohne], f))
+  return Math.max(spiel.ordner ? neuste(resolve(spiel.ordner), egal) : 0, mitBasis ? neuste(resolve(root, PROJEKT, 'Assets/Basis'), egal) : 0, ...extra.map(f => neuste(f, egal)))
 }
 // Jüngste Datei in einem Ordner (oder die Datei selbst), 0 = nichts da. egal(name, pfad) = zählt nicht mit
 function neuste(p, egal = n => n.startsWith('.') || n.endsWith('.meta')) {

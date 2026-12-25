@@ -146,6 +146,8 @@ namespace Mx
             if (!Endlos && b.runde > lauf.runden) Ende(true, "");
         }
 
+        /// Weiterfahren nach dem Neuladen: Der Platz stimmt schon an der Ampel
+        public void ZaehlePlatz() { if (feld != null) platz = Platz(); }
         int Platz()
         {
             int n = 1;

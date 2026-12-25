@@ -34,6 +34,17 @@ namespace Basis.Hub
             public string id, text, szene;
             public Vector3 ort, blick;
             public List<string> vorn = new List<string>();
+            public List<Ding> dinge = new List<Ding>();
+        }
+
+        /// <summary>Was im Bild zu sehen ist, so genannt und gemessen, wie welt.json es braucht (HubWelt). bild = Prozent von links und oben.</summary>
+        [Serializable]
+        class Ding
+        {
+            public string pfad;
+            public Vector3 ort, gross;
+            public float weit;
+            public Vector2 bild;
         }
 
         /// <summary>Vom Hub. lage: ruhe · arbeit · fehler · fertig</summary>
@@ -45,6 +56,8 @@ namespace Basis.Hub
             public double seit;
             public int wartend;
             public bool neu;
+            /// <summary>Neu ist nur, was gerade nicht zu sehen ist (andere Strecken): kein Grund, von selbst neu zu laden.</summary>
+            public bool rest;
         }
 
         [Serializable] class Neustart { public bool weiter; }
@@ -101,6 +114,7 @@ namespace Basis.Hub
         void Takt()
         {
             Hoere();
+            HubWelt.Takt();
             // Das Enter vom Abschicken soll nicht gleich weiterspielen lassen
             if (fenster == Fenster.Abgeschickt && Time.unscaledTime > geschickt + 0.15f && Los()) Schliesse();
         }
@@ -139,13 +153,16 @@ namespace Basis.Hub
 
         // ---------- Neu laden ----------
 
+        bool VonSelbst => !stand.rest && HubWeiter.LaedtSelbst;
+
         /// <summary>Kann das Spiel an derselben Stelle weitermachen, lädt es nach kurzem Vorlauf von selbst. Sonst erst mit F9: Der Lauf wäre weg.</summary>
         void Lade(bool sofort)
         {
             if (laedt) return;
             if (!stand.neu || !HubDa) { countdown = -1f; return; }
             if (countdown < 0f) countdown = Vorlauf;
-            else if (HubWeiter.Sichern != null) countdown -= Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            // Schaut gerade niemand zu (anderes Fenster), wartet es: Sonst liefe das neue Spiel schon ohne Spieler los
+            else if (VonSelbst && Application.isFocused) countdown -= Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             if (!sofort && countdown > 0f) return;
             laedt = true;
             tafel.enabled = true;
@@ -258,7 +275,31 @@ namespace Basis.Hub
                 if (r.bounds.IntersectRay(strahl, out float weit) && weit > 0.5f && weit < 300f) da.Add(new KeyValuePair<float, string>(weit, Pfad(r.transform)));
             }
             foreach (KeyValuePair<float, string> p in da.OrderBy(p => p.Key).Take(6)) w.vorn.Add(p.Value + " · " + Mathf.RoundToInt(p.Key) + " m");
+            w.dinge = ImBild(k);
             return w;
+        }
+
+        /// <summary>Die 40 Dinge, die im Bild am größten sind. Was hinter einem anderen steht, ist mit dabei.</summary>
+        static List<Ding> ImBild(Camera k)
+        {
+            Plane[] rand = GeometryUtility.CalculateFrustumPlanes(k);
+            Vector3 auge = k.transform.position;
+            var schon = new HashSet<Transform>();
+            var l = new List<KeyValuePair<float, Ding>>();
+            foreach (Renderer r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (!r.enabled || r is ParticleSystemRenderer || r.bounds.size.magnitude > 120f || !GeometryUtility.TestPlanesAABB(rand, r.bounds)) continue;
+                LODGroup stufen = r.GetComponentInParent<LODGroup>();
+                Transform t = stufen != null ? stufen.transform : r.transform;
+                if (!schon.Add(t)) continue;
+                Bounds b = HubWelt.Grenzen(t);
+                float weit = Vector3.Distance(b.center, auge);
+                if (weit > 300f || b.Contains(auge)) continue;
+                Vector3 p = k.WorldToViewportPoint(b.center);
+                if (p.z <= 0f) continue;
+                l.Add(new KeyValuePair<float, Ding>(b.size.magnitude / Mathf.Max(1f, weit), new Ding { pfad = Pfad(t), ort = HubWelt.Fuss(b), gross = b.size, weit = weit, bild = new Vector2(p.x * 100f, (1f - p.y) * 100f) }));
+            }
+            return l.OrderByDescending(p => p.Key).Take(40).Select(p => p.Value).ToList();
         }
 
         static string Pfad(Transform t)
@@ -319,6 +360,8 @@ namespace Basis.Hub
 
             static void Kasten(Rect r, Color c, float rund)
             {
+                // DrawTexture mit runden Ecken rechnet die Farbe im linearen Farbraum nicht um, sie käme viel zu hell an
+                if (QualitySettings.activeColorSpace == ColorSpace.Linear) c = c.linear;
                 GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, c, 0f, rund);
             }
 
@@ -342,7 +385,7 @@ namespace Basis.Hub
                 else if (z.neu)
                 {
                     c = Gruen;
-                    t = HubWeiter.Sichern != null ? "Neuer Stand ist fertig, lädt in " + Mathf.Max(1, Mathf.CeilToInt(w.countdown)) + " s · F9 sofort" : "Neuer Stand ist fertig · F9 lädt ihn";
+                    t = z.rest ? "Die übrigen Szenen sind auch fertig · F9 lädt sie" : w.VonSelbst ? "Neuer Stand ist fertig, lädt in " + Mathf.Max(1, Mathf.CeilToInt(w.countdown)) + " s · F9 sofort" : "Neuer Stand ist fertig · F9 lädt ihn";
                 }
                 else if (z.lage == "arbeit")
                 {
