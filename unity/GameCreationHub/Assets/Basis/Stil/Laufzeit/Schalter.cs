@@ -43,6 +43,10 @@ namespace Stil
         public bool hinweisImMenue = true;
         /// Alle paar Sekunden nachsehen, ob neue Flächen ohne Retro-Stoff da sind. Aus bei Szenen mit Zehntausenden Dingen: Dann meldet das Spiel sie selbst (Melde)
         public bool nachschauen = true;
+        /// Ab so vielen Flächen wird hinter einem kurzen schwarzen Bild umgeräumt, Stück für Stück. Darunter geht es in einem Bild
+        const int GROSS = 3000;
+        /// Millisekunden je Bild: hinter dem Vorhang und beim Nachsehen im laufenden Spiel. Der GPU-Zeichner braucht für dieselben Flächen noch einmal etwa so lange
+        const double STUECK = 10, NEBENBEI = .5;
         /// Einmal unsichtbar beim Laden zeichnen, damit der erste Druck auf T nicht ruckelt (nur im fertigen Programm)
         public bool vorwaermen = true;
 
@@ -51,8 +55,9 @@ namespace Stil
         public static Schalter Da { get; private set; }
         public static event Action<string> Gewechselt;
         public static bool IstRetro => Aktuell == RETRO;
+        static readonly Func<Renderer, bool> VORGABE = VorgabeFigur;
         /// Welche Flächen als Figur gelten (setzen sich vom Hintergrund ab). Spiele können das ersetzen
-        public static Func<Renderer, bool> IstFigur = VorgabeFigur;
+        public static Func<Renderer, bool> IstFigur = VORGABE;
 
         static readonly int RASTER = Shader.PropertyToID("_StilRaster"), WACKELN = Shader.PropertyToID("_StilWackeln"), FLAECHE = Shader.PropertyToID("_StilFlaeche");
         // Was Retro an der Kamera abschaltet. Ohne Bewegungsvektoren, weil die PS1-Flächen keinen Durchgang dafür haben
@@ -73,12 +78,18 @@ namespace Stil
         FrameSettingsOverrideMask altMaske;
         HDAdditionalCameraData.AntialiasingMode altGlatt;
         Coroutine nachsehen;
+        Vorhang vorhang;
+        // Laufender Wechsel: alle Flächen, wie weit er ist, welche davon Figuren sind. liste null = nichts zu tun
+        Renderer[] liste;
+        int stelle;
+        Func<Renderer, bool> figurFrage;
+        readonly System.Diagnostics.Stopwatch takt = new();
         int altHoehe, altBreite;
         Hinweis hinweis;
         float zeigeBis;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Leeren() { Aktuell = REALISTISCH; Da = null; Gewechselt = null; IstFigur = VorgabeFigur; }
+        static void Leeren() { Aktuell = REALISTISCH; Da = null; Gewechselt = null; IstFigur = VORGABE; }
 
         static bool VorgabeFigur(Renderer r) => r.GetComponentInParent<Kampf.Koerper>(true);
 
@@ -124,7 +135,7 @@ namespace Stil
 
         void Update()
         {
-            if (tasteT && stile.Length > 1 && Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame)
+            if (liste == null && tasteT && stile.Length > 1 && Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame)
             {
                 Weiter();
                 zeigeBis = Mathf.Max(zeigeBis, Time.unscaledTime + 3);
@@ -153,60 +164,90 @@ namespace Stil
         {
             if (merken) { PlayerPrefs.SetString(Schluessel, id); PlayerPrefs.Save(); }
             if (id == Aktuell) return;
+            if (liste != null) Stueck(double.PositiveInfinity); // den laufenden Wechsel erst zu Ende bringen
             var uhr = System.Diagnostics.Stopwatch.StartNew();
-            if (Aktuell == RETRO) RetroAus();
+            bool flaechen = Aktuell == RETRO || id == RETRO;
             Aktuell = id;
-            if (id == RETRO) RetroAn();
             Kamera(id);
             Durchgaenge(id);
-            Debug.Log($"STIL {id} in {uhr.Elapsed.TotalMilliseconds:0} ms, {tausch?.Zahl ?? 0} Retro-Materialien");
+            if (flaechen) Raeume(merken);
+            Debug.Log($"STIL {id} in {uhr.Elapsed.TotalMilliseconds:0} ms, {tausch?.Zahl ?? 0} Retro-Materialien{(liste != null ? $", {liste.Length} Flächen folgen hinter dem Vorhang" : "")}");
             Gewechselt?.Invoke(id);
         }
 
         // ---------- Flächen ----------
-        void RetroAn()
-        {
-            if (tausch == null) tausch = new StoffTausch(retro, gelaende); else tausch.Auffrischen();
-            Raster();
-            Alle();
-            tausch.GelaendeHin();
-            nachsehen = StartCoroutine(Nachsehen());
-        }
-        void RetroAus()
+        /// Alle Flächen auf den Stil Aktuell bringen. Kleine Szenen sofort, große hinter dem Vorhang: Halb umgeräumte Bilder sieht man nie
+        void Raeume(bool vorhangErlaubt)
         {
             if (nachsehen != null) StopCoroutine(nachsehen);
             nachsehen = null;
-            foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)) tausch.Zurueck(r);
-            tausch.GelaendeZurueck();
+            if (Aktuell == RETRO)
+            {
+                if (tausch == null) tausch = new StoffTausch(retro, gelaende); else tausch.Auffrischen();
+                Raster();
+                tausch.GelaendeHin();
+                figurFrage = Figuren();
+            }
+            else tausch.GelaendeZurueck();
+            liste = FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            stelle = 0;
+            if (!vorhangErlaubt || liste.Length < GROSS || Application.isBatchMode || Fotograf.Aktiv) { Stueck(double.PositiveInfinity); return; }
+            if (!vorhang || vorhang.Weg) vorhang = gameObject.AddComponent<Vorhang>();
+            vorhang.Zu(() => liste != null && Stueck(STUECK));
         }
-        void Alle()
+        /// Räumt höchstens so viele Millisekunden weiter. true = es bleibt etwas übrig
+        bool Stueck(double ms)
         {
-            foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)) tausch.Hin(r, IstFigur(r));
+            bool hin = Aktuell == RETRO;
+            takt.Restart();
+            while (stelle < liste.Length)
+            {
+                var r = liste[stelle++];
+                if (hin) tausch.Hin(r, figurFrage); else tausch.Zurueck(r);
+                if (stelle % 64 == 0 && takt.Elapsed.TotalMilliseconds > ms) return true;
+            }
+            bool verteilt = ms < double.PositiveInfinity;
+            liste = null; figurFrage = null;
+            // Auch auf dem Rückweg einmal nachsehen, wenn er über mehrere Bilder lief: Das Spiel kann inzwischen eine Retro-Fläche kopiert haben
+            if ((hin || verteilt) && isActiveAndEnabled) nachsehen = StartCoroutine(Nachsehen(hin));
+            return false;
+        }
+        /// Die Frage „ist das eine Figur?“ für alle Flächen auf einmal: von den wenigen Figuren aus gesucht statt von jeder Pflanze nach oben
+        static Func<Renderer, bool> Figuren()
+        {
+            if (IstFigur != VORGABE) return IstFigur;
+            var menge = new HashSet<Renderer>();
+            foreach (var k in FindObjectsByType<Kampf.Koerper>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var r in k.GetComponentsInChildren<Renderer>(true)) menge.Add(r);
+            return menge.Contains;
         }
         /// Was seit dem Wechsel dazugekommen ist und nicht gemeldet wurde: in kleinen Portionen, damit nichts ruckelt
-        IEnumerator Nachsehen()
+        IEnumerator Nachsehen(bool hin)
         {
             var warte = new WaitForSecondsRealtime(.75f);
-            bool einmal = false;
-            while (true)
+            do
             {
                 yield return warte;
-                if (!nachschauen && einmal) yield break;
-                einmal = true;
                 var alle = FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                // Schon die Liste zu holen kostet bei Zehntausenden Flächen einige Millisekunden, dann seltener
+                warte.waitTime = alle.Length < GROSS ? .75f : 3;
+                takt.Restart();
                 for (int i = 0; i < alle.Length; i++)
                 {
-                    if (alle[i]) tausch.Hin(alle[i], IstFigur(alle[i]));
-                    if (i % 300 == 299) yield return null;
+                    if (hin) tausch.Hin(alle[i], IstFigur); else tausch.Zurueck(alle[i]);
+                    if (i % 32 != 31 || takt.Elapsed.TotalMilliseconds < NEBENBEI) continue;
+                    yield return null;
+                    takt.Restart();
                 }
             }
+            while (hin && nachschauen);
         }
 
         /// Frisch erzeugte Dinge (Gegner, Waffen, Trümmer) sofort in den laufenden Stil setzen. In allen anderen Stilen ohne Wirkung
         public static void Melde(GameObject o)
         {
             if (!Da || !o || Aktuell != RETRO) return;
-            foreach (var r in o.GetComponentsInChildren<Renderer>(true)) Da.tausch.Hin(r, IstFigur(r));
+            foreach (var r in o.GetComponentsInChildren<Renderer>(true)) Da.tausch.Hin(r, IstFigur);
         }
         /// Für Zeichnen ohne Renderer (Graphics.RenderMesh…): das Material, das gerade gilt
         public static Material Stoff(Material m, bool figur = false) => Da && Aktuell == RETRO ? Da.tausch.Kopie(m, figur) : m;
@@ -297,7 +338,17 @@ namespace Stil
         void OnDestroy()
         {
             if (Da != this) return;
-            if (Aktuell == RETRO) RetroAus();
+            if (Aktuell == RETRO || liste != null)
+            {
+                // Beim Szenenwechsel gehen die Flächen dieser Szene mit unter. Zurück müssen nur die, die ihn überleben
+                var szene = gameObject.scene;
+                bool bleibt = szene.isLoaded;
+                foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    if (bleibt || r.gameObject.scene != szene) tausch.Zurueck(r);
+                tausch.GelaendeZurueck();
+            }
+            liste = null;
+            if (vorhang) Destroy(vorhang);
             Kamera(REALISTISCH);
             tausch?.Wegwerfen();
             Da = null; Aktuell = REALISTISCH;
