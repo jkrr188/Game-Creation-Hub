@@ -267,10 +267,11 @@ namespace Kampf
         public static float H => 1080;
         public static Color Mit(this Color c, float a) => c;
         public static void Beginne() { }
-        public static void Flaeche(Rect r, Color c) { }
+        public static void Flaeche(Rect r, Color c, bool rand = true) { }
+        public static void Echt(Rect r, Color c) { }
         public static void Form(string n, Rect r, Color c, float grad = 0) { }
         public static float Breite(string s, float g, Schnitt w = Schnitt.Normal) => (s?.Length ?? 0) * g * .5f;
-        public static void Text(float x, float y, string s, float g, Color c, Schnitt w = Schnitt.Normal, Rand rand = Rand.Links, bool schatten = false)
+        public static void Text(float x, float y, string s, float g, Color c, Schnitt w = Schnitt.Normal, Rand rand = Rand.Links, bool schatten = false, float platz = 0)
         {
             if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(s)) return;
             Buehne.schrift.Add(s);

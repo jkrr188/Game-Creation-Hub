@@ -110,4 +110,5 @@ Jedes Spiel kann vier Looks haben: Realistisch, Retro (PS1), Neon, Comic. Umgesc
 - Einrichten im Szenenbau: `StilBau.Baue(welt, kamera, "<slug>", "realistisch", "retro", "neon", "comic");` Der erste ist die Vorgabe.
 - Zur Laufzeit erzeugte Dinge anmelden: `Stil.Schalter.Melde(objekt);` Materialvergleiche über `Stil.Schalter.Original(material)`.
 - Im Freien `stil.neon = new(.9f, 1, 1)` (Laub beruhigen, Leuchtfarben behalten, Himmel dunkel). Wege und Strecken mit `StilBau.Leuchtspur(…)` säumen, sonst sieht man sie in Neon schlecht.
+- Anzeigen und Menüs ziehen mit (`Stil.Kleid`: Pixelschrift, Neonrand, Tuschekontur): Wer `Kampf.Zeichner` benutzt, bekommt das geschenkt. Eigene IMGUI-Helfer fragen zuerst nach: `if (Stil.Kleid.Flaeche(r, farbe)) return;` und `if (Stil.Kleid.Text(r, text, stil, farbe)) return;`. Farben, die es in der Welt gibt (Fahrer, Lack), mit `Zeichner.Echt` zeichnen.
 - Bilder in einem Stil: Startschalter `-stil neon`. Den Hinweis auf T zeigt `Basis/Stil` selbst.

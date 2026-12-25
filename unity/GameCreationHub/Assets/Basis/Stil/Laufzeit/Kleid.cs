@@ -12,7 +12,7 @@ namespace Stil
     /// mass = Bildpunkte je Einheit der Rechtecke. Ohne Angabe rechnet es wie die Spiele mit 1080 Zeilen.
     public static class Kleid
     {
-        const float DUNKEL = .25f, KASTEN = 28;
+        const float DUNKEL = .3f, KASTEN = 28;
         static readonly Color TUSCHE = new(.06f, .045f, .09f), TUERKIS = new(.10f, .93f, 1), PINK = new(1, .20f, .60f), NACHT = new(.025f, .03f, .085f), KNOCHEN = new(.93f, .91f, .84f);
 
         public static bool An => Schalter.Aktuell != Schalter.REALISTISCH;
@@ -51,7 +51,7 @@ namespace Stil
             }
             if (s < .25f) return Fuer(new Color(1, .985f, .93f) * v, c.a, flaeche);
             // Kräftiger, Schrift nur so weit, dass sie auf dunklem Grund hell genug bleibt
-            var k = Color.HSVToRGB(h, Mathf.Min(flaeche ? .95f : .80f, s * 1.25f), v < .9f ? v : 1);
+            var k = Color.HSVToRGB(h, Mathf.Min(flaeche ? .95f : .70f, s * 1.25f), v < .9f ? v : 1);
             return Fuer(k, c.a, flaeche);
         }
         /// Grund einer Tafel oder eines Knopfs: Dunkles bekommt den Ton des Stils und deckt stärker, damit die Schrift lesbar bleibt
@@ -62,7 +62,7 @@ namespace Stil
             float deckt = 1 - Mathf.Pow(1 - Mathf.Clamp01(c.a), 2.6f);
             if (Retro) return new Color(c.r * .5f, c.g * .5f, c.b * .5f, deckt);
             // Knöpfe sind heller als Tafeln, das bleibt so
-            float t = Mathf.InverseLerp(.12f, .5f, v);
+            float t = Mathf.InverseLerp(.08f, .38f, v);
             if (Neon) return Fuer(Color.Lerp(NACHT, new Color(.10f, .13f, .31f), t), deckt, true);
             return Fuer(s < .08f ? new Color(.13f, .11f, .17f) : Color.HSVToRGB(h, .58f, Mathf.Lerp(.27f, .44f, t)), deckt, true);
         }
@@ -134,12 +134,12 @@ namespace Stil
         }
 
         /// Tafel mit runden Ecken (rund = Stil mit der Form als Hintergrund). Retro macht sie eckig
-        public static bool Rund(Rect r, Color c, GUIStyle rund)
+        public static bool Rund(Rect r, Color c, GUIStyle rund, bool rand = true)
         {
             if (!An) return false;
-            if (Retro) return Flaeche(r, c, Einheit);
+            if (Retro) return Flaeche(r, c, Einheit, rand);
             if (!Malt || c.a <= .002f) return true;
-            float da = Mathf.Clamp01((c.a - .3f) * 4);
+            float da = rand ? Mathf.Clamp01((c.a - .3f) * 4) : 0;
             if (da > 0 && Comic) RundMale(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 10), Fuer(TUSCHE, da, true), rund);
             if (da > 0 && Neon)
             {
@@ -205,10 +205,12 @@ namespace Stil
         static int Groesse(string s, float px, float platz)
         {
             if (!Pixel || string.IsNullOrEmpty(s) || !Miss(s, out float pixel, out float normal)) return 0;
-            // Kleine Beschriftungen haben in allen Spielen Luft neben sich, und unter 20 Bildpunkten wäre die Pixelschrift nicht zu lesen
-            float darf = Mathf.Max(platz, normal * px * (px < 22 * Einheit ? 1.36f : 1.12f));
+            // Ohne Angabe: Kleine Beschriftungen haben Luft neben sich, und unter 20 Bildpunkten wäre die Pixelschrift nicht zu lesen
+            float breit = normal * px, darf = platz > 0 ? Mathf.Max(platz, breit) : breit * (px < 22 * Einheit ? 1.36f : 1.12f);
             int mindest = Screen.height < 900 ? 10 : 20;
-            for (int n = Mathf.Max(mindest, Mathf.RoundToInt(px / 10) * 10); n >= mindest && n >= px * .62f; n -= 10)
+            // Ohne Angabe abrunden, sonst stünden in einer Liste kurze Namen größer da als lange
+            float auf = platz > 0 || px < 22 * Einheit ? .5f : .1f;
+            for (int n = Mathf.Max(mindest, Mathf.FloorToInt(px / 10 + auf) * 10); n >= mindest && n >= px * .62f; n -= 10)
                 if (pixel * n <= darf) return n;
             return 0;
         }
@@ -288,21 +290,24 @@ namespace Stil
         static void Schreibe(Rect r, string s, GUIStyle g, Color c, bool frei, int px, bool pixel)
         {
             bool hell = Hell(c) >= DUNKEL * 1.6f;
-            if (!frei || !hell) { Druck(r, 0, 0, s, g, c); return; }
+            // Überschriften tragen Kontur und Schein auch auf einer Tafel
+            if (!hell || !frei && (pixel || px < 40 * Einheit)) { Druck(r, 0, 0, s, g, c); return; }
+            var kante = new Color(0, 0, 0, c.a);
+            // Blasse Schrift ließe ihre eigene dunkle Kante durchscheinen
+            if (pixel || Comic) c.a = Mathf.Sqrt(c.a);
             if (pixel)
-            {   // harte schwarze Kante, so breit wie ein Punkt der Schrift, auf kleinen Größen nur nach rechts unten
-                float p = px / 10;
-                var schwarz = new Color(0, 0, 0, c.a);
-                Druck(r, p, p, s, g, schwarz);
-                Druck(r, p, 0, s, g, schwarz);
-                Druck(r, 0, p, s, g, schwarz);
-                if (px >= 30) { Druck(r, -p, 0, s, g, schwarz); Druck(r, 0, -p, s, g, schwarz); }
+            {   // harte schwarze Kante, auf kleinen Größen nur nach rechts unten. Bei großen halb so breit wie ein Schriftpunkt, sonst laufen die Ziffern zu
+                float p = Mathf.Max(Mathf.Min(2, px / 10), px / 20);
+                Druck(r, p, p, s, g, kante);
+                Druck(r, p, 0, s, g, kante);
+                Druck(r, 0, p, s, g, kante);
+                if (px >= 30) { Druck(r, -p, 0, s, g, kante); Druck(r, 0, -p, s, g, kante); }
             }
             else if (Comic)
             {
                 float d = Mathf.Clamp(px * .065f, 1.5f, 6);
                 var t = TUSCHE;
-                t.a = c.a;
+                t.a = kante.a;
                 Druck(r, -d, -d * .7f, s, g, t); Druck(r, d, -d * .7f, s, g, t); Druck(r, -d, d, s, g, t); Druck(r, d, d, s, g, t);
                 if (px >= 26) { Druck(r, 0, -d, s, g, t); Druck(r, 0, d * 1.5f, s, g, t); Druck(r, -d, 0, s, g, t); Druck(r, d * 1.3f, 0, s, g, t); }
             }
