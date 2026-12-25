@@ -6,7 +6,6 @@ namespace Stil
     public class Hinweis : MonoBehaviour
     {
         static readonly Color GRUND = new(.07f, .07f, .08f, .62f), PAPIER = new(.97f, .96f, .93f), TASTE = new(.07f, .07f, .08f);
-        public bool imMenue = true;
         GUIStyle schrift;
 
         void OnGUI()
@@ -18,7 +17,7 @@ namespace Stil
             var text = new GUIContent("Stil: " + Schalter.Name(Schalter.Aktuell));
             float breit = schrift.CalcSize(text).x + 68 * e, hoch = 44 * e;
             // In Menüs unten rechts, beim Spielen links in der Mitte: Dort haben die Spiele nichts stehen
-            var r = imMenue && Cursor.visible ? new Rect(Screen.width - breit - 28 * e, Screen.height - hoch - 24 * e, breit, hoch) : new Rect(28 * e, (Screen.height - hoch) / 2, breit, hoch);
+            var r = Schalter.Da && Schalter.Da.hinweisImMenue && Cursor.visible ? new Rect(Screen.width - breit - 28 * e, Screen.height - hoch - 24 * e, breit, hoch) : new Rect(28 * e, (Screen.height - hoch) / 2, breit, hoch);
             GUI.depth = -50;
             Flaeche(r, GRUND);
             var taste = new Rect(r.x + 10 * e, r.y + 9 * e, 26 * e, 26 * e);

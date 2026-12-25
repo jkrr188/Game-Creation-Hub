@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -19,7 +20,7 @@ namespace Falllinie
             var szene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); var wurzel = new GameObject("Falllinie").transform; var welten = new GameObject[3];
             for (int v = 0; v < 3; v++)
             {
-                var T = new Strecke(v); var welt = new GameObject("Welt " + Strecke.NAMEN[v]).transform; welt.SetParent(wurzel, false); welten[v] = welt.gameObject;
+                var T = new Strecke(v); var welt = new GameObject("Welt " + Strecke.NAMEN[v]).transform; welt.SetParent(wurzel, false); welten[v] = welt.gameObject; Leuchtspuren(welt, T);
                 FalllinieBild.Baue(welt, T, v); FalllinieLeute.Baue(welt, T); if (v == 0) FotoPunkte(welt, T);
                 welt.gameObject.SetActive(v == 0); // immer nur eine Welt an, Spiel.cs schaltet um
                 Debug.Log($"FALLLINIE {Strecke.NAMEN[v]}: {T.L:0} m, {T.Hoehenmeter:0} Höhenmeter, nach {uhr.Elapsed.TotalSeconds:0.0} s");
@@ -45,9 +46,21 @@ namespace Falllinie
         static void Aufbau(Transform w, Rad rad, Rad geist, GameObject[] welten)
         {
             var k = new GameObject("Kamera") { tag = "MainCamera" }; k.transform.SetParent(w); var c = k.AddComponent<Camera>(); c.nearClipPlane = .08f; c.farClipPlane = 4000; k.AddComponent<AudioListener>(); Stimmung.Kamera(k);
-            StilBau.Baue(w, c, "falllinie", "realistisch:Bergwald", "retro:32-Bit Abfahrt", "comic:Comic") /* Neon nicht: Im Wald leuchtet jede Nadel, der Weg geht unter */;
+            StilBau.Baue(w, c, "falllinie", "realistisch:Bergwald", "retro:32-Bit Abfahrt", "neon", "comic").neon = new(.95f, 1, 1); // Laub leuchtet kaum, sonst geht der Weg unter
+            StilNeon.Bahn(rad, new Color(1, .62f, .05f), .24f, .11f, new Vector3(0, .03f, Rad.HINTEN.z)); // Lichtbahn am Hinterrad
             var s = new GameObject("Spiel"); s.transform.SetParent(w); s.AddComponent<AudioSource>(); var klang = s.AddComponent<Klang>(); var m = s.AddComponent<Spiel>();
             m.rad = rad; m.geistRad = geist; m.kamera = c; m.klang = klang; m.welten = welten; m.wirbel = FalllinieBild.Wirbel(w, c);
+        }
+
+        /// Wegränder für den Stil Neon. Etwas außerhalb, weil der Weg an Sprüngen breiter wird
+        static void Leuchtspuren(Transform welt, Strecke T)
+        {
+            foreach (int seite in new[] { -1, 1 })
+            {
+                var punkte = new List<Vector3>();
+                for (int i = 0; i < T.N; i += 2) punkte.Add(T.Ort(T.pts[i].s, seite * (T.pts[i].breite / 2 + .55f), out _));
+                StilBau.Leuchtspur(welt, "Leuchtspur " + (seite < 0 ? "links" : "rechts"), punkte, seite < 0, .16f);
+            }
         }
 
         /// Bilder für die Prüfung im Hub: Ort und Ziel als Meter entlang des Wegs, quer und über dem Boden

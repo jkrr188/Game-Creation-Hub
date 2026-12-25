@@ -53,7 +53,11 @@ namespace Rallye
         static void Ablauf(Transform w, Strecke T, int v, Wagen wagen, Wagen geist)
         {
             var k = new GameObject("Kamera") { tag = "MainCamera" }; k.transform.SetParent(w); var c = k.AddComponent<Camera>(); c.nearClipPlane = .08f; c.farClipPlane = 6000; k.AddComponent<AudioListener>(); Stimmung.Kamera(k); var p = T.Ort(T.Start - 8, 1.5f, out _) + Vector3.up * 2; k.transform.SetPositionAndRotation(p, Quaternion.LookRotation(T.Ort(T.Start + 6, 0, out _) + Vector3.up - p));
-            StilBau.Baue(w, c, "rallye", "realistisch:Werks-Rallye", "retro:32-Bit Rallye");
+            StilBau.Baue(w, c, "rallye", "realistisch:Werks-Rallye", "retro:32-Bit Rallye", "neon", "comic").neon = new(.9f, 1, 1);
+            foreach (int seite in new[] { -1, 1 })
+                StilBau.Leuchtspur(w, "Leuchtspur " + (seite < 0 ? "links" : "rechts"), T.pts.Select(o => T.Ort(o.s, seite * (o.breite / 2 + .15f), out _)).ToList(), seite < 0);
+            float spur = Masse.SPUR / 2 + Wagen.AUSSEN, heck = -Masse.HINTEN - .15f; // Lichtbahnen hinter den Hinterrädern
+            StilNeon.Bahn(wagen, new Color(1, .62f, .05f), .15f, .12f, new Vector3(-spur, .04f, heck), new Vector3(spur, .04f, heck)).nurVorwaerts = true;
             var s = new GameObject("Spiel"); s.transform.SetParent(w); s.AddComponent<AudioSource>(); var klang = s.AddComponent<Wagenklang>(); var m = s.AddComponent<Spiel>(); m.variante = v; m.kamera = c; m.wagen = wagen; m.geistWagen = geist; m.klang = klang; m.szenen = SZENEN.ToArray();
         }
 

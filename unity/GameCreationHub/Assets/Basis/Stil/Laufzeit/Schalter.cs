@@ -39,7 +39,7 @@ namespace Stil
         /// Neon im Freien: Laub beruhigen, Leuchtfarben behalten, Himmel dämpfen (je 0…1). 0 = Stadt bei Nacht
         public Vector4 neon;
         public bool tasteT = true;
-        /// Hinweis auf die Taste T auch in Menüs zeigen. Aus bei Spielen, in denen die Maus immer zu sehen ist
+        /// Hinweis auf die Taste T auch in Menüs zeigen. Aus bei Spielen, in denen die Maus immer zu sehen ist oder unten rechts schon etwas steht
         public bool hinweisImMenue = true;
         /// Alle paar Sekunden nachsehen, ob neue Flächen ohne Retro-Stoff da sind. Aus bei Szenen mit Zehntausenden Dingen: Dann meldet das Spiel sie selbst (Melde)
         public bool nachschauen = true;
@@ -129,7 +129,6 @@ namespace Stil
             Wechsle(wahl, false);
             if (pruefung && !Stilprobe.Aktiv || !tasteT || stile.Length < 2) yield break;
             hinweis = gameObject.AddComponent<Hinweis>();
-            hinweis.imMenue = hinweisImMenue;
             zeigeBis = Time.unscaledTime + 9;
         }
 
