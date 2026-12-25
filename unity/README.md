@@ -53,7 +53,7 @@ Startschalter ohne Menü: `-event gipfel|grube|lawine|ko|wald|geist`, `-stufe 0`
 
 Neue Mission: Klasse wie `Laufzeit/Mission1.cs` (`Aufbau`, `Phase`, `Schritt`) und eine Zeile in `Haeuserkampf.Beschreibe`. Texte, Ziele und Sollwerte kommen aus `Daten/haeuserkampf/missionen.json`.
 
-Jede Mission ist eine Szene (auch in `Strasse.Missionen` eintragen). `szenen` steht hier bewusst nicht in `spiel.json`: Nur M2 zu bauen dauerte gemessen 124 s statt 144 s für alle sechs, das Programm wuchs dabei von 1,99 auf 2,36 GB. Von Hand geht es mit `-hubSzenen m2`. Ein voller Bau legt gleiche Häuser und Autos einmal in `Erzeugt/Netze.asset` ab. Werden nur einzelne Missionen gebaut, bekommt jede alles in ihre eigene Datei, damit die übrigen heil bleiben; `Netze_Bauart.json` sorgt dafür, dass die Häuser dabei gleich aussehen. Straßenrausch macht es genauso (`Netze_Rausch`).
+Jede Mission ist eine Szene (auch in `Strasse.Missionen` eintragen). `szenen` steht hier bewusst nicht in `spiel.json`: Nur M2 zu bauen dauerte gemessen 124 s statt 144 s für alle sechs, das Programm wuchs dabei von 1,99 auf 2,36 GB. Von Hand geht es mit `-hubSzenen m2`. Ein voller Bau legt gleiche Häuser und Autos einmal in `Erzeugt/Netze.asset` ab. Werden nur einzelne Missionen gebaut, bekommt jede alles in ihre eigene Datei, damit die übrigen heil bleiben; `Netze_Bauart.json` sorgt dafür, dass die Häuser dabei gleich aussehen. Straßenrausch macht es genauso (`Netze_Rausch`), auch ohne `szenen`: S2 allein 83 s statt 99 s für alle drei, dafür 274 MB mehr.
 
 Startschalter: `-mission 1`, `-stufe 0` bis `2`. Ego-Bilder: `-fotos <ordner> -nur menue,huefte,visier,gegner,gefecht,ergebnis`.
 
