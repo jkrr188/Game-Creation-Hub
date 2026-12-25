@@ -41,8 +41,21 @@ Shader "Hidden/Basis/StilBild"
     /// Knick der Entfernung: Ränder von Figuren und Dingen, nicht schräge Böden
     float Kante(int2 p, int b)
     {
-        float m = Weit(p), x = Weit(p + int2(b, 0)) + Weit(p - int2(b, 0)) - 2 * m, y = Weit(p + int2(0, b)) + Weit(p - int2(0, b)) - 2 * m;
+        float m = Weit(p); if (m > 160) return 0; // Himmel und Ferne: keine Kanten, spart viel Rechenzeit
+        float x = Weit(p + int2(b, 0)) + Weit(p - int2(b, 0)) - 2 * m, y = Weit(p + int2(0, b)) + Weit(p - int2(0, b)) - 2 * m;
         return smoothstep(.012, .035, max(abs(x), abs(y)) / max(m, .1)) * (1 - smoothstep(60, 160, m));
+    }
+    /// 0…1: Steht hier Laub, Gras oder ein Gewirr aus kleinen Teilen? Rundum viele Kanten, bei Grün reichen wenige. schein = Mittel der Kanten ringsum
+    float Gewirr(int2 p, int b, out float schein)
+    {
+        float dicht = 0; float3 c = Hol(p); schein = 0;
+        for (int k = 0; k < 8; k++)
+        {
+            float w = k * .7854 + .39; int2 q = p + int2(float2(cos(w), sin(w)) * b * (k & 1 ? 4 : 8)); float e = Kante(q, b * 2);
+            schein += e / 8; dicht += step(.4, e) / 8; c += Hol(q);
+        }
+        float gruen = smoothstep(-.02, .10, (c.g - .5 * (c.r + c.b)) / max(max(c.r, c.g), max(c.b, 1e-3)));
+        return max(smoothstep(.4, .8, dicht), gruen * smoothstep(.05, .3, dicht));
     }
     /// Flächen beruhigen, Kanten behalten (Kuwahara, vier Ecken): wie mit dem Pinsel gefüllt
     float3 Ruhig(int2 p, int s)
@@ -63,30 +76,31 @@ Shader "Hidden/Basis/StilBild"
         int2 p = int2(i.positionCS.xy); int b = max(1, (int)round(_StilMass.y / 900));
         float3 c = Toene(LinearToSRGB(saturate(Ruhig(p, b))), i.positionCS.xy / _StilMass.xy);
         float l = max(Luminance(c), 1e-3), n = l * 5, s = (floor(n) + smoothstep(.42, .58, frac(n))) / 5; // fünf Stufen mit schmalem Übergang
-        c = saturate(c * lerp(1, max(s, .06) / l, .8));
+        c = saturate(c * lerp(1, max(s, lerp(.06, .13, _StilNeon.x)) / l, .8)); // im Freien keine schwarzen Flecken in dunkler Erde
         // Rasterpunkte im Schatten, 45 Grad gedreht
         float2 r = mul(float2x2(.7071, -.7071, .7071, .7071), i.positionCS.xy) / (_StilMass.y / 1080 * 7); r = frac(r) - .5;
         c *= 1 - .22 * (1 - smoothstep(.12, .3, l)) * (1 - smoothstep(.22, .34, length(r)));
-        float tusche = max(Kante(p, b), .6 * Kante(p, b * 2));
+        float tusche = max(Kante(p, b), .6 * Kante(p, b * 2)), schein;
+        if (_StilNeon.x > 0 && tusche > .01) tusche *= 1 - .8 * _StilNeon.x * Gewirr(p, b, schein); // jeder Halm mit Tusche umrandet wäre nur noch schwarz
         return float4(SRGBToLinear(lerp(c, float3(.035, .03, .05), tusche)), 1);
     }
     float4 fragNeon(Varyings i) : SV_Target
     {
         UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
         int2 p = int2(i.positionCS.xy); int b = max(1, (int)round(_StilMass.y / 1080));
-        float3 c = saturate(Hol(p)); float l = Luminance(c), scharf = Kante(p, b), schein = 0, dicht = 0;
-        for (int k = 0; k < 8; k++) { float w = k * .7854 + .39, e = Kante(p + int2(float2(cos(w), sin(w)) * b * (k & 1 ? 4 : 8)), b * 2); schein += e / 8; dicht += step(.4, e) / 8; }
-        // Rundum nur Kanten: Laub und Gras. Dort leuchtet fast nichts, sonst geht der Weg im Funkeln unter
-        float ruhig = 1 - _StilNeon.x * smoothstep(.4, .8, dicht);
+        float schein; float wirr = Gewirr(p, b, schein);
+        float3 c = saturate(Hol(p)); float l = Luminance(c), scharf = Kante(p, b);
+        // In Laub und Gras leuchtet fast nichts, sonst geht der Weg im Funkeln unter
+        float ruhig = 1 - _StilNeon.x * wirr;
         float weit = Weit(p); float3 strich = lerp(float3(.05, .85, 1), float3(1, .12, .75), smoothstep(8, 45, weit));
         float3 aus = lerp(l * float3(.16, .13, .34), c * .42, .38); // Nacht, aber die Farben der Dinge bleiben erkennbar
         aus += c * smoothstep(.55, .95, l) * .6 + strich * (scharf * .95 + schein * .5) * ruhig;
-        // Was selbst leuchtet, behält seine Farbe: Leuchtspuren, Feuer, Lampen
-        float hoch = max(c.r, max(c.g, c.b)), satt = hoch - min(c.r, min(c.g, c.b));
-        aus += c * _StilNeon.y * smoothstep(.55, .85, hoch) * smoothstep(.45, .75, satt);
-        // Heller Tageshimmel wird Nacht, die Wolken bleiben als violetter Schimmer
-        float himmel = _StilNeon.z * step(_ProjectionParams.z * .95, weit);
-        aus = lerp(aus, l * l * float3(.20, .07, .34) + float3(.012, .008, .035), himmel);
+        // Was selbst leuchtet, behält seine Farbe, ohne den Weißanteil der hellen Belichtung: Leuchtspuren, Feuer, Lampen
+        float hoch = max(c.r, max(c.g, c.b)), tief = min(c.r, min(c.g, c.b));
+        aus = lerp(aus, saturate(c - tief * .93) * 1.5, _StilNeon.y * smoothstep(.65, .92, hoch) * smoothstep(.25, .5, (hoch - tief) / max(hoch, 1e-3)));
+        // Heller Tageshimmel wird Nacht, die Wolken bleiben als violetter Schimmer, ferne Berge als Umriss davor
+        float himmel = _StilNeon.z * max(step(_ProjectionParams.z * .95, weit), .8 * smoothstep(150, 500, weit));
+        aus = lerp(aus, l * l * float3(.11, .035, .20) + float3(.010, .007, .032), himmel);
         return float4(saturate(aus), 1);
     }
     float4 fragHoch(Varyings i) : SV_Target
