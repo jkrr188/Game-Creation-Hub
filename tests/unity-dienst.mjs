@@ -149,7 +149,7 @@ try {
   // F8 in einem Spiel mit mehreren Szenen: erst die, in der Joni spielt, dann neu laden, die anderen im Hintergrund ohne zweites Neuladen
   await api('/api/unity/start', { game: eid }); const edir = `${STATE}/unity/spiel-hub-selbsttest-eigen`, geladen = () => (readFileSync(`${STATE}/unity/spiel-test.log`, 'utf8').match(/START \{"ort":7\}/g) || []).length, vor = geladen()
   await bis(() => existsSync(edir + '/da.json')); await sleep(600); vorF8 = (await verlauf()).length
-  wunsch('Neue Reifen UBAU', 5, edir, 'B'); f8 = await fertig(1)
+  wunsch('Neue Reifen UBAU', 5, edir, E + 'B.unity'); f8 = await fertig(1)
   const danach = alteSzenen('.', finde('.', eid)).join()
   check(danach === 'a' && f8.find(m => m.role === 'done')?.ok, `F8: baut zuerst nur die Szene, in der gespielt wird (offen: ${danach})`)
   check(!!(await bis(() => geladen() === vor + 1)) && !!(await bis(async () => !alteSzenen('.', finde('.', eid)).length && !(await api('/api/unity')).job)), 'F8: die übrigen Szenen folgen im Hintergrund')

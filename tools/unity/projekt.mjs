@@ -80,10 +80,10 @@ function istAlt(root, spiel, szene, ohne) {
 // Bei Spielen mit mehreren Szenen (spiel.json „szenen“): Kennungen der Szenen, die neu gebaut werden müssen
 export const alteSzenen = (root, spiel) => (spiel.szenen || []).filter(s =>
   istAlt(root, spiel, s.szene, new Set(spiel.szenen.flatMap(x => x.nur).filter(f => !s.nur.includes(f))))).map(s => s.id)
-// Welche Szene zuerst, wenn Joni gerade in ihr spielt (name = Szenenname aus Unity) und noch andere veraltet sind? → Kennung oder null (alle zusammen).
+// Welche Szene zuerst, wenn Joni gerade in ihr spielt (name = Pfad der Szene, wie Unity ihn nennt) und noch andere veraltet sind? → Kennung oder null (alle zusammen).
 // Hat sich etwas geändert, womit das Spiel auch rechnet (quellen, für mehrere Szenen), müssen alle zusammen neu sein.
 export function zuerstSzene(root, spiel, name) {
-  const alt = alteSzenen(root, spiel), s = spiel.szenen?.find(x => name && x.szene.split('/').pop() === name + '.unity')
+  const alt = alteSzenen(root, spiel), s = spiel.szenen?.find(x => x.szene === name)
   if (!s || alt.length < 2 || !alt.includes(s.id)) return null
   const zeit = f => { try { return statSync(f).mtimeMs } catch { return 0 } }
   return spiel.szenen.some(x => x !== s && alt.includes(x.id) && spiel.quellen.some(f => (x.nur.includes(f) || !spiel.szenen.some(y => y.nur.includes(f))) && zeit(f) > zeit(join(root, PROJEKT, x.szene)))) ? null : s.id

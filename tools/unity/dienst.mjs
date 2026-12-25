@@ -60,7 +60,7 @@ export function createUnity({ ROOT, STATE, send, melde, wunsch = () => { }, arbe
   const mitSignal = (ac, signal) => { if (signal?.aborted) ac.abort(); signal?.addEventListener('abort', () => ac.abort(), { once: true }) }
 
   const halb = new Set() // Spiele, deren Szenenbau abgebrochen wurde: Dort kann eine Szene unvollständig sein
-  // szene = Name der Szene, in der Joni gerade spielt: Sind mehrere veraltet, wird nur diese gebaut, damit er nicht auf die anderen wartet (rest: true → danach bauRest)
+  // szene = Pfad der Szene, in der Joni gerade spielt: Sind mehrere veraltet, wird nur diese gebaut, damit er nicht auf die anderen wartet (rest: true → danach bauRest)
   // → { ok, err, abgebrochen, rest }. Ein laufendes Spiel läuft weiter und lädt danach neu (F8). Kann es das nicht, wird es vorher beendet.
   async function bauen(id, { signal, nurWennNoetig = false, szene = null, still = false } = {}) {
     const s = finde(ROOT, id); if (!s) return { ok: false, err: 'Dieses Unity-Spiel gibt es nicht.' }
