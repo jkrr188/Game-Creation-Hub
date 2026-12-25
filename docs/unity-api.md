@@ -7,6 +7,7 @@ Unity 6.3 LTS, HDRP 17.3, Linux/Vulkan, alte Eingabe (Input Manager) aktiv. Ein 
 |---|---|
 | `spiel.json` | `title`, `pitch` (Ziel in einem Satz), `genre`, `szene`, `bild`, `tasten: [["W A S D","Laufen"]]` |
 | `werte.json` | `regler: [{ key, group, label, min, max, step, unit, hint, wert }]`, 6–12 Stück in 2–4 Gruppen |
+| `welt.json` | freiwillig: Änderungen an Licht und Dingen ohne Bau, siehe unten |
 | `Editor/Bauplan.cs` | statische Methode mit `[HubSzene("<slug>")]`, baut die ganze Szene |
 | `Skripte/` | Spiel-Code, Namensraum `Spiele.<Name>` |
 | `Texturen/<name>/`, `CC0/<id>/` | nur Eigenes, das es im Repertoire nicht gibt |
@@ -17,6 +18,7 @@ Alle Spiele landen in einem gemeinsamen Programm-Teil: Ein C#-Fehler in einem Sp
 ## Werkzeug: `node tools/unity/hub.mjs …`
 - `kompilieren` zeigt C#-Fehler mit Datei und Zeile (schnellster Test, immer zuerst).
 - `szene <slug>` baut nur die Szene. `fotos <slug> [szene]` baut alles, startet das Spiel, macht Bilder (`start`, `spiel`, `mitte`, `foto-…`), misst die Bildrate und zeigt Fehler. Hat ein Spiel mehrere Szenen (`szenen` in `spiel.json`), baut und zeigt `[szene]` nur diese; den Rest baut am Ende der Dienst.
+- `welt <slug>` prüft `welt.json` und sagt, ob das laufende Spiel alles gefunden hat.
 - `suchen [modell|material|himmel|decal] <wörter>` zeigt zuerst das Repertoire (deutsch oder englisch) und nur bei wenig Treffern ganz Poly Haven (englische Wörter).
 - `holen <id>` lädt einen Repertoire-Eintrag sofort; `holen <id> <slug> [1k|2k|4k]` holt etwas anderes von Poly Haven nach `CC0/<id>/`, die Zeile in `CREDITS.md` schreibt das Werkzeug.
 - `material [wort]` listet alle Materialien des Repertoires.
@@ -93,7 +95,21 @@ foreach (RepertoireEintrag e in Rep.Suche("modell", "baum"))
 - `HubEingabe`: `Bewegung`, `Blick` (Grad in diesem Bild), `SpringenGedrueckt/Gehalten`, `RennenGehalten`, `AktionGedrueckt/Gehalten`, `FeuerGedrueckt/Gehalten`, `PauseGedrueckt`, `NeustartGedrueckt`. Tastatur, Maus und Gamepad.
 - Bildschirme über Full HD: `HubAufloesung` (Basis) rechnet dort von selbst kleiner und setzt mit STP ein scharfes Bild zusammen. Im Spiel nichts dafür tun, `allowDynamicResolution` nicht selbst setzen. Zum Vergleichen: Startargument `-hubSchaerfe 100` (aus) oder `-hubSchaerfe 60`.
 - `HubWeiter`: Joni drückt im Spiel F8, schreibt einen Wunsch und spielt weiter, danach lädt das Spiel den neuen Stand. Damit es an derselben Stelle weitergeht, meldet sich jedes Spiel an: `HubWeiter.Sichern = () => laeuft ? new Verlauf { … } : null;` ([Serializable], öffentliche Felder) und beim Start `if (HubWeiter.Hole(out Verlauf v)) { … dorthin setzen, gleich loslegen }`. Alles zum Spielverlauf gehört hinein (Ort, Blick, Zeit, Punkte, Leben, Welle), nie Stellwerte. Ein fortgesetzter Lauf zählt nicht als Bestzeit. Beispiel: `Spiel.cs` jedes neuen Spiels. F8 und F9 gehören dem Hub.
+- `HubWeiter.VonSelbst = () => …`: false, solange sich der Lauf nicht fortsetzen lässt (Geisterjagd, Ergebnisseite). Dann lädt der neue Stand erst mit F9.
 - `HubPruefung.Aktiv` / `HubPruefung.Beginn`: Bei der Prüfung läuft das Spiel allein. Dann Menü überspringen und selbst spielen (`HubEingabe.Ersatz` setzt künstliche Eingaben), sonst zeigen die Bilder nur das Menü.
+
+## welt.json: Licht und Dinge ohne Bau ändern
+`Assets/Spiele/<slug>/welt.json`. Das Spiel liest sie beim Start und sofort, wenn sie sich ändert, gebaut wird dafür nie. Sie gilt dauerhaft, immer ausgehend vom gebauten Stand: Eintrag weg = Änderung weg, nichts summiert sich. Alle Felder außer `ding` sind freiwillig.
+```json
+{ "licht": [{ "szene": "Heide", "sonne": 1.4, "sonnenfarbe": "#ffd9a8", "nebel": 2, "helligkeit": 0.5, "saettigung": 10, "kontrast": 5, "farbton": "#fff0e0" }],
+  "dinge": [{ "szene": "Heide", "ding": "Kulisse/Zelt", "nahe": [12, 3, -40], "schieb": [5, 0, 0], "dreh": 30, "groesse": 1.5, "farbe": "#c04020", "aus": false,
+              "kopien": [{ "ort": [20, -44], "dreh": 90, "groesse": 0.8, "farbe": "#2040c0" }] }] }
+```
+- `szene`: Name oder Pfad, ohne gilt es überall. `licht`: der letzte passende Eintrag gilt. `sonne` und `nebel` sind Faktoren (2 = doppelt so stark/dicht), `helligkeit` in Blendenstufen, `saettigung`/`kontrast` −100 bis 100 dazu.
+- `ding`: Name oder Ende des Pfads, genau wie in der Liste am F8-Wunsch. Mit `nahe` (dem `ort` aus der Liste) nur das nächste, ohne `nahe` alle, die so heißen.
+- `ort` = Mitte der Unterseite, `[x, y, z]` oder `[x, z]` (dann steht es auf dem Boden). `schieb` = Meter dazu. `dreh` = Grad um die Hochachse oder `[x, y, z]`. `farbe` tönt die Textur.
+- Prüfen: `node tools/unity/hub.mjs welt <slug>`.
+- Grenzen: In Motocross, Rallye, Falllinie, Sternensprung und Schrott-Derby rechnet die Physik ohne Unity-Kollision, dort ändert sich nur das Bild. In den Kampfspielen wandert die Kollision mit, die Wege der Gegner nicht. Nicht erreichbar: Gelände, Gras, Zuschauer und Teile, die zu einem Netz zusammengefasst sind (Strohballen und Pfosten in Motocross, Kurventafeln in Rallye). Was das Spiel jedes Bild selbst setzt (Fässer im Derby, Münzen und bewegte Teile in Sternensprung), bleibt nicht stehen.
 
 ## So wird es gut
 - Erst ins Repertoire schauen: `Rep.Oberflaeche`, `Rep.Untergrund`, `Rep.Stimmung`, `Rep.Sorten`, danach `Rep.Verwittern`, `Rep.BodenSchmutz` und Aufkleber gegen saubere, leere Flächen.

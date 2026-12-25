@@ -4,11 +4,11 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync, openSync, readSync, closeSync, fstatSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, dirname } from 'node:path'
 import { homedir, setPriority } from 'node:os'
 import { PROJEKT, szeneAlt, alteSzenen } from './projekt.mjs'
 import { sicherstellen } from './repertoire.mjs'
-import { machPlatz, wirdGespielt } from './wunsch.mjs'
+import { machPlatz, wirdGespielt, legWelt } from './wunsch.mjs'
 
 const STANDARD = '6000.3.31f1'
 const MIN = 60000
@@ -41,8 +41,10 @@ export function editorOffen(root) {
   return e
 }
 
-// Arbeitet gerade ein Prozess (Dienst oder hub.mjs) mit Unity?
-export const wirdGebaut = root => lebt(json(join(hubDir(root), 'schloss.json'))?.pid)
+// Arbeitet gerade ein Prozess (Dienst oder hub.mjs) mit Unity? Unity läuft weiter, wenn der Dienst dabei endet, darum steht seine Nummer mit im Schloss.
+const unityLebt = pid => { if (!lebt(pid)) return false; try { return readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('-batchmode') } catch { return true } }
+const haelt = w => lebt(w?.pid) || unityLebt(w?.unity)
+export const wirdGebaut = root => haelt(json(join(hubDir(root), 'schloss.json')))
 
 // Ein Unity-Auftrag zur Zeit, auch über Prozesse hinweg (Dienst und tools/unity/hub.mjs)
 async function schloss(root, signal) {
@@ -52,7 +54,7 @@ async function schloss(root, signal) {
     if (signal?.aborted) return null
     try { writeFileSync(f, JSON.stringify({ pid: process.pid }), { flag: 'wx' }); return () => rmSync(f, { force: true }) } catch (e) { if (e.code !== 'EEXIST') throw e }
     const w = json(f)
-    if (w && !lebt(w.pid)) rmSync(f, { force: true }); else await schlaf(400, signal)
+    if (w && !haelt(w)) rmSync(f, { force: true }); else await schlaf(400, signal)
   }
 }
 
@@ -62,6 +64,7 @@ function batch(root, args, { signal, timeout, env = process.env }) {
   rmSync(log, { force: true })
   return new Promise(ok => {
     const c = spawn(editorPfad(root, env), ['-batchmode', '-force-vulkan', '-projectPath', join(root, PROJEKT), '-logFile', log, ...args], { cwd: join(root, PROJEKT), env: grafikEnv(env), stdio: 'ignore', detached: true })
+    if (c.pid) try { atomar(join(hubDir(root), 'schloss.json'), { pid: process.pid, unity: c.pid }) } catch { }
     // Spielt Joni nebenher, geht das Spiel vor
     if (c.pid && wirdGespielt(root)) try { setPriority(c.pid, 10) } catch { }
     let grund = null, fertig = false
@@ -160,7 +163,7 @@ export async function auftrag(root, { art, spiel = null, nurSzene = null }, { si
     const e = lies(); if (e) return e
     const f = logFehler(r.log)
     return erg({ meldung: f.length ? 'Der Code hat Fehler.' : r.code === -1 ? 'Unity ließ sich nicht starten.' : logGrund(r.log), fehler: f })
-  } finally { try { platz?.(gut && existsSync(spiel.programm)) } finally { auf() } }
+  } finally { try { const da = gut && !!spiel && existsSync(spiel.programm); platz?.(da); if (platz && da) legWelt(spiel, dirname(spiel.programm)) } catch (e) { console.error('Nach dem Bau', e.message) } finally { auf() } }
 }
 export const ergebnisText = r => [r.meldung, ...(r.fehler || []).map(f => f.datei ? `${f.datei}:${f.zeile}: ${f.text}` : f.text)].filter(Boolean).join('\n')
 
@@ -179,6 +182,7 @@ export async function pruefe(spiel, { out, signal, dauer = 12, tiefe = 'kurz', s
   const startet = (ok, fehler = null, ladeSek = null) => ({ ok, fehler, titel: spiel.title, ladeSek })
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY && !env.SPIELWERK_UNITY) return ende({ verfuegbar: false, grund: 'Kein Bildschirm da, das Spiel lässt sich nicht öffnen.' })
   mkdirSync(out, { recursive: true })
+  try { legWelt(spiel, dirname(spiel.programm)) } catch (e) { console.error('welt.json', e.message) }
   const log = join(out, 'spiel.log'), bericht = join(out, 'spiel-bericht.json'); rmSync(bericht, { force: true })
   const code = await new Promise(ok => {
     let c; try { c = starte(spiel, { log, env, args: ['-hubPruefung', out, '-hubDauer', String(dauer), ...(szene ? ['-hubSzene', szene] : []), '-screen-fullscreen', '0', '-screen-width', '1600', '-screen-height', '900'] }) } catch { return ok('start') }

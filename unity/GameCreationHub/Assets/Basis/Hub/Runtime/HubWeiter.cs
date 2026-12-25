@@ -22,6 +22,18 @@ namespace Basis.Hub
         /// </summary>
         public static Func<object> Sichern;
 
+        /// <summary>false = gerade nicht von selbst neu laden, erst mit F9: Der Lauf ließe sich nicht fortsetzen (Geisterjagd, Ergebnisseite). Ohne Eintrag immer ja.</summary>
+        public static Func<bool> VonSelbst;
+
+        internal static bool LaedtSelbst
+        {
+            get
+            {
+                try { return Sichern != null && (VonSelbst == null || VonSelbst()); }
+                catch (Exception e) { Debug.LogException(e); return false; }
+            }
+        }
+
         static string text;
 
         /// <summary>Holt den gesicherten Verlauf. Genau einmal true, danach und bei einem normalen Start false.</summary>
@@ -61,6 +73,7 @@ namespace Basis.Hub
         static void Beginne()
         {
             Sichern = null;
+            VonSelbst = null;
             text = null;
             if (Application.isEditor || HubDatei.Argument("-hubPruefung") != null) return;
             string pfad = HubDatei.Argument("-hubWeiter");

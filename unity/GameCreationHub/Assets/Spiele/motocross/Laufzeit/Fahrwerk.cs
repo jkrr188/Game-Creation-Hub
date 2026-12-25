@@ -84,12 +84,16 @@ public class Fahrwerk
     /// Letzte Stelle mit festem Boden: Im Sprung die vom letzten sicheren Punkt
     public (float x, float z, float yaw) Halt { get { if (boden && sturz <= 0 || stellenZahl == 0) return (x, z, yaw); var q = stellen[(stellenZahl - 1) % stellen.Length]; return (q.x, q.z, q.yaw); } }
     /// Weiterfahren nach dem Neuladen: auf Strecken wie nach dem Zurücksetzen (mit Schwung, passend vor dem nächsten Sprung), im Freeride aus dem Stand am genauen Ort
-    public void Fortsetzen(float wo, int inRunde, float nx, float nz, float nyaw)
+    /// q = Meter neben der Mitte, nachMir = Ende des Abstands zum Fahrer davor: So stehen nach einem Sprung nicht alle auf demselben Punkt
+    public void Fortsetzen(float wo, int inRunde, float nx, float nz, float nyaw, float q = 0, float nachMir = float.MaxValue)
     {
         runde = Mathf.Max(1, inRunde); rundeGueltig = false;
         if (T.frei) { yaw = nyaw; Hinstellen(new(nx, Hoch(nx, nz), nz), 0); int i = T.nah[T.Zelle(x, z)]; if (i >= 0) s = T.pts[i].s; return; }
         prog = wo; s = Mathf.Repeat(wo, T.L); Zuruecksetzen(); resets = 0;
+        float zurueck = Mathf.Max(0, prog - nachMir); prog -= zurueck; Setze(s - zurueck, tempo, K(q, -T.W + 1.5f, T.W - 1.5f));
     }
+    /// Meter neben der Mitte (+ = rechts)
+    public float Seite { get { int i = T.nah[T.Zelle(x, z)]; if (i < 0) return 0; var p = T.pts[i]; return (x - p.x) * Mathf.Cos(p.yaw) - (z - p.z) * Mathf.Sin(p.yaw); } }
     /// Freeride: fährt gerade auf einer Linie (und nicht in der Wiese daneben)
     public bool AufBahn => T.lat[T.Zelle(x, z)] < T.W + 1.5f;
     public void Neustart() { stellenZahl = 0; runde = 1; rundenzeit = gesamt = 0; prog = T.Start; rundeGueltig = true; spruenge.Clear(); stuerze = resets = 0; Setze(T.Start, 0); prog = T.Start; }

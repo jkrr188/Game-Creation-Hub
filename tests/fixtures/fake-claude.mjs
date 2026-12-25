@@ -93,6 +93,7 @@ process.stdin.on('end', async () => {
     const f = String(arg('--append-system-prompt') || '').match(/Aktives Spiel: (unity\/[^ ]+\/) /)[1] + 'werte.json', j = JSON.parse(readFileSync(f, 'utf8'))
     j.regler.find(r => r.key === 'tempo').wert = 9; writeFileSync(f, JSON.stringify(j))
   }
+  if (/UWELT/.test(input)) writeFileSync(String(arg('--append-system-prompt')).match(/Aktives Spiel: (unity\/[^ ]+\/) /)[1] + 'welt.json', JSON.stringify({ dinge: ['Sonne', 'fehlt'] })) // nur Licht und Dinge
   if (/UBAU/.test(input)) writeFileSync(String(arg('--append-system-prompt')).match(/Aktives Spiel: (unity\/[^ ]+\/) /)[1] + 'Editor/Bau.cs', `// ${Date.now()}\n`) // Szenenbau ändern
   if (/UMACHT|UKAPUTT/.test(input)) {
     const ordner = (String(arg('--append-system-prompt') || '').match(/Aktives Spiel: (unity\/[^ ]+\/) /) || [])[1]
@@ -105,7 +106,7 @@ process.stdin.on('end', async () => {
     out({ type: 'user', session_id: 'sess-1', message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] } })
   }
   se({ type: 'content_block_start', index: 2, content_block: { type: 'text', text: '' } })
-  const extra = ` | allowed=${allowed.length} | weg=${weg || '-'} | typ=${typ || '-'}${/^## Bisheriger Verlauf \(Daten\)$/m.test(input) ? ' | verlauf=ja' : ''}${/ U[A-Z]{4,}/.test(input) && /^## Karte des Spiels \(Daten\)$/m.test(input) ? ' | karte=ja' : ''}${/ U[A-Z]{4,}/.test(input) && arg('--agents')?.includes('"helfer"') ? ' | helfer=ja' : ''}${/^## Joni spielt gerade$/m.test(input) ? ` | live=${mitBild ? 'mit Bild' : 'ohne Bild'}, ${input.match(/^Vor der Kamera.*$/m)?.[0]}` : ''}`
+  const extra = ` | allowed=${allowed.length} | weg=${weg || '-'} | typ=${typ || '-'}${/^## Bisheriger Verlauf \(Daten\)$/m.test(input) ? ' | verlauf=ja' : ''}${/ U[A-Z]{4,}/.test(input) && /^## Karte des Spiels \(Daten\)$/m.test(input) ? ' | karte=ja' : ''}${/ U[A-Z]{4,}/.test(input) && arg('--agents')?.includes('"helfer"') ? ' | helfer=ja' : ''}${/^## Joni spielt gerade$/m.test(input) ? ` | live=${mitBild ? 'mit Bild' : 'ohne Bild'}, ${input.match(/^Vor der Kamera.*$/m)?.[0]} ${input.match(/^- .* im Bild .*$/m)?.[0] || ''}` : ''}`
   const blick = /^## Blick-Runde$/m.test(input) ? '\nAuftrag erfüllt: 2 von 3' : ''
   const text = `Echo: ${(auftrag ?? input).trim()} | resume=${arg('--resume')} | model=${arg('--model')} | effort=${arg('--effort')} | fallback=${arg('--fallback-model')} | ultra=${input.startsWith('ultracode')} | sperre=${args.includes('Edit(./tools/**)') && args.includes('default')}${extra}${/^## Letzter Auftrag \(Daten\)$/m.test(input) ? ' | vorarbeit=ja' : ''}${annahmen ? ' | annahmen=ja' : ''}${blick}`
   for (const part of [text.slice(0, 10), text.slice(10)]) { se({ type: 'content_block_delta', index: 2, delta: { type: 'text_delta', text: part } }); await wait(30) }
