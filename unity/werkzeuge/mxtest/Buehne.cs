@@ -194,7 +194,7 @@ public struct Lage
     public static Lage Von(Fahrwerk b) => new() { ort = new(b.x, b.y, b.z), sturz = b.sturz > 0 };
     public static Lage Zwischen(Lage a, Lage b, float t) => b;
 }
-public partial class Feld { public void Zeige(float t, float dt) { } public void Weg() { } }
+namespace Mx { public partial class Feld { public void Zeige(float t, float dt) { } public void Weg() { } } }
 
 namespace Mx
 {

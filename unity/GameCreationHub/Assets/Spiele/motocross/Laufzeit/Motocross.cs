@@ -183,8 +183,8 @@ public partial class Motocross : MonoBehaviour
     /// Fenster gewechselt: anhalten, sonst fährt das Motorrad allein weiter. Prüfläufe und der Bot fahren durch
     void OnApplicationFocus(bool da)
     {
-        if (da || probe || bot != null || laedt != null || imMenue || rennen == null || rennen.phase == Phase.Ziel) return;
-        if (menue.seite == Menue.Seite.Keine) menue.Oeffne(Menue.Seite.Pause);
+        if (da || probe || bot != null || rennen == null || laedt != null || menue.seite != Menue.Seite.Keine) return;
+        menue.Oeffne(Menue.Seite.Pause);
     }
 
     // ---------- Event starten, neu starten, verlassen ----------

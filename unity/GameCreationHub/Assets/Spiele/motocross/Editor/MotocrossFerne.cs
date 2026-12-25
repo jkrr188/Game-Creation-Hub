@@ -16,10 +16,10 @@ public static class MotocrossFerne
         public Color[] dunst; public Color wiese, fels, wald, schnee; public float hoch = 1, waldgrenze = 1; public bool lagen;
     }
     static readonly Stil HEIDE = new() { sonne = new(-.844f, .292f, -.449f), abend = 242, sonnenlicht = new(42000, 33600, 24400), himmelslicht = new(6100, 6300, 7400), wiese = new(.115f, .125f, .055f), fels = new(.21f, .195f, .175f), wald = new(.030f, .044f, .022f), schnee = new(.62f, .64f, .68f) };
-    /// Rote Tafelberge hinter der Grube, Licht aus MotocrossOrt.Licht(): Sonne (17°, 35°), 36 000 lx × Farbe, Himmel 6000 lx
+    /// Rote Tafelberge hinter der Grube, Licht aus MotocrossOrt.Licht(): Sonne (17°, 35°), 38 000 lx × Farbe, Himmel 6000 lx
     static readonly Stil GRUBE = new()
     {
-        sonne = new(-.549f, .292f, -.783f), abend = 215, sonnenlicht = new(36000, 26600, 17300), himmelslicht = new(6300, 6000, 5400), wiese = new(.20f, .125f, .060f), fels = new(.30f, .125f, .062f), wald = new(.085f, .070f, .034f), schnee = new(.30f, .125f, .062f), hoch = .62f, waldgrenze = .22f, lagen = true,
+        sonne = new(-.549f, .292f, -.783f), abend = 215, sonnenlicht = new(38000, 29600, 20500), himmelslicht = new(6300, 6000, 5400), wiese = new(.20f, .125f, .060f), fels = new(.30f, .125f, .062f), wald = new(.085f, .070f, .034f), schnee = new(.30f, .125f, .062f), hoch = .62f, waldgrenze = .22f, lagen = true,
         dunst = new Color[] { new(6890, 4815, 3027), new(4689, 3783, 2801), new(3128, 2769, 2291), new(2282, 2115, 1865), new(1763, 1727, 1623), new(1412, 1475, 1473), new(1348, 1397, 1387), new(1273, 1299, 1301), new(1276, 1309, 1320), new(1265, 1278, 1283) },
     };
     static Stil L => Strecken.Aktiv == "grube" ? GRUBE : HEIDE;
@@ -79,7 +79,7 @@ public static class MotocrossFerne
 
 #if !OHNE_UNITY
     /// Legt die Ketten in die Szene. Die Bilder werden nur neu gerechnet, wenn sie fehlen (ein paar Sekunden je Kette); nach Änderungen hier STAND erhöhen
-    const int STAND = 2;
+    static int STAND => Strecken.Aktiv == "grube" ? 3 : 2;
     public static void Bauen(Transform welt, Strecke T, string aus, Func<Mesh, Mesh> lege)
     {
         var e = new GameObject("Ferne").transform; e.SetParent(welt, false); for (int k = 0; k < KETTEN; k++)

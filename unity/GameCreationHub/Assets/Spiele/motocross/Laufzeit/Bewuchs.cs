@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-/// Busch und Kraut (trockenes Gras) geben nach wie Farn. Welche Modelle hinter einer Art und form stehen, sagt je Strecke Editor/MotocrossOrt.cs
-public enum Art { Fichte, Fels, Farn, Stumpf, Stamm, Busch, Kraut, Felswand }
+/// Busch, Kraut (trockenes Gras), Nessel und Ast geben nach wie Farn. Welche Modelle hinter einer Art und form stehen, sagt je Strecke Editor/MotocrossOrt.cs
+public enum Art { Fichte, Fels, Farn, Stumpf, Stamm, Busch, Kraut, Felswand, Wurzel, Nessel, Ast }
 /// weit = steht so weit draußen, dass immer die einfachste Stufe reicht
 public struct Pflanze { public Art art; public int form; public bool weit; public float x, y, z, yaw, groesse; }
 
@@ -13,7 +13,7 @@ public struct Pflanze { public Art art; public int form; public bool weit; publi
 public class Bewuchs
 {
     public const float FREI = 12, FELS_FREI = 11, AUSSEN = 260; // Meter neben der Fahrbahn bzw. um das Gelände herum
-    public readonly List<Pflanze> alle = new(); readonly Strecke T; readonly float ax, bx, az, bz;
+    public readonly List<Pflanze> alle = new(); public readonly List<Kulissenplan.Stueck> stuecke; readonly Strecke T; readonly float ax, bx, az, bz;
 
     static uint Misch(int x, int z, int s) { uint h = (uint)x * 374761393u + (uint)z * 668265263u + (uint)s * 2246822519u; h = (h ^ (h >> 13)) * 1274126177u; h = (h ^ (h >> 16)) * 2654435769u; return h ^ (h >> 15); }
     public static float Zahl(int x, int z, int s) => Misch(x, z, s) / 4294967296f;
@@ -53,7 +53,7 @@ public class Bewuchs
     /// Orte und Drehung (Bogenmaß, vorn zeigt zur Strecke). MotocrossKulisse.cs baut es, Hindernisse() macht es fest
     public static List<Platz> Lager(Strecke T)
     {
-        bool heide = T.vorlage.kern == null; var o = new List<Platz>(); void Hin(Bau was, float s, float quer, float radius, int nr = 0) { var p = T.Ort(Mathf.Repeat(s, T.L), quer, out float yaw); p.y = T.Sicht(p.x, p.z); if (T.lat[T.Zelle(p.x, p.z)] < T.W + 1.8f) return; o.Add(new Platz { was = was, nr = nr, ort = p, yaw = yaw + (quer < 0 ? 1 : -1) * Mathf.PI / 2, radius = radius }); }
+        bool heide = T.vorlage.kern == null; var o = new List<Platz>(); void Hin(Bau was, float s, float quer, float radius, int nr = 0) { var p = T.Ort(Mathf.Repeat(s, T.L), quer, out float yaw); p.y = T.Sicht(p.x, p.z); if (T.lat[T.Zelle(p.x, p.z)] < T.W + 1.8f || !heide && was == Bau.Zelt && !Eben(T, p, 2.6f, .9f)) return; o.Add(new Platz { was = was, nr = nr, ort = p, yaw = yaw + (quer < 0 ? 1 : -1) * Mathf.PI / 2, radius = radius }); }
         float s0 = T.Start, w = T.W; int innen = T.vorlage.lagerSeite; for (int i = -1; i <= 1; i++) Hin(Bau.Tribuene, s0 + 14 + i * 9, innen * (w + 9), 0, i + 1); Hin(Bau.Turm, s0 + 4, -innen * (w + 14), 1.8f);
         if (!heide) for (int r = 0; r < 2; r++) for (int i = 0; i < 7; i++) { if ((i * 5 + r * 3) % 7 != 0) Hin(Bau.Zelt, s0 + T.vorlage.lagerBei - 26 + i * 8.5f + r * 3, innen * (w + 25 + r * 11), 0, i + r * 2); }
         else
@@ -69,6 +69,8 @@ public class Bewuchs
         int m = 0; foreach (var (name, seite) in new[] { ("tisch", -1), ("klippe", 1), ("gross", 1), ("erster", 1) }) if (T.Rolle(name) is { } f) Hin(Bau.Posten, f.s + f.rampe + 9, seite * (w + 4.6f), .25f, m++);
         return o;
     }
+    /// Liegt der Boden im Umkreis r auf höchstens stufe Metern Unterschied? Sonst stünde ein Zelt auf dem Abraumkegel
+    static bool Eben(Strecke T, Vector3 p, float r, float stufe) { float lo = 1e9f, hi = -1e9f; for (int i = 0; i < 8; i++) { float w = i * Mathf.PI / 4, h = T.Sicht(p.x + Mathf.Cos(w) * r, p.z + Mathf.Sin(w) * r); lo = Mathf.Min(lo, h); hi = Mathf.Max(hi, h); } return hi - lo < stufe; }
     public const float GITTER = 2.28f; // Länge eines Absperrgitters
     /// Liegt bis 45 m davor oder 8 m dahinter eine Kurve? Dorthin rutscht man
     static bool Kurve(Strecke T, int k) { for (int i = -90; i <= 16; i += 4) if (Mathf.Abs(T.pts[(k + i + T.N) % T.N].k) > .01f) return true; return false; }
@@ -93,8 +95,22 @@ public class Bewuchs
     public Bewuchs(Strecke t)
     {
         T = t; ax = T.pts.Min(p => p.x); bx = T.pts.Max(p => p.x); az = T.pts.Min(p => p.z); bz = T.pts.Max(p => p.z);
-        if (T.vorlage.kern is Grubenkern g) Grube(g); else if (T.vorlage.kern is Waldkern) Waldkessel(); else Heide();
-        Raeumen();
+        stuecke = Kulissenplan.Alle(T, this); if (T.vorlage.kern is Grubenkern g) Grube(g); else if (T.vorlage.kern is Waldkern) Waldkessel(); else Heide();
+        Raeumen(); if (T.vorlage.kern != null) Freimachen();
+    }
+    /// Darf hier etwas Großes stehen? frei = Meter neben der Fahrbahn. Nicht im Auslauf der Kurven, nicht im Fahrerlager, nicht in der Wand
+    public bool Bauplatz(float x, float z, float frei)
+    {
+        if (!Drin(x, z, 6) || T.vorlage.kern.ZurStrecke(x, z) < T.W + frei + 1 || Auslauf(x, z) || ImLager(x, z)) return false;
+        return T.vorlage.kern is not Grubenkern g || g.HinterFuss(x, z) < -1.2f;
+    }
+    /// Unter Gerät, Hütten, Stegen und Schuttkegeln wächst und liegt nichts
+    void Freimachen()
+    {
+        var k = stuecke.SelectMany(Kulissenplan.Kreise).Select(v => (v.x, v.z, r: v.w + .5f)).ToList();
+        k.AddRange(Kulissenplan.Stege(T).SelectMany(l => l).Select(v => (v.x, v.z, r: 1.5f)));
+        k.AddRange(Kulissenplan.Schuttkegel(T).Select(v => (v.x, v.z, r: v.w * .85f)));
+        alle.RemoveAll(p => p.art != Art.Felswand && k.Any(q => (q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z) < (q.r + Halbmesser(p)) * (q.r + Halbmesser(p))));
     }
     void Heide()
     {
@@ -115,7 +131,7 @@ public class Bewuchs
     {
         // Was sich gegenseitig durchdringen würde, weicht: große Dinge zuerst, dann der Rest
         var netz = new Dictionary<(int, int), List<(Pflanze p, float r)>>(); var gut = new List<Pflanze>();
-        foreach (var p in alle.OrderBy(p => p.art is Art.Fels or Art.Stamm or Art.Stumpf or Art.Felswand ? 0 : 1))
+        foreach (var p in alle.OrderBy(p => p.art is Art.Fels or Art.Stamm or Art.Stumpf or Art.Felswand or Art.Wurzel ? 0 : 1))
         {
             float r = Halbmesser(p) + .15f; int cx = Mathf.FloorToInt(p.x / 6), cz = Mathf.FloorToInt(p.z / 6); bool frei = true;
             for (int i = -1; i <= 1 && frei; i++) for (int j = -1; j <= 1 && frei; j++) if (netz.TryGetValue((cx + i, cz + j), out var l)) foreach (var (o, q) in l) if ((o.x - p.x) * (o.x - p.x) + (o.z - p.z) * (o.z - p.z) < (r + q) * (r + q)) { frei = false; break; }
@@ -128,12 +144,19 @@ public class Bewuchs
     /// Nackter Lehm: Brocken am Fuß der Wände, dürres Gras und wenige Büsche, Kiefern nur oben auf der Kante vor dem Abendhimmel
     void Grube(Grubenkern g)
     {
-        Streue(8, 30, 0, (x, z, frei, i, j) =>
+        // Felsmodelle vor allen drei Stufen, in Gruppen: Dazwischen bleibt die geschichtete Lehmwand sichtbar. Vorderseite zur Grube, die Rückseite steckt im Hang
+        for (int st = 0; st < Grubenkern.STUFEN.Length; st++)
         {
-            float d = g.HinterFuss(x, z); if (d < -6 || d > 7 || Zahl(i, j, 81) > .55f || frei < 18) return null; // Felsrippen, die aus der untersten Wand ragen. Vorderseite zur Grube
-            return new Pflanze { art = Art.Felswand, groesse = .75f + .4f * Zahl(i, j, 82) };
-        });
-        for (int i = alle.Count - 1; i >= 0; i--) { var p = alle[i]; float gx = g.HinterFuss(p.x + 3, p.z) - g.HinterFuss(p.x - 3, p.z), gz = g.HinterFuss(p.x, p.z + 3) - g.HinterFuss(p.x, p.z - 3), l = Mathf.Max(.01f, Mathf.Sqrt(gx * gx + gz * gz)), weg = 2.4f - g.HinterFuss(p.x, p.z); p.x += gx / l * weg; p.z += gz / l * weg; p.y = T.Sicht(p.x - gx / l * 4, p.z - gz / l * 4) - 1; p.yaw = Mathf.Atan2(-gx, -gz) * Mathf.Rad2Deg; alle[i] = p; }
+            int n = 0;
+            foreach (var (x, z, nx, nz) in Kulissenplan.Umlauf(g, 9.5f))
+            {
+                n++; if (Zahl(n, st, 81) > .30f + .75f * Weich(.38f, .60f, Rausch(n * .19f, st * 5.3f, 84))) continue;
+                bool hoch = Zahl(n, st, 83) < .3f; float gr = Grubenkern.STUFEN[st].hoch / (hoch ? 9.6f : 6.6f) * (.92f + .22f * Zahl(n, st, 82)), tief = (hoch ? 5.2f : 6.6f) * gr;
+                float t = Kulissenplan.BisFuss(g, x, z, nx, nz, (a, b) => g.Stufe(st, a, b)), weg = t + tief / 2 - .55f - .9f * Zahl(n, st, 85), X = x + nx * weg, Z = z + nz * weg; if (!Drin(X, Z, 4) || t > 88) continue;
+                float dreh = Mathf.Atan2(-nx, -nz) * Mathf.Rad2Deg + 24 * (Zahl(n, st, 86) - .5f);
+                alle.Add(new Pflanze { art = Art.Felswand, form = hoch ? 1 : 0, groesse = gr, x = X, z = Z, y = T.Sicht(x + nx * (t - 1.2f), z + nz * (t - 1.2f)) - .7f, yaw = dreh });
+            }
+        }
         Streue(2, 5.5f, 0, (x, z, frei, i, j) =>
         {
             if (frei < FELS_FREI + 7 || ImLager(x, z)) return null; float d = g.HinterFuss(x, z), wand = Weich(-13, -3, d) * (1 - Weich(1, 4, d)), nest = Weich(.60f, .72f, Rausch(x * .03f, z * .03f, 5)); if (Zahl(i, j, 21) > .012f + .42f * wand + .16f * nest) return null; float k = Zahl(i, j, 23); return new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 22) * 4), groesse = .22f + 1.0f * k * k * k };
@@ -150,23 +173,30 @@ public class Bewuchs
         {
             float d = g.HinterFuss(x, z), n = Rausch(x * .013f, z * .013f, 3); if (d < 23 || Zahl(i, j, 11) > .03f + .40f * Weich(.52f, .66f, n)) return null; return new Pflanze { art = Art.Fichte, form = (int)(Zahl(i, j, 12) * 2), groesse = .55f + .4f * Zahl(i, j, 13), weit = d > 150 };
         });
+        Streue(10, 17, 640, (x, z, frei, i, j) => Fern(x, z) < 225 || Zahl(i, j, 191) > .55f * Weich(.50f, .64f, Rausch(x * .008f, z * .008f, 19)) ? null : new Pflanze { art = Art.Fichte, form = (int)(Zahl(i, j, 192) * 2), groesse = .55f + .4f * Zahl(i, j, 193), weit = true });
+        Streue(11, 4.2f, 0, (x, z, frei, i, j) => frei < FELS_FREI + 7 || ImLager(x, z) || Zahl(i, j, 201) > .16f * Weich(.50f, .66f, Rausch(x * .035f, z * .035f, 20)) ? null : new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 202) * 2), groesse = .16f + .30f * Zahl(i, j, 203) }); // Lesesteine
     }
 
     // ---------- Waldkessel ----------
     /// Dichter Hochwald bis an die Strecke. form: 0–3 wie in der Heide, 4–6 hohe Fichten mit freiem Stamm, 7 Kiefer, 8 und 9 Jungwuchs
     void Waldkessel()
     {
-        Streue(1, 4.7f, 130, (x, z, frei, i, j) =>
+        Streue(1, 4.7f, 110, (x, z, frei, i, j) =>
         {
             if (frei < FREI - 1 || ImLager(x, z)) return null; float w = Wald(x, z), q = Zahl(i, j, 11), v = Zahl(i, j, 12), fern = Fern(x, z); if (q > w * .74f * Mathf.Lerp(1, .35f, Weich(60, 130, fern))) return null; bool rand = frei < FREI + 3;
-            return new Pflanze { art = Art.Fichte, form = rand ? v < .30f ? 8 : v < .5f ? 9 : v < .75f ? 6 : 1 : v < .16f ? 0 : v < .34f ? 1 : v < .80f ? 4 + (int)((v - .34f) / .1534f) : v < .90f ? 7 : 8, groesse = (rand ? .85f : .95f) + .38f * Zahl(i, j, 13), weit = fern > 90 };
+            return new Pflanze { art = Art.Fichte, form = rand ? v < .30f ? 8 : v < .5f ? 9 : v < .75f ? 6 : 1 : v < .16f ? 0 : v < .34f ? 1 : v < .80f ? 4 + (int)((v - .34f) / .1534f) : v < .90f ? 7 : 8, groesse = (rand ? .85f : .95f) + .38f * Zahl(i, j, 13), weit = fern > 34 };
         });
         Streue(2, 9, 0, (x, z, frei, i, j) =>
         {
             float hang = Mathf.Max(Mathf.Abs(T.Sicht(x + 2, z) - T.Sicht(x - 2, z)), Mathf.Abs(T.Sicht(x, z + 2) - T.Sicht(x, z - 2))) / 4; if (frei < FELS_FREI || ImLager(x, z) || Zahl(i, j, 21) > .03f + .25f * Weich(.56f, .7f, Rausch(x * .02f, z * .02f, 5)) + .2f * Weich(.25f, .6f, hang)) return null; float k = Zahl(i, j, 23); return new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 22) * 13), groesse = .4f + 1.2f * k * k };
         });
-        Streue(3, 3.0f, 0, (x, z, frei, i, j) => frei < 2.6f || ImLager(x, z) || Zahl(i, j, 31) > .10f + .62f * Weich(.40f, .62f, Rausch(x * .05f, z * .05f, 8)) ? null : new Pflanze { art = Art.Farn, form = (int)(Zahl(i, j, 32) * 4), groesse = .9f + 1.0f * Zahl(i, j, 33) });
+        Streue(3, 2.5f, 0, (x, z, frei, i, j) => frei < 2.6f || frei > 992 && T.vorlage.kern.ZurStrecke(x, z) > 48 || ImLager(x, z) || Zahl(i, j, 31) > .12f + .10f * Weich(26, 8, frei) + .66f * Weich(.38f, .58f, Rausch(x * .05f, z * .05f, 8)) ? null : new Pflanze { art = Art.Farn, form = (int)(Zahl(i, j, 32) * 4), groesse = .9f + 1.0f * Zahl(i, j, 33) });
         Streue(4, 13, 0, (x, z, frei, i, j) => { if (frei < FREI - 2 || ImLager(x, z) || Zahl(i, j, 41) > .55f) return null; bool st = Zahl(i, j, 42) < .55f; return new Pflanze { art = st ? Art.Stamm : Art.Stumpf, form = (int)(Zahl(i, j, 44) * 3), groesse = (st ? .9f : .5f) + .5f * Zahl(i, j, 43) }; });
+        // Weicher Waldsaum zwischen Bahn und Stämmen: kniehohe bis mannshohe Jungfichten und Nesseln, dazu Wurzelteller und Äste am Boden
+        Streue(5, 3.4f, 0, (x, z, frei, i, j) => { if (frei < 6.5f || frei > 16 || ImLager(x, z) || Zahl(i, j, 151) > .10f + .5f * Weich(.45f, .62f, Rausch(x * .07f, z * .07f, 15))) return null; return new Pflanze { art = Art.Busch, form = (int)(Zahl(i, j, 152) * 2), groesse = .30f + .32f * Zahl(i, j, 153) }; });
+        Streue(6, 2.6f, 0, (x, z, frei, i, j) => frei < 4 || frei > 26 || ImLager(x, z) || Zahl(i, j, 161) > .55f * Weich(.55f, .70f, Rausch(x * .06f, z * .06f, 16)) ? null : new Pflanze { art = Art.Nessel, form = (int)(Zahl(i, j, 162) * 2), groesse = .8f + .6f * Zahl(i, j, 163) });
+        Streue(7, 13, 0, (x, z, frei, i, j) => frei < 7 || ImLager(x, z) || Zahl(i, j, 171) > .30f ? null : new Pflanze { art = Art.Wurzel, groesse = .55f + .35f * Zahl(i, j, 172) });
+        Streue(9, 5, 0, (x, z, frei, i, j) => frei < 3 || frei > 30 || ImLager(x, z) || Zahl(i, j, 181) > .35f ? null : new Pflanze { art = Art.Ast, form = (int)(Zahl(i, j, 182) * 3), groesse = .8f + .7f * Zahl(i, j, 183) });
     }
 
     /// Pfützen im Waldkessel: in jedem Wellental, innen in den Kurven und verstreut auf den Geraden. x, y, z = Mitte, w = Breite in Metern
@@ -198,7 +228,7 @@ public class Bewuchs
     }
 
     /// Fester Kern in Metern (Stamm, Fels), nicht die Krone
-    public static float Halbmesser(Pflanze p) => p.art switch { Art.Fichte => (p.form is 2 or 3 or 8 or 9 ? .16f : .32f) * p.groesse, Art.Fels => 1.15f * p.groesse, Art.Stamm => 1.7f * p.groesse, Art.Stumpf => .6f * p.groesse, Art.Felswand => 6 * p.groesse, _ => .1f };
+    public static float Halbmesser(Pflanze p) => p.art switch { Art.Fichte => (p.form is 2 or 3 or 8 or 9 ? .16f : .32f) * p.groesse, Art.Fels => 1.15f * p.groesse, Art.Stamm => 1.7f * p.groesse, Art.Stumpf => .6f * p.groesse, Art.Felswand => 3 * p.groesse, Art.Wurzel => 1.6f * p.groesse, _ => .1f };
 
     void Streue(int saat, float weit, float aussen, Func<float, float, float, int, int, Pflanze?> was)
     {
@@ -210,7 +240,10 @@ public class Bewuchs
         }
     }
     /// Für Fahrwerk.baeume: Ort und Halbmesser samt Lenkerbreite. Niedrige Steine bekommen ihre echte Höhe, darüber springt man
-    public IEnumerable<Vector4> Hindernisse() => alle.Where(p => p.art is not (Art.Farn or Art.Busch or Art.Kraut) && Drin(p.x, p.z)).Select(p => new Vector4(p.x, p.art == Art.Fichte ? p.y : p.y - 4 + 1.1f * p.groesse, p.z, Halbmesser(p) + .3f))
+    public IEnumerable<Vector4> Hindernisse() => alle.Where(p => p.art is not (Art.Farn or Art.Busch or Art.Kraut or Art.Nessel or Art.Ast) && Drin(p.x, p.z)).Select(p => new Vector4(p.x, p.art is Art.Fichte or Art.Felswand ? p.y + (p.art == Art.Felswand ? 3 : 0) : p.y - 4 + 1.1f * p.groesse, p.z, Halbmesser(p) + .3f))
+        .Concat(stuecke.SelectMany(Kulissenplan.Kreise).Select(k => new Vector4(k.x, k.y - 4, k.z, k.w + .3f)))
+        .Concat(Kulissenplan.Schuttkegel(T).Select(k => new Vector4(k.x, T.Sicht(k.x, k.z) - 4 + k.y * .5f, k.z, k.w * .6f)))
+        .Concat(alle.Where(p => p.art == Art.Felswand && p.form == 0).SelectMany(p => { float w = p.yaw * Mathf.Deg2Rad, b = 6 * p.groesse; return new[] { -b, b }.Select(q => new Vector4(p.x + Mathf.Cos(w) * q, p.y + 3, p.z - Mathf.Sin(w) * q, 3 * p.groesse)); }))
         .Concat(Geraete(T).Select(g => new Vector4(g.ort.x, g.ort.y - 4 + g.hoch, g.ort.z, g.radius + .3f)))
         .Concat(Lager(T).Where(p => p.was != Bau.Fahne).SelectMany(p => { // Tribüne, Zelte und Gitter als Reihe von Kreisen, Fahnen geben nach
             int n = p.was == Bau.Tribuene ? 4 : p.was is Bau.Zelt or Bau.Zaun ? 2 : 1; float b = p.was == Bau.Tribuene ? 9 : p.was == Bau.Zelt ? 4 : p.was == Bau.Zaun ? GITTER : 0, r = p.was == Bau.Tribuene ? 1.6f : p.was == Bau.Zelt ? 1.5f : p.radius; var seit = new Vector3(Mathf.Cos(p.yaw), 0, -Mathf.Sin(p.yaw)); return Enumerable.Range(0, n).Select(k => { var q = p.ort + seit * (((k + .5f) / n - .5f) * b); return new Vector4(q.x, p.ort.y, q.z, r + .3f); }); }));

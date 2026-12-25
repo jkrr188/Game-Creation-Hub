@@ -12,6 +12,9 @@ public static class MotocrossNatur
     static readonly string[] BAEUME = { "fichte_a", "fichte_b", "fichte_jung_a", "fichte_jung_c" };
     public static Stoffe.Satz Boden(string id) => Stoffe.Boden(BODEN, id);
 
+    /// Fichtenrinde, auch für Rundholz
+    public static Stoffe.Satz Rinde() => Stoffe.Modell(M + "fichten/textures/fichte_rinde");
+
     public static void Material()
     {
         var w = Color.white; const string F = M + "fichten/textures/"; Stoffe.Blatt("fichte_zweige", Stoffe.Modell(F + "fichte_zweige", blatt: true), new(.78f, .90f, .62f), .08f); Stoffe.Lit("fichte_rinde", Stoffe.Modell(F + "fichte_rinde"), 1, w, 0, .6f);
