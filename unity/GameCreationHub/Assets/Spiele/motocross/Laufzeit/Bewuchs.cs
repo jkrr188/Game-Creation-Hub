@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using UnityEngine;
 
 /// Busch, Kraut (trockenes Gras), Nessel und Ast geben nach wie Farn. Welche Modelle hinter einer Art und form stehen, sagt je Strecke Editor/MotocrossOrt.cs
@@ -263,11 +264,11 @@ public class Bewuchs
     void Streue(int saat, float weit, float aussen, Func<float, float, float, int, int, Pflanze?> was)
     {
         float x0 = T.x0 - aussen, z0 = T.z0 - aussen; int n = (int)((T.weit + 2 * aussen) / weit);
-        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++)
+        var reihen = new List<Pflanze>[n]; Parallel.For(0, n, j => { var o = reihen[j] = new(); for (int i = 0; i < n; i++) // was() rechnet nur und merkt sich nichts, die Reihen kommen danach in fester Folge dazu
         {
             float x = x0 + (i + .1f + .8f * Zahl(i, j, saat * 100 + 1)) * weit, z = z0 + (j + .1f + .8f * Zahl(i, j, saat * 100 + 2)) * weit; bool drin = Drin(x, z); if (!drin && (aussen <= 0 || Drin(x, z, -8))) continue;
-            float lat = drin ? T.lat[T.Zelle(x, z)] : 999; if (saat != 3 && drin && Auslauf(x, z)) continue; if (was(x, z, lat - T.W, i + saat * 7919, j) is not { } p) continue; p.x = x; p.z = z; p.y = drin ? T.Sicht(x, z) : RandHoch(T, x, z); p.yaw = Zahl(i, j, saat * 100 + 3) * 360; alle.Add(p);
-        }
+            float lat = drin ? T.lat[T.Zelle(x, z)] : 999; if (saat != 3 && drin && Auslauf(x, z)) continue; if (was(x, z, lat - T.W, i + saat * 7919, j) is not { } p) continue; p.x = x; p.z = z; p.y = drin ? T.Sicht(x, z) : RandHoch(T, x, z); p.yaw = Zahl(i, j, saat * 100 + 3) * 360; o.Add(p);
+        } }); foreach (var o in reihen) alle.AddRange(o);
     }
     /// Für Fahrwerk.baeume: Ort und Halbmesser samt Lenkerbreite. Niedrige Steine bekommen ihre echte Höhe, darüber springt man
     public IEnumerable<Vector4> Hindernisse() => alle.Where(p => p.art is not (Art.Farn or Art.Busch or Art.Kraut or Art.Nessel or Art.Ast) && Drin(p.x, p.z)).Select(p => new Vector4(p.x, p.art is Art.Fichte or Art.Felswand ? p.y + (p.art == Art.Felswand ? 3 : 0) : p.y - 4 + 1.1f * p.groesse, p.z, Halbmesser(p) + .3f))

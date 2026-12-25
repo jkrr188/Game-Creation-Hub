@@ -187,10 +187,12 @@ public static class Kulissenplan
         return new(x, b.ort.y, z);
     }
 
-    /// Platt gefahrener, heller Boden um das Gerät und auf den Wegen dazwischen, 0…1
-    public static float Arbeitsflaeche(List<Stueck> alle, float x, float z)
+    /// Weg zwischen zwei Geräten oder der Platz um eines (l = 0): Anfang, Richtung, Länge im Quadrat, halbe Breite
+    public struct Weg { public float x, z, ex, ez, l, breit; }
+    /// Alle Wege und Plätze für Arbeitsflaeche. Hängt nur von den Stücken ab, deshalb einmal vorweg statt für jeden Bildpunkt
+    public static Weg[] Wege(List<Stueck> alle)
     {
-        float d = 1e9f;
+        var o = new List<Weg>();
         for (int i = 0; i < alle.Count; i++)
         {
             var a = alle[i];
@@ -201,10 +203,21 @@ public static class Kulissenplan
                 if (b.was is Ding.Halde or Ding.Bannerwand) continue;
                 float ex = b.ort.x - a.ort.x, ez = b.ort.z - a.ort.z, l = ex * ex + ez * ez;
                 if (l > 75 * 75) continue; // nur Nachbarn verbindet ein Weg, nie quer über die Strecke
-                float t = l < .1f ? 0 : Mathf.Clamp01(((x - a.ort.x) * ex + (z - a.ort.z) * ez) / l), qx = x - a.ort.x - ex * t, qz = z - a.ort.z - ez * t;
-                d = Mathf.Min(d, Mathf.Sqrt(qx * qx + qz * qz) - (k == i ? Mathf.Max(a.breit, a.lang) + 1.5f : 2.6f));
+                o.Add(new Weg { x = a.ort.x, z = a.ort.z, ex = ex, ez = ez, l = l, breit = k == i ? Mathf.Max(a.breit, a.lang) + 1.5f : 2.6f });
             }
         }
+        return o.ToArray();
+    }
+    /// Platt gefahrener, heller Boden um das Gerät und auf den Wegen dazwischen, 0…1
+    public static float Arbeitsflaeche(Weg[] wege, float x, float z)
+    {
+        float d = 1e9f;
+        foreach (var a in wege)
+        {
+            float t = a.l < .1f ? 0 : Mathf.Clamp01(((x - a.x) * a.ex + (z - a.z) * a.ez) / a.l), qx = x - a.x - a.ex * t, qz = z - a.z - a.ez * t;
+            d = Mathf.Min(d, Mathf.Sqrt(qx * qx + qz * qz) - a.breit);
+        }
+        if (d > 6) return 0; // das Rauschen verschiebt den Rand nur um 1,5 m
         return Mathf.Clamp01(1 - (d + 3 * (Bewuchs.Rausch(x * .16f, z * .16f, 331) - .5f)) / 3.5f);
     }
 

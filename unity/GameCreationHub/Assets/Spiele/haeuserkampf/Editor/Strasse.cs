@@ -88,7 +88,7 @@ public static partial class Strasse
         {
             var h = L[i]; if (h.innen != null) { Begehbar(h, i, e); continue; } float nahe = W.Nah(h.p, 20) ? 1 : 0; float schaden = loch.Contains(i) ? .95f : (z.Z(.12f, .55f) + nahe * .12f) * W.schaden; var q = Quaternion.Euler(0, h.yaw, 0); var seiten = new int[4];
             for (int s = 0; s < 4; s++) { var d = Quaternion.Euler(0, s * 90, 0) * Vector3.forward; var m = h.p + q * (d * ((s % 2 == 0 ? h.t : h.w) / 2 + .8f)); seiten[s] = Drin(m, i) ? 1 : ZurStrasse(m) < R + .2f ? 2 : 1; }
-            seiten[0] = 2; int offen = loch.Contains(i) ? z.I(1, 3) : 0; var H = Hausnetz(h, seiten, i, () => { var b = new Haus(100 + i * 7, schaden); b.Baue(h.w, h.t, seiten, offen); return b; }); var wo = h.p + Vector3.up * KANTE; var o = Setze($"Haus {i}", H.netz, wo, h.yaw, e); Kasten(o, new(0, H.Hoehe / 2, 0), new(h.w, H.Hoehe, h.t));
+            seiten[0] = 2; int offen = loch.Contains(i) ? z.I(1, 3) : 0; var H = Hausnetz(h, seiten, i, schaden, offen); var wo = h.p + Vector3.up * KANTE; var o = Setze($"Haus {i}", H.netz, wo, h.yaw, e); Kasten(o, new(0, H.Hoehe / 2, 0), new(h.w, H.Hoehe, h.t));
             if (!h.haupt || !W.Nah(h.p, 32))
             {   // abseits der Spielerstraße wirft ein einfacher Klotz den Schatten, nicht jede Fensterbank
                 o.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off; float hh = H.Hoehe; var k = Setze("Schattenklotz", Teil($"Klotz {h.w:0.0} {h.t:0.0} {hh:0.0}", () => { var K = new Netz(); K.Kasten("dunkel", new(0, hh / 2, 0), new(h.w + .02f, hh, h.t - .1f)); K.Kasten("dunkel", new(0, hh + 1.2f, 0), new(h.w + .02f, 2.4f, h.t * .55f)); return K; }), wo, h.yaw, o.transform); k.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.ShadowsOnly;
@@ -172,7 +172,7 @@ public static partial class Strasse
             var p = V(a["ort"]); p.y = Woelb(p.x, p.z); float yaw = (float)a["yaw"];
             if (g == "kombi" && !wrack && !schuss && z.Ja(.12f)) { var o1 = Stell("covered_car", 0, p, yaw, e); Kasten(o1, new(0, .7f, 0), new(1.9f, 1.4f, 4.5f)); continue; }
             string f = g == "klein" ? z.Aus("kleinwagen_a", "klein") : g == "kombi" ? z.Aus("kleinwagen_b", "limousine_b") : z.Aus("limousine_a", "limousine_b"); if (streife) f = "limousine_a"; int zu = wrack ? 2 : schuss ? 1 : 0, var = zu == 0 ? 0 : z.I(0, 2); float ziel = f == "kleinwagen_b" ? 4.0f : L; string key = $"{f} {ziel} {zu} {var}";
-            if (!netze.TryGetValue(key, out var n)) { string q = $"{f} {ziel}"; if (!quelle.TryGetValue(q, out var t)) quelle[q] = t = Autos.Lies($"{Materialien.Spiel}/CC0/autos/{f}.glb", ziel, B); var m = Autos.Baue(t, "Auto " + key, zu, 300 + netze.Count, out var mats); netze[key] = n = (Gemeinsam(() => Ablegen(m)), mats); }
+            if (!netze.TryGetValue(key, out var n)) { string q = $"{f} {ziel}"; if (!quelle.TryGetValue(q, out var t)) quelle[q] = t = Autos.Lies($"{Materialien.Spiel}/CC0/autos/{f}.glb", ziel, B); var m = Autos.Baue(t, "Auto " + key, zu, (int)Bauart("Auto " + key, 300 + netze.Count)[0], out var mats); netze[key] = n = (Gemeinsam(() => Ablegen(m)), mats); }
             string lack = streife ? "lack_streife" : "lack" + z.I(0, Materialien.Lacke.Length); var o = Setze($"Auto {i} {art}", (n.Item1, n.Item2.Select(x => Materialien.Hol(x == "lack" ? lack : x)).ToArray()), p, yaw, e); Kasten(o, new(0, .72f, 0), new(B, 1.44f, ziel));
             if (streife) { var b = Setze("Blaulicht", Teil("Blaulicht", () => { var N = new Netz(); N.Kasten("kunststoff", new(0, .03f, 0), new(1.15f, .05f, .24f), .015f); foreach (var s in new[] { -1, 1 }) N.Kasten("blaulicht", new(s * .38f, .10f, 0), new(.36f, .11f, .22f), .035f); N.Kasten("kunststoff", new(0, .09f, 0), new(.36f, .08f, .2f), .02f); return N; }), p + Vector3.up * (n.Item1.bounds.max.y - .02f), yaw, o.transform); }
             if (wrack) { Fleck(e, "d_brand", p + Vector3.up * .05f, Vector3.up, new(4.2f, 5.6f), yaw, new Rect(0, 0, 1, 1)); if (z.Ja(.16f)) { feuer.Add((p + Quaternion.Euler(0, yaw, 0) * new Vector3(0, .75f, 1.25f), .8f)); hell++; } }
@@ -183,7 +183,7 @@ public static partial class Strasse
         foreach (var (o, q, lack, leben) in heil)
         {
             string key = q + " 2 0";
-            if (!netze.TryGetValue(key, out var n)) { var m = Autos.Baue(quelle[q], "Auto " + key, 2, 300 + netze.Count, out var mats); netze[key] = n = (Gemeinsam(() => Ablegen(m)), mats); }
+            if (!netze.TryGetValue(key, out var n)) { var m = Autos.Baue(quelle[q], "Auto " + key, 2, (int)Bauart("Auto " + key, 300 + netze.Count)[0], out var mats); netze[key] = n = (Gemeinsam(() => Ablegen(m)), mats); }
             scharf.Add(SpielBau.Scharf(o, leben, n.Item1, n.Item2.Select(x => Materialien.Hol(x == "lack" ? lack : x)).ToArray()));
         }
         Debug.Log($"STRASSE Autos: {i}, Netze {netze.Count}, brennend {hell}, explosiv {scharf.Count}");
@@ -272,13 +272,15 @@ public static partial class Strasse
         Debug.Log($"STRASSE Feuer: {n}");
     }
 
-    /// Alle Missionen des Häuserkampfs nacheinander, mit „-einsatz m2“ nur diese eine
+    /// Alle Missionen des Häuserkampfs nacheinander, mit „-einsatz m2“ nur diese eine, vom Hub mit „-hubSzenen m2,m5“ nur die veralteten
     [MenuItem("Häuserkampf/Alle Schauplätze neu bauen")]
     public static void Bauen()
     {
         var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-einsatz");
         if (i >= 0 && i + 1 < a.Length) { Einsatz(a[i + 1]); return; }
-        Vorbereiten("Netze"); foreach (var id in Missionen) Einsatz(id); sammel = null; SzenenListe(); EditorSceneManager.OpenScene(Szene);
+        var dran = Missionen.Where(Basis.Hub.Editor.HubSzenenBau.Gewaehlt).ToArray(); Vorbereiten("Netze", dran.Length == Missionen.Length);
+        try { foreach (var id in dran) Einsatz(id); } finally { Fertig(); }
+        if (File.Exists(Szene)) EditorSceneManager.OpenScene(Szene);
     }
     [MenuItem("Häuserkampf/Nur Mission 1 neu bauen")]
     public static void BaueM1() => Einsatz("m1");

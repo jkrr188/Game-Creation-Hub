@@ -19,7 +19,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 2. Im Menü das Spiel bauen (je etwa 1 Minute), die Szene aus `spiel.json` öffnen und Play drücken.
 
 ## Was wo liegt
-- `Assets/Spiele/<slug>/spiel.json`: Titel, Kurztext, Genre, Szene, Bild. Dazu `bauen`, `programm` und `fotos`: die Methoden, die Szene, Linux-Programm und Bilder erzeugen (`-executeMethod`), und `start`: das fertige Programm, ab `unity/GameCreationHub`. Mehrere Szenen stehen in `szenen` (`id`, `szene`, `nur` = Dateien, die nur diese Szene betreffen), in `quellen` die Dateien außerhalb von `Editor/`, aus denen Szenen entstehen (Streckenverlauf): Dann baut der Hub nur die veralteten (`-hubSzenen a,b`, im Bau-Skript `HubSzenenBau.Gewaehlt(id)`; `-hubSzene a` wählt die Szene im Prüflauf, `HubPruefung.Szene`).
+- `Assets/Spiele/<slug>/spiel.json`: Titel, Kurztext, Genre, Szene, Bild. Dazu `bauen`, `programm` und `fotos`: die Methoden, die Szene, Linux-Programm und Bilder erzeugen (`-executeMethod`), und `start`: das fertige Programm, ab `unity/GameCreationHub`. Mehrere Szenen stehen in `szenen` (`id`, `szene`, `nur` = Dateien, die nur diese Szene betreffen), in `quellen` die Dateien und Ordner außerhalb von `Editor/`, die beim Bau in die Szene eingehen (Streckenverlauf, Level, Maße von Modellen). Pfade ab Spielordner, Daten mit `Assets/Daten/…` ab Projektordner. JSON, auf das die Szene nur verweist (Waffen, Missionstexte), gehört nicht hinein. Der Hub baut damit nur die veralteten Szenen (`-hubSzenen a,b`, im Bau-Skript `HubSzenenBau.Gewaehlt(id)`; `-hubSzene a` wählt die Szene im Prüflauf, `HubPruefung.Szene`).
 - `Assets/Daten/<slug>/`: Straßen, Missionen, Gegner und Inseln als JSON. Das ist die Quelle, direkt ändern; `node tests/unity.mjs` prüft sie.
 - `Assets/Spiele/<slug>/Editor` baut die Szene, `Laufzeit` läuft im Spiel. Die `.unity`-Szenen werden erzeugt und liegen nicht im Repo.
 - `Assets/Basis/`: gemeinsam für alle Spiele. `Stimmung.cs` (Licht, Himmel, Nebel, Nachbearbeitung), `Stoffe.cs` (Materialien, auch aus `assets/library`), `Netz.cs` und `Form.cs` (Netze aus Code), `Glb.cs` (GLB lesen), `Fotograf.cs`, Rauch und Feuer.
@@ -52,6 +52,8 @@ Startschalter ohne Menü: `-event gipfel|grube|lawine|ko|wald|geist`, `-stufe 0`
 `Assets/Basis/Kampf` ist die gemeinsame Grundlage aller Ego-Shooter: `Vertrag.cs` (wer was voneinander weiß), `Spieler` (Bewegung, Klang der Welt), `Einsatz` (Ziele, Wertung, Spielstand, Waffenschrank, Ablauf), `Anzeige` (HUD und Menüs, eigene Zeichenschicht über IMGUI). Ein Spiel leitet von `Spielablauf` ab und nennt seine Kampagne, siehe `Haeuserkampf.cs`.
 
 Neue Mission: Klasse wie `Laufzeit/Mission1.cs` (`Aufbau`, `Phase`, `Schritt`) und eine Zeile in `Haeuserkampf.Beschreibe`. Texte, Ziele und Sollwerte kommen aus `Daten/haeuserkampf/missionen.json`.
+
+Jede Mission ist eine Szene (auch in `Strasse.Missionen` und `spiel.json` eintragen). Ein voller Bau legt gleiche Häuser und Autos einmal in `Erzeugt/Netze.asset` ab. Werden nur einzelne Missionen gebaut, bekommt jede alles in ihre eigene Datei, damit die übrigen heil bleiben; `Netze_Bauart.json` sorgt dafür, dass die Häuser dabei gleich aussehen. Straßenrausch macht es genauso (`Netze_Rausch`).
 
 Startschalter: `-mission 1`, `-stufe 0` bis `2`. Ego-Bilder: `-fotos <ordner> -nur menue,huefte,visier,gegner,gefecht,ergebnis`.
 
