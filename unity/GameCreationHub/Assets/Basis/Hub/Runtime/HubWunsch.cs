@@ -285,21 +285,52 @@ namespace Basis.Hub
             Plane[] rand = GeometryUtility.CalculateFrustumPlanes(k);
             Vector3 auge = k.transform.position;
             var schon = new HashSet<Transform>();
+            var ganz = new Dictionary<Transform, bool>();
             var l = new List<KeyValuePair<float, Ding>>();
             foreach (Renderer r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {
                 if (!r.enabled || r is ParticleSystemRenderer || r.bounds.size.magnitude > 120f || !GeometryUtility.TestPlanesAABB(rand, r.bounds)) continue;
                 LODGroup stufen = r.GetComponentInParent<LODGroup>();
-                Transform t = stufen != null ? stufen.transform : r.transform;
+                Transform t = Ganzes(stufen != null ? stufen.transform : r.transform, ganz);
                 if (!schon.Add(t)) continue;
                 Bounds b = HubWelt.Grenzen(t);
                 float weit = Vector3.Distance(b.center, auge);
                 if (weit > 300f || b.Contains(auge)) continue;
-                Vector3 p = k.WorldToViewportPoint(b.center);
-                if (p.z <= 0f) continue;
+                if (!Sichtbar(k, b, out Vector2 p)) continue;
                 l.Add(new KeyValuePair<float, Ding>(b.size.magnitude / Mathf.Max(1f, weit), new Ding { pfad = Pfad(t), ort = HubWelt.Fuss(b), gross = b.size, weit = weit, bild = new Vector2(p.x * 100f, (1f - p.y) * 100f) }));
             }
             return l.OrderByDescending(p => p.Key).Take(40).Select(p => p.Value).ToList();
+        }
+
+        /// <summary>Teile eines Fahrzeugs oder einer Figur zählen als ein Ding: das oberste Elternteil, das sich selbst bewegt (Skript, Körper) und nicht die halbe Welt umfasst.</summary>
+        static Transform Ganzes(Transform t, Dictionary<Transform, bool> ganz)
+        {
+            Transform best = t;
+            for (Transform o = t; o != null; o = o.parent)
+            {
+                if (!ganz.TryGetValue(o, out bool gilt))
+                    ganz[o] = gilt = (o.GetComponent<MonoBehaviour>() != null || o.GetComponent<Rigidbody>() != null || o.GetComponent<CharacterController>() != null || o.GetComponent<Animator>() != null)
+                        && HubWelt.Grenzen(o).size.magnitude < 15f;
+                if (gilt) best = o;
+            }
+            return best;
+        }
+
+        /// <summary>Mitte des Teils, der im Bild liegt (0 bis 1, von links unten). false = nichts davon ist im Bild.</summary>
+        static bool Sichtbar(Camera k, Bounds b, out Vector2 mitte)
+        {
+            Vector2 von = new Vector2(float.MaxValue, float.MaxValue), bis = -von;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 e = k.WorldToViewportPoint(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)));
+                if (e.z <= 0f) continue; // hinter der Kamera
+                von = Vector2.Min(von, e);
+                bis = Vector2.Max(bis, e);
+            }
+            von = Vector2.Max(von, Vector2.zero);
+            bis = Vector2.Min(bis, Vector2.one);
+            mitte = (von + bis) / 2f;
+            return von.x < bis.x && von.y < bis.y;
         }
 
         static string Pfad(Transform t)
