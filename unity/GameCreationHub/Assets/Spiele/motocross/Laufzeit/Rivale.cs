@@ -46,7 +46,7 @@ public partial class Rivale
     public void Aufstellen(float startplatz, int saat)
     {
         zufall = new System.Random(saat); var s = feld.Stufe;
-        mut = s.mut + art.tempo + Z(-.008f, .008f); reaktion = Z(.06f, .30f) + s.zoegern; grund = Mathf.Clamp(startplatz * .72f, -3.4f, 3.4f); phase = Z(0, 6.3f);
+        mut = s.mut + feld.zuschlag + art.tempo + Z(-.008f, .008f); reaktion = Z(.01f, .16f) + s.zoegern; grund = Mathf.Clamp(startplatz * .72f, -3.4f, 3.4f); phase = Z(0, 6.3f);
         raus = imZiel = weg = warLuft = gestuerzt = false; zielzeit = luft = rausZeit = patzerDauer = ausweichen = ausweichZeit = beruehrt = schutz = landung = 0; bandGlatt = 1; patzer = Z(9, 26);
         b.Aufstellen(startplatz); spur = quer = startplatz;
     }

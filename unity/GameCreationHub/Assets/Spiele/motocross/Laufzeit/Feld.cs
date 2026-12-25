@@ -12,9 +12,9 @@ public partial class Feld
     public static readonly string[] STUFEN = { "Rookie", "Amateur", "Profi" };
     static readonly Koennen[] KOENNEN =
     {
-        new() { mut = .745f, gas = .97f, zoegern = .25f, fehler = 1.5f, sturz = .010f, whip = .5f, bandVorn = .11f, bandHinten = .12f },
-        new() { mut = .83f, gas = .98f, zoegern = .12f, fehler = 1, sturz = .007f, whip = .8f, bandVorn = .11f, bandHinten = .09f },
-        new() { mut = .875f, gas = 1, zoegern = .02f, fehler = .6f, sturz = .004f, whip = 1, bandVorn = .11f, bandHinten = .08f },
+        new() { mut = .745f, gas = .97f, zoegern = .15f, fehler = 1.5f, sturz = .008f, whip = .5f, bandVorn = .11f, bandHinten = .12f },
+        new() { mut = .83f, gas = .98f, zoegern = .06f, fehler = 1, sturz = .007f, whip = .8f, bandVorn = .11f, bandHinten = .09f },
+        new() { mut = .875f, gas = 1, zoegern = 0, fehler = .6f, sturz = .004f, whip = 1, bandVorn = .11f, bandHinten = .08f },
     };
     public static readonly Charakter[] FAHRER =
     {
@@ -24,6 +24,9 @@ public partial class Feld
         new() { name = "Kowalski", nummer = 12, farbe = "#ec6410", akzent = "#f4f1ea", tempo = -.015f, whip = .5f, fehler = 1, draengt = .8f, linie = .6f },
         new() { name = "Brandt", nummer = 23, farbe = "#d9dcdf", akzent = "#c4161c", tempo = -.028f, whip = .3f, fehler = .9f, draengt = .2f, linie = 0 },
     };
+    /// Auf den flüssigeren Strecken verliert ein Mensch weniger Zeit als in der Waldheide, dort fahren die Gegner etwas flotter (mit dem Fahrtest abgestimmt)
+    static float Zuschlag(string strecke) => strecke switch { "heide" => 0, "grube" => .035f, _ => .030f };
+    internal readonly float zuschlag;
     /// Startplätze neben dem Spieler, der in der Mitte steht
     static readonly float[] PLAETZE = { -1.75f, 1.75f, -3.5f, 3.5f, 5.0f };
 
@@ -44,7 +47,7 @@ public partial class Feld
 
     public Feld(Strecke T, MotorradWerte w, Fahrwerk spieler, int anzahl, int stufe, int runden = 0)
     {
-        this.T = T; this.spieler = spieler; this.runden = runden; Stufe = KOENNEN[Mathf.Clamp(stufe, 0, 2)]; anzahl = Mathf.Clamp(anzahl, 0, FAHRER.Length); float frei = Baumfrei();
+        this.T = T; zuschlag = Zuschlag(T.id); this.spieler = spieler; this.runden = runden; Stufe = KOENNEN[Mathf.Clamp(stufe, 0, 2)]; anzahl = Mathf.Clamp(anzahl, 0, FAHRER.Length); float frei = Baumfrei();
         for (int i = 0; i < anzahl; i++) alle.Add(new Rivale(this, FAHRER[i], i, new Fahrwerk(T, w) { baeume = spieler.baeume, baumFrei = frei }));
         mit = new Mitfahrer[anzahl + 1]; zahl = anzahl + 1; Neustart();
     }
