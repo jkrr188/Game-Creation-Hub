@@ -112,7 +112,7 @@ public partial class Motocross
         {
             string name = null;
             SetzeStil(n, ref name);
-            for (int i = 0; i < 12; i++) { Fest(v); yield return null; }
+            for (int i = 0; i < 40; i++) { Fest(v); yield return null; } // Retro räumt über mehrere Bilder um
             if (name == null) yield break;
             yield return new WaitForEndOfFrame();
             Schreibe(rt, datei + "-" + name + ".png");
