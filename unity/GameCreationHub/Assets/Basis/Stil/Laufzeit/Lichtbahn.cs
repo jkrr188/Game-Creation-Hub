@@ -64,6 +64,8 @@ namespace Stil
         public static Vector4 Leuchtfarbe(Color f)
         {
             Color.RGBToHSV(f, out float ton, out float satt, out float hell);
+            // Orange wird im Neon-Bild beige, weil es wie sonnige Erde aussieht. Als Gelb leuchtet das Band
+            if (ton > .03f && ton < .148f) ton = .148f;
             var c = satt < .2f || hell < .12f ? new Color(.62f, .80f, 1) : Color.HSVToRGB(ton, Mathf.Max(satt, .92f), 1).linear;
             float l = .2126f * c.r + .7152f * c.g + .0722f * c.b;
             if (l < .16f) c = Color.Lerp(c, Color.white, (.16f - l) / (1 - l));

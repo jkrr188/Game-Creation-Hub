@@ -241,10 +241,10 @@ namespace Falllinie
         // ---------- Anzeigen ----------
         static readonly Color GELB = new(1, .72f, .13f), HELL = new(.97f, .97f, .95f), MATT = new(.97f, .97f, .95f, .74f), GRUEN = new(.55f, .9f, .45f), ROT = new(1, .42f, .3f), DUNKEL = new(.05f, .07f, .07f, .62f);
         GUIStyle stil;
-        void Kasten(Rect r, Color c) { GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white; }
+        void Kasten(Rect r, Color c) { if (Stil.Kleid.Flaeche(r, c)) return; GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white; }
         void Schrift(float x, float y, float w, float h, string s, int groesse, Color c, TextAnchor wo = TextAnchor.MiddleLeft, bool fett = false, bool umbruch = false)
         {
-            stil ??= new GUIStyle(GUI.skin.label); stil.fontSize = groesse; stil.alignment = wo; stil.fontStyle = fett ? FontStyle.Bold : FontStyle.Normal; stil.wordWrap = umbruch;
+            stil ??= new GUIStyle(GUI.skin.label); stil.fontSize = groesse; stil.alignment = wo; stil.fontStyle = fett ? FontStyle.Bold : FontStyle.Normal; stil.wordWrap = umbruch; if (Stil.Kleid.Text(new Rect(x, y, w, h), s, stil, c)) return;
             void Mal(float d, Color f) { stil.normal.textColor = stil.hover.textColor = f; GUI.Label(new Rect(x + d, y + d, w, h), s, stil); }
             Mal(2, new Color(0, 0, 0, c.a * .55f)); Mal(0, c);
         }

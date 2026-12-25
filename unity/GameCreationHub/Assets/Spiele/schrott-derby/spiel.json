@@ -4,7 +4,7 @@
   "genre": "Autospiel",
   "szene": "Assets/Spiele/schrott-derby/SchrottDerby.unity",
   "bild": "vorschau.jpg",
-  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken"], ["Leertaste", "Handbremse"], ["Maus / Pfeile", "zielen"], ["Klick / Shift", "MG"], ["Rechtsklick / E", "Rakete"], ["Q", "Schub"], ["C", "Kamera"], ["R", "aufrichten"], ["Esc", "Pause"]],
+  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken"], ["Leertaste", "Handbremse"], ["Maus / Pfeile", "zielen"], ["Klick / Shift", "MG"], ["Rechtsklick / E", "Rakete"], ["Q", "Schub"], ["C", "Kamera"], ["R", "aufrichten"], ["T", "Stil: Realistisch, Retro, Neon, Comic"], ["Esc", "Pause"]],
   "bauen": "Derby.DerbyBau.Bauen",
   "programm": "Derby.DerbyBau.Programm",
   "fotos": "Derby.DerbyBau.Bilder",
