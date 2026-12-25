@@ -59,9 +59,9 @@ public static class MotocrossOrt
     {
         Staubfarbe();
         if (Grube) { Staubfahnen(welt, T, plan, dreck); return; }
-        foreach (var hd in welt.GetComponentsInChildren<HDAdditionalLightData>()) if (hd.name == "Sonne") hd.volumetricDimmer = 1.35f; // nur im Nebel heller, nicht auf dem Boden
+        foreach (var hd in welt.GetComponentsInChildren<HDAdditionalLightData>()) if (hd.name == "Sonne") { hd.volumetricDimmer = 1.35f; hd.SetShadowResolution(2048); } // nur im Nebel heller, nicht auf dem Boden
         var profil = AssetDatabase.LoadAssetAtPath<VolumeProfile>(MotocrossBau.Aus + "/Stimmung.asset");
-        if (profil && profil.TryGet<Fog>(out var nebel)) { nebel.depthExtent.Override(80); EditorUtility.SetDirty(profil); } // feinere Schichten: scharfe Kanten der Lichtbahnen
+        if (profil && profil.TryGet<Fog>(out var nebel)) { nebel.depthExtent.Override(80); if (profil.TryGet<HDShadowSettings>(out var sch)) { sch.cascadeShadowSplitCount.Override(2); sch.cascadeShadowSplit0.Override(.2f); } EditorUtility.SetDirty(profil); } // halbe Auflösung und zwei statt drei Stufen: im Dunst nicht zu sehen, spart 5 ms. Feinere Schichten: scharfe Kanten der Lichtbahnen
     }
     /// Kopien des Fahrstaubs, die an den Köpfen der Bänder ruhig vor sich hin stauben
     static void Staubfahnen(Transform welt, Strecke T, Bewuchs plan, Dreck dreck)
@@ -109,7 +109,7 @@ public static class MotocrossOrt
             }
             : new[]
             {
-                L("grund", Satz("rep:waldboden"), 3.4f, new(.92f, .90f, .84f), .7f, 1.3f), L("rand", Satz("rep:schlamm_nass"), 2.8f, new(.84f, .78f, .71f), 1, 1.4f, .20f),
+                L("grund", Satz("rep:waldboden"), 3.4f, new(.92f, .90f, .84f), .7f, 1.3f), L("rand", Satz("rep:schlamm_nass"), 2.8f, new(.74f, .60f, .49f), .5f, 1.4f),
                 L("bahn", locker, 2.1f, new(.68f, .59f, .52f), 1, 1.7f, .38f), L("moos", Satz("rep:moos"), 3.1f, new(.72f, .82f, .62f), .5f, 1.2f),
             };
     }
@@ -162,6 +162,18 @@ public static class MotocrossOrt
         string p = AssetDatabase.GetAssetPath(vorlage); var o = PrefabUtility.LoadPrefabContents(p);
         if (o.TryGetComponent<LODGroup>(out var g)) { Umschalten(g, meter); PrefabUtility.SaveAsPrefabAsset(o, p); } PrefabUtility.UnloadPrefabContents(o);
     }
+    /// Schatten wirft bei Bäumen immer die dritte, einfache Stufe, auch wenn die feine im Bild steht: Im Wald kostete der Schatten der feinen Nadeln fast die halbe Bildzeit
+    static void Schattenstufe(GameObject vorlage)
+    {
+        string p = AssetDatabase.GetAssetPath(vorlage); var o = PrefabUtility.LoadPrefabContents(p);
+        if (o.TryGetComponent<LODGroup>(out var g) && g.GetLODs() is { Length: > 3 } st && !o.transform.Find("Schatten"))
+        {
+            foreach (var r in o.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
+            var q = st[2].renderers[0]; var s = Object.Instantiate(q.gameObject, q.transform.parent, false); s.name = "Schatten"; var w = s.GetComponent<MeshRenderer>(); w.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            for (int i = 0; i < 3; i++) st[i].renderers = st[i].renderers.Append(w).ToArray(); g.SetLODs(st); PrefabUtility.SaveAsPrefabAsset(o, p);
+        }
+        PrefabUtility.UnloadPrefabContents(o);
+    }
     // Detailstufen in Metern. Gerechnet entlang der ganzen Runde im Waldkessel, ohne Verdeckung:
     // im Mittel 0,31 Mio. Dreiecke im Bild und 0,77 Mio. im Schatten, mit den früheren Weiten 1,03 und 2,02 Mio.
     static readonly float[] HOCHWALD = { 20, 45, 80, 260 }, HEIDEFICHTE = { 9, 26, 75, 260 }, JUNGWUCHS = { 9, 20, 38, 110 }, KIEFER = { 25, 60, 120, 420 }, FELSWAND = { 45, 95, 220, 900 };
@@ -190,6 +202,7 @@ public static class MotocrossOrt
             new() { art = Art.Busch, formen = jung.nah.Take(2).ToArray() }, new() { art = Art.Wurzel, formen = Sorten("rep:wurzelstock", new float[] { 14, 30, 60, 90 }, true).nah },
             new() { art = Art.Nessel, formen = Sorten("rep:brennnessel", new float[] { 6, 16, 45 }, false, null, .6f, -1, 1).nah }, new() { art = Art.Ast, formen = Sorten("rep:aeste_boden", new float[] { 6, 16, 36 }, false, null, .6f, -1, 1).nah },
         }).ToArray();
+        foreach (var f in n.vorlagen.Where(v => v.art is Art.Fichte or Art.Busch).SelectMany(v => v.formen).Distinct()) Schattenstufe(f);
     }
 
     // ---------- Lehmwände ----------

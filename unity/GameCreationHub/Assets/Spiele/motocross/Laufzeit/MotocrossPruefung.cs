@@ -138,14 +138,17 @@ public partial class Motocross
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = -1;
         var rt = Leinwand();
+        Abschalten(Arg("-aus") ?? "");
         for (int i = 0; i < 60; i++) yield return null; // Belichtung und Laden abwarten
+        if (!float.TryParse(Arg("-dauer"), NumberStyles.Float, CultureInfo.InvariantCulture, out float dauer)) dauer = 1e9f;
+        float ab = Time.time;
         var dt = new List<float>();
         var gpu = new List<double>();
         var ft = new FrameTiming[1];
         bool fertig = false;
         b.Runde += _ => fertig = true;
         // Update läuft mit und rechnet das Spiel, hier wird nur gemessen
-        while (!fertig && dt.Count < 60000)
+        while (!fertig && dt.Count < 60000 && Time.time - ab < dauer)
         {
             FrameTimingManager.CaptureFrameTimings();
             yield return null;
@@ -161,6 +164,32 @@ public partial class Motocross
         File.WriteAllText(datei, z);
         Debug.Log(z);
         Ende();
+    }
+
+    /// -aus schatten,nebel,gi,spiegel,gras,natur,publikum: Teile weglassen, um zu sehen, was sie kosten. -dauer <s>: kürzer als eine Runde messen
+    static void Abschalten(string was)
+    {
+        if (was == "") return;
+        var v = new GameObject("Abgeschaltet").AddComponent<UnityEngine.Rendering.Volume>();
+        v.isGlobal = true;
+        v.priority = 99;
+        var p = v.profile = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();
+        UnityEngine.Rendering.HighDefinition.HDShadowSettings Schatten() => p.TryGet<UnityEngine.Rendering.HighDefinition.HDShadowSettings>(out var s) ? s : p.Add<UnityEngine.Rendering.HighDefinition.HDShadowSettings>();
+        foreach (string w in was.Split(','))
+        {
+            if (w == "schatten") foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) l.shadows = LightShadows.None;
+            if (w == "nebel") p.Add<UnityEngine.Rendering.HighDefinition.Fog>().enableVolumetricFog.Override(false);
+            if (w == "gi") p.Add<UnityEngine.Rendering.HighDefinition.GlobalIllumination>().enable.Override(false);
+            if (w == "spiegel") p.Add<UnityEngine.Rendering.HighDefinition.ScreenSpaceReflection>().enabled.Override(false);
+            if (w is "s1024" or "s2048") foreach (var l in FindObjectsByType<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(FindObjectsSortMode.None)) l.SetShadowResolution(int.Parse(w[1..]));
+            if (w is "k1" or "k2") Schatten().cascadeShadowSplitCount.Override(w[1] - '0');
+            if (w is "w40" or "w60") Schatten().maxShadowDistance.Override(int.Parse(w[1..]));
+            if (w == "bodenschatten" && Terrain.activeTerrain) Terrain.activeTerrain.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (w == "kontakt") p.Add<UnityEngine.Rendering.HighDefinition.ContactShadows>().enable.Override(false);
+            if (w == "gras" && Terrain.activeTerrain) Terrain.activeTerrain.detailObjectDistance = 0;
+            if (w == "natur") FindAnyObjectByType<Natur>()?.gameObject.SetActive(false);
+            if (w == "publikum") foreach (var o in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)) if (o.GetType().Name == "Publikum") o.gameObject.SetActive(false);
+        }
     }
 
     // ---------- Programm-Probe ----------
@@ -206,6 +235,11 @@ public partial class Motocross
         yield return ProbeTasten(datei);
         yield return ProbeMenue(datei);
         yield return ProbeEvents(datei);
+        if (T.id == "heide") yield return ProbeWechsel();
+        Schluss(datei);
+    }
+    void Schluss(string datei)
+    {
         foreach (string z in befund) Debug.Log(z);
         File.WriteAllLines(Path.ChangeExtension(datei, ".txt"), befund);
         Ende();
@@ -262,20 +296,21 @@ public partial class Motocross
         Pruef("Zum Menü", imMenue && menue.seite == Menue.Seite.Frei, (int)menue.seite);
         yield return Tipp(Key.Escape);
         yield return Bild(Neben(datei, "menue"));
+        menue.Waehle(Eigenes); // auf der geladenen Strecke bleiben: Ein Szenenwechsel finge die Probe von vorn an
         yield return Tipp(Key.Enter);
         Pruef("Enter öffnet die Karriere", menue.seite == Menue.Seite.Karriere, (int)menue.seite);
         yield return Tipp(Key.LeftArrow);
         Pruef("Pfeil links wählt Rookie", menue.stand.stufe == 0, menue.stand.stufe);
         yield return Bild(Neben(datei, "karriere"));
-        yield return Tipp(Key.Enter);
-        Pruef("Enter startet das erste Event", !imMenue && rennen?.lauf.id == "gipfel", feld?.alle.Count ?? 0);
+        if (menue.stand.Offen(Eigenes)) yield return Tipp(Key.Enter); else Starte(Eigenes);
+        Pruef("Das Event startet, Gegner", !imMenue && rennen?.lauf == Eigenes, feld?.alle.Count ?? 0);
         yield return new WaitForSeconds(1);
         yield return Bild(Neben(datei, "ampel"));
     }
     /// Ein ganzes Rennen, K.o., Geist und Sturmfront mit Bot im Zeitraffer, auf der geladenen Strecke
     IEnumerator ProbeEvents(string datei)
     {
-        var l = Kampagne.Finde("gipfel");
+        var l = Eigenes;
         yield return Raffe(l, 14, null);
         yield return Bild(Neben(datei, "rennen"));
         yield return Raffe(null, 420, null);
@@ -316,6 +351,30 @@ public partial class Motocross
         ZumMenue();
         yield return null;
         Pruef("Zurück im Menü", imMenue, menue.stand.Sterne);
+    }
+    Lauf Eigenes => Array.Find(Kampagne.Alle, l => l.strecke == T.id && l.modus == Modus.Rennen);
+
+    static List<string> vorWechsel;
+    /// „Nächstes Event“ auf der Ergebnisseite lädt die Szene der nächsten Strecke, dort schließt ProbeNachWechsel den Bericht ab
+    IEnumerator ProbeWechsel()
+    {
+        yield return Raffe(Eigenes, 420, null);
+        ZeigeErgebnis();
+        yield return new WaitForSeconds(1);
+        vorWechsel = befund;
+        yield return Tipp(Key.Enter);
+        yield return new WaitForSeconds(25);
+        vorWechsel = null;
+        Pruef("Nächstes Event lädt die nächste Strecke", false, 0);
+    }
+    IEnumerator ProbeNachWechsel(string datei)
+    {
+        befund.AddRange(vorWechsel);
+        vorWechsel = null;
+        yield return new WaitForSeconds(6);
+        Pruef("Nächstes Event lädt die nächste Strecke, Gegner", T.id == "grube" && rennen is { phase: Phase.Fahrt }, feld?.alle.Count ?? 0);
+        yield return Bild(Neben(datei, "wechsel"));
+        Schluss(datei);
     }
     /// Event aus der Karriere, aber auf der Strecke, die gerade geladen ist
     Lauf Hier(string id)

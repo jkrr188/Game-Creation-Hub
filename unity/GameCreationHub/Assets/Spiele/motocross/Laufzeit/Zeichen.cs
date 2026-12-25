@@ -10,7 +10,7 @@ namespace Mx
     public static class Zeichen
     {
         public static readonly Color ERDE = new(.055f, .046f, .040f), PAPIER = new(.97f, .96f, .93f), GELB = new(1, .72f, .13f), ROT = new(.90f, .16f, .11f), TINTE = new(.09f, .08f, .08f);
-        public static Color Matt => PAPIER.Mit(.74f);
+        public static Color Matt => PAPIER.Mit(.86f);
         static readonly Dictionary<string, Texture2D> formen = new();
 
         /// tafel = Startnummerntafel (oben breit, unten schmal) · kreis · schein (weicher dunkler Fleck hinter Schrift)

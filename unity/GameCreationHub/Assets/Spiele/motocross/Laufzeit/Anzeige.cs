@@ -55,6 +55,8 @@ namespace Mx
             // Leichte Verläufe oben und unten: Schrift bleibt vor hellem Abendhimmel lesbar
             Zeichner.Form("unten", new Rect(0, H - 260, B, 260), Zeichen.ERDE.Mit(.50f));
             Zeichner.Form("unten", new Rect(0, 0, B, 210), Zeichen.ERDE.Mit(.42f), 180);
+            Zeichen.Form("schein", new Rect(-220, -150, 860, 460), Zeichen.ERDE.Mit(.60f)); // Tageshimmel über Grube und Wald ist heller als der Abend in der Heide
+            Zeichen.Form("schein", new Rect(B - 640, -150, 860, 460), Zeichen.ERDE.Mit(.60f));
             Links();
             Uhr(B);
             Karte(H);

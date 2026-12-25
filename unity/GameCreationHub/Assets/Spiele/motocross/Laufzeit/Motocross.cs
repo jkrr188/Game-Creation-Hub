@@ -174,7 +174,7 @@ public partial class Motocross : MonoBehaviour
     {
         if (laedt != null) return; // die richtige Szene kommt erst noch und fragt dann selbst
         if (Arg("-fotos") is { Length: > 0 } o) StartCoroutine(Fotos(o));
-        else if (Arg("-probe") is { Length: > 0 } p) StartCoroutine(Probe(p));
+        else if (Arg("-probe") is { Length: > 0 } p) StartCoroutine(vorWechsel != null ? ProbeNachWechsel(p) : Probe(p));
         else if (Arg("-messen") is { Length: > 0 } m) StartCoroutine(Messen(m));
         else if (Arg("-menue") is { Length: > 0 } n) StartCoroutine(MenueBilder(n));
     }
