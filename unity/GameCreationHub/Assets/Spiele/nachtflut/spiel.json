@@ -4,7 +4,7 @@
   "genre": "Ego-Shooter",
   "szene": "Assets/Spiele/nachtflut/Nachtflut.unity",
   "bild": "vorschau.jpg",
-  "tasten": [["WASD", "laufen, Umschalt = sprinten"], ["Maus", "zielen (rechts) und schießen (links)"], ["F", "Taschenlampe (lockt sie an)"], ["E", "benutzen (halten), sonst Waffenschrank"], ["C", "hocken, im Sprint rutschen"], ["Leertaste", "springen, über Kisten steigen"], ["R / B", "nachladen, Feuermodus"], ["G / V", "Granate, Nahkampf"], ["1 – 4, Mausrad", "Waffe wechseln"], ["T", "Stil: Realistisch, Retro, Neon, Comic"], ["Esc", "Pause"]],
+  "tasten": [["WASD", "laufen, Umschalt = sprinten"], ["Maus", "zielen (rechts) und schießen (links)"], ["F", "Taschenlampe (lockt sie an)"], ["E", "benutzen (halten), sonst Waffenschrank"], ["C", "hocken, im Sprint rutschen"], ["Leertaste", "springen, über Kisten steigen"], ["R / B", "nachladen, Feuermodus"], ["G / V", "Granate, Nahkampf"], ["1 – 4, Mausrad", "Waffe wechseln"], ["Esc", "Pause"]],
   "bauen": "NachtflutBau.Bauen",
   "programm": "NachtflutBau.Programm",
   "fotos": "NachtflutBau.Bilder",
