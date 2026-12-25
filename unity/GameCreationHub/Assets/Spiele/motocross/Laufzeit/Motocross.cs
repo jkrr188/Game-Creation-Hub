@@ -7,6 +7,7 @@ using Kampf;
 using Mx;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Kampagne = Mx.Kampagne;
 using Menue = Mx.Menue;
 
 /// Spielablauf von Motocross: Menü → Event → Ergebnis. Eingabe → feste 1/60-s-Physik → Bild dazwischen gerechnet.
@@ -172,6 +173,12 @@ public partial class Motocross : MonoBehaviour
     }
     void OnDestroy() => HubWerte.Geaendert -= HubNeu;
     void OnDisable() => UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0);
+    /// Fenster gewechselt: anhalten, sonst fährt das Motorrad allein weiter. Prüfläufe und der Bot fahren durch
+    void OnApplicationFocus(bool da)
+    {
+        if (da || probe || bot != null || laedt != null || imMenue || rennen == null || rennen.phase == Phase.Ziel) return;
+        if (menue.seite == Menue.Seite.Keine) menue.Oeffne(Menue.Seite.Pause);
+    }
 
     // ---------- Event starten, neu starten, verlassen ----------
     void Starte(Lauf l)

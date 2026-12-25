@@ -28,6 +28,9 @@ namespace Figuren
         /// Ab VOLL Leuten in der Mitte (dicht vor einer Tribüne) reicht jedes zweite Bild der Bewegungen, das hält die Zeichenaufrufe klein
         const int NAH = 6, FASSUNGEN = 3, VOLL = 60;
         bool voll;
+        /// Materialien im gerade laufenden Bildstil: je Typ drei Fassungen und die Haare, am Ende die Dinge
+        Material[] stoffe;
+        string stil;
 
         static Publikum da;
 
@@ -86,6 +89,7 @@ namespace Figuren
             int d = 1 + daten.fahne.Length;
             dingPaket = new Matrix4x4[d][];
             dingZahl = new int[d];
+            Stoffe();
             plaetze = new Platz[NAH];
             for (int i = 0; i < NAH; i++) plaetze[i] = NeuerPlatz(i);
         }
@@ -96,6 +100,23 @@ namespace Figuren
             if (plaetze != null) foreach (var p in plaetze) if (p?.g) Destroy(p.g);
             plaetze = null;
         }
+
+        /// Retro (Taste T) tauscht nur Renderer aus. Was hier von Hand gezeichnet wird, muss selbst fragen, sonst steht ein glattes Publikum
+        /// in der groben Welt. Nur beim Wechsel, denn jede Frage kostet Speicher
+        void Stoffe()
+        {
+            if (stoffe != null && stil == Stil.Schalter.Aktuell) return;
+            stil = Stil.Schalter.Aktuell;
+            const int JE = FASSUNGEN + 1;
+            stoffe = new Material[daten.typen.Length * JE + 1];
+            for (int i = 0; i < daten.typen.Length; i++)
+            {
+                for (int f = 0; f < FASSUNGEN; f++) stoffe[i * JE + f] = Stil.Schalter.Stoff(daten.typen[i].stoff[f]);
+                stoffe[i * JE + FASSUNGEN] = Stil.Schalter.Stoff(daten.typen[i].haar);
+            }
+            stoffe[^1] = Stil.Schalter.Stoff(daten.dinge);
+        }
+        Material Stoff(int typ, int fassung) => stoffe[typ * (FASSUNGEN + 1) + fassung];
 
         Platz NeuerPlatz(int nr)
         {
@@ -117,7 +138,7 @@ namespace Figuren
             p.ding.transform.SetParent(p.g.transform, false);
             p.dingNetz = p.ding.AddComponent<MeshFilter>();
             var z = p.ding.AddComponent<MeshRenderer>();
-            z.sharedMaterial = daten.dinge;
+            z.sharedMaterial = stoffe[^1];
             z.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
             p.g.SetActive(false);
             return p;
@@ -166,6 +187,7 @@ namespace Figuren
         void Update()
         {
             if (!daten || plaetze == null || leute == null || stand.Length != leute.Length || Camera.main is not { } kam) return;
+            Stoffe();
             float t = Time.time, dt = Mathf.Min(Time.deltaTime, .05f);
             var auge = kam.transform.position;
             var blick = rad ? rad.position : auge;
@@ -257,7 +279,7 @@ namespace Figuren
             Aussehen(wer, out int typ, out int fassung);
             var q = daten.typen[typ];
             p.haut.sharedMesh = q.nah;
-            p.haut.sharedMaterials = new[] { q.stoff[fassung], q.haar };
+            p.haut.sharedMaterials = new[] { Stoff(typ, fassung), Stoff(typ, FASSUNGEN) };
             for (int i = 1; i < Masse.N; i++) p.knochen[i].localPosition = q.masse.ab[i];
             p.g.SetActive(true);
         }
@@ -358,15 +380,17 @@ namespace Figuren
 
         void Zeichne(Vector3 auge)
         {
-            var raum = new Bounds(auge, Vector3.one * (2 * weg));
+            // Die mittlere Stufe mit Schatten steht nur nah am Auge: Lampen, die dort nicht hinreichen, müssen sie nicht zeichnen
+            Bounds raum = new(auge, Vector3.one * (2 * weg)), nah = new(auge, Vector3.one * (2 * (mittelBis + 4)));
             for (int i = 0; i < benutztN; i++)
             {
                 int k = benutzt[i], bild = k % Posen.GESAMT, rest = k / Posen.GESAMT, aussehen = rest / 2;
                 bool schatten = rest >= daten.typen.Length * FASSUNGEN * 2, mittel = schatten || rest % 2 == 0;
-                var q = daten.typen[schatten ? rest - daten.typen.Length * FASSUNGEN * 2 : aussehen / FASSUNGEN];
-                var p = new RenderParams(q.stoff[schatten ? 0 : aussehen % FASSUNGEN])
+                int typ = schatten ? rest - daten.typen.Length * FASSUNGEN * 2 : aussehen / FASSUNGEN;
+                var q = daten.typen[typ];
+                var p = new RenderParams(Stoff(typ, schatten ? 0 : aussehen % FASSUNGEN))
                 {
-                    worldBounds = raum, layer = gameObject.layer, receiveShadows = true, shadowCastingMode = schatten ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.Off,
+                    worldBounds = mittel ? nah : raum, layer = gameObject.layer, receiveShadows = true, shadowCastingMode = schatten ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.Off,
                 };
                 Graphics.RenderMeshInstanced(p, (mittel ? q.mittel : q.fern)[bild], 0, paket[k], zahl[k]);
                 aufrufe++;
@@ -374,7 +398,7 @@ namespace Figuren
             for (int i = 0; i < dingZahl.Length; i++)
             {
                 if (dingZahl[i] == 0) continue;
-                var p = new RenderParams(daten.dinge) { worldBounds = raum, layer = gameObject.layer, receiveShadows = true, shadowCastingMode = ShadowCastingMode.Off };
+                var p = new RenderParams(stoffe[^1]) { worldBounds = raum, layer = gameObject.layer, receiveShadows = true, shadowCastingMode = ShadowCastingMode.Off };
                 Graphics.RenderMeshInstanced(p, i == 0 ? daten.handy : daten.fahne[i - 1], 0, dingPaket[i], dingZahl[i]);
                 aufrufe++;
             }

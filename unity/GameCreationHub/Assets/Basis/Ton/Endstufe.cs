@@ -37,11 +37,13 @@ namespace Basis.Ton
 
         void Update()
         {
-            if ((bis -= Time.unscaledDeltaTime) > 0) return;
-            bis = .5f;
-            if (ohr && ohr.isActiveAndEnabled) return;
-            ohr = FindAnyObjectByType<AudioListener>();
-            if (ohr && !ohr.GetComponent<Endstufe>()) ohr.gameObject.AddComponent<Endstufe>();
+            bis -= Time.unscaledDeltaTime;
+            if (ohr && ohr.isActiveAndEnabled || bis > 0) return;
+            // Nach einem Wechsel sofort suchen; gibt es gerade keinen Zuhörer, nur zweimal je Sekunde
+            ohr = null;
+            foreach (var o in FindObjectsByType<AudioListener>(FindObjectsSortMode.None)) if (o.isActiveAndEnabled) ohr = o; // auch abgeschaltete kommen mit
+            if (!ohr) bis = .5f;
+            else if (!ohr.GetComponent<Endstufe>()) ohr.gameObject.AddComponent<Endstufe>();
         }
     }
 }
