@@ -360,6 +360,8 @@ namespace Basis.Hub
 
             static void Kasten(Rect r, Color c, float rund)
             {
+                // DrawTexture mit runden Ecken rechnet die Farbe im linearen Farbraum nicht um, sie käme viel zu hell an
+                if (QualitySettings.activeColorSpace == ColorSpace.Linear) c = c.linear;
                 GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, c, 0f, rund);
             }
 
