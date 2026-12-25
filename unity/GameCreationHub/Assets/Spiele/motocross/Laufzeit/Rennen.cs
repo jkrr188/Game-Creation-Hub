@@ -121,6 +121,9 @@ namespace Mx
             return true;
         }
 
+        /// Fliegender Start für Bilder, Messung und Vorführung
+        public void OhneAmpel() { ampel = 0; phase = Phase.Fahrt; }
+
         public void Schritt()
         {
             if (phase == Phase.Ziel) { seitZiel += Fahrwerk.DT; return; }
