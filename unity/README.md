@@ -73,7 +73,7 @@ Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __V
 
 | Name | Prüft |
 |---|---|
-| `fahrtest` | Motocross: Sprünge, Whips, Tastatur |
+| `fahrtest` | Motocross: Sprünge, Whips, Tastatur; Abschnitt `FELD`: Rennen gegen fünf Gegner je Strecke und Stufe (`-- feld [heide]` nur dieser Teil) |
 | `rallyetest` | Rallye: Bots und Tastatur-Fahrer auf allen drei Prüfungen |
 | `mtbtest` | MTB: Linie, Sprünge, Pumpen, Bremsen |
 | `kampftest` | Ego-Shooter: Verhalten der Gegner, Mission 1 gegen einen Bot; mit `-- alles` auch m2–m6, Straßenrausch und Combos |
