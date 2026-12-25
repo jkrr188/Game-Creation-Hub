@@ -92,6 +92,13 @@ Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __V
 
 Im Programm: `rallye -strecke 0|1|2` mit `-probe`, `-fotos`, `-messen`, `-rallyetest`; `falllinie` mit denselben Schaltern und `-mtbtest`.
 
+### C# übersetzen
+`node unity/werkzeuge/uebersetzen/pruefe.mjs` übersetzt alle C#-Dateien wie Unity: fünf Assemblies für den Editor, zwei für das fertige Programm. Vor jedem Push laufen lassen, ein C#-Fehler sperrt alle Spiele. Fehler stehen als `Datei:Zeile` da, Ende mit 0 heißt alles übersetzt, sonst 1 (auch wenn der Compiler gar nichts liefert).
+
+- Braucht `git`, Node und das .NET-SDK 8, kein Unity. Beim ersten Mal holt es die öffentlichen Unity-Quellen (rund 220 MB, etwa 1 Minute) nach `~/.cache/game-creation-hub/uebersetzen` (anderer Ort: `UEBERSETZEN_SPEICHER`), danach dauert es etwa 10 Sekunden. Davon kommt nie etwas ins Repo.
+- `--wurzel <Repo>` prüft einen anderen Arbeitsordner, `--alle` zeigt mehr als 40 Fehler. Nach dem Beheben noch einmal laufen lassen: Solange Deklarationen falsch sind, prüft der Compiler keine Methodenrümpfe.
+- Neue Unity-, HDRP- oder InputSystem-Version: Commits in `verweise.mjs` nachziehen, bis dahin bricht das Werkzeug ab. Nicht enthalten sind die Editor-Teile von HDRP (`UnityEditor.Rendering.*`). Shader, Szenen und Importe prüft nur Unity.
+
 ## Klang
 Alles wird gerechnet, es gibt kaum Tondateien. Gemeinsames Lautstärke-Ziel in `Assets/Basis/Ton/Lautheit.cs` (LUFS am Ohr: eigener Schuss −11, Motor bei Vollgas −13, Nachladen −21, Musik −23, Schritte −26, Umgebung −29). Neue Clips mit `Lautheit.Bringe(…)` abschließen statt nur auf eine Spitze zu ziehen. `Endstufe` hängt sich in jedem Spiel selbst an den AudioListener und verhindert, dass die Summe übersteuert. Nach Änderungen `klangtest` laufen lassen, er muss „GRÜN“ melden.
 
