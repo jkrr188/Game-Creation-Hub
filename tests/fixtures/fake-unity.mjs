@@ -30,12 +30,22 @@ function programm(ausgabe) {
 const w = process.argv.indexOf('-hubWunsch'), d = process.argv[w + 1], neu = process.argv.indexOf('-hubWeiter')
 if (i < 0 && w < 0) setInterval(() => {}, 1000)
 else if (i < 0) { // F8: meldet sich, schreibt mit, was der Hub anzeigt, und lädt neu, sobald ein neuer Stand da ist
-  fs.writeFileSync(d + '/da.json', '{}')
+  const spaet = fs.existsSync(d + '/../da-spaet') // Test: lädt lange, bis es F8 kann
+  setTimeout(() => fs.writeFileSync(d + '/da.json', '{}'), spaet ? 2500 : 0)
   fs.appendFileSync(d + '/../spiel-test.log', 'START ' + (neu < 0 ? 'frisch' : fs.readFileSync(process.argv[neu + 1], 'utf8')) + '\\n')
+  let welt = 0
+  setInterval(() => { // Licht und Dinge: neue welt.json neben dem Programm anwenden und antworten
+    try {
+      const f = require('path').dirname(process.argv[1]) + '/welt.json', am = fs.statSync(f).mtimeMs; if (am === welt) return
+      welt = am; const l = JSON.parse(fs.readFileSync(f, 'utf8')).dinge
+      fs.writeFileSync(d + '/welt-antwort.json', JSON.stringify({ zeit: Date.now(), gefunden: l.filter(x => x !== 'fehlt').length, meldungen: l.filter(x => x === 'fehlt').map(x => 'Nicht gefunden: ' + x) }))
+      fs.appendFileSync(d + '/../spiel-test.log', 'WELT ' + l.join() + '\\n')
+    } catch { }
+  }, 100)
   setInterval(() => {
     let s; try { s = JSON.parse(fs.readFileSync(d + '/stand.json', 'utf8')) } catch { return }
-    fs.appendFileSync(d + '/../spiel-test.log', s.lage + ' ' + s.text + '\\n')
-    if (!s.neu) return
+    fs.appendFileSync(d + '/../spiel-test.log', s.lage + ' ' + s.text + (s.rest ? ' REST' : '') + '\\n')
+    if (!s.neu || s.rest) return
     fs.writeFileSync(d + '/weiter.json', '{"ort":7}'); fs.writeFileSync(d + '/neustart.json', '{"weiter":true}'); process.exit(0)
   }, 100)
 }

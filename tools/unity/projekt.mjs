@@ -3,6 +3,7 @@
 // Je Spiel: Assets/Spiele/<Ordner>/spiel.json { title, pitch, genre, szene, bild, tasten, start?, programm?, bauen? } und optional werte.json { regler }.
 //   szenen? = mehrere Szenen [{ id, szene, nur? }]: „bauen“ bekommt „-hubSzenen id,id“ und baut nur diese (HubSzenenBau.Gewaehlt).
 //     nur = Dateien (ab Spielordner), die nur diese Szene betreffen (oder nur die Szenen, die sie auch nennen). Die übrigen bleiben dann, wie sie sind.
+//   daten? = weitere Ordner in Assets/Daten/, aus denen das Spiel seine Welt baut (der eigene, Assets/Daten/<Ordner>, zählt immer)
 //   quellen? = Dateien außerhalb von Editor/, aus denen beim Bau Szenen entstehen (Streckenverlauf …): Sind sie neuer, wird neu gebaut
 //   start = fertiges Programm (ab Projektordner), bauen / programm = eigene Methoden „Klasse.Methode“ für Szene und Programm; ohne sie baut HubWerkzeug.cs.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSync, copyFileSync, rmSync } from 'node:fs'
@@ -55,6 +56,7 @@ function ausOrdner(root, name) {
     szeneMethode: typeof j.bauen === 'string' && METHODE.test(j.bauen) ? j.bauen : null,
     szenen: typeof j.bauen === 'string' ? szenen(projekt, ordner, j) : [],
     quellen: (Array.isArray(j.quellen) ? j.quellen : []).map(f => drin(ordner, f)).filter(Boolean),
+    daten: [name, ...(Array.isArray(j.daten) ? j.daten : []).filter(d => typeof d === 'string' && SLUG.test(d))].map(d => join(projekt, 'Assets/Daten', d)),
     bildDatei: drin(ordner, j.bild), regler: regler(ordner),
   }
 }
@@ -75,7 +77,7 @@ export function szeneAlt(root, spiel) {
 function istAlt(root, spiel, szene, ohne) {
   let am; try { am = statSync(join(root, PROJEKT, szene)).mtimeMs } catch { return true }
   const zeit = f => { try { return statSync(f).mtimeMs } catch { return 0 } }
-  return quellStand(root, { ordner: join(spiel.ordner, 'Editor') }, false, false, ohne) > am || (spiel.quellen || []).some(f => !ohne?.has(f) && zeit(f) > am)
+  return quellStand(root, { ordner: join(spiel.ordner, 'Editor'), daten: spiel.daten }, false, false, ohne) > am || (spiel.quellen || []).some(f => !ohne?.has(f) && zeit(f) > am)
 }
 // Bei Spielen mit mehreren Szenen (spiel.json „szenen“): Kennungen der Szenen, die neu gebaut werden müssen
 export const alteSzenen = (root, spiel) => (spiel.szenen || []).filter(s =>
@@ -86,12 +88,16 @@ export function zuerstSzene(root, spiel, name) {
   const alt = alteSzenen(root, spiel), s = spiel.szenen?.find(x => x.szene === name)
   if (!s || alt.length < 2 || !alt.includes(s.id)) return null
   const zeit = f => { try { return statSync(f).mtimeMs } catch { return 0 } }
+  const datenAm = quellStand(root, { ordner: null, daten: spiel.daten }, false)
+  if (spiel.szenen.some(x => x !== s && alt.includes(x.id) && datenAm > zeit(join(root, PROJEKT, x.szene)))) return null
   return spiel.szenen.some(x => x !== s && alt.includes(x.id) && spiel.quellen.some(f => (x.nur.includes(f) || !spiel.szenen.some(y => y.nur.includes(f))) && zeit(f) > zeit(join(root, PROJEKT, x.szene)))) ? null : s.id
 }
-// Jüngste Quelldatei, von der ein Spiel abhängt (für „veraltet“). Erzeugtes und .meta schreibt Unity selbst.
+// Jüngste Quelldatei, von der ein Spiel abhängt (für „veraltet“), samt seinen Daten. Erzeugtes und .meta schreibt Unity selbst.
+// welt.json zählt nie: Das Spiel liest sie beim Laufen selbst (tools/unity/wunsch.mjs, legWelt)
 // ohneWerte: werte.json zählt nicht mit (Werte wirken auch ohne Bau) · ohne: Menge von Dateien, die nicht zählen
 export function quellStand(root, spiel, mitBasis = true, ohneWerte = false, ohne = null) {
   let neu = 0
+  const welt = spiel.ordner && join(spiel.ordner, 'welt.json')
   // Eigenes Bau-Skript legt seine Szenen in den Spielordner (nie im Repo): Ergebnis, nicht Quelle – sonst gilt jeder frische Bau sofort als veraltet
   const erzeugt = n => !!spiel.szeneMethode && n.endsWith('.unity')
   const lauf = d => {
@@ -100,11 +106,12 @@ export function quellStand(root, spiel, mitBasis = true, ohneWerte = false, ohne
       // Dateien/ und die Masken im Repertoire entstehen erst beim Bau
       if (e.name === 'Erzeugt' || e.name === 'AssetStore' || e.name === 'Dateien' || /_(maske\w*|ausgestanzt)\.png$/.test(e.name) || e.name.startsWith('.') || e.name.endsWith('.meta') || erzeugt(e.name)) continue
       const p = join(d, e.name)
-      if (ohne?.has(resolve(p)) || (ohneWerte && p === join(spiel.ordner, 'werte.json'))) continue
+      if (p === welt || ohne?.has(resolve(p)) || (ohneWerte && p === join(spiel.ordner, 'werte.json'))) continue
       if (e.isDirectory()) lauf(p); else try { neu = Math.max(neu, statSync(p).mtimeMs) } catch { }
     }
   }
-  lauf(spiel.ordner)
+  if (spiel.ordner) lauf(spiel.ordner)
+  for (const d of spiel.daten || []) lauf(d)
   if (mitBasis) lauf(join(root, PROJEKT, 'Assets/Basis'))
   return neu
 }
