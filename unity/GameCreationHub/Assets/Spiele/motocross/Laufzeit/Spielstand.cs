@@ -13,13 +13,19 @@ namespace Mx
         /// Zuletzt gewählte Stufe (0 Rookie, 1 Amateur, 2 Profi)
         public int stufe = 1;
 
+        /// Ist die Strecke im Programm? Ein Event, das niemand fahren kann, hält das nächste nicht zu
+        public Func<string, bool> spielbar = _ => true;
+
         public Eintrag Von(Lauf l) => alle.TryGetValue(l.id, out var e) ? e : new Eintrag();
         public bool Geschafft(Lauf l) => Von(l).sterne > 0;
         /// Offen ist, was von Anfang an frei ist, das erste Event und jedes, dessen Vorgänger geschafft ist
-        public bool Offen(Lauf l)
+        public bool Offen(Lauf l) => l.frei || Geschafft(l) || Vorgaenger(l) is not { } v || Geschafft(v);
+        /// Das Event, das man für dieses schaffen muss. null = keins
+        public Lauf Vorgaenger(Lauf l)
         {
-            int i = Kampagne.Nummer(l);
-            return l.frei || i <= 0 || Geschafft(l) || Geschafft(Kampagne.Alle[i - 1]);
+            int i = Kampagne.Nummer(l) - 1;
+            while (i >= 0 && !spielbar(Kampagne.Alle[i].strecke)) i--;
+            return i < 0 ? null : Kampagne.Alle[i];
         }
         public int Sterne { get { int n = 0; foreach (var l in Kampagne.Alle) n += Von(l).sterne; return n; } }
         public int Punkte { get { int n = 0; foreach (var l in Kampagne.Alle) n += Von(l).punkte; return n; } }
@@ -69,7 +75,7 @@ namespace Mx
                 if (f.Length != 5 || Kampagne.Finde(f[0]) == null) continue;
                 if (!int.TryParse(f[1], out int sterne) || !int.TryParse(f[2], out int punkte) || !int.TryParse(f[3], out int st)) continue;
                 if (!float.TryParse(f[4], NumberStyles.Float, CultureInfo.InvariantCulture, out float zeit) || !float.IsFinite(zeit)) continue;
-                s.alle[f[0]] = new Eintrag { sterne = Math.Clamp(sterne, 0, 3), punkte = Math.Max(0, punkte), stufe = Math.Clamp(st, 0, 2), zeit = Math.Max(0, zeit) };
+                s.alle[f[0]] = new Eintrag { sterne = Math.Clamp(sterne, 0, 3), punkte = Math.Clamp(punkte, 0, 99999), stufe = Math.Clamp(st, 0, 2), zeit = Math.Max(0, zeit) };
             }
             return s;
         }

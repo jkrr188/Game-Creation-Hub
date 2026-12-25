@@ -139,8 +139,9 @@ public partial class Motocross : MonoBehaviour
         {
             stand = Spielstand.Lies(probe ? "" : PlayerPrefs.GetString("mx2-karriere", "")), spielbar = Spielbar,
             Starten = Starte, FreiFahren = id => Starte(Freifahrt(id)), Weiter = () => menue.Oeffne(Menue.Seite.Keine), Neustart = Neustart,
-            ZumMenue = ZumMenue, Regler = () => regler = true, Beenden = Application.Quit,
+            ZumMenue = ZumMenue, Regler = () => regler = true, Beenden = Beende,
         };
+        menue.stand.spielbar = Spielbar;
         StreckenBild.Setze(T);
         Beginne();
     }
@@ -151,9 +152,15 @@ public partial class Motocross : MonoBehaviour
         var auftrag = nachSzene;
         nachSzene = null;
         string id = Arg("-event"), wo = Arg("-strecke");
-        if (int.TryParse(Arg("-stufe"), out int stufe)) menue.stand.stufe = Mathf.Clamp(stufe, 0, 2);
+        // Im Menü gewählt schlägt den Startschalter: Die Stufe steht dann schon im Spielstand
+        if ((auftrag == null || probe) && int.TryParse(Arg("-stufe"), out int stufe)) menue.stand.stufe = Mathf.Clamp(stufe, 0, 2);
         if (auftrag == null && id != null) auftrag = Kampagne.Finde(id);
         if (auftrag == null && Array.Exists(Strecken.Alle, s => s.id == wo)) auftrag = Freifahrt(wo);
+        if (auftrag != null && !Spielbar(auftrag.strecke))
+        {
+            Debug.LogWarning($"Szene der Strecke {auftrag.strecke} fehlt im Programm");
+            auftrag = null;
+        }
         bool faehrtSelbst = probe && !Hat("-menue") || vorfuehren;
         if (auftrag == null && faehrtSelbst) auftrag = Freifahrt(T.id);
         if (auftrag == null) { ZumMenue(); return; }
@@ -172,6 +179,12 @@ public partial class Motocross : MonoBehaviour
     }
     void OnDestroy() => HubWerte.Geaendert -= HubNeu;
     void OnDisable() => UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0);
+    /// Fenster gewechselt: anhalten, sonst rollt das Motorrad allein weiter und die Gegner fahren davon
+    void OnApplicationFocus(bool da)
+    {
+        if (da || probe || bot != null || rennen == null || laedt != null || menue.seite != Menue.Seite.Keine) return;
+        menue.Oeffne(Menue.Seite.Pause);
+    }
 
     // ---------- Event starten, neu starten, verlassen ----------
     void Starte(Lauf l)
@@ -285,6 +298,11 @@ public partial class Motocross : MonoBehaviour
     // ---------- Was gespeichert wird ----------
     string BestSchluessel => T.id == "heide" ? "mx2-bestzeit" : "mx2-bestzeit-" + T.id;
     string GeistDatei => Path.Combine(probe ? Application.temporaryCachePath : Application.persistentDataPath, "motocross", $"geist-{T.id}.bin");
+    void Beende()
+    {
+        SichereStand();
+        Application.Quit();
+    }
     void SichereStand()
     {
         if (probe) return;
@@ -379,12 +397,16 @@ public partial class Motocross : MonoBehaviour
         gemeldet = true;
         var l = rennen.lauf;
         wertung = Wertung.Rechne(l, rennen.stufe, rennen.ergebnis);
-        if (Kampagne.Nummer(l) < 0 || bot != null && !probe) return;
+        if (bot != null && !probe) return;
+        if (rennen.GeistNeu) SichereGeist();
+        if (Kampagne.Nummer(l) < 0) return;
         var vorher = Array.FindAll(Kampagne.Alle, menue.stand.Offen);
         (_, rekord) = menue.stand.Melde(l, rennen.stufe, rennen.ergebnis, wertung);
         neuOffen = Array.Find(Kampagne.Alle, x => menue.stand.Offen(x) && Array.IndexOf(vorher, x) < 0);
         SichereStand();
-        if (!rennen.GeistNeu) return;
+    }
+    void SichereGeist()
+    {
         try { rennen.neuerGeist.Speichere(GeistDatei, T.L); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogWarning("Geist nicht gespeichert: " + e.Message); }
     }
@@ -396,6 +418,7 @@ public partial class Motocross : MonoBehaviour
         float dt = Mathf.Min(Time.deltaTime, .1f);
         Tasten();
         if (laedt != null) return;
+        if (!ReglerPlatz) regler = false;
         bool offen = menue.seite != Menue.Seite.Keine, halt = menue.seite == Menue.Seite.Pause;
         Cursor.visible = offen || regler;
         klang.laut = imMenue || halt ? 0 : offen ? .3f : .8f;
@@ -415,9 +438,12 @@ public partial class Motocross : MonoBehaviour
     }
     void ZeigeErgebnis() => menue.ZeigeErgebnis(rennen, wertung, rekord, menue.stand.Naechstes(rennen.lauf, l => Spielbar(l.strecke)), neuOffen);
 
+    /// Auf diesen Seiten liegen rechts Knöpfe, das Reglerfenster läge darüber und ein Klick träfe beide
+    bool ReglerPlatz => menue.seite is not (Menue.Seite.Karriere or Menue.Seite.Frei or Menue.Seite.Ergebnis);
+
     void Tasten()
     {
-        if (Eingabe.Regler) { regler = !regler; return; }
+        if (Eingabe.Regler) { regler = !regler && ReglerPlatz; return; }
         if (menue.seite != Menue.Seite.Keine)
         {
             if (regler && Eingabe.Zurueck) { regler = false; return; }
@@ -461,7 +487,8 @@ public partial class Motocross : MonoBehaviour
         if (bot != null) ein = bot.Denk();
         else if (rennen.phase == Phase.Ziel) ein = zielBot?.Denk() ?? default;
         if (eingriff != null) ein = eingriff(ein);
-        ein.zuruecksetzen = resetTaste && rennen.phase == Phase.Fahrt;
+        // In den ersten zwei Sekunden wäre Zurücksetzen (mit Schwung) schneller als Anfahren
+        ein.zuruecksetzen = resetTaste && rennen.phase == Phase.Fahrt && rennen.zeit > 2;
         resetTaste = false;
         b.Schritt(ein);
         feld?.Schritt();
@@ -531,7 +558,7 @@ public partial class Motocross : MonoBehaviour
 
     void OnGUI()
     {
-        if (foto) return;
+        if (foto || HubPruefung.Aktiv && GameObject.Find("Hub Foto")) return; // die Bilder der Foto-Punkte zeigen nur die Szene
         Zeichner.Beginne();
         Bedienung.Beginne();
         if (laedt != null)

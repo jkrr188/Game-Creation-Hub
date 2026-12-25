@@ -46,6 +46,7 @@ public class Fahrer : MonoBehaviour
 
     public void Zeige(Lage l, float dt)
     {
+        if (!bike) bike = transform.parent; // Startet die Szene gleich in ein Event, ruft Motocross.Awake hier an, bevor dieses Awake lief
         if (l.sturz) { Stuerze(l, dt); return; }
         if (transform.parent != bike) { transform.SetParent(bike, false); neu = true; } sturzT = 0; bool innen = ego; Verstecke(innen); zeit += dt; float tempo = Mathf.Abs(l.tempo), schnell = Mathf.Clamp01(tempo / 25);
 

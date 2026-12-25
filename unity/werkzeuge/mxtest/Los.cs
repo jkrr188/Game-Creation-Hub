@@ -26,6 +26,7 @@ static class Los
         Ko(heide);
         Sturm(heide);
         GeistFahrt(heide);
+        Ablaeufe.Alle(Pruef);
         Console.WriteLine(fehler == 0 ? "ALLES GRÜN" : $"{fehler} FEHLER");
         return fehler == 0 ? 0 : 1;
     }
