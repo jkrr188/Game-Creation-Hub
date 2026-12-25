@@ -81,8 +81,12 @@ Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __V
 | `nachttest` | Nachtflut: Horde und drei Einsätze mit Bots |
 | `derbytest` | Schrott-Derby: Fahrgefühl, Bot-Gefechte, Boss, Regler am Anschlag, Klang |
 | `sterntest` | Sternensprung: Sprünge, Sterne, Plattformen, Kamera, Bot in allen Leveln |
+| `klangtest` | Alle Klänge: schreibt je Situation eine WAV, misst Lautheit, Übersteuern, Knackser, Zündfrequenz und Rechenzeit (`-- [Filter] -o <ordner>`); `python3 bilder.py <ordner>` malt Wellenform und Spektrogramm |
 
 Im Programm: `rallye -strecke 0|1|2` mit `-probe`, `-fotos`, `-messen`, `-rallyetest`; `falllinie` mit denselben Schaltern und `-mtbtest`.
+
+## Klang
+Alles wird gerechnet, es gibt kaum Tondateien. Gemeinsames Lautstärke-Ziel in `Assets/Basis/Ton/Lautheit.cs` (LUFS am Ohr: eigener Schuss −11, Motor bei Vollgas −13, Nachladen −21, Musik −23, Schritte −26, Umgebung −29). Neue Clips mit `Lautheit.Bringe(…)` abschließen statt nur auf eine Spitze zu ziehen. `Endstufe` hängt sich in jedem Spiel selbst an den AudioListener und verhindert, dass die Summe übersteuert. Nach Änderungen `klangtest` laufen lassen, er muss „GRÜN“ melden.
 
 ## Stile
 `Assets/Basis/Stil`: Taste T schaltet Realistisch, Retro, Comic und Neon um. Ein Spiel bekommt sie mit einer Zeile beim Szenenbau (`StilBau.Baue(welt, kamera, "slug", "realistisch", "retro")`). Zur Laufzeit Erzeugtes mit `Stil.Schalter.Melde(objekt)` anmelden, Zeichnen ohne Renderer über `Stil.Schalter.Stoff(material)`.
