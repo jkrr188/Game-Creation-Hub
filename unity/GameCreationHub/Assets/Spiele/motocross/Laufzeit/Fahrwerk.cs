@@ -81,6 +81,15 @@ public class Fahrwerk
         float ox = x, oz = z; int alt = Mathf.Max(0, stellenZahl - stellen.Length); while (stellenZahl > alt) { var q = stellen[--stellenZahl % stellen.Length]; if ((q.x - ox) * (q.x - ox) + (q.z - oz) * (q.z - oz) < 25 * 25) continue; yaw = q.yaw; Hinstellen(new(q.x, Hoch(q.x, q.z), q.z), K(q.v, 9, 20)); int i = T.nah[T.Zelle(x, z)]; if (i >= 0) s = T.pts[i].s; return; }
         stellenZahl = 0; Setze(T.Start, 0);
     }
+    /// Letzte Stelle mit festem Boden: Im Sprung die vom letzten sicheren Punkt
+    public (float x, float z, float yaw) Halt { get { if (boden && sturz <= 0 || stellenZahl == 0) return (x, z, yaw); var q = stellen[(stellenZahl - 1) % stellen.Length]; return (q.x, q.z, q.yaw); } }
+    /// Weiterfahren nach dem Neuladen: auf Strecken wie nach dem Zurücksetzen (mit Schwung, passend vor dem nächsten Sprung), im Freeride aus dem Stand am genauen Ort
+    public void Fortsetzen(float wo, int inRunde, float nx, float nz, float nyaw)
+    {
+        runde = Mathf.Max(1, inRunde); rundeGueltig = false;
+        if (T.frei) { yaw = nyaw; Hinstellen(new(nx, Hoch(nx, nz), nz), 0); int i = T.nah[T.Zelle(x, z)]; if (i >= 0) s = T.pts[i].s; return; }
+        prog = wo; s = Mathf.Repeat(wo, T.L); Zuruecksetzen(); resets = 0;
+    }
     /// Freeride: fährt gerade auf einer Linie (und nicht in der Wiese daneben)
     public bool AufBahn => T.lat[T.Zelle(x, z)] < T.W + 1.5f;
     public void Neustart() { stellenZahl = 0; runde = 1; rundenzeit = gesamt = 0; prog = T.Start; rundeGueltig = true; spruenge.Clear(); stuerze = resets = 0; Setze(T.Start, 0); prog = T.Start; }

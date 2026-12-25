@@ -329,7 +329,7 @@ namespace Basis.Hub
             }
         }
 
-        static Color32[] Verkleinere(Color32[] q, int b, int h, int zb, int zh)
+        internal static Color32[] Verkleinere(Color32[] q, int b, int h, int zb, int zh)
         {
             var z = new Color32[zb * zh];
             for (int y = 0; y < zh; y++)

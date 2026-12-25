@@ -71,6 +71,9 @@ namespace Spiele.Inselreiche
             partie = Lies<Partie>(ParteiDatei) ?? new Partie();
             Klang.Musik(1);
             Titelbild();
+            // Neuladen mit F8: Die Partie wird nach jeder Tat gesichert, es genügt zu wissen, dass eine lief
+            if (HubWeiter.Hole(out Verlauf _)) SetzeFort();
+            HubWeiter.Sichern = () => imSpiel && !autopilot && Stand != null && Stand.sieger < 0 && File.Exists(Datei) ? new Verlauf { lief = true } : null;
 
             if (InselProbe.Ordner != null) gameObject.AddComponent<InselProbe>();
             else if (HubPruefung.Aktiv)
@@ -79,6 +82,7 @@ namespace Spiele.Inselreiche
             }
         }
 
+        [Serializable] class Verlauf { public bool lief; }
         void OnDestroy() { HubPruefung.Beginn -= Autopilot; if (Da == this) Da = null; }
 
         void Autopilot() { autopilot = true; Beginne(new Partie { computer = true, rueckblick = false, drehung = 0 }, 5); }

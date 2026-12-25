@@ -1,22 +1,27 @@
 // Unity-Seite des Hub-Dienstes: Zustand für die Oberfläche (GET /api/unity), Bauen, Starten, Prüfen, Regler, neues Spiel.
-import { existsSync, readFileSync, writeFileSync, mkdirSync, statSync, copyFileSync } from 'node:fs'
+import { existsSync, readFileSync, mkdirSync, statSync, copyFileSync, rmSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { liste, finde, neu, quellStand, PROJEKT } from './projekt.mjs'
-import { auftrag, bereit, editorOffen, editorPfad, ergebnisText, starte, pruefe, atomar, grafikEnv, bauPhase, ersterStart } from './editor.mjs'
+import { auftrag, bereit, editorOffen, editorPfad, ergebnisText, starte, pruefe, atomar, grafikEnv, bauPhase, ersterStart, wirdGebaut } from './editor.mjs'
+import { laufKopie, merkePid, raeumeKopien, holeZurueck, programmDa, neuerAustausch, kannF8, willNeustart, schreibeStand, holeWuensche, werteWache, setzeWerte } from './wunsch.mjs'
 
 const mtime = f => { try { return statSync(f).mtimeMs } catch { return 0 } }
 const TEXT = { bauen: 'Unity baut das Spiel', szene: 'Unity baut die Szene', pruefen: 'Das Spiel wird geprüft' }
 
-export function createUnity({ ROOT, STATE, send, melde }) {
+// wunsch(id, {text, bild, stelle}) = F8 im laufenden Spiel · arbeit(id) → { text, auftrag, seit, wartend } solange Claude daran sitzt, sonst null
+export function createUnity({ ROOT, STATE, send, melde, wunsch = () => { }, arbeit = () => null }) {
   const DIR = join(STATE, 'unity')
   const datei = (art, s, endung = '.json') => join(DIR, `${art}-${s.slug}${endung}`)
   mkdirSync(DIR, { recursive: true })
-  const laufend = new Map() // slug → Kindprozess
+  const laufend = new Map() // slug → Kindprozess (c.spiel = Austausch mit dem Spiel, siehe takt)
+  const kommtWieder = new Map() // slug → { weiter }: Spiel hat sich zum Neuladen beendet
   const fehler = new Map()  // slug → letzter Bau-/Start-Fehler
   let job = null            // { game, art, text, seit, ac }
-  const gebautAm = s => (existsSync(s.programm) ? JSON.parse(lies(datei('stand', s)) || 'null')?.zeit || mtime(s.programm) : 0)
+  const gebautAm = s => (programmDa(s) ? JSON.parse(lies(datei('stand', s)) || 'null')?.zeit || mtime(s.programm) || 1 : 0)
   const lies = f => { try { return readFileSync(f, 'utf8') } catch { return '' } }
+  raeumeKopien(ROOT)
+  if (!wirdGebaut(ROOT)) for (const s of liste(ROOT)) try { holeZurueck(s) } catch (e) { console.error('Alter Stand', e.message) }
   const bildVon = s => [datei('bild', s, '.jpg'), s.bildDatei].find(f => f && existsSync(f)) || null
 
   function stand() {
@@ -26,10 +31,11 @@ export function createUnity({ ROOT, STATE, send, melde }) {
       spiele: liste(ROOT).map(s => {
         const am = gebautAm(s), bild = bildVon(s)
         return { id: s.id, slug: s.slug, title: s.title, pitch: s.pitch, genre: s.genre, tasten: s.tasten, regler: s.regler, bild: !!bild, bildStand: bild ? Math.round(mtime(bild)) : 0,
-          gebaut: am > 0, veraltet: am > 0 && quellStand(ROOT, s) > am, laeuft: laufend.has(s.slug), fehler: fehler.get(s.slug) || null }
+          gebaut: am > 0, veraltet: am > 0 && quellStand(ROOT, s) > am, laeuft: laeuft(s), f8: !!laufend.get(s.slug)?.spiel, fehler: fehler.get(s.slug) || null }
       }),
     }
   }
+  const laeuft = s => laufend.has(s.slug) || kommtWieder.has(s.slug)
   const zeige = () => send({ type: 'unity', ...stand() })
   function beginne(s, art) {
     const ac = new AbortController(), j = job = { game: s.id, art, text: TEXT[art], seit: Date.now(), ac }
@@ -51,12 +57,15 @@ export function createUnity({ ROOT, STATE, send, melde }) {
   }
   const mitSignal = (ac, signal) => { if (signal?.aborted) ac.abort(); signal?.addEventListener('abort', () => ac.abort(), { once: true }) }
 
-  // → { ok, err, abgebrochen }. Das laufende Spiel wird vorher beendet: ein offenes Programm lässt sich nicht überschreiben.
+  // → { ok, err, abgebrochen }. Ein laufendes Spiel läuft weiter und lädt danach neu (F8). Kann es das nicht, wird es vorher beendet.
   async function bauen(id, { signal, nurWennNoetig = false } = {}) {
     const s = finde(ROOT, id); if (!s) return { ok: false, err: 'Dieses Unity-Spiel gibt es nicht.' }
     const quelle = quellStand(ROOT, s)
     if (nurWennNoetig && gebautAm(s) >= quelle && gebautAm(s)) return { ok: true, uebersprungen: true }
-    beende(s)
+    const c = laufend.get(s.slug), live = c?.spiel && kannF8(c.spiel.dir)
+    // Nur Werte geändert: Die wirken im laufenden Spiel schon, gebaut wird beim nächsten Start
+    if (live && nurWennNoetig && gebautAm(s) >= quellStand(ROOT, s, true, true) && !c.spiel.neueRegler) return { ok: true, uebersprungen: true, live: true }
+    if (!live) beende(s)
     const b = beginne(s, 'bauen'); mitSignal(b.j.ac, signal)
     const zeit = Date.now()
     try {
@@ -94,20 +103,72 @@ export function createUnity({ ROOT, STATE, send, melde }) {
     atomar(datei('werte', s), { werte: l })
   }
 
-  function beende(s) { const c = laufend.get(s.slug); if (!c) return false; c.beendet = true; laufend.delete(s.slug); try { process.kill(-c.pid, 'SIGTERM') } catch { } return true }
-  function oeffne(s) {
+  function beende(s) { kommtWieder.delete(s.slug); const c = laufend.get(s.slug); if (!c) return false; c.beendet = true; laufend.delete(s.slug); try { process.kill(-c.pid, 'SIGTERM') } catch { } return true }
+  // weiter = nach dem Neuladen an derselben Stelle weiterspielen
+  function oeffne(s, { weiter = false, text = '' } = {}) {
     if (laufend.has(s.slug)) return
+    kommtWieder.delete(s.slug)
     if (!existsSync(datei('werte', s))) atomar(datei('werte', s), { werte: [] })
-    const c = starte(s, { log: join(DIR, `spiel-${s.slug}.log`), werte: datei('werte', s) }), seit = Date.now()
+    const am = gebautAm(s), kopie = laufKopie(ROOT, s), dir = kopie && neuerAustausch(join(DIR, 'spiel-' + s.slug), { weiter })
+    const args = kopie ? ['-hubWunsch', dir, ...(weiter ? ['-hubWeiter', join(dir, 'weiter.json')] : [])] : []
+    const c = starte(kopie ? { ...s, programm: kopie.programm } : s, { log: join(DIR, `spiel-${s.slug}.log`), werte: datei('werte', s), args }), seit = Date.now()
+    if (kopie) {
+      if (c.pid) merkePid(kopie, c.pid)
+      c.spiel = { id: s.id, dir, kopie, am, wache: werteWache(s), text: text ? { lage: 'fertig', text, bis: Date.now() + 25000 } : null, geschrieben: 0, zuletzt: '' }
+      wecke()
+    }
     laufend.set(s.slug, c); fehler.delete(s.slug)
     const zu = (code, sig) => {
       if (laufend.get(s.slug) === c) laufend.delete(s.slug)
+      if (kopie) rmSync(kopie.ordner, { recursive: true, force: true })
+      const n = kopie && !c.beendet && willNeustart(dir)
+      if (n) { kommtWieder.set(s.slug, { id: s.id, weiter: n.weiter === true, text: c.spiel.antwort || '' }); return takt() }
       if (!c.beendet && (code || sig)) fehler.set(s.slug, code === -1 ? 'Das Spiel ließ sich nicht starten.' : `Das Spiel ist ${Date.now() - seit < 15000 ? 'gleich nach dem Start' : 'unerwartet'} abgestürzt (${sig || 'Code ' + code}).`)
       zeige()
     }
     c.on('error', () => zu(-1)); c.on('close', zu)
     zeige()
   }
+
+  // ---------- Während gespielt wird: F8-Wünsche, Stand für die Anzeige im Spiel, Werte live, Neuladen ----------
+  let uhr = null
+  function wecke() { uhr ??= setInterval(() => { try { takt() } catch (e) { console.error('Spiel-Takt', e.message) } }, 400) }
+  function takt() {
+    for (const [slug, k] of [...kommtWieder]) {
+      const s = finde(ROOT, k.id); if (!s) { kommtWieder.delete(slug); continue }
+      if (job?.game === s.id || !existsSync(s.programm)) { if (!job && !programmDa(s)) { kommtWieder.delete(slug); zeige() } continue }
+      oeffne(s, { weiter: k.weiter, text: 'Neuer Stand ist geladen' + (k.text ? ' · ' + k.text : '') })
+    }
+    for (const c of laufend.values()) if (c.spiel) begleite(c)
+    if (!laufend.size && !kommtWieder.size) { clearInterval(uhr); uhr = null }
+  }
+  function begleite(c) {
+    const z = c.spiel, s = finde(ROOT, z.id); if (!s) return
+    const jetzt = Date.now()
+    if (willNeustart(z.dir)) { // Hängt es beim Beenden, hilft der Hub nach: Der Spielverlauf ist schon gesichert
+      z.zuSeit ??= jetzt
+      if (jetzt - z.zuSeit > 8000) try { process.kill(-c.pid, 'SIGKILL') } catch { }
+      return
+    }
+    const w = z.wache.geaendert()
+    if (w.length) {
+      const da = new Set(s.regler.map(r => r.key)); z.neueRegler ||= w.some(x => !da.has(x.key))
+      setzeWerte(join(z.kopie.ordner, 'werte.json'), w)
+      // Ein früher verstellter Regler würde den neuen Wert sonst überdecken
+      const f = datei('werte', s), alt = JSON.parse(lies(f) || '{}').werte || [], rest = alt.filter(x => !w.some(y => y.key === x.key))
+      if (rest.length !== alt.length) atomar(f, { werte: rest })
+    }
+    for (const x of holeWuensche(z.dir)) { z.text = null; wunsch(z.id, x) }
+    const a = arbeit(z.id), baut = job?.game === z.id && job.art === 'bauen' ? job : null
+    if (z.text && jetzt > z.text.bis) z.text = null
+    const st = a || baut ? { lage: 'arbeit', text: baut?.text || a.text, auftrag: a?.auftrag || '', seit: a?.seit || baut.seit, wartend: a?.wartend || 0 } : { lage: z.text?.lage || 'ruhe', text: z.text?.text || '' }
+    st.neu = !a && !baut && !job && kannF8(z.dir) && existsSync(s.programm) && gebautAm(s) > z.am
+    const t = JSON.stringify(st)
+    if (t === z.zuletzt && jetzt - z.geschrieben < 1500) return
+    z.zuletzt = t; z.geschrieben = jetzt; schreibeStand(z.dir, st)
+  }
+  // Ergebnis eines Auftrags für die Anzeige im Spiel: lage 'fertig' | 'fehler'
+  function sage(id, lage, text) { for (const c of laufend.values()) if (c.spiel?.id === id) { c.spiel.antwort = lage === 'fertig' ? text : ''; c.spiel.text = { lage, text, bis: Date.now() + (lage === 'fehler' ? 25000 : 15000) } } }
 
   // Bau im Hintergrund (Knopf in der Oberfläche), danach auf Wunsch gleich starten
   function bauImHintergrund(id, dannStarten) {
@@ -151,5 +212,5 @@ export function createUnity({ ROOT, STATE, send, melde }) {
     bauImHintergrund(s.id, p === '/api/unity/start')
     return [202, { ok: true, baut: true }]
   }
-  return { stand, zeige, bauen, pruefen, route, finde: id => finde(ROOT, id), bild: id => { const s = finde(ROOT, id); return s && bildVon(s) }, get job() { return job }, stoppe() { job?.ac.abort() } }
+  return { stand, zeige, bauen, pruefen, route, finde: id => finde(ROOT, id), bild: id => { const s = finde(ROOT, id); return s && bildVon(s) }, sage, spielt: id => { const s = finde(ROOT, id); return !!s && laeuft(s) }, get gespielt() { return laufend.size + kommtWieder.size > 0 }, get job() { return job }, stoppe() { job?.ac.abort() } }
 }

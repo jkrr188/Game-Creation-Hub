@@ -63,7 +63,8 @@ export function szeneAlt(root, spiel) {
   return quellStand(root, { ordner: join(spiel.ordner, 'Editor') }, false) > am
 }
 // Jüngste Quelldatei, von der ein Spiel abhängt (für „veraltet“). Erzeugtes und .meta schreibt Unity selbst.
-export function quellStand(root, spiel, mitBasis = true) {
+// ohneWerte: werte.json zählt nicht mit (Werte wirken auch ohne Bau)
+export function quellStand(root, spiel, mitBasis = true, ohneWerte = false) {
   let neu = 0
   // Eigenes Bau-Skript legt die Szene in den Spielordner: Sie ist Ergebnis, nicht Quelle – sonst gilt jeder frische Bau sofort als veraltet
   const erzeugt = spiel.szeneMethode && spiel.szene ? join(root, PROJEKT, spiel.szene) : null
@@ -73,7 +74,7 @@ export function quellStand(root, spiel, mitBasis = true) {
       // Dateien/ und die Masken im Repertoire entstehen erst beim Bau
       if (e.name === 'Erzeugt' || e.name === 'AssetStore' || e.name === 'Dateien' || /_(maske\w*|ausgestanzt)\.png$/.test(e.name) || e.name.startsWith('.') || e.name.endsWith('.meta')) continue
       const p = join(d, e.name)
-      if (p === erzeugt) continue
+      if (p === erzeugt || (ohneWerte && p === join(spiel.ordner, 'werte.json'))) continue
       if (e.isDirectory()) lauf(p); else try { neu = Math.max(neu, statSync(p).mtimeMs) } catch { }
     }
   }
