@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+/// Wo die großen Dinge der neuen Strecken stehen: Steinbruchgerät, Halden und Transporter in der Roten Grube, Hütte, Stege, Holzstapel
+/// und Absperrband im Waldkessel. Reiner Rechenkern ohne Unity-Objekte, bei gleicher Strecke immer gleich.
+/// Gebaut wird es von Editor/MotocrossSteinbruch.cs und Editor/MotocrossWaldbau.cs, fest gemacht von Bewuchs.Hindernisse().
+public static class Kulissenplan
+{
+    public enum Ding { Brecher, Bagger, Radlader, Kipper, Container, Buero, Transporter, Bannerwand, Halde, Huette, Holzstapel }
+
+    /// ort = Mitte auf dem tiefsten Boden unter dem Grundriss, breit und lang = halbe Maße quer und längs, sockel = so weit fällt der Boden darunter höchstens ab
+    public struct Stueck { public Ding was; public int nr; public Vector3 ort; public float yaw, breit, lang, hoch, sockel; }
+
+    /// Flache Stellen neben der Strecke, die noch keiner belegt
+    class Suche
+    {
+        readonly Strecke T;
+        readonly Bewuchs plan;
+        readonly List<(float x, float z, float r)> belegt = new();
+        public readonly List<Stueck> alle = new();
+
+        public Suche(Strecke t, Bewuchs p)
+        {
+            T = t;
+            plan = p;
+            foreach (var q in Bewuchs.Lager(t))
+            {
+                float r = q.was switch { Bewuchs.Bau.Tribuene => 6, Bewuchs.Bau.Zelt => 3.8f, Bewuchs.Bau.Turm => 3, _ => 1.5f };
+                belegt.Add((q.ort.x, q.ort.z, r));
+            }
+            foreach (var g in Bewuchs.Geraete(t)) belegt.Add((g.ort.x, g.ort.z, g.radius + 1));
+        }
+
+        /// Verschiebungen im 2,5-m-Raster, nächste zuerst: So hört die Suche auf, sobald nichts Besseres mehr kommen kann
+        static readonly (float x, float z, float d)[] RUNDUM = Enumerable.Range(-24, 49).SelectMany(j => Enumerable.Range(-24, 49).Select(i => (i * 2.5f, j * 2.5f, 2.5f * Mathf.Sqrt(i * i + j * j)))).OrderBy(q => q.Item3).ToArray();
+
+        /// Nächste brauchbare Stelle um (x, z). frei = Meter neben der Fahrbahn, stufe = größter Höhenunterschied unter dem Grundriss
+        public bool Hin(Ding was, int nr, float x, float z, float yaw, float breit, float lang, float hoch, float frei, float stufe, float weit = 60)
+        {
+            float gut = 1e9f, hx = 0, hz = 0, unten = 0, spanne = 0;
+            float w = yaw * Mathf.Deg2Rad, c = Mathf.Cos(w), s = Mathf.Sin(w);
+            foreach (var (dx, dz, d) in RUNDUM)
+            {
+                if (d > weit || d * .1f >= gut) break;
+                float X = x + dx, Z = z + dz, lo = 1e9f, hi = -1e9f;
+                bool ok = plan.Bauplatz(X, Z, frei);
+                for (int j = -2; j <= 2 && ok; j++) for (int i = -2; i <= 2 && ok; i++)
+                {
+                    float a = i * .5f * breit, b = j * .5f * lang, px = X + c * a + s * b, pz = Z - s * a + c * b;
+                    float h = T.Sicht(px, pz);
+                    lo = Mathf.Min(lo, h);
+                    hi = Mathf.Max(hi, h);
+                    ok = hi - lo <= stufe && (i % 2 != 0 || j % 2 != 0 || plan.Bauplatz(px, pz, frei)); // Bauplatz ist teuer, Ecken und Kantenmitten reichen
+                }
+                if (!ok) continue;
+                float r = Mathf.Sqrt(breit * breit + lang * lang);
+                foreach (var q in belegt) if ((q.x - X) * (q.x - X) + (q.z - Z) * (q.z - Z) < (q.r + r) * (q.r + r) && Trifft(q, X, Z, c, s, breit, lang)) { ok = false; break; }
+                float preis = d * .1f + (hi - lo) * 3;
+                if (!ok || preis >= gut) continue;
+                gut = preis; hx = X; hz = Z; unten = lo; spanne = hi - lo;
+            }
+            if (gut > 1e8f) return false;
+            alle.Add(new Stueck { was = was, nr = nr, ort = new(hx, unten, hz), yaw = yaw, breit = breit, lang = lang, hoch = hoch, sockel = spanne });
+            foreach (var k in Kreise(alle[^1])) belegt.Add((k.x, k.z, k.w + .4f));
+            return true;
+        }
+        static bool Trifft((float x, float z, float r) q, float X, float Z, float c, float s, float breit, float lang)
+        {
+            float dx = q.x - X, dz = q.z - Z, a = dx * c - dz * s, b = dx * s + dz * c;
+            float ax = Mathf.Max(0, Mathf.Abs(a) - breit), bz = Mathf.Max(0, Mathf.Abs(b) - lang);
+            return ax * ax + bz * bz < q.r * q.r;
+        }
+    }
+
+    /// Kreise, die den Grundriss ausfüllen: x, y = Oberkante, z, w = Halbmesser
+    public static IEnumerable<Vector4> Kreise(Stueck s)
+    {
+        float r = Mathf.Min(s.breit, s.lang), l = Mathf.Max(s.breit, s.lang) - r, w = s.yaw * Mathf.Deg2Rad;
+        bool quer = s.breit > s.lang;
+        int n = l < .1f ? 1 : 1 + Mathf.CeilToInt(2 * l / (r * 1.2f));
+        for (int i = 0; i < n; i++)
+        {
+            float t = n == 1 ? 0 : -l + 2 * l * i / (n - 1);
+            Vector3 v = quer ? new(Mathf.Cos(w), 0, -Mathf.Sin(w)) : new(Mathf.Sin(w), 0, Mathf.Cos(w));
+            yield return new(s.ort.x + v.x * t, s.ort.y + s.hoch, s.ort.z + v.z * t, r);
+        }
+    }
+
+    public static List<Stueck> Alle(Strecke T, Bewuchs plan)
+    {
+        var o = new Suche(T, plan);
+        if (T.vorlage.kern is Grubenkern) Grube(T, o); else if (T.vorlage.kern is Waldkern) Wald(T, o);
+        return o.alle;
+    }
+
+    /// Fahrzeuge stehen schräg auf dem Hang, Gebautes steht gerade auf der höchsten Ecke und reicht mit den Stützen (sockel) bis zur tiefsten
+    public static (Vector3 ort, Vector3 vorn, Vector3 hoch) Stand(Strecke T, Stueck s)
+    {
+        float w = s.yaw * Mathf.Deg2Rad;
+        Vector3 v = new(Mathf.Sin(w), 0, Mathf.Cos(w)), q = new(Mathf.Cos(w), 0, -Mathf.Sin(w));
+        if (s.was is not (Ding.Bagger or Ding.Radlader or Ding.Kipper or Ding.Transporter or Ding.Holzstapel)) return (new(s.ort.x, s.ort.y + s.sockel - .04f, s.ort.z), v, new(0, 1, 0));
+        float a = s.breit * .7f, b = s.lang * .6f, mitte = 0;
+        float H(float i, float j) => T.Sicht(s.ort.x + q.x * i * a + v.x * j * b, s.ort.z + q.z * i * a + v.z * j * b);
+        float h00 = H(-1, -1), h10 = H(1, -1), h01 = H(-1, 1), h11 = H(1, 1);
+        mitte = (h00 + h10 + h01 + h11) / 4;
+        Vector3 laengs = new(v.x, (h01 + h11 - h00 - h10) / (4 * b), v.z), quer = new(q.x, (h10 + h11 - h00 - h01) / (4 * a), q.z);
+        Vector3 hoch = new(laengs.y * quer.z - laengs.z * quer.y, laengs.z * quer.x - laengs.x * quer.z, laengs.x * quer.y - laengs.y * quer.x); // Kreuzprodukt, ausgeschrieben für die Rechentests ohne Unity
+        return (new(s.ort.x, mitte - .05f, s.ort.z), laengs * (1 / laengs.magnitude), hoch * (1 / hoch.magnitude));
+    }
+
+    /// Ort neben der Strecke; seite wie Strecke.Ort (positiv = rechts)
+    static (float x, float z, float yaw) Neben(Strecke T, float s, float quer)
+    {
+        var p = T.Ort(Mathf.Repeat(s, T.L), quer, out float yaw);
+        return (p.x, p.z, yaw * Mathf.Rad2Deg);
+    }
+
+    // ---------- Rote Grube ----------
+    /// Einmal um die Grube, senkrecht zur Hülle der Strecke nach außen: Punkt auf der Hülle und Richtung zur Wand. schritt = Abstand an der Wand
+    public static IEnumerable<(float x, float z, float nx, float nz)> Umlauf(Grubenkern g, float schritt)
+    {
+        foreach (var (a, b, nx, nz, mx, mz) in g.Kanten())
+        {
+            float l = Mathf.Sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+            int n = Mathf.Max(1, Mathf.RoundToInt(l / schritt));
+            for (int i = 0; i < n; i++) yield return (a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n, nx, nz);
+            float w0 = Mathf.Atan2(nx, nz), dw = Mathf.Atan2(mx * nz - mz * nx, nx * mx + nz * mz);
+            int f = Mathf.RoundToInt(Mathf.Abs(dw) * (Grubenkern.ABSTAND + 12) / schritt);
+            for (int i = 0; i < f; i++) { float w = w0 + dw * i / f; yield return (b.x, b.y, Mathf.Sin(w), Mathf.Cos(w)); }
+        }
+    }
+    /// Meter von der Hülle bis zu der Stelle, die ziel Meter hinter dem Wandfuß liegt
+    public static float BisFuss(Grubenkern g, float x, float z, float nx, float nz, Func<float, float, float> ziel)
+    {
+        float t = Grubenkern.ABSTAND - 4;
+        while (t < 90 && g.HinterFuss(x + nx * t, z + nz * t) < ziel(x + nx * t, z + nz * t)) t += .5f;
+        return t;
+    }
+
+    static void Grube(Strecke T, Suche o)
+    {
+        float cx = T.x0 + 256, cz = T.z0 + 256;
+        // Brecheranlage im westlichen Dreieck: Beide langen Geraden und die Wellen führen darauf zu. Um sie herum die Halden, die sie aufschüttet
+        o.Hin(Ding.Brecher, 0, cx - 118, cz + 4, 62, 4.5f, 11, 7.5f, 14, 2.2f);
+        if (o.alle.Count > 0)
+        {
+            var b = o.alle[0];
+            // Unter dem Kopf jedes Förderbands liegt ein Kegel, siehe MotocrossSteinbruch.BAENDER
+            foreach (var (ab, richtung, lang, hoch) in BAENDER)
+            {
+                var k = Kopf(b, ab, richtung, lang);
+                o.alle.Add(new Stueck { was = Ding.Halde, nr = o.alle.Count, ort = new(k.x, T.Sicht(k.x, k.z), k.z), breit = (hoch - .9f) * 1.45f, lang = (hoch - .9f) * 1.45f, hoch = hoch - .9f });
+            }
+        }
+        o.Hin(Ding.Radlader, 0, cx - 92, cz - 22, 285, 1.6f, 4.2f, 3.4f, 12, 1.2f);
+        o.Hin(Ding.Kipper, 0, cx - 132, cz - 34, 20, 1.9f, 4.6f, 3.9f, 12, 1.2f);
+        // Bagger im nördlichen Dreieck gegen den hellen Himmel, der zweite im Süden am Fuß der Wand
+        o.Hin(Ding.Bagger, 0, cx - 6, cz + 176, 205, 2.2f, 5.2f, 6.5f, 13, 1.4f);
+        o.Hin(Ding.Kipper, 1, cx + 14, cz + 168, 120, 1.9f, 4.6f, 3.9f, 12, 1.2f);
+        o.Hin(Ding.Bagger, 1, cx - 30, cz - 188, 340, 2.2f, 5.2f, 6.5f, 13, 1.4f);
+        o.Hin(Ding.Radlader, 1, cx + 6, cz - 178, 75, 1.6f, 4.2f, 3.4f, 12, 1.2f);
+        // Baustellenbüro und Container beim Fahrerlager, dazwischen die Transporter der Teams
+        var (lx, lz, ly) = Neben(T, T.Start + T.vorlage.lagerBei, T.vorlage.lagerSeite * (T.W + 64));
+        o.Hin(Ding.Buero, 0, lx, lz + 26, ly + 90, 3.1f, 1.7f, 2.9f, 14, 1.1f);
+        for (int i = 0; i < 3; i++) o.Hin(Ding.Container, i, lx - 4, lz + 14 - i * 7, ly + 90 + i * 4 - 4, 3.05f, 1.25f, 2.6f, 14, 1.1f);
+        for (int i = 0; i < 4; i++)
+        {
+            var (tx, tz, ty) = Neben(T, T.Start + T.vorlage.lagerBei - 24 + i * 15, T.vorlage.lagerSeite * (T.W + 53));
+            o.Hin(Ding.Transporter, i, tx, tz, ty + 90 * T.vorlage.lagerSeite + 180, 1.35f, 4.3f, 3.4f, 16, 1.1f, 30);
+        }
+        for (int i = 0; i < 2; i++) o.Hin(Ding.Container, 3 + i, cx - 100 + i * 9, cz + 34, 62 + i * 90, 3.05f, 1.25f, 2.6f, 12, 1.1f);
+        // Freie Halden als Gruppen in den leeren Flächen
+        float[] hx = { 60, 78, -20, 24, -66, 100, 118 }, hz = { 60, 48, 128, -118, -86, -58, 94 };
+        for (int i = 0; i < hx.Length; i++) { float h = 2.6f + 1.9f * Bewuchs.Zahl(i, 3, 301); o.Hin(Ding.Halde, 20 + i, cx + hx[i], cz + hz[i], 0, h * 1.5f, h * 1.5f, h, 12, 3); }
+        Bannerwaende(T, o);
+    }
+
+    /// Förderbänder des Brechers: Fußpunkt in seinem eigenen Maß (x quer, y Höhe, z längs), Richtung in Grad gegen seine Längsachse, Länge am Boden, Höhe des Kopfs
+    public static readonly (Vector3 ab, float richtung, float lang, float hoch)[] BAENDER = { (new(0, 1.5f, 8), 8, 24, 8.2f), (new(-1.6f, 2.0f, 2), -72, 17, 6.0f), (new(1.6f, 2.0f, -1), 82, 15, 5.4f) };
+    /// Wo das Band sein Material abwirft
+    public static Vector3 Kopf(Stueck b, Vector3 ab, float richtung, float lang)
+    {
+        float w = b.yaw * Mathf.Deg2Rad, r = w + richtung * Mathf.Deg2Rad;
+        float x = b.ort.x + Mathf.Cos(w) * ab.x + Mathf.Sin(w) * ab.z + Mathf.Sin(r) * (lang + .8f), z = b.ort.z - Mathf.Sin(w) * ab.x + Mathf.Cos(w) * ab.z + Mathf.Cos(r) * (lang + .8f);
+        return new(x, b.ort.y, z);
+    }
+
+    /// Platt gefahrener, heller Boden um das Gerät und auf den Wegen dazwischen, 0…1
+    public static float Arbeitsflaeche(List<Stueck> alle, float x, float z)
+    {
+        float d = 1e9f;
+        for (int i = 0; i < alle.Count; i++)
+        {
+            var a = alle[i];
+            if (a.was is Ding.Halde or Ding.Bannerwand) continue;
+            for (int k = i; k < alle.Count; k++)
+            {
+                var b = alle[k];
+                if (b.was is Ding.Halde or Ding.Bannerwand) continue;
+                float ex = b.ort.x - a.ort.x, ez = b.ort.z - a.ort.z, l = ex * ex + ez * ez;
+                if (l > 75 * 75) continue; // nur Nachbarn verbindet ein Weg, nie quer über die Strecke
+                float t = l < .1f ? 0 : Mathf.Clamp01(((x - a.ort.x) * ex + (z - a.ort.z) * ez) / l), qx = x - a.ort.x - ex * t, qz = z - a.ort.z - ez * t;
+                d = Mathf.Min(d, Mathf.Sqrt(qx * qx + qz * qz) - (k == i ? Mathf.Max(a.breit, a.lang) + 1.5f : 2.6f));
+            }
+        }
+        return Mathf.Clamp01(1 - (d + 3 * (Bewuchs.Rausch(x * .16f, z * .16f, 331) - .5f)) / 3.5f);
+    }
+
+    /// Große Werbewände außen an den Kurven, weit hinter dem Auslauf: Beim Anbremsen schaut man darauf
+    static void Bannerwaende(Strecke T, Suche o)
+    {
+        int nr = 0;
+        foreach (var a in T.plan)
+        {
+            if (a.art == 'G') continue;
+            float s = a.von + a.a * Mathf.Deg2Rad * a.r * .42f;
+            var (x, z, yaw) = Neben(T, s, (a.art == 'L' ? -1 : 1) * 34);
+            float drehung = yaw + (a.art == 'L' ? 90 : -90);
+            o.Hin(Ding.Bannerwand, nr++, x, z, drehung, 4.2f, .5f, 3.1f, 22, 2.2f, 26);
+        }
+    }
+
+    // ---------- Waldkessel ----------
+    static void Wald(Strecke T, Suche o)
+    {
+        // Blockhütte auf der Lichtung am Fahrerlager, eine zweite im Wald hinter der großen Schneise
+        var (x, z, yaw) = Neben(T, T.Start + 66, T.vorlage.lagerSeite * (T.W + 30));
+        o.Hin(Ding.Huette, 0, x, z, yaw - 90 * T.vorlage.lagerSeite, 4.2f, 3.8f, 5.2f, 16, 1.8f);
+        var f = T.Rolle("gross");
+        (x, z, yaw) = Neben(T, f.ende + 24, -(T.W + 24));
+        o.Hin(Ding.Huette, 1, x, z, yaw + 90, 4.2f, 3.8f, 5.2f, 14, 2.4f);
+        int nr = 0;
+        for (float s = 150; s < T.L; s += 175)
+        {
+            int seite = nr % 2 == 0 ? 1 : -1;
+            (x, z, yaw) = Neben(T, s, seite * (T.W + 13));
+            o.Hin(Ding.Holzstapel, nr++, x, z, yaw, 1.6f, 3.1f, 1.9f, 11, 1.0f, 22);
+        }
+    }
+
+    /// Holzsteg über den nassen Grund: Stützpunkte im Abstand von 2 m, y = Oberkante der Bretter. Läuft neben der Strecke her
+    public static List<List<Vector3>> Stege(Strecke T)
+    {
+        var o = new List<List<Vector3>>();
+        if (T.vorlage.kern is not Waldkern) return o;
+        void Lauf(float von, float bis, float quer)
+        {
+            var l = new List<Vector3>();
+            for (float s = von; s <= bis; s += 2)
+            {
+                var p = T.Ort(Mathf.Repeat(s, T.L), quer + .7f * Mathf.Sin(s * .16f), out _);
+                bool frei = T.lat[T.Zelle(p.x, p.z)] > Mathf.Abs(quer) - 1.2f;
+                if (frei) l.Add(new(p.x, T.Sicht(p.x, p.z), p.z));
+                if (frei && s + 2 <= bis) continue;
+                if (l.Count >= 5) { Glatt(l); o.Add(l); }
+                l = new();
+            }
+        }
+        // Der Steg folgt dem Boden, bleibt aber überall mindestens 22 cm darüber und wird nie steiler als eine Treppe
+        void Glatt(List<Vector3> l)
+        {
+            var h = l.Select(p => p.y).ToArray();
+            for (int i = 0; i < l.Count; i++)
+            {
+                float m = 0, g = 0;
+                for (int k = -3; k <= 3; k++) { int q = Mathf.Clamp(i + k, 0, l.Count - 1); m += h[q] * (4 - Mathf.Abs(k)); g += 4 - Mathf.Abs(k); }
+                l[i] = new(l[i].x, Mathf.Max(m / g, h[i]) + .22f, l[i].z);
+            }
+        }
+        float w = T.W + 13.5f;
+        int innen = T.vorlage.lagerSeite;
+        Lauf(T.Start + 58, T.Start + 104, innen * (w + 2));
+        foreach (var (rolle, seite) in new[] { ("wellen", 1), ("tisch", -1), ("gross", 1) }) { var f = T.Rolle(rolle); Lauf(f.s + 6, f.s + 48, seite * w); }
+        return o;
+    }
+
+    /// Absperrband an Pflöcken: je Lauf die Pflockspitzen (y = Boden). Nur auf Geraden neben der Fahrbahn; das Band gibt nach und ist kein Hindernis
+    public static List<List<Vector3>> Band(Strecke T)
+    {
+        var o = new List<List<Vector3>>();
+        if (T.vorlage.kern is not Waldkern) return o;
+        foreach (int seite in new[] { -1, 1 })
+        {
+            var l = new List<Vector3>();
+            void Schluss() { if (l.Count >= 4) o.Add(l); l = new(); }
+            int n = 0;
+            for (float s = 50; s < T.L - 50; s += 3.6f)
+            {
+                n++;
+                float quer = seite * (T.W + 4.4f + .5f * Mathf.Sin(s * .07f + seite));
+                var p = T.Ort(s, quer, out _);
+                bool luecke = Bewuchs.Rausch(s * .012f, seite * 7.3f, 311) < .42f, gerade = Mathf.Abs(T.pts[T.Index(s)].k) < .001f;
+                if (luecke || !gerade || T.lat[T.Zelle(p.x, p.z)] < T.W + 3.6f) { Schluss(); continue; }
+                l.Add(new(p.x, T.Sicht(p.x, p.z), p.z));
+                if (l.Count >= 14) { var letzter = l[^1]; Schluss(); l.Add(letzter); }
+            }
+            Schluss();
+        }
+        return o;
+    }
+
+    /// Schuttkegel am Fuß der Grubenwände: Mitte auf dem Wandfuß, y = Höhe, w = Halbmesser
+    public static List<Vector4> Schuttkegel(Strecke T)
+    {
+        var o = new List<Vector4>();
+        if (T.vorlage.kern is not Grubenkern g) return o;
+        int n = 0;
+        foreach (var (x, z, nx, nz) in Umlauf(g, 11))
+        {
+            n++;
+            if (Bewuchs.Zahl(n, 1, 321) > .62f) continue;
+            float h = 2.2f + 3.2f * Bewuchs.Zahl(n, 2, 321), r = h * 1.6f, t = BisFuss(g, x, z, nx, nz, (_, _) => .4f);
+            float X = x + nx * t, Z = z + nz * t;
+            if (X < T.x0 + r + 2 || Z < T.z0 + r + 2 || X > T.x0 + 510 - r || Z > T.z0 + 510 - r) continue;
+            o.Add(new(X, h, Z, r));
+        }
+        return o;
+    }
+}
