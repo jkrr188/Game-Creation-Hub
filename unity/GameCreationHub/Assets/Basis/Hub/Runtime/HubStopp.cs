@@ -11,9 +11,12 @@ namespace Basis.Hub
     /// keine Coroutine des Spiels. Das Bild steht und wird weiter gezeichnet. Time.timeScale allein reicht nicht, weil manche Spiele
     /// mit der echten Zeit rechnen und Tasten selbst abfragen.
     /// </summary>
-    static class HubStopp
+    public static class HubStopp
     {
         struct HubTakt { }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Beginne() => JedesBild = null;
 
         static readonly Type[] Aus = { typeof(Update.ScriptRunBehaviourUpdate), typeof(Update.ScriptRunDelayedDynamicFrameRate), typeof(PreLateUpdate.ScriptRunBehaviourLateUpdate), typeof(FixedUpdate.ScriptRunBehaviourFixedUpdate), typeof(FixedUpdate.ScriptRunDelayedFixedFrameRate) };
 
@@ -24,8 +27,14 @@ namespace Basis.Hub
 
         public static bool Steht { get; private set; }
 
+        /// <summary>
+        /// Läuft einmal je Bild, solange das Spiel steht. Für alles, was sich jedes Bild neu zeichnet (Graphics.RenderMesh…) und sonst
+        /// verschwände. Die Spielzeit steht dabei: Time.time bleibt gleich, Time.deltaTime ist 0.
+        /// </summary>
+        public static event Action JedesBild;
+
         /// <summary>takt läuft statt des Spiels einmal je Bild.</summary>
-        public static void Halte(Action takt)
+        internal static void Halte(Action takt)
         {
             if (Steht) return;
             Steht = true;
@@ -49,7 +58,7 @@ namespace Basis.Hub
             PlayerLoop.SetPlayerLoop(neu);
         }
 
-        public static void Weiter()
+        internal static void Weiter()
         {
             if (!Steht) return;
             Steht = false;
@@ -73,6 +82,8 @@ namespace Basis.Hub
         {
             try { takt(); }
             catch (Exception e) { Debug.LogException(e); Weiter(); }
+            try { if (Steht) JedesBild?.Invoke(); }
+            catch (Exception e) { Debug.LogException(e); JedesBild = null; }
         }
     }
 }

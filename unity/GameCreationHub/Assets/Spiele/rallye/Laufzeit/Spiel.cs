@@ -16,7 +16,7 @@ namespace Rallye
         [NonSerialized] public WagenWerte werte = new(); // nicht in die Szene speichern, sonst gälten geänderte Vorgaben erst nach dem nächsten Szenenbau
 
         Strecke T; Fahrwerk f; Bot bot; Ansagen ansagen; Beifahrer beifahrer; Sicht sicht; Tempoplan plan; Phase phase; Stand vor = Stand.Neu(), nun = Stand.Neu(), bild = Stand.Neu();
-        float rest, start, textZeit, textZeit2, hilfe = 10, uhr, menueUhr, ruettel, imZielSeit; bool pause, regler, foto, resetTaste, wertbar; string text = "", text2 = ""; Color textFarbe = Color.white; Steuer ein; Func<Steuer, Steuer> eingriff;
+        float rest, start, textZeit, textZeit2, hilfe = 10, uhr, menueUhr, ruettel, imZielSeit; bool pause, regler, foto, resetTaste, wertbar, fortgesetzt; string text = "", text2 = ""; Color textFarbe = Color.white; Steuer ein; Func<Steuer, Steuer> eingriff;
         Geist best, jetzt = new(); float bestzeit = -1; float[] bestZwischen = new float[2]; int stufe = 1, wahl; (int punkte, int sterne, bool zeitziel) ergebnis; bool rekord; float altBest;
         Kurve zeigt, danach; bool sprungNah; float sprungZeit;
         static bool sofortStart; // nach dem Szenenwechsel gleich losfahren
@@ -52,8 +52,8 @@ namespace Rallye
         [Serializable] class Verlauf { public int variante, kontakte, resets; public float s, zeit, strafe, schaden; public float[] zwischen; }
         void Fortsetzen(Verlauf a)
         {
-            Los(3); wertbar = false; f.Setze(Mathf.Clamp(a.s, T.Start, T.Ziel - 5), 0); f.zeit = a.zeit; f.strafe = a.strafe; f.schaden = a.schaden; f.kontakte = a.kontakte; f.resets = a.resets; if (a.zwischen != null) f.zwischen.AddRange(a.zwischen);
-            ansagen.Neustart(f.s); f.Schreibe(ref nun); Uebernimm(ref vor, nun); sicht.Zeige(nun, f.v, 0, kamera, 0, true);
+            Los(3); wertbar = false; fortgesetzt = true; f.Setze(Mathf.Clamp(a.s, T.Start, T.Ziel - 5), 0); f.zeit = a.zeit; f.strafe = a.strafe; f.schaden = a.schaden; f.kontakte = a.kontakte; f.resets = a.resets; if (a.zwischen != null) f.zwischen.AddRange(a.zwischen);
+            ansagen.Neustart(f.s); zeigt = ansagen.Aktuell(f.s); danach = zeigt != null ? ansagen.Danach(zeigt) : null; f.Schreibe(ref nun); Uebernimm(ref vor, nun); sicht.Zeige(nun, f.v, 0, kamera, 0, true);
         }
         void OnDestroy() { HubWerte.Geaendert -= HubNeu; }
         void OnDisable() => Gamepad.current?.SetMotorSpeeds(0, 0);
@@ -68,7 +68,7 @@ namespace Rallye
         void Menue() { phase = Phase.Menue; pause = false; Gamepad.current?.SetMotorSpeeds(0, 0); menueUhr = 0; f.Neustart(); f.Schreibe(ref nun); Uebernimm(ref vor, nun); beifahrer.Still(); bot = null; if (geistWagen) geistWagen.gameObject.SetActive(false); }
         void Los(float countdown)
         {
-            f.B = werte; f.Neustart(); f.Schreibe(ref nun); Uebernimm(ref vor, nun); phase = Phase.Countdown; start = countdown; pause = resetTaste = false; rest = 0; textZeit = textZeit2 = 0; hilfe = 10; imZielSeit = 0; wertbar = werte.Wertung; jetzt.Leer(); beifahrer.Still(); ansagen.Neustart(f.s); zeigt = T.Kurven[0]; danach = ansagen.Danach(zeigt); sicht.Zeige(nun, default, 0, kamera, 0, true);
+            f.B = werte; f.Neustart(); f.Schreibe(ref nun); Uebernimm(ref vor, nun); phase = Phase.Countdown; start = countdown; pause = resetTaste = false; rest = 0; textZeit = textZeit2 = 0; hilfe = 10; imZielSeit = 0; wertbar = werte.Wertung; fortgesetzt = false; jetzt.Leer(); beifahrer.Still(); ansagen.Neustart(f.s); zeigt = T.Kurven[0]; danach = ansagen.Danach(zeigt); sicht.Zeige(nun, default, 0, kamera, 0, true);
             if (countdown <= 0) phase = Phase.Fahrt;
         }
         void ImZiel()
