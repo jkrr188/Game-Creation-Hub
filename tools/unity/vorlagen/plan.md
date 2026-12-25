@@ -1,8 +1,9 @@
 Du planst diesen Auftrag nur – du änderst nichts. Werkzeuge: Read, Glob, Grep.
 Spiel: {{ordner}} (Unity 6.3, HDRP), Auftragsart: {{typ}}.
-Lesen (gezielt): `docs/unity-api.md`, das Spiel selbst (spiel.json, werte.json, Skripte/, Editor/), gemeinsame Teile in `unity/GameCreationHub/Assets/Basis/` und das beste vorhandene Spiel in `unity/GameCreationHub/Assets/Spiele/` als Vorbild.
+Lesen (gezielt): `docs/unity-api.md`, das Spiel selbst (nur die Dateien, die laut „Karte des Spiels“ betroffen sind), gemeinsame Teile in `unity/GameCreationHub/Assets/Basis/` und das beste vorhandene Spiel in `unity/GameCreationHub/Assets/Spiele/` als Vorbild.
 Planen:
 - Höchstens 12 Schritte, je ein klarer Satz, mit den Dateien, die der Schritt anlegt oder ändert.
+- Schneid die Schritte so, dass mehrere gleichzeitig gebaut werden können: jeder mit eigenen Dateien. Namen, die zwei Schritte gemeinsam brauchen, stehen im Schritt.
 - Reihenfolge: erst Spielgefühl (Figur/Fahrzeug, Kamera), dann Ort und Licht, dann Ziele und Gegner, dann Ton, Menü und Feinschliff.
 - Der Umfang muss in etwa eine Stunde passen: lieber ein Ort, ein Kern und drei Ziele in sehr guter Qualität als viel Leeres.
 - Neues Spiel oder neue Funktion: Kern-Idee in einem Satz, was der Spieler alle 10 Sekunden tut (in `ziel` und `schritte`).

@@ -6,16 +6,18 @@ import { spawn, execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, watch, statSync, rmSync } from 'node:fs'
 import { createTracker } from './claude-activity.mjs'
+import { createSchrittzeiten } from './schrittzeiten.mjs'
 import { mitNode } from './claude-env.mjs'
 import { join, extname, resolve, sep, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRueckfragen, STUFEN, cleanAntworten, antwortBlock } from './rueckfragen.mjs'
 import { TYPEN, TYP_NAMEN, WEG_NAMEN, einordnen, pfadOptionen } from './auftrag.mjs'
-import { systemPrompt, planPrompt, bauPrompt, fixPrompt, blickPrompt, spielStelle } from './vorlagen.mjs'
+import { systemPrompt, helfer, planPrompt, bauPrompt, fixPrompt, blickPrompt, spielStelle } from './vorlagen.mjs'
 import { lauefeOrdner, neuerLauf, phase, parsePlan, planDateien, aufraeumen, entscheide, kurzBericht, BLICK_TYPEN } from './pipeline.mjs'
 import { PUNKTE, bewerte, offenePunkte, fixAuftrag } from './checkliste.mjs'
 import { createUnity } from './unity/dienst.mjs'
 import { istUnity, SPIELE } from './unity/projekt.mjs'
+import { karte } from './unity/karte.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.SPIELWERK_PORT || 5178)
 const CLAUDE = process.env.CLAUDE_BIN || 'claude'
@@ -34,12 +36,12 @@ const ASSETS = './unity/GameCreationHub/Assets'
 const EDITABLE = [`${ASSETS}/Spiele/**`, `${ASSETS}/Basis/**`, `${ASSETS}/Daten/**`, './CREDITS.md']
 // Internet nur zum Suchen und zum Lesen von Quellcode auf Code-Seiten (fremde Domains werden abgelehnt).
 const WEB_HOSTS = ['github.com', 'raw.githubusercontent.com', 'gist.githubusercontent.com', 'gitlab.com', 'codeberg.org', 'www.npmjs.com', 'unpkg.com', 'cdn.jsdelivr.net', 'opensource.org', 'spdx.org']
-const ALLOWED_TOOLS = ['WebSearch', ...WEB_HOSTS.map(d => `WebFetch(domain:${d})`), 'Read(./**)', 'Glob', 'Grep', 'Workflow', 'Skill', 'TodoWrite', ...EDITABLE.flatMap(p => [`Edit(${p})`, `Write(${p})`]), 'Bash(git status)', 'Bash(git diff)', 'Bash(git diff --stat)', 'Bash(git log --oneline -20)',
+const ALLOWED_TOOLS = ['WebSearch', ...WEB_HOSTS.map(d => `WebFetch(domain:${d})`), 'Read(./**)', 'Glob', 'Grep', 'Agent', 'Workflow', 'Skill', 'TodoWrite', ...EDITABLE.flatMap(p => [`Edit(${p})`, `Write(${p})`]), 'Bash(git status)', 'Bash(git diff)', 'Bash(git diff --stat)', 'Bash(git log --oneline -20)',
   ...['kompilieren', 'szene', 'fotos', 'suchen', 'holen', 'material'].map(b => `Bash(node tools/unity/hub.mjs ${b}:*)`)]
 const DENIED_TOOLS = ['./package.json', './package-lock.json', './tools/**', './tests/**', './src/**', './app/**', './.git/**', `${ASSETS}/Basis/Hub/**`, `${ASSETS}/**/*.meta`, `${ASSETS}/Spiele/*/Erzeugt/**`].flatMap(p => [`Edit(${p})`, `Write(${p})`])
 const SYSTEM = systemPrompt() // tools/unity/vorlagen/system.md
-// Bauen dauert Minuten: der Bash-Aufruf darf so lange warten
-Object.assign(CLAUDE_ENV, { BASH_DEFAULT_TIMEOUT_MS: '2700000', BASH_MAX_TIMEOUT_MS: '3600000' })
+// Bauen dauert Minuten: der Bash-Aufruf darf so lange warten. Auf Helfer im Hintergrund wartet Claude Code sonst nur 10 Minuten
+Object.assign(CLAUDE_ENV, { BASH_DEFAULT_TIMEOUT_MS: '2700000', BASH_MAX_TIMEOUT_MS: '3600000', CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '3600000' })
 // Plan-Schritt: nur lesen (Read/Glob/Grep), alles Schreibende und Web zusätzlich gesperrt
 const PLAN_ALLOWED = ['Read(./**)', 'Glob', 'Grep']
 const PLAN_DENIED = [...DENIED_TOOLS, 'Edit(./**)', 'Write(./**)', 'Bash', 'WebFetch', 'WebSearch']
@@ -163,6 +165,7 @@ function claudeArgs(o, project, { resume = null, allowed = ALLOWED_TOOLS, denied
   const active = s ? `\nAktives Spiel: ${s.rel}/ („${s.title}“, im Werkzeug „${s.slug}“). Ändere bei Spielwünschen nur dieses Spiel.` : ''
   const a = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-mode', 'default',
     '--allowedTools', ...allowed, '--disallowedTools', ...denied, '--append-system-prompt', SYSTEM + active]
+  if (allowed === ALLOWED_TOOLS) a.push('--agents', JSON.stringify(helfer()))
   if (o.model) a.push('--model', o.model)
   if (o.effort) a.push('--effort', o.effort)
   // Opus ausgelastet → Claude Code weicht für diesen Auftrag auf Sonnet aus, statt abzubrechen.
@@ -256,6 +259,7 @@ function handleEvent(ev) {
     else push({ role: 'error', text: isLoginErr(t) ? LOGIN_MSG : isLimitErr(t) ? 'Dein Claude-Limit ist gerade erreicht. Später nochmal versuchen.' : t, ...projektFeld(run.project) })
     return
   }
+  run.zeiten.feed(ev)
   const { msgs, live } = run.tracker.feed(ev)
   if (imPlan) {
     // Plan: Schritte (gelesene Dateien) zeigen, den Plan-Text selbst nicht (kommt als kurze Zeile „Plan · …“)
@@ -302,6 +306,8 @@ async function startRun(text, spiel, context, antworten = [], annahmen = false, 
   let verlauf = null, vorarbeit = null
   const s = sitzungen[spiel]
   if (s && (s.kontext > SITZUNG_MAX.kontext || s.runden > SITZUNG_MAX.runden)) { verlauf = verlaufVon(spiel); vorarbeit = s.letzter || null; loescheSitzung(spiel) }
+  // Neues Gespräch: Karte des Spiels mitgeben, dann muss Claude nicht erst alle Dateien lesen
+  const uebersicht = !sitzungen[spiel] && spielDa(spiel) ? karte(unity.finde(spiel)) : ''
   // Im Verlauf steht Jonis Auftrag mit den gewählten Antworten; Claude bekommt beides als einen Text.
   push({ role: 'user', text, ...(antworten.length ? { antworten } : {}), ...opts, project: spiel })
   const original = text + antwortBlock(antworten)
@@ -310,7 +316,7 @@ async function startRun(text, spiel, context, antworten = [], annahmen = false, 
     lauf = neuerLauf(LAEUFE, { slug: spiel, typ: a.typ, pfad: a.pfad, grund: a.grund, mode, model: popt.model, effort: popt.effort, text: original.slice(0, 4000), ...(fixPunkt ? { fix: fixPunkt } : {}) }, ROOT)
   } catch (e) { console.error('Lauf', e.message) }
   lauf ??= { id: null, dir: null, rel: null, phasen: [] }
-  run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), snap: null, opts, usage: null, usageSumme: null,
+  run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), zeiten: createSchrittzeiten(), snap: null, opts, usage: null, usageSumme: null,
     project: spiel, original, round: 1, annahmen, startMs: Date.now(), previousSteps: 0, previousAgents: 0,
     lauf, typ: a.typ, pfad: a.pfad, popt, plan: null, phasen: lauf.phasen, fix: fixPunkt, phase: 'auftrag',
     live, clStart: ladeCl(spiel), pruefAc: null, pruefSlug: null, buildOk: null, endCode: null }
@@ -324,13 +330,13 @@ async function startRun(text, spiel, context, antworten = [], annahmen = false, 
   run.snap = run.letzterSnap = await snapshot().catch(() => null)   // Stand vor Claudes Änderungen (für „Rückgängig“)
   if (run.stopped) return finishRun(null)
   if (popt.plan) {
-    const abbruch = await planSchritt(original + (live ? '\n\n' + spielStelle(live.stelle) : ''), verlauf, vorarbeit)
+    const abbruch = await planSchritt(original + (live ? '\n\n' + spielStelle(live.stelle) : ''), verlauf, vorarbeit, uebersicht)
     if (run.stopped) return finishRun(null)
     if (abbruch) return finishRun(1)
   }
   // Offene Punkte der gespeicherten Checkliste gehen als Daten mit (nur gründlich, höchstens 6)
   let prompt = bauPrompt({ text, antworten, typ: a.typ, pfad: a.pfad, spiel, plan: run.plan, verlauf, vorarbeit, offen: run.clStart ? offenMitPflicht(run.clStart, 6) : null,
-    kontext: typeof context === 'string' ? context : '', annahmen: run.annahmen, live: live?.stelle })
+    kontext: typeof context === 'string' ? context : '', annahmen: run.annahmen, live: live?.stelle, karte: sitzungen[spiel] ? '' : uebersicht })
   // „ultracode“ am Anfang schaltet bei Claude Code die Mehr-Agenten-Arbeit (Workflows) frei – nur in Runde 1.
   if (popt.ultracode) prompt = 'ultracode\n\n' + prompt
   return finishRun(await claudeRunde(prompt, live?.bild))
@@ -390,13 +396,13 @@ function spawnClaude(args, input, image) {
 }
 
 // Plan-Schritt (gründlicher Weg, PLAN §2.6): nur lesen, Plan als JSON. → true = Auftrag abbrechen (Anmeldung/Limit)
-async function planSchritt(text, verlauf, vorarbeit) {
+async function planSchritt(text, verlauf, vorarbeit, karte) {
   const r = run
   const ph = phase(r.lauf, 'plan', send)
   Object.assign(r, { phase: 'plan', planTexte: [], planErgebnis: '', planFehler: null })
   const args = claudeArgs({ model: r.popt.planModel, effort: r.popt.planEffort }, r.project,
     { resume: sitzungen[r.project]?.id || null, allowed: PLAN_ALLOWED, denied: PLAN_DENIED })
-  const { code, err } = await spawnClaude(args, planPrompt({ text, typ: r.typ, spiel: r.project, verlauf, vorarbeit, offen: r.clStart ? offenMitPflicht(r.clStart, 6) : null }))
+  const { code, err } = await spawnClaude(args, planPrompt({ text, typ: r.typ, spiel: r.project, verlauf, vorarbeit, karte, offen: r.clStart ? offenMitPflicht(r.clStart, 6) : null }))
   r.phase = 'bauen'; r.child = null
   if (r.stopped) { ph.ende(false, 'gestoppt'); return false }
   const roh = r.planErgebnis || r.planTexte.at(-1) || ''
@@ -539,7 +545,8 @@ async function pruefSchleife(r) {
     cl = checklisteAus(slug, bericht, r.lauf, out)
     phc.ende(true, cl.score + ' %')
     notice(clZeile(cl))
-    const blick = !geblickt && !r.fix && BLICK_TYPEN.includes(r.typ) && (bericht.bilder || []).some(x => x.name === 'spiel')
+    // Mittlerer Weg: Hat Claude sein Ergebnis beim Bauen schon fotografiert und angesehen, wäre eine Blick-Runde dasselbe noch einmal
+    const blick = !geblickt && !r.fix && !(r.pfad === 'mittel' && r.zeiten.selbstGesehen()) && BLICK_TYPEN.includes(r.typ) && (bericht.bilder || []).some(x => x.name === 'spiel')
     const e = entscheide({ runde: r.round, maxFixRunden: r.popt.maxFixRunden, startMs: r.startMs, wandMs: r.popt.wandMs, cl, clVorher, pfad: r.pfad,
       clBasis: r.clStart, typ: r.typ, fixPunkt: r.fix, blick, grund: bericht.verfuegbar === false ? kuerzen(bericht.grund, 200) : '',
       tokens: fixTokens, budget: r.popt.budget, gestoppt: r.stopped, buildOk: b.ok })
@@ -672,7 +679,8 @@ async function finishRun(code) {
   try { aufraeumen(LAEUFE, 20) } catch { }
   const zeile = { id: r.lauf?.id || null, slug: r.project, typ: r.typ, pfad: r.pfad, mode: r.opts.mode, model: r.opts.model, effort: r.opts.effort,
     phasen: (r.lauf?.phasen || []).map(x => ({ ...x })), runden: r.round, scoreVorher, scoreNachher: gemessen ? cl.score : null, fertig: gemessen ? cl.fertig : null,
-    tokens: usage?.tokens ?? null, cost: usage?.cost ?? null, files: files.length, ok }
+    tokens: usage?.tokens ?? null, cost: usage?.cost ?? null, files: files.length, ok, zeiten: r.zeiten.summe() }
+  if (r.lauf?.dir) try { writeFileSync(join(r.lauf.dir, 'schritte.json'), JSON.stringify(r.zeiten.schritte()) + '\n') } catch { }
   sageImSpiel(r, ok)
   if (pruefbar && r.popt.nachpruefung && r.buildOk && ok && !unity.spielt(r.project)) starteNachpruefung(r, zeile)
   else schreibeZeile(zeile)

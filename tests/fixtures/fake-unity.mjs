@@ -11,7 +11,7 @@ const methode = arg('-executeMethod')
 if (!methode.startsWith('Basis.Hub')) {
   const d = join(projekt, 'Assets/Spiele'), j = readdirSync(d).map(n => { try { return JSON.parse(readFileSync(join(d, n, 'spiel.json'), 'utf8')) } catch { return {} } }).find(x => x.bauen === methode || x.programm === methode)
   if (!j) process.exit(1)
-  if (j.bauen === methode) writeFileSync(join(projekt, j.szene), 'szene')
+  if (j.bauen === methode) for (const s of j.szenen?.filter(s => !arg('-hubSzenen') || arg('-hubSzenen').split(',').includes(s.id)).map(s => s.szene) || [j.szene]) writeFileSync(join(projekt, s), 'szene')
   else { readFileSync(join(projekt, j.szene)); mkdirSync(dirname(join(projekt, j.start)), { recursive: true }); writeFileSync(join(projekt, j.start), '#!/bin/sh\n'); chmodSync(join(projekt, j.start), 0o755) }
   process.exit(0)
 }

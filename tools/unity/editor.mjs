@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync, openSync, readSync, closeSync, fstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir, setPriority } from 'node:os'
-import { PROJEKT, szeneAlt } from './projekt.mjs'
+import { PROJEKT, szeneAlt, alteSzenen } from './projekt.mjs'
 import { sicherstellen } from './repertoire.mjs'
 import { machPlatz, wirdGespielt } from './wunsch.mjs'
 
@@ -111,8 +111,9 @@ function logGrund(log) {
   return 'Unity hat abgebrochen' + (z ? ': ' + z.trim().slice(0, 300) : '. Mehr steht in unity/GameCreationHub/Library/Hub/batch.log.')
 }
 
+// nurSzene = Kennung aus spiel.json „szenen“: nur diese Szene neu bauen, andere veraltete bleiben bis zum nächsten vollen Bau liegen
 // art: 'kompilieren' | 'szene' | 'bauen' → { ok, meldung, fehler:[{datei,zeile,text}], sekunden, abgebrochen? }. Wirft nicht.
-export async function auftrag(root, { art, spiel = null }, { signal, timeout = 60 * MIN, env = process.env } = {}) {
+export async function auftrag(root, { art, spiel = null, nurSzene = null }, { signal, timeout = 60 * MIN, env = process.env } = {}) {
   let hinweise = [], platz = null, gut = false
   const start = Date.now(), erg = o => { gut = o.ok === true; return { ok: false, fehler: [], sekunden: Math.round((Date.now() - start) / 1000), ...o, meldung: [o.meldung, ...hinweise].filter(Boolean).join('\n') } }
   const b = bereit(root, env); if (!b.bereit) return erg({ meldung: b.grund })
@@ -128,9 +129,12 @@ export async function auftrag(root, { art, spiel = null }, { signal, timeout = 6
     // Eigene Bau-Methode eines Spiels: läuft nur ohne offenen Editor
     if (art !== 'kompilieren' && spiel?.bauMethode) {
       if (offen) return erg({ meldung: 'Dieses Spiel lässt sich nur bei geschlossenem Unity-Editor bauen.' })
-      const schritte = [(art === 'szene' || szeneAlt(root, spiel)) && spiel.szeneMethode, art === 'bauen' && spiel.bauMethode].filter(Boolean)
+      // Mehrere Szenen: nur die bauen, die sich geändert haben (szene ohne Angabe = alle)
+      const alle = spiel.szenen.map(s => s.id), alt = art === 'szene' ? alle : alteSzenen(root, spiel), dran = nurSzene ? alt.filter(s => s === nurSzene) : alt
+      const szenen = alle.length ? dran.length > 0 : art === 'szene' || szeneAlt(root, spiel)
+      const schritte = [szenen && spiel.szeneMethode && [spiel.szeneMethode, ...(dran.length ? ['-hubSzenen', dran.join()] : [])], art === 'bauen' && spiel.bauMethode && [spiel.bauMethode]].filter(Boolean)
       for (const m of schritte) {
-        const r = await batch(root, ['-quit', '-executeMethod', m], { signal, timeout, env })
+        const r = await batch(root, ['-quit', '-executeMethod', ...m], { signal, timeout, env })
         if (r.grund) return erg({ meldung: r.grund === 'zeit' ? 'Der Bau hat zu lange gedauert.' : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' })
         if (r.code !== 0) return erg({ meldung: logGrund(r.log), fehler: logFehler(r.log) })
       }
@@ -169,7 +173,7 @@ export function starte(spiel, { log, werte, env = process.env, args = [] } = {})
 
 // Prüflauf des echten Spiels: startet mit -hubPruefung, das Spiel fotografiert sich selbst und beendet sich (HubPruefung.cs).
 // → Bericht für die Fertig-Checkliste (tools/checkliste.mjs). Wirft nicht.
-export async function pruefe(spiel, { out, signal, dauer = 12, tiefe = 'kurz', env = process.env } = {}) {
+export async function pruefe(spiel, { out, signal, dauer = 12, tiefe = 'kurz', szene = null, env = process.env } = {}) {
   const start = Date.now(), b = { version: 1, verfuegbar: true, slug: spiel.id, tiefe, bilder: [], pixel: {}, spielFehler: [] }
   const ende = o => Object.assign(b, o, { secs: Math.round((Date.now() - start) / 1000) })
   const startet = (ok, fehler = null, ladeSek = null) => ({ ok, fehler, titel: spiel.title, ladeSek })
@@ -177,7 +181,7 @@ export async function pruefe(spiel, { out, signal, dauer = 12, tiefe = 'kurz', e
   mkdirSync(out, { recursive: true })
   const log = join(out, 'spiel.log'), bericht = join(out, 'spiel-bericht.json'); rmSync(bericht, { force: true })
   const code = await new Promise(ok => {
-    let c; try { c = starte(spiel, { log, env, args: ['-hubPruefung', out, '-hubDauer', String(dauer), '-screen-fullscreen', '0', '-screen-width', '1600', '-screen-height', '900'] }) } catch { return ok('start') }
+    let c; try { c = starte(spiel, { log, env, args: ['-hubPruefung', out, '-hubDauer', String(dauer), ...(szene ? ['-hubSzene', szene] : []), '-screen-fullscreen', '0', '-screen-width', '1600', '-screen-height', '900'] }) } catch { return ok('start') }
     let grund = null
     const toete = g => { grund ??= g; try { process.kill(-c.pid, 'SIGKILL') } catch { } }
     const uhr = setTimeout(() => toete('zeit'), (dauer + 180) * 1000), stop = () => toete('abgebrochen')

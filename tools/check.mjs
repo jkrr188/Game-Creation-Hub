@@ -47,7 +47,8 @@ export const MAP = [
   [/^tools\/checkliste\.mjs$/, ['checkliste', 'server'], 'Fertig-Checkliste'],
   [/^tools\/(auftrag|vorlagen)\.mjs$/, ['auftrag', 'server'], 'Auftragsarten und Prompt-Vorlagen'],
   [/^tools\/(pipeline|quality|claude-env)\.mjs$/, ['pipeline', 'server'], 'Pipeline (Lauf, Phasen, Plan)'],
-  [/^tools\/claude-activity\.mjs$/, ['activity', 'server'], 'Claude-Aktivität'],
+  [/^tools\/(claude-activity|schrittzeiten)\.mjs$/, ['activity', 'server'], 'Claude-Aktivität'],
+  [/^tools\/unity\/karte\.mjs$/, ['auftrag', 'unity-dienst'], 'Karte eines Spiels'],
   [/^assets\/library\//, ['docs', 'unity-dienst'], 'Textur-Bibliothek'],
 ]
 export function pick(files) {

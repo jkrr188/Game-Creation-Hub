@@ -1,6 +1,8 @@
 // Unity-Spiele im Repo: Liste, Regler, neues Spiel aus der Vorlage. Ein Unity-Projekt für alle Spiele (unity/GameCreationHub).
 // Im Hub heißt ein Unity-Spiel „unity-<slug>“ – so kollidiert es nie mit einem Browser-Spiel gleichen Namens.
 // Je Spiel: Assets/Spiele/<Ordner>/spiel.json { title, pitch, genre, szene, bild, tasten, start?, programm?, bauen? } und optional werte.json { regler }.
+//   szenen? = mehrere Szenen [{ id, szene, nur? }]: „bauen“ bekommt „-hubSzenen id,id“ und baut nur diese (HubSzenenBau.Gewaehlt).
+//     nur = Dateien (ab Spielordner), die allein diese Szene betreffen. Ändert sich so eine Datei, bleiben die anderen Szenen, wie sie sind.
 //   start = fertiges Programm (ab Projektordner), bauen / programm = eigene Methoden „Klasse.Methode“ für Szene und Programm; ohne sie baut HubWerkzeug.cs.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSync, copyFileSync, rmSync } from 'node:fs'
 import { join, resolve, sep, dirname } from 'node:path'
@@ -31,6 +33,11 @@ function regler(ordner) {
   return l.filter(r => r && typeof r.key === 'string' && /^[\w.-]{1,60}$/.test(r.key) && ['number', 'boolean', 'string'].includes(typeof r.wert)).slice(0, 40)
 }
 
+function szenen(projekt, ordner, j) {
+  const l = (Array.isArray(j.szenen) ? j.szenen : []).filter(s => s && /^[a-z0-9][a-z0-9-]{0,40}$/.test(s.id) && drin(projekt, s.szene))
+  return l.slice(0, 20).map(s => ({ id: s.id, szene: s.szene, nur: (Array.isArray(s.nur) ? s.nur : []).map(f => drin(ordner, f)).filter(Boolean) }))
+}
+
 // Ein Spiel aus seinem Ordner lesen → Beschreibung mit absoluten Pfaden oder null
 function ausOrdner(root, name) {
   const slug = name.toLowerCase(), ordner = join(root, SPIELE, name), projekt = join(root, PROJEKT)
@@ -45,6 +52,7 @@ function ausOrdner(root, name) {
     programm: drin(projekt, j.start) || join(projekt, 'Builds', slug, slug + '.x86_64'),
     bauMethode: typeof j.programm === 'string' && METHODE.test(j.programm) ? j.programm : null,
     szeneMethode: typeof j.bauen === 'string' && METHODE.test(j.bauen) ? j.bauen : null,
+    szenen: typeof j.bauen === 'string' ? szenen(projekt, ordner, j) : [],
     bildDatei: drin(ordner, j.bild), regler: regler(ordner),
   }
 }
@@ -59,22 +67,29 @@ export const finde = (root, id) => { const s = unitySlug(id); return s ? liste(r
 
 // Fehlt die erzeugte Szene oder ist ein Bau-Skript neuer?
 export function szeneAlt(root, spiel) {
-  let am; try { am = statSync(join(root, PROJEKT, spiel.szene)).mtimeMs } catch { return true }
-  return quellStand(root, { ordner: join(spiel.ordner, 'Editor') }, false) > am
+  if (spiel.szenen?.length) return alteSzenen(root, spiel).length > 0
+  return istAlt(root, spiel, spiel.szene)
 }
+function istAlt(root, spiel, szene, ohne) {
+  let am; try { am = statSync(join(root, PROJEKT, szene)).mtimeMs } catch { return true }
+  return quellStand(root, { ordner: join(spiel.ordner, 'Editor') }, false, false, ohne) > am
+}
+// Bei Spielen mit mehreren Szenen (spiel.json „szenen“): Kennungen der Szenen, die neu gebaut werden müssen
+export const alteSzenen = (root, spiel) => (spiel.szenen || []).filter(s =>
+  istAlt(root, spiel, s.szene, new Set(spiel.szenen.filter(x => x !== s).flatMap(x => x.nur)))).map(s => s.id)
 // Jüngste Quelldatei, von der ein Spiel abhängt (für „veraltet“). Erzeugtes und .meta schreibt Unity selbst.
-// ohneWerte: werte.json zählt nicht mit (Werte wirken auch ohne Bau)
-export function quellStand(root, spiel, mitBasis = true, ohneWerte = false) {
+// ohneWerte: werte.json zählt nicht mit (Werte wirken auch ohne Bau) · ohne: Menge von Dateien, die nicht zählen
+export function quellStand(root, spiel, mitBasis = true, ohneWerte = false, ohne = null) {
   let neu = 0
-  // Eigenes Bau-Skript legt die Szene in den Spielordner: Sie ist Ergebnis, nicht Quelle – sonst gilt jeder frische Bau sofort als veraltet
-  const erzeugt = spiel.szeneMethode && spiel.szene ? join(root, PROJEKT, spiel.szene) : null
+  // Eigenes Bau-Skript legt seine Szenen in den Spielordner (nie im Repo): Ergebnis, nicht Quelle – sonst gilt jeder frische Bau sofort als veraltet
+  const erzeugt = n => !!spiel.szeneMethode && n.endsWith('.unity')
   const lauf = d => {
     let l; try { l = readdirSync(d, { withFileTypes: true }) } catch { return }
     for (const e of l) {
       // Dateien/ und die Masken im Repertoire entstehen erst beim Bau
-      if (e.name === 'Erzeugt' || e.name === 'AssetStore' || e.name === 'Dateien' || /_(maske\w*|ausgestanzt)\.png$/.test(e.name) || e.name.startsWith('.') || e.name.endsWith('.meta')) continue
+      if (e.name === 'Erzeugt' || e.name === 'AssetStore' || e.name === 'Dateien' || /_(maske\w*|ausgestanzt)\.png$/.test(e.name) || e.name.startsWith('.') || e.name.endsWith('.meta') || erzeugt(e.name)) continue
       const p = join(d, e.name)
-      if (p === erzeugt || (ohneWerte && p === join(spiel.ordner, 'werte.json'))) continue
+      if (ohne?.has(resolve(p)) || (ohneWerte && p === join(spiel.ordner, 'werte.json'))) continue
       if (e.isDirectory()) lauf(p); else try { neu = Math.max(neu, statSync(p).mtimeMs) } catch { }
     }
   }
