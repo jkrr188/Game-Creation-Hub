@@ -89,7 +89,20 @@ public static class Requisiten
         foreach (var s in new[] { -1, 1 }) { F(.45f, 1.25f, 1.45f, 2.12f, s); F(-.75f, .25f, 1.45f, 2.12f, s); F(-1.95f, -.95f, 1.45f, 2.12f, s); foreach (var q in new[] { 1.38f, .35f, -.85f }) N.Rohr("verkohlt", new(s * 1.035f, .5f, q), new(s * 1.03f, 1.42f, q), .008f, -1, 4); }
         N.Flaeche("verkohlt", new(-.78f, 1.47f, 1.90f), new(-.72f, 2.16f, 1.38f), new(.72f, 2.16f, 1.38f), new(.78f, 1.47f, 1.90f), new Vector3(0, .6f, .8f)); foreach (var q in new[] { -1, 1 }) N.Flaeche("verkohlt", new(q * .62f - .16f, .72f, 2.70f), new(q * .62f - .16f, .9f, 2.69f), new(q * .62f + .16f, .9f, 2.69f), new(q * .62f + .16f, .72f, 2.70f), Vector3.forward);
         N.Kasten("brandblech", new(0, .5f, 2.68f), new(1.9f, .2f, .16f), .04f); N.Kasten("verkohlt", new(0, .4f, 0), new(1.7f, .16f, 5), .02f); N.Kasten("eisen", new(0, 2.56f, .8f), new(1.3f, .12f, .3f), .03f);
-        foreach (var s in new[] { -1, 1 }) foreach (var q in new[] { 1.72f, -1.62f }) { N.Rohr("rost", new(s * .78f, .3f, q), new(s * 1.0f, .3f, q), .24f, -1, 20, true); N.Rohr("verkohlt", new(s * .86f, .3f, q), new(s * .97f, .3f, q), .29f, -1, 20, true); } return N;
+        foreach (var s in new[] { -1, 1 })
+        {
+            foreach (var q in new[] { 1.72f, -1.62f })
+            {   // Radkasten als dunkler Bogen mit Kante, darin das volle Rad: Reifenrest, Felge, Nabe, Radmuttern
+                const int R = 18; float x = s * 1.034f; const float r = .46f, y0 = .40f; int m = N.Ecke(new(x, y0, q), Vector3.right * s); Vector3 B(int i, float rr, float xx) { float w = Mathf.PI * i / R; return new(xx, y0 + Mathf.Sin(w) * rr, q + Mathf.Cos(w) * rr); }
+                for (int i = 0; i < R; i++) { int a = N.Ecke(B(i, r, x), Vector3.right * s), b = N.Ecke(B(i + 1, r, x), Vector3.right * s); if (s > 0) N.Dreieck("verkohlt", m, b, a); else N.Dreieck("verkohlt", m, a, b); N.Rohr("brandblech", B(i, r, s * 1.04f), B(i + 1, r, s * 1.04f), .024f, -1, 6); }
+                N.Rohr("verkohlt", new(s * .82f, .36f, q), new(s * 1.05f, .36f, q), .35f, -1, 24, true); N.Rohr("rost", new(s * .9f, .36f, q), new(s * 1.062f, .36f, q), .235f, -1, 20, true); N.Rohr("verkohlt", new(s * 1.0f, .36f, q), new(s * 1.066f, .36f, q), .17f, -1, 20, true); N.Rohr("rost", new(s * 1.0f, .36f, q), new(s * 1.085f, .36f, q), .075f, -1, 12, true);
+                for (int i = 0; i < 5; i++) { float w = i * Mathf.PI * .4f; var p = new Vector3(0, .36f + Mathf.Sin(w) * .12f, q + Mathf.Cos(w) * .12f); N.Rohr("eisen", p + Vector3.right * s * 1.05f, p + Vector3.right * s * 1.08f, .016f, -1, 6, true); }
+            }
+            N.Kasten("verkohlt", new(s * 1.03f, .62f, .05f), new(.03f, .07f, 2.2f), .01f); N.Kasten("eisen", new(s * 1.045f, 1.2f, 1.18f), new(.03f, .04f, .16f), .01f); N.Kasten("eisen", new(s * 1.045f, 1.2f, -.68f), new(.03f, .04f, .16f), .01f); N.Rohr("eisen", new(s * 1.035f, 1.36f, .2f), new(s * 1.035f, 1.36f, -2.3f), .014f, -1, 5);
+            N.Kasten("verkohlt", new(s * 1.1f, 1.62f, 1.62f), new(.16f, .3f, .1f), .03f); foreach (var q in new[] { .4f, -.6f, -1.6f, -2.4f }) N.Rohr("eisen", new(s * .72f, 2.42f, q), new(s * .72f, 2.62f, q), .018f, -1, 6); N.Rohr("eisen", new(s * .72f, 2.62f, .4f), new(s * .72f, 2.62f, -2.4f), .02f, -1, 6);
+        }
+        foreach (var q in new[] { .4f, -.6f, -1.6f, -2.4f }) N.Rohr("eisen", new(-.72f, 2.62f, q), new(.72f, 2.62f, q), .018f, -1, 6);
+        for (int i = 0; i < 5; i++) N.Kasten("eisen", new(0, .66f + i * .045f, 2.69f), new(.8f, .015f, .03f)); return N;
     }
     public static Netz Absperrung() => Gitter();
 

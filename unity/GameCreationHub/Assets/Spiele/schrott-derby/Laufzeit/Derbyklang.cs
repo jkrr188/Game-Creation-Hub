@@ -161,5 +161,7 @@ namespace Derby
                 m.ton.boden = f.raederAmBoden > 0;
             }
         }
+        /// Zum Prüfen: so viele Gegnermotoren laufen gerade hörbar
+        public int GegnerZuHoeren { get { int n = 0; foreach (var m in motoren) if (m.ton.an && m.quelle.isPlaying && m.quelle.volume > .05f) n++; return n; } }
     }
 }
