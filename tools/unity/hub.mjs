@@ -28,10 +28,10 @@ try {
   if (befehl === 'kompilieren') { const r = await lauf({ art: 'kompilieren' }); aus(`Kompiliert ohne Fehler (${r.sekunden} s).`) }
   if (befehl === 'szene') { const s = spielVon(rest[0]), r = await lauf({ art: 'szene', spiel: s, nurSzene: szeneVon(s, rest[1]) }); aus(`Szene gebaut (${r.sekunden} s). ${r.meldung}`) }
   if (befehl === 'fotos') {
-    const zeit = Date.now(), s = spielVon(rest[0]), nurSzene = szeneVon(s, rest[1]), r = await lauf({ art: 'bauen', spiel: s, nurSzene }), out = join(ROOT, '.spielwerk/unity/fotos', s.slug)
+    const s = spielVon(rest[0]), nurSzene = szeneVon(s, rest[1]), r = await lauf({ art: 'bauen', spiel: s, nurSzene }), out = join(ROOT, '.spielwerk/unity/fotos', s.slug)
     // Bau-Zeitpunkt für den Dienst: ohne weitere Änderung baut er danach nicht noch einmal
     const st = join(process.env.SPIELWERK_STATE || join(ROOT, '.spielwerk'), 'unity')
-    mkdirSync(st, { recursive: true }); atomar(join(st, `stand-${s.slug}.json`), { zeit, sekunden: r.sekunden })
+    mkdirSync(st, { recursive: true }); atomar(join(st, `stand-${s.slug}.json`), { zeit: r.zeit, sekunden: r.sekunden })
     console.log(`Gebaut (${r.sekunden} s). ${r.meldung}`)
     if (wirdGespielt(ROOT, s.slug)) aus('Keine Bilder: Joni spielt gerade, ein zweites Fenster würde stören. Der neue Stand lädt im Spiel von selbst, wenn du fertig bist.')
     const b = await pruefe(finde(ROOT, s.id), { out, signal: ac.signal, szene: nurSzene })

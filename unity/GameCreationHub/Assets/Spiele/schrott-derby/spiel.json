@@ -8,5 +8,6 @@
   "bauen": "Derby.DerbyBau.Bauen",
   "programm": "Derby.DerbyBau.Programm",
   "fotos": "Derby.DerbyBau.Bilder",
+  "quellen": ["arena.json", "Laufzeit/Vertrag.cs", "Modelle"],
   "start": "Build/schrott-derby/schrott-derby"
 }

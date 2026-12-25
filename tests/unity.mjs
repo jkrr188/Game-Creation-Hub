@@ -1,5 +1,5 @@
-// Spieldaten in unity/GameCreationHub/Assets/Daten: Straßen, Häuser, Ziele, Gegner und Waffen passen zusammen. Ohne Unity.
-import { readFileSync, readdirSync } from 'node:fs'
+// Spieldaten in unity/GameCreationHub/Assets/Daten: Straßen, Häuser, Ziele, Gegner und Waffen passen zusammen, dazu die Pfade in spiel.json. Ohne Unity.
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 let fail = 0
 const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fail++ }
 
@@ -43,6 +43,19 @@ for (const d of ['nachtflut', 'sternensprung', 'strassenrausch']) {
   const code = Object.fromEntries([...lies('Laufzeit/Motocross.cs').matchAll(/key = "([\w.]+)".*?faktor = ([\d.]+)f?, hol = w => w\.(\w+)/g)].map(([, key, f, feld]) => [key, std[feld] * f]))
   const hub = JSON.parse(lies('werte.json')).regler, falschW = hub.filter((r) => !(Math.abs(code[r.key] - r.wert) < 1e-6) || r.wert < r.min || r.wert > r.max)
   check(hub.length === 12 && Object.keys(code).length === 12 && !falschW.length, `Motocross: ${hub.length} Hub-Regler passen zum Spiel${falschW.length ? ' – falsch: ' + falschW.map((r) => r.key) : ''}`)
+}
+
+// spiel.json: Was „nur“ und „quellen“ nennen, gibt es (ab Spielordner, mit „Assets/Daten/“ davor ab Projektordner), sonst löst eine Änderung nie einen Bau aus.
+// Die .unity-Szenen entstehen erst beim Bau und fehlen im Repo
+{
+  const PROJEKT = new URL('../unity/GameCreationHub/', import.meta.url), SPIELE = new URL('Assets/Spiele/', PROJEKT)
+  for (const spiel of readdirSync(SPIELE).filter((f) => existsSync(new URL(f + '/spiel.json', SPIELE)))) {
+    const ordner = new URL(spiel + '/', SPIELE), j = JSON.parse(readFileSync(new URL('spiel.json', ordner), 'utf8')), szenen = j.szenen ?? [], ids = szenen.map((s) => s.id)
+    const da = (f) => typeof f === 'string' && !f.startsWith('/') && !f.split('/').includes('..') && existsSync(new URL(f, f.startsWith('Assets/Daten/') ? PROJEKT : ordner))
+    const dateien = [...(j.quellen ?? []), ...szenen.flatMap((s) => s.nur ?? [])], fehlt = dateien.filter((f) => !da(f))
+    const krumm = szenen.filter((s, i) => !/^[a-z0-9][a-z0-9-]{0,40}$/.test(s.id) || ids.indexOf(s.id) !== i || szenen.findIndex((x) => x.szene === s.szene) !== i || !s.szene?.startsWith(`Assets/Spiele/${spiel}/`) || !s.szene.endsWith('.unity')).map((s) => s.id)
+    check(!fehlt.length && !krumm.length && (!szenen.length || szenen.some((s) => s.szene === j.szene)), `${spiel}: ${dateien.length} Quellen, ${szenen.length || 1} Szene${szenen.length > 1 ? 'n' : ''}${fehlt.length ? ' – gibt es nicht: ' + fehlt.join(', ') : ''}${krumm.length ? ' – Kennung oder Pfad doppelt oder falsch: ' + krumm.join(', ') : ''}`)
+  }
 }
 
 console.log(fail ? `FEHLER (${fail})` : 'ALLES OK')

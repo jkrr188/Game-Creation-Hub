@@ -1,8 +1,8 @@
 // Selbsttest Unity-Spiele im Hub-Dienst: anlegen, bauen, starten, Regler, Chat mit Prüf-Runde, Rückgängig – mit Ersatz-Unity und Ersatz-Claude.
 import { spawn, execFile } from 'node:child_process'
-import { rmSync, existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, readdirSync, renameSync } from 'node:fs'
+import { rmSync, existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, readdirSync, renameSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
-import { liste, finde, unitySlug, alteSzenen } from '../tools/unity/projekt.mjs'
+import { liste, finde, unitySlug, alteSzenen, zuerstSzene } from '../tools/unity/projekt.mjs'
 import { logFehler, logPhase } from '../tools/unity/editor.mjs'
 import { bauPrompt, planPrompt, fixPrompt, blickPrompt, systemPrompt } from '../tools/vorlagen.mjs'
 import { bewerte, PUNKTE, fixAuftrag } from '../tools/checkliste.mjs'
@@ -17,10 +17,10 @@ const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL', msg); if (!ok) fa
   check(p.PATH === '/snap/node/1/bin:/snap/bin:/usr/bin' && p.A === '1' && q.PATH === '/x', 'Claude ruft Node direkt auf')
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms))
-const EIGEN = `${P}/Assets/Spiele/hub-selbsttest-eigen`
+const EIGEN = `${P}/Assets/Spiele/hub-selbsttest-eigen`, DATEN = `${P}/Assets/Daten/hub-selbsttest`, FAKE = `${P}/Library/Hub/fake-unity.json`
 // Übrig gebliebene Spiele aus der Kopie zum Spielen beenden (nur die des Selbsttests)
 const KOPIEN = `${P}/Builds/.laeuft`
-const weg = () => { for (const k of existsSync(KOPIEN) ? readdirSync(KOPIEN).filter(x => x.startsWith(SLUG)) : []) { try { process.kill(-JSON.parse(readFileSync(`${KOPIEN}/${k}/lauf.json`)).pid, 'SIGKILL') } catch { } rmSync(`${KOPIEN}/${k}`, { recursive: true, force: true }) } rmSync(EIGEN, { recursive: true, force: true }); rmSync(`${P}/Builds/hub-selbsttest-eigen`, { recursive: true, force: true }); rmSync(ORDNER, { recursive: true, force: true }); rmSync(ORDNER + '.meta', { force: true }); rmSync(`${P}/Builds/${SLUG}`, { recursive: true, force: true }) }
+const weg = () => { for (const k of existsSync(KOPIEN) ? readdirSync(KOPIEN).filter(x => x.startsWith(SLUG)) : []) { try { process.kill(-JSON.parse(readFileSync(`${KOPIEN}/${k}/lauf.json`)).pid, 'SIGKILL') } catch { } rmSync(`${KOPIEN}/${k}`, { recursive: true, force: true }) } for (const f of [EIGEN, DATEN, FAKE, `${P}/Library/Hub/szenen-hub-selbsttest-eigen.json`]) rmSync(f, { recursive: true, force: true }); rmSync(`${P}/Builds/hub-selbsttest-eigen`, { recursive: true, force: true }); rmSync(ORDNER, { recursive: true, force: true }); rmSync(ORDNER + '.meta', { force: true }); rmSync(`${P}/Builds/${SLUG}`, { recursive: true, force: true }) }
 
 // ---------- Ohne Dienst ----------
 check(unitySlug('unity-motocross') === 'motocross' && !unitySlug('motocross') && !unitySlug('unity-../x'), 'Kennung unity-<slug>, nichts anderes')
@@ -154,7 +154,52 @@ try {
   check(danach === 'a' && f8.find(m => m.role === 'done')?.ok, `F8: baut zuerst nur die Szene, in der gespielt wird (offen: ${danach})`)
   check(!!(await bis(() => geladen() === vor + 1)) && !!(await bis(async () => !alteSzenen('.', finde('.', eid)).length && !(await api('/api/unity')).job)), 'F8: die übrigen Szenen folgen im Hintergrund')
   await sleep(1200); { const e = await eigen(); check(geladen() === vor + 1 && e.laeuft && !e.veraltet, `F8: danach lädt das Spiel kein zweites Mal neu (${geladen() - vor}× geladen${e.laeuft ? '' : ', läuft nicht'}${e.veraltet ? ', veraltet' : ''})`) }
+  check(/fertig Die übrigen Szenen sind fertig/.test(readFileSync(`${STATE}/unity/spiel-test.log`, 'utf8')), 'F8: am Ende eine ruhige Zeile im Spiel')
   await api('/api/unity/stop', { game: eid })
+
+  // Was der Bau liegen lässt, muss auffallen, aber nicht endlos neu bauen (fake = Library/Hub/fake-unity.json steuert den Ersatz-Editor)
+  const eda = () => finde('.', eid), alt = () => alteSzenen('.', eda()).join(), ruhig = () => bis(async () => !(await api('/api/unity')).job), baue = async () => { await api('/api/unity/bauen', { game: eid }); await ruhig() }
+  const fake = o => o ? writeFileSync(FAKE, JSON.stringify(o)) : rmSync(FAKE, { force: true }), aufrufe = () => { try { return readFileSync(ulog, 'utf8').split('\n').filter(l => l.includes('Eigen.')).length } catch { return 0 } }
+  await baue(); check(!(await eigen()).veraltet && !alt(), 'Voller Bau: danach nichts veraltet')
+  // 1: neue Szene, aber noch das alte Programm
+  await sleep(30); await eh('szene', eid)
+  check(!alt() && (await eigen()).veraltet, 'Szene neu, Programm nicht: Spiel gilt als veraltet')
+  await baue(); check(!(await eigen()).veraltet, 'Szene neu, Programm nicht: der nächste Bau holt es nach')
+  // 4: während des Szenenbaus geändert
+  await spaeter('Bau'); fake({ szeneMs: 400 }); { const b = eh('fotos', eid); await sleep(500); writeFileSync(EIGEN + '/Editor/Bau.cs', '// mittendrin'); await b }
+  check(alt() === 'a,b' && (await eigen()).veraltet, `Quelle während des Szenenbaus geändert: Szenen bleiben veraltet (${alt()})`)
+  fake(); await baue()
+  // 2: Bau-Skript wirft bei a → a kann halb sein. Danach baut F8 nicht nur b, auch nach einem Neustart des Dienstes
+  await spaeter('Bau'); fake({ wirft: 'a' }); await eh('szene', eid)
+  { const d = eda().szenen[0].szene, z = new Date(Date.now() + 60000); utimesSync(`${P}/${d}`, z, z); const halb = alt(); utimesSync(`${P}/${d}`, new Date(1e12), new Date(1e12)); check(halb === 'a,b' && zuerstSzene('.', eda(), E + 'B.unity') === null, `Szenenbau wirft: halbe Szene bleibt veraltet und sperrt den Einzelbau (${halb})`) }
+  fake({ wirft: 'b' }); await eh('szene', eid); check(alt() === 'b' && zuerstSzene('.', eda(), E + 'A.unity') === null, `Szenenbau wirft bei b: a ist fertig, nur b fehlt (${alt()})`)
+  fake(); await baue(); check(!alt() && !(await eigen()).veraltet, 'Szenenbau wirft: nach dem nächsten Bau ist alles heil')
+  // 3: Material fehlt → Szene übersprungen, auch wenn ihre Datei ganz fehlt
+  await spaeter('Bau'); rmSync(EIGEN + '/B.unity'); fake({ fehlt: 'b' }); const aus3 = (await eh('fotos', eid)).out; await eigen()
+  check(/Nicht neu gebaut: Ort b \(aus dem Repertoire fehlt rep:gibtsnicht\)/.test(aus3) && !(await eigen()).veraltet && !alt(), 'Material fehlt: Hinweis nennt Szene und Grund, kein endloses Neubauen')
+  { const m = `${P}/Library/Hub/szenen-hub-selbsttest-eigen.json`, j = JSON.parse(readFileSync(m, 'utf8')); writeFileSync(m, JSON.stringify({ ...j, fehlt: { b: Date.now() - 31 * 60000 } })); const spaet = alt(); writeFileSync(m, JSON.stringify(j)); await spaeter('NurB'); check(spaet === 'b' && alt() === 'b', 'Material fehlt: neuer Versuch nach 30 Minuten oder nach einer Änderung') }
+  await baue(); check((await verlauf()).some(m => m.project === eid && /^Nicht neu gebaut: Ort b/.test(m.text || '')) && !(await eigen()).veraltet, 'Material fehlt: der Dienst sagt es im Chat')
+  fake(); await spaeter('NurB'); await baue(); check(existsSync(EIGEN + '/B.unity') && !(await eigen()).veraltet, 'Material wieder da: Szene wird gebaut')
+  // Quellen unter Assets/Daten, als Datei und als Ordner
+  mkdirSync(DATEN + '/insel/tief', { recursive: true }); for (const f of ['m1.json', 'insel/tief/a.json']) writeFileSync(`${DATEN}/${f}`, '{}')
+  { const j = JSON.parse(readFileSync(EIGEN + '/spiel.json', 'utf8')), D = 'Assets/Daten/hub-selbsttest/'; j.quellen = [D + 'm1.json', 'Assets/Daten/../Spiele/x.json', '../x.json']; j.szenen[1].nur.push(D + 'insel'); writeFileSync(EIGEN + '/spiel.json', JSON.stringify(j)) }
+  check(eda().quellen.length === 2 && eda().quellen.every(f => f.startsWith(join(process.cwd(), DATEN))), 'Daten als Quelle: nur unter Assets/Daten oder im Spielordner')
+  await baue(); const da0 = (await eigen()).veraltet + alt(), daten = async f => { await sleep(30); writeFileSync(`${DATEN}/${f}`, '{"neu":1}'); return alt() + ((await eigen()).veraltet ? '!' : '') }
+  { const nurB = await daten('insel/tief/a.json'); await baue(); const beide = await daten('m1.json'); check(da0 === 'false' && nurB === 'b!' && beide === 'a,b!', `Daten als Quelle: Ordner nur für b, Datei für alle (${da0} · ${nurB} · ${beide})`) }
+  await baue()
+  // 1 und 6 mit F8: „Spielen“ während die übrigen Szenen folgen bricht diese ab und startet sofort, der Rest gilt weiter als offen
+  const imSpiel = async () => { await bis(() => existsSync(edir + '/da.json')); await sleep(600) }, restLaeuft = () => bis(async () => (await api('/api/unity')).job && geladen() > vorher && existsSync(edir + '/da.json')); let vorher = geladen()
+  await api('/api/unity/start', { game: eid }); await imSpiel(); vorF8 = (await verlauf()).length; wunsch('Reifen schwarz UBAU', 6, edir, E + 'B.unity')
+  await bis(async () => (await verlauf()).length > vorF8); fake({ programmMs: 700 }); await fertig(1); fake({ programmMs: 15000 })
+  const lief = !!(await restLaeuft()) && !!(await bis(() => !alt())), klick = Date.now(); await api('/api/unity/stop', { game: eid }); const st = await api('/api/unity/start', { game: eid }), e6 = await eigen()
+  check(lief && st.gestartet === true && Date.now() - klick < 9000 && e6.laeuft && !(await api('/api/unity')).job, `„Spielen“ während die übrigen Szenen folgen: startet gleich (${JSON.stringify(st)}, ${Date.now() - klick} ms)`)
+  check(!alt() && e6.veraltet, 'Übrige Szenen im Programm-Schritt abgebrochen: Spiel bleibt veraltet, bis sie drin sind')
+  fake(); await api('/api/unity/stop', { game: eid }); await baue()
+  // Rückgängig bricht einen laufenden Bau ab
+  await spaeter('Bau'); fake({ szeneMs: 15000 }); await api('/api/unity/bauen', { game: eid }); const lief2 = !!(await bis(async () => (await api('/api/unity')).job)); await sleep(500)
+  const vorUndo = Date.now(); await api('/api/undo', { snap: (await verlauf()).findLast(m => m.snap).snap }); await ruhig()
+  check(lief2 && Date.now() - vorUndo < 9000 && (await eigen()).veraltet, 'Rückgängig: bricht den laufenden Bau vorher ab')
+  fake()
 
   // Werkzeug für Claude
   const hub = (...a) => new Promise(r => execFile(process.execPath, ['tools/unity/hub.mjs', ...a], { env: UENV }, (e, out) => r({ code: e?.code || 0, out })))

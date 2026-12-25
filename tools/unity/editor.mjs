@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync, openSync, readSync, closeSync, fstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir, setPriority } from 'node:os'
-import { PROJEKT, szeneAlt, alteSzenen } from './projekt.mjs'
+import { PROJEKT, alteSzenen, beginneSzenen } from './projekt.mjs'
 import { sicherstellen } from './repertoire.mjs'
 import { machPlatz, wirdGespielt } from './wunsch.mjs'
 
@@ -111,14 +111,22 @@ function logGrund(log) {
   return 'Unity hat abgebrochen' + (z ? ': ' + z.trim().slice(0, 300) : '. Mehr steht in unity/GameCreationHub/Library/Hub/batch.log.')
 }
 
+// Szenen, die das Bau-Skript stehen ließ (Unity meldet dabei keinen Fehler): Namen und Grund stehen im Log
+function ausgelassenText(log, ids) {
+  const l = [...new Set([...String(log).matchAll(/^(?:[A-ZÄÖÜ]{3,} )?(.{1,60}?) nicht gebaut, (aus dem Repertoire fehlt .{1,300}?)(?:\. Laden:.*)?$/gm)].map(m => `${m[1]} (${m[2]})`))]
+  return `Nicht neu gebaut: ${l.join(', ') || ids.join(', ')}. Dort bleibt der alte Stand. Der Hub versucht es in 30 Minuten wieder, oder sobald sich daran etwas ändert.`
+}
+
 // nurSzene = Kennung aus spiel.json „szenen“: nur diese Szene neu bauen, andere veraltete bleiben bis zum nächsten vollen Bau liegen
-// art: 'kompilieren' | 'szene' | 'bauen' → { ok, meldung, fehler:[{datei,zeile,text}], sekunden, abgebrochen? }. Wirft nicht.
+// art: 'kompilieren' | 'szene' | 'bauen' → { ok, meldung, fehler:[{datei,zeile,text}], sekunden, zeit, abgebrochen?, ausgelassen? }. Wirft nicht.
+//   zeit = Beginn des Baus (für „veraltet“): Was danach geändert wurde, steckt nicht sicher drin · ausgelassen = Satz, welche Szenen der Bau übersprungen hat
 export async function auftrag(root, { art, spiel = null, nurSzene = null }, { signal, timeout = 60 * MIN, env = process.env } = {}) {
-  let hinweise = [], platz = null, gut = false
-  const start = Date.now(), erg = o => { gut = o.ok === true; return { ok: false, fehler: [], sekunden: Math.round((Date.now() - start) / 1000), ...o, meldung: [o.meldung, ...hinweise].filter(Boolean).join('\n') } }
+  let hinweise = [], platz = null, gut = false, ausgelassen = null, zeit = 0
+  const start = Date.now(), erg = o => { gut = o.ok === true; return { ok: false, fehler: [], sekunden: Math.round((Date.now() - start) / 1000), zeit, ...(ausgelassen && { ausgelassen }), ...o, meldung: [o.meldung, ausgelassen, ...hinweise].filter(Boolean).join('\n') } }
   const b = bereit(root, env); if (!b.bereit) return erg({ meldung: b.grund })
   const auf = await schloss(root, signal)
   if (!auf) return erg({ meldung: 'abgebrochen', abgebrochen: true })
+  zeit = Date.now() + 1 // Dateizeiten sind genauer als Date.now()
   try {
     // Materialien, Modelle und Himmel, die der Code als „rep:<id>“ nennt und die noch nicht auf der Platte sind
     if (spiel && art !== 'kompilieren') hinweise = await sicherstellen(root, spiel.ordner, { signal, melde: t => atomar(join(hubDir(root), 'laden.txt'), t) })
@@ -129,15 +137,19 @@ export async function auftrag(root, { art, spiel = null, nurSzene = null }, { si
     // Eigene Bau-Methode eines Spiels: läuft nur ohne offenen Editor
     if (art !== 'kompilieren' && spiel?.bauMethode) {
       if (offen) return erg({ meldung: 'Dieses Spiel lässt sich nur bei geschlossenem Unity-Editor bauen.' })
-      // Mehrere Szenen: nur die bauen, die sich geändert haben (szene ohne Angabe = alle)
-      const alle = spiel.szenen.map(s => s.id), alt = art === 'szene' ? alle : alteSzenen(root, spiel), dran = nurSzene ? alt.filter(s => s === nurSzene) : alt
-      const szenen = alle.length ? dran.length > 0 : art === 'szene' || szeneAlt(root, spiel)
-      const schritte = [szenen && spiel.szeneMethode && [spiel.szeneMethode, ...(dran.length ? ['-hubSzenen', dran.join()] : [])], art === 'bauen' && spiel.bauMethode && [spiel.bauMethode]].filter(Boolean)
-      for (const m of schritte) {
-        const r = await batch(root, ['-quit', '-executeMethod', ...m], { signal, timeout, env })
-        if (r.grund) return erg({ meldung: r.grund === 'zeit' ? 'Der Bau hat zu lange gedauert.' : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' })
-        if (r.code !== 0) return erg({ meldung: logGrund(r.log), fehler: logFehler(r.log) })
+      const lauf = async (...m) => {
+        const r = await batch(root, ['-quit', '-executeMethod', ...m], { signal, timeout, env }), fehler = logFehler(r.log)
+        return { log: r.log, wie: fehler.length ? 'nichts' : r.grund || r.code !== 1 ? 'abbruch' : 'fehler', err: r.grund ? { meldung: r.grund === 'zeit' ? 'Der Bau hat zu lange gedauert.' : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' } : r.code !== 0 ? { meldung: logGrund(r.log), fehler } : null }
       }
+      // Mehrere Szenen: nur die bauen, die sich geändert haben (szene ohne Angabe = alle). Ist alles Material da, bekommen auch zuletzt übersprungene eine neue Chance
+      const alt = art === 'szene' ? spiel.szenen.length ? spiel.szenen.map(s => s.id) : ['szene'] : alteSzenen(root, spiel, !hinweise.length), dran = nurSzene ? alt.filter(s => s === nurSzene) : alt
+      if (dran.length && spiel.szeneMethode) {
+        const fertig = beginneSzenen(root, spiel, dran, zeit), r = await lauf(spiel.szeneMethode, ...(spiel.szenen.length ? ['-hubSzenen', dran.join()] : []))
+        const weg = fertig(r.err ? r.wie : 'ok')
+        if (r.err) return erg(r.err)
+        if (weg.length) ausgelassen = ausgelassenText(r.log, weg)
+      }
+      if (art === 'bauen') { const r = await lauf(spiel.bauMethode); if (r.err) return erg(r.err) }
       return art === 'szene' || existsSync(spiel.programm) ? erg({ ok: true }) : erg({ meldung: 'Unity hat kein Programm geschrieben.' })
     }
     const id = Date.now().toString(36) + randomBytes(3).toString('hex'), dir = hubDir(root), antwort = join(dir, `ergebnis-${id}.json`)
