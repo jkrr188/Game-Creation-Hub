@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Mx;
+using UnityEngine;
+
+/// Prüft die Karriere von Motocross: Wertung, Sterne, Freischaltung, Spielstand und alle Modi mit fahrenden Bots
+static class Los
+{
+    static int fehler;
+    static void Pruef(bool ok, string text)
+    {
+        Console.WriteLine((ok ? "ok      " : "FEHLER  ") + text);
+        if (!ok) fehler++;
+    }
+
+    static int Main()
+    {
+        Tabelle();
+        Freischaltung();
+        Texte();
+        var heide = new Strecke("heide");
+        foreach (var info in Strecken.Alle) Zeiten(info.id == "heide" ? heide : new Strecke(info.id));
+        Rennmodus(heide);
+        Ko(heide);
+        Sturm(heide);
+        GeistFahrt(heide);
+        Console.WriteLine(fehler == 0 ? "ALLES GRÜN" : $"{fehler} FEHLER");
+        return fehler == 0 ? 0 : 1;
+    }
+
+    // ---------- Reine Regeln ----------
+    static void Tabelle()
+    {
+        var r = Kampagne.Finde("gipfel");
+        float soll = Kampagne.Sollzeit(r, 1);
+        var sieg = Wertung.Rechne(r, 1, new Ergebnis { geschafft = true, platz = 1, gesamt = 5, zeit = soll * .95f, perfekt = 22, flow = .8f });
+        var mitte = Wertung.Rechne(r, 1, new Ergebnis { geschafft = true, platz = 3, gesamt = 5, zeit = soll * 1.02f, perfekt = 10 });
+        var hinten = Wertung.Rechne(r, 1, new Ergebnis { geschafft = true, platz = 5, gesamt = 5, zeit = soll * 1.3f, perfekt = 2 });
+        Pruef(sieg.sterne == 3 && mitte.sterne == 2 && hinten.sterne == 1, $"Rennen: Sieg {sieg.punkte} P 3 Sterne, Platz 3 {mitte.punkte} P 2 Sterne, Letzter {hinten.punkte} P 1 Stern (sind {sieg.sterne}/{mitte.sterne}/{hinten.sterne})");
+        var ab = Wertung.Rechne(r, 1, new Ergebnis { geschafft = false, grund = "Abgebrochen", zeit = 20 });
+        Pruef(ab.sterne == 0 && ab.punkte == 0, "Abgebrochenes Rennen gibt nichts");
+        var profi = Wertung.Rechne(r, 2, new Ergebnis { geschafft = true, platz = 3, gesamt = 5, zeit = soll * 1.02f, perfekt = 10 });
+        Pruef(profi.punkte > mitte.punkte && profi.zeilen.Sum(z => z.punkte) == profi.punkte, $"Profi: Faktor in der Tabelle, Summe stimmt ({profi.punkte})");
+        var geist = Kampagne.Finde("geist");
+        var erste = Wertung.Rechne(geist, 1, new Ergebnis { geschafft = true, zeit = 78, perfekt = 5 });
+        var besser = Wertung.Rechne(geist, 1, new Ergebnis { geschafft = true, zeit = 78, perfekt = 5, geist = -.4f });
+        Pruef(besser.punkte == erste.punkte + 300 && erste.zeilen.Any(z => z.wert == "erste Fahrt"), "Geist geschlagen: +300 Punkte");
+        Pruef(Wertung.Uhr(83.456f, 2) == "1:23,45" && Wertung.Uhr(59.99f) == "0:59,9" && Wertung.Uhr(240, 0) == "4:00" && Wertung.Tausender(12345) == "12.345" && Wertung.Abstand(-.34f) == "−0,3", "Uhr und Zahlen");
+        foreach (var l in Kampagne.Alle) Pruef(Strecken.Alle.Any(s => s.id == l.strecke), $"{l.id}: Strecke {l.strecke} gibt es");
+    }
+
+    static void Freischaltung()
+    {
+        var s = new Spielstand();
+        string Offen() => string.Join(",", Kampagne.Alle.Where(s.Offen).Select(l => l.id));
+        Pruef(Offen() == "gipfel,grube,lawine,ko", "Am Anfang offen: " + Offen());
+        void Schaffe(string id, float zeit)
+        {
+            var l = Kampagne.Finde(id);
+            var e = new Ergebnis { geschafft = true, zeit = zeit, platz = 2, gesamt = 5, perfekt = 9 };
+            s.Melde(l, 1, e, Wertung.Rechne(l, 1, e));
+        }
+        Schaffe("ko", 300);
+        Pruef(Offen().EndsWith("ko,wald"), "Nach K.O. ist der Waldkessel offen: " + Offen());
+        Schaffe("wald", 250);
+        Pruef(Offen().EndsWith("wald,geist"), "Nach dem Waldkessel ist die Geisterjagd offen");
+        int vorher = s.Von(Kampagne.Finde("wald")).punkte;
+        Schaffe("wald", 400);
+        Pruef(s.Von(Kampagne.Finde("wald")).zeit == 250 && s.Von(Kampagne.Finde("wald")).punkte == vorher, "Schlechtere Fahrt verdirbt nichts");
+        var (neu, rekord) = s.Melde(Kampagne.Finde("gipfel"), 1, new Ergebnis { geschafft = false }, new Wertung());
+        Pruef(!neu && !rekord && !s.Geschafft(Kampagne.Finde("gipfel")), "Nicht geschafft zählt nicht");
+        Pruef(s.Naechstes(Kampagne.Finde("ko"), l => l.strecke == "heide") == null && s.Naechstes(Kampagne.Finde("ko"), _ => true).id == "wald", "Nächstes Event überspringt Strecken, die im Programm fehlen");
+
+        s.stufe = 2;
+        var t = Spielstand.Lies(s.AlsText());
+        Pruef(t.AlsText() == s.AlsText() && t.Punkte == s.Punkte && t.stufe == 2, "Spielstand überlebt Speichern und Laden: " + s.AlsText());
+    }
+
+    static void Texte()
+    {
+        foreach (string kaputt in new[] { null, "", "quatsch", "mx1", "mx1;x;y", "mx1;9;gipfel:99:-5:7:NaN", "mx0;1;gipfel:3:9:1:1" })
+            Pruef(Spielstand.Lies(kaputt).Sterne == 0, $"Kaputter Spielstand „{kaputt}“ ergibt einen leeren");
+        foreach (var l in Kampagne.Alle) Pruef(l.name.Length <= 20 && l.text.Length <= 130, $"{l.id}: Texte passen ins Menü");
+    }
+
+    // ---------- Gefahren ----------
+    static void Zeiten(Strecke T)
+    {
+        var b = new Fahrwerk(T, new MotorradWerte());
+        var bot = new Bot(b, true, 3);
+        float zeit = 0;
+        b.Runde += t => zeit = zeit > 0 ? zeit : t;
+        for (int i = 0; i < 60 * 200 && zeit == 0; i++) b.Schritt(bot.Denk());
+        float soll = Kampagne.Rundenzeit(T.id);
+        Pruef(zeit > 0 && zeit < soll * 1.1f && zeit > soll * .85f, $"{T.id}: ungenauer Bot fährt {zeit:0.0} s, gute Runde ist mit {soll:0} s angesetzt ({T.L:0} m)");
+    }
+
+    /// Fahrerfeld. Solange Feld.cs noch keine Fahrer hat, fahren hier einfache Bots mit
+    class Probe
+    {
+        public Fahrwerk b;
+        public Feld feld;
+        public Rennen r;
+        public Bot bot;
+        readonly List<(Rivale r, Bot b)> eigene = new();
+        /// Fahrer ab dieser Rennzeit stehen lassen
+        public Func<float, bool> steht = _ => false;
+        public Action<Fahrwerk, float> extra;
+
+        public Probe(Strecke T, Lauf l, int stufe, Geist geist = null, bool grob = false)
+        {
+            var w = new MotorradWerte();
+            b = new Fahrwerk(T, w);
+            bot = new Bot(b, grob, 5);
+            if (l.gegner > 0)
+            {
+                int runden = l.modus == Modus.Rennen ? l.runden : 0;
+                feld = new Feld(T, w, b, l.gegner, stufe, runden);
+                if (feld.alle.Count == 0) for (int i = 0; i < l.gegner; i++)
+                {
+                    var g = new Rivale { name = "Bot " + (i + 1), nummer = 10 + i, b = new Fahrwerk(T, w.Kopie()) };
+                    g.b.B.leistung *= .9f - .05f * i;
+                    int soll = runden;
+                    g.b.Runde += _ => { if (soll > 0 && g.b.runde > soll && !g.imZiel) { g.imZiel = true; g.zielzeit = g.b.gesamt; } };
+                    feld.alle.Add(g);
+                    eigene.Add((g, new Bot(g.b, true, i + 2)));
+                }
+            }
+            r = new Rennen(l, stufe, b, feld, geist);
+            b.Landung += r.flow.Landung;
+        }
+        public int Fahre(float sek)
+        {
+            int n = 0;
+            for (; n < sek * 60 && r.phase != Phase.Ziel; n++)
+            {
+                if (r.phase == Phase.Start) { r.Ampel(); continue; }
+                b.Schritt(steht(r.zeit) ? new Steuer { gas = -1 } : bot.Denk());
+                foreach (var (g, kopf) in eigene) if (!g.raus) g.b.Schritt(kopf.Denk());
+                feld?.Schritt();
+                extra?.Invoke(b, r.zeit);
+                r.Schritt();
+            }
+            return n;
+        }
+    }
+
+    static void Rennmodus(Strecke T)
+    {
+        for (int stufe = 0; stufe < 3; stufe++)
+        {
+            var p = new Probe(T, Kampagne.Finde("gipfel"), stufe);
+            bool los = false;
+            var plaetze = new HashSet<int>();
+            p.r.Los += () => los = true;
+            p.extra = (_, _) => plaetze.Add(p.r.platz);
+            int n = p.Fahre(420);
+            var e = p.r.ergebnis;
+            var w = e == null ? null : Wertung.Rechne(p.r.lauf, stufe, e);
+            Pruef(los && e is { geschafft: true } && e.gesamt == 5, $"Rennen {Kampagne.Stufen[stufe].name}: sauberer Bot Platz {e?.platz} von {e?.gesamt} in {e?.zeit:0.0} s, {e?.perfekt} perfekte Landungen, Flow {e?.flow:0.00}, {w?.punkte} P, {w?.sterne} Sterne, Plätze unterwegs {string.Join("/", plaetze.OrderBy(x => x))}");
+            var liste = p.r.Rangliste();
+            Pruef(liste.Count == 5 && liste.FindIndex(x => x.rivale == null) == e.platz - 1, "  Rangliste: " + string.Join(" · ", liste.Select(x => $"{x.name} {x.zeit}")));
+        }
+        var langsam = new Probe(T, Kampagne.Finde("gipfel"), 1) { steht = t => t > 10 && t < 40 };
+        float grösster = 0;
+        langsam.extra = (_, t) => { if (t > 60 && langsam.r.Nachbar(true) is { } v) grösster = Mathf.Max(grösster, v.sek); };
+        langsam.Fahre(420);
+        Pruef(langsam.r.ergebnis is { geschafft: true, platz: 5 } && grösster > 5 && grösster < 60, $"30 s gestanden: Letzter, Rückstand bis {grösster:0.0} s");
+        langsam.b.Neustart();
+        langsam.feld.Neustart();
+        langsam.r.Neustart();
+        Pruef(langsam.r.phase == Phase.Start && langsam.r.zeit == 0 && langsam.r.ergebnis == null && langsam.r.flow.perfekt == 0, "Noch einmal: alles auf Anfang");
+    }
+
+    static void Ko(Strecke T)
+    {
+        var ko = Kampagne.Finde("ko");
+        var p = new Probe(T, ko, 0);
+        var raus = new List<string>();
+        p.r.Meldung += (s, _) => raus.Add(s);
+        p.Fahre(600);
+        var e = p.r.ergebnis;
+        // Der saubere Bot ist nicht zwingend schneller als alle Gegner: Entscheidend ist, dass je Runde genau einer geht
+        Pruef(e != null && (e.geschafft ? raus.Count == 3 : raus.Count == e.runde - 1), $"K.O.: {(e == null ? "kein Ende" : e.geschafft ? "gewonnen" : e.grund)} nach {e?.zeit:0.0} s, {string.Join(", ", raus)}");
+        Pruef(p.r.Rangliste().Count == 5, "  Rangliste: " + string.Join(" · ", p.r.Rangliste().Select(x => $"{x.name} {x.zeit}")));
+        var q = new Probe(T, ko, 1) { steht = t => t > 5 };
+        q.Fahre(600);
+        Pruef(q.r.ergebnis is { geschafft: false, runde: 1 } && Wertung.Rechne(ko, 1, q.r.ergebnis).sterne == 0, $"K.O.: Wer stehen bleibt, ist raus ({q.r.ergebnis?.grund})");
+    }
+
+    static void Sturm(Strecke T)
+    {
+        var l = Kampagne.Finde("lawine");
+        for (int stufe = 0; stufe < 3; stufe++)
+        {
+            string o = "";
+            bool gut = true;
+            foreach (int stuerze in new[] { 0, 1, 2, 4 })
+            {
+                var p = new Probe(T, l, stufe, null, true);
+                int noch = stuerze;
+                float naechster = 9;
+                p.extra = (b, t) => { if (noch > 0 && t > naechster && b.sturz <= 0) { noch--; naechster = t + 8; b.Stuerzen("schief"); } };
+                p.Fahre(200);
+                var e = p.r.ergebnis;
+                bool da = e is { geschafft: true };
+                o += $" · {stuerze} Stürze: {(da ? $"entkommen in {e.zeit:0} s, knappster Abstand {e.knapp:0} m, {Wertung.Rechne(l, stufe, e).sterne} Sterne" : $"eingeholt nach {e?.zeit:0} s")}";
+                if (stuerze == 0 && !da || stuerze == 4 && stufe > 0 && da) gut = false;
+            }
+            Pruef(gut, $"Sturmfront {Kampagne.Stufen[stufe].name}{o}");
+        }
+        var steh = new Probe(T, l, 0) { steht = _ => true };
+        steh.Fahre(60);
+        Pruef(steh.r.ergebnis is { geschafft: false }, $"Sturmfront: Wer stehen bleibt, wird nach {steh.r.ergebnis?.zeit:0.0} s eingeholt");
+    }
+
+    static void GeistFahrt(Strecke T)
+    {
+        var l = Kampagne.Finde("geist");
+        string datei = Path.Combine(Path.GetTempPath(), "mxtest-geist", "g.bin");
+        if (File.Exists(datei)) File.Delete(datei);
+        var a = new Probe(T, l, 1, Geist.Lade(datei, T.L), true);
+        a.Fahre(200);
+        Pruef(a.r.ergebnis is { geschafft: true, geist: null } && a.r.GeistNeu, $"Geist: erste Fahrt {a.r.ergebnis?.zeit:0.00} s, {a.r.neuerGeist.Zahl} Lagen");
+        a.r.neuerGeist.Speichere(datei, T.L);
+        var g = Geist.Lade(datei, T.L);
+        Pruef(g.Da && g.zeit == a.r.neuerGeist.zeit && g.Zahl == a.r.neuerGeist.Zahl, $"Geist gespeichert und geladen ({new FileInfo(datei).Length / 1024} KB)");
+        Pruef(!Geist.Lade(datei, T.L + 5).Da, "Geist einer umgebauten Strecke wird verworfen");
+        float weitest = 0, letzter = 0;
+        var c = new Probe(T, l, 1, g);
+        c.extra = (b, t) =>
+        {
+            if (g.Vorbei(t)) return;
+            var (p, q, k) = g.Bei(t);
+            float x = p[0] + (q[0] - p[0]) * k - b.x, z = p[2] + (q[2] - p[2]) * k - b.z;
+            weitest = Mathf.Max(weitest, Mathf.Sqrt(x * x + z * z));
+            letzter = g.Abstand(b.prog, t);
+        };
+        c.Fahre(200);
+        var e = c.r.ergebnis;
+        Pruef(e?.geist != null && Mathf.Abs(letzter - e.geist.Value) < .3f, $"Zweite Fahrt {e?.zeit:0.00} s: {e?.geist:0.00} s zum Geist, laufende Anzeige am Ende {letzter:0.00} s, größte Entfernung {weitest:0} m");
+        Pruef(c.r.GeistNeu == e.geist < 0, "Nur die schnellere Fahrt wird der neue Geist");
+        File.WriteAllBytes(datei, new byte[] { 1, 0, 0, 0, 27 });
+        Pruef(!Geist.Lade(datei, T.L).Da, "Abgeschnittene Geist-Datei stört nicht");
+    }
+}
