@@ -90,8 +90,8 @@ function schreibeZeile(z) {
   } catch (e) { console.error('laeufe.jsonl', e.message) }
 }
 // Hintergrund-Prüfung (Nachprüfung nach dem schnellen Weg oder „Jetzt prüfen“): höchstens eine, ein neuer Auftrag bricht sie ab.
-let pruefJob = null // { slug, art: 'nach'|'hand', ac }
-const pruefLaeuft = slug => (pruefJob?.slug === slug) || (run?.pruefSlug === slug)
+let pruefJob = null // { slug, art: 'nach'|'hand'|'rest', ac }
+const pruefLaeuft = slug => (pruefJob?.slug === slug && pruefJob.art !== 'rest') || (run?.pruefSlug === slug)
 function stoppeHintergrund() { if (pruefJob) { pruefJob.ac.abort(); pruefJob = null } }
 let history = load('chat.json', [])
 let run = null            // laufender Claude-Aufruf
@@ -465,7 +465,7 @@ async function pruefeJetzt({ slug, tiefe, out, signal, runde = 1, original = '' 
   if (PRUEFUNG === 'aus') return { version: 1, verfuegbar: false, grund: 'Die Spielprüfung ist ausgeschaltet.', slug, tiefe }
   return unity.pruefen(slug, { out, signal, tiefe })
 }
-const baueSpiel = (slug, signal) => PRUEFUNG === 'attrappe' ? { ok: true, uebersprungen: true } : unity.bauen(slug, { signal, nurWennNoetig: true })
+const baueSpiel = (slug, signal, szene) => PRUEFUNG === 'attrappe' ? { ok: true, uebersprungen: true } : unity.bauen(slug, { signal, nurWennNoetig: true, szene })
 // Ging die Prüfung nicht (kein Bildschirm, Spiel nicht gebaut), sagt der Chat das einmal je Grund – das Spiel gilt dann als ungeprüft.
 let ausfallGesagt = null
 function ungeprueftHinweis(bericht, project) {
@@ -504,8 +504,8 @@ async function buildPhase(r) {
   const ph = phase(r.lauf, 'build', send)
   r.pruefAc = new AbortController()
   let b
-  try { b = await baueSpiel(r.project, r.pruefAc.signal) } finally { r.pruefAc = null }
-  r.buildOk = b.ok; r.buildErr = b.ok ? null : b.err
+  try { b = await baueSpiel(r.project, r.pruefAc.signal, r.live?.stelle?.szene) } finally { r.pruefAc = null }
+  r.buildOk = b.ok; r.buildErr = b.ok ? null : b.err; r.rest = b.rest === true
   ph.ende(b.ok, b.ok ? (b.uebersprungen ? 'unverändert' : '') : 'Build-Fehler')
   return b
 }
@@ -608,6 +608,13 @@ function starteNachpruefung(r, zeile) {
   })
 }
 
+// F8: Joni spielt schon im neuen Stand, die übrigen Szenen baut Unity daneben. Ein neuer Auftrag bricht das ab, dann holt der nächste Bau es nach.
+function starteRestbau(slug) {
+  stoppeHintergrund()
+  const ac = new AbortController(), job = pruefJob = { slug, art: 'rest', ac }
+  unity.bauRest(slug, { signal: ac.signal }).catch(e => console.error('Restbau', e)).finally(() => { if (pruefJob === job) pruefJob = null })
+}
+
 // „Jetzt prüfen“ (POST /api/checkliste): dieselbe Prüfung ohne Claude, Ergebnis per SSE.
 function starteHandpruefung(slug, tiefe) {
   stoppeHintergrund()
@@ -684,6 +691,7 @@ async function finishRun(code) {
   sageImSpiel(r, ok)
   if (pruefbar && r.popt.nachpruefung && r.buildOk && ok && !unity.spielt(r.project)) starteNachpruefung(r, zeile)
   else schreibeZeile(zeile)
+  if (r.rest && r.buildOk && !r.stopped) starteRestbau(r.project)
   naechsterWunsch()
 }
 
@@ -831,7 +839,7 @@ async function handle(req, res) {
       return res.end(readFileSync(f))
     }
     if (p.startsWith('/api/unity/') && req.method === 'POST') {
-      const [code, antwort] = await unity.route(p, await body(req), run ? 'Claude arbeitet noch.' : saving ? 'Werkstatt beschäftigt.' : pruefJob ? 'Es läuft gerade eine Prüfung.' : null)
+      const [code, antwort] = await unity.route(p, await body(req), run ? 'Claude arbeitet noch.' : saving ? 'Werkstatt beschäftigt.' : pruefJob ? pruefJob.art === 'rest' ? 'Unity baut noch die übrigen Szenen.' : 'Es läuft gerade eine Prüfung.' : null)
       return json(res, code, antwort)
     }
     // Fertig-Checkliste: GET = gespeicherter Stand, POST = jetzt prüfen (ohne Claude, Ergebnis per SSE „checkliste“)

@@ -2,7 +2,8 @@
 // Im Hub heißt ein Unity-Spiel „unity-<slug>“ – so kollidiert es nie mit einem Browser-Spiel gleichen Namens.
 // Je Spiel: Assets/Spiele/<Ordner>/spiel.json { title, pitch, genre, szene, bild, tasten, start?, programm?, bauen? } und optional werte.json { regler }.
 //   szenen? = mehrere Szenen [{ id, szene, nur? }]: „bauen“ bekommt „-hubSzenen id,id“ und baut nur diese (HubSzenenBau.Gewaehlt).
-//     nur = Dateien (ab Spielordner), die allein diese Szene betreffen. Ändert sich so eine Datei, bleiben die anderen Szenen, wie sie sind.
+//     nur = Dateien (ab Spielordner), die nur diese Szene betreffen (oder nur die Szenen, die sie auch nennen). Die übrigen bleiben dann, wie sie sind.
+//   quellen? = Dateien außerhalb von Editor/, aus denen beim Bau Szenen entstehen (Streckenverlauf …): Sind sie neuer, wird neu gebaut
 //   start = fertiges Programm (ab Projektordner), bauen / programm = eigene Methoden „Klasse.Methode“ für Szene und Programm; ohne sie baut HubWerkzeug.cs.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSync, copyFileSync, rmSync } from 'node:fs'
 import { join, resolve, sep, dirname } from 'node:path'
@@ -53,6 +54,7 @@ function ausOrdner(root, name) {
     bauMethode: typeof j.programm === 'string' && METHODE.test(j.programm) ? j.programm : null,
     szeneMethode: typeof j.bauen === 'string' && METHODE.test(j.bauen) ? j.bauen : null,
     szenen: typeof j.bauen === 'string' ? szenen(projekt, ordner, j) : [],
+    quellen: (Array.isArray(j.quellen) ? j.quellen : []).map(f => drin(ordner, f)).filter(Boolean),
     bildDatei: drin(ordner, j.bild), regler: regler(ordner),
   }
 }
@@ -72,11 +74,20 @@ export function szeneAlt(root, spiel) {
 }
 function istAlt(root, spiel, szene, ohne) {
   let am; try { am = statSync(join(root, PROJEKT, szene)).mtimeMs } catch { return true }
-  return quellStand(root, { ordner: join(spiel.ordner, 'Editor') }, false, false, ohne) > am
+  const zeit = f => { try { return statSync(f).mtimeMs } catch { return 0 } }
+  return quellStand(root, { ordner: join(spiel.ordner, 'Editor') }, false, false, ohne) > am || (spiel.quellen || []).some(f => !ohne?.has(f) && zeit(f) > am)
 }
 // Bei Spielen mit mehreren Szenen (spiel.json „szenen“): Kennungen der Szenen, die neu gebaut werden müssen
 export const alteSzenen = (root, spiel) => (spiel.szenen || []).filter(s =>
-  istAlt(root, spiel, s.szene, new Set(spiel.szenen.filter(x => x !== s).flatMap(x => x.nur)))).map(s => s.id)
+  istAlt(root, spiel, s.szene, new Set(spiel.szenen.flatMap(x => x.nur).filter(f => !s.nur.includes(f))))).map(s => s.id)
+// Welche Szene zuerst, wenn Joni gerade in ihr spielt (name = Szenenname aus Unity) und noch andere veraltet sind? → Kennung oder null (alle zusammen).
+// Hat sich etwas geändert, womit das Spiel auch rechnet (quellen, für mehrere Szenen), müssen alle zusammen neu sein.
+export function zuerstSzene(root, spiel, name) {
+  const alt = alteSzenen(root, spiel), s = spiel.szenen?.find(x => name && x.szene.split('/').pop() === name + '.unity')
+  if (!s || alt.length < 2 || !alt.includes(s.id)) return null
+  const zeit = f => { try { return statSync(f).mtimeMs } catch { return 0 } }
+  return spiel.szenen.some(x => x !== s && alt.includes(x.id) && spiel.quellen.some(f => (x.nur.includes(f) || !spiel.szenen.some(y => y.nur.includes(f))) && zeit(f) > zeit(join(root, PROJEKT, x.szene)))) ? null : s.id
+}
 // Jüngste Quelldatei, von der ein Spiel abhängt (für „veraltet“). Erzeugtes und .meta schreibt Unity selbst.
 // ohneWerte: werte.json zählt nicht mit (Werte wirken auch ohne Bau) · ohne: Menge von Dateien, die nicht zählen
 export function quellStand(root, spiel, mitBasis = true, ohneWerte = false, ohne = null) {

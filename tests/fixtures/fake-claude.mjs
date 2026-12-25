@@ -93,6 +93,7 @@ process.stdin.on('end', async () => {
     const f = String(arg('--append-system-prompt') || '').match(/Aktives Spiel: (unity\/[^ ]+\/) /)[1] + 'werte.json', j = JSON.parse(readFileSync(f, 'utf8'))
     j.regler.find(r => r.key === 'tempo').wert = 9; writeFileSync(f, JSON.stringify(j))
   }
+  if (/UBAU/.test(input)) writeFileSync(String(arg('--append-system-prompt')).match(/Aktives Spiel: (unity\/[^ ]+\/) /)[1] + 'Editor/Bau.cs', `// ${Date.now()}\n`) // Szenenbau ändern
   if (/UMACHT|UKAPUTT/.test(input)) {
     const ordner = (String(arg('--append-system-prompt') || '').match(/Aktives Spiel: (unity\/[^ ]+\/) /) || [])[1]
     if (ordner) writeFileSync(ordner + 'Skripte/Test.cs', input.includes('UKAPUTT') && !/^## (Prüf|Blick)-Runde$/m.test(input) ? '// CSFEHLER\n' : `// ${Date.now()}\n`)

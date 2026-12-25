@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, mkdirSync, statSync, copyFileSync, rmSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
-import { liste, finde, neu, quellStand, alteSzenen, PROJEKT } from './projekt.mjs'
+import { liste, finde, neu, quellStand, alteSzenen, zuerstSzene, PROJEKT } from './projekt.mjs'
 import { auftrag, bereit, editorOffen, editorPfad, ergebnisText, starte, pruefe, atomar, grafikEnv, bauPhase, ersterStart, wirdGebaut } from './editor.mjs'
 import { laufKopie, merkePid, raeumeKopien, holeZurueck, programmDa, neuerAustausch, kannF8, willNeustart, schreibeStand, holeWuensche, werteWache, setzeWerte } from './wunsch.mjs'
 
@@ -59,27 +59,41 @@ export function createUnity({ ROOT, STATE, send, melde, wunsch = () => { }, arbe
   }
   const mitSignal = (ac, signal) => { if (signal?.aborted) ac.abort(); signal?.addEventListener('abort', () => ac.abort(), { once: true }) }
 
-  // → { ok, err, abgebrochen }. Ein laufendes Spiel läuft weiter und lädt danach neu (F8). Kann es das nicht, wird es vorher beendet.
-  async function bauen(id, { signal, nurWennNoetig = false } = {}) {
+  const halb = new Set() // Spiele, deren Szenenbau abgebrochen wurde: Dort kann eine Szene unvollständig sein
+  // szene = Name der Szene, in der Joni gerade spielt: Sind mehrere veraltet, wird nur diese gebaut, damit er nicht auf die anderen wartet (rest: true → danach bauRest)
+  // → { ok, err, abgebrochen, rest }. Ein laufendes Spiel läuft weiter und lädt danach neu (F8). Kann es das nicht, wird es vorher beendet.
+  async function bauen(id, { signal, nurWennNoetig = false, szene = null, still = false } = {}) {
     const s = finde(ROOT, id); if (!s) return { ok: false, err: 'Dieses Unity-Spiel gibt es nicht.' }
     if (nurWennNoetig && gebautAm(s) && !veraltet(s)) return { ok: true, uebersprungen: true }
     const c = laufend.get(s.slug), live = c?.spiel && kannF8(c.spiel.dir)
     // Nur Werte geändert: Die wirken im laufenden Spiel schon, gebaut wird beim nächsten Start
     if (live && nurWennNoetig && gebautAm(s) && !veraltet(s, gebautAm(s), true) && !c.spiel.neueRegler) return { ok: true, uebersprungen: true, live: true }
     if (!live) beende(s)
-    const b = beginne(s, 'bauen'); mitSignal(b.j.ac, signal)
+    const b = beginne(s, 'bauen'); mitSignal(b.j.ac, signal); b.j.still = still
+    const nurSzene = live && szene && !halb.has(s.slug) ? zuerstSzene(ROOT, s, szene) : null
     const zeit = Date.now()
     try {
-      const r = await auftrag(ROOT, { art: 'bauen', spiel: s }, { signal: b.j.ac.signal })
+      const r = await auftrag(ROOT, { art: 'bauen', spiel: s, nurSzene }, { signal: b.j.ac.signal })
+      if (r.abgebrochen) halb.add(s.slug); else if (r.ok && !nurSzene) halb.delete(s.slug)
       if (r.ok && existsSync(s.programm)) {
         // Zeitpunkt vor dem Bau: was währenddessen geändert wurde, gilt als noch nicht gebaut
         atomar(datei('stand', s), { zeit, sekunden: r.sekunden }); fehler.delete(s.slug)
-        return { ok: true, secs: r.sekunden, hinweis: r.meldung }
+        return { ok: true, secs: r.sekunden, hinweis: r.meldung, rest: !!nurSzene }
       }
       const err = ergebnisText(r) || 'Unity hat kein Programm geschrieben.'
       if (!r.abgebrochen) fehler.set(s.slug, err.slice(0, 600))
       return { ok: false, err, abgebrochen: r.abgebrochen }
     } finally { b.ende() }
+  }
+
+  // Die übrigen Szenen nachholen, während Joni schon im neuen Stand spielt. Er merkt davon nichts: kein Hinweis, kein zweites Neuladen.
+  async function bauRest(id, { signal } = {}) {
+    const s = finde(ROOT, id); if (!s) return
+    const da = () => { const z = laufend.get(s.slug)?.spiel; return z && z.am >= gebautAm(s) && kannF8(z.dir) }
+    for (let i = 0; i < 240 && laeuft(s) && !da(); i++) { if (signal?.aborted) return; await new Promise(r => setTimeout(r, 500)) }
+    if (signal?.aborted || job || (laeuft(s) && !da())) return
+    const r = await bauen(id, { signal, nurWennNoetig: true, still: true }), z = laufend.get(s.slug)?.spiel
+    if (r.ok && z) z.am = gebautAm(s)
   }
 
   async function pruefen(id, { out, signal, tiefe = 'kurz' } = {}) {
@@ -160,7 +174,7 @@ export function createUnity({ ROOT, STATE, send, melde, wunsch = () => { }, arbe
       if (rest.length !== alt.length) atomar(f, { werte: rest })
     }
     for (const x of holeWuensche(z.dir)) { z.text = null; wunsch(z.id, x) }
-    const a = arbeit(z.id), baut = job?.game === z.id && job.art === 'bauen' ? job : null
+    const a = arbeit(z.id), baut = job?.game === z.id && job.art === 'bauen' && !job.still ? job : null
     if (z.text && jetzt > z.text.bis) z.text = null
     const st = a || baut ? { lage: 'arbeit', text: baut?.text || a.text, auftrag: a?.auftrag || '', seit: a?.seit || baut.seit, wartend: a?.wartend || 0 } : { lage: z.text?.lage || 'ruhe', text: z.text?.text || '' }
     st.neu = !a && !baut && !job && kannF8(z.dir) && existsSync(s.programm) && gebautAm(s) > z.am
@@ -213,5 +227,5 @@ export function createUnity({ ROOT, STATE, send, melde, wunsch = () => { }, arbe
     bauImHintergrund(s.id, p === '/api/unity/start')
     return [202, { ok: true, baut: true }]
   }
-  return { stand, zeige, bauen, pruefen, route, finde: id => finde(ROOT, id), bild: id => { const s = finde(ROOT, id); return s && bildVon(s) }, sage, spielt: id => { const s = finde(ROOT, id); return !!s && laeuft(s) }, get gespielt() { return laufend.size + kommtWieder.size > 0 }, get job() { return job }, stoppe() { job?.ac.abort() } }
+  return { stand, zeige, bauen, bauRest, pruefen, route, finde: id => finde(ROOT, id), bild: id => { const s = finde(ROOT, id); return s && bildVon(s) }, sage, spielt: id => { const s = finde(ROOT, id); return !!s && laeuft(s) }, get gespielt() { return laufend.size + kommtWieder.size > 0 }, get job() { return job }, stoppe() { job?.ac.abort() } }
 }

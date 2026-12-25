@@ -14,7 +14,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs"/>
-    <Compile Include="$(Quelle)Strecke.cs;$(Quelle)Strecken.cs;$(Quelle)Fahrwerk.cs;$(Quelle)Bewuchs.cs;$(Hier)Kulissenplan.cs;$(Quelle)Feld.cs;$(Quelle)Rivale.cs;$(Quelle)Fahrtest.cs"/>
+    <Compile Include="$(Quelle)Strecke.cs;$(Quelle)Strecken.cs;$(Hier)StreckeHeide.cs;$(Hier)StreckeGrube.cs;$(Hier)StreckeWald.cs;$(Hier)StreckePark.cs;$(Quelle)Fahrwerk.cs;$(Quelle)Bewuchs.cs;$(Hier)Kulissenplan.cs;$(Quelle)Feld.cs;$(Quelle)Rivale.cs;$(Quelle)Fahrtest.cs"/>
     <Compile Include="$(Hier)Kampagne.cs;$(Hier)Wertung.cs;$(Hier)Spielstand.cs;$(Hier)Flow.cs;$(Hier)Front.cs;$(Hier)Geist.cs;$(Hier)Rennen.cs"/>
     <Compile Include="$(Hier)Motocross.cs;$(Hier)MotocrossPruefung.cs;$(Hier)MotocrossRegler.cs;$(Hier)Menue.cs;$(Hier)Anzeige.cs;$(Hier)Eingabe.cs;$(Hier)../../../Basis/Kampf/Anzeige/Bedienung.cs"/>
   </ItemGroup>

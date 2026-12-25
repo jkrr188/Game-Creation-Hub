@@ -12,7 +12,7 @@ if (!methode.startsWith('Basis.Hub')) {
   const d = join(projekt, 'Assets/Spiele'), j = readdirSync(d).map(n => { try { return JSON.parse(readFileSync(join(d, n, 'spiel.json'), 'utf8')) } catch { return {} } }).find(x => x.bauen === methode || x.programm === methode)
   if (!j) process.exit(1)
   if (j.bauen === methode) for (const s of j.szenen?.filter(s => !arg('-hubSzenen') || arg('-hubSzenen').split(',').includes(s.id)).map(s => s.szene) || [j.szene]) writeFileSync(join(projekt, s), 'szene')
-  else { readFileSync(join(projekt, j.szene)); mkdirSync(dirname(join(projekt, j.start)), { recursive: true }); writeFileSync(join(projekt, j.start), '#!/bin/sh\n'); chmodSync(join(projekt, j.start), 0o755) }
+  else { readFileSync(join(projekt, j.szene)); programm(join(projekt, j.start)) }
   process.exit(0)
 }
 const a = JSON.parse(readFileSync(arg('-hubAuftrag'), 'utf8'))
@@ -20,10 +20,13 @@ await new Promise(r => setTimeout(r, Number(process.env.FAKE_UNITY_MS || 300)))
 const alle = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? alle(join(d, e.name)) : [join(d, e.name)])
 const kaputt = a.slug && alle(join(projekt, 'Assets/Spiele', a.slug)).find(f => f.endsWith('.cs') && readFileSync(f, 'utf8').includes('CSFEHLER'))
 if (kaputt) { writeFileSync(log, `Start\n${kaputt.slice(projekt.length + 1)}(3,7): error CS1002: ; expected\n`); process.exit(1) }
-if (a.art === 'bauen') {
-  mkdirSync(dirname(a.ausgabe), { recursive: true })
-  writeFileSync(a.ausgabe, '#!/bin/sh\nexec node "$0.cjs" "$@"\n')
-  writeFileSync(a.ausgabe + '.cjs', `const fs = require('fs'), i = process.argv.indexOf('-hubPruefung')
+if (a.art === 'bauen') programm(a.ausgabe)
+writeFileSync(join(projekt, 'Library/Hub', `ergebnis-${a.id}.json`), JSON.stringify({ id: a.id, ok: true, meldung: '', fehler: [], warnungen: 0, sekunden: 1 }))
+// Kleines Spiel, das den Prüflauf und F8 kennt
+function programm(ausgabe) {
+  mkdirSync(dirname(ausgabe), { recursive: true })
+  writeFileSync(ausgabe, '#!/bin/sh\nexec node "$0.cjs" "$@"\n')
+  writeFileSync(ausgabe + '.cjs', `const fs = require('fs'), i = process.argv.indexOf('-hubPruefung')
 const w = process.argv.indexOf('-hubWunsch'), d = process.argv[w + 1], neu = process.argv.indexOf('-hubWeiter')
 if (i < 0 && w < 0) setInterval(() => {}, 1000)
 else if (i < 0) { // F8: meldet sich, schreibt mit, was der Hub anzeigt, und lädt neu, sobald ein neuer Stand da ist
@@ -39,6 +42,5 @@ else if (i < 0) { // F8: meldet sich, schreibt mit, was der Hub anzeigt, und lä
 else { const o = process.argv[i + 1], namen = ['start', 'spiel', 'mitte', 'foto-a', 'foto-b']
   for (const n of namen) fs.writeFileSync(o + '/' + n + '.jpg', 'bild')
   fs.writeFileSync(o + '/spiel-bericht.json', JSON.stringify({ ok: true, szene: 'Test', ladeSek: 1.5, fps: 71, p95ms: 16, fehler: [], warnungen: 0, bilder: namen.map(name => ({ name, datei: name + '.jpg' })), pixel: namen.map(name => ({ name, sd: 40, dunkel: 0.1, weiss: 0, farben: 300 })) })) }
-`); chmodSync(a.ausgabe, 0o755)
+`); chmodSync(ausgabe, 0o755)
 }
-writeFileSync(join(projekt, 'Library/Hub', `ergebnis-${a.id}.json`), JSON.stringify({ id: a.id, ok: true, meldung: '', fehler: [], warnungen: 0, sekunden: 1 }))
