@@ -1,4 +1,5 @@
 using System;
+using Basis.Hub;
 using Figur;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -76,6 +77,7 @@ namespace Figuren
         void OnEnable()
         {
             da = this;
+            HubStopp.JedesBild += Update; // solange F8 das Spiel anhält, sonst wäre die Tribüne leer
             int n = leute?.Length ?? 0;
             stand = new Zustand[n];
             for (int i = 0; i < n; i++) stand[i] = new Zustand { phase = Zahl(i, 3) * 40, art = Zahl(i, 9), yaw = leute[i].yaw * Mathf.Rad2Deg };
@@ -97,6 +99,7 @@ namespace Figuren
         void OnDisable()
         {
             if (da == this) da = null;
+            HubStopp.JedesBild -= Update;
             if (plaetze != null) foreach (var p in plaetze) if (p?.g) Destroy(p.g);
             plaetze = null;
         }
