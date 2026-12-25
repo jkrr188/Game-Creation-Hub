@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
@@ -10,8 +11,8 @@ namespace Stil
     [System.Serializable]
     public class BildPass : CustomPass
     {
-        static readonly int QUELLE = Shader.PropertyToID("_StilQuelle"), TIEFE = Shader.PropertyToID("_StilTiefe"), MASS = Shader.PropertyToID("_StilMass"), TIEFE_MASS = Shader.PropertyToID("_StilTiefeMass"), TON = Shader.PropertyToID("_StilTon"), NEON = Shader.PropertyToID("_StilNeon");
-        const int HOCH = 3;
+        static readonly int QUELLE = Shader.PropertyToID("_StilQuelle"), TIEFE = Shader.PropertyToID("_StilTiefe"), MASS = Shader.PropertyToID("_StilMass"), TIEFE_MASS = Shader.PropertyToID("_StilTiefeMass"), TON = Shader.PropertyToID("_StilTon"), NEON = Shader.PropertyToID("_StilNeon"), GEGNER = Shader.PropertyToID("_StilGegner"), GEGNER_DA = Shader.PropertyToID("_StilGegnerDa");
+        const int HOCH = 3, FEINDE = 5, NEONBILD = 2;
 
         public Material stoff;
         /// Durchgang in StilBild.shader: 0 Retro, 1 Comic, 2 Neon
@@ -22,9 +23,10 @@ namespace Stil
         public float stufen = 31;
         /// Sättigung, Kontrast, Randabdunklung, Dithering
         public Vector4 ton = new(1, 1, 0, 1);
-        /// Neon: Laub beruhigen, Leuchtfarben behalten, Himmel dämpfen
+        /// Neon: Laub beruhigen, Leuchtfarben behalten, Himmel dämpfen, hohes Gras beruhigen
         public Vector4 neon;
-        RTHandle klein;
+        RTHandle klein, feinde;
+        readonly Dictionary<Kampf.Gegner, Renderer[]> koerper = new();
 
         protected override bool executeInSceneView => false;
 
@@ -50,6 +52,7 @@ namespace Stil
             p.SetVector(TIEFE_MASS, new Vector4(Mathf.Ceil(b * s), Mathf.Ceil(h * s)));
             p.SetVector(TON, ton);
             p.SetVector(NEON, neon);
+            if (durchgang == NEONBILD) p.SetFloat(GEGNER_DA, Gegner(ctx, p, b, h) ? 1 : 0);
             CoreUtils.SetRenderTarget(ctx.cmd, klein);
             CoreUtils.DrawFullScreen(ctx.cmd, stoff, p, durchgang);
             p.SetTexture(QUELLE, klein);
@@ -57,6 +60,43 @@ namespace Stil
             CoreUtils.DrawFullScreen(ctx.cmd, stoff, p, HOCH);
         }
 
-        protected override void Cleanup() { klein?.Release(); klein = null; }
+        static int Teile(Renderer r) => (r is SkinnedMeshRenderer s ? s.sharedMesh : r.TryGetComponent(out MeshFilter f) ? f.sharedMesh : null) is { } m && m ? m.subMeshCount : 0;
+        /// Neon: lebende Gegner in ein eigenes Bild zeichnen, damit sie rot leuchten können. Spiele ohne Gegner zahlen dafür nichts
+        bool Gegner(CustomPassContext ctx, MaterialPropertyBlock p, int b, int h)
+        {
+            bool da = false;
+            foreach (var g in Kampf.Lage.gegner)
+            {
+                if (!g || !g.Lebt) continue;
+                if (!koerper.TryGetValue(g, out var teile))
+                {
+                    if (koerper.Count > 300) koerper.Clear(); // die Toten der letzten Wellen
+                    koerper[g] = teile = System.Array.FindAll(g.GetComponentsInChildren<Renderer>(true), r => r is MeshRenderer or SkinnedMeshRenderer);
+                }
+                foreach (var r in teile)
+                {
+                    if (!r || !r.enabled || !r.isVisible) continue; // isVisible lässt auch die gerade nicht benutzten Detailstufen weg
+                    if (!da)
+                    {
+                        da = true;
+                        if (feinde == null || feinde.rt == null || feinde.rt.width != b || feinde.rt.height != h)
+                        {
+                            feinde?.Release();
+                            feinde = RTHandles.Alloc(b, h, TextureXR.slices, colorFormat: GraphicsFormat.R8_UNorm, dimension: TextureXR.dimension, name: "StilGegner");
+                        }
+                        CoreUtils.SetRenderTarget(ctx.cmd, feinde, ClearFlag.Color, Color.clear);
+                        ctx.cmd.SetGlobalTexture(TIEFE, ctx.cameraDepthBuffer);
+                        ctx.cmd.SetGlobalVector(MASS, p.GetVector(MASS));
+                        ctx.cmd.SetGlobalVector(TIEFE_MASS, p.GetVector(TIEFE_MASS));
+                    }
+                    int netzteile = Teile(r);
+                    for (int i = 0; i < netzteile; i++) ctx.cmd.DrawRenderer(r, stoff, i, FEINDE);
+                }
+            }
+            if (da) p.SetTexture(GEGNER, feinde); else p.SetTexture(GEGNER, TextureXR.GetBlackTexture());
+            return da;
+        }
+
+        protected override void Cleanup() { klein?.Release(); klein = null; feinde?.Release(); feinde = null; koerper.Clear(); }
     }
 }
