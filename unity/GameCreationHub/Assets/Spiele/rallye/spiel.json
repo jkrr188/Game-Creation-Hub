@@ -13,5 +13,6 @@
   "bauen": "Rallye.RallyeBau.Bauen",
   "programm": "Rallye.RallyeBau.Programm",
   "fotos": "Rallye.RallyeBau.Bilder",
+  "quellen": ["Laufzeit/Strecke.cs", "Laufzeit/Landschaft.cs", "Laufzeit/Umgebung.cs", "Laufzeit/Wagen.cs", "Laufzeit/Stand.cs", "Modelle/rallyeauto.glb"],
   "start": "Build/rallye/rallye"
 }

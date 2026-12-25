@@ -8,5 +8,6 @@
   "bauen": "Sternensprung.SternBau.Bauen",
   "programm": "Sternensprung.SternBau.Programm",
   "fotos": "Sternensprung.SternBau.Bilder",
+  "quellen": ["Assets/Daten/sternensprung", "Laufzeit/Vertrag.cs", "Laufzeit/PipBild.cs"],
   "start": "Build/sternensprung/sternensprung"
 }
