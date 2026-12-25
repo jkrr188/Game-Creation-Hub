@@ -4,7 +4,8 @@ using UnityEngine;
 /// Was die Fahrer eines Felds unterscheidet
 public class Charakter
 {
-    public string name; public int nummer; public string farbe;
+    public string name; public int nummer; public string farbe, akzent;
+    /// farbe = Trikot, Helm, Plastik · akzent = Streifen, Gurte, Helmschirm (Texturen: unity/werkzeuge/motocross-gegner.py)
     /// tempo = Zuschlag auf das Kurventempo der Stufe · whip = Anteil der Sprünge mit Whip · fehler = wie oft er patzt (1 = normal)
     public float tempo, whip, fehler;
     /// draengt = sucht früher die Lücke · linie = fährt Kurven innen (+1) oder außen (−1)
@@ -24,12 +25,13 @@ public partial class Rivale
     public bool weg;
     /// Meter neben der Mitte (+ = rechts), jeden Schritt neu
     public float quer;
-    public int ueberholt;
+    /// stärkster Aufprall seit dem letzten Bild (m/s), für den Staub
+    public float landung;
 
     public const float BREIT = 2.1f, RAND = 1.6f; // seitlicher Abstand beim Überholen · so weit bleibt er vom Bahnrand weg
     readonly Feld feld; readonly Charakter art; readonly int platz; System.Random zufall;
     float mut, reaktion, spur, grund, phase, patzer, patzerDauer, patzerArt, bandGlatt = 1;
-    float ausweichen, ausweichZeit, luft, whipSeite, whipStaerke, whipDauer, rausZeit; bool warLuft;
+    float ausweichen, ausweichZeit, luft, whipSeite, whipStaerke, whipDauer, rausZeit; bool warLuft, gestuerzt;
     internal float beruehrt, schutz; // Sperrzeit, damit ein Kontakt nur einmal zählt
 
     public Rivale(Feld f, Charakter c, int platz, Fahrwerk fahrwerk)
@@ -45,7 +47,7 @@ public partial class Rivale
     {
         zufall = new System.Random(saat); var s = feld.Stufe;
         mut = s.mut + art.tempo + Z(-.008f, .008f); reaktion = Z(.06f, .30f) + s.zoegern; grund = Mathf.Clamp(startplatz * .72f, -3.4f, 3.4f); phase = Z(0, 6.3f);
-        raus = imZiel = weg = warLuft = false; zielzeit = luft = rausZeit = patzerDauer = ausweichen = ausweichZeit = beruehrt = schutz = 0; ueberholt = 0; bandGlatt = 1; patzer = Z(9, 26);
+        raus = imZiel = weg = warLuft = gestuerzt = false; zielzeit = luft = rausZeit = patzerDauer = ausweichen = ausweichZeit = beruehrt = schutz = landung = 0; bandGlatt = 1; patzer = Z(9, 26);
         b.Aufstellen(startplatz); spur = quer = startplatz;
     }
 
@@ -56,7 +58,7 @@ public partial class Rivale
     {
         if (weg) return; beruehrt -= Fahrwerk.DT;
         if (raus && (rausZeit += Fahrwerk.DT) > 6) { weg = true; return; }
-        b.Schritt(Denk()); quer = Quer(b); schutz = b.sturz > 0 ? Feld.SCHUTZ : schutz - Fahrwerk.DT;
+        b.Schritt(Denk()); landung = Mathf.Max(landung, b.aufprall); quer = Quer(b); schutz = b.sturz > 0 ? Feld.SCHUTZ : schutz - Fahrwerk.DT;
     }
 
     Steuer Denk()
@@ -151,10 +153,10 @@ public partial class Rivale
         luft += Fahrwerk.DT; e.gas = .5f; if (luft < whipDauer) e.lenken = whipSeite * whipStaerke; return e;
     }
 
-    /// Nach langen Sprüngen geht selten etwas schief. true = gestürzt
+    /// Nach langen Sprüngen geht selten etwas schief, höchstens einmal je Rennen. true = gestürzt
     bool Landung()
     {
-        float weite = luft; luft = 0; if (weite < .8f || imZiel || raus) return false;
-        if (zufall.NextDouble() > feld.Stufe.sturz * art.fehler * (whipSeite != 0 ? 1.6f : 1)) return false; b.Stuerzen("schief"); return true;
+        float weite = luft; luft = 0; if (weite < .8f || imZiel || raus || gestuerzt) return false;
+        if (zufall.NextDouble() > feld.Stufe.sturz * art.fehler * (whipSeite != 0 ? 1.6f : 1)) return false; gestuerzt = true; b.Stuerzen("schief"); return true;
     }
 }
