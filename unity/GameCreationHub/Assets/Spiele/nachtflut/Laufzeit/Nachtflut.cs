@@ -266,6 +266,12 @@ namespace Nachtflut
             yield return new WaitForSecondsRealtime(3);
             yield return Foto(n + "-ergebnis");
             if (++probeNr < 3) { Menue.Starten(probeNr, false); yield break; }
+            // Erst ganz zum Schluss: Der Lärm weckt die halbe Insel
+            Beginne(0, null);
+            kaempfer.schadenFaktor = 0;
+            yield return new WaitForSeconds(1);
+            yield return Ufer();
+            yield return Nachpruefung.Waffen(kaempfer, waffen, (was, gut, wert) => Pruef(was, gut, wert));
             File.WriteAllLines(Path.ChangeExtension(bild, ".txt"), probeZeilen);
             Ende();
         }
@@ -289,6 +295,38 @@ namespace Nachtflut
             yield return new WaitForSeconds(.2f);
             Druck();
             Pruef("Taste F schaltet die Lampe", buehne.lampe.An != vorher, buehne.lampe.An);
+        }
+        /// Rundum ans Ufer rennen und springen: Der Ring im knietiefen Wasser muss halten
+        IEnumerator Ufer()
+        {
+            var ein = new SpielerEingabe { laufen = Vector2.up, sprinten = true };
+            kaempfer.ersatz = _ => ein;
+            var zurueck = kaempfer.transform.position;
+            float yaw = kaempfer.Yaw, weit = -99, tief = 99, hoch = -99;
+            Vector3 wo = zurueck;
+            Time.timeScale = 2.5f;
+            for (float w = 0; w < 360; w += 18)
+            {
+                if (Mathf.Abs(w - 180) < 12) continue; // Steg
+                var d = Quaternion.Euler(0, w, 0) * Vector3.forward;
+                // Nicht Einsatz.Boden: Das sucht nur bis 3 m Höhe, der Felskopf im Norden ist höher
+                var ab = d * (InselForm.Grenze(w) - 6);
+                kaempfer.Stelle(new Vector3(ab.x, InselForm.Hoehe(ab.x, ab.z) + .1f, ab.z), w);
+                var ring = d * InselForm.Grenze(w);
+                hoch = Mathf.Max(hoch, InselForm.Hoehe(ring.x, ring.z));
+                for (float t = 0; t < 2.6f; t += Time.deltaTime)
+                {
+                    ein.springen = t % .3f < .1f;
+                    var p = kaempfer.transform.position;
+                    float raus = new Vector2(p.x, p.z).magnitude - InselForm.Grenze(Mathf.Atan2(p.x, p.z) * Mathf.Rad2Deg);
+                    if (raus > weit) { weit = raus; wo = p; }
+                    tief = Mathf.Min(tief, p.y);
+                    yield return null;
+                }
+            }
+            Time.timeScale = 1;
+            Pruef("Ufer hält rundum (weitester Schritt über den Ring, tiefster Punkt, höchster Boden am Ring in m)", weit < .6f && tief > InselForm.MEER - 1.2f, $"{weit:0.0} bei {wo:0}, {tief:0.0}, {hoch:0.0}");
+            kaempfer.Stelle(zurueck, yaw);
         }
         IEnumerator Durchspielen(string n, Func<string, IEnumerator> foto)
         {

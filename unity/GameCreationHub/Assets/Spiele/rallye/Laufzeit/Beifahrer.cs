@@ -37,5 +37,6 @@ namespace Rallye
             gesprochen++;
         }
         public bool Spricht => uhr < frei;
+        public bool Toent => quelle.isPlaying;
     }
 }
