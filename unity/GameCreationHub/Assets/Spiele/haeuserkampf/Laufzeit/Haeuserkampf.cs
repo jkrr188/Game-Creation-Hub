@@ -38,6 +38,7 @@ public class Haeuserkampf : Spielablauf
     protected override bool Pruefung => HubPruefung.Aktiv || Arg("-probe") != null || Bilder;
     static bool Bilder => Arg("-fotos") != null || Arg("-messen") != null || Arg("-vergleich") != null;
     bool ohneAnzeige;
+    protected override bool KartenrandNoetig => true;
     protected override bool OhneAnzeige => ohneAnzeige || HubPruefung.Aktiv && GameObject.Find("Hub Foto");
 
     protected override Kampagne Beschreibe() => new()

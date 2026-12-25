@@ -118,5 +118,10 @@ namespace Kampf
         public Zielkette.Zwischenstand ziele;
         public float x, y, z, yaw;
         public Zaehler zaehler;
+        /// Was das Spiel selbst dazu merkt (Straßenrausch: Combo-Punkte und beste Combo)
+        public int punkte, beste;
+
+        /// Gehört er zu dieser Mission und zu genau diesen Zielen? Nach einer Änderung der Mission passt ein alter nicht mehr
+        public bool Passt(MissionsWerte m) => mission == m.id && Zielkette.Passt(m.id, m.ziele, ziele);
     }
 }

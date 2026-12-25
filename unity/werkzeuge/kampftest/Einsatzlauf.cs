@@ -68,6 +68,7 @@ class Einsatzlauf : IAusfuehrung
     public Ergebnis ergebnis;
     public readonly List<string> funk = new(), hinweise = new(), meldungen = new();
     public readonly Dictionary<string, float> zeiten = new();
+    public readonly List<Merkpunkt> gemerkt = new();
     public int meiste, gestellt, explosionen, inWand;
     public float maraWeit, maraHoch;
     /// steht = schaut nur zu; friedlich = schießt nicht; ohneGriff = drückt nie E
@@ -116,6 +117,7 @@ class Einsatzlauf : IAusfuehrung
         M.Hinweis += (t, s) => hinweise.Add(t);
         M.Meldung += t => meldungen.Add(t);
         M.Vorbei += e => ergebnis = e;
+        M.Gemerkt += m => gemerkt.Add(m);
         var mission = Newtonsoft.Json.JsonConvert.DeserializeObject<MissionsWerte[]>(kd.missionen.text).First(m => m.id == id);
         bot.transform.position = ab != null ? new(ab.x, ab.y, ab.z) : karte.start;
         Bild();
@@ -269,6 +271,7 @@ class Einsatzlauf : IAusfuehrung
         e.Laufe(420, () => e.M.Merkpunkt != null);
         var punkt = e.M.Merkpunkt;
         pruefe(punkt != null && punkt.y > 3, $"m2: Zwischenstand oben bei Mara (y {F(punkt?.y ?? 0, 1)})");
+        pruefe(e.gemerkt.Count == 1 && e.gemerkt[0] == punkt && e.ergebnis == null, "m2: Zwischenstand meldet sich sofort zum Sichern, nicht erst beim Scheitern");
         if (punkt != null)
         {
             e = new Einsatzlauf(daten, "m2", w, 1, 7, punkt);
@@ -276,6 +279,22 @@ class Einsatzlauf : IAusfuehrung
             e.Laufe(240);
             pruefe(e.ergebnis is { geschafft: true }, "m2 ab Zwischenstand: geschafft");
         }
+
+        // Ein Zwischenstand mit anderen Zielen (ältere Fassung der Mission) zählt nicht
+        if (punkt != null)
+        {
+            var alt = new Merkpunkt { mission = "m2", stufe = 1, ziele = new Zielkette.Zwischenstand { id = "m2", ziele = punkt.ziele.ziele.Skip(1).ToList() }, zaehler = new(), x = punkt.x, y = punkt.y, z = punkt.z };
+            e = new Einsatzlauf(daten, "m2", w, 1, 7, alt);
+            pruefe(!e.M.Fortgesetzt && e.M.Merkpunkt == null && e.gestellt > 3, $"m2 mit unpassendem Zwischenstand: beginnt von vorn ({e.gestellt} Gegner)");
+        }
+
+        // Scheitern aus einem Termin heraus, während ältere Termine noch warten
+        e = new Einsatzlauf(daten, "m2", w, 1, 5) { steht = true };
+        e.M.Nach(60, () => { });
+        e.M.Nach(.1f, () => e.M.Scheitere("abbruch"));
+        string sturz = null;
+        try { e.Laufe(1); } catch (Exception x) { sturz = x.GetType().Name; }
+        pruefe(sturz == null && e.ergebnis is { geschafft: false }, $"Scheitern aus einem Termin, während andere warten {sturz}");
 
         // Mara unter Beschuss: Sie duckt sich und sucht Deckung, danach folgt sie wieder
         e = new Einsatzlauf(daten, "m2", w, 1, 8) { steht = true };

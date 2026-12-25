@@ -26,13 +26,15 @@ namespace Kampf
             Texte(d, mx);
         }
 
+        static readonly (int, int)[] SEITEN = { (1, 0), (-1, 0), (0, 1), (0, -1) };
+        static readonly int[] ECKEN = { 45, 135, 225, 315 };
         static void Fadenkreuz(HudDaten d, float mx, float my)
         {
             float a = d.fadenkreuz ? 1 - Mathf.Clamp01(d.zielen01 * 2.2f) : 0;
             if (a > 0)
             {
                 float l = 5 + Mathf.Min(90, d.streuung);
-                foreach (var (x, y) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                foreach (var (x, y) in SEITEN)
                 {
                     float w = x != 0 ? 11 : 2, h = x != 0 ? 2 : 11;
                     var r = new Rect(mx + x * (l + 5.5f) - w / 2, my + y * (l + 5.5f) - h / 2, w, h);
@@ -44,7 +46,7 @@ namespace Kampf
             if (d.trefferDa <= 0) return;
             var c = d.trefferArt switch { 2 => Rot, 1 => Signal, _ => Papier };
             float t = Mathf.Clamp01(d.trefferDa * 2), weg = 13 + (d.trefferArt > 0 ? 3 : 0) + (1 - t) * 3;
-            foreach (int g in new[] { 45, 135, 225, 315 })
+            foreach (int g in ECKEN)
             {
                 float w = g * Mathf.Deg2Rad;
                 var m = new Vector2(mx + Mathf.Cos(w) * weg, my + Mathf.Sin(w) * weg);

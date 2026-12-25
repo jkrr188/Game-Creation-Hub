@@ -135,7 +135,7 @@ namespace Kampf
             Form("unten", new Rect(LINKS, H * .30f, B - LINKS, H * .70f), Color.black.Mit(.86f));
             float x = LINKS + 84, breit = Mathf.Min(820, B - x - 64), y = H - 96;
             // von unten nach oben: Knöpfe, Schwierigkeit, Ziele, Text, Name
-            bool weiter = stand.stand.merkpunkt != null && stand.stand.merkpunkt.mission == m.id;
+            bool weiter = stand.stand.merkpunkt?.Passt(m) ?? false;
             if (Hauptknopf(new Rect(x, y - 34, 300, 66), "Einsatz starten")) { Starten?.Invoke(mission, false); return; }
             if (weiter && Nebenknopf(new Rect(x + 320, y - 34, 260, 66), "Ab Zwischenstand")) { Starten?.Invoke(mission, true); return; }
             y -= 98;
