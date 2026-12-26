@@ -1,0 +1,5 @@
+<!-- Zeichnet die Anzeigen von Meridian ohne Unity: echter C#-Code gegen den Nachbau in Nachbau.cs, Szenen in Los.cs, Bilder mit `node bilder.cjs <Zielordner>`. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><RollForward>LatestMajor</RollForward><LangVersion>9.0</LangVersion><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>CS0067;CS0649;CS0414;CS0169</NoWarn></PropertyGroup>
+  <ItemGroup><Compile Include="Los.cs;Nachbau.cs;../../GameCreationHub/Assets/Spiele/meridian/Skripte/Regeln/*.cs;../../GameCreationHub/Assets/Spiele/meridian/Skripte/Oberflaeche*.cs;../../GameCreationHub/Assets/Spiele/meridian/Skripte/Vertrag.cs"/></ItemGroup>
+</Project>
