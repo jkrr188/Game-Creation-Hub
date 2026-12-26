@@ -88,6 +88,7 @@ namespace Spiele.Meridian
         }
 
         /// <summary>Grad je Sekunde, 0 = aus.</summary>
+        public float Laenge => istLaenge;
         public void Kreise(float grad) { kreisen = grad; }
         public void Stoss(float kraft) { wackeln = Mathf.Max(wackeln, kraft * 0.6f); }
 

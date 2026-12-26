@@ -187,6 +187,8 @@ namespace Spiele.Meridian
             yield return Warte(0.55f / tempo);
             erde.Pfeil(null, Color.white);
             erde.Blitz(e.gebiet, Mass.Gefahr * 0.5f);
+            // Das Flugzeug kommt von weit her: Die Kamera dreht mit zum Ziel und ist vor den Fallschirmen da
+            if (e.luft) Blick.Blick(erde.Platz(e.gebiet, 0), 0.5f);
             yield return schlacht.Spiele(e, Stand, tempo);
             if (!e.gewonnen)
             {
@@ -276,7 +278,9 @@ namespace Spiele.Meridian
             Ansicht(false);
             armeen.Leere();
             Blick.frei = false;
+            Blick.Zeige(new Vector2(10f, 24f));
             Blick.Kreise(16f);
+            erde.sonneWie = () => Blick.Laenge - 20f; // immer Tag, wo man hinschaut
             List<Schnappschuss> v = Stand.verlauf;
             int[] alt = null;
             float je = Mathf.Clamp(22f / Mathf.Max(1, v.Count), 0.12f, 0.7f);
@@ -295,6 +299,7 @@ namespace Spiele.Meridian
             }
             yield return Warte(1.2f);
             ui.Zeitraffer(null, 0f);
+            erde.sonneWie = null;
             erde.Zeige(Stand, false);
             armeen.Stelle(Stand);
             Blick.Kreise(6f);

@@ -41,6 +41,8 @@ namespace Stil
         public bool tasteT = true;
         /// Hinweis auf die Taste T auch in Menüs zeigen. Aus bei Spielen, in denen die Maus immer zu sehen ist oder unten rechts schon etwas steht
         public bool hinweisImMenue = true;
+        /// Aus bei Spielen, die Taste und Stil selbst anzeigen: Dann erscheint der Hinweis gar nicht
+        public bool hinweisZeigen = true;
         /// Alle paar Sekunden nachsehen, ob neue Flächen ohne Retro-Stoff da sind. Aus bei Szenen mit Zehntausenden Dingen: Dann meldet das Spiel sie selbst (Melde)
         public bool nachschauen = true;
         /// Ab so vielen Flächen wird hinter einem kurzen schwarzen Bild umgeräumt, Stück für Stück. Darunter geht es in einem Bild
@@ -127,7 +129,7 @@ namespace Stil
                 Destroy(decke);
             }
             Wechsle(wahl, false);
-            if (pruefung && !Stilprobe.Aktiv || !tasteT || stile.Length < 2) yield break;
+            if (pruefung && !Stilprobe.Aktiv || !tasteT || !hinweisZeigen || stile.Length < 2) yield break;
             hinweis = gameObject.AddComponent<Hinweis>();
             zeigeBis = Time.unscaledTime + 9;
         }

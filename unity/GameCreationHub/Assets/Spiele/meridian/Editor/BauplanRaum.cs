@@ -370,15 +370,15 @@ namespace Spiele.Meridian
             gegen.transform.position = Vector3.zero;
             gegen.shadows = LightShadows.None;
             var hdGegen = gegen.GetComponent<HDAdditionalLightData>();
-            hdGegen.angularDiameter = 6f;
+            hdGegen.angularDiameter = 12f;
             hdGegen.interactsWithSky = false;
             hdGegen.volumetricDimmer = 0f;
 
-            Light haupt = Bau.Sonne(hoehe: 31f, richtung: 208f, lux: 350f, kelvin: 5000f);
+            Light haupt = Bau.Sonne(hoehe: 31f, richtung: 208f, lux: 370f, kelvin: 5000f);
             haupt.name = "Hauptlicht";
             haupt.transform.position = Vector3.zero;
             var hd = haupt.GetComponent<HDAdditionalLightData>();
-            hd.angularDiameter = 2.5f;
+            hd.angularDiameter = 5f; // großer Schein, sonst steht ein greller Punkt auf dem Meer
             hd.interactsWithSky = false;
             hd.volumetricDimmer = 0.5f;
             // Weicher Kreis um den Globus: voll bis Radius 15 (die flache Karte passt hinein), dahinter bleibt der Raum dunkel. Mitte = Ort des Lichts.
@@ -413,7 +413,7 @@ namespace Spiele.Meridian
             Volume v = Bau.Himmel(new HimmelWerte
             {
                 // Das Bild wirft genau 1 lx auf den Boden, deshalb stimmt hdriLux ohne Umrechnen.
-                hdri = "Texturen/sternwarte.hdr", hdriLux = 85f, hdriOberlicht = 1f, hdriDrehung = 0f,
+                hdri = "Texturen/sternwarte.hdr", hdriLux = 125f, hdriOberlicht = 1f, hdriDrehung = 0f,
                 nebelSicht = 260f, nebelUnten = Mass.Boden, nebelHoehe = 60f, nebelTiefe = 60f, nebelFarbe = new Color(0.86f, 0.92f, 1f),
                 belichtungMin = Belichtung, belichtungMax = Belichtung, korrektur = 0f,
                 schattenWeite = 44f, umgebungsSchatten = 1.1f, bluete = 0.18f,

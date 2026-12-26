@@ -16,6 +16,8 @@ namespace Spiele.Meridian
     {
         static string ordner;
         static bool gelesen;
+        /// <summary>Anhang an die Speicherdatei, damit zwei Proben zugleich laufen können.</summary>
+        public static string Anhang => "-probe-" + (HubDatei.Argument("-meridianNur") ?? "alles").Split(',')[0];
         public static string Ordner { get { if (!gelesen) { gelesen = true; ordner = HubDatei.Argument("-meridianProbe"); if (string.IsNullOrEmpty(ordner)) ordner = null; } return ordner; } }
 
         readonly List<string> bericht = new List<string>();
@@ -79,6 +81,8 @@ namespace Spiele.Meridian
                 spiel.ProbeAnsicht(false); yield return Warte(0.4f); yield return Bild("08-karte-frei");
                 spiel.Blick.Blick(Erde.Da.Platz(s.spieler[0].hauptstadt, 0), 0.9f); yield return Warte(2.4f); yield return Bild("08-karte-nah");
                 float t = Time.realtimeSinceStartup; int b = 0; float max = 0f;
+                yield return Warte(0.6f); // das Bild davor zählt nicht mit
+                t = Time.realtimeSinceStartup;
                 spiel.Blick.Rolle(false);
                 yield return null;
                 while (spiel.Blick.Rollt) { b++; max = Mathf.Max(max, Time.unscaledDeltaTime); yield return null; }
@@ -121,7 +125,7 @@ namespace Spiele.Meridian
                     w.lageOrt = l == Weltlage.Sturm ? new[] { 7, 8 } : l == Weltlage.Vulkan ? new[] { Welt.Finde("mittelmeer") } : l == Weltlage.Aufschwung ? new[] { 4 } : new int[0];
                     spiel.ProbeStand(w);
                     spiel.ProbeAnsicht(false);
-                    StartCoroutine(spiel.ProbeZeige(l == Weltlage.Vulkan ? new Ereignis { was = Was.Vulkanausbruch, gebiet = w.lageOrt[0], anzahl = 1, text = "Der Vulkan in Mittelmeer bricht aus" } : new Ereignis { was = Was.LageWechsel, lage = l }));
+                    StartCoroutine(spiel.ProbeZeige(l == Weltlage.Vulkan ? new Ereignis { was = Was.Vulkanausbruch, gebiet = w.lageOrt[0], anzahl = 1, text = "Vulkanausbruch: Mittelmeer verliert 1 Truppe" } : new Ereignis { was = Was.LageWechsel, lage = l }));
                     yield return Warte(1.3f); yield return Bild("13-welt-" + l + "-a");
                     yield return Warte(1.4f); yield return Bild("13-welt-" + l + "-b");
                     if (l == Weltlage.Sturm) spiel.Blick.Setze(new Vector2(-38f, 38f), false);
@@ -143,12 +147,9 @@ namespace Spiele.Meridian
                 ui.Ende(z);
                 yield return Warte(1.5f); yield return Bild("16-ende");
             }
-            if (Will("partie"))
-            {
-                yield return Partie("vier Menschen", new Partie(), 21, true);
-                yield return Partie("zwei gegen zwei mit Computern", new Partie { teams = true, wer = new[] { 0, 2, 0, 3 } }, 22, false);
-                yield return Partie("sechs Spieler", new Partie { name = new string[6], wer = new[] { 0, 1, 2, 3, 0, 2 } }, 23, false);
-            }
+            if (Will("partie1")) yield return Partie("vier Menschen", new Partie(), 21, true);
+            if (Will("partie2")) yield return Partie("zwei gegen zwei mit Computern", new Partie { teams = true, wer = new[] { 0, 2, 0, 3 } }, 22, false);
+            if (Will("partie3")) yield return Partie("sechs Spieler", new Partie { name = new string[6], wer = new[] { 0, 1, 2, 3, 0, 2 } }, 23, false);
             Time.timeScale = 1f;
             File.WriteAllLines(Path.Combine(Ordner, "bericht.txt"), bericht.Distinct());
             Application.Quit();

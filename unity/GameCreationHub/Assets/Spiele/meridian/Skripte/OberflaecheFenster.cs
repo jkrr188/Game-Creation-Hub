@@ -66,7 +66,7 @@ namespace Spiele.Meridian
             Lautstaerke(f, "Klänge", Klang.LautTon, x => { Klang.LautTon = x; Merke("meridian-ton", x); Klang.Spiel(Ton.WuerfelLiegt); });
             VisualElement t = Kasten(f, "tastenliste");
             Text(t, "Tasten", "fett tastentitel");
-            string[] n = { "Leertaste oder Enter", "Weiter", "1, 2, 3", "Truppen je Klick", "Z", "Rückgängig", "M", "Globus oder Karte", "C", "Chronik", "Esc", "Zurück oder Menü" };
+            string[] n = { "Leertaste oder Enter", "Weiter", "1, 2, 3", "Truppen je Klick", "Z", "Rückgängig", "M", "Globus oder Karte", "C", "Chronik", "T", "Nächster Stil", "Esc", "Zurück oder Menü" };
             for (int i = 0; i < n.Length; i += 2)
             {
                 VisualElement z = Kasten(t, "zeile zwischen tastenzeile");

@@ -43,6 +43,8 @@ namespace Spiele.Meridian
 
         /// <summary>Länge, über der die Sonne gerade steht (wandert weich).</summary>
         public float SonnenLaenge => sonneIst;
+        /// <summary>Solange gesetzt, bestimmt das den Stand der Sonne statt der Partie (Zeitraffer).</summary>
+        public System.Func<float> sonneWie;
 
         // ---------- Aufbau ----------
 
@@ -410,6 +412,7 @@ namespace Spiele.Meridian
                 if (e != s.glut) { s.glut = e; e.a = 1f; s.land.SetColor(Glut, e); s.kante.SetColor(Glut, e * 0.8f); }
             }
 
+            if (sonneWie != null) { sonneZiel = sonneWie(); finsterZiel = 0f; }
             sonneIst += Mathf.DeltaAngle(sonneIst, sonneZiel) * (1f - Mathf.Exp(-1.6f * dt));
             finsterIst = Mathf.MoveTowards(finsterIst, finsterZiel, dt / 2.2f);
             if (nachtStoff != null)
@@ -420,7 +423,7 @@ namespace Spiele.Meridian
                 if (n != nachtRegler)
                 {
                     nachtRegler = n;
-                    foreach (Material m in new[] { nachtStoff, nachtVoll }) { m.SetFloat("_Dichte", 0.74f * n); m.SetFloat("_Stadt", Stadtlicht * n); }
+                    foreach (Material m in new[] { nachtStoff, nachtVoll }) { m.SetFloat("_Dichte", 0.56f * n); m.SetFloat("_Stadt", Stadtlicht * n); }
                 }
             }
             Katalog kat = Katalog.Da;

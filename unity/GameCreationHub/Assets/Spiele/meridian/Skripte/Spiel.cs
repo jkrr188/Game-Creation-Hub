@@ -45,8 +45,8 @@ namespace Spiele.Meridian
         Spielstand gezeigt;
         readonly Zufall botZufall = new Zufall(77);
 
-        static string Datei => Path.Combine(Application.persistentDataPath, MeridianProbe.Ordner != null ? "meridian-probe.json" : "meridian.json");
-        static string ParteiDatei => Path.Combine(Application.persistentDataPath, MeridianProbe.Ordner != null ? "meridian-partie-probe.json" : "meridian-partie.json");
+        static string Datei => Path.Combine(Application.persistentDataPath, MeridianProbe.Ordner != null ? "meridian" + MeridianProbe.Anhang + ".json" : "meridian.json");
+        static string ParteiDatei => Path.Combine(Application.persistentDataPath, MeridianProbe.Ordner != null ? "meridian-partie" + MeridianProbe.Anhang + ".json" : "meridian-partie.json");
 
         /// <summary>Tempo der Filme. Gehaltene Leertaste spult Computerzüge vor.</summary>
         float Tempo
@@ -89,6 +89,7 @@ namespace Spiele.Meridian
             partie = Lies<Partie>(ParteiDatei) ?? new Partie();
             erde.Bereit();
             Blick.NachBild += LegeMarken;
+            Stil.Schalter.Gewechselt += MeldeStil;
             Klang.Musik(1);
             Titelbild();
             // Neuladen mit F8: Die Partie wird nach jeder Tat gesichert, es genügt zu wissen, dass eine lief
@@ -104,7 +105,9 @@ namespace Spiele.Meridian
         }
 
         [Serializable] sealed class Verlauf { public bool lief; }
-        void OnDestroy() { HubPruefung.Beginn -= Autopilot; if (Da == this) Da = null; }
+        void MeldeStil(string stil) { if (imSpiel) ui.Hinweis("Stil: " + Stil.Schalter.Name(stil), false); }
+
+        void OnDestroy() { HubPruefung.Beginn -= Autopilot; Stil.Schalter.Gewechselt -= MeldeStil; if (Da == this) Da = null; }
 
         void Autopilot() { autopilot = true; Beginne(new Partie { wer = new[] { 2, 2, 2, 2 } }, 5); }
 
@@ -154,6 +157,7 @@ namespace Spiele.Meridian
             if (Blick != null) { Blick.Loese(); Blick.Kreise(0f); Blick.frei = true; }
             ui.Schliesse();
             ui.Zeitraffer(null, 0f);
+            erde.sonneWie = null;
             Ansicht(false);
         }
 
@@ -494,6 +498,12 @@ namespace Spiele.Meridian
         void LegeMarken()
         {
             bool an = imSpiel && marken && Stand != null && !Blick.Rollt;
+            // Im Kampf zählen die Münzen mit den Würfeln herunter
+            if (gezeigt != null && letzter != null && schlacht.Laeuft)
+            {
+                if (letzter.von >= 0) gezeigt.gebiete[letzter.von].truppen = schlacht.TruppenAngriff;
+                gezeigt.gebiete[letzter.nach].truppen = schlacht.TruppenAbwehr;
+            }
             ui.Marken(an ? gezeigt ?? Stand : null, MarkenOrt, MarkeDa, Blick.Kamera);
         }
 

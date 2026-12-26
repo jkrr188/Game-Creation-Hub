@@ -225,11 +225,11 @@ namespace Basis.Hub
     public static class HubWeiter { public static Func<object> Sichern; public static bool Hole<T>(out T x) { x = default; return false; } }
     public static class HubPruefung { public static bool Aktiv, Begonnen; public static event Action Beginn; public static void Los() => Beginn?.Invoke(); }
 }
-namespace Stil { public static class Stilprobe { public static bool Aktiv; } }
+namespace Stil { public static class Stilprobe { public static bool Aktiv; } public static class Schalter { public static event Action<string> Gewechselt; public static string Name(string s) => s; public static void Wechsle(string s) => Gewechselt?.Invoke(s); } }
 namespace Spiele.Meridian
 {
     using UnityEngine;
-    public sealed class MeridianProbe : MonoBehaviour { public static string Ordner; }
+    public sealed class MeridianProbe : MonoBehaviour { public static string Ordner; public static string Anhang => "-probe"; }
     public static class Klang { public static readonly Dictionary<Ton, int> gespielt = new(); public static void Spiel(Ton t, float laut = 1f, Vector3? ort = null) { gespielt[t] = gespielt.GetValueOrDefault(t) + 1; if (ort.HasValue && !ort.Value.Heil) throw new Exception("Ton ohne Ort"); } public static void Musik(int s) { } public static float LautMusik = .6f, LautTon = .8f; }
     /// <summary>Merkt sich nur, was wo gezeigt würde.</summary>
     public static class Effekt
