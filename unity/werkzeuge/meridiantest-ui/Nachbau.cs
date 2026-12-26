@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 
+#if !LAUF // meridiantest-lauf bringt seinen eigenen, bewegten Nachbau mit (Motor.cs)
 namespace UnityEngine
 {
     public class RuntimeInitializeOnLoadMethodAttribute : Attribute { public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType t) { } }
@@ -36,6 +37,7 @@ namespace UnityEngine
     public class Camera { public Func<Vector3, Vector3> Bild; public Vector3 WorldToViewportPoint(Vector3 p) => Bild(p); }
 }
 namespace UnityEngine.EventSystems { public class EventSystem { } public class StandaloneInputModule { } }
+#endif
 
 namespace UnityEngine.UIElements
 {
@@ -96,11 +98,17 @@ namespace UnityEngine.UIElements
     public class ScrollView : VisualElement { public ScrollView(ScrollViewMode m) { style.werte["overflow"] = "hidden"; } public ScrollerVisibility horizontalScrollerVisibility; public Scroller verticalScroller = new Scroller(); }
     public class ThemeStyleSheet { }
     public class PanelSettings : ScriptableObject { public ThemeStyleSheet themeStyleSheet; public PanelScaleMode scaleMode; public Vector2Int referenceResolution; public PanelScreenMatchMode screenMatchMode; public float match; }
-    public class UIDocument { public PanelSettings panelSettings; public VisualElement rootVisualElement = new VisualElement(); }
+    public class UIDocument
+#if LAUF
+        : MonoBehaviour
+#endif
+    { public PanelSettings panelSettings; public VisualElement rootVisualElement = new VisualElement(); }
     public static class RuntimePanelUtils { public static float Mass = 1f; public static Vector2 ScreenToPanel(IPanel p, Vector2 v) => new Vector2(v.x / Mass, v.y / Mass); }
 }
 
+#if !LAUF
 namespace Spiele.Meridian
 {
     public static class Klang { public static void Spiel(Ton t, float laut = 1f, UnityEngine.Vector3? ort = null) { } public static float LautMusik = 0.6f, LautTon = 0.8f; }
 }
+#endif

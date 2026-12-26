@@ -1,0 +1,5 @@
+<!-- Lässt den echten Ablauf von Meridian (Erde, Kamera, Armeen, Schlacht, Anzeigen, Spiel) ohne Unity laufen. Aufruf in Los.cs, Bilder mit szene.py. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><RollForward>LatestMajor</RollForward><LangVersion>10.0</LangVersion><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems><InvariantGlobalization>true</InvariantGlobalization><DefineConstants>LAUF</DefineConstants><NoWarn>CS0067;CS0649;CS0414;CS0169;CS8632</NoWarn><S>../../GameCreationHub/Assets/Spiele/meridian/Skripte</S></PropertyGroup>
+  <ItemGroup><Compile Include="Los.cs;Motor.cs;../meridiantest-ui/Nachbau.cs;$(S)/*.cs;$(S)/Regeln/*.cs" Exclude="$(S)/Effekt.cs;$(S)/Klang.cs;$(S)/MeridianProbe.cs"/></ItemGroup>
+</Project>
