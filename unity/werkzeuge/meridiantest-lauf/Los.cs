@@ -154,7 +154,7 @@ static class Los
     static void Szenen(string ziel)
     {
         Directory.CreateDirectory(ziel); Oberflaeche ui = Oberflaeche.Da;
-        Spielstand s = null; for (uint k = 1; k < 1500 && s == null; k++) { Spielstand v = Spiel.Schauwelt(k, 16); if (v.sieger < 0 && v.amZug == 0 && Enumerable.Range(0, 4).All(i => v.Anzahl(i) > 6)) s = v; } // eine Partie, in der noch alle gut im Rennen sind
+        Spielstand s = null; for (uint k = 1; k < 1500 && s == null; k++) { Spielstand v = Spiel.Schauwelt(k, 16); if (v.sieger < 0 && v.amZug == 0 && Enumerable.Range(0, 4).All(i => v.Anzahl(i) > 6)) { s = v; Console.WriteLine("Schauwelt " + k); } } // eine Partie, in der noch alle gut im Rennen sind
         string[] namen = { "Jonas", "Mama", "Papa", "Lena" }; for (int i = 0; i < 4; i++) { s.spieler[i].wer = 0; s.spieler[i].name = namen[i]; } s.sterneZumSieg = 3; s.spieler[0].sterne = 1; s.spieler[2].sterne = 2;
         Laufe(1f); Halte(ziel, "titel");
         spiel.ProbeStand(s); Laufe(3f); Halte(ziel, "spiel");

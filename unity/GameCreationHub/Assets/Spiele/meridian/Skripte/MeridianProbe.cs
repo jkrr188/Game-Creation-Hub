@@ -33,7 +33,7 @@ namespace Spiele.Meridian
             Application.logMessageReceived += (text, spur, art) => { if (art != LogType.Log && art != LogType.Warning) bericht.Add("FEHLER " + text + " | " + (spur ?? "").Split('\n').FirstOrDefault()); };
             yield return Warte(4f);
             ui = Oberflaeche.Da; spiel = Spiel.Da;
-            Spielstand s = Spiel.Schauwelt(11, 26);
+            Spielstand s = Spiel.Schauwelt(2, 16);
             // Die Anzeigen sollen einen Menschen am Zug zeigen
             foreach (Regeln.Spieler p in s.spieler) p.wer = 0;
             s.sterneZumSieg = 3;
