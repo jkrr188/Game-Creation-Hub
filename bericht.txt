@@ -1,0 +1,9 @@
+Titel: 57 Bilder/s, längstes Bild 30 ms, 1920x1080, NVIDIA GeForce RTX 4060 Laptop GPU
+Spielansicht: 63 Bilder/s, längstes Bild 16 ms, 1920x1080, NVIDIA GeForce RTX 4060 Laptop GPU
+Nah: 75 Bilder/s, längstes Bild 14 ms, 1920x1080, NVIDIA GeForce RTX 4060 Laptop GPU
+Karte: 62 Bilder/s, längstes Bild 17 ms, 1920x1080, NVIDIA GeForce RTX 4060 Laptop GPU
+Einrollen: 61 Bilder/s, längstes Bild 75 ms
+Kampf: 63 Bilder/s, längstes Bild 17 ms, 1920x1080, NVIDIA GeForce RTX 4060 Laptop GPU
+Partie vier Menschen: Sieger 0 nach Runde 8, 308 Taten, 29 Wechsel, 14x zurückgenommen, 1x geladen, 113 s
+Partie zwei gegen zwei mit Computern: Sieger 3 nach Runde 4, 75 Taten, 16 Wechsel, 2x zurückgenommen, 1x geladen, 80 s
+Partie sechs Spieler: Sieger 0 nach Runde 12, 220 Taten, 67 Wechsel, 8x zurückgenommen, 1x geladen, 198 s

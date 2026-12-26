@@ -1,0 +1,11 @@
+Gebaut (329 s). Die Szene Assets/Spiele/meridian/Erzeugt/Meridian.unity ist gebaut. Das Spiel ist gebaut (472 MB).
+Bildrate 77.0999984741211 fps, p95 13.680000305175781 ms. Fehler im Spiel: keine
+Bilder (mit Read ansehen):
+.spielwerk/unity/fotos/meridian/start.jpg
+.spielwerk/unity/fotos/meridian/spiel.jpg
+.spielwerk/unity/fotos/meridian/mitte.jpg
+.spielwerk/unity/fotos/meridian/foto-globus.jpg
+.spielwerk/unity/fotos/meridian/foto-globus-nah.jpg
+.spielwerk/unity/fotos/meridian/foto-sternwarte.jpg
+Bauen und Hub-Prüfung: 358 s
+Probe: Ende 0, 531 s

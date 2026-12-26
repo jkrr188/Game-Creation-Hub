@@ -1,0 +1,79 @@
+{
+    "ok": true,
+    "szene": "Meridian",
+    "ladeSek": 0.5899999737739563,
+    "fps": 77.0999984741211,
+    "p95ms": 13.680000305175782,
+    "fehler": [],
+    "warnungen": 0,
+    "bilder": [
+        {
+            "name": "start",
+            "datei": "start.jpg"
+        },
+        {
+            "name": "spiel",
+            "datei": "spiel.jpg"
+        },
+        {
+            "name": "mitte",
+            "datei": "mitte.jpg"
+        },
+        {
+            "name": "foto-globus",
+            "datei": "foto-globus.jpg"
+        },
+        {
+            "name": "foto-globus-nah",
+            "datei": "foto-globus-nah.jpg"
+        },
+        {
+            "name": "foto-sternwarte",
+            "datei": "foto-sternwarte.jpg"
+        }
+    ],
+    "pixel": [
+        {
+            "name": "start",
+            "sd": 88.41999816894531,
+            "dunkel": 0.14579999446868897,
+            "weiss": 0.0,
+            "farben": 162
+        },
+        {
+            "name": "spiel",
+            "sd": 79.54000091552735,
+            "dunkel": 0.05959999933838844,
+            "weiss": 0.00039999998989515007,
+            "farben": 248
+        },
+        {
+            "name": "mitte",
+            "sd": 78.97000122070313,
+            "dunkel": 0.031599998474121097,
+            "weiss": 0.0,
+            "farben": 250
+        },
+        {
+            "name": "foto-globus",
+            "sd": 32.70000076293945,
+            "dunkel": 0.18060000240802766,
+            "weiss": 0.0,
+            "farben": 198
+        },
+        {
+            "name": "foto-globus-nah",
+            "sd": 30.389999389648439,
+            "dunkel": 0.3395000100135803,
+            "weiss": 0.0,
+            "farben": 106
+        },
+        {
+            "name": "foto-sternwarte",
+            "sd": 27.709999084472658,
+            "dunkel": 0.3767000138759613,
+            "weiss": 0.0,
+            "farben": 184
+        }
+    ]
+}
