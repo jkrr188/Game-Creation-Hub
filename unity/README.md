@@ -13,7 +13,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 | Schrott-Derby | `Assets/Spiele/schrott-derby` | `Derby.DerbyBau.Bauen` | Wellen, Boss, drei Kameras, in Unity geprüft (67 Bilder/s) |
 | Sternensprung | `Assets/Spiele/sternensprung` | `Sternensprung.SternBau.Bauen` | vier Level, in Unity geprüft (140 Bilder/s) |
 | Inselreiche | `Assets/Spiele/inselreiche` | Hub → Bauen (Bauplan) | Brettspiel für zwei Teams an einem Laptop, ganze Partie spielbar |
-| Meridian | `Assets/Spiele/meridian` | Hub → Bauen (Bauplan) | Kampf um die Welt auf einem Globus, 2 bis 6 Spieler; ohne Unity durchgespielt, der erste Lauf in Unity steht aus |
+| Meridian | `Assets/Spiele/meridian` | Hub → Bauen (Bauplan) | Kampf um die Welt auf einem Globus, 2 bis 6 Spieler; in Unity geprüft (57 bis 75 Bilder/s, drei ganze Partien), Klang noch nicht angehört |
 
 ## Zum ersten Mal öffnen
 1. Projekt in Unity öffnen (`Add project from disk`). Der erste Import dauert ein paar Minuten.

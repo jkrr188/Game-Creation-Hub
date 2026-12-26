@@ -42,7 +42,7 @@ namespace Spiele.Meridian
             var stil = StilBau.Baue(null, kamera, "meridian", "realistisch", "retro", "neon", "comic");
             stil.neon = new Vector4(.4f, 1f, 0f, 0f);
             stil.dunst = new Vector4(60f, 160f, 0f, 1f); // im Saal gibt es keinen Dunst
-            stil.hinweisImMenue = false; // die Maus ist hier immer zu sehen
+            stil.hinweisZeigen = false; // links und rechts stehen Tafeln, Spiel.cs meldet den Stil selbst
 
             Bau.FotoPunkt("Globus", new Vector3(0f, 0f, -15.2f), Vector3.zero, 40f);
             Bau.FotoPunkt("Globus nah", new Vector3(1.6f, -2.6f, -8.4f), new Vector3(0f, 0.8f, -4.6f), 40f);

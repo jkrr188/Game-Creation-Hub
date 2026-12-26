@@ -215,7 +215,7 @@
 .weicht > .geheimteil { display: none; }
 .weicht > .postentafel { display: none; }
 .tatkarte > .mengenja { margin-top: 12px; }
-.flach .geheimteil { width: auto; }
+.flach .geheimteil { width: 340px; align-self: flex-end; }
 
 
 /* ---------- Phasenleiste ---------- */

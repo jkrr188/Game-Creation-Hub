@@ -511,7 +511,7 @@ namespace Spiele.Meridian.Regeln
             if (lage == Weltlage.Vulkan)
             {
                 Gebiet g = gebiete[lageOrt[0]]; int weg = g.truppen / 2; g.truppen -= weg;
-                Melde(new Ereignis { was = Was.Vulkanausbruch, gebiet = lageOrt[0], anzahl = weg, gegner = g.besitzer, text = "Der Vulkan in " + Welt.Name(lageOrt[0]) + " bricht aus" + (weg > 0 ? ", " + weg + (weg == 1 ? " Truppe" : " Truppen") + " verloren" : "") });
+                Melde(new Ereignis { was = Was.Vulkanausbruch, gebiet = lageOrt[0], anzahl = weg, gegner = g.besitzer, text = "Vulkanausbruch: " + Welt.Name(lageOrt[0]) + (weg > 0 ? " verliert " + weg + (weg == 1 ? " Truppe" : " Truppen") : " hatte Glück, alle Truppen stehen noch") });
             }
         }
 

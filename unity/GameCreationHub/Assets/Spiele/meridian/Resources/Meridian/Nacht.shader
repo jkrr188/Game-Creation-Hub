@@ -6,7 +6,7 @@ Shader "Meridian/Nacht"
     {
         _Staedte("Stadtlichter", 2D) = "black" {}
         _Sonne("Länge der Sonne (Grad)", Float) = 0 _Finster("Überall Nacht", Range(0, 1)) = 0
-        _Dichte("Deckkraft der Nacht", Range(0, 1)) = .74 _Blau("Nachthimmel (Nits)", Float) = 2.4 _Stadt("Stadtlichter (Nits)", Float) = 120
+        _Dichte("Deckkraft der Nacht", Range(0, 1)) = .56 _Blau("Nachthimmel (Nits)", Float) = 4 _Stadt("Stadtlichter (Nits)", Float) = 120
     }
     HLSLINCLUDE
     #pragma target 4.5

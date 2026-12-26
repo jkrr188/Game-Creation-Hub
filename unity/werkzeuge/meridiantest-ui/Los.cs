@@ -124,7 +124,7 @@ static class Los
         Klick("Fertig");
         Klick("Einstellungen"); Uhr(0.1f); Halte("15-einstellungen", "raum"); Klick("Fertig");
 
-        string[] vier = { "Anna", "Jonathan", "Papa", "Mama" }, sechs = { "Anna", "Maximilian Ann", "Papa", "Grossmutter Mi", "", "Onyx" };
+        string[] vier = { "Anna", "Sebastian", "Papa", "Mama" }, sechs = { "Anna", "Maximilian Ann", "Papa", "Grossmutter Mi", "", "Onyx" };
         // Übergabe und Geheimrunde
         Spielstand s = Spielstand.Neu(12, vier, new[] { 0, 0, 0, 0 }, false, 3, true, true, out _);
         o.Schliesse();

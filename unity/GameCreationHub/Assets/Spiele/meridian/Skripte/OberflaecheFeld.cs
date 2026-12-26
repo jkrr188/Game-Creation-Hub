@@ -504,7 +504,7 @@ namespace Spiele.Meridian
             for (int i = 0; i < 3; i++)
             {
                 Faerbe(phasen[i], i == p && s.sieger < 0 ? s.amZug : -2);
-                Klasse(phasen[i], "jetzt", i == p);
+                Klasse(phasen[i], "jetzt", i == p && s.sieger < 0);
                 Zeige(phasenZahl[i], i >= p);
                 Zeige(phasenHaken[i], i < p);
             }

@@ -21,15 +21,16 @@ namespace Spiele.Meridian
             Fertig(katalog.land);
 
             // Lackiertes Papier wie auf alten Globen: glatt mit Klarlack, die Lichter der Sternwarte spiegeln sich
-            katalog.meer = Bau.Farbe("Meer", Color.white, 0.62f);
+            katalog.meer = Bau.Farbe("Meer", Color.white, 0.55f);
             katalog.meer.SetTexture("_BaseColorMap", meer);
-            katalog.meer.SetFloat("_CoatMask", 0.45f);
+            katalog.meer.SetColor("_BaseColor", new Color(1.25f, 1.25f, 1.25f)); // das Bild ist dunkel, heller als 1 bleibt weit unter Weiß
+            katalog.meer.SetFloat("_CoatMask", 0.18f);
             Fertig(katalog.meer);
 
             katalog.kante = Bau.Farbe("Plattenrand", new Color(0.24f, 0.185f, 0.13f), 0.45f);
 
             katalog.nacht = EigenesMaterial("Nacht", "Meridian/Nacht");
-            if (katalog.nacht != null) katalog.nacht.SetTexture("_Staedte", staedte);
+            if (katalog.nacht != null) { katalog.nacht.SetTexture("_Staedte", staedte); katalog.nacht.SetFloat("_Blau", 4f); }
             katalog.band = EigenesMaterial("Band", "Meridian/Band");
             katalog.funken = EigenesMaterial("Funken", "Meridian/Funken");
             katalog.wirbel = EigenesMaterial("Wirbel", "Meridian/Wirbel");

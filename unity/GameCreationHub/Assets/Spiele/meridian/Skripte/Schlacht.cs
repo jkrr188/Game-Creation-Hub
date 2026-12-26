@@ -41,6 +41,9 @@ namespace Spiele.Meridian
         // Laufende Schlacht
         Ereignis e;
         int nummer, verbucht, truppenAn, truppenAb;
+        /// <summary>So viele stehen nach den bisher gezeigten Würfen noch.</summary>
+        public int TruppenAngriff => Mathf.Max(0, truppenAn);
+        public int TruppenAbwehr => Mathf.Max(0, truppenAb);
         float tempo, uebrig, letzteExplosion, letzterTon, schussIn, dunkel;
         bool feuer;
         float[] hellAn, hellAb; // Zielhelligkeit je Würfel nach dem Vergleich
