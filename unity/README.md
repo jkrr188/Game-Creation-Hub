@@ -13,6 +13,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 | Schrott-Derby | `Assets/Spiele/schrott-derby` | `Derby.DerbyBau.Bauen` | Wellen, Boss, drei Kameras, in Unity geprüft (67 Bilder/s) |
 | Sternensprung | `Assets/Spiele/sternensprung` | `Sternensprung.SternBau.Bauen` | vier Level, in Unity geprüft (140 Bilder/s) |
 | Inselreiche | `Assets/Spiele/inselreiche` | Hub → Bauen (Bauplan) | Brettspiel für zwei Teams an einem Laptop, ganze Partie spielbar |
+| Meridian | `Assets/Spiele/meridian` | Hub → Bauen (Bauplan) | Kampf um die Welt auf einem Globus, 2 bis 6 Spieler; ohne Unity durchgespielt, der erste Lauf in Unity steht aus |
 
 ## Zum ersten Mal öffnen
 1. Projekt in Unity öffnen (`Add project from disk`). Der erste Import dauert ein paar Minuten.
@@ -62,6 +63,19 @@ Regeln, Aufbau und Look: `docs/superpowers/specs/2026-12-24-inselreiche-design.m
 - Regeln geändert? `dotnet run -c Release --project unity/werkzeuge/inselreiche-test` spielt 3000 Partien Computer gegen Computer. Es muss „GRÜN“ melden, die Mitte soll bei 7 bis 11 Runden liegen.
 - Bilderprobe des fertigen Programms: `-inselProbe <Ordner>`, Auswahl mit `-inselNur titel,spiel,wetter,nah,bauen,kampf,drache,auftritt,ende`. Bildraten und Fehler stehen in `bericht.txt`.
 - Klänge und Wetterbilder rechnen `unity/werkzeuge/inselreiche-klang.py` und `inselreiche-wetter.py`.
+
+## Meridian
+Regeln, Aufbau und Look: `docs/superpowers/specs/2026-12-26-meridian-design.md`, wer was voneinander weiß: `…-meridian-schnittstellen.md`. Alle Zahlen stehen in `Skripte/Regeln/Typen.cs` (Klasse `Zahlen`).
+| Geändert | Probe ohne Unity (`unity/werkzeuge/…`) | Gut, wenn |
+|---|---|---|
+| Regeln, Computergegner | `dotnet run -c Release --project meridiantest` (Tausende Partien) | „GRÜN“ |
+| Ablauf, Erde, Kamera, Armeen | `dotnet run -c Release --project meridiantest-lauf`: spielt ganze Partien mit dem echten Code in einem nachgebauten Unity, auch mit blindem Klicken, Speichern und Zurücknehmen (etwa 1 Minute; `-- partien` oder `-- affe` nur eine Hälfte) | „ALLES GUT“ |
+| Würfel, Schlacht | `dotnet run -c Release --project meridiantest-wurf` | „ALLES GUT“ |
+| Anzeigen | `node meridiantest-ui/bilder.cjs <Ordner> --jpg`: Bilder aller Seiten, meldet abgeschnittene und überlappende Texte | keine Meldung |
+
+- Bilder des ganzen Spiels ohne Unity (braucht `pip install bpy`): die drei Aufrufe oben in `meridiantest-lauf/szene.py`.
+- Bilderprobe des fertigen Programms: `-meridianProbe <Ordner>`, Auswahl mit `-meridianNur titel,auftritt,spiel,nah,karte,angriff,kampf,welt,ende,partie`. Bildraten und Fehler stehen in `bericht.txt`.
+- Erde, Figuren, Klänge und Bilder der Anzeigen rechnen die Skripte in `unity/werkzeuge/meridian/` neu.
 
 ## Ohne Fenster (Unity = Pfad zum Editor, in `unity/GameCreationHub`)
 | Zweck | Häuserkampf | Motocross |

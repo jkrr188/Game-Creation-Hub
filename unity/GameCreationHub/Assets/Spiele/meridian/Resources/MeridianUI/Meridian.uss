@@ -1,0 +1,452 @@
+/* Meridian: Atlaspapier und dunkle Tinte wie die Legende eines Schulatlas. Gradstriche am Rand, Spielerfarben als satte Druckfarben. Maße für 1920 x 1080.
+   letter-spacing zählt Unity in Hundertsteln der Schriftgröße, nicht in Bildpunkten. */
+
+.meridian { position: absolute; left: 0; top: 0; right: 0; bottom: 0; color: rgb(27, 41, 51); font-size: 21px; -unity-font-definition: url("MeridianText.ttf"); }
+.aus { display: none; }
+
+/* ---------- Schrift ---------- */
+.text, .fett, .titel, .kursiv { margin: 0; padding: 0; white-space: nowrap; color: rgb(27, 41, 51); }
+.text { font-size: 21px; -unity-font-definition: url("MeridianText.ttf"); }
+.fett { font-size: 23px; -unity-font-definition: url("MeridianFett.ttf"); }
+.titel { font-size: 21px; letter-spacing: 12px; -unity-font-definition: url("MeridianFett.ttf"); }
+.kursiv { font-size: 28px; -unity-font-definition: url("MeridianKursiv.ttf"); }
+.matt { color: rgb(75, 88, 96); }
+.fehler { color: rgb(168, 50, 31); }
+.umbruch { white-space: normal; }
+.mitte { -unity-text-align: middle-center; }
+.kurz { overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Anordnung ---------- */
+.zeile { flex-direction: row; align-items: center; }
+.spalte { flex-direction: column; }
+.zwischen { justify-content: space-between; }
+.mitte-zeile { justify-content: center; }
+.dehn { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+.bild { background-size: contain; background-position: center; background-repeat: no-repeat; flex-shrink: 0; }
+
+/* ---------- Druckfarben der Spieler ---------- */
+.f0 { background-color: rgb(181, 42, 34); }
+.f1 { background-color: rgb(35, 83, 159); }
+.f2 { background-color: rgb(31, 122, 71); }
+.f3 { background-color: rgb(227, 154, 43); }
+.f4 { background-color: rgb(110, 63, 156); }
+.f5 { background-color: rgb(58, 63, 71); }
+.ffrei { background-color: rgb(228, 217, 189); }
+.fwelt { background-color: rgba(0, 0, 0, 0); }
+.f0 .ton, .f1 .ton, .f2 .ton, .f4 .ton, .f5 .ton { color: rgb(248, 242, 227); -unity-background-image-tint-color: rgb(248, 242, 227); }
+.f3 .ton, .ffrei .ton { color: rgb(27, 41, 51); -unity-background-image-tint-color: rgb(27, 41, 51); }
+.farbfleck { width: 20px; height: 20px; border-width: 1px; border-color: rgb(27, 41, 51); margin-right: 10px; flex-shrink: 0; }
+.farbfleck.fwelt { border-width: 0; }
+.farbfleck.gross { width: 34px; height: 34px; min-height: 34px; margin-right: 14px; }
+
+/* ---------- Blätter ---------- */
+.blatt { background-image: url("Blatt.png"); -unity-slice-left: 60; -unity-slice-right: 60; -unity-slice-top: 60; -unity-slice-bottom: 60; -unity-slice-scale: 0.5px; padding: 22px 28px; }
+.zettel { background-image: url("Zettel.png"); -unity-slice-left: 30; -unity-slice-right: 30; -unity-slice-top: 30; -unity-slice-bottom: 30; -unity-slice-scale: 0.5px; padding: 16px 24px 18px 24px; }
+.bogen { background-image: url("Bogen.png"); -unity-slice-left: 110; -unity-slice-right: 110; -unity-slice-top: 110; -unity-slice-bottom: 110; -unity-slice-scale: 0.5px; }
+.bogeninhalt { flex-grow: 1; padding: 66px 84px 62px 84px; }
+.rand { position: absolute; }
+.randoben { left: 46px; right: 46px; top: 30px; height: 14px; background-image: url("GradOben.png"); background-size: 512px 14px; background-position: left top; background-repeat: repeat-x; }
+.randunten { left: 46px; right: 46px; bottom: 30px; height: 14px; background-image: url("GradUnten.png"); background-size: 512px 14px; background-position: left top; background-repeat: repeat-x; }
+.randlinks { top: 46px; bottom: 46px; left: 30px; width: 14px; background-image: url("GradObenHoch.png"); background-size: 14px 512px; background-position: left top; background-repeat: repeat-y; }
+.randrechts { top: 46px; bottom: 46px; right: 30px; width: 14px; background-image: url("GradUntenHoch.png"); background-size: 14px 512px; background-position: left top; background-repeat: repeat-y; }
+
+/* ---------- Knöpfe ---------- */
+.knopf { flex-direction: row; align-items: center; justify-content: center; min-height: 60px; padding: 4px 26px; margin: 0; flex-shrink: 0; background-color: rgb(248, 242, 227); border-width: 2px; border-color: rgb(27, 41, 51); border-radius: 3px; transition-property: translate, background-color; transition-duration: 0.1s; }
+.knopf:hover { background-color: rgb(255, 252, 243); border-color: rgb(168, 50, 31); }
+.knopf:active { translate: 0 2px; }
+.knopftext { font-size: 24px; margin: 0; padding: 0; color: rgb(27, 41, 51); -unity-font-definition: url("MeridianFett.ttf"); -unity-text-align: middle-center; white-space: nowrap; }
+.knopficon { width: 28px; height: 28px; margin-right: 12px; -unity-background-image-tint-color: rgb(27, 41, 51); }
+.haupt { background-color: rgb(27, 41, 51); }
+.haupt:hover { background-color: rgb(47, 66, 80); border-color: rgb(27, 41, 51); }
+.haupt > .knopftext { color: rgb(248, 242, 227); }
+.haupt > .knopficon { -unity-background-image-tint-color: rgb(248, 242, 227); }
+.gross { min-height: 76px; }
+.gross > .knopftext { font-size: 28px; }
+.klein { min-height: 54px; padding: 2px 13px; }
+.klein > .knopftext { font-size: 21px; }
+.klein > .knopficon { width: 26px; height: 26px; margin-right: 8px; }
+.winzig { min-height: 44px; padding: 0 14px; margin-left: 10px; }
+.winzig > .knopftext { font-size: 21px; }
+.nackt { min-height: 44px; width: 44px; padding: 0; background-color: rgba(0, 0, 0, 0); border-width: 0; }
+.nackt:hover { background-color: rgba(27, 41, 51, 0.12); }
+.nackt > .knopficon { width: 24px; height: 24px; margin: 0; }
+.rund { width: 48px; min-height: 48px; padding: 0; border-radius: 24px; }
+.rund > .knopftext { font-size: 30px; }
+.gesperrt { opacity: 0.45; }
+.knopf.gewaehlt { background-color: rgb(27, 41, 51); }
+.knopf.gewaehlt > .knopftext { color: rgb(248, 242, 227); }
+.knopf.gewaehlt > .knopficon { -unity-background-image-tint-color: rgb(248, 242, 227); }
+
+.wahlfeld { min-height: 52px; min-width: 60px; padding: 2px 14px; justify-content: center; align-items: center; background-color: rgb(248, 242, 227); border-width: 2px; border-left-width: 0; border-color: rgb(27, 41, 51); transition-property: background-color; transition-duration: 0.1s; }
+.wahlfeld.erstes { border-left-width: 2px; }
+.wahlfeld:hover { background-color: rgb(255, 252, 243); }
+.wahltext { font-size: 22px; -unity-text-align: middle-center; }
+.wahlfeld.an { background-color: rgb(27, 41, 51); }
+.wahlfeld.an > .wahltext { color: rgb(248, 242, 227); }
+
+.schalter { min-height: 62px; margin-top: 12px; }
+.schalterbahn { width: 68px; height: 34px; margin-right: 18px; flex-shrink: 0; border-width: 2px; border-color: rgb(27, 41, 51); background-color: rgb(248, 242, 227); border-radius: 17px; }
+.schalterknauf { position: absolute; left: 4px; top: 4px; width: 22px; height: 22px; border-radius: 11px; background-color: rgb(75, 88, 96); transition-property: left; transition-duration: 0.14s; }
+.schalter.an .schalterbahn { background-color: rgb(27, 41, 51); }
+.schalter.an .schalterknauf { left: 38px; background-color: rgb(248, 242, 227); }
+.schaltertext { margin-top: -4px; }
+
+.regler { margin-top: 4px; }
+.reglerbahn { height: 58px; margin-left: 10px; margin-right: 10px; }
+.reglerstrich { position: absolute; left: 10px; right: 10px; top: 30px; height: 7px; background-color: rgb(248, 242, 227); border-width: 1px; border-color: rgb(27, 41, 51); }
+.reglervoll { position: absolute; left: 0; top: 0; bottom: 0; background-color: rgb(27, 41, 51); }
+.reglerskala { position: absolute; left: 8px; right: 8px; top: 38px; height: 16px; background-size: 100% 100%; }
+.reglerweg { position: absolute; left: 10px; right: 10px; top: 0; height: 58px; }
+.reglerzeiger { position: absolute; top: 2px; width: 24px; height: 30px; margin-left: -12px; }
+
+/* ---------- Spielansicht: Spieler oben ---------- */
+.feld { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.kopfband { position: absolute; left: 0; right: 0; top: 0; height: 100px; background-image: url("LeisteOben.png"); background-size: 100% 100%; }
+.bandgrad { position: absolute; left: 0; right: 0; height: 14px; background-size: 512px 14px; background-position: left top; background-repeat: repeat-x; }
+.bandgradoben { top: 72px; background-image: url("GradOben.png"); }
+.bandgradunten { bottom: 72px; background-image: url("GradUnten.png"); }
+.platzreihe { flex-direction: row; justify-content: center; height: 72px; }
+.platz { flex-direction: row; align-items: center; flex-grow: 1; flex-shrink: 1; flex-basis: 0; max-width: 520px; height: 72px; padding-right: 18px; border-right-width: 1px; border-color: rgba(27, 41, 51, 0.55); transition-property: background-color; transition-duration: 0.3s; }
+.platz.erster { border-left-width: 1px; }
+.platzfarbe { width: 18px; height: 72px; margin-right: 16px; flex-shrink: 0; }
+.platz.dran .platzfarbe { background-color: rgba(0, 0, 0, 0); width: 6px; }
+.platzname { font-size: 26px; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+.platzicon { width: 24px; height: 24px; margin-right: 10px; -unity-background-image-tint-color: rgb(75, 88, 96); }
+.platzzahlen { margin-top: -6px; }
+.platzmini { width: 20px; height: 20px; margin-right: 7px; -unity-background-image-tint-color: rgb(75, 88, 96); }
+.platzzahl { font-size: 22px; margin-right: 20px; }
+.platzraus { font-size: 21px; margin-top: -6px; }
+.platzstern { flex-shrink: 0; margin-left: 8px; }
+.platzsternicon { width: 32px; height: 32px; margin-right: 6px; -unity-background-image-tint-color: rgb(174, 108, 18); }
+.platzsterne { font-size: 38px; }
+.platzsoll { font-size: 22px; margin-top: 8px; }
+.platz.dran .text, .platz.dran .fett { color: rgb(248, 242, 227); }
+.platz.dran .platzsternicon, .platz.dran .platzmini, .platz.dran .platzicon { -unity-background-image-tint-color: rgb(248, 242, 227); }
+.platz.dran.f3 .text, .platz.dran.f3 .fett { color: rgb(27, 41, 51); }
+.platz.dran.f3 .platzsternicon, .platz.dran.f3 .platzmini, .platz.dran.f3 .platzicon { -unity-background-image-tint-color: rgb(27, 41, 51); }
+.platz.raus { opacity: 0.55; }
+.eng .platz { padding-right: 10px; }
+.eng .platzname { font-size: 24px; }
+.eng .platzfarbe { margin-right: 12px; }
+.eng .platzzahl { margin-right: 14px; }
+.eng .platzsterne { font-size: 34px; }
+
+/* ---------- Seitentafeln ---------- */
+.klapp { padding: 15px 32px 22px 32px; }
+.tafelkopf { height: 44px; margin-left: -8px; margin-right: -8px; padding-left: 8px; padding-right: 8px; border-bottom-width: 2px; border-color: rgb(27, 41, 51); margin-top: 4px; }
+.tafelkopf:hover { background-color: rgba(27, 41, 51, 0.08); }
+.tafelicon { width: 24px; height: 24px; margin-right: 12px; }
+.tafeltitel { font-size: 21px; }
+.tafelrechts { font-size: 21px; flex-grow: 1; -unity-text-align: middle-right; margin-left: 12px; margin-right: 10px; }
+.tafelpfeil { width: 18px; height: 18px; rotate: 90deg; transition-property: rotate; transition-duration: 0.15s; }
+.klapp.zu .tafelpfeil { rotate: 0deg; }
+.klapp.zu .tafelinhalt { display: none; }
+.klapp.zu .tafelkopf { border-bottom-width: 0; margin-bottom: -6px; }
+.klapp.zu { width: auto; }
+.klapp.zu .tafelrechts { display: none; }
+.tafelkurz { display: none; }
+.klapp.zu .tafelkurz { display: flex; }
+
+.lagetafel { position: absolute; left: 0; top: 80px; width: 440px; }
+.lagezeile { padding-top: 10px; padding-bottom: 8px; }
+.lagezeile.dann { border-top-width: 1px; border-color: rgba(27, 41, 51, 0.4); }
+.lagerund { width: 62px; height: 62px; margin-right: 16px; align-items: center; justify-content: center; flex-shrink: 0; background-color: rgb(27, 41, 51); }
+.lageicon { width: 46px; height: 46px; }
+.dann .lagerund { background-color: rgba(0, 0, 0, 0); border-width: 2px; border-color: rgb(27, 41, 51); }
+.lagename { font-size: 26px; margin-top: -4px; }
+.dann .lagename { font-size: 23px; margin-top: -6px; }
+.lagetext { margin-top: -4px; }
+.lagewann { font-size: 20px; }
+.tagstreifen { height: 147px; margin-top: 4px; background-size: 100% 100%; overflow: hidden; border-width: 2px; border-color: rgb(27, 41, 51); }
+.nachtteil { position: absolute; top: 0; bottom: 0; width: 100%; background-size: 100% 100%; align-items: center; justify-content: center; transition-property: left; transition-duration: 0.9s; }
+.nachtteil.voll { background-color: rgba(24, 36, 73, 0.8); }
+.nachtmond { width: 32px; height: 32px; }
+.tagsonne { position: absolute; top: 50px; width: 44px; height: 44px; margin-left: -22px; transition-property: left; transition-duration: 0.9s; }
+.nachtsatz { margin-top: 8px; }
+.nachtsatzicon { width: 30px; height: 30px; margin-right: 14px; }
+
+.handtafel { position: absolute; left: 0; bottom: 80px; width: 440px; }
+.handleer { padding-top: 10px; }
+.handkarte { padding: 7px 10px 7px 8px; margin-left: -8px; margin-right: -8px; border-bottom-width: 1px; border-color: rgba(27, 41, 51, 0.4); opacity: 0.55; }
+.handkarte.frei { opacity: 1; }
+.handkarte.frei:hover { background-color: rgba(27, 41, 51, 0.08); }
+.handkarte.gewaehlt, .handkarte.gewaehlt:hover { background-color: rgb(250, 222, 160); opacity: 1; }
+.handbild { width: 54px; height: 54px; margin-right: 14px; align-items: center; justify-content: center; flex-shrink: 0; background-color: rgb(27, 41, 51); }
+.handicon { width: 42px; height: 42px; }
+.handtext { margin-top: -5px; font-size: 20px; }
+.eng .handbild { width: 42px; height: 42px; }
+.eng .handicon { width: 32px; height: 32px; }
+.eng .handkarte { padding-top: 4px; padding-bottom: 4px; }
+.eng .handtext { display: none; }
+.eng .offen .handtext, .eng .gewaehlt .handtext { display: flex; }
+
+.rechts { position: absolute; right: 0; top: 80px; bottom: 80px; width: 440px; align-items: flex-end; }
+.zieltafel { width: 440px; }
+.ziel { padding: 6px 8px; margin-left: -8px; margin-right: -8px; border-bottom-width: 1px; border-color: rgba(27, 41, 51, 0.4); min-height: 70px; }
+.ziel:hover { background-color: rgba(27, 41, 51, 0.08); }
+.zielicon { width: 36px; height: 36px; margin-right: 14px; }
+.zielname { margin-top: -3px; }
+.zielaufgabe { font-size: 20px; margin-top: -5px; }
+.zielliste > .zielaufgabe { margin-top: 10px; font-size: 21px; }
+.zielstand { margin-left: 10px; flex-shrink: 0; }
+.zielist { font-size: 32px; }
+.zielist.voll { color: rgb(24, 98, 56); }
+.zielsoll { font-size: 22px; margin-top: 6px; }
+.geholt .zielname { color: rgb(75, 88, 96); }
+.zielstern { width: 36px; height: 36px; margin-left: 10px; }
+
+.geheimteil { width: 440px; padding-left: 12px; padding-right: 12px; margin-top: -2px; }
+.geheimknopf { min-height: 56px; padding: 2px 18px; }
+.geheimknopf > .knopftext { -unity-text-align: middle-left; font-size: 23px; }
+.geheimblatt { position: absolute; right: 0; bottom: 54px; width: 440px; padding: 26px 30px 26px 30px; }
+.geheimtext { font-size: 29px; margin-top: 8px; margin-bottom: 10px; }
+
+.postentafel { width: 440px; padding: 20px 32px 20px 32px; margin-top: -2px; }
+.postensumme { font-size: 30px; margin-top: -6px; margin-bottom: -6px; }
+.postenreihe { justify-content: space-between; margin-top: 6px; border-top-width: 1px; border-color: rgba(27, 41, 51, 0.4); padding-top: 4px; }
+.posten { align-items: center; }
+.postenzahl { font-size: 28px; margin-bottom: -8px; }
+.postenzahl.null { color: rgb(120, 126, 126); }
+.postenname { font-size: 20px; }
+.werkzeuge { position: absolute; right: 12px; bottom: 16px; }
+.werkzeuge > .knopf { margin-left: 8px; }
+.flach .postentafel { display: none; }
+.weicht > .zieltafel { display: none; }
+.weicht > .geheimteil { display: none; }
+.weicht > .postentafel { display: none; }
+.tatkarte > .mengenja { margin-top: 12px; }
+.flach .geheimteil { width: auto; }
+
+
+/* ---------- Phasenleiste ---------- */
+.fussband { position: absolute; left: 0; right: 0; bottom: 0; height: 100px; background-image: url("LeisteUnten.png"); background-size: 100% 100%; }
+.fussreihe { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; flex-direction: row; align-items: center; }
+.phasenreihe { height: 72px; flex-shrink: 0; }
+.phase { height: 72px; padding-left: 20px; padding-right: 22px; transition-property: background-color; transition-duration: 0.3s; }
+.phasenzahl { width: 36px; height: 36px; margin-right: 12px; border-width: 2px; border-color: rgb(75, 88, 96); border-radius: 18px; color: rgb(75, 88, 96); font-size: 21px; -unity-text-align: middle-center; }
+.phasenhaken { width: 28px; height: 28px; margin-right: 12px; margin-left: 4px; }
+.phasenname { font-size: 24px; color: rgb(75, 88, 96); }
+.phasenpfeil { width: 20px; height: 20px; }
+.phase.jetzt .phasenname { font-size: 27px; color: rgb(248, 242, 227); }
+.phase.jetzt .phasenzahl { color: rgb(248, 242, 227); border-color: rgb(248, 242, 227); }
+.phase.jetzt.f3 .phasenname { color: rgb(27, 41, 51); }
+.phase.jetzt.f3 .phasenzahl { color: rgb(27, 41, 51); border-color: rgb(27, 41, 51); }
+.werkzeug { flex-grow: 1; flex-shrink: 1; flex-basis: 0; padding-left: 26px; padding-right: 20px; }
+.vorratzahl { font-size: 49px; margin-right: 12px; min-width: 62px; -unity-text-align: middle-center; }
+.vorratwort { margin-right: 24px; }
+.jeklick { margin-right: 10px; }
+.schrittfeld { min-width: 58px; padding: 2px 12px; }
+.bunkerknopf { min-height: 52px; padding: 2px 16px; margin-left: 16px; }
+.bunkerknopf > .knopftext { font-size: 22px; }
+.phasentext { font-size: 23px; }
+.nurbild { width: 60px; min-height: 52px; padding: 0; margin-right: 14px; }
+.nurbild > .knopficon { width: 34px; height: 34px; margin: 0; }
+.weiter { width: 300px; min-height: 72px; border-radius: 0; border-width: 0; border-left-width: 2px; padding: 0 20px; }
+.weiter:hover { border-width: 3px; border-color: rgb(248, 242, 227); }
+.weiter > .knopftext { font-size: 29px; }
+.weiter.f0, .weiter.f0:hover { background-color: rgb(181, 42, 34); }
+.weiter.f1, .weiter.f1:hover { background-color: rgb(35, 83, 159); }
+.weiter.f2, .weiter.f2:hover { background-color: rgb(31, 122, 71); }
+.weiter.f3, .weiter.f3:hover { background-color: rgb(227, 154, 43); }
+.weiter.f4, .weiter.f4:hover { background-color: rgb(110, 63, 156); }
+.weiter.f5, .weiter.f5:hover { background-color: rgb(58, 63, 71); }
+.weiter > .knopftext { color: rgb(248, 242, 227); }
+.weiter.f3 > .knopftext { color: rgb(27, 41, 51); }
+.weiter.gesperrt { opacity: 1; background-color: rgb(205, 196, 174); }
+.weiter.gesperrt > .knopftext { color: rgb(75, 88, 96); }
+.weiterpfeil { width: 30px; height: 30px; margin-left: 14px; -unity-background-image-tint-color: rgb(248, 242, 227); }
+.weiter.f3 .weiterpfeil { -unity-background-image-tint-color: rgb(27, 41, 51); }
+.weiter.gesperrt .weiterpfeil { display: none; }
+
+.hinweis { position: absolute; bottom: 106px; left: 50%; translate: -50% 0; font-size: 25px; padding: 18px 34px; margin: 0; color: rgb(27, 41, 51); white-space: nowrap; -unity-font-definition: url("MeridianFett.ttf"); -unity-text-align: middle-center; background-image: url("Zettel.png"); -unity-slice-left: 30; -unity-slice-right: 30; -unity-slice-top: 30; -unity-slice-bottom: 30; -unity-slice-scale: 0.5px; }
+.hinweis.fehler { color: rgb(168, 50, 31); }
+
+/* ---------- Truppenmarken ---------- */
+.marken { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.marke { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.muenze { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; }
+.muenzzahl { position: absolute; left: 0; right: 0; top: 0; bottom: 2px; font-size: 23px; -unity-text-align: middle-center; color: rgb(248, 242, 227); }
+.muenzzahl.dunkel { color: rgb(27, 41, 51); }
+.muenzzahl.lang { font-size: 18px; }
+.abzeichen { position: absolute; width: 26px; height: 26px; }
+.abmond { left: 8px; top: -30px; }
+.abhaupt { left: -33px; top: -30px; }
+.abbunker { left: 10px; top: 5px; }
+.markenwahl { position: absolute; left: -42px; top: -42px; width: 84px; height: 84px; }
+.wahlmarke .muenzzahl { font-size: 25px; }
+
+/* ---------- Gebietskarte ---------- */
+.gebietskarte { position: absolute; width: 396px; }
+.gebietname { font-size: 32px; }
+.gebietkopf { margin-top: 2px; margin-bottom: 6px; padding-bottom: 6px; border-bottom-width: 1px; border-color: rgba(27, 41, 51, 0.5); }
+.gebietzeile { margin-top: 3px; }
+.zeilenicon { width: 26px; height: 26px; margin-right: 12px; }
+
+/* ---------- Angriffs- und Mengenkarte ---------- */
+.tatkarte { position: absolute; right: 0; top: 80px; width: 510px; padding: 26px 36px 26px 36px; }
+.tatkarte.links { right: auto; left: 0; }
+.fensterkopf { min-height: 48px; margin-bottom: 8px; }
+.fenstertitel { font-size: 30px; }
+.seiten { align-items: stretch; margin-top: 4px; }
+.seite { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 156px; align-items: center; justify-content: center; padding: 8px 8px; border-width: 2px; border-color: rgb(27, 41, 51); }
+.seitenort { font-size: 24px; }
+.seitenzahl { font-size: 60px; margin-top: -8px; margin-bottom: -10px; }
+.seitenname { max-width: 170px; }
+.seitenpfeil { width: 40px; margin-left: 10px; margin-right: 10px; }
+.chance { margin-top: 12px; }
+.chancezahl { font-size: 72px; min-width: 176px; margin-right: 14px; margin-top: -10px; margin-bottom: -10px; }
+.chancewort { font-size: 26px; }
+.chancebahn { height: 34px; margin-bottom: 6px; }
+.chancebahn > .reglerstrich { top: 0; left: 0; right: 0; height: 18px; }
+.chancebahn > .reglerskala { top: 17px; left: 0; right: 0; }
+.chancevoll { position: absolute; left: 0; top: 0; bottom: 0; background-color: rgb(27, 41, 51); }
+.grundzeile { padding-top: 5px; padding-bottom: 5px; border-top-width: 1px; border-color: rgba(27, 41, 51, 0.4); }
+.grundzeile .text { margin-top: -5px; }
+.grundicon { width: 40px; height: 40px; margin-right: 16px; }
+.halttext { margin-top: 4px; padding-top: 8px; border-top-width: 1px; border-color: rgba(27, 41, 51, 0.4); }
+.tatknoepfe { margin-top: 12px; margin-bottom: 4px; margin-left: -5px; margin-right: -5px; }
+.tatknoepfe > .knopf { margin-left: 5px; margin-right: 5px; padding-left: 6px; padding-right: 6px; }
+.mengenzahl { font-size: 46px; -unity-text-align: middle-center; margin-top: 6px; }
+
+/* ---------- Fenster ---------- */
+.fenstergrund, .endegrund { position: absolute; left: 0; top: 0; right: 0; bottom: 0; align-items: center; justify-content: center; background-color: rgba(10, 18, 24, 0.62); }
+.fenster { transition-property: scale, opacity; transition-duration: 0.18s; transition-timing-function: ease-out; }
+.kommt { scale: 0.96 0.96; opacity: 0; }
+.endegrund { transition-property: scale, opacity; transition-duration: 0.4s; }
+.fenster .fensterkopf, .aufbau .fensterkopf { margin-bottom: 18px; padding-bottom: 8px; border-bottom-width: 2px; border-color: rgb(27, 41, 51); }
+.fenster .fenstertitel, .aufbau .fenstertitel { font-size: 40px; }
+.menue { width: 620px; }
+.menue .knopf, .einstellungen > .bogeninhalt > .knopf { margin-top: 10px; }
+.menue .nackt, .einstellungen .nackt { margin-top: 0; }
+.einstellungen { width: 760px; }
+.lautkopf { margin-top: 10px; }
+.tastenliste { margin-top: 18px; margin-bottom: 14px; padding-top: 10px; border-top-width: 1px; border-color: rgba(27, 41, 51, 0.5); }
+.tastentitel { font-size: 26px; }
+.tastenzeile { min-height: 34px; }
+.waffenruhe { width: 700px; }
+.gegner { min-height: 68px; margin-top: 10px; padding-left: 22px; padding-right: 22px; border-width: 2px; border-color: rgb(27, 41, 51); }
+.gegner:hover { border-color: rgb(248, 242, 227); }
+.gegnername { font-size: 28px; }
+
+.regeln { width: 1452px; height: 988px; }
+.regelmitte { flex-grow: 1; align-items: flex-start; }
+.regelbild { width: 520px; height: 640px; margin-right: 52px; }
+.absatz { font-size: 25px; margin-bottom: 14px; }
+.regelzeile { align-items: flex-start; padding-top: 10px; padding-bottom: 10px; border-top-width: 1px; border-color: rgba(27, 41, 51, 0.4); }
+.regelicon { width: 46px; height: 46px; margin-right: 22px; margin-top: 6px; }
+.regelname { font-size: 26px; }
+.regelsatz { font-size: 23px; margin-top: -4px; }
+.regelfuss { margin-top: 12px; }
+.regelfuss > .knopf { min-width: 200px; }
+.seitenpunkt { width: 46px; height: 46px; margin-left: 5px; margin-right: 5px; border-radius: 23px; border-width: 2px; border-color: rgb(27, 41, 51); align-items: center; justify-content: center; }
+.seitenpunkt:hover { background-color: rgb(255, 252, 243); }
+.seitenpunkt.an { background-color: rgb(27, 41, 51); }
+.seitenpunkt.an > .seitennummer { color: rgb(248, 242, 227); }
+
+.chronik { position: absolute; right: 0; top: 80px; bottom: 80px; width: 580px; padding: 26px 32px 28px 32px; transition-property: translate; transition-duration: 0.28s; transition-timing-function: ease-out; }
+.chronik.zu { translate: 620px 0; }
+.chronikliste { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+.chronikzeile { flex-shrink: 0; align-items: flex-start; padding: 7px 12px 7px 0; border-top-width: 1px; border-color: rgba(27, 41, 51, 0.3); }
+.chronikzeile.frei:hover { background-color: rgba(27, 41, 51, 0.08); }
+.chronikzeile > .farbfleck { margin-top: 5px; }
+.chronikliste .unity-scroller--vertical { width: 14px; border-width: 0; background-color: rgba(0, 0, 0, 0); }
+.chronikliste .unity-scroller--vertical .unity-base-slider__tracker { background-color: rgba(27, 41, 51, 0.15); border-width: 0; border-radius: 7px; }
+.chronikliste .unity-scroller--vertical .unity-base-slider__dragger { background-color: rgb(75, 88, 96); border-width: 0; border-radius: 7px; width: 14px; left: 0; }
+.chronikliste .unity-scroller--vertical .unity-base-slider__dragger-border { display: none; }
+.chronikliste .unity-repeat-button { display: none; }
+
+/* ---------- Titel und Aufbau ---------- */
+.titelbild { position: absolute; left: 0; top: 0; right: 0; bottom: 0; align-items: center; justify-content: center; }
+.titelblatt { position: absolute; left: 0; top: 0; bottom: 0; width: 600px; background-color: rgb(242, 234, 215); border-right-width: 2px; border-color: rgb(27, 41, 51); }
+.titelrand { position: absolute; top: 0; bottom: 0; right: 0; width: 14px; background-image: url("GradObenHoch.png"); background-size: 14px 512px; background-position: left top; background-repeat: repeat-y; }
+.titelschmuck { position: absolute; left: 0; right: 14px; bottom: 0; height: 420px; overflow: hidden; }
+.titelkugel { position: absolute; left: -120px; top: 86px; width: 1212px; height: 600px; opacity: 0.32; }
+.titeltext { padding: 84px 62px 0 52px; }
+.spielname { font-size: 84px; letter-spacing: 9px; margin-left: -4px; }
+.titelzierde { height: 22px; width: 360px; margin-top: 2px; margin-bottom: 10px; }
+.untertitel { font-size: 29px; }
+.titelknoepfe { margin-top: 44px; }
+.titelknoepfe > .knopf { margin-bottom: 14px; }
+
+.aufbau { width: 1580px; }
+.aufbaumitte { align-items: flex-start; justify-content: space-between; min-height: 590px; }
+.aufbaulinks { width: 860px; }
+.aufbaurechts { width: 488px; }
+.anzahlzeile { min-height: 62px; margin-bottom: 14px; }
+.anzahlzeile > .fett, .aufbaurechts > .fett { font-size: 26px; }
+.platzzeile { height: 78px; border-top-width: 1px; border-color: rgba(27, 41, 51, 0.4); }
+.platzfleck { width: 54px; height: 54px; margin-right: 16px; align-items: center; justify-content: center; border-width: 2px; border-color: rgb(27, 41, 51); }
+.platznummer { font-size: 28px; }
+.platzteam { width: 36px; height: 36px; }
+.werwahl > .wahlfeld { min-width: 96px; padding: 2px 8px; }
+.eingabe { margin: 0 18px 0 0; padding: 0; height: 54px; flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+.eingabe > .unity-base-field__input { margin: 0; padding: 2px 14px; border-width: 0; border-bottom-width: 2px; border-color: rgb(27, 41, 51); border-radius: 0; background-color: rgba(0, 0, 0, 0); color: rgb(27, 41, 51); font-size: 27px; -unity-font-definition: url("MeridianFett.ttf"); -unity-text-align: middle-left; --unity-cursor-color: rgb(27, 41, 51); --unity-selection-color: rgba(227, 154, 43, 0.55); }
+.eingabe:hover > .unity-base-field__input { border-color: rgb(168, 50, 31); }
+.aufbaurechts > .fett { margin-top: 12px; }
+.sternwahl { flex-direction: row; flex-wrap: wrap; margin-top: 8px; margin-bottom: 10px; }
+.sternfeld { width: 50%; min-height: 82px; border-left-width: 2px; border-radius: 0; }
+.wahldazu { font-size: 20px; margin-top: -5px; }
+.teamsatz { margin-top: 18px; margin-bottom: 8px; }
+.aufbaufuss { margin-top: 14px; padding-top: 18px; border-top-width: 2px; border-color: rgb(27, 41, 51); }
+.aufbaufuss > .knopf { min-width: 220px; }
+
+/* ---------- Siegerseite ---------- */
+.endtafel { width: 1580px; }
+.endkopf { height: 210px; flex-direction: row; align-items: center; justify-content: center; overflow: hidden; border-width: 2px; border-color: rgb(27, 41, 51); }
+.endkugeln { position: absolute; left: -40px; top: -270px; width: 1492px; height: 740px; opacity: 0.22; }
+.endname { align-items: center; margin-left: 40px; margin-right: 40px; }
+.endtitel { font-size: 88px; -unity-text-align: middle-center; margin-bottom: -14px; }
+.endtitel.lang { font-size: 66px; }
+.endsatz { font-size: 34px; }
+.endlorbeer { width: 130px; height: 130px; }
+.endgrundtext { font-size: 27px; margin-top: 14px; margin-bottom: 6px; }
+.endzeile { height: 58px; border-bottom-width: 1px; border-color: rgba(27, 41, 51, 0.4); }
+.endspalten { height: 42px; border-bottom-width: 2px; border-color: rgb(27, 41, 51); }
+.gewinner { background-color: rgba(227, 154, 43, 0.22); }
+.endwer { width: 420px; padding-left: 14px; }
+.endspieler { font-size: 27px; margin-right: 12px; }
+.endzelle { flex-grow: 1; flex-shrink: 1; flex-basis: 0; -unity-text-align: middle-center; }
+.endzahl { font-size: 27px; }
+.endstern { width: 28px; height: 28px; margin-right: 8px; }
+.endknoepfe { justify-content: space-between; margin-top: 26px; }
+.endknoepfe > .knopf { min-width: 300px; }
+
+/* ---------- Große Momente ---------- */
+.banner { position: absolute; left: 0; right: 0; top: 34%; align-items: stretch; opacity: 0; scale: 1 0.6; transition-property: opacity, scale; transition-duration: 0.24s; transition-timing-function: ease-out; }
+.banner.da { opacity: 1; scale: 1 1; }
+.bannerblatt { background-color: rgb(242, 234, 215); padding: 24px 160px 30px 160px; min-height: 206px; align-items: center; justify-content: center; }
+.bannergradoben { top: 0; background-image: url("GradOben.png"); }
+.bannergradunten { bottom: 0; background-image: url("GradUnten.png"); }
+.bannerfarbe { width: 220px; height: 10px; margin-bottom: 2px; }
+.bannergross { font-size: 78px; -unity-text-align: middle-center; }
+.bannergross.lang { font-size: 56px; }
+.bannerklein { font-size: 34px; margin-top: -4px; }
+
+.uebergabe { position: absolute; left: 0; top: 0; right: 0; bottom: 0; align-items: center; justify-content: center; opacity: 0; transition-property: opacity; transition-duration: 0.25s; }
+.uebergabe.da { opacity: 1; }
+.uebkugeln { position: absolute; left: 50%; top: 50%; width: 2060px; height: 1020px; translate: -50% -50%; opacity: 0.42; }
+.uebblatt { width: 932px; }
+.uebblatt > .bogeninhalt { align-items: center; padding: 74px 90px 74px 90px; }
+.uebrunde { font-size: 28px; }
+.uebname { font-size: 116px; letter-spacing: 8px; -unity-text-align: middle-center; margin-top: -14px; margin-bottom: -20px; }
+.uebname.lang { font-size: 74px; margin-top: 0; margin-bottom: -4px; }
+.uebdran { font-size: 40px; }
+.uebzierde { width: 360px; height: 22px; margin-top: 18px; margin-bottom: 14px; }
+.uebsatz { font-size: 26px; margin-bottom: 26px; }
+.uebblatt .knopf { min-width: 320px; }
+.uebzeichen { width: 96px; height: 96px; margin-bottom: 14px; }
+.uebauftrag { font-size: 42px; }
+
+.kampfstand { position: absolute; top: 96px; left: 50%; translate: -50% 0; flex-direction: row; align-items: center; }
+.kampfseite { width: 300px; height: 84px; flex-direction: row; align-items: center; justify-content: space-between; padding: 0 20px; border-width: 2px; border-color: rgb(27, 41, 51); }
+.kampfseite.rechte { flex-direction: row-reverse; }
+.kampfname { font-size: 25px; flex-shrink: 1; }
+.kampfzahl { font-size: 58px; margin-left: 12px; margin-right: 12px; transition-property: scale; transition-duration: 0.2s; }
+.kampfzahl.getroffen { scale: 1.35 1.35; }
+.kampfmitte { width: 176px; padding: 12px 12px 14px 12px; align-items: center; margin-left: -6px; margin-right: -6px; }
+.kampfwurf { font-size: 22px; }
+.kampfzeichen { width: 30px; height: 30px; margin-left: 4px; margin-right: 4px; }
+
+.zeitraffer { position: absolute; left: 50%; bottom: 16px; width: 1200px; translate: -50% 0; padding: 26px 44px 22px 44px; }
+.zeittext { font-size: 32px; min-height: 40px; }
+.zeitbahn { height: 58px; margin-top: 4px; }

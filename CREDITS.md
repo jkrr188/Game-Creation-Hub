@@ -186,6 +186,16 @@ Ordner `unity/GameCreationHub/Assets/Spiele/inselreiche/`.
 - Schriften – OFL: IM Fell English SC (Igino Marini), Alegreya Sans (The Alegreya Sans Project Authors, gekürzt und umbenannt in „Insel Text“). Lizenztexte in `Resources/InselUI/`
 - Klänge – CC0: Oculus Audio Pack (Meta), Kenney Casino Audio und Impact Sounds, 80 CC0 RPG SFX (rubberduck), sfx-kit (wyzowl). Musik, Wetter und übrige Klänge: eigene Arbeit (`unity/werkzeuge/inselreiche-klang.py`)
 - Drache, Leuchtturm-Wunder, Drachenberg, Mine, Mühle, Seekarte, Messingring, Icons, Rahmen: eigene Arbeit
+## Unity: Meridian (Brettspiel)
+Ordner `unity/GameCreationHub/Assets/Spiele/meridian/`.
+- Küsten und Ländergrenzen: Natural Earth – gemeinfrei – https://www.naturalearthdata.com
+- Höhen und Meerestiefen: Terrain Tiles auf AWS (Mapzen/Tilezen) – https://registry.opendata.aws/terrain-tiles/ – darin ETOPO1 (NOAA), GMTED2010 und SRTM (USGS/NASA), alle gemeinfrei
+- Weltkarten, Relief, Stadtlichter, Gebietsnetz: daraus gerechnet mit `unity/werkzeuge/meridian/` (`erde.py`, `erdbilder.py`, `gebiete.py`) – eigene Arbeit
+- Klänge – CC0: VSCO 2 Community Edition und VCSL (Versilian Studios), Oculus Audio Pack (Meta), Kenney Casino Audio, Impact Sounds und RPG Audio, CC0-Sammlungen von rubberduck, sfx-kit (wyzowl). Genaue Adressen in `unity/werkzeuge/meridian/klang.py`. Musik und übrige Klänge: eigene Arbeit
+- Schriften – OFL: Jost (The Jost Project Authors) und Libre Caslon Text (The Libre Caslon Text Project Authors), gekürzt und umbenannt in „Meridian Text/Fett/Kursiv“. Lizenztexte in `Resources/MeridianUI/`
+- Soldat: aus `Assets/Basis/Figuren/Modelle/soldat.glb` und `waffen.glb` (gehören zum Projekt, Quellen dort). Ziffern der Gradskala: DejaVu Serif (freie Schrift, nur als Bild)
+- Parkett, Marmor, Schrankholz und Büste aus dem Repertoire (Quellen dort)
+- Alle anderen Figuren, Ring, Sonnenarm, Sternwarte, Sternenkuppel, Icons, Münzen und Rahmen: eigene Arbeit (`figuren.py`, `oberflaeche.py`)
 <!-- repertoire:anfang -->
 ## Unity-Repertoire (`unity/GameCreationHub/Assets/Basis/Repertoire/`)
 Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. Poly Haven (CC0) wird beim Bau geladen, „Eigen“ liegt im Repo.

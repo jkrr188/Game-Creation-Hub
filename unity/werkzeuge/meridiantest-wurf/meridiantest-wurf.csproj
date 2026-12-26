@@ -1,0 +1,5 @@
+<!-- Würfelbahnen und Schlachtplan von Meridian ohne Unity prüfen, Aufruf in Los.cs -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><RollForward>LatestMajor</RollForward><LangVersion>9.0</LangVersion><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems><InvariantGlobalization>true</InvariantGlobalization></PropertyGroup>
+  <ItemGroup><Compile Include="Los.cs"/><Compile Include="Ersatz.cs"/><Compile Include="../../GameCreationHub/Assets/Spiele/meridian/Skripte/Regeln/*.cs"/><Compile Include="../../GameCreationHub/Assets/Spiele/meridian/Skripte/WuerfelBahn.cs"/><Compile Include="../../GameCreationHub/Assets/Spiele/meridian/Skripte/SchlachtPlan.cs"/><Compile Include="../../GameCreationHub/Assets/Spiele/meridian/Skripte/Schlacht.cs"/><Compile Include="../../GameCreationHub/Assets/Spiele/meridian/Skripte/SchlachtLuft.cs"/><Compile Include="../../GameCreationHub/Assets/Spiele/meridian/Skripte/Wuerfel.cs"/></ItemGroup>
+</Project>
