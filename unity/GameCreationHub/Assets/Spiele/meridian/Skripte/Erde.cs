@@ -107,7 +107,7 @@ namespace Spiele.Meridian
         public Vector2 Platz(int gebiet, int nr) { Bereit(); Vector2[] p = stuecke[gebiet].plaetze; return p[Mathf.Clamp(nr, 0, p.Length - 1)]; }
         public int Plaetze(int gebiet) { Bereit(); return stuecke[gebiet].plaetze.Length; }
         /// <summary>Größe der Figuren hier: In engen Gebieten sind sie kleiner. Ohne <see cref="Massstab"/>.</summary>
-        public float Enge(int gebiet) { Bereit(); return Mathf.Clamp(stuecke[gebiet].abstand * Mathf.Deg2Rad * Mass.Radius / 0.30f, 0.72f, 1.05f); }
+        public float Enge(int gebiet) { Bereit(); return Mathf.Clamp(stuecke[gebiet].abstand * Mathf.Deg2Rad * Mass.Radius / 0.26f, 0.82f, 1.4f); }
         /// <summary>Halter des Gebiets: Was daran hängt, hebt sich mit.</summary>
         public Transform Halter(int gebiet) { Bereit(); return stuecke[gebiet].halter; }
 

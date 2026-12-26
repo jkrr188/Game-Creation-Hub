@@ -1,0 +1,8 @@
+{
+  "title": "Meridian",
+  "pitch": "Kampf um die Welt auf einem Globus, den man dreht und zur Karte ausrollt: Hauptstadt halten, geheimes Ziel erfüllen, die Nacht und den Weg über die Pole nutzen. 2 bis 6 Spieler, Menschen oder Computer.",
+  "genre": "Brettspiel",
+  "szene": "Assets/Spiele/meridian/Erzeugt/Meridian.unity",
+  "bild": "vorschau.jpg",
+  "tasten": [["Maus", "Gebiete und Karten anklicken"], ["Ziehen, Pfeiltasten", "Globus drehen"], ["Mausrad", "näher, weiter"], ["M", "Globus zur Karte ausrollen und zurück"], ["Leertaste", "weiter, Computerzüge vorspulen"], ["1 2 3", "wie viele Truppen je Klick"], ["Z", "zurücknehmen"], ["C", "Chronik"], ["T", "Stil: Realistisch, Retro, Neon, Comic"], ["Esc", "abbrechen, Menü"]]
+}

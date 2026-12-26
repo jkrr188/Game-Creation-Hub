@@ -499,11 +499,12 @@ namespace Spiele.Meridian
 
         bool MarkeDa(int g) => erde.Zugewandt(g) > 0.2f;
 
-        /// <summary>Etwas südlich der Figuren, damit die Münze sie nicht verdeckt.</summary>
+        /// <summary>Südlich der Figuren, damit die Münze sie nicht verdeckt. Die Münze ist auf dem Bildschirm immer gleich groß, von weitem muss sie deshalb weiter weg.</summary>
         Vector3 MarkenOrt(int g)
         {
             Vector2 p = erde.Platz(g, 0);
-            erde.Lage(p.x, Mathf.Max(-89f, p.y - 2.1f), 0.12f, out Vector3 ort, out _);
+            float weit = Mathf.Min(3.7f, 0.8f + 0.26f * Vector3.Distance(Blick.transform.position, erde.Ort(g)));
+            erde.Lage(p.x, Mathf.Max(-89f, p.y - weit), 0.05f, out Vector3 ort, out _);
             return ort;
         }
 

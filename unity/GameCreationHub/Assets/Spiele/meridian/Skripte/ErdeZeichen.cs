@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Basis.Hub;
 using Spiele.Meridian.Regeln;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -18,6 +19,9 @@ namespace Spiele.Meridian
         sealed class Umriss { public Band band; public Color farbe; public float nits, blitz; public Color blitzFarbe; }
 
         Material nachtStoff, nachtVoll;
+        /// <summary>Helligkeit der Stadtlichter in Nits. Weiß liegt bei etwa 80.</summary>
+        const float Stadtlicht = 120f;
+        float nachtRegler = -1f, lichtRegler = -1f, hauptVoll, randVoll;
         MaterialPropertyBlock block;
         Band[] seeband;
         Band grenzen;
@@ -58,7 +62,7 @@ namespace Spiele.Meridian
                 GameObject v = Instantiate(k.vulkan, stuecke[g].halter);
                 v.name = "Vulkan"; v.SetActive(true);
                 var o = new Vector2(WeltDaten.VulkanOrt[i * 2], WeltDaten.VulkanOrt[i * 2 + 1]);
-                Klebe(v.transform, o.x, o.y, Boden(o) - 0.012f, i * 47f, 14f);
+                Klebe(v.transform, o.x, o.y, Boden(o) - 0.012f, i * 47f, 14f, 0.6f);
                 stuecke[g].vulkan = v.transform;
             }
             var p = new GameObject("Pfeil");
@@ -354,7 +358,7 @@ namespace Spiele.Meridian
         {
             Bereit();
             Transform v = stuecke[gebiet].vulkan;
-            ort = v == null ? Ort(gebiet) : v.position + v.up * (0.29f * Massstab);
+            ort = v == null ? Ort(gebiet) : v.position + v.up * (0.29f * v.localScale.y);
             oben = v == null ? Oben(gebiet) : v.up;
             return v != null;
         }
@@ -412,6 +416,21 @@ namespace Spiele.Meridian
             {
                 nachtStoff.SetFloat(Sonne, sonneIst); nachtStoff.SetFloat(Finster, finsterIst);
                 nachtVoll.SetFloat(Sonne, sonneIst);
+                float n = Mathf.Clamp(HubWerte.Zahl("nacht", 1f), 0f, 1.3f);
+                if (n != nachtRegler)
+                {
+                    nachtRegler = n;
+                    foreach (Material m in new[] { nachtStoff, nachtVoll }) { m.SetFloat("_Dichte", 0.74f * n); m.SetFloat("_Stadt", Stadtlicht * n); }
+                }
+            }
+            Katalog kat = Katalog.Da;
+            float hell = Mathf.Max(0f, HubWerte.Zahl("licht", 1f));
+            if (hell != lichtRegler)
+            {
+                if (lichtRegler < 0f) { hauptVoll = kat.hauptlicht == null ? 0f : kat.hauptlicht.intensity; randVoll = kat.randlicht == null ? 0f : kat.randlicht.intensity; }
+                lichtRegler = hell;
+                if (kat.hauptlicht != null) kat.hauptlicht.intensity = hauptVoll * hell;
+                if (kat.randlicht != null) kat.randlicht.intensity = randVoll * hell;
             }
             for (int i = 0; i < stuerme.Count; i++)
             {

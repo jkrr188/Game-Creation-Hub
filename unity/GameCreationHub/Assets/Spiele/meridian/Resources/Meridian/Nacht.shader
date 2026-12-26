@@ -6,7 +6,7 @@ Shader "Meridian/Nacht"
     {
         _Staedte("Stadtlichter", 2D) = "black" {}
         _Sonne("Länge der Sonne (Grad)", Float) = 0 _Finster("Überall Nacht", Range(0, 1)) = 0
-        _Dichte("Deckkraft der Nacht", Range(0, 1)) = .74 _Blau("Nachthimmel (Nits)", Float) = 2.4 _Stadt("Stadtlichter (Nits)", Float) = 330
+        _Dichte("Deckkraft der Nacht", Range(0, 1)) = .74 _Blau("Nachthimmel (Nits)", Float) = 2.4 _Stadt("Stadtlichter (Nits)", Float) = 120
     }
     HLSLINCLUDE
     #pragma target 4.5
@@ -23,8 +23,8 @@ Shader "Meridian/Nacht"
         float hoch = cos(b) * cos(l); // Höhe der Sonne: 1 = im Zenit, 0 = am Horizont
         float dunkel = max(smoothstep(.09, -.13, hoch), _Finster), rand = exp(-hoch * hoch * 130) * (1 - _Finster);
         float3 stadt = SAMPLE_TEXTURE2D(_Staedte, sampler_Staedte, i.uv).rgb;
-        stadt = stadt * stadt * float3(1, .74, .42) * smoothstep(.35, 1, dunkel) * _Stadt;
-        float3 licht = float3(.16, .30, 1) * _Blau * dunkel + float3(1, .42, .14) * rand * 7 + stadt;
+        stadt = stadt * stadt * stadt * float3(1, .60, .26) * smoothstep(.35, 1, dunkel) * _Stadt;
+        float3 licht = float3(.16, .30, 1) * _Blau * dunkel + float3(1, .42, .14) * rand * 4 + stadt;
         return float4(licht * GetCurrentExposureMultiplier(), dunkel * _Dichte);
     }
     ENDHLSL

@@ -153,7 +153,7 @@ namespace UnityEngine
     }
     public class MaterialPropertyBlock { public Dictionary<int, object> w = new(); public void Clear() => w.Clear(); public void SetColor(int i, Color c) => w[i] = c; public void SetFloat(int i, float c) => w[i] = c; public void SetVector(int i, Vector4 c) => w[i] = c; }
     public static class Shader { public static readonly List<string> namen = new(); public static int PropertyToID(string s) { int i = namen.IndexOf(s); if (i < 0) { i = namen.Count; namen.Add(s); } return i; } }
-    public class Light : Component { }
+    public class Light : Component { public float intensity; }
     public struct Ray { public Vector3 origin, direction; }
     public class Camera : Component
     {

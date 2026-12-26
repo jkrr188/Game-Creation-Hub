@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using Basis.Hub;
 using Spiele.Meridian.Regeln;
 using UnityEngine;
 
@@ -226,7 +227,7 @@ namespace Spiele.Meridian
             Vector2 o = Erde.Da.Platz(g, f.platz);
             float dreh = f.art == Hauptstadt || f.art == Bunker ? 180f : 180f + (Mathf.Repeat(g * 37.7f + f.platz * 61.3f, 70f) - 35f);
             Erde.Da.Stelle(o.x, o.y, Erde.Da.Boden(o) - (f.art == Hauptstadt ? 0.025f : 0.012f), dreh, f.art == Hauptstadt || f.art == Bunker ? Neigung * 0.7f : Neigung, out Vector3 p, out Quaternion q);
-            float hub = 0f, gr = Erde.Da.Massstab * Erde.Da.Enge(g);
+            float hub = 0f, gr = Erde.Da.Massstab * Erde.Da.Enge(g) * Mathf.Clamp(HubWerte.Zahl("figuren", 1f), 0.5f, 1.6f);
             if (f.da < 1f)
             {
                 // Fällt von oben auf seinen Platz und federt kurz nach

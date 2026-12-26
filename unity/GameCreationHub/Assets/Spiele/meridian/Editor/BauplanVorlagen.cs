@@ -38,7 +38,7 @@ namespace Spiele.Meridian
             plaetze["Elfenbein"] = Bau.Material("Elfenbein Figur", "Texturen/figuren", 1f, 0.8f, 1f, 0f, new Color(0.92f, 0.86f, 0.74f));
             plaetze["Basalt"] = Bau.Material("Basalt Figur", "Texturen/figuren", 1f, 0.4f, 1f, 0f, new Color(0.34f, 0.30f, 0.28f));
             plaetze["Licht"] = Bau.Farbe("Fensterlicht", new Color(1f, 0.74f, 0.42f), 0.4f, 0f, 260f);
-            plaetze["Lava"] = Bau.Farbe("Lava", new Color(1f, 0.34f, 0.08f), 0.3f, 0f, 700f);
+            plaetze["Lava"] = Bau.Farbe("Lava", new Color(1f, 0.26f, 0.05f), 0.3f, 0f, 260f);
             plaetze["Augen"] = Bau.Farbe("Würfelaugen", new Color(0.95f, 0.92f, 0.84f), 0.55f, 0f, 5f);
 
             // Große Teile: Ring, Sonnenarm, Geräte, Schränke. Ihre Bilder liegen in echten Maßen.

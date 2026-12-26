@@ -1038,14 +1038,14 @@ def stoff(name, spieler=0, bild=None):
     if k in bpy.data.materials: return bpy.data.materials[k]
     m = bpy.data.materials.new(k); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']
     if name in ('Licht', 'Lava', 'Sonne'):
-        b.inputs['Emission Color'].default_value = (*{'Licht': (1, .55, .2), 'Lava': (1, .16, .02), 'Sonne': (1, .6, .2)}[name], 1); b.inputs['Emission Strength'].default_value = 5; return m
+        b.inputs['Emission Color'].default_value = (*{'Licht': (1, .55, .2), 'Lava': (1, .05, .004), 'Sonne': (1, .6, .2)}[name], 1); b.inputs['Emission Strength'].default_value = 2.6 if name == 'Lava' else 5; return m
     c = (*lin(SPIELER[spieler]), 0, .34) if name == 'Lack' else FARBE.get(name, (.5, .5, .5, 0, .5))
     b.inputs['Metallic'].default_value = c[3]; b.inputs['Roughness'].default_value = c[4]
     if name == 'Lack': b.inputs['Coat Weight'].default_value = .5; b.inputs['Coat Roughness'].default_value = .1
     if name == 'Skala':
         x = t.nodes.new('ShaderNodeTexImage'); x.image = bpy.data.images.load(ZIEL + '/Texturen/ring/color.jpg', check_existing=True); b.inputs['Metallic'].default_value = 1; b.inputs['Roughness'].default_value = .3
         t.links.new(x.outputs[0], b.inputs['Base Color']); return m
-    if name in ('Augen', 'Mond') or name.startswith('Raum') or name == 'Holz': b.inputs['Base Color'].default_value = (*c[:3], 1); return m
+    if name in ('Augen', 'Mond', 'Holz', 'Pergament') or name.startswith(('Raum', 'Buch')): b.inputs['Base Color'].default_value = (*c[:3], 1); return m
     x = t.nodes.new('ShaderNodeTexImage'); x.image = bpy.data.images.load(ZIEL + '/Texturen/figuren/color.jpg', check_existing=True)
     y = t.nodes.new('ShaderNodeMix'); y.data_type = 'RGBA'; y.blend_type = 'MULTIPLY'; y.inputs[0].default_value = 1; y.inputs[7].default_value = (*c[:3], 1)
     t.links.new(x.outputs[0], y.inputs[6]); t.links.new(y.outputs[2], b.inputs['Base Color'])

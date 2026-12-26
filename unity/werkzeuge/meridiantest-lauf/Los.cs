@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 
 /// <summary>
 /// Spielt ganze Partien durch den echten Ablauf, mit Übergabe, Kampf, Zurücknehmen, Speichern und Laden, und prüft nach jeder Tat, ob Figuren und Farben zum Spielstand passen.
-/// Aufruf: dotnet run -c Release [-- &lt;Ordner&gt;]. Mit Ordner schreibt es dazu feste Szenen als Datei, die szene.py mit Blender zeichnet.
+/// Aufruf: dotnet run -c Release [-- partien | affe | &lt;Ordner&gt;]. Mit Ordner schreibt es dazu feste Szenen als Datei, die szene.py mit Blender zeichnet.
 /// </summary>
 static class Los
 {
@@ -24,13 +24,16 @@ static class Los
         string hier = AppContext.BaseDirectory; while (!Directory.Exists(Path.Combine(hier, "unity/GameCreationHub"))) hier = Path.GetDirectoryName(hier);
         Resources.Ordner = Path.Combine(hier, "unity/GameCreationHub/Assets/Spiele/meridian/Resources"); Directory.CreateDirectory(Application.persistentDataPath);
         foreach (string f in Directory.GetFiles(Application.persistentDataPath)) File.Delete(f);
-        Szene(); var uhr = System.Diagnostics.Stopwatch.StartNew(); Laufe(1f); Console.WriteLine("Aufbau samt erster Sekunde " + uhr.ElapsedMilliseconds + " ms"); spiel = Spiel.Da;
+        Szene(); var uhr = System.Diagnostics.Stopwatch.StartNew(); Laufe(1f); Console.WriteLine("Aufbau samt erster Sekunde " + uhr.ElapsedMilliseconds + " ms"); spiel = Spiel.Da; VisualElement w0 = Oberflaeche.Da.dokument.rootVisualElement.Alle().First(v => v.ClassListContains("meridian")); w0.resolvedStyle.width = 1920; w0.resolvedStyle.height = 1080;
         for (int g = 0; g < Welt.Zahl; g++) { Vector2 p = Erde.Da.Platz(g, 0); Pruefe(Erde.Da.Boden(p) > .04f, "Hauptplatz im Meer: " + Welt.Name(g)); }
-        if (args.Length > 0) { Szenen(args[0]); return; }
+        string nur = args.Length > 0 ? args[0] : ""; if (nur != "" && nur != "partien" && nur != "affe") { Szenen(nur); return; }
         Umkehrung(); Klicks();
-        Oberflaeche.Selbst = true;
-        Partie("vier Menschen", new Partie(), 21); Partie("Teams mit Computern", new Partie { teams = true, wer = new[] { 0, 2, 0, 3 } }, 22); Partie("sechs", new Partie { name = new string[6], wer = new[] { 0, 1, 2, 3, 0, 2 } }, 23); Partie("zwei, flache Karte", new Partie { name = new string[2], wer = new[] { 0, 0 } }, 24, true); Partie("allein gegen drei, Weltherrschaft", new Partie { wer = new[] { 0, 3, 2, 3 }, sterne = 0 }, 25);
-        Oberflaeche.Selbst = false; for (uint i = 1; i <= 4; i++) Affe(i);
+        if (nur != "affe")
+        {
+            Oberflaeche.Selbst = true;
+            Partie("vier Menschen", new Partie(), 21); Partie("Teams mit Computern", new Partie { teams = true, wer = new[] { 0, 2, 0, 3 } }, 22); Partie("sechs", new Partie { name = new string[6], wer = new[] { 0, 1, 2, 3, 0, 2 } }, 23); Partie("zwei, flache Karte", new Partie { name = new string[2], wer = new[] { 0, 0 } }, 24, true); Partie("allein gegen drei, Weltherrschaft", new Partie { wer = new[] { 0, 3, 2, 3 }, sterne = 0 }, 25);
+        }
+        if (nur != "partien") { Oberflaeche.Selbst = false; for (uint i = 1; i <= 4; i++) Affe(i); }
         Console.WriteLine("Töne: " + string.Join(", ", Klang.gespielt.OrderBy(k => k.Key).Select(k => k.Key + " " + k.Value))); Console.WriteLine("Nie zu hören: " + string.Join(", ", Enum.GetValues<Ton>().Where(t => !Klang.gespielt.ContainsKey(t))));
         Console.WriteLine(fehler + Debug.fehler == 0 ? "ALLES GUT" : "ROT: " + (fehler + Debug.fehler) + " Fehler"); Environment.Exit(fehler + Debug.fehler == 0 ? 0 : 1);
     }
@@ -151,7 +154,8 @@ static class Los
     static void Szenen(string ziel)
     {
         Directory.CreateDirectory(ziel); Oberflaeche ui = Oberflaeche.Da;
-        Spielstand s = Spiel.Schauwelt(11, 26); string[] namen = { "Jonas", "Mama", "Papa", "Lena" }; for (int i = 0; i < 4; i++) { s.spieler[i].wer = 0; s.spieler[i].name = namen[i]; } s.sterneZumSieg = 3; s.spieler[0].sterne = 1; s.spieler[2].sterne = 2;
+        Spielstand s = null; for (uint k = 1; k < 1500 && s == null; k++) { Spielstand v = Spiel.Schauwelt(k, 16); if (v.sieger < 0 && v.amZug == 0 && Enumerable.Range(0, 4).All(i => v.Anzahl(i) > 6)) s = v; } // eine Partie, in der noch alle gut im Rennen sind
+        string[] namen = { "Jonas", "Mama", "Papa", "Lena" }; for (int i = 0; i < 4; i++) { s.spieler[i].wer = 0; s.spieler[i].name = namen[i]; } s.sterneZumSieg = 3; s.spieler[0].sterne = 1; s.spieler[2].sterne = 2;
         Laufe(1f); Halte(ziel, "titel");
         spiel.ProbeStand(s); Laufe(3f); Halte(ziel, "spiel");
         spiel.Blick.Blick(Erde.Da.Platz(Welt.Finde("mitteleuropa"), 0), 1f); Laufe(3f); Halte(ziel, "nah"); spiel.Blick.Loese();
@@ -159,8 +163,8 @@ static class Los
         spiel.ProbeStand(s); Laufe(1f); spiel.Blick.Rolle(true); Laufe(1.0f); Halte(ziel, "rollt");
         Spielstand a = JsonUtility.FromJson<Spielstand>(JsonUtility.ToJson(s)); a.phase = Phase.Angreifen; a.vorrat = 0; int von = -1, nach = -1; float best = -1;
         foreach (int g in a.Eigene(a.amZug).ToList()) foreach (int x in Welt.Nachbarn[g]) { if (a.Unser(a.amZug, x)) continue; float w = (a.gebiete[x].besitzer >= 0 ? 10 : 0) + (Welt.Weg(g, x) == -1 ? 3 : 0) - Welt.Winkel(g, x) * .1f; if (w > best) { best = w; von = g; nach = x; } }
-        a.gebiete[von].truppen = 14; a.gebiete[nach].truppen = 8; spiel.ProbeStand(a); Laufe(.5f); spiel.Blick.Zeige(Erde.Da.Platz(von, 0)); Laufe(2f); spiel.ProbeKlick(von); Laufe(.7f); spiel.ProbeKlick(nach); Laufe(1f); Halte(ziel, "angriff");
-        spiel.ProbeTat(Aktion.Stuerme(von, nach)); Laufe(2.3f); Halte(ziel, "kampf"); Laufe(1.6f); Halte(ziel, "kampf2");
+        Console.WriteLine($"Angriff von {Welt.Name(von)} ({a.gebiete[von].besitzer}) nach {Welt.Name(nach)} ({a.gebiete[nach].besitzer}), am Zug {a.amZug}, Grund: {a.Grund(Aktion.Stuerme(von, nach))}"); a.gebiete[von].truppen = 14; a.gebiete[nach].truppen = 8; spiel.ProbeStand(a); Laufe(.5f); spiel.Blick.Zeige(Erde.Da.Platz(von, 0)); Laufe(2f); spiel.ProbeKlick(von); Laufe(.7f); spiel.ProbeKlick(nach); Laufe(1f); Halte(ziel, "angriff");
+        spiel.ProbeTat(Aktion.Stuerme(von, nach)); Console.WriteLine("läuft " + Schlacht.Da.Laeuft + " beschäftigt " + spiel.Beschaeftigt); Laufe(2.3f); Halte(ziel, "kampf"); Laufe(1.6f); Halte(ziel, "kampf2");
         a = JsonUtility.FromJson<Spielstand>(JsonUtility.ToJson(s)); a.lage = Weltlage.Sturm; a.lageOrt = new[] { 7, 8 }; a.sonne = 100; spiel.ProbeStand(a); spiel.Blick.Setze(new Vector2(-35, 35), false); Laufe(3f); Halte(ziel, "sturm");
         Console.WriteLine("Szenen in " + ziel + (Resources.Fehlt.Count > 0 ? ", Bilder fehlen: " + string.Join(", ", Resources.Fehlt) : ""));
     }
