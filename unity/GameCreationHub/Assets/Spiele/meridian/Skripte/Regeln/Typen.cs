@@ -132,20 +132,22 @@ namespace Spiele.Meridian.Regeln
     public static class Zahlen
     {
         public static int GebieteJeTruppe = 3, MindestTruppen = 3, HauptstadtTruppen = 1;
-        public static int StartHauptstadt = 5, StartNachbar = 3, StartNachbarn = 2;
-        /// <summary>Freie Gebiete: 1 bis so viele Truppen.</summary>
-        public static int FreiMax = 3;
+        public static int StartHauptstadt = 6, StartNachbar = 3, StartNachbarn = 2;
+        /// <summary>Freie Gebiete: so viele Truppen.</summary>
+        public static int FreiMin = 2, FreiMax = 3;
         public static int BunkerKosten = 3, KartenMax = 5, KartenJeZug = 1;
         public static int NachschubTruppen = 4, SabotageTruppen = 2, EilmarschZuege = 3;
         public static int SternPraemie = 3;
         public static int OffeneZiele = 6;
+        /// <summary>So viele Sterne kann man in einem Zug höchstens holen.</summary>
+        public static int SterneJeZug = 1;
         /// <summary>Grad, die die Nacht je Runde nach Westen wandert.</summary>
         public static float NachtJeRunde = 60f;
         public static int AufstandTruppen = 5;
         /// <summary>Sterne, die ein Team mehr braucht als ein einzelner Spieler.</summary>
         public static int TeamMehr = 1;
         /// <summary>Nach so vielen Runden gewinnt, wer die meisten Sterne, dann die meisten Gebiete hat. 0 = nie.</summary>
-        public static int RundenMax = 30;
+        public static int RundenMax = 20;
 
         /// <summary>Soll je Ziel: bei Einzelspielern nach Spielerzahl, bei Teams mehr.</summary>
         public static int Soll(Ziel z, int spieler, bool teams)
@@ -154,15 +156,15 @@ namespace Spiele.Meridian.Regeln
             {
                 case Ziel.ZweiRegionen: return teams ? 3 : 2;
                 case Ziel.Grossreich: return teams ? 24 : new[] { 22, 22, 22, 19, 17, 15, 14 }[spieler];
-                case Ziel.Blitzzug: return 5;
+                case Ziel.Blitzzug: return 6;
                 case Ziel.Hauptstadtfall: return 1;
                 case Ziel.PolZuPol: return 2;
                 case Ziel.Weltenbummler: return teams ? 9 : 7;
-                case Ziel.Festungsbauer: return teams ? 5 : 3;
-                case Ziel.Nachtjaeger: return 3;
-                case Ziel.Seemacht: return teams ? 17 : 12;
+                case Ziel.Festungsbauer: return teams ? 7 : 5;
+                case Ziel.Nachtjaeger: return 5;
+                case Ziel.Seemacht: return teams ? 20 : 14;
                 case Ziel.Heerfuehrer: return teams ? 60 : 35;
-                case Ziel.Vulkanfuerst: return teams ? 6 : 4;
+                case Ziel.Vulkanfuerst: return teams ? 7 : 5;
                 case Ziel.Goliath: return 7;
                 default: return 1;
             }

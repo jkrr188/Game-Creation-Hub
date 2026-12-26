@@ -79,7 +79,7 @@ namespace Spiele.Meridian.Regeln
             return verlust[lage] = p;
         }
 
-        /// <summary>Sortiert beide Würfe, rechnet den Bonus ein und zählt die Verluste des Angreifers. Verglichen werden so viele Paare, wie die kleinere Seite Würfel hat.</summary>
+        /// <summary>Sortiert beide Würfe, rechnet den Bonus ein und zählt die Verluste des Angreifers. Verglichen werden so viele Paare, wie die kleinere Seite Würfel hat. Gleichstand gewinnt die Verteidigung, bei Nacht im ersten Paar der Angriff.</summary>
         public static int Vergleiche(int[] angriff, int[] abwehr, bool nacht, bool bonus)
         {
             Array.Sort(angriff); Array.Reverse(angriff);
@@ -87,7 +87,7 @@ namespace Spiele.Meridian.Regeln
             if (bonus) abwehr[0]++;
             int v = 0;
             for (int i = 0; i < Math.Min(angriff.Length, abwehr.Length); i++)
-                if (nacht ? angriff[i] < abwehr[i] : angriff[i] <= abwehr[i]) v++;
+                if (nacht && i == 0 ? angriff[i] < abwehr[i] : angriff[i] <= abwehr[i]) v++;
             return v;
         }
 
