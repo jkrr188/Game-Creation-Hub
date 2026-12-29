@@ -100,7 +100,7 @@ namespace UnityEngine.SceneManagement
 
 namespace UnityEngine.InputSystem
 {
-    public enum Key { None, W, A, S, D, E, F, G, Q, R, N, C, P, X, F2, Escape, Enter, NumpadEnter, Space, LeftShift, Backspace, UpArrow, DownArrow, LeftArrow, RightArrow }
+    public enum Key { None, W, A, S, D, E, F, G, Q, R, N, C, P, X, F2, Escape, Enter, NumpadEnter, Space, LeftShift, LeftCtrl, Backspace, UpArrow, DownArrow, LeftArrow, RightArrow }
     public class ButtonControl
     {
         readonly Func<bool> da;
@@ -122,12 +122,12 @@ namespace UnityEngine.InputSystem
         public static Keyboard current;
         public HashSet<Key> unten = new();
         ButtonControl K(Key k) => Taste(() => unten.Contains(k));
-        public readonly ButtonControl wKey, aKey, sKey, dKey, eKey, fKey, gKey, qKey, rKey, nKey, cKey, pKey, xKey, f2Key, escapeKey, enterKey, numpadEnterKey, spaceKey, shiftKey, backspaceKey,
+        public readonly ButtonControl wKey, aKey, sKey, dKey, eKey, fKey, gKey, qKey, rKey, nKey, cKey, pKey, xKey, f2Key, escapeKey, enterKey, numpadEnterKey, spaceKey, shiftKey, ctrlKey, backspaceKey,
             upArrowKey, downArrowKey, leftArrowKey, rightArrowKey, anyKey;
         public Keyboard()
         {
             wKey = K(Key.W); aKey = K(Key.A); sKey = K(Key.S); dKey = K(Key.D); eKey = K(Key.E); fKey = K(Key.F); gKey = K(Key.G); qKey = K(Key.Q); rKey = K(Key.R); nKey = K(Key.N); cKey = K(Key.C); pKey = K(Key.P); xKey = K(Key.X);
-            f2Key = K(Key.F2); escapeKey = K(Key.Escape); enterKey = K(Key.Enter); numpadEnterKey = K(Key.NumpadEnter); spaceKey = K(Key.Space); shiftKey = K(Key.LeftShift); backspaceKey = K(Key.Backspace);
+            f2Key = K(Key.F2); escapeKey = K(Key.Escape); enterKey = K(Key.Enter); numpadEnterKey = K(Key.NumpadEnter); spaceKey = K(Key.Space); shiftKey = K(Key.LeftShift); ctrlKey = K(Key.LeftCtrl); backspaceKey = K(Key.Backspace);
             upArrowKey = K(Key.UpArrow); downArrowKey = K(Key.DownArrow); leftArrowKey = K(Key.LeftArrow); rightArrowKey = K(Key.RightArrow);
             anyKey = Taste(() => unten.Count > 0);
         }
