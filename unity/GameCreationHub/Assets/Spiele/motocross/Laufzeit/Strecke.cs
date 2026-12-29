@@ -34,18 +34,35 @@ public enum MotorArt { Viertakt, Zweitakt, Elektro }
 
 public class Hindernis
 {
-    public string art = "sprung", name; public float ab, anlauf, rampe, h, landeH = -1, welle, schluck = .9f; public int n; public bool voll; // schluck = Anteil der Wellen, den die Federung schluckt
+    public string art = "sprung", name; public float ab, anlauf, rampe, h, landeH = -1, welle, schluck = .9f; public int n, zacken; public bool voll; // zacken = Buckel in der Lücke (1 = Triple), schluck = Anteil der Wellen, den die Federung schluckt
     [NonSerialized] public float bei, v0, theta, vKante, luecke, hang, min, max, s, ende;
-    /// sprung · wellen · whoops · stamm · wurzeln · steine (alle außer dem Sprung: n Stück im Abstand welle) · start
+    /// sprung · wellen · whoops · sand · stamm · wurzeln · steine (alle außer dem Sprung: n Stück im Abstand welle) · start
     public float Laenge => art == "sprung" ? rampe + luecke + hang : art == "start" ? 0 : n * welle;
     /// Liegt etwas Hartes auf der Bahn, das die Räder einzeln trifft?
     public bool Hart => art is "stamm" or "wurzeln" or "steine";
     /// So schnell fährt ein guter Fahrer hier (m/s), und so schnell geht es mit Mut gerade noch
     public float Ruhig => art switch { "whoops" => 18, "stamm" => 10, "wurzeln" => 13, "steine" => 10, _ => 22 };
-    public float Mutig => art switch { "whoops" => 23, "stamm" => 13, "wurzeln" => 17, "steine" => 13, _ => 99 };
+    public float Mutig => art switch { "whoops" => 23, "stamm" => 13, "wurzeln" => 17, "steine" => 13, "wellen" => 24, _ => 99 };
 }
 /// paar = Geraden mit demselben Namen werden gleich lang (sie liegen sich gegenüber, so schließt sich die Runde von selbst); seite = 0 oder 1
-public class Abschnitt { public char art; public float a, r, von, lang; public Hindernis[] teile; public string paar; public int seite; }
+public class Abschnitt
+{
+    public char art; public float a, r, von, lang; public Hindernis[] teile; public string paar; public int seite;
+    /// halbe Fahrbahn auf diesem Stück, 0 = Breite der Strecke. Zwischen zwei Breiten läuft sie über etwa 16 m weich
+    public float breite;
+    /// So viele Meter höher (−: tiefer) endet das Stück als es beginnt, zusätzlich zum Gelände
+    public float steig;
+    /// Querneigung der Kurve: 1 = Anlieger wie üblich, 1,3 = hoher Wall, 0 = flach, negativ = hängt nach außen (Off-Camber)
+    public float neig = 1;
+    /// Freie Strecke nach dem letzten Sprung, 0 = wie überall auf dieser Strecke. Hinter einem hohen Table braucht ein Mensch mehr, um die Kurve noch zu kriegen
+    public float aus;
+    public Abschnitt Aus(float meter) { aus = meter; return this; }
+    public Abschnitt Breit(float halb) { breite = halb; return this; }
+    public Abschnitt Hoch(float meter) { steig = meter; return this; }
+    public Abschnitt Wall(float mal = 1.3f) { neig = mal; return this; }
+    public Abschnitt Flach() { neig = .12f; return this; }
+    public Abschnitt Haengt() { neig = -.3f; return this; }
+}
 public struct Punkt { public float x, z, yaw, k, s; }
 
 /// Strecke = Liste aus Geraden und Kurven. Der Planer (aus src/kit/moto.js übertragen) fährt jede Gerade im Kopf ab und legt
@@ -57,9 +74,21 @@ public class Strecke
     public float x0, z0; public float[,] H, F; // H = sichtbarer Boden, F = was das Fahrwerk davon an den Fahrer weitergibt (Wellen schluckt die Federung)
      public float[] lat; public float[] erde; public int[] nah; public float[] tempo, ecken; // tempo = Ideallinie, ecken = nur für Kurven gebremst (Vollgas auf jeder Geraden)
     public readonly MotorradWerte B = new();
+    /// Wall des Anliegers: beginnt so weit innen und endet so weit außen vom Bahnrand
+    const float WALL_INNEN = 2.8f, WALL_AUSSEN = 1.2f;
 
     static float Weich(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
-    public float KurvenTempo(float r) => .9f * Mathf.Sqrt(r * (B.grip + Mathf.Min(bank, 20 / r) * B.schwerkraft));
+    /// neig = Anteil der üblichen Querneigung, siehe Abschnitt.neig
+    public float KurvenTempo(float r, float neig = 1) => .9f * Mathf.Sqrt(r * (B.grip + Mathf.Min(bank, 20 / r) * neig * B.schwerkraft));
+    /// Halbe Fahrbahn je Punkt. T.lat rechnet sie schon ein: Der Rand liegt überall bei lat = W, egal wie breit die Bahn dort ist
+    public float[] halb;
+    /// Anteil der üblichen Querneigung je Punkt, −0,3 … 1,3
+    public float[] neigAnteil;
+    /// Halbe Fahrbahn bei s. Wer etwas neben die Bahn stellt, nimmt Halb(s) + Abstand statt W + Abstand
+    public float Halb(float s) => HalbBei(Index(s));
+    public float HalbBei(int punkt) => frei ? LinieBei(punkt).Breite : halb[punkt];
+    /// Punkt so viele Meter außerhalb des Fahrbahnrands. seite −1 = links, 1 = rechts
+    public Vector3 Rand(float s, int seite, float meter, out float yaw) => Ort(s, seite * (Halb(s) + meter), out yaw);
     public static float Landeverlust(float aufprall) => Mathf.Clamp((aufprall - 7) * .05f, 0, .35f);
     /// Flug ab der Kante. ziel(x) = Höhe über der Kante, bei der man x Meter weiter aufsetzt
     static (float x, float hv, float vy) Flug(float v, float theta, Func<float, float> ziel, float g)
@@ -83,7 +112,7 @@ public class Strecke
     {
         float v = B.spitze * .8f; for (int si = 0; si < plan.Length; si++)
         {
-            var seg = plan[si]; if (seg.art != 'G') continue; var kurve = plan[(si - 1 + plan.Length) % plan.Length]; float u = 0; if (si == 0) v = 27; /* Mitte zwischen stehendem Start und fliegender Runde */ if (kurve.art != 'G') v = Mathf.Min(KurvenTempo(kurve.r) * AUSFAHRT, B.spitze * .85f); float Steig(float x) => (hoch(seg.von + x + 1) - hoch(seg.von + x - 1)) / 2;
+            var seg = plan[si]; if (seg.art != 'G') continue; var kurve = plan[(si - 1 + plan.Length) % plan.Length]; float u = 0; if (si == 0) v = 27; /* Mitte zwischen stehendem Start und fliegender Runde */ if (kurve.art != 'G') v = Mathf.Min(KurvenTempo(kurve.r, kurve.neig) * AUSFAHRT, B.spitze * .85f); float Steig(float x) => (hoch(seg.von + x + 1) - hoch(seg.von + x - 1)) / 2;
             void Fahr(float l, Func<float, float> neig) { for (float x = 0; x < l; x += .25f) v = Mathf.Sqrt(Mathf.Max(25, v * v + .5f * B.Zug(v, 1, Mathf.Atan(neig(x) + Steig(u + x)), B.spitze, .3f))); }
             foreach (var f in seg.teile)
             {
@@ -96,7 +125,7 @@ public class Strecke
                 }
                 else { Fahr(f.Laenge, _ => 0); v = Mathf.Min(v, f.Mutig); u += f.Laenge; }
             }
-            seg.a = seg.teile.Length > 0 ? u + auslauf : seg.lang;
+            seg.a = seg.teile.Length > 0 ? u + (seg.aus > 0 ? seg.aus : auslauf) : seg.lang;
         }
         // Gegenüberliegende Geraden gleich lang machen. Verlängert wird die erste der kürzeren Seite, also der Auslauf nach ihren Sprüngen
         foreach (var g in plan.Where(q => q.paar != null).GroupBy(q => q.paar))
@@ -111,20 +140,45 @@ public class Strecke
             if (s.art == 'G') { ri.Add((s, Mathf.Sin(yaw), Mathf.Cos(yaw))); X += Mathf.Sin(yaw) * s.a; Z += Mathf.Cos(yaw) * s.a; continue; }
             float sg = s.art == 'L' ? 1 : -1, y1 = yaw + sg * s.a * Mathf.Deg2Rad; X += sg * s.r * (Mathf.Cos(yaw) - Mathf.Cos(y1)); Z += sg * s.r * (Mathf.Sin(y1) - Mathf.Sin(yaw)); yaw = y1;
         }
+        if (vorlage.frei) Schliessen(ri, -X, -Z);
         if (vorlage.achsen) for (int i = ri.Count - 1; i >= 0; i--) if (-Mathf.Sign(X) * ri[i].x > .99f) { ri[i].s.a += Mathf.Abs(X); break; }
         if (vorlage.achsen) for (int i = ri.Count - 1; i >= 0; i--) if (-Mathf.Sign(Z) * ri[i].z > .99f) { ri[i].s.a += Mathf.Abs(Z); break; }
         float s0 = 0; foreach (var g in plan) { g.von = s0; s0 += g.art == 'G' ? g.a : g.a * Mathf.Deg2Rad * g.r; }
+    }
+
+    /// Runde schließen, wenn die Geraden in beliebige Richtungen zeigen: Den Rest (X, Z) teilen sich alle, die hineinzeigen, so gerecht wie möglich.
+    /// Gesucht ist die kleinste Summe der Quadrate der Verlängerungen: e = max(0, a·x + b·z) je Gerade, a und b kommen aus ein paar Newton-Schritten
+    static void Schliessen(List<(Abschnitt s, float x, float z)> geraden, float X, float Z)
+    {
+        double a = 0, b = 0;
+        for (int d = 0; d < 60; d++)
+        {
+            double fx = -X, fz = -Z, xx = 1e-3, xz = 0, zz = 1e-3;
+            foreach (var g in geraden)
+            {
+                double e = a * g.x + b * g.z; if (e < 0 || d == 0) e = System.Math.Max(e, 0); if (e <= 0 && d > 0) continue;
+                fx += e * g.x; fz += e * g.z; xx += g.x * g.x; xz += g.x * g.z; zz += g.z * g.z;
+            }
+            double det = xx * zz - xz * xz, halb = d < 10 ? 1 : .6;
+            a -= halb * (zz * fx - xz * fz) / det; b -= halb * (xx * fz - xz * fx) / det;
+            if (fx * fx + fz * fz < 1e-4 && d > 0) break;
+        }
+        foreach (var g in geraden) g.s.a += Mathf.Max(0, (float)(a * g.x + b * g.z));
     }
 
     /// u = Meter ab dem Anfang, q = Meter neben der Mitte (nur Wurzeln und Steine sind quer ungleich)
     static float Hoehe(Hindernis f, float u, float q = 0)
     {
         if (f.art is "wellen" or "whoops") return f.h * .5f * (1 - Mathf.Cos(2 * Mathf.PI * u / f.welle));
+        if (f.art == "sand") { float auf = Weich(0, 5, Mathf.Min(u, f.Laenge - u)), a = f.s + u; return f.h * auf * (.7f * Weich(.25f, .75f, Bewuchs.Rausch(a * .30f, q * .12f, 74)) + .3f * Bewuchs.Rausch(a * .8f, q * .6f, 75)); }
         if (f.art == "stamm") { float d = Mathf.Abs(Mathf.Repeat(u, f.welle) - f.welle / 2); return d >= 1 ? 0 : f.h * .5f * (1 + Mathf.Cos(Mathf.PI * d)); }
         if (f.Hart) { float rand = Weich(0, 2, Mathf.Min(u, f.Laenge - u)), a = f.s + u; return f.h * rand * (f.art == "wurzeln" ? Weich(.38f, .72f, Bewuchs.Rausch(a * .75f + q * .3f, q * .16f, 71)) : Weich(.35f, .75f, Bewuchs.Rausch(a * .5f, q * .5f, 73))); }
         if (f.art != "sprung") return 0;
         if (u <= f.rampe) return f.h * Mathf.Pow(Mathf.Max(0, u) / f.rampe, KRUMM); float v = u - f.rampe, zurueck = f.landeH * 1.8f;
-        if (v < f.luecke) return f.voll ? f.h + (f.landeH - f.h) * v / f.luecke : Mathf.Max(.55f * Mathf.Min(f.h, f.landeH) * Weich(0, 5, v), v > f.luecke - zurueck ? f.landeH * (v - f.luecke + zurueck) / zurueck : 0); // halb gefüllt: zu kurz tut weh, wirft aber nicht ab
+        float kante = f.voll ? 0 : f.h * (1 - Weich(.4f, 2.4f, v)); // hinter der Kante fällt die Erde steil, aber nicht senkrecht: Senkrecht wäre im 0,5-m-Raster eine Zackenlinie
+       
+        if (f.zacken > 0 && v < f.luecke) { float je = f.luecke / (f.zacken + 1), d = Mathf.Abs(Mathf.Repeat(v + je / 2, je) - je / 2), hoch = .8f * Mathf.Min(f.h, f.landeH); if (v > je / 2 && v < f.luecke - je / 2 && d < 4) return Mathf.Max(kante, Mathf.Max(.25f * hoch, hoch * .5f * (1 + Mathf.Cos(Mathf.PI * d / 4)))); }
+        if (v < f.luecke) return f.voll ? f.h + (f.landeH - f.h) * v / f.luecke : Mathf.Max(Mathf.Max(kante, .55f * Mathf.Min(f.h, f.landeH) * Weich(0, 5, v)), v > f.luecke - zurueck ? f.landeH * (v - f.luecke + zurueck) / zurueck : 0); // halb gefüllt: zu kurz tut weh, wirft aber nicht ab
         return f.landeH * Mathf.Pow(Mathf.Max(0, 1 - (v - f.luecke) / f.hang), 1.3f);
     }
 
@@ -142,10 +196,10 @@ public class Strecke
         plan = vorlage.teile; float[] unten = null; for (int d = 0; d < 6; d++)
         {
             float Hoch(float s) { if (unten == null) return 0; float q = Mathf.Repeat(s, L) / L * N; int i = Mathf.Min((int)q, N - 1); return Mathf.Lerp(unten[i], unten[(i + 1) % N], q - i); }
-            Planen(Hoch); Punkte(); vorlage.kern?.Neu(pts, W, id); unten = grund = Unterbau();
+            Planen(Hoch); Punkte(); vorlage.kern?.Neu(pts, W, id); Formen(); unten = grund = Unterbau();
         }
         foreach (var g in plan) foreach (var f in g.teile) { f.s = g.von + f.bei; f.ende = f.s + f.Laenge; teile.Add(f); }
-        x0 = Mathf.Floor((ax + bx) / 2 - 256); z0 = Mathf.Floor((az + bz) / 2 - 256); if (Mathf.Max(bx - ax, bz - az) > 512 - 2 * RANDSTREIFEN) throw new Exception($"Strecke passt nicht ins Gelände: {bx - ax:0} × {bz - az:0} m. " + string.Join(", ", plan.Select((g, i) => $"{i}{g.art} {(g.art == 'G' ? g.a : g.a * Mathf.Deg2Rad * g.r):0}"))); Gelaende(); Tempo();
+        x0 = Mathf.Floor((ax + bx) / 2 - 256); z0 = Mathf.Floor((az + bz) / 2 - 256); if (nurKarte) return; if (Mathf.Max(bx - ax, bz - az) > 512 - 2 * RANDSTREIFEN) throw new Exception($"Strecke passt nicht ins Gelände: {bx - ax:0} × {bz - az:0} m. " + string.Join(", ", plan.Select((g, i) => $"{i}{g.art} {(g.art == 'G' ? g.a : g.a * Mathf.Deg2Rad * g.r):0}"))); Gelaende(); Tempo();
     }
     float ax, bx, az, bz; float[] grund;
     void Punkte()
@@ -165,14 +219,88 @@ public class Strecke
         var o = new float[N]; double q = 0; for (int j = -r; j <= r; j++) q += hol((j + N) % N);
         for (int i = 0; i < N; i++) { o[i] = (float)(q / (2 * r + 1)); q += hol((i + r + 1) % N) - hol((i - r + N) % N); } return o;
     }
+    // ---------- Breite, Querneigung und Höhenverlauf je Abschnitt ----------
+    /// Die Höhenmeter der Abschnitte verformen das Gelände ringsum mit: Die Bahn liegt in der Landschaft und nicht auf einem Damm
+    const float FORM_RASTER = 8, FORM_WEITE = 13, FORM_REST = .6f; const int FORM = 88;
+    float[] form, steigung; float formX, formZ;
+    void Formen()
+    {
+        halb = new float[N]; neigAnteil = new float[N]; steigung = new float[N];
+        float bei = 0, drift = plan.Sum(g => g.steig);
+        foreach (var g in plan)
+        {
+            float lang = g.art == 'G' ? g.a : g.a * Mathf.Deg2Rad * g.r;
+            for (int i = 0; i < N; i++)
+            {
+                float t = (pts[i].s - g.von) / lang;
+                if (t < 0 || t >= 1) continue;
+                halb[i] = g.breite > 0 ? g.breite : W;
+                neigAnteil[i] = g.neig;
+                steigung[i] = bei + g.steig * Weich(0, 1, t) - drift * pts[i].s / L; // was übrig bleibt, verteilt sich auf die ganze Runde
+            }
+            bei += g.steig;
+        }
+        for (int d = 0; d < 2; d++) halb = Mittel(i => halb[i], 8);
+        steigung = Mittel(i => steigung[i], 16);
+        formX = (ax + bx) / 2 - FORM * FORM_RASTER / 2; formZ = (az + bz) / 2 - FORM * FORM_RASTER / 2;
+        form = new float[FORM * FORM];
+        if (plan.All(g => g.steig == 0)) return;
+        Parallel.For(0, FORM, j =>
+        {
+            for (int i = 0; i < FORM; i++)
+            {
+                float x = formX + i * FORM_RASTER, z = formZ + j * FORM_RASTER, sum = 0, gewicht = .8f;
+                for (int k = 0; k < N; k += 8)
+                {
+                    float dx = pts[k].x - x, dz = pts[k].z - z, q = (dx * dx + dz * dz) / (2 * FORM_WEITE * FORM_WEITE);
+                    if (q > 9) continue;
+                    float w = Mathf.Exp(-q);
+                    sum += w * steigung[k];
+                    gewicht += w;
+                }
+                form[j * FORM + i] = sum / gewicht;
+            }
+        });
+    }
+    float Formung(float x, float z)
+    {
+        if (form == null) return 0;
+        float fx = Mathf.Clamp((x - formX) / FORM_RASTER, 0, FORM - 1.001f), fz = Mathf.Clamp((z - formZ) / FORM_RASTER, 0, FORM - 1.001f);
+        int i = (int)fx, j = (int)fz;
+        // kubisch gemischt: Sonst sähe man das 8-m-Gitter als Karomuster auf der Wiese
+        static float B(int n, float t) => n switch { 0 => (1 - t) * (1 - t) * (1 - t), 1 => 3 * t * t * t - 6 * t * t + 4, 2 => -3 * t * t * t + 3 * t * t + 3 * t + 1, _ => t * t * t } / 6;
+        float a = fx - i, b = fz - j, o = 0;
+        for (int n = 0; n < 4; n++) for (int m = 0; m < 4; m++) o += B(n, b) * B(m, a) * form[Mathf.Clamp(j + n - 1, 0, FORM - 1) * FORM + Mathf.Clamp(i + m - 1, 0, FORM - 1)];
+        return o;
+    }
+    /// Wo sich zwei Bahnstücke nahe kommen, springt der nächste Punkt von einem zum anderen und mit ihm die Höhe. Neben der Fahrbahn wird deshalb
+    /// weichgezeichnet, je weiter vom Rand, desto breiter. Die Fahrbahn selbst bleibt Punkt für Punkt, wie sie geplant ist
+    void Weichzeichnen()
+    {
+        const int MAX = 9; int n = feld; float[] weichH = new float[n * n], glatt = new float[n * n]; var hat = new bool[n * n]; var sum = new double[(n + 1) * (n + 1)];
+        for (int j = 0; j < n; j++) { double zeile = 0; for (int i = 0; i < n; i++) { zeile += H[j, i]; sum[(j + 1) * (n + 1) + i + 1] = sum[j * (n + 1) + i + 1] + zeile; } }
+        Parallel.For(0, n, j =>
+        {
+            float M(int r, int i) { int a = Mathf.Max(0, i - r), b = Mathf.Min(n, i + r + 1), c = Mathf.Max(0, j - r), d = Mathf.Min(n, j + r + 1); return (float)((sum[d * (n + 1) + b] - sum[c * (n + 1) + b] - sum[d * (n + 1) + a] + sum[c * (n + 1) + a]) / ((b - a) * (d - c))); }
+            for (int i = 0; i < n; i++)
+            {
+                float m = lat[j * n + i] - W; if (m < .6f || m > SEITE + 1) continue;
+                float r = Mathf.Min(MAX, (m - .6f) * 1.6f) * (1 - Weich(SEITE - 4, SEITE + 1, m)); int k = (int)r;
+                float neu = Mathf.Lerp(M(k, i), M(k + 1, i), r - k), schluck = H[j, i] - F[j, i]; weichH[j * n + i] = neu - schluck; glatt[j * n + i] = neu; hat[j * n + i] = true;
+            }
+        });
+        Parallel.For(0, n, j => { for (int i = 0; i < n; i++) if (hat[j * n + i]) { H[j, i] = glatt[j * n + i]; F[j, i] = weichH[j * n + i]; } });
+    }
+
     /// Höhe der Fahrbahn ohne Sprünge: das Gelände darunter, geglättet
-    float[] Unterbau() { var roh = pts.Select(p => Grund(p.x, p.z)).ToArray(); var eins = Mittel(i => roh[i], 32); var o = Mittel(i => eins[i], 32);
+    float[] Unterbau() { var roh = pts.Select((p, i) => Grund(p.x, p.z) + FORM_REST * (steigung[i] - Formung(p.x, p.z))).ToArray(); var eins = Mittel(i => roh[i], 32); var o = Mittel(i => eins[i], 32);
         foreach (var g in plan) foreach (var f in g.teile) if (f.art == "sprung")
             { int a = Mathf.RoundToInt((g.von + f.bei - 4) / L * N), b = Mathf.RoundToInt((g.von + f.bei + f.Laenge) / L * N); float ha = o[(a + N) % N], hb = o[b % N]; for (int i = a; i <= b; i++) o[(i + N) % N] = Mathf.Lerp(ha, hb, (i - a) / (float)(b - a)); } // unter einem Sprung läuft das Gelände gerade durch
         return Mittel(i => o[i], 8); }
 
     /// Grundgelände ohne Strecke: Hügel und Mulden, durch die es spürbar bergauf und bergab geht, zum Rand hin höhere Hügel
-    float Grund(float x, float z)
+    float Grund(float x, float z) => Huegelland(x, z) + Formung(x, z);
+    float Huegelland(float x, float z)
     {
         if (vorlage.kern != null) return vorlage.kern.Grund(x, z);
         float e = Mathf.Min(Mathf.Min(x - ax, z - az), Mathf.Min(bx - x, bz - z)) + 60;
@@ -180,14 +308,14 @@ public class Strecke
     }
     void Gelaende()
     {
-        var neig = Mittel(i => -Mathf.Clamp(pts[i].k * 20, -bank, bank), 24); var weich = Mittel(i => neig[i], 20); neig = weich; // Querneigung langsam auf- und abbauen, sonst hebt man am Kurvenausgang ab
-        nah = new int[FELD * FELD]; Array.Fill(nah, -1); var best = new float[FELD * FELD]; Array.Fill(best, 1e9f); int R = Mathf.CeilToInt((W + SEITE) / RASTER);
+        var neig = Mittel(i => -Mathf.Clamp(pts[i].k * 20, -bank, bank) * neigAnteil[i], 24); var weich = Mittel(i => neig[i], 20); neig = weich; // Querneigung langsam auf- und abbauen, sonst hebt man am Kurvenausgang ab
+        nah = new int[FELD * FELD]; Array.Fill(nah, -1); var best = new float[FELD * FELD]; Array.Fill(best, 1e9f); int R = Mathf.CeilToInt((halb.Max() + SEITE) / RASTER);
         const int BAND = 16; Parallel.For(0, (FELD + BAND - 1) / BAND, b => // streifenweise: Jeder Streifen sieht die Punkte in derselben Reihenfolge, so gewinnt überall derselbe
         {
             int von = b * BAND, bis = Mathf.Min(FELD, von + BAND) - 1; for (int i = 0; i < N; i++)
             {
                 var p = pts[i]; int cx = Mathf.RoundToInt((p.x - x0) / RASTER), cz = Mathf.RoundToInt((p.z - z0) / RASTER); if (cz + R < von || cz - R > bis) continue;
-                for (int iz = Mathf.Max(von, cz - R); iz <= Mathf.Min(bis, cz + R); iz++) for (int ix = cx - R; ix <= cx + R; ix++) { float dx = ix * RASTER + x0 - p.x, dz = iz * RASTER + z0 - p.z, q = dx * dx + dz * dz; int k = iz * FELD + ix; if (q < best[k]) { best[k] = q; nah[k] = i; } }
+                for (int iz = Mathf.Max(von, cz - R); iz <= Mathf.Min(bis, cz + R); iz++) for (int ix = cx - R; ix <= cx + R; ix++) { float dx = ix * RASTER + x0 - p.x, dz = iz * RASTER + z0 - p.z, q = Mathf.Sqrt(dx * dx + dz * dz) - halb[i]; int k = iz * FELD + ix; if (q < best[k]) { best[k] = q; nah[k] = i; } } // nächster Rand, nicht nächste Mitte: Neben der breiten Startgeraden bliebe sonst eine Kante stehen
             }
         });
         H = new float[FELD, FELD]; F = new float[FELD, FELD]; lat = new float[FELD * FELD]; erde = new float[FELD * FELD];
@@ -195,13 +323,14 @@ public class Strecke
         {
             int k = iz * FELD + ix, i = nah[k]; float X = ix * RASTER + x0, Z = iz * RASTER + z0, amb = Grund(X, Z), huegel = vorlage.kern != null ? vorlage.kern.Huegel(X, Z) : .32f * (5.5f * Mathf.Sin(X * .0105f + 1.3f) * Mathf.Cos(Z * .0125f - .4f) + 2.4f * Mathf.Sin(X * .026f + Z * .019f) + 3);
             F[iz, ix] = H[iz, ix] = amb + huegel; lat[k] = 999; if (i < 0) continue;
-            var p = pts[i]; float dx = X - p.x, dz = Z - p.z, q = dx * Mathf.Cos(p.yaw) - dz * Mathf.Sin(p.yaw), dc = Mathf.Clamp(q, -W, W), laengs = dx * Mathf.Sin(p.yaw) + dz * Mathf.Cos(p.yaw), ad = Mathf.Sqrt(best[k]);
+            var p = pts[i]; float W = halb[i], dx = X - p.x, dz = Z - p.z, q = dx * Mathf.Cos(p.yaw) - dz * Mathf.Sin(p.yaw), dc = Mathf.Clamp(q, -W, W), laengs = dx * Mathf.Sin(p.yaw) + dz * Mathf.Cos(p.yaw), ad = best[k] + W;
             int i2 = (i + (laengs >= 0 ? 1 : N - 1)) % N; var p2 = pts[i2]; float l2 = (X - p2.x) * Mathf.Sin(p2.yaw) + (Z - p2.z) * Mathf.Cos(p2.yaw), u = Mathf.Abs(laengs - l2) < .05f ? 0 : Mathf.Clamp01(laengs / (laengs - l2)), s = p.s + Mathf.Sign(laengs) * u * DS, ne = Mathf.Lerp(neig[i], neig[i2], u); // zwischen zwei Streckenpunkten stufenlos
             var f = teile.Find(t => s >= t.s && s < t.ende); float fh = f == null ? 0 : Hoehe(f, s - f.s, q), h = Mathf.Lerp(grund[i], grund[i2], u) + ne * dc, hp = huegel * Weich(W + 5, W + SEITE, ad);
-            float aussen = Mathf.Clamp01(Mathf.Sign(ne) * q / W), lippe = Mathf.Abs(ne) * steilrand * Weich(.35f, 1.05f, aussen); // Anlieger: außen steiler werdende Wand
-            float fs = fh * (1 - Weich(W - .2f, W + 1.4f + fh * .85f, ad)), w = Weich(W, W + SEITE, ad); H[iz, ix] = h + (amb - h) * w + lippe * (1 - Weich(W + 1.2f, W + 8, ad)) + fs + hp; F[iz, ix] = H[iz, ix] - (f != null && f.art != "sprung" ? fs * f.schluck : 0); lat[k] = ad;
+            float lippe = Mathf.Abs(ne) * steilrand * Weich(W - WALL_INNEN, W + WALL_AUSSEN, Mathf.Sign(ne) * q); // Anlieger: außen steiler werdende Wand, ihr Kamm steht knapp hinter dem Bahnrand und fängt auf
+            float fs = fh * (1 - Weich(W - .2f, W + 1.4f + fh * .85f, ad)), w = Weich(W, W + SEITE, ad); H[iz, ix] = h + (amb - h) * w + lippe * (1 - Weich(W + 1.6f, W + 8, ad)) + fs + hp; F[iz, ix] = H[iz, ix] - (f != null && f.art != "sprung" ? fs * f.schluck : 0); lat[k] = ad - W + this.W;
             erde[k] = Mathf.Max(1 - Weich(W, W + 2.5f, ad), Mathf.Max(Mathf.Clamp01(fs / .4f), Mathf.Clamp01((H[iz, ix] - fs - hp - amb - .6f) / 1.5f)));
         } });
+        Weichzeichnen();
     }
 
     // ---------- Freeride-Park ----------
@@ -331,7 +460,7 @@ public class Strecke
                     int i = punkt[z][b * kb[z] + a]; var p = pts[i]; float dx = X - p.x, dz = Y - p.z, q = dx * co[i] - dz * si[i], laengs = dx * si[i] + dz * co[i]; int i2 = i + (laengs >= 0 ? 1 : -1); if (i2 >= l.bis) i2 = l.rund ? l.ab : i; else if (i2 < l.ab) i2 = l.rund ? l.bis - 1 : i;
                     float l2 = (X - pts[i2].x) * si[i2] + (Y - pts[i2].z) * co[i2], u = i2 == i || Mathf.Abs(laengs - l2) < .05f ? 0 : Mathf.Clamp01(laengs / (laengs - l2)), s = p.s + Mathf.Sign(laengs) * u * DS, ne = Mathf.Lerp(neig[i], neig[i2], u);
                     var f = hind[i] ?? hind[i2]; float fh = f == null || s < f.s || s >= f.ende ? 0 : Hoehe(f, s - f.s, q), h = Mathf.Lerp(grund[i], grund[i2], u) + ne * Mathf.Clamp(q, -l.Breite, l.Breite), fs = fh * (1 - Weich(-.2f, 1.4f + fh * .85f, m)), w = 1 - Weich(0, SEITE, m);
-                    float lippe = Mathf.Abs(ne) * steilrand * Weich(.35f, 1.05f, Mathf.Clamp01(Mathf.Sign(ne) * q / l.Breite)) * (1 - Weich(1.2f, 8, m));
+                    float lippe = Mathf.Abs(ne) * steilrand * Weich(l.Breite - Mathf.Min(WALL_INNEN, .7f * l.Breite), l.Breite + WALL_AUSSEN, Mathf.Sign(ne) * q) * (1 - Weich(1.6f, 8, m));
                     rand[zahl] = m; dazu[zahl] = lippe + fs; wellen[zahl] = f != null && f.art != "sprung" ? fs * f.schluck : 0; zahl++; rest *= 1 - w; sw += w * w; sh += w * w * h; if (m < lo) { lo = m; ni = i; } e = Mathf.Max(e, Mathf.Max(1 - Weich(0, l.stil == 'E' ? .9f : l.stil == 'N' ? 1.6f : 2.5f, m), Mathf.Clamp01(fs / .4f)));
                 }
                 float y = sw > 0 ? amb * rest + (1 - rest) * sh / sw : amb, schluck = 0; if (zahl > 0) e = Mathf.Max(e, Mathf.Clamp01((y - amb - .6f) / 1.5f) * (1 - Weich(5, 11, lo)));
@@ -339,6 +468,7 @@ public class Strecke
                 H[iz, ix] = y + spr + huegel * Weich(4, SEITE - 1, lo); F[iz, ix] = H[iz, ix] - schluck; nah[c] = ni; lat[c] = ni < 0 ? 999 : lo + W; erde[c] = e;
             }
         });
+        Weichzeichnen();
     }
 
     /// Kleine Löcher und Rillen, die nur Federung und Kamera spüren (± 5 cm), feiner als das Höhenraster
@@ -367,7 +497,7 @@ public class Strecke
     /// Tempo-Profil der Ideallinie: Kurven nach Seitenhalt, vor Sprüngen Planungstempo, rückwärts gebremst
     void Tempo()
     {
-        tempo = new float[N]; ecken = new float[N]; float top = B.spitze * .9f; for (int i = 0; i < N; i++) { float k = Mathf.Abs(pts[i].k); tempo[i] = k > 1e-4f ? Mathf.Min(top, KurvenTempo(1 / k)) : top; ecken[i] = k > 1e-4f ? KurvenTempo(1 / k) : B.spitze * 1.5f; }
+        tempo = new float[N]; ecken = new float[N]; float top = B.spitze * .9f; for (int i = 0; i < N; i++) { float k = Mathf.Abs(pts[i].k); tempo[i] = k > 1e-4f ? Mathf.Min(top, KurvenTempo(1 / k, neigAnteil[i])) : top; ecken[i] = k > 1e-4f ? KurvenTempo(1 / k, neigAnteil[i]) : B.spitze * 1.5f; }
         foreach (var f in teile) { if (f.art == "sprung") for (float s = f.s - 6; s < f.s + f.rampe; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], f.v0 * 1.02f); } else for (float s = f.s; s < f.ende; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], f.Ruhig); ecken[i] = Mathf.Min(ecken[i], f.Mutig); } }
         void Bremsen(float[] t, float b) { for (int r = 0; r < 2; r++) for (int i = N - 1; i >= 0; i--) { float n = t[(i + 1) % N]; t[i] = Mathf.Min(t[i], Mathf.Sqrt(n * n + 2 * b * (L / N))); } }
         Bremsen(tempo, 11); Bremsen(ecken, 14);

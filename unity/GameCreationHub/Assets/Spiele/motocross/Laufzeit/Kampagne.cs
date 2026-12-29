@@ -80,7 +80,7 @@ namespace Mx
         public static int Nummer(Lauf l) => Array.IndexOf(Alle, l);
 
         /// Gute Rundenzeit je Strecke in Sekunden (Amateur): Ein geübter Spieler schafft sie im Rennen etwa jedes zweite Mal (mxtest -- spass)
-        public static float Rundenzeit(string strecke) => strecke switch { "grube" => 68, "wald" => 64, _ => 65 };
+        public static float Rundenzeit(string strecke) => strecke switch { "grube" => 68, "wald" => 64, _ => 69 };
         /// Anteil einer Runde, den man vor der Sturmfront her fährt
         public const float FRONTWEG = .62f;
 

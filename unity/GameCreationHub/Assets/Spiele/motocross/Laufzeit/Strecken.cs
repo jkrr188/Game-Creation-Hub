@@ -91,6 +91,7 @@ public partial class Streckenplan
     public float breite = 6, bank = Strecke.NEIGUNG, steilrand = 2.2f, auslauf = Strecke.AUSLAUF; // halbe Fahrbahn, stärkste Querneigung, Wand außen am Anlieger, freie Strecke nach dem letzten Sprung einer Geraden
     public float richtung; // Himmelsrichtung der ersten Geraden in Grad, dreht die ganze Runde
     public bool achsen; // Runde über Geraden in Nord-Süd- und Ost-West-Richtung schließen statt über Paare
+    public bool frei; // Runde über alle Geraden schließen, egal wohin sie zeigen (Strecke.Schliessen)
     public int lagerSeite = -1; public float lagerBei; // Fahrerlager: −1 links, 1 rechts neben der Bahn, so viele Meter hinter dem Start
     public Gelaendekern kern; // null = Hügel der Waldheide
     public Linie[] linien; // nur im Freeride-Park, dann bleibt teile leer
@@ -98,6 +99,10 @@ public partial class Streckenplan
     public static Streckenplan Fuer(string id) => id switch { "grube" => Grube(), "wald" => Wald(), "freeride" => Park(), _ => Heide() };
 
     static Linie Li(string name, char stil, float radius, params float[] wege) => new() { name = name, stil = stil, radius = radius, wege = wege };
+    /// Double mit Buckeln in der Lücke: ein Zacken = Triple, zwei = Quad. Mit vollem Gas geht er in einem Satz
+    static Hindernis Triple(string name, float anlauf, float rampe, float h, float landeH, int zacken = 1) { var f = S(name, anlauf, rampe, h, landeH); f.zacken = zacken; return f; }
+    /// Tiefer Sand: unregelmäßige weiche Buckel
+    static Hindernis Sand(string name, float anlauf, float laenge, float h = .30f) => new() { art = "sand", name = name, anlauf = anlauf, n = Mathf.Max(1, Mathf.RoundToInt(laenge)), welle = 1, h = h, schluck = .5f };
     static Abschnitt G(params Hindernis[] t) => new() { art = 'G', teile = t };
     static Abschnitt P(string paar, int seite, params Hindernis[] t) => new() { art = 'G', teile = t, paar = paar, seite = seite };
     static Abschnitt Frei(float lang, string paar = null, int seite = 0) => new() { art = 'G', lang = lang, teile = new Hindernis[0], paar = paar, seite = seite };
