@@ -198,7 +198,7 @@ public class BodenNetz : MonoBehaviour
         // Was lange nicht gebraucht wurde, gibt sein Netz zurück
         for (int i = lebend.Count - 1; i >= 0; i--)
         {
-            var s = lebend[i]; if (s.wartet || s.sichtbar || bildNr - s.zuletzt < (frei.Count < 12 ? 5 : 90)) continue;
+            var s = lebend[i]; if (s.wartet || s.sichtbar || bildNr - s.zuletzt < (frei.Count < 24 ? 3 : 60)) continue;
             Gib(s); s.lebt = false; lebend[i] = lebend[lebend.Count - 1]; lebend.RemoveAt(lebend.Count - 1);
         }
     }

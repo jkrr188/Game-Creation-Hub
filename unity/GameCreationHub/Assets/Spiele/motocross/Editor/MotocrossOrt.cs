@@ -107,7 +107,7 @@ public static class MotocrossOrt
             : new[]
             {
                 L("grund", Satz("rep:waldboden"), 3.4f, new(.92f, .90f, .84f), .7f, 1.3f), L("rand", locker, 1.7f, MotocrossBoden.Lose("wald"), .45f, 1.6f, .12f),
-                L("bahn", Satz("rep:schlamm_nass"), 1.7f, new(.62f, .54f, .46f), .9f, 1.4f, .38f), L("moos", Satz("rep:moos"), 3.1f, new(.72f, .82f, .62f), .5f, 1.2f),
+                L("bahn", Satz("rep:schlamm_nass"), 1.7f, MotocrossBoden.Nass("wald"), .9f, 1.4f, .38f), L("moos", Satz("rep:moos"), 3.1f, new(.72f, .82f, .62f), .5f, 1.2f),
             };
     }
     /// Anteil der vierten Lage neben der Bahn. fein = Rauschen 0…1 für ausgefranste Ränder

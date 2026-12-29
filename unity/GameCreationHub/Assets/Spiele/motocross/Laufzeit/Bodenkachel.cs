@@ -10,9 +10,9 @@ public sealed class Bodenkachel
 {
     public const int ZELLEN = 64;
     /// So weit neben dem Fahrbahnrand taucht das Netz ins Gelände ein, Schwankung des Rands, Länge des Eintauchens, Tiefe (Meter)
-    public const float SAUM = 1.95f, FRANSEN = .50f, TAUCHT = .45f, UNTER = .20f;
+    public const float SAUM = 2.05f, FRANSEN = .34f, TAUCHT = .45f, UNTER = .20f;
     /// So viel liegt das sichtbare Gelände unter der Bahn, bis hier ganz, ab hier gar nicht mehr (Meter neben dem Rand)
-    public const float SENKUNG = .50f, SENKT_BIS = .60f, SENKT_AB = 1.75f;
+    public const float SENKUNG = .50f, SENKT_BIS = .50f, SENKT_AB = 1.50f;
     /// Höchstzahl der Klumpen je Stück und ihre Größe (halbe Breite in Metern): große sieht man bis zur mittleren Stufe, kleine nur ganz nah
     const int KLUMPEN = 380;
     const float GROSS_VON = .030f, GROSS_BIS = .085f, KLEIN_VON = .012f, KLEIN_BIS = .030f;

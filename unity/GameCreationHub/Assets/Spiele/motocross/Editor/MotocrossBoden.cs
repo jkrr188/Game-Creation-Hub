@@ -17,7 +17,7 @@ public static class MotocrossBoden
 
     // ---- Zum Nachstellen ----
     /// Vorrat an nahen Netzen (je rund 0,35 MB Grafikspeicher)
-    const int VORRAT = 120;
+    const int VORRAT = 160;
     /// Raster des fernen Netzes in Metern: Runde und Freeride-Park (dort zehnmal so viel Strecke)
     const float FERN_RUNDE = .25f, FERN_PARK = .5f;
     /// Ab so viel Höhenunterschied der Bilder deckt eine Lage die andere ganz (Zentimeter, klein = harte Kanten)
@@ -25,20 +25,26 @@ public static class MotocrossBoden
     /// Große Flecken, die jede Kachelung brechen (Meter)
     const float FLECKEN = 31;
 
-    /// Farbe und Glätte je Strecke. glatt = Obergrenze der Glätte, nassAb = Glätte, die auch die rauste Stelle im Rillengrund noch hat
-    struct Ton { public Color fest, lose, nass, schutt; public float glattFest, nassAb, nassBis; }
+    /// Zielfarbe jeder Lage (so sieht sie im Mittel aus, trocken gemessen) und Glätte je Strecke. glattFest = Obergrenze der Glätte im festen Lehm,
+    /// nassAb = Glätte, die auch die rauste Stelle im Rillengrund noch hat, nassBis = Pfützenglanz
+    struct Ton { public string fest, lose, nass, schutt; public float glattFest, nassAb, nassBis; }
     static Ton Farben(string id) => id switch
     {
         // Rote Grube: heller, trockener, eisenroter Lehm
-        "grube" => new() { fest = new(1.42f, .98f, .80f), lose = new(1.10f, .76f, .60f), nass = new(1.10f, .62f, .44f), schutt = new(.98f, .74f, .62f), glattFest = .34f, nassAb = .12f, nassBis = .55f },
+        "grube" => new() { fest = "#9C6C52", lose = "#8E5E47", nass = "#643C2C", schutt = "#A08470", glattFest = .34f, nassAb = .12f, nassBis = .55f },
         // Waldkessel: fast schwarzer Humus, im Rillengrund steht das Wasser
-        "wald" => new() { fest = new(.74f, .64f, .55f), lose = new(.66f, .56f, .48f), nass = new(.62f, .54f, .46f), schutt = new(.60f, .57f, .53f), glattFest = .55f, nassAb = .52f, nassBis = .96f },
-        "freeride" => new() { fest = new(.98f, .82f, .66f), lose = new(.88f, .74f, .60f), nass = new(.78f, .62f, .48f), schutt = new(.80f, .75f, .68f), glattFest = .38f, nassAb = .28f, nassBis = .78f },
+        "wald" => new() { fest = "#54463A", lose = "#483B30", nass = "#2E251E", schutt = "#5C574E", glattFest = .55f, nassAb = .52f, nassBis = .96f },
+        "freeride" => new() { fest = "#7D6550", lose = "#6F5843", nass = "#46372A", schutt = "#8A8172", glattFest = .38f, nassAb = .28f, nassBis = .78f },
         // Waldheide: warmer brauner Lehm, frisch gewässert
-        _ => new() { fest = new(.94f, .79f, .65f), lose = new(.86f, .72f, .58f), nass = new(.76f, .61f, .48f), schutt = new(.76f, .70f, .62f), glattFest = .42f, nassAb = .36f, nassBis = .86f },
+        _ => new() { fest = "#7A6049", lose = "#6E5541", nass = "#45352A", schutt = "#7C7264", glattFest = .40f, nassAb = .30f, nassBis = .76f },
     };
-    /// Farbe der losen Erde: Auch das Gelände neben der Bahn und fliegende Brocken nehmen sie, dann sieht man keine Naht
-    public static Color Lose(string id) => Farben(id).lose;
+    // Mittlere Farbe der Bilder, linear gemessen. Zielfarbe geteilt durch Mittel = Faktor für den Shader
+    static readonly Vector3 M_FEST = new(.097f, .051f, .021f), M_LOSE = new(.175f, .105f, .049f), M_NASS = new(.090f, .070f, .046f), M_SCHUTT = new(.173f, .149f, .107f);
+    static Color Faktor(string ziel, Vector3 mittel) { var z = Stoffe.Hex(ziel).linear; return new(z.r / mittel.x, z.g / mittel.y, z.b / mittel.z); }
+    /// Faktor der losen und der nassen Erde für das Gelände daneben: dieselbe Farbe wie das Netz, dann sieht man keine Naht.
+    /// Achtung: Das Gelände rechnet mit dem Faktor, wie er ist. Materialfarben wandelt Unity vorher um, deshalb steht in Stoff() überall .gamma
+    public static Color Lose(string id) => Faktor(Farben(id).lose, M_LOSE);
+    public static Color Nass(string id) => Faktor(Farben(id).nass, M_NASS);
 
     // ---------- Material ----------
     static Texture2D Hoehe(string id) => Stoffe.Tex($"{MotocrossBau.Spiel}/Material/Boden/{id}/{id}_displacement.jpg", linear: true);
@@ -53,7 +59,7 @@ public static class MotocrossBoden
         var f = Farben(id); var fest = MotocrossNatur.Boden("lehm_fest"); var lose = MotocrossNatur.Boden("lehm_locker"); var nass = MotocrossOrt.Satz("rep:schlamm_nass"); var schutt = MotocrossNatur.Boden("schotter");
         // Eckenfarbe mal Flecken entscheidet, welche Lage liegt (R lose, G nass, B Schutt, A fest). Die Höhe der Bilder schärft den Übergang:
         // Krümel stehen aus dem Schlamm heraus, statt durchzuscheinen
-        var x = Stoffe.Schichten("fahrbahn", Flecken(), (fest, 2.6f, f.fest, 0, f.glattFest, 1.5f), (lose, 1.7f, f.lose, 0, .30f, 1.7f), (nass, 1.7f, f.nass, f.nassAb, f.nassBis, 1.3f), (schutt, 1.5f, f.schutt, 0, .42f, 1.4f));
+        var x = Stoffe.Schichten("fahrbahn", Flecken(), (fest, 2.6f, Faktor(f.fest, M_FEST).gamma, 0, f.glattFest, 1.2f), (lose, 1.7f, Faktor(f.lose, M_LOSE).gamma, 0, .30f, 1.25f), (nass, 1.7f, Faktor(f.nass, M_NASS).gamma, f.nassAb, f.nassBis, 1.1f), (schutt, 1.5f, Faktor(f.schutt, M_SCHUTT).gamma, 0, .42f, 1.2f));
         x.SetFloat("_UVBlendMask", 0); x.SetColor("_UVMappingMaskBlendMask", new Color(1, 0, 0, 0)); x.SetColor("_UVMappingMaskEmissive", new Color(1, 0, 0, 0)); x.SetTextureScale("_LayerMaskMap", Vector2.one / FLECKEN);
         x.SetFloat("_UseHeightBasedBlend", 1); x.SetFloat("_HeightTransition", UEBERGANG * .01f);
         var hoch = new[] { Hoehe("lehm_fest"), Hoehe("lehm_locker"), RepHoehe("rep:schlamm_nass"), Hoehe("schotter") }; float[] cm = { 1.4f, 3, 1.8f, 3.6f };
@@ -66,7 +72,7 @@ public static class MotocrossBoden
             x.SetFloat("_AORemapMin" + i, 0); x.SetFloat("_AORemapMax" + i, 1);
             if (i > 1) continue; // feine Krümel nur, wo die Erde trocken ist: im Schlamm und auf Steinen wären sie falsch
             x.SetTexture("_DetailMap" + i, krume); x.SetFloat("_LinkDetailsWithBase" + i, 0); x.SetFloat("_UVDetail" + i, 0); x.SetTextureScale("_DetailMap" + i, Vector2.one / .43f);
-            x.SetFloat("_DetailAlbedoScale" + i, i == 0 ? .7f : .9f); x.SetFloat("_DetailNormalScale" + i, i == 0 ? .8f : 1.1f); x.SetFloat("_DetailSmoothnessScale" + i, .5f);
+            x.SetFloat("_DetailAlbedoScale" + i, i == 0 ? .7f : .9f); x.SetFloat("_DetailNormalScale" + i, i == 0 ? .55f : .7f); x.SetFloat("_DetailSmoothnessScale" + i, .5f);
         }
         Stoffe.Fertig(x); return x;
     }
