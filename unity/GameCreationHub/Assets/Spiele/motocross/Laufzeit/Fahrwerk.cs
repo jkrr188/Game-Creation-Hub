@@ -37,7 +37,7 @@ public partial class Fahrwerk
     public int sturzArt;
     /// Etwas Hartes trifft die Räder: Art des Hindernisses oder „federung“ (durchgeschlagen), Stärke 0…1
     public Action<string, float> Schlag;
-    float hilfe = 1, wackelSeite, geduckt, abdruck, abdruckZeit; int hart = -1; Hindernis hartBei;
+    float hilfe = 1, wackelSeite, geduckt, abdruck, abdruckZeit; int hart = -1; Hindernis hartMild, hartBei;
     /// Landehilfe: Am Controller bleibt ein Drittel, den Rest macht der Fahrer
     float LH => B.landehilfe * hilfe;
     void Wackeln(float stark, float seite) { if (stark <= wackeln) return; wackeln = Mathf.Min(stark, .95f); wackelSeite = seite >= 0 ? 1 : -1; }
@@ -52,7 +52,7 @@ public partial class Fahrwerk
     /// Stämme, Wurzeln und Steine. Vorderrad leicht und ruhiges Tempo = drüber, geduckt oder gebremst dagegen = hängen bleiben. true = gestürzt
     bool Hartes(int c, Steuer e)
     {
-        var f = T.lat[c] < T.W + .5f ? Bei(s) : null; if (f == null || !f.Hart) { hartBei = null; return false; }
+        var f = T.lat[c] < T.W + .5f ? Bei(s) : null; if (hartMild != null && (f != hartMild && s > hartMild.ende || s < hartMild.s - 40)) hartMild = null; if (f == null || !f.Hart) { hartBei = null; return false; }
         bool stamm = f.art == "stamm"; int nr = Mathf.FloorToInt(stamm ? (s - f.s) / f.welle + .5f : (s - f.s) / 1.7f); bool neu = f == hartBei && nr != hart; hartBei = f; hart = nr; if (!neu || y - Hoch(x, z) > .3f) return false;
         float v = Mathf.Abs(tempo), leicht = heben > .05f || gewicht > .3f ? .3f : 1, falsch = ducken > .5f || brems > .5f ? hilfe > .9f ? 1.35f : 1.7f : 1, wucht = K((v - 6) / 14, 0, 1.4f) * leicht * falsch * B.sturzhaerte / B.standfest;
         if (!stamm)
@@ -61,7 +61,8 @@ public partial class Fahrwerk
             Schlag?.Invoke(f.art, K(v / 22 * st, .05f, .7f)); return false;
         }
         Schlag?.Invoke("stamm", K(.25f + wucht * .7f, 0, 1)); tempo *= 1 - .10f * Mathf.Min(1, wucht); if (aufstehen) return false;
-        if (wucht > 1.1f) { Stuerzen("stamm"); return true; } if (wucht > .5f) Wackeln(.15f + wucht * .5f, Bewuchs.Zahl(nr, (int)f.s, 78) - .5f); return false;
+        if (f == hartMild) wucht = Mathf.Min(wucht, .8f); // hier lag man gerade: nur wackeln, sonst hängt ein starkes Motorrad in einer Sturzschleife fest
+        if (wucht > 1.1f) { hartMild = f; Stuerzen("stamm"); return true; } if (wucht > .5f) Wackeln(.15f + wucht * .5f, Bewuchs.Zahl(nr, (int)f.s, 78) - .5f); return false;
     }
     // ---- Nur fürs Fahrerfeld (Feld.cs). In der Grundstellung ändert nichts davon die Fahrt ----
     /// spur = eigene Linie, Meter neben der Mitte: Rampen und Landehilfe führen dann dorthin statt zur Mitte
