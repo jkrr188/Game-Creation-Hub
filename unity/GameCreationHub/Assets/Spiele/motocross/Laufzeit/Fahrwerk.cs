@@ -19,6 +19,8 @@ public class Fahrwerk
 {
     public const float DT = 1 / 60f, WHIP = 1.35f, LEGEN = .95f, STEIF = 16, NICK = .7f; // größter Whip-Winkel und wie flach sich das Motorrad dabei legt (Bogenmaß) · Seitenkraft je Schräglauf · so weit heben/senken W und S die Nase
     public readonly Strecke T; public MotorradWerte B;
+    /// Rillen, Wülste und lose Erde unter den Rädern. null = glatte Bahn (Planung, alte Tests)
+    public Relief relief;
     public float x, y, z, yaw, neig, kipp, tempo, vx, vy, vz, hd, hv, gas, brems, lenk, last = 1, gabel, daempfer, gewicht, heben, hebRate, trick, seite, rueck, drehzahl = .2f, quer, aufprall;
     public float sturz, sturzRoll; public bool boden = true; public int gang = 1; public Vector3 fahrerOrt; public float fahrerRoll;
     float pv, yv, nachWhip, gp, wh, rutsch = .6f, gabelV, daempferV, schaltet, scrub, cpv, cSeite, wheelieM; Vector3 fahrerV;

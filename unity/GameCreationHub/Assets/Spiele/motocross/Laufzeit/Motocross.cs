@@ -150,6 +150,10 @@ public partial class Motocross : MonoBehaviour
     }
 
     // ---------- Aufbau ----------
+    /// Feines Relief der Fahrbahn: Fahrwerk und Bild benutzen dieselben Zahlen
+    public BodenNetz boden;
+    [NonSerialized] public Relief relief;
+
     void Awake()
     {
         // Der Pfad der Szene ist eindeutig, das Feld gilt für kopierte oder umbenannte Szenen
@@ -167,6 +171,8 @@ public partial class Motocross : MonoBehaviour
 
         bike = Bikes.Finde(Arg("-bike") ?? (probe ? "" : PlayerPrefs.GetString("mx2-bike", ""))) ?? Bikes.Standard;
         b = new Fahrwerk(T, BikeWerte()) { bestzeit = test ? 0 : PlayerPrefs.GetFloat(BestSchluessel, 0) };
+        relief = new Relief(T);
+        b.relief = relief;
         if (natur) natur.Pflanze(T, b.baeume); else b.baeume.AddRange(new Bewuchs(T).Hindernisse());
         Geparkt();
         umgebung = Umgebungsklang.Baue(T, kamera.transform);
@@ -587,6 +593,7 @@ public partial class Motocross : MonoBehaviour
         bool rueckblick = rennen.front != null && rennen.phase == Phase.Start && rennen.ampel > .9f;
         bool ego = kam.ego && !rueckblick;
         bild = Lage.Zwischen(vor, nun, t);
+        if (boden) boden.Zeige(relief, kamera.transform.position, dt);
         rad.Zeige(bild, dt);
         fahrer.ego = ego;
         fahrer.Zeige(bild, dt);
