@@ -101,7 +101,7 @@ public static class MotocrossDreck
         d.grob = w.grob;
         d.tropfen = Stoffe.Tex(Bilder + "spritzer.png", klemmen: true, strom: false);
         var bild = Stoffe.Tex(Bilder + "staub.png", linear: true, klemmen: true, strom: false);
-        var licht = Stoff("staub_licht", bild, STAUBFARBE, .58f, .34f, 2.6f, 1.05f, false);
+        var licht = Stoff("staub_licht", bild, STAUBFARBE, .75f, .34f, 2.6f, 1.05f, false);
         bool geht = ShaderGeht(licht);
         if (!geht) Debug.LogError("DRECK Shader Basis/Staub übersetzt nicht, nehme den schlichten Staub");
 
@@ -129,14 +129,14 @@ public static class MotocrossDreck
         if (geht)
         {
             var krume = Stoffe.Tex(Bilder + "krume.png", linear: true, klemmen: true, strom: false);
-            var (k, kr) = Anlage(o.transform, "Erdschwarm", Dreck.SCHWARM, 1, Stoff("erdschwarm", krume, w.schwarm, 1, .12f, .9f, .18f, false));
+            var (k, kr) = Anlage(o.transform, "Erdschwarm", Dreck.SCHWARM, 1, Stoff("erdschwarm", krume, w.schwarm, 1, .12f, 2.6f, .18f, false));
             d.schwarm = k;
             h = k.main;
             h.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
             kr.maxParticleSize = .5f;
             g = k.sizeOverLifetime;
             g.enabled = true;
-            g.size = new ParticleSystem.MinMaxCurve(1.9f, new AnimationCurve(new Keyframe(0, .32f, 0, 2), new Keyframe(1, 1, .3f, 0)));
+            g.size = new ParticleSystem.MinMaxCurve(1.6f, new AnimationCurve(new Keyframe(0, .42f, 0, 2), new Keyframe(1, 1, .3f, 0)));
             Deckung(k, (0, 0), (1, .05f), (1, .7f), (0, 1));
             Stroeme(kr);
             Bilderfolge(k);

@@ -6,7 +6,22 @@ namespace Mx
     /// Verfolgerkamera, Ego-Sicht (Helmsicht) und die ruhige Fahrt um das Motorrad im Menü
     public class Kameramann
     {
+        // ---- Zum Nachstellen in Unity ----
+        /// Abstand hinter und Höhe über dem Motorrad (Meter), auf der Strecke und auf engen Trails
+        const float AB = 3.75f, AB_ENG = 3.05f, HOCH = 1.62f, HOCH_ENG = 1.42f;
+        /// In der Luft geht sie so viel weiter weg und tiefer, bei hohen Sprüngen noch einmal weiter: Von unten sieht man, wie hoch man fliegt
+        const float FLUG_WEG = .9f, FLUG_TIEF = .55f, HOCH_WEG = 1.7f;
+        /// Sichtfeld im Stand, Zuwachs bei Vollgas (34 m/s). Beim Aufziehen rückt sie etwas nach, damit das Motorrad nicht schrumpft
+        const float FELD_RUHE = 56, FELD_TEMPO = 18, NACHRUECKEN = .45f;
+        /// Masse der Kamera: so schnell folgt sie der Höhe (1/s) und so wenig schwingt sie nach. Nach einer Landung taucht sie damit kurz ein
+        const float MASSE = 8, NACHSCHWINGEN = .72f;
+        /// Kurvenlage in Grad je Bogenmaß Schräglage · mehr Nicken als so (Grad) macht der Horizont nie mit
+        const float LAGE = 5.5f, NICK_AUF = 11, NICK_AB = -17;
+        /// Mindestabstand zum Boden
+        const float BODEN = .55f;
+
         public readonly Helmsicht helm;
+        public readonly Tempobild linse;
         public bool ego;
         /// Wackeln nach Landung und Sturz, 0…1 und mehr
         public float wackel;
@@ -17,9 +32,10 @@ namespace Mx
         /// Bäume und Felsen (x, y, z, w = Halbmesser), dieselbe Liste wie Fahrwerk.baeume. Darf fehlen
         public List<Vector4> baeume;
         bool warEgo;
-        float yaw, hoehe, menueZeit;
-        /// flug = in der Luft, hochweg = hoch über dem Boden, liegt = Blick auf den gestürzten Fahrer (alle 0…1, weich)
-        float flug, hochweg, liegt, sturzZeit, rollen, kurvenblick;
+        float yaw, menueZeit;
+        Traeger hoehe, nick;
+        /// flug = in der Luft, hochweg = hoch über dem Boden, liegt = Blick auf den gestürzten Fahrer (alle 0…1, weich) · gehoben = Meter höher wegen Hang oder Boden
+        float flug, hochweg, liegt, sturzZeit, rollen, kurvenblick, gehoben, feld;
 
         public Kameramann(Camera kamera, Motorrad rad, Strecke T, MotorradWerte werte, Transform wurzel)
         {
@@ -27,7 +43,8 @@ namespace Mx
             this.rad = rad;
             this.T = T;
             this.werte = werte;
-            helm = new Helmsicht(wurzel);
+            helm = new Helmsicht();
+            linse = new Tempobild(wurzel);
         }
 
         /// Hart hinter das Motorrad setzen
@@ -43,39 +60,37 @@ namespace Mx
             sturzZeit = l.sturz ? sturzZeit + dt : 0;
             liegt = l.sturz ? Mathf.Lerp(liegt, 1, F(4)) : 0;
             float hoch = l.sturz ? Mathf.Lerp(l.ort.y, l.fahrer.y - .3f, liegt) : l.ort.y;
-            hoehe = sofort ? hoch : Mathf.Lerp(hoehe, hoch, F(l.sturz ? 5 : l.luft ? 7 : 11));
+            bool ruck = sofort || Mathf.Abs(hoch - hoehe.wert) > 6; // zurückgesetzt
+            if (ruck) hoehe.Setze(hoch); else hoehe.Folge(hoch, l.sturz ? 5 : MASSE, l.sturz ? 1 : NACHSCHWINGEN, dt);
             var vorn = new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw));
             var rauf = Vector3.up;
             // Im Sturz zählt nur der erste Schlag, danach bleibt das Bild ruhig
-            float stark = wackel * wackel * .22f * (1 - Mathf.SmoothStep(0, 1, sturzZeit / .4f));
-            var zittern = new Vector3(Mathf.PerlinNoise(Time.time * 23, 1) - .5f, Mathf.PerlinNoise(2, Time.time * 27) - .5f, 0) * stark;
+            float stark = wackel * wackel * .16f * (1 - Mathf.SmoothStep(0, 1, sturzZeit / .4f));
+            var zittern = new Vector3(Mathf.PerlinNoise(Time.time * 19, 1) - .5f, Mathf.PerlinNoise(2, Time.time * 23) - .5f, 0) * stark;
 
             helm.effekte = werte.effekte;
             helm.winkel = werte.sicht;
+            linse.Fahrt(l.sturz ? 0 : v, werte.effekte, ego && !l.sturz);
             if (ego && !l.sturz)
             {
                 helm.Zeige(rad.koerper, l, kamera, dt, sofort || !warEgo);
                 warEgo = true;
                 return;
             }
-            if (warEgo)
-            {
-                warEgo = false;
-                helm.Aus();
-                kamera.fieldOfView = 58 + v * .5f;
-            }
+            bool neu = sofort || warEgo;
+            warEgo = false;
 
             bool fliegt = l.luft && !l.sturz;
-            flug = Mathf.Lerp(flug, fliegt ? 1 : 0, F(6));
-            hochweg = Mathf.Lerp(hochweg, fliegt ? Mathf.InverseLerp(2.5f, 9, l.ort.y - T.Sicht(l.ort.x, l.ort.z)) : 0, F(2.2f));
-            kurvenblick = Mathf.Lerp(kurvenblick, l.luft ? 0 : l.lenk * Mathf.Lerp(3, 17, l.enge), F(5));
-            rollen = Mathf.Lerp(rollen, l.luft ? 0 : l.kipp * 10, F(9));
+            flug = Mathf.Lerp(flug, fliegt ? 1 : 0, F(fliegt ? 5 : 3.5f));
+            hochweg = Mathf.Lerp(hochweg, fliegt ? Mathf.InverseLerp(2, 9, l.ort.y - T.Sicht(l.ort.x, l.ort.z)) : 0, F(2.4f));
+            kurvenblick = Mathf.Lerp(kurvenblick, l.luft ? 0 : l.lenk * Mathf.Lerp(4, 17, l.enge), F(5));
+            rollen = Mathf.Lerp(rollen, l.luft ? 0 : l.kipp * LAGE, F(6));
             v *= 1 - liegt;
+            float schnell = Mathf.SmoothStep(0, 1, v / 34);
 
-            // Auf dem Trail dicht und tief dahinter, bei großen Sprüngen weiter weg
-            float ab = Mathf.Lerp(4.1f + v * .035f, 3.1f + v * .02f, l.enge) + flug * .5f + hochweg * 1.5f + liegt * .5f;
-            float ueber = Mathf.Lerp(1.75f, 1.5f, l.enge) - l.ducken * .14f + hochweg * .3f;
-            var fuss = new Vector3(l.ort.x, hoehe, l.ort.z);
+            float ab = Mathf.Lerp(AB, AB_ENG, l.enge) + v * .012f - NACHRUECKEN * schnell + flug * FLUG_WEG + hochweg * HOCH_WEG + liegt * .8f;
+            float ueber = Mathf.Lerp(HOCH, HOCH_ENG, l.enge) - l.ducken * .12f - flug * FLUG_TIEF + hochweg * .25f + liegt * .3f;
+            var fuss = new Vector3(l.ort.x, hoehe.wert, l.ort.z);
             if (l.sturz)
             {
                 fuss.x = Mathf.Lerp(fuss.x, l.fahrer.x, liegt);
@@ -86,21 +101,30 @@ namespace Mx
             float schlingert = Mathf.Clamp01(l.wackeln) * (1 - liegt);
             zittern += (rechts * (Mathf.Sin(l.wackelPhase) * .012f) + rauf * ((Mathf.PerlinNoise(Time.time * 17, 4) - .5f) * .03f)) * schlingert;
             var ort = fuss - vorn * ab + rauf * ueber;
-            float boden = T.Sicht(ort.x, ort.z) + .7f;
-            if (ort.y < boden) ort.y = boden;
-            // Steht ein Hang zwischen Kamera und Motorrad, geht sie höher
+            // Boden unter der Kamera oder ein Hang zwischen ihr und dem Motorrad: höher gehen, schnell hinauf und langsam zurück
+            float noetig = Mathf.Max(0, T.Sicht(ort.x, ort.z) + BODEN - ort.y);
             for (int i = 1; i < 6; i++)
             {
                 var q = Vector3.Lerp(fuss + rauf * 1.2f, ort, i / 6f);
                 float h = T.Sicht(q.x, q.z) + .35f - q.y;
-                if (h > 0) ort.y += h * 6f / i;
+                if (h > 0) noetig = Mathf.Max(noetig, h * 6f / i);
             }
+            gehoben = Mathf.Lerp(gehoben, noetig, neu ? 1 : F(noetig > gehoben ? 16 : 3));
+            ort.y = Mathf.Max(ort.y + gehoben, T.Sicht(ort.x, ort.z) + .35f);
             var voraus = Quaternion.AngleAxis(kurvenblick, rauf) * vorn; // schaut in die Kurve hinein
-            var blick = fuss + voraus * Mathf.Lerp(2.5f + v * .12f, .2f, liegt) + rauf * (Mathf.Lerp(1.05f, .5f, liegt) - l.ducken * .06f);
+            var blick = fuss + voraus * Mathf.Lerp(2.5f + v * .12f, .2f, liegt) + rauf * (Mathf.Lerp(1.12f, .5f, liegt) - l.ducken * .06f);
+            // In der Luft schaut sie dem Motorrad nach, aber der Horizont kippt nur langsam und nie weit
+            blick.y = Mathf.Lerp(blick.y, l.ort.y + 1.0f, flug * .6f);
+            var weg = blick - ort;
+            float flach = Mathf.Sqrt(weg.x * weg.x + weg.z * weg.z), neigt = Mathf.Atan2(weg.y, Mathf.Max(.1f, flach)) * Mathf.Rad2Deg;
+            if (liegt <= 0) neigt = Mathf.Clamp(neigt, NICK_AB, NICK_AUF);
+            if (neu || ruck) nick.Setze(neigt); else nick.Folge(neigt, 7, 1, dt);
             kamera.transform.position = ort + zittern;
-            var oben = Quaternion.AngleAxis(rollen, vorn) * Vector3.up;
-            kamera.transform.rotation = Quaternion.LookRotation(blick + zittern * .5f - kamera.transform.position, oben);
-            kamera.fieldOfView = Mathf.Lerp(kamera.fieldOfView, 58 + v * .5f, F(4));
+            float seite = Mathf.Atan2(weg.x, weg.z) * Mathf.Rad2Deg;
+            kamera.transform.rotation = Quaternion.Euler(-nick.wert - zittern.y * 14, seite + zittern.x * 14, rollen);
+            float feldZiel = FELD_RUHE + FELD_TEMPO * schnell + 3 * flug;
+            feld = neu ? feldZiel : Mathf.Lerp(feld, feldZiel, F(3.5f));
+            kamera.fieldOfView = feld;
         }
 
         // ---- Freie Sicht: Steht ein Stamm zwischen Kamera und Motorrad, schwenkt sie seitlich vorbei oder rückt davor ----
@@ -195,6 +219,7 @@ namespace Mx
         /// Feste Ansicht neben dem Motorrad: ab = rechts, hoch, vorn (für Bilder)
         public void Fest(Lage l, Vector3 ab, float winkel)
         {
+            linse.Still();
             var q = Quaternion.Euler(0, (l.yaw - l.whip) * Mathf.Rad2Deg, 0);
             Stelle(l.ort + q * ab, l.ort + Vector3.up * .85f, winkel);
         }
@@ -208,7 +233,8 @@ namespace Mx
         /// Menü: pendelt langsam vor dem stehenden Motorrad, das rechts im Bild steht, weil links das Menü liegt
         public void Menue(Lage l, float dt)
         {
-            if (warEgo) { warEgo = false; helm.Aus(); }
+            warEgo = false;
+            linse.Schau(4.3f);
             menueZeit += dt;
             float winkel = l.yaw * Mathf.Rad2Deg + 38 + 16 * Mathf.Sin(menueZeit * .11f);
             var weg = Quaternion.Euler(0, winkel, 0) * Vector3.forward;
@@ -219,7 +245,8 @@ namespace Mx
         /// Garage: näher und tiefer, von der Seite mit Motor und Auspuff
         public void Garage(Lage l, float dt)
         {
-            if (warEgo) { warEgo = false; helm.Aus(); }
+            warEgo = false;
+            linse.Schau(3.5f);
             menueZeit += dt;
             float winkel = l.yaw * Mathf.Rad2Deg + 66 + 24 * Mathf.Sin(menueZeit * .22f);
             var weg = Quaternion.Euler(0, winkel, 0) * Vector3.forward;
@@ -229,6 +256,7 @@ namespace Mx
         /// Sturmfront am Start: erst der Blick zurück auf die Wand, dann hinter das Motorrad. t = 0 … 1
         public void BlickZurueck(Lage l, float t)
         {
+            linse.Still();
             float weich = Mathf.SmoothStep(0, 1, t);
             var vorn = new Vector3(Mathf.Sin(l.yaw), 0, Mathf.Cos(l.yaw));
             var seite = new Vector3(vorn.z, 0, -vorn.x);

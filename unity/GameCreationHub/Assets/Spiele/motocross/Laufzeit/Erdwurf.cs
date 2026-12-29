@@ -9,7 +9,7 @@ namespace Mx
     {
         /// Netze (Editor/MotocrossDreck.cs baut sie in dieser Reihenfolge): 0 = großer Klumpen, 1 und 2 = mittlere, 3 und 4 = Krümel.
         /// So viele Stücke jeder Sorte gibt es höchstens. Ist der Ring voll, verschwindet das älteste
-        public static readonly int[] PLATZ = { 90, 130, 130, 300, 300 };
+        public static readonly int[] PLATZ = { 110, 190, 190, 600, 600 };
         public const int SORTEN = 5, KRUEMEL = 3;
         /// Ab dieser Größe (Meter) zerspringt ein Klumpen beim harten Aufprall
         const float ZERFALL = .05f, HART = 6.5f;
@@ -73,9 +73,9 @@ namespace Mx
             => (fahrt - vorn * (felge * Mathf.Cos(winkel)) + auf * (felge * Mathf.Sin(winkel))) * mit;
 
         /// Klumpen je Sekunde. reibt = wie schnell das Rad gegen den Boden schrubbt (m/s, durchdrehen und querrutschen), locker 0 … 1
-        public static float Klumpen(float reibt, float locker) => Mathf.Min(70, Mathf.Max(0, reibt - .5f) * 8.5f * (.25f + .75f * locker));
+        public static float Klumpen(float reibt, float locker) => Mathf.Min(130, Mathf.Max(0, reibt - .4f) * 22 * (.25f + .75f * locker));
         /// Krümel je Klumpen
-        public const float KRUEMEL_JE = 5;
+        public const float KRUEMEL_JE = 6;
 
         /// Ein Stück losschicken. groesse = Durchmesser in Metern (ab 2,2 cm Klumpen, darunter Krümel)
         public void Wirf(Vector3 ort, Vector3 v, float groesse)
@@ -96,7 +96,7 @@ namespace Mx
             float g = Zufall();
             return .022f + (.030f + .055f * grob) * g * g * g;
         }
-        public float Kruemelgroesse() => Zufall(.006f, .018f);
+        public float Kruemelgroesse() => Zufall(.007f, .021f);
 
         /// Alles weg (Neustart, Sprung an einen anderen Ort)
         public void Leere()
@@ -137,7 +137,7 @@ namespace Mx
                         }
                     }
                     float x = a.ort.x - auge.x, y = a.ort.y - auge.y, z = a.ort.z - auge.z, d = x * x + y * y + z * z;
-                    if (d > weit * weit || d < .5f) continue;
+                    if (d > weit * weit || d < 2) continue; // unter 1,4 m vor der Linse wäre ein Klumpen ein schwarzer Fleck
                     ziel[n].objectToWorld = alt[i];
                     ziel[n++].prevObjectToWorld = vorher;
                 }

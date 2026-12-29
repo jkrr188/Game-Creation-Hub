@@ -10,11 +10,11 @@ public class Dreck : MonoBehaviour
 {
     // ---- Zum Nachstellen in Unity ----
     /// Obergrenzen: mehr lebt nie gleichzeitig. Weniger STAUB = sofort billiger, jede Wolke füllt bis zu ein Fünftel des Bildes
-    public const int STAUB = 170, SCHWARM = 150, SCHWEB = 70;
+    public const int STAUB = 170, SCHWARM = 420, SCHWEB = 70;
     /// Klumpen weiter weg als so (Meter) werden nicht gezeichnet · ab hier werfen sie keinen Schatten mehr: nur die der großen Netze
     const float SICHT = 75;
     /// Mengen: Klumpen aus Erdwurf.Klumpen mal diese Zahl · Schwärme je Klumpen · Staubwolken je Sekunde bei vollem Aufruhr
-    const float VIEL = 1, SCHWARM_JE = .9f, STAUB_VOLL = 26;
+    const float VIEL = 1, SCHWARM_JE = 3.5f, STAUB_VOLL = 34;
     /// Gegner werfen so viel weniger und nur bis zu dieser Entfernung
     const float GEGNER = .35f, GEGNER_WEIT = 45, GEGNER_STAUB_WEIT = 90;
     /// Größe einer Staubwolke beim Entstehen und Lebensdauer (Sekunden). Sie wächst danach auf etwa das Dreifache
@@ -44,7 +44,7 @@ public class Dreck : MonoBehaviour
     public sealed class Spur
     {
         public Vector3 hinten, vorn;
-        public float staub, klumpen, vorderrad;
+        public float staub, klumpen, schwarm, vorderrad;
         public bool da;
     }
 
@@ -69,8 +69,8 @@ public class Dreck : MonoBehaviour
         if (b.Schaltet) kraft *= .25f;
         return b.gas * b.gas * kraft * (Mathf.Lerp(8, 2.4f, v / 25) + 7 * Mathf.Clamp01((b.schlupf - .05f) / .3f));
     }
-    /// Seitlich rutscht das Heck so schnell über den Boden (m/s)
-    static float Quer(Fahrwerk b) => Mathf.Abs(b.tempo * Mathf.Sin(b.schlupf));
+    /// Seitlich schrubbt das Heck so schnell über den Boden (m/s): vom Rutschen und schon vorher von der Seitenkraft in der Kurve
+    static float Quer(Fahrwerk b) => Mathf.Abs(b.tempo * Mathf.Sin(b.schlupf)) + .11f * Mathf.Min(20, Mathf.Abs(b.quer));
 
     /// Erde vom Hinterrad: am eigenen Motorrad voll, bei Gegnern weniger. Gibt zurück, wie stark es gerade wirft (m/s Reibung mal lose Erde)
     float Hinterrad(Spur s, Fahrwerk f, Vector3 ort, float yaw, float kipp, float viel, float dt)
@@ -79,7 +79,7 @@ public class Dreck : MonoBehaviour
         float v = Mathf.Abs(f.tempo), ueber = Ueberdreht(f), quer = Quer(f), blockiert = f.brems * v * .45f;
         float felge = Mathf.Max(0, v + ueber - blockiert), reibt = Mathf.Sqrt((ueber - blockiert) * (ueber - blockiert) + quer * quer);
         float lose = Untergrund(T, ort.x, ort.z), locker = f.relief != null ? Mathf.Max(.35f, f.relief.Locker(ort.x, ort.z)) : .6f;
-        float stueck = Erdwurf.Klumpen(reibt, locker) * lose * viel * VIEL * menge;
+        float stueck = Erdwurf.Klumpen(reibt, locker) * (.75f + v * .035f) * lose * viel * VIEL * menge; // schnell unterwegs reißt jeder Stollen auf mehr Weg Erde los
         s.klumpen += stueck * dt;
         if (s.klumpen < 1) return stueck;
 
@@ -95,10 +95,12 @@ public class Dreck : MonoBehaviour
             float w = wurf.Zufall();
             Wirf(o, .10f + .55f * w * w, .45f, .95f, wurf.Klumpengroesse(grob));
             for (int i = 0; i < Erdwurf.KRUEMEL_JE; i++) Wirf(o, .12f + .85f * Mathf.Pow(wurf.Zufall(), 1.5f), .35f, .9f, wurf.Kruemelgroesse());
-            if (wurf.Zufall() < SCHWARM_JE)
+            // Die feine Erde ist ein dichter Fächer: flach und schnell unten, dünn und hoch oben
+            for (s.schwarm += SCHWARM_JE; s.schwarm >= 1; s.schwarm--)
             {
-                var u = Erdwurf.Schleuder(fahrt, vorn, auf, felge, wurf.Zufall(.12f, .7f), wurf.Zufall(.4f, .8f));
-                Schwarm(o + Vector3.up * .08f, u, wurf.Zufall(.45f, .8f), Mathf.Clamp(.35f + u.y * .16f, .4f, 1.1f));
+                float hoch = wurf.Zufall();
+                var u = Erdwurf.Schleuder(fahrt, vorn, auf, felge, .14f + .75f * hoch * hoch, wurf.Zufall(.45f, .8f)) + rechts * wurf.Zufall(-.5f, .5f);
+                Schwarm(o + Vector3.up * .1f + u * wurf.Zufall(0, dt + .02f), u, wurf.Zufall(.6f, 1.1f), Mathf.Clamp(.35f + u.y * .16f, .4f, 1.1f), Mathf.Lerp(1, .6f, hoch));
             }
         }
         return stueck;
@@ -108,7 +110,7 @@ public class Dreck : MonoBehaviour
             var u = Erdwurf.Schleuder(fahrt, vorn, auf, felge, winkel, wurf.Zufall(ab, bis));
             // Der Schwall geht auseinander: je schneller, desto breiter
             float breit = .4f + .07f * u.magnitude;
-            wurf.Wirf(o, u + rechts * wurf.Zufall(-breit, breit) + Vector3.up * wurf.Zufall(0, .6f), groesse);
+            wurf.Wirf(o + u * wurf.Zufall(0, dt), u + rechts * wurf.Zufall(-breit, breit) + Vector3.up * wurf.Zufall(0, .6f), groesse);
         }
     }
     /// Das Vorderrad schiebt in Kurven und beim Bremsen einen kleinen Wulst zur Seite
@@ -138,8 +140,8 @@ public class Dreck : MonoBehaviour
     /// Wie sehr es hier staubt: feuchter Boden bindet den Staub
     float Staubig(Fahrwerk f, float x, float z)
     {
-        float nass = f.relief != null ? f.relief.Nass(x, z) : .3f, q = Mathf.Clamp01(1.15f - nass);
-        return Untergrund(f.T, x, z) * trocken * q * q * menge;
+        float nass = f.relief != null ? f.relief.Nass(x, z) : .3f, q = Mathf.Clamp01(1.25f - nass);
+        return Untergrund(f.T, x, z) * trocken * q * menge;
     }
     void Fahne(Spur s, Fahrwerk f, Vector3 ort, float yaw, float aufruhr, float staubig, float groesser, float dt)
     {
@@ -155,9 +157,9 @@ public class Dreck : MonoBehaviour
     {
         position = ort, velocity = v + wind, startSize = groesse, startLifetime = dauer, startColor = new Color(1, 1, 1, dichte),
     }, 1);
-    void Schwarm(Vector3 ort, Vector3 v, float groesse, float dauer)
+    void Schwarm(Vector3 ort, Vector3 v, float groesse, float dauer, float dichte = 1)
     {
-        if (schwarm) schwarm.Emit(new ParticleSystem.EmitParams { position = ort, velocity = v, startSize = groesse, startLifetime = dauer }, 1);
+        if (schwarm) schwarm.Emit(new ParticleSystem.EmitParams { position = ort, velocity = v, startSize = groesse, startLifetime = dauer, startColor = new Color(1, 1, 1, dichte) }, 1);
     }
 
     // ---------- Jedes Bild ----------
@@ -241,7 +243,7 @@ public class Dreck : MonoBehaviour
                 var weg = new Vector3(b.x - hinten.x, 0, b.z - hinten.z);
                 var zurueck = -Vorn(l.yaw);
                 float laengs = Vector3.Dot(weg, zurueck), quer = (weg - zurueck * laengs).magnitude;
-                if (laengs > 0) hagelZiel = Mathf.Max(hagelZiel, Mathf.Clamp01(wirft / 25) * Mathf.Clamp01(1.4f - quer / (.8f + laengs * .22f)) * Mathf.Clamp01(1.3f - laengs / 10));
+                if (laengs > 0) hagelZiel = Mathf.Max(hagelZiel, Mathf.Clamp01(wirft / 60) * Mathf.Clamp01(1.4f - quer / (.8f + laengs * .22f)) * Mathf.Clamp01(1.3f - laengs / 10));
             }
         }
         s.hinten = hinten;
