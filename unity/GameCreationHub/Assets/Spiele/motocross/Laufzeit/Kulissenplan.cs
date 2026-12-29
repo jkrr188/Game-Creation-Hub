@@ -244,7 +244,8 @@ public static class Kulissenplan
     {
         // Blockhütte auf der Lichtung am Fahrerlager, eine zweite im Wald hinter der großen Schneise
         var (x, z, yaw) = Neben(T, T.Start + 66, T.vorlage.lagerSeite * (T.W + 30));
-        o.Hin(Ding.Huette, 0, x, z, yaw - 90 * T.vorlage.lagerSeite, 4.2f, 3.8f, 5.2f, 16, 1.8f);
+        float quer = yaw - 90 * T.vorlage.lagerSeite; // lieber eben, sonst auf höheren Stützen am Hang
+        if (!o.Hin(Ding.Huette, 0, x, z, quer, 4.2f, 3.8f, 5.2f, 16, 1.8f)) o.Hin(Ding.Huette, 0, x, z, quer, 4.2f, 3.8f, 5.2f, 13, 3.2f, 90);
         var f = T.Rolle("gross");
         (x, z, yaw) = Neben(T, f.s + 20, -(T.W + 24)); // neben dem Sprung: Gleich dahinter kommt die Kurve, und deren Außenseite bleibt frei
         o.Hin(Ding.Huette, 1, x, z, yaw + 90, 4.2f, 3.8f, 5.2f, 14, 2.4f);

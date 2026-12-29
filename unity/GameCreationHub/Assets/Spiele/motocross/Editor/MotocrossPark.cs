@@ -130,10 +130,10 @@ public static partial class MotocrossPark
         foreach (var l in T.linien)
         {
             var N = new Netz(); float ab = l.ab * Strecke.DS, bis = (l.bis - 1) * Strecke.DS;
-            bool trail = l.stil == 'E'; int pf = 0; for (float s = ab + 4; s < bis; s += trail ? 20 : 12, pf++) foreach (int q in new[] { -1, 1 })
+            bool trail = l.stil == 'E'; int pf = 0; for (float s = ab + 4; s < bis; s += (trail ? 20 : 12) * zu.Z(.7f, 1.35f), pf++) foreach (int q in new[] { -1, 1 })
             {
-                if (trail && q != (pf % 2 == 0 ? 1 : -1)) continue; var p = T.Ort(s, q * (l.Breite + 1.1f), out _); if (Belegt(p, .7f)) continue; p.y = T.Sicht(p.x, p.z);
-                N.Push(Matrix4x4.TRS(p, Quaternion.Euler(zu.Z(-4, 4), zu.Z(0, 90), zu.Z(-4, 4)), Vector3.one)); N.Rohr("pfosten", new(0, -.3f, 0), new(0, .62f, 0), .045f); N.Rohr(Marke(l), new(0, .62f, 0), new(0, .86f, 0), .049f, -1, 8, true); N.Pop();
+                if (trail && q != (pf % 2 == 0 ? 1 : -1)) continue; var p = T.Ort(s, q * (l.Breite + 1.1f), out _); if (zu.Ja(.05f) || Belegt(p, .7f)) continue; p.y = T.Sicht(p.x, p.z) - zu.Z(0, .12f);
+                N.Push(Matrix4x4.TRS(p, Quaternion.Euler(zu.Z(-10, 10), zu.Z(0, 90), zu.Z(-10, 10)), Vector3.one)); N.Rohr("pfosten", new(0, -.3f, 0), new(0, .62f, 0), .045f); N.Rohr(Marke(l), new(0, .62f, 0), new(0, .86f, 0), .049f, -1, 8, true); N.Pop();
             }
             foreach (var f in T.teile) if (f.art == "sprung" && f.s >= ab && f.s <= bis) foreach (int q in new[] { -1, 1 })
             {
@@ -196,30 +196,7 @@ public static partial class MotocrossPark
         var t = new Texture2D(B, H, TextureFormat.RGBA32, false); t.SetPixels(o); File.WriteAllBytes(z, t.EncodeToPNG()); Object.DestroyImmediate(t); AssetDatabase.ImportAsset(z); Stoffe.Lit("banner_park", new Stoffe.Satz { farbe = Stoffe.Tex(z) }, 1, Color.white, 0, .3f);
     }
 
-    // ---------- Bilder und Probefahrt ----------
-    public static void Fotos(Strecke T, System.Action<string, Vector3, Vector3, float> P)
-    {
-        Vector3 Boden(float x, float z, float hoch) => new(x, T.Sicht(x, z) + hoch, z); Linie L(string n) => System.Array.Find(T.linien, l => l.name == n);
-        Vector3 Ort(float s, float quer, float hoch) { var p = T.Ort(s, quer, out _); return Boden(p.x, p.z, hoch); }
-        Hindernis Sprung(string linie) { var l = L(linie); return T.teile.Where(f => f.art == "sprung" && f.s >= l.ab * Strecke.DS && f.s < l.bis * Strecke.DS).OrderByDescending(f => f.h).FirstOrDefault() ?? T.teile.Find(f => f.art == "sprung"); }
-        // Der Hub macht nur von den ersten sechs Stellen Bilder: zuerst die Trails, das Tor und der große Sprung.
-        // Auf jedem Trail vor seinem typischen Hindernis, in Augenhöhe und mit Blick die Spur entlang
-        foreach (var (name, art) in new[] { ("Wurzelgasse", "wurzeln"), ("Steinbach", "steine"), ("Holzweg", "stamm") })
-        {
-            if (L(name) is not { } l) continue; float von = l.ab * Strecke.DS, bis = (l.bis - 1) * Strecke.DS; var da = T.teile.Where(f => f.s >= von + 40 && f.ende < bis - 30).ToArray(); var h = da.FirstOrDefault(f => f.art == art) ?? da.FirstOrDefault(f => f.art is "stamm" or "steine" or "wurzeln"); float s0 = h?.s ?? (von + bis) / 2;
-            P(name, Ort(s0 - 4.5f, .35f, 1.65f), Ort(s0 + 8, 0, .35f), 64);
-        }
-        foreach (var e in Mx.ParkEvents.Alle) if (e.art == Mx.ParkArt.Enduro && Mx.ParkEvents.LinieVon(T, e) is { } bahn) { float tor = Mx.ParkEvents.TorS(T, e); P("Event-Tor", Ort(Mathf.Max(bahn.ab * Strecke.DS, tor - 11), -.8f, 1.9f), Ort(tor, 0, 2.7f), 62); break; }
-        var g = Sprung("Talschuss"); P("Großer Sprung", Ort(g.s - 7, 9.5f, 2.2f), Ort(g.s + g.rampe + 14, -1, 2.5f), 62);
-        P("Gipfel", Ort(T.Start - 9, -3.5f, 3.4f), Boden(8, 110, 6), 66);
-        MotocrossFuhrpark.Fotos(P, false);
-        var s = L("Schlange"); int k = s.ab; for (int i = s.ab + 60; i < s.bis - 60; i++) if (Mathf.Abs(T.pts[i].k) > .02f) { k = i; break; } P("Anlieger", Ort(k * Strecke.DS - 9, Mathf.Sign(T.pts[k].k) * 1.5f, 2.1f), Ort(k * Strecke.DS + 22, 0, .8f), 64);
-        // Dort, wo ein Naturpfad am tiefsten im Wald steckt
-        var plan = Bewuchs.Von(T); float dicht = -1, wo = 0; foreach (var l in T.linien) if (l.stil == 'N') for (int i = l.ab + 30; i < l.bis - 80; i += 6) { float w = 0; for (int j = 0; j <= 60; j += 12) for (int q = -1; q <= 1; q += 2) { var p = T.Ort((i + j) * Strecke.DS, q * 13, out _); w += plan.Wald(p.x, p.z); } if (w > dicht) { dicht = w; wo = i * Strecke.DS; } }
-        P("Waldpfad", Ort(wo, 0, 1.9f), Ort(wo + 24, 0, .9f), 62);
-        P("Sprungwiese", Ort(Sprung("Sprungwiese").s - 24, -7, 5.5f), Ort(Sprung("Sprungwiese").s + 40, 3, 1), 64);
-        P("Überblick", Boden(30, -330, 46), Boden(-10, 180, 10), 58);
-    }
+    // ---------- Probefahrt ----------
     /// Fährt jede Linie einmal im Kopf ab und schreibt ins Protokoll, ob man heil ankommt
     public static void Probe(Strecke T, Bewuchs plan)
     {

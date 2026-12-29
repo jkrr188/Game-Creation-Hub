@@ -118,25 +118,12 @@ public static class MotocrossBau
     static void Markierung(Transform w)
     {
         if (Park) { MotocrossPark.Marken(w, T); Startbogen(w, "banner_park"); return; }
-        var f = new Form(); var z = new Zufall(5); for (float s = 3; s < T.L; s += 7) foreach (int q in new[] { -1, 1 })
-        {
-            var p = T.Ort(s, q * (T.W + 1.1f), out _); int c = T.Zelle(p.x, p.z); if (T.lat[c] < T.W + .6f) continue; float k = z.Z(-.06f, .06f); f.Loft("pfosten", new[] { new Vector4(-.3f, .035f, .035f, 0), new(.72f, .035f, .035f, 0) }, 8, 1, Matrix4x4.TRS(p, Quaternion.Euler(k * 57, z.Z(0, 90), k * 40), Vector3.one)); f.Loft("ocker", new[] { new Vector4(.72f, .037f, .037f, 0), new(.95f, .037f, .037f, 0) }, 8, 1, Matrix4x4.TRS(p, Quaternion.Euler(k * 57, z.Z(0, 90), k * 40), Vector3.one));
-        }
-        // Strohballen außen in den Kurven
-        float letzte = -9; for (int i = 0; i < T.N; i++) { var pt = T.pts[i]; if (Mathf.Abs(pt.k) < .03f || pt.s - letzte < 1.9f) continue; letzte = pt.s; var p = T.Ort(pt.s, -Mathf.Sign(pt.k) * (T.W + 5.2f), out float yaw); if (T.lat[T.Zelle(p.x, p.z)] < T.W + 4) continue; f.Kasten("stroh", p + Vector3.up * .22f, new(.55f, .5f, 1.15f), Quaternion.Euler(z.Z(-4, 4), yaw * Mathf.Rad2Deg + z.Z(-9, 9), 0), 7); }
-        var m = Lege(f.AlsMesh("Markierung", out var mats)); m.RecalculateUVDistributionMetrics(); Ding("Markierung", w, m, mats);
-        // Reifenstapel innen in den Kurven, halb versetzt. Jeder Reifen ein eigenes Objekt: Nur so greifen Detailstufen und Ausblenden
-        var re = MotocrossNatur.Reifen(); var reifen = Lege(re); var stapel = Leer("Reifenstapel", w); letzte = -9; float dick = Mathf.Min(re.bounds.size.x, Mathf.Min(re.bounds.size.y, re.bounds.size.z)); var liegt = re.bounds.size.y <= dick * 1.01f ? Quaternion.identity : re.bounds.size.z <= dick * 1.01f ? Quaternion.Euler(90, 0, 0) : Quaternion.Euler(0, 0, 90);
-        for (int i = 0; i < T.N; i++) { var pt = T.pts[i]; if (Mathf.Abs(pt.k) < .03f || pt.s - letzte < 1.5f) continue; letzte = pt.s; var p = T.Ort(pt.s, Mathf.Sign(pt.k) * (T.W + 2.4f), out _); if (T.lat[T.Zelle(p.x, p.z)] < T.W + 1.9f) continue; int hoch = 2 + z.I(0, 2); for (int k = 0; k < hoch; k++) { var platz = p + new Vector3(z.Z(-.05f, .05f), dick * (k + .35f), z.Z(-.05f, .05f)); var dreh = Quaternion.Euler(z.Z(-3, 3), z.Z(0, 360), z.Z(-3, 3)) * liegt; Ding("Reifen", stapel, reifen, new[] { "altreifen" }, platz - dreh * re.bounds.center).transform.localRotation = dreh; } }
-        // Werbebanden außen an den Geraden, 3 × 0,8 m; vier Motive untereinander im Bild
-        var P = new Netz(); int motiv = 0; for (float s = 4; s < T.L - 4; s += 3.15f) { var pt = T.pts[Mathf.Clamp((int)(s / T.L * T.N), 0, T.N - 1)]; if (Mathf.Abs(pt.k) > .001f || (int)(s / 32) % 2 == 1) continue; if ((int)(s / 3.15f) % 5 == 0) motiv = z.I(0, 4); var p = T.Ort(s, T.W + 3.4f, out float yaw); if (T.lat[T.Zelle(p.x, p.z)] < T.W + 3 || Mathf.Abs(T.Sicht(p.x + 1, p.z) - T.Sicht(p.x - 1, p.z)) + Mathf.Abs(T.Sicht(p.x, p.z + 1) - T.Sicht(p.x, p.z - 1)) > .8f) continue;
-            P.Push(p, yaw * Mathf.Rad2Deg + 90 + z.Z(-1.5f, 1.5f)); var uv = new Rect(0, 1 - (motiv + 1) * .25f, 1, .25f); P.Flaeche("banden", new(1.5f, .12f, .03f), new(1.5f, .92f, .03f), new(-1.5f, .92f, .03f), new(-1.5f, .12f, .03f), Vector3.forward, uv); P.Flaeche("banden", new(-1.5f, .12f, -.03f), new(-1.5f, .92f, -.03f), new(1.5f, .92f, -.03f), new(1.5f, .12f, -.03f), Vector3.back, uv); foreach (float x in new[] { -1.45f, 1.45f }) P.Rohr("traverse", new(x, -.35f, 0), new(x, .98f, 0), .024f); P.Pop(); }
-        if (P.Ecken > 0) { var pm = Lege(P.AlsMesh("Banden", out var ps)); pm.RecalculateUVDistributionMetrics(); Ding("Banden", w, pm, ps); }
+        MotocrossStreckenrand.Bauen(w, T, plan);
         Startbogen(w);
     }
     static void Startbogen(Transform w, string tuch = "banner")
     {
-        var N = new Netz(); var sp = T.Ort(T.Start + 4, 0, out float sy); N.Push(new Vector3(sp.x, sp.y, sp.z), sy * Mathf.Rad2Deg); float br = T.W + 1.4f; foreach (int q in new[] { -1, 1 }) foreach (float dx in new[] { -.18f, .18f }) foreach (float dz in new[] { -.18f, .18f }) N.Rohr("traverse", new(q * br + dx, -.5f, dz), new(q * br + dx, 6.2f, dz), .03f);
+        var N = new Netz(); var sp = T.Ort(T.Start + 4, 0, out float sy); N.Push(new Vector3(sp.x, sp.y, sp.z), sy * Mathf.Rad2Deg); float br = (Park ? T.W : T.Halb(T.Start)) + 1.4f; foreach (int q in new[] { -1, 1 }) foreach (float dx in new[] { -.18f, .18f }) foreach (float dz in new[] { -.18f, .18f }) N.Rohr("traverse", new(q * br + dx, -.5f, dz), new(q * br + dx, 6.2f, dz), .03f);
         foreach (int q in new[] { -1, 1 }) for (float y = 0; y < 6; y += .5f) { N.Rohr("traverse", new(q * br - .18f, y, -.18f), new(q * br + .18f, y + .5f, -.18f), .014f); N.Rohr("traverse", new(q * br - .18f, y, .18f), new(q * br + .18f, y + .5f, .18f), .014f); N.Rohr("traverse", new(q * br - .18f, y, -.18f), new(q * br - .18f, y + .5f, .18f), .014f); }
         foreach (float y in new[] { 4.6f, 6.1f }) foreach (float dz in new[] { -.18f, .18f }) N.Rohr("traverse", new(-br, y, dz), new(br, y, dz), .03f); foreach (int q in new[] { -1, 1 }) N.Flaeche(tuch, new(br * -q * -1, 4.65f, q * .22f), new(br * -q * -1, 6.05f, q * .22f), new(br * -q, 6.05f, q * .22f), new(br * -q, 4.65f, q * .22f), new(0, 0, q), new Rect(0, 0, 1, 1)); N.Pop();
         var b = Lege(N.AlsMesh("Startbogen", out var bm)); Ding("Startbogen", w, b, bm);
@@ -188,21 +175,20 @@ public static class MotocrossBau
         }
         if (T.frei) foreach (var l in T.linien) Spur(l.name, l.ab, l.bis, l.Breite, l.rund); else Spur("Strecke", 0, T.N, T.W, true);
     }
-    /// Bilder für die Prüfung im Hub: Ort und Ziel als Meter entlang der Strecke, quer und über dem Boden
+    /// Bilder für die Prüfung im Hub, die Stellen stehen in MotocrossFotos
     static void FotoPunkte(Transform w)
     {
-        var g = Leer("Foto-Punkte", w); float Bei(string n) => T.teile.Find(f => f.name == n).s; Vector3 Ort(float s, float quer, float hoch) { var p = T.Ort(Mathf.Repeat(s, T.L), quer, out _); return new(p.x, T.Sicht(p.x, p.z) + hoch, p.z); }
-        void P(string titel, Vector3 von, Vector3 auf, float winkel) { var o = Leer(titel, g, von); o.rotation = Quaternion.LookRotation(auf - von); var f = o.gameObject.AddComponent<Basis.Hub.FotoPunkt>(); f.titel = titel; f.blickwinkel = winkel; }
-        if (Park) { MotocrossPark.Fotos(T, P); return; }
-        if (!Heide)
+        var g = Leer("Foto-Punkte", w);
+        void P(string titel, Vector3 von, Vector3 auf, float winkel)
         {
-            Hindernis t = T.Rolle("tisch"), g2 = T.Rolle("gross"), w2 = T.Rolle("wellen"), k = T.Rolle("klippe"); int innen = T.vorlage.lagerSeite; P("Start", Ort(T.Start - 12, -3, 1.8f), Ort(T.Start + 30, 1, 2.2f), 58);
-            P("Sprung", Ort(t.s - 6, -innen * 9, 2.2f), Ort(t.s + 22, 0, 3), 60); P(g2.name, Ort(g2.s - 14, 3, 1.7f), Ort(g2.s + 40, -2, 4), 60); P(w2.name, Ort(w2.s - 5, -2, 1.6f), Ort(w2.s + 30, 1, .6f), 58); P(k.name, Ort(k.s - 9, 4, 1.6f), Ort(k.s + 26, 0, 3), 60);
-            P("Fahrerlager", Ort(T.Start - 26, -innen * 4, 3.2f), Ort(T.Start + 18, innen * 14, 1.5f), 62); P("Überblick", Ort(T.Start + 60, -innen * 14, 26), Ort(t.s, 0, 0), 62);
-            foreach (var b in plan.stuecke.Where(b => b.nr == 0 && b.was is Kulissenplan.Ding.Brecher or Kulissenplan.Ding.Huette)) { float v = b.yaw * Mathf.Deg2Rad + .55f, weit = b.was == Kulissenplan.Ding.Brecher ? 34 : 13; Vector3 von = new(b.ort.x + Mathf.Sin(v) * weit, 0, b.ort.z + Mathf.Cos(v) * weit); von.y = T.Sicht(von.x, von.z) + 2.2f; P(b.was == Kulissenplan.Ding.Brecher ? "Brecheranlage" : "Hütte", von, b.ort + Vector3.up * 2.4f, 58); }
-            return;
+            var o = Leer(titel, g, von);
+            o.rotation = Quaternion.LookRotation(auf - von);
+            var f = o.gameObject.AddComponent<Basis.Hub.FotoPunkt>();
+            f.titel = titel;
+            f.blickwinkel = winkel;
         }
-        P("Start", Ort(T.Start - 12, -3, 1.8f), Ort(T.Start + 30, 1, 2.2f), 58); P("Sprung", Ort(Bei("Whip-Table") - 6, 10, 2.2f), Ort(Bei("Whip-Table") + 22, 0, 3), 60); P("Waldschneise", Ort(Bei("Waldsprung") - 14, 3, 1.7f), Ort(Bei("Waldsprung") + 40, -2, 4), 60); P("Fahrerlager", Ort(T.Start - 26, 4, 3.2f), Ort(T.Start + 18, -14, 1.5f), 62); P("Überblick", Ort(Bei("Holeshot"), -14, 26), Ort(Bei("Rhythmus 2"), 0, 0), 60);
+        if (Park) MotocrossFotos.Park(T, P, q => MotocrossFuhrpark.Fotos((n, a, b, c) => q(n, a, b, c), false));
+        else MotocrossFotos.Rennen(T, plan, P);
     }
 
     /// Ohne -strecke die Waldheide
