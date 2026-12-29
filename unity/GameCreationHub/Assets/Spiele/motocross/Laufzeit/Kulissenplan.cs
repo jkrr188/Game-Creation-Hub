@@ -141,9 +141,11 @@ public static class Kulissenplan
 
     static void Grube(Strecke T, Suche o)
     {
-        float cx = T.x0 + 256, cz = T.z0 + 256;
-        // Brecheranlage im westlichen Dreieck: Beide langen Geraden und die Wellen führen darauf zu. Um sie herum die Halden, die sie aufschüttet
-        o.Hin(Ding.Brecher, 0, cx - 118, cz + 4, 62, 4.5f, 11, 7.5f, 14, 2.2f);
+        // Alle Orte beziehen sich auf die freie Fläche zwischen den Whoops und der Dreierreihe, nicht auf die Geländemitte: So wandert die Kulisse mit, wenn ein Sprung länger wird
+        Hindernis wellen = T.Rolle("wellen"), reihe = T.teile.Find(f => f.name == "Takt 6") ?? T.Rolle("ziel");
+        float cx = (Neben(T, (wellen.s + wellen.ende) / 2, 0).x + Neben(T, (reihe.s + reihe.ende) / 2, 0).x) / 2, cz = Neben(T, T.Start, 0).z;
+        // Brecheranlage mitten in dieser Fläche, längs zu den Bahnen. Sie darf nur wenig rutschen, sonst lägen die Halden unter ihren Bändern auf der Bahn
+        if (!o.Hin(Ding.Brecher, 0, cx, cz - 2, 5, 4.5f, 11, 7.5f, 14, 2.2f, 10)) o.Hin(Ding.Brecher, 0, cx, cz - 2, 5, 4.5f, 11, 7.5f, 14, 4, 12);
         if (o.alle.Count > 0)
         {
             var b = o.alle[0];
@@ -154,25 +156,25 @@ public static class Kulissenplan
                 o.alle.Add(new Stueck { was = Ding.Halde, nr = o.alle.Count, ort = new(k.x, T.Sicht(k.x, k.z), k.z), breit = (hoch - .9f) * 1.45f, lang = (hoch - .9f) * 1.45f, hoch = hoch - .9f });
             }
         }
-        o.Hin(Ding.Radlader, 0, cx - 92, cz - 22, 285, 1.6f, 4.2f, 3.4f, 12, 1.2f);
-        o.Hin(Ding.Kipper, 0, cx - 132, cz - 34, 20, 1.9f, 4.6f, 3.9f, 12, 1.2f);
-        // Bagger im nördlichen Dreieck gegen den hellen Himmel, der zweite im Süden am Fuß der Wand
-        o.Hin(Ding.Bagger, 0, cx - 6, cz + 176, 205, 2.2f, 5.2f, 6.5f, 13, 1.4f);
-        o.Hin(Ding.Kipper, 1, cx + 14, cz + 168, 120, 1.9f, 4.6f, 3.9f, 12, 1.2f);
-        o.Hin(Ding.Bagger, 1, cx - 30, cz - 188, 340, 2.2f, 5.2f, 6.5f, 13, 1.4f);
-        o.Hin(Ding.Radlader, 1, cx + 6, cz - 178, 75, 1.6f, 4.2f, 3.4f, 12, 1.2f);
-        // Baustellenbüro und Container beim Fahrerlager, dazwischen die Transporter der Teams
-        var (lx, lz, ly) = Neben(T, T.Start + T.vorlage.lagerBei, T.vorlage.lagerSeite * (T.W + 64));
-        o.Hin(Ding.Buero, 0, lx, lz + 26, ly + 90, 3.1f, 1.7f, 2.9f, 14, 1.1f);
+        o.Hin(Ding.Radlader, 0, cx - 6, cz - 38, 285, 1.6f, 4.2f, 3.4f, 12, 1.2f);
+        o.Hin(Ding.Kipper, 0, cx + 14, cz - 46, 20, 1.9f, 4.6f, 3.9f, 12, 1.2f);
+        // Bagger auf dem Platz hinter dem Roten Riesen, der zweite im Südwesten am Fuß der Wand
+        o.Hin(Ding.Bagger, 0, cx - 29, cz + 135, 205, 2.2f, 5.2f, 6.5f, 13, 1.4f);
+        o.Hin(Ding.Kipper, 1, cx + 12, cz + 135, 120, 1.9f, 4.6f, 3.9f, 12, 1.2f);
+        o.Hin(Ding.Bagger, 1, cx - 84, cz - 67, 340, 2.2f, 5.2f, 6.5f, 13, 1.4f);
+        o.Hin(Ding.Radlader, 1, cx - 66, cz - 70, 75, 1.6f, 4.2f, 3.4f, 12, 1.2f);
+        // Baustellenbüro und Container hinter dem Fahrerlager, daneben die Transporter der Teams längs der Zielgeraden. Die Zelte brauchen 40 m vor und nach lagerBei
+        var (lx, lz, ly) = Neben(T, T.Start + T.vorlage.lagerBei - 72, T.vorlage.lagerSeite * (T.W + 34));
+        o.Hin(Ding.Buero, 0, lx, lz + 24, ly + 90, 3.1f, 1.7f, 2.9f, 14, 1.1f);
         for (int i = 0; i < 3; i++) o.Hin(Ding.Container, i, lx - 4, lz + 14 - i * 7, ly + 90 + i * 4 - 4, 3.05f, 1.25f, 2.6f, 14, 1.1f);
         for (int i = 0; i < 4; i++)
         {
-            var (tx, tz, ty) = Neben(T, T.Start + T.vorlage.lagerBei - 24 + i * 15, T.vorlage.lagerSeite * (T.W + 53));
+            var (tx, tz, ty) = Neben(T, T.Start + T.vorlage.lagerBei - 118 + i * 15, T.vorlage.lagerSeite * (T.W + 26));
             o.Hin(Ding.Transporter, i, tx, tz, ty + 90 * T.vorlage.lagerSeite + 180, 1.35f, 4.3f, 3.4f, 16, 1.1f, 30);
         }
-        for (int i = 0; i < 2; i++) o.Hin(Ding.Container, 3 + i, cx - 100 + i * 9, cz + 34, 62 + i * 90, 3.05f, 1.25f, 2.6f, 12, 1.1f);
+        for (int i = 0; i < 2; i++) o.Hin(Ding.Container, 3 + i, cx + 14 + i * 9, cz - 23 + i * 4, 62 + i * 90, 3.05f, 1.25f, 2.6f, 12, 1.1f);
         // Freie Halden als Gruppen in den leeren Flächen
-        float[] hx = { 60, 78, -20, 24, -66, 100, 118 }, hz = { 60, 48, 128, -118, -86, -58, 94 };
+        float[] hx = { -4, 16, -62, -10, -48, -78, -12 }, hz = { -92, -106, 132, 202, 194, -94, -68 };
         for (int i = 0; i < hx.Length; i++) { float h = 2.6f + 1.9f * Bewuchs.Zahl(i, 3, 301); o.Hin(Ding.Halde, 20 + i, cx + hx[i], cz + hz[i], 0, h * 1.5f, h * 1.5f, h, 12, 3); }
         Bannerwaende(T, o);
     }
@@ -242,7 +244,7 @@ public static class Kulissenplan
         var (x, z, yaw) = Neben(T, T.Start + 66, T.vorlage.lagerSeite * (T.W + 30));
         o.Hin(Ding.Huette, 0, x, z, yaw - 90 * T.vorlage.lagerSeite, 4.2f, 3.8f, 5.2f, 16, 1.8f);
         var f = T.Rolle("gross");
-        (x, z, yaw) = Neben(T, f.ende + 24, -(T.W + 24));
+        (x, z, yaw) = Neben(T, f.s + 20, -(T.W + 24)); // neben dem Sprung: Gleich dahinter kommt die Kurve, und deren Außenseite bleibt frei
         o.Hin(Ding.Huette, 1, x, z, yaw + 90, 4.2f, 3.8f, 5.2f, 14, 2.4f);
         int nr = 0;
         for (float s = 150; s < T.L; s += 175)
@@ -285,7 +287,7 @@ public static class Kulissenplan
         float w = T.W + 13.5f;
         int innen = T.vorlage.lagerSeite;
         Lauf(T.Start + 58, T.Start + 104, innen * (w + 2));
-        foreach (var (rolle, seite) in new[] { ("wellen", 1), ("tisch", -1), ("gross", 1) }) { var f = T.Rolle(rolle); Lauf(f.s + 6, f.s + 48, seite * w); }
+        foreach (var (rolle, seite) in new[] { ("wellen", -1), ("tisch", -1), ("gross", 1) }) { var f = T.Rolle(rolle); Lauf(f.s + 6, f.s + 48, seite * w); }
         return o;
     }
 

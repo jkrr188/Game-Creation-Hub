@@ -4,12 +4,30 @@ using System.Globalization;
 
 namespace Mx
 {
-    /// Fortschritt der Karriere: Sterne, Punkte und Bestzeit je Event. Als eine Textzeile gespeichert, wohin entscheidet der Aufrufer
+    /// Was das Menü über ein Event im Freeride-Park wissen muss
+    public class ParkZeile
+    {
+        public string id, name, was;
+        /// Bestwert als Text · Grenze der Medaille 1…3 als Text, leer = gerade nicht bekannt
+        public Func<float, string> Wert = _ => "";
+        public Func<int, string> Ziel = _ => "";
+    }
+
+    /// Fortschritt der Karriere: Sterne, Punkte und Bestzeit je Event, dazu die Medaillen im Park. Als eine Textzeile gespeichert, wohin entscheidet der Aufrufer
     public class Spielstand
     {
         public class Eintrag { public int sterne, punkte, stufe = -1; public float zeit; }
+        /// stufe 0 = keine Medaille, 1 Bronze, 2 Silber, 3 Gold · best = bester Wert, 0 = noch nie im Ziel
+        public class Medaille { public int stufe; public float best; }
+
+        /// Kennungen der Park-Events in der Reihenfolge von ParkEvents.Alle
+        public static readonly string[] PARK = { "steinbach", "sprungwiese", "talschuss" };
+        public static readonly string[] MEDAILLEN = { "Im Ziel", "Bronze", "Silber", "Gold" };
+        /// So viele Sterne gibt es zusammen. Eine Medaille im Park zählt ein bis drei
+        public static int Hoechstens => (Kampagne.Alle.Length + PARK.Length) * 3;
 
         readonly Dictionary<string, Eintrag> alle = new();
+        readonly Dictionary<string, Medaille> medaillen = new();
         /// Zuletzt gewählte Stufe (0 Rookie, 1 Amateur, 2 Profi)
         public int stufe = 1;
 
@@ -27,7 +45,8 @@ namespace Mx
             while (i >= 0 && !spielbar(Kampagne.Alle[i].strecke)) i--;
             return i < 0 ? null : Kampagne.Alle[i];
         }
-        public int Sterne { get { int n = 0; foreach (var l in Kampagne.Alle) n += Von(l).sterne; return n; } }
+        /// Sterne der Karriere und Medaillen im Park. Die Medaillen sperren nichts und öffnen nichts
+        public int Sterne { get { int n = 0; foreach (var l in Kampagne.Alle) n += Von(l).sterne; foreach (var m in medaillen.Values) n += m.stufe; return n; } }
         public int Punkte { get { int n = 0; foreach (var l in Kampagne.Alle) n += Von(l).punkte; return n; } }
 
         /// Trägt eine geschaffte Fahrt ein. neu = Event zum ersten Mal geschafft, rekord = mehr Punkte als je zuvor
@@ -47,6 +66,17 @@ namespace Mx
             return (neu, rekord);
         }
 
+        public Medaille Park(string id) => medaillen.TryGetValue(id, out var m) ? m : new Medaille();
+        /// Trägt eine beendete Fahrt durch ein Park-Event ein. weniger = der kleinere Wert ist der bessere. true = besser als je zuvor
+        public bool MeldePark(string id, int stufe, float wert, bool weniger)
+        {
+            if (Array.IndexOf(PARK, id) < 0 || wert <= 0 || !float.IsFinite(wert)) return false;
+            var alt = Park(id);
+            bool rekord = alt.best <= 0 || (weniger ? wert < alt.best : wert > alt.best);
+            medaillen[id] = new Medaille { stufe = Math.Max(alt.stufe, Math.Clamp(stufe, 0, 3)), best = rekord ? wert : alt.best };
+            return rekord;
+        }
+
         /// Das Event nach diesem, das gerade offen ist; null = keins mehr
         public Lauf Naechstes(Lauf l, Func<Lauf, bool> spielbar)
         {
@@ -55,11 +85,13 @@ namespace Mx
             return null;
         }
 
-        const string FASSUNG = "mx1";
+        // Medaillen stehen als „park:kennung:stufe:best“ dabei. Vier Felder statt fünf: Ältere Fassungen überlesen sie einfach
+        const string FASSUNG = "mx1", PARKFELD = "park";
         public string AlsText()
         {
             var o = new List<string> { FASSUNG, stufe.ToString() };
             foreach (var (id, e) in alle) o.Add(string.Join(":", id, e.sterne, e.punkte, e.stufe, e.zeit.ToString("0.00", CultureInfo.InvariantCulture)));
+            foreach (var (id, m) in medaillen) o.Add(string.Join(":", PARKFELD, id, m.stufe, m.best.ToString("0.00", CultureInfo.InvariantCulture)));
             return string.Join(";", o);
         }
         /// Kaputte oder fremde Texte ergeben einen leeren Stand
@@ -72,12 +104,19 @@ namespace Mx
             for (int i = 2; i < teile.Length; i++)
             {
                 var f = teile[i].Split(':');
+                if (f.Length == 4 && f[0] == PARKFELD) { s.LiesPark(f); continue; }
                 if (f.Length != 5 || Kampagne.Finde(f[0]) == null) continue;
                 if (!int.TryParse(f[1], out int sterne) || !int.TryParse(f[2], out int punkte) || !int.TryParse(f[3], out int st)) continue;
                 if (!float.TryParse(f[4], NumberStyles.Float, CultureInfo.InvariantCulture, out float zeit) || !float.IsFinite(zeit)) continue;
                 s.alle[f[0]] = new Eintrag { sterne = Math.Clamp(sterne, 0, 3), punkte = Math.Clamp(punkte, 0, 99999), stufe = Math.Clamp(st, 0, 2), zeit = Math.Max(0, zeit) };
             }
             return s;
+        }
+        void LiesPark(string[] f)
+        {
+            if (Array.IndexOf(PARK, f[1]) < 0 || !int.TryParse(f[2], out int stufe)) return;
+            if (!float.TryParse(f[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float best) || !float.IsFinite(best) || best <= 0) return;
+            medaillen[f[1]] = new Medaille { stufe = Math.Clamp(stufe, 0, 3), best = Math.Min(best, 99999) };
         }
     }
 }

@@ -24,7 +24,7 @@ public static class MotocrossOrt
         "rep:morgen_dunst", "rep:waldboden", "rep:moos", "rep:schlamm_nass", "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_jung", "rep:totholz", "rep:baumstumpf", "rep:pfuetze_01", "rep:pfuetze_02",
         "rep:farn", "rep:brennnessel", "rep:wurzelstock", "rep:aeste_boden", "rep:bretter_verwittert",
     };
-    public static string[] Fehlt(string id) => (id == "grube" ? GRUBE : id == "wald" ? WALD : id == "freeride" ? MotocrossPark.BRAUCHT : new string[0]).Where(x => !RepertoireKatalog.Vorhanden(x)).ToArray();
+    public static string[] Fehlt(string id) => (id == "grube" ? GRUBE : id == "wald" ? WALD : id == "freeride" ? MotocrossPark.BRAUCHT : new string[0]).Concat(MotocrossEnduro.BRAUCHT).Distinct().Where(x => !RepertoireKatalog.Vorhanden(x)).ToArray();
 
     // ---------- Farben ----------
     static bool Grube => Strecken.Aktiv == "grube"; static bool Park => Strecken.Aktiv == "freeride";
@@ -57,7 +57,7 @@ public static class MotocrossOrt
     /// Nach Licht und Staub: Farbe des Staubs, Staubfahnen über den Förderbändern, Lichtbahnen im Nebel
     public static void Nach(Transform welt, Strecke T, Bewuchs plan, Dreck dreck)
     {
-        Staubfarbe(); if (Park) return;
+        Staubfarbe(); if (Park) { foreach (var hd in welt.GetComponentsInChildren<HDAdditionalLightData>()) if (hd.name == "Sonne") hd.SetShadowResolution(2048); return; } // vorn immer noch gut 1 cm je Bildpunkt
         if (Grube) { Staubfahnen(welt, T, plan, dreck); return; }
         foreach (var hd in welt.GetComponentsInChildren<HDAdditionalLightData>()) if (hd.name == "Sonne") { hd.volumetricDimmer = 1.35f; hd.SetShadowResolution(2048); } // nur im Nebel heller, nicht auf dem Boden
         var profil = AssetDatabase.LoadAssetAtPath<VolumeProfile>(MotocrossBau.Aus + "/Stimmung.asset");

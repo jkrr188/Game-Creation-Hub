@@ -5,25 +5,32 @@ using UnityEngine;
 /// Verlauf und Gelände der Roten Grube. Steht für sich, damit eine Änderung hier nur diese Szene neu baut (spiel.json, „szenen“)
 public partial class Streckenplan
 {
-    /// Lehmgrube: zwei gleiche Hälften aus langer Geraden, engem Anlieger, hinunter in den Kessel, Gegenkurve und wieder heraus. Kurze Sprünge im Takt
+    /// Supercross in der Lehmgrube: Bahnen dicht nebeneinander, dazwischen 180°-Anlieger. Flache und hohe Sprünge wechseln, keine Reihe gleicht der anderen.
+    /// 'R' dreht hier gegen, 'L' mit dem Uhrzeiger (von oben). Die Runde schließt sich über den Roten Riesen (West), den Grubensprung (Ost), die Dreierreihe (Süd) und das freie Stück vor dem Start (Nord).
+    /// Kulissenplan.Grube stellt den Brecher zwischen „Baggerwellen“ und „Takt 6“: beide Namen behalten
     static Streckenplan Grube() => new()
     {
-        breite = 7, bank = .55f, steilrand = 2.6f, auslauf = 28, lagerBei = 118, kern = new Grubenkern(),
+        achsen = true, breite = 4.6f, bank = .55f, steilrand = 2.6f, auslauf = 16, lagerBei = 20, kern = new Grubenkern(),
         teile = new[]
         {
-            P("lang", 0, Tor(), S("Erdrutsch", 45, 13, 1.9f, 2.4f, true), S("Takt 1", 20, 10, 1.3f, 1.8f, true), S("Takt 2", 18, 10, 1.2f, 1.8f, true)),
-            K('R', 140, 27),
-            P("runter", 0, S("Grubensprung", 32, 13, 2.2f, 2.8f, true), S("Takt 3", 20, 10, 1.3f, 1.8f, true)),
-            K('L', 100, 28),
-            P("rauf", 0, S("Kante", 30, 12, 1.9f, 3f, true), Wellen("Baggerwellen", 14, 5, 13, .55f)),
-            K('R', 140, 27),
-            P("lang", 1, S("Roter Riese", 50, 16, 3f, 3.6f, true), S("Takt 4", 24, 10, 1.3f, 1.8f, true), S("Takt 5", 18, 10, 1.2f, 1.8f, true)),
-            K('R', 140, 27),
-            P("runter", 1, S("Lehmflug", 32, 12, 2f, 2.6f, true), S("Takt 6", 20, 10, 1.3f, 1.8f, true)),
-            K('L', 100, 28),
-            P("rauf", 1, S("Raus hier", 32, 13, 2.1f, 3f, true), S("Takt 7", 20, 10, 1.3f, 1.8f, true)),
-            K('R', 140, 27),
-            Frei(40, "lang", 0),
+            G(Tor(), S("Erdrutsch", 42, 11, 1.3f, 1.8f, true), S("Takt 1", 16, 8, .8f, 1.2f, true)),
+            K('R', 180, 15),
+            G(S("Takt 2", 14, 7, .9f, 1.3f, true), S("Takt 3", 14, 8, 1.1f, 1.5f)),
+            K('L', 180, 14),
+            G(Whoops("Baggerwellen", 10, 9)),
+            K('R', 90, 13),
+            G(S("Roter Riese", 24, 14, 2.7f, 3f, true)),
+            K('R', 90, 18),
+            G(S("Kante", 16, 10, 1.5f, 2.4f, true), S("Takt 4", 15, 8, .9f, 1.4f)),
+            K('R', 180, 17),
+            G(S("Lehmflug", 20, 11, 1.6f, 2.1f, true)),
+            K('L', 180, 14),
+            G(S("Takt 5", 14, 7, .9f, 1.3f, true), S("Takt 6", 14, 8, 1.1f, 1.5f), S("Takt 7", 14, 8, .9f, 1.4f, true)),
+            K('R', 90, 20),
+            G(S("Grubensprung", 18, 13, 2.1f, 2.7f, true)),
+            K('R', 90, 24),
+            G(S("Raus hier", 16, 11, 1.6f, 2.1f, true)),
+            Frei(32),
         },
         rollen = new() { ["erster"] = "Erdrutsch", ["tisch"] = "Roter Riese", ["klippe"] = "Kante", ["gross"] = "Grubensprung", ["wald"] = "Takt 1", ["weit"] = "Lehmflug", ["ziel"] = "Raus hier", ["wellen"] = "Baggerwellen" },
     };

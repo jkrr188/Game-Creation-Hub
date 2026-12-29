@@ -1,15 +1,15 @@
 {
   "title": "Motocross",
-  "pitch": "Sechs Events auf drei Strecken: Rennen, K.O., die Flucht vor der Sturmfront und die Jagd auf deinen eigenen Geist. Dazu ein großer Freeride-Park mit 14 Lines, die du frei kombinierst. In der Garage stehen fünf Bikes, vom giftigen 125er Zweitakter bis zum leisen Elektro-Bike, und jedes fährt sich anders. Gas, Gewicht und Neigung in der Luft entscheiden über die Landung.",
+  "pitch": "Gewinne sechs Events auf drei engen Strecken: Rennen, K.O., die Flucht vor der Sturmfront und die Jagd auf deinen eigenen Geist. Im Freeride-Park kombinierst du 17 Lines samt drei Enduro-Trails über Wurzeln, Stämme und Steine, und wer durch ein Event-Tor fährt, kämpft sofort um Gold. Fünf Bikes fahren sich spürbar anders, und eine schlechte Linie oder Landung kann dich abwerfen.",
   "genre": "Rennspiel",
   "szene": "Assets/Spiele/motocross/Motocross.unity",
   "bild": "vorschau.jpg",
-  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken, in der Luft Whip (länger halten = größer)"], ["Shift", "zurücklehnen"], ["E", "Trick in der Luft"], ["R", "zurücksetzen"], ["N", "Neustart, im Freeride zurück auf den Gipfel"], ["C", "Ego-Sicht an / aus"], ["G (im Menü)", "Garage: Bike wechseln"], ["T", "Stil: Realistisch, Retro, Neon, Comic"], ["F2", "Regler"], ["Esc", "Pause und Menü"], ["Pfeile, Enter", "Menü bedienen, geht auch mit Maus und Gamepad"]],
+  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken, in der Luft Whip (länger halten = größer)"], ["Shift", "zurücklehnen, das Vorderrad wird leicht"], ["Strg", "ducken, vor der Kante loslassen für mehr Absprung"], ["E", "Trick in der Luft"], ["R", "zurücksetzen"], ["N", "Neustart, im Freeride zurück auf den Gipfel"], ["C", "Ego-Sicht an / aus"], ["G (im Menü)", "Garage: Bike wechseln"], ["T", "Stil: Realistisch, Retro, Neon, Comic"], ["F2", "Regler"], ["Esc", "Pause und Menü"], ["Pfeile, Enter", "Menü bedienen, geht auch mit Maus und Gamepad"], ["Controller", "linker Stick lenken, rechter Stick Gewicht, RT Gas, LT Vorderbremse, RB Hinterbremse, LB Kupplung"]],
   "bauen": "MotocrossBau.Bauen",
   "programm": "MotocrossBau.Programm",
   "fotos": "MotocrossBau.Bilder",
   "start": "Build/motocross/motocross",
-  "quellen": ["Laufzeit/Strecke.cs", "Laufzeit/Strecken.cs", "Laufzeit/Bewuchs.cs", "Laufzeit/Kulissenplan.cs", "Laufzeit/StreckeHeide.cs", "Laufzeit/StreckeGrube.cs", "Laufzeit/StreckeWald.cs", "Laufzeit/StreckePark.cs", "Laufzeit/Bikes.cs", "Laufzeit/Motorrad.cs"],
+  "quellen": ["Laufzeit/Strecke.cs", "Laufzeit/Strecken.cs", "Laufzeit/Bewuchs.cs", "Laufzeit/Kulissenplan.cs", "Laufzeit/StreckeHeide.cs", "Laufzeit/StreckeGrube.cs", "Laufzeit/StreckeWald.cs", "Laufzeit/StreckePark.cs", "Laufzeit/Bikes.cs", "Laufzeit/Motorrad.cs", "Laufzeit/ParkEvents.cs"],
   "szenen": [
     { "id": "heide", "szene": "Assets/Spiele/motocross/Motocross.unity", "nur": ["Laufzeit/StreckeHeide.cs"] },
     { "id": "grube", "szene": "Assets/Spiele/motocross/RoteGrube.unity", "nur": ["Laufzeit/StreckeGrube.cs", "Laufzeit/Kulissenplan.cs", "Editor/MotocrossOrt.cs", "Editor/MotocrossSteinbruch.cs", "Editor/MotocrossWand.cs"] },

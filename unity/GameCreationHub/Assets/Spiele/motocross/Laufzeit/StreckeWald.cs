@@ -5,25 +5,32 @@ using UnityEngine;
 /// Verlauf und Gelände des Waldkessels. Steht für sich, damit eine Änderung hier nur diese Szene neu baut (spiel.json, „szenen“)
 public partial class Streckenplan
 {
-    /// Nasser Waldkessel: bergauf mit zwei Step-ups, weite Linkskehre, schräg zurück, viele Wellen quer durch den Grund, bergab der große Sprung
+    /// Enduro-Cross im nassen Waldkessel: bergauf zwei Step-ups und der große Tisch, dann Stämme, Steinfeld und Wurzelteppich. Alles Harte liegt gleich hinter einer engen Kurve,
+    /// dort ist man langsam genug, und vor einer Kurve, damit danach kein Sprung auf Tempo wartet. 'L' dreht hier mit, 'R' gegen den Uhrzeiger (von oben).
+    /// Die Runde schließt sich über Steinfeld und Wurzelteppich, die Schneise und das freie Stück vor dem Start
     static Streckenplan Wald() => new()
     {
-        breite = 6.5f, bank = .5f, auslauf = 28, richtung = 90, lagerSeite = 1, lagerBei = 118, kern = new Waldkern(),
+        achsen = true, breite = 4.8f, bank = .5f, auslauf = 17, richtung = 90, lagerSeite = 1, lagerBei = 20, kern = new Waldkern(),
         teile = new[]
         {
-            P("lang", 0, Tor(), S("Wurzelsprung", 44, 13, 1.8f, 2.8f, true), S("Hochstand", 26, 14, 2.2f, 3.6f, true), Wellen("Wurzelwellen", 18, 3, 14, .6f)),
-            K('L', 150, 27),
-            P("schraeg", 0, S("Schneise", 40, 13, 2.2f, 2.7f, true)),
-            K('R', 90, 27),
-            P("quer", 0, S("Windwurf", 32, 12, 1.8f, 2.4f, true), Wellen("Kesselwellen", 18, 9, 14, .62f)),
-            K('L', 120, 27),
-            P("lang", 1, S("Baumwipfel", 30, 16, 2.8f, 3.4f, true), S("Farnhüpfer", 22, 11, 1.4f, 2f, true), S("Moosbuckel", 20, 10, 1.2f, 1.8f, true)),
-            K('L', 150, 27),
-            P("schraeg", 1, S("Kesselrand", 40, 13, 2f, 3f, true)),
-            K('R', 90, 27),
-            P("quer", 1, S("Nebelflug", 24, 12, 1.8f, 2.4f, true), S("Lichtung", 22, 10, 1.3f, 1.8f, true), Wellen("Hohlweg", 14, 2, 14, .6f)),
-            K('L', 120, 27),
-            Frei(40, "lang", 0),
+            G(Tor(), S("Wurzelsprung", 42, 12, 1.5f, 2.4f, true)),
+            K('L', 90, 28),
+            G(S("Hochstand", 15, 11, 1.6f, 2.8f, true), S("Baumwipfel", 18, 14, 2.4f, 2.8f, true)),
+            K('L', 180, 15),
+            G(Staemme("Windwurf", 6, 3, 9)),
+            K('R', 90, 14),
+            G(S("Farnhüpfer", 14, 9, 1.2f, 1.7f, true), S("Moosbuckel", 14, 8, 1f, 1.5f)),
+            K('R', 90, 18),
+            G(Steine("Steinfeld", 6, 26)),
+            K('L', 180, 16),
+            G(Wellen("Kesselwellen", 14, 5, 13, .6f)),
+            K('R', 90, 22),
+            G(S("Schneise", 18, 13, 2.1f, 2.7f, true)),
+            K('L', 90, 20),
+            G(Wurzeln("Wurzelteppich", 8, 30)),
+            K('L', 90, 20),
+            G(S("Kesselrand", 15, 10, 1.5f, 2.4f, true), S("Nebelflug", 16, 11, 1.6f, 2.1f, true)),
+            Frei(24),
         },
         rollen = new() { ["erster"] = "Wurzelsprung", ["tisch"] = "Baumwipfel", ["klippe"] = "Hochstand", ["gross"] = "Schneise", ["wald"] = "Farnhüpfer", ["weit"] = "Kesselrand", ["ziel"] = "Nebelflug", ["wellen"] = "Kesselwellen" },
     };

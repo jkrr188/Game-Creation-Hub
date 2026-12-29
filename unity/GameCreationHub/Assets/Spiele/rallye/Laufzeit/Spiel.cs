@@ -26,7 +26,9 @@ namespace Rallye
         /// Kennungen der drei Szenen für den Hub, wie in spiel.json „szenen“
         public static readonly string[] PRUEFUNGEN = { "kozji", "kehrenwand", "bijeli" };
         string Merk(string was) => "pass17-" + variante + "-" + was;
-        string GeistPfad => Path.Combine(Application.persistentDataPath, "rallye-geist-" + variante + ".bin");
+        /// Neues Fahrverhalten = neue Bestenliste: Alte Bestzeiten und Geister bleiben gespeichert, zählen aber nicht mehr. Bei der nächsten Änderung am Fahrwerk hochzählen
+        const string FAHRGEFUEHL = "f2-";
+        string GeistPfad => Path.Combine(Application.persistentDataPath, "rallye-geist-" + FAHRGEFUEHL + variante + ".bin");
         void Sag(string s, float t = 1.8f, Color? c = null) { text = s; textZeit = t; textFarbe = c ?? HELL; }
 
         void Awake()
@@ -37,7 +39,7 @@ namespace Rallye
             T = new Strecke(variante); bool pruefung = HubPruefung.Aktiv, probe = Arg("-fotos") != null || Arg("-messen") != null || Arg("-probe") != null, vorfuehren = Arg("-vorfuehren") != null; wahl = variante;
             stufe = Mathf.Clamp(PlayerPrefs.GetInt("pass17-stufe", 1), 0, 2); if (!probe && !pruefung) foreach (var r in REGLER) if (PlayerPrefs.HasKey("pass17-r-" + r.key)) r.setz(werte, PlayerPrefs.GetFloat("pass17-r-" + r.key));
             VomHub(true); HubWerte.Geaendert += HubNeu; f = new Fahrwerk(T, werte); ansagen = new Ansagen(T); beifahrer = new Beifahrer(gameObject, T); Kurvenzeichen.Vorab(T.Kurven); sicht = new Sicht(transform, T, wagen ? wagen.transform : null); plan = new Tempoplan(T, f.Mu, werte.spitze, .8f, .6f);
-            if (!probe && !pruefung) { bestzeit = PlayerPrefs.GetFloat(Merk("best"), -1); for (int i = 0; i < 2; i++) bestZwischen[i] = PlayerPrefs.GetFloat(Merk("sektor" + i), -1); sicht.blick = (Blick)Mathf.Clamp(PlayerPrefs.GetInt("pass17-kamera", 0), 0, 3); }
+            if (!probe && !pruefung) { bestzeit = PlayerPrefs.GetFloat(Merk(FAHRGEFUEHL + "best"), -1); for (int i = 0; i < 2; i++) bestZwischen[i] = PlayerPrefs.GetFloat(Merk(FAHRGEFUEHL + "sektor" + i), -1); sicht.blick = (Blick)Mathf.Clamp(PlayerPrefs.GetInt("pass17-kamera", 0), 0, 3); }
             best = probe || pruefung ? new Geist() : Geist.Lade(GeistPfad, T.L);
             f.Kontakt += k => { klang.Kontakt(); klang.Aufprall(k); sicht.Stoss(k * .7f); ruettel = 1; if (k > 7) beifahrer.Sag("Vorsicht", .5f); Sag($"Kontakt · Schaden {f.schaden:0} %", 1.1f, ORANGE); };
             f.Landung += k => { klang.Aufprall(k * .6f); sicht.Stoss(k); ruettel = Mathf.Max(ruettel, Mathf.Clamp01(k / 7)); if (f.weiteFlug > 12) Sag($"{f.weiteFlug:0} m geflogen", 1.2f); };
@@ -74,7 +76,7 @@ namespace Rallye
         void ImZiel()
         {
             float zeit = f.Gesamtzeit; phase = Phase.Ergebnis; imZielSeit = 0; ergebnis = Wertung.Werte(T, stufe, zeit, f.kontakte); altBest = bestzeit; rekord = false; beifahrer.Sag("Ziel"); if (bot != null) return;
-            if (wertbar && (bestzeit < 0 || zeit < bestzeit)) { rekord = bestzeit > 0; bestzeit = zeit; PlayerPrefs.SetFloat(Merk("best"), zeit); for (int i = 0; i < 2 && i < f.zwischen.Count; i++) PlayerPrefs.SetFloat(Merk("sektor" + i), bestZwischen[i] = f.zwischen[i]); best = jetzt.Kopie(); best.Sichere(GeistPfad, zeit); }
+            if (wertbar && (bestzeit < 0 || zeit < bestzeit)) { rekord = bestzeit > 0; bestzeit = zeit; PlayerPrefs.SetFloat(Merk(FAHRGEFUEHL + "best"), zeit); for (int i = 0; i < 2 && i < f.zwischen.Count; i++) PlayerPrefs.SetFloat(Merk(FAHRGEFUEHL + "sektor" + i), bestZwischen[i] = f.zwischen[i]); best = jetzt.Kopie(); best.Sichere(GeistPfad, zeit); }
             if (ergebnis.sterne > PlayerPrefs.GetInt(Merk("sterne"), 0)) PlayerPrefs.SetInt(Merk("sterne"), ergebnis.sterne); PlayerPrefs.Save();
         }
         /// Andere Prüfung = andere Szene

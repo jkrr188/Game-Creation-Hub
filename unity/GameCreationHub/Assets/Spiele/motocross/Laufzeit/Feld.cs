@@ -32,7 +32,7 @@ public partial class Feld
     static float Zuschlag(string strecke) => strecke switch { "heide" => 0, "grube" => .035f, _ => .030f };
     internal readonly float zuschlag;
     /// Startplätze neben dem Spieler, der in der Mitte steht
-    static readonly float[] PLAETZE = { -1.75f, 1.75f, -3.5f, 3.5f, 5.0f };
+    static readonly float[] PLAETZE = { -1.6f, 1.6f, -3.2f, 3.2f, 4.1f };
 
     public readonly List<Rivale> alle = new();
     /// Rennlänge. 0 = endlos, sonst setzt das Feld imZiel und zielzeit selbst

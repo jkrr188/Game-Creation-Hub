@@ -33,6 +33,8 @@ namespace Rallye
         public Vector3 com, v, w; public Quaternion q = Quaternion.identity;
         public readonly float[] weg = new float[4], dreh = new float[4], winkel = new float[4], schlupf = new float[4], last = new float[4]; readonly float[] wegAlt = new float[4]; readonly Vector3[] normal = new Vector3[4];
         public float lenk, gas, bremse, drehzahl = LEERLAUF, schaltet, ladedruck; public int gang = 1; public bool luft, hand; float rueckUhr, taste;
+        /// driftSoll = gewünschter Driftwinkel (rad), handNach = Handbremse, klingt nach dem Loslassen langsam aus. ohneAnstoss nur für Messungen
+        float driftSoll, handNach; public bool ohneAnstoss;
 
         // Stand der Wertung
         public float s, quer, prog, zeit, strafe, schaden, luftZeit, letzterFlug, weiteFlug; public int kontakte, resets; public readonly List<float> zwischen = new(); public bool imZiel; float ruhe, liegt, weit, flugS;
@@ -61,7 +63,7 @@ namespace Rallye
         {
             var p = T.Bei(ort); s = prog = ort; quer = 0; var fuss = T.Ort(ort, 0, out float yaw);
             q = Quaternion.AngleAxis(yaw * Mathf.Rad2Deg, new Vector3(0, 1, 0)) * Quaternion.AngleAxis(-Mathf.Atan(p.steigung) * Mathf.Rad2Deg, new Vector3(1, 0, 0)) * Quaternion.AngleAxis(Mathf.Atan(p.neigung) * Mathf.Rad2Deg, new Vector3(0, 0, 1));
-            com = fuss + Oben * (SCHWERPUNKT + .01f); v = Vorn * tempo; w = default; lenk = gas = bremse = taste = ruhe = liegt = weit = luftZeit = schaltet = rueckUhr = ladedruck = 0; luft = false; gang = 1; drehzahl = LEERLAUF; beschl = default;
+            com = fuss + Oben * (SCHWERPUNKT + .01f); v = Vorn * tempo; w = default; driftSoll = handNach = 0; lenk = gas = bremse = taste = ruhe = liegt = weit = luftZeit = schaltet = rueckUhr = ladedruck = 0; luft = false; gang = 1; drehzahl = LEERLAUF; beschl = default;
             for (int i = 0; i < 4; i++) { weg[i] = wegAlt[i] = schlupf[i] = 0; dreh[i] = tempo / Masse.RAD; last[i] = MASSE * G / 4; normal[i] = new Vector3(0, 1, 0); }
         }
 
@@ -91,14 +93,17 @@ namespace Rallye
         }
 
         /// Voller Einschlag = so viel, wie die Vorderreifen bei diesem Tempo tragen. Dadurch fühlt sich die Taste wie ein Lenkrad an.
-        /// Kommt das Heck, lenkt die Stabilisierung ein Stück mit gegen
+        /// Die Räder zeigen dabei von selbst in Fahrtrichtung, der Spieler lenkt also immer die Bahn, auch quer.
+        /// Lenkung, Gas, Bremse und Handbremse bestimmen zusammen, wie quer der Wagen stehen soll (driftSoll), Teil() führt ihn dorthin
         void Lenkung(Steuer e)
         {
             float tempo = Tempo, u = Mathf.Max(Mathf.Abs(tempo), 1), stick = K(e.lenken, -1, 1);
-            if (e.taste) { bool weg = Mathf.Abs(stick) < Mathf.Abs(taste) || stick * taste < 0; taste = Geh(taste, stick, DT * (weg ? 8 : 4.2f / (1 + u / 45))); stick = taste; } else taste = stick;
-            float halt = Mu * G, bogen = Mathf.Atan(Masse.RADSTAND * halt * 1.02f / (u * u)), grenze = Mathf.Min(.58f, bogen + reifen.quer * Mathf.Lerp(.95f, .72f, u / 35) + (hand ? .10f : 0)) * B.lenkung;
-            float beta = Drift, gegen = Mathf.Abs(beta) > .035f ? K((beta - Mathf.Sign(beta) * .035f) * (.35f + B.stabil * .85f), -.5f, .5f) : 0; // Räder in Fahrtrichtung drehen
-            float ziel = K(stick * grenze + (tempo > 4 && !hand ? gegen : 0), -.62f, .62f); bool zurueck = Mathf.Abs(ziel) < Mathf.Abs(lenk) || ziel * lenk < 0;
+            if (e.taste) { bool weg = Mathf.Abs(stick) < Mathf.Abs(taste) || stick * taste < 0; taste = Geh(taste, stick, DT * (weg ? 8 : 4.8f / (1 + u / 45))); stick = taste; } else taste = stick;
+            handNach = Geh(handNach, hand ? 1 : 0, DT * (hand ? 9 : 1.8f)); float mitGas = T.variante switch { 0 => .65f, 1 => .25f, _ => .60f };
+            float quer = -stick * B.lenkung * (reifen.quer * (.65f + mitGas * gas + .3f * bremse) * Mathf.Lerp(1, .6f, (u - 20) / 25) + .38f * handNach); driftSoll += (quer - driftSoll) * (Mathf.Abs(quer) > Mathf.Abs(driftSoll) ? .20f : .12f);
+            float halt = Mu * G, bogen = Mathf.Atan(Masse.RADSTAND * halt * 1.02f / (u * u)), grenze = Mathf.Min(.58f, bogen + reifen.quer * Mathf.Lerp(.95f, .72f, u / 35) + .10f * handNach) * B.lenkung;
+            float gegen = K(Drift * (.3f + B.stabil * .6f), -.55f, .55f) * K((tempo - 4) / 5, 0, 1); // Räder in Fahrtrichtung drehen
+            float ziel = K(stick * grenze + gegen, -.62f, .62f); bool zurueck = Mathf.Abs(ziel) < Mathf.Abs(lenk) || ziel * lenk < 0;
             lenk = Geh(lenk, ziel, DT * (3.2f / (1 + u / 30)) * (zurueck ? 2 : 1) * Mathf.Max(.7f, B.lenkung));
         }
 
@@ -138,7 +143,7 @@ namespace Rallye
                 // Antrieb 45:55, Sperren gleichen die Raddrehzahlen an. Mit Handbremse ist die Hinterachse abgekuppelt
                 float antrieb = kraft * (vorderrad ? .225f : .275f), sperre = hand ? 0 : 55 * (mittel - dreh[i]) + 40 * (dreh[i ^ 1] - dreh[i]); float kappa = (dreh[i] * Masse.RAD - vl) / bezug;
                 // Schlupfregler: Voll gedrückte Tasten sollen weder durchdrehen noch blockieren
-                float hilfe = .35f + .65f * B.stabil, zuviel = Mathf.Abs(kappa) / reifen.laengs - 1.15f + (kappa * antrieb > 0 ? 1.1f * B.stabil * K(Mathf.Abs(vq) / bezug / reifen.quer, 0, 1) : 0); // in voller Kurvenfahrt bleibt Haftung zum Lenken übrig
+                float hilfe = .35f + .65f * B.stabil, zuviel = Mathf.Abs(kappa) / reifen.laengs - 1.15f + (kappa * antrieb > 0 ? .8f * B.stabil * K(Mathf.Abs(vq) / bezug / reifen.quer, 0, 1) : 0); // in voller Kurvenfahrt bleibt Haftung zum Lenken übrig
                 if (kappa * antrieb > 0 && zuviel > 0) antrieb *= 1 - hilfe * K(zuviel * 1.2f, 0, 1);
                 float stopp = bremse * (vorderrad ? 1950 : 1150); if (kappa * tempo < 0 && zuviel > 0) stopp *= 1 - K(zuviel * 2.5f, 0, .92f); if (hand && !vorderrad) stopp = 2600;
 
@@ -153,11 +158,13 @@ namespace Rallye
                 var R = n * N; F += R; M += Vector3.Cross(r, R); var Q = kopf * Fl + seite * Fq; F += Q; M += Vector3.Cross(r + oben * .13f, Q);
             }
             luft = boden == 0;
-            // Stabilisierung: bremst nur das Drehen, das über die gefahrene Bahn hinausgeht. Einlenken bleibt frei
+            // Fahrhilfe: Der Wagen dreht so schnell wie seine Bahn, dazu so viel mehr oder weniger, dass er auf driftSoll kommt und dort ruhig bleibt.
+            // Zurück geht es langsamer als hinein, sonst schnappt das Heck. Bei wenig Tempo gilt einfach der Lenkeinschlag
             if (boden > 1 && tempo > 4)
             {
-                float soll = K(tempo * Mathf.Tan(lenk) / Masse.RADSTAND, -Mu * G / tempo, Mu * G / tempo), mehr = w.y - soll; if (w.y * mehr < 0 && Mathf.Abs(Drift) < .1f) mehr *= .35f;
-                M -= oben * (TRAEGHEIT.y * mehr * (hand ? .12f : 1 + B.stabil * 4.4f));
+                float meist = Mu * G / tempo, rollt = K(tempo * Mathf.Tan(lenk) / Masse.RADSTAND, -meist, meist), flach = Mathf.Max(1, Mathf.Sqrt(v.x * v.x + v.z * v.z)), bahn = K((beschl.x * v.z - beschl.z * v.x) / (flach * flach), -meist, meist);
+                float beta = Drift, zuviel = beta - driftSoll, eile = zuviel * beta <= 0 ? 4.5f : beta * driftSoll < -.003f ? 3.6f : 1.5f + 6 * Mathf.Max(0, Mathf.Abs(beta) - .4f); // hinein flott, beim Umlegen zügig, beim Loslassen weich
+                float soll = Mathf.Lerp(rollt, K(bahn + eile * zuviel, -1.8f, 1.8f), Mathf.Max(handNach, (tempo - 7) / 7)); M += oben * (TRAEGHEIT.y * (soll - w.y) * (1.5f + 8.7f * B.stabil) * boden / 4);
             }
             if (luft) { var auf = Vector3.Cross(oben, normal[0] * .6f + new Vector3(0, .4f, 0)); M += auf * 2600 - new Vector3(w.x, 0, w.z) * 900 + oben * (TRAEGHEIT.y * (.5f + B.stabil) * (4.5f * K(Drift, -.6f, .6f) - 2.6f * w.y)); } // in der Luft dreht sich die Nase ruhig in Flugrichtung und Hang
             Rumpf(ref F, ref M, oben);
@@ -192,7 +199,7 @@ namespace Rallye
         // ---------- Leitplanken, Bäume, Felsen ----------
         void Anstossen()
         {
-            ruhe = Mathf.Max(0, ruhe - DT); var p = T.Bei(s); Bahnquer = new Vector3(Mathf.Cos(p.yaw), 0, -Mathf.Sin(p.yaw)); float grenze = Strecke.PlankeQuer(p);
+            ruhe = Mathf.Max(0, ruhe - DT); var p = T.Bei(s); Bahnquer = new Vector3(Mathf.Cos(p.yaw), 0, -Mathf.Sin(p.yaw)); if (ohneAnstoss) return; float grenze = Strecke.PlankeQuer(p);
             foreach (var l in T.Planken) if (s > l.von && s < l.bis) for (int i = 0; i < 4; i++)
             {
                 var r = q * new Vector3(ECKEN[i].x, ECKEN[i].y - SCHWERPUNKT, ECKEN[i].z); float a = (quer + Vector3.Dot(r, Bahnquer)) * l.seite; if (a > grenze && a < grenze + 1.6f && Mathf.Abs(quer) < grenze) Stoss(r, Bahnquer * -l.seite, a - grenze, .22f);
@@ -209,7 +216,8 @@ namespace Rallye
         {
             com += n * Mathf.Min(tiefe, .25f); r.y *= .3f; var vp = v + Vector3.Cross(w, r); float vn = Vector3.Dot(vp, n); if (vn >= 0) return;
             var rn = Vector3.Cross(r, n); float je = -(1.12f) * vn / (1 / MASSE + rn.sqrMagnitude / 2600); var gleit = vp - n * vn; float g = gleit.magnitude; var J = n * je - (g > .1f ? gleit * (Mathf.Min(je * reibung, g * MASSE * .25f) / g) : default);
-            v += J * (1 / MASSE); w += Vector3.Cross(r, J) * (.7f / TRAEGHEIT.y); if (-vn < 2 || ruhe > 0 || imZiel) return;
+            v += J * (1 / MASSE); float dreht = Vector3.Cross(r, J).y * .4f / TRAEGHEIT.y; w.y = K(w.y + dreht, Mathf.Min(w.y, -1.1f), Mathf.Max(w.y, 1.1f)); // dreht längs zur Planke, schleudert aber nicht herum
+            if (-vn < 2 || ruhe > 0 || imZiel) return;
             ruhe = .65f; kontakte++; schaden = Mathf.Min(100, schaden - vn * 1.25f); Kontakt?.Invoke(-vn);
         }
 
