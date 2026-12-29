@@ -54,7 +54,7 @@ public partial class Fahrwerk
     {
         var f = T.lat[c] < T.W + .5f ? Bei(s) : null; if (f == null || !f.Hart) { hartBei = null; return false; }
         bool stamm = f.art == "stamm"; int nr = Mathf.FloorToInt(stamm ? (s - f.s) / f.welle + .5f : (s - f.s) / 1.7f); bool neu = f == hartBei && nr != hart; hartBei = f; hart = nr; if (!neu || y - Hoch(x, z) > .3f) return false;
-        float v = Mathf.Abs(tempo), leicht = heben > .05f || gewicht > .3f ? .3f : 1, falsch = ducken > .5f || brems > .5f ? 1.7f : 1, wucht = K((v - 6) / 14, 0, 1.4f) * leicht * falsch * B.sturzhaerte / B.standfest;
+        float v = Mathf.Abs(tempo), leicht = heben > .05f || gewicht > .3f ? .3f : 1, falsch = ducken > .5f || brems > .5f ? hilfe > .9f ? 1.35f : 1.7f : 1, wucht = K((v - 6) / 14, 0, 1.4f) * leicht * falsch * B.sturzhaerte / B.standfest;
         if (!stamm)
         {   // viele kleine Schläge: versetzen das Vorderrad, erst bei zu viel Tempo wird es ernst
             float q = Bewuchs.Zahl(nr, (int)f.s, 77) - .5f, st = f.art == "steine" ? 1 : .6f; if (!aufstehen) { hd += q * .05f * st * Mathf.Min(1.3f, v / 12) * (.5f + .5f * leicht); if (wucht * st > .62f) Wackeln(.18f + wucht * st * .35f, q); }

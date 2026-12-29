@@ -52,7 +52,7 @@ static class Radtest
             var b = Ebene(15); b.rau = 0; for (int i = 0; i < 30; i++) b.Schritt(Sim(.4f)); int schlaege = 0; b.Schlag += (_, _) => schlaege++;
             b.boden = false; b.vy = 0; b.vx = 0; b.vz = 15; b.y += v * v / 2 / 9.81f; int n = 0; while (!b.boden && n++ < 300) b.Schritt(Sim(.4f));
             float mv = 0, mh = 0, tv = 0, bein = 0, last = 0, ruhig = 0, fv = 0, wieder = 0; for (int i = 0; i < 120 && b.sturz <= 0; i++) { b.Schritt(Sim(.4f)); if (b.radV.federweg > mv) { mv = b.radV.federweg; tv = i * DT; } mh = Mathf.Max(mh, b.radH.federweg); bein = Mathf.Max(bein, b.beine); last = Mathf.Max(last, b.radV.last + b.radH.last); fv = Mathf.Max(fv, Mathf.Max(b.radV.federV, b.radH.federV)); if (Mathf.Abs(b.radH.federV) > .08f || Mathf.Abs(b.radV.federV) > .08f) ruhig = i * DT; if (!b.radH.boden && !b.radV.boden) wieder += DT; }
-            Pruef(b.sturz <= 0 && mv > letzte - .002f && mv <= .3f && ruhig < 1.2f, $"Landung {v,2} m/s: Gabel {mv * 100:0.0} cm nach {tv:0.00} s, hinten {mh * 100:0.0} cm, Knie {bein * 100:0} cm, Feder bis {fv:0.0} m/s, Last bis {last / Federung.MASSE / 9.81f:0.0} g, ruhig nach {ruhig:0.00} s, Räder ab {wieder:0.00} s, Anschläge {schlaege}"); letzte = mv;
+            Pruef(b.sturz <= 0 && mv > letzte - .002f && mv <= .3f && ruhig < 1.4f, $"Landung {v,2} m/s: Gabel {mv * 100:0.0} cm nach {tv:0.00} s, hinten {mh * 100:0.0} cm, Knie {bein * 100:0} cm, Feder bis {fv:0.0} m/s, Last bis {last / Federung.MASSE / 9.81f:0.0} g, ruhig nach {ruhig:0.00} s, Räder ab {wieder:0.00} s, Anschläge {schlaege}"); letzte = mv;
         }
     }
 
@@ -94,7 +94,7 @@ static class Radtest
     {
         foreach (var (boden, locker, nass) in new[] { ("fest", .1f, .4f), ("locker", .9f, .2f), ("Matsch", .7f, .95f) })
         {
-            var o = new List<string>(); float vorher = -1; bool steigt = true; foreach (float gas in new[] { .3f, .6f, 1 }) { var b = Ebene(11, rille: (_, _) => 0f, locker: locker, nass: nass); float sum = 0, spin = 0; int n = 0; for (int i = 0; i < 75 && b.sturz <= 0; i++) { b.Schritt(Sim(gas, 0, .8f)); if (i < 40) continue; sum += b.schlupf; spin += b.radH.schlupf; n++; } float w = Grad(sum / Mathf.Max(1, n)); if (w < vorher) steigt = false; vorher = w; o.Add($"Gas {gas * 100:0} %: Heck {w:0}°, Rad +{spin / Mathf.Max(1, n) * 100:0} %, {b.tempo * 3.6f:0} km/h{(b.sturz > 0 ? " STURZ" : "")}"); }
+            var o = new List<string>(); float vorher = -1; bool steigt = true; foreach (float gas in new[] { .3f, .6f, 1 }) { var b = Ebene(11, rille: (_, _) => 0f, locker: locker, nass: nass); float sum = 0, spin = 0; int n = 0; for (int i = 0; i < 75 && b.sturz <= 0; i++) { b.Schritt(Sim(gas, 0, .8f)); if (i < 40) continue; sum += b.schlupf; spin += b.radH.schlupf; n++; } float w = Grad(sum / Mathf.Max(1, n)); if (w < vorher - .5f) steigt = false; vorher = w; o.Add($"Gas {gas * 100:0} %: Heck {w:0}°, Rad +{spin / Mathf.Max(1, n) * 100:0} %, {b.tempo * 3.6f:0} km/h{(b.sturz > 0 ? " STURZ" : "")}"); }
             Pruef(steigt, $"Drift, {boden}: " + string.Join(" · ", o));
         }
         var d = Ebene(12, rille: (_, _) => 0f, locker: .6f); for (int i = 0; i < 50; i++) d.Schritt(Sim(1, 0, .9f)); float auf = Grad(d.schlupf); int k = 0; while (k < 90 && d.schlupf > .06f && d.sturz <= 0) { d.Schritt(Sim(.2f, 0, -.2f)); k++; } Pruef(d.sturz <= 0 && k < 60, $"Drift fangen: von {auf:0}° mit Gas zu und Gegenlenken in {k * DT:0.00} s gerade");

@@ -37,7 +37,7 @@ public partial class Fahrwerk
 
     void RaederNeu(float v)
     {
-        feder.Neu(); umfV = umfH = v; ladV = ladH = 1; kuppelSchwung = blockiert = schubJetzt = beine = 0; warKupplung = false; erde = Erdreich.Neutral;
+        feder.Neu(); umfV = umfH = v; ladV = ladH = 1; kuppelSchwung = wuchtRuhe = blockiert = schubJetzt = beine = 0; warKupplung = false; erde = Erdreich.Neutral;
         zeigY = zeigNeig = float.NaN; radV = Rad(true, y, v, 0); radH = Rad(false, y, v, 0);
     }
     /// y und neig zeigen am Boden, wo die Räder wirklich stehen. Gerechnet wird auf der glatten Bahnlinie: vor dem Schritt zurückholen
@@ -130,11 +130,15 @@ public partial class Fahrwerk
     void RaederAb(Steuer e)
     {
         float hoch = K(feder.Mitte - (rauV + rauH) * .5f, -.15f, .2f), schief = K(feder.Schief - (rauV - rauH) / (2 * A), -.12f, .12f); feder.Versetze(-hoch, -schief, 0, 0); gestreift = false; y += hoch + A * Mathf.Sin(heben); neig += schief;
+        // Gerade erst hart gegen die Kante der Landung geschlagen: Die Federung ist noch unten und schluckt den Schwung, statt einen hochzuschleudern
+        if (wuchtRuhe > 0 && vy > 0) vy *= 1 - K((wucht - 7) * .08f, 0, .65f); wuchtRuhe = 0;
         if (!e.sim) return; vy += K(feder.Hub * .35f, -.35f, .6f);
         // Gas stehen lassen hält die Nase oben, zumachen lässt sie fallen. Zurücklehnen zieht das Vorderrad mit
         nickAb = K(feder.Nickt * .3f, -.5f, .5f) + gewicht * .45f + (gasAlt - .7f) * .5f;
     }
     float nickAb; bool gestreift;
+    /// Stärke der letzten Landung und wie lange sie noch nachwirkt (s)
+    float wucht, wuchtRuhe;
 
     /// Berührt ein Rad schon den Boden? Das Hinterrad setzt oft zuerst auf
     bool RadUnten(float weit)
@@ -150,7 +154,7 @@ public partial class Fahrwerk
     /// hoch = so weit über der Bahnlinie setzt es auf, auf = Tempo in den Boden
     void RaederAuf(float hoch, float auf, float hang)
     {
-        feder.Versetze(K(hoch, -.25f, .6f), K(Mathf.Tan(K(neig, -1.1f, 1.1f)) - Mathf.Tan(hang), -.8f, .8f), -auf, K(pv, -5, 5)); anschlagRuhe = .35f;
+        feder.Versetze(K(hoch, -.25f, .6f), K(Mathf.Tan(K(neig, -1.1f, 1.1f)) - Mathf.Tan(hang), -.8f, .8f), -auf, K(pv, -5, 5)); anschlagRuhe = .35f; wucht = auf; wuchtRuhe = .45f;
         if (hilfe > .9f) umfH = umfV = tempo;
     }
 
@@ -183,7 +187,7 @@ public partial class Fahrwerk
         y = zeigY = (rad1 + rad2) * .5f; neig = zeigNeig = Mathf.Atan((rad1 - rad2) / (2 * A)); Melde(rad1 + Mathf.Sin(heben) * 2 * A, rad2, lV > 0, lH > 0);
 
         // Durchgeschlagen (Landungen meldet Landen selbst)
-        anschlagRuhe -= DT; float an = feder.anschlag; feder.anschlag = 0; if (an > 1.2f && anschlagRuhe <= 0) { anschlagRuhe = .3f; Schlag?.Invoke("federung", K(.12f + an * .1f, 0, .8f)); if (hilfe < .9f && an > 2.6f) Wackeln(K(.12f + an * .06f * B.sturzhaerte / B.standfest, 0, .6f), lenk); }
+        wuchtRuhe -= DT; anschlagRuhe -= DT; float an = feder.anschlag; feder.anschlag = 0; if (an > 1.2f && anschlagRuhe <= 0) { anschlagRuhe = .3f; Schlag?.Invoke("federung", K(.12f + an * .1f, 0, .8f)); if (hilfe < .9f && an > 2.6f) Wackeln(K(.12f + an * .06f * B.sturzhaerte / B.standfest, 0, .6f), lenk); }
         if (relief != null && auf)
         {
             var hin = new Vector2(Mathf.Sin(hd), Mathf.Cos(hd)); float v = Mathf.Abs(tempo), dreh = Mathf.Abs(umfH - tempo), q = Mathf.Abs(schlupf);
