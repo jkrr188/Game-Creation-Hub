@@ -394,6 +394,7 @@ public partial class Motocross : MonoBehaviour
             "wackeln" => "Nicht mehr gefangen",
             "stamm" => "Am Stamm hängen geblieben",
             "lenker" => "Über den Lenker",
+            "vorderrad" => "Vorderrad weggerutscht",
             _ => "Sturz",
         }, klein, 1.6f, Zeichen.ROT);
     }

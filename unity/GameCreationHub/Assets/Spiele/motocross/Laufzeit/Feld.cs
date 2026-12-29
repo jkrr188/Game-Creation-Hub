@@ -29,7 +29,7 @@ public partial class Feld
         new() { name = "Brandt", nummer = 23, farbe = "#d9dcdf", akzent = "#c4161c", tempo = -.028f, whip = .3f, fehler = .9f, draengt = .2f, linie = 0 },
     };
     /// Je flüssiger die Strecke, desto weniger Zeit verliert ein Mensch, und desto flotter fahren dort die Gegner (mit mxtest abgestimmt)
-    static float Zuschlag(string strecke) => strecke switch { "heide" => -.015f, "grube" => .010f, _ => .030f };
+    static float Zuschlag(string strecke) => strecke switch { "heide" => .000f, "grube" => .010f, _ => .030f };
     internal readonly float zuschlag;
     /// Startplätze neben dem Spieler, der in der Mitte steht
     static readonly float[] PLAETZE = { -1.6f, 1.6f, -3.2f, 3.2f, 4.1f };

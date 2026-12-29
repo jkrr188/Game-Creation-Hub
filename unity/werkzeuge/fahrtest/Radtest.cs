@@ -68,10 +68,10 @@ static class Radtest
 
     static void Bremsen()
     {
-        foreach (var (name, e) in new[] { ("Tastatur S", new Steuer { gas = -1 }), ("Controller LT halb", Sim(0, .5f)), ("Controller LT voll", Sim(0, 1)), ("Controller LT voll, Gewicht hinten", Sim(0, 1, 0, 1)), ("Controller RB", new Steuer { hinten = true, pad = true, sim = true }), ("Controller LT halb + RB", new Steuer { lt = .5f, hinten = true, pad = true, sim = true }) })
+        foreach (var (name, e) in new[] { ("Tastatur S", new Steuer { gas = -1 }), ("Controller LT halb", Sim(0, .5f)), ("Controller LT voll", Sim(0, 1)), ("Controller LT voll, Gewicht hinten", Sim(0, 1, 0, 1)), ("Controller LT voll, Gewicht vorn", Sim(0, 1, 0, -1)), ("Controller RB", new Steuer { hinten = true, pad = true, sim = true }), ("Controller LT halb + RB", new Steuer { lt = .5f, hinten = true, pad = true, sim = true }) })
         {
             var b = Ebene(25); for (int i = 0; i < 30; i++) b.Schritt(Sim(.65f)); float z = b.z, t = 0, gab = 0, lv = 0, lh = 9e9f, sv = 0, sh = 0, v0 = b.tempo; for (; t < 8 && b.tempo > 1 && b.sturz <= 0; t += DT) { b.Schritt(e); if (b.tempo < 3) continue; gab = Mathf.Max(gab, b.radV.federweg); lv = Mathf.Max(lv, b.radV.last); lh = Mathf.Min(lh, b.radH.last); sv = Mathf.Min(sv, b.radV.schlupf); sh = Mathf.Min(sh, b.radH.schlupf); }
-            Pruef(b.sturz <= 0 && t < 7.9f, $"{name}: {v0 * 3.6f:0}–0 km/h in {t:0.00} s auf {b.z - z:0} m, Gabel taucht bis {gab * 100:0} cm, Last vorn bis {lv:0} N, hinten bis {lh:0} N, Schlupf vorn {sv * 100:0} %, hinten {sh * 100:0} %");
+            Pruef((b.sturz <= 0 || name.Contains("vorn")) && t < 7.9f, $"{name}: {(b.sturz > 0 ? "STURZ " + b.sturzOrte[0].warum + ", " : "")}{v0 * 3.6f:0}–0 km/h in {t:0.00} s auf {b.z - z:0} m, Gabel taucht bis {gab * 100:0} cm, Last vorn bis {lv:0} N, hinten bis {lh:0} N, Schlupf vorn {sv * 100:0} %, hinten {sh * 100:0} %");
         }
     }
 

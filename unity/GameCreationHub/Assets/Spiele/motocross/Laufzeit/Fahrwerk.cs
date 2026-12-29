@@ -102,7 +102,7 @@ public partial class Fahrwerk
         int i = T.nah[T.Zelle(x, z)]; if (i < 0) { Zuruecksetzen(); return; }
         var p = T.pts[i]; float quer = (x - p.x) * Mathf.Cos(p.yaw) - (z - p.z) * Mathf.Sin(p.yaw), ds = p.s - s; ds -= Mathf.Round(ds / T.L) * T.L;
         if (Mathf.Abs(ds) > 60) { Zuruecksetzen(); return; }
-        prog += ds; resets++; Setze(p.s, 3, K(quer, -T.W + 1.5f, T.W - 1.5f));
+        prog += ds; resets++; Setze(p.s, 3, K(quer, 1.2f - T.Halb(p.s), T.Halb(p.s) - 1.2f));
     }
     /// Wie T.Bei, aber ohne neuen Speicher: läuft in jedem Schritt mehrmals
     Hindernis Bei(float s, float vor = 0, float nach = 0) { foreach (var f in T.teile) if (f.Laenge > 0 && s >= f.s - vor && s < f.ende + nach) return f; return null; }
@@ -137,7 +137,7 @@ public partial class Fahrwerk
         runde = Mathf.Max(1, inRunde); rundeGueltig = false;
         if (T.frei) { yaw = nyaw; Hinstellen(new(nx, Hoch(nx, nz), nz), 0); int i = T.nah[T.Zelle(x, z)]; if (i >= 0) s = T.pts[i].s; return; }
         prog = wo; s = Mathf.Repeat(wo, T.L); Zuruecksetzen(); resets = 0;
-        float zurueck = Mathf.Max(0, prog - nachMir); prog -= zurueck; Setze(s - zurueck, tempo, K(q, -T.W + 1.5f, T.W - 1.5f));
+        float zurueck = Mathf.Max(0, prog - nachMir); prog -= zurueck; Setze(s - zurueck, tempo, K(q, 1.2f - T.Halb(s - zurueck), T.Halb(s - zurueck) - 1.2f));
     }
     /// Meter neben der Mitte (+ = rechts)
     public float Seite { get { int i = T.nah[T.Zelle(x, z)]; if (i < 0) return 0; var p = T.pts[i]; return (x - p.x) * Mathf.Cos(p.yaw) - (z - p.z) * Mathf.Sin(p.yaw); } }
@@ -168,7 +168,7 @@ public partial class Fahrwerk
     {
         if (sturz > 0) return; stuerze++; sturzOrte.Add((warum, s)); neig += heben; heben = 0; sturz = sturzDauer; if (boden) { vx = Mathf.Sin(yaw) * tempo; vz = Mathf.Cos(yaw) * tempo; vy = 2; }
         cSeite = Mathf.Abs(kipp) > .06f ? Mathf.Sign(kipp) : wackelSeite != 0 ? -wackelSeite : 1; bool nase = Dreh(neig - T.Neigung(x, z, yaw, -.7f, .7f)) < -.35f;
-        sturzArt = warum switch { "wackeln" or "vorderrad" => 0, "hart" or "wand" or "stamm" or "baum" => 2, "schief" => nase ? 2 : Mathf.Abs(Whip) > .4f ? 1 : 0, _ => 1 };
+        sturzArt = warum switch { "wackeln" or "vorderrad" => 0, "hart" or "wand" or "stamm" or "baum" or "lenker" => 2, "schief" => nase ? 2 : Mathf.Abs(Whip) > .4f ? 1 : 0, _ => 1 };
         float weit = sturzArt == 0 ? .7f : sturzArt == 1 ? .6f : .85f, auf = sturzArt == 0 ? 1.2f : sturzArt == 1 ? 3.4f : 4.6f, seit = sturzArt == 1 ? -cSeite * 3.2f : 0; // kipp − = rechts, also fliegt er zur Gegenseite des Vorzeichens
         fahrerOrt = new(x, y + 1.0f, z); fahrerV = new(vx * weit + Mathf.Cos(yaw) * seit, Mathf.Abs(vy) * .3f + auf, vz * weit - Mathf.Sin(yaw) * seit); fahrerRoll = 0; vx *= .55f; vz *= .55f; vy = sturzArt == 0 ? .8f : 3; sturzRoll = kipp; cpv = sturzArt == 0 ? 0 : sturzArt == 1 ? 1.5f : -4.5f; boden = false; wackeln = ducken = 0; Sturz?.Invoke(warum);
     }
@@ -269,7 +269,7 @@ public partial class Fahrwerk
             float kurve = 0; if (v > 2)
             {   // Reifen: Bis zur Haftgrenze fährt das Motorrad genau den Bogen, den der Lenker will. Wer mehr verlangt, bringt das Heck zum Rutschen: mit Gas weit, ohne Gas wenig.
                 // Der Winkel hängt immer am Lenker, deshalb fängt sich das Heck beim Loslassen sofort und Gegenlenken wirft es auf die andere Seite
-                float bank = auf && idx >= 0 ? Mathf.Min(T.bank, Mathf.Abs(T.pts[idx].k) * 20) * B.schwerkraft : 0; rutsch = Mathf.Max(hand ? .95f : .6f, rutsch - DT * 1.2f);
+                float bank = auf && idx >= 0 ? Mathf.Min(T.bank, Mathf.Abs(T.pts[idx].k) * 20) * (T.neigAnteil?[idx] ?? 1) * B.schwerkraft : 0; rutsch = Mathf.Max(hand ? .95f : .6f, rutsch - DT * 1.2f);
                 // Gewicht vorn: Vorderrad beißt, Heck wird leicht. Gewicht hinten: Hinterrad zieht, das Vorderrad schiebt. Auf Wurzeln, Steinen und beim Schlingern hält alles weniger
                 float vorn2 = K(-gewicht, 0, 1), hinten2 = K(gewicht, 0, 1), belag = (hartBei != null ? .8f : 1 - .12f * enge) * Mathf.Lerp(1, erde.Halt, 1 - .55f * hilfe) * RillenHalt; if (wackeln > 0) belag *= 1 - .25f * wackeln;
                 float max = (auf ? B.grip + bank : B.grip * (T.frei ? .92f : .75f)) * belag * (1 + .10f * vorn2 - .08f * hinten2) * (1 - .15f * e.lt) * (1 - .3f * K(gas - .5f, 0, .5f)) * (hand ? .6f : 1) * (1 + .12f * innen) * K(last, .3f, 1.25f) / v, slip = K(Dreh(yaw - hd), -rutsch, rutsch);
@@ -278,7 +278,7 @@ public partial class Fahrwerk
                 drift += GAS_DRIFT * Frei * K(radH.schlupf - .06f, 0, .7f) * Mathf.Min(1, Mathf.Abs(will) / max) * B.heck; soll = K(will, -max, max) / STEIF + Mathf.Sign(will) * Mathf.Min(drift, rutsch - .05f);
                 kurve = K(slip * STEIF, -max, max); yv = Mathf.MoveTowards(yv, yv + (K(K(will, -max, max) + (soll - slip) * 7, -3.4f, 3.4f) - yv) * DT * 18, DT * 20); yaw = hd + slip + yv * DT; hd += kurve * DT; schlupf = Mathf.Abs(slip); tempo -= Mathf.Sign(tempo) * Mathf.Max(0, schlupf - .1f) * 10 * DT;
             } else { yv = will; yaw += yv * DT; hd = yaw; schlupf = 0; }
-            quer = kurve * tempo; if (e.sim && VornWeg()) { Stuerzen("vorderrad"); return; } float druck = Dreh(gn - gp) / DT * tempo; last += (K(Mathf.Cos(gn) + druck / B.schwerkraft, 0, 2.2f) - last) * Mathf.Min(1, DT * 10); gp = gn;
+            quer = kurve * tempo; if (e.sim && VornWeg()) { Stuerzen("vorderrad"); return; } if (e.sim && Vornueber) { Stuerzen("lenker"); return; } float druck = Dreh(gn - gp) / DT * tempo; last += (K(Mathf.Cos(gn) + druck / B.schwerkraft, 0, 2.2f) - last) * Mathf.Min(1, DT * 10); gp = gn;
             // Der Boden kann nur drücken, nie ziehen: Fällt er schneller weg als die Schwerkraft zieht, fliegt das Motorrad
             float frei = vy - B.schwerkraft * DT, ober = Mathf.Sin(gn) * tempo; // Über gewöhnliche Kuppen drückt der Fahrer das Motorrad mit Beinen und Federung am Boden, abgehoben wird nur an Sprüngen und echten Kanten. In Bremszone und Anlieger klebt es noch fester, sonst wirft einen die Außenwand raus
             // Im Freeride ist jede Kuppe ein Sprung: Neben den Linien klebt nichts am Boden

@@ -154,11 +154,11 @@ static class Los
             var liste = p.r.Rangliste();
             Pruef(liste.Count == 5 && liste.FindIndex(x => x.rivale == null) == e.platz - 1, "  Rangliste: " + string.Join(" · ", liste.Select(x => $"{x.name} {x.zeit}")));
         }
-        var langsam = new Probe(T, Kampagne.Finde("gipfel"), 1) { steht = t => t > 10 && t < 40 };
+        var langsam = new Probe(T, Kampagne.Finde("gipfel"), 1) { steht = t => t > 10 && t < 55 }; // Der Ausgleich bremst ein Feld, das weit vorn liegt, um bis zu 11 %: Nach 30 s Stehen holt der saubere Bot noch einen ein
         float grösster = 0;
-        langsam.extra = (_, t) => { if (t > 60 && langsam.r.Nachbar(true) is { } v) grösster = Mathf.Max(grösster, v.sek); };
+        langsam.extra = (_, t) => { if (t > 75 && langsam.r.Nachbar(true) is { } v) grösster = Mathf.Max(grösster, v.sek); };
         langsam.Fahre(420);
-        Pruef(langsam.r.ergebnis is { geschafft: true, platz: 5 } && grösster > 5 && grösster < 60, $"30 s gestanden: Letzter, Rückstand bis {grösster:0.0} s");
+        Pruef(langsam.r.ergebnis is { geschafft: true, platz: 5 } && grösster > 5 && grösster < 60, $"45 s gestanden: Platz {langsam.r.ergebnis?.platz} von 5, Rückstand bis {grösster:0.0} s");
         langsam.b.Neustart();
         langsam.feld.Neustart();
         langsam.r.Neustart();
