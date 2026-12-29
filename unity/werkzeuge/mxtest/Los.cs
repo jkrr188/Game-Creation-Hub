@@ -210,7 +210,7 @@ static class Los
     static void GeistFahrt(Strecke T)
     {
         var l = Kampagne.Finde("geist");
-        string datei = Path.Combine(Path.GetTempPath(), "mxtest-geist", "g.bin");
+        string datei = Path.Combine(Path.GetTempPath(), $"mxtest-geist-{System.Environment.ProcessId}", "g.bin");
         if (File.Exists(datei)) File.Delete(datei);
         var a = new Probe(T, l, 1, Geist.Lade(datei, T.L), true);
         a.Fahre(200);
