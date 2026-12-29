@@ -214,6 +214,7 @@ public static class MotocrossBau
     {
         var szenen = Strecken.Szenen.Select(s => s.szene).Where(File.Exists).ToArray(); // Waldheide zuerst: Sie startet
         if (szenen.Length < Strecken.Szenen.Length) Debug.LogWarning("STRASSE Programm ohne " + string.Join(", ", Strecken.Szenen.Where(s => !File.Exists(s.szene)).Select(s => s.name)));
-        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = szenen, locationPathName = "Build/motocross/motocross", target = BuildTarget.StandaloneLinux64, options = BuildOptions.None }); Debug.Log($"STRASSE Programm: {r.summary.result}, {r.summary.totalSize / 1000000} MB, {r.summary.totalTime.TotalSeconds:0} s");
+        bool profil = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mitprofil") >= 0; // zum Messen: Zeit je HDRP-Durchgang (MotocrossMessen.cs)
+        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = szenen, locationPathName = profil ? "Build/motocross-profil/motocross" : "Build/motocross/motocross", target = BuildTarget.StandaloneLinux64, options = profil ? BuildOptions.Development : BuildOptions.None }); Debug.Log($"STRASSE Programm: {r.summary.result}, {r.summary.totalSize / 1000000} MB, {r.summary.totalTime.TotalSeconds:0} s");
     }
 }

@@ -17,7 +17,7 @@ using Menue = Mx.Menue;
 /// Startschalter, alle springen ohne Menü ins Fahren:
 ///   -fahrtest <datei>            nur rechnen (Fahrtest.cs)
 ///   -fotos <ordner> [-nur a,b]   Bot fährt, Bilder an festen Stellen (1920 × 1080)
-///   -messen <datei>              Bot fährt eine Runde in Echtzeit, Bildzeiten
+///   -messen <datei>              Bot fährt eine Runde in Echtzeit, Bildzeiten. -reihe = was kostet wie viel (MotocrossMessen.cs)
 ///   -probe <bild.png>            Programm-Probe: Anzeigen, Tastatur, Gamepad, Menü, ein ganzes Event, K.o. und Geist
 ///   -vorfuehren                  Bot fährt, bis jemand eine Taste drückt
 ///   -event <id>  -stufe <0..2>   dieses Event sofort starten, auch zusammen mit -messen oder -vorfuehren
@@ -54,6 +54,8 @@ public partial class Motocross : MonoBehaviour
     bool resetTaste, regler, imMenue, foto;
     /// probe = Prüflauf: speichert nichts beim Spieler
     bool probe, vorfuehren;
+    /// Nur beim Messen (MotocrossAbschalten.cs): diese Teile fehlen
+    bool ohneGegner, ohneAnzeige, steht;
     string laedt;
 
     Umgebungsklang umgebung;
@@ -323,6 +325,7 @@ public partial class Motocross : MonoBehaviour
         EventsNeu();
         menue.Oeffne(Menue.Seite.Keine);
         kam.Springe(bild, b.yaw);
+        Guete.Schnitt();
     }
     void FliegenderStart()
     {
@@ -500,6 +503,7 @@ public partial class Motocross : MonoBehaviour
         if (!ReglerPlatz) regler = false;
         bool garage = menue.seite == Menue.Seite.Garage, offen = menue.seite != Menue.Seite.Keine, halt = menue.seite == Menue.Seite.Pause || garage && !imMenue;
         Cursor.visible = offen || regler;
+        Guete.faehrt = !offen;
         klang.laut = imMenue || halt ? 0 : offen ? .3f : .8f;
         umgebung.laut = halt ? 0 : imMenue ? .7f : 1;
         toene.laut = halt || imMenue ? 0 : 1;
@@ -517,11 +521,13 @@ public partial class Motocross : MonoBehaviour
         if (halt) { UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0); return; }
         ein = bot?.Denk() ?? (offen ? default : Eingabe.Lies());
         rest += dt;
+        long uhr = Messuhr.Los();
         while (rest >= Fahrwerk.DT)
         {
             rest -= Fahrwerk.DT;
-            Rechne();
+            if (!steht) Rechne();
         }
+        Messuhr.Stopp(Messuhr.Teil.Rechnen, ref uhr);
         Zeichne(rest / Fahrwerk.DT, dt);
         if (rennen.phase == Phase.Ziel && rennen.seitZiel > 2.4f && menue.seite == Menue.Seite.Keine) ZeigeErgebnis();
     }
@@ -549,6 +555,7 @@ public partial class Motocross : MonoBehaviour
             kam.ego = !kam.ego;
             if (!probe) PlayerPrefs.SetInt("mx2-ego", kam.ego ? 1 : 0);
             kam.Springe(bild, b.yaw);
+            Guete.Schnitt();
         }
         if (Eingabe.Neustart) Neustart();
         if (Eingabe.Zuruecksetzen) resetTaste = true;
@@ -582,7 +589,7 @@ public partial class Motocross : MonoBehaviour
         ein.zuruecksetzen = resetTaste && rennen.phase == Phase.Fahrt && rennen.zeit > 2;
         resetTaste = false;
         b.Schritt(ein);
-        feld?.Schritt();
+        if (!ohneGegner) feld?.Schritt();
         rennen.Schritt();
         EventSchritt();
         nun = Lage.Von(b);
@@ -593,14 +600,19 @@ public partial class Motocross : MonoBehaviour
         bool rueckblick = rennen.front != null && rennen.phase == Phase.Start && rennen.ampel > .9f;
         bool ego = kam.ego && !rueckblick;
         bild = Lage.Zwischen(vor, nun, t);
+        long uhr = Messuhr.Los();
         if (boden) boden.Zeige(relief, kamera.transform.position, dt);
+        Messuhr.Stopp(Messuhr.Teil.Boden, ref uhr);
         rad.Zeige(bild, dt);
         fahrer.ego = ego;
         fahrer.Zeige(bild, dt);
+        Messuhr.Stopp(Messuhr.Teil.Motorrad, ref uhr);
         gatter?.Zeige(dt);
         if (rueckblick) kam.BlickZurueck(bild, (Rennen.AMPEL - rennen.ampel) / (Rennen.AMPEL - .9f));
         else kam.Zeige(bild, dt, rennen.front != null && rennen.phase == Phase.Start && rennen.ampel > .85f);
-        feld?.Zeige(t, dt);
+        Messuhr.Stopp(Messuhr.Teil.Kamera, ref uhr);
+        if (!ohneGegner) feld?.Zeige(t, dt);
+        Messuhr.Stopp(Messuhr.Teil.Gegner, ref uhr);
         geistFahrer?.Zeige(rennen.geist, rennen.phase == Phase.Start ? 0 : rennen.zeit + rennen.seitZiel, dt, kamera.transform.position);
         if (sturm != null)
         {
@@ -616,6 +628,7 @@ public partial class Motocross : MonoBehaviour
             dreck.visier = werte.effekte;
             dreck.Zeige(b, dt);
         }
+        Messuhr.Stopp(Messuhr.Teil.Dreck, ref uhr);
         ZeigeQualm(ego);
         Ruetteln(dt);
         kam.Beruhige(dt);
@@ -632,6 +645,7 @@ public partial class Motocross : MonoBehaviour
         klang.schaltet = b.Schaltet;
         klang.whip = b.Whip;
         klang.innen = umgebung.innen = ego ? 1 : 0;
+        Messuhr.Stopp(Messuhr.Teil.Rest, ref uhr);
     }
     /// Menü: Das Motorrad steht am Start, die Kamera pendelt darum
     void ZeichneMenue(float dt)
@@ -656,6 +670,7 @@ public partial class Motocross : MonoBehaviour
     void OnGUI()
     {
         if (foto || HubPruefung.Aktiv && GameObject.Find("Hub Foto")) return; // die Bilder der Foto-Punkte zeigen nur die Szene
+        long uhr = Messuhr.Los();
         Zeichner.Beginne();
         Bedienung.Beginne();
         if (laedt != null)
@@ -665,11 +680,12 @@ public partial class Motocross : MonoBehaviour
             Zeichner.Text(114, Zeichner.H - 84, "Strecke wird geladen", 28, Zeichen.Matt);
             return;
         }
-        if (!imMenue && menue.seite == Menue.Seite.Keine) anzeige.Zeichne();
+        if (!imMenue && menue.seite == Menue.Seite.Keine && !ohneAnzeige) anzeige.Zeichne();
         menue.reglerOffen = regler;
         menue.Zeichne(Event.current.type == EventType.Repaint ? Time.unscaledDeltaTime : 0);
         if (regler) ReglerFenster();
         Bedienung.Beende();
         menue.Vorwaehlen();
+        Messuhr.Stopp(Messuhr.Teil.Anzeige, ref uhr);
     }
 }

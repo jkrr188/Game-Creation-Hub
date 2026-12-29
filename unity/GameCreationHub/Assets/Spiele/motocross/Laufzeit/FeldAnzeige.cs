@@ -105,6 +105,8 @@ public partial class Feld
     int Rang(Rivale r) { int n = 0; foreach (var x in alle) if (x != r && !x.weg && (x.abstand < r.abstand || x.abstand == r.abstand && x.nummer < r.nummer)) n++; return n; }
     bool Vergeben(Rivale r) { foreach (var t in toene) if (t.wer == r) return true; return false; }
 
+    /// Nur beim Messen: alle Gegner samt Staub und Ton unsichtbar
+    public void Verstecke(bool weg) { if (eltern) eltern.gameObject.SetActive(!weg); }
     /// Alles aus der Szene nehmen
     public void Weg()
     {

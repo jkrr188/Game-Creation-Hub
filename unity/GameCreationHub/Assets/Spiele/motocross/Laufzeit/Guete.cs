@@ -1,0 +1,330 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Basis.Hub;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+/// Hält die Bildrate, nur in Motocross: Ausgabe immer in der Auflösung des Monitors, gerechnet wird kleiner und mit STP hochgesetzt.
+/// Misst die Grafikkarte und nimmt in ruhigen Schritten Schatten, Nebel, Grundlicht und Gras zurück oder wieder dazu.
+/// Den gerechneten Anteil ändert die Regelung nur bei einem Schnitt (Neustart, Kamerawechsel), denn danach baut sich das Bild kurz neu auf.
+///
+/// Andere Dateien lesen: GrasDichte, GrasWeite, Schattenweite (alle 0…1), Stufe. Geaendert meldet Sprünge
+public sealed class Guete : MonoBehaviour
+{
+    public enum Wahl { Schoen, Ausgewogen, Schnell }
+    public static readonly string[] NAMEN = { "Schön", "Ausgewogen", "Schnell" };
+
+    // ---------- Zahlen zum Nachstellen ----------
+    /// punkte = so viele Bildpunkte rechnet die Karte (Millionen) · wenigste = weiter hinunter geht die Regelung nicht
+    /// ziel = Grafikkarte in ms · von/bis = Stufen, die sie benutzen darf
+    struct Plan { public float punkte, wenigste, ziel; public int von, bis; }
+    static readonly Plan[] PLAENE =
+    {
+        new() { punkte = 2.36f, wenigste = 2.0f, ziel = 13.5f, von = 0, bis = 2 },
+        new() { punkte = 1.92f, wenigste = 1.45f, ziel = 9.8f, von = 0, bis = 4 },
+        new() { punkte = 1.33f, wenigste = 1.1f, ziel = 6.5f, von = 2, bis = 5 },
+    };
+    /// schatten = Anteil der Schattenreichweite · nebel, gi, ssr = Güte (2 wie eingestellt, 1 niedrig, 0 aus) · kontakt = Kontaktschatten
+    struct Bild { public float schatten, dichte, weite; public int nebel, gi, ssr; public bool kontakt; }
+    static readonly Bild[] STUFEN =
+    {
+        new() { schatten = 1, dichte = 1, weite = 1, nebel = 2, gi = 2, ssr = 2, kontakt = true },
+        new() { schatten = .85f, dichte = .9f, weite = 1, nebel = 2, gi = 1, ssr = 2, kontakt = true },
+        new() { schatten = .75f, dichte = .8f, weite = .9f, nebel = 1, gi = 1, ssr = 1, kontakt = true },
+        new() { schatten = .65f, dichte = .65f, weite = .8f, nebel = 1, gi = 1, ssr = 0, kontakt = true },
+        new() { schatten = .55f, dichte = .5f, weite = .7f, nebel = 1, gi = 0, ssr = 0, kontakt = false },
+        new() { schatten = .45f, dichte = .4f, weite = .6f, nebel = 0, gi = 0, ssr = 0, kontakt = false },
+    };
+    /// Sekunden über dem Ziel bis zur nächsten Stufe · unter ZURUECK × Ziel, bis eine Stufe zurückkommt · Pause nach jedem Schritt
+    const float ZUVIEL = 1.6f, LUFT = 12, PAUSE = 2.5f, ZURUECK = .74f;
+
+    // ---------- Was andere lesen ----------
+    public static Wahl Gewaehlt { get; private set; } = Wahl.Ausgewogen;
+    /// 0 = alles an … 5
+    public static int Stufe { get; private set; }
+    /// Gerechneter Anteil in Prozent der Kantenlänge
+    public static int Prozent { get; private set; } = 100;
+    public static float GrasDichte { get; private set; } = 1;
+    public static float GrasWeite { get; private set; } = 1;
+    /// Gleitet langsam, damit die Grenze nicht springt
+    public static float Schattenweite { get; private set; } = 1;
+    /// Bei einem Schnitt oder nach einer neuen Wahl: Gras und anderes, das man springen sähe, jetzt anpassen
+    public static event Action Geaendert;
+    /// Setzt Motocross jedes Bild: Nur während der Fahrt wird geregelt
+    public static bool faehrt;
+    /// Beim Messen: Stufe und Auflösung bleiben, wie sie sind
+    public static bool Fest;
+
+    static Guete da;
+    static int erzwungen;
+    static float punkte;
+    Volume wert;
+    Camera kamera;
+    GlobalIllumination gi;
+    ScreenSpaceReflection ssr;
+    Fog nebel;
+    HDShadowSettings schatten;
+    ContactShadows kontakt;
+    float schattenOrt = -1, glatt, zuviel, luft, pause, sperre = 1, seitHoch = 99;
+    Vector2Int groesse;
+    readonly FrameTiming[] ft = new FrameTiming[1];
+    bool passiv;
+
+    // ---------- Aufbau ----------
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Anlegen()
+    {
+        da = null;
+        erzwungen = 0;
+        Fest = bremst = false;
+        if (!FindAnyObjectByType<Motocross>()) return;
+        var o = new GameObject("Bildgüte");
+        DontDestroyOnLoad(o);
+        da = o.AddComponent<Guete>();
+    }
+    static bool Hat(string n) => Array.IndexOf(Environment.GetCommandLineArgs(), n) >= 0;
+    static string Arg(string n)
+    {
+        var a = Environment.GetCommandLineArgs();
+        int i = Array.IndexOf(a, n);
+        return i >= 0 && i + 1 < a.Length ? a[i + 1] : "";
+    }
+    void Awake()
+    {
+        // Bilder in voller Güte und ohne Regelung, außer man bestellt eine Größe wie im Spiel
+        passiv = Application.isEditor || Hat("-fotos") && !Hat("-bild") || Hat("-stiltest");
+        bool pruefung = HubPruefung.Aktiv || Hat("-messen") || Hat("-fotos") || Hat("-probe") || Hat("-menue") || Hat("-stiltest");
+        int w = (int)Wahl.Ausgewogen;
+        if (!pruefung) w = PlayerPrefs.GetInt("mx2-bild", w);
+        int bestellt = Array.IndexOf(new[] { "schoen", "ausgewogen", "schnell" }, Arg("-guete").ToLowerInvariant());
+        if (bestellt >= 0) w = bestellt;
+        Fest = bestellt >= 0 || Hat("-reihe") || Hat("-fotos");
+        Gewaehlt = (Wahl)Mathf.Clamp(w, 0, 2);
+        Stufe = passiv ? 0 : PLAENE[(int)Gewaehlt].von;
+        punkte = PLAENE[(int)Gewaehlt].punkte;
+
+        wert = gameObject.AddComponent<Volume>();
+        wert.isGlobal = true;
+        wert.priority = 40;
+        var p = wert.profile = ScriptableObject.CreateInstance<VolumeProfile>();
+        gi = p.Add<GlobalIllumination>();
+        ssr = p.Add<ScreenSpaceReflection>();
+        nebel = p.Add<Fog>();
+        schatten = p.Add<HDShadowSettings>();
+        kontakt = p.Add<ContactShadows>();
+
+        if (!pruefung && !Application.isEditor) Fenster();
+        if (!Application.isEditor)
+        {
+            // Angemeldet nach HubAufloesung, läuft also danach und hat das letzte Wort
+            Application.onBeforeRender += VorDemBild;
+            RenderPipelineManager.beginContextRendering += KamerasEinstellen;
+        }
+        Uebernimm(true);
+    }
+    void OnDestroy()
+    {
+        Application.onBeforeRender -= VorDemBild;
+        RenderPipelineManager.beginContextRendering -= KamerasEinstellen;
+    }
+
+    // ---------- Fenster ----------
+    static int versuche, hertz = 144;
+    static bool bremst;
+    /// Der Hub baut ein Fenster mit 1600 × 900, und Unity merkt sich danach die letzte Größe: So lief das Spiel in 1920 × 1080 auf einem 1440p-Monitor.
+    /// Deshalb hier: ganzer Bildschirm in seiner echten Auflösung. F11 wechselt ins Fenster und zurück, das bleibt gemerkt
+    static void Fenster()
+    {
+        // Ohne Warten auf den Monitor: Mit 144 Hz und VSync fiele jedes Bild über 6,9 ms gleich auf 72 Bilder/s
+        QualitySettings.vSyncCount = 0;
+        hertz = Mathf.Max(60, Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value));
+        bremst = true;
+        versuche = 0;
+        if (Hat("-screen-width") || Hat("-screen-fullscreen")) return;
+        if (PlayerPrefs.GetInt("mx2-vollbild", 1) == 1) Vollbild();
+    }
+    static Vector2Int Monitor()
+    {
+        var d = Screen.mainWindowDisplayInfo;
+        return d.width > 0 && d.height > 0 ? new(d.width, d.height) : new(Display.main.systemWidth, Display.main.systemHeight);
+    }
+    static void Vollbild()
+    {
+        var m = Monitor();
+        if (m.x < 640 || Screen.fullScreen && Screen.width == m.x && Screen.height == m.y) return;
+        Debug.Log($"GÜTE Vollbild {m.x} × {m.y}, vorher {Screen.width} × {Screen.height}");
+        Screen.SetResolution(m.x, m.y, FullScreenMode.FullScreenWindow);
+    }
+    static void Umschalten()
+    {
+        bool voll = !Screen.fullScreen;
+        PlayerPrefs.SetInt("mx2-vollbild", voll ? 1 : 0);
+        var m = Monitor();
+        if (voll) Vollbild(); else Screen.SetResolution(m.x * 3 / 4, m.y * 3 / 4, FullScreenMode.Windowed);
+    }
+
+    // ---------- Von außen ----------
+    public static void Waehle(Wahl w)
+    {
+        Gewaehlt = w;
+        PlayerPrefs.SetInt("mx2-bild", (int)w);
+        punkte = PLAENE[(int)w].punkte;
+        Stufe = PLAENE[(int)w].von;
+        if (da) da.Uebernimm(true);
+    }
+    /// Neustart, Kamerawechsel, Sturz im Kopf: Jetzt fällt ein Sprung im Bild nicht auf
+    public static void Schnitt() { if (da) da.Uebernimm(true); }
+    /// Nur zum Messen: fester Anteil, 0 = wieder die Regelung
+    public static void Erzwinge(int prozent) { erzwungen = prozent; if (da) da.SetzeProzent(); }
+    public static string Text() => $"{NAMEN[(int)Gewaehlt]}, Stufe {Stufe}{(Fest ? " (fest)" : "")}, gerechnet {Prozent} %";
+
+    // ---------- Regelung ----------
+    void Update()
+    {
+        if (Keyboard.current is { } k && k.f11Key.wasPressedThisFrame && !Application.isEditor) Umschalten();
+        float dt = Time.unscaledDeltaTime;
+        if (bremst) Application.targetFrameRate = faehrt ? hertz : Mathf.Min(hertz, 72); // im Menü bleibt der Laptop leise
+        Gleite(dt);
+        if (passiv || Fest || !faehrt || dt > .25f) return;
+        FrameTimingManager.CaptureFrameTimings();
+        if (FrameTimingManager.GetLatestTimings(1, ft) == 0 || ft[0].gpuFrameTime <= 0) return;
+        float ms = (float)ft[0].gpuFrameTime;
+        glatt = glatt <= 0 ? ms : Mathf.Lerp(glatt, Mathf.Min(ms, glatt * 3), 1 - Mathf.Exp(-dt / .7f)); // einzelne Hänger zählen kaum
+        seitHoch += dt;
+        if ((pause -= dt) > 0) return;
+
+        var plan = PLAENE[(int)Gewaehlt];
+        zuviel = glatt > plan.ziel ? zuviel + dt * (glatt > plan.ziel * 1.3f ? 2 : 1) : Mathf.Max(0, zuviel - dt * 2);
+        luft = glatt < plan.ziel * ZURUECK ? luft + dt : 0;
+        if (zuviel > ZUVIEL)
+        {
+            if (seitHoch < 20) sperre = Mathf.Min(8, sperre * 2); // war eben erst dazugekommen: nächstes Mal länger warten
+            if (Stufe < plan.bis) { Stufe++; Uebernimm(false); }
+            else if (punkte > plan.wenigste) punkte = Mathf.Max(plan.wenigste, punkte * .88f); // ab dem nächsten Schnitt
+            (zuviel, luft, pause) = (0, 0, PAUSE);
+            if (glatt > plan.ziel * 1.6f && Stufe >= plan.bis) Uebernimm(true); // deutlich zu langsam: lieber einmal kurz weich als ruckeln
+        }
+        else if (luft > LUFT * sperre)
+        {
+            if (punkte < plan.punkte) punkte = Mathf.Min(plan.punkte, punkte / .88f);
+            else if (Stufe > plan.von) { Stufe--; seitHoch = 0; Uebernimm(false); }
+            (zuviel, luft, pause) = (0, 0, PAUSE);
+        }
+    }
+    /// Schattengrenze wandert höchstens ein Fünfundzwanzigstel je Sekunde
+    void Gleite(float dt)
+    {
+        float soll = STUFEN[Stufe].schatten;
+        if (Schattenweite == soll && schattenOrt >= 0) return;
+        if (schattenOrt < 0)
+        {
+            Schattenweite = soll;
+            schattenOrt = Grundwert<HDShadowSettings>()?.maxShadowDistance.value ?? 0;
+        }
+        Schattenweite = Mathf.MoveTowards(Schattenweite, soll, dt * .04f);
+        schatten.maxShadowDistance.value = schattenOrt * Schattenweite;
+        schatten.maxShadowDistance.overrideState = Schattenweite < 1 && schattenOrt > 0;
+    }
+
+    /// schnitt = das Bild springt gerade ohnehin: Auflösung und Gras dürfen mit
+    void Uebernimm(bool schnitt)
+    {
+        var s = STUFEN[Stufe];
+        const int NIEDRIG = (int)ScalableSettingLevelParameter.Level.Low;
+        Setze(gi.enable, false, s.gi == 0);
+        Setze(gi.quality, NIEDRIG, s.gi == 1);
+        Setze(ssr.enabled, false, s.ssr == 0);
+        Setze(ssr.quality, NIEDRIG, s.ssr == 1);
+        Setze(nebel.enableVolumetricFog, false, s.nebel == 0);
+        Setze(nebel.quality, NIEDRIG, s.nebel == 1);
+        Setze(kontakt.enable, false, !s.kontakt);
+        if (!schnitt) return;
+        schattenOrt = -1;
+        Gleite(0);
+        SetzeProzent();
+        if (GrasDichte == s.dichte && GrasWeite == s.weite) return;
+        (GrasDichte, GrasWeite) = (s.dichte, s.weite);
+        Rasen();
+        Geaendert?.Invoke();
+    }
+    /// Gras, das am Gelände von Unity hängt. Baut die Kacheln neu auf, deshalb nur bei einem Schnitt
+    readonly Dictionary<Terrain, (float dichte, float weite)> rasen = new();
+    void Rasen()
+    {
+        foreach (var t in Terrain.activeTerrains)
+        {
+            if (!rasen.TryGetValue(t, out var voll)) rasen[t] = voll = (t.detailObjectDensity, t.detailObjectDistance);
+            t.detailObjectDensity = voll.dichte * GrasDichte;
+            t.detailObjectDistance = voll.weite * GrasWeite;
+        }
+    }
+    static void Setze<T>(VolumeParameter<T> p, T wert, bool gilt)
+    {
+        p.value = wert;
+        p.overrideState = gilt;
+    }
+    readonly List<Volume> alle = new();
+    /// Wert der Szene ohne die eigenen Eingriffe: das oberste andere Volume, das ihn setzt
+    T Grundwert<T>() where T : VolumeComponent
+    {
+        T best = null;
+        float rang = float.MinValue;
+        alle.Clear();
+        alle.AddRange(FindObjectsByType<Volume>(FindObjectsSortMode.None));
+        foreach (var v in alle)
+        {
+            if (v == wert || !v.isGlobal || v.weight <= 0 || v.priority < rang || !v.sharedProfile || !v.sharedProfile.TryGet<T>(out var c)) continue;
+            bool setzt = false;
+            foreach (var p in c.parameters) setzt |= p.overrideState;
+            if (setzt) (best, rang) = (c, v.priority);
+        }
+        return best;
+    }
+
+    // ---------- Gerechneter Anteil ----------
+    /// Der öffentliche Weg baut HDRP jedes Mal ganz neu auf (Hänger). Das Feld selbst zu ändern reicht: HDRP liest es in jedem Bild
+    static readonly FieldInfo FELD = typeof(HDRenderPipelineAsset).GetField("m_RenderPipelineSettings", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    void VorDemBild()
+    {
+        if (Screen.width == groesse.x && Screen.height == groesse.y) return;
+        groesse = new(Screen.width, Screen.height);
+        SetzeProzent();
+        // Wer mit Alt+Enter ins Vollbild geht, bekommt die alte Fenstergröße hochgezogen: auf die echte stellen
+        if (Screen.fullScreen && !Hat("-screen-width") && !HubPruefung.Aktiv && versuche++ < 3) Vollbild();
+    }
+    void KamerasEinstellen(ScriptableRenderContext _, List<Camera> kameras)
+    {
+        foreach (var k in kameras)
+            if (k && k.cameraType == CameraType.Game && k.TryGetComponent<HDAdditionalCameraData>(out var hd)) hd.allowDynamicResolution = Prozent < 100;
+    }
+    void SetzeProzent()
+    {
+        if (Application.isEditor || GraphicsSettings.currentRenderPipeline is not HDRenderPipelineAsset datei) return;
+        if (!kamera) kamera = Camera.main;
+        var ziel = kamera ? kamera.targetTexture : null;
+        float bild = (ziel ? (float)ziel.width * ziel.height : (float)Screen.width * Screen.height) * 1e-6f;
+        int soll = Mathf.RoundToInt(100 * Mathf.Sqrt(punkte / Mathf.Max(.1f, bild)));
+        if (int.TryParse(Arg("-hubSchaerfe"), out int fest) && fest > 0) soll = fest;
+        if (erzwungen > 0) soll = erzwungen;
+        if (passiv && erzwungen <= 0) soll = 100;
+        soll = soll >= 95 ? 100 : Mathf.Max(50, soll);
+
+        var alles = datei.currentPlatformRenderPipelineSettings;
+        var w = alles.dynamicResolutionSettings;
+        Prozent = soll;
+        if (w.enabled == soll < 100 && w.forceResolution && Mathf.Approximately(w.forcedPercentage, soll)) return;
+        w.enabled = soll < 100;
+        w.forceResolution = true; // sonst schaltet HDRP STP unter Linux ab
+        w.forcedPercentage = soll;
+        w.minPercentage = Mathf.Min(w.minPercentage, soll);
+        w.dynResType = DynamicResolutionType.Software;
+        w.useMipBias = true;
+        alles.dynamicResolutionSettings = w;
+        if (FELD != null) FELD.SetValue(datei, alles); else datei.currentPlatformRenderPipelineSettings = alles;
+        Debug.Log("GÜTE " + Text());
+    }
+}
