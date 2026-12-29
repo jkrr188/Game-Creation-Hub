@@ -198,6 +198,12 @@ namespace Mx
             var q = Quaternion.Euler(0, (l.yaw - l.whip) * Mathf.Rad2Deg, 0);
             Stelle(l.ort + q * ab, l.ort + Vector3.up * .85f, winkel);
         }
+        /// Steil auf den Boden 2 m vor dem Vorderrad, um seine Schärfe zu beurteilen
+        public void Boden(Lage l)
+        {
+            var vorn = Quaternion.Euler(0, l.yaw * Mathf.Rad2Deg, 0) * Vector3.forward; var p = l.ort + vorn * 2.75f; p.y = T.Sicht(p.x, p.z);
+            Stelle(p - vorn * 1.3f + Vector3.up * .8f, p, 60);
+        }
         void Stelle(Vector3 ort, Vector3 ziel, float winkel)
         {
             ort.y = Mathf.Max(ort.y, T.Sicht(ort.x, ort.z) + .3f);
