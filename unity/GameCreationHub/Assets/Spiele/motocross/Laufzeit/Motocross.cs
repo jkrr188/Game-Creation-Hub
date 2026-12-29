@@ -109,6 +109,9 @@ public partial class Motocross : MonoBehaviour
     partial void EventSchritt();
     partial void EventBild();
     partial void SturzKlein(ref string klein);
+    // Umgesetzt in MotocrossSinne.cs: Boden und Federung hören, sehen (Ego) und im Controller spüren
+    partial void SinneBild(float dt);
+    partial void Fuehle(ref float tief, ref float hoch);
 
     // ---------- Regler (F2 und Hub) ----------
     struct Regler
@@ -617,6 +620,7 @@ public partial class Motocross : MonoBehaviour
             dreck.Zeige(b, dt);
         }
         ZeigeQualm(ego);
+        SinneBild(dt);
         Ruetteln(dt);
         kam.Beruhige(dt);
         ErklaereWackeln();
@@ -650,6 +654,7 @@ public partial class Motocross : MonoBehaviour
         if (UnityEngine.InputSystem.Gamepad.current is not { } p || bot != null) return;
         bool faehrt = menue.seite == Menue.Seite.Keine;
         float schlag = Mathf.Clamp01(ruettel + (b.boden ? b.schlupf * .5f : 0)), fein = b.boden ? .04f + .10f * Mathf.Clamp01(b.tempo / 30) * b.gas : 0;
+        Fuehle(ref schlag, ref fein);
         p.SetMotorSpeeds(faehrt ? schlag : 0, faehrt ? fein : 0);
     }
 
