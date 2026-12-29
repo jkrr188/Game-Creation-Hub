@@ -3,98 +3,285 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 
-/// Ferne: drei gestaffelte Bergketten hinter dem Hügelland (2 bis 3,6 km), vorn bewaldete Vorberge, hinten Fels mit Schneeresten.
-/// Farbe, Sonne, Schatten und Dunst sind aus demselben Höhenfeld wie das Netz ins Bild gerechnet und leuchten als fertige Leuchtdichte (nits):
-/// Der Höhennebel der Stimmung liegt nur im Tal, die Luft bis zu den Bergen fehlt ihm. Ändert sich das Licht, die Werte unten mitziehen.
+/// Ferne: ein echtes Gebirge rund um das Tal (1,5 bis 6 km). Flüsse und Rutschungen formen es im Editor aus gehobenem Land (Stromkraft-Erosion, fester Seed),
+/// daraus kommen Netz und Bild. Hinter dem ersten Vorberg stehen von selbst die nächsten Ketten, mit Graten, Rinnen und Schutthalden.
+/// Sonne, Schatten und Himmelslicht sind ins Bild gerechnet (Leuchtdichte in nits), die Luft davor macht der Nebel aus MotocrossLicht. Rechnet ohne Unity-Objekte.
 public static class MotocrossFerne
 {
-    public const int KETTEN = 3, BREIT = 8192, HOCH = 256, SPALTEN = 640; public const float NITS = 9000;
-    // Licht aus MotocrossBau.Licht(): Sonne (17°, 62°), 42 000 lx × Farbe, Himmel 6500 lx
+    // ---------- Zahlen zum Nachstellen ----------
+    /// Nach jeder Änderung an Form oder Farbe erhöhen: Die Bilder liegen fertig in Erzeugt und werden sonst nicht neu gerechnet
+    const int STAND = 10;
+    public const int BREIT = 8192, HOCH = 512, SPALTEN = 1536, ZEILEN = 28;
+    /// Ringe vom Tal nach außen, jeder ein Netz und ein Bild
+    public static readonly float[] RINGE = { 1760, 2450, 3450, 4900 };
+    public static int KETTEN => RINGE.Length - 1;
+    /// Hellster Wert im Bild (cd/m²)
+    public const float NITS = 14000;
     public class Stil
     {
-        public Vector3 sonne; public float abend; public Color sonnenlicht, himmelslicht; // Richtung zur Sonne, ihre Himmelsrichtung in Grad, Beleuchtung in Lux
-        public Color[] dunst; public Color wiese, fels, wald, schnee; public float hoch = 1, waldgrenze = 1; public bool lagen;
+        public float hoch = 1000;                 // höchster Gipfel über dem Tal in Metern
+        public float waldgrenze = 520;            // darüber Matten, dann Fels
+        public float schnee = 9999;               // ab hier Schneereste
+        public float stufen;                      // Höhe der Felsbänke bei Tafelbergen, 0 = keine
+        public float offen = .35f;                // so hoch bleibt das Land in Richtung Sonne
+        public Vector3 wiese, matte, wald, fels, geroell; // Farbe (linear)
+        public int saat;
     }
-    static readonly Stil HEIDE = new() { sonne = new(-.844f, .292f, -.449f), abend = 242, sonnenlicht = new(42000, 33600, 24400), himmelslicht = new(6100, 6300, 7400), wiese = new(.115f, .125f, .055f), fels = new(.21f, .195f, .175f), wald = new(.030f, .044f, .022f), schnee = new(.62f, .64f, .68f) };
-    /// Rote Tafelberge hinter der Grube, Licht aus MotocrossOrt.Licht(): Sonne (17°, 35°), 38 000 lx × Farbe, Himmel 6000 lx
-    static readonly Stil GRUBE = new()
+    static readonly Stil HEIDE = new()
     {
-        sonne = new(-.549f, .292f, -.783f), abend = 215, sonnenlicht = new(38000, 29600, 20500), himmelslicht = new(6300, 6000, 5400), wiese = new(.20f, .125f, .060f), fels = new(.30f, .125f, .062f), wald = new(.085f, .070f, .034f), schnee = new(.30f, .125f, .062f), hoch = .62f, waldgrenze = .22f, lagen = true,
-        dunst = new Color[] { new(6890, 4815, 3027), new(4689, 3783, 2801), new(3128, 2769, 2291), new(2282, 2115, 1865), new(1763, 1727, 1623), new(1412, 1475, 1473), new(1348, 1397, 1387), new(1273, 1299, 1301), new(1276, 1309, 1320), new(1265, 1278, 1283) },
+        hoch = 1500, waldgrenze = 640, schnee = 1230, saat = 11,
+        wiese = new(.105f, .125f, .040f), matte = new(.130f, .120f, .055f), wald = new(.022f, .036f, .015f), fels = new(.150f, .138f, .124f), geroell = new(.185f, .172f, .155f),
     };
-    /// Freeride-Park, Licht aus MotocrossPark.Licht(): Sonne (47,9°, 40°), 50 000 lx × Farbe, Himmel 11 000 lx. Grüne Vorberge, klarer blauer Dunst
     static readonly Stil PARK = new()
     {
-        sonne = new(-.431f, .742f, -.514f), abend = 220, sonnenlicht = new(50000, 47500, 43500), himmelslicht = new(9600, 10900, 13200), wiese = new(.095f, .140f, .048f), fels = new(.20f, .192f, .185f), wald = new(.030f, .052f, .022f), schnee = new(.62f, .65f, .70f), hoch = 1.1f,
-        dunst = new Color[] { new(4700, 5300, 6300), new(4600, 5200, 6250), new(4300, 4950, 6100), new(4000, 4700, 5900), new(3750, 4450, 5700), new(3550, 4250, 5500), new(3400, 4100, 5400), new(3300, 4000, 5300), new(3250, 3950, 5250), new(3200, 3900, 5200) },
+        hoch = 1700, waldgrenze = 720, schnee = 1330, saat = 23,
+        wiese = new(.085f, .130f, .035f), matte = new(.110f, .125f, .045f), wald = new(.020f, .038f, .015f), fels = new(.150f, .145f, .140f), geroell = new(.190f, .183f, .173f),
     };
-    static Stil L => Strecken.Aktiv switch { "grube" => GRUBE, "freeride" => PARK, _ => HEIDE };
-    /// Leuchtdichte des Himmelsbilds 1 bis 12° über dem Horizont, alle 20° von der Sonne weg gemessen (Mittel aus tief und hoch): So geht der Dunst nahtlos in den Himmel über
-    static readonly Color[] DUNST = { new(12000, 8800, 6700), new(12000, 9600, 8200), new(9000, 6700, 5400), new(4780, 3650, 3400), new(2900, 2350, 2500), new(2200, 1930, 2250), new(1850, 1650, 2000), new(1700, 1540, 1920), new(1550, 1420, 1800), new(1500, 1400, 1780) };
-    static readonly (float fuss, float kamm, float hoch, float welle, float wald, float luft)[] K = { (420, 2480, 330, 720, 900, .9f), (560, 3040, 600, 980, 560, 1.05f), (520, 3500, 860, 1180, 360, 1.25f) }; // Breite vom Fuß zum Kamm, Abstand, Höhe, Größe der Gipfel, Waldgrenze (alles Meter), Dunst
+    static readonly Stil GRUBE = new()
+    {
+        hoch = 800, waldgrenze = -1, stufen = 78, offen = .5f, saat = 37,
+        wiese = new(.250f, .120f, .062f), matte = new(.270f, .135f, .070f), wald = new(.060f, .062f, .028f), fels = new(.330f, .125f, .062f), geroell = new(.300f, .140f, .078f),
+    };
+    public static Stil L => Strecken.Aktiv switch { "grube" => GRUBE, "freeride" => PARK, _ => HEIDE };
 
+    // ---------- Rechenhilfen ----------
     static float Weich(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
-    static float Grat(float x, float z, int s, int oktaven) { float v = 0, a = .5f, w = 1; for (int i = 0; i < oktaven; i++) { float n = 1 - Mathf.Abs(Bewuchs.Rausch(x, z, s + i) * 2 - 1); n *= n * w; w = Mathf.Clamp01(n * 1.6f); v += n * a; a *= .5f; x = x * 2.03f + 17; z = z * 2.03f + 9; } return v; }
-    /// Abstand des Kamms: überall hinter dem quadratischen Rand des Hügellands (1,8 km, in den Ecken 2,5 km)
-    static float Kamm(int k, float w) { float s = Mathf.Abs(Mathf.Sin(w)), c = Mathf.Abs(Mathf.Cos(w)), rand = 1800 / Mathf.Max(s, c); return Mathf.Max(K[k].kamm + 110 * Mathf.Sin(w * 3 + k * 2.1f) * (k == 2 ? .4f : 1), rand + 180 + k * 260); }
-    /// Zur untergehenden Sonne hin öffnet sich ein Tal, sonst stünden die Berge vor dem Abendrot
-    static float Tal(float w) { float d = Mathf.Abs(Mathf.DeltaAngle(w * Mathf.Rad2Deg, L.abend - 4)); return Mathf.Lerp(.30f, 1, Weich(14, 62, d)); }
-    /// Höhe über dem Talboden; t = 0 am Fuß, 1 am Kamm, darüber die Rückseite
-    static float Hoehe(int k, float w, float t, int oktaven = 6)
-    {
-        var q = K[k]; float r = Kamm(k, w) + (t - 1) * q.fuss, x = Mathf.Sin(w) * r, z = Mathf.Cos(w) * r, vx = (Bewuchs.Rausch(x / 600, z / 600, 70 + k) - .5f) * 260, vz = (Bewuchs.Rausch(x / 600, z / 600, 80 + k) - .5f) * 260;
-        float gross = Bewuchs.Rausch(x / 1900 + k * 5, z / 1900, 60 + k), grat = Grat((x + vx) / q.welle, (z + vz) / q.welle, 30 + k * 10, oktaven), huelle = t <= 1 ? Mathf.Pow(Mathf.Max(0, t), 1.25f) : 1 - (t - 1) * 1.6f;
-        return L.hoch * q.hoch * huelle * (.34f + .5f * gross + (k == 0 ? .42f : .74f) * grat) * Tal(w);
-    }
-    static float Zeile(float v) => v < .86f ? v / .86f : 1 + (v - .86f) / .14f * .22f; // untere 86 % des Bilds: Vorderseite, Rest: über den Kamm
-    static readonly float[] ZEILEN = { 0, .22f, .42f, .58f, .70f, .79f, .86f, .92f, 1 };
-    const float TALBODEN = 70;
+    static float Punkt(Vector3 a, Vector3 b) => a.x * b.x + a.y * b.y + a.z * b.z;
+    static Vector3 Eins(Vector3 a) => a * (1 / Mathf.Max(1e-6f, Mathf.Sqrt(Punkt(a, a))));
+    static Vector3 Mal(Vector3 a, Vector3 b) => new(a.x * b.x, a.y * b.y, a.z * b.z);
+    static Vector3 Misch(Vector3 a, Vector3 b, float t) { t = Mathf.Clamp01(t); return a * (1 - t) + b * t; }
+    /// Rauschen in mehreren Größen, 0…1, Mitte 0,5
+    static float Fbm(float x, float z, int s, int n) { float v = 0, a = .5f, m = 0; for (int i = 0; i < n; i++) { v += a * Bewuchs.Rausch(x, z, s + i); m += a; a *= .5f; x = x * 2.03f + 7; z = z * 2.03f + 3; } return v / m; }
 
-    public static Mesh Netz(Strecke T, int k)
-    {
-        var v = new List<Vector3>(); var u = new List<Vector2>(); var t = new List<int>(); int n = ZEILEN.Length; float cx = T.x0 + T.weit / 2, cz = T.z0 + T.weit / 2;
-        for (int i = 0; i <= SPALTEN; i++) for (int j = 0; j < n; j++) { float w = i * 2 * Mathf.PI / SPALTEN, s = Zeile(ZEILEN[j]), r = Kamm(k, w) + (s - 1) * K[k].fuss; v.Add(new(cx + Mathf.Sin(w) * r, TALBODEN - (j == 0 ? 110 : 0) + Hoehe(k, w, s), cz + Mathf.Cos(w) * r)); u.Add(new(i / (float)SPALTEN, ZEILEN[j])); }
-        for (int i = 0; i < SPALTEN; i++) for (int j = 0; j < n - 1; j++) { int a = i * n + j, b = a + n; t.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1 }); } // Vorderseite zeigt zur Strecke
-        var m = new Mesh { name = "Bergkette " + (k + 1) }; m.SetVertices(v); m.SetUVs(0, u); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateTangents(); m.RecalculateBounds(); return m;
-    }
+    // ---------- Höhenfeld ----------
+    const int G = 640, FEIN = 2560;               // grob für die Erosion, fein für Netz und Bild
+    const float ZELLE = 20, DX = 5;               // Meter je Zelle
+    const float HALB = G * ZELLE / 2;
+    static float[] hoehen, schutt, rinne, licht, frei; // Höhe, abgerutschtes Geröll, Wasserläufe, Sonnenschatten, freier Himmel
+    static string stand;
 
-    /// Fertig beleuchtetes Rundum-Bild einer Kette (sRGB, 1 = NITS), unterste Zeile zuerst
-    public static Color32[] Bild(int k, int B = BREIT, int H = HOCH)
+    /// Rechnet das Gebirge der aktiven Strecke, falls es noch nicht da ist. sonne = Richtung zur Sonne
+    public static void Rechne(Vector3 sonne)
     {
-        var q = K[k]; var l = L; Vector3 SONNE = l.sonne; var h = new float[H, B + 1]; Parallel.For(0, B + 1, i => { float w = i * 2 * Mathf.PI / B; for (int j = 0; j < H; j++) h[j, i] = Hoehe(k, w, Zeile(j / (H - 1f))); });
-        // Schlagschatten: vom Hang zur Sonne laufen, grob gerechnet, damit die Kanten weich werden
-        const int SB = 1024, SH = 48; var sch = new float[SH, SB + 1]; Parallel.For(0, SB + 1, i => { float w = i * 2 * Mathf.PI / SB; for (int j = 0; j < SH; j++) { float s = Zeile(j / (SH - 1f)), r = Kamm(k, w) + (s - 1) * q.fuss, y = Hoehe(k, w, s, 3) + 6, x = Mathf.Sin(w) * r, z = Mathf.Cos(w) * r, frei = 1; for (int n = 1; n <= 14; n++) { float d = 14 * n * (1 + n * .22f), X = x + SONNE.x * d, Z = z + SONNE.z * d, R = new Vector2(X, Z).magnitude, W = Mathf.Atan2(X, Z), S = 1 + (R - Kamm(k, W)) / q.fuss; if (S < 0 || S > 1.4f) break; frei = Mathf.Min(frei, .5f + (y + SONNE.y * d - Hoehe(k, W, S, 3)) / (d * .10f + 8)); } sch[j, i] = Mathf.Clamp01(frei); } });
-        var o = new Color32[B * H]; Parallel.For(0, H, j =>
+        string s = Strecken.Aktiv + sonne.x.ToString("0.00") + sonne.z.ToString("0.00") + sonne.y.ToString("0.00");
+        if (stand == s) return;
+        var l = L;
+        var grob = Erodiere(l, Mathf.Atan2(sonne.x, sonne.z), out var ab, out var fluss);
+        Verfeinere(l, grob, ab, fluss);
+        Beleuchte(sonne);
+        stand = s;
+    }
+    /// Wie stark sich das Land hebt: 0 im Tal, voll ab gut 3 km. Zur Sonne hin niedriger, damit sie frei steht
+    static float Hebung(Stil l, float x, float z, float abend)
+    {
+        float r = Mathf.Sqrt(x * x + z * z), w = Mathf.Atan2(x, z);
+        float fuss = 1500 + 480 * (Fbm(x / 1500 + 31, z / 1500, l.saat, 2) - .3f);
+        float u = Weich(fuss, fuss + 800, r) * (.50f + .50f * Weich(2100, 3300, r)) * (.30f + 1.4f * Fbm(x / 2300, z / 2300 + 9, l.saat + 5, 2));
+        float weg = Mathf.Abs(Mathf.DeltaAngle(w * Mathf.Rad2Deg, abend * Mathf.Rad2Deg));
+        return u * Mathf.Lerp(l.offen, 1, Weich(12, 60, weg));
+    }
+    /// Flüsse schneiden sich ein, während das Land steigt (implizit nach Braun und Willett), danach rutschen zu steile Hänge nach
+    static float[] Erodiere(Stil l, float abend, out float[] ab, out float[] fluss)
+    {
+        const int SCHRITTE = 60; const float HAERTE = .8f, KERBE = .42f; // mehr = tiefere Täler; größere KERBE = steilere Spitzen, flachere Talböden
+        int n = G * G; var h = new float[n]; var hub = new float[n]; var ziel = new int[n]; var weit = new float[n]; var A = new float[n]; var folge = new int[n];
+        var erstes = new int[n]; var naechstes = new int[n]; var stapel = new int[n];
+        Parallel.For(0, G, j => { for (int i = 0; i < G; i++)
         {
-            for (int i = 0; i < B; i++)
+            float x = (i - G / 2) * ZELLE, z = (j - G / 2) * ZELLE; bool rand = i == 0 || j == 0 || i == G - 1 || j == G - 1;
+            hub[j * G + i] = rand ? 0 : Hebung(l, x, z, abend); h[j * G + i] = rand ? 0 : 4 * hub[j * G + i] + 2.2f * Fbm(x / 1100, z / 1100, l.saat + 12, 5) + .1f * Bewuchs.Zahl(i, j, l.saat); // Gefälle zum Tal: Die Täler laufen vom Kamm zur Strecke
+        } });
+        for (int t = 0; t < SCHRITTE; t++)
+        {
+            Parallel.For(1, G - 1, j => { for (int i = 1; i < G - 1; i++)
             {
-                float w = i * 2 * Mathf.PI / B, s = Zeile(j / (H - 1f)), r = Kamm(k, w) + (s - 1) * q.fuss, x = Mathf.Sin(w) * r, z = Mathf.Cos(w) * r, y = h[j, i]; int j0 = Mathf.Max(0, j - 1), j1 = Mathf.Min(H - 1, j + 1), i0 = (i + B - 1) % B, i1 = i + 1;
-                float dr = (h[j1, i] - h[j0, i]) / ((Zeile(j1 / (H - 1f)) - Zeile(j0 / (H - 1f))) * q.fuss), da = (h[j, i1] - h[j, i0]) / (2 * 2 * Mathf.PI * r / B); float hinten = Weich(.05f, -.12f, dr); dr = Mathf.Max(dr, .10f); Vector3 aus = new(Mathf.Sin(w), 0, Mathf.Cos(w)), quer = new(Mathf.Cos(w), 0, -Mathf.Sin(w)); var nn = (Vector3.up - aus * dr - quer * da).normalized;
-                float steil = 1 - nn.y, fleck = Bewuchs.Rausch(x / 170, z / 170, 91), fein = Bewuchs.Rausch(x / 23, z / 23, 92), krone = Bewuchs.Rausch(x / 8, z / 8 + y / 9, 93);
-                float grenze = q.wald * l.waldgrenze + (fleck - .5f) * 420 + (fein - .5f) * 130 - steil * 260, wald = 1 - Weich(grenze - 30, grenze + 45, y + (krone - .5f) * 50); wald *= 1 - .85f * Weich(.60f, .68f, fleck * .7f + fein * .3f) * (1 - Weich(.25f, .5f, steil)); // Almen und Lichtungen
-                float fels = Mathf.Max(Weich(.24f, .42f, steil + (fein - .5f) * .25f), Weich(grenze + 90, grenze + 260, y + (fein - .5f) * 120)); var c = Color.Lerp(l.wiese, l.fels * ((.72f + .56f * fein) * (l.lagen ? .62f + .76f * Bewuchs.Rausch(y / 26, fleck * 1.5f, 95) : 1)), fels); c = Color.Lerp(c, l.wald * (.45f + 1.1f * krone), wald);
-                if (k == 2) c = Color.Lerp(c, l.schnee, Weich(560, 700, y + (fleck - .5f) * 330 + (fein - .5f) * 150) * (1 - Weich(.30f, .46f, steil)) * .85f);
-                float fx = i / (float)B * SB, fy = j / (H - 1f) * (SH - 1), a = fx - (int)fx, b = fy - (int)fy; int sx = (int)fx, sy = Mathf.Min((int)fy, SH - 2); float schatten = Mathf.Lerp(Mathf.Lerp(sch[sy, sx], sch[sy, sx + 1], a), Mathf.Lerp(sch[sy + 1, sx], sch[sy + 1, sx + 1], a), b); if (Vector3.Dot(aus, SONNE) < 0) schatten = Mathf.Lerp(schatten, 1, hinten); // die Rückseite sieht man nie: Sie bekommt das Licht der Vorderseite, sonst zieht sich eine dunkle Linie über den Kamm
-                float sonne = Mathf.Max(0, Vector3.Dot(nn, SONNE)) * schatten; if (wald > .5f) sonne = sonne * .75f + .12f * schatten * Mathf.Max(0, nn.y); // Kronen fangen auch streifendes Licht
-                var licht = (l.sonnenlicht * sonne + l.himmelslicht * (.55f + .45f * nn.y)) * (1 / Mathf.PI); var hell = c * licht;
-                float T = Mathf.Exp(-r * q.luft / 2700 * (.42f + 1.1f * Mathf.Exp(-(y + TALBODEN) / 300))), g = Mathf.Abs(Mathf.DeltaAngle(w * Mathf.Rad2Deg, l.abend)) / 20; int gi = Mathf.Min((int)g, 8); var D = l.dunst ?? DUNST; var dunst = Color.Lerp(D[gi], D[gi + 1], g - gi); hell = hell * T + dunst * (1 - T);
-                float korn = (Bewuchs.Zahl(i, j, 5) - .5f) / 255; float P(float v) => Mathf.Pow(Mathf.Clamp01(v / NITS), 1 / 2.2f) + korn; o[j * B + i] = new Color(P(hell.r), P(hell.g), P(hell.b), 1); // Korn gegen Streifen im Dunst
+                int c = j * G + i, beste = c; float steil = 0, d = 1;
+                for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++)
+                {
+                    if (a == 0 && b == 0) continue; int k = c + b * G + a; float e = a != 0 && b != 0 ? 1.4142f : 1, g = (h[c] - h[k]) / e;
+                    if (g > steil) { steil = g; beste = k; d = e; }
+                }
+                ziel[c] = beste; weit[c] = d;
+            } });
+            for (int i = 0; i < G; i++) { ziel[i] = i; ziel[(G - 1) * G + i] = (G - 1) * G + i; ziel[i * G] = i * G; ziel[i * G + G - 1] = i * G + G - 1; }
+            for (int c = 0; c < n; c++) { erstes[c] = -1; A[c] = 1; }
+            for (int c = 0; c < n; c++) if (ziel[c] != c) { naechstes[c] = erstes[ziel[c]]; erstes[ziel[c]] = c; }
+            int zahl = 0; for (int w = 0; w < n; w++)
+            {
+                if (ziel[w] != w) continue; int oben = 0; stapel[oben++] = w; // Mündung zuerst, dann flussauf
+                while (oben > 0) { int c = stapel[--oben]; folge[zahl++] = c; for (int k = erstes[c]; k >= 0; k = naechstes[k]) stapel[oben++] = k; }
             }
-        }); return o;
+            for (int q = zahl - 1; q >= 0; q--) { int c = folge[q]; if (ziel[c] != c) A[ziel[c]] += A[c]; }
+            for (int q = 0; q < zahl; q++) { int c = folge[q]; float o = h[c] + hub[c]; if (ziel[c] == c) { h[c] = o; continue; } float f = HAERTE * Mathf.Pow(A[c], KERBE) / weit[c]; h[c] = (o + f * h[ziel[c]]) / (1 + f); }
+        }
+        // auf Meter bringen: höchster Gipfel = l.hoch, die obersten 0,02 % zählen nicht
+        var sorte = (float[])h.Clone(); Array.Sort(sorte); float mal = l.hoch / sorte[(int)(n * .9998f)]; for (int c = 0; c < n; c++) h[c] *= mal;
+        ab = new float[n]; var neu = new float[n];
+        for (int t = 0; t < 60; t++)
+        {
+            // Was steiler liegt als sein Schüttwinkel, gibt an den tiefsten Nachbarn ab
+            var weg = new float[n]; var an = new int[n];
+            Parallel.For(1, G - 1, j => { for (int i = 1; i < G - 1; i++)
+            {
+                int c = j * G + i; float halt = .50f + .72f * Bewuchs.Rausch(i * .11f, j * .11f, l.saat + 20), viel = 0; int wo = -1;
+                for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { if (a == 0 && b == 0) continue; int k = c + b * G + a; float e = (a != 0 && b != 0 ? 1.4142f : 1) * ZELLE, zu = h[c] - h[k] - halt * e; if (zu > viel) { viel = zu; wo = k; } }
+                an[c] = wo; weg[c] = viel * .32f;
+            } });
+            for (int c = 0; c < n; c++) if (an[c] > 0 && weg[c] > 0) { h[c] -= weg[c]; h[an[c]] += weg[c]; ab[an[c]] += weg[c]; ab[c] *= .97f; }
+        }
+        Parallel.For(1, G - 1, j => { for (int i = 1; i < G - 1; i++) { int c = j * G + i; neu[c] = h[c] * .6f + (h[c - 1] + h[c + 1] + h[c - G] + h[c + G]) * .1f; } });
+        fluss = A; return neu;
+    }
+    static float Kubisch(float a, float b, float c, float d, float t) => b + .5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+    static float Weichgelesen(float[] f, float x, float z)
+    {
+        float u = Mathf.Clamp(x / ZELLE + G / 2, 1, G - 3), v = Mathf.Clamp(z / ZELLE + G / 2, 1, G - 3); int i = (int)u, j = (int)v; float a = u - i, b = v - j;
+        float R(int q) { int k = (j + q) * G + i; return Kubisch(f[k - 1], f[k], f[k + 1], f[k + 2], a); }
+        return Kubisch(R(-1), R(0), R(1), R(2), b);
+    }
+    /// Kleine Rinnen, die der Falllinie folgen: Wellen quer zum Hang, je Zelle leicht versetzt
+    static float Rinnen(float x, float z, float sx, float sz, int s)
+    {
+        int i = Mathf.FloorToInt(x), j = Mathf.FloorToInt(z); float fx = x - i, fz = z - j, v = 0, m = 0;
+        for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++)
+        {
+            float px = fx - a - .5f - .6f * (Bewuchs.Zahl(i + a, j + b, s) - .5f), pz = fz - b - .5f - .6f * (Bewuchs.Zahl(i + a, j + b, s + 1) - .5f), w = Mathf.Exp(-2.4f * (px * px + pz * pz));
+            v += w * Mathf.Cos(6.2832f * (px * sx + pz * sz)); m += w;
+        }
+        return v / m;
+    }
+    static void Verfeinere(Stil l, float[] grob, float[] ab, float[] fluss)
+    {
+        hoehen = new float[FEIN * FEIN]; schutt = new float[FEIN * FEIN]; rinne = new float[FEIN * FEIN];
+        var lauf = new float[G * G]; for (int c = 0; c < lauf.Length; c++) lauf[c] = Mathf.Log(Mathf.Max(1, fluss[c]));
+        Parallel.For(0, FEIN, j => { for (int i = 0; i < FEIN; i++)
+        {
+            float x = (i - FEIN / 2) * DX, z = (j - FEIN / 2) * DX, r = Mathf.Sqrt(x * x + z * z); int c = j * FEIN + i; if (r < 1300 || r > 6300) continue;
+            float vx = 26 * (Bewuchs.Rausch(x / 150, z / 150, l.saat + 30) - .5f), vz = 26 * (Bewuchs.Rausch(x / 150, z / 150, l.saat + 31) - .5f), X = x + vx, Z = z + vz;
+            float h = Weichgelesen(grob, X, Z) * Weich(1320, 1620, r), gx = (Weichgelesen(grob, X + 24, Z) - Weichgelesen(grob, X - 24, Z)) / 48, gz = (Weichgelesen(grob, X, Z + 24) - Weichgelesen(grob, X, Z - 24)) / 48, steil = Mathf.Sqrt(gx * gx + gz * gz);
+            float halde = Mathf.Clamp01(Weichgelesen(ab, X, Z) / 26); schutt[c] = halde; rinne[c] = Weichgelesen(lauf, X, Z);
+            float stark = Mathf.Min(1, steil * 1.5f) * (1 - .75f * halde) * Weich(8, 70, h), rauh = 0;
+            if (stark > .02f)
+            {
+                float k = 1.5f / Mathf.Max(.2f, steil), sx = -gz * k, sz = gx * k; // quer zum Hang
+                rauh = 13 * Rinnen(x / 118, z / 118, sx, sz, l.saat + 40) + 6 * Rinnen(x / 54, z / 54, sx, sz, l.saat + 44);
+                float grat = 1 - Mathf.Abs(2 * Bewuchs.Rausch(x / 46, z / 46, l.saat + 50) - 1); rauh += 9 * (grat - .6f) + 5 * (Bewuchs.Rausch(x / 19, z / 19, l.saat + 51) - .5f);
+            }
+            h = Mathf.Max(0, h + rauh * stark);
+            if (l.stufen > 0)
+            {   // Tafelberge: harte Bänke stehen als Wand, weiche dazwischen als flacher Hang
+                float q = (h + 20 * (Fbm(x / 500, z / 500, l.saat + 60, 2) - .5f)) / l.stufen, e = Mathf.Floor(q), f = q - e; f = f < .62f ? f * .42f : .26f + (f - .62f) * 1.947f;
+                h = Mathf.Lerp(h, (e + f) * l.stufen, Weich(20, 90, h) * .85f);
+            }
+            hoehen[c] = h;
+        } });
+    }
+    static float Lies(float[] f, float x, float z)
+    {
+        float u = Mathf.Clamp(x / DX + FEIN / 2, 0, FEIN - 2), v = Mathf.Clamp(z / DX + FEIN / 2, 0, FEIN - 2); int i = (int)u, j = (int)v, k = j * FEIN + i; float a = u - i, b = v - j;
+        return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + FEIN] * (1 - a) + f[k + FEIN + 1] * a) * b;
+    }
+    /// Sonnenschatten und freier Himmel in halber Feinheit, danach weich gelesen
+    static void Beleuchte(Vector3 sonne)
+    {
+        licht = new float[FEIN * FEIN]; frei = new float[FEIN * FEIN]; float flach = Mathf.Sqrt(sonne.x * sonne.x + sonne.z * sonne.z), sx = sonne.x / flach, sz = sonne.z / flach, hoch = sonne.y / flach;
+        var kreis = new (float x, float z)[8]; for (int k = 0; k < 8; k++) kreis[k] = (Mathf.Cos(k * Mathf.PI / 4), Mathf.Sin(k * Mathf.PI / 4));
+        Parallel.For(0, FEIN / 2, j => { for (int i = 0; i < FEIN / 2; i++)
+        {
+            int c = (j * FEIN + i) * 2; float x = (i * 2 - FEIN / 2) * DX, z = (j * 2 - FEIN / 2) * DX, r = Mathf.Sqrt(x * x + z * z), s = 1, a = 0; if (r < 1500 || r > 6000) { Setze(1, 1); continue; }
+            float h = hoehen[c] + 3; for (float d = 16; d < 2600 && s > 0; d *= 1.17f) s = Mathf.Min(s, .5f + (h + hoch * d - Lies(hoehen, x + sx * d, z + sz * d)) / (d * .035f + 3));
+            foreach (var (kx, kz) in kreis) { float w = 0; for (float d = 22; d < 700; d *= 2.1f) w = Mathf.Max(w, (Lies(hoehen, x + kx * d, z + kz * d) - h) / d); a += 1 / (1 + w * w); }
+            Setze(Mathf.Clamp01(s), a / 8);
+            void Setze(float p, float q) { licht[c] = licht[c + 1] = licht[c + FEIN] = licht[c + FEIN + 1] = p; frei[c] = frei[c + 1] = frei[c + FEIN] = frei[c + FEIN + 1] = q; }
+        } });
+    }
+
+    // ---------- Farbe ----------
+    /// Höhe des Gebirges über dem Hügelland; x, z von der Mitte aus. 0 im Tal
+    public static float Hoehe(float x, float z) => hoehen == null ? 0 : Lies(hoehen, x, z);
+    /// Farbe des Bodens und Normale. grund = Neigung des Hügellands darunter
+    public static Vector3 Farbe(float x, float z, float grundx, float grundz, out Vector3 n, out float wald)
+    {
+        var l = L; float h = Lies(hoehen, x, z), gx = (Lies(hoehen, x + DX, z) - Lies(hoehen, x - DX, z)) / (2 * DX) + grundx, gz = (Lies(hoehen, x, z + DX) - Lies(hoehen, x, z - DX)) / (2 * DX) + grundz; n = Eins(new(-gx, 1, -gz));
+        float steil = Mathf.Sqrt(gx * gx + gz * gz), gross = Fbm(x / 620, z / 620, l.saat + 70, 3), fleck = Bewuchs.Rausch(x / 95, z / 95, l.saat + 74), fein = Bewuchs.Rausch(x / 21, z / 21, l.saat + 75), korn = Bewuchs.Rausch(x / 5.5f, z / 5.5f, l.saat + 76);
+        float bach = Weich(3.6f, 6.4f, Lies(rinne, x, z)), halde = Lies(schutt, x, z); var c = Misch(l.wiese, l.matte, Weich(.3f, .8f, h / Mathf.Max(60, l.waldgrenze)) + (fleck - .5f)); wald = 0;
+        c = c * (.80f + .40f * fein);
+        float fels = Weich(.78f, 1.08f, steil + (fein - .5f) * .35f + (korn - .5f) * .2f), band = Bewuchs.Rausch((h + 26 * gross) / 9, gross * 3 + fleck * .5f, l.saat + 77);
+        var stein = Mal(l.fels * (.62f + .42f * band + .36f * fein), new(1, 1 + .06f * (fleck - .5f), 1 + .16f * (fleck - .5f)));
+        if (l.waldgrenze > 0)
+        {
+            fels = Mathf.Max(fels, Weich(.8f, 1.35f, h / l.waldgrenze - .9f + 1.0f * (fleck - .5f) + .5f * (fein - .5f) + steil * .35f) * .9f);
+            c = Misch(c, l.geroell * (.72f + .5f * korn), Mathf.Max(halde * Weich(.38f, .75f, h / l.waldgrenze) * 1.3f, bach * .55f * Weich(.25f, .5f, steil))); c = Misch(c, stein, fels);
+            // Wald: bis zur Grenze, in den Rinnen durch Lawinen und Bäche unterbrochen, dazwischen Almen
+            float grenze = l.waldgrenze * (.80f + .55f * (gross - .5f) + .35f * (fleck - .5f)) - bach * 150;
+            wald = (1 - Weich(grenze - 45, grenze + 35, h + 40 * (korn - .5f))) * (1 - Weich(1.02f, 1.40f, steil)); wald *= Weich(.40f, .47f, gross * .55f + fleck * .35f + .10f * fein + steil * .16f); wald *= 1 - .8f * Weich(.7f, 1, halde) * Weich(.45f, .7f, h / l.waldgrenze);
+        }
+        else
+        {
+            c = Misch(c, l.geroell * (.7f + .55f * korn), Mathf.Max(halde * .8f, bach * .7f)); c = Misch(c, Mal(stein, band > .55f ? new Vector3(1.18f, 1.45f, 1.5f) : new Vector3(1, 1, 1)), fels);
+            wald = .75f * Weich(.60f, .74f, korn * .6f + fleck * .4f) * (1 - Weich(.35f, .7f, steil)); // Dornbüsche
+        }
+        if (wald > .02f)
+        {   // Kronen: jeder Baum eine Kuppel, dunkel dazwischen
+            const float B = 8.5f; int i0 = Mathf.FloorToInt(x / B), j0 = Mathf.FloorToInt(z / B); float nah = 9, kx = 0, kz = 0, eigen = 0;
+            for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { float px = x / B - i0 - a - Bewuchs.Zahl(i0 + a, j0 + b, 401), pz = z / B - j0 - b - Bewuchs.Zahl(i0 + a, j0 + b, 402), d = px * px + pz * pz; if (d < nah) { nah = d; kx = px; kz = pz; eigen = Bewuchs.Zahl(i0 + a, j0 + b, 403); } }
+            nah = Mathf.Sqrt(nah); var krone = Eins(new(n.x + kx * 1.5f, n.y, n.z + kz * 1.5f)); n = Eins(Misch(n, krone, wald * .9f)); c = Misch(c, l.wald * ((.55f + .9f * eigen) * (1.25f - .95f * Mathf.Min(1, nah * 1.25f))), wald);
+        }
+        if (h > l.schnee * .62f) c = Misch(c, new(.72f, .75f, .80f), Weich(l.schnee - 130, l.schnee + 110, h + 260 * (fleck - .5f) + 90 * (fein - .5f) + 120 * bach) * (1 - Weich(.62f, .95f, steil + .3f * (korn - .5f))) * .92f);
+        return c;
+    }
+    /// Neigung des Hügellands unter dem Gebirge, grund(x, z) = seine Höhe
+    static (float x, float z) Neigung(Func<float, float, float> grund, float x, float z) => ((grund(x + 30, z) - grund(x - 30, z)) / 60, (grund(x, z + 30) - grund(x, z - 30)) / 60);
+
+    /// Fertig beleuchtetes Rundum-Bild eines Rings (sRGB, 1 = NITS), unterste Zeile = innen. sonne in Lux (Farbe), himmel ebenso
+    public static Color32[] Bild(int k, Vector3 richtung, Vector3 sonne, Vector3 himmel, Vector3 boden, Func<float, float, float> grund, int B = BREIT, int H = HOCH)
+    {
+        var o = new Color32[B * H]; const int GR = 256; var nx = new (float x, float z)[GR + 1, 17]; float r0 = RINGE[k], r1 = RINGE[k + 1];
+        for (int a = 0; a <= GR; a++) for (int b = 0; b <= 16; b++) { float w = a * 2 * Mathf.PI / GR, r = Mathf.Lerp(r0, r1, b / 16f); nx[a, b] = Neigung(grund, Mathf.Sin(w) * r, Mathf.Cos(w) * r); }
+        Parallel.For(0, H, j => { for (int i = 0; i < B; i++)
+        {
+            float w = (i + .5f) * 2 * Mathf.PI / B, t = (j + .5f) / H, r = Mathf.Lerp(r0, r1, t), x = Mathf.Sin(w) * r, z = Mathf.Cos(w) * r; var g = nx[i * GR / B, (int)(t * 16)];
+            var c = Farbe(x, z, g.x, g.z, out var n, out float wald); float s = Lies(licht, x, z), a = Lies(frei, x, z), sonnig = Mathf.Max(0, Punkt(n, richtung)) * s;
+            if (wald > .5f) sonnig = sonnig * .82f + .10f * s; // Nadeln lassen Licht durch
+            var hell = Mal(c, sonne * sonnig + himmel * ((.55f + .45f * n.y) * a) + boden * ((.5f - .5f * n.y) * .8f + .10f * (1 - a))) * (1 / Mathf.PI);
+            float korn = (Bewuchs.Zahl(i, j, 5) - .5f) / 255; byte P(float v) => (byte)Mathf.Clamp(255 * (Mathf.Pow(Mathf.Clamp01(v / NITS), 1 / 2.2f) + korn) + .5f, 0, 255);
+            o[j * B + i] = new Color32(P(hell.x), P(hell.y), P(hell.z), 255); // Korn gegen Streifen
+        } }); return o;
+    }
+
+    // ---------- Netz ----------
+    public const int SEKTOREN = 8;
+    /// Ein Achtel eines Rings: Ecken von der Mitte der Strecke aus gesehen, Dreiecke zeigen nach oben. Der innerste Rand hängt unter das Hügelland
+    public static (Vector3[] v, Vector2[] u, int[] t) Teil(int k, int sektor, Func<float, float, float> grund)
+    {
+        int n = SPALTEN / SEKTOREN, Z = ZEILEN + 1; var v = new Vector3[(n + 1) * Z]; var u = new Vector2[v.Length]; var t = new List<int>();
+        for (int i = 0; i <= n; i++) for (int j = 0; j < Z; j++)
+        {
+            float w = (sektor * n + i) * 2 * Mathf.PI / SPALTEN, s = j / (float)ZEILEN, r = Mathf.Lerp(RINGE[k], RINGE[k + 1], s), x = Mathf.Sin(w) * r, z = Mathf.Cos(w) * r;
+            v[i * Z + j] = new(x, grund(x, z) + Hoehe(x, z) - (k == 0 && j == 0 ? 30 : 0), z); u[i * Z + j] = new((sektor * n + i) / (float)SPALTEN, s);
+            if (i < n && j < ZEILEN) { int a = i * Z + j, b = a + Z; t.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1 }); }
+        }
+        return (v, u, t.ToArray());
     }
 
 #if !OHNE_UNITY
-    /// Legt die Ketten in die Szene. Die Bilder werden nur neu gerechnet, wenn sie fehlen (ein paar Sekunden je Kette); nach Änderungen hier STAND erhöhen
-    static int STAND => Strecken.Aktiv == "grube" ? 3 : Strecken.Aktiv == "freeride" ? 5 : 2;
+    /// Legt das Gebirge in die Szene. licht = Sonne und Himmel der Strecke
     public static void Bauen(Transform welt, Strecke T, string aus, Func<Mesh, Mesh> lege)
     {
-        var e = new GameObject("Ferne").transform; e.SetParent(welt, false); for (int k = 0; k < KETTEN; k++)
+        var q = MotocrossLicht.Fern(); var uhr = System.Diagnostics.Stopwatch.StartNew(); Rechne(q.richtung); float cx = T.x0 + T.weit / 2, cz = T.z0 + T.weit / 2; float Grund(float x, float z) => MotocrossLand.Grund(T, cx + x, cz + z);
+        var e = new GameObject("Ferne").transform; e.SetParent(welt, false); e.localPosition = new(cx, 0, cz); int marke = (q.richtung, q.sonne, q.himmel).GetHashCode() & 0xffff;
+        for (int k = 0; k < KETTEN; k++)
         {
-            string p = $"{aus}/Texturen/ferne{k}_{STAND}.png"; if (!System.IO.File.Exists(p)) { var t = new Texture2D(BREIT, HOCH, TextureFormat.RGB24, false); t.SetPixels32(Bild(k)); System.IO.File.WriteAllBytes(p, t.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(t); UnityEditor.AssetDatabase.ImportAsset(p); }
+            string p = $"{aus}/Texturen/ferne{k}_{STAND}_{marke:x4}.png"; if (!System.IO.File.Exists(p)) { var t = new Texture2D(BREIT, HOCH, TextureFormat.RGB24, false); t.SetPixels32(Bild(k, q.richtung, q.sonne, q.himmel, q.boden, Grund)); System.IO.File.WriteAllBytes(p, t.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(t); UnityEditor.AssetDatabase.ImportAsset(p); }
             var bild = Stoffe.Tex(p, max: BREIT, strom: false); if (UnityEditor.AssetImporter.GetAtPath(p) is UnityEditor.TextureImporter i && i.wrapModeV != TextureWrapMode.Clamp) { i.wrapModeU = TextureWrapMode.Repeat; i.wrapModeV = TextureWrapMode.Clamp; i.SaveAndReimport(); bild = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(p); }
             Stoffe.Glatt("ferne" + k, "#000000", 0, 1, x => { x.SetFloat("_ReceivesSSR", 0); Stoffe.Leuchtet(x, Color.white, NITS, bild); }); // schwarz und metallisch: nur das gerechnete Bild leuchtet, kein doppeltes Licht
-            var o = new GameObject("Bergkette " + (k + 1)); o.transform.SetParent(e, false); o.AddComponent<MeshFilter>().sharedMesh = lege(Netz(T, k)); var r = o.AddComponent<MeshRenderer>(); r.sharedMaterial = Stoffe.Hol("ferne" + k); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+            for (int s = 0; s < SEKTOREN; s++)
+            {
+                var (v, u, t) = Teil(k, s, Grund); var m = new Mesh { name = $"Berge {k + 1}.{s + 1}" }; m.SetVertices(v); m.SetUVs(0, u); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds();
+                var o = new GameObject(m.name); o.transform.SetParent(e, false); o.AddComponent<MeshFilter>().sharedMesh = lege(m); var r = o.AddComponent<MeshRenderer>(); r.sharedMaterial = Stoffe.Hol("ferne" + k); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+            }
         }
+        Debug.Log($"FERNE {Strecken.Aktiv}: {KETTEN * SPALTEN * ZEILEN * 2 / 1000} Tsd. Dreiecke, {uhr.Elapsed.TotalSeconds:0.0} s");
     }
 #endif
 }
