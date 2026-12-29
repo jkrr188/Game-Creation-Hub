@@ -163,6 +163,9 @@ public partial class Motocross : MonoBehaviour
         if (ausSzene != null) strecke = ausSzene.id;
         if (!string.IsNullOrEmpty(strecke)) Strecken.Aktiv = strecke;
         T = new Strecke();
+#if UNITY_5_3_OR_NEWER
+        useGUILayout = false; // Anzeige und Menü rechnen ihre Orte selbst: spart den halben OnGUI-Weg
+#endif
         bool pruefung = HubPruefung.Aktiv, test = Hat("-fotos") || Hat("-messen");
         probe = test || pruefung || Hat("-probe") || Hat("-menue") || Hat("-stiltest");
         vorfuehren = Hat("-vorfuehren") && !uebernommen;
@@ -680,7 +683,7 @@ public partial class Motocross : MonoBehaviour
             Zeichner.Text(114, Zeichner.H - 84, "Strecke wird geladen", 28, Zeichen.Matt);
             return;
         }
-        if (!imMenue && menue.seite == Menue.Seite.Keine && !ohneAnzeige) anzeige.Zeichne();
+        if (!imMenue && menue.seite == Menue.Seite.Keine && !ohneAnzeige && Event.current.type == EventType.Repaint) anzeige.Zeichne();
         menue.reglerOffen = regler;
         menue.Zeichne(Event.current.type == EventType.Repaint ? Time.unscaledDeltaTime : 0);
         if (regler) ReglerFenster();
