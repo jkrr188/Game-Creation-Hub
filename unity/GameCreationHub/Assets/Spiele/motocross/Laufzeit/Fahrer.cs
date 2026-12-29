@@ -276,7 +276,7 @@ public class Fahrer : MonoBehaviour
         for (int i = 0; i < 2; i++)
         {
             hinten = (zurElle - achse * Vector3.Dot(zurElle, achse)).normalized;
-            hinten = (hinten + new Vector3(0, .12f, -.55f)).normalized;
+            hinten = (hinten + new Vector3(0, -.12f, -.80f)).normalized; // flach genug, dass der Zeigefinger auf dem Hebel liegt
             hinten = (hinten - achse * Vector3.Dot(hinten, achse)).normalized;
             if (s > 0) hinten = Quaternion.AngleAxis(-22 * h.gas, achse) * hinten;
             rauf = Vector3.Cross(achse, hinten);

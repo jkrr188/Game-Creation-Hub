@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 public static class MotocrossFuhrpark
 {
     /// Bilder für alle Strecken gemeinsam. Bei Änderungen am Aussehen FASSUNG hochzählen, sonst bleiben die alten Bilder liegen
-    const string BILDER = "Assets/Erzeugt/motocross-bikes"; const int FASSUNG = 3;
+    const string BILDER = "Assets/Erzeugt/motocross-bikes"; const int FASSUNG = 4;
     static readonly string[] ZWEI = { "wespe", "furie" }, VIER = { "luchs", "donner" }, VERBRENNER = { "wespe", "furie", "luchs", "donner" };
     static readonly List<(string gruppe, Mesh netz, string[] mats)> stuecke = new();
 
@@ -60,6 +60,31 @@ public static class MotocrossFuhrpark
         for (int i = 0; i < d.Length; i += 3) { var c = (p[d[i]] + p[d[i + 1]] + p[d[i + 2]]) / 3 - achse; var l = c.y * c.y + c.z * c.z < .19f * .19f ? innen : aussen; for (int k = 0; k < 3; k++) l.Add(d[i + k]); }
         m.SetTriangles(aussen, s); m.subMeshCount++; m.SetTriangles(innen, m.subMeshCount - 1); return mats.Append("nabe").ToArray();
     }
+    /// Kupplungs- und Bremshebel stehen beim Motocross schräg nach unten: So liegt der Zeigefinger des stehenden Fahrers darauf.
+    /// Gedreht wird um die Achse des Griffs, was dicker ist als der Griff selbst. Das Fahrernetz ist darauf gebaut
+    public static void Hebel(Mesh m)
+    {
+        const float GRAD = 17, GRIFF_RADIUS = .0185f, UEBERGANG = .004f;
+        var p = m.vertices;
+        var n = m.normals;
+        for (int i = 0; i < p.Length; i++)
+        {
+            if (Mathf.Abs(p[i].x) < .2f) continue;
+            float s = Mathf.Sign(p[i].x);
+            var mitte = new Vector3(s * .325f, 1.165f, .225f);
+            var achse = new Vector3(1, s * .06f, -s * .16f).normalized;
+            var d = p[i] - mitte;
+            var laengs = achse * Vector3.Dot(d, achse);
+            var quer = d - laengs;
+            float w = GRAD * Mathf.Deg2Rad * Mathf.Clamp01((quer.magnitude - GRIFF_RADIUS) / UEBERGANG);
+            p[i] = mitte + laengs + quer * Mathf.Cos(w) + Vector3.Cross(achse, quer) * Mathf.Sin(w);
+            n[i] = Quaternion.AngleAxis(w * Mathf.Rad2Deg, achse) * n[i];
+        }
+        m.vertices = p;
+        m.normals = n;
+        m.RecalculateTangents();
+        m.RecalculateBounds();
+    }
     /// Eigenes Netz nur mit den benutzten Ecken
     static Mesh Auszug(Mesh m, string name, IList<int>[] unter)
     {
@@ -80,6 +105,8 @@ public static class MotocrossFuhrpark
         void Eigen(string n, Netz N, params string[] bikes) { var m = N.AlsMesh("Bike " + n, out var mats); foreach (var x in Neu(n, m, mats, bikes).GetComponents<Renderer>()) fest.Add(x); }
         foreach (var (g, m, mats) in stuecke) { var o = Neu(g, m, mats.Select(x => g == "motor" && x == "chrom" ? "guss" : x).ToArray(), g switch { "auspuff" => new[] { "wespe" }, "kick" => ZWEI, "kopf" => ZWEI, _ => VERBRENNER }); fest.Add(o.GetComponent<Renderer>()); }
         Eigen("Birne 500", Birne(), "furie"); Eigen("Viertakter", Viertakter(), VIER); Eigen("Auspuff 250", Auspuff(false), "luchs"); Eigen("Auspuff 450", Auspuff(true), "donner"); Eigen("Akku", Akku(), "volt");
+        var cockpit = Cockpit().AlsMesh("Bike Cockpit", out var cm); cockpit.RecalculateUVDistributionMetrics();
+        fest.Add(MotocrossBau.Ding("Cockpit", r.lenkung, MotocrossBau.Lege(cockpit), cm, -Motorrad.STEUER).GetComponent<Renderer>());
 
         // Rauch der Zweitakter
         var q = MotocrossBau.Leer("Qualm", r.koerper, new(.085f, .86f, -.80f)); q.localRotation = Quaternion.LookRotation(new Vector3(.12f, .25f, -1)); f.qualm = Qualm(q.gameObject); teile.Add(new Fuhrpark.Teil { o = q.gameObject, bikes = ZWEI });
@@ -92,6 +119,7 @@ public static class MotocrossFuhrpark
             faerben.Add(new Fuhrpark.Faerbe { r = x, je = Bikes.Alle.Select(b => new Fuhrpark.Stoffsatz { m = new[] { Stoffe.Hol($"bike_{b.id}_{stoff}") } }).ToArray() });
         }
         Kleben("Nummer vorn", s.schildVorn, s.ortVorn, "nummer"); Kleben("Nummer Seite", s.schildSeite, s.ortSeite, "nummer"); var rahmen = r.koerper.Find("rahmen"); Kleben("Aufkleber", Verkleidung(rahmen), rahmen, "dekor");
+        var lenker = r.lenkung.Find("lenkung"); Kleben("Lenkerpolster", Polster(lenker), lenker, "dekor");
 
         // Farben: alles am Motorrad außer Motor, Aufklebern und Fahrer
         foreach (var x in r.GetComponentsInChildren<MeshRenderer>(true))
@@ -105,14 +133,14 @@ public static class MotocrossFuhrpark
         {
             var alt = x.sharedMaterials; if (!alt.Any(a => KLEIDUNG.Contains(a.name) || a.name == "ocker")) continue; faerben.Add(new Fuhrpark.Faerbe { r = x, je = Bikes.Alle.Select(b => new Fuhrpark.Stoffsatz { m = alt.Select(a => Stoffe.Gibt($"bike_{b.id}_{a.name}") ? Stoffe.Hol($"bike_{b.id}_{a.name}") : a).ToArray() }).ToArray() });
         }
-        f.teile = teile.ToArray(); f.faerben = faerben.ToArray(); f.dekor = kleber.ToArray(); f.staender = Staender(r.transform); f.Setze(Bikes.Standard.id);
+        f.teile = teile.ToArray(); f.faerben = faerben.ToArray(); f.dekor = kleber.ToArray(); f.staender = Staender(r.transform); MotocrossSchlamm.Baue(r, f); f.Setze(Bikes.Standard.id);
     }
 
     // ---------- Stoffe ----------
     static Material Kopie(string n, string von) { var x = Stoffe.Neu(n, "HDRP/Lit"); x.CopyPropertiesFromMaterial(Stoffe.Hol(von)); x.enableInstancing = true; return x; }
     static void Material()
     {
-        Stoffe.Glatt("guss", "#77787a", .50f, 1); Stoffe.Glatt("topfalu", "#a6a8aa", .60f, 1); Stoffe.Glatt("titan", "#8d8279", .70f, 1); Stoffe.Glatt("russ", "#0b0b0b", .15f); Stoffe.Glatt("schlauch", "#141518", .45f); Stoffe.Glatt("rohstahl", "#7c7369", .58f, 1); Stoffe.Glatt("anlauf", "#6b4f63", .66f, 1); Stoffe.Glatt("topfschwarz", "#1c1d20", .62f, .6f); Stoffe.Glatt("magnesium", "#4b4a45", .5f, .9f); Stoffe.Glatt("kabel", "#ff6a00", .55f);
+        Stoffe.Glatt("knopf", "#c2160f", .55f); Stoffe.Glatt("guss", "#77787a", .50f, 1); Stoffe.Glatt("topfalu", "#a6a8aa", .60f, 1); Stoffe.Glatt("titan", "#8d8279", .70f, 1); Stoffe.Glatt("russ", "#0b0b0b", .15f); Stoffe.Glatt("schlauch", "#141518", .45f); Stoffe.Glatt("rohstahl", "#7c7369", .58f, 1); Stoffe.Glatt("anlauf", "#6b4f63", .66f, 1); Stoffe.Glatt("topfschwarz", "#1c1d20", .62f, .6f); Stoffe.Glatt("magnesium", "#4b4a45", .5f, .9f); Stoffe.Glatt("kabel", "#ff6a00", .55f);
         var strom = Bikes.Finde("volt"); Stoffe.Glatt("leuchtband", strom.akzent, .5f, 0, x => Stoffe.Leuchtet(x, Stoffe.Hex(strom.akzent).linear, 9000)); Dreckig("akku", "#2c3036", .6f);
         MotocrossBau.Teilchen("qualm", new Color(.70f, .75f, .84f, .20f), (Texture2D)Stoffe.Hol("staub").GetTexture("_BaseColorMap"));
         var schrift = new Lazy<byte[]>(() => MotocrossPark.Schrift(Bikes.Alle.Select(b => b.name.ToUpperInvariant().Replace(" ", "  ")).Concat(Bikes.Alle.Select(Nummer)).ToArray(), 1, 11, TEXT_B, 40, TEXT_B - 80, .999f)); // erst, wenn wirklich ein Bild fehlt
@@ -148,7 +176,7 @@ public static class MotocrossFuhrpark
         var m = Kopie(n, "plastik"); m.SetTexture("_BaseColorMap", Stoffe.Tex(z)); m.SetFloat("_Smoothness", glatt); m.SetFloat("_SmoothnessRemapMax", glatt); Stoffe.Fertig(m);
     }
 
-    static readonly string[] KLEIDUNG = { "trikot", "aermel", "oberarm", "hose", "helm" };
+    static readonly string[] KLEIDUNG = { "fahrer", "helm" };
     /// Blau wird zur Farbe des Bikes, Ocker zum Akzent, Falten und Schatten bleiben (wie unity/werkzeuge/motocross-gegner.py)
     static void Kleidung(string n, string von, Color farbe, Color akzent)
     {
@@ -197,6 +225,58 @@ public static class MotocrossFuhrpark
             for (int k = 0; k < 3; k++) { var q = p[d[i + k]]; t.Add(v.Count); v.Add(q + n[d[i + k]] * .0015f); no.Add(n[d[i + k]]); u.Add(new((q.z - .155f) * s / .54f + .5f, Mathf.Clamp01((q.y - .83f) / .405f + .5f) * .498f + (s > 0 ? .501f : .001f))); }
         }
         var g = new Mesh { name = "Bike Aufkleber" }; g.SetVertices(v); g.SetNormals(no); g.SetUVs(0, u); g.SetTriangles(t, 0); g.RecalculateTangents(); g.RecalculateBounds(); return MotocrossBau.Lege(g);
+    }
+
+    /// Oberseite des Lenkerpolsters, 1 mm angehoben: Darauf steht der Name des Bikes, immer im Blick aus dem Helm
+    static Mesh Polster(Transform lenker)
+    {
+        var netz = lenker.GetComponent<MeshFilter>().sharedMesh;
+        int unter = Array.FindIndex(lenker.GetComponent<MeshRenderer>().sharedMaterials, x => x.name == "plastik");
+        var p = netz.vertices;
+        var n = netz.normals;
+        var d = netz.GetTriangles(unter);
+        var oben = V(0, .837f, -.468f);
+        var hinauf = V(0, .468f, .837f);
+        const float MITTE = .0068f, BREITE = .24f; // Lage des Polsters im Modell
+        List<Vector3> v = new(), no = new();
+        for (int i = 0; i < d.Length; i += 3)
+        {
+            var m = (p[d[i]] + p[d[i + 1]] + p[d[i + 2]]) / 3;
+            if (Mathf.Abs(m.x) > .13f || m.y < 1.07f || m.z > .34f) continue;
+            if (Vector3.Dot((n[d[i]] + n[d[i + 1]] + n[d[i + 2]]).normalized, oben) < .75f) continue;
+            for (int k = 0; k < 3; k++) { v.Add(p[d[i + k]] + n[d[i + k]] * .001f); no.Add(n[d[i + k]]); }
+        }
+        if (v.Count == 0) { Debug.LogWarning("BIKES kein Lenkerpolster gefunden"); return null; }
+        float unten = v.Min(q => Vector3.Dot(q, hinauf)), hoch = v.Max(q => Vector3.Dot(q, hinauf)), mitteHoch = (unten + hoch) / 2;
+        // Bildausschnitt: der Schriftzug in der oberen Hälfte des Aufklebers, im selben Seitenverhältnis
+        const float AUSSCHNITT = .90f;
+        var u = v.Select(q => new Vector2(.5f + (q.x - MITTE) / BREITE * AUSSCHNITT, .5f + .5f * Mathf.Clamp01(.47f + (Vector3.Dot(q, hinauf) - mitteHoch) / BREITE * AUSSCHNITT * DEKOR_B / DEKOR_H))).ToList();
+        var g = new Mesh { name = "Bike Lenkerpolster" };
+        g.SetVertices(v); g.SetNormals(no); g.SetUVs(0, u); g.SetTriangles(Enumerable.Range(0, v.Count).ToArray(), 0);
+        g.RecalculateTangents(); g.RecalculateBounds();
+        return MotocrossBau.Lege(g);
+    }
+    /// Was aus dem Helm am Lenker auffällt: Züge und Bremsschlauch, Ringe der Griffe, Ausschalter. Maße im Raum des Motorrads
+    static Netz Cockpit()
+    {
+        var N = new Netz();
+        Zug(N, "schlauch", 8, 6, (V(-.228f, 1.162f, .238f), .0042f), (V(-.192f, 1.168f, .330f), .0042f), (V(-.155f, 1.110f, .368f), .0042f), (V(-.100f, 1.020f, .358f), .0042f), (V(-.050f, .950f, .338f), .0042f)); // Kupplung
+        foreach (float x in new[] { 0, .011f }) // Gas: zwei dünne Züge nebeneinander
+            Zug(N, "schlauch", 7, 6, (V(.238f + x, 1.164f, .238f), .0032f), (V(.224f + x, 1.182f, .322f), .0032f), (V(.166f + x, 1.120f, .362f), .0032f), (V(.098f + x, 1.010f, .352f), .0032f), (V(.050f + x, .940f, .335f), .0032f));
+        Zug(N, "schlauch", 9, 6, (V(.226f, 1.160f, .282f), .0052f), (V(.186f, 1.162f, .345f), .0052f), (V(.152f, 1.080f, .381f), .0052f), (V(.118f, .970f, .380f), .0052f), (V(.105f, .870f, .372f), .0052f)); // Bremse
+        foreach (int s in new[] { -1, 1 })
+        {
+            var mitte = V(s * .325f, 1.165f, .225f);
+            var aussen = V(1, s * .06f, -s * .16f).normalized * s;
+            foreach (var (ab, dick) in new[] { (-.063f, .027f), (.058f, .022f) }) // innen breiter Ring gegen Blasen, außen das Griffende
+            {
+                var p = mitte + aussen * ab;
+                Zug(N, "gummi", 24, 1, (p - aussen * .0035f, .0170f), (p - aussen * .0025f, dick * .95f), (p, dick), (p + aussen * .0025f, dick * .95f), (p + aussen * .0035f, .0170f));
+            }
+        }
+        N.Kasten("schwarzmetall", V(-.243f, 1.180f, .226f), V(.020f, .022f, .026f), .004f);
+        N.Rohr("knopf", V(-.243f, 1.190f, .222f), V(-.243f, 1.197f, .219f), .0065f, -1, 14, true);
+        return N;
     }
 
     // ---------- Eigene Teile ----------
@@ -284,7 +364,7 @@ public static class MotocrossFuhrpark
             var b = Bikes.Alle[i]; var p = T.Ort(T.Start - 13.5f + i * 2.1f, -T.W - 4.2f, out float yaw); float gier = yaw * Mathf.Rad2Deg + 32; /* links vor dem Startbogen, Motor und Auspuff zur Strecke */ var vorn = Quaternion.Euler(0, gier, 0) * Vector3.forward; var quer = Quaternion.Euler(0, gier, 0) * Vector3.right; float H(Vector3 q) => T.Sicht(q.x, q.z);
             float nick = Mathf.Atan2(H(p + vorn * .74f) - H(p - vorn * .74f), 1.48f) * Mathf.Rad2Deg; p.y = Mathf.Max(H(p), (H(p + vorn * .74f) + H(p - vorn * .74f)) / 2);
             var o = Object.Instantiate(vorlage.gameObject, e); o.name = b.name; o.transform.SetPositionAndRotation(p, Quaternion.Euler(-nick, gier, 0)); var f = o.GetComponent<Fuhrpark>(); f.Setze(b.id); f.Aufbocken(true); Object.DestroyImmediate(o.GetComponentInChildren<Fahrer>(true).gameObject); if (f.qualm) Object.DestroyImmediate(f.qualm.gameObject); var weg = f.teile.Where(t => t.o && !t.o.activeSelf).Select(t => t.o).ToArray(); Object.DestroyImmediate(f); foreach (var x in weg) Object.DestroyImmediate(x);
-            Object.DestroyImmediate(o.GetComponent<Rivalenstoffe>()); Object.DestroyImmediate(o.GetComponent<Motorrad>()); o.AddComponent<Geparkt>(); reihe.Add((b.name, p, Quaternion.Euler(0, gier, 0)));
+            Object.DestroyImmediate(o.GetComponent<Rivalenstoffe>()); Object.DestroyImmediate(o.GetComponent<Schlamm>()); Object.DestroyImmediate(o.GetComponent<Motorrad>()); o.AddComponent<Geparkt>(); reihe.Add((b.name, p, Quaternion.Euler(0, gier, 0)));
         }
     }
     /// einzeln = jedes Bike noch einmal nah, sonst nur die ganze Reihe
