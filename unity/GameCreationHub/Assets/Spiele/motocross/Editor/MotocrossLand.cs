@@ -160,7 +160,7 @@ public static class MotocrossLand
                 }
             }); foreach (var l in reihe) alle.AddRange(l);
         }
-        float bis = Mathf.Min(KARTEN, ENDE - T.weit / 2); Streue(DICHT_KARTEN, AB, bis, karten); Streue(DICHT_KEGEL, bis, ENDE, false); return alle;
+        float bis = Mathf.Min(KARTEN, ENDE - T.weit / 2); if (T.id == "wald") Streue(DICHT_KARTEN, 95, 560, karten); else { Streue(DICHT_KARTEN, AB, bis, karten); Streue(DICHT_KEGEL, bis, ENDE, false); } return alle; // im Waldkessel verschluckt der Dunst alles dahinter
     }
     /// Einfache Bäume als ein Netz: Nadelbäume zwei zackige Kegel, Laubbäume eine Kuppel. u = Farbton, v = Höhe im Baum (unten dunkel)
     public static (List<Vector3> v, List<Vector3> n, List<Vector2> u, List<int> t) Kegel(IEnumerable<Baum> baeume, Vector3 mitte)
@@ -223,23 +223,29 @@ public static class MotocrossLand
     /// Boden mit Farbbild. Muss nach dem Gelände gebaut werden: Von dort kommt die Farbe am Übergang
     public static void Bauen(Transform welt, Strecke T, Bewuchs plan, string aus, Func<Mesh, Mesh> lege)
     {
-        var uhr = System.Diagnostics.Stopwatch.StartNew(); var sonne = MotocrossLicht.Fern().richtung; if (T.id != "wald") MotocrossFerne.Rechne(sonne); var d = Terrain.activeTerrain ? Terrain.activeTerrain.terrainData : UnityEditor.AssetDatabase.LoadAssetAtPath<TerrainData>(aus + "/Gelaende.asset"); var saum = Saum(T, d);
+        var uhr = System.Diagnostics.Stopwatch.StartNew(); var sonne = MotocrossLicht.Fern().richtung; if (T.id != "wald") MotocrossFerne.Rechne(sonne); else MotocrossFerne.Leer(); var d = Terrain.activeTerrain ? Terrain.activeTerrain.terrainData : UnityEditor.AssetDatabase.LoadAssetAtPath<TerrainData>(aus + "/Gelaende.asset"); var saum = Saum(T, d);
         var probe = saum(T.x0, T.z0); string marke = $"{STAND}_{Mathf.RoundToInt((probe.x + probe.y * 7 + probe.z * 49) * 1000):x}"; var bild = Schreibe($"{aus}/Texturen/land_{marke}.png", BILD, () => Bild(T, plan, saum, sonne)); var lage = d && d.terrainLayers.Length > 0 ? d.terrainLayers[0] : null;
-        Stoffe.Lit("hügelland", new Stoffe.Satz { farbe = bild }, 1, Color.white, 0, .22f, 1, x =>
+        Stoffe.Lit("land", new Stoffe.Satz { farbe = bild }, 1, Color.white, 0, .22f, 1, x =>
         {
             x.SetFloat("_Metallic", 0); if (!lage) return; x.SetTexture("_DetailMap", Koernung(aus, lage)); x.SetTextureScale("_DetailMap", Vector2.one * (WEIT / Mathf.Max(1, lage.tileSize.x))); x.SetFloat("_LinkDetailsWithBase", 0); x.SetFloat("_UVDetail", 0);
             x.SetFloat("_DetailAlbedoScale", 1); x.SetFloat("_DetailNormalScale", 1.1f); x.SetFloat("_DetailSmoothnessScale", 0); x.EnableKeyword("_DETAIL_MAP");
         });
         var (v, u, t) = Boden(T, plan); var m = new Mesh { name = "Hügelland" }; m.SetVertices(v); m.SetUVs(0, u); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateTangents(); m.RecalculateBounds(); m.RecalculateUVDistributionMetrics();
-        MotocrossBau.Ding("Hügelland", welt, lege(m), new[] { "hügelland" }).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; Debug.Log($"LAND {T.id}: {t.Length / 3000} Tsd. Dreiecke, {uhr.Elapsed.TotalSeconds:0.0} s");
+        MotocrossBau.Ding("Hügelland", welt, lege(m), new[] { "land" }).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; Debug.Log($"LAND {T.id}: {t.Length / 3000} Tsd. Dreiecke, {uhr.Elapsed.TotalSeconds:0.0} s");
     }
     /// Ferne Bäume, wenn die Vorlagen der Natur gespeichert sind: vorn deren flache Bilder, hinten Kegel. Je Himmelsrichtung ein Netz
     public static void Wald(Transform welt, Strecke T, Bewuchs plan, Natur natur, string aus, Func<Mesh, Mesh> lege)
     {
-        if (T.id == "wald") return; // dort ist nach 200 m nur noch Dunst
         const int SEKTOREN = 12, ECKEN = 60; var e = new GameObject("Ferner Wald").transform; e.SetParent(welt, false); var mitte = new Vector3(T.x0 + T.weit / 2, 0, T.z0 + T.weit / 2);
-        var karten = new List<(Mesh m, Material[] s, Matrix4x4 lage, float hoch)>(); var weit = natur && natur.vorlagen != null ? natur.vorlagen.FirstOrDefault(q => q.art == global::Art.Fichte).weit : null;
-        foreach (var o in weit ?? new GameObject[0]) { var f = o ? o.GetComponentInChildren<MeshFilter>(true) : null; if (!f || !f.sharedMesh || f.sharedMesh.vertexCount > ECKEN || !f.sharedMesh.isReadable) continue; var l = o.transform.worldToLocalMatrix * f.transform.localToWorldMatrix; var b = f.sharedMesh.bounds; float hoch = l.MultiplyPoint3x4(b.max).y; if (hoch > 11) karten.Add((f.sharedMesh, f.GetComponent<MeshRenderer>().sharedMaterials, l, hoch)); }
+        // Nur Form und Bild der flachen Bäume, nicht ihr Material: Der Wind der Pflanzen rechnet vom Fuß des einzelnen Baums aus, hier stecken Hunderte in einem Netz
+        var karten = new List<(Vector3[] v, Vector2[] u, int[] t, Material stoff, float hoch)>(); var weit = natur && natur.vorlagen != null ? natur.vorlagen.FirstOrDefault(q => q.art == global::Art.Fichte).weit : null;
+        foreach (var o in (weit ?? new GameObject[0]).Distinct())
+        {
+            var f = o ? o.GetComponentInChildren<MeshFilter>(true) : null; if (!f || !f.sharedMesh || f.sharedMesh.vertexCount > ECKEN || !f.sharedMesh.isReadable) continue;
+            var q = f.GetComponent<MeshRenderer>().sharedMaterial; var bild = q && q.HasProperty("_BaseColorMap") ? q.GetTexture("_BaseColorMap") as Texture2D : null; if (!bild) continue;
+            var l = o.transform.worldToLocalMatrix * f.transform.localToWorldMatrix; var ecken = f.sharedMesh.vertices.Select(p => l.MultiplyPoint3x4(p)).ToArray(); float hoch = ecken.Max(p => p.y); if (hoch < 11) continue;
+            karten.Add((ecken, f.sharedMesh.uv, f.sharedMesh.triangles, Stoffe.Blatt("fernkarte_" + karten.Count, new Stoffe.Satz { farbe = bild }, q.GetColor("_BaseColor"), .05f), hoch));
+        }
         var alle = Baeume(T, plan, karten.Count > 0); int Sektor(Vector3 p) => Mathf.FloorToInt(Mathf.Repeat(Mathf.Atan2(p.x - mitte.x, p.z - mitte.z) / (2 * Mathf.PI), 1) * SEKTOREN) % SEKTOREN;
         Stoffe.Lit("fernbaum", new Stoffe.Satz { farbe = Schreibe($"{aus}/Texturen/fernbaum_{STAND}.png", 64, () => Tafel(), false) }, 1, Color.white, 0, .08f, 1, x => { x.SetFloat("_Metallic", 0); x.SetFloat("_ReceivesSSR", 0); });
         void Stell(Mesh m, Material[] s) { m.RecalculateBounds(); m.RecalculateUVDistributionMetrics(); var o = new GameObject(m.name); o.transform.SetParent(e, false); o.AddComponent<MeshFilter>().sharedMesh = lege(m); var r = o.AddComponent<MeshRenderer>(); r.sharedMaterials = s; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
@@ -248,8 +254,15 @@ public static class MotocrossLand
             var (v, n, u, t) = Kegel(g.Where(b => !b.karte), mitte); var m = new Mesh { name = "Kegel " + g.Key, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, u); m.SetTriangles(t, 0); Stell(m, new[] { Stoffe.Hol("fernbaum") }); dreiecke += t.Count / 3;
             foreach (var h in g.Where(b => b.karte).GroupBy(b => (int)(b.ton * .999f * karten.Count)))
             {
-                var k = karten[h.Key]; int teile = k.m.subMeshCount; var z = new Mesh { name = $"Karten {g.Key}.{h.Key}", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-                z.CombineMeshes(Enumerable.Range(0, teile).SelectMany(q => h.Select(b => new CombineInstance { mesh = k.m, subMeshIndex = q, transform = Matrix4x4.TRS(b.ort, Quaternion.Euler(0, b.dreh * Mathf.Rad2Deg, 0), Vector3.one * (b.hoch * 1.1f / k.hoch)) * k.lage })).ToArray(), true, true); if (teile > 1) Debug.LogWarning("LAND Baumbild mit mehreren Stoffen, nur der erste zählt"); Stell(z, k.s.Take(1).ToArray()); dreiecke += (int)(z.GetIndexCount(0) / 3);
+                var k = karten[h.Key]; var ev = new List<Vector3>(); var en = new List<Vector3>(); var eu = new List<Vector2>(); var et = new List<int>(); foreach (var b in h)
+                {
+                    int ab = ev.Count; float m1 = b.hoch * 1.1f / k.hoch, c = Mathf.Cos(b.dreh), d = Mathf.Sin(b.dreh); foreach (var p in k.v)
+                    {
+                        float x = (p.x * c + p.z * d) * m1, z = (p.z * c - p.x * d) * m1; ev.Add(new(b.ort.x + x, b.ort.y + p.y * m1, b.ort.z + z)); en.Add(new Vector3(x / b.breit, .75f, z / b.breit).normalized); // Licht wie auf einem runden Baum
+                    }
+                    eu.AddRange(k.u); foreach (int q in k.t) et.Add(ab + q);
+                }
+                var netz = new Mesh { name = $"Karten {g.Key}.{h.Key}", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; netz.SetVertices(ev); netz.SetNormals(en); netz.SetUVs(0, eu); netz.SetTriangles(et, 0); Stell(netz, new[] { k.stoff }); dreiecke += et.Count / 3;
             }
         }
         Debug.Log($"LAND {T.id}: {alle.Count} ferne Bäume, davon {alle.Count(b => b.karte)} als Bild ({karten.Count} Sorten), {dreiecke / 1000} Tsd. Dreiecke");

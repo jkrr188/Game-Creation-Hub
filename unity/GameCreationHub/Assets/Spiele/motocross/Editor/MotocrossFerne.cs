@@ -71,6 +71,8 @@ public static class MotocrossFerne
         Beleuchte(sonne);
         stand = s;
     }
+    /// Strecke ohne Berge: vergisst das Gebirge der vorigen
+    public static void Leer() { hoehen = null; stand = null; }
     /// Wie stark sich das Land hebt: 0 im Tal, voll ab gut 3 km. Zur Sonne hin niedriger, damit sie frei steht
     static float Hebung(Stil l, float x, float z, float abend)
     {
@@ -205,8 +207,8 @@ public static class MotocrossFerne
         var l = L; float h = Lies(hoehen, x, z), gx = (Lies(hoehen, x + DX, z) - Lies(hoehen, x - DX, z)) / (2 * DX) + grundx, gz = (Lies(hoehen, x, z + DX) - Lies(hoehen, x, z - DX)) / (2 * DX) + grundz; n = Eins(new(-gx, 1, -gz));
         float steil = Mathf.Sqrt(gx * gx + gz * gz), gross = Fbm(x / 620, z / 620, l.saat + 70, 3), fleck = Bewuchs.Rausch(x / 95, z / 95, l.saat + 74), fein = Bewuchs.Rausch(x / 21, z / 21, l.saat + 75), korn = Bewuchs.Rausch(x / 5.5f, z / 5.5f, l.saat + 76);
         float bach = Weich(3.6f, 6.4f, Lies(rinne, x, z)), halde = Lies(schutt, x, z); var c = Misch(l.wiese, l.matte, Weich(.3f, .8f, h / Mathf.Max(60, l.waldgrenze)) + (fleck - .5f)); wald = 0;
-        c = c * (.80f + .40f * fein);
-        float fels = Weich(.78f, 1.08f, steil + (fein - .5f) * .35f + (korn - .5f) * .2f), band = Bewuchs.Rausch((h + 26 * gross) / 9, gross * 3 + fleck * .5f, l.saat + 77);
+        c = c * (.80f + .40f * fein); float tief = l.waldgrenze > 0 ? 1 - Weich(.45f, 1, h / l.waldgrenze) : 0; // unten hält der Wald den Hang, oben liegt der Fels frei
+        float fels = Weich(.78f, 1.08f, steil - .34f * tief + (fein - .5f) * .35f + (korn - .5f) * .2f), band = Bewuchs.Rausch((h + 26 * gross) / 9, gross * 3 + fleck * .5f, l.saat + 77);
         var stein = Mal(l.fels * (.62f + .42f * band + .36f * fein), new(1, 1 + .06f * (fleck - .5f), 1 + .16f * (fleck - .5f)));
         if (l.waldgrenze > 0)
         {
@@ -214,7 +216,7 @@ public static class MotocrossFerne
             c = Misch(c, l.geroell * (.72f + .5f * korn), Mathf.Max(halde * Weich(.38f, .75f, h / l.waldgrenze) * 1.3f, bach * .55f * Weich(.25f, .5f, steil))); c = Misch(c, stein, fels);
             // Wald: bis zur Grenze, in den Rinnen durch Lawinen und Bäche unterbrochen, dazwischen Almen
             float grenze = l.waldgrenze * (.80f + .55f * (gross - .5f) + .35f * (fleck - .5f)) - bach * 150;
-            wald = (1 - Weich(grenze - 45, grenze + 35, h + 40 * (korn - .5f))) * (1 - Weich(1.02f, 1.40f, steil)); wald *= Weich(.40f, .47f, gross * .55f + fleck * .35f + .10f * fein + steil * .16f); wald *= 1 - .8f * Weich(.7f, 1, halde) * Weich(.45f, .7f, h / l.waldgrenze);
+            wald = (1 - Weich(grenze - 45, grenze + 35, h + 40 * (korn - .5f))) * (1 - Weich(1.05f, 1.45f, steil - .45f * tief)); wald *= Weich(.36f, .43f, gross * .55f + fleck * .35f + .10f * fein + steil * .16f); wald *= 1 - .8f * Weich(.7f, 1, halde) * Weich(.45f, .7f, h / l.waldgrenze);
         }
         else
         {
@@ -269,7 +271,7 @@ public static class MotocrossFerne
     public static void Bauen(Transform welt, Strecke T, string aus, Func<Mesh, Mesh> lege)
     {
         var q = MotocrossLicht.Fern(); var uhr = System.Diagnostics.Stopwatch.StartNew(); Rechne(q.richtung); float cx = T.x0 + T.weit / 2, cz = T.z0 + T.weit / 2; float Grund(float x, float z) => MotocrossLand.Grund(T, cx + x, cz + z);
-        var e = new GameObject("Ferne").transform; e.SetParent(welt, false); e.localPosition = new(cx, 0, cz); int marke = (q.richtung, q.sonne, q.himmel).GetHashCode() & 0xffff;
+        var e = new GameObject("Ferne").transform; e.SetParent(welt, false); e.localPosition = new(cx, 0, cz); int marke = Mathf.RoundToInt(q.richtung.x * 911 + q.richtung.z * 577 + (q.sonne.x + q.sonne.z * 3 + q.himmel.x * 7 + q.himmel.z * 11) * .1f) & 0xffff;
         for (int k = 0; k < KETTEN; k++)
         {
             string p = $"{aus}/Texturen/ferne{k}_{STAND}_{marke:x4}.png"; if (!System.IO.File.Exists(p)) { var t = new Texture2D(BREIT, HOCH, TextureFormat.RGB24, false); t.SetPixels32(Bild(k, q.richtung, q.sonne, q.himmel, q.boden, Grund)); System.IO.File.WriteAllBytes(p, t.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(t); UnityEditor.AssetDatabase.ImportAsset(p); }

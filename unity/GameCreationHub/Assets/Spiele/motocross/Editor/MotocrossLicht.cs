@@ -33,14 +33,14 @@ public static class MotocrossLicht
     static readonly Ort HEIDE = new()
     {
         himmel = "rep:abend_wolken", hoch = 15, richtung = 305, lux = 46000, blau = 6200, sonne = new(1, .77f, .50f), boden = new(.16f, .13f, .07f),
-        sicht = 6500, dunst = new(1, .97f, .93f), strahlen = 210, hell = new(11.0f, 13.6f), korrektur = .75f, waerme = 2, kontrast = 4, saettigung = 4,
+        sicht = 4600, dunst = new(1, .97f, .93f), strahlen = 210, hell = new(11.0f, 13.6f), korrektur = .75f, waerme = 2, kontrast = 4, saettigung = 4,
         schatten = 210, stufen = new(11, 34, 90), wolken = .55f,
     };
     /// Roter Lehm unter tiefblauem Himmel: hartes Licht quer zu den langen Geraden
     static readonly Ort GRUBE = new()
     {
         himmel = "rep:vormittag_klar", hoch = 21, richtung = 290, lux = 62000, blau = 8500, sonne = new(1, .85f, .64f), boden = new(.30f, .13f, .07f),
-        sicht = 7500, dunst = new(1, .96f, .90f), strahlen = 0, hell = new(11.6f, 14.1f), korrektur = .75f, waerme = 3, kontrast = 5, saettigung = 2,
+        sicht = 6000, dunst = new(1, .96f, .90f), strahlen = 0, hell = new(11.6f, 14.1f), korrektur = .75f, waerme = 3, kontrast = 5, saettigung = 2,
         schatten = 200, stufen = new(11, 34, 90), wolken = .45f,
     };
     /// Klarer Morgen im Bergwald: Die Sonne kommt schräg durch die Stämme, der Frühdunst zeigt ihre Bahnen
@@ -54,7 +54,7 @@ public static class MotocrossLicht
     static readonly Ort PARK = new()
     {
         himmel = "rep:nachmittag_wolken", hoch = 24, richtung = 215, lux = 66000, blau = 10500, sonne = new(1, .87f, .69f), boden = new(.12f, .13f, .06f),
-        sicht = 8000, dunst = new(.98f, .98f, 1), strahlen = 190, hell = new(11.4f, 14.2f), korrektur = .75f, waerme = 2, kontrast = 5, saettigung = 5,
+        sicht = 5200, dunst = new(.98f, .98f, 1), strahlen = 190, hell = new(11.4f, 14.2f), korrektur = .75f, waerme = 2, kontrast = 5, saettigung = 5,
         schatten = 220, stufen = new(11, 36, 95), wolken = .5f,
     };
     static Ort L => Strecken.Aktiv switch { "grube" => GRUBE, "wald" => WALD, "freeride" => PARK, _ => HEIDE };
@@ -65,7 +65,6 @@ public static class MotocrossLicht
     const float ECKSCHATTEN = 1.7f, ECKWEITE = 1.9f;   // Umgebungsschatten: Stärke, Reichweite in Metern
     const int SCHATTENKARTE = 2048;                    // je Stufe. Vier Stufen = 4096² × 4 Byte = 64 MB; 4096 wären 256 MB und kosteten allein 5 ms
     const float WOLKENMASS = 1100;                     // Meter, danach wiederholen sich die Wolkenschatten
-    const float BEWEGUNG = .35f;                       // Bewegungsunschärfe, 1 = ganze Bildzeit
     /// Himmel in Erzeugt neu rechnen, wenn sich hier etwas an ihm ändert
     const int STAND = 1;
 
@@ -171,8 +170,8 @@ public static class MotocrossLicht
         // Bild: Schwarz bleibt schwarz, wenig Schein, leichte Linse wie bei einer Helmkamera
         var smh = Hol<ShadowsMidtonesHighlights>(); smh.shadows.Override(new Vector4(.97f, .99f, 1.04f, 0)); smh.highlights.Override(new Vector4(1.02f, 1, .97f, 0)); Hol<WhiteBalance>().tint.Override(0);
         var bl = Hol<Bloom>(); bl.intensity.Override(.10f); bl.scatter.Override(.66f); Hol<Vignette>().intensity.Override(.16f); Hol<FilmGrain>().intensity.Override(.12f); Hol<ChromaticAberration>().intensity.Override(.025f);
-        var mb = Hol<MotionBlur>(); mb.intensity.Override(BEWEGUNG); mb.maximumVelocity.Override(70); mb.minimumVelocity.Override(3); mb.specialCameraClampMode.Override(CameraClampMode.Rotation); mb.cameraRotationVelocityClamp.Override(.012f);
         EditorUtility.SetDirty(profil); foreach (var c in profil.components) EditorUtility.SetDirty(c);
+        // Bewegungsunschärfe: Wie viel, stellt die Kamera im Spiel nach Tempo ein. Hier nur, dass sie rechnen darf
         if (kamera && kamera.TryGetComponent<HDAdditionalCameraData>(out var hd)) { hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.MotionBlur] = true; hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.MotionBlur, true); }
 
         foreach (var x in welt.GetComponentsInChildren<HDAdditionalLightData>()) if (x.name == "Sonne")
