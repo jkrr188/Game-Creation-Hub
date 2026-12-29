@@ -123,6 +123,8 @@ public sealed class Guete : MonoBehaviour
             Application.onBeforeRender += VorDemBild;
             RenderPipelineManager.beginContextRendering += KamerasEinstellen;
         }
+        // Hier fällt nichts nach den Regeln von PhysX: Die Welt muss nicht 50-mal je Sekunde durchgerechnet werden
+        if (!Application.isEditor) Physics.simulationMode = SimulationMode.Script;
         Uebernimm(true);
     }
     void OnDestroy()
@@ -245,6 +247,7 @@ public sealed class Guete : MonoBehaviour
         schattenOrt = -1;
         Gleite(0);
         SetzeProzent();
+        Sparen();
         if (GrasDichte == s.dichte && GrasWeite == s.weite) return;
         (GrasDichte, GrasWeite) = (s.dichte, s.weite);
         Rasen();
@@ -259,6 +262,21 @@ public sealed class Guete : MonoBehaviour
             if (!rasen.TryGetValue(t, out var voll)) rasen[t] = voll = (t.detailObjectDensity, t.detailObjectDistance);
             t.detailObjectDensity = voll.dichte * GrasDichte;
             t.detailObjectDistance = voll.weite * GrasWeite;
+        }
+    }
+    /// Durchgänge, für die es in Motocross kein Material gibt. Lichtbrechung allein kostet jedes Bild einen zweiten Satz verkleinerter Bilder
+    static readonly FrameSettingsField[] UNNOETIG =
+    {
+        FrameSettingsField.Refraction, FrameSettingsField.Distortion, FrameSettingsField.RoughDistortion, FrameSettingsField.TransparentSSR,
+        FrameSettingsField.PlanarProbe, FrameSettingsField.Water,
+    };
+    void Sparen()
+    {
+        if (!kamera || !kamera.TryGetComponent<HDAdditionalCameraData>(out var hd) || !hd.customRenderingSettings) return;
+        foreach (var f in UNNOETIG)
+        {
+            hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)f] = true;
+            hd.renderingPathCustomFrameSettings.SetEnabled(f, false);
         }
     }
     static void Setze<T>(VolumeParameter<T> p, T wert, bool gilt)
@@ -303,8 +321,8 @@ public sealed class Guete : MonoBehaviour
     }
     void SetzeProzent()
     {
-        if (Application.isEditor || GraphicsSettings.currentRenderPipeline is not HDRenderPipelineAsset datei) return;
         if (!kamera) kamera = Camera.main;
+        if (Application.isEditor || GraphicsSettings.currentRenderPipeline is not HDRenderPipelineAsset datei) return;
         var ziel = kamera ? kamera.targetTexture : null;
         float bild = (ziel ? (float)ziel.width * ziel.height : (float)Screen.width * Screen.height) * 1e-6f;
         int soll = Mathf.RoundToInt(100 * Mathf.Sqrt(punkte / Mathf.Max(.1f, bild)));

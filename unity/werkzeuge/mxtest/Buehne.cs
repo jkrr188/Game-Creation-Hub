@@ -285,6 +285,10 @@ public partial class Motocross { System.Action Weglassen(string was) => () => { 
 /// Bildgüte (echt in Guete.cs): hier wird nichts gezeichnet
 public static class Guete
 {
+    public enum Wahl { Schoen, Ausgewogen, Schnell }
+    public static readonly string[] NAMEN = { "Schön", "Ausgewogen", "Schnell" };
+    public static Wahl Gewaehlt;
+    public static void Waehle(Wahl w) => Gewaehlt = w;
     public static bool faehrt;
     public static void Schnitt() { }
 }
