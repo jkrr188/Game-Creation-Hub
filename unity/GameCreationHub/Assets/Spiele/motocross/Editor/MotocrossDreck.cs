@@ -1,49 +1,212 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-/// Baut Partikelsysteme und Stoffe für Dreck.cs. Texturen: unity/werkzeuge/staub/textur.py, Shader: Basis/Shader/Staub.shader.
-/// Nach MotocrossBau.Material() aufrufen, weil der Stoff „brocken“ von dort kommt
+/// Baut Netze, Partikelsysteme und Stoffe für Dreck.cs. Texturen: unity/werkzeuge/staub/textur.py, Shader: Basis/Shader/Staub.shader.
+/// Nach MotocrossBau.Material() aufrufen
 public static class MotocrossDreck
 {
-    const string Bilder = MotocrossBau.Spiel + "/Texturen/"; static readonly Color ERDE = new(.56f, .45f, .34f);
+    const string Bilder = MotocrossBau.Spiel + "/Texturen/";
+    static readonly Color STAUBFARBE = new(.56f, .45f, .34f);
+
+    /// Je Strecke: wie viel Staub, wie grobe Klumpen, Farbe und Glätte der frisch aufgerissenen Erde (feuchter und dunkler als die Bahn)
+    struct Boden { public float trocken, grob, glatt; public Color erde, schwarm; }
+    static Boden Von(string strecke) => strecke switch
+    {
+        "grube" => new() { trocken = 1.25f, grob = .35f, glatt = .18f, erde = new(.80f, .47f, .34f), schwarm = new(.40f, .21f, .13f) },
+        "wald" => new() { trocken = .16f, grob = .80f, glatt = .52f, erde = new(.36f, .30f, .25f), schwarm = new(.115f, .088f, .066f) },
+        "freeride" => new() { trocken = .75f, grob = .50f, glatt = .24f, erde = new(.58f, .47f, .38f), schwarm = new(.25f, .185f, .13f) },
+        _ => new() { trocken = .70f, grob = .65f, glatt = .32f, erde = new(.62f, .53f, .46f), schwarm = new(.23f, .16f, .11f) },
+    };
 
     /// Übersetzt den Shader wirklich einmal. Klappt das nicht, bleibt der alte, schlichte Staub im Spiel statt rosa Vierecke
-    static bool ShaderGeht(Material m) { var s = Shader.Find("Basis/Staub"); if (!s) return false; ShaderUtil.CompilePass(m, 0, true); return !ShaderUtil.ShaderHasError(s); }
-
-    static Material Stoff(string n, Texture2D bild, float dichte, float weich, float nah, float glut, bool punkt)
+    static bool ShaderGeht(Material m)
     {
-        var x = Stoffe.Neu(n, "Basis/Staub"); x.SetTexture("_Bild", bild); x.SetColor("_Farbe", ERDE); x.SetFloat("_Dichte", dichte); x.SetFloat("_Weich", weich); x.SetFloat("_Nah", nah); x.SetFloat("_Glut", glut); x.SetFloat("_Punkt", punkt ? 1 : 0); x.enableInstancing = false; EditorUtility.SetDirty(x); return x; // kein ValidateMaterial: Das kennt nur HDRPs eigene Shader
+        var s = Shader.Find("Basis/Staub");
+        if (!s) return false;
+        ShaderUtil.CompilePass(m, 0, true);
+        return !ShaderUtil.ShaderHasError(s);
     }
+    static Material Stoff(string n, Texture2D bild, Color farbe, float dichte, float weich, float nah, float glut, bool punkt)
+    {
+        var x = Stoffe.Neu(n, "Basis/Staub");
+        x.SetTexture("_Bild", bild);
+        x.SetColor("_Farbe", farbe);
+        x.SetFloat("_Dichte", dichte);
+        x.SetFloat("_Weich", weich);
+        x.SetFloat("_Nah", nah);
+        x.SetFloat("_Glut", glut);
+        x.SetFloat("_Punkt", punkt ? 1 : 0);
+        x.enableInstancing = false;
+        EditorUtility.SetDirty(x);
+        return x; // kein ValidateMaterial: Das kennt nur HDRPs eigene Shader
+    }
+
     static (ParticleSystem, ParticleSystemRenderer) Anlage(Transform e, string n, int max, float schwer, Material m)
     {
-        var o = new GameObject(n); o.transform.SetParent(e, false); var p = o.AddComponent<ParticleSystem>(); var h = p.main; h.maxParticles = max; h.simulationSpace = ParticleSystemSimulationSpace.World; h.gravityModifier = schwer; h.playOnAwake = true; h.loop = true; var em = p.emission; em.enabled = false; var sh = p.shape; sh.enabled = false;
-        var r = o.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = true; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; return (p, r);
+        var o = new GameObject(n);
+        o.transform.SetParent(e, false);
+        var p = o.AddComponent<ParticleSystem>();
+        var h = p.main;
+        h.maxParticles = max;
+        h.simulationSpace = ParticleSystemSimulationSpace.World;
+        h.gravityModifier = schwer;
+        h.playOnAwake = true;
+        h.loop = true;
+        var em = p.emission;
+        em.enabled = false;
+        var sh = p.shape;
+        sh.enabled = false;
+        var r = o.GetComponent<ParticleSystemRenderer>();
+        r.sharedMaterial = m;
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        r.receiveShadows = true;
+        r.lightProbeUsage = LightProbeUsage.Off;
+        r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        return (p, r);
     }
     /// Genau die Reihenfolge, die Staub.shader liest: TEXCOORD0 = UV + UV2, TEXCOORD1 = Bildwechsel, Größe
-    static void Stroeme(ParticleSystemRenderer r) => r.SetActiveVertexStreams(new List<ParticleSystemVertexStream> { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.UV2, ParticleSystemVertexStream.AnimBlend, ParticleSystemVertexStream.SizeX });
+    static void Stroeme(ParticleSystemRenderer r) => r.SetActiveVertexStreams(new List<ParticleSystemVertexStream>
+    {
+        ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.UV2, ParticleSystemVertexStream.AnimBlend, ParticleSystemVertexStream.SizeX,
+    });
+    /// Vier Zeilen mit je vier Bildern: jedes Teilchen nimmt eine Zeile und spielt sie einmal ab
+    static void Bilderfolge(ParticleSystem p)
+    {
+        var t = p.textureSheetAnimation;
+        t.enabled = true;
+        t.mode = ParticleSystemAnimationMode.Grid;
+        t.numTilesX = t.numTilesY = 4;
+        t.animation = ParticleSystemAnimationType.SingleRow;
+        t.rowMode = ParticleSystemAnimationRowMode.Random;
+        t.frameOverTime = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0, 1, .74f)); // .74: letztes Bild ohne Überblenden zurück zum ersten
+    }
+    static void Deckung(ParticleSystem p, params (float a, float t)[] punkte)
+    {
+        var c = p.colorOverLifetime;
+        c.enabled = true;
+        var q = new Gradient();
+        q.SetKeys(new[] { new GradientColorKey(Color.white, 0) }, System.Array.ConvertAll(punkte, x => new GradientAlphaKey(x.a, x.t)));
+        c.color = q;
+    }
 
     public static Dreck Baue(Transform welt, Strecke T)
     {
-        var o = new GameObject("Dreck"); o.transform.SetParent(welt, false); var d = o.AddComponent<Dreck>(); var bild = Stoffe.Tex(Bilder + "staub.png", linear: true, klemmen: true, strom: false); d.tropfen = Stoffe.Tex(Bilder + "spritzer.png", klemmen: true, strom: false);
-        var licht = Stoff("staub_licht", bild, .72f, .30f, 1.4f, .75f, false); bool geht = ShaderGeht(licht); if (!geht) Debug.LogError("DRECK Shader Basis/Staub übersetzt nicht, nehme den schlichten Staub");
+        var o = new GameObject("Dreck");
+        o.transform.SetParent(welt, false);
+        var d = o.AddComponent<Dreck>();
+        var w = Von(T.id);
+        d.trocken = w.trocken;
+        d.grob = w.grob;
+        d.tropfen = Stoffe.Tex(Bilder + "spritzer.png", klemmen: true, strom: false);
+        var bild = Stoffe.Tex(Bilder + "staub.png", linear: true, klemmen: true, strom: false);
+        var licht = Stoff("staub_licht", bild, STAUBFARBE, .58f, .34f, 2.6f, 1.05f, false);
+        bool geht = ShaderGeht(licht);
+        if (!geht) Debug.LogError("DRECK Shader Basis/Staub übersetzt nicht, nehme den schlichten Staub");
 
-        // Staub: wächst erst schnell, dann langsam, und wird dabei dünner
-        var (s, sr) = Anlage(o.transform, "Staub", Dreck.STAUB, -.006f, geht ? licht : Stoffe.Hol("staub")); d.staub = s; var h = s.main; h.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2); sr.maxParticleSize = 1.3f; sr.sortMode = ParticleSystemSortMode.Distance;
-        var g = s.sizeOverLifetime; g.enabled = true; g.size = new ParticleSystem.MinMaxCurve(2.7f, new AnimationCurve(new Keyframe(0, .13f, 0, 3.3f), new Keyframe(.12f, .37f, 1.2f, 1.2f), new Keyframe(1, 1, 0, 0)));
-        var c = s.colorOverLifetime; c.enabled = true; var q = new Gradient(); q.SetKeys(new[] { new GradientColorKey(Color.white, 0) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .04f), new GradientAlphaKey(.7f, .3f), new GradientAlphaKey(.28f, .65f), new GradientAlphaKey(0, 1) }); c.color = q;
-        var l = s.limitVelocityOverLifetime; l.enabled = true; l.limit = .45f; l.dampen = .08f; var w = s.rotationOverLifetime; w.enabled = true; w.z = new ParticleSystem.MinMaxCurve(-.35f, .35f);
-        if (geht) { Stroeme(sr); var t = s.textureSheetAnimation; t.enabled = true; t.mode = ParticleSystemAnimationMode.Grid; t.numTilesX = t.numTilesY = 4; t.animation = ParticleSystemAnimationType.SingleRow; t.rowMode = ParticleSystemAnimationRowMode.Random; t.frameOverTime = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0, 1, .74f)); } // .74: letztes Bild ohne Überblenden zurück zum ersten
+        // Staub: wenige große Wolken. Sie wachsen erst schnell, stehen dann in der Luft und werden dünner
+        var (s, sr) = Anlage(o.transform, "Staub", Dreck.STAUB, -.004f, geht ? licht : Stoffe.Hol("staub"));
+        d.staub = s;
+        var h = s.main;
+        h.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
+        sr.maxParticleSize = .9f; // höchstens so viel der Bildhöhe: begrenzt, was eine Wolke direkt vor der Linse kostet
+        sr.sortMode = ParticleSystemSortMode.Distance;
+        var g = s.sizeOverLifetime;
+        g.enabled = true;
+        g.size = new ParticleSystem.MinMaxCurve(2.9f, new AnimationCurve(new Keyframe(0, .13f, 0, 3.6f), new Keyframe(.12f, .42f, 1.1f, 1.1f), new Keyframe(1, 1, 0, 0)));
+        Deckung(s, (0, 0), (1, .04f), (.72f, .25f), (.34f, .6f), (0, 1));
+        var l = s.limitVelocityOverLifetime;
+        l.enabled = true;
+        l.limit = .42f;
+        l.dampen = .11f;
+        var dreht = s.rotationOverLifetime;
+        dreht.enabled = true;
+        dreht.z = new ParticleSystem.MinMaxCurve(-.28f, .28f);
+        if (geht) { Stroeme(sr); Bilderfolge(s); }
 
-        // Erdbrocken: echte kleine Netze, undurchsichtig, damit sie Licht und Schatten haben
-        var (b, br) = Anlage(o.transform, "Erdbrocken", Dreck.BROCKEN, 1, Stoffe.Hol("brocken")); d.brocken = b; h = b.main; h.startRotation3D = true; br.renderMode = ParticleSystemRenderMode.Mesh; br.alignment = ParticleSystemRenderSpace.World; br.enableGPUInstancing = false;
-        br.SetMeshes(Enumerable.Range(0, 3).Select(i => { var n = new Form().Kugel("brocken", Vector3.zero, new(.5f, .36f, .42f), null, 10).AlsMesh("Erdklumpen " + i, out _); n.vertices = n.vertices.Select(e => e * (.62f + .75f * Mathf.PerlinNoise(e.x * 3.1f + i * 7 + 9, e.y * 3.1f + e.z * 2.3f + 5))).ToArray(); n.RecalculateNormals(); n.RecalculateTangents(); return MotocrossBau.Lege(n); }).ToArray()); br.SetActiveVertexStreams(new List<ParticleSystemVertexStream> { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Normal, ParticleSystemVertexStream.Tangent, ParticleSystemVertexStream.UV });
-        g = b.sizeOverLifetime; g.enabled = true; g.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 1), new Keyframe(.85f, 1), new Keyframe(1, 0)));
+        // Schwärme feiner Erde zwischen den Klumpen: ein Teilchen zeigt über hundert Krümel und fällt wie sie
+        if (geht)
+        {
+            var krume = Stoffe.Tex(Bilder + "krume.png", linear: true, klemmen: true, strom: false);
+            var (k, kr) = Anlage(o.transform, "Erdschwarm", Dreck.SCHWARM, 1, Stoff("erdschwarm", krume, w.schwarm, 1, .12f, .9f, .18f, false));
+            d.schwarm = k;
+            h = k.main;
+            h.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
+            kr.maxParticleSize = .5f;
+            g = k.sizeOverLifetime;
+            g.enabled = true;
+            g.size = new ParticleSystem.MinMaxCurve(1.9f, new AnimationCurve(new Keyframe(0, .32f, 0, 2), new Keyframe(1, 1, .3f, 0)));
+            Deckung(k, (0, 0), (1, .05f), (1, .7f), (0, 1));
+            Stroeme(kr);
+            Bilderfolge(k);
+        }
+
+        // Klumpen: echte Netze mit Licht und Schatten, gezeichnet von Dreck.cs in fünf Aufrufen
+        d.klumpen = new[] { Klumpen(0, 2, .30f), Klumpen(1, 1, .34f), Klumpen(2, 1, .26f), Klumpen(3, 1, .22f), Klumpen(4, 0, .16f) };
+        d.erde = Stoffe.Lit("erdklumpen", MotocrossNatur.Boden("lehm_locker"), 1.6f, w.erde, 0, w.glatt, 1.4f);
 
         // Schwebstaub: Dreck.cs setzt die Punkte selbst
-        if (geht) { var (p, pr) = Anlage(o.transform, "Schwebstaub", Dreck.SCHWEB, 0, Stoff("schwebstaub", null, .55f, .3f, .7f, 1.6f, true)); d.schweb = p; Stroeme(pr); pr.maxParticleSize = .02f; }
+        if (geht)
+        {
+            var (p, pr) = Anlage(o.transform, "Schwebstaub", Dreck.SCHWEB, 0, Stoff("schwebstaub", null, STAUBFARBE, .55f, .3f, .7f, 1.6f, true));
+            d.schweb = p;
+            Stroeme(pr);
+            pr.maxParticleSize = .02f;
+        }
         return d;
+    }
+
+    /// Erdklumpen mit Durchmesser 1: Zwanzigflächner, stufe-mal unterteilt (20, 80, 320 Dreiecke), verbeult und unregelmäßig gestaucht
+    static Mesh Klumpen(int nr, int stufe, float rauh)
+    {
+        float t = (1 + Mathf.Sqrt(5)) / 2;
+        var v = new List<Vector3> { new(-1, t, 0), new(1, t, 0), new(-1, -t, 0), new(1, -t, 0), new(0, -1, t), new(0, 1, t), new(0, -1, -t), new(0, 1, -t), new(t, 0, -1), new(t, 0, 1), new(-t, 0, -1), new(-t, 0, 1) };
+        var d = new List<int> { 0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1 };
+        for (int i = 0; i < v.Count; i++) v[i] = v[i].normalized;
+        for (int n = 0; n < stufe; n++)
+        {
+            var mitten = new Dictionary<long, int>();
+            int Mitte(int a, int b)
+            {
+                long s = a < b ? (long)a << 32 | (uint)b : (long)b << 32 | (uint)a;
+                if (mitten.TryGetValue(s, out int m)) return m;
+                v.Add(((v[a] + v[b]) / 2).normalized);
+                return mitten[s] = v.Count - 1;
+            }
+            var neu = new List<int>();
+            for (int i = 0; i < d.Count; i += 3)
+            {
+                int a = d[i], b = d[i + 1], c = d[i + 2], ab = Mitte(a, b), bc = Mitte(b, c), ca = Mitte(c, a);
+                neu.AddRange(new[] { a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca });
+            }
+            d = neu;
+        }
+        float Beule(Vector3 p, float f, int saat)
+            => (Mathf.PerlinNoise(p.x * f + saat * 7.3f + 20, p.y * f + 31) + Mathf.PerlinNoise(p.y * f + saat * 3.7f + 40, p.z * f + 17) + Mathf.PerlinNoise(p.z * f + 60, p.x * f + saat * 5.1f + 23)) / 3 - .5f;
+        var flach = new Vector3(1, .74f + .05f * nr, .84f);
+        var uv = new List<Vector2>();
+        float gross = 0;
+        for (int i = 0; i < v.Count; i++)
+        {
+            var p = v[i];
+            p = Vector3.Scale(p, flach) * (1 + rauh * 2.2f * Beule(p, 1.3f, nr) + rauh * 1.6f * Beule(p, 3.4f, nr + 9));
+            v[i] = p;
+            gross = Mathf.Max(gross, p.magnitude);
+        }
+        for (int i = 0; i < v.Count; i++)
+        {
+            v[i] /= 2 * gross;
+            uv.Add(new Vector2(v[i].x + .6f * v[i].z + nr * .37f, v[i].y - .5f * v[i].z + nr * .61f));
+        }
+        var netz = new Mesh { name = "Erdklumpen " + nr };
+        netz.SetVertices(v);
+        netz.SetUVs(0, uv);
+        netz.SetTriangles(d, 0);
+        netz.RecalculateNormals();
+        netz.RecalculateTangents();
+        netz.RecalculateBounds();
+        netz.RecalculateUVDistributionMetrics();
+        return MotocrossBau.Lege(netz);
     }
 }

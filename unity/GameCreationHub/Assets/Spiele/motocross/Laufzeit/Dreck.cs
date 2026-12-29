@@ -1,111 +1,425 @@
+using Mx;
 using UnityEngine;
+using UnityEngine.Rendering;
 using R = UnityEngine.Random;
 
-/// Staub und Dreck: Fahne hinter dem Hinterrad, Erdbrocken, Landung, Sturz, Schwebstaub im Gegenlicht, Spritzer auf der Brille.
-/// Gebaut von Editor/MotocrossDreck.cs. Motocross.cs ruft jedes Bild Zeige auf, dazu Aufprall und Sturz.
+/// Dreck, den man spürt: Das Hinterrad schleudert eine Fontäne aus echten Klumpen und Krümeln (Flugbahnen in Erdwurf.cs), dazwischen Schwärme feiner Erde,
+/// dazu Staub, der in der Luft stehen bleibt. Auch Gegner werfen, und wer dahinter fährt, bekommt es ab. Spritzer auf der Brille mit Abreißfolie.
+/// Gebaut von Editor/MotocrossDreck.cs. Motocross.cs ruft jedes Bild Zeige auf, dazu Aufprall und Sturz; FeldAnzeige.cs ruft Gegner
 public class Dreck : MonoBehaviour
 {
-    public const int STAUB = 340, BROCKEN = 320, SCHWEB = 90; // Obergrenzen: mehr lebt nie gleichzeitig
-    const float HINTEN = .74f, WEIT = 11, HOCH = 3.2f; // Achse hinter der Mitte, halbe Kantenlänge des Kastens mit Schwebstaub
-    public ParticleSystem staub, brocken, schweb; public Texture2D tropfen; public Camera kamera;
-    /// ego = Sicht aus dem Helm. visier 0 … 1 = wie stark Dreck auf der Brille zu sehen ist, 0 = aus
-    [System.NonSerialized] public bool ego; public float visier = .6f, menge = 1;
-    Fahrwerk b; Vector3 letzter, wind = new(.35f, 0, .22f); bool da; float restStaub, restBrocken, restDunst, erde;
-    readonly ParticleSystem.Particle[] teile = new ParticleSystem.Particle[BROCKEN], punkte = new ParticleSystem.Particle[SCHWEB]; int punktZahl;
-    struct Fleck { public Vector2 ort; public float groesse, zeit; public int bild; } readonly Fleck[] flecken = new Fleck[8]; int naechster;
+    // ---- Zum Nachstellen in Unity ----
+    /// Obergrenzen: mehr lebt nie gleichzeitig. Weniger STAUB = sofort billiger, jede Wolke füllt bis zu ein Fünftel des Bildes
+    public const int STAUB = 170, SCHWARM = 150, SCHWEB = 70;
+    /// Klumpen weiter weg als so (Meter) werden nicht gezeichnet · ab hier werfen sie keinen Schatten mehr: nur die der großen Netze
+    const float SICHT = 75;
+    /// Mengen: Klumpen aus Erdwurf.Klumpen mal diese Zahl · Schwärme je Klumpen · Staubwolken je Sekunde bei vollem Aufruhr
+    const float VIEL = 1, SCHWARM_JE = .9f, STAUB_VOLL = 26;
+    /// Gegner werfen so viel weniger und nur bis zu dieser Entfernung
+    const float GEGNER = .35f, GEGNER_WEIT = 45, GEGNER_STAUB_WEIT = 90;
+    /// Größe einer Staubwolke beim Entstehen und Lebensdauer (Sekunden). Sie wächst danach auf etwa das Dreifache
+    const float WOLKE_AB = 1.1f, WOLKE_BIS = 1.9f, STEHT_AB = 3.2f, STEHT_BIS = 5.5f;
+    const float HINTEN = .74f, WEIT = 11, HOCH = 3.2f; // Achse vor und hinter der Mitte, halbe Kantenlänge des Kastens mit Schwebstaub
 
-    Vector3 Vorn => new(Mathf.Sin(b.yaw), 0, Mathf.Cos(b.yaw)); Vector3 Rechts => new(Mathf.Cos(b.yaw), 0, -Mathf.Sin(b.yaw));
+    // ---- Vom Bau gesetzt ----
+    public ParticleSystem staub, schwarm, schweb;
+    /// Fünf Netze in der Reihenfolge von Erdwurf.PLATZ, alle mit Durchmesser 1
+    public Mesh[] klumpen;
+    public Material erde;
+    public Texture2D tropfen;
+    public Camera kamera;
+    /// trocken 0 … 1,5 = wie viel Staub dieser Boden gibt · grob 0 … 1 = wie groß die Klumpen werden (Lehm viel, Staubpiste wenig)
+    public float trocken = .8f, grob = .5f;
+
+    // ---- Vom Spiel gesetzt ----
+    /// ego = Sicht aus dem Helm. visier 0 … 1 = wie stark Dreck auf der Brille zu sehen ist, 0 = aus
+    [System.NonSerialized] public bool ego;
+    public float visier = .6f, menge = 1;
+    /// 0 … 1: So viel Dreck eines Gegners trifft den Spieler gerade (für Klang und Vibration)
+    public float Hagel { get; private set; }
+    /// Zählt jede abgerissene Folie, damit man sie hören kann
+    public int Folien { get; private set; }
+
+    /// Was zwischen zwei Bildern je Motorrad gemerkt wird
+    public sealed class Spur
+    {
+        public Vector3 hinten, vorn;
+        public float staub, klumpen, vorderrad;
+        public bool da;
+    }
+
+    Fahrwerk b;
+    Erdwurf wurf;
+    Motorrad rad;
+    readonly Spur meine = new();
+    readonly Vector3 wind = new(.35f, 0, .22f);
+    float restDunst, hagelZiel;
+    int gezeigt = -1;
+
+    static Vector3 Vorn(float yaw) => new(Mathf.Sin(yaw), 0, Mathf.Cos(yaw));
+    static Vector3 Rechts(float yaw) => new(Mathf.Cos(yaw), 0, -Mathf.Sin(yaw));
     /// Wie viel lose Erde liegt hier: 1 auf der Bahn, fast 0 im Gras
     static float Untergrund(Strecke T, float x, float z) => Mathf.Lerp(.05f, 1, Mathf.Clamp01(T.erde[T.Zelle(x, z)] * 1.4f - .2f));
 
-    /// 0 = Rad rollt sauber, 1 = Heck bricht aus. Im Fahrtest rutscht das Rad in Kurven 0,05 bis 0,13 rad
-    static float Rutscht(float schlupf) => Mathf.Clamp01((schlupf - .03f) / .15f);
-    /// Staubwolken je Sekunde: Fahrtwind wirbelt auf, ein rutschendes oder durchdrehendes Rad viel mehr
-    public static float StaubRate(float tempo, float gas, float brems, float schlupf) { float v = Mathf.Abs(tempo); return Mathf.Clamp01((v - 1.5f) / 5) * (Mathf.Min(v, 30) * 1.5f + Rutscht(schlupf) * 45 + gas * 20 * Mathf.Clamp01(1.2f - v / 25) + brems * 12); }
-    /// Erdbrocken je Sekunde: nur wenn das Hinterrad gräbt
-    public static float BrockenRate(float tempo, float gas, float schlupf) { float v = Mathf.Abs(tempo); return Mathf.Clamp01((v - 1) / 3) * (gas * gas * 55 * Mathf.Clamp01(1.25f - v / 40) + Rutscht(schlupf) * 95 * (.35f + .65f * gas)); }
+    // ---------- Was die Räder mit dem Boden machen ----------
+    /// So viel schneller als der Boden läuft der Hinterreifen (m/s): viel beim Anfahren, bei Tempo bleibt ein kleiner Rest, Gasstoß in der Kurve dreht durch
+    public static float Ueberdreht(Fahrwerk b)
+    {
+        float v = Mathf.Abs(b.tempo), kraft = b.B.Kraft(b.drehzahl, b.tempo) * b.B.leistung / 23f;
+        if (b.Schaltet) kraft *= .25f;
+        return b.gas * b.gas * kraft * (Mathf.Lerp(8, 2.4f, v / 25) + 7 * Mathf.Clamp01((b.schlupf - .05f) / .3f));
+    }
+    /// Seitlich rutscht das Heck so schnell über den Boden (m/s)
+    static float Quer(Fahrwerk b) => Mathf.Abs(b.tempo * Mathf.Sin(b.schlupf));
+
+    /// Erde vom Hinterrad: am eigenen Motorrad voll, bei Gegnern weniger. Gibt zurück, wie stark es gerade wirft (m/s Reibung mal lose Erde)
+    float Hinterrad(Spur s, Fahrwerk f, Vector3 ort, float yaw, float kipp, float viel, float dt)
+    {
+        var T = f.T;
+        float v = Mathf.Abs(f.tempo), ueber = Ueberdreht(f), quer = Quer(f), blockiert = f.brems * v * .45f;
+        float felge = Mathf.Max(0, v + ueber - blockiert), reibt = Mathf.Sqrt((ueber - blockiert) * (ueber - blockiert) + quer * quer);
+        float lose = Untergrund(T, ort.x, ort.z), locker = f.relief != null ? Mathf.Max(.35f, f.relief.Locker(ort.x, ort.z)) : .6f;
+        float stueck = Erdwurf.Klumpen(reibt, locker) * lose * viel * VIEL * menge;
+        s.klumpen += stueck * dt;
+        if (s.klumpen < 1) return stueck;
+
+        var vorn = Vorn(yaw);
+        var rechts = Rechts(yaw);
+        vorn.y = Mathf.Tan(f.neig); // die Fontäne steht mit dem Hang schräg
+        var fahrt = new Vector3(f.vx, f.vy, f.vz);
+        var auf = Vector3.up * Mathf.Cos(kipp) - rechts * Mathf.Sin(kipp); // kipp − = rechts
+        for (; s.klumpen >= 1; s.klumpen--)
+        {
+            var o = Vector3.Lerp(s.hinten, ort, wurf.Zufall()) + rechts * wurf.Zufall(-.055f, .055f);
+            // Die dicken Brocken verlassen den Reifen früh und flach, die feinen laufen weiter mit herum und fliegen höher
+            float w = wurf.Zufall();
+            Wirf(o, .10f + .55f * w * w, .45f, .95f, wurf.Klumpengroesse(grob));
+            for (int i = 0; i < Erdwurf.KRUEMEL_JE; i++) Wirf(o, .12f + .85f * Mathf.Pow(wurf.Zufall(), 1.5f), .35f, .9f, wurf.Kruemelgroesse());
+            if (wurf.Zufall() < SCHWARM_JE)
+            {
+                var u = Erdwurf.Schleuder(fahrt, vorn, auf, felge, wurf.Zufall(.12f, .7f), wurf.Zufall(.4f, .8f));
+                Schwarm(o + Vector3.up * .08f, u, wurf.Zufall(.45f, .8f), Mathf.Clamp(.35f + u.y * .16f, .4f, 1.1f));
+            }
+        }
+        return stueck;
+
+        void Wirf(Vector3 o, float winkel, float ab, float bis, float groesse)
+        {
+            var u = Erdwurf.Schleuder(fahrt, vorn, auf, felge, winkel, wurf.Zufall(ab, bis));
+            // Der Schwall geht auseinander: je schneller, desto breiter
+            float breit = .4f + .07f * u.magnitude;
+            wurf.Wirf(o, u + rechts * wurf.Zufall(-breit, breit) + Vector3.up * wurf.Zufall(0, .6f), groesse);
+        }
+    }
+    /// Das Vorderrad schiebt in Kurven und beim Bremsen einen kleinen Wulst zur Seite
+    void Vorderrad(Spur s, Fahrwerk f, Vector3 ort, float yaw, float dt)
+    {
+        float v = Mathf.Abs(f.tempo), reibt = v * (.10f * Mathf.Abs(f.lenk) + .22f * f.brems);
+        float stueck = Erdwurf.Klumpen(reibt, .5f) * .5f * Untergrund(f.T, ort.x, ort.z) * VIEL * menge;
+        for (s.vorderrad += stueck * dt; s.vorderrad >= 1; s.vorderrad--)
+        {
+            var o = Vector3.Lerp(s.vorn, ort, wurf.Zufall());
+            float seite = Mathf.Abs(f.lenk) > .2f ? -Mathf.Sign(f.lenk) : wurf.Zufall() < .5f ? -1 : 1; // nach außen
+            for (int i = 0; i < 4; i++)
+            {
+                var u = new Vector3(f.vx, 0, f.vz) * wurf.Zufall(.3f, .8f) + Rechts(yaw) * (seite * wurf.Zufall(.4f, 1.2f + .12f * v)) + Vector3.up * wurf.Zufall(.4f, 1 + .09f * v);
+                wurf.Wirf(o, u, i == 0 ? wurf.Klumpengroesse(grob * .5f) : wurf.Kruemelgroesse());
+            }
+        }
+    }
+
+    // ---------- Staub ----------
+    /// Aufruhr 0 … 1: Fahrtwind wirbelt ein wenig auf, ein grabendes, rutschendes oder bremsendes Rad viel mehr
+    static float Aufruhr(Fahrwerk f)
+    {
+        float v = Mathf.Abs(f.tempo);
+        return Mathf.Clamp01((v - 1.5f) / 5) * Mathf.Clamp01(Mathf.Min(v, 30) * .012f + (Ueberdreht(f) + Quer(f)) * .09f + f.brems * .25f);
+    }
+    /// Wie sehr es hier staubt: feuchter Boden bindet den Staub
+    float Staubig(Fahrwerk f, float x, float z)
+    {
+        float nass = f.relief != null ? f.relief.Nass(x, z) : .3f, q = Mathf.Clamp01(1.15f - nass);
+        return Untergrund(f.T, x, z) * trocken * q * q * menge;
+    }
+    void Fahne(Spur s, Fahrwerk f, Vector3 ort, float yaw, float aufruhr, float staubig, float groesser, float dt)
+    {
+        var fahrt = new Vector3(f.vx, 0, f.vz);
+        for (s.staub += aufruhr * staubig * STAUB_VOLL * dt; s.staub >= 1; s.staub--)
+        {
+            // Der Sog nimmt den Staub ein Stück mit, dann bleibt er in der Luft stehen und treibt mit dem Wind
+            var v = fahrt * R.Range(.18f, .42f) + Rechts(yaw) * R.Range(-1.1f, 1.1f) + Vector3.up * R.Range(.5f, 1.5f);
+            Wolke(Vector3.Lerp(s.hinten, ort, R.value) + Vector3.up * .15f, v, R.Range(WOLKE_AB, WOLKE_BIS) * groesser, R.Range(STEHT_AB, STEHT_BIS), Mathf.Lerp(.35f, .95f, aufruhr) * R.Range(.7f, 1));
+        }
+    }
+    void Wolke(Vector3 ort, Vector3 v, float groesse, float dauer, float dichte) => staub.Emit(new ParticleSystem.EmitParams
+    {
+        position = ort, velocity = v + wind, startSize = groesse, startLifetime = dauer, startColor = new Color(1, 1, 1, dichte),
+    }, 1);
+    void Schwarm(Vector3 ort, Vector3 v, float groesse, float dauer)
+    {
+        if (schwarm) schwarm.Emit(new ParticleSystem.EmitParams { position = ort, velocity = v, startSize = groesse, startLifetime = dauer }, 1);
+    }
+
+    // ---------- Jedes Bild ----------
+    void Bereit(Strecke T, Relief relief)
+    {
+        if (wurf != null) return;
+        wurf = new Erdwurf(T.Sicht, relief == null ? null : (x, z) => T.Sicht(x, z) + relief.Hoehe(x, z));
+        var spiel = FindAnyObjectByType<Motocross>();
+        rad = spiel ? spiel.rad : null;
+    }
 
     public void Zeige(Fahrwerk f, float dt)
     {
-        b = f; if (!staub || dt <= 0) return; var T = b.T; var ort = new Vector3(b.x, b.y, b.z) - Vorn * HINTEN; ort.y = T.Sicht(ort.x, ort.z) + .06f;
-        if (!da || (ort - letzter).sqrMagnitude > 16) letzter = ort; da = true; erde = Untergrund(T, ort.x, ort.z); // nach dem Zurücksetzen keine Spur quer über die Karte
-        if (b.sturz > 0) { if (b.y < T.Sicht(b.x, b.z) + .5f) Fahne(ort, new Vector2(b.vx, b.vz).magnitude * 3, .8f, dt); }
-        else if (b.boden) { Fahne(ort, StaubRate(b.tempo, b.gas, b.brems, b.schlupf), Mathf.Clamp01(.45f + Mathf.Abs(b.tempo) / 60 + Rutscht(b.schlupf) * .3f), dt); Graben(ort, dt); }
-        Dunst(dt); Abprallen(dt); Schweben(); letzter = ort; Verlaufen(dt);
+        b = f;
+        if (!staub || dt <= 0) return;
+        var T = b.T;
+        Bereit(T, b.relief);
+        // Dort, wo das Rad im Bild gerade steht: Die Rechnung ist ihm bis zu 1/60 s voraus, bei Tempo sähe man eine Lücke
+        var mitte = new Vector3(b.x, 0, b.z);
+        if (rad && b.sturz <= 0 && (rad.transform.position - new Vector3(b.x, b.y, b.z)).sqrMagnitude < 4) mitte = rad.transform.position;
+        Stelle(T, mitte, b.yaw, out var hinten, out var vorn);
+        if (!meine.da || (hinten - meine.hinten).sqrMagnitude > 16) (meine.hinten, meine.vorn) = (hinten, vorn); // nach dem Zurücksetzen keine Spur quer über die Karte
+        meine.da = true;
+        float staubig = Staubig(b, hinten.x, hinten.z);
+        if (b.sturz > 0)
+        {
+            float rest = new Vector2(b.vx, b.vz).magnitude;
+            if (b.y < T.Sicht(b.x, b.z) + .5f) Fahne(meine, b, hinten, b.yaw, Mathf.Clamp01(rest * .08f), staubig, 1, dt);
+        }
+        else if (b.boden)
+        {
+            Fahne(meine, b, hinten, b.yaw, Aufruhr(b), staubig, 1, dt);
+            Hinterrad(meine, b, hinten, b.yaw, b.kipp, 1, dt);
+            Vorderrad(meine, b, vorn, b.yaw, dt);
+        }
+        (meine.hinten, meine.vorn) = (hinten, vorn);
+        Dunst(dt);
+        Schweben();
+        Hagel = Mathf.MoveTowards(Hagel, hagelZiel, dt * 5);
+        if (ego && hagelZiel > .25f && R.value < hagelZiel * dt * 3.5f) Fleckig(1);
+        hagelZiel = 0;
+        Brille(dt);
+        Zeichne(dt);
+    }
+    static void Stelle(Strecke T, Vector3 mitte, float yaw, out Vector3 hinten, out Vector3 vorn)
+    {
+        var v = Vorn(yaw) * HINTEN;
+        hinten = mitte - v;
+        hinten.y = T.Sicht(hinten.x, hinten.z) + .03f;
+        vorn = mitte + v;
+        vorn.y = T.Sicht(vorn.x, vorn.z) + .03f;
+    }
+    /// In der Pause rechnet niemand weiter, die liegenden Klumpen müssen trotzdem im Bild bleiben
+    void LateUpdate()
+    {
+        if (wurf != null && gezeigt != Time.frameCount) Zeichne(0);
     }
 
-    void Fahne(Vector3 ort, float rate, float dichte, float dt)
+    /// Ein Gegner: dieselbe Fontäne mit weniger Stücken. Fährt der Spieler dicht dahinter, prasselt es auf ihn ein
+    public void Gegner(Spur s, Fahrwerk f, Lage l, float abstand, float landung, float dt)
     {
-        var fahrt = new Vector3(b.vx, 0, b.vz); for (restStaub += rate * erde * menge * dt; restStaub >= 1; restStaub--)
-        {   // Der Sog des Motorrads nimmt den Staub ein Stück mit, danach steht er in der Luft
-            var v = fahrt * R.Range(.30f, .62f) - Vorn * b.gas * 1.5f + Rechts * R.Range(-.9f, .9f) + Vector3.up * R.Range(.5f, 1.5f);
-            Wolke(Vector3.Lerp(letzter, ort, R.value) + Rechts * R.Range(-.12f, .12f), v, R.Range(1f, 1.9f), R.Range(1.9f, 3.8f), dichte * R.Range(.7f, 1));
+        if (!staub || dt <= 0 || b == null) return; // b fehlt nur im allerersten Bild
+        var T = f.T;
+        Bereit(T, b.relief);
+        Stelle(T, l.ort, l.yaw, out var hinten, out var vorn);
+        if (!s.da || (hinten - s.hinten).sqrMagnitude > 16) s.hinten = hinten;
+        s.da = true;
+        bool unten = f.boden || f.sturz > 0 && l.ort.y < hinten.y + .5f;
+        if (unten && abstand < GEGNER_STAUB_WEIT)
+        {
+            float staubig = Staubig(f, hinten.x, hinten.z) * Mathf.Lerp(.55f, .25f, abstand / GEGNER_STAUB_WEIT);
+            if (landung > 1.5f) s.staub += Mathf.Min(5, landung * .6f) * staubig;
+            Fahne(s, f, hinten, l.yaw, f.sturz > 0 ? .5f : Aufruhr(f), staubig, 1.25f, dt);
+        }
+        if (f.boden && f.sturz <= 0 && abstand < GEGNER_WEIT)
+        {
+            float wirft = Hinterrad(s, f, hinten, l.yaw, l.kipp, GEGNER, dt) / GEGNER;
+            if (abstand < 11)
+            {
+                // Im Kegel hinter seinem Hinterrad?
+                var weg = new Vector3(b.x - hinten.x, 0, b.z - hinten.z);
+                var zurueck = -Vorn(l.yaw);
+                float laengs = Vector3.Dot(weg, zurueck), quer = (weg - zurueck * laengs).magnitude;
+                if (laengs > 0) hagelZiel = Mathf.Max(hagelZiel, Mathf.Clamp01(wirft / 25) * Mathf.Clamp01(1.4f - quer / (.8f + laengs * .22f)) * Mathf.Clamp01(1.3f - laengs / 10));
+            }
+        }
+        s.hinten = hinten;
+    }
+
+    void Zeichne(float dt)
+    {
+        gezeigt = Time.frameCount;
+        if (!erde || klumpen == null || klumpen.Length < Erdwurf.SORTEN) return;
+        var auge = kamera ? kamera.transform.position : new Vector3(b.x, b.y, b.z);
+        wurf.Schritt(Mathf.Min(dt, .1f), auge, SICHT);
+        var stoff = Stil.Schalter.Stoff(erde);
+        for (int s = 0; s < Erdwurf.SORTEN; s++)
+        {
+            int n = wurf.zahl[s];
+            if (n == 0) continue;
+            var p = new RenderParams(stoff)
+            {
+                worldBounds = new Bounds(auge, Vector3.one * (2 * SICHT)), layer = gameObject.layer, receiveShadows = true,
+                shadowCastingMode = s < Erdwurf.KRUEMEL ? ShadowCastingMode.On : ShadowCastingMode.Off, motionVectorMode = MotionVectorGenerationMode.Object,
+            };
+            // 64 KB je Aufruf sind die Grenze der Grafikkarte: vier Matrizen je Stück, also höchstens 250
+            for (int ab = 0; ab < n; ab += 250) Graphics.RenderMeshInstanced(p, klumpen[s], 0, wurf.bilder[s], Mathf.Min(250, n - ab), ab);
         }
     }
-    void Wolke(Vector3 ort, Vector3 v, float groesse, float dauer, float dichte) => staub.Emit(new ParticleSystem.EmitParams { position = ort, velocity = v + wind, startSize = groesse, startLifetime = dauer, startColor = new Color(1, 1, 1, dichte) }, 1);
 
-    void Graben(Vector3 ort, float dt)
-    {
-        for (restBrocken += BrockenRate(b.tempo, b.gas, b.schlupf) * erde * menge * dt; restBrocken >= 1; restBrocken--)
-            Brocken(Vector3.Lerp(letzter, ort, R.value), new Vector3(b.vx, 0, b.vz) * .25f - Vorn * R.Range(2f, 9f) * (.35f + .65f * b.gas) + Rechts * R.Range(-1.4f, 1.4f) + Vector3.up * R.Range(1.4f, 5.2f));
-    }
-    /// Viele Krümel, wenige große Klumpen
-    void Brocken(Vector3 ort, Vector3 v) { float g = R.value; brocken.Emit(new ParticleSystem.EmitParams { position = ort, velocity = v, startSize = .014f + .075f * g * g * g, startLifetime = R.Range(1.4f, 2.4f), rotation3D = new(R.Range(0, 360f), R.Range(0, 360f), 0), angularVelocity3D = new(R.Range(-500, 500f), R.Range(-500, 500f), R.Range(-500, 500f)) }, 1); }
-
-    /// Landung: flacher Ring nach außen und Spritzer, beides nach Härte (Aufprall in m/s, ab 1,5 sichtbar, ab 13 voll)
+    // ---------- Landung und Sturz ----------
+    /// Landung: Ring aus Staub nach außen, dazu drücken beide Räder die Erde in einem V zur Seite. Aufprall in m/s, ab 1,5 sichtbar, ab 13 voll
     public void Aufprall(float staerke)
     {
-        if (b == null || !staub) return; float k = Mathf.Clamp01((staerke - 1.5f) / 11.5f), e = Untergrund(b.T, b.x, b.z) * menge; if (k <= 0) return; Stoss((int)((7 + 32 * k) * e), 1.6f + 4.2f * k, .35f + .6f * k); Spritzen((int)((4 + 52 * k) * e), 1.5f + 3 * k); if (ego && k > .35f) Fleckig(1 + (int)(k * 2.5f));
+        if (b == null || !staub || wurf == null) return;
+        float k = Mathf.Clamp01((staerke - 1.5f) / 11.5f), lose = Untergrund(b.T, b.x, b.z) * menge;
+        if (k <= 0) return;
+        Stoss((int)((3 + 11 * k) * Staubig(b, b.x, b.z)), 1.8f + 4.4f * k, .4f + .55f * k);
+        Spritzen((int)((5 + 34 * k) * lose), k);
+        if (ego && k > .45f) Fleckig(1 + (int)(k * 2));
     }
-    public void Sturz() { if (b == null || !staub) return; float e = Untergrund(b.T, b.x, b.z) * menge; Stoss((int)(34 * e), 3.4f, .95f); Spritzen((int)(60 * e), 3.5f); if (ego) Fleckig(5); }
+    public void Sturz()
+    {
+        if (b == null || !staub || wurf == null) return;
+        Stoss((int)(13 * Staubig(b, b.x, b.z)), 3.6f, .95f);
+        Spritzen((int)(40 * Untergrund(b.T, b.x, b.z) * menge), .9f);
+        if (ego) Fleckig(5);
+    }
     void Stoss(int n, float tempo, float dichte)
     {
         for (int i = 0; i < n; i++)
         {
-            float w = (i + R.value) / n * Mathf.PI * 2; var r = new Vector3(Mathf.Cos(w), 0, Mathf.Sin(w)); var o = new Vector3(b.x, 0, b.z) + Vorn * R.Range(-.8f, .8f) + r * .25f; o.y = b.T.Sicht(o.x, o.z) + .1f;
-            Wolke(o, new Vector3(b.vx, 0, b.vz) * R.Range(.55f, 1f) + r * tempo * R.Range(.6f, 1.2f) + Vector3.up * R.Range(.2f, .7f) * (1 + tempo * .15f), R.Range(1f, 1.9f), R.Range(1.6f, 3.4f), dichte * R.Range(.7f, 1));
+            float w = (i + R.value) / n * Mathf.PI * 2;
+            var r = new Vector3(Mathf.Cos(w), 0, Mathf.Sin(w));
+            var o = new Vector3(b.x, 0, b.z) + Vorn(b.yaw) * R.Range(-.8f, .8f) + r * .25f;
+            o.y = b.T.Sicht(o.x, o.z) + .15f;
+            var v = new Vector3(b.vx, 0, b.vz) * R.Range(.35f, .8f) + r * tempo * R.Range(.6f, 1.2f) + Vector3.up * R.Range(.2f, .7f) * (1 + tempo * .15f);
+            Wolke(o, v, R.Range(WOLKE_AB, WOLKE_BIS) * 1.15f, R.Range(2.6f, 4.6f), dichte * R.Range(.7f, 1));
         }
     }
-    void Spritzen(int n, float hoch) { for (int i = 0; i < n; i++) { var r = R.insideUnitSphere; var o = new Vector3(b.x, 0, b.z) + Vorn * (i % 2 == 0 ? -HINTEN : HINTEN); o.y = b.T.Sicht(o.x, o.z) + .05f; Brocken(o, new Vector3(b.vx, 0, b.vz) * R.Range(.5f, .95f) + new Vector3(r.x, 0, r.z) * 3.5f + Vector3.up * R.Range(.4f, 1) * hoch); } }
+    void Spritzen(int n, float k)
+    {
+        var rechts = Rechts(b.yaw);
+        for (int i = 0; i < n; i++)
+        {
+            float seite = i % 4 < 2 ? 1 : -1;
+            var o = new Vector3(b.x, 0, b.z) + Vorn(b.yaw) * (i % 2 == 0 ? -HINTEN : HINTEN) + rechts * (seite * .07f);
+            o.y = b.T.Sicht(o.x, o.z) + .04f;
+            var v = new Vector3(b.vx, 0, b.vz) * wurf.Zufall(.35f, .85f) + rechts * (seite * wurf.Zufall(.6f, 1.6f + 3.2f * k)) + Vector3.up * wurf.Zufall(.6f, 1.4f + 3.4f * k);
+            wurf.Wirf(o, v, wurf.Klumpengroesse(grob));
+            for (int j = 0; j < 3; j++) wurf.Wirf(o, v * wurf.Zufall(.5f, 1.3f) + Vector3.up * wurf.Zufall(0, 1), wurf.Kruemelgroesse());
+            if (i % 2 == 0) Schwarm(o + Vector3.up * .06f, v * .8f, wurf.Zufall(.5f, .9f), wurf.Zufall(.4f, .8f));
+        }
+    }
 
+    // ---------- Luft ----------
     /// Alter Staub, der weiter vorn noch über der Bahn hängt: Darin sieht man das Gegenlicht auch, wenn die eigene Fahne hinter einem liegt
     void Dunst(float dt)
     {
-        for (restDunst += Mathf.Clamp01(Mathf.Abs(b.tempo) / 20) * 1.8f * menge * dt; restDunst >= 1; restDunst--) { var o = b.T.Ort(b.T.Vor(b.s, R.Range(35f, 75f)), R.Range(-7f, 7f), out _); o.y = b.T.Sicht(o.x, o.z) + R.Range(.3f, 1.1f); Wolke(o, Vector3.up * .1f, R.Range(2f, 3f), R.Range(5f, 7f), R.Range(.07f, .16f)); }
-    }
-
-    /// Brocken fallen auf das echte Gelände, prallen einmal ab und bleiben dann liegen (die Szene hat keine Kollisionskörper)
-    void Abprallen(float dt)
-    {
-        int n = brocken.GetParticles(teile); if (n == 0) return; for (int i = 0; i < n; i++)
+        for (restDunst += Mathf.Clamp01(Mathf.Abs(b.tempo) / 20) * 1.1f * trocken * menge * dt; restDunst >= 1; restDunst--)
         {
-            var o = teile[i].position; float h = b.T.Sicht(o.x, o.z) + teile[i].startSize * .3f; if (o.y > h) continue; var v = teile[i].velocity; bool prallt = v.y < -1.6f; o.y = h; teile[i].position = o;
-            teile[i].velocity = prallt ? new Vector3(v.x * .5f, Mathf.Min(-v.y * .3f, 1.5f), v.z * .5f) : default; teile[i].angularVelocity3D = prallt ? teile[i].angularVelocity3D * .5f : default;
+            var o = b.T.Ort(b.T.Vor(b.s, R.Range(35f, 75f)), R.Range(-b.T.W, b.T.W), out _);
+            o.y = b.T.Sicht(o.x, o.z) + R.Range(.3f, 1.1f);
+            Wolke(o, Vector3.up * .1f, R.Range(2.2f, 3.2f), R.Range(5f, 7f), R.Range(.07f, .16f));
         }
-        brocken.SetParticles(teile, n);
     }
 
     /// Schwebstaub: feste Zahl feiner Punkte in einem Kasten vor der Kamera. Wer hinten herausfällt, kommt vorn wieder herein, am Rand sind sie unsichtbar
+    readonly ParticleSystem.Particle[] punkte = new ParticleSystem.Particle[SCHWEB];
+    int punktZahl;
     void Schweben()
     {
-        if (!schweb || !kamera) return; var k = kamera.transform; var m = k.position + k.forward * WEIT * .7f; float t = Time.time;
-        if (punktZahl == 0) { for (int i = 0; i < SCHWEB; i++) punkte[i] = new ParticleSystem.Particle { position = m + new Vector3(R.Range(-WEIT, WEIT), R.Range(-HOCH, HOCH), R.Range(-WEIT, WEIT)), startSize = R.Range(.012f, .034f), startLifetime = 1e4f, remainingLifetime = 1e4f, randomSeed = (uint)i + 1 }; punktZahl = SCHWEB; }
+        if (!schweb || !kamera) return;
+        var k = kamera.transform;
+        var m = k.position + k.forward * WEIT * .7f;
+        float t = Time.time, dt = Mathf.Min(Time.deltaTime, .1f), da = Mathf.Min(1, trocken) * menge;
+        if (punktZahl == 0)
+        {
+            for (int i = 0; i < SCHWEB; i++)
+                punkte[i] = new ParticleSystem.Particle
+                {
+                    position = m + new Vector3(R.Range(-WEIT, WEIT), R.Range(-HOCH, HOCH), R.Range(-WEIT, WEIT)),
+                    startSize = R.Range(.012f, .034f), startLifetime = 1e4f, remainingLifetime = 1e4f, randomSeed = (uint)i + 1,
+                };
+            punktZahl = SCHWEB;
+        }
         for (int i = 0; i < SCHWEB; i++)
         {
-            var d = punkte[i].position + new Vector3(wind.x + Mathf.Sin(t * .7f + i) * .25f, Mathf.Sin(t * .5f + i * 2.4f) * .15f, wind.z + Mathf.Cos(t * .6f + i) * .25f) * Mathf.Min(Time.deltaTime, .1f) - m;
-            d.x -= Mathf.Round(d.x / (2 * WEIT)) * 2 * WEIT; d.y -= Mathf.Round(d.y / (2 * HOCH)) * 2 * HOCH; d.z -= Mathf.Round(d.z / (2 * WEIT)) * 2 * WEIT; punkte[i].position = m + d;
-            float rand = Mathf.Max(Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.z)) / WEIT, Mathf.Abs(d.y) / HOCH); punkte[i].startColor = new Color(1, 1, 1, Mathf.Clamp01((1 - rand) * 3) * menge);
+            var d = punkte[i].position + new Vector3(wind.x + Mathf.Sin(t * .7f + i) * .25f, Mathf.Sin(t * .5f + i * 2.4f) * .15f, wind.z + Mathf.Cos(t * .6f + i) * .25f) * dt - m;
+            d.x -= Mathf.Round(d.x / (2 * WEIT)) * 2 * WEIT;
+            d.y -= Mathf.Round(d.y / (2 * HOCH)) * 2 * HOCH;
+            d.z -= Mathf.Round(d.z / (2 * WEIT)) * 2 * WEIT;
+            punkte[i].position = m + d;
+            float rand = Mathf.Max(Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.z)) / WEIT, Mathf.Abs(d.y) / HOCH);
+            punkte[i].startColor = new Color(1, 1, 1, Mathf.Clamp01((1 - rand) * 3) * da);
         }
         schweb.SetParticles(punkte, SCHWEB);
     }
 
-    // ---------- Dreck auf der Brille: wenige unscharfe Flecken am Bildrand, die nach ein paar Sekunden verschwinden ----------
-    void Fleckig(int n) { for (; n > 0; n--) { float w = R.Range(0, Mathf.PI * 2), r = R.Range(.30f, .47f); flecken[naechster++ % flecken.Length] = new Fleck { ort = new(.5f + Mathf.Cos(w) * r, .5f + Mathf.Sin(w) * r), groesse = R.Range(.05f, .13f), zeit = R.Range(2.5f, 4.5f), bild = R.Range(0, 4) }; } }
-    void Verlaufen(float dt) { for (int i = 0; i < flecken.Length; i++) if (flecken[i].zeit > 0) { flecken[i].zeit -= dt; flecken[i].ort.y += dt * .004f; } }
+    // ---------- Brille: unscharfe Flecken am Rand. Wird es zu viel, reißt der Fahrer in einem ruhigen Moment die oberste Folie ab ----------
+    struct Fleck { public Vector2 ort; public float groesse, zeit; public int bild; }
+    const int FOLIE_AB = 7; // so viele Flecken, dann ist die Folie fällig
+    const float FOLIE_DAUER = .30f;
+    readonly Fleck[] flecken = new Fleck[14];
+    int naechster;
+    float ruhig, folie;
+    void Fleckig(int n)
+    {
+        for (; n > 0; n--)
+        {
+            float w = R.Range(0, Mathf.PI * 2), r = R.Range(.30f, .47f);
+            flecken[naechster++ % flecken.Length] = new Fleck { ort = new(.5f + Mathf.Cos(w) * r, .5f + Mathf.Sin(w) * r), groesse = R.Range(.04f, .12f), zeit = R.Range(5f, 9f), bild = R.Range(0, 4) };
+        }
+    }
+    void Brille(float dt)
+    {
+        int da = 0;
+        for (int i = 0; i < flecken.Length; i++)
+        {
+            if (flecken[i].zeit <= 0) continue;
+            flecken[i].zeit -= dt;
+            flecken[i].ort.y += dt * .004f;
+            da++;
+        }
+        if (folie > 0)
+        {
+            folie -= dt;
+            // Der Rand der Folie läuft von links nach rechts und nimmt alles mit
+            float rand = 1.1f - 1.2f * Mathf.Clamp01(folie / FOLIE_DAUER);
+            for (int i = 0; i < flecken.Length; i++) if (flecken[i].ort.x < rand) flecken[i].zeit = 0;
+            return;
+        }
+        // Eine Hand muss frei sein: geradeaus oder in der Luft, nicht in der Kurve und nicht beim Bremsen
+        bool frei = b.sturz <= 0 && Mathf.Abs(b.lenk) < .15f && b.brems < .1f && b.wackeln <= 0;
+        ruhig = da >= FOLIE_AB && frei ? ruhig + dt : 0;
+        if (ruhig < .5f) return;
+        ruhig = 0;
+        folie = FOLIE_DAUER;
+        Folien++;
+    }
     void OnGUI()
     {
-        if (!ego || visier <= 0 || !tropfen || Event.current.type != EventType.Repaint) return; GUI.depth = 10; var alt = GUI.color;
-        foreach (var f in flecken) if (f.zeit > 0) { float g = f.groesse * Screen.height; GUI.color = new Color(1, 1, 1, Mathf.Clamp01(f.zeit / 1.5f) * visier * .8f); GUI.DrawTextureWithTexCoords(new Rect(f.ort.x * Screen.width - g / 2, f.ort.y * Screen.height - g / 2, g, g), tropfen, new Rect(f.bild * .25f, 0, .25f, 1)); }
+        if (!ego || visier <= 0 || !tropfen || Event.current.type != EventType.Repaint) return;
+        GUI.depth = 10;
+        var alt = GUI.color;
+        foreach (var f in flecken)
+        {
+            if (f.zeit <= 0) continue;
+            float g = f.groesse * Screen.height;
+            GUI.color = new Color(1, 1, 1, Mathf.Clamp01(f.zeit / 1.5f) * visier * .8f);
+            GUI.DrawTextureWithTexCoords(new Rect(f.ort.x * Screen.width - g / 2, f.ort.y * Screen.height - g / 2, g, g), tropfen, new Rect(f.bild * .25f, 0, .25f, 1));
+        }
+        if (folie > 0)
+        {
+            // Heller, schmaler Streifen: die Kante der Folie im Licht
+            float rand = (1.1f - 1.2f * Mathf.Clamp01(folie / FOLIE_DAUER)) * Screen.width, breit = Screen.width * .05f;
+            for (int i = 0; i < 5; i++)
+            {
+                GUI.color = new Color(1, 1, 1, .035f * (5 - i) * visier);
+                GUI.DrawTexture(new Rect(rand - breit * (i + 1) / 5, 0, breit / 5, Screen.height), Texture2D.whiteTexture);
+            }
+        }
         GUI.color = alt;
     }
 }
