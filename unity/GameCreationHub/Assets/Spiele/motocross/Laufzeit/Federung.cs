@@ -30,7 +30,7 @@ public sealed class Federung
     // ---- Federn: vorn 9800 N/m, hinten 4836 N/rad an 0,59 m Schwinge. Tief im Weg werden sie härter ----
     const float FEDER_V = 9800, FEDER_H = 12230, PROGRESSIV = 1.6f, DAEMPF_V = 533, DAEMPF_H = 678;
     /// Druckstufe etwas weicher, Zugstufe straffer · Zusatzdämpfung tief im Weg (hydraulischer Anschlag) · Gummi ab hier (Anteil des Wegs)
-    const float DRUCK = .85f, ZUG = 1.35f, TIEF = 2.6f, GUMMI = .9f, GUMMI_HART = 420000;
+    const float DRUCK = .85f, ZUG = 1.35f, TIEF = 1.5f, GUMMI = .9f, GUMMI_HART = 2500000;
     const float REIFEN = 150000, REIFEN_D = 483;
     // ---- Beine: So weich steht der Fahrer in den Rasten ----
     const float BEIN = 5200, BEIN_D = 620, BEIN_WEG = .42f;
