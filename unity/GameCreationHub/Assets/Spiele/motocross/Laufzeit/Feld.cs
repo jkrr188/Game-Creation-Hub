@@ -28,8 +28,8 @@ public partial class Feld
         new() { name = "Kowalski", nummer = 12, farbe = "#ec6410", akzent = "#f4f1ea", tempo = -.015f, whip = .5f, fehler = 1, draengt = .8f, linie = .6f },
         new() { name = "Brandt", nummer = 23, farbe = "#d9dcdf", akzent = "#c4161c", tempo = -.028f, whip = .3f, fehler = .9f, draengt = .2f, linie = 0 },
     };
-    /// Auf den flüssigeren Strecken verliert ein Mensch weniger Zeit als in der Waldheide, dort fahren die Gegner etwas flotter (mit dem Fahrtest abgestimmt)
-    static float Zuschlag(string strecke) => strecke switch { "heide" => 0, "grube" => .035f, _ => .030f };
+    /// Je flüssiger die Strecke, desto weniger Zeit verliert ein Mensch, und desto flotter fahren dort die Gegner (mit mxtest abgestimmt)
+    static float Zuschlag(string strecke) => strecke switch { "heide" => -.015f, "grube" => .010f, _ => .030f };
     internal readonly float zuschlag;
     /// Startplätze neben dem Spieler, der in der Mitte steht
     static readonly float[] PLAETZE = { -1.6f, 1.6f, -3.2f, 3.2f, 4.1f };
