@@ -25,6 +25,7 @@ public partial class Motocross
             if (w is "w40" or "w60") Schatten().maxShadowDistance.Override(int.Parse(w[1..]));
             if (w == "bodenschatten" && Terrain.activeTerrain) Terrain.activeTerrain.shadowCastingMode = ShadowCastingMode.Off;
             if (w == "kontakt") p.Add<ContactShadows>().enable.Override(false);
+            if (w == "gras") Gras.An = false;
             if (w == "gras" && Terrain.activeTerrain) Terrain.activeTerrain.detailObjectDistance = 0;
             if (w == "natur") FindAnyObjectByType<Natur>()?.gameObject.SetActive(false);
             if (w == "publikum") foreach (var o in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)) if (o.GetType().Name == "Publikum") o.gameObject.SetActive(false);

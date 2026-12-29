@@ -85,6 +85,8 @@ public class Bewuchs
         if (T.frei) return false; if (T.vorlage.kern == null) return HeideLager(x, z); var p = T.Ort(Mathf.Repeat(T.Start + T.vorlage.lagerBei, T.L), 0, out float yaw); float dx = x - p.x, dz = z - p.z, quer = (dx * Mathf.Cos(yaw) - dz * Mathf.Sin(yaw)) * T.vorlage.lagerSeite, laengs = dx * Mathf.Sin(yaw) + dz * Mathf.Cos(yaw);
         if (quer > 0 && quer < T.W + 46 && Mathf.Abs(laengs) < 40) return true; laengs += T.vorlage.lagerBei; return laengs > -24 && laengs < 46 && Mathf.Abs(quer) < T.W + 17; // Zelte · Startgerade mit Tribüne und Turm
     }
+    /// Fahrerlager: Hier laufen Leute, das Gras ist niedergetreten
+    public bool Betreten(float x, float z) => ImLager(x, z);
     bool HeideLager(float x, float z) { var p = T.Ort(Mathf.Repeat(T.Start + 12, T.L), 0, out float yaw); float dx = x - p.x, dz = z - p.z, quer = dx * Mathf.Cos(yaw) - dz * Mathf.Sin(yaw), laengs = dx * Mathf.Sin(yaw) + dz * Mathf.Cos(yaw); return quer < 0 && quer > -58 && Mathf.Abs(laengs) < 58; }
     /// Westen: dichter Wald, durch den die Strecke wie durch eine Schneise läuft. Osten: offene Wiese mit einzelnen Gruppen
     float Waldseite(float x) => Weich(ax + 190, ax + 90, x);
@@ -119,8 +121,11 @@ public class Bewuchs
 
     float Fern(float x, float z) => Mathf.Max(Mathf.Max(ax - x, x - bx), Mathf.Max(az - z, z - bz));
 
+    /// Zuletzt gerechneter Plan, damit der Bau ihn nicht durchreichen muss
+    public static Bewuchs Letzter => letzter;
     static Bewuchs letzter;
     /// Derselbe Plan für Natur und Klang, damit er beim Laden nur einmal gerechnet wird
+    public Strecke Strecke => T;
     public static Bewuchs Von(Strecke t) => letzter?.T == t ? letzter : letzter = new Bewuchs(t);
     public Bewuchs(Strecke t)
     {

@@ -24,7 +24,7 @@ public static class MotocrossOrt
         "rep:morgen_dunst", "rep:waldboden", "rep:moos", "rep:schlamm_nass", "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_jung", "rep:totholz", "rep:baumstumpf", "rep:pfuetze_01", "rep:pfuetze_02",
         "rep:farn", "rep:brennnessel", "rep:wurzelstock", "rep:aeste_boden", "rep:bretter_verwittert",
     };
-    public static string[] Fehlt(string id) => (id == "grube" ? GRUBE : id == "wald" ? WALD : id == "freeride" ? MotocrossPark.BRAUCHT : new string[0]).Concat(MotocrossEnduro.BRAUCHT).Distinct().Where(x => !RepertoireKatalog.Vorhanden(x)).ToArray();
+    public static string[] Fehlt(string id) => (id == "grube" ? GRUBE : id == "wald" ? WALD : id == "freeride" ? MotocrossPark.BRAUCHT : new string[0]).Concat(MotocrossEnduro.BRAUCHT).Concat(MotocrossGras.BRAUCHT).Distinct().Where(x => !RepertoireKatalog.Vorhanden(x)).ToArray();
 
     // ---------- Farben ----------
     static bool Grube => Strecken.Aktiv == "grube"; static bool Park => Strecken.Aktiv == "freeride";
@@ -180,7 +180,8 @@ public static class MotocrossOrt
     // im Mittel 0,31 Mio. Dreiecke im Bild und 0,77 Mio. im Schatten, mit den früheren Weiten 1,03 und 2,02 Mio.
     static readonly float[] HOCHWALD = { 20, 45, 80, 260 }, HEIDEFICHTE = { 9, 26, 75, 260 }, JUNGWUCHS = { 9, 20, 38, 110 }, KIEFER = { 25, 60, 120, 420 }, FELSWAND = { 45, 95, 220, 900 };
     /// Vorlagen für Natur.cs. Reihenfolge der Formen wie in Bewuchs.Grube() und Bewuchs.Waldkessel() beschrieben
-    public static void Vorlagen(Natur n)
+    public static void Vorlagen(Natur n) { Sammle(n); MotocrossNatur.Fertig(n); }
+    static void Sammle(Natur n)
     {
         MotocrossBau.Ordner(Ordner); if (Park) { MotocrossPark.Vorlagen(n); return; }
         if (Grube)

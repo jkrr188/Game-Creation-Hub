@@ -28,6 +28,7 @@ public class Natur : MonoBehaviour
             if (!T.frei || weit) { Stelle(T, p, v[p.form % v.Length], transform); continue; }
             var f = Hole(p.x, p.z); bool baum = p.art == Art.Fichte; Stelle(T, p, v[p.form % v.Length], baum || p.art == Art.Fels ? f.gross : f.klein); if (baum && q.weit is { Length: > 0 }) Stelle(T, p, q.weit[p.form % q.weit.Length], f.fern);
         }
+        if (TryGetComponent<Gras>(out var gras)) { gras.T = T; var spiel = FindAnyObjectByType<Motocross>(); if (spiel && spiel.rad) gras.rad = spiel.rad.transform; } // das Gras duckt sich im Fahrtwind
         hindernisse.Clear(); hindernisse.AddRange(plan.Hindernisse()); if (!T.frei) return;
         // Die Steine der Enduro-Trails stehen schon in der Szene und kommen mit in die Felder
         var enduro = GameObject.Find("Enduro"); if (enduro) foreach (var g in enduro.GetComponentsInChildren<LODGroup>()) g.transform.SetParent(Hole(g.transform.position.x, g.transform.position.z).klein, true);

@@ -1,0 +1,66 @@
+using System;
+using System.Threading.Tasks;
+using UnityEngine;
+
+/// Wo welches Gras steht: reine Rechnung ohne Unity-Objekte, bei gleicher Strecke immer gleich. Editor/MotocrossGras.cs macht daraus zwei Bilder, die der Shader liest.
+/// Alles richtet sich nach T.lat (Meter neben der Bahn), T.erde und dem Wald aus Bewuchs.cs, nichts hängt an einer bestimmten Strecke
+public class Graskarte
+{
+    public enum Art { Kurz, Hoch, Trocken, Kraut, Farn, Bluete }
+    public const int ARTEN = 6; public const float RASTER = .5f;
+
+    // ---------- Stellschrauben ----------
+    const float SAUM_AB = .25f, SAUM_VOLL = 1.1f, SAUM_BIS = 4.5f, SAUM_ENDE = 9; // Meter neben der Bahn: Hier steht das Gras hoch und dicht, weil niemand mäht
+    const float STAUB_WEIT = 2.6f;   // Meter, nach denen der Staub auf den Halmen auf ein Drittel gefallen ist
+    const float PLATT_BIS = 1.5f;    // direkt daneben liegt das Gras: ausgefahren, überrollt, mit Lehm beworfen
+    const float STEIL_AB = .75f, STEIL_BIS = 1.25f; // ab dieser Steigung hält sich kein Gras mehr
+
+    public readonly int n; public readonly Color32[] a, b; // a = kurz, hoch, trocken, Kraut · b = Farn, Blüten, Staub, niedergedrückt
+    static float Weich(float von, float bis, float x) { float t = Mathf.Clamp01((x - von) / (bis - von)); return t * t * (3 - 2 * t); }
+
+    /// offen(x, z) = Anteil Wiese am Boden 0…1, wie ihn das Gelände gemalt hat; null = aus T.erde geschätzt (Grube)
+    public Graskarte(Strecke T, Bewuchs plan, Func<float, float, float> offen)
+    {
+        n = Mathf.RoundToInt(T.weit / RASTER); a = new Color32[n * n]; b = new Color32[n * n]; bool grube = T.vorlage.kern is Grubenkern, wald = T.vorlage.kern is Waldkern; var park = T.vorlage.kern as Parkkern;
+        Parallel.For(0, n, j => { for (int i = 0; i < n; i++)
+        {
+            float x = T.x0 + (i + .5f) * RASTER, z = T.z0 + (j + .5f) * RASTER; int c = T.Zelle(x, z); float frei = T.lat[c] - T.W, erde = T.erde[c]; if (frei < 0) continue;
+            float N(float w, int s) => Bewuchs.Rausch(x * w, z * w, s);
+            float fein = N(.42f, 61), mittel = N(.13f, 62), gross = N(.037f, 63), weitweg = N(.0125f, 64);
+            float steil = Mathf.Max(Mathf.Abs(T.Sicht(x + 1, z) - T.Sicht(x - 1, z)), Mathf.Abs(T.Sicht(x, z + 1) - T.Sicht(x, z - 1))) / 2;
+            float deckt = (1 - Weich(.30f, .85f, erde + (fein - .5f) * .7f)) * (1 - Weich(STEIL_AB, STEIL_BIS, steil + (fein - .5f) * .3f)); if (deckt < .02f) continue;
+            float baeume = plan.Wald(x, z), saum = Weich(SAUM_AB, SAUM_VOLL, frei + (fein - .5f) * 1.2f) * (1 - Weich(SAUM_BIS, SAUM_ENDE, frei + (mittel - .5f) * 5)), waldrand = Weich(.03f, .22f, baeume) * (1 - Weich(.45f, .85f, baeume));
+            float blank = park != null ? park.Blank(x, z) : 0, wiese = offen == null ? 0 : Mathf.Clamp01(offen(x, z) * 1.15f), lager = plan.Betreten(x, z) ? 1 : 0; deckt *= 1 - Weich(.15f, .6f, blank);
+            float hang = Weich(.22f, .5f, steil) * (1 - Weich(8, 14, frei)); // Absprungflanken und Rücken der Anlieger
+
+            float kurz = grube ? 0 : (.30f + .70f * wiese) * (.55f + .75f * mittel) * (1 - (wald ? .35f : .80f) * Weich(.35f, .8f, baeume));
+            float hoch = grube ? .10f * saum : Mathf.Max(Mathf.Max(saum * (.45f + .9f * fein), hang * (.35f + .8f * fein)), Weich(.50f, .64f, gross * .75f + mittel * .25f)) * (1 - .72f * Weich(.4f, .85f, baeume));
+            float trocken = grube ? Mathf.Max(.9f * Weich(.52f, .68f, gross * .7f + mittel * .3f) * Weich(1, 4, frei), .45f * saum * Weich(.45f, .7f, mittel))
+                : Mathf.Max(.95f * Weich(.53f, .66f, weitweg * .6f + gross * .25f + mittel * .15f), .60f * saum * Weich(.46f, .64f, mittel)) * (1 - .85f * Weich(.25f, .7f, baeume)) * (wald ? .35f : 1);
+            hoch *= 1 - .55f * Mathf.Clamp01(trocken); kurz *= 1 - .35f * Mathf.Clamp01(trocken);
+            float kraut = grube ? 0 : Mathf.Max(Mathf.Max(waldrand * Weich(.44f, .60f, gross * .5f + mittel * .5f), .55f * saum * Weich(.55f, .68f, mittel)), .5f * Weich(.63f, .72f, gross)) * Weich(.8f, 2, frei) * (wald ? .7f : 1);
+            float farn = grube ? 0 : Weich(.12f, .5f, baeume) * (.12f + .95f * Weich(.42f, .60f, gross * .55f + mittel * .45f)) * Weich(.7f, 1.8f, frei);
+            float bluete = grube || wald ? 0 : wiese * .75f * Weich(.54f, .70f, N(.06f, 65)) * (1 - trocken) * Weich(1.5f, 4, frei);
+            if (lager > 0) { hoch *= .15f; trocken *= .2f; kraut = farn = 0; bluete *= .3f; }
+
+            float staub = Mathf.Exp(-frei / STAUB_WEIT) * (.65f + .7f * mittel), platt = Mathf.Max(1 - Weich(.2f, PLATT_BIS, frei + (mittel - .5f) * 1.8f), .75f * Weich(.60f, .72f, N(.22f, 66)) * (1 - Weich(3, 8, frei))); platt = Mathf.Max(platt, .8f * lager);
+            static byte B(float v) => (byte)(Mathf.Clamp01(v) * 255 + .5f);
+            a[j * n + i] = new Color32(B(kurz * deckt), B(hoch * deckt), B(trocken * deckt), B(kraut * deckt)); b[j * n + i] = new Color32(B(farn * deckt), B(bluete * deckt), B(staub), B(platt));
+        } });
+    }
+    /// Dichte einer Art an einem Punkt der Karte, 0…1
+    public float Dichte(Art art, int k) => (art switch { Art.Kurz => a[k].r, Art.Hoch => a[k].g, Art.Trocken => a[k].b, Art.Kraut => a[k].a, Art.Farn => b[k].r, _ => b[k].g }) / 255f;
+
+    /// Je Feld von kante Metern: welche Arten dort überhaupt wachsen (ein Bit je Art) und wie hoch das Gelände reicht. Danach sucht Laufzeit/Gras.cs die Felder aus
+    public (int zahl, byte[] waechst, float[] unten, float[] oben) Felder(Strecke T, float kante)
+    {
+        int f = Mathf.RoundToInt(T.weit / kante), je = Mathf.RoundToInt(kante / RASTER); var w = new byte[f * f]; var lo = new float[f * f]; var hi = new float[f * f];
+        Parallel.For(0, f, j => { for (int i = 0; i < f; i++)
+        {
+            int k = j * f + i; lo[k] = 1e9f; hi[k] = -1e9f;
+            for (int y = 0; y < je; y++) for (int x = 0; x < je; x++) { int c = (j * je + y) * n + i * je + x; for (int s = 0; s < ARTEN; s++) if (Dichte((Art)s, c) > .03f) w[k] |= (byte)(1 << s); }
+            for (int y = 0; y <= je; y += 2) for (int x = 0; x <= je; x += 2) { float h = T.H[Mathf.Min(T.feld - 1, j * je + y), Mathf.Min(T.feld - 1, i * je + x)]; lo[k] = Mathf.Min(lo[k], h); hi[k] = Mathf.Max(hi[k], h); }
+        } });
+        return (f, w, lo, hi);
+    }
+}
