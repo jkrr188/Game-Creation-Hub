@@ -10,7 +10,7 @@ public class Graskarte
     public const int ARTEN = 6; public const float RASTER = .5f;
 
     // ---------- Stellschrauben ----------
-    const float SAUM_AB = .25f, SAUM_VOLL = 1.1f, SAUM_BIS = 4.5f, SAUM_ENDE = 9; // Meter neben der Bahn: Hier steht das Gras hoch und dicht, weil niemand mäht
+    const float SAUM_AB = .10f, SAUM_VOLL = .8f, SAUM_BIS = 4.5f, SAUM_ENDE = 9; // Meter neben der Bahn: Hier steht das Gras hoch und dicht, weil niemand mäht
     const float STAUB_WEIT = 2.6f;   // Meter, nach denen der Staub auf den Halmen auf ein Drittel gefallen ist
     const float PLATT_BIS = 1.5f;    // direkt daneben liegt das Gras: ausgefahren, überrollt, mit Lehm beworfen
     const float STEIL_AB = .75f, STEIL_BIS = 1.25f; // ab dieser Steigung hält sich kein Gras mehr
@@ -34,10 +34,11 @@ public class Graskarte
             float hang = Weich(.22f, .5f, steil) * (1 - Weich(8, 14, frei)); // Absprungflanken und Rücken der Anlieger
 
             float kurz = grube ? 0 : (.30f + .70f * wiese) * (.55f + .75f * mittel) * (1 - (wald ? .35f : .80f) * Weich(.35f, .8f, baeume));
-            float hoch = grube ? .10f * saum : Mathf.Max(Mathf.Max(saum * (.45f + .9f * fein), hang * (.35f + .8f * fein)), Weich(.50f, .64f, gross * .75f + mittel * .25f)) * (1 - .72f * Weich(.4f, .85f, baeume));
+            float hoch = grube ? .10f * saum : Mathf.Max(Mathf.Max(saum * (.60f + .75f * fein), hang * (.45f + .8f * fein)), Weich(.50f, .64f, gross * .75f + mittel * .25f)) * (1 - .72f * Weich(.4f, .85f, baeume));
             float trocken = grube ? Mathf.Max(.9f * Weich(.52f, .68f, gross * .7f + mittel * .3f) * Weich(1, 4, frei), .45f * saum * Weich(.45f, .7f, mittel))
-                : Mathf.Max(.95f * Weich(.53f, .66f, weitweg * .6f + gross * .25f + mittel * .15f), .60f * saum * Weich(.46f, .64f, mittel)) * (1 - .85f * Weich(.25f, .7f, baeume)) * (wald ? .35f : 1);
-            hoch *= 1 - .55f * Mathf.Clamp01(trocken); kurz *= 1 - .35f * Mathf.Clamp01(trocken);
+                : Mathf.Max(.95f * Weich(.53f, .66f, weitweg * .6f + gross * .25f + mittel * .15f), .60f * saum * Weich(.46f, .64f, mittel)) * (1 - .85f * Weich(.25f, .7f, baeume)) * (wald ? .35f : 1) * (.35f + 1.0f * fein); // immer gemischt, nie eine Fläche aus einem Guss
+            float hoheWiese = plan.HoheWiese(x, z); hoch = Mathf.Max(hoch, .85f * hoheWiese * (.55f + .7f * fein)); trocken = Mathf.Max(trocken, .45f * hoheWiese * Weich(.40f, .62f, mittel));
+            hoch *= 1 - .30f * Mathf.Clamp01(trocken);
             float kraut = grube ? 0 : Mathf.Max(Mathf.Max(waldrand * Weich(.44f, .60f, gross * .5f + mittel * .5f), .55f * saum * Weich(.55f, .68f, mittel)), .5f * Weich(.63f, .72f, gross)) * Weich(.8f, 2, frei) * (wald ? .7f : 1);
             float farn = grube ? 0 : Weich(.12f, .5f, baeume) * (.12f + .95f * Weich(.42f, .60f, gross * .55f + mittel * .45f)) * Weich(.7f, 1.8f, frei);
             float bluete = grube || wald ? 0 : wiese * .75f * Weich(.54f, .70f, N(.06f, 65)) * (1 - trocken) * Weich(1.5f, 4, frei);
@@ -58,7 +59,7 @@ public class Graskarte
         Parallel.For(0, f, j => { for (int i = 0; i < f; i++)
         {
             int k = j * f + i; lo[k] = 1e9f; hi[k] = -1e9f;
-            for (int y = 0; y < je; y++) for (int x = 0; x < je; x++) { int c = (j * je + y) * n + i * je + x; for (int s = 0; s < ARTEN; s++) if (Dichte((Art)s, c) > .03f) w[k] |= (byte)(1 << s); }
+            for (int y = 0; y < je; y++) for (int x = 0; x < je; x++) { int c = (j * je + y) * n + i * je + x; for (int s = 0; s < ARTEN; s++) if (Dichte((Art)s, c) > .09f) w[k] |= (byte)(1 << s); }
             for (int y = 0; y <= je; y += 2) for (int x = 0; x <= je; x += 2) { float h = T.H[Mathf.Min(T.feld - 1, j * je + y), Mathf.Min(T.feld - 1, i * je + x)]; lo[k] = Mathf.Min(lo[k], h); hi[k] = Mathf.Max(hi[k], h); }
         } });
         return (f, w, lo, hi);

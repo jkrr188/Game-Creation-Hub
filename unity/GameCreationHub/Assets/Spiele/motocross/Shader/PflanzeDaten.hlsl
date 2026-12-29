@@ -5,8 +5,8 @@ float4 _MxWind;        // xy = Richtung, z = Stärke (0…1), w = Zeit in Sekund
 float4 _MxGrasFeld;    // xy = Ecke des Geländes, z = 1 / Kantenlänge, w = Punkte der Höhenkarte je Kante
 float4 _MxGrasHub;     // x = tiefster Punkt, y = Höhenspanne, z = Weite der Sicht in Metern, w = Dichte
 float4 _MxGrasDruck;   // xyz = Motorrad, w = Reichweite des Fahrtwinds in Metern (0 = in der Luft)
-float4 _MxGrasStaub;   // rgb = Ton von Staub und Lehm, a = wie stark
-float4 _MxGrasTon;     // rgb = Ton in der Ferne, gleicht das Gras an die Bodenfarbe an
+float4 _MxGrasStaub;   // rgb = mittlere Farbe der losen Erde, a = wie stark sie auf den Halmen liegt
+float4 _MxGrasTon;     // rgb = mittlere Farbe der gemalten Wiese: Dorthin läuft das Gras in der Ferne, sonst sähe man, wo es aufhört
 TEXTURE2D(_MxGrasHoehe);
 TEXTURE2D(_MxGrasMaskeA); // kurz, hoch, trocken, Kraut
 TEXTURE2D(_MxGrasMaskeB); // Farn, Blüten, Staub, niedergedrückt
@@ -45,10 +45,16 @@ float MxBoe(float2 ort)
     return .55 + .45 * sin(laengs * .055 - t * .8 + 1.4 * sin(quer * .041 + t * .17));
 }
 
+// Zeigt eine Normale vom Betrachter weg, rechnet HDRP im Gegenlicht einen Glanz, der jeden Halm weiß macht. Deshalb schaut jede ein wenig herüber
+float3 MxZugewandt(float3 normal, float3 stelleRel) { float3 schau = -normalize(stelleRel + 1e-4); return normalize(normal + schau * max(0, .32 - dot(normal, schau))); }
+
 #ifdef MX_GRAS
 // ---------- Gras ----------
 // uv1 = Wurzel des Büschels im Feld, uv2 = (Zufall, Art), uv3 = von–bis in Metern: So weit ist dieses Büschel in dieser Stufe zu sehen.
 // Jedes Büschel hat eigene Grenzen, deshalb gibt es nirgends eine Linie, an der die Stufe wechselt
+// Mittlere Farbe der Bilder (linear) und Ton in der Nähe je Art: kurz, hoch, trocken, Kraut, Farn, Blüten
+static const float3 MX_MITTEL[6] = { float3(.077, .092, .018), float3(.104, .126, .031), float3(.213, .146, .075), float3(.150, .150, .036), float3(.064, .105, .012), float3(.120, .130, .025) };
+static const float3 MX_TON[6] = { float3(1.55, 1.48, 1.60), float3(1.40, 1.30, 1.20), float3(1.02, 1.24, .92), float3(1.05, 1.05, 1), float3(1.15, 1.10, 1.10), float3(1.1, 1.1, 1) };
 float MxHoehe(float2 ort)
 {
     float2 uv = ((ort - _MxGrasFeld.xy) * _MxGrasFeld.z * (_MxGrasFeld.w - 1) + .5) / _MxGrasFeld.w;
@@ -85,14 +91,16 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float2 stelle = wurzel + lokal.xz;
     float3 rel = float3(wurzelRel.x + lokal.x, GetCameraRelativePositionWS(float3(0, MxHoehe(stelle) - .03, 0)).y + lokal.y, wurzelRel.z + lokal.z);
     input.positionOS = TransformWorldToObject(rel);
-    // Weiches Licht: Halme zeigen fast nach oben, sonst flimmert die Wiese hell und dunkel
-    input.normalOS = normalize(lerp(input.normalOS, float3(0, 1, 0), .72));
+    // Weiches Licht: Halme schauen fast wie der Boden unter ihnen, sonst flimmert die Wiese, und ferne Hänge wären fleckig
+    float3 boden = normalize(float3(MxHoehe(wurzel - float2(1, 0)) - MxHoehe(wurzel + float2(1, 0)), 2, MxHoehe(wurzel - float2(0, 1)) - MxHoehe(wurzel + float2(0, 1))));
+    float3 normal = normalize(lerp(TransformObjectToWorldNormal(input.normalOS), boden, lerp(.72, .97, saturate(ferne * 3))));
+    input.normalOS = TransformWorldToObjectNormal(MxZugewandt(normal, rel));
 
     float fleck = .5 + .25 * sin(wurzel.x * .083 + 1.3 * sin(wurzel.y * .061)) + .25 * sin(wurzel.y * .117 + 1.7 * sin(wurzel.x * .047));
     float3 ton = lerp(float3(.80, .96, .72), float3(1.20, 1.08, .84), saturate(fleck * .7 + zufall2 * .3)) * (.86 + .28 * zufall);
     float staub = b.b * _MxGrasStaub.a * (1 - .45 * saturate(lokal.y * 1.6));
-    ton = lerp(ton, _MxGrasStaub.rgb, staub); ton = lerp(ton, _MxGrasTon.rgb, .75 * smoothstep(.25, .9, ferne));
-    ton *= lerp(lerp(.40, .8, saturate(ferne * 2)), 1, saturate(hoch * gross * 3.2)); // unten im Büschel ist es dunkel
+    int nr = (int)(art + .5); ton *= MX_TON[nr]; ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); ton = lerp(ton, _MxGrasTon.rgb / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne));
+    ton *= lerp(lerp(.42, 1, saturate(ferne * 2.5)), 1, saturate(hoch * gross * 3.2)); // unten im Büschel ist es dunkel
     input.color = float4(ton, 1);
     return input;
 }
@@ -119,6 +127,8 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float2 schau = -normalize(fussRel.xz + 1e-4), seite = (rel.xz - fussRel.xz) / (1.2 + .12 * hoch);
     float3 rund = normalize(float3(seite * .9 + schau * .75, .45).xzy);
     input.normalOS = TransformWorldToObjectNormal(rund);
+#elif defined(_ALPHATEST_ON)
+    input.normalOS = TransformWorldToObjectNormal(MxZugewandt(TransformObjectToWorldNormal(input.normalOS), rel));
 #endif
     float3 ton = lerp(float3(.80, .93, .82), float3(1.16, 1.07, .86), zufall) * (.84 + .32 * zufall2);
     input.color = float4(_MxGrasHub.w > 0 ? ton : 1, 1);

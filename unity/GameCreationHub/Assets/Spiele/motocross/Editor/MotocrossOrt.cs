@@ -24,7 +24,7 @@ public static class MotocrossOrt
         "rep:morgen_dunst", "rep:waldboden", "rep:moos", "rep:schlamm_nass", "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_jung", "rep:totholz", "rep:baumstumpf", "rep:pfuetze_01", "rep:pfuetze_02",
         "rep:farn", "rep:brennnessel", "rep:wurzelstock", "rep:aeste_boden", "rep:bretter_verwittert",
     };
-    public static string[] Fehlt(string id) => (id == "grube" ? GRUBE : id == "wald" ? WALD : id == "freeride" ? MotocrossPark.BRAUCHT : new string[0]).Concat(MotocrossEnduro.BRAUCHT).Concat(MotocrossGras.BRAUCHT).Distinct().Where(x => !RepertoireKatalog.Vorhanden(x)).ToArray();
+    public static string[] Fehlt(string id) => (id == "grube" ? GRUBE : id == "wald" ? WALD : id == "freeride" ? MotocrossPark.BRAUCHT : MotocrossNatur.HEIDE).Concat(MotocrossEnduro.BRAUCHT).Concat(MotocrossGras.BRAUCHT).Distinct().Where(x => !RepertoireKatalog.Vorhanden(x)).ToArray();
 
     // ---------- Farben ----------
     static bool Grube => Strecken.Aktiv == "grube"; static bool Park => Strecken.Aktiv == "freeride";
@@ -131,7 +131,7 @@ public static class MotocrossOrt
     }
 
     // ---------- Pflanzen und Steine ----------
-    static string Ordner => MotocrossBau.Aus + "/Natur";
+    public static string Ordner => MotocrossBau.Aus + "/Natur";
     /// Sichtbare Höhe im Bild (Unitys Maß), bei der ein Ding der Größe g m Meter weit weg ist. 1,5 = QualitySettings.lodBias aus Stimmung.Pipeline, 1,155 = 2 × tan 30°
     static float Hoehe(float g, float m) => g * 1.5f / (1.155f * m);
     /// Umschaltpunkte der Detailstufen in Metern bei 60° Bildwinkel; die letzte Zahl ist das Ende der Sicht. Fallend und unter 1, sonst nimmt Unity die Stufen nicht an

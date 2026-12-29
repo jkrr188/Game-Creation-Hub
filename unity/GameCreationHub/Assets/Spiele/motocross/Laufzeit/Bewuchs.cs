@@ -96,12 +96,51 @@ public class Bewuchs
         if (T.frei)
         {   // Waldstücke um den Hexenwald und Wildwest, am Kammflug und rundum am Rand; Gipfel, Mitte und Tal bleiben offen
             float m = Rausch(x * .0095f, z * .0095f, 3) * .7f + Rausch(x * .034f, z * .034f, 4) * .3f, rand = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) - 430; float G(float a, float b, float r) { float dx = x - a, dz = z - b; return Mathf.Exp(-(dx * dx + dz * dz) / (r * r)); }
-            m += .20f * G(-140, 165, 90) + .24f * G(-375, -270, 120) + .13f * G(240, 340, 80) + .12f * G(330, -40, 90) - .24f * G(-20, 300, 130) - .20f * G(20, 40, 120) - .16f * G(40, -215, 140) + .24f * Weich(-30, 40, rand); return Mathf.Max(Weich(.54f, .62f, m) * .92f, .95f * Trail(x, z));
+            float insel = Insel(x, z, out float licht); m -= .30f * licht;
+            m += .20f * G(-140, 165, 90) + .24f * G(-375, -270, 120) + .13f * G(240, 340, 80) + .12f * G(330, -40, 90) - .24f * G(-20, 300, 130) - .20f * G(20, 40, 120) - .16f * G(40, -215, 140) + .24f * Weich(-30, 40, rand); return Mathf.Max(Mathf.Max(Weich(.54f, .62f, m) * .92f, insel), .95f * Trail(x, z));
         }
         if (T.vorlage.kern is Waldkern) return ImLager(x, z) ? 0 : Mathf.Lerp(.55f, 1, Weich(.30f, .48f, Rausch(x * .021f, z * .021f, 3))); if (T.vorlage.kern != null) return 0;
         float r = Fern(x, z), n = Rausch(x * .011f, z * .011f, 3) * .7f + Rausch(x * .035f, z * .035f, 4) * .3f;
         float west = Waldseite(x); if (ImLager(x, z)) return 0; return Weich(.52f, .64f, n + Mathf.Max(.20f * Weich(12, 70, r), .17f * west)) * Mathf.Lerp(Mathf.Lerp(.34f, .95f, west), 1, Weich(8, 45, r));
     }
+
+    // ---------- Landschaft entlang der Linien im Park ----------
+    /// Alle SCHRITT Meter wechselt neben jeder Linie die Landschaft, links und rechts versetzt: Waldinsel, Buschreihe, Felsnest, Baumgruppe, hohe Wiese.
+    /// Die Orte hängen nur an den Linien selbst. Wird eine Strecke verlegt, zieht ihre Landschaft mit
+    enum Szene { Insel, Hecke, Felsnest, Gruppe, Wiese }
+    struct Fleck { public Szene was; public float x, z, r, sin, cos; }
+    const float SCHRITT = 58, GITTERFELD = 64, NEBEN = 11; // NEBEN = so weit neben der Fahrbahn beginnt der Fleck
+    Dictionary<(int, int), List<Fleck>> flecken;
+    void Landschaft()
+    {
+        flecken = new(); int nr = 0; foreach (var l in T.linien)
+        {
+            nr++; if (l.stil == 'E') continue; int je = Mathf.Max(1, Mathf.RoundToInt(SCHRITT / Strecke.DS)), k = 0, start = (int)(Zahl(nr, 0, 301) * 5); // Enduro-Trails haben schon ihren eigenen Wald
+            for (int i = l.ab + (int)(je * (.3f + .5f * Zahl(nr, 1, 301))); i < l.bis - 6; i += je, k++)
+            {
+                var p = T.pts[i]; float q = Zahl(nr, k, 302); var was = (Szene)((start + k * 2 + (q < .2f ? 1 : 0)) % 5); int seite = k % 2 == 0 ? 1 : -1; // 0, 2, 4, 1, 3: nie zweimal dasselbe hintereinander
+                float r = was switch { Szene.Insel => 17 + 13 * q, Szene.Hecke => 20 + 8 * q, Szene.Felsnest => 9 + 5 * q, Szene.Gruppe => 12 + 6 * q, _ => 22 + 10 * q }, quer = seite * (l.Breite + NEBEN + (was == Szene.Hecke ? 1 : r * .8f));
+                var f = new Fleck { was = was, x = p.x + Mathf.Cos(p.yaw) * quer, z = p.z - Mathf.Sin(p.yaw) * quer, r = r, sin = Mathf.Sin(p.yaw), cos = Mathf.Cos(p.yaw) }; if (!Drin(f.x, f.z, 8)) continue;
+                for (int a = Mathf.FloorToInt((f.x - r - 8) / GITTERFELD); a <= Mathf.FloorToInt((f.x + r + 8) / GITTERFELD); a++) for (int b = Mathf.FloorToInt((f.z - r - 8) / GITTERFELD); b <= Mathf.FloorToInt((f.z + r + 8) / GITTERFELD); b++)
+                { if (!flecken.TryGetValue((a, b), out var o)) flecken[(a, b)] = o = new(); o.Add(f); }
+            }
+        }
+    }
+    /// Wie sehr gehört dieser Punkt zu einem Fleck dieser Sorte? 0…1, mit ausgefranstem Rand
+    float Zu(Szene was, float x, float z)
+    {
+        if (flecken == null || !flecken.TryGetValue((Mathf.FloorToInt(x / GITTERFELD), Mathf.FloorToInt(z / GITTERFELD)), out var l)) return 0; float o = 0, rand = -1;
+        foreach (var f in l)
+        {
+            if (f.was != was) continue; float dx = x - f.x, dz = z - f.z, d = was == Szene.Hecke ? Mathf.Max(Mathf.Abs(dx * f.sin + dz * f.cos) / f.r, Mathf.Abs(dx * f.cos - dz * f.sin) / 2.6f) : Mathf.Sqrt(dx * dx + dz * dz) / f.r; if (d > 1.35f) continue;
+            if (rand < 0) rand = .7f * (Rausch(x * .11f, z * .11f, 303) - .5f); o = Mathf.Max(o, 1 - Weich(.70f, 1.05f, d + rand));
+        }
+        return o;
+    }
+    /// Dichte der Waldinseln; licht = hier bleibt es offen, damit man über die hohe Wiese sieht
+    float Insel(float x, float z, out float licht) { licht = Zu(Szene.Wiese, x, z); return .90f * Zu(Szene.Insel, x, z); }
+    /// Hier steht das Gras hoch: Wiesen neben den Linien des Parks
+    public float HoheWiese(float x, float z) => T.frei ? Zu(Szene.Wiese, x, z) : 0;
 
     /// Wie nah ist ein Enduro-Trail? 1 = bis 10 m neben der Spur, 0 = ab 14 m, neben einer breiteren Linie oder ohne Trails
     float Trail(float x, float z)
@@ -130,7 +169,7 @@ public class Bewuchs
     public Bewuchs(Strecke t)
     {
         T = t; trails = T.frei && T.linien.Any(l => l.stil == 'E'); ax = T.pts.Min(p => p.x); bx = T.pts.Max(p => p.x); az = T.pts.Min(p => p.z); bz = T.pts.Max(p => p.z);
-        stuecke = Kulissenplan.Alle(T, this); if (T.vorlage.kern is Grubenkern g) Grube(g); else if (T.vorlage.kern is Waldkern) Waldkessel(); else if (T.vorlage.kern is Parkkern p) Park(p); else Heide();
+        if (T.vorlage.kern is Parkkern) Landschaft(); stuecke = Kulissenplan.Alle(T, this); if (T.vorlage.kern is Grubenkern g) Grube(g); else if (T.vorlage.kern is Waldkern) Waldkessel(); else if (T.vorlage.kern is Parkkern p) Park(p); else Heide();
         Raeumen(); if (T.vorlage.kern != null) Freimachen();
     }
     /// Darf hier etwas Großes stehen? frei = Meter neben der Fahrbahn. Nicht im Auslauf der Kurven, nicht im Fahrerlager, nicht in der Wand
@@ -152,7 +191,8 @@ public class Bewuchs
         Streue(1, 5.2f, AUSSEN, (x, z, frei, i, j) =>
         {
             float w = Wald(x, z), q = Zahl(i, j, 11); if (frei < FREI || ImLager(x, z)) return null; bool jung = w < .55f || frei < 14; if (q > w * .72f * Mathf.Lerp(1, .30f, Weich(150, 300, Fern(x, z))) + .006f) return null; // vereinzelt auch auf der Wiese; weit draußen dünner, dort zeigt der Boden schon Wipfel
-            float v = Zahl(i, j, 12); return new Pflanze { art = Art.Fichte, form = jung ? v < .4f ? 2 : v < .75f ? 3 : 1 : v < .5f ? 0 : v < .9f ? 1 : 2, groesse = .78f + .45f * Zahl(i, j, 13), weit = Fern(x, z) > 190 };
+            float v = Zahl(i, j, 12); return new Pflanze { art = Art.Fichte, form = jung ? v < .25f ? 2 : v < .45f ? 3 : v < .72f ? 5 : v < .92f ? 1 : 6 : v < .30f ? 0 : v < .55f ? 1 : v < .72f ? 4 : v < .84f ? 6 : v < .94f ? 5 : 2, // 0–3 eigene Fichten, 4 Kiefer, 5 und 6 mittlere Fichten
+                groesse = .78f + .45f * Zahl(i, j, 13), weit = Fern(x, z) > 190 };
         });
         Streue(2, 9, 0, (x, z, frei, i, j) =>
         {
@@ -161,28 +201,41 @@ public class Bewuchs
         });
         Streue(3, 3.4f, 0, (x, z, frei, i, j) => { float w = Wald(x, z); if (frei < 3.5f || Zahl(i, j, 31) > .03f + .4f * w) return null; return new Pflanze { art = Art.Farn, form = (int)(Zahl(i, j, 32) * 4), groesse = .9f + .8f * Zahl(i, j, 33) }; });
         Streue(4, 26, 0, (x, z, frei, i, j) => { float w = Wald(x, z); if (frei < FREI || Zahl(i, j, 41) > .5f * w) return null; bool st = Zahl(i, j, 42) < .4f; return new Pflanze { art = st ? Art.Stamm : Art.Stumpf, groesse = (st ? .9f : .45f) + .4f * Zahl(i, j, 43) }; });
+        // Waldrand: Büsche und Jungfichten vor den Stämmen, Äste und Wurzelteller am Boden. Büsche und Äste geben nach
+        Streue(5, 4.4f, 0, (x, z, frei, i, j) => { if (frei < 6 || ImLager(x, z)) return null; float w = Wald(x, z), saum = Weich(.03f, .2f, w) * (1 - Weich(.5f, .9f, w)); if (Zahl(i, j, 151) > .010f + .10f * Weich(.58f, .70f, Rausch(x * .02f, z * .02f, 15)) + .34f * saum) return null; return new Pflanze { art = Art.Busch, form = (int)(Zahl(i, j, 152) * 6), groesse = .5f + .6f * Zahl(i, j, 153) }; });
+        Streue(9, 5, 0, (x, z, frei, i, j) => frei < 3 || ImLager(x, z) || Zahl(i, j, 181) > .30f * Wald(x, z) ? null : new Pflanze { art = Art.Ast, form = (int)(Zahl(i, j, 182) * 3), groesse = .8f + .7f * Zahl(i, j, 183) });
+        Streue(7, 19, 0, (x, z, frei, i, j) => frei < FREI || ImLager(x, z) || Zahl(i, j, 171) > .28f * Wald(x, z) ? null : new Pflanze { art = Art.Wurzel, groesse = .5f + .35f * Zahl(i, j, 172) });
     }
     // ---------- Freeride-Park ----------
-    /// Bergwald in Stücken, dazwischen offene Wiese mit einzelnen alten Bäumen. form der Bäume: 0–3 Fichten wie in der Heide, 4–6 hohe Fichten, 7 Kiefer. Büsche: Laub und Jungwuchs im Wechsel. An den Enduro-Trails dichter Wald, siehe Trailwald
+    /// Bergwald in Stücken, dazwischen offene Wiese mit einzelnen alten Bäumen. form der Bäume: 0–3 Fichten wie in der Heide, 4–6 hohe Fichten, 7 Kiefer, 8 und 9 mittlere Fichten, 10 und 11 Laubbäume (nur weit weg von der Bahn).
+    /// Büsche: 0–3 dunkles Laub, 4 und 5 Jungfichten, 6 und 7 heller Laubbusch. Baumgruppen, Hecken und Felsnester kommen aus Landschaft(). An den Enduro-Trails dichter Wald, siehe Trailwald
     void Park(Parkkern g)
     {
         // Auf Naturpfaden dürfen die Stämme näher heran
         float Frei(float x, float z, float frei) { int n = T.nah[T.Zelle(x, z)]; return frei > 900 || n < 0 || T.LinieBei(n).stil != 'N' ? frei : frei + 3; }
         Streue(1, 6.4f, AUSSEN, (x, z, frei, i, j) =>
         {
-            float rand = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) - 512, w = Wald(x, z), q = Zahl(i, j, 11); bool drin = rand < -2; if (q > w * .70f * Mathf.Lerp(1, .32f, Weich(60, 220, rand)) + .010f) return null; if (drin && (Frei(x, z, frei) < 9.5f || g.Gesperrt(x, z))) return null;
+            float rand = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) - 512, w = Wald(x, z), q = Zahl(i, j, 11); bool drin = rand < -2; float gruppe = drin ? Zu(Szene.Gruppe, x, z) : 0; if (q > w * .70f * Mathf.Lerp(1, .32f, Weich(60, 220, rand)) + .010f + .20f * gruppe) return null; if (drin && (Frei(x, z, frei) < 9.5f || g.Gesperrt(x, z))) return null;
             float v = Zahl(i, j, 12); bool nadel = Rausch(x * .012f, z * .012f, 17) + .25f * (Zahl(i, j, 14) - .5f) > (rand > -90 ? .40f : .53f), saum = frei < 14 || w < .5f && w > .05f, solo = w <= .05f;
-            int form = solo ? v < .8f ? 4 + (int)(v / .27f) : 1 : nadel ? saum ? v < .6f ? 2 : 3 : v < .5f ? 0 : 1 : v < (saum ? .6f : .35f) ? 7 : 4 + (int)((v - .34f) / .221f); return new Pflanze { art = Art.Fichte, form = form, groesse = (form > 3 ? .72f : .80f) + .40f * Zahl(i, j, 13), weit = rand > 90 };
+            int form = solo ? v < .8f ? 4 + (int)(v / .27f) : 1 : nadel ? saum ? v < .6f ? 2 : 3 : v < .5f ? 0 : 1 : v < (saum ? .6f : .35f) ? 7 : 4 + (int)((v - .34f) / .221f);
+            float u = Zahl(i, j, 15); if (form is 1 or 3 or 5 && u < .55f) form = 8 + (int)(u * 3.6f); // mittlere Fichten lockern die Höhen auf
+            if (drin && frei > 900 && u > (gruppe > .2f || solo ? .45f : saum ? .72f : .93f)) form = u > .85f ? 11 : 10; // Laub an den Rändern und in den Gruppen
+            return new Pflanze { art = Art.Fichte, form = form, groesse = (form > 7 ? .85f : form > 3 ? .72f : .80f) + .40f * Zahl(i, j, 13), weit = rand > 90 };
         });
         Streue(2, 9.5f, 0, (x, z, frei, i, j) =>
         {
-            float hang = Mathf.Max(Mathf.Abs(T.Sicht(x + 2, z) - T.Sicht(x - 2, z)), Mathf.Abs(T.Sicht(x, z + 2) - T.Sicht(x, z - 2))) / 4; if (frei < 8 || Zahl(i, j, 21) > .012f + .20f * Weich(.58f, .72f, Rausch(x * .018f, z * .018f, 5)) + .16f * Weich(.28f, .6f, hang) || g.Gesperrt(x, z)) return null;
+            float hang = Mathf.Max(Mathf.Abs(T.Sicht(x + 2, z) - T.Sicht(x - 2, z)), Mathf.Abs(T.Sicht(x, z + 2) - T.Sicht(x, z - 2))) / 4; if (frei < 8 || Zahl(i, j, 21) > .012f + .20f * Weich(.58f, .72f, Rausch(x * .018f, z * .018f, 5)) + .24f * Weich(.28f, .6f, hang) || g.Gesperrt(x, z)) return null;
             float k = Zahl(i, j, 23); return new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 22) * 13), groesse = .35f + 1.4f * k * k * k };
         });
         Streue(3, 3.4f, 0, (x, z, frei, i, j) => frei < .8f || Zahl(i, j, 31) > .42f * Wald(x, z) + .36f * Trail(x, z) || frei < 1.6f && Trail(x, z) <= 0 || g.Blank(x, z) > .2f ? null : new Pflanze { art = Art.Farn, form = (int)(Zahl(i, j, 32) * 4), groesse = .9f + .8f * Zahl(i, j, 33) });
         Streue(4, 22, 0, (x, z, frei, i, j) => { if (frei < 9 || Zahl(i, j, 41) > .6f * Wald(x, z) || g.Gesperrt(x, z)) return null; bool st = Zahl(i, j, 42) < .5f; return new Pflanze { art = st ? Art.Stamm : Art.Stumpf, groesse = (st ? .9f : .45f) + .4f * Zahl(i, j, 43) }; });
+        // Felsnester: ein paar große Brocken, dazwischen kleine
+        Streue(13, 3.2f, 0, (x, z, frei, i, j) => { if (frei < 8.5f || Zahl(i, j, 241) > .42f * Zu(Szene.Felsnest, x, z) || g.Gesperrt(x, z)) return null; float k = Zahl(i, j, 243); return new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 242) * 13), groesse = .26f + 1.25f * k * k * k }; });
+        // Hecken: dicht, unten Laub, darüber einzelne Jungfichten. Dazu Äste und Wurzelteller am Boden der Waldstücke
+        Streue(14, 2.1f, 0, (x, z, frei, i, j) => { if (frei < 6 || Zahl(i, j, 251) > .62f * Zu(Szene.Hecke, x, z) + .10f * Zu(Szene.Felsnest, x, z) || g.Blank(x, z) > .1f) return null; float v = Zahl(i, j, 252); return new Pflanze { art = Art.Busch, form = v < .12f ? 4 : v < .2f ? 5 : v < .55f && frei > 8 ? v < .38f ? 6 : 7 : (int)(v * 3.99f), groesse = .55f + .55f * Zahl(i, j, 253) }; });
+        Streue(15, 5, 0, (x, z, frei, i, j) => { if (frei < 3 || Zahl(i, j, 261) > .32f * Wald(x, z) || Trail(x, z) > 0 || g.Blank(x, z) > .2f) return null; return new Pflanze { art = Art.Ast, form = (int)(Zahl(i, j, 262) * 3), groesse = .7f + .7f * Zahl(i, j, 263) }; });
         // Büsche am Waldrand und in Hecken: Sie geben nach, man darf hindurch
-        Streue(5, 6, 0, (x, z, frei, i, j) => { float w = Wald(x, z), saum = Weich(.04f, .25f, w) * (1 - Weich(.45f, .85f, w)); return frei < 5 || Zahl(i, j, 151) > .015f + .16f * Weich(.56f, .68f, Rausch(x * .02f, z * .02f, 15)) + .5f * saum || g.Blank(x, z) > .1f ? null : new Pflanze { art = Art.Busch, form = (int)(Zahl(i, j, 152) * 6), groesse = .55f + .6f * Zahl(i, j, 153) }; });
+        Streue(5, 6, 0, (x, z, frei, i, j) => { float w = Wald(x, z), saum = Weich(.04f, .25f, w) * (1 - Weich(.45f, .85f, w)); return frei < 5 || Zahl(i, j, 151) > .015f + .16f * Weich(.56f, .68f, Rausch(x * .02f, z * .02f, 15)) + .5f * saum || g.Blank(x, z) > .1f ? null : new Pflanze { art = Art.Busch, form = (int)(Zahl(i, j, 152) * (frei > 8 ? 8 : 6)), groesse = .55f + .6f * Zahl(i, j, 153) }; });
         if (trails) Trailwald(g);
     }
     /// Dichter Wald links und rechts der Enduro-Trails. Direkt an der Spur nur hohe Bäume mit freiem Stamm, sonst hingen die Zweige ins Bild; das Jungholz steht dahinter

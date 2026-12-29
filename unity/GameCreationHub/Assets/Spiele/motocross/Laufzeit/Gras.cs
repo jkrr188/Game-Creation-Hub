@@ -18,7 +18,6 @@ public class Gras : MonoBehaviour
     const float SICHT = 150;                       // Meter, dahinter ist nur noch Bodenfarbe
     const float WIND = .55f, WIND_RICHTUNG = 235;  // Stärke 0…1; Grad, woher er weht (wie auf der Wetterkarte)
     const float FAHRTWIND = 2.1f, HOEHE_AB = 1.4f; // Meter neben dem Motorrad; ab so viel Luft unter den Rädern wirkt er nicht mehr
-    static readonly Color STAUBTON = new(1.30f, 1.02f, .80f, .75f), FERNTON = new(.92f, .98f, .80f);
 
     // ---------- Vom Bau eingetragen ----------
     public Schicht[] schichten;
@@ -28,7 +27,7 @@ public class Gras : MonoBehaviour
     public int zahl;              // kleine Felder je Kante
     public byte[] waechst;        // je kleinem Feld ein Bit je Art
     public float[] unten, oben;   // Gelände je kleinem Feld
-    public Color staub = STAUBTON;
+    public Color staub = new(.24f, .165f, .10f, .7f), fern = new(.18f, .20f, .062f); // mittlere Farbe der losen Erde (a = wie dick sie auf den Halmen liegt) und der gemalten Wiese, linear
 
     public const float KLEIN = 8; public const int BUENDEL = 4; // große Felder sind 4 × 4 kleine
     /// Folgt der Fahrtwind; trägt Natur ein
@@ -56,7 +55,7 @@ public class Gras : MonoBehaviour
         {
             int k = j * zahl + i, g = j / BUENDEL * gross + i / BUENDEL; waechstGross[g] |= waechst[k]; untenGross[g] = Mathf.Min(untenGross[g], unten[k]); obenGross[g] = Mathf.Max(obenGross[g], oben[k]);
         }
-        Shader.SetGlobalTexture(ID_HOEHE, hoehe); Shader.SetGlobalTexture(ID_A, maskeA); Shader.SetGlobalTexture(ID_B, maskeB); Shader.SetGlobalVector(ID_FELD, new(feld.x, feld.y, 1 / feld.z, feld.w)); Shader.SetGlobalVector(ID_TON, FERNTON);
+        Shader.SetGlobalTexture(ID_HOEHE, hoehe); Shader.SetGlobalTexture(ID_A, maskeA); Shader.SetGlobalTexture(ID_B, maskeB); Shader.SetGlobalVector(ID_FELD, new(feld.x, feld.y, 1 / feld.z, feld.w)); Shader.SetGlobalVector(ID_TON, new(fern.r, fern.g, fern.b, 1));
     }
     /// Ohne Gras und Wind steht alles still, auch die Bäume der nächsten Szene
     void OnDisable() { Shader.SetGlobalVector(ID_WIND, default); Shader.SetGlobalVector(ID_HUB, default); }
