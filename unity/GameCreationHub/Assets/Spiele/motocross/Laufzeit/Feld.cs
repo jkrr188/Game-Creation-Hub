@@ -52,7 +52,7 @@ public partial class Feld
     public Feld(Strecke T, MotorradWerte w, Fahrwerk spieler, int anzahl, int stufe, int runden = 0)
     {
         this.T = T; zuschlag = Zuschlag(T.id); this.spieler = spieler; this.runden = runden; Stufe = KOENNEN[Mathf.Clamp(stufe, 0, 2)]; anzahl = Mathf.Clamp(anzahl, 0, FAHRER.Length); float frei = Baumfrei();
-        for (int i = 0; i < anzahl; i++) alle.Add(new Rivale(this, FAHRER[i], i, new Fahrwerk(T, w) { baeume = spieler.baeume, baumFrei = frei }));
+        for (int i = 0; i < anzahl; i++) alle.Add(new Rivale(this, FAHRER[i], i, new Fahrwerk(T, w) { baeume = spieler.baeume, baumFrei = frei, relief = spieler.relief }));
         mit = new Mitfahrer[anzahl + 1]; zahl = anzahl + 1; Neustart();
     }
     /// Kleinster Abstand eines Hindernisses zur Streckenmitte: Näher dran muss kein Gegner nach Bäumen suchen

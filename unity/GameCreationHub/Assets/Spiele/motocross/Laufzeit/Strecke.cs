@@ -14,18 +14,22 @@ using UnityEngine;
     public float[] gaenge = { 0, 10, 16, 23, 30, 37, 48 };
     /// Gasannahme · Bremswirkung ohne Gas · wie leicht das Vorderrad steigt · wie leicht das Heck mit Gas ausbricht
     public float ansprechen = 1, motorbremse = 1, wheelie = 1, heck = 1;
+    /// Schwungmasse: klein = dreht sofort hoch und bricht giftig aus, groß = zieht ruhig durch, hebt beim Loslassen der Kupplung das Vorderrad
+    public float schwung = 1;
+    /// Fahrhilfe am Controller: 1 = geführt wie auf der Tastatur, 0 = gar keine
+    public float hilfe = .35f;
     /// Vor Sprüngen sanft auf das geplante Tempo ziehen: Die Sprünge passen sonst nur zum 450er
     public bool sprunghilfe;
     /// Wie viel Aufprall die Federung schluckt · wie gutmütig das Bike Fehler verzeiht. sturzhaerte (oben) ist der Regler: 0 = kaum Stürze, 2 = jeder Fehler zählt
     public float federweg = 1, standfest = 1;
     public MotorradWerte Kopie() => (MotorradWerte)MemberwiseClone();
     static float Weich(float a, float b, float q) { float t = Mathf.Clamp01((q - a) / (b - a)); return t * t * (3 - 2 * t); }
-    /// Kraft je nach Drehzahl und Tempo. Viertakt gleichmäßig · Zweitakt unten zäh, dann schlägt die Resonanz zu · Elektro sofort alles, oben weniger
+    /// Kraft je nach Drehzahl und Tempo. Viertakt voll aus der Mitte, ganz oben etwas weniger · Zweitakt unten zäh, dann schlägt die Resonanz zu · Elektro sofort alles, oben weniger
     public float Kraft(float drehzahl, float v) => motor switch
     {
         MotorArt.Zweitakt => Mathf.Lerp(.60f, 1.32f, Weich(.70f, .85f, drehzahl)) * (1 - .22f * Weich(.95f, 1, drehzahl)),
         MotorArt.Elektro => Mathf.Lerp(1.6f, .86f, Weich(5, 27, Mathf.Abs(v))),
-        _ => 1,
+        _ => Mathf.Lerp(.90f, 1.05f, Weich(.28f, .60f, drehzahl)) * (1 - .08f * Weich(.90f, 1, drehzahl)),
     };
     /// Längsbeschleunigung: Gasstellung bestimmt Kraft und Endtempo, dazu Hangabtrieb, Luft- und Rollwiderstand (auch für die Streckenplanung)
     public float Zug(float v, float g, float neigung, float top, float rollen, float kraft = 1) => Mathf.Max(-3 * motorbremse, leistung * kraft * 175 / gewicht * (g - v / top)) - schwerkraft * Mathf.Sin(neigung) - v * Mathf.Abs(v) * .001f - Mathf.Clamp(v, -1, 1) * rollen;
