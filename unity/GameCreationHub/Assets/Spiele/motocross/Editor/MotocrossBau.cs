@@ -104,7 +104,7 @@ public static class MotocrossBau
     static void Spur(Transform w)
     {
         if (Park) { MotocrossPark.Spur(w, T); return; } const int Q = 24; int n = T.N; float dreh = Mathf.Round(T.L / 8) / n; var v = new Vector3[(n + 1) * (Q + 1)]; var u = new Vector2[v.Length]; var t = new List<int>();
-        for (int i = 0; i <= n; i++) for (int k = 0; k <= Q; k++) { float q = (k / (float)Q - .5f) * 2 * T.W, a = i * Mathf.PI * 2 / n; var o = T.pts[i % n]; var p = new Vector3(o.x + Mathf.Cos(o.yaw) * q, 0, o.z - Mathf.Sin(o.yaw) * q); p.y = T.Sicht(p.x, p.z) + .05f; int c = i * (Q + 1) + k; v[c] = p; float zug = .55f * (Bewuchs.Rausch(o.s * .085f, q * .22f + 40, 9) - .5f) + .22f * (Bewuchs.Rausch(o.s * .21f, q * .3f + 90, 9) - .5f), naht = Mathf.Clamp01(Mathf.Min(i, n - i) / 20f); u[c] = new(i * dreh, q / 12 + .5f + (zug * naht * 1.6f + .40f * Mathf.Sin(a * 13) + .25f * Mathf.Sin(a * 31 + 1)) / 12); if (i < n && k < Q) t.AddRange(new[] { c, c + Q + 1, c + 1, c + 1, c + Q + 1, c + Q + 2 }); }
+        for (int i = 0; i <= n; i++) for (int k = 0; k <= Q; k++) { float q = (k / (float)Q - .5f) * 2 * T.halb[i % n], a = i * Mathf.PI * 2 / n; var o = T.pts[i % n]; var p = new Vector3(o.x + Mathf.Cos(o.yaw) * q, 0, o.z - Mathf.Sin(o.yaw) * q); p.y = T.Sicht(p.x, p.z) + .05f; int c = i * (Q + 1) + k; v[c] = p; float zug = .55f * (Bewuchs.Rausch(o.s * .085f, q * .22f + 40, 9) - .5f) + .22f * (Bewuchs.Rausch(o.s * .21f, q * .3f + 90, 9) - .5f), naht = Mathf.Clamp01(Mathf.Min(i, n - i) / 20f); u[c] = new(i * dreh, q / 12 + .5f + (zug * naht * 1.6f + .40f * Mathf.Sin(a * 13) + .25f * Mathf.Sin(a * 31 + 1)) / 12); if (i < n && k < Q) t.AddRange(new[] { c, c + Q + 1, c + 1, c + 1, c + Q + 1, c + Q + 2 }); }
         var m = new Mesh { name = "Spur", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; m.SetVertices(v); m.SetUVs(0, u); m.SetTriangles(t, 0); m.RecalculateNormals(); if (m.normals.Average(x => x.y) < 0) { t.Reverse(); m.SetTriangles(t, 0); m.RecalculateNormals(); } m.RecalculateTangents(); m.RecalculateUVDistributionMetrics(); var r = Ding("Spur", w, Lege(m), new[] { "spur" }).GetComponent<MeshRenderer>(); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
     /// Hügelland um das Gelände herum bis 1,8 km: innen Wiese unter echten Bäumen, dahinter Wald als Wipfelfläche
@@ -179,7 +179,7 @@ public static class MotocrossBau
                 for (int i = ab; i < bis + (rund ? 1 : 0); i += 2)
                 {
                     var o = T.pts[i < bis ? i : ab];
-                    float q = seite * (breite + .3f), x = o.x + Mathf.Cos(o.yaw) * q, z = o.z - Mathf.Sin(o.yaw) * q;
+                    float q = seite * (T.HalbBei(i < bis ? i : ab) + .3f), x = o.x + Mathf.Cos(o.yaw) * q, z = o.z - Mathf.Sin(o.yaw) * q;
                     punkte.Add(new(x, T.Sicht(x, z), z));
                 }
                 if (rund) punkte.Add(punkte[0]);

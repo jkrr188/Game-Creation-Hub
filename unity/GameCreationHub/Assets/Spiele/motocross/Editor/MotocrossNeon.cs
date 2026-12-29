@@ -49,11 +49,5 @@ public static class MotocrossNeon
         return punkte;
     }
     /// Halbe Breite der Fahrbahn an dieser Stelle; im Park hat jede Linie ihre eigene
-    static float Halb(Strecke T, float s)
-    {
-        if (!T.frei) return T.W;
-        int i = T.Index(s);
-        foreach (var l in T.linien) if (i >= l.ab && i < l.bis) return l.Breite;
-        return T.W;
-    }
+    static float Halb(Strecke T, float s) => T.Halb(s);
 }
