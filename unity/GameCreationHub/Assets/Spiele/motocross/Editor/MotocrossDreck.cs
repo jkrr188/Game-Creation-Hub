@@ -129,7 +129,7 @@ public static class MotocrossDreck
         if (geht)
         {
             var krume = Stoffe.Tex(Bilder + "krume.png", linear: true, klemmen: true, strom: false);
-            var (k, kr) = Anlage(o.transform, "Erdschwarm", Dreck.SCHWARM, 1, Stoff("erdschwarm", krume, w.schwarm, 1, .12f, 2.6f, .18f, false));
+            var (k, kr) = Anlage(o.transform, "Erdschwarm", Dreck.SCHWARM, 1, Stoff("erdschwarm", krume, w.schwarm, 1, .12f, 1.3f, .18f, false));
             d.schwarm = k;
             h = k.main;
             h.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);

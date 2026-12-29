@@ -17,6 +17,8 @@ public class Dreck : MonoBehaviour
     const float VIEL = 1, SCHWARM_JE = 3.5f, STAUB_VOLL = 34;
     /// Gegner werfen so viel weniger und nur bis zu dieser Entfernung
     const float GEGNER = .35f, GEGNER_WEIT = 45, GEGNER_STAUB_WEIT = 90;
+    /// Stollen graben: So viel zählt der Schlupf (höchstens so viel m/s dazu) und so viel je m/s² Schub am Boden. Schub bestimmt den Start, Schlupf die Kurve und den Gasstoß
+    const float GRABEN = 2.6f, GRABEN_BIS = 3, GRABEN_SCHUB = .35f;
     /// Größe einer Staubwolke beim Entstehen und Lebensdauer (Sekunden). Sie wächst danach auf etwa das Dreifache
     const float WOLKE_AB = 1.1f, WOLKE_BIS = 1.9f, STEHT_AB = 3.2f, STEHT_BIS = 5.5f;
     const float HINTEN = .74f, WEIT = 11, HOCH = 3.2f; // Achse vor und hinter der Mitte, halbe Kantenlänge des Kastens mit Schwebstaub
@@ -62,12 +64,14 @@ public class Dreck : MonoBehaviour
     static float Untergrund(Strecke T, float x, float z) => Mathf.Lerp(.05f, 1, Mathf.Clamp01(T.erde[T.Zelle(x, z)] * 1.4f - .2f));
 
     // ---------- Was die Räder mit dem Boden machen ----------
-    /// So viel schneller als der Boden läuft der Hinterreifen (m/s): viel beim Anfahren, bei Tempo bleibt ein kleiner Rest, Gasstoß in der Kurve dreht durch
+    /// So viel schneller (+) oder beim Bremsen langsamer (−) als der Boden läuft der Hinterreifen, gemessen am Fahrwerk (m/s). In der Luft 0
+    static float Schlupf(Fahrwerk b) => b.radH.boden ? (b.radH.drehzahl * Motorrad.RAD - b.tempo) * (b.tempo < 0 ? -1 : 1) : 0;
+    /// Wie stark das Rad gräbt (m/s): Stollen reißen schon bei wenig Schlupf viel Erde los, und je kräftiger das Rad schiebt, desto mehr
     public static float Ueberdreht(Fahrwerk b)
     {
-        float v = Mathf.Abs(b.tempo), kraft = b.B.Kraft(b.drehzahl, b.tempo) * b.B.leistung / 23f;
-        if (b.Schaltet) kraft *= .25f;
-        return b.gas * b.gas * kraft * (Mathf.Lerp(8, 2.4f, v / 25) + 7 * Mathf.Clamp01((b.schlupf - .05f) / .3f));
+        if (!b.radH.boden) return 0;
+        float s = Mathf.Max(0, Schlupf(b));
+        return Mathf.Min(s * GRABEN, s + GRABEN_BIS) + GRABEN_SCHUB * Mathf.Max(0, b.schubJetzt) * Mathf.Clamp01(b.gas * 2);
     }
     /// Seitlich schrubbt das Heck so schnell über den Boden (m/s): vom Rutschen und schon vorher von der Seitenkraft in der Kurve
     static float Quer(Fahrwerk b) => Mathf.Abs(b.tempo * Mathf.Sin(b.schlupf)) + .11f * Mathf.Min(20, Mathf.Abs(b.quer));
@@ -76,7 +80,7 @@ public class Dreck : MonoBehaviour
     float Hinterrad(Spur s, Fahrwerk f, Vector3 ort, float yaw, float kipp, float viel, float dt)
     {
         var T = f.T;
-        float v = Mathf.Abs(f.tempo), ueber = Ueberdreht(f), quer = Quer(f), blockiert = f.brems * v * .45f;
+        float v = Mathf.Abs(f.tempo), ueber = Ueberdreht(f), quer = Quer(f), blockiert = Mathf.Max(0, -Schlupf(f));
         float felge = Mathf.Max(0, v + ueber - blockiert), reibt = Mathf.Sqrt((ueber - blockiert) * (ueber - blockiert) + quer * quer);
         float lose = Untergrund(T, ort.x, ort.z), locker = f.relief != null ? Mathf.Max(.35f, f.relief.Locker(ort.x, ort.z)) : .6f;
         float stueck = Erdwurf.Klumpen(reibt, locker) * (.75f + v * .035f) * lose * viel * VIEL * menge; // schnell unterwegs reißt jeder Stollen auf mehr Weg Erde los
