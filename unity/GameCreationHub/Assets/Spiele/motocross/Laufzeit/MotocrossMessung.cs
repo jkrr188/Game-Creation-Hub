@@ -153,8 +153,11 @@ public partial class Motocross
         System.Action OhneSchatten(IEnumerable<GameObject> was)
         {
             var l = was.SelectMany(o => o.GetComponentsInChildren<Renderer>()).Where(r => r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.On).ToList();
+            // Bäume werfen ihren Schatten über eigene, sonst unsichtbare Netze
+            var nur = was.SelectMany(o => o.GetComponentsInChildren<Renderer>()).Where(r => r.enabled && r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly).ToList();
             foreach (var r in l) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            return () => { foreach (var r in l) if (r) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; };
+            foreach (var r in nur) r.enabled = false;
+            return () => { foreach (var r in l) if (r) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; foreach (var r in nur) if (r) r.enabled = true; };
         }
         bool Heisst(GameObject o, params string[] w) => w.Any(x => o.name.StartsWith(x, System.StringComparison.OrdinalIgnoreCase)) && o.GetComponentInParent<Natur>();
         var licht = FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.shadows != LightShadows.None).ToList();
@@ -162,6 +165,7 @@ public partial class Motocross
         var teile = new List<(string name, System.Func<System.Action> weg)>
         {
             ("alle Schatten", () => { foreach (var l in licht) l.shadows = LightShadows.None; return () => { foreach (var l in licht) l.shadows = LightShadows.Soft; }; }),
+            ("Schatten der Fahrbahn", () => { var n = FindFirstObjectByType<BodenNetz>(); return n ? OhneSchatten(new[] { n.gameObject }) : null; }),
             ("Schatten der Pflanzen", () => natur ? OhneSchatten(new[] { natur.gameObject }) : null),
             ("Schattenweite 60 m", () => Aus("w60")), ("Schattenkarte 2048", () => Aus("s2048")),
             ("Nebel mit Tiefe", () => Aus("nebel")), ("Umgebungslicht (SSGI)", () => Aus("gi")), ("Spiegelungen (SSR)", () => Aus("spiegel")), ("Kontaktschatten", () => Aus("kontakt")),
