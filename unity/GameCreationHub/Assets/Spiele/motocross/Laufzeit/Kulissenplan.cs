@@ -8,7 +8,7 @@ using UnityEngine;
 /// Gebaut wird es von Editor/MotocrossSteinbruch.cs und Editor/MotocrossWaldbau.cs, fest gemacht von Bewuchs.Hindernisse().
 public static class Kulissenplan
 {
-    public enum Ding { Brecher, Bagger, Radlader, Kipper, Container, Buero, Transporter, Bannerwand, Halde, Huette, Holzstapel, Traktor }
+    public enum Ding { Brecher, Bagger, Radlader, Kipper, Container, Buero, Transporter, Bannerwand, Halde, Huette, Holzstapel, Traktor, Wegweiser, Feuerstelle }
 
     /// ort = Mitte auf dem tiefsten Boden unter dem Grundriss, breit und lang = halbe Maße quer und längs, sockel = so weit fällt der Boden darunter höchstens ab
     public struct Stueck { public Ding was; public int nr; public Vector3 ort; public float yaw, breit, lang, hoch, sockel; }
@@ -101,7 +101,7 @@ public static class Kulissenplan
     public static List<Stueck> Alle(Strecke T, Bewuchs plan)
     {
         var o = new Suche(T, plan);
-        if (T.vorlage.kern is Grubenkern) Grube(T, o); else if (T.vorlage.kern is Waldkern) Wald(T, o); else if (!T.frei) Heide(T, o);
+        if (T.vorlage.kern is Grubenkern) Grube(T, o); else if (T.vorlage.kern is Waldkern) Wald(T, o); else if (T.frei) Gipfel(T, o); else Heide(T, o);
         return o.alle;
     }
 
@@ -282,6 +282,17 @@ public static class Kulissenplan
     }
 
     // ---------- Waldkessel ----------
+    /// Startplatz am Gipfel des Parks: Wegweiser und Feuerstelle (x, z)
+    public static readonly Vector2 WEGWEISER = new(-34.5f, 361), FEUER = new(-9, 377);
+    /// Berghütte mit Blick auf die Startrampe, daneben Brennholz
+    static void Gipfel(Strecke T, Suche o)
+    {
+        o.Hin(Ding.Huette, 0, -3, 366, -75, 4.2f, 3.8f, 5.2f, 5, 1.9f, 16);
+        // Als Stücke gemeldet, damit dort nichts wächst und man nicht hindurchfährt. Gebaut werden sie in Editor/MotocrossHolz.cs
+        void Fest(Ding was, Vector2 p, float r, float hoch) => o.Belege(new[] { new Stueck { was = was, ort = new(p.x, T.Sicht(p.x, p.y), p.y), breit = r, lang = r, hoch = hoch } });
+        Fest(Ding.Wegweiser, WEGWEISER, .25f, 3.6f); Fest(Ding.Feuerstelle, FEUER, 2.3f, .7f);
+        o.Hin(Ding.Holzstapel, 0, -8, 386, 40, 1.6f, 3.1f, 1.9f, 4, 1.3f, 16);
+    }
     static void Wald(Strecke T, Suche o)
     {
         // Blockhütte auf der Lichtung am Fahrerlager, eine zweite im Wald hinter der großen Schneise

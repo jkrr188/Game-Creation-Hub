@@ -21,16 +21,16 @@ public static class MotocrossEnduro
 
     public static void Bauen(Transform welt, Strecke T)
     {
-        var liste = T.teile.Where(f => f.art is "stamm" or "wurzeln" or "steine").ToList(); bool tore = T.frei && T.linien != null; if (liste.Count == 0 && !tore) return;
+        var liste = T.teile.Where(f => f.art is "stamm" or "wurzeln" or "steine" or "stufen").ToList(); bool tore = T.frei && T.linien != null; if (liste.Count == 0 && !tore) return;
         Rindenstoffe(); var e = MotocrossBau.Leer("Enduro", welt); int nr = 0; Brocken[] blank = null, moos = null;
         foreach (var f in liste)
         {
             nr++; var z = new Zufall(700 + nr); var r = new Rahmen(T, f);
-            if (f.art == "steine") { blank ??= Lade("rep:fels_trocken", 170, new(1.16f, 1.13f, 1.08f)); moos ??= Lade("rep:fels_moos_klein", 110, new(.86f, .85f, .80f)); Steine(MotocrossBau.Leer("Steine " + f.name, e), T, f, r, z, blank, moos); continue; }
+            if (f.art is "steine" or "stufen") { blank ??= Lade("rep:fels_trocken", 170, new(1.16f, 1.13f, 1.08f)); moos ??= Lade("rep:fels_moos_klein", 110, new(.86f, .85f, .80f)); var g = MotocrossBau.Leer("Steine " + f.name, e); if (f.art == "steine") Steine(g, T, f, r, z, blank, moos); else Stufen(g, T, f, r, z, blank); Flanke(g, T, r, z, moos); continue; }
             var N = new Netz(); N.Push(Matrix4x4.Translate(-r.mitte)); if (f.art == "stamm") for (int k = 0; k < f.n; k++) Stamm(N, T, f, r, (k + .5f) * f.welle, z, nr * 10 + k); else Wurzeln(N, T, f, r, z, nr * 50); N.Pop();
             Stell(N, f.name, e, r.mitte);
         }
-        if (tore) Tore(e, T); Debug.Log($"ENDURO {T.id}: {liste.Count(f => f.art == "stamm")} × Stämme, {liste.Count(f => f.art == "wurzeln")} × Wurzeln, {liste.Count(f => f.art == "steine")} × Steine");
+        if (tore) Tore(e, T); Debug.Log($"ENDURO {T.id}: {liste.Count(f => f.art == "stamm")} × Stämme, {liste.Count(f => f.art == "wurzeln")} × Wurzeln, {liste.Count(f => f.art == "steine")} × Steine, {liste.Count(f => f.art == "stufen")} × Felsstufen");
     }
     static void Stell(Netz N, string name, Transform e, Vector3 ort) { if (N.Ecken == 0) return; var m = N.AlsMesh(name, out var stoffe); m.RecalculateUVDistributionMetrics(); MotocrossBau.Ding(name, e, MotocrossBau.Lege(m), stoffe, ort); }
 
@@ -180,6 +180,30 @@ public static class MotocrossEnduro
             }
         }
         Lege(Mathf.Min(100, Mathf.RoundToInt(flaeche * .42f)), .30f, .85f, .72f, true); Lege(Mathf.Min(170, Mathf.RoundToInt(flaeche * 1.1f)), .16f, .42f, .8f, false);
+    }
+
+    /// Stein der Breite breit bei (q, u): Sein höchster Punkt schaut genau so weit aus dem Boden
+    static void Stein(Transform e, Strecke T, Rahmen R, Brocken b, float q, float u, float breit, float flach, float yaw, float schaut)
+    {
+        float g = breit / b.breit; var ort = R.Boden(q, u); var lage = Matrix4x4.TRS(new Vector3(ort.x, 0, ort.z), Quaternion.Euler(0, yaw, 0), new Vector3(g, g * flach, g)); float hoch = -1e9f; foreach (var p in b.punkte) { var w = lage.MultiplyPoint3x4(p); hoch = Mathf.Max(hoch, w.y - T.Sicht(w.x, w.z)); }
+        ort.y = schaut - hoch; HubSzenenBau.Setze("Stein", b.vorlage, ort, yaw, g, e).transform.localScale = new Vector3(g, g * flach, g);
+    }
+    /// Felsstufen: Platten in einer Reihe quer über den Trail, genau auf der Kante der Stufe. In der Spur nur knapp höher als der Boden, daneben kantiger
+    static void Stufen(Transform e, Strecke T, Hindernis f, Rahmen R, Zufall z, Brocken[] blank)
+    {
+        for (int k = 0; k < f.n; k++) foreach (float hinten in new[] { 0f, .62f })
+        {
+            float kante = (k + (f.hinab ? 1 : 0)) * f.welle + (f.hinab ? -.55f - hinten : .55f + hinten); if (kante < .1f || kante > R.lang - .1f) continue;
+            for (float q = -R.breit - .7f; q < R.breit + .7f;)
+            {
+                float breit = z.Z(.55f, 1.05f); bool neben = Mathf.Abs(q + breit * .4f) > R.breit + .2f; if (hinten == 0 || z.Ja(.6f)) Stein(e, T, R, z.Aus(blank), q + breit * .4f, kante + z.Z(-.10f, .10f), breit, z.Z(.55f, .85f), z.Z(0, 360), neben ? z.Z(.14f, .30f) : z.Z(.035f, .07f)); q += breit * .74f;
+            }
+        }
+    }
+    /// Bemooste Brocken dicht neben der Spur: Sie machen die Stelle schmal, ohne im Weg zu liegen
+    static void Flanke(Transform e, Strecke T, Rahmen R, Zufall z, Brocken[] moos)
+    {
+        foreach (int s in new[] { -1, 1 }) for (float u = z.Z(.3f, 2); u < R.lang; u += z.Z(1.7f, 4.2f)) { float breit = z.Z(.6f, 1.25f), q = s * (R.breit + .45f + breit / 2 + z.Z(0, .5f)); var p = R.Boden(q, u); if (T.lat[T.Zelle(p.x, p.z)] < T.W + .45f + breit * .4f) continue; Stein(e, T, R, z.Aus(moos), q, u, breit, z.Z(.8f, 1.1f), z.Z(0, 360), breit * z.Z(.32f, .5f)); }
     }
 
     // ---------- Tore der Events ----------

@@ -315,7 +315,7 @@ public sealed class Rillenplan
     {
         var b = bahnen[nr]; int n = b.bis - b.ab; var pts = T.pts;
         for (int i = b.ab; i < b.bis; i++) welche[i] = (byte)nr;
-        float[] kr = new float[n], kurve = new float[n], sprung = new float[n], bremse = new float[n], land = new float[n], hart = new float[n], zug0 = new float[n], sandW = new float[n];
+        float[] kr = new float[n], kurve = new float[n], sprung = new float[n], bremse = new float[n], land = new float[n], hart = new float[n], holz = new float[n], zug0 = new float[n], sandW = new float[n];
         for (int i = 0; i < n; i++) kr[i] = pts[b.ab + i].k;
         kr = Glatt(Glatt(kr, 9, b.rund), 9, b.rund);
         for (int i = 0; i < n; i++) kurve[i] = Mathf.Sign(kr[i]) * Weich(.004f, .026f, Mathf.Abs(kr[i]));
@@ -340,13 +340,14 @@ public sealed class Rillenplan
             if (f.art == "sprung")
             {
                 Trage(sprung, Mathf.Min(-1, f.rampe - 9), f.rampe + .5f, 1); Trage(zug0, -9, f.rampe + 3, 1);
+                if (f.holz) { Trage(hart, 0, f.rampe, 1); Trage(holz, 0, f.rampe, 1); }
                 Trage(land, f.rampe + f.luecke + .15f * f.hang, f.rampe + f.luecke + f.hang * .95f, 1);
             }
-            else Trage(f.art == "sand" ? sandW : hart, 0, f.ende - f.s, f.art == "sand" ? .55f : f.Hart ? 1 : .45f);
+            else { if (f.Bretter) Trage(holz, 0, f.ende - f.s, 1); Trage(f.art == "sand" ? sandW : hart, 0, f.ende - f.s, f.art == "sand" ? .55f : f.Hart || f.Bretter ? 1 : .45f); }
         }
         var sprungW = Glatt(sprung, 7, b.rund); zug0 = Glatt(Glatt(zug0, 9, b.rund), 7, b.rund); // die Rillen sortieren sich schon vor der Rampe, sonst hätten sie dort einen Knick
         sandW = Glatt(sandW, 5, b.rund); for (int i = 0; i < n; i++) sand[b.ab + i] = Mathf.Max(sandW[i], b.trail ? 0 : .15f * Mathf.Abs(kurve[i])); // Sandstück: tief und locker. In Kurven liegt lose Erde zwischen den Rillen
-        var landW = Glatt(land, 5, b.rund); hart = Glatt(hart, 3, b.rund);
+        var landW = Glatt(land, 5, b.rund); hart = Glatt(hart, 3, b.rund); holz = Glatt(holz, 3, b.rund); // auf Brettern gibt es keine Rillen
         var q = new float[n]; var d = new float[n]; var w = new float[n]; var links = new float[n]; var fest = new float[n];
         for (int r = 0; r < R; r++)
         {
@@ -381,7 +382,7 @@ public sealed class Rillenplan
                 float t0 = Mathf.Lerp(gerade, bogen, ak) + .030f * bremse[i] * (1 - ak) * Da(.48f - mehr, .05f, 110);
                 t0 = Mathf.Lerp(t0, T_ABSPRUNG[r] * (.08f + .97f * Mathf.Max(.6f * haupt, Da(.52f - mehr, .017f, 150))), sp);
                 t0 = Mathf.Lerp(t0, t0 * .5f, landW[i] * .8f);
-                d[i] = t0 * (1 - .55f * hart[i]) * laune * art.tief;
+                d[i] = t0 * (1 - .55f * hart[i]) * (1 - .9f * holz[i]) * laune * art.tief;
                 // Flache Hauptlinien sind breit ausgefahren, tiefe Rillen schmal, und jede wechselt ihre Breite
                 w[i] = Mathf.Lerp(.24f + .30f * Weich(.32f, .72f, Rausch(s * .06f, saum + 120, 68)), .19f + .13f * Weich(.35f, .75f, Rausch(s * .07f, saum + 120, 68)), Mathf.Max(ak, sp)) + .06f * landW[i];
                 w[i] = Mathf.Lerp(w[i], .23f, .8f * klar); fest[i] = klar;

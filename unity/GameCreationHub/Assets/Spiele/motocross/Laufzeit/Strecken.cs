@@ -30,7 +30,7 @@ public class Linie
     public string name;
     /// F = Flow (blau) · S = Sprünge (rot) · G = große Sprünge (schwarz) · N = Naturpfad (grün) · E = Enduro-Trail (orange)
     public char stil;
-    /// Nur Enduro: Reihenfolge der Hindernisse auf den Geraden, z. B. „wurzeln,stamm,steine“
+    /// Reihenfolge der Hindernisse auf den Geraden, z. B. „wurzeln,stamm,steine“. Bei Enduro immer, sonst nur für Linien mit eigenem Gesicht
     public string thema;
     /// Geschlossene Runde. Nur die erste Linie ist eine
     public bool rund;
@@ -43,9 +43,9 @@ public class Linie
     /// Schwierigkeit wie im Bikepark: Grün, Blau, Rot. Schwarz ist auf der dunklen Karte und in der Anzeige weiß
     public Color Farbe => stil switch { 'N' => new Color(.36f, .80f, .38f), 'F' => new Color(.30f, .62f, 1), 'S' => new Color(1, .30f, .22f), 'E' => new Color(1, .58f, .12f), _ => new Color(.97f, .96f, .93f) };
     /// Halbe Breite der Fahrbahn
-    public float Breite => stil switch { 'G' => 3.7f, 'S' => 3.3f, 'F' => 2.9f, 'E' => 1.5f, _ => 1.9f };
+    public float Breite => stil switch { 'G' => 3.7f, 'S' => 3.3f, 'F' => 2.9f, 'E' => 1.25f, _ => 1.9f };
     /// So breit läuft die Fahrbahn ins Gelände aus: Trails und Naturpfade liegen wie eingegraben zwischen Böschungen, die großen Linien offen
-    public float Saum => stil switch { 'G' => 13, 'S' => 11, 'F' => 9, 'E' => 3.6f, _ => 7.6f };
+    public float Saum => stil switch { 'G' => 13, 'S' => 11, 'F' => 9, 'E' => 3.85f, _ => 7.6f };
     /// Hohlweg: so tief gräbt sich die Linie stellenweise ein (Meter)
     public float Hohl => stil switch { 'E' => 1.1f, 'N' => 1.5f, 'F' => 1.2f, 'S' => .6f, _ => 0 };
     /// Schwung: so weit pendelt die Linie auf langen Geraden zur Seite (Meter), und so lang ist ein Bogen
@@ -57,6 +57,7 @@ public class Linie
         'G' => new[] { (16f, 3f, 3.5f), (15f, 2.6f, 3f), (13f, 2.1f, 2.6f), (11f, 1.5f, 2f), (10f, 1.1f, 1.6f) },
         'S' => new[] { (13f, 2.1f, 2.6f), (12f, 1.7f, 2.2f), (10f, 1.2f, 1.8f), (9f, .9f, 1.4f) },
         'F' => new[] { (11f, 1.5f, 2f), (9f, 1.2f, 1.6f), (7f, .9f, 1.2f), (6f, .6f, .9f), (5f, .45f, .65f) },
+        _ when thema != null => new[] { (7f, .9f, 1.2f), (6f, .6f, .9f), (5f, .45f, .7f), (4f, .38f, .35f) }, // auf kurzen Geraden wenigstens ein Holzkicker
         _ => new[] { (7f, .9f, 1.2f), (6f, .6f, .9f), (5f, .45f, .7f) },
     };
     /// Soll das nr-te Hindernis dieser Linie aus Wellen bestehen?
