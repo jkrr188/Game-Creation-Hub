@@ -104,7 +104,7 @@ namespace Mx
         {
             Form("tafel", new Rect(r.x + 2, r.y + 4, r.width, r.height), Color.black.Mit(.35f * grund.a));
             Form("tafel", r, grund);
-            float gross = r.height * (zahl.Length > 2 ? .44f : zahl.Length > 2 ? .38f : zahl.Length > 1 ? .56f : .70f);
+            float gross = r.height * (zahl.Length > 2 ? .44f : zahl.Length > 1 ? .56f : .70f);
             Zeichner.Text(r.center.x, r.y + r.height * .47f, zahl, gross, schrift, Schnitt.Fett, Rand.Mitte, false, r.width * .8f);
         }
         public static void Stern(Rect r, Color c)

@@ -61,9 +61,33 @@ public static class MotocrossFahrer
             }
             g.flatter = knochen["Flatter" + l] = Leer("Flatter" + l, o);
         }
+        Verlaengere(modell.netze[modell.Hol("Ego-Arme").netz], modell.knochen.Select(i => modell.knoten[i].name).ToArray());
         var r = Haengen(modell, "Ego-Arme", o, modell.knochen.Select(i => knochen[modell.knoten[i].name]).ToArray(), false);
         r.enabled = false;
         return r;
+    }
+
+    /// Der Ärmel hört an der Schulter auf. Im vollen Whip schaut die Kamera genau dorthin, deshalb läuft er gerade weiter, bis er sicher hinter ihr liegt
+    static void Verlaengere(Mesh m, string[] knochen)
+    {
+        const float AB = .10f, MAL = 5;
+        var v = m.vertices;
+        var g = m.boneWeights;
+        var binde = m.bindposes;
+        int n = 0;
+        for (int i = 0; i < v.Length; i++)
+        {
+            int k = g[i].boneIndex0;
+            if (!knochen[k].StartsWith("Oberarm")) continue;
+            var q = binde[k].MultiplyPoint3x4(v[i]); // im Raum des Oberarms: Schulter bei 0, Ellbogen bei +y
+            if (q.y > AB) continue;
+            q.y = AB + (q.y - AB) * MAL;
+            v[i] = binde[k].inverse.MultiplyPoint3x4(q);
+            n++;
+        }
+        m.vertices = v;
+        m.RecalculateBounds();
+        Debug.Log($"EGO Ärmel verlängert: {n} Ecken");
     }
 
     /// Panzer, Nackenschutz und Rucksack hängen starr an der Brust. Aus, bis ein Outfit sie trägt
