@@ -39,6 +39,22 @@ Schattentakt flackert nicht messbar: 24 Bilder hintereinander, mittlere Änderun
 
 Helligkeit im Bild „strecke“ (0 bis 255, Runde 4): 1 % / 50 % / 99 % / reines Weiß. Heide 13 / 95 / 250 / 1,1 % (Runde 2: 7,9 % Weiß), Wald 31 / 94 / 245 / 0 %, Grube 36 / 137 / 233 / 0 %, Freeride 23 / 122 / 193 / 0 %.
 
+## Runde 5 (Endstand: Fichtenfarbe, neuer Waldhimmel, Wiese, Pfützen in Senken, feinere Baumschatten)
+2560×1440 ohne Fenster, „Ausgewogen“ fest, 60 s:
+
+| Strecke | Mittel | langsamstes 1 % | längstes Bild | Grafikspeicher |
+|---|---|---|---|---|
+| Waldheide | 93,4 | 64,8 | 26,8 ms | 3,0 GB |
+| Freeride | 101,0 | 70,3 | 19,7 ms | 3,2 GB |
+
+Reines Weiß ist in allen gemessenen Bildern 0,0 %. Wald und Grube wurden mit Runde 5 nicht neu gemessen, Vollbild steht noch aus.
+
+- Fichten waren nah blauschwarz: Der Nadelton war linear gerechnet, die Materialfarbe ist sRGB (`.gamma` in `MotocrossGras.cs`).
+- Sägezahn im Schatten naher Bäume (Park, Holzweg): Netz „Schatten“ mit 170 Büscheln und Kern 6 × 4, jetzt 480 und 16 × 7 (`Schattennetz.cs`, `MotocrossNatur.cs`).
+- Probelauf ohne Fenster (`-batchmode … -probe`): Karriere (Rennen, K.o., Geist, Sturmfront) und eine Minute Freeride ohne Fehler. Menü und Streckenwechsel prüft er nur im Fenster.
+- Häuserkampf (Mission 1) baut und sieht aus wie vorher.
+- Noch offen: Baumschatten im Anlieger des Waldkessels sind noch spitz, die Ärmel in der Ego-Sicht haben fransige dunkle Flecken.
+
 ## Was an der langsamsten Stelle kostet (ms weniger, wenn der Teil fehlt)
 | | Heide 1000 m | Freeride 1100 m | Grube 625 m | Waldkessel 775 m |
 |---|---|---|---|---|
@@ -57,7 +73,7 @@ Helligkeit im Bild „strecke“ (0 bis 255, Runde 4): 1 % / 50 % / 99 % / reine
 - Wurzeln hingen frei über den Rillen: folgen jetzt dem Relief (`MotocrossEnduro.cs`, `Rahmen.Rille`).
 - Gras, Zuschauer und Klumpen fehlten auf Bildern ohne Fenster.
 
-## Noch hässlich
+## Noch hässlich (Stand Runde 1, das meiste ist seit Runde 4 behoben)
 - Stiefel: weiß mit harten braunen Flecken.
 - Laubbäume im Freeride-Park haben aus der Nähe Riesenblätter.
 - Rillen im Waldkessel sind gleichmäßig und glänzen stark.

@@ -340,7 +340,7 @@ public partial class Motocross
         Druck(Key.R);
         yield return new WaitForSeconds(.2f);
         Druck();
-        Pruef("Taste R setzt zurück (Abstand zur Mitte m)", T.lat[T.Zelle(b.x, b.z)] < 2, T.lat[T.Zelle(b.x, b.z)]);
+        Pruef("Taste R setzt zurück (Abstand zur Mitte m)", T.frei || Mathf.Abs(T.lat[T.Zelle(b.x, b.z)]) < 2, T.lat[T.Zelle(b.x, b.z)]); // im Park spult R zurück, wo auch immer man fuhr
         yield return Tipp(Key.F2);
         Pruef("F2 öffnet Regler", regler, regler ? 1 : 0);
         yield return new WaitForSeconds(.2f);
