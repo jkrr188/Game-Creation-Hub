@@ -30,7 +30,7 @@ public static class MotocrossGras
         new() { rep = "rep:farn", art = Graskarte.Art.Farn, groesse = 1.35f, schatten = 4, ton = Color.white, stufen = new[] { S(2, 8.5f, .9f), S(3, 70, .7f, 1.15f) } },
         new() { rep = "rep:loewenzahn", art = Graskarte.Art.Bluete, groesse = 1.1f, ton = Color.white, stufen = new[] { S(2, 7, .6f), S(3, 26, .6f) } },
     };
-    const float GLANZ = .38f, DURCHLICHT = .6f;
+    const float GLANZ = .38f, DURCHLICHT = .4f;
 
     // ---------- Shader mit Wind ----------
     static bool? geht;
@@ -44,11 +44,19 @@ public static class MotocrossGras
             geht = gut; return gut;
         }
     }
+    /// Nadeln sind dunkel und fast grau: Fichte linear etwa .040/.060/.025, Kiefer .062/.076/.037. Die Bilder sind doppelt so hell und haben nur ein Fünftel Blau (gemessen: Fichte .055/.086/.017, Kiefer .082/.095/.035,
+    /// eigene Fichten der Heide .079/.104/.030). Der Ton gleicht genau das aus und ersetzt den der Vorlage. Durchlicht haben Nadeln keins: Es malte den ganzen Baum gelbgrün, und mit Durchlicht rechnet HDRP grauen Glanz dazu
+    static Color? Nadelton(Material m)
+    {
+        string bild = m.HasProperty("_BaseColorMap") && m.GetTexture("_BaseColorMap") is { } t ? t.name : ""; bool karte = bild.EndsWith("_karte"); if (!bild.Contains("kiefer") && !bild.Contains("fichte") || !karte && !bild.Contains("zweige")) return null;
+        if (karte) return Color.white; // schon beim Fotografieren gefärbt, dort bleibt der Stamm braun (unity/werkzeuge/baumkarten/backe.cjs)
+        return bild.Contains("kiefer") ? new(.76f, .80f, 1.05f) : bild.Contains("_farbe") ? new(.70f, .70f, 1.08f) : new(.74f, .70f, 1.45f);
+    }
     /// Kopie eines fertigen Lit-Materials für Motocross/Pflanze. HDRP prüft nur seine eigenen Shader, deshalb erst als Lit fertig machen, dann wechseln
     public static Material Windig(Material alt, string art = null)
     {
         if (!Geht || !alt || alt.shader.name != "HDRP/Lit") return alt; string name = alt.name + (art == null ? "_wind" : "_" + art.ToLowerInvariant()); if (Stoffe.Gibt(name)) return Stoffe.Hol(name);
-        var m = Stoffe.Neu(name, "HDRP/Lit"); m.CopyPropertiesFromMaterial(alt); m.SetFloat("_SupportDecals", 0); if (art == "MX_GRAS") m.SetFloat("_TransmissionMask", DURCHLICHT); Stoffe.Fertig(m); m.enableInstancing = true;
+        var m = Stoffe.Neu(name, "HDRP/Lit"); m.CopyPropertiesFromMaterial(alt); m.SetFloat("_SupportDecals", 0); if (Nadelton(alt) is { } nadel) { m.SetColor("_BaseColor", nadel); m.SetFloat("_TransmissionEnable", 0); m.SetFloat("_MaterialID", 1); } if (art == "MX_GRAS") m.SetFloat("_TransmissionMask", DURCHLICHT); Stoffe.Fertig(m); m.enableInstancing = true;
         var schluessel = m.shaderKeywords; int reihe = m.renderQueue; string marke = m.GetTag("RenderType", false); m.shader = Shader.Find("Motocross/Pflanze"); m.shaderKeywords = art == null ? schluessel : schluessel.Append(art).ToArray(); m.renderQueue = reihe; if (marke != "") m.SetOverrideTag("RenderType", marke);
         EditorUtility.SetDirty(m); return m;
     }
