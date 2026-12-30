@@ -33,7 +33,7 @@ public class BodenNetz : MonoBehaviour
     public static readonly VertexAttributeDescriptor[] FORMAT =
     {
         new(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new(VertexAttribute.Normal, VertexAttributeFormat.SNorm16, 4), new(VertexAttribute.Tangent, VertexAttributeFormat.SNorm8, 4),
-        new(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4), new(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2),
+        new(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4), new(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new(VertexAttribute.TexCoord1, VertexAttributeFormat.UNorm16, 2),
     };
     public const MeshUpdateFlags STILL = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontResetBoneBounds | MeshUpdateFlags.DontRecalculateBounds;
 
