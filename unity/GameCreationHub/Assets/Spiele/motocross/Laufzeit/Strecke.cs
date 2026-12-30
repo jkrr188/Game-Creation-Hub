@@ -22,6 +22,13 @@ using UnityEngine;
     public bool sprunghilfe;
     /// Wie viel Aufprall die Federung schluckt · wie gutmütig das Bike Fehler verzeiht. sturzhaerte (oben) ist der Regler: 0 = kaum Stürze, 2 = jeder Fehler zählt
     public float federweg = 1, standfest = 1;
+    // ---- Umbauten aus der Werkstatt (Mx.Tuning), 1 = Serie ----
+    /// Kraft bei niedriger und hoher Drehzahl · wie viel Bremse das Vorderrad verträgt, bevor es blockiert
+    public float unten = 1, oben = 1, blockiert = 1;
+    /// Wie hart Stämme, Steine und Wurzeln durchkommen · wie schnell das Schlingern aufhört · bis zu diesem Tempo prallt man an gestreiften Stämmen ab (m/s)
+    public float schlaege = 1, ruhe = 1, schutz;
+    /// Reifen: Halt in loser Erde, auf fester Erde, im Matsch, auf Holz und Stein · zusätzlicher Rollwiderstand auf festem Boden (m/s²)
+    public float haltSand = 1, haltFest = 1, haltMatsch = 1, haltFels = 1, walk;
     public MotorradWerte Kopie() => (MotorradWerte)MemberwiseClone();
     static float Weich(float a, float b, float q) { float t = Mathf.Clamp01((q - a) / (b - a)); return t * t * (3 - 2 * t); }
     /// Kraft je nach Drehzahl und Tempo. Viertakt voll aus der Mitte, ganz oben etwas weniger · Zweitakt unten zäh, dann schlägt die Resonanz zu · Elektro sofort alles, oben weniger

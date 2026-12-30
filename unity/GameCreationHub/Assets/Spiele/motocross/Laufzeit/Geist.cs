@@ -13,10 +13,12 @@ namespace Mx
         int schritte, zeiger;
         /// Fahrzeit bis ins Ziel, 0 = noch keine
         public float zeit;
+        /// Womit er gefahren ist (Aufbau.AlsText), leer = unbekannt
+        public string aufbau = "";
         public bool Da => zeit > 0 && bahn.Count > 20;
         public int Zahl => bahn.Count;
 
-        public void Leeren() { bahn.Clear(); schritte = zeiger = 0; zeit = 0; }
+        public void Leeren() { bahn.Clear(); schritte = zeiger = 0; zeit = 0; aufbau = ""; }
         /// Von vorn abspielen
         public void Neustart() => zeiger = 0;
 
@@ -63,6 +65,7 @@ namespace Mx
             w.Write(zeit);
             w.Write(bahn.Count);
             foreach (var l in bahn) foreach (float v in l) w.Write(v);
+            w.Write(aufbau ?? ""); // steht hinten: Ältere Fassungen lesen die Datei weiter, und ältere Dateien hören hier einfach auf
         }
         /// Fehlt die Datei oder passt sie nicht, kommt ein leerer Geist zurück
         public static Geist Lade(string datei, float laenge)
@@ -82,9 +85,10 @@ namespace Mx
                     for (int k = 0; k < BREITE; k++) l[k] = r.ReadSingle();
                     g.bahn.Add(l);
                 }
+                if (r.BaseStream.Position < r.BaseStream.Length) g.aufbau = r.ReadString();
                 g.zeit = zeit;
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { g.Leeren(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException) { g.Leeren(); }
             return g;
         }
     }
