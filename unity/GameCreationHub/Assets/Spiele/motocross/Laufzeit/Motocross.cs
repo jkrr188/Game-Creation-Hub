@@ -118,6 +118,8 @@ public partial class Motocross : MonoBehaviour
     partial void ZeigeBike(Bike x, Aufbau a);
     partial void ZeigeOutfit(Outfit o);
     partial void ZeigeGarage(float dt);
+    /// Produktlicht um das Bike in Menü und Werkstatt (Werkstattlicht.cs), beim Fahren aus
+    partial void ZeigeWerkstattlicht(bool an, float dt);
     partial void VerlasseGarage();
     partial void ZeigeQualm(bool ego);
     partial void Geparkt();
@@ -560,6 +562,7 @@ public partial class Motocross : MonoBehaviour
         inGarage = garage;
         if (garage) ZeigeGarage(dt);
         else if (imMenue) ZeichneMenue(dt);
+        ZeigeWerkstattlicht(garage || imMenue, dt);
         if (garage || imMenue) return;
         if (halt) { UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0); ZeigeNeu(); return; }
         neuZeigen = false; // beim Fahren baut sich das Bild ohnehin neu auf, die nächste Pause soll nicht springen
