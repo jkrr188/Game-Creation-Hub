@@ -68,7 +68,26 @@ public partial class Fahrwerk
     /// Kleine Löcher, die man nicht sieht. Auf der Fahrbahn mit Relief übernimmt das Relief fast alles
     float RauBei(float a, float b, bool auf) => rau <= 0 ? 0 : rau * Strecke.Rau(a, b) * (relief == null ? RAU_GLATT : auf ? RAU_RELIEF : RAU_WIESE);
 
-    void LiesErde(bool auf)
+    /// Reifen auf diesem Boden: Halt gegenüber der Serie und zusätzlicher Rollwiderstand
+    float stollen = 1, walkt, lenkt = 1;
+    void LiesErde(bool auf) { Erde(auf); Stollen(); }
+    void Stollen()
+    {
+        stollen = lenkt = 1; walkt = 0; if (B.haltSand == 1 && B.haltFest == 1 && B.haltMatsch == 1 && B.haltFels == 1 && B.walk == 0) return;
+        float lose = K((erde.locker - .28f) / .40f, 0, 1) * K(.45f + erde.nass * 2.6f, 0, 1) /* trocken gebacken ist auch lose Erde hart */, matsch = K((erde.nass - .45f) / .30f, 0, 1); walkt = B.walk * (1 - lose) * (1 - .5f * matsch);
+        // Auf einem Enduro-Weg liegen überall Wurzeln und Steine, nicht nur an den großen Hindernissen
+        float erde1 = Mathf.Lerp(Mathf.Lerp(B.haltFest, B.haltSand, lose), B.haltMatsch, matsch); stollen = hartBei != null ? B.haltFels : Mathf.Lerp(erde1, B.haltFels, enge * .45f);
+        lenkt = 1 + (stollen - 1) * .6f; // das Vorderrad beißt genauso besser oder schlechter
+    }
+    /// Mit Handschutz: Einen Stamm, den man nur streift, schiebt es einen zur Seite, statt einen abzuwerfen. true = vorbei
+    bool Gestreift(Vector4 b)
+    {
+        if (B.schutz <= 0 || aufstehen || !boden || tempo <= 5.5f) return false; float ax = x - b.x, az = z - b.z, l = Mathf.Max(.01f, Mathf.Sqrt(ax * ax + az * az)); ax /= l; az /= l;
+        float hinein = -(Mathf.Sin(hd) * ax + Mathf.Cos(hd) * az) * tempo; if (hinein > B.schutz) return false;
+        x = b.x + ax * (b.w + .03f); z = b.z + az * (b.w + .03f); if (hinein <= 0) return true;
+        float seite = Mathf.Sign(Mathf.Cos(hd) * ax - Mathf.Sin(hd) * az); hd += seite * (hinein / tempo + .03f); yaw += seite * hinein / tempo * .7f; tempo *= 1 - .05f * hinein; Schlag?.Invoke("stamm", .3f + .08f * hinein); Wackeln(.15f + .06f * hinein, -seite); return true;
+    }
+    void Erde(bool auf)
     {
         bool sand = auf && Bei(s)?.art == "sand";
         querV = 0; if (relief == null || !auf) { erde = new Erdreich { locker = sand ? 1 : auf ? .4f : .55f, nass = .3f }; return; }
@@ -79,7 +98,7 @@ public partial class Fahrwerk
     /// Schub am Boden: Motor und Hinterbremse über das Hinterrad, Vorderbremse über das Vorderrad, jedes nur so weit, wie es Last und Halt hat
     float Traktion(Steuer e, float top, float kraft, float bremsV, float bremsH)
     {
-        float v = tempo, haft = Mathf.Lerp(1, erde.Halt, 1 - .6f * hilfe), grund = B.grip * haft * (hartBei != null ? .85f : 1), limit = B.gaenge[Mathf.Min(gang, B.gaenge.Length - 1)] * 1.05f;
+        float v = tempo, haft = Mathf.Lerp(1, erde.Halt, 1 - .6f * hilfe), grund = B.grip * haft * stollen * (hartBei != null ? .85f : 1), limit = B.gaenge[Mathf.Min(gang, B.gaenge.Length - 1)] * 1.05f;
         float voll = B.leistung * kraft * 175 / B.gewicht, motor, frei;
         float fasst = Fasst; if (fasst <= 0) motor = frei = 0;
         else
@@ -92,9 +111,9 @@ public partial class Fahrwerk
         }
         // Reibungskreis: Was die Kurve braucht, fehlt beim Gas und beim Bremsen
         float seitlich = Mathf.Clamp01(Mathf.Abs(quer) / Mathf.Max(1, B.grip * Mathf.Max(.3f, last))), kreis = Mathf.Lerp(Mathf.Sqrt(1 - .75f * seitlich * seitlich), 1, hilfe > .9f ? 1 : hilfe * .5f), druck = Mathf.Clamp01(last * 1.3f);
-        float gH = grund * Mathf.Lerp(HAFT_TASTEN, HAFT_SIM, Frei / .65f) * ladH * kreis, gV = grund * HAFT_VORN * ladV * Mathf.Sqrt(kreis);
+        float gH = grund * Mathf.Lerp(HAFT_TASTEN, HAFT_SIM, Frei / .65f) * ladH * kreis, gV = grund * HAFT_VORN * B.blockiert * ladV * Mathf.Sqrt(kreis);
         // Fahrhilfe: Mit der Tastatur kommt fast alles an, was der Motor gibt. Am Controller nur, was der Boden hält
-        gH = Mathf.Max(gH, FUEHRUNG * hilfe * druck * Mathf.Max(Mathf.Abs(frei), bremsH * 1.4f)); gV = Mathf.Max(gV, FUEHRUNG_BREMSE * hilfe * druck * bremsV);
+        gH = Mathf.Max(gH, FUEHRUNG * Mathf.Min(1, stollen) * hilfe * druck * Mathf.Max(Mathf.Abs(frei), bremsH * 1.4f)); gV = Mathf.Max(gV, FUEHRUNG_BREMSE * hilfe * druck * bremsV);
         float uebersetzt = 20 / B.gaenge[gang], traegeH = .05f + (fasst <= 0 ? 0 : fasst * .05f * B.schwung * Mathf.Clamp(uebersetzt * uebersetzt, .3f, 3));
         int teile = Einfach ? 1 : 4;
         float a = Reifen.Rad(ref umfH, v, motor - bremsH, Mathf.Max(.2f, gH), traegeH, bremsH > 0, DT, teile);
@@ -225,7 +244,7 @@ public partial class Fahrwerk
 
         // Durchgeschlagen (Landungen meldet Landen selbst)
         wuchtRuhe -= DT; anschlagRuhe -= DT; float an = feder.anschlag; feder.anschlag = 0; if (an > 1.2f && anschlagRuhe <= 0) { anschlagRuhe = .3f; Schlag?.Invoke("federung", K(.12f + an * .1f, 0, .8f)); if (hilfe < .9f && an > 2.6f) Wackeln(K(.12f + an * .06f * B.sturzhaerte / B.standfest, 0, .6f), lenk); }
-        if (relief != null && auf)
+        if (relief != null && auf && spuren)
         {
             var hin = new Vector2(Mathf.Sin(hd), Mathf.Cos(hd)); float v = Mathf.Abs(tempo), dreh = Mathf.Abs(umfH - tempo), q = Mathf.Abs(schlupf);
             if (lV > 0 && v > .3f) relief.Rolle(x + fx * A, z + fz * A, hin, Mathf.Min(1.5f, lV / Federung.LAST_V), Mathf.Clamp01(Mathf.Abs(radV.schlupf) + q * .4f), v * DT);

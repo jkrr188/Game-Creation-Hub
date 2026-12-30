@@ -31,7 +31,7 @@ namespace Mx
             nach.motor = motor; nach.gaenge = gaenge ?? von.gaenge; nach.ansprechen = ansprechen; nach.motorbremse = motorbremse; nach.wheelie = wheelie; nach.heck = heck; nach.schwung = schwung; nach.hilfe = von.hilfe;
             nach.federweg = federweg; nach.standfest = standfest; nach.sturzhaerte = von.sturzhaerte;
             nach.sprunghilfe = !Standard;
-            nach.unten = nach.oben = nach.blockiert = nach.schlaege = nach.ruhe = nach.haltSand = nach.haltFest = nach.haltMatsch = nach.haltFels = 1; nach.schutz = nach.walk = 0; // Umbauten rechnet Aufbau.Fuelle dazu
+            nach.unten = nach.oben = nach.blockiert = nach.schlaege = nach.ruhe = nach.landen = nach.haltSand = nach.haltFest = nach.haltMatsch = nach.haltFels = 1; nach.schutz = nach.walk = nach.sprungrand = 0; // Umbauten rechnet Aufbau.Fuelle dazu
         }
     }
 

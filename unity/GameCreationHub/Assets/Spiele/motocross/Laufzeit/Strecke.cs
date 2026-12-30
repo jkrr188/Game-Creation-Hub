@@ -20,19 +20,22 @@ using UnityEngine;
     public float hilfe = .35f;
     /// Vor Sprüngen sanft auf das geplante Tempo ziehen: Die Sprünge passen sonst nur zum 450er
     public bool sprunghilfe;
+    /// So weit darf das Tempo vom geplanten abweichen, bevor die Sprunghilfe eingreift (Anteil). 0 = zieht immer genau hin
+    public float sprungrand;
     /// Wie viel Aufprall die Federung schluckt · wie gutmütig das Bike Fehler verzeiht. sturzhaerte (oben) ist der Regler: 0 = kaum Stürze, 2 = jeder Fehler zählt
     public float federweg = 1, standfest = 1;
     // ---- Umbauten aus der Werkstatt (Mx.Tuning), 1 = Serie ----
     /// Kraft bei niedriger und hoher Drehzahl · wie viel Bremse das Vorderrad verträgt, bevor es blockiert
     public float unten = 1, oben = 1, blockiert = 1;
-    /// Wie hart Stämme, Steine und Wurzeln durchkommen · wie schnell das Schlingern aufhört · bis zu diesem Tempo prallt man an gestreiften Stämmen ab (m/s)
-    public float schlaege = 1, ruhe = 1, schutz;
+    /// Wie hart Stämme, Steine und Wurzeln durchkommen · wie schnell das Schlingern aufhört · wie viel Schwung eine harte Landung übrig lässt · bis zu diesem Tempo prallt man an gestreiften Stämmen ab (m/s)
+    public float schlaege = 1, ruhe = 1, landen = 1, schutz;
     /// Reifen: Halt in loser Erde, auf fester Erde, im Matsch, auf Holz und Stein · zusätzlicher Rollwiderstand auf festem Boden (m/s²)
     public float haltSand = 1, haltFest = 1, haltMatsch = 1, haltFels = 1, walk;
     public MotorradWerte Kopie() => (MotorradWerte)MemberwiseClone();
     static float Weich(float a, float b, float q) { float t = Mathf.Clamp01((q - a) / (b - a)); return t * t * (3 - 2 * t); }
     /// Kraft je nach Drehzahl und Tempo. Viertakt voll aus der Mitte, ganz oben etwas weniger · Zweitakt unten zäh, dann schlägt die Resonanz zu · Elektro sofort alles, oben weniger
-    public float Kraft(float drehzahl, float v) => motor switch
+    public float Kraft(float drehzahl, float v) => unten == 1 && oben == 1 ? Grundkraft(drehzahl, v) : Grundkraft(drehzahl, v) * Mathf.Lerp(unten, oben, motor == MotorArt.Elektro ? Weich(6, 26, Mathf.Abs(v)) : Weich(.55f, .90f, drehzahl));
+    float Grundkraft(float drehzahl, float v) => motor switch
     {
         MotorArt.Zweitakt => Mathf.Lerp(.60f, 1.32f, Weich(.70f, .85f, drehzahl)) * (1 - .22f * Weich(.95f, 1, drehzahl)),
         MotorArt.Elektro => Mathf.Lerp(1.6f, .86f, Weich(5, 27, Mathf.Abs(v))),

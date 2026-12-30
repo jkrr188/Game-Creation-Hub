@@ -46,33 +46,33 @@ namespace Mx
         public static readonly Teil[] Alle =
         {
             Serie(Steck.Motor, "Ausgewogen, so wie das Bike gedacht ist."),
-            new() { steck = Steck.Motor, id = "drehmoment", name = "Drehmoment", text = "Mehr Hub, schwere Kurbelwelle. Zieht aus jeder Ecke, oben geht die Luft aus.", plus = "Druck von unten", minus = "oben zäh", unten = 1.18f, oben = .90f, schwung = 1.25f, ansprechen = .92f, motorbremse = 1.1f, heck = .92f },
-            new() { steck = Steck.Motor, id = "drehzahl", name = "Drehzahl", text = "Scharfe Nockenwelle, leichte Kurbel. Oben schreit er, unten passiert wenig.", plus = "oben viel Kraft", minus = "unten schwach", unten = .84f, oben = 1.13f, schwung = .75f, ansprechen = 1.12f, motorbremse = .85f, heck = 1.12f },
-            new() { steck = Steck.Motor, id = "werks", name = "Werksmotor", text = "Überall mehr Kraft. Dafür hängt er giftig am Gas und verzeiht wenig.", plus = "mehr Kraft überall", minus = "giftig, Heck kommt schnell", leistung = 1.09f, ansprechen = 1.35f, wheelie = 1.18f, heck = 1.35f, standfest = .86f },
+            new() { steck = Steck.Motor, id = "drehmoment", name = "Drehmoment", text = "Mehr Hub, schwere Kurbelwelle. Zieht aus jeder Ecke, oben geht die Luft aus.", plus = "Druck von unten", minus = "oben zäh", unten = 1.20f, oben = .93f, schwung = 1.25f, ansprechen = .92f, motorbremse = 1.1f, heck = .92f },
+            new() { steck = Steck.Motor, id = "drehzahl", name = "Drehzahl", text = "Scharfe Nockenwelle, leichte Kurbel. Oben schreit er, unten passiert wenig.", plus = "oben viel Kraft", minus = "unten schwach", unten = .75f, oben = 1.08f, schwung = .75f, ansprechen = 1.12f, motorbremse = .85f, heck = 1.12f },
+            new() { steck = Steck.Motor, id = "werks", name = "Werksmotor", text = "Überall mehr Kraft. Dafür hängt er giftig am Gas und verzeiht wenig.", plus = "mehr Kraft überall", minus = "giftig, Heck kommt schnell", leistung = 1.09f, ansprechen = 1.35f, wheelie = 1.18f, heck = 1.28f, standfest = .95f },
 
             Serie(Steck.Auspuff, "Leise genug und überall brauchbar."),
-            new() { steck = Steck.Auspuff, id = "titan", name = "Titan", text = "Leicht und offen. Mehr Kraft oben, unten fehlt etwas Druck.", plus = "leichter, oben kräftiger", minus = "unten etwas dünner", gewicht = -2.5f, unten = .96f, oben = 1.05f, heck = 1.06f },
-            new() { steck = Steck.Auspuff, id = "leise", name = "Leise", text = "Langer Dämpfer. Sanfte Kraft, die das Hinterrad am Boden hält.", plus = "sanfter Zug, mehr Halt", minus = "schwerer, oben zugeschnürt", gewicht = 2, unten = 1.04f, oben = .94f, heck = .8f, ansprechen = .92f },
+            new() { steck = Steck.Auspuff, id = "titan", name = "Titan", text = "Leicht und offen. Mehr Kraft oben, unten fehlt etwas Druck.", plus = "leichter, oben kräftiger", minus = "unten etwas dünner", gewicht = -2.5f, unten = .89f, oben = 1.045f, heck = 1.06f },
+            new() { steck = Steck.Auspuff, id = "leise", name = "Leise", text = "Langer Dämpfer. Sanfte Kraft, die das Hinterrad am Boden hält.", plus = "sanfter Zug, mehr Halt", minus = "schwerer, oben zugeschnürt", gewicht = 2, unten = 1.06f, oben = .95f, heck = .8f, ansprechen = .92f },
 
             Serie(Steck.Uebersetzung, "Passt zu allen Strecken."),
             new() { steck = Steck.Uebersetzung, id = "kurz", name = "Kurz", text = "Größeres Kettenrad. Springt aus den Kurven, dreht auf Geraden aus.", plus = "stärkerer Antritt", minus = "weniger Endtempo", gang = .91f },
             new() { steck = Steck.Uebersetzung, id = "lang", name = "Lang", text = "Kleineres Kettenrad. Rennt auf langen Geraden, braucht aber Anlauf.", plus = "mehr Endtempo", minus = "träger Antritt", gang = 1.1f },
 
             Serie(Steck.Fahrwerk, "Mittelweg zwischen Komfort und großen Sprüngen."),
-            new() { steck = Steck.Fahrwerk, id = "weich", name = "Weich", text = "Schluckt Wurzeln, Steine und Stämme. Bei großen Sprüngen schlägt es durch.", plus = "ruhig über Wurzeln und Steine", minus = "schlägt bei großen Sprüngen durch", federweg = .82f, hart = .62f, ruhe = 1.25f, lenkung = .97f },
+            new() { steck = Steck.Fahrwerk, id = "weich", name = "Weich", text = "Schluckt Wurzeln, Steine und Stämme. Bei großen Sprüngen schlägt es durch.", plus = "ruhig über Wurzeln und Steine", minus = "schlägt bei großen Sprüngen durch", federweg = .76f, hart = .62f, ruhe = 1.25f, lenkung = .98f },
             new() { steck = Steck.Fahrwerk, id = "hart", name = "Hart", text = "Trägt die größten Sprünge. Auf Wurzeln und Steinen springt es herum.", plus = "steckt große Sprünge weg", minus = "bockt auf Wurzeln und Steinen", federweg = 1.28f, hart = 1.35f, ruhe = .85f, lenkung = 1.02f },
-            new() { steck = Steck.Fahrwerk, id = "werks", name = "Werks", text = "Straff und genau, wie auf Schienen. Fehler gibt es ungefiltert zurück.", plus = "lenkt sehr genau", minus = "verzeiht wenig", federweg = 1.14f, hart = 1.12f, lenkung = 1.06f, standfest = .80f, ruhe = .9f },
+            new() { steck = Steck.Fahrwerk, id = "werks", name = "Werks", text = "Straff und genau, wie auf Schienen. Fehler gibt es ungefiltert zurück.", plus = "lenkt sehr genau", minus = "verzeiht wenig", federweg = 1.14f, hart = 1.12f, lenkung = 1.05f, standfest = .91f, ruhe = .9f },
 
             Serie(Steck.Reifen, "Mittlere Stollen für mittlere Erde."),
             new() { steck = Steck.Reifen, id = "sand", name = "Weichboden", text = "Hohe, weit gesetzte Stollen. Gräbt sich durch lose Erde und Matsch, schmiert auf hartem Boden.", plus = "Halt in loser Erde und Matsch", minus = "schmiert auf hartem Boden", sand = 1.14f, matsch = 1.18f, fest = .90f, fels = .9f, walk = .35f },
             new() { steck = Steck.Reifen, id = "hart", name = "Hartboden", text = "Viele niedrige Stollen. Beißt auf fester Erde, schwimmt in loser und im Matsch.", plus = "Halt auf fester Erde", minus = "schwimmt in loser Erde und Matsch", sand = .91f, matsch = .82f, fest = 1.10f, fels = .95f, walk = -.12f },
-            new() { steck = Steck.Reifen, id = "enduro", name = "Enduro", text = "Weicher Gummi, wenig Druck. Klebt auf Wurzeln und Steinen, ist auf schnellen Bahnen schwammig.", plus = "klebt auf Wurzeln und Steinen", minus = "schwammig bei Tempo", sand = .97f, matsch = 1.03f, fest = .95f, fels = 1.35f, walk = .3f, lenkung = .98f },
+            new() { steck = Steck.Reifen, id = "enduro", name = "Enduro", text = "Weicher Gummi, wenig Druck. Klebt auf Wurzeln und Steinen, ist auf schnellen Bahnen schwammig.", plus = "klebt auf Wurzeln und Steinen", minus = "schwammig bei Tempo", sand = .96f, matsch = 1.04f, fest = .92f, fels = 1.42f, walk = .4f },
 
             Serie(Steck.Bremsen, "Gut dosierbar."),
             new() { steck = Steck.Bremsen, id = "gross", name = "Große Scheibe", text = "Größere Scheibe vorn. Man bremst später, das Vorderrad blockiert aber leichter.", plus = "kürzerer Bremsweg", minus = "blockiert vorn leichter, schwerer", gewicht = 1.5f, bremse = 1.17f, blockiert = .86f, standfest = .96f },
 
             Serie(Steck.Lenker, "Normale Höhe."),
-            new() { steck = Steck.Lenker, id = "hoch", name = "Hoch", text = "Steht gut im Stehen. Ruhig auf Wurzeln und Wellen, dafür träger in engen Ecken.", plus = "ruhig im Stehen", minus = "lenkt träger ein", lenkung = .95f, ruhe = 1.5f, hart = .92f, standfest = 1.06f },
+            new() { steck = Steck.Lenker, id = "hoch", name = "Hoch", text = "Steht gut im Stehen. Ruhig auf Wurzeln und Wellen, dafür träger in engen Ecken.", plus = "ruhig im Stehen", minus = "lenkt träger ein", lenkung = .97f, ruhe = 1.5f, hart = .92f, standfest = 1.06f },
             new() { steck = Steck.Lenker, id = "flach", name = "Flach", text = "Mehr Gewicht aufs Vorderrad. Lenkt schnell, wird auf Wellen nervös.", plus = "lenkt schneller", minus = "nervös auf Wellen", lenkung = 1.06f, drehen = 1.08f, ruhe = .7f, hart = 1.08f, standfest = .95f },
 
             Serie(Steck.Schutz, "Nackt und leicht."),
@@ -84,7 +84,7 @@ namespace Mx
         {
             new() { id = "serie", name = "Serie", text = "Wie aus dem Laden. Kann alles ordentlich.", teile = P() },
             new() { id = "tempo", name = "Tempo", text = "Lange Geraden, viel Drehzahl. In engen Ecken zäh.", teile = P(motor: "drehzahl", auspuff: "titan", uebersetzung: "lang", reifen: "hart", bremsen: "gross") },
-            new() { id = "wendig", name = "Wendig", text = "Springt aus engen Kurven und lenkt sofort. Oben fehlt Tempo.", teile = P(motor: "drehmoment", uebersetzung: "kurz", lenker: "flach") },
+            new() { id = "wendig", name = "Wendig", text = "Springt aus engen Kurven und beißt in weicher Erde. Auf harten, schnellen Strecken fehlt Tempo.", teile = P(motor: "drehmoment", uebersetzung: "kurz", reifen: "sand", lenker: "flach") },
             new() { id = "enduro", name = "Enduro", text = "Für Wurzeln, Steine und Stämme. Auf der Rennstrecke schwer und langsam.", teile = P(motor: "drehmoment", auspuff: "leise", uebersetzung: "kurz", fahrwerk: "weich", reifen: "enduro", lenker: "hoch", schutz: "enduro") },
             new() { id = "strecke", name = "Rennstrecke", text = "Straff und stark. Schnell auf Motocross-Bahnen, verzeiht aber wenig.", teile = P(motor: "werks", auspuff: "titan", fahrwerk: "werks", bremsen: "gross") },
             new() { id = "freeride", name = "Freeride", text = "Trägt große Sprünge und dreht leicht in der Luft. Bockig auf Wurzeln.", teile = P(fahrwerk: "hart", reifen: "hart", lenker: "flach", auspuff: "titan") },
@@ -122,14 +122,14 @@ namespace Mx
         public void Fuelle(MotorradWerte von, MotorradWerte nach)
         {
             Rad.Fuelle(von, nach); if (Serie) return;
-            nach.gaenge = (float[])nach.gaenge.Clone(); nach.sprunghilfe = true;
+            nach.gaenge = (float[])nach.gaenge.Clone(); if (Rad.Standard) { nach.sprunghilfe = true; nach.sprungrand = .035f; } // der 450er springt von allein, die Hilfe fängt nur ab, was der Umbau verstellt
             for (int i = 0; i < teile.Length; i++)
             {
                 var t = Hol((Steck)i);
-                nach.leistung *= t.leistung / t.gang; nach.spitze *= t.gang; for (int g = 0; g < nach.gaenge.Length; g++) nach.gaenge[g] *= t.gang;
+                nach.leistung *= t.leistung / MathF.Pow(t.gang, 1.6f); nach.spitze *= t.gang; for (int g = 0; g < nach.gaenge.Length; g++) nach.gaenge[g] *= t.gang;
                 nach.unten *= t.unten; nach.oben *= t.oben; nach.ansprechen *= t.ansprechen; nach.schwung *= t.schwung; nach.motorbremse *= t.motorbremse / t.gang; nach.wheelie *= t.wheelie; nach.heck *= t.heck;
                 nach.gewicht += t.gewicht * von.gewicht / GEWICHT; nach.bremse *= t.bremse; nach.blockiert *= t.blockiert; nach.lenkung *= t.lenkung; nach.luftNicken *= t.nicken; nach.luftDrehen *= t.drehen;
-                nach.federweg *= t.federweg; nach.standfest *= t.standfest; nach.schlaege *= t.hart; nach.ruhe *= t.ruhe;
+                nach.federweg *= t.federweg; nach.landen *= t.federweg; nach.standfest *= t.standfest; nach.schlaege *= t.hart; nach.ruhe *= t.ruhe;
                 nach.haltSand *= t.sand; nach.haltFest *= t.fest; nach.haltMatsch *= t.matsch; nach.haltFels *= t.fels; nach.walk += t.walk; nach.schutz = Math.Max(nach.schutz, t.schutz);
             }
         }
