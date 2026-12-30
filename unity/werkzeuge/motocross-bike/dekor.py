@@ -43,7 +43,7 @@ def schraeg(x0, x1, y0=.60, y1=1.06, neig=.45): return [(x0 + (y0 - .84) * neig,
 
 
 def kuehler(f, bike, F, name, zahl):
-    mx, my, h, w = passe(f.um, len(name) * .72, (-6, 0, 6, 12), (-.30, dict(volt=.12, wespe=.14).get(bike, .24)), .010, .085, f.loch); g = h / .80; w = math.radians(w); mx, my, w = mx + math.sin(w) * g * .36, my - math.cos(w) * g * .36, math.degrees(w)
+    mx, my, h, w = passe(f.um, len(name) * .72, (-6, 0, 6, 12), (-.30, dict(volt=.12, wespe=.14, luchs=.14).get(bike, .24)), .010, .085, f.loch); g = h / .80; w = math.radians(w); mx, my, w = mx + math.sin(w) * g * .36, my - math.cos(w) * g * .36, math.degrees(w)
     lack, akz = F['farbe'], F['akzent']; dunkel = misch(lack, '#05070a', .80); w_ = '#f4f3ef'; tief = misch(lack, '#05070a', .38)
     if bike == 'donner':
         f.flaeche([(.50, 1.1), (.24, 1.1), (.12, .93), (.21, .90), (.08, .70), (.10, .6), (.5, .6)], tief)

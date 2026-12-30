@@ -405,7 +405,7 @@ def beidseitig(V, F):
     F = F[V[F][:, :, 0].mean(1) < 0]; return np.vstack([V, V * [-1, 1, 1]]), np.vstack([F, F[:, ::-1] + len(V)])
 
 
-def vorlage(quelle, gruppen, bike=None, winkel=34):
+def vorlage(quelle, gruppen, bike=None, winkel=34, flach=False):
     """→ Netz. Lackteile bekommen ihr Stück aus dem Dekorbild, von der Seite oder von oben aufgelegt"""
     if quelle not in VOLL: VOLL[quelle] = dict(np.load(pathlib.Path(__file__).resolve().parent / f'vorlagen/{quelle}.npz'))
     N = Netz('+'.join(gruppen)); st = 'nah|' if fein() else 'fern|'
@@ -413,6 +413,7 @@ def vorlage(quelle, gruppen, bike=None, winkel=34):
         if not k.startswith('V|' + st): continue
         g, mat = k.split('|')[2:]; F = VOLL[quelle]['F' + k[1:]].astype(int)
         if g not in gruppen: continue
+        if flach and g == 'koerper': F = F[~((V[F][:, :, 2].mean(1) < -.38) & (V[F][:, :, 1].max(1) > .925))]  # Heckrahmen stünde über das niedrigere Heck hinaus
         V = form(bike, V.astype(float)) if bike else V.astype(float)
         if g == 'lack' and bike == 'furie': V, F = beidseitig(V, F)  # die rechte Seite der Vorlage hat ein Loch für ihren eigenen Endtopf
         if g == 'schwinge':  # Lager und Achse auf unsere Punkte legen
@@ -489,7 +490,7 @@ def motorrad(stufe=1):
     for b in BIKES:
         if nah: dazu('koerper', ruecklicht(b), (b,), 'Schutz', ('enduro',))
         q, p = BAU[b]; N = vorlage(q, ('schwinge',)); N.dazu(bremse_hinten()) if q == 'stark' else None; [N.dazu(naht(q, z)) for z in ((-.255, -.660) if nah else ())]; dazu('schwinge', N, (b,))
-        N = vorlage(q, ('koerper', 'feder', 'hebel')); N.dazu(vorlage(p, ('sitz', 'tank', 'lack', 'heck') + (('kasten',) if b == 'wespe' else ()), b)).dazu(deckel_tank(b)).dazu(rasten(b)).dazu(zutat(b)); dazu('koerper', N, (b,)); dazu('lenkung', vorlage(p, ('fluegel',), b), (b,))
+        N = vorlage(q, ('koerper', 'feder', 'hebel'), flach=b == 'luchs'); N.dazu(vorlage(p, ('sitz', 'tank', 'lack', 'heck') + (('kasten',) if b == 'wespe' else ()), b)).dazu(deckel_tank(b)).dazu(rasten(b)).dazu(zutat(b)); dazu('koerper', N, (b,)); dazu('lenkung', vorlage(p, ('fluegel',), b), (b,))
         if b != 'volt':
             for a in ('serie', 'titan', 'leise') if nah else ('serie',): dazu('koerper', topf(b, a), (b,), 'Auspuff', (a,) if nah else ())
     FEIN[0] = 1; return o
