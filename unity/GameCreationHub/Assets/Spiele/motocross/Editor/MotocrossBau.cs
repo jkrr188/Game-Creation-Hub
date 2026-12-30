@@ -128,8 +128,8 @@ public static class MotocrossBau
         var o = new GameObject("Motorrad"); o.transform.SetParent(w); var r = o.AddComponent<Motorrad>(); r.kippe = Leer("Kippe", o.transform); r.koerper = Leer("Körper", r.kippe); r.schwinge = Leer("Schwinge", r.koerper, Motorrad.SCHWINGE); r.hinterrad = Leer("Hinterrad", r.schwinge, Motorrad.HINTEN - Motorrad.SCHWINGE); r.lenkung = Leer("Lenkung", r.koerper, Motorrad.STEUER); r.gabel = Leer("Gabel", r.lenkung); r.vorderrad = Leer("Vorderrad", r.gabel, Motorrad.VORN - Motorrad.STEUER);
         foreach (var t in Glb.Lies(Spiel + "/CCBY/motorrad.glb"))
         {
-            if (t.name == "rahmen") MotocrossFuhrpark.Zerlege(t.mesh, t.mats); // Motor und Auspuff werden eigene Teile
-            if (t.name == "lenkung") MotocrossFuhrpark.Hebel(t.mesh);
+            if (t.name == "rahmen") { MotocrossFuhrpark.Zerlege(t.mesh, t.mats); t.mats = MotocrossFuhrpark.Sitz(t.mesh, t.mats); } // Motor und Auspuff werden eigene Teile
+            if (t.name == "lenkung") { MotocrossFuhrpark.Hebel(t.mesh); MotocrossFuhrpark.Tafel(t.mesh, t.mats); }
             if (t.name.EndsWith("rad")) t.mats = MotocrossFuhrpark.Nabe(t.mesh, t.mats, t.name == "hinterrad" ? Motorrad.HINTEN : Motorrad.VORN);
             MeshUtility.Optimize(t.mesh); try { MeshLodUtility.GenerateMeshLods(t.mesh, 4); } catch (System.Exception e) { Debug.LogWarning("STRASSE LOD: " + e.Message); }
             var (e2, p) = t.name switch { "rahmen" => (r.koerper, Vector3.zero), "schwinge" => (r.schwinge, Motorrad.SCHWINGE), "hinterrad" => (r.hinterrad, Motorrad.HINTEN), "lenkung" => (r.lenkung, Motorrad.STEUER), "gabel" => (r.gabel, Motorrad.STEUER), _ => (r.vorderrad, Motorrad.VORN) }; Ding(t.name, e2, Lege(t.mesh), t.mats, -p);

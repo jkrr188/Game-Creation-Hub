@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 public static class MotocrossFuhrpark
 {
     /// Bilder für alle Strecken gemeinsam. Bei Änderungen am Aussehen FASSUNG hochzählen, sonst bleiben die alten Bilder liegen
-    const string BILDER = "Assets/Erzeugt/motocross-bikes"; const int FASSUNG = 5;
+    const string BILDER = "Assets/Erzeugt/motocross-bikes"; const int FASSUNG = 6;
     static readonly string[] ZWEI = { "wespe", "furie" }, VIER = { "luchs", "donner" }, VERBRENNER = { "wespe", "furie", "luchs", "donner" };
     static readonly List<(string gruppe, Mesh netz, string[] mats)> stuecke = new();
 
@@ -59,6 +59,46 @@ public static class MotocrossFuhrpark
         int s = Array.IndexOf(mats, "schwarzmetall"); if (s < 0) return mats; if (!Stoffe.Gibt("nabe")) Stoffe.Fertig(Kopie("nabe", "schwarzmetall")); var p = m.vertices; var d = m.GetTriangles(s); List<int> aussen = new(), innen = new();
         for (int i = 0; i < d.Length; i += 3) { var c = (p[d[i]] + p[d[i + 1]] + p[d[i + 2]]) / 3 - achse; var l = c.y * c.y + c.z * c.z < .19f * .19f ? innen : aussen; for (int k = 0; k < 3; k++) l.Add(d[i + k]); }
         m.SetTriangles(aussen, s); m.subMeshCount++; m.SetTriangles(innen, m.subMeshCount - 1); return mats.Append("nabe").ToArray();
+    }
+    /// Verschiebt Dreiecke eines Stoffs, für die weg gilt (Mitte, Richtung), in einen anderen. Fehlt der Zielstoff, kommt er dazu
+    static string[] Umhaengen(Mesh m, string[] mats, string von, string nach, Func<Vector3, Vector3, bool> weg)
+    {
+        int s = Array.IndexOf(mats, von), z = Array.IndexOf(mats, nach);
+        if (s < 0) return mats;
+        var p = m.vertices;
+        var n = m.normals;
+        var d = m.GetTriangles(s);
+        List<int> bleibt = new(), geht = new();
+        for (int i = 0; i < d.Length; i += 3)
+        {
+            int a = d[i], b = d[i + 1], c = d[i + 2];
+            var l = weg((p[a] + p[b] + p[c]) / 3, (n[a] + n[b] + n[c]).normalized) ? geht : bleibt;
+            for (int k = 0; k < 3; k++) l.Add(d[i + k]);
+        }
+        if (geht.Count == 0) { Debug.LogWarning($"BIKES nichts von {von} nach {nach}"); return mats; }
+        if (z >= 0) geht.InsertRange(0, m.GetTriangles(z)); else { z = m.subMeshCount++; mats = mats.Append(nach).ToArray(); }
+        m.SetTriangles(bleibt, s);
+        m.SetTriangles(geht, z);
+        return mats;
+    }
+    /// Rückseite und Rand der vorderen Nummerntafel werden dunkler Halter: Aus dem Helm war sie ein weißer Kasten mit grauem Rand
+    public static void Tafel(Mesh m, string[] mats)
+    {
+        var vorn = new Vector3(0, .524f, .851f);
+        Umhaengen(m, mats, "weiss", "dunkelgrau", (_, n) => Vector3.Dot(n, vorn) < .6f);
+    }
+    /// Die Sitzbank bekommt einen eigenen, griffigen Bezug
+    public static string[] Sitz(Mesh m, string[] mats)
+    {
+        if (!Stoffe.Gibt("sitz")) Stoffe.Glatt("sitz", "#1e2023", .26f, 0, x =>
+        {
+            x.SetTexture("_DetailMap", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/fahrer_gewebe.png", linear: true));
+            x.SetTextureScale("_DetailMap", Vector2.one * 22); // eine Masche rund 3 mm
+            x.SetFloat("_DetailNormalScale", 1.6f);
+            x.SetFloat("_DetailAlbedoScale", .9f);
+            x.SetFloat("_DetailSmoothnessScale", .8f);
+        });
+        return Umhaengen(m, mats, "dunkelgrau", "sitz", (c, _) => c.y > .82f && c.z > -.61f && c.z < .115f && Mathf.Abs(c.x) < .10f);
     }
     /// Kupplungs- und Bremshebel stehen beim Motocross schräg nach unten: So liegt der Zeigefinger des stehenden Fahrers darauf.
     /// Gedreht wird um die Achse des Griffs, was dicker ist als der Griff selbst. Das Fahrernetz ist darauf gebaut
@@ -107,6 +147,8 @@ public static class MotocrossFuhrpark
         Eigen("Birne 500", Birne(), "furie"); Eigen("Viertakter", Viertakter(), VIER); Eigen("Auspuff 250", Auspuff(false), "luchs"); Eigen("Auspuff 450", Auspuff(true), "donner"); Eigen("Akku", Akku(), "volt");
         var cockpit = Cockpit().AlsMesh("Bike Cockpit", out var cm); cockpit.RecalculateUVDistributionMetrics();
         fest.Add(MotocrossBau.Ding("Cockpit", r.lenkung, MotocrossBau.Lege(cockpit), cm, -Motorrad.STEUER).GetComponent<Renderer>());
+        var bank = Tankdeckel().AlsMesh("Bike Tankdeckel", out var tm); bank.RecalculateUVDistributionMetrics();
+        fest.Add(MotocrossBau.Ding("Tankdeckel", r.koerper, MotocrossBau.Lege(bank), tm, Vector3.zero).GetComponent<Renderer>());
         var rohre = Standrohre().AlsMesh("Bike Standrohre", out var sm); rohre.RecalculateUVDistributionMetrics();
         fest.Add(MotocrossBau.Ding("Standrohre", r.gabel, MotocrossBau.Lege(rohre), sm, -Motorrad.STEUER).GetComponent<Renderer>());
 
@@ -155,8 +197,8 @@ public static class MotocrossFuhrpark
                 Dreckig(v + "lack", b.farbe, .60f); bool farbig = Stoffe.Hex(b.rahmen).maxColorComponent > .9f; Stoffe.Glatt(v + "rahmen", b.rahmen, .7f, farbig ? 0 : 1); Stoffe.Glatt(v + "gabel", b.gabel, .74f, 1); if (b.felge != Bikes.Standard.felge) Stoffe.Glatt(v + "felge", b.felge, .62f, b.motor == MotorArt.Elektro ? .3f : 1);
             }
             if (b.schild != Bikes.Standard.schild) { var t = Kopie(v + "tafel", "weiss"); t.SetColor("_BaseColor", Stoffe.Hex(b.schild)); Stoffe.Fertig(t); }
-            Stoffe.Lit(v + "nummer", new Stoffe.Satz { farbe = Bild(v + "nummer", 256, 256, (x, y) => { float d = Text(schrift.Value, 5 + i, x / 256f, (y / 256f - .5f) * 2.0f + .5f, .64f); return Color.Lerp(Stoffe.Hex(b.schild), Stoffe.Hex(b.ziffer), d); }) }, 1, Color.white, 0, .55f);
-            Stoffe.Lit(v + "dekor", new Stoffe.Satz { farbe = Bild(v + "dekor", DEKOR_B, DEKOR_H * 2, (x, y) => Muster(b, i, schrift.Value, y >= DEKOR_H ? x : DEKOR_B - 1 - x, x, y % DEKOR_H)) }, 1, Color.white, 0, .72f, 1, x => { x.SetFloat("_AlphaCutoffEnable", 1); x.SetFloat("_AlphaCutoff", .5f); });
+            Stoffe.Lit(v + "nummer", new Stoffe.Satz { farbe = Bild(v + "nummer", 256, 256, (x, y) => { float d = Text(schrift.Value, 5 + i, x / 256f, (y / 256f - .5f) * 2.0f + .5f, .64f); return Staubig(Color.Lerp(Stoffe.Hex(b.schild), Stoffe.Hex(b.ziffer), d), x / 256f, y / 256f); }) }, 1, Color.white, 0, .55f);
+            Stoffe.Lit(v + "dekor", new Stoffe.Satz { farbe = Bild(v + "dekor", DEKOR_B, DEKOR_H * 2, (x, y) => Aufkleber(b, i, schrift.Value, x, y)) }, 1, Color.white, 0, .72f, 1, x => { x.SetFloat("_AlphaCutoffEnable", 1); x.SetFloat("_AlphaCutoff", .5f); });
         }
     }
     static string Nummer(Bike b) => b.hubraum > 0 ? b.hubraum.ToString() : "E";
@@ -200,6 +242,27 @@ public static class MotocrossFuhrpark
     static float Text(byte[] t, int nr, float u, float v, float eng = 1)
     {
         u = (u - .5f) * eng + .5f; if (t == null || u <= 0 || u >= 1 || v <= 0 || v >= 1) return 0; return t[(nr * TEXT_H + (int)(v * TEXT_H)) * TEXT_B + (int)(u * TEXT_B)] / 255f;
+    }
+    /// Gebrauchte Folie: feiner Staubschleier mit Wolken. u, v = 0 … 1
+    static Color Staubig(Color c, float u, float v)
+    {
+        float wolke = Mathf.PerlinNoise(u * 7 + 3, v * 7 + 9) * .65f + Mathf.PerlinNoise(u * 31, v * 31 + 5) * .35f;
+        var o = Color.Lerp(c, new Color(.47f, .37f, .26f), .04f + .45f * Mathf.Clamp01(wolke - .48f));
+        o.a = c.a;
+        return o;
+    }
+    /// Ein Bildpunkt des Aufklebers aus vier Proben: Kanten werden glatt. Durchsichtige Punkte tragen die Lackfarbe, sonst säumt der Akzent jeden Streifen
+    static Color Aufkleber(Bike b, int nr, byte[] text, int x, int y)
+    {
+        Color summe = default;
+        for (int k = 0; k < 4; k++)
+        {
+            int px = Mathf.Min(x + (k & 1), DEKOR_B - 1), py = Mathf.Min(y % DEKOR_H + (k >> 1), DEKOR_H - 1);
+            var c = Muster(b, nr, text, y >= DEKOR_H ? px : DEKOR_B - 1 - px, px, py);
+            summe += new Color(c.r * c.a, c.g * c.a, c.b * c.a, c.a);
+        }
+        if (summe.a < .01f) { var lack = (Color)Stoffe.Hex(b.farbe); lack.a = 0; return lack; }
+        return Staubig(new Color(summe.r / summe.a, summe.g / summe.a, summe.b / summe.a, summe.a / 4), x / (float)DEKOR_B, y / (float)DEKOR_H);
     }
     /// Aufkleber auf der Kühlerverkleidung. x läuft nach vorn, bild von links nach rechts (für die Schrift), y nach oben. Durchsichtig = Lack
     static Color Muster(Bike b, int nr, byte[] text, int x, int bild, int y)
@@ -251,7 +314,7 @@ public static class MotocrossFuhrpark
         if (v.Count == 0) { Debug.LogWarning("BIKES kein Lenkerpolster gefunden"); return null; }
         float unten = v.Min(q => Vector3.Dot(q, hinauf)), hoch = v.Max(q => Vector3.Dot(q, hinauf)), mitteHoch = (unten + hoch) / 2;
         // Bildausschnitt: der Schriftzug in der oberen Hälfte des Aufklebers, im selben Seitenverhältnis
-        const float AUSSCHNITT = .90f;
+        const float AUSSCHNITT = 1.14f; // so breit, dass der Name zwischen die Klettbänder passt
         var u = v.Select(q => new Vector2(.5f + (q.x - MITTE) / BREITE * AUSSCHNITT, .5f + .5f * Mathf.Clamp01(.47f + (Vector3.Dot(q, hinauf) - mitteHoch) / BREITE * AUSSCHNITT * DEKOR_B / DEKOR_H))).ToList();
         var g = new Mesh { name = "Bike Lenkerpolster" };
         g.SetVertices(v); g.SetNormals(no); g.SetUVs(0, u); g.SetTriangles(Enumerable.Range(0, v.Count).ToArray(), 0);
@@ -304,6 +367,23 @@ public static class MotocrossFuhrpark
         }
         foreach (int s in new[] { -1, 1 }) Zug(N, "schlauch", 6, 1, (V(-.112f, 0, s * .026f), .0014f), (V(.112f, 0, s * .026f), .0014f));
         N.Pop();
+        return N;
+    }
+    /// Entlüftungsschlauch vom Tankdeckel in den Lenkkopf, Griffrand am Deckel, Querrippen und Nähte auf der Sitzbank
+    static Netz Tankdeckel()
+    {
+        const float MITTE = .0085f, BANK = .9666f;
+        var N = new Netz();
+        var deckel = V(.009f, 1.024f, .163f);
+        N.Rohr("schwarzmetall", deckel, deckel + V(0, .008f, 0), .0070f, .0045f, 12, true);
+        Zug(N, "schlauch", 8, 6, (deckel + V(0, .006f, 0), .0032f), (deckel + V(.004f, .030f, .012f), .0032f), (deckel + V(.008f, .046f, .052f), .0032f), (V(.012f, 1.052f, .258f), .0032f));
+        for (int i = 0; i < 12; i++)
+        {
+            float w = i * Mathf.PI / 6;
+            N.Kasten("dunkelgrau", deckel + V(Mathf.Sin(w) * .0315f, -.009f, Mathf.Cos(w) * .0315f), V(.006f, .013f, .006f), .0015f);
+        }
+        for (int i = 0; i < 10; i++) N.Kasten("sitz", V(MITTE, BANK + .0004f, -.46f + i * .048f), V(.118f, .0042f, .0075f), .0018f);
+        foreach (int s in new[] { -1, 1 }) Zug(N, "schlauch", 5, 1, (V(MITTE + s * .0635f, BANK, -.50f), .0014f), (V(MITTE + s * .0635f, BANK, .015f), .0014f));
         return N;
     }
     /// Blanke Innenrohre der Gabel. Sie hängen am Rad und tauchen beim Einfedern in die goldenen Rohre, vorher klaffte dort beim Ausfedern eine Lücke
