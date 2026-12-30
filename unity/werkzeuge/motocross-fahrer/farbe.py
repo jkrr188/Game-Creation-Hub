@@ -24,6 +24,21 @@ def druck(bild,u,v,mu,mv,breite,hoehe=None):
     """Deckung eines Schriftbilds an (u nach rechts, v nach oben), Mitte und Breite in Metern"""
     h,w=bild.shape; hoehe=hoehe or breite*h/w; x=((u-mu)/breite+.5)*w; y=(.5-(v-mv)/hoehe)*h; m=(x>0)&(x<w-1)&(y>0)&(y<h-1); o=np.zeros_like(u,dtype=np.float32); xi,yi=x[m].astype(int),y[m].astype(int); fx,fy=x[m]-xi,y[m]-yi
     o[m]=(bild[yi,xi]*(1-fx)+bild[yi,xi+1]*fx)*(1-fy)+(bild[yi+1,xi]*(1-fx)+bild[yi+1,xi+1]*fx)*fy; return o
+def glaette_muster(feld,teile_,sigma):
+    """Schnittmuster-Lage je Insel weich ziehen: Die Lage springt im Zentimeterabstand der Tuchecken, davon wurden Streifen zackig. Der Rand wird mit der Steigung ausgeglichen"""
+    from scipy.ndimage import label, find_objects
+    L,n=label(voll); bild_=np.zeros((K,K,3),np.float32); bild_[voll]=feld; m=np.zeros((K,K),bool); m[voll]=np.isin(teil,[NAMEN.index(k) for k in teile_]); aus=bild_.copy()
+    for i,o in enumerate(find_objects(L)):
+        q=(L[o]==i+1)&m[o]; 
+        if q.sum()<400: continue
+        g=q.astype(np.float32); Y,X=np.mgrid[0:g.shape[0],0:g.shape[1]].astype(np.float32); w=np.maximum(gaussian_filter(g,sigma,mode='constant'),1e-4); B_=lambda a:gaussian_filter(a*g,sigma,mode='constant')/w; mx,my,xx,yy,xy=B_(X),B_(Y),B_(X*X),B_(Y*Y),B_(X*Y); vx,vy,c=xx-mx*mx+.05,yy-my*my+.05,xy-mx*my; det=vx*vy-c*c
+        for k in range(3): # örtlich eine Ebene anpassen, damit am Rand nichts nach innen wandert
+            a=bild_[o][...,k]; ma=B_(a); cx,cy=B_(a*X)-ma*mx,B_(a*Y)-ma*my; sx,sy=(cx*vy-cy*c)/det,(cy*vx-cx*c)/det; e=ma+sx*(X-mx)+sy*(Y-my); aus[o][...,k][q]=e[q]
+    return aus[voll]
+mm=glaette_muster(mm,('trikot','hose'),14); mm=glaette_muster(mm,('handschuh',),3)
+def falten(t,q,w,lang,schraeg,saat):
+    """Stofffalten quer zum Ärmel in Metern: t = längs, q = quer. Grate laufen schräg herum, verzweigen und brechen ab"""
+    warp=(rausch(np.stack([t,q[:,0],q[:,2]],1)+saat,.07,2)-.5)*.05; p=np.stack([(t+warp+schraeg*q[:,0]+.35*schraeg*q[:,2])/w,q[:,0]/lang,q[:,2]/lang+saat],1); a=rausch(p,1.,2); g=1-np.abs(2*np.clip((a-.25)/.5,0,1)-1); return g*g*(3-2*g)-.35
 def male(nummer='7',blau=None,ocker=None):
     BLAU=globals()['BLAU'] if blau is None else blau; OCKER=globals()['OCKER'] if ocker is None else ocker; weiss=BLAU.min()>.6; ZAHL,RAND=(DUNKEL,HELL) if weiss else (HELL,DUNKEL) # heller Stoff: dunkle Schrift
     n=len(pp); C=np.zeros((n,3)); G=np.full(n,.3); M=np.zeros(n); H=np.zeros(n); S=np.zeros(n) # Farbe, Glätte, Metall, Höhe in Metern, Schlamm
@@ -34,7 +49,7 @@ def male(nummer='7',blau=None,ocker=None):
         d=np.where(m,d,1); H[:]-=.0011*np.exp(-(d/.0016)**2); q=laengs if laengs is not None else (x+y*1.3+z*.7); s=(np.sin(q*2*np.pi/.0042)>-.35)
         for o in((.0042,-.0042) if doppelt else (.0042,)): a=np.exp(-((d-o)/.0007)**2)*s; H[:]+=.0004*a; C[:]=C*(1-.35*a[:,None])+.35*a[:,None]*np.array([.75,.75,.78])
     # ---- Trikot ----
-    m=teil==NAMEN.index('trikot'); C[m]=BLAU; G[m]=.28; arm=np.zeros(n,bool); tl=np.zeros(n); quer=np.zeros((n,3))
+    m=teil==NAMEN.index('trikot'); C[m]=BLAU; G[m]=.15; arm=np.zeros(n,bool); tl=np.zeros(n); quer=np.zeros((n,3))
     for l,s in((' links',-1),(' rechts',1)):
         O,U_,H_=R['Oberarm'+l],R['Unterarm'+l],R['Hand'+l]; La=np.linalg.norm(U_[:3,3]-O[:3,3]); q=mm-O[:3,3]; a=q@O[:3,1]; k=m&(x*s>.165)&(a>-.03); ob=q@O[:3,:3]; un=(mm-U_[:3,3])@U_[:3,:3]; unten_=a>La; arm|=k; tl[k]=np.where(unten_,La+un[:,1],a)[k]; quer[k]=np.where(unten_[:,None],un,ob)[k]
     r=m&~arm; w=np.arctan2(quer[:,0],quer[:,2]); 
@@ -52,21 +67,28 @@ def male(nummer='7',blau=None,ocker=None):
     # Ärmel: außen Streifen, unten dunkles Netz, Unterarm abgesetzt
     ow=np.where(arm,np.abs(w),9); leg(arm,DUNKEL,st(1.75,1.85,ow)); leg(arm,DUNKEL,st(-.003,.003,tl-.335+.05*np.cos(w))); leg(arm,OCKER,(np.abs(tl-.325+.05*np.cos(w))<.009)*1.); leg(arm,HELL,(np.abs(tl-.300+.05*np.cos(w))<.006)*1.)
     a=druck(wort2,tl,quer[:,0],.415,0,.115)*(np.cos(w)>.2); leg(arm,HELL,a); naht(arm,(ow-1.8)*.05); leg(arm,DUNKEL,st(.515,.520,tl)); H[arm&(tl>.518)]+=.0006*np.sin(w[arm&(tl>.518)]*60)
+    # Falten im Ärmel: in der Armbeuge gestaucht, am Unterarm vor dem Bund zusammengeschoben, am Oberarm lange Züge
+    beuge=np.exp(-((tl-.285)/.075)**2)*(.55+.45*np.cos(w-np.pi)); bund=st(.36,.50,tl)*st(.525,.505,tl); ober=st(.0,.06,tl)*st(.27,.18,tl); fa=np.zeros(n); q_=quer[arm]; t_=tl[arm]
+    fa[arm]=.0050*(beuge+.25)[arm]*falten(t_,q_,.026,.11,.30,2)+.0042*(bund+.30)[arm]*falten(t_,q_,.021,.09,-.35,7)+.0052*ober[arm]*falten(t_,q_,.042,.16,.75,4)+.0009*(rausch(mm[arm],.010,2)-.5)
+    H+=fa; TAL=np.clip(-fa/.0032,-.6,1); C[arm]*=(1-.34*TAL[arm])[:,None]; G[arm]-=.05*np.clip(TAL[arm],0,1)
+    r_=st(.06,.16,np.abs(x))*.7+.3; ft=np.zeros(n); ft[r]=.0034*r_[r]*falten(y[r],np.stack([x[r],y[r]*0,z[r]],1),.036,.15,.55,11); H+=ft; C[r]*=(1-.22*np.clip(-ft[r]/.0024,-.5,1))[:,None]
+    # Naht des Ellbogenbesatzes, Lüftungsband am Unterarm
+    bes=arm&(tl>.235)&(tl<.40)&(np.abs(w)>2.0); naht(arm,np.where((tl>.22)&(tl<.415),np.minimum(np.minimum(tl-.235,.40-tl),(np.abs(w)-2.0)*.05),1),False); H[bes]+=.0005; G[bes]+=.10
     kr=m&(y>1.462)&~arm; leg(kr,DUNKEL); H[kr]+=.0005*np.sin(np.arctan2(x,z)[kr]*110); naht(r,y-1.462); naht(r,y-.975)
-    S[m]=.18+.35*st(1.2,.95,y)[m]+.18*(hint*st(-.02,-.10,z))[m]; S[arm]=.25+.3*st(.25,.5,tl[arm])
+    S[m]=.10+.22*st(1.25,.95,y)[m]+.12*(hint*st(-.02,-.10,z))[m]; S[arm]=.10+.12*st(.25,.5,tl[arm])
     # ---- Hose ----
-    m=teil==NAMEN.index('hose'); C[m]=DUNKEL*1.25; G[m]=.33; s=np.sign(x); hx=np.interp(y,[.07,.514,.945,1.1],[.2,.154,.111,.10]); hz=np.interp(y,[.07,.514,.945,1.1],[.02,.031,.0,.0]); aus=(np.abs(x)-hx); w=np.arctan2(aus,z-hz) # 0 = vorn, π/2 = außen
+    m=teil==NAMEN.index('hose'); C[m]=DUNKEL*1.25; G[m]=.20; s=np.sign(x); hx=np.interp(y,[.07,.514,.945,1.1],[.2,.154,.111,.10]); hz=np.interp(y,[.07,.514,.945,1.1],[.02,.031,.0,.0]); aus=(np.abs(x)-hx); w=np.arctan2(aus,z-hz) # 0 = vorn, π/2 = außen
     leg(m,GRAU,st(.02,-.02,z-hz)*st(.60,.62,y)*.75); # hinten Stretch
     ripp=m&(((y>.555)&(y<.640)&(np.abs(w)<1.3))|((z-hz<-.01)&(y>.92)&(y<1.0))); C[ripp]=DUNKEL; H[ripp]+=.0016*np.sin(y[ripp]*2*np.pi/.0125); 
     feld=m&(w>.55)&(w<2.2)&(y>.60)&(y<.985); kante=np.minimum(np.minimum(w-.55,2.2-w)*.07,np.minimum(y-.60-.10*(w-.55),.985-y)); leg(m,BLAU,feld*(kante>0)); leg(m,OCKER,feld*((kante>0)&(kante<.0065))); leg(m,HELL,feld*((kante>.0105)&(kante<.0135))); naht(feld,kante,False)
     a=druck(wort2,(.98-y)*1.,-s*(w-1.35)*.085,.19,0,.215)*feld; leg(m,ZAHL,a); H[m]+=.0003*a[m]
     knie=m&(np.abs(w)<1.25)&(y>.36)&(y<.560); leg(knie,DUNKEL*1.6); kk=np.minimum((1.25-np.abs(w))*.065,np.minimum(y-.36,.56-y)); leg(m,BLAU,knie*(kk>0)*(kk<.012)); H[m]+=.0012*(knie*st(0,.004,kk-.012))[m]; raute=(np.sin((x*s*1.+y)*300)*np.sin((x*s-y)*300)); H[knie&(kk>.014)]+=.0009*np.clip(raute[knie&(kk>.014)]*3,-1,1); naht(knie,kk-.012,False)
     inn=m&(w<-1.0)&(y<.60)&(y>.3); leg(inn,np.array([.115,.095,.080])); G[inn]=.42; H[inn]+=.0007*(rausch(mm,.004,2)[inn]-.5); naht(m&(np.abs(x)<.4),np.where(np.abs(np.abs(w)-np.pi/2)<.6,(np.abs(w)-np.pi/2)*.07,1)); naht(m&(z<0),np.abs(x)-.0); naht(m&(z<0),y-.905-.03*np.cos(x*14))
-    S[m]=(.30+.55*st(.85,.40,y)+.25*st(0,-.08,z-hz))[m]
+    S[m]=(.16+.42*st(.90,.40,y)+.16*st(0,-.08,z-hz))[m]
     # ---- Hals ----
     m=teil==NAMEN.index('hals'); C[m]=.035; G[m]=.2
     # ---- Handschuh ----
-    m=teil==NAMEN.index('handschuh'); hf=np.linalg.inv(R['Hand rechts']); g=mm@hf[:3,:3].T+hf[:3,3]; ng=np.zeros((n,3)); hx,hy,hz_=g.T; C[m]=BLAU; G[m]=.34; ob=m&(hy>.012); 
+    m=teil==NAMEN.index('handschuh'); hf=np.linalg.inv(R['Hand rechts']); g=mm@hf[:3,:3].T+hf[:3,3]; ng=np.zeros((n,3)); hx,hy,hz_=g.T; C[m]=DUNKEL*1.15; G[m]=.16; ob=m&(hy>.012); 
     # Handinnenseite Leder: nach der Ruhelage der flachen Hand
     mitte=np.interp(hz_,[-.09,-.03,.02,.06,.11],[.030,.020,.020,.012,.0]); pal=m&(hy<mitte-.004); leg(pal,np.array([.055,.055,.062])); G[pal]=.42; H[pal]+=.0006*(rausch(mm,.0035,2)[pal]-.5); naht(m,(hy-mitte+.004),False)
     fi=m&(hz_>.028)&(hy>mitte); leg(fi,DUNKEL); 
@@ -75,14 +97,20 @@ def male(nummer='7',blau=None,ocker=None):
         for a_,b_,k0,k1 in((P1,P2,.30,.80),(P2,P3,.25,.80)):
             d=b_-a_; L=np.linalg.norm(d); t=((g-a_)@d)/L/L; e=g-a_-t[:,None]*d; q=np.abs(e[:,0]); po=fi&(t>k0)&(t<k1)&(q<.0062); H[po]+=.0016*np.minimum(1,np.minimum((.0062-q[po])/.0018,np.minimum(t[po]-k0,k1-t[po])*L/.0018)); C[po]=OCKER if k0>.27 else HELL; G[po]=.5
     kn=m&(hy>mitte+.006)&(np.abs(hz_-.018)<.011); H[kn]+=.0018*st(.011,.007,np.abs(hz_-.018))[kn]; leg(kn,DUNKEL*1.4); G[kn]=.5; bl=kn&(np.sin(hx*2*np.pi/.0105)>.75); H[bl]-=.0013
-    a=druck(schrift('MXM',200),-hx,hz_*-1.,-.004,.022,.046)*(hy>mitte+.008); leg(m,ZAHL,a); H[m]+=.0004*a[m]
-    cu=m&(hz_<-.085); leg(cu,DUNKEL); G[cu]=.3; H[cu]+=.0007*np.sin(hz_[cu]*2*np.pi/.0052); la=m&(np.abs(hz_+.098)<.0105)&(hy>-.002); leg(la,DUNKEL*1.5); H[la]+=.0014; a=m&(np.abs(hz_+.098)<.007)&(hx>-.006)&(hx<.020)&(hy>.01); leg(a,OCKER); S[m]=.30+.25*pal[m]
+        # Handrücken: farbiges Feld mit heller Kante auf dunklem Netz, Silikonstreifen, Beugefalten am Handgelenk und zwischen den Knöcheln
+    fd=np.minimum(np.minimum(hz_+.062,.004-hz_)*1.,.030-.10*np.abs(hz_+.03)-np.abs(hx-.004)); feld=m&(hy>mitte+.004); leg(feld,BLAU,(fd[:]>0)*1.*(feld)); leg(feld,HELL*.8,((fd>.0012)&(fd<.0040))*1.); naht(feld,fd,False); H[feld]+=.0010*st(0,.003,fd)[feld]
+    lo=feld&(fd<-.002)&(hz_<.006)&(np.sin(hx*1650)*np.sin(hz_*1650)>.35); C[lo]*=.45; H[lo]-=.0005
+    for k in(-.017,-.0105): d=np.abs(hx-k-.004-.25*(hz_+.03)); q=feld&(fd>.005)&(d<.0017)&(np.sin(hz_*1400)>-.3); H[q]+=.0012; C[q]=ZAHL*.9; G[q]=.40
+    gk=m&(hz_<-.050); gf=np.zeros(n); gf[m]=.0019*(st(-.045,-.075,hz_)+.22)[m]*falten(hz_[m],g[m],.011,.05,.18,3)+.0009*falten(hx[m],g[m][:,[2,1,0]],.013,.05,.2,8); H+=gf; C[m]*=(1-.30*np.clip(-gf[m]/.0011,-.4,1))[:,None]
+    G[m]+=.10*(rausch(mm,.012,3)[m]-.5)
+    a=druck(schrift('MXM',200),-hx,hz_*-1.,-.012,.030,.030)*(hy>mitte+.008); leg(m,ZAHL,a); H[m]+=.0006*a[m]
+    cu=m&(hz_<-.085); leg(cu,DUNKEL); G[cu]=.3; H[cu]+=.0007*np.sin(hz_[cu]*2*np.pi/.0052); la=m&(np.abs(hz_+.098)<.0105)&(hy>-.002); leg(la,DUNKEL*1.5); H[la]+=.0014; a=m&(np.abs(hz_+.098)<.007)&(hx>-.006)&(hx<.020)&(hy>.01); leg(a,OCKER); S[m]=.16+.18*pal[m]
     # ---- Stiefel ----
-    m=teil==NAMEN.index('stiefel'); fx,fy,fz=mm.T; F={'leder':(HELL*.97,.46,0),'schale':(BLAU,.60,0),'wade':(DUNKEL,.5,0),'gummi':(np.array([.05,.05,.055]),.28,0),'kappe':(HELL*.93,.55,0),'sohle':(np.array([.045,.045,.048]),.25,0),'riemen':(DUNKEL,.5,0),'schnalle':(np.array([.62,.63,.65]),.70,1),'bund':(np.array([.06,.06,.065]),.2,0)}
+    m=teil==NAMEN.index('stiefel'); fx,fy,fz=mm.T; F={'leder':(HELL*.90,.34,0),'schale':(BLAU,.48,0),'wade':(DUNKEL,.5,0),'gummi':(np.array([.05,.05,.055]),.28,0),'kappe':(HELL*.86,.42,0),'sohle':(np.array([.045,.045,.048]),.25,0),'riemen':(DUNKEL,.5,0),'schnalle':(np.array([.62,.63,.65]),.70,1),'bund':(np.array([.06,.06,.065]),.2,0)}
     for k,(c,gl,me) in F.items(): q=m&(hid=='stiefel_'+k); C[q]=c; G[q]=gl; M[q]=me
     le=m&(hid=='stiefel_leder'); H[le]+=.0005*(rausch(mm,.003,2)[le]-.5); band=le&(np.abs(fy-.300)<.009); C[band]=OCKER; a=druck(schrift('MXM',200),fz*np.sign(fx+1e-6),fy,-.012,.262,.05); leg(le&(np.abs(fx)>.03),DUNKEL,a)
     a=druck(schrift('KICK',200),fy,fx,.215,0,.13); leg(m&(hid=='stiefel_schale')&(fz>.02),ZAHL,a); schramme=(rausch(mm*[1,1,.25],.006,3)>.66)&m&~le; C[schramme]=C[schramme]*.75+.12; G[schramme]-=.12
-    S[m]=.55+.45*st(.15,-.06,fy)[m]
+    S[m]=(.34+.66*st(.24,.0,fy)**1.3)[m]
     m=teil==NAMEN.index('stuetze'); C[m]=DUNKEL*1.2; G[m]=.45; k=m&(nn[:,1]>.6); leg(k,GRAU); tr=m&(np.abs(np.abs(x)-.075)<.010); leg(tr,OCKER); S[m]=.12
     return C,G,M,H,S
 def bild(a,kan):
@@ -99,11 +127,14 @@ if __name__=='__main__':
     # Normale: gebackene Falten plus gemalte Höhe
     Hb=bild(H,1)[...,0]; Pb=bild(pp,3); gx=np.gradient(Hb,axis=1); gy=np.gradient(Hb,axis=0); sx=np.linalg.norm(np.gradient(Pb,axis=1),axis=-1); sy=np.linalg.norm(np.gradient(Pb,axis=0),axis=-1); ns=np.stack([(hn*tt).sum(1),(hn*bb).sum(1),(hn*nn).sum(1)],1); ns[:,2]=np.maximum(ns[:,2],.15)
     dx=(gx/np.maximum(sx,1e-5))[voll]; dy=(gy/np.maximum(sy,1e-5))[voll]; ns[:,0]-=np.clip(dx,-1.2,1.2)*ns[:,2]; ns[:,1]-=np.clip(dy,-1.2,1.2)*ns[:,2]; ns/=np.linalg.norm(ns,axis=1,keepdims=True); sichern(bild(ns*.5+.5,3),AUS+'/fahrer_normal.jpg',K,92)
-    ao=np.clip(.30+hao*.95,0,1); gl=np.clip(G+.10*(rausch(mm,.03,3)-.5),.05,.95)
+    ao=np.clip(.30+hao*.95,0,1); gl=np.clip(G+(.16*(rausch(mm,.03,3)-.5)+.14*(rausch(mm+5,.11,2)-.5))*np.where(M>.5,.4,1)-.05*np.clip((.75-hao)/.5,0,1),.04,.95)
     tuch=np.isin(teil,[NAMEN.index(k) for k in('trikot','hose','hals')])*1.+(teil==NAMEN.index('handschuh'))*.6 # B = wie stark das Gewebe (fahrer_gewebe.png) wirkt
     sichern(bild(np.stack([M,ao,tuch,gl],1),4),AUS+'/fahrer_maske.png',K//2)
-    fleck=.55*rausch(mm+3,.055,4)+.45*rausch(mm+9,.012,3); fleck=(fleck-fleck.mean())/fleck.std() # Schlamm wächst fleckig, nicht als Kante
-    sichern(bild(np.repeat(np.clip(S*.80+.10+.13*fleck,0,1)[:,None],3,1),3),AUS+'/fahrer_schlamm.jpg',K//2,88)
+    # Schlammkarte: weiche Zone, dazu kleine Spritzer (2–12 mm), die nach oben seltener werden. Wie weit sie gerade deckt, rechnet die Schicht im Spiel (MotocrossSchlamm)
+    P=mm.copy(); wolke=.6*rausch(P+3,.075,3)+.4*rausch(P+9,.022,3); wolke=(wolke-wolke.mean())/wolke.std(); zone=np.clip(S*(1+.22*wolke),0,1); spr=np.zeros(len(P))
+    for weit,saat in((.011,3.),(.006,8.),(.021,5.)): # ein Tropfen je Zelle, Dichte nach Zone
+        q=P/weit+saat; i=np.floor(q).astype(int); zf=lambda k:_V[(i[:,0]*7+k)%48,(i[:,1]*3+k*5)%48,(i[:,2]*11+k*2)%48]; m_=np.stack([.3+.4*zf(k) for k in(1,2,3)],1); d=np.linalg.norm(q-i-m_,axis=1); gr=.10+.20*zf(4)**2; an=zf(5)<(.04+.42*S); spr=np.maximum(spr,an*st(gr,gr*.55,d)*(.55+.45*zf(6)))
+    karte=np.maximum(zone,np.clip(zone+.55*spr,0,.95)); sichern(bild(np.repeat(karte[:,None],3,1),3),AUS+'/fahrer_schlamm.jpg',K//2,90)
     if 'gegner' in sys.argv: # Fahrerfeld: Farben und Nummern aus Laufzeit/Feld.cs
         import re, os; os.makedirs(AUS+'/gegner',exist_ok=True); rgb=lambda h:np.array([int(h[i:i+2],16) for i in(1,3,5)])/255
         for n,f,a in re.findall(r'nummer = (\d+), farbe = "(#\w+)", akzent = "(#\w+)"',open(FELD).read()): sichern(bild(fertig(male(n,rgb(f),rgb(a))[0]),3),f'{AUS}/gegner/{n}_fahrer.jpg',K//2,87)

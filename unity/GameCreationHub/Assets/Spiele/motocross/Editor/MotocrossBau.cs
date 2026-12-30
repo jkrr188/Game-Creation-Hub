@@ -74,8 +74,8 @@ public static class MotocrossBau
     {
         var w = Color.white;
         void Dreck(string n, float glatt, float metall = 0, float kachel = 2) => Stoffe.Lit(n, new Stoffe.Satz { farbe = Stoffe.Tex($"{Spiel}/Texturen/schmutz_{n}.jpg"), maske = Stoffe.Tex($"{Spiel}/Texturen/schmutz_maske.png", linear: true) }, kachel, w, 0, glatt, 1, x => { x.SetFloat("_MetallicRemapMin", 0); x.SetFloat("_MetallicRemapMax", metall); }); Stoffe.Glatt("ocker", "#f0a814", .55f);
-        Stoffe.Lit("helm", new Stoffe.Satz { farbe = Tex("helm_farbe.jpg"), normal = Tex("helm_normal.jpg", true), maske = Tex("helm_maske.png", linear: true) }, 1, w, 0, .85f, 1, x => x.SetFloat("_CoatMask", .6f));
-        Dreck("schwarzmetall", .55f, .3f); Stoffe.Glatt("chrom", "#b9bbbd", .72f, 1); Stoffe.Glatt("gold", "#c08a2c", .74f, 1); Stoffe.Glatt("kruemmer", "#b98a52", .66f, 1); Stoffe.Glatt("kette", "#2a2a2c", .5f, .8f); Dreck("weiss", .68f); Dreck("gummi", .2f); Stoffe.Glatt("dunkelgrau", "#26282b", .4f); Dreck("plastik", .74f); Dreck("alu", .6f, 1);
+        Stoffe.Lit("helm", new Stoffe.Satz { farbe = Tex("helm_farbe.jpg"), normal = Tex("helm_normal.jpg", true), maske = Tex("helm_maske.png", linear: true) }, 1, w, 0, .68f, 1);
+        Dreck("schwarzmetall", .55f, .3f); Stoffe.Glatt("chrom", "#b9bbbd", .72f, 1); Stoffe.Glatt("gold", "#c08a2c", .74f, 1); Stoffe.Glatt("kruemmer", "#b98a52", .66f, 1); Stoffe.Glatt("kette", "#2a2a2c", .5f, .8f); Dreck("weiss", .68f); Dreck("gummi", .2f); Stoffe.Glatt("dunkelgrau", "#26282b", .4f); Dreck("plastik", .60f); Dreck("alu", .6f, 1);
         Stoffe.Glatt("pfosten", "#d8d4c8", .35f); Stoffe.Glatt("traverse", "#9a9ea2", .6f, 1); Stoffe.Lit("banner", new Stoffe.Satz { farbe = Tex("banner.jpg") }, 1, w, 0, .3f); MotocrossNatur.Material(); MotocrossKulisse.Material();
         Stoffe.Lit("banden", new Stoffe.Satz { farbe = Stoffe.Tex(Spiel + "/Texturen/banden.jpg") }, 1, w, 0, .35f);
         Stoffe.Lit("stroh", Stoffe.Bib("gelaende", "sand"), .9f, new Color(1f, .84f, .5f), 0, .2f, 1.6f);

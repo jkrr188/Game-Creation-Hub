@@ -17,6 +17,13 @@ def spiegel():
         if 'rechts' not in b: continue
         l=b.replace('rechts','links'); T=BM[l]@X@np.linalg.inv(BM[b]); g=w[k,RI[b]][:,None]; q+=g*(p[k]@T[:3,:3].T+T[:3,3]); nn+=g*(n[k]@T[:3,:3].T); W[:,RI[l]]=g[:,0]
     print('Spiegelgewicht',W.sum(1).min()); return q/W.sum(1)[:,None],nn/np.linalg.norm(nn,axis=1)[:,None],m[k],W,uv[k],teil[k],nr[F[paar]][:,::-1]
+# ---- Lockerer Schnitt: Trikot steht vom Körper ab (Brustpanzer darunter), im Ärmel echte Falten auch im Umriss. Feine Falten macht das Normalbild ----
+from farbe import falten
+def locker():
+    k=teil==NAMEN.index('trikot'); x,y,z=m.T; st=lambda a,b,v:(lambda t:t*t*(3-2*t))(np.clip((v-a)/(b-a),0,1)); d=.013*st(.965,1.05,y)*st(1.46,1.36,y); tl=np.full(len(p),-9.); q=np.zeros((len(p),3))
+    for l,v in((' links',-1),(' rechts',1)): O,U,Ha=R['Oberarm'+l],R['Unterarm'+l],R['Hand'+l]; La=np.linalg.norm(U[:3,3]-O[:3,3]); a=(m-O[:3,3])@O[:3,1]; j=k&(x*v>.15); ob,un=(m-O[:3,3])@O[:3,:3],(m-U[:3,3])@U[:3,:3]; w_=a>La; tl[j]=np.where(w_,La+un[:,1],a)[j]; q[j]=np.where(w_[:,None],un,ob)[j]
+    j=tl>-1; an=st(-.05,.05,tl)*st(.52,.44,tl)*j; d=d*(1-an)+an*(.007+.011*falten(tl,q,.060,.20,.45,21)*(.35+np.exp(-((tl-.28)/.10)**2))); return np.where(k,d,0)
+p=p+n*locker()[:,None]
 s=spiegel(); o=len(p); P=np.concatenate([p,s[0]]); N=np.concatenate([n,s[1]]); W=np.concatenate([w,s[3]]); UV=np.concatenate([uv,s[4]]); MM=np.concatenate([m,s[2]]); T=np.concatenate([teil,s[5]]); FF=np.concatenate([F,s[6]+o])
 c=MM[FF].mean(1); t=T[FF[:,0]]; tr=t==NAMEN.index('trikot'); arm=np.zeros(len(FF),bool)
 for l,z in((' links',-1),(' rechts',1)): O=R['Oberarm'+l]; arm|=tr&(c[:,0]*z>.155)&((c-O[:3,3])@O[:3,1]>-.030)

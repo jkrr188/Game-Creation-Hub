@@ -5,19 +5,23 @@ using UnityEditor;
 using UnityEngine;
 
 /// Schlamm auf Motorrad und Fahrer: Aus den fertigen Stoffen werden Kopien mit einer zweiten Schicht Erde (HDRP/LayeredLit).
-/// Wo sie zuerst sitzt, sagt beim Fahrer ein Bild, am Motorrad die Eckfarbe je nach Teil und Höhe. Wie viel es ist, bestimmt im Spiel ein einziger Wert (Laufzeit/Schlamm.cs)
+/// Wie dicht sie höchstens wird, sagt beim Fahrer ein Bild, am Motorrad die Eckfarbe je nach Teil und Höhe. Wie viel davon schon da ist, bestimmt im Spiel ein einziger Wert (Laufzeit/Schlamm.cs).
+/// Gemischt wird nach Höhe (schlamm_hoehe.jpg gegen eine Schwelle): Das gibt weiche Schleier mit kleinen Spritzern. Über die Deckkraft als Dichte wurden es harte Flecken wie Kuhfell
 public static class MotocrossSchlamm
 {
     /// Größe der Erde und der Flecken in Metern, Glätte trocken … nass, Farbton
-    const float ERDE = .45f, FLECKEN = .55f, TROCKEN = .06f, NASS = .50f;
-    static readonly Color TON = new(1.12f, .98f, .86f);
-    /// Das Bild des Fahrers deckt rund 2,2 m ab
-    const float FAHRERBILD = 2.2f;
+    const float ERDE = .60f, FLECKEN = .55f, TROCKEN = .04f, NASS = .34f;
+    static readonly Color TON = new(1.12f, 1.0f, .88f);
+    /// Breite des Übergangs von Schleier zu deckend (Anteil der Höhenkarte)
+    const float WEICH = .5f;
+    /// So viele Meter decken die Bilder von Fahrer und Helm ab
+    const float FAHRERBILD = 2.2f, HELMBILD = 1.22f;
     /// Feine Kratzer im Plastik: Größe in Metern, Stärke
     const float KRATZER = .30f, KRATZER_STARK = .55f;
     /// „alu“ bleibt blank: Daraus nimmt Motocross.Metall das Startgatter
-    static readonly HashSet<string> TRAEGT = new() { "fahrer", "plastik", "weiss", "gummi", "schwarzmetall", "nabe", "guss", "magnesium" };
-    static readonly string[] ENDUNG = { "_fahrer", "_plastik", "_lack", "_tafel", "_felge" };
+    static readonly HashSet<string> TRAEGT = new() { "fahrer", "helm", "plastik", "weiss", "gummi", "schwarzmetall", "nabe", "guss", "magnesium",
+        "chrom", "gold", "kruemmer", "dunkelgrau", "topfalu", "topfschwarz", "titan", "rohstahl" };
+    static readonly string[] ENDUNG = { "_fahrer", "_helm", "_plastik", "_lack", "_tafel", "_felge", "_gabel", "_rahmen" };
     static readonly Dictionary<Material, Material> neu = new();
 
     static bool Traegt(string n) => TRAEGT.Contains(n) || (n.StartsWith("bike_") || n.StartsWith("gegner_")) && ENDUNG.Any(n.EndsWith);
@@ -48,7 +52,8 @@ public static class MotocrossSchlamm
     static Material Zweischichtig(Material a)
     {
         if (neu.TryGetValue(a, out var x)) return x;
-        bool fahrer = a.name.EndsWith("fahrer"), plastik = a.name.EndsWith("plastik") || a.name.EndsWith("_lack");
+        bool fahrer = a.name.EndsWith("fahrer"), helm = a.name.EndsWith("helm"), plastik = helm || a.name.EndsWith("plastik") || a.name.EndsWith("_lack");
+        float bild = fahrer ? FAHRERBILD : helm ? HELMBILD : 1; // UV in Metern
         string name = a.name;
         x = Stoffe.Neu(name + "_schlamm", "HDRP/LayeredLit");
         // Schicht 0: der Stoff, wie er war
@@ -64,25 +69,36 @@ public static class MotocrossSchlamm
         {
             float kachel = x.GetTextureScale("_BaseColorMap0").x;
             x.SetTexture("_DetailMap0", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/plastik_kratzer.png", linear: true));
-            x.SetTextureScale("_DetailMap0", Vector2.one / (KRATZER * kachel)); // die Detailkarte erbt die Kachelung der Farbe
+            x.SetTextureScale("_DetailMap0", Vector2.one * bild / (KRATZER * kachel)); // die Detailkarte erbt die Kachelung der Farbe
             x.SetFloat("_DetailNormalScale0", KRATZER_STARK);
             x.SetFloat("_DetailAlbedoScale0", .6f);
             x.SetFloat("_DetailSmoothnessScale0", .8f);
         }
-        // Schicht 1: Erde. Ihre Deckkraft (_BaseColor1.a) ist der eine Wert, der beim Fahren wächst
-        var erde = Stoffe.Bib("gelaende", "schlamm_nass");
-        Stoffe.Schicht(x, 1, erde, fahrer ? ERDE / FAHRERBILD : ERDE, new Color(TON.r, TON.g, TON.b, 0), TROCKEN, NASS, 1.2f);
+        // Schicht 1: Erde
+        var erde = Stoffe.Bib("gelaende", "erde_trocken");
+        Stoffe.Schicht(x, 1, erde, ERDE / bild, new Color(TON.r, TON.g, TON.b, 1), TROCKEN, NASS, 1.2f);
         x.SetFloat("_MetallicRemapMax1", 0);
         x.SetFloat("_LayerCount", 2);
-        x.SetFloat("_OpacityAsDensity1", 1);
+        x.SetFloat("_OpacityAsDensity1", 0);
+        // Die Mitte der Höhenkarte (_HeightCenter1) ist der eine Wert, der sich beim Fahren ändert. Hier nur so eingetragen, dass HDRP beim Prüfen dieselbe Mitte ausrechnet
+        x.SetFloat("_UseHeightBasedBlend", 1);
+        x.SetFloat("_HeightTransition", WEICH);
+        x.SetTexture("_HeightMap1", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/schlamm_hoehe.jpg", linear: true));
+        x.SetFloat("_DisplacementMode", 0);
+        x.SetFloat("_HeightMapParametrization1", 0);
+        x.SetFloat("_HeightMin1", -100 * Schlamm.SAUBER);
+        x.SetFloat("_HeightMax1", 100 - 100 * Schlamm.SAUBER);
+        x.SetFloat("_HeightOffset1", 0);
         x.SetFloat("_VertexColorMode", fahrer ? 0 : 1);
         x.SetTexture("_LayerMaskMap", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/" + (fahrer ? "fahrer_schlamm.jpg" : "schlamm_flecken.jpg"), linear: true, klemmen: fahrer));
         x.SetTextureScale("_LayerMaskMap", Vector2.one / (fahrer ? 1 : FLECKEN));
         Stoffe.Fertig(x);
+        x.SetFloat("_HeightAmplitude1", 1);
+        x.SetFloat("_HeightCenter1", Schlamm.SAUBER);
         return neu[a] = x;
     }
 
-    /// Rot der Eckfarbe = wie früh und wie viel Schlamm hier sitzt
+    /// Rot der Eckfarbe = wie dicht der Schlamm hier höchstens wird
     static void Faerbe(Transform rad, Renderer x)
     {
         var netz = x.GetComponent<MeshFilter>().sharedMesh;
@@ -98,12 +114,16 @@ public static class MotocrossSchlamm
         netz.colors32 = c;
         EditorUtility.SetDirty(netz);
     }
+    /// Höchste Deckung: Cockpit, Helm, Staubschleier oben, dicht unten. Dazwischen läuft sie von OBEN bis UNTEN (Meter über dem Boden) aus
+    const float COCKPIT = .14f, HELM = .20f, STAUB = .24f, DICHT = .92f, OBEN = 1.05f, UNTEN = .42f;
     /// p im Raum des Motorrads (y ab Boden), n = Flächenrichtung. Unten, hinten und unter den Schutzblechen klebt am meisten
     static float Menge(string teil, Vector3 p, Vector3 n)
     {
-        if (teil.EndsWith("rad")) return 1;
-        float tief = Mathf.InverseLerp(1.05f, .35f, p.y), unterseite = Mathf.Clamp01(-n.y);
-        float m = Mathf.Lerp(.22f, .95f, tief) + unterseite * .45f + Mathf.Clamp01(-n.z) * .10f;
-        return teil == "lenkung" && p.y > 1.02f ? .15f + unterseite * .5f : m; // Cockpit bleibt lesbar
+        if (teil.EndsWith("rad")) return .95f;
+        if (teil == "Helm") return HELM + .10f * Mathf.Clamp01(-n.y);
+        float unterseite = Mathf.Clamp01(-n.y);
+        if (p.y > 1.02f && (teil is "lenkung" or "Cockpit")) return COCKPIT + unterseite * .5f; // bleibt lesbar
+        float tief = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(OBEN, UNTEN, p.y));
+        return Mathf.Min(DICHT, Mathf.Lerp(STAUB, DICHT, tief) + unterseite * .45f + Mathf.Clamp01(-n.z) * .10f);
     }
 }
