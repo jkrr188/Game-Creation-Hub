@@ -24,14 +24,10 @@ public static class MotocrossOrt
         "rep:morgen_dunst", "rep:waldboden", "rep:moos", "rep:schlamm_nass", "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_jung", "rep:totholz", "rep:baumstumpf", "rep:pfuetze_01", "rep:pfuetze_02",
         "rep:farn", "rep:brennnessel", "rep:wurzelstock", "rep:aeste_boden", "rep:bretter_verwittert",
     };
-    public static string[] Fehlt(string id) => (id == "grube" ? GRUBE : id == "wald" ? WALD : id == "freeride" ? MotocrossPark.BRAUCHT : new string[0]).Concat(MotocrossEnduro.BRAUCHT).Distinct().Where(x => !RepertoireKatalog.Vorhanden(x)).ToArray();
+    public static string[] Fehlt(string id) => (id == "grube" ? GRUBE : id == "wald" ? WALD : id == "freeride" ? MotocrossPark.BRAUCHT : new string[0]).Concat(MotocrossEnduro.BRAUCHT).Concat(MotocrossBoden.BRAUCHT).Distinct().Where(x => !RepertoireKatalog.Vorhanden(x)).ToArray();
 
     // ---------- Farben ----------
     static bool Grube => Strecken.Aktiv == "grube"; static bool Park => Strecken.Aktiv == "freeride";
-    /// Ton der Spurrillen, die als Aufkleber auf der Fahrbahn liegen
-    public static Color Spurton => Grube ? new(1.40f, .97f, .80f) : Park ? MotocrossPark.ERDE : new(.84f, .76f, .68f);
-    /// Glätte der Spurrillen: Lehm staubtrocken, Matsch glänzt
-    public static float Spurglanz => Grube ? .55f : Park ? MotocrossPark.GLANZ : 1;
     public static Color Brocken => Grube ? new(.95f, .56f, .42f) : Park ? MotocrossPark.BROCKEN : new(.42f, .36f, .31f);
     static Color Staub => Grube ? new(.66f, .37f, .23f) : Park ? MotocrossPark.STAUB : new(.27f, .23f, .18f);
 
@@ -105,13 +101,13 @@ public static class MotocrossOrt
         return Grube
             ? new[]
             {
-                L("grund", Satz("rep:lehm_rot"), 4.6f, new(1.14f, 1.00f, .90f), .35f, 1.3f), L("rand", locker, 1.9f, new(1.12f, .80f, .66f), .3f, 1.6f),
+                L("grund", Satz("rep:lehm_rot"), 4.6f, new(1.14f, 1.00f, .90f), .35f, 1.3f), L("rand", locker, 1.7f, MotocrossBoden.Lose("grube"), .3f, 1.6f),
                 L("bahn", fest, 2.6f, new(1.50f, 1.08f, .92f), .4f, 1.5f), L("schutt", Satz("rep:hangschutt"), 3.8f, new(1.08f, .80f, .66f), .3f, 1.5f),
             }
             : new[]
             {
-                L("grund", Satz("rep:waldboden"), 3.4f, new(.92f, .90f, .84f), .7f, 1.3f), L("rand", Satz("rep:schlamm_nass"), 2.8f, new(.74f, .60f, .49f), .5f, 1.4f),
-                L("bahn", locker, 2.1f, new(.68f, .59f, .52f), 1, 1.7f, .38f), L("moos", Satz("rep:moos"), 3.1f, new(.72f, .82f, .62f), .5f, 1.2f),
+                L("grund", Satz("rep:waldboden"), 3.4f, new(.92f, .90f, .84f), .7f, 1.3f), L("rand", locker, 1.7f, MotocrossBoden.Lose("wald"), .45f, 1.6f, .12f),
+                L("bahn", Satz("rep:schlamm_nass"), 1.7f, MotocrossBoden.Nass("wald"), .9f, 1.4f, .38f), L("moos", Satz("rep:moos"), 3.1f, new(.72f, .82f, .62f), .5f, 1.2f),
             };
     }
     /// Anteil der vierten Lage neben der Bahn. fein = Rauschen 0…1 für ausgefranste Ränder

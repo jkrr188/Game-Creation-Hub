@@ -14,7 +14,6 @@ public static partial class MotocrossPark
     public static readonly string[] BRAUCHT = { "rep:mittag_wolken","rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_jung", "rep:busch_dunkel", "rep:bretter_verwittert", "rep:farn", "rep:brennnessel", "rep:aeste_boden", "rep:totholz", "rep:baumstumpf" };
 
     public static readonly Color ERDE = new(.84f, .72f, .59f), BROCKEN = new(.68f, .57f, .47f), STAUB = new(.47f, .38f, .29f);
-    public const float GLANZ = .55f;
 
     /// Sommermittag mit Quellwolken: hell und klar, sattes Grün, weite Sicht. Alle anderen Strecken haben tiefe Sonne, der Park nicht.
     /// Sonne und Himmel mit halber Beleuchtung: Die Belichtung gleicht es aus, und die Berge passen in den Wertebereich ihrer Bilder. Ändert sich hier etwas, MotocrossFerne.PARK mitziehen
@@ -27,7 +26,7 @@ public static partial class MotocrossPark
     public static MotocrossOrt.Lage[] Boden()
     {
         static MotocrossOrt.Lage L(string name, float kachel, Color ton, float glatt, float relief) => new() { name = name, satz = MotocrossNatur.Boden(name), kachel = kachel, ton = ton, glatt = glatt, relief = relief };
-        return new[] { L("wiese", 3.7f, new(.62f, .82f, .52f), .25f, 1.3f), L("lehm_locker", 1.9f, ERDE, .25f, 1.6f), L("lehm_fest", 2.6f, new(.92f, .78f, .63f), .3f, 1.5f), L("waldboden_nadeln", 2.9f, new(.74f, .66f, .54f), .25f, 1.3f) };
+        return new[] { L("wiese", 3.7f, new(.62f, .82f, .52f), .25f, 1.3f), L("lehm_locker", 1.7f, MotocrossBoden.Lose("freeride"), .30f, 1.6f), L("lehm_fest", 2.6f, new(.92f, .78f, .63f), .3f, 1.5f), L("waldboden_nadeln", 2.9f, new(.74f, .66f, .54f), .25f, 1.3f) };
     }
     public static void Fernstoffe()
     {
@@ -67,55 +66,6 @@ public static partial class MotocrossPark
             new() { art = Art.Busch, formen = Reihe(dunkel.nah, 4).Concat(Reihe(jung.nah, 2)).ToArray() }, new() { art = Art.Nessel, formen = MotocrossOrt.Sorten("rep:brennnessel", new float[] { 6, 16, 45 }, false, null, .6f, -1, 1).nah },
             new() { art = Art.Ast, formen = MotocrossOrt.Sorten("rep:aeste_boden", new float[] { 6, 16, 36 }, false, null, .6f, -1, 1).nah },
         }).ToArray();
-    }
-
-    // ---------- Spuren ----------
-    /// Spurrillen je Linie in Stücken von 64 m, damit nur gezeichnet wird, was im Bild ist. An offenen Enden laufen sie spitz zu, statt quer abzubrechen
-    public static void Spur(Transform w, Strecke T)
-    {
-        const int Q = 20, STUECK = 128; var e = MotocrossBau.Leer("Spur", w); if (T.linien.Any(l => l.stil == 'E')) Rinnenstoff();
-        foreach (var l in T.linien)
-        {
-            bool trail = l.stil == 'E'; // Trails: eine einzige ausgefahrene Rinne, das Bild ist genau so breit wie die Spur und wiederholt sich alle 4 m
-            int n = l.bis - l.ab, letzter = l.rund ? n : n - 1; float dreh = Mathf.Round(n * Strecke.DS / 8) / n, wogen = Mathf.Round(n * Strecke.DS / 120);
-            for (int von = 0; von < letzter; von += STUECK)
-            {
-                int bis = Mathf.Min(letzter, von + STUECK), z = bis - von + 1; var v = new Vector3[z * (Q + 1)]; var u = new Vector2[v.Length]; var t = new List<int>();
-                for (int j = 0; j < z; j++) for (int k = 0; k <= Q; k++)
-                {
-                    int i = von + j; var o = T.pts[l.ab + i % n]; float ende = l.rund ? 1 : Mathf.Clamp01(Mathf.Min(i, letzter - i) / 22f), q = (k / (float)Q - .5f) * 2 * l.Breite * Mathf.Max(.02f, ende * (2 - ende)), a = i * Mathf.PI * 2 / n * wogen, s = i * Strecke.DS;
-                    var p = new Vector3(o.x + Mathf.Cos(o.yaw) * q, 0, o.z - Mathf.Sin(o.yaw) * q); p.y = T.Sicht(p.x, p.z) + .05f; int c = j * (Q + 1) + k; v[c] = p;
-                    float naht = Mathf.Clamp01(Mathf.Min(i, n - i) / 20f), zug = .55f * (Bewuchs.Rausch(s * .085f, q * .22f + 40, 9) - .5f) + .22f * (Bewuchs.Rausch(s * .21f, q * .3f + 90, 9) - .5f);
-                    u[c] = trail ? new Vector2(s / 4, k / (float)Q) : new(i * dreh, q / (2 * l.Breite) + .5f + (zug * naht * 1.6f + .40f * Mathf.Sin(a) + .25f * Mathf.Sin(a * 2 + 1)) / 12); if (j < z - 1 && k < Q) t.AddRange(new[] { c, c + Q + 1, c + 1, c + 1, c + Q + 1, c + Q + 2 });
-                }
-                var m = new Mesh { name = $"Spur {l.name} {von / STUECK}" }; m.SetVertices(v); m.SetUVs(0, u); m.SetTriangles(t, 0); m.RecalculateNormals(); if (m.normals.Average(x => x.y) < 0) { t.Reverse(); m.SetTriangles(t, 0); m.RecalculateNormals(); }
-                m.RecalculateTangents(); m.RecalculateBounds(); m.RecalculateUVDistributionMetrics(); MotocrossBau.Ding(m.name, e, MotocrossBau.Lege(m), new[] { trail ? "trailrinne" : "spur" }).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-        }
-    }
-    /// Ausgefahrene Rinne der Enduro-Trails als Aufkleber, 4 × 3,6 m: feuchter dunkler Waldboden, in der Mitte die Furche mit Stollenabdrücken, daneben aufgeworfene Wälle und eine zweite, flachere Spur. Längs nahtlos, zu den Rändern hin durchsichtig
-    static void Rinnenstoff()
-    {
-        const int B = 1024, H = 512; const float LANG = 4, BREITE = 3.6f; string z = MotocrossBau.Aus + "/Texturen/trailrinne_"; var hoch = new float[B * H]; var ab = new float[B * H];
-        float Glocke(float d, float b) => Mathf.Exp(-d * d / (b * b));
-        float Nahtlos(float s, float q, int saat) { float t = s / LANG; return Mathf.Lerp(Bewuchs.Rausch(s * 2.2f, q, saat), Bewuchs.Rausch((s - LANG) * 2.2f, q, saat), t); }
-        Parallel.For(0, H, y => { for (int x = 0; x < B; x++)
-        {
-            float s = x / (float)B * LANG, q = (y + .5f) / H * BREITE - BREITE / 2, w = s / LANG * Mathf.PI * 2, grob = Nahtlos(s, q * 2.4f, 521) - .5f, fein = Nahtlos(s * 1, q * 9 + 40, 522) - .5f;
-            float d = q - .14f * Mathf.Sin(w) - .05f * Mathf.Sin(3 * w + 1) + .10f * grob, neben = q - .74f - .12f * Mathf.Sin(w + 2.2f), stollen = Mathf.Sin(s / LANG * Mathf.PI * 2 * 32 + Mathf.Abs(d) * 14);
-            hoch[y * B + x] = -.105f * Glocke(d, .19f) + .045f * Glocke(Mathf.Abs(d) - .37f, .13f) - .038f * Glocke(neben, .14f) + .010f * stollen * Glocke(d, .13f) + .035f * grob + .016f * fein;
-            float rand = Mathf.Abs(q) + .55f * grob + .25f * fein; ab[y * B + x] = Mathf.Clamp01((1.42f - rand) / .55f) * Mathf.Clamp01((BREITE / 2 - Mathf.Abs(q)) / .12f);
-        } });
-        var f = new Color[B * H]; var n = new Color[B * H];
-        Parallel.For(0, H, y => { for (int x = 0; x < B; x++)
-        {
-            float H0(int i, int j) => hoch[Mathf.Clamp(j, 0, H - 1) * B + (i + B) % B]; float h = H0(x, y), gx = (H0(x + 1, y) - H0(x - 1, y)) / (2 * LANG / B), gy = (H0(x, y + 1) - H0(x, y - 1)) / (2 * BREITE / H);
-            var v = new Vector3(-gx, -gy, 1).normalized; n[y * B + x] = new Color(v.x * .5f + .5f, v.y * .5f + .5f, v.z * .5f + .5f, 1);
-            var c = Color.Lerp(new Color(.17f, .125f, .09f), new Color(.40f, .315f, .235f), Mathf.Clamp01((h + .085f) / .15f)); c.a = .94f * ab[y * B + x]; f[y * B + x] = c;
-        } });
-        void Bild(string name, Color[] p, bool linear) { var t = new Texture2D(B, H, TextureFormat.RGBA32, false, linear); t.SetPixels(p); File.WriteAllBytes(z + name, t.EncodeToPNG()); Object.DestroyImmediate(t); AssetDatabase.ImportAsset(z + name); }
-        Bild("farbe.png", f, false); Bild("normal.png", n, true); var m = Stoffe.Decal("trailrinne", Stoffe.Tex(z + "farbe.png"), Stoffe.Tex(z + "normal.png", normal: true), Color.white, .34f);
-        m.SetFloat("_NormalBlendSrc", 0); m.SetFloat("_MaskBlendSrc", 0); m.SetFloat("_DecalMeshBiasType", 1); m.SetFloat("_DecalMeshViewBias", .10f); Stoffe.Fertig(m);
     }
 
     // ---------- Pfosten, Fahnen, Schilder ----------
