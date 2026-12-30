@@ -184,6 +184,8 @@ public class RennKlang
     public float laut, sturm, regler;
     public int ampel, los, ziel, klicks;
     public void Klick(bool gedrueckt) => klicks++;
+    public int einbauten;
+    public void Einbau(Mx.Blick wo) => einbauten++;
     public static RennKlang Baue(Transform t) => new();
     public void Ampel() => ampel++;
     public void Los() => los++;
