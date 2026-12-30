@@ -55,7 +55,7 @@ public static class MotocrossEnduro
     static void OhneAufkleber(Material m) => m.SetFloat("_SupportDecals", 0);
     static void Rindenstoffe()
     {
-        Stoffe.Lit(RINDE, MotocrossNatur.Rinde(), 1, new(.74f, .67f, .60f), 0, .62f, 1.3f, OhneAufkleber); Stoffe.Lit(WURZEL, MotocrossNatur.Rinde(), 1, new(.72f, .60f, .49f), 0, .72f, .8f, OhneAufkleber);
+        Stoffe.Lit(RINDE, MotocrossNatur.Rinde(), 1, new(.74f, .67f, .60f), 0, .62f, 1.3f, OhneAufkleber); Stoffe.Lit(WURZEL, MotocrossNatur.Rinde(), 1, new(1.25f, 1.02f, .80f), 0, .72f, .8f, OhneAufkleber);
         // Schnittfläche: Jahresringe, dunkler Kern, Trockenrisse
         const int G = 512; string z = MotocrossBau.Aus + "/Texturen/stammschnitt.png"; var o = new Color[G * G];
         Parallel.For(0, G, y => { for (int x = 0; x < G; x++)
