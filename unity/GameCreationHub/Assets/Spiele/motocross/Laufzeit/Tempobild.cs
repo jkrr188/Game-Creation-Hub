@@ -32,10 +32,10 @@ namespace Mx
     {
         // ---- Zum Nachstellen in Unity ----
         /// Unschärfe bei Vollgas (1 = Verschluss das ganze Bild offen), Verfolger und Ego. Längste Spur in Bildpunkten bei 1080 Zeilen
-        const float WISCH = .42f, WISCH_EGO = .55f, SPUR = 90;
+        const float WISCH = .42f, WISCH_EGO = .40f, SPUR = 60;
         /// Darunter ist alles scharf, darüber voll (m/s)
         const float AB = 9, VOLL = 32;
-        const float RAND = .14f, SAUM = .10f;
+        const float RAND = .08f, SAUM = .04f;
 
         readonly Volume linse;
         readonly MotionBlur wisch;
@@ -59,7 +59,7 @@ namespace Mx
             wisch.specialCameraClampMode.Override(CameraClampMode.Rotation);
             wisch.cameraRotationVelocityClamp.Override(.03f); // nur wenig Unschärfe beim Drehen, sonst wird einem schlecht
             rand = p.Add<Vignette>();
-            rand.intensity.Override(.2f);
+            rand.intensity.Override(.12f);
             rand.smoothness.Override(.55f);
             saum = p.Add<ChromaticAberration>();
             saum.intensity.Override(0);
@@ -78,7 +78,7 @@ namespace Mx
             float t = Mathf.Clamp01((Mathf.Abs(tempo) - AB) / (VOLL - AB)), schnell = t * t * (3 - 2 * t) * effekte / .6f;
             wisch.intensity.value = Mathf.Min(1, (ego ? WISCH_EGO : WISCH) * schnell);
             rand.active = saum.active = ego && effekte > 0; // in der Verfolgersicht gilt der Rand, den das Licht eingestellt hat
-            rand.intensity.value = .2f + RAND * schnell;
+            rand.intensity.value = .12f + RAND * schnell;
             saum.intensity.value = .02f + SAUM * schnell * schnell;
             schaerfe.active = false;
         }
