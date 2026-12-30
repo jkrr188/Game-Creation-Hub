@@ -94,6 +94,8 @@ public partial class Motocross
         kam.Garage(garageLage, menue.Blickt, ziehen, Menue.FreiMitte, Menue.FreiBreite, dt, neu);
         Rauch(auf ? 1 : .15f, garageZeit < 3);
     }
+    readonly Werkstattlicht buehne = new();
+    partial void ZeigeWerkstattlicht(bool an, float dt) => buehne.Zeige(an, inGarage ? garageLage.ort : bild.ort, kamera, dt);
     partial void VerlasseGarage()
     {
         garageOffen = false;
