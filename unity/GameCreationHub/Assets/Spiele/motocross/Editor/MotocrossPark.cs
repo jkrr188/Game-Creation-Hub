@@ -11,27 +11,14 @@ using Basis.Hub.Editor;
 public static partial class MotocrossPark
 {
     /// Alles, was der Bau aus dem Repertoire braucht. Die Kennungen stehen ganz da, damit der Hub sie vor dem Bau lädt
-    public static readonly string[] BRAUCHT = { "rep:mittag_wolken","rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_jung", "rep:busch_dunkel", "rep:bretter_verwittert", "rep:farn", "rep:brennnessel", "rep:aeste_boden", "rep:totholz", "rep:baumstumpf" };
+    public static readonly string[] BRAUCHT = { "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_jung", "rep:busch_dunkel", "rep:bretter_verwittert", "rep:farn", "rep:brennnessel", "rep:aeste_boden", "rep:totholz", "rep:baumstumpf" };
 
     public static readonly Color ERDE = new(.84f, .72f, .59f), BROCKEN = new(.68f, .57f, .47f), STAUB = new(.47f, .38f, .29f);
-
-    /// Sommermittag mit Quellwolken: hell und klar, sattes Grün, weite Sicht. Alle anderen Strecken haben tiefe Sonne, der Park nicht.
-    /// Sonne und Himmel mit halber Beleuchtung: Die Belichtung gleicht es aus, und die Berge passen in den Wertebereich ihrer Bilder. Ändert sich hier etwas, MotocrossFerne.PARK mitziehen
-    public static Stimmung.Werte Licht() => new()
-    {
-        bild = MotocrossOrt.Himmel("rep:mittag_wolken"), sonne = new(47.9f, 40, 0), farbe = new(1, .95f, .87f), lux = 50000, himmel = 11000, sicht = 2200, nebelboden = 0, nebelhoehe = 90,
-        dunst = new(.90f, .95f, 1), dunstlicht = new(.96f, .98f, 1), waerme = 3, saettigung = 2, kontrast = 9, schatten = 130, belichtung = .80f, hell = new(10.4f, 14.4f), schattenlicht = 1.1f,
-    };
 
     public static MotocrossOrt.Lage[] Boden()
     {
         static MotocrossOrt.Lage L(string name, float kachel, Color ton, float glatt, float relief) => new() { name = name, satz = MotocrossNatur.Boden(name), kachel = kachel, ton = ton, glatt = glatt, relief = relief };
         return new[] { L("wiese", 3.7f, new(.62f, .82f, .52f), .25f, 1.3f), L("lehm_locker", 1.7f, MotocrossBoden.Lose("freeride"), .30f, 1.6f), L("lehm_fest", 2.6f, new(.92f, .78f, .63f), .3f, 1.5f), L("waldboden_nadeln", 2.9f, new(.74f, .66f, .54f), .25f, 1.3f) };
-    }
-    public static void Fernstoffe()
-    {
-        Stoffe.Lit("fernwiese", MotocrossNatur.Boden("wiese"), 9, new Color(.62f, .82f, .46f), 0, .3f, 1.2f);
-        Stoffe.Lit("fernwald", new Stoffe.Satz { farbe = Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/wipfel_farbe.jpg"), normal = Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/wipfel_normal.jpg", normal: true) }, 64, new Color(1.02f, 1.10f, .86f), 0, .15f, 1, x => x.SetFloat("_Metallic", 0));
     }
 
     // Vom Gipfel sieht man über den ganzen Park: Bäume verschwinden nie, werden aber früh einfacher

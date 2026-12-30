@@ -1,0 +1,217 @@
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using Basis.Hub.Editor;
+
+/// Licht, Himmel, Dunst und Kamerabild aller Strecken an einer Stelle. Tiefe Sonne quer zur Bahn, warmes Licht gegen blauen Himmelsschatten, Dunst staffelt die Ferne.
+/// Der Himmel wird vorher aufbereitet: Vorher warf er bis zu viermal so viel Licht wie eingestellt (HDRP nimmt an, dass jedes Bild genau 1 Lux wirft),
+/// dadurch war der Schatten so hell wie die Sonne und alles flach. Jetzt stimmen die Lux, die gemalte Sonne zählt nicht doppelt, und von unten kommt Licht vom Boden statt vom Meer im Foto
+public static class MotocrossLicht
+{
+    // ---------- Zahlen zum Nachstellen ----------
+    class Ort
+    {
+        public string himmel;                    // Repertoire
+        public float hoch, richtung;             // Sonne: Grad über dem Horizont, Himmelsrichtung, aus der sie scheint
+        public float lux, blau;                  // Beleuchtung durch Sonne (senkrecht zum Strahl) und Himmel (auf den Boden)
+        public Vector3 sonne;                    // Farbe des Sonnenlichts, linear
+        public Vector3 boden;                    // Farbe des Bodens ringsum (linear): Rückstrahlung von unten
+        public float sicht, dunsthoehe = 1150;   // Luft: Sichtweite am Boden in Metern (frei = 37 %), nach oben dünner
+        public Color dunst = Color.white;
+        public float strahlen;                   // Lichtstrahlen zwischen Bäumen: Sichtweite im Walddunst, 0 = keine
+        public Vector2 hell;                     // Grenzen der Belichtung (EV)
+        public float korrektur, waerme, kontrast, saettigung;
+        public float schatten; public Vector3 stufen; // Reichweite und Grenzen der Schattenstufen in Metern
+        public float wolken;                     // wie dunkel ein Wolkenschatten ist, 0 = keine
+        public bool spiegel;                     // Spiegelungen auf nassem Boden (SSR, rund 1 ms)
+    }
+    /// Goldener Abend: Sonne schräg von links vorn, blaue Schatten, Wolkenbänder
+    static readonly Ort HEIDE = new()
+    {
+        himmel = "rep:abend_wolken", hoch = 15, richtung = 305, lux = 46000, blau = 6200, sonne = new(1, .77f, .50f), boden = new(.16f, .13f, .07f),
+        sicht = 4600, dunst = new(1, .97f, .93f), strahlen = 210, hell = new(11.0f, 13.6f), korrektur = .75f, waerme = 2, kontrast = 4, saettigung = 4,
+        schatten = 210, stufen = new(11, 34, 90), wolken = .55f,
+    };
+    /// Roter Lehm unter tiefblauem Himmel: hartes Licht quer zu den langen Geraden
+    static readonly Ort GRUBE = new()
+    {
+        himmel = "rep:vormittag_klar", hoch = 21, richtung = 290, lux = 62000, blau = 8500, sonne = new(1, .85f, .64f), boden = new(.30f, .13f, .07f),
+        sicht = 6000, dunst = new(1, .96f, .90f), strahlen = 0, hell = new(11.6f, 14.1f), korrektur = .75f, waerme = 3, kontrast = 5, saettigung = 2,
+        schatten = 200, stufen = new(11, 34, 90), wolken = .45f,
+    };
+    /// Klarer Morgen im Bergwald: Die Sonne kommt schräg durch die Stämme, der Frühdunst zeigt ihre Bahnen
+    static readonly Ort WALD = new()
+    {
+        himmel = "rep:morgen_klar", hoch = 27, richtung = 135, lux = 48000, blau = 9000, sonne = new(1, .87f, .68f), boden = new(.07f, .07f, .04f),
+        sicht = 260, dunsthoehe = 260, dunst = new(.97f, .98f, 1), hell = new(9.8f, 13.4f), korrektur = .70f, waerme = 0, kontrast = 6, saettigung = 2,
+        schatten = 110, stufen = new(10, 28, 60), wolken = 0, spiegel = true,
+    };
+    /// Später Nachmittag am Berg: weiße Wolken, sattes Blau, lange Schatten den Hang hinunter
+    static readonly Ort PARK = new()
+    {
+        himmel = "rep:nachmittag_wolken", hoch = 24, richtung = 215, lux = 66000, blau = 10500, sonne = new(1, .87f, .69f), boden = new(.12f, .13f, .06f),
+        sicht = 5200, dunst = new(.98f, .98f, 1), strahlen = 190, hell = new(11.4f, 14.2f), korrektur = .75f, waerme = 2, kontrast = 5, saettigung = 5,
+        schatten = 220, stufen = new(11, 36, 95), wolken = .5f,
+    };
+    static Ort L => Strecken.Aktiv switch { "grube" => GRUBE, "wald" => WALD, "freeride" => PARK, _ => HEIDE };
+
+    /// Indirektes Licht aus dem Bild (SSGI): sieht im Wald etwas satter aus, kostet 2–3 ms. Aus: Himmelslicht und Umgebungsschatten allein.
+    /// Vorgebackenes Licht (Adaptive Probe Volumes) lohnt hier nicht: Bäume und Pflanzen stellt erst Natur.cs beim Start auf, gebacken würde kahler Boden
+    const bool SSGI = false;
+    const float ECKSCHATTEN = 1.7f, ECKWEITE = 1.9f;   // Umgebungsschatten: Stärke, Reichweite in Metern
+    const int SCHATTENKARTE = 2048;                    // je Stufe. Vier Stufen = 4096² × 4 Byte = 64 MB; 4096 wären 256 MB und kosteten allein 5 ms
+    const float WOLKENMASS = 1100;                     // Meter, danach wiederholen sich die Wolkenschatten
+    /// Himmel in Erzeugt neu rechnen, wenn sich hier etwas an ihm ändert
+    const int STAND = 1;
+
+    /// Himmel je Strecke, steht hier ganz, damit der Hub ihn vor dem Bau lädt
+    public static string Himmel(string id) => id switch { "grube" => GRUBE.himmel, "wald" => WALD.himmel, "freeride" => PARK.himmel, _ => HEIDE.himmel };
+
+    static Vector3 Mal(Vector3 a, Vector3 b) => new(a.x * b.x, a.y * b.y, a.z * b.z);
+    static Vector3 ZurSonne(Ort l) { float a = l.richtung * Mathf.Deg2Rad, h = l.hoch * Mathf.Deg2Rad; return new(Mathf.Sin(a) * Mathf.Cos(h), Mathf.Sin(h), Mathf.Cos(a) * Mathf.Cos(h)); }
+
+    /// Dasselbe Licht für alles, was fertig beleuchtet ins Bild kommt (Berge, Rand des Hügellands). Lux in Rot, Grün, Blau
+    public static (Vector3 richtung, Vector3 sonne, Vector3 himmel, Vector3 boden) Fern()
+    {
+        var l = L; var (_, farbe) = Himmelsbild(l); var r = ZurSonne(l); var sonne = l.sonne * l.lux; var himmel = farbe * l.blau; return (r, sonne, himmel, Mal(l.boden, sonne * r.y + himmel));
+    }
+    public static Stimmung.Werte Werte()
+    {
+        var l = L; Color f = new(l.sonne.x, l.sonne.y, l.sonne.z); return new()
+        {
+            bild = Himmelsbild(l).pfad, sonne = new(l.hoch, l.richtung - 180, 0), farbe = f.gamma, lux = l.lux, himmel = l.blau, sicht = l.sicht, nebelboden = 0, nebelhoehe = l.dunsthoehe, dunst = l.dunst, dunstlicht = new(1, .97f, .93f),
+            waerme = l.waerme, kontrast = l.kontrast, saettigung = l.saettigung, schatten = l.schatten, belichtung = l.korrektur, hell = l.hell,
+        };
+    }
+
+    // ---------- Himmel ----------
+    static string fertig; static (string pfad, Vector3 farbe) bild;
+    /// Bild aus dem Repertoire, auf genau 1 Lux gebracht. Rund um die Sonne gekappt (ihr Licht macht das Richtungslicht), unter dem Horizont der Boden der Gegend.
+    /// farbe = Farbe des Himmelslichts (linear, Helligkeit 1)
+    static (string pfad, Vector3 farbe) Himmelsbild(Ort l)
+    {
+        string id = Strecken.Aktiv, marke = $"{l.himmel[4..]}_{STAND}_{l.lux / l.blau:0.0}_{l.hoch:0}".Replace(',', '.'), z = $"{MotocrossBau.Aus}/Texturen/himmel_{marke}.hdr", merk = Path.ChangeExtension(z, ".txt"); if (fertig == id + marke && File.Exists(z)) return bild;
+        if (!File.Exists(z) || !File.Exists(merk))
+        {
+            var p = Lies(MotocrossOrt.Himmel(l.himmel), out int w, out int h); var farbe = Bereite(p, w, h, l); Schreibe(z, p, w, h);
+            File.WriteAllText(merk, string.Join(" ", new[] { farbe.x, farbe.y, farbe.z }.Select(v => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)))); AssetDatabase.ImportAsset(z);
+        }
+        var f = File.ReadAllText(merk).Split(' '); float Z(int i) => float.Parse(f[i], System.Globalization.CultureInfo.InvariantCulture); fertig = id + marke; return bild = (z, new Vector3(Z(0), Z(1), Z(2)));
+    }
+    /// Radiance-Bild (RGBE, gepackte Zeilen)
+    static Vector3[] Lies(string pfad, out int w, out int h)
+    {
+        var b = File.ReadAllBytes(pfad); int o = 0; string kopf; do { int e = System.Array.IndexOf(b, (byte)'\n', o); kopf = System.Text.Encoding.ASCII.GetString(b, o, e - o); o = e + 1; } while (!kopf.StartsWith("-Y"));
+        var q = kopf.Split(' '); h = int.Parse(q[1]); w = int.Parse(q[3]); int W = w; var bild = new Vector3[w * h]; var zeile = new byte[w * 4];
+        for (int y = 0; y < h; y++)
+        {
+            o += 4; for (int k = 0; k < 4; k++) for (int x = 0; x < W;) { int n = b[o++]; if (n > 128) { byte v = b[o++]; for (int i = 0; i < n - 128; i++) zeile[x++ * 4 + k] = v; } else for (int i = 0; i < n; i++) zeile[x++ * 4 + k] = b[o++]; }
+            for (int x = 0; x < W; x++) { float m = Mathf.Pow(2, zeile[x * 4 + 3] - 136); bild[y * W + x] = new(zeile[x * 4] * m, zeile[x * 4 + 1] * m, zeile[x * 4 + 2] * m); }
+        }
+        return bild;
+    }
+    static void Schreibe(string pfad, Vector3[] p, int w, int h)
+    {
+        int block = w / 128 + (w % 128 > 0 ? 1 : 0), lang = 4 + 4 * (w + block); var daten = new byte[lang * h]; Parallel.For(0, h, y =>
+        {
+            int o = y * lang; daten[o] = daten[o + 1] = 2; daten[o + 2] = (byte)(w >> 8); daten[o + 3] = (byte)w; var z = new byte[w * 4];
+            for (int x = 0; x < w; x++)
+            {
+                var c = p[y * w + x]; float m = Mathf.Max(c.x, Mathf.Max(c.y, c.z)); if (m < 1e-9f) continue; int e = Mathf.FloorToInt(Mathf.Log(m, 2)) + 1; float f = 256 * Mathf.Pow(2, -e);
+                z[x * 4] = (byte)Mathf.Min(255, c.x * f); z[x * 4 + 1] = (byte)Mathf.Min(255, c.y * f); z[x * 4 + 2] = (byte)Mathf.Min(255, c.z * f); z[x * 4 + 3] = (byte)(e + 128);
+            }
+            int q = o + 4; for (int k = 0; k < 4; k++) for (int x = 0; x < w;) { int n = Mathf.Min(128, w - x); daten[q++] = (byte)n; for (int i = 0; i < n; i++) daten[q++] = z[x++ * 4 + k]; }
+        });
+        using var d = File.Create(pfad); var kopf = System.Text.Encoding.ASCII.GetBytes($"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {h} +X {w}\n"); d.Write(kopf, 0, kopf.Length); d.Write(daten, 0, daten.Length);
+    }
+    static float Hell(Vector3 c) => c.x * .2126f + c.y * .7152f + c.z * .0722f;
+    static Vector3 Bereite(Vector3[] p, int w, int h, Ort l)
+    {
+        int best = 0; float max = -1; for (int i = 0; i < p.Length; i++) { float v = Hell(p[i]); if (v > max) { max = v; best = i; } }
+        Vector3 Richtung(float x, float y) { float a = (x + .5f) / w * 2 * Mathf.PI, t = (y + .5f) / h * Mathf.PI; return new(Mathf.Sin(t) * Mathf.Sin(a), Mathf.Cos(t), Mathf.Sin(t) * Mathf.Cos(a)); }
+        var sonne = Richtung(best % w, best / w); float ring = 0; int zahl = 0; for (int y = 0; y < h; y += 4) for (int x = 0; x < w; x += 4) { float d = Vector3.Angle(sonne, Richtung(x, y)); if (d > 5 && d < 6) { ring += Mathf.Min(Hell(p[y * w + x]), max * .01f + 30); zahl++; } } ring /= Mathf.Max(1, zahl);
+        var summen = new Vector3[h]; Parallel.For(0, h, y =>
+        {
+            float t = (y + .5f) / h * Mathf.PI, gewicht = Mathf.Max(0, Mathf.Cos(t)) * Mathf.Sin(t) * (Mathf.PI / h) * (2 * Mathf.PI / w); var s = Vector3.zero;
+            for (int x = 0; x < w; x++)
+            {
+                int i = y * w + x; float v = Hell(p[i]); if (v > ring) { float d = Vector3.Angle(sonne, Richtung(x, y)); if (d < 6) p[i] *= Mathf.Min(1, ring * (1 + 6 * Mathf.Exp(-d * d / 1.2f)) / v); } // ein heller Schein bleibt, die Glut geht
+                s += p[i] * gewicht;
+            }
+            summen[y] = s;
+        });
+        var alles = Vector3.zero; foreach (var s in summen) alles += s; float lux = Hell(alles); var farbe = alles / lux; float hoch = Mathf.Sin(l.hoch * Mathf.Deg2Rad);
+        var boden = Mal(l.boden, l.sonne * (l.lux / l.blau * hoch * .75f) + farbe) / Mathf.PI; // ein Viertel des Bodens liegt im Schatten
+        Parallel.For(0, h, y => { float unter = (y + .5f) / h * 180 - 90, t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(4, 15, unter)); for (int x = 0; x < w; x++) p[y * w + x] = Vector3.Lerp(p[y * w + x] / lux, boden, t); });
+        Debug.Log($"LICHT {Strecken.Aktiv}: Himmelsbild warf {lux:0.00} statt 1 lx, Himmelsfarbe {farbe.x:0.00} {farbe.y:0.00} {farbe.z:0.00}, Sonne {l.lux * hoch:0} lx auf den Boden gegen {l.blau:0} lx Himmel"); return farbe;
+    }
+
+    // ---------- Nach Stimmung.Baue ----------
+    public static void Nach(Transform welt, Strecke T, Bewuchs plan, GameObject kamera)
+    {
+        var l = L; var profil = AssetDatabase.LoadAssetAtPath<VolumeProfile>(MotocrossBau.Aus + "/Stimmung.asset"); T1 Hol<T1>() where T1 : VolumeComponent
+        {
+            if (profil.TryGet<T1>(out var da)) return da; var c = profil.Add<T1>(true); c.name = typeof(T1).Name; AssetDatabase.AddObjectToAsset(c, profil); foreach (var q in c.parameters) q.overrideState = false; return c;
+        }
+        var h = Hol<HDRISky>(); h.upperHemisphereLuxValue.Override(1);
+        // Luft: Der Dunst nimmt fern die Farbe des Himmels genau dahinter an, so stehen die Bergketten gestaffelt davor
+        var f = Hol<Fog>(); f.maxFogDistance.Override(14000); f.mipFogMaxMip.Override(.75f); f.mipFogFar.Override(1600); f.anisotropy.Override(.72f); f.depthExtent.Override(l.sicht < 1000 ? 80 : 96); f.globalLightProbeDimmer.Override(.6f);
+        // Vier Stufen: die erste nur für die Rillen vor dem Rad (rund 1 cm je Bildpunkt), die letzte grob für die Baumschatten in der Ferne
+        var s = Hol<HDShadowSettings>(); s.maxShadowDistance.Override(l.schatten); s.cascadeShadowSplitCount.Override(4); s.cascadeShadowSplit0.Override(l.stufen.x / l.schatten); s.cascadeShadowSplit1.Override(l.stufen.y / l.schatten); s.cascadeShadowSplit2.Override(l.stufen.z / l.schatten);
+        s.cascadeShadowBorder0.Override(.12f); s.cascadeShadowBorder1.Override(.12f); s.cascadeShadowBorder2.Override(.15f); s.cascadeShadowBorder3.Override(.25f);
+        Hol<GlobalIllumination>().enable.Override(SSGI); Hol<ScreenSpaceReflection>().enabled.Override(l.spiegel);
+        var ao = Hol<ScreenSpaceAmbientOcclusion>(); ao.intensity.Override(ECKSCHATTEN); ao.radius.Override(ECKWEITE); ao.directLightingStrength.Override(0);
+        var ks = Hol<ContactShadows>(); ks.length.Override(.10f); ks.maxDistance.Override(28); ks.fadeDistance.Override(8);
+        var e = Hol<Exposure>(); e.histogramPercentages.Override(new Vector2(35, 88)); e.adaptationSpeedDarkToLight.Override(3); e.adaptationSpeedLightToDark.Override(1.8f);
+        // Bild: Schwarz bleibt schwarz, wenig Schein, leichte Linse wie bei einer Helmkamera
+        var smh = Hol<ShadowsMidtonesHighlights>(); smh.shadows.Override(new Vector4(.97f, .99f, 1.04f, 0)); smh.highlights.Override(new Vector4(1.02f, 1, .97f, 0)); Hol<WhiteBalance>().tint.Override(0);
+        var bl = Hol<Bloom>(); bl.intensity.Override(.10f); bl.scatter.Override(.66f); Hol<Vignette>().intensity.Override(.16f); Hol<FilmGrain>().intensity.Override(.12f); Hol<ChromaticAberration>().intensity.Override(.025f);
+        EditorUtility.SetDirty(profil); foreach (var c in profil.components) EditorUtility.SetDirty(c);
+        // Bewegungsunschärfe: Wie viel, stellt die Kamera im Spiel nach Tempo ein. Hier nur, dass sie rechnen darf
+        if (kamera && kamera.TryGetComponent<HDAdditionalCameraData>(out var hd)) { hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.MotionBlur] = true; hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.MotionBlur, true); }
+
+        foreach (var x in welt.GetComponentsInChildren<HDAdditionalLightData>()) if (x.name == "Sonne")
+        {
+            x.SetShadowResolution(SCHATTENKARTE); x.angularDiameter = .6f; x.volumetricDimmer = l.sicht < 1000 ? 1.3f : 1.1f; var licht = x.GetComponent<Light>(); if (l.wolken <= 0) continue;
+            licht.cookie = Wolken(l.wolken); licht.cookieSize2D = Vector2.one * WOLKENMASS; x.gameObject.AddComponent<Wolkenzug>().groesse = WOLKENMASS;
+            // Am Start scheint die Sonne: Die hellste Stelle der Schablone (Mitte) liegt dort
+            var o = T.Ort(T.Start, 0, out _); x.transform.position = new(o.x, T.Sicht(o.x, o.z), o.z);
+        }
+        if (l.strahlen > 0) Walddunst(welt, T, plan, l.strahlen);
+    }
+    /// Dünner Dunst unter den Kronen, in dem die Sonne Bahnen zeichnet. Nur im Bereich des räumlichen Nebels, weiter weg gleitet er aus
+    static void Walddunst(Transform welt, Strecke T, Bewuchs plan, float sicht)
+    {
+        const float FELD = 72; const int HOECHSTENS = 60; var e = new GameObject("Walddunst").transform; e.SetParent(welt, false); int n = Mathf.FloorToInt(T.weit / FELD); var orte = new System.Collections.Generic.List<(float wald, Vector3 ort)>();
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++)
+        {
+            float x = T.x0 + (i + .5f) * FELD, z = T.z0 + (j + .5f) * FELD, w = 0, nah = 999; for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) { float X = x + a * 16, Z = z + b * 16; w += plan.Wald(X, Z) / 25; nah = Mathf.Min(nah, T.lat[T.Zelle(X, Z)]); }
+            if (w > .38f && nah < 40) orte.Add((w, new(x, T.Sicht(x, z) + 5, z))); // nur wo man vorbeifährt
+        }
+        foreach (var (_, ort) in orte.OrderByDescending(o => o.wald).Take(HOECHSTENS))
+        {
+            var o = new GameObject("Dunst"); o.transform.SetParent(e, false); o.transform.position = ort; var v = o.AddComponent<LocalVolumetricFog>();
+            v.parameters = new LocalVolumetricFogArtistParameters(new Color(1, .97f, .92f), sicht, .72f) { size = new(FELD * 1.8f, 26, FELD * 1.8f), positiveFade = new(.42f, .6f, .42f), negativeFade = new(.42f, .1f, .42f), distanceFadeStart = 50, distanceFadeEnd = 92 };
+        }
+        Debug.Log($"LICHT {T.id}: {Mathf.Min(HOECHSTENS, orte.Count)} Dunstfelder im Wald");
+    }
+    /// Lockere Wolkendecke, von oben gesehen, in beide Richtungen nahtlos: weiß = Sonne
+    static Texture2D Wolken(float dunkel)
+    {
+        const int G = 512; string z = $"{MotocrossBau.Aus}/Texturen/wolkenschatten_{STAND}_{dunkel * 100:0}.png"; if (!File.Exists(z))
+        {
+            static float Zahl(int x, int y, int n, int s) => Bewuchs.Zahl(((x % n) + n) % n, ((y % n) + n) % n, s); static float Rausch(float x, float y, int n, int s) { int i = Mathf.FloorToInt(x), j = Mathf.FloorToInt(y); float a = Mathf.SmoothStep(0, 1, x - i), b = Mathf.SmoothStep(0, 1, y - j); return Mathf.Lerp(Mathf.Lerp(Zahl(i, j, n, s), Zahl(i + 1, j, n, s), a), Mathf.Lerp(Zahl(i, j + 1, n, s), Zahl(i + 1, j + 1, n, s), a), b); }
+            var p = new Color32[G * G]; Parallel.For(0, G, y => { for (int x = 0; x < G; x++)
+            {
+                float v = 0, a = .5f; for (int o = 0, n = 5; o < 5; o++, n *= 2, a *= .5f) v += a * Rausch(x * n / (float)G, y * n / (float)G, n, 710 + o);
+                float r = new Vector2(x - G / 2f, y - G / 2f).magnitude / G; v -= .30f * Mathf.Exp(-r * r / .012f); byte h = (byte)(255 * (1 - dunkel * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.53f, .66f, v)))); p[y * G + x] = new Color32(h, h, h, 255);
+            } });
+            var t = new Texture2D(G, G, TextureFormat.RGB24, false, true); t.SetPixels32(p); File.WriteAllBytes(z, t.EncodeToPNG()); Object.DestroyImmediate(t); AssetDatabase.ImportAsset(z);
+        }
+        return Stoffe.Tex(z, linear: true, max: G, strom: false);
+    }
+}

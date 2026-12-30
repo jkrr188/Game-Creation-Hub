@@ -16,15 +16,15 @@ public static class MotocrossOrt
     /// Alles, was der Bau aus dem Repertoire braucht. Die Kennungen stehen ganz da, damit der Hub sie vor dem Bau lädt
     static readonly string[] GRUBE =
     {
-        "rep:abend_schleier", "rep:lehm_rot", "rep:hangschutt", "rep:kiefer_gross", "rep:busch_laub", "rep:grasbueschel_trocken", "rep:fels_trocken", "rep:felswand_breit",
+        "rep:lehm_rot", "rep:hangschutt", "rep:kiefer_gross", "rep:busch_laub", "rep:grasbueschel_trocken", "rep:fels_trocken", "rep:felswand_breit",
         "rep:felswand_hoch", "rep:felswand_rot", "rep:rost_lack_gelb", "rep:rost_lack_weiss", "rep:flutlicht", "rep:generator", "rep:fass_a", "rep:fass_blau", "rep:betonsperre_a", "rep:schutthaufen",
     };
     static readonly string[] WALD =
     {
-        "rep:morgen_dunst", "rep:waldboden", "rep:moos", "rep:schlamm_nass", "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_jung", "rep:totholz", "rep:baumstumpf", "rep:pfuetze_01", "rep:pfuetze_02",
+        "rep:waldboden", "rep:moos", "rep:schlamm_nass", "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_jung", "rep:totholz", "rep:baumstumpf", "rep:pfuetze_01", "rep:pfuetze_02",
         "rep:farn", "rep:brennnessel", "rep:wurzelstock", "rep:aeste_boden", "rep:bretter_verwittert",
     };
-    public static string[] Fehlt(string id) => (id == "grube" ? GRUBE : id == "wald" ? WALD : id == "freeride" ? MotocrossPark.BRAUCHT : new string[0]).Concat(MotocrossEnduro.BRAUCHT).Concat(MotocrossBoden.BRAUCHT).Distinct().Where(x => !RepertoireKatalog.Vorhanden(x)).ToArray();
+    public static string[] Fehlt(string id) => (id == "grube" ? GRUBE : id == "wald" ? WALD : id == "freeride" ? MotocrossPark.BRAUCHT : new string[0]).Concat(MotocrossEnduro.BRAUCHT).Concat(MotocrossBoden.BRAUCHT).Append(MotocrossLicht.Himmel(id)).Distinct().Where(x => !RepertoireKatalog.Vorhanden(x)).ToArray();
 
     // ---------- Farben ----------
     static bool Grube => Strecken.Aktiv == "grube"; static bool Park => Strecken.Aktiv == "freeride";
@@ -35,29 +35,11 @@ public static class MotocrossOrt
     public static void Staubfarbe() { foreach (var n in new[] { "staub_licht", "schwebstaub" }) if (Stoffe.Gibt(n)) { var m = Stoffe.Hol(n); m.SetColor("_Farbe", Staub); EditorUtility.SetDirty(m); } }
 
     // ---------- Licht ----------
-    public static Stimmung.Werte Licht() => Park ? MotocrossPark.Licht() : Grube
-        // Tief stehende Sonne aus Südwest, quer zu den langen Geraden: Jede Kante im Lehm wirft einen Schatten, die Bahn selbst bleibt hell.
-        // Ändern sich Sonne oder Himmel, MotocrossFerne.GRUBE mitziehen
-        ? new()
-        {
-            bild = Himmel("rep:abend_schleier"), sonne = new(17, 35, 0), farbe = new(1, .78f, .54f), lux = 38000, himmel = 6000, sicht = 420, nebelboden = 4, nebelhoehe = 90,
-            dunst = new(1, .84f, .68f), dunstlicht = new(1, .82f, .64f), waerme = 5, saettigung = -4, kontrast = 6, schatten = 150, belichtung = .55f, hell = new(10, 13.2f), schattenlicht = 1.15f,
-        }
-        // Nebelmorgen: Der Dunst steht unter den Kronen am dichtesten, die Sonne kommt schräg durch die Stämme und zeichnet Lichtbahnen hinein.
-        // Schatten nur bis 85 m: Dahinter verschluckt sie der Dunst, und jeder Meter mehr kostet Tausende Bäume in der Schattenkarte
-        : new()
-        {
-            bild = Himmel("rep:morgen_dunst"), sonne = new(28.5f, 140, 0), farbe = new(1, .95f, .86f), lux = 13000, himmel = 8500, sicht = 135, nebelboden = 14, nebelhoehe = 130,
-            dunst = new(.94f, .97f, 1), dunstlicht = new(.94f, .96f, .98f), waerme = -4, saettigung = -6, kontrast = 8, schatten = 85, belichtung = .62f, hell = new(9.2f, 12.8f), schattenlicht = 1.2f,
-        };
-    /// Nach Licht und Staub: Farbe des Staubs, Staubfahnen über den Förderbändern, Lichtbahnen im Nebel
+    public static Stimmung.Werte Licht() => MotocrossLicht.Werte();
+    /// Nach Licht und Staub: Farbe des Staubs, Staubfahnen über den Förderbändern
     public static void Nach(Transform welt, Strecke T, Bewuchs plan, Dreck dreck)
     {
-        Staubfarbe(); if (Park) { foreach (var hd in welt.GetComponentsInChildren<HDAdditionalLightData>()) if (hd.name == "Sonne") hd.SetShadowResolution(2048); return; } // vorn immer noch gut 1 cm je Bildpunkt
-        if (Grube) { Staubfahnen(welt, T, plan, dreck); return; }
-        foreach (var hd in welt.GetComponentsInChildren<HDAdditionalLightData>()) if (hd.name == "Sonne") { hd.volumetricDimmer = 1.35f; hd.SetShadowResolution(2048); } // nur im Nebel heller, nicht auf dem Boden
-        var profil = AssetDatabase.LoadAssetAtPath<VolumeProfile>(MotocrossBau.Aus + "/Stimmung.asset");
-        if (profil && profil.TryGet<Fog>(out var nebel)) { nebel.depthExtent.Override(80); if (profil.TryGet<HDShadowSettings>(out var sch)) { sch.cascadeShadowSplitCount.Override(2); sch.cascadeShadowSplit0.Override(.2f); } EditorUtility.SetDirty(profil); } // halbe Auflösung und zwei statt drei Stufen: im Dunst nicht zu sehen, spart 5 ms. Feinere Schichten: scharfe Kanten der Lichtbahnen
+        Staubfarbe(); if (Grube) Staubfahnen(welt, T, plan, dreck);
     }
     /// Kopien des Fahrstaubs, die an den Köpfen der Bänder ruhig vor sich hin stauben
     static void Staubfahnen(Transform welt, Strecke T, Bewuchs plan, Dreck dreck)
@@ -116,14 +98,6 @@ public static class MotocrossOrt
         float hang = Mathf.Max(Mathf.Abs(T.Sicht(x + 1, z) - T.Sicht(x - 1, z)), Mathf.Abs(T.Sicht(x, z + 1) - T.Sicht(x, z - 1))) / 2;
         if (T.vorlage.kern is Grubenkern g) { float d = g.HinterFuss(x, z), fuss = Mathf.Clamp01(1 - Mathf.Abs(d + 3) / 7); float geroell = (Bewuchs.Rausch(x * .022f, z * .022f, 13) - .55f) * 5; return Mathf.Clamp01(Mathf.Max(Mathf.Max(fuss * 1.3f, geroell), (hang - .5f) * 2.5f) + (fein - .5f) * .9f); }
         return Mathf.Clamp01((Bewuchs.Rausch(x * .045f, z * .045f, 12) - .52f) * 5 + (fein - .5f) * 1.4f);
-    }
-    /// Hügelland bis zum Horizont: rote Steppe hinter der Grube, Wald im Dunst um den Kessel
-    public static void Fernstoffe()
-    {
-        if (Park) { MotocrossPark.Fernstoffe(); return; }
-        if (Grube) { Stoffe.Lit("fernwiese", Satz("rep:lehm_rot"), 9, new(.92f, .72f, .58f), 0, .25f, 1.2f); Stoffe.Lit("fernwald", Satz("rep:hangschutt"), 26, new(.62f, .46f, .33f), 0, .2f, 1); return; }
-        Stoffe.Lit("fernwiese", Satz("rep:moos"), 9, new(.60f, .70f, .52f), 0, .3f, 1.2f);
-        Stoffe.Lit("fernwald", new Stoffe.Satz { farbe = Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/wipfel_farbe.jpg"), normal = Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/wipfel_normal.jpg", normal: true) }, 64, new(.62f, .72f, .62f), 0, .15f, 1, x => x.SetFloat("_Metallic", 0));
     }
 
     // ---------- Pflanzen und Steine ----------
