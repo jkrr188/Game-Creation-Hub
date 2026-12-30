@@ -12,28 +12,25 @@ static class Ablaeufe
 {
     static Action<bool, string> Pruef;
 
-    public static void Alle(Action<bool, string> pruef, string nur = null)
+    /// Jeder Ablauf fängt bei null an und braucht keinen anderen vorher. sek = etwa so lange dauert er
+    public static readonly (string name, float sek, Action tu)[] Liste =
+    {
+        ("Erster Start", .6f, ErsterStart), ("Alle Events", 12.5f, AlleEvents), ("Pause und Fokus", 1.1f, Pausen), ("Neustart", 6, Neustarts), ("Zurücksetzen", 13, Reset), ("Niederlagen", 4.6f, Niederlagen),
+        ("Geist", 3.5f, GeistRunden), ("Spielstand", 1.8f, Spielstaende), ("Fehlende Strecke", 1.9f, Fehlt), ("Schalter", 15, Schalter), ("Regler", .7f, ReglerFenster), ("Programm-Probe", 8.3f, ProgrammProbe), ("Hub-Prüfung", .9f, HubLauf),
+    };
+
+    public static void Einer(Action<bool, string> pruef, string name, Action tu)
     {
         Pruef = pruef;
         string ordner = Path.Combine(Path.GetTempPath(), $"mxtest-spieler-{System.Environment.ProcessId}");
         Application.persistentDataPath = ordner;
         Application.temporaryCachePath = Path.Combine(ordner, "probe");
-        foreach (var (name, tu) in new (string, Action)[]
-        {
-            ("Erster Start", ErsterStart), ("Alle Events", AlleEvents), ("Pause und Fokus", Pausen), ("Neustart", Neustarts), ("Zurücksetzen", Reset), ("Niederlagen", Niederlagen),
-            ("Geist", GeistRunden), ("Spielstand", Spielstaende), ("Fehlende Strecke", Fehlt), ("Schalter", Schalter), ("Regler", ReglerFenster), ("Programm-Probe", ProgrammProbe), ("Hub-Prüfung", HubLauf),
-        })
-        {
-            if (nur != null && name != nur) continue;
-            PlayerPrefs.alle.Clear();
-            fehlt.Clear();
-            if (Directory.Exists(ordner)) Directory.Delete(ordner, true);
-            Directory.CreateDirectory(ordner);
-            var uhr = System.Diagnostics.Stopwatch.StartNew();
-            try { tu(); }
-            catch (Exception e) { Pruef(false, $"{name}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault(z => z.Contains("Motocross") || z.Contains("Mx."))?.Trim()}"); }
-            if (uhr.Elapsed.TotalSeconds > 20) Console.WriteLine($"        ({name}: {uhr.Elapsed.TotalSeconds:0} s)");
-        }
+        PlayerPrefs.alle.Clear();
+        fehlt.Clear();
+        if (Directory.Exists(ordner)) Directory.Delete(ordner, true);
+        Directory.CreateDirectory(ordner);
+        try { tu(); }
+        catch (Exception e) { Pruef(false, $"{name}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault(z => z.Contains("Motocross") || z.Contains("Mx."))?.Trim()}"); }
         if (Directory.Exists(ordner)) Directory.Delete(ordner, true);
     }
 
