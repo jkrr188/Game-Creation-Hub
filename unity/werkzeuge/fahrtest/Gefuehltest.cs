@@ -59,12 +59,12 @@ static partial class Radtest
     }
 
     /// Größtes Tempo, mit dem der Fahrer im Kreis (Halbmesser r) höchstens 60 cm von der Linie abkommt. Er fängt schon auf dem Kreis an, damit nur die Kurve selbst zählt
-    static float Bogentempo(float r, float tief, float locker, bool sim, float gewQuer)
+    static float Bogentempo(float r, float tief, float locker, bool sim, float gewQuer, MotorradWerte w = null, float nass = .3f)
     {
         float best = 0; for (float v = 7; v < 26; v += .25f)
         {
             float x0 = T.x0 + 256 + r, z0 = T.z0 + 40, zz = z0, breit = .38f; float Tief(float x, float z) { float a = Mathf.Abs(Mathf.Sqrt((x - r) * (x - r) + (z - zz) * (z - zz)) - r); return a < breit ? -tief * .5f * (1 + Mathf.Cos(a / breit * Mathf.PI)) : a < .7f ? tief * .25f * Mathf.Sin((a - breit) / (.7f - breit) * Mathf.PI) : 0; }
-            var b = Ebene(v, rille: Tief, locker: locker); b.rau = 0; bool gut = true; float dreh = 0, alt = b.hd; for (int i = 0; i < 500 && dreh < 4f; i++)
+            var b = Ebene(v, w: w, rille: Tief, locker: locker, nass: nass); b.rau = 0; bool gut = true; float dreh = 0, alt = b.hd; for (int i = 0; i < 500 && dreh < 4f; i++)
             {
                 float ex = b.x - x0, ez = b.z - z0, d = Mathf.Sqrt(ex * ex + ez * ez), ab = d - r /* + = zu weit außen */, soll = Mathf.Atan2(ex, ez) + Mathf.PI / 2; float dh = Mathf.Atan2(Mathf.Sin(soll - b.hd), Mathf.Cos(soll - b.hd)), lenk = Mathf.Clamp(v / r / (1.6f / (1 + v * .02f)) + dh * 2.5f + ab * .9f, -1, 1);
                 var e = sim ? Sim(.45f, 0, lenk) : new Steuer { gas = 0, lenken = lenk }; e.gewichtQuer = gewQuer * Mathf.Sign(lenk); b.Schritt(e); b.tempo = v; dreh += Mathf.Atan2(Mathf.Sin(b.hd - alt), Mathf.Cos(b.hd - alt)); alt = b.hd; if (b.sturz > 0 || Mathf.Abs(ab) > .6f) { gut = false; break; }
