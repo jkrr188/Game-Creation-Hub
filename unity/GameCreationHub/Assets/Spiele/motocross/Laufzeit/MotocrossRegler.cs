@@ -87,6 +87,7 @@ public partial class Motocross
     void Eingestellt()
     {
         neuZeigen = true;
+        Bikestufen();
         klang.regler = Einstellungen.Motor.Zahl;
         umgebung.regler = Einstellungen.Umgebung.Zahl;
         toene.regler = Einstellungen.Effekte.Zahl;

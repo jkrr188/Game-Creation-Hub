@@ -72,8 +72,10 @@ public class Kleidung : MonoBehaviour
             x.fertig.Create();
         }
         mische.SetTexture(TEILE, x.teile);
+        var vorher = RenderTexture.active;
         Graphics.Blit(x.muster[Mathf.Min(schnitt, x.muster.Length - 1)], x.fertig, mische);
         x.fertig.GenerateMips();
+        RenderTexture.active = vorher; // Blit lässt sonst das Outfit als Ziel stehen
         x.zuletzt = null;
     }
     void Brille(Outfit o, Bike b)
@@ -83,8 +85,10 @@ public class Kleidung : MonoBehaviour
         var m = brille.sharedMaterials;
         for (int i = 0; i < m.Length; i++)
         {
-            bool glas = m[i].name == "brille";
-            if (!glas && !m[i].name.EndsWith("ocker")) continue;
+            if (!m[i]) continue;
+            string name = Stil.Schalter.Original(m[i]).name; // im Stil Retro heißen die Kopien anders
+            bool glas = name == "brille";
+            if (!glas && !name.EndsWith("ocker")) continue;
             block.SetColor(TON, Hex(glas ? o.glas : o.band ?? b.akzent));
             brille.SetPropertyBlock(block, i);
         }

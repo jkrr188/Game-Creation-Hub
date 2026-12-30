@@ -138,6 +138,7 @@ namespace Mx
         {
             if (blatt == r) return;
             blatt = r;
+            wartet = -1; // sonst belegt der nächste Tastendruck still die Aktion um, auf die eben noch gewartet wurde
             meldung = "";
             zeileHell = -1;
             drehen = 0;
@@ -147,11 +148,11 @@ namespace Mx
         /// Solange NimmtTaste gilt: jedes Bild statt der Menütasten
         public void WarteAufTaste()
         {
+            if (Eingabe.Zurueck) { wartet = -1; meldung = "Nichts geändert."; return; } // auch B am Controller, sonst käme man ohne Tastatur nicht mehr heraus
             var t = Eingabe.Neue();
             if (t == Key.None) return;
             var a = (Aktion)wartet;
             wartet = -1;
-            if (t == Key.Escape) { meldung = "Nichts geändert."; return; }
             string name = Eingabe.Name(t);
             if (!Eingabe.Belege(a, t, out var war)) meldung = $"{name} ist fest vergeben. Nimm eine andere Taste.";
             else if (war is { } w) meldung = $"{name} lag schon auf „{Was(w)}“. Dort liegt jetzt {Eingabe.Name(w)}.";
@@ -270,6 +271,7 @@ namespace Mx
         }
         void Standard()
         {
+            wartet = -1;
             if (blatt == TASTEN) { Eingabe.TastenStandard(); meldung = "Alle Tasten wie ab Werk."; return; }
             foreach (var p in posten[blatt]) if (!Gleich(p, p.hol())) p.setz(p.std);
         }

@@ -208,7 +208,8 @@ namespace Mx
         public bool ego;
         public float wackel;
         public Kameramann(Camera k, Motorrad r, Strecke T, MotorradWerte w, Transform t) { }
-        public void Springe(Lage l, float yaw) { }
+        public int spruenge;
+        public void Springe(Lage l, float yaw) => spruenge++;
         public void Zeige(Lage l, float dt, bool sofort) { }
         public void BlickZurueck(Lage l, float t) { }
         public void Menue(Lage l, float dt) { }

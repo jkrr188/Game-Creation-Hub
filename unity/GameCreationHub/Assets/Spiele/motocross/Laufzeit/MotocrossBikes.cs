@@ -28,6 +28,13 @@ public partial class Motocross
     }
     Outfit gezeigtesOutfit;
     Bike gezeigtesBike;
+    float stufenSicht = 1;
+    partial void Bikestufen()
+    {
+        if (stufenSicht == Einstellungen.Weite.Zahl) return;
+        stufenSicht = Einstellungen.Weite.Zahl;
+        Fuhrpark.Stufen(rad.GetComponent<LODGroup>(), false, stufenSicht);
+    }
     partial void ZeigeOutfit(Outfit o)
     {
         gezeigtesOutfit = o;

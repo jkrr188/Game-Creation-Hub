@@ -121,6 +121,7 @@ public partial class Motocross : MonoBehaviour
     partial void VerlasseGarage();
     partial void ZeigeQualm(bool ego);
     partial void Geparkt();
+    partial void Bikestufen();
     partial void Stiltest(string datei);
     partial void SetzeStil(int n, ref string name);
     // Umgesetzt in MotocrossWeiter.cs: nach dem Neuladen mit F8 an derselben Stelle weiter
@@ -561,6 +562,7 @@ public partial class Motocross : MonoBehaviour
         else if (imMenue) ZeichneMenue(dt);
         if (garage || imMenue) return;
         if (halt) { UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0); ZeigeNeu(); return; }
+        neuZeigen = false; // beim Fahren baut sich das Bild ohnehin neu auf, die nächste Pause soll nicht springen
         ein = bot?.Denk() ?? (offen ? default : Eingabe.Lies());
         rest += dt;
         long uhr = Messuhr.Los();

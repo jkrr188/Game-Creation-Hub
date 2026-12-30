@@ -121,6 +121,46 @@ static partial class Ablaeufe
         Bilder(3);
         Tipp(Key.UpArrow, Key.Enter);
         Pruef(werkstatt && einst && Seite == Menue.Seite.Garage, $"Pause im freien Fahren: Werkstatt und Einstellungen, zurück steht die Auswahl, wo sie war ({werkstatt} {einst} {Seite})");
+
+        // „Taste drücken“ darf nicht hängen bleiben: weder beim Wechsel des Reiters mit der Maus noch ohne Tastatur
+        Buehne.Starte();
+        Bilder(3);
+        M.OeffneEinstellungen(TASTEN);
+        Bilder(3);
+        Key gas = Eingabe.Taste(Aktion.Gas);
+        Kampf.Bedienung.Fokus = Menue.BLAETTER.Length;
+        Bilder(2);
+        Tipp(Key.Enter);
+        bool wartet = M.NimmtTaste;
+        Buehne.Steht("");
+        Buehne.Klick(Menue.BLAETTER[0]);
+        Tipp(Key.G);
+        Pruef(wartet && !M.NimmtTaste && Eingabe.Taste(Aktion.Gas) == gas, "Anderer Reiter statt neuer Taste: Der nächste Tastendruck belegt nichts um");
+        M.OeffneEinstellungen(TASTEN);
+        Bilder(3);
+        Kampf.Bedienung.Fokus = Menue.BLAETTER.Length;
+        Bilder(2);
+        Tipp(Key.Enter);
+        wartet = M.NimmtTaste;
+        InputSystem.AddDevice<Gamepad>();
+        Bilder(2);
+        Gamepad.current.unten.Add("east");
+        Bilder(2);
+        Gamepad.current.unten.Clear();
+        Bilder(2);
+        Pruef(wartet && !M.NimmtTaste && Seite == Menue.Seite.Einstellungen && Eingabe.Taste(Aktion.Gas) == gas, "Neue Taste: B am Controller bricht ab und bleibt auf der Seite");
+        Gamepad.current = null;
+
+        Buehne.Starte("-strecke", "heide");
+        Bis(() => R.phase == Phase.Fahrt, 5);
+        Tipp(Key.C, Key.C);
+        int spruenge = Feld<Kameramann>("kam").spruenge;
+        Tipp(Key.Escape);
+        Bilder(3);
+        bool ruhig = Seite == Menue.Seite.Pause && Feld<Kameramann>("kam").spruenge == spruenge;
+        Mx.Einstellungen.Abstand.Setze(1.2f);
+        Bilder(3);
+        Pruef(ruhig && Feld<Kameramann>("kam").spruenge == spruenge + 1, "Pause lässt die Kamera stehen, erst eine geänderte Einstellung baut das Bild neu auf");
         PlayerPrefs.alle.Clear();
     }
 }

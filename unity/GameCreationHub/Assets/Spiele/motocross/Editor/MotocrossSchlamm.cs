@@ -37,6 +37,7 @@ public static class MotocrossSchlamm
             if (x is MeshRenderer && x.sharedMaterials.Any(neu.ContainsValue)) Faerbe(r.transform, x);
         }
         foreach (var f in park.faerben) foreach (var s in f.je) s.m = Tausche(s.m);
+        foreach (var t in park.tausche) t.m = Tausche(new[] { t.m })[0]; // Tuning-Teile werden genauso dreckig
         if (r.TryGetComponent<Rivalenstoffe>(out var g))
         {
             g.alt = Tausche(g.alt);

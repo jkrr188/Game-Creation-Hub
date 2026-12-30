@@ -48,11 +48,12 @@ public class Fuhrpark : MonoBehaviour
     const float MITTEL = 9, FERN = 30, GEGNER_MITTEL = 2.6f, GEGNER_FERN = 14;
     /// Gilt bei 60° Sichtfeld und der LOD-Einstellung des Spiels (Basis/Editor/Stimmung.cs: 1,5)
     const float LOD_GRUND = 1.5f, BILDHOEHE = 1.1547f;
-    public static void Stufen(LODGroup g, bool gegner)
+    /// sicht = Einstellung „Sichtweite“ (Guete.cs senkt damit den LOD-Bias für alles): Das eigene Bike behält seine Meter, sonst fehlen aus der Nähe die Tuning-Teile
+    public static void Stufen(LODGroup g, bool gegner, float sicht = 1)
     {
         if (!g || g.lodCount < 3) return;
         var l = g.GetLODs();
-        float Ab(float meter) => g.size * LOD_GRUND / (BILDHOEHE * meter);
+        float Ab(float meter) => g.size * LOD_GRUND * sicht / (BILDHOEHE * meter);
         l[0].screenRelativeTransitionHeight = Mathf.Min(.98f, Ab(gegner ? GEGNER_MITTEL : MITTEL));
         l[1].screenRelativeTransitionHeight = Mathf.Min(.9f, Ab(gegner ? GEGNER_FERN : FERN));
         g.SetLODs(l);
