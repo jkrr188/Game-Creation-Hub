@@ -35,7 +35,7 @@ public partial class Motocross
         Neu("sturz", Bei("klippe", 60), 62, new(6, 2.2f, 4));
         Neu("oben", Bei("erster", 26), 55, Freiblick(Bei("erster", 26), new(-26, 22, -34)));
         Neu("hinten", T.Start + 30, 50, new(-1.6f, 1.5f, -2.6f));
-        Neu("ego-ebene", Bei("gross", -22), -1);
+        Neu("ego-ebene", Ebene(), -1);
         Neu("ego-sprung", Bei("klippe", 38), -1);
         Neu("ego-landung", Bei("klippe", 72), -1);
         Neu("ego-kurve", kurve + 20, -1);
@@ -54,6 +54,27 @@ public partial class Motocross
         Vector3 von = new(p.x + co * ab.x + si * ab.z, p.y + ab.y, p.z - si * ab.x + co * ab.z);
         var d = Sichtfeld.Ausweichen(T, Bewuchs.Von(T), von, p + Vector3.up * .85f) - p;
         return new(co * d.x - si * d.z, d.y, si * d.x + co * d.z);
+    }
+
+    /// Die ebenste gerade Stelle, von 50 m davor (kein Sprung mehr in der Luft) bis 30 m danach: Nur dort zeigt die Ego-Sicht, ob der Horizont richtig sitzt
+    float Ebene()
+    {
+        float bester = T.Start + 80, wenig = 1e9f;
+        for (float s = T.Start + 80; s < T.L - 60; s += 4)
+        {
+            float wellig = 0, vorher = float.NaN;
+            bool gerade = true;
+            for (float d = -50; d <= 30 && gerade; d += 2)
+            {
+                var o = T.Ort(T.Vor(s, d), 0, out _);
+                float y = T.Sicht(o.x, o.z);
+                if (d > -50) wellig += Mathf.Abs(y - vorher);
+                vorher = y;
+                gerade = T.pts[T.Index(T.Vor(s, d))].k == 0;
+            }
+            if (gerade && wellig < wenig) (bester, wenig) = (s, wellig);
+        }
+        return bester;
     }
 
     /// Größe mit „-bild 2560x1440“, sonst die genannte
