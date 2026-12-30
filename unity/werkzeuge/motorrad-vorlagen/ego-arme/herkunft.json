@@ -1,0 +1,21 @@
+{
+ "name": "FP arms",
+ "autor": "bumstrum",
+ "autorLink": "https://sketchfab.com/bumstrum",
+ "quelle": "sketchfab",
+ "link": "https://sketchfab.com/3d-models/none-06ee1407117d4e5ab343becb4ee44bb6",
+ "lizenz": "CC-BY-4.0",
+ "lizenzLink": "https://creativecommons.org/licenses/by/4.0/",
+ "geladen": "2026-12-30",
+ "veroeffentlicht": "2024-02-13",
+ "dreiecke": 9860,
+ "materialien": 1,
+ "texturen": 3,
+ "texturMax": 4096,
+ "bytes": 6265964,
+ "md5": "6d3d7cab4ed30a9bc9cca738c8b2bf44",
+ "teile": [
+  "Object_4"
+ ],
+ "geaendert": "Nicht gebrauchte UV-Sätze, Vertexfarben, Tangenten und Animationen entfernt, Texturen als JPEG, höchstens 2048"
+}

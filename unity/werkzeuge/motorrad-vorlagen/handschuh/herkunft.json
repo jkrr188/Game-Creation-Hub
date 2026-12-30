@@ -1,0 +1,21 @@
+{
+ "name": "Motorcycle Glove",
+ "autor": "yanix",
+ "autorLink": "https://sketchfab.com/yanix",
+ "quelle": "sketchfab",
+ "link": "https://sketchfab.com/3d-models/none-f986cc313fb04e5ca60b180d3ac44859",
+ "lizenz": "CC-BY-4.0",
+ "lizenzLink": "https://creativecommons.org/licenses/by/4.0/",
+ "geladen": "2026-12-30",
+ "veroeffentlicht": "2025-03-19",
+ "dreiecke": 16072,
+ "materialien": 1,
+ "texturen": 4,
+ "texturMax": 4096,
+ "bytes": 4871680,
+ "md5": "e407986098c97e67b23f669fb1014308",
+ "teile": [
+  "motorcycle_objectglove_0"
+ ],
+ "geaendert": "Nicht gebrauchte UV-Sätze, Vertexfarben, Tangenten und Animationen entfernt, Texturen als JPEG, höchstens 2048"
+}

@@ -1,0 +1,21 @@
+{
+ "name": "Stark Varg Mx1",
+ "autor": "hariroosi30",
+ "autorLink": "https://sketchfab.com/hariroosi30",
+ "quelle": "sketchfab",
+ "link": "https://sketchfab.com/3d-models/none-50bddf268cc74f198e36068cc2e3d71c",
+ "lizenz": "CC-BY-4.0",
+ "lizenzLink": "https://creativecommons.org/licenses/by/4.0/",
+ "geladen": "2026-12-30",
+ "veroeffentlicht": "2026-07-03",
+ "dreiecke": 911680,
+ "materialien": 20,
+ "texturen": 0,
+ "texturMax": 0,
+ "bytes": 28591996,
+ "md5": "f4f2b974475979ef5a64a729a282a556",
+ "teile": [
+  "Frame_1"
+ ],
+ "geaendert": "Nicht gebrauchte UV-Sätze, Vertexfarben, Tangenten und Animationen entfernt, Texturen als JPEG, höchstens 4096"
+}

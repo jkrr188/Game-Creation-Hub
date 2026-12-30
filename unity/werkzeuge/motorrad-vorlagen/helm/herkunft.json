@@ -1,0 +1,21 @@
+{
+ "name": "Dirtbike helmet",
+ "autor": "csharp122705",
+ "autorLink": "https://sketchfab.com/csharp122705",
+ "quelle": "sketchfab",
+ "link": "https://sketchfab.com/3d-models/none-b9257d77a8ba437b8e4aa2cc1e7eb51e",
+ "lizenz": "CC-BY-4.0",
+ "lizenzLink": "https://creativecommons.org/licenses/by/4.0/",
+ "geladen": "2026-12-30",
+ "veroeffentlicht": "2021-04-20",
+ "dreiecke": 29651,
+ "materialien": 2,
+ "texturen": 0,
+ "texturMax": 0,
+ "bytes": 744496,
+ "md5": "56b5bae58a17815062d179de854c2bab",
+ "teile": [
+  "tinker.obj.cleaner.materialmerger.gles"
+ ],
+ "geaendert": "Nicht gebrauchte UV-Sätze, Vertexfarben, Tangenten und Animationen entfernt, Texturen als JPEG, höchstens 4096"
+}

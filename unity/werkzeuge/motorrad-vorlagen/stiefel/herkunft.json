@@ -1,0 +1,21 @@
+{
+ "name": "Alpinestars TECH 3 BOOT",
+ "autor": "johnnokomis",
+ "autorLink": "https://sketchfab.com/johnnokomis",
+ "quelle": "sketchfab",
+ "link": "https://sketchfab.com/3d-models/none-42f0b3e115ba495dba033bbee53e979c",
+ "lizenz": "CC-BY-4.0",
+ "lizenzLink": "https://creativecommons.org/licenses/by/4.0/",
+ "geladen": "2026-12-30",
+ "veroeffentlicht": "2024-01-03",
+ "dreiecke": 182650,
+ "materialien": 1,
+ "texturen": 1,
+ "texturMax": 8192,
+ "bytes": 7246260,
+ "md5": "9258a1128c17dcc15905d6c5899020e4",
+ "teile": [
+  "Model"
+ ],
+ "geaendert": "Nicht gebrauchte UV-Sätze, Vertexfarben, Tangenten und Animationen entfernt, Texturen als JPEG, höchstens 4096"
+}

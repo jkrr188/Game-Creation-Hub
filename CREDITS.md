@@ -653,3 +653,12 @@ Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. P
 
 - Pip, Inseln, Bäume, alle Bausteine, Himmel, Wolkenmeer, Wasserfälle, Vögel und Teilchen: eigener Code, MIT (Netze und Bilder werden beim Bau gerechnet, keine fremden Modelle)
 - Oberflächen (Normale, Rauheit) und Holz: Textur-Bibliothek `assets/library/` (CC0, Quellen oben), nicht kopiert
+
+Vorlagen für neue Motorräder und Ausrüstung (Sketchfab, CC-BY 4.0, Ordner `unity/werkzeuge/motorrad-vorlagen/`; geändert: Texturen als JPEG, überflüssige Daten entfernt):
+- `ktm-450-sxf-2026/model.glb` „KTM 450 SX-F 2026 (fan model)“ – Dorik153 – CC-BY 4.0 – https://sketchfab.com/3d-models/none-eed38ea57cef4f96835ca13397823417
+- `yamaha-yz125-2024/model.glb` „Yamaha YZ125 2024 (fan model)“ – Dorik153 – CC-BY 4.0 – https://sketchfab.com/3d-models/none-b20fbe158e134f059f28be8f3af93fb6
+- `stark-varg-mx/model.glb` „Stark Varg Mx1“ – hariroosi30 – CC-BY 4.0 – https://sketchfab.com/3d-models/none-50bddf268cc74f198e36068cc2e3d71c
+- `handschuh/model.glb` „Motorcycle Glove“ – yanix – CC-BY 4.0 – https://sketchfab.com/3d-models/none-f986cc313fb04e5ca60b180d3ac44859
+- `stiefel/model.glb` „Alpinestars TECH 3 BOOT“ – johnnokomis – CC-BY 4.0 – https://sketchfab.com/3d-models/none-42f0b3e115ba495dba033bbee53e979c
+- `helm/model.glb` „Dirtbike helmet“ – csharp122705 – CC-BY 4.0 – https://sketchfab.com/3d-models/none-b9257d77a8ba437b8e4aa2cc1e7eb51e
+- `ego-arme/model.glb` „FP arms“ – bumstrum – CC-BY 4.0 – https://sketchfab.com/3d-models/none-06ee1407117d4e5ab343becb4ee44bb6
