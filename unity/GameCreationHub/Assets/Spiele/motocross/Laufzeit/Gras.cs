@@ -21,7 +21,7 @@ public class Gras : MonoBehaviour
 
     // ---------- Vom Bau eingetragen ----------
     public Schicht[] schichten;
-    public Texture2D hoehe, maskeA, maskeB;
+    public Texture2D hoehe, maskeA, maskeB, maskeC;
     public Vector4 feld;          // xy = Ecke, z = Kantenlänge des Geländes, w = Punkte der Höhenkarte je Kante
     public Vector2 hub;           // tiefster Punkt, Spanne
     public int zahl;              // kleine Felder je Kante
@@ -35,7 +35,7 @@ public class Gras : MonoBehaviour
     [NonSerialized] public Strecke T;
 
     static readonly int ID_WIND = Shader.PropertyToID("_MxWind"), ID_FELD = Shader.PropertyToID("_MxGrasFeld"), ID_HUB = Shader.PropertyToID("_MxGrasHub"), ID_DRUCK = Shader.PropertyToID("_MxGrasDruck"),
-        ID_STAUB = Shader.PropertyToID("_MxGrasStaub"), ID_TON = Shader.PropertyToID("_MxGrasTon"), ID_HOEHE = Shader.PropertyToID("_MxGrasHoehe"), ID_A = Shader.PropertyToID("_MxGrasMaskeA"), ID_B = Shader.PropertyToID("_MxGrasMaskeB");
+        ID_STAUB = Shader.PropertyToID("_MxGrasStaub"), ID_TON = Shader.PropertyToID("_MxGrasTon"), ID_HOEHE = Shader.PropertyToID("_MxGrasHoehe"), ID_A = Shader.PropertyToID("_MxGrasMaskeA"), ID_B = Shader.PropertyToID("_MxGrasMaskeB"), ID_C = Shader.PropertyToID("_MxGrasMaskeC");
     Matrix4x4[][] lage; int[] menge; byte[] waechstGross; float[] untenGross, obenGross; int gross; float weitKlein, weitGross;
     readonly Plane[] rahmen = new Plane[6]; Camera[] kameras = new Camera[4];
     /// Zuletzt gezeichnet, für Messungen
@@ -55,7 +55,7 @@ public class Gras : MonoBehaviour
         {
             int k = j * zahl + i, g = j / BUENDEL * gross + i / BUENDEL; waechstGross[g] |= waechst[k]; untenGross[g] = Mathf.Min(untenGross[g], unten[k]); obenGross[g] = Mathf.Max(obenGross[g], oben[k]);
         }
-        Shader.SetGlobalTexture(ID_HOEHE, hoehe); Shader.SetGlobalTexture(ID_A, maskeA); Shader.SetGlobalTexture(ID_B, maskeB); Shader.SetGlobalVector(ID_FELD, new(feld.x, feld.y, 1 / feld.z, feld.w)); Shader.SetGlobalVector(ID_TON, new(fern.r, fern.g, fern.b, 1));
+        Shader.SetGlobalTexture(ID_HOEHE, hoehe); Shader.SetGlobalTexture(ID_A, maskeA); Shader.SetGlobalTexture(ID_B, maskeB); Shader.SetGlobalTexture(ID_C, maskeC ? maskeC : Texture2D.blackTexture); Shader.SetGlobalVector(ID_FELD, new(feld.x, feld.y, 1 / feld.z, feld.w)); Shader.SetGlobalVector(ID_TON, new(fern.r, fern.g, fern.b, 1));
     }
     /// Ohne Gras und Wind steht alles still, auch die Bäume der nächsten Szene
     void OnDisable() { Shader.SetGlobalVector(ID_WIND, default); Shader.SetGlobalVector(ID_HUB, default); }
@@ -77,7 +77,7 @@ public class Gras : MonoBehaviour
         for (int i = 0; i < schichten.Length; i++)
         {
             if (menge[i] == 0) continue; ref var s = ref schichten[i];
-            var p = new RenderParams(s.stoff) { camera = k, worldBounds = raum, layer = gameObject.layer, receiveShadows = true, shadowCastingMode = s.schatten ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.Off, motionVectorMode = MotionVectorGenerationMode.Camera };
+            var p = new RenderParams(s.stoff) { camera = k, worldBounds = s.schatten ? new Bounds(auge, Vector3.one * (2 * (s.bis + s.kante))) : raum, /* enge Hülle: sonst käme der Grasschatten in jede der vier Schattenstufen */ layer = gameObject.layer, receiveShadows = true, shadowCastingMode = s.schatten ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.Off, motionVectorMode = MotionVectorGenerationMode.Camera };
             Graphics.RenderMeshInstanced(p, s.netz, 0, lage[i], menge[i]); Aufrufe++; Dreiecke += menge[i] * (int)(s.netz.GetIndexCount(0) / 3);
         }
     }

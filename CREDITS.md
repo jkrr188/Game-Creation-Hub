@@ -90,6 +90,7 @@ Fotos/Scans von Poly Haven (https://polyhaven.com), CC0, auf 1024 px verkleinert
 - Old Tyre von MP (CC0, https://polyhaven.com/a/old_tyre) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/altreifen/
 - Fir Tree 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_tree_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
 - Fir Sapling Medium von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_sapling_medium) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
+- `Material/Modelle/waldstreu/` in Motocross (Nadeln, Laub, Zapfen, Moos): selbst gerechnet mit `unity/werkzeuge/waldstreu/bild.py` – CC0; die Rinde darin stammt aus Fir Tree 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_tree_01).
 
 
 ## Unity-Fassung Häuserkampf (`unity/GameCreationHub/Assets/Spiele/haeuserkampf/`)
@@ -132,6 +133,7 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Himmel `belfast_sunset_puresky` (siehe oben) und Böden aus der Textur-Bibliothek `assets/library/` (CC0, Quellen oben)
 - Strecke, Startbogen, Motorklang: eigener Code, MIT. Banner, Banden und Schmutz in `Texturen/`: erzeugt mit `unity/werkzeuge/motocross-texturen.py` – CC0
 - `CCBY/fahrer.glb`, `Texturen/fahrer*`, `Texturen/gegner/*_fahrer.jpg`: erzeugt mit `unity/werkzeuge/motocross-fahrer/` – CC0. Körperform, Skelett und Gewichte aus MakeHuman (© Data Collection AB, Joel Palmius, Jonas Hauquier) – CC0 – https://github.com/makehumancommunity/makehuman (geändert: umgeformt, in Fahrhaltung gebracht); Kleidung, Stiefel, Handschuhe, Brille und Bilder eigene Arbeit
+- `Texturen/krume.png`: selbst gerechnet mit `unity/werkzeuge/staub/textur.py` – CC0.
 - `Texturen/plastik_kratzer.png`, `Texturen/schlamm_flecken.jpg`: gerechnet mit `unity/werkzeuge/motocross-fahrer/kacheln.py` – CC0
 - `Texturen/spur_*`, `Texturen/wipfel_*`: gerechnet mit `unity/werkzeuge/motocross-boden.py` aus den Poly-Haven-Böden `brown_mud_dry`, `farm_soil`, `aerial_mud_1` (alle CC0) – CC0
 

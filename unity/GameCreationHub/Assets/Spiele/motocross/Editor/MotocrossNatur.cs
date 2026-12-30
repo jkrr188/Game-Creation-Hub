@@ -11,6 +11,8 @@ public static class MotocrossNatur
 {
     const string M = MotocrossBau.Spiel + "/Material/Modelle/", BODEN = MotocrossBau.Spiel + "/Material/Boden"; static string Aus => MotocrossBau.Aus + "/Natur";
     static readonly string[] BAEUME = { "fichte_a", "fichte_b", "fichte_jung_a", "fichte_jung_c" };
+    // Meter je Detailstufe. Die feinste Stufe der eigenen Fichten hat 57.000 Dreiecke, die zweite 15.000
+    static readonly float[] HEIDE_ALT = { 7, 22, 80, 900 }, HEIDE_JUNG = { 6, 18, 60, 500 };
     public static Stoffe.Satz Boden(string id) => Stoffe.Boden(BODEN, id);
 
     /// Fichtenrinde, auch für Rundholz
@@ -68,7 +70,7 @@ public static class MotocrossNatur
     public static readonly string[] HEIDE = { "rep:kiefer_gross", "rep:fichte_mittel", "rep:fichte_jung", "rep:busch_dunkel", "rep:wurzelstock", "rep:aeste_boden" };
     static void Heidewald(Natur n)
     {
-        MotocrossBau.Ordner(MotocrossOrt.Ordner); float[] baum = { 20, 50, 110, 900 }, klein = { 9, 22, 50, 120 }; var ton = new Color(.94f, 1, .84f);
+        MotocrossBau.Ordner(MotocrossOrt.Ordner); float[] baum = { 14, 36, 85, 900 }, klein = { 7, 18, 42, 110 }; var ton = new Color(.94f, 1, .84f);
         var kiefer = MotocrossOrt.Sorten("rep:kiefer_gross", baum, true, ton, .22f, 0); var mittel = MotocrossOrt.Sorten("rep:fichte_mittel", baum, true, ton, .22f); var jung = MotocrossOrt.Sorten("rep:fichte_jung", klein, true, ton, .22f).nah; var busch = MotocrossOrt.Sorten("rep:busch_dunkel", klein, true, ton, .22f).nah;
         ref var v = ref n.vorlagen[0]; v.formen = v.formen.Append(kiefer.nah[0]).Concat(Enumerable.Range(0, 2).Select(i => mittel.nah[i % mittel.nah.Length])).ToArray(); v.weit = v.weit.Append(kiefer.weit[0]).Concat(Enumerable.Range(0, 2).Select(i => mittel.weit[i % mittel.weit.Length])).ToArray();
         if (v.formen.Length != 7) Debug.LogError($"NATUR Heide braucht 7 Baumformen, hat {v.formen.Length}");
@@ -77,7 +79,35 @@ public static class MotocrossNatur
             new() { art = Art.Busch, formen = Enumerable.Range(0, 4).Select(i => busch[i % busch.Length]).Concat(Enumerable.Range(0, 2).Select(i => jung[i % jung.Length])).ToArray() },
             new() { art = Art.Wurzel, formen = MotocrossOrt.Sorten("rep:wurzelstock", new float[] { 14, 30, 60, 90 }, true).nah }, new() { art = Art.Ast, formen = MotocrossOrt.Sorten("rep:aeste_boden", new float[] { 6, 16, 36 }, false, null, .6f, -1, 1).nah },
         }).ToArray();
-        foreach (var f in v.formen.Skip(4).Concat(jung).Concat(busch).Distinct()) MotocrossOrt.Schattenstufe(f);
+        for (int i = 0; i < 4; i++) MotocrossOrt.Umstufen(v.formen[i], i < 2 ? HEIDE_ALT : HEIDE_JUNG);
+        foreach (var f in v.formen.Concat(jung).Concat(busch).Distinct()) Schatten(f);
+    }
+
+    // ---------- Schatten und Stammfüße ----------
+    const float WURZELN_AB = .09f; // dünnere Stämme bekommen keinen Wurzelanlauf
+    static Material Schattenstoff() => Stoffe.Gibt("baumschatten") ? Stoffe.Hol("baumschatten") : Stoffe.Glatt("baumschatten", "#20301a", 0, 0, x => { x.SetFloat("_DoubleSidedEnable", 1); x.SetFloat("_DoubleSidedNormalMode", 2); });
+    /// Selbst gemaltes Bild: Nadeln, Laub, Zapfen, Rinde und Moos (Quelle in CREDITS.md)
+    public static Material Streustoff() => Stoffe.Gibt("waldstreu") ? Stoffe.Hol("waldstreu") : Stoffe.Blatt("waldstreu", Stoffe.Modell($"{M}waldstreu/textures/waldstreu", "1k", blatt: true), Color.white, .25f);
+    static Mesh Netz(string name, Vector3[] v, Vector2[] uv, int[] d) { var m = new Mesh { name = name, vertices = v }; if (uv != null) m.uv = uv; m.triangles = d; m.RecalculateNormals(); if (uv != null) m.RecalculateTangents(); m.RecalculateBounds(); if (uv != null) m.RecalculateUVDistributionMetrics(); return MotocrossBau.Lege(m); }
+    /// Schatten eines Baums oder Buschs: ganz nah die einfache Stufe mit echten Zweigen, danach eine grobe Form ohne ausgeschnittenes Bild, weit weg eine noch gröbere.
+    /// Die Zweige kosteten in jeder Schattenstufe das Nachschlagen im Bild, auf der Heide 7,5 ms. Dazu bekommen Bäume einen Wurzelanlauf mit Moos
+    public static void Schatten(GameObject vorlage)
+    {
+        string p = AssetDatabase.GetAssetPath(vorlage); var o = PrefabUtility.LoadPrefabContents(p);
+        if (o.TryGetComponent<LODGroup>(out var g) && g.GetLODs() is { Length: > 2 } st && !o.transform.Find("Schatten"))
+        {
+            foreach (var x in o.GetComponentsInChildren<MeshRenderer>(true)) x.shadowCastingMode = ShadowCastingMode.Off;
+            int letzte = st.Length - 1; var q = (MeshRenderer)st[letzte - 1].renderers[0]; var netz = q.GetComponent<MeshFilter>().sharedMesh; var lage = o.transform.worldToLocalMatrix * q.transform.localToWorldMatrix; var alle = netz.vertices;
+            var zweige = new List<Vector3>(); var holz = new List<Vector3>(); for (int k = 0; k < netz.subMeshCount; k++) { var ziel = q.sharedMaterials[k].name is { } s && (s.Contains("rinde") || s.Contains("stamm")) ? holz : zweige; foreach (int i in netz.GetIndices(k).Distinct()) ziel.Add(lage.MultiplyPoint3x4(alle[i])); }
+            if (zweige.Count == 0) zweige = holz; float hoch = zweige.Max(x => x.y); var fuss = holz.Where(x => x.y < Mathf.Max(.4f, hoch * .05f) && x.x * x.x + x.z * x.z < 1.2f).Select(x => Mathf.Sqrt(x.x * x.x + x.z * x.z)).OrderBy(x => x).ToArray(); float r = fuss.Length > 2 ? fuss[fuss.Length / 2] : hoch * .010f; r = Mathf.Clamp(r, .02f, .55f);
+            MeshRenderer Neu(string name, Mesh m, Material s, ShadowCastingMode art) { var t = new GameObject(name); t.transform.SetParent(o.transform, false); t.AddComponent<MeshFilter>().sharedMesh = m; var x = t.AddComponent<MeshRenderer>(); x.sharedMaterial = s; x.shadowCastingMode = art; return x; }
+            bool baum = hoch > 4; var (fv, fd) = Schattennetz.Rechne(zweige, baum ? 9 : 4, baum ? 6 : 5, r); var (gv, gd) = Schattennetz.Rechne(zweige, baum ? 4 : 2, 4, r); var fein = Neu("Schatten", Netz(vorlage.name + "_schatten", fv, null, fd), Schattenstoff(), ShadowCastingMode.ShadowsOnly);
+            var nah = Object.Instantiate(q.gameObject, q.transform.parent, false); nah.name = "Schatten nah"; var n = nah.GetComponent<MeshRenderer>(); n.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            st[0].renderers = st[0].renderers.Append(n).ToArray(); for (int i = 1; i < letzte; i++) st[i].renderers = st[i].renderers.Append(fein).ToArray(); if (baum) st[letzte].renderers = st[letzte].renderers.Append(Neu("Schatten fern", Netz(vorlage.name + "_schatten_fern", gv, null, gd), Schattenstoff(), ShadowCastingMode.ShadowsOnly)).ToArray();
+            if (baum && r > WURZELN_AB) { var (wv, wu, wd) = Schattennetz.Wurzeln(r, r > .2f ? 7 : 5); var w = Neu("Wurzeln", Netz(vorlage.name + "_wurzeln", wv, wu, wd), Streustoff(), ShadowCastingMode.Off); for (int i = 0; i < 2; i++) st[i].renderers = st[i].renderers.Append(w).ToArray(); }
+            var mitte = g.localReferencePoint; float gross = g.size; g.SetLODs(st); g.localReferencePoint = mitte; g.size = gross; PrefabUtility.SaveAsPrefabAsset(o, p); Debug.Log($"NATUR Schatten {vorlage.name}: {netz.triangles.Length / 3} → {fd.Length / 3} → {gd.Length / 3} Dreiecke, Stamm {r:0.00} m");
+        }
+        PrefabUtility.UnloadPrefabContents(o);
     }
     /// Letzter Schritt für alle Strecken: Wind in die Materialien, dann Gras und Kräuter
     public static void Fertig(Natur n) { MotocrossGras.Bewege(n); var plan = Bewuchs.Letzter; MotocrossGras.Baue(n, plan.Strecke, plan, wiese, grund); wiese = null; }

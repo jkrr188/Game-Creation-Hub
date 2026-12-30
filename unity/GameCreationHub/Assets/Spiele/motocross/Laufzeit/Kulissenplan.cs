@@ -37,7 +37,7 @@ public static class Kulissenplan
         static readonly (float x, float z, float d)[] RUNDUM = Enumerable.Range(-24, 49).SelectMany(j => Enumerable.Range(-24, 49).Select(i => (i * 2.5f, j * 2.5f, 2.5f * Mathf.Sqrt(i * i + j * j)))).OrderBy(q => q.Item3).ToArray();
 
         /// Nächste brauchbare Stelle um (x, z). frei = Meter neben der Fahrbahn, stufe = größter Höhenunterschied unter dem Grundriss
-        public bool Hin(Ding was, int nr, float x, float z, float yaw, float breit, float lang, float hoch, float frei, float stufe, float weit = 60)
+        public bool Hin(Ding was, int nr, float x, float z, float yaw, float breit, float lang, float hoch, float frei, float stufe, float weit = 60, Func<Stueck, bool> auch = null)
         {
             float gut = 1e9f, hx = 0, hz = 0, unten = 0, spanne = 0;
             float w = yaw * Mathf.Deg2Rad, c = Mathf.Cos(w), s = Mathf.Sin(w);
@@ -59,12 +59,22 @@ public static class Kulissenplan
                 foreach (var q in belegt) if ((q.x - X) * (q.x - X) + (q.z - Z) * (q.z - Z) < (q.r + r) * (q.r + r) && Trifft(q, X, Z, c, s, breit, lang)) { ok = false; break; }
                 float preis = d * .1f + (hi - lo) * 3;
                 if (!ok || preis >= gut) continue;
+                if (auch != null && !auch(new Stueck { was = was, nr = nr, ort = new(X, lo, Z), yaw = yaw, breit = breit, lang = lang, hoch = hoch })) continue;
                 gut = preis; hx = X; hz = Z; unten = lo; spanne = hi - lo;
             }
             if (gut > 1e8f) return false;
             alle.Add(new Stueck { was = was, nr = nr, ort = new(hx, unten, hz), yaw = yaw, breit = breit, lang = lang, hoch = hoch, sockel = spanne });
             foreach (var k in Kreise(alle[^1])) belegt.Add((k.x, k.z, k.w + .4f));
             return true;
+        }
+        /// Nimmt fertig gerechnete Stücke auf und hält ihren Platz frei
+        public void Belege(IEnumerable<Stueck> stuecke)
+        {
+            foreach (var s in stuecke.ToArray())
+            {
+                alle.Add(s);
+                foreach (var k in Kreise(s)) belegt.Add((k.x, k.z, k.w + .4f));
+            }
         }
         static bool Trifft((float x, float z, float r) q, float X, float Z, float c, float s, float breit, float lang)
         {
@@ -141,23 +151,40 @@ public static class Kulissenplan
         return t;
     }
 
+    /// Unter dem Kopf jedes Förderbands liegt ein Kegel, siehe MotocrossSteinbruch.BAENDER
+    static IEnumerable<Stueck> Halden(Strecke T, Stueck brecher)
+    {
+        int nr = 1;
+        foreach (var (ab, richtung, lang, hoch) in BAENDER)
+        {
+            var k = Kopf(brecher, ab, richtung, lang);
+            float h = hoch - .9f;
+            yield return new Stueck { was = Ding.Halde, nr = nr++, ort = new(k.x, T.Sicht(k.x, k.z), k.z), breit = h * 1.45f, lang = h * 1.45f, hoch = h };
+        }
+    }
+    /// Meter zwischen einem Stück und dem Fahrbahnrand, negativ = es ragt in die Bahn. mxtest prüft das für alle Strecken
+    public static float NebenDerBahn(Strecke T, Stueck s) => Kreise(s).Min(k => Freiraum(T, k.x, k.z, k.w));
+    /// Dasselbe für einen Kreis. Geht am Rand entlang, weil T.lat zur nächsten Bahn zählt und die hinter dem Kreis liegen kann
+    public static float Freiraum(Strecke T, float x, float z, float r)
+    {
+        float d = T.lat[T.Zelle(x, z)] - T.W - r;
+        for (int i = 0; i < 12; i++) d = Mathf.Min(d, T.lat[T.Zelle(x + Mathf.Cos(i * .5236f) * r, z + Mathf.Sin(i * .5236f) * r)] - T.W);
+        return d;
+    }
+
     static void Grube(Strecke T, Suche o)
     {
         // Alle Orte beziehen sich auf die freie Fläche zwischen den Whoops und der Dreierreihe, nicht auf die Geländemitte: So wandert die Kulisse mit, wenn ein Sprung länger wird
         Hindernis wellen = T.Rolle("wellen"), reihe = T.teile.Find(f => f.name == "Takt 6") ?? T.Rolle("ziel");
         float cx = (Neben(T, (wellen.s + wellen.ende) / 2, 0).x + Neben(T, (reihe.s + reihe.ende) / 2, 0).x) / 2, cz = Neben(T, T.Start, 0).z;
-        // Brecheranlage mitten in dieser Fläche, längs zu den Bahnen. Sie darf nur wenig rutschen, sonst lägen die Halden unter ihren Bändern auf der Bahn
-        if (!o.Hin(Ding.Brecher, 0, cx, cz - 2, 5, 4.5f, 11, 7.5f, 14, 2.2f, 10)) o.Hin(Ding.Brecher, 0, cx, cz - 2, 5, 4.5f, 11, 7.5f, 14, 4, 12);
-        if (o.alle.Count > 0)
+        // Brecheranlage mitten in dieser Fläche, möglichst längs zu den Bahnen. Zu ihr gehören die Halden unter ihren Bändern: Auch die müssen neben der Bahn liegen
+        bool Haldenfrei(Stueck b) => Halden(T, b).All(h => NebenDerBahn(T, h) > 4);
+        foreach (var (stufe, weit) in new[] { (2.2f, 10f), (4f, 14f), (4f, 60f) })
         {
-            var b = o.alle[0];
-            // Unter dem Kopf jedes Förderbands liegt ein Kegel, siehe MotocrossSteinbruch.BAENDER
-            foreach (var (ab, richtung, lang, hoch) in BAENDER)
-            {
-                var k = Kopf(b, ab, richtung, lang);
-                o.alle.Add(new Stueck { was = Ding.Halde, nr = o.alle.Count, ort = new(k.x, T.Sicht(k.x, k.z), k.z), breit = (hoch - .9f) * 1.45f, lang = (hoch - .9f) * 1.45f, hoch = hoch - .9f });
-            }
+            foreach (float yaw in new[] { 5f, 185, 50, 230, -40, 140, 95, 275 }) if (o.Hin(Ding.Brecher, 0, cx, cz - 2, yaw, 4.5f, 11, 7.5f, 14, stufe, weit, Haldenfrei)) break;
+            if (o.alle.Count > 0) break;
         }
+        if (o.alle.Count > 0) o.Belege(Halden(T, o.alle[0]));
         o.Hin(Ding.Radlader, 0, cx - 6, cz - 38, 285, 1.6f, 4.2f, 3.4f, 12, 1.2f);
         o.Hin(Ding.Kipper, 0, cx + 14, cz - 46, 20, 1.9f, 4.6f, 3.9f, 12, 1.2f);
         // Bagger auf dem Platz hinter dem Roten Riesen, der zweite im Südwesten am Fuß der Wand

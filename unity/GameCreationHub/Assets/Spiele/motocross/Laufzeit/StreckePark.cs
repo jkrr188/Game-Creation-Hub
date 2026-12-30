@@ -89,6 +89,7 @@ public class Parkkern : Gelaendekern
         ende = Weich(0, auslauf, Mathf.Min(wo, lang - wo));
         return seite * Mathf.Sqrt(best);
     }
+    const float KANTE_OBEN = 4; // so weit rundet die Kante oben ab
     /// Zerklüfteter Abstand zur Felskante, damit sie nicht wie gebaggert aussieht
     static float ZurKante(float[] zug, float x, float z, out float ende) => ZumZug(zug, x, z, 34, out ende) + 4.5f * (Bewuchs.Rausch(x * .06f, z * .06f, 442) - .5f) + 1.6f * (Bewuchs.Rausch(x * .21f, z * .21f, 443) - .5f);
     static float ZumBach(float x, float z) => Mathf.Abs(ZumZug(BACH, x, z, 1, out _) + 13 * (Bewuchs.Rausch(x * .03f, z * .03f, 444) - .5f));
@@ -101,8 +102,10 @@ public class Parkkern : Gelaendekern
         h += 13 * (Bewuchs.Rausch(x * .0125f, z * .0125f, 440) - .5f) + 4.2f * (Bewuchs.Rausch(x * .027f + z * .011f, z * .027f - x * .011f, 441) - .5f) + 1.3f * (Bewuchs.Rausch(x * .06f - z * .03f, z * .06f + x * .03f, 446) - .5f);
         foreach (var (hoch, zug) in KANTEN)
         {
-            float d = ZurKante(zug, x, z, out float ende); if (d < -3 || d > 46 || ende <= 0) continue;
-            h += hoch * ende * Weich(-1.5f, 1.5f, d) * (1 - Weich(8, 46, d));
+            float d = ZurKante(zug, x, z, out float ende); if (d < -10 || d > 46 || ende <= 0) continue;
+            // Mal Rampe, mal steiler Hang, aber überall fahrbar: Der Abbruch zieht sich über 9 bis 15 m
+            float unten = 5 + 5 * Bewuchs.Rausch(x * .02f, z * .02f, 447);
+            h += hoch * ende * Weich(-unten, KANTE_OBEN, d) * (1 - Weich(12, 46, d));
         }
         float bach = ZumBach(x, z); if (bach < 11) h -= 2.3f * (1 - Weich(1.2f, 11, bach));
         return h;

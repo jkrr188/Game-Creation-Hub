@@ -21,7 +21,7 @@ public static class MotocrossOrt
     };
     static readonly string[] WALD =
     {
-        "rep:waldboden", "rep:moos", "rep:schlamm_nass", "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_jung", "rep:totholz", "rep:baumstumpf", "rep:pfuetze_01", "rep:pfuetze_02",
+        "rep:waldboden", "rep:moos", "rep:schlamm_nass", "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_mittel", "rep:fichte_jung", "rep:totholz", "rep:baumstumpf", "rep:pfuetze_01", "rep:pfuetze_02",
         "rep:farn", "rep:brennnessel", "rep:wurzelstock", "rep:aeste_boden", "rep:bretter_verwittert",
     };
     public static string[] Fehlt(string id) => (id == "grube" ? GRUBE : id == "wald" ? WALD : id == "freeride" ? MotocrossPark.BRAUCHT : MotocrossNatur.HEIDE).Concat(MotocrossEnduro.BRAUCHT).Concat(MotocrossGras.BRAUCHT).Concat(MotocrossBoden.BRAUCHT).Append(MotocrossLicht.Himmel(id)).Distinct().Where(x => !RepertoireKatalog.Vorhanden(x)).ToArray();
@@ -134,18 +134,8 @@ public static class MotocrossOrt
         string p = AssetDatabase.GetAssetPath(vorlage); var o = PrefabUtility.LoadPrefabContents(p);
         if (o.TryGetComponent<LODGroup>(out var g)) { Umschalten(g, meter); PrefabUtility.SaveAsPrefabAsset(o, p); } PrefabUtility.UnloadPrefabContents(o);
     }
-    /// Schatten wirft bei Bäumen immer die dritte, einfache Stufe, auch wenn die feine im Bild steht: Im Wald kostete der Schatten der feinen Nadeln fast die halbe Bildzeit
-    public static void Schattenstufe(GameObject vorlage)
-    {
-        string p = AssetDatabase.GetAssetPath(vorlage); var o = PrefabUtility.LoadPrefabContents(p);
-        if (o.TryGetComponent<LODGroup>(out var g) && g.GetLODs() is { Length: > 3 } st && !o.transform.Find("Schatten"))
-        {
-            foreach (var r in o.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
-            var q = st[2].renderers[0]; var s = Object.Instantiate(q.gameObject, q.transform.parent, false); s.name = "Schatten"; var w = s.GetComponent<MeshRenderer>(); w.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
-            for (int i = 0; i < 3; i++) st[i].renderers = st[i].renderers.Append(w).ToArray(); g.SetLODs(st); PrefabUtility.SaveAsPrefabAsset(o, p);
-        }
-        PrefabUtility.UnloadPrefabContents(o);
-    }
+    /// Bäume und Büsche werfen ihren Schatten als grobe Form, siehe MotocrossNatur.Schatten
+    public static void Schattenstufe(GameObject vorlage) => MotocrossNatur.Schatten(vorlage);
     // Detailstufen in Metern. Gerechnet entlang der ganzen Runde im Waldkessel, ohne Verdeckung:
     // im Mittel 0,31 Mio. Dreiecke im Bild und 0,77 Mio. im Schatten, mit den früheren Weiten 1,03 und 2,02 Mio.
     static readonly float[] HOCHWALD = { 20, 45, 80, 260 }, HEIDEFICHTE = { 9, 26, 75, 260 }, JUNGWUCHS = { 9, 20, 38, 110 }, KIEFER = { 25, 60, 120, 420 }, FELSWAND = { 45, 95, 220, 900 };
@@ -162,11 +152,11 @@ public static class MotocrossOrt
             n.vorlagen = new Natur.Vorlagen[] { new() { art = Art.Fichte, formen = kiefer.nah, weit = kiefer.weit }, new() { art = Art.Fels, formen = fels.nah }, new() { art = Art.Felswand, formen = breit.nah.Take(1).Concat(hoch.nah.Take(1)).ToArray() }, new() { art = Art.Busch, formen = busch.nah }, new() { art = Art.Kraut, formen = kraut.nah } }; return;
         }
         // Der Wald nimmt die Fichten, Moosfelsen und das Totholz der Heide und stellt hohe Stämme und Unterholz aus dem Repertoire dazu
-        MotocrossNatur.Vorlagen(n); var kuehl = new Color(.80f, .90f, .82f); var gross = Sorten("rep:fichte_gross", HOCHWALD, true, kuehl); var kie = Sorten("rep:kiefer_gross", HOCHWALD, true, kuehl, .6f, 0); var jung = Sorten("rep:fichte_jung", JUNGWUCHS, true, kuehl); var holz = Sorten("rep:totholz", new float[] { 10, 25, 60, 110 }, true); var stumpf = Sorten("rep:baumstumpf", new float[] { 10, 25, 50, 80 }, true);
+        MotocrossNatur.Vorlagen(n); var kuehl = new Color(.80f, .90f, .82f); var gross = Sorten("rep:fichte_gross", HOCHWALD, true, kuehl); var kie = Sorten("rep:kiefer_gross", HOCHWALD, true, kuehl, .6f, 0); var jung = Sorten("rep:fichte_jung", JUNGWUCHS, true, kuehl); var mittel = Sorten("rep:fichte_mittel", new float[] { 14, 34, 70, 200 }, true, new Color(.86f, .92f, .80f)); var holz = Sorten("rep:totholz", new float[] { 10, 25, 60, 110 }, true); var stumpf = Sorten("rep:baumstumpf", new float[] { 10, 25, 50, 80 }, true);
         for (int i = 0; i < n.vorlagen.Length; i++)
         {
             var v = n.vorlagen[i];
-            if (v.art == Art.Fichte) { for (int k = 0; k < v.formen.Length; k++) Umstufen(v.formen[k], k < 2 ? HEIDEFICHTE : JUNGWUCHS); v.formen = v.formen.Concat(gross.nah.Take(3)).Concat(kie.nah.Take(1)).Concat(jung.nah.Take(2)).ToArray(); v.weit = v.weit.Concat(gross.weit.Take(3)).Concat(kie.weit.Take(1)).Concat(jung.weit.Take(2)).ToArray(); if (v.formen.Length != 10) Debug.LogError($"ORT Waldkessel braucht 10 Baumformen, hat {v.formen.Length}"); }
+            if (v.art == Art.Fichte) { for (int k = 0; k < v.formen.Length; k++) Umstufen(v.formen[k], k < 2 ? HEIDEFICHTE : JUNGWUCHS); v.formen = v.formen.Concat(gross.nah.Take(3)).Concat(kie.nah.Take(1)).Concat(jung.nah.Take(2)).Concat(mittel.nah.Take(2)).ToArray(); v.weit = v.weit.Concat(gross.weit.Take(3)).Concat(kie.weit.Take(1)).Concat(jung.weit.Take(2)).Concat(mittel.weit.Take(2)).ToArray(); if (v.formen.Length != 12) Debug.LogError($"ORT Waldkessel braucht 12 Baumformen, hat {v.formen.Length}"); }
             if (v.art == Art.Farn) v.formen = Sorten("rep:farn", new float[] { 9, 26, 60 }, false, null, .6f, -1, 1).nah; // die Farne der Heide haben keine Detailstufen, hier stehen dreimal so viele
             if (v.art == Art.Stamm) v.formen = v.formen.Concat(holz.nah).ToArray(); if (v.art == Art.Stumpf) v.formen = v.formen.Concat(stumpf.nah).ToArray(); n.vorlagen[i] = v;
         }

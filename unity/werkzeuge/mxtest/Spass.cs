@@ -50,6 +50,7 @@ static class Spass
             var rookie = Enumerable.Range(1, 4).Select(s => Fahre(l, 0, ANFAENGER, s, T, baeume)).ToList();
             string wie = string.Join(" ", rookie.Select(e => e == null ? "–" : (e.geschafft ? "ja" : "nein") + (l.modus == Modus.Rennen ? "/P" + e.platz : "")));
             bool gut = rookie.All(e => e != null) && rookie.Any(e => e.geschafft && (l.modus != Modus.Rennen || e.platz == 1));
+            if (l.modus == Modus.KO) gut = gut && rookie.Count(e => e.geschafft) >= 3; // ausgeschieden ist ausgeschieden: Das darf auf Rookie nicht die Regel sein
             pruef(gut, $"{l.name}: Ein Anfänger mit Tastatur kann auf Rookie gewinnen ({wie})");
             if (l.modus != Modus.Rennen) continue;
             var profi = Enumerable.Range(1, 3).Select(s => Fahre(l, 2, GEUEBT, s, T, baeume)).ToList();

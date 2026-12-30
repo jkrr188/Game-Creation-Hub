@@ -418,7 +418,8 @@ public class Strecke
     }
     static Hindernis Wellen(Linie l, float s, float platz, int nr)
     {
-        float lang = l.stil == 'N' ? 9 : 11; int n = Mathf.Min(l.stil == 'N' ? 4 : 5, (int)((platz - 5) / lang)); return new Hindernis { art = "wellen", name = $"{l.name} {nr + 1}", n = n, welle = lang, h = l.stil == 'N' ? .7f : .75f, schluck = .12f, s = s, ende = s + n * lang };
+        float lang = l.stil == 'N' ? 9 : 11, rest = l.stil == 'N' ? 5 : 13; int n = Mathf.Min(l.stil == 'N' ? 4 : 5, (int)((platz - rest) / lang)); // hinter der letzten Welle Platz zum Landen vor der Kurve
+        return new Hindernis { art = "wellen", name = $"{l.name} {nr + 1}", n = n, welle = lang, h = l.stil == 'N' ? .7f : .75f, schluck = .12f, s = s, ende = s + n * lang };
     }
     /// Der größte Sprung, der ab s auf die Gerade passt. max trägt kurz das Tempo nach der Landung zurück
     Hindernis Springt(Linie l, float s, float v, float platz, int nr, Func<float, float> hoch, float[] cap, int hier)
