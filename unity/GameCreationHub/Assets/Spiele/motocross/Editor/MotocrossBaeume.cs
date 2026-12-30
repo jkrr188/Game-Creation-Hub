@@ -19,8 +19,9 @@ public static class MotocrossBaeume
     static Karte[] karten; static Karte[] Alle => karten ??= File.Exists(KARTEN + "karten.json") ? JsonUtility.FromJson<Liste>(File.ReadAllText(KARTEN + "karten.json")).karten : new Karte[0];
 
     // ---------- Laubbäume ----------
-    /// trocken = staubiges Oliv für die Grube. Sonst liegt der Ton nahe Weiß: Das Zweigbild ist schon in gedecktem Waldgrün gemalt (linear .07/.10/.02)
-    static Material Zweig(bool trocken = false) => Stoffe.Gibt(trocken ? "laubzweig_trocken" : "laubzweig") ? Stoffe.Hol(trocken ? "laubzweig_trocken" : "laubzweig") : Stoffe.Lit(trocken ? "laubzweig_trocken" : "laubzweig", Stoffe.Modell(M + "laubzweig/textures/laubzweig", "1k", blatt: true), 1, trocken ? new(1.45f, 1.02f, 1.30f) : new(.98f, 1, .92f), 0, .22f, .8f, x =>
+    /// trocken = staubiges Oliv für die Grube. Sonst liegt der Ton nahe Weiß: Das Zweigbild ist schon in gedecktem Waldgrün gemalt (linear .07/.10/.02).
+    /// Der trockene Ton ist linear gerechnet, deshalb .gamma: ohne wurde er orange (.15/.10/.04 statt .10/.10/.03)
+    static Material Zweig(bool trocken = false) => Stoffe.Gibt(trocken ? "laubzweig_trocken" : "laubzweig") ? Stoffe.Hol(trocken ? "laubzweig_trocken" : "laubzweig") : Stoffe.Lit(trocken ? "laubzweig_trocken" : "laubzweig", Stoffe.Modell(M + "laubzweig/textures/laubzweig", "1k", blatt: true), 1, trocken ? new Color(1.45f, 1.02f, 1.30f).gamma : new(.98f, 1, .92f), 0, .22f, .8f, x =>
     {
         x.SetFloat("_Metallic", 0); x.SetFloat("_AlphaCutoffEnable", 1); x.SetFloat("_AlphaCutoff", Stoffe.SCHNITT); x.SetFloat("_DoubleSidedEnable", 1); x.SetFloat("_DoubleSidedNormalMode", 2);
         // Licht scheint durch die Blätter, wie HubSzenenBau.Durchscheinend

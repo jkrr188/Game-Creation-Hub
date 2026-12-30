@@ -38,13 +38,13 @@ zap=np.stack([46+66*sch,32+44*sch,22+26*sch],2)
 ri=Image.open(R).convert('RGB').resize((M,M)); ra=np.asarray(ri).astype(float)
 zwe=ra[:M//2,:M//2]*np.array([.82,.80,.78])
 moosr=rausch(M,2.2,6,16); def_=None
-mo=np.clip(.5+.2*moosr,0,1)[...,None]; moos=np.array([42,49,20])*(1-mo)+np.array([106,113,48])*mo
+fein=G(np.random.default_rng(7).normal(size=(M,M)),1.1,mode='wrap'); fein/=fein.std(); mo=np.clip(.44+.26*moosr+.17*fein,0,1)[...,None]; moos=np.array([25,31,12])*(1-mo)+np.array([126,131,56])*mo
 w=ra[:M//2,:].copy(); t=(np.arange(M//2)/(M/2))[:,None]; k=np.clip((t-.45+.14*rausch(M,10,24)[:M//2])/.22,0,1)[...,None]; w=w*(1-k)+moos[:M//2]*k
 q=np.zeros((M,M,3)); q[:M//2,:M//2]=zap; q[:M//2,M//2:]=zwe; q[M//2:]=w
 hq=np.zeros((M,M)); hq[:M//2,:M//2]=sch*200; hq[:M//2,M//2:]=zwe.mean(2); hq[M//2:]=w.mean(2)*1.2
 teile.append(Image.fromarray(np.dstack([q,np.full((M,M),255)]).clip(0,255).astype('u1')));hoehen.append(Image.fromarray(hq.clip(0,255).astype('u1')))
 yy,xx=np.mgrid[0:M,0:M]/M-.5; r=np.hypot(xx,yy)*2; a=(r+.07*rausch(M,14,40)+.05*rausch(M,3)<.86)
-moos=moos*(1.12-.45*np.clip(r,0,1)[...,None]); teile.append(Image.fromarray(np.dstack([moos,a*255]).clip(0,255).astype('u1')));hoehen.append(Image.fromarray((128+36*moosr).clip(0,255).astype('u1')))
+moos=moos*(1.12-.45*np.clip(r,0,1)[...,None]); teile.append(Image.fromarray(np.dstack([moos,a*255]).clip(0,255).astype('u1')));hoehen.append(Image.fromarray((128+34*moosr+26*fein).clip(0,255).astype('u1')))
 F=np.zeros((2*N,2*N,4));H=np.zeros((2*N,2*N))
 for i,(b,h) in enumerate(zip(teile,hoehen)):
     x,y=(i%2)*N,(i//2)*N; b=np.asarray(b).astype(float); al=b[...,3]/255

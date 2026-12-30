@@ -27,7 +27,7 @@ public class Gras : MonoBehaviour
     public int zahl;              // kleine Felder je Kante
     public byte[] waechst;        // je kleinem Feld ein Bit je Art
     public float[] unten, oben;   // Gelände je kleinem Feld
-    public Color staub = new(.24f, .165f, .10f, .7f), fern = new(.18f, .20f, .062f); // mittlere Farbe der losen Erde (a = wie dick sie auf den Halmen liegt) und der gemalten Wiese, linear
+    public Color staub = new(.24f, .165f, .10f, .7f), fern = new(.18f, .20f, .062f); // mittlere Farbe der losen Erde (a = wie dick sie auf den Halmen liegt) und der gemalten Wiese (a = 1: kurzes Gras nimmt sie auch nah an), linear
 
     public const float KLEIN = 8; public const int BUENDEL = 4; // große Felder sind 4 × 4 kleine
     /// Folgt der Fahrtwind; trägt Natur ein
@@ -55,7 +55,7 @@ public class Gras : MonoBehaviour
         {
             int k = j * zahl + i, g = j / BUENDEL * gross + i / BUENDEL; waechstGross[g] |= waechst[k]; untenGross[g] = Mathf.Min(untenGross[g], unten[k]); obenGross[g] = Mathf.Max(obenGross[g], oben[k]);
         }
-        Shader.SetGlobalTexture(ID_HOEHE, hoehe); Shader.SetGlobalTexture(ID_A, maskeA); Shader.SetGlobalTexture(ID_B, maskeB); Shader.SetGlobalTexture(ID_C, maskeC ? maskeC : Texture2D.blackTexture); Shader.SetGlobalVector(ID_FELD, new(feld.x, feld.y, 1 / feld.z, feld.w)); Shader.SetGlobalVector(ID_TON, new(fern.r, fern.g, fern.b, 1));
+        Shader.SetGlobalTexture(ID_HOEHE, hoehe); Shader.SetGlobalTexture(ID_A, maskeA); Shader.SetGlobalTexture(ID_B, maskeB); Shader.SetGlobalTexture(ID_C, maskeC ? maskeC : Texture2D.blackTexture); Shader.SetGlobalVector(ID_FELD, new(feld.x, feld.y, 1 / feld.z, feld.w)); Shader.SetGlobalVector(ID_TON, fern);
     }
     /// Ohne Gras und Wind steht alles still, auch die Bäume der nächsten Szene
     void OnDisable() { Shader.SetGlobalVector(ID_WIND, default); Shader.SetGlobalVector(ID_HUB, default); }
