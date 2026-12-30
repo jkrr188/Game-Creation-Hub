@@ -17,7 +17,7 @@ public partial class Streckenplan
             G(Tor(), S("Erdrutsch", 42, 11, 1.3f, 1.8f, true)).Breit(5.6f),
             K('R', 127, 15).Wall(1.25f).Breit(5f),
             // Takt A: Double, Triple, Table
-            G(S("Takt 1", 12, 7, .9f, 1.3f), Triple("Takt 2", 8, 7, 1.1f, 1.5f), S("Takt 3", 8, 7, .9f, 1.4f, true)),
+            G(S("Takt 1", 17, 7, .9f, 1.3f), Triple("Takt 2", 8, 7, 1.1f, 1.5f), S("Takt 3", 8, 7, .9f, 1.4f, true)),
             K('L', 166, 11).Wall(1.2f),
             G(Whoops("Baggerwellen", 9, 13)),
             K('R', 177, 10).Flach(),
@@ -33,7 +33,7 @@ public partial class Streckenplan
             G(Sand("Lehmgrund", 5, 20, .24f)),
             K('L', 142, 11).Wall(1.2f),
             // Takt B: Table, Quad, Table, Rollen
-            G(S("Takt 4", 11, 7, .9f, 1.3f, true), Triple("Takt 5", 8, 8, 1.2f, 1.6f, 2), S("Takt 6", 8, 7, .9f, 1.3f, true), Wellen("Takt 7", 9, 3, 9, .8f)),
+            G(S("Takt 4", 23, 7, .9f, 1.3f, true), Triple("Takt 5", 8, 8, 1.2f, 1.6f, 2), S("Takt 6", 8, 7, .9f, 1.3f, true), Wellen("Takt 7", 9, 3, 9, .8f)),
             K('R', 135, 16).Wall(),
             G(Triple("Grubensprung", 18, 12, 1.9f, 2.5f, 2)).Breit(4.5f),
             K('R', 64, 18).Haengt().Breit(4.4f),

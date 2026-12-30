@@ -23,7 +23,13 @@ static class Los
         Freischaltung();
         Texte();
         var heide = new Strecke("heide");
-        foreach (var info in Strecken.Alle) Zeiten(info.id == "heide" ? heide : new Strecke(info.id));
+        foreach (var info in Strecken.Alle)
+        {
+            var T = info.id == "heide" ? heide : new Strecke(info.id);
+            Zeiten(T);
+            BahnFrei(T);
+        }
+        BahnFrei(new Strecke("freeride"));
         Rennmodus(heide);
         Ko(heide);
         Sturm(heide);
@@ -33,6 +39,20 @@ static class Los
         Ablaeufe.Alle(Pruef);
         Console.WriteLine(fehler == 0 ? "ALLES GRÜN" : $"{fehler} FEHLER");
         return fehler == 0 ? 0 : 1;
+    }
+
+    // ---------- Kulisse ----------
+    /// Kein Bagger, keine Halde, kein Zelt und kein Baum darf in die Fahrbahn ragen
+    static void BahnFrei(Strecke T)
+    {
+        const float KULISSE = 3, SONST = .3f; // so viele Meter müssen zwischen Ding und Fahrbahnrand bleiben
+        Strecken.Aktiv = T.id;
+        var plan = new Bewuchs(T);
+        var eng = plan.stuecke.Select(s => (was: $"{s.was} {s.nr}", frei: Kulissenplan.NebenDerBahn(T, s), s.ort.x, s.ort.z)).Where(s => s.frei < KULISSE)
+            .Concat(plan.Hindernisse().Select(h => (was: "Hindernis", frei: Kulissenplan.Freiraum(T, h.x, h.z, h.w), h.x, h.z)).Where(h => h.frei < SONST)).ToList();
+        string wo = string.Join(", ", eng.Take(5).Select(e => $"{e.was} {e.frei:0.0} m bei {e.x:0}/{e.z:0}, Meter {T.pts[Mathf.Max(0, T.nah[T.Zelle(e.x, e.z)])].s:0}"));
+        Pruef(eng.Count == 0, $"{T.id}: Fahrbahn frei von Kulisse und Bäumen ({plan.stuecke.Count} Stücke){(eng.Count > 0 ? ": " + wo : "")}");
+        if (T.id == "grube") Pruef(plan.stuecke.Any(s => s.was == Kulissenplan.Ding.Brecher), "grube: Die Brecheranlage findet einen Platz");
     }
 
     // ---------- Reine Regeln ----------
