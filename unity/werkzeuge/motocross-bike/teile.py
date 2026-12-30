@@ -20,7 +20,7 @@ def schraube(N, p, d, r=.0045, h=.004, mat='stahl', innen=True):
     """Innensechskant mit Bund"""
     if not fein(): return
     p, d = np.asarray(p, float), norm(d)
-    if not COCKPIT[0]: N.dreh(mat, p, d, [(0, r * 1.4), (.0010, r * 1.35), (.0011, r), (h, r * .9), (h, 0)], 8, 30); return
+    if not COCKPIT[0]: N.dreh(mat, p, d, [(0, r * 1.4), (.0010, r * 1.35), (.0011, r), (h, r * .9), (h, 0)], 6, 25); return
     N.dreh(mat, p, d, [(0, r * 1.45), (.0009, r * 1.45), (.0011, r), (h, r), (h + .0004, r * .85), (h + .0004, r * .52 if innen else 0)], 14)
     if innen: a, b, _ = basis(d); N.platte('dunkel', p + d * (h - .0004), (a, b, d), [kreis(r * .56, 6)], .0008, 0)
 
@@ -96,7 +96,7 @@ def armaturen(bike):
             hin = -q if (-q) @ v(0, 0, -1) > 0 else q; N.dreh('stahl', b + hin * .0150 - hoch * .002, hin, [(0, .0062), (.0030, .0062), (.0030, .0048), (.0022, .0046)], 20); N.dreh('glas', b + hin * .0150 - hoch * .002, hin, [(.0022, .0046), (.0024, 0)], 20)
             # Bremsleitung mit Hohlschraube, läuft vor dem Holm nach unten
             e = z - a * .038; N.dreh('stahl', e - n * .010, n, [(0, 0), (0, .0068), (.004, .0068), (.0045, .0085), (.0155, .0085), (.016, .0068), (.020, .0068), (.020, 0)], 6, 20)
-            N.zug('leitung', [e - a * .004, e - a * .030 + v(0, .012, .020), v(.135, 1.135, .385), v(.112, 1.02, .405), v(.112, .90, .415), L(.118, -.30, .085)], .0038, 10, 7)
+            N.zug('leitung', [e - a * .004, e - a * .030 + v(0, .012, .020), v(.135, 1.135, .385), L(.095, .045, .098), L(.010, -.035, .100), L(-.090, -.130, .096), L(-.126, -.26, .086), L(-.1265, -.475, .076)], .0038, 8, 6)
             N.zug('stahl', [e - a * .004, e - a * .022 + v(0, .0075, .012)], .0052, 12, 1)
             if not strom:
                 # Gasgriff: geteiltes Gehäuse, Tülle, zwei Züge
@@ -131,10 +131,10 @@ def bruecke():
     """Obere Gabelbrücke, gefräst mit Taschen, Lenkkopfmutter, Gabelkappen mit Einstellern, untere Brücke"""
     N = Netz('bruecke'); ax = (QUER, VOR, AUF)
     halb = [(0, .046), (.034, .050), (.060, .080), (.093, .092), (.124, .076), (.131, .050), (.122, .024), (.094, .015), (.066, .020), (.050, -.010), (.030, -.030), (0, -.034)]
-    um = rund(halb + [(-x, y) for x, y in halb[-2:0:-1]], .010, 3)
-    loch = [kreis(.0292, 40, (s * HOLM_X, HOLM_VOR)) for s in (1, -1)]
+    um = rund(halb + [(-x, y) for x, y in halb[-2:0:-1]], .010, 2)
+    loch = [kreis(.0292, 32, (s * HOLM_X, HOLM_VOR)) for s in (1, -1)]
     fenster = [rund([(s * .022, .030), (s * .050, .040), (s * .054, .016), (s * .040, .000), (s * .026, .004)][::s], .005) for s in (1, -1)]
-    N.platte('schwarz', L(0, .090, 0), ax, [um] + loch + fenster + [kreis(.013, 28)], .026, .0022, 2)
+    N.platte('bruecke', L(0, .090, 0), ax, [um] + loch + fenster + [kreis(.013, 28)], .026, .0022, 2)
     # Tasche in der Mitte sitzt tiefer und glänzt gefräst
     N.platte('akzent', L(0, .0890, 0), ax, [rund([(-.060, .042), (.060, .042), (.056, .002), (.030, -.024), (-.030, -.024), (-.056, .002)], .006), kreis(.013, 28)], .0205, .0004)
     for s in (1, -1):
@@ -146,7 +146,7 @@ def bruecke():
         if fein(): N.kasten('stahl', k + AUF * .0214, (.0125, .0008, .0020), .0002, (QUER, AUF, VOR)); schraube(N, k + AUF * .0100 + VOR * .0195, AUF, .0019, .0022)
     N.dreh('akzent', L(0, .1030, 0), AUF, [(0, .0185), (.0012, .0190), (.0022, .0160)], 32); N.platte('akzent', L(0, .1085, 0), ax, [kreis(.0165, 6), kreis(.0085, 24)], .0090, .0012, 2); N.dreh('dunkel', L(0, .108, 0), AUF, [(0, .0086), (.001, 0)], 20)
     # untere Brücke, breite Klemmung mit je zwei Schrauben
-    N.platte('schwarz', L(0, -.086, 0), ax, [um] + loch, .036, .003, 2)
+    N.platte('schwarz', L(0, -.086, 0), ax, [um] + loch, .036, .003)
     for s in (1, -1):
         for y in (-.012, .012): schraube(N, L(s * .126, -.086 + y, .078), VOR, .0038, .004)
     N.dreh('stahl', L(0, -.07, 0), AUF, [(0, .013), (.15, .013)], 20)
@@ -156,7 +156,7 @@ def bruecke():
 def tafel_vorn(licht=False):
     """Nummerntafel: gewölbte Schale vor den Holmen; licht = Lampenmaske für Enduro"""
     N = Netz('tafel'); halb = [(0, .128), (.066, .128), (.094, .108), (.100, .060), (.090, -.020), (.066, -.080), (.036, -.100), (0, -.102)]
-    um = rund(halb + [(-x, y) for x, y in halb[-2:0:-1]], .022, 5); P, F = fuelle(um, [[(-.093, .070), (-.05, .083), (.05, .083), (.093, .070)]] if not licht else [], .011)
+    um = rund(halb + [(-x, y) for x, y in halb[-2:0:-1]], .022, 5); P, F = fuelle(um, [[(-.093, .070), (-.05, .083), (.05, .083), (.093, .070)]] if not licht else [], .017)
     def tiefe(q): x, y = q[:, 0], q[:, 1]; return .128 - 3.6 * x ** 2 - .55 * np.maximum(0, y - .083) + .10 * (y + .1) * 0 - .9 * np.maximum(0, -.03 - y) ** 1.3 + (.030 * np.exp(-((x / .062) ** 4 + ((y - .01) / .055) ** 4)) if licht else 0)
     V = STEUER + QUER * P[:, :1] + AUF * P[:, 1:] + VOR * tiefe(P)[:, None]; uv = atlas('tafel', P); N.blech('lack', V, F, uv, .0032, 'dunkel')
     if licht:
@@ -173,7 +173,7 @@ def handschutz():
     for s in (1, -1):
         a, g = griffachse(s); p = [g + a * .060, g + a * .076 + v(0, -.002, .030), g + a * .060 + v(0, -.010, .100), g - a * .060 + v(0, -.022, .128), g - a * .150 + v(0, -.030, .092), L(s * .115, .128, .014)]
         N.zug('alu', p, [(.0045, .010)] * 6, 8, 6, form=rund([(-1, -1), (1, -1), (1, 1), (-1, 1)], .4, 2)); schraube(N, g + a * .070, a, .005, .003)
-        um = rund([(-.110, -.030), (-.098, .040), (-.040, .068), (.050, .060), (.088, .030), (.090, -.020), (.060, -.052), (-.030, -.058)], .020, 4); P, F = fuelle(um, [], .012)
+        um = rund([(-.100, -.026), (-.086, .020), (-.036, .040), (.046, .036), (.080, .016), (.082, -.018), (.054, -.038), (-.030, -.044)], .018, 4); P, F = fuelle(um, [], .012)
         x, y = P[:, 0], P[:, 1]; V = (g + a * x[:, None] + v(0, 1, .05) * (y[:, None] - .006) + v(0, 0, 1) * (.138 - 4.0 * np.maximum(0, x) ** 2 - 1.4 * np.minimum(0, x) ** 2 - 2.5 * y ** 2)[:, None])
         fl = F if s < 0 else F[:, ::-1]; q = np.cross(V[fl[:, 1]] - V[fl[:, 0]], V[fl[:, 2]] - V[fl[:, 0]]); fl = fl if q[:, 2].sum() > 0 else fl[:, ::-1]
         N.blech('lack', V, fl, atlas('hand_r' if s > 0 else 'hand_l', np.c_[P[:, 0] * s, P[:, 1]]), .003, 'dunkel')
@@ -192,10 +192,10 @@ def tauchrohre():
     N = Netz('tauchrohre')
     achs = L(0, -.768, HOLM_VOR)
     for s in (1, -1):
-        o = L(s * HOLM_X, -.768, HOLM_VOR); N.dreh('chrom', o + AUF * .02, AUF, [(0, .0235), (.42, .0235)], 32)
+        o = L(s * HOLM_X, -.768, HOLM_VOR); N.dreh('chrom', o + AUF * .02, AUF, [(0, .0235), (.45, .0235)], 32)
         um = rund([(-.024, .075), (.024, .075), (.030, .030), (.052, .024), (.084, .014), (.088, -.012), (.070, -.028), (.030, -.030), (-.018, -.014)], .008); N.platte('alu', o, (VOR, AUF, QUER), [um, kreis(.012, 20, (.061, 0))], .040, .004, 2); schraube(N, o + VOR * .030 - AUF * .030, -AUF, .005, .003); schraube(N, o + VOR * .012 - AUF * .024, -AUF, .005, .003)
         # Schützer: gewölbte Schale vor dem blanken Rohr
-        P, F = fuelle(rund([(-.052, .245), (.052, .245), (.056, .10), (.046, .02), (.020, -.015), (-.020, -.015), (-.046, .02), (-.056, .10)], .012), [], .014); w = P[:, 0] / .040; f = .040
+        P, F = fuelle(rund([(-.052, .245), (.052, .245), (.056, .10), (.046, .02), (.020, -.015), (-.020, -.015), (-.046, .02), (-.056, .10)], .012), [], .022); w = P[:, 0] / .040; f = .040
         V = o + QUER * (np.sin(w) * f)[:, None] + AUF * P[:, 1:] + VOR * (np.cos(w) * f - .006 + .010 * np.exp(-((P[:, 1] - .02) / .05) ** 2))[:, None]; N.blech('lack', V, F, atlas('holm_r' if s > 0 else 'holm_l', P), .003, 'dunkel')
     N.zug('stahl', [VORN - QUER * .125, VORN + QUER * .122], .0115, 24, 1); N.dreh('akzent', VORN + QUER * .115, QUER, [(0, .0165), (.006, .0165), (.0085, .0145), (.0085, .0075), (.004, .0075)], 6, 20)
     for s in (1, -1): N.dreh('akzent', VORN + QUER * s * .046, QUER * s, [(0, .022), (.024, .018), (.026, .014)], 28)
@@ -209,28 +209,28 @@ def bremse_vorn(gross):
     for k in (-1, 1):
         N.dreh('stahl', o - QUER * .028 + t * k * .019, -QUER, [(0, .0125), (.0015, .0125), (.002, .009), (.0025, 0)], 24)
         if gross: N.dreh('stahl', o - QUER * .028 + t * k * .019 + d * 0, -QUER, [(.0025, .006), (.0035, 0)], 12)
-    N.kasten('alu', b + d * (r + .010) + v(-.015, .010, -.030), (.012, .060, .020), .004); N.zug('leitung' if not gross else 'stahl', [o - QUER * .028 - t * .04, o + v(-.02, .06, -.05), L(-.128, -.55, .060), L(-.130, -.40, .075), L(-.122, -.25, .09), v(-.10, .92, .41), v(.05, 1.0, .41), v(.112, 1.0, .408)], .0040, 9, 6); return N
+    N.kasten('alu', b + d * (r + .010) + v(-.015, .010, -.030), (.012, .060, .020), .004); N.zug('leitung' if not gross else 'stahl', [o - QUER * .028 - t * .04, o + v(-.02, .06, -.05), L(-.128, -.55, .066), L(-.1265, -.44, .078), L(-.1265, -.355, .081)], .0036, 8, 5); return N
 
 
 # ---------- Räder ----------
 def scheibe(N, o, r, seite, loecher=22, dicke=.0032):
-    n = loecher; w = np.linspace(0, 2 * math.pi, seg(n * 8), endpoint=False); q = lambda a: np.c_[np.cos(a), np.sin(a)]; au = q(w) * (r - .0035 + .0035 * np.cos(w * n / 2))[:, None]; iw = np.linspace(0, 2 * math.pi, seg(96), endpoint=False); inn = q(iw) * (r * .70 + .004 * np.cos(iw * 6))[:, None]
-    l = [kreis(.0042, 8, tuple(q(np.array([k * 2 * math.pi / n]))[0] * (r * (.80 if k % 2 else .90)))) for k in range(n)] if fein() else []; N.platte('stahl', o, SEITE, [au, inn] + l, dicke, 0)
+    n = loecher; w = np.linspace(0, 2 * math.pi, seg(n * 6), endpoint=False); q = lambda a: np.c_[np.cos(a), np.sin(a)]; au = q(w) * (r - .0035 + .0035 * np.cos(w * n / 2))[:, None]; iw = np.linspace(0, 2 * math.pi, seg(96), endpoint=False); inn = q(iw) * (r * .70 + .004 * np.cos(iw * 6))[:, None]
+    l = [kreis(.0042, 6, tuple(q(np.array([k * 2 * math.pi / n]))[0] * (r * (.80 if k % 2 else .90)))) for k in range(n)] if fein() else []; N.platte('stahl', o, SEITE, [au, inn] + l, dicke, 0)
     for k in range(6):
         a = k * math.pi / 3; d = v(0, math.sin(a), math.cos(a)); t = v(0, math.cos(a), -math.sin(a)); N.platte('schwarz', o, (t, d, QUER), [rund([(-.010, r * .72), (.010, r * .72), (.016, .030), (-.016, .030)], .004)], dicke + .001, .0006); schraube(N, o + d * .036 + QUER * seite * .002, QUER * seite, .0034, .002)
 
 
 def rad(vorn):
     N = Netz('rad'); o = VORN if vorn else HINTEN; rf = .268 if vorn else .245; b = .024 if vorn else .031
-    pr = [(-b, rf - .006), (-b - .002, rf + .006), (-b - .001, rf + .0095), (-b + .003, rf + .0095), (-b + .004, rf - .002), (0, rf - .006), (b - .004, rf - .002), (b - .003, rf + .0095), (b + .001, rf + .0095), (b + .002, rf + .006), (b, rf - .006), (b * .55, rf - .012), (b * .30, rf - .0185), (-b * .30, rf - .0185), (-b * .55, rf - .012), (-b, rf - .006)]
-    N.dreh('felge', o, QUER, pr, 72, 30)
+    pr = [(-b, rf - .006), (-b - .002, rf + .006), (-b - .001, rf + .0095), (-b + .003, rf + .0095), (-b + .004, rf - .002), (0, rf - .006), (b - .004, rf - .002), (b - .003, rf + .0095), (b + .001, rf + .0095), (b + .002, rf + .006), (b, rf - .006), (b * .30, rf - .0185), (-b * .30, rf - .0185), (-b, rf - .006)]
+    N.dreh('felge', o, QUER, pr, 52, 30)
     hb, hr = (.034, .024) if vorn else (.040, .030)
-    N.dreh('nabe', o, QUER, [(-hb - .006, .012), (-hb - .006, hr + .004), (-hb - .004, hr + .010), (-hb, hr + .010), (-hb + .004, hr + .001), (-hb * .4, hr * .72), (hb * .4, hr * .72), (hb - .004, hr + .001), (hb, hr + .010), (hb + .004, hr + .010), (hb + .006, hr + .004), (hb + .006, .012)], 40, 30)
+    N.dreh('nabe', o, QUER, [(-hb - .006, .012), (-hb - .006, hr + .004), (-hb - .004, hr + .010), (-hb, hr + .010), (-hb + .004, hr + .001), (-hb * .4, hr * .72), (hb * .4, hr * .72), (hb - .004, hr + .001), (hb, hr + .010), (hb + .004, hr + .010), (hb + .006, hr + .004), (hb + .006, .012)], 28, 30)
     n = 36 if fein() else 18
     for i in range(n):  # Speichen kreuzen sich dreifach
         s = 1 if i % 2 else -1; a = i * 2 * math.pi / n; u = a + (1 if (i // 2) % 2 else -1) * 1.02; h = o + v(s * (hb - .001), math.sin(u) * (hr + .006), math.cos(u) * (hr + .006)); f = o + v(s * .003, math.sin(a) * (rf - .018), math.cos(a) * (rf - .018))
         N.zug('speiche', [h, f], .0019 if vorn else .0021, 6 if fein() else 3, 1, False); d = norm(f - h)
-        if fein(): N.dreh('akzent', f - d * .014, d, [(0, .0024), (0, .0036), (.017, .0036)], 6, 20)
+        if fein(): N.dreh('akzent', f - d * .014, d, [(0, .0036), (.017, .0036)], 6, 20)
     if not vorn: N.dreh('akzent', o + QUER * .05, QUER, [(0, .030), (.010, .020), (.030, .018), (.032, .012)], 24)
     return N
 
@@ -242,10 +242,10 @@ REIFEN = dict(  # je Reihe über die halbe Breite (Winkel des Querschnitts in Gr
 
 def reifen(art, vorn):
     """Karkasse mit Wulst und Schulterrippen, darauf einzelne Stollen mit schrägen Flanken"""
-    N = Netz('reifen'); reihen, th, tv = REIFEN[art]; o = VORN if vorn else HINTEN; b, ra, rf = (.041, .335, .268) if vorn else (.056, .335, .245); hoch = max(q[3] for q in reihen); rk = ra - hoch; hq = rk - rf - .004
+    N = Netz('reifen'); reihen, th, tv = REIFEN[art]; o = VORN if vorn else HINTEN; b, ra, rf = (.041, .335, .268) if vorn else (.056, .335, .245); hoch = max(q[3] for q in reihen) if fein() else .002; rk = ra - hoch; hq = rk - rf - .004
     # Querschnitt: Superellipse von Wulst zu Wulst
     def quer(w): c, s = math.cos(w), math.sin(w); f = (abs(c) ** 2.3 + abs(s) ** 2.3) ** (-1 / 2.3); return s * f * b * .93, rk - .55 * hq + c * f * .55 * hq
-    ws = np.radians(np.linspace(-138, 138, 15 if fein() else 9)); pr = [quer(w) for w in ws]; pr = [(-b * .52, rf + .004)] + pr + [(b * .52, rf + .004)]; N.dreh('gummi', o, QUER, pr, 48, 50)
+    ws = np.radians(np.linspace(-138, 138, 15 if fein() else 9)); pr = [quer(w) for w in ws]; pr = [(-b * .52, rf + .004)] + pr + [(b * .52, rf + .004)]; N.dreh('gummi', o, QUER, pr, 48 if fein() else 78, 50)
     if not fein(): return N
     n = tv if vorn else th; P, F = [], []
     for k in range(n):
@@ -288,7 +288,7 @@ def kette(z):
     for a in np.linspace(ao, au, 40): pt.append(P(B, r2, a))
     pt.append(pt[0]); pt = np.array(pt); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pt, axis=0), axis=1))]; n = int(round(s[-1] / .0159)); n -= n % 2; q = np.linspace(0, s[-1], n + 1)[:-1]; K = np.stack([np.interp(q, s, pt[:, k]) for k in range(3)], 1)
     if not fein(): N.zug('kette', np.vstack([pt[::3], pt[:1]]), [(.008, .008)] * (len(pt[::3]) + 1), 4, 1, False); return N
-    um = lambda b: [(-.0036, -b * .85), (.0080, -b * .80), (.0199 + .0036, -b * .85), (.0199 + .0064, 0), (.0199 + .0036, b * .85), (.0080, b * .80), (-.0036, b * .85), (-.0066, 0)]
+    um = lambda b: [(-.0036, -b * .85), (.0199 + .0036, -b * .85), (.0199 + .0064, 0), (.0199 + .0036, b * .85), (-.0036, b * .85), (-.0066, 0)]
     for i in range(n):
         a, b = K[i], K[(i + 1) % n]; t = norm(b - a); h = np.cross(QUER, t); lang = np.linalg.norm(b - a); u = np.array([(p[0] * lang / .0199, p[1]) for p in um(.0072)]); breit = .0062 if i % 2 else .0084
         for q_ in (1, -1):
@@ -335,8 +335,8 @@ def rahmen(rohr):
         # Rasten: Zahnkranz, Gelenk
         r = v(s * .185, .450, -.10); N.kasten('stahl', r + v(-s * .070, -.012, 0), (.030, .030, .032), .004); 
         if fein():
-            for z in (-.024, .024): N.kasten('stahl', r + v(0, -.006, z), (.094, .011, .005), .0012)
-            for i in range(7): N.kasten('stahl', r + v(s * (-.042 + i * .014), -.0045, 0), (.004, .013, .046), .0012)
+            for z in (-.024, .024): N.kasten('stahl', r + v(0, -.006, z), (.094, .011, .005), 0)
+            for i in range(7): N.kasten('stahl', r + v(s * (-.042 + i * .014), -.0045, 0), (.004, .013, .046), 0)
             for i in range(12): N.dreh('stahl', r + v(s * (-.040 + i % 6 * .016), .0005, -.024 if i < 6 else .024), (0, 1, 0), [(0, .0030), (.0055, .0012), (.0055, 0)], 5, 20)
         else: N.kasten('stahl', r - v(0, .006, 0), (.09, .012, .05), 0)
     N.zug('rahmen', [v(-.062, .905, -.60), v(.062, .905, -.60)], .009, 10, 1)
@@ -361,7 +361,7 @@ def kuehler():
         o = v(s * .080, .838, .262); ax = (v(1, 0, -s * .10), norm(v(0, 1, .06)), v(s * .10, -.06, 1)); N.kasten('lamelle', o, (.076, .200, .024), .002, ax); A = [norm(q) for q in ax]
         for q in (-1, 1): N.kasten('alu', o + A[1] * q * .108, (.084, .022, .034), .007, ax)
         if fein():
-            for i in range(9): N.kasten('dunkel', o + A[2] * .024 + A[1] * (-.088 + i * .022), (.084, .0035, .022), .001, (A[0], norm(A[1] + A[2] * .8), norm(A[2] - A[1] * .8)))
+            for i in range(9): N.kasten('dunkel', o + A[2] * .024 + A[1] * (-.088 + i * .022), (.084, .0035, .022), 0, (A[0], norm(A[1] + A[2] * .8), norm(A[2] - A[1] * .8)))
             for q in (-1, 1): N.kasten('dunkel', o + A[2] * .024 + A[0] * q * .042, (.006, .205, .022), .002, ax)
         N.zug('leitung', [o - A[1] * .110, o + v(-s * .015, -.150, .0), v(s * .060, .640, .235), v(s * .055, .600, .185)], .0115, 14, 5); N.dreh('stahl', o - A[1] * .118, -A[1], [(0, .0115), (0, .0132), (.008, .0132), (.008, .0115)], 20)
     return N
@@ -429,7 +429,7 @@ def motor_strom():
     for s in (1, -1):
         if fein():
             for i in range(9): y = -.070 + i * .030; l0, l1 = -.060 - .010 * abs(i - 4) * 0 + max(0, (y - .11)) * .55, .200 - max(0, y - .13) * .5; N.kasten('alu', o + v(s * .089, y, (l0 + l1) / 2), (.016, .0050, l1 - l0), .0018)
-            for p in um[::max(1, len(um) // 9)]: schraube(N, o + v(s * .083, p[1] * .93, p[0] * .93), QUER * s, .0045, .004)
+            for p in [q for q in um[::max(1, len(um) // 11)] if q[0] > 0]: schraube(N, o + v(s * .083, p[1] * .93, p[0] * .93), QUER * s, .0045, .004)
         N.kasten('leucht', o + v(s * .0905, -.092, .085), (.008, .008, .150), .003)
         deckel(N, v(s * .070, .462, -.075), s, .078, .036, 9, .66)
         N.dreh('leucht', v(s * .106, .462, -.075), QUER * s, [(0, .055), (.0012, .055), (.0012, .051), (0, .051)], 40)
@@ -449,7 +449,7 @@ def kruemmer(bike):
     if bike in VIER:
         for s in (1, -1) if bike == 'donner' else (1,):
             p = [P(s, .012 if bike == 'luchs' else .030, .690, .125), P(s, .024, .688, .185), P(s, .052, .640, .235), P(s, .092, .575, .215), P(s, .118, .548, .130), P(s, .122, .560, .020), P(s, .116, .598, -.110), P(s, .100, .645, -.230), P(s, .096, .682, -.345)]
-            N.zug('anlauf', p, [.0205, .0205, .021, .0215, .0220, .0220, .0220, .0215, .0205], 18, 6); N.dreh('stahl', p[0] + v(0, .002, 0), norm(p[1] - p[0]), [(0, .030), (.008, .030), (.010, .023)], 24)
+            N.zug('anlauf', p, [.0205, .0205, .021, .0215, .0220, .0220, .0220, .0215, .0205], 18, 5); N.dreh('stahl', p[0] + v(0, .002, 0), norm(p[1] - p[0]), [(0, .030), (.008, .030), (.010, .023)], 24)
             if bike == 'luchs': N.dreh('titan', p[4] + v(0, .004, .022), norm(p[5] - p[4]), [(0, .022), (.018, .036), (.075, .036), (.093, .022)], 32)
             N.dreh('stahl', p[-1] - norm(p[-1] - p[-2]) * .02, norm(p[-1] - p[-2]), [(0, .021), (0, .0245), (.012, .0245), (.012, .021)], 24)
             if fein(): N.platte('carbon', P(s, .1475, .556, .085), ((0, .03, 1), (0, 1, -.03), QUER * s), [rund([(-.095, -.020), (.080, -.030), (.095, .006), (.060, .026), (-.085, .030)], .012, 3)], .0022, .0008); [schraube(N, P(s, .148, .556, .085 + q), QUER * s, .0036, .002) for q in (-.075, .070)]
@@ -467,7 +467,7 @@ def topf(bike, art):
     """Endtopf. serie = Alu, titan = kürzer mit Carbonkappe (Stoff wird getauscht), leise = lang und dick mit kleinem Rohr"""
     N = Netz('topf'); zwei = bike == 'donner'; zt = bike in ZWEI
     for s in (1, -1) if zwei else (1,):
-        a, b = v(s * .096, .682, -.350), v(s * .106, .850 if not zt else .838, (-.800 if zwei else -.850) + (.06 if zt else 0)); r = (.036 if zt else .040 if zwei else .046) * (1.18 if art == 'leise' else .96 if art == 'titan' else 1); d = norm(b - a); b = b + d * (.05 if art == 'leise' else -.04 if art == 'titan' else 0); l = np.linalg.norm(b - a); f = TOPF if not zt else None; hoch = np.cross(d, QUER)
+        a, b = v(s * .096, .682, -.350), v(s * (.098 if art == 'leise' else .106), .850 if not zt else .838, (-.800 if zwei else -.850) + (.06 if zt else 0)); r = (.036 if zt else .040 if zwei else .046) * (1.10 if art == 'leise' else .96 if art == 'titan' else 1); d = norm(b - a); b = b + d * (.05 if art == 'leise' else -.04 if art == 'titan' else 0); l = np.linalg.norm(b - a); f = TOPF if not zt else None; hoch = np.cross(d, QUER)
         if zt: N.dreh('schwarz', a, d, [(0, .017), (.012, .020), (.050, r), (.062, r + .001), (.066, r)], 32); N.dreh('topf', a, d, [(.064, r), (l - .045, r)], 36); N.dreh('kappe', a, d, [(l - .048, r + .001), (l - .020, r + .001), (l - .004, r * .80), (l, r * .55), (l, r * .40)], 36)
         else:
             N.zug('schwarz', [a, a + d * .015, a + d * .055, a + d * .072], [(.020, .017), (.023, .020), (r * 1.01, r * 1.01), (r * 1.02, r * 1.02)], 12, 1, form=f); N.zug('topf', [a + d * .068, b - d * .060], [(r, r)] * 2, 12, 1, form=f); N.zug('kappe', [b - d * .064, b - d * .030, b - d * .006, b], [(r * 1.03, r * 1.03), (r * 1.03, r * 1.03), (r * .80, r * .80), (r * .60, r * .60)], 12, 1, form=f)
@@ -548,7 +548,7 @@ def verkleidung(bike):
 
 def kotfluegel(bike):
     """Vorderer Kotflügel, dreht mit der Lenkung"""
-    N = Netz('kotfluegel'); l, b = VORNE[bike]; sp = kurve([(z if z < .5 else .5 + (z - .5) * l, y, w * b, d) for z, y, w, d in ((.235, .775, .044, .010), (.310, .838, .058, .020), (.420, .876, .068, .034), (.560, .890, .074, .042), (.700, .890, .076, .044), (.840, .880, .071, .038), (.950, .864, .056, .026), (1.015, .850, .030, .010))], 4 if fein() else 1)
+    N = Netz('kotfluegel'); l, b = VORNE[bike]; sp = kurve([(z if z < .5 else .5 + (z - .5) * l, y, w * b, d) for z, y, w, d in ((.235, .790, .046, .012), (.305, .848, .060, .024), (.410, .886, .070, .042), (.540, .903, .077, .054), (.680, .901, .079, .056), (.810, .882, .074, .048), (.920, .852, .060, .034), (.985, .828, .036, .014))], 4 if fein() else 1)
     us = np.linspace(-1, 1, 15 if fein() else 7); M, U = [], []; lang = 0
     for i, (z, y, w, dr) in enumerate(sp):
         if i: lang += np.hypot(z - sp[i - 1][0], y - sp[i - 1][1])
@@ -569,8 +569,8 @@ def tank(bike):
     if strom:  # Ladeklappe mit Leuchtring
         N.dreh('leucht', o, d, [(.0045, .036), (.0056, .035), (.0056, .032), (.0045, .031)], 48); N.dreh('dunkel', o, d, [(.0045, .031), (.0070, .030), (.0078, .027), (.0078, 0)], 48); N.kasten('schwarz', o + d * .0085, (.030, .003, .008), .0012); return N
     if fein():
-        w = np.linspace(0, 2 * math.pi, 97)[:-1]; r = .0335 + .0016 * np.clip(np.cos(w * 12) * 2.2, -1, 1); N.platte('deckelfarbe', o + d * .0125, basis(d)[:2] + (d,), [np.c_[np.cos(w), np.sin(w)] * r[:, None]], .0165, .0018, 2, 50)
-    else: N.dreh('deckelfarbe', o, d, [(.004, .033), (.020, .033), (.020, 0)], 12)
+        w = np.linspace(0, 2 * math.pi, 97)[:-1]; r = .0335 + .0016 * np.clip(np.cos(w * 12) * 2.2, -1, 1); N.platte('tankdeckel', o + d * .0125, basis(d)[:2] + (d,), [np.c_[np.cos(w), np.sin(w)] * r[:, None]], .0165, .0018, 2, 50)
+    else: N.dreh('tankdeckel', o, d, [(.004, .033), (.020, .033), (.020, 0)], 12)
     N.dreh('schwarz', o, d, [(.0205, .0235), (.0225, .0225), (.0225, .0150), (.0210, .0140), (.0210, 0)], 40); N.dreh('stahl', o, d, [(.021, .0062), (.028, .0060), (.029, .0040), (.034, .0038), (.034, 0)], 14)
     N.zug('leitung', [o + d * .031, o + v(.002, .050, .010), o + v(.004, .056, .045), o + v(.003, .036, .085), L(0, .118, .0)], .0032, 9, 7); return N
 
@@ -592,7 +592,7 @@ def sitz(bike):
 
 def enduro_koerper():
     """Motorschutz, Seitenständer, Rücklicht"""
-    N = Netz('enduro'); sp = [(.262, .52), (.258, .44), (.215, .362), (.13, .332), (-.02, .325), (-.14, .345)]; M = [[v(x, y + .05 * max(0, abs(x) - .075) / .03, z) for x in (-.112, -.095, -.075, 0, .075, .095, .112)] for z, y in kurve(sp, 4)]; V = np.array(M).reshape(-1, 3); a, b = len(M), 7
+    N = Netz('enduro'); sp = [(.292, .50), (.276, .43), (.222, .362), (.13, .332), (-.02, .325), (-.14, .345)]; r = lambda x: .05 * max(0, abs(x) - .075) / .03; flach = lambda z: min(1, max(0, (.255 - z) / .07)); M = [[v(x, y + r(x) * flach(z), z - .8 * r(x) * (1 - flach(z))) for x in (-.112, -.095, -.075, 0, .075, .095, .112)] for z, y in kurve(sp, 4)]; V = np.array(M).reshape(-1, 3); a, b = len(M), 7
     F = np.array([f for i in range(a - 1) for j in range(b - 1) for k in [i * b + j] for f in ([k, k + 1, k + b + 1], [k, k + b + 1, k + b])]); n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])[:, 1].sum(); N.blech('alu', V, F if n < 0 else F[:, ::-1], V[:, [0, 2]], .004, 'alu', 30)
     N.zug('stahl', [v(-.110, .395, -.085), v(-.140, .37, -.20), v(-.150, .365, -.40)], .0095, 14, 3); N.kasten('stahl', v(-.152, .365, -.415), (.012, .036, .050), .004); N.kasten('ruecklicht', v(0, .985, -.985), (.070, .020, .012), .004); return N
 

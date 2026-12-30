@@ -58,7 +58,7 @@ def kuehler(f, bike, F, name, zahl):
         tuerk = misch(lack, '#ffffff', .30); f.flaeche([(.5, 1.1), (.30, 1.1), (.22, .95), (.33, .86), (.20, .74), (.24, .6), (.5, .6)], '#14181b')
         for i, (a, b) in enumerate(((0, .022), (.036, .014), (.060, .008))): f.linie(np.array([(.30, 1.08), (.215, .955), (.318, .862), (.185, .742), (.23, .60)]) - [a + .012, 0], w if i < 2 else tuerk, b, art='miter')
         for i in range(3): f.linie([(.345 + i * .030, .98 - i * .02), (.375 + i * .022, .885), (.345 + i * .026, .80)], lack, .009, .9)  # Krallen
-        f.text(.045, .892, .070, name, w, 8); f.text(.338, .728, .032, zahl, w, 0)
+        f.text(.045, .892, .070, name, w, 8); f.text(.325, .728, .030, zahl, w, 0)
     elif bike == 'furie':
         gelb = '#ffe14a'; f.flaeche([(.5, 1.1), (.29, 1.1), (.24, .97), (.31, .93), (.20, .82), (.27, .78), (.17, .6), (.5, .6)], akz); f.linie([(.275, 1.1), (.225, .965), (.292, .928), (.185, .82), (.252, .782), (.155, .6)], gelb, .020, art='miter'); f.linie([(.250, 1.1), (.202, .958), (.262, .925), (.160, .82), (.225, .785), (.135, .6)], '#2b1a6b', .012, art='miter')
         for i in range(11):
@@ -84,7 +84,7 @@ def seite(f, bike, F, zahl):
 
 def tafel(f, F, zahl):
     f.flaeche([(-.12, -.12), (.12, -.12), (.12, .14), (-.12, .14)], F['schild']); f.flaeche([(-.12, .092), (.12, .092), (.12, .14), (-.12, .14)], F['farbe']); f.linie([(-.12, .088), (.12, .088)], F['akzent'], .006)
-    f.text(0, .100, .020, 'HUB RACING', '#f4f3ef' if not hell(F['farbe']) else '#121316', 0, gewicht=800, eng=.02); g = .078 if len(zahl) > 2 else .118; f.text(-.002, -.026, g, zahl, F['ziffer'], 0, '#ffffff' if not hell(F['ziffer']) else '#0c0d0f', .006, eng=-.05); f.text(0, -.078, .0135, WORTE[4], F['ziffer'], 0, gewicht=700, eng=.08)
+    f.text(0, .101, .0155, 'HUB RACING', '#f4f3ef' if not hell(F['farbe']) else '#121316', 0, gewicht=800, eng=.02); g = .078 if len(zahl) > 2 else .118; f.text(-.002, -.024, g, zahl, F['ziffer'], 0, '#ffffff' if not hell(F['ziffer']) else '#0c0d0f', .006, eng=-.05); f.text(0, -.078, .0135, WORTE[4], F['ziffer'], 0, gewicht=700, eng=.08)
 
 
 UM_TAFEL = [(-.100, -.105), (.100, -.105), (.104, .13), (-.104, .13)]
@@ -95,7 +95,7 @@ def bild(bike, F, zahl, hoehe=False, name=None, kurz=None):
     for s in 'rl':
         f = Feld('kuehler_' + s, rund(KUEHLER[bike]['um'], KUEHLER[bike]['r'], 4), hoehe); kuehler(f, bike, F, n, kurz or NAMEN[bike][1]); o.append(f.fertig(lack, .007)); f = Feld('seite_' + s, rund(SEITEN[bike]['um'], SEITEN[bike]['r'], 4), hoehe); seite(f, bike, F, zahl); o.append(f.fertig(lack, .008))
         f = Feld('holm_' + s, [(-.06, -.02), (.06, -.02), (.06, .25), (-.06, .25)], hoehe); f.flaeche([(-.06, .10), (.06, .16), (.06, .20), (-.06, .14)], akz); f.flaeche([(-.06, .08), (.06, .14), (.06, .150), (-.06, .090)], w if bike != 'wespe' else '#121316'); f.text(0, .040, .020, WORTE[4], w if not hell(lack) else '#121316', 90, gewicht=800); o.append(f.fertig(lack, .003))
-        f = Feld('hand_' + s, [(-.12, -.07), (.10, -.07), (.10, .08), (-.12, .08)], hoehe); f.flaeche([(-.12, -.03), (.10, .02), (.10, .045), (-.12, -.005)], akz); f.text(-.005, .022, .030, n, w if not hell(lack) else '#121316', 0); o.append(f.fertig(lack, .003))
+        f = Feld('hand_' + s, [(-.12, -.07), (.10, -.07), (.10, .08), (-.12, .08)], hoehe); f.flaeche([(-.12, -.040), (.10, -.010), (.10, .004), (-.12, -.026)], akz); f.text(-.005, .012, .022, n, w if not hell(lack) else '#121316', 0); o.append(f.fertig(lack, .003))
     f = Feld('tafel', UM_TAFEL, hoehe); tafel(f, F, zahl); o.append(f.fertig(F['schild'], .002))
     f = Feld('vorne', [(-.085, -.02), (.085, -.02), (.085, .88), (-.085, .88)], hoehe)
     for s in (1, -1): f.flaeche([(s * .085, .22), (s * .040, .42), (s * .040, .52), (s * .085, .36)], akz); f.flaeche([(s * .085, .38), (s * .040, .54), (s * .040, .56), (s * .085, .41)], w if bike != 'wespe' else '#121316'); f.linie([(s * .038, .06), (s * .038, .82)], '#050607', .0012, .35, '#606060')
@@ -103,7 +103,7 @@ def bild(bike, F, zahl, hoehe=False, name=None, kurz=None):
     f = Feld('heck', [(-.11, -.02), (.11, -.02), (.11, .68), (-.11, .68)], hoehe); f.flaeche([(-.11, .34), (0, .42), (.11, .34), (.11, .39), (0, .47), (-.11, .39)], akz); f.flaeche([(-.11, .41), (0, .49), (.11, .41), (.11, .425), (0, .505), (-.11, .425)], w if bike != 'wespe' else '#121316'); f.text(0, .28, .030, WORTE[5], w if not hell(lack) else '#121316', 180); o.append(f.fertig(lack, .003))
     f = Feld('polster', [(-.115, -.06), (.115, -.06), (.115, .06), (-.115, .06)], hoehe); schwarz = '#15171a'
     f.flaeche([(-.12, -.06), (.12, -.06), (.12, .06), (-.12, .06)], schwarz); f.flaeche([(-.12, -.06), (-.072, -.06), (-.052, .06), (-.12, .06)], lack); f.flaeche([(.12, -.06), (.052, -.06), (.072, .06), (.12, .06)], lack); f.flaeche([(-.068, -.06), (-.060, -.06), (-.040, .06), (-.048, .06)], akz); f.flaeche([(.044, -.06), (.036, -.06), (.056, .06), (.064, .06)][::-1], akz)
-    f.text(0, .001, .0230 if len(n) < 7 else .0170, n, w, 0); f.text(0, -.0165, .0105, f'{kurz or NAMEN[bike][1]} · HUB', akz, 0, gewicht=700, eng=.03); o.append(f.fertig(schwarz, .0))
+    f.text(0, .001, .0230 if len(n) < 6 else .0205 if len(n) < 7 else .0155, n, w, 0); f.text(0, -.0165, .0105, f'{kurz or NAMEN[bike][1]} · HUB', akz if hell(akz) else lack, 0, gewicht=700, eng=.03); o.append(f.fertig(schwarz, .0))
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{PX}" height="{PX}"><rect width="100%" height="100%" fill="{"#808080" if hoehe else lack}"/>{"".join(o)}</svg>'
 
 

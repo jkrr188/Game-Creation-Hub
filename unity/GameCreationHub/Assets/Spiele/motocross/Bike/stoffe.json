@@ -2,6 +2,8 @@
  "hinweis": "stoffe: Farbe, Glätte (0…1), Metall (0…1), Normalbild (Texturen/bike_<name>_normal.png), Kacheln je Meter, Stärke. @… = Farbe je Bike aus Laufzeit/Bikes.cs, bild:… = Farbbild. gleich: im Modell getrennt benannt, im Spiel derselbe Stoff. tausch: Steckplatz, Teil, Stoff, Ersatz. Gelesen von Editor/MotocrossBike.cs und unity/werkzeuge/motocross-bike",
  "stoffe": {
   "schwarz": ["#1b1c1f", 0.62, 0.75, "guss", 40, 0.08],
+  "bruecke": ["#6d7177", 0.66, 1, "gebuerstet", 16, 0.08],
+  "tankdeckel": ["@akzent", 0.66, 0.9, "guss", 40, 0.05],
   "akzent": ["@akzent", 0.70, 0.9, "guss", 40, 0.05],
   "gabel": ["@gabel", 0.76, 1, "", 1, 0],
   "rahmen": ["@rahmen", 0.60, 1, "guss", 26, 0.18],
@@ -58,6 +60,6 @@
   ["Auspuff", "titan", "kappe", "carbon"],
   ["Auspuff", "titan", "birne", "birne_titan"]
  ],
- "gleich": {"speiche": "stahl", "naht": "stahl", "schild": "stahl", "raendel": "stahl", "deckelfarbe": "schwarz", "tank": "dunkel", "hebel": "schwarz", "lenker": "schwarz", "nabe": "alu", "naht_sitz": "dunkel", "stollen": "gummi", "blatt": "akzent"},
+ "gleich": {"speiche": "stahl", "naht": "stahl", "schild": "stahl", "raendel": "stahl", "tank": "dunkel", "hebel": "schwarz", "lenker": "schwarz", "nabe": "alu", "naht_sitz": "dunkel", "stollen": "gummi", "blatt": "akzent"},
  "ohne_schlamm": ["leucht", "glas", "scheinwerfer", "ruecklicht", "knopf_rot", "knopf_gruen", "russ"]
 }
