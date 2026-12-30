@@ -12,6 +12,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs"/>
-    <Compile Include="$(L)Fahrer.cs;$(L)Motorrad.cs;$(L)Strecke*.cs;$(L)Relief.cs;$(L)Fahrwerk*.cs;$(L)Federung.cs;$(L)Reifen.cs;$(L)Feld.cs;$(L)Rivale.cs;$(L)Bewuchs.cs;$(L)Kulissenplan.cs" Exclude="$(L)StreckenBild.cs"/>
+    <Compile Include="$(L)Fahrer.cs;$(L)Outfits.cs;$(L)Motorrad.cs;$(L)Strecke*.cs;$(L)Relief.cs;$(L)Fahrwerk*.cs;$(L)Federung.cs;$(L)Reifen.cs;$(L)Feld.cs;$(L)Rivale.cs;$(L)Bewuchs.cs;$(L)Kulissenplan.cs" Exclude="$(L)StreckenBild.cs"/>
   </ItemGroup>
 </Project>
