@@ -62,6 +62,7 @@ public partial class Rivale
         b.Schritt(Denk()); landung = Mathf.Max(landung, b.aufprall); quer = Quer(b); schutz = b.sturz > 0 ? Feld.SCHUTZ : schutz - Fahrwerk.DT;
     }
 
+    bool versperrt; // direkt davor steht jemand
     Steuer Denk()
     {
         const float DT = Fahrwerk.DT; var T = b.T; var e = new Steuer { pad = true };
@@ -79,7 +80,7 @@ public partial class Rivale
         float halb = T.Halb(b.s), rand = halb - RAND; if (raus) wunsch = (quer < 0 ? -1 : 1) * (halb - .3f); else wunsch = Mathf.Clamp(wunsch, -rand, rand);
         if (!rampe || klemmt > 1) spur = Mathf.MoveTowards(spur, wunsch, DT * (1.8f + art.draengt * 1.4f) * Mathf.Clamp(b.tempo / 12, klemmt > 1 ? .5f : 0, 1)); b.spur = spur;
         // Hinter einem Stehenden eingeklemmt: Lenken geht im Stand nicht, also mit den Füßen zur Seite schieben, bis die Spur frei ist
-        klemmt = b.tempo < 1.5f && gefundenVorn ? klemmt + DT : 0;
+        klemmt = b.tempo < 1.5f && (gefundenVorn || versperrt) ? klemmt + DT : 0;
         if (klemmt > 1 && Mathf.Abs(spur - quer) > .1f) b.Ruecke(Mathf.Sign(spur - quer) * .9f * DT, 0);
 
         // Lenken: auf einen Punkt voraus in der eigenen Spur
@@ -118,13 +119,14 @@ public partial class Rivale
     /// Andere Fahrer: vorbeifahren, wenn es geht, sonst dahinter bleiben. Gibt die Wunschspur zurück
     float Verkehr(float wunsch, float kurve, ref float bremse)
     {
-        ausweichZeit -= Fahrwerk.DT; float naechster = 99, neben = 0; Feld.Mitfahrer ziel = default; bool gefunden = false;
+        ausweichZeit -= Fahrwerk.DT; float naechster = 99, neben = 0; versperrt = false; Feld.Mitfahrer ziel = default; bool gefunden = false;
         for (int n = 0; n < feld.zahl; n++)
         {
             var o = feld.mit[n]; if (o.b == b || o.weg) continue; float ds = Vor(o), dq = quer - o.quer, a = Mathf.Abs(dq);
             // nebeneinander: Platz lassen
             if (Mathf.Abs(ds) < 2.6f && a < 1.5f && !o.liegt) neben += (dq >= 0 ? 1 : -1) * (1.7f - a) * (ds >= 0 ? 1 : .5f);
             if (ds < .5f || o.b.boden == false && !o.liegt) continue;
+            if (ds < 3 && a < 1.2f && o.tempo < 1.5f) versperrt = true;
             float rel = b.tempo - o.tempo, weit = 6 + art.draengt * 5 + Mathf.Max(0, rel) * 1.6f; if (o.liegt) weit = 34;
             if (ds < weit && ds < naechster && Mathf.Abs(spur - o.quer) < BREIT - .3f && (rel > .2f || ds < 6 || o.liegt)) { naechster = ds; ziel = o; gefunden = true; }
             // gleiche Spur und zu schnell: bremsen, statt hineinzufahren
