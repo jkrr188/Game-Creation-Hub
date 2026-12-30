@@ -144,20 +144,23 @@ public static class MotocrossBoden
             var b = fertig[k]; fertig[k] = null; if (b.zahlI == 0) continue; var m = new Mesh { name = $"Fahrbahn {orte[k].x} {orte[k].y}" };
             m.SetVertexBufferParams(b.zahlE, BodenNetz.FORMAT); m.SetVertexBufferData(b.ecken, 0, 0, b.zahlE); m.SetIndexBufferParams(b.zahlI, IndexFormat.UInt16); m.SetIndexBufferData(b.index, 0, 0, b.zahlI); m.subMeshCount = 1; m.SetSubMesh(0, new SubMeshDescriptor(0, b.zahlI)); m.RecalculateBounds();
             m.RecalculateUVDistributionMetrics(); try { MeshUtility.Optimize(m); MeshLodUtility.GenerateMeshLods(m, 4); } catch (System.Exception x) { Debug.LogWarning("BODEN Detailstufen: " + x.Message); }
-            var r = MotocrossBau.Ding(m.name, weite, MotocrossBau.Lege(m), new[] { "fahrbahn" }, new(orte[k].x * F, 0, orte[k].y * F)).GetComponent<MeshRenderer>(); Ruhig(r); fern.Add(r); fernOrt.Add(orte[k]); dreiecke += b.zahlI / 3;
+            var r = MotocrossBau.Ding(m.name, weite, MotocrossBau.Lege(m), new[] { "fahrbahn" }, new(orte[k].x * F, 0, orte[k].y * F)).GetComponent<MeshRenderer>(); Ruhig(r, ShadowCastingMode.Off); fern.Add(r); fernOrt.Add(orte[k]); dreiecke += b.zahlI / 3;
         }
         // Vorrat für die Nähe. Diese Netze ändern sich laufend: Der GPU-Zeichner müsste sie jedes Mal neu einlesen, deshalb bleiben sie draußen
         var vorrat = new MeshRenderer[VORRAT]; var nah = MotocrossBau.Leer("Nah", e); var ohneGpu = System.Type.GetType("UnityEngine.Rendering.DisallowGPUDrivenRendering, Unity.RenderPipelines.GPUDriven.Runtime");
         if (ohneGpu == null) Debug.LogWarning("BODEN DisallowGPUDrivenRendering nicht gefunden: Die nahen Stücke laufen über den GPU-Zeichner");
+        // Schatten wirft ein eigenes grobes Netz: einfachstes Material, nur Orte (Bodenkachel.Wirf). Ab 80 m wirft das Gelände darunter, das jeden Sprung auch hat
+        var schwarz = Stoffe.Neu("fahrbahn_schatten", "HDRP/Unlit"); Stoffe.Fertig(schwarz);
         for (int i = 0; i < VORRAT; i++)
         {
-            var o = new GameObject("Stück " + i); o.transform.SetParent(nah, false); o.AddComponent<MeshFilter>(); var r = vorrat[i] = o.AddComponent<MeshRenderer>(); r.sharedMaterial = stoff; r.enabled = false; Ruhig(r); if (ohneGpu != null) o.AddComponent(ohneGpu);
+            var o = new GameObject("Stück " + i); o.transform.SetParent(nah, false); o.AddComponent<MeshFilter>(); var r = vorrat[i] = o.AddComponent<MeshRenderer>(); r.sharedMaterial = stoff; r.enabled = false; Ruhig(r, ShadowCastingMode.Off); if (ohneGpu != null) o.AddComponent(ohneGpu);
+            var k = new GameObject("Schatten"); k.transform.SetParent(o.transform, false); k.AddComponent<MeshFilter>(); var wurf = k.AddComponent<MeshRenderer>(); wurf.sharedMaterial = schwarz; wurf.forceRenderingOff = true; Ruhig(wurf, ShadowCastingMode.ShadowsOnly); if (ohneGpu != null) k.AddComponent(ohneGpu);
         }
         netz.fern = fern.ToArray(); netz.fernOrt = fernOrt.ToArray(); netz.vorrat = vorrat;
         netz.scharf = stoff.GetTexturePropertyNames().Select(p => stoff.GetTexture(p)).OfType<Texture2D>().Distinct().ToArray();
         Debug.Log($"BODEN {T.id}: {fern.Count} ferne Stücke, {dreiecke / 1000} Tausend Dreiecke in voller Feinheit, {netz.scharf.Length} Bilder, {uhr.Elapsed.TotalSeconds:0.0} s"); return netz;
     }
-    static void Ruhig(MeshRenderer r) { r.shadowCastingMode = ShadowCastingMode.On; r.motionVectorGenerationMode = MotionVectorGenerationMode.Camera; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes; }
+    static void Ruhig(MeshRenderer r, ShadowCastingMode schatten) { r.shadowCastingMode = schatten; r.motionVectorGenerationMode = MotionVectorGenerationMode.Camera; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes; }
 
     // ---------- Gelände unter und neben der Bahn ----------
     /// Sichtbare Höhe des Geländes: Unter der Bahn liegt es tiefer, damit es in keiner Detailstufe durch das Netz stößt. T.H und T.F bleiben, wie sie sind

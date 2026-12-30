@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.SceneManagement;
 
 /// Hält die Bildrate, nur in Motocross: Ausgabe immer in der Auflösung des Monitors, gerechnet wird kleiner und mit STP hochgesetzt.
 /// Misst die Grafikkarte und nimmt in ruhigen Schritten Schatten, Nebel, Grundlicht und Gras zurück oder wieder dazu.
@@ -19,27 +20,29 @@ public sealed class Guete : MonoBehaviour
 
     // ---------- Zahlen zum Nachstellen ----------
     /// punkte = so viele Bildpunkte rechnet die Karte (Millionen) · wenigste = weiter hinunter geht die Regelung nicht
-    /// ziel = Grafikkarte in ms · von/bis = Stufen, die sie benutzen darf
-    struct Plan { public float punkte, wenigste, ziel; public int von, bis; }
+    /// ziel = Grafikkarte in ms im Mittel · spitze = so lange darf sie an der langsamsten Stelle brauchen (16,7 ms = 60 Bilder/s) · von/bis = Stufen, die sie benutzen darf
+    struct Plan { public float punkte, wenigste, ziel, spitze; public int von, bis; }
     static readonly Plan[] PLAENE =
     {
-        new() { punkte = 2.36f, wenigste = 2.0f, ziel = 13.5f, von = 0, bis = 2 },
-        new() { punkte = 1.92f, wenigste = 1.45f, ziel = 9.8f, von = 0, bis = 4 },
-        new() { punkte = 1.33f, wenigste = 1.1f, ziel = 6.5f, von = 2, bis = 5 },
+        new() { punkte = 2.07f, wenigste = 1.64f, ziel = 12, spitze = 16, von = 0, bis = 3 },     // auf 2560 × 1440: 75 % der Kante
+        new() { punkte = 1.64f, wenigste = 1.28f, ziel = 9.6f, spitze = 14.5f, von = 1, bis = 5 }, // 67 %, gemessen kostet eine Million Punkte rund 1,8 ms
+        new() { punkte = 1.23f, wenigste = 1.0f, ziel = 6.5f, spitze = 10, von = 3, bis = 5 },     // 58 %
     };
-    /// schatten = Anteil der Schattenreichweite · nebel, gi, ssr = Güte (2 wie eingestellt, 1 niedrig, 0 aus) · kontakt = Kontaktschatten
-    struct Bild { public float schatten, dichte, weite; public int nebel, gi, ssr; public bool kontakt; }
+    /// schatten = Anteil der Schattenreichweite · stufen = Schattenstufen, 4 wie gebaut (wechselt nur beim Schnitt) · nebel, gi, ssr = Güte (2 wie eingestellt, 1 niedrig, 0 aus) · kontakt = Kontaktschatten
+    struct Bild { public float schatten, dichte, weite; public int nebel, gi, ssr, stufen; public bool kontakt; }
     static readonly Bild[] STUFEN =
     {
-        new() { schatten = 1, dichte = 1, weite = 1, nebel = 2, gi = 2, ssr = 2, kontakt = true },
-        new() { schatten = .85f, dichte = .9f, weite = 1, nebel = 2, gi = 1, ssr = 2, kontakt = true },
-        new() { schatten = .75f, dichte = .8f, weite = .9f, nebel = 1, gi = 1, ssr = 1, kontakt = true },
-        new() { schatten = .65f, dichte = .65f, weite = .8f, nebel = 1, gi = 1, ssr = 0, kontakt = true },
-        new() { schatten = .55f, dichte = .5f, weite = .7f, nebel = 1, gi = 0, ssr = 0, kontakt = false },
-        new() { schatten = .45f, dichte = .4f, weite = .6f, nebel = 0, gi = 0, ssr = 0, kontakt = false },
+        new() { schatten = 1, stufen = 4, dichte = 1, weite = 1, nebel = 2, gi = 2, ssr = 2, kontakt = true },
+        new() { schatten = .85f, stufen = 4, dichte = .9f, weite = 1, nebel = 2, gi = 1, ssr = 1, kontakt = true },
+        new() { schatten = .72f, stufen = 4, dichte = .8f, weite = .9f, nebel = 1, gi = 1, ssr = 1, kontakt = true },
+        new() { schatten = .60f, stufen = 4, dichte = .65f, weite = .8f, nebel = 1, gi = 1, ssr = 0, kontakt = true },
+        new() { schatten = .48f, stufen = 3, dichte = .5f, weite = .7f, nebel = 1, gi = 0, ssr = 0, kontakt = false },
+        new() { schatten = .40f, stufen = 3, dichte = .4f, weite = .6f, nebel = 0, gi = 0, ssr = 0, kontakt = false },
     };
     /// Sekunden über dem Ziel bis zur nächsten Stufe · unter ZURUECK × Ziel, bis eine Stufe zurückkommt · Pause nach jedem Schritt
     const float ZUVIEL = 1.6f, LUFT = 12, PAUSE = 2.5f, ZURUECK = .74f;
+    /// Die langsamste Stelle bleibt so viele Sekunden im Gedächtnis (rund eine Runde): Vorher kommt nichts zurück, sonst ruckelte es dort jede Runde
+    const float MERKT = 100;
 
     // ---------- Was andere lesen ----------
     public static Wahl Gewaehlt { get; private set; } = Wahl.Ausgewogen;
@@ -68,7 +71,9 @@ public sealed class Guete : MonoBehaviour
     Fog nebel;
     HDShadowSettings schatten;
     ContactShadows kontakt;
-    float schattenOrt = -1, glatt, zuviel, luft, pause, sperre = 1, seitHoch = 99;
+    readonly Schattentakt takt = new();
+    readonly Schattenwurf wurf = new();
+    float schattenOrt = -1, glatt, kurz, schlimm, zuviel, luft, pause, sperre = 1, seitHoch = 99;
     Vector2Int groesse;
     readonly FrameTiming[] ft = new FrameTiming[1];
     bool passiv;
@@ -126,9 +131,21 @@ public sealed class Guete : MonoBehaviour
         // Hier fällt nichts nach den Regeln von PhysX: Die Welt muss nicht 50-mal je Sekunde durchgerechnet werden
         if (!Application.isEditor) Physics.simulationMode = SimulationMode.Script;
         Uebernimm(true);
+        SceneManager.sceneLoaded += NeueSzene;
+    }
+    /// Die Bäume stellt Motocross.Awake auf, Start läuft danach
+    void Start() => Szene();
+    void NeueSzene(Scene s, LoadSceneMode m) => Szene();
+    void Szene()
+    {
+        kamera = Camera.main;
+        if (Application.isEditor || !kamera) return;
+        wurf.Sammle(Grundwert<HDShadowSettings>()?.maxShadowDistance.value ?? 0);
+        takt.Neu();
     }
     void OnDestroy()
     {
+        SceneManager.sceneLoaded -= NeueSzene;
         Application.onBeforeRender -= VorDemBild;
         RenderPipelineManager.beginContextRendering -= KamerasEinstellen;
     }
@@ -190,17 +207,21 @@ public sealed class Guete : MonoBehaviour
         float dt = Time.unscaledDeltaTime;
         if (bremst) Application.targetFrameRate = faehrt ? hertz : Mathf.Min(hertz, 72); // im Menü bleibt der Laptop leise
         Gleite(dt);
+        if (kamera && !Application.isEditor) wurf.Bild(kamera.transform.position);
         if (passiv || Fest || !faehrt || dt > .25f) return;
         FrameTimingManager.CaptureFrameTimings();
-        if (FrameTimingManager.GetLatestTimings(1, ft) == 0 || ft[0].gpuFrameTime <= 0) return;
-        float ms = (float)ft[0].gpuFrameTime;
+        // Meldet die Karte ihre Zeit nicht (manche Treiber unter Vulkan), zählt das ganze Bild
+        float ms = FrameTimingManager.GetLatestTimings(1, ft) > 0 && ft[0].gpuFrameTime > 0 ? (float)ft[0].gpuFrameTime : dt * 1000;
         glatt = glatt <= 0 ? ms : Mathf.Lerp(glatt, Mathf.Min(ms, glatt * 3), 1 - Mathf.Exp(-dt / .7f)); // einzelne Hänger zählen kaum
+        kurz = kurz <= 0 ? ms : Mathf.Lerp(kurz, Mathf.Min(ms, kurz * 2), 1 - Mathf.Exp(-dt / .12f));
         seitHoch += dt;
         if ((pause -= dt) > 0) return;
+        schlimm = kurz > schlimm ? kurz : Mathf.Lerp(schlimm, kurz, 1 - Mathf.Exp(-dt / MERKT));
 
         var plan = PLAENE[(int)Gewaehlt];
-        zuviel = glatt > plan.ziel ? zuviel + dt * (glatt > plan.ziel * 1.3f ? 2 : 1) : Mathf.Max(0, zuviel - dt * 2);
-        luft = glatt < plan.ziel * ZURUECK ? luft + dt : 0;
+        bool spitze = kurz > plan.spitze;
+        zuviel = spitze || glatt > plan.ziel ? zuviel + dt * (spitze ? 5 : glatt > plan.ziel * 1.3f ? 2 : 1) : Mathf.Max(0, zuviel - dt * 2);
+        luft = glatt < plan.ziel * ZURUECK && schlimm < plan.spitze * .85f ? luft + dt : 0;
         if (zuviel > ZUVIEL)
         {
             if (seitHoch < 20) sperre = Mathf.Min(8, sperre * 2); // war eben erst dazugekommen: nächstes Mal länger warten
@@ -248,6 +269,10 @@ public sealed class Guete : MonoBehaviour
         Gleite(0);
         SetzeProzent();
         Sparen();
+        Setze(schatten.cascadeShadowSplitCount, s.stufen, s.stufen < 4);
+        (glatt, kurz, zuviel, pause) = (0, 0, 0, Mathf.Max(pause, 1.5f)); // die ersten Bilder nach einem Schnitt sagen nichts
+        takt.Neu();
+        if (kamera) wurf.Alle(kamera.transform.position);
         if (GrasDichte == s.dichte && GrasWeite == s.weite) return;
         (GrasDichte, GrasWeite) = (s.dichte, s.weite);
         (Gras.Dichte, Gras.Weite) = (s.dichte, s.weite);
@@ -317,6 +342,7 @@ public sealed class Guete : MonoBehaviour
     }
     void KamerasEinstellen(ScriptableRenderContext _, List<Camera> kameras)
     {
+        if (kamera && !Application.isEditor) takt.VorDemBild(kamera, kameras.Count == 1 && kameras[0] == kamera && !HubPruefung.Aktiv);
         foreach (var k in kameras)
             if (k && k.cameraType == CameraType.Game && k.TryGetComponent<HDAdditionalCameraData>(out var hd)) hd.allowDynamicResolution = Prozent < 100;
     }

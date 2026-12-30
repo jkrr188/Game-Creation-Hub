@@ -27,6 +27,27 @@ public sealed class Bodenkachel
     [StructLayout(LayoutKind.Sequential)]
     public struct Ecke { public float x, y, z; public short nx, ny, nz, nw; public sbyte tx, ty, tz, tw; public byte r, g, b, a; public float u, v; public ushort q, s; }
 
+    // ---- Schattennetz: nur Orte, eigenes grobes Raster ----
+    /// Das sichtbare Netz hat in der Nähe rund 14 Tausend Dreiecke je Stück und ging damit durch jede Schattenstufe. Der Schatten kommt deshalb aus
+    /// diesem Netz: 32 × 32 Zellen (nahe 12,5 cm, dahinter 25 cm), weit weg 16 × 16 (1 m), dazu die größten Klumpen in der Nähe
+    public const int WURF = 32, WURF_FERN = 16;
+    /// So weit liegt es unter dem sichtbaren Boden, je Stufe (Meter): Sonst beschattet sich die Erde zwischen zwei groben Punkten selbst
+    static readonly float[] TIEFER = { .06f, .025f, .010f };
+    /// Schürze ringsum (Meter), kleinster Klumpen mit eigenem Schatten (halbe Breite), Höchstzahl je Stück. Kleinere deckt der Kontaktschatten ab
+    const float WURF_SCHUERZE = .30f, WURF_KLUMPEN = .045f;
+    const int WURF_ZAHL = 48;
+    public const int WURF_ECKEN = (WURF + 1) * (WURF + 1) + 4 * (WURF + 1) + WURF_ZAHL * KUPPEL, WURF_INDEX = WURF_ZAHL * 45;
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Punkt { public float x, y, z; }
+    public readonly Punkt[] wurf;
+    public int zahlW;
+    /// Klumpen im Schattennetz: ihre Dreiecke stehen hinter dem festen Raster
+    public readonly ushort[] wurfIndex;
+    public int zahlWI;
+    /// Dreiecke der beiden Raster samt Schürze. Sie sind für alle Stücke gleich und werden nur einmal je Netz hochgeladen: erst das grobe, dann das feine
+    public static readonly ushort[] RASTER = Raster(out FEIN_AB);
+    public static readonly int FEIN_AB;
+
     public readonly Ecke[] ecken;
     public readonly ushort[] index;
     /// Benutzte Ecken und Indizes. 0 Indizes = hier ist keine Fahrbahn
@@ -53,6 +74,7 @@ public sealed class Bodenkachel
         bool gross = !mitKlumpen;
         ecken = new Ecke[gross ? (n + 1) * (n + 1) + 4 * (n + 1) : MAX_ECKEN];
         index = new ushort[gross ? n * n * 6 + 4 * n * 6 : MAX_INDEX];
+        wurf = new Punkt[gross ? 0 : WURF_ECKEN]; wurfIndex = new ushort[gross ? 0 : WURF_ZAHL * 45];
     }
 
     static float Weich(float a, float b, float x) { float t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
@@ -68,7 +90,7 @@ public sealed class Bodenkachel
     public void Rechne(Relief r, float x0, float z0, float kante, int klumpen)
     {
         var T = r.T; float s = kante / n; int B = n + 3;
-        zahlE = zahlI = 0; unten = 1e9f; oben = -1e9f;
+        zahlE = zahlI = zahlW = zahlWI = 0; unten = 1e9f; oben = -1e9f;
         Hole(r, x0, z0, s);
 
         // Geländeraster 0,5 m: Steigung an den Knoten (sonst sähe man jede Zelle als flache Platte) und Abstand zum Fahrbahnrand
@@ -135,7 +157,36 @@ public sealed class Bodenkachel
             }
         }
         unten -= schuerze; oben += .1f;
+        if (n == ZELLEN) Wirf(kante, klumpen);
         if (klumpen > 0 && n == ZELLEN) Streue(r, x0, z0, kante, s, klumpen);
+    }
+    /// Schattennetz aus den schon gerechneten Ecken: jede zweite (weit weg jede vierte), das Relief dabei über die Nachbarn gemittelt
+    void Wirf(float kante, int klumpen)
+    {
+        int g = klumpen == 0 ? WURF_FERN : WURF, je = n / g, B = n + 3; float tiefer = TIEFER[klumpen];
+        for (int j = 0; j <= g; j++) for (int i = 0; i <= g; i++)
+        {
+            int q = (j * je + 1) * B + i * je + 1; ref readonly var v = ref ecken[j * je * (n + 1) + i * je];
+            float mittel = h[q] * .25f + (h[q - 1] + h[q + 1] + h[q - B] + h[q + B]) * .125f + (h[q - B - 1] + h[q - B + 1] + h[q + B - 1] + h[q + B + 1]) * .0625f;
+            wurf[zahlW++] = new Punkt { x = v.x, y = v.y + mittel - h[q] - tiefer, z = v.z };
+        }
+        for (int rand = 0; rand < 4; rand++) for (int i = 0; i <= g; i++) { var p = wurf[Randpunkt(rand, i, g)]; p.y -= WURF_SCHUERZE; wurf[zahlW++] = p; }
+    }
+    static int Randpunkt(int rand, int i, int g) => rand switch { 0 => i, 1 => g * (g + 1) + i, 2 => i * (g + 1), _ => i * (g + 1) + g };
+    static ushort[] Raster(out int fein)
+    {
+        var l = new System.Collections.Generic.List<ushort>(); fein = 0; void D(int a, int b, int c) { l.Add((ushort)a); l.Add((ushort)b); l.Add((ushort)c); }
+        foreach (int g in new[] { WURF_FERN, WURF })
+        {
+            if (g == WURF) fein = l.Count;
+            for (int j = 0; j < g; j++) for (int i = 0; i < g; i++) { int a = j * (g + 1) + i, b = a + g + 1; D(a, b, b + 1); D(a, b + 1, a + 1); }
+            for (int rand = 0; rand < 4; rand++) for (int i = 0; i < g; i++)
+            {
+                int a = Randpunkt(rand, i, g), b = Randpunkt(rand, i + 1, g), e = (g + 1) * (g + 1) + rand * (g + 1) + i;
+                if (rand is 0 or 3) { D(a, b, e + 1); D(a, e + 1, e); } else { D(b, a, e); D(b, e, e + 1); }
+            }
+        }
+        return l.ToArray();
     }
     /// Ort in Fahrbahnrichtung: vom nächsten Streckenpunkt aus gerechnet
     static void Spur(Strecke T, float x, float z, ref Ecke v)
@@ -220,12 +271,12 @@ public sealed class Bodenkachel
                 if (++zahl > KLUMPEN) return;
                 fx -= i; fz -= j; float y = (ecken[e].y * (1 - fx) + ecken[e + 1].y * fx) * (1 - fz) + (ecken[e + n + 1].y * (1 - fx) + ecken[e + n + 2].y * fx) * fz;
                 float t = Zahl(k, 4); t *= t * t; float g = klasse == 0 ? Mathf.Lerp(GROSS_VON, GROSS_BIS, t) : Mathf.Lerp(KLEIN_VON, KLEIN_BIS, t);
-                Kuppel(x - x0, y, z - z0, x, z, g, k, Zahl(k, 5) < schutt * .8f, ecken[e]);
+                Kuppel(x - x0, y, z - z0, x, z, g, k, Zahl(k, 5) < schutt * .8f, ecken[e], klumpen == 2 && g > WURF_KLUMPEN);
             }
         }
     }
     /// Unregelmäßige Kuppel aus 11 Ecken und 15 Dreiecken, unten offen, zu einem Drittel im Boden
-    void Kuppel(float x, float y, float z, float wx, float wz, float g, uint k, bool stein, Ecke boden)
+    void Kuppel(float x, float y, float z, float wx, float wz, float g, uint k, bool stein, Ecke boden, bool wirft)
     {
         int form = (int)(Zahl(k, 6) * FORMEN) * KUPPEL, erste = zahlE; float dreh = Zahl(k, 7) * 6.283f, co = Mathf.Cos(dreh) * g, si = Mathf.Sin(dreh) * g, hoch = g * (stein ? .75f : .95f) * (.75f + .5f * Zahl(k, 8));
         ushort sq = boden.q, ss = boden.s; byte cr = stein ? (byte)30 : (byte)235, cb = stein ? (byte)255 : (byte)0, cg = (byte)(stein ? 0 : boden.g * .7f + 30 * Zahl(k, 9)), ca = (byte)(stein ? 40 : 110);
@@ -236,7 +287,11 @@ public sealed class Bodenkachel
             v.x = x + px; v.y = y + py; v.z = z + pz; v.nx = (short)(nx * 32767); v.ny = (short)(ny * 32767); v.nz = (short)(nz * 32767); v.nw = 0;
             v.tx = (sbyte)(ny * tl * 127); v.ty = (sbyte)(-nx * tl * 127); v.tz = 0; v.tw = -127; v.r = cr; v.g = cg; v.b = cb; v.a = ca; v.u = wx + px + py * .6f; v.v = wz + pz + py * .8f; v.q = sq; v.s = ss;
         }
+        int ab = zahlI;
         for (int i = 0; i < 5; i++) { int a = erste + 1 + i, b = erste + 1 + (i + 1) % 5; Drei(erste, b, a); Drei(a, b, b + 5); Drei(a, b + 5, a + 5); }
+        if (!wirft || zahlWI + 45 > wurfIndex.Length) return;
+        for (int i = ab; i < zahlI; i++) wurfIndex[zahlWI++] = (ushort)(index[i] - erste + zahlW);
+        for (int i = 0; i < KUPPEL; i++) { ref readonly var v = ref ecken[erste + i]; wurf[zahlW++] = new Punkt { x = v.x, y = v.y, z = v.z }; }
     }
     static (float, float, float)[] Kuppeln()
     {
