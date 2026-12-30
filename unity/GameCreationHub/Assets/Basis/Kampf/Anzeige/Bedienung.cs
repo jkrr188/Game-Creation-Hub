@@ -14,6 +14,10 @@ namespace Kampf
         static Vector2 maus, letzteMaus, unten;
         /// Zuletzt kam die Maus zum Zug, nicht Tasten oder Gamepad: Dann wählt eine neue Seite nichts von selbst vor
         public static bool MitMaus => !mitTasten;
+        /// Ort der Maus in Einheiten des Zeichners
+        public static Vector2 Maus => maus;
+        /// Mit Tasten gewähltes Feld in der Reihenfolge des Zeichnens, −1 = die Maus wählt
+        public static int Fokus { get => mitTasten ? fokus : -1; set { fokus = value; mitTasten = true; } }
         static bool losgelassen, gezogen;
 
         /// Ort der Maus in Bildpunkten des Spiels, y nach unten. Nicht Event.mousePosition: Rechnet das Spiel kleiner als der Monitor

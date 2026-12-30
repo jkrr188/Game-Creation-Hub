@@ -291,8 +291,8 @@ namespace Mx
                 Zeichner.Text(B / 2, 334 + i * 36, boni[i].text, 28, Zeichen.PAPIER.Mit(Mathf.Clamp01(boni[i].zeit * 3)), Schnitt.Halbfett, Rand.Mitte, true);
             if (hilfe <= 0) return;
             float a = Mathf.Clamp01(hilfe), hy = H - 128;
-            Zeichner.Text(B / 2, hy, sim ? "RT Gas   LT Vorderbremse   RB Hinterbremse   LB Kupplung" : "W Gas   S Bremse   A D lenken   Shift zurücklehnen   Strg ducken", 24, Zeichen.PAPIER.Mit(a), Schnitt.Normal, Rand.Mitte, true);
-            Zeichner.Text(B / 2, hy + 36, sim ? "Linker Stick lenken   Rechter Stick Gewicht   B zurücksetzen   Start Pause" : r.T.frei ? "R ein Stück zurück   N wieder auf den Gipfel   C Ego-Sicht   Esc Pause" : "R zurücksetzen   N Neustart   C Ego-Sicht   Esc Pause", 24, Zeichen.PAPIER.Mit(.74f * a), Schnitt.Normal, Rand.Mitte, true);
+            Zeichner.Text(B / 2, hy, sim ? "RT Gas   LT Vorderbremse   RB Hinterbremse   LB Kupplung" : $"{Eingabe.Name(Aktion.Gas)} Gas   {Eingabe.Name(Aktion.Bremse)} Bremse   {Eingabe.Name(Aktion.Links)} {Eingabe.Name(Aktion.Rechts)} lenken   {Eingabe.Name(Aktion.Zuruecklehnen)} zurücklehnen   {Eingabe.Name(Aktion.Ducken)} ducken", 24, Zeichen.PAPIER.Mit(a), Schnitt.Normal, Rand.Mitte, true);
+            Zeichner.Text(B / 2, hy + 36, sim ? "Linker Stick lenken   Rechter Stick Gewicht   B zurücksetzen   Start Pause" : $"{Eingabe.Name(Aktion.Zuruecksetzen)} {(r.T.frei ? "ein Stück zurück" : "zurücksetzen")}   {Eingabe.Name(Aktion.Neustart)} {(r.T.frei ? "wieder auf den Gipfel" : "Neustart")}   {Eingabe.Name(Aktion.Sicht)} Ego-Sicht   Esc Pause", 24, Zeichen.PAPIER.Mit(.74f * a), Schnitt.Normal, Rand.Mitte, true);
         }
         void Ampel(float x)
         {

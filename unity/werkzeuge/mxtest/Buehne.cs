@@ -153,7 +153,7 @@ public class Fahrer : MonoBehaviour
 }
 public class Motorklang : MonoBehaviour
 {
-    public float drehzahl, gas, tempo, schlupf, laut, pegel = 1, spitze, innen, whip;
+    public float regler, drehzahl, gas, tempo, schlupf, laut, pegel = 1, spitze, innen, whip;
     public bool boden, schaltet;
     public void Sturz() { }
     public void Aufprall(float a) { }
@@ -174,14 +174,15 @@ public class Natur : MonoBehaviour
 public static class Zuschauer { public static void Jubel(Vector3 ort, float staerke) { } }
 public class Umgebungsklang
 {
-    public float laut, innen;
+    public float laut, innen, regler;
     public static Umgebungsklang Baue(Strecke T, Transform ohr) => new();
     public void Jubel(float s) { }
 }
 public class RennKlang
 {
-    public float laut, sturm;
-    public int ampel, los, ziel;
+    public float laut, sturm, regler;
+    public int ampel, los, ziel, klicks;
+    public void Klick(bool gedrueckt) => klicks++;
     public static RennKlang Baue(Transform t) => new();
     public void Ampel() => ampel++;
     public void Los() => los++;
@@ -252,6 +253,12 @@ namespace Mx
         public static void Form(string n, Rect r, Color c) { }
         public static void Kreis(float x, float y, float r, Color c) { }
         public static void Tafel(Rect r, string zahl, Color a, Color b) { }
+        public static void Stern(Rect r, Color c) { }
+        public static void Flaeche(Rect r, Color c, bool rand = true) { }
+        public static void Schild(Rect r, Color c) { }
+        public static void Verlauf(string seite, Rect r, float a) { }
+        public static bool Foto(string id, Rect r, float a = 1) => true;
+        public static void Schrift(float x, float y, string s, float g, Color c, Kampf.Rand rand = Kampf.Rand.Links, bool schatten = false, float platz = 0) => Kampf.Zeichner.Text(x, y, s, g, c);
         public static void Sterne(float x, float y, float g, int n, float dunkel = .16f) { }
     }
 }
@@ -289,11 +296,12 @@ public static class Guete
     public static readonly string[] NAMEN = { "Schön", "Ausgewogen", "Schnell" };
     public static Wahl Gewaehlt;
     public static void Waehle(Wahl w) => Gewaehlt = w;
-    public static bool faehrt;
+    public static bool faehrt, Voll = true;
     public static void Schnitt() { }
 }
 namespace Mx { public partial class Feld { public void Verstecke(bool weg) { } } }
 public partial class Motocross { Linie AnLinie() => null; System.Collections.IEnumerator MessenAmSchirm(string datei) { yield break; } System.Collections.IEnumerator Fotopunkte(RenderTexture rt, string ordner, bool hand) { yield break; } }
 /// Die Stile (Basis/Stil) ändern nur das Bild
-namespace Stil { public static class Schalter { public static Material Original(Material m) => m; public static Material Stoff(Material m) => m; public static void Melde(GameObject o) { } } }
+namespace Stil { public class Schalter { public struct Eintrag { public string id, name; } public Eintrag[] stile = { new() { id = "realistisch", name = "Realistisch" }, new() { id = "retro", name = "Retro" } };
+    public static Schalter Da = new(); public static string Aktuell = "realistisch"; public static void Setze(string id) => Aktuell = id; public static Material Original(Material m) => m; public static Material Stoff(Material m) => m; public static void Melde(GameObject o) { } } }
 public class Handbild : MonoBehaviour { }

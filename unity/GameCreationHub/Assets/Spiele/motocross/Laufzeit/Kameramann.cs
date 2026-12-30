@@ -84,12 +84,15 @@ namespace Mx
             flug = Mathf.Lerp(flug, fliegt ? 1 : 0, F(fliegt ? 5 : 3.5f));
             hochweg = Mathf.Lerp(hochweg, fliegt ? Mathf.InverseLerp(2, 9, l.ort.y - T.Sicht(l.ort.x, l.ort.z)) : 0, F(2.4f));
             kurvenblick = Mathf.Lerp(kurvenblick, l.luft ? 0 : l.lenk * Mathf.Lerp(4, 17, l.enge), F(5));
-            rollen = Mathf.Lerp(rollen, l.luft ? 0 : l.kipp * LAGE, F(6));
+            rollen = Mathf.Lerp(rollen, l.luft || Einstellungen.Horizont.An ? 0 : l.kipp * LAGE, F(6));
             v *= 1 - liegt;
             float schnell = Mathf.SmoothStep(0, 1, v / 34);
 
             float ab = Mathf.Lerp(AB, AB_ENG, l.enge) + v * .012f - NACHRUECKEN * schnell + flug * FLUG_WEG + hochweg * HOCH_WEG + liegt * .8f;
             float ueber = Mathf.Lerp(HOCH, HOCH_ENG, l.enge) - l.ducken * .12f - flug * FLUG_TIEF + hochweg * .25f + liegt * .3f;
+            float fern = Einstellungen.Abstand.Zahl; // Wahl des Spielers
+            ab *= fern;
+            ueber *= Mathf.Lerp(1, fern, .55f);
             var fuss = new Vector3(l.ort.x, hoehe.wert, l.ort.z);
             if (l.sturz)
             {

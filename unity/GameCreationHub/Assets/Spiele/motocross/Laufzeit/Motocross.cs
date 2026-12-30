@@ -8,6 +8,7 @@ using Mx;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Kampagne = Mx.Kampagne;
+using Einstellungen = Mx.Einstellungen;
 using Menue = Mx.Menue;
 
 /// Spielablauf von Motocross: Menü → Event → Ergebnis. Eingabe → feste 1/60-s-Physik → Bild dazwischen gerechnet.
@@ -172,6 +173,8 @@ public partial class Motocross : MonoBehaviour
         bool pruefung = HubPruefung.Aktiv, test = Hat("-fotos") || Hat("-messen");
         probe = test || pruefung || Hat("-probe") || Hat("-menue") || Hat("-stiltest");
         vorfuehren = Hat("-vorfuehren") && !uebernommen;
+        Einstellungen.Beginne(probe);
+        Eingabe.LadeTasten();
         foto = Hat("-fotos");
         if (!test && !pruefung && !Hat("-probe")) LadeRegler();
         VomHub(true);
@@ -195,10 +198,11 @@ public partial class Motocross : MonoBehaviour
         {
             stand = Spielstand.Lies(probe ? "" : PlayerPrefs.GetString("mx2-karriere", "")), spielbar = Spielbar,
             Starten = Starte, FreiFahren = id => Starte(Freifahrt(id)), Weiter = () => menue.Oeffne(Menue.Seite.Keine), Neustart = Neustart,
-            ZumMenue = ZumMenue, Regler = () => regler = true, Beenden = Beende,
+            ZumMenue = ZumMenue, Beenden = Beende,
             bike = bike, NimmBike = NimmBike, imPark = T.frei,
         };
         EventsAn();
+        EinstellungenAn();
         ZeigeBike(bike);
         menue.stand.spielbar = Spielbar;
         StreckenBild.Setze(T);
@@ -244,7 +248,11 @@ public partial class Motocross : MonoBehaviour
         else if (Arg("-menue") is { Length: > 0 } n) StartCoroutine(MenueBilder(n));
         else if (Arg("-stiltest") is { Length: > 0 } t) Stiltest(t);
     }
-    void OnDestroy() => HubWerte.Geaendert -= HubNeu;
+    void OnDestroy()
+    {
+        HubWerte.Geaendert -= HubNeu;
+        Einstellungen.Geaendert -= Eingestellt;
+    }
     void OnDisable() => UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0);
     /// Fenster gewechselt: anhalten, sonst fährt das Motorrad allein weiter. Prüfläufe und der Bot fahren durch
     void OnApplicationFocus(bool da)
@@ -327,7 +335,7 @@ public partial class Motocross : MonoBehaviour
         letzteAmpel = 0;
         rest = 0;
         vor = nun = bild = Lage.Von(b);
-        anzeige = new Anzeige(rennen, StreckenBild.Hol(T.id), !foto && bot == null);
+        anzeige = new Anzeige(rennen, StreckenBild.Hol(T.id), !foto && bot == null && Einstellungen.Texte.An);
         EventsNeu();
         menue.Oeffne(Menue.Seite.Keine);
         kam.Springe(bild, b.yaw);
@@ -411,7 +419,7 @@ public partial class Motocross : MonoBehaviour
     static bool wackelnErklaert;
     void ErklaereWackeln()
     {
-        if (wackelnErklaert || bot != null || rennen.phase != Phase.Fahrt || b.sturz > 0 || b.wackeln < .35f) return;
+        if (wackelnErklaert || !Einstellungen.Texte.An || bot != null || rennen.phase != Phase.Fahrt || b.sturz > 0 || b.wackeln < .35f) return;
         wackelnErklaert = true;
         anzeige.Sag("Gas weg und gegenlenken!", "", 1.8f, Zeichen.GELB);
     }
@@ -508,7 +516,7 @@ public partial class Motocross : MonoBehaviour
         Tasten();
         if (laedt != null) return;
         if (!ReglerPlatz) regler = false;
-        bool garage = menue.seite == Menue.Seite.Garage, offen = menue.seite != Menue.Seite.Keine, halt = menue.seite == Menue.Seite.Pause || garage && !imMenue;
+        bool garage = menue.seite == Menue.Seite.Garage, offen = menue.seite != Menue.Seite.Keine, halt = menue.seite == Menue.Seite.Pause || (garage || menue.seite == Menue.Seite.Einstellungen) && !imMenue;
         Cursor.visible = offen || regler;
         Guete.faehrt = !offen;
         klang.laut = imMenue || halt ? 0 : offen ? .3f : .8f;
@@ -525,7 +533,7 @@ public partial class Motocross : MonoBehaviour
         if (garage) ZeigeGarage(menue.vorschau, dt);
         else if (imMenue) ZeichneMenue(dt);
         if (garage || imMenue) return;
-        if (halt) { UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0); return; }
+        if (halt) { UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0); ZeigeNeu(); return; }
         ein = bot?.Denk() ?? (offen ? default : Eingabe.Lies());
         rest += dt;
         long uhr = Messuhr.Los();
@@ -540,15 +548,19 @@ public partial class Motocross : MonoBehaviour
     }
     void ZeigeErgebnis() => menue.ZeigeErgebnis(rennen, wertung, rekord, menue.stand.Naechstes(rennen.lauf, l => Spielbar(l.strecke)), neuOffen);
 
-    /// Auf diesen Seiten liegen rechts Knöpfe, das Reglerfenster läge darüber und ein Klick träfe beide
-    bool ReglerPlatz => menue.seite is not (Menue.Seite.Karriere or Menue.Seite.Frei or Menue.Seite.Ergebnis or Menue.Seite.Garage);
+    /// Das Reglerfenster gibt es nur beim Fahren, im Menü öffnet F2 dieselben Regler in den Einstellungen
+    bool ReglerPlatz => menue.seite == Menue.Seite.Keine;
 
     void Tasten()
     {
-        if (Eingabe.Regler) { regler = !regler && ReglerPlatz; return; }
+        if (menue.NimmtTaste) { menue.WarteAufTaste(); return; }
+        if (Eingabe.Regler)
+        {
+            if (ReglerPlatz) regler = !regler; else menue.OeffneEinstellungen(Menue.PHYSIK);
+            return;
+        }
         if (menue.seite != Menue.Seite.Keine)
         {
-            if (regler && Eingabe.Zurueck) { regler = false; return; }
             if (menue.seite == Menue.Seite.Ergebnis && Eingabe.Neustart) { Neustart(); return; }
             menue.freieFahrt = rennen?.lauf.modus == Modus.Frei;
             if (Eingabe.Garage && menue.BikeWaehlbar) { menue.OeffneGarage(); return; }
@@ -559,8 +571,7 @@ public partial class Motocross : MonoBehaviour
         if (Eingabe.Pause) { regler = false; menue.Oeffne(Menue.Seite.Pause); return; }
         if (Eingabe.Sicht)
         {
-            kam.ego = !kam.ego;
-            if (!probe) PlayerPrefs.SetInt("mx2-ego", kam.ego ? 1 : 0);
+            SetzeSicht(!kam.ego);
             kam.Springe(bild, b.yaw);
             Guete.Schnitt();
         }
@@ -673,7 +684,8 @@ public partial class Motocross : MonoBehaviour
         bool faehrt = menue.seite == Menue.Seite.Keine;
         float schlag = Mathf.Clamp01(ruettel + b.handTief + (b.boden ? b.schlupf * .3f : 0)), fein = b.handFein; // Räder und Federung: FahrwerkRaeder.Haende
         Fuehle(ref schlag, ref fein);
-        p.SetMotorSpeeds(faehrt ? schlag : 0, faehrt ? fein : 0);
+        float stark = faehrt ? Einstellungen.Vibration.Zahl : 0;
+        p.SetMotorSpeeds(schlag * stark, fein * stark);
     }
 
     void OnGUI()
@@ -684,15 +696,15 @@ public partial class Motocross : MonoBehaviour
         Bedienung.Beginne();
         if (laedt != null)
         {
-            Zeichner.Flaeche(new Rect(0, 0, Zeichner.B, Zeichner.H), Zeichen.ERDE);
-            Zeichner.Text(110, Zeichner.H - 150, laedt, 84, Zeichen.PAPIER, Schnitt.Fett);
-            Zeichner.Text(114, Zeichner.H - 84, "Strecke wird geladen", 28, Zeichen.Matt);
+            Menue.Ladebild(nachSzene?.strecke ?? "", laedt);
+            if (!probe) gewechselt = true;
             return;
         }
         if (!imMenue && menue.seite == Menue.Seite.Keine && !ohneAnzeige && Event.current.type == EventType.Repaint) anzeige.Zeichne();
-        menue.reglerOffen = regler;
         menue.Zeichne(Event.current.type == EventType.Repaint ? Time.unscaledDeltaTime : 0);
         if (regler) ReglerFenster();
+        Bildrate();
+        Vorhang();
         Bedienung.Beende();
         menue.Vorwaehlen();
         Messuhr.Stopp(Messuhr.Teil.Anzeige, ref uhr);

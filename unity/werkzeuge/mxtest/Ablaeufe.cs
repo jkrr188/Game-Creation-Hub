@@ -308,7 +308,7 @@ static class Ablaeufe
         PlayerPrefs.alle.Clear();
         Buehne.Starte();
         Bilder(3);
-        Tipp(Key.Enter, Key.RightArrow, Key.Escape, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.Enter);
+        Tipp(Key.Enter, Key.RightArrow, Key.Escape, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.Enter);
         Pruef(beendet, "„Beenden“ auf der Startseite beendet das Spiel");
         Buehne.Starte();
         Pruef(M.stand.stufe == 2, "Die gewählte Stufe übersteht das Beenden");
@@ -410,6 +410,37 @@ static class Ablaeufe
         Pruef(Feld<Kameramann>("kam").ego && PlayerPrefs.GetInt("mx2-ego") == 1, "C wechselt in die Ego-Sicht und merkt sie sich");
         Tipp(Key.F2, Key.Escape);
         Pruef(Seite == Menue.Seite.Pause && !Feld<bool>("regler"), "Esc schließt die Regler und hält an");
+
+        // Pause → Einstellungen: ändern, umbelegen, zurück. Alles bleibt gespeichert
+        Tipp(Key.DownArrow, Key.DownArrow, Key.Enter);
+        float zeit = R.zeit;
+        Tipp(Key.E); // offen war noch die Physik von F2
+        Pruef(Seite == Menue.Seite.Einstellungen && !ImMenue && Buehne.Steht("Bildgüte") && Buehne.Steht("Auf Standard"), "Pause: „Einstellungen“ öffnet die Seite, E blättert vom letzten Reiter zum ersten");
+        Guete.Waehle(Guete.Wahl.Schoen);
+        Tipp(Key.DownArrow, Key.RightArrow); // Zeile zwei: Bildgüte
+        Pruef(Guete.Gewaehlt == Guete.Wahl.Ausgewogen, $"Pfeil rechts stellt die Bildgüte weiter: {Guete.Gewaehlt}");
+        Tipp(Key.E, Key.RightArrow);
+        Tipp(Key.LeftArrow, Key.LeftArrow);
+        Pruef(Buehne.Steht("Umgebung und Publikum"), "E blättert zum Ton");
+        foreach (var r in Enumerable.Range(0, 5)) Tipp(Key.E);
+        Pruef(Buehne.Steht("Leistung") && !Buehne.Steht("Landehilfe"), "Physik zeigt die Regler");
+        for (int i = 0; i < 3; i++) Tipp(Key.Q);
+        Buehne.Klick("Trick in der Luft");
+        Pruef(M.NimmtTaste, "Klick auf eine Zeile wartet auf die neue Taste");
+        Tipp(Key.R);
+        Pruef(Eingabe.Taste(Aktion.Trick) == Key.R && Eingabe.Taste(Aktion.Zuruecksetzen) == Key.E && Buehne.Steht("lag schon auf"), "Doppelte Belegung wird gemeldet und getauscht");
+        Buehne.Klick("Trick in der Luft");
+        Tipp(Key.T);
+        Pruef(Eingabe.Taste(Aktion.Trick) == Key.R && Buehne.Steht("fest vergeben"), "Feste Tasten bleiben fest");
+        Buehne.Klick("Auf Standard");
+        Pruef(Eingabe.Taste(Aktion.Trick) == Key.E && !PlayerPrefs.HasKey("mx2-taste-Trick"), "„Auf Standard“ stellt die Tasten zurück");
+        Mx.Einstellungen.Motor.Setze(.5f);
+        Mx.Einstellungen.Umgebung.Setze(.25f);
+        Mx.Einstellungen.Effekte.Setze(0);
+        Pruef(Feld<Motorklang>("klang").regler == .5f && Feld<Umgebungsklang>("umgebung").regler == .25f && Feld<RennKlang>("toene").regler == 0, "Die Lautstärken kommen sofort bei den Klängen an");
+        Tipp(Key.Escape);
+        Pruef(Seite == Menue.Seite.Pause && R.zeit == zeit, "Esc führt zurück in die Pause, das Rennen stand still");
+        Tipp(Key.DownArrow); // die nächste Prüfung beginnt wieder mit Tasten
     }
 
     static void ProgrammProbe()

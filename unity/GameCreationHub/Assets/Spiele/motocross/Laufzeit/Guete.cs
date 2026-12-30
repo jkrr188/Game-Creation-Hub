@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Basis.Hub;
+using Mx;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -71,6 +72,10 @@ public sealed class Guete : MonoBehaviour
     Fog nebel;
     HDShadowSettings schatten;
     ContactShadows kontakt;
+    Exposure licht;
+    float lichtGrund, lodGrund = 1;
+    /// Sekunden, bis geänderte Einstellungen ins Bild kommen: An einem Schieber gezogen, baut sich das Gras sonst bei jedem Schritt neu auf
+    float neuIn;
     readonly Schattentakt takt = new();
     readonly Schattenwurf wurf = new();
     float schattenOrt = -1, glatt, kurz, schlimm, zuviel, luft, pause, sperre = 1, seitHoch = 99;
@@ -120,6 +125,8 @@ public sealed class Guete : MonoBehaviour
         nebel = p.Add<Fog>();
         schatten = p.Add<HDShadowSettings>();
         kontakt = p.Add<ContactShadows>();
+        licht = p.Add<Exposure>();
+        lodGrund = QualitySettings.lodBias;
 
         if (!pruefung && !Application.isEditor) Fenster();
         if (!Application.isEditor)
@@ -132,6 +139,19 @@ public sealed class Guete : MonoBehaviour
         if (!Application.isEditor) Physics.simulationMode = SimulationMode.Script;
         Uebernimm(true);
         SceneManager.sceneLoaded += NeueSzene;
+        Einstellungen.Geaendert += Eingestellt;
+    }
+    /// Der Spieler hat etwas verstellt (MenueEinstellungen.cs)
+    void Eingestellt()
+    {
+        neuIn = .12f;
+        Hell();
+    }
+    /// Helligkeit in Blendenstufen, zur Belichtung der Szene dazu. Wer nichts einstellt, bekommt genau die der Szene
+    void Hell()
+    {
+        float h = passiv ? 0 : Einstellungen.Helligkeit.Zahl;
+        Setze(licht.compensation, lichtGrund + h, h != 0);
     }
     /// Die Bäume stellt Motocross.Awake auf, Start läuft danach
     void Start() => Szene();
@@ -142,9 +162,12 @@ public sealed class Guete : MonoBehaviour
         if (Application.isEditor || !kamera) return;
         wurf.Sammle(Grundwert<HDShadowSettings>()?.maxShadowDistance.value ?? 0);
         takt.Neu();
+        lichtGrund = Grundwert<Exposure>()?.compensation.value ?? 0;
+        Hell();
     }
     void OnDestroy()
     {
+        Einstellungen.Geaendert -= Eingestellt;
         SceneManager.sceneLoaded -= NeueSzene;
         Application.onBeforeRender -= VorDemBild;
         RenderPipelineManager.beginContextRendering -= KamerasEinstellen;
@@ -157,8 +180,8 @@ public sealed class Guete : MonoBehaviour
     /// Deshalb hier: ganzer Bildschirm in seiner echten Auflösung. F11 wechselt ins Fenster und zurück, das bleibt gemerkt
     static void Fenster()
     {
-        // Ohne Warten auf den Monitor: Mit 144 Hz und VSync fiele jedes Bild über 6,9 ms gleich auf 72 Bilder/s
-        QualitySettings.vSyncCount = 0;
+        // Ab Werk ohne Warten auf den Monitor: Mit 144 Hz und VSync fiele jedes Bild über 6,9 ms gleich auf 72 Bilder/s
+        QualitySettings.vSyncCount = Einstellungen.VSync.Stufe;
         hertz = Mathf.Max(60, Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value));
         bremst = true;
         versuche = 0;
@@ -177,9 +200,17 @@ public sealed class Guete : MonoBehaviour
         Debug.Log($"GÜTE Vollbild {m.x} × {m.y}, vorher {Screen.width} × {Screen.height}");
         Screen.SetResolution(m.x, m.y, FullScreenMode.FullScreenWindow);
     }
-    static void Umschalten()
+    static bool will;
+    static float willSeit = -9;
+    /// Füllt das Spiel den Bildschirm? Setzen stellt um und merkt es sich
+    public static bool Voll
     {
-        bool voll = !Screen.fullScreen;
+        get => Time.unscaledTime - willSeit < 1.5f ? will : Screen.fullScreen; // Umschalten dauert ein paar Bilder
+        set { if (value != Voll && !Application.isEditor) Umschalten(value); }
+    }
+    static void Umschalten(bool voll)
+    {
+        (will, willSeit) = (voll, Time.unscaledTime);
         PlayerPrefs.SetInt("mx2-vollbild", voll ? 1 : 0);
         var m = Monitor();
         if (voll) Vollbild(); else Screen.SetResolution(m.x * 3 / 4, m.y * 3 / 4, FullScreenMode.Windowed);
@@ -203,9 +234,17 @@ public sealed class Guete : MonoBehaviour
     // ---------- Regelung ----------
     void Update()
     {
-        if (Keyboard.current is { } k && k.f11Key.wasPressedThisFrame && !Application.isEditor) Umschalten();
+        if (Keyboard.current is { } k && k.f11Key.wasPressedThisFrame && !Application.isEditor) Voll = !Voll;
         float dt = Time.unscaledDeltaTime;
-        if (bremst) Application.targetFrameRate = faehrt ? hertz : Mathf.Min(hertz, 72); // im Menü bleibt der Laptop leise
+        if (bremst)
+        {
+            int rate = Einstellungen.RATEN[Mathf.Clamp(Einstellungen.Rate.Stufe, 0, Einstellungen.RATEN.Length - 1)], grenze = rate == 0 ? hertz : rate;
+            if (!faehrt) grenze = grenze < 0 ? 72 : Mathf.Min(grenze, 72); // im Menü bleibt der Laptop leise
+            Application.targetFrameRate = grenze;
+            // Mit VSync gilt targetFrameRate nicht: dann jedes zweite bis vierte Bild des Monitors, so bleibt es unter der Grenze
+            QualitySettings.vSyncCount = !Einstellungen.VSync.An ? 0 : grenze < 0 ? 1 : Mathf.Clamp(Mathf.CeilToInt(hertz / (grenze + 1f)), 1, 4);
+        }
+        if (neuIn > 0 && (neuIn -= dt) <= 0) Uebernimm(true);
         Gleite(dt);
         if (kamera && !Application.isEditor) wurf.Bild(kamera.transform.position);
         if (passiv || Fest || !faehrt || dt > .25f) return;
@@ -240,7 +279,7 @@ public sealed class Guete : MonoBehaviour
     /// Schattengrenze wandert höchstens ein Fünfundzwanzigstel je Sekunde
     void Gleite(float dt)
     {
-        float soll = STUFEN[Stufe].schatten;
+        float soll = STUFEN[Stufe].schatten * (passiv ? 1 : Einstellungen.SCHATTEN[Mathf.Clamp(Einstellungen.Schatten.Stufe, 0, 2)]);
         if (Schattenweite == soll && schattenOrt >= 0) return;
         if (schattenOrt < 0)
         {
@@ -273,6 +312,10 @@ public sealed class Guete : MonoBehaviour
         (glatt, kurz, zuviel, pause) = (0, 0, 0, Mathf.Max(pause, 1.5f)); // die ersten Bilder nach einem Schnitt sagen nichts
         takt.Neu();
         if (kamera) wurf.Alle(kamera.transform.position);
+        float sicht = passiv ? 1 : Einstellungen.Weite.Zahl;
+        QualitySettings.lodBias = lodGrund * sicht; // Bäume und Büsche wechseln früher auf einfachere Fassungen und verschwinden früher
+        s.dichte *= passiv ? 1 : Einstellungen.Gras.Zahl;
+        s.weite *= sicht;
         if (GrasDichte == s.dichte && GrasWeite == s.weite) return;
         (GrasDichte, GrasWeite) = (s.dichte, s.weite);
         (Gras.Dichte, Gras.Weite) = (s.dichte, s.weite);
@@ -353,6 +396,7 @@ public sealed class Guete : MonoBehaviour
         var ziel = kamera ? kamera.targetTexture : null;
         float bild = (ziel ? (float)ziel.width * ziel.height : (float)Screen.width * Screen.height) * 1e-6f;
         int soll = Mathf.RoundToInt(100 * Mathf.Sqrt(punkte / Mathf.Max(.1f, bild)));
+        if (Einstellungen.Schaerfe.Stufe > 0) soll = Einstellungen.SCHAERFEN[Mathf.Clamp(Einstellungen.Schaerfe.Stufe, 0, Einstellungen.SCHAERFEN.Length - 1)]; // fest eingestellt: Die Regelung nimmt nur noch die Stufen zurück
         if (int.TryParse(Arg("-hubSchaerfe"), out int fest) && fest > 0) soll = fest;
         if (erzwungen > 0) soll = erzwungen;
         if (passiv && erzwungen <= 0) soll = 100;

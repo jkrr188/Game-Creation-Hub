@@ -15,8 +15,8 @@ public class Helmsicht
 
     // ---- Zum Nachstellen in Unity ----
     const float BLICK = 9, NICK = .8f, WHEELIE = .6f, WHIP = .6f;
-    /// So viel der Schräglage macht der Horizont mit. Den Rest gleicht der Kopf aus, wie bei echten Helmkameras. Fahrer.cs dreht die Schultern genauso
-    public const float ROLL = .40f;
+    /// So viel der Schräglage macht der Horizont mit. Den Rest gleicht der Kopf aus, wie bei echten Helmkameras. Fahrer.cs dreht die Schultern genauso. „Horizont ruhig halten“ (Einstellungen): gar nichts
+    public static float ROLL => Mx.Einstellungen.Horizont.An ? 0 : .40f;
     /// In der Kurve: Kopf und Schultern bleiben außen über dem Lenker (Meter je Bogenmaß Schräglage), sonst rutscht er an den Bildrand · Blick voraus in die Kurve (Grad bei vollem Einschlag) · Blick etwas tiefer (Grad je Bogenmaß)
     const float AUSSEN = .16f, VORAUS = 8, TIEFER = 2;
     /// Tiefer als so viele Grad unter den Horizont schaut der Kopf kaum noch (16° = Horizont ein Viertel von oben) · So weit unter der Achse des Motorrads bleibt der Blick mindestens, sonst verschwinden bergab die Griffe (dazu je Bogenmaß Schräglage). Der Lenker geht vor

@@ -76,7 +76,7 @@ namespace Mx
         public void Fahrt(float tempo, float effekte, bool ego)
         {
             float t = Mathf.Clamp01((Mathf.Abs(tempo) - AB) / (VOLL - AB)), schnell = t * t * (3 - 2 * t) * effekte / .6f;
-            wisch.intensity.value = Mathf.Min(1, (ego ? WISCH_EGO : WISCH) * schnell);
+            wisch.intensity.value = Mathf.Min(1, (ego ? WISCH_EGO : WISCH) * schnell * Einstellungen.Unschaerfe.Zahl);
             rand.active = saum.active = ego && effekte > 0; // in der Verfolgersicht gilt der Rand, den das Licht eingestellt hat
             rand.intensity.value = .12f + RAND * schnell;
             saum.intensity.value = .02f + SAUM * schnell * schnell;

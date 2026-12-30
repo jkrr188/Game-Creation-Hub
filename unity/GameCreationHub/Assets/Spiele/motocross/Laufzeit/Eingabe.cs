@@ -1,17 +1,90 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 namespace Mx
 {
+    /// Was man auf der Tastatur umbelegen kann
+    public enum Aktion { Gas, Bremse, Links, Rechts, Zuruecklehnen, Ducken, Handbremse, Hinterbremse, Trick, Scrub, GewichtZurueck, GewichtVor, Zuruecksetzen, Neustart, Sicht }
+
     /// Tastatur und Gamepad → Steuer fürs Fahrwerk, dazu die Tasten für Menüs
     public static class Eingabe
     {
+        // ---------- Belegung ----------
+        static readonly Key[] STANDARD = { Key.W, Key.S, Key.A, Key.D, Key.LeftShift, Key.LeftCtrl, Key.Space, Key.X, Key.E, Key.G, Key.Q, Key.F, Key.R, Key.N, Key.C };
+        static Key[] belegt;
+        static string Schluessel(int i) => "mx2-taste-" + (Aktion)i;
+        /// Aus den Einstellungen lesen, bei Prüfläufen die Grundbelegung
+        public static void LadeTasten()
+        {
+            belegt = (Key[])STANDARD.Clone();
+            if (Einstellungen.Pruefung) return;
+            for (int i = 0; i < belegt.Length; i++) if (System.Enum.TryParse(PlayerPrefs.GetString(Schluessel(i), ""), out Key k) && k != Key.None) belegt[i] = k;
+        }
+        public static Key Taste(Aktion a) { if (belegt == null) LadeTasten(); return belegt[(int)a]; }
+        public static bool Geaendert(Aktion a) => Taste(a) != STANDARD[(int)a];
+        static ButtonControl Knopf(Keyboard k, Key t) => t switch { Key.LeftShift => k.shiftKey, Key.LeftCtrl => k.ctrlKey, _ => k[t] };
+        static bool Haelt(Keyboard k, Aktion a) => Knopf(k, Taste(a)).isPressed;
+        static bool Tippt(Aktion a) => Keyboard.current is { } k && Knopf(k, Taste(a)).wasPressedThisFrame;
+
+        /// Legt die Taste auf a. Lag sie schon auf etwas anderem, tauschen die zwei: getauscht sagt, womit. false = diese Taste ist fest vergeben
+        public static bool Belege(Aktion a, Key t, out Aktion? getauscht)
+        {
+            getauscht = null;
+            if (t == Key.RightShift) t = Key.LeftShift;
+            if (t == Key.RightCtrl) t = Key.LeftCtrl;
+            if (Fest(t)) return false;
+            var alt = Taste(a);
+            int war = System.Array.IndexOf(belegt, t);
+            if (war == (int)a) return true;
+            if (war >= 0) { getauscht = (Aktion)war; Lege(war, alt); }
+            Lege((int)a, t);
+            return true;
+        }
+        static void Lege(int i, Key t)
+        {
+            belegt[i] = t;
+            if (Einstellungen.Pruefung) return;
+            if (t == STANDARD[i]) PlayerPrefs.DeleteKey(Schluessel(i)); else PlayerPrefs.SetString(Schluessel(i), t.ToString());
+        }
+        public static void TastenStandard() { if (belegt == null) LadeTasten(); for (int i = 0; i < belegt.Length; i++) Lege(i, STANDARD[i]); }
+        /// Menü, Pause, Stil und die F-Tasten bleiben, wo sie sind
+        static bool Fest(Key t) => t is Key.None or Key.Escape or Key.P or Key.T or Key.Backspace or Key.Enter or Key.NumpadEnter or Key.UpArrow or Key.DownArrow or Key.LeftArrow or Key.RightArrow or >= Key.F1 and <= Key.F12;
+        /// Die Taste, die in diesem Bild gedrückt wurde, sonst None
+        public static Key Neue()
+        {
+            if (Keyboard.current is { } k) foreach (var t in k.allKeys) if (t != null && t.wasPressedThisFrame) return t.keyCode;
+            return Key.None;
+        }
+        public static string Name(Aktion a) => Name(Taste(a));
+        public static string Name(Key t)
+        {
+            switch (t)
+            {
+                case Key.LeftShift: return "Shift";
+                case Key.LeftCtrl: return "Strg";
+                case Key.LeftAlt: return "Alt";
+                case Key.RightAlt: return "Alt Gr";
+                case Key.Space: return "Leertaste";
+                case Key.Tab: return "Tab";
+                case Key.CapsLock: return "Feststelltaste";
+            }
+            string s = Keyboard.current is { } k ? k[t].displayName : null; // wie es auf dieser Tastatur steht
+            if (string.IsNullOrEmpty(s)) s = t.ToString();
+            return s.Length == 1 ? s.ToUpperInvariant() : s;
+        }
+
+        /// Zuletzt kam der Controller zum Zug: Dann zeigen die Hinweise im Menü seine Knöpfe
+        public static bool MitPad { get; private set; }
+
+        // ---------- Fahren ----------
         public static Steuer Lies()
         {
             var e = new Steuer();
             if (Keyboard.current is { } k) Tastatur(k, ref e);
             bool tasten = e.gas != 0 || e.lenken != 0 || e.zurueck || e.vorn;
             if (Gamepad.current is { } p) Pad(p, ref e);
+            if (e.pad) MitPad = true; else if (tasten) MitPad = false;
             // Wer zuletzt gefahren ist, bestimmt die Fahrhilfe: Tastatur mit Hilfe, Controller wie ein Simulator
             if (e.pad) simulator = true; else if (tasten) simulator = false;
             e.sim = simulator;
@@ -21,24 +94,26 @@ namespace Mx
 
         static void Tastatur(Keyboard k, ref Steuer e)
         {
-            if (k.wKey.isPressed || k.upArrowKey.isPressed) e.gas += 1;
-            if (k.sKey.isPressed || k.downArrowKey.isPressed) e.gas -= 1;
-            if (k.dKey.isPressed || k.rightArrowKey.isPressed) e.lenken += 1;
-            if (k.aKey.isPressed || k.leftArrowKey.isPressed) e.lenken -= 1;
-            e.zurueck = k.shiftKey.isPressed;
-            e.vorn = k.ctrlKey.isPressed;
-            e.handbremse = k.spaceKey.isPressed;
-            e.hinten = k.xKey.isPressed;
-            e.scrub = k.gKey.isPressed;
-            e.trick = k.eKey.isPressed;
-            if (k.qKey.isPressed) e.gewicht += 1;
-            if (k.fKey.isPressed) e.gewicht -= 1;
+            // Die Pfeiltasten fahren immer mit
+            if (Haelt(k, Aktion.Gas) || k.upArrowKey.isPressed) e.gas += 1;
+            if (Haelt(k, Aktion.Bremse) || k.downArrowKey.isPressed) e.gas -= 1;
+            if (Haelt(k, Aktion.Rechts) || k.rightArrowKey.isPressed) e.lenken += 1;
+            if (Haelt(k, Aktion.Links) || k.leftArrowKey.isPressed) e.lenken -= 1;
+            e.lenken *= Mathf.Min(1, Einstellungen.Lenken.Zahl); // mehr als ganz eingeschlagen gibt es nicht
+            e.zurueck = Haelt(k, Aktion.Zuruecklehnen);
+            e.vorn = Haelt(k, Aktion.Ducken);
+            e.handbremse = Haelt(k, Aktion.Handbremse);
+            e.hinten = Haelt(k, Aktion.Hinterbremse);
+            e.scrub = Haelt(k, Aktion.Scrub);
+            e.trick = Haelt(k, Aktion.Trick);
+            if (Haelt(k, Aktion.GewichtZurueck)) e.gewicht += 1;
+            if (Haelt(k, Aktion.GewichtVor)) e.gewicht -= 1;
         }
 
-        /// Totzone 9 %, danach erst sehr fein, dann kräftiger. fein = Anteil der geraden Kennlinie
+        /// Erst die Totzone (ab Werk 9 %), danach sehr fein, dann kräftiger. fein = Anteil der geraden Kennlinie
         static float Achse(float v, float fein = .45f)
         {
-            float x = Mathf.Clamp01((Mathf.Abs(v) - .09f) / .88f);
+            float x = Mathf.Clamp01((Mathf.Abs(v) - Einstellungen.Totzone.Zahl) / (.97f - Einstellungen.Totzone.Zahl));
             return Mathf.Sign(v) * x * (fein + (1 - fein) * x);
         }
         static void Pad(Gamepad p, ref Steuer e)
@@ -46,7 +121,7 @@ namespace Mx
             var links = p.leftStick.ReadUnprocessedValue();
             var rechts = p.rightStick.ReadUnprocessedValue();
             float rt = p.rightTrigger.ReadValue(), lt = p.leftTrigger.ReadValue();
-            float lenken = Achse(links.x), quer = Achse(rechts.x, .7f), laengs = Achse(rechts.y, .7f);
+            float lenken = Mathf.Clamp(Achse(links.x) * Einstellungen.Lenken.Zahl, -1, 1), quer = Achse(rechts.x, .7f), laengs = Achse(rechts.y, .7f);
             if (rt > .04f || lt > .04f)
             {
                 e.gas = rt; // Gas und Vorderbremse gehen gleichzeitig
@@ -54,7 +129,7 @@ namespace Mx
                 e.pad = true;
             }
             if (lenken != 0) { e.lenken = lenken; e.pad = true; }
-            if (laengs != 0) { e.gewicht = -laengs; e.pad = true; }
+            if (laengs != 0) { e.gewicht = Einstellungen.GewichtUm.An ? laengs : -laengs; e.pad = true; }
             if (quer != 0) { e.gewichtQuer = quer; e.pad = true; }
             e.hinten |= p.rightShoulder.isPressed;
             e.hebel = p.leftShoulder.ReadValue(); // Tasten ohne Weg geben 0 oder 1, den Weg des Hebels macht dann die Kupplung selbst
@@ -64,9 +139,9 @@ namespace Mx
 
         // ---------- Einzelne Tasten, nur im Bild des Drückens wahr ----------
         public static bool Pause => Keyboard.current is { } k && (k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame) || Gamepad.current is { } p && p.startButton.wasPressedThisFrame;
-        public static bool Sicht => Keyboard.current is { } k && k.cKey.wasPressedThisFrame || Gamepad.current is { } p && p.buttonNorth.wasPressedThisFrame;
-        public static bool Neustart => Keyboard.current is { } k && (k.backspaceKey.wasPressedThisFrame || k.nKey.wasPressedThisFrame) || Gamepad.current is { } p && p.selectButton.wasPressedThisFrame;
-        public static bool Zuruecksetzen => Keyboard.current is { } k && k.rKey.wasPressedThisFrame || Gamepad.current is { } p && p.buttonEast.wasPressedThisFrame;
+        public static bool Sicht => Tippt(Aktion.Sicht) || Gamepad.current is { } p && p.buttonNorth.wasPressedThisFrame;
+        public static bool Neustart => Keyboard.current is { } k && k.backspaceKey.wasPressedThisFrame || Tippt(Aktion.Neustart) || Gamepad.current is { } p && p.selectButton.wasPressedThisFrame;
+        public static bool Zuruecksetzen => Tippt(Aktion.Zuruecksetzen) || Gamepad.current is { } p && p.buttonEast.wasPressedThisFrame;
         public static bool Regler => Keyboard.current is { } k && k.f2Key.wasPressedThisFrame;
         /// Nur im Menü: Garage öffnen
         public static bool Garage => Keyboard.current is { } k && k.gKey.wasPressedThisFrame || Gamepad.current is { } p && p.buttonNorth.wasPressedThisFrame;
@@ -76,6 +151,22 @@ namespace Mx
             || Gamepad.current is { } p && p.buttonSouth.wasPressedThisFrame;
         public static bool Zurueck => Keyboard.current is { } k && k.escapeKey.wasPressedThisFrame || Gamepad.current is { } p && p.buttonEast.wasPressedThisFrame;
 
+        /// Im Menü eine Seite weiter: Q und E, am Controller LB und RB
+        public static int Blaettern => (Keyboard.current is { } k ? (k.eKey.wasPressedThisFrame ? 1 : 0) - (k.qKey.wasPressedThisFrame ? 1 : 0) : 0)
+            + (Gamepad.current is { } p ? (p.rightShoulder.wasPressedThisFrame ? 1 : 0) - (p.leftShoulder.wasPressedThisFrame ? 1 : 0) : 0);
+        static float haelt;
+        /// Für Schieber: links oder rechts gehalten, nach kurzer Pause immer wieder. Nur einmal je Bild fragen
+        public static int Halten()
+        {
+            int x = 0;
+            if (Keyboard.current is { } k) x += (k.rightArrowKey.isPressed || k.dKey.isPressed ? 1 : 0) - (k.leftArrowKey.isPressed || k.aKey.isPressed ? 1 : 0);
+            if (Gamepad.current is { } p) x += (p.dpad.right.isPressed ? 1 : 0) - (p.dpad.left.isPressed ? 1 : 0);
+            haelt = x == 0 ? -.4f : haelt + Time.unscaledDeltaTime;
+            if (haelt < 0) return 0;
+            haelt -= .07f;
+            return x;
+        }
+
         static float stickRuhe;
         /// Schritt im Menü (y nach unten): Pfeile, WASD, Steuerkreuz oder linker Stick. Nur einmal je Bild fragen
         public static (int x, int y) Schritt()
@@ -83,6 +174,7 @@ namespace Mx
             int x = 0, y = 0;
             if (Keyboard.current is { } k)
             {
+                if (k.anyKey.wasPressedThisFrame) MitPad = false;
                 if (k.rightArrowKey.wasPressedThisFrame || k.dKey.wasPressedThisFrame) x++;
                 if (k.leftArrowKey.wasPressedThisFrame || k.aKey.wasPressedThisFrame) x--;
                 if (k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame) y++;
@@ -95,6 +187,7 @@ namespace Mx
             if (p.dpad.down.wasPressedThisFrame) y++;
             if (p.dpad.up.wasPressedThisFrame) y--;
             var s = p.leftStick.ReadUnprocessedValue();
+            if (s.magnitude > .6f || p.dpad.up.isPressed || p.dpad.down.isPressed || p.dpad.left.isPressed || p.dpad.right.isPressed || p.buttonSouth.isPressed || p.buttonEast.isPressed || p.leftShoulder.isPressed || p.rightShoulder.isPressed) MitPad = true;
             if (s.magnitude < .4f) stickRuhe = 0;
             else if (stickRuhe <= 0 && s.magnitude > .6f)
             {

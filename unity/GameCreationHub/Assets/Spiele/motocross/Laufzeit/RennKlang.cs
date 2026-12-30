@@ -7,7 +7,10 @@ public class RennKlang : MonoBehaviour
 {
     /// Sturm 0 … 1 · laut: 0 = still (Pause, Menü)
     [NonSerialized] public volatile float sturm, laut = 1;
-    struct Ton { public float hz, dauer, staerke, alter; }
+    /// Lautstärke aus den Einstellungen („Menü und Effekte“)
+    [NonSerialized] public volatile float regler = 1;
+    /// menue = Klick auf einer Menüseite: zu hören, auch wenn das Rennen gerade still ist
+    struct Ton { public float hz, dauer, staerke, alter; public bool menue; }
     readonly Ton[] toene = new Ton[8];
     readonly object sperre = new();
     int naechster;
@@ -34,9 +37,16 @@ public class RennKlang : MonoBehaviour
         if (!a.isPlaying) a.Play();
     }
 
-    void Spiele(float hz, float dauer, float staerke, float spaeter = 0)
+    void Spiele(float hz, float dauer, float staerke, float spaeter = 0, bool menue = false)
     {
-        lock (sperre) toene[naechster++ % toene.Length] = new Ton { hz = hz, dauer = dauer, staerke = staerke, alter = -spaeter };
+        lock (sperre) toene[naechster++ % toene.Length] = new Ton { hz = hz, dauer = dauer, staerke = staerke, alter = -spaeter, menue = menue };
+    }
+    /// Menü: gedrückt = kurzer satter Klick, sonst nur ein leises Ticken beim Weitergehen
+    public void Klick(bool gedrueckt)
+    {
+        if (!gedrueckt) { Spiele(1500, .018f, .035f, 0, true); return; }
+        Spiele(392, .05f, .10f, 0, true);
+        Spiele(784, .07f, .07f, .035f, true);
     }
     public void Ampel() => Spiele(523, .16f, .16f);
     public void Los() => Spiele(1046, .5f, .2f);
@@ -56,12 +66,12 @@ public class RennKlang : MonoBehaviour
     // Audio-Faden: keine Unity-Aufrufe, kein neuer Speicher
     void OnAudioFilterRead(float[] o, int kan)
     {
-        float dt = 1 / rate, wLaut = laut, wSturm = sturm;
+        float dt = 1 / rate, wLaut = laut, wSturm = sturm, wRegler = regler;
         lock (sperre) for (int i = 0; i + kan <= o.Length; i += kan)
         {
             lautJetzt += (wLaut - lautJetzt) * .0005f;
             sturmJetzt += (wSturm - sturmJetzt) * .0001f;
-            float y = 0;
+            float y = 0, klick = 0;
             if (sturmJetzt > .001f)
             {
                 // Zwei Tiefpässe: Grollen unten, Pfeifen darüber, beides schwillt in Böen an
@@ -81,9 +91,10 @@ public class RennKlang : MonoBehaviour
                 if (t.alter > t.dauer) { t.staerke = 0; continue; }
                 float huelle = Math.Min(1, t.alter * 200) * Math.Min(1, (t.dauer - t.alter) * 12);
                 double w = 2 * Math.PI * t.hz * t.alter;
-                y += (float)(Math.Sin(w) + .3 * Math.Sin(2 * w) + .12 * Math.Sin(3 * w)) * huelle * t.staerke;
+                float ton = (float)(Math.Sin(w) + .3 * Math.Sin(2 * w) + .12 * Math.Sin(3 * w)) * huelle * t.staerke;
+                if (t.menue) klick += ton; else y += ton;
             }
-            y *= lautJetzt;
+            y = (y * lautJetzt + klick) * wRegler;
             for (int k = 0; k < kan; k++) o[i + k] += y;
         }
     }

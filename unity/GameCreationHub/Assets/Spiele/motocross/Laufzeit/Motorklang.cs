@@ -11,6 +11,9 @@ public class Motorklang : MonoBehaviour
     public volatile float innen, whip;
     /// Boden und Umgebung, alles 0 … 1 (setzt MotocrossSinne): nass · Federung arbeitet · rau · Dreck vom Vordermann · mitten im Wald
     public volatile float nass, federn, rau, hagel, wald;
+    /// Lautstärke aus den Einstellungen, gilt auch für die Motoren der Gegner
+    public float regler { set { mal = value; Fernklang.Regler = value; } }
+    volatile float mal = 1;
     volatile MotorradMischung klang;
     void Awake() { Neu(); AudioSettings.OnAudioConfigurationChanged += Umgesteckt; }
     void OnDestroy() => AudioSettings.OnAudioConfigurationChanged -= Umgesteckt;
@@ -28,7 +31,7 @@ public class Motorklang : MonoBehaviour
     void OnAudioFilterRead(float[] o, int kan)
     {
         var m = klang; if (m == null || kan < 1) return;
-        m.Drehzahl = drehzahl; m.Gas = gas; m.Tempo = tempo; m.Schlupf = schlupf; m.Boden = boden; m.Schaltet = schaltet; m.Laut = laut; m.Innen = innen; m.Whip = whip;
+        m.Drehzahl = drehzahl; m.Gas = gas; m.Tempo = tempo; m.Schlupf = schlupf; m.Boden = boden; m.Schaltet = schaltet; m.Laut = laut * mal; m.Innen = innen; m.Whip = whip;
         m.Nass = nass; m.Federn = federn; m.Rau = rau; m.Hagel = hagel; m.Wald = wald;
         float p = pegel, s = spitze;
         for (int i = 0; i + kan <= o.Length; i += kan)
