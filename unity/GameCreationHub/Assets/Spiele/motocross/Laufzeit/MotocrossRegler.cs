@@ -33,7 +33,7 @@ public partial class Motocross
     {
         const float BREIT = 460, ZEILE = 58;
         var std = new MotorradWerte();
-        var f = new Rect(Zeichner.B - BREIT - 40, 40, BREIT, 148 + REGLER.Length * ZEILE);
+        var f = new Rect(Zeichner.B - BREIT - 40, 40, BREIT, 228 + REGLER.Length * ZEILE);
         Zeichner.Flaeche(f, Zeichen.ERDE.Mit(.94f));
         Zeichner.Text(f.x + 28, f.y + 38, "Regler", 32, Zeichen.PAPIER, Schnitt.Fett);
         Zeichner.Text(f.xMax - 28, f.y + 38, "F2 schließt", 22, Zeichen.Matt, Schnitt.Normal, Rand.Rechts);
@@ -54,6 +54,17 @@ public partial class Motocross
             r.setz(werte, Mathf.Lerp(r.min, r.max, neu));
             NeueWerte();
             if (!probe) PlayerPrefs.SetFloat("mx2-" + r.name, r.hol(werte));
+        }
+        // Bildgüte: gilt sofort, die Regelung darunter steht in Guete.cs
+        float by = f.yMax - 136, bw = (BREIT - 56 - 100 - 16) / 3;
+        Zeichner.Text(f.x + 28, by + 22, "Bild", 24, Zeichen.PAPIER, Schnitt.Normal);
+        for (int i = 0; i < Guete.NAMEN.Length; i++)
+        {
+            var q = new Rect(f.x + 128 + i * (bw + 8), by, bw, 44);
+            bool nimm = Bedienung.Knopf(q, out bool drauf), gilt = (int)Guete.Gewaehlt == i;
+            Zeichner.Flaeche(q, gilt ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(drauf ? .30f : .12f));
+            Zeichner.Text(q.center.x, q.center.y, Guete.NAMEN[i], 18, gilt ? Zeichen.TINTE : Zeichen.PAPIER, Schnitt.Halbfett, Rand.Mitte, false, q.width - 8);
+            if (nimm) Guete.Waehle((Guete.Wahl)i);
         }
         var knopf = new Rect(f.x + 28, f.yMax - 60, BREIT - 56, 44);
         bool los = Bedienung.Knopf(knopf, out bool an);

@@ -1,36 +1,108 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
-/// Zum Messen: einzelne Teile des Bildes weglassen
+/// Zum Messen: einzelne Teile des Bildes weglassen, um zu sehen, was sie kosten
 public partial class Motocross
 {
-    /// -aus schatten,nebel,gi,spiegel,ao,nach,gras,natur,publikum: Teile weglassen, um zu sehen, was sie kosten. -dauer <s>: kürzer als eine Runde messen
-    static void Abschalten(string was)
+    /// Reihenfolge der Messreihe (-reihe ohne Liste)
+    const string REIHE = "schatten,kontakt,ssgi,ssr,ao,nebel,himmelslicht,bloom,verwischen,aufkleber,gras,natur,boden,kulisse,publikum,gegner,fahrer,staub,anzeige,ton,rechnen,prozent50";
+
+    /// Namen für -ohne und -reihe, mit Komma getrennt:
+    ///   Licht    schatten kontakt ssgi ssr ao nebel himmelslicht (Spiegelsonden) bloom verwischen (Bewegungsunschärfe) aufkleber
+    ///            s1024 s2048 (Schattenauflösung) k1 k2 k3 (Schattenstufen) w40 w60 w80 (Schattenreichweite) bodenschatten
+    ///   Welt     gras natur boden kulisse publikum
+    ///   Spiel    gegner (rechnen und zeigen) fahrer (Spieler samt Motorrad) staub anzeige ton rechnen (Spiel steht still)
+    ///   Größe    prozent50 … prozent100 (gerechneter Anteil der Auflösung)
+    ///   Beliebig ding:<Name> (alle Objekte, deren Name so beginnt) · art:<Klasse> (alle Objekte mit dieser Komponente)
+    /// Gibt zurück, wie man alles wieder einschaltet
+    Action Weglassen(string was)
     {
-        if (was == "") return;
+        var zurueck = new List<Action>();
+        if (string.IsNullOrEmpty(was)) return () => { };
         var v = new GameObject("Abgeschaltet").AddComponent<Volume>();
         v.isGlobal = true;
-        v.priority = 99;
+        v.priority = 1000;
         var p = v.profile = ScriptableObject.CreateInstance<VolumeProfile>();
-        HDShadowSettings Schatten() => p.TryGet<HDShadowSettings>(out var s) ? s : p.Add<HDShadowSettings>();
-        foreach (string w in was.Split(','))
+        zurueck.Add(() => { Destroy(v.gameObject); Destroy(p); });
+        T Wert<T>() where T : VolumeComponent => p.TryGet<T>(out var c) ? c : p.Add<T>();
+        foreach (string w in was.Split(',')) Eins(w.Trim());
+        return () => { foreach (var z in zurueck) z(); };
+
+        void Aus(GameObject o)
         {
-            if (w == "schatten") foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) l.shadows = LightShadows.None;
-            if (w == "nebel") p.Add<Fog>().enableVolumetricFog.Override(false);
-            if (w == "gi") p.Add<GlobalIllumination>().enable.Override(false);
-            if (w == "spiegel") p.Add<ScreenSpaceReflection>().enabled.Override(false);
-            if (w is "s1024" or "s2048") foreach (var l in FindObjectsByType<HDAdditionalLightData>(FindObjectsSortMode.None)) l.SetShadowResolution(int.Parse(w[1..]));
-            if (w is "k1" or "k2") Schatten().cascadeShadowSplitCount.Override(w[1] - '0');
-            if (w is "w40" or "w60") Schatten().maxShadowDistance.Override(int.Parse(w[1..]));
-            if (w == "ao") p.Add<ScreenSpaceAmbientOcclusion>().intensity.Override(0);
-            if (w == "nach") { p.Add<Bloom>().intensity.Override(0); p.Add<FilmGrain>().intensity.Override(0); p.Add<Vignette>().intensity.Override(0); p.Add<ChromaticAberration>().intensity.Override(0); }
-            if (w == "bodenschatten" && Terrain.activeTerrain) Terrain.activeTerrain.shadowCastingMode = ShadowCastingMode.Off;
-            if (w == "kontakt") p.Add<ContactShadows>().enable.Override(false);
-            if (w == "gras") Gras.An = false;
-            if (w == "gras" && Terrain.activeTerrain) Terrain.activeTerrain.detailObjectDistance = 0;
-            if (w == "natur") FindAnyObjectByType<Natur>()?.gameObject.SetActive(false);
-            if (w == "publikum") foreach (var o in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)) if (o.GetType().Name == "Publikum") o.gameObject.SetActive(false);
+            if (!o || !o.activeSelf) return;
+            o.SetActive(false);
+            zurueck.Add(() => { if (o) o.SetActive(true); });
+        }
+        void Fuer<T>(Action<T> tu) where T : UnityEngine.Object { foreach (var o in FindObjectsByType<T>(FindObjectsSortMode.None)) tu(o); }
+        void Bild(FrameSettingsField feld)
+        {
+            var hd = kamera.GetComponent<HDAdditionalCameraData>();
+            var maske = hd.renderingPathCustomFrameSettingsOverrideMask.mask;
+            bool galt = maske[(uint)feld], an = hd.renderingPathCustomFrameSettings.IsEnabled(feld);
+            void Setze(bool gilt, bool wert)
+            {
+                hd.renderingPathCustomFrameSettings.SetEnabled(feld, wert);
+                hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)feld] = gilt;
+            }
+            Setze(true, false);
+            zurueck.Add(() => Setze(galt, an));
+        }
+        void Boden(Action<Terrain> tu, Action<Terrain> heil)
+        {
+            Fuer<Terrain>(t => { tu(t); zurueck.Add(() => { if (t) heil(t); }); });
+        }
+        void Eins(string w)
+        {
+            if (w.StartsWith("ding:")) { Fuer<Transform>(t => { if (t.name.StartsWith(w[5..], StringComparison.OrdinalIgnoreCase)) Aus(t.gameObject); }); return; }
+            if (w.StartsWith("art:")) { Fuer<Component>(c => { if (c.GetType().Name == w[4..]) Aus(c.gameObject); }); return; }
+            if (w.StartsWith("prozent") && int.TryParse(w[7..], out int prozent)) { Guete.Erzwinge(prozent); zurueck.Add(() => Guete.Erzwinge(0)); return; }
+            switch (w)
+            {
+                case "schatten": Fuer<Light>(l => { var art = l.shadows; l.shadows = LightShadows.None; zurueck.Add(() => { if (l) l.shadows = art; }); }); break;
+                case "kontakt": Bild(FrameSettingsField.ContactShadows); break;
+                case "gi" or "ssgi": Bild(FrameSettingsField.SSGI); break;
+                case "spiegel" or "ssr": Bild(FrameSettingsField.SSR); break;
+                case "ao": Bild(FrameSettingsField.SSAO); break;
+                case "nebel": Bild(FrameSettingsField.Volumetrics); break;
+                case "himmelslicht": Bild(FrameSettingsField.ReflectionProbe); break;
+                case "bloom": Bild(FrameSettingsField.Bloom); break;
+                case "nach": Bild(FrameSettingsField.Bloom); Bild(FrameSettingsField.FilmGrain); Bild(FrameSettingsField.Vignette); Bild(FrameSettingsField.ChromaticAberration); break;
+                case "verwischen": Bild(FrameSettingsField.MotionBlur); break;
+                case "aufkleber": Bild(FrameSettingsField.Decals); break;
+                case "s1024" or "s2048":
+                    Fuer<HDAdditionalLightData>(l => { l.SetShadowResolution(int.Parse(w[1..])); zurueck.Add(() => { if (l) l.SetShadowResolution(4096); }); });
+                    break;
+                case "k1" or "k2" or "k3": Wert<HDShadowSettings>().cascadeShadowSplitCount.Override(w[1] - '0'); break;
+                case "w40" or "w60" or "w80": Wert<HDShadowSettings>().maxShadowDistance.Override(int.Parse(w[1..])); break;
+                case "bodenschatten": Boden(t => t.shadowCastingMode = ShadowCastingMode.Off, t => t.shadowCastingMode = ShadowCastingMode.On); break;
+                case "gras":
+                    Fuer<Terrain>(t => { bool war = t.drawTreesAndFoliage; t.drawTreesAndFoliage = false; zurueck.Add(() => { if (t) t.drawTreesAndFoliage = war; }); });
+                    bool gras = Gras.An; Gras.An = false; zurueck.Add(() => Gras.An = gras);
+                    break;
+                case "natur": if (natur) Aus(natur.gameObject); break;
+                case "boden": Boden(t => t.drawHeightmap = false, t => t.drawHeightmap = true); if (boden) Aus(boden.gameObject); break;
+                case "kulisse":
+                    foreach (string name in new[] { "Kulisse", "Ferne", "Rand", "Berge", "Wand", "Steinbruch", "Markierung" }) Eins("ding:" + name);
+                    break;
+                case "publikum": Eins("art:Publikum"); Eins("ding:Zuschauer"); break;
+                case "gegner":
+                    ohneGegner = true;
+                    feld?.Verstecke(true);
+                    zurueck.Add(() => { ohneGegner = false; feld?.Verstecke(false); });
+                    break;
+                case "fahrer":
+                    foreach (var r in rad.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; zurueck.Add(() => { if (r) r.enabled = true; }); }
+                    break;
+                case "staub": Fuer<ParticleSystemRenderer>(r => { r.enabled = false; zurueck.Add(() => { if (r) r.enabled = true; }); }); break;
+                case "anzeige": ohneAnzeige = true; zurueck.Add(() => ohneAnzeige = false); break;
+                case "ton": AudioListener.pause = true; zurueck.Add(() => AudioListener.pause = false); break;
+                case "rechnen": steht = true; zurueck.Add(() => steht = false); break;
+                default: Debug.LogWarning("MESSUNG kennt nicht: " + w); break;
+            }
         }
     }
 }

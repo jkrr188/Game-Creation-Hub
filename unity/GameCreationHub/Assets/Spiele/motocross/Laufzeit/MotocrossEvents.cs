@@ -46,6 +46,7 @@ public partial class Motocross
     partial void EventBild()
     {
         if (park?.lauf is not { } l) { anzeige.park = null; return; }
+        if (anzeige.park != null && Time.frameCount % 5 != 0) return; // Texte ändern sich höchstens alle Zehntelsekunde
         int naechste = l.Naechste;
         string dazu = l.e.art == ParkArt.Punkte && l.folge > 1 ? $"   Folge {l.folge}" : l.e.art == ParkArt.Enduro && l.strafe > 0 ? $"   {l.strafe:0} s Strafe" : "";
         anzeige.park = new ParkStand

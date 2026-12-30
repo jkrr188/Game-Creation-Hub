@@ -51,7 +51,8 @@ public class Natur : MonoBehaviour
     }
 
     /// Nach allen Bewegungen: In ruhiger Fahrt wechselt höchstens ein Feld je Bild, nach einem Sprung der Kamera sofort alles
-    void LateUpdate()
+    void LateUpdate() { long uhr = Messuhr.Los(); Umschalten(); Messuhr.Stopp(Messuhr.Teil.Bewuchs, ref uhr); }
+    void Umschalten()
     {
         if (liste.Count == 0) return; int n = Camera.allCamerasCount; if (kameras.Length < n) kameras = new Camera[n]; n = Camera.GetAllCameras(kameras); augen.Clear(); for (int i = 0; i < n; i++) { var p = kameras[i].transform.position; augen.Add(new(p.x, p.z)); }
         bool sofort = false; foreach (var a in augen) { float d = 1e9f; foreach (var b in alteAugen) d = Mathf.Min(d, (a - b).sqrMagnitude); if (d > SPRUNG * SPRUNG) sofort = true; } alteAugen.Clear(); alteAugen.AddRange(augen);

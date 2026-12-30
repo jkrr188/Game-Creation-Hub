@@ -12,7 +12,7 @@ static class Ablaeufe
 {
     static Action<bool, string> Pruef;
 
-    public static void Alle(Action<bool, string> pruef)
+    public static void Alle(Action<bool, string> pruef, string nur = null)
     {
         Pruef = pruef;
         string ordner = Path.Combine(Path.GetTempPath(), $"mxtest-spieler-{System.Environment.ProcessId}");
@@ -24,6 +24,7 @@ static class Ablaeufe
             ("Geist", GeistRunden), ("Spielstand", Spielstaende), ("Fehlende Strecke", Fehlt), ("Schalter", Schalter), ("Regler", ReglerFenster), ("Programm-Probe", ProgrammProbe), ("Hub-Prüfung", HubLauf),
         })
         {
+            if (nur != null && name != nur) continue;
             PlayerPrefs.alle.Clear();
             fehlt.Clear();
             if (Directory.Exists(ordner)) Directory.Delete(ordner, true);

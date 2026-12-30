@@ -52,7 +52,7 @@ public partial class Motocross
             kamera.targetTexture = rt;
             kamera.enabled = false;
         }
-        Abschalten(Arg("-aus") ?? "");
+        Weglassen(Arg("-aus") ?? "");
         if (AnLinie() is { } anfang) bot = new Bot(b) { linie = anfang };
         for (float t = 0; t < 6; t += Time.unscaledDeltaTime) { yield return null; if (rt) kamera.Render(); } // Belichtung, Texturen, erste Shader
         if (!float.TryParse(Arg("-dauer"), NumberStyles.Float, CultureInfo.InvariantCulture, out float dauer)) dauer = 60;
@@ -151,7 +151,7 @@ public partial class Motocross
         }
         IEnumerable<GameObject> Alle(System.Func<GameObject, bool> f) => FindObjectsByType<Transform>(FindObjectsSortMode.None).Select(t => t.gameObject).Where(f);
         System.Action Weg(IEnumerable<GameObject> was) { var l = was.Where(o => o.activeInHierarchy).ToList(); foreach (var o in l) o.SetActive(false); return () => { foreach (var o in l) if (o) o.SetActive(true); }; }
-        System.Action Aus(string was) { Abschalten(was); var v = GameObject.Find("Abgeschaltet"); return () => { if (v) DestroyImmediate(v); }; }
+        System.Action Aus(string was) => Weglassen(was);
         System.Action OhneSchatten(IEnumerable<GameObject> was)
         {
             var l = was.SelectMany(o => o.GetComponentsInChildren<Renderer>()).Where(r => r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.On).ToList();
@@ -165,7 +165,7 @@ public partial class Motocross
         {
             ("alle Schatten", () => { foreach (var l in licht) l.shadows = LightShadows.None; return () => { foreach (var l in licht) l.shadows = LightShadows.Soft; }; }),
             ("Schatten der Pflanzen", () => natur ? OhneSchatten(new[] { natur.gameObject }) : null),
-            ("Schattenweite 60 m", () => Aus("w60")), ("Schattenkarte 2048", () => { Abschalten("s2048"); var v = GameObject.Find("Abgeschaltet"); return () => { DestroyImmediate(v); foreach (var l in FindObjectsByType<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(FindObjectsSortMode.None)) l.SetShadowResolution(4096); }; }),
+            ("Schattenweite 60 m", () => Aus("w60")), ("Schattenkarte 2048", () => Aus("s2048")),
             ("Nebel mit Tiefe", () => Aus("nebel")), ("Umgebungslicht (SSGI)", () => Aus("gi")), ("Spiegelungen (SSR)", () => Aus("spiegel")), ("Kontaktschatten", () => Aus("kontakt")),
             ("Kontaktlicht (SSAO)", () => Aus("ao")), ("Nachbearbeitung (Bloom, Körnung, Rand)", () => Aus("nach")),
             ("alle Pflanzen und Felsen", () => natur ? Weg(new[] { natur.gameObject }) : null),

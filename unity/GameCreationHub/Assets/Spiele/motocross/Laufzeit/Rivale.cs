@@ -32,7 +32,7 @@ public partial class Rivale
     public const float BREIT = 1.9f, RAND = 1.25f; // seitlicher Abstand beim Überholen · so weit bleibt er vom Bahnrand weg
     readonly Feld feld; readonly Charakter art; readonly int platz; System.Random zufall;
     float mut, reaktion, spur, grund, phase, patzer, patzerDauer, patzerArt, bandGlatt = 1;
-    float ausweichen, ausweichZeit, luft, whipSeite, whipStaerke, whipDauer, rausZeit; bool warLuft, gestuerzt;
+    float ausweichen, ausweichZeit, luft, whipSeite, whipStaerke, whipDauer, rausZeit, klemmt; bool warLuft, gestuerzt;
     internal float beruehrt, schutz; // Sperrzeit, damit ein Kontakt nur einmal zählt
 
     public Rivale(Feld f, Charakter c, int platz, Fahrwerk fahrwerk)
@@ -48,7 +48,7 @@ public partial class Rivale
     {
         zufall = new System.Random(saat); var s = feld.Stufe;
         mut = s.mut + feld.zuschlag + art.tempo + Z(-.008f, .008f); reaktion = Z(.01f, .16f) + s.zoegern; grund = Mathf.Clamp(startplatz * .72f, -3.4f, 3.4f); phase = Z(0, 6.3f);
-        raus = imZiel = weg = warLuft = gestuerzt = false; zielzeit = luft = rausZeit = patzerDauer = ausweichen = ausweichZeit = beruehrt = schutz = landung = 0; bandGlatt = 1; patzer = Z(9, 26);
+        raus = imZiel = weg = warLuft = gestuerzt = false; zielzeit = luft = rausZeit = patzerDauer = ausweichen = ausweichZeit = beruehrt = schutz = landung = klemmt = 0; bandGlatt = 1; patzer = Z(9, 26);
         b.Aufstellen(startplatz); spur = quer = startplatz;
     }
 
@@ -77,7 +77,10 @@ public partial class Rivale
         Patzen(sprung);
         float bremse = 99, wunsch = Linie(kurve); if (!raus) wunsch = Verkehr(wunsch, kurve, ref bremse);
         float halb = T.Halb(b.s), rand = halb - RAND; if (raus) wunsch = (quer < 0 ? -1 : 1) * (halb - .3f); else wunsch = Mathf.Clamp(wunsch, -rand, rand);
-        if (!rampe) spur = Mathf.MoveTowards(spur, wunsch, DT * (1.8f + art.draengt * 1.4f) * Mathf.Clamp01(b.tempo / 12)); b.spur = spur;
+        if (!rampe) spur = Mathf.MoveTowards(spur, wunsch, DT * (1.8f + art.draengt * 1.4f) * Mathf.Clamp(b.tempo / 12, klemmt > 1 ? .5f : 0, 1)); b.spur = spur;
+        // Hinter einem Stehenden eingeklemmt: Lenken geht im Stand nicht, also mit den Füßen zur Seite schieben, bis die Spur frei ist
+        klemmt = b.tempo < 1.5f && bremse < 1.5f ? klemmt + DT : 0;
+        if (klemmt > 1 && Mathf.Abs(spur - quer) > .1f) b.Ruecke(Mathf.Sign(spur - quer) * .9f * DT, 0);
 
         // Lenken: auf einen Punkt voraus in der eigenen Spur
         var p = T.pts[T.Index(b.s + 7.5f + b.tempo * .25f)]; float px = p.x + Mathf.Cos(p.yaw) * spur, pz = p.z - Mathf.Sin(p.yaw) * spur;

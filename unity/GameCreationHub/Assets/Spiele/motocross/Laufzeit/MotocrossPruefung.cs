@@ -46,9 +46,12 @@ public partial class Motocross
         return o;
     }
 
-    RenderTexture Leinwand()
+    /// Größe mit „-bild 2560x1440“, sonst die genannte
+    RenderTexture Leinwand(int breite = 1920, int hoehe = 1080)
     {
-        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var groesse = (Arg("-bild") ?? "").Split('x');
+        if (groesse.Length == 2 && int.TryParse(groesse[0], out int x) && int.TryParse(groesse[1], out int y)) (breite, hoehe) = (x, y);
+        var rt = new RenderTexture(breite, hoehe, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         rt.Create();
         kamera.targetTexture = rt;
         return rt;
@@ -154,36 +157,53 @@ public partial class Motocross
     }
 
     // ---------- Bildrate ----------
+    // Umgesetzt in MotocrossMessen.cs: Einzelheiten und Messreihe. Fehlt im Rechentest
+    partial void MessBeginn();
+    partial void MessBild();
+    partial void MessEnde(string datei, string zeile);
+    partial void MessReihe(string datei, ref IEnumerator ablauf);
+
     IEnumerator Messen(string datei)
     {
         if (Hat("-schirm")) { yield return MessenAmSchirm(datei); yield break; }
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = -1;
-        var rt = Leinwand();
-        Abschalten(Arg("-aus") ?? "");
+        var rt = Leinwand(2560, 1440); // so viel wie der Monitor, auch wenn das Fenster kleiner ist
+        Guete.Schnitt();
+        Weglassen(Arg("-ohne") ?? Arg("-aus") ?? "");
         for (int i = 0; i < 60; i++) yield return null; // Belichtung und Laden abwarten
+        IEnumerator reihe = null;
+        MessReihe(datei, ref reihe);
+        if (reihe != null)
+        {
+            yield return reihe;
+            Ende();
+            yield break;
+        }
         if (!float.TryParse(Arg("-dauer"), NumberStyles.Float, CultureInfo.InvariantCulture, out float dauer)) dauer = 1e9f;
         float ab = Time.time;
-        var dt = new List<float>();
-        var gpu = new List<double>();
+        var dt = new List<float>(60000);
+        var gpu = new List<double>(60000);
         var ft = new FrameTiming[1];
         bool fertig = false;
         b.Runde += _ => fertig = true;
+        MessBeginn();
         // Update läuft mit und rechnet das Spiel, hier wird nur gemessen
         while (!fertig && dt.Count < 60000 && Time.time - ab < dauer)
         {
-            FrameTimingManager.CaptureFrameTimings();
             yield return null;
+            MessBild();
             dt.Add(Time.unscaledDeltaTime * 1000);
             if (FrameTimingManager.GetLatestTimings(1, ft) > 0 && ft[0].gpuFrameTime > 0) gpu.Add(ft[0].gpuFrameTime);
         }
         float mittel = dt.Average();
         dt.Sort();
         string z = string.Format(CultureInfo.InvariantCulture,
-            "MESSUNG Runde {0:0.0} s: {1:0.0} Bilder/s im Mittel, langsamstes 1 % {2:0.0} Bilder/s, GPU {3:0.00} ms, {4} Bilder, Stürze {5}, {6}, {7}×{8}, {9} Gegner auf {10}",
+            "MESSUNG Runde {0:0.0} s: {1:0.0} Bilder/s im Mittel, langsamstes 1 % {2:0.0} Bilder/s, längstes Bild {11:0} ms, GPU {3:0.00} ms, {4} Bilder, Stürze {5}, {6}, {7}×{8}, {9} Gegner auf {10}",
             b.letzteRunde, 1000 / mittel, 1000 / dt[(int)(dt.Count * .99f)], gpu.Count > 0 ? gpu.Average() : 0, dt.Count, b.stuerze,
-            SystemInfo.graphicsDeviceName, rt.width, rt.height, feld?.alle.Count ?? 0, T.id);
+            SystemInfo.graphicsDeviceName, rt.width, rt.height, feld?.alle.Count ?? 0, T.id, dt[^1]);
         File.WriteAllText(datei, z);
+        MessEnde(datei, z);
         Debug.Log(z);
         Ende();
     }

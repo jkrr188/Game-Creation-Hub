@@ -23,7 +23,7 @@ static class Radtest
             Array.Fill(T.nah, 0); var r = new Relief(T); int kx = (int)Mathf.Floor((T.x0 + 256) / Relief.KACHEL), k0 = (int)Mathf.Floor(T.z0 / Relief.KACHEL);
             for (int kz = k0; kz < k0 + 30; kz++) for (int k = kx - 1; k <= kx + 1; k++)
             {
-                var f = r.Hole(k, kz); if (f == null) continue;
+                var f = r.Leere(k, kz);
                 for (int j = 0; j < Relief.PUNKTE; j++) for (int i = 0; i < Relief.PUNKTE; i++) { int q = j * Relief.PUNKTE + i; f.hoehe[q] = rille((k * Relief.PUNKTE + i) * Relief.SCHRITT - T.x0 - 256, (kz * Relief.PUNKTE + j) * Relief.SCHRITT); f.locker[q] = locker; f.nass[q] = nass; }
             }
             Array.Fill(T.nah, -1); b.relief = r;

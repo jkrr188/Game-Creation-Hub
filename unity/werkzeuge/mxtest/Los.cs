@@ -18,6 +18,7 @@ static class Los
     static int Main(string[] a)
     {
         if (a.Length > 0 && a[0] == "spass") { Spass.Messen(a); return 0; }
+        if (a.Length > 0) { Ablaeufe.Alle(Pruef, a[0]); return fehler; } // nur ein Ablauf, z. B. „Schalter“
         Tabelle();
         Freischaltung();
         Texte();

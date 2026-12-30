@@ -281,6 +281,18 @@ namespace Kampf
     }
 }
 /// Schalter zum Messen (echt in MotocrossAbschalten.cs): ohne Bild gibt es nichts wegzulassen
-public partial class Motocross { static void Abschalten(string was) { } Linie AnLinie() => null; System.Collections.IEnumerator MessenAmSchirm(string datei) { yield break; } }
+public partial class Motocross { System.Action Weglassen(string was) => () => { }; }
+/// Bildgüte (echt in Guete.cs): hier wird nichts gezeichnet
+public static class Guete
+{
+    public enum Wahl { Schoen, Ausgewogen, Schnell }
+    public static readonly string[] NAMEN = { "Schön", "Ausgewogen", "Schnell" };
+    public static Wahl Gewaehlt;
+    public static void Waehle(Wahl w) => Gewaehlt = w;
+    public static bool faehrt;
+    public static void Schnitt() { }
+}
+namespace Mx { public partial class Feld { public void Verstecke(bool weg) { } } }
+public partial class Motocross { Linie AnLinie() => null; System.Collections.IEnumerator MessenAmSchirm(string datei) { yield break; } }
 /// Die Stile (Basis/Stil) ändern nur das Bild
 namespace Stil { public static class Schalter { public static Material Original(Material m) => m; public static Material Stoff(Material m) => m; public static void Melde(GameObject o) { } } }

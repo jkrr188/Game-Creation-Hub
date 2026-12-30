@@ -191,7 +191,11 @@ public static class MotocrossBau
     public static void BauenUndProgramm() { Bauen(); Programm(); }
     public static void BauenUndBilder() { Bauen(); Bilder(); }
     /// Unity -batchmode -quit -executeMethod MotocrossBau.Programm → Build/motocross/motocross
-    public static void Programm() => Programm("Build/motocross/motocross", BuildOptions.None);
+    public static void Programm()
+    {
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mitprofil") >= 0) Programm("Build/motocross-profil/motocross", BuildOptions.Development); // Zeit je HDRP-Durchgang (MotocrossMessen.cs)
+        else Programm("Build/motocross/motocross", BuildOptions.None);
+    }
     /// Nur zum Messen (-messenTeile): Im Entwicklungsbau meldet jeder Durchgang seine Zeit. Er ist langsamer, die Bildrate misst man im normalen Programm
     public static void ProgrammMessen() => Programm("Build/motocross-messen/motocross", BuildOptions.Development);
     static void Programm(string ziel, BuildOptions wahl)
