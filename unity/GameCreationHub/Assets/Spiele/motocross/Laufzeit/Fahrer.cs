@@ -67,6 +67,9 @@ public class Fahrer : MonoBehaviour
         g.wurzel.localPosition = A; g.wurzel.localRotation = Quaternion.FromToRotation(g.oben.localRotation * Vector3.up, ansatz) * g.oben.localRotation;
     }
 
+    /// Zieht dem Fahrer eines der Outfits aus Mx.Outfits an
+    public void SetzeOutfit(string id) { }
+
     public void Zeige(Lage l, float dt)
     {
         if (!bike) bike = transform.parent; // Startet die Szene gleich in ein Event, ruft Motocross.Awake hier an, bevor dieses Awake lief

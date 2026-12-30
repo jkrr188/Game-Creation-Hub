@@ -99,6 +99,10 @@ namespace UnityEngine.SceneManagement
     public static class SceneUtility { public static int GetBuildIndexByScenePath(string pfad) => Buehne.fehlt.Contains(pfad) ? -1 : 1; }
 }
 
+namespace UnityEngine
+{
+    public static class Screen { public static int width = 1920, height = 1080; }
+}
 namespace UnityEngine.InputSystem
 {
     public enum Key { None, W, A, S, D, E, F, G, Q, R, N, C, P, X, F2, Escape, Enter, NumpadEnter, Space, LeftShift, LeftCtrl, Backspace, UpArrow, DownArrow, LeftArrow, RightArrow }
@@ -118,6 +122,8 @@ namespace UnityEngine.InputSystem
         protected ButtonControl Taste(Func<bool> da) { var t = new ButtonControl(da); alle.Add(t); return t; }
         public void Bild() { foreach (var t in alle) t.Bild(); }
     }
+    /// Ohne Maus: Bedienung nimmt dann den Ort aus dem Ereignis
+    public class Mouse { public static Mouse current; public readonly Ort position = new(); public class Ort { public Vector2 ReadValue() => default; } }
     public class Keyboard : InputDevice
     {
         public static Keyboard current;

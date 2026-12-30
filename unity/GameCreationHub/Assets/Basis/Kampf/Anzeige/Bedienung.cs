@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Kampf
 {
@@ -8,16 +9,21 @@ namespace Kampf
     {
         static readonly List<Rect> jetzt = new(), bereit = new();
         static int fokus = -1, zaehlt;
-        static bool mitTasten, druecken;
+        static bool mitTasten = true, druecken;
         static float schub;
         static Vector2 maus, letzteMaus, unten;
+        /// Zuletzt kam die Maus zum Zug, nicht Tasten oder Gamepad: Dann wählt eine neue Seite nichts von selbst vor
+        public static bool MitMaus => !mitTasten;
         static bool losgelassen, gezogen;
 
+        /// Ort der Maus in Bildpunkten des Spiels, y nach unten. Nicht Event.mousePosition: Rechnet das Spiel kleiner als der Monitor
+        /// (1920 × 1080 im Vollbild auf 2560 × 1440), verrechnet Unity unter Linux den Ort beim Klicken doppelt. „Karriere“ geklickt, „Regler“ ging auf
+        static Vector2 Zeiger => Mouse.current is { } m ? new Vector2(m.position.ReadValue().x, Screen.height - m.position.ReadValue().y) : Event.current.mousePosition;
         /// Am Anfang von OnGUI, nach Zeichner.Beginne
         public static void Beginne()
         {
             var e = Event.current;
-            maus = e.mousePosition / Zeichner.S;
+            maus = Zeiger / Zeichner.S;
             zaehlt = 0;
             losgelassen = gezogen = false;
             if (e.type == EventType.MouseDown && e.button == 0) { unten = maus; gezogen = true; }
@@ -54,7 +60,7 @@ namespace Kampf
         public static bool Knopf(Rect r, out bool hell)
         {
             Feld(r, out hell);
-            if (losgelassen && r.Contains(maus) && r.Contains(unten)) { Event.current.Use(); losgelassen = false; return true; }
+            if (losgelassen && r.Contains(maus) && r.Contains(unten)) { Event.current.Use(); losgelassen = mitTasten = false; return true; }
             if (!druecken || !mitTasten || !hell || Event.current.type != EventType.Repaint) return false;
             druecken = false;
             return true;
