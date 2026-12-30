@@ -32,7 +32,7 @@ public partial class Rivale
     public const float BREIT = 1.9f, RAND = 1.25f; // seitlicher Abstand beim Überholen · so weit bleibt er vom Bahnrand weg
     readonly Feld feld; readonly Charakter art; readonly int platz; System.Random zufall;
     float mut, reaktion, spur, grund, phase, patzer, patzerDauer, patzerArt, bandGlatt = 1;
-    float ausweichen, ausweichZeit, luft, whipSeite, whipStaerke, whipDauer, rausZeit, klemmt; bool warLuft, gestuerzt;
+    float ausweichen, ausweichZeit, luft, whipSeite, whipStaerke, whipDauer, rausZeit, klemmt; bool gefundenVorn, warLuft, gestuerzt;
     internal float beruehrt, schutz; // Sperrzeit, damit ein Kontakt nur einmal zählt
 
     public Rivale(Feld f, Charakter c, int platz, Fahrwerk fahrwerk)
@@ -79,7 +79,7 @@ public partial class Rivale
         float halb = T.Halb(b.s), rand = halb - RAND; if (raus) wunsch = (quer < 0 ? -1 : 1) * (halb - .3f); else wunsch = Mathf.Clamp(wunsch, -rand, rand);
         if (!rampe) spur = Mathf.MoveTowards(spur, wunsch, DT * (1.8f + art.draengt * 1.4f) * Mathf.Clamp(b.tempo / 12, klemmt > 1 ? .5f : 0, 1)); b.spur = spur;
         // Hinter einem Stehenden eingeklemmt: Lenken geht im Stand nicht, also mit den Füßen zur Seite schieben, bis die Spur frei ist
-        klemmt = b.tempo < 1.5f && bremse < 1.5f ? klemmt + DT : 0;
+        klemmt = b.tempo < 1.5f && gefundenVorn ? klemmt + DT : 0;
         if (klemmt > 1 && Mathf.Abs(spur - quer) > .1f) b.Ruecke(Mathf.Sign(spur - quer) * .9f * DT, 0);
 
         // Lenken: auf einen Punkt voraus in der eigenen Spur
@@ -130,7 +130,7 @@ public partial class Rivale
             // gleiche Spur und zu schnell: bremsen, statt hineinzufahren
             if (a < 1.0f && rel > 0 && !o.liegt) { float platz = ds - 2.4f; if (rel * rel / 24 + rel * .12f > platz) bremse = Mathf.Min(bremse, o.tempo + Mathf.Max(0, platz) * 1.5f - .2f); }
         }
-        if (gefunden) { ausweichen = Luecke(ziel, kurve); ausweichZeit = .7f; } if (ausweichZeit > 0) wunsch = ausweichen; return wunsch + neben;
+        gefundenVorn = gefunden || bremse < 1.5f; if (gefunden) { ausweichen = Luecke(ziel, kurve); ausweichZeit = .7f; } if (ausweichZeit > 0) wunsch = ausweichen; return wunsch + neben;
     }
     float Vor(Feld.Mitfahrer o) { float ds = o.b.s - b.s, L = b.T.L; return ds - Mathf.Round(ds / L) * L; }
 
