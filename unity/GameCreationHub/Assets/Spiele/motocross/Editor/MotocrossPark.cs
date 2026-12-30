@@ -11,7 +11,7 @@ using Basis.Hub.Editor;
 public static partial class MotocrossPark
 {
     /// Alles, was der Bau aus dem Repertoire braucht. Die Kennungen stehen ganz da, damit der Hub sie vor dem Bau lädt
-    public static readonly string[] BRAUCHT = { "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_jung", "rep:busch_dunkel", "rep:bretter_verwittert", "rep:farn", "rep:brennnessel", "rep:aeste_boden", "rep:totholz", "rep:baumstumpf" };
+    public static readonly string[] BRAUCHT = { "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_mittel", "rep:fichte_jung", "rep:laubbaum_schlank", "rep:laubbaum_gross", "rep:busch_laub", "rep:busch_dunkel", "rep:bretter_verwittert", "rep:farn", "rep:brennnessel", "rep:aeste_boden", "rep:totholz", "rep:baumstumpf" };
 
     public static readonly Color ERDE = new(.84f, .72f, .59f), BROCKEN = new(.68f, .57f, .47f), STAUB = new(.47f, .38f, .29f);
 
@@ -23,7 +23,7 @@ public static partial class MotocrossPark
 
     // Vom Gipfel sieht man über den ganzen Park: Bäume verschwinden nie, werden aber früh einfacher
     static readonly float[] FICHTE = { 14, 40, 110, 1500 }, HOCH_WALD = { 20, 50, 110, 1500 };
-    /// Reihenfolge der Formen wie in Bewuchs.Park(): 0–3 Fichten der Heide, 4–6 hohe Fichten, 7 Kiefer; sechs Büsche. Die Laubbäume des Repertoires zeigen auf jeder Karte einen ganzen Ast und sehen aus der Nähe wie Riesenblätter aus
+    /// Reihenfolge der Formen wie in Bewuchs.Park(): 0–3 Fichten der Heide, 4–6 hohe Fichten, 7 Kiefer, 8–9 mittlere Fichten, 10–11 Laubbäume; acht Büsche. Die Laubbäume des Repertoires zeigen auf jeder Karte einen ganzen Ast und sehen aus der Nähe wie Riesenblätter aus: Bewuchs stellt sie erst gut 20 m neben die Bahn
     public static void Vorlagen(Natur n)
     {
         // Wenig Glanz und wenig Durchlicht: Sonst stehen die Bäume im Gegenlicht weiß da
@@ -33,6 +33,7 @@ public static partial class MotocrossPark
                 if (m && m.HasProperty("_TransmissionEnable") && m.GetFloat("_TransmissionEnable") > 0) { m.SetFloat("_TransmissionMask", .35f); EditorUtility.SetDirty(m); } return s;
         }
         MotocrossNatur.Vorlagen(n); var gross = Laub("rep:fichte_gross", HOCH_WALD, new(.96f, 1, .82f)); var schlank = Laub("rep:kiefer_gross", HOCH_WALD, new(1, 1, .84f));
+        var mittel = Laub("rep:fichte_mittel", new float[] { 16, 40, 90, 1500 }, new(.96f, 1, .82f)); var laub = Laub("rep:laubbaum_schlank", HOCH_WALD, new(1.02f, 1, .72f)); var krone = Laub("rep:laubbaum_gross", HOCH_WALD, new(1.02f, 1, .72f)); var hell = Laub("rep:busch_laub", new float[] { 9, 22, 50, 110 }, new(1.04f, 1, .70f));
         var jung = Laub("rep:fichte_jung", new float[] { 9, 22, 45, 130 }, new(.98f, 1, .80f)); var dunkel = Laub("rep:busch_dunkel", new float[] { 9, 22, 50, 110 }, new(.94f, 1, .86f));
         static IEnumerable<GameObject> Reihe(GameObject[] g, int zahl) => Enumerable.Range(0, zahl).Select(i => g[i % g.Length]);
         for (int i = 0; i < n.vorlagen.Length; i++)
@@ -45,12 +46,12 @@ public static partial class MotocrossPark
             // Dieselben 13 Felsen wie in der Heide, aber mit Moos und Detailstufen. Die alten zeigten im Hang ihre schwarze, nie gescannte Unterseite
             if (v.art == Art.Fels) { var moos = new Color(.86f, .85f, .80f); v.formen = MotocrossOrt.Sorten("rep:fels_moos", new float[] { 16, 40, 80, 150 }, true, moos, .75f).nah.Concat(MotocrossOrt.Sorten("rep:fels_moos_klein", new float[] { 12, 30, 60, 110 }, true, moos, .75f).nah).ToArray(); }
             n.vorlagen[i] = v; if (v.art != Art.Fichte) continue; foreach (var f in v.formen) MotocrossOrt.Umstufen(f, FICHTE);
-            v.formen = v.formen.Concat(Reihe(gross.nah, 3)).Concat(Reihe(schlank.nah, 1)).ToArray(); v.weit = v.weit.Concat(Reihe(gross.weit, 3)).Concat(Reihe(schlank.weit, 1)).ToArray(); n.vorlagen[i] = v;
-            if (v.formen.Length != 8) Debug.LogError($"FREERIDE braucht 8 Baumformen, hat {v.formen.Length}"); foreach (var f in v.formen.Distinct()) MotocrossOrt.Schattenstufe(f);
+            v.formen = v.formen.Concat(Reihe(gross.nah, 3)).Concat(Reihe(schlank.nah, 1)).Concat(Reihe(mittel.nah, 2)).Concat(Reihe(laub.nah, 1)).Concat(Reihe(krone.nah, 1)).ToArray(); v.weit = v.weit.Concat(Reihe(gross.weit, 3)).Concat(Reihe(schlank.weit, 1)).Concat(Reihe(mittel.weit, 2)).Concat(Reihe(laub.weit, 1)).Concat(Reihe(krone.weit, 1)).ToArray(); n.vorlagen[i] = v;
+            if (v.formen.Length != 12) Debug.LogError($"FREERIDE braucht 12 Baumformen, hat {v.formen.Length}"); foreach (var f in v.formen.Distinct()) MotocrossOrt.Schattenstufe(f);
         }
         n.vorlagen = n.vorlagen.Concat(new Natur.Vorlagen[]
         {
-            new() { art = Art.Busch, formen = Reihe(dunkel.nah, 4).Concat(Reihe(jung.nah, 2)).ToArray() }, new() { art = Art.Nessel, formen = MotocrossOrt.Sorten("rep:brennnessel", new float[] { 6, 16, 45 }, false, null, .6f, -1, 1).nah },
+            new() { art = Art.Busch, formen = Reihe(dunkel.nah, 4).Concat(Reihe(jung.nah, 2)).Concat(Reihe(hell.nah, 2)).ToArray() }, new() { art = Art.Nessel, formen = MotocrossOrt.Sorten("rep:brennnessel", new float[] { 6, 16, 45 }, false, null, .6f, -1, 1).nah },
             new() { art = Art.Ast, formen = MotocrossOrt.Sorten("rep:aeste_boden", new float[] { 6, 16, 36 }, false, null, .6f, -1, 1).nah },
         }).ToArray();
     }

@@ -27,6 +27,7 @@ public partial class Motocross
             if (w == "nach") { p.Add<Bloom>().intensity.Override(0); p.Add<FilmGrain>().intensity.Override(0); p.Add<Vignette>().intensity.Override(0); p.Add<ChromaticAberration>().intensity.Override(0); }
             if (w == "bodenschatten" && Terrain.activeTerrain) Terrain.activeTerrain.shadowCastingMode = ShadowCastingMode.Off;
             if (w == "kontakt") p.Add<ContactShadows>().enable.Override(false);
+            if (w == "gras") Gras.An = false;
             if (w == "gras" && Terrain.activeTerrain) Terrain.activeTerrain.detailObjectDistance = 0;
             if (w == "natur") FindAnyObjectByType<Natur>()?.gameObject.SetActive(false);
             if (w == "publikum") foreach (var o in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)) if (o.GetType().Name == "Publikum") o.gameObject.SetActive(false);

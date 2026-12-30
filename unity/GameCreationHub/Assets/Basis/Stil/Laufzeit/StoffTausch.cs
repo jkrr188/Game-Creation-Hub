@@ -9,7 +9,7 @@ namespace Stil
     public class StoffTausch
     {
         static readonly int NUMMER = Shader.PropertyToID("_StilNummer"), FIGUR = Shader.PropertyToID("_StilFigur"), PUNKTE = Shader.PropertyToID("_StilPunkte"), BREITE = Shader.PropertyToID("_StilBreite");
-        static readonly HashSet<string> LIT = new() { "HDRP/Lit", "HDRP/LitTessellation", "HDRP/LayeredLit", "HDRP/LayeredLitTessellation" };
+        static readonly HashSet<string> LIT = new() { "HDRP/Lit", "HDRP/LitTessellation", "HDRP/LayeredLit", "HDRP/LayeredLitTessellation", "Motocross/Pflanze" };
         const string GELAENDE = "HDRP/TerrainLit";
 
         /// Vergleicht Materialien nur als Objekte. Unitys eigener Vergleich fragt jedes Mal nach, ob sie noch leben

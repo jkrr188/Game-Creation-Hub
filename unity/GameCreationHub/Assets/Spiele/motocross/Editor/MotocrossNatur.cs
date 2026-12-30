@@ -62,8 +62,27 @@ public static class MotocrossNatur
         var felsen = new List<GameObject>(); foreach (var g in new[] { "felsen_moos_grau", "felsen_moos_braun" }) foreach (var (k, f) in Lies(g).OrderBy(x => x.Key, System.StringComparer.Ordinal)) felsen.Add(Vorlage(k, (Back(f, k, Fuss.Unterkante, true), new[] { Stoffe.Hol(g) }, .012f)));
         var farn = Lies("farn").OrderBy(x => x.Key, System.StringComparer.Ordinal).Select(x => Vorlage(x.Key, (Back(x.Value, x.Key, Fuss.Ursprung), new[] { Stoffe.Hol("farn") }, .012f))).ToArray();
         GameObject Holz(string d, string teil) { var t = Lies(d); if (!t.TryGetValue(teil, out var f)) f = t.Values.First(); return Vorlage(d, (Back(f, d, Fuss.Ursprung, true), new[] { Stoffe.Hol(d) }, .012f)); }
-        n.vorlagen = new[] { new Natur.Vorlagen { art = Art.Fichte, formen = nah.ToArray(), weit = fern.ToArray() }, new() { art = Art.Fels, formen = felsen.ToArray() }, new() { art = Art.Farn, formen = farn }, new() { art = Art.Stumpf, formen = new[] { Holz("baumstumpf", "tree_stump_01") } }, new() { art = Art.Stamm, formen = new[] { Holz("baumstamm_tot", "dead_tree_trunk_02_LOD2") } } };
+        n.vorlagen = new[] { new Natur.Vorlagen { art = Art.Fichte, formen = nah.ToArray(), weit = fern.ToArray() }, new() { art = Art.Fels, formen = felsen.ToArray() }, new() { art = Art.Farn, formen = farn }, new() { art = Art.Stumpf, formen = new[] { Holz("baumstumpf", "tree_stump_01") } }, new() { art = Art.Stamm, formen = new[] { Holz("baumstamm_tot", "dead_tree_trunk_02_LOD2") } } }; if (Strecken.Aktiv != "heide") return; Heidewald(n); Fertig(n);
     }
+    /// Zur Heide dazu: Kiefer und mittlere Fichten (Formen 4–6 der Bäume), Büsche, Äste und Wurzelteller aus dem Repertoire. Reihenfolge wie in Bewuchs.Heide()
+    public static readonly string[] HEIDE = { "rep:kiefer_gross", "rep:fichte_mittel", "rep:fichte_jung", "rep:busch_dunkel", "rep:wurzelstock", "rep:aeste_boden" };
+    static void Heidewald(Natur n)
+    {
+        MotocrossBau.Ordner(MotocrossOrt.Ordner); float[] baum = { 20, 50, 110, 900 }, klein = { 9, 22, 50, 120 }; var ton = new Color(.94f, 1, .84f);
+        var kiefer = MotocrossOrt.Sorten("rep:kiefer_gross", baum, true, ton, .22f, 0); var mittel = MotocrossOrt.Sorten("rep:fichte_mittel", baum, true, ton, .22f); var jung = MotocrossOrt.Sorten("rep:fichte_jung", klein, true, ton, .22f).nah; var busch = MotocrossOrt.Sorten("rep:busch_dunkel", klein, true, ton, .22f).nah;
+        ref var v = ref n.vorlagen[0]; v.formen = v.formen.Append(kiefer.nah[0]).Concat(Enumerable.Range(0, 2).Select(i => mittel.nah[i % mittel.nah.Length])).ToArray(); v.weit = v.weit.Append(kiefer.weit[0]).Concat(Enumerable.Range(0, 2).Select(i => mittel.weit[i % mittel.weit.Length])).ToArray();
+        if (v.formen.Length != 7) Debug.LogError($"NATUR Heide braucht 7 Baumformen, hat {v.formen.Length}");
+        n.vorlagen = n.vorlagen.Concat(new Natur.Vorlagen[]
+        {
+            new() { art = Art.Busch, formen = Enumerable.Range(0, 4).Select(i => busch[i % busch.Length]).Concat(Enumerable.Range(0, 2).Select(i => jung[i % jung.Length])).ToArray() },
+            new() { art = Art.Wurzel, formen = MotocrossOrt.Sorten("rep:wurzelstock", new float[] { 14, 30, 60, 90 }, true).nah }, new() { art = Art.Ast, formen = MotocrossOrt.Sorten("rep:aeste_boden", new float[] { 6, 16, 36 }, false, null, .6f, -1, 1).nah },
+        }).ToArray();
+        foreach (var f in v.formen.Skip(4).Concat(jung).Concat(busch).Distinct()) MotocrossOrt.Schattenstufe(f);
+    }
+    /// Letzter Schritt für alle Strecken: Wind in die Materialien, dann Gras und Kräuter
+    public static void Fertig(Natur n) { MotocrossGras.Bewege(n); var plan = Bewuchs.Letzter; MotocrossGras.Baue(n, plan.Strecke, plan, wiese, grund); wiese = null; }
+    /// Anteil Wiese am Boden, wie ihn das Gelände gemalt hat (aus Gras). Die Grube hat keinen
+    static System.Func<float, float, float> wiese; static TerrainLayer[] grund;
     public static Mesh Reifen() => Back(Lies("altreifen").Values.First(), "altreifen", Fuss.Unterkante, lod: true);
 
     // ---------- Gras ----------
@@ -73,9 +92,11 @@ public static class MotocrossNatur
         var z = new Zufall(saat); var c = new List<CombineInstance>(); foreach (var (teil, zahl, g) in was) { if (!t.TryGetValue(teil, out var f)) { Debug.LogError("NATUR Gras fehlt: " + teil); continue; } var m = Back(f, teil, Fuss.Ursprung, still: true); for (int i = 0; i < zahl; i++) { float w = z.Z(0, 6.28f), r = weite * Mathf.Sqrt(z.Z()); c.Add(new CombineInstance { mesh = m, transform = Matrix4x4.TRS(new(Mathf.Cos(w) * r, 0, Mathf.Sin(w) * r), Quaternion.Euler(z.Z(-9, 9), z.Z(0, 360), z.Z(-9, 9)), Vector3.one * g * z.Z(.8f, 1.2f)) }); } }
         var b = new Mesh { name = name, indexFormat = IndexFormat.UInt32 }; b.CombineMeshes(c.ToArray(), true, true); b.RecalculateBounds(); Debug.Log($"NATUR {name}: {b.triangles.Length / 3} Dreiecke, {b.bounds.size.y:0.00} m hoch"); return MotocrossBau.Lege(b);
     }
-    /// Gras, hohes Gras am Waldrand und Löwenzahn als Gelände-Details. offen(x, z) = Anteil Wiese 0…1 (0 = Erde)
+    /// Merkt sich, wo Wiese ist; das Gras selbst baut MotocrossGras.cs. Nur wenn dessen Shader nicht geht, stehen hier wie früher Gelände-Details bis 58 m:
+    /// Gras, hohes Gras am Waldrand und Löwenzahn. offen(x, z) = Anteil Wiese 0…1 (0 = Erde)
     public static void Gras(TerrainData d, Strecke T, Bewuchs plan, System.Func<float, float, float> offen)
     {
+        wiese = offen; grund = d.terrainLayers; if (MotocrossGras.Geht) return;
         MotocrossBau.Ordner(Aus); var w = Lies("gras_wiese"); var h = Lies("gras_hoch"); var l = Lies("loewenzahn", "loewenzahn_a"); foreach (var (k, v) in Lies("loewenzahn", "loewenzahn_c")) l[k] = v; const string g1 = "grass_medium_01_", g2 = "grass_medium_02_";
         DetailPrototype D(string n, Mesh m, string stoff, float min, float max) => new() { prototype = Einfach(n, m, Stoffe.Hol(stoff)), usePrototypeMesh = true, useInstancing = true, renderMode = DetailRenderMode.VertexLit, minWidth = min, maxWidth = max, minHeight = min * .85f, maxHeight = max * 1.1f, noiseSpread = .12f, healthyColor = Color.white, dryColor = Color.white, alignToGround = .8f, positionJitter = 1 };
         int A = T.frei ? 2048 : 1024; d.SetDetailScatterMode(DetailScatterMode.InstanceCountMode); d.SetDetailResolution(A, 16); d.detailPrototypes = new[]

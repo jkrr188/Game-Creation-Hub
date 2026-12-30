@@ -1,0 +1,137 @@
+// Was Pflanzen anders machen als HDRP/Lit: Eckpunkte im Wind, Gras auf dem Gelände, Farbstreuung je Pflanze, weiche Wechsel ohne Kanten.
+// Alle Werte ohne eigenes Materialfeld kommen einmal je Bild aus Laufzeit/Gras.cs. Ohne Gras.cs sind sie 0: Dann steht alles still.
+
+float4 _MxWind;        // xy = Richtung, z = Stärke (0…1), w = Zeit in Sekunden
+float4 _MxGrasFeld;    // xy = Ecke des Geländes, z = 1 / Kantenlänge, w = Punkte der Höhenkarte je Kante
+float4 _MxGrasHub;     // x = tiefster Punkt, y = Höhenspanne, z = Weite der Sicht in Metern, w = Dichte
+float4 _MxGrasDruck;   // xyz = Motorrad, w = Reichweite des Fahrtwinds in Metern (0 = in der Luft)
+float4 _MxGrasStaub;   // rgb = mittlere Farbe der losen Erde, a = wie stark sie auf den Halmen liegt
+float4 _MxGrasTon;     // rgb = mittlere Farbe der gemalten Wiese: Dorthin läuft das Gras in der Ferne, sonst sähe man, wo es aufhört
+TEXTURE2D(_MxGrasHoehe);
+TEXTURE2D(_MxGrasMaskeA); // kurz, hoch, trocken, Kraut
+TEXTURE2D(_MxGrasMaskeB); // Farn, Blüten, Staub, niedergedrückt
+
+// ---------- Farbstreuung ----------
+// Der Ton muss vor der Lichtrechnung in die Grundfarbe, danach wäre das Licht vom Himmel schon mit der alten Farbe verrechnet
+static float3 mxTon = 1;
+float4 MxGrundfarbe() { return float4(_BaseColor.rgb * mxTon, _BaseColor.a); }
+#undef _BaseColor
+#define _BaseColor MxGrundfarbe()
+#define GetSurfaceAndBuiltinData MxLitOberflaeche
+#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
+#undef GetSurfaceAndBuiltinData
+
+float MxZufall(float2 p) { p = frac(p * float2(.1031, .1130)); p += dot(p, p.yx + 33.33); return frac((p.x + p.y) * p.x); }
+
+void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
+{
+#if defined(MX_FERN) && SHADERPASS != SHADERPASS_GBUFFER && defined(VARYINGS_NEED_POSITION_WS)
+    // Ferne Bäume sind drei gekreuzte Karten. Nur die zugewandte ist zu sehen, die anderen lösen sich auf: Sonst sieht man das Kreuz
+    float3 flach = cross(ddx(input.positionRWS), ddy(input.positionRWS));
+    float zu = abs(dot(flach * rsqrt(max(dot(flach, flach), 1e-20)), V));
+    clip(smoothstep(.45, .82, zu) - InterleavedGradientNoise(posInput.positionSS + .5, 0) - .001);
+#endif
+#ifdef VARYINGS_NEED_COLOR
+    mxTon = input.color.rgb;
+#endif
+    MxLitOberflaeche(input, V, posInput, surfaceData, builtinData);
+}
+
+// ---------- Wind ----------
+// Böen laufen als breite Wellen über das Land, jede Pflanze zittert dazu für sich
+float MxBoe(float2 ort)
+{
+    float laengs = dot(ort, _MxWind.xy), quer = dot(ort, float2(-_MxWind.y, _MxWind.x)), t = _MxWind.w;
+    return .55 + .45 * sin(laengs * .055 - t * .8 + 1.4 * sin(quer * .041 + t * .17));
+}
+
+// Zeigt eine Normale vom Betrachter weg, rechnet HDRP im Gegenlicht einen Glanz, der jeden Halm weiß macht. Deshalb schaut jede ein wenig herüber
+float3 MxZugewandt(float3 normal, float3 stelleRel) { float3 schau = -normalize(stelleRel + 1e-4); return normalize(normal + schau * max(0, .32 - dot(normal, schau))); }
+
+#ifdef MX_GRAS
+// ---------- Gras ----------
+// uv1 = Wurzel des Büschels im Feld, uv2 = (Zufall, Art), uv3 = von–bis in Metern: So weit ist dieses Büschel in dieser Stufe zu sehen.
+// Jedes Büschel hat eigene Grenzen, deshalb gibt es nirgends eine Linie, an der die Stufe wechselt
+// Mittlere Farbe der Bilder (linear) und Ton in der Nähe je Art: kurz, hoch, trocken, Kraut, Farn, Blüten
+static const float3 MX_MITTEL[6] = { float3(.077, .092, .018), float3(.104, .126, .031), float3(.213, .146, .075), float3(.150, .150, .036), float3(.064, .105, .012), float3(.120, .130, .025) };
+static const float3 MX_TON[6] = { float3(1.55, 1.48, 1.60), float3(1.40, 1.30, 1.20), float3(1.02, 1.24, .92), float3(1.05, 1.05, 1), float3(1.15, 1.10, 1.10), float3(1.1, 1.1, 1) };
+float MxHoehe(float2 ort)
+{
+    float2 uv = ((ort - _MxGrasFeld.xy) * _MxGrasFeld.z * (_MxGrasFeld.w - 1) + .5) / _MxGrasFeld.w;
+    return _MxGrasHub.x + _MxGrasHub.y * SAMPLE_TEXTURE2D_LOD(_MxGrasHoehe, s_linear_clamp_sampler, uv, 0).r;
+}
+AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)
+{
+    float zufall = input.uv2.x, zufall2 = frac(zufall * 57.31), art = input.uv2.y;
+    float3 wurzelRel = TransformObjectToWorld(float3(input.uv1.x, 0, input.uv1.y)), eckeRel = TransformObjectToWorld(input.positionOS);
+    float3 lokal = eckeRel - wurzelRel;
+    float2 wurzel = GetAbsolutePositionWS(wurzelRel).xz, uv = (wurzel - _MxGrasFeld.xy) * _MxGrasFeld.z;
+    float4 a = SAMPLE_TEXTURE2D_LOD(_MxGrasMaskeA, s_linear_clamp_sampler, uv, 0), b = SAMPLE_TEXTURE2D_LOD(_MxGrasMaskeB, s_linear_clamp_sampler, uv, 0);
+    float dichte = (art < .5 ? a.r : art < 1.5 ? a.g : art < 2.5 ? a.b : art < 3.5 ? a.a : art < 4.5 ? b.r : b.g) * _MxGrasHub.w;
+    float weg = length(wurzelRel.xz), ferne = weg / max(1, _MxGrasHub.z);
+
+    // Größe: am Rand eines Flecks klein, zur Kamera hin weg, in der Ferne dünnt es aus. Weiter weg stehen weniger, dafür etwas größere Büschel
+    float gross = smoothstep(0, .22, dichte - zufall) * (.72 + .56 * zufall2) * smoothstep(.35, 1.1, weg) * saturate(4 * (1 - ferne) - 1.6 * zufall2);
+    gross *= (1 + .45 * saturate(weg / 70)) * step(input.uv3.x, weg) * step(weg, input.uv3.y);
+    if (gross < .08) { input.positionOS = float3(input.uv1.x, -500, input.uv1.y); input.color = 1; return input; } // alle Ecken in einem Punkt: kostet kein Bild
+
+    float druck = b.a, hoch = lokal.y, biegt = hoch * hoch / (.35 + hoch), w = zufall * 6.2832;
+    lokal *= gross;
+    // Niedergedrückt am Bahnrand: flach und wirr
+    lokal.y *= 1 - .68 * druck * (.6 + .4 * zufall2);
+    lokal.xz += float2(cos(w * 5), sin(w * 5)) * (biegt * druck * .75 * gross);
+    // Wind
+    float t = _MxWind.w, kraft = _MxWind.z * MxBoe(wurzel) * (1 + .35 * sin(t * (2.1 + zufall) + w + dot(wurzel, _MxWind.xy) * .7));
+    lokal.xz += (_MxWind.xy * kraft * .55 + float2(sin(t * 5.3 + w), cos(t * 4.7 + w)) * .035 * _MxWind.z) * biegt * gross;
+    lokal.y -= kraft * kraft * .10 * biegt * gross;
+    // Fahrtwind: weicht dem Motorrad aus und duckt sich
+    float2 ab = wurzel - _MxGrasDruck.xz; float nah = saturate(1 - length(ab) / max(.01, _MxGrasDruck.w)); nah *= nah;
+    lokal.xz += ab / max(.2, length(ab)) * (nah * biegt * 1.1 * gross); lokal.y *= 1 - .55 * nah;
+
+    float2 stelle = wurzel + lokal.xz;
+    float3 rel = float3(wurzelRel.x + lokal.x, GetCameraRelativePositionWS(float3(0, MxHoehe(stelle) - .03, 0)).y + lokal.y, wurzelRel.z + lokal.z);
+    input.positionOS = TransformWorldToObject(rel);
+    // Weiches Licht: Halme schauen fast wie der Boden unter ihnen, sonst flimmert die Wiese, und ferne Hänge wären fleckig
+    float3 boden = normalize(float3(MxHoehe(wurzel - float2(1, 0)) - MxHoehe(wurzel + float2(1, 0)), 2, MxHoehe(wurzel - float2(0, 1)) - MxHoehe(wurzel + float2(0, 1))));
+    float3 normal = normalize(lerp(TransformObjectToWorldNormal(input.normalOS), boden, lerp(.72, .97, saturate(ferne * 3))));
+    input.normalOS = TransformWorldToObjectNormal(MxZugewandt(normal, rel));
+
+    float fleck = .5 + .25 * sin(wurzel.x * .083 + 1.3 * sin(wurzel.y * .061)) + .25 * sin(wurzel.y * .117 + 1.7 * sin(wurzel.x * .047));
+    float3 ton = lerp(float3(.80, .96, .72), float3(1.20, 1.08, .84), saturate(fleck * .7 + zufall2 * .3)) * (.86 + .28 * zufall);
+    float staub = b.b * _MxGrasStaub.a * (1 - .45 * saturate(lokal.y * 1.6));
+    int nr = (int)(art + .5); ton *= MX_TON[nr]; ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); ton = lerp(ton, _MxGrasTon.rgb / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne));
+    ton *= lerp(lerp(.42, 1, saturate(ferne * 2.5)), 1, saturate(hoch * gross * 3.2)); // unten im Büschel ist es dunkel
+    input.color = float4(ton, 1);
+    return input;
+}
+
+#else
+// ---------- Bäume, Büsche, Kraut ----------
+AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)
+{
+    float3 fussRel = TransformObjectToWorld(float3(0, 0, 0)), rel = TransformObjectToWorld(input.positionOS);
+    float2 fuss = GetAbsolutePositionWS(fussRel).xz; float zufall = MxZufall(fuss), zufall2 = frac(zufall * 91.7), hoch = max(0, rel.y - fussRel.y), t = _MxWind.w;
+    float boe = MxBoe(fuss), w = zufall * 6.2832;
+    // Der Stamm neigt sich ab der Mitte ein wenig: 20 m Höhe etwa 25 cm in der Böe. Büsche geben im Verhältnis mehr nach
+    float neigt = _MxWind.z * hoch * hoch / (9 + hoch) * .022 * (boe + .45 * sin(t * (.9 + .3 * zufall2) + w));
+    rel.xz += _MxWind.xy * neigt;
+#if defined(_ALPHATEST_ON) && !defined(MX_FERN)
+    // Zweige und Blätter zittern, außen mehr als am Stamm
+    float aussen = saturate(length(rel.xz - fussRel.xz) * .5), p = dot(input.positionOS, float3(2.3, 1.7, 2.9)) + w;
+    float3 zittern = float3(sin(t * 2.7 + p), .6 * sin(t * 3.3 + p * 1.3), cos(t * 2.3 + p));
+    rel += zittern * (.022 * _MxWind.z * (.35 + .65 * boe) * aussen);
+#endif
+    input.positionOS = TransformWorldToObject(rel);
+#ifdef MX_FERN
+    // Die Karte bekommt das Licht eines runden Baums: links und rechts zur Seite, in der Mitte zum Betrachter, oben zum Himmel
+    float2 schau = -normalize(fussRel.xz + 1e-4), seite = (rel.xz - fussRel.xz) / (1.2 + .12 * hoch);
+    float3 rund = normalize(float3(seite * .9 + schau * .75, .45).xzy);
+    input.normalOS = TransformWorldToObjectNormal(rund);
+#elif defined(_ALPHATEST_ON)
+    input.normalOS = TransformWorldToObjectNormal(MxZugewandt(TransformObjectToWorldNormal(input.normalOS), rel));
+#endif
+    float3 ton = lerp(float3(.80, .93, .82), float3(1.16, 1.07, .86), zufall) * (.84 + .32 * zufall2);
+    input.color = float4(_MxGrasHub.w > 0 ? ton : 1, 1);
+    return input;
+}
+#endif
