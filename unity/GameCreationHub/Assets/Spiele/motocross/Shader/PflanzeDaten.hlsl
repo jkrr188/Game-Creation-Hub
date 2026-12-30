@@ -18,11 +18,17 @@ static float3 mxTon = 1;
 float4 MxGrundfarbe() { return float4(_BaseColor.rgb * mxTon, _BaseColor.a); }
 #undef _BaseColor
 #define _BaseColor MxGrundfarbe()
-// Weit weg verwischt die Deckkraft im kleinen Bild: Dünne Zweige und Stämme zerfielen in Punkte. Deshalb wird dort weniger weggeschnitten
+// Schnittkante der Deckkraft als Vielfaches der gebauten. Für Bäume bleibt sie überall gleich: Sie fiel einmal bis 240 m auf ein Drittel, da liefen alle Lücken zwischen den Zweigen zu
 static float mxSchnitt = 1;
 float MxSchnittkante() { return _AlphaCutoff * mxSchnitt; }
 #undef _AlphaCutoff
 #define _AlphaCutoff MxSchnittkante()
+// Nadeln verschwimmen in den kleinen Bildstufen zu Klumpen. Eine Stufe schärfer lesen, das Flimmern glättet die Kantenglättung über die Zeit
+#if defined(MX_KARTE)
+#define _GlobalMipBias (_GlobalMipBias - .4)
+#elif defined(_ALPHATEST_ON) && !defined(MX_GRAS)
+#define _GlobalMipBias (_GlobalMipBias - 1)
+#endif
 #define GetSurfaceAndBuiltinData MxLitOberflaeche
 #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
 #undef GetSurfaceAndBuiltinData
@@ -40,9 +46,14 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
 #ifdef VARYINGS_NEED_COLOR
     mxTon = input.color.rgb;
+#ifdef MX_GRAS
+    // Aus der Nähe ist kein Halm wie der andere, und jeder sechste ist trocken. Streifen quer durchs Bild des Büschels, input.color.a = 1 nur bei grünem Gras
+    float halm = frac(sin(floor(input.texCoord0.x * 260 + 5 * sin(input.texCoord0.y * 37))) * 43758.55), nahe = input.color.a * (1 - saturate((posInput.linearDepth - 5) / 14));
+    mxTon *= lerp(1, .78 + .44 * halm, nahe) * lerp(1, float3(2.2, 1.45, 3), .7 * nahe * step(.83, halm));
 #endif
-#if defined(_ALPHATEST_ON) && !defined(MX_GRAS)
-    mxSchnitt = lerp(1, .35, saturate((posInput.linearDepth - 40) / 200));
+#endif
+#ifdef MX_GRAS
+    mxSchnitt = lerp(1.4, 1, saturate(posInput.linearDepth / 25)); // nah schmalere Halme
 #endif
     MxLitOberflaeche(input, V, posInput, surfaceData, builtinData);
 #if defined(_ALPHATEST_ON) && !defined(MX_GRAS)
@@ -76,7 +87,7 @@ float3 MxZugewandt(float3 normal, float3 stelleRel) { float3 schau = -normalize(
 // Jedes Büschel hat eigene Grenzen, deshalb gibt es nirgends eine Linie, an der die Stufe wechselt
 // Mittlere Farbe der Bilder (linear) und Ton in der Nähe je Art: kurz, hoch, trocken, Kraut, Farn, Blüten
 static const float3 MX_MITTEL[6] = { float3(.077, .092, .018), float3(.104, .126, .031), float3(.213, .146, .075), float3(.150, .150, .036), float3(.064, .105, .012), float3(.120, .130, .025) };
-static const float3 MX_TON[6] = { float3(1.55, 1.48, 1.60), float3(1.40, 1.30, 1.20), float3(1.02, 1.24, .92), float3(1.05, 1.05, 1), float3(1.15, 1.10, 1.10), float3(1.1, 1.1, 1) };
+static const float3 MX_TON[6] = { float3(1.18, 1.10, 1.75), float3(1.00, .90, 1.25), float3(1.02, 1.18, .95), float3(1.05, 1.05, 1), float3(1.15, 1.10, 1.10), float3(1.1, 1.1, 1) };
 float MxHoehe(float2 ort)
 {
     float2 uv = ((ort - _MxGrasFeld.xy) * _MxGrasFeld.z * (_MxGrasFeld.w - 1) + .5) / _MxGrasFeld.w;
@@ -127,8 +138,11 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float3 ton = lerp(float3(.80, .96, .72), float3(1.20, 1.08, .84), saturate(fleck * .7 + zufall2 * .3)) * (.86 + .28 * zufall);
     float staub = b.b * _MxGrasStaub.a * (1 - .45 * saturate(lokal.y * 1.6));
     int nr = min(5, (int)(art + .5)); if (liegt) { ton = lerp(1, ton, .5); staub = 0; } else ton *= MX_TON[nr]; ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); if (!liegt) ton = lerp(ton, _MxGrasTon.rgb * lerp(float3(.90, .97, .90), float3(1.42, 1.14, .92), saturate(a.b * 1.2)) * (.88 + .24 * fleck) / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne));
-    if (!liegt) ton *= lerp(lerp(.42, 1, saturate(ferne * 2.5)), 1, saturate(hoch * gross * 3.2)); // unten im Büschel ist es dunkel
-    input.color = float4(ton, 1);
+    if (!liegt) {
+        float oben = saturate(hoch * gross * 2.6), nahe = 1 - saturate(ferne * 2.5);
+        ton *= lerp(1, lerp(.30, 1.12 + .16 * saturate(hoch * gross * 2.6 - 1), oben), nahe); // Fuß dunkel, Spitzen hell
+    }
+    input.color = float4(ton, !liegt && nr < 2 ? 1 : 0);
     return input;
 }
 
@@ -168,6 +182,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     hoch = max(0, rel.y - fussRel.y); rel.xz += _MxWind.xy * (_MxWind.z * hoch * hoch / (9 + hoch) * .022 * (boe + .45 * sin(t * (.9 + .3 * zufall2) + w)));
     input.uv0.xy += float2(fmod(ansicht, 4) * .25, ansicht > 3.5 ? -.5 : 0);
 #endif
+    float3 ort = input.positionOS;
     input.positionOS = TransformWorldToObject(rel);
 #if defined(MX_FERN) || defined(MX_KARTE)
     // Die Karte bekommt das Licht eines runden Baums: links und rechts zur Seite, in der Mitte zum Betrachter, oben zum Himmel
@@ -177,7 +192,12 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
 #elif defined(_ALPHATEST_ON)
     input.normalOS = TransformWorldToObjectNormal(MxZugewandt(TransformObjectToWorldNormal(input.normalOS), rel));
 #endif
-    float3 ton = lerp(float3(.76, .90, .82), float3(1.22, 1.08, .82), zufall) * (.78 + .42 * zufall2);
+    float3 ton = lerp(float3(.82, .93, 1.02), float3(1.17, 1.05, .86), zufall) * (.78 + .42 * zufall2);
+#if defined(_ALPHATEST_ON) && !defined(MX_FERN) && !defined(MX_KARTE)
+    // Innen in der Krone ist es dunkel, und kein Zweig ist so hell wie der nächste: Sonst wird der Baum in der Mitte der Entfernung eine grüne Fläche. Büsche und Kraut sind dafür zu klein
+    float3 k = ort * 1.9 + zufall * 17; float zweig = sin(k.x + 1.7 * sin(k.y * 1.3)) * sin(k.z * 1.1 + 1.3 * sin(k.x * .7)) + .6 * sin(k.y * 2.7 + 2 * sin(k.z)), gross = smoothstep(2.5, 6, ort.y);
+    ton *= lerp(1, lerp(.58, 1.05, smoothstep(0, 1.9, length(ort.xz))) * (1 + .26 * zweig), gross);
+#endif
     input.color = float4(_MxGrasHub.w > 0 ? ton : 1, 1);
     return input;
 }

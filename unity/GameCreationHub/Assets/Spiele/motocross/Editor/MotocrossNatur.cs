@@ -12,7 +12,7 @@ public static class MotocrossNatur
     const string M = MotocrossBau.Spiel + "/Material/Modelle/", BODEN = MotocrossBau.Spiel + "/Material/Boden"; static string Aus => MotocrossBau.Aus + "/Natur";
     static readonly string[] BAEUME = { "fichte_a", "fichte_b", "fichte_jung_a", "fichte_jung_c" };
     // Meter je Detailstufe. Die feinste Stufe der eigenen Fichten hat 57.000 Dreiecke, die zweite 15.000
-    static readonly float[] HEIDE_ALT = { 7, 22, 80, 900 }, HEIDE_JUNG = { 6, 18, 60, 500 };
+    static readonly float[] HEIDE_ALT = { 7, 30, 95, 900 }, HEIDE_JUNG = { 6, 18, 60, 500 };
     public static Stoffe.Satz Boden(string id) => Stoffe.Boden(BODEN, id);
 
     /// Fichtenrinde, auch für Rundholz

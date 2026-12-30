@@ -30,7 +30,7 @@ public static class MotocrossGras
         new() { rep = "rep:farn", art = Graskarte.Art.Farn, groesse = 1.35f, schatten = 4, ton = Color.white, stufen = new[] { S(2, 8.5f, .9f), S(3, 70, .7f, 1.15f) } },
         new() { rep = "rep:loewenzahn", art = Graskarte.Art.Bluete, groesse = 1.1f, ton = Color.white, stufen = new[] { S(2, 7, .6f), S(3, 26, .6f) } },
     };
-    const float GLANZ = .38f, DURCHLICHT = .6f;
+    const float GLANZ = .38f, DURCHLICHT = .4f;
 
     // ---------- Shader mit Wind ----------
     static bool? geht;
@@ -44,11 +44,19 @@ public static class MotocrossGras
             geht = gut; return gut;
         }
     }
+    /// Nadeln sind dunkel und fast grau: Fichte linear etwa .040/.060/.025, Kiefer .062/.076/.037. Die Bilder sind doppelt so hell und haben nur ein Fünftel Blau (gemessen: Fichte .055/.086/.017, Kiefer .082/.095/.035,
+    /// eigene Fichten der Heide .079/.104/.030). Der Ton gleicht genau das aus und ersetzt den der Vorlage. Durchlicht haben Nadeln keins: Es malte den ganzen Baum gelbgrün, und mit Durchlicht rechnet HDRP grauen Glanz dazu
+    static Color? Nadelton(Material m)
+    {
+        string bild = m.HasProperty("_BaseColorMap") && m.GetTexture("_BaseColorMap") is { } t ? t.name : ""; bool karte = bild.EndsWith("_karte"); if (!bild.Contains("kiefer") && !bild.Contains("fichte") || !karte && !bild.Contains("zweige")) return null;
+        if (karte) return Color.white; // schon beim Fotografieren gefärbt, dort bleibt der Stamm braun (unity/werkzeuge/baumkarten/backe.cjs)
+        return bild.Contains("kiefer") ? new(.76f, .80f, 1.05f) : bild.Contains("_farbe") ? new(.70f, .70f, 1.08f) : new(.74f, .70f, 1.45f);
+    }
     /// Kopie eines fertigen Lit-Materials für Motocross/Pflanze. HDRP prüft nur seine eigenen Shader, deshalb erst als Lit fertig machen, dann wechseln
     public static Material Windig(Material alt, string art = null)
     {
         if (!Geht || !alt || alt.shader.name != "HDRP/Lit") return alt; string name = alt.name + (art == null ? "_wind" : "_" + art.ToLowerInvariant()); if (Stoffe.Gibt(name)) return Stoffe.Hol(name);
-        var m = Stoffe.Neu(name, "HDRP/Lit"); m.CopyPropertiesFromMaterial(alt); m.SetFloat("_SupportDecals", 0); if (art == "MX_GRAS") m.SetFloat("_TransmissionMask", DURCHLICHT); Stoffe.Fertig(m); m.enableInstancing = true;
+        var m = Stoffe.Neu(name, "HDRP/Lit"); m.CopyPropertiesFromMaterial(alt); m.SetFloat("_SupportDecals", 0); if (Nadelton(alt) is { } nadel) { m.SetColor("_BaseColor", nadel); m.SetFloat("_TransmissionEnable", 0); m.SetFloat("_MaterialID", 1); } if (art == "MX_GRAS") m.SetFloat("_TransmissionMask", DURCHLICHT); Stoffe.Fertig(m); m.enableInstancing = true;
         var schluessel = m.shaderKeywords; int reihe = m.renderQueue; string marke = m.GetTag("RenderType", false); m.shader = Shader.Find("Motocross/Pflanze"); m.shaderKeywords = art == null ? schluessel : schluessel.Append(art).ToArray(); m.renderQueue = reihe; if (marke != "") m.SetOverrideTag("RenderType", marke);
         EditorUtility.SetDirty(m); return m;
     }
@@ -129,6 +137,9 @@ public static class MotocrossGras
     static Texture2D Bild(string name, int n, TextureFormat f) => new(n, n, f, false, true) { name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, anisoLevel = 0 };
 
     /// Mittlere Farbe einer Bodenschicht samt Ton (linear). Ändert jemand den Boden, zieht das ferne Gras von selbst mit
+    /// Trockenes Gras hellt der Shader fern noch auf (× 1,42 / 1,14 / 0,92). In der Grube ist alles trocken, also hier herausgerechnet: Sonst standen dort gelbe Flecken mit
+    /// scharfem Umriss auf dem roten Boden. Ein Viertel heller als der Boden bleibt es, mit einem Hauch Stroh
+    static Color FernTrocken(Color b) => new(b.r * 1.25f / 1.42f, b.g * 1.35f / 1.14f, b.b * 1.25f / .92f);
     static Color Mittel(TerrainLayer l)
     {
         string p = AssetDatabase.GetAssetPath(l.diffuseTexture); if (string.IsNullOrEmpty(p) || !System.IO.File.Exists(p)) return new(.18f, .20f, .062f); var b = Stoffe.Pixel(p, out _, out _); double r = 0, g = 0, c = 0; int n = 0;
@@ -178,7 +189,7 @@ public static class MotocrossGras
         var th = Bild("Grashöhe", f, TextureFormat.R16); th.SetPixelData(hoch, 0); th.Apply(false); var ta = Bild("Gras A", karte.n, TextureFormat.RGBA32); ta.SetPixels32(karte.a); ta.Apply(false); var tb = Bild("Gras B", karte.n, TextureFormat.RGBA32); tb.SetPixels32(karte.b); tb.Apply(false); var tc = Bild("Gras C", karte.n, TextureFormat.RG16); tc.SetPixelData(karte.c, 0); tc.Apply(false);
         g.hoehe = Merke(th, datei, ref da); g.maskeA = Merke(ta, datei, ref da); g.maskeB = Merke(tb, datei, ref da); g.maskeC = Merke(tc, datei, ref da); foreach (var t in new[] { th, ta, tb, tc }) Sperre(t); g.feld = new(T.x0, T.z0, T.weit, f); g.hub = new(lo, hi - lo); (g.zahl, g.waechst, g.unten, g.oben) = karte.Felder(T, Gras.KLEIN);
         // Die Ferne läuft in die Farbe der ersten Bodenschicht (Wiese, Moos), der Staub hat die der zweiten (lose Erde)
-        if (grund is { Length: > 1 }) { g.fern = Mittel(grund[0]); g.staub = Mittel(grund[1]); g.staub.a = T.vorlage.kern is Waldkern ? .75f : .65f; } else if (T.vorlage.kern is Grubenkern) { g.staub = new(.42f, .19f, .10f, .75f); g.fern = new(.36f, .19f, .11f); }
+        if (grund is { Length: > 1 }) { g.fern = Mittel(grund[0]); g.staub = Mittel(grund[1]); g.staub.a = T.vorlage.kern is Waldkern ? .75f : .65f; } else if (T.vorlage.kern is Grubenkern) { g.staub = new(.42f, .19f, .10f, .75f); g.fern = AssetDatabase.LoadAssetAtPath<TerrainLayer>(MotocrossBau.Aus + "/grund.terrainlayer") is { } roter ? FernTrocken(Mittel(roter)) : new(.12f, .07f, .05f); }
         int alle = 0; foreach (byte w in g.waechst) alle |= w; g.schichten = SORTEN.Where(s => (alle >> (int)s.art & 1) != 0).SelectMany((s, i) => Schichten(s, 900 + i * 100)).Concat((alle >> (int)Graskarte.Art.Streu) != 0 ? Waldboden() : Enumerable.Empty<Gras.Schicht>()).ToArray();
         Debug.Log($"NATUR Gras: {g.schichten.Length} Netze, {g.schichten.Sum(s => s.netz.vertexCount) / 1000} Tsd. Ecken, {string.Join(", ", g.schichten.Select(s => $"{s.netz.name} {s.netz.GetIndexCount(0) / 3}"))}, {uhr.Elapsed.TotalSeconds:0.0} s");
     }

@@ -4,8 +4,8 @@ import numpy as np, pickle, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 B=pickle.load(open('back.pkl','rb')); K=B['K']; voll,pp,nn,mm,tt,bb,teil,hn,hao,hid,R=[B[k] for k in('voll','pp','nn','mm','tt','bb','teil','hn','hao','hid','R')]; NAMEN=B['NAMEN']
-BLAU,OCKER,HELL,DUNKEL=[np.array(c)/255 for c in((22,72,165),(245,178,24),(226,228,230),(25,27,32))]
-GRAU=np.array([58,61,68])/255; ERDE=np.array([104,76,52])/255
+BLAU,OCKER,HELL,DUNKEL=[np.array(c)/255 for c in((20,60,136),(228,164,32),(212,210,202),(25,27,32))]
+GRAU=np.array([58,61,68])/255; ERDE=np.array([104,76,52])/255; STAUB=np.array([128,102,74])/255
 AUS=sys.argv[1] if len(sys.argv)>1 else '.'; FELD=SPIEL+'Laufzeit/Feld.cs'
 def st(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 _r=np.random.default_rng(5); _V=_r.random((48,48,48)).astype(np.float32)
@@ -106,18 +106,25 @@ def male(nummer='7',blau=None,ocker=None):
     a=druck(schrift('MXM',200),-hx,hz_*-1.,-.012,.030,.030)*(hy>mitte+.008); leg(m,ZAHL,a); H[m]+=.0006*a[m]
     cu=m&(hz_<-.085); leg(cu,DUNKEL); G[cu]=.3; H[cu]+=.0007*np.sin(hz_[cu]*2*np.pi/.0052); la=m&(np.abs(hz_+.098)<.0105)&(hy>-.002); leg(la,DUNKEL*1.5); H[la]+=.0014; a=m&(np.abs(hz_+.098)<.007)&(hx>-.006)&(hx<.020)&(hy>.01); leg(a,OCKER); S[m]=.16+.18*pal[m]
     # ---- Stiefel ----
-    m=teil==NAMEN.index('stiefel'); fx,fy,fz=mm.T; F={'leder':(HELL*.90,.34,0),'schale':(BLAU,.48,0),'wade':(DUNKEL,.5,0),'gummi':(np.array([.05,.05,.055]),.28,0),'kappe':(HELL*.86,.42,0),'sohle':(np.array([.045,.045,.048]),.25,0),'riemen':(DUNKEL,.5,0),'schnalle':(np.array([.62,.63,.65]),.70,1),'bund':(np.array([.06,.06,.065]),.2,0)}
+    m=teil==NAMEN.index('stiefel'); fx,fy,fz=mm.T; F={'leder':(HELL*[.74,.72,.68],.30,0),'schale':(BLAU,.48,0),'wade':(DUNKEL,.5,0),'gummi':(np.array([.05,.05,.055]),.28,0),'kappe':(DUNKEL*1.7,.34,0),'sohle':(np.array([.045,.045,.048]),.25,0),'riemen':(DUNKEL,.5,0),'schnalle':(np.array([.62,.63,.65]),.70,1),'bund':(np.array([.06,.06,.065]),.2,0)}
     for k,(c,gl,me) in F.items(): q=m&(hid=='stiefel_'+k); C[q]=c; G[q]=gl; M[q]=me
     le=m&(hid=='stiefel_leder'); H[le]+=.0005*(rausch(mm,.003,2)[le]-.5); band=le&(np.abs(fy-.300)<.009); C[band]=OCKER; a=druck(schrift('MXM',200),fz*np.sign(fx+1e-6),fy,-.012,.262,.05); leg(le&(np.abs(fx)>.03),DUNKEL,a)
     a=druck(schrift('KICK',200),fy,fx,.215,0,.13); leg(m&(hid=='stiefel_schale')&(fz>.02),ZAHL,a); schramme=(rausch(mm*[1,1,.25],.006,3)>.66)&m&~le; C[schramme]=C[schramme]*.75+.12; G[schramme]-=.12
-    S[m]=(.34+.66*st(.24,.0,fy)**1.3)[m]
+    # Schuh: Rippen auf der Zehenkappe, dunkler Rahmen über der Sohle, Knickfalten auf dem Spann, eingetrocknete Erde vom letzten Lauf
+    ka=m&(hid=='stiefel_kappe'); H[ka]+=.0009*st(-.2,.5,np.sin(fz[ka]*2*np.pi/.011)); rahm=le&(fy<.046); leg(rahm,DUNKEL*1.4); spann=le&(fz>.0)&(fy<.20)&(fy>.05); kn=np.sin((fz-fy*.7)*2*np.pi/.017+2.5*rausch(mm,.03,2)); H[spann]-=.0011*st(.45,1,kn[spann]); C[spann]*=(1-.30*st(.45,1,kn[spann]))[:,None]
+    hinten=le&(fz<-.035)&(fy>.05); leg(hinten,DUNKEL*1.5,st(-.035,-.041,fz)) # Fersenteil: von hinten kein weißer Block
+    w_=rausch(mm+4,.035,4); alt_=np.clip(st(.22,.0,fy)*.62+(w_-.52)*1.3,0,.80)*(m&(hid!='stiefel_schnalle')); C[:]=C*(1-alt_[:,None])+STAUB*(.72+.5*rausch(mm,.008,2)[:,None])*alt_[:,None]; G[:]=G*(1-alt_)+.08*alt_
+    S[m]=(.42+.58*st(.30,.03,fy))[m]
     m=teil==NAMEN.index('stuetze'); C[m]=DUNKEL*1.2; G[m]=.45; k=m&(nn[:,1]>.6); leg(k,GRAU); tr=m&(np.abs(np.abs(x)-.075)<.010); leg(tr,OCKER); S[m]=.12
+    global UNTERARM; UNTERARM=st(.24,.42,tl)*arm
     return C,G,M,H,S
 def bild(a,kan):
     o=np.zeros((K,K,kan),np.float32); o[voll]=a.reshape(len(a),-1); i=distance_transform_edt(~voll,return_distances=False,return_indices=True); return o[i[0],i[1]]
 def fertig(C):
     # Tuch bleicht auf den Kanten aus, in Falten sitzt Staub. Beides nur ein Hauch
-    fl=rausch(mm,.05,3)[:,None]; tief_=np.clip((.75-hao)/.5,0,1)[:,None]; C=C*(.90+.16*fl); C=C*(1-.22*tief_)+ERDE*.8*.22*tief_; return np.clip(C,0,1)
+    fl=rausch(mm,.05,3)[:,None]; tief_=np.clip((.75-hao)/.5,0,1)[:,None]; C=C*(.90+.16*fl); C=C*(1-.22*tief_)+ERDE*.8*.22*tief_
+    # getragen: grauer Staubschleier auf Stoff und Handschuhen, am Unterarm und Knie dichter
+    s_=(np.isin(teil,[NAMEN.index(k) for k in('trikot','hose','handschuh')])*(.05+.34*np.clip(rausch(mm+11,.10,4)-.38,0,1)+UNTERARM*.55*np.clip(rausch(mm+2,.045,4)-.36,0,1)))[:,None]; C=C*(1-s_)+STAUB*s_; return np.clip(C,0,1)
 def sichern(a,datei,g,q=90):
     im=Image.fromarray((np.clip(a[::-1],0,1)*255+.5).astype(np.uint8)); 
     if im.width!=g: im=im.resize((g,g),Image.LANCZOS)
