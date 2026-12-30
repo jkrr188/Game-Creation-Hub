@@ -172,7 +172,7 @@ public static class MotocrossOrt
     /// Gebrochener Fels mit Rissen, darüber die Farblagen der Wand: 9 × 9 m, in beide Richtungen nahtlos. Die Lagen folgen den Kanten im Fels, sonst sähen sie aus wie aufgemalt
     static Material Wandstoff()
     {
-        const int G = 2048; string z = MotocrossBau.Aus + "/Texturen/wandfels_", id = "felswand_rot", q = $"{RepertoireKatalog.Ordner("rep:felswand_rot")}/{id}_";
+        const int G = 2048; string z = MotocrossBau.Aus + "/Texturen/wandfels2_", id = "felswand_rot", q = $"{RepertoireKatalog.Ordner("rep:felswand_rot")}/{id}_";
         void Bild(string datei, bool linear, System.Func<Color32[]> machen) { if (File.Exists(z + datei)) return; var t = new Texture2D(G, G, TextureFormat.RGBA32, false, linear); t.SetPixels32(machen()); File.WriteAllBytes(z + datei, t.EncodeToPNG()); Object.DestroyImmediate(t); AssetDatabase.ImportAsset(z + datei); }
         static Color32[] Klein(Color32[] p, int w, int h) { var o = new Color32[G * G]; for (int y = 0; y < G; y++) for (int x = 0; x < G; x++) o[y * G + x] = p[(int)((long)y * h / G) * w + (int)((long)x * w / G)]; return o; }
         Color32[] Lies(string art) { var p = Stoffe.Pixel(q + art, out int w, out int h); return Klein(p, w, h); }
@@ -182,8 +182,9 @@ public static class MotocrossOrt
             float mittel = (float)(hell / c.Length), dm = (float)(tief / c.Length), streu = Mathf.Max(.01f, Mathf.Sqrt((float)(quadrat / c.Length) - dm * dm));
             for (int y = 0; y < G; y++) for (int x = 0; x < G; x++)
             {
-                var p = c[y * G + x]; float u = x / (float)G * Mathf.PI * 2, L = Mathf.Max(.02f, (p.r + p.g + p.b) / 765f), hoch = y / (float)G * MotocrossWand.KACHEL + .12f * Mathf.Sin(u * 2 + 1) + .06f * Mathf.Sin(u * 5) + (d[y * G + x].r / 255f - dm) / streu * .16f;
-                var ton = MotocrossWand.Lage(hoch).farbe; float grau = (ton.r + ton.g + ton.b) / 3, k = Mathf.Pow(Mathf.Clamp(L / mittel, .25f, 1.9f), 1.15f); ton = Color.Lerp(ton, new Color(grau, grau, grau), .28f) * (k * .72f); float e = mittel / L * k * .30f / 255; ton += new Color(p.r * e * 1.35f, p.g * e * 1.02f, p.b * e * .84f); ton.a = 1; c[y * G + x] = ton;
+                var p = c[y * G + x]; float u = x / (float)G * Mathf.PI * 2, L = Mathf.Max(.02f, (p.r + p.g + p.b) / 765f), hoch = y / (float)G * MotocrossWand.KACHEL + .26f * Mathf.Sin(u + 2) + .14f * Mathf.Sin(u * 2 + 1) + .07f * Mathf.Sin(u * 5) + (d[y * G + x].r / 255f - dm) / streu * .16f;
+                var ton = MotocrossWand.Lage(hoch).farbe; float grau = (ton.r + ton.g + ton.b) / 3, k = Mathf.Pow(Mathf.Clamp(L / mittel, .25f, 1.9f), 1.15f); float v = y / (float)G * Mathf.PI * 2, deck = .38f + .22f * Mathf.Sin(u + v * 2) + .18f * Mathf.Sin(u * 3 - v + 2); // Lagen verlaufen und verschwinden stellenweise unter Staub, sonst Zebrastreifen
+                ton = Color.Lerp(ton, new Color(.55f, .29f, .19f), Mathf.Clamp01(deck)); ton = Color.Lerp(ton, new Color(grau, grau, grau), .22f) * (k * .72f); float e = mittel / L * k * .30f / 255; ton += new Color(p.r * e * 1.35f, p.g * e * 1.02f, p.b * e * .84f); ton.a = 1; c[y * G + x] = ton;
             }
             return c;
         });

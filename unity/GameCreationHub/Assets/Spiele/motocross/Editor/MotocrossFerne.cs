@@ -10,7 +10,7 @@ public static class MotocrossFerne
 {
     // ---------- Zahlen zum Nachstellen ----------
     /// Nach jeder Änderung an Form oder Farbe erhöhen: Die Bilder liegen fertig in Erzeugt und werden sonst nicht neu gerechnet
-    const int STAND = 10;
+    const int STAND = 11;
     public const int BREIT = 8192, HOCH = 512, SPALTEN = 1536, ZEILEN = 28;
     /// Ringe vom Tal nach außen, jeder ein Netz und ein Bild
     public static readonly float[] RINGE = { 1760, 2450, 3450, 4900 };
@@ -208,15 +208,16 @@ public static class MotocrossFerne
         float steil = Mathf.Sqrt(gx * gx + gz * gz), gross = Fbm(x / 620, z / 620, l.saat + 70, 3), fleck = Bewuchs.Rausch(x / 95, z / 95, l.saat + 74), fein = Bewuchs.Rausch(x / 21, z / 21, l.saat + 75), korn = Bewuchs.Rausch(x / 5.5f, z / 5.5f, l.saat + 76);
         float bach = Weich(3.6f, 6.4f, Lies(rinne, x, z)), halde = Lies(schutt, x, z); var c = Misch(l.wiese, l.matte, Weich(.3f, .8f, h / Mathf.Max(60, l.waldgrenze)) + (fleck - .5f)); wald = 0;
         c = c * (.80f + .40f * fein); float tief = l.waldgrenze > 0 ? 1 - Weich(.45f, 1, h / l.waldgrenze) : 0; // unten hält der Wald den Hang, oben liegt der Fels frei
-        float fels = Weich(.78f, 1.08f, steil - .34f * tief + (fein - .5f) * .35f + (korn - .5f) * .2f), band = Bewuchs.Rausch((h + 26 * gross) / 9, gross * 3 + fleck * .5f, l.saat + 77);
-        var stein = Mal(l.fels * (.62f + .42f * band + .36f * fein), new(1, 1 + .06f * (fleck - .5f), 1 + .16f * (fleck - .5f)));
+        float fels = Weich(.78f, 1.08f, steil - .55f * tief + (fein - .5f) * .35f + (korn - .5f) * .2f), band = Bewuchs.Rausch((h + 26 * gross) / 9, gross * 3 + fleck * .5f, l.saat + 77);
+        var stein = Mal(l.fels * (.62f + .42f * band + .36f * fein), new(1, 1 + .06f * (fleck - .5f), 1 + .16f * (fleck - .5f))); stein = Misch(stein, Mal(stein, new(.50f, .56f, .42f)), tief); // im Wald bemoost und im Schatten der Bäume, kein weißer Fleck
         if (l.waldgrenze > 0)
         {
-            fels = Mathf.Max(fels, Weich(.8f, 1.35f, h / l.waldgrenze - .9f + 1.0f * (fleck - .5f) + .5f * (fein - .5f) + steil * .35f) * .9f);
+            fels = Mathf.Max(fels, Weich(.8f, 1.75f, h / l.waldgrenze - .9f + 1.0f * (fleck - .5f) + .5f * (fein - .5f) + steil * .35f) * .9f);
             c = Misch(c, l.geroell * (.72f + .5f * korn), Mathf.Max(halde * Weich(.38f, .75f, h / l.waldgrenze) * 1.3f, bach * .55f * Weich(.25f, .5f, steil))); c = Misch(c, stein, fels);
             // Wald: bis zur Grenze, in den Rinnen durch Lawinen und Bäche unterbrochen, dazwischen Almen
             float grenze = l.waldgrenze * (.80f + .55f * (gross - .5f) + .35f * (fleck - .5f)) - bach * 150;
-            wald = (1 - Weich(grenze - 45, grenze + 35, h + 40 * (korn - .5f))) * (1 - Weich(1.05f, 1.45f, steil - .45f * tief)); wald *= Weich(.36f, .43f, gross * .55f + fleck * .35f + .10f * fein + steil * .16f); wald *= 1 - .8f * Weich(.7f, 1, halde) * Weich(.45f, .7f, h / l.waldgrenze);
+            float saum = 1 - Weich(grenze * .72f, grenze * 1.30f, h); c = Misch(c, l.wald * 2.6f, .75f * Weich(0, .35f, saum) * (1 - .8f * fels)); // Latschen und Gebüsch zwischen den letzten Bäumen
+            wald = saum * (1 - Weich(1.05f, 1.45f, steil - .45f * tief)); wald *= Weich(.36f, .43f, gross * .55f + fleck * .35f + .10f * fein + steil * .16f); wald *= 1 - .8f * Weich(.7f, 1, halde) * Weich(.45f, .7f, h / l.waldgrenze);
         }
         else
         {
@@ -227,6 +228,7 @@ public static class MotocrossFerne
         {   // Kronen: jeder Baum eine Kuppel, dunkel dazwischen
             const float B = 8.5f; int i0 = Mathf.FloorToInt(x / B), j0 = Mathf.FloorToInt(z / B); float nah = 9, kx = 0, kz = 0, eigen = 0;
             for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { float px = x / B - i0 - a - Bewuchs.Zahl(i0 + a, j0 + b, 401), pz = z / B - j0 - b - Bewuchs.Zahl(i0 + a, j0 + b, 402), d = px * px + pz * pz; if (d < nah) { nah = d; kx = px; kz = pz; eigen = Bewuchs.Zahl(i0 + a, j0 + b, 403); } }
+            wald = Weich(eigen * .8f, eigen * .8f + .2f, wald); // nach oben hin löst sich der Wald in einzelne Bäume auf
             nah = Mathf.Sqrt(nah); var krone = Eins(new(n.x + kx * 1.5f, n.y, n.z + kz * 1.5f)); n = Eins(Misch(n, krone, wald * .9f)); c = Misch(c, l.wald * ((.55f + .9f * eigen) * (1.25f - .95f * Mathf.Min(1, nah * 1.25f))), wald);
         }
         if (h > l.schnee * .62f) c = Misch(c, new(.72f, .75f, .80f), Weich(l.schnee - 130, l.schnee + 110, h + 260 * (fleck - .5f) + 90 * (fein - .5f) + 120 * bach) * (1 - Weich(.62f, .95f, steil + .3f * (korn - .5f))) * .92f);
