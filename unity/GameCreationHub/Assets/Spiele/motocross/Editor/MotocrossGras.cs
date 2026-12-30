@@ -50,7 +50,7 @@ public static class MotocrossGras
     {
         string bild = m.HasProperty("_BaseColorMap") && m.GetTexture("_BaseColorMap") is { } t ? t.name : ""; bool karte = bild.EndsWith("_karte"); if (!bild.Contains("kiefer") && !bild.Contains("fichte") || !karte && !bild.Contains("zweige")) return null;
         if (karte) return Color.white; // schon beim Fotografieren gefärbt, dort bleibt der Stamm braun (unity/werkzeuge/baumkarten/backe.cjs)
-        return bild.Contains("kiefer") ? new(.76f, .80f, 1.05f) : bild.Contains("_farbe") ? new(.70f, .70f, 1.08f) : new(.74f, .70f, 1.45f);
+        return (bild.Contains("kiefer") ? new Color(.76f, .80f, 1.05f) : bild.Contains("_farbe") ? new Color(.70f, .70f, 1.08f) : new Color(.74f, .70f, 1.45f)).gamma; // linear gerechnet, Unity rechnet Materialfarben selbst um: ohne .gamma wurden nahe Fichten blauschwarz
     }
     /// Kopie eines fertigen Lit-Materials für Motocross/Pflanze. HDRP prüft nur seine eigenen Shader, deshalb erst als Lit fertig machen, dann wechseln
     public static Material Windig(Material alt, string art = null)
