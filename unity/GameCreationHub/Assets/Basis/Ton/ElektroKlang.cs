@@ -11,7 +11,7 @@ namespace Basis.Ton
         public const float Hoechst = 14000f;
         readonly float rate, k1, kKette;
         volatile float zielDreh, zielGas;
-        float dreh, gas, last, p1, p2, p3, p4, pKette, tief, kette, schweb;
+        float dreh, gas, last, p1, p2, p3, p4, pKette, pTakt, pSeite, tief, kette, schweb, wander;
         uint zufall;
 
         public ElektroKlang(int abtastrate, int saat = 1)
@@ -35,12 +35,16 @@ namespace Basis.Ton
                 zufall ^= zufall << 13; zufall ^= zufall >> 17; zufall ^= zufall << 5; float r = (int)zufall * (1f / 2147483648f);
                 float da = Anteil(dreh * 14f), hz = 60f + 1500f * dreh;
                 // Wicklung und Zahnräder liegen knapp neben ganzen Vielfachen, dadurch schwebt der Ton leicht
-                schweb = Sin(ref p4, 5.3f / rate) * .12f;
+                // Kein fester Takt: Last und Kettenzug schwanken zufällig, sonst leiert es
+                wander += (r * 9f - wander) * 40f / rate; schweb = wander * .5f;
+                hz *= 1f + wander * .006f;
                 float ton = Sin(ref p1, hz / rate) * (.30f + .35f * last) + Sin(ref p2, hz * 2.013f / rate) * (.10f + .26f * last) + Sin(ref p3, hz * 3.52f / rate) * (.05f + .13f * last) * (1f - .5f * dreh);
                 // Kette: raues Rasseln im Takt der Glieder
                 float glied = Sin(ref pKette, (25f + 420f * dreh) / rate); kette += (r - kette) * kKette;
                 float rau = kette * (.35f + .65f * (glied > 0 ? glied : 0f)) * (.25f + .55f * dreh);
-                float x = (ton * (1f + schweb) * (.35f + .65f * last) + rau) * da;
+                // Umrichter: dünnes Pfeifen, das mit der Drehzahl steigt und beim Stromgeben hervortritt, dazu ein zweiter Ton knapp daneben
+                float pfeif = (Sin(ref p4, (2350f + 2900f * dreh) / rate) + .6f * Sin(ref pSeite, (2350f + 2900f * dreh + 2f * hz) / rate)) * (.020f + .085f * last) * (.4f + .6f * dreh);
+                float x = (ton * (1f + schweb) * (.35f + .65f * last) + rau + pfeif) * da + Sin(ref pTakt, 100f / rate) * .012f * (1f - da);
                 // warmes Knurren, wenn viel Strom fließt
                 tief += (x - tief) * .11f * 48000f / rate; x = x * .62f + tief * (.5f + .6f * last);
                 daten[i] = x / (1f + (x < 0f ? -x : x) * .6f) * .62f;

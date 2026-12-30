@@ -32,6 +32,7 @@ namespace Basis.Ton
         long stellung;                       // Drehzahl (32 Bit) + Gas (16) + Last (16) in einem Wort, damit nie halb Altes gelesen wird
         int schaltWunsch, schaltGesehen;
         volatile bool an = true;
+        volatile float auspuffArt;           // −1 langer Dämpfer … 1 offen
 
         // ---- geglättete Werte ----
         float drehzahl, gas, last, pegel;
@@ -63,6 +64,10 @@ namespace Basis.Ton
         // ---- Mischung: Ziel aus der Regelung, je Abtastwert nachgezogen (sonst hört man die Stufen) ----
         float mAnsaug, zAnsaug, mSchub, zSchub, mTreib = 1f, zTreib = 1f, mMechanik, zMechanik, mPfeif, zPfeif;
 
+        // ---- Charakter des Motors, einmal je Bauart ----
+        readonly float hellFaktor, roh, bassAnteil, ausgleich;
+        float mBlech = 0.6f, mPrassel = 1f, knallMal = 1f, bass1, bass2; readonly float kBass;
+
         uint zufall;
 
         /// <summary>Leerlaufdrehzahl dieses Motors (1/min).</summary>
@@ -86,13 +91,18 @@ namespace Basis.Ton
             bauchigkeit = Klemme((hubraum - 250f) / 200f, 0f, 1f);
             Leerlauf = 1950f - 200f * bauchigkeit;
             Begrenzer = 13200f - 2000f * bauchigkeit;
-            rohr = (0.84f + 0.16f * bauchigkeit) * (1f + 0.025f * Rauschen());
+            rohr = (0.70f + 0.38f * bauchigkeit) * (1f + 0.025f * Rauschen());
+            hellFaktor = 1.30f - 0.42f * bauchigkeit;               // 250er schneidend, 450er dunkel und satt
+            roh = 1f; bassAnteil = 0.95f * bauchigkeit; ausgleich = 1f - 0.06f * bauchigkeit;
             if (zwei)
             {
                 bauchigkeit = Klemme((hubraum - 125f) / 375f, 0f, 1f);
                 Leerlauf = 1900f - 500f * bauchigkeit;
                 Begrenzer = 12600f - 4700f * bauchigkeit;
-                rohr = 0.62f + 0.34f * bauchigkeit;
+                rohr = 0.50f + 0.56f * bauchigkeit;
+                hellFaktor = 1.75f - 0.70f * bauchigkeit;           // 125er giftig und hell
+                roh = 1f + 1.1f * bauchigkeit;                      // 500er reißt und spuckt, keine zwei Zündungen gleich
+                bassAnteil = 0.55f * bauchigkeit; ausgleich = 0.70f;
             }
 
             kDrehzahl = Glaettung(0.012f);
@@ -108,6 +118,7 @@ namespace Basis.Ton
             kRiss = Glaettung(0.002f);
             rauschMass = (float)Math.Sqrt(rate / 48000f);   // gleich lautes Rauschen bei jeder Abtastrate
             kHoch = Glaettung(1f / (6.2832f * 32f));
+            kBass = Glaettung(1f / (6.2832f * 130f));
 
             kruemmer = new Rohr(rate, 0.0060f);
             daempfer = new Rohr(rate, 0.0030f);
@@ -144,6 +155,9 @@ namespace Basis.Ton
 
         /// <summary>Zündung. Aus = der Motor verstummt weich, der Synth kostet danach fast nichts.</summary>
         public bool An { get => an; set => an = value; }
+
+        /// <summary>−1 = langer, leiser Dämpfer, 0 = Serie, 1 = offener Rennauspuff.</summary>
+        public float Auspuff { get => auspuffArt; set => auspuffArt = Klemme(value, -1f, 1f); }
 
         /// <summary>
         /// Rechnet die Anzeige-Drehzahl des Browser-Spiels (`b.rev`, 0.19…1) in 1/min um. 1 liegt knapp unter
@@ -236,7 +250,7 @@ namespace Basis.Ton
 
             float nachKruemmer = kruemmer.Naechster(strom + schubRauschen + schlag * 0.45f + prasseln * 0.35f);
             float nachDaempfer = daempfer.Naechster(nachKruemmer + schlag * 0.8f);
-            float auspuff = nachDaempfer + blech.Band(nachDaempfer) * 0.6f + prasseln * 1.5f + schlag * 0.35f;
+            float auspuff = nachDaempfer + blech.Band(nachDaempfer) * mBlech + prasseln * 1.5f * mPrassel + schlag * 0.35f;
             hochEin += (auspuff - hochEin) * kHoch;
             auspuff -= hochEin;
             // Laute Druckwellen steilen sich im Rohr auf: mit Last wird der Klang rauer, nicht nur lauter
@@ -244,6 +258,9 @@ namespace Basis.Ton
             auspuff = Weich(auspuff * (1f + 0.22f * Weich(auspuff)));   // Überdruck steiler als Unterdruck
             tief1 += (auspuff - tief1) * kTief;
             tief2 += (tief1 - tief2) * kTief;
+
+            // Großer Kolben: Der Schlag je Zündung geht in den Bauch, nicht nur ins Ohr
+            bass1 += (tief2 - bass1) * kBass; bass2 += (bass1 - bass2) * kBass;
 
             // ---- Ansaugen: Luftsäule im Luftkasten + Rauschen am Drosselspalt ----
             float sog = Huegel(phase, 0.31f, 0.60f);
@@ -261,7 +278,7 @@ namespace Basis.Ton
             if (pfeifPhase >= 1f) pfeifPhase -= (int)pfeifPhase;
             mechanik += Sinus(pfeifPhase) * mPfeif * (0.6f + 0.4f * rausch1);
 
-            float summe = tief2 * 0.92f + ansaug + mechanik;
+            float summe = (tief2 * 0.92f + bass2 * bassAnteil) * ausgleich + ansaug + mechanik;
             hochAus += (summe - hochAus) * kHoch;
             return Weich((summe - hochAus) * 0.95f) * pegel;
         }
@@ -275,14 +292,14 @@ namespace Basis.Ton
 
             // Mittelwert bleibt 1, damit die Tonhöhe zur Drehzahl passt
             bummeln = bummeln * 0.93f + Rauschen() * 0.0035f * (1f - 0.8f * ruhe);
-            taktFaktor = 1f + bummeln + Rauschen() * (0.012f - 0.0055f * ruhe);
+            taktFaktor = 1f + bummeln + Rauschen() * (0.012f - 0.0055f * ruhe) * roh;
 
             // Füllung: im Leerlauf wenig, beim Schieben (Gas zu, Drehzahl hoch) etwas weniger, unter Last voll
             float zu = 0.40f - 0.10f * Klemme((anteil - 0.2f) * 3f, 0f, 1f);
             float offen = 0.58f + 0.42f * last;
             float g = 1f - (1f - gas) * (1f - gas);                 // die Klappe wirkt am Anfang am stärksten
             fuellung = zu + (offen - zu) * g;
-            fuellung *= 1f + Rauschen() * (0.18f - 0.05f * ruhe);
+            fuellung *= 1f + Rauschen() * (0.18f - 0.05f * ruhe) * roh;
 
             // Die Spülung schwankt mit jedem zweiten Spiel, bei hoher Drehzahl und offener Klappe am stärksten
             zweiter = !zweiter;
@@ -322,7 +339,7 @@ namespace Basis.Ton
             warAus = aus;
 
             // Druckstoß: der Bauch folgt der Kurbel, die Front wird mit Füllung steiler
-            float kurbel = dauer * (0.026f + 0.006f * bauchigkeit);
+            float kurbel = dauer * (0.021f + 0.014f * bauchigkeit);
             float f = Math.Max(0f, fuellung);
             bauch.Anstossen(f * 0.95f, 0.00020f + kurbel * 0.85f, rate);
             front.Anstossen(f * (0.30f + 0.65f * f) * (1f + 0.35f * Rauschen()), (0.00030f - 0.00016f * Math.Min(1f, f)) * (1f + 0.25f * Rauschen()), rate);
@@ -332,11 +349,11 @@ namespace Basis.Ton
             // ---- Knallen beim Gaswegnehmen: Restgemisch verbrennt im heißen Auspuff ----
             if (schieben && an)
             {
-                float chance = 0.05f + 0.55f * nachbrand;
+                float chance = (0.05f + 0.55f * nachbrand) * knallMal;
                 if (knallIn < 0f && Zufall01() < chance)
                 {
                     float w = Zufall01();
-                    PlaneKnall((0.20f + 1.25f * w * w * w) * (0.45f + 0.55f * nachbrand), dauer * (0.15f + 0.8f * Zufall01()));
+                    PlaneKnall((0.20f + 1.25f * w * w * w) * (0.45f + 0.55f * nachbrand) * (0.6f + 0.4f * knallMal), dauer * (0.15f + 0.8f * Zufall01()));
                 }
             }
         }
@@ -397,13 +414,19 @@ namespace Basis.Ton
             float waerme = 0.35f * anteil + 0.65f * gas * (0.4f + 0.6f * last);
             float schall = 470f + 110f * waerme;
             kruemmer.Stelle(2f * 0.98f * rohr / schall, 0.54f, 0.24f + 0.16f * waerme);
-            daempfer.Stelle(2f * 0.37f * rohr / schall, 0.24f, 0.30f + 0.18f * waerme);
+            daempfer.Stelle(2f * 0.37f * rohr * (1f - 0.22f * Math.Max(0f, auspuffArt) + 0.35f * Math.Max(0f, -auspuffArt)) / schall, 0.24f, 0.30f + 0.18f * waerme);
 
             float hell = 1500f + 1500f * anteil + 4600f * gas * (0.45f + 0.55f * last) + 1800f * biss;
+            // Auspuff: Offen kommt das Blech durch und es knallt beim Gaswegnehmen, der lange Dämpfer schluckt alles Helle
+            float art = auspuffArt, offen = Math.Max(0f, art), zu = Math.Max(0f, -art);
+            hell *= hellFaktor * (1f + 0.55f * offen - 0.58f * zu);
+            mBlech = 0.6f + 0.75f * offen - 0.45f * zu;
+            mPrassel = (zwei ? 0.85f + 0.15f * roh : 1f) * (1f + 0.7f * offen - 0.72f * zu);
+            knallMal = 1f + 0.8f * offen - 0.85f * zu;
             kTief = 1f - (float)Math.Exp(-6.2832f * Math.Min(hell, Math.Min(9000f, rate * 0.4f)) * dt);
 
             zSchub = 0.6f + 1.3f * gas;
-            zTreib = 0.62f + 0.16f * gas * (0.35f + 0.65f * last);
+            zTreib = (0.62f + 0.16f * gas * (0.35f + 0.65f * last)) * (1f + 0.16f * offen - 0.30f * zu);
             zAnsaug = zuendetNicht ? 0.06f : (0.14f + 0.86f * gas) * (0.30f + 0.70f * anteil) * (0.70f + 0.25f * biss);
             // Je weiter die Klappe offen ist, desto höher schwingt der Luftkasten
             luftkasten.Stelle((165f + 130f * gas + 45f * anteil) / rohr, 2.2f, rate);
@@ -416,8 +439,8 @@ namespace Basis.Ton
             // Birne statt Rohr: starker, heller Nachhall, der den Ton im Resonanzbereich zum Kreischen bringt. Keine Ventile, kaum Mechanik
             float reso = gas * Klemme((anteil - 0.55f) * 5f, 0f, 1f);
             kruemmer.Stelle(2f * 0.72f * rohr / schall, 0.60f + 0.08f * reso, 0.34f + 0.22f * reso);
-            daempfer.Stelle(2f * 0.21f * rohr / schall, 0.34f, 0.45f + 0.15f * reso);
-            kTief = 1f - (float)Math.Exp(-6.2832f * Math.Min(hell + 1400f + 2600f * reso, Math.Min(10500f, rate * 0.4f)) * dt);
+            daempfer.Stelle(2f * 0.21f * rohr * (1f - 0.22f * offen + 0.35f * zu) / schall, 0.34f, 0.45f + 0.15f * reso);
+            kTief = 1f - (float)Math.Exp(-6.2832f * Math.Min(hell + (1400f + 2600f * reso) * (1f - 0.7f * zu), Math.Min(10500f, rate * 0.4f)) * dt);
             zTreib *= 0.92f + 0.40f * reso;
             zMechanik *= 0.35f; zPfeif *= 1.6f;
         }

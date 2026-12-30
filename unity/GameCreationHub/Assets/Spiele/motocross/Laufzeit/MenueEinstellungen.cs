@@ -106,7 +106,7 @@ namespace Mx
             Neu(4, Schieber("Kamera-Abstand", "Gilt für die Kamera hinter dem Motorrad.", Einstellungen.Abstand, .7f, 1.6f, .05f));
             Neu(4, Schieber("Sichtfeld von hinten", "Mehr zeigt mehr Strecke und wirkt schneller, das Motorrad wird kleiner.", Einstellungen.Sichtfeld, -8, 14, 1, v => Mathf.RoundToInt(56 + v) + "°"));
             Neu(4, Umbenannt(Regler("kamera.sicht"), "Sichtfeld aus dem Helm"));
-            Neu(4, Schieber("Wackeln", "Schläge nach Landung und Sturz, von hinten gesehen. Bei 0 % bleibt die Kamera ruhig.", Einstellungen.Wackeln, 0, 1.5f, .1f));
+            Neu(4, Schieber("Wackeln", "Schläge nach Landung und Sturz, aus dem Helm auch das Rütteln. Bei 0 % bleibt die Kamera ruhig.", Einstellungen.Wackeln, 0, 1.5f, .1f));
             Neu(4, Umbenannt(Regler("kamera.effekte"), "Tempo-Effekte"));
             Neu(4, Auswahl("Horizont ruhig halten", "Das Bild kippt in Kurven nicht mit. Gut, wenn dir beim Zusehen schlecht wird.", Einstellungen.Horizont, AUSAN));
 
