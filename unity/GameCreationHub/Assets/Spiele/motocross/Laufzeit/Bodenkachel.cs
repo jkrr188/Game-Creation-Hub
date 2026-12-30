@@ -15,15 +15,17 @@ public sealed class Bodenkachel
     public const float SENKUNG = .50f, SENKT_BIS = .50f, SENKT_AB = 1.50f;
     /// Höchstzahl der Klumpen je Stück und ihre Größe (halbe Breite in Metern): große sieht man bis zur mittleren Stufe, kleine nur ganz nah
     const int KLUMPEN = 380;
-    const float GROSS_VON = .030f, GROSS_BIS = .085f, KLEIN_VON = .012f, KLEIN_BIS = .030f;
+    const float GROSS_VON = .030f, GROSS_BIS = .115f, KLEIN_VON = .012f, KLEIN_BIS = .030f;
     /// Extra-Krume in der nächsten Stufe (Meter)
-    const float KRUME = .020f;
+    const float KRUME = .026f;
     public const int MAX_ECKEN = (ZELLEN + 1) * (ZELLEN + 1) + 4 * (ZELLEN + 1) + KLUMPEN * KUPPEL, MAX_INDEX = ZELLEN * ZELLEN * 6 + 4 * ZELLEN * 6 + KLUMPEN * 45;
     const int KUPPEL = 11;
 
-    /// Lage im Speicher wie BodenNetz.FORMAT: Ort, Normale, Tangente, Lagen (R lose, G nass, B Schutt, A fest), UV in Weltmetern
+    /// Lage im Speicher wie BodenNetz.FORMAT: Ort, Normale, Tangente, Lagen (R lose, G nass, B Schutt, A fest), UV in Weltmetern,
+    /// Fahrspur-UV: quer zur Bahn (−16 … 16 m) und Weg entlang der Bahn, beides je 32 m einmal. Darin liegen die Reifenabdrücke
+    public const float SPUR = 32;
     [StructLayout(LayoutKind.Sequential)]
-    public struct Ecke { public float x, y, z; public short nx, ny, nz, nw; public sbyte tx, ty, tz, tw; public byte r, g, b, a; public float u, v; }
+    public struct Ecke { public float x, y, z; public short nx, ny, nz, nw; public sbyte tx, ty, tz, tw; public byte r, g, b, a; public float u, v; public ushort q, s; }
 
     public readonly Ecke[] ecken;
     public readonly ushort[] index;
@@ -104,9 +106,9 @@ public sealed class Bodenkachel
             float ty = -nx, tl = 1 / Mathf.Sqrt(1 + ty * ty);
             // Lagen: lose Krume, feuchter Grund, Schutt
             float locker = l[q], nass = w[q], stein = Weich(.62f, .88f, Welle(x * .9f + 50, z * .9f + 20) + r.plan.art.schutt * .42f) * r.plan.art.schutt * Weich(.25f, .7f, locker);
-            float lose = Weich(.34f, .72f, locker + (m > .3f ? .25f * taucht : 0)), feucht = Weich(.30f, .85f, nass);
+            float lose = Weich(.26f, .74f, locker + (m > 0 ? .42f * Weich(0, 1.1f, m / eng) * (.7f + .6f * Welle(z * .8f, x * .8f)) : 0)), feucht = Weich(.30f, .88f, nass);
             ref var v = ref ecken[e];
-            v.x = x - x0; v.y = y; v.z = z - z0; v.u = x; v.v = z;
+            v.x = x - x0; v.y = y; v.z = z - z0; v.u = x; v.v = z; Spur(T, x, z, ref v);
             v.nx = (short)(nx * nl * 32767); v.ny = (short)(nl * 32767); v.nz = (short)(nz * nl * 32767); v.nw = 0;
             v.tx = (sbyte)(tl * 127); v.ty = (sbyte)(ty * tl * 127); v.tz = 0; v.tw = -127;
             v.r = (byte)(lose * 255); v.g = (byte)(feucht * 255); v.b = (byte)(stein * 255); v.a = (byte)((1 - .55f * Mathf.Max(lose, Mathf.Max(feucht, stein))) * 255);
@@ -134,6 +136,13 @@ public sealed class Bodenkachel
         }
         unten -= schuerze; oben += .1f;
         if (klumpen > 0 && n == ZELLEN) Streue(r, x0, z0, kante, s, klumpen);
+    }
+    /// Ort in Fahrbahnrichtung: vom nächsten Streckenpunkt aus gerechnet
+    static void Spur(Strecke T, float x, float z, ref Ecke v)
+    {
+        int n = T.nah[T.Zelle(x, z)]; if (n < 0) { v.q = v.s = 0; return; }
+        ref readonly var p = ref T.pts[n]; float dx = x - p.x, dz = z - p.z, si = Mathf.Sin(p.yaw), co = Mathf.Cos(p.yaw), quer = (dx * co - dz * si) / SPUR + .5f, s = (n * Strecke.DS + dx * si + dz * co) / SPUR; s -= Mathf.Floor(s);
+        v.q = (ushort)(Mathf.Clamp01(quer) * 65535); v.s = (ushort)(s * 65535);
     }
     void Drei(int a, int b, int c) { index[zahlI++] = (ushort)a; index[zahlI++] = (ushort)b; index[zahlI++] = (ushort)c; }
 
@@ -210,7 +219,7 @@ public sealed class Bodenkachel
                 if (wahl > (locker - .30f) * (locker - .30f) * (klasse == 0 ? 2.4f : 3.2f) * (.35f + 1.3f * Welle(x * .7f, z * .7f)) || locker < .3f) continue;
                 if (++zahl > KLUMPEN) return;
                 fx -= i; fz -= j; float y = (ecken[e].y * (1 - fx) + ecken[e + 1].y * fx) * (1 - fz) + (ecken[e + n + 1].y * (1 - fx) + ecken[e + n + 2].y * fx) * fz;
-                float t = Zahl(k, 4); t *= t; float g = klasse == 0 ? Mathf.Lerp(GROSS_VON, GROSS_BIS, t) : Mathf.Lerp(KLEIN_VON, KLEIN_BIS, t);
+                float t = Zahl(k, 4); t *= t * t; float g = klasse == 0 ? Mathf.Lerp(GROSS_VON, GROSS_BIS, t) : Mathf.Lerp(KLEIN_VON, KLEIN_BIS, t);
                 Kuppel(x - x0, y, z - z0, x, z, g, k, Zahl(k, 5) < schutt * .8f, ecken[e]);
             }
         }
@@ -219,13 +228,13 @@ public sealed class Bodenkachel
     void Kuppel(float x, float y, float z, float wx, float wz, float g, uint k, bool stein, Ecke boden)
     {
         int form = (int)(Zahl(k, 6) * FORMEN) * KUPPEL, erste = zahlE; float dreh = Zahl(k, 7) * 6.283f, co = Mathf.Cos(dreh) * g, si = Mathf.Sin(dreh) * g, hoch = g * (stein ? .75f : .95f) * (.75f + .5f * Zahl(k, 8));
-        byte cr = stein ? (byte)30 : (byte)235, cb = stein ? (byte)255 : (byte)0, cg = (byte)(stein ? 0 : boden.g * .7f + 30 * Zahl(k, 9)), ca = (byte)(stein ? 40 : 110);
+        ushort sq = boden.q, ss = boden.s; byte cr = stein ? (byte)30 : (byte)235, cb = stein ? (byte)255 : (byte)0, cg = (byte)(stein ? 0 : boden.g * .7f + 30 * Zahl(k, 9)), ca = (byte)(stein ? 40 : 110);
         for (int i = 0; i < KUPPEL; i++)
         {
             var p = kuppeln[form + i]; float px = p.x * co - p.z * si, pz = p.x * si + p.z * co, py = p.y * hoch, nx = px / g, nz = pz / g, ny = p.y * .9f + .25f, nl = 1 / Mathf.Sqrt(nx * nx + ny * ny + nz * nz); nx *= nl; ny *= nl; nz *= nl;
             float tl = 1 / Mathf.Sqrt(ny * ny + nx * nx + 1e-6f); ref var v = ref ecken[zahlE++];
             v.x = x + px; v.y = y + py; v.z = z + pz; v.nx = (short)(nx * 32767); v.ny = (short)(ny * 32767); v.nz = (short)(nz * 32767); v.nw = 0;
-            v.tx = (sbyte)(ny * tl * 127); v.ty = (sbyte)(-nx * tl * 127); v.tz = 0; v.tw = -127; v.r = cr; v.g = cg; v.b = cb; v.a = ca; v.u = wx + px + py * .6f; v.v = wz + pz + py * .8f;
+            v.tx = (sbyte)(ny * tl * 127); v.ty = (sbyte)(-nx * tl * 127); v.tz = 0; v.tw = -127; v.r = cr; v.g = cg; v.b = cb; v.a = ca; v.u = wx + px + py * .6f; v.v = wz + pz + py * .8f; v.q = sq; v.s = ss;
         }
         for (int i = 0; i < 5; i++) { int a = erste + 1 + i, b = erste + 1 + (i + 1) % 5; Drei(erste, b, a); Drei(a, b, b + 5); Drei(a, b + 5, a + 5); }
     }

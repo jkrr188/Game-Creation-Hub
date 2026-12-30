@@ -217,26 +217,28 @@ public class Relief
 
 /// Wie eine gefahrene Motocross-Bahn aussieht: Zu jedem Streckenpunkt steht hier, wo quer zur Fahrbahn die Rillen liegen, wie tief sie sind,
 /// wo Bremswellen, Landemulden und aufgeschobene Erde liegen. Relief.cs holt sich daraus seine Kacheln.
-///   Gerade    flache, breite Spuren, die sich suchen und wieder trennen
-///   Kurve     zwei Bündel: innen und am Anlieger, dort am tiefsten
-///   Bremszone Wellen quer zur Bahn, Rillen werden tiefer
-///   Absprung  gerade, parallele, tiefe Rillen bis zur Kante
-///   Landung   ausgefahrene Mulde mit losem Rand
+///   Gerade    zerfahren: Schlaglöcher, Buckel, Aushub, dazu nur ein bis drei flache Hauptlinien, die sich treffen, kreuzen und enden
+///   Kurve     zwei Bündel: innen und am Anlieger, dort am tiefsten, aber nie alle Rillen zugleich
+///   Bremszone Wellen quer zur Bahn, ungleich lang und hoch, dazwischen Löcher
+///   Absprung  auf den letzten Metern zwei bis vier Rillen bis zur Kante, jede verschieden tief
+///   Landung   ausgefahrene Mulde mit Löchern und losem Rand
 /// Alle Zahlen zum Nachstellen stehen in CHARAKTER
 public sealed class Rillenplan
 {
     /// tief = alle Rillen, wellen = Bremswellen, klumpen = Höhe der Klumpen, locker/nass = Grundwert, rillennass = so viel feuchter ist der Rillengrund,
-    /// flecken = feuchte und trockene Stellen im Großen, schutt = Anteil Steinchen, wall = lose Erde am Bahnrand in Metern
-    public struct Charakter { public float tief, wellen, klumpen, locker, nass, rillennass, flecken, schutt, wall; }
+    /// flecken = feuchte und trockene Stellen im Großen, schutt = Anteil Steinchen, wall = lose Erde am Bahnrand in Metern,
+    /// rillen = wie viele der Rillen es überhaupt gibt (1 = Rennstrecke, 0 = nur die Hauptlinie), loecher = Schlaglöcher und Zerfahrenes
+    public struct Charakter { public float tief, wellen, klumpen, locker, nass, rillennass, flecken, schutt, wall, rillen, loecher; }
     public static Charakter Fuer(string id) => id switch
     {
         // Trocken und hart: flachere Rillen, viel loser Schutt
-        "grube" => new() { tief = .72f, wellen = 1.15f, klumpen = .80f, locker = .46f, nass = .05f, rillennass = .22f, flecken = .16f, schutt = .55f, wall = .085f },
+        "grube" => new() { tief = .72f, wellen = 1.15f, klumpen = .80f, locker = .44f, nass = .05f, rillennass = .18f, flecken = .16f, schutt = .55f, wall = .085f, rillen = .80f, loecher = .9f },
         // Schlamm: tiefe weiche Rinnen, überall feucht
-        "wald" => new() { tief = 1.30f, wellen = .60f, klumpen = 1.05f, locker = .52f, nass = .50f, rillennass = .50f, flecken = .34f, schutt = .10f, wall = .100f },
-        "freeride" => new() { tief = 1, wellen = .90f, klumpen = .85f, locker = .42f, nass = .20f, rillennass = .40f, flecken = .26f, schutt = .26f, wall = .080f },
+        "wald" => new() { tief = 1.30f, wellen = .60f, klumpen = 1.05f, locker = .52f, nass = .50f, rillennass = .50f, flecken = .34f, schutt = .10f, wall = .100f, rillen = 1.15f, loecher = 1 },
+        // Park: breite, fest gefahrene Wege. Glatt in der Mitte, lose am Rand, Rillen nur in engen Kurven und vor großen Sprüngen
+        "freeride" => new() { tief = .72f, wellen = .55f, klumpen = .70f, locker = .33f, nass = .20f, rillennass = .30f, flecken = .26f, schutt = .26f, wall = .085f, rillen = .25f, loecher = .42f },
         // Heide: lehmig, morgens gewässert
-        _ => new() { tief = 1.05f, wellen = 1, klumpen = 1, locker = .46f, nass = .26f, rillennass = .52f, flecken = .30f, schutt = .12f, wall = .095f },
+        _ => new() { tief = 1.05f, wellen = 1, klumpen = 1, locker = .44f, nass = .24f, rillennass = .42f, flecken = .30f, schutt = .12f, wall = .095f, rillen = 1, loecher = 1 },
     };
 
     /// Rillen je Fahrbahn, Streckenpunkte je Meter
@@ -247,7 +249,7 @@ public sealed class Rillenplan
 
     public readonly Charakter art;
     /// So feucht ist die Erde ein paar Zentimeter unter der Oberfläche
-    public float FeuchteTief => Mathf.Clamp01(art.nass + art.rillennass * .8f);
+    public float FeuchteTief => Mathf.Clamp01(art.nass + art.rillennass * .55f);
 
     readonly Strecke T;
     readonly int saat, M;
@@ -262,11 +264,15 @@ public sealed class Rillenplan
     readonly float[] linie;
     // Je Punkt: Bremswellen, Mulde, Wall links und rechts, Mittel über die Bahnbreite, Rillen auf Absprüngen (0…1)
     readonly float[] welle, mulde, wallL, wallR, mittel;
+    // Je Punkt: Schlaglöcher 0…1, Lage im Wellenzug und wie schnell er weiterläuft (ungleich lange Bremswellen)
+    readonly float[] loch, zug, takt;
     // Je Punkt: halbe Fahrbahn (am Start breiter), Anteil Sandstück 0…1
     readonly float[] halbe, sand;
     /// Welche Streckenpunkte reichen in welche Kachel? Punkte aufsteigend
     readonly Dictionary<long, List<int>> kacheln = new();
     readonly float[] klumpen = new float[TAFEL * TAFEL], buckel = new float[TAFEL * TAFEL];
+    /// Schlaglöcher mit aufgeworfenem Rand (Meter) · Körnung −1…1: glatt gewalzt oder lose · zerfahrene Erde −1…1, Flecken von 40 bis 150 cm
+    readonly float[] loecher = new float[TAFEL * TAFEL], korn = new float[TAFEL * TAFEL], wirr = new float[TAFEL * TAFEL];
 
     static float Weich(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
     float Rausch(float x, float z, int s) => Bewuchs.Rausch(x, z, saat * 31 + s);
@@ -281,7 +287,7 @@ public sealed class Rillenplan
         else bahnen.Add(new Bahn { ab = 0, bis = t.N, rund = true, halb = t.W });
         welche = new byte[M]; si = new float[M]; co = new float[M];
         ort = new float[M * R]; tief = new float[M * R]; weit = new float[M * R];
-        welle = new float[M]; mulde = new float[M]; wallL = new float[M]; wallR = new float[M]; mittel = new float[M]; linie = new float[M]; halbe = new float[M]; sand = new float[M];
+        welle = new float[M]; mulde = new float[M]; wallL = new float[M]; wallR = new float[M]; mittel = new float[M]; linie = new float[M]; halbe = new float[M]; sand = new float[M]; loch = new float[M]; zug = new float[M]; takt = new float[M];
         for (int i = 0; i < M; i++) halbe[i] = t.HalbBei(i);
         for (int i = 0; i < M; i++) { si[i] = Mathf.Sin(t.pts[i].yaw); co[i] = Mathf.Cos(t.pts[i].yaw); }
         Parallel.For(0, bahnen.Count, b => Lege(b));
@@ -302,7 +308,7 @@ public sealed class Rillenplan
     // Rillen von links nach rechts, Anteile der halben Breite. Auf Geraden verteilt, in Kurven gebündelt. Für Linkskurven gespiegelt, so kreuzt sich nie eine
     static readonly float[] GERADE = { -.68f, -.43f, -.20f, .03f, .24f, .45f, .67f }, RECHTS = { -.80f, -.66f, -.50f, -.06f, .36f, .52f, .66f }, ABSPRUNG = { -.62f, -.40f, -.20f, .02f, .22f, .43f, .64f };
     // Tiefe in Metern
-    static readonly float[] T_GERADE = { .030f, .046f, .060f, .052f, .062f, .044f, .028f }, T_RECHTS = { .115f, .130f, .085f, .030f, .085f, .135f, .095f }, T_ABSPRUNG = { .050f, .095f, .120f, .100f, .125f, .085f, .045f };
+    static readonly float[] T_GERADE = { .042f, .052f, .062f, .050f, .066f, .054f, .040f }, T_RECHTS = { .115f, .130f, .085f, .030f, .085f, .135f, .095f }, T_ABSPRUNG = { .060f, .095f, .125f, .095f, .130f, .085f, .055f };
 
     void Lege(int nr)
     {
@@ -332,15 +338,15 @@ public sealed class Rillenplan
             }
             if (f.art == "sprung")
             {
-                Trage(sprung, -3, f.rampe + 1, 1); Trage(zug0, -15, f.rampe + 9, 1);
+                Trage(sprung, Mathf.Min(-1, f.rampe - 9), f.rampe + .5f, 1); Trage(zug0, -9, f.rampe + 3, 1);
                 Trage(land, f.rampe + f.luecke + .15f * f.hang, f.rampe + f.luecke + f.hang * .95f, 1);
             }
             else Trage(f.art == "sand" ? sandW : hart, 0, f.ende - f.s, f.art == "sand" ? .55f : f.Hart ? 1 : .45f);
         }
-        var sprungW = Glatt(sprung, 7, b.rund); zug0 = Glatt(Glatt(zug0, 11, b.rund), 9, b.rund); // die Rillen sortieren sich lange vor der Rampe, sonst hätten sie dort einen Knick
+        var sprungW = Glatt(sprung, 7, b.rund); zug0 = Glatt(Glatt(zug0, 9, b.rund), 7, b.rund); // die Rillen sortieren sich schon vor der Rampe, sonst hätten sie dort einen Knick
         sandW = Glatt(sandW, 5, b.rund); Array.Copy(sandW, 0, sand, b.ab, n); // Sandstück: tief und locker
         var landW = Glatt(land, 5, b.rund); hart = Glatt(hart, 3, b.rund);
-        var q = new float[n]; var d = new float[n]; var w = new float[n];
+        var q = new float[n]; var d = new float[n]; var w = new float[n]; var links = new float[n];
         for (int r = 0; r < R; r++)
         {
             float saum = r * 17.3f + nr * 101.7f, laune = .8f + .4f * Rausch(r * 3.7f + .4f, nr * 1.3f + .7f, 60);
@@ -352,22 +358,31 @@ public sealed class Rillenplan
                     // Enduro: eine schmale ausgefahrene Spur, die um Hindernisse herum pendelt, daneben ab und zu eine zweite
                     float pendel = naht * (.55f * (Rausch(s * .07f, 3.1f + nr, 61) - .5f) + .22f * (Rausch(s * .19f, 8.4f + nr, 61) - .5f)) - .22f * kurve[i];
                     q[i] = r == 3 ? pendel : r == 4 ? pendel + .62f + .25f * naht * (Rausch(s * .1f, 21 + nr, 62) - .5f) : r == 2 ? pendel - .66f - .2f * naht * (Rausch(s * .09f, 31 + nr, 62) - .5f) : 0;
-                    d[i] = r == 3 ? .125f * (.75f + .5f * naht * Rausch(s * .11f, 41 + nr, 63)) * (1 - .55f * hart[i]) : r is 2 or 4 ? .055f * Weich(.45f, .62f, Rausch(s * .05f, r * 9 + nr, 64)) * naht * (1 - .6f * hart[i]) : 0;
+                    d[i] = r == 3 ? .125f * (.75f + .5f * naht * Rausch(s * .11f, 41 + nr, 63)) * (1 - .55f * hart[i]) : r is 2 or 4 ? .045f * Weich(.52f, .66f, Rausch(s * .05f, r * 9 + nr, 64)) * naht * (1 - .6f * hart[i]) : 0;
                     w[i] = r == 3 ? .27f : .21f;
                     continue;
                 }
                 float k = kurve[i], ak = Mathf.Abs(k), sp = sprungW[i], la = zug0[i];
                 float eck = k >= 0 ? RECHTS[r] : -RECHTS[R - 1 - r], eckTief = k >= 0 ? T_RECHTS[r] : T_RECHTS[R - 1 - r];
-                float ruhe = 1 - .85f * la; // auf der Rampe wandert nichts
-                float zug = naht * ruhe * (1.15f * (Rausch(s * .031f, saum, 65) - .5f) + .55f * (1 - .5f * ak) * (Rausch(s * .085f, saum + 5, 65) - .5f));
-                q[i] = halbe[b.ab + i] * Mathf.Lerp(Mathf.Lerp(GERADE[r], ABSPRUNG[r], la), eck, ak * (1 - la)) + zug;
-                float gerade = T_GERADE[r] * Mathf.Lerp(1, .10f + 2.1f * Weich(.40f, .70f, Rausch(s * .045f, saum + 40, 66)), naht); // Rillen verlaufen sich und fangen neu an: Meist sind nur zwei, drei wirklich tief
-                float t0 = Mathf.Lerp(gerade, eckTief, ak) + .035f * bremse[i] * (1 - ak);
-                t0 = Mathf.Lerp(t0, T_ABSPRUNG[r], sp);
-                t0 = Mathf.Lerp(t0, .055f + .02f * (r % 3), landW[i] * .7f);
-                d[i] = t0 * (1 - .55f * hart[i]) * laune * Mathf.Lerp(1, .8f + .4f * Rausch(s * .16f, saum + 80, 67), naht * ruhe) * art.tief;
-                w[i] = .20f + .05f * ak + .07f * landW[i] + .15f * Weich(.35f, .75f, Rausch(s * .05f, saum + 120, 68)); // manche schmal, manche breit ausgefahren
+                float ruhe = 1 - .80f * la; // auf der Rampe wandert fast nichts
+                // Auf Geraden wandert jede Spur weit umher: So kreuzen sie sich. In Kurven zwingt der Bogen sie zusammen
+                float wandern = naht * ruhe * ((2.9f - 1.9f * ak) * (Rausch(s * .024f, saum, 65) - .5f) + .75f * (1 - .4f * ak) * (Rausch(s * .085f, saum + 5, 65) - .5f));
+                q[i] = halbe[b.ab + i] * Mathf.Lerp(Mathf.Lerp(GERADE[r], ABSPRUNG[r], la), eck, ak * (1 - la)) + wandern;
+                // Zusammenlaufen: Streckenweise zieht die Nachbarspur diese hier in sich hinein, danach trennen sie sich wieder
+                if (r > 0) q[i] = Mathf.Lerp(q[i], links[i], .97f * naht * (1 - .7f * la) * Weich(.53f, .66f, Rausch(s * .030f, saum + 200, 73)));
+                // Gibt es die Spur hier? Auf Geraden ein bis drei, vor Absprüngen zwei bis vier, in Kurven gut die Hälfte. Dazwischen verläuft sie sich
+                float Da(float schwelle, float lang, int k0) => Weich(schwelle, schwelle + .09f, Rausch(s * lang, saum + k0, 66));
+                float mehr = (art.rillen - 1) * .22f, haupt = r == 3 ? 1 : 0;
+                float gerade = T_GERADE[r] * Mathf.Lerp(.5f, Mathf.Max(.55f * haupt * Da(.36f, .03f, 60), Da(.60f - mehr, .026f, 40)), naht);
+                float bogen = eckTief * Mathf.Lerp(.8f, .10f + .95f * Da(.43f - mehr, .035f, 90), naht);
+                float t0 = Mathf.Lerp(gerade, bogen, ak) + .030f * bremse[i] * (1 - ak) * Da(.48f - mehr, .05f, 110);
+                t0 = Mathf.Lerp(t0, T_ABSPRUNG[r] * (.08f + .97f * Mathf.Max(.6f * haupt, Da(.52f - mehr, .017f, 150))), sp);
+                t0 = Mathf.Lerp(t0, t0 * .5f, landW[i] * .8f);
+                d[i] = t0 * (1 - .55f * hart[i]) * laune * art.tief;
+                // Flache Hauptlinien sind breit ausgefahren, tiefe Rillen schmal, und jede wechselt ihre Breite
+                w[i] = Mathf.Lerp(.24f + .30f * Weich(.32f, .72f, Rausch(s * .06f, saum + 120, 68)), .19f + .13f * Weich(.35f, .75f, Rausch(s * .07f, saum + 120, 68)), Mathf.Max(ak, sp)) + .06f * landW[i];
             }
+            Array.Copy(q, links, n);
             var qg = Glatt(q, 4, b.rund); var dg = Glatt(d, 4, b.rund);
             for (int i = 0; i < n; i++)
             {
@@ -377,12 +392,21 @@ public sealed class Rillenplan
                 ort[c] = Mathf.Clamp(qg[i], -halbe[b.ab + i] + .3f, halbe[b.ab + i] - .3f);
                 tief[c] = Mathf.Min(dg[i] / (1 + 30 * schraeg * schraeg), .19f) * (b.rund ? 1 : Weich(0, 6, Mathf.Min(i, n - 1 - i) * DS));
                 weit[c] = w[i];
+                // Ausgebrochen, zugeschüttet, vertieft: alle ein bis drei Meter anders, ab und zu eine Lücke
+                float t1 = i * DS, bruch = (b.rund ? Weich(0, 12, Mathf.Min(i, n - i) * DS) : 1) * (b.trail ? .5f : 1);
+                tief[c] *= Mathf.Lerp(1, (.62f + .72f * Rausch(t1 * .62f, saum + 230, 74)) * (1 - .80f * Weich(.66f, .80f, Rausch(t1 * .21f, saum + 260, 75))), bruch);
+                weit[c] *= Mathf.Lerp(1, .78f + .5f * Rausch(t1 * .48f, saum + 290, 76), bruch);
+                ort[c] += bruch * .16f * (Rausch(t1 * .55f, saum + 320, 77) - .5f);
             }
         }
         for (int i = 0; i < n; i++)
         {
             int c = b.ab + i; float s = i * DS, naht = b.rund ? Weich(0, 12, Mathf.Min(i, n - i) * DS) : 1;
-            welle[c] = b.trail ? 0 : (.046f * bremse[i] * (1 - .7f * sprungW[i]) + .012f * Mathf.Abs(kurve[i])) * (1 - hart[i]) * art.wellen;
+            // Bremswellen, dazu auf der ganzen Bahn stellenweise flache Schläge
+            float schlag = naht * Weich(.50f, .72f, Rausch(s * .045f, 71 + nr, 78));
+            welle[c] = b.trail ? 0 : (.050f * bremse[i] * (.55f + .45f * schlag) * (1 - .7f * sprungW[i]) + .010f * Mathf.Abs(kurve[i]) + .016f * schlag * (1 - zug0[i])) * (1 - hart[i]) * art.wellen;
+            takt[c] = 2 * Mathf.PI * DS / Mathf.Lerp(1.5f, 2.9f, Rausch(s * .09f, 81 + nr, 79)); zug[c] = i == 0 ? 0 : zug[c - 1] + takt[c - 1];
+            loch[c] = art.loecher * (1 - hart[i]) * (b.trail ? .5f : (1 - .85f * sprungW[i]) * Mathf.Clamp01(.15f + .85f * Weich(.42f, .64f, Rausch(s * .038f, 91 + nr, 80)) + .5f * bremse[i] + .7f * landW[i]));
             mulde[c] = b.trail ? 0 : .045f * landW[i] * (1 - sprungW[i]);
             // Auf Geraden pendelt die Linie langsam, in Kurven läuft sie am Anlieger
             linie[c] = b.trail ? ort[c * R + 3] : halbe[c] * Mathf.Lerp(.75f * naht * (Rausch(s * .017f, 51 + nr, 72) - .5f), -Mathf.Sign(kurve[i]) * .52f, Mathf.Abs(kurve[i]));
@@ -446,9 +470,39 @@ public sealed class Rillenplan
             }
         }
         double m = 0; foreach (float v in klumpen) m += v; float mitte = (float)(m / klumpen.Length); for (int i = 0; i < klumpen.Length; i++) klumpen[i] -= mitte;
+        // Schlaglöcher: rund bis länglich, 50 bis 150 cm, ausgebrochener Rand, der Aushub liegt auf einer Seite
+        for (int n = 0; n < 260; n++)
+        {
+            float r = Mathf.Lerp(.26f, .78f, Z(0, 1) * Z(0, 1)), h = r * Z(.10f, .19f), x = Z(0, TAFEL), y = Z(0, TAFEL), dreh = Z(0, 6.28f), c = Mathf.Cos(dreh), s = Mathf.Sin(dreh), lang = Z(1, 1.7f), p1 = Z(0, 6), p2 = Z(0, 6); int g = Mathf.CeilToInt(r * lang * 1.7f / S) + 1;
+            for (int j = -g; j <= g; j++) for (int i = -g; i <= g; i++)
+            {
+                int px = Mathf.FloorToInt(x) + i, py = Mathf.FloorToInt(y) + j; float dx = (px - x) * S, dy = (py - y) * S, a = (dx * c + dy * s) / lang, e = dy * c - dx * s, w = Mathf.Atan2(e, a), q = Mathf.Sqrt(a * a + e * e) / (r * (1 + .14f * Mathf.Sin(3 * w + p1) + .10f * Mathf.Sin(5 * w + p2))); if (q >= 1.7f) continue;
+                int k = (py & MASKE) * TAFEL + (px & MASKE); float v = q < 1 ? -h * (1 - q * q) * (1.35f - .35f * q) : h * .42f * (1 - (q - 1.3f) * (q - 1.3f) / .16f) * (.55f + .45f * Mathf.Cos(w)); if (q >= 1 && v < 0) v = 0;
+                loecher[k] = v < 0 ? Mathf.Min(loecher[k], v) : loecher[k] < 0 ? loecher[k] : Mathf.Max(loecher[k], v);
+            }
+        }
+        Null(loecher); Rauschbild(korn, 5, 5, .62f, 31); Rauschbild(wirr, 24, 3, .6f, 57);
         // Buckel aus Wellen, die in die Tafel passen: nahtlos
         var wellen = new (int a, int b, float f, float g)[26]; for (int i = 0; i < wellen.Length; i++) { float len = Z(9, 30), w = Z(0, 6.28f); wellen[i] = (Mathf.RoundToInt(len * Mathf.Cos(w)), Mathf.RoundToInt(len * Mathf.Sin(w)), Z(0, 6.28f), 1 / len); }
         Parallel.For(0, TAFEL, j => { for (int i = 0; i < TAFEL; i++) { float v = 0; foreach (var w in wellen) v += w.g * Mathf.Sin((w.a * i + w.b * j) * (2 * Mathf.PI / TAFEL) + w.f); buckel[j * TAFEL + i] = v * .034f; } });
+    }
+
+    static void Null(float[] f) { double m = 0; foreach (float v in f) m += v; float mitte = (float)(m / f.Length); for (int i = 0; i < f.Length; i++) f[i] -= mitte; }
+    /// Nahtloses Rauschen um 0, meist zwischen −1 und 1. raster = Flecken je Tafel in der gröbsten Lage
+    void Rauschbild(float[] ziel, int raster, int lagen, float weiter, int s0)
+    {
+        Parallel.For(0, TAFEL, y => { for (int x = 0; x < TAFEL; x++)
+        {
+            float v = 0, g = 1;
+            for (int o = 0; o < lagen; o++, g *= weiter)
+            {
+                int r = raster << o; float a = x * r / (float)TAFEL, b = y * r / (float)TAFEL; int i = (int)a, j = (int)b; a -= i; b -= j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
+                float P(int u, int w) => Rausch(u % r * 1.37f + .41f, w % r * 1.61f + .27f, s0 + o) - .5f;
+                v += g * ((P(i, j) * (1 - a) + P(i + 1, j) * a) * (1 - b) + (P(i, j + 1) * (1 - a) + P(i + 1, j + 1) * a) * b);
+            }
+            ziel[y * TAFEL + x] = v;
+        } });
+        Null(ziel); double q = 0; foreach (float v in ziel) q += v * v; float teiler = .5f / (float)Math.Sqrt(q / ziel.Length); for (int i = 0; i < ziel.Length; i++) ziel[i] = Mathf.Clamp(ziel[i] * teiler, -1.3f, 1.3f);
     }
 
     // ---------- Eine Kachel ----------
@@ -478,7 +532,7 @@ public sealed class Rillenplan
         int tx = (kx & 1) * P, tz = (kz & 1) * P; // die Tafel ist zwei Kacheln breit
         for (int j = 0; j < P; j++) for (int i = 0; i < P; i++)
         {
-            float x = X0 + i * S, z = Z0 + j * S, sw = 0, sh = 0, sandig = 0, sl = 0, sn = 0, voll = 0, wallSumme = 0, innenMax = 0;
+            float x = X0 + i * S, z = Z0 + j * S, sw = 0, sh = 0, sandig = 0, sl = 0, sn = 0, voll = 0, wallSumme = 0, innenMax = 0, lochSumme = 0; int k = (j + tz) * TAFEL + i + tx; float kn = korn[k], wr = wirr[k];
             for (int l = 0; l < L; l++)
             {
                 int n = naechster[(l * ZELLEN + j / ZELLE) * ZELLEN + i / ZELLE]; ref readonly var p = ref pts[n]; float dx = x - p.x, dz = z - p.z, laengs = (dx * si[n] + dz * co[n]) / DS;
@@ -491,25 +545,29 @@ public sealed class Rillenplan
                 if (a > e || a == e) { px = p.x; pz = p.z; cq = co[n]; sq = si[n]; }
                 float quer = (x - px) * cq - (z - pz) * sq, m = (quer < 0 ? -quer : quer) - halb; if (m >= RAND) continue;
                 float w = m <= 0 ? 1 : 1 - Weich(.2f, RAND, m), rand = m < -1 ? 0 : Weich(-1, .5f, m);
-                float h = Quer(quer, a, e, t, out float grund, out float kamm);
+                float h = Quer(quer + wr * .055f, a, e, t, out float grund, out float kamm); // ausgebrochene Kanten
                 h -= mulde[a] * Mulde(quer / halb); h -= mittel[a] * (1 - rand);
                 float bw = welle[a];
-                if (bw > .001f && m < 0) { float s = (a + t) * DS, v = 2 * Mathf.PI * (s / 1.9f) + 1.3f * quer * .35f + 2.2f * buckel[(j + tz) * TAFEL + i + tx] * 20, sin = Mathf.Sin(v); h += bw * (sin + .28f * Mathf.Sin(2 * v + .9f)) * (1 - Weich(.45f, .92f, 1 + m / halb)) * (1 - .35f * grund); }
+                if (bw > .001f && m < 0) { float v = zug[a] + t * takt[a] + .45f * quer + 1.5f * kn, sin = Mathf.Sin(v); h += bw * Mathf.Clamp01(.75f + .9f * kn) * (sin + .28f * Mathf.Sin(2 * v + .9f)) * (1 - Weich(.45f, .92f, 1 + m / halb)) * (1 - .35f * grund); }
                 // Wall aus loser Erde: zur Bahn hin steil, nach außen flach
-                float wh = quer < 0 ? wallL[a] : wallR[a], u = (m - (b.trail ? -.15f : .15f)) / (m < .15f ? .75f : 1.7f); float wall = u <= -1 || u >= 1 ? 0 : (1 - u * u) * (1 - u * u);
+                float wh = quer < 0 ? wallL[a] : wallR[a], mitteW = (b.trail ? -.15f : .15f) + kn * (b.trail ? .12f : .42f), u = (m - mitteW) / (m < mitteW ? .75f : 1.5f); float wall = u <= -1 || u >= 1 ? 0 : (1 - u * u) * (1 - u * u);
                 wallSumme = Mathf.Max(wallSumme, wall * wh); innenMax = Mathf.Max(innenMax, 1 - Weich(-1.2f, -.1f, m));
                 sw += w; sh += w * h * (1 - rand * .85f); float blank = (quer - linie[a]) / (b.trail ? .55f : 1.35f); blank = blank * blank; blank = blank < 1 ? (1 - blank) * (1 - blank) : 0;
-                sl += w * (kamm * .36f - grund * .40f + wall * .42f - blank * .26f); sn += w * (grund * art.rillennass - kamm * .14f - wall * .12f);
+                lochSumme = Mathf.Max(lochSumme, loch[a] * (1 - Weich(-1.3f, -.3f, m)) * (1 - .7f * grund));
+                // Neben der Linie bleibt die Erde liegen, die alle zur Seite werfen
+                sl += w * (kamm * .36f - grund * .40f + wall * .42f - blank * .30f + .26f * Weich(-1.9f, -.5f, m + kn * .9f)); sn += w * (grund * art.rillennass - kamm * .14f - wall * .12f);
                 voll = Mathf.Max(voll, w); sandig = Mathf.Max(sandig, w * sand[a]);
             }
             if (sw <= 0) continue;
-            etwas = true; int c = j * P + i, k = (j + tz) * TAFEL + i + tx; float teiler = Mathf.Max(1, sw), saum = Mathf.Min(1, voll * 1.6f);
-            float locker = Mathf.Clamp01(grundLocker + sandig + sl / teiler + buckel[k] * 5), g = i / 16f, gj = j / 16f; int gi = (int)g, gk = (int)gj; g -= gi; gj -= gk;
+            etwas = true; int c = j * P + i; float teiler = Mathf.Max(1, sw), saum = Mathf.Min(1, voll * 1.6f);
+            float locker = Mathf.Clamp01(grundLocker + sandig + sl / teiler + kn * .38f + loecher[k] * lochSumme * 4), g = i / 16f, gj = j / 16f; int gi = (int)g, gk = (int)gj; g -= gi; gj -= gk;
             float fl = (fleck[gk * G + gi] * (1 - g) + fleck[gk * G + gi + 1] * g) * (1 - gj) + (fleck[(gk + 1) * G + gi] * (1 - g) + fleck[(gk + 1) * G + gi + 1] * g) * gj;
-            float hoehe = sh / teiler + wallSumme * (1 - innenMax) + (buckel[k] * .55f + klumpen[k] * art.klumpen * locker * (.5f + locker)) * saum;
+            float hoehe = sh / teiler + wallSumme * (1 - innenMax) + (buckel[k] * .55f + loecher[k] * lochSumme + wr * .022f * art.loecher * (.25f + locker) + klumpen[k] * art.klumpen * locker * locker * 1.9f) * saum;
+            // Feucht ist der Rillengrund nur stellenweise: dort, wo ohnehin Wasser steht. Sonst dunkler, matter Lehm
+            float pfuetze = Weich(.12f, .42f, fl + .22f * kn);
             f.hoehe[c] = Mathf.Clamp(hoehe * (voll < .5f ? voll * 2 : 1), Relief.TIEF, Relief.HOCH);
             f.locker[c] = locker * saum;
-            f.nass[c] = Mathf.Clamp01(grundNass + sn / teiler + fl * art.flecken);
+            f.nass[c] = Mathf.Clamp01(grundNass + sn / teiler * (sn > 0 ? .30f + .70f * pfuetze : 1) + fl * art.flecken);
         }
         return etwas ? f : null;
     }

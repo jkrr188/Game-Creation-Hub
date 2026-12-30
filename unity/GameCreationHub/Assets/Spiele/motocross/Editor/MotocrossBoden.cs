@@ -31,12 +31,12 @@ public static class MotocrossBoden
     static Ton Farben(string id) => id switch
     {
         // Rote Grube: heller, trockener, eisenroter Lehm
-        "grube" => new() { fest = "#9C6C52", lose = "#8E5E47", nass = "#643C2C", schutt = "#A08470", glattFest = .34f, nassAb = .12f, nassBis = .55f },
+        "grube" => new() { fest = "#A2745A", lose = "#865843", nass = "#643C2C", schutt = "#A08470", glattFest = .30f, nassAb = .04f, nassBis = .42f },
         // Waldkessel: fast schwarzer Humus, im Rillengrund steht das Wasser
-        "wald" => new() { fest = "#54463A", lose = "#483B30", nass = "#2E251E", schutt = "#5C574E", glattFest = .55f, nassAb = .52f, nassBis = .96f },
-        "freeride" => new() { fest = "#7D6550", lose = "#6F5843", nass = "#46372A", schutt = "#8A8172", glattFest = .38f, nassAb = .28f, nassBis = .78f },
+        "wald" => new() { fest = "#594A3D", lose = "#46392E", nass = "#2E251E", schutt = "#5C574E", glattFest = .46f, nassAb = .18f, nassBis = .80f },
+        "freeride" => new() { fest = "#877058", lose = "#69533F", nass = "#46372A", schutt = "#8A8172", glattFest = .32f, nassAb = .06f, nassBis = .52f },
         // Waldheide: warmer brauner Lehm, frisch gewässert
-        _ => new() { fest = "#7A6049", lose = "#6E5541", nass = "#45352A", schutt = "#7C7264", glattFest = .40f, nassAb = .30f, nassBis = .76f },
+        _ => new() { fest = "#80674F", lose = "#66503C", nass = "#45352A", schutt = "#7C7264", glattFest = .34f, nassAb = .06f, nassBis = .54f },
     };
     // Mittlere Farbe der Bilder, linear gemessen. Zielfarbe geteilt durch Mittel = Faktor für den Shader
     static readonly Vector3 M_FEST = new(.097f, .051f, .021f), M_LOSE = new(.175f, .105f, .049f), M_NASS = new(.090f, .070f, .046f), M_SCHUTT = new(.173f, .149f, .107f);
@@ -57,9 +57,10 @@ public static class MotocrossBoden
     static Material Stoff(string id)
     {
         var f = Farben(id); var fest = MotocrossNatur.Boden("lehm_fest"); var lose = MotocrossNatur.Boden("lehm_locker"); var nass = MotocrossOrt.Satz("rep:schlamm_nass"); var schutt = MotocrossNatur.Boden("schotter");
+        // Der feste Lehm hat eine sehr körnige Normale: In tiefer Sonne sah er aus wie Sandpapier, deshalb nur .35
         // Eckenfarbe mal Flecken entscheidet, welche Lage liegt (R lose, G nass, B Schutt, A fest). Die Höhe der Bilder schärft den Übergang:
         // Krümel stehen aus dem Schlamm heraus, statt durchzuscheinen
-        var x = Stoffe.Schichten("fahrbahn", Flecken(), (fest, 2.6f, Faktor(f.fest, M_FEST).gamma, 0, f.glattFest, 1.2f), (lose, 1.7f, Faktor(f.lose, M_LOSE).gamma, 0, .30f, 1.25f), (nass, 1.7f, Faktor(f.nass, M_NASS).gamma, f.nassAb, f.nassBis, 1.1f), (schutt, 1.5f, Faktor(f.schutt, M_SCHUTT).gamma, 0, .42f, 1.2f));
+        var x = Stoffe.Schichten("fahrbahn", Flecken(), (fest, 2.6f, Faktor(f.fest, M_FEST).gamma, 0, f.glattFest, .35f), (lose, 1.7f, Faktor(f.lose, M_LOSE).gamma, 0, .30f, 1.25f), (nass, 1.7f, Faktor(f.nass, M_NASS).gamma, f.nassAb, f.nassBis, 1.1f), (schutt, 1.5f, Faktor(f.schutt, M_SCHUTT).gamma, 0, .42f, 1.2f));
         x.SetFloat("_UVBlendMask", 0); x.SetColor("_UVMappingMaskBlendMask", new Color(1, 0, 0, 0)); x.SetColor("_UVMappingMaskEmissive", new Color(1, 0, 0, 0)); x.SetTextureScale("_LayerMaskMap", Vector2.one / FLECKEN);
         x.SetFloat("_UseHeightBasedBlend", 1); x.SetFloat("_HeightTransition", UEBERGANG * .01f);
         var hoch = new[] { Hoehe("lehm_fest"), Hoehe("lehm_locker"), RepHoehe("rep:schlamm_nass"), Hoehe("schotter") }; float[] cm = { 1.4f, 3, 1.8f, 3.6f };
@@ -69,12 +70,42 @@ public static class MotocrossBoden
             x.SetTexture("_HeightMap" + i, hoch[i]); x.SetFloat("_HeightMapParametrization" + i, 1); // 1 = Spanne in cm um einen Mittelwert
             x.SetFloat("_HeightTessAmplitude" + i, cm[i]); x.SetFloat("_HeightTessCenter" + i, .5f); x.SetFloat("_HeightOffset" + i, 0);
             x.SetFloat("_Metallic" + i, 0); x.SetFloat("_MetallicRemapMin" + i, 0); x.SetFloat("_MetallicRemapMax" + i, 0);
-            x.SetFloat("_AORemapMin" + i, 0); x.SetFloat("_AORemapMax" + i, 1);
-            if (i > 1) continue; // feine Krümel nur, wo die Erde trocken ist: im Schlamm und auf Steinen wären sie falsch
-            x.SetTexture("_DetailMap" + i, krume); x.SetFloat("_LinkDetailsWithBase" + i, 0); x.SetFloat("_UVDetail" + i, 0); x.SetTextureScale("_DetailMap" + i, Vector2.one / .43f);
-            x.SetFloat("_DetailAlbedoScale" + i, i == 0 ? .7f : .9f); x.SetFloat("_DetailNormalScale" + i, i == 0 ? .55f : .7f); x.SetFloat("_DetailSmoothnessScale" + i, .5f);
+            x.SetFloat("_AORemapMin" + i, i == 0 ? .5f : 0); x.SetFloat("_AORemapMax" + i, 1);
+            if (i > 2) continue; // auf Steinen wären Krümel falsch
+            // Fester Lehm: Reifenabdrücke entlang der Fahrbahn (zweite UV). Lose Erde: Krümel. Rillengrund: Krümel, die den Glanz brechen
+            bool spur = i == 0; x.SetTexture("_DetailMap" + i, spur ? Abdruck() : krume); x.SetFloat("_LinkDetailsWithBase" + i, 0); x.SetFloat("_UVDetail" + i, spur ? 1 : 0); x.SetColor("_UVDetailsMappingMask" + i, spur ? new Color(0, 1, 0, 0) : new Color(1, 0, 0, 0));
+            x.SetTextureScale("_DetailMap" + i, Vector2.one * (spur ? Bodenkachel.SPUR / ABDRUCK : 1 / .43f));
+            x.SetFloat("_DetailAlbedoScale" + i, i == 0 ? 1.4f : .9f); x.SetFloat("_DetailNormalScale" + i, i == 0 ? 1.5f : i == 1 ? .7f : .6f); x.SetFloat("_DetailSmoothnessScale" + i, i == 2 ? 1.6f : .6f);
         }
         Stoffe.Fertig(x); return x;
+    }
+    /// Reifenabdrücke als Detailbild (R Helligkeit, G/A Normale, B Glätte; Mitte .5 = nichts): sieben Spuren mit Stollen, die sich schlängeln und verlaufen.
+    /// Erste Achse quer zur Bahn, zweite entlang. Wiederholt sich alle ABDRUCK Meter, die Flecken der Lagen darüber brechen das auf
+    const float ABDRUCK = 4;
+    static Texture2D Abdruck()
+    {
+        const int G = 1024; string z = MotocrossBau.Aus + "/Texturen/fahrbahn_abdruck.png"; var h = new float[G * G]; var p = new Color[G * G]; const float M = ABDRUCK / G, W = 2 * Mathf.PI / ABDRUCK;
+        Parallel.For(0, G, y =>
+        {
+            float s = y * M;
+            for (int k = 0; k < 7; k++)
+            {
+                float mitte = (k + .5f) * ABDRUCK / 7 + .08f * Mathf.Sin(W * s + k * 2.4f) + .015f * Mathf.Sin(3 * W * s + k * 4.1f), da = Mathf.Clamp01(.5f + 1.1f * Mathf.Sin(W * s * (1 + k % 2) + k * 1.9f)) * (k % 3 == 0 ? 1 : .7f), breit = k % 2 == 0 ? .060f : .045f;
+                for (int d = -20; d <= 20; d++)
+                {
+                    int x = ((int)(mitte / M) + d + G) % G; float q = d * M; if (Mathf.Abs(q) > breit) continue;
+                    // Stollenreihen alle 5 cm: abwechselnd zwei innen, zwei außen
+                    float reihe = s / .05f; int nr = Mathf.FloorToInt(reihe); float laengs = Mathf.Abs(reihe - nr - .5f) * 2, u = Mathf.Abs(q) / breit, ort = nr % 2 == 0 ? .30f : .74f, stolle = (1 - Weich(.55f, .80f, laengs)) * (1 - Weich(.18f, .27f, Mathf.Abs(u - ort)));
+                    h[y * G + x] = Mathf.Min(h[y * G + x], -da * (.35f * (1 - Weich(.7f, 1, u)) + .65f * stolle));
+                }
+            }
+        });
+        Parallel.For(0, G, y => { for (int x = 0; x < G; x++)
+        {
+            float H(int a, int b) => h[(b + G) % G * G + (a + G) % G]; float v = h[y * G + x], nx = (H(x - 1, y) - H(x + 1, y)) * 1.1f, ny = (H(x, y - 1) - H(x, y + 1)) * 1.1f, l = 1 / Mathf.Sqrt(nx * nx + ny * ny + 1), korn = (Bewuchs.Rausch(x * .31f, y * .31f, 5) - .5f) * .10f;
+            p[y * G + x] = new Color(.5f + .34f * v + korn, .5f + .5f * ny * l, .5f - .22f * v + korn, .5f + .5f * nx * l);
+        } });
+        var t = new Texture2D(G, G, TextureFormat.RGBA32, false, true); t.SetPixels(p); File.WriteAllBytes(z, t.EncodeToPNG()); Object.DestroyImmediate(t); AssetDatabase.ImportAsset(z); return Stoffe.Tex(z, linear: true, max: 1024);
     }
     /// Vier unabhängige weiche Rauschbilder, nahtlos: Wo sie dunkel sind, tritt die Lage zurück
     static Texture2D Flecken()
@@ -134,13 +165,19 @@ public static class MotocrossBoden
 
     static float Rausch(float x, float z) => Bewuchs.Rausch(x, z, 1);
     static float Weich(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
-    /// Erde neben der Bahn, 0…1: geschlossen bis zum Wall, dahinter Zungen und Spritzer, die in Kurven weiter ins Gras reichen
+    /// Erde neben der Bahn, 0…1: geschlossen bis zum Wall, dahinter Buchten, Zungen und Spritzer, die in Kurven weiter ins Gras reichen, und einzelne Reifenspuren
     public static float Spritzer(Strecke T, float x, float z, int zelle)
     {
         float m = T.lat[zelle] - T.W; int n = T.nah[zelle]; if (n < 0 || m > 9) return 0; float enge = Bodenkachel.Enge(T, n); var p = T.pts[n]; m /= enge;
         float quer = (x - p.x) * Mathf.Cos(p.yaw) - (z - p.z) * Mathf.Sin(p.yaw), wurf = Mathf.Clamp01(-Mathf.Sign(quer) * p.k * 22); // außen in der Kurve fliegt der Dreck
-        float grob = Rausch(x * .33f + 7, z * .33f), fein = Rausch(x * 1.05f, z * 1.05f + 3), rand = 1 - Weich(1.9f, 3.1f + 1.4f * wurf, m + (grob - .5f) * 2.4f);
-        float flecken = Weich(.60f, .74f, .55f * fein + .45f * grob + .22f * wurf) * (1 - Weich(3, 6.5f + 2 * wurf, m)) * .85f; return Mathf.Max(rand, flecken);
+        // Der Rand springt in drei Größen: lange Buchten, Zungen, Krümel. So liest er sich auch aus der Höhe nicht als Linie
+        float bucht = Rausch(x * .085f + 3, z * .085f), grob = Rausch(x * .33f + 7, z * .33f), fein = Rausch(x * 1.05f, z * 1.05f + 3);
+        float rand = 1 - Weich(1.6f, 3.4f + 1.4f * wurf, m + (bucht - .5f) * 3.2f + (grob - .5f) * 2.2f + (fein - .5f) * 1.3f);
+        float flecken = Weich(.58f, .74f, .55f * fein + .45f * grob + .22f * wurf) * (1 - Weich(3, 7 + 2 * wurf, m)) * .85f;
+        // Einzelne Reifenspuren neben der Bahn: Wer rausfährt, fährt ein Stück daneben weiter und kommt wieder herein
+        float s = n * Strecke.DS, seite = quer < 0 ? 40 : 0, weg = 2.2f + 4.6f * (Rausch(s * .022f, seite + 5) - .15f), da = Weich(.46f, .60f, Rausch(s * .016f, seite + 17)) * (.55f + .45f * fein), ab = Mathf.Abs(m - weg);
+        float spur = da * Mathf.Max(1 - Weich(.15f, .60f, ab), .75f * (1 - Weich(.15f, .55f, Mathf.Abs(ab - 1.15f))));
+        return Mathf.Max(Mathf.Max(rand, flecken), spur * .8f);
     }
     /// Platt gefahrenes, staubiges Gras: ein Streifen neben der Bahn, dazu große trockene Flecken im Gelände, sonst sähe die Wiese aus wie ein Golfplatz
     public static float Platt(Strecke T, float x, float z, int zelle, float fein)
