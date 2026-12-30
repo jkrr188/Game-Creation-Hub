@@ -8,35 +8,67 @@ using UnityEngine;
 /// Prüft die Karriere von Motocross: Wertung, Sterne, Freischaltung, Spielstand und alle Modi mit fahrenden Bots
 static class Los
 {
-    static int fehler;
+    static int fehler, pruefungen;
     static void Pruef(bool ok, string text)
     {
         Console.WriteLine((ok ? "ok      " : "FEHLER  ") + text);
+        pruefungen++;
         if (!ok) fehler++;
     }
 
+    /// Alle Prüfungen am Stück, in dieser Reihenfolge. sek = etwa so lange dauert es, danach verteilt „teil“. Jedes Stück muss für sich allein laufen
+    static IEnumerable<(string name, float sek, Action tu)> Stuecke()
+    {
+        yield return ("Tabelle", .1f, Tabelle);
+        yield return ("Freischaltung", .1f, Freischaltung);
+        yield return ("Texte", .1f, Texte);
+        foreach (var info in Strecken.Alle) yield return ("Bahn " + info.id, 1, () => { var T = Bahn(info.id); Zeiten(T); BahnFrei(T); });
+        yield return ("Bahn freeride", 6.5f, () => BahnFrei(new Strecke("freeride")));
+        yield return ("Rennmodus", 1, () => Rennmodus(Bahn("heide")));
+        yield return ("Ko", .4f, () => Ko(Bahn("heide")));
+        yield return ("Sturm", .4f, () => Sturm(Bahn("heide")));
+        yield return ("Geistfahrt", .4f, () => GeistFahrt(Bahn("heide")));
+        foreach (var l in Spass.Laeufe) yield return ("Spass " + l.id, 1.3f, () => Spass.Pruefe(Pruef, l));
+        foreach (var a in Ablaeufe.Liste) yield return (a.name, a.sek, () => Ablaeufe.Einer(Pruef, a.name, a.tu));
+    }
+    static readonly Dictionary<string, Strecke> bahnen = new();
+    static Strecke Bahn(string id) => bahnen.TryGetValue(id, out var T) ? T : bahnen[id] = new Strecke(id);
+
+    /// Das längste Stück zuerst, jedes in den bisher kürzesten Teil: So liegt jedes in genau einem Teil. nr von 1 bis von
+    static List<(string name, float sek, Action tu)> Teil(List<(string name, float sek, Action tu)> alle, int nr, int von)
+    {
+        var last = new float[von];
+        var wo = new int[alle.Count];
+        foreach (int i in Enumerable.Range(0, alle.Count).OrderByDescending(i => alle[i].sek).ThenBy(i => i)) { wo[i] = Array.IndexOf(last, last.Min()); last[wo[i]] += alle[i].sek; }
+        return alle.Where((_, i) => wo[i] == nr - 1).ToList();
+    }
+
+    /// Ohne Angabe alles · „liste“ = Namen der Stücke · „teil 2/4“ · Name eines Stücks, z. B. „Schalter“ · „spass …“ misst nur
     static int Main(string[] a)
     {
         if (a.Length > 0 && a[0] == "spass") { Spass.Messen(a); return 0; }
-        if (a.Length > 0) { Ablaeufe.Alle(Pruef, a[0]); return fehler; } // nur ein Ablauf, z. B. „Schalter“
-        Tabelle();
-        Freischaltung();
-        Texte();
-        var heide = new Strecke("heide");
-        foreach (var info in Strecken.Alle)
+        var alle = Stuecke().ToList();
+        if (a.Length > 0 && a[0] == "liste") { foreach (var s in alle) Console.WriteLine(s.name); return 0; }
+        if (a.Length > 0 && a[0] == "teil")
         {
-            var T = info.id == "heide" ? heide : new Strecke(info.id);
-            Zeiten(T);
-            BahnFrei(T);
+            var t = a.Length > 1 ? a[1].Split('/') : new string[0];
+            if (t.Length != 2 || !int.TryParse(t[0], out int nr) || !int.TryParse(t[1], out int von) || nr < 1 || nr > von) { Console.WriteLine("FEHLER  So geht es: teil 1/4"); return 1; }
+            alle = Teil(alle, nr, von);
         }
-        BahnFrei(new Strecke("freeride"));
-        Rennmodus(heide);
-        Ko(heide);
-        Sturm(heide);
-        GeistFahrt(heide);
-        Spass.Pruefe(Pruef);
-        Strecken.Aktiv = "heide";
-        Ablaeufe.Alle(Pruef);
+        else if (a.Length > 0)
+        {
+            alle = alle.Where(s => s.name == a[0]).ToList();
+            if (alle.Count == 0) { Console.WriteLine($"FEHLER  Kein Stück heißt „{a[0]}“, alle Namen: -- liste"); return 1; }
+        }
+        foreach (var (name, _, tu) in alle)
+        {
+            Strecken.Aktiv = "heide";
+            var uhr = System.Diagnostics.Stopwatch.StartNew();
+            try { tu(); }
+            catch (Exception e) { Pruef(false, $"{name}: {e}"); }
+            Console.WriteLine($"        [{name}: {uhr.Elapsed.TotalSeconds:0.0} s]");
+        }
+        Console.WriteLine($"{pruefungen} Prüfungen in {alle.Count} Stücken");
         Console.WriteLine(fehler == 0 ? "ALLES GRÜN" : $"{fehler} FEHLER");
         return fehler == 0 ? 0 : 1;
     }
@@ -256,5 +288,6 @@ static class Los
         Pruef(c.r.GeistNeu == e.geist < 0, "Nur die schnellere Fahrt wird der neue Geist");
         File.WriteAllBytes(datei, new byte[] { 1, 0, 0, 0, 27 });
         Pruef(!Geist.Lade(datei, T.L).Da, "Abgeschnittene Geist-Datei stört nicht");
+        Directory.Delete(Path.GetDirectoryName(datei), true);
     }
 }

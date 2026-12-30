@@ -6,8 +6,8 @@ public partial class Motocross
 {
     // ---- Zum Nachstellen: Federgeschwindigkeit (m/s, vorn und hinten zusammen), die als volle Arbeit zählt, und wie schnell das abklingt (1/s) ----
     const float FEDER_VOLL = 2.2f, FEDER_AB = 11, RAU_AB = 3;
-    /// Anteile der Vibration: rauer Boden, durchdrehendes Rad, Dreck vom Vordermann
-    const float VIB_RAU = .38f, VIB_DREHT = .22f, VIB_HAGEL = .35f;
+    /// Anteil der Vibration: Dreck vom Vordermann. Boden, Federung und durchdrehendes Rad kommen aus Fahrwerk.handTief/handFein
+    const float VIB_HAGEL = .35f;
 
     float gabelAlt, daempferAlt, federt, rau;
     int folien;
@@ -38,8 +38,6 @@ public partial class Motocross
     /// tief = der schwere Motor im linken Griff (Schläge), hoch = der feine im rechten (Kribbeln). In der Luft ist es fast still: So spürt man den Flug
     partial void Fuehle(ref float tief, ref float hoch)
     {
-        float dreht = b.boden ? Mathf.Clamp01(Dreck.Ueberdreht(b) / 8) : 0, hagel = dreck ? dreck.Hagel : 0;
-        tief = Mathf.Clamp01(tief + VIB_RAU * rau * rau);
-        hoch = Mathf.Clamp01(hoch + VIB_RAU * rau + VIB_DREHT * dreht + VIB_HAGEL * hagel + (b.boden ? 0 : .02f * b.gas));
+        hoch = Mathf.Clamp01(hoch + VIB_HAGEL * (dreck ? dreck.Hagel : 0));
     }
 }

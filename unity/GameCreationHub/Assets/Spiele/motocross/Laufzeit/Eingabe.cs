@@ -57,7 +57,7 @@ namespace Mx
             if (laengs != 0) { e.gewicht = -laengs; e.pad = true; }
             if (quer != 0) { e.gewichtQuer = quer; e.pad = true; }
             e.hinten |= p.rightShoulder.isPressed;
-            e.kupplung = p.leftShoulder.isPressed;
+            e.hebel = p.leftShoulder.ReadValue(); // Tasten ohne Weg geben 0 oder 1, den Weg des Hebels macht dann die Kupplung selbst
             e.trick |= p.buttonSouth.isPressed;
             e.scrub |= p.buttonWest.isPressed;
         }

@@ -6,7 +6,7 @@ using Mx;
 using UnityEngine;
 
 /// Abschnitt RAD: Federung, Bremsen, Rillen, Drift, Motoren auf einer Ebene, danach ganze Runden auf Relief. Jede Zeile „ok“ oder „FEHLER“
-static class Radtest
+static partial class Radtest
 {
     const float DT = Fahrwerk.DT; static int fehler; static Strecke T;
     static void Pruef(bool ok, string text) { Console.WriteLine((ok ? "  ok      " : "  FEHLER  ") + text); if (!ok) fehler++; }
@@ -21,7 +21,7 @@ static class Radtest
         if (rille != null)
         {
             Array.Fill(T.nah, 0); var r = new Relief(T); int kx = (int)Mathf.Floor((T.x0 + 256) / Relief.KACHEL), k0 = (int)Mathf.Floor(T.z0 / Relief.KACHEL);
-            for (int kz = k0; kz < k0 + 30; kz++) for (int k = kx - 1; k <= kx + 1; k++)
+            for (int kz = k0; kz < k0 + 30; kz++) for (int k = kx - 1; k <= kx + 2; k++)
             {
                 var f = r.Leere(k, kz);
                 for (int j = 0; j < Relief.PUNKTE; j++) for (int i = 0; i < Relief.PUNKTE; i++) { int q = j * Relief.PUNKTE + i; f.hoehe[q] = rille((k * Relief.PUNKTE + i) * Relief.SCHRITT - T.x0 - 256, (kz * Relief.PUNKTE + j) * Relief.SCHRITT); f.locker[q] = locker; f.nass[q] = nass; }

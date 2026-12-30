@@ -96,8 +96,8 @@ Auf dem Laptop rechnet die NVIDIA-Karte nur mit `__NV_PRIME_RENDER_OFFLOAD=1 __V
 
 | Name | Prüft |
 |---|---|
-| `fahrtest` | Motocross: Sprünge, Whips, Tastatur; Abschnitt `RAD` (`-- rad`): Federweg bei Landungen, Whoops, Bremsen, Rillen, Drift, Motoren, Rechenzeit, Runden mit Relief am Controller; Abschnitt `FELD`: Rennen gegen fünf Gegner je Strecke und Stufe (`-- feld [heide]` nur dieser Teil, `-- alles grube` bzw. `wald` = Fahrtest auf einer anderen Strecke) |
-| `mxtest` | Motocross: Karriere, Wertung, Freischaltung und alle Modi; dazu ganze Abläufe mit dem echten `Motocross.cs` auf einer nachgebauten Unity-Bühne (Menü, Szenenwechsel, Pause, Neustart, Schalter, kaputter Spielstand). `-- spass [grube,ko] [rookie]` misst, wie schwer jedes Event für verschieden gute Fahrer ist |
+| `fahrtest` | Motocross: Sprünge, Whips, Tastatur; Abschnitt `RAD` (`-- rad`): Federweg bei Landungen, Whoops, Bremsen, Rillen, Drift, Motoren, Rechenzeit, Runden mit Relief am Controller; Abschnitt `GEFÜHL` (`-- gefuehl`): Whip und Scrub aus Gewicht und Schwung, Sprungweiten, Kurventempo in der Rille, Bremswellen, Kupplung, Vibration; Abschnitt `FELD`: Rennen gegen fünf Gegner je Strecke und Stufe (`-- feld [heide]` nur dieser Teil, `-- alles grube` bzw. `wald` = Fahrtest auf einer anderen Strecke) |
+| `mxtest` | Motocross: Karriere, Wertung, Freischaltung und alle Modi; dazu ganze Abläufe mit dem echten `Motocross.cs` auf einer nachgebauten Unity-Bühne (Menü, Szenenwechsel, Pause, Neustart, Schalter, kaputter Spielstand). **Am schnellsten alles:** `node unity/werkzeuge/mxtest/alle.mjs` (baut einmal, vier Teile gleichzeitig; `--vergleich` zählt am Stück nach). Einzeln: `-- teil 1/4`, `-- liste` und `-- <Name>` für ein Stück. `-- spass [grube,ko] [rookie]` misst, wie schwer jedes Event für verschieden gute Fahrer ist |
 | `stiltest` | Stile: Wechsel zu Retro und zurück, jede Fläche bekommt genau ihr Original |
 | `rallyetest` | Rallye: Bots und Tastatur-Fahrer auf allen drei Prüfungen |
 | `mtbtest` | MTB: Linie, Sprünge, Pumpen, Bremsen |

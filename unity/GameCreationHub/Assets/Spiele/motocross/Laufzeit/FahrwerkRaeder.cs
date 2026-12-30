@@ -14,6 +14,9 @@ public partial class Fahrwerk
     /// Beschleunigung nach vorn, die gerade am Boden ankommt (m/s², − = Bremse)
     public float schubJetzt;
 
+    /// Was die Hände am Controller spüren, 0…1: handTief = schwerer Motor (Gabel und Federbein arbeiten, Vorderrad rutscht beim Bremsen), handFein = feiner Motor (Motor, durchdrehendes Rad, Rillenwand, loser Boden)
+    public float handTief, handFein;
+
     // ---------- Stellwerte ----------
     /// Haftung längs gegenüber der seitlichen, Tastatur und Controller: Kleiner = das Hinterrad dreht früher durch · Vorderrad beim Bremsen · Anteil, der mit der Tastatur immer ankommt
     const float HAFT_TASTEN = 1.3f, HAFT_SIM = .85f, HAFT_VORN = 1.15f, FUEHRUNG = 1.15f, FUEHRUNG_BREMSE = 1.6f;
@@ -23,13 +26,25 @@ public partial class Fahrwerk
     /// Halber Radstand und Radumfang wie im Modell · Drehmasse der Räder (kg m²) und Nickträgheit von Motorrad und Fahrer in der Luft
     const float A = Federung.HALB, RADIUS = .335f, DREH_H = 1.1f, DREH_V = .55f, NICKMASSE = 45;
     /// So stark ziehen Rillen das Rad zur Mitte (rad/s je Quergefälle), Tastatur und Controller
-    const float RILLE_TASTEN = .15f, RILLE_SIM = .9f, RILLE_HALT = 1.3f;
+    const float RILLE_TASTEN = .15f, RILLE_SIM = 1.1f, RILLE_HALT = 1.3f;
     /// und so schnell rutscht es dabei die Wand hinunter (m/s je Quergefälle)
     const float RUTSCH_TASTEN = .25f, RUTSCH_SIM = 1.6f;
 
+    /// Halt an der Außenwand einer Rille, nur Controller (m/s² je Quergefälle)
+    const float RILLE_WAND = 18;
+    /// Whip am Controller: so weit bringen einen Lenker und Gewicht (Anteile von WHIP). Kraft dahinter in rad/s²: Hüfte allein, Kreisel des Vorderrads bei vollem Lenker und 80 km/h, Gewicht ganz zur Seite
+    const float WHIP_LENKER = .85f, WHIP_GEWICHT = .55f, LUFT_HUEFTE = 6, LUFT_KREISEL = 8, LUFT_GEWICHT = 11;
+    /// Kupplung: So schnell geht der Hebel auf und zu (1/s) · Greifpunkt (Anteil des Wegs, ab dem sie zieht, und ab dem sie ganz hält)
+    const float HEBEL_AUF = 22, HEBEL_ZU = 14, GREIFT = .2f, HAELT = .8f;
+    /// So stark reißt eine schnalzende Kupplung das Vorderrad hoch (rad/s²), und so schnell ist das vorbei (1/s)
+    const float KNALL = 52, KNALL_AB = 6;
+
     readonly Federung feder = new();
     float umfV, umfH, ladV = 1, ladH = 1, kuppelSchwung, anschlagRuhe, blockiert, bahnY, bahnNeig, zeigY = float.NaN, zeigNeig = float.NaN, rauV, rauH, gasAlt;
-    bool warKupplung;
+    /// Kupplung geschlossen: 0 = gezogen … 1 = ganz zu
+    public float griff = 1;
+    float Fasst => Mathf.Min(1, 1.5f * Weich(GREIFT, HAELT, griff));
+    float querV, knall; bool schleift;
     /// Das Fahrerfeld rechnet mit masselosen Rädern in einem Schritt
     bool Einfach => aufstehen;
     /// Eigenanteil: 0 = Tastatur, voll geführt … 1 = alles selbst
@@ -37,7 +52,7 @@ public partial class Fahrwerk
 
     void RaederNeu(float v)
     {
-        feder.Neu(); umfV = umfH = v; ladV = ladH = 1; kuppelSchwung = wuchtRuhe = blockiert = schubJetzt = beine = 0; warKupplung = false; erde = Erdreich.Neutral;
+        feder.Neu(); umfV = umfH = v; ladV = ladH = 1; kuppelSchwung = wuchtRuhe = blockiert = schubJetzt = beine = 0; griff = 1; querV = knall = 0; schleift = false; erde = Erdreich.Neutral;
         zeigY = zeigNeig = float.NaN; radV = Rad(true, y, v, 0); radH = Rad(false, y, v, 0);
     }
     /// y und neig zeigen am Boden, wo die Räder wirklich stehen. Gerechnet wird auf der glatten Bahnlinie: vor dem Schritt zurückholen
@@ -56,9 +71,9 @@ public partial class Fahrwerk
     void LiesErde(bool auf)
     {
         bool sand = auf && Bei(s)?.art == "sand";
-        if (relief == null || !auf) { erde = new Erdreich { locker = sand ? 1 : auf ? .4f : .55f, nass = .3f }; return; }
+        querV = 0; if (relief == null || !auf) { erde = new Erdreich { locker = sand ? 1 : auf ? .4f : .55f, nass = .3f }; return; }
         float fx = Mathf.Sin(yaw), fz = Mathf.Cos(yaw); var h = Erdreich.Lies(relief, x - fx * A, z - fz * A, fz, -fx);
-        erde = Einfach ? h : Erdreich.Mittel(h, Erdreich.Lies(relief, x + fx * A, z + fz * A, fz, -fx), heben > .05f ? 0 : .6f); if (sand) erde.locker = 1;
+        if (Einfach) erde = h; else { var v = Erdreich.Lies(relief, x + fx * A, z + fz * A, fz, -fx); querV = heben > .05f ? 0 : v.quer; erde = Erdreich.Mittel(h, v, heben > .05f ? 0 : .6f); } if (sand) erde.locker = 1;
     }
 
     /// Schub am Boden: Motor und Hinterbremse über das Hinterrad, Vorderbremse über das Vorderrad, jedes nur so weit, wie es Last und Halt hat
@@ -66,21 +81,21 @@ public partial class Fahrwerk
     {
         float v = tempo, haft = Mathf.Lerp(1, erde.Halt, 1 - .6f * hilfe), grund = B.grip * haft * (hartBei != null ? .85f : 1), limit = B.gaenge[Mathf.Min(gang, B.gaenge.Length - 1)] * 1.05f;
         float voll = B.leistung * kraft * 175 / B.gewicht, motor, frei;
-        if (e.kupplung) motor = frei = 0;
+        float fasst = Fasst; if (fasst <= 0) motor = frei = 0;
         else
         {
             // Der Motor hängt an der Raddrehzahl, nicht am Tempo über Grund: Dreht das Rad durch, läuft er hoch bis in den Begrenzer
             float walk = .12f * Mathf.Abs(v), zieht = v + (umfH > v ? Mathf.Max(0, umfH - v - walk) : Mathf.Min(0, umfH - v + walk)); // die ersten 12 % sind nur Verformung der Stollen
             motor = Mathf.Max(-3 * B.motorbremse, voll * (gas - zieht / top)); if (umfH > limit && motor > 0) motor *= Mathf.Clamp01(1 - (umfH - limit) / (.06f * limit));
             frei = Mathf.Max(-3 * B.motorbremse, voll * (gas - v / top));
-            if (kuppelSchwung > .01f) { float stoss = 42 * kuppelSchwung * B.schwung; motor += stoss; frei += stoss * .5f; }
+            motor *= fasst; frei *= fasst; if (kuppelSchwung > .01f) { float stoss = 42 * kuppelSchwung * B.schwung; motor += stoss; frei += stoss * .5f; }
         }
         // Reibungskreis: Was die Kurve braucht, fehlt beim Gas und beim Bremsen
         float seitlich = Mathf.Clamp01(Mathf.Abs(quer) / Mathf.Max(1, B.grip * Mathf.Max(.3f, last))), kreis = Mathf.Lerp(Mathf.Sqrt(1 - .75f * seitlich * seitlich), 1, hilfe > .9f ? 1 : hilfe * .5f), druck = Mathf.Clamp01(last * 1.3f);
         float gH = grund * Mathf.Lerp(HAFT_TASTEN, HAFT_SIM, Frei / .65f) * ladH * kreis, gV = grund * HAFT_VORN * ladV * Mathf.Sqrt(kreis);
         // Fahrhilfe: Mit der Tastatur kommt fast alles an, was der Motor gibt. Am Controller nur, was der Boden hält
         gH = Mathf.Max(gH, FUEHRUNG * hilfe * druck * Mathf.Max(Mathf.Abs(frei), bremsH * 1.4f)); gV = Mathf.Max(gV, FUEHRUNG_BREMSE * hilfe * druck * bremsV);
-        float uebersetzt = 20 / B.gaenge[gang], traegeH = .05f + (e.kupplung ? 0 : .05f * B.schwung * Mathf.Clamp(uebersetzt * uebersetzt, .3f, 3));
+        float uebersetzt = 20 / B.gaenge[gang], traegeH = .05f + (fasst <= 0 ? 0 : fasst * .05f * B.schwung * Mathf.Clamp(uebersetzt * uebersetzt, .3f, 3));
         int teile = Einfach ? 1 : 4;
         float a = Reifen.Rad(ref umfH, v, motor - bremsH, Mathf.Max(.2f, gH), traegeH, bremsH > 0, DT, teile);
         if (heben > .05f) umfV *= bremsV > 0 ? .8f : .999f; else a += Reifen.Rad(ref umfV, v, -bremsV, Mathf.Max(.2f, gV), .03f, bremsV > 0, DT, teile);
@@ -88,12 +103,13 @@ public partial class Fahrwerk
     }
     static float Schlupf(float umfang, float v) => Mathf.Clamp((umfang - v) / Mathf.Max(Mathf.Abs(v), 3), -1, 3);
 
-    /// Kupplung gezogen: Der Motor dreht frei hoch. Loslassen gibt die Schwungmasse auf einen Schlag ans Hinterrad
+    /// Kupplung, stufenlos: Was sie nicht überträgt, dreht den Motor hoch. Beim Schließen gibt die Schwungmasse ihren Überschuss ans Hinterrad ab, schnell losgelassen auf einen Schlag, schleifend nach und nach
     void Kupplung(Steuer e, float thr)
     {
-        if (e.kupplung) { float ziel = .19f + .81f * Mathf.Max(0, thr); drehzahl = Mathf.MoveTowards(drehzahlFrei, ziel, DT * (ziel > drehzahlFrei ? 3.2f : 1.6f) / (.35f + .65f * B.schwung)); drehzahlFrei = drehzahl; }
-        else { if (warKupplung && boden) kuppelSchwung = Mathf.Max(0, drehzahlFrei - drehzahl); kuppelSchwung *= Mathf.Exp(-DT * 7); if (kuppelSchwung < .01f) kuppelSchwung = 0; drehzahl = Mathf.Min(1, drehzahl + kuppelSchwung); drehzahlFrei = drehzahl; }
-        warKupplung = e.kupplung;
+        float hebel = 1 - (e.kupplung ? 1 : K(e.hebel, 0, 1)); griff = Mathf.MoveTowards(griff, hebel, DT * (hebel < griff ? HEBEL_AUF : HEBEL_ZU)); float fasst = Fasst; knall = knall < .01f ? 0 : knall * Mathf.Exp(-KNALL_AB * DT);
+        if (fasst < 1) schleift = true; else if (drehzahlFrei <= drehzahl + .01f) schleift = false; if (!schleift) { kuppelSchwung = 0; drehzahlFrei = drehzahl; return; }
+        float ziel = .19f + .81f * Mathf.Max(0, thr); drehzahlFrei = Mathf.MoveTowards(drehzahlFrei, ziel, (1 - fasst) * DT * (ziel > drehzahlFrei ? 3.2f : 1.6f) / (.35f + .65f * B.schwung));
+        if (boden || fasst <= 0) drehzahlFrei = drehzahl + (drehzahlFrei - drehzahl) * Mathf.Exp(-DT * 7 * fasst); kuppelSchwung = boden ? Mathf.Max(0, drehzahlFrei - drehzahl) * fasst : 0; if (hebel > griff - .001f) knall = Mathf.Max(knall, kuppelSchwung); drehzahl = fasst > 0 ? Mathf.Min(1, Mathf.Max(drehzahl, drehzahlFrei)) : drehzahlFrei;
     }
     float drehzahlFrei = .2f;
 
@@ -102,8 +118,8 @@ public partial class Fahrwerk
     {
         float vorH = umfH, vorV = umfV, limit = Mathf.Max(B.gaenge[gang] * 1.04f, tempo * 1.25f);
         if (e.hinten || e.handbremse) umfH = Mathf.MoveTowards(umfH, 0, 230 * DT);
-        else if (gas > .05f && !e.kupplung) { if (umfH < limit) umfH = Mathf.Min(limit, umfH + 75 * gas * DT / (.6f + .4f * B.schwung)); }
-        else if (!e.kupplung) umfH = Mathf.MoveTowards(umfH, 0, 9 * B.motorbremse * DT);
+        else if (gas > .05f && Fasst > .5f) { if (umfH < limit) umfH = Mathf.Min(limit, umfH + 75 * gas * DT / (.6f + .4f * B.schwung)); }
+        else if (Fasst > .5f) umfH = Mathf.MoveTowards(umfH, 0, 9 * B.motorbremse * DT);
         if (e.lt > .1f) umfV = Mathf.MoveTowards(umfV, 0, 260 * e.lt * DT);
         return ((umfH - vorH) * DREH_H + (umfV - vorV) * DREH_V) / RADIUS / NICKMASSE;
     }
@@ -111,17 +127,30 @@ public partial class Fahrwerk
     /// Rillen führen: Das Rad läuft zur tiefsten Stelle. Quer herausfahren kostet Tempo
     float Rillen(float v)
     {
-        if (relief == null || v < 3) return 0; float frei = Frei / .65f, ein = Mathf.Abs(lenk);
+        if (relief == null || v < 3) return 0; float frei = Frei / .65f, ein = Mathf.Abs(lenk); ein = Mathf.Lerp(ein, Mathf.Max(0, lenk * Mathf.Sign(Mathf.Lerp(erde.quer, querV, frei))), frei); // am Controller stört nur, wer gegen die Wand lenkt. Wer sich an sie lehnt, wird von ihr herumgeführt
         tempo -= Mathf.Sign(tempo) * Mathf.Min(v, Mathf.Abs(erde.quer) * ein * (1.2f + 3 * frei) * DT);
         float quer1 = -erde.quer * Mathf.Lerp(RUTSCH_TASTEN, RUTSCH_SIM, frei) * (1 - .5f * ein) * DT; x += Mathf.Cos(hd) * quer1; z -= Mathf.Sin(hd) * quer1;
-        float stark = Mathf.Lerp(RILLE_TASTEN, RILLE_SIM, frei), rate = -erde.quer * stark * Mathf.Min(1, 12 / v) * (1 - .6f * ein); return Mathf.Clamp(rate, -.14f - .4f * frei, .14f + .4f * frei);
+        // Mit der Tastatur zieht die Rille das ganze Motorrad sanft mit, am Controller führt sie das Vorderrad: Es läuft in ihr wie in einer Schiene
+        float stark = Mathf.Lerp(RILLE_TASTEN, RILLE_SIM, frei), rate = -Mathf.Lerp(erde.quer, querV, frei) * stark * Mathf.Min(1, 12 / v) * (1 - .6f * ein); return Mathf.Clamp(rate, -.14f - .4f * frei, .14f + .4f * frei);
     }
     /// Wer in der Rille steht, lehnt sich an ihre Wand: mehr Halt in der Kurve
     float RillenHalt => 1 + Mathf.Clamp(erde.rille, 0, .15f) * RILLE_HALT;
+    /// Am Controller trägt die Außenwand der Rille wie ein kleiner Anlieger (m/s²): je weiter außen das Rad an ihr hochläuft, desto mehr
+    float RillenWand(float dreht) => Frei < .1f ? 0 : Frei / .65f * RILLE_WAND * K(-(erde.quer * .5f + querV * .5f) * Mathf.Sign(dreht), 0, .6f);
+
+    // ---------- In der Luft, nur Controller ----------
+    /// Drehschwung von der Rampe: Wer einlenkt und das Gewicht zur Seite wirft, bevor die Räder abheben, nimmt ihn mit (rad/s)
+    float Schwung() => K(lenk * 1.5f + gewichtQuer * 1.5f, -2.8f, 2.8f);
+    /// Gewicht vorn und zur Seite an der Kante: Das Motorrad legt sich flach und bleibt unten. 0…1
+    float ScrubGewicht(Steuer e) => !e.sim ? 0 : K((Mathf.Abs(gewichtQuer * .75f + lenk * .5f) - .3f) / .6f, 0, 1) * K((-e.gewicht - .15f) / .5f, 0, 1);
+    /// Ohne Boden gibt es nichts zum Abstützen: Gegen das Motorrad drehen nur die Hüfte, das eigene Gewicht und der Kreisel des Vorderrads. Steht das Rad (Bremse), fehlt der. rad/s² in diese Richtung (±1)
+    float LuftMoment(float richtung) => (LUFT_HUEFTE + LUFT_KREISEL * Mathf.Max(0, lenk * richtung) * K(umfV / 22, 0, 1.2f) + LUFT_GEWICHT * Mathf.Max(0, gewichtQuer * richtung)) * .65f / Mathf.Max(.02f, Frei);
 
     /// Hinterrad beim Bremsen so weit in der Luft, dass es über den Lenker geht (Bogenmaß), nur am Controller
-    const float UEBER_LENKER = .62f;
-    bool Vornueber => feder.Schief < -UEBER_LENKER && schubJetzt < -4;
+    /// Gewicht hinten schiebt die Grenze hinaus. Ein Schlag aus einer Bremswelle reicht nicht, es muss einen Moment so bleiben
+    const float UEBER_LENKER = .62f, UEBER_GEWICHT = .3f, UEBER_ZEIT = .1f;
+    float ueber;
+    bool Vornueber { get { ueber = feder.Schief < -UEBER_LENKER - UEBER_GEWICHT * K(gewicht, 0, 1) && schubJetzt < -4 ? ueber + DT : 0; return ueber > UEBER_ZEIT; } }
     /// Blockiertes Vorderrad in Schräglage rutscht weg, nur am Controller. true = gestürzt
     bool VornWeg()
     {
@@ -136,8 +165,8 @@ public partial class Fahrwerk
         float hoch = K(feder.Mitte - (rauV + rauH) * .5f, -.15f, .2f), schief = K(feder.Schief - (rauV - rauH) / (2 * A), -.12f, .12f); feder.Versetze(-hoch, -schief, 0, 0); gestreift = false; y += hoch + A * Mathf.Sin(heben); neig += schief;
         // Gerade erst hart gegen die Kante der Landung geschlagen: Die Federung ist noch unten und schluckt den Schwung, statt einen hochzuschleudern
         float schluck = wuchtRuhe > 0 ? K((wucht - 7) * .08f, 0, .65f) : 0; wuchtRuhe = 0;
-        // Zu kurz gesprungen: Die Rückseite der Landung ist keine Rampe, dort geht jeder in die Knie. Am Controller muss man dafür ducken
-        if (!T.frei || AufBahn) { var f = Bei(s); if (f is { max: > 0 } && s > f.s + f.rampe + 3) schluck = Mathf.Max(schluck, .65f - Frei * .6f * (1 - ducken)); }
+        // Zu kurz gesprungen: Die Rückseite der Landung ist keine Rampe, dort geht jeder in die Knie. Am Controller ist es ein harter Schlag, der Tempo kostet, geduckt weniger
+        if (!T.frei || AufBahn) { var f = Bei(s); if (f is { max: > 0 } && s > f.s + f.rampe + 3) { schluck = Mathf.Max(schluck, .65f); if (e.sim && vy > 1) { float hart = Frei * (1 - .7f * ducken) * K(vy / 9, 0, 1); vx *= 1 - .22f * hart; vz *= 1 - .22f * hart; Schlag?.Invoke("federung", K(.35f + hart, 0, 1)); if (hart > .3f) Wackeln(.15f + hart * .4f, lenk); } } }
         if (vy > 0) vy *= 1 - schluck;
         if (!e.sim) return; vy += K(feder.Hub * .35f, -.35f, .6f);
         // Gas stehen lassen hält die Nase oben, zumachen lässt sie fallen. Zurücklehnen zieht das Vorderrad mit
@@ -203,11 +232,20 @@ public partial class Fahrwerk
             if (lH > 0 && (v > .3f || dreh > 2)) relief.Rolle(x - fx * A, z - fz * A, hin, Mathf.Min(1.5f, lH / Federung.LAST_H), Mathf.Clamp01(Mathf.Abs(radH.schlupf) + q), Mathf.Max(v, dreh * .3f) * DT);
         }
     }
+    /// Vibration aus dem, was die Räder wirklich tun: Jede Bremswelle ist ein eigener Stoß, das rutschende Vorderrad rattert, bevor es weg ist. In der Luft ist es still
+    void Haende()
+    {
+        float feder1 = Mathf.Max(0, radV.federV) * .75f + Mathf.Max(0, radH.federV) * .25f, stoss = boden && sturz <= 0 ? K((feder1 - .35f) / 3.2f, 0, 1) : 0; handTief = Mathf.Max(stoss, handTief * Mathf.Exp(-DT * 16));
+        float motor = (.02f + .07f * gas) * (.4f + .6f * drehzahl); if (!boden || sturz > 0) { handFein = sturz > 0 ? 0 : motor * .5f; return; }
+        float v = K(Mathf.Abs(tempo) / 20, 0, 1), rutscht = K((-radV.schlupf - .12f) / .35f, 0, 1) * v; ratter = Mathf.Repeat(ratter + DT * 13, 1); if (rutscht > 0 && ratter < .5f) handTief = Mathf.Max(handTief, .2f + .35f * rutscht);
+        handFein = K(motor + .32f * K((radH.schlupf - .08f) / .6f, 0, 1) + .18f * K(-radH.schlupf - .2f, 0, 1) * v + (.30f * Mathf.Abs(querV) + .07f * erde.locker) * v, 0, 1);
+    }
+    float ratter;
     void Melde(float hoeheV, float hoeheH, bool bodenV, bool bodenH)
     {
         gabel = K(feder.wegV - Federung.RUHE_V, -.075f, .23f); daempfer = K(feder.wegH - Federung.RUHE_H, -.065f, .24f); beine = feder.Beine;
         radV = Rad(true, hoeheV, umfV, bodenV ? Schlupf(umfV, tempo) : 0); radH = Rad(false, hoeheH, umfH, bodenH ? Schlupf(umfH, tempo) : 0); radV.boden = bodenV; radH.boden = bodenH;
-        if (!bodenV) radV.last = 0; if (!bodenH) radH.last = 0; radH.schraeg = boden ? Dreh(yaw - hd) : 0; radV.schraeg = boden && Mathf.Abs(tempo) > 2 ? radH.schraeg * .25f : 0;
+        if (!bodenV) radV.last = 0; if (!bodenH) radH.last = 0; radH.schraeg = boden ? Dreh(yaw - hd) : 0; radV.schraeg = boden && Mathf.Abs(tempo) > 2 ? radH.schraeg * .25f : 0; if (!Einfach) Haende();
     }
     RadLage Rad(bool vorn, float hoehe, float umfang, float schlupf) => new()
     {
