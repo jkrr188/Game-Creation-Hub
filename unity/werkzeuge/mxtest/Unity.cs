@@ -59,14 +59,14 @@ namespace UnityEngine
         public static void Save() { }
     }
 
-    public enum EventType { Layout, Repaint, MouseDown, MouseUp, MouseDrag }
+    public enum EventType { Layout, Repaint, MouseDown, MouseUp, MouseDrag, Used }
     public class Event
     {
         public static Event current = new();
         public EventType type;
         public int button;
         public Vector2 mousePosition;
-        public void Use() { }
+        public void Use() => type = EventType.Used;
     }
 
     // Nur für die Programm-Probe: Bilder werden gezählt statt geschrieben
@@ -101,6 +101,18 @@ namespace UnityEngine.SceneManagement
 
 namespace UnityEngine
 {
+    /// Nur gestreckt, mehr brauchen die Oberflächen nicht
+    public struct Matrix4x4
+    {
+        public float mal;
+        public Matrix4x4 inverse => new() { mal = 1 / mal };
+        public Vector2 MultiplyPoint3x4(Vector2 p) => new(p.x * mal, p.y * mal);
+    }
+    public static class GUI
+    {
+        public static Matrix4x4 matrix = new() { mal = 1 };
+        public static float HorizontalSlider(Rect r, float v, float min, float max) => v;
+    }
     public static class Screen { public static int width = 1920, height = 1080; }
 }
 namespace UnityEngine.InputSystem
@@ -123,7 +135,7 @@ namespace UnityEngine.InputSystem
         public void Bild() { foreach (var t in alle) t.Bild(); }
     }
     /// Ohne Maus: Bedienung nimmt dann den Ort aus dem Ereignis
-    public class Mouse { public static Mouse current; public readonly Ort position = new(); public class Ort { public Vector2 ReadValue() => default; } }
+    public class Mouse { public static Mouse current; public readonly Ort position = new(); public class Ort { public Vector2 wert; public Vector2 ReadValue() => wert; } }
     public class Keyboard : InputDevice
     {
         public static Keyboard current;

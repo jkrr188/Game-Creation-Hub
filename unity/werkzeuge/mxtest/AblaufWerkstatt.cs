@@ -152,6 +152,41 @@ static partial class Ablaeufe
 
         foreach (float breit in new[] { 1920f, 1440 }) Enge(breit);
     }
+    /// Unity meldet den Ort im Ereignis falsch (Linux, Spiel kleiner als der Monitor): Es zählt nur, wo die Maus wirklich steht
+    static void Mausklick()
+    {
+        const float MASS = 2 / 3f; // 1080 Einheiten auf 720 Bildpunkten
+        var oben = new Rect(100, 100, 300, 60);
+        var drunter = new Rect(100, 180, 300, 60);
+        var bahn = new Rect(100, 300, 212, 20);
+        float wert = 0;
+        (bool oben, bool drunter) Tu(EventType art, float x, float y)
+        {
+            Event.current.type = art;
+            Event.current.mousePosition = new Vector2(x, y - 80);
+            Mouse.current.position.wert = new Vector2(x * MASS, Screen.height - y * MASS);
+            wert = Kampf.Klick.Schieber(bahn, wert, 0, 10);
+            return (Kampf.Klick.Auf(oben), Kampf.Klick.Auf(drunter));
+        }
+        Mouse.current = new Mouse();
+        GUI.matrix = new() { mal = MASS };
+        try
+        {
+            Tu(EventType.MouseDown, 200, 210);
+            Pruef(Tu(EventType.MouseUp, 200, 210) == (false, true), "Klick trifft das Feld unter der Maus, nicht das darüber");
+            Tu(EventType.MouseDown, 200, 130);
+            Pruef(Tu(EventType.MouseUp, 200, 210) == (false, false), "Gedrückt und woanders losgelassen löst nichts aus");
+            Tu(EventType.MouseDown, 206, 310);
+            float mitte = wert;
+            Tu(EventType.MouseDrag, 900, 700);
+            bool ende = wert == 10;
+            var losgelassen = Tu(EventType.MouseUp, 200, 210);
+            float danach = wert;
+            Tu(EventType.MouseDrag, 120, 310);
+            Pruef(Mathf.Abs(mitte - 5) < .01f && ende && losgelassen == (false, false) && wert == danach, "Schieber: Griff in der Mitte, folgt neben der Bahn, lässt los");
+        }
+        finally { Mouse.current = null; GUI.matrix = new() { mal = 1 }; Event.current.mousePosition = default; }
+    }
     static void Zieh(Vector2 von, Vector2 nach)
     {
         var e = Event.current;

@@ -130,7 +130,7 @@ namespace Mx
         void Ziehen()
         {
             var e = Event.current;
-            float x = e.mousePosition.x / Zeichner.S;
+            float x = Bedienung.Zeiger.x / Zeichner.S;
             if (e.type == EventType.MouseDown && e.button == 0) { zieht = x > TAFEL; zugX = x; }
             else if (e.type == EventType.MouseUp) zieht = false;
             else if (e.type == EventType.MouseDrag && zieht) { gezogen += (x - zugX) * .28f; zugX = x; }

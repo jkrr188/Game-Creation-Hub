@@ -73,13 +73,13 @@ namespace Derby
         }
         bool Knopf(Rect r, string s, int nummer)
         {
-            bool drauf = r.Contains(Event.current.mousePosition);
+            bool drauf = Kampf.Klick.Drauf(r);
             if (drauf && Mouse.current is { } m && m.delta.ReadValue().sqrMagnitude > 0) knopf = nummer;
             bool an = knopf == nummer;
             Kasten(r, an ? GELB : new Color(.16f, .15f, .14f, .94f));
             if (an) Streifen(new Rect(r.x, r.yMax - 6, r.width, 6), Color.white);
             Schrift(r, s, 27, an ? new Color(.09f, .08f, .07f) : HELL, mitte);
-            return GUI.Button(r, GUIContent.none, GUIStyle.none);
+            return Kampf.Klick.Auf(r);
         }
 
         void Einrichten()

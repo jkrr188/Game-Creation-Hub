@@ -18,7 +18,7 @@ namespace Kampf
 
         /// Ort der Maus in Bildpunkten des Spiels, y nach unten. Nicht Event.mousePosition: Rechnet das Spiel kleiner als der Monitor
         /// (1920 × 1080 im Vollbild auf 2560 × 1440), verrechnet Unity unter Linux den Ort beim Klicken doppelt. „Karriere“ geklickt, „Regler“ ging auf
-        static Vector2 Zeiger => Mouse.current is { } m ? new Vector2(m.position.ReadValue().x, Screen.height - m.position.ReadValue().y) : Event.current.mousePosition;
+        public static Vector2 Zeiger => Mouse.current is { } m ? new Vector2(m.position.ReadValue().x, Screen.height - m.position.ReadValue().y) : Event.current.mousePosition;
         /// Am Anfang von OnGUI, nach Zeichner.Beginne
         public static void Beginne()
         {
