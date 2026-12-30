@@ -82,6 +82,7 @@ namespace UnityEngine
     }
     public class Texture2D : Object
     {
+        public Texture2D() { }
         public Texture2D(int b, int h, TextureFormat f, bool stufen) { }
         public void ReadPixels(Rect r, int x, int y) { }
         public byte[] EncodeToPNG() => Array.Empty<byte>();
@@ -101,6 +102,7 @@ namespace UnityEngine.SceneManagement
 
 namespace UnityEngine
 {
+    public static class Resources { public static T Load<T>(string name) where T : Object, new() => new T { name = name }; }
     /// Nur gestreckt, mehr brauchen die Oberflächen nicht
     public struct Matrix4x4
     {

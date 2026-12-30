@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 SCHRIFT = pathlib.Path(__file__).resolve().parents[2] / 'GameCreationHub/Assets/Basis/Kampf/Anzeige/Resources/Schrift'
+TEXTUREN = SCHRIFT.parents[4] / 'Spiele/motocross/Texturen/Resources'
 NAMEN = ['Aileron-Regular.ttf', 'Aileron-SemiBold.ttf', 'Aileron-Heavy.ttf']
 p = argparse.ArgumentParser()
 p.add_argument('ordner'); p.add_argument('ziel'); p.add_argument('namen', nargs='*')
@@ -61,6 +62,10 @@ def male(datei):
         x, y, b, h = [float(q) * S for q in f[1:5]]; c = [float(q) for q in f[5:9]]
         x0, y0, x1, y1 = round(x), round(y), round(x + b), round(y + h)
         if f[0] == 'flaeche' and (x1 <= x0 or y1 <= y0): continue
+        if f[0].startswith('bild:'):
+            q = np.asarray(Image.open(TEXTUREN / (f[0][5:] + '.png')).resize((x1 - x0, y1 - y0), Image.LANCZOS)) / 255.; a = q[..., 3:] * c[3]
+            bild[y0:y1, x0:x1] = bild[y0:y1, x0:x1] * (1 - a) + linear(q[..., :3]) * a
+            continue
         bb, hh = max(1, x1 - x0), max(1, y1 - y0)
         lege(x0, y0, np.ones((hh, bb)) if f[0] == 'flaeche' else form(f[0], bb * 3, hh * 3).reshape(hh, 3, bb, 3).mean((1, 3)), c)
     ziel = pathlib.Path(o.ziel); ziel.mkdir(parents=True, exist_ok=True)
