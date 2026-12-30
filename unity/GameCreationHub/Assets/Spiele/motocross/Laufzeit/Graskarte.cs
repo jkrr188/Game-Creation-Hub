@@ -49,11 +49,12 @@ public class Graskarte
             float kraut = grube ? 0 : Mathf.Max(Mathf.Max(waldrand * Weich(.44f, .60f, gross * .5f + mittel * .5f), .55f * saum * Weich(.55f, .68f, mittel)), .5f * Weich(.63f, .72f, gross)) * Weich(.8f, 2, frei) * (wald ? .7f : 1);
             float farn = grube ? 0 : Weich(.12f, .5f, baeume) * (.12f + .95f * Weich(.42f, .60f, gross * .55f + mittel * .45f)) * Weich(.7f, 1.8f, frei);
             float bluete = grube || wald ? 0 : wiese * .75f * Weich(.54f, .70f, N(.06f, 65)) * (1 - trocken) * Weich(1.5f, 4, frei);
+            if (park != null && plan.Alm(x, z) is > 0 and var alm) { hoch = Mathf.Lerp(hoch, .22f + .5f * Weich(.46f, .62f, gross * .4f + fein * .6f), .75f * alm); trocken = Mathf.Max(trocken, alm * (.10f + .75f * Weich(.48f, .64f, mittel * .6f + fein * .4f))); bluete = Mathf.Max(bluete, .35f * alm * Weich(.52f, .62f, gross)); } // Alpengras: Horste statt Wiese
             if (lager > 0) { hoch *= .15f; trocken *= .2f; kraut = farn = 0; bluete *= .3f; }
 
             float staub = Mathf.Exp(-Mathf.Max(0, frei) / STAUB_WEIT) * (.65f + .7f * mittel), platt = Mathf.Max(.62f * (1 - Weich(.2f, PLATT_BIS, frei + (mittel - .5f) * 1.8f)), .75f * Weich(.60f, .72f, N(.22f, 66)) * (1 - Weich(3, 8, frei))); platt = Mathf.Max(platt, .8f * lager); if (grube) staub = Mathf.Max(staub, .55f);
             // Waldboden: Nadeln, Laub, Zapfen und Moospolster, wo Bäume stehen. Bis an den losen Rand der Bahn, nicht darauf
-            if (!grube && baeume > .15f) { float boden = Weich(.15f, .55f, baeume) * Weich(1.2f, 3, frei + (fein - .5f) * 2) * (1 - Weich(STEIL_AB, STEIL_BIS, steil)) * (1 - Weich(.15f, .6f, blank)) * (1 - .8f * lager); c[(j * n + i) * 2] = B(boden * (.60f + .8f * mittel)); c[(j * n + i) * 2 + 1] = B(boden * Weich(.40f, .60f, gross * .4f + fein * .35f + mittel * .25f)); }
+            if (!grube && baeume > .15f) { float moosig = Weich(1.2f, 3, frei + (fein - .5f) * 2), boden = Weich(.15f, .55f, baeume) * (1 - Weich(STEIL_AB, STEIL_BIS, steil)) * (1 - Weich(.15f, .6f, blank)) * (1 - .8f * lager); c[(j * n + i) * 2] = B(boden * (plan.AmTrail(x, z) ? Weich(.2f, 1.3f, frei + (fein - .5f) * 1.6f) : moosig) * (.60f + .8f * mittel)); c[(j * n + i) * 2 + 1] = B(boden * moosig * Weich(.40f, .60f, gross * .4f + fein * .35f + mittel * .25f)); }
             if (deckt < .02f) continue;
             static byte B(float v) => (byte)(Mathf.Clamp01(v) * 255 + .5f);
             a[j * n + i] = new Color32(B(kurz * deckt), B(hoch * deckt), B(trocken * deckt), B(kraut * deckt)); b[j * n + i] = new Color32(B(farn * deckt), B(bluete * deckt), B(staub), B(platt));
