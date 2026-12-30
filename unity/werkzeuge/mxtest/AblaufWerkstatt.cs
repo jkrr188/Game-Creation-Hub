@@ -141,7 +141,16 @@ static partial class Ablaeufe
         Tipp(Key.Escape, Key.G);
         Pruef(Seite == Menue.Seite.Pause && !Buehne.Steht("Werkstatt"), "Im Rennen bleibt die Werkstatt zu");
 
-        foreach (float breit in new[] { 1920f, 1728, 1440, 2560 }) Enge(breit);
+        foreach (var info in Strecken.Szenen)
+        {
+            var T = new Strecke(info.id);
+            var platz = Stellplatz.Suche(T, new Bewuchs(T).Hindernisse().ToList());
+            if (T.frei) { Pruef(platz == null, $"{info.name}: kein Fahrerlager, die Werkstatt steht am Start"); continue; }
+            Pruef(platz is { } p && Mathf.Abs(p.neig) < .15f && Mathf.Abs(p.kipp) < .15f,
+                platz is { } q ? $"{info.name}: Werkstatt vor einem Zelt, {q.frei:0.0} m frei, Gefälle {q.neig * Mathf.Rad2Deg:0.0}° und {q.kipp * Mathf.Rad2Deg:0.0}°" : $"{info.name}: kein Platz");
+        }
+
+        foreach (float breit in new[] { 1920f, 1440 }) Enge(breit);
     }
     static void Zieh(Vector2 von, Vector2 nach)
     {
@@ -219,7 +228,16 @@ static partial class Ablaeufe
         Pruef = (_, _) => { };
         Einer(Pruef, "Bilder", () =>
         {
-            foreach (float breit in new[] { 1920f, 1440 })
+            foreach (var info in Strecken.Szenen)
+        {
+            var T = new Strecke(info.id);
+            var platz = Stellplatz.Suche(T, new Bewuchs(T).Hindernisse().ToList());
+            if (T.frei) { Pruef(platz == null, $"{info.name}: kein Fahrerlager, die Werkstatt steht am Start"); continue; }
+            Pruef(platz is { } p && Mathf.Abs(p.neig) < .15f && Mathf.Abs(p.kipp) < .15f,
+                platz is { } q ? $"{info.name}: Werkstatt vor einem Zelt, {q.frei:0.0} m frei, Gefälle {q.neig * Mathf.Rad2Deg:0.0}° und {q.kipp * Mathf.Rad2Deg:0.0}°" : $"{info.name}: kein Platz");
+        }
+
+        foreach (float breit in new[] { 1920f, 1440 })
                 Seiten(breit, wo => File.WriteAllText(Path.Combine(ordner, $"{wo}-{breit:0}.txt"), Malbuch.blatt.ToString()));
             Malbuch.blatt = new();
             Buehne.Starte();

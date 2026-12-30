@@ -252,16 +252,16 @@ namespace Mx
         /// Je Ansicht: Ziel am Bike (rechts, hoch, vorn in Metern) · Winkel um das Bike (0 = von vorn, 90 = von rechts, −90 = von links) · Abstand · Höhe über dem Ziel · Sichtfeld · pendelt so weit hin und her (Grad)
         static (Vector3 ziel, float winkel, float ab, float hoch, float feld, float pendel) Ansicht(Blick b) => b switch
         {
-            Blick.Motor => (new(.05f, .56f, .05f), 82, 2.0f, .22f, 34, 7),
-            Blick.Auspuff => (new(.09f, .74f, -.48f), 122, 2.1f, .30f, 34, 7),
-            Blick.Kette => (new(-.08f, .42f, -.50f), -112, 2.0f, .25f, 34, 7),
-            Blick.Fahrwerk => (new(0, .62f, .40f), 46, 2.6f, .12f, 34, 8),
-            Blick.Reifen => (new(0, .36f, .30f), 58, 2.9f, .10f, 34, 8),
-            Blick.Bremse => (new(-.06f, .36f, .70f), -52, 1.7f, .20f, 34, 6),
-            Blick.Lenker => (new(0, 1.12f, .22f), 142, 2.0f, .55f, 36, 8),
-            Blick.Schutz => (new(0, .80f, .25f), 36, 2.9f, .15f, 36, 8),
-            Blick.Fahrer => (new(0, .98f, -.05f), 48, 4.6f, .20f, 38, 0),
-            _ => (new(0, .62f, 0), 66, 4.2f, .38f, 38, 20),
+            Blick.Motor => (new(.05f, .56f, .05f), 80, 1.9f, .22f, 34, 7),
+            Blick.Auspuff => (new(.09f, .76f, -.60f), 116, 1.9f, .22f, 34, 7),
+            Blick.Kette => (new(-.06f, .40f, -.62f), -108, 1.8f, .22f, 34, 7),
+            Blick.Fahrwerk => (new(0, .66f, .50f), 46, 2.4f, .12f, 34, 8),
+            Blick.Reifen => (new(0, .36f, .58f), 48, 2.3f, .16f, 34, 8),
+            Blick.Bremse => (new(-.06f, .36f, .72f), -80, 1.5f, .14f, 34, 6),
+            Blick.Lenker => (new(0, 1.10f, .24f), 158, 1.5f, .42f, 36, 8),
+            Blick.Schutz => (new(0, .78f, .34f), 34, 3.1f, .15f, 36, 8),
+            Blick.Fahrer => (new(0, .92f, .02f), 48, 5.0f, .20f, 38, 0),
+            _ => (new(0, .62f, .08f), 66, 4.6f, .38f, 38, 20),
         };
         /// So schnell fährt sie zur nächsten Stelle (1/s) · beim Outfit dreht sie so schnell um den Fahrer (Grad/s), nach dem Drehen von Hand wartet sie kurz
         const float ZUR_STELLE = 3.6f, UMLAUF = 13, WARTET = 2.5f;

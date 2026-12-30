@@ -83,7 +83,7 @@ namespace Mx
         // ---------- Die Seite ----------
         void Garage(float dt)
         {
-            Zeichner.Flaeche(new Rect(0, 0, TAFEL, Zeichner.H), Zeichen.ERDE.Mit(.90f * auf));
+            Zeichner.Flaeche(new Rect(0, 0, TAFEL, Zeichner.H), Zeichen.ERDE.Mit(.94f * auf));
             Zeichner.Text(X - 2, 70, "Werkstatt", 58, Zeichen.PAPIER.Mit(auf), Schnitt.Fett);
             Zeichner.Text(R, 54, bike.name, 28, Zeichen.PAPIER.Mit(auf), Schnitt.Fett, Rand.Rechts);
             Zeichner.Text(R, 88, reiter == Reiter.Outfit ? Outfits.Finde(stand.outfit).name : AufbauName(bike), 22, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);

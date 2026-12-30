@@ -111,6 +111,8 @@ public partial class Motocross : MonoBehaviour
     }
     /// Eben eingebaut: Die Werkstatt lässt den Motor kurz hören
     bool einbau;
+    /// Der offene Auspuff ist lauter, der lange Dämpfer leiser
+    float auspuffLaut = 1;
     // Umgesetzt in MotocrossBikes.cs. Der Rechentest übersetzt die Datei nicht mit, dann bleiben die Aufrufe leer
     partial void ZeigeBike(Bike x, Aufbau a);
     partial void ZeigeOutfit(Outfit o);
@@ -534,7 +536,7 @@ public partial class Motocross : MonoBehaviour
         bool garage = menue.seite == Menue.Seite.Garage, offen = menue.seite != Menue.Seite.Keine, halt = menue.seite == Menue.Seite.Pause || garage && !imMenue;
         Cursor.visible = offen || regler;
         Guete.faehrt = !offen;
-        klang.laut = imMenue || halt ? 0 : offen ? .3f : .8f;
+        klang.laut = (imMenue || halt ? 0 : offen ? .3f : .8f) * auspuffLaut;
         umgebung.laut = halt ? 0 : imMenue ? .7f : 1;
         toene.laut = halt || imMenue ? 0 : 1;
         if (inGarage && !garage)

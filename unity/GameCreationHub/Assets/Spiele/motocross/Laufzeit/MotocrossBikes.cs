@@ -4,13 +4,8 @@ using UnityEngine;
 /// Was man vom gewählten Bike sieht und hört: Modell, Teile, Outfit, Klang, Rauch und die Werkstatt. Die Auswahl selbst steht in Motocross.cs und MenueWerkstatt.cs
 public partial class Motocross
 {
-    // ---- Zum Nachstellen in Unity ----
-    /// Die Werkstatt steht vor einem Zelt im Fahrerlager. false = am Start wie früher
+    /// Die Werkstatt steht im Fahrerlager vor einem Zelt (Stellplatz.cs). false = am Start wie früher
     const bool IM_LAGER = true;
-    /// So weit vor der Zeltmitte steht das Bike (Meter) · dreht es so, dass die Kamera es von schräg vorn rechts vor dem Zelt sieht (Grad)
-    const float VOR_ZELT = 5.4f, DREHUNG = -64;
-    /// Freier Umkreis, den die Kamera braucht · größtes Gefälle auf 2 m
-    const float FREI = 3.3f, GEFAELLE = .5f;
 
     Fuhrpark fuhrpark;
     Bike garageBike;
@@ -26,6 +21,7 @@ public partial class Motocross
         if (fuhrpark) fuhrpark.Setze(x.id, a);
         if (rad.TryGetComponent<Stil.Lichtbahn>(out var bahn)) bahn.Faerbe(Feld.Farbe(x.farbe), Feld.Farbe(x.akzent));
         klang.Setze(x.motor, x.hubraum);
+        auspuffLaut = a.Hol(Steck.Auspuff).id switch { "titan" => 1.2f, "leise" => .6f, _ => 1 };
         // Das Werksoutfit trägt die Farben des Bikes
         if (gezeigtesOutfit != null) fahrer.Kleide(gezeigtesOutfit, x.id);
         gezeigtesBike = x;
@@ -50,8 +46,9 @@ public partial class Motocross
             garageOffen = true;
             garageBike = null;
             garageOutfit = null;
-            garageLage = Stellplatz();
+            garageLage = GarageLage();
             einbau = false;
+            Guete.Schnitt(); // die Kamera springt ins Fahrerlager, da fällt eine andere Bildgüte nicht auf
         }
         if (neu || mitFahrer != garageFahrer)
         {
@@ -84,7 +81,7 @@ public partial class Motocross
         klang.tempo = klang.schlupf = klang.whip = klang.innen = 0;
         klang.boden = true;
         klang.schaltet = false;
-        klang.laut = .42f * Mathf.Clamp01(3.4f - garageZeit);
+        klang.laut = .42f * auspuffLaut * Mathf.Clamp01(3.4f - garageZeit);
         rad.Zeige(garageLage, dt);
         if (mitFahrer)
         {
@@ -102,57 +99,22 @@ public partial class Motocross
         garageOffen = false;
         garageOutfit = null;
         klang.laut = 0;
+        Guete.Schnitt();
         fahrer.gameObject.SetActive(true);
         if (fuhrpark) fuhrpark.Aufbocken(false);
         Rauch(0, false);
     }
 
-    /// Vor dem ersten Zelt, um das herum genug Platz ist. Im Freeride-Park gibt es keine Zelte, dort steht es am Start neben den geparkten Bikes
-    Lage Stellplatz()
+    /// Im Freeride-Park gibt es kein Fahrerlager: Dort steht das Bike am Start neben den geparkten Bikes
+    Lage GarageLage()
     {
         var l = Lage.Von(new Fahrwerk(T, werte));
-        if (!IM_LAGER) return l;
-        foreach (var z in Bewuchs.Lager(T))
-        {
-            if (z.was != Bewuchs.Bau.Zelt) continue;
-            var vorn = new Vector3(Mathf.Sin(z.yaw), 0, Mathf.Cos(z.yaw));
-            var p = z.ort + vorn * VOR_ZELT;
-            if (!Platz(p)) continue;
-            Richte(ref l, p, z.yaw + DREHUNG * Mathf.Deg2Rad);
-            break;
-        }
+        if (!IM_LAGER || Stellplatz.Suche(T, b.baeume) is not { } s) return l;
+        l.ort = s.ort;
+        l.yaw = s.yaw;
+        l.neig = s.neig;
+        l.kipp = s.kipp;
         return l;
-    }
-    bool Platz(Vector3 p)
-    {
-        float tief = float.MaxValue, hoch = float.MinValue;
-        for (int i = 0; i < 8; i++)
-        {
-            float w = i * Mathf.PI / 4, h = T.Sicht(p.x + Mathf.Sin(w) * 2, p.z + Mathf.Cos(w) * 2);
-            tief = Mathf.Min(tief, h);
-            hoch = Mathf.Max(hoch, h);
-        }
-        if (hoch - tief > GEFAELLE) return false;
-        foreach (var k in b.baeume)
-        {
-            float dx = k.x - p.x, dz = k.z - p.z, r = FREI + k.w;
-            if (dx * dx + dz * dz < r * r) return false;
-        }
-        return true;
-    }
-    /// Setzt das Bike mit beiden Rädern auf den Boden
-    void Richte(ref Lage l, Vector3 p, float yaw)
-    {
-        const float RAD = .74f, SEITE = .3f;
-        var vorn = new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw));
-        var rechts = new Vector3(vorn.z, 0, -vorn.x);
-        float H(Vector3 q) => T.Sicht(q.x, q.z);
-        float v = H(p + vorn * RAD), h = H(p - vorn * RAD);
-        p.y = (v + h) / 2;
-        l.ort = p;
-        l.yaw = yaw;
-        l.neig = Mathf.Atan2(v - h, 2 * RAD);
-        l.kipp = Mathf.Atan2(H(p + rechts * SEITE) - H(p - rechts * SEITE), 2 * SEITE) * .5f;
     }
 
     /// Zweitakter verbrennen Öl mit: beim Gasgeben unten herum am dichtesten

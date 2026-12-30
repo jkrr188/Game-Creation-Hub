@@ -16,7 +16,7 @@ static partial class Ablaeufe
     public static readonly (string name, float sek, Action tu)[] Liste =
     {
         ("Erster Start", .6f, ErsterStart), ("Alle Events", 12.5f, AlleEvents), ("Pause und Fokus", 1.1f, Pausen), ("Neustart", 6, Neustarts), ("Zurücksetzen", 13, Reset), ("Niederlagen", 4.6f, Niederlagen),
-        ("Geist", 3.5f, GeistRunden), ("Spielstand", 1.8f, Spielstaende), ("Fehlende Strecke", 1.9f, Fehlt), ("Schalter", 15, Schalter), ("Regler", .7f, ReglerFenster), ("Programm-Probe", 8.3f, ProgrammProbe), ("Hub-Prüfung", .9f, HubLauf), ("Werkstatt", 2, Werkstatt),
+        ("Geist", 3.5f, GeistRunden), ("Spielstand", 1.8f, Spielstaende), ("Fehlende Strecke", 1.9f, Fehlt), ("Schalter", 15, Schalter), ("Regler", .7f, ReglerFenster), ("Programm-Probe", 8.3f, ProgrammProbe), ("Hub-Prüfung", .9f, HubLauf), ("Werkstatt", 18, Werkstatt),
     };
 
     public static void Einer(Action<bool, string> pruef, string name, Action tu)
@@ -423,7 +423,7 @@ static partial class Ablaeufe
         Pruef(!PlayerPrefs.HasKey("mx2-karriere"), "-probe rührt den Spielstand nicht an");
         Buehne.Starte("-menue", bild);
         Bis(() => beendet, 60);
-        Pruef(beendet && bilder.Count == 6, $"-menue macht {bilder.Count} Bilder");
+        Pruef(beendet && bilder.Count == 9, $"-menue macht {bilder.Count} Bilder");
     }
 
     static void HubLauf()
