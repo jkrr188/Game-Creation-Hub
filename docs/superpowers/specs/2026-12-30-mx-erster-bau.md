@@ -40,4 +40,6 @@ Unter dem Ziel liegen noch Waldheide (beide Werte knapp) und Waldkessel (nur das
 - Laubbäume im Freeride-Park haben aus der Nähe Riesenblätter.
 - Rillen im Waldkessel sind gleichmäßig und glänzen stark.
 - Boden unter den Bäumen der Waldheide ist kahl.
-- Schatten ferner Bäume waren grobe Dreiecke, ferne Bäume am Rand der Grube zerfielen in Punkte. Beides ist geändert, Bilder dazu folgen.
+- Schatten entfernter Bäume sind weiter kantig, auch mit mehr Zacken (`MotocrossNatur.Schatten`), am deutlichsten im Anlieger der Waldheide.
+- Einzelne ferne Kiefern am Rand der Grube zerfallen noch in Punkte, weniger als vorher (`PflanzeDaten.hlsl`, `mxSchnitt`).
+- Weit weg im Gegenlicht sind in der Waldheide noch einige Bäume zu hell.
