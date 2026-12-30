@@ -34,7 +34,7 @@ public class Fahrer : MonoBehaviour
     const float KNIE_BANK = .168f, KNIE_TANK = .232f, UEBER_RASTE = .40f;
     /// Ego-Hand: Bremshebel (innen, außen) am Lenker, von dort zum vorderen Fingergelenk bei gezogenem Hebel, so weit hebt der Finger locker ab, Krümmung der Fingerspitze in Grad
     static readonly Vector3 HEBEL_INNEN = new(.238f, 1.150f, .292f), HEBEL_AUSSEN = new(.379f, 1.146f, .284f), HEBEL_AUF = new(0, .0115f, .012f), HEBEL_LOCKER = new(0, .007f, .001f);
-    const float KUPPE = 14, KUPPE_ZUG = 34;
+    const float AERMEL_LANG = 1.7f, KUPPE = 14, KUPPE_ZUG = 34;
     /// Ärmel im Fahrtwind: Ausschlag in Metern bei hohem Tempo, Schläge je Sekunde
     const float FLATTERN = .0055f, FLATTERTAKT = 9;
     /// Knie als Feder: wie viel vom Schlag des Motorrads der Körper verschläft, wie schnell und wie stark gedämpft er zurückkommt
@@ -304,7 +304,8 @@ public class Fahrer : MonoBehaviour
         }
         // Ellbogen hoch und außen, beim Einfedern noch weiter raus; in der Kurve steht der äußere höher
         float geduckt = -h.tief, hoch = ego ? Mathf.Lerp(.33f, .58f, h.stand) : Mathf.Lerp(ELLE_SITZ, ELLE_STAND, h.stand);
-        hoch += (s > 0 ? h.dabL : h.dabR) * .36f + Rausch(zeit * 1.1f, 8 + s) * .14f + h.duck * .22f + geduckt * 1.3f + h.kampf * .45f + h.w * s * .25f;
+        float hebt = (s > 0 ? h.dabL : h.dabR) * .36f + h.duck * .22f + geduckt * 1.3f + h.kampf * .45f + h.w * s * .25f;
+        hoch += Rausch(zeit * 1.1f, 8 + s) * .14f + hebt * (ego ? .35f : 1); // aus dem Helm gesehen bliebe sonst der halbe Ellbogen im Bild
         var pol = new Vector3(s, hoch, (ego ? -.32f : Mathf.Lerp(-.32f, ELLE_HINTEN, h.stand)) - geduckt);
         if (l.luft && !ego) pol = Quaternion.AngleAxis(-l.kipp * Mathf.Rad2Deg * .4f, Vector3.forward) * pol; // quer in der Luft steht der obere Ellbogen nicht senkrecht
         // Die Hand liegt auf dem Griff, ihr Rücken folgt dem Unterarm. Rechts dreht das Gas das Handgelenk nach unten
@@ -322,10 +323,9 @@ public class Fahrer : MonoBehaviour
             zurElle = (h.ort + h.R * g.knick - gr).normalized;
         }
         if (ego)
-        {   // der Ärmel läuft unter dem Bildrand weiter, nie ist sein Ende zu sehen
-            var hinab = Quaternion.Euler(egoW.x) * new Vector3(s * .10f, -.45f, -.30f);
-            g.wurzel.localPosition = Lok(sh + hinab);
-            g.wurzel.localRotation = Quaternion.FromToRotation(g.oben.localRotation * Vector3.up, inv * -hinab) * g.oben.localRotation;
+        {   // der Ärmel läuft über die Schulter hinaus unter dem Bildrand weiter, nie ist sein Ende zu sehen. Der Ellbogen bleibt, wo er ist
+            g.oben.localPosition = g.knick + (g.oben.localPosition - g.knick) * AERMEL_LANG;
+            g.oben.localScale = new(1, g.oben.localScale.y * AERMEL_LANG, 1);
         }
         Halte(g, Lok(gr), inv * Quaternion.LookRotation(-hinten, rauf));
         Finger(g, l, h, dt);
