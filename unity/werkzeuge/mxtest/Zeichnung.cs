@@ -86,6 +86,7 @@ namespace Mx
         public static readonly Color ERDE = new(.055f, .046f, .040f), PAPIER = new(.97f, .96f, .93f), GELB = new(1, .72f, .13f), ROT = new(.90f, .16f, .11f), TINTE = new(.09f, .08f, .08f);
         public static Color Matt => Kampf.Zeichner.Mit(PAPIER, .86f);
         public static void Form(string n, Rect r, Color c) => Malbuch.Form(n, r, c);
+        public static void Bild(Rect r, Texture2D t, Color c) => Malbuch.Form("bild:" + t.name, r, c);
         public static void Kreis(float x, float y, float r, Color c) => Form("kreis", new Rect(x - r, y - r, 2 * r, 2 * r), c);
         public static void Tafel(Rect r, string zahl, Color a, Color b)
         {
@@ -114,6 +115,13 @@ namespace Kampf
         public static Color Mit(this Color c, float a) => new(c.r, c.g, c.b, c.a * a);
         public static void Beginne() { if (Event.current.type == EventType.Repaint) { Malbuch.blatt?.Clear(); Malbuch.texte.Clear(); } }
         public static void Flaeche(Rect r, Color c, bool rand = true) => Malbuch.Flaeche(r, c);
+        public static void Rahmen(Rect r, Color c, float d = 1)
+        {
+            Flaeche(new Rect(r.x, r.y, r.width, d), c);
+            Flaeche(new Rect(r.x, r.yMax - d, r.width, d), c);
+            Flaeche(new Rect(r.x, r.y + d, d, r.height - 2 * d), c);
+            Flaeche(new Rect(r.xMax - d, r.y + d, d, r.height - 2 * d), c);
+        }
         public static void Echt(Rect r, Color c) => Malbuch.Flaeche(r, c);
         public static void Form(string n, Rect r, Color c, float grad = 0) => Malbuch.Form(n, r, c);
         public static float Breite(string s, float g, Schnitt w = Schnitt.Normal) => Malbuch.Breite(s, g, (int)w);

@@ -130,7 +130,7 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 
 ## Unity-Fassung Motocross (`unity/GameCreationHub/Assets/Spiele/motocross/`)
 
-- `Bike/bike.glb`, `Texturen/bike_*`: eigene Arbeit (Formen, Dekor, Namen und Zeichen erfunden, gebaut mit `unity/werkzeuge/motocross-bike/`), gesetzt in der Schrift Inter (Rasmus Andersson, SIL Open Font License 1.1). Das frühere Motorrad unten steckt nicht mehr im Spiel, nur noch in den Vorschauwerkzeugen
+- `Bike/bike.glb`, `Texturen/bike_*` und die daraus gerenderten Kartenbilder `Texturen/Resources/werkstatt_*` (`unity/werkzeuge/werkstatt-bilder.py`): eigene Arbeit (Formen, Dekor, Namen und Zeichen erfunden, gebaut mit `unity/werkzeuge/motocross-bike/`), gesetzt in der Schrift Inter (Rasmus Andersson, SIL Open Font License 1.1). Das frühere Motorrad unten steckt nicht mehr im Spiel, nur noch in den Vorschauwerkzeugen
 - `CCBY/motorrad.glb` „2 stroke dirt-bike“ – moto man 135 – CC-BY 4.0 – https://sketchfab.com/3d-models/2-stroke-dirt-bike-703c2391f70c47bea4f86412c8b4738b (geändert: in Rahmen, Lenkung, Gabel, Schwinge und Räder zerlegt, vereinfacht, neue Materialien; für die fünf Bikes Motor und Auspuff herausgetrennt und durch eigene Teile ersetzt, umgefärbt, eigene Aufkleber)
 - `CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 – https://sketchfab.com/3d-models/motocross-helmet-final-b8487c414e6641eda2bb4c952d3772f7 (geändert: Markenaufkleber entfernt, umgefärbt; daraus auch `Texturen/helm_*`)
 - Himmel `belfast_sunset_puresky` (siehe oben) und Böden aus der Textur-Bibliothek `assets/library/` (CC0, Quellen oben)
