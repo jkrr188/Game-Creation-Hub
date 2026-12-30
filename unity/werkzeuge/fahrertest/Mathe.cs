@@ -145,7 +145,7 @@ namespace UnityEngine
     }
     public class Component : Object { public Transform transform = new(); }
     public class MonoBehaviour : Component { }
-    public class Renderer : Component { public Rendering.ShadowCastingMode shadowCastingMode; }
+    public class Renderer : Component { public Rendering.ShadowCastingMode shadowCastingMode; public bool enabled; }
     public static class Debug { public static void Log(object o) => Console.WriteLine(o); public static void LogWarning(object o) => Console.WriteLine(o); }
     public static class Application { public static bool isEditor = true; public static void Quit() { } }
     public enum RuntimeInitializeLoadType { BeforeSceneLoad }
