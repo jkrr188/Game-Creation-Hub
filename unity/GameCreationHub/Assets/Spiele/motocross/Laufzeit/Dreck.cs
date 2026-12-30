@@ -14,7 +14,7 @@ public class Dreck : MonoBehaviour
     /// Klumpen weiter weg als so (Meter) werden nicht gezeichnet · ab hier werfen sie keinen Schatten mehr: nur die der großen Netze
     const float SICHT = 75;
     /// Mengen: Klumpen aus Erdwurf.Klumpen mal diese Zahl · Schwärme je Klumpen · Staubwolken je Sekunde bei vollem Aufruhr
-    const float VIEL = 1, SCHWARM_JE = 3.5f, STAUB_VOLL = 34;
+    const float VIEL = 2, SCHWARM_JE = 3, STAUB_VOLL = 34;
     /// Gegner werfen so viel weniger und nur bis zu dieser Entfernung
     const float GEGNER = .35f, GEGNER_WEIT = 45, GEGNER_STAUB_WEIT = 90;
     /// Stollen graben: So viel zählt der Schlupf (höchstens so viel m/s dazu) und so viel je m/s² Schub am Boden. Schub bestimmt den Start, Schlupf die Kurve und den Gasstoß
@@ -57,6 +57,7 @@ public class Dreck : MonoBehaviour
     readonly Vector3 wind = new(.35f, 0, .22f);
     float restDunst, hagelZiel;
     int gezeigt = -1;
+    bool steht;
 
     static Vector3 Vorn(float yaw) => new(Mathf.Sin(yaw), 0, Mathf.Cos(yaw));
     static Vector3 Rechts(float yaw) => new(Mathf.Cos(yaw), 0, -Mathf.Sin(yaw));
@@ -97,24 +98,24 @@ public class Dreck : MonoBehaviour
             var o = Vector3.Lerp(s.hinten, ort, wurf.Zufall()) + rechts * wurf.Zufall(-.055f, .055f);
             // Die dicken Brocken verlassen den Reifen früh und flach, die feinen laufen weiter mit herum und fliegen höher
             float w = wurf.Zufall();
-            Wirf(o, .10f + .55f * w * w, .45f, .95f, wurf.Klumpengroesse(grob));
-            for (int i = 0; i < Erdwurf.KRUEMEL_JE; i++) Wirf(o, .12f + .85f * Mathf.Pow(wurf.Zufall(), 1.5f), .35f, .9f, wurf.Kruemelgroesse());
+            Wirf(o, w * .8f, .45f, .95f, wurf.Klumpengroesse(grob));
+            for (int i = 0; i < Erdwurf.KRUEMEL_JE; i++) Wirf(o, wurf.Zufall(), .35f, .95f, wurf.Kruemelgroesse());
             // Die feine Erde ist ein dichter Fächer: flach und schnell unten, dünn und hoch oben
             for (s.schwarm += SCHWARM_JE; s.schwarm >= 1; s.schwarm--)
             {
                 float hoch = wurf.Zufall();
-                var u = Erdwurf.Schleuder(fahrt, vorn, auf, felge, .14f + .75f * hoch * hoch, wurf.Zufall(.45f, .8f)) + rechts * wurf.Zufall(-.5f, .5f);
+                var u = Erdwurf.Schleuder(fahrt, vorn, auf, felge, Erdwurf.Winkel(felge, hoch), wurf.Zufall(.45f, .85f)) + rechts * wurf.Zufall(-.5f, .5f);
                 Schwarm(o + Vector3.up * .1f + u * wurf.Zufall(0, dt + .02f), u, wurf.Zufall(.6f, 1.1f), Mathf.Clamp(.35f + u.y * .16f, .4f, 1.1f), Mathf.Lerp(1, .6f, hoch));
             }
         }
         return stueck;
 
-        void Wirf(Vector3 o, float winkel, float ab, float bis, float groesse)
+        void Wirf(Vector3 o, float hoch, float ab, float bis, float groesse)
         {
-            var u = Erdwurf.Schleuder(fahrt, vorn, auf, felge, winkel, wurf.Zufall(ab, bis));
+            var u = Erdwurf.Schleuder(fahrt, vorn, auf, felge, Erdwurf.Winkel(felge, hoch), wurf.Zufall(ab, bis));
             // Der Schwall geht auseinander: je schneller, desto breiter
             float breit = .4f + .07f * u.magnitude;
-            wurf.Wirf(o + u * wurf.Zufall(0, dt), u + rechts * wurf.Zufall(-breit, breit) + Vector3.up * wurf.Zufall(0, .6f), groesse);
+            wurf.Wirf(o + u * wurf.Zufall(0, dt), u + rechts * wurf.Zufall(-breit, breit) + Vector3.up * wurf.Zufall(0, .3f), groesse);
         }
     }
     /// Das Vorderrad schiebt in Kurven und beim Bremsen einen kleinen Wulst zur Seite
@@ -181,6 +182,7 @@ public class Dreck : MonoBehaviour
         if (!staub || dt <= 0) return;
         var T = b.T;
         Bereit(T, b.relief);
+        Halte(false);
         // Dort, wo das Rad im Bild gerade steht: Die Rechnung ist ihm bis zu 1/60 s voraus, bei Tempo sähe man eine Lücke
         var mitte = new Vector3(b.x, 0, b.z);
         if (rad && b.sturz <= 0 && (rad.transform.position - new Vector3(b.x, b.y, b.z)).sqrMagnitude < 4) mitte = rad.transform.position;
@@ -216,10 +218,23 @@ public class Dreck : MonoBehaviour
         vorn = mitte + v;
         vorn.y = T.Sicht(vorn.x, vorn.z) + .03f;
     }
-    /// In der Pause rechnet niemand weiter, die liegenden Klumpen müssen trotzdem im Bild bleiben
+    /// In der Pause und im Standfoto rechnet niemand weiter, die Klumpen müssen trotzdem im Bild bleiben. Staub und Schwarm liefen sonst allein weiter:
+    /// Das Motorrad steht, und über ihm steigt eine Wolke auf
     void LateUpdate()
     {
-        if (wurf != null && gezeigt != Time.frameCount) Zeichne(0);
+        if (wurf == null || gezeigt == Time.frameCount) return;
+        Halte(true);
+        Zeichne(0);
+    }
+    void Halte(bool an)
+    {
+        if (steht == an) return;
+        steht = an;
+        foreach (var p in new[] { staub, schwarm })
+        {
+            if (!p) continue;
+            if (an) p.Pause(); else p.Play();
+        }
     }
 
     /// Ein Gegner: dieselbe Fontäne mit weniger Stücken. Fährt der Spieler dicht dahinter, prasselt es auf ihn ein
@@ -374,7 +389,7 @@ public class Dreck : MonoBehaviour
     {
         for (; n > 0; n--)
         {
-            float w = R.Range(0, Mathf.PI * 2), r = R.Range(.30f, .47f);
+            float w = R.Range(0, Mathf.PI * 2), r = R.Range(.37f, .49f);
             flecken[naechster++ % flecken.Length] = new Fleck { ort = new(.5f + Mathf.Cos(w) * r, .5f + Mathf.Sin(w) * r), groesse = R.Range(.04f, .12f), zeit = R.Range(5f, 9f), bild = R.Range(0, 4) };
         }
     }

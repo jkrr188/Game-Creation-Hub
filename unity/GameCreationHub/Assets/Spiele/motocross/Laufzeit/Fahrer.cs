@@ -211,7 +211,7 @@ public class Fahrer : MonoBehaviour
         Fuehre(ref rumpfW, zRumpf, 8.5f, .72f, dt);
         Fuehre(ref kopfW, zKopf, 10, 1, dt);
         // In der Ego-Sicht drehen die Schultern mit dem Blick (Anteile wie in Helmsicht), sonst käme beim Whip und Aufziehen der offene Ärmel ins Bild
-        Vector3 zEgo = new((l.neig * .2f + l.heben * .4f) * G, -l.whip * .4f * G, -kipp * (l.luft ? .6f : .45f));
+        Vector3 zEgo = new((l.neig * .2f + l.heben * .4f) * G, -l.whip * .4f * G, -kipp * (1 - Helmsicht.ROLL));
         Fuehre(ref egoW, zEgo, 18, 1, dt);
 
         // Einfedern klappt die Hüfte zusammen: Die Brust geht runter zum Lenker, das Gesäß nach hinten
@@ -261,7 +261,7 @@ public class Fahrer : MonoBehaviour
         if (ego)
         {
             var ruhe = new Vector3(s * Helmsicht.SCHULTER.x, Helmsicht.SCHULTER.y + h.tief * .3f, Helmsicht.SCHULTER.z);
-            sh = Helmsicht.AUGE + Quaternion.Euler(egoW.x) * (ruhe - Helmsicht.AUGE) + Helmsicht.Versatz(koennen.x.x, koennen.x.y);
+            sh = Helmsicht.AUGE + Quaternion.Euler(egoW.x) * (ruhe - Helmsicht.AUGE) + Helmsicht.Versatz(koennen.x.x, koennen.x.y, -egoW.x.z * Mathf.Deg2Rad / (1 - Helmsicht.ROLL));
             var weg = gr - sh;
             float zuWeit = weg.magnitude - (g.a + g.b) * .955f;
             if (zuWeit > 0) sh += weg.normalized * Mathf.Min(zuWeit - Grenze(zuWeit, .04f), .16f); // näher ran, damit die Ellbogen gebeugt im Bild stehen
