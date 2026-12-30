@@ -13,11 +13,13 @@ using UnityEngine.InputSystem.LowLevel;
 public partial class Motocross
 {
     // ---------- Bilder an festen Stellen ----------
-    /// Kamera: ab = fester Abstand (rechts, hoch, vor) bei fov > 0 · fov 0 = Verfolger · fov −1 = Ego
+    /// Kamera: ab = fester Abstand (rechts, hoch, vor) bei fov > 0 · fov 0 = Verfolger · fov −1 = Ego · fov −2 = steil auf den Boden 2 m vor dem Vorderrad
     struct Blick { public string name; public float s, fov; public Vector3 ab; }
 
     List<Blick> Blicke()
     {
+        if (T.frei && Arg("-linie") is { Length: > 0 }) // Meter ab dem Anfang der Linie
+            return new() { new() { name = "ego", s = 95, fov = -1 }, new() { name = "verfolger", s = 95 }, new() { name = "boden", s = 95, fov = -2 }, new() { name = "seite", s = 95, fov = 45, ab = new(3.2f, 1.1f, 2.6f) } };
         // Namen der Sprünge gelten nur für eine Strecke, Rollen für alle (siehe Streckenplan)
         float Bei(string rolle, float m) => T.Rolle(rolle).s + m;
         float kurve = T.pts.First(p => p.k != 0).s;
@@ -40,6 +42,7 @@ public partial class Motocross
         Neu("ego-wheelie", Bei("weit", -4), -1);
         Neu("ego-whip", Bei("tisch", 44), -1);
         Neu("whip", Bei("tisch", 44), 46, new(5.5f, .4f, 6.5f));
+        Neu("boden", Bei("gross", -22), -2);
         return o;
     }
 
@@ -59,13 +62,16 @@ public partial class Motocross
         bool hand = Application.isBatchMode;
         if (hand) kamera.enabled = false;
         Time.captureDeltaTime = Fahrwerk.DT;
-        foreach (var v in Blicke().Where(v => nur == null || nur.Contains(v.name)).OrderBy(v => v.s))
+        foreach (var blick in Blicke().Where(v => nur == null || nur.Contains(v.name)).OrderBy(v => v.s))
         {
-            kam.ego = v.fov < 0;
+            var v = blick;
+            kam.ego = v.fov == -1;
             // Erst im Kopf bis zur Stelle fahren und die Schritte zählen, dann noch einmal mit Bild
             NeuFuerBild();
             int bis = 0;
-            while (bis < 7200 && b.prog < v.s) { b.Schritt(bot.Denk()); bis++; }
+            bool linie = bot.linie != null; // abseits der Runde zählt prog nicht
+            if (linie) v.s += b.s;
+            while (bis < 7200 && (linie ? b.s : b.prog) < v.s) { b.Schritt(bot.Denk()); bis++; }
             NeuFuerBild();
             for (int i = 0; i < bis; i++)
             {
@@ -124,9 +130,10 @@ public partial class Motocross
         feld?.Neustart();
         rennen.Neustart();
         FliegenderStart();
+        var linie = AnLinie();
         vor = nun = bild = Lage.Von(b);
         kam.Springe(bild, b.yaw);
-        bot = new Bot(b);
+        bot = new Bot(b) { linie = linie };
     }
     Func<Steuer, Steuer> Kunststueck(string name)
     {
@@ -134,7 +141,7 @@ public partial class Motocross
         if (name == "ego-wheelie") return e => { e.zurueck = true; e.gas = 1; return e; };
         return null;
     }
-    void Fest(Blick v) { if (v.fov > 0) kam.Fest(bild, v.ab, v.fov); }
+    void Fest(Blick v) { if (v.fov > 0) kam.Fest(bild, v.ab, v.fov); else if (v.fov == -2) kam.Boden(bild); }
     static void Schreibe(RenderTexture rt, string datei)
     {
         var t = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
@@ -149,6 +156,7 @@ public partial class Motocross
     // ---------- Bildrate ----------
     IEnumerator Messen(string datei)
     {
+        if (Hat("-schirm")) { yield return MessenAmSchirm(datei); yield break; }
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = -1;
         var rt = Leinwand();

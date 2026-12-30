@@ -210,10 +210,13 @@ public static class MotocrossBau
     public static void BauenUndProgramm() { Bauen(); Programm(); }
     public static void BauenUndBilder() { Bauen(); Bilder(); }
     /// Unity -batchmode -quit -executeMethod MotocrossBau.Programm → Build/motocross/motocross
-    public static void Programm()
+    public static void Programm() => Programm("Build/motocross/motocross", BuildOptions.None);
+    /// Nur zum Messen (-messenTeile): Im Entwicklungsbau meldet jeder Durchgang seine Zeit. Er ist langsamer, die Bildrate misst man im normalen Programm
+    public static void ProgrammMessen() => Programm("Build/motocross-messen/motocross", BuildOptions.Development);
+    static void Programm(string ziel, BuildOptions wahl)
     {
         var szenen = Strecken.Szenen.Select(s => s.szene).Where(File.Exists).ToArray(); // Waldheide zuerst: Sie startet
         if (szenen.Length < Strecken.Szenen.Length) Debug.LogWarning("STRASSE Programm ohne " + string.Join(", ", Strecken.Szenen.Where(s => !File.Exists(s.szene)).Select(s => s.name)));
-        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = szenen, locationPathName = "Build/motocross/motocross", target = BuildTarget.StandaloneLinux64, options = BuildOptions.None }); Debug.Log($"STRASSE Programm: {r.summary.result}, {r.summary.totalSize / 1000000} MB, {r.summary.totalTime.TotalSeconds:0} s");
+        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = szenen, locationPathName = ziel, target = BuildTarget.StandaloneLinux64, options = wahl }); Debug.Log($"STRASSE Programm: {r.summary.result}, {r.summary.totalSize / 1000000} MB, {r.summary.totalTime.TotalSeconds:0} s");
     }
 }
