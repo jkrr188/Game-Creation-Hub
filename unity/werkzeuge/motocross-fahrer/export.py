@@ -17,13 +17,30 @@ def spiegel():
         if 'rechts' not in b: continue
         l=b.replace('rechts','links'); T=BM[l]@X@np.linalg.inv(BM[b]); g=w[k,RI[b]][:,None]; q+=g*(p[k]@T[:3,:3].T+T[:3,3]); nn+=g*(n[k]@T[:3,:3].T); W[:,RI[l]]=g[:,0]
     print('Spiegelgewicht',W.sum(1).min()); return q/W.sum(1)[:,None],nn/np.linalg.norm(nn,axis=1)[:,None],m[k],W,uv[k],teil[k],nr[F[paar]][:,::-1]
+# ---- Gewichte weich verlaufen lassen: springen sie von Ecke zu Ecke, verzieht jede andere Haltung den Stoff und Streifen fransen aus ----
+def weiche_gewichte(w,runden=30):
+    from scipy.sparse import coo_matrix
+    k=np.isin(teil,[NAMEN.index('trikot'),NAMEN.index('hose')]); _,e=np.unique(np.c_[p.round(5),k],axis=0,return_inverse=True); e=e.ravel(); g=e.max()+1; a=np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]); a=np.concatenate([a,a[:,::-1]]); A=coo_matrix((np.ones(len(a)),(e[a[:,0]],e[a[:,1]])),shape=(g,g)).tocsr(); A.data[:]=1; z=np.maximum(1,np.asarray(A.sum(1)).ravel())[:,None]
+    q=np.stack([np.bincount(e,w[:,i])/np.bincount(e) for i in range(w.shape[1])],1)
+    for _ in range(runden): q=.4*q+.6*(A@q/z)
+    q=q[e]; q/=q.sum(1,keepdims=True); return np.where(k[:,None],q,w)
+w=weiche_gewichte(w)
+# ---- Rumpf: Beulen aus der Tuchberechnung herausziehen, Schnitt und Falten bleiben ----
+def ruhiger_rumpf(p):
+    from scipy.sparse import coo_matrix
+    _,e=np.unique(p.round(5),axis=0,return_inverse=True); e=e.ravel(); k_=np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]); k_=np.concatenate([k_,k_[:,::-1]]); g=e.max()+1; A=coo_matrix((np.ones(len(k_)),(e[k_[:,0]],e[k_[:,1]])),shape=(g,g)).tocsr(); A.data[:]=1; z=np.asarray(A.sum(1)).ravel()[:,None]
+    q=np.stack([np.bincount(e,p[:,i])/np.bincount(e) for i in range(3)],1); a=q.copy(); rand=np.zeros(g,bool); u,c_=np.unique(np.sort(e[np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]])],1),axis=0,return_counts=True); rand[u[c_==1].ravel()]=True
+    for i in range(16): q=q+np.where(rand[:,None],0,(.6 if i%2==0 else -.55)*(A@q/z-q))
+    st=lambda a,b,v:(lambda t:t*t*(3-2*t))(np.clip((v-a)/(b-a),0,1)); an=((teil==NAMEN.index('trikot'))*st(.24,.17,np.abs(m[:,0]))*st(.955,.99,m[:,1])*st(1.46,1.43,m[:,1]))[:,None]; ns=np.zeros((g,3)); f_=e[F]; d_=np.cross(q[f_[:,1]]-q[f_[:,0]],q[f_[:,2]]-q[f_[:,0]]); [np.add.at(ns,f_[:,i],d_) for i in range(3)]; ns/=np.maximum(1e-12,np.linalg.norm(ns,axis=1,keepdims=True)); ns=ns[e]; ns*=np.sign((ns*n).sum(1,keepdims=True)); ns[(teil!=NAMEN.index('trikot'))]=n[teil!=NAMEN.index('trikot')]; v_=q[e]-p; o=p+ns*(v_*ns).sum(1,keepdims=True)*an # nur längs der Normalen, sonst verzieht es den Aufdruck
+    f=np.cross(o[F[:,1]]-o[F[:,0]],o[F[:,2]]-o[F[:,0]]); w_=np.zeros((g,3)); [np.add.at(w_,e[F[:,i]],f) for i in range(3)]; w_=w_[e]; w_/=np.maximum(1e-12,np.linalg.norm(w_,axis=1,keepdims=True)); w_*=np.sign((w_*n).sum(1,keepdims=True)); N_=n*(1-an)+w_*an; return o,N_/np.linalg.norm(N_,axis=1,keepdims=True),ns
+p,n,weit=ruhiger_rumpf(p)
 # ---- Lockerer Schnitt: Trikot steht vom Körper ab (Brustpanzer darunter), im Ärmel echte Falten auch im Umriss. Feine Falten macht das Normalbild ----
 from farbe import falten
 def locker():
     k=teil==NAMEN.index('trikot'); x,y,z=m.T; st=lambda a,b,v:(lambda t:t*t*(3-2*t))(np.clip((v-a)/(b-a),0,1)); d=.013*st(.965,1.05,y)*st(1.46,1.36,y); tl=np.full(len(p),-9.); q=np.zeros((len(p),3))
     for l,v in((' links',-1),(' rechts',1)): O,U,Ha=R['Oberarm'+l],R['Unterarm'+l],R['Hand'+l]; La=np.linalg.norm(U[:3,3]-O[:3,3]); a=(m-O[:3,3])@O[:3,1]; j=k&(x*v>.15); ob,un=(m-O[:3,3])@O[:3,:3],(m-U[:3,3])@U[:3,:3]; w_=a>La; tl[j]=np.where(w_,La+un[:,1],a)[j]; q[j]=np.where(w_[:,None],un,ob)[j]
     j=tl>-1; an=st(-.05,.05,tl)*st(.52,.44,tl)*j; d=d*(1-an)+an*(.007+.011*falten(tl,q,.060,.20,.45,21)*(.35+np.exp(-((tl-.28)/.10)**2))); return np.where(k,d,0)
-p=p+n*locker()[:,None]
+p=p+weit*locker()[:,None] # längs der geglätteten Normalen, die echte zittert von Ecke zu Ecke
 s=spiegel(); o=len(p); P=np.concatenate([p,s[0]]); N=np.concatenate([n,s[1]]); W=np.concatenate([w,s[3]]); UV=np.concatenate([uv,s[4]]); MM=np.concatenate([m,s[2]]); T=np.concatenate([teil,s[5]]); FF=np.concatenate([F,s[6]+o])
 c=MM[FF].mean(1); t=T[FF[:,0]]; tr=t==NAMEN.index('trikot'); arm=np.zeros(len(FF),bool)
 for l,z in((' links',-1),(' rechts',1)): O=R['Oberarm'+l]; arm|=tr&(c[:,0]*z>.155)&((c-O[:3,3])@O[:3,1]>-.030)

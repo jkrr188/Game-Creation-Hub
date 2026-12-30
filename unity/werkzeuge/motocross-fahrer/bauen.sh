@@ -18,10 +18,10 @@ cd "$hier"
 "$py" farbe.py tex muster gegner; "$py" kacheln.py tex
 "$py" schau.py 640 # legt helm.npz ab, die Brille richtet sich danach
 "$py" brille.py; "$py" export.py "$spiel/CCBY/fahrer.glb"
-"$py" ego_hand.py; "$py" ego_aermel.py 40; "$py" ego_bau.py tex # Arme der Ego-Sicht
+"$py" ego_hand.py; "$py" ego_handschuh.py "${HANDSCHUH:?Pfad zu „Motorcycle Glove“ von yanix, CC-BY 4.0, model.glb, Link in CREDITS.md}"; "$py" ego_aermel.py 40; "$py" ego_bau.py tex # Arme der Ego-Sicht
 "$py" zusatz.py # Panzer, Nackenschutz, Rucksack
 cp "$FAHRER_ARBEIT/fahrer_arme.glb" "$FAHRER_ARBEIT/fahrer_zusatz.glb" "$spiel/CCBY/"
-"$py" ego_schau.py 330 ego_ruhe # mischt nebenbei die Vorgabe im Werksblau
+"$py" bikeblend.py donner "$FAHRER_ARBEIT/donner.blend"; "$py" ego_schau.py 330 ego_ruhe # mischt nebenbei die Vorgabe im Werksblau
 "$py" -c "from PIL import Image; Image.open('$FAHRER_ARBEIT/tex/arme_werk.png').convert('RGB').save('$spiel/Texturen/fahrer_arme_werk.jpg', quality=90)"
 cp "$FAHRER_ARBEIT"/tex/{fahrer*,helm_muster,helm_teile,plastik*,schlamm*}.{jpg,png} "$spiel/Texturen/" 2>/dev/null || true; cp "$FAHRER_ARBEIT"/tex/gegner/*.jpg "$spiel/Texturen/gegner/"
 echo "fertig. Ansehen: $py posenbild.py verfolger 420 gas bremse kurve whip | ego_schau.py 330 ego_ruhe:retro | zschau.py 400 gas:enduro"

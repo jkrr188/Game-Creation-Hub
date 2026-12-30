@@ -62,7 +62,19 @@ public class Fahrer : MonoBehaviour
         versteckt = true;
         Verstecke(false); // Kopien (Gegner) können mitten in der Ego-Sicht entstanden sein
     }
-    void Verstecke(bool v) { if (v == versteckt) return; versteckt = v; if (armeEgo) { armeEgo.enabled = v; armeAussen.enabled = !v; } if (kleidung) kleidung.NurSchatten(v); foreach (var r in rumpf) r.shadowCastingMode = v ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On; }
+    /// Aus dem Helm gesehen: nur die eigenen Ego-Arme und die Beine. Die Arme des Körpers werden bei jedem Bild geprüft, falls sie jemand wieder angeschaltet hat (Bikewechsel, Kopie)
+    void Verstecke(bool v)
+    {
+        if (armeEgo)
+        {
+            if (armeEgo.enabled != v) armeEgo.enabled = v;
+            if (armeAussen.enabled == v) armeAussen.enabled = !v;
+        }
+        if (v == versteckt) return;
+        versteckt = v;
+        if (kleidung) kleidung.NurSchatten(v);
+        foreach (var r in rumpf) r.shadowCastingMode = v ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+    }
     /// Harte Landung: zusätzlicher Schlag nach unten, über 9 m/s rutschen die Füße kurz von den Rasten
     public void Aufprall(float a) { a = Mathf.Min(a, 14); stoss.v.y -= a * .09f; rumpfW.v.x += a * 9; if (a > 9) spreiz.v.x += 22; }
 
