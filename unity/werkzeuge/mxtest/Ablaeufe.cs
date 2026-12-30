@@ -15,7 +15,7 @@ static class Ablaeufe
     public static void Alle(Action<bool, string> pruef)
     {
         Pruef = pruef;
-        string ordner = Path.Combine(Path.GetTempPath(), "mxtest-spieler");
+        string ordner = Path.Combine(Path.GetTempPath(), $"mxtest-spieler-{System.Environment.ProcessId}");
         Application.persistentDataPath = ordner;
         Application.temporaryCachePath = Path.Combine(ordner, "probe");
         foreach (var (name, tu) in new (string, Action)[]
@@ -33,6 +33,7 @@ static class Ablaeufe
             catch (Exception e) { Pruef(false, $"{name}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault(z => z.Contains("Motocross") || z.Contains("Mx."))?.Trim()}"); }
             if (uhr.Elapsed.TotalSeconds > 20) Console.WriteLine($"        ({name}: {uhr.Elapsed.TotalSeconds:0} s)");
         }
+        if (Directory.Exists(ordner)) Directory.Delete(ordner, true);
     }
 
     // ---------- Handgriffe ----------

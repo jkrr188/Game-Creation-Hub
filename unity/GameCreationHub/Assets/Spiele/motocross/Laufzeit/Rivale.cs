@@ -76,7 +76,7 @@ public partial class Rivale
 
         Patzen(sprung);
         float bremse = 99, wunsch = Linie(kurve); if (!raus) wunsch = Verkehr(wunsch, kurve, ref bremse);
-        float rand = T.W - RAND; if (raus) wunsch = (quer < 0 ? -1 : 1) * (T.W - .3f); else wunsch = Mathf.Clamp(wunsch, -rand, rand);
+        float halb = T.Halb(b.s), rand = halb - RAND; if (raus) wunsch = (quer < 0 ? -1 : 1) * (halb - .3f); else wunsch = Mathf.Clamp(wunsch, -rand, rand);
         if (!rampe) spur = Mathf.MoveTowards(spur, wunsch, DT * (1.8f + art.draengt * 1.4f) * Mathf.Clamp01(b.tempo / 12)); b.spur = spur;
 
         // Lenken: auf einen Punkt voraus in der eigenen Spur
@@ -95,7 +95,7 @@ public partial class Rivale
     /// Eigene Linie: Grundspur, die langsam wandert, Kurven innen oder außen. Patzer tragen ihn weit nach außen
     float Linie(float kurve)
     {
-        float w = grund + Mathf.Sin(b.prog * .009f + phase) * .9f + art.linie * kurve * 1.3f; if (patzerDauer > 0 && patzerArt >= .5f) w -= kurve * 4; if (imZiel) w = quer < 0 ? -b.T.W + 1.7f : b.T.W - 1.7f; return w;
+        float w = grund + Mathf.Sin(b.prog * .009f + phase) * .9f + art.linie * kurve * 1.3f; if (patzerDauer > 0 && patzerArt >= .5f) w -= kurve * 4; if (imZiel) w = (quer < 0 ? -1 : 1) * (b.T.Halb(b.s) - 1.7f); return w;
     }
 
     void Patzen(bool sprung)
@@ -134,7 +134,7 @@ public partial class Rivale
     /// Links oder rechts vorbei? Kurzer Weg, freie Spur und die Innenseite der nächsten Kurve zählen
     float Luecke(Feld.Mitfahrer o, float kurve)
     {
-        float rand = b.T.W - RAND, beste = spur, preis = 1e9f;
+        float rand = b.T.Halb(b.s) - RAND, beste = spur, preis = 1e9f;
         for (int seite = -1; seite <= 1; seite += 2)
         {
             float q = o.quer + seite * BREIT, c = Mathf.Abs(q - quer) - seite * kurve * .8f; if (Mathf.Abs(q) > rand) c += 3 + (Mathf.Abs(q) - rand) * 4;

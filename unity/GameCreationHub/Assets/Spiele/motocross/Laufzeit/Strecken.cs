@@ -15,7 +15,7 @@ public static class Strecken
         new() { id = "wald", name = "Waldkessel", ort = "Nebelmorgen", text = "Enduro-Cross: Stämme, Wurzeln und Steine unter hohen Fichten im Dunst.", szene = ORDNER + "Waldkessel.unity" },
     };
     /// Der Freeride-Park steht nicht in Alle: Dort gibt es keine Runden und keine Gegner, also auch keine Events
-    public static readonly StreckenInfo Park = new() { id = "freeride", name = "Freeride", ort = "Bikepark", text = "Ein Berg, 17 Lines, drei Enduro-Trails und drei Event-Tore.", szene = ORDNER + "Freeride.unity" };
+    public static readonly StreckenInfo Park = new() { id = "freeride", name = "Freeride", ort = "Bikepark", text = "Ein Berg, 23 Lines, acht Enduro-Trails und drei Event-Tore.", szene = ORDNER + "Freeride.unity" };
     /// Alles, was eine eigene Szene hat
     public static readonly StreckenInfo[] Szenen = Alle.Append(Park).ToArray();
     /// Kennung der Strecke, die gerade geladen ist
@@ -43,18 +43,64 @@ public class Linie
     /// Schwierigkeit wie im Bikepark: Grün, Blau, Rot. Schwarz ist auf der dunklen Karte und in der Anzeige weiß
     public Color Farbe => stil switch { 'N' => new Color(.36f, .80f, .38f), 'F' => new Color(.30f, .62f, 1), 'S' => new Color(1, .30f, .22f), 'E' => new Color(1, .58f, .12f), _ => new Color(.97f, .96f, .93f) };
     /// Halbe Breite der Fahrbahn
-    public float Breite => stil switch { 'G' => 6.5f, 'S' => 6, 'F' => 5.6f, 'E' => 1.8f, _ => 3.6f };
-    public float Anlauf => stil switch { 'G' => 20, 'S' => 18, _ => 15 };
+    public float Breite => stil switch { 'G' => 4.8f, 'S' => 4.2f, 'F' => 3.8f, 'E' => 1.5f, _ => 2.3f };
+    /// So breit läuft die Fahrbahn ins Gelände aus: Trails und Naturpfade liegen wie eingegraben zwischen Böschungen, die großen Linien offen
+    public float Saum => stil switch { 'G' => 13, 'S' => 11, 'F' => 9, 'E' => 3.6f, _ => 5.5f };
+    /// Hohlweg: so tief gräbt sich die Linie stellenweise ein (Meter)
+    public float Hohl => stil switch { 'E' => 1.1f, 'N' => 1.5f, 'F' => 1.2f, 'S' => .6f, _ => 0 };
+    /// Schwung: so weit pendelt die Linie auf langen Geraden zur Seite (Meter), und so lang ist ein Bogen
+    public (float weit, float lang) Schwung => stil switch { 'F' => (17, 92), 'N' => (13, 62), 'S' => (12, 118), _ => (0, 0) };
+    public float Anlauf => stil switch { 'G' => 20, 'S' => 15, 'F' => 10, _ => 8 };
     /// Sprünge von groß nach klein: Länge der Rampe, Höhe der Kante, Höhe der Landung. Gebaut wird der größte, der auf die Gerade passt
     public (float rampe, float h, float landeH)[] Masse => stil switch
     {
         'G' => new[] { (16f, 3f, 3.5f), (15f, 2.6f, 3f), (13f, 2.1f, 2.6f), (11f, 1.5f, 2f), (10f, 1.1f, 1.6f) },
         'S' => new[] { (13f, 2.1f, 2.6f), (12f, 1.7f, 2.2f), (10f, 1.2f, 1.8f), (9f, .9f, 1.4f) },
-        'F' => new[] { (11f, 1.4f, 2f), (10f, 1.1f, 1.6f), (9f, .8f, 1.3f) },
-        _ => new[] { (9f, 1f, 1.5f), (8f, .7f, 1.1f) },
+        'F' => new[] { (11f, 1.5f, 2f), (9f, 1.2f, 1.6f), (7f, .9f, 1.2f), (6f, .6f, .9f), (5f, .45f, .65f) },
+        _ => new[] { (7f, .9f, 1.2f), (6f, .6f, .9f), (5f, .45f, .7f) },
     };
     /// Soll das nr-te Hindernis dieser Linie aus Wellen bestehen?
     public bool Wellig(int nr) => stil == 'F' ? nr % 3 == 2 : stil == 'N' && nr % 2 == 1;
+
+    /// Lange Geraden bekommen Bögen. platz(x, z) = Meter bis zur nächsten anderen Linie: Wo eine zweite danebenliegt, pendelt sie weniger. Die Enden bleiben, wo sie sind
+    public void Schwinge(System.Func<float, float, float> platz, int saat)
+    {
+        var (weit, lang) = Schwung;
+        if (stil == 'E') // Trails: Kehren leicht verschieben, damit keine der anderen gleicht
+            for (int i = 2; i < wege.Length - 2; i++) wege[i] += 11 * (Bewuchs.Zahl(saat, i, 434) - .5f);
+        if (weit <= 0) return;
+        var neu = new List<float>();
+        int n = wege.Length / 2, zahl = 0;
+        for (int i = 0; i < (rund ? n : n - 1); i++)
+        {
+            int j = (i + 1) % n;
+            float ax = wege[2 * i], az = wege[2 * i + 1], dx = wege[2 * j] - ax, dz = wege[2 * j + 1] - az, l = Mathf.Sqrt(dx * dx + dz * dz);
+            neu.Add(ax); neu.Add(az);
+            int teile = Mathf.RoundToInt(l / lang);
+            for (int k = 1; k < teile; k++)
+            {
+                float t = (k + .28f * (Bewuchs.Zahl(saat, zahl, 431) - .5f)) / teile, x = ax + dx * t, z = az + dz * t;
+                float w = (zahl % 2 == 0 ? 1 : -1) * Mathf.Min(weit * (.65f + .5f * Bewuchs.Zahl(saat, zahl, 432)), .3f * Mathf.Max(0, platz(x, z) - 8));
+                zahl++;
+                if (Mathf.Abs(w) < 3) continue;
+                neu.Add(x + dz / l * w); neu.Add(z - dx / l * w);
+            }
+        }
+        if (!rund) { neu.Add(wege[2 * n - 2]); neu.Add(wege[2 * n - 1]); }
+        wege = neu.ToArray();
+    }
+    /// Abstand eines Punkts zum Linienzug der Wegpunkte
+    public float ZumZug(float x, float z)
+    {
+        float d = 1e9f; int n = wege.Length / 2;
+        for (int i = 0; i < (rund ? n : n - 1); i++)
+        {
+            int j = (i + 1) % n;
+            float ax = wege[2 * i], az = wege[2 * i + 1], ex = wege[2 * j] - ax, ez = wege[2 * j + 1] - az, t = Mathf.Clamp01(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez));
+            ax += ex * t - x; az += ez * t - z; d = Mathf.Min(d, ax * ax + az * az);
+        }
+        return Mathf.Sqrt(d);
+    }
 
     /// Punkte im Abstand Strecke.DS anhängen: Geraden, dazwischen Kreisbögen
     public void Ziehe(List<Punkt> P)
@@ -91,6 +137,7 @@ public partial class Streckenplan
     public float breite = 6, bank = Strecke.NEIGUNG, steilrand = 2.2f, auslauf = Strecke.AUSLAUF; // halbe Fahrbahn, stärkste Querneigung, Wand außen am Anlieger, freie Strecke nach dem letzten Sprung einer Geraden
     public float richtung; // Himmelsrichtung der ersten Geraden in Grad, dreht die ganze Runde
     public bool achsen; // Runde über Geraden in Nord-Süd- und Ost-West-Richtung schließen statt über Paare
+    public bool frei; // Runde über alle Geraden schließen, egal wohin sie zeigen (Strecke.Schliessen)
     public int lagerSeite = -1; public float lagerBei; // Fahrerlager: −1 links, 1 rechts neben der Bahn, so viele Meter hinter dem Start
     public Gelaendekern kern; // null = Hügel der Waldheide
     public Linie[] linien; // nur im Freeride-Park, dann bleibt teile leer
@@ -98,6 +145,10 @@ public partial class Streckenplan
     public static Streckenplan Fuer(string id) => id switch { "grube" => Grube(), "wald" => Wald(), "freeride" => Park(), _ => Heide() };
 
     static Linie Li(string name, char stil, float radius, params float[] wege) => new() { name = name, stil = stil, radius = radius, wege = wege };
+    /// Double mit Buckeln in der Lücke: ein Zacken = Triple, zwei = Quad. Mit vollem Gas geht er in einem Satz
+    static Hindernis Triple(string name, float anlauf, float rampe, float h, float landeH, int zacken = 1) { var f = S(name, anlauf, rampe, h, landeH); f.zacken = zacken; return f; }
+    /// Tiefer Sand: unregelmäßige weiche Buckel
+    public static Hindernis Sand(string name, float anlauf, float laenge, float h = .30f) => new() { art = "sand", name = name, anlauf = anlauf, n = Mathf.Max(1, Mathf.RoundToInt(laenge)), welle = 1, h = h, schluck = .5f };
     static Abschnitt G(params Hindernis[] t) => new() { art = 'G', teile = t };
     static Abschnitt P(string paar, int seite, params Hindernis[] t) => new() { art = 'G', teile = t, paar = paar, seite = seite };
     static Abschnitt Frei(float lang, string paar = null, int seite = 0) => new() { art = 'G', lang = lang, teile = new Hindernis[0], paar = paar, seite = seite };
@@ -105,7 +156,7 @@ public partial class Streckenplan
     static Hindernis Tor() => new() { art = "start", ab = -28 };
     static Hindernis S(string name, float anlauf, float rampe, float h, float landeH = -1, bool voll = false) => new() { name = name, anlauf = anlauf, rampe = rampe, h = h, landeH = landeH, voll = voll };
     /// Lange runde Wellen zum Drüberrollen. Anders als beim Waschbrett geht hier das ganze Motorrad mit
-    static Hindernis Wellen(string name, float anlauf, int n, float lang, float h) => new() { art = "wellen", name = name, anlauf = anlauf, n = n, welle = lang, h = h, schluck = .12f };
+    public static Hindernis Wellen(string name, float anlauf, int n, float lang, float h) => new() { art = "wellen", name = name, anlauf = anlauf, n = n, welle = lang, h = h, schluck = .12f };
     /// Kurze steile Wellen in Reihe: mit Tempo und Gewicht hinten fliegt man über die Spitzen
     static Hindernis Whoops(string name, float anlauf, int n, float lang = 4.4f, float h = .7f) => new() { art = "whoops", name = name, anlauf = anlauf, n = n, welle = lang, h = h, schluck = .55f };
     /// n Baumstämme quer über die Bahn

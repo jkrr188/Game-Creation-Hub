@@ -19,7 +19,7 @@ namespace Mx
             wurzel = new GameObject("Startgatter");
             wurzel.transform.SetParent(eltern, false);
             netz = Buegel();
-            int n = Mathf.FloorToInt((T.W * 2 - .6f) / BREIT);
+            int n = Mathf.FloorToInt((T.Halb(T.Start) * 2 - .6f) / BREIT);
             for (int i = 0; i < n; i++)
             {
                 float quer = (i - (n - 1) / 2f) * BREIT;

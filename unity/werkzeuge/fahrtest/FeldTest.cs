@@ -21,7 +21,7 @@ static class FeldTest
 
     static void Stufe(Strecke T, MotorradWerte w, List<UnityEngine.Vector4> baeume, int stufe)
     {
-        var plaetze = new List<int>(); float letzte = 0; long speicher = 0; double zeit = 0; long schritte = 0; int stuerze = 0, kontakte = 0, kSturz = 0, wechsel = 0, eigene = 0, fertig = 0, wand = 0; float spreiz = 0, engste = 0; int enge = 0; var rz = new List<string>(); var pech = new List<string>(); int ineinander = 0; float quer = 0; int querZahl = 0;
+        var plaetze = new List<int>(); float letzte = 0; long speicher = 0; double zeit = 0; long schritte = 0; int stuerze = 0, kontakte = 0, kSturz = 0, wechsel = 0, eigene = 0, fertig = 0, wand = 0; float spreiz = 0, engste = 0; int enge = 0; var rz = new List<string>(); var pech = new List<string>(); var wandWo = new List<string>(); int ineinander = 0; float quer = 0; int querZahl = 0;
         for (int saat = 1; saat <= 6; saat++)
         {
             var b = new Fahrwerk(T, w) { baeume = baeume }; var f = new Feld(T, w, b, 5, stufe, RUNDEN); for (int k = 1; k < saat; k++) f.Neustart(); var m = new Mensch(b, .15f + .015f * saat, saat) { whip = .3f, blick = saat % 3 == 0 ? 1.12f : 1 };
@@ -40,10 +40,11 @@ static class FeldTest
                 foreach (var r in f.alle) if (float.IsNaN(r.b.x + r.b.y + r.b.tempo)) { Console.WriteLine("FEHLER: ungültige Zahl bei " + r.name); return; }
                 if (i % 30 == 0) for (int p = 0; p < 6; p++) for (int q = p + 1; q < 6; q++) { float A(int n) => n == 0 ? b.prog : f.alle[n - 1].b.prog; int z = p * 6 + q; int jetzt = A(p) > A(q) + 2 ? 1 : A(q) > A(p) + 2 ? -1 : 0; if (jetzt != 0) { vorher.TryGetValue(z, out int alt); if (alt != 0 && alt != jetzt && i > 300) wechsel++; vorher[z] = jetzt; } }
             }
-            vorher.Clear(); zeit += uhr.Elapsed.TotalMilliseconds; fertig += f.alle.Count(r => r.imZiel); stuerze += f.alle.Sum(r => r.b.stuerze); kontakte += f.kontakte; kSturz += f.kontaktStuerze; eigene += b.stuerze; pech.AddRange(b.sturzOrte.Select(q => $"{q.warum} bei {q.s:0} m")); wand += f.alle.Sum(r => r.b.sturzOrte.Count(q => q.warum != "schief"));
+            vorher.Clear(); zeit += uhr.Elapsed.TotalMilliseconds; fertig += f.alle.Count(r => r.imZiel); stuerze += f.alle.Sum(r => r.b.stuerze); kontakte += f.kontakte; kSturz += f.kontaktStuerze; eigene += b.stuerze; pech.AddRange(b.sturzOrte.Select(q => $"{q.warum} bei {q.s:0} m")); wand += f.alle.Sum(r => r.b.sturzOrte.Count(q => q.warum != "schief")); wandWo.AddRange(f.alle.SelectMany(r => r.b.sturzOrte.Where(q => q.warum != "schief").Select(q => $"{q.warum} {q.s / 10:0}0 m")));
             if (saat <= 3) rz.Add($"Spieler {ende:0.0}: " + string.Join(" ", f.alle.OrderBy(r => r.imZiel ? r.zielzeit : 999).Select(r => $"{r.name} {(r.zielzeit - f.SpielerZeit):+0.0;-0.0}{(r.b.stuerze > 0 ? $"({r.b.stuerze}×)" : "")}")));
         }
         Console.WriteLine($"  {Feld.STUFEN[stufe],-8} Spieler auf Platz {string.Join(" ", plaetze)} (Mittel {plaetze.Average():0.0}) · im Ziel {fertig}/30 · Feld am Ende {spreiz / 6:0} m lang, nächster Gegner im Mittel {engste / enge:0} m · {wechsel / 6f:0} Platzwechsel · je Rennen {stuerze / 6f:0.0} Stürze ({wand / 6f:0.0} ungewollt, {kSturz / 6f:0.0} durch Kontakt), {kontakte / 6f:0} Kontakte, {ineinander / 6f * DT:0.0} s ineinander, Spur ±{quer / querZahl:0.0} m, Spieler stürzt {eigene / 6f:0.0}× · {zeit / schritte * 1000:0.0} µs und {speicher / (double)schritte:0} Byte je Schritt");
+        if (wandWo.Count > 0) Console.WriteLine("    Gegner, ungewollt: " + string.Join(", ", wandWo.GroupBy(q => q).OrderByDescending(g => g.Count()).Take(6).Select(g => $"{g.Key} {g.Count()}×")));
         if (pech.Count > 0) Console.WriteLine("    Stürze des Spielers: " + string.Join(", ", pech));
         foreach (var z in rz) Console.WriteLine("    " + z);
     }

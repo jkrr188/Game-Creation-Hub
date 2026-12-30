@@ -113,7 +113,9 @@ public static class Kulissenplan
     /// Ort neben der Strecke; seite wie Strecke.Ort (positiv = rechts)
     static (float x, float z, float yaw) Neben(Strecke T, float s, float quer)
     {
-        var p = T.Ort(Mathf.Repeat(s, T.L), quer, out float yaw);
+        s = Mathf.Repeat(s, T.L);
+        if (Mathf.Abs(quer) > T.W) quer += Mathf.Sign(quer) * (T.Halb(s) - T.W); // der Abstand zählt ab dem Fahrbahnrand
+        var p = T.Ort(s, quer, out float yaw);
         return (p.x, p.z, yaw * Mathf.Rad2Deg);
     }
 
@@ -265,7 +267,8 @@ public static class Kulissenplan
             var l = new List<Vector3>();
             for (float s = von; s <= bis; s += 2)
             {
-                var p = T.Ort(Mathf.Repeat(s, T.L), quer + .7f * Mathf.Sin(s * .16f), out _);
+                float rs = Mathf.Repeat(s, T.L);
+                var p = T.Ort(rs, quer + Mathf.Sign(quer) * (T.Halb(rs) - T.W) + .7f * Mathf.Sin(s * .16f), out _);
                 bool frei = T.lat[T.Zelle(p.x, p.z)] > Mathf.Abs(quer) - 1.2f;
                 if (frei) l.Add(new(p.x, T.Sicht(p.x, p.z), p.z));
                 if (frei && s + 2 <= bis) continue;
@@ -304,7 +307,7 @@ public static class Kulissenplan
             for (float s = 50; s < T.L - 50; s += 3.6f)
             {
                 n++;
-                float quer = seite * (T.W + 4.4f + .5f * Mathf.Sin(s * .07f + seite));
+                float quer = seite * (T.Halb(s) + 4.4f + .5f * Mathf.Sin(s * .07f + seite));
                 var p = T.Ort(s, quer, out _);
                 bool luecke = Bewuchs.Rausch(s * .012f, seite * 7.3f, 311) < .42f, gerade = Mathf.Abs(T.pts[T.Index(s)].k) < .001f;
                 if (luecke || !gerade || T.lat[T.Zelle(p.x, p.z)] < T.W + 3.6f) { Schluss(); continue; }
