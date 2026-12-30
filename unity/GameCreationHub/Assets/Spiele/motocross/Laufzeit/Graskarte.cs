@@ -38,6 +38,8 @@ public class Graskarte
             float hang = Weich(.22f, .5f, steil) * (1 - Weich(8, 14, frei)); // Absprungflanken und Rücken der Anlieger
 
             float kurz = grube ? 0 : (.30f + .70f * wiese) * (.55f + .75f * mittel) * (1 - (wald ? .35f : .55f) * Weich(.35f, .8f, baeume));
+            // Parkwiese: überall dicht, dafür wenige echte Lücken von zwei bis vier Metern
+            if (park != null) kurz = (.30f + .70f * wiese) * (.80f + .35f * mittel) * (1 - .72f * Weich(.74f, .84f, N(.23f, 71))) * (1 - .55f * Weich(.35f, .8f, baeume));
             float hoch = grube ? .10f * saum : Mathf.Max(Mathf.Max(saum * (.60f + .75f * fein), hang * (.45f + .8f * fein)), Weich(.50f, .64f, gross * .75f + mittel * .25f)) * (1 - .72f * Weich(.4f, .85f, baeume));
             float trocken = grube ? Mathf.Max(.9f * Weich(.52f, .68f, gross * .7f + mittel * .3f) * Weich(1, 4, frei), .45f * saum * Weich(.45f, .7f, mittel))
                 : Mathf.Max(.95f * Weich(.53f, .66f, weitweg * .6f + gross * .25f + mittel * .15f), .60f * saum * Weich(.46f, .64f, mittel)) * (1 - .85f * Weich(.25f, .7f, baeume)) * (wald ? .35f : 1) * (.35f + 1.0f * fein); // immer gemischt, nie eine Fläche aus einem Guss
