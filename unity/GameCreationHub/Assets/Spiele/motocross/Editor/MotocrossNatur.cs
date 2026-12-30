@@ -89,7 +89,7 @@ public static class MotocrossNatur
     /// Selbst gemaltes Bild: Nadeln, Laub, Zapfen, Rinde und Moos (Quelle in CREDITS.md)
     public static Material Streustoff() => Stoffe.Gibt("waldstreu") ? Stoffe.Hol("waldstreu") : Stoffe.Blatt("waldstreu", Stoffe.Modell($"{M}waldstreu/textures/waldstreu", "1k", blatt: true), Color.white, .25f);
     static Mesh Netz(string name, Vector3[] v, Vector2[] uv, int[] d) { var m = new Mesh { name = name, vertices = v }; if (uv != null) m.uv = uv; m.triangles = d; m.RecalculateNormals(); if (uv != null) m.RecalculateTangents(); m.RecalculateBounds(); if (uv != null) m.RecalculateUVDistributionMetrics(); return MotocrossBau.Lege(m); }
-    /// Schatten eines Baums oder Buschs: ganz nah die einfache Stufe mit echten Zweigen, danach gut 200 Dreiecke, die den Zweigbüscheln folgen, weit weg 90. Beides ohne ausgeschnittenes Bild (Schattennetz.cs).
+    /// Schatten eines Baums oder Buschs: ganz nah die einfache Stufe mit echten Zweigen, danach rund 700 Dreiecke, die den Zweigbüscheln folgen (mit 200 war der Schatten naher Bäume ein Sägeblatt), weit weg 90. Beides ohne ausgeschnittenes Bild (Schattennetz.cs).
     /// Die Zweige kosteten in jeder Schattenstufe das Nachschlagen im Bild, auf der Heide 7,5 ms. Dazu bekommen Bäume einen Wurzelanlauf mit Moos
     public static void Schatten(GameObject vorlage)
     {
@@ -106,7 +106,7 @@ public static class MotocrossNatur
             if (zweige.Count < 150 && st[0].renderers[0] is MeshRenderer voll) { var vn = voll.GetComponent<MeshFilter>().sharedMesh; var vl = o.transform.worldToLocalMatrix * voll.transform.localToWorldMatrix; zweige = vn.vertices.Select(x => vl.MultiplyPoint3x4(x)).ToList(); }
             // Hohe und junge Fichten des Repertoires sind dicht, Kiefern, Laubbäume und die eigenen Fichten der Heide licht
             float kern = vorlage.name.StartsWith("fichte_gross") || vorlage.name.StartsWith("fichte_mittel") ? .78f : vorlage.name.StartsWith("fichte_jung") ? .55f : .30f;
-            var (fv, fd) = Schattennetz.Rechne(zweige, baum ? 170 : 40, baum ? 1.45f : 1.6f, kern, r); var (gv, gd) = Schattennetz.Rechne(zweige, baum ? 60 : 16, baum ? 1.5f : 1.7f, kern, r); var fein = Neu("Schatten", Netz(vorlage.name + "_schatten", fv, null, fd), Schattenstoff(), ShadowCastingMode.ShadowsOnly);
+            var (fv, fd) = Schattennetz.Rechne(zweige, baum ? 480 : 40, baum ? 1.45f : 1.6f, kern, r); var (gv, gd) = Schattennetz.Rechne(zweige, baum ? 60 : 16, baum ? 1.5f : 1.7f, kern, r); var fein = Neu("Schatten", Netz(vorlage.name + "_schatten", fv, null, fd), Schattenstoff(), ShadowCastingMode.ShadowsOnly);
             var nah = Object.Instantiate(q.gameObject, q.transform.parent, false); nah.name = "Schatten nah"; var n = nah.GetComponent<MeshRenderer>(); n.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             st[0].renderers = st[0].renderers.Append(n).ToArray(); for (int i = 1; i < letzte; i++) st[i].renderers = st[i].renderers.Append(fein).ToArray(); if (baum) st[letzte].renderers = st[letzte].renderers.Append(Neu("Schatten fern", Netz(vorlage.name + "_schatten_fern", gv, null, gd), Schattenstoff(), ShadowCastingMode.ShadowsOnly)).ToArray();
             if (baum && r > WURZELN_AB) { var (wv, wu, wd) = Schattennetz.Wurzeln(r, r > .2f ? 7 : 5); var w = Neu("Wurzeln", Netz(vorlage.name + "_wurzeln", wv, wu, wd), Streustoff(), ShadowCastingMode.Off); for (int i = 0; i < 2; i++) st[i].renderers = st[i].renderers.Append(w).ToArray(); }

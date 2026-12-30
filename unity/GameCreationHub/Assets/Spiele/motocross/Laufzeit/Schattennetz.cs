@@ -37,7 +37,7 @@ public static class Schattennetz
         // Inneres der Krone: eine schmale unregelmäßige Säule, deren Rand die Zweige verdecken
         if (kern > 0)
         {
-            int ringe = zahl > 90 ? 6 : 4, seiten = zahl > 90 ? 4 : 3; float unten = hoch; foreach (var p in punkte) unten = Mathf.Min(unten, p.y); unten = Mathf.Max(unten, hoch * .03f); int ab = v.Count;
+            int ringe = zahl > 300 ? 16 : zahl > 90 ? 6 : 4, seiten = zahl > 300 ? 7 : zahl > 90 ? 4 : 3; /* mit 6 × 4 war der Kern großer Fichten im Schatten ein Sägeblatt */ float unten = hoch; foreach (var p in punkte) unten = Mathf.Min(unten, p.y); unten = Mathf.Max(unten, hoch * .03f); int ab = v.Count;
             for (int j = 0; j <= ringe; j++)
             {
                 float y = Mathf.Lerp(unten, hoch, j / (float)ringe), band = (hoch - unten) / ringe * .6f, sx = 0, sz = 0, sr = 0; int m = 0; foreach (var p in punkte) if (Mathf.Abs(p.y - y) < band) { sx += p.x; sz += p.z; sr += Mathf.Sqrt(p.x * p.x + p.z * p.z); m++; }

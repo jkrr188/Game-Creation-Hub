@@ -263,6 +263,8 @@ public partial class Motocross
         yield return null;
     }
     void Pruef(string name, bool ok, float wert) => befund.Add(FormattableString.Invariant($"PROBE {(ok ? "ok" : "FEHLER")} {name}: {wert:0.0}"));
+    /// Im Probelauf ohne Fenster auf eine eigene Leinwand zeichnen: Ohne sie stürzt Unity beim ersten Bild ab
+    void OhneFenster() { if (Application.isBatchMode) { Leinwand(); kamera.gameObject.AddComponent<Handbild>(); } }
     static IEnumerator Bild(string datei)
     {
         if (Application.isBatchMode) { yield return new WaitForSeconds(.4f); yield break; } // ohne Fenster gibt es keinen Bildschirm zum Fotografieren, das Spiel stürzte dabei ab
@@ -275,17 +277,42 @@ public partial class Motocross
 
     IEnumerator Probe(string datei)
     {
-        if (Application.isBatchMode) kamera.gameObject.AddComponent<Handbild>();
+        OhneFenster();
         Geraete();
         yield return new WaitForSeconds(11);
         yield return Bild(datei);
         Pruef("Motorklang (Pegel in %)", klang.pegel > .0004f && klang.spitze < 1, Mathf.Sqrt(klang.pegel) * 100);
         Pruef("Bot fährt (km/h)", b.tempo > 5, b.tempo * 3.6f);
         yield return ProbeTasten(datei);
-        yield return ProbeMenue(datei);
+        bool fenster = !Application.isBatchMode; // das Menü lebt in OnGUI, und das ruft Unity ohne Fenster nie auf
+        if (!fenster) befund.Add("PROBE ausgelassen Menü und Streckenwechsel: kein Fenster");
+        if (T.frei) { yield return ProbeRunde(); Schluss(datei); yield break; } // der Park hat keine Events der Karriere
+        if (fenster) yield return ProbeMenue(datei);
         yield return ProbeEvents(datei);
-        if (T.id == "heide") yield return ProbeWechsel();
+        if (T.id == "heide" && fenster) yield return ProbeWechsel();
         Schluss(datei);
+    }
+    /// Im Freeride-Park fährt der Bot eine Minute: Er muss vorankommen und darf nirgends hängen bleiben
+    IEnumerator ProbeRunde()
+    {
+        Neustart();
+        bot = new Bot(b);
+        float steht = 0, laengste = 0, weg = 0, luft = 0;
+        var war = new Vector2(b.x, b.z);
+        for (float t = 0; t < 60; t += Time.deltaTime)
+        {
+            yield return null;
+            var ist = new Vector2(b.x, b.z);
+            float d = (ist - war).magnitude;
+            war = ist;
+            if (d < 30) weg += d; // Zurücksetzen zählt nicht
+            if (!b.boden) luft += Time.deltaTime;
+            steht = b.tempo < 1 ? steht + Time.deltaTime : 0;
+            if (t > 5) laengste = Mathf.Max(laengste, steht);
+        }
+        Pruef("Freie Fahrt, Weg in einer Minute (m)", weg > 400, weg);
+        Pruef("Bleibt nicht hängen, längster Halt (s)", laengste < 4, laengste);
+        Pruef("Springt, Zeit in der Luft (s)", luft > 1, luft);
     }
     void Schluss(string datei)
     {
@@ -418,6 +445,7 @@ public partial class Motocross
     }
     IEnumerator ProbeNachWechsel(string datei)
     {
+        OhneFenster();
         befund.AddRange(vorWechsel);
         vorWechsel = null;
         yield return new WaitForSeconds(6);

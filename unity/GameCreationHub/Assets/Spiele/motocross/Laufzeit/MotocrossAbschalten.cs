@@ -65,7 +65,7 @@ public partial class Motocross
             if (w.StartsWith("kontrast:")) { Wert<ColorAdjustments>().contrast.Override(Zahl(9)); return; }
             if (w.StartsWith("korrektur:")) { Wert<Exposure>().compensation.Override(Zahl(10)); return; }
             if (w.StartsWith("himmelslicht:")) { Wert<IndirectLightingController>().indirectDiffuseLightingMultiplier.Override(Zahl(13)); return; }
-            if (w.StartsWith("ding:")) { Fuer<Transform>(t => { if (t.name.StartsWith(w[5..], StringComparison.OrdinalIgnoreCase)) Aus(t.gameObject); }); return; }
+            if (w.StartsWith("ding:")) { foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (t.name.StartsWith(w[5..], StringComparison.OrdinalIgnoreCase)) Aus(t.gameObject); return; } // auch schlafende: Im Park werden die Bäume feldweise geweckt
             if (w.StartsWith("art:")) { Fuer<Component>(c => { if (c.GetType().Name == w[4..]) Aus(c.gameObject); }); return; }
             if (w.StartsWith("prozent") && int.TryParse(w[7..], out int prozent)) { Guete.Erzwinge(prozent); zurueck.Add(() => Guete.Erzwinge(0)); return; }
             switch (w)
