@@ -24,14 +24,16 @@ public static class MotocrossBike
         public string wo, name;
         public string[] bikes, arten, stoffe;
         public Steck steck;
-        public bool nah;
+        /// 0 = nah, 1 = mittel (Gegner, ein paar Meter weg), 2 = fern
+        public int stufe;
         public Mesh netz;
     }
 
     static JObject liste;
     static JObject Liste => liste ??= JObject.Parse(File.ReadAllText(ORDNER + "stoffe.json"));
 
-    /// Name im Modell: wo|bikes|Steckplatz|Teile|nah oder fern|Bezeichnung
+    static readonly string[] STUFEN = { "nah", "mittel", "fern" };
+    /// Name im Modell: wo|bikes|Steckplatz|Teile|nah, mittel oder fern|Bezeichnung
     public static List<Gruppe> Gruppen()
     {
         string[] L(string s) => s.Split(',', StringSplitOptions.RemoveEmptyEntries);
@@ -39,10 +41,10 @@ public static class MotocrossBike
         foreach (var t in Glb.Lies(ORDNER + "bike.glb"))
         {
             var n = t.name.Split('|');
-            t.mesh.name = $"Bike {n[0]} {n[5]} {n[1]} {n[3]}{(n[4] == "fern" ? " fern" : "")}".Trim();
+            t.mesh.name = $"Bike {n[0]} {n[5]} {n[1]} {n[3]}{(n[4] == "nah" ? "" : " " + n[4])}".Trim();
             o.Add(new Gruppe
             {
-                wo = n[0], bikes = L(n[1]), steck = n[2] == "" ? default : Enum.Parse<Steck>(n[2]), arten = L(n[3]), nah = n[4] == "nah", name = n[5],
+                wo = n[0], bikes = L(n[1]), steck = n[2] == "" ? default : Enum.Parse<Steck>(n[2]), arten = L(n[3]), stufe = Array.IndexOf(STUFEN, n[4]), name = n[5],
                 netz = t.mesh, stoffe = t.mats,
             });
         }
@@ -89,9 +91,10 @@ public static class MotocrossBike
         float glatt = (float)a[1], metall = (float)a[2], kacheln = (float)a[4], stark = (float)a[5];
         var satz = new Stoffe.Satz();
         var ton = Color.white;
-        if (farbe.StartsWith("bild:")) satz.farbe = Bild(farbe[5..] + ".png");
+        if (farbe.StartsWith("bild:")) satz.farbe = Bild(Path.HasExtension(farbe) ? farbe[5..] : farbe[5..] + ".png");
         else ton = Stoffe.Hex(farbe.StartsWith("@") ? Farbe(b, farbe[1..]) : farbe);
-        if (normal != "") satz.normal = Bild(normal + "_normal.png", true);
+        if (normal != "") satz.normal = Bild(Path.HasExtension(normal) ? normal : normal + "_normal.png", true);
+        if (((JArray)a).Count > 6) satz.maske = Stoffe.Tex(BILDER + (string)a[6], linear: true);
         Stoffe.Lit(Name(p.Name, b?.id), satz, 1 / kacheln, ton, 0, glatt, stark, x =>
         {
             x.SetFloat("_Metallic", metall);

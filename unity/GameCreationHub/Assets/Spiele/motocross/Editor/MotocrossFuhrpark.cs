@@ -14,8 +14,8 @@ using Object = UnityEngine.Object;
 public static class MotocrossFuhrpark
 {
     static readonly string[] ZWEI = { "wespe", "furie" };
-    /// Ab dieser Bildhöhe (Anteil, das Bike ist rund 1,3 m hoch) reicht die einfache Stufe: bei 60° Sichtfeld sind .10 etwa 11 m. Darunter verschwindet es
-    const float FERN = .10f, WEG = .0008f;
+    /// Darunter verschwindet es (Anteil der Bildhöhe). Ab wie vielen Metern die Stufen wechseln, steht in Laufzeit/Fuhrpark.cs
+    const float WEG = .0008f;
     /// Zusätzliche Stufen in den Netzen der nahen Fassung. Das Cockpit bleibt immer fein
     const int STUFEN = 4;
 
@@ -28,7 +28,7 @@ public static class MotocrossFuhrpark
         var stuecke = new List<Fuhrpark.Stueck>();
         var faerben = new List<Fuhrpark.Faerbe>();
         var tausche = new List<Fuhrpark.Tausch>();
-        List<Renderer> nah = new(), fern = new();
+        var stufen = new[] { new List<Renderer>(), new List<Renderer>(), new List<Renderer>() };
         var regeln = MotocrossBike.Tausche().ToArray();
         foreach (var g in MotocrossBike.Gruppen())
         {
@@ -37,7 +37,7 @@ public static class MotocrossFuhrpark
             string erstes = g.bikes.Length > 0 ? g.bikes[0] : Bikes.Standard.id;
             var o = MotocrossBau.Ding($"{g.wo} {g.name}", eltern, MotocrossBau.Lege(g.netz), g.stoffe.Select(s => MotocrossBike.Name(s, erstes)).ToArray(), -null_);
             var x = o.GetComponent<MeshRenderer>();
-            (g.nah ? nah : fern).Add(x);
+            stufen[g.stufe].Add(x);
             if (g.bikes.Length > 0 || g.arten.Length > 0) stuecke.Add(new Fuhrpark.Stueck { o = o, bikes = g.bikes, steck = g.steck, arten = g.arten });
             bool eigen = g.stoffe.Any(MotocrossBike.Eigen);
             var andere = regeln.Where(t => g.stoffe.Contains(t.von)).ToArray();
@@ -58,11 +58,12 @@ public static class MotocrossFuhrpark
         park.staender = Staender(r.transform);
         if (r.TryGetComponent<Rivalenstoffe>(out var gegner)) MotocrossBike.Gegner(gegner);
         MotocrossSchlamm.Baue(r, park);
-        var stufen = r.gameObject.AddComponent<LODGroup>();
-        stufen.SetLODs(new[] { new LOD(FERN, nah.ToArray()), new LOD(WEG, fern.ToArray()) });
-        stufen.RecalculateBounds();
+        var gruppe = r.gameObject.AddComponent<LODGroup>();
+        gruppe.SetLODs(new[] { new LOD(.6f, stufen[0].ToArray()), new LOD(.1f, stufen[1].ToArray()), new LOD(WEG, stufen[2].ToArray()) });
+        gruppe.RecalculateBounds();
+        Fuhrpark.Stufen(gruppe, false);
         park.Setze(Bikes.Standard.id);
-        Debug.Log($"BIKES {nah.Count} nahe und {fern.Count} ferne Baugruppen, " + string.Join(", ", Bikes.Alle.Select(b => { park.Setze(b.id); return $"{b.name} {Dreiecke(nah)}/{Dreiecke(fern)} Dreiecke"; })));
+        Debug.Log($"BIKES {stufen[0].Count} nahe, {stufen[1].Count} mittlere und {stufen[2].Count} ferne Baugruppen, " + string.Join(", ", Bikes.Alle.Select(b => { park.Setze(b.id); return $"{b.name} {string.Join("/", stufen.Select(Dreiecke))} Dreiecke"; })));
         park.Setze(Bikes.Standard.id);
     }
     static long Dreiecke(List<Renderer> l) => l.Where(x => x.gameObject.activeSelf).Sum(x => { var m = x.GetComponent<MeshFilter>().sharedMesh; return Enumerable.Range(0, m.subMeshCount).Sum(i => (long)m.GetIndexCount(i)) / 3; });
@@ -79,7 +80,7 @@ public static class MotocrossFuhrpark
     };
     static void Fein(MotocrossBike.Gruppe g)
     {
-        if (g.nah && g.wo != "lenkung")
+        if (g.stufe == 0 && g.wo != "lenkung")
             try { MeshLodUtility.GenerateMeshLods(g.netz, STUFEN); } catch (Exception e) { Debug.LogWarning("BIKES LOD: " + e.Message); }
         g.netz.RecalculateUVDistributionMetrics();
     }

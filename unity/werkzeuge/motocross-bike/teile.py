@@ -13,6 +13,7 @@ SEITE = ((0, 0, 1), (0, 1, 0), (1, 0, 0))  # Ebene z, y für Frästeile von der 
 
 def L(x, auf, vor): return STEUER + QUER * x + AUF * auf + VOR * vor
 def fein(): return FEIN[0] == 1
+STUFE = {1: 'nah', .5: 'mittel', 0: 'fern'}
 
 
 KETTE_X = -.080  # läuft außen am Reifen vorbei
@@ -220,16 +221,16 @@ def scheibe(N, o, r, seite, loecher=22, dicke=.0032):
     n = loecher; w = np.linspace(0, 2 * math.pi, seg(n * 6), endpoint=False); q = lambda a: np.c_[np.cos(a), np.sin(a)]; au = q(w) * (r - .0035 + .0035 * np.cos(w * n / 2))[:, None]; iw = np.linspace(0, 2 * math.pi, seg(96), endpoint=False); inn = q(iw) * (r * .70 + .004 * np.cos(iw * 6))[:, None]
     l = [kreis(.0042, 6, tuple(q(np.array([k * 2 * math.pi / n]))[0] * (r * (.80 if k % 2 else .90)))) for k in range(n)] if fein() else []; N.platte('stahl', o, SEITE, [au, inn] + l, dicke, 0)
     for k in range(6 if fein() else 0):
-        a = k * math.pi / 3; d = v(0, math.sin(a), math.cos(a)); t = v(0, math.cos(a), -math.sin(a)); N.platte('schwarz', o, (t, d, QUER), [rund([(-.010, r * .72), (.010, r * .72), (.016, .030), (-.016, .030)], .004)], dicke + .001, .0006); schraube(N, o + d * .036 + QUER * seite * .002, QUER * seite, .0034, .002)
+        a = k * math.pi / 3; d = v(0, math.sin(a), math.cos(a)); t = v(0, math.cos(a), -math.sin(a)); N.platte('schwarz', o, (t, d, QUER), [rund([(-.010, r * .72), (.010, r * .72), (.016, .030), (-.016, .030)], .004)], dicke + .001, 0); schraube(N, o + d * .036 + QUER * seite * .002, QUER * seite, .0034, .002)
 
 
 def rad(vorn):
     N = Netz('rad'); o = VORN if vorn else HINTEN; rf = .268 if vorn else .245; b = .024 if vorn else .031
     pr = [(-b, rf - .006), (-b - .002, rf + .006), (-b - .001, rf + .0095), (-b + .003, rf + .0095), (-b + .004, rf - .002), (0, rf - .006), (b - .004, rf - .002), (b - .003, rf + .0095), (b + .001, rf + .0095), (b + .002, rf + .006), (b, rf - .006), (b * .30, rf - .0185), (-b * .30, rf - .0185), (-b, rf - .006)]
-    N.dreh('felge', o, QUER, pr, 52, 30)
+    N.dreh('felge', o, QUER, pr, {1: 104, .5: 90, 0: 60}[FEIN[0]], 30)  # nah 64 Segmente
     hb, hr = (.034, .024) if vorn else (.040, .030)
     N.dreh('nabe', o, QUER, [(-hb - .006, .012), (-hb - .006, hr + .004), (-hb - .004, hr + .010), (-hb, hr + .010), (-hb + .004, hr + .001), (-hb * .4, hr * .72), (hb * .4, hr * .72), (hb - .004, hr + .001), (hb, hr + .010), (hb + .004, hr + .010), (hb + .006, hr + .004), (hb + .006, .012)], 28, 30)
-    n = 36 if fein() else 14
+    n = {1: 36, .5: 28, 0: 14}[FEIN[0]]
     for i in range(n):  # Speichen kreuzen sich dreifach
         s = 1 if i % 2 else -1; a = i * 2 * math.pi / n; u = a + (1 if (i // 2) % 2 else -1) * 1.02; h = o + v(s * (hb - .001), math.sin(u) * (hr + .006), math.cos(u) * (hr + .006)); f = o + v(s * .003, math.sin(a) * (rf - .018), math.cos(a) * (rf - .018))
         N.zug('speiche', [h, f], .0019 if vorn else .0021, 6 if fein() else 3, 1, False); d = norm(f - h)
@@ -245,11 +246,12 @@ REIFEN = dict(  # je Reihe über die halbe Breite (Winkel des Querschnitts in Gr
 
 def reifen(art, vorn):
     """Karkasse mit Wulst und Schulterrippen, darauf einzelne Stollen mit schrägen Flanken"""
-    N = Netz('reifen'); reihen, th, tv = REIFEN[art]; o = VORN if vorn else HINTEN; b, ra, rf = (.041, .335, .268) if vorn else (.056, .335, .245); hoch = max(q[3] for q in reihen) if fein() else .002; rk = ra - hoch; hq = rk - rf - .004
+    N = Netz('reifen'); reihen, th, tv = REIFEN[art]; o = VORN if vorn else HINTEN; b, ra, rf = (.041, .335, .268) if vorn else (.056, .335, .245); hoch = max(q[3] for q in reihen) if FEIN[0] else .002; rk = ra - hoch; hq = rk - rf - .004
     # Querschnitt: Superellipse von Wulst zu Wulst
     def quer(w): c, s = math.cos(w), math.sin(w); f = (abs(c) ** 2.3 + abs(s) ** 2.3) ** (-1 / 2.3); return s * f * b * .93, rk - .55 * hq + c * f * .55 * hq
-    ws = np.radians(np.linspace(-138, 138, 15 if fein() else 9)); pr = [quer(w) for w in ws]; pr = [(-b * .52, rf + .004)] + pr + [(b * .52, rf + .004)]; N.dreh('gummi', o, QUER, pr, 48 if fein() else 78, 50)
-    if not fein(): return N
+    ws = np.radians(np.linspace(-138, 138, 15 if fein() else 9)); pr = [quer(w) for w in ws]; pr = [(-b * .52, rf + .004)] + pr + [(b * .52, rf + .004)]; K = Netz(''); K.dreh('flanke', o, QUER, pr, {1: 92, .5: 80, 0: 78}[FEIN[0]], 50); p_ = np.array(pr); lang = np.linalg.norm(np.diff(p_, axis=0), axis=1).sum(); rm = p_[:, 1].mean()
+    for P, M, U in K.t['flanke']: N.t.setdefault('flanke' if FEIN[0] else 'gummi', []).append((P, M, U / [rm * 2 * math.pi / 3, lang]))  # Bild dreimal um den Reifen, einmal von Wulst zu Wulst
+    if not FEIN[0]: return N
     n = tv if vorn else th; P, F = [], []
     for k in range(n):
         for z, (g, hl, hb, hh) in enumerate(reihen):
@@ -260,16 +262,17 @@ def reifen(art, vorn):
                 else: teil = ((0, 1),)
                 for vs, fb in teil:
                     a0 = (k + (.5 if z % 2 else 0)) * 2 * math.pi / n; w = math.radians(gr) * s; m, r = quer(w); m2, r2 = quer(w + .02); t = norm(v(m2 - m, r2 - r, 0)); hin = v(-t[1], t[0], 0); hin = hin if hin[1] > 0 else -hin; ec = []
-                    for h_, k_ in ((-.003, 1.18), (hh, .90)):
+                    for h_, k_ in ((-.003, 1.18), (hh - .0016, .97), (hh, .80)) if fein() else ((-.003, 1.18), (hh, .90)):
                         for l_, q_ in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
                             p = v(m, r, 0) + t * (q_ * br * fb * k_ + vs * br * 1.05) + hin * h_; wi = a0 + l_ * hl * k_ / ra + (.10 * hl / ra * q_ * s if g else 0); ec.append(o + v(p[0], math.cos(wi) * p[1], math.sin(wi) * p[1]))
                     i = len(P); P += ec
-                    f = [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]; q = np.cross(ec[5] - ec[4], ec[6] - ec[4]); aus = ec[4] - ec[0]
+                    e_ = len(ec) - 4; f = [[e_, e_ + 1, e_ + 2, e_ + 3]] + [[z_ + j_, z_ + (j_ + 1) % 4, z_ + (j_ + 1) % 4 + 4, z_ + j_ + 4] for z_ in range(0, e_, 4) for j_ in range(4)]; q = np.cross(ec[5] - ec[4], ec[6] - ec[4]); aus = ec[4] - ec[0]
                     F += [[i + j for j in (x if q @ aus > 0 else x[::-1])] for x in f]
-    N.roh('stollen', P, F, None, 20); return N
+    N.roh('stollen', P, F, None, 60 if fein() else 20); return N
 
 
 def kettenblatt(z):
+    fein = lambda: FEIN[0]
     N = Netz('kettenblatt'); o = HINTEN + v(KETTE_X, 0, 0); r = .0159 / 2 / math.sin(math.pi / z); w = np.arange(z * 4) * 2 * math.pi / (z * 4); p = w * z % (2 * math.pi); ra = r + .0035 * np.clip(np.cos(p) * 1.6, -1, 1) - .001
     if fein():
         loch = []
@@ -291,12 +294,12 @@ def kette(z):
     for a in np.linspace(ao, au, 40): pt.append(P(B, r2, a))
     pt.append(pt[0]); pt = np.array(pt); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pt, axis=0), axis=1))]; n = int(round(s[-1] / .0159)); n -= n % 2; q = np.linspace(0, s[-1], n + 1)[:-1]; K = np.stack([np.interp(q, s, pt[:, k]) for k in range(3)], 1)
     if not fein(): N.zug('kette', np.vstack([pt[::3], pt[:1]]), [(.008, .008)] * (len(pt[::3]) + 1), 4, 1, False); return N
-    um = lambda b: [(-.0036, -b * .85), (.0199 + .0036, -b * .85), (.0199 + .0064, 0), (.0199 + .0036, b * .85), (-.0036, b * .85), (-.0066, 0)]
+    um = lambda b: [(-.0040, -b * .72), (0, -b), (.0044, -b * .78), (.0100, -b * .42), (.0155, -b * .78), (.0199, -b), (.0239, -b * .72), (.0239, b * .72), (.0199, b), (.0155, b * .78), (.0100, b * .42), (.0044, b * .78), (0, b), (-.0040, b * .72)]  # Acht mit Taille
     for i in range(n):
-        a, b = K[i], K[(i + 1) % n]; t = norm(b - a); h = np.cross(QUER, t); lang = np.linalg.norm(b - a); u = np.array([(p[0] * lang / .0199, p[1]) for p in um(.0072)]); breit = .0062 if i % 2 else .0084
+        a, b = K[i], K[(i + 1) % n]; t = norm(b - a); h = np.cross(QUER, t); lang = np.linalg.norm(b - a); u = np.array([(p[0] * lang / .0199, p[1]) for p in um(.0076)]); breit = .0052 if i % 2 else .0078; stoff_ = 'kette' if i % 2 else 'glied'
         for q_ in (1, -1):
-            V = a + QUER * (q_ * breit) + u[:, :1] * t + u[:, 1:] * h; m = len(u); W = V + QUER * q_ * .0014; k = np.cross(t, h) @ QUER * q_; F = [list(range(m, 2 * m))] + [[j, (j + 1) % m, (j + 1) % m + m, j + m] for j in (0, 3)]; N.roh('kette', np.vstack([V, W]), F if np.cross(W[1] - W[0], W[2] - W[1]) @ QUER * q_ > 0 else [f[::-1] for f in F], None, 30)
-        N.dreh('kette', a - QUER * .0060, QUER, [(0, .0046), (.0120, .0046)], 5, 80)
+            V = a + QUER * (q_ * breit) + u[:, :1] * t + u[:, 1:] * h; m = len(u); W = V + QUER * q_ * .0014; k = np.cross(t, h) @ QUER * q_; F = [list(range(m, 2 * m))]; N.roh(stoff_, np.vstack([V, W]), F if np.cross(W[1] - W[0], W[2] - W[1]) @ QUER * q_ > 0 else [f[::-1] for f in F], None, 30)
+        N.dreh('stahl', a - QUER * .0052, QUER, [(0, .0050), (.0104, .0050)], 5, 80)
     return N
 
 
@@ -344,7 +347,7 @@ def topf(bike, art):
 
 # Bild: 1,6 m im Quadrat. name: (Mitte u, v in Metern, Mitte der Form, gedreht)
 SEIT = 1.6
-FELD = dict(kuehler_r=((.41, 1.37), (.150, .840)), kuehler_l=((1.19, 1.37), (.150, .840)), seite_r=((.36, .985), (-.490, .815)), seite_l=((1.06, .985), (-.490, .815)), tafel=((.115, .66), (0, .013)), vorne=((1.488, .48), (0, .44)), heck=((.52, .42), (0, .32)), polster=((.83, .74), (0, 0)),
+FELD = dict(kuehler_r=((.41, 1.37), (.150, .840)), kuehler_l=((1.19, 1.37), (.150, .840)), seite_r=((.36, .985), (-.490, .815)), seite_l=((1.06, .985), (-.490, .815)), tafel=((.115, .66), (0, .013)), vorne=((1.488, .48), (0, .44)), heck=((.52, .42), (0, .32)), polster=((1.0, .25), (0, 0)),
             holm_r=((.700, .47), (0, .115)), holm_l=((.830, .47), (0, .115)), hand_r=((1.02, .55), (0, .005)), hand_l=((1.255, .55), (0, .005)), rein=((.05, .05), (0, 0)))
 
 
@@ -408,16 +411,19 @@ def beidseitig(V, F):
 def vorlage(quelle, gruppen, bike=None, winkel=34, flach=False):
     """→ Netz. Lackteile bekommen ihr Stück aus dem Dekorbild, von der Seite oder von oben aufgelegt"""
     if quelle not in VOLL: VOLL[quelle] = dict(np.load(pathlib.Path(__file__).resolve().parent / f'vorlagen/{quelle}.npz'))
-    N = Netz('+'.join(gruppen)); st = 'nah|' if fein() else 'fern|'
+    N = Netz('+'.join(gruppen)); st = STUFE[FEIN[0]] + '|'
     for k, V in VOLL[quelle].items():
         if not k.startswith('V|' + st): continue
         g, mat = k.split('|')[2:]; F = VOLL[quelle]['F' + k[1:]].astype(int)
         if g not in gruppen: continue
         if flach and g == 'koerper': F = F[~((V[F][:, :, 2].mean(1) < -.38) & (V[F][:, :, 1].max(1) > .925))]  # Heckrahmen stünde über das niedrigere Heck hinaus
+        if 'N' + k[1:] in VOLL[quelle]: E = F.ravel(); N.t.setdefault(mat, []).append(tuple(VOLL[quelle][c + k[1:]][E].astype(float) for c in 'VNU')); continue  # gebacken: Richtungen und UV gehören zum Bild
         V = form(bike, V.astype(float)) if bike else V.astype(float)
+        if g == 'fluegel': V[:, 1] += .010 if quelle == 'stark' else (.030 if bike == 'furie' else .024) + .026 * np.clip((V[:, 2] - .45) / .40, 0, 1)  # Platz für das ganz eingefederte Rad (federn.py)
         if g == 'lack' and bike == 'furie': V, F = beidseitig(V, F)  # die rechte Seite der Vorlage hat ein Loch für ihren eigenen Endtopf
         if g == 'schwinge':  # Lager und Achse auf unsere Punkte legen
             a, b = dict(ktm=((.469, -.176), (.338, -.745)), yz=((.453, -.150), (.335, -.722)), stark=((.503, -.200), (.357, -.752)))[quelle]; a, b = np.array(a), np.array(b); A, B = SCHWINGE[1:], HINTEN[1:]; c = complex(*(B - A)[::-1]) / complex(*(b - a)[::-1]); w = ((V[:, 2] - a[1]) + 1j * (V[:, 1] - a[0])) * c; V = np.c_[V[:, 0], A[0] + w.imag, A[1] + w.real]
+        if mat == 'anlauf': a = np.linalg.norm(V - [0, .62, .19], axis=1); N.roh(mat, V, F, np.c_[V[:, 0], .02 + a], winkel); continue  # Anlassfarben: am Zylinder blau, nach hinten gelb und grau
         if mat not in ('lack', 'haut'): N.roh(mat, V, F, None, winkel); continue
         m = V[F].mean(1); n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); n /= np.maximum(1e-12, np.linalg.norm(n, axis=1))[:, None]; s = np.where(m[:, 0] > 0, 1, 0)
         hinein = n[:, 1] < -.25 if g != 'lack' else n[:, 0] * (s * 2 - 1) < -.2  # Rückseiten ohne Dekor
@@ -425,11 +431,21 @@ def vorlage(quelle, gruppen, bike=None, winkel=34, flach=False):
             K = np.zeros_like(V); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); [np.add.at(K, F[:, k], f) for k in range(3)]; K /= np.maximum(1e-12, np.linalg.norm(K, axis=1))[:, None]; N.roh('dunkel', V - K * .0018, F[:, ::-1], None, winkel)
         if g == 'lack':  # was hinter einer anderen Verkleidung liegt, bleibt ebenfalls ohne Dekor
             B = BVHTree.FromPolygons(V.tolist(), F.tolist()); hinein |= np.array([B.ray_cast(Vector((a[0] + (2 * c - 1) * .004, a[1], a[2])), Vector((2 * c - 1, 0, 0)), .4)[0] is not None for a, c in zip(m + n * .001, s)])
+        rand_ = []
+        if g == 'lack' and bike:  # einzelne Lappen neben dem gezeichneten Feld bekommen nur die Grundfarbe vom Rand, sonst rutscht dort das Nachbarfeld hinein
+            from shapely.geometry import Polygon; from shapely import contains_xy
+            from shapely.ops import nearest_points; from shapely.geometry import Point; vo = m[:, 2] > GRENZE[quelle]; weg = np.zeros(len(F), bool)
+            for f_ in ('kuehler', 'seite'):
+                for s_ in (1, -1):
+                    p_ = Polygon(umriss(bike, f_, s_)); i_ = np.flatnonzero(~hinein & ~heckteil(quelle, m, n) & (s == (s_ > 0)) & (vo == (f_ == 'kuehler')) & ~contains_xy(p_.buffer(.010), V[F][:, :, 2], V[F][:, :, 1]).all(1)); weg[i_] = True
+                    for j_ in i_: a = nearest_points(p_.buffer(-.0025), Point(m[j_, 2], m[j_, 1]))[0]; rand_.append((F[j_], atlas(f_ + ('_r' if s_ > 0 else '_l'), np.array([[a.x, a.y]]) + (V[F[j_]][:, [2, 1]] - m[j_, [2, 1]]) * .02)))
+            F, m, n, s, hinein = (a[~weg] for a in (F, m, n, s, hinein))
         if hinein.any(): N.roh('dunkel', V, F[hinein], None, winkel); F, m, n, s = (a[~hinein] for a in (F, m, n, s))
         if g in ('fluegel', 'heck'): wahl_ = {dict(fluegel='vorne', heck='heck')[g]: np.ones(len(F), bool)}
         else: heck = heckteil(quelle, m, n); vo = m[:, 2] > GRENZE[quelle]; wahl_ = {'heck': heck, 'kuehler_r': ~heck & vo & (s == 1), 'kuehler_l': ~heck & vo & (s == 0), 'seite_r': ~heck & ~vo & (s == 1), 'seite_l': ~heck & ~vo & (s == 0)}
         # Richtungen über alle Lackteile gemeinsam, UV je Feld
         P2 = []; F2 = []; FU = []; z = 0
+        for t_, u_ in rand_: F2.append(t_[None]); P2.append(u_); FU.append(np.array([[z, z + 1, z + 2]])); z += 3
         for name, q in wahl_.items():
             P = np.c_[V[:, 0], np.maximum(0, (-.40 - V[:, 2]))] if name == 'heck' else np.c_[V[:, 0], V[:, 2] - V[:, 2].min()] if name == 'vorne' else V[:, [2, 1]]
             P2.append(atlas(name, P)); F2.append(F[q]); FU.append(F[q] + z); z += len(V)
@@ -448,7 +464,7 @@ def umriss(bike, feld, s=1):
 def zutat(bike):
     """Eigener Kupplungsdeckel über dem Schriftzug der Vorlage, Luftfilterkasten"""
     N = Netz('zutat'); q = BAU[bike][0]
-    if q == 'stark' or not fein(): return N
+    if q == 'stark' or not FEIN[0]: return N
     y, z, r_ = dict(ktm=(.533, -.041, .079), yz=(.4725, -.038, .068))[q]; V = np.vstack([V for k, V in VOLL[q].items() if k.startswith('V|nah|koerper')]); x = V[(np.hypot(V[:, 1] - y, V[:, 2] - z) < r_ * .8) & (V[:, 0] > 0)][:, 0].max(); o = v(x + .001, y, z)
     N.dreh('deckel', o, QUER, [(-.016, r_), (-.001, r_), (.0015, r_ * .965), (.0015, r_ * .80), (-.0005, r_ * .78), (-.0005, r_ * .40), (.0025, r_ * .37), (.0025, 0)], 56, 25)
     if fein():
@@ -469,7 +485,7 @@ def naht(quelle, z):
         if len(q) == 2 and np.linalg.norm(q[0] - q[1]) > 1e-5: L.append(LineString(np.round([q[0][:2], q[1][:2]], 5)))
     for p in polygonize(unary_union(L)):
         if p.area < 6e-4 or p.area > .012: continue
-        l = p.exterior.length; n = int(l / .006) // 2 * 2; q = [p.exterior.interpolate(l * i / n) for i in range(n + 1)]; N.zug('naht', [v(a.x, a.y, z) for a in q], [.0036 if i % 2 else .0024 for i in range(n + 1)], 5, 1, False)
+        l = p.exterior.length; n = int(l / .010) // 2 * 2; q = [p.exterior.interpolate(l * i / n) for i in range(n + 1)]; N.zug('naht', [v(a.x, a.y, z) for a in q], [.0036 if i % 2 else .0024 for i in range(n + 1)], 5, 1, False)
     return N
 
 
@@ -478,7 +494,7 @@ def motorrad(stufe=1):
     FEIN[0] = stufe; o = []; dazu = lambda wo, n, bikes=(), steck='', arten=(): o.append((wo, tuple(bikes), steck, tuple(arten), n)); nah = stufe == 1
     COCKPIT[0] = nah
     for a in ('serie', 'hoch', 'flach') if nah else ('serie',): dazu('lenkung', lenker(a), (), 'Lenker', (a,) if nah else ())
-    if nah: [dazu('lenkung', armaturen(b), l) for b, l in (('wespe', ('wespe',)), ('donner', ('luchs', 'donner', 'furie')), ('volt', ('volt',)))]
+    if FEIN[0]: [dazu('lenkung', armaturen(b), l) for b, l in (('wespe', ('wespe',)), ('donner', ('luchs', 'donner', 'furie')), ('volt', ('volt',)))]
     N = Netz('lenkung'); N.dazu(bruecke()).dazu(holme()); dazu('lenkung', N); dazu('lenkung', tafel_vorn(), (), 'Schutz', ('serie', 'handschutz') if nah else ())
     if nah: dazu('lenkung', tafel_vorn(True), (), 'Schutz', ('enduro',)); dazu('lenkung', handschutz(), (), 'Schutz', ('handschutz', 'enduro')); COCKPIT[0] = False; dazu('koerper', enduro_koerper(), (), 'Schutz', ('enduro',))
     COCKPIT[0] = False

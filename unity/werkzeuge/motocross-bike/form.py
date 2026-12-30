@@ -5,12 +5,12 @@ import numpy as np
 from mathutils import Vector, geometry
 from scipy.interpolate import RBFInterpolator
 
-FEIN = [1]  # 1 = nah, 0 = Stufe für die Ferne
+FEIN = [1]  # 1 = nah, .5 = mittlere Stufe (Gegner), 0 = Stufe für die Ferne
 
 
 def v(*a): return np.array(a, float)
 def norm(a): a = np.asarray(a, float); return a / max(1e-12, np.linalg.norm(a))
-def seg(n): return max(min(n, 6), int(n * (.75 if n < 30 else .62))) if FEIN[0] else max(5, n // 3)
+def seg(n): return max(min(n, 6), int(n * (.75 if n < 30 else .62))) if FEIN[0] == 1 else max(6, int(n * .4)) if FEIN[0] else max(5, n // 3)
 
 
 def kurve(p, fein):
@@ -29,7 +29,7 @@ def kurve(p, fein):
 def rund(p, r, n=4):
     """Vieleck mit runden Ecken. r = Halbmesser, einer für alle oder je Ecke"""
     p = np.asarray(p, float); m = len(p); r = np.broadcast_to(r, m); o = []
-    if not FEIN[0]: n = 1
+    if FEIN[0] < 1: n = 2 if FEIN[0] else 1
     for i in range(m):
         a, b, c = p[i - 1], p[i], p[(i + 1) % m]; u, w = a - b, c - b; lu, lw = np.linalg.norm(u), np.linalg.norm(w)
         cw = np.clip(u @ w / (lu * lw), -1, 1); halb = math.acos(cw) / 2
@@ -94,7 +94,7 @@ class Netz:
 
     def zug(s, mat, p, r, n=12, fein=6, enden=True, form=None, hoch=(0, 1, 0), kachel=None, winkel=40):
         """Rohr entlang p. r Zahl oder je Punkt; form = eigenes Profil (Punkte um 0, mal r), r dann auch (breit, hoch) je Punkt"""
-        p = np.asarray(p, float); fein = max(min(fein, 2), int(fein * .7)) if FEIN[0] else max(1, fein // 3); r = np.asarray(r, float)
+        p = np.asarray(p, float); fein = max(min(fein, 2), int(fein * .7)) if FEIN[0] == 1 else max(1, fein // 3); r = np.asarray(r, float)
         R = np.broadcast_to(r if r.ndim == 2 else np.repeat(np.atleast_1d(r)[:, None], 2, 1), (len(p), 2))
         q = kurve(p, fein); R = kurve(R, fein) if fein > 1 and len(p) > 2 else R
         if fein > 1 and len(p) > 2: R = np.maximum(R, 1e-4)
@@ -144,14 +144,14 @@ class Netz:
         A = np.eye(3) if ax is None else np.array([norm(a) for a in ax]); b = bmesh.new(); bmesh.ops.create_cube(b, size=1)
         for q in b.verts: q.co = Vector((q.co.x * g[0], q.co.y * g[2], q.co.z * g[1]))
         fase = min(fase, min(g) * .49)
-        if FEIN[0] and fase > 0: bmesh.ops.bevel(b, geom=b.edges[:], offset=fase, segments=stufen, profile=.5, affect='EDGES')
+        if FEIN[0] == 1 and fase > 0: bmesh.ops.bevel(b, geom=b.edges[:], offset=fase, segments=stufen, profile=.5, affect='EDGES')
         V = np.array([(q.co.x, q.co.z, q.co.y) for q in b.verts]); F = [[q.index for q in f.verts][::-1 if np.linalg.det(A) > 0 else 1] for f in b.faces]; b.free()
         s.roh(mat, np.asarray(o) + V @ A, F, None, 50)
 
     def platte(s, mat, o, ax, ringe, dicke, fase=.0008, stufen=1, winkel=35):
         """Frästeil: 2D-Umrisse (erster außen, weitere = Löcher) in der Ebene ax[0], ax[1], dicke entlang ax[2], mittig um o"""
         A = np.array([norm(a) for a in ax]); c = bpy.data.curves.new('p', 'CURVE'); c.dimensions = '2D'; c.fill_mode = 'BOTH'
-        if not FEIN[0]: fase = 0; ringe = ringe[:1]
+        if FEIN[0] < 1: fase = 0; ringe = ringe[:2 if FEIN[0] else 1]
         c.extrude = max(1e-5, dicke / 2 - fase); c.bevel_depth = fase; c.bevel_resolution = max(0, stufen - 1)
         for nr, r in enumerate(ringe):
             r = enger(r, fase if nr == 0 else -fase); p = c.splines.new('POLY'); p.points.add(len(r) - 1); p.use_cyclic_u = True
@@ -179,7 +179,7 @@ class Netz:
             m = V[np.array([x for x in F[np.any(F == a, 1)].ravel()])].mean(0)
             if q @ (V[a] - m) < 0: q = -q
             for e in (a, b): aus[e] = aus.get(e, 0) + q
-        st = max(1, rund_) if FEIN[0] else 1; P = [V, V - N * dicke]; U = [uv, uv]; nr = {}; z = 2 * n
+        st = max(1, rund_) if FEIN[0] == 1 else 1; P = [V, V - N * dicke]; U = [uv, uv]; nr = {}; z = 2 * n
         for e, q in aus.items():
             q = norm(q); l = []
             for i in range(1, st):
@@ -215,7 +215,7 @@ def aussen_pruefen(P, N):
 
 def fuelle(umriss, falten=(), raster=.012):
     """Dreiecke im Vieleck: Rand, Faltlinien als feste Kanten, dazwischen ein versetztes Gitter. → Punkte 2D, Flächen (gegen den Uhrzeiger)"""
-    if not FEIN[0]: raster = .05; falten = ()
+    if FEIN[0] < 1: raster = .05; falten = ()
     p = [tuple(q) for q in umriss]; n = len(p); kant = [(i, (i + 1) % n) for i in range(n)]; u = np.asarray(umriss)
     # langer Rand wird unterteilt
     pp, kk = [], []

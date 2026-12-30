@@ -13,6 +13,7 @@ def lin(h): return tuple((c / 12.92 if c < .04045 else ((c + .055) / 1.055) ** 2
 def stoff(n, bike):
     m = bpy.data.materials.new(n); m.use_nodes = True; T = m.node_tree; b = T.nodes['Principled BSDF']; tex = SPIEL / 'Texturen'
     def bild(p, linear=False): i = T.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(str(p)); i.image.colorspace_settings.name = 'Non-Color' if linear else 'sRGB'; return i
+    def gekachelt(p, mal, linear): i = bild(p, linear); q = T.nodes.new('ShaderNodeUVMap'); s = T.nodes.new('ShaderNodeVectorMath'); s.operation = 'SCALE'; s.inputs[3].default_value = mal; T.links.new(q.outputs[0], s.inputs[0]); T.links.new(s.outputs[0], i.inputs[0]); return i
     def normal(p, st, mal=1):
         i = bild(p, True); k = T.nodes.new('ShaderNodeNormalMap'); k.inputs[0].default_value = st; T.links.new(i.outputs[0], k.inputs[1]); T.links.new(k.outputs[0], b.inputs['Normal']); q = T.nodes.new('ShaderNodeUVMap'); s = T.nodes.new('ShaderNodeVectorMath'); s.operation = 'SCALE'; s.inputs[3].default_value = mal; T.links.new(q.outputs[0], s.inputs[0]); T.links.new(s.outputs[0], i.inputs[0])
     if n == 'lack':
@@ -21,15 +22,17 @@ def stoff(n, bike):
             T.links.new(bild(p).outputs[0], b.inputs['Base Color']); normal(tex / f'bike_{bike}_normal.jpg', 1)
         else: b.inputs['Base Color'].default_value = (*lin(FARBEN[bike]['farbe']), 1)
         b.inputs['Roughness'].default_value = .30; return m
-    f, gl, me, nb, ka, st = STOFFE[n]
+    f, gl, me, nb, ka, st, *mehr = STOFFE[n]
     if f.startswith('@'): f = FARBEN[bike][f[1:]]
     if f.startswith('bild:'):
-        p = tex / f'bike_{f[5:]}.png'
-        if p.exists(): T.links.new(bild(p).outputs[0], b.inputs['Base Color'])
+        p = tex / f'bike_{f[5:]}' if '.' in f else tex / f'bike_{f[5:]}.png'
+        if p.exists(): T.links.new(gekachelt(p, ka, False).outputs[0], b.inputs['Base Color'])
     else: b.inputs['Base Color'].default_value = (*lin(f), 1)
     b.inputs['Roughness'].default_value = 1 - gl; b.inputs['Metallic'].default_value = me  # HDRP: Rauheit = 1 − Glätte (wahrgenommen), wie Principled
     if n == 'leucht': b.inputs['Emission Color'].default_value = (*lin(f), 1); b.inputs['Emission Strength'].default_value = 3
-    p = tex / f'bike_{nb}_normal.png'
+    if mehr:  # HDRP-Maske: Metall, Verdeckung, –, Glätte
+        i = gekachelt(tex / f'bike_{mehr[0]}', ka, True); i.image.alpha_mode = 'CHANNEL_PACKED'; q = T.nodes.new('ShaderNodeSeparateColor'); T.links.new(i.outputs[0], q.inputs[0]); T.links.new(q.outputs[0], b.inputs['Metallic']); z = T.nodes.new('ShaderNodeMath'); z.operation = 'SUBTRACT'; z.inputs[0].default_value = 1; T.links.new(i.outputs[1], z.inputs[1]); T.links.new(z.outputs[0], b.inputs['Roughness'])
+    p = tex / (f'bike_{nb}' if '.' in nb else f'bike_{nb}_normal.png')
     if nb and p.exists(): normal(p, st, ka)
     return m
 def szene(hell=.8, sonne=3.0, dreh=(48, 0, 150)):
@@ -58,5 +61,7 @@ GROSS = float(os.environ.get('GROSS', 1))
 def foto(datei, blick, b=int(1000 * GROSS), h=int(625 * GROSS), proben=10):
     s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = proben; s.cycles.use_denoising = True; s.cycles.max_bounces = 3; s.view_settings.view_transform = 'AgX'; s.view_settings.look = 'AgX - Medium High Contrast'; von, auf, fov = BLICK[blick]; t = lambda p: Vector((p[0], p[2], p[1])); c = bpy.data.cameras.new('k'); c.sensor_fit = 'VERTICAL'; c.angle = math.radians(fov); c.clip_start = .02; o = bpy.data.objects.new('k', c); bpy.context.collection.objects.link(o); o.location = t(von); o.rotation_euler = (t(auf) - t(von)).to_track_quat('-Z', 'Y').to_euler(); s.camera = o; s.render.resolution_x = b; s.render.resolution_y = h; s.render.image_settings.file_format = 'JPEG'; s.render.image_settings.quality = 90; s.render.filepath = str(AUS / datei); bpy.ops.render.render(write_still=True)
 if __name__ == '__main__':
-    bike, blicke = sys.argv[1], sys.argv[2].split(','); wahl = dict(a.split('=') for a in sys.argv[3:] if '=' in a); stufe = 0 if 'fern' in sys.argv else 1; l = motorrad(stufe); szene(); print(bike, zeige(l, bike, wahl), 'Dreiecke')
-    for b in blicke: foto('_'.join([bike, b] + list(wahl.values()) + (['fern'] if not stufe else [])) + '.jpg', b)
+    bike, blicke = sys.argv[1], sys.argv[2].split(','); wahl = dict(a.split('=') for a in sys.argv[3:] if '=' in a); stufe = 0 if 'fern' in sys.argv else .5 if 'mittel' in sys.argv else 1; l = motorrad(stufe); szene(); print(bike, zeige(l, bike, wahl), 'Dreiecke')
+    for b in blicke:
+        bpy.data.objects['s'].rotation_euler = [math.radians(a) for a in ((48, 0, 210) if b in ('links', 'motorl', 'hinten') else (48, 0, 150))]  # Licht von der Seite, die man sieht
+        foto('_'.join([bike, b] + list(wahl.values()) + ([STUFE[stufe]] if stufe < 1 else [])) + '.jpg', b)

@@ -24,7 +24,7 @@ class Feld:
     def text(s, x, y, g, t, farbe, dreh=0, rand=None, rb=0, schraeg=1, gewicht=800, eng=-.02, anker='middle', h=None, a=1):
         if s.hoehe and not h: return
         r = f'stroke="{rand}" stroke-width="{rb}" paint-order="stroke" stroke-linejoin="round"' if rand and not s.hoehe else ''
-        s.o.append(f'<text transform="translate({x},{y}) scale({s.sp},-1) rotate({-dreh})" font-family="Inter Display, Inter" font-weight="{gewicht}" font-style="{"italic" if schraeg else "normal"}" font-size="{g}" letter-spacing="{eng * g}" text-anchor="{anker}" fill="{farbe if not s.hoehe else h}" opacity="{a}" {r}>{t}</text>')
+        s.o.append(f'<text transform="translate({x},{y}) scale({s.sp},-1) rotate({-dreh * s.sp})" font-family="Inter Display, Inter" font-weight="{gewicht}" font-style="{"italic" if schraeg else "normal"}" font-size="{g}" letter-spacing="{eng * g}" text-anchor="{anker}" fill="{farbe if not s.hoehe else h}" opacity="{a}" {r}>{t}</text>')
     def raster(s, von, bis, y0, y1, farbe, n=26, r=.0042):
         """Punktraster, das ausläuft"""
         if s.hoehe: return
@@ -35,7 +35,8 @@ class Feld:
     def fertig(s, lack, rand=.006):
         (u, w), (x, y) = FELD[s.name]; k = PX / SEIT; m = f'matrix({s.sp * k},0,0,{-k},{(u - s.sp * x) * k},{PX - (w - y) * k})'; g = f'<path d="{s.pfad(s.um)}"'
         r = '' if s.hoehe else f'{g} fill="none" stroke="{lack}" stroke-width="{2 * rand}" stroke-linejoin="round"/>'
-        k_ = '' if s.hoehe else f'{g} fill="none" stroke="{misch(lack, "#ffffff", .22)}" stroke-width=".0024" stroke-linejoin="round" opacity=".55"/>'  # abgegriffene helle Kante
+        p_ = np.vstack([s.um, s.um[:1]]); z = getattr(s, 'grenze', None); weg = [p_] if z is None else [q[1:] for q in np.split(p_, np.flatnonzero(np.abs(p_[:, 0] - z) < .022))]; h = '<path d="' + ''.join(s.pfad(q, False) for q in weg if len(q) > 1) + '"'  # keine helle Kante, wo ein Feld mitten im Teil endet
+        k_ = '' if s.hoehe else f'{h} fill="none" stroke="{misch(lack, "#ffffff", .22)}" stroke-width=".0024" stroke-linejoin="round" opacity=".55"/>'  # abgegriffene helle Kante
         return f'<clipPath id="{s.id}">{g}/></clipPath><g transform="{m}">{"" if s.hoehe else g + f""" fill="{lack}" stroke="{lack}" stroke-width=".03"/>"""}<g clip-path="url(#{s.id})">{"".join(s.o)}{r}{k_}</g></g>'
 
 
@@ -43,7 +44,7 @@ def schraeg(x0, x1, y0=.60, y1=1.06, neig=.45): return [(x0 + (y0 - .84) * neig,
 
 
 def kuehler(f, bike, F, name, zahl):
-    mx, my, h, w = passe(f.um, len(name) * .72, (-6, 0, 6, 12), (-.30, dict(volt=.12, wespe=.14, luchs=.14).get(bike, .24)), .010, .085, f.loch); g = h / .80; w = math.radians(w); mx, my, w = mx + math.sin(w) * g * .36, my - math.cos(w) * g * .36, math.degrees(w)
+    mx, my, h, w = passe(f.um, len(name) * .72, (-6, 0, 6, 12), (-.30, dict(volt=.12, wespe=.14, luchs=.14, donner=.185).get(bike, .24)), .010, .085, f.loch); g = h / .80; w = math.radians(w); mx, my, w = mx + math.sin(w) * g * .36, my - math.cos(w) * g * .36, math.degrees(w)
     lack, akz = F['farbe'], F['akzent']; dunkel = misch(lack, '#05070a', .80); w_ = '#f4f3ef'; tief = misch(lack, '#05070a', .38)
     if bike == 'donner':
         f.flaeche([(.50, 1.1), (.24, 1.1), (.12, .93), (.21, .90), (.08, .70), (.10, .6), (.5, .6)], tief)
@@ -100,7 +101,7 @@ UM_TAFEL = [(-.100, -.105), (.100, -.105), (.104, .13), (-.104, .13)]
 def bild(bike, F, zahl, hoehe=False, name=None, kurz=None):
     lack, akz = F['farbe'], F['akzent']; o = []; w = '#f4f3ef'; n = name or NAMEN[bike][0]
     for s in 'rl':
-        f = Feld('kuehler_' + s, umriss(bike, 'kuehler', 1 if s == 'r' else -1), hoehe); f.loch = LOCH[bike, 'kuehler', 1 if s == 'r' else -1]; kuehler(f, bike, F, n, kurz or NAMEN[bike][1]); o.append(f.fertig(lack, .007)); f = Feld('seite_' + s, umriss(bike, 'seite', 1 if s == 'r' else -1), hoehe); f.loch = LOCH[bike, 'seite', 1 if s == 'r' else -1]; seite(f, bike, F, zahl); o.append(f.fertig(lack, .008))
+        f = Feld('kuehler_' + s, umriss(bike, 'kuehler', 1 if s == 'r' else -1), hoehe); f.loch = LOCH[bike, 'kuehler', 1 if s == 'r' else -1]; f.grenze = GRENZE[BAU[bike][1]]; kuehler(f, bike, F, n, kurz or NAMEN[bike][1]); o.append(f.fertig(lack, .007)); f = Feld('seite_' + s, umriss(bike, 'seite', 1 if s == 'r' else -1), hoehe); f.loch = LOCH[bike, 'seite', 1 if s == 'r' else -1]; f.grenze = GRENZE[BAU[bike][1]]; seite(f, bike, F, zahl); o.append(f.fertig(lack, .008))
         f = Feld('holm_' + s, [(-.06, -.02), (.06, -.02), (.06, .25), (-.06, .25)], hoehe); f.flaeche([(-.06, .10), (.06, .16), (.06, .20), (-.06, .14)], akz); f.flaeche([(-.06, .08), (.06, .14), (.06, .150), (-.06, .090)], w if bike != 'wespe' else '#121316'); o.append(f.fertig(lack, .003))
         f = Feld('hand_' + s, [(-.12, -.07), (.10, -.07), (.10, .08), (-.12, .08)], hoehe); f.flaeche([(-.12, -.040), (.10, -.010), (.10, .004), (-.12, -.026)], akz); f.text(-.005, .012, .022, n, w if not hell(lack) else '#121316', 0); o.append(f.fertig(lack, .003))
     f = Feld('tafel', UM_TAFEL, hoehe); tafel(f, F, zahl); o.append(f.fertig(F['schild'], .002))
@@ -145,12 +146,27 @@ def kacheln():
     st = [(0, (74, 66, 92)), (.06, (64, 74, 128)), (.13, (98, 74, 118)), (.22, (150, 104, 82)), (.34, (182, 148, 96)), (.52, (186, 172, 142)), (.75, (176, 172, 164)), (1, (172, 170, 166))]; t = np.linspace(0, 1, 512); s = np.stack([np.interp(t, [q[0] for q in st], [q[1][c] for q in st]) for c in range(3)], -1)[::-1]; g = np.random.default_rng(5).normal(0, 1.6, (512, 64, 1)); Image.fromarray((np.repeat(s[:, None], 64, 1) + g).clip(0, 255).astype(np.uint8)).save(ZIEL / 'bike_anlauf.png')
 
 
+def reifen():
+    """Flanke von Wulst zu Wulst (hoch) und ein Drittel Umfang (quer): Schrift, Ringe, Rippen. Rechts am Rad läuft u nach rechts und außen liegt unten, links umgekehrt"""
+    from PIL import ImageDraw, ImageFont
+    B, H = 2048, 768; b = Image.new('L', (B, H), 0); d = ImageDraw.Draw(b); O = '/usr/share/fonts/opentype/inter/'; gross, klein = ImageFont.truetype(O + 'InterDisplay-BlackItalic.otf', 74), ImageFont.truetype(O + 'Inter-Bold.otf', 24)
+    d.text((60, 92), 'STAUBKORN', 235, gross); d.text((700, 92), 'MX-R', 235, gross); d.text((1010, 96), '80/100-21  51M', 200, klein); d.text((1010, 130), 'TUBE TYPE  NHS', 150, klein); d.polygon([(1290, 100), (1330, 100), (1310, 160), (1270, 160)], fill=200); d.polygon([(1350, 100), (1390, 100), (1370, 160), (1330, 160)], fill=200)
+    d.text((1470, 96), 'SPORN COMPOUND 3', 200, klein); d.text((1470, 130), 'MAX LOAD 195 KG AT 280 KPA', 150, klein)
+    for x in range(0, B, 16): d.line([(x, 196), (x + 10, 226)], fill=90, width=4)  # Rippen an der Schulter
+    for y, s, w in ((60, 170, 5), (72, 110, 3), (188, 150, 4), (232, 130, 4), (46, 90, 3)): d.line([(0, y), (B, y)], fill=s, width=w)
+    a = np.asarray(b.crop((0, 0, B, H // 2)).filter(ImageFilter.GaussianBlur(1.1))).astype(float) / 255  # oben im Bild = außen zum Wulst hin gedreht, siehe unten
+    a[:240] = a[:240][::1]; innen = a[:H // 2]
+    # Schrift steht mit dem Fuß zur Felge: im Bild liegt die linke Seite unten (v = 0 Wulst) und waagrecht gespiegelt, die rechte oben und senkrecht gespiegelt
+    band = np.zeros((H // 2, B)); band[:240] = innen[:240]; band = np.roll(band, 90, 0); links = np.vstack([np.zeros((H // 2, B)), band[:, ::-1]]); rechts = np.vstack([band[::-1], np.zeros((H // 2, B))]); h = links + rechts
+    r = np.random.default_rng(6); from scipy.ndimage import gaussian_filter; korn = gaussian_filter(r.standard_normal((H, B)), 1); normalbild(h * 3.2 + korn * .9, .5).save(ZIEL / 'bike_reifen_normal.png')
+
+
 KNIPS = """const{chromium}=require('playwright');const fs=require('fs');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:2048,height:2048}});for(const f of process.argv.slice(2)){await p.setContent('<style>*{margin:0}</style>'+fs.readFileSync(f+'.svg','utf8'));await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:f+'.png'});}await b.close()})()"""
 
 
 def main(bikes):
     from schau import FARBEN
-    kacheln(); auf = {}
+    kacheln(); reifen(); auf = {}
     for b in BIKES:
         if not bikes or b in bikes: auf['f_' + b] = bild(b, FARBEN[b], NUMMER[b]); auf['h_' + b] = bild(b, FARBEN[b], NUMMER[b], True)
     if not bikes or 'gegner' in bikes:

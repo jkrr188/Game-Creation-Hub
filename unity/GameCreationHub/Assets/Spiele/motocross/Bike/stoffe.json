@@ -1,5 +1,5 @@
 {
- "hinweis": "stoffe: Farbe, Glätte (0…1), Metall (0…1), Normalbild (Texturen/bike_<name>_normal.png), Kacheln je Meter, Stärke. @… = Farbe je Bike aus Laufzeit/Bikes.cs, bild:… = Farbbild. gleich: im Modell getrennt benannt, im Spiel derselbe Stoff. tausch: Steckplatz, Teil, Stoff, Ersatz. Gelesen von Editor/MotocrossBike.cs und unity/werkzeuge/motocross-bike",
+ "hinweis": "stoffe: Farbe, Glätte (0…1), Metall (0…1), Normalbild (Texturen/bike_<name>_normal.png), Kacheln je Meter, Stärke. Fehlt die Endung, ist es ein .png. Siebtes Feld: Maske (Metall, Verdeckung, –, Glätte), dann zählt Glätte als Obergrenze. @… = Farbe je Bike aus Laufzeit/Bikes.cs, bild:… = Farbbild. gleich: im Modell getrennt benannt, im Spiel derselbe Stoff. tausch: Steckplatz, Teil, Stoff, Ersatz. Gelesen von Editor/MotocrossBike.cs und unity/werkzeuge/motocross-bike",
  "stoffe": {
   "schwarz": ["#1b1c1f", 0.62, 0.75, "guss", 40, 0.08],
   "bruecke": ["#6d7177", 0.66, 1, "gebuerstet", 16, 0.08],
@@ -18,9 +18,14 @@
   "griff": ["#1b1c1e", 0.3, 0, "griff", 25, 1.0],
   "sitz": ["#1d1e20", 0.26, 0, "sitz", 24, 1.0],
   "leitung": ["#131416", 0.44, 0, "", 1, 0],
-  "kette": ["#a08a55", 0.62, 1, "", 1, 0],
+  "kette": ["#8b8883", 0.62, 1, "", 1, 0],
+  "glied": ["#c09a4a", 0.66, 1, "", 1, 0],
+  "flanke": ["#17171a", 0.34, 0, "reifen", 1, 1.0],
   "feder": ["#c9cbce", 0.62, 0, "", 1, 0],
   "lamelle": ["#3a3c3f", 0.4, 0.8, "gebuerstet", 40, 1.0],
+  "motor_ktm": ["bild:motor_ktm.jpg", 1, 1, "motor_ktm_normal.jpg", 0.47339, 1, "motor_ktm_maske.png"],
+  "motor_yz": ["bild:motor_yz.jpg", 1, 1, "motor_yz_normal.jpg", 0.54484, 1, "motor_yz_maske.png"],
+  "motor_stark": ["bild:motor_stark.jpg", 1, 1, "motor_stark_normal.jpg", 0.67438, 1, "motor_stark_maske.png"],
   "akku": ["#555c64", 0.56, 0.9, "guss", 26, 0.20],
   "kabel": ["#ff6a00", 0.55, 0, "", 1, 0],
   "leucht": ["@akzent", 0.5, 0, "", 1, 0],

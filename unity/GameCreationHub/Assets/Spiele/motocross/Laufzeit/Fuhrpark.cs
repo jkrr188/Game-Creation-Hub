@@ -44,6 +44,20 @@ public class Fuhrpark : MonoBehaviour
     public void Setze(string bike, bool mitDekor = true) => Setze(bike, null);
     public void Aufbocken(bool an) { if (staender && staender.activeSelf != an) staender.SetActive(an); }
 
+    /// Meter, ab denen die mittlere und die ferne Stufe reichen. Gegner sind nur zum Anfassen nah fein: Am Start stehen fünf nebeneinander
+    const float MITTEL = 9, FERN = 30, GEGNER_MITTEL = 2.6f, GEGNER_FERN = 14;
+    /// Gilt bei 60° Sichtfeld und der LOD-Einstellung des Spiels (Basis/Editor/Stimmung.cs: 1,5)
+    const float LOD_GRUND = 1.5f, BILDHOEHE = 1.1547f;
+    public static void Stufen(LODGroup g, bool gegner)
+    {
+        if (!g || g.lodCount < 3) return;
+        var l = g.GetLODs();
+        float Ab(float meter) => g.size * LOD_GRUND / (BILDHOEHE * meter);
+        l[0].screenRelativeTransitionHeight = Mathf.Min(.98f, Ab(gegner ? GEGNER_MITTEL : MITTEL));
+        l[1].screenRelativeTransitionHeight = Mathf.Min(.9f, Ab(gegner ? GEGNER_FERN : FERN));
+        g.SetLODs(l);
+    }
+
     static string Art(Aufbau a, Steck s) => a?.Hol(s)?.id is { Length: > 0 } id ? id : SERIE;
     static bool Passt(Stueck s, string bike, Aufbau a) =>
         (s.bikes.Length == 0 || Array.IndexOf(s.bikes, bike) >= 0) && (s.arten.Length == 0 || Array.IndexOf(s.arten, Art(a, s.steck)) >= 0);

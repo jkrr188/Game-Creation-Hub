@@ -1,13 +1,15 @@
 """Macht aus drei CC-BY-Modellen (siehe CREDITS.md) kleine Baugruppen ohne Aufkleber, Schriftzüge und Unsichtbares → vorlagen/<name>.npz.
 Aufruf: python3 vorlagen.py <Ordner mit ktm.pkl/yz.pkl/stark.pkl aus vorlagen_lesen.py>. Nur nötig, wenn sich Auswahl oder Dreieckszahl ändern."""
-import sys, pickle, pathlib, math, bpy, bmesh, numpy as np
+import sys, pickle, pathlib, math, re, bpy, bmesh, numpy as np
 from mathutils import Vector; from mathutils.bvhtree import BVHTree
+import backen
 HIER = pathlib.Path(__file__).resolve().parent; AUS = HIER / 'vorlagen'
 weich = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
 # Lage: Radstand, Schwingenlager und Lenkkopf auf unsere Maße (teile.py)
 ORT = dict(ktm=lambda V: V + np.c_[V[:, 0] * 0, V[:, 0] * 0 + .012, .010 - .086 * weich((V[:, 2] - .02) / .36)], yz=lambda V: V + [0, .022, -.004], stark=lambda V: V + np.c_[V[:, 0] * 0, V[:, 0] * 0 + .0, .006 - .050 * weich((V[:, 2] - .0) / .30)])
-ZAHL = dict(nah=dict(hebel=700, koerper=18500, kasten=1600, heck=1300, schwinge=4000, feder=2200, sitz=1400, tank=1500, lack=3900, fluegel=1500), fern=dict(hebel=60, koerper=1900, kasten=200, heck=220, schwinge=350, feder=160, sitz=160, tank=170, lack=560, fluegel=260))
-MINDEST = dict(anlauf=2300, birne=2000, rahmen=2400)  # große runde Rohre, sonst kantig
+ZAHL = dict(nah=dict(hebel=600, kasten=1200, heck=900, schwinge=3000, feder=1700, sitz=900, tank=800, lack=3500, fluegel=1300), mittel=dict(hebel=260, kasten=600, heck=600, schwinge=1500, feder=800, sitz=500, tank=450, lack=1900, fluegel=750), fern=dict(hebel=60, kasten=200, heck=220, schwinge=350, feder=160, sitz=160, tank=170, lack=560, fluegel=260))
+GLATT = dict(anlauf=2300, birne=2000, rahmen=2400, deckel=300)  # eigene Stoffe im Rumpf, alles andere dort wird gebacken (backen.py)
+ANTEIL = dict(nah=1, mittel=.40, fern=.13); MOTOR = tuple(backen.STOFF)
 FLUEGEL = dict(ktm=(-.085, -.045), yz=(-.045, 0), stark=(-.085, -.02))  # Schutzblech sitzt unter der unteren Gabelbrücke
 
 
@@ -30,6 +32,7 @@ def wahl(n, q, i, z, lo, hi, f, me, ro):
         if nm == 'Nuts-Bolts': return 'koerper', 'stahl'
         return 'koerper', 'dunkel'
     if 'Factory' in q['mat'] or g < .010: return None
+    if n == 'ktm' and g < .05 and abs(m[0]) < .04 and .67 < m[1] < .70 and -.375 < m[2] < -.36: return None  # Schriftzug auf dem Spritzlappen
     if 'Spring' in nm and hi[0] - lo[0] < .0015 and lo[0] > .08: return None  # Schriftzug auf dem Ausgleichsbehälter
     if 'Spring' in nm: return 'feder', 'feder' if (ob, i) in (('Object_66', 5), ('Object_58', 0)) else 'gabel' if (ob, i) in (('Object_58', 4), ('Object_58', 5), ('Object_65', 10)) else 'alu' if me > .5 and hell > .45 else 'schwarz'
     if 'Swing' in nm:
@@ -103,7 +106,7 @@ def rueckseiten(o, stufe):
         a = V[T[i * 7919 % len(T), 0]] + r.normal(0, .01, 3); w = r.uniform(0, 2 * math.pi); d = np.array([math.cos(w), r.uniform(-.8, .15), math.sin(w)]); d /= np.linalg.norm(d); x = B.ray_cast(Vector(a - d * 2), Vector(d), 4)[2]
         if x is not None and N[x] @ d > 0: hin.add(x)
     hin = np.array(sorted(hin), int)
-    for i, a in enumerate(k): q = nr[hin[wo[hin] == i]]; F = o['F|' + a]; X = o['V|' + a]; o['V|' + a] = np.vstack([X, X[F[q].ravel()]]); o['F|' + a] = np.vstack([F, (np.arange(len(q) * 3).reshape(-1, 3)[:, ::-1] + len(X)).astype(F.dtype)])  # eigene Ecken, sonst mischen sich die Normalen
+    for i, a in enumerate(k): q = nr[hin[wo[hin] == i]]; F = o['F|' + a]; X = o['V|' + a]; f3 = X[F[q]].astype(float); hin3 = np.cross(f3[:, 1] - f3[:, 0], f3[:, 2] - f3[:, 0]); hin3 /= np.maximum(1e-12, np.linalg.norm(hin3, axis=1))[:, None]; o['V|' + a] = np.vstack([X, (f3 - hin3[:, None] * 4e-4).reshape(-1, 3).astype(X.dtype)]); [o.update({c + a: np.vstack([o[c + a], o[c + a][F[q].ravel()] * f_])}) for c, f_ in (('N|', -1), ('U|', 1)) if c + a in o]; o['F|' + a] = np.vstack([F, (np.arange(len(q) * 3).reshape(-1, 3)[:, ::-1] + len(X)).astype(np.uint16 if len(X) + len(q) * 3 < 65000 else np.uint32)])  # eigene Ecken, sonst mischen sich die Normalen
     return len(hin)
 
 
@@ -122,23 +125,21 @@ def main(ordner, n):
     for w, l in S.items():
         for V, T in l: T, haut = richten(V, T, A); S2.setdefault((w[0], 'haut') if haut and w[1] == 'lack' else w, []).append((V, T))
     S = S2
+    motor, meter = backen.backe(n, {w[1]: S[w] for w in list(S) if w[0] == 'koerper' and w[1] in MOTOR}, lambda V, T, st: sicht(V, T, B, 4)); sj = HIER.parents[1] / 'GameCreationHub/Assets/Spiele/motocross/Bike/stoffe.json'; sj.write_text(re.sub(rf'("motor_{n}_normal.jpg", )[\d.]+', lambda a: f'{a[1]}{1 / meter:.5f}', sj.read_text()))  # UV in Metern, das Bild deckt meter ab
+    S = {w: l for w, l in S.items() if w[0] != 'koerper' or w[1] not in MOTOR}
     for w, l in S.items():
-        V, T = eins(l)
-        if w[0] == 'koerper': T = T[sicht(V, T, B, 1 if w[1] in MINDEST else 4)]  # tief im Motor lohnt kein Dreieck
-        G[w] = (V, T)
+        V, T = eins(l); G[w] = (V, T[sicht(V, T, B)] if w[0] == 'koerper' else T)
     for stufe, zahl in ZAHL.items():
         if n != 'ktm': zahl = dict(zahl, lack=int(zahl['lack'] * .72), heck=int(zahl['heck'] * .7))  # einfache Häute bekommen noch eine Rückseite
-        if stufe == 'nah' and n == 'ktm': zahl = dict(zahl, koerper=22000, sitz=950, tank=950)
-        summe = 0
-        if stufe == 'fern':  # Schrauben und Krümel weglassen
+        P, N, U = motor[stufe]; k = f'{stufe}|koerper|motor_{n}'; o['V|' + k] = ORT[n](P).astype(np.float32); o['N|' + k] = N.astype(np.float32); o['U|' + k] = (U * meter).astype(np.float32); o['F|' + k] = np.arange(len(P)).reshape(-1, 3).astype(np.uint16 if len(P) < 60000 else np.uint32); summe = len(P) // 3
+        if stufe != 'nah':  # Schrauben und Krümel weglassen
             G = {}
             for w, l in S.items():
-                l = [a for a in l if np.linalg.norm(a[0].max(0) - a[0].min(0)) > ((.15 if n == 'ktm' else .09) if w[0] in ('koerper', 'schwinge', 'hebel') else .03)]
+                l = [a for a in l if np.linalg.norm(a[0].max(0) - a[0].min(0)) > ((.09 if stufe == 'fern' else .04) if w[0] in ('koerper', 'schwinge', 'hebel') else .03)]
                 if not l: continue
                 V, T = eins(l); G[w] = (V, T[sicht(V, T, B)] if w[0] == 'koerper' else T)
-        fest = {w: min(len(T), MINDEST[w[1]] * zahl['koerper'] / ZAHL['nah']['koerper']) for w, (_, T) in G.items() if w[0] == 'koerper' and w[1] in MINDEST}
         for w, (V, T) in G.items():
-            ges = sum(len(t) for a, (_, t) in G.items() if a[0] == w[0] and a not in fest); teil = min(1, fest[w] / len(T) if w in fest else (zahl[w[0]] - (sum(fest.values()) if w[0] == 'koerper' else 0)) / ges)
+            ges = sum(len(t) for a, (_, t) in G.items() if a[0] == w[0]); teil = min(1, GLATT[w[1]] * ANTEIL[stufe] / len(T) if w[0] == 'koerper' else zahl[w[0]] / ges)
             me = bpy.data.meshes.new('m'); me.from_pydata(V.tolist(), [], T.tolist()); b = bmesh.new(); b.from_mesh(me); bmesh.ops.delete(b, geom=[x for x in b.verts if not x.link_faces], context='VERTS'); b.to_mesh(me); b.free()
             ob = bpy.data.objects.new('o', me); bpy.context.collection.objects.link(ob); d = ob.modifiers.new('d', 'DECIMATE'); d.ratio = teil; e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); e.calc_loop_triangles()
             X = np.zeros(len(e.vertices) * 3); e.vertices.foreach_get('co', X); F = np.zeros(len(e.loop_triangles) * 3, int); e.loop_triangles.foreach_get('vertices', F); X = X.reshape(-1, 3); F = F.reshape(-1, 3)[:, ::-1]
