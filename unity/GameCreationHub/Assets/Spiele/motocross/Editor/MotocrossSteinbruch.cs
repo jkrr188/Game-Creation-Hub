@@ -19,6 +19,7 @@ public static class MotocrossSteinbruch
             case Ding.Bagger: Bagger(N, nr); break;
             case Ding.Radlader: Radlader(N); break;
             case Ding.Kipper: Kipper(N, nr); break;
+            case Ding.Traktor: Traktor(N, nr); break;
             case Ding.Container: Container(N, CONTAINER[nr % CONTAINER.Length], tief); break;
             case Ding.Buero: Buero(N, tief); break;
             case Ding.Transporter: Transporter(N, nr); break;
@@ -143,6 +144,46 @@ public static class MotocrossSteinbruch
         // Schaufel, angehoben und voll
         Koerper(N, DUNKEL, -1.45f, 1.45f, new(3.05f, .25f), new(3.0f, .95f), new(3.25f, 1.45f), new(3.75f, 1.05f), new(4.25f, .38f), new(4.2f, .25f));
         Koerper(N, ERDE, -1.36f, 1.36f, new(3.12f, 1.1f), new(3.35f, 1.62f), new(3.75f, 1.45f), new(4.15f, .55f), new(3.6f, .5f));
+    }
+    /// Älterer Schlepper mit Kabine. Nr. 0 trägt hinten eine Egge zum Auflockern der Bahn, die anderen eine Transportkiste
+    static void Traktor(Netz N, int nr)
+    {
+        const string HAUT = "traktorlack";
+        foreach (int s in new[] { -1, 1 })
+        {
+            Rad(N, s * 1.12f, .80f, -1.05f, .80f, .46f);
+            Rad(N, s * .98f, .50f, 1.30f, .50f, .30f);
+            // Kotflügel über dem Hinterrad, darunter die Achse
+            Koerper(N, HAUT, s * .90f - .25f, s * .90f + .25f, new(-1.95f, 1.30f), new(-1.65f, 1.70f), new(-1.0f, 1.82f), new(-.35f, 1.62f), new(-.42f, 1.54f), new(-1.0f, 1.72f), new(-1.6f, 1.60f), new(-1.88f, 1.26f));
+            N.Rohr(DUNKEL, new(0, .80f, -1.05f), new(s * .72f, .80f, -1.05f), .13f, -1, 10);
+            N.Rohr(DUNKEL, new(0, .50f, 1.30f), new(s * .72f, .50f, 1.30f), .07f, -1, 8);
+            N.Kasten(DUNKEL, new(s * .62f, .72f, -.15f), new(.34f, .04f, .40f)); // Trittstufe
+            N.Rohr("pfosten", new(s * .22f, 1.12f, 2.02f), new(s * .22f, 1.12f, 2.05f), .075f, -1, 12, true);
+        }
+        Koerper(N, DUNKEL, -.30f, .30f, new(-1.5f, .55f), new(-1.5f, 1.10f), new(1.75f, .95f), new(1.75f, .50f));
+        Koerper(N, HAUT, -.36f, .36f, new(-.05f, .92f), new(-.05f, 1.52f), new(.6f, 1.50f), new(1.75f, 1.36f), new(2.0f, 1.20f), new(2.0f, .80f), new(1.6f, .74f));
+        for (int i = 0; i < 6; i++) N.Kasten(DUNKEL, new(0, .84f + i * .06f, 2.005f), new(.34f, .03f, .02f)); // Kühlergrill
+        foreach (int s in new[] { -1, 1 }) for (int i = 0; i < 5; i++) N.Kasten(DUNKEL, new(s * .365f, 1.02f + i * .06f, 1.1f), new(.012f, .03f, .62f));
+        N.Rohr(DUNKEL, new(.26f, 1.4f, .75f), new(.26f, 2.25f, .75f), .035f, -1, 10, true);
+        // Kabine: Glas mit Pfosten und Dach
+        Koerper(N, GLAS, -.66f, .66f, new(-1.45f, 1.55f), new(-1.40f, 2.52f), new(-.10f, 2.52f), new(.08f, 1.50f), new(-.10f, .95f), new(-.55f, .95f), new(-.75f, 1.55f));
+        Koerper(N, HAUT, -.76f, .76f, new(-1.58f, 2.50f), new(-1.52f, 2.64f), new(-.05f, 2.66f), new(.08f, 2.50f));
+        foreach (float x in new[] { -.67f, .67f }) foreach (var (a, b) in new[] { (new Vector2(-1.46f, 1.5f), new Vector2(-1.41f, 2.52f)), (new(-.72f, 1.55f), new(-.72f, 2.52f)), (new(.09f, 1.45f), new(-.09f, 2.52f)) }) Traeger(N, DUNKEL, x, .05f, a, b, .06f, .06f);
+        // Dreipunkt hinten
+        foreach (float x in new[] { -.36f, .36f }) Traeger(N, DUNKEL, x, .06f, new(-1.3f, .62f), new(-2.25f, .58f), .09f, .07f);
+        if (nr == 0)
+        {
+            for (int k = 0; k < 2; k++)
+            {
+                N.Kasten(STAHL, new(0, .55f, -2.25f - k * .42f), new(2.3f, .08f, .08f));
+                for (int i = 0; i < 9; i++) Traeger(N, DUNKEL, -1.05f + i * .262f + k * .06f, .035f, new(-2.25f - k * .42f, .55f), new(-2.38f - k * .42f, .06f), .05f, .025f);
+            }
+            foreach (float x in new[] { -.8f, 0, .8f }) N.Kasten(STAHL, new(x, .60f, -2.46f), new(.06f, .06f, .46f));
+            return;
+        }
+        N.Kasten("holzbank", new(0, .60f, -2.55f), new(1.5f, .05f, .70f));
+        foreach (float v in new[] { -2.22f, -2.90f }) N.Kasten("holzbank", new(0, .80f, v), new(1.5f, .38f, .04f));
+        foreach (float x in new[] { -.74f, .74f }) N.Kasten("holzbank", new(x, .80f, -2.56f), new(.04f, .38f, .66f));
     }
     static void Kipper(Netz N, int nr)
     {

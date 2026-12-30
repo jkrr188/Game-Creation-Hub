@@ -15,7 +15,7 @@ public static class Strecken
         new() { id = "wald", name = "Waldkessel", ort = "Nebelmorgen", text = "Enduro-Cross: Stämme, Wurzeln und Steine unter hohen Fichten im Dunst.", szene = ORDNER + "Waldkessel.unity" },
     };
     /// Der Freeride-Park steht nicht in Alle: Dort gibt es keine Runden und keine Gegner, also auch keine Events
-    public static readonly StreckenInfo Park = new() { id = "freeride", name = "Freeride", ort = "Bikepark", text = "Ein Berg, 23 Lines, acht Enduro-Trails und drei Event-Tore.", szene = ORDNER + "Freeride.unity" };
+    public static readonly StreckenInfo Park = new() { id = "freeride", name = "Freeride", ort = "Bikepark", text = "Ein Berg, 26 Lines, acht Enduro-Trails und drei Event-Tore.", szene = ORDNER + "Freeride.unity" };
     /// Alles, was eine eigene Szene hat
     public static readonly StreckenInfo[] Szenen = Alle.Append(Park).ToArray();
     /// Kennung der Strecke, die gerade geladen ist
@@ -43,13 +43,13 @@ public class Linie
     /// Schwierigkeit wie im Bikepark: Grün, Blau, Rot. Schwarz ist auf der dunklen Karte und in der Anzeige weiß
     public Color Farbe => stil switch { 'N' => new Color(.36f, .80f, .38f), 'F' => new Color(.30f, .62f, 1), 'S' => new Color(1, .30f, .22f), 'E' => new Color(1, .58f, .12f), _ => new Color(.97f, .96f, .93f) };
     /// Halbe Breite der Fahrbahn
-    public float Breite => stil switch { 'G' => 4.8f, 'S' => 4.2f, 'F' => 3.8f, 'E' => 1.5f, _ => 2.3f };
+    public float Breite => stil switch { 'G' => 3.7f, 'S' => 3.3f, 'F' => 2.9f, 'E' => 1.5f, _ => 1.9f };
     /// So breit läuft die Fahrbahn ins Gelände aus: Trails und Naturpfade liegen wie eingegraben zwischen Böschungen, die großen Linien offen
-    public float Saum => stil switch { 'G' => 13, 'S' => 11, 'F' => 9, 'E' => 3.6f, _ => 5.5f };
+    public float Saum => stil switch { 'G' => 13, 'S' => 11, 'F' => 9, 'E' => 3.6f, _ => 7.6f };
     /// Hohlweg: so tief gräbt sich die Linie stellenweise ein (Meter)
     public float Hohl => stil switch { 'E' => 1.1f, 'N' => 1.5f, 'F' => 1.2f, 'S' => .6f, _ => 0 };
     /// Schwung: so weit pendelt die Linie auf langen Geraden zur Seite (Meter), und so lang ist ein Bogen
-    public (float weit, float lang) Schwung => stil switch { 'F' => (17, 92), 'N' => (13, 62), 'S' => (12, 118), _ => (0, 0) };
+    public (float weit, float lang) Schwung => stil switch { 'F' => (19, 96), 'N' => (13, 62), 'S' => (14, 118), _ => (0, 0) };
     public float Anlauf => stil switch { 'G' => 20, 'S' => 15, 'F' => 10, _ => 8 };
     /// Sprünge von groß nach klein: Länge der Rampe, Höhe der Kante, Höhe der Landung. Gebaut wird der größte, der auf die Gerade passt
     public (float rampe, float h, float landeH)[] Masse => stil switch

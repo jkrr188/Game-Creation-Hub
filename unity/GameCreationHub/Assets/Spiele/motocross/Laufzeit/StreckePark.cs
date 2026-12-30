@@ -5,7 +5,8 @@ using UnityEngine;
 /// Linien und Gelände des Freeride-Parks. Steht für sich, damit eine Änderung hier nur diese Szene neu baut (spiel.json, „szenen“)
 public partial class Streckenplan
 {
-    /// Freeride: Oben am Gipfel gehen vier Linien los, in der Mitte (10, 60) treffen sich vier und gehen drei weiter, dazu Abzweige, Querverbindungen und acht schmale Enduro-Trails.
+    /// Freeride: Oben am Gipfel gehen vier Linien los, in der Mitte (10, 60) treffen sich vier und gehen drei weiter, dazu Abzweige, Querverbindungen, acht schmale Enduro-Trails
+    /// und drei Pfade durch die Buckelwiesen.
     /// Die Wegpunkte geben nur die grobe Richtung vor: Auf langen Geraden pendeln die Linien von selbst (Linie.Schwinge), stellenweise graben sie sich ein (Linie.Hohl).
     /// Norden ist oben. Die Runde kommt am Ende wieder auf den Gipfel, so hört das Fahren nie auf
     static Streckenplan Park()
@@ -20,7 +21,7 @@ public partial class Streckenplan
                 Li("Falllinie", 'S', 26, -27, 365, -75, 215, 10, 60),
                 Li("Schlange", 'F', 17, 3, 280, 30, 190, 85, 130, 10, 60),
                 Li("Hexenwald", 'N', 13, -31, 368, -140, 290, -115, 180, -170, 70, -70, 25, 10, 60),
-                Li("Talschuss", 'G', 34, 10, 60, 35, -180, 21, -325),
+                Li("Talschuss", 'G', 34, 10, 60, 46, -38, 22, -238, 34, -280, 21, -325),
                 Li("Ostkurve", 'F', 20, 10, 60, 110, 45, 150, -40, 272, -90),
                 Li("Westflug", 'S', 22, 10, 60, -85, -25, -110, -125, -244, -160),
                 Li("Kammflug", 'G', 34, -26, 366, 140, 330, 300, 330, 374, 242, 337, 146),
@@ -41,6 +42,10 @@ public partial class Streckenplan
                 Pfad("Krähennest", 6.5f, "wurzeln,steine,huegel,stamm", -292, -128, -330, -150, -268, -176, -348, -204, -274, -228, -352, -254, -284, -278, -338, -314, -290, -350, -312, -384), // Zickzack im Südwesten
                 Pfad("Steilhang", 6.5f, "huegel,steine,wurzeln,stamm", 288, 197, 300, 164, 322, 146, 270, 130, 332, 104, 268, 82, 326, 58, 262, 44, 296, 16, 240, 6, 224, -30, 204, -62), // von der Großen Runde durch den Osthang zur Ostkurve
                 Pfad("Tannengrund", 6.5f, "sand,wurzeln,stamm,huegel", 202, -203, 216, -236, 162, -246, 226, -270, 164, -286, 216, -308, 190, -334), // feuchte Senke im Süden
+                // Stehen ganz hinten, damit sich die Trails davor nicht verschieben
+                Li("Wellental", 'N', 13, 158, -48, 146, -92, 200, -122, 172, -160, 206, -204),
+                Li("Buckelwiese", 'N', 13, -185, -10, -160, -48, -208, -78, -168, -112, -112, -122),
+                Li("Nordhang", 'N', 13, 290, 331, 232, 300, 240, 262, 196, 240, 200, 212),
             },
         };
     }
@@ -164,9 +169,17 @@ public class Parkkern : Gelaendekern
         float h = Mulde(x, z, Roh(x, z)); foreach (var p in PLAETZE) { float dx = x - p.x, dz = z - p.z, d = Mathf.Sqrt(dx * dx + dz * dz); if (d < p.r + 30) h = Mathf.Lerp(Roh(p.x, p.z), h, Weich(p.r, p.r + 30, d)); }
         float e = Mathf.Pow(Mathf.Pow(x / 434, 8) + Mathf.Pow(z / 434, 8), .125f) * 434 - 434; if (e > -12) { e += 12 * (Bewuchs.Rausch(x * .02f, z * .02f, 411) - .5f); h += (25 + 6 * Mathf.Sin(x * .021f + z * .017f)) * Weich(0, 80, e); } return h;
     }
+    const float RINNE_TIEF = 1.3f, RINNE_BREIT = .085f; // Meter · halbe Breite im Rauschmaß, rund 5 m
+    /// Vom Regen ausgewaschene Rinnen zwischen den Linien, die sich verzweigen und verlaufen. 0 = keine, 1 = Grund der Rinne
+    static float Rinne(float x, float z)
+    {
+        float da = Weich(.46f, .62f, Bewuchs.Rausch(x * .0115f, z * .0115f, 449)); if (da <= 0) return 0;
+        float u = x + 26 * (Bewuchs.Rausch(x * .019f, z * .019f, 450) - .5f), v = z + 26 * (Bewuchs.Rausch(x * .019f + 40, z * .019f, 450) - .5f);
+        return da * (1 - Weich(0, RINNE_BREIT, Mathf.Abs(Bewuchs.Rausch(u * .0165f, v * .0165f, 448) - .5f)));
+    }
     public override float Huegel(float x, float z)
     {
-        float h = 1.4f * Bewuchs.Rausch(x * .028f, z * .028f, 412) + .5f * Bewuchs.Rausch(x * .1f, z * .1f, 413) + Hoechster(x, z).h; foreach (var w in WIESEN) h += Wiese(w, x, z, out _); return h;
+        float h = .8f + 2.2f * (Bewuchs.Rausch(x * .028f, z * .028f, 412) - .5f) + .8f * (Bewuchs.Rausch(x * .085f, z * .085f, 413) - .5f) - RINNE_TIEF * Rinne(x, z) + Hoechster(x, z).h; foreach (var w in WIESEN) h += Wiese(w, x, z, out _); return h;
     }
     /// Nackte Erde neben den Linien, 0…1: Plätze, Kicker und platt gefahrene Buckelwiesen
     public float Blank(float x, float z)
@@ -175,6 +188,7 @@ public class Parkkern : Gelaendekern
         foreach (var w in WIESEN) { Wiese(w, x, z, out float a); if (a > 0) e = Mathf.Max(e, a * Weich(.42f, .62f, Bewuchs.Rausch(x * .06f, z * .06f, 415))); }
         foreach (var (_, zug) in KANTEN) { float d = ZurKante(zug, x, z, out float ende); if (ende > .2f) e = Mathf.Max(e, .95f * (1 - Weich(1.4f, 4.5f, Mathf.Abs(d + .8f)))); } // nackte Bruchkante
         e = Mathf.Max(e, .9f * (1 - Weich(1.5f, 4, ZumBach(x, z) + q * .4f)));
+        e = Mathf.Max(e, .9f * Weich(.62f, .95f, Rinne(x, z) + q * .06f) * Weich(.42f, .60f, Bewuchs.Rausch(x * .055f, z * .055f, 452))); // Grund der Rinnen
         float mx = x - MULDE.x, mz = z - MULDE.z; e = Mathf.Max(e, 1 - Weich(MULDE.r, MULDE.r + 5, Mathf.Sqrt(mx * mx + mz * mz) + q));
         return e;
     }

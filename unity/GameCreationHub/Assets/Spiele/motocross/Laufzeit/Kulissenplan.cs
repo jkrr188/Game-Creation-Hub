@@ -8,7 +8,7 @@ using UnityEngine;
 /// Gebaut wird es von Editor/MotocrossSteinbruch.cs und Editor/MotocrossWaldbau.cs, fest gemacht von Bewuchs.Hindernisse().
 public static class Kulissenplan
 {
-    public enum Ding { Brecher, Bagger, Radlader, Kipper, Container, Buero, Transporter, Bannerwand, Halde, Huette, Holzstapel }
+    public enum Ding { Brecher, Bagger, Radlader, Kipper, Container, Buero, Transporter, Bannerwand, Halde, Huette, Holzstapel, Traktor }
 
     /// ort = Mitte auf dem tiefsten Boden unter dem Grundriss, breit und lang = halbe Maße quer und längs, sockel = so weit fällt der Boden darunter höchstens ab
     public struct Stueck { public Ding was; public int nr; public Vector3 ort; public float yaw, breit, lang, hoch, sockel; }
@@ -101,7 +101,7 @@ public static class Kulissenplan
     public static List<Stueck> Alle(Strecke T, Bewuchs plan)
     {
         var o = new Suche(T, plan);
-        if (T.vorlage.kern is Grubenkern) Grube(T, o); else if (T.vorlage.kern is Waldkern) Wald(T, o);
+        if (T.vorlage.kern is Grubenkern) Grube(T, o); else if (T.vorlage.kern is Waldkern) Wald(T, o); else if (!T.frei) Heide(T, o);
         return o.alle;
     }
 
@@ -110,7 +110,7 @@ public static class Kulissenplan
     {
         float w = s.yaw * Mathf.Deg2Rad;
         Vector3 v = new(Mathf.Sin(w), 0, Mathf.Cos(w)), q = new(Mathf.Cos(w), 0, -Mathf.Sin(w));
-        if (s.was is not (Ding.Bagger or Ding.Radlader or Ding.Kipper or Ding.Transporter or Ding.Holzstapel)) return (new(s.ort.x, s.ort.y + s.sockel - .04f, s.ort.z), v, new(0, 1, 0));
+        if (s.was is not (Ding.Bagger or Ding.Radlader or Ding.Kipper or Ding.Transporter or Ding.Holzstapel or Ding.Traktor)) return (new(s.ort.x, s.ort.y + s.sockel - .04f, s.ort.z), v, new(0, 1, 0));
         float a = s.breit * .7f, b = s.lang * .6f, mitte = 0;
         float H(float i, float j) => T.Sicht(s.ort.x + q.x * i * a + v.x * j * b, s.ort.z + q.z * i * a + v.z * j * b);
         float h00 = H(-1, -1), h10 = H(1, -1), h01 = H(-1, 1), h11 = H(1, 1);
@@ -170,6 +170,21 @@ public static class Kulissenplan
         float d = T.lat[T.Zelle(x, z)] - T.W - r;
         for (int i = 0; i < 12; i++) d = Mathf.Min(d, T.lat[T.Zelle(x + Mathf.Cos(i * .5236f) * r, z + Mathf.Sin(i * .5236f) * r)] - T.W);
         return d;
+    }
+
+    /// Womit eine Strecke gepflegt wird: Traktor am Table, Bagger am großen Sprung, Radlader an der Klippe. Ein zweiter Traktor steht am Fahrerlager
+    static void Heide(Strecke T, Suche o)
+    {
+        void Hin(Ding was, int nr, float s, float quer, float dreh, float breit, float lang, float hoch)
+        {
+            var (x, z, yaw) = Neben(T, s, quer);
+            o.Hin(was, nr, x, z, yaw + dreh, breit, lang, hoch, 9, 1.6f, 34);
+        }
+        Hindernis tisch = T.Rolle("tisch"), gross = T.Rolle("gross"), klippe = T.Rolle("klippe");
+        Hin(Ding.Traktor, 0, tisch.ende + 12, T.W + 14, 25, 1.25f, 2.6f, 2.9f);
+        Hin(Ding.Bagger, 0, gross.s + gross.rampe + 14, T.W + 17, 200, 2.2f, 5.2f, 6.5f);
+        Hin(Ding.Radlader, 0, klippe.s - 16, -T.W - 15, 160, 1.6f, 4.2f, 3.4f);
+        Hin(Ding.Traktor, 1, T.Start + 62, -T.vorlage.lagerSeite * (T.W + 19), 100, 1.25f, 2.6f, 2.9f);
     }
 
     static void Grube(Strecke T, Suche o)
@@ -363,5 +378,97 @@ public static class Kulissenplan
             o.Add(new(X, h, Z, r));
         }
         return o;
+    }
+}
+
+/// Sieht eine Kamera ihr Ziel? Rechnet mit den Kronen aus Bewuchs, für die Prüfbilder (MotocrossFotos, MotocrossPruefung) und mxtest
+public static class Sichtfeld
+{
+    const float NAH = 1.2f, WEIT = 55;     // so viel Luft um die Linse · weiter weg stört ein Baum nicht mehr
+    public const float ERLAUBT = .14f;     // so viel vom mittleren Bild darf ein naher Baum verdecken
+
+    /// Halbmesser der Krone, Höhe des Baums und Höhe der untersten Äste (Meter), nach Bewuchs.Heide() und Park()
+    static (float r, float hoch, float ab) Krone(Pflanze p) => p.art switch
+    {
+        Art.Fichte => p.form switch { 2 or 3 => (1.6f, 5, 0), 0 or 1 => (2.7f, 13, 1), 8 or 9 => (2.2f, 11, .5f), 10 or 11 => (5.5f, 12, 1.5f), _ => (3.4f, 23, 4) },
+        Art.Busch => (1.3f, 1.9f, 0),
+        _ => (0, 0, 0),
+    };
+    /// Hängt die Linse in einer Krone, einem Busch oder unter dem Boden?
+    public static bool Steckt(Strecke T, IEnumerable<Pflanze> alle, Vector3 von)
+    {
+        if (von.y < T.Sicht(von.x, von.z) + .5f) return true;
+        foreach (var p in alle)
+        {
+            var (r, hoch, ab) = Krone(p);
+            if (r <= 0) continue;
+            float dx = p.x - von.x, dz = p.z - von.z, g = p.groesse, weit = r * g + NAH * .5f;
+            if (dx * dx + dz * dz < weit * weit && von.y > p.y + ab * g && von.y < p.y + hoch * g) return true;
+        }
+        return false;
+    }
+    /// Anteil des mittleren Bilds, den Kronen, Stämme und Gelände verdecken: 0 = frei, 2 = die Kamera steckt im Baum oder das Ziel selbst ist verdeckt
+    public static float Verdeckt(Strecke T, IEnumerable<Pflanze> alle, Vector3 von, Vector3 auf)
+    {
+        if (von.y < T.Sicht(von.x, von.z) + .5f) return 2;
+        var blick = auf - von;
+        float weg = blick.magnitude, ende = Mathf.Min(weg - 1.5f, WEIT), waage = Mathf.Sqrt(blick.x * blick.x + blick.z * blick.z);
+        var nah = new List<(float x, float y, float z, float r, float hoch, float ab)>();
+        foreach (var p in alle)
+        {
+            var (r, hoch, ab) = Krone(p);
+            if (r <= 0) continue;
+            r *= p.groesse; hoch *= p.groesse; ab *= p.groesse;
+            float dx = p.x - von.x, dz = p.z - von.z, d = dx * dx + dz * dz;
+            if (d > (WEIT + r) * (WEIT + r)) continue;
+            if (d < (r + NAH) * (r + NAH) && von.y > p.y + ab - NAH && von.y < p.y + hoch + NAH) return 2;
+            nah.Add((p.x, p.y, p.z, r, hoch, ab));
+        }
+        // Strahlen durch die mittleren zwei Drittel des Bilds
+        int zu = 0, zahl = 0;
+        for (int j = -2; j <= 2; j++) for (int i = -4; i <= 4; i++)
+        {
+            float yaw = Mathf.Atan2(blick.x, blick.z) + i * .085f, steil = Mathf.Atan2(blick.y, waage) + j * .075f;
+            Vector3 r = new(Mathf.Sin(yaw) * Mathf.Cos(steil), Mathf.Sin(steil), Mathf.Cos(yaw) * Mathf.Cos(steil));
+            bool trifft = false;
+            foreach (var k in nah)
+            {
+                float l = (k.x - von.x) * r.x + (k.z - von.z) * r.z;
+                float c2 = r.x * r.x + r.z * r.z;
+                l /= Mathf.Max(.01f, c2);
+                if (l < .3f || l > ende) continue;
+                float dx = von.x + r.x * l - k.x, dz = von.z + r.z * l - k.z, h = von.y + r.y * l - k.y;
+                if (h < 0 || h > k.hoch) continue;
+                float oben = h < k.ab ? .1f : Mathf.Max(.15f, 1 - (h - k.ab) / (k.hoch - k.ab)), breit = k.r * oben; // Kegel, darunter der Stamm
+                if (dx * dx + dz * dz < breit * breit) { trifft = true; break; }
+            }
+            if (i == 0 && j == 0)
+            {
+                for (float l = 2; l < weg - 2 && !trifft; l += 1.5f) { var q = von + r * l; trifft = q.y < T.Sicht(q.x, q.z) - .1f; }
+                if (trifft) return 2;
+            }
+            zahl++;
+            if (trifft) zu++;
+        }
+        return zu / (float)zahl;
+    }
+    /// Freie Stelle für die Kamera: zuerst die gewünschte, dann im Kreis um das Ziel und höher hinauf. Findet sich keine freie, gewinnt die beste
+    public static Vector3 Ausweichen(Strecke T, Bewuchs plan, Vector3 von, Vector3 auf)
+    {
+        float gut = Verdeckt(T, plan.alle, von, auf);
+        if (gut <= ERLAUBT) return von;
+        var best = von;
+        float hoch = von.y - T.Sicht(von.x, von.z);
+        foreach (float dazu in new[] { 0, 1.5f, 4, 9, 16 }) foreach (float zoom in new[] { 1, .8f, 1.25f }) for (int k = 1; k <= 24; k++)
+        {
+            float w = (k % 2 == 0 ? -1 : 1) * (k / 2) * 15 * Mathf.Deg2Rad, dx = (von.x - auf.x) * zoom, dz = (von.z - auf.z) * zoom;
+            float x = auf.x + dx * Mathf.Cos(w) + dz * Mathf.Sin(w), z = auf.z - dx * Mathf.Sin(w) + dz * Mathf.Cos(w);
+            if (x < T.x0 + 4 || z < T.z0 + 4 || x > T.x0 + T.weit - 4 || z > T.z0 + T.weit - 4) continue;
+            Vector3 p = new(x, T.Sicht(x, z) + hoch + dazu, z);
+            float v = Verdeckt(T, plan.alle, p, auf);
+            if (v <= ERLAUBT) return p;
+            if (v < gut) { gut = v; best = p; }
+        }
+        return best;
     }
 }

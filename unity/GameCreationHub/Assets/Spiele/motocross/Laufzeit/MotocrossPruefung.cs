@@ -33,7 +33,7 @@ public partial class Motocross
         Neu("landung", Bei("weit", 62));
         Neu("wellen", Bei("wellen", 12), 45, new(4.2f, .9f, 1.5f));
         Neu("sturz", Bei("klippe", 60), 62, new(6, 2.2f, 4));
-        Neu("oben", Bei("erster", 26), 55, new(-26, 22, -34));
+        Neu("oben", Bei("erster", 26), 55, Freiblick(Bei("erster", 26), new(-26, 22, -34)));
         Neu("hinten", T.Start + 30, 50, new(-1.6f, 1.5f, -2.6f));
         Neu("ego-ebene", Bei("gross", -22), -1);
         Neu("ego-sprung", Bei("klippe", 38), -1);
@@ -44,6 +44,16 @@ public partial class Motocross
         Neu("whip", Bei("tisch", 44), 46, new(5.5f, .4f, 6.5f));
         Neu("boden", Bei("gross", -22), -2);
         return o;
+    }
+
+    /// Abstand der Kamera so verschieben, dass kein Baum vor dem Motorrad steht
+    Vector3 Freiblick(float s, Vector3 ab)
+    {
+        var p = T.Ort(s, 0, out float yaw);
+        float si = Mathf.Sin(yaw), co = Mathf.Cos(yaw);
+        Vector3 von = new(p.x + co * ab.x + si * ab.z, p.y + ab.y, p.z - si * ab.x + co * ab.z);
+        var d = Sichtfeld.Ausweichen(T, Bewuchs.Von(T), von, p + Vector3.up * .85f) - p;
+        return new(co * d.x - si * d.z, d.y, si * d.x + co * d.z);
     }
 
     /// Größe mit „-bild 2560x1440“, sonst die genannte
