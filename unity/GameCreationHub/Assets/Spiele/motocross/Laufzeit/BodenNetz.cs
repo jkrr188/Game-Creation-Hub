@@ -21,7 +21,12 @@ public class BodenNetz : MonoBehaviour
     public Vector3 teilen = new(80, 34, 10);
     /// Zeit je Bild zum Hochladen (Millisekunden). Ein Stück braucht rund 0,05
     public float budget = .35f;
-    /// Vorrat an Netzen, vom Bau angelegt. Bei voller Ausnutzung bleibt das gröbere Stück stehen
+    /// Bis zu dieser Stufe wirft die feine Fahrbahn Schatten: 1 = alle Stücke der Nähe (80 m), 2 = nur bis 34 m, 3 = nur bis 10 m, 4 = gar nicht. Dahinter wirft das Gelände
+    public int schattenAb = 1;
+    /// true = Netze liegen im Speicher des Prozessors und die Grafikkarte holt sie in jedem Durchgang neu über den Bus (MarkDynamic). Hochgeladen werden nur
+    /// ein bis zwei Stücke je Bild, gelesen alle in jeder Schattenstufe: deshalb false. Zum Gegenmessen
+    public bool dynamisch;
+    /// Vorrat an Netzen, vom Bau angelegt. Jedes hat ein Kind, das nur Schatten wirft (Bodenkachel.Wirf). An und aus schaltet hier forceRenderingOff, enabled gehört dem Messwerkzeug. Bei voller Ausnutzung bleibt das gröbere Stück stehen
     public MeshRenderer[] vorrat;
     /// Ferne Stücke und ihre Ecke in 32-m-Schritten
     public MeshRenderer[] fern;
@@ -35,6 +40,7 @@ public class BodenNetz : MonoBehaviour
         new(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new(VertexAttribute.Normal, VertexAttributeFormat.SNorm16, 4), new(VertexAttribute.Tangent, VertexAttributeFormat.SNorm8, 4),
         new(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4), new(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new(VertexAttribute.TexCoord1, VertexAttributeFormat.UNorm16, 2),
     };
+    public static readonly VertexAttributeDescriptor[] FORMAT_WURF = { new(VertexAttribute.Position, VertexAttributeFormat.Float32, 3) };
     public const MeshUpdateFlags STILL = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontResetBoneBounds | MeshUpdateFlags.DontRecalculateBounds;
 
     /// Ein Knoten im Baum. stufe 0 = 32 m (fertig in der Szene), 1 = 16 m, 2 = 8 m, 3 = 4 m
@@ -42,7 +48,7 @@ public class BodenNetz : MonoBehaviour
     {
         public int stufe, x, z;
         public Stueck[] kinder; public Stueck eltern;
-        public MeshRenderer bild; public MeshFilter netz;
+        public MeshRenderer bild, wirft; public MeshFilter netz; public Mesh schatten;
         /// da = Netz ist hochgeladen, leer = hier liegt keine Fahrbahn, wartet = ein Thread rechnet daran
         public bool da, leer, wartet, sichtbar, geteilt, lebt;
         /// zuletzt gefragt und zuletzt gewollt, als Bildnummer
@@ -70,7 +76,7 @@ public class BodenNetz : MonoBehaviour
     void Awake()
     {
         if (scharf != null) foreach (var t in scharf) if (t && t.streamingMipmaps) t.requestedMipmapLevel = 0;
-        if (vorrat != null) foreach (var v in vorrat) if (v) { v.enabled = false; frei.Push(v); }
+        if (vorrat != null) foreach (var v in vorrat) if (v) { v.enabled = false; if (Kind(v) is { } w) w.forceRenderingOff = true; frei.Push(v); }
         for (int i = 0; fern != null && i < fern.Length; i++) if (fern[i]) wurzeln[Schluessel(fernOrt[i].x, fernOrt[i].y)] = new Stueck { x = fernOrt[i].x, z = fernOrt[i].y, bild = fern[i], da = true, sichtbar = true };
         for (int i = 0; i < PUFFER; i++) { puffer.Push(new Bodenkachel()); zettel.Push(new Auftrag()); }
         for (int i = 0; i < THREADS; i++) new Thread(Rechner) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal, Name = "Bodennetz " + i }.Start();
@@ -78,7 +84,7 @@ public class BodenNetz : MonoBehaviour
     void OnDestroy()
     {
         ende = true; glocke.Release(THREADS);
-        if (vorrat != null) foreach (var v in vorrat) if (v && v.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh) Destroy(f.sharedMesh);
+        if (vorrat != null) foreach (var v in vorrat) if (v) foreach (var f in v.GetComponentsInChildren<MeshFilter>(true)) if (f.sharedMesh) Destroy(f.sharedMesh);
     }
     static long Schluessel(int x, int z) => ((long)x << 32) ^ (uint)z;
     static float Kante(int stufe) => FERN >> stufe;
@@ -137,6 +143,13 @@ public class BodenNetz : MonoBehaviour
                 m.SetVertexBufferData(k.ecken, 0, 0, k.zahlE, 0, STILL); m.SetIndexBufferData(k.index, 0, 0, k.zahlI, STILL);
                 m.SetSubMesh(0, new SubMeshDescriptor(0, k.zahlI) { vertexCount = k.zahlE, bounds = Huelle(k, kante) }, STILL);
                 m.bounds = Huelle(k, kante); s.da = true;
+                if (s.schatten)
+                {
+                    // Das Raster der Dreiecke liegt schon im Netz, es ändern sich nur die Orte und die Klumpen
+                    bool fein = s.stufe > 1; int ab = fein ? Bodenkachel.FEIN_AB : 0, bis = fein ? Bodenkachel.RASTER.Length : Bodenkachel.FEIN_AB;
+                    s.schatten.SetVertexBufferData(k.wurf, 0, 0, k.zahlW, 0, STILL); if (k.zahlWI > 0) s.schatten.SetIndexBufferData(k.wurfIndex, 0, bis, k.zahlWI, STILL);
+                    s.schatten.SetSubMesh(0, new SubMeshDescriptor(ab, bis - ab + (fein ? k.zahlWI : 0)) { vertexCount = k.zahlW, bounds = m.bounds }, STILL); s.schatten.bounds = m.bounds;
+                }
             }
             a.s = null; a.r = null; puffer.Push(a.k); a.k = null; zettel.Push(a); neuBauen = true;
             if (uhr.Elapsed.TotalMilliseconds > budget) break;
@@ -148,10 +161,21 @@ public class BodenNetz : MonoBehaviour
         if (frei.Count == 0) return false; s.bild = frei.Pop(); s.netz = s.bild.GetComponent<MeshFilter>(); var m = s.netz.sharedMesh;
         if (!m)
         {
-            m = new Mesh { name = "Fahrbahn nah" }; m.MarkDynamic(); m.SetVertexBufferParams(Bodenkachel.MAX_ECKEN, FORMAT); m.SetIndexBufferParams(Bodenkachel.MAX_INDEX, IndexFormat.UInt16); m.subMeshCount = 1; s.netz.sharedMesh = m;
+            m = new Mesh { name = "Fahrbahn nah" }; if (dynamisch) m.MarkDynamic(); m.SetVertexBufferParams(Bodenkachel.MAX_ECKEN, FORMAT); m.SetIndexBufferParams(Bodenkachel.MAX_INDEX, IndexFormat.UInt16); m.subMeshCount = 1; s.netz.sharedMesh = m;
+        }
+        s.wirft = Kind(s.bild);
+        if (s.wirft)
+        {
+            var f = s.wirft.GetComponent<MeshFilter>(); s.schatten = f.sharedMesh;
+            if (!s.schatten)
+            {
+                var w = s.schatten = f.sharedMesh = new Mesh { name = "Fahrbahn Schatten" }; if (dynamisch) w.MarkDynamic(); w.SetVertexBufferParams(Bodenkachel.WURF_ECKEN, FORMAT_WURF);
+                w.SetIndexBufferParams(Bodenkachel.RASTER.Length + Bodenkachel.WURF_INDEX, IndexFormat.UInt16); w.SetIndexBufferData(Bodenkachel.RASTER, 0, 0, Bodenkachel.RASTER.Length, STILL); w.subMeshCount = 1;
+            }
         }
         float k = Kante(s.stufe); s.bild.transform.position = new(s.x * k, 0, s.z * k); return true;
     }
+    static MeshRenderer Kind(MeshRenderer v) => v.transform.childCount > 0 ? v.transform.GetChild(0).GetComponent<MeshRenderer>() : null;
 
     // ---------- Der Baum ----------
     float Abstand(Stueck s)
@@ -202,8 +226,8 @@ public class BodenNetz : MonoBehaviour
             Gib(s); s.lebt = false; lebend[i] = lebend[lebend.Count - 1]; lebend.RemoveAt(lebend.Count - 1);
         }
     }
-    void Schalte(Stueck s, bool an) { if (s.sichtbar == an) return; s.sichtbar = an; if (s.bild) s.bild.enabled = an; }
-    void Gib(Stueck s) { if (s.bild) { s.bild.enabled = false; frei.Push(s.bild); s.bild = null; s.netz = null; } s.da = s.sichtbar = false; }
+    void Schalte(Stueck s, bool an) { if (s.sichtbar == an) return; s.sichtbar = an; if (s.bild) s.bild.enabled = an; if (s.wirft) s.wirft.forceRenderingOff = !an || s.stufe < schattenAb; }
+    void Gib(Stueck s) { if (s.bild) { s.bild.enabled = false; if (s.wirft) s.wirft.forceRenderingOff = true; frei.Push(s.bild); s.bild = s.wirft = null; s.netz = null; s.schatten = null; } s.da = s.sichtbar = false; }
 
     /// Stücke, über die ein Rad gerollt ist oder deren Bahn neu gerichtet wurde, neu rechnen: nahe sofort, ferne seltener
     void Nachziehen()

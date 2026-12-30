@@ -218,7 +218,7 @@ public class Relief
 /// Wie eine gefahrene Motocross-Bahn aussieht: Zu jedem Streckenpunkt steht hier, wo quer zur Fahrbahn die Rillen liegen, wie tief sie sind,
 /// wo Bremswellen, Landemulden und aufgeschobene Erde liegen. Relief.cs holt sich daraus seine Kacheln.
 ///   Gerade    zerfahren: Schlaglöcher, Buckel, Aushub, dazu nur ein bis drei flache Hauptlinien, die sich treffen, kreuzen und enden
-///   Kurve     zwei Bündel: innen und am Anlieger, dort am tiefsten, aber nie alle Rillen zugleich
+///   Kurve     eine tiefe Rille am Anlieger, eine innen, streckenweise eine hohe an der Wand, dazwischen lose Erde. Nie Stufe an Stufe wie eine Terrasse
 ///   Bremszone Wellen quer zur Bahn, ungleich lang und hoch, dazwischen Löcher
 ///   Absprung  auf den letzten Metern zwei bis vier Rillen bis zur Kante, jede verschieden tief
 ///   Landung   ausgefahrene Mulde mit Löchern und losem Rand
@@ -306,9 +306,9 @@ public sealed class Rillenplan
         return o;
     }
     // Rillen von links nach rechts, Anteile der halben Breite. Auf Geraden verteilt, in Kurven gebündelt. Für Linkskurven gespiegelt, so kreuzt sich nie eine
-    static readonly float[] GERADE = { -.68f, -.43f, -.20f, .03f, .24f, .45f, .67f }, RECHTS = { -.80f, -.66f, -.50f, -.06f, .36f, .52f, .66f }, ABSPRUNG = { -.62f, -.40f, -.20f, .02f, .22f, .43f, .64f };
+    static readonly float[] GERADE = { -.68f, -.43f, -.20f, .03f, .24f, .45f, .67f }, RECHTS = { -.86f, -.60f, -.40f, -.06f, .36f, .56f, .72f }, ABSPRUNG = { -.62f, -.40f, -.20f, .02f, .22f, .43f, .64f };
     // Tiefe in Metern
-    static readonly float[] T_GERADE = { .042f, .052f, .062f, .050f, .066f, .054f, .040f }, T_RECHTS = { .115f, .130f, .085f, .030f, .085f, .135f, .095f }, T_ABSPRUNG = { .060f, .095f, .125f, .095f, .130f, .085f, .055f };
+    static readonly float[] T_GERADE = { .042f, .052f, .062f, .050f, .066f, .054f, .040f }, T_RECHTS = { .090f, .150f, .050f, .025f, .045f, .135f, .050f }, T_ABSPRUNG = { .060f, .095f, .125f, .095f, .130f, .085f, .055f };
 
     void Lege(int nr)
     {
@@ -344,7 +344,7 @@ public sealed class Rillenplan
             else Trage(f.art == "sand" ? sandW : hart, 0, f.ende - f.s, f.art == "sand" ? .55f : f.Hart ? 1 : .45f);
         }
         var sprungW = Glatt(sprung, 7, b.rund); zug0 = Glatt(Glatt(zug0, 9, b.rund), 7, b.rund); // die Rillen sortieren sich schon vor der Rampe, sonst hätten sie dort einen Knick
-        sandW = Glatt(sandW, 5, b.rund); Array.Copy(sandW, 0, sand, b.ab, n); // Sandstück: tief und locker
+        sandW = Glatt(sandW, 5, b.rund); for (int i = 0; i < n; i++) sand[b.ab + i] = Mathf.Max(sandW[i], b.trail ? 0 : .15f * Mathf.Abs(kurve[i])); // Sandstück: tief und locker. In Kurven liegt lose Erde zwischen den Rillen
         var landW = Glatt(land, 5, b.rund); hart = Glatt(hart, 3, b.rund);
         var q = new float[n]; var d = new float[n]; var w = new float[n]; var links = new float[n];
         for (int r = 0; r < R; r++)
@@ -374,7 +374,8 @@ public sealed class Rillenplan
                 float Da(float schwelle, float lang, int k0) => Weich(schwelle, schwelle + .09f, Rausch(s * lang, saum + k0, 66));
                 float mehr = (art.rillen - 1) * .22f, haupt = r == 3 ? 1 : 0;
                 float gerade = T_GERADE[r] * Mathf.Lerp(.5f, Mathf.Max(.55f * haupt * Da(.36f, .03f, 60), Da(.60f - mehr, .026f, 40)), naht);
-                float bogen = eckTief * Mathf.Lerp(.8f, .10f + .95f * Da(.43f - mehr, .035f, 90), naht);
+                int eckNr = k >= 0 ? r : R - 1 - r; // 0 hoch an der Wand · 1 Hauptrille am Anlieger · 5 Hauptrille innen
+                float bogen = eckTief * Mathf.Lerp(.8f, eckNr is 1 or 5 ? .55f + .45f * Da(.38f, .03f, 90) : .06f + .94f * Da((eckNr == 0 ? .47f : .62f) - mehr, .035f, 90), naht);
                 float t0 = Mathf.Lerp(gerade, bogen, ak) + .030f * bremse[i] * (1 - ak) * Da(.48f - mehr, .05f, 110);
                 t0 = Mathf.Lerp(t0, T_ABSPRUNG[r] * (.08f + .97f * Mathf.Max(.6f * haupt, Da(.52f - mehr, .017f, 150))), sp);
                 t0 = Mathf.Lerp(t0, t0 * .5f, landW[i] * .8f);
