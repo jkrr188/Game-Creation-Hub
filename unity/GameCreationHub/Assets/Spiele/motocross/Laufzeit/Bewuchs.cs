@@ -311,13 +311,13 @@ public class Bewuchs
     }
 
     // ---------- Waldkessel ----------
-    /// Dichter Hochwald bis an die Strecke. form: 0–3 wie in der Heide, 4–6 hohe Fichten mit freiem Stamm, 7 Kiefer, 8 und 9 Jungwuchs
+    /// Dichter Hochwald bis an die Strecke. form: 0–3 wie in der Heide, 4–6 hohe Fichten mit freiem Stamm, 7 Kiefer, 8 und 9 Jungwuchs, 10 und 11 mittlere Fichten
     void Waldkessel()
     {
         Streue(1, 4.7f, 110, (x, z, frei, i, j) =>
         {
             if (frei < FREI - 1 || ImLager(x, z)) return null; float w = Wald(x, z), q = Zahl(i, j, 11), v = Zahl(i, j, 12), fern = Fern(x, z); if (q > w * .74f * Mathf.Lerp(1, .35f, Weich(60, 130, fern))) return null; bool rand = frei < FREI + 3;
-            return new Pflanze { art = Art.Fichte, form = rand ? v < .30f ? 8 : v < .5f ? 9 : v < .75f ? 6 : 1 : v < .16f ? 0 : v < .34f ? 1 : v < .80f ? 4 + (int)((v - .34f) / .1534f) : v < .90f ? 7 : 8, groesse = (rand ? .85f : .95f) + .38f * Zahl(i, j, 13), weit = fern > 34 };
+            return new Pflanze { art = Art.Fichte, form = rand ? v < .24f ? 8 : v < .42f ? 9 : v < .62f ? 6 : v < .82f ? 10 : 11 : v < .12f ? 0 : v < .26f ? 1 : v < .62f ? 4 + (int)((v - .26f) / .1201f) : v < .74f ? 7 : v < .92f ? 10 + (int)((v - .74f) / .0901f) : 8, groesse = (rand ? .78f : .74f) + .60f * Zahl(i, j, 13), weit = fern > 34 };
         });
         Streue(2, 9, 0, (x, z, frei, i, j) =>
         {
