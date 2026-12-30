@@ -43,43 +43,50 @@ def schraeg(x0, x1, y0=.60, y1=1.06, neig=.45): return [(x0 + (y0 - .84) * neig,
 
 
 def kuehler(f, bike, F, name, zahl):
-    lack, akz = F['farbe'], F['akzent']; dunkel = misch(lack, '#05070a', .80); w = '#f4f3ef'; tief = misch(lack, '#05070a', .38)
+    mx, my, h, w = passe(f.um, len(name) * .72, (-6, 0, 6, 12), (-.30, dict(volt=.12, wespe=.14).get(bike, .24)), .010, .085, f.loch); g = h / .80; w = math.radians(w); mx, my, w = mx + math.sin(w) * g * .36, my - math.cos(w) * g * .36, math.degrees(w)
+    lack, akz = F['farbe'], F['akzent']; dunkel = misch(lack, '#05070a', .80); w_ = '#f4f3ef'; tief = misch(lack, '#05070a', .38)
     if bike == 'donner':
         f.flaeche([(.50, 1.1), (.24, 1.1), (.12, .93), (.21, .90), (.08, .70), (.10, .6), (.5, .6)], tief)
         f.raster(.13, -.10, .84, .95, tief, 20, .0050)
         f.flaeche([(.455, .955), (.255, 1.06), (.235, 1.06), (.325, .955), (.235, .935), (.335, .80), (.205, .64), (.245, .64), (.395, .80), (.300, .905), (.470, .930)], akz)
-        f.flaeche([(.222, 1.06), (.206, 1.06), (.288, .962), (.196, .942), (.296, .80), (.172, .64), (.188, .64), (.318, .80), (.224, .932), (.314, .952)], w)
-        f.text(.075, .890, .070, name, w, 9); f.text(.352, .725, .034, zahl, w, 0)
+        f.flaeche([(.222, 1.06), (.206, 1.06), (.288, .962), (.196, .942), (.296, .80), (.172, .64), (.188, .64), (.318, .80), (.224, .932), (.314, .952)], w_)
+        f.text(mx, my, g, name, w_, w)
     elif bike == 'wespe':
-        for i in range(6): x = .40 - i * .078; f.flaeche(schraeg(x - .040 + i * .0030, x, neig=.62), '#121316')
-        f.flaeche([(-.02, .845), (.26, .880), (.385, .880), (.375, .99), (.10, .970), (-.05, .925)], lack); f.text(.155, .902, .078, name, '#121316', 7); f.text(.335, .745, .040, zahl, lack, 0, '#121316', .010)
-        f.linie([(-.04, .872), (.30, .880), (.44, .900)], '#121316', .005)
+        for i in range(3): x = .44 - i * .070; f.flaeche(schraeg(x - .036 + i * .003, x, neig=.62), '#121316')
+        f.text(mx, my, g, name, '#121316', w)
     elif bike == 'luchs':
         tuerk = misch(lack, '#ffffff', .30); f.flaeche([(.5, 1.1), (.30, 1.1), (.22, .95), (.33, .86), (.20, .74), (.24, .6), (.5, .6)], '#14181b')
-        for i, (a, b) in enumerate(((0, .022), (.036, .014), (.060, .008))): f.linie(np.array([(.30, 1.08), (.215, .955), (.318, .862), (.185, .742), (.23, .60)]) - [a + .012, 0], w if i < 2 else tuerk, b, art='miter')
+        for i, (a, b) in enumerate(((0, .022), (.036, .014), (.060, .008))): f.linie(np.array([(.30, 1.08), (.215, .955), (.318, .862), (.185, .742), (.23, .60)]) - [a + .012, 0], w_ if i < 2 else tuerk, b, art='miter')
         for i in range(3): f.linie([(.345 + i * .030, .98 - i * .02), (.375 + i * .022, .885), (.345 + i * .026, .80)], lack, .009, .9)  # Krallen
-        f.text(.045, .892, .070, name, w, 8); f.text(.325, .728, .030, zahl, w, 0)
+        f.text(mx, my, g, name, w_, w, lack, g * .16)
     elif bike == 'furie':
         gelb = '#ffe14a'; f.flaeche([(.5, 1.1), (.29, 1.1), (.24, .97), (.31, .93), (.20, .82), (.27, .78), (.17, .6), (.5, .6)], akz); f.linie([(.275, 1.1), (.225, .965), (.292, .928), (.185, .82), (.252, .782), (.155, .6)], gelb, .020, art='miter'); f.linie([(.250, 1.1), (.202, .958), (.262, .925), (.160, .82), (.225, .785), (.135, .6)], '#2b1a6b', .012, art='miter')
         for i in range(11):
             for j in range(9): x, y = .335 + i * .019, .70 + j * .019; f.flaeche([(x, y), (x + .0095, y), (x + .0095, y + .0095), (x, y + .0095)], '#2b1a6b', max(0, .9 - abs(j - 4) * .16)) if (i + j) % 2 else None
-        f.text(.055, .872, .078, name, w, 7, '#2b1a6b', .012); f.text(.345, .930, .046, zahl, w, 0, '#2b1a6b', .010)
+        f.text(mx, my, g, name, w_, w, '#2b1a6b', g * .16)
     else:
         for i in range(5): x = .34 - i * .032; f.linie([(x + .12, 1.06), (x, .93), (x + .05, .86), (x - .05, .74)], akz, .0055 - i * .0008, 1 - i * .16, art='miter')
-        f.flaeche([(.50, 1.06), (.43, 1.06), (.335, .945), (.385, .875), (.30, .74), (.5, .7)], '#101316'); f.text(.075, .888, .078, name, akz, 8)
-    d = F['schrift'] if 'schrift' in F else w
-    f.text(.300 if bike != 'volt' else .10, .690 if bike != 'volt' else .838, .0165, WORTE[0], d if bike != 'wespe' else lack, 0, gewicht=700, eng=.04)
-    # Lüftungsschlitze hinter der Vorderkante und die Fuge zum Kühlerflügel
-    for i in range(3):
-        y = .905 - i * .030; p = [(.385 - i * .004, y), (.418 - i * .007, y + .006), (.412 - i * .007, y - .010), (.378 - i * .004, y - .016)]; f.flaeche(p, '#0a0b0c', 1, '#303030') if bike in ('luchs', 'wespe', 'furie') else None
-    p = [(.262, 1.08), (.300, .915), (.262, .60)]; f.linie(np.array(p) + [.0022, 0], misch(lack, '#ffffff', .5), .0014, .5); f.linie(p, '#050607', .0026, .92, '#000000', art='miter')
+        f.flaeche([(.50, 1.06), (.43, 1.06), (.335, .945), (.385, .875), (.30, .74), (.5, .7)], '#101316'); f.text(mx, my, g, name, akz, w)
+
+
+def passe(um, aspekt, dreh=(0,), x=(-9, 9), rand=.012, groesst=.13, loch=None):
+    """Größtes Rechteck (Breite = aspekt · Höhe), das in den Umriss passt → x, y, Höhe, Winkel"""
+    from shapely.geometry import Polygon, box; from shapely import affinity; from shapely.prepared import prep
+    p = Polygon(um).buffer(0); p = (p.difference(loch) if loch is not None else p).intersection(box(x[0], -9, x[1], 9)).buffer(-rand); p = max(p.geoms, key=lambda a: a.area) if hasattr(p, 'geoms') else p; q = prep(p); a, b, c, d = p.bounds; o = (0, 0, 0, 0)
+    for h in np.arange(.02, groesst, .004):
+        for w in dreh:
+            for mx in np.arange(a, c, .010):
+                for my in np.arange(b, d, .008):
+                    if h > o[2] and q.contains(affinity.translate(affinity.rotate(box(-h * aspekt / 2, -h / 2, h * aspekt / 2, h / 2), w, origin=(0, 0)), mx, my)): o = (mx, my, h, w)
+    return o
 
 
 def seite(f, bike, F, zahl):
-    b = SEITEN[bike]['um']; m = np.mean(b, 0); lack, akz, schild, zif = F['farbe'], F['akzent'], F['schild'], F['ziffer']; u = np.array(b); z = -.452 if bike != 'volt' else -.50; y0 = .800 if bike != 'volt' else .858
-    f.flaeche((u - m) * [.94, .92] + m, schild); vor = [(-.17, 1.0), (-.285, 1.0), (-.330, .60), (-.17, .60)]; f.flaeche(vor, lack); f.linie([(-.300, 1.0), (-.345, .60)], akz, .012); f.linie([(-.318, 1.0), (-.363, .60)], misch(akz, schild, .5), .004)
-    f.text(z - .010, y0 - .046, .128 if len(zahl) > 2 else .14, zahl, zif, 0, '#ffffff' if not hell(zif) else '#0c0d0f', .007, eng=-.05)
-    f.text(-.62 if bike != 'volt' else -.62, .905 if bike != 'volt' else .935, .0150, WORTE[2] + ' ' + '///', zif, 2, gewicht=700); f.text(-.42, .675 if bike != 'volt' else .79, .0130, WORTE[3], zif, 0, gewicht=700, eng=.05); f.linie([(-.20, .902), (-.50, .902), (-.74, .927)], '#050607', .0018, .5, '#101010')
+    from shapely.geometry import Polygon
+    lack, akz, schild, zif = F['farbe'], F['akzent'], F['schild'], F['ziffer']; x1 = f.um[:, 0].max(); k = min(x1 - .06, -.27); neig = .06
+    f.flaeche([(k + neig, 1.2), (-1.1, 1.2), (-1.1, .4), (k - neig, .4)], schild); f.linie([(k + neig + .010, 1.2), (k - neig + .010, .4)], akz, .012); f.linie([(k + neig - .010, 1.2), (k - neig - .010, .4)], misch(akz, schild, .5), .004)
+    a = .60 * len(zahl) + .12; mx, my, h, w = passe(f.um, a / .80, (0, 8, 14), (-1, k - .015), .014, .15, f.loch); g = h / .80; w = math.radians(w)
+    f.text(mx + math.sin(w) * g * .36, my - math.cos(w) * g * .36, g, zahl, zif, math.degrees(w), '#ffffff' if not hell(zif) else '#0c0d0f', g * .055, eng=-.05)
 
 
 def tafel(f, F, zahl):
@@ -93,14 +100,14 @@ UM_TAFEL = [(-.100, -.105), (.100, -.105), (.104, .13), (-.104, .13)]
 def bild(bike, F, zahl, hoehe=False, name=None, kurz=None):
     lack, akz = F['farbe'], F['akzent']; o = []; w = '#f4f3ef'; n = name or NAMEN[bike][0]
     for s in 'rl':
-        f = Feld('kuehler_' + s, rund(KUEHLER[bike]['um'], KUEHLER[bike]['r'], 4), hoehe); kuehler(f, bike, F, n, kurz or NAMEN[bike][1]); o.append(f.fertig(lack, .007)); f = Feld('seite_' + s, rund(SEITEN[bike]['um'], SEITEN[bike]['r'], 4), hoehe); seite(f, bike, F, zahl); o.append(f.fertig(lack, .008))
-        f = Feld('holm_' + s, [(-.06, -.02), (.06, -.02), (.06, .25), (-.06, .25)], hoehe); f.flaeche([(-.06, .10), (.06, .16), (.06, .20), (-.06, .14)], akz); f.flaeche([(-.06, .08), (.06, .14), (.06, .150), (-.06, .090)], w if bike != 'wespe' else '#121316'); f.text(0, .040, .020, WORTE[4], w if not hell(lack) else '#121316', 90, gewicht=800); o.append(f.fertig(lack, .003))
+        f = Feld('kuehler_' + s, umriss(bike, 'kuehler', 1 if s == 'r' else -1), hoehe); f.loch = LOCH[bike, 'kuehler', 1 if s == 'r' else -1]; kuehler(f, bike, F, n, kurz or NAMEN[bike][1]); o.append(f.fertig(lack, .007)); f = Feld('seite_' + s, umriss(bike, 'seite', 1 if s == 'r' else -1), hoehe); f.loch = LOCH[bike, 'seite', 1 if s == 'r' else -1]; seite(f, bike, F, zahl); o.append(f.fertig(lack, .008))
+        f = Feld('holm_' + s, [(-.06, -.02), (.06, -.02), (.06, .25), (-.06, .25)], hoehe); f.flaeche([(-.06, .10), (.06, .16), (.06, .20), (-.06, .14)], akz); f.flaeche([(-.06, .08), (.06, .14), (.06, .150), (-.06, .090)], w if bike != 'wespe' else '#121316'); o.append(f.fertig(lack, .003))
         f = Feld('hand_' + s, [(-.12, -.07), (.10, -.07), (.10, .08), (-.12, .08)], hoehe); f.flaeche([(-.12, -.040), (.10, -.010), (.10, .004), (-.12, -.026)], akz); f.text(-.005, .012, .022, n, w if not hell(lack) else '#121316', 0); o.append(f.fertig(lack, .003))
     f = Feld('tafel', UM_TAFEL, hoehe); tafel(f, F, zahl); o.append(f.fertig(F['schild'], .002))
-    f = Feld('vorne', [(-.085, -.02), (.085, -.02), (.085, .88), (-.085, .88)], hoehe)
-    for s in (1, -1): f.flaeche([(s * .085, .22), (s * .040, .42), (s * .040, .52), (s * .085, .36)], akz); f.flaeche([(s * .085, .38), (s * .040, .54), (s * .040, .56), (s * .085, .41)], w if bike != 'wespe' else '#121316'); f.linie([(s * .038, .06), (s * .038, .82)], '#050607', .0012, .35, '#606060')
-    f.text(0, .60, .034, n, w if not hell(lack) else '#121316', 90, gewicht=800); o.append(f.fertig(lack, .003))
-    f = Feld('heck', [(-.11, -.02), (.11, -.02), (.11, .68), (-.11, .68)], hoehe); f.flaeche([(-.11, .34), (0, .42), (.11, .34), (.11, .39), (0, .47), (-.11, .39)], akz); f.flaeche([(-.11, .41), (0, .49), (.11, .41), (.11, .425), (0, .505), (-.11, .425)], w if bike != 'wespe' else '#121316'); f.text(0, .28, .030, WORTE[5], w if not hell(lack) else '#121316', 180); o.append(f.fertig(lack, .003))
+    f = Feld('vorne', [(-.110, -.02), (.110, -.02), (.110, .78), (-.110, .78)], hoehe)
+    for s in (1, -1): f.flaeche([(s * .016, .40), (s * .052, .30), (s * .052, .37), (s * .016, .47)], akz); f.flaeche([(s * .016, .485), (s * .052, .385), (s * .052, .400), (s * .016, .500)], w if bike != 'wespe' else '#121316')
+    f.text(0, .22, .030, n, w if not hell(lack) else '#121316', 90, gewicht=800); o.append(f.fertig(lack, .003))
+    f = Feld('heck', [(-.11, -.02), (.11, -.02), (.11, .68), (-.11, .68)], hoehe); f.flaeche([(-.11, .34), (0, .42), (.11, .34), (.11, .39), (0, .47), (-.11, .39)], akz); f.flaeche([(-.11, .41), (0, .49), (.11, .41), (.11, .425), (0, .505), (-.11, .425)], w if bike != 'wespe' else '#121316'); o.append(f.fertig(lack, .003))
     f = Feld('polster', [(-.115, -.06), (.115, -.06), (.115, .06), (-.115, .06)], hoehe); schwarz = '#15171a'
     f.flaeche([(-.12, -.06), (.12, -.06), (.12, .06), (-.12, .06)], schwarz); f.flaeche([(-.12, -.06), (-.072, -.06), (-.052, .06), (-.12, .06)], lack); f.flaeche([(.12, -.06), (.052, -.06), (.072, .06), (.12, .06)], lack); f.flaeche([(-.068, -.06), (-.060, -.06), (-.040, .06), (-.048, .06)], akz); f.flaeche([(.044, -.06), (.036, -.06), (.056, .06), (.064, .06)][::-1], akz)
     f.text(0, .001, .0230 if len(n) < 6 else .0205 if len(n) < 7 else .0155, n, w, 0); f.text(0, -.0165, .0105, f'{kurz or NAMEN[bike][1]} · HUB', akz if hell(akz) else lack, 0, gewicht=700, eng=.03); o.append(f.fertig(schwarz, .0))
@@ -120,6 +127,14 @@ def kacheln():
     n = 256; y, x = np.mgrid[0:n, 0:n] / n
     normalbild(rausch(n, 1.2, 1) * .5 + rausch(n, 3.5, 2) * .8, .42).save(ZIEL / 'bike_guss_normal.png')
     z = np.random.default_rng(3).standard_normal((n, 1)); z = (z + np.roll(z, 1, 0) * .7 + np.roll(z, 2, 0) * .4); normalbild(np.repeat(z, n, 1) * .5 + rausch(n, 1, 4) * .15, .30).save(ZIEL / 'bike_gebuerstet_normal.png')
+    # Schliff mit Kratzern und kleinen Dellen für Rahmen und Schwinge
+    from PIL import ImageDraw
+    m = 512; q = np.random.default_rng(11); b = Image.new('L', (m, m), 128); d = ImageDraw.Draw(b)
+    for _ in range(150):
+        px, py, w, l = q.random() * m, q.random() * m, q.normal(.1, .5), q.random() ** 2 * 120 + 8; e = (px + math.cos(w) * l, py + math.sin(w) * l)
+        for ox in (-m, 0, m):
+            for oy in (-m, 0, m): d.line([(px + ox, py + oy), (e[0] + ox, e[1] + oy)], fill=int(q.integers(40, 110)), width=1)
+    z = q.standard_normal((m, 1)); z = z + np.roll(z, 1, 0) * .7; normalbild(np.repeat(z, m, 1) * .22 + rausch(m, 14, 12) * .8 + np.asarray(b.filter(ImageFilter.GaussianBlur(.6))).astype(float) / 40, .30).save(ZIEL / 'bike_schliff_normal.png')
     # Griff: Waffelmuster, 25 Kacheln je Meter = 40 mm Kachel, 10 Rauten
     a, b = (x * 10 + y * 5) % 1, (x * 10 - y * 5) % 1; r = np.minimum(np.minimum(a, 1 - a), np.minimum(b, 1 - b)); normalbild(np.clip(r * 7, 0, 1) * 4, .55).save(ZIEL / 'bike_griff_normal.png')
     # Sitz: kleine Noppen in versetzten Reihen

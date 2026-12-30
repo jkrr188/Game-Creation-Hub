@@ -10,7 +10,7 @@ FEIN = [1]  # 1 = nah, 0 = Stufe für die Ferne
 
 def v(*a): return np.array(a, float)
 def norm(a): a = np.asarray(a, float); return a / max(1e-12, np.linalg.norm(a))
-def seg(n): return n if FEIN[0] else max(5, n // 3)
+def seg(n): return max(min(n, 6), int(n * (.75 if n < 30 else .62))) if FEIN[0] else max(5, n // 3)
 
 
 def kurve(p, fein):
@@ -94,7 +94,7 @@ class Netz:
 
     def zug(s, mat, p, r, n=12, fein=6, enden=True, form=None, hoch=(0, 1, 0), kachel=None, winkel=40):
         """Rohr entlang p. r Zahl oder je Punkt; form = eigenes Profil (Punkte um 0, mal r), r dann auch (breit, hoch) je Punkt"""
-        p = np.asarray(p, float); fein = fein if FEIN[0] else max(1, fein // 3); r = np.asarray(r, float)
+        p = np.asarray(p, float); fein = max(min(fein, 2), int(fein * .7)) if FEIN[0] else max(1, fein // 3); r = np.asarray(r, float)
         R = np.broadcast_to(r if r.ndim == 2 else np.repeat(np.atleast_1d(r)[:, None], 2, 1), (len(p), 2))
         q = kurve(p, fein); R = kurve(R, fein) if fein > 1 and len(p) > 2 else R
         if fein > 1 and len(p) > 2: R = np.maximum(R, 1e-4)
@@ -145,7 +145,7 @@ class Netz:
         for q in b.verts: q.co = Vector((q.co.x * g[0], q.co.y * g[2], q.co.z * g[1]))
         fase = min(fase, min(g) * .49)
         if FEIN[0] and fase > 0: bmesh.ops.bevel(b, geom=b.edges[:], offset=fase, segments=stufen, profile=.5, affect='EDGES')
-        V = np.array([(q.co.x, q.co.z, q.co.y) for q in b.verts]); F = [[q.index for q in f.verts][::-1] for f in b.faces]; b.free()
+        V = np.array([(q.co.x, q.co.z, q.co.y) for q in b.verts]); F = [[q.index for q in f.verts][::-1 if np.linalg.det(A) > 0 else 1] for f in b.faces]; b.free()
         s.roh(mat, np.asarray(o) + V @ A, F, None, 50)
 
     def platte(s, mat, o, ax, ringe, dicke, fase=.0008, stufen=1, winkel=35):

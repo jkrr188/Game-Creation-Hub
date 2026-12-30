@@ -130,7 +130,11 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 
 ## Unity-Fassung Motocross (`unity/GameCreationHub/Assets/Spiele/motocross/`)
 
-- `Bike/bike.glb`, `Texturen/bike_*`: eigene Arbeit (Formen, Dekor, Namen und Zeichen erfunden, gebaut mit `unity/werkzeuge/motocross-bike/`), gesetzt in der Schrift Inter (Rasmus Andersson, SIL Open Font License 1.1). Das frühere Motorrad unten steckt nicht mehr im Spiel, nur noch in den Vorschauwerkzeugen
+- `Bike/bike.glb`, `Texturen/bike_*`: Cockpit, Räder, Gabel, Endtöpfe, Tuning-Teile und alle Dekore sind eigene Arbeit (Namen und Zeichen erfunden), gebaut mit `unity/werkzeuge/motocross-bike/`, gesetzt in der Schrift Inter (Rasmus Andersson, SIL Open Font License 1.1). Rahmen, Motor, Schwinge, Federbein, Sitz, Tank und Kunststoffteile beruhen auf drei Modellen (geändert: alle Marken, Aufkleber und Schriftzüge entfernt, vereinfacht, verformt, neu gefärbt, gemischt):
+  - „KTM 450 SX-F 2026 (fan model)“ – Dorik153 – CC-BY 4.0 – https://sketchfab.com/3d-models/none-eed38ea57cef4f96835ca13397823417
+  - „Yamaha YZ125 2024 (fan model)“ – Dorik153 – CC-BY 4.0 – https://sketchfab.com/3d-models/none-b20fbe158e134f059f28be8f3af93fb6
+  - „Stark Varg Mx1“ – hariroosi30 – CC-BY 4.0 – https://sketchfab.com/3d-models/none-50bddf268cc74f198e36068cc2e3d71c
+- Das frühere Motorrad steckt nicht mehr im Spiel, nur noch in den Vorschauwerkzeugen:
 - `CCBY/motorrad.glb` „2 stroke dirt-bike“ – moto man 135 – CC-BY 4.0 – https://sketchfab.com/3d-models/2-stroke-dirt-bike-703c2391f70c47bea4f86412c8b4738b (geändert: in Rahmen, Lenkung, Gabel, Schwinge und Räder zerlegt, vereinfacht, neue Materialien; für die fünf Bikes Motor und Auspuff herausgetrennt und durch eigene Teile ersetzt, umgefärbt, eigene Aufkleber)
 - `CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 – https://sketchfab.com/3d-models/motocross-helmet-final-b8487c414e6641eda2bb4c952d3772f7 (geändert: Markenaufkleber entfernt, umgefärbt; daraus auch `Texturen/helm_*`)
 - Himmel `belfast_sunset_puresky` (siehe oben) und Böden aus der Textur-Bibliothek `assets/library/` (CC0, Quellen oben)
