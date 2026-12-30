@@ -69,13 +69,13 @@ public static class MotocrossFotos
             return T.teile.Where(f => f.art == "sprung" && f.s >= Von(l) && f.s < Bis(l)).OrderByDescending(f => f.h).FirstOrDefault() ?? T.teile.Find(f => f.art == "sprung");
         }
         // Auf einem Trail vor seinem typischen Hindernis, in Augenhöhe und mit Blick die Spur entlang
-        void Trail(string name, string art)
+        void Trail(string name, string art, string titel = null)
         {
             if (L(name) is not { } l) return;
             var da = T.teile.Where(f => f.s >= Von(l) + 40 && f.ende < Bis(l) - 30).ToArray();
             var h = da.FirstOrDefault(f => f.art == art) ?? da.FirstOrDefault(f => f.art is "stamm" or "steine" or "wurzeln");
             float s0 = h?.s ?? (Von(l) + Bis(l)) / 2;
-            P(name, O(s0 - 4.5f, .35f, 1.65f), O(s0 + 8, 0, .35f), 64);
+            P(titel ?? name, O(s0 - 4.5f, .35f, 1.65f), O(s0 + 8, 0, .35f), 64);
         }
 
         Trail("Wurzelgasse", "wurzeln");
@@ -93,7 +93,14 @@ public static class MotocrossFotos
         if (L("Steinbruch") is { } mulde) P("Quarterpipe-Mulde", O(Von(mulde) + 28, 0, 1.9f), Boden(-121, -310, 1), 68);
 
         Trail("Holzweg", "stamm");
-        Trail("Felsband", "steine");
+        Trail("Felsband", "stufen");
+        Trail("Fuchsbau", "schraeg");
+        Trail("Steinbach", "knueppel", "Knüppeldamm");
+        // Startplatz von schräg oben, der neue Nordhang mit Brettern und eine Holzwand in der Kurve
+        P("Startplatz", Sichtfeld.Ausweichen(T, Bewuchs.Von(T), Boden(-45, 396, 6), Boden(-22, 362, 1)), Boden(-22, 362, 1), 62);
+        var brett = Sprung("Nordhang");
+        P("Holzsprung", O(brett.s - 8, .8f, 1.8f), O(brett.s + brett.rampe + 6, 0, .9f), 62);
+        if (T.teile.Find(f => f.art == "wand" && f.name.StartsWith("Nordhang")) is { } wand) P("Holzwand", O(wand.s - 6, wand.seite * .8f, 1.8f), O(wand.s + 10, -wand.seite * 2, .9f), 66);
         bikes(P);
         var s = L("Schlange");
         int k = s.ab;

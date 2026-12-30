@@ -11,7 +11,7 @@ using Basis.Hub.Editor;
 public static partial class MotocrossPark
 {
     /// Alles, was der Bau aus dem Repertoire braucht. Die Kennungen stehen ganz da, damit der Hub sie vor dem Bau lädt
-    public static readonly string[] BRAUCHT = { "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_mittel", "rep:fichte_jung", "rep:laubbaum_gross", "rep:busch_dunkel", "rep:bretter_verwittert", "rep:farn", "rep:brennnessel", "rep:aeste_boden", "rep:totholz", "rep:baumstumpf" };
+    public static readonly string[] BRAUCHT = { "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_mittel", "rep:fichte_jung", "rep:laubbaum_gross", "rep:busch_dunkel", "rep:bretter_verwittert", "rep:farn", "rep:brennnessel", "rep:aeste_boden", "rep:totholz", "rep:baumstumpf", "rep:moos" };
 
     public static readonly Color ERDE = new(.84f, .72f, .59f), BROCKEN = new(.68f, .57f, .47f), STAUB = new(.47f, .38f, .29f);
 
@@ -100,6 +100,15 @@ public static partial class MotocrossPark
         foreach (float x in new[] { -.95f, .95f }) N.Rohr("waldbalken", new(x, -.5f, -.09f), new(x, 2.22f, -.09f), .07f, .06f, 10, true);
         N.Kasten("waldbretter", new(0, 1.7f, 0), new(BREIT + .06f, HOCH + .06f, .055f), .012f); float x0 = BREIT / 2, y0 = 1.7f - HOCH / 2;
         N.Flaeche("schilder", new(x0, y0, .031f), new(x0, y0 + HOCH, .031f), new(-x0, y0 + HOCH, .031f), new(-x0, y0, .031f), Vector3.forward, new Rect(nr % 2 * .5f, nr / 2 / (float)REIHEN, .5f, 1f / REIHEN));
+    }
+    /// Brett am Wegweiser: hängt am Pfosten im Ursprung, zeigt nach +x und ist von beiden Seiten zu lesen. Dieselben Bilder wie auf den Schildern
+    public static void Pfeil(Netz N, int nr)
+    {
+        const float L = 1.5f, H = .345f, AB = -.18f, T = .10f; N.Kasten("waldbretter", new(AB + L / 2, 0, T), new(L, H, .04f), .006f); float x0 = AB + .02f, x1 = AB + L - .02f, h = H / 2 - .015f; var r = new Rect(nr % 2 * .5f, nr / 2 / (float)REIHEN, .5f, 1f / REIHEN);
+        N.Flaeche("schilder", new(x1, -h, T + .022f), new(x1, h, T + .022f), new(x0, h, T + .022f), new(x0, -h, T + .022f), Vector3.forward, r); N.Flaeche("schilder", new(x0, -h, T - .022f), new(x0, h, T - .022f), new(x1, h, T - .022f), new(x1, -h, T - .022f), Vector3.back, r);
+        // Spitze
+        float e = AB + L, s = H * .55f; foreach (int q in new[] { -1, 1 }) { var nn = new Vector3(0, 0, q); int a = N.Ecke(new(e, -H / 2, T + q * .02f), nn), b = N.Ecke(new(e, H / 2, T + q * .02f), nn), c = N.Ecke(new(e + s, 0, T + q * .02f), nn); if (q > 0) N.Dreieck("waldbretter", a, c, b); else N.Dreieck("waldbretter", a, b, c); }
+        N.Flaeche("waldbretter", new(e, H / 2, T - .02f), new(e, H / 2, T + .02f), new(e + s, 0, T + .02f), new(e + s, 0, T - .02f), new Vector3(H / 2, s, 0).normalized); N.Flaeche("waldbretter", new(e, -H / 2, T - .02f), new(e, -H / 2, T + .02f), new(e + s, 0, T + .02f), new(e + s, 0, T - .02f), new Vector3(H / 2, -s, 0).normalized);
     }
     /// Alle Schilder in einem Bild: verwittertes Holz, darauf der Lack der Schwierigkeit mit Zeichen und Name. Reihe 0 ist unten, die oberste bleibt leer
     static void Schildstoff(Linie[] linien)

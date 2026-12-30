@@ -201,7 +201,7 @@ public static class MotocrossOrt
     }
 
     // ---------- Was sonst noch steht und liegt ----------
-    static void Bauwerkstoffe()
+    public static void Bauwerkstoffe()
     {
         if (Grube)
         {
