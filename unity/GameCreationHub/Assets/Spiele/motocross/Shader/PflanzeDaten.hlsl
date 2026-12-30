@@ -18,6 +18,11 @@ static float3 mxTon = 1;
 float4 MxGrundfarbe() { return float4(_BaseColor.rgb * mxTon, _BaseColor.a); }
 #undef _BaseColor
 #define _BaseColor MxGrundfarbe()
+// Weit weg verwischt die Deckkraft im kleinen Bild: Dünne Zweige und Stämme zerfielen in Punkte. Deshalb wird dort weniger weggeschnitten
+static float mxSchnitt = 1;
+float MxSchnittkante() { return _AlphaCutoff * mxSchnitt; }
+#undef _AlphaCutoff
+#define _AlphaCutoff MxSchnittkante()
 #define GetSurfaceAndBuiltinData MxLitOberflaeche
 #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
 #undef GetSurfaceAndBuiltinData
@@ -35,6 +40,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
 #ifdef VARYINGS_NEED_COLOR
     mxTon = input.color.rgb;
+#endif
+#if defined(_ALPHATEST_ON) && !defined(MX_GRAS)
+    mxSchnitt = lerp(1, .35, saturate((posInput.linearDepth - 40) / 200));
 #endif
     MxLitOberflaeche(input, V, posInput, surfaceData, builtinData);
 #if defined(_ALPHATEST_ON) && !defined(MX_GRAS)
