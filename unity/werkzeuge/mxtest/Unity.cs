@@ -28,6 +28,7 @@ namespace UnityEngine
     {
         public SceneManagement.Scene scene;
         public static GameObject Find(string name) => name == "Hub Foto" && Basis.Hub.HubPruefung.FotoLaeuft ? new GameObject() : null;
+        public T AddComponent<T>() where T : new() => new T();
     }
     public class Transform { public Vector3 position; }
     public class Material : Object { }

@@ -293,6 +293,7 @@ public static class Guete
     public static void Schnitt() { }
 }
 namespace Mx { public partial class Feld { public void Verstecke(bool weg) { } } }
-public partial class Motocross { Linie AnLinie() => null; System.Collections.IEnumerator MessenAmSchirm(string datei) { yield break; } }
+public partial class Motocross { Linie AnLinie() => null; System.Collections.IEnumerator MessenAmSchirm(string datei) { yield break; } System.Collections.IEnumerator Fotopunkte(RenderTexture rt, string ordner, bool hand) { yield break; } }
 /// Die Stile (Basis/Stil) ändern nur das Bild
 namespace Stil { public static class Schalter { public static Material Original(Material m) => m; public static Material Stoff(Material m) => m; public static void Melde(GameObject o) { } } }
+public class Handbild : MonoBehaviour { }

@@ -50,11 +50,11 @@ public partial class Motocross
             var groesse = (Arg("-bild") is { Length: > 0 } g ? g : "1920x1080").Split('x');
             rt = new RenderTexture(int.Parse(groesse[0]), int.Parse(groesse[1]), 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             kamera.targetTexture = rt;
-            kamera.enabled = false;
+            kamera.gameObject.AddComponent<Handbild>();
         }
         Weglassen(Arg("-aus") ?? "");
         if (AnLinie() is { } anfang) bot = new Bot(b) { linie = anfang };
-        for (float t = 0; t < 6; t += Time.unscaledDeltaTime) { yield return null; if (rt) kamera.Render(); } // Belichtung, Texturen, erste Shader
+        for (float t = 0; t < 6; t += Time.unscaledDeltaTime) { yield return null; } // Belichtung, Texturen, erste Shader
         if (!float.TryParse(Arg("-dauer"), NumberStyles.Float, CultureInfo.InvariantCulture, out float dauer)) dauer = 60;
 
         var teile = Hat("-messenTeile") ? Zaehlwerke(datei) : new List<Zaehler>();
@@ -69,7 +69,6 @@ public partial class Motocross
             if (bot is { linie: { rund: false }, Rest: < 8 }) bot = new Bot(b) { linie = AnLinie() }; // Ende der Linie: noch einmal von vorn
             FrameTimingManager.CaptureFrameTimings();
             yield return null;
-            if (rt) kamera.Render();
             var w = new Bildwert { s = b.s, bild = Time.unscaledDeltaTime * 1000 };
             if (FrameTimingManager.GetLatestTimings(1, ft) > 0)
             {
@@ -139,14 +138,13 @@ public partial class Motocross
         {
             if (bot is { linie: { rund: false }, Rest: < 8 }) bot = new Bot(b) { linie = AnLinie() };
             yield return null;
-            if (rt) kamera.Render();
         }
         enabled = false; // Motocross.Update steht, Bild und Kamera bleiben
         IEnumerator Miss(float dauer, System.Action<float, float> fertig)
         {
-            for (int i = 0; i < 25; i++) { yield return null; if (rt) kamera.Render(); }
+            for (int i = 0; i < 25; i++) { yield return null; }
             var ft = new FrameTiming[1]; float ab = Time.realtimeSinceStartup, grafik = 0; int n = 0;
-            while (Time.realtimeSinceStartup - ab < dauer) { FrameTimingManager.CaptureFrameTimings(); yield return null; if (rt) kamera.Render(); n++; if (FrameTimingManager.GetLatestTimings(1, ft) > 0) grafik += (float)ft[0].gpuFrameTime; }
+            while (Time.realtimeSinceStartup - ab < dauer) { FrameTimingManager.CaptureFrameTimings(); yield return null; n++; if (FrameTimingManager.GetLatestTimings(1, ft) > 0) grafik += (float)ft[0].gpuFrameTime; }
             fertig((Time.realtimeSinceStartup - ab) * 1000 / n, grafik / n);
         }
         IEnumerable<GameObject> Alle(System.Func<GameObject, bool> f) => FindObjectsByType<Transform>(FindObjectsSortMode.None).Select(t => t.gameObject).Where(f);
@@ -190,9 +188,27 @@ public partial class Motocross
             float ms = 0, grafik = 0;
             yield return Miss(1.5f, (a, g) => { ms = a; grafik = g; });
             zurueck();
-            for (int i = 0; i < 5; i++) { yield return null; if (rt) kamera.Render(); }
+            for (int i = 0; i < 5; i++) { yield return null; }
             o.Add((voll - ms, Z("{0:0.00} ms von {1:0.0} (Grafikkarte {2:0.00})  {3}", voll - ms, voll, vollGrafik - grafik, name)));
         }
         zeilen.AddRange(o.OrderByDescending(x => x.ms).Select(x => x.text));
+    }
+
+    /// „-fotos ordner -punkte“: dazu die festen Kamerapunkte der Hub-Prüfung (Editor/MotocrossFotos.cs), hier alle und nicht nur sechs
+    IEnumerator Fotopunkte(RenderTexture rt, string ordner, bool hand)
+    {
+        NeuFuerBild();
+        foreach (var p in FindObjectsByType<Basis.Hub.FotoPunkt>(FindObjectsSortMode.None).OrderBy(p => p.transform.GetSiblingIndex()))
+        {
+            for (int i = 0; i < 60; i++) // Texturen, Belichtung und Glättung beruhigen
+            {
+                Zeichne(1, Fahrwerk.DT);
+                kamera.transform.SetPositionAndRotation(p.transform.position, p.transform.rotation);
+                kamera.fieldOfView = p.blickwinkel > 1 ? p.blickwinkel : 60;
+                yield return null;
+            }
+            if (!hand) yield return new WaitForEndOfFrame();
+            Schreibe(rt, Path.Combine(ordner, "punkt-" + p.titel.ToLowerInvariant().Replace(' ', '-') + ".png"));
+        }
     }
 }
