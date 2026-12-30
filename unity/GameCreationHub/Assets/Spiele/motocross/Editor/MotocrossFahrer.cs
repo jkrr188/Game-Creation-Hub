@@ -14,7 +14,7 @@ public static class MotocrossFahrer
     static readonly Vector3 HELM = new(0, .170f, .030f);
     const float HELM_BREITE = .275f;
     /// So oft wiederholt sich das Gewebe über das ganze Kleidungsbild (rund 2,2 m), Stärke in den Normalen
-    const float GEWEBE = 80, GEWEBE_STARK = .55f;
+    const float GEWEBE = 80, GEWEBE_STARK = 1.3f;
     /// Vereinfachte Stufen des Netzes für die Ferne (Mesh-LOD): Darum dürfen fünf Gegner denselben Fahrer tragen
     const int STUFEN = 4;
 
@@ -130,7 +130,7 @@ public static class MotocrossFahrer
             x.SetTexture("_DetailMap", Stoffe.Tex(BILDER + "fahrer_gewebe.png", linear: true));
             x.SetTextureScale("_DetailMap", Vector2.one * GEWEBE);
             x.SetFloat("_DetailNormalScale", GEWEBE_STARK);
-            x.SetFloat("_DetailAlbedoScale", .5f);
+            x.SetFloat("_DetailAlbedoScale", .9f);
             x.SetFloat("_DetailSmoothnessScale", .5f);
         });
         Stoffe.Glatt("brillenrahmen", "#17181c", .42f);

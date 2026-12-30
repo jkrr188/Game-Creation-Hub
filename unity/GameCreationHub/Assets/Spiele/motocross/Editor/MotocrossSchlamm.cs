@@ -11,16 +11,16 @@ public static class MotocrossSchlamm
 {
     /// Größe der Erde und der Flecken in Metern, Glätte trocken … nass, Farbton
     const float ERDE = .60f, FLECKEN = .55f, TROCKEN = .04f, NASS = .34f;
-    static readonly Color TON = new(1.12f, 1.0f, .88f);
+    static readonly Color TON = new(1.08f, .93f, .74f); // warm: Grauer Staub auf Blau sah lila aus
     /// Breite des Übergangs von Schleier zu deckend (Anteil der Höhenkarte)
-    const float WEICH = .5f;
+    const float WEICH = .35f;
     /// So viele Meter decken die Bilder von Fahrer und Helm ab
     const float FAHRERBILD = 2.2f, HELMBILD = 1.22f;
     /// Feine Kratzer im Plastik: Größe in Metern, Stärke
     const float KRATZER = .30f, KRATZER_STARK = .55f;
     /// „alu“ bleibt blank: Daraus nimmt Motocross.Metall das Startgatter
     static readonly HashSet<string> TRAEGT = new() { "fahrer", "helm", "plastik", "weiss", "gummi", "schwarzmetall", "nabe", "guss", "magnesium",
-        "chrom", "gold", "kruemmer", "dunkelgrau", "topfalu", "topfschwarz", "titan", "rohstahl" };
+        "chrom", "gold", "kruemmer", "dunkelgrau", "sitz", "topfalu", "topfschwarz", "titan", "rohstahl" };
     static readonly string[] ENDUNG = { "_fahrer", "_helm", "_plastik", "_lack", "_tafel", "_felge", "_gabel", "_rahmen" };
     static readonly Dictionary<Material, Material> neu = new();
 
@@ -115,7 +115,7 @@ public static class MotocrossSchlamm
         EditorUtility.SetDirty(netz);
     }
     /// Höchste Deckung: Cockpit, Helm, Staubschleier oben, dicht unten. Dazwischen läuft sie von OBEN bis UNTEN (Meter über dem Boden) aus
-    const float COCKPIT = .14f, HELM = .20f, STAUB = .24f, DICHT = .92f, OBEN = 1.05f, UNTEN = .42f;
+    const float COCKPIT = .14f, HELM = .16f, STAUB = .13f, DICHT = .92f, OBEN = 1.05f, UNTEN = .42f;
     /// p im Raum des Motorrads (y ab Boden), n = Flächenrichtung. Unten, hinten und unter den Schutzblechen klebt am meisten
     static float Menge(string teil, Vector3 p, Vector3 n)
     {

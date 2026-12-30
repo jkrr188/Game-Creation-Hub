@@ -23,10 +23,10 @@ public class Fahrer : MonoBehaviour
     public const float ARM_A = .282f, ARM_B = .268f, BEIN_A = .435f, BEIN_B = .430f;
     // ---- Stellwerte der Haltung (Meter, Grad) ----
     const float KNOECHEL = .098f, FUSS = -.055f; // Sohle bis Knöchel, Raste bis Knöchel nach hinten
-    static readonly Vector3 SITZ = new(0, 1.045f, -.32f), STAND = new(0, 1.225f, -.435f), RASTE = new(.185f, .45f, -.10f), GRIFF = new(.325f, 1.165f, .225f);
+    static readonly Vector3 SITZ = new(0, 1.045f, -.32f), STAND = new(0, 1.225f, -.460f), RASTE = new(.185f, .45f, -.10f), GRIFF = new(.325f, 1.165f, .225f);
     /// Oberkörper nach vorn gebeugt (sitzend, stehend) und Ellbogen über der Linie Schulter–Hand: Angriffshaltung, von hinten breit
-    const float BEUGT_SITZ = 26, BEUGT_STAND = 57, ELLE_SITZ = .30f, ELLE_STAND = .92f, ELLE_HINTEN = -.14f;
-    const float BUCKEL = 13, KOPF_FREI = 62, ARM_STRECKT = .955f, KNIE_AUF = .11f, FINGER_ZUG = 24;
+    const float BEUGT_SITZ = 26, BEUGT_STAND = 56, ELLE_SITZ = .22f, ELLE_STAND = -.02f, ELLE_HINTEN = -.25f;
+    const float BUCKEL = 13, KOPF_FREI = 68, ARM_STRECKT = .955f, KNIE_AUF = .11f, FINGER_ZUG = 24;
     /// Knie als Feder: wie viel vom Schlag des Motorrads der Körper verschläft, wie schnell und wie stark gedämpft er zurückkommt
     const float TRAEGE_HOCH = .62f, TRAEGE_VOR = .10f, KNIE_FEDER = 10.5f, KNIE_DAEMPFUNG = .60f;
 
