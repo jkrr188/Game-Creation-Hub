@@ -27,14 +27,14 @@ static class Los
             string l = s < 0 ? " links" : " rechts";
             var g = new Fahrer.Glied { s = s, a = arm ? Fahrer.ARM_A : Fahrer.BEIN_A, b = arm ? Fahrer.ARM_B : Fahrer.BEIN_B };
             g.wurzel = T((arm ? "Schulter" : "Hüftgelenk") + l, o); g.oben = T((arm ? "Oberarm" : "Oberschenkel") + l, o); g.unten = T((arm ? "Unterarm" : "Unterschenkel") + l, o); g.ende = T((arm ? "Hand" : "Fuß") + l, o);
-            if (arm) { g.huelse = T("Stulpe" + l, o); g.finger = T("Finger" + l, g.ende); }
+            if (arm) { g.huelse = T("Stulpe" + l, o); g.finger = T("Finger" + l, g.ende); g.flatter = T("Flatter" + l, o); var z = T("Zeige1" + l, g.ende, new(s * -.026f, .026f, .027f)); var z2 = T("Zeige2" + l, z, new(0, 0, .029f)); g.zeige = new[] { z, z2, T("Zeige3" + l, z2, new(0, 0, .026f)) }; }
             return g;
         }
         f.arme = new[] { G(-1, true), G(1, true) }; f.beine = new[] { G(-1, false), G(1, false) };
         return (r, f);
     }
     static IEnumerable<Transform> Knochen(Motorrad r, Fahrer f) => new[] { r.koerper, r.schwinge, r.hinterrad, r.lenkung, r.gabel, r.vorderrad, f.transform, f.becken, f.torso, f.brust, f.kopf }
-        .Concat(f.arme.SelectMany(g => new[] { g.wurzel, g.oben, g.unten, g.huelse, g.ende, g.finger })).Concat(f.beine.SelectMany(g => new[] { g.wurzel, g.oben, g.unten, g.ende }));
+        .Concat(f.arme.SelectMany(g => new[] { g.wurzel, g.oben, g.unten, g.huelse, g.ende, g.finger, g.flatter }).Concat(f.arme.SelectMany(g => g.zeige))).Concat(f.beine.SelectMany(g => new[] { g.wurzel, g.oben, g.unten, g.ende }));
 
     /// Feste Lagen. Jede läuft zwei Sekunden, bis alle Federn ruhen
     public static readonly (string name, Lage l)[] LAGEN =
@@ -110,4 +110,4 @@ static class Los
 }
 
 /// Das Umziehen braucht die Grafikkarte, hier genügt die Hülle
-public class Kleidung { public void Zeige(Mx.Outfit o, string bike) { } public static implicit operator bool(Kleidung k) => k != null; }
+public class Kleidung { public void Zeige(Mx.Outfit o, string bike) { } public void NurSchatten(bool an) { } public static implicit operator bool(Kleidung k) => k != null; }

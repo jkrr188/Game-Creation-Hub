@@ -11,6 +11,9 @@ public class Fahrer : MonoBehaviour
     public class Glied
     {
         public Transform wurzel, oben, unten, huelse, ende, finger;
+        /// Nur Ego-Arme: drei Glieder des Zeigefingers, lose Unterseite des Ärmels
+        public Transform[] zeige;
+        public Transform flatter;
         public float a, b;
         public int s;
         [NonSerialized] public Vector3 knick, ziel;
@@ -23,10 +26,15 @@ public class Fahrer : MonoBehaviour
     public const float ARM_A = .282f, ARM_B = .268f, BEIN_A = .435f, BEIN_B = .430f;
     // ---- Stellwerte der Haltung (Meter, Grad) ----
     const float KNOECHEL = .098f, FUSS = -.055f; // Sohle bis Knöchel, Raste bis Knöchel nach hinten
-    static readonly Vector3 SITZ = new(0, 1.045f, -.32f), STAND = new(0, 1.225f, -.460f), RASTE = new(.185f, .45f, -.10f), GRIFF = new(.325f, 1.165f, .225f);
+    static readonly Vector3 SITZ = new(0, 1.045f, -.32f), STAND = new(0, 1.215f, -.445f), RASTE = new(.185f, .45f, -.10f), GRIFF = new(.325f, 1.165f, .225f);
     /// Oberkörper nach vorn gebeugt (sitzend, stehend) und Ellbogen über der Linie Schulter–Hand: Angriffshaltung, von hinten breit
-    const float BEUGT_SITZ = 26, BEUGT_STAND = 56, ELLE_SITZ = .22f, ELLE_STAND = -.02f, ELLE_HINTEN = -.25f;
+    const float BEUGT_SITZ = 26, BEUGT_STAND = 58, ELLE_SITZ = .22f, ELLE_STAND = .04f, ELLE_HINTEN = -.25f;
     const float BUCKEL = 13, KOPF_FREI = 68, ARM_STRECKT = .955f, KNIE_AUF = .11f, FINGER_ZUG = 24;
+    /// Ego-Hand: Bremshebel (innen, außen) am Lenker, so hoch liegt der Finger darüber, so weit zieht er ihn heran, Krümmung der Fingerspitze in Grad
+    static readonly Vector3 HEBEL_INNEN = new(.238f, 1.150f, .292f), HEBEL_AUSSEN = new(.379f, 1.146f, .284f), HEBEL_ZUG = new(0, -.003f, -.014f);
+    const float HEBEL_AUF = .0153f, KUPPE = 42;
+    /// Ärmel im Fahrtwind: Ausschlag in Metern bei hohem Tempo, Schläge je Sekunde
+    const float FLATTERN = .0055f, FLATTERTAKT = 9;
     /// Knie als Feder: wie viel vom Schlag des Motorrads der Körper verschläft, wie schnell und wie stark gedämpft er zurückkommt
     const float TRAEGE_HOCH = .62f, TRAEGE_VOR = .10f, KNIE_FEDER = 10.5f, KNIE_DAEMPFUNG = .60f;
 
@@ -48,8 +56,13 @@ public class Fahrer : MonoBehaviour
     Feder fall, liege; Vector3 fahrerAlt, hangAchse; float rollAlt, fallVy, fluss, schlag, ruhe, ruheZiel, hang, fallSeite; int art; bool getroffen, ruht;
     Vector3 ortAlt, vAlt, sturzOrt; Quaternion sturzDreh; float zeit, sturzT; bool versteckt, neu = true; Transform bike;
 
-    void Awake() => bike = transform.parent;
-    void Verstecke(bool v) { if (v == versteckt) return; versteckt = v; if (armeEgo) { armeEgo.enabled = v; armeAussen.enabled = !v; } foreach (var r in rumpf) r.shadowCastingMode = v ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On; }
+    void Awake()
+    {
+        bike = transform.parent;
+        versteckt = true;
+        Verstecke(false); // Kopien (Gegner) können mitten in der Ego-Sicht entstanden sein
+    }
+    void Verstecke(bool v) { if (v == versteckt) return; versteckt = v; if (armeEgo) { armeEgo.enabled = v; armeAussen.enabled = !v; } if (kleidung) kleidung.NurSchatten(v); foreach (var r in rumpf) r.shadowCastingMode = v ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On; }
     /// Harte Landung: zusätzlicher Schlag nach unten, über 9 m/s rutschen die Füße kurz von den Rasten
     public void Aufprall(float a) { a = Mathf.Min(a, 14); stoss.v.y -= a * .09f; rumpfW.v.x += a * 9; if (a > 9) spreiz.v.x += 22; }
 
@@ -300,6 +313,9 @@ public class Fahrer : MonoBehaviour
         }
         Halte(g, Lok(gr), inv * Quaternion.LookRotation(-hinten, rauf));
         Finger(g, l, h, dt);
+        if (!ego || !g.flatter) return;
+        Zeigefinger(g, h);
+        Flattern(g, h);
     }
 
     /// Ein Finger liegt immer auf dem Hebel: rechts die Vorderbremse, links die Kupplung (Anfahren, Kurvenausgang, Gasstoß im Flug)
@@ -309,6 +325,33 @@ public class Fahrer : MonoBehaviour
         float zug = g.s > 0 ? h.brems : Mathf.Clamp01(Weich(h.tempo, 5, 1.5f) * .8f + h.dab * h.gas * Weich(h.tempo, 14, 9) * .7f);
         g.zug = neu ? zug : Mathf.Lerp(g.zug, zug, 1 - Mathf.Exp(-16 * dt));
         g.finger.localRotation = Quaternion.Euler(g.zug * FINGER_ZUG, 0, 0);
+    }
+
+    /// Ego-Hand: Der Zeigefinger liegt auf dem Hebel, egal wie das Handgelenk gerade dreht (Zwei-Knochen-IK in der Ebene des Fingers)
+    void Zeigefinger(Glied g, Haltung h)
+    {
+        const float G = Mathf.Rad2Deg;
+        var knoechel = g.zeige[0].localPosition;
+        float a = g.zeige[1].localPosition.z, b = g.zeige[2].localPosition.z;
+        var hebel = Vector3.Lerp(HEBEL_INNEN, HEBEL_AUSSEN, .42f) + HEBEL_ZUG * g.zug + new Vector3(0, HEBEL_AUF, 0);
+        hebel.x *= g.s;
+        var ort = Lokal(h, Motorrad.STEUER + lenkung.localRotation * (hebel - Motorrad.STEUER));
+        var d = Quaternion.Inverse(g.ende.localRotation) * (ort - g.ende.localPosition) - knoechel;
+        float l = Mathf.Clamp(Mathf.Sqrt(d.y * d.y + d.z * d.z), Mathf.Abs(a - b) + .004f, a + b - .0005f), zu = Mathf.Atan2(d.y, d.z);
+        float w1 = zu + Mathf.Acos(Mathf.Clamp((a * a + l * l - b * b) / (2 * a * l), -1, 1));
+        float w2 = Mathf.Atan2(l * Mathf.Sin(zu) - a * Mathf.Sin(w1), l * Mathf.Cos(zu) - a * Mathf.Cos(w1));
+        g.zeige[0].localRotation = Quaternion.Euler(-w1 * G, 0, 0);
+        g.zeige[1].localRotation = Quaternion.Euler(-(w2 - w1) * G, 0, 0);
+        g.zeige[2].localRotation = Quaternion.Euler(KUPPE + g.zug * 12, 0, 0);
+    }
+    /// Die lose Unterseite des Ärmels folgt dem Unterarm und zittert im Fahrtwind
+    void Flattern(Glied g, Haltung h)
+    {
+        float stark = FLATTERN * Weich(h.tempo, 3, 24), t = zeit * FLATTERTAKT;
+        var weg = new Vector3(Rausch(t, 31 + g.s), 0, Rausch(t * 1.3f, 41 + g.s)) * (stark * 2);
+        g.flatter.localRotation = g.unten.localRotation;
+        g.flatter.localPosition = g.unten.localPosition + g.unten.localRotation * weg;
+        g.flatter.localScale = g.unten.localScale;
     }
 
     void Bein(Glied g, Lage l, Haltung h)

@@ -24,6 +24,7 @@ public class Kleidung : MonoBehaviour
     public Bild[] bilder;
     public Zusatz[] zusaetze;
     public Renderer brille;
+    bool nurSchatten;
     public Shader mischer;
 
     static readonly int FARBEN = Shader.PropertyToID("_Farben"), TEILE = Shader.PropertyToID("_Teile"), TON = Shader.PropertyToID("_BaseColor");
@@ -87,6 +88,14 @@ public class Kleidung : MonoBehaviour
             block.SetColor(TON, Hex(glas ? o.glas : o.band ?? b.akzent));
             brille.SetPropertyBlock(block, i);
         }
+    }
+    /// Aus dem Helm gesehen werfen die Extras nur Schatten, wie der Rumpf
+    public void NurSchatten(bool an)
+    {
+        if (an == nurSchatten || zusaetze == null) return;
+        nurSchatten = an;
+        foreach (var z in zusaetze)
+            if (z.o && z.o.TryGetComponent<Renderer>(out var r)) r.shadowCastingMode = an ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
     }
     /// Der Fuhrpark hängt beim Wechsel des Motorrads andere Stoffe an: Dann kommt das Farbbild auch dorthin
     void LateUpdate() { if (outfit != null) Haenge(); }
