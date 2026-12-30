@@ -42,7 +42,7 @@ Dazu einmalig rund 5½ Minuten Einlesen nach dem Zweigwechsel und 24 s für das 
 ## Bildrate
 
 Ego-Sicht, Bot fährt, Stil Realistisch, 60 s, 1920×1080 (das ist js Auflösung), Rennen mit 4 Gegnern, im Freeride ohne.
-**Ohne Fenster und im Entwicklungsbau gemessen**, weil der Laptop benutzt wurde: ohne Anzeige, ohne Synchronisation. Ein Vollbild-Lauf folgt.
+**Ohne Fenster und im Entwicklungsbau gemessen**, weil der Laptop benutzt wurde: ohne Anzeige, ohne Synchronisation. Die Vollbild-Werte stehen darunter.
 
 | Strecke | Mittel | langsamstes 1 % | längstes Bild | schlimmste Stelle |
 |---|---|---|---|---|
@@ -52,7 +52,18 @@ Ego-Sicht, Bot fährt, Stil Realistisch, 60 s, 1920×1080 (das ist js Auflösung
 | Freeride, Große Runde | 94,5 | 48,7 | 32,8 ms | 1075–1100 m: 13,7 ms (73) |
 | Freeride, Trail Wurzelgasse | 99,8 | 51,8 | 23,8 ms | rund 8200 m: 11,1 ms (90) |
 
-Das langsamste 1 % liegt überall bei der Hälfte des Mittels: Es ruckelt also auch dort, wo das Mittel gut aussieht.
+**Im Vollbild** (normales Programm, 2560×1440, mit STP aus gut Full HD hochgerechnet, mit Anzeige, ohne Synchronisation, Ego, 60 s):
+
+| Strecke | Mittel | langsamstes 1 % | längstes Bild | schlimmste Stelle | Grafikkarte |
+|---|---|---|---|---|---|
+| Waldheide | 57,2 | 46,1 | 39,8 ms | 1100–1125 m: 48 Bilder/s | 17,4 ms |
+| Rote Grube | 85,4 | 64,7 | 28,8 ms | 150–175 m: 69 | 11,6 ms |
+| Waldkessel | 85,6 | 70,2 | 28,3 ms | 125–150 m: 73 | 11,6 ms |
+| Freeride, Große Runde | 76,7 | 63,6 | 29,1 ms | 250–275 m: 66 | nicht notiert |
+
+Bei Waldheide, Grube und Waldkessel arbeitet der Hauptfaden 4 ms je Bild und wartet sonst auf die Karte (Grube und Waldkessel knapp 8 ms, Waldheide 13 ms). Der Müllsammler läuft dort im echten Spiel 9- bis 11-mal in 60 s, ohne Fenster war es höchstens einmal. Naheliegend ist die Anzeige, geprüft ist das nicht.
+
+Das langsamste 1 % liegt ohne Fenster überall bei der Hälfte des Mittels: Im Vollbild ist der Abstand kleiner, dort sind die Werte verlässlicher.
 
 ## Was die Zeit frisst
 
@@ -99,7 +110,7 @@ Unter 1 ms oder nicht messbar: SSR, SSAO, Kontaktschatten, Bloom/Körnung/Rand, 
 | Haut des Fahrers | 0,04 | 0,02 | 0,03 | 0,02 | 0,02 |
 | Partikel | 0,01 | 0,01 | 0,01 | 0,01 | 0,01 |
 
-Physik rechnet das Spiel selbst (in den Skripten), Unitys Physik läuft leer. Müllsammler: 0- bis 1-mal in 60 s, rund 300 Byte neuer Müll je Bild an der langsamsten Stelle. Beides ist kein Thema.
+Physik rechnet das Spiel selbst (in den Skripten), Unitys Physik läuft leer. Müllsammler ohne Fenster: 0- bis 1-mal in 60 s, im Vollbild öfter (siehe oben).
 
 ## Bilder
 
@@ -109,7 +120,7 @@ Was darauf auffällt: Boden aus der Nähe weich und ohne echte Tiefe, Spurrillen
 
 ## Offen
 
-- **Vollbild in 2560×1440 und so wie j spielt (1920×1080, mit Synchronisation), je Strecke.** Braucht rund 15 Minuten den Bildschirm, startet erst, wenn der Laptop eine Minute unbenutzt ist.
+- **Vollbild:** Trail Wurzelgasse in 2560×1440 und alle Strecken so, wie j spielt (1920×1080 mit Synchronisation). Abgebrochen, weil der Laptop ausging.
 - **GPU-Zeit je HDRP-Durchgang:** Der Entwicklungsbau kann sie abfragen (`-messenTeile`), ohne Fenster meldet Unity aber nur Nullen. Kommt mit dem Vollbild-Lauf, falls Vulkan sie dort liefert.
 
 ## Noch einmal messen

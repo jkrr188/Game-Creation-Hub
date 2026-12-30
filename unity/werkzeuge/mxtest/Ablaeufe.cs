@@ -385,7 +385,7 @@ static class Ablaeufe
         Pruef(PlayerPrefs.GetString("mx2-karriere") == "" || Gespeichert.Punkte == 0, "-messen: alle sechs Events gemessen, beim Spieler nichts eingetragen");
         Buehne.Starte("-fotos", Path.Combine(Application.persistentDataPath, "bilder"), "-strecke", "wald");
         Bis(() => beendet, 60);
-        Pruef(beendet && Directory.GetFiles(Path.Combine(Application.persistentDataPath, "bilder")).Length == 17, "-fotos auf dem Waldkessel: alle 17 Bilder");
+        Pruef(beendet && Directory.GetFiles(Path.Combine(Application.persistentDataPath, "bilder")).Length == 18, "-fotos auf dem Waldkessel: alle 18 Bilder");
     }
 
     static void ReglerFenster()
