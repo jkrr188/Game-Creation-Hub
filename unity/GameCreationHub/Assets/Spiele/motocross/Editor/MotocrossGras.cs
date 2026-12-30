@@ -129,6 +129,9 @@ public static class MotocrossGras
     static Texture2D Bild(string name, int n, TextureFormat f) => new(n, n, f, false, true) { name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, anisoLevel = 0 };
 
     /// Mittlere Farbe einer Bodenschicht samt Ton (linear). Ändert jemand den Boden, zieht das ferne Gras von selbst mit
+    /// Trockenes Gras hellt der Shader fern noch auf (× 1,42 / 1,14 / 0,92). In der Grube ist alles trocken, also hier herausgerechnet: Sonst standen dort gelbe Flecken mit
+    /// scharfem Umriss auf dem roten Boden. Ein Viertel heller als der Boden bleibt es, mit einem Hauch Stroh
+    static Color FernTrocken(Color b) => new(b.r * 1.25f / 1.42f, b.g * 1.35f / 1.14f, b.b * 1.25f / .92f);
     static Color Mittel(TerrainLayer l)
     {
         string p = AssetDatabase.GetAssetPath(l.diffuseTexture); if (string.IsNullOrEmpty(p) || !System.IO.File.Exists(p)) return new(.18f, .20f, .062f); var b = Stoffe.Pixel(p, out _, out _); double r = 0, g = 0, c = 0; int n = 0;
@@ -178,7 +181,7 @@ public static class MotocrossGras
         var th = Bild("Grashöhe", f, TextureFormat.R16); th.SetPixelData(hoch, 0); th.Apply(false); var ta = Bild("Gras A", karte.n, TextureFormat.RGBA32); ta.SetPixels32(karte.a); ta.Apply(false); var tb = Bild("Gras B", karte.n, TextureFormat.RGBA32); tb.SetPixels32(karte.b); tb.Apply(false); var tc = Bild("Gras C", karte.n, TextureFormat.RG16); tc.SetPixelData(karte.c, 0); tc.Apply(false);
         g.hoehe = Merke(th, datei, ref da); g.maskeA = Merke(ta, datei, ref da); g.maskeB = Merke(tb, datei, ref da); g.maskeC = Merke(tc, datei, ref da); foreach (var t in new[] { th, ta, tb, tc }) Sperre(t); g.feld = new(T.x0, T.z0, T.weit, f); g.hub = new(lo, hi - lo); (g.zahl, g.waechst, g.unten, g.oben) = karte.Felder(T, Gras.KLEIN);
         // Die Ferne läuft in die Farbe der ersten Bodenschicht (Wiese, Moos), der Staub hat die der zweiten (lose Erde)
-        if (grund is { Length: > 1 }) { g.fern = Mittel(grund[0]); g.staub = Mittel(grund[1]); g.staub.a = T.vorlage.kern is Waldkern ? .75f : .65f; } else if (T.vorlage.kern is Grubenkern) { g.staub = new(.42f, .19f, .10f, .75f); g.fern = new(.36f, .19f, .11f); }
+        if (grund is { Length: > 1 }) { g.fern = Mittel(grund[0]); g.staub = Mittel(grund[1]); g.staub.a = T.vorlage.kern is Waldkern ? .75f : .65f; } else if (T.vorlage.kern is Grubenkern) { g.staub = new(.42f, .19f, .10f, .75f); g.fern = AssetDatabase.LoadAssetAtPath<TerrainLayer>(MotocrossBau.Aus + "/grund.terrainlayer") is { } roter ? FernTrocken(Mittel(roter)) : new(.12f, .07f, .05f); }
         int alle = 0; foreach (byte w in g.waechst) alle |= w; g.schichten = SORTEN.Where(s => (alle >> (int)s.art & 1) != 0).SelectMany((s, i) => Schichten(s, 900 + i * 100)).Concat((alle >> (int)Graskarte.Art.Streu) != 0 ? Waldboden() : Enumerable.Empty<Gras.Schicht>()).ToArray();
         Debug.Log($"NATUR Gras: {g.schichten.Length} Netze, {g.schichten.Sum(s => s.netz.vertexCount) / 1000} Tsd. Ecken, {string.Join(", ", g.schichten.Select(s => $"{s.netz.name} {s.netz.GetIndexCount(0) / 3}"))}, {uhr.Elapsed.TotalSeconds:0.0} s");
     }

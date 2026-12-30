@@ -128,7 +128,7 @@ public sealed class Bodenkachel
             float ty = -nx, tl = 1 / Mathf.Sqrt(1 + ty * ty);
             // Lagen: lose Krume, feuchter Grund, Schutt
             float locker = l[q], nass = w[q], stein = Weich(.62f, .88f, Welle(x * .9f + 50, z * .9f + 20) + r.plan.art.schutt * .42f) * r.plan.art.schutt * Weich(.25f, .7f, locker);
-            float lose = Weich(.26f, .74f, locker + (m > 0 ? .42f * Weich(0, 1.1f, m / eng) * (.7f + .6f * Welle(z * .8f, x * .8f)) : 0)), feucht = Weich(.30f, .88f, nass);
+            float lose = Mathf.Clamp01(1.25f * (locker - .14f + (m > 0 ? .42f * Weich(0, 1.1f, m / eng) * (.7f + .6f * Welle(z * .8f, x * .8f)) : 0))), feucht = Weich(.30f, .88f, nass);
             ref var v = ref ecken[e];
             v.x = x - x0; v.y = y; v.z = z - z0; v.u = x; v.v = z; Spur(T, x, z, ref v);
             v.nx = (short)(nx * nl * 32767); v.ny = (short)(nl * 32767); v.nz = (short)(nz * nl * 32767); v.nw = 0;
@@ -256,7 +256,7 @@ public sealed class Bodenkachel
     // ---------- Klumpen und Steinchen ----------
     void Streue(Relief r, float x0, float z0, float kante, float s, int klumpen)
     {
-        int zahl = 0; float schutt = r.plan.art.schutt;
+        int zahl = 0; float schutt = r.plan.art.schutt, brocken = r.plan.art.brocken;
         for (int klasse = 0; klasse < klumpen; klasse++)
         {
             // Große je 40 cm einer, kleine je 20 cm: Feste Plätze in der Welt, so ist in jeder Detailstufe derselbe Klumpen am selben Ort
@@ -267,7 +267,7 @@ public sealed class Bodenkachel
                 int e = j * (n + 1) + i; if (!drin[e] || !drin[e + n + 2] || !drin[e + 1] || !drin[e + n + 1]) continue;
                 float locker = l[(j + 1) * (n + 3) + i + 1], wahl = Zahl(k, 3);
                 // In Gruppen, vor allem auf losem Wulst und Wall. Im festen Rillengrund liegt nichts
-                if (wahl > (locker - .30f) * (locker - .30f) * (klasse == 0 ? 2.4f : 3.2f) * (.35f + 1.3f * Welle(x * .7f, z * .7f)) || locker < .3f) continue;
+                if (wahl > (locker - .30f) * (locker - .30f) * (klasse == 0 ? 2.4f : 3.2f) * brocken * (.35f + 1.3f * Welle(x * .7f, z * .7f)) || locker < .3f) continue;
                 if (++zahl > KLUMPEN) return;
                 fx -= i; fz -= j; float y = (ecken[e].y * (1 - fx) + ecken[e + 1].y * fx) * (1 - fz) + (ecken[e + n + 1].y * (1 - fx) + ecken[e + n + 2].y * fx) * fz;
                 float t = Zahl(k, 4); t *= t * t; float g = klasse == 0 ? Mathf.Lerp(GROSS_VON, GROSS_BIS, t) : Mathf.Lerp(KLEIN_VON, KLEIN_BIS, t);
