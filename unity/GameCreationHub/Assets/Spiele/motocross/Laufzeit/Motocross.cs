@@ -671,7 +671,7 @@ public partial class Motocross : MonoBehaviour
         ruettel = Mathf.Max(0, ruettel - dt * 4);
         if (UnityEngine.InputSystem.Gamepad.current is not { } p || bot != null) return;
         bool faehrt = menue.seite == Menue.Seite.Keine;
-        float schlag = Mathf.Clamp01(ruettel + (b.boden ? b.schlupf * .5f : 0)), fein = b.boden ? .04f + .10f * Mathf.Clamp01(b.tempo / 30) * b.gas : 0;
+        float schlag = Mathf.Clamp01(ruettel + b.handTief + (b.boden ? b.schlupf * .3f : 0)), fein = b.handFein; // Räder und Federung: FahrwerkRaeder.Haende
         Fuehle(ref schlag, ref fein);
         p.SetMotorSpeeds(faehrt ? schlag : 0, faehrt ? fein : 0);
     }
