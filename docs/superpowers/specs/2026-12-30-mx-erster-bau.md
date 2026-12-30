@@ -17,6 +17,28 @@ Im Fenster in 2560×1440 ist noch nicht gemessen. Ohne Fenster liefert Unity kei
 Ziel: 90 im Mittel, 60 beim langsamsten 1 %, kein Bild über 40 ms, höchstens 6,5 GB Grafikspeicher. Belegt sind auf der Karte rund 2,65 GB.
 Unter dem Ziel liegen noch Waldheide (beide Werte knapp) und Waldkessel (nur das langsamste 1 %).
 
+## Runde 3 und 4 (nach Schattentakt, Kleinschatten und Filmkurve)
+Runde 4 in 2560×1440 ohne Fenster, Güte „Ausgewogen“ fest (rechnet mit 67 % der Kantenlänge), 60 s, vier Gegner (Freeride ohne):
+
+| Strecke | Mittel | langsamstes 1 % | längstes Bild | Grafikspeicher |
+|---|---|---|---|---|
+| Waldheide | 89,2 | 62,5 | 21,6 ms | 3,0 GB |
+| Waldkessel | 102,3 | 69,0 | 19,9 ms | 3,0 GB |
+| Rote Grube | 119,1 | 78,2 | 17,5 ms | 2,9 GB |
+| Freeride | 104,6 | 76,3 | 19,4 ms | 3,0 GB |
+
+Runde 3 in 1920×1080, Güte „Schön“ fest. Nicht direkt mit der ersten Tabelle vergleichbar, dort lief die Güte von selbst mit („Ausgewogen“):
+
+| Strecke | Mittel | langsamstes 1 % | längstes Bild | ohne Schattentakt und Kleinschatten |
+|---|---|---|---|---|
+| Waldheide | 94,1 | 66,6 | 20,9 ms | 88,3 / 61,0 / 21,3 ms |
+| Waldkessel | 97,7 | 67,6 | 22,5 ms | 94,3 / 65,3 / 21,5 ms |
+
+Zwei fast gleiche Läufe lagen in Runde 1 rund 5 bis 6 Bilder/s auseinander (Heide 88,8 und 83,7, Wald 90,2 und 84,1). Die Unterschiede in der letzten Spalte sind also nicht sicher.
+Schattentakt flackert nicht messbar: 24 Bilder hintereinander, mittlere Änderung mit/ohne 16,74 / 16,82 (Heide) und 20,33 / 20,78 (Wald).
+
+Helligkeit im Bild „strecke“ (0 bis 255, Runde 4): 1 % / 50 % / 99 % / reines Weiß. Heide 13 / 95 / 250 / 1,1 % (Runde 2: 7,9 % Weiß), Wald 31 / 94 / 245 / 0 %, Grube 36 / 137 / 233 / 0 %, Freeride 23 / 122 / 193 / 0 %.
+
 ## Was an der langsamsten Stelle kostet (ms weniger, wenn der Teil fehlt)
 | | Heide 1000 m | Freeride 1100 m | Grube 625 m | Waldkessel 775 m |
 |---|---|---|---|---|

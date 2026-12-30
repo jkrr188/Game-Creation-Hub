@@ -265,6 +265,7 @@ public partial class Motocross
     void Pruef(string name, bool ok, float wert) => befund.Add(FormattableString.Invariant($"PROBE {(ok ? "ok" : "FEHLER")} {name}: {wert:0.0}"));
     static IEnumerator Bild(string datei)
     {
+        if (Application.isBatchMode) { yield return new WaitForSeconds(.4f); yield break; } // ohne Fenster gibt es keinen Bildschirm zum Fotografieren, das Spiel stürzte dabei ab
         yield return new WaitForEndOfFrame();
         ScreenCapture.CaptureScreenshot(Path.GetFullPath(datei));
         yield return new WaitForSeconds(.4f);
@@ -274,6 +275,7 @@ public partial class Motocross
 
     IEnumerator Probe(string datei)
     {
+        if (Application.isBatchMode) kamera.gameObject.AddComponent<Handbild>();
         Geraete();
         yield return new WaitForSeconds(11);
         yield return Bild(datei);
