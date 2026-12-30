@@ -29,15 +29,17 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #if defined(MX_FERN) && SHADERPASS != SHADERPASS_GBUFFER && defined(VARYINGS_NEED_POSITION_WS)
     // Ferne Bäume sind drei gekreuzte Karten. Nur die zugewandte ist zu sehen, die anderen lösen sich auf: Sonst sieht man das Kreuz
     float3 flach = cross(ddx(input.positionRWS), ddy(input.positionRWS));
-    float zu = abs(dot(flach * rsqrt(max(dot(flach, flach), 1e-20)), V));
+    // Nur die Richtung in der Ebene zählt: Von unten oder oben gesehen lösten sich sonst alle drei Karten halb auf
+    float zu = abs(dot(flach.xz * rsqrt(max(dot(flach.xz, flach.xz), 1e-20)), V.xz * rsqrt(max(dot(V.xz, V.xz), 1e-6))));
     clip(smoothstep(.45, .82, zu) - InterleavedGradientNoise(posInput.positionSS + .5, 0) - .001);
 #endif
 #ifdef VARYINGS_NEED_COLOR
     mxTon = input.color.rgb;
 #endif
     MxLitOberflaeche(input, V, posInput, surfaceData, builtinData);
-#if defined(MX_FERN) || defined(MX_WALD)
-    // Flache Karten haben keinen Glanz: Gegen die Sonne würde HDRP sonst jede streifend beschienene Karte weiß malen
+#if defined(_ALPHATEST_ON) && !defined(MX_GRAS)
+    // Karten mit Blättern und Nadeln haben fast keinen Glanz: Gegen die Sonne malt HDRP sonst jede streifend beschienene Karte weiß.
+    // Nur ohne Durchlicht: Mit Durchlicht rechnet HDRP den Glanz am Rand immer voll, dort steht keine Glanzfarbe im Puffer
     surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
     surfaceData.specularColor = .001;
     surfaceData.metallic = 0;

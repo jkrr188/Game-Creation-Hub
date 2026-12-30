@@ -44,6 +44,9 @@ public static class MotocrossEnduro
         }
         /// Punkt auf dem gezeichneten Boden
         public Vector3 Boden(float q, float u) { var p = mitte + quer * q + vorn * (u - lang / 2); p.y = T.Sicht(p.x, p.z); return p; }
+        /// Wie Boden, aber mit den Spurrillen: Dünnes wie Wurzeln hinge sonst frei über den Rinnen
+        public Vector3 Rille(float q, float u) { var p = Boden(q, u); p.y += (relief ??= new Relief(T)).Hoehe(p.x, p.z); return p; }
+        Relief relief;
     }
     static float Weich(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
 
@@ -136,12 +139,12 @@ public static class MotocrossEnduro
     /// Eine Wurzel von a nach b (x = quer, y = längs), vorn dick, hinten dünn. Gibt ihren Verlauf zurück, damit Seitentriebe daran ansetzen
     static List<Vector2> Wurzel(Netz N, Rahmen R, Vector2 a, Vector2 b, float dick, int keim)
     {
-        var weg = new List<Vector2>(); var p = new List<Vector3>(); var r = new List<float>(); float l = Mathf.Max(.2f, (b - a).magnitude); var senk = new Vector2(a.y - b.y, b.x - a.x) / l; int n = Mathf.Max(4, Mathf.CeilToInt(l / .2f));
+        var weg = new List<Vector2>(); var p = new List<Vector3>(); var r = new List<float>(); float l = Mathf.Max(.2f, (b - a).magnitude); var senk = new Vector2(a.y - b.y, b.x - a.x) / l; int n = Mathf.Max(4, Mathf.CeilToInt(l / .13f));
         for (int i = 0; i <= n; i++)
         {
             float t = i / (float)n, s = t * l, d = dick * (1 - .72f * Mathf.Pow(t, 1.4f)); var q = a + (b - a) * t + senk * (Weich(0, .6f, s) * ((Bewuchs.Rausch(s * .6f + keim * 3.7f, keim * 1.3f, 611) - .5f) * 1.1f + (Bewuchs.Rausch(s * 2.1f, keim * 2.1f, 612) - .5f) * .26f));
             float taucht = Weich(.25f, .55f, Bewuchs.Rausch(s * .9f + 11, keim * .77f, 613)), ende = Weich(0, .45f, s) * Weich(0, .45f, l - s), oben = Mathf.Lerp(-.5f * d, Mathf.Min(WURZEL_HOCH, d * .95f) * (.35f + .65f * taucht), ende);
-            var o = R.Boden(q.x, q.y); o.y += oben - d * 1.06f; weg.Add(q); p.Add(o); r.Add(d);
+            var o = R.Rille(q.x, q.y); o.y += oben - d * 1.06f; weg.Add(q); p.Add(o); r.Add(d);
         }
         Rohr(N, WURZEL, p, r, dick > .05f ? 9 : 6, keim * .61f, .11f, 2); return weg;
     }
