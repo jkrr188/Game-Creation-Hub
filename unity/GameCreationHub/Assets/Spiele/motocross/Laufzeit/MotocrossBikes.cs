@@ -1,41 +1,78 @@
 using Mx;
 using UnityEngine;
 
-/// Was man vom gewählten Bike sieht und hört: Modell, Klang, Rauch und die Garage. Die Auswahl selbst steht in Motocross.cs und Menue.cs
+/// Was man vom gewählten Bike sieht und hört: Modell, Teile, Outfit, Klang, Rauch und die Werkstatt. Die Auswahl selbst steht in Motocross.cs und MenueWerkstatt.cs
 public partial class Motocross
 {
+    /// Die Werkstatt steht im Fahrerlager vor einem Zelt (Stellplatz.cs). false = am Start wie früher
+    const bool IM_LAGER = true;
+
     Fuhrpark fuhrpark;
     Bike garageBike;
+    Outfit garageOutfit;
+    string garageTeile;
     Lage garageLage;
-    bool garageOffen;
+    bool garageOffen, garageFahrer;
     float garageZeit, garageDreh;
 
-    partial void ZeigeBike(Bike x)
+    partial void ZeigeBike(Bike x, Aufbau a)
     {
         if (!fuhrpark) fuhrpark = rad.GetComponent<Fuhrpark>();
-        if (fuhrpark) fuhrpark.Setze(x.id);
+        if (fuhrpark) fuhrpark.Setze(x.id, a);
         if (rad.TryGetComponent<Stil.Lichtbahn>(out var bahn)) bahn.Faerbe(Feld.Farbe(x.farbe), Feld.Farbe(x.akzent));
         klang.Setze(x.motor, x.hubraum);
+        auspuffLaut = a.Hol(Steck.Auspuff).id switch { "titan" => 1.2f, "leise" => .6f, _ => 1 };
+        // Das Werksoutfit trägt die Farben des Bikes
+        if (gezeigtesOutfit != null) fahrer.Kleide(gezeigtesOutfit, x.id);
+        gezeigtesBike = x;
+    }
+    Outfit gezeigtesOutfit;
+    Bike gezeigtesBike;
+    partial void ZeigeOutfit(Outfit o)
+    {
+        gezeigtesOutfit = o;
+        fahrer.Kleide(o, (gezeigtesBike ?? bike).id);
     }
 
-    /// Das Bike steht aufgebockt am Start, ohne Fahrer. Beim Wechseln gibt jemand zweimal kurz Gas
-    partial void ZeigeGarage(Bike x, float dt)
+    /// Das Bike steht aufgebockt im Fahrerlager. Nach dem Wechseln und Einbauen gibt jemand zweimal kurz Gas.
+    /// Im Reiter Outfit sitzt der Fahrer drauf
+    partial void ZeigeGarage(float dt)
     {
-        if (!garageOffen)
+        var x = menue.vorschau;
+        var a = menue.Gezeigt;
+        bool neu = !garageOffen, mitFahrer = menue.Blickt == Mx.Blick.Fahrer;
+        if (neu)
         {
             garageOffen = true;
             garageBike = null;
-            garageLage = Lage.Von(new Fahrwerk(T, werte));
-            fahrer.gameObject.SetActive(false);
-            if (fuhrpark) fuhrpark.Aufbocken(true);
+            garageOutfit = null;
+            garageLage = GarageLage();
+            einbau = false;
+            Guete.Schnitt(); // die Kamera springt ins Fahrerlager, da fällt eine andere Bildgüte nicht auf
         }
-        if (garageBike != x)
+        if (neu || mitFahrer != garageFahrer)
+        {
+            garageFahrer = mitFahrer;
+            fahrer.gameObject.SetActive(mitFahrer);
+            if (fuhrpark) fuhrpark.Aufbocken(!mitFahrer);
+        }
+        string teile = string.Join(",", a.teile);
+        bool anderes = garageBike != x;
+        if (anderes || teile != garageTeile)
         {
             garageBike = x;
-            ZeigeBike(x);
+            garageTeile = teile;
+            ZeigeBike(x, a);
+        }
+        if (anderes || einbau)
+        {
+            einbau = false;
             garageZeit = 0;
             garageDreh = .19f;
         }
+        var o = menue.GezeigtesOutfit;
+        if (o != garageOutfit) ZeigeOutfit(garageOutfit = o);
+
         garageZeit += dt;
         bool auf = garageZeit is > .35f and < .62f or > 1.05f and < 1.5f;
         garageDreh += ((auf ? .95f : .19f) - garageDreh) * (1 - Mathf.Exp(-dt * (auf ? 7 : 4)));
@@ -44,18 +81,40 @@ public partial class Motocross
         klang.tempo = klang.schlupf = klang.whip = klang.innen = 0;
         klang.boden = true;
         klang.schaltet = false;
-        klang.laut = .42f * Mathf.Clamp01(3.4f - garageZeit);
+        klang.laut = .42f * auspuffLaut * Mathf.Clamp01(3.4f - garageZeit);
         rad.Zeige(garageLage, dt);
-        kam.Garage(garageLage, dt);
+        if (mitFahrer)
+        {
+            fahrer.ego = false;
+            fahrer.Zeige(garageLage, dt);
+        }
+        // Mit der Maus gezogen gilt sofort, der Stick dreht mit bis zu 130 Grad je Sekunde
+        float ziehen = menue.gezogen - Eingabe.Drehen * 130 * dt;
+        menue.gezogen = 0;
+        kam.Garage(garageLage, menue.Blickt, ziehen, Menue.FreiMitte, Menue.FreiBreite, dt, neu);
         Rauch(auf ? 1 : .15f, garageZeit < 3);
     }
     partial void VerlasseGarage()
     {
         garageOffen = false;
+        garageOutfit = null;
         klang.laut = 0;
+        Guete.Schnitt();
         fahrer.gameObject.SetActive(true);
         if (fuhrpark) fuhrpark.Aufbocken(false);
         Rauch(0, false);
+    }
+
+    /// Im Freeride-Park gibt es kein Fahrerlager: Dort steht das Bike am Start neben den geparkten Bikes
+    Lage GarageLage()
+    {
+        var l = Lage.Von(new Fahrwerk(T, werte));
+        if (!IM_LAGER || Stellplatz.Suche(T, b.baeume) is not { } s) return l;
+        l.ort = s.ort;
+        l.yaw = s.yaw;
+        l.neig = s.neig;
+        l.kipp = s.kipp;
+        return l;
     }
 
     /// Zweitakter verbrennen Öl mit: beim Gasgeben unten herum am dichtesten

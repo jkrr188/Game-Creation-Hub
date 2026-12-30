@@ -229,8 +229,6 @@ public static class MotocrossFahrer
             var schild = Stoffe.Lit($"gegner_{c.nummer}_schild", new Stoffe.Satz { farbe = Eigen("nummer") }, 1, Color.white, 0, .55f);
             return new Rivalenstoffe.Satz { nummer = c.nummer, neu = neu.ToArray(), schild = schild };
         }).ToArray();
-        (s.schildVorn, s.ortVorn) = Schild(r, "lenkung", true);
-        (s.schildSeite, s.ortSeite) = Schild(r, "rahmen", false);
     }
     static Material Kopie(string n, string von)
     {
@@ -238,37 +236,5 @@ public static class MotocrossFahrer
         x.CopyPropertiesFromMaterial(Stoffe.Hol(von));
         x.enableInstancing = true;
         return x;
-    }
-
-    /// Schneidet die weißen Schildflächen aus dem Motorrad aus und hebt sie 3 mm an. So folgt die Startnummer genau der Form
-    static (Mesh, Transform) Schild(Motorrad r, string teil, bool vorn)
-    {
-        var f = r.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(x => x.name == teil);
-        int unter = f ? Array.FindIndex(f.GetComponent<MeshRenderer>().sharedMaterials, m => m && m.name == "weiss") : -1;
-        if (unter < 0) { Debug.LogWarning("FELD kein Schild gefunden an " + teil); return (null, null); }
-        var p = f.sharedMesh.vertices;
-        var n = f.sharedMesh.normals;
-        var d = f.sharedMesh.GetTriangles(unter);
-        List<Vector3> v = new(), no = new();
-        List<Vector2> u = new();
-        var t = new List<int>();
-        for (int i = 0; i < d.Length; i += 3)
-        {
-            var N = (n[d[i]] + n[d[i + 1]] + n[d[i + 2]]).normalized;
-            var m = (p[d[i]] + p[d[i + 1]] + p[d[i + 2]]) / 3;
-            if (vorn ? N.z < .3f : Mathf.Abs(N.x) < .6f || N.x * m.x < 0) continue;
-            for (int k = 0; k < 3; k++)
-            {
-                var q = p[d[i + k]];
-                t.Add(v.Count);
-                v.Add(q + N * .003f);
-                no.Add(n[d[i + k]]);
-                u.Add(vorn ? new(.5f - (q.x - .012f) / .24f, (q.y - 1.05f) / .24f + .5f) : new((q.z + .56f) * Mathf.Sign(m.x) / .27f + .5f, (q.y - .81f) / .27f + .5f));
-            }
-        }
-        var g = new Mesh { name = "Startnummer " + teil };
-        g.SetVertices(v); g.SetNormals(no); g.SetUVs(0, u); g.SetTriangles(t, 0);
-        g.RecalculateTangents(); g.RecalculateBounds(); g.UploadMeshData(false);
-        return (MotocrossBau.Lege(g), f.transform);
     }
 }
