@@ -2,32 +2,50 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// Grobe, geschlossene Form eines Baums nur für seinen Schatten: übereinander hängende gezackte Röcke und ein dreikantiger Stamm, zusammen gut hundert Dreiecke.
+/// Form eines Baums nur für seinen Schatten: jeder Zweigbüschel ein unregelmäßiges Dreieck, dazu ein dreikantiger Stamm. Dazwischen fällt Licht durch, der Schatten wird gefiedert.
+/// Früher waren es übereinander hängende geschlossene Röcke. Bei 15 Grad Sonne ist ein Schatten viermal so lang wie hoch, da sah man jede Rockkante als meterlangen schwarzen Keil.
 /// Kein ausgeschnittenes Bild: Die Schattenkarte muss dafür keinen einzigen Zweig nachschlagen. Reine Rechnung, Editor/MotocrossNatur.cs macht daraus Netze
 public static class Schattennetz
 {
-    const float ENG = .80f, KERBE = .52f; // schmaler als der Baum, damit die Zweigspitzen Licht behalten; so tief sind die Kerben zwischen den Zacken
+    const float ENG = .86f;   // die Ecken der Zweigbilder sind durchsichtig, der sichtbare Baum ist schmaler
+    const float HOEHE = 1.7f; // Büschel trennen sich eher in der Höhe als in der Breite: Die tiefe Sonne zieht jeden Höhenunterschied in die Länge
 
-    /// punkte = Ecken der Zweige (Fuß auf 0, Y oben) · lagen = Röcke übereinander · zacken = Spitzen je Rock · stamm = Halbmesser am Fuß
-    public static (Vector3[] ecken, int[] drei) Rechne(IReadOnlyList<Vector3> punkte, int lagen, int zacken, float stamm)
+    /// punkte = Ecken der Zweige (Fuß auf 0, Y oben) · zahl = Dreiecke für die Zweige · fuelle = wie weit ein Dreieck über seinen Büschel reicht · kern = Dicke des dunklen Inneren (0 = lichte Kiefer, .6 = dichte Fichte) · stamm = Halbmesser am Fuß
+    public static (Vector3[] ecken, int[] drei) Rechne(IReadOnlyList<Vector3> punkte, int zahl, float fuelle, float kern, float stamm)
     {
         var v = new List<Vector3>(); var d = new List<int>(); float hoch = 0; foreach (var p in punkte) hoch = Mathf.Max(hoch, p.y); if (hoch <= 0) return (v.ToArray(), d.ToArray());
-        var je = new List<Vector3>[lagen]; for (int i = 0; i < lagen; i++) je[i] = new(); foreach (var p in punkte) je[Mathf.Clamp((int)(p.y / hoch * lagen), 0, lagen - 1)].Add(p);
-        float dicke = hoch / lagen; int voll = 0; foreach (var l in je) voll += l.Count; float krone = hoch; var mitteUnten = Vector3.zero; bool erste = true;
-        for (int i = 0; i < lagen; i++)
+        uint z = 2463534242; float Z() { z ^= z << 13; z ^= z >> 17; z ^= z << 5; return (z & 0xffffff) / 16777216f; }
+        // Büschel: Punkte der Zweige um gut verteilte Mitten sammeln (erst die jeweils fernste Stelle, dann achtmal nachrücken)
+        int n = punkte.Count; zahl = Mathf.Min(zahl, Mathf.Max(1, n / 3)); var mitte = new Vector3[zahl]; var wem = new int[n]; var weg = new float[n]; for (int i = 0; i < n; i++) weg[i] = 1e9f; int naechster = 0;
+        static float Weit(Vector3 a, Vector3 b) { float x = a.x - b.x, y = (a.y - b.y) * HOEHE, w = a.z - b.z; return x * x + y * y + w * w; }
+        for (int k = 0; k < zahl; k++) { mitte[k] = punkte[naechster]; float fern = -1; for (int i = 0; i < n; i++) { weg[i] = Mathf.Min(weg[i], Weit(punkte[i], mitte[k])); float w = weg[i] * (.4f + .6f * Z()); if (w > fern) { fern = w; naechster = i; } } }
+        for (int lauf = 0; lauf < 8; lauf++)
         {
-            var l = je[i]; if (l.Count < Mathf.Max(6, voll / lagen / 14)) continue; float mx = 0, mz = 0; foreach (var p in l) { mx += p.x; mz += p.z; } mx /= l.Count; mz /= l.Count;
-            var alle = new List<float>(l.Count); foreach (var p in l) alle.Add(Weg(p)); alle.Sort(); float Weg(Vector3 p) => Mathf.Sqrt((p.x - mx) * (p.x - mx) + (p.z - mz) * (p.z - mz));
-            float mittel = alle[(int)(alle.Count * .86f)]; if (mittel < Mathf.Max(.12f, hoch * .018f)) continue; // nur Stamm
-            // Je Zacke die Weite der Zweige in ihrer Richtung
-            var weit = new float[zacken]; for (int k = 0; k < zacken; k++) { var q = new List<float>(); foreach (var p in l) if (Mathf.Abs(Dreh(Mathf.Atan2(p.z - mz, p.x - mx) - Winkel(k, i))) < Mathf.PI / zacken) q.Add(Weg(p)); q.Sort(); weit[k] = q.Count < 4 ? mittel * .7f : Mathf.Lerp(mittel, q[(int)(q.Count * .90f)], .7f); }
-            float Winkel(int k, int lage) => (k + (lage % 2) * .5f) * 2 * Mathf.PI / zacken; static float Dreh(float w) => Mathf.Atan2(Mathf.Sin(w), Mathf.Cos(w));
-            float unten = i * dicke + .10f * dicke, oben = Mathf.Min(hoch, unten + dicke * 1.45f); int ab = v.Count; v.Add(new(mx, oben, mz));
-            for (int k = 0; k < zacken * 2; k++) { bool spitze = k % 2 == 0; float w = Winkel(0, i) + k * Mathf.PI / zacken, r = ENG * (spitze ? weit[k / 2] : KERBE * .5f * (weit[k / 2] + weit[(k / 2 + 1) % zacken])); v.Add(new(mx + Mathf.Cos(w) * r, unten + (spitze ? 0 : .30f * dicke), mz + Mathf.Sin(w) * r)); }
-            for (int k = 0; k < zacken * 2; k++) { d.Add(ab); d.Add(ab + 1 + (k + 1) % (zacken * 2)); d.Add(ab + 1 + k); }
-            if (erste) { erste = false; krone = Mathf.Lerp(unten, oben, .7f); mitteUnten = new(mx, 0, mz); }
+            for (int i = 0; i < n; i++) { float nah = 1e9f; for (int k = 0; k < zahl; k++) { float w = Weit(punkte[i], mitte[k]); if (w < nah) { nah = w; wem[i] = k; } } }
+            var summe = new Vector3[zahl]; var je = new int[zahl]; for (int i = 0; i < n; i++) { summe[wem[i]] += punkte[i]; je[wem[i]]++; } for (int k = 0; k < zahl; k++) if (je[k] > 0) mitte[k] = summe[k] * (1f / je[k]);
         }
-        int s = v.Count; for (int k = 0; k < 3; k++) { float w = k * 2 * Mathf.PI / 3; var a = new Vector3(Mathf.Cos(w), 0, Mathf.Sin(w)); v.Add(a * stamm - Vector3.up * .3f); v.Add(mitteUnten + a * (stamm * .7f) + Vector3.up * krone); }
+        float krone = hoch * .9f; for (int k = 0; k < zahl; k++)
+        {
+            // Hauptrichtungen des Büschels: die längste und die zweitlängste spannen das Dreieck auf, die Spitze zeigt vom Stamm weg
+            float xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0; int m = 0; for (int i = 0; i < n; i++) if (wem[i] == k) { var q = punkte[i] - mitte[k]; xx += q.x * q.x; yy += q.y * q.y; zz += q.z * q.z; xy += q.x * q.y; xz += q.x * q.z; yz += q.y * q.z; m++; } if (m < 2) continue;
+            Vector3 Mal(Vector3 a) => new(xx * a.x + xy * a.y + xz * a.z, xy * a.x + yy * a.y + yz * a.z, xz * a.x + yz * a.y + zz * a.z); static float Punkt(Vector3 a, Vector3 b) => a.x * b.x + a.y * b.y + a.z * b.z; static float Lang(Vector3 a) => Mathf.Sqrt(Punkt(a, a));
+            Vector3 Achse(Vector3 a, Vector3 ohne) { for (int r = 0; r < 14; r++) { a -= ohne * Punkt(a, ohne); float l = Lang(a); if (l < 1e-9f) return new Vector3(0, 0, 0); a = Mal(a * (1 / l)); } a -= ohne * Punkt(a, ohne); float e = Lang(a); return e < 1e-9f ? new Vector3(0, 0, 0) : a * (1 / e); }
+            var laengs = Achse(new Vector3(.61f, .37f, .53f), new Vector3(0, 0, 0)); var quer = Achse(new Vector3(-.43f, .77f, .21f), laengs); float s1 = Mathf.Sqrt(Punkt(laengs, Mal(laengs)) / m), s2 = Mathf.Max(.35f * s1, Mathf.Sqrt(Mathf.Max(0, Punkt(quer, Mal(quer)) / m)));
+            if (laengs.x * mitte[k].x + laengs.z * mitte[k].z < 0) laengs = laengs * -1; float a1 = fuelle * s1, a2 = fuelle * s2; int ab = v.Count; var hier = new Vector3(mitte[k].x * ENG, mitte[k].y, mitte[k].z * ENG);
+            v.Add(hier + laengs * (a1 * (1.4f + .6f * Z())) + quer * (a2 * (Z() - .5f))); v.Add(hier - laengs * (a1 * (.6f + .7f * Z())) + quer * (a2 * (1.0f + .6f * Z()))); v.Add(hier - laengs * (a1 * (.6f + .7f * Z())) - quer * (a2 * (1.0f + .6f * Z()))); d.Add(ab); d.Add(ab + 1); d.Add(ab + 2);
+        }
+        // Inneres der Krone: eine schmale unregelmäßige Säule, deren Rand die Zweige verdecken
+        if (kern > 0)
+        {
+            int ringe = zahl > 90 ? 6 : 4, seiten = zahl > 90 ? 4 : 3; float unten = hoch; foreach (var p in punkte) unten = Mathf.Min(unten, p.y); unten = Mathf.Max(unten, hoch * .03f); int ab = v.Count;
+            for (int j = 0; j <= ringe; j++)
+            {
+                float y = Mathf.Lerp(unten, hoch, j / (float)ringe), band = (hoch - unten) / ringe * .6f, sx = 0, sz = 0, sr = 0; int m = 0; foreach (var p in punkte) if (Mathf.Abs(p.y - y) < band) { sx += p.x; sz += p.z; sr += Mathf.Sqrt(p.x * p.x + p.z * p.z); m++; }
+                if (m > 0) { sx /= m; sz /= m; sr /= m; } float r = j == ringe ? .02f : kern * sr * (j == 0 ? .6f : 1); for (int k = 0; k < seiten; k++) { float w = (k + .5f * (j % 2) + .4f * Z()) * 2 * Mathf.PI / seiten, g = r * (.7f + .6f * Z()); v.Add(new(sx * .5f + Mathf.Cos(w) * g, y + band * .5f * (Z() - .5f), sz * .5f + Mathf.Sin(w) * g)); }
+            }
+            for (int j = 0; j < ringe; j++) for (int k = 0; k < seiten; k++) { int a = ab + j * seiten + k, b = ab + j * seiten + (k + 1) % seiten; d.AddRange(new[] { a, a + seiten, b, b, a + seiten, b + seiten }); }
+        }
+        int s = v.Count; for (int k = 0; k < 3; k++) { float w = k * 2 * Mathf.PI / 3; var a = new Vector3(Mathf.Cos(w), 0, Mathf.Sin(w)); v.Add(a * (stamm * .75f) - Vector3.up * .3f); v.Add(a * (stamm * .3f) + Vector3.up * krone); }
         for (int k = 0; k < 3; k++) { int a = s + k * 2, b = s + (k + 1) % 3 * 2; d.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1 }); }
         return (v.ToArray(), d.ToArray());
     }

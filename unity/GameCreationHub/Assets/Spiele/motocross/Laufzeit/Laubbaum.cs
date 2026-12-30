@@ -15,6 +15,7 @@ public sealed class Laubbaum
         new() { name = "ahorn", saat = 11, staemme = 1, aeste = 17, zweige = 1750, hoch = 14, breit = 10.5f, frei = .18f, steil = .30f, stamm = .26f, bild = 1.05f },
         new() { name = "esche", saat = 23, staemme = 1, aeste = 22, zweige = 1250, hoch = 15.5f, breit = 6.6f, frei = .22f, steil = .55f, stamm = .15f, bild = .85f, hell = 1 },
         new() { name = "hasel", saat = 37, staemme = 6, aeste = 5, zweige = 330, hoch = 2.1f, breit = 2.4f, frei = .06f, steil = .75f, stamm = .032f, bild = .62f, hell = 1 },
+        new() { name = "strauch", saat = 53, staemme = 8, aeste = 4, zweige = 210, hoch = 1.35f, breit = 2.1f, frei = .05f, steil = .55f, stamm = .022f, bild = .46f, hell = 1 },
     };
     /// Büschel, Größe der Bilder und Seiten der Äste je Detailstufe
     static readonly (float zahl, float gross, int seiten, int feinst)[] STUFEN = { (1, 1, 7, 2), (.46f, 1.42f, 5, 1), (.17f, 2.15f, 4, 0) };
