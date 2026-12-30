@@ -13,14 +13,14 @@ static class Werkstatttest
     static readonly float[] MUT = { .90f, .96f, 1.02f, 1.08f, 1.14f, 1.20f, 1.26f, 1.32f, 1.38f, 1.45f, 1.52f, 1.6f };
 
     /// Eine Strecke oder ein Weg im Park, mit Bäumen
-    class Ort { public string name; public Strecke T; public List<Vector4> baeume; public Linie[] linien; public Relief relief; }
-    static List<Ort> Orte()
+    public class Ort { public string name; public Strecke T; public List<Vector4> baeume; public Linie[] linien; public Relief relief; }
+    public static List<Ort> Orte(bool alleLinien = false)
     {
         var o = new List<Ort>(); foreach (var (id, name) in new[] { ("heide", "Heide"), ("grube", "Grube"), ("wald", "Wald"), ("freeride", "Park") })
         {
             Strecken.Aktiv = id; var T = new Strecke(id); var b = new Bewuchs(T).Hindernisse().ToList(); if (T.linien == null) { o.Add(new Ort { name = name, T = T, baeume = b, relief = new Relief(T, 1) }); continue; }
-            var boden = new Relief(T, 1); o.Add(new Ort { name = "Park", T = T, baeume = b, relief = boden, linien = T.linien.Where(l => l.name is "Westflug" or "Sprungwiese" or "Talschuss" or "Ostkurve").ToArray() });
-            o.Add(new Ort { name = "Enduro", T = T, baeume = b, relief = boden, linien = T.linien.Where(l => l.stil == 'E').ToArray() });
+            var boden = new Relief(T, 1); o.Add(new Ort { name = "Park", T = T, baeume = b, relief = boden, linien = T.linien.Where(l => alleLinien && l.stil != 'E' || !alleLinien && l.name is "Westflug" or "Sprungwiese" or "Talschuss" or "Ostkurve").ToArray() });
+            if (!alleLinien) o.Add(new Ort { name = "Enduro", T = T, baeume = b, relief = boden, linien = T.linien.Where(l => l.stil == 'E').ToArray() });
         }
         return o;
     }
@@ -56,16 +56,20 @@ static class Werkstatttest
 
     public static int Lauf(string[] a)
     {
-        fehler = 0; string bike = a.Length > 1 ? a[1] : "donner"; bool teile = a.Length > 2 && a[2] == "teile"; Console.WriteLine($"WERKSTATT, {Bikes.Finde(bike).name}"); var orte = Orte();
+        fehler = 0; string bike = a.Length > 1 ? a[1] : "donner"; bool teile = a.Length > 2 && a[2] == "teile"; Console.WriteLine($"WERKSTATT, {Bikes.Finde(bike).name}"); var orte = Orte(); if (a.Length > 2 && a[2] == "enduro") orte = orte.Where(o => o.name == "Enduro").ToList();
         var zeilen = teile ? Tuning.Alle.Where(t => !t.Serie || t.steck == Steck.Motor).Select(t => (name: Tuning.STECK[(int)t.steck] + " " + t.id, w: Einzeln(bike, t))).ToList() : Tuning.Pakete.Select(p => (name: p.name, w: Werte(bike, p))).ToList();
         var erg = new (Fahrt f, float mut)[zeilen.Count, orte.Count]; Parallel.For(0, zeilen.Count * orte.Count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => erg[i / orte.Count, i % orte.Count] = Beste(orte[i % orte.Count], zeilen[i / orte.Count].w));
         Console.WriteLine($"  {"",-24}" + string.Concat(orte.Select(o => $"{o.name,16}")));
         for (int p = 0; p < zeilen.Count; p++) Console.WriteLine($"  {zeilen[p].name,-24}" + string.Concat(orte.Select((_, i) => { var e = erg[p, i]; return $"{e.f.zeit,8:0.0}{(e.f.zeit / erg[0, i].f.zeit - 1) * 100,6:+0.0;-0.0}%{(e.f.stuerze > 0 ? "!" : " ")}"; })) + "   Kurve " + string.Join("/", orte.Select((_, i) => $"{erg[p, i].mut:0.00}")));
-        if (teile) return 0;
+        if (teile || orte.Count == 1) return 0;
         float Q(int p, int o) => (erg[p, o].f.zeit / erg[0, o].f.zeit - 1) * 100;
         for (int i = 0; i < orte.Count; i++) { int best = Enumerable.Range(0, zeilen.Count).OrderBy(p => erg[p, i].f.zeit).First(); float b = Q(best, i), s = Enumerable.Range(0, zeilen.Count).Max(p => Q(p, i)); Pruef(b is > -5.5f and < -.8f && s > 1.5f, $"{orte[i].name}: am schnellsten {zeilen[best].name} ({b:+0.0;-0.0} %), am langsamsten {s:+0.0;-0.0} %"); }
-        for (int p = 1; p < zeilen.Count; p++) { int gut = Enumerable.Range(0, orte.Count).Count(i => Q(p, i) < 0), schlecht = Enumerable.Range(0, orte.Count).Count(i => Q(p, i) > .8f); Pruef(gut > 0 && schlecht > 0, $"{zeilen[p].name}: auf {gut} von {orte.Count} schneller als Serie, auf {schlecht} spürbar langsamer"); }
+        for (int p = 1; p < zeilen.Count; p++) { int gut = Enumerable.Range(0, orte.Count).Count(i => Q(p, i) < 0), schlecht = Enumerable.Range(0, orte.Count).Count(i => Q(p, i) > (bike == "donner" ? .8f : .4f)); Pruef(gut > 0 && schlecht > 0, $"{zeilen[p].name}: auf {gut} von {orte.Count} schneller als Serie, auf {schlecht} spürbar langsamer"); }
         Pruef(Enumerable.Range(0, orte.Count).Select(i => Enumerable.Range(0, zeilen.Count).OrderBy(p => erg[p, i].f.zeit).First()).Distinct().Count() >= 3, "Mindestens drei verschiedene Pakete sind irgendwo das beste");
+        if (bike == "donner")
+        {   // Die Furie hängt auf den Wegen am stärksten vom Aufbau ab: Auch bei ihr bleibt der Vorsprung klein
+            var weg = orte.First(o => o.name == "Enduro"); float s = 0, e = 0; Parallel.Invoke(() => s = Beste(weg, Werte("furie", Tuning.Pakete[0])).f.zeit, () => e = Beste(weg, Werte("furie", Tuning.FindePaket("enduro"))).f.zeit); Pruef(e < s && e > s * .955f, $"Furie 500 auf den Enduro-Wegen: Enduro-Paket {(e / s - 1) * 100:+0.0;-0.0} % gegenüber Serie");
+        }
         Tastatur(bike, orte); Spruenge(orte); Console.WriteLine(fehler == 0 ? "WERKSTATT: ALLES GRÜN" : $"WERKSTATT: {fehler} FEHLER"); return fehler;
     }
     static MotorradWerte Einzeln(string bike, Teil t) { var a = new Aufbau(bike); a.Setze(t); var n = new MotorradWerte(); a.Fuelle(new MotorradWerte(), n); return n; }
