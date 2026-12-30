@@ -20,8 +20,16 @@ public class Natur : MonoBehaviour
     Camera[] kameras = new Camera[8];
     int reihe;
 
+    /// Bilder der Pflanzen immer in voller Schärfe: Welche Stufe gebraucht wird, schätzt Unity nach einzelnen Renderern, Gras und gebündelte Bäume zählt es nicht sicher mit. Es sind gut 20 Bilder, höchstens rund 100 MB
+    void Scharf()
+    {
+        var fertig = new HashSet<Texture>(); void Hol(Material m) { if (m && m.HasProperty("_BaseColorMap") && m.GetTexture("_BaseColorMap") is Texture2D t && fertig.Add(t) && t.streamingMipmaps) t.requestedMipmapLevel = 0; }
+        foreach (var v in vorlagen) if (v.art is Art.Fichte or Art.Busch or Art.Farn) foreach (var liste in new[] { v.formen, v.weit }) if (liste != null) foreach (var o in liste) if (o) foreach (var r in o.GetComponentsInChildren<Renderer>(true)) foreach (var m in r.sharedMaterials) Hol(m);
+        if (TryGetComponent<Gras>(out var g) && g.schichten != null) foreach (var s in g.schichten) Hol(s.stoff);
+    }
     public void Pflanze(Strecke T, List<Vector4> hindernisse)
     {
+        Scharf();
         // Farn, Nesseln und Kraut stehen schon in den Feldern von Gras.cs. Im Park spart das jede zweite Pflanze
         bool grasDa = TryGetComponent<Gras>(out var gras) && gras.enabled; var plan = Bewuchs.Von(T); foreach (var p in plan.alle)
         {

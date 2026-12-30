@@ -59,9 +59,20 @@ public static class MotocrossBaeume
         m.normals = Enumerable.Repeat(Vector3.up, 8).ToArray(); m.triangles = new[] { 0, 2, 1, 1, 2, 3, 4, 6, 5, 5, 6, 7 }; m.RecalculateTangents(); m.bounds = new Bounds(new(fuss.x, unten + hoch / 2, fuss.z), new(b * 2.1f, hoch, b * 2.1f)); m.RecalculateUVDistributionMetrics();
         return (MotocrossBau.Lege(m), Stoffe.Gibt(k.id + "_karte") ? Stoffe.Hol(k.id + "_karte") : Stoffe.Blatt(k.id + "_karte", new Stoffe.Satz { farbe = Stoffe.TexBlatt($"{KARTEN}{k.id}_karte.png") }, ton, .05f));
     }
+    /// Bäume verschwinden nie. Die letzte Stufe endete bei 260 bis 420 m mal Größe des Baums, und Unity blendet schon auf den letzten 15 % der Bildhöhe aus: Ein kleiner Baum am anderen Rand der Grube (170 bis 400 m)
+    /// war deshalb dauerhaft halb weggerastert, das waren die „Kiefern aus Punkten“. Mit der Deckkraft der Bilder hatte es nichts zu tun. Eine Karte sind vier Dreiecke
+    static void Bleibt(Natur n)
+    {
+        foreach (var f in n.vorlagen.Where(v => v.art == Art.Fichte).SelectMany(v => v.formen).Distinct())
+        {
+            string p = AssetDatabase.GetAssetPath(f); var o = PrefabUtility.LoadPrefabContents(p);
+            if (o.TryGetComponent<LODGroup>(out var g)) { var st = g.GetLODs(); st[^1].screenRelativeTransitionHeight = .001f; st[^1].fadeTransitionWidth = 0; g.SetLODs(st); PrefabUtility.SaveAsPrefabAsset(o, p); } PrefabUtility.UnloadPrefabContents(o);
+        }
+    }
     /// Tauscht bei allen Bäumen die letzte Stufe gegen die neue Karte: Die alten waren drei gekreuzte Flächen ohne Lücken zwischen den Ästen. Welches Bild dazugehört, sagt der Name des alten Materials (…_fern)
     public static void Tausche(Natur n)
     {
+        Bleibt(n);
         if (!MotocrossGras.Geht || Alle.Length == 0) return; var neu = new Dictionary<string, GameObject>();
         foreach (var v in n.vorlagen.Where(v => v.art == Art.Fichte)) for (int i = 0; i < v.formen.Length; i++)
         {
