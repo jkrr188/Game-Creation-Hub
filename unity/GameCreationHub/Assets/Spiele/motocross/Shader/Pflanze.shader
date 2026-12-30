@@ -161,8 +161,8 @@ Shader "Motocross/Pflanze"
     #pragma target 4.5
     #pragma shader_feature_local _ALPHATEST_ON
     #pragma shader_feature_local _DOUBLESIDED_ON
-    // MX_GRAS: Rasenstück, das auf dem Gelände liegt. MX_FERN: flache Karten ferner Bäume. Keins von beiden: Baum, Busch, Kraut
-    #pragma shader_feature_local _ MX_GRAS MX_FERN
+    // MX_GRAS: Rasenstück, das auf dem Gelände liegt. MX_FERN: flache Karten ferner Bäume. MX_WALD: dieselben, viele in einem Netz (MotocrossLand). Keins davon: Baum, Busch, Kraut
+    #pragma shader_feature_local _ MX_GRAS MX_FERN MX_WALD
 
     #define SUPPORT_GLOBAL_MIP_BIAS
     #define _DEFERRED_CAPABLE_MATERIAL

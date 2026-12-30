@@ -244,7 +244,7 @@ public static class MotocrossLand
             var f = o ? o.GetComponentInChildren<MeshFilter>(true) : null; if (!f || !f.sharedMesh || f.sharedMesh.vertexCount > ECKEN || !f.sharedMesh.isReadable) continue;
             var q = f.GetComponent<MeshRenderer>().sharedMaterial; var bild = q && q.HasProperty("_BaseColorMap") ? q.GetTexture("_BaseColorMap") as Texture2D : null; if (!bild) continue;
             var l = o.transform.worldToLocalMatrix * f.transform.localToWorldMatrix; var ecken = f.sharedMesh.vertices.Select(p => l.MultiplyPoint3x4(p)).ToArray(); float hoch = ecken.Max(p => p.y); if (hoch < 11) continue;
-            karten.Add((ecken, f.sharedMesh.uv, f.sharedMesh.triangles, Stoffe.Blatt("fernkarte_" + karten.Count, new Stoffe.Satz { farbe = bild }, q.GetColor("_BaseColor"), .05f), hoch));
+            karten.Add((ecken, f.sharedMesh.uv, f.sharedMesh.triangles, MotocrossGras.Windig(Stoffe.Blatt("fernkarte_" + karten.Count, new Stoffe.Satz { farbe = bild }, q.GetColor("_BaseColor"), .05f), "MX_WALD"), hoch));
         }
         var alle = Baeume(T, plan, karten.Count > 0); int Sektor(Vector3 p) => Mathf.FloorToInt(Mathf.Repeat(Mathf.Atan2(p.x - mitte.x, p.z - mitte.z) / (2 * Mathf.PI), 1) * SEKTOREN) % SEKTOREN;
         Stoffe.Lit("fernbaum", new Stoffe.Satz { farbe = Schreibe($"{aus}/Texturen/fernbaum_{STAND}.png", 64, () => Tafel(), false) }, 1, Color.white, 0, .08f, 1, x => { x.SetFloat("_Metallic", 0); x.SetFloat("_ReceivesSSR", 0); });

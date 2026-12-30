@@ -63,7 +63,7 @@ public partial class Motocross
         var nur = Arg("-nur")?.Split(',');
         var rt = Leinwand();
         bool hand = Application.isBatchMode;
-        if (hand) kamera.enabled = false;
+        if (hand) kamera.gameObject.AddComponent<Handbild>();
         Time.captureDeltaTime = Fahrwerk.DT;
         foreach (var blick in Blicke().Where(v => nur == null || nur.Contains(v.name)).OrderBy(v => v.s))
         {
@@ -94,7 +94,6 @@ public partial class Motocross
                 Zeichne(1, Fahrwerk.DT);
                 Fest(v);
                 yield return null;
-                if (hand) kamera.Render();
             }
             // Steht das Bild, behielte die Haut sonst die letzte Bewegung und verwischte
             var haut = fahrer.GetComponentsInChildren<SkinnedMeshRenderer>();
@@ -103,7 +102,6 @@ public partial class Motocross
             {
                 Fest(v);
                 yield return null;
-                if (hand) kamera.Render();
             }
             if (!hand) yield return new WaitForEndOfFrame();
             Schreibe(rt, Path.Combine(ordner, v.name + ".png"));
@@ -112,6 +110,7 @@ public partial class Motocross
             Debug.Log($"BILD {v.name} bei {b.s:0} m, {b.tempo * 3.6f:0} km/h, {(b.boden ? "Boden" : "Luft")}");
         }
         eingriff = null;
+        if (Hat("-punkte")) yield return Fotopunkte(rt, ordner, hand);
         Ende();
     }
     /// „-fotos ordner -stile“: dasselbe stehende Bild noch einmal in jedem anderen Stil
@@ -166,8 +165,8 @@ public partial class Motocross
     IEnumerator Messen(string datei)
     {
         if (Hat("-schirm")) { yield return MessenAmSchirm(datei); yield break; }
-        QualitySettings.vSyncCount = 0;
-        Application.targetFrameRate = -1;
+        if (Application.isBatchMode) kamera.gameObject.AddComponent<Handbild>(); // ohne Fenster stürzt das Umstellen der Synchronisation ab
+        else { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
         var rt = Leinwand(2560, 1440); // so viel wie der Monitor, auch wenn das Fenster kleiner ist
         Guete.Schnitt();
         Weglassen(Arg("-ohne") ?? Arg("-aus") ?? "");

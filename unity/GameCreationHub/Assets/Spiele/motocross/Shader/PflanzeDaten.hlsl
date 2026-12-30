@@ -36,6 +36,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     mxTon = input.color.rgb;
 #endif
     MxLitOberflaeche(input, V, posInput, surfaceData, builtinData);
+#if defined(MX_FERN) || defined(MX_WALD)
+    // Flache Karten haben keinen Glanz: Gegen die Sonne würde HDRP sonst jede streifend beschienene Karte weiß malen
+    surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
+    surfaceData.specularColor = .001;
+    surfaceData.metallic = 0;
+#endif
 }
 
 // ---------- Wind ----------
@@ -105,6 +111,16 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     int nr = min(5, (int)(art + .5)); if (liegt) { ton = lerp(1, ton, .5); staub = 0; } else ton *= MX_TON[nr]; ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); if (!liegt) ton = lerp(ton, _MxGrasTon.rgb / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne));
     if (!liegt) ton *= lerp(lerp(.42, 1, saturate(ferne * 2.5)), 1, saturate(hoch * gross * 3.2)); // unten im Büschel ist es dunkel
     input.color = float4(ton, 1);
+    return input;
+}
+
+#elif defined(MX_WALD)
+// ---------- Ferner Wald ----------
+// Hunderte Bäume in einem Netz: kein Wind, nur die Normalen zum Betrachter gedreht. Sonst leuchtet im Gegenlicht jede zweite Karte weiß
+AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)
+{
+    input.normalOS = TransformWorldToObjectNormal(MxZugewandt(TransformObjectToWorldNormal(input.normalOS), TransformObjectToWorld(input.positionOS)));
+    input.color = 1;
     return input;
 }
 
