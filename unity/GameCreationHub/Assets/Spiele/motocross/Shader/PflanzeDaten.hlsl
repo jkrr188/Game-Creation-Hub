@@ -105,6 +105,16 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     return input;
 }
 
+#elif defined(MX_WALD)
+// ---------- Ferner Wald ----------
+// Hunderte Bäume in einem Netz: kein Wind, nur die Normalen zum Betrachter gedreht. Sonst leuchtet im Gegenlicht jede zweite Karte weiß
+AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)
+{
+    input.normalOS = TransformWorldToObjectNormal(MxZugewandt(TransformObjectToWorldNormal(input.normalOS), TransformObjectToWorld(input.positionOS)));
+    input.color = 1;
+    return input;
+}
+
 #else
 // ---------- Bäume, Büsche, Kraut ----------
 AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)

@@ -116,7 +116,7 @@ public static class MotocrossBoden
             var r = MotocrossBau.Ding(m.name, weite, MotocrossBau.Lege(m), new[] { "fahrbahn" }, new(orte[k].x * F, 0, orte[k].y * F)).GetComponent<MeshRenderer>(); Ruhig(r); fern.Add(r); fernOrt.Add(orte[k]); dreiecke += b.zahlI / 3;
         }
         // Vorrat für die Nähe. Diese Netze ändern sich laufend: Der GPU-Zeichner müsste sie jedes Mal neu einlesen, deshalb bleiben sie draußen
-        var vorrat = new MeshRenderer[VORRAT]; var nah = MotocrossBau.Leer("Nah", e); var ohneGpu = System.Type.GetType("UnityEngine.Rendering.DisallowGPUDrivenRendering, Unity.RenderPipelines.Core.Runtime");
+        var vorrat = new MeshRenderer[VORRAT]; var nah = MotocrossBau.Leer("Nah", e); var ohneGpu = System.Type.GetType("UnityEngine.Rendering.DisallowGPUDrivenRendering, Unity.RenderPipelines.GPUDriven.Runtime");
         if (ohneGpu == null) Debug.LogWarning("BODEN DisallowGPUDrivenRendering nicht gefunden: Die nahen Stücke laufen über den GPU-Zeichner");
         for (int i = 0; i < VORRAT; i++)
         {
