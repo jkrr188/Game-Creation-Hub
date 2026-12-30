@@ -72,6 +72,12 @@ namespace Mx
         public static Vector3 Schleuder(Vector3 fahrt, Vector3 vorn, Vector3 auf, float felge, float winkel, float mit)
             => (fahrt - vorn * (felge * Mathf.Cos(winkel)) + auf * (felge * Mathf.Sin(winkel))) * mit;
 
+        /// So hoch steigt der höchste Bogen (Meter) · größer FLACH = mehr Erde dicht über dem Boden, weniger ganz oben
+        public const float BOGEN = 2.3f, FLACH = 1.8f;
+        static readonly float STEIGT = Mathf.Sqrt(2 * SCHWER * BOGEN);
+        /// Wo der Stollen die Erde loslässt (Bogenmaß). Bei Tempo schleudert er sie viel früher weg, deshalb wird der Bogen flacher statt höher. z = Zufall 0 … 1
+        public static float Winkel(float felge, float z) => .04f + Mathf.Asin(Mathf.Min(.6f, STEIGT / Mathf.Max(felge, 1))) * Mathf.Pow(z, FLACH);
+
         /// Klumpen je Sekunde. reibt = wie schnell das Rad gegen den Boden schrubbt (m/s, durchdrehen und querrutschen), locker 0 … 1
         public static float Klumpen(float reibt, float locker) => Mathf.Min(130, Mathf.Max(0, reibt - .4f) * 22 * (.25f + .75f * locker));
         /// Krümel je Klumpen

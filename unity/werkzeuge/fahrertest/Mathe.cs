@@ -155,6 +155,7 @@ namespace UnityEngine
 public static class Helmsicht
 {
     public static readonly UnityEngine.Vector3 AUGE = new(0, 1.62f, -.42f), SCHULTER = new(.23f, 1.32f, -.51f);
-    public static UnityEngine.Vector3 Versatz(float ducken, float quer) => new(quer * .07f, -ducken * .09f, ducken * .05f);
+    public const float ROLL = .40f, AUSSEN = .16f;
+    public static UnityEngine.Vector3 Versatz(float ducken, float quer, float kipp) => new(quer * .07f + UnityEngine.Mathf.Clamp(kipp, -1, 1) * AUSSEN, -ducken * .09f, ducken * .05f);
 }
 public class Schlamm : UnityEngine.MonoBehaviour { public void Fahre(float tempo, bool luft, float dt) { } } // Ersatz: hier gibt es keine Stoffe

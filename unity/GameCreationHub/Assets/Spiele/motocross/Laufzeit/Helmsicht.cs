@@ -13,7 +13,11 @@ public class Helmsicht
     public float drehzahl = .2f, rau;
 
     // ---- Zum Nachstellen in Unity ----
-    const float BLICK = 13, NICK = .8f, WHEELIE = .6f, ROLL_BODEN = .55f, ROLL_LUFT = .4f, WHIP = .6f;
+    const float BLICK = 13, NICK = .8f, WHEELIE = .6f, WHIP = .6f;
+    /// So viel der Schräglage macht der Horizont mit. Den Rest gleicht der Kopf aus, wie bei echten Helmkameras. Fahrer.cs dreht die Schultern genauso
+    public const float ROLL = .40f;
+    /// In der Kurve: Kopf und Schultern bleiben außen über dem Lenker (Meter je Bogenmaß Schräglage), sonst rutscht er an den Bildrand · Blick voraus in die Kurve (Grad bei vollem Einschlag) · Blick etwas tiefer (Grad je Bogenmaß)
+    const float AUSSEN = .16f, VORAUS = 8, TIEFER = 4;
     /// Langsames Nicken (Hang, Rampe) macht der Kopf fast ganz mit, schnelles (Wellen, Rillen) nur zu diesem Teil. Weiter als KNICK Grad weicht er nie ab, sonst rutscht der Lenker aus dem Bild
     const float SCHNELL = .35f, KNICK = 8;
     /// Hals: so weich folgt der Kopf dem Rütteln (1/s) und so weit darf er dabei vom Motorrad weg (Meter)
@@ -21,7 +25,7 @@ public class Helmsicht
     const float SICHTFELD = 8; // Grad mehr bei Vollgas
 
     /// So weit wandern Kopf und Schultern mit, wenn der Fahrer sich duckt oder zur Seite lehnt (Meter). Fahrer.cs schiebt die Schultern genauso
-    public static Vector3 Versatz(float ducken, float quer) => new(quer * .07f, -ducken * .09f, ducken * .05f);
+    public static Vector3 Versatz(float ducken, float quer, float kipp) => new(quer * .07f + Mathf.Clamp(kipp, -1, 1) * AUSSEN, -ducken * .09f, ducken * .05f);
 
     float nick, nickLangsam, roll, yaw, weite, tempoAlt, schub;
     Vector3 kopf, kopfV, versatz;
@@ -39,10 +43,10 @@ public class Helmsicht
         nickLangsam = Mathf.LerpAngle(nickLangsam, neig, F(l.luft ? 9 : 4.5f));
         float ruhig = nickLangsam + Mathf.Clamp(Mathf.DeltaAngle(nickLangsam, neig) * Mathf.Lerp(1, SCHNELL, effekte / .6f), -30, 30);
         ruhig = neig + Mathf.Clamp(Mathf.DeltaAngle(neig, ruhig), -KNICK, KNICK);
-        nick = Mathf.LerpAngle(nick, ruhig - BLICK, F(16));
-        roll = Mathf.LerpAngle(roll, l.kipp * Mathf.Rad2Deg * (l.luft ? ROLL_LUFT : ROLL_BODEN) - l.gewichtQuer * 2, F(8));
+        nick = Mathf.LerpAngle(nick, ruhig - BLICK - Mathf.Abs(l.kipp) * TIEFER, F(16));
+        roll = Mathf.LerpAngle(roll, l.kipp * Mathf.Rad2Deg * ROLL - l.gewichtQuer * 2, F(8));
         // In die Kurve schauen, im Whip bleibt der Blick eher auf der Landung
-        yaw = Mathf.LerpAngle(yaw, (l.yaw - l.whip * (1 - WHIP)) * Mathf.Rad2Deg + (l.luft ? 0 : l.lenk * 6), F(14));
+        yaw = Mathf.LerpAngle(yaw, (l.yaw - l.whip * (1 - WHIP)) * Mathf.Rad2Deg + (l.luft ? 0 : l.lenk * VORAUS), F(7)); // ruhig hinschauen, nicht mit jedem Tastendruck zucken
 
         // Gas drückt den Kopf zurück, Bremse nach vorn, Landungen nach unten
         if (sofort || dt <= 0) { kopf = kopfV = default; schub = 0; }
@@ -68,7 +72,7 @@ public class Helmsicht
         float b = (Mathf.PerlinNoise(5, t * takt * 1.3f) - .5f) * motor + (Mathf.PerlinNoise(15, t * 17) - .5f) * boden;
         var zittern = new Vector3(a, b, 0);
         var lage = Quaternion.Euler(-nick, yaw, roll) * Quaternion.Euler(b * 95, a * 75, 0);
-        versatz = Vector3.Lerp(versatz, Versatz(l.ducken, l.gewichtQuer), F(10));
+        versatz = Vector3.Lerp(versatz, Versatz(l.ducken, l.gewichtQuer, l.kipp), F(10));
         float schl = effekte * Mathf.Clamp01(l.wackeln), hin = Mathf.Sin(l.wackelPhase) * schl; // das Motorrad schlingert: Der Kopf wird gegen den Lenker geworfen
         zittern += new Vector3(-hin * .010f, (Mathf.PerlinNoise(t * 15, 21) - .5f) * schl * .014f, 0);
         lage *= Quaternion.Euler((Mathf.PerlinNoise(23, t * 14) - .5f) * schl * 2, -hin * .7f, hin * 1.5f);

@@ -137,7 +137,13 @@ public static class MotocrossDreck
             g = k.sizeOverLifetime;
             g.enabled = true;
             g.size = new ParticleSystem.MinMaxCurve(1.6f, new AnimationCurve(new Keyframe(0, .42f, 0, 2), new Keyframe(1, 1, .3f, 0)));
-            Deckung(k, (0, 0), (1, .05f), (1, .7f), (0, 1));
+            Deckung(k, (0, 0), (1, .04f), (.55f, .5f), (0, 1)); // dicht am Reifen, nach hinten dünner
+            l = k.limitVelocityOverLifetime; // Krümel bremst die Luft, 1,2 je Sekunde entspricht rund 5 mm
+            l.enabled = true;
+            l.limit = 1000;
+            l.dampen = 0;
+            l.drag = 1.2f;
+            l.multiplyDragByParticleSize = l.multiplyDragByParticleVelocity = false;
             Stroeme(kr);
             Bilderfolge(k);
         }
