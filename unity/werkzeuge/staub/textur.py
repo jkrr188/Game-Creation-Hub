@@ -2,6 +2,7 @@
 """Rechnet die Staubtexturen fürs Motocross (nur numpy + Pillow, keine fremden Bilder).
 staub.png      1024², 4 × 4 Felder: jede Zeile eine Wolkenform, die sich über 4 Bilder auflöst.
                RG = Wölbung (Normale), B = Dicke, A = Deckung
+krume.png      1024², 4 × 4 Felder wie staub.png: jede Zeile ein Regen feiner Krümel, der über 4 Bilder dünner wird
 spritzer.png   512 × 128, 4 unscharfe Dreckspritzer fürs Visier (Farbe in RGB, Deckung in A)
 Aufruf: python3 textur.py <Ordner>"""
 import sys, numpy as np
@@ -45,6 +46,21 @@ def staub():
             f = b[z * G:(z + 1) * G, s * G:(s + 1) * G]; f[..., 0], f[..., 1] = nx / l * .5 + .5, ny / l * .5 + .5; f[..., 2] = np.clip(h * .62, 0, 1); f[..., 3] = 1 - np.exp(-weichzeichnen(d, 1) * 1.25)
     return Image.fromarray((np.clip(b, 0, 1) * 255 + .5).astype('uint8'), 'RGBA')
 
+def krume():
+    """Ausschnitt aus einem Regen feiner Krümel: gleichmäßig gestreut, zum Rand hin immer weniger. Keine Mitte und kein Strahlenkranz, sonst sieht jedes Teilchen wie ein Böller aus"""
+    b = np.zeros((4 * G, 4 * G, 4)); b[..., :2] = .5
+    for z in range(4):
+        r = np.random.default_rng(300 + z); n = 780; ort = r.uniform(-1, 1, (n, 2)); gross = .7 + 3.1 * r.random(n) ** 7; geht = r.random(n); weht = r.normal(0, .035, (n, 2))
+        for s in range(4):
+            f = b[z * G:(z + 1) * G, s * G:(s + 1) * G]
+            for k in range(n):
+                p = ort[k] + weht[k] * s; q = np.hypot(*p)
+                if q > .97 or geht[k] < q ** 2.2 + .07 * s: continue
+                R = gross[k]; cx, cy = G / 2 * (1 + p[0]), G / 2 * (1 + p[1]); m = int(R + 2); x0, y0, x1, y1 = int(max(0, cx - m)), int(max(0, cy - m)), int(min(G, cx + m + 2)), int(min(G, cy + m + 2))
+                Y, X = np.mgrid[y0:y1, x0:x1]; dx, dy = (X - cx) / R, (Y - cy) / (R * (.75 + .25 * np.cos(k * 1.7))); a = np.clip((1 - np.hypot(dx, dy)) * R + .5, 0, 1)
+                t = f[y0:y1, x0:x1]; vorn = a > t[..., 3]; t[..., 0][vorn] = np.clip(dx * .5 + .5, 0, 1)[vorn]; t[..., 1][vorn] = np.clip(-dy * .5 + .5, 0, 1)[vorn]; t[..., 2][vorn] = (.9 * a)[vorn]; t[..., 3] = np.maximum(t[..., 3], a)
+    return Image.fromarray((np.clip(b, 0, 1) * 255 + .5).astype('uint8'), 'RGBA')
+
 def spritzer():
     g = 128; b = np.zeros((g, 4 * g, 4)); y, x = np.mgrid[0:g, 0:g] / (g / 2) - 1
     for i in range(4):
@@ -54,4 +70,4 @@ def spritzer():
     return Image.fromarray((np.clip(b, 0, 1) * 255 + .5).astype('uint8'), 'RGBA')
 
 if __name__ == '__main__':
-    o = sys.argv[1]; staub().save(o + '/staub.png', optimize=True); spritzer().save(o + '/spritzer.png', optimize=True)
+    o = sys.argv[1]; krume().save(o + '/krume.png', optimize=True); staub().save(o + '/staub.png', optimize=True); spritzer().save(o + '/spritzer.png', optimize=True)

@@ -239,6 +239,13 @@ public static class Los
         bool g1 = false;
         M("sprung", 4, (w, t) => { w.Drehzahl = .75f; w.Gas = 1; w.Tempo = 20; w.Boden = t < .8f || t > 2.4f; w.Whip = t > 1 && t < 2 ? .8f : 0; if (t > 2.4f && !g1) { g1 = true; w.Aufprall(9); } });
 
+        M("matsch_wald", 4, (w, t) => { w.Drehzahl = .55f + .2f * MathF.Sin(t * 2); w.Gas = t % 1.4f < .9f ? .8f : 0; w.Tempo = 11; w.Schlupf = .4f; w.Nass = 1; w.Wald = 1; w.Rau = .5f; w.Federn = .5f; });
+        M("wellen", 4, (w, t) => { w.Drehzahl = .7f; w.Gas = 1; w.Tempo = 18; w.Rau = .9f; w.Federn = MathF.Abs(MathF.Sin(t * 18)); });
+        M("hinter_gegner", 3, (w, t) => { w.Drehzahl = .6f; w.Gas = .7f; w.Tempo = 16; w.Hagel = t < 2 ? 1 : 0; });
+        bool g2 = false;
+        M("alles_zugleich", 4, (w, t) => { w.Drehzahl = .95f; w.Gas = 1; w.Tempo = 30; w.Schlupf = 1; w.Rau = w.Federn = w.Hagel = w.Nass = w.Wald = 1; if (t > 1 && !g2) { g2 = true; w.Aufprall(14); w.Ritsch(); } });
+        M("gas_weg", 4, (w, t) => { bool auf = t % 2 < 1.1f; w.Drehzahl = auf ? .85f : .6f; w.Gas = auf ? 1 : 0; w.Tempo = 16; });
+
         void N(string n, float sek, Action<NaturKlang, float> s)
         {
             var w = new NaturKlang(R);

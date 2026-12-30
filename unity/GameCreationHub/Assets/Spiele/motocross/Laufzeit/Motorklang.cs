@@ -9,6 +9,8 @@ public class Motorklang : MonoBehaviour
     public volatile float drehzahl = .2f, gas, tempo, schlupf, laut = .5f; public volatile bool boden = true, schaltet; public volatile float pegel, spitze; // zum Prüfen
     /// innen: 1 = Ego-Sicht (Helm), 0 = Außenkamera · whip: Querlage in der Luft in Bogenmaß (Fahrwerk.Whip)
     public volatile float innen, whip;
+    /// Boden und Umgebung, alles 0 … 1 (setzt MotocrossSinne): nass · Federung arbeitet · rau · Dreck vom Vordermann · mitten im Wald
+    public volatile float nass, federn, rau, hagel, wald;
     volatile MotorradMischung klang;
     void Awake() { Neu(); AudioSettings.OnAudioConfigurationChanged += Umgesteckt; }
     void OnDestroy() => AudioSettings.OnAudioConfigurationChanged -= Umgesteckt;
@@ -21,12 +23,13 @@ public class Motorklang : MonoBehaviour
         klang = new MotorradMischung(AudioSettings.outputSampleRate, hubraum, 7, art == MotorArt.Zweitakt, art == MotorArt.Elektro);
         var a = GetComponent<AudioSource>(); a.spatialBlend = 0; a.loop = true; a.playOnAwake = true; if (!a.isPlaying) a.Play();
     }
-    public void Aufprall(float a) => klang?.Aufprall(a); public void Sturz() => klang?.Sturz();
+    public void Aufprall(float a) => klang?.Aufprall(a); public void Sturz() => klang?.Sturz(); public void Ritsch() => klang?.Ritsch();
     // Audio-Faden: keine Unity-Aufrufe, kein neuer Speicher
     void OnAudioFilterRead(float[] o, int kan)
     {
         var m = klang; if (m == null || kan < 1) return;
         m.Drehzahl = drehzahl; m.Gas = gas; m.Tempo = tempo; m.Schlupf = schlupf; m.Boden = boden; m.Schaltet = schaltet; m.Laut = laut; m.Innen = innen; m.Whip = whip;
+        m.Nass = nass; m.Federn = federn; m.Rau = rau; m.Hagel = hagel; m.Wald = wald;
         float p = pegel, s = spitze;
         for (int i = 0; i + kan <= o.Length; i += kan)
         {
