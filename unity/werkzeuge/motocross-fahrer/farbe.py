@@ -80,9 +80,9 @@ def male(nummer='7',blau=None,ocker=None,schnitt=0,anteile=False):
     seite=st(.118,.132,np.abs(x)-.22*np.maximum(0,y-1.22)); leg(r,DUNKEL,seite); loch=((np.sin(y*1500)*np.sin(z*1500))>.55)&(seite>.6)&r; C[loch]*=.35; H[loch]-=.0004
     diag=y-np.abs(x)*.75
     for mitte,b,c in((1.115,.017,OCKER),(1.081,.009,HELL),(1.045,.018,DUNKEL)): leg(r,c,(np.abs(diag-mitte)<b)*1.*(1-seite*.0))
-    leg(r,DUNKEL,st(1.030,1.020,diag)); punkt=(np.sin((x+y)*420)*np.sin((x-y)*420)); leg(r,BLAU,((diag<1.022)&(punkt>1.1-(diag-.93)*9))*1.)
+    leg(r,DUNKEL,st(1.030,1.020,diag)); punkt=(np.sin((x+y)*420)*np.sin((x-y)*420)); leg(r,BLAU,((diag<1.022)&(punkt>1.1-(diag-.93)*9))*st(.60,.42,np.abs(nn[:,0]))) # nur auf Brust und Rücken, an der Flanke verzerrt das Raster
     pas=y-1.395+.35*np.abs(x)*0+.10*np.abs(x); leg(r,DUNKEL,st(-.001,.001,pas)); leg(r,OCKER,(np.abs(pas+.005)<.0045)*1.)
-    naht(r,pas+.012); naht(r,np.abs(x)-.22*np.maximum(0,y-1.22)-.125); 
+    naht(r,pas+.012); 
     a=druck(v7,x,y,0,1.265,.150 if len(nummer)==1 else .215,.215); rand=druck(np.asarray(Image.fromarray((v7*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(21))).astype(np.float32)/255,x,y,0,1.265,.150 if len(nummer)==1 else .215,.215); leg(hint,RAND,rand); leg(hint,ZAHL,a); H[hint]+=.00035*a[hint]
     a=druck(wort,x,y,0,1.418,.17); leg(hint,HELL,a); a=druck(wort,-x,y,0,1.225,.205); leg(vorn,ZAHL,a); H[vorn]+=.00025*a[vorn]; a=druck(wort2,-x,y,.0,1.187,.095); leg(vorn,OCKER,a)
     # Ärmel: außen Streifen, unten dunkles Netz, Unterarm abgesetzt
@@ -148,8 +148,8 @@ def male(nummer='7',blau=None,ocker=None,schnitt=0,anteile=False):
     # Schuh: Rippen auf der Zehenkappe, dunkler Rahmen über der Sohle, Knickfalten auf dem Spann, eingetrocknete Erde vom letzten Lauf
     ka=m&(hid=='stiefel_kappe'); H[ka]+=.0009*st(-.2,.5,np.sin(fz[ka]*2*np.pi/.011)); rahm=le&(fy<.046); leg(rahm,DUNKEL*1.4); spann=le&(fz>.0)&(fy<.20)&(fy>.05); kn=np.sin((fz-fy*.7)*2*np.pi/.017+2.5*rausch(mm,.03,2)); H[spann]-=.0011*st(.45,1,kn[spann]); C[spann]*=(1-.30*st(.45,1,kn[spann]))[:,None]
     hinten=le&(fz<-.035)&(fy>.05); leg(hinten,DUNKEL*1.5,st(-.035,-.041,fz)) # Fersenteil: von hinten kein weißer Block
-    w_=rausch(mm+4,.035,4); alt_=np.clip(st(.22,.0,fy)*.62+(w_-.52)*1.3,0,.80)*(m&(hid!='stiefel_schnalle')); globals().__setitem__('ALT',alt_); C[:]=C if anteile else C*(1-alt_[:,None])+STAUB*(.72+.5*rausch(mm,.008,2)[:,None])*alt_[:,None]; G[:]=G*(1-alt_)+.08*alt_
-    S[m]=(.42+.58*st(.30,.03,fy))[m]
+    w_=rausch(mm+4,.035,4); alt_=np.clip(st(.17,.0,fy)*.46+(w_-.50)*.75,0,.55)*(m&(hid!='stiefel_schnalle')); globals().__setitem__('ALT',alt_); C[:]=C if anteile else C*(1-alt_[:,None])+STAUB*(.72+.5*rausch(mm,.008,2)[:,None])*alt_[:,None]; G[:]=G*(1-alt_)+.08*alt_
+    S[m]=(.24+.60*st(.22,.02,fy))[m]
     m=teil==NAMEN.index('stuetze'); C[m]=DUNKEL*1.2; G[m]=.45; k=m&(nn[:,1]>.6); leg(k,GRAU); tr=m&(np.abs(np.abs(x)-.075)<.010); leg(tr,OCKER); S[m]=.12
     global UNTERARM; UNTERARM=st(.24,.42,tl)*arm
     return C,G,M,H,S
