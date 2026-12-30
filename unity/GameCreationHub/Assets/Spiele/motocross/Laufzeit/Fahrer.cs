@@ -23,7 +23,9 @@ public class Fahrer : MonoBehaviour
     public const float ARM_A = .282f, ARM_B = .268f, BEIN_A = .435f, BEIN_B = .430f;
     // ---- Stellwerte der Haltung (Meter, Grad) ----
     const float KNOECHEL = .098f, FUSS = -.055f; // Sohle bis Knöchel, Raste bis Knöchel nach hinten
-    static readonly Vector3 SITZ = new(0, 1.045f, -.32f), STAND = new(0, 1.215f, -.385f), RASTE = new(.185f, .45f, -.10f), GRIFF = new(.325f, 1.165f, .225f);
+    static readonly Vector3 SITZ = new(0, 1.045f, -.32f), STAND = new(0, 1.225f, -.435f), RASTE = new(.185f, .45f, -.10f), GRIFF = new(.325f, 1.165f, .225f);
+    /// Oberkörper nach vorn gebeugt (sitzend, stehend) und Ellbogen über der Linie Schulter–Hand: Angriffshaltung, von hinten breit
+    const float BEUGT_SITZ = 26, BEUGT_STAND = 57, ELLE_SITZ = .30f, ELLE_STAND = .92f, ELLE_HINTEN = -.14f;
     const float BUCKEL = 13, KOPF_FREI = 62, ARM_STRECKT = .955f, KNIE_AUF = .11f, FINGER_ZUG = 24;
     /// Knie als Feder: wie viel vom Schlag des Motorrads der Körper verschläft, wie schnell und wie stark gedämpft er zurückkommt
     const float TRAEGE_HOCH = .62f, TRAEGE_VOR = .10f, KNIE_FEDER = 10.5f, KNIE_DAEMPFUNG = .60f;
@@ -197,7 +199,7 @@ public class Fahrer : MonoBehaviour
     {
         const float G = Mathf.Rad2Deg;
         float neig = (l.neig + l.heben) * G, kipp = l.kipp * G, geduckt = -h.tief;
-        float nick = Mathf.Lerp(24, 47, h.stand) + (l.luft ? -3 : h.gas * 5 - h.brems * 4) + h.trick * 30 + Mathf.Abs(h.w) * 6;
+        float nick = Mathf.Lerp(BEUGT_SITZ, BEUGT_STAND, h.stand) + (l.luft ? -3 : h.gas * 5 - h.brems * 4) + h.trick * 30 + Mathf.Abs(h.w) * 6;
         nick -= Mathf.Max(l.gewicht, l.rueck * 1.3f) * 9;
         nick += Mathf.Clamp(neig, -28, 28) * .38f; // bleibt zum Boden gleich geneigt, statt mit der Rampe zu kippen
         // In der Kurve bleibt der Oberkörper aufrechter als das Motorrad, beim Whip hält er dagegen
@@ -267,9 +269,9 @@ public class Fahrer : MonoBehaviour
             if (zuWeit > 0) sh += weg.normalized * Mathf.Min(zuWeit - Grenze(zuWeit, .04f), .16f); // näher ran, damit die Ellbogen gebeugt im Bild stehen
         }
         // Ellbogen hoch und außen, beim Einfedern noch weiter raus; in der Kurve steht der äußere höher
-        float geduckt = -h.tief, hoch = Mathf.Lerp(.22f, .58f, Mathf.Max(h.stand, ego ? .3f : 0));
+        float geduckt = -h.tief, hoch = ego ? Mathf.Lerp(.33f, .58f, h.stand) : Mathf.Lerp(ELLE_SITZ, ELLE_STAND, h.stand);
         hoch += (s > 0 ? h.dabL : h.dabR) * .55f + Rausch(zeit * 1.1f, 8 + s) * .14f + h.duck * .22f + h.kampf * .45f + h.w * s * .25f;
-        var pol = new Vector3(s, hoch, -.32f - geduckt);
+        var pol = new Vector3(s, hoch, (ego ? -.32f : Mathf.Lerp(-.32f, ELLE_HINTEN, h.stand)) - geduckt);
         // Die Hand liegt auf dem Griff, ihr Rücken folgt dem Unterarm. Rechts dreht das Gas das Handgelenk nach unten
         Vector3 zurElle = (sh + new Vector3(s * .16f, .02f, 0) - gr).normalized, hinten = default, rauf = default;
         var ansatz = torso.localRotation * brust.localRotation * new Vector3(s, .10f, .12f);

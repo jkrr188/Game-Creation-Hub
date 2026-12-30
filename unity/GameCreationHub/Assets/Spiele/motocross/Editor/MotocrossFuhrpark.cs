@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 public static class MotocrossFuhrpark
 {
     /// Bilder für alle Strecken gemeinsam. Bei Änderungen am Aussehen FASSUNG hochzählen, sonst bleiben die alten Bilder liegen
-    const string BILDER = "Assets/Erzeugt/motocross-bikes"; const int FASSUNG = 4;
+    const string BILDER = "Assets/Erzeugt/motocross-bikes"; const int FASSUNG = 5;
     static readonly string[] ZWEI = { "wespe", "furie" }, VIER = { "luchs", "donner" }, VERBRENNER = { "wespe", "furie", "luchs", "donner" };
     static readonly List<(string gruppe, Mesh netz, string[] mats)> stuecke = new();
 
@@ -107,6 +107,8 @@ public static class MotocrossFuhrpark
         Eigen("Birne 500", Birne(), "furie"); Eigen("Viertakter", Viertakter(), VIER); Eigen("Auspuff 250", Auspuff(false), "luchs"); Eigen("Auspuff 450", Auspuff(true), "donner"); Eigen("Akku", Akku(), "volt");
         var cockpit = Cockpit().AlsMesh("Bike Cockpit", out var cm); cockpit.RecalculateUVDistributionMetrics();
         fest.Add(MotocrossBau.Ding("Cockpit", r.lenkung, MotocrossBau.Lege(cockpit), cm, -Motorrad.STEUER).GetComponent<Renderer>());
+        var rohre = Standrohre().AlsMesh("Bike Standrohre", out var sm); rohre.RecalculateUVDistributionMetrics();
+        fest.Add(MotocrossBau.Ding("Standrohre", r.gabel, MotocrossBau.Lege(rohre), sm, -Motorrad.STEUER).GetComponent<Renderer>());
 
         // Rauch der Zweitakter
         var q = MotocrossBau.Leer("Qualm", r.koerper, new(.085f, .86f, -.80f)); q.localRotation = Quaternion.LookRotation(new Vector3(.12f, .25f, -1)); f.qualm = Qualm(q.gameObject); teile.Add(new Fuhrpark.Teil { o = q.gameObject, bikes = ZWEI });
@@ -150,7 +152,7 @@ public static class MotocrossFuhrpark
             if (!b.Standard)
             {   // der 450er behält die Stoffe des Modells: Danach färben sich auch die Gegner um
                 foreach (var k in KLEIDUNG) Kleidung(v + k, k, Stoffe.Hex(b.farbe), Stoffe.Hex(b.akzent)); var o = Kopie(v + "ocker", "ocker"); o.SetColor("_BaseColor", Stoffe.Hex(b.akzent)); Stoffe.Fertig(o);
-                Dreckig(v + "lack", b.farbe, .74f); bool farbig = Stoffe.Hex(b.rahmen).maxColorComponent > .9f; Stoffe.Glatt(v + "rahmen", b.rahmen, .7f, farbig ? 0 : 1); Stoffe.Glatt(v + "gabel", b.gabel, .74f, 1); if (b.felge != Bikes.Standard.felge) Stoffe.Glatt(v + "felge", b.felge, .62f, b.motor == MotorArt.Elektro ? .3f : 1);
+                Dreckig(v + "lack", b.farbe, .60f); bool farbig = Stoffe.Hex(b.rahmen).maxColorComponent > .9f; Stoffe.Glatt(v + "rahmen", b.rahmen, .7f, farbig ? 0 : 1); Stoffe.Glatt(v + "gabel", b.gabel, .74f, 1); if (b.felge != Bikes.Standard.felge) Stoffe.Glatt(v + "felge", b.felge, .62f, b.motor == MotorArt.Elektro ? .3f : 1);
             }
             if (b.schild != Bikes.Standard.schild) { var t = Kopie(v + "tafel", "weiss"); t.SetColor("_BaseColor", Stoffe.Hex(b.schild)); Stoffe.Fertig(t); }
             Stoffe.Lit(v + "nummer", new Stoffe.Satz { farbe = Bild(v + "nummer", 256, 256, (x, y) => { float d = Text(schrift.Value, 5 + i, x / 256f, (y / 256f - .5f) * 2.0f + .5f, .64f); return Color.Lerp(Stoffe.Hex(b.schild), Stoffe.Hex(b.ziffer), d); }) }, 1, Color.white, 0, .55f);
@@ -276,6 +278,47 @@ public static class MotocrossFuhrpark
         }
         N.Kasten("schwarzmetall", V(-.243f, 1.180f, .226f), V(.020f, .022f, .026f), .004f);
         N.Rohr("knopf", V(-.243f, 1.190f, .222f), V(-.243f, 1.197f, .219f), .0065f, -1, 14, true);
+
+        // Bremspumpe rechts: Ausgleichsbehälter mit Deckel und zwei Schrauben, davor der Zylinder mit Anschluss des Schlauchs
+        N.Push(Matrix4x4.TRS(V(.228f, 1.202f, .262f), Quaternion.Euler(-14, 9, 0), Vector3.one));
+        N.Kasten("guss", V(0, 0, 0), V(.054f, .022f, .036f), .006f);
+        N.Kasten("schwarzmetall", V(0, .0135f, 0), V(.058f, .006f, .040f), .0025f);
+        foreach (int s in new[] { -1, 1 }) Schraube(N, V(s * .021f, .0150f, 0), Vector3.up, .0042f);
+        N.Rohr("schlauch", V(0, -.001f, -.0165f), V(0, -.001f, -.0195f), .0062f, -1, 14, true); // Schauglas zum Fahrer
+        N.Pop();
+        Zug(N, "guss", 14, 1, (V(.268f, 1.182f, .278f), .0085f), (V(.262f, 1.182f, .279f), .0105f), (V(.206f, 1.176f, .288f), .0105f), (V(.200f, 1.175f, .289f), .0080f));
+        // Kupplung links: Einstellrad am Zug mit Gummitülle
+        Zug(N, "schwarzmetall", 12, 1, (V(-.226f, 1.166f, .262f), .0078f), (V(-.218f, 1.168f, .284f), .0078f));
+        Zug(N, "gummi", 12, 1, (V(-.218f, 1.168f, .284f), .0072f), (V(-.208f, 1.171f, .304f), .0050f));
+        // Schellen der Hebel: je zwei Schrauben zum Fahrer hin
+        foreach (int s in new[] { -1, 1 }) foreach (float y in new[] { 1.146f, 1.180f }) Schraube(N, V(s * .222f, y, .2075f), V(0, .30f, -.95f), .0042f);
+
+        // Lenkerpolster: Bezug mit zwei Klettbändern und einem Keder rundum, sonst ist es nur ein Kasten
+        var oben = V(0, .873f, -.488f);
+        var hinauf = V(0, .488f, .873f);
+        N.Push(Matrix4x4.TRS(V(-.007f, 0, 0) + oben * .8835f + hinauf * .7650f, Quaternion.LookRotation(hinauf, oben), Vector3.one));
+        foreach (int s in new[] { -1, 1 })
+        {
+            N.Kasten("schlauch", V(s * .098f, .0008f, 0), V(.016f, .0036f, .058f), .0012f);
+            N.Kasten("schwarzmetall", V(s * .098f, .0022f, -.014f), V(.018f, .0036f, .012f), .0012f);
+        }
+        foreach (int s in new[] { -1, 1 }) Zug(N, "schlauch", 6, 1, (V(-.112f, 0, s * .026f), .0014f), (V(.112f, 0, s * .026f), .0014f));
+        N.Pop();
+        return N;
+    }
+    /// Blanke Innenrohre der Gabel. Sie hängen am Rad und tauchen beim Einfedern in die goldenen Rohre, vorher klaffte dort beim Ausfedern eine Lücke
+    static Netz Standrohre()
+    {
+        const float DICK = .0195f, UNTEN = .385f, LANG = .40f; // reicht vom Achshalter bis weit ins goldene Rohr
+        var N = new Netz();
+        var achse = V(0, .899f, -.438f);
+        foreach (float x in new[] { -.070f, .090f })
+        {
+            var fuss = V(x, UNTEN, .6645f);
+            Zug(N, "chrom", 18, 1, (fuss, DICK), (fuss + achse * LANG, DICK));
+            var staub = V(x, .572f, .5735f); // Staubring über dem Schützer
+            Zug(N, "gummi", 18, 1, (staub, .0285f), (staub + achse * .010f, .0285f), (staub + achse * .016f, .0215f));
+        }
         return N;
     }
 
