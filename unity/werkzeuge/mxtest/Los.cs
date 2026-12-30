@@ -21,6 +21,7 @@ static class Los
     {
         yield return ("Tabelle", .1f, Tabelle);
         yield return ("Freischaltung", .1f, Freischaltung);
+        yield return ("Werkstatt", .1f, Werkstatt);
         yield return ("Texte", .1f, Texte);
         foreach (var info in Strecken.Alle) yield return ("Bahn " + info.id, 1, () => { var T = Bahn(info.id); Zeiten(T); BahnFrei(T); Fotos(T); });
         yield return ("Bahn freeride", 7.5f, () => { var T = new Strecke("freeride"); BahnFrei(T); Fotos(T); });
@@ -154,6 +155,44 @@ static class Los
         s.stufe = 2;
         var t = Spielstand.Lies(s.AlsText());
         Pruef(t.AlsText() == s.AlsText() && t.Punkte == s.Punkte && t.stufe == 2, "Spielstand überlebt Speichern und Laden: " + s.AlsText());
+
+        // Werkstatt: je Bike ein Aufbau, das Outfit und womit eine Bestzeit gefahren wurde
+        string vorDerWerkstatt = s.AlsText();
+        Pruef(!vorDerWerkstatt.Contains("aufbau:") && s.AufbauVon(Bikes.Finde("furie")).Serie, "Ohne Umbau steht nichts vom Aufbau im Spielstand, jedes Bike ist Serie");
+        s.AufbauVon(Bikes.Finde("furie")).Nimm(Tuning.FindePaket("tempo"));
+        s.AufbauVon(Bikes.Standard).Setze(Tuning.Finde(Steck.Reifen, "sand"));
+        s.AufbauVon(Bikes.Finde("volt")).Setze(Tuning.Finde(Steck.Auspuff, "titan"));
+        s.outfit = "wueste";
+        s.MerkeBest("heide", s.AufbauVon(Bikes.Finde("furie")));
+        s.AufbauVon(Bikes.Finde("furie")).Setze(Tuning.Finde(Steck.Lenker, "hoch"));
+        t = Spielstand.Lies(s.AlsText());
+        Pruef(t.AlsText() == s.AlsText() && t.outfit == "wueste" && t.AufbauVon(Bikes.Finde("furie")).Hol(Steck.Lenker).id == "hoch" && t.AufbauVon(Bikes.Standard).Hol(Steck.Reifen).id == "sand" && t.Punkte == s.Punkte, "Aufbau je Bike und Outfit überleben Speichern und Laden");
+        Pruef(t.BestMit("heide")?.Paket()?.id == "tempo" && t.BestMit("wald") == null, "Zur Bestzeit gehört der Aufbau von damals, nicht der von jetzt");
+        Pruef(t.AufbauVon(Bikes.Finde("volt")).Serie && Tuning.Fuer(Steck.Auspuff, Bikes.Finde("volt")).Length == 1, "Volt E nimmt keinen Auspuff");
+        Pruef(Spielstand.Lies(vorDerWerkstatt).AufbauVon(Bikes.Finde("furie")).Serie && Spielstand.Lies(vorDerWerkstatt).Punkte == s.Punkte, "Alter Spielstand ohne Werkstatt lädt weiter, alles Serie");
+        // So liest eine ältere Fassung: Sie kennt nur Felder mit vier und fünf Teilen
+        Pruef(s.AlsText().Split(';').Skip(2).Where(f => f.StartsWith("aufbau") || f.StartsWith("mit:") || f.StartsWith("outfit")).All(f => f.Split(':').Length < 4), "Ältere Fassungen überlesen die neuen Felder");
+        foreach (string kaputt in new[] { "aufbau:", "aufbau:quatsch,serie", "aufbau:furie", "aufbau:furie,gibtsnicht,,,,,,,,,,", "mit:heide:", "outfit:a,b", "mit::furie,serie" })
+        {
+            var k = Spielstand.Lies(vorDerWerkstatt + ";" + kaputt);
+            Pruef(k.Punkte == s.Punkte && k.AufbauVon(Bikes.Finde("furie")).Serie && k.outfit == "", $"Kaputtes Werkstatt-Feld „{kaputt}“ stört nicht");
+        }
+    }
+
+    static void Werkstatt()
+    {
+        foreach (var p in Enum.GetValues(typeof(Steck)).Cast<Steck>()) Pruef(Tuning.Fuer(p, Bikes.Standard) is { Length: >= 2 } f && f[0].Serie && f.Select(x => x.id).Distinct().Count() == f.Length, $"{Tuning.STECK[(int)p]}: Serie vorn, {Tuning.Fuer(p, Bikes.Standard).Length} Teile");
+        foreach (var x in Tuning.Alle.Where(x => !x.Serie)) if (x.plus == "" || x.minus == "" || x.text == "") Pruef(false, $"{x.steck} {x.id}: Vorteil oder Preis fehlt");
+        Pruef(string.Join(",", Tuning.Pakete.Select(p => p.id)) == "serie,tempo,wendig,enduro,strecke,freeride" && Tuning.Pakete.All(p => p.teile.Select((id, i) => Tuning.Finde((Steck)i, id).id == id).All(x => x)), "Pakete: jedes Teil gibt es");
+        // Serie muss Zahl für Zahl das alte Bike sein
+        foreach (var bike in Bikes.Alle)
+        {
+            MotorradWerte von = new(), alt = new(), neu = new(); bike.Fuelle(von, alt); new Aufbau(bike.id).Fuelle(von, neu);
+            string Zahlen(MotorradWerte w) => string.Join("|", typeof(MotorradWerte).GetFields().Where(f => !f.IsStatic).Select(f => f.GetValue(w) is float[] a ? string.Join(",", a) : $"{f.GetValue(w)}"));
+            bool gleich = Zahlen(alt) == Zahlen(neu); var um = new Aufbau(bike.id); um.Nimm(Tuning.FindePaket("tempo")); um.Fuelle(von, neu); um.Nimm(null); um.Fuelle(von, neu);
+            Pruef(gleich && Zahlen(alt) == Zahlen(neu) && um.Paket()?.id == "serie", $"{bike.name}: Aufbau Serie = Bike ab Werk, auch nach einem Umbau zurück");
+            foreach (var p in Tuning.Pakete) { um.Nimm(p); if (um.Paket()?.id != p.id || um.Balken().Length != 5 || um.Balken().Any(v => !(v is >= 0 and <= 1))) Pruef(false, $"{bike.name} {p.id}: Paket oder Balken stimmt nicht"); }
+        }
     }
 
     static void Texte()
@@ -287,8 +326,13 @@ static class Los
         var a = new Probe(T, l, 1, Geist.Lade(datei, T.L), true);
         a.Fahre(200);
         Pruef(a.r.ergebnis is { geschafft: true, geist: null } && a.r.GeistNeu, $"Geist: erste Fahrt {a.r.ergebnis?.zeit:0.00} s, {a.r.neuerGeist.Zahl} Lagen");
+        a.r.neuerGeist.aufbau = "furie,drehzahl";
         a.r.neuerGeist.Speichere(datei, T.L);
         var g = Geist.Lade(datei, T.L);
+        Pruef(g.aufbau == "furie,drehzahl", "Der Geist weiß noch, womit er gefahren ist");
+        byte[] ganz = File.ReadAllBytes(datei); File.WriteAllBytes(datei, ganz.Take(ganz.Length - 1 - g.aufbau.Length).ToArray());
+        Pruef(Geist.Lade(datei, T.L) is { Da: true, aufbau: "" } alt && alt.Zahl == g.Zahl, "Alte Geist-Datei ohne Aufbau lädt weiter");
+        File.WriteAllBytes(datei, ganz);
         Pruef(g.Da && g.zeit == a.r.neuerGeist.zeit && g.Zahl == a.r.neuerGeist.Zahl, $"Geist gespeichert und geladen ({new FileInfo(datei).Length / 1024} KB)");
         Pruef(!Geist.Lade(datei, T.L + 5).Da, "Geist einer umgebauten Strecke wird verworfen");
         float weitest = 0, letzter = 0;

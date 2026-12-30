@@ -85,13 +85,32 @@ namespace Mx
             return null;
         }
 
+        // ---------- Werkstatt ----------
+        readonly Dictionary<string, Aufbau> aufbauten = new(), mitGefahren = new();
+        /// Gewähltes Outfit (Kennung aus Outfits), leer = das erste
+        public string outfit = "";
+        /// Aufbau dieses Bikes. Gibt immer denselben zurück: Änderungen daran werden mitgespeichert
+        public Aufbau AufbauVon(Bike b)
+        {
+            b ??= Bikes.Standard;
+            return aufbauten.TryGetValue(b.id, out var a) ? a : aufbauten[b.id] = new Aufbau(b.id);
+        }
+        /// Womit eine Bestzeit gefahren wurde. wo = Kennung der Strecke oder des Events
+        public void MerkeBest(string wo, Aufbau a) { if (!string.IsNullOrEmpty(wo) && a != null) mitGefahren[wo] = a.Kopie(); }
+        /// null = unbekannt (Bestzeit von früher)
+        public Aufbau BestMit(string wo) => mitGefahren.TryGetValue(wo, out var a) ? a : null;
+
         // Medaillen stehen als „park:kennung:stufe:best“ dabei. Vier Felder statt fünf: Ältere Fassungen überlesen sie einfach
-        const string FASSUNG = "mx1", PARKFELD = "park";
+        const string FASSUNG = "mx1", PARKFELD = "park", AUFBAUFELD = "aufbau", BESTFELD = "mit", OUTFITFELD = "outfit";
         public string AlsText()
         {
             var o = new List<string> { FASSUNG, stufe.ToString() };
             foreach (var (id, e) in alle) o.Add(string.Join(":", id, e.sterne, e.punkte, e.stufe, e.zeit.ToString("0.00", CultureInfo.InvariantCulture)));
             foreach (var (id, m) in medaillen) o.Add(string.Join(":", PARKFELD, id, m.stufe, m.best.ToString("0.00", CultureInfo.InvariantCulture)));
+            // Zwei und drei Felder: Auch das überlesen ältere Fassungen
+            foreach (var a in aufbauten.Values) if (!a.Serie) o.Add(AUFBAUFELD + ":" + a.AlsText());
+            foreach (var (wo, a) in mitGefahren) o.Add(string.Join(":", BESTFELD, wo, a.AlsText()));
+            if (Sauber(outfit) != "") o.Add(OUTFITFELD + ":" + outfit);
             return string.Join(";", o);
         }
         /// Kaputte oder fremde Texte ergeben einen leeren Stand
@@ -104,6 +123,9 @@ namespace Mx
             for (int i = 2; i < teile.Length; i++)
             {
                 var f = teile[i].Split(':');
+                if (f.Length == 2 && f[0] == AUFBAUFELD) { if (Aufbau.Lies(f[1]) is { } a) s.aufbauten[a.bike] = a; continue; }
+                if (f.Length == 3 && f[0] == BESTFELD) { if (Aufbau.Lies(f[2]) is { } a) s.mitGefahren[f[1]] = a; continue; }
+                if (f.Length == 2 && f[0] == OUTFITFELD) { s.outfit = Sauber(f[1]); continue; }
                 if (f.Length == 4 && f[0] == PARKFELD) { s.LiesPark(f); continue; }
                 if (f.Length != 5 || Kampagne.Finde(f[0]) == null) continue;
                 if (!int.TryParse(f[1], out int sterne) || !int.TryParse(f[2], out int punkte) || !int.TryParse(f[3], out int st)) continue;
@@ -112,6 +134,8 @@ namespace Mx
             }
             return s;
         }
+        /// Trennzeichen in einer Kennung würden den Spielstand zerlegen
+        static string Sauber(string id) => string.IsNullOrEmpty(id) || id.Length > 40 || id.IndexOfAny(new[] { ':', ';', ',' }) >= 0 ? "" : id;
         void LiesPark(string[] f)
         {
             if (Array.IndexOf(PARK, f[1]) < 0 || !int.TryParse(f[2], out int stufe)) return;
