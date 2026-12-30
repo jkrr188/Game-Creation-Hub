@@ -162,11 +162,13 @@ namespace UnityEngine.InputSystem
         public readonly ButtonControl buttonSouth, buttonNorth, buttonEast, buttonWest, startButton, selectButton, rightShoulder, leftShoulder;
         public readonly DpadControl dpad;
         public float motor;
+        /// Gedrückte Knöpfe beim Namen, z. B. „south“, „rb“, „dpad.down“
+        public HashSet<string> unten = new();
         public Gamepad()
         {
-            ButtonControl Nie() => Taste(() => false);
-            buttonSouth = Nie(); buttonNorth = Nie(); buttonEast = Nie(); buttonWest = Nie(); startButton = Nie(); selectButton = Nie(); rightShoulder = Nie(); leftShoulder = Nie();
-            dpad = new() { up = Nie(), down = Nie(), left = Nie(), right = Nie() };
+            ButtonControl K(string name) => Taste(() => unten.Contains(name));
+            buttonSouth = K("south"); buttonNorth = K("north"); buttonEast = K("east"); buttonWest = K("west"); startButton = K("start"); selectButton = K("select"); rightShoulder = K("rb"); leftShoulder = K("lb");
+            dpad = new() { up = K("dpad.up"), down = K("dpad.down"), left = K("dpad.left"), right = K("dpad.right") };
         }
         public void SetMotorSpeeds(float tief, float hoch) => motor = Math.Max(tief, hoch);
     }

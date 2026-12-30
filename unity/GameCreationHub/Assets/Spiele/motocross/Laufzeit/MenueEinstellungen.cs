@@ -25,7 +25,7 @@ namespace Mx
         static string Prozent(float v) => Mathf.RoundToInt(v * 100) + " %";
         static readonly string[] AUSAN = { "Aus", "An" };
 
-        public static readonly string[] REITER = { "Grafik", "Ton", "Steuerung", "Tasten", "Kamera", "Fahrhilfe", "Physik" };
+        public static readonly string[] BLAETTER = { "Grafik", "Ton", "Steuerung", "Tasten", "Kamera", "Fahrhilfe", "Physik" };
         const int TASTEN = 3;
         public const int PHYSIK = 6;
         /// Setzt Motocross: die Regler der Fahrphysik nach Schlüssel · Sicht beim Fahren
@@ -36,7 +36,7 @@ namespace Mx
 
         List<Posten>[] posten;
         Seite einstellungenVon = Seite.Start;
-        int reiter;
+        int blatt;
         /// Gewählte Zeile und Reiter mit Tastenfokus, −1 = keiner · links oder rechts gedrückt, wartet auf das nächste Zeichnen
         int zeileHell = -1, reiterHell = -1, drehen;
         /// Diese Aktion wartet auf ihre neue Taste, −1 = keine
@@ -48,7 +48,7 @@ namespace Mx
         public void OeffneEinstellungen(int r = -1)
         {
             if (seite != Seite.Einstellungen) einstellungenVon = seite;
-            if (r >= 0) reiter = r;
+            if (r >= 0) blatt = r;
             wartet = -1;
             meldung = "";
             posten = null; // die Stile der Szene können andere sein
@@ -63,7 +63,7 @@ namespace Mx
 
         void Baue()
         {
-            posten = new List<Posten>[REITER.Length];
+            posten = new List<Posten>[BLAETTER.Length];
             for (int i = 0; i < posten.Length; i++) posten[i] = new();
             void Neu(int r, Posten p) { if (p != null) posten[r].Add(p); }
 
@@ -114,27 +114,27 @@ namespace Mx
         // ---------- Tasten ----------
         void EinstellungenTasten(int dx, int dy, bool ja, bool zurueck)
         {
-            int blatt = Eingabe.Blaettern, halten = Eingabe.Halten();
+            int schritt = Eingabe.Blaettern, halten = Eingabe.Halten();
             if (zurueck) { Oeffne(einstellungenVon); return; }
-            if (blatt != 0) { WechsleReiter((reiter + blatt + REITER.Length) % REITER.Length); return; }
+            if (schritt != 0) { WechsleReiter((blatt + schritt + BLAETTER.Length) % BLAETTER.Length); return; }
             // Gezeichnet wird: Reiter, Zeilen, zwei Knöpfe. Hoch und runter geht genau in dieser Reihe
-            int f = Bedienung.Fokus, eins = REITER.Length, ende = eins + (reiter == TASTEN ? STEUERUNG.Length : posten?[reiter].Count ?? 0);
+            int f = Bedienung.Fokus, eins = BLAETTER.Length, ende = eins + (blatt == TASTEN ? STEUERUNG.Length : posten?[blatt].Count ?? 0);
             if (f < 0 && (dx != 0 || dy != 0)) Bedienung.Fokus = eins + Mathf.Max(0, zeileHell); // eben noch die Maus: erst zeigen, wo man steht
             else if (dy > 0) Bedienung.Fokus = f < eins ? eins : Mathf.Max(f, Mathf.Min(f + 1, ende));
-            else if (dy < 0) Bedienung.Fokus = f <= eins ? reiter : f >= ende ? ende - 1 : f - 1;
-            else if (dx != 0 && f < eins) WechsleReiter(Mathf.Clamp(reiter + dx, 0, eins - 1)); // auf den Reitern blättern links und rechts
-            else if (zeileHell >= 0 && reiter != TASTEN && !Bedienung.MitMaus) drehen = dx != 0 ? dx : posten?[reiter][zeileHell].wahl == null ? halten : 0;
+            else if (dy < 0) Bedienung.Fokus = f <= eins ? blatt : f >= ende ? ende - 1 : f - 1;
+            else if (dx != 0 && f < eins) WechsleReiter(Mathf.Clamp(blatt + dx, 0, eins - 1)); // auf den Reitern blättern links und rechts
+            else if (zeileHell >= 0 && blatt != TASTEN && !Bedienung.MitMaus) drehen = dx != 0 ? dx : posten?[blatt][zeileHell].wahl == null ? halten : 0;
             else if (dx != 0) Bedienung.Bewege(dx, 0);
             if (ja) Bedienung.Druecke();
         }
         void WechsleReiter(int r)
         {
-            if (reiter == r) return;
-            reiter = r;
+            if (blatt == r) return;
+            blatt = r;
             meldung = "";
             zeileHell = -1;
             drehen = 0;
-            if (Bedienung.Fokus >= 0) Bedienung.Fokus = Bedienung.Fokus < REITER.Length ? r : REITER.Length;
+            if (Bedienung.Fokus >= 0) Bedienung.Fokus = Bedienung.Fokus < BLAETTER.Length ? r : BLAETTER.Length;
             Klang(true);
         }
         /// Solange NimmtTaste gilt: jedes Bild statt der Menütasten
@@ -159,39 +159,39 @@ namespace Mx
             if (posten == null) Baue();
             // Rechts bleibt das Bild frei: Was man an der Grafik verstellt, sieht man dort sofort
             Zeichen.Verlauf("links", new Rect(0, 0, 1500, Zeichner.H), .95f * auf);
-            Zeichen.Flaeche(new Rect(0, 0, X + 924, Zeichner.H), Zeichen.ERDE.Mit(.90f * auf), false);
+            Zeichen.Flaeche(new Rect(0, 0, X + 924, Zeichner.H), Zeichen.ERDE.Mit(.975f * auf), false);
             Zeichen.Schrift(X - 4, 86, "Einstellungen", 72, Zeichen.PAPIER.Mit(auf), Rand.Links, true);
 
             float x = X - 24;
             reiterHell = -1;
-            for (int i = 0; i < REITER.Length; i++)
+            for (int i = 0; i < BLAETTER.Length; i++)
             {
-                float b = Zeichner.Breite(REITER[i], 25, Schnitt.Fett) + 42;
+                float b = Zeichner.Breite(BLAETTER[i], 25, Schnitt.Fett) + 42;
                 var r = new Rect(x, 142, b, 50);
-                bool los = Bedienung.Knopf(r, out bool hell), an = i == reiter;
-                float g = Glanz("Reiter " + REITER[i], hell);
+                bool los = Bedienung.Knopf(r, out bool hell), an = i == blatt;
+                float g = Glanz("Reiter " + BLAETTER[i], hell);
                 if (hell && !Bedienung.MitMaus) reiterHell = i;
                 Zeichen.Schild(r, (an ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.16f * g)).Mit(auf));
                 if (an && reiterHell == i) Zeichen.Schild(r, Zeichen.GELB.Mit(auf));
-                Zeichen.Schrift(r.center.x, r.center.y, REITER[i], 25, (an ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Rand.Mitte);
+                Zeichen.Schrift(r.center.x, r.center.y, BLAETTER[i], 25, (an ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Rand.Mitte);
                 if (los) WechsleReiter(i);
                 x += b + 2;
             }
 
             int neu = -1;
             string hilfe = "";
-            if (reiter == TASTEN) Belegung(ref neu);
-            else for (int i = 0; i < posten[reiter].Count; i++)
+            if (blatt == TASTEN) Belegung(ref neu);
+            else for (int i = 0; i < posten[blatt].Count; i++)
             {
-                var p = posten[reiter][i];
+                var p = posten[blatt][i];
                 if (Zeile(p, OBEN + 24 + i * 52)) { neu = i; hilfe = p.hilfe; }
             }
             if (Event.current.type == EventType.Repaint) { zeileHell = neu; drehen = 0; }
 
             float y = 878;
-            if (reiter == TASTEN) hilfe = wartet >= 0 ? $"Drück die neue Taste für „{Was((Aktion)wartet)}“. Esc bricht ab." : meldung != "" ? meldung : "Zeile anklicken, dann die neue Taste drücken. Die Pfeiltasten fahren immer mit.";
-            else if (reiter == PHYSIK && hilfe == "") hilfe = "Für Bastler: Das ändert auch die Gegner. Beim Fahren öffnet F2 diese Regler.";
-            Zeichner.Absatz(X, y, 880, hilfe, 23, (reiter == TASTEN && (wartet >= 0 || meldung != "") ? Zeichen.GELB : Zeichen.PAPIER.Mit(.90f)).Mit(auf));
+            if (blatt == TASTEN) hilfe = wartet >= 0 ? $"Drück die neue Taste für „{Was((Aktion)wartet)}“. Esc bricht ab." : meldung != "" ? meldung : "Zeile anklicken, dann die neue Taste drücken. Die Pfeiltasten fahren immer mit.";
+            else if (blatt == PHYSIK && hilfe == "") hilfe = "Für Bastler: Das ändert auch die Gegner. Beim Fahren öffnet F2 diese Regler.";
+            Zeichner.Absatz(X, y, 880, hilfe, 23, (blatt == TASTEN && (wartet >= 0 || meldung != "") ? Zeichen.GELB : Zeichen.PAPIER.Mit(.90f)).Mit(auf));
 
             y = 956;
             if (SchildKnopf(new Rect(X - 18, y, 300, 54), "Auf Standard", false)) Standard();
@@ -272,8 +272,8 @@ namespace Mx
         }
         void Standard()
         {
-            if (reiter == TASTEN) { Eingabe.TastenStandard(); meldung = "Alle Tasten wie ab Werk."; return; }
-            foreach (var p in posten[reiter]) if (!Gleich(p, p.hol())) p.setz(p.std);
+            if (blatt == TASTEN) { Eingabe.TastenStandard(); meldung = "Alle Tasten wie ab Werk."; return; }
+            foreach (var p in posten[blatt]) if (!Gleich(p, p.hol())) p.setz(p.std);
         }
 
         // ---------- Tastenbelegung ----------

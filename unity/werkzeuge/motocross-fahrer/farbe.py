@@ -39,7 +39,10 @@ mm=glaette_muster(mm,('trikot','hose'),14); mm=glaette_muster(mm,('handschuh',),
 def falten(t,q,w,lang,schraeg,saat):
     """Stofffalten quer zum Ärmel in Metern: t = längs, q = quer. Grate laufen schräg herum, verzweigen und brechen ab"""
     warp=(rausch(np.stack([t,q[:,0],q[:,2]],1)+saat,.07,2)-.5)*.05; p=np.stack([(t+warp+schraeg*q[:,0]+.35*schraeg*q[:,2])/w,q[:,0]/lang,q[:,2]/lang+saat],1); a=rausch(p,1.,2); g=1-np.abs(2*np.clip((a-.25)/.5,0,1)-1); return g*g*(3-2*g)-.35
-def male(nummer='7',blau=None,ocker=None):
+def male(nummer='7',blau=None,ocker=None,schnitt=0,anteile=False):
+    """schnitt 0 = Rennen, 1 = Retro, 2 = Karo. anteile: statt Farben die Anteile Hauptfarbe/Akzent/hell (Rest dunkel) für Laufzeit/Kleidung.cs"""
+    HELL,DUNKEL,GRAU=[globals()[k] for k in('HELL','DUNKEL','GRAU')]
+    if anteile: blau,ocker,HELL,DUNKEL,GRAU=np.array([1.,0,0]),np.array([0,1.,0]),np.array([0,0,1.]),np.zeros(3),np.array([0,0,.12])
     BLAU=globals()['BLAU'] if blau is None else blau; OCKER=globals()['OCKER'] if ocker is None else ocker; weiss=BLAU.min()>.6; ZAHL,RAND=(DUNKEL,HELL) if weiss else (HELL,DUNKEL) # heller Stoff: dunkle Schrift
     n=len(pp); C=np.zeros((n,3)); G=np.full(n,.3); M=np.zeros(n); H=np.zeros(n); S=np.zeros(n) # Farbe, Glätte, Metall, Höhe in Metern, Schlamm
     x,y,z=mm.T; NN=nn; fein=rausch(mm,.012,2); grob=rausch(mm,.09,3)
@@ -65,8 +68,20 @@ def male(nummer='7',blau=None,ocker=None):
     a=druck(v7,x,y,0,1.265,.150 if len(nummer)==1 else .215,.215); rand=druck(np.asarray(Image.fromarray((v7*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(21))).astype(np.float32)/255,x,y,0,1.265,.150 if len(nummer)==1 else .215,.215); leg(hint,RAND,rand); leg(hint,ZAHL,a); H[hint]+=.00035*a[hint]
     a=druck(wort,x,y,0,1.418,.17); leg(hint,HELL,a); a=druck(wort,-x,y,0,1.225,.205); leg(vorn,ZAHL,a); H[vorn]+=.00025*a[vorn]; a=druck(wort2,-x,y,.0,1.187,.095); leg(vorn,OCKER,a)
     # Ärmel: außen Streifen, unten dunkles Netz, Unterarm abgesetzt
-    ow=np.where(arm,np.abs(w),9); leg(arm,DUNKEL,st(1.75,1.85,ow)); leg(arm,DUNKEL,st(-.003,.003,tl-.335+.05*np.cos(w))); leg(arm,OCKER,(np.abs(tl-.325+.05*np.cos(w))<.009)*1.); leg(arm,HELL,(np.abs(tl-.300+.05*np.cos(w))<.006)*1.)
+    ow=np.where(arm,np.abs(w),9); leg(arm,DUNKEL,st(1.75,1.85,ow)); leg(arm,DUNKEL,st(-.003,.003,tl-.232+.028*np.cos(w))); leg(arm,OCKER,(np.abs(tl-.222+.028*np.cos(w))<.009)*1.); leg(arm,HELL,(np.abs(tl-.197+.028*np.cos(w))<.006)*1.)
     a=druck(wort2,tl,quer[:,0],.415,0,.115)*(np.cos(w)>.2); leg(arm,HELL,a); naht(arm,(ow-1.8)*.05); leg(arm,DUNKEL,st(.515,.520,tl)); H[arm&(tl>.518)]+=.0006*np.sin(w[arm&(tl>.518)]*60)
+    if schnitt:
+        C[m]=BLAU; rings=np.where(arm,quer[:,0]*0+tl,y); um=np.where(arm,w*.055,np.arctan2(x,z-.0)*.16)
+        if schnitt==1:
+            for mitte_,b,c in((1.300,.062,HELL),(1.300,.034,OCKER),(1.205,.014,HELL),(1.090,.030,DUNKEL)): leg(r,c,(np.abs(y-mitte_)<b)*1.)
+            for mitte_,b,c in((.215,.020,HELL),(.215,.011,OCKER),(.350,.016,DUNKEL),(.500,.030,DUNKEL)): leg(arm,c,(np.abs(tl-mitte_)<b)*1.)
+            a=druck(v7,x,y,0,1.265,.15,.215); rd=druck(np.asarray(Image.fromarray((v7*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(21))).astype(np.float32)/255,x,y,0,1.265,.15,.215); leg(hint,HELL,rd); leg(hint,DUNKEL,a)
+        else:
+            band=lambda v,p_,b:(np.abs((v+p_/2)%p_-p_/2)<b/2)*1.
+            for v in(rings,um): leg(m,DUNKEL,band(v,.052,.021)*.52)
+            for v in(rings-.026,um-.026): leg(m,HELL,band(v,.052,.0026)*.8)
+            for v in(rings-.013,um-.013): leg(m,OCKER,band(v,.052,.0020)*.45)
+            leiste=vorn&(np.abs(x)<.016); C[leiste]*=.8; naht(vorn,np.abs(x)-.016,False)
     # Falten im Ärmel: in der Armbeuge gestaucht, am Unterarm vor dem Bund zusammengeschoben, am Oberarm lange Züge
     beuge=np.exp(-((tl-.285)/.075)**2)*(.55+.45*np.cos(w-np.pi)); bund=st(.36,.50,tl)*st(.525,.505,tl); ober=st(.0,.06,tl)*st(.27,.18,tl); fa=np.zeros(n); q_=quer[arm]; t_=tl[arm]
     fa[arm]=.0050*(beuge+.25)[arm]*falten(t_,q_,.026,.11,.30,2)+.0042*(bund+.30)[arm]*falten(t_,q_,.021,.09,-.35,7)+.0052*ober[arm]*falten(t_,q_,.042,.16,.75,4)+.0009*(rausch(mm[arm],.010,2)-.5)
@@ -113,7 +128,7 @@ def male(nummer='7',blau=None,ocker=None):
     # Schuh: Rippen auf der Zehenkappe, dunkler Rahmen über der Sohle, Knickfalten auf dem Spann, eingetrocknete Erde vom letzten Lauf
     ka=m&(hid=='stiefel_kappe'); H[ka]+=.0009*st(-.2,.5,np.sin(fz[ka]*2*np.pi/.011)); rahm=le&(fy<.046); leg(rahm,DUNKEL*1.4); spann=le&(fz>.0)&(fy<.20)&(fy>.05); kn=np.sin((fz-fy*.7)*2*np.pi/.017+2.5*rausch(mm,.03,2)); H[spann]-=.0011*st(.45,1,kn[spann]); C[spann]*=(1-.30*st(.45,1,kn[spann]))[:,None]
     hinten=le&(fz<-.035)&(fy>.05); leg(hinten,DUNKEL*1.5,st(-.035,-.041,fz)) # Fersenteil: von hinten kein weißer Block
-    w_=rausch(mm+4,.035,4); alt_=np.clip(st(.22,.0,fy)*.62+(w_-.52)*1.3,0,.80)*(m&(hid!='stiefel_schnalle')); C[:]=C*(1-alt_[:,None])+STAUB*(.72+.5*rausch(mm,.008,2)[:,None])*alt_[:,None]; G[:]=G*(1-alt_)+.08*alt_
+    w_=rausch(mm+4,.035,4); alt_=np.clip(st(.22,.0,fy)*.62+(w_-.52)*1.3,0,.80)*(m&(hid!='stiefel_schnalle')); globals().__setitem__('ALT',alt_); C[:]=C if anteile else C*(1-alt_[:,None])+STAUB*(.72+.5*rausch(mm,.008,2)[:,None])*alt_[:,None]; G[:]=G*(1-alt_)+.08*alt_
     S[m]=(.42+.58*st(.30,.03,fy))[m]
     m=teil==NAMEN.index('stuetze'); C[m]=DUNKEL*1.2; G[m]=.45; k=m&(nn[:,1]>.6); leg(k,GRAU); tr=m&(np.abs(np.abs(x)-.075)<.010); leg(tr,OCKER); S[m]=.12
     global UNTERARM; UNTERARM=st(.24,.42,tl)*arm
@@ -142,6 +157,12 @@ if __name__=='__main__':
     for weit,saat in((.011,3.),(.006,8.),(.021,5.)): # ein Tropfen je Zelle, Dichte nach Zone
         q=P/weit+saat; i=np.floor(q).astype(int); zf=lambda k:_V[(i[:,0]*7+k)%48,(i[:,1]*3+k*5)%48,(i[:,2]*11+k*2)%48]; m_=np.stack([.3+.4*zf(k) for k in(1,2,3)],1); d=np.linalg.norm(q-i-m_,axis=1); gr=.10+.20*zf(4)**2; an=zf(5)<(.04+.42*S); spr=np.maximum(spr,an*st(gr,gr*.55,d)*(.55+.45*zf(6)))
     karte=np.maximum(zone,np.clip(zone+.55*spr,0,.95)); sichern(bild(np.repeat(karte[:,None],3,1),3),AUS+'/fahrer_schlamm.jpg',K//2,90)
+    if 'muster' in sys.argv: # Outfits: Anteile je Schnitt, dazu welches Stück wo liegt
+        for i_,name_ in enumerate(('rennen','retro','karo')):
+            C,G_,M_,_,_=male('7',schnitt=i_,anteile=True); C[M_>.5]=[0,0,.9]; fl=rausch(mm,.05,3); tief_=np.clip((.75-hao)/.5,0,1); hell_=np.clip((.93+.14*fl)*(1-.30*tief_),0,1)
+            s_=np.isin(teil,[NAMEN.index(k) for k in('trikot','hose','handschuh')])*(.05+.34*np.clip(rausch(mm+11,.10,4)-.38,0,1)+UNTERARM*.55*np.clip(rausch(mm+2,.045,4)-.36,0,1)); dr=1-(1-s_)*(1-ALT); q=np.where(dr>.5*(1-hell_),.5+.5*dr,.5*hell_); sichern(bild(np.concatenate([C,q[:,None]],1),4),AUS+f'/fahrer_{name_}.png',K)
+        nr_={'trikot':0,'hals':0,'hose':1,'stuetze':1,'handschuh':2,'stiefel':3}; t_=np.array([nr_[k] for k in NAMEN])[teil]*40/255.; Image.fromarray((bild(t_,1)[::-1][::4,::4,0]*255+.5).astype(np.uint8)).save(AUS+'/fahrer_teile.png')
+        h_=np.asarray(Image.open(SPIEL+'Texturen/helm_farbe.jpg').convert('RGB').resize((1024,1024),Image.LANCZOS)).astype(float)/255; r_,g_,b_=h_[...,0],h_[...,1],h_[...,2]; bl=np.clip((b_-np.maximum(r_,g_))*4.25,0,1); ge=np.clip((np.minimum(r_,g_)-b_)*2.83,0,1)*(1-bl); he=np.clip((h_.min(-1)-.12)/.6,0,1)*(1-bl)*(1-ge); hl=np.where(bl>.5,np.clip(b_/.62,.4,1),np.where(ge>.5,np.clip(r_/.9,.4,1),1.)); Image.fromarray((np.stack([bl,ge,he,.5*hl],-1)*255+.5).astype(np.uint8)).save(AUS+'/helm_muster.png'); Image.fromarray(np.full((8,8),160,np.uint8)).save(AUS+'/helm_teile.png')
     if 'gegner' in sys.argv: # Fahrerfeld: Farben und Nummern aus Laufzeit/Feld.cs
         import re, os; os.makedirs(AUS+'/gegner',exist_ok=True); rgb=lambda h:np.array([int(h[i:i+2],16) for i in(1,3,5)])/255
         for n,f,a in re.findall(r'nummer = (\d+), farbe = "(#\w+)", akzent = "(#\w+)"',open(FELD).read()): sichern(bild(fertig(male(n,rgb(f),rgb(a))[0]),3),f'{AUS}/gegner/{n}_fahrer.jpg',K//2,87)

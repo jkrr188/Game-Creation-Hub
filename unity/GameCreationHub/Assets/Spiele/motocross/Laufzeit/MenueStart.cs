@@ -109,10 +109,15 @@ namespace Mx
             if (da) for (int i = 0; i < park.Length; i++) Anzeige.Muenze(X + SPALTE - 72 - (park.Length - 1 - i) * 36, y, 12, stand.Park(park[i].id).stufe, auf);
             if (parken && da) { FreiFahren(Strecken.Park.id); return; }
             if (Punkt(X, y += 74, "Freies Fahren", SPALTE, 44, "")) { Oeffne(Seite.Frei); return; }
-            if (Punkt(X, y += 74, "Garage", SPALTE, 44, bike.name)) { OeffneGarage(); return; }
+            if (Punkt(X, y += 74, "Werkstatt", SPALTE, 44, "")) { OeffneGarage(); return; }
             if (Punkt(X, y += 74, "Einstellungen", SPALTE, 44, "")) { OeffneEinstellungen(); return; }
             if (Punkt(X, y += 74, "Beenden", SPALTE, 44, "")) Beenden();
-            Tastenzeile("[Enter|A] öffnen [G|Y] Garage");
+            // Unter dem Motorrad: womit man gerade fährt
+            float rechts = Zeichner.B - 90;
+            Zeichen.Schrift(rechts, 868, bike.name, 44, Zeichen.PAPIER.Mit(auf), Rand.Rechts, true);
+            Zeichner.Text(rechts, 912, "Tuning: " + AufbauName(bike), 24, Zeichen.PAPIER.Mit(.92f * auf), Schnitt.Halbfett, Rand.Rechts, true);
+            Zeichner.Text(rechts, 944, "Outfit: " + Outfits.Finde(stand.outfit).name, 24, Zeichen.PAPIER.Mit(.92f * auf), Schnitt.Halbfett, Rand.Rechts, true);
+            Tastenzeile("[Enter|A] öffnen [G|Y] Werkstatt");
         }
 
         // ---------- Laden ----------

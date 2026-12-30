@@ -15,16 +15,16 @@ public static class MotocrossSchlamm
     /// Breite des Übergangs von Schleier zu deckend (Anteil der Höhenkarte)
     const float WEICH = .35f;
     /// So viele Meter decken die Bilder von Fahrer und Helm ab
-    const float FAHRERBILD = 2.2f, HELMBILD = 1.22f;
+    const float FAHRERBILD = 2.2f, ARMBILD = .56f, HELMBILD = 1.22f;
     /// Feine Kratzer im Plastik: Größe in Metern, Stärke
     const float KRATZER = .30f, KRATZER_STARK = .55f;
     /// „alu“ bleibt blank: Daraus nimmt Motocross.Metall das Startgatter
-    static readonly HashSet<string> TRAEGT = new() { "fahrer", "helm", "plastik", "weiss", "gummi", "schwarzmetall", "nabe", "guss", "magnesium",
+    static readonly HashSet<string> TRAEGT = new() { "fahrer", "arme_fahrer", "helm", "plastik", "weiss", "gummi", "schwarzmetall", "nabe", "guss", "magnesium",
         "chrom", "gold", "kruemmer", "dunkelgrau", "sitz", "topfalu", "topfschwarz", "titan", "rohstahl" };
     static readonly string[] ENDUNG = { "_fahrer", "_helm", "_plastik", "_lack", "_tafel", "_felge", "_gabel", "_rahmen" };
     static readonly Dictionary<Material, Material> neu = new();
 
-    static bool Traegt(string n) => TRAEGT.Contains(n) || (n.StartsWith("bike_") || n.StartsWith("gegner_")) && ENDUNG.Any(n.EndsWith);
+    static bool Traegt(string n) => MotocrossBike.TraegtSchlamm(n) || TRAEGT.Contains(n) || (n.StartsWith("bike_") || n.StartsWith("gegner_")) && ENDUNG.Any(n.EndsWith);
 
     /// Ganz am Ende rufen, wenn alle Farben und Kopien stehen (MotocrossFuhrpark.Baue)
     public static void Baue(Motorrad r, Fuhrpark park)
@@ -52,8 +52,9 @@ public static class MotocrossSchlamm
     static Material Zweischichtig(Material a)
     {
         if (neu.TryGetValue(a, out var x)) return x;
-        bool fahrer = a.name.EndsWith("fahrer"), helm = a.name.EndsWith("helm"), plastik = helm || a.name.EndsWith("plastik") || a.name.EndsWith("_lack");
-        float bild = fahrer ? FAHRERBILD : helm ? HELMBILD : 1; // UV in Metern
+        bool arme = a.name == "arme_fahrer", fahrer = a.name.EndsWith("fahrer"), helm = a.name.EndsWith("helm"), plastik = helm || a.name.EndsWith("plastik") || a.name.EndsWith("_lack");
+        bool dekor = MotocrossBike.IstDekor(a.name);
+        float bild = arme ? ARMBILD : fahrer ? FAHRERBILD : helm ? HELMBILD : dekor ? MotocrossBike.DEKOR : 1; // UV in Metern
         string name = a.name;
         x = Stoffe.Neu(name + "_schlamm", "HDRP/LayeredLit");
         // Schicht 0: der Stoff, wie er war
@@ -90,8 +91,8 @@ public static class MotocrossSchlamm
         x.SetFloat("_HeightMax1", 100 - 100 * Schlamm.SAUBER);
         x.SetFloat("_HeightOffset1", 0);
         x.SetFloat("_VertexColorMode", fahrer ? 0 : 1);
-        x.SetTexture("_LayerMaskMap", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/" + (fahrer ? "fahrer_schlamm.jpg" : "schlamm_flecken.jpg"), linear: true, klemmen: fahrer));
-        x.SetTextureScale("_LayerMaskMap", Vector2.one / (fahrer ? 1 : FLECKEN));
+        x.SetTexture("_LayerMaskMap", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/" + (arme ? "fahrer_arme_schlamm.jpg" : fahrer ? "fahrer_schlamm.jpg" : "schlamm_flecken.jpg"), linear: true, klemmen: fahrer));
+        x.SetTextureScale("_LayerMaskMap", Vector2.one * (fahrer ? 1 : dekor ? bild / FLECKEN : 1 / FLECKEN));
         Stoffe.Fertig(x);
         x.SetFloat("_HeightAmplitude1", 1);
         x.SetFloat("_HeightCenter1", Schlamm.SAUBER);
@@ -115,15 +116,18 @@ public static class MotocrossSchlamm
         EditorUtility.SetDirty(netz);
     }
     /// Höchste Deckung: Cockpit, Helm, Staubschleier oben, dicht unten. Dazwischen läuft sie von OBEN bis UNTEN (Meter über dem Boden) aus
+    /// Sauber gewaschen am Start: Felgen, Speichen und Metall bleiben lesbar, nur die Reifen tragen Erde. Motorrad = Anteil der Menge am ganzen Rad
+    const float REIFEN = .92f, FELGE = .50f, MOTORRAD = .80f;
     const float COCKPIT = .14f, HELM = .16f, STAUB = .13f, DICHT = .92f, OBEN = 1.05f, UNTEN = .42f;
     /// p im Raum des Motorrads (y ab Boden), n = Flächenrichtung. Unten, hinten und unter den Schutzblechen klebt am meisten
     static float Menge(string teil, Vector3 p, Vector3 n)
     {
-        if (teil.EndsWith("rad")) return .95f;
+        if (teil.Contains("reifen")) return REIFEN;
+        if (teil.StartsWith("vorderrad") || teil.StartsWith("hinterrad")) return FELGE;
         if (teil == "Helm") return HELM + .10f * Mathf.Clamp01(-n.y);
         float unterseite = Mathf.Clamp01(-n.y);
-        if (p.y > 1.02f && (teil is "lenkung" or "Cockpit")) return COCKPIT + unterseite * .5f; // bleibt lesbar
+        if (p.y > 1.02f && teil.StartsWith("lenkung")) return COCKPIT + unterseite * .5f; // bleibt lesbar
         float tief = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(OBEN, UNTEN, p.y));
-        return Mathf.Min(DICHT, Mathf.Lerp(STAUB, DICHT, tief) + unterseite * .45f + Mathf.Clamp01(-n.z) * .10f);
+        return MOTORRAD * Mathf.Min(DICHT, Mathf.Lerp(STAUB, DICHT, tief) + unterseite * .45f + Mathf.Clamp01(-n.z) * .10f);
     }
 }

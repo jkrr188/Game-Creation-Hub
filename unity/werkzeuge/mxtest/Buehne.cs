@@ -246,46 +246,6 @@ namespace Mx
         public void Zeichne(Rect r, Color c) { }
         public void Fahrer(Rect r, float x, float z, float g, Color c) { }
     }
-    public static class Zeichen
-    {
-        public static readonly Color ERDE = default, PAPIER = default, GELB = default, ROT = default, TINTE = default;
-        public static Color Matt => PAPIER;
-        public static void Form(string n, Rect r, Color c) { }
-        public static void Kreis(float x, float y, float r, Color c) { }
-        public static void Tafel(Rect r, string zahl, Color a, Color b) { }
-        public static void Stern(Rect r, Color c) { }
-        public static void Flaeche(Rect r, Color c, bool rand = true) { }
-        public static void Schild(Rect r, Color c) { }
-        public static void Verlauf(string seite, Rect r, float a) { }
-        public static bool Foto(string id, Rect r, float a = 1) => true;
-        public static void Schrift(float x, float y, string s, float g, Color c, Kampf.Rand rand = Kampf.Rand.Links, bool schatten = false, float platz = 0) => Kampf.Zeichner.Text(x, y, s, g, c);
-        public static void Sterne(float x, float y, float g, int n, float dunkel = .16f) { }
-    }
-}
-namespace Kampf
-{
-    public enum Schnitt { Normal, Halbfett, Fett }
-    public enum Rand { Links, Mitte, Rechts }
-    /// Merkt sich, welche Schrift gerade im Bild steht
-    public static class Zeichner
-    {
-        public static float S => 1;
-        public static float B => 1920;
-        public static float H => 1080;
-        public static Color Mit(this Color c, float a) => c;
-        public static void Beginne() { }
-        public static void Flaeche(Rect r, Color c, bool rand = true) { }
-        public static void Echt(Rect r, Color c) { }
-        public static void Form(string n, Rect r, Color c, float grad = 0) { }
-        public static float Breite(string s, float g, Schnitt w = Schnitt.Normal) => (s?.Length ?? 0) * g * .5f;
-        public static void Text(float x, float y, string s, float g, Color c, Schnitt w = Schnitt.Normal, Rand rand = Rand.Links, bool schatten = false, float platz = 0)
-        {
-            if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(s)) return;
-            Buehne.schrift.Add(s);
-            Buehne.orte[s] = new Vector2(x, y);
-        }
-        public static float Absatz(float x, float y, float b, string s, float g, Color c, Schnitt w = Schnitt.Normal) { Text(x, y, s, g, c); return g * 3; }
-    }
 }
 /// Schalter zum Messen (echt in MotocrossAbschalten.cs): ohne Bild gibt es nichts wegzulassen
 public partial class Motocross { System.Action Weglassen(string was) => () => { }; }

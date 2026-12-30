@@ -493,6 +493,21 @@ public partial class Motocross
         menue.OeffneGarage();
         yield return new WaitForSeconds(1.5f);
         yield return Bild(Neben(datei, "garage"));
+        menue.Blaettere(1);
+        yield return new WaitForSeconds(1.5f);
+        yield return Bild(Neben(datei, "tuning"));
+        // Von den Paketen hinunter zu den Reifen und dort das zweite Teil: Die Kamera fährt hin
+        for (int i = 0; i < 6; i++) { menue.Tasten(0, 1, false, false); yield return null; }
+        menue.Tasten(1, 0, false, false);
+        yield return new WaitForSeconds(2.5f);
+        yield return Bild(Neben(datei, "teil"));
+        menue.Blaettere(1);
+        yield return new WaitForSeconds(1);
+        menue.Tasten(1, 0, false, false);
+        yield return new WaitForSeconds(2);
+        yield return Bild(Neben(datei, "outfit"));
+        menue.Oeffne(Menue.Seite.Start);
+        yield return null;
         yield return Raffe(Kampagne.Finde("gipfel"), 20, null);
         menue.Oeffne(Menue.Seite.Pause);
         yield return new WaitForSeconds(.5f);

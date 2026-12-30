@@ -143,8 +143,13 @@ namespace Mx
         public static bool Neustart => Keyboard.current is { } k && k.backspaceKey.wasPressedThisFrame || Tippt(Aktion.Neustart) || Gamepad.current is { } p && p.selectButton.wasPressedThisFrame;
         public static bool Zuruecksetzen => Tippt(Aktion.Zuruecksetzen) || Gamepad.current is { } p && p.buttonEast.wasPressedThisFrame;
         public static bool Regler => Keyboard.current is { } k && k.f2Key.wasPressedThisFrame;
-        /// Nur im Menü: Garage öffnen
+        /// Nur im Menü: Werkstatt öffnen
         public static bool Garage => Keyboard.current is { } k && k.gKey.wasPressedThisFrame || Gamepad.current is { } p && p.buttonNorth.wasPressedThisFrame;
+        /// Reiter in der Werkstatt: Q und E oder die Schultertasten
+        public static int Reiter => (Keyboard.current is { } k && k.eKey.wasPressedThisFrame || Gamepad.current is { } p && p.rightShoulder.wasPressedThisFrame ? 1 : 0)
+            - (Keyboard.current is { } l && l.qKey.wasPressedThisFrame || Gamepad.current is { } q && q.leftShoulder.wasPressedThisFrame ? 1 : 0);
+        /// Rechter Stick quer, dreht in der Werkstatt die Ansicht
+        public static float Drehen => Gamepad.current is { } p ? Achse(p.rightStick.ReadUnprocessedValue().x, .7f) : 0;
         public static bool Irgendwas => Keyboard.current is { } k && k.anyKey.wasPressedThisFrame;
 
         public static bool Bestaetigen => Keyboard.current is { } k && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame)

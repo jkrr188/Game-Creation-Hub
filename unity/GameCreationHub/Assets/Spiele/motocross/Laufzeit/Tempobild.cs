@@ -83,13 +83,13 @@ namespace Mx
             schaerfe.active = false;
         }
         /// Menü und Garage: Das Motorrad steht nah vor der Kamera scharf, dahinter läuft alles weich aus
-        public void Schau(float abstand)
+        public void Schau(float abstand, float tief = 34)
         {
             rand.active = saum.active = false;
             wisch.intensity.value = 0;
             schaerfe.active = true;
             schaerfe.farFocusStart.value = abstand + 2.2f;
-            schaerfe.farFocusEnd.value = abstand + 34;
+            schaerfe.farFocusEnd.value = abstand + tief;
         }
         public void Still()
         {
