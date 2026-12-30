@@ -154,7 +154,7 @@ namespace UnityEngine
 /// Nur die Maße aus Laufzeit/Helmsicht.cs, die der Fahrer in der Ego-Sicht braucht
 public static class Helmsicht
 {
-    public static readonly UnityEngine.Vector3 AUGE = new(0, 1.62f, -.42f), SCHULTER = new(.23f, 1.32f, -.51f);
+    public static readonly UnityEngine.Vector3 AUGE = new(0, 1.60f, -.50f), SCHULTER = new(.19f, 1.16f, -.51f);
     public const float ROLL = .40f, AUSSEN = .16f;
     public static UnityEngine.Vector3 Versatz(float ducken, float quer, float kipp) => new(quer * .07f + UnityEngine.Mathf.Clamp(kipp, -1, 1) * AUSSEN, -ducken * .09f, ducken * .05f);
 }

@@ -7,17 +7,20 @@ using UnityEngine;
 public class Helmsicht
 {
     /// Augen und Schultern bezogen auf das Motorrad in Ruhe (Meter, z nach vorn). Mit dem echten Modell gerechnet: Ebene, Rampe, Flug, Landung, Kurve, Wheelie, Whip
-    public static readonly Vector3 AUGE = new(0, 1.62f, -.42f), SCHULTER = new(.23f, 1.32f, -.51f);
+    /// Die Schultern sitzen tiefer als am echten Menschen: So bleibt der äußere Ärmel in der Kurve klein. Weiter hinten als −0,55 müsste sich der Arm dehnen
+    public static readonly Vector3 AUGE = new(0, 1.60f, -.50f), SCHULTER = new(.19f, 1.16f, -.51f);
     public float effekte = .6f, winkel = 72;
     /// Motordrehzahl 0 … 1 und wie rau der Boden gerade ist 0 … 1 (setzt MotocrossSinne)
     public float drehzahl = .2f, rau;
 
     // ---- Zum Nachstellen in Unity ----
-    const float BLICK = 13, NICK = .8f, WHEELIE = .6f, WHIP = .6f;
+    const float BLICK = 9, NICK = .8f, WHEELIE = .6f, WHIP = .6f;
     /// So viel der Schräglage macht der Horizont mit. Den Rest gleicht der Kopf aus, wie bei echten Helmkameras. Fahrer.cs dreht die Schultern genauso
     public const float ROLL = .40f;
     /// In der Kurve: Kopf und Schultern bleiben außen über dem Lenker (Meter je Bogenmaß Schräglage), sonst rutscht er an den Bildrand · Blick voraus in die Kurve (Grad bei vollem Einschlag) · Blick etwas tiefer (Grad je Bogenmaß)
-    const float AUSSEN = .16f, VORAUS = 8, TIEFER = 4;
+    const float AUSSEN = .16f, VORAUS = 8, TIEFER = 2;
+    /// Tiefer als so viele Grad unter den Horizont schaut der Kopf kaum noch (16° = Horizont ein Viertel von oben) · So weit unter der Achse des Motorrads bleibt der Blick mindestens, sonst verschwinden bergab die Griffe (dazu je Bogenmaß Schräglage). Der Lenker geht vor
+    const float TIEFST = 16, UNTEN = 4, UNTEN_KURVE = 3;
     /// Langsames Nicken (Hang, Rampe) macht der Kopf fast ganz mit, schnelles (Wellen, Rillen) nur zu diesem Teil. Weiter als KNICK Grad weicht er nie ab, sonst rutscht der Lenker aus dem Bild
     const float SCHNELL = .35f, KNICK = 8;
     /// Hals: so weich folgt der Kopf dem Rütteln (1/s) und so weit darf er dabei vom Motorrad weg (Meter)
@@ -43,7 +46,10 @@ public class Helmsicht
         nickLangsam = Mathf.LerpAngle(nickLangsam, neig, F(l.luft ? 9 : 4.5f));
         float ruhig = nickLangsam + Mathf.Clamp(Mathf.DeltaAngle(nickLangsam, neig) * Mathf.Lerp(1, SCHNELL, effekte / .6f), -30, 30);
         ruhig = neig + Mathf.Clamp(Mathf.DeltaAngle(neig, ruhig), -KNICK, KNICK);
-        nick = Mathf.LerpAngle(nick, ruhig - BLICK - Mathf.Abs(l.kipp) * TIEFER, F(16));
+        float blick = ruhig - BLICK - Mathf.Abs(l.kipp) * TIEFER;
+        if (blick < -TIEFST) blick = -TIEFST + (blick + TIEFST) * .25f;
+        float rahmen = Mathf.Asin(Mathf.Clamp((koerper.rotation * Vector3.forward).y, -1, 1)) * Mathf.Rad2Deg; // samt eintauchender Gabel
+        nick = Mathf.LerpAngle(nick, Mathf.Min(blick, rahmen - UNTEN - Mathf.Abs(l.kipp) * UNTEN_KURVE), F(16));
         roll = Mathf.LerpAngle(roll, l.kipp * Mathf.Rad2Deg * ROLL - l.gewichtQuer * 2, F(8));
         // In die Kurve schauen, im Whip bleibt der Blick eher auf der Landung
         yaw = Mathf.LerpAngle(yaw, (l.yaw - l.whip * (1 - WHIP)) * Mathf.Rad2Deg + (l.luft ? 0 : l.lenk * VORAUS), F(7)); // ruhig hinschauen, nicht mit jedem Tastendruck zucken
