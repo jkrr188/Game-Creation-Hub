@@ -89,7 +89,7 @@ public static class MotocrossOrt
             : new[]
             {
                 L("grund", Satz("rep:waldboden"), 3.4f, new(.92f, .90f, .84f), .7f, 1.3f), L("rand", locker, 1.7f, MotocrossBoden.Lose("wald"), .45f, 1.6f, .12f),
-                L("bahn", Satz("rep:schlamm_nass"), 1.7f, MotocrossBoden.Nass("wald"), .9f, 1.4f, .38f), L("moos", Satz("rep:moos"), 3.1f, new(.72f, .82f, .62f), .5f, 1.2f),
+                L("bahn", Satz("rep:schlamm_nass"), 1.7f, MotocrossBoden.Nass("wald"), .55f, 1.4f, .10f), L("moos", Satz("rep:moos"), 3.1f, new(.72f, .82f, .62f), .5f, 1.2f),
             };
     }
     /// Anteil der vierten Lage neben der Bahn. fein = Rauschen 0…1 für ausgefranste Ränder
@@ -244,6 +244,6 @@ public static class MotocrossOrt
             }
         }
         var l = new GameObject("Pfützen").transform; l.SetParent(welt, false); int nr = 0;
-        foreach (var p in Bewuchs.Pfuetzen(T)) { nr++; Rep.Aufkleber(nr % 3 == 0 ? "pfuetze_02" : "pfuetze_01", new Vector3(p.x, p.y, p.z), Vector3.down, breite: p.w, drehung: nr * 137 % 360, tiefe: .6f, sicht: 90, reihenfolge: 5, eltern: l); }
+        foreach (var p in Pfuetzen.InSenken(T, new Relief(T), Bewuchs.Pfuetzen(T))) { nr++; Rep.Aufkleber(nr % 3 == 0 ? "pfuetze_02" : "pfuetze_01", new Vector3(p.x, p.y, p.z), Vector3.down, breite: p.w, drehung: nr * 137 % 360, tiefe: .6f, sicht: 90, reihenfolge: 5, eltern: l); }
     }
 }
