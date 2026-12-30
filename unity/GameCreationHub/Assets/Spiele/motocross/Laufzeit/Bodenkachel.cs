@@ -157,7 +157,7 @@ public sealed class Bodenkachel
             }
         }
         unten -= schuerze; oben += .1f;
-        if (n == ZELLEN) Wirf(kante, klumpen);
+        if (wurf.Length > 0) Wirf(kante, klumpen); // die fernen Stücke rechnet der Bau ohne Schattennetz
         if (klumpen > 0 && n == ZELLEN) Streue(r, x0, z0, kante, s, klumpen);
     }
     /// Schattennetz aus den schon gerechneten Ecken: jede zweite (weit weg jede vierte), das Relief dabei über die Nachbarn gemittelt

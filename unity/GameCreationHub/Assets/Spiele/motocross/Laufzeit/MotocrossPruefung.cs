@@ -68,6 +68,7 @@ public partial class Motocross
     }
     IEnumerator Fotos(string ordner)
     {
+        Weglassen(Arg("-ohne") ?? "");
         const int BILDER = 50;
         Directory.CreateDirectory(ordner);
         var nur = Arg("-nur")?.Split(',');

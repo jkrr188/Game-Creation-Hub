@@ -57,6 +57,16 @@ public partial class Motocross
         for (float t = 0; t < 6; t += Time.unscaledDeltaTime) { yield return null; } // Belichtung, Texturen, erste Shader
         if (!float.TryParse(Arg("-dauer"), NumberStyles.Float, CultureInfo.InvariantCulture, out float dauer)) dauer = 60;
 
+        // „-film ordner -stelle 900“: 24 Bilder direkt hintereinander ab dieser Stelle, in fester Zeit. Zeigt Flackern und Sprünge in Schatten und Boden
+        if (Arg("-film") is { Length: > 0 } film && rt)
+        {
+            Directory.CreateDirectory(film);
+            if (float.TryParse(Arg("-stelle"), NumberStyles.Float, CultureInfo.InvariantCulture, out float von)) for (float bis = Time.realtimeSinceStartup + 120; (b.s < von || b.s > von + 40) && Time.realtimeSinceStartup < bis;) yield return null;
+            Time.captureDeltaTime = 1 / 60f;
+            for (int i = 0; i < 40; i++) { yield return null; }
+            for (int i = 0; i < 24; i++) { yield return null; Schreibe(rt, $"{film}/{i:00}.png"); }
+            Ende(); yield break;
+        }
         var teile = Hat("-messenTeile") ? Zaehlwerke(datei) : new List<Zaehler>();
         yield return null;
         var werte = new List<Bildwert>(60000);

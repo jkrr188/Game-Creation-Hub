@@ -34,7 +34,7 @@ public static class MotocrossLicht
     static readonly Ort HEIDE = new()
     {
         himmel = "rep:abend_wolken", hoch = 15, richtung = 305, lux = 46000, blau = 9000, sonne = new(1, .80f, .57f), boden = new(.16f, .13f, .07f),
-        sicht = 5200, dunst = new(1, .98f, .96f), strahlen = 210, hell = new(9.8f, 13.6f), korrektur = .85f, waerme = 0, kontrast = 24, saettigung = 0,
+        sicht = 5200, dunst = new(1, .98f, .96f), strahlen = 210, hell = new(9.8f, 13.6f), korrektur = .55f, waerme = 0, kontrast = 38, saettigung = 0,
         schatten = 210, stufen = new(11, 34, 90), wolken = .55f,
     };
     /// Roter Lehm unter tiefblauem Himmel: hartes Licht quer zu den langen Geraden
@@ -48,7 +48,7 @@ public static class MotocrossLicht
     static readonly Ort WALD = new()
     {
         himmel = "rep:morgen_klar", hoch = 27, richtung = 135, lux = 48000, blau = 9000, sonne = new(1, .87f, .68f), boden = new(.07f, .07f, .04f),
-        sicht = 260, dunsthoehe = 260, dunst = new(.97f, .98f, 1), hell = new(9.2f, 13.4f), korrektur = .80f, waerme = 0, kontrast = 18, saettigung = 0,
+        sicht = 260, dunsthoehe = 260, dunst = new(.97f, .98f, 1), hell = new(9.2f, 13.4f), korrektur = .60f, waerme = 12, kontrast = 34, saettigung = 0,
         schatten = 110, stufen = new(10, 28, 60), wolken = 0, spiegel = true,
     };
     /// Mittag am Berg: hohe weiße Sonne, Quellwolken, deren Schatten über die Hänge ziehen

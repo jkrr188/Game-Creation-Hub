@@ -58,6 +58,13 @@ public partial class Motocross
         }
         void Eins(string w)
         {
+            // Zum Ausprobieren im fertigen Programm, ohne die Strecke neu zu bauen: „-ohne kontrast:36,korrektur:.5“
+            float Zahl(int ab) => float.Parse(w[ab..], System.Globalization.CultureInfo.InvariantCulture);
+            if (w.StartsWith("lod:")) { float war = QualitySettings.lodBias; QualitySettings.lodBias = Zahl(4); zurueck.Add(() => QualitySettings.lodBias = war); return; }
+            if (w == "hartwechsel") { Fuer<LODGroup>(g => { var war = g.fadeMode; g.fadeMode = LODFadeMode.None; zurueck.Add(() => { if (g) g.fadeMode = war; }); }); return; }
+            if (w.StartsWith("kontrast:")) { Wert<ColorAdjustments>().contrast.Override(Zahl(9)); return; }
+            if (w.StartsWith("korrektur:")) { Wert<Exposure>().compensation.Override(Zahl(10)); return; }
+            if (w.StartsWith("himmelslicht:")) { Wert<IndirectLightingController>().indirectDiffuseLightingMultiplier.Override(Zahl(13)); return; }
             if (w.StartsWith("ding:")) { Fuer<Transform>(t => { if (t.name.StartsWith(w[5..], StringComparison.OrdinalIgnoreCase)) Aus(t.gameObject); }); return; }
             if (w.StartsWith("art:")) { Fuer<Component>(c => { if (c.GetType().Name == w[4..]) Aus(c.gameObject); }); return; }
             if (w.StartsWith("prozent") && int.TryParse(w[7..], out int prozent)) { Guete.Erzwinge(prozent); zurueck.Add(() => Guete.Erzwinge(0)); return; }
