@@ -48,7 +48,7 @@ public static class Buehne
         // Awake kommt in Unity in keiner festen Reihenfolge: hier der ungünstige Fall, der Fahrer wacht erst nach dem Spiel auf
         spiel = new Motocross { rad = new Motorrad(), fahrer = new Fahrer(), kamera = new Camera(), klang = new Motorklang(), dreck = new Dreck(), natur = new Natur() };
         spiel.gameObject.scene = new() { path = pfad };
-        spiel.strecke = Array.Find(Strecken.Alle, s => s.szene == pfad).id;
+        spiel.strecke = Array.Find(Strecken.Szenen, s => s.szene == pfad).id;
         Ruf("Awake");
         Ruf("Start");
     }
@@ -100,6 +100,7 @@ public static class Buehne
             Gui(EventType.MouseUp);
         }
         schrift.Clear();
+        Malbuch.Beginne();
         Gui(EventType.Repaint);
     }
     static void Gui(EventType art) { Event.current.type = art; Ruf("OnGUI"); }
@@ -235,16 +236,6 @@ namespace Mx
         public GeistFahrer(Motorrad r, Material m) { }
         public void Zeige(Geist g, float t, float dt, Vector3 auge) { if (g.Da && !g.Vorbei(t)) g.Bei(t); }
         public void Weg() { }
-    }
-    public class StreckenBild
-    {
-        public bool Da => true;
-        public float Laenge => 2000;
-        public int Spruenge => 12;
-        public static StreckenBild Setze(Strecke T) => new();
-        public static StreckenBild Hol(string id) => new();
-        public void Zeichne(Rect r, Color c) { }
-        public void Fahrer(Rect r, float x, float z, float g, Color c) { }
     }
 }
 /// Schalter zum Messen (echt in MotocrossAbschalten.cs): ohne Bild gibt es nichts wegzulassen

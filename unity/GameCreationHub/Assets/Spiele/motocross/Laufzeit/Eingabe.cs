@@ -110,9 +110,10 @@ namespace Mx
             if (Haelt(k, Aktion.GewichtVor)) e.gewicht -= 1;
         }
 
-        /// Erst die Totzone (ab Werk 9 %), danach sehr fein, dann kräftiger. fein = Anteil der geraden Kennlinie
+        /// Erst die Totzone (ab Werk 9 %), danach sehr fein, dann kräftiger. fein = Anteil der geraden Kennlinie ab Werk, der Spieler verschiebt ihn (Einstellungen.Kurve)
         static float Achse(float v, float fein = .45f)
         {
+            fein = 1 - Mathf.Min(1, (1 - fein) * Einstellungen.Kurve.Zahl / Einstellungen.Kurve.std);
             float x = Mathf.Clamp01((Mathf.Abs(v) - Einstellungen.Totzone.Zahl) / (.97f - Einstellungen.Totzone.Zahl));
             return Mathf.Sign(v) * x * (fein + (1 - fein) * x);
         }

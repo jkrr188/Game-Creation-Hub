@@ -21,7 +21,7 @@ namespace Mx
             if (!formen.TryGetValue(name, out var t) || !t) formen[name] = t = Baue(name);
             // Kreise zeigen Fahrer und Ampeln: Deren Farben gelten in jedem Stil
             if (name == "tafel" && global::Stil.Kleid.Kontur(r, c, out var gross, out var tusche)) Bild(gross, t, tusche);
-            Bild(r, t, name == "kreis" ? c : name == "tafel" ? Satt(c) : global::Stil.Kleid.Farbe(c, true));
+            Bild(r, t, name == "kreis" ? c.linear : Satt(c));
         }
         public static void Bild(Rect r, Texture2D t, Color c)
         {
@@ -39,6 +39,11 @@ namespace Mx
         static bool Kleidung => global::Stil.Kleid.An;
         /// Flächen- oder Formfarbe, wie sie gemeint ist: Unity liest GUI.color als lineares Licht, GELB wird sonst blass und ERDE graubraun
         static Color Satt(Color c) => Kleidung ? global::Stil.Kleid.Farbe(c, true) : c.linear;
+
+        /// Für Zeichner.Form und Zeichner.Strich: Die kleiden selbst, brauchen in Realistisch aber die satte Farbe
+        public static Color Licht(Color c) => Kleidung ? c : c.linear;
+        /// Farben, die es in der Welt wirklich gibt (Fahrer, Lines), in jedem Stil gleich
+        public static void Echt(Rect r, Color c) => Zeichner.Echt(r, c.linear);
 
         /// Wie Zeichner.Flaeche, aber mit der satten Farbe
         public static void Flaeche(Rect r, Color c, bool rand = true)
@@ -104,7 +109,7 @@ namespace Mx
         {
             Form("tafel", new Rect(r.x + 2, r.y + 4, r.width, r.height), Color.black.Mit(.35f * grund.a));
             Form("tafel", r, grund);
-            float gross = r.height * (zahl.Length > 2 ? .44f : zahl.Length > 2 ? .38f : zahl.Length > 1 ? .56f : .70f);
+            float gross = r.height * (zahl.Length > 3 ? .36f : zahl.Length > 2 ? .38f : zahl.Length > 1 ? .56f : .70f);
             Zeichner.Text(r.center.x, r.y + r.height * .47f, zahl, gross, schrift, Schnitt.Fett, Rand.Mitte, false, r.width * .8f);
         }
         public static void Stern(Rect r, Color c)

@@ -72,7 +72,10 @@ namespace UnityEngine
     // Nur für die Programm-Probe: Bilder werden gezählt statt geschrieben
     public enum RenderTextureFormat { ARGB32 }
     public enum RenderTextureReadWrite { sRGB }
-    public enum TextureFormat { RGB24 }
+    public enum TextureFormat { RGB24, RGBA32 }
+    public enum TextureWrapMode { Clamp }
+    public enum FilterMode { Bilinear, Trilinear }
+    public enum HideFlags { HideAndDontSave }
     public class RenderTexture : Object
     {
         public static RenderTexture active;
@@ -82,8 +85,16 @@ namespace UnityEngine
     }
     public class Texture2D : Object
     {
+        public static readonly Texture2D whiteTexture = new();
+        public int width, height;
+        public TextureWrapMode wrapMode;
+        public FilterMode filterMode;
+        public HideFlags hideFlags;
+        public Color32[] farben;
         public Texture2D() { }
-        public Texture2D(int b, int h, TextureFormat f, bool stufen) { }
+        public Texture2D(int b, int h, TextureFormat f, bool stufen) => (width, height) = (b, h);
+        public void SetPixels32(Color32[] p) => farben = p;
+        public void Apply(bool stufen, bool fest) { }
         public void ReadPixels(Rect r, int x, int y) { }
         public byte[] EncodeToPNG() => Array.Empty<byte>();
     }
@@ -102,18 +113,14 @@ namespace UnityEngine.SceneManagement
 
 namespace UnityEngine
 {
-    public static class Resources { public static T Load<T>(string name) where T : Object, new() => new T { name = name }; }
-    /// Nur gestreckt, mehr brauchen die Oberflächen nicht
-    public struct Matrix4x4
+    public static class Resources
     {
-        public float mal;
-        public Matrix4x4 inverse => new() { mal = 1 / mal };
-        public Vector2 MultiplyPoint3x4(Vector2 p) => new(p.x * mal, p.y * mal);
-    }
-    public static class GUI
-    {
-        public static Matrix4x4 matrix = new() { mal = 1 };
-        public static float HorizontalSlider(Rect r, float v, float min, float max) => v;
+        public static T Load<T>(string name) where T : Object, new()
+        {
+            var o = new T { name = name };
+            if (o is Texture2D t) (t.width, t.height) = name.StartsWith("Vorschau") ? (1920, 1080) : (512, 256);
+            return o;
+        }
     }
     public static class Screen { public static int width = 1920, height = 1080; }
 }

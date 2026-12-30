@@ -220,7 +220,7 @@ public partial class Motocross : MonoBehaviour
             stand = stand, spielbar = Spielbar,
             Starten = Starte, FreiFahren = id => Starte(Freifahrt(id)), Weiter = () => menue.Oeffne(Menue.Seite.Keine), Neustart = Neustart,
             ZumMenue = ZumMenue, Beenden = Beende,
-            bike = bike, NimmBike = NimmBike, Eingebaut = NachEinbau, NimmOutfit = NimmOutfit, imPark = T.frei,
+            bike = bike, NimmBike = NimmBike, Eingebaut = NachEinbau, NimmOutfit = NimmOutfit, imPark = T.frei, Bestzeit = id => PlayerPrefs.GetFloat("mx3-bestzeit-" + id, 0),
         };
         EventsAn();
         EinstellungenAn();
@@ -399,7 +399,7 @@ public partial class Motocross : MonoBehaviour
 
     // ---------- Was gespeichert wird ----------
     // Fassung 3: Die Strecken sind neu gebaut, alte Zeiten und Geister passen nicht mehr
-    string BestSchluessel => "mx3-bestzeit-" + T.id;
+    string BestSchluessel => "mx3-bestzeit-" + T.id; // liest auch das Menü (Bestzeit)
     string GeistDatei => Path.Combine(probe ? Application.temporaryCachePath : Application.persistentDataPath, "motocross", $"geist3-{T.id}.bin");
     void Beende()
     {
@@ -590,6 +590,7 @@ public partial class Motocross : MonoBehaviour
         {
             if (menue.seite == Menue.Seite.Ergebnis && Eingabe.Neustart) { Neustart(); return; }
             menue.freieFahrt = rennen?.lauf.modus == Modus.Frei;
+            menue.laeuft = rennen;
             if (Eingabe.Garage && menue.BikeWaehlbar) { menue.OeffneGarage(); return; }
             if (menue.seite == Menue.Seite.Garage && Eingabe.Reiter is not 0 and int blatt) { menue.Blaettere(blatt); return; }
             var (x, y) = Eingabe.Schritt();
@@ -728,7 +729,7 @@ public partial class Motocross : MonoBehaviour
             if (!probe) gewechselt = true;
             return;
         }
-        if (!imMenue && menue.seite == Menue.Seite.Keine && !ohneAnzeige && Event.current.type == EventType.Repaint) anzeige.Zeichne();
+        if (!imMenue && menue.seite == Menue.Seite.Keine && !ohneAnzeige && Einstellungen.Hud.An && Event.current.type == EventType.Repaint) anzeige.Zeichne();
         menue.Zeichne(Event.current.type == EventType.Repaint ? Time.unscaledDeltaTime : 0);
         if (regler) ReglerFenster();
         Bildrate();
