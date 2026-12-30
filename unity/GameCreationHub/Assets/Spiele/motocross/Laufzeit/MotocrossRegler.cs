@@ -81,6 +81,8 @@ public partial class Motocross
             hol = () => kam.ego ? 1 : 0, setz = v => SetzeSicht(v > .5f),
         };
         menue.Klang = gedrueckt => toene.Klick(gedrueckt);
+        menue.Eingebaut += () => toene.Einbau(menue.Blickt);
+        menue.NimmOutfit += _ => toene.Einbau(Mx.Blick.Fahrer);
         Einstellungen.Geaendert += Eingestellt;
         Eingestellt();
     }

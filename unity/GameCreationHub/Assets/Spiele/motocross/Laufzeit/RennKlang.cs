@@ -1,5 +1,7 @@
 using System;
+using Basis.Ton;
 using UnityEngine;
+using Werkton = Basis.Ton.WerkstattKlang.Art;
 
 /// Töne des Rennablaufs, komplett gerechnet: Ampel, Start, Zieleinlauf und das Grollen der Sturmfront
 [RequireComponent(typeof(AudioSource))]
@@ -9,11 +11,15 @@ public class RennKlang : MonoBehaviour
     [NonSerialized] public volatile float sturm, laut = 1;
     /// Lautstärke aus den Einstellungen („Menü und Effekte“)
     [NonSerialized] public volatile float regler = 1;
-    /// menue = Klick auf einer Menüseite: zu hören, auch wenn das Rennen gerade still ist
-    struct Ton { public float hz, dauer, staerke, alter; public bool menue; }
+    struct Ton { public float hz, dauer, staerke, alter; }
     readonly Ton[] toene = new Ton[8];
     readonly object sperre = new();
     int naechster;
+    /// Fertige Menü- und Werkstatt-Töne (Basis/Ton/WerkstattKlang), erst beim ersten Mal gerechnet
+    readonly float[][] fertig = new float[Enum.GetValues(typeof(Werkton)).Length][];
+    struct Stimme { public float[] ton; public int stelle; public float staerke; }
+    readonly Stimme[] stimmen = new Stimme[4];
+    int naechsteStimme;
     float rate = 48000, tief, mittel, boe, lautJetzt, sturmJetzt;
     uint saat = 77;
     double welle;
@@ -29,7 +35,12 @@ public class RennKlang : MonoBehaviour
     void Umgesteckt(bool geraet) => Neu();
     void Neu()
     {
-        rate = AudioSettings.outputSampleRate;
+        lock (sperre)
+        {
+            rate = AudioSettings.outputSampleRate;
+            Array.Clear(fertig, 0, fertig.Length);
+            Array.Clear(stimmen, 0, stimmen.Length);
+        }
         var a = GetComponent<AudioSource>();
         a.spatialBlend = 0;
         a.loop = true;
@@ -37,16 +48,32 @@ public class RennKlang : MonoBehaviour
         if (!a.isPlaying) a.Play();
     }
 
-    void Spiele(float hz, float dauer, float staerke, float spaeter = 0, bool menue = false)
+    void Spiele(float hz, float dauer, float staerke, float spaeter = 0)
     {
-        lock (sperre) toene[naechster++ % toene.Length] = new Ton { hz = hz, dauer = dauer, staerke = staerke, alter = -spaeter, menue = menue };
+        lock (sperre) toene[naechster++ % toene.Length] = new Ton { hz = hz, dauer = dauer, staerke = staerke, alter = -spaeter };
     }
     /// Menü: gedrückt = kurzer satter Klick, sonst nur ein leises Ticken beim Weitergehen
     public void Klick(bool gedrueckt)
     {
-        if (!gedrueckt) { Spiele(1500, .018f, .035f, 0, true); return; }
-        Spiele(392, .05f, .10f, 0, true);
-        Spiele(784, .07f, .07f, .035f, true);
+        Leg(gedrueckt ? Werkton.Klick : Werkton.Tick, gedrueckt ? .8f : .5f);
+    }
+    /// Werkstatt: ein Teil ist eingebaut oder ein Outfit angezogen, jede Stelle am Bike hat ihren eigenen Griff
+    public void Einbau(Mx.Blick wo) => Leg(wo switch
+    {
+        Mx.Blick.Auspuff => Werkton.Rohr,
+        Mx.Blick.Kette => Werkton.Kette,
+        Mx.Blick.Fahrwerk => Werkton.Feder,
+        Mx.Blick.Reifen => Werkton.Reifen,
+        Mx.Blick.Bremse => Werkton.Scheibe,
+        Mx.Blick.Lenker => Werkton.Griff,
+        Mx.Blick.Schutz => Werkton.Plastik,
+        Mx.Blick.Fahrer => Werkton.Stoff,
+        _ => Werkton.Ratsche,
+    }, .9f);
+    void Leg(Werkton art, float staerke)
+    {
+        var ton = fertig[(int)art] ??= WerkstattKlang.Baue(art, (int)rate);
+        lock (sperre) stimmen[naechsteStimme++ % stimmen.Length] = new Stimme { ton = ton, staerke = staerke };
     }
     public void Ampel() => Spiele(523, .16f, .16f);
     public void Los() => Spiele(1046, .5f, .2f);
@@ -92,7 +119,15 @@ public class RennKlang : MonoBehaviour
                 float huelle = Math.Min(1, t.alter * 200) * Math.Min(1, (t.dauer - t.alter) * 12);
                 double w = 2 * Math.PI * t.hz * t.alter;
                 float ton = (float)(Math.Sin(w) + .3 * Math.Sin(2 * w) + .12 * Math.Sin(3 * w)) * huelle * t.staerke;
-                if (t.menue) klick += ton; else y += ton;
+                y += ton;
+            }
+            // Menü und Werkstatt sind auch zu hören, wenn das Rennen gerade still ist
+            for (int k = 0; k < stimmen.Length; k++)
+            {
+                ref var s = ref stimmen[k];
+                if (s.ton == null) continue;
+                klick += s.ton[s.stelle] * s.staerke;
+                if (++s.stelle >= s.ton.Length) s.ton = null;
             }
             y = (y * lautJetzt + klick) * wRegler;
             for (int k = 0; k < kan; k++) o[i + k] += y;

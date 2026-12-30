@@ -21,7 +21,7 @@ public partial class Motocross
         if (fuhrpark) fuhrpark.Setze(x.id, a);
         if (rad.TryGetComponent<Stil.Lichtbahn>(out var bahn)) bahn.Faerbe(Feld.Farbe(x.farbe), Feld.Farbe(x.akzent));
         klang.Setze(x.motor, x.hubraum);
-        auspuffLaut = a.Hol(Steck.Auspuff).id switch { "titan" => 1.2f, "leise" => .6f, _ => 1 };
+        (klang.auspuff, auspuffLaut) = a.Hol(Steck.Auspuff).id switch { "titan" => (1, 1.08f), "leise" => (-1, .72f), _ => (0f, 1f) };
         // Das Werksoutfit trägt die Farben des Bikes
         if (gezeigtesOutfit != null) fahrer.Kleide(gezeigtesOutfit, x.id);
         gezeigtesBike = x;
@@ -74,7 +74,7 @@ public partial class Motocross
         if (anderes || einbau)
         {
             einbau = false;
-            garageZeit = 0;
+            garageZeit = anderes ? .1f - klang.Anlassen() : 0; // neues Bike: erst anlassen, dann Gas
             garageDreh = .19f;
         }
         var o = menue.GezeigtesOutfit;

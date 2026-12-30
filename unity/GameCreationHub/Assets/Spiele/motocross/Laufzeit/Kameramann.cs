@@ -69,6 +69,7 @@ namespace Mx
             var zittern = new Vector3(Mathf.PerlinNoise(Time.time * 19, 1) - .5f, Mathf.PerlinNoise(2, Time.time * 23) - .5f, 0) * stark;
 
             helm.effekte = werte.effekte;
+            helm.wackeln = Einstellungen.Wackeln.Zahl;
             helm.winkel = werte.sicht;
             linse.Fahrt(l.sturz ? 0 : v, werte.effekte, ego && !l.sturz);
             if (ego && !l.sturz)
@@ -86,7 +87,7 @@ namespace Mx
             kurvenblick = Mathf.Lerp(kurvenblick, l.luft ? 0 : l.lenk * Mathf.Lerp(4, 17, l.enge), F(5));
             rollen = Mathf.Lerp(rollen, l.luft || Einstellungen.Horizont.An ? 0 : l.kipp * LAGE, F(6));
             v *= 1 - liegt;
-            float schnell = Mathf.SmoothStep(0, 1, v / 34);
+            float schnell = Mathf.SmoothStep(0, 1, v / 34) * Mathf.Min(1, werte.effekte / .6f); // Tempo-Effekte aus: Das Sichtfeld bleibt stehen
 
             float ab = Mathf.Lerp(AB, AB_ENG, l.enge) + v * .012f - NACHRUECKEN * schnell + flug * FLUG_WEG + hochweg * HOCH_WEG + liegt * .8f;
             float ueber = Mathf.Lerp(HOCH, HOCH_ENG, l.enge) - l.ducken * .12f - flug * FLUG_TIEF + hochweg * .25f + liegt * .3f;

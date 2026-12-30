@@ -419,11 +419,36 @@ public class Dreck : MonoBehaviour
         folie = FOLIE_DAUER;
         Folien++;
     }
+    static Texture2D rahmen;
+    /// Dunkler, weicher Schaumstoff: runde Ecken, oben kaum zu sehen, unten ein schmaler Rand mit der Kerbe für die Nase
+    static Texture2D Rahmen()
+    {
+        const int B = 384, H = 216;
+        var farben = new Color32[B * H];
+        for (int j = 0; j < H; j++)
+            for (int i = 0; i < B; i++)
+            {
+                float x = Mathf.Abs((i + .5f) / B * 2 - 1), y = (j + .5f) / H * 2 - 1; // y = −1 unten
+                float rund = Mathf.Pow(Mathf.Pow(x / 1.03f, 8) + Mathf.Pow(Mathf.Abs(y) / 1.03f, 8), .125f);
+                float ecke = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.945f, 1.07f, rund));
+                float unten = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.83f, -.95f, y - .05f * Mathf.Exp(-x * x / .02f)));
+                float korn = .97f + .03f * Mathf.PerlinNoise(i * .9f, j * .9f);
+                farben[j * B + i] = new Color32(9, 9, 10, (byte)(255 * .9f * korn * (1 - (1 - ecke) * (1 - unten))));
+            }
+        var t = new Texture2D(B, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        t.SetPixels32(farben);
+        t.Apply(false, true);
+        return t;
+    }
     void OnGUI()
     {
         if (!ego || visier <= 0 || !tropfen || Event.current.type != EventType.Repaint) return;
         GUI.depth = 10;
         var alt = GUI.color;
+        // Rahmen der Brille, hinter der Anzeige: gibt dem Blick Halt und verdeckt am unteren Rand die Enden der Ärmel
+        if (!rahmen) rahmen = Rahmen();
+        GUI.color = new Color(1, 1, 1, Mathf.Clamp01(visier / .3f));
+        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), rahmen);
         foreach (var f in flecken)
         {
             if (f.zeit <= 0) continue;
