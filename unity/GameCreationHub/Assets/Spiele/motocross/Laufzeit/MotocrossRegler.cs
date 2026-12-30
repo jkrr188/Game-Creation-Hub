@@ -60,7 +60,7 @@ public partial class Motocross
         "luft.whip" => "Wie schnell es in der Luft quer geht.",
         "luft.landehilfe" => "Teilt Sprünge ein und dreht das Motorrad vor der Landung in den Hang. Bei 0 machst du alles selbst.",
         "kamera.sicht" => "Wie viel du aus dem Helm siehst.",
-        "kamera.effekte" => "Wackeln, Fliehkraft und Unschärfe bei Tempo. Bei 0 bleibt alles ruhig.",
+        "kamera.effekte" => "Wackeln, Fliehkraft und Unschärfe bei Tempo, am stärksten aus dem Helm. Bei 0 bleibt alles ruhig.",
         _ => "",
     };
     static float Schritt(string key) => key switch { "motor.leistung" => .5f, "motor.spitze" => 1 / 3.6f, "motor.gewicht" => 5, "fahrwerk.bremse" or "kamera.sicht" => 1, "luft.nicken" or "luft.whip" or "fahrwerk.grip" => .5f, "fahrwerk.lenkung" or "luft.landehilfe" => .1f, _ => .05f };

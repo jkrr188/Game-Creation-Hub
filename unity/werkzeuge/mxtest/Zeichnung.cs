@@ -1,5 +1,5 @@
-// Der Zeichner für die Ablauf-Prüfung: merkt sich die Schrift im Bild und schreibt auf Wunsch alles, was gezeichnet wird, als Liste auf.
-// Daraus macht malen.py ein Bild wie im Spiel (lineare Farben): So sieht man Menüseiten ohne Unity. Aufruf: dotnet run … -- bilder <ordner>
+// Das Zeichnen für die Ablauf-Prüfung: Zeichner.cs, Zeichen.cs und StreckenBild.cs laufen echt, hier steht nur Unitys GUI darunter.
+// Es merkt sich die Schrift im Bild und schreibt auf Wunsch jeden Strich in Bildpunkten auf. Daraus macht malen.py ein Bild wie im Spiel. Aufruf: dotnet run … -- bilder <ordner>
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -50,108 +50,149 @@ public class Schriftmass
 public static class Malbuch
 {
     public static StringBuilder blatt;
-    /// Schriftzüge des letzten Bildes mit ihrem Platz, für die Suche nach Überlappungen
+    /// Hierhin kommen die im Spiel gerechneten Formen und Karten
+    public static string ordner;
+    /// Schriftzüge des letzten Bildes mit ihrem Platz in Einheiten (1080 hoch), für die Suche nach Überlappungen
     public static readonly List<(string text, Rect ort)> texte = new();
     static Schriftmass[] masse;
-    static string Z(float v) => v.ToString("0.####", CultureInfo.InvariantCulture);
+    static readonly Dictionary<Texture2D, string> formen = new();
+    static string Z(float v) => v.ToString("0.#####", CultureInfo.InvariantCulture);
     static string F(Color c) => $"{Z(c.r)}\t{Z(c.g)}\t{Z(c.b)}\t{Z(c.a)}";
+    static string F(Rect r) => $"{Z(r.x)}\t{Z(r.y)}\t{Z(r.width)}\t{Z(r.height)}";
+    static string F(Matrix4x4 m) => $"{Z(m.m00)}\t{Z(m.m01)}\t{Z(m.m03)}\t{Z(m.m10)}\t{Z(m.m11)}\t{Z(m.m13)}";
     static bool Malt => blatt != null && Event.current.type == EventType.Repaint;
-    public static void Flaeche(Rect r, Color c) { if (Malt) blatt.AppendLine($"flaeche\t{Z(r.x)}\t{Z(r.y)}\t{Z(r.width)}\t{Z(r.height)}\t{F(c)}"); }
-    public static void Form(string n, Rect r, Color c) { if (Malt) blatt.AppendLine($"{n}\t{Z(r.x)}\t{Z(r.y)}\t{Z(r.width)}\t{Z(r.height)}\t{F(c)}"); }
-    public static void Text(float x, float y, string s, float g, Color c, int schnitt, int rand)
+    public static void Beginne() { blatt?.Clear(); texte.Clear(); }
+    static string Name(Texture2D t)
     {
-        if (!Malt || c.a <= .002f) return;
-        float b = Breite(s, g, schnitt);
-        texte.Add((s, new Rect(rand == 0 ? x : rand == 1 ? x - b / 2 : x - b, y - g * .5f, b, g)));
-        blatt.AppendLine($"text\t{Z(x)}\t{Z(y)}\t{Z(g)}\t{schnitt}\t{F(c)}\t{rand}\t{s}");
+        if (t == Texture2D.whiteTexture) return "weiss";
+        if (t.farben == null) return t.name;
+        if (formen.TryGetValue(t, out string n)) return n;
+        n = "form-" + formen.Count;
+        var p = new byte[t.farben.Length * 4];
+        for (int i = 0; i < t.farben.Length; i++) { var c = t.farben[i]; (p[i * 4], p[i * 4 + 1], p[i * 4 + 2], p[i * 4 + 3]) = (c.r, c.g, c.b, c.a); }
+        if (ordner != null) File.WriteAllBytes(Path.Combine(ordner, $"{n}-{t.width}.roh"), p);
+        return formen[t] = n;
     }
-    public static float Breite(string s, float g, int schnitt)
+    public static void Bild(Rect r, Texture2D t, Rect uv, Color c) { if (Malt && t != null) blatt.AppendLine($"bild\t{Name(t)}\t{F(r)}\t{F(uv)}\t{F(c)}\t{F(GUI.matrix)}"); }
+    public static void Schrift(Rect r, string s, GUIStyle g)
     {
-        const string ORT = "GameCreationHub/Assets/Basis/Kampf/Anzeige/Resources/Schrift/Aileron-";
+        if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(s)) return;
+        var c = g.normal.textColor;
+        bool schatten = c.r == 0 && c.g == 0 && c.b == 0;
+        var zeilen = g.wordWrap ? Zeilen(s, g, r.width) : new List<string> { s };
+        float S = Kampf.Zeichner.S, hoch = g.fontSize * GUIStyle.ZEILE;
+        int rand = (int)g.alignment % 3;
+        float x = rand == 0 ? r.x : rand == 1 ? r.x + r.width / 2 : r.xMax, y = g.wordWrap ? r.y + hoch / 2 : r.y + r.height / 2;
+        if (!schatten)
+        {
+            Buehne.schrift.Add(s);
+            Buehne.orte[s] = new Vector2(x, g.wordWrap ? r.y : y);
+        }
+        foreach (string z in zeilen)
+        {
+            float b = Breite(z, g.fontSize, g.font.name);
+            if (!schatten && c.a > .002f) texte.Add((z, new Rect((rand == 0 ? x : rand == 1 ? x - b / 2 : x - b) / S, (y - g.fontSize * .5f) / S, b / S, g.fontSize / S)));
+            if (Malt) blatt.AppendLine($"text\t{Z(x)}\t{Z(y)}\t{g.fontSize}\t{g.font.name}\t{F(c)}\t{rand}\t{F(GUI.matrix)}\t{z}");
+            y += hoch;
+        }
+    }
+    public static List<string> Zeilen(string s, GUIStyle g, float b)
+    {
+        var alle = new List<string>();
+        string bisher = "";
+        foreach (string wort in s.Split(' '))
+        {
+            string dann = bisher == "" ? wort : bisher + " " + wort;
+            if (bisher != "" && Breite(dann, g.fontSize, g.font.name) > b) { alle.Add(bisher); dann = wort; }
+            bisher = dann;
+        }
+        alle.Add(bisher);
+        return alle;
+    }
+    static readonly string[] SCHNITTE = { "Schrift/Aileron-Regular", "Schrift/Aileron-SemiBold", "Schrift/Aileron-Heavy" };
+    public static float Breite(string s, float g, string schrift)
+    {
+        const string ORT = "GameCreationHub/Assets/Basis/Kampf/Anzeige/Resources/";
         if (masse == null)
         {
             string w = AppContext.BaseDirectory;
             while (!Directory.Exists(Path.Combine(w, "GameCreationHub"))) w = Path.GetDirectoryName(w);
-            masse = Array.ConvertAll(new[] { "Regular", "SemiBold", "Heavy" }, n => new Schriftmass(Path.Combine(w, ORT + n + ".ttf")));
+            masse = Array.ConvertAll(SCHNITTE, n => new Schriftmass(Path.Combine(w, ORT + n + ".ttf")));
         }
-        return masse[schnitt].Breite(s ?? "", g);
+        return masse[Array.IndexOf(SCHNITTE, schrift)].Breite(s ?? "", g);
     }
 }
 
-namespace Mx
+namespace UnityEngine
 {
-    public static class Zeichen
+    public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight }
+    public enum TextClipping { Overflow }
+    public class Font : Object { }
+    public class GUIContent { public string text; }
+    public class GUIStyleState { public Color textColor; }
+    public class GUIStyle
     {
-        // Farben wie in Laufzeit/Zeichen.cs
-        public static readonly Color ERDE = new(.055f, .046f, .040f), PAPIER = new(.97f, .96f, .93f), GELB = new(1, .72f, .13f), ROT = new(.90f, .16f, .11f), TINTE = new(.09f, .08f, .08f);
-        public static Color Matt => Kampf.Zeichner.Mit(PAPIER, .86f);
-        public static void Form(string n, Rect r, Color c) => Malbuch.Form(n, r, c);
-        public static void Bild(Rect r, Texture2D t, Color c) => Malbuch.Form("bild:" + t.name, r, c);
-        public static void Kreis(float x, float y, float r, Color c) => Form("kreis", new Rect(x - r, y - r, 2 * r, 2 * r), c);
-        public static void Tafel(Rect r, string zahl, Color a, Color b)
+        public const float ZEILE = 1.2f; // Zeilenhöhe von Aileron
+        public bool wordWrap, richText;
+        public TextClipping clipping;
+        public TextAnchor alignment;
+        public Font font;
+        public int fontSize;
+        public GUIStyleState normal = new();
+        public Vector2 CalcSize(GUIContent c) => new(Malbuch.Breite(c.text, fontSize, font.name), fontSize * ZEILE);
+        public float CalcHeight(GUIContent c, float b) => Malbuch.Zeilen(c.text, this, b).Count * fontSize * ZEILE;
+    }
+    /// Nur, was zwei Dimensionen brauchen
+    public struct Matrix4x4
+    {
+        public float m00, m01, m03, m10, m11, m13;
+        public float mal { set => m00 = m11 = value; }
+        public static Matrix4x4 identity => new() { mal = 1 };
+        public Matrix4x4 inverse
         {
-            Form("tafel", r, a);
-            Malbuch.Text(r.center.x, r.y + r.height * .47f, zahl, r.height * .7f, b, 2, 1);
+            get
+            {
+                float d = m00 * m11 - m01 * m10;
+                return new() { m00 = m11 / d, m01 = -m01 / d, m10 = -m10 / d, m11 = m00 / d, m03 = (m01 * m13 - m11 * m03) / d, m13 = (m10 * m03 - m00 * m13) / d };
+            }
         }
-        public static void Stern(Rect r, Color c) => Form("stern", r, c);
-        public static void Flaeche(Rect r, Color c, bool rand = true) => Malbuch.Flaeche(r, c);
-        public static void Schild(Rect r, Color c) => Malbuch.Flaeche(r, c);
-        public static void Verlauf(string seite, Rect r, float a) => Malbuch.Flaeche(r, Kampf.Zeichner.Mit(ERDE, .6f * a));
-        public static bool Foto(string id, Rect r, float a = 1) => true;
-        public static void Schrift(float x, float y, string s, float g, Color c, Kampf.Rand rand = Kampf.Rand.Links, bool schatten = false, float platz = 0) => Kampf.Zeichner.Text(x, y, s, g, c, Kampf.Schnitt.Fett, rand);
-        public static void Sterne(float x, float y, float g, int n, float dunkel = .16f) { for (int i = 0; i < 3; i++) Form("stern", new Rect(x + i * g * 1.18f, y, g, g), i < n ? GELB : Kampf.Zeichner.Mit(PAPIER, dunkel)); }
+        public Vector2 MultiplyPoint3x4(Vector2 p) => new(p.x * m00 + p.y * m01 + m03, p.x * m10 + p.y * m11 + m13);
+    }
+    public static class GUIUtility
+    {
+        public static void RotateAroundPivot(float grad, Vector2 p)
+        {
+            float c = Mathf.Cos(grad * Mathf.Deg2Rad), s = Mathf.Sin(grad * Mathf.Deg2Rad);
+            GUI.matrix = new() { m00 = c, m01 = -s, m10 = s, m11 = c, m03 = p.x - c * p.x + s * p.y, m13 = p.y - s * p.x - c * p.y };
+        }
+    }
+    public static class GUI
+    {
+        public static Matrix4x4 matrix = Matrix4x4.identity;
+        public static Color color = Color.white;
+        static readonly Rect GANZ = new(0, 0, 1, 1);
+        public static void DrawTexture(Rect r, Texture2D t) => Malbuch.Bild(r, t, GANZ, color);
+        public static void DrawTextureWithTexCoords(Rect r, Texture2D t, Rect uv) => Malbuch.Bild(r, t, uv, color);
+        public static void Label(Rect r, string s, GUIStyle g) => Malbuch.Schrift(r, s, g);
+        public static float HorizontalSlider(Rect r, float v, float min, float max) => v;
+    }
+    public static class Graphics
+    {
+        /// Halbes Grau heißt hier: unverändert
+        public static void DrawTexture(Rect r, Texture2D t, Rect uv, int a, int b, int c, int d, Color farbe) => Malbuch.Bild(r, t, uv, new Color(farbe.r * 2, farbe.g * 2, farbe.b * 2, farbe.a * 2));
     }
 }
-namespace Kampf
+namespace Stil
 {
-    public enum Schnitt { Normal, Halbfett, Fett }
-    public enum Rand { Links, Mitte, Rechts }
-    /// Merkt sich, welche Schrift gerade im Bild steht
-    public static class Zeichner
+    /// Realistisch: antwortet immer mit nein
+    public static class Kleid
     {
-        public static float S => 1;
-        public static float B = 1920;
-        public static float H => 1080;
-        public static Color Mit(this Color c, float a) => new(c.r, c.g, c.b, c.a * a);
-        public static void Beginne() { if (Event.current.type == EventType.Repaint) { Malbuch.blatt?.Clear(); Malbuch.texte.Clear(); } }
-        public static void Flaeche(Rect r, Color c, bool rand = true) => Malbuch.Flaeche(r, c);
-        public static void Rahmen(Rect r, Color c, float d = 1)
-        {
-            Flaeche(new Rect(r.x, r.y, r.width, d), c);
-            Flaeche(new Rect(r.x, r.yMax - d, r.width, d), c);
-            Flaeche(new Rect(r.x, r.y + d, d, r.height - 2 * d), c);
-            Flaeche(new Rect(r.xMax - d, r.y + d, d, r.height - 2 * d), c);
-        }
-        public static void Echt(Rect r, Color c) => Malbuch.Flaeche(r, c);
-        public static void Form(string n, Rect r, Color c, float grad = 0) => Malbuch.Form(n, r, c);
-        public static float Breite(string s, float g, Schnitt w = Schnitt.Normal) => Malbuch.Breite(s, g, (int)w);
-        public static void Text(float x, float y, string s, float g, Color c, Schnitt w = Schnitt.Normal, Rand rand = Rand.Links, bool schatten = false, float platz = 0)
-        {
-            if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(s)) return;
-            Merke(x, y, s);
-            Malbuch.Text(x, y, s, g, c, (int)w, (int)rand);
-        }
-        static void Merke(float x, float y, string s)
-        {
-            Buehne.schrift.Add(s);
-            Buehne.orte[s] = new Vector2(x, y);
-        }
-        public static float Absatz(float x, float y, float b, string s, float g, Color c, Schnitt w = Schnitt.Normal)
-        {
-            const float ZEILE = 1.2f; // Zeilenhöhe von Aileron
-            if (string.IsNullOrEmpty(s)) return 0;
-            if (Event.current.type == EventType.Repaint) Merke(x, y, s);
-            int n = 0;
-            void Zeile(string z) => Malbuch.Text(x, y + (n++ + .5f) * g * ZEILE, z, g, c, (int)w, 0);
-            string bisher = "";
-            foreach (string wort in s.Split(' '))
-            {
-                string dann = bisher == "" ? wort : bisher + " " + wort;
-                if (bisher != "" && Breite(dann, g, w) > b) { Zeile(bisher); dann = wort; }
-                bisher = dann;
-            }
-            Zeile(bisher);
-            return n * g * ZEILE;
-        }
+        public static bool An => false;
+        public static Color Farbe(Color c, bool flaeche) => c;
+        public static bool Flaeche(Rect r, Color c, float mass, bool rand = true) => false;
+        public static bool Kontur(Rect r, Color c, out Rect gross, out Color farbe) { gross = r; farbe = c; return false; }
+        public static float Breite(string s, float px) => 0;
+        public static float Hoehe(string s, GUIStyle g, float breite) => 0;
+        public static bool Text(Rect r, string s, GUIStyle g, Color c, bool frei, float mass, float platz) => false;
     }
 }

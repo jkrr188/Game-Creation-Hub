@@ -14,11 +14,11 @@ namespace Mx
     {
         public enum Reiter { Bike, Tuning, Outfit }
         static readonly string[] REITER = { "Bike", "Tuning", "Outfit" };
-        static readonly string[] HINWEIS = { "Enter oder A nimmt das Bike, Esc oder B zurück", "Enter oder A baut ein, Esc oder B zurück", "Enter oder A zieht es an, Esc oder B zurück" };
+        static readonly string[] ENTER = { "nehmen", "einbauen", "anziehen" };
         static readonly string[] BALKEN = { "Durchzug", "Spitze", "Wendigkeit", "Beherrschbar", "Gelände" };
-        static readonly Color GRUEN = new(.16f, .62f, .22f), WENIGER = new(.90f, .16f, .11f);
+        static readonly Color GRUEN = new(.42f, .83f, .48f), WENIGER = new(.97f, .42f, .34f);
         /// Tafel: Breite, linke und rechte Kante des Inhalts · so lange ruht die Auswahl, bis Kamera und Bike folgen (Sekunden)
-        const float TAFEL = 1040, L = X - 24, R = 1010, RUHE = .12f;
+        const float TAFEL = 900, L = X - 24, R = 870, RUHE = .12f;
 
         // ---------- Was Motocross.cs wissen muss ----------
         public Reiter reiter;
@@ -83,10 +83,10 @@ namespace Mx
         // ---------- Die Seite ----------
         void Garage(float dt)
         {
-            Zeichner.Flaeche(new Rect(0, 0, TAFEL, Zeichner.H), Zeichen.ERDE.Mit(.94f * auf));
-            Zeichner.Text(X - 2, 70, "Werkstatt", 58, Zeichen.PAPIER.Mit(auf), Schnitt.Fett);
-            Zeichner.Text(R, 54, bike.name, 28, Zeichen.PAPIER.Mit(auf), Schnitt.Fett, Rand.Rechts);
-            Zeichner.Text(R, 88, reiter == Reiter.Outfit ? Outfits.Finde(stand.outfit).name : AufbauName(bike), 22, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);
+            Grund(TAFEL);
+            Zeichen.Schrift(X - 4, 86, "Werkstatt", 72, Zeichen.PAPIER.Mit(auf));
+            Zeichen.Schrift(R, 70, bike.name, 30, Zeichen.PAPIER.Mit(auf), Rand.Rechts);
+            Zeichner.Text(R, 104, reiter == Reiter.Outfit ? Outfits.Finde(stand.outfit).name : AufbauName(bike), 23, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);
             ruht += dt;
             switch (reiter)
             {
@@ -95,9 +95,8 @@ namespace Mx
                 default: OutfitSeite(); break;
             }
             if (Reiterleiste() is { } neu) { OeffneReiter(neu); return; }
-            if (Punkt(X, 984, "Zurück", 220)) { Oeffne(garageVon); return; }
-            Zeichner.Text(X, 1044, HINWEIS[(int)reiter], 21, Zeichen.PAPIER.Mit(.70f * auf));
-            Zeichner.Text(R, 1044, "Drehen: Maus ziehen oder rechter Stick", 21, Zeichen.PAPIER.Mit(.70f * auf), Schnitt.Normal, Rand.Rechts);
+            if (Punkt(X, 966, "Zurück", 220, 36, "")) { Oeffne(garageVon); return; }
+            Tastenzeile($"[Enter|A] {ENTER[(int)reiter]} [Q|LB][E|RB] Reiter [Esc|B] zurück [Maus|RS] drehen");
             Ziehen();
         }
         /// „Tempo“, „Serie“ oder „Eigener Aufbau“
@@ -105,26 +104,10 @@ namespace Mx
 
         Reiter? Reiterleiste()
         {
-            const float Y = 118, HOCH = 54, TASTE = 62;
             Reiter? neu = null;
-            float w = (R - L - 2 * TASTE) / REITER.Length;
-            Taste(L, Y, TASTE, HOCH, "Q", "LB");
-            Taste(R - TASTE, Y, TASTE, HOCH, "E", "RB");
-            for (int i = 0; i < REITER.Length; i++)
-            {
-                var r = new Rect(L + TASTE + i * w, Y, w, HOCH);
-                bool los = Bedienung.Knopf(r, out bool hell), an = (int)reiter == i;
-                Zeichner.Flaeche(r, (an ? Zeichen.PAPIER : hell ? Zeichen.GELB : Zeichen.PAPIER.Mit(.10f)).Mit(auf), false);
-                Zeichner.Text(r.center.x, r.center.y, REITER[i], 30, (an || hell ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Schnitt.Fett, Rand.Mitte, false, w - 24);
-                if (an && hell) Zeichner.Flaeche(new Rect(r.x, r.yMax - 6, r.width, 6), Zeichen.GELB.Mit(auf), false);
-                if (los && !an) neu = (Reiter)i;
-            }
+            float x = L;
+            for (int i = 0; i < REITER.Length; i++) if (Reiterschild(ref x, REITER[i], (int)reiter == i, out _)) neu = (Reiter)i;
             return neu;
-        }
-        void Taste(float x, float y, float b, float h, string tasten, string pad)
-        {
-            Zeichner.Text(x + b / 2, y + h / 2 - 11, tasten, 22, Zeichen.PAPIER.Mit(.86f * auf), Schnitt.Halbfett, Rand.Mitte);
-            Zeichner.Text(x + b / 2, y + h / 2 + 13, pad, 18, Zeichen.PAPIER.Mit(.70f * auf), Schnitt.Normal, Rand.Mitte);
         }
         /// Maus neben der Tafel gedrückt halten und ziehen dreht die Ansicht
         void Ziehen()
@@ -150,8 +133,8 @@ namespace Mx
         }
         void BikeSeite(float dt)
         {
-            const float HOCH = 104, BILD = 2 * HOCH;
-            float y = 194;
+            const float HOCH = 102, BILD = 2 * HOCH;
+            float y = 216;
             Bike nimm = null;
             foreach (var x in Bikes.Alle)
             {
@@ -161,10 +144,10 @@ namespace Mx
                 Feldgrund(r, hell, dein);
                 var schrift = (hell ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf);
                 // Das Bild steht immer auf dunklem Grund: Auf Gelb ginge die Wespe unter
-                Zeichner.Flaeche(new Rect(r.x + 4, r.y + 4, BILD, HOCH - 8), Zeichen.ERDE.Mit(auf), false);
-                Zeichen.Bild(new Rect(r.x + 12, r.y + 4, BILD - 16, HOCH - 8), Bikebild(x.id), Color.white.Mit(auf));
+                Zeichen.Schild(new Rect(r.x + 10, r.y + 4, BILD - 8, HOCH - 8), Zeichen.ERDE.Mit(auf));
+                Zeichen.Bild(new Rect(r.x + 8, r.y + 4, BILD - 8, HOCH - 8), Bikebild(x.id), Color.white.Mit(auf));
                 float tx = r.x + BILD + 28;
-                Zeichner.Text(tx, r.center.y - 17, x.name, 36, schrift, Schnitt.Fett);
+                Zeichen.Schrift(tx, r.center.y - 17, x.name, 36, schrift);
                 Zeichner.Text(tx, r.center.y + 22, x.art, 22, Zart(schrift, hell));
                 Zeichner.Text(r.xMax - 24, r.center.y + (dein ? 22 : 0), AufbauName(x), 22, Zart(schrift, hell), Schnitt.Normal, Rand.Rechts);
                 if (dein)
@@ -174,12 +157,12 @@ namespace Mx
                     Haken(r.xMax - 24 - w - 22, r.center.y - 16, 22, schrift);
                 }
                 if (los) nimm = x;
-                y += HOCH + 8;
+                y += HOCH + 6;
             }
-            y += 24;
-            Zeichner.Text(X, y, vorschau.name, 30, Zeichen.PAPIER.Mit(auf), Schnitt.Fett);
-            Zeichner.Absatz(X, y + 26, 440, vorschau.text, 22, Zeichen.PAPIER.Mit(.88f * auf));
-            Vergleich(590, y, stand.AufbauVon(vorschau), vorschau == bike ? null : stand.AufbauVon(bike), "Gegenüber deinem Bike", dt);
+            y += 26;
+            Zeichen.Schrift(X, y, vorschau.name, 30, Zeichen.PAPIER.Mit(auf));
+            Zeichner.Absatz(X, y + 26, TEXT, vorschau.text, 22, Zeichen.PAPIER.Mit(.88f * auf));
+            Vergleich(WERTE, y, stand.AufbauVon(vorschau), vorschau == bike ? null : stand.AufbauVon(bike), "Gegenüber deinem Bike", dt);
             if (nimm != null && nimm != bike) NimmBike(nimm);
         }
 
@@ -198,15 +181,15 @@ namespace Mx
 
             // Pakete, groß und zuerst
             const float LUECKE = 8;
-            float y = 188, w = (R - L - 2 * LUECKE) / 3;
+            float y = 214, w = (R - L - 2 * LUECKE) / 3;
             for (int i = 0; i < Tuning.Pakete.Length; i++)
             {
                 var p = Tuning.Pakete[i];
-                var r = new Rect(L + i % 3 * (w + LUECKE), y + i / 3 * (74 + LUECKE), w, 74);
+                var r = new Rect(L + i % 3 * (w + LUECKE), y + i / 3 * (62 + LUECKE), w, 62);
                 bool los = Bedienung.Knopf(r, out bool hell), an = p == paketHat;
                 Feldgrund(r, hell, an);
                 var schrift = (hell ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf);
-                Zeichner.Text(r.x + 24, r.center.y, p.name, 32, schrift, Schnitt.Fett, Rand.Links, false, w - 80);
+                Zeichen.Schrift(r.x + 24, r.center.y, p.name, 30, schrift, Rand.Links, false, w - 80);
                 if (an) Haken(r.xMax - 32, r.center.y, 26, schrift);
                 if (hell) { paket = p; name = p.id; }
                 bauEin |= los;
@@ -214,9 +197,9 @@ namespace Mx
             }
 
             // Acht Steckplätze, je Zeile ihre Teile
-            y += 2 * (74 + LUECKE) + 8;
-            const float ZEILE = 47, SPALTE = 254;
-            float tw = (R - SPALTE - 3 * LUECKE) / 4;
+            y += 2 * (62 + LUECKE) + 8;
+            const float ZEILE = 46, TEILE = 250;
+            float tw = (R - TEILE - 3 * LUECKE) / 4;
             foreach (Steck s in Plaetze)
             {
                 var alle = Fuer(s);
@@ -225,20 +208,20 @@ namespace Mx
                 for (int i = 0; i < alle.Length && alle.Length > 1; i++)
                 {
                     var t = alle[i];
-                    var r = new Rect(SPALTE + i * (tw + LUECKE), y + 3, tw, ZEILE - 6);
+                    var r = new Rect(TEILE + i * (tw + LUECKE), y + 3, tw, ZEILE - 6);
                     bool los = Bedienung.Knopf(r, out bool hell), an = hat.Hol(s) == t;
                     Feldgrund(r, hell, an);
                     // Das Paket unter der Auswahl würde dieses Teil einbauen
-                    if (paket != null && !an && Tuning.Finde(s, paket.teile[(int)s]) == t) { Zeichner.Rahmen(r, Zeichen.GELB.Mit(auf), 2); tauscht++; }
+                    if (paket != null && !an && Tuning.Finde(s, paket.teile[(int)s]) == t) { Rahmenschild(r, Zeichen.GELB); tauscht++; }
                     var schrift = (hell ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf);
-                    Zeichner.Text(r.x + 14, r.center.y, t.name, 21, schrift, an ? Schnitt.Fett : Schnitt.Halbfett, Rand.Links, false, tw - (an ? 44 : 24));
-                    if (an) Haken(r.xMax - 18, r.center.y, 18, schrift);
+                    Zeichner.Text(r.x + 13, r.center.y, t.name, 18, schrift, an ? Schnitt.Fett : Schnitt.Halbfett, Rand.Links, false, tw - (an ? 34 : 20));
+                    if (an) Haken(r.xMax - 13, r.y + 11, 13, schrift);
                     if (hell || los) { teil = t; name = s + t.id; ziel = BlickAuf(s); }
                     if (hell) { dieseZeile = true; erstes = i == 0; letztes = i == alle.Length - 1; }
                     bauEin |= los;
                 }
-                if (alle.Length <= 1) Zeichner.Text(SPALTE + 14, m, "Ein Elektromotor braucht keinen", 21, Zeichen.PAPIER.Mit(.62f * auf));
-                Zeichner.Text(X, m, Tuning.STECK[(int)s], 23, (dieseZeile ? Zeichen.GELB : Zeichen.PAPIER).Mit(auf), Schnitt.Halbfett, Rand.Links, false, SPALTE - X - 8);
+                if (alle.Length <= 1) Zeichner.Text(TEILE + 14, m, "Ein Elektromotor braucht keinen", 21, Zeichen.PAPIER.Mit(.62f * auf));
+                Zeichner.Text(X, m, Tuning.STECK[(int)s], 22, (dieseZeile ? Zeichen.GELB : Zeichen.PAPIER).Mit(auf), Schnitt.Halbfett, Rand.Links, false, TEILE - X - 8);
                 y += ZEILE;
             }
 
@@ -249,7 +232,7 @@ namespace Mx
             }
             if (name != willName) Will(name, hat, paket, teil, ziel);
             if (ruht > RUHE) { zeigt = will; blick = willBlick; }
-            Einzelheiten(y + 14, hat, paketHat, paket, teil, tauscht, dt);
+            Einzelheiten(y + 10, hat, paketHat, paket, teil, tauscht, dt);
             if (!bauEin) return;
             if (teil != null) hat.Setze(teil); else hat.Nimm(paket);
             zeigt = will = null;
@@ -292,19 +275,26 @@ namespace Mx
         /// Nur die Auswahl ist gelb gefüllt. Was eingebaut ist, hat einen hellen Rahmen und einen Haken
         void Feldgrund(Rect r, bool hell, bool an)
         {
-            Zeichner.Flaeche(r, (hell ? Zeichen.GELB : Zeichen.PAPIER.Mit(an ? .20f : .08f)).Mit(auf), false);
-            if (an && !hell) Zeichner.Rahmen(r, Zeichen.PAPIER.Mit(auf), 2);
+            if (hell) Zeichen.Schild(r, Zeichen.GELB.Mit(auf));
+            else if (an) Rahmenschild(r, Zeichen.PAPIER);
+            else Zeichen.Schild(r, Zeichen.PAPIER.Mit(.09f * auf));
+        }
+        static readonly Color GRUND = new(.27f, .26f, .25f);
+        void Rahmenschild(Rect r, Color rand)
+        {
+            Zeichen.Schild(r, rand.Mit(auf));
+            Zeichen.Schild(new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4), GRUND.Mit(auf));
         }
 
         /// Unten: was das Teil oder Paket ist und was es ändert
         void Einzelheiten(float y, Aufbau hat, Paket paketHat, Paket paket, Teil teil, int tauscht, float dt)
         {
-            const float BREIT = 440;
-            Zeichner.Flaeche(new Rect(L, y, R - L, 1), Zeichen.PAPIER.Mit(.22f * auf), false);
-            y += 30;
+            const float BREIT = TEXT;
+            Zeichen.Flaeche(new Rect(L, y, R - L, 1), Zeichen.PAPIER.Mit(.22f * auf), false);
+            y += 28;
             string name = teil != null ? Tuning.STECK[(int)teil.steck] + ": " + teil.name : paket != null ? "Paket " + paket.name : paketHat != null ? "Paket " + paketHat.name : "Eigener Aufbau";
             string text = teil?.text ?? (paket ?? paketHat)?.text ?? "Selbst zusammengestellt. Ein Paket ersetzt alle Teile auf einmal.";
-            Zeichner.Text(X, y, name, 28, Zeichen.PAPIER.Mit(auf), Schnitt.Fett, Rand.Links, false, BREIT);
+            Zeichen.Schrift(X, y, name, 28, Zeichen.PAPIER.Mit(auf), Rand.Links, false, BREIT);
             float z = y + 26 + Zeichner.Absatz(X, y + 24, BREIT, text, 22, Zeichen.PAPIER.Mit(.88f * auf)) + 16;
             if (teil != null && teil.plus != "")
             {
@@ -315,8 +305,10 @@ namespace Mx
             }
             else if (tauscht > 0) Zeichner.Text(X, z, tauscht == 1 ? "Tauscht ein Teil, gelb umrandet" : $"Tauscht {tauscht} Teile, gelb umrandet", 21, Zeichen.GELB.Mit(auf), Schnitt.Halbfett);
             bool neu = will != null && Array.Exists(Plaetze, s => will.Hol(s) != hat.Hol(s));
-            Vergleich(590, y, will ?? hat, neu ? hat : null, "Gegenüber jetzt", dt);
+            Vergleich(WERTE, y, will ?? hat, neu ? hat : null, "Gegenüber jetzt", dt);
         }
+        /// Unten: Breite des Texts links, linke Kante der Balken rechts
+        const float TEXT = 380, WERTE = 520;
         /// Fünf Balken mit Unterschied. vorher = null: Es gibt nichts Neues zu vergleichen, dann zeigen sie, was der Aufbau gegenüber Serie bringt
         void Vergleich(float x, float y, Aufbau nachher, Aufbau vorher, string womit, float dt)
         {
@@ -327,7 +319,7 @@ namespace Mx
         /// Bisher in Papier, was dazukommt grün, was verloren geht rot, daneben die Differenz in Punkten
         void Balkenblock(float x, float y, float[] vorher, float[] nachher, float dt)
         {
-            const float ZEILE = 30, BAHN = 170, BREIT = 190, HOCH = 12;
+            const float ZEILE = 30, BAHN = 134, BREIT = 154, HOCH = 12;
             float nah = dt > 0 ? 1 - Mathf.Exp(-dt * 14) : 0;
             for (int i = 0; i < BALKEN.Length; i++)
             {
@@ -335,14 +327,14 @@ namespace Mx
                 balkenVor[i] += (vorher[i] - balkenVor[i]) * nah;
                 balkenNach[i] += (nachher[i] - balkenNach[i]) * nah;
                 float a = balkenVor[i], b = balkenNach[i], klein = Mathf.Min(a, b), gross = Mathf.Max(a, b);
-                Zeichner.Text(x, m, BALKEN[i], 22, Zeichen.PAPIER.Mit(.88f * auf));
+                Zeichner.Text(x, m, BALKEN[i], 21, Zeichen.PAPIER.Mit(.88f * auf));
                 var r = new Rect(x + BAHN, m - HOCH / 2, BREIT, HOCH);
-                Zeichner.Flaeche(r, Zeichen.PAPIER.Mit(.16f * auf), false);
-                Zeichner.Flaeche(new Rect(r.x, r.y, r.width * klein, HOCH), Zeichen.PAPIER.Mit(auf), false);
+                Zeichen.Flaeche(r, Zeichen.PAPIER.Mit(.16f * auf), false);
+                Zeichen.Flaeche(new Rect(r.x, r.y, r.width * klein, HOCH), Zeichen.PAPIER.Mit(auf), false);
                 int punkte = Mathf.RoundToInt(nachher[i] * 100) - Mathf.RoundToInt(vorher[i] * 100);
                 if (punkte == 0) continue;
                 var farbe = punkte > 0 ? GRUEN : WENIGER;
-                Zeichner.Flaeche(new Rect(r.x + r.width * klein, r.y, r.width * (gross - klein), HOCH), farbe.Mit(auf), false);
+                Zeichen.Flaeche(new Rect(r.x + r.width * klein, r.y, r.width * (gross - klein), HOCH), farbe.Mit(auf), false);
                 Zeichner.Text(R, m, (punkte > 0 ? "+" : "–") + Mathf.Abs(punkte), 22, farbe.Mit(auf), Schnitt.Fett, Rand.Rechts);
             }
         }
@@ -350,23 +342,23 @@ namespace Mx
         // ---------- Reiter Outfit ----------
         void OutfitSeite()
         {
-            const float LUECKE = 12, HOCH = 132;
+            const float LUECKE = 10, HOCH = 150;
             float w = (R - L - LUECKE) / 2;
             Outfit nimm = null, hellt = null;
             var hat = Outfits.Finde(stand.outfit);
             for (int i = 0; i < Outfits.Alle.Length; i++)
             {
                 var o = Outfits.Alle[i];
-                var r = new Rect(L + i % 2 * (w + LUECKE), 194 + i / 2 * (HOCH + LUECKE), w, HOCH);
+                var r = new Rect(L + i % 2 * (w + LUECKE), 216 + i / 2 * (HOCH + LUECKE), w, HOCH);
                 bool los = Bedienung.Knopf(r, out bool hell), an = o == hat;
                 if (hell) hellt = o;
                 Feldgrund(r, hell, an);
                 var schrift = (hell ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf);
                 // Trikot, Akzent, Hose, Helm als Streifen: So erkennt man es schon in der Liste
                 var farben = new[] { o.trikot.haupt ?? bike.farbe, o.trikot.akzent ?? bike.akzent, o.hose.haupt ?? bike.farbe, o.helm.haupt ?? bike.farbe };
-                for (int k = 0; k < farben.Length; k++) Zeichner.Echt(new Rect(r.x + k * 9, r.y, 9, r.height), Farbe(farben[k]).Mit(auf));
-                Zeichner.Text(r.x + 58, r.y + 32, o.name, 28, schrift, Schnitt.Fett, Rand.Links, false, w - 110);
-                Zeichner.Absatz(r.x + 58, r.y + 56, w - 78, o.text, 21, Zart(schrift, hell));
+                for (int k = 0; k < farben.Length; k++) Zeichner.Echt(new Rect(r.x + 22 + k * 9, r.y + 18, 9, r.height - 36), Farbe(farben[k]).Mit(auf));
+                Zeichen.Schrift(r.x + 76, r.y + 34, o.name, 28, schrift, Rand.Links, false, w - 120);
+                Zeichner.Absatz(r.x + 76, r.y + 58, w - 100, o.text, 21, Zart(schrift, hell));
                 if (an) Haken(r.xMax - 30, r.y + 32, 24, schrift);
                 if (los) nimm = o;
             }

@@ -51,10 +51,10 @@ namespace Mx
         // ---------- Ton ----------
         public static readonly Wert Gesamt = new("ton-gesamt", 1), Motor = new("ton-motor", 1), Umgebung = new("ton-umgebung", 1), Effekte = new("ton-effekte", 1);
         // ---------- Steuerung (Eingabe.cs, Vibration in Motocross.cs) ----------
-        public static readonly Wert Lenken = new("lenkgefuehl", 1), Totzone = new("totzone", .09f), Vibration = new("vibration", 1), GewichtUm = new("gewicht-um", 0);
+        public static readonly Wert Lenken = new("lenkgefuehl", 1), Totzone = new("totzone", .09f), Kurve = new("stickkurve", .55f), Vibration = new("vibration", 1), GewichtUm = new("gewicht-um", 0);
         // ---------- Kamera (Kameramann.cs, Helmsicht.cs) ----------
-        public static readonly Wert Abstand = new("abstand", 1), Horizont = new("horizont", 0);
-        // ---------- Fahrhilfe ----------
-        public static readonly Wert Texte = new("texte", 1);
+        public static readonly Wert Abstand = new("abstand", 1), Sichtfeld = new("sichtfeld", 0), Wackeln = new("wackeln", 1), Horizont = new("horizont", 0);
+        // ---------- Fahrhilfe (Motocross.cs) ----------
+        public static readonly Wert Texte = new("texte", 1), Hud = new("anzeige", 1);
     }
 }

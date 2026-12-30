@@ -150,7 +150,7 @@ static partial class Ablaeufe
                 platz is { } q ? $"{info.name}: Werkstatt vor einem Zelt, {q.frei:0.0} m frei, Gefälle {q.neig * Mathf.Rad2Deg:0.0}° und {q.kipp * Mathf.Rad2Deg:0.0}°" : $"{info.name}: kein Platz");
         }
 
-        foreach (float breit in new[] { 1920f, 1440 }) Enge(breit);
+        foreach (float breit in new[] { 1920f, 1440 }) Enge($"Werkstatt {breit:0} breit", schau => Seiten(breit, schau), 870);
     }
     /// Unity meldet den Ort im Ereignis falsch (Linux, Spiel kleiner als der Monitor): Es zählt nur, wo die Maus wirklich steht
     static void Mausklick()
@@ -197,36 +197,11 @@ static partial class Ablaeufe
             Ruf("OnGUI");
         }
     }
-
-    /// Alle Zustände der drei Reiter: Schrift darf andere Schrift nicht berühren und muss auf der Tafel bleiben
-    static void Enge(float breit)
-    {
-        var funde = new List<string>();
-        int seiten = 0;
-        void Schau(string wo)
-        {
-            Jetzt();
-            seiten++;
-            var t = Malbuch.texte;
-            for (int i = 0; i < t.Count; i++)
-            {
-                var a = t[i].ort;
-                if (a.x < 0 || a.xMax > Mathf.Min(1040, Kampf.Zeichner.B) || a.yMax > 1080) funde.Add($"{wo}: „{t[i].text}“ ragt hinaus");
-                for (int j = 0; j < i; j++)
-                {
-                    var b = t[j].ort;
-                    if (a.x < b.xMax && b.x < a.xMax && a.y < b.yMax && b.y < a.yMax) funde.Add($"{wo}: „{t[i].text}“ auf „{t[j].text}“");
-                }
-            }
-        }
-        Seiten(breit, Schau);
-        Pruef(funde.Count == 0, $"{breit:0} breit: {seiten} Ansichten ohne Überlappung" + string.Concat(funde.Distinct().Take(12).Select(f => "\n          " + f)));
-    }
     /// Geht durch jeden Zustand der Werkstatt
     static void Seiten(float breit, Action<string> schau)
     {
-        Kampf.Zeichner.B = breit;
-        Malbuch.blatt = new();
+        Screen.width = (int)breit;
+        if (Zeichnet) Malbuch.blatt = new();
         try
         {
             PlayerPrefs.alle.Clear();
@@ -254,32 +229,6 @@ static partial class Ablaeufe
                 Tipp(Key.Escape);
             }
         }
-        finally { Kampf.Zeichner.B = 1920; Malbuch.blatt = null; }
-    }
-    /// Schreibt jede Ansicht als Liste für malen.py
-    public static void Zeichnungen(string ordner)
-    {
-        Directory.CreateDirectory(ordner);
-        Pruef = (_, _) => { };
-        Einer(Pruef, "Bilder", () =>
-        {
-            foreach (var info in Strecken.Szenen)
-        {
-            var T = new Strecke(info.id);
-            var platz = Stellplatz.Suche(T, new Bewuchs(T).Hindernisse().ToList());
-            if (T.frei) { Pruef(platz == null, $"{info.name}: kein Fahrerlager, die Werkstatt steht am Start"); continue; }
-            Pruef(platz is { } p && Mathf.Abs(p.neig) < .15f && Mathf.Abs(p.kipp) < .15f,
-                platz is { } q ? $"{info.name}: Werkstatt vor einem Zelt, {q.frei:0.0} m frei, Gefälle {q.neig * Mathf.Rad2Deg:0.0}° und {q.kipp * Mathf.Rad2Deg:0.0}°" : $"{info.name}: kein Platz");
-        }
-
-        foreach (float breit in new[] { 1920f, 1440 })
-                Seiten(breit, wo => File.WriteAllText(Path.Combine(ordner, $"{wo}-{breit:0}.txt"), Malbuch.blatt.ToString()));
-            Malbuch.blatt = new();
-            Buehne.Starte();
-            Sekunden(1);
-            Jetzt();
-            File.WriteAllText(Path.Combine(ordner, "start-1920.txt"), Malbuch.blatt.ToString());
-            Malbuch.blatt = null;
-        });
+        finally { Screen.width = 1920; Malbuch.blatt = null; }
     }
 }

@@ -44,10 +44,10 @@ static class Los
         return alle.Where((_, i) => wo[i] == nr - 1).ToList();
     }
 
-    /// Ohne Angabe alles · „liste“ = Namen der Stücke · „teil 2/4“ · Name eines Stücks, z. B. „Schalter“ · „spass …“ misst nur · „bilder <ordner>“ = Seiten der Werkstatt für malen.py
+    /// Ohne Angabe alles · „liste“ = Namen der Stücke · „teil 2/4“ · Name eines Stücks, z. B. „Schalter“ · „spass …“ misst nur · „bilder <ordner> [1280x720 | werkstatt]“ = alle Seiten für malen.py
     static int Main(string[] a)
     {
-        if (a.Length > 1 && a[0] == "bilder") { Ablaeufe.Zeichnungen(a[1]); return 0; }
+        if (a.Length > 1 && a[0] == "bilder") { Ablaeufe.Zeichnungen(a[1], a.Length > 2 ? a[2] : ""); return 0; }
         if (a.Length > 0 && a[0] == "spass") { Spass.Messen(a); return 0; }
         var alle = Stuecke().ToList();
         if (a.Length > 0 && a[0] == "liste") { foreach (var s in alle) Console.WriteLine(s.name); return 0; }

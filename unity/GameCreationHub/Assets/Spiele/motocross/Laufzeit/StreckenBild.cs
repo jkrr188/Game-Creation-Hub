@@ -92,14 +92,14 @@ namespace Mx
             var b = punkte[(start + 4) % punkte.Length];
             var m = Punkt(r, a.x, a.y);
             float grad = Mathf.Atan2(a.y - b.y, b.x - a.x) * Mathf.Rad2Deg;
-            Zeichner.Strich(m, r.width * .075f, 4, grad + 90, Zeichen.GELB.Mit(farbe.a));
+            Zeichner.Strich(m, r.width * .075f, 4, grad + 90, Zeichen.Licht(Zeichen.GELB).Mit(farbe.a));
             // Tore als Rauten: Fahrer sind rund, so verwechselt man sie nicht
             float g = Mathf.Clamp(r.width * .05f, 13, 24);
             foreach (var t in tore)
             {
                 var o = Punkt(r, t.x, t.y);
                 Zeichner.Form("raute-voll", new Rect(o.x - g / 2 - 3, o.y - g / 2 - 3, g + 6, g + 6), Zeichen.TINTE.Mit(farbe.a));
-                Zeichner.Form("raute-voll", new Rect(o.x - g / 2, o.y - g / 2, g, g), Zeichen.GELB.Mit(farbe.a));
+                Zeichner.Form("raute-voll", new Rect(o.x - g / 2, o.y - g / 2, g, g), Zeichen.Licht(Zeichen.GELB).Mit(farbe.a));
             }
         }
         public void Fahrer(Rect r, float x, float z, float gross, Color c)

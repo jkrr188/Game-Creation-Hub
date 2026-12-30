@@ -43,18 +43,18 @@ namespace Mx
             if (los) Klang(true);
             return los;
         }
-        /// Schräger Knopf. wichtig = gelb, davon gibt es auf einer Seite höchstens einen
-        bool SchildKnopf(Rect r, string s, bool wichtig)
+        /// Schräger Knopf: gelb unter Maus oder Tasten. wichtig = hell auch ohne Auswahl, davon gibt es auf einer Seite höchstens einen
+        bool SchildKnopf(Rect r, string s, bool wichtig, float gross = 28)
         {
             bool los = Bedienung.Knopf(r, out bool hell);
             float g = Weich(Glanz("Knopf " + s, hell));
-            Zeichen.Schild(r, (wichtig ? Zeichen.GELB : Zeichen.PAPIER.Mit(.16f)).Mit(auf));
-            Zeichen.Schild(new Rect(r.x, r.y, r.width * g, r.height), Zeichen.PAPIER.Mit(auf));
-            Zeichen.Schrift(r.center.x, r.center.y, s, 28, (wichtig || g > .5f ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Rand.Mitte, false, r.width - 24);
+            Zeichen.Schild(r, (wichtig ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.14f)).Mit(auf));
+            Zeichen.Schild(new Rect(r.x, r.y, r.width * g, r.height), Zeichen.GELB.Mit(auf));
+            Zeichen.Schrift(r.center.x, r.center.y, s, gross, (wichtig || g > .5f ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Rand.Mitte, false, r.width - 24);
             if (los) Klang(true);
             return los;
         }
-        /// Tasten ganz unten, jede mit einer Kappe: „[Enter|A] starten“, nach dem Strich der Knopf am Controller.
+        /// Tasten ganz unten, jede mit einer Kappe: „[Enter|A] starten [Q|LB][E|RB] Reiter“, nach dem Strich der Knopf am Controller.
         /// Unten rechts steht der Hinweis auf den Stil (Basis/Stil), bis dorthin darf die Zeile nicht reichen
         void Tastenzeile(string s)
         {
@@ -68,7 +68,8 @@ namespace Mx
                 float b = Mathf.Max(32, Zeichner.Breite(kappe, 20, Schnitt.Halbfett) + 20);
                 Zeichen.Flaeche(new Rect(x, y - 16, b, 32), Zeichen.PAPIER.Mit(.90f * auf), false);
                 Zeichner.Text(x + b / 2, y, kappe, 20, Zeichen.TINTE.Mit(auf), Schnitt.Halbfett, Rand.Mitte);
-                x += b + 12;
+                x += b + (was == "" ? 6 : 12);
+                if (was == "") continue;
                 Zeichner.Text(x, y, was, 22, Zeichen.PAPIER.Mit(.90f * auf), Schnitt.Normal, Rand.Links, true);
                 x += Zeichner.Breite(was, 22) + 34;
             }
@@ -77,7 +78,7 @@ namespace Mx
         // ---------- Hauptmenü ----------
         void Startseite()
         {
-            Zeichen.Verlauf("links", new Rect(0, 0, 1080, Zeichner.H), .97f * auf);
+            Zeichen.Verlauf("links", new Rect(0, 0, 1240, Zeichner.H), .97f * auf);
             // Die Tafel trägt die Nummer des Bikes, das daneben steht
             Zeichen.Tafel(new Rect(X - 8, 92, 112, 126), bike.motor == MotorArt.Elektro ? "E" : bike.hubraum.ToString(), Zeichen.GELB.Mit(auf), Zeichen.TINTE.Mit(auf));
             Zeichen.Schrift(X + 132, 156, "Motocross", 112, Zeichen.PAPIER.Mit(auf), Rand.Links, true);
@@ -98,7 +99,7 @@ namespace Mx
                 var l = Kampagne.Alle[i];
                 bool fertig = stand.Geschafft(l), offen = spielbar(l.strecke) && stand.Offen(l);
                 if (offen && !fertig) naechst ??= l;
-                Zeichen.Tafel(new Rect(X + i * 68, Y + 62, 54, 60), (i + 1).ToString(), (fertig ? Zeichen.GELB : offen ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.22f)).Mit(auf), (offen || fertig ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf));
+                Zeichen.Tafel(new Rect(X + i * 68, Y + 62, 54, 60), (i + 1).ToString(), (fertig ? Zeichen.GELB : offen ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.06f)).Mit(auf), (offen || fertig ? Zeichen.TINTE : Zeichen.PAPIER.Mit(.86f)).Mit(auf));
             }
             string zeile = n == 0 ? "Sechs Events auf drei Strecken" : naechst != null ? $"Als Nächstes: {naechst.name}" : "Alle Events geschafft";
             Zeichner.Text(X, Y + 154, zeile, 26, Zeichen.PAPIER.Mit(.92f * auf), Schnitt.Normal, Rand.Links, true);
@@ -112,11 +113,15 @@ namespace Mx
             if (Punkt(X, y += 74, "Werkstatt", SPALTE, 44, "")) { OeffneGarage(); return; }
             if (Punkt(X, y += 74, "Einstellungen", SPALTE, 44, "")) { OeffneEinstellungen(); return; }
             if (Punkt(X, y += 74, "Beenden", SPALTE, 44, "")) Beenden();
-            // Unter dem Motorrad: womit man gerade fährt
-            float rechts = Zeichner.B - 90;
-            Zeichen.Schrift(rechts, 868, bike.name, 44, Zeichen.PAPIER.Mit(auf), Rand.Rechts, true);
-            Zeichner.Text(rechts, 912, "Tuning: " + AufbauName(bike), 24, Zeichen.PAPIER.Mit(.92f * auf), Schnitt.Halbfett, Rand.Rechts, true);
-            Zeichner.Text(rechts, 944, "Outfit: " + Outfits.Finde(stand.outfit).name, 24, Zeichen.PAPIER.Mit(.92f * auf), Schnitt.Halbfett, Rand.Rechts, true);
+            // Unter dem Motorrad: womit man gerade fährt. Auf einem eigenen Schild, der Boden dahinter kann hell sein
+            string tuning = "Tuning: " + AufbauName(bike), outfit = "Outfit: " + Outfits.Finde(stand.outfit).name;
+            float rechts = Zeichner.B - 90, w = Mathf.Max(Zeichner.Breite(bike.name, 44, Schnitt.Fett), Mathf.Max(Zeichner.Breite(tuning, 24, Schnitt.Halbfett), Zeichner.Breite(outfit, 24, Schnitt.Halbfett))) + 76;
+            var schild = new Rect(rechts + 28 - w, 822, w, 156);
+            Zeichen.Schild(schild, Zeichen.ERDE.Mit(.88f * auf));
+            Zeichen.Schild(new Rect(schild.x - 10, schild.y, 10, schild.height), Zeichen.GELB.Mit(auf));
+            Zeichen.Schrift(rechts, 862, bike.name, 44, Zeichen.PAPIER.Mit(auf), Rand.Rechts);
+            Zeichner.Text(rechts - 6, 908, tuning, 24, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett, Rand.Rechts);
+            Zeichner.Text(rechts - 11, 942, outfit, 24, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett, Rand.Rechts);
             Tastenzeile("[Enter|A] öffnen [G|Y] Werkstatt");
         }
 
