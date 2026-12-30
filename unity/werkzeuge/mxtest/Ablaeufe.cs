@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 using static Buehne;
 
 /// Ganze Abläufe mit dem echten Motocross.cs, bedient über Tasten und Maus wie von einem Spieler. Unity stellt Buehne.cs nach
-static class Ablaeufe
+static partial class Ablaeufe
 {
     static Action<bool, string> Pruef;
 
@@ -16,7 +16,7 @@ static class Ablaeufe
     public static readonly (string name, float sek, Action tu)[] Liste =
     {
         ("Erster Start", .6f, ErsterStart), ("Alle Events", 12.5f, AlleEvents), ("Pause und Fokus", 1.1f, Pausen), ("Neustart", 6, Neustarts), ("Zurücksetzen", 13, Reset), ("Niederlagen", 4.6f, Niederlagen),
-        ("Geist", 3.5f, GeistRunden), ("Spielstand", 1.8f, Spielstaende), ("Fehlende Strecke", 1.9f, Fehlt), ("Schalter", 15, Schalter), ("Regler", .7f, ReglerFenster), ("Programm-Probe", 8.3f, ProgrammProbe), ("Hub-Prüfung", .9f, HubLauf),
+        ("Geist", 3.5f, GeistRunden), ("Spielstand", 1.8f, Spielstaende), ("Fehlende Strecke", 1.9f, Fehlt), ("Schalter", 15, Schalter), ("Regler", .7f, ReglerFenster), ("Programm-Probe", 8.3f, ProgrammProbe), ("Hub-Prüfung", .9f, HubLauf), ("Werkstatt", 2, Werkstatt),
     };
 
     public static void Einer(Action<bool, string> pruef, string name, Action tu)

@@ -248,16 +248,62 @@ namespace Mx
             var rechts = Vector3.Cross(Vector3.up, -weg).normalized;
             Stelle(ort, l.ort + Vector3.up * 1.0f - rechts * 1.15f, 44);
         }
-        /// Garage: näher und tiefer, von der Seite mit Motor und Auspuff
-        public void Garage(Lage l, float dt)
+        // ---- Werkstatt, zum Nachstellen in Unity ----
+        /// Je Ansicht: Ziel am Bike (rechts, hoch, vorn in Metern) · Winkel um das Bike (0 = von vorn, 90 = von rechts, −90 = von links) · Abstand · Höhe über dem Ziel · Sichtfeld · pendelt so weit hin und her (Grad)
+        static (Vector3 ziel, float winkel, float ab, float hoch, float feld, float pendel) Ansicht(Blick b) => b switch
+        {
+            Blick.Motor => (new(.05f, .56f, .05f), 82, 2.0f, .22f, 34, 7),
+            Blick.Auspuff => (new(.09f, .74f, -.48f), 122, 2.1f, .30f, 34, 7),
+            Blick.Kette => (new(-.08f, .42f, -.50f), -112, 2.0f, .25f, 34, 7),
+            Blick.Fahrwerk => (new(0, .62f, .40f), 46, 2.6f, .12f, 34, 8),
+            Blick.Reifen => (new(0, .36f, .30f), 58, 2.9f, .10f, 34, 8),
+            Blick.Bremse => (new(-.06f, .36f, .70f), -52, 1.7f, .20f, 34, 6),
+            Blick.Lenker => (new(0, 1.12f, .22f), 142, 2.0f, .55f, 36, 8),
+            Blick.Schutz => (new(0, .80f, .25f), 36, 2.9f, .15f, 36, 8),
+            Blick.Fahrer => (new(0, .98f, -.05f), 48, 4.6f, .20f, 38, 0),
+            _ => (new(0, .62f, 0), 66, 4.2f, .38f, 38, 20),
+        };
+        /// So schnell fährt sie zur nächsten Stelle (1/s) · beim Outfit dreht sie so schnell um den Fahrer (Grad/s), nach dem Drehen von Hand wartet sie kurz
+        const float ZUR_STELLE = 3.6f, UMLAUF = 13, WARTET = 2.5f;
+        /// Hintergrund wird ab so viel Metern hinter dem Bike weich und ist nach so vielen ganz unscharf
+        const float SCHARF = 1.1f, WEICH = 11;
+        Blick garageBlick;
+        Vector3 gZiel;
+        float gWinkel, gAb, gHoch, gFeld, gDreh, gRuhe;
+
+        /// mitte und breite = wo neben der Tafel Platz ist (Anteil der Bildbreite) · ziehen = von Hand gedreht in Grad
+        public void Garage(Lage l, Blick blick, float ziehen, float mitte, float breite, float dt, bool neu)
         {
             warEgo = false;
-            linse.Schau(3.5f);
             menueZeit += dt;
-            float winkel = l.yaw * Mathf.Rad2Deg + 66 + 24 * Mathf.Sin(menueZeit * .22f);
-            var weg = Quaternion.Euler(0, winkel, 0) * Vector3.forward;
+            if (neu || blick != garageBlick)
+            {
+                // Was von Hand gedreht war, geht in den Weg zur neuen Stelle über. Nie mehr als eine halbe Drehung
+                gWinkel = Mathf.DeltaAngle(0, gWinkel + gDreh);
+                gDreh = 0;
+                gRuhe = 0;
+                garageBlick = blick;
+            }
+            var (ziel, winkel, ab, hoch, feld, pendel) = Ansicht(blick);
+            gRuhe -= dt;
+            if (Mathf.Abs(ziehen) > .001f) { gDreh += ziehen; gRuhe = WARTET; }
+            else if (blick == Blick.Fahrer && gRuhe <= 0) gDreh += UMLAUF * dt;
+            // Schmaler Platz: weiter weg, sonst ragt das Bike hinter die Tafel
+            ab *= Mathf.Clamp(.45f / Mathf.Max(.1f, breite), 1, 1.6f);
+            float k = neu ? 1 : 1 - Mathf.Exp(-dt * ZUR_STELLE);
+            gZiel = Vector3.Lerp(gZiel, ziel, k);
+            gWinkel = Mathf.Lerp(gWinkel, winkel, k);
+            gAb = Mathf.Lerp(gAb, ab, k);
+            gHoch = Mathf.Lerp(gHoch, hoch, k);
+            gFeld = Mathf.Lerp(gFeld, feld, k);
+            float rund = l.yaw * Mathf.Rad2Deg + gWinkel + gDreh + pendel * Mathf.Sin(menueZeit * .3f);
+            var weg = Quaternion.Euler(0, rund, 0) * Vector3.forward;
+            var mittig = l.ort + Quaternion.Euler(-l.neig * Mathf.Rad2Deg, l.yaw * Mathf.Rad2Deg, l.kipp * Mathf.Rad2Deg) * gZiel;
             var rechts = Vector3.Cross(Vector3.up, -weg).normalized;
-            Stelle(l.ort + weg * 3.5f + Vector3.up * .95f, l.ort + Vector3.up * .62f - rechts * .88f, 42);
+            // Neben die Tafel rücken: Kamera und Ziel gemeinsam, so bleibt das Bike unverzerrt
+            var schieb = rechts * ((2 * mitte - 1) * Mathf.Tan(gFeld * .5f * Mathf.Deg2Rad) * kamera.aspect * gAb);
+            linse.Schau(gAb - 2.2f + SCHARF, WEICH);
+            Stelle(mittig + weg * gAb + Vector3.up * gHoch - schieb, mittig - schieb, gFeld);
         }
         /// Sturmfront am Start: erst der Blick zurück auf die Wand, dann hinter das Motorrad. t = 0 … 1
         public void BlickZurueck(Lage l, float t)
