@@ -17,13 +17,20 @@ public static class MotocrossStreckenrand
     const float KISSEN_LANG = 2.5f, KISSEN_RADIUS = 13;   // Luftkissen nur in Kurven, die enger sind
     const float BANNER_AB = 3.3f, BANNER_LANG = 3;
     const float ZAUN_AB = 6.6f, ZAUN_LANG = 2.5f;
-    const float ZAUN_SCHWELLE = .60f;                     // Fangzaun nur, wo das Rauschen darüber liegt. Größer = weniger Zaun
+    const float ZAUN_SCHWELLE = .66f;                     // Fangzaun nur, wo das Rauschen darüber liegt. Größer = weniger Zaun
+    const float LOSES_VON = 16, LOSES_BIS = 44;           // alle so viele Meter liegt an den Geraden etwas: Reifen, Ballen, Pflöcke. Größer = weniger Objekte
+    const int TUCH_ARTEN = 3;                             // Faltenwurf der Banner; die letzte Art ist stark verschmutzt
     const float REIFEN_AB = .75f, STAPEL_AB = 2.3f;
     const float WEG_KLEIN = .010f, WEG_GROSS = .006f;     // ab diesem Anteil der Bildhöhe wird nichts mehr gezeichnet. Größer = billiger
 
     static Strecke T;
     static Bewuchs plan;
     static Zufall z;
+    /// Was der Bau dafür aus dem Repertoire braucht
+    public static readonly string[] BRAUCHT = { "rep:rost_lack_gelb", "rep:rost_lack_weiss", "rep:hangschutt" };
+    static Mesh reifen;
+    static Vector3 achse;      // des Reifens
+    static float dick, gross;
     static List<Vector4> fest; // Bäume, Felsen, Zelte und Geräte: x, Oberkante, z, Halbmesser
 
     public static void Bauen(Transform welt, Strecke strecke, Bewuchs bewuchs)
@@ -36,11 +43,16 @@ public static class MotocrossStreckenrand
         Stoffe.Glatt("band_weiss", "#d9d6cd", .45f);
         Stoffe.Glatt("fangzaun", "#c2521a", .3f);
         Stoffe.Glatt("zaunholz", "#6d5a45", .2f);
+        reifen = MotocrossNatur.Reifen();
+        (achse, dick, gross) = Reifenlage(reifen.bounds);
+        reifen = MotocrossBau.Lege(reifen);
         var e = MotocrossBau.Leer("Streckenrand", welt);
         Pfosten(MotocrossBau.Leer("Markierung", e));
         Kurven(MotocrossBau.Leer("Kurvenschutz", e));
         Banner(MotocrossBau.Leer("Banden", e));
         Fangzaun(MotocrossBau.Leer("Fangzaun", e));
+        Loses(MotocrossBau.Leer("Loses am Rand", e));
+        if (T.id == "heide") Geraet(MotocrossBau.Leer("Gerät", e)); // die Grube bekommt ihres in MotocrossOrt
         Startanlage(e);
     }
 
@@ -96,6 +108,12 @@ public static class MotocrossStreckenrand
         }
         return true;
     }
+    /// Hier fahren welche in die Wiese hinaus (Strecke.Ausritte): kein Pfosten, kein Band, kein Banner
+    static bool Ausritt(float s, int seite)
+    {
+        foreach (var a in T.ausritte) if (a.seite == seite && s > a.von && s < a.bis) return true;
+        return false;
+    }
     static float Kruemmung(float s) => T.pts[T.Index(s)].k;
     static bool Gerade(float von, float bis) { for (float s = von; s <= bis; s += 1.5f) if (Mathf.Abs(Kruemmung(s)) > .004f) return false; return true; }
     static Quaternion Nach(Vector3 richtung) => Quaternion.LookRotation(richtung);
@@ -123,7 +141,7 @@ public static class MotocrossStreckenrand
                 bool innen = Kruemmung(s) * q > .02f;
                 float ab = innen ? z.Z(.55f, .8f) : z.Z(PFOSTEN_AB, PFOSTEN_WEIT);
                 var p = Boden(T.Rand(s, q, ab, out float yaw));
-                if (z.Ja(.05f) || !Platz(p, ab, .1f)) { vorher = null; continue; }
+                if (z.Ja(.05f) || Ausritt(s, q) || !Platz(p, ab, .1f)) { vorher = null; continue; }
                 bool liegt = z.Ja(.05f);
                 float schief = liegt ? z.Z(66, 86) : z.Z(-1, 1) * z.Z(2, 11);
                 var stand = Quaternion.Euler(0, yaw * Mathf.Rad2Deg + (liegt ? z.Z(-70, 70) + q * 90 : z.Z(0, 360)), 0) * Quaternion.Euler(schief, 0, 0) * Quaternion.Euler(0, z.Z(0, 90), 0);
@@ -165,9 +183,6 @@ public static class MotocrossStreckenrand
     {
         var ballen = Sorten("Strohballen", 4, Ballen);
         var kissen = Sorten("Luftkissen", 2, Kissen);
-        var re = MotocrossNatur.Reifen();
-        var reifen = MotocrossBau.Lege(re);
-        var (achse, dick, gross) = Reifenlage(re.bounds);
         int nr = 0;
         for (int i = 0; i < T.N; i++)
         {
@@ -199,29 +214,32 @@ public static class MotocrossStreckenrand
                 {
                     if (z.Ja(.10f)) return;
                     var d = dreh * Quaternion.Euler(z.Z(-9, 9), 90 + z.Z(-8, 8), 0) * Quaternion.FromToRotation(achse, Vector3.forward);
-                    Lege(reifen, e, p + Vector3.up * gross * z.Z(-.06f, .10f), d);
+                    Reifen(e, p + Vector3.up * gross * z.Z(-.06f, .10f), d);
                 });
             foreach (float t in radius < 17 ? new[] { .5f } : new[] { .3f, .7f })
             {
                 float s = Mathf.Lerp(von, bis, t);
                 var p = Boden(T.Rand(s, seite, STAPEL_AB, out _));
                 if (!Platz(p, STAPEL_AB, .4f)) continue;
-                int hoch = z.I(2, 4);
-                for (int k = 0; k < hoch; k++)
-                {
-                    var schief = Quaternion.Euler(z.Z(-4, 4), z.Z(0, 360), z.Z(-4, 4)) * Quaternion.FromToRotation(achse, Vector3.up);
-                    Lege(reifen, e, p + new Vector3(z.Z(-.07f, .07f), dick * (k + .32f), z.Z(-.07f, .07f)), schief);
-                }
-                if (z.Ja(.6f)) Lege(reifen, e, Boden(p + new Vector3(z.Z(.6f, .8f) * z.Aus(-1, 1), 0, z.Z(-.5f, .5f))) + Vector3.up * dick * .35f, Quaternion.Euler(z.Z(-9, 9), 0, z.Z(-9, 9)) * Quaternion.FromToRotation(achse, Vector3.up));
+                Stapel(e, p, z.I(2, 4));
             }
         }
-
-        void Lege(Mesh m, Transform eltern, Vector3 mitte, Quaternion dreh)
+    }
+    static void Reifen(Transform e, Vector3 mitte, Quaternion dreh)
+    {
+        var o = MotocrossBau.Ding("Reifen", e, reifen, new[] { "altreifen" }, mitte - dreh * reifen.bounds.center);
+        o.transform.localRotation = dreh;
+        Ausblenden(o, WEG_KLEIN);
+    }
+    /// Reifen übereinander, nie ganz gerade. Oft lehnt oder liegt noch einer daneben
+    static void Stapel(Transform e, Vector3 p, int hoch)
+    {
+        for (int k = 0; k < hoch; k++)
         {
-            var o = MotocrossBau.Ding("Reifen", eltern, m, new[] { "altreifen" }, mitte - dreh * m.bounds.center);
-            o.transform.localRotation = dreh;
-            Ausblenden(o, WEG_KLEIN);
+            var schief = Quaternion.Euler(z.Z(-4, 4), z.Z(0, 360), z.Z(-4, 4)) * Quaternion.FromToRotation(achse, Vector3.up);
+            Reifen(e, p + new Vector3(z.Z(-.07f, .07f), dick * (k + .32f), z.Z(-.07f, .07f)), schief);
         }
+        if (z.Ja(.5f)) Reifen(e, Boden(p + new Vector3(z.Z(.6f, .8f) * z.Aus(-1, 1), 0, z.Z(-.5f, .5f))) + Vector3.up * dick * .35f, Quaternion.Euler(z.Z(-9, 9), 0, z.Z(-9, 9)) * Quaternion.FromToRotation(achse, Vector3.up));
     }
     /// Stellt Stücke der Länge lang aneinander, an den Boden angeschmiegt. dreh: z zeigt an der Bahn entlang
     static void Reihe(float von, float bis, float lang, int seite, float ab, System.Action<Vector3, Quaternion, int> hin)
@@ -329,25 +347,103 @@ public static class MotocrossStreckenrand
     }
 
     // ---------- Banner und Fangzaun ----------
-    /// Werbebanner an Pfosten, an den Geraden in Gruppen von drei bis sieben mit demselben Motiv. Das Tuch wirft Falten und hängt zwischen den Ösen durch
+    /// Werbebanner nur dort, wo Zuschauer und Kameras hinsehen: Start, Zielsprung, der große Table und je eine Seite an den anderen großen Sprüngen. Sonst hängt höchstens einmal eins allein.
+    /// Jedes steht ein wenig anders, die Motive wechseln nach ein bis drei Stück
     static void Banner(Transform e)
     {
-        var tuch = Sorten("Banner", 8, (n, i) => Tuch(n, i % 4, i / 4));
+        var tuch = Sorten("Banner", 4 * TUCH_ARTEN, (n, i) => Tuch(n, i % 4, i / 4));
+        int motiv = 0, rest = 0;
+        void Haenge(float von, float bis, int q)
+        {
+            float ab = BANNER_AB + z.Z(-.2f, .7f);
+            Reihe(von, bis + .4f, BANNER_LANG + .12f, q, ab, (p, dreh, k) =>
+            {
+                if (rest-- <= 0) { motiv = (motiv + z.I(1, 4)) % 4; rest = z.I(0, 3); }
+                float s = von + k * BANNER_LANG;
+                if (Mathf.Abs((dreh * Vector3.forward).y) > .24f || Ausritt(s, q) || z.Ja(.09f)) return; // am steilen Hang stünde der Zaun quer, und mal fehlt eins
+                int art = z.Ja(.30f) ? TUCH_ARTEN - 1 : z.I(0, TUCH_ARTEN - 1);
+                float kippt = z.Ja(.10f) ? z.Z(9, 17) * z.Aus(-1, 1) : z.Z(-6, 6), haengt = z.Z(-2.4f, 2.4f);
+                Stell(tuch[motiv + 4 * art], e, p - Vector3.up * z.Z(0, .10f), dreh * Quaternion.Euler(0, (q < 0 ? 90 : -90) + z.Z(-3, 3), 0) * Quaternion.Euler(kippt, 0, haengt), WEG_GROSS);
+            });
+        }
+        int innen = T.vorlage.lagerSeite;
+        Haenge(T.Start + 8, T.Start + 34, innen);
+        Haenge(T.Start + 14, T.Start + 26, -innen);
+        Hindernis ziel = T.Rolle("ziel"), tisch = T.Rolle("tisch");
+        foreach (int q in new[] { -1, 1 }) Haenge(tisch.s + tisch.rampe + 2, tisch.s + tisch.rampe + (q == innen ? 20 : 11), q);
+        Haenge(ziel.ende - 14, ziel.ende + 4, innen);
+        Haenge(ziel.ende - 8, ziel.ende - 2, -innen);
+        int seite = innen;
+        foreach (string rolle in new[] { "gross", "klippe", "weit" })
+        {
+            var f = T.Rolle(rolle);
+            seite = -seite;
+            if (f != tisch && f != ziel) Haenge(f.ende - 9, f.ende + z.I(0, 3) * BANNER_LANG, seite);
+        }
+        // Einzelne am Ende langer Geraden, außen vor der Kurve: Dort sieht sie jeder beim Anbremsen
+        for (int i = 1; i < T.N; i++)
+        {
+            if (Mathf.Abs(T.pts[i].k) < .02f || Mathf.Abs(T.pts[i - 1].k) >= .02f || !z.Ja(.45f)) continue;
+            float s = T.pts[i].s - 9;
+            if (s > 0 && Gerade(s, s + 6)) Haenge(s, s + z.I(1, 3) * BANNER_LANG, T.pts[i].k > 0 ? -1 : 1);
+        }
+    }
+    /// Was an einer Rennstrecke eben herumliegt: Reifenstapel, ein paar Ballen, ein Bündel Pflöcke, aufgerolltes Band. Nie in einer Reihe und nie zweimal dasselbe hintereinander
+    static void Loses(Transform e)
+    {
+        var ballen = Sorten("Ballen", 4, Ballen);
+        var pfloecke = Sorten("Pflöcke", 2, (n, i) =>
+        {
+            for (int k = 0; k < 6 + 3 * i; k++)
+            {
+                float x = (k % 4 - 1.5f) * .085f + k * .004f, y = .03f + k / 4 * .055f;
+                n.Rohr("zaunholz", new(x, y, -.62f + k * .021f), new(x + .05f * Mathf.Sin(k * 2.3f), y + .012f, .58f - k * .017f), .025f, .021f, 6, true);
+            }
+        });
         foreach (int q in new[] { -1, 1 })
         {
-            float s = 6 + (q > 0 ? 0 : 23);
-            while (s < T.L - 10)
+            int vorher = -1;
+            for (float s = 10 + z.Z(0, 20); s < T.L - 8; s += z.Z(LOSES_VON, LOSES_BIS))
             {
-                int zahl = z.I(3, 8), motiv = z.I(0, 4);
-                float ende = s + zahl * BANNER_LANG, ab = BANNER_AB + z.Z(-.2f, .6f);
-                if (!Gerade(s - 2, ende + 2)) { s += 5; continue; }
-                Reihe(s, ende + .4f, BANNER_LANG + .02f, q, ab, (p, dreh, k) =>
-                {
-                    if (Mathf.Abs((dreh * Vector3.forward).y) > .30f) return; // am steilen Hang stünde der Zaun quer
-                    Stell(tuch[motiv + 4 * z.I(0, 2)], e, p, dreh * Quaternion.Euler(0, q < 0 ? 90 : -90, z.Z(-1.5f, 1.5f)), WEG_GROSS);
-                });
-                s = ende + z.Z(14, 46);
+                if (Mathf.Abs(Kruemmung(s)) > .004f || Ausritt(s, q)) continue;
+                int was = z.I(0, 5);
+                if (was == vorher) was = (was + 1) % 5;
+                vorher = was;
+                float ab = STAPEL_AB + z.Z(0, 2.2f);
+                Vector3 O(float laengs, float quer) => Boden(T.Rand(Mathf.Repeat(s + laengs, T.L), q, ab + quer, out _));
+                T.Rand(s, q, ab, out float yaw);
+                var dreh = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0);
+                if (!Platz(O(0, 0), ab, 1.2f) || Mathf.Abs(O(0, .6f).y - O(0, -.6f).y) > .36f || Mathf.Abs(O(1.5f, 0).y - O(-1.5f, 0).y) > .9f) continue; // am Hang rollte alles weg
+                if (was <= 1) // Stapel, mal einer, mal drei verschieden hohe
+                    for (int k = 0, n = z.I(1, 4); k < n; k++) { var p = O(k * (gross + .06f), z.Z(-.12f, .12f)); if (Platz(p, ab, .3f)) Stapel(e, p, z.I(1, 5)); }
+                else if (was <= 3) // zwei bis fünf Ballen, durcheinander, einer obenauf
+                    for (int k = 0, n = z.I(2, 6); k < n; k++)
+                    {
+                        bool auf = k > 2 && z.Ja(.5f);
+                        var p = O((auf ? .55f : k * 1.2f) + z.Z(-.12f, .12f), z.Z(-.25f, .35f));
+                        if (Platz(p, ab, .4f)) Stell(ballen[z.I(0, 4)], e, p + Vector3.up * (auf ? .64f : .18f), dreh * Quaternion.Euler(z.Z(-5, 5), 90 + z.Z(-32, 32), z.Z(-4, 4)), WEG_KLEIN);
+                    }
+                else Stell(pfloecke[z.I(0, 2)], e, O(0, .8f), dreh * Quaternion.Euler(0, z.Z(-40, 40), 0), WEG_KLEIN);
             }
+        }
+    }
+    /// Traktor, Bagger und Radlader neben der Bahn. Wo sie stehen, sagt Kulissenplan.Heide
+    static void Geraet(Transform e)
+    {
+        var weiss = MotocrossOrt.Satz("rep:rost_lack_weiss");
+        if (!Stoffe.Gibt("maschinenlack")) Stoffe.Lit("maschinenlack", MotocrossOrt.Satz("rep:rost_lack_gelb"), 1.35f, new(1, .92f, .80f), 0, .8f);
+        if (!Stoffe.Gibt("maschinendunkel")) Stoffe.Glatt("maschinendunkel", "#26282a", .35f);
+        if (!Stoffe.Gibt("fensterglas")) Stoffe.Glatt("fensterglas", "#0c1114", .94f);
+        if (!Stoffe.Gibt("halde")) Stoffe.Lit("halde", MotocrossNatur.Boden("lehm_locker"), 2, new(.70f, .60f, .50f), 0, .3f, 1.5f);
+        Stoffe.Lit("traktorlack", weiss, 1.6f, new(.13f, .30f, .13f), 0, .75f);
+        int nr = 0;
+        foreach (var s in plan.stuecke)
+        {
+            var n = new Netz();
+            MotocrossSteinbruch.Baue(n, s.was, s.nr, s.sockel);
+            var (ort, vorn, hoch) = Kulissenplan.Stand(T, s);
+            var m = Fertig(n, $"{s.was} {++nr}", out var stoffe);
+            MotocrossBau.Ding(s.was.ToString(), e, m, stoffe, ort).transform.localRotation = Quaternion.LookRotation(vorn, hoch);
         }
     }
     /// Vorn (Schrift) zeigt nach +z, also zur Bahn. 3 m breit, 0,85 m hoch
@@ -386,6 +482,22 @@ public static class MotocrossStreckenrand
             if (richtig) { n.Dreieck("banden", x, y, w); n.Dreieck("banden", x, w, v); }
             else { n.Dreieck("banden", x, w, y); n.Dreieck("banden", x, v, w); }
         }
+        // Getrockneter Schlamm: unten eine unregelmäßige Kruste, darüber Spritzer. Liegt knapp vor dem Tuch
+        float dreck = art == TUCH_ARTEN - 1 ? .46f : .15f;
+        Vector3 Vorn(float x, float y) { float i = x * A, j = y * B; int a = Mathf.Min((int)i, A - 1), b = Mathf.Min((int)j, B - 1); return Vector3.Lerp(Vector3.Lerp(P(a, b), P(a + 1, b), i - a), Vector3.Lerp(P(a, b + 1), P(a + 1, b + 1), i - a), j - b) + new Vector3(0, 0, .009f); }
+        float Kruste(float x) => dreck * (.25f + 1.1f * Bewuchs.Rausch(x * 9 + art * 13, motiv * 3.7f, 631) + .5f * (Bewuchs.Rausch(x * 34, motiv + art * 7, 632) - .5f));
+        for (int i = 0; i < 2 * A; i++)
+        {
+            float x0 = i / (2f * A), x1 = (i + 1) / (2f * A);
+            n.Flaeche("brocken", Vorn(x0, 0), Vorn(x0, Mathf.Clamp(Kruste(x0), .01f, .8f)), Vorn(x1, Mathf.Clamp(Kruste(x1), .01f, .8f)), Vorn(x1, 0), new(0, .15f, 1));
+        }
+        var zu = new Zufall(70 + motiv + 4 * art);
+        for (int i = 0; i < (art == TUCH_ARTEN - 1 ? 60 : 16); i++)
+        {
+            float x = zu.Z(.03f, .97f), y = zu.Z(.05f, .25f + dreck * 1.3f), g = zu.Z(.008f, .03f) * (1.2f - y);
+            Vector3 m = Vorn(x, y), o = new(zu.Z(-.3f, .3f) * g, g * zu.Z(.8f, 1.7f), 0), w = new(g * zu.Z(.6f, 1.1f), 0, 0);
+            n.Flaeche("brocken", m - w, m + o, m + w, m - o * .7f, new(0, .15f, 1));
+        }
         n.Rohr("traverse", new(L + .02f, -.4f, -.01f), new(L + .02f, 1.08f, -.01f), .02f, -1, 6, true);
         n.Rohr("traverse", new(0, -.4f, -.03f), new(0, 1.02f, -.03f), .017f, -1, 6, true);
         n.Rohr("schwarzmetall", new(L, O - .03f, -.01f), new(-L, O - .03f, -.01f), .004f, -1, 4); // Spannseil
@@ -398,7 +510,7 @@ public static class MotocrossStreckenrand
             for (float s = 12 + q * 5; s < T.L - 12;)
             {
                 float lang = ZAUN_LANG * z.I(6, 14), ab = ZAUN_AB + z.Z(0, 1.6f);
-                if (Bewuchs.Rausch(s * .011f, q * 5 + 60, 613) < ZAUN_SCHWELLE) { s += 12; continue; }
+                if (Bewuchs.Rausch(s * .011f, q * 5 + 60, 613) < ZAUN_SCHWELLE || Ausritt(s, q) || Ausritt(s + lang, q)) { s += 12; continue; }
                 Reihe(s, s + lang, ZAUN_LANG, q, ab, (p, dreh, k) => Stell(feld[z.I(0, 3)], e, p, dreh * Quaternion.Euler(0, 90, z.Z(-2, 2)), WEG_GROSS));
                 s += lang + z.Z(6, 25);
             }

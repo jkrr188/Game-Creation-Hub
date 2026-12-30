@@ -18,6 +18,11 @@ static class Los
     static int Main(string[] a)
     {
         if (a.Length > 0 && a[0] == "spass") { Spass.Messen(a); return 0; }
+        if (a.Length > 0 && a[0] == "fotos") // nur die Kulisse: Bahn frei, Fotopunkte mit freier Sicht
+        {
+            foreach (var info in Strecken.Szenen) { var T = new Strecke(info.id); BahnFrei(T); Fotos(T); }
+            return fehler;
+        }
         if (a.Length > 0) { Ablaeufe.Alle(Pruef, a[0]); return fehler; } // nur ein Ablauf, z. B. „Schalter“
         Tabelle();
         Freischaltung();
@@ -28,8 +33,11 @@ static class Los
             var T = info.id == "heide" ? heide : new Strecke(info.id);
             Zeiten(T);
             BahnFrei(T);
+            Fotos(T);
         }
-        BahnFrei(new Strecke("freeride"));
+        var park = new Strecke("freeride");
+        BahnFrei(park);
+        Fotos(park);
         Rennmodus(heide);
         Ko(heide);
         Sturm(heide);
@@ -53,6 +61,25 @@ static class Los
         string wo = string.Join(", ", eng.Take(5).Select(e => $"{e.was} {e.frei:0.0} m bei {e.x:0}/{e.z:0}, Meter {T.pts[Mathf.Max(0, T.nah[T.Zelle(e.x, e.z)])].s:0}"));
         Pruef(eng.Count == 0, $"{T.id}: Fahrbahn frei von Kulisse und Bäumen ({plan.stuecke.Count} Stücke){(eng.Count > 0 ? ": " + wo : "")}");
         if (T.id == "grube") Pruef(plan.stuecke.Any(s => s.was == Kulissenplan.Ding.Brecher), "grube: Die Brecheranlage findet einen Platz");
+    }
+
+    /// Keine Kamera der Prüfbilder steckt im Baum, und wer etwas aus der Ferne zeigt (Überblick, Hütte, Brecher), sieht es auch
+    static void Fotos(Strecke T)
+    {
+        Strecken.Aktiv = T.id;
+        var plan = Bewuchs.Von(T);
+        var schlecht = new List<string>();
+        int zahl = 0;
+        void P(string titel, Vector3 von, Vector3 auf, float winkel)
+        {
+            zahl++;
+            if (Sichtfeld.Steckt(T, plan.alle, von)) { schlecht.Add($"{titel} steckt im Bewuchs bei {von.x:0}/{von.z:0}"); return; }
+            if (titel is not ("Überblick" or "Hütte" or "Brecheranlage")) return;
+            float zu = Sichtfeld.Verdeckt(T, plan.alle, von, auf);
+            if (zu > Sichtfeld.ERLAUBT) schlecht.Add($"{titel} zu {zu * 100:0} % verdeckt");
+        }
+        if (T.frei) MotocrossFotos.Park(T, P, _ => { }); else MotocrossFotos.Rennen(T, plan, P);
+        Pruef(schlecht.Count == 0 && zahl > 7, $"{T.id}: {zahl} Fotopunkte mit freier Sicht{(schlecht.Count > 0 ? ": " + string.Join(", ", schlecht) : "")}");
     }
 
     // ---------- Reine Regeln ----------

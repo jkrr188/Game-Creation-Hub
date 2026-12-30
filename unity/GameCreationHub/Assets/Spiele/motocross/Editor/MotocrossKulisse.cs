@@ -41,7 +41,14 @@ public static class MotocrossKulisse
     static void Gitter(Netz N, int nr)
     {
         const float b = Bewuchs.GITTER / 2 - .03f, u = .20f, h = 1.10f; foreach (int s in new[] { -1, 1 }) { N.Rohr("traverse", new(s * b, 0, 0), new(s * b, h - .06f, 0), .019f); N.Rohr("traverse", new(s * b, h - .06f, 0), new(s * (b - .06f), h, 0), .019f); N.Rohr("traverse", new(s * (b - .22f), .02f, -.30f), new(s * (b - .22f), .02f, .30f), .016f); N.Rohr("traverse", new(s * (b - .22f), .02f, 0), new(s * (b - .22f), u, 0), .016f); }
-        N.Rohr("traverse", new(-b + .06f, h, 0), new(b - .06f, h, 0), .019f); N.Rohr("traverse", new(-b, u, 0), new(b, u, 0), .016f); if (Bewuchs.Zahl(nr / 3, 4, 61) < .45f) { foreach (int s in new[] { 1, -1 }) N.Flaeche("banden", new(b * .97f, u + .05f, .024f * s), new(b * .97f, h - .06f, .024f * s), new(-b * .97f, h - .06f, .024f * s), new(-b * .97f, u + .05f, .024f * s), new(0, 0, s), s > 0 ? new Rect(0, .25f * (nr / 3 % 4), 1, .25f) : new Rect(1, .25f * (nr / 3 % 4), -1, .25f)); return; }
+        N.Rohr("traverse", new(-b + .06f, h, 0), new(b - .06f, h, 0), .019f); N.Rohr("traverse", new(-b, u, 0), new(b, u, 0), .016f); 
+        if (Bewuchs.Zahl(nr, 4, 61) < .16f) // einzelne Tücher, jedes anders und schief festgebunden
+        {
+            int motiv = (int)(Bewuchs.Zahl(nr, 5, 61) * 4);
+            float l = .09f * Bewuchs.Zahl(nr, 6, 61), r = .09f * Bewuchs.Zahl(nr, 7, 61), o = h - .06f, d = u + .05f;
+            foreach (int s in new[] { 1, -1 }) N.Flaeche("banden", new(b * .97f, d - r, .024f * s), new(b * .95f, o - r, .024f * s), new(-b * .95f, o - l, .024f * s), new(-b * .97f, d - l, .024f * s), new(0, 0, s), s > 0 ? new Rect(0, .25f * motiv, 1, .25f) : new Rect(1, .25f * motiv, -1, .25f));
+            return;
+        }
         for (int i = 1; i < 17; i++) { float x = -b + 2 * b * i / 17; N.Rohr("traverse", new(x, u, 0), new(x, h, 0), .0065f, -1, 5); }
     }
     static void Fahne(Netz N, int nr, Zufall z)

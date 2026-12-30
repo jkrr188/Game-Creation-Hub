@@ -36,14 +36,15 @@ public static class MotocrossFotos
         P(klippe.name, O(klippe.s - 10, -1.2f, AUGE), O(klippe.s + klippe.rampe + 8, 0, 1.5f), WEIT);
 
         P("Fahrerlager", O(T.Start - 20, -innen * 2, 1.9f), O(T.Start + 18, innen * 12, 1.8f), WEIT);
-        P("Überblick", O(T.Start + 60, -innen * 14, 26), O(tisch.s, 0, 0), WEIT);
+        P("Überblick", Sichtfeld.Ausweichen(T, plan, O(T.Start + 60, -innen * 14, 26), O(tisch.s, 0, 0)), O(tisch.s, 0, 0), WEIT);
         foreach (var b in plan.stuecke.Where(b => b.nr == 0 && b.was is Kulissenplan.Ding.Brecher or Kulissenplan.Ding.Huette))
         {
             bool brecher = b.was == Kulissenplan.Ding.Brecher;
             float w = b.yaw * Mathf.Deg2Rad + .55f, weit = brecher ? 34 : 13;
             Vector3 von = new(b.ort.x + Mathf.Sin(w) * weit, 0, b.ort.z + Mathf.Cos(w) * weit);
             von.y = T.Sicht(von.x, von.z) + 2;
-            P(brecher ? "Brecheranlage" : "Hütte", von, b.ort + Vector3.up * 2.4f, 58);
+            var ziel = b.ort + Vector3.up * 2.4f;
+            P(brecher ? "Brecheranlage" : "Hütte", Sichtfeld.Ausweichen(T, plan, von, ziel), ziel, 58);
         }
     }
     /// Anfang der engsten Kurve mit Anlieger und die Seite, zu der sie dreht
@@ -115,6 +116,6 @@ public static class MotocrossFotos
         P("Waldpfad", O(wo, 0, 1.9f), O(wo + 24, 0, .9f), WEIT);
         var wiese = Sprung("Sprungwiese");
         P("Sprungwiese", O(wiese.s - 24, -1, 1.9f), O(wiese.s + 40, 1, 1), 64);
-        P("Überblick", Boden(30, -330, 46), Boden(-10, 180, 10), 58);
+        P("Überblick", Sichtfeld.Ausweichen(T, plan, Boden(30, -330, 46), Boden(10, 60, 4)), Boden(10, 60, 4), 58);
     }
 }
