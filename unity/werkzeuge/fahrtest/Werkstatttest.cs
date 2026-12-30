@@ -66,9 +66,21 @@ static class Werkstatttest
         for (int i = 0; i < orte.Count; i++) { int best = Enumerable.Range(0, zeilen.Count).OrderBy(p => erg[p, i].f.zeit).First(); float b = Q(best, i), s = Enumerable.Range(0, zeilen.Count).Max(p => Q(p, i)); Pruef(b is > -5.5f and < -.8f && s > 1.5f, $"{orte[i].name}: am schnellsten {zeilen[best].name} ({b:+0.0;-0.0} %), am langsamsten {s:+0.0;-0.0} %"); }
         for (int p = 1; p < zeilen.Count; p++) { int gut = Enumerable.Range(0, orte.Count).Count(i => Q(p, i) < 0), schlecht = Enumerable.Range(0, orte.Count).Count(i => Q(p, i) > .8f); Pruef(gut > 0 && schlecht > 0, $"{zeilen[p].name}: auf {gut} von {orte.Count} schneller als Serie, auf {schlecht} spürbar langsamer"); }
         Pruef(Enumerable.Range(0, orte.Count).Select(i => Enumerable.Range(0, zeilen.Count).OrderBy(p => erg[p, i].f.zeit).First()).Distinct().Count() >= 3, "Mindestens drei verschiedene Pakete sind irgendwo das beste");
-        Spruenge(orte); Console.WriteLine(fehler == 0 ? "WERKSTATT: ALLES GRÜN" : $"WERKSTATT: {fehler} FEHLER"); return fehler;
+        Tastatur(bike, orte); Spruenge(orte); Console.WriteLine(fehler == 0 ? "WERKSTATT: ALLES GRÜN" : $"WERKSTATT: {fehler} FEHLER"); return fehler;
     }
     static MotorradWerte Einzeln(string bike, Teil t) { var a = new Aufbau(bike); a.Setze(t); var n = new MotorradWerte(); a.Fuelle(new MotorradWerte(), n); return n; }
+
+    /// WASD bleibt einfach: Der Mensch an der Tastatur (nur an/aus, späte Reaktion) liegt mit keinem Paket öfter als mit Serie, bis auf einen Sturz je Fahrer
+    static void Tastatur(string bike, List<Ort> orte)
+    {
+        var bahnen = orte.Where(o => o.linien == null).ToList(); if (bahnen.Count == 0) return; int saaten = 3, n = bahnen.Count * saaten; var st = new int[Tuning.Pakete.Length]; var wo = new List<(int p, string wo)>(); var zeit = new float[Tuning.Pakete.Length]; var sperre = new object();
+        Parallel.For(0, Tuning.Pakete.Length * n, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+        {
+            int p = i / n, saat = i % saaten + 1; var o = bahnen[i % n / saaten]; var b = new Fahrwerk(o.T, Werte(bike, Tuning.Pakete[p])) { baeume = o.baeume, relief = o.relief, spuren = false }; var m = new Mensch(b, .15f + .015f * saat, saat) { whip = .3f }; int r = 0; float t = 0; b.Runde += _ => r++;
+            for (int k = 0; k < 60 * 300 && r < 2; k++) { b.Schritt(m.Denk()); t += Fahrwerk.DT; } lock (sperre) { st[p] += b.stuerze; wo.AddRange(b.sturzOrte.Select(q => (p, $"{o.name} {q.warum} {q.s:0} m"))); zeit[p] += t / n; }
+        });
+        for (int p = 0; p < st.Length; p++) Pruef(st[p] <= st[0] + n / 2, $"Tastatur, {Tuning.Pakete[p].name}: {st[p]} Stürze in {2 * n} Runden, im Mittel {zeit[p]:0.0} s für zwei Runden{string.Concat(wo.Where(q => q.p == p).GroupBy(q => q.wo).Select(g => $" · {g.Key} {g.Count()}×"))}");
+    }
 
     /// Vollgas über jeden Sprung, mit jedem Bike und jedem Paket: nie zu kurz, nie zu weit, kein Sturz
     static void Spruenge(List<Ort> orte)

@@ -46,12 +46,12 @@ namespace Mx
         public static readonly Teil[] Alle =
         {
             Serie(Steck.Motor, "Ausgewogen, so wie das Bike gedacht ist."),
-            new() { steck = Steck.Motor, id = "drehmoment", name = "Drehmoment", text = "Mehr Hub, schwere Kurbelwelle. Zieht aus jeder Ecke, oben geht die Luft aus.", plus = "Druck von unten", minus = "oben zäh", unten = 1.20f, oben = .93f, schwung = 1.25f, ansprechen = .92f, motorbremse = 1.1f, heck = .92f },
-            new() { steck = Steck.Motor, id = "drehzahl", name = "Drehzahl", text = "Scharfe Nockenwelle, leichte Kurbel. Oben schreit er, unten passiert wenig.", plus = "oben viel Kraft", minus = "unten schwach", unten = .75f, oben = 1.08f, schwung = .75f, ansprechen = 1.12f, motorbremse = .85f, heck = 1.12f },
+            new() { steck = Steck.Motor, id = "drehmoment", name = "Drehmoment", text = "Mehr Hub, schwere Kurbelwelle. Zieht aus jeder Ecke, oben geht die Luft aus.", plus = "Druck von unten", minus = "oben zäh", unten = 1.24f, oben = .91f, schwung = 1.25f, ansprechen = .92f, motorbremse = 1.1f, heck = .92f },
+            new() { steck = Steck.Motor, id = "drehzahl", name = "Drehzahl", text = "Scharfe Nockenwelle, leichte Kurbel. Oben schreit er, unten passiert wenig.", plus = "oben viel Kraft", minus = "unten schwach", unten = .79f, oben = 1.13f, schwung = .75f, ansprechen = 1.12f, motorbremse = .85f, heck = 1.12f },
             new() { steck = Steck.Motor, id = "werks", name = "Werksmotor", text = "Überall mehr Kraft. Dafür hängt er giftig am Gas und verzeiht wenig.", plus = "mehr Kraft überall", minus = "giftig, Heck kommt schnell", leistung = 1.09f, ansprechen = 1.35f, wheelie = 1.18f, heck = 1.28f, standfest = .95f },
 
             Serie(Steck.Auspuff, "Leise genug und überall brauchbar."),
-            new() { steck = Steck.Auspuff, id = "titan", name = "Titan", text = "Leicht und offen. Mehr Kraft oben, unten fehlt etwas Druck.", plus = "leichter, oben kräftiger", minus = "unten etwas dünner", gewicht = -2.5f, unten = .89f, oben = 1.045f, heck = 1.06f },
+            new() { steck = Steck.Auspuff, id = "titan", name = "Titan", text = "Leicht und offen. Mehr Kraft oben, unten fehlt etwas Druck.", plus = "leichter, oben kräftiger", minus = "unten etwas dünner", gewicht = -2.5f, unten = .93f, oben = 1.075f, heck = 1.06f },
             new() { steck = Steck.Auspuff, id = "leise", name = "Leise", text = "Langer Dämpfer. Sanfte Kraft, die das Hinterrad am Boden hält.", plus = "sanfter Zug, mehr Halt", minus = "schwerer, oben zugeschnürt", gewicht = 2, unten = 1.06f, oben = .95f, heck = .8f, ansprechen = .92f },
 
             Serie(Steck.Uebersetzung, "Passt zu allen Strecken."),
@@ -60,8 +60,8 @@ namespace Mx
 
             Serie(Steck.Fahrwerk, "Mittelweg zwischen Komfort und großen Sprüngen."),
             new() { steck = Steck.Fahrwerk, id = "weich", name = "Weich", text = "Schluckt Wurzeln, Steine und Stämme. Bei großen Sprüngen schlägt es durch.", plus = "ruhig über Wurzeln und Steine", minus = "schlägt bei großen Sprüngen durch", federweg = .76f, hart = .62f, ruhe = 1.25f, lenkung = .98f },
-            new() { steck = Steck.Fahrwerk, id = "hart", name = "Hart", text = "Trägt die größten Sprünge. Auf Wurzeln und Steinen springt es herum.", plus = "steckt große Sprünge weg", minus = "bockt auf Wurzeln und Steinen", federweg = 1.28f, hart = 1.35f, ruhe = .85f, lenkung = 1.02f },
-            new() { steck = Steck.Fahrwerk, id = "werks", name = "Werks", text = "Straff und genau, wie auf Schienen. Fehler gibt es ungefiltert zurück.", plus = "lenkt sehr genau", minus = "verzeiht wenig", federweg = 1.14f, hart = 1.12f, lenkung = 1.05f, standfest = .91f, ruhe = .9f },
+            new() { steck = Steck.Fahrwerk, id = "hart", name = "Hart", text = "Trägt die größten Sprünge. Auf Wurzeln und Steinen springt es herum.", plus = "steckt große Sprünge weg", minus = "bockt auf Wurzeln und Steinen", federweg = 1.28f, hart = 1.3f, ruhe = .85f, lenkung = 1.02f },
+            new() { steck = Steck.Fahrwerk, id = "werks", name = "Werks", text = "Straff und genau, wie auf Schienen. Fehler gibt es ungefiltert zurück.", plus = "lenkt sehr genau", minus = "verzeiht wenig", federweg = 1.14f, hart = 1.34f, lenkung = 1.05f, standfest = .91f, ruhe = .9f },
 
             Serie(Steck.Reifen, "Mittlere Stollen für mittlere Erde."),
             new() { steck = Steck.Reifen, id = "sand", name = "Weichboden", text = "Hohe, weit gesetzte Stollen. Gräbt sich durch lose Erde und Matsch, schmiert auf hartem Boden.", plus = "Halt in loser Erde und Matsch", minus = "schmiert auf hartem Boden", sand = 1.14f, matsch = 1.18f, fest = .90f, fels = .9f, walk = .35f },
@@ -73,7 +73,7 @@ namespace Mx
 
             Serie(Steck.Lenker, "Normale Höhe."),
             new() { steck = Steck.Lenker, id = "hoch", name = "Hoch", text = "Steht gut im Stehen. Ruhig auf Wurzeln und Wellen, dafür träger in engen Ecken.", plus = "ruhig im Stehen", minus = "lenkt träger ein", lenkung = .97f, ruhe = 1.5f, hart = .92f, standfest = 1.06f },
-            new() { steck = Steck.Lenker, id = "flach", name = "Flach", text = "Mehr Gewicht aufs Vorderrad. Lenkt schnell, wird auf Wellen nervös.", plus = "lenkt schneller", minus = "nervös auf Wellen", lenkung = 1.06f, drehen = 1.08f, ruhe = .7f, hart = 1.08f, standfest = .95f },
+            new() { steck = Steck.Lenker, id = "flach", name = "Flach", text = "Mehr Gewicht aufs Vorderrad. Lenkt schnell, wird auf Wellen nervös.", plus = "lenkt schneller", minus = "nervös auf Wellen", lenkung = 1.06f, drehen = 1.08f, ruhe = .7f, hart = 1.05f, standfest = .95f },
 
             Serie(Steck.Schutz, "Nackt und leicht."),
             new() { steck = Steck.Schutz, id = "handschutz", name = "Handschutz", text = "Äste schlagen auf den Schutz statt auf die Finger.", plus = "Äste werfen einen seltener ab", minus = "etwas schwerer", gewicht = 1.5f, schutz = 4, standfest = 1.04f },

@@ -34,7 +34,7 @@ using UnityEngine;
     public MotorradWerte Kopie() => (MotorradWerte)MemberwiseClone();
     static float Weich(float a, float b, float q) { float t = Mathf.Clamp01((q - a) / (b - a)); return t * t * (3 - 2 * t); }
     /// Kraft je nach Drehzahl und Tempo. Viertakt voll aus der Mitte, ganz oben etwas weniger · Zweitakt unten zäh, dann schlägt die Resonanz zu · Elektro sofort alles, oben weniger
-    public float Kraft(float drehzahl, float v) => unten == 1 && oben == 1 ? Grundkraft(drehzahl, v) : Grundkraft(drehzahl, v) * Mathf.Lerp(unten, oben, motor == MotorArt.Elektro ? Weich(6, 26, Mathf.Abs(v)) : Weich(.55f, .90f, drehzahl));
+    public float Kraft(float drehzahl, float v) => unten == 1 && oben == 1 ? Grundkraft(drehzahl, v) : Grundkraft(drehzahl, v) * Mathf.Lerp(unten, oben, motor == MotorArt.Elektro ? Weich(6, 26, Mathf.Abs(v)) : Weich(.70f, 1f, drehzahl));
     float Grundkraft(float drehzahl, float v) => motor switch
     {
         MotorArt.Zweitakt => Mathf.Lerp(.60f, 1.32f, Weich(.70f, .85f, drehzahl)) * (1 - .22f * Weich(.95f, 1, drehzahl)),
