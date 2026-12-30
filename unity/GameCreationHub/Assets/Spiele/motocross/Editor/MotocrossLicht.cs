@@ -28,9 +28,9 @@ public static class MotocrossLicht
         public float schatten; public Vector3 stufen; // Reichweite und Grenzen der Schattenstufen in Metern
         public float wolken;                     // wie dunkel ein Wolkenschatten ist, 0 = keine
         public float ausgleich;                  // Himmel: Schein um die Sonne sanfter, dafür die dunkle Seite heller, 0 = wie im Foto
-        public float blass; public Vector3 toenung = Vector3.one; // Himmelslicht: Anteil Grau statt Blau, danach Farbe. Im Wald kommt es durch Kronen und von Stämmen, nicht vom freien Himmel
         public float buendel = .72f, streuung = 1.1f;             // Dunst: wie eng er das Sonnenlicht nach vorn wirft (größer = greller Hof um die Sonne), wie hell
         public bool film;                        // Filmkurve (ACES): tiefes Schwarz, helle Stellen laufen weich aus statt weiß auszureißen. Aus: neutrale Kurve
+        public bool lichter;                     // Blick zur Sonne: holt alles über Weiß (bis zum Dreißigfachen) in einen sichtbaren Verlauf zurück, darunter bleibt das Bild gleich
         public float farbstich;                  // Minus = grüner, Plus = rosa
         public bool spiegel;                     // Spiegelungen auf nassem Boden (SSR, rund 1 ms)
     }
@@ -38,21 +38,21 @@ public static class MotocrossLicht
     static readonly Ort HEIDE = new()
     {
         himmel = "rep:abend_wolken", hoch = 15, richtung = 305, lux = 46000, blau = 8000, sonne = new(1, .78f, .53f), boden = new(.16f, .13f, .07f),
-        sicht = 5200, dunst = new(1, .98f, .96f), strahlen = 380, hell = new(9.8f, 13.6f), korrektur = 1, waerme = 2, kontrast = 22, saettigung = -8, film = true, buendel = .6f,
+        sicht = 5200, dunst = new(1, .98f, .96f), strahlen = 380, hell = new(9.8f, 13.6f), korrektur = 1, waerme = 2, kontrast = 22, saettigung = -8, film = true, lichter = true, buendel = .6f,
         schatten = 210, stufen = new(11, 34, 90), wolken = .55f,
     };
     /// Roter Lehm unter tiefblauem Himmel: hartes Licht quer zu den langen Geraden
     static readonly Ort GRUBE = new()
     {
         himmel = "rep:vormittag_klar", hoch = 26, richtung = 290, lux = 68000, blau = 12500, sonne = new(1, .90f, .76f), boden = new(.30f, .13f, .07f),
-        sicht = 7000, dunst = new(1, .98f, .95f), strahlen = 0, hell = new(10.6f, 14.5f), korrektur = .85f, waerme = 3, farbstich = -6, kontrast = 28, saettigung = -10, ausgleich = .25f,
+        sicht = 7000, dunst = new(1, .98f, .95f), strahlen = 0, hell = new(10.6f, 14.5f), korrektur = .85f, waerme = 3, farbstich = -6, kontrast = 28, saettigung = -10, ausgleich = .25f, lichter = true,
         schatten = 200, stufen = new(11, 34, 90), wolken = .45f,
     };
     /// Klarer Morgen im Bergwald: Die Sonne kommt schräg durch die Stämme, der Frühdunst zeigt ihre Bahnen
     static readonly Ort WALD = new()
     {
-        himmel = "rep:morgen_klar", hoch = 27, richtung = 135, lux = 48000, blau = 6800, blass = .6f, toenung = new(1.06f, 1.02f, .80f), sonne = new(1, .87f, .68f), boden = new(.07f, .07f, .04f),
-        sicht = 460, dunsthoehe = 260, dunst = new(1, 1, .97f), hell = new(8.6f, 13.4f), korrektur = 1.05f, waerme = 2, kontrast = 6, saettigung = -14, ausgleich = .35f, film = true, buendel = .6f, streuung = .9f,
+        himmel = "rep:abend_schleier", hoch = 27, richtung = 135, lux = 48000, blau = 6800, sonne = new(1, .87f, .68f), boden = new(.07f, .07f, .04f),
+        sicht = 460, dunsthoehe = 260, dunst = new(1, 1, 1), hell = new(8.6f, 13.4f), korrektur = 1.05f, waerme = 0, kontrast = 6, saettigung = -10, ausgleich = .25f, film = true, lichter = true, buendel = .6f, streuung = .75f,
         schatten = 110, stufen = new(10, 28, 60), wolken = 0, spiegel = true,
     };
     /// Mittag am Berg: hohe weiße Sonne, Quellwolken, deren Schatten über die Hänge ziehen
@@ -71,6 +71,7 @@ public static class MotocrossLicht
     const float AUFHELLUNG = 1.25f;                    // Licht im Schatten: steht für das, was der besonnte Boden ringsum zurückwirft (rechnet sonst niemand, SSGI ist aus)
     const int SCHATTENKARTE = 2048;                    // je Stufe. Vier Stufen = 4096² × 4 Byte = 64 MB; 4096 wären 256 MB und kosteten allein 5 ms
     const float WOLKENMASS = 1100;                     // Meter, danach wiederholen sich die Wolkenschatten
+    static readonly Keyframe[] LICHTER = { new(0, 0, 1, 1), new(.5f, .5f, 1, 1), new(.7f, .645f, .52f, .52f), new(.85f, .715f, .44f, .44f), new(1, .83f, 1, 1) };
     /// Himmel in Erzeugt neu rechnen, wenn sich hier etwas an ihm ändert
     const int STAND = 3;
 
@@ -100,7 +101,7 @@ public static class MotocrossLicht
     /// farbe = Farbe des Himmelslichts (linear, Helligkeit 1)
     static (string pfad, Vector3 farbe) Himmelsbild(Ort l)
     {
-        string id = Strecken.Aktiv, marke = $"{l.himmel[4..]}_{STAND}_{l.lux / l.blau:0.0}_{l.hoch:0}_{l.ausgleich:0.00}_{l.blass:0.0}".Replace(',', '.'), z = $"{MotocrossBau.Aus}/Texturen/himmel_{marke}.hdr", merk = Path.ChangeExtension(z, ".txt"); if (fertig == id + marke && File.Exists(z)) return bild;
+        string id = Strecken.Aktiv, marke = $"{l.himmel[4..]}_{STAND}_{l.lux / l.blau:0.0}_{l.hoch:0}_{l.ausgleich:0.00}".Replace(',', '.'), z = $"{MotocrossBau.Aus}/Texturen/himmel_{marke}.hdr", merk = Path.ChangeExtension(z, ".txt"); if (fertig == id + marke && File.Exists(z)) return bild;
         if (!File.Exists(z) || !File.Exists(merk))
         {
             var p = Lies(MotocrossOrt.Himmel(l.himmel), out int w, out int h); var farbe = Bereite(p, w, h, l); Schreibe(z, p, w, h);
@@ -147,7 +148,6 @@ public static class MotocrossLicht
             for (int x = 0; x < w; x++)
             {
                 int i = y * w + x; float v = Hell(p[i]); if (v > ring) { float d = Vector3.Angle(sonne, Richtung(x, y)); if (d < 6) p[i] *= Mathf.Min(1, ring * (1 + 6 * Mathf.Exp(-d * d / 1.2f)) / v); } // ein heller Schein bleibt, die Glut geht
-                if (l.blass > 0) p[i] = Mal(Vector3.Lerp(p[i], Vector3.one * Hell(p[i]), l.blass), l.toenung);
                 if (l.ausgleich > 0) p[i] *= Mathf.Pow(Mathf.Max(.02f, Hell(p[i]) / normal), -l.ausgleich);
                 s += p[i] * gewicht;
             }
@@ -181,6 +181,8 @@ public static class MotocrossLicht
         // Heide und Wald stehen im Gegenlicht: Dort riss die neutrale Kurve ab dem Zweifachen von Weiß aus, deshalb wieder ACES, jetzt mit heller Belichtung und genug Licht im Schatten
         Hol<Tonemapping>().mode.Override(l.film ? TonemappingMode.ACES : TonemappingMode.Neutral);
         var smh = Hol<ShadowsMidtonesHighlights>(); smh.shadows.Override(new Vector4(.99f, 1, 1.02f, 0)); smh.highlights.Override(new Vector4(1, 1, 1, 0)); Hol<WhiteBalance>().tint.Override(l.farbstich);
+        // Lichterkurve: waagrecht und senkrecht x/(x+1), .5 = Weiß eines hellen Blatts Papier
+        if (l.lichter) Hol<ColorCurves>().master.Override(new TextureCurve(LICHTER, 0, false, new Vector2(0, 1)));
         var bl = Hol<Bloom>(); bl.intensity.Override(.10f); bl.scatter.Override(.66f); Hol<Vignette>().intensity.Override(.10f); Hol<FilmGrain>().intensity.Override(.12f); Hol<ChromaticAberration>().intensity.Override(.025f);
         EditorUtility.SetDirty(profil); foreach (var c in profil.components) EditorUtility.SetDirty(c);
         // Bewegungsunschärfe: Wie viel, stellt die Kamera im Spiel nach Tempo ein. Hier nur, dass sie rechnen darf

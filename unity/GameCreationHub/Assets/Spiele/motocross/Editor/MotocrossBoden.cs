@@ -26,14 +26,14 @@ public static class MotocrossBoden
     const float FLECKEN = 31;
 
     /// Zielfarbe jeder Lage (so sieht sie im Mittel aus, trocken gemessen) und Glätte je Strecke. glattFest = Obergrenze der Glätte im festen Lehm,
-    /// glattLose = dasselbe für die Krume, nassAb = Glätte, die auch die rauste Stelle im Rillengrund noch hat, nassBis = Pfützenglanz
+    /// glattLose = dasselbe für die Krume, nassAb = Glätte, die auch die rauste Stelle im Rillengrund noch hat, nassBis = Glanz der glattesten (Wasser spiegelt nur in Pfuetzen.cs)
     struct Ton { public string fest, lose, nass, schutt; public float glattFest, glattLose, nassAb, nassBis; }
     static Ton Farben(string id) => id switch
     {
         // Rote Grube: heller, trockener, eisenroter Lehm
         "grube" => new() { fest = "#9C6C52", lose = "#875A45", nass = "#643C2C", schutt = "#A08470", glattFest = .30f, glattLose = .28f, nassAb = .04f, nassBis = .42f },
         // Waldkessel: dunkler, satt brauner Waldboden. Er liegt fast nur im Schatten, dort färbt ihn der Himmel blau: deshalb wärmer und matter, als er in der Sonne sein müsste
-        "wald" => new() { fest = "#624A36", lose = "#503A29", nass = "#372719", schutt = "#62523F", glattFest = .30f, glattLose = .22f, nassAb = .08f, nassBis = .66f },
+        "wald" => new() { fest = "#624A36", lose = "#503A29", nass = "#372719", schutt = "#62523F", glattFest = .30f, glattLose = .22f, nassAb = .04f, nassBis = .44f },
         "freeride" => new() { fest = "#7F6850", lose = "#6B5541", nass = "#4A3A2B", schutt = "#8A8172", glattFest = .32f, glattLose = .28f, nassAb = .06f, nassBis = .52f },
         // Waldheide: warmer brauner Lehm, frisch gewässert
         _ => new() { fest = "#7C634B", lose = "#67503B", nass = "#46352A", schutt = "#7C7264", glattFest = .34f, glattLose = .28f, nassAb = .06f, nassBis = .54f },
