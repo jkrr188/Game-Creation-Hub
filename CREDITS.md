@@ -131,7 +131,7 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 ## Unity-Fassung Motocross (`unity/GameCreationHub/Assets/Spiele/motocross/`)
 
 - `CCBY/motorrad.glb` „2 stroke dirt-bike“ – moto man 135 – CC-BY 4.0 – https://sketchfab.com/3d-models/2-stroke-dirt-bike-703c2391f70c47bea4f86412c8b4738b (geändert: in Rahmen, Lenkung, Gabel, Schwinge und Räder zerlegt, vereinfacht, neue Materialien; für die fünf Bikes Motor und Auspuff herausgetrennt und durch eigene Teile ersetzt, umgefärbt, eigene Aufkleber)
-- `CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 – https://sketchfab.com/3d-models/motocross-helmet-final-b8487c414e6641eda2bb4c952d3772f7 (geändert: Markenaufkleber entfernt, umgefärbt)
+- `CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 – https://sketchfab.com/3d-models/motocross-helmet-final-b8487c414e6641eda2bb4c952d3772f7 (geändert: Markenaufkleber entfernt, umgefärbt; daraus auch `Texturen/helm_*`)
 - Himmel `belfast_sunset_puresky` (siehe oben) und Böden aus der Textur-Bibliothek `assets/library/` (CC0, Quellen oben)
 - Strecke, Startbogen, Motorklang: eigener Code, MIT. Banner, Banden und Schmutz in `Texturen/`: erzeugt mit `unity/werkzeuge/motocross-texturen.py` – CC0
 - `CCBY/fahrer.glb`, `CCBY/fahrer_arme.glb`, `CCBY/fahrer_zusatz.glb`, `Texturen/fahrer*`, `Texturen/gegner/*_fahrer.jpg`: erzeugt mit `unity/werkzeuge/motocross-fahrer/` – CC0. Körperform, Skelett und Gewichte aus MakeHuman (© Data Collection AB, Joel Palmius, Jonas Hauquier) – CC0 – https://github.com/makehumancommunity/makehuman (geändert: umgeformt, in Fahrhaltung gebracht); Kleidung, Stiefel, Handschuhe, Brille und Bilder eigene Arbeit
