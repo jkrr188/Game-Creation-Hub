@@ -89,7 +89,7 @@ public static class MotocrossNatur
     /// Selbst gemaltes Bild: Nadeln, Laub, Zapfen, Rinde und Moos (Quelle in CREDITS.md)
     public static Material Streustoff() => Stoffe.Gibt("waldstreu") ? Stoffe.Hol("waldstreu") : Stoffe.Blatt("waldstreu", Stoffe.Modell($"{M}waldstreu/textures/waldstreu", "1k", blatt: true), Color.white, .25f);
     static Mesh Netz(string name, Vector3[] v, Vector2[] uv, int[] d) { var m = new Mesh { name = name, vertices = v }; if (uv != null) m.uv = uv; m.triangles = d; m.RecalculateNormals(); if (uv != null) m.RecalculateTangents(); m.RecalculateBounds(); if (uv != null) m.RecalculateUVDistributionMetrics(); return MotocrossBau.Lege(m); }
-    /// Schatten eines Baums oder Buschs: ganz nah die einfache Stufe mit echten Zweigen, danach eine grobe Form ohne ausgeschnittenes Bild, weit weg eine noch gröbere.
+    /// Schatten eines Baums oder Buschs: ganz nah die einfache Stufe mit echten Zweigen, danach gut 200 Dreiecke, die den Zweigbüscheln folgen, weit weg 90. Beides ohne ausgeschnittenes Bild (Schattennetz.cs).
     /// Die Zweige kosteten in jeder Schattenstufe das Nachschlagen im Bild, auf der Heide 7,5 ms. Dazu bekommen Bäume einen Wurzelanlauf mit Moos
     public static void Schatten(GameObject vorlage)
     {
@@ -101,7 +101,12 @@ public static class MotocrossNatur
             var zweige = new List<Vector3>(); var holz = new List<Vector3>(); for (int k = 0; k < netz.subMeshCount; k++) { var ziel = q.sharedMaterials[k].name is { } s && (s.Contains("rinde") || s.Contains("stamm")) ? holz : zweige; foreach (int i in netz.GetIndices(k).Distinct()) ziel.Add(lage.MultiplyPoint3x4(alle[i])); }
             if (zweige.Count == 0) zweige = holz; float hoch = zweige.Max(x => x.y); var fuss = holz.Where(x => x.y < Mathf.Max(.4f, hoch * .05f) && x.x * x.x + x.z * x.z < 1.2f).Select(x => Mathf.Sqrt(x.x * x.x + x.z * x.z)).OrderBy(x => x).ToArray(); float r = fuss.Length > 2 ? fuss[fuss.Length / 2] : hoch * .010f; r = Mathf.Clamp(r, .02f, .55f);
             MeshRenderer Neu(string name, Mesh m, Material s, ShadowCastingMode art) { var t = new GameObject(name); t.transform.SetParent(o.transform, false); t.AddComponent<MeshFilter>().sharedMesh = m; var x = t.AddComponent<MeshRenderer>(); x.sharedMaterial = s; x.shadowCastingMode = art; return x; }
-            bool baum = hoch > 4; var (fv, fd) = Schattennetz.Rechne(zweige, baum ? 14 : 4, baum ? 7 : 5, r); var (gv, gd) = Schattennetz.Rechne(zweige, baum ? 9 : 2, baum ? 6 : 4, r); var fein = Neu("Schatten", Netz(vorlage.name + "_schatten", fv, null, fd), Schattenstoff(), ShadowCastingMode.ShadowsOnly);
+            bool baum = hoch > 4;
+            // Büsche haben in der einfachen Stufe nur eine Handvoll Karten: Dann die volle nehmen
+            if (zweige.Count < 150 && st[0].renderers[0] is MeshRenderer voll) { var vn = voll.GetComponent<MeshFilter>().sharedMesh; var vl = o.transform.worldToLocalMatrix * voll.transform.localToWorldMatrix; zweige = vn.vertices.Select(x => vl.MultiplyPoint3x4(x)).ToList(); }
+            // Hohe und junge Fichten des Repertoires sind dicht, Kiefern, Laubbäume und die eigenen Fichten der Heide licht
+            float kern = vorlage.name.StartsWith("fichte_gross") || vorlage.name.StartsWith("fichte_mittel") ? .78f : vorlage.name.StartsWith("fichte_jung") ? .55f : .30f;
+            var (fv, fd) = Schattennetz.Rechne(zweige, baum ? 170 : 40, baum ? 1.45f : 1.6f, kern, r); var (gv, gd) = Schattennetz.Rechne(zweige, baum ? 60 : 16, baum ? 1.5f : 1.7f, kern, r); var fein = Neu("Schatten", Netz(vorlage.name + "_schatten", fv, null, fd), Schattenstoff(), ShadowCastingMode.ShadowsOnly);
             var nah = Object.Instantiate(q.gameObject, q.transform.parent, false); nah.name = "Schatten nah"; var n = nah.GetComponent<MeshRenderer>(); n.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             st[0].renderers = st[0].renderers.Append(n).ToArray(); for (int i = 1; i < letzte; i++) st[i].renderers = st[i].renderers.Append(fein).ToArray(); if (baum) st[letzte].renderers = st[letzte].renderers.Append(Neu("Schatten fern", Netz(vorlage.name + "_schatten_fern", gv, null, gd), Schattenstoff(), ShadowCastingMode.ShadowsOnly)).ToArray();
             if (baum && r > WURZELN_AB) { var (wv, wu, wd) = Schattennetz.Wurzeln(r, r > .2f ? 7 : 5); var w = Neu("Wurzeln", Netz(vorlage.name + "_wurzeln", wv, wu, wd), Streustoff(), ShadowCastingMode.Off); for (int i = 0; i < 2; i++) st[i].renderers = st[i].renderers.Append(w).ToArray(); }
@@ -134,11 +139,23 @@ public static class MotocrossNatur
         } });
         d.SetAlphamaps(0, 0, a);
     }
+    /// Im Hochwald lag zwischen den Farnen blanke braune Erde. Moos ist die vierte Schicht des Bodens und schon da: Hier greift sie in Flecken und Fetzen weiter aus, überall wo Bäume stehen.
+    /// Nur gemalt; das Gras richtet sich weiter nach dem alten Anteil, es kommt also kein Halm dazu
+    static void Moosdecke(TerrainData d, Strecke T, Bewuchs plan)
+    {
+        int A = d.alphamapResolution; var a = d.GetAlphamaps(0, 0, A, A); float je = T.weit / A; static float W(float von, float bis, float x) { float t = Mathf.Clamp01((x - von) / (bis - von)); return t * t * (3 - 2 * t); }
+        Parallel.For(0, A, j => { for (int i = 0; i < A; i++)
+        {
+            float g = a[j, i, 0]; if (g < .05f) continue; float x = T.x0 + (i + .5f) * je, z = T.z0 + (j + .5f) * je; float N(float w, int s) => Bewuchs.Rausch(x * w, z * w, s);
+            float moos = g * .85f * W(.40f, .58f, N(.06f, 68) * .35f + N(.21f, 69) * .35f + N(.75f, 70) * .30f) * W(.15f, .5f, plan.Wald(x, z)); a[j, i, 0] = g - moos; a[j, i, 3] += moos;
+        } });
+        d.SetAlphamaps(0, 0, a);
+    }
     /// Merkt sich, wo Wiese ist; das Gras selbst baut MotocrossGras.cs. Nur wenn dessen Shader nicht geht, stehen hier wie früher Gelände-Details bis 58 m:
     /// Gras, hohes Gras am Waldrand und Löwenzahn. offen(x, z) = Anteil Wiese 0…1 (0 = Erde)
     public static void Gras(TerrainData d, Strecke T, Bewuchs plan, System.Func<float, float, float> offen)
     {
-        wiese = offen; grund = d.terrainLayers; if (T.frei) Flecken(d, T); if (MotocrossGras.Geht) return;
+        wiese = offen; grund = d.terrainLayers; if (T.frei) Flecken(d, T); else if (T.vorlage.kern is Waldkern) Moosdecke(d, T, plan); if (MotocrossGras.Geht) return;
         MotocrossBau.Ordner(Aus); var w = Lies("gras_wiese"); var h = Lies("gras_hoch"); var l = Lies("loewenzahn", "loewenzahn_a"); foreach (var (k, v) in Lies("loewenzahn", "loewenzahn_c")) l[k] = v; const string g1 = "grass_medium_01_", g2 = "grass_medium_02_";
         DetailPrototype D(string n, Mesh m, string stoff, float min, float max) => new() { prototype = Einfach(n, m, Stoffe.Hol(stoff)), usePrototypeMesh = true, useInstancing = true, renderMode = DetailRenderMode.VertexLit, minWidth = min, maxWidth = max, minHeight = min * .85f, maxHeight = max * 1.1f, noiseSpread = .12f, healthyColor = Color.white, dryColor = Color.white, alignToGround = .8f, positionJitter = 1 };
         int A = T.frei ? 2048 : 1024; d.SetDetailScatterMode(DetailScatterMode.InstanceCountMode); d.SetDetailResolution(A, 16); d.detailPrototypes = new[]

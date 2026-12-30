@@ -19,8 +19,8 @@ public static class MotocrossBaeume
     static Karte[] karten; static Karte[] Alle => karten ??= File.Exists(KARTEN + "karten.json") ? JsonUtility.FromJson<Liste>(File.ReadAllText(KARTEN + "karten.json")).karten : new Karte[0];
 
     // ---------- Laubbäume ----------
-    /// ton liegt nahe Weiß: Das Zweigbild ist schon in gedecktem Waldgrün gemalt (linear .07/.10/.02)
-    static Material Zweig() => Stoffe.Gibt("laubzweig") ? Stoffe.Hol("laubzweig") : Stoffe.Lit("laubzweig", Stoffe.Modell(M + "laubzweig/textures/laubzweig", "1k", blatt: true), 1, new(.98f, 1, .92f), 0, .22f, .8f, x =>
+    /// trocken = staubiges Oliv für die Grube. Sonst liegt der Ton nahe Weiß: Das Zweigbild ist schon in gedecktem Waldgrün gemalt (linear .07/.10/.02)
+    static Material Zweig(bool trocken = false) => Stoffe.Gibt(trocken ? "laubzweig_trocken" : "laubzweig") ? Stoffe.Hol(trocken ? "laubzweig_trocken" : "laubzweig") : Stoffe.Lit(trocken ? "laubzweig_trocken" : "laubzweig", Stoffe.Modell(M + "laubzweig/textures/laubzweig", "1k", blatt: true), 1, trocken ? new(1.45f, 1.02f, 1.30f) : new(.98f, 1, .92f), 0, .22f, .8f, x =>
     {
         x.SetFloat("_Metallic", 0); x.SetFloat("_AlphaCutoffEnable", 1); x.SetFloat("_AlphaCutoff", Stoffe.SCHNITT); x.SetFloat("_DoubleSidedEnable", 1); x.SetFloat("_DoubleSidedNormalMode", 2);
         // Licht scheint durch die Blätter, wie HubSzenenBau.Durchscheinend
@@ -33,9 +33,9 @@ public static class MotocrossBaeume
         return Stoffe.Lit("laubbaum_rinde", File.Exists(q + "diff.jpg") ? new Stoffe.Satz { farbe = Stoffe.Tex(q + "diff.jpg"), normal = Stoffe.Tex(q + "nor_gl.jpg", normal: true) } : MotocrossNatur.Rinde(), 1, new(.80f, .78f, .74f), 0, .2f);
     }
     /// Ein Laubbaum mit drei Stufen und Karte. meter wie bei MotocrossOrt.Sorten; ohne Karte (Büsche) endet er mit der gröbsten Stufe
-    public static (GameObject nah, GameObject weit) Laub(string name, float[] meter)
+    public static (GameObject nah, GameObject weit) Laub(string name, float[] meter, bool trocken = false)
     {
-        MotocrossBau.Ordner(Aus); var art = Laubbaum.ARTEN.First(a => a.name == name); var o = new GameObject("laub_" + name); var st = new List<LOD>(); void Stufe(Mesh m, params Material[] s)
+        MotocrossBau.Ordner(Aus); var art = Laubbaum.ARTEN.First(a => a.name == name); var o = new GameObject("laub_" + name + (trocken ? "_trocken" : "")); var st = new List<LOD>(); void Stufe(Mesh m, params Material[] s)
         {
             var t = new GameObject("LOD" + st.Count); t.transform.SetParent(o.transform, false); t.AddComponent<MeshFilter>().sharedMesh = m; var r = t.AddComponent<MeshRenderer>(); r.sharedMaterials = s; st.Add(new LOD(.5f / (st.Count + 1), new Renderer[] { r }) { fadeTransitionWidth = .12f });
         }
@@ -43,10 +43,10 @@ public static class MotocrossBaeume
         {
             var b = new Laubbaum(art, i); int ab = b.laub.v.Count; var m = new Mesh { name = $"laub_{name}_{i}", indexFormat = ab + b.holz.v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             m.SetVertices(b.laub.v.Concat(b.holz.v).ToList()); m.SetNormals(b.laub.n.Concat(b.holz.n).ToList()); m.SetUVs(0, b.laub.u.Concat(b.holz.u).ToList()); m.subMeshCount = 2; m.SetTriangles(b.laub.d, 0); m.SetTriangles(b.holz.d.Select(x => x + ab).ToList(), 1);
-            m.RecalculateTangents(); m.RecalculateBounds(); m.RecalculateUVDistributionMetrics(); Debug.Log($"NATUR laub_{name}_{i}: {(b.laub.d.Count + b.holz.d.Count) / 3} Dreiecke, {m.bounds.size.y:0.0} m hoch"); Stufe(MotocrossBau.Lege(m), Zweig(), Rinde());
+            m.RecalculateTangents(); m.RecalculateBounds(); m.RecalculateUVDistributionMetrics(); Debug.Log($"NATUR laub_{name}_{i}: {(b.laub.d.Count + b.holz.d.Count) / 3} Dreiecke, {m.bounds.size.y:0.0} m hoch"); Stufe(MotocrossBau.Lege(m), Zweig(trocken), Rinde());
         }
         GameObject weit = null; if (Alle.FirstOrDefault(k => k.id == name) is { } karte) { var b = st[0].renderers[0].GetComponent<MeshFilter>().sharedMesh.bounds; var (m, s) = Bild(karte, b.min.y, b.size.y, Vector3.zero, Zweig().GetColor("_BaseColor")); Stufe(m, s); weit = Einzeln(karte.id, m, s); }
-        var g = o.AddComponent<LODGroup>(); g.fadeMode = LODFadeMode.CrossFade; g.SetLODs(st.ToArray()); g.RecalculateBounds(); string p = $"{Aus}/laub_{name}.prefab"; var nah = PrefabUtility.SaveAsPrefabAsset(o, p); Object.DestroyImmediate(o); MotocrossOrt.Umstufen(nah, meter); return (AssetDatabase.LoadAssetAtPath<GameObject>(p), weit);
+        var g = o.AddComponent<LODGroup>(); g.fadeMode = LODFadeMode.CrossFade; g.SetLODs(st.ToArray()); g.RecalculateBounds(); string p = $"{Aus}/{o.name}.prefab"; var nah = PrefabUtility.SaveAsPrefabAsset(o, p); Object.DestroyImmediate(o); MotocrossOrt.Umstufen(nah, meter); return (AssetDatabase.LoadAssetAtPath<GameObject>(p), weit);
     }
 
     // ---------- Karten ----------

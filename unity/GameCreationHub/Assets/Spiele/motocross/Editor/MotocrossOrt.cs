@@ -16,7 +16,7 @@ public static class MotocrossOrt
     /// Alles, was der Bau aus dem Repertoire braucht. Die Kennungen stehen ganz da, damit der Hub sie vor dem Bau lädt
     static readonly string[] GRUBE =
     {
-        "rep:lehm_rot", "rep:hangschutt", "rep:kiefer_gross", "rep:busch_laub", "rep:grasbueschel_trocken", "rep:fels_trocken", "rep:felswand_breit",
+        "rep:lehm_rot", "rep:hangschutt", "rep:kiefer_gross", "rep:laubbaum_gross", "rep:grasbueschel_trocken", "rep:fels_trocken", "rep:felswand_breit",
         "rep:felswand_hoch", "rep:felswand_rot", "rep:rost_lack_gelb", "rep:rost_lack_weiss", "rep:flutlicht", "rep:generator", "rep:fass_a", "rep:fass_blau", "rep:betonsperre_a", "rep:schutthaufen",
     };
     static readonly string[] WALD =
@@ -148,8 +148,8 @@ public static class MotocrossOrt
         {
             var kiefer = Sorten("rep:kiefer_gross", KIEFER, true); var fels = Sorten("rep:fels_trocken", new float[] { 20, 45, 90, 200 }, true, new Color(1.08f, .70f, .52f)); var rot = new Color(1.14f, .70f, .50f);
             var breit = Sorten("rep:felswand_breit", FELSWAND, true, rot); var hoch = Sorten("rep:felswand_hoch", FELSWAND, true, rot);
-            var busch = Sorten("rep:busch_laub", new float[] { 9, 20, 50, 110 }, true, new Color(1.10f, .88f, .55f)); var kraut = Sorten("rep:grasbueschel_trocken", new float[] { 12, 30, 65 }, false, new Color(1.05f, .92f, .70f));
-            n.vorlagen = new Natur.Vorlagen[] { new() { art = Art.Fichte, formen = kiefer.nah, weit = kiefer.weit }, new() { art = Art.Fels, formen = fels.nah }, new() { art = Art.Felswand, formen = breit.nah.Take(1).Concat(hoch.nah.Take(1)).ToArray() }, new() { art = Art.Busch, formen = busch.nah }, new() { art = Art.Kraut, formen = kraut.nah } }; return;
+            var busch = new[] { "strauch", "hasel" }.Select(b => MotocrossBaeume.Laub(b, new float[] { 9, 24, 110 }, true).nah).ToArray(); busch = new[] { busch[0], busch[1], busch[0] }; var kraut = Sorten("rep:grasbueschel_trocken", new float[] { 12, 30, 65 }, false, new Color(1.05f, .92f, .70f));
+            n.vorlagen = new Natur.Vorlagen[] { new() { art = Art.Fichte, formen = kiefer.nah, weit = kiefer.weit }, new() { art = Art.Fels, formen = fels.nah }, new() { art = Art.Felswand, formen = breit.nah.Take(1).Concat(hoch.nah.Take(1)).ToArray() }, new() { art = Art.Busch, formen = busch }, new() { art = Art.Kraut, formen = kraut.nah } }; foreach (var f in kiefer.nah.Concat(busch).Distinct()) Schattenstufe(f); return;
         }
         // Der Wald nimmt die Fichten, Moosfelsen und das Totholz der Heide und stellt hohe Stämme und Unterholz aus dem Repertoire dazu
         MotocrossNatur.Vorlagen(n); var kuehl = new Color(.80f, .90f, .82f); var gross = Sorten("rep:fichte_gross", HOCHWALD, true, kuehl); var kie = Sorten("rep:kiefer_gross", HOCHWALD, true, kuehl, .6f, 0); var jung = Sorten("rep:fichte_jung", JUNGWUCHS, true, kuehl); var mittel = Sorten("rep:fichte_mittel", new float[] { 14, 34, 70, 200 }, true, new Color(.86f, .92f, .80f)); var holz = Sorten("rep:totholz", new float[] { 10, 25, 60, 110 }, true); var stumpf = Sorten("rep:baumstumpf", new float[] { 10, 25, 50, 80 }, true);

@@ -164,9 +164,9 @@ public static class MotocrossGras
             var z = new Mesh { name = $"Wald {name}", indexFormat = IndexFormat.UInt16 }; z.SetVertices(o.v); z.SetNormals(o.n); z.SetTangents(o.t); z.SetUVs(0, o.u); z.SetUVs(1, o.wurzel); z.SetUVs(2, o.wer); z.SetUVs(3, o.weit); z.SetTriangles(o.d, 0); z.bounds = new Bounds(Vector3.zero, new(Gras.KLEIN + 2, 40, Gras.KLEIN + 2)); z.RecalculateUVDistributionMetrics();
             yield return new Gras.Schicht { stoff = Windig(stoff, "MX_GRAS"), netz = MotocrossBau.Lege(z), art = (int)art, kante = Gras.KLEIN, von = 0, bis = bis * STREUT };
         }
-        return Lage("Matten", Graskarte.Art.Streu, new[] { Matte(0, .5f, .62f, .03f), Matte(0, .5f, .80f, .04f), Matte(.5f, .5f, .60f, .03f) }, MATTEN, 42, 1700)
+        return Lage("Matten", Graskarte.Art.Streu, new[] { Matte(0, .5f, .72f, .03f), Matte(0, .5f, .92f, .04f), Matte(.5f, .5f, .70f, .03f) }, MATTEN, 42, 1700)
             .Concat(Lage("Zapfen", Graskarte.Art.Streu, new[] { Rohr(.10f, .012f, .021f, 5, new(0, .25f), false), Rohr(.085f, .012f, .019f, 5, new(0, .25f), false), Rohr(.42f, .007f, .008f, 3, new(.25f, .25f), true), Rohr(.70f, .010f, .011f, 3, new(.25f, .25f), true) }, ZAPFEN, 13, 1720))
-            .Concat(Lage("Moos", Graskarte.Art.Moos, new[] { Polster(.34f, .11f), Polster(.55f, .15f), Polster(.24f, .09f) }, POLSTER, 40, 1740));
+            .Concat(Lage("Moos", Graskarte.Art.Moos, new[] { Polster(.42f, .07f), Polster(.74f, .10f), Polster(.30f, .06f) }, POLSTER, 40, 1740));
     }
     const float MATTEN = 1.7f, ZAPFEN = 2.2f, POLSTER = .9f; // je Quadratmeter, wo der Wald am dichtesten ist
 
