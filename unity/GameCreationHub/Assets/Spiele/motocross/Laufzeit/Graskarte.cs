@@ -37,10 +37,11 @@ public class Graskarte
             float blank = park != null ? park.Blank(x, z) : 0, wiese = offen == null ? 0 : Mathf.Clamp01(offen(x, z) * 1.15f), lager = plan.Betreten(x, z) ? 1 : 0; deckt *= 1 - Weich(.15f, .6f, blank);
             float hang = Weich(.22f, .5f, steil) * (1 - Weich(8, 14, frei)); // Absprungflanken und Rücken der Anlieger
 
-            float kurz = grube ? 0 : (.30f + .70f * wiese) * (.55f + .75f * mittel) * (1 - (wald ? .35f : .80f) * Weich(.35f, .8f, baeume));
+            float kurz = grube ? 0 : (.30f + .70f * wiese) * (.55f + .75f * mittel) * (1 - (wald ? .35f : .55f) * Weich(.35f, .8f, baeume));
             float hoch = grube ? .10f * saum : Mathf.Max(Mathf.Max(saum * (.60f + .75f * fein), hang * (.45f + .8f * fein)), Weich(.50f, .64f, gross * .75f + mittel * .25f)) * (1 - .72f * Weich(.4f, .85f, baeume));
             float trocken = grube ? Mathf.Max(.9f * Weich(.52f, .68f, gross * .7f + mittel * .3f) * Weich(1, 4, frei), .45f * saum * Weich(.45f, .7f, mittel))
                 : Mathf.Max(.95f * Weich(.53f, .66f, weitweg * .6f + gross * .25f + mittel * .15f), .60f * saum * Weich(.46f, .64f, mittel)) * (1 - .85f * Weich(.25f, .7f, baeume)) * (wald ? .35f : 1) * (.35f + 1.0f * fein); // immer gemischt, nie eine Fläche aus einem Guss
+            if (grube) kurz = Mathf.Max(.62f * trocken, .30f * Weich(.44f, .66f, mittel * .6f + fein * .4f) * Weich(.42f, .58f, gross)) * Weich(.5f, 2, frei); // um die Büschel herum staubt kurzes Gras, sonst stehen sie wie einzeln gepflanzt
             float hoheWiese = plan.HoheWiese(x, z); hoch = Mathf.Max(hoch, .85f * hoheWiese * (.55f + .7f * fein)); trocken = Mathf.Max(trocken, .45f * hoheWiese * Weich(.40f, .62f, mittel));
             hoch *= 1 - .30f * Mathf.Clamp01(trocken);
             float kraut = grube ? 0 : Mathf.Max(Mathf.Max(waldrand * Weich(.44f, .60f, gross * .5f + mittel * .5f), .55f * saum * Weich(.55f, .68f, mittel)), .5f * Weich(.63f, .72f, gross)) * Weich(.8f, 2, frei) * (wald ? .7f : 1);
@@ -48,9 +49,9 @@ public class Graskarte
             float bluete = grube || wald ? 0 : wiese * .75f * Weich(.54f, .70f, N(.06f, 65)) * (1 - trocken) * Weich(1.5f, 4, frei);
             if (lager > 0) { hoch *= .15f; trocken *= .2f; kraut = farn = 0; bluete *= .3f; }
 
-            float staub = Mathf.Exp(-Mathf.Max(0, frei) / STAUB_WEIT) * (.65f + .7f * mittel), platt = Mathf.Max(.62f * (1 - Weich(.2f, PLATT_BIS, frei + (mittel - .5f) * 1.8f)), .75f * Weich(.60f, .72f, N(.22f, 66)) * (1 - Weich(3, 8, frei))); platt = Mathf.Max(platt, .8f * lager);
+            float staub = Mathf.Exp(-Mathf.Max(0, frei) / STAUB_WEIT) * (.65f + .7f * mittel), platt = Mathf.Max(.62f * (1 - Weich(.2f, PLATT_BIS, frei + (mittel - .5f) * 1.8f)), .75f * Weich(.60f, .72f, N(.22f, 66)) * (1 - Weich(3, 8, frei))); platt = Mathf.Max(platt, .8f * lager); if (grube) staub = Mathf.Max(staub, .55f);
             // Waldboden: Nadeln, Laub, Zapfen und Moospolster, wo Bäume stehen. Bis an den losen Rand der Bahn, nicht darauf
-            if (!grube && baeume > .15f) { float boden = Weich(.15f, .55f, baeume) * Weich(1.2f, 3, frei + (fein - .5f) * 2) * (1 - Weich(STEIL_AB, STEIL_BIS, steil)) * (1 - Weich(.15f, .6f, blank)) * (1 - .8f * lager); c[(j * n + i) * 2] = B(boden * (.45f + .9f * mittel)); c[(j * n + i) * 2 + 1] = B(boden * Weich(.46f, .66f, gross * .4f + fein * .35f + mittel * .25f)); }
+            if (!grube && baeume > .15f) { float boden = Weich(.15f, .55f, baeume) * Weich(1.2f, 3, frei + (fein - .5f) * 2) * (1 - Weich(STEIL_AB, STEIL_BIS, steil)) * (1 - Weich(.15f, .6f, blank)) * (1 - .8f * lager); c[(j * n + i) * 2] = B(boden * (.60f + .8f * mittel)); c[(j * n + i) * 2 + 1] = B(boden * Weich(.40f, .60f, gross * .4f + fein * .35f + mittel * .25f)); }
             if (deckt < .02f) continue;
             static byte B(float v) => (byte)(Mathf.Clamp01(v) * 255 + .5f);
             a[j * n + i] = new Color32(B(kurz * deckt), B(hoch * deckt), B(trocken * deckt), B(kraut * deckt)); b[j * n + i] = new Color32(B(farn * deckt), B(bluete * deckt), B(staub), B(platt));

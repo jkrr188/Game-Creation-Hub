@@ -91,6 +91,8 @@ Fotos/Scans von Poly Haven (https://polyhaven.com), CC0, auf 1024 px verkleinert
 - Fir Tree 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_tree_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
 - Fir Sapling Medium von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_sapling_medium) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
 - `Material/Modelle/waldstreu/` in Motocross (Nadeln, Laub, Zapfen, Moos): selbst gerechnet mit `unity/werkzeuge/waldstreu/bild.py` – CC0; die Rinde darin stammt aus Fir Tree 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_tree_01).
+- `Material/Modelle/laubzweig/` in Motocross (Zweige der Laubbäume): selbst gemalt mit `unity/werkzeuge/baumkarten/laubzweig.py` – CC0.
+- `Material/Modelle/baumkarten/` in Motocross (Bilder ferner Bäume aus acht Richtungen): mit `unity/werkzeuge/baumkarten/` fotografiert von den Fichten und Kiefern aus `Material/Modelle/fichten/` und dem Repertoire (Fir Tree 01, Pine Tree 01 und weitere von Poly Haven, CC0, Einträge dort) und von den eigenen Laubbäumen – CC0.
 
 
 ## Unity-Fassung Häuserkampf (`unity/GameCreationHub/Assets/Spiele/haeuserkampf/`)

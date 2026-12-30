@@ -58,7 +58,7 @@ public static class MotocrossGras
         if (!Geht) return;
         foreach (var o in n.vorlagen.Where(v => v.art is Art.Fichte or Art.Busch or Art.Farn or Art.Nessel or Art.Kraut).SelectMany(v => v.formen.Concat(v.weit ?? new GameObject[0])).Where(o => o).Distinct())
         {
-            string p = AssetDatabase.GetAssetPath(o); var w = PrefabUtility.LoadPrefabContents(p); foreach (var r in w.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterials = r.sharedMaterials.Select(m => Windig(m, m && m.name.Contains("_fern") ? "MX_FERN" : null)).ToArray();
+            string p = AssetDatabase.GetAssetPath(o); var w = PrefabUtility.LoadPrefabContents(p); foreach (var r in w.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterials = r.sharedMaterials.Select(m => Windig(m, !m ? null : m.name.EndsWith("_karte") ? "MX_KARTE" : m.name.Contains("_fern") ? "MX_FERN" : null)).ToArray();
             PrefabUtility.SaveAsPrefabAsset(w, p); PrefabUtility.UnloadPrefabContents(w);
         }
     }
@@ -73,11 +73,19 @@ public static class MotocrossGras
     }
     class Sammler { public readonly List<Vector3> v = new(), n = new(); public readonly List<Vector4> t = new(); public readonly List<Vector2> u = new(), wurzel = new(), wer = new(), weit = new(); public readonly List<int> d = new(); }
     struct Bueschel { public Vector2 ort; public float zufall, z1, z2, z3, yaw, kippX, kippZ, g; public int form; }
-    /// Büschel eines Felds: gleichmäßig verstreut (je Gitterzelle eins), Zufallszahl geschichtet, damit es beim Ausdünnen überall gleich dünner wird
+    /// Büschel eines Felds: zwei Drittel in Gruppen von etwa sieben, der Rest einzeln. Eine Gruppe hat ähnliche Zufallszahlen, wo wenig wächst, bleiben also ganze Gruppen stehen.
+    /// Der Shader dreht und spiegelt jedes Feld anders, sonst käme alle 8 m dasselbe Büschel wieder
     static Bueschel[] Streu(float kante, float jeQm, int formen, int saat)
     {
-        var z = new Zufall(saat); int k = Mathf.Max(2, Mathf.RoundToInt(Mathf.Sqrt(jeQm) * kante)), zahl = k * k; var folge = Enumerable.Range(0, zahl).ToArray(); for (int i = zahl - 1; i > 0; i--) { int j = z.I(0, i + 1); (folge[i], folge[j]) = (folge[j], folge[i]); }
-        return Enumerable.Range(0, zahl).Select(i => new Bueschel { ort = new(((i % k + z.Z(.05f, .95f)) / k - .5f) * kante, ((i / k + z.Z(.05f, .95f)) / k - .5f) * kante), zufall = (folge[i] + .5f) / zahl, z1 = z.Z(), z2 = z.Z(), z3 = z.Z(), yaw = z.Z(0, 360), kippX = z.Z(-9, 9), kippZ = z.Z(-9, 9), g = z.Z(.82f, 1.22f), form = z.I(0, formen) }).ToArray();
+        var z = new Zufall(saat); int k = Mathf.Max(2, Mathf.RoundToInt(Mathf.Sqrt(jeQm) * kante)), zahl = k * k, gruppen = Mathf.Max(1, zahl / 7); float Um(float x) => Mathf.Repeat(x + kante / 2, kante) - kante / 2;
+        var mitten = Enumerable.Range(0, gruppen).Select(_ => (ort: new Vector2(z.Z(-.5f, .5f), z.Z(-.5f, .5f)) * kante, weit: z.Z(.30f, 1.0f), zufall: z.Z())).ToArray(); var ort = new Vector2[zahl]; var rang = new float[zahl];
+        for (int i = 0; i < zahl; i++)
+        {
+            if (z.Ja(.34f)) { ort[i] = new(((i % k + z.Z()) / k - .5f) * kante, ((i / k + z.Z()) / k - .5f) * kante); rang[i] = z.Z(); continue; }
+            var g = mitten[z.I(0, gruppen)]; float w = z.Z(0, 6.2832f), r = g.weit * Mathf.Sqrt(-Mathf.Log(1 - .97f * z.Z())); ort[i] = new(Um(g.ort.x + Mathf.Cos(w) * r), Um(g.ort.y + Mathf.Sin(w) * r)); rang[i] = .6f * g.zufall + .4f * z.Z();
+        }
+        var folge = new int[zahl]; int nr = 0; foreach (int i in Enumerable.Range(0, zahl).OrderBy(i => rang[i])) folge[i] = nr++;
+        return Enumerable.Range(0, zahl).Select(i => new Bueschel { ort = ort[i], zufall = (folge[i] + .5f) / zahl, z1 = z.Z(), z2 = z.Z(), z3 = z.Z(), yaw = z.Z(0, 360), kippX = z.Z(-9, 9), kippZ = z.Z(-9, 9), g = z.Z(.68f, 1.30f), form = z.I(0, formen) }).ToArray();
     }
     static void Setze(Sammler o, Teil q, Bueschel b, float g, int art, float von, float bis)
     {

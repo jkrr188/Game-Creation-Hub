@@ -39,7 +39,8 @@ public class Natur : MonoBehaviour
     {
         var o = Instantiate(vorlage, eltern);
         var hoch = p.art is Art.Fichte or Art.Felswand ? Vector3.up : Vector3.Slerp(Vector3.up, Boden(T, p.x, p.z), .8f); // Bäume wachsen gerade, Steine liegen im Hang
-        o.transform.SetPositionAndRotation(new(p.x, p.y - (p.art == Art.Fels ? .22f : p.art == Art.Fichte ? .12f : .04f) * p.groesse, p.z), Quaternion.FromToRotation(Vector3.up, hoch) * Quaternion.Euler(0, p.yaw, 0)); o.transform.localScale = Vector3.one * p.groesse;
+        o.transform.SetPositionAndRotation(new(p.x, p.y - (p.art == Art.Fels ? .22f : p.art == Art.Fichte ? .12f : .04f) * p.groesse, p.z), Quaternion.FromToRotation(Vector3.up, hoch) * Quaternion.Euler(0, p.yaw, 0)); // Kein Baum wie der andere: schlanker oder breiter, höher oder gedrungener
+        float a = 0, b = 0; if (p.art is Art.Fichte or Art.Busch) { int i = Mathf.RoundToInt(p.x * 7), j = Mathf.RoundToInt(p.z * 7); a = Bewuchs.Zahl(i, j, 401) - .5f; b = Bewuchs.Zahl(i, j, 402) - .5f; } o.transform.localScale = new Vector3(1 + .22f * a, 1 + .26f * b, 1 + .22f * a) * p.groesse;
     }
     static Vector3 Boden(Strecke T, float x, float z) => new Vector3(T.Sicht(x - .6f, z) - T.Sicht(x + .6f, z), 1.2f, T.Sicht(x, z - .6f) - T.Sicht(x, z + .6f)).normalized;
 
