@@ -10,6 +10,7 @@ float4 _MxGrasTon;     // rgb = mittlere Farbe der gemalten Wiese: Dorthin läuf
 TEXTURE2D(_MxGrasHoehe);
 TEXTURE2D(_MxGrasMaskeA); // kurz, hoch, trocken, Kraut
 TEXTURE2D(_MxGrasMaskeB); // Farn, Blüten, Staub, niedergedrückt
+TEXTURE2D(_MxGrasMaskeC); // Nadelstreu, Moos
 
 // ---------- Farbstreuung ----------
 // Der Ton muss vor der Lichtrechnung in die Grundfarbe, danach wäre das Licht vom Himmel schon mit der alten Farbe verrechnet
@@ -67,7 +68,9 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float3 lokal = eckeRel - wurzelRel;
     float2 wurzel = GetAbsolutePositionWS(wurzelRel).xz, uv = (wurzel - _MxGrasFeld.xy) * _MxGrasFeld.z;
     float4 a = SAMPLE_TEXTURE2D_LOD(_MxGrasMaskeA, s_linear_clamp_sampler, uv, 0), b = SAMPLE_TEXTURE2D_LOD(_MxGrasMaskeB, s_linear_clamp_sampler, uv, 0);
-    float dichte = (art < .5 ? a.r : art < 1.5 ? a.g : art < 2.5 ? a.b : art < 3.5 ? a.a : art < 4.5 ? b.r : b.g) * _MxGrasHub.w;
+    bool liegt = art > 5.5; // Nadeln, Laub, Zapfen und Moos: kein Wind, kein Staub, eigene Farben
+    float2 c = liegt ? SAMPLE_TEXTURE2D_LOD(_MxGrasMaskeC, s_linear_clamp_sampler, uv, 0).rg : 0;
+    float dichte = (liegt ? (art < 6.5 ? c.r : c.g) : art < .5 ? a.r : art < 1.5 ? a.g : art < 2.5 ? a.b : art < 3.5 ? a.a : art < 4.5 ? b.r : b.g) * _MxGrasHub.w;
     float weg = length(wurzelRel.xz), ferne = weg / max(1, _MxGrasHub.z);
 
     // Größe: am Rand eines Flecks klein, zur Kamera hin weg, in der Ferne dünnt es aus. Weiter weg stehen weniger, dafür etwas größere Büschel
@@ -75,7 +78,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     gross *= (1 + .45 * saturate(weg / 70)) * step(input.uv3.x, weg) * step(weg, input.uv3.y);
     if (gross < .08) { input.positionOS = float3(input.uv1.x, -500, input.uv1.y); input.color = 1; return input; } // alle Ecken in einem Punkt: kostet kein Bild
 
-    float druck = b.a, hoch = lokal.y, biegt = hoch * hoch / (.35 + hoch), w = zufall * 6.2832;
+    float druck = liegt ? 0 : b.a, hoch = lokal.y, biegt = liegt ? 0 : hoch * hoch / (.35 + hoch), w = zufall * 6.2832;
     lokal *= gross;
     // Niedergedrückt am Bahnrand: flach und wirr
     lokal.y *= 1 - .68 * druck * (.6 + .4 * zufall2);
@@ -86,10 +89,10 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     lokal.y -= kraft * kraft * .10 * biegt * gross;
     // Fahrtwind: weicht dem Motorrad aus und duckt sich
     float2 ab = wurzel - _MxGrasDruck.xz; float nah = saturate(1 - length(ab) / max(.01, _MxGrasDruck.w)); nah *= nah;
-    lokal.xz += ab / max(.2, length(ab)) * (nah * biegt * 1.1 * gross); lokal.y *= 1 - .55 * nah;
+    lokal.xz += ab / max(.2, length(ab)) * (nah * biegt * 1.1 * gross); lokal.y *= liegt ? 1 : 1 - .55 * nah;
 
     float2 stelle = wurzel + lokal.xz;
-    float3 rel = float3(wurzelRel.x + lokal.x, GetCameraRelativePositionWS(float3(0, MxHoehe(stelle) - .03, 0)).y + lokal.y, wurzelRel.z + lokal.z);
+    float3 rel = float3(wurzelRel.x + lokal.x, GetCameraRelativePositionWS(float3(0, MxHoehe(stelle) + (liegt ? .014 : -.03), 0)).y + lokal.y, wurzelRel.z + lokal.z);
     input.positionOS = TransformWorldToObject(rel);
     // Weiches Licht: Halme schauen fast wie der Boden unter ihnen, sonst flimmert die Wiese, und ferne Hänge wären fleckig
     float3 boden = normalize(float3(MxHoehe(wurzel - float2(1, 0)) - MxHoehe(wurzel + float2(1, 0)), 2, MxHoehe(wurzel - float2(0, 1)) - MxHoehe(wurzel + float2(0, 1))));
@@ -99,8 +102,8 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float fleck = .5 + .25 * sin(wurzel.x * .083 + 1.3 * sin(wurzel.y * .061)) + .25 * sin(wurzel.y * .117 + 1.7 * sin(wurzel.x * .047));
     float3 ton = lerp(float3(.80, .96, .72), float3(1.20, 1.08, .84), saturate(fleck * .7 + zufall2 * .3)) * (.86 + .28 * zufall);
     float staub = b.b * _MxGrasStaub.a * (1 - .45 * saturate(lokal.y * 1.6));
-    int nr = (int)(art + .5); ton *= MX_TON[nr]; ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); ton = lerp(ton, _MxGrasTon.rgb / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne));
-    ton *= lerp(lerp(.42, 1, saturate(ferne * 2.5)), 1, saturate(hoch * gross * 3.2)); // unten im Büschel ist es dunkel
+    int nr = min(5, (int)(art + .5)); if (liegt) { ton = lerp(1, ton, .5); staub = 0; } else ton *= MX_TON[nr]; ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); if (!liegt) ton = lerp(ton, _MxGrasTon.rgb / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne));
+    if (!liegt) ton *= lerp(lerp(.42, 1, saturate(ferne * 2.5)), 1, saturate(hoch * gross * 3.2)); // unten im Büschel ist es dunkel
     input.color = float4(ton, 1);
     return input;
 }

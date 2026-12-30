@@ -22,12 +22,12 @@ public static class MotocrossGras
     // ---------- Stellschrauben: Dichte und Entfernung je Art. Dreiecke je Bild stehen nach dem Bau im Protokoll (NATUR Gras) ----------
     static readonly Sorte[] SORTEN =
     {
-        new() { rep = "rep:grasbueschel_kurz", art = Graskarte.Art.Kurz, groesse = 1.3f, ton = Color.white, stufen = new[] { S(0, 4.5f, 3.6f), S(1, 27, 3.6f), S(2, WEIT, .45f, 2.1f, true) } },
-        new() { rep = "rep:grasbueschel_hoch", art = Graskarte.Art.Hoch, groesse = 1.35f, schatten = 16, ton = Color.white, stufen = new[] { S(0, 6.5f, 2.2f), S(1, 34, 2.2f), S(2, WEIT, .45f, 1.9f, true) } },
-        new() { rep = "rep:grasbueschel_trocken", art = Graskarte.Art.Trocken, groesse = 1.2f, schatten = 16, ton = Color.white, stufen = new[] { S(0, 6, 1.6f), S(1, 34, 1.6f), S(2, WEIT, .36f, 1.9f, true) } },
-        new() { rep = "rep:brennnessel", art = Graskarte.Art.Kraut, groesse = 1, schatten = 10, ton = Color.white, stufen = new[] { S(2, 9, .30f), S(3, 60, .30f, 1.1f) } },
-        new() { rep = "rep:wildkraut", art = Graskarte.Art.Kraut, groesse = .95f, schatten = 10, ton = Color.white, stufen = new[] { S(2, 9, .22f), S(3, 60, .22f, 1.1f) } },
-        new() { rep = "rep:farn", art = Graskarte.Art.Farn, groesse = 1.35f, schatten = 9, ton = Color.white, stufen = new[] { S(2, 8.5f, .9f), S(3, 70, .7f, 1.15f) } },
+        new() { rep = "rep:grasbueschel_kurz", art = Graskarte.Art.Kurz, groesse = 1.3f, ton = Color.white, stufen = new[] { S(0, 4.5f, 3.6f), S(1, 23, 3.6f), S(2, WEIT, .45f, 2.1f, true) } },
+        new() { rep = "rep:grasbueschel_hoch", art = Graskarte.Art.Hoch, groesse = 1.35f, schatten = 4.5f, ton = Color.white, stufen = new[] { S(0, 6.5f, 2.2f), S(1, 29, 2.2f), S(2, WEIT, .45f, 1.9f, true) } },
+        new() { rep = "rep:grasbueschel_trocken", art = Graskarte.Art.Trocken, groesse = 1.2f, schatten = 4.5f, ton = Color.white, stufen = new[] { S(0, 6, 1.6f), S(1, 29, 1.6f), S(2, WEIT, .36f, 1.9f, true) } },
+        new() { rep = "rep:brennnessel", art = Graskarte.Art.Kraut, groesse = 1, schatten = 4, ton = Color.white, stufen = new[] { S(2, 9, .30f), S(3, 60, .30f, 1.1f) } },
+        new() { rep = "rep:wildkraut", art = Graskarte.Art.Kraut, groesse = .95f, schatten = 4, ton = Color.white, stufen = new[] { S(2, 9, .22f), S(3, 60, .22f, 1.1f) } },
+        new() { rep = "rep:farn", art = Graskarte.Art.Farn, groesse = 1.35f, schatten = 4, ton = Color.white, stufen = new[] { S(2, 8.5f, .9f), S(3, 70, .7f, 1.15f) } },
         new() { rep = "rep:loewenzahn", art = Graskarte.Art.Bluete, groesse = 1.1f, ton = Color.white, stufen = new[] { S(2, 7, .6f), S(3, 26, .6f) } },
     };
     const float GLANZ = .38f, DURCHLICHT = .6f;
@@ -127,16 +127,51 @@ public static class MotocrossGras
         for (int i = 0; i < b.Length; i += 37, n++) { r += Mathf.GammaToLinearSpace(b[i].r / 255f); g += Mathf.GammaToLinearSpace(b[i].g / 255f); c += Mathf.GammaToLinearSpace(b[i].b / 255f); } var t = l.diffuseRemapMax; return new((float)(r / n) * t.x, (float)(g / n) * t.y, (float)(c / n) * t.z);
     }
 
+    /// Höhe, die man wirklich sieht. Neben der Bahn ist das Gelände abgesenkt, darüber liegt das feine Bodennetz: Dort zählen Streckenhöhe und Relief (Wall, Rillen, Klumpen),
+    /// weiter draußen das Gelände. Genommen wird das Mittel um den Punkt, damit ein Büschel weder in einer Rille verschwindet noch auf einer Kante schwebt
+    static float[] Boden(Strecke T)
+    {
+        int f = T.feld; var o = new float[f * f]; var relief = new Relief(T); System.Threading.Tasks.Parallel.For(0, f, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 6 }, j => { for (int i = 0; i < f; i++)
+        {
+            int c = j * f + i; float m = T.lat[c] - T.W, h = T.H[j, i]; if (m > -1.5f && m < Relief.RAND + .5f) { float x = T.x0 + i * Strecke.RASTER, z = T.z0 + j * Strecke.RASTER; h += (2 * relief.Hoehe(x, z) + relief.Hoehe(x - .2f, z) + relief.Hoehe(x + .2f, z) + relief.Hoehe(x, z - .2f) + relief.Hoehe(x, z + .2f)) / 6; } o[c] = h;
+        } }); return o;
+    }
+
+    // ---------- Waldboden ----------
+    /// Flache Matten aus Nadeln und Laub, die sich dem Boden anschmiegen, dazu Zapfen, Zweige und Moospolster. Bild „waldstreu“ in vier Feldern: Nadeln, Laub, Zapfen | Zweig über Wurzelrinde, Moos
+    static IEnumerable<Gras.Schicht> Waldboden()
+    {
+        var stoff = MotocrossNatur.Streustoff(); Vector3[] nach(System.Func<int, Vector3> p, int zahl) => Enumerable.Range(0, zahl).Select(p).ToArray();
+        // Matte aus 2 × 2 Zellen, der Rand liegt am Boden, die Mitte etwas höher
+        Teil Matte(float u, float w, float weit, float dick) { var v = nach(i => new((i % 3 - 1) * weit, i == 4 ? dick : 0, (i / 3 - 1) * weit), 9); return Aus(v, Enumerable.Range(0, 9).Select(i => new Vector2(u + (i % 3) * .249f + .001f, w + (i / 3) * .249f + .001f)).ToArray(), Enumerable.Range(0, 4).SelectMany(k => { int a = k / 2 * 3 + k % 2; return k is 0 or 3 ? new[] { a, a + 3, a + 4, a, a + 4, a + 1 } : new[] { a, a + 3, a + 1, a + 1, a + 3, a + 4 }; }).ToArray()); }
+        // Zapfen und Zweige sind kleine Röhren, die auf dem Boden liegen
+        Teil Rohr(float lang, float r0, float rMitte, int seiten, Vector2 uv, bool krumm) { var v = new List<Vector3>(); var t = new List<Vector2>(); var d = new List<int>(); for (int j = 0; j < 4; j++) for (int k = 0; k <= seiten; k++) { float w = k * 2 * Mathf.PI / seiten, r = j is 0 or 3 ? (j == 0 ? r0 : r0 * .4f) : rMitte; v.Add(new((j / 3f - .5f) * lang, rMitte * .7f + Mathf.Cos(w) * r, Mathf.Sin(w) * r + (krumm && j == 2 ? lang * .07f : 0))); t.Add(uv + new Vector2(.24f * k / seiten + .005f, .24f * j / 3 + .005f)); }
+            for (int j = 0; j < 3; j++) for (int k = 0; k < seiten; k++) { int a = j * (seiten + 1) + k, b = a + seiten + 1; d.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1 }); } return Aus(v.ToArray(), t.ToArray(), d.ToArray()); }
+        Teil Polster(float weit, float hoch) { const int E = 8; var v = new List<Vector3> { new(0, hoch, 0) }; for (int k = 0; k < E; k++) { float w = k * 2 * Mathf.PI / E; v.Add(new(Mathf.Cos(w) * weit * .62f, hoch * .74f, Mathf.Sin(w) * weit * .62f)); } for (int k = 0; k < E; k++) { float w = k * 2 * Mathf.PI / E; v.Add(new(Mathf.Cos(w) * weit, -.03f, Mathf.Sin(w) * weit)); }
+            var d = new List<int>(); for (int k = 0; k < E; k++) { int a = 1 + k, b = 1 + (k + 1) % E; d.AddRange(new[] { 0, b, a, a, b, a + E, b, b + E, a + E }); } return Aus(v.ToArray(), v.Select(q => new Vector2(.75f + q.x / weit * .245f, .25f + q.z / weit * .245f)).ToArray(), d.ToArray()); }
+        Teil Aus(Vector3[] v, Vector2[] u, int[] d) { var m = new Mesh { vertices = v, uv = u, triangles = d }; m.RecalculateNormals(); m.RecalculateTangents(); var q = new Teil { v = v, n = m.normals, t = m.tangents, u = u, d = d, m = stoff }; Object.DestroyImmediate(m); return q; }
+        IEnumerable<Gras.Schicht> Lage(string name, Graskarte.Art art, Teil[] formen, float jeQm, float bis, int saat)
+        {
+            var o = new Sammler(); foreach (var b in Streu(Gras.KLEIN, jeQm, formen.Length, saat)) { var q = b; q.kippX = q.kippZ = 0; Setze(o, formen[b.form], q, 1, (int)art, 0, Grenze(bis, b.z1)); }
+            var z = new Mesh { name = $"Wald {name}", indexFormat = IndexFormat.UInt16 }; z.SetVertices(o.v); z.SetNormals(o.n); z.SetTangents(o.t); z.SetUVs(0, o.u); z.SetUVs(1, o.wurzel); z.SetUVs(2, o.wer); z.SetUVs(3, o.weit); z.SetTriangles(o.d, 0); z.bounds = new Bounds(Vector3.zero, new(Gras.KLEIN + 2, 40, Gras.KLEIN + 2)); z.RecalculateUVDistributionMetrics();
+            yield return new Gras.Schicht { stoff = Windig(stoff, "MX_GRAS"), netz = MotocrossBau.Lege(z), art = (int)art, kante = Gras.KLEIN, von = 0, bis = bis * STREUT };
+        }
+        return Lage("Matten", Graskarte.Art.Streu, new[] { Matte(0, .5f, .62f, .03f), Matte(0, .5f, .80f, .04f), Matte(.5f, .5f, .60f, .03f) }, MATTEN, 42, 1700)
+            .Concat(Lage("Zapfen", Graskarte.Art.Streu, new[] { Rohr(.10f, .012f, .021f, 5, new(0, .25f), false), Rohr(.085f, .012f, .019f, 5, new(0, .25f), false), Rohr(.42f, .007f, .008f, 3, new(.25f, .25f), true), Rohr(.70f, .010f, .011f, 3, new(.25f, .25f), true) }, ZAPFEN, 13, 1720))
+            .Concat(Lage("Moos", Graskarte.Art.Moos, new[] { Polster(.34f, .11f), Polster(.55f, .15f), Polster(.24f, .09f) }, POLSTER, 40, 1740));
+    }
+    const float MATTEN = 1.7f, ZAPFEN = 2.2f, POLSTER = .9f; // je Quadratmeter, wo der Wald am dichtesten ist
+
     /// Nach den Vorlagen aufrufen, solange HubSzenenBau noch offen ist. offen wie in Graskarte
     public static void Baue(Natur natur, Strecke T, Bewuchs plan, System.Func<float, float, float> offen, TerrainLayer[] grund)
     {
         if (!Geht) return; var uhr = System.Diagnostics.Stopwatch.StartNew(); var g = natur.gameObject.AddComponent<Gras>(); var karte = new Graskarte(T, plan, offen); string datei = MotocrossBau.Aus + "/Gras.asset"; bool da = false;
-        int f = T.feld; float lo = 1e9f, hi = -1e9f; foreach (float h in T.H) { lo = Mathf.Min(lo, h); hi = Mathf.Max(hi, h); } hi = Mathf.Max(hi, lo + 1); var hoch = new ushort[f * f]; for (int j = 0; j < f; j++) for (int i = 0; i < f; i++) hoch[j * f + i] = (ushort)Mathf.RoundToInt((T.H[j, i] - lo) / (hi - lo) * 65535);
-        var th = Bild("Grashöhe", f, TextureFormat.R16); th.SetPixelData(hoch, 0); th.Apply(false); var ta = Bild("Gras A", karte.n, TextureFormat.RGBA32); ta.SetPixels32(karte.a); ta.Apply(false); var tb = Bild("Gras B", karte.n, TextureFormat.RGBA32); tb.SetPixels32(karte.b); tb.Apply(false);
-        g.hoehe = Merke(th, datei, ref da); g.maskeA = Merke(ta, datei, ref da); g.maskeB = Merke(tb, datei, ref da); foreach (var t in new[] { th, ta, tb }) Sperre(t); g.feld = new(T.x0, T.z0, T.weit, f); g.hub = new(lo, hi - lo); (g.zahl, g.waechst, g.unten, g.oben) = karte.Felder(T, Gras.KLEIN);
+        int f = T.feld; float lo = 1e9f, hi = -1e9f; var boden = Boden(T); foreach (float h in boden) { lo = Mathf.Min(lo, h); hi = Mathf.Max(hi, h); } hi = Mathf.Max(hi, lo + 1); var hoch = new ushort[f * f]; for (int k = 0; k < hoch.Length; k++) hoch[k] = (ushort)Mathf.RoundToInt((boden[k] - lo) / (hi - lo) * 65535);
+        var th = Bild("Grashöhe", f, TextureFormat.R16); th.SetPixelData(hoch, 0); th.Apply(false); var ta = Bild("Gras A", karte.n, TextureFormat.RGBA32); ta.SetPixels32(karte.a); ta.Apply(false); var tb = Bild("Gras B", karte.n, TextureFormat.RGBA32); tb.SetPixels32(karte.b); tb.Apply(false); var tc = Bild("Gras C", karte.n, TextureFormat.RG16); tc.SetPixelData(karte.c, 0); tc.Apply(false);
+        g.hoehe = Merke(th, datei, ref da); g.maskeA = Merke(ta, datei, ref da); g.maskeB = Merke(tb, datei, ref da); g.maskeC = Merke(tc, datei, ref da); foreach (var t in new[] { th, ta, tb, tc }) Sperre(t); g.feld = new(T.x0, T.z0, T.weit, f); g.hub = new(lo, hi - lo); (g.zahl, g.waechst, g.unten, g.oben) = karte.Felder(T, Gras.KLEIN);
         // Die Ferne läuft in die Farbe der ersten Bodenschicht (Wiese, Moos), der Staub hat die der zweiten (lose Erde)
         if (grund is { Length: > 1 }) { g.fern = Mittel(grund[0]); g.staub = Mittel(grund[1]); g.staub.a = T.vorlage.kern is Waldkern ? .75f : .65f; } else if (T.vorlage.kern is Grubenkern) { g.staub = new(.42f, .19f, .10f, .75f); g.fern = new(.36f, .19f, .11f); }
-        int alle = 0; foreach (byte w in g.waechst) alle |= w; g.schichten = SORTEN.Where(s => (alle >> (int)s.art & 1) != 0).SelectMany((s, i) => Schichten(s, 900 + i * 100)).ToArray();
+        int alle = 0; foreach (byte w in g.waechst) alle |= w; g.schichten = SORTEN.Where(s => (alle >> (int)s.art & 1) != 0).SelectMany((s, i) => Schichten(s, 900 + i * 100)).Concat((alle >> (int)Graskarte.Art.Streu) != 0 ? Waldboden() : Enumerable.Empty<Gras.Schicht>()).ToArray();
         Debug.Log($"NATUR Gras: {g.schichten.Length} Netze, {g.schichten.Sum(s => s.netz.vertexCount) / 1000} Tsd. Ecken, {string.Join(", ", g.schichten.Select(s => $"{s.netz.name} {s.netz.GetIndexCount(0) / 3}"))}, {uhr.Elapsed.TotalSeconds:0.0} s");
     }
 }
