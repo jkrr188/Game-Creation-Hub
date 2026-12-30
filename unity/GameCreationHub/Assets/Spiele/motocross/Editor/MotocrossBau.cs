@@ -72,8 +72,8 @@ public static class MotocrossBau
 
     static void Material()
     {
-        var w = Color.white; var tuch = Stoffe.Bib("innen", "polsterstoff"); void Stoff(string n, string bild) => Stoffe.Lit(n, new Stoffe.Satz { farbe = Tex(bild), normal = Tex("falten_normal.jpg", true) }, 1, w, 0, .22f, n == "trikot" ? .7f : 1, x => { x.SetFloat("_Metallic", 0); });
-        Stoff("trikot", "trikot.jpg"); Stoff("aermel", "aermel.jpg"); Stoff("hose", "hose.jpg"); Stoff("oberarm", "oberarm.jpg"); void Dreck(string n, float glatt, float metall = 0, float kachel = 2) => Stoffe.Lit(n, new Stoffe.Satz { farbe = Stoffe.Tex($"{Spiel}/Texturen/schmutz_{n}.jpg"), maske = Stoffe.Tex($"{Spiel}/Texturen/schmutz_maske.png", linear: true) }, kachel, w, 0, glatt, 1, x => { x.SetFloat("_MetallicRemapMin", 0); x.SetFloat("_MetallicRemapMax", metall); }); Stoffe.Glatt("handschuh", "#15171b", .3f); Dreck("stiefel", .55f, 0, 2.2f); Stoffe.Glatt("sohle", "#111214", .25f); Stoffe.Glatt("ocker", "#f0a814", .55f); Stoffe.Glatt("brille", "#1a0d04", .95f, .3f); Stoffe.Glatt("haut", "#0c0c0e", .2f);
+        var w = Color.white;
+        void Dreck(string n, float glatt, float metall = 0, float kachel = 2) => Stoffe.Lit(n, new Stoffe.Satz { farbe = Stoffe.Tex($"{Spiel}/Texturen/schmutz_{n}.jpg"), maske = Stoffe.Tex($"{Spiel}/Texturen/schmutz_maske.png", linear: true) }, kachel, w, 0, glatt, 1, x => { x.SetFloat("_MetallicRemapMin", 0); x.SetFloat("_MetallicRemapMax", metall); }); Stoffe.Glatt("ocker", "#f0a814", .55f);
         Stoffe.Lit("helm", new Stoffe.Satz { farbe = Tex("helm_farbe.jpg"), normal = Tex("helm_normal.jpg", true), maske = Tex("helm_maske.png", linear: true) }, 1, w, 0, .85f, 1, x => x.SetFloat("_CoatMask", .6f));
         Dreck("schwarzmetall", .55f, .3f); Stoffe.Glatt("chrom", "#b9bbbd", .72f, 1); Stoffe.Glatt("gold", "#c08a2c", .74f, 1); Stoffe.Glatt("kruemmer", "#b98a52", .66f, 1); Stoffe.Glatt("kette", "#2a2a2c", .5f, .8f); Dreck("weiss", .68f); Dreck("gummi", .2f); Stoffe.Glatt("dunkelgrau", "#26282b", .4f); Dreck("plastik", .74f); Dreck("alu", .6f, 1);
         Stoffe.Glatt("pfosten", "#d8d4c8", .35f); Stoffe.Glatt("traverse", "#9a9ea2", .6f, 1); Stoffe.Lit("banner", new Stoffe.Satz { farbe = Tex("banner.jpg") }, 1, w, 0, .3f); MotocrossNatur.Material(); MotocrossKulisse.Material();
@@ -129,6 +129,7 @@ public static class MotocrossBau
         foreach (var t in Glb.Lies(Spiel + "/CCBY/motorrad.glb"))
         {
             if (t.name == "rahmen") MotocrossFuhrpark.Zerlege(t.mesh, t.mats); // Motor und Auspuff werden eigene Teile
+            if (t.name == "lenkung") MotocrossFuhrpark.Hebel(t.mesh);
             if (t.name.EndsWith("rad")) t.mats = MotocrossFuhrpark.Nabe(t.mesh, t.mats, t.name == "hinterrad" ? Motorrad.HINTEN : Motorrad.VORN);
             MeshUtility.Optimize(t.mesh); try { MeshLodUtility.GenerateMeshLods(t.mesh, 4); } catch (System.Exception e) { Debug.LogWarning("STRASSE LOD: " + e.Message); }
             var (e2, p) = t.name switch { "rahmen" => (r.koerper, Vector3.zero), "schwinge" => (r.schwinge, Motorrad.SCHWINGE), "hinterrad" => (r.hinterrad, Motorrad.HINTEN), "lenkung" => (r.lenkung, Motorrad.STEUER), "gabel" => (r.gabel, Motorrad.STEUER), _ => (r.vorderrad, Motorrad.VORN) }; Ding(t.name, e2, Lege(t.mesh), t.mats, -p);

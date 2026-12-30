@@ -26,7 +26,7 @@ Unity 6000.3.31f1, HDRP, Vulkan, linearer Farbraum. Ein Projekt für alle Spiele
 - `Assets/Basis/`: gemeinsam für alle Spiele. `Stimmung.cs` (Licht, Himmel, Nebel, Nachbearbeitung), `Stoffe.cs` (Materialien, auch aus `assets/library`), `Netz.cs` und `Form.cs` (Netze aus Code), `Glb.cs` (GLB lesen), `Fotograf.cs`, Rauch und Feuer.
 - `Assets/Basis/Repertoire/`: Bibliothek für alle Spiele (Materialien, Modelle, Pflanzen, Himmel, Aufkleber). Im Code `"rep:<id>"`, der Hub lädt fehlende Dateien vor dem Bau. Wer ohne Hub baut, ruft vorher `node tools/unity/repertoire.mjs laden --spiel <slug>` auf. Alles auf Bildern: `-executeMethod Basis.Repertoire.Schaukasten.Bilder -fotos <ordner> [-nur <ids|gruppe|art>]` (ohne `-nographics` und `-quit`).
 - `Assets/Erzeugt/`: Ergebnis der Bau-Skripte, nicht im Repo. Nie von Hand ändern, der nächste Bau überschreibt es.
-- `unity/werkzeuge/`: `cc0-laden.mjs` (fremde CC0-Dateien nachladen), `texturen.py`, `motocross-texturen.py`, `motocross-boden.py` (Spurrillen, Waldhügel), `motorrad-zerlegen.py` (Vorlage in `motorrad-quelle/`). Quellen aller fremden Dateien: `CREDITS.md`.
+- `unity/werkzeuge/`: `cc0-laden.mjs` (fremde CC0-Dateien nachladen), `texturen.py`, `motocross-texturen.py`, `motocross-boden.py` (Spurrillen, Waldhügel), `motorrad-zerlegen.py` (Vorlage in `motorrad-quelle/`), `motocross-fahrer/bauen.sh` (Fahrer: Körper, Tuch, Stiefel, Bilder → `CCBY/fahrer.glb`; nur nach Änderungen an Körperbau, Grundhaltung oder Muster), `fahrertest` (Haltung des Fahrers ohne Unity: `dotnet run -c Release --project unity/werkzeuge/fahrertest lauf heide|grube|wald`). Quellen aller fremden Dateien: `CREDITS.md`.
 
 ## Motocross
 | | Tastatur | Gamepad |
