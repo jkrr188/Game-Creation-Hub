@@ -45,18 +45,19 @@ public static class MotocrossLicht
         sicht = 5200, dunst = new(1, .98f, .96f), strahlen = 380, hell = new(9.8f, 13.6f), korrektur = 1, waerme = 2, kontrast = 22, saettigung = -8, film = true, lichter = true, buendel = .6f,
         schatten = 210, stufen = new(11, 34, 90), wolken = .55f,
     };
-    /// Roter Lehm unter tiefblauem Himmel: hartes Licht quer zu den langen Geraden
+    /// Roter Lehm unter tiefblauem Himmel: hartes Licht quer zu den langen Geraden.
+    /// Der Himmel stand mit 84 % Helligkeit im Bild, weil die Belichtung sich nach dem dunklen Boden richtet; bei .55 bleiben gut 60 % und sein Blau. tiefen: Blau in den Schatten auf 87 % (linear), dort lag es über Grün
     static readonly Ort GRUBE = new()
     {
         himmel = "rep:vormittag_klar", hoch = 26, richtung = 290, lux = 68000, blau = 12500, sonne = new(1, .90f, .76f), boden = new(.30f, .13f, .07f),
-        sicht = 7000, dunst = new(1, .98f, .95f), strahlen = 0, hell = new(10.6f, 14.5f), korrektur = .85f, waerme = 3, farbstich = -6, kontrast = 28, saettigung = -10, ausgleich = .25f, lichter = true,
+        himmelsblick = .55f, tiefen = new(1.01f, 1, .935f), sicht = 9000, dunst = new(1, .98f, .95f), strahlen = 0, hell = new(10.6f, 14.5f), korrektur = .85f, waerme = 3, farbstich = -6, kontrast = 28, saettigung = -10, ausgleich = .25f, lichter = true,
         schatten = 200, stufen = new(11, 34, 90), wolken = .45f,
     };
     /// Klarer Morgen im Bergwald: Die Sonne kommt schräg durch die Stämme, der Frühdunst zeigt ihre Bahnen
     static readonly Ort WALD = new()
     {
-        himmel = "rep:abend_schleier", hoch = 27, richtung = 135, lux = 48000, blau = 6800, sonne = new(1, .87f, .68f), boden = new(.07f, .07f, .04f),
-        sicht = 460, dunsthoehe = 260, dunst = new(1, 1, 1), hell = new(8.6f, 13.4f), korrektur = 1.05f, waerme = 0, kontrast = 6, saettigung = -10, ausgleich = .25f, film = true, lichter = true, buendel = .6f, streuung = .75f,
+        himmel = "rep:abend_schleier", hoch = 27, richtung = 135, lux = 44000, blau = 6800, sonne = new(1, .87f, .68f), boden = new(.07f, .07f, .04f),
+        himmelsblick = .65f, glanz = 1, sicht = 520, dunsthoehe = 260, dunst = new(1, 1, 1), hell = new(8.6f, 13.6f), korrektur = .95f, waerme = 0, kontrast = 6, saettigung = -10, ausgleich = .25f, film = true, lichter = true, buendel = .55f, streuung = .6f,
         schatten = 110, stufen = new(10, 28, 60), wolken = 0, spiegel = true,
     };
     /// Früher Nachmittag am Berg: warme Sonne, Quellwolken, deren Schatten über die Hänge ziehen.
