@@ -54,8 +54,9 @@ public static class Schattennetz
     public static (Vector3[] ecken, Vector2[] uv, int[] drei) Wurzeln(float r, int wurzeln)
     {
         var v = new List<Vector3>(); var u = new List<Vector2>(); var d = new List<int>(); int n = wurzeln * 2;
+        // Der oberste Ring steckt im Stamm: Stand er davor, sah der Anlauf aus wie ein Blumentopf.
         // Höhe, Weite in der Kerbe, Weite auf der Wurzel, Höhe im Bild
-        var ringe = new[] { (y: 1.05f + r, tal: 1.00f, grat: 1.03f, t: .98f), (y: .42f + .4f * r, tal: 1.06f, grat: 1.32f, t: .62f), (y: .10f, tal: 1.22f, grat: 2.05f, t: .34f), (y: -.16f, tal: 1.45f, grat: 3.1f, t: .16f), (y: -.60f, tal: 1.6f, grat: 3.7f, t: .02f) };
+        var ringe = new[] { (y: 1.05f + r, tal: .50f, grat: .56f, t: .98f), (y: .42f + .4f * r, tal: .90f, grat: 1.24f, t: .62f), (y: .10f, tal: 1.22f, grat: 2.05f, t: .34f), (y: -.16f, tal: 1.45f, grat: 3.1f, t: .16f), (y: -.60f, tal: 1.6f, grat: 3.7f, t: .02f) };
         foreach (var q in ringe) for (int k = 0; k <= n; k++) { bool grat = k % 2 == 1; float w = (k + .35f * Mathf.Sin(k % n * 2.3f)) * Mathf.PI / wurzeln, lang = .80f + .4f * Mathf.Abs(Mathf.Sin(k % n * 1.7f + 1)), f = grat ? 1 + (q.grat - 1) * lang : q.tal; v.Add(new(Mathf.Cos(w) * r * f, q.y, Mathf.Sin(w) * r * f)); u.Add(new(.01f + .48f * k / n, .004f + .242f * q.t)); }
         for (int j = 0; j + 1 < ringe.Length; j++) for (int k = 0; k < n; k++) { int a = j * (n + 1) + k, b = a + n + 1; d.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1 }); }
         return (v.ToArray(), u.ToArray(), d.ToArray());

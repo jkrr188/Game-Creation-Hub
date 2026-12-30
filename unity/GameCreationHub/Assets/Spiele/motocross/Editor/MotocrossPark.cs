@@ -22,7 +22,7 @@ public static partial class MotocrossPark
     }
 
     // Vom Gipfel sieht man über den ganzen Park: Bäume verschwinden nie, werden aber früh einfacher
-    static readonly float[] FICHTE = { 14, 40, 110, 1500 }, HOCH_WALD = { 20, 50, 110, 1500 };
+    static readonly float[] FICHTE = { 12, 34, 95, 1500 }, HOCH_WALD = { 17, 44, 95, 1500 };
     /// Reihenfolge der Formen wie in Bewuchs.Park(): 0–3 Fichten der Heide, 4–6 hohe Fichten, 7 Kiefer, 8–9 mittlere Fichten, 10–11 Laubbäume; acht Büsche. Laubbäume und Laubbüsche kommen aus MotocrossBaeume.cs: Die des Repertoires sahen aus der Nähe aus wie Riesenblätter
     public static void Vorlagen(Natur n)
     {
@@ -34,7 +34,7 @@ public static partial class MotocrossPark
         }
         MotocrossNatur.Vorlagen(n); var gross = Laub("rep:fichte_gross", HOCH_WALD, new(.96f, 1, .82f)); var schlank = Laub("rep:kiefer_gross", HOCH_WALD, new(1, 1, .84f));
         var mittel = Laub("rep:fichte_mittel", new float[] { 16, 40, 90, 1500 }, new(.96f, 1, .82f)); var laub = MotocrossBaeume.Laub("esche", HOCH_WALD); var krone = MotocrossBaeume.Laub("ahorn", HOCH_WALD); var hell = MotocrossBaeume.Laub("hasel", new float[] { 9, 22, 110 }).nah;
-        var jung = Laub("rep:fichte_jung", new float[] { 9, 22, 45, 130 }, new(.98f, 1, .80f)); var dunkel = Laub("rep:busch_dunkel", new float[] { 9, 22, 50, 110 }, new(.94f, 1, .86f));
+        var jung = Laub("rep:fichte_jung", new float[] { 8, 19, 45, 130 }, new(.98f, 1, .80f)); var dunkel = Laub("rep:busch_dunkel", new float[] { 8, 19, 46, 110 }, new(.94f, 1, .86f));
         static IEnumerable<GameObject> Reihe(GameObject[] g, int zahl) => Enumerable.Range(0, zahl).Select(i => g[i % g.Length]);
         for (int i = 0; i < n.vorlagen.Length; i++)
         {

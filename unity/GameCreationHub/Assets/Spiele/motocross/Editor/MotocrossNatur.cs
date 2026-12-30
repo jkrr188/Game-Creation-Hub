@@ -135,7 +135,9 @@ public static class MotocrossNatur
         Parallel.For(0, A, j => { for (int i = 0; i < A; i++)
         {
             float g = a[j, i, 0]; if (g < .3f) continue; float x = T.x0 + (i + .5f) * je, z = T.z0 + (j + .5f) * je; float N(float w, int s) => Bewuchs.Rausch(x * w, z * w, s); float fein = N(.42f, 61), mittel = N(.13f, 62), gross = N(.037f, 63);
-            float trocken = W(.50f, .66f, N(.0125f, 64) * .6f + gross * .25f + mittel * .15f) * (.30f + .5f * fein), feucht = W(.55f, .70f, N(.019f, 67) * .6f + mittel * .4f) * (.18f + .4f * fein) * (1 - trocken), hell = g * trocken * .62f, dunkel = g * (trocken * .30f + feucht * .55f); a[j, i, 0] = g - hell - dunkel; a[j, i, 2] += hell; a[j, i, 3] += dunkel;
+            // Flecken von 6 bis 20 m, dazwischen Streifen: Auf fernen Hängen ist nur noch der gemalte Boden zu sehen, der war einfarbig
+            float narbe = N(.055f, 72) * .55f + N(.17f, 73) * .30f + fein * .15f, satt = W(.50f, .60f, narbe) * .36f, fahl = W(.52f, .62f, 1 - narbe) * .20f;
+            float trocken = W(.50f, .66f, N(.0125f, 64) * .6f + gross * .25f + mittel * .15f) * (.30f + .5f * fein), feucht = W(.55f, .70f, N(.019f, 67) * .6f + mittel * .4f) * (.18f + .4f * fein) * (1 - trocken), hell = g * Mathf.Min(.7f, trocken * .62f + fahl * (1 - trocken)), dunkel = Mathf.Min(g - hell, g * (trocken * .30f + feucht * .55f + satt * (1 - trocken))); a[j, i, 0] = g - hell - dunkel; a[j, i, 2] += hell; a[j, i, 3] += dunkel;
         } });
         d.SetAlphamaps(0, 0, a);
     }
