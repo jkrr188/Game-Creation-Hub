@@ -35,6 +35,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     mxTon = input.color.rgb;
 #endif
     MxLitOberflaeche(input, V, posInput, surfaceData, builtinData);
+#if defined(MX_FERN) || defined(MX_WALD)
+    // Flache Karten haben keinen Glanz: Gegen die Sonne würde HDRP sonst jede streifend beschienene Karte weiß malen
+    surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
+    surfaceData.specularColor = .001;
+    surfaceData.metallic = 0;
+#endif
 }
 
 // ---------- Wind ----------

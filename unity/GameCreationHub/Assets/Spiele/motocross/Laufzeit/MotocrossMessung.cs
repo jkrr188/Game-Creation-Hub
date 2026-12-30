@@ -198,6 +198,7 @@ public partial class Motocross
     IEnumerator Fotopunkte(RenderTexture rt, string ordner, bool hand)
     {
         NeuFuerBild();
+        kam.ego = fahrer.ego = false; // sonst fehlt dem Fahrer der Oberkörper
         foreach (var p in FindObjectsByType<Basis.Hub.FotoPunkt>(FindObjectsSortMode.None).OrderBy(p => p.transform.GetSiblingIndex()))
         {
             for (int i = 0; i < 60; i++) // Texturen, Belichtung und Glättung beruhigen
