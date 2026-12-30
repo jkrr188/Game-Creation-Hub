@@ -108,3 +108,6 @@ static class Los
         bool gut = hand == 0 && fuss == 0 && lang == 0; Console.WriteLine(gut ? "HALTUNG GRÜN" : "HALTUNG ROT"); Environment.ExitCode = gut ? 0 : 1;
     }
 }
+
+/// Das Umziehen braucht die Grafikkarte, hier genügt die Hülle
+public class Kleidung { public void Zeige(Mx.Outfit o, string bike) { } public static implicit operator bool(Kleidung k) => k != null; }

@@ -33,6 +33,9 @@ public class Fahrer : MonoBehaviour
     public Transform becken, torso, brust, kopf, lenkung;
     public Glied[] arme, beine;
     public Renderer[] rumpf;
+    /// Arme der Außensicht und das feinere Paar für den Blick aus dem Helm: Es ist immer nur eines an
+    public Renderer armeAussen, armeEgo;
+    public Kleidung kleidung;
     /// Ego-Sicht: Von einem selbst bleiben Arme, Hände und Beine. Rumpf und Kopf werfen nur noch Schatten, die Schultern sitzen neben der Kamera
     public bool ego;
 
@@ -46,9 +49,12 @@ public class Fahrer : MonoBehaviour
     Vector3 ortAlt, vAlt, sturzOrt; Quaternion sturzDreh; float zeit, sturzT; bool versteckt, neu = true; Transform bike;
 
     void Awake() => bike = transform.parent;
-    void Verstecke(bool v) { if (v == versteckt) return; versteckt = v; foreach (var r in rumpf) r.shadowCastingMode = v ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On; }
+    void Verstecke(bool v) { if (v == versteckt) return; versteckt = v; if (armeEgo) { armeEgo.enabled = v; armeAussen.enabled = !v; } foreach (var r in rumpf) r.shadowCastingMode = v ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On; }
     /// Harte Landung: zusätzlicher Schlag nach unten, über 9 m/s rutschen die Füße kurz von den Rasten
     public void Aufprall(float a) { a = Mathf.Min(a, 14); stoss.v.y -= a * .09f; rumpfW.v.x += a * 9; if (a > 9) spreiz.v.x += 22; }
+
+    /// Zieht das Outfit an, auch die Arme der Ego-Sicht. bikeId färbt das Werksoutfit (leer = Standard-Bike)
+    public void Kleide(Mx.Outfit o, string bikeId = null) { if (kleidung) kleidung.Zeige(o, bikeId); }
 
     static float Rausch(float t, float n) => Mathf.PerlinNoise(t, n * 7.3f + .5f) - .5f;
     static float Weich(float v, float a, float b) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, v));
