@@ -105,7 +105,9 @@ public partial class Motocross
             foreach (var z in teile.Where(z => !z.grafik && z.r.UnitType != ProfilerMarkerDataUnit.TimeNanoseconds)) zeilen.Add(Z("{0:0} / {1:0} / {2:0}  {3}", z.w.Average(), dort.Average(i => z.w[i]), z.w.Max(), z.name));
         }
         foreach (var z in teile) z.r.Dispose();
-        if (Hat("-messenTeile") && stellen.Count > 0) yield return MessenOhne(stellen[0].s, rt, zeilen);
+        // „-messenSchatten -stelle 1000“: nur Spielarten der Schatten, an einer festen Stelle
+        bool schattenreihe = Hat("-messenSchatten"); float ort = float.TryParse(Arg("-stelle"), NumberStyles.Float, CultureInfo.InvariantCulture, out float fest) ? fest : stellen.Count > 0 ? stellen[0].s : -1;
+        if ((schattenreihe || Hat("-messenTeile")) && ort >= 0) yield return MessenOhne(ort, rt, zeilen, schattenreihe);
         File.WriteAllLines(datei, zeilen);
         foreach (string z in zeilen.Take(8)) Debug.Log(z);
         Ende();
@@ -131,7 +133,7 @@ public partial class Motocross
 
     /// Fährt noch einmal zur langsamsten Stelle, hält das Spiel dort an und lässt nacheinander je einen Teil weg. Der Unterschied ist, was er wirklich kostet,
     /// auch da, wo die Grafikkarte ihre Zeiten nicht einzeln meldet
-    IEnumerator MessenOhne(float stelle, RenderTexture rt, List<string> zeilen)
+    IEnumerator MessenOhne(float stelle, RenderTexture rt, List<string> zeilen, bool nurSchatten)
     {
         float bis = Time.realtimeSinceStartup + 120;
         while ((b.s < stelle || b.s > stelle + ABSCHNITT || !b.boden) && Time.realtimeSinceStartup < bis)
@@ -181,16 +183,24 @@ public partial class Motocross
             ("Netz-Detailstufen gröber (Schwelle 4 statt 1,5)", () => { float l = QualitySettings.meshLodThreshold; QualitySettings.meshLodThreshold = 4; return () => QualitySettings.meshLodThreshold = l; }),
             ("drei Viertel der Bildpunkte (halbe Breite und Höhe)", () => { if (!rt) return null; var klein = new RenderTexture(rt.width / 2, rt.height / 2, 24, rt.format, RenderTextureReadWrite.sRGB); kamera.targetTexture = klein; return () => { kamera.targetTexture = rt; klein.Release(); }; }),
         };
-        float voll = 0, vollGrafik = 0;
+        if (nurSchatten)
+        {
+            var nur = teile.Take(3).ToList(); // alle Schatten, Fahrbahn, Pflanzen
+            foreach (string w in "k3,k2,s4096,s1024,w60,w90,w120,schattentakt,kleinschatten,k3+w120,k3+w90,k3+w90+s1024".Split(',')) { string name = w; nur.Add((name, () => Aus(name.Replace('+', ',')))); }
+            // Das Spiel steht: Die Stücke der Fahrbahn bleiben, wie sie sind
+            foreach (float m in new[] { 15f, 30f, 60f }) { float weit = m; nur.Add((Z("Fahrbahn wirft nur bis {0:0} m Schatten", weit), () => { var n = FindFirstObjectByType<BodenNetz>(); return n ? OhneSchatten(n.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && r.bounds.SqrDistance(kamera.transform.position) > weit * weit).Select(r => r.gameObject)) : null; })); }
+            teile = nur;
+        }
+        float voll = 0, vollGrafik = 0; int jeWieviel = nurSchatten ? 1 : 5; float dauer = nurSchatten ? 2.5f : 1.5f;
         zeilen.Add(Z("== Was ein Teil an der langsamsten Stelle kostet: Spiel steht bei {0:0} m, je Teil einmal weggelassen", b.s));
         var o = new List<(float ms, string text)>();
         foreach (var (name, weg) in teile)
         {
-            if (o.Count % 5 == 0) yield return Miss(1.5f, (a, g) => { voll = a; vollGrafik = g; }); // zwischendurch neu messen: Die Karte taktet mit der Wärme
+            if (o.Count % jeWieviel == 0) yield return Miss(dauer, (a, g) => { voll = a; vollGrafik = g; }); // zwischendurch neu messen: Die Karte taktet mit der Wärme
             var zurueck = weg();
             if (zurueck == null) continue;
             float ms = 0, grafik = 0;
-            yield return Miss(1.5f, (a, g) => { ms = a; grafik = g; });
+            yield return Miss(dauer, (a, g) => { ms = a; grafik = g; });
             zurueck();
             for (int i = 0; i < 5; i++) { yield return null; }
             o.Add((voll - ms, Z("{0:0.00} ms von {1:0.0} (Grafikkarte {2:0.00})  {3}", voll - ms, voll, vollGrafik - grafik, name)));

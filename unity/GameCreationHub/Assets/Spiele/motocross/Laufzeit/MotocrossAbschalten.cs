@@ -12,7 +12,7 @@ public partial class Motocross
 
     /// Namen für -ohne und -reihe, mit Komma getrennt:
     ///   Licht    schatten kontakt ssgi ssr ao nebel himmelslicht (Spiegelsonden) bloom verwischen (Bewegungsunschärfe) aufkleber
-    ///            s1024 s2048 (Schattenauflösung) k1 k2 k3 (Schattenstufen) w40 w60 w80 (Schattenreichweite) bodenschatten
+    ///            s1024 s2048 s4096 (Auflösung je Schattenstufe) k1 k2 k3 (Schattenstufen) w40 … w160 (Schattenreichweite) bodenschatten
     ///   Welt     gras natur boden kulisse publikum
     ///   Spiel    gegner (rechnen und zeigen) fahrer (Spieler samt Motorrad) staub anzeige ton rechnen (Spiel steht still)
     ///   Größe    prozent50 … prozent100 (gerechneter Anteil der Auflösung)
@@ -73,11 +73,17 @@ public partial class Motocross
                 case "nach": Bild(FrameSettingsField.Bloom); Bild(FrameSettingsField.FilmGrain); Bild(FrameSettingsField.Vignette); Bild(FrameSettingsField.ChromaticAberration); break;
                 case "verwischen": Bild(FrameSettingsField.MotionBlur); break;
                 case "aufkleber": Bild(FrameSettingsField.Decals); break;
-                case "s1024" or "s2048":
-                    Fuer<HDAdditionalLightData>(l => { l.SetShadowResolution(int.Parse(w[1..])); zurueck.Add(() => { if (l) l.SetShadowResolution(4096); }); });
+                case "s1024" or "s2048" or "s4096":
+                    Fuer<HDAdditionalLightData>(l => { int war = l.shadowResolution.@override; l.SetShadowResolution(int.Parse(w[1..])); zurueck.Add(() => { if (l) l.SetShadowResolution(war); }); });
                     break;
                 case "k1" or "k2" or "k3": Wert<HDShadowSettings>().cascadeShadowSplitCount.Override(w[1] - '0'); break;
-                case "w40" or "w60" or "w80": Wert<HDShadowSettings>().maxShadowDistance.Override(int.Parse(w[1..])); break;
+                case "w40" or "w60" or "w80" or "w90" or "w120" or "w160":
+                    // Die nahen Stufen behalten ihre Meter, nur die letzte wird kürzer
+                    var neu = Wert<HDShadowSettings>(); HDShadowSettings jetzt = null; float rang = float.MinValue;
+                    Fuer<Volume>(x => { if (x != v && x.isGlobal && x.sharedProfile && x.priority > rang && x.sharedProfile.TryGet<HDShadowSettings>(out var hs) && hs.maxShadowDistance.overrideState) { jetzt = hs; rang = x.priority; } }); float weit = int.Parse(w[1..]);
+                    if (jetzt) { float f = jetzt.maxShadowDistance.value / weit; neu.cascadeShadowSplit0.Override(Mathf.Min(.7f, jetzt.cascadeShadowSplit0.value * f)); neu.cascadeShadowSplit1.Override(Mathf.Min(.8f, jetzt.cascadeShadowSplit1.value * f)); neu.cascadeShadowSplit2.Override(Mathf.Min(.9f, jetzt.cascadeShadowSplit2.value * f)); }
+                    neu.maxShadowDistance.Override(weit);
+                    break;
                 case "bodenschatten": Boden(t => t.shadowCastingMode = ShadowCastingMode.Off, t => t.shadowCastingMode = ShadowCastingMode.On); break;
                 case "gras":
                     Fuer<Terrain>(t => { bool war = t.drawTreesAndFoliage; t.drawTreesAndFoliage = false; zurueck.Add(() => { if (t) t.drawTreesAndFoliage = war; }); });
