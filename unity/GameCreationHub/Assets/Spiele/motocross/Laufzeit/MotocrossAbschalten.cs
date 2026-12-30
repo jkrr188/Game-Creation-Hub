@@ -8,11 +8,12 @@ using UnityEngine.Rendering.HighDefinition;
 public partial class Motocross
 {
     /// Reihenfolge der Messreihe (-reihe ohne Liste)
-    const string REIHE = "schatten,kontakt,ssgi,ssr,ao,nebel,himmelslicht,bloom,verwischen,aufkleber,gras,natur,boden,kulisse,publikum,gegner,fahrer,staub,anzeige,ton,rechnen,prozent50";
+    const string REIHE = "schatten,schattentakt,kleinschatten,w60,kontakt,ssgi,ssr,ao,nebel,himmelslicht,bloom,verwischen,aufkleber,gras,natur,boden,kulisse,publikum,gegner,fahrer,staub,anzeige,ton,rechnen,prozent50";
 
     /// Namen für -ohne und -reihe, mit Komma getrennt:
     ///   Licht    schatten kontakt ssgi ssr ao nebel himmelslicht (Spiegelsonden) bloom verwischen (Bewegungsunschärfe) aufkleber
     ///            s1024 s2048 (Schattenauflösung) k1 k2 k3 (Schattenstufen) w40 w60 w80 (Schattenreichweite) bodenschatten
+    ///            schattentakt (ferne Stufen wieder in jedem Bild) kleinschatten (Pfosten, Steine, Fahrbahn werfen wieder bis zum Rand): beide kosten dann mehr
     ///   Welt     gras natur boden kulisse publikum
     ///   Spiel    gegner (rechnen und zeigen) fahrer (Spieler samt Motorrad) staub anzeige ton rechnen (Spiel steht still)
     ///   Größe    prozent50 … prozent100 (gerechneter Anteil der Auflösung)
@@ -76,6 +77,8 @@ public partial class Motocross
                 case "s1024" or "s2048":
                     Fuer<HDAdditionalLightData>(l => { l.SetShadowResolution(int.Parse(w[1..])); zurueck.Add(() => { if (l) l.SetShadowResolution(4096); }); });
                     break;
+                case "schattentakt": Schattentakt.An = false; zurueck.Add(() => Schattentakt.An = true); break;
+                case "kleinschatten": Schattenwurf.An = false; zurueck.Add(() => Schattenwurf.An = true); break;
                 case "k1" or "k2" or "k3": Wert<HDShadowSettings>().cascadeShadowSplitCount.Override(w[1] - '0'); break;
                 case "w40" or "w60" or "w80": Wert<HDShadowSettings>().maxShadowDistance.Override(int.Parse(w[1..])); break;
                 case "bodenschatten": Boden(t => t.shadowCastingMode = ShadowCastingMode.Off, t => t.shadowCastingMode = ShadowCastingMode.On); break;

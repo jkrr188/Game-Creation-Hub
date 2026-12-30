@@ -167,7 +167,7 @@ public partial class Motocross
             ("alle Schatten", () => { foreach (var l in licht) l.shadows = LightShadows.None; return () => { foreach (var l in licht) l.shadows = LightShadows.Soft; }; }),
             ("Schatten der Fahrbahn", () => { var n = FindFirstObjectByType<BodenNetz>(); return n ? OhneSchatten(new[] { n.gameObject }) : null; }),
             ("Schatten der Pflanzen", () => natur ? OhneSchatten(new[] { natur.gameObject }) : null),
-            ("Schattenweite 60 m", () => Aus("w60")), ("Schattenkarte 2048", () => Aus("s2048")),
+            ("Schattenweite 60 m", () => Aus("w60")), ("Schattentakt (ohne ihn, also mehr)", () => Aus("schattentakt")), ("Kleinschatten auch fern (also mehr)", () => Aus("kleinschatten")), ("Schattenkarte 2048", () => Aus("s2048")),
             ("Nebel mit Tiefe", () => Aus("nebel")), ("Umgebungslicht (SSGI)", () => Aus("gi")), ("Spiegelungen (SSR)", () => Aus("spiegel")), ("Kontaktschatten", () => Aus("kontakt")),
             ("Kontaktlicht (SSAO)", () => Aus("ao")), ("Nachbearbeitung (Bloom, Körnung, Rand)", () => Aus("nach")),
             ("alle Pflanzen und Felsen", () => natur ? Weg(new[] { natur.gameObject }) : null),
