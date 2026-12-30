@@ -139,7 +139,7 @@ static partial class Ablaeufe
         Bilder(3);
         Waehle("gipfel", 0);
         Tipp(Key.Escape, Key.G);
-        Pruef(Seite == Menue.Seite.Pause && !Buehne.Steht("Werkstatt"), "Im Rennen bleibt die Werkstatt zu");
+        Pruef(Seite == Menue.Seite.Pause && !Buehne.Steht("Werkstatt"), $"Im Rennen bleibt die Werkstatt zu ({Seite})");
 
         foreach (var info in Strecken.Szenen)
         {

@@ -50,6 +50,7 @@ static partial class Ablaeufe
     static void Waehle(string id, int stufe)
     {
         while (Seite != Menue.Seite.Start) Tipp(Key.Escape);
+        if (Kampf.Bedienung.MitMaus) Tipp(Key.UpArrow); // nach Klicks zeigt die erste Taste nur die Auswahl
         Tipp(Key.Enter);
         for (int i = 0; i < 6; i++) Tipp(Key.UpArrow);
         for (int i = 0; i < 3; i++) Tipp(Key.LeftArrow);

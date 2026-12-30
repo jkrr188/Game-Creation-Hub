@@ -21,7 +21,7 @@ static class Los
     {
         yield return ("Tabelle", .1f, Tabelle);
         yield return ("Freischaltung", .1f, Freischaltung);
-        yield return ("Werkstatt", .1f, Werkstatt);
+        yield return ("Tuning", .1f, Werkstatt);
         yield return ("Texte", .1f, Texte);
         foreach (var info in Strecken.Alle) yield return ("Bahn " + info.id, 1, () => { var T = Bahn(info.id); Zeiten(T); BahnFrei(T); Fotos(T); });
         yield return ("Bahn freeride", 7.5f, () => { var T = new Strecke("freeride"); BahnFrei(T); Fotos(T); });

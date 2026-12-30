@@ -41,7 +41,7 @@ namespace Mx
         {
             new()
             {
-                id = "wespe", name = "Wespe 125", art = "2-Takt, 125 cm³", motor = MotorArt.Zweitakt, hubraum = 125,
+                id = "wespe", name = "Wespe 125", art = "2-Takt, 125 ccm", motor = MotorArt.Zweitakt, hubraum = 125,
                 text = "Federleicht und giftig. Unten passiert wenig, dann schlägt die Kraft zu. Halte die Drehzahl hoch.",
                 farbe = "#f4c400", akzent = "#16181c", gabel = "#2a2d32", felge = "#17181b", rahmen = "#c3c6c9", schild = "#15171a", ziffer = "#f4c400",
                 spitze = .92f, leistung = .82f, gewicht = .80f, bremse = 1.1f, lenkung = 1.28f, grip = 1.09f, nicken = 1.3f, drehen = 1.5f, ansprechen = 1.7f, motorbremse = .3f, schwung = .35f, wheelie = .9f, heck = 1.1f, federweg = .88f, standfest = .95f,
@@ -49,7 +49,7 @@ namespace Mx
             },
             new()
             {
-                id = "luchs", name = "Luchs 250F", art = "4-Takt, 250 cm³", motor = MotorArt.Viertakt, hubraum = 250,
+                id = "luchs", name = "Luchs 250F", art = "4-Takt, 250 ccm", motor = MotorArt.Viertakt, hubraum = 250,
                 text = "Der Alleskönner. Lenkt willig ein, zieht sauber durch und verzeiht Fehler. Gut zum Lernen.",
                 farbe = "#0aa39c", akzent = "#f3f1ea", gabel = "#3a3f46", felge = "#17181b", rahmen = "#b9bbbd", schild = "#f0efe9", ziffer = "#101216",
                 spitze = .95f, leistung = .87f, gewicht = .91f, bremse = 1.04f, lenkung = 1.14f, grip = 1.06f, nicken = 1.12f, drehen = 1.18f, ansprechen = 1.1f, motorbremse = .8f, schwung = .8f, wheelie = .85f, heck = .65f, federweg = 1.1f, standfest = 1.35f,
@@ -57,13 +57,13 @@ namespace Mx
             },
             new()
             {
-                id = "donner", name = "Donner 450", art = "4-Takt, 450 cm³", motor = MotorArt.Viertakt, hubraum = 450,
+                id = "donner", name = "Donner 450", art = "4-Takt, 450 ccm", motor = MotorArt.Viertakt, hubraum = 450,
                 text = "Das Renngerät. Satter Druck aus jeder Kurve und kräftige Motorbremse. Alle Strecken sind darauf gebaut.",
                 farbe = "#1a4aac", akzent = "#f0a814", gabel = "#c08a2c", felge = "#17181b", rahmen = "#b9bbbd", schild = "#f0efe9", ziffer = "#101216", balken = new[] { .72f, .8f, .62f, .72f },
             },
             new()
             {
-                id = "furie", name = "Furie 500", art = "2-Takt, 500 cm³", motor = MotorArt.Zweitakt, hubraum = 500,
+                id = "furie", name = "Furie 500", art = "2-Takt, 500 ccm", motor = MotorArt.Zweitakt, hubraum = 500,
                 text = "Die Legende der Neunziger. Brutaler Schlag, das Heck will immer vorbei. Nur für ruhige Hände.",
                 farbe = "#ee1c74", akzent = "#25d0e6", gabel = "#d9dbdd", felge = "#c9973a", rahmen = "#ececea", schild = "#f0efe9", ziffer = "#ee1c74",
                 spitze = 1.14f, leistung = 1.32f, gewicht = 1.0f, bremse = .92f, lenkung = .88f, grip = .92f, nicken = .95f, drehen = .9f, ansprechen = 1.35f, motorbremse = .25f, schwung = .5f, wheelie = 1.35f, heck = 1.75f, federweg = .95f, standfest = .75f,
