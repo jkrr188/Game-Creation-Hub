@@ -42,6 +42,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.specularColor = .001;
     surfaceData.metallic = 0;
 #endif
+#ifdef MX_KARTE
+    surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
+    surfaceData.specularColor = .001;
+    surfaceData.metallic = 0;
+#endif
 }
 
 // ---------- Wind ----------
@@ -69,8 +74,11 @@ float MxHoehe(float2 ort)
 }
 AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)
 {
-    float zufall = input.uv2.x, zufall2 = frac(zufall * 57.31), art = input.uv2.y;
-    float3 wurzelRel = TransformObjectToWorld(float3(input.uv1.x, 0, input.uv1.y)), eckeRel = TransformObjectToWorld(input.positionOS);
+    // Jedes Feld benutzt dasselbe Netz: gespiegelt, gedreht und mit verschobenen Zufallszahlen, sonst stünde alle 8 m dasselbe Büschel
+    float feld = MxZufall(round(GetAbsolutePositionWS(TransformObjectToWorld(float3(0, 0, 0))).xz * 2)); float2 platz = input.uv1.xy;
+    platz *= float2(feld > .5 ? -1 : 1, frac(feld * 2) > .5 ? -1 : 1); if (frac(feld * 4) > .5) platz = platz.yx;
+    float zufall = frac(input.uv2.x + feld * 7.13), zufall2 = frac(zufall * 57.31), art = input.uv2.y;
+    float3 wurzelRel = TransformObjectToWorld(float3(platz.x, 0, platz.y)), eckeRel = TransformObjectToWorld(input.positionOS + float3(platz.x - input.uv1.x, 0, platz.y - input.uv1.y));
     float3 lokal = eckeRel - wurzelRel;
     float2 wurzel = GetAbsolutePositionWS(wurzelRel).xz, uv = (wurzel - _MxGrasFeld.xy) * _MxGrasFeld.z;
     float4 a = SAMPLE_TEXTURE2D_LOD(_MxGrasMaskeA, s_linear_clamp_sampler, uv, 0), b = SAMPLE_TEXTURE2D_LOD(_MxGrasMaskeB, s_linear_clamp_sampler, uv, 0);
@@ -108,7 +116,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float fleck = .5 + .25 * sin(wurzel.x * .083 + 1.3 * sin(wurzel.y * .061)) + .25 * sin(wurzel.y * .117 + 1.7 * sin(wurzel.x * .047));
     float3 ton = lerp(float3(.80, .96, .72), float3(1.20, 1.08, .84), saturate(fleck * .7 + zufall2 * .3)) * (.86 + .28 * zufall);
     float staub = b.b * _MxGrasStaub.a * (1 - .45 * saturate(lokal.y * 1.6));
-    int nr = min(5, (int)(art + .5)); if (liegt) { ton = lerp(1, ton, .5); staub = 0; } else ton *= MX_TON[nr]; ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); if (!liegt) ton = lerp(ton, _MxGrasTon.rgb / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne));
+    int nr = min(5, (int)(art + .5)); if (liegt) { ton = lerp(1, ton, .5); staub = 0; } else ton *= MX_TON[nr]; ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); if (!liegt) ton = lerp(ton, _MxGrasTon.rgb * lerp(float3(.90, .97, .90), float3(1.42, 1.14, .92), saturate(a.b * 1.2)) * (.88 + .24 * fleck) / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne));
     if (!liegt) ton *= lerp(lerp(.42, 1, saturate(ferne * 2.5)), 1, saturate(hoch * gross * 3.2)); // unten im Büschel ist es dunkel
     input.color = float4(ton, 1);
     return input;
@@ -134,14 +142,24 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     // Der Stamm neigt sich ab der Mitte ein wenig: 20 m Höhe etwa 25 cm in der Böe. Büsche geben im Verhältnis mehr nach
     float neigt = _MxWind.z * hoch * hoch / (9 + hoch) * .022 * (boe + .45 * sin(t * (.9 + .3 * zufall2) + w));
     rel.xz += _MxWind.xy * neigt;
-#if defined(_ALPHATEST_ON) && !defined(MX_FERN)
+#if defined(_ALPHATEST_ON) && !defined(MX_FERN) && !defined(MX_KARTE)
     // Zweige und Blätter zittern, außen mehr als am Stamm
     float aussen = saturate(length(rel.xz - fussRel.xz) * .5), p = dot(input.positionOS, float3(2.3, 1.7, 2.9)) + w;
     float3 zittern = float3(sin(t * 2.7 + p), .6 * sin(t * 3.3 + p * 1.3), cos(t * 2.3 + p));
     rel += zittern * (.022 * _MxWind.z * (.35 + .65 * boe) * aussen);
 #endif
+#ifdef MX_KARTE
+    // Bild 4 × 2: acht Ansichten im Abstand von 45 Grad. Die Fläche steht senkrecht und schaut immer zur Kamera, jeder Baum wechselt das Bild an einer etwas anderen Stelle
+    float3 zurKamera = normalize(float3(-fussRel.x, 0, -fussRel.z) + float3(1e-4, 0, 0)), blick = TransformWorldToObjectDir(zurKamera);
+    float2 gross = float2(length(TransformObjectToWorldDir(float3(1, 0, 0), false)), length(TransformObjectToWorldDir(float3(0, 1, 0), false)));
+    float ansicht = floor(atan2(blick.x, blick.z) / (.25 * PI) + .5 + .5 * (zufall2 - .5)); ansicht -= 8 * floor(ansicht / 8);
+    bool zweite = input.uv0.x > .4; // die gekreuzte Fläche braucht nur MotocrossLand
+    rel = fussRel + float3(-zurKamera.z, 0, zurKamera.x) * (zweite ? 0 : -input.positionOS.x * gross.x) + float3(0, zweite ? 0 : input.positionOS.y * gross.y, 0);
+    hoch = max(0, rel.y - fussRel.y); rel.xz += _MxWind.xy * (_MxWind.z * hoch * hoch / (9 + hoch) * .022 * (boe + .45 * sin(t * (.9 + .3 * zufall2) + w)));
+    input.uv0.xy += float2(fmod(ansicht, 4) * .25, ansicht > 3.5 ? -.5 : 0);
+#endif
     input.positionOS = TransformWorldToObject(rel);
-#ifdef MX_FERN
+#if defined(MX_FERN) || defined(MX_KARTE)
     // Die Karte bekommt das Licht eines runden Baums: links und rechts zur Seite, in der Mitte zum Betrachter, oben zum Himmel
     float2 schau = -normalize(fussRel.xz + 1e-4), seite = (rel.xz - fussRel.xz) / (1.2 + .12 * hoch);
     float3 rund = normalize(float3(seite * .9 + schau * .75, .45).xzy);
@@ -149,7 +167,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
 #elif defined(_ALPHATEST_ON)
     input.normalOS = TransformWorldToObjectNormal(MxZugewandt(TransformObjectToWorldNormal(input.normalOS), rel));
 #endif
-    float3 ton = lerp(float3(.80, .93, .82), float3(1.16, 1.07, .86), zufall) * (.84 + .32 * zufall2);
+    float3 ton = lerp(float3(.76, .90, .82), float3(1.22, 1.08, .82), zufall) * (.78 + .42 * zufall2);
     input.color = float4(_MxGrasHub.w > 0 ? ton : 1, 1);
     return input;
 }
