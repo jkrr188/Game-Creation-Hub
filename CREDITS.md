@@ -132,6 +132,7 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Himmel `belfast_sunset_puresky` (siehe oben) und Böden aus der Textur-Bibliothek `assets/library/` (CC0, Quellen oben)
 - Strecke, Startbogen, Motorklang: eigener Code, MIT. Banner, Banden und Schmutz in `Texturen/`: erzeugt mit `unity/werkzeuge/motocross-texturen.py` – CC0
 - `CCBY/fahrer.glb`, `Texturen/fahrer*`, `Texturen/gegner/*_fahrer.jpg`: erzeugt mit `unity/werkzeuge/motocross-fahrer/` – CC0. Körperform, Skelett und Gewichte aus MakeHuman (© Data Collection AB, Joel Palmius, Jonas Hauquier) – CC0 – https://github.com/makehumancommunity/makehuman (geändert: umgeformt, in Fahrhaltung gebracht); Kleidung, Stiefel, Handschuhe, Brille und Bilder eigene Arbeit
+- `Texturen/krume.png`: selbst gerechnet mit `unity/werkzeuge/staub/textur.py` – CC0.
 - `Texturen/plastik_kratzer.png`, `Texturen/schlamm_flecken.jpg`: gerechnet mit `unity/werkzeuge/motocross-fahrer/kacheln.py` – CC0
 - `Texturen/spur_*`, `Texturen/wipfel_*`: gerechnet mit `unity/werkzeuge/motocross-boden.py` aus den Poly-Haven-Böden `brown_mud_dry`, `farm_soil`, `aerial_mud_1` (alle CC0) – CC0
 
