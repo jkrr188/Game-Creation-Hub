@@ -85,7 +85,7 @@ public partial class Motocross
         garageDreh += ((auf ? .95f : .19f) - garageDreh) * (1 - Mathf.Exp(-dt * (auf ? 7 : 4)));
         klang.drehzahl = garageDreh;
         klang.gas = auf ? 1 : 0;
-        klang.tempo = klang.schlupf = klang.whip = klang.innen = 0;
+        klang.tempo = klang.schlupf = klang.whip = klang.innen = klang.federn = klang.rau = klang.hagel = 0;
         klang.boden = true;
         klang.schaltet = false;
         klang.laut = .42f * auspuffLaut * Mathf.Clamp01(3.4f - garageZeit);

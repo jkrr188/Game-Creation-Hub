@@ -122,6 +122,24 @@ static partial class Ablaeufe
         Tipp(Key.UpArrow, Key.Enter);
         Pruef(werkstatt && einst && Seite == Menue.Seite.Garage, $"Pause im freien Fahren: Werkstatt und Einstellungen, zurück steht die Auswahl, wo sie war ({werkstatt} {einst} {Seite})");
 
+        // Brillenrahmen und Spritzer gehören zur Ego-Sicht beim Fahren, nicht über Werkstatt und Hauptmenü
+        Buehne.Starte("-strecke", "heide");
+        if (!Feld<Kameramann>("kam").ego) Tipp(Key.C);
+        Bis(() => R.phase == Phase.Fahrt, 5);
+        Bilder(3);
+        bool faehrt = Feld<Dreck>("dreck").ego;
+        Tipp(Key.Escape);
+        Tipp(Key.DownArrow, Key.DownArrow, Key.Enter);
+        Bilder(3);
+        bool drueber = Seite != Menue.Seite.Garage || Feld<Dreck>("dreck").ego;
+        Tipp(Key.Escape);
+        Bilder(3);
+        Tipp(Key.Escape);
+        Bilder(3);
+        bool wieder = Feld<Dreck>("dreck").ego;
+        Tipp(Key.C);
+        Pruef(faehrt && !drueber && wieder, $"Brillenrahmen nur beim Fahren aus dem Helm, nicht über der Werkstatt ({faehrt} {!drueber} {wieder})");
+
         // „Taste drücken“ darf nicht hängen bleiben: weder beim Wechsel des Reiters mit der Maus noch ohne Tastatur
         Buehne.Starte();
         Bilder(3);

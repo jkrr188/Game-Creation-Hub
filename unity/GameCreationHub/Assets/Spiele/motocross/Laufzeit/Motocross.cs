@@ -563,6 +563,7 @@ public partial class Motocross : MonoBehaviour
         if (garage) ZeigeGarage(dt);
         else if (imMenue) ZeichneMenue(dt);
         ZeigeWerkstattlicht(garage || imMenue, dt);
+        if ((garage || imMenue) && dreck) dreck.ego = false; // sonst liegen Brillenrahmen und Spritzer über Menü und Werkstatt
         if (garage || imMenue) return;
         if (halt) { UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0); ZeigeNeu(); return; }
         neuZeigen = false; // beim Fahren baut sich das Bild ohnehin neu auf, die nächste Pause soll nicht springen
