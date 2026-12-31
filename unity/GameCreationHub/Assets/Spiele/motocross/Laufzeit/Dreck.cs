@@ -171,6 +171,7 @@ public class Dreck : MonoBehaviour
     void Bereit(Strecke T, Relief relief)
     {
         if (wurf != null) return;
+        useGUILayout = false; // die Spritzer auf der Brille rechnen ihre Orte selbst: spart je Bild einen OnGUI-Durchgang
         wurf = new Erdwurf(T.Sicht, relief == null ? null : (x, z) => T.Sicht(x, z) + relief.Hoehe(x, z));
         var spiel = FindAnyObjectByType<Motocross>();
         rad = spiel ? spiel.rad : null;

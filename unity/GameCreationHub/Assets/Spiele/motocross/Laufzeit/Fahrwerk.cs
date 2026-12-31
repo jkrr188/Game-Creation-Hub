@@ -367,7 +367,7 @@ public class Bot
     public Steuer Denk()
     {
         var T = b.T; if (T.frei) { Finde(); if (hier < 0) return new Steuer { gas = .5f }; } float bs = T.frei ? T.pts[hier].s : b.s, vor = T.Vor(bs, (linie?.stil == 'E' ? 3 : grob ? 7 : 9) + b.tempo * .25f); var p = T.Ort(vor, 0, out _); float d = Mathf.Atan2(p.x - b.x, p.z - b.z) - b.yaw; d = Mathf.Atan2(Mathf.Sin(d), Mathf.Cos(d));
-        bool rampe = T.teile.Exists(f => f.max > 0 && bs >= f.s - 1 && bs <= f.s + f.rampe); int i = T.frei ? hier : T.nah[T.Zelle(b.x, b.z)]; float zu = b.tempo - T.tempo[Mathf.Max(0, i)] * fehler; float g = rampe ? 1 : zu > 1.5f ? -Mathf.Clamp(zu * .3f, .3f, 1) : zu > 0 ? .4f : 1; if (!b.boden) g = 0;
+        bool rampe = false; foreach (var f in T.teile) if (f.max > 0 && bs >= f.s - 1 && bs <= f.s + f.rampe) { rampe = true; break; } int i = T.frei ? hier : T.nah[T.Zelle(b.x, b.z)]; float zu = b.tempo - T.tempo[Mathf.Max(0, i)] * fehler; float g = rampe ? 1 : zu > 1.5f ? -Mathf.Clamp(zu * .3f, .3f, 1) : zu > 0 ? .4f : 1; if (!b.boden) g = 0;
         if (vollgas > 0) { int j = Mathf.Max(0, i); zu = b.tempo - T.ecken[j] * vollgas; g = rampe || !b.boden || zu < 0 ? 1 : zu > 1 ? -1 : 0; }
         var e = new Steuer { gas = g, lenken = b.boden ? Mathf.Clamp(d * 2.2f, -1, 1) : 0 }; if (!grob) return e;
         tasteT -= Fahrwerk.DT; if (tasteT <= 0) { tasteT = .22f; druck = Mathf.Abs(d) < .04f ? 0 : Mathf.Clamp(Mathf.Abs(d) * 2.4f + .06f * (float)r.NextDouble(), .15f, 1) * .22f; taste = Mathf.Sign(d); } druck -= Fahrwerk.DT; e.lenken = b.boden && druck > 0 ? taste : 0; e.gas = g > .5f ? 1 : g < 0 ? -1 : 0; lag.Enqueue(e); return lag.Count > 12 ? lag.Dequeue() : new Steuer { gas = 1 };
