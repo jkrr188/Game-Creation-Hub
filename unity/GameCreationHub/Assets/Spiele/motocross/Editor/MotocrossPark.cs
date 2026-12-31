@@ -18,7 +18,7 @@ public static partial class MotocrossPark
     public static MotocrossOrt.Lage[] Boden()
     {
         static MotocrossOrt.Lage L(string name, float kachel, Color ton, float glatt, float relief) => new() { name = name, satz = MotocrossNatur.Boden(name), kachel = kachel, ton = ton, glatt = glatt, relief = relief };
-        return new[] { L("wiese", 3.7f, new(.42f, .65f, .38f), .25f, 1.3f), L("lehm_locker", 1.7f, MotocrossBoden.Lose("freeride"), .30f, 1.6f), L("lehm_fest", 2.6f, new(.92f, .78f, .63f), .3f, 1.5f), L("waldboden_nadeln", 2.9f, new(.37f, .43f, .35f), .25f, 1.3f) };
+        return new[] { L("wiese", 3.7f, new(.42f, .65f, .38f), .25f, 1.3f), L("lehm_locker", 1.7f, MotocrossBoden.Lose("freeride"), .30f, 1.6f), L("lehm_fest", 2.6f, new(.92f, .78f, .63f), .3f, 1.5f), L("waldboden_nadeln", 2.9f, new(.39f, .54f, .36f), .25f, 1.3f) };
     }
 
     // Vom Gipfel sieht man über den ganzen Park: Bäume verschwinden nie, werden aber früh einfacher

@@ -295,7 +295,7 @@ public class Bewuchs
         float N(float w, int s) => Rausch(x * w, z * w, s); float mittel = N(.13f, 62), gross = N(.037f, 63), narbe = N(.055f, 72) * .6f + N(.17f, 73) * .4f;
         float trocken = Weich(.42f, .70f, N(.0125f, 64) * .6f + gross * .25f + mittel * .15f), feucht = Weich(.46f, .74f, N(.019f, 67) * .6f + mittel * .4f) * (1 - trocken); // dieselben Kuppen und Mulden wie in Graskarte.cs
         float Horst(float da, float korn) => Mathf.Clamp01((da - korn) * 2.2f + .5f); float k1 = Mathf.Clamp01((N(.95f, 81) * .6f + N(.43f, 82) * .4f - .5f) * 2.1f + .5f), k2 = Mathf.Clamp01((N(.80f, 83) * .6f + N(.37f, 84) * .4f - .5f) * 2.1f + .5f);
-        float gelb = .62f * Horst(.10f + .46f * trocken + .34f * Weich(.36f, .66f, 1 - narbe), k1), satt = .46f * Horst(.02f + .42f * feucht + .36f * Weich(.40f, .68f, narbe), k2) * (1 - gelb);
+        float gelb = .60f * Horst(.12f + .38f * trocken + .34f * Weich(.36f, .66f, 1 - narbe), k1), satt = .44f * Horst(-.02f + .38f * feucht + .34f * Weich(.40f, .68f, narbe), k2) * (1 - gelb);
         float spur = .85f * Fahrspur(x, z) * Mathf.Clamp01(.45f + 1.1f * mittel), rest = 1 - spur; return new(gelb * rest, satt * rest, spur);
     }
     /// Unter Gerät, Hütten, Stegen und Schuttkegeln wächst und liegt nichts

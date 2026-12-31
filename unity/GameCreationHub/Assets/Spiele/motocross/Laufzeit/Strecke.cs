@@ -568,10 +568,10 @@ public class Strecke
         H = new float[feld, feld]; F = new float[feld, feld]; lat = new float[feld * feld]; erde = new float[feld * feld]; nah = new int[feld * feld];
         Parallel.For(0, feld, iz =>
         {
-            float[] rand = new float[Z], dazu = new float[Z], wellen = new float[Z]; var ganz = new bool[Z]; // ganz = bleibt auch neben anderen Linien in voller Höhe: die Startrampe
+            float[] rand = new float[Z], dazu = new float[Z], wellen = new float[Z], da = new float[Z]; var ganz = new bool[Z]; // ganz = bleibt auch neben anderen Linien in voller Höhe: die Startrampe
             for (int ix = 0; ix < feld; ix++)
             {
-                int c = iz * feld + ix, zahl = 0, ni = -1; float X = ix * RASTER + x0, Y = iz * RASTER + z0, amb = kern.Grund(X, Y), huegel = kern.Huegel(X, Y), rest = 1, sw = 0, sh = 0, lo = 999, lo2 = 999, e = kern.Blank(X, Y), spr = 0, weg = 1, fern = Gipfelfern(X, Y), schmal = Mathf.Lerp(.3f, 1, fern);
+                int c = iz * feld + ix, zahl = 0, ni = -1, wer = 0; float X = ix * RASTER + x0, Y = iz * RASTER + z0, amb = kern.Grund(X, Y), huegel = kern.Huegel(X, Y), rest = 1, sw = 0, sh = 0, lo = 999, lo2 = 999, e = kern.Blank(X, Y), spr = 0, weg = 1, fern = Gipfelfern(X, Y), schmal = Mathf.Lerp(.3f, 1, fern);
                 for (int z = 0; z < Z; z++)
                 {
                     int a = ix - kx[z], b = iz - kz[z]; if (a < 0 || b < 0 || a >= kb[z] || b >= kh[z]) continue; var l = linien[z]; float ad = Mathf.Sqrt(weite[z][b * kb[z] + a]) * RASTER, saum = l.Saum, m = ad - l.Breite - mehr[punkt[z][b * kb[z] + a]]; if (m >= saum) continue; weg = Mathf.Min(weg, Weich(.25f * saum, saum - .5f, m));
@@ -579,9 +579,14 @@ public class Strecke
                     float l2 = (X - pts[i2].x) * si[i2] + (Y - pts[i2].z) * co[i2], u = i2 == i || Mathf.Abs(laengs - l2) < .05f ? 0 : Mathf.Clamp01(laengs / (laengs - l2)), s = p.s + Mathf.Sign(laengs) * u * DS, ne = Mathf.Lerp(neig[i], neig[i2], u);
                     var f = hind[i] ?? hind[i2]; float fh = f == null || s < f.s || s >= f.ende ? 0 : Hoehe(f, s - f.s, q), h = Mathf.Lerp(grund[i], grund[i2], u) + ne * Mathf.Clamp(q, -l.Breite, l.Breite), fs = fh * (1 - Weich(-.2f, Mathf.Min(1.4f + fh * .85f, saum), m)), w = 1 - Weich(0, saum, m);
                     float lippe = Mathf.Abs(ne) * steilrand * Weich(l.Breite - Mathf.Min(WALL_INNEN, .7f * l.Breite), l.Breite + WALL_AUSSEN, Mathf.Sign(ne) * q) * (1 - Weich(Mathf.Min(1.6f, .3f * saum), Mathf.Min(8, saum), m));
-                    rand[zahl] = m; ganz[zahl] = f != null && f.art == "deck"; dazu[zahl] = lippe + fs; wellen[zahl] = f != null && f.art != "sprung" ? fs * f.schluck : 0; zahl++; rest *= 1 - w; sw += w * w; sh += w * w * h; if (m < lo) { lo2 = lo; lo = m; ni = i; } else lo2 = Mathf.Min(lo2, m); e = Mathf.Max(e, Mathf.Max(1 - Weich(0, l.stil == 'E' ? .5f : (l.stil == 'N' ? 1.6f : 2.5f) * schmal, m), Mathf.Clamp01(fs / .4f)));
+                    rand[zahl] = m; ganz[zahl] = f != null && f.art == "deck"; dazu[zahl] = lippe + fs; wellen[zahl] = f != null && f.art != "sprung" ? fs * f.schluck : 0; zahl++; rest *= 1 - w; sw += w * w; sh += w * w * h; da[zahl - 1] = 1 - Weich(.45f * saum, .9f * saum, m); if (m < lo) { lo2 = lo; lo = m; ni = i; wer = zahl - 1; } else lo2 = Mathf.Min(lo2, m); e = Mathf.Max(e, Mathf.Max(1 - Weich(0, l.stil == 'E' ? .5f : (l.stil == 'N' ? 1.6f : 2.5f) * schmal, m), Mathf.Clamp01(fs / .4f)));
                 }
-                if (lo2 < 30) { lo -= Trichter(lo, lo2, X, Y, fern); e = Mathf.Max(e, 1 - Weich(0, 2 * schmal, lo)); }
+                if (lo2 < 30)
+                {   // Am Ende ihres Saums verschwindet eine Linie aus der Rechnung. Bis dahin muss der Trichter ausgelaufen sein, sonst reißt die Fahrbahn mitten im Weg ab
+                    float trichter = 0;
+                    for (int j = 0; j < zahl; j++) if (j != wer && da[j] > 0) trichter = Mathf.Max(trichter, Trichter(lo, rand[j], X, Y, fern) * da[wer] * da[j]);
+                    lo -= trichter;
+                    e = Mathf.Max(e, 1 - Weich(0, 2 * schmal, lo)); }
                 float y = sw > 0 ? amb * rest + (1 - rest) * sh / sw : amb, schluck = 0; if (zahl > 0) e = Mathf.Max(e, Mathf.Clamp01((y - amb - .6f) / 1.5f) * (1 - Weich(5, 11, lo)));
                 for (int j = 0; j < zahl; j++) { float platz = 1; for (int o = 0; o < zahl; o++) if (o != j && !ganz[j]) platz *= Weich(.5f, 6, rand[o]); spr += dazu[j] * platz; schluck += wellen[j] * platz; } // Anlieger und Sprünge hören dort auf, wo eine andere Linie kreuzt
                 H[iz, ix] = y + spr + huegel * weg; F[iz, ix] = H[iz, ix] - schluck; nah[c] = ni; lat[c] = ni < 0 ? 999 : lo + W; erde[c] = e;
