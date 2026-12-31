@@ -192,18 +192,31 @@ public static class MotocrossGras
             var z = new Mesh { name = $"Wald {name}", indexFormat = IndexFormat.UInt16 }; z.SetVertices(o.v); z.SetNormals(o.n); z.SetTangents(o.t); z.SetUVs(0, o.u); z.SetUVs(1, o.wurzel); z.SetUVs(2, o.wer); z.SetUVs(3, o.weit); z.SetTriangles(o.d, 0); z.bounds = new Bounds(Vector3.zero, new(Gras.KLEIN + 2, 40, Gras.KLEIN + 2)); z.RecalculateUVDistributionMetrics();
             yield return new Gras.Schicht { stoff = Windig(stoff, "MX_GRAS"), netz = MotocrossBau.Lege(z), art = (int)art, kante = Gras.KLEIN, von = 0, bis = bis * STREUT };
         }
-        return Lage("Matten", Graskarte.Art.Streu, new[] { Matte(0, .5f, .72f, .03f), Matte(0, .5f, .92f, .04f), Matte(.5f, .5f, .70f, .03f) }, MATTEN, 42, 1700)
+        return Lage("Matten", Graskarte.Art.Streu, new[] { Matte(0, .5f, .40f, .025f), Matte(0, .5f, .52f, .03f), Matte(.5f, .5f, .36f, .025f) }, MATTEN, 30, 1700)
             .Concat(Lage("Zapfen", Graskarte.Art.Streu, new[] { Rohr(.10f, .012f, .021f, 5, new(0, .25f), false), Rohr(.085f, .012f, .019f, 5, new(0, .25f), false), Rohr(.42f, .007f, .008f, 3, new(.25f, .25f), true), Rohr(.70f, .010f, .011f, 3, new(.25f, .25f), true) }, ZAPFEN, 13, 1720))
-            .Concat(Lage("Moos", Graskarte.Art.Moos, new[] { Polster(.30f, .15f, 1), Polster(.42f, .19f, 2), Polster(.21f, .11f, 3) }, POLSTER, 30, 1740));
+            .Concat(Lage("Moos", Graskarte.Art.Moos, new[] { Polster(.30f, .15f, 1), Polster(.42f, .19f, 2), Polster(.21f, .11f, 3) }, POLSTER, 30, 1740)).Concat(Unterholz(Unterwuchs.Nah(), "nah")).Concat(Unterholz(Unterwuchs.Fern(), "fern"));
     }
-    const float MATTEN = 1.7f, ZAPFEN = 2.2f, POLSTER = .6f; // je Quadratmeter, wo der Wald am dichtesten ist
+    const float MATTEN = 4.0f, ZAPFEN = 2.2f, POLSTER = .6f; // je Quadratmeter, wo der Wald am dichtesten ist
+
+    /// Heidelbeeren, Sämlinge, Klee, Steine, Pilze und Äste (Laufzeit/Unterwuchs.cs): alles in einem Netz mit einem Bild, damit es nur ein Zeichenaufruf ist
+    static IEnumerable<Gras.Schicht> Unterholz(Unterwuchs.Sorte[] sorten, string name)
+    {
+        var stoff = Stoffe.Gibt("unterwuchs") ? Stoffe.Hol("unterwuchs") : Stoffe.Blatt("unterwuchs", Stoffe.Modell(MotocrossBau.Spiel + "/Material/Modelle/unterwuchs/textures/unterwuchs", "1k", blatt: true), Color.white, .25f); var o = new Sammler(); float von = sorten.Min(s => s.von), bis = sorten.Max(s => s.bis);
+        foreach (var s in sorten)
+        {
+            var formen = s.formen.Select(f => { var m = new Mesh { vertices = f.v.ToArray(), normals = f.n.ToArray(), uv = f.u.ToArray(), triangles = f.d.ToArray() }; m.RecalculateTangents(); var q = new Teil { v = m.vertices, n = m.normals, t = m.tangents, u = m.uv, d = m.triangles, m = stoff }; Object.DestroyImmediate(m); return q; }).ToArray();
+            foreach (var b in Streu(Gras.KLEIN, s.jeQm, formen.Length, 1800 + s.saat)) { var q = b; q.kippX = q.kippZ = 0; Setze(o, formen[b.form], q, 1, s.marke, s.von > 0 ? Grenze(s.von, b.z1) : 0, Grenze(s.bis, s.von > 0 ? b.z2 : b.z1)); }
+        }
+        var z = new Mesh { name = $"Wald Unterwuchs {name}", indexFormat = o.v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; z.SetVertices(o.v); z.SetNormals(o.n); z.SetTangents(o.t); z.SetUVs(0, o.u); z.SetUVs(1, o.wurzel); z.SetUVs(2, o.wer); z.SetUVs(3, o.weit); z.SetTriangles(o.d, 0); z.bounds = new Bounds(Vector3.zero, new(Gras.KLEIN + 2, 40, Gras.KLEIN + 2)); z.RecalculateUVDistributionMetrics();
+        yield return new Gras.Schicht { stoff = Windig(stoff, "MX_GRAS"), netz = MotocrossBau.Lege(z), art = (int)Graskarte.Art.Moos, kante = Gras.KLEIN, von = von * .8f, bis = bis * STREUT };
+    }
 
     /// Nach den Vorlagen aufrufen, solange HubSzenenBau noch offen ist. offen wie in Graskarte
     public static void Baue(Natur natur, Strecke T, Bewuchs plan, System.Func<float, float, float> offen, TerrainLayer[] grund)
     {
         if (!Geht) return; var uhr = System.Diagnostics.Stopwatch.StartNew(); var g = natur.gameObject.AddComponent<Gras>(); var karte = new Graskarte(T, plan, offen); string datei = MotocrossBau.Aus + "/Gras.asset"; bool da = false;
         int f = T.feld; float lo = 1e9f, hi = -1e9f; var boden = Boden(T); foreach (float h in boden) { lo = Mathf.Min(lo, h); hi = Mathf.Max(hi, h); } hi = Mathf.Max(hi, lo + 1); var hoch = new ushort[f * f]; for (int k = 0; k < hoch.Length; k++) hoch[k] = (ushort)Mathf.RoundToInt((boden[k] - lo) / (hi - lo) * 65535);
-        var th = Bild("Grashöhe", f, TextureFormat.R16); th.SetPixelData(hoch, 0); th.Apply(false); var ta = Bild("Gras A", karte.n, TextureFormat.RGBA32); ta.SetPixels32(karte.a); ta.Apply(false); var tb = Bild("Gras B", karte.n, TextureFormat.RGBA32); tb.SetPixels32(karte.b); tb.Apply(false); var tc = Bild("Gras C", karte.n, TextureFormat.RG16); tc.SetPixelData(karte.c, 0); tc.Apply(false);
+        var th = Bild("Grashöhe", f, TextureFormat.R16); th.SetPixelData(hoch, 0); th.Apply(false); var ta = Bild("Gras A", karte.n, TextureFormat.RGBA32); ta.SetPixels32(karte.a); ta.Apply(false); var tb = Bild("Gras B", karte.n, TextureFormat.RGBA32); tb.SetPixels32(karte.b); tb.Apply(false); var tc = Bild("Gras C", karte.n, TextureFormat.RGBA32); tc.SetPixelData(karte.c, 0); tc.Apply(false);
         g.hoehe = Merke(th, datei, ref da); g.maskeA = Merke(ta, datei, ref da); g.maskeB = Merke(tb, datei, ref da); g.maskeC = Merke(tc, datei, ref da); foreach (var t in new[] { th, ta, tb, tc }) Sperre(t); g.feld = new(T.x0, T.z0, T.weit, f); g.hub = new(lo, hi - lo); (g.zahl, g.waechst, g.unten, g.oben) = karte.Felder(T, Gras.KLEIN);
         // Die Ferne läuft in die Farbe der ersten Bodenschicht (Wiese, Moos), der Staub hat die der zweiten (lose Erde)
         if (grund is { Length: > 1 }) { g.fern = Mittel(grund[0]); g.staub = Mittel(grund[1]); g.staub.a = T.vorlage.kern is Waldkern ? .75f : .65f; } else if (T.vorlage.kern is Grubenkern) { g.staub = new(.42f, .19f, .10f, .75f); g.fern = AssetDatabase.LoadAssetAtPath<TerrainLayer>(MotocrossBau.Aus + "/grund.terrainlayer") is { } roter ? FernTrocken(Mittel(roter)) : new(.12f, .07f, .05f); }

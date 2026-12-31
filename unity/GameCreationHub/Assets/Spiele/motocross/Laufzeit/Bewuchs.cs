@@ -307,6 +307,8 @@ public class Bewuchs
         k.AddRange(Kulissenplan.Schuttkegel(T).Select(v => (v.x, v.z, r: v.w * .85f)));
         alle.RemoveAll(p => p.art != Art.Felswand && k.Any(q => (q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z) < (q.r + Halbmesser(p)) * (q.r + Halbmesser(p))));
     }
+    /// Bruchholz liegt in Haufen von fünf bis zehn Metern, dazwischen ist der Boden frei. Im Mittel .5
+    static float Nest(float x, float z) => Weich(.42f, .58f, Rausch(x * .085f, z * .085f, 76));
     void Heide()
     {
         Streue(1, 5.2f, AUSSEN, (x, z, frei, i, j) =>
@@ -324,7 +326,7 @@ public class Bewuchs
         Streue(4, 26, 0, (x, z, frei, i, j) => { float w = Wald(x, z); if (frei < FREI || Zahl(i, j, 41) > .5f * w) return null; bool st = Zahl(i, j, 42) < .4f; return new Pflanze { art = st ? Art.Stamm : Art.Stumpf, groesse = (st ? .9f : .45f) + .4f * Zahl(i, j, 43) }; });
         // Waldrand: Büsche und Jungfichten vor den Stämmen, Äste und Wurzelteller am Boden. Büsche und Äste geben nach
         Streue(5, 4.4f, 0, (x, z, frei, i, j) => { if (frei < 6 || ImLager(x, z)) return null; float w = Wald(x, z), saum = Weich(.03f, .2f, w) * (1 - Weich(.5f, .9f, w)); if (Zahl(i, j, 151) > .010f + .10f * Weich(.58f, .70f, Rausch(x * .02f, z * .02f, 15)) + .34f * saum) return null; return new Pflanze { art = Art.Busch, form = (int)(Zahl(i, j, 152) * 6), groesse = .5f + .6f * Zahl(i, j, 153) }; });
-        Streue(9, 5, 0, (x, z, frei, i, j) => frei < 3 || ImLager(x, z) || Zahl(i, j, 181) > .30f * Wald(x, z) ? null : new Pflanze { art = Art.Ast, form = (int)(Zahl(i, j, 182) * 3), groesse = .8f + .7f * Zahl(i, j, 183) });
+        Streue(9, 5, 0, (x, z, frei, i, j) => frei < 3 || ImLager(x, z) || Zahl(i, j, 181) > .60f * Nest(x, z) * Wald(x, z) ? null : new Pflanze { art = Art.Ast, form = (int)(Zahl(i, j, 182) * 3), groesse = .8f + .7f * Zahl(i, j, 183) });
         Streue(7, 19, 0, (x, z, frei, i, j) => frei < FREI || ImLager(x, z) || Zahl(i, j, 171) > .28f * Wald(x, z) ? null : new Pflanze { art = Art.Wurzel, groesse = .5f + .35f * Zahl(i, j, 172) });
     }
     // ---------- Freeride-Park ----------
@@ -365,7 +367,7 @@ public class Bewuchs
         Streue(13, 3.2f, 0, (x, z, frei, i, j) => { if (frei < 8.5f || Zahl(i, j, 241) > .42f * Zu(Szene.Felsnest, x, z) || g.Gesperrt(x, z)) return null; float k = Zahl(i, j, 243); return new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 242) * 13), groesse = .26f + 1.25f * k * k * k }; });
         // Hecken: dicht, unten Laub, darüber einzelne Jungfichten. Dazu Äste und Wurzelteller am Boden der Waldstücke
         Streue(14, 2.1f, 0, (x, z, frei, i, j) => { if (frei < 6 || Zahl(i, j, 251) > .62f * Zu(Szene.Hecke, x, z) + .10f * Zu(Szene.Felsnest, x, z) || g.Blank(x, z) > .1f) return null; float v = Zahl(i, j, 252); return new Pflanze { art = Art.Busch, form = v < .12f ? 4 : v < .2f ? 5 : v < .55f && frei > 8 ? v < .38f ? 6 : 7 : (int)(v * 3.99f), groesse = .55f + .55f * Zahl(i, j, 253) }; });
-        Streue(15, 5, 0, (x, z, frei, i, j) => { if (frei < 3 || Zahl(i, j, 261) > .32f * Wald(x, z) || Trail(x, z) > 0 || g.Blank(x, z) > .2f) return null; return new Pflanze { art = Art.Ast, form = (int)(Zahl(i, j, 262) * 3), groesse = .7f + .7f * Zahl(i, j, 263) }; });
+        Streue(15, 5, 0, (x, z, frei, i, j) => { if (frei < 3 || Zahl(i, j, 261) > .62f * Nest(x, z) * Wald(x, z) || Trail(x, z) > 0 || g.Blank(x, z) > .2f) return null; return new Pflanze { art = Art.Ast, form = (int)(Zahl(i, j, 262) * 3), groesse = .7f + .7f * Zahl(i, j, 263) }; });
         // Büsche am Waldrand und in Hecken: Sie geben nach, man darf hindurch
         Streue(5, 4.6f, 0, (x, z, frei, i, j) => { float w = Wald(x, z), saum = Weich(.04f, .25f, w) * (1 - Weich(.45f, .85f, w)); return frei < 5 || Zahl(i, j, 151) > .010f + .20f * Weich(.56f, .68f, Rausch(x * .02f, z * .02f, 15)) * Weich(.40f, .60f, Rausch(x * .11f, z * .11f, 16)) + .55f * saum || g.Blank(x, z) > .1f ? null : new Pflanze { art = Art.Busch, form = (int)(Zahl(i, j, 152) * (frei > 8 ? 8 : 6)), groesse = .55f + .6f * Zahl(i, j, 153) }; });
         // Weite Wiesen waren aus der Ferne glatte Kuppen: Buschgruppen und junge Fichten in losen Haufen, dichter zum Wald hin
@@ -475,7 +477,7 @@ public class Bewuchs
         Streue(5, 3.4f, 0, (x, z, frei, i, j) => { if (frei < 6.5f || frei > 16 || ImLager(x, z) || Zahl(i, j, 151) > .10f + .5f * Weich(.45f, .62f, Rausch(x * .07f, z * .07f, 15))) return null; return new Pflanze { art = Art.Busch, form = (int)(Zahl(i, j, 152) * 2), groesse = .30f + .32f * Zahl(i, j, 153) }; });
         Streue(6, 2.6f, 0, (x, z, frei, i, j) => frei < 4 || frei > 26 || ImLager(x, z) || Zahl(i, j, 161) > .55f * Weich(.55f, .70f, Rausch(x * .06f, z * .06f, 16)) ? null : new Pflanze { art = Art.Nessel, form = (int)(Zahl(i, j, 162) * 2), groesse = .8f + .6f * Zahl(i, j, 163) });
         Streue(7, 13, 0, (x, z, frei, i, j) => frei < 7 || ImLager(x, z) || Zahl(i, j, 171) > .30f ? null : new Pflanze { art = Art.Wurzel, groesse = .55f + .35f * Zahl(i, j, 172) });
-        Streue(9, 5, 0, (x, z, frei, i, j) => frei < 3 || frei > 30 || ImLager(x, z) || Zahl(i, j, 181) > .35f ? null : new Pflanze { art = Art.Ast, form = (int)(Zahl(i, j, 182) * 3), groesse = .8f + .7f * Zahl(i, j, 183) });
+        Streue(9, 5, 0, (x, z, frei, i, j) => frei < 3 || frei > 30 || ImLager(x, z) || Zahl(i, j, 181) > .70f * Nest(x, z) ? null : new Pflanze { art = Art.Ast, form = (int)(Zahl(i, j, 182) * 3), groesse = .8f + .7f * Zahl(i, j, 183) });
     }
 
     /// Pfützen im Waldkessel: in jedem Wellental, innen in den Kurven und verstreut auf den Geraden. x, y, z = Mitte, w = Breite in Metern

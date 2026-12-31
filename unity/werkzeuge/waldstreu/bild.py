@@ -38,7 +38,7 @@ zap=np.stack([46+66*sch,32+44*sch,22+26*sch],2)
 ri=Image.open(R).convert('RGB').resize((M,M)); ra=np.asarray(ri).astype(float)
 zwe=ra[:M//2,:M//2]*np.array([.82,.80,.78])
 moosr=rausch(M,2.2,6,16); def_=None
-fein=G(np.random.default_rng(7).normal(size=(M,M)),1.1,mode='wrap'); fein/=fein.std(); mo=np.clip(.44+.26*moosr+.17*fein,0,1)[...,None]; moos=np.array([25,31,12])*(1-mo)+np.array([126,131,56])*mo
+fein=G(np.random.default_rng(7).normal(size=(M,M)),1.1,mode='wrap'); fein/=fein.std(); mo=np.clip(.44+.26*moosr+.17*fein,0,1)[...,None]; moos=np.array([20,27,11])*(1-mo)+np.array([92,106,44])*mo
 w=ra[:M//2,:].copy(); t=(np.arange(M//2)/(M/2))[:,None]; k=np.clip((t-.45+.14*rausch(M,10,24)[:M//2])/.22,0,1)[...,None]; w=w*(1-k)+moos[:M//2]*k
 q=np.zeros((M,M,3)); q[:M//2,:M//2]=zap; q[:M//2,M//2:]=zwe; q[M//2:]=w
 hq=np.zeros((M,M)); hq[:M//2,:M//2]=sch*200; hq[:M//2,M//2:]=zwe.mean(2); hq[M//2:]=w.mean(2)*1.2
@@ -54,7 +54,7 @@ for i,(b,h) in enumerate(zip(teile,hoehen)):
         gw=G(al,s); gf=np.dstack([G(voll[...,c]*1.0,s) for c in range(3)])/np.maximum(gw,1e-4)[...,None]; leer_=al<.5; b[leer_&(gw>.01),:3]=gf[leer_&(gw>.01)] if s==3 else b[leer_&(gw>.01),:3]
     mit=(voll.sum((0,1))/al.sum()); g=G(al,3)[...,None]; b[...,:3]=np.where(al[...,None]>.5,b[...,:3],np.where(g>.02,b[...,:3],mit))
     F[y:y+N,x:x+N]=np.asarray(Image.fromarray(b.clip(0,255).astype('u1')).resize((N,N),Image.BOX)); H[y:y+N,x:x+N]=np.asarray(h.resize((N,N),Image.BOX))
-F[:N,:,:3]*=np.array([1.0,1.10,1.28]); F[N:N+N//2,:N,:3]*=np.array([1,1.08,1.2]); F[N:,N:,:3]*=np.array([1,1.02,1.35]); F[N+N//2:,:N,:3]*=np.array([1,1.0,1.1])
+F[:N,:,:3]*=np.array([.78,.93,1.16]); F[N:N+N//2,:N,:3]*=np.array([1,1.08,1.2]); F[N:,N:,:3]*=np.array([1,1.02,1.35]); F[N+N//2:,:N,:3]*=np.array([1,1.0,1.1])
 Image.fromarray(F.clip(0,255).astype('u1')).save(Z+'waldstreu_farbe_1k.png',optimize=True)
 hs=G(H/255,.7); gy,gx=np.gradient(hs); n=np.dstack([-gx*3.2,gy*3.2,np.ones_like(gx)]); n/=np.linalg.norm(n,axis=2,keepdims=True); Image.fromarray(((n*.5+.5)*255).astype('u1')).save(Z+'waldstreu_nor_gl_1k.jpg',quality=88)
 ao=(150+105*np.clip(H/200,0,1)); Image.fromarray(np.dstack([ao,np.full_like(ao,225),np.zeros_like(ao)]).astype('u1')).save(Z+'waldstreu_arm_1k.jpg',quality=85)
