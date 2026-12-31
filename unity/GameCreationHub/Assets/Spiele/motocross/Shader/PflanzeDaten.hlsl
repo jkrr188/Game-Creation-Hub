@@ -189,7 +189,14 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     input.uv0.xy += float2(fmod(ansicht, 4) * .25, ansicht > 3.5 ? -.5 : 0);
 #endif
     float3 ort = input.positionOS;
+#ifdef MX_KARTE
+    // Die Karte steht in der Mitte des Baums, sein grobes Schattennetz ringsum: So lag sie halb im eigenen Schatten und war ein schwarzer Scherenschnitt.
+    // Sie rückt deshalb auf ihren Sehstrahlen um einen Kronenhalbmesser zur Kamera. Im Bild ändert das nichts, nur der Schatten trifft sie nicht mehr, solange die Sonne nicht genau dahinter steht
+    float vor = abs(input.positionOS.x) * gross.x * 1.2;
+    input.positionOS = TransformWorldToObject(rel * (1 - vor / max(length(fussRel), vor * 4)));
+#else
     input.positionOS = TransformWorldToObject(rel);
+#endif
 #if defined(MX_FERN) || defined(MX_KARTE)
     // Die Karte bekommt das Licht eines runden Baums: links und rechts zur Seite, in der Mitte zum Betrachter, oben zum Himmel
     float2 schau = -normalize(fussRel.xz + 1e-4), seite = (rel.xz - fussRel.xz) / (1.2 + .12 * hoch);

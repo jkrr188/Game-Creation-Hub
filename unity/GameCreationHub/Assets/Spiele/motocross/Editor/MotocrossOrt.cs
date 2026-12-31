@@ -210,7 +210,7 @@ public static class MotocrossOrt
             foreach (var (n, f) in new[] { ("blau", new Color(.17f, .33f, .52f)), ("rot", new Color(.56f, .19f, .14f)), ("grau", new Color(.74f, .75f, .73f)) }) Stoffe.Lit("container_" + n, weiss, 1.6f, f, 0, .75f);
             Stoffe.Lit("halde", Satz("rep:hangschutt"), 3, new(1.16f, .86f, .70f), 0, .3f, 1.5f); return;
         }
-        var bretter = Satz("rep:bretter_verwittert"); Stoffe.Lit("waldbretter", bretter, 1, new(.86f, .80f, .72f), 0, .7f, 1.2f); Stoffe.Lit("waldbalken", MotocrossNatur.Rinde(), 1.2f, new(.80f, .74f, .68f), 0, .6f); Stoffe.Lit("moosdach", Satz("rep:moos"), 2.4f, new(.74f, .84f, .62f), 0, .4f, 1.6f);
+        var bretter = Satz("rep:bretter_verwittert"); Stoffe.Lit("waldbretter", bretter, 1, new(.86f, .80f, .72f), 0, .7f, 1.2f); Stoffe.Lit("waldbalken", MotocrossNatur.Rinde(), 1.2f, new(.80f, .74f, .68f), 0, .6f); Stoffe.Lit("moosdach", Satz("rep:moos"), 2.4f, new(.54f, .46f, .86f), 0, .4f, 1.6f);
         Stoffe.Glatt("hirnholz", "#a5794c", .2f); Stoffe.Lit("sockelstein", MotocrossNatur.Boden("fels_grau"), 1.6f, new(.80f, .80f, .78f), 0, .4f, 1.3f); Stoffe.Glatt("huettenlicht", "#2a1c0c", .5f, 0, x => Stoffe.Leuchtet(x, new Color(1, .58f, .24f), 2600));
         Stoffe.Glatt("band_rot", "#b5121b", .45f); Stoffe.Glatt("band_weiss", "#e4e4e0", .45f);
     }
