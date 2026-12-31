@@ -59,7 +59,7 @@ static class Ablauf
             float hand = 0, naht = 0, dehn = 1, sprung = 0; var knieAlt = new Vector3[2]; var vAlt = new Vector3[2]; int n = 0;
             Spiele(a, ego, (t, l, r, f) =>
             {
-                if (l.sturz) return; n++;
+                if (l.sturz) { naht = Mathf.Max(naht, f.becken.localPosition.magnitude); return; } n++; // im Sturz sieht man den ganzen Fahrer, das Becken sitzt am Rumpf
                 foreach (var g in f.arme)
                 {
                     var griff = r.lenkung.TransformPoint(new Vector3(g.s * .325f, 1.165f, .225f) - Motorrad.STEUER); hand = Mathf.Max(hand, (g.ende.position - griff).magnitude);

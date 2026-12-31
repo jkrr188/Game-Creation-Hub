@@ -14,6 +14,6 @@
     { "id": "heide", "szene": "Assets/Spiele/motocross/Motocross.unity", "nur": ["Laufzeit/StreckeHeide.cs", "Editor/MotocrossSteinbruch.cs"] },
     { "id": "grube", "szene": "Assets/Spiele/motocross/RoteGrube.unity", "nur": ["Laufzeit/StreckeGrube.cs", "Editor/MotocrossSteinbruch.cs", "Editor/MotocrossWand.cs"] },
     { "id": "wald", "szene": "Assets/Spiele/motocross/Waldkessel.unity", "nur": ["Laufzeit/StreckeWald.cs", "Laufzeit/Pfuetzen.cs", "Editor/MotocrossWaldbau.cs"] },
-    { "id": "freeride", "szene": "Assets/Spiele/motocross/Freeride.unity", "nur": ["Laufzeit/StreckePark.cs", "Editor/MotocrossPark.cs", "Editor/MotocrossHolz.cs", "Editor/MotocrossWaldbau.cs"] }
+    { "id": "freeride", "szene": "Assets/Spiele/motocross/Freeride.unity", "nur": ["Laufzeit/StreckePark.cs", "Editor/MotocrossPark.cs", "Editor/MotocrossHolz.cs", "Editor/MotocrossDielen.cs", "Editor/MotocrossWaldbau.cs"] }
   ]
 }
