@@ -56,6 +56,8 @@ public partial class Motocross
             garageBike = null;
             garageOutfit = null;
             garageLage = GarageLage();
+            // Liegt die Matte, steht das Bike auf ihr statt im Gras
+            if (fuhrpark && fuhrpark.platz) garageLage = fuhrpark.platz.Lege(garageLage, (x, z) => T.Sicht(x, z) + relief.Hoehe(x, z), !T.frei);
             Guete.Dunkler(WERKSTATT_DUNKLER);
             einbau = false;
             Guete.Schnitt(); // die Kamera springt ins Fahrerlager, da fällt eine andere Bildgüte nicht auf
@@ -115,6 +117,7 @@ public partial class Motocross
         Guete.Schnitt();
         fahrer.gameObject.SetActive(true);
         if (fuhrpark) fuhrpark.Aufbocken(false);
+        if (fuhrpark && fuhrpark.platz) fuhrpark.platz.Weg();
         Rauch(0, 0, false);
     }
 
