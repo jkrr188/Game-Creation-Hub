@@ -8,7 +8,7 @@ using UnityEngine.Rendering.HighDefinition;
 public partial class Motocross
 {
     /// Reihenfolge der Messreihe (-reihe ohne Liste)
-    const string REIHE = "schatten,schattentakt,kleinschatten,w60,kontakt,ssgi,ssr,ao,nebel,himmelslicht,bloom,verwischen,aufkleber,gras,natur,boden,kulisse,publikum,gegner,fahrer,staub,anzeige,ton,rechnen,prozent50";
+    const string REIHE = "schatten,schattentakt,kleinschatten,w60,kontakt,ssgi,ssr,ao,nebel,himmelslicht,bloom,verwischen,aufkleber,gras,natur,boden,kulisse,publikum,gegner,fahrer,staub,anzeige,ton,rechnen,prozent50,prozent64,spaethoch,bloomviertel,pixelfehler:4";
 
     /// Namen für -ohne und -reihe, mit Komma getrennt:
     ///   Licht    schatten kontakt ssgi ssr ao nebel himmelslicht (Spiegelsonden) bloom verwischen (Bewegungsunschärfe) aufkleber
@@ -17,6 +17,7 @@ public partial class Motocross
     ///   Welt     gras natur boden kulisse publikum
     ///   Spiel    gegner (rechnen und zeigen) fahrer (Spieler samt Motorrad) staub anzeige ton rechnen (Spiel steht still)
     ///   Größe    prozent50 … prozent100 (gerechneter Anteil der Auflösung)
+    ///   Sparen   spaethoch (Unschärfe und Bloom rechnen klein, hochgesetzt wird erst danach) bloomviertel pixelfehler:4 (Gelände gröber, gebaut mit 2): vorher ansehen, mit „-ohne spaethoch -fotos <ordner>“
     ///   Beliebig ding:<Name> (alle Objekte, deren Name so beginnt) · art:<Klasse> (alle Objekte mit dieser Komponente)
     /// Gibt zurück, wie man alles wieder einschaltet
     Action Weglassen(string was)
@@ -65,6 +66,7 @@ public partial class Motocross
             if (w.StartsWith("kontrast:")) { Wert<ColorAdjustments>().contrast.Override(Zahl(9)); return; }
             if (w.StartsWith("korrektur:")) { Wert<Exposure>().compensation.Override(Zahl(10)); return; }
             if (w.StartsWith("himmelslicht:")) { Wert<IndirectLightingController>().indirectDiffuseLightingMultiplier.Override(Zahl(13)); return; }
+            if (w.StartsWith("pixelfehler:")) { float px = Zahl(12); Fuer<Terrain>(t => { float war = t.heightmapPixelError; t.heightmapPixelError = px; zurueck.Add(() => { if (t) t.heightmapPixelError = war; }); }); return; }
             if (w.StartsWith("ding:")) { foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (t.name.StartsWith(w[5..], StringComparison.OrdinalIgnoreCase)) Aus(t.gameObject); return; } // auch schlafende: Im Park werden die Bäume feldweise geweckt
             if (w.StartsWith("art:")) { Fuer<Component>(c => { if (c.GetType().Name == w[4..]) Aus(c.gameObject); }); return; }
             if (w.StartsWith("prozent") && int.TryParse(w[7..], out int prozent)) { Guete.Erzwinge(prozent); zurueck.Add(() => Guete.Erzwinge(0)); return; }
@@ -78,6 +80,8 @@ public partial class Motocross
                 case "ao": Bild(FrameSettingsField.SSAO); break;
                 case "nebel": Bild(FrameSettingsField.Volumetrics); break;
                 case "himmelslicht": Bild(FrameSettingsField.ReflectionProbe); break;
+                case "spaethoch": Guete.SpaetHoch = true; zurueck.Add(() => Guete.SpaetHoch = false); break;
+                case "bloomviertel": Wert<Bloom>().quality.Override((int)ScalableSettingLevelParameter.Level.Low); break;
                 case "bloom": Bild(FrameSettingsField.Bloom); break;
                 case "nach": Bild(FrameSettingsField.Bloom); Bild(FrameSettingsField.FilmGrain); Bild(FrameSettingsField.Vignette); Bild(FrameSettingsField.ChromaticAberration); break;
                 case "verwischen": Bild(FrameSettingsField.MotionBlur); break;

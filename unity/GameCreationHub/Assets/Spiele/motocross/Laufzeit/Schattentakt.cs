@@ -11,7 +11,9 @@ public sealed class Schattentakt
 {
     // ---------- Zahlen zum Nachstellen ----------
     /// Spätestens nach so vielen Bildern ist die Stufe wieder dran. 1 = jedes Bild
-    static readonly int[] TAKT = { 1, 1, 2, 4 };
+    static readonly int[] TAKT = { 1, 1, 2, 8 };
+    /// Statt TAKT für die dritte Stufe (rund 30 bis 90 m), solange dort nichts fährt: Baumschatten stehen still. Bei 90 Bildern/s sind das gut 20 Schattenbilder je Sekunde
+    const int TAKT_STILL = 4;
     /// So weit darf die Mitte der Stufe wandern, Anteil ihrer Reichweite, dann kommt sie früher dran. Der weiche Rand ist rund 7 % breit
     const float RAND = .04f;
     /// Nach Sprung, Neustart oder neuen Schattenwerten so viele Bilder alles
@@ -19,6 +21,8 @@ public sealed class Schattentakt
 
     /// Zum Vergleichen beim Messen: false = jede Stufe in jedem Bild
     public static bool An = true;
+    /// Meldet Feld in jedem Bild, in dem ein Gegner in der dritten Stufe Schatten wirft: Dann bleibt es bei jedem zweiten Bild, sonst zuckte sein Schatten. Gilt nur für das nächste Zeichnen
+    public static bool Bewegt;
     /// Stufen, die im letzten Bild gezeichnet wurden (Bitmuster)
     public static int Gezeichnet { get; private set; } = 15;
 
@@ -55,7 +59,8 @@ public sealed class Schattentakt
         if (neu != werte || Quaternion.Angle(dreh, richtung) > .05f) voll = VOLL;
         (werte, richtung) = (neu, dreh);
 
-        int zeichne = 0, beste = -1;
+        int zeichne = 0, beste = -1, ruhig = Bewegt ? TAKT[2] : TAKT_STILL;
+        Bewegt = false;
         float dran = 0, ab = 0;
         var o = k.transform;
         for (int i = 0; i < stufen; i++)
@@ -65,10 +70,11 @@ public sealed class Schattentakt
             float wandert = (hier - mitte[i]).magnitude / (bis * RAND);
             ab = bis;
             alter[i]++;
-            if (voll > 0 || TAKT[i] <= 1 || wandert > 2) zeichne |= 1 << i;
+            int takt = i == 2 ? ruhig : TAKT[i];
+            if (voll > 0 || takt <= 1 || wandert > 2) zeichne |= 1 << i;
             else
             {
-                float wie = Mathf.Max((float)alter[i] / TAKT[i], wandert);
+                float wie = Mathf.Max((float)alter[i] / takt, wandert);
                 if (wie >= 1 && wie > dran) (beste, dran) = (i, wie);
             }
         }
