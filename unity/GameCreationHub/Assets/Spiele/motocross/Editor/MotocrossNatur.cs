@@ -109,7 +109,10 @@ public static class MotocrossNatur
             if (zweige.Count < 150 && st[0].renderers[0] is MeshRenderer voll) { var vn = voll.GetComponent<MeshFilter>().sharedMesh; var vl = o.transform.worldToLocalMatrix * voll.transform.localToWorldMatrix; zweige = vn.vertices.Select(x => vl.MultiplyPoint3x4(x)).ToList(); }
             // Hohe und junge Fichten des Repertoires sind dicht, Kiefern, Laubbäume und die eigenen Fichten der Heide licht
             float kern = vorlage.name.StartsWith("fichte_gross") || vorlage.name.StartsWith("fichte_mittel") ? .78f : vorlage.name.StartsWith("fichte_jung") ? .55f : .30f;
-            var (fv, fd) = Schattennetz.Rechne(zweige, baum ? 480 : 40, baum ? 1.45f : 1.6f, kern, r); var (gv, gd) = Schattennetz.Rechne(zweige, baum ? 60 : 16, baum ? 1.5f : 1.7f, kern, r); var fein = Neu("Schatten", Netz(vorlage.name + "_schatten", fv, null, fd), Schattenstoff(), ShadowCastingMode.ShadowsOnly);
+            var (fv, fd) = Schattennetz.Rechne(zweige, baum ? 480 : 40, baum ? 1.45f : 1.6f, kern, r);
+            // In der Grube steht die Sonne tief: Dort fallen die Schatten der Bäume vom Wandrand bis auf die Bahn. Mit 90 Dreiecken lagen da scharfe Dreiecke auf der Erde
+            int fernteile = baum ? Strecken.Aktiv == "grube" ? 300 : 60 : 16;
+            var (gv, gd) = Schattennetz.Rechne(zweige, fernteile, baum ? 1.5f : 1.7f, kern, r); var fein = Neu("Schatten", Netz(vorlage.name + "_schatten", fv, null, fd), Schattenstoff(), ShadowCastingMode.ShadowsOnly);
             var nah = Object.Instantiate(q.gameObject, q.transform.parent, false); nah.name = "Schatten nah"; var n = nah.GetComponent<MeshRenderer>(); n.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             st[0].renderers = st[0].renderers.Append(n).ToArray(); for (int i = 1; i < letzte; i++) st[i].renderers = st[i].renderers.Append(fein).ToArray(); if (baum) st[letzte].renderers = st[letzte].renderers.Append(Neu("Schatten fern", Netz(vorlage.name + "_schatten_fern", gv, null, gd), Schattenstoff(), ShadowCastingMode.ShadowsOnly)).ToArray();
             // Die eigenen großen Fichten sind mit ihrem Fuß gescannt (Material …_stamm) und brauchen keinen

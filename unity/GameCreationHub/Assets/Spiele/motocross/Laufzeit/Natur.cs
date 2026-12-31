@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// Stellt beim Start auf, was Bewuchs.cs plant. Die Szene bleibt dadurch klein, gezeichnet wird gebündelt über den GPU Resident Drawer.
-/// Im Freeride-Park (1 × 1 km) ist nur das Gelände rund um die Kamera voll da: Unity verwaltet sonst in jedem Bild jede Detailstufe jeder Pflanze, auch 800 m weit weg.
+/// Nur das Gelände rund um die Kamera ist voll da: Unity verwaltet sonst in jedem Bild jede Detailstufe jeder Pflanze, auch 800 m weit weg. Gemessen auf der Waldheide (je drei Läufe im Wechsel, 1440p, Ausgewogen): 89 → 99 Bilder je Sekunde.
 /// Weiter draußen steht jeder Baum nur als flaches Bild, dasselbe, das seine letzte Detailstufe ohnehin zeigt
 public class Natur : MonoBehaviour
 {
     [Serializable] public struct Vorlagen { public Art art; public GameObject[] formen, weit; public Standfuss[] fuss; }
     public Vorlagen[] vorlagen;
 
-    // ---------- Felder im Park ----------
+    // ---------- Felder ----------
     /// Kantenlänge eines Felds. Kleines sieht man höchstens 130 m weit, Bäume wechseln schon bei 110 m zum flachen Bild. LUFT = so viel später verschwindet es wieder
     const float FELD = 24, KLEIN = 135, GROSS = 175, LUFT = 20, SPRUNG = 40;
     class Feld { public Vector2 mitte; public Transform klein, gross, fern; public bool kleinDa, grossDa; }
@@ -36,7 +36,7 @@ public class Natur : MonoBehaviour
             if (grasDa && p.art is (Art.Farn or Art.Nessel or Art.Kraut)) continue;
             var q = Array.Find(vorlagen, q => q.art == p.art); bool weit = p.weit && q.weit is { Length: > 0 }; var v = weit ? q.weit : q.formen; if (v == null || v.Length == 0) continue;
             var fuss = q.fuss is { Length: > 0 } ? q.fuss[p.form % q.fuss.Length] : default; // auch die Fernform nimmt den Fuß der nahen, sonst spränge der Baum beim Wechsel
-            if (!T.frei || weit) { Stelle(T, p, v[p.form % v.Length], transform, fuss); continue; }
+            if (weit) { Stelle(T, p, v[p.form % v.Length], transform, fuss); continue; }
             var f = Hole(p.x, p.z); bool baum = p.art == Art.Fichte; Stelle(T, p, v[p.form % v.Length], baum || p.art == Art.Fels ? f.gross : f.klein, fuss); if (baum && q.weit is { Length: > 0 }) Stelle(T, p, q.weit[p.form % q.weit.Length], f.fern, fuss);
         }
         if (gras) { gras.T = T; var spiel = FindAnyObjectByType<Motocross>(); if (spiel && spiel.rad) gras.rad = spiel.rad.transform; } // das Gras duckt sich im Fahrtwind

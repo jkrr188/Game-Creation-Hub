@@ -272,7 +272,15 @@ public static class MotocrossOrt
         if (alle.Count == 0) return;
         var l = MotocrossBau.Leer("Pfützen", welt);
         var saum = Stoffe.Decal("pfuetze_saum", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/pfuetze_saum.png", linear: true, klemmen: true, strom: false), null, new(.17f, .125f, .09f), .46f, .62f);
-        Stoffe.Glatt("pfuetze", "#372c20", .92f, 0, x => x.SetFloat("_SupportDecals", 0));
+        // Trübes Wasser: Ein glatter Spiegel zeigte überall denselben hellen Himmel und war eine weiße Scheibe. Kleine Wellen holen Wald und Schatten ins Bild,
+        // die schwache Glanzfarbe hält auch flach gesehen den Himmel im Zaum (HDRP kürzt den Rand mit, sobald sie unter .02 liegt)
+        Stoffe.Glatt("pfuetze", "#33281c", .90f, 0, x =>
+        {
+            x.SetFloat("_SupportDecals", 0);
+            x.SetFloat("_MaterialID", 4); x.SetColor("_SpecularColor", new Color(.006f, .006f, .006f).gamma);
+            x.SetTexture("_NormalMap", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/pfuetze_wellen.png", normal: true, strom: false)); x.SetFloat("_NormalScale", .7f);
+            x.SetTextureScale("_BaseColorMap", Vector2.one / .9f);
+        });
         var ecken = new List<Vector3>();
         var dreiecke = new List<int>();
         int nr = 0;
