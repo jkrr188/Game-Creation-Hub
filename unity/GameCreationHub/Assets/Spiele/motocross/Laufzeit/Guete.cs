@@ -62,7 +62,11 @@ public sealed class Guete : MonoBehaviour
     /// Beim Messen: Stufe und Auflösung bleiben, wie sie sind
     public static bool Fest;
 
+    /// Nur zum Messen: erst fertig machen (Bewegungsunschärfe, Bloom), dann auf den Monitor hochsetzen. Spart Punkte, kann aber schmieren
+    public static bool SpaetHoch { get => spaet; set { spaet = value; if (da) da.SetzeProzent(); } }
+
     static Guete da;
+    static bool spaet;
     static int erzwungen;
     static float punkte;
     Volume wert;
@@ -89,7 +93,7 @@ public sealed class Guete : MonoBehaviour
     {
         da = null;
         erzwungen = 0;
-        Fest = bremst = false;
+        Fest = bremst = spaet = false;
         if (!FindAnyObjectByType<Motocross>()) return;
         var o = new GameObject("Bildgüte");
         DontDestroyOnLoad(o);
@@ -418,7 +422,9 @@ public sealed class Guete : MonoBehaviour
         var alles = datei.currentPlatformRenderPipelineSettings;
         var w = alles.dynamicResolutionSettings;
         Prozent = soll;
-        if (w.enabled == soll < 100 && w.forceResolution && Mathf.Approximately(w.forcedPercentage, soll)) return;
+        var wann = spaet ? DynamicResolutionHandler.UpsamplerScheduleType.AfterPost : DynamicResolutionHandler.UpsamplerScheduleType.BeforePost;
+        if (w.STPInjectionPoint == wann && w.enabled == soll < 100 && w.forceResolution && Mathf.Approximately(w.forcedPercentage, soll)) return;
+        w.STPInjectionPoint = wann;
         w.enabled = soll < 100;
         w.forceResolution = true; // sonst schaltet HDRP STP unter Linux ab
         w.forcedPercentage = soll;
