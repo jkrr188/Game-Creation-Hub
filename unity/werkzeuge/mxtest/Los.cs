@@ -6,7 +6,7 @@ using Mx;
 using UnityEngine;
 
 /// Prüft die Karriere von Motocross: Wertung, Sterne, Freischaltung, Spielstand und alle Modi mit fahrenden Bots
-static class Los
+static partial class Los
 {
     static int fehler, pruefungen;
     static void Pruef(bool ok, string text)
@@ -24,6 +24,7 @@ static class Los
         yield return ("Tuning", .1f, Werkstatt);
         yield return ("Texte", .1f, Texte);
         foreach (var info in Strecken.Alle) yield return ("Bahn " + info.id, 1, () => { var T = Bahn(info.id); Zeiten(T); BahnFrei(T); Fotos(T); });
+        foreach (string id in Strecken.Alle.Select(i => i.id).Append("freeride").Distinct()) yield return ("Boden " + id, 8, () => BodenDicht(new Strecke(id)));
         yield return ("Bahn freeride", 7.5f, () => { var T = new Strecke("freeride"); BahnFrei(T); Fotos(T); });
         yield return ("Park-Events", 9, () => Parktest.Alles(Pruef));
         yield return ("Rennmodus", 1, () => Rennmodus(Bahn("heide")));

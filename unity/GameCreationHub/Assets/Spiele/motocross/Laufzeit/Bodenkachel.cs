@@ -60,7 +60,7 @@ public sealed class Bodenkachel
     float[] rohH = Array.Empty<float>(), rohL = Array.Empty<float>(), rohN = Array.Empty<float>();
     readonly float[] h, l, w, hang;
     readonly bool[] drin;
-    float[] grundX = Array.Empty<float>(), grundZ = Array.Empty<float>(), seite = Array.Empty<float>(), schmal = Array.Empty<float>(), nadel = Array.Empty<float>(), fels = Array.Empty<float>(), klopf = Array.Empty<float>(), eigen = Array.Empty<float>(), zugU = Array.Empty<float>(), zugV = Array.Empty<float>();
+    float[] grundX = Array.Empty<float>(), grundZ = Array.Empty<float>(), seite = Array.Empty<float>(), schmal = Array.Empty<float>(), nadel = Array.Empty<float>(), fels = Array.Empty<float>(), klopf = Array.Empty<float>(), eigen = Array.Empty<float>(), offen = Array.Empty<float>(), zugU = Array.Empty<float>(), zugV = Array.Empty<float>();
     static readonly float[] krume = Krume();
     static readonly (float x, float y, float z)[] kuppeln = Kuppeln();
     const int KRUMEN = 512, FORMEN = 24;
@@ -83,13 +83,33 @@ public sealed class Bodenkachel
 
     /// Wie weit das Gelände hier unter die Bahn gesenkt wird. m = Meter neben dem Rand, enge = Breite des Saums (1 = normal)
     public static float Senkung(float m, float enge) => SENKUNG * (1 - Weich(SENKT_BIS * enge, SENKT_AB * enge, m));
+    /// Schmalster Saum, den Enge liefert
+    const float ENGSTE = .36f;
+    /// So tief liegt das sichtbare Gelände an diesem Punkt des Höhenfelds unter der Bahn (Meter). Es zählt der schmalste Saum ringsum: Wo ein schmaler Weg auf einen
+    /// breiten trifft, springt die Breite von Punkt zu Punkt. Das Netz mischt sie dazwischen, das Gelände läge sonst daneben offen. Test: mxtest „Boden …“
+    public static float Gesenkt(Strecke T, int zelle)
+    {
+        float m = T.lat[zelle] - T.W;
+        if (m >= SENKT_AB) return 0;
+        if (m <= SENKT_BIS * ENGSTE) return SENKUNG;
+        int F = T.feld, alt = T.nah[zelle];
+        float enge = Enge(T, alt);
+        if (T.frei) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++)
+        {
+            int c = zelle + j * F + i;
+            if (c < 0 || c >= F * F || T.nah[c] == alt) continue;
+            alt = T.nah[c];
+            enge = Mathf.Min(enge, Enge(T, alt));
+        }
+        return Senkung(m, enge);
+    }
     /// Schmale Trails haben einen schmalen Saum, sonst läge neben dem Pfad überall Erde. Im Park wird jeder Weg außerdem alle paar Meter schmaler und breiter:
     /// Mal ist nur die Spur offen, mal ist der Rand ausgefahren. Betrifft nur das Bild, gefahren wird auf derselben Breite
     public static float Enge(Strecke T, int punkt)
     {
         if (punkt < 0 || !T.frei) return 1;
         float s = punkt * Strecke.DS, rausch = .65f * Bewuchs.Rausch(s * .045f, 3, 471) + .35f * Bewuchs.Rausch(s * .17f, 7, 472), offen = Weich(.30f, .70f, rausch);
-        return T.LinieBei(punkt).stil switch { 'E' => .36f + .12f * offen, 'N' => .40f + .30f * offen, 'F' => .45f + .40f * offen, _ => .55f + .45f * offen };
+        return T.LinieBei(punkt).stil switch { 'E' => ENGSTE + .12f * offen, 'N' => .40f + .30f * offen, 'F' => .45f + .40f * offen, _ => .55f + .45f * offen };
     }
 
     /// Stück mit der Ecke (x0, z0) und dieser Kante rechnen. klumpen: 0 keine, 1 große, 2 alle
@@ -101,14 +121,14 @@ public sealed class Bodenkachel
 
         // Geländeraster 0,5 m: Steigung an den Knoten (sonst sähe man jede Zelle als flache Platte) und Abstand zum Fahrbahnrand
         const float G = Strecke.RASTER; int gx = Mathf.FloorToInt((x0 - s - T.x0) / G), gz = Mathf.FloorToInt((z0 - s - T.z0) / G), gn = Mathf.CeilToInt((kante + 2 * s) / G) + 2, F = T.feld;
-        if (grundX.Length < gn * gn) { grundX = new float[gn * gn]; grundZ = new float[gn * gn]; seite = new float[gn * gn]; schmal = new float[gn * gn]; nadel = new float[gn * gn]; fels = new float[gn * gn]; klopf = new float[gn * gn]; eigen = new float[gn * gn]; zugU = new float[gn * gn]; zugV = new float[gn * gn]; }
+        if (grundX.Length < gn * gn) { grundX = new float[gn * gn]; grundZ = new float[gn * gn]; offen = new float[gn * gn]; seite = new float[gn * gn]; schmal = new float[gn * gn]; nadel = new float[gn * gn]; fels = new float[gn * gn]; klopf = new float[gn * gn]; eigen = new float[gn * gn]; zugU = new float[gn * gn]; zugV = new float[gn * gn]; }
         var plan = r.plan; bool park = plan.nadel != null; bool wald = park && Waldrand(plan, x0, z0, kante);
         bool nah = false; float enge = 1, art = .5f; int punktAlt = -2;
         for (int j = 0; j < gn; j++) for (int i = 0; i < gn; i++)
         {
             int a = Mathf.Clamp(gx + i, 1, F - 2), b = Mathf.Clamp(gz + j, 1, F - 2), k = j * gn + i, c = b * F + a;
             grundX[k] = (T.H[b, a + 1] - T.H[b, a - 1]) / (2 * G); grundZ[k] = (T.H[b + 1, a] - T.H[b - 1, a]) / (2 * G);
-            seite[k] = T.lat[c] - T.W; if (T.nah[c] != punktAlt) { punktAlt = T.nah[c]; enge = Enge(T, punktAlt); art = park && punktAlt >= 0 ? Zahl(Streu(T.LinieBei(punktAlt).ab, 7, 3), 4) : .5f; } schmal[k] = enge; eigen[k] = art;
+            seite[k] = T.lat[c] - T.W; if (T.nah[c] != punktAlt) { punktAlt = T.nah[c]; enge = Enge(T, punktAlt); art = park && punktAlt >= 0 ? Zahl(Streu(T.LinieBei(punktAlt).ab, 7, 3), 4) : .5f; } schmal[k] = enge; eigen[k] = art; offen[k] = Gesenkt(T, c);
             if (park) { int p = T.nah[c]; nadel[k] = p < 0 ? 0 : plan.nadel[p]; fels[k] = p < 0 ? 0 : plan.fels[p]; klopf[k] = p < 0 ? 0 : plan.schaufel[p]; }
             if (park)
             {   // Das Bild wird unmerklich verzogen, damit sich nirgends dieselben Flecken im selben Abstand aneinanderreihen
@@ -137,8 +157,12 @@ public sealed class Bodenkachel
                 float ab = (SAUM + FRANSEN * 2 * (Welle(x, z) - .5f)) * eng;
                 float t = (m - ab) / TAUCHT; taucht = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
             }
-            drin[e] = taucht < 1;
+            // Solange das Gelände darunter abgesenkt ist, bleibt das Netz darüber: An Abzweigen steigt der Abstand zum Rand so schnell, dass es sonst zu früh abtaucht
+            float loch = offen[k] * A + offen[k + 1] * C + offen[k + gn] * D + offen[k + gn + 1] * E;
+            if (loch > .004f) taucht = Mathf.Min(taucht, Mathf.Clamp01((loch + h[q] - .01f) / UNTER));
+            drin[e] = taucht < 1 || loch > .004f;
             float y = T.Sicht(x, z) + h[q] - UNTER * taucht;
+            if (loch > .004f && m > .8f * eng) y = Mathf.Max(y, T.Sicht(x, z) - loch + .005f); // eine tiefe Rille am Rand reicht sonst bis unter das Gelände
             float nx = -(gradX + (h[q + 1] - h[q - 1]) / (2 * s)), nz = -(gradZ + (h[q + B] - h[q - B]) / (2 * s)), nl = 1 / Mathf.Sqrt(nx * nx + nz * nz + 1);
             // Tangente entlang der Ost-Achse (u), senkrecht auf der Normale
             float ty = -nx, tl = 1 / Mathf.Sqrt(1 + ty * ty);
@@ -171,7 +195,7 @@ public sealed class Bodenkachel
             v.nx = (short)(nx * nl * 32767); v.ny = (short)(nl * 32767); v.nz = (short)(nz * nl * 32767); v.nw = 0;
             v.tx = (sbyte)(tl * 127); v.ty = (sbyte)(ty * tl * 127); v.tz = 0; v.tw = -127;
             v.r = (byte)(lose * 255); v.g = (byte)(feucht * 255); v.b = (byte)(stein * 255); v.a = (byte)((1 - .55f * Mathf.Max(lose, Mathf.Max(feucht, stein))) * 255);
-            if (taucht < 1) { if (y < unten) unten = y; if (y > oben) oben = y; }
+            if (drin[e]) { if (y < unten) unten = y; if (y > oben) oben = y; }
         }
         zahlE = (n + 1) * (n + 1);
         for (int j = 0; j < n; j++) for (int i = 0; i < n; i++)

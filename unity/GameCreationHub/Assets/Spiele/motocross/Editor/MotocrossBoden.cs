@@ -177,7 +177,7 @@ public static class MotocrossBoden
 
     // ---------- Gelände unter und neben der Bahn ----------
     /// Sichtbare Höhe des Geländes: Unter der Bahn liegt es tiefer, damit es in keiner Detailstufe durch das Netz stößt. T.H und T.F bleiben, wie sie sind
-    public static float Gelaende(Strecke T, int zelle, float hoehe) { float m = T.lat[zelle] - T.W; return m > 3 ? hoehe : hoehe - Bodenkachel.Senkung(m, Bodenkachel.Enge(T, T.nah[zelle])); }
+    public static float Gelaende(Strecke T, int zelle, float hoehe) => hoehe - Bodenkachel.Gesenkt(T, zelle);
 
     static float Rausch(float x, float z) => Bewuchs.Rausch(x, z, 1);
     /// Unter Bäumen decken Nadeln den Auswurf neben der Bahn fleckig wieder zu, 0…1. Direkt an der Spur bleibt die Erde offen
