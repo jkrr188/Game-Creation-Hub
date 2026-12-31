@@ -189,7 +189,7 @@ public static class MotocrossBoden
     /// Platt gefahrenes, staubiges Gras: ein Streifen neben der Bahn, dazu große trockene Flecken im Gelände, sonst sähe die Wiese aus wie ein Golfplatz
     public static float Platt(Strecke T, float x, float z, int zelle, float fein)
     {
-        float m = T.lat[zelle] - T.W, neben = T.nah[zelle] < 0 ? 0 : .62f * (1 - Weich(2.5f, 6.5f, m + (Rausch(x * .19f, z * .19f + 5) - .5f) * 4));
-        float gross = .55f * Mathf.Clamp01((Rausch(x * .021f + 30, z * .021f) * .65f + Rausch(x * .083f, z * .083f + 9) * .35f - .52f) * 6 + (fein - .5f) * 1.2f); return Mathf.Max(neben * (.6f + .8f * fein), gross);
+        float m = T.lat[zelle] - T.W, neben = T.nah[zelle] < 0 ? 0 : .46f * (1 - Weich(2.5f, 6.5f, m + (Rausch(x * .19f, z * .19f + 5) - .5f) * 4));
+        float gross = .40f * Mathf.Clamp01((Rausch(x * .021f + 30, z * .021f) * .65f + Rausch(x * .083f, z * .083f + 9) * .35f - .52f) * 6 + (fein - .5f) * 1.2f); return Mathf.Max(neben * (.6f + .8f * fein), gross);
     }
 }
