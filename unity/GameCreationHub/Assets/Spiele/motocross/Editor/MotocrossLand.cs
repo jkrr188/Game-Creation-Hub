@@ -11,7 +11,7 @@ public static class MotocrossLand
 {
     // ---------- Zahlen zum Nachstellen ----------
     /// Nach Änderungen an der Farbe erhöhen, sonst bleibt das alte Bild liegen
-    const int STAND = 12;
+    const int STAND = 13;
     public const int BILD = 4096;
     /// Kantenlänge des Farbbilds in Metern
     public const float WEIT = 3720;
@@ -228,7 +228,8 @@ public static class MotocrossLand
         var probe = saum(T.x0, T.z0); string marke = $"{STAND}_{Mathf.RoundToInt((probe.x + probe.y * 7 + probe.z * 49) * 1000):x}"; var bild = Schreibe($"{aus}/Texturen/land_{marke}.png", BILD, () => Bild(T, plan, saum, sonne)); var lage = d && d.terrainLayers.Length > 0 ? d.terrainLayers[0] : null;
         Stoffe.Lit("land", new Stoffe.Satz { farbe = bild }, 1, Color.white, 0, .22f, 1, x =>
         {
-            x.SetFloat("_Metallic", 0); if (!lage) return; x.SetTexture("_DetailMap", Koernung(aus, lage)); x.SetTextureScale("_DetailMap", Vector2.one * (WEIT / Mathf.Max(1, lage.tileSize.x))); x.SetFloat("_LinkDetailsWithBase", 0); x.SetFloat("_UVDetail", 0);
+            x.SetFloat("_Metallic", 0); x.SetFloat("_MaterialID", 4); x.SetColor("_SpecularColor", Color.black); // ganz ohne Glanz: Von flach gesehen lag sonst ein milchiger Schleier auf den Hügeln
+            if (!lage) return; x.SetTexture("_DetailMap", Koernung(aus, lage)); x.SetTextureScale("_DetailMap", Vector2.one * (WEIT / Mathf.Max(1, lage.tileSize.x))); x.SetFloat("_LinkDetailsWithBase", 0); x.SetFloat("_UVDetail", 0);
             x.SetFloat("_DetailAlbedoScale", 1); x.SetFloat("_DetailNormalScale", 1.1f); x.SetFloat("_DetailSmoothnessScale", 0); x.EnableKeyword("_DETAIL_MAP");
         });
         var (v, u, t) = Boden(T, plan); var m = new Mesh { name = "Hügelland" }; m.SetVertices(v); m.SetUVs(0, u); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateTangents(); m.RecalculateBounds(); m.RecalculateUVDistributionMetrics();
