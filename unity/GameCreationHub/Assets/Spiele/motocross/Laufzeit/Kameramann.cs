@@ -63,6 +63,7 @@ namespace Mx
             float F(float k) => sofort ? 1 : 1 - Mathf.Exp(-dt * k);
             float v = Mathf.Abs(l.tempo);
             float ziel = l.sturz ? yaw * Mathf.Rad2Deg : (l.yaw - l.whip) * Mathf.Rad2Deg;
+            if (lagImBild && !l.sturz) yaw = ziel * Mathf.Deg2Rad; // wieder aufgestanden: gleich richtig dahinter, solange das Bild noch dunkel ist
             yaw = Mathf.LerpAngle(yaw * Mathf.Rad2Deg, ziel, F(6.5f + 2 * l.enge)) * Mathf.Deg2Rad;
             sturzZeit = l.sturz ? sturzZeit + dt : 0;
             liegt = l.sturz ? Mathf.Lerp(liegt, 1, F(4)) : 0;
