@@ -11,7 +11,7 @@ public static class MotocrossLand
 {
     // ---------- Zahlen zum Nachstellen ----------
     /// Nach Änderungen an der Farbe erhöhen, sonst bleibt das alte Bild liegen
-    const int STAND = 13;
+    const int STAND = 14;
     public const int BILD = 4096;
     /// Kantenlänge des Farbbilds in Metern
     public const float WEIT = 3720;
