@@ -126,20 +126,20 @@ public partial class Grubenkern
                 float r = 5 + 3.5f * Bewuchs.Zahl(i, j, 244);
                 if (Frei(x, z, r) && tief.All(m => Fern(m, x, z) > m.w + r + 8) && kegel.All(k => Fern(k, x, z) > k.w + r)) tief.Add(new(x, z, .75f + .035f * r, r));
             }
-            else if (was < .92f) Reihe(x, z, i, j, Frei, tief);
+            else if (was < .92f) Reihe(x, z, i, j, (X, Z, r) => Frei(X, Z, r) && ZurStrecke(X, Z) > r + W + 14, tief); // mehr Abstand als die Senken: Wer von der Bahn kommt, soll nicht in den Haufen fahren
         }
         mulden = tief.ToArray();
     }
     static float Fern(Vector4 k, float x, float z) => Mathf.Sqrt((x - k.x) * (x - k.x) + (z - k.y) * (z - k.y));
-    /// Wie Kipper abladen: zwei Reihen Haufen dicht an dicht, jeder etwas anders
+    /// Wie Kipper abladen: Ladungen verschiedener Größe übereinander, vom Radlader zu einem unregelmäßigen Wall zusammengeschoben
     void Reihe(float x, float z, int i, int j, System.Func<float, float, float, bool> frei, List<Vector4> tief)
     {
         float w = Bewuchs.Zahl(i, j, 245) * Mathf.PI, c = Mathf.Cos(w), s = Mathf.Sin(w);
         for (int q = 0; q < 2; q++) for (int k = -2; k <= 2; k++)
         {
-            int nr = q * 5 + k + 2; float u = k * 4.1f + 1.2f * (Bewuchs.Zahl(i * 11 + nr, j, 246) - .5f), v = (q - .5f) * 4.5f + 1.2f * (Bewuchs.Zahl(i * 11 + nr, j, 247) - .5f);
-            float X = x + c * u + s * v, Z = z - s * u + c * v, h = 1.15f + .95f * Bewuchs.Zahl(i * 11 + nr, j, 248), r = h * 1.5f;
-            if (Bewuchs.Zahl(i * 11 + nr, j, 249) < .14f || !frei(X, Z, r) || tief.Any(m => Fern(m, X, Z) < m.w + r)) continue;
+            int nr = q * 5 + k + 2; float u = k * 3.1f + 2.6f * (Bewuchs.Zahl(i * 11 + nr, j, 246) - .5f), v = (q - .5f) * 3.6f + 2.2f * (Bewuchs.Zahl(i * 11 + nr, j, 247) - .5f), z0 = Bewuchs.Zahl(i * 11 + nr, j, 248);
+            float X = x + c * u + s * v, Z = z - s * u + c * v, h = .7f + 2.0f * z0 * z0 * (1.2f - .1f * k * k), r = .5f + h * 1.55f; // in der Mitte am höchsten, so wachsen die Ladungen zu einem Wall zusammen
+            if (Bewuchs.Zahl(i * 11 + nr, j, 249) < .22f || !frei(X, Z, r) || tief.Any(m => Fern(m, X, Z) < m.w + r)) continue;
             int e = Eimer(X, Z); (haufen[e] ??= new()).Add(new(X, Z, h, r));
         }
     }
@@ -186,6 +186,8 @@ public partial class Grubenkern
         }
         return h * frei;
     }
+    /// Alle Abraumhaufen: Mitte x, z, Höhe, Halbmesser
+    public IEnumerable<Vector4> Abraumhaufen() => haufen.Where(l => l != null).SelectMany(l => l);
     float Haufen(float x, float z)
     {
         float h = 0; int ex = Mathf.Clamp((int)((x - cx) / FELD + EIMER / 2), 1, EIMER - 2), ez = Mathf.Clamp((int)((z - cz) / FELD + EIMER / 2), 1, EIMER - 2);
@@ -194,8 +196,10 @@ public partial class Grubenkern
             var l = haufen[(ez + b) * EIMER + ex + a]; if (l == null) continue;
             foreach (var k in l)
             {
-                float r = Fern(k, x, z); if (r > k.w * 1.3f) continue;
-                r += (Bewuchs.Rausch(x * .55f, z * .55f, 254) - .5f) * 1.1f + (Bewuchs.Rausch(x * 1.7f, z * 1.7f, 257) - .5f) * .45f; float t = Mathf.Clamp01(1 - r / k.w); h = Mathf.Max(h, k.z * (t < .75f ? t * 1.1f : .825f + (t - .75f) * .35f));
+                float r = Fern(k, x, z); if (r > k.w * 1.5f) continue;
+                r += (Bewuchs.Rausch(x * .31f, z * .31f, 254) - .5f) * 2.4f + (Bewuchs.Rausch(x * .83f, z * .83f, 257) - .5f) * 1.5f; float t = Mathf.Clamp01(1 - r / k.w);
+                // Gerader Hang bis zur Abrisskante, oben eine schiefe, zerwühlte Fläche statt einer runden Kuppe
+                float oben = .45f + .8f * (Bewuchs.Rausch(x * .47f, z * .47f, 258) - .25f); h = Mathf.Max(h, k.z * Mathf.Min(t * 1.7f, oben + .15f * t));
             }
         }
         // Räumwall am Rand der Piste, wo nicht schon Haufen liegen

@@ -8,7 +8,7 @@ using UnityEngine;
 /// Gebaut wird es von Editor/MotocrossSteinbruch.cs und Editor/MotocrossWaldbau.cs, fest gemacht von Bewuchs.Hindernisse().
 public static class Kulissenplan
 {
-    public enum Ding { Brecher, Bagger, Radlader, Kipper, Container, Buero, Transporter, Bannerwand, Halde, Huette, Holzstapel, Traktor, Wegweiser, Feuerstelle, Rohrstapel, Altreifen, Schachtringe, Kabeltrommel }
+    public enum Ding { Brecher, Bagger, Radlader, Kipper, Container, Buero, Transporter, Bannerwand, Halde, Huette, Holzstapel, Traktor, Wegweiser, Feuerstelle, Rohrstapel, Altreifen, Schachtringe, Kabeltrommel, Paletten, Schranke, Felsgruppe }
 
     /// ort = Mitte auf dem tiefsten Boden unter dem Grundriss, breit und lang = halbe Maße quer und längs, sockel = so weit fällt der Boden darunter höchstens ab
     public struct Stueck { public Ding was; public int nr; public Vector3 ort; public float yaw, breit, lang, hoch, sockel; }
@@ -111,7 +111,7 @@ public static class Kulissenplan
     {
         float w = s.yaw * Mathf.Deg2Rad;
         Vector3 v = new(Mathf.Sin(w), 0, Mathf.Cos(w)), q = new(Mathf.Cos(w), 0, -Mathf.Sin(w));
-        if (s.was is not (Ding.Bagger or Ding.Radlader or Ding.Kipper or Ding.Transporter or Ding.Holzstapel or Ding.Traktor or Ding.Rohrstapel or Ding.Altreifen or Ding.Schachtringe or Ding.Kabeltrommel)) return (new(s.ort.x, s.ort.y + s.sockel - .04f, s.ort.z), v, new(0, 1, 0));
+        if (s.was is not (Ding.Bagger or Ding.Radlader or Ding.Kipper or Ding.Transporter or Ding.Holzstapel or Ding.Traktor or Ding.Rohrstapel or Ding.Altreifen or Ding.Schachtringe or Ding.Kabeltrommel or Ding.Paletten or Ding.Schranke or Ding.Felsgruppe)) return (new(s.ort.x, s.ort.y + s.sockel - .04f, s.ort.z), v, new(0, 1, 0));
         float a = s.breit * .7f, b = s.lang * .6f, mitte = 0;
         float H(float i, float j) => T.Sicht(s.ort.x + q.x * i * a + v.x * j * b, s.ort.z + q.z * i * a + v.z * j * b);
         float h00 = H(-1, -1), h10 = H(1, -1), h01 = H(-1, 1), h11 = H(1, 1);
@@ -222,7 +222,7 @@ public static class Kulissenplan
         for (int i = 0; i < 2; i++) o.Hin(Ding.Container, 3 + i, cx + 14 + i * 9, cz - 23 + i * 4, 62 + i * 90, 3.05f, 1.25f, 2.6f, 12, 1.1f);
         // Freie Halden als Gruppen in den leeren Flächen
         float[] hx = { -4, 16, -62, -10, -48, -78, -12 }, hz = { -92, -106, 132, 202, 194, -94, -68 };
-        for (int i = 0; i < hx.Length; i++) { float h = 2.6f + 1.9f * Bewuchs.Zahl(i, 3, 301); o.Hin(Ding.Halde, 20 + i, cx + hx[i], cz + hz[i], 0, h * 1.5f, h * 1.5f, h, 12, 3); }
+        for (int i = 0; i < hx.Length; i++) { float h = 2.6f + 1.9f * Bewuchs.Zahl(i, 3, 301); o.Hin(Ding.Halde, FREI + i, cx + hx[i], cz + hz[i], 0, h * 1.5f, h * 1.5f, h, 12, 3); }
         Bannerwaende(T, o);
         // Altes Material am Rand der Lkw-Pisten, zuletzt: Es nimmt keinem Gerät den Platz weg
         var g = (Grubenkern)T.vorlage.kern;
@@ -235,7 +235,27 @@ public static class Kulissenplan
             var (was, breit, lang, hoch) = SCHROTT[nr % SCHROTT.Length];
             if (o.Hin(was, nr, x, z, yaw, breit, lang, hoch, 9, .7f, 15, AnDerPiste)) nr++;
         }
+        // Arbeitsplätze dort, wo man vorbeifährt: je ein größeres Stück und daneben etwas Kleines, das dazugehört. Unregelmäßig, lange Stücke bleiben leer
+        int platz = 0;
+        for (float a = 40; a < T.L - 30; a += 24)
+        {
+            int k = Mathf.RoundToInt(a / 24);
+            if (Bewuchs.Zahl(k, 1, 344) > .62f) continue;
+            int seite = Bewuchs.Zahl(k, 2, 344) < .5f ? -1 : 1;
+            var (x, z, yaw) = Neben(T, a, seite * (T.W + 13 + 6 * Bewuchs.Zahl(k, 3, 344)));
+            if (g.HinterFuss(x, z) > -3) continue;
+            float dreh = yaw + 50 * (Bewuchs.Zahl(k, 4, 344) - .5f);
+            var (was, dazu) = PLATZ[platz % PLATZ.Length];
+            if (!o.Hin(was, 40 + platz, x, z, dreh, Mass(was).x, Mass(was).z, Mass(was).y, 9.5f, 1.0f, 12)) continue;
+            platz++;
+            var bei = o.alle[^1].ort;
+            float w = dreh * Mathf.Deg2Rad, weg = Mass(was).z + Mass(dazu).z + .8f;
+            o.Hin(dazu, 60 + platz, bei.x + Mathf.Sin(w) * weg, bei.z + Mathf.Cos(w) * weg, dreh + 70 * (Bewuchs.Zahl(k, 5, 344) - .5f), Mass(dazu).x, Mass(dazu).z, Mass(dazu).y, 9.5f, 1.0f, 6);
+        }
     }
+    static readonly (Ding was, Ding dazu)[] PLATZ = { (Ding.Felsgruppe, Ding.Schranke), (Ding.Paletten, Ding.Kabeltrommel), (Ding.Felsgruppe, Ding.Felsgruppe), (Ding.Rohrstapel, Ding.Schranke), (Ding.Paletten, Ding.Altreifen), (Ding.Felsgruppe, Ding.Paletten) };
+    /// Halbe Breite, Höhe, halbe Länge
+    static Vector3 Mass(Ding was) => was switch { Ding.Paletten => new(1.5f, 1.4f, 2.3f), Ding.Schranke => new(.7f, 1.1f, 3.4f), Ding.Felsgruppe => new(1.9f, 1.5f, 2.6f), Ding.Rohrstapel => new(1.5f, 1.6f, 3), Ding.Altreifen => new(1.9f, 1.7f, 2.2f), _ => new(1.3f, 1.8f, 2.2f) };
     static readonly (Ding was, float breit, float lang, float hoch)[] SCHROTT = { (Ding.Rohrstapel, 1.5f, 3, 1.6f), (Ding.Altreifen, 1.9f, 2.2f, 1.7f), (Ding.Kabeltrommel, 1.3f, 2.2f, 1.8f), (Ding.Schachtringe, 1.7f, 2.9f, 1.9f) };
 
     /// Förderbänder des Brechers: Fußpunkt in seinem eigenen Maß (x quer, y Höhe, z längs), Richtung in Grad gegen seine Längsachse, Länge am Boden, Höhe des Kopfs
@@ -250,7 +270,7 @@ public static class Kulissenplan
 
     /// Weg zwischen zwei Geräten oder der Platz um eines (l = 0): Anfang, Richtung, Länge im Quadrat, halbe Breite
     public struct Weg { public float x, z, ex, ez, l, breit; }
-    static bool OhneWeg(Ding was) => was is Ding.Halde or Ding.Bannerwand or Ding.Rohrstapel or Ding.Altreifen or Ding.Schachtringe or Ding.Kabeltrommel;
+    static bool OhneWeg(Ding was) => was is Ding.Halde or Ding.Bannerwand or Ding.Rohrstapel or Ding.Altreifen or Ding.Schachtringe or Ding.Kabeltrommel or Ding.Paletten or Ding.Schranke or Ding.Felsgruppe;
     /// Alle Wege und Plätze für Arbeitsflaeche. Hängt nur von den Stücken ab, deshalb einmal vorweg statt für jeden Bildpunkt
     public static Weg[] Wege(List<Stueck> alle)
     {
@@ -392,20 +412,50 @@ public static class Kulissenplan
         return o;
     }
 
-    /// Schuttkegel am Fuß der Grubenwände: Mitte auf dem Wandfuß, y = Höhe, w = Halbmesser
-    public static List<Vector4> Schuttkegel(Strecke T)
+    /// Schutt am Fuß der Grubenwände: Gruppen aus zusammengewachsenen Kegeln, dazwischen Lücken. In der Mitte der Gruppe liegt das meiste, manche Kegel sind breit ausgelaufen.
+    /// Je Kegel Mitte auf dem Wandfuß, y = Höhe, w = Halbmesser
+    public static List<List<Vector4>> Schutthalden(Strecke T)
+    {
+        var o = new List<List<Vector4>>();
+        if (T.vorlage.kern is not Grubenkern g) return o;
+        int i = 0, nr = 0, rest = 0, lang = 0;
+        float gross = 0;
+        List<Vector4> gruppe = null;
+        foreach (var (x, z, nx, nz) in Umlauf(g, 4.6f))
+        {
+            i++;
+            if (rest == 0)
+            {
+                nr++;
+                float l = Bewuchs.Zahl(nr, 1, 321);
+                gross = nr % 2 == 0 ? 0 : .25f + .75f * Bewuchs.Zahl(nr, 2, 321); // jede zweite Gruppe ist eine Lücke
+                rest = lang = gross == 0 ? 2 + (int)(6 * l * l) : 1 + (int)(8 * l);
+                gruppe = null;
+            }
+            rest--;
+            if (gross == 0) continue;
+            float mitte = 1 - Mathf.Abs(2 * (rest + .5f) / lang - 1), h = (1.3f + 5.4f * gross * (.35f + .65f * mitte)) * (.55f + .6f * Bewuchs.Zahl(i, 3, 321)), r = h * 1.5f;
+            bool flach = Bewuchs.Zahl(i, 4, 321) < .3f;
+            if (flach) { h *= .42f; r = h * 3.2f; }
+            float vor = (flach ? -1.6f : .4f) + 1.6f * (Bewuchs.Zahl(i, 5, 321) - .5f), t = BisFuss(g, x, z, nx, nz, (_, _) => vor), X = x + nx * t, Z = z + nz * t;
+            if (X < T.x0 + r + 2 || Z < T.z0 + r + 2 || X > T.x0 + 510 - r || Z > T.z0 + 510 - r) continue;
+            if (gruppe == null) o.Add(gruppe = new());
+            gruppe.Add(new(X, h, Z, r));
+        }
+        return o;
+    }
+    public static IEnumerable<Vector4> Schuttkegel(Strecke T) => Schutthalden(T).SelectMany(k => k);
+    public const int FREI = 20; // ab dieser Nummer liegt eine Halde frei, davor unter einem Förderband
+    /// Freie Halde aus mehreren Ladungen verschiedener Größe, alles innerhalb von s.lang
+    public static List<Vector4> Ladungen(Stueck s)
     {
         var o = new List<Vector4>();
-        if (T.vorlage.kern is not Grubenkern g) return o;
-        int n = 0;
-        foreach (var (x, z, nx, nz) in Umlauf(g, 11))
+        float w = Bewuchs.Zahl(s.nr, 1, 322) * 6.2832f;
+        for (int i = 0; i < 4; i++)
         {
-            n++;
-            if (Bewuchs.Zahl(n, 1, 321) > .62f) continue;
-            float h = 2.2f + 3.2f * Bewuchs.Zahl(n, 2, 321), r = h * 1.6f, t = BisFuss(g, x, z, nx, nz, (_, _) => .4f);
-            float X = x + nx * t, Z = z + nz * t;
-            if (X < T.x0 + r + 2 || Z < T.z0 + r + 2 || X > T.x0 + 510 - r || Z > T.z0 + 510 - r) continue;
-            o.Add(new(X, h, Z, r));
+            float a = w + new[] { 0, 3.3f, 1.4f, 4.7f }[i], h = s.hoch * new[] { .95f, .68f, .45f, .36f }[i] * (.85f + .3f * Bewuchs.Zahl(s.nr, i, 323)), r = h * (i == 2 ? 2.1f : 1.45f), d = Mathf.Min(s.lang - r, s.lang * (i == 0 ? .28f : .62f));
+            if (d < 0) { d = 0; r = s.lang; }
+            o.Add(new(s.ort.x + Mathf.Cos(a) * d, h, s.ort.z + Mathf.Sin(a) * d, r));
         }
         return o;
     }

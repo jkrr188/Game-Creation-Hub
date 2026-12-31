@@ -240,12 +240,15 @@ public static class MotocrossOrt
     static void Kulisse(Transform welt, Strecke T, Bewuchs plan)
     {
         Bauwerkstoffe(); var e = new GameObject("Kulisse").transform; e.SetParent(welt, false); int nr = 0; float Boden(float x, float z) => T.Sicht(x, z);
+        void Schutt(string name, List<Vector4> kegel) { var (mitte, m) = MotocrossSteinbruch.Schutthalde(name + nr, kegel, nr, Boden); Stell(e, name.Trim(), m, MotocrossSteinbruch.KEGEL, mitte, Quaternion.identity); }
         foreach (var s in plan.stuecke)
         {
-            nr++; if (s.was == Ding.Halde) { Stell(e, "Halde", MotocrossSteinbruch.Kegel("Halde " + nr, s.ort, s.hoch, s.lang, nr, Boden), MotocrossSteinbruch.KEGEL, s.ort, Quaternion.identity); continue; }
+            nr++; if (s.was == Ding.Halde && s.nr >= Kulissenplan.FREI) { Schutt("Halde ", Kulissenplan.Ladungen(s)); continue; }
+            if (s.was == Ding.Halde) { Stell(e, "Halde", MotocrossSteinbruch.Kegel("Halde " + nr, s.ort, s.hoch, s.lang, nr, Boden), MotocrossSteinbruch.KEGEL, s.ort, Quaternion.identity); continue; }
             var N = new Netz(); MotocrossSteinbruch.Baue(N, s.was, s.nr, s.sockel); MotocrossWaldbau.Baue(N, s.was, s.nr, s.sockel); var (ort, vorn, hoch) = Kulissenplan.Stand(T, s); var m = N.AlsMesh($"{s.was} {nr}", out var stoffe); Stell(e, s.was.ToString(), m, stoffe, ort, Quaternion.LookRotation(vorn, hoch));
         }
-        foreach (var k in Kulissenplan.Schuttkegel(T)) { nr++; var p = new Vector3(k.x, T.Sicht(k.x, k.z), k.z); Stell(e, "Schuttkegel", MotocrossSteinbruch.Kegel("Schuttkegel " + nr, p, k.y * .8f, k.w, nr, (x, z) => Mathf.Min(T.Sicht(x, z), p.y + .6f)), MotocrossSteinbruch.KEGEL, p, Quaternion.identity); }
+        foreach (var k in Kulissenplan.Schutthalden(T)) { nr++; Schutt("Schutthalde ", k); }
+        foreach (var (ort, m) in MotocrossSteinbruch.Geroell(T)) Stell(e, "Geröll", m, new[] { "haldenstein" }, ort, Quaternion.identity);
         foreach (var l in Kulissenplan.Stege(T)) { var N = new Netz(); MotocrossWaldbau.Steg(N, l, l[0], Boden, ++nr); var m = N.AlsMesh("Steg " + nr, out var stoffe); Stell(e, "Steg", m, stoffe, l[0], Quaternion.identity); }
         foreach (var l in Kulissenplan.Band(T)) { var N = new Netz(); MotocrossWaldbau.Band(N, l, l[0], ++nr); var m = N.AlsMesh("Absperrband " + nr, out var stoffe); Stell(e, "Absperrband", m, stoffe, l[0], Quaternion.identity); }
         Debug.Log($"ORT {Strecken.Aktiv}: {plan.stuecke.Count} große Stücke, {e.childCount} Netze in der Kulisse");
@@ -255,7 +258,7 @@ public static class MotocrossOrt
         Kulisse(welt, T, plan);
         if (T.vorlage.kern is Grubenkern g)
         {
-            var w = new GameObject("Lehmwände").transform; w.SetParent(welt, false); Wand(w, T, g); MotocrossSteinbruch.Boden(welt, T); var e = new GameObject("Gerät").transform; e.SetParent(welt, false);
+            var w = new GameObject("Lehmwände").transform; w.SetParent(welt, false); Wand(w, T, g); MotocrossSteinbruch.Boden(welt, T, plan); var e = new GameObject("Gerät").transform; e.SetParent(welt, false);
             foreach (var x in Bewuchs.Geraete(T))
             {
                 var o = HubSzenenBau.Modell(x.id, "rep:" + x.id, x.ort + Vector3.down * .03f, x.yaw, x.groesse, e, false, x.teil);
