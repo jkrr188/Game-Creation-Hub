@@ -168,7 +168,7 @@ def main(bikes):
     from schau import FARBEN
     kacheln(); reifen(); auf = {}
     for b in BIKES:
-        if not bikes or b in bikes: auf['f_' + b] = bild(b, FARBEN[b], NUMMER[b]); auf['h_' + b] = bild(b, FARBEN[b], NUMMER[b], True)
+        if not bikes or b in bikes: auf['f_' + b] = bild(b, FARBEN[b], NUMMER[b]); auf.setdefault('h_fugen', bild(b, FARBEN[b], NUMMER[b], True))  # die Fugen sind bei allen Bikes gleich: ein Bild für alle
     if not bikes or 'gegner' in bikes:
         feld = (SPIEL / 'Laufzeit/Feld.cs').read_text()
         for m in re.finditer(r'name = "(\w+)", nummer = (\d+), farbe = "(#\w+)", akzent = "(#\w+)"', feld): h = hell(m[3]); auf['g_' + m[2]] = bild('donner', dict(farbe=m[3], akzent=m[4], schild='#f0efe9', ziffer='#101216', schrift='#121316' if h else '#f4f3ef'), m[2], name=m[1].upper(), kurz='450')
@@ -178,7 +178,7 @@ def main(bikes):
     for k in auf:
         i = Image.open(TMP / f'{k}.png').convert('RGB'); a = np.asarray(i).astype(float)
         if k[0] == 'h':
-            h = np.asarray(i.convert('L').resize((1024, 1024), Image.LANCZOS).filter(ImageFilter.GaussianBlur(.8))).astype(float) / 255; normalbild(h * 6 + rausch(1024, 5, 9) * .035, 1).save(ZIEL / f'bike_{k[2:]}_normal.jpg', quality=93)
+            h = np.asarray(i.convert('L').resize((1024, 1024), Image.LANCZOS).filter(ImageFilter.GaussianBlur(.8))).astype(float) / 255; normalbild(h * 6 + rausch(1024, 5, 9) * .035, 1).save(ZIEL / 'bike_fugen_normal.jpg', quality=93)
         else:
             a = (a * (1 + fein_[..., None] * .008)).clip(0, 255).astype(np.uint8); i = Image.fromarray(a)
             if k[0] == 'g': i.resize((1024, 1024), Image.LANCZOS).save(ZIEL / f'bike_gegner_{k[2:]}.jpg', quality=90)

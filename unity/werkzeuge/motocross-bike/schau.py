@@ -19,7 +19,7 @@ def stoff(n, bike):
     if n == 'lack':
         p = tex / f'bike_{bike}_farbe.jpg'
         if p.exists():
-            T.links.new(bild(p).outputs[0], b.inputs['Base Color']); normal(tex / f'bike_{bike}_normal.jpg', 1)
+            T.links.new(bild(p).outputs[0], b.inputs['Base Color']); normal(tex / 'bike_fugen_normal.jpg', 1)
         else: b.inputs['Base Color'].default_value = (*lin(FARBEN[bike]['farbe']), 1)
         b.inputs['Roughness'].default_value = .30; return m
     f, gl, me, nb, ka, st, *mehr = STOFFE[n]

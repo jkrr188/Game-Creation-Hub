@@ -92,9 +92,10 @@ public static class MotocrossBike
             if (!Eigen(p.Name)) Lege(p, null);
             else foreach (var b in Bikes.Alle) Lege(p, b);
         }
+        var fugen = Bild("fugen_normal.jpg", true, true); // Fugen und Kanten des Dekors, für alle Bikes gleich
         foreach (var b in Bikes.Alle)
         {
-            var satz = new Stoffe.Satz { farbe = Bild($"{b.id}_farbe.jpg", klemmen: true), normal = Bild($"{b.id}_normal.jpg", true, true) };
+            var satz = new Stoffe.Satz { farbe = Bild($"{b.id}_farbe.jpg", klemmen: true), normal = fugen };
             Stoffe.Lit(Name(LACK, b.id), satz, 1, Color.white, 0, LACK_GLATT, FUGEN);
         }
     }
