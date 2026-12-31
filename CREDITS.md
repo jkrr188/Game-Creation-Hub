@@ -73,7 +73,7 @@ Fotos/Scans von Poly Haven (https://polyhaven.com), CC0, auf 1024 px verkleinert
 - Brown Mud Dry von Rob Tuytel (CC0, https://polyhaven.com/a/brown_mud_dry) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/lehm_locker/
 - Aerial Mud 1 von Rob Tuytel (CC0, https://polyhaven.com/a/aerial_mud_1) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/reifenspuren/
 - Farm Soil von Amal Kumar (CC0, https://polyhaven.com/a/farm_soil) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/lehm_fest/
-- Forest Ground 01 von Rob Tuytel (CC0, https://polyhaven.com/a/forrest_ground_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/wiese/
+- Forest Ground 01 von Rob Tuytel (CC0, https://polyhaven.com/a/forrest_ground_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/wiese/ (Halme, Horste und trockene Stellen eigen, gemalt von unity/werkzeuge/baumkarten/wiesenboden.py)
 - Forest Ground 03 von Rob Tuytel (CC0, https://polyhaven.com/a/forrest_ground_03) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/waldboden_nadeln/
 - Marble Cliff 05 von Amal Kumar (CC0, https://polyhaven.com/a/marble_cliff_05) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/fels_grau/
 - Rock Ground 02 von Rob Tuytel (CC0, https://polyhaven.com/a/rock_ground_02) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Boden/schotter/
@@ -91,8 +91,10 @@ Fotos/Scans von Poly Haven (https://polyhaven.com), CC0, auf 1024 px verkleinert
 - Fir Tree 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_tree_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
 - Fir Sapling Medium von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_sapling_medium) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
 - `Material/Modelle/waldstreu/` in Motocross (Nadeln, Laub, Zapfen, Moos): selbst gerechnet mit `unity/werkzeuge/waldstreu/bild.py` – CC0; die Rinde darin stammt aus Fir Tree 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_tree_01).
+- `Material/Modelle/unterwuchs/` in Motocross (Heidelbeere, Jungfichte, Sauerklee, Steine, Pilze): selbst gezeichnet mit `unity/werkzeuge/waldstreu/unterwuchs.py` – CC0; die Astrinde darin stammt aus Fir Tree 01 (siehe `waldstreu`).
 - `Material/Modelle/laubzweig/` in Motocross (Zweige der Laubbäume): selbst gemalt mit `unity/werkzeuge/baumkarten/laubzweig.py` – CC0.
 - `Material/Modelle/baumkarten/` in Motocross (Bilder ferner Bäume aus acht Richtungen): mit `unity/werkzeuge/baumkarten/` fotografiert von den Fichten und Kiefern aus `Material/Modelle/fichten/` und dem Repertoire (Fir Tree 01, Pine Tree 01 und weitere von Poly Haven, CC0, Einträge dort) und von den eigenen Laubbäumen – CC0.
+- `Texturen/banden_staub.jpg`, `banden_matsch.jpg` und `pfuetze_saum.png` in Motocross: eigene Arbeit, gerechnet mit `unity/werkzeuge/staub/banden.py` – CC0.
 
 
 ## Unity-Fassung Häuserkampf (`unity/GameCreationHub/Assets/Spiele/haeuserkampf/`)

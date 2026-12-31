@@ -10,7 +10,7 @@ public static class MotocrossFerne
 {
     // ---------- Zahlen zum Nachstellen ----------
     /// Nach jeder Änderung an Form oder Farbe erhöhen: Die Bilder liegen fertig in Erzeugt und werden sonst nicht neu gerechnet
-    const int STAND = 14;
+    const int STAND = 15;
     public const int BREIT = 16384, SPALTEN = 1536, ZEILEN = 40;
     /// Bildzeilen je Ring: Die hinteren tragen die großen Wände (zusammen 55 MB in BC7)
     public static readonly int[] HOCH = { 512, 1024, 1024 };
@@ -175,6 +175,12 @@ public static class MotocrossFerne
             float x = (i - FEIN / 2) * DX, z = (j - FEIN / 2) * DX, r = Mathf.Sqrt(x * x + z * z); int c = j * FEIN + i; if (r < 1300 || r > 6300) continue;
             float vx = 26 * (Bewuchs.Rausch(x / 150, z / 150, l.saat + 30) - .5f), vz = 26 * (Bewuchs.Rausch(x / 150, z / 150, l.saat + 31) - .5f), X = x + vx, Z = z + vz;
             float h = Weichgelesen(grob, X, Z) * Weich(1320, 1620, r), gx = (Weichgelesen(grob, X + 24, Z) - Weichgelesen(grob, X - 24, Z)) / 48, gz = (Weichgelesen(grob, X, Z + 24) - Weichgelesen(grob, X, Z - 24)) / 48, steil = Mathf.Sqrt(gx * gx + gz * gz);
+            if (l.stufen <= 0 && steil > .55f && h > l.waldgrenze * .55f)
+            {   // Runde Rippen brechen zu ebenen Platten: Jeder Block nimmt Höhe und Neigung seiner Mitte, dazwischen stehen harte Kanten
+                const float P = 82, D = 16; Block(X / P, h / 95, Z / P, l.saat + 99, out _, out _, out _, out _, out float wx, out float wz); wx *= P; wz *= P; float mx = X - wx, mz = Z - wz;
+                float eben = Weichgelesen(grob, mx, mz) + wx * (Weichgelesen(grob, mx + D, mz) - Weichgelesen(grob, mx - D, mz)) / (2 * D) + wz * (Weichgelesen(grob, mx, mz + D) - Weichgelesen(grob, mx, mz - D)) / (2 * D);
+                h += .75f * Mathf.Clamp(eben - h, -34, 34) * Weich(.55f, .85f, steil) * Weich(.55f, .8f, h / l.waldgrenze);
+            }
             float halde = Mathf.Clamp01(Weichgelesen(ab, X, Z) / 26) * (1 - Weich(.62f, .90f, steil)); // nur was flach genug liegt, ist eine Halde
             schutt[c] = halde; rinne[c] = Weichgelesen(lauf, X, Z);
             float stark = Mathf.Min(1, steil * 1.5f) * (1 - .75f * halde) * Weich(8, 70, h), rauh = 0;
@@ -213,7 +219,9 @@ public static class MotocrossFerne
     /// Verschiebung in Metern, die aus gleichmäßigem Hang Absatz und Wand macht
     static float Bank(float h, float hoch) { float f = h / hoch - Mathf.Floor(h / hoch); return hoch * ((f < .7f ? f * .36f : .252f + (f - .7f) * 2.493f) - f); }
     /// Gebrochener Fels: Der Raum zerfällt in Blöcke, jeder steht anders weit vor und ist anders gekippt. Gibt den Vorsprung (rund ±0,8), die Kippung und den Abstand zur nächsten Fuge
-    static float Block(float x, float y, float z, int s, out float kx, out float kz, out float eigen, out float fuge)
+    static float Block(float x, float y, float z, int s, out float kx, out float kz, out float eigen, out float fuge) => Block(x, y, z, s, out kx, out kz, out eigen, out fuge, out _, out _);
+    /// wx, wz = waagrechter Weg von der Mitte des Blocks bis hierher, in Blöcken
+    static float Block(float x, float y, float z, int s, out float kx, out float kz, out float eigen, out float fuge, out float wx, out float wz)
     {
         int i = Mathf.FloorToInt(x - .5f), j = Mathf.FloorToInt(y - .5f), k = Mathf.FloorToInt(z - .5f); float d1 = 99, d2 = 99, px = 0, py = 0, pz = 0; eigen = 0;
         for (int q = 0; q < 8; q++)
@@ -222,7 +230,7 @@ public static class MotocrossFerne
             float dx = x - a - .1f - .8f * e, dy = y - b - .1f - .8f * f, dz = z - c - .1f - .8f * g, d = dx * dx + dy * dy + dz * dz;
             if (d < d1) { d2 = d1; d1 = d; eigen = e; px = dx; py = dy; pz = dz; } else if (d < d2) d2 = d;
         }
-        float w = eigen * 97; w -= Mathf.Floor(w); float v = eigen * 211; v -= Mathf.Floor(v); kx = 1.5f * (w - .5f); kz = 1.5f * (v - .5f); fuge = Mathf.Sqrt(d2) - Mathf.Sqrt(d1); float u = eigen * 389; u -= Mathf.Floor(u);
+        wx = px; wz = pz; float w = eigen * 97; w -= Mathf.Floor(w); float v = eigen * 211; v -= Mathf.Floor(v); kx = 1.5f * (w - .5f); kz = 1.5f * (v - .5f); fuge = Mathf.Sqrt(d2) - Mathf.Sqrt(d1); float u = eigen * 389; u -= Mathf.Floor(u);
         return u - .5f + kx * px + kz * pz + .5f * py;
     }
     static float Lies(float[] f, float x, float z)
@@ -267,27 +275,31 @@ public static class MotocrossFerne
         return false;
     }
     /// Farbe des Bodens und Normale nach Neigung, Höhe und Wölbung. grund = Neigung des Hügellands darunter, zurSonne = waagrecht (für Schneereste im Schatten)
-    public static Vector3 Farbe(float x, float z, float grundx, float grundz, out Vector3 n, out float wald, Vector3 zurSonne = default)
+    /// amNetz = Höhe, auf der diese Stelle im Netz wirklich zu sehen ist: Danach richten sich Blöcke, Schichten und Körnung. Mit der wahren Höhe zog das grobe Netz jede kleine Stufe zu Schlieren auseinander
+    public static Vector3 Farbe(float x, float z, float grundx, float grundz, out Vector3 n, out float wald, Vector3 zurSonne = default, float amNetz = float.NaN)
     {
         const float W = 14; // Meter: so weit reicht der Vergleich, ob eine Stelle Rinne oder Rippe ist
-        var l = L; float h = Lies(hoehen, x, z), ho = Lies(hoehen, x + DX, z), hw = Lies(hoehen, x - DX, z), hn = Lies(hoehen, x, z + DX), hs = Lies(hoehen, x, z - DX), gx = (ho - hw) / (2 * DX) + grundx, gz = (hn - hs) / (2 * DX) + grundz;
+        var l = L; float h = Lies(hoehen, x, z), y = float.IsNaN(amNetz) ? h : amNetz, ho = Lies(hoehen, x + DX, z), hw = Lies(hoehen, x - DX, z), hn = Lies(hoehen, x, z + DX), hs = Lies(hoehen, x, z - DX), gx = (ho - hw) / (2 * DX) + grundx, gz = (hn - hs) / (2 * DX) + grundz;
         float mulde = (Lies(hoehen, x + W, z) + Lies(hoehen, x - W, z) + Lies(hoehen, x, z + W) + Lies(hoehen, x, z - W)) * .25f - h; // Meter: Minus = Rippe, Plus = Rinne
         const float R = 52; float schlucht = Weich(3, 22, (Lies(hoehen, x + R, z) + Lies(hoehen, x - R, z) + Lies(hoehen, x, z + R) + Lies(hoehen, x, z - R)) * .25f - h);
         float steil = Mathf.Sqrt(gx * gx + gz * gz), gross = Fbm(x / 620, z / 620, l.saat + 70, 3), fleck = Bewuchs.Rausch(x / 95, z / 95, l.saat + 74), wand = Weich(.5f, .9f, steil), seite = gx * gx / Mathf.Max(1e-5f, gx * gx + gz * gz), fein = Korn(21, 75), korn = Korn(5.5f, 76), krume = Korn(2.4f, 78);
         // An steilen Wänden von vorn gemessen statt von oben, sonst ziehen sich alle Flecken zu senkrechten Streifen
-        float Korn(float m, int s) { float flachher = wand < 1 ? Bewuchs.Rausch(x / m, z / m, l.saat + s) : 0; if (wand <= 0) return flachher; return Mathf.Lerp(flachher, Mathf.Lerp(Bewuchs.Rausch(x / m, h / m, l.saat + s), Bewuchs.Rausch(z / m, h / m, l.saat + s + 20), seite), wand); }
+        float Korn(float m, int s) { float flachher = wand < 1 ? Bewuchs.Rausch(x / m, z / m, l.saat + s) : 0; if (wand <= 0) return flachher; return Mathf.Lerp(flachher, Mathf.Lerp(Bewuchs.Rausch(x / m, y / m, l.saat + s), Bewuchs.Rausch(z / m, y / m, l.saat + s + 20), seite), wand); }
         float bach = Weich(3.6f, 6.4f, Lies(rinne, x, z)), halde = Lies(schutt, x, z), kerbe = Weich(.6f, 4.5f, mulde), rippe = Weich(.6f, 4.5f, -mulde); var c = Misch(l.wiese, l.matte, Weich(.3f, .8f, h / Mathf.Max(60, l.waldgrenze)) + (fleck - .5f)); wald = 0;
         c = c * (.66f + .34f * fein + .34f * korn); float tief = l.waldgrenze > 0 ? 1 - Weich(.45f, 1, h / l.waldgrenze) : 0; // unten hält der Wald den Hang, oben liegt der Fels frei
-        float fels = Weich(.66f, .86f, steil - .70f * tief + (fein - .5f) * .30f + (korn - .5f) * .28f + .14f * rippe - .12f * kerbe) * (1 - .75f * Weich(.45f, .9f, tief)), schicht = Schicht(l, x, z, h) + 26 * (Bewuchs.Zahl(Mathf.FloorToInt((x + 40 * fleck) / 170), Mathf.FloorToInt((z + 40 * fleck) / 170), l.saat + 67) - .5f), band = l.stufen > 0 ? Bewuchs.Rausch((h + 26 * gross) / 9, gross * 3 + fleck * .5f, l.saat + 77) : .6f * Bewuchs.Rausch(schicht / 23, fleck * 2, l.saat + 77) + .4f * Bewuchs.Rausch(schicht / 7, fein, l.saat + 79);
+        float fels = Weich(.66f, .86f, steil - .70f * tief + (fein - .5f) * .30f + (korn - .5f) * .28f + .14f * rippe - .12f * kerbe) * (1 - .75f * Weich(.45f, .9f, tief)), schicht = Schicht(l, x, z, y) + 26 * (Bewuchs.Zahl(Mathf.FloorToInt((x + 40 * fleck) / 170), Mathf.FloorToInt((z + 40 * fleck) / 170), l.saat + 67) - .5f), band = l.stufen > 0 ? Bewuchs.Rausch((h + 26 * gross) / 9, gross * 3 + fleck * .5f, l.saat + 77) : .6f * Bewuchs.Rausch(schicht / 23, fleck * 2, l.saat + 77) + .4f * Bewuchs.Rausch(schicht / 7, fein, l.saat + 79);
         // Fels: Schichten, dunkle Wasserstreifen in den Rinnen, frische helle Kanten auf den Rippen
-        float streif = l.stufen > 0 ? .44f : .22f * Weich(.32f, .70f, .6f * Bewuchs.Rausch(x / 130, (z + h) / 130, l.saat + 68) + .4f * fein); // Bänder treten nur stellenweise hervor, dazwischen bricht der Fels ohne Ordnung
-        float ton = .38f + .22f * (1 - streif / .44f) + streif * band + .26f * fein + .32f * korn + .20f * krume; ton *= (1 - .36f * kerbe) * (1 - .22f * schlucht) * (1 + .20f * rippe) * (.70f + .55f * gross);
+        float streif = l.stufen > 0 ? .44f : .22f * Weich(.32f, .70f, .6f * Bewuchs.Rausch(x / 130, (z + y) / 130, l.saat + 68) + .4f * fein); // Bänder treten nur stellenweise hervor, dazwischen bricht der Fels ohne Ordnung
+        float ton = .38f + .22f * (1 - streif / .44f) + streif * band + .26f * fein + .32f * korn + .20f * krume; ton *= (1 - (l.stufen > 0 ? .36f : .20f) * kerbe) * (1 - .22f * schlucht) * (1 + (l.stufen > 0 ? .20f : .10f) * rippe) * (.70f + .55f * gross);
         float ax = 0, az = 0, bx = 0, bz = 0; // Kippung der kleinen Blöcke
         if (l.waldgrenze > 0 && (fels > .02f || steil > .45f || h > l.waldgrenze * .8f) || l.waldgrenze <= 0 && steil > .3f)
         {   // Bruchflächen von 10 und 4 m mit harten Kanten und dunklen Fugen, im Raum gerechnet: an der Wand so scharf wie am Boden
-            Block(x / 11, schicht / 8, z / 11, l.saat + 103, out ax, out az, out float e1, out float f1); Block(x / 4.6f, h / 4.1f, z / 4.6f, l.saat + 104, out bx, out bz, out float e2, out float f2);
-            Block(x / 34, schicht / 19, z / 34, l.saat + 105, out _, out _, out float e3, out float f3); float bank = schicht / 26 + .35f * fein, fuge = Mathf.Abs(bank - Mathf.Floor(bank) - .5f) * 2; // e3 = ganze Platten, fuge = dunkle Naht zwischen zwei Bänken
-            ton *= (.62f + .30f * e3 + .30f * e1 + .20f * e2) * (.58f + .42f * Weich(0, .11f, f1)) * (.80f + .20f * Weich(0, .16f, f2)) * (.70f + .30f * Weich(0, .07f, f3)) * (1 - .30f * Weich(.90f, .98f, fuge) * Weich(.42f, .60f, fleck * .5f + korn * .5f)) * 1.12f;
+            Block(x / 11, schicht / 8, z / 11, l.saat + 103, out ax, out az, out float e1, out float f1, out float w1, out float v1); Block(x / 4.6f, y / 4.1f, z / 4.6f, l.saat + 104, out bx, out bz, out float e2, out float f2);
+            Block(x / 34, schicht / 19, z / 34, l.saat + 105, out float cx, out float cz, out float e3, out float f3, out float w3, out float v3); float bank = schicht / 26 + .35f * fein, fuge = Mathf.Abs(bank - Mathf.Floor(bank) - .5f) * 2; // e3 = ganze Platten, fuge = dunkle Naht zwischen zwei Bänken
+            ton *= (.62f + .30f * e3 + .30f * e1 + .20f * e2) * (.58f + .42f * Weich(0, .11f, f1)) * (.80f + .20f * Weich(0, .16f, f2)) * (.58f + .42f * Weich(0, .09f, f3)) * (1 - .30f * Weich(.90f, .98f, fuge) * Weich(.42f, .60f, fleck * .5f + korn * .5f)) * 1.12f;
+            // Jede Platte hat eine Neigung, die ihrer Mitte: ebene Flächen mit harten Kanten statt weicher Wülste
+            float flach = .85f * Weich(.45f, .8f, steil) * (l.stufen > 0 ? .5f : 1), gx1 = 0, gz1 = 0; void Mitte(float mx, float mz, float wie) { gx1 += wie * (Lies(hoehen, mx + DX, mz) - Lies(hoehen, mx - DX, mz)) / (2 * DX); gz1 += wie * (Lies(hoehen, mx, mz + DX) - Lies(hoehen, mx, mz - DX)) / (2 * DX); }
+            if (flach > 0) { Mitte(x - 34 * w3, z - 34 * v3, .6f); Mitte(x - 11 * w1, z - 11 * v1, .4f); gx = Mathf.Lerp(gx, gx1 + grundx + .55f * cx, flach); gz = Mathf.Lerp(gz, gz1 + grundz + .55f * cz, flach); }
         }
         var stein = Mal(l.fels * ton, new(1 + .16f * (fleck - .4f), 1, 1 - .30f * (fleck - .4f))); stein = Misch(stein, Mal(stein, new(.50f, .56f, .42f)), tief); // im Wald bemoost und im Schatten der Bäume, kein weißer Fleck
         float rau = 1;
@@ -328,7 +340,7 @@ float k = rau * Mathf.Min(1.5f, .30f + steil * .75f); gx += k * (.42f * ax + .34
         if (h > l.schnee * .55f)
         {   // Schneereste: in Rinnen und auf Absätzen, auf der Schattenseite tiefer herunter, mit harten Rändern
             float schatten = -(n.x * zurSonne.x + n.z * zurSonne.z), liegt = h + 300 * (fleck - .5f) + 120 * (fein - .5f) + 130 * kerbe + 420 * schlucht + 90 * bach - 150 * rippe + 170 * schatten - 420 * Mathf.Max(0, steil - .75f);
-            float s = Weich(l.schnee - 25, l.schnee + 45, liegt + 60 * (korn - .5f)); c = Misch(c, new Vector3(.66f, .69f, .74f) * (.90f + .12f * korn), s * .94f); n = Eins(Misch(n, Eins(new(-(ho - hw) / (2 * DX), 1.15f, -(hn - hs) / (2 * DX))), s * .8f)); wald *= 1 - s;
+            float s = Weich(l.schnee - 25, l.schnee + 45, liegt + 60 * (korn - .5f)) * Mathf.Max(Weich(.95f, .70f, steil), Weich(.35f, .75f, schlucht) * Weich(1.25f, 1.0f, steil)); c = Misch(c, new Vector3(.66f, .69f, .74f) * (.90f + .12f * korn), s * .94f); n = Eins(Misch(n, Eins(new(-(ho - hw) / (2 * DX), 1.15f, -(hn - hs) / (2 * DX))), s * .8f)); wald *= 1 - s;
         }
         if (wald > .02f)
         {
@@ -349,15 +361,16 @@ float k = rau * Mathf.Min(1.5f, .30f + steil * .75f); gx += k * (.42f * ax + .34
     /// Fertig beleuchtetes Rundum-Bild eines Rings (sRGB, 1 = NITS), unterste Zeile = innen. sonne in Lux (Farbe), himmel ebenso
     public static Color32[] Bild(int k, Vector3 richtung, Vector3 sonne, Vector3 himmel, Vector3 boden, Func<float, float, float> grund, int B = BREIT)
     {
-        int H = HOCH[k]; var reihe = Reihen(k); var o = new Color32[B * H]; const int GR = 256; var nx = new (float x, float z)[GR + 1, 17]; float r0 = RINGE[k], r1 = RINGE[k + 1];
+        int H = HOCH[k]; var reihe = Reihen(k); var hoch = new float[SPALTEN, ZEILEN + 1]; for (int i = 0; i < SPALTEN; i++) for (int j = 0; j <= ZEILEN; j++) { float w = i * 2 * Mathf.PI / SPALTEN; hoch[i, j] = Hoehe(Mathf.Sin(w) * reihe[i, j], Mathf.Cos(w) * reihe[i, j]); } var o = new Color32[B * H]; const int GR = 256; var nx = new (float x, float z)[GR + 1, 17]; float r0 = RINGE[k], r1 = RINGE[k + 1];
         for (int a = 0; a <= GR; a++) for (int b = 0; b <= 16; b++) { float w = a * 2 * Mathf.PI / GR, r = Mathf.Lerp(r0, r1, b / 16f); nx[a, b] = Neigung(grund, Mathf.Sin(w) * r, Mathf.Cos(w) * r); }
         var flach = Eins(new(richtung.x, 0, richtung.z));
         Parallel.For(0, H, j => { for (int i = 0; i < B; i++)
         {
             float w = (i + .5f) * 2 * Mathf.PI / B, sp = (i + .5f) * SPALTEN / B, ze = (j + .5f) * ZEILEN / H; int s0 = (int)sp, s1 = (s0 + 1) % SPALTEN, z0 = (int)ze; float fs = sp - s0, fz = ze - z0;
             // dieselbe Lage wie im Netz, Dreieck für Dreieck
-            float r = fs + fz <= 1 ? reihe[s0, z0] + fz * (reihe[s0, z0 + 1] - reihe[s0, z0]) + fs * (reihe[s1, z0] - reihe[s0, z0]) : reihe[s1, z0 + 1] + (1 - fs) * (reihe[s0, z0 + 1] - reihe[s1, z0 + 1]) + (1 - fz) * (reihe[s1, z0] - reihe[s1, z0 + 1]), t = Mathf.Clamp01((r - r0) / (r1 - r0)), x = Mathf.Sin(w) * r, z = Mathf.Cos(w) * r; var g = nx[i * GR / B, (int)(t * 16)];
-            var c = Farbe(x, z, g.x, g.z, out var n, out float wald, flach); float s = Lies(licht, x, z), a = Lies(frei, x, z), sonnig = Mathf.Max(0, Punkt(n, richtung)) * s;
+            float Im(float[,] f) => fs + fz <= 1 ? f[s0, z0] + fz * (f[s0, z0 + 1] - f[s0, z0]) + fs * (f[s1, z0] - f[s0, z0]) : f[s1, z0 + 1] + (1 - fs) * (f[s0, z0 + 1] - f[s1, z0 + 1]) + (1 - fz) * (f[s1, z0] - f[s1, z0 + 1]);
+            float r = Im(reihe), t = Mathf.Clamp01((r - r0) / (r1 - r0)), x = Mathf.Sin(w) * r, z = Mathf.Cos(w) * r; var g = nx[i * GR / B, (int)(t * 16)];
+            var c = Farbe(x, z, g.x, g.z, out var n, out float wald, flach, Im(hoch)); float s = Lies(licht, x, z), a = Lies(frei, x, z), sonnig = Mathf.Max(0, Punkt(n, richtung)) * s;
             if (wald > .5f) sonnig = sonnig * .82f + .10f * s; // Nadeln lassen Licht durch
             var hell = Mal(c, sonne * sonnig + himmel * ((.55f + .45f * n.y) * a) + boden * ((.5f - .5f * n.y) * .8f + .10f * (1 - a))) * (1 / Mathf.PI);
             float korn = (Bewuchs.Zahl(i, j, 5) - .5f) / 255; byte P(float v) => (byte)Mathf.Clamp(255 * (Mathf.Pow(Mathf.Clamp01(v / NITS), 1 / 2.2f) + korn) + .5f, 0, 255);

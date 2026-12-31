@@ -48,6 +48,7 @@ public static class MotocrossBoden
     /// Faktor der losen und der nassen Erde für das Gelände daneben: dieselbe Farbe wie das Netz, dann sieht man keine Naht.
     /// Achtung: Das Gelände rechnet mit dem Faktor, wie er ist. Materialfarben wandelt Unity vorher um, deshalb steht in Stoff() überall .gamma
     public static Color Lose(string id) => Faktor(Farben(id).lose, M_LOSE);
+    public static Color Fest(string id) => Faktor(Farben(id).fest, M_FEST);
     public static Color Nass(string id) => Faktor(Farben(id).nass, M_NASS);
 
     // ---------- Material ----------
@@ -183,22 +184,8 @@ public static class MotocrossBoden
     /// Unter Bäumen decken Nadeln den Auswurf neben der Bahn fleckig wieder zu, 0…1. Direkt an der Spur bleibt die Erde offen
     public static float Verweht(Strecke T, int zelle, float nadel, float grob, float fein) => nadel * Weich(.1f, 1.5f, T.lat[zelle] - T.W + (grob - .5f) * 1.6f) * Weich(.30f, .62f, .5f * grob + .5f * fein + .15f * nadel);
     static float Weich(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
-    /// Im Park wächst das Gras bis dicht an die Spur: So viele Meter endet die Erde früher als auf einer Rennstrecke
-    const float PARK_SCHMAL = 1.1f;
-    /// Erde neben der Bahn, 0…1: geschlossen bis zum Wall, dahinter Buchten, Zungen und Spritzer, die in Kurven weiter ins Gras reichen, und einzelne Reifenspuren
-    public static float Spritzer(Strecke T, float x, float z, int zelle)
-    {
-        float m = T.lat[zelle] - T.W; int n = T.nah[zelle]; if (n < 0 || m > 9) return 0; float enge = Bodenkachel.Enge(T, n); var p = T.pts[n]; m /= enge; if (T.frei) m += PARK_SCHMAL;
-        float quer = (x - p.x) * Mathf.Cos(p.yaw) - (z - p.z) * Mathf.Sin(p.yaw), wurf = Mathf.Clamp01(-Mathf.Sign(quer) * p.k * 22); // außen in der Kurve fliegt der Dreck
-        // Der Rand springt in drei Größen: lange Buchten, Zungen, Krümel. So liest er sich auch aus der Höhe nicht als Linie
-        float bucht = Rausch(x * .085f + 3, z * .085f), grob = Rausch(x * .33f + 7, z * .33f), fein = Rausch(x * 1.05f, z * 1.05f + 3);
-        float rand = 1 - Weich(1.6f, 3.4f + 1.4f * wurf, m + (bucht - .5f) * 3.2f + (grob - .5f) * 2.2f + (fein - .5f) * 1.3f);
-        float flecken = Weich(.58f, .74f, .55f * fein + .45f * grob + .22f * wurf) * (1 - Weich(3, 7 + 2 * wurf, m)) * .85f;
-        // Einzelne Reifenspuren neben der Bahn: Wer rausfährt, fährt ein Stück daneben weiter und kommt wieder herein
-        float s = n * Strecke.DS, seite = quer < 0 ? 40 : 0, weg = 2.2f + 4.6f * (Rausch(s * .022f, seite + 5) - .15f), da = Weich(.46f, .60f, Rausch(s * .016f, seite + 17)) * (.55f + .45f * fein), ab = Mathf.Abs(m - weg);
-        float spur = da * Mathf.Max(1 - Weich(.15f, .60f, ab), .75f * (1 - Weich(.15f, .55f, Mathf.Abs(ab - 1.15f))));
-        return Mathf.Max(Mathf.Max(rand, flecken), spur * .8f);
-    }
+    /// Erde neben der Bahn und Muster darin: Editor/Erdbild.cs
+    public static float Spritzer(Strecke T, float x, float z, int zelle) => Erdbild.Spritzer(T, x, z, zelle);
     /// Platt gefahrenes, staubiges Gras: ein Streifen neben der Bahn, dazu große trockene Flecken im Gelände, sonst sähe die Wiese aus wie ein Golfplatz
     public static float Platt(Strecke T, float x, float z, int zelle, float fein)
     {

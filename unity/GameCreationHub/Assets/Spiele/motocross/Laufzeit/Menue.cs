@@ -59,6 +59,7 @@ namespace Mx
             // Zurück aus Einstellungen oder Werkstatt steht die Auswahl wieder dort, wo man herkam
             bool zurueck = seite == Seite.Einstellungen && s == einstellungenVon, ausWerkstatt = seite == Seite.Garage && s == garageVon;
             seite = s;
+            if (s == Seite.Start) StreckenBild.Vorrat();
             GlanzNeu();
             auf = 0;
             frisch = true;
@@ -223,7 +224,7 @@ namespace Mx
             var (grund, zahl) = !offen ? (schrift.Mit(.13f), schrift.Mit(.85f)) : gelb ? (Zeichen.TINTE.Mit(auf), Zeichen.PAPIER.Mit(auf)) : (Zeichen.GELB.Mit(auf), Zeichen.TINTE.Mit(auf));
             Zeichen.Tafel(new Rect(r.x + 24, m - 34, 60, 68), nr.ToString(), grund, zahl);
             Zeichen.Schrift(r.x + 108, m - 17, l.name, 34, schrift.Mit(offen || aufHell ? 1 : .8f));
-            Zeichner.Text(r.x + 108, m + 21, offen ? Art(l) : Warum(l, da), 22, schrift.Mit(aufHell ? 1 : .86f), aufHell ? Schnitt.Halbfett : Schnitt.Normal);
+            Zeichner.Text(r.x + 108, m + 21, offen ? Art(l) : Warum(l, da), 24, schrift.Mit(aufHell ? 1 : .86f), aufHell ? Schnitt.Halbfett : Schnitt.Normal);
             if (offen)
             {
                 int n = stand.Von(l).sterne;
@@ -263,8 +264,8 @@ namespace Mx
             if (platz)
             {
                 karte.Zeichne(new Rect(x + breit - KARTE, 594, KARTE, KARTE), Zeichen.PAPIER.Mit(auf));
-                Zeichner.Text(x + breit - KARTE - 24, 742, Strecken.Info(l.strecke).ort, 22, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);
-                Zeichner.Text(x + breit - KARTE - 24, 772, Meter(karte), 22, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);
+                Zeichner.Text(x + breit - KARTE - 24, 742, Strecken.Info(l.strecke).ort, 24, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);
+                Zeichner.Text(x + breit - KARTE - 24, 774, Meter(karte), 24, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);
             }
             y = Mathf.Max(y + 32, 618);
             foreach (string z in Ziele(l, stand.stufe))
@@ -291,8 +292,8 @@ namespace Mx
             string best = e.sterne == 0 ? "Noch nicht geschafft" : $"Rekord: {Wertung.Tausender(e.punkte)} Punkte" + (e.zeit > 0 ? ", " + Wertung.Uhr(e.zeit, 2) : "");
             // Womit er gefahren wurde. Auf 4:3-Bildschirmen reicht der Platz nicht
             if (breit > 900 && e.sterne > 0 && stand.BestMit(l.id) is { } mit) best += $" ({Bikes.Finde(mit.bike)?.name}, {mit.Paket()?.name ?? "eigener Aufbau"})";
-            Zeichner.Text(x, y, Kampagne.Stufen[stand.stufe].text, 22, Zeichen.Matt.Mit(auf));
-            Zeichner.Text(x + breit, y, best, 22, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett, Rand.Rechts);
+            Zeichner.Text(x, y, Kampagne.Stufen[stand.stufe].text, 24, Zeichen.Matt.Mit(auf));
+            Zeichner.Text(x + breit, y, best, 24, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett, Rand.Rechts);
             if (!offen)
             {
                 Zeichen.Schild(new Rect(x, STARTEN, breit, 74), Zeichen.PAPIER.Mit(.08f * auf));
@@ -327,7 +328,7 @@ namespace Mx
                 Zeichen.Schrift(x, r.center.y - 34, s.name, 38, schrift);
                 Zeichner.Text(x, r.center.y + 8, da ? s.ort : "Fehlt in diesem Programm", 24, schrift.Mit(aufHell ? 1 : .86f), aufHell ? Schnitt.Halbfett : Schnitt.Normal);
                 float t = Bestzeit(s.id);
-                if (da) Zeichner.Text(x, r.center.y + 42, t > 0 ? "Beste Runde " + Wertung.Uhr(t, 2) : "Noch keine Zeit", 22, schrift.Mit(aufHell ? 1 : .86f));
+                if (da) Zeichner.Text(x, r.center.y + 42, t > 0 ? "Beste Runde " + Wertung.Uhr(t, 2) : "Noch keine Zeit", 24, schrift.Mit(aufHell ? 1 : .86f));
                 else Zeichner.Form("schloss", new Rect(r.xMax - 66, r.center.y + 34, 34, 40), schrift.Mit(.75f));
                 if (los && da) { Klang(true); FreiFahren(s.id); return; }
                 y += HOCH + 12;
@@ -347,7 +348,7 @@ namespace Mx
             Wert("Strecke", Meter(karte));
             Wert("Beste Runde", best > 0 ? Wertung.Uhr(best, 2) : "noch keine");
             if (best > 0 && stand.BestMit(info.id) is { } mit) Wert("Gefahren mit", Bikes.Finde(mit.bike)?.name ?? bike.name);
-            Zeichner.Text(rx, STARTEN - 28, "Ohne Gegner, ohne Ende. Gut zum Üben.", 22, Zeichen.Matt.Mit(auf));
+            Zeichner.Text(rx, STARTEN - 28, "Ohne Gegner, ohne Ende. Gut zum Üben.", 24, Zeichen.Matt.Mit(auf));
             if (spielbar(info.id) && SchildKnopf(new Rect(rx, STARTEN, breit, 74), "Losfahren", true, 36)) { FreiFahren(info.id); return; }
             Tastenzeile("[Enter|A] losfahren [G|Y] Werkstatt [Esc|B] zurück");
         }
@@ -420,7 +421,7 @@ namespace Mx
             Zeichen.Flaeche(new Rect(x, y, breit, hoch), Zeichen.ERDE.Mit(.95f * auf));
             Zeichen.Flaeche(new Rect(x, y, breit, 5), Zeichen.GELB.Mit(auf), false);
             Zeichen.Schrift(x + 28, y + 44, "Events im Park", 32, Zeichen.PAPIER.Mit(auf));
-            Zeichner.Text(x + breit - 28, y + 44, "Fahr durch ein Tor", 22, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);
+            Zeichner.Text(x + breit - 28, y + 44, "Fahr durch ein Tor", 24, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);
             for (int i = 0; i < park.Length; i++)
             {
                 var p = park[i];
@@ -429,10 +430,11 @@ namespace Mx
                 string ziel = m.stufe < 3 ? p.Ziel(m.stufe + 1) : "Gold geholt";
                 Anzeige.Muenze(x + 50, m0, 21, m.stufe, auf);
                 Zeichner.Text(x + 90, m0 - 13, p.name, 26, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett);
-                Zeichner.Text(x + 90, m0 + 16, p.was, 20, Zeichen.PAPIER.Mit(.80f * auf));
+                float frei = breit - 118 - (breit > 800 ? Zeichner.Breite(ziel, 22) + 28 : 0);
+                Zeichner.Text(x + 90, m0 + 16, p.was, Mathf.Min(22, 22 * frei / Zeichner.Breite(p.was, 22)), Zeichen.PAPIER.Mit(.80f * auf));
                 Zeichner.Text(x + breit - 28, m0 - 13, m.best > 0 ? p.Wert(m.best) : "Noch offen", 26, (m.best > 0 ? Zeichen.GELB : Zeichen.Matt).Mit(auf), Schnitt.Halbfett, Rand.Rechts);
                 // Auf 4:3-Bildschirmen reicht die Zeile nur für die Beschreibung
-                if (breit > 800) Zeichner.Text(x + breit - 28, m0 + 16, ziel, 20, Zeichen.PAPIER.Mit(.80f * auf), Schnitt.Normal, Rand.Rechts);
+                if (breit > 800) Zeichner.Text(x + breit - 28, m0 + 16, ziel, 22, Zeichen.PAPIER.Mit(.80f * auf), Schnitt.Normal, Rand.Rechts);
             }
             return hoch;
         }

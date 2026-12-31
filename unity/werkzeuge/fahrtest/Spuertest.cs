@@ -7,7 +7,8 @@ using UnityEngine;
 /// Abschnitt SPÜRBAR (`-- werkstatt` am Ende, einzeln `-- spuerbar`): Jedes Teil ändert in den ersten Sekunden etwas deutlich, und jedes hat einen Preis
 static partial class Radtest
 {
-    static float Bis(Fahrwerk b, Steuer e, float kmh, float hoechst = 30) { float t = 0; for (; t < hoechst && b.tempo * 3.6f < kmh && b.sturz <= 0; t += DT) { b.Schritt(e); if (b.z > T.z0 + 400) b.z -= 340; b.x = T.x0 + 256; b.yaw = b.hd = 0; } return t; }
+    /// Sekunden, bis das Tempo erreicht ist, auch zwischen zwei Rechenschritten: Ein ganzer Schritt wären bei einer halben Sekunde schon 3 %, mehr als manches Teil ausmacht
+    static float Bis(Fahrwerk b, Steuer e, float kmh, float hoechst = 30) { float t = 0, v0; for (; t < hoechst && b.tempo * 3.6f < kmh && b.sturz <= 0; t += DT) { v0 = b.tempo * 3.6f; b.Schritt(e); if (b.tempo * 3.6f >= kmh) return t + DT * Mathf.Clamp01((kmh - v0) / (b.tempo * 3.6f - v0)); if (b.z > T.z0 + 400) b.z -= 340; b.x = T.x0 + 256; b.yaw = b.hd = 0; } return t; }
     static float Spitze(MotorradWerte w) { var b = Ebene(20, w: w, rille: (_, _) => 0f, locker: .1f); Bis(b, new Steuer { gas = 1 }, 999, 25); return b.tempo * 3.6f; }
     /// Sekunden für eine Vierteldrehung mit vollem Einschlag
     static float Ecke(MotorradWerte w, float locker, float nass) { var b = Ebene(11, w: w, rille: (_, _) => 0f, locker: locker, nass: nass); b.rau = 0; float t = 0; for (; t < 5 && b.hd < Mathf.PI / 2 && b.sturz <= 0; t += DT) { b.Schritt(Sim(.35f, 0, 1)); b.tempo = 11; } return t; }

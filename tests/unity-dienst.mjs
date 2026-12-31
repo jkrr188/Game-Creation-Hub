@@ -144,7 +144,7 @@ try {
   check(wieder.laeuft && wieder.f8 && kopien().length === 1 && JSON.parse(readFileSync(`${P}/Builds/.laeuft/${kopien()[0]}/lauf.json`)).pid === pidVor, 'Neustart des Dienstes: das laufende Spiel gehört wieder dazu, kein zweites Fenster')
   check(f8.some(m => m.role === 'user' && /nach dem Neustart/.test(m.text)), 'Neustart des Dienstes: der wartende Wunsch kommt dran')
   // Stopp: wartende Wünsche verschwinden nicht spurlos
-  await api('/api/chat', { text: 'Denk lange nach LANGSAM', project: ID }); await sleep(300); wunsch('Mehr Blumen bitte', 8); await bis(() => JSON.parse(readFileSync(`${STATE}/schlange.json`)).length === 1)
+  await api('/api/chat', { text: 'Denk lange nach LANGSAM', project: ID }); await sleep(300); wunsch('Mehr Blumen bitte', 8); await bis(() => { try { return JSON.parse(readFileSync(`${STATE}/schlange.json`)).length === 1 } catch { return false } })
   await api('/api/stop', {}); check(!!(await bis(async () => (await verlauf()).some(m => /Gestoppt.*Mehr Blumen bitte/.test(m.text || '')))) && !!(await bis(() => /fehler Gestoppt · dein Wunsch steht im Hub-Chat/.test(log()))), 'Stopp: wartende Wünsche stehen im Chat, und im Spiel steht es auch')
   await bis(async () => (await verlauf()).at(-1)?.role === 'done')
   // Baufehler: das Spiel läuft auf dem alten Stand weiter, Claude behebt ihn, der alte Bau bleibt solange erhalten

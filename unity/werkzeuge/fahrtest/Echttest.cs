@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Mx;
 using UnityEngine;
 
@@ -11,7 +12,7 @@ static partial class Radtest
 
     public static int Echt()
     {
-        fehler = 0; T = new Strecke("heide"); Array.Clear(T.lat, 0, T.lat.Length); Array.Fill(T.nah, -1); T.teile.RemoveAll(f => f.art != "start"); Console.WriteLine("ECHT"); Vorderrad(); Hinterrad(); Seitenhang(); Console.WriteLine(fehler == 0 ? "ECHT: ALLES GRÜN" : $"ECHT: {fehler} FEHLER"); return fehler;
+        fehler = 0; T = new Strecke("heide"); Array.Clear(T.lat, 0, T.lat.Length); Array.Fill(T.nah, -1); T.teile.RemoveAll(f => f.art != "start"); Console.WriteLine("ECHT"); Vorderrad(); Hinterrad(); Seitenhang(); Furie(); Console.WriteLine(fehler == 0 ? "ECHT: ALLES GRÜN" : $"ECHT: {fehler} FEHLER"); return fehler;
     }
 
     /// In voller Schräglage in die Bremse greifen: Wann ist das Vorderrad weg? 9 = gar nicht
@@ -41,6 +42,21 @@ static partial class Radtest
         float Ab(float grad, float locker, float nass, bool tasten) { float m = Mathf.Tan(grad * Mathf.Deg2Rad); for (int j = 0; j < T.feld; j++) for (int i = 0; i < T.feld; i++) T.H[j, i] = T.F[j, i] = 60 + (i * Strecke.RASTER - 256) * m; var b = Ebene2(12, locker, nass); float x0 = b.x; for (int i = 0; i < 120 && b.sturz <= 0; i++) { b.Schritt(tasten ? new Steuer { gas = .5f } : Sim(.4f)); b.tempo = 12; } return b.sturz > 0 ? 99 : x0 - b.x; }
         var o = new List<string>(); var w = new List<float>(); foreach (var (name, l, n) in BOEDEN) { float a = Ab(12, l, n, false), c = Ab(24, l, n, false); w.Add(c); o.Add($"{name} 12° {a:0.0} m, 24° {c:0.0} m, Tastatur {Ab(24, l, n, true):0.0} m"); }
         Pruef(w[0] > .3f && w[1] > w[0] * 1.3f && w[2] > w[1] && w[2] < 12, "Quer am Hang, in 2 s abgerutscht: " + string.Join(" · ", o));
+    }
+    /// Die 500er am Controller mit dosiertem Gas auf jeder Strecke: wild, aber beherrschbar. Je Strecke 24 verschiedene Fahrer (Kurventempo, Gas im Bogen, Zug an der Bremse) mit je zwei Runden, höchstens ein Sturz auf 16 Runden
+    static void Furie()
+    {
+        foreach (string id in new[] { "heide", "grube", "wald" })
+        {
+            Strecken.Aktiv = id; var S = new Strecke(id); var baeume = new Bewuchs(S).Hindernisse().ToList(); var wo = new List<string>(); int runden = 0;
+            Parallel.For(0, 24, new ParallelOptions { MaxDegreeOfParallelism = 2 }, i =>
+            {
+                var b = new Fahrwerk(S, Werte("furie")) { baeume = baeume, relief = new Relief(S, 1 + i % 7) }; int r = 0; b.Runde += _ => r++;
+                var f = new PadFahrer(b, i) { mut = .84f + .08f * (i * .618f % 1), bogen = .45f + .2f * ((i * .382f + .3f) % 1), bremst = .5f + .2f * ((i * .755f + .1f) % 1), fuehlt = true }; for (int k = 0; k < 60 * 200 && r < 2; k++) b.Schritt(f.Denk());
+                lock (wo) { runden += r; foreach (var q in b.sturzOrte) wo.Add($"{q.warum} {q.s:0} m"); }
+            });
+            Pruef(runden >= 47 && wo.Count <= 3, $"Furie 500 am Controller, dosiertes Gas, {id}: {wo.Count} Stürze in {runden} Runden{string.Concat(wo.Select(w => " · " + w))}");
+        }
     }
     /// Wie Ebene, aber auf dem Gelände, das schon steht
     static Fahrwerk Ebene2(float v, float locker, float nass)

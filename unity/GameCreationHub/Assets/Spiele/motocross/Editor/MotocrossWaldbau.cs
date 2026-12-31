@@ -8,7 +8,7 @@ public static class MotocrossWaldbau
 {
     const string HOLZ = "waldbretter", DUNKEL = "waldbalken", DACH = "moosdach", RINDE = "fichte_rinde", SCHNITT = "hirnholz";
 
-    /// Eine Dachseite aus Reihen kurzer Schindeln, jede liegt auf der nächsten. s = Seite, First bei x = 0. Unten und stellenweise sitzt dunkles Moos
+    /// Eine Dachseite aus Reihen kurzer Schindeln, jede liegt auf der nächsten. s = Seite, First bei x = 0. Unten und in Gruppen sitzen flache Moospolster in den Fugen
     static void Schindeln(Netz N, int s, float schraeg, float lang)
     {
         const float REIHE = .34f;
@@ -19,12 +19,26 @@ public static class MotocrossWaldbau
             {
                 float b = Mathf.Min(lang / 2, a + z.Z(.45f, 1.3f)), breit = Mathf.Min(REIHE, schraeg - i * REIHE);
                 if (lang / 2 - b < .3f) b = lang / 2;
-                bool moos = z.Ja(.05f + .32f * i / reihen);
                 N.Push(Matrix4x4.TRS(new(s * (i * REIHE + breit / 2 + .03f), .075f + z.Z(0, .014f), (a + b) / 2), Quaternion.Euler(0, 0, s * 4.5f), Vector3.one));
-                N.Kasten(moos ? DACH : HOLZ, Vector3.zero, new(breit + .10f, moos ? .05f : .034f, b - a - .006f), moos ? .012f : 0);
+                N.versatz = new(z.Z(0, 3), z.Z(0, 3)); N.Kasten(HOLZ, Vector3.zero, new(breit + .10f, .034f, b - a - .006f)); N.versatz = default;
                 N.Pop();
                 a = b;
             }
+        // Moos wächst von der Traufe herauf, in Nestern über die Kanten der Schindeln hinweg
+        for (int k = 0; k < MOOS; k++)
+        {
+            float x = schraeg * (1 - .85f * z.Z() * z.Z()), a = z.Z(-lang / 2 + .1f, lang / 2 - .1f); if (Bewuchs.Rausch(a * .9f + s * 7, x * .8f, 421) < .30f + .30f * (1 - x / schraeg)) continue;
+            Polster(N, new(s * Mathf.Min(x, schraeg - .08f), .098f, a), z.Z(.06f, .20f), z.Z(.03f, .05f), z);
+        }
+    }
+    const int MOOS = 130; // Versuche je Dachseite, gut die Hälfte wird ein Polster
+    /// Flacher, unregelmäßiger Buckel aus Moos auf der Fläche y = 0
+    static void Polster(Netz N, Vector3 m, float r, float hoch, Zufall z)
+    {
+        const int E = 12; var rand = new float[E]; float d1 = z.Z(0, 6.28f), d2 = z.Z(0, 6.28f), lang = z.Z(0, .22f); for (int i = 0; i < E; i++) { float w = i * 2 * Mathf.PI / E; rand[i] = r * (.88f + lang * Mathf.Cos(2 * w) + .13f * Mathf.Sin(2 * w + d1) + .09f * Mathf.Sin(3 * w + d2) + z.Z(-.04f, .04f)); }
+        int Ecke(int i, float q, float y) { i %= E; float w = i * 2 * Mathf.PI / E; var raus = new Vector3(Mathf.Cos(w), 0, Mathf.Sin(w)); return N.Ecke(m + raus * (rand[i] * q) + Vector3.up * y, (raus * (q * hoch * 2 / r + (q > .9f ? .5f : 0)) + Vector3.up).normalized); }
+        int mitte = N.Ecke(m + Vector3.up * hoch, Vector3.up); var innen = new int[E + 1]; var aussen = new int[E + 1]; for (int i = 0; i <= E; i++) { innen[i] = Ecke(i, .84f, hoch * .62f); aussen[i] = Ecke(i, 1, -.03f); }
+        for (int i = 0; i < E; i++) { N.Dreieck(DACH, mitte, innen[i + 1], innen[i]); N.Dreieck(DACH, innen[i], innen[i + 1], aussen[i + 1]); N.Dreieck(DACH, innen[i], aussen[i + 1], aussen[i]); }
     }
     public static void Baue(Netz N, Ding was, int nr, float tief)
     {

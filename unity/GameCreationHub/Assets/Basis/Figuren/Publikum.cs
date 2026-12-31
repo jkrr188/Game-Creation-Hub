@@ -336,11 +336,18 @@ namespace Figuren
 
         static float Mitmachen(in Person p, in Zustand z) => p.haltung is Haltung.Posten or Haltung.Fahne ? 0 : p.haltung == Haltung.Handy ? Mathf.Clamp01(z.jubel * 2.5f - 1.5f) : z.jubel;
 
+        /// Schmal oder kräftig: Breite im Verhältnis zur Höhe, fest je Person
+        static Vector3 Wuchs(in Person p, in Zustand z)
+        {
+            float b = p.groesse * (.95f + .12f * Mathf.Repeat(z.art * 13.7f, 1));
+            return new Vector3(b, p.groesse, b);
+        }
+
         Matrix4x4 Stelle(in Person p, in Zustand z, float w)
         {
             bool sitzt = p.haltung == Haltung.Sitzen;
             float hupf = sitzt ? 0 : z.jubel * z.jubel * .09f * Mathf.Abs(Mathf.Sin(w * (5.4f + z.art * 1.8f))), wiege = (sitzt ? .6f : 1.1f) * Mathf.Sin(w * .7f);
-            return Matrix4x4.TRS(p.ort + new Vector3(0, hupf * p.groesse, 0), Quaternion.Euler(.8f * Mathf.Sin(w * .43f + 1), z.yaw, wiege), new Vector3(p.groesse, p.groesse, p.groesse));
+            return Matrix4x4.TRS(p.ort + new Vector3(0, hupf * p.groesse, 0), Quaternion.Euler(.8f * Mathf.Sin(w * .43f + 1), z.yaw, wiege), Wuchs(p, z));
         }
 
         // ---------- Ferne: fertige Netze ----------
@@ -420,15 +427,18 @@ namespace Figuren
             var v = Posen.Hole(q.masse, q.umfang, satz, anteil);
             if (j > 0) v = Posen.Misch(v, Posen.Hole(q.masse, q.umfang, Freude(p, z, w, out float a), a), j);
             // Atmen, Gewicht verlagern, umsehen
-            v.nick += .7f * Mathf.Sin(w * 1.5f);
+            float eigen = Mathf.Repeat(z.art * 5.3f, 1) - .5f;
+            v.nick += .7f * Mathf.Sin(w * 1.5f) + 3 * eigen;
             v.neig += .8f * Mathf.Sin(w * .61f);
+            v.dreh += 4 * Mathf.Sin(w * .23f);
+            if (!v.sitzt) v.stand = Mathf.Clamp(v.stand + .5f * Mathf.Sin(w * .19f), -1, 1);
             v.kopfDreh += 9 * Mathf.Sin(w * .37f) * Mathf.Sin(w * .83f);
             v.kopfNick += 2.5f * Mathf.Sin(w * .53f + 2);
             Posen.Rechne(q.masse, v, P, W);
 
             var M = Stelle(p, z, w);
             platz.g.transform.SetPositionAndRotation(M.GetColumn(3), M.rotation);
-            platz.g.transform.localScale = Vector3.one * p.groesse;
+            platz.g.transform.localScale = Wuchs(p, z);
             for (int i = 0; i < Masse.N; i++) platz.knochen[i].localRotation = i == 0 ? W[0] : Quaternion.Inverse(W[Masse.ELTERN[i]]) * W[i];
             platz.knochen[0].localPosition = P[0];
             bool ding = satz is Satz.Handy or Satz.Fahne && j < .5f;
