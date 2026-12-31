@@ -149,6 +149,7 @@ public class Motorrad : MonoBehaviour { public Transform koerper; public void Ze
 public class Fahrer : MonoBehaviour
 {
     public bool ego;
+    public static System.Func<float, float, float> Boden, Griffig;
     public void Zeige(Lage l, float dt) { }
     public void Aufprall(float a) { }
 }

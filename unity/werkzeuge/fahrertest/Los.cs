@@ -10,6 +10,8 @@ using UnityEngine;
 ///   posen <json>   schreibt die Knochen für feste Lagen (Stehen, Kurve, Whip …), Vorlage für das Netz und die Kontrollbilder
 ///   folgen <json>  Bewegungsabläufe (Anfahren, Whoops, Sprung …), je acht Bilder für den Kontaktbogen (motocross-fahrer/folge_schau.py)
 ///   sitz           prüft Hände, Gelenke und Dehnung in allen Abläufen (Knie gegen die Motorräder: motocross-fahrer/knie.py)
+///   sturz [laut]   200 Stürze auf allen Strecken: Gelenkgrenzen, Tiefe im Boden, Haltung im Liegen
+///   sturzfilm <json> [m/s]  vier Stürze zum Ansehen (motocross-fahrer/sturz_schau.py)
 ///   lauf [strecke] fährt mit einem Gegner eine Runde und prüft: Hände am Lenker, keine überstreckten Glieder, kein Zittern
 static class Los
 {
@@ -62,7 +64,7 @@ static class Los
 
     static void Main(string[] a)
     {
-        if (a.Length > 1 && a[0] == "posen") Posen(a[1]); else if (a.Length > 1 && a[0] == "folgen") Ablauf.Schreibe(a[1]); else if (a.Length > 0 && a[0] == "sitz") Environment.ExitCode = Ablauf.Sitz() ? 0 : 1; else Lauf(a.Length > 1 ? a[1] : "heide", a.Length > 2 ? a[2] : null);
+        if (a.Length > 1 && a[0] == "posen") Posen(a[1]); else if (a.Length > 1 && a[0] == "folgen") Ablauf.Schreibe(a[1]); else if (a.Length > 1 && a[0] == "sturzfilm") Sturztest.Film(a[1], a.Length > 2 ? float.Parse(a[2]) : 13); else if (a.Length > 0 && a[0] == "sturz") Environment.ExitCode = Sturztest.Lauf(a.Length > 1) ? 0 : 1; else if (a.Length > 0 && a[0] == "sitz") Environment.ExitCode = Ablauf.Sitz() ? 0 : 1; else Lauf(a.Length > 1 ? a[1] : "heide", a.Length > 2 ? a[2] : null);
     }
     static void Posen(string datei)
     {
