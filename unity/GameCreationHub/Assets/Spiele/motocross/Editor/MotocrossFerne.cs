@@ -295,15 +295,21 @@ public static class MotocrossFerne
         {
             // Ab der Baumgrenze erst Matten auf flachen Absätzen, weiter oben gibt der Rasen auf
             float oben = h / l.waldgrenze; fels *= 1 - .55f * Weich(.56f, .72f, band) * Weich(1.25f, .8f, steil) * Weich(1.5f, 1.1f, oben); fels = Mathf.Max(fels, Weich(1.55f, 2.3f, oben + .8f * (fleck - .5f) + .45f * (korn - .5f) + steil * .55f - .30f) * .95f);
-            float geroell = Mathf.Max(Mathf.Max(halde * 1.5f, schlucht * 1.1f) * Weich(.6f, .95f, oben), bach * Weich(.7f, 1.0f, oben) * .8f) * Weich(.25f, .5f, steil + .3f * korn); c = Misch(c, l.geroell * (.52f + .40f * korn + .40f * krume), geroell * Weich(.25f, .55f, geroell + .5f * (fein - .5f)));
-            fels *= 1 - .85f * Weich(.25f, .6f, geroell) * Weich(1.05f, .80f, steil); c = Misch(c, stein, fels); rau = Mathf.Max(Mathf.Max(fels, .35f * geroell), .45f * Weich(.5f, .9f, steil));
+            float geroell = Mathf.Max(Mathf.Max(halde * 1.5f, schlucht * 1.1f) * Weich(.6f, .95f, oben), bach * Weich(.7f, 1.0f, oben) * .8f) * Weich(.25f, .5f, steil + .3f * korn);
+            if (steil > .3f && steil < 1.3f && oben > .5f)
+            {   // Schuttkegel: hier flach genug, dass Geröll liegen bleibt, und bergauf steht eine Wand, die es liefert
+                float ux = gx / steil, uz = gz / steil, W1 = Lies(hoehen, x + ux * 45, z + uz * 45), W2 = Lies(hoehen, x + ux * 110, z + uz * 110), W3 = Lies(hoehen, x + ux * 210, z + uz * 210);
+                float ueber = Mathf.Max(Weich(1.0f, 1.25f, (W2 - W1) / 65), .8f * Weich(1.0f, 1.25f, (W3 - W2) / 100) * Weich(.40f, .60f, fleck * .6f + fein * .4f)); geroell = Mathf.Max(geroell, ueber * Weich(.5f, .68f, oben) * Weich(1.25f, 1.0f, steil) * Weich(.3f, .45f, steil));
+            }
+            c = Misch(c, l.geroell * (.52f + .40f * korn + .40f * krume), geroell * Weich(.25f, .55f, geroell + .5f * (fein - .5f)));
+            fels *= 1 - .85f * Weich(.25f, .6f, geroell) * Weich(1.25f, 1.0f, steil); c = Misch(c, stein, fels); rau = Mathf.Max(Mathf.Max(fels, .35f * geroell), .45f * Weich(.5f, .9f, steil));
             // Wald: ausgefranster Saum. Auf Rippen steigt er hoch, in den Rinnen reißen ihn Lawinen und Bäche weit hinunter
             float grenze = l.waldgrenze * (.84f + .50f * (gross - .5f) + .42f * (fleck - .5f) + .16f * (fein - .5f)) - bach * 210 + 60 * rippe;
-            float saum = 1 - Weich(grenze * .80f, grenze * 1.22f, h), licht = Weich(.67f, .73f, .80f * Bewuchs.Rausch(x / 460, z / 460, l.saat + 72) + .20f * fleck + .16f * (fein - .5f) + .06f * (korn - .5f)) * Weich(1.0f, .7f, steil); // wenige große Lichtungen mit ausgefranstem Rand
+            float saum = 1 - Weich(grenze * .80f, grenze * 1.22f, h), licht = Weich(.67f, .73f, .80f * Bewuchs.Rausch(x / 460, z / 460, l.saat + 72) + .20f * fleck + .09f * (fein - .5f) + .03f * (korn - .5f)) * Weich(1.0f, .7f, steil); // wenige große Lichtungen mit ausgefranstem Rand
             c = Misch(c, l.wald * (1.1f + 1.0f * korn), .9f * Weich(.05f, .6f, saum) * (1 - licht) * (1 - .85f * fels * (1 - tief)) * (1 - .6f * Weich(.55f, .9f, oben) * Weich(.60f, .42f, fein * .6f + korn * .4f))); // Lücken zwischen den Bäumen sind Unterholz, keine hellen Wiesenflecken
             // Oberhalb des Waldes: Latschen in Flecken, dazwischen Rasen, immer dünner bis in den Fels
             float latschen = Weich(grenze * 1.55f, grenze * .95f, h + 70 * (fein - .5f)) * Weich(.44f, .56f, korn * .45f + fein * .55f); c = Misch(c, l.wald * (1.5f + 1.2f * korn), .85f * latschen * (1 - .55f * fels));
-            float kegel = Weich(.3f, .7f, geroell) * Weich(.70f, .95f, oben) * Weich(1.05f, .80f, steil); c = Misch(c, l.geroell * (.60f + .30f * korn + .40f * krume), .85f * kegel); // Schuttkegel am Wandfuß laufen hell in den Wald aus
+            float kegel = Weich(.3f, .7f, geroell) * Weich(.52f, .75f, oben) * Weich(1.25f, 1.0f, steil); c = Misch(c, l.geroell * (.75f + .30f * korn + .40f * krume), .9f * kegel); // Schuttkegel am Wandfuß laufen hell in den Wald aus
             wald = saum * (1 - Weich(1.25f, 1.9f, steil - .7f * tief)); wald *= .35f + .65f * Weich(.28f, .42f, gross * .8f + .2f * fleck + steil * .24f); wald = Mathf.Max(wald, .42f * Weich(grenze * 1.45f, grenze, h) * Weich(.42f, .62f, fleck * .6f + fein * .4f) * (1 - .8f * fels)); wald *= 1 - .9f * Weich(.5f, .9f, halde) * Weich(.45f, .7f, oben);
             // Lawinenrinnen ziehen als helle Schneisen durch den Wald herunter, dazwischen Lichtungen und Kahlschläge
             float lawine = Weich(.30f, .62f, bach * .75f + schlucht * .55f + .3f * (fein - .5f)) * Weich(.30f, .55f, oben) * Weich(.44f, .60f, Bewuchs.Rausch(x / 330, z / 330, l.saat + 71)); wald *= 1 - lawine;
