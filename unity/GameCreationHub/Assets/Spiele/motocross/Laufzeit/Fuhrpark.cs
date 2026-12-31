@@ -21,7 +21,7 @@ public class Fuhrpark : MonoBehaviour
     public Stueck[] stuecke;
     public Tausch[] tausche;
     public GameObject staender;
-    /// Blauer Rauch der Zweitakter, steht am Ende des Auspuffs
+    /// Rauch am Ende des Auspuffs (Rauche)
     public ParticleSystem qualm;
 
     /// a == null heißt Serie
@@ -39,6 +39,33 @@ public class Fuhrpark : MonoBehaviour
             t.r.sharedMaterials = m;
         }
         Stil.Schalter.Melde(gameObject);
+        zweitakt = Array.Find(Bikes.Alle, b => b.id == bike) is { motor: MotorArt.Zweitakt };
+    }
+
+    /// Zweitakter verbrennen Öl mit: blaue Fahne, beim Gasgeben unten herum am dichtesten. Der Viertakter flimmert unter Last nur ganz leicht,
+    /// nimmt man bei hoher Drehzahl das Gas weg, pufft es ein paar Mal (zu hören ist das schon in Basis/Ton/MotorKlang.cs)
+    const float LEERLAUF = 5, UNTER_GAS = 34, VIERTAKT = 7, PUFFT = .55f, PUFFER = 9;
+    static readonly Color HEISS = new(1, .96f, .90f, .30f), PUFF = new(.62f, .60f, .58f, .75f);
+    bool zweitakt;
+    float gasVorher, schub, naechster;
+    public void Rauche(float gas, float drehzahl, bool an, float dt)
+    {
+        if (!qualm) return;
+        var e = qualm.emission;
+        var h = qualm.main;
+        e.enabled = an;
+        if (zweitakt) { h.startColor = Color.white; e.rateOverTime = LEERLAUF + UNTER_GAS * gas * Mathf.Lerp(1, .45f, drehzahl); return; }
+        h.startColor = HEISS;
+        e.rateOverTime = VIERTAKT * gas;
+        gasVorher = Mathf.Max(gas, gasVorher - dt * 3); // so viel Gas lag eben noch an
+        if (gas > .2f) schub = 0;
+        else if (gasVorher > .7f && drehzahl > .45f) (schub, gasVorher) = (PUFFT, 0);
+        if (schub <= 0 || !an) return;
+        schub -= dt;
+        naechster -= dt;
+        if (naechster > 0) return;
+        naechster = UnityEngine.Random.Range(.5f, 1.6f) / PUFFER;
+        qualm.Emit(new ParticleSystem.EmitParams { startColor = PUFF, startLifetime = .32f, startSize = .20f }, 2);
     }
     /// mitDekor bleibt für alte Aufrufe: Nummern sind jetzt Teil des Dekorbilds, die Gegner bekommen ein eigenes
     public void Setze(string bike, bool mitDekor = true) => Setze(bike, null);

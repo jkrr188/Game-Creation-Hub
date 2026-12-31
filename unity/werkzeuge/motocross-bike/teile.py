@@ -29,6 +29,26 @@ def schraube(N, p, d, r=.0045, h=.004, mat='stahl', innen=True):
     if innen: a, b, _ = basis(d); N.platte('dunkel', p + d * (h - .0004), (a, b, d), [kreis(r * .56, 6)], .0008, 0)
 
 
+LEITUNG = -.1265, .090  # die Bremsleitung läuft hier genau in Richtung der Gabel: Beim Eintauchen schiebt sich das untere Stück im oberen entlang
+BEWEGT = []  # was sich nah bewegt: (Netz, Teil, Drehpunkt, Achse), Namen wie Regung in Laufzeit/Bikeleben.cs
+
+
+def beweglich(name, ort, achse):
+    """Eigenes Netz für ein Teil, das die Laufzeit bewegt. Achse: positiver Winkel = gezogen, Gas auf, gedrückt"""
+    N = Netz(name); N.extra = f'dreh:{name}:' + ','.join(f'{a:.5f}' for a in ort) + ':' + ','.join(f'{a:.5f}' for a in achse); BEWEGT.append(N); return N
+
+
+def trenne(N, wahl):
+    """Dreiecke herausnehmen: wahl(Stoff, Mitten) → Maske → (Netz mit ihnen, Rest)"""
+    A, B = Netz(N.name), Netz(N.name)
+    for m, l in N.t.items():
+        for a in l:
+            q = np.repeat(wahl(m, a[0].reshape(-1, 3, 3).mean(1)), 3)
+            for Z, k in ((A, q), (B, ~q)):
+                if k.any(): Z.t.setdefault(m, []).append(tuple(x[k] for x in a))
+    return A, B
+
+
 def griffachse(s): a = norm(v(s, .06, -.16)); return a, v(s * GRIFF[0], GRIFF[1], GRIFF[2])
 
 
@@ -75,14 +95,15 @@ def armaturen(bike):
     for s in (1, -1):
         a, g = griffachse(s)
         # Griffgummi: Muster kommt als Normalbild, dazu Ringe innen und außen
-        N.dreh('griff', g, a, [(-.0655, .0125), (-.0655, .0245), (-.0640, .0258), (-.0620, .0255), (-.0605, .0238), (-.0595, .0180), (-.056, .0168), (.050, .0166), (.0535, .0172), (.055, .0200), (.0565, .0212), (.0600, .0212), (.0620, .0195), (.0625, .0100), (.0625, 0)], 30, 50)
+        G = beweglich('Gasgriff', g, -a) if fein() and s > 0 else N; G.dreh('griff', g, a, [(-.0655, .0125), (-.0655, .0245), (-.0640, .0258), (-.0620, .0255), (-.0605, .0238), (-.0595, .0180), (-.056, .0168), (.050, .0166), (.0535, .0172), (.055, .0200), (.0565, .0212), (.0600, .0212), (.0620, .0195), (.0625, .0100), (.0625, 0)], 30, 50)
         if fein():
-            for q in (-.050, -.002, .044): N.dreh('griff', g, a, [(q, .0166), (q + .0006, .0176), (q + .0026, .0176), (q + .0032, .0166)], 30, 50)
+            for q in (-.050, -.002, .044): G.dreh('griff', g, a, [(q, .0166), (q + .0006, .0176), (q + .0026, .0176), (q + .0032, .0166)], 30, 50)
         # Ebene der Hebel: 17° nach unten, dort liegt der Zeigefinger
         d = v(s * .318, 1.146, .297) - g; f = norm(d - a * (d @ a)); n = np.cross(a, f); n = n if n[1] > 0 else -n; ax = (a, f, n); O = g
         # geschmiedeter Hebel: flacher Querschnitt, Knick am Drehpunkt, Kugel am Ende
         bl = [(-.106, .044, .0060, .0048), (-.0975, .0525, .0080, .0050), (-.080, .0605, .0078, .0048), (-.050, .0670, .0064, .0044), (-.010, .0705, .0058, .0042), (.025, .0695, .0056, .0042), (.046, .0650, .0050, .0042), (.056, .0605, .0044, .0044)]
-        N.zug('hebel', [O + a * q[0] + f * q[1] for q in bl], [(q[2], q[3]) for q in bl], 12, 4, hoch=n); k = O + a * .0575 + f * .0600; N.dreh('hebel', k, a, [(-.0066 * math.cos(q), .0066 * math.sin(q)) for q in np.linspace(0, math.pi, 8)], 14, 60)
+        H = beweglich('Bremshebel' if s > 0 else 'Kupplungshebel', O + a * -.0975 + f * .0525, -np.cross(a, f)) if fein() else N
+        H.zug('hebel', [O + a * q[0] + f * q[1] for q in bl], [(q[2], q[3]) for q in bl], 12, 4, hoch=n); k = O + a * .0575 + f * .0600; H.dreh('hebel', k, a, [(-.0066 * math.cos(q), .0066 * math.sin(q)) for q in np.linspace(0, math.pi, 8)], 14, 60)
         if fein():
             N.platte('schwarz', O, ax, [rund([(-.122, .034), (-.118, .062), (-.094, .064), (-.084, .052), (-.084, .034)], .006)], .0155, .001)  # Hebelbock (Gabel um den Hebel)
             schraube(N, O + a * -.0975 + f * .0525 + n * .0078, n, .0042, .004); N.dreh('stahl', O + a * -.0975 + f * .0525 - n * .0122, n, [(0, 0), (0, .0052), (.004, .0052)], 6, 20)
@@ -100,7 +121,7 @@ def armaturen(bike):
             hin = -q if (-q) @ v(0, 0, -1) > 0 else q; N.dreh('stahl', b + hin * .0150 - hoch * .002, hin, [(0, .0062), (.0030, .0062), (.0030, .0048), (.0022, .0046)], 20); N.dreh('glas', b + hin * .0150 - hoch * .002, hin, [(.0022, .0046), (.0024, 0)], 20)
             # Bremsleitung mit Hohlschraube, läuft vor dem Holm nach unten
             e = z - a * .038; N.dreh('stahl', e - n * .010, n, [(0, 0), (0, .0068), (.004, .0068), (.0045, .0085), (.0155, .0085), (.016, .0068), (.020, .0068), (.020, 0)], 6, 20)
-            N.zug('leitung', [e - a * .004, e - a * .030 + v(0, .012, .020), v(.135, 1.135, .385), L(.095, .045, .098), L(.010, -.035, .100), L(-.090, -.130, .096), L(-.126, -.26, .086), L(-.1265, -.475, .076)], .0038, 8, 6)
+            N.zug('leitung', [e - a * .004, e - a * .030 + v(0, .012, .020), v(.135, 1.135, .385), L(.095, .045, .098), L(.010, -.012, .104), L(-.090, -.030, .106), L(-.1240, -.075, .096), L(LEITUNG[0], -.12, LEITUNG[1]), L(LEITUNG[0], -.30, LEITUNG[1]), L(LEITUNG[0], -.475, LEITUNG[1])], .0038, 8, 9)
             N.zug('stahl', [e - a * .004, e - a * .022 + v(0, .0075, .012)], .0052, 12, 1)
             if not strom:
                 # Gasgriff: geteiltes Gehäuse, Tülle, zwei Züge
@@ -109,7 +130,7 @@ def armaturen(bike):
                 for q in (-1, 1): schraube(N, h + n * q * .0225 - f * .010, -f, .0026, .003)
                 for k in (0, 1):
                     st = h + n * (.026 - k * .001) + f * (.018) + a * (k * .012 - .008); N.zug('stahl', [st, st + f * .016 - a * .006], .0042, 12, 1); N.zug('gummi', [st + f * .014 - a * .005, st + f * .032 - a * .014], [.0056, .0036], 12, 1)
-                    N.zug('leitung', [st + f * .028 - a * .012, st + f * .055 - a * .036 + v(0, .008, 0), v(.128 + k * .011, 1.150, .372), v(.070 + k * .011, 1.050, .368), v(.038 + k * .009, .955, .330)], .0027, 8, 7)
+                    N.zug('leitung', [st + f * .028 - a * .012, st + f * .055 - a * .036 + v(0, .008, 0), v(.128 + k * .011, 1.150, .372), v(.070 + k * .011, 1.050, .368), v(.038 + k * .009, .955, .330)], .0027, 8, 12)
             else: N.dreh('dunkel', g - a * .0790, a, [(-.0135, .013), (-.0135, .0235), (-.012, .0250), (.0110, .0250), (.0125, .0235), (.0125, .013)], 32)
             if bike != 'wespe':  # Startknopf
                 k = g - a * .134; N.dreh('dunkel', k, a, [(-.007, .012), (-.007, .0165), (.007, .0165), (.007, .012)], 24); N.kasten('dunkel', k - f * .012 + n * .010, (.016, .020, .014), .004, (a, n, f)); N.dreh('knopf_gruen', k - f * .0185 + n * .012, -f, [(0, .0050), (.0028, .0050), (.0034, .0042), (.0034, 0)], 18)
@@ -120,9 +141,9 @@ def armaturen(bike):
                 N.dreh('schwarz', z + a * .004, -a, [(0, .004), (0, .0080), (.022, .0080), (.022, .0048), (.024, .0048)], 20)
                 N.dreh('akzent', z - a * .020, -a, [(0, .0050), (0, .0102), (.0015, .0110), (.0085, .0110), (.010, .0102), (.010, .0040)], 14, 20)
                 N.dreh('gummi', z - a * .030, -a, sum([[(i * .0055, .0064), (i * .0055 + .0027, .0078)] for i in range(5)], []) + [(.028, .0040)], 14, 60)
-                e = z - a * .058; N.zug('leitung', [e, e - a * .022 + v(0, .008, .012), v(-.128, 1.140, .380), v(-.080, 1.03, .378), v(-.045, .93, .335), v(-.050, .84, .27)], .0034, 10, 7)
+                e = z - a * .058; N.zug('leitung', [e, e - a * .022 + v(0, .008, .012), v(-.128, 1.140, .380), v(-.080, 1.03, .378), v(-.045, .93, .335), v(-.050, .84, .27)], .0034, 8, 14)
             else:
-                N.zug('leitung', [z, z - a * .05 + v(0, .008, .014), v(-.12, 1.13, .378), v(-.07, 1.02, .375), v(-.045, .93, .335)], .0034, 10, 7)
+                N.zug('leitung', [z, z - a * .05 + v(0, .008, .014), v(-.12, 1.13, .378), v(-.07, 1.02, .375), v(-.045, .93, .335)], .0034, 8, 14)
             # Ausschalter und Zündkarten-Schalter
             k = g - a * .0815; N.dreh('dunkel', k, a, [(-.0085, .012), (-.0085, .0172), (-.0075, .0182), (.0075, .0182), (.0085, .0172), (.0085, .012)], 28)
             N.kasten('dunkel', k + n * .0165 - f * .009, (.018, .013, .018), .004, (a, n, f)); h = norm(n - f * .55); N.dreh('knopf_rot', k + n * .0205 - f * .0145, h, [(0, .0062), (.0030, .0062), (.0040, .0052), (.0040, 0)], 22)
@@ -213,7 +234,7 @@ def bremse_vorn(gross):
     for k in (-1, 1):
         N.dreh('stahl', o - QUER * .028 + t * k * .019, -QUER, [(0, .0125), (.0015, .0125), (.002, .009), (.0025, 0)], 24)
         if gross: N.dreh('stahl', o - QUER * .028 + t * k * .019 + d * 0, -QUER, [(.0025, .006), (.0035, 0)], 12)
-    N.kasten('alu', b + d * (r + .010) + v(-.015, .010, -.030), (.012, .060, .020), .004); N.zug('leitung' if not gross else 'stahl', [o - QUER * .028 - t * .04, o + v(-.02, .06, -.05), L(-.128, -.55, .066), L(-.1265, -.44, .078), L(-.1265, -.355, .081)], .0036, 8, 5); return N
+    N.kasten('alu', b + d * (r + .010) + v(-.015, .010, -.030), (.012, .060, .020), .004); N.zug('leitung' if not gross else 'stahl', [o - QUER * .028 - t * .04, o + v(-.02, .06, -.05), L(-.128, -.57, .078), L(LEITUNG[0], -.50, LEITUNG[1]), L(LEITUNG[0], -.43, LEITUNG[1]), L(LEITUNG[0], -.355, LEITUNG[1])], .0036, 8, 5); return N
 
 
 # ---------- Räder ----------
@@ -274,25 +295,31 @@ def reifen(art, vorn):
 def kettenblatt(z):
     fein = lambda: FEIN[0]
     N = Netz('kettenblatt'); o = HINTEN + v(KETTE_X, 0, 0); r = .0159 / 2 / math.sin(math.pi / z); w = np.arange(z * 4) * 2 * math.pi / (z * 4); p = w * z % (2 * math.pi); ra = r + .0035 * np.clip(np.cos(p) * 1.6, -1, 1) - .001
-    if fein():
+    if fein() == 1:
         loch = []
         for k in range(6):
             a = np.radians(np.linspace(k * 60 + 8, k * 60 + 52, 8)); loch.append(rund(np.vstack([np.c_[np.cos(a), np.sin(a)] * (r - .016), np.c_[np.cos(a), np.sin(a)][::-1] * .062]), .005, 2))
         N.platte('blatt', o, SEITE, [np.c_[np.cos(w), np.sin(w)] * ra[:, None], kreis(.036, 30)] + loch, .0062, 0)
         for k in range(6): a = k * math.pi / 3; d = v(0, math.sin(a), math.cos(a)); N.dreh('stahl', o + d * .049 - QUER * .003, -QUER, [(0, .0075), (.005, .0075), (.0055, .0065), (.0055, 0)], 6, 20)
-    else: N.platte('blatt', o, SEITE, [kreis(r, 36)], .006, 0)
+    else:  # Ring mit Armen, eine volle Scheibe wäre von weitem ein oranger Fleck
+        n = 40 if fein() else 20
+        for a, b in ((r + .001, r - .017), (.052, .030)):
+            w = np.linspace(0, 2 * math.pi, n + 1)
+            for q in (1, -1): N.flaeche('blatt', [[o + v(q * .003, math.sin(g) * x, math.cos(g) * x) for x in (b, a)] for g in w], um=q > 0)
+        for k in range(6): a = k * math.pi / 3; d = v(0, math.sin(a), math.cos(a)); N.kasten('blatt', o + d * (r * .5 + .018), (.006, r - .05, .013), 0, (QUER, d, np.cross(QUER, d)))
     N.dreh('nabe', o, QUER, [(-.004, .020), (-.004, .038), (.010, .044), (.020, .036), (.036, .030), (.046, .034)], 32); return N
 
 
-def kette(z):
-    """Einzelne Laschen und Rollen, liegt um Ritzel und Kettenblatt"""
+TAKTE = 3
+def kette(z, takt=0):
+    """Einzelne Laschen und Rollen, liegt um Ritzel und Kettenblatt. takt 0…1 = so weit ist sie um zwei Glieder weitergelaufen (vorwärts)"""
     N = Netz('kette'); x = KETTE_X; r2 = .0159 / 2 / math.sin(math.pi / z); r1 = .0159 / 2 / math.sin(math.pi / 13); A = v(x, .487, -.112); B = HINTEN + v(x, 0, 0); d = B - A; l = np.linalg.norm(d); w = math.atan2(d[1], d[2]); g = math.acos((r2 - r1) / l) ; pt = []
     # Außentangenten: oben und unten
     def P(m, r, a): return m + v(0, math.sin(a), math.cos(a)) * r
     ao, au = w + math.pi - g, w - math.pi + g; ao, au = w + (math.pi - g), w - (math.pi - g)
     for a in np.linspace(au, ao - 2 * math.pi, 14): pt.append(P(A, r1, a))
     for a in np.linspace(ao, au, 40): pt.append(P(B, r2, a))
-    pt.append(pt[0]); pt = np.array(pt); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pt, axis=0), axis=1))]; n = int(round(s[-1] / .0159)); n -= n % 2; q = np.linspace(0, s[-1], n + 1)[:-1]; K = np.stack([np.interp(q, s, pt[:, k]) for k in range(3)], 1)
+    pt.append(pt[0]); pt = np.array(pt); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pt, axis=0), axis=1))]; n = int(round(s[-1] / .0159)); n -= n % 2; q = (np.linspace(0, s[-1], n + 1)[:-1] + takt * 2 * s[-1] / n) % s[-1]; K = np.stack([np.interp(q, s, pt[:, k]) for k in range(3)], 1)
     if not fein(): N.zug('kette', np.vstack([pt[::3], pt[:1]]), [(.008, .008)] * (len(pt[::3]) + 1), 4, 1, False); return N
     um = lambda b: [(-.0040, -b * .72), (0, -b), (.0044, -b * .78), (.0100, -b * .42), (.0155, -b * .78), (.0199, -b), (.0239, -b * .72), (.0239, b * .72), (.0199, b), (.0155, b * .78), (.0100, b * .42), (.0044, b * .78), (0, b), (-.0040, b * .72)]  # Acht mit Taille
     for i in range(n):
@@ -321,7 +348,7 @@ def rasten(bike):
             for i in range(7): N.kasten('stahl', r + v(s * (-.042 + i * .014), -.0045, 0), (.004, .013, .046), 0)
             for i in range(12): N.dreh('stahl', r + v(s * (-.040 + i % 6 * .016), .0005, -.024 if i < 6 else .024), (0, 1, 0), [(0, .0030), (.0055, .0012), (.0055, 0)], 5, 20)
         else: N.kasten('stahl', r - v(0, .006, 0), (.09, .012, .05), 0)
-    if bike == 'volt': N.zug('alu', [v(.112, .415, -.095), v(.128, .392, .0), v(.136, .400, .085), v(.140, .425, .125)], [(.004, .010), (.004, .009), (.004, .008), (.004, .006)], 8, 5); N.kasten('alu', v(.152, .427, .127), (.036, .008, .020), .002)
+    if bike == 'volt': B = beweglich('Fussbremse', (.112, .415, -.095), QUER); B.zug('alu', [v(.112, .415, -.095), v(.128, .392, .0), v(.136, .400, .085), v(.140, .425, .125)], [(.004, .010), (.004, .009), (.004, .008), (.004, .006)], 8, 5); B.kasten('alu', v(.152, .427, .127), (.036, .008, .020), .002)
     return N
 
 
@@ -411,10 +438,12 @@ def beidseitig(V, F):
 def vorlage(quelle, gruppen, bike=None, winkel=34, flach=False):
     """→ Netz. Lackteile bekommen ihr Stück aus dem Dekorbild, von der Seite oder von oben aufgelegt"""
     if quelle not in VOLL: VOLL[quelle] = dict(np.load(pathlib.Path(__file__).resolve().parent / f'vorlagen/{quelle}.npz'))
-    N = Netz('+'.join(gruppen)); st = STUFE[FEIN[0]] + '|'
+    N = Netz('+'.join(gruppen))
     for k, V in VOLL[quelle].items():
-        if not k.startswith('V|' + st): continue
-        g, mat = k.split('|')[2:]; F = VOLL[quelle]['F' + k[1:]].astype(int)
+        art, wo_, g, mat = k.split('|')
+        if art != 'V': continue
+        if wo_ != ('mittel' if not FEIN[0] and (mat in ('anlauf', 'birne') or quelle == 'yz' and g in ('schwinge', 'fluegel', 'lack')) else STUFE[FEIN[0]]): continue  # diese Teile zerfallen in der fernen Fassung in Splitter
+        F = VOLL[quelle]['F' + k[1:]].astype(int)
         if g not in gruppen: continue
         if flach and g == 'koerper': F = F[~((V[F][:, :, 2].mean(1) < -.38) & (V[F][:, :, 1].max(1) > .925))]  # Heckrahmen stünde über das niedrigere Heck hinaus
         if 'N' + k[1:] in VOLL[quelle]: E = F.ravel(); N.t.setdefault(mat, []).append(tuple(VOLL[quelle][c + k[1:]][E].astype(float) for c in 'VNU')); continue  # gebacken: Richtungen und UV gehören zum Bild
@@ -489,24 +518,68 @@ def naht(quelle, z):
     return N
 
 
+# Federbein je Vorlage: unteres und oberes Auge (Seitenansicht y, z)
+FEDERBEIN = dict(ktm=((.345, -.272), (.770, -.110)), yz=((.352, -.281), (.797, -.139)), stark=((.400, -.352), (.845, -.215)))
+PEDAL = dict(ktm=((.447, -.030), (.466, -.104)), yz=((.430, -.035), (.437, -.128)))  # Drehpunkt Schalthebel links, Fußbremse rechts
+ZUGSTANGE = v(0, .460, -.305)  # so angelenkt bleibt ihre Länge beim Einfedern gleich (auf 3 % genau)
+
+
+def federbein(quelle):
+    """Oben fest am Rumpf (→ Netz), Feder wird kürzer, Fuß mit Kolbenstange fährt hoch, Zugstangen zur Schwinge"""
+    u, o = (v(0, *a) for a in FEDERBEIN[quelle]); d = norm(o - u); N = vorlage(quelle, ('feder',)); t = lambda P: (P - u) @ d
+    P = np.concatenate([a[0] for a in N.t['feder']]); a, b = t(P).min(), t(P).max(); mitte = (a + b) / 2
+    fremd = lambda m, M: (M[:, 2] > -.10) & (M[:, 1] < .6)
+    feder, rest = trenne(N, lambda m, M: np.full(len(M), m == 'feder')); inseln = {}
+    # Zusammenhängende Teile gehören ganz nach oben oder ganz nach unten: Kolbenstange und Zylinder überlappen sich
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    unten, fest = Netz('federfuss'), Netz('federbein')
+    for m, l in rest.t.items():
+        for p, n_, w in l:
+            _, j = np.unique(np.round(p, 4), axis=0, return_inverse=True); T = j.ravel().reshape(-1, 3); c, k = connected_components(coo_matrix((np.ones(len(T) * 2), (np.r_[T[:, 0], T[:, 1]], np.r_[T[:, 1], T[:, 2]])), shape=(T.max() + 1,) * 2), False); k = k[T[:, 0]]; M = p.reshape(-1, 3, 3).mean(1); tief = np.zeros(len(T), bool)
+            for i in range(c):
+                q = k == i
+                if q.any(): x = t(p.reshape(-1, 3, 3)[q].reshape(-1, 3)); tief[q] = (x.min() + x.max()) / 2 < mitte - .02 and not fremd(m, M[q]).any()
+            for Z, q in ((unten, tief), (fest, ~tief)):
+                q = np.repeat(q, 3)
+                if q.any(): Z.t.setdefault('schwarz' if Z is unten and m == 'gabel' else m, []).append((p[q], n_[q], w[q]))
+    F = beweglich('Feder', u + d * b, d * (b - a)); F.dazu(feder); B = beweglich('Federfuss', u, d); B.dazu(unten)
+    B.dreh('stahl', u + d * (a - .01), d, [(0, .008), (mitte - a + .03, .008)], 14)  # Kolbenstange
+    Z = beweglich('Umlenkung', ZUGSTANGE, u - ZUGSTANGE); r = norm(u - ZUGSTANGE); h = np.cross(QUER, r); l = np.linalg.norm(u - ZUGSTANGE)
+    for s in (1, -1): Z.platte('alu', ZUGSTANGE + QUER * s * .034, (r, h, QUER), [rund([(-.013, -.011), (l * .5, -.007), (l + .013, -.011), (l + .013, .011), (l * .5, .007), (-.013, .011)], .008)], .006, .0008)
+    for p in (ZUGSTANGE, u): Z.dreh('stahl', p - QUER * .040, QUER, [(0, 0), (0, .008), (.080, .008), (.080, 0)], 10)
+    return fest
+
+
 def motorrad(stufe=1):
     """→ Liste (wo, bikes, steck, arten, Netz)"""
-    FEIN[0] = stufe; o = []; dazu = lambda wo, n, bikes=(), steck='', arten=(): o.append((wo, tuple(bikes), steck, tuple(arten), n)); nah = stufe == 1
+    FEIN[0] = stufe; o = []; BEWEGT.clear(); dazu = lambda wo, n, bikes=(), steck='', arten=(): o.append((wo, tuple(bikes), steck, tuple(arten), n)); nah = stufe == 1
+    def los(wo, bikes):
+        for N in BEWEGT: dazu(wo if N.name != 'Umlenkung' else 'schwinge', N, bikes)
+        BEWEGT.clear()
     COCKPIT[0] = nah
     for a in ('serie', 'hoch', 'flach') if nah else ('serie',): dazu('lenkung', lenker(a), (), 'Lenker', (a,) if nah else ())
-    if FEIN[0]: [dazu('lenkung', armaturen(b), l) for b, l in (('wespe', ('wespe',)), ('donner', ('luchs', 'donner', 'furie')), ('volt', ('volt',)))]
-    N = Netz('lenkung'); N.dazu(bruecke()).dazu(holme()); dazu('lenkung', N); dazu('lenkung', tafel_vorn(), (), 'Schutz', ('serie', 'handschutz') if nah else ())
+    for b, l in (('wespe', ('wespe',)), ('donner', ('luchs', 'donner', 'furie')), ('volt', ('volt',))) if FEIN[0] else (): dazu('lenkung', armaturen(b), l); los('lenkung', l)
+    N = Netz('lenkung'); N.dazu(bruecke()).dazu(holme())
+    if not FEIN[0]: [N.zug('dunkel', [g - a * .06, g + a * .062], .0185, 6, 1) for s in (1, -1) for a, g in (griffachse(s),)]  # Griffe, sonst wird der Lenker in der Ferne dünn
+    dazu('lenkung', N); dazu('lenkung', tafel_vorn(), (), 'Schutz', ('serie', 'handschutz') if nah else ())
     if nah: dazu('lenkung', tafel_vorn(True), (), 'Schutz', ('enduro',)); dazu('lenkung', handschutz(), (), 'Schutz', ('handschutz', 'enduro')); COCKPIT[0] = False; dazu('koerper', enduro_koerper(), (), 'Schutz', ('enduro',))
     COCKPIT[0] = False
     dazu('gabel', tauchrohre())
     for g in (False, True) if nah else (False,): dazu('gabel', bremse_vorn(g), (), 'Bremsen', (('gross',) if g else ('serie',)) if nah else ()); N = Netz('scheibe_vorn'); scheibe(N, VORN + v(-.060, 0, 0), .1375 if g else .130, -1); dazu('vorderrad', N, (), 'Bremsen', (('gross',) if g else ('serie',)) if nah else ())
     dazu('vorderrad', rad(True)); N = rad(False); scheibe(N, HINTEN + v(.064, 0, 0), .120, 1, 18); dazu('hinterrad', N)
     for a in REIFEN if nah else ('serie',): dazu('vorderrad', reifen(a, True), (), 'Reifen', (a,) if nah else ()); dazu('hinterrad', reifen(a, False), (), 'Reifen', (a,) if nah else ())
-    for a, z in (('serie', 48), ('kurz', 52), ('lang', 45)) if nah else (('serie', 48),): dazu('hinterrad', kettenblatt(z), (), 'Uebersetzung', (a,) if nah else ()); dazu('schwinge', kette(z), (), 'Uebersetzung', (a,) if nah else ())
+    for a, z in (('serie', 48), ('kurz', 52), ('lang', 45)) if nah else (('serie', 48),): dazu('hinterrad', kettenblatt(z), (), 'Uebersetzung', (a,) if nah else ()); [dazu('schwinge', K, (), 'Uebersetzung', (a,) if nah else ()) for i in range(TAKTE if nah else 1) for K in (kette(z, i / TAKTE),) if not setattr(K, 'extra', f'kette:{i}:{z}' if nah else '')]
     for b in BIKES:
         if nah: dazu('koerper', ruecklicht(b), (b,), 'Schutz', ('enduro',))
         q, p = BAU[b]; N = vorlage(q, ('schwinge',)); N.dazu(bremse_hinten()) if q == 'stark' else None; [N.dazu(naht(q, z)) for z in ((-.255, -.660) if nah else ())]; dazu('schwinge', N, (b,))
-        N = vorlage(q, ('koerper', 'feder', 'hebel'), flach=b == 'luchs'); N.dazu(vorlage(p, ('sitz', 'tank', 'lack', 'heck') + (('kasten',) if b == 'wespe' else ()), b)).dazu(deckel_tank(b)).dazu(rasten(b)).dazu(zutat(b)); dazu('koerper', N, (b,)); dazu('lenkung', vorlage(p, ('fluegel',), b), (b,))
+        N = vorlage(q, ('koerper',) if nah else ('koerper', 'feder', 'hebel'), flach=b == 'luchs')
+        if q == 'stark':  # die Kette der Vorlage weg (wir haben eine eigene), ihre Umlenkung an die Schwinge
+            _, N = trenne(N, lambda m, M: (M[:, 0] > -.0895) & (M[:, 0] < -.0765) & (M[:, 2] < -.15) & (M[:, 1] < .48))
+            if nah: link, N = trenne(N, lambda m, M: (abs(M[:, 0]) < .065) & (M[:, 1] < .475) & (M[:, 2] < -.225) if m == 'motor_stark' else np.zeros(len(M), bool)); link.name = 'umlenkung'; dazu('schwinge', link, (b,))
+        if nah:
+            N.dazu(federbein(q))
+            if q in PEDAL: links, rechts = trenne(vorlage(q, ('hebel',)), lambda m, M: M[:, 0] < 0); beweglich('Schalthebel', (-.1, *PEDAL[q][0]), QUER).dazu(links); beweglich('Fussbremse', (.12, *PEDAL[q][1]), QUER).dazu(rechts)
+        N.dazu(vorlage(p, ('sitz', 'tank', 'lack', 'heck') + (('kasten',) if b == 'wespe' else ()), b)).dazu(deckel_tank(b)).dazu(rasten(b)).dazu(zutat(b)); dazu('koerper', N, (b,)); los('koerper', (b,)); dazu('lenkung', vorlage(p, ('fluegel',), b), (b,))
         if b != 'volt':
             for a in ('serie', 'titan', 'leise') if nah else ('serie',): dazu('koerper', topf(b, a), (b,), 'Auspuff', (a,) if nah else ())
     FEIN[0] = 1; return o

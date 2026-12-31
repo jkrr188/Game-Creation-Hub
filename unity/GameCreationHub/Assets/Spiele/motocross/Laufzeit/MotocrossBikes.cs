@@ -99,7 +99,7 @@ public partial class Motocross
         float ziehen = menue.gezogen - Eingabe.Drehen * 130 * dt;
         menue.gezogen = 0;
         kam.Garage(garageLage, menue.Blickt, ziehen, Menue.FreiMitte, Menue.FreiBreite, dt, neu);
-        Rauch(auf ? 1 : .15f, garageZeit < 3);
+        Rauch(auf ? 1 : .15f, garageDreh, garageZeit < 3);
     }
     readonly Werkstattlicht buehne = new();
     partial void ZeigeWerkstattlicht(bool an, float dt) => buehne.Zeige(an, inGarage ? garageLage.ort : bild.ort, kamera, dt);
@@ -111,7 +111,7 @@ public partial class Motocross
         Guete.Schnitt();
         fahrer.gameObject.SetActive(true);
         if (fuhrpark) fuhrpark.Aufbocken(false);
-        Rauch(0, false);
+        Rauch(0, 0, false);
     }
 
     /// Im Freeride-Park gibt es kein Fahrerlager: Dort steht das Bike am Start neben den geparkten Bikes
@@ -126,15 +126,8 @@ public partial class Motocross
         return l;
     }
 
-    /// Zweitakter verbrennen Öl mit: beim Gasgeben unten herum am dichtesten
-    partial void ZeigeQualm(bool ego) => Rauch(b.gas * Mathf.Lerp(1, .45f, b.drehzahl), !ego && b.sturz <= 0);
-    void Rauch(float gas, bool an)
-    {
-        if (!fuhrpark || !fuhrpark.qualm) return;
-        var e = fuhrpark.qualm.emission;
-        e.enabled = an;
-        e.rateOverTime = 5 + 34 * gas;
-    }
+    partial void ZeigeQualm(bool ego) => Rauch(b.gas, b.drehzahl, !ego && b.sturz <= 0);
+    void Rauch(float gas, float drehzahl, bool an) { if (fuhrpark) fuhrpark.Rauche(gas, drehzahl, an, Time.deltaTime); }
 
     /// Im Park steht neben dem Start eine Reihe geparkter Bikes: nicht hindurchfahren
     partial void Geparkt()

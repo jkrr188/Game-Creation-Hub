@@ -15,14 +15,14 @@ def fasse(liste, stufe):
     """Was immer zusammen zu sehen ist, wird je Bike ein Netz: weniger Zeichenaufrufe"""
     o = {}
     for wo, bikes, steck, arten, N in liste:
-        ziele = [((b,), N) for b in (bikes or BIKES)] if wo == 'koerper' and not arten else [(bikes, N)]
+        extra = getattr(N, 'extra', ''); ziele = [((b,), N) for b in (bikes or BIKES)] if wo == 'koerper' and not arten else [(bikes, N)]
         for b, n in ziele:
-            k = (wo, b, steck if arten else '', arten); z = o.setdefault(k, Netz('')); z.dazu(n); z.namen = getattr(z, 'namen', []) + [n.name]
+            k = (wo, b, steck if arten else '', arten, extra); z = o.setdefault(k, Netz('')); z.dazu(n); z.namen = getattr(z, 'namen', []) + [n.name]
     r = []
-    for (wo, b, steck, arten), n in o.items():
+    for (wo, b, steck, arten, extra), n in o.items():
         t = {}
         for m, l in n.t.items(): m = GLEICH.get(m, m); t.setdefault({1: {}, .5: MITTEL, 0: FERN}[stufe].get(m, m), []).extend(l)
-        n.t = t; name = wo if len(n.namen) > 3 else '+'.join(dict.fromkeys(n.namen)); n.name = '|'.join([wo, ','.join(b), steck, ','.join(arten), STUFE[stufe], name]); r.append(n)
+        n.t = t; name = wo if len(n.namen) > 3 else '+'.join(dict.fromkeys(n.namen)); n.name = '|'.join([wo, ','.join(b), steck, ','.join(arten), STUFE[stufe], name] + [extra] * bool(extra)); r.append(n)
     return r
 
 
@@ -30,4 +30,4 @@ if __name__ == '__main__':
     alle = [n for st in STUFE for n in fasse(motorrad(st), st)]; glb(BIKE / 'bike.glb', alle); print((BIKE / 'bike.glb').stat().st_size // 1000, 'KB,', len(alle), 'Netze')
     for b in BIKES:
         for st in STUFE.values():
-            q = [n for n in alle for w in [n.name.split('|')] if w[4] == st and (not w[1] or b in w[1].split(',')) and (not w[3] or 'serie' in w[3].split(','))]; print(b, st, sum(n.dreiecke() for n in q), 'Dreiecke,', sum(len(n.t) for n in q), 'Zeichenaufrufe')
+            q = [n for n in alle for w in [n.name.split('|')] if w[4] == st and (not w[1] or b in w[1].split(',')) and (not w[3] or 'serie' in w[3].split(',')) and w[-1][:7] not in ('kette:1', 'kette:2')]; print(b, st, sum(n.dreiecke() for n in q), 'Dreiecke,', sum(len(n.t) for n in q), 'Zeichenaufrufe')
