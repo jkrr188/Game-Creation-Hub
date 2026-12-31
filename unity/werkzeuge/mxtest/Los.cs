@@ -89,6 +89,11 @@ static partial class Los
         string wo = string.Join(", ", eng.Take(5).Select(e => $"{e.was} {e.frei:0.0} m bei {e.x:0}/{e.z:0}, Meter {T.pts[Mathf.Max(0, T.nah[T.Zelle(e.x, e.z)])].s:0}"));
         Pruef(eng.Count == 0, $"{T.id}: Fahrbahn frei von Kulisse und Bäumen ({plan.stuecke.Count} Stücke){(eng.Count > 0 ? ": " + wo : "")}");
         if (T.id == "grube") Pruef(plan.stuecke.Any(s => s.was == Kulissenplan.Ding.Brecher), "grube: Die Brecheranlage findet einen Platz");
+        if (T.vorlage.kern is Grubenkern g)
+        {
+            float senke = g.mulden.Min(m => Kulissenplan.Freiraum(T, m.x, m.y, m.w));
+            Pruef(g.mulden.Length >= 5 && senke > 8, $"grube: {g.mulden.Length} Schlammsenken, die nächste {senke:0.0} m neben der Bahn");
+        }
     }
 
     /// Keine Kamera der Prüfbilder steckt im Baum, und wer etwas aus der Ferne zeigt (Überblick, Hütte, Brecher), sieht es auch

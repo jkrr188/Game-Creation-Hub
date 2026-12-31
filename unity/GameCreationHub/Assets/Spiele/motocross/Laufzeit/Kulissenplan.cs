@@ -8,7 +8,7 @@ using UnityEngine;
 /// Gebaut wird es von Editor/MotocrossSteinbruch.cs und Editor/MotocrossWaldbau.cs, fest gemacht von Bewuchs.Hindernisse().
 public static class Kulissenplan
 {
-    public enum Ding { Brecher, Bagger, Radlader, Kipper, Container, Buero, Transporter, Bannerwand, Halde, Huette, Holzstapel, Traktor, Wegweiser, Feuerstelle }
+    public enum Ding { Brecher, Bagger, Radlader, Kipper, Container, Buero, Transporter, Bannerwand, Halde, Huette, Holzstapel, Traktor, Wegweiser, Feuerstelle, Rohrstapel, Altreifen, Schachtringe, Kabeltrommel }
 
     /// ort = Mitte auf dem tiefsten Boden unter dem Grundriss, breit und lang = halbe Maße quer und längs, sockel = so weit fällt der Boden darunter höchstens ab
     public struct Stueck { public Ding was; public int nr; public Vector3 ort; public float yaw, breit, lang, hoch, sockel; }
@@ -31,6 +31,7 @@ public static class Kulissenplan
                 belegt.Add((q.ort.x, q.ort.z, r));
             }
             foreach (var g in Bewuchs.Geraete(t)) belegt.Add((g.ort.x, g.ort.z, g.radius + 1));
+            if (t.vorlage.kern is Grubenkern grube) foreach (var m in grube.mulden) belegt.Add((m.x, m.y, m.w)); // im Schlamm parkt niemand
         }
 
         /// Verschiebungen im 2,5-m-Raster, nächste zuerst: So hört die Suche auf, sobald nichts Besseres mehr kommen kann
@@ -110,7 +111,7 @@ public static class Kulissenplan
     {
         float w = s.yaw * Mathf.Deg2Rad;
         Vector3 v = new(Mathf.Sin(w), 0, Mathf.Cos(w)), q = new(Mathf.Cos(w), 0, -Mathf.Sin(w));
-        if (s.was is not (Ding.Bagger or Ding.Radlader or Ding.Kipper or Ding.Transporter or Ding.Holzstapel or Ding.Traktor)) return (new(s.ort.x, s.ort.y + s.sockel - .04f, s.ort.z), v, new(0, 1, 0));
+        if (s.was is not (Ding.Bagger or Ding.Radlader or Ding.Kipper or Ding.Transporter or Ding.Holzstapel or Ding.Traktor or Ding.Rohrstapel or Ding.Altreifen or Ding.Schachtringe or Ding.Kabeltrommel)) return (new(s.ort.x, s.ort.y + s.sockel - .04f, s.ort.z), v, new(0, 1, 0));
         float a = s.breit * .7f, b = s.lang * .6f, mitte = 0;
         float H(float i, float j) => T.Sicht(s.ort.x + q.x * i * a + v.x * j * b, s.ort.z + q.z * i * a + v.z * j * b);
         float h00 = H(-1, -1), h10 = H(1, -1), h01 = H(-1, 1), h11 = H(1, 1);
@@ -193,7 +194,9 @@ public static class Kulissenplan
         Hindernis wellen = T.Rolle("wellen"), reihe = T.teile.Find(f => f.name == "Takt 6") ?? T.Rolle("ziel");
         float cx = (Neben(T, (wellen.s + wellen.ende) / 2, 0).x + Neben(T, (reihe.s + reihe.ende) / 2, 0).x) / 2, cz = Neben(T, T.Start, 0).z;
         // Brecheranlage mitten in dieser Fläche, möglichst längs zu den Bahnen. Zu ihr gehören die Halden unter ihren Bändern: Auch die müssen neben der Bahn liegen
-        bool Haldenfrei(Stueck b) => Halden(T, b).All(h => NebenDerBahn(T, h) > 4);
+        var mulden = ((Grubenkern)T.vorlage.kern).mulden;
+        bool Trocken(Stueck h) => mulden.All(m => (m.x - h.ort.x) * (m.x - h.ort.x) + (m.y - h.ort.z) * (m.y - h.ort.z) > (m.w + h.breit) * (m.w + h.breit));
+        bool Haldenfrei(Stueck b) => Halden(T, b).All(h => NebenDerBahn(T, h) > 4 && Trocken(h));
         foreach (var (stufe, weit) in new[] { (2.2f, 10f), (4f, 14f), (4f, 60f) })
         {
             foreach (float yaw in new[] { 5f, 185, 50, 230, -40, 140, 95, 275 }) if (o.Hin(Ding.Brecher, 0, cx, cz - 2, yaw, 4.5f, 11, 7.5f, 14, stufe, weit, Haldenfrei)) break;
@@ -221,7 +224,19 @@ public static class Kulissenplan
         float[] hx = { -4, 16, -62, -10, -48, -78, -12 }, hz = { -92, -106, 132, 202, 194, -94, -68 };
         for (int i = 0; i < hx.Length; i++) { float h = 2.6f + 1.9f * Bewuchs.Zahl(i, 3, 301); o.Hin(Ding.Halde, 20 + i, cx + hx[i], cz + hz[i], 0, h * 1.5f, h * 1.5f, h, 12, 3); }
         Bannerwaende(T, o);
+        // Altes Material am Rand der Lkw-Pisten, zuletzt: Es nimmt keinem Gerät den Platz weg
+        var g = (Grubenkern)T.vorlage.kern;
+        bool AnDerPiste(Stueck s) { float d = Mathf.Abs(g.Piste(s.ort.x, s.ort.z)) - Grubenkern.PISTE; return d > Mathf.Min(s.breit, s.lang) + .8f && d < 9; }
+        int nr = 0;
+        for (int j = -3; j <= 4; j++) for (int i = -3; i <= 3; i++)
+        {
+            float x = cx + (i + .6f * (Bewuchs.Zahl(i, j, 341) - .5f)) * 38, z = cz + (j + .6f * (Bewuchs.Zahl(i, j, 342) - .5f)) * 38, yaw = 360 * Bewuchs.Zahl(i, j, 343);
+            if (g.HinterFuss(x, z) > -5) continue;
+            var (was, breit, lang, hoch) = SCHROTT[nr % SCHROTT.Length];
+            if (o.Hin(was, nr, x, z, yaw, breit, lang, hoch, 9, .7f, 15, AnDerPiste)) nr++;
+        }
     }
+    static readonly (Ding was, float breit, float lang, float hoch)[] SCHROTT = { (Ding.Rohrstapel, 1.5f, 3, 1.6f), (Ding.Altreifen, 1.9f, 2.2f, 1.7f), (Ding.Kabeltrommel, 1.3f, 2.2f, 1.8f), (Ding.Schachtringe, 1.7f, 2.9f, 1.9f) };
 
     /// Förderbänder des Brechers: Fußpunkt in seinem eigenen Maß (x quer, y Höhe, z längs), Richtung in Grad gegen seine Längsachse, Länge am Boden, Höhe des Kopfs
     public static readonly (Vector3 ab, float richtung, float lang, float hoch)[] BAENDER = { (new(0, 1.5f, 8), 8, 24, 8.2f), (new(-1.6f, 2.0f, 2), -72, 17, 6.0f), (new(1.6f, 2.0f, -1), 82, 15, 5.4f) };
@@ -235,6 +250,7 @@ public static class Kulissenplan
 
     /// Weg zwischen zwei Geräten oder der Platz um eines (l = 0): Anfang, Richtung, Länge im Quadrat, halbe Breite
     public struct Weg { public float x, z, ex, ez, l, breit; }
+    static bool OhneWeg(Ding was) => was is Ding.Halde or Ding.Bannerwand or Ding.Rohrstapel or Ding.Altreifen or Ding.Schachtringe or Ding.Kabeltrommel;
     /// Alle Wege und Plätze für Arbeitsflaeche. Hängt nur von den Stücken ab, deshalb einmal vorweg statt für jeden Bildpunkt
     public static Weg[] Wege(List<Stueck> alle)
     {
@@ -242,11 +258,11 @@ public static class Kulissenplan
         for (int i = 0; i < alle.Count; i++)
         {
             var a = alle[i];
-            if (a.was is Ding.Halde or Ding.Bannerwand) continue;
+            if (OhneWeg(a.was)) continue;
             for (int k = i; k < alle.Count; k++)
             {
                 var b = alle[k];
-                if (b.was is Ding.Halde or Ding.Bannerwand) continue;
+                if (OhneWeg(b.was)) continue;
                 float ex = b.ort.x - a.ort.x, ez = b.ort.z - a.ort.z, l = ex * ex + ez * ez;
                 if (l > 75 * 75) continue; // nur Nachbarn verbindet ein Weg, nie quer über die Strecke
                 o.Add(new Weg { x = a.ort.x, z = a.ort.z, ex = ex, ez = ez, l = l, breit = k == i ? Mathf.Max(a.breit, a.lang) + 1.5f : 2.6f });
