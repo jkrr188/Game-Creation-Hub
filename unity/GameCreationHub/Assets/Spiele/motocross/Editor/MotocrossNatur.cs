@@ -84,13 +84,13 @@ public static class MotocrossNatur
     }
 
     // ---------- Schatten und Stammfüße ----------
-    const float WURZELN_AB = .09f; // dünnere Stämme bekommen keinen Wurzelanlauf
+    const float WURZELN_AB = .09f; // dünnere Stämme bekommen keine Wurzeln
     static Material Schattenstoff() => Stoffe.Gibt("baumschatten") ? Stoffe.Hol("baumschatten") : Stoffe.Glatt("baumschatten", "#20301a", 0, 0, x => { x.SetFloat("_DoubleSidedEnable", 1); x.SetFloat("_DoubleSidedNormalMode", 2); });
     /// Selbst gemaltes Bild: Nadeln, Laub, Zapfen, Rinde und Moos (Quelle in CREDITS.md)
     public static Material Streustoff() => Stoffe.Gibt("waldstreu") ? Stoffe.Hol("waldstreu") : Stoffe.Blatt("waldstreu", Stoffe.Modell($"{M}waldstreu/textures/waldstreu", "1k", blatt: true), Color.white, .25f);
-    static Mesh Netz(string name, Vector3[] v, Vector2[] uv, int[] d) { var m = new Mesh { name = name, vertices = v }; if (uv != null) m.uv = uv; m.triangles = d; m.RecalculateNormals(); if (uv != null) m.RecalculateTangents(); m.RecalculateBounds(); if (uv != null) m.RecalculateUVDistributionMetrics(); return MotocrossBau.Lege(m); }
+    static Mesh Netz(string name, Vector3[] v, Vector2[] uv, int[] d, Vector3[] n = null) { var m = new Mesh { name = name, vertices = v }; if (uv != null) m.uv = uv; m.triangles = d; if (n != null) m.normals = n; else m.RecalculateNormals(); if (uv != null) m.RecalculateTangents(); m.RecalculateBounds(); if (uv != null) m.RecalculateUVDistributionMetrics(); return MotocrossBau.Lege(m); }
     /// Schatten eines Baums oder Buschs: ganz nah die einfache Stufe mit echten Zweigen, danach rund 700 Dreiecke, die den Zweigbüscheln folgen (mit 200 war der Schatten naher Bäume ein Sägeblatt), weit weg 90. Beides ohne ausgeschnittenes Bild (Schattennetz.cs).
-    /// Die Zweige kosteten in jeder Schattenstufe das Nachschlagen im Bild, auf der Heide 7,5 ms. Dazu bekommen Bäume einen Wurzelanlauf mit Moos
+    /// Die Zweige kosteten in jeder Schattenstufe das Nachschlagen im Bild, auf der Heide 7,5 ms. Dazu bekommen Bäume Wurzeln am Fuß, im Material ihres Stamms
     public static void Schatten(GameObject vorlage)
     {
         string p = AssetDatabase.GetAssetPath(vorlage); var o = PrefabUtility.LoadPrefabContents(p);
@@ -109,7 +109,18 @@ public static class MotocrossNatur
             var (fv, fd) = Schattennetz.Rechne(zweige, baum ? 480 : 40, baum ? 1.45f : 1.6f, kern, r); var (gv, gd) = Schattennetz.Rechne(zweige, baum ? 60 : 16, baum ? 1.5f : 1.7f, kern, r); var fein = Neu("Schatten", Netz(vorlage.name + "_schatten", fv, null, fd), Schattenstoff(), ShadowCastingMode.ShadowsOnly);
             var nah = Object.Instantiate(q.gameObject, q.transform.parent, false); nah.name = "Schatten nah"; var n = nah.GetComponent<MeshRenderer>(); n.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             st[0].renderers = st[0].renderers.Append(n).ToArray(); for (int i = 1; i < letzte; i++) st[i].renderers = st[i].renderers.Append(fein).ToArray(); if (baum) st[letzte].renderers = st[letzte].renderers.Append(Neu("Schatten fern", Netz(vorlage.name + "_schatten_fern", gv, null, gd), Schattenstoff(), ShadowCastingMode.ShadowsOnly)).ToArray();
-            if (baum && r > WURZELN_AB) { var (wv, wu, wd) = Schattennetz.Wurzeln(r, r > .2f ? 7 : 5); var w = Neu("Wurzeln", Netz(vorlage.name + "_wurzeln", wv, wu, wd), Streustoff(), ShadowCastingMode.Off); for (int i = 0; i < 2; i++) st[i].renderers = st[i].renderers.Append(w).ToArray(); }
+            // Die eigenen großen Fichten sind mit ihrem Fuß gescannt (Material …_stamm) und brauchen keinen
+            if (baum && r > WURZELN_AB && st[0].renderers[0] is MeshRenderer feinste && !feinste.sharedMaterials.Any(x => x && x.name.EndsWith("_stamm")))
+            {
+                var sm = feinste.GetComponent<MeshFilter>().sharedMesh; var sl = o.transform.worldToLocalMatrix * feinste.transform.localToWorldMatrix; int rinde = System.Array.FindIndex(feinste.sharedMaterials, x => x && x.name.Contains("rinde"));
+                var sv = sm.vertices.Select(x => sl.MultiplyPoint3x4(x)).ToArray(); var sn = sm.normals.Select(x => sl.MultiplyVector(x).normalized).ToArray(); var su = sm.uv; bool da = rinde >= 0;
+                for (int i = 0; i < 2 && da; i++)
+                {
+                    var (wv, wn, wu, wd) = Schattennetz.Wurzeln(sv, sn, su, sm.GetIndices(rinde), i == 0); if (!(da = wd.Length > 0)) break;
+                    st[i].renderers = st[i].renderers.Append(Neu(i == 0 ? "Wurzeln" : "Wurzeln grob", Netz($"{vorlage.name}_wurzeln_{i}", wv, wu, wd, wn), feinste.sharedMaterials[rinde], ShadowCastingMode.Off)).ToArray();
+                }
+                if (!da) Debug.LogWarning($"NATUR {vorlage.name}: kein Stamm für die Wurzeln gefunden");
+            }
             var mitte = g.localReferencePoint; float gross = g.size; g.SetLODs(st); g.localReferencePoint = mitte; g.size = gross; PrefabUtility.SaveAsPrefabAsset(o, p); Debug.Log($"NATUR Schatten {vorlage.name}: {netz.triangles.Length / 3} → {fd.Length / 3} → {gd.Length / 3} Dreiecke, Stamm {r:0.00} m");
         }
         PrefabUtility.UnloadPrefabContents(o);
