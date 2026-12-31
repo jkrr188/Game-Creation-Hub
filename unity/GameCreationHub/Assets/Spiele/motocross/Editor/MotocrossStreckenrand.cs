@@ -289,7 +289,9 @@ public static class MotocrossStreckenrand
         for (int i = 0; i < A; i++) for (int j = 0; j < U; j++)
         {
             Vector3 a = P(i, j), b = P(i, j + 1), c = P(i + 1, j + 1), d = P(i + 1, j);
-            int x = n.Ecke(a, N(i, j)), y = n.Ecke(b, N(i, j + 1)), w = n.Ecke(c, N(i + 1, j + 1)), v = n.Ecke(d, N(i + 1, j));
+            // Das Bild läuft einmal herum, zwei Meter auf dem Umfang. Aus der Lage gerechnet zog es an den runden Kanten Schlieren
+            Vector2 Bild(int k, int l) => new(k * BALLEN_LANG / A + nr * .37f, l * 2f / U);
+            int x = n.Ecke(a, N(i, j), Bild(i, j)), y = n.Ecke(b, N(i, j + 1), Bild(i, j + 1)), w = n.Ecke(c, N(i + 1, j + 1), Bild(i + 1, j + 1)), v = n.Ecke(d, N(i + 1, j), Bild(i + 1, j));
             if (Vector3.Dot(Vector3.Cross(b - a, d - a), N(i, j) + N(i, j + 1)) >= 0) { n.Dreieck("stroh", x, y, w); n.Dreieck("stroh", x, w, v); }
             else { n.Dreieck("stroh", x, w, y); n.Dreieck("stroh", x, v, w); }
         }

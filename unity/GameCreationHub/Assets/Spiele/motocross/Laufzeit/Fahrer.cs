@@ -26,6 +26,7 @@ public class Fahrer : MonoBehaviour
     public const float ARM_A = .282f, ARM_B = .268f, BEIN_A = .435f, BEIN_B = .430f;
     // ---- Stellwerte der Haltung (Meter, Grad) ----
     const float KNOECHEL = .098f, FUSS = -.055f; // Sohle bis Knöchel, Raste bis Knöchel nach hinten
+    const float FUSS_BLEIBT = .25f; // erst ab hier (0…1) geht das innere Bein in der Kurve von der Raste
     static readonly Vector3 SITZ = new(0, 1.075f, -.32f), STAND = new(0, 1.215f, -.445f), RASTE = new(.185f, .45f, -.10f), GRIFF = new(.325f, 1.165f, .225f);
     /// Oberkörper nach vorn gebeugt (sitzend, stehend) und Ellbogen über der Linie Schulter–Hand: Angriffshaltung, von hinten breit
     const float BEUGT_SITZ = 30, BEUGT_STAND = 58, ELLE_SITZ = .40f, ELLE_STAND = .34f, ELLE_HINTEN = -.25f;
@@ -388,6 +389,7 @@ public class Fahrer : MonoBehaviour
         var inv = Quaternion.Inverse(h.R);
         float d = s > 0 ? h.dabR : h.dabL, ab = spreiz.x.x, geduckt = -h.tief;
         d = Mathf.Max(d, Weich(h.kampf, .5f, .9f) * .6f * Mathf.Max(0, s * Mathf.Sin(zeit * 5))); // kurz vor dem Sturz geht abwechselnd ein Fuß raus
+        d = Weich(d, FUSS_BLEIBT, .85f); // eine Andeutung von Kurve hebt ihn nicht ab, sonst schwebt er knapp neben der Raste
         // Fuß auf der Raste, in der Kurve innen nach vorn neben das Vorderrad gestreckt
         var f = new Vector3(s * RASTE.x, RASTE.y, RASTE.z);
         f += new Vector3(s * (d * .26f + ab * .22f), d * .13f + ab * .10f, d * .50f + ab * .06f);
@@ -408,7 +410,7 @@ public class Fahrer : MonoBehaviour
         {   // das freie Bein reicht nur so weit, wie es lang ist
             var ursprung = h.ort + h.R * gelenk;
             float lang = (ferse - ursprung).magnitude, frei = (g.a + g.b) * .84f;
-            if (lang > frei) ferse = ursprung + (ferse - ursprung) * ((frei + Grenze(lang - frei, (g.a + g.b) * .13f)) / lang);
+            if (lang > frei) ferse = Vector3.Lerp(ferse, ursprung + (ferse - ursprung) * ((frei + Grenze(lang - frei, (g.a + g.b) * .13f)) / lang), d * 3); // erst mit dem Schritt, sonst ruckt der Fuß von der Raste
         }
         var pol = new Vector3(s * auf, .25f, 1);
         for (int i = 0; i < 4; i++)

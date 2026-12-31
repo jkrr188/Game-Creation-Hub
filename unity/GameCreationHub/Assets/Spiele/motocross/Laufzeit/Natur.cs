@@ -46,9 +46,34 @@ public class Natur : MonoBehaviour
     void Stelle(Strecke T, Pflanze p, GameObject vorlage, Transform eltern)
     {
         var o = Instantiate(vorlage, eltern);
-        var hoch = p.art is Art.Fichte or Art.Felswand ? Vector3.up : Vector3.Slerp(Vector3.up, Boden(T, p.x, p.z), .8f); // Bäume wachsen gerade, Steine liegen im Hang
-        o.transform.SetPositionAndRotation(new(p.x, p.y - (p.art == Art.Fels ? .22f : p.art == Art.Fichte ? .12f : .04f) * p.groesse, p.z), Quaternion.FromToRotation(Vector3.up, hoch) * Quaternion.Euler(0, p.yaw, 0)); // Kein Baum wie der andere: schlanker oder breiter, höher oder gedrungener
+        // Bäume wachsen gerade, Steine und Totholz liegen im Hang. Was lebt, wächst zum Licht: Mit 80 % der Neigung standen Büsche waagrecht aus der Wand der Grube
+        float neigt = p.art switch { Art.Fichte or Art.Felswand => 0, Art.Busch or Art.Farn or Art.Kraut or Art.Nessel => .3f, _ => .8f };
+        var dreh = Quaternion.FromToRotation(Vector3.up, Vector3.Slerp(Vector3.up, Boden(T, p.x, p.z), neigt)) * Quaternion.Euler(0, p.yaw, 0);
+        if (p.art == Art.Fels) { var (tief, streckt) = Versenke(T, p, Umriss(vorlage), dreh); o.transform.SetPositionAndRotation(new(p.x, p.y - tief, p.z), dreh); o.transform.localScale = new Vector3(1, streckt, 1) * p.groesse; return; }
+        o.transform.SetPositionAndRotation(new(p.x, p.y - (p.art == Art.Fichte ? .12f : .04f) * p.groesse, p.z), dreh); // Kein Baum wie der andere: schlanker oder breiter, höher oder gedrungener
         float a = 0, b = 0; if (p.art is Art.Fichte or Art.Busch) { int i = Mathf.RoundToInt(p.x * 7), j = Mathf.RoundToInt(p.z * 7); a = Bewuchs.Zahl(i, j, 401) - .5f; b = Bewuchs.Zahl(i, j, 402) - .5f; } o.transform.localScale = new Vector3(1 + .22f * a, 1 + .26f * b, 1 + .22f * a) * p.groesse;
+    }
+    /// So tief steckt ein Fels im Boden (Teil seiner Höhe), gemessen an der Stelle, wo der Boden unter ihm am tiefsten liegt, und so tief höchstens
+    const float VERSENKT = .32f, HOECHSTENS = .65f;
+    /// Wie tief der Fels rutscht (Meter) und wie viel höher er dafür wird. Seine Oberkante bleibt genau, wo sie war: Danach richten sich die Hindernisse in Bewuchs.cs, über die man springt.
+    /// Früher zählte nur der Boden unter der Mitte, am Hang hing die untere Hälfte in der Luft und zeigte ihre Schnittfläche
+    static (float tief, float streckt) Versenke(Strecke T, Pflanze p, Bounds b, Quaternion dreh)
+    {
+        const float FRUEHER = .22f; float h = b.max.y * p.groesse, luft = 0; if (h < .01f) return (FRUEHER * p.groesse, 1);
+        for (int i = 0; i < 12; i++) { float w = i * Mathf.PI / 6; var q = dreh * (new Vector3(b.center.x + b.extents.x * .85f * Mathf.Cos(w), b.min.y, b.center.z + b.extents.z * .85f * Mathf.Sin(w)) * p.groesse); luft = Mathf.Max(luft, p.y + q.y - T.Sicht(p.x + q.x, p.z + q.z)); }
+        float tief = Mathf.Max(FRUEHER * p.groesse, Mathf.Min(luft + VERSENKT * h, HOECHSTENS * h)); return (tief, 1 + (tief - FRUEHER * p.groesse) / h);
+    }
+    readonly Dictionary<GameObject, Bounds> umrisse = new();
+    /// Maße der feinsten Stufe, vom Ursprung der Vorlage aus
+    Bounds Umriss(GameObject vorlage)
+    {
+        if (umrisse.TryGetValue(vorlage, out var b)) return b; var r = vorlage.TryGetComponent<LODGroup>(out var g) && g.GetLODs() is { Length: > 0 } st && st[0].renderers is { Length: > 0 } rs ? rs[0] : vorlage.GetComponentInChildren<Renderer>(true);
+        if (r && r.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh)
+        {
+            var m = vorlage.transform.worldToLocalMatrix * r.transform.localToWorldMatrix; var q = f.sharedMesh.bounds;
+            for (int i = 0; i < 8; i++) { var e = m.MultiplyPoint3x4(q.center + Vector3.Scale(q.extents, new((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1))); if (i == 0) b = new(e, Vector3.zero); else b.Encapsulate(e); }
+        }
+        return umrisse[vorlage] = b;
     }
     static Vector3 Boden(Strecke T, float x, float z) => new Vector3(T.Sicht(x - .6f, z) - T.Sicht(x + .6f, z), 1.2f, T.Sicht(x, z - .6f) - T.Sicht(x, z + .6f)).normalized;
 

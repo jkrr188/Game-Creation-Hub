@@ -50,15 +50,56 @@ public static class Schattennetz
         return (v.ToArray(), d.ToArray());
     }
 
-    /// Wurzelanlauf: ein Stern aus Wurzeln, der am Stamm hochläuft und im Boden verschwindet. uv im Bild „waldstreu“: oben Rinde, unten Moos
-    public static (Vector3[] ecken, Vector2[] uv, int[] drei) Wurzeln(float r, int wurzeln)
+    // ---------- Stammfuß ----------
+    /// Wurzeln am Stamm, gerechnet aus dem Stamm selbst (Holz der feinsten Stufe, Fuß bei 0): Oben steckt der Rand einen Zentimeter in der Rinde und hat dort dieselbe Stelle im Bild und dieselbe Normale wie sie,
+    /// deshalb sieht man keine Naht. Er braucht das Material des Stamms. Früher nahm er ein eigenes, dunkleres Bild und die Dicke der gröbsten Stufe, die unten schon ausläuft: Um den Stamm stand ein Blumentopf.
+    /// Leer, wenn der Stamm nicht rundherum zu finden ist
+    public static (Vector3[] ecken, Vector3[] normalen, Vector2[] uv, int[] drei) Wurzeln(Vector3[] p, Vector3[] n, Vector2[] u, int[] d, bool fein)
     {
-        var v = new List<Vector3>(); var u = new List<Vector2>(); var d = new List<int>(); int n = wurzeln * 2;
-        // Der oberste Ring steckt im Stamm: Stand er davor, sah der Anlauf aus wie ein Blumentopf.
-        // Höhe, Weite in der Kerbe, Weite auf der Wurzel, Höhe im Bild
-        var ringe = new[] { (y: 1.05f + r, tal: .50f, grat: .56f, t: .98f), (y: .42f + .4f * r, tal: .90f, grat: 1.24f, t: .62f), (y: .10f, tal: 1.22f, grat: 2.05f, t: .34f), (y: -.16f, tal: 1.45f, grat: 3.1f, t: .16f), (y: -.60f, tal: 1.6f, grat: 3.7f, t: .02f) };
-        foreach (var q in ringe) for (int k = 0; k <= n; k++) { bool grat = k % 2 == 1; float w = (k + .35f * Mathf.Sin(k % n * 2.3f)) * Mathf.PI / wurzeln, lang = .80f + .4f * Mathf.Abs(Mathf.Sin(k % n * 1.7f + 1)), f = grat ? 1 + (q.grat - 1) * lang : q.tal; v.Add(new(Mathf.Cos(w) * r * f, q.y, Mathf.Sin(w) * r * f)); u.Add(new(.01f + .48f * k / n, .004f + .242f * q.t)); }
-        for (int j = 0; j + 1 < ringe.Length; j++) for (int k = 0; k < n; k++) { int a = j * (n + 1) + k, b = a + n + 1; d.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1 }); }
-        return (v.ToArray(), u.ToArray(), d.ToArray());
+        const float TAU = 2 * Mathf.PI, STECKT = .012f, TIEF = -.40f; var nah = new List<int>(); for (int i = 0; i < d.Length; i += 3) if (Mathf.Min(p[d[i]].y, Mathf.Min(p[d[i + 1]].y, p[d[i + 2]].y)) < 1.8f) nah.Add(i);
+        // Äußerster Treffer eines waagerechten Strahls von der Achse. Äste zählen nicht: Ihre Rinde schaut zur Seite
+        bool Stamm(float w, float y, float weit, out float r, out Vector3 nn, out Vector2 uu)
+        {
+            float cx = Mathf.Cos(w), cz = Mathf.Sin(w); r = 0; nn = default; uu = default; foreach (int i in nah)
+            {
+                // In der Ebene quer zum Strahl: s = seitlich, h = Höhe. Der Strahl ist dort der Nullpunkt
+                Vector3 a = p[d[i]], b = p[d[i + 1]], c = p[d[i + 2]]; float sa = a.z * cx - a.x * cz, sb = b.z * cx - b.x * cz, sc = c.z * cx - c.x * cz, ha = a.y - y, hb = b.y - y, hc = c.y - y;
+                float ga = sb * hc - sc * hb, gb = sc * ha - sa * hc, gc = sa * hb - sb * ha, g = ga + gb + gc; if (Mathf.Abs(g) < 1e-12f) continue; ga /= g; gb /= g; gc /= g; if (ga < -1e-4f || gb < -1e-4f || gc < -1e-4f) continue;
+                float l = (a.x * ga + b.x * gb + c.x * gc) * cx + (a.z * ga + b.z * gb + c.z * gc) * cz; if (l <= r || l > weit) continue; var q = (n[d[i]] * ga + n[d[i + 1]] * gb + n[d[i + 2]] * gc).normalized; if (q.x * cx + q.z * cz < .6f) continue;
+                r = l; nn = q; uu = u[d[i]] * ga + u[d[i + 1]] * gb + u[d[i + 2]] * gc;
+            }
+            return r > 0;
+        }
+        var leer = (new Vector3[0], new Vector3[0], new Vector2[0], new int[0]); var dicken = new List<float>(); for (int i = 0; i < 24; i++) if (Stamm(i * TAU / 24, 1, .8f, out float x, out _, out _)) dicken.Add(x); if (dicken.Count < 20) return leer;
+        dicken.Sort(); float dick = dicken[12], weg = dick * 4, hoch = .22f + 3.2f * dick; static float Wurf(int i, int s) => Mathf.Repeat(Mathf.Sin(i * 12.9898f + s * 78.233f) * 43758.547f, 1);
+        // Jede Wurzel liegt, wo der Stamm unten ohnehin am weitesten vorsteht
+        int wurzeln = dick > .14f ? 6 : 5, je = fein ? 4 : 2, spalten = wurzeln * je; float feld = TAU / wurzeln; var mitte = new float[wurzeln];
+        for (int i = 0; i < wurzeln; i++) { float best = 0; mitte[i] = i * feld; for (int q = -3; q <= 3; q++) { float w = (i + .07f * q) * feld; if (Stamm(w, .08f, weg, out float x, out _, out _) && x + dick * .12f * Wurf(i * 9 + q, 1) is var wert && wert > best) { best = wert; mitte[i] = w; } } }
+        // Bogen je Reihe: 0 = senkrecht am Stamm, 1 = flach am Boden, danach taucht die Wurzel ab. Am Hang schaut talwärts etwas davon heraus
+        var bogen = fein ? new[] { 0, .16f, .34f, .54f, .75f, 1, 1.15f } : new[] { 0, .28f, .62f, 1, 1.15f }; int breite = spalten + 1; var v = new Vector3[bogen.Length * breite]; var vn = new Vector3[v.Length]; var vu = new Vector2[v.Length];
+        for (int k = 0; k <= spalten; k++)
+        {
+            int i = k / je % wurzeln, art = k % je; bool tal = art == je - 1; float seite = fein && !tal ? art - 1 : 0, runde = k / je / wurzeln * TAU, grat = mitte[i] + runde, w0 = grat + seite * feld * .24f; if (tal) w0 = (grat + (i + 1 < wurzeln ? mitte[i + 1] + runde : mitte[0] + runde + TAU)) / 2;
+            float oben = hoch * (tal ? .72f + .16f * Wurf(i, 2) : seite != 0 ? .86f + .14f * Wurf(k % spalten, 3) : 1 + .30f * Wurf(i, 4)), lang = dick * (tal ? .55f + .55f * Wurf(i, 5) : 2.4f + 2.7f * Wurf(i, 6)), dreh = feld * .22f * (Wurf(i, 7) - .5f);
+            if (!Stamm(w0, oben, weg, out float r0, out var n0, out var u0) || !Stamm(w0, oben * .7f, weg, out _, out _, out var u1)) return leer; float jeMeter = (u0.y - u1.y) / (oben * .3f); if (k > 0) u0.x += Mathf.Round(vu[k - 1].x - u0.x); // über die Naht im Bild des Stamms hinweg
+            float vor = r0; for (int j = 0; j < bogen.Length; j++)
+            {
+                float t = Mathf.Min(bogen[j], 1), aus = lang * Mathf.Pow(1 - Mathf.Cos(t * Mathf.PI / 2), 1.2f), y = Mathf.Lerp(.03f, oben, 1 - Mathf.Sin(t * Mathf.PI / 2)), w = w0; if (bogen[j] > 1) { aus = lang * 1.08f; y = TIEF; }
+                if (!tal) { float halb = dick * Mathf.Lerp(.46f, .15f, t); if (seite != 0) { w = grat + seite * Mathf.Min(feld * .24f, halb / (dick + aus)); y -= halb * 1.1f * t; aus *= .95f; } w += dreh * t * t; } else y -= .10f * t;
+                float r = r0 - STECKT; if (j > 0) { if (!Stamm(w, Mathf.Max(y, .02f), weg, out r, out _, out _)) r = r0; r += .004f + aus * (1 + .10f * (Wurf(k % spalten * 7 + j, 8) - .5f)); }
+                int e = j * breite + k; v[e] = new(Mathf.Cos(w) * r, y, Mathf.Sin(w) * r); vn[e] = n0; vu[e] = j == 0 ? u0 : new(u0.x, vu[e - breite].y - jeMeter * (Mathf.Abs(y - v[e - breite].y) + Mathf.Max(0, r - vor))); vor = r;
+            }
+        }
+        // Weiter unten verteilt sich das Bild nach der wirklichen Länge um den Fuß herum, sonst zöge es an den Flanken der Wurzeln Streifen
+        for (int j = 1; j < bogen.Length; j++)
+        {
+            int ab = j * breite; var um = new float[breite]; float schub = 0; for (int k = 1; k < breite; k++) um[k] = um[k - 1] + (v[ab + k] - v[ab + k - 1]).magnitude; float ganz = vu[spalten].x - vu[0].x;
+            for (int k = 0; k < breite; k++) { um[k] = vu[0].x + ganz * um[k] / um[spalten]; if (k < spalten) schub += (vu[k].x - um[k]) / spalten; } for (int k = 0; k < breite; k++) vu[ab + k].x = Mathf.Lerp(vu[k].x, um[k] + schub, bogen[j] * 1.4f);
+        }
+        var drei = new List<int>(); for (int j = 0; j + 1 < bogen.Length; j++) for (int k = 0; k < spalten; k++) { int a = j * breite + k, b = a + breite; drei.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1 }); }
+        // Weiche Normalen, die letzte Spalte liegt auf der ersten. Oben gehen sie in die des Stamms über
+        var summe = new Vector3[v.Length]; int Eins(int e) => e % breite == spalten ? e - spalten : e; for (int i = 0; i < drei.Count; i += 3) { var f = Vector3.Cross(v[drei[i + 1]] - v[drei[i]], v[drei[i + 2]] - v[drei[i]]); for (int q = 0; q < 3; q++) summe[Eins(drei[i + q])] += f; }
+        for (int e = 0; e < v.Length; e++) { float t = Mathf.Clamp01(bogen[e / breite] / .4f); vn[e] = (vn[e] * (1 - t) + summe[Eins(e)].normalized * t).normalized; }
+        return (v, vn, vu, drei.ToArray());
     }
 }
