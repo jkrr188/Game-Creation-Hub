@@ -324,7 +324,10 @@ public partial class Motocross : MonoBehaviour
         imMenue = false;
         Neustart();
         if (bot != null) FliegenderStart();
+        muellWeg = true;
     }
+    /// Laden, Menü und Gegner hinterlassen Müll. Er geht gleich nach dem ersten Bild weg, das ohnehin länger dauert, und nicht mitten in der ersten Runde
+    bool muellWeg;
     /// Blankes Metall vom Motorrad für das Startgatter
     Material Metall()
     {
@@ -580,6 +583,7 @@ public partial class Motocross : MonoBehaviour
         }
         Messuhr.Stopp(Messuhr.Teil.Rechnen, ref uhr);
         Zeichne(rest / Fahrwerk.DT, dt);
+        if (muellWeg) { muellWeg = false; GC.Collect(); }
         if (rennen.phase == Phase.Ziel && rennen.seitZiel > 2.4f && menue.seite == Menue.Seite.Keine) ZeigeErgebnis();
     }
     void ZeigeErgebnis() => menue.ZeigeErgebnis(rennen, wertung, rekord, menue.stand.Naechstes(rennen.lauf, l => Spielbar(l.strecke)), neuOffen);
