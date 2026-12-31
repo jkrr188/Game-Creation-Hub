@@ -97,6 +97,7 @@ public static class MotocrossBau
             // Unter dem Netz der Fahrbahn und an blanken Hängen Erde, daneben Zungen und Spritzer im Gras
             float er = Mathf.Max(MotocrossBoden.Spritzer(T, X, Z, c), T.lat[c] < T.W + 2.6f ? 0 : Mathf.Clamp01((e - .5f) * 2.6f + .5f + (q + fein - 1) * .9f)), spur = er * Mathf.Clamp01((T.W - .2f - T.lat[c]) * .7f + .5f + (q - .5f) * 1.6f);
             float weg = grube ? (1 - er) * .85f * Kulissenplan.Arbeitsflaeche(wege, X, Z) : 0, nadel = Heide || Park ? Mathf.Clamp01((plan.Waldboden(X, Z) - .5f) * 3 + (fein - .5f) * 1.2f) : MotocrossOrt.Zweiter(T, X, Z, fein);
+            if (Park) { er *= 1 - .8f * MotocrossBoden.Verweht(T, c, nadel, q, fein); spur = Mathf.Min(spur, er); }
             if (er < .02f) er = spur = 0; if (Park || Heide) nadel = Mathf.Max(nadel, MotocrossBoden.Platt(T, X, Z, c, fein));
             a[j, i, 2] = spur; a[j, i, 1] = er - spur + weg; wiese[j, i] = a[j, i, 0] = (1 - er - weg) * (1 - nadel); a[j, i, 3] = (1 - er - weg) * nadel; if (wald) wiese[j, i] = (1 - er) * (.30f + .70f * nadel); // Gras steht im Wald vor allem auf dem Moos
         } });

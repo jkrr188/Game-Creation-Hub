@@ -249,8 +249,8 @@ public sealed class Rillenplan
         "grube" => new() { tief = .72f, wellen = 1.15f, klumpen = .80f, locker = .44f, nass = .05f, rillennass = .18f, flecken = .16f, schutt = .55f, wall = .085f, rillen = .80f, loecher = .9f, brocken = 1 },
         // Schlamm: tiefe weiche Rinnen, überall feucht
         "wald" => new() { tief = 1.30f, wellen = .60f, klumpen = 1.05f, locker = .52f, nass = .50f, rillennass = .50f, flecken = .34f, schutt = .03f, wall = .100f, rillen = 1.15f, loecher = 1, brocken = .30f },
-        // Park: breite, fest gefahrene Wege. Glatt in der Mitte, lose am Rand, Rillen nur in engen Kurven und vor großen Sprüngen
-        "freeride" => new() { tief = .72f, wellen = .55f, klumpen = .70f, locker = .33f, nass = .20f, rillennass = .30f, flecken = .26f, schutt = .26f, wall = .085f, rillen = .25f, loecher = .42f, brocken = .7f },
+        // Park: den ganzen Sommer gefahren. Eine ausgefahrene Linie mit ein bis zwei Nebenspuren, außen lose Erde. Was je Gegend anders ist, steht in Belag()
+        "freeride" => new() { tief = 1.05f, wellen = 1, klumpen = 1, locker = .40f, nass = .24f, rillennass = .42f, flecken = .32f, schutt = .16f, wall = .105f, rillen = .90f, loecher = .85f, brocken = .75f },
         // Heide: lehmig, morgens gewässert
         _ => new() { tief = 1.05f, wellen = 1, klumpen = 1, locker = .44f, nass = .24f, rillennass = .42f, flecken = .30f, schutt = .12f, wall = .095f, rillen = 1, loecher = 1, brocken = .8f },
     };
@@ -286,6 +286,12 @@ public sealed class Rillenplan
     readonly float[] brett;
     /// Je Punkt: Oberkante des Holzes 0 oder 1, und von wo bis wo es quer liegt (Meter, rechts = plus)
     readonly float[] holzDa, holzVon, holzBis;
+    /// Nur im Park, sonst null. Je Punkt 0…1: Waldboden mit Nadeln, Fels am Grat, Lehm in der Nässe
+    public readonly float[] nadel, fels, lehm;
+    /// Je Punkt 0…1: Kante des Absprungs und Kuppe der Landung, von Hand mit der Schaufel glatt geklopft
+    readonly float[] schaufel;
+    /// Felder von 32 m, die im Wald liegen. Dort trägt das Netz ein anderes Material: Nadeln statt Schutt (BodenNetz)
+    readonly HashSet<long> waldfelder = new();
     // Je Punkt: halbe Fahrbahn (am Start breiter), Anteil Sandstück 0…1
     readonly float[] halbe, sand;
     /// Welche Streckenpunkte reichen in welche Kachel? Punkte aufsteigend
@@ -310,12 +316,62 @@ public sealed class Rillenplan
         welle = new float[M]; mulde = new float[M]; wallL = new float[M]; wallR = new float[M]; mittel = new float[M]; linie = new float[M]; halbe = new float[M]; sand = new float[M]; loch = new float[M]; brett = new float[M]; holzDa = new float[M]; holzVon = new float[M]; holzBis = new float[M]; zug = new float[M]; takt = new float[M];
         for (int i = 0; i < M; i++) halbe[i] = t.HalbBei(i);
         for (int i = 0; i < M; i++) { si[i] = Mathf.Sin(t.pts[i].yaw); co[i] = Mathf.Cos(t.pts[i].yaw); }
+        schaufel = new float[M];
+        if (t.frei && t.vorlage.kern is Parkkern kern) { nadel = new float[M]; fels = new float[M]; lehm = new float[M]; Belag(kern); }
         Parallel.For(0, bahnen.Count, b => Lege(b));
         Verteile();
         Tafeln();
     }
 
     // ---------- Einmal je Strecke ----------
+    /// Park: Jede Gegend hat ihren Boden. Unter Bäumen liegen Nadeln auf weichem, feuchtem Humus, am Grat und an den Felskanten kommt der Fels durch, am Bach ist es Lehm
+    void Belag(Parkkern kern)
+    {
+        var plan = Bewuchs.Von(T);
+        plan.Waldboden(0, 0); // legt den Schirm der Bäume an, danach darf jeder Thread lesen
+        Parallel.For(0, bahnen.Count, nr =>
+        {
+            var b = bahnen[nr];
+            string name = T.linien[nr].name;
+            int n = b.bis - b.ab;
+            float[] na = new float[n], fe = new float[n], le = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                if (i % 4 != 0) { na[i] = na[i - 1]; fe[i] = fe[i - 1]; le[i] = le[i - 1]; continue; }
+                int c = b.ab + i;
+                var p = T.pts[c];
+                float weg = halbe[c] + 2.5f, wald = .8f * plan.Wald(p.x, p.z);
+                for (int q = -1; q <= 1; q += 2) wald = Mathf.Max(wald, plan.Waldboden(p.x + q * weg * co[c], p.z - q * weg * si[c]));
+                float hoch = T.Sicht(p.x, p.z);
+                fe[i] = Mathf.Max(kern.Felsig(p.x, p.z), Weich(43, 52, hoch) * (.45f + .55f * Weich(.35f, .6f, Rausch(p.x * .02f, p.z * .02f, 90))));
+                if (name is "Felsband" or "Steinbruch" or "Kammflug") fe[i] = Mathf.Max(fe[i], .65f);
+                le[i] = Mathf.Max(kern.Feucht(p.x, p.z), name is "Steinbach" or "Tannengrund" ? .7f : 0);
+                na[i] = Weich(.22f, .62f, wald) * (1 - .8f * fe[i]);
+            }
+            na = Glatt(na, 9, b.rund); fe = Glatt(fe, 9, b.rund); le = Glatt(le, 9, b.rund);
+            Array.Copy(na, 0, nadel, b.ab, n); Array.Copy(fe, 0, fels, b.ab, n); Array.Copy(le, 0, lehm, b.ab, n);
+        });
+        var summe = new Dictionary<long, (float wald, int zahl)>();
+        for (int i = 0; i < M; i++)
+        {
+            long k = Schluessel(Mathf.FloorToInt(T.pts[i].x / WALDFELD), Mathf.FloorToInt(T.pts[i].z / WALDFELD));
+            summe.TryGetValue(k, out var s);
+            summe[k] = (s.wald + nadel[i], s.zahl + 1);
+        }
+        foreach (var s in summe) if (s.Value.wald > .4f * s.Value.zahl) waldfelder.Add(s.Key);
+    }
+    public const int WALDFELD = 32;
+    public bool Waldfeld(int x, int z) => waldfelder.Contains(Schluessel(x, z));
+    /// Klopfspuren der Schaufel: kleine ebene Flächen von etwa 35 × 50 cm, jede etwas anders geneigt. Meter um 0
+    static float Schaufel(float quer, float laengs, int saat)
+    {
+        float v = laengs / .5f;
+        int j = Mathf.FloorToInt(v);
+        float u = quer / .36f + Bewuchs.Zahl(j, saat, 91);
+        int i = Mathf.FloorToInt(u);
+        u -= i + .5f; v -= j + .5f;
+        return (Bewuchs.Zahl(i, j, 92) - .5f) * .012f + (Bewuchs.Zahl(i, j, 93) - .5f) * .034f * u + (Bewuchs.Zahl(i, j, 94) - .5f) * .026f * v;
+    }
     /// Gleitendes Mittel über ±r Punkte einer Bahn
     static float[] Glatt(float[] w, int r, bool rund)
     {
@@ -334,7 +390,7 @@ public sealed class Rillenplan
     {
         var b = bahnen[nr]; int n = b.bis - b.ab; var pts = T.pts;
         for (int i = b.ab; i < b.bis; i++) welche[i] = (byte)nr;
-        float[] kr = new float[n], kurve = new float[n], sprung = new float[n], bremse = new float[n], land = new float[n], hart = new float[n], holz = new float[n], zug0 = new float[n], sandW = new float[n];
+        float[] kr = new float[n], kurve = new float[n], sprung = new float[n], bremse = new float[n], land = new float[n], hart = new float[n], holz = new float[n], glatt0 = new float[n], zug0 = new float[n], sandW = new float[n];
         for (int i = 0; i < n; i++) kr[i] = pts[b.ab + i].k;
         kr = Glatt(Glatt(kr, 9, b.rund), 9, b.rund);
         for (int i = 0; i < n; i++) kurve[i] = Mathf.Sign(kr[i]) * Weich(.004f, .026f, Mathf.Abs(kr[i]));
@@ -360,6 +416,7 @@ public sealed class Rillenplan
             {
                 Trage(sprung, Mathf.Min(-1, f.rampe - 9), f.rampe + .5f, 1); Trage(zug0, -9, f.rampe + 3, 1);
                 if (f.holz) { Trage(hart, 0, f.rampe, 1); Trage(holz, 0, f.rampe, 1); }
+                if (T.frei && !f.holz) { Trage(glatt0, f.rampe - 2.4f, f.rampe + .3f, 1); Trage(glatt0, f.rampe + f.luecke - .4f, f.rampe + f.luecke + 1.2f, .75f); }
                 Trage(land, f.rampe + f.luecke + .15f * f.hang, f.rampe + f.luecke + f.hang * .95f, 1);
             }
             if (f.holz || f.Bretter)
@@ -376,6 +433,8 @@ public sealed class Rillenplan
         }
         var sprungW = Glatt(sprung, 7, b.rund); zug0 = Glatt(Glatt(zug0, 9, b.rund), 7, b.rund); // die Rillen sortieren sich schon vor der Rampe, sonst hätten sie dort einen Knick
         sandW = Glatt(sandW, 5, b.rund); for (int i = 0; i < n; i++) sand[b.ab + i] = Mathf.Max(sandW[i], b.trail ? 0 : .15f * Mathf.Abs(kurve[i])); // Sandstück: tief und locker. In Kurven liegt lose Erde zwischen den Rillen
+        glatt0 = Glatt(glatt0, 1, b.rund);
+        for (int i = 0; i < n; i++) schaufel[b.ab + i] = glatt0[i] * (1 - hart[i]);
         var landW = Glatt(land, 5, b.rund); hart = Glatt(hart, 3, b.rund); var holzRoh = holz; holz = Glatt(holz, 3, b.rund); // auf Brettern gibt es keine Rillen
         for (int i = 0; i < n; i++)
         {   // einen Meter vor und hinter dem Holz schon eben, danach läuft das Relief aus
@@ -418,7 +477,7 @@ public sealed class Rillenplan
                 // Gibt es die Spur hier? Auf Geraden ein bis drei, vor Absprüngen zwei bis vier, in Kurven gut die Hälfte. Dazwischen verläuft sie sich
                 float Da(float schwelle, float lang, int k0) => Weich(schwelle, schwelle + .09f, Rausch(s * lang, saum + k0, 66));
                 float mehr = (art.rillen - 1) * .22f, haupt = r == 3 ? 1 : 0;
-                float gerade = T_GERADE[r] * Mathf.Lerp(.5f, Mathf.Max(.55f * haupt * Da(.36f, .03f, 60), Da(.60f - mehr, .026f, 40)), naht);
+                float gerade = T_GERADE[r] * (T.frei ? 1.55f : 1) * Mathf.Lerp(.5f, Mathf.Max((T.frei ? .85f : .55f) * haupt * Da(T.frei ? .26f : .36f, .03f, 60), Da(.60f - mehr, .026f, 40)), naht);
                 float bogen = eckTief * Mathf.Lerp(.8f, eckNr is 1 or 5 ? .82f + .18f * Da(.38f, .03f, 90) : .06f + .94f * Da((eckNr == 0 ? .47f : .62f) - mehr, .035f, 90), naht);
                 float t0 = Mathf.Lerp(gerade, bogen, ak) + .030f * bremse[i] * (1 - ak) * Da(.48f - mehr, .05f, 110);
                 t0 = Mathf.Lerp(t0, T_ABSPRUNG[r] * (.08f + .97f * Mathf.Max(.6f * haupt, Da(.52f - mehr, .017f, 150))), sp);
@@ -437,6 +496,7 @@ public sealed class Rillenplan
                 int c = (b.ab + i) * R + r;
                 ort[c] = Mathf.Clamp(qg[i], -halbe[b.ab + i] + .3f, halbe[b.ab + i] - .3f);
                 tief[c] = Mathf.Min(dg[i] / (1 + 30 * schraeg * schraeg), .19f) * (b.rund ? 1 : Weich(0, 6, Mathf.Min(i, n - 1 - i) * DS));
+                if (fels != null) tief[c] *= (1 - .55f * fels[b.ab + i]) * (1 + .12f * nadel[b.ab + i]) * (1 - .55f * schaufel[b.ab + i]); // auf Fels gräbt sich nichts ein, die geklopfte Kante hält lange
                 weit[c] = w[i];
                 // Ausgebrochen, zugeschüttet, vertieft: alle ein bis drei Meter anders, ab und zu eine Lücke
                 float t1 = i * DS, bruch = (b.rund ? Weich(0, 12, Mathf.Min(i, n - i) * DS) : 1) * (b.trail ? .5f : 1 - .65f * fest[i]);
@@ -456,10 +516,11 @@ public sealed class Rillenplan
             mulde[c] = b.trail ? 0 : .045f * landW[i] * (1 - sprungW[i]);
             // Auf Geraden pendelt die Linie langsam, in Kurven läuft sie am Anlieger
             linie[c] = b.trail ? ort[c * R + 3] : halbe[c] * Mathf.Lerp(.75f * naht * (Rausch(s * .017f, 51 + nr, 72) - .5f), -Mathf.Sign(kurve[i]) * .52f, Mathf.Abs(kurve[i]));
-            float klein = b.trail ? .55f : 1;
+            float klein = b.trail ? .55f : 1, wurf = T.frei ? 1.35f : .8f;
+            if (fels != null) { welle[c] *= 1 - .5f * fels[c]; loch[c] *= 1 - .4f * fels[c]; }
             // Lose Erde wandert in Kurven nach außen, auf Geraden liegt sie auf beiden Seiten gleich
-            wallL[c] = klein * art.wall * (.45f + .9f * naht * Rausch(s * .16f, 7 + nr, 69) + .8f * Mathf.Max(0, kurve[i]));
-            wallR[c] = klein * art.wall * (.45f + .9f * naht * Rausch(s * .16f, 27 + nr, 69) + .8f * Mathf.Max(0, -kurve[i]));
+            wallL[c] = klein * art.wall * (.45f + .9f * naht * Rausch(s * .16f, 7 + nr, 69) + wurf * Mathf.Max(0, kurve[i]));
+            wallR[c] = klein * art.wall * (.45f + .9f * naht * Rausch(s * .16f, 27 + nr, 69) + wurf * Mathf.Max(0, -kurve[i]));
         }
         // Mittel über die Breite: Es wird abgezogen, damit Absprung und Landung für die Sprungplanung bleiben, wo sie sind
         const int PROBEN = 40;
@@ -578,7 +639,7 @@ public sealed class Rillenplan
         int tx = (kx & 1) * P, tz = (kz & 1) * P; // die Tafel ist zwei Kacheln breit
         for (int j = 0; j < P; j++) for (int i = 0; i < P; i++)
         {
-            float x = X0 + i * S, z = Z0 + j * S, sw = 0, sh = 0, sandig = 0, sl = 0, sn = 0, voll = 0, wallSumme = 0, innenMax = 0, lochSumme = 0, eben = 0, brettAuf = 0; int k = (j + tz) * TAFEL + i + tx; float kn = korn[k], wr = wirr[k];
+            float x = X0 + i * S, z = Z0 + j * S, sw = 0, sh = 0, sandig = 0, sl = 0, sn = 0, voll = 0, wallSumme = 0, innenMax = 0, lochSumme = 0, eben = 0, brettAuf = 0, wald = 0, stein = 0, tonig = 0, geklopft = 0; int k = (j + tz) * TAFEL + i + tx; float kn = korn[k], wr = wirr[k];
             for (int l = 0; l < L; l++)
             {
                 int n = naechster[(l * ZELLEN + j / ZELLE) * ZELLEN + i / ZELLE]; ref readonly var p = ref pts[n]; float dx = x - p.x, dz = z - p.z, laengs = (dx * si[n] + dz * co[n]) / DS;
@@ -593,6 +654,9 @@ public sealed class Rillenplan
                 float w = m <= 0 ? 1 : 1 - Weich(.2f, RAND, m), rand = m < -1 ? 0 : Weich(-1, .5f, m);
                 float h = Quer(quer + wr * .055f, a, e, t, out float grund, out float kamm); // ausgebrochene Kanten
                 h -= mulde[a] * Mulde(quer / halb); h -= mittel[a] * (1 - rand);
+                float klopf = schaufel[a] * (1 - Weich(-.6f, .1f, m));
+                if (klopf > .01f) { h += klopf * (1 - grund) * Schaufel(quer, (a + t) * DS, welche[a]); geklopft = Mathf.Max(geklopft, klopf); }
+                if (fels != null) { wald += w * nadel[a]; stein += w * fels[a]; tonig += w * lehm[a]; }
                 float bw = welle[a];
                 if (bw > .001f && m < 0) { float v = zug[a] + t * takt[a] + .45f * quer + 1.5f * kn, sin = Mathf.Sin(v); h += bw * Mathf.Clamp01(.75f + .9f * kn) * (sin + .28f * Mathf.Sin(2 * v + .9f)) * (1 - Weich(.45f, .92f, 1 + m / halb)) * (1 - .35f * grund); }
                 // Wall aus loser Erde: zur Bahn hin steil, nach außen flach
@@ -617,13 +681,23 @@ public sealed class Rillenplan
             etwas = true; int c = j * P + i; float teiler = Mathf.Max(1, sw), saum = Mathf.Min(1, voll * 1.6f);
             float locker = Mathf.Clamp01(grundLocker + sandig + sl / teiler + kn * .38f + loecher[k] * lochSumme * 4), g = i / 16f, gj = j / 16f; int gi = (int)g, gk = (int)gj; g -= gi; gj -= gk;
             float fl = (fleck[gk * G + gi] * (1 - g) + fleck[gk * G + gi + 1] * g) * (1 - gj) + (fleck[(gk + 1) * G + gi] * (1 - g) + fleck[(gk + 1) * G + gi + 1] * g) * gj;
-            float hoehe = sh / teiler + wallSumme * (1 - innenMax) + (buckel[k] * .55f + loecher[k] * lochSumme + wr * .022f * art.loecher * (.25f + locker) + klumpen[k] * art.klumpen * locker * locker * 1.9f) * saum;
+            if (fels != null)
+            {
+                wald /= teiler; stein /= teiler; tonig /= teiler;
+                // Geklopfter Lehm ist fest und glatt. Fels hat kaum lose Erde, Humus ist weich
+                locker = Mathf.Clamp01(locker + .07f * wald - .14f * stein - .05f * tonig) * (1 - .75f * geklopft);
+                lochSumme *= 1 - .85f * geklopft;
+            }
+            float ruhig = 1 - .8f * geklopft;
+            float hoehe = sh / teiler + wallSumme * (1 - innenMax) + (buckel[k] * .55f * ruhig + loecher[k] * lochSumme + wr * .022f * art.loecher * ruhig * (.25f + locker) + klumpen[k] * art.klumpen * locker * locker * 1.9f) * saum;
             // Feucht ist der Rillengrund nur stellenweise: dort, wo ohnehin Wasser steht. Sonst dunkler, matter Lehm
             float pfuetze = Weich(.12f, .42f, fl + .22f * kn);
             f.hoehe[c] = Mathf.Clamp(hoehe * (1 - eben) * (voll < .5f ? voll * 2 : 1), Relief.TIEF, Relief.HOCH);
             f.locker[c] = locker * saum * (1 - eben);
             if (brettAuf > 0) (f.holz ??= new float[P * P])[c] = brettAuf;
             f.nass[c] = Mathf.Clamp01(grundNass + sn / teiler * (sn > 0 ? .30f + .70f * pfuetze : 1) + fl * art.flecken);
+            // Feuchte Stellen: im Schatten der Bäume fleckig, am Bach fast überall, die geklopfte Kante wird gewässert. Der Grat ist trocken
+            if (fels != null) f.nass[c] = Mathf.Clamp(f.nass[c] + .30f * wald * pfuetze + .05f * wald + .24f * tonig + .12f * geklopft - .12f * stein, 0, .80f);
         }
         return etwas ? f : null;
     }

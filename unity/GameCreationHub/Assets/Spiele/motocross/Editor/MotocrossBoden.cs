@@ -34,12 +34,14 @@ public static class MotocrossBoden
         "grube" => new() { fest = "#9C6C52", lose = "#875A45", nass = "#643C2C", schutt = "#A08470", glattFest = .30f, glattLose = .28f, nassAb = .04f, nassBis = .42f },
         // Waldkessel: dunkler, satt brauner Waldboden. Er liegt fast nur im Schatten, dort färbt ihn der Himmel blau: deshalb wärmer und matter, als er in der Sonne sein müsste
         "wald" => new() { fest = "#624A36", lose = "#503A29", nass = "#372719", schutt = "#62523F", glattFest = .24f, glattLose = .17f, nassAb = .04f, nassBis = .36f },
-        "freeride" => new() { fest = "#7F6850", lose = "#6B5541", nass = "#4A3A2B", schutt = "#8A8172", glattFest = .32f, glattLose = .28f, nassAb = .06f, nassBis = .52f },
+        "freeride" => new() { fest = "#755C44", lose = "#644C37", nass = "#4B3828", schutt = "#7E7262", glattFest = .32f, glattLose = .28f, nassAb = .06f, nassBis = .52f },
         // Waldheide: warmer brauner Lehm, frisch gewässert
         _ => new() { fest = "#7C634B", lose = "#67503B", nass = "#46352A", schutt = "#7C7264", glattFest = .34f, glattLose = .28f, nassAb = .06f, nassBis = .54f },
     };
+    /// Nadeln auf der Bahn im Wald des Parks, dieselbe Farbe wie auf dem Gelände daneben
+    const string NADELN = "#75583B";
     // Mittlere Farbe der Bilder, linear gemessen. Zielfarbe geteilt durch Mittel = Faktor für den Shader
-    static readonly Vector3 M_FEST = new(.097f, .051f, .021f), M_LOSE = new(.175f, .105f, .049f), M_NASS = new(.090f, .070f, .046f), M_SCHUTT = new(.173f, .149f, .107f);
+    static readonly Vector3 M_FEST = new(.097f, .051f, .021f), M_LOSE = new(.175f, .105f, .049f), M_NASS = new(.090f, .070f, .046f), M_SCHUTT = new(.173f, .149f, .107f), M_NADEL = new(.347f, .226f, .140f);
     static Color Faktor(string ziel, Vector3 mittel) { var z = Stoffe.Hex(ziel).linear; return new(z.r / mittel.x, z.g / mittel.y, z.b / mittel.z); }
     /// Faktor der losen und der nassen Erde für das Gelände daneben: dieselbe Farbe wie das Netz, dann sieht man keine Naht.
     /// Achtung: Das Gelände rechnet mit dem Faktor, wie er ist. Materialfarben wandelt Unity vorher um, deshalb steht in Stoff() überall .gamma
@@ -61,22 +63,23 @@ public static class MotocrossBoden
         if (!maske) return 0; var p = Stoffe.Pixel(AssetDatabase.GetAssetPath(maske), out _, out _); double s = 0; int n = 0;
         for (int i = 0; i < p.Length; i += 7, n++) s += p[i].b; return .5f - (float)(s / n / 255);
     }
-    static Material Stoff(string id)
+    /// nadeln = Fahrbahn unter Bäumen im Park: Die vierte Lage ist dort Nadelstreu statt Schutt
+    static Material Stoff(string id, bool nadeln = false)
     {
-        bool wald = id == "wald"; // im Wald ist auch die lose Erde Schlamm. Der Lehm mit den vielen Steinchen sah dort aus wie Schotter
-        var f = Farben(id); var fest = MotocrossNatur.Boden("lehm_fest"); var lose = MotocrossNatur.Boden("lehm_locker"); var nass = MotocrossOrt.Satz("rep:schlamm_nass"); var schutt = MotocrossNatur.Boden("schotter");
+        bool park = id == "freeride", wald = id == "wald"; // im Wald ist auch die lose Erde Schlamm. Der Lehm mit den vielen Steinchen sah dort aus wie Schotter
+        var f = Farben(id); var fest = MotocrossNatur.Boden("lehm_fest"); var lose = MotocrossNatur.Boden("lehm_locker"); var nass = MotocrossOrt.Satz("rep:schlamm_nass"); var schutt = MotocrossNatur.Boden(nadeln ? "waldboden_nadeln" : "schotter");
         // Der feste Lehm hat eine sehr körnige Normale: In tiefer Sonne sah er aus wie Sandpapier, deshalb nur .35
         // Eckenfarbe mal Flecken entscheidet, welche Lage liegt (R lose, G nass, B Schutt, A fest). Die Höhe der Bilder schärft den Übergang:
         // Krümel stehen aus dem Schlamm heraus, statt durchzuscheinen
-        var x = Stoffe.Schichten("fahrbahn", Flecken(), (fest, 2.6f, Faktor(f.fest, M_FEST).gamma, 0, f.glattFest, .35f), wald ? (nass, 2.3f, Faktor(f.lose, M_NASS).gamma, 0, f.glattLose, 1.2f) : (lose, 1.7f, Faktor(f.lose, M_LOSE).gamma, 0, f.glattLose, 1.25f), (nass, 1.7f, Faktor(f.nass, M_NASS).gamma, f.nassAb, f.nassBis, 1.1f), (schutt, 1.5f, Faktor(f.schutt, M_SCHUTT).gamma, 0, .42f, 1.2f));
+        var x = Stoffe.Schichten(nadeln ? "fahrbahn_nadeln" : "fahrbahn", Flecken(), (fest, park ? 3.4f : 2.6f, Faktor(f.fest, M_FEST).gamma, 0, f.glattFest, .35f), wald ? (nass, 2.3f, Faktor(f.lose, M_NASS).gamma, 0, f.glattLose, 1.2f) : (lose, 1.7f, Faktor(f.lose, M_LOSE).gamma, 0, f.glattLose, 1.25f), (nass, 1.7f, Faktor(f.nass, M_NASS).gamma, f.nassAb, f.nassBis, 1.1f), nadeln ? (schutt, 2.4f, Faktor(NADELN, M_NADEL).gamma, 0, .25f, 1.2f) : (schutt, 1.5f, Faktor(f.schutt, M_SCHUTT).gamma, 0, .42f, 1.2f));
         x.SetFloat("_UVBlendMask", 0); x.SetColor("_UVMappingMaskBlendMask", new Color(1, 0, 0, 0)); x.SetColor("_UVMappingMaskEmissive", new Color(1, 0, 0, 0)); x.SetTextureScale("_LayerMaskMap", Vector2.one / FLECKEN);
         x.SetFloat("_UseHeightBasedBlend", 1); x.SetFloat("_HeightTransition", UEBERGANG * .01f);
-        var hoch = new[] { Hoehe("lehm_fest"), wald ? RepHoehe("rep:schlamm_nass") : Hoehe("lehm_locker"), RepHoehe("rep:schlamm_nass"), Hoehe("schotter") }; float[] cm = { 1.4f, 3, 1.8f, 3.6f };
+        var hoch = new[] { Hoehe("lehm_fest"), wald ? RepHoehe("rep:schlamm_nass") : Hoehe("lehm_locker"), RepHoehe("rep:schlamm_nass"), Hoehe(nadeln ? "waldboden_nadeln" : "schotter") }; float[] cm = { 1.4f, 3, 1.8f, nadeln ? 2.4f : 3.6f };
         var krume = Stoffe.Tex($"{RepertoireKatalog.Ordner("rep:erde_krume")}/erde_krume_detail.png", linear: true, max: 1024);
         for (int i = 0; i < 4; i++)
         {
             x.SetTexture("_HeightMap" + i, hoch[i]); x.SetFloat("_HeightMapParametrization" + i, 1); // 1 = Spanne in cm um einen Mittelwert
-            x.SetFloat("_HeightTessAmplitude" + i, cm[i]); x.SetFloat("_HeightTessCenter" + i, .5f); x.SetFloat("_HeightOffset" + i, 0);
+            x.SetFloat("_HeightTessAmplitude" + i, cm[i]); x.SetFloat("_HeightTessCenter" + i, nadeln && i == 3 ? .27f : .5f); x.SetFloat("_HeightOffset" + i, 0);
             x.SetFloat("_Metallic" + i, 0); x.SetFloat("_MetallicRemapMin" + i, 0); x.SetFloat("_MetallicRemapMax" + i, 0);
             x.SetFloat("_AORemapMin" + i, i == 0 ? .5f : 0); x.SetFloat("_AORemapMax" + i, 1);
             if (i > 2) continue; // auf Steinen wären Krümel falsch
@@ -140,7 +143,7 @@ public static class MotocrossBoden
     // ---------- Netz ----------
     public static BodenNetz Baue(Transform w, Strecke T)
     {
-        var uhr = System.Diagnostics.Stopwatch.StartNew(); var stoff = Stoff(T.id); var e = MotocrossBau.Leer("Fahrbahn", w); var netz = e.gameObject.AddComponent<BodenNetz>(); var relief = new Relief(T);
+        var uhr = System.Diagnostics.Stopwatch.StartNew(); var stoff = Stoff(T.id); var nadel = T.frei ? Stoff(T.id, true) : null; var e = MotocrossBau.Leer("Fahrbahn", w); var netz = e.gameObject.AddComponent<BodenNetz>(); var relief = new Relief(T);
         // Ferne Stücke von 32 m, in Kernen gerechnet und danach der Reihe nach angelegt
         const int F = BodenNetz.FERN; int x0 = Mathf.FloorToInt(T.x0 / F), z0 = Mathf.FloorToInt(T.z0 / F), n = Mathf.CeilToInt(T.weit / F) + 1; var orte = new List<Vector2Int>();
         for (int j = z0; j < z0 + n; j++) for (int i = x0; i < x0 + n; i++) if (Enumerable.Range(0, 4).Any(k => relief.plan.Beruehrt(i * 2 + (k & 1), j * 2 + (k >> 1)))) orte.Add(new(i, j));
@@ -152,7 +155,7 @@ public static class MotocrossBoden
             var b = fertig[k]; fertig[k] = null; if (b.zahlI == 0) continue; var m = new Mesh { name = $"Fahrbahn {orte[k].x} {orte[k].y}" };
             m.SetVertexBufferParams(b.zahlE, BodenNetz.FORMAT); m.SetVertexBufferData(b.ecken, 0, 0, b.zahlE); m.SetIndexBufferParams(b.zahlI, IndexFormat.UInt16); m.SetIndexBufferData(b.index, 0, 0, b.zahlI); m.subMeshCount = 1; m.SetSubMesh(0, new SubMeshDescriptor(0, b.zahlI)); m.RecalculateBounds();
             m.RecalculateUVDistributionMetrics(); try { MeshUtility.Optimize(m); MeshLodUtility.GenerateMeshLods(m, 4); } catch (System.Exception x) { Debug.LogWarning("BODEN Detailstufen: " + x.Message); }
-            var r = MotocrossBau.Ding(m.name, weite, MotocrossBau.Lege(m), new[] { "fahrbahn" }, new(orte[k].x * F, 0, orte[k].y * F)).GetComponent<MeshRenderer>(); Ruhig(r, ShadowCastingMode.Off); fern.Add(r); fernOrt.Add(orte[k]); dreiecke += b.zahlI / 3;
+            var r = MotocrossBau.Ding(m.name, weite, MotocrossBau.Lege(m), new[] { nadel && relief.plan.Waldfeld(orte[k].x, orte[k].y) ? "fahrbahn_nadeln" : "fahrbahn" }, new(orte[k].x * F, 0, orte[k].y * F)).GetComponent<MeshRenderer>(); Ruhig(r, ShadowCastingMode.Off); fern.Add(r); fernOrt.Add(orte[k]); dreiecke += b.zahlI / 3;
         }
         // Vorrat für die Nähe. Diese Netze ändern sich laufend: Der GPU-Zeichner müsste sie jedes Mal neu einlesen, deshalb bleiben sie draußen
         var vorrat = new MeshRenderer[VORRAT]; var nah = MotocrossBau.Leer("Nah", e); var ohneGpu = System.Type.GetType("UnityEngine.Rendering.DisallowGPUDrivenRendering, Unity.RenderPipelines.GPUDriven.Runtime");
@@ -164,8 +167,8 @@ public static class MotocrossBoden
             var o = new GameObject("Stück " + i); o.transform.SetParent(nah, false); o.AddComponent<MeshFilter>(); var r = vorrat[i] = o.AddComponent<MeshRenderer>(); r.sharedMaterial = stoff; r.enabled = false; Ruhig(r, ShadowCastingMode.Off); if (ohneGpu != null) o.AddComponent(ohneGpu);
             var k = new GameObject("Schatten"); k.transform.SetParent(o.transform, false); k.AddComponent<MeshFilter>(); var wurf = k.AddComponent<MeshRenderer>(); wurf.sharedMaterial = schwarz; wurf.forceRenderingOff = true; Ruhig(wurf, ShadowCastingMode.ShadowsOnly); if (ohneGpu != null) k.AddComponent(ohneGpu);
         }
-        netz.fern = fern.ToArray(); netz.fernOrt = fernOrt.ToArray(); netz.vorrat = vorrat;
-        netz.scharf = stoff.GetTexturePropertyNames().Select(p => stoff.GetTexture(p)).OfType<Texture2D>().Distinct().ToArray();
+        netz.fern = fern.ToArray(); netz.fernOrt = fernOrt.ToArray(); netz.vorrat = vorrat; netz.stoff = stoff; netz.waldstoff = nadel;
+        netz.scharf = new[] { stoff, nadel }.Where(m => m).SelectMany(m => m.GetTexturePropertyNames().Select(p => m.GetTexture(p))).OfType<Texture2D>().Distinct().ToArray();
         Debug.Log($"BODEN {T.id}: {fern.Count} ferne Stücke, {dreiecke / 1000} Tausend Dreiecke in voller Feinheit, {netz.scharf.Length} Bilder, {uhr.Elapsed.TotalSeconds:0.0} s"); return netz;
     }
     static void Ruhig(MeshRenderer r, ShadowCastingMode schatten) { r.shadowCastingMode = schatten; r.motionVectorGenerationMode = MotionVectorGenerationMode.Camera; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes; }
@@ -175,6 +178,8 @@ public static class MotocrossBoden
     public static float Gelaende(Strecke T, int zelle, float hoehe) { float m = T.lat[zelle] - T.W; return m > 3 ? hoehe : hoehe - Bodenkachel.Senkung(m, Bodenkachel.Enge(T, T.nah[zelle])); }
 
     static float Rausch(float x, float z) => Bewuchs.Rausch(x, z, 1);
+    /// Unter Bäumen decken Nadeln den Auswurf neben der Bahn fleckig wieder zu, 0…1. Direkt an der Spur bleibt die Erde offen
+    public static float Verweht(Strecke T, int zelle, float nadel, float grob, float fein) => nadel * Weich(.1f, 1.5f, T.lat[zelle] - T.W + (grob - .5f) * 1.6f) * Weich(.30f, .62f, .5f * grob + .5f * fein + .15f * nadel);
     static float Weich(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
     /// Erde neben der Bahn, 0…1: geschlossen bis zum Wall, dahinter Buchten, Zungen und Spritzer, die in Kurven weiter ins Gras reichen, und einzelne Reifenspuren
     public static float Spritzer(Strecke T, float x, float z, int zelle)
