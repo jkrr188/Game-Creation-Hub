@@ -44,7 +44,7 @@ public static partial class MotocrossPark
             if (v.art == Art.Stamm) v.formen = MotocrossOrt.Sorten("rep:totholz", new float[] { 14, 32, 70, 130 }, true).nah;
             if (v.art == Art.Stumpf) v.formen = MotocrossOrt.Sorten("rep:baumstumpf", new float[] { 14, 32, 60, 100 }, true).nah;
             // Dieselben 13 Felsen wie in der Heide, aber mit Moos und Detailstufen. Die alten zeigten im Hang ihre schwarze, nie gescannte Unterseite
-            if (v.art == Art.Fels) { var moos = new Color(.86f, .85f, .80f); v.formen = MotocrossOrt.Sorten("rep:fels_moos", new float[] { 16, 40, 80, 150 }, true, moos, .75f).nah.Concat(MotocrossOrt.Sorten("rep:fels_moos_klein", new float[] { 12, 30, 60, 110 }, true, moos, .75f).nah).ToArray(); }
+            if (v.art == Art.Fels) { var moos = new Color(.86f, .85f, .80f); v.formen = MotocrossOrt.Sorten("rep:fels_moos", new float[] { 16, 40, 80, 150 }, true, moos, .75f).nah.Concat(MotocrossOrt.Sorten("rep:fels_moos_klein", new float[] { 12, 30, 60, 110 }, true, moos, .75f).nah).ToArray(); v.formen[6 + MotocrossNatur.KLOTZ] = v.formen[6 + MotocrossNatur.ERSATZ]; }
             n.vorlagen[i] = v; if (v.art != Art.Fichte) continue; foreach (var f in v.formen) MotocrossOrt.Umstufen(f, FICHTE);
             v.formen = v.formen.Concat(Reihe(gross.nah, 3)).Concat(Reihe(schlank.nah, 1)).Concat(Reihe(mittel.nah, 2)).Append(laub.nah).Append(krone.nah).ToArray(); v.weit = v.weit.Concat(Reihe(gross.weit, 3)).Concat(Reihe(schlank.weit, 1)).Concat(Reihe(mittel.weit, 2)).Append(laub.weit).Append(krone.weit).ToArray(); n.vorlagen[i] = v;
             if (v.formen.Length != 12) Debug.LogError($"FREERIDE braucht 12 Baumformen, hat {v.formen.Length}"); foreach (var f in v.formen.Distinct()) MotocrossOrt.Schattenstufe(f);

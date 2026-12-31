@@ -110,7 +110,9 @@ public static class Schattennetz
 
 public static class Standfest
 {
-    const int RUNDUM = 12; const float TAU = 2 * Mathf.PI;
+    const int RUNDUM = 12, FEIN = 36; const float TAU = 2 * Mathf.PI;
+    static Vector3 Hin(float w) => new(Mathf.Sin(w), 0, Mathf.Cos(w));
+    static Vector3 Kreuz(Vector3 a, Vector3 b) => new(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
     /// Schnittkante eines Stamms: in jeder Richtung die äußerste Stelle seines Fußes. Die gescannten Fichten stehen auf einem Stück Waldboden, das selbst schräg liegt: schau = wohin es abfällt
     public static Standfuss Baum(IReadOnlyList<Vector3> holz)
     {
@@ -118,6 +120,23 @@ public static class Standfest
         var fuss = new List<Vector3>(); foreach (var q in holz) if (q.y < bis && q.x * q.x + q.z * q.z < 6) fuss.Add(q); var rand = Rand(fuss, (q, weit) => q.x * q.x + q.z * q.z > .8f * weit * weit);
         float x = 0, z = 0, unten = 9, oben = -9, weiteste = 0; foreach (var q in rand) { float r = Mathf.Max(.01f, Mathf.Sqrt(q.x * q.x + q.z * q.z)); weiteste = Mathf.Max(weiteste, r); x -= q.x / r * q.y; z -= q.z / r * q.y; unten = Mathf.Min(unten, q.y); oben = Mathf.Max(oben, q.y); }
         return new Standfuss { rand = rand, schau = weiteste > .3f && oben - unten > .15f ? Mathf.Repeat(Mathf.Atan2(x, z) * Mathf.Rad2Deg, 360) : -1 };
+    }
+    /// Fels: Wo seine Unterseite anfängt, und welche Seite ins Tal schauen soll. hell = Helligkeit des Bildes je Ecke, 0…1 (darf fehlen).
+    /// Jede der gescannten Formen hat eine oder zwei ebene, senkrechte Seiten, oft fast schwarz: Dort lag der Stein beim Scannen an, von vorn sieht er abgesägt aus
+    public static Standfuss Fels(Vector3[] p, int[] d, float[] hell)
+    {
+        // Wie viel ebene, steile und dunkle Fläche in jede Richtung zeigt
+        var schlecht = new float[FEIN]; double raum = 0, summe = 0, ganz = 0; for (int i = 0; i < d.Length; i += 3) { Vector3 a = p[d[i]], k = Kreuz(p[d[i + 1]] - a, p[d[i + 2]] - a); raum += a.x * k.x + a.y * k.y + a.z * k.z; if (hell != null) { float g = k.magnitude; ganz += g; summe += g * (hell[d[i]] + hell[d[i + 1]] + hell[d[i + 2]]) / 3; } }
+        float mittel = ganz > 0 ? Mathf.Max(.02f, (float)(summe / ganz)) : 1, aussen = raum < 0 ? -1 : 1;
+        for (int i = 0; i < d.Length; i += 3)
+        {
+            Vector3 a = p[d[i]], k = Kreuz(p[d[i + 1]] - a, p[d[i + 2]] - a) * aussen; float g = k.magnitude; if (g < 1e-9f) continue; float steil = Mathf.Clamp01((.75f - Mathf.Abs(k.y / g)) / .4f); if (steil <= 0) continue;
+            float dunkel = hell == null ? .5f : Mathf.Clamp01(1.2f - (hell[d[i]] + hell[d[i + 1]] + hell[d[i + 2]]) / 3 / mittel);
+            for (int w = 0; w < FEIN; w++) { var r = Hin(w * TAU / FEIN); float c = (k.x * r.x + k.z * r.z) / g; if (c > .6f) { c *= c; c *= c; schlecht[w] += g * steil * c * c * (.2f + 1.5f * dunkel); } } // hoch 8: Nur was fast genau dorthin zeigt, ergibt zusammen eine ebene Fläche
+        }
+        // Eine ebene Fläche stört mehr als dieselbe Fläche verteilt, deshalb zum Quadrat. Die schöne Seite liegt allem gegenüber
+        float x = 0, z = 0; for (int w = 0; w < FEIN; w++) { var r = Hin(w * TAU / FEIN); x -= r.x * schlecht[w] * schlecht[w]; z -= r.z * schlecht[w] * schlecht[w]; }
+        return new Standfuss { rand = Rand(p, (q, weit) => q.x * q.x + q.z * q.z > .55f * weit * weit), schau = Mathf.Repeat(Mathf.Atan2(x, z) * Mathf.Rad2Deg, 360) };
     }
     /// Je Richtung eine Ecke: die unterste von denen, die weit genug außen liegen
     static Vector3[] Rand(IReadOnlyList<Vector3> p, Func<Vector3, float, bool> gilt)

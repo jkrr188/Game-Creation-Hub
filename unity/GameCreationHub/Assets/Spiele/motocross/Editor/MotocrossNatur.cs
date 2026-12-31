@@ -62,10 +62,13 @@ public static class MotocrossNatur
             bool alt = !b.Contains("jung"); var l3 = S(3, .003f); nah.Add(Vorlage(b, S(0, alt ? .95f : .65f), S(1, alt ? .50f : .32f), S(2, alt ? .19f : .12f), l3)); fern.Add(Einfach(b + "_weit", l3.Item1, l3.Item2));
         }
         var felsen = new List<GameObject>(); foreach (var g in new[] { "felsen_moos_grau", "felsen_moos_braun" }) foreach (var (k, f) in Lies(g).OrderBy(x => x.Key, System.StringComparer.Ordinal)) felsen.Add(Vorlage(k, (Back(f, k, Fuss.Unterkante, true), new[] { Stoffe.Hol(g) }, .012f)));
+        felsen[KLOTZ] = felsen[ERSATZ];
         var farn = Lies("farn").OrderBy(x => x.Key, System.StringComparer.Ordinal).Select(x => Vorlage(x.Key, (Back(x.Value, x.Key, Fuss.Ursprung), new[] { Stoffe.Hol("farn") }, .012f))).ToArray();
         GameObject Holz(string d, string teil) { var t = Lies(d); if (!t.TryGetValue(teil, out var f)) f = t.Values.First(); return Vorlage(d, (Back(f, d, Fuss.Ursprung, true), new[] { Stoffe.Hol(d) }, .012f)); }
         n.vorlagen = new[] { new Natur.Vorlagen { art = Art.Fichte, formen = nah.ToArray(), weit = fern.ToArray() }, new() { art = Art.Fels, formen = felsen.ToArray() }, new() { art = Art.Farn, formen = farn }, new() { art = Art.Stumpf, formen = new[] { Holz("baumstumpf", "tree_stump_01") } }, new() { art = Art.Stamm, formen = new[] { Holz("baumstamm_tot", "dead_tree_trunk_02_LOD2") } } }; if (Strecken.Aktiv != "heide") return; Heidewald(n); Fertig(n);
     }
+    /// Der 13. Stein ist ein Klotz mit senkrechten, ebenen Seiten ringsum, egal wie man ihn dreht: Er sah am Hang aus wie ein abgesägter Baumstumpf. An seiner Stelle steht der 11., er ist gleich groß. Stelle in den sieben kleinen Steinen
+    public const int KLOTZ = 6, ERSATZ = 4;
     /// Zur Heide dazu: Kiefer und mittlere Fichten (Formen 4–6 der Bäume), Büsche, Äste und Wurzelteller aus dem Repertoire. Reihenfolge wie in Bewuchs.Heide()
     public static readonly string[] HEIDE = { "rep:kiefer_gross", "rep:fichte_mittel", "rep:fichte_jung", "rep:busch_dunkel", "rep:wurzelstock", "rep:aeste_boden" };
     static void Heidewald(Natur n)
@@ -125,22 +128,30 @@ public static class MotocrossNatur
         }
         PrefabUtility.UnloadPrefabContents(o);
     }
-    /// Misst an jedem Baum, wo unten seine Schnittkante liegt (Standfest in Schattennetz.cs). Natur.cs stellt sie danach so, dass am Hang nichts davon herausschaut
+    /// Misst an jedem Baum, wo unten seine Schnittkante liegt, und an jedem Fels dazu, welche Seite ebener, dunkler Anschnitt ist (Standfest in Schattennetz.cs). Natur.cs stellt sie danach so, dass am Hang nichts davon herausschaut
     static void Miss(Natur n)
     {
-        for (int i = 0; i < n.vorlagen.Length; i++) if (n.vorlagen[i].art == Art.Fichte) { ref var v = ref n.vorlagen[i]; v.fuss = v.formen.Select(Fussmass).ToArray(); }
+        for (int i = 0; i < n.vorlagen.Length; i++) if (n.vorlagen[i].art is Art.Fichte or Art.Fels) { ref var v = ref n.vorlagen[i]; bool fels = v.art == Art.Fels; v.fuss = v.formen.Select(o => Fussmass(o, fels)).ToArray(); }
     }
-    public static Standfuss Fussmass(GameObject vorlage)
+    public static Standfuss Fussmass(GameObject vorlage, bool fels)
     {
         var alle = vorlage.GetComponentsInChildren<MeshRenderer>(true); var fein = vorlage.TryGetComponent<LODGroup>(out var g) && g.GetLODs() is { Length: > 0 } st && st[0].renderers.FirstOrDefault() is MeshRenderer erste ? erste : alle.FirstOrDefault(); if (!fein) return default;
         Vector3[] Ecken(MeshRenderer r) { var m = vorlage.transform.worldToLocalMatrix * r.transform.localToWorldMatrix; return r.GetComponent<MeshFilter>().sharedMesh.vertices.Select(x => m.MultiplyPoint3x4(x)).ToArray(); }
-        var netz = fein.GetComponent<MeshFilter>().sharedMesh; var p = Ecken(fein); Standfuss f;
+        var netz = fein.GetComponent<MeshFilter>().sharedMesh; var p = Ecken(fein); Standfuss f; if (fels) f = Standfest.Fels(p, netz.triangles, Helligkeit(fein.sharedMaterial, netz.uv));
+        else
         {
             var stoffe = fein.sharedMaterials; bool Heisst(int k, string s) => k < stoffe.Length && stoffe[k] && stoffe[k].name.Contains(s); var teile = Enumerable.Range(0, netz.subMeshCount); var holz = teile.Where(k => Heisst(k, "_stamm")).ToArray(); if (holz.Length == 0) holz = teile.Where(k => Heisst(k, "rinde")).ToArray();
             var wurzeln = alle.FirstOrDefault(r => r.name == "Wurzeln"); f = Standfest.Baum(wurzeln ? Ecken(wurzeln) : holz.SelectMany(k => netz.GetIndices(k)).Distinct().Select(k => p[k]).ToArray()); // mit Wurzeln zählen nur sie, sonst gälte ein hängender Ast als Fuß
         }
         if (f.rand is not { Length: > 0 }) { Debug.LogWarning($"NATUR {vorlage.name}: Fuß nicht gefunden, steht am Hang wie früher"); return f; }
-        Debug.Log($"NATUR Fuß {vorlage.name}: Kante bei {f.rand.Min(q => q.y):0.00} m, {f.rand.Max(q => Mathf.Sqrt(q.x * q.x + q.z * q.z)):0.00} m weit"); return f;
+        Debug.Log($"NATUR Fuß {vorlage.name}: Kante bei {f.rand.Min(q => q.y):0.00} m, {f.rand.Max(q => Mathf.Sqrt(q.x * q.x + q.z * q.z)):0.00} m weit" + (fels ? $", schöne Seite {f.schau:0}°" : "")); return f;
+    }
+    static readonly Dictionary<string, (Color32[] p, int w, int h)> bilder = new();
+    /// Wie hell das Bild an jeder Ecke ist, null ohne lesbares Bild
+    static float[] Helligkeit(Material m, Vector2[] uv)
+    {
+        string p = m && m.HasProperty("_BaseColorMap") ? AssetDatabase.GetAssetPath(m.GetTexture("_BaseColorMap")) : ""; if (uv.Length == 0 || !(p.EndsWith(".jpg") || p.EndsWith(".png"))) return null; if (!bilder.TryGetValue(p, out var b)) { var c = Stoffe.Pixel(p, out int w, out int h); bilder[p] = b = (c, w, h); }
+        return uv.Select(u => { var c = b.p[Mathf.Min((int)(Mathf.Repeat(u.y, 1) * b.h), b.h - 1) * b.w + Mathf.Min((int)(Mathf.Repeat(u.x, 1) * b.w), b.w - 1)]; return (c.r + c.g + c.b) / 765f; }).ToArray();
     }
     /// Letzter Schritt für alle Strecken: Wind in die Materialien, dann Gras und Kräuter
     public static void Fertig(Natur n) { MotocrossBaeume.Tausche(n); Miss(n); MotocrossGras.Bewege(n); var plan = Bewuchs.Letzter; MotocrossGras.Baue(n, plan.Strecke, plan, wiese, grund); wiese = null; }
