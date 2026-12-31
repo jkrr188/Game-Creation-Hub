@@ -11,7 +11,7 @@ public static class MotocrossLand
 {
     // ---------- Zahlen zum Nachstellen ----------
     /// Nach Änderungen an der Farbe erhöhen, sonst bleibt das alte Bild liegen
-    const int STAND = 11;
+    const int STAND = 12;
     public const int BILD = 4096;
     /// Kantenlänge des Farbbilds in Metern
     public const float WEIT = 3720;
@@ -155,8 +155,9 @@ public static class MotocrossLand
                     float dx = (i + Bewuchs.Zahl(i, j, 351)) * g, dz = (j + Bewuchs.Zahl(i, j, 352)) * g, r = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) - T.weit / 2, x = cx + dx, z = cz + dz; if (r < von || r >= bis || dx * dx + dz * dz > ENDE * ENDE) continue;
                     var o = Lies(T, plan, x, z); float q = Bewuchs.Zahl(i, j, 353), k = Bewuchs.Zahl(i, j, 354); bool hecke = o.hecke && o.feldrand < g * .55f && q < s.felder + .1f, solo = q < (s.steppe ? .05f * Weich(.45f, .6f, Bewuchs.Rausch(x * .008f, z * .008f, 355)) : .004f);
                     if (o.weg < 6 || o.wald < .5f && !hecke && !solo || o.wald >= .5f && q > .93f) continue; if (MotocrossFerne.Hoehe(dx, dz) > 90) continue; // höher oben steht der Wald im Bild der Berge
-                    bool wald = o.wald >= .5f, laub = Bewuchs.Zahl(i, j, 356) < (wald ? s.laub * .6f : s.laub + .4f); float hoch = s.steppe ? 2.5f + 4 * k : wald ? 13 + 10 * k : hecke ? 4 + 6 * k * k : 9 + 9 * k;
-                    float boden = Hoehe(T, x, z); l.Add(new Baum { ort = new(x, boden - .5f, z), hoch = hoch, breit = hoch * (laub ? .36f : .20f) * (.85f + .3f * q), dreh = q * 6.28f, ton = Bewuchs.Zahl(i, j, 357), laub = laub, karte = karte && !laub && !s.steppe });
+                    // Nur die Büsche der Grube sind Kuppeln: Laubbäume standen als glatte helle Eier im Wald
+                    bool wald = o.wald >= .5f, laub = s.steppe && Bewuchs.Zahl(i, j, 356) < s.laub + .4f; float hoch = s.steppe ? 2.5f + 4 * k : wald ? 13 + 10 * k : hecke ? 4 + 6 * k * k : 9 + 9 * k;
+                    float boden = Hoehe(T, x, z); l.Add(new Baum { ort = new(x, boden - .5f, z), hoch = hoch, breit = hoch * (laub ? .36f : .20f) * (.85f + .3f * q), dreh = q * 6.28f, ton = Bewuchs.Zahl(i, j, 357), laub = laub, karte = karte && !s.steppe });
                 }
             }); foreach (var l in reihe) alle.AddRange(l);
         }
@@ -247,7 +248,7 @@ public static class MotocrossLand
             karten.Add((ecken, f.sharedMesh.uv, f.sharedMesh.triangles, MotocrossGras.Windig(Stoffe.Blatt("fernkarte_" + karten.Count, new Stoffe.Satz { farbe = bild }, q.GetColor("_BaseColor"), .05f), "MX_WALD"), hoch));
         }
         var alle = Baeume(T, plan, karten.Count > 0); int Sektor(Vector3 p) => Mathf.FloorToInt(Mathf.Repeat(Mathf.Atan2(p.x - mitte.x, p.z - mitte.z) / (2 * Mathf.PI), 1) * SEKTOREN) % SEKTOREN;
-        Stoffe.Lit("fernbaum", new Stoffe.Satz { farbe = Schreibe($"{aus}/Texturen/fernbaum_{STAND}.png", 64, () => Tafel(), false) }, 1, Color.white, 0, .08f, 1, x => { x.SetFloat("_Metallic", 0); x.SetFloat("_ReceivesSSR", 0); });
+        Stoffe.Lit("fernbaum", new Stoffe.Satz { farbe = Schreibe($"{aus}/Texturen/fernbaum_{STAND}.png", 64, () => Tafel(), false) }, 1, Color.white, 0, .08f, 1, x => { x.SetFloat("_Metallic", 0); x.SetFloat("_ReceivesSSR", 0); x.SetFloat("_MaterialID", 4); x.SetColor("_SpecularColor", Color.black); }); // ganz ohne Glanz: Gegen die Sonne standen die Kegel sonst weiß da
         void Stell(Mesh m, Material[] s) { m.RecalculateBounds(); m.RecalculateUVDistributionMetrics(); var o = new GameObject(m.name); o.transform.SetParent(e, false); o.AddComponent<MeshFilter>().sharedMesh = lege(m); var r = o.AddComponent<MeshRenderer>(); r.sharedMaterials = s; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
         int dreiecke = 0; foreach (var g in alle.GroupBy(b => Sektor(b.ort)))
         {
