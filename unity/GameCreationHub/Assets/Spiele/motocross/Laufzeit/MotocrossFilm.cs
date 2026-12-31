@@ -83,7 +83,7 @@ public partial class Motocross
         var p = new List<Vector3> { fahrer.becken.position, fahrer.kopf.position };
         foreach (var g in fahrer.arme) p.Add(g.ende.position);
         foreach (var g in fahrer.beine) p.Add(g.ende.position);
-        p.Add(bild.ort);
+        p.Add(rad.transform.position); // so, wie es gezeichnet wird, nicht wie gerechnet
         p.Add(c.position);
         var s = new StringBuilder($"{k};{(bild.sturz ? 1 : 0)}");
         string Z(float v) => ";" + v.ToString("0.000", CultureInfo.InvariantCulture);

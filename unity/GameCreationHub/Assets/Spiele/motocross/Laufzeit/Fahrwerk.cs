@@ -343,11 +343,14 @@ public partial class Fahrwerk
     {
         sturz -= DT; var o = new Vector3(x, y, z); var v = new Vector3(vx, vy, vz);
         void Koerper(ref Vector3 p, ref Vector3 w, float hoehe, ref float kv) { w.y -= 14 * DT; p += w * DT; float h = Hoch(p.x, p.z) + hoehe; if (p.y < h) { bool hart = w.y < -2.5f; p.y = h; w.y = hart ? -w.y * .35f : 0; if (hart) { w.x *= .8f; w.z *= .8f; kv *= .45f; } } if (p.y <= h + .05f) { float r = Mathf.Exp(-DT * 2.6f); w.x *= r; w.z *= r; } }
-        float leer = 0; Koerper(ref o, ref v, .18f * Mathf.Abs(Mathf.Sin(sturzRoll)), ref cpv); Koerper(ref fahrerOrt, ref fahrerV, .22f, ref leer); x = o.x; y = o.y; z = o.z; vx = v.x; vy = v.y; vz = v.z;
+        float leer = 0; Koerper(ref o, ref v, .105f * Mathf.Abs(Mathf.Sin(sturzRoll)), ref cpv); Koerper(ref fahrerOrt, ref fahrerV, .22f, ref leer); x = o.x; y = o.y; z = o.z; vx = v.x; vy = v.y; vz = v.z;
+        // Fahrer und Motorrad liegen nebeneinander, nicht ineinander: Zu nah am liegenden Motorrad schiebt es ihn weg, hoch darüber fliegt er frei hinweg
+        float kippt = Mathf.Sin(sturzRoll) * .55f, wegX = fahrerOrt.x - x + Mathf.Cos(yaw) * kippt, wegZ = fahrerOrt.z - z - Mathf.Sin(yaw) * kippt, weg = Mathf.Max(.05f, Mathf.Sqrt(wegX * wegX + wegZ * wegZ));
+        float schub = Mathf.Max(0, 1.7f - weg) * 26 * K(1.6f - (fahrerOrt.y - y), 0, 1) * DT; fahrerV.x += wegX / weg * schub; fahrerV.z += wegZ / weg * schub;
         fahrerRoll += DT * 8 * K(new Vector2(fahrerV.x, fahrerV.z).magnitude / 8, 0, 1); bool unten = y <= Hoch(x, z) + .35f; cpv *= Mathf.Exp(-DT * (unten ? 6 : 1.5f)); neig = Dreh(neig + cpv * DT); if (unten) neig += Dreh(T.Neigung(x, z, yaw, -.7f, .7f) - neig) * Mathf.Min(1, DT * 6);
         // Es liegt flach auf dem Boden, auch quer am Hang oder im Anlieger. Sonst schwebte dort eine Seite
         float hang = unten ? K(T.Neigung(x, z, yaw + Mathf.PI / 2, -.5f, .5f), -.8f, .8f) : 0;
-        sturzRoll += (cSeite * 1.42f + hang - sturzRoll) * Mathf.Min(1, DT * 4); kipp = sturzRoll; gas = 0; Getriebe(); if (sturz <= 0 || e.zuruecksetzen) { sturz = 0; if (aufstehen) Aufstehen(); else Zuruecksetzen(); }
+        sturzRoll += (cSeite * 1.3f + hang - sturzRoll) * Mathf.Min(1, DT * 4); kipp = sturzRoll; gas = 0; Getriebe(); if (sturz <= 0 || e.zuruecksetzen) { sturz = 0; if (aufstehen) Aufstehen(); else Zuruecksetzen(); }
     }
 }
 

@@ -29,8 +29,8 @@ public class Motorrad : MonoBehaviour
     public void Zeige(Lage l, float dt)
     {
         transform.SetPositionAndRotation(l.ort, Quaternion.Euler(-l.neig * Mathf.Rad2Deg, l.yaw * Mathf.Rad2Deg, l.kipp * Mathf.Rad2Deg));
-        // In der Luft dreht es sich um den Schwerpunkt statt um die Reifen: So schwingt beim Whip das Heck heraus
-        schwebe += ((l.luft ? 1 : 0) - schwebe) * (1 - Mathf.Exp(-9 * dt)); transform.position += transform.parent.TransformVector(Quaternion.Euler(-l.neig * Mathf.Rad2Deg, l.yaw * Mathf.Rad2Deg, 0) * Vector3.up - transform.localRotation * Vector3.up) * SCHWERPUNKT * schwebe;
+        // In der Luft dreht es sich um den Schwerpunkt statt um die Reifen: So schwingt beim Whip das Heck heraus. Gestürzt nicht, sonst läge es einen halben Meter über dem Boden
+        schwebe += ((l.luft && !l.sturz ? 1 : 0) - schwebe) * (1 - Mathf.Exp(-9 * dt)); transform.position += transform.parent.TransformVector(Quaternion.Euler(-l.neig * Mathf.Rad2Deg, l.yaw * Mathf.Rad2Deg, 0) * Vector3.up - transform.localRotation * Vector3.up) * SCHWERPUNKT * schwebe;
         kippe.localPosition = new(0, 0, HINTEN.z); kippe.localRotation = Quaternion.Euler(-l.heben * Mathf.Rad2Deg, 0, 0); float f = l.gabel, r = l.daempfer;
         koerper.localPosition = new(0, -(f + r) / 2, -HINTEN.z); koerper.localRotation = Quaternion.Euler(-Mathf.Atan((r - f) / 1.48f) * Mathf.Rad2Deg, 0, 0);
         gabel.localPosition = GABEL * (f / GABEL.y); schwinge.localRotation = Quaternion.Euler(Mathf.Asin(Mathf.Clamp(r / .58f, -.6f, .6f)) * Mathf.Rad2Deg, 0, 0);
