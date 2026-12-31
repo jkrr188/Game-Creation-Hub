@@ -15,6 +15,14 @@ public class Fuhrpark : MonoBehaviour
     [Serializable] public class Tausch { public Renderer r; public int platz; public Steck steck; public string art; public Material m; }
 
     const string SERIE = "serie";
+    /// So heißen die groben Netze, die nur Schatten werfen (MotocrossFuhrpark.Schattennetz). Wer am Schatten des Bikes dreht, geht über Wirf: Einfach „aus“ gestellt, stünden sie sichtbar im Bild
+    public const string SCHATTEN = "Schattennetz";
+    public static bool NurSchatten(Renderer r) => r.name == SCHATTEN;
+    public static void Wirf(Renderer r, bool an)
+    {
+        if (NurSchatten(r)) r.forceRenderingOff = !an;
+        else r.shadowCastingMode = an ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
 
     public string[] ids;
     public Faerbe[] faerben;
@@ -48,13 +56,13 @@ public class Fuhrpark : MonoBehaviour
     const float MITTEL = 9, FERN = 30, GEGNER_MITTEL = 2.6f, GEGNER_FERN = 14;
     /// Gilt bei 60° Sichtfeld und der LOD-Einstellung des Spiels (Basis/Editor/Stimmung.cs: 1,5)
     const float LOD_GRUND = 1.5f, BILDHOEHE = 1.1547f;
-    /// sicht = Einstellung „Sichtweite“ (Guete.cs senkt damit den LOD-Bias für alles): Das eigene Bike behält seine Meter, sonst fehlen aus der Nähe die Tuning-Teile
-    public static void Stufen(LODGroup g, bool gegner, float sicht = 1)
+    /// sicht = Einstellung „Sichtweite“ (Guete.cs senkt damit den LOD-Bias für alles): Das eigene Bike behält seine Meter, sonst fehlen aus der Nähe die Tuning-Teile. mittel = eigene Meter bis zur mittleren Stufe
+    public static void Stufen(LODGroup g, bool gegner, float sicht = 1, float mittel = 0)
     {
         if (!g || g.lodCount < 3) return;
         var l = g.GetLODs();
         float Ab(float meter) => g.size * LOD_GRUND * sicht / (BILDHOEHE * meter);
-        l[0].screenRelativeTransitionHeight = Mathf.Min(.98f, Ab(gegner ? GEGNER_MITTEL : MITTEL));
+        l[0].screenRelativeTransitionHeight = Mathf.Min(.98f, Ab(mittel > 0 ? mittel : gegner ? GEGNER_MITTEL : MITTEL));
         l[1].screenRelativeTransitionHeight = Mathf.Min(.9f, Ab(gegner ? GEGNER_FERN : FERN));
         g.SetLODs(l);
     }
