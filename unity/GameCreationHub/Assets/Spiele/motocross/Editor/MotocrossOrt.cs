@@ -77,7 +77,7 @@ public static class MotocrossOrt
     /// einfarbig 0…1 = so weit nähert sich jeder Bildpunkt dem mittleren Farbton (graue Stellen im Schlamm spiegeln sonst violett)
     static Stoffe.Satz Flaeche(string rep, float einfarbig)
     {
-        string id = RepertoireKatalog.Kennung(rep), q = $"{RepertoireKatalog.Ordner(rep)}/{id}_", z = $"{MotocrossBau.Aus}/Texturen/rep_{id}_", farbe = z + "eben_color.jpg";
+        string id = RepertoireKatalog.Kennung(rep), q = $"{RepertoireKatalog.Ordner(rep)}/{id}_", z = $"{MotocrossBau.Aus}/Texturen/rep_{id}_", farbe = z + (einfarbig > 0 ? $"eben{einfarbig * 100:0}_color.jpg" : "eben_color.jpg"); // der Wert steht im Namen, sonst bliebe das alte Bild liegen
         if (!File.Exists(z + "normal.jpg")) { File.Copy(q + "normal.jpg", z + "normal.jpg"); AssetDatabase.ImportAsset(z + "normal.jpg"); }
         if (!File.Exists(farbe)) { var p = Stoffe.Pixel(q + "color.jpg", out int w, out int h); BodenBild.Kleiner(ref p, ref w, ref h, 2048); BodenBild.Farbe(p, w, h, einfarbig); BodenBild.Schreibe(farbe, p, w, h); }
         return new()
@@ -106,7 +106,7 @@ public static class MotocrossOrt
             }
             : new[]
             {
-                L("grund", Satz("rep:waldboden", true), 3.4f, new(.72f, .86f, 1.30f), .5f, 1.5f), L("rand", locker, 1.7f, MotocrossBoden.Lose("wald"), .38f, 1.6f, .08f),
+                L("grund", Satz("rep:waldboden", true, .42f), 3.4f, new(.72f, .86f, 1.30f), .4f, 1.05f), L("rand", locker, 1.7f, MotocrossBoden.Lose("wald"), .38f, 1.6f, .08f),
                 L("bahn", Satz("rep:schlamm_nass", true, MotocrossBoden.SCHLAMM), 1.7f, MotocrossBoden.Nass("wald"), .46f, 1.4f, .08f), L("moos", Satz("rep:moos", true), 3.1f, new(.54f, .70f, 1.20f), .35f, 1.4f),
             };
     }
