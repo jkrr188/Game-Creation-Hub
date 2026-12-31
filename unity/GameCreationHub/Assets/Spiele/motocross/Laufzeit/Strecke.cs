@@ -224,7 +224,7 @@ public class Strecke
             Planen(Hoch); Punkte(); vorlage.kern?.Neu(pts, W, id); Formen(); unten = grund = Unterbau();
         }
         foreach (var g in plan) foreach (var f in g.teile) { f.s = g.von + f.bei; f.ende = f.s + f.Laenge; teile.Add(f); }
-        x0 = Mathf.Floor((ax + bx) / 2 - 256); z0 = Mathf.Floor((az + bz) / 2 - 256); if (nurKarte) return; if (Mathf.Max(bx - ax, bz - az) > 512 - 2 * RANDSTREIFEN) throw new Exception($"Strecke passt nicht ins Gelände: {bx - ax:0} × {bz - az:0} m. " + string.Join(", ", plan.Select((g, i) => $"{i}{g.art} {(g.art == 'G' ? g.a : g.a * Mathf.Deg2Rad * g.r):0}"))); Gelaende(); Tempo();
+        x0 = Mathf.Floor((ax + bx) / 2 - 256); z0 = Mathf.Floor((az + bz) / 2 - 256); if (nurKarte) return; if (Mathf.Max(bx - ax, bz - az) > 512 - 2 * RANDSTREIFEN) throw new Exception($"Strecke passt nicht ins Gelände: {bx - ax:0} × {bz - az:0} m. " + string.Join(", ", plan.Select((g, i) => $"{i}{g.art} {(g.art == 'G' ? g.a : g.a * Mathf.Deg2Rad * g.r):0}"))); (vorlage.kern as Grubenkern)?.Boden(W, Start + vorlage.lagerBei, vorlage.lagerSeite); Gelaende(); Tempo();
     }
     float ax, bx, az, bz; float[] grund;
     void Punkte()
