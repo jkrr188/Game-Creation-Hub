@@ -34,7 +34,7 @@ public class Graskarte
             float schmal = T.frei && T.nah[zelle] >= 0 && T.LinieBei(T.nah[zelle]).stil is 'E' or 'N' ? 1.7f : 1, zunge = frei * schmal + (mittel - .5f) * 2.0f + (fein - .5f) * 1.5f, rand = Weich(-.30f, .85f, zunge) * (1 - Weich(3, 5, frei)) * (1 - Weich(STEIL_BIS, STEIL_BIS + .4f, steil));
             if (!grube) deckt = Mathf.Max(deckt, (.62f + .6f * (fein - .5f)) * rand);
             float baeume = plan.Wald(x, z), saum = Mathf.Max(rand, Weich(SAUM_AB, SAUM_VOLL, frei + (fein - .5f) * 1.2f)) * (1 - Weich(SAUM_BIS, SAUM_ENDE, frei + (mittel - .5f) * 5)), waldrand = Weich(.03f, .22f, baeume) * (1 - Weich(.45f, .85f, baeume));
-            float blank = park != null ? park.Blank(x, z) : 0, wiese = offen == null ? 0 : Mathf.Clamp01(offen(x, z) * 1.15f), lager = plan.Betreten(x, z) ? 1 : 0; deckt *= 1 - Weich(.15f, .6f, blank);
+            float blank = park != null ? park.Blank(x, z) : 0, wiese = offen == null ? 0 : Mathf.Clamp01(offen(x, z) * 1.15f), lager = plan.Betreten(x, z) ? 1 : 0; deckt *= 1 - Weich(.15f, .6f, blank); bool holz = plan.Verbaut(zelle); if (holz) deckt = 0; else if (park != null) deckt *= 1 - .9f * plan.Fahrspur(x, z);
             float hang = Weich(.22f, .5f, steil) * (1 - Weich(8, 14, frei)); // Absprungflanken und Rücken der Anlieger
 
             float kurz = grube ? 0 : (.30f + .70f * wiese) * (.55f + .75f * mittel) * (1 - (wald ? .35f : .55f) * Weich(.35f, .8f, baeume));
@@ -54,7 +54,7 @@ public class Graskarte
 
             float staub = Mathf.Exp(-Mathf.Max(0, frei) / STAUB_WEIT) * (.65f + .7f * mittel), platt = Mathf.Max(.62f * (1 - Weich(.2f, PLATT_BIS, frei + (mittel - .5f) * 1.8f)), .75f * Weich(.60f, .72f, N(.22f, 66)) * (1 - Weich(3, 8, frei))); platt = Mathf.Max(platt, .8f * lager); if (grube) staub = Mathf.Max(staub, .55f);
             // Waldboden: Nadeln, Laub, Zapfen und Moospolster, wo Bäume stehen. Bis an den losen Rand der Bahn, nicht darauf
-            if (!grube && baeume > .15f) { float moosig = Weich(1.2f, 3, frei + (fein - .5f) * 2), boden = Weich(.15f, .55f, baeume) * (1 - Weich(STEIL_AB, STEIL_BIS, steil)) * (1 - Weich(.15f, .6f, blank)) * (1 - .8f * lager); c[(j * n + i) * 2] = B(boden * (plan.AmTrail(x, z) ? Weich(.2f, 1.3f, frei + (fein - .5f) * 1.6f) : moosig) * (.60f + .8f * mittel)); c[(j * n + i) * 2 + 1] = B(boden * moosig * Weich(.40f, .60f, gross * .4f + fein * .35f + mittel * .25f)); }
+            if (!grube && baeume > .15f) { float moosig = holz ? 0 : Weich(1.2f, 3, frei + (fein - .5f) * 2), boden = Weich(.15f, .55f, baeume) * (1 - Weich(STEIL_AB, STEIL_BIS, steil)) * (1 - Weich(.15f, .6f, blank)) * (1 - .8f * lager); c[(j * n + i) * 2] = B(boden * (plan.AmTrail(x, z) && !holz ? Weich(.2f, 1.3f, frei + (fein - .5f) * 1.6f) : moosig) * (.60f + .8f * mittel)); c[(j * n + i) * 2 + 1] = B(boden * moosig * Weich(.40f, .60f, gross * .4f + fein * .35f + mittel * .25f)); }
             if (deckt < .02f) continue;
             static byte B(float v) => (byte)(Mathf.Clamp01(v) * 255 + .5f);
             a[j * n + i] = new Color32(B(kurz * deckt), B(hoch * deckt), B(trocken * deckt), B(kraut * deckt)); b[j * n + i] = new Color32(B(farn * deckt), B(bluete * deckt), B(staub), B(platt));
