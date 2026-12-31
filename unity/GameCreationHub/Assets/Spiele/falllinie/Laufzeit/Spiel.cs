@@ -273,9 +273,9 @@ namespace Falllinie
             if (start > 0 && !pause) Schrift(B / 2 - 300, 300, 600, 140, Mathf.CeilToInt(start).ToString(), 96, GELB, TextAnchor.MiddleCenter, true);
             if (textZeit > 0) Schrift(B / 2 - 600, 200, 1200, 60, text, 38, new Color(HELL.r, HELL.g, HELL.b, Mathf.Clamp01(textZeit * 3)), TextAnchor.MiddleCenter, true);
             if (text2Zeit > 0) { var c = gut ? GRUEN : ROT; c.a = Mathf.Clamp01(text2Zeit * 3); Schrift(B / 2 - 600, 262, 1200, 44, text2, 28, c, TextAnchor.MiddleCenter, true); }
-            if (hilfe <= 0 || pause || bot != null) return; Kasten(new Rect(B / 2 - 560, 880, 960, 124), DUNKEL);
-            Schrift(B / 2 - 536, 886, 930, 38, "W treten · S bremsen · A/D lenken · Leertaste halten und loslassen: Absprung", 22, HELL);
-            Schrift(B / 2 - 536, 922, 930, 38, "Umschalt drücken, wo es in Wellen hinuntergeht: Pumpen · in der Luft A/D Whip, W/S Nase", 22, MATT); Schrift(B / 2 - 536, 958, 930, 38, "R zurücksetzen (+2 s) · N Neustart · C Ego-Sicht · G Geist · F2 Regler", 22, MATT);
+            if (hilfe <= 0 || pause || bot != null) return; Kasten(new Rect(B / 2 - 560, 844, 960, 160), DUNKEL);
+            Schrift(B / 2 - 536, 850, 930, 38, "W treten · S bremsen · A/D lenken · in der Luft A/D Whip, W/S Nase", 22, HELL); Schrift(B / 2 - 536, 886, 930, 38, "Leertaste halten und loslassen: Absprung", 22, MATT);
+            Schrift(B / 2 - 536, 922, 930, 38, "Umschalt drücken, wo es in Wellen hinuntergeht: Pumpen", 22, MATT); Schrift(B / 2 - 536, 958, 930, 38, "R zurücksetzen (+2 s) · N Neustart · C Ego-Sicht · G Geist · F2 Regler", 22, MATT);
         }
         void Sterne(float x, float y, int zahl, float g = 30) { for (int i = 0; i < 3; i++) Schrift(x + i * g * 1.15f, y, g * 1.6f, g * 1.4f, "★", (int)g, i < zahl ? GELB : new Color(1, 1, 1, .22f)); }
         void Menue(float B)

@@ -138,9 +138,9 @@ public partial class Motocross
     // ---------- Fenster beim Fahren (F2) ----------
     void ReglerFenster()
     {
-        const float BREIT = 460, ZEILE = 58;
+        const float BREIT = 460, ZEILE = 56; // endet über dem Tacho
         var f = new Rect(Zeichner.B - BREIT - 40, 40, BREIT, 160 + REGLER.Length * ZEILE);
-        Zeichen.Flaeche(f, Zeichen.ERDE.Mit(.94f));
+        Zeichen.Flaeche(f, Zeichen.ERDE); // dicht: Dahinter läuft die Uhr
         Zeichen.Schrift(f.x + 28, f.y + 42, "Physik", 36, Zeichen.PAPIER);
         Zeichner.Text(f.xMax - 28, f.y + 42, "F2 schließt", 22, Zeichen.Matt, Schnitt.Normal, Rand.Rechts);
         for (int i = 0; i < REGLER.Length; i++)
