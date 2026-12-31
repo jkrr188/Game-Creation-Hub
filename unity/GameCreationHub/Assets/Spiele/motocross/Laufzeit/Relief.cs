@@ -31,6 +31,8 @@ public class Relief
         public int kx, kz;
         /// Höhe in Metern, lose Erde 0…1, Feuchte 0…1. Index = z * PUNKTE + x
         public readonly float[] hoehe = new float[PUNKTE * PUNKTE], locker = new float[PUNKTE * PUNKTE], nass = new float[PUNKTE * PUNKTE];
+        /// Bretter und Rundholz auf der Bahn, 0…1. null = keines in dieser Kachel
+        public float[] holz;
         /// Zählt bei jeder Verformung hoch: Das Netz weiß daran, was neu zu zeichnen ist
         public volatile int stand;
         /// Dasselbe je Feld von 4 m, Index = z * 4 + x: So wird nur das Stück neu gezeichnet, über das wirklich ein Rad gerollt ist
@@ -38,6 +40,8 @@ public class Relief
     }
     /// Steht für „gerechnet, aber hier liegt keine Fahrbahn“
     static readonly Feld LEER = new();
+    /// So hoch liegt die Oberkante der Bretter über dem Boden. Die Räder rollen darauf, das Netz der Erde bleibt darunter
+    public const float BRETTER = .035f;
 
     public readonly Strecke T;
     public readonly Rillenplan plan;
@@ -131,11 +135,19 @@ public class Relief
             if (f == null) return 0;
             var h = f.hoehe;
             int c = q * PUNKTE + p;
-            return (h[c] * (1 - u) + h[c + 1] * u) * (1 - v) + (h[c + PUNKTE] * (1 - u) + h[c + PUNKTE + 1] * u) * v;
+            float erde = (h[c] * (1 - u) + h[c + 1] * u) * (1 - v) + (h[c + PUNKTE] * (1 - u) + h[c + PUNKTE + 1] * u) * v;
+            if ((h = f.holz) == null) return erde;
+            return erde + BRETTER * ((h[c] * (1 - u) + h[c + 1] * u) * (1 - v) + (h[c + PUNKTE] * (1 - u) + h[c + PUNKTE + 1] * u) * v);
         }
         return (H(i, j) * (1 - u) + H(i + 1, j) * u) * (1 - v) + (H(i, j + 1) * (1 - u) + H(i + 1, j + 1) * u) * v;
     }
-    float H(int i, int j) { var f = Hole(i >> 7, j >> 7); return f == null ? 0 : f.hoehe[(j & 127) * PUNKTE + (i & 127)]; }
+    float H(int i, int j)
+    {
+        var f = Hole(i >> 7, j >> 7);
+        if (f == null) return 0;
+        int c = (j & 127) * PUNKTE + (i & 127);
+        return f.hoehe[c] + (f.holz == null ? 0 : BRETTER * f.holz[c]);
+    }
     /// Lose Erde 0 (fest gefahren) … 1 (tief und locker). Nächster Messpunkt
     public float Locker(float x, float z) { int i = Mathf.RoundToInt(x / SCHRITT), j = Mathf.RoundToInt(z / SCHRITT); var f = Hole(i >> 7, j >> 7); return f == null ? 0 : f.locker[(j & 127) * PUNKTE + (i & 127)]; }
     /// Feuchte 0 (staubtrocken) … 1 (nass). Nächster Messpunkt
@@ -175,6 +187,7 @@ public class Relief
                 if (kx != fx || kz != fz) { f = Hole(kx, kz); fx = kx; fz = kz; teilAlt = -1; if (f != null && gang == 0) f.stand++; }
                 if (f == null) continue;
                 int c = (j & 127) * PUNKTE + (i & 127), teil = ((j & 127) >> 5) * 4 + ((i & 127) >> 5);
+                if (f.holz != null && f.holz[c] > .05f) continue; // in Bretter gräbt sich kein Reifen
                 if (teil != teilAlt) { f.teil[teil]++; teilAlt = teil; }
                 float u = quer / RAD;
                 if (gang == 0)
@@ -259,6 +272,8 @@ public sealed class Rillenplan
     // Je Punkt: Bahn, halbe Breite, Richtung
     readonly byte[] welche;
     readonly float[] si, co;
+    /// Überstand der Bretter neben der Spur · eine Holzwand beginnt bei diesem Anteil der halben Breite und reicht so weit darüber hinaus
+    public const float UEBER = .40f, WAND_AB = .30f, WAND_UEBER = 1.05f;
     // Je Punkt und Rille: Ort quer, Tiefe, halbe Breite
     readonly float[] ort, tief, weit;
     /// Mitte der Linie, die alle fahren: Dort ist die Erde fest und blank, die Krümel liegen daneben
@@ -267,6 +282,10 @@ public sealed class Rillenplan
     readonly float[] welle, mulde, wallL, wallR, mittel;
     // Je Punkt: Schlaglöcher 0…1, Lage im Wellenzug und wie schnell er weiterläuft (ungleich lange Bremswellen)
     readonly float[] loch, zug, takt;
+    /// Je Punkt: Hier liegt Holz auf der Bahn (0…1). Darunter ist der Boden eben, sonst ragt Erde durch die Bretter
+    readonly float[] brett;
+    /// Je Punkt: Oberkante des Holzes 0 oder 1, und von wo bis wo es quer liegt (Meter, rechts = plus)
+    readonly float[] holzDa, holzVon, holzBis;
     // Je Punkt: halbe Fahrbahn (am Start breiter), Anteil Sandstück 0…1
     readonly float[] halbe, sand;
     /// Welche Streckenpunkte reichen in welche Kachel? Punkte aufsteigend
@@ -288,7 +307,7 @@ public sealed class Rillenplan
         else bahnen.Add(new Bahn { ab = 0, bis = t.N, rund = true, halb = t.W });
         welche = new byte[M]; si = new float[M]; co = new float[M];
         ort = new float[M * R]; tief = new float[M * R]; weit = new float[M * R];
-        welle = new float[M]; mulde = new float[M]; wallL = new float[M]; wallR = new float[M]; mittel = new float[M]; linie = new float[M]; halbe = new float[M]; sand = new float[M]; loch = new float[M]; zug = new float[M]; takt = new float[M];
+        welle = new float[M]; mulde = new float[M]; wallL = new float[M]; wallR = new float[M]; mittel = new float[M]; linie = new float[M]; halbe = new float[M]; sand = new float[M]; loch = new float[M]; brett = new float[M]; holzDa = new float[M]; holzVon = new float[M]; holzBis = new float[M]; zug = new float[M]; takt = new float[M];
         for (int i = 0; i < M; i++) halbe[i] = t.HalbBei(i);
         for (int i = 0; i < M; i++) { si[i] = Mathf.Sin(t.pts[i].yaw); co[i] = Mathf.Cos(t.pts[i].yaw); }
         Parallel.For(0, bahnen.Count, b => Lege(b));
@@ -343,11 +362,33 @@ public sealed class Rillenplan
                 if (f.holz) { Trage(hart, 0, f.rampe, 1); Trage(holz, 0, f.rampe, 1); }
                 Trage(land, f.rampe + f.luecke + .15f * f.hang, f.rampe + f.luecke + f.hang * .95f, 1);
             }
-            else { if (f.Bretter) Trage(holz, 0, f.ende - f.s, 1); Trage(f.art == "sand" ? sandW : hart, 0, f.ende - f.s, f.art == "sand" ? .55f : f.Hart || f.Bretter ? 1 : .45f); }
+            if (f.holz || f.Bretter)
+            {   // Eine Holzwand liegt nur außen in der Kurve, alles andere über die ganze Breite (Editor/MotocrossHolz.cs)
+                int lang = Mathf.CeilToInt((f.art == "sprung" ? f.rampe : f.ende - f.s) / DS) + 3;
+                for (int k = Mathf.Max(b.ab, s0 - 3); k < Mathf.Min(b.bis, s0 + lang); k++)
+                {
+                    float halb = halbe[k];
+                    holzVon[k] = f.art != "wand" ? -halb - UEBER : f.seite < 0 ? halb * WAND_AB : -halb - WAND_UEBER;
+                    holzBis[k] = f.art != "wand" ? halb + UEBER : f.seite < 0 ? halb + WAND_UEBER : -halb * WAND_AB;
+                }
+            }
+            if (f.art != "sprung") { if (f.Bretter) Trage(holz, 0, f.ende - f.s, 1); Trage(f.art == "sand" ? sandW : hart, 0, f.ende - f.s, f.art == "sand" ? .55f : f.Hart || f.Bretter ? 1 : .45f); }
         }
         var sprungW = Glatt(sprung, 7, b.rund); zug0 = Glatt(Glatt(zug0, 9, b.rund), 7, b.rund); // die Rillen sortieren sich schon vor der Rampe, sonst hätten sie dort einen Knick
         sandW = Glatt(sandW, 5, b.rund); for (int i = 0; i < n; i++) sand[b.ab + i] = Mathf.Max(sandW[i], b.trail ? 0 : .15f * Mathf.Abs(kurve[i])); // Sandstück: tief und locker. In Kurven liegt lose Erde zwischen den Rillen
-        var landW = Glatt(land, 5, b.rund); hart = Glatt(hart, 3, b.rund); holz = Glatt(holz, 3, b.rund); // auf Brettern gibt es keine Rillen
+        var landW = Glatt(land, 5, b.rund); hart = Glatt(hart, 3, b.rund); var holzRoh = holz; holz = Glatt(holz, 3, b.rund); // auf Brettern gibt es keine Rillen
+        for (int i = 0; i < n; i++)
+        {   // einen Meter vor und hinter dem Holz schon eben, danach läuft das Relief aus
+            float nah = 0;
+            for (int k = -2; k <= 2; k++) nah = Mathf.Max(nah, holzRoh[b.rund ? (i + k + n) % n : Mathf.Clamp(i + k, 0, n - 1)]);
+            brett[b.ab + i] = nah;
+            holzDa[b.ab + i] = holzRoh[i];
+        }
+        for (int mal = 0; mal < 2; mal++)
+        {
+            var weich = Glatt(brett[b.ab..b.bis], 2, b.rund);
+            for (int i = 0; i < n; i++) brett[b.ab + i] = Mathf.Max(holzRoh[i], weich[i]);
+        }
         var q = new float[n]; var d = new float[n]; var w = new float[n]; var links = new float[n]; var fest = new float[n];
         for (int r = 0; r < R; r++)
         {
@@ -537,7 +578,7 @@ public sealed class Rillenplan
         int tx = (kx & 1) * P, tz = (kz & 1) * P; // die Tafel ist zwei Kacheln breit
         for (int j = 0; j < P; j++) for (int i = 0; i < P; i++)
         {
-            float x = X0 + i * S, z = Z0 + j * S, sw = 0, sh = 0, sandig = 0, sl = 0, sn = 0, voll = 0, wallSumme = 0, innenMax = 0, lochSumme = 0; int k = (j + tz) * TAFEL + i + tx; float kn = korn[k], wr = wirr[k];
+            float x = X0 + i * S, z = Z0 + j * S, sw = 0, sh = 0, sandig = 0, sl = 0, sn = 0, voll = 0, wallSumme = 0, innenMax = 0, lochSumme = 0, eben = 0, brettAuf = 0; int k = (j + tz) * TAFEL + i + tx; float kn = korn[k], wr = wirr[k];
             for (int l = 0; l < L; l++)
             {
                 int n = naechster[(l * ZELLEN + j / ZELLE) * ZELLEN + i / ZELLE]; ref readonly var p = ref pts[n]; float dx = x - p.x, dz = z - p.z, laengs = (dx * si[n] + dz * co[n]) / DS;
@@ -557,6 +598,12 @@ public sealed class Rillenplan
                 // Wall aus loser Erde: zur Bahn hin steil, nach außen flach
                 float wh = quer < 0 ? wallL[a] : wallR[a], mitteW = (b.trail ? -.15f : .15f) + kn * (b.trail ? .12f : .42f), u = (m - mitteW) / (m < mitteW ? .75f : 1.5f); float wall = u <= -1 || u >= 1 ? 0 : (1 - u * u) * (1 - u * u);
                 wallSumme = Mathf.Max(wallSumme, wall * wh); innenMax = Mathf.Max(innenMax, 1 - Weich(-1.2f, -.1f, m));
+                if (brett[a] > 0 && holzBis[a] > holzVon[a])
+                {
+                    float vorbei = Mathf.Max(holzVon[a] - quer, quer - holzBis[a]);
+                    eben = Mathf.Max(eben, brett[a] * (1 - Weich(.1f, .9f, vorbei)));
+                    brettAuf = Mathf.Max(brettAuf, Mathf.Lerp(holzDa[a], holzDa[e], t) * (1 - Weich(0, .15f, vorbei)));
+                }
                 sw += w; sh += w * h * (1 - rand * .85f); float blank = (quer - linie[a]) / (b.trail ? .55f : 1.35f); blank = blank * blank; blank = blank < 1 ? (1 - blank) * (1 - blank) : 0;
                 // Längs verwischt: Jeder Reifen zieht die Erde ein Stück mit. Aus der Ferne liest man daran die Fahrtrichtung
                 float bahnweg = (a + t) * .13f; int reihe = (int)bahnweg, spalte = Mathf.FloorToInt((quer + .10f * wr) * 8) & TAFEL - 1; bahnweg -= reihe;
@@ -573,8 +620,9 @@ public sealed class Rillenplan
             float hoehe = sh / teiler + wallSumme * (1 - innenMax) + (buckel[k] * .55f + loecher[k] * lochSumme + wr * .022f * art.loecher * (.25f + locker) + klumpen[k] * art.klumpen * locker * locker * 1.9f) * saum;
             // Feucht ist der Rillengrund nur stellenweise: dort, wo ohnehin Wasser steht. Sonst dunkler, matter Lehm
             float pfuetze = Weich(.12f, .42f, fl + .22f * kn);
-            f.hoehe[c] = Mathf.Clamp(hoehe * (voll < .5f ? voll * 2 : 1), Relief.TIEF, Relief.HOCH);
-            f.locker[c] = locker * saum;
+            f.hoehe[c] = Mathf.Clamp(hoehe * (1 - eben) * (voll < .5f ? voll * 2 : 1), Relief.TIEF, Relief.HOCH);
+            f.locker[c] = locker * saum * (1 - eben);
+            if (brettAuf > 0) (f.holz ??= new float[P * P])[c] = brettAuf;
             f.nass[c] = Mathf.Clamp01(grundNass + sn / teiler * (sn > 0 ? .30f + .70f * pfuetze : 1) + fl * art.flecken);
         }
         return etwas ? f : null;

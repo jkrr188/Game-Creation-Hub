@@ -15,7 +15,7 @@ public static class Strecken
         new() { id = "wald", name = "Waldkessel", ort = "Nebelmorgen", text = "Enduro-Cross: Stämme, Wurzeln und Steine unter hohen Fichten im Dunst.", szene = ORDNER + "Waldkessel.unity" },
     };
     /// Der Freeride-Park steht nicht in Alle: Dort gibt es keine Runden und keine Gegner, also auch keine Events
-    public static readonly StreckenInfo Park = new() { id = "freeride", name = "Freeride", ort = "Bikepark", text = "Ein Berg, 26 Lines, acht Enduro-Trails und drei Event-Tore.", szene = ORDNER + "Freeride.unity" };
+    public static readonly StreckenInfo Park = new() { id = "freeride", name = "Freeride", ort = "Bikepark", text = "Ein Berg, 26 Lines, acht Enduro-Trails und fünf Event-Tore.", szene = ORDNER + "Freeride.unity" };
     /// Alles, was eine eigene Szene hat
     public static readonly StreckenInfo[] Szenen = Alle.Append(Park).ToArray();
     /// Kennung der Strecke, die gerade geladen ist

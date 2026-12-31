@@ -25,6 +25,7 @@ static class Los
         yield return ("Texte", .1f, Texte);
         foreach (var info in Strecken.Alle) yield return ("Bahn " + info.id, 1, () => { var T = Bahn(info.id); Zeiten(T); BahnFrei(T); Fotos(T); });
         yield return ("Bahn freeride", 7.5f, () => { var T = new Strecke("freeride"); BahnFrei(T); Fotos(T); });
+        yield return ("Park-Events", 9, () => Parktest.Alles(Pruef));
         yield return ("Rennmodus", 1, () => Rennmodus(Bahn("heide")));
         yield return ("Ko", .4f, () => Ko(Bahn("heide")));
         yield return ("Sturm", .4f, () => Sturm(Bahn("heide")));
@@ -100,8 +101,8 @@ static class Los
         {
             zahl++;
             if (Sichtfeld.Steckt(T, plan.alle, von)) { schlecht.Add($"{titel} steckt im Bewuchs bei {von.x:0}/{von.z:0}"); return; }
-            if (titel is not ("Überblick" or "Hütte" or "Brecheranlage")) return;
             float zu = Sichtfeld.Verdeckt(T, plan.alle, von, auf);
+            if (titel is "Gipfel" or "Quarterpipe-Mulde") return; // sie schauen über eine Kuppe, das Ziel selbst liegt dahinter
             if (zu > Sichtfeld.ERLAUBT) schlecht.Add($"{titel} zu {zu * 100:0} % verdeckt");
         }
         if (T.frei) MotocrossFotos.Park(T, P, _ => { }); else MotocrossFotos.Rennen(T, plan, P);

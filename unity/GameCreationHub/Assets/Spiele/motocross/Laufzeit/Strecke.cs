@@ -455,7 +455,7 @@ public class Strecke
             "stamm" => Streckenplan.Staemme(name, 4, Stueck(5, 3), 5),
             "steine" => Streckenplan.Steine(name, 4, Mathf.Min(platz, 12)),
             "sand" => Streckenplan.Sand(name, 4, Mathf.Min(platz, 16), .26f),
-            "huegel" => Streckenplan.Wellen(name, 4, Stueck(6, 3), 6, .75f),
+            "huegel" => Streckenplan.Wellen(name, 4, Stueck(7, 3), 7, .6f),
             "stufen" => new Hindernis { art = "stufen", name = name, n = Stueck(trail ? 4.5f : 6, 3), welle = trail ? 4.5f : 6, h = trail ? .38f : .42f, schluck = .15f },
             "schraeg" => new Hindernis { art = "schraeg", name = name, n = Stueck(1, 14), welle = 1, h = trail ? .36f : .30f, schluck = 0, seite = nr % 2 == 0 ? 1 : -1 },
             "knueppel" => new Hindernis { art = "knueppel", name = name, n = Stueck(1, 14), welle = 1, h = .10f, schluck = 0 },
@@ -500,8 +500,8 @@ public class Strecke
     }
     static Hindernis Wellen(Linie l, float s, float platz, int nr)
     {
-        float lang = l.stil == 'N' ? 9 : 11, rest = l.stil == 'N' ? 5 : 13; int n = Mathf.Min(l.stil == 'N' ? 4 : 5, (int)((platz - rest) / lang)); // hinter der letzten Welle Platz zum Landen vor der Kurve
-        return new Hindernis { art = "wellen", name = $"{l.name} {nr + 1}", n = n, welle = lang, h = l.stil == 'N' ? .7f : .75f, schluck = .12f, s = s, ende = s + n * lang };
+        float lang = l.stil == 'N' ? 9 : 11, rest = l.stil == 'N' ? 11 : 13; int n = Mathf.Min(l.stil == 'N' ? 4 : 5, (int)((platz - rest) / lang)); // hinter der letzten Welle Platz zum Landen vor der Kurve
+        return new Hindernis { art = "wellen", name = $"{l.name} {nr + 1}", n = n, welle = lang, h = l.stil == 'N' ? .55f : .75f, schluck = .12f, s = s, ende = s + n * lang };
     }
     /// Der größte Sprung, der ab s auf die Gerade passt. max trägt kurz das Tempo nach der Landung zurück
     Hindernis Springt(Linie l, float s, float v, float platz, int nr, Func<float, float> hoch, float[] cap, int hier)
