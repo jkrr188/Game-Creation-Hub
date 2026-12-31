@@ -35,7 +35,7 @@ public class Fahrer : MonoBehaviour
     /// Ego-Hand: Bremshebel (innen, außen) am Lenker, von dort zum vorderen Fingergelenk bei gezogenem Hebel, so weit hebt der Finger locker ab, Krümmung der Fingerspitze in Grad
     static readonly Vector3 HEBEL_INNEN = new(.238f, 1.150f, .292f), HEBEL_AUSSEN = new(.379f, 1.146f, .284f), HEBEL_AUF = new(0, .0115f, .012f), HEBEL_LOCKER = new(0, .007f, .001f);
     public const float UNTERARM_EGO = 1.24f; // mit der Weite der Helmkamera reicht der Unterarm sonst nicht bis zum Bildrand
-    const float AERMEL_LANG = 2.6f, KUPPE = 14, KUPPE_ZUG = 34;
+    const float AERMEL_LANG = 2.6f, AERMEL_ENDE = -.32f, KUPPE = 14, KUPPE_ZUG = 34;
     /// Ärmel im Fahrtwind: Ausschlag in Metern bei hohem Tempo, Schläge je Sekunde
     const float FLATTERN = .0055f, FLATTERTAKT = 9;
     /// Knie als Feder: wie viel vom Schlag des Motorrads der Körper verschläft, wie schnell und wie stark gedämpft er zurückkommt
@@ -326,8 +326,12 @@ public class Fahrer : MonoBehaviour
         }
         if (ego)
         {   // der Ärmel läuft über die Schulter hinaus unter dem Bildrand weiter, nie ist sein Ende zu sehen. Der Ellbogen bleibt, wo er ist
-            g.oben.localPosition = g.knick + (g.oben.localPosition - g.knick) * AERMEL_LANG;
-            g.oben.localScale = new(1, g.oben.localScale.y * AERMEL_LANG, 1);
+            // Hängt der Ellbogen tief (Whip), zeigt der Oberarm nach oben: Dann endet er unter den Augen, sonst ragt er groß ins Bild
+            var kopf = Quaternion.Inverse(Quaternion.Euler(egoW.x)); var auge = Helmsicht.AUGE + Helmsicht.Versatz(koennen.x.x, koennen.x.y, -egoW.x.z * Mathf.Deg2Rad / (1 - Helmsicht.ROLL));
+            float Hoch(Vector3 q) => (kopf * (h.ort + h.R * q - auge)).y;
+            float elle = Hoch(g.knick), steigt = Hoch(g.oben.localPosition) - elle, lang = steigt > .01f ? Mathf.Clamp((AERMEL_ENDE - elle) / steigt, 1, AERMEL_LANG) : AERMEL_LANG;
+            g.oben.localPosition = g.knick + (g.oben.localPosition - g.knick) * lang;
+            g.oben.localScale = new(1, g.oben.localScale.y * lang, 1);
         }
         Halte(g, Lok(gr), inv * Quaternion.LookRotation(-hinten, rauf));
         Finger(g, l, h, dt);

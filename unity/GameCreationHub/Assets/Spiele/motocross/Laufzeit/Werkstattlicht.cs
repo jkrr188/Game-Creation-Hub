@@ -4,7 +4,7 @@ using UnityEngine.Rendering.HighDefinition;
 
 namespace Mx
 {
-    /// Licht für Hauptmenü und Werkstatt wie bei einer Produktaufnahme: eine große warme Fläche schräg von vorn führt, eine schwache hellt Motor und Rahmen auf, zwei schmale Leisten
+    /// Licht für Hauptmenü und Werkstatt wie bei einer Produktaufnahme: eine große warme Fläche schräg von oben führt, eine schwache hellt Motor und Rahmen auf, zwei schmale Leisten
     /// zeichnen von hinten eine helle Kante um Lack, Metall und Fahrer. Die Flächen spiegeln sich im Lack als lange Streifen.
     /// Es dreht mit der Kamera mit, deshalb stimmt es in jeder Ansicht. Beim Fahren ist es ganz aus und kostet nichts, im Menü vier Lichter, eines davon mit Schatten
     public class Werkstattlicht
@@ -15,7 +15,7 @@ namespace Mx
         struct Leuchte { public string name; public float winkel, ab, hoch, breit, lang, staerke; public Color farbe; }
         static readonly Leuchte[] LEUCHTEN =
         {
-            new() { name = "Führung", winkel = -32, ab = 3.6f, hoch = 1.75f, breit = 2.4f, lang = 1.5f, staerke = .85f, farbe = new(1, .76f, .50f) },
+            new() { name = "Führung", winkel = -32, ab = 2.3f, hoch = 3.5f, breit = 2, lang = 1.3f, staerke = 1, farbe = new(1, .80f, .58f) }, // hängt hoch: Der Schatten liegt unter dem Bike, sonst scheint es zu schweben
             new() { name = "Aufheller", winkel = 40, ab = 3.4f, hoch = .95f, breit = 1.8f, lang = 1, staerke = .30f, farbe = new(1, .93f, .84f) }, // holt Motor und Rahmen aus dem Schwarz
             new() { name = "Kante", winkel = 156, ab = 2.9f, hoch = 1.9f, breit = .45f, lang = 2.2f, staerke = .55f, farbe = new(1, .95f, .88f) },
             new() { name = "Gegenkante", winkel = -150, ab = 3.1f, hoch = 1.7f, breit = .35f, lang = 2, staerke = .30f, farbe = new(.78f, .88f, 1) },
@@ -24,6 +24,7 @@ namespace Mx
         const float MITTE = .75f, REICHT = 9, FOLGT = 2.2f;
 
         GameObject wurzel;
+        Light strahler;
         float winkel;
 
         /// ort = Bike am Boden. Muss auch mit an = false gerufen werden, damit es ausgeht
@@ -67,9 +68,24 @@ namespace Mx
                 l.color = q.farbe.gamma;
                 l.areaSize = new Vector2(q.breit, q.lang);
                 l.range = REICHT;
-                // Nur das Führungslicht wirft Schatten: Ohne scheint das Bike über dem Boden zu schweben
-                l.shadows = q.name == "Führung" ? LightShadows.Soft : LightShadows.None;
-                if (l.shadows != LightShadows.None) { hd.SetShadowResolutionOverride(true); hd.SetShadowResolution(1024); }
+                l.shadows = LightShadows.None;
+                if (q.name != "Führung") continue;
+                // Flächenlichter werfen hier keinen sichtbaren Schatten, dann scheint das Bike zu schweben: Die Fläche macht nur den Glanz, das Licht samt Schatten kommt aus einem Strahler an derselben Stelle
+                hd.affectDiffuse = false;
+                var s = new GameObject("Strahler");
+                s.transform.SetParent(o.transform, false);
+                var sd = s.AddHDLight(LightType.Spot);
+                sd.affectsVolumetric = false;
+                sd.affectSpecular = false;
+                sd.SetShadowResolutionOverride(true);
+                sd.SetShadowResolution(1024);
+                strahler = s.GetComponent<Light>();
+                strahler.useColorTemperature = false;
+                strahler.color = q.farbe.gamma;
+                strahler.spotAngle = 95;
+                strahler.innerSpotAngle = 40;
+                strahler.range = REICHT;
+                strahler.shadows = LightShadows.Soft;
             }
         }
 
@@ -86,6 +102,9 @@ namespace Mx
                 float weit = q.ab * q.ab + (q.hoch - MITTE) * (q.hoch - MITTE);
                 l.lightUnit = LightUnit.Nits; // Beleuchtung am Bike × Abstand² ÷ Fläche
                 l.intensity = q.staerke * lux * weit / (q.breit * q.lang);
+                if (q.name != "Führung") continue;
+                strahler.lightUnit = LightUnit.Candela;
+                strahler.intensity = q.staerke * lux * weit;
             }
         }
     }
