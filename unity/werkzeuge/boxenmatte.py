@@ -84,4 +84,6 @@ n = np.dstack([gx, gy, np.ones_like(h)]); n /= np.linalg.norm(n, axis=2, keepdim
 Image.fromarray(((n * .5 + .5) * 255).round().astype('uint8')).save(ZIEL / 'boxenmatte_normal.png', optimize=True)
 glatt = np.clip((.40 + .10 * np.clip(hoch / 1.6, 0, 1) - .12 * mittel) * (1 - erde) + .12 * erde, 0, 1) * (.35 + .65 * frei)
 ao = np.clip(1 - .35 * tief * innen * (1 - feld), 0, 1) * frei
-Image.fromarray((np.dstack([np.zeros_like(h), ao, np.ones_like(h) * .5, glatt]) * 255).astype('uint8')).save(ZIEL / 'boxenmatte_maske.png', optimize=True)
+# Gummi ist so dunkel, dass man fast nur seinen Glanz sieht. Schwarz und „Metall“ zusammen spiegeln nichts: So wird es im Kontaktschatten wirklich dunkel
+metall = stufe(.25, .75, schatten)
+Image.fromarray((np.dstack([metall, ao, np.ones_like(h) * .5, glatt]) * 255).astype('uint8')).save(ZIEL / 'boxenmatte_maske.png', optimize=True)
