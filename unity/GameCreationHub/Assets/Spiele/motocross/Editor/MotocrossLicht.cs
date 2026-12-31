@@ -46,27 +46,28 @@ public static class MotocrossLicht
         schatten = 210, stufen = new(11, 34, 90), wolken = .55f,
     };
     /// Roter Lehm unter tiefblauem Himmel: hartes Licht quer zu den langen Geraden.
-    /// Der Himmel stand mit 84 % Helligkeit im Bild, weil die Belichtung sich nach dem dunklen Boden richtet; bei .55 bleiben gut 60 % und sein Blau. tiefen: Blau in den Schatten auf 87 % (linear), dort lag es über Grün
+    /// Der Himmel stand mit 84 % Helligkeit im Bild, weil die Belichtung sich nach dem dunklen Boden richtet; bei .7 bleiben rund 76 % und mehr Blau, bei .55 rund 70 %. tiefen: Blau in den Schatten auf 90 % (linear), dort lag es über Grün
     static readonly Ort GRUBE = new()
     {
         himmel = "rep:vormittag_klar", hoch = 26, richtung = 290, lux = 68000, blau = 12500, sonne = new(1, .90f, .76f), boden = new(.30f, .13f, .07f),
-        himmelsblick = .55f, tiefen = new(1.01f, 1, .935f), sicht = 9000, dunst = new(1, .98f, .95f), strahlen = 0, hell = new(10.6f, 14.5f), korrektur = .85f, waerme = 3, farbstich = -6, kontrast = 28, saettigung = -10, ausgleich = .25f, lichter = true,
+        himmelsblick = .7f, tiefen = new(1, 1, .955f), sicht = 9000, dunst = new(1, .98f, .95f), strahlen = 0, hell = new(10.6f, 14.5f), korrektur = .85f, waerme = 3, farbstich = -6, kontrast = 28, saettigung = -10, ausgleich = .25f, lichter = true,
         schatten = 200, stufen = new(11, 34, 90), wolken = .45f,
     };
     /// Klarer Morgen im Bergwald: Die Sonne kommt schräg durch die Stämme, der Frühdunst zeigt ihre Bahnen
     static readonly Ort WALD = new()
     {
-        himmel = "rep:abend_schleier", hoch = 27, richtung = 135, lux = 44000, blau = 6800, sonne = new(1, .87f, .68f), boden = new(.07f, .07f, .04f),
-        himmelsblick = .65f, glanz = 1, sicht = 520, dunsthoehe = 260, dunst = new(1, 1, 1), hell = new(8.6f, 13.6f), korrektur = .95f, waerme = 0, kontrast = 6, saettigung = -10, ausgleich = .25f, film = true, lichter = true, buendel = .55f, streuung = .6f,
+        himmel = "rep:abend_schleier", hoch = 27, richtung = 135, lux = 46000, blau = 6800, sonne = new(1, .87f, .68f), boden = new(.07f, .07f, .04f),
+        himmelsblick = .8f, glanz = 1, sicht = 490, dunsthoehe = 260, dunst = new(1, 1, 1), hell = new(8.6f, 13.5f), korrektur = 1, waerme = 0, kontrast = 6, saettigung = -10, ausgleich = .25f, film = true, lichter = true, buendel = .57f, streuung = .68f,
         schatten = 110, stufen = new(10, 28, 60), wolken = 0, spiegel = true,
     };
     /// Früher Nachmittag am Berg: warme Sonne, Quellwolken, deren Schatten über die Hänge ziehen.
-    /// Vorher stand sie mit 48 Grad so hoch, dass Rillen und Hänge keine Schattenseite hatten, der Himmel hellte auf ein Viertel der Sonne auf (3,7 : 1, jetzt 4,2 : 1 und schräger),
-    /// und die neutrale Kurve hob die Tiefen (4 % Licht = 17 % im Bild, mit ACES 8 %): zusammen das flache, milchige Bild
+    /// Vorher stand sie mit 48 Grad so hoch, dass Rillen und Hänge keine Schattenseite hatten, der Himmel hellte auf ein Viertel der Sonne auf,
+    /// und die neutrale Kurve hob die Tiefen (4 % Licht = 17 % im Bild): zusammen das flache, milchige Bild.
+    /// Bewusst nur ein halber Schritt: Auf die Bilder mx-neu5 gerechnet fallen die dunkelsten 5 % von .15 auf .10, die Mitte bleibt (.48 auf .46). Dunkler: kontrast 12, blau 13500
     static readonly Ort PARK = new()
     {
-        himmel = "rep:mittag_wolken", hoch = 40, richtung = 215, lux = 88000, blau = 13500, sonne = new(1, .90f, .74f), boden = new(.12f, .13f, .06f),
-        sicht = 10500, dunst = new(.98f, .99f, 1), strahlen = 420, hell = new(10.8f, 15.0f), korrektur = 1, waerme = 4, kontrast = 16, saettigung = -4, ausgleich = .1f, film = true, lichter = true, aufhellung = 1.3f, buendel = .62f, streuung = .8f,
+        himmel = "rep:mittag_wolken", hoch = 44, richtung = 215, lux = 90000, blau = 17000, sonne = new(1, .925f, .81f), boden = new(.12f, .13f, .06f),
+        sicht = 8500, dunst = new(.98f, .99f, 1), strahlen = 300, hell = new(11, 15.1f), korrektur = 1.15f, waerme = 3, kontrast = 4, saettigung = -5, ausgleich = .1f, film = true, lichter = true, aufhellung = 1.35f, buendel = .67f, streuung = .95f,
         schatten = 220, stufen = new(11, 36, 95), wolken = .6f,
     };
     static Ort L => Strecken.Aktiv switch { "grube" => GRUBE, "wald" => WALD, "freeride" => PARK, _ => HEIDE };

@@ -33,7 +33,7 @@ public static class MotocrossBoden
         // Rote Grube: heller, trockener, eisenroter Lehm
         "grube" => new() { fest = "#9C6C52", lose = "#875A45", nass = "#643C2C", schutt = "#A08470", glattFest = .30f, glattLose = .28f, nassAb = .04f, nassBis = .42f },
         // Waldkessel: dunkler, satt brauner Waldboden. Er liegt fast nur im Schatten, dort färbt ihn der Himmel blau: deshalb wärmer und matter, als er in der Sonne sein müsste
-        "wald" => new() { fest = "#624A36", lose = "#503A29", nass = "#372719", schutt = "#62523F", glattFest = .24f, glattLose = .17f, nassAb = .04f, nassBis = .36f },
+        "wald" => new() { fest = "#624A36", lose = "#503A29", nass = "#372719", schutt = "#62523F", glattFest = .27f, glattLose = .19f, nassAb = .04f, nassBis = .40f },
         "freeride" => new() { fest = "#755C44", lose = "#644C37", nass = "#544030", schutt = "#85745F", glattFest = .32f, glattLose = .28f, nassAb = .06f, nassBis = .52f },
         // Waldheide: warmer brauner Lehm, frisch gewässert
         _ => new() { fest = "#7C634B", lose = "#67503B", nass = "#46352A", schutt = "#7C7264", glattFest = .34f, glattLose = .28f, nassAb = .06f, nassBis = .54f },
