@@ -63,10 +63,11 @@ public static class MotocrossGras
         return (bild.Contains("kiefer") ? new Color(.76f, .80f, 1.05f) : bild.Contains("_farbe") ? new Color(.74f, .71f, .98f) : new Color(.86f, .76f, 1.22f)).gamma; // linear gerechnet, Unity rechnet Materialfarben selbst um: ohne .gamma wurden nahe Fichten blauschwarz
     }
     /// Kopie eines fertigen Lit-Materials für Motocross/Pflanze. HDRP prüft nur seine eigenen Shader, deshalb erst als Lit fertig machen, dann wechseln
-    public static Material Windig(Material alt, string art = null)
+    /// matt = ohne Durchlicht: Dürres Gras in der Grube leuchtete gegen die Sonne gelbgrün, die Sträucher daneben haben auch keins
+    public static Material Windig(Material alt, string art = null, bool matt = false)
     {
-        if (!Geht || !alt || alt.shader.name != "HDRP/Lit") return alt; string name = alt.name + (art == null ? "_wind" : "_" + art.ToLowerInvariant()); if (Stoffe.Gibt(name)) return Stoffe.Hol(name);
-        var m = Stoffe.Neu(name, "HDRP/Lit"); m.CopyPropertiesFromMaterial(alt); m.SetFloat("_SupportDecals", 0); if (Nadelton(alt) is { } nadel) { m.SetColor("_BaseColor", nadel); m.SetFloat("_TransmissionEnable", 0); m.SetFloat("_MaterialID", 1); } if (art == "MX_GRAS") m.SetFloat("_TransmissionMask", DURCHLICHT); Stoffe.Fertig(m); m.enableInstancing = true;
+        if (!Geht || !alt || alt.shader.name != "HDRP/Lit") return alt; string name = alt.name + (art == null ? "_wind" : "_" + art.ToLowerInvariant()) + (matt ? "_matt" : ""); if (Stoffe.Gibt(name)) return Stoffe.Hol(name);
+        var m = Stoffe.Neu(name, "HDRP/Lit"); m.CopyPropertiesFromMaterial(alt); m.SetFloat("_SupportDecals", 0); if (Nadelton(alt) is { } nadel) { m.SetColor("_BaseColor", nadel); m.SetFloat("_TransmissionEnable", 0); m.SetFloat("_MaterialID", 1); } if (art == "MX_GRAS") m.SetFloat("_TransmissionMask", DURCHLICHT); if (matt) { m.SetFloat("_TransmissionEnable", 0); m.SetFloat("_MaterialID", 1); } Stoffe.Fertig(m); m.enableInstancing = true;
         var schluessel = m.shaderKeywords; int reihe = m.renderQueue; string marke = m.GetTag("RenderType", false); m.shader = Shader.Find("Motocross/Pflanze"); m.shaderKeywords = art == null ? schluessel : schluessel.Append(art).ToArray(); m.renderQueue = reihe; if (marke != "") m.SetOverrideTag("RenderType", marke);
         EditorUtility.SetDirty(m); return m;
     }
@@ -90,12 +91,12 @@ public static class MotocrossGras
         for (int i = 0; i < o.v.Length; i++) { o.v[i] = m.MultiplyPoint3x4(o.v[i]); o.n[i] = nm.MultiplyVector(o.n[i]).normalized; var t = m.MultiplyVector(o.t[i]).normalized; o.t[i] = new(t.x, t.y, t.z, o.t[i].w); } return o;
     }
     /// Karten neigen sich nach außen wie ein echtes Büschel. Senkrecht sah man sie von oben und an Hängen nur auf der Kante: grüne Balken und Kreuze auf dem Boden
-    static Teil Gespreizt(Teil q)
+    static Teil Gespreizt(Teil q, float weit = .65f)
     {
         var v = (Vector3[])q.v.Clone(); var fertig = new bool[v.Length]; for (int i = 0; i + 2 < q.d.Length; i += 3)
         {
             var n = Vector3.Cross(q.v[q.d[i + 1]] - q.v[q.d[i]], q.v[q.d[i + 2]] - q.v[q.d[i]]); n.y = 0; if (n.sqrMagnitude < 1e-12f) continue; n.Normalize();
-            for (int k = 0; k < 3; k++) { int e = q.d[i + k]; if (fertig[e]) continue; fertig[e] = true; v[e] += n * (Mathf.Max(0, v[e].y) * .65f); }
+            for (int k = 0; k < 3; k++) { int e = q.d[i + k]; if (fertig[e]) continue; fertig[e] = true; v[e] += n * (Mathf.Max(0, v[e].y) * weit); }
         }
         return new Teil { v = v, n = q.n, t = q.t, u = q.u, d = q.d, m = q.m };
     }
@@ -126,17 +127,18 @@ public static class MotocrossGras
     static float Grenze(float bis, float z) => bis >= WEIT ? WEIT * 10 : bis * (.80f + .40f * z);
     const float STREUT = 1.2f;
 
-    static IEnumerable<Gras.Schicht> Schichten(Sorte s, int saat)
+    static IEnumerable<Gras.Schicht> Schichten(Sorte s, int saat, bool matt)
     {
         var formen = HubSzenenBau.Sorten(s.rep, 60, -1, false, s.ton, GLANZ).Select(o => o.GetComponent<LODGroup>().GetLODs().Select(l => Lies((MeshRenderer)l.renderers[0], o.transform)).ToArray()).ToArray(); int art = (int)s.art; float marke = s.flor ? .3f : art;
         if (s.art is Graskarte.Art.Kurz or Graskarte.Art.Hoch or Graskarte.Art.Trocken) foreach (var f in formen) if (f.Length > 2) f[2] = Gespreizt(f[2]);
+        if (s.art is Graskarte.Art.Farn or Graskarte.Art.Kraut) foreach (var f in formen) if (f.Length > 3) f[3] = Gespreizt(f[3], s.art == Graskarte.Art.Farn ? .5f : .25f); // drei senkrechte Karten waren von oben ein Stern aus Strichen
         Teil Von(int form, int stufe) => formen[form][Mathf.Min(stufe, formen[form].Length - 1)];
         IEnumerable<Gras.Schicht> Fertig(Dictionary<Material, Sammler> je, string name, float kante, float von, float bis, bool schatten)
         {
             int nr = 0; foreach (var (m, o) in je)
             {
                 if (o.d.Count == 0) continue; var z = new Mesh { name = $"Gras {name} {nr++}", indexFormat = o.v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; z.SetVertices(o.v); z.SetNormals(o.n); z.SetTangents(o.t); z.SetUVs(0, o.u); z.SetUVs(1, o.wurzel); z.SetUVs(2, o.wer); z.SetUVs(3, o.weit); z.SetTriangles(o.d, 0);
-                z.bounds = new Bounds(Vector3.zero, new(kante + 2, 40, kante + 2)); z.RecalculateUVDistributionMetrics(); yield return new Gras.Schicht { stoff = Windig(m, "MX_GRAS"), netz = MotocrossBau.Lege(z), art = art, kante = kante, von = von, bis = bis, schatten = schatten };
+                z.bounds = new Bounds(Vector3.zero, new(kante + 2, 40, kante + 2)); z.RecalculateUVDistributionMetrics(); yield return new Gras.Schicht { stoff = Windig(m, "MX_GRAS", matt), netz = MotocrossBau.Lege(z), art = art, kante = kante, von = von, bis = bis, schatten = schatten };
             }
         }
         float vorher = 0; for (int k = 0; k < s.stufen.Length; k++)
@@ -236,7 +238,7 @@ public static class MotocrossGras
         // Die Ferne läuft in die Farbe der ersten Bodenschicht (Wiese, Moos), der Staub hat die der zweiten (lose Erde)
         if (grund is { Length: > 1 }) { g.fern = Mittel(grund[0]); g.staub = Mittel(grund[1]); g.staub.a = T.vorlage.kern is Waldkern ? .75f : .65f; } else if (T.vorlage.kern is Grubenkern) { g.staub = new(.42f, .19f, .10f, .75f); g.fern = AssetDatabase.LoadAssetAtPath<TerrainLayer>(MotocrossBau.Aus + "/grund.terrainlayer") is { } roter ? FernTrocken(Mittel(roter)) : new(.12f, .07f, .05f); }
         g.fern.a = T.frei ? 1 : T.vorlage.kern is Grubenkern ? 0 : T.vorlage.kern is Waldkern ? .3f : .45f; // wie weit das kurze Gras auch nah zur Bodenfarbe hin läuft: ganz auf der Parkwiese, halb auf der Heide
-        int alle = 0; foreach (byte w in g.waechst) alle |= w; g.schichten = (T.frei ? PARKWIESE.Concat(SORTEN.Skip(1)) : SORTEN).Where(s => (alle >> (int)s.art & 1) != 0).SelectMany((s, i) => Schichten(s, 900 + i * 100)).Concat(T.vorlage.kern is Grubenkern ? Trocken() : (alle >> (int)Graskarte.Art.Streu) != 0 ? Waldboden() : Enumerable.Empty<Gras.Schicht>()).ToArray();
+        int alle = 0; foreach (byte w in g.waechst) alle |= w; g.schichten = (T.frei ? PARKWIESE.Concat(SORTEN.Skip(1)) : SORTEN).Where(s => (alle >> (int)s.art & 1) != 0).SelectMany((s, i) => Schichten(s, 900 + i * 100, T.vorlage.kern is Grubenkern)).Concat(T.vorlage.kern is Grubenkern ? Trocken() : (alle >> (int)Graskarte.Art.Streu) != 0 ? Waldboden() : Enumerable.Empty<Gras.Schicht>()).ToArray();
         Debug.Log($"NATUR Gras: {g.schichten.Length} Netze, {g.schichten.Sum(s => s.netz.vertexCount) / 1000} Tsd. Ecken, {string.Join(", ", g.schichten.Select(s => $"{s.netz.name} {s.netz.GetIndexCount(0) / 3}"))}, {uhr.Elapsed.TotalSeconds:0.0} s");
     }
 }

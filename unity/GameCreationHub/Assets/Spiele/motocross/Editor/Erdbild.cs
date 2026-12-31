@@ -29,6 +29,13 @@ public static class Erdbild
         float mitte = 4 * erde * (1 - erde); if (mitte <= .01f) return erde;
         return Mathf.Clamp01(erde + mitte * (1.1f * (Rausch(x * 1.9f + 5, z * 1.9f + 13) - .5f) + .8f * (Rausch(x * .7f + 21, z * .7f) - .5f)));
     }
+    /// Grasnarbe auf den Flanken der Sprünge und Dämme im Park, 0…1: Inseln in der Erde ab dort, wo das Netz der Bahn aufhört. Eine nackte, überall gleiche Flanke wirkte im Schatten wie ein schwarzes Loch
+    public static float Narbe(Strecke T, float x, float z, int zelle, float fein)
+    {
+        float frei = Weich(2.3f, 3.6f, T.lat[zelle] - T.W); var m = Parkkern.MULDE; if (frei <= 0 || (x - m.x) * (x - m.x) + (z - m.z) * (z - m.z) < (m.r + 3) * (m.r + 3)) return 0; // die Wände der Steinbruch-Mulde fährt man, dort bleibt Erde
+        float gx = T.Sicht(x + 1, z) - T.Sicht(x - 1, z), gz = T.Sicht(x, z + 1) - T.Sicht(x, z - 1), hang = Mathf.Sqrt(gx * gx + gz * gz) / 2; // ebene Plätze bleiben Erde
+        return .8f * frei * Weich(.16f, .34f, hang) * Weich(.50f, .64f, .50f * Rausch(x * .21f + 15, z * .21f + 88) + .32f * Rausch(x * .62f, z * .62f + 19) + .18f * fein);
+    }
     /// Harter, heller Boden zwischen der losen Erde, 0…1: große trockene Platten (15 bis 25 m), Rinnen vom Regen den Hang hinunter und Reifenspuren in weiten Bögen
     public static float Muster(Strecke T, float x, float z, int zelle, float fein)
     {
@@ -81,15 +88,25 @@ public static class Erdbild
         float a = .50f * Rausch(x * .055f + 7, z * .055f + 31) + .34f * Rausch(x * .16f + 3, z * .16f) + .16f * fein, b = .55f * Rausch(x * .075f + 51, z * .075f + 9) + .29f * Rausch(x * .27f, z * .27f + 77) + .16f * fein;
         float gruen = Weich(.47f, .60f, a - .10f * krone); return (gruen, Weich(.50f, .64f, b - .16f * krone) * (1 - gruen));
     }
-    /// Anteile der vier Lagen neben der Bahn, zusammen 1. zweiter = Nadeln, Moos oder Schutt, platt = trockenes, platt gefahrenes Gras (nur Heide)
-    public static Vector4 Offen(Strecke T, float x, float z, int zelle, float zweiter, float platt, float krone, float fein)
+    /// Wie zertreten der Boden ist, 0…1: Fahrerlager und Startplatz, dazu ein Streifen neben der Bahn. Der Rand ist ausgefranst
+    public static float Tritt(Strecke T, Bewuchs plan, float x, float z, int zelle, float grob)
+    {
+        float m = T.lat[zelle] - T.W, o = 0; for (int k = 0; k < 4; k++) if (plan.Betreten(x + (k % 2 * 2 - 1) * (3 + 9 * grob), z + (k / 2 * 2 - 1) * (3 + 9 * grob))) o += .25f;
+        return Mathf.Max(o, .75f * (1 - Weich(4, 16, m + 9 * (grob - .5f))));
+    }
+    /// Anteile der vier Lagen neben der Bahn, zusammen 1. zweiter = Nadeln, Moos oder Schutt, platt = trockenes, platt gefahrenes Gras (nur Heide), tritt = hier laufen und stehen Leute (nur Waldkessel)
+    public static Vector4 Offen(Strecke T, float x, float z, int zelle, float zweiter, float platt, float krone, float tritt, float fein)
     {
         if (T.vorlage.kern is Grubenkern g) return Grube(T, g, x, z, zelle, krone, fein);
         var (gruen, streu) = Waldfleck(x, z, krone, fein);
         if (T.vorlage.kern is Waldkern)
         {
-            float moos = Mathf.Clamp01(Mathf.Max(zweiter * (1 - .5f * krone), .78f * gruen)), hell = .40f * streu * (1 - moos);
-            return new(1 - moos - hell, hell, 0, moos);
+            // Auf sonnigen, offenen Flächen lag allein das Bild der Rinde: gleichmäßiger Kies, der sich alle 3 m wiederholt. Jetzt höchstens halb so viel, dazwischen wolkig zertretene Erde,
+            // Moos- und Grasreste und Reifenspuren. Jede Lage hat eine andere Kachelgröße, deshalb findet das Auge keine Wiederholung mehr
+            float licht = 1 - krone, wolke = .46f * Rausch(x * .043f + 83, z * .043f + 5) + .34f * Rausch(x * .19f + 13, z * .19f + 61) + .20f * fein, halme = Weich(.55f, .70f, .5f * Rausch(x * .37f + 29, z * .37f) + .3f * fein + .2f * Rausch(x * .06f, z * .06f + 47));
+            float moos = Mathf.Clamp01(Mathf.Max(zweiter * (1 - .5f * krone) * (1 - .45f * tritt), Mathf.Max(.78f * gruen * (1 - .5f * tritt), .60f * halme * licht)));
+            float erde = Mathf.Max(.40f * streu, Weich(.36f, .62f, wolke + .16f * tritt) * (.34f + .34f * tritt) * (.45f + .55f * licht)), nass = .55f * Reifen(x, z, fein) * licht * (.35f + .65f * tritt);
+            erde = Mathf.Min(erde + .18f * licht, 1 - nass); return new((1 - moos) * (1 - erde - nass), (1 - moos) * erde, (1 - moos) * nass, moos);
         }
         float wald = zweiter, lose = .50f * streu * wald, nadel = wald * (1 - .78f * gruen) - lose, rest = 1 - nadel - lose;
         platt = Mathf.Max(0, platt - wald); float ab = platt * rest; // das platte Gras behält seinen hellen Ton: Nadeln und etwas Staub
@@ -106,7 +123,9 @@ public static class Erdbild
         float feucht = Weich(.05f, .75f, -lage + 2.0f * (.46f - wolke)), trocken = Weich(-.15f, 1.05f, lage + 2.4f * (wolke - .50f)) * (1 - feucht);
         float hang = Mathf.Max(Mathf.Abs(T.Sicht(x + 1, z) - T.Sicht(x - 1, z)), Mathf.Abs(T.Sicht(x, z + 1) - T.Sicht(x, z - 1))) / 2, fuss = Mathf.Clamp01(1 - Mathf.Abs(g.HinterFuss(x, z) + 3) / 7);
         float korn = fein - .5f, stein = Mathf.Clamp01(Mathf.Max(fuss * 1.3f, (hang - .5f) * 2.5f) + korn * .9f), feld = .44f * Weich(-.55f, 1.15f, g.Abraum(x, z) + .9f * (mittel - .5f) + korn * .5f);
-        float schutt = Mathf.Max(stein, feld * (1 - .7f * feucht)), rest = 1 - schutt;
+        float schutt = Mathf.Max(stein, feld * (1 - .7f * feucht)), bruch = Weich(.08f, .30f, hang) * (1 - fuss);
+        // Abbruchkanten der Stufen liegen im Gegenlicht im eigenen Schatten: Dort ist die Erde frisch gebrochen, krümelig und trocken, sonst liest man sie als dunklen Fleck
+        schutt = Mathf.Max(schutt, bruch * (.22f + .60f * mittel)); feucht *= 1 - .85f * bruch; trocken = Mathf.Max(trocken, .70f * bruch); float rest = 1 - schutt;
         float spur = Mathf.Max(.36f * Muster(T, x, z, zelle, fein), .58f * Reifen(x, z, fein)) * (1 - .6f * feucht);
         float hell = Mathf.Clamp01(Mathf.Max(.46f * trocken * (.55f + .9f * mittel), spur)), lose = (1 - hell) * Mathf.Clamp01(.13f + .62f * trocken + .6f * (wolke - .5f) - .25f * feucht) * (1 - .6f * krone);
         return new(rest * (1 - hell - lose), rest * lose, rest * hell, schutt);
