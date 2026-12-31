@@ -35,7 +35,7 @@ motocross -menue menue.png
 3. Einstellungen, Kamera, „Brillenrahmen“ aus und an.
 4. Werkstatt: jedes Bike, jeder Steckplatz (auch „Übersetzung“: andere Kette), jedes Outfit samt Brille. Jede Wahl ist sichtbar und bleibt nach dem Neustart.
 5. Outfits schnell durchblättern: Das Muster darf kurz weich sein, nach höchstens 2 Sekunden ist es scharf. Dann fahren und mehrmals C drücken, auch nach einem Sturz: Die Ego-Arme tragen immer das gewählte Outfit, nie grau, kein Ruck beim Wechsel.
-6. Park-Events: „Kammflug-Whips“ und „Enduro-Zeitjagd“ starten beim Durchfahren des Tors. Bei der Zeitjagd zeigt die Zeile oben Tor, Meter und Richtung, alle fünf Kontrollpunkte melden sich, ein verpasster kostet 5 Sekunden. Danach stehen beide Medaillen im Menü.
+6. Park-Events: „Kammflug-Whips“ und „Enduro-Zeitjagd“ starten beim Durchfahren des Tors. Bei der Zeitjagd zeigt die Zeile oben Tor, Meter und Richtung, alle fünf Kontrollpunkte melden sich, ein verpasster kostet 5 Sekunden. Das Schild mit dem Weg ist lesbar und zeigt in die richtige Richtung. Danach stehen beide Medaillen im Menü.
 7. Rennen und Geisterjagd mitten in der Fahrt neu starten: Gegner und Geist ziehen keine Rauchfahne hinter sich her.
 8. T durch alle vier Stile und zurück: Fahrer, Brille und Bike behalten ihre Farben.
 9. Einstellungen, Tasten: Taste umbelegen, dabei den Reiter wechseln. Der nächste Tastendruck darf nichts umbelegen.
@@ -52,8 +52,10 @@ Bilder: `Unity -batchmode -force-vulkan -projectPath . -executeMethod MotocrossB
 - **Gipfel im Freeride:** Rampe, Hütte, Holzstapel, Wegweiser. Räder liegen auf den Brettern, weder schweben noch versinken. Dasselbe bei Holzwänden, Felsstufen und Knüppeldamm. Ab 45 m blendet die einfache Fassung ohne Sprung ein.
 - **Park-Boden:** ausgefahrene Spuren, im Wald Nadeln, am Grat Fels, am Bach feuchter Lehm. Keine gerade Kante alle 32 m zwischen Wald- und Wiesenboden, nah und fern gleiche Farbe. Wurzeln liegen auf dem Boden und schweben nicht. Sprungkanten sind glatt.
 - **Tore:** Namen auf den Tüchern lesbar, grünes Tor für die Whips, „KONTROLLPUNKT“ und „ZIEL“ richtig herum, keine zwei Tore ineinander.
-- **Berge:** Fels, Schneereste und Baumgrenze sauber, keine Naht, kein Flimmern.
-- **Licht je Strecke:** Wald und Grube brennen nicht aus, Grubenschatten nicht violett, Freeride nicht zu dunkel.
+- **Berge:** Fels, Schneereste und Baumgrenze sauber, keine Naht. Der Bergwald flimmert beim Fahren nicht, ferne Bäume sind im Gegenlicht nicht weiß.
+- **Wiesen:** ferne Kuppen haben Flecken, Hecken und Fahrspuren, aber nicht zu braun. Mähbahnen flimmern nicht, der Übergang ins Hügelland ist weich. Durch Holzbauten wächst nichts.
+- **Bilder in der Werkstatt:** Bikes und Outfits hell genug, saubere Ränder, der Werksfahrer wechselt mit dem Bike.
+- **Licht je Strecke:** Wald und Grube brennen nicht aus, Grubenschatten nicht violett, Freeride auch im Schatten lesbar (sonst `aufhellung` erhöhen), Himmel über der Grube blau (sonst `himmelsblick` auf .55).
 
 ## 5. Messen
 ```
