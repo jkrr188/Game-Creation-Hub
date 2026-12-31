@@ -37,7 +37,7 @@ public partial class Fahrwerk
     public float ducken, gewichtQuer, enge;
     /// Schlingern nach einer schlechten Landung oder einem Stamm, 0…1. Gas weg und gegenlenken fängt es, bei 1 liegt man
     public float wackeln, wackelPhase;
-    /// 0 = wegrutschen · 1 = Abwurf zur Seite · 2 = über den Lenker
+    /// 0 = wegrutschen · 1 = Abwurf zur Seite · 2 = über den Lenker · 3 = nach hinten vom Rad gefallen
     public int sturzArt;
     /// Etwas Hartes trifft die Räder: Art des Hindernisses oder „federung“ (durchgeschlagen), Stärke 0…1
     public Action<string, float> Schlag;
@@ -180,9 +180,9 @@ public partial class Fahrwerk
     {
         if (sturz > 0) return; gnade = Mathf.Abs(prog - sturzProg) < 45 ? Mathf.Min(gnade + 1, 4) : 0; sturzProg = prog; stuerze++; sturzOrte.Add((warum, s)); neig += heben; heben = 0; sturz = sturzDauer; if (boden) { vx = Mathf.Sin(yaw) * tempo; vz = Mathf.Cos(yaw) * tempo; vy = 2; }
         cSeite = Mathf.Abs(kipp) > .06f ? Mathf.Sign(kipp) : wackelSeite != 0 ? -wackelSeite : 1; bool nase = Dreh(neig - T.Neigung(x, z, yaw, -.7f, .7f)) < -.35f;
-        sturzArt = warum switch { "wackeln" or "vorderrad" => 0, "hart" or "wand" or "stamm" or "baum" or "lenker" => 2, "schief" => nase ? 2 : Mathf.Abs(Whip) > .4f ? 1 : 0, _ => 1 };
-        float weit = sturzArt == 0 ? .7f : sturzArt == 1 ? .6f : .85f, auf = sturzArt == 0 ? 1.2f : sturzArt == 1 ? 3.4f : 4.6f, seit = sturzArt == 1 ? -cSeite * 3.2f : 0; // kipp − = rechts, also fliegt er zur Gegenseite des Vorzeichens
-        fahrerOrt = new(x, y + 1.0f, z); fahrerV = new(vx * weit + Mathf.Cos(yaw) * seit, Mathf.Abs(vy) * .3f + auf, vz * weit - Mathf.Sin(yaw) * seit); fahrerRoll = 0; vx *= .55f; vz *= .55f; vy = sturzArt == 0 ? .8f : 3; sturzRoll = kipp; cpv = sturzArt == 0 ? 0 : sturzArt == 1 ? 1.5f : -4.5f; boden = false; wackeln = ducken = 0; Sturz?.Invoke(warum);
+        sturzArt = warum switch { "wackeln" or "vorderrad" => 0, "hart" or "wand" or "stamm" or "baum" or "lenker" => 2, "schief" => nase ? 2 : Mathf.Abs(Whip) > .4f ? 1 : 0, "überschlag" => 3, _ => 1 };
+        float weit = sturzArt == 0 ? .7f : sturzArt == 1 ? .6f : sturzArt == 3 ? .5f : .85f, auf = sturzArt == 0 ? 1.2f : sturzArt == 1 ? 3.4f : sturzArt == 3 ? 1.6f : 4.6f, seit = sturzArt == 1 ? -cSeite * 3.2f : 0; // kipp − = rechts, also fliegt er zur Gegenseite des Vorzeichens
+        fahrerOrt = new(x, y + 1.0f, z); fahrerV = new(vx * weit + Mathf.Cos(yaw) * seit, Mathf.Abs(vy) * .3f + auf, vz * weit - Mathf.Sin(yaw) * seit); fahrerRoll = 0; vx *= .55f; vz *= .55f; vy = sturzArt == 0 ? .8f : 3; sturzRoll = kipp; cpv = sturzArt == 0 ? 0 : sturzArt == 1 ? 1.5f : sturzArt == 3 ? 2 : -4.5f; boden = false; wackeln = ducken = 0; Sturz?.Invoke(warum);
     }
     float Bogen() { float h = Mathf.Sqrt(vx * vx + vz * vz), v2 = h * h + vy * vy; return v2 > 9 ? -B.schwerkraft * h / v2 : 0; }
     void Abheben(Steuer e)

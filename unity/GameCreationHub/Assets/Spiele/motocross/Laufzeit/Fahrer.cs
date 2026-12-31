@@ -56,9 +56,8 @@ public class Fahrer : MonoBehaviour
     Feder haltung, huefte, stoss, rumpfW, kopfW, egoW, hand, spreiz; // haltung: Stehen, Bein links raus, Bein rechts raus. hand: Whip, Gas, Trick
     Feder koennen, fuss; // Ducken, Gewicht zur Seite, Schlingern · fuss.x = Bremse
     float wellen, hubAlt;
-    // Sturz: fall.x = Überschlag oder Rolle in Grad, liege.x = 0 aufrecht … 1 flach
-    Feder fall, liege; Vector3 fahrerAlt, hangAchse; float rollAlt, fallVy, fluss, schlag, ruhe, ruheZiel, hang, fallSeite; int art; bool getroffen, ruht;
-    Vector3 ortAlt, vAlt, sturzOrt; Quaternion sturzDreh; float zeit, sturzT; bool versteckt, neu = true; Transform bike;
+    Sturzpuppe puppe; // erst ab dem ersten Sturz
+    Vector3 ortAlt, vAlt; float zeit, sturzT; bool versteckt, neu = true; Transform bike;
 
     void Awake()
     {
@@ -427,82 +426,63 @@ public class Fahrer : MonoBehaviour
     static Vector3 Lokal(Haltung h, Vector3 q) => Quaternion.Inverse(h.R) * (q - h.ort);
     static void Halte(Glied g, Vector3 ort, Quaternion dreh) { g.ende.localPosition = g.ziel = ort; g.ende.localRotation = dreh; g.huelse.localPosition = ort + dreh * HANDGELENK; g.huelse.localRotation = Quaternion.FromToRotation(dreh * Vector3.forward, g.unten.localRotation * Vector3.up) * dreh; }
 
-    /// Sturz: löst sich vom Motorrad, aus der letzten Haltung weich hinein. Der Ort kommt aus dem Fahrwerk, hier entstehen Achse und Haltung:
-    /// 0 = Rad weggerutscht, schlittert auf der Seite liegend · 1 = zur Seite abgeworfen, quer ausgestreckt, rollt wie ein Baumstamm · 2 = über den Lenker, Überschlag nach vorn. Am Ende liegt er immer flach
+    /// Höhe des Bodens und seine Reibung an einer Stelle (x, z), gesetzt von Motocross.cs. Ohne beide liegt er auf einer Ebene
+    public static Func<float, float, float> Boden, Griffig;
+    /// Sturz: löst sich vom Motorrad. Bewegung, Gelenke und Boden rechnet Sturzpuppe.cs, hier werden daraus die Knochen
     void Stuerze(Lage l, float dt)
     {
-        Verstecke(false); if (sturzT == 0) SturzBeginn(l);
-        zeit += dt; sturzT += dt; if (dt > 0) SturzLauf(l, dt); float an = Weich(sturzT, 0, .32f), k = 1 - Mathf.Exp(-14 * dt), liegt = liege.x.x, si = fallSeite;
-        var kurs = Quaternion.AngleAxis(l.yaw * Mathf.Rad2Deg, Vector3.up); Quaternion D(float grad, Vector3 achse) => Quaternion.AngleAxis(grad, achse);
-        var ziel = art switch
-        {
-            0 => D(si * l.fahrerRoll * 8, Vector3.up) * kurs * D(-88 * si * liegt, Vector3.forward) * D(-si * 50 * liegt, Vector3.up),
-            1 => kurs * D(si * 20 * liegt, Vector3.up) * D(-88 * si * liegt, Vector3.forward) * D(si * fall.x.x, Vector3.up),
-            _ => kurs * D(fall.x.x, Vector3.right) * D(si * 14 * liegt * (1 - schlag), Vector3.forward),
-        };
-        ziel = D(-hang * schlag, hangAchse) * ziel;
-        transform.SetPositionAndRotation(l.fahrer + Vector3.up * Mathf.Lerp(.15f, -.06f, schlag) + sturzOrt * (1 - an), Quaternion.Slerp(sturzDreh, ziel, an));
-
-        // Wild in der Luft, beim Rutschen und Rollen nur noch durchgeschüttelt, im Liegen still
-        float wild = Mathf.Lerp(1, .30f * Mathf.Clamp01(fluss / 7), schlag), t = zeit;
-        Vector3 zRumpf = art switch { 0 => new(20, 0, si * 8), 1 => Vector3.Lerp(new(-10, 0, 0), new(14, 0, 0), schlag), _ => Vector3.Lerp(new(42, 0, 0), new(12, 0, 0), schlag) }; zRumpf = Vector3.Lerp(zRumpf, new(3, 0, zRumpf.z), ruhe); zRumpf += new Vector3(Mathf.Sin(t * 7) * 11, 0, Mathf.Sin(t * 5) * 9) * wild;
-        Vector3 zKopf = Vector3.Lerp(new(art == 2 ? 24 : 8, 0, art == 0 ? si * 12 : 0), new(2, si * 14, 0), ruhe) + new Vector3(Mathf.Sin(t * 6) * 12, Mathf.Sin(t * 4) * 15, 0) * wild;
-        rumpfW.Zu(zRumpf, 9, .8f, dt); kopfW.Zu(zKopf, 9, .8f, dt);
-        becken.localPosition = default; /* in der Ego-Sicht saß es weiter hinten, dort war der Rumpf unsichtbar */ becken.localRotation = Quaternion.Slerp(becken.localRotation, Quaternion.Euler(rumpfW.x.x * .5f, 0, 0), k); torso.localPosition = becken.localRotation * LENDE; torso.localRotation = Quaternion.Slerp(torso.localRotation, Quaternion.Euler(rumpfW.x), k);
-        brust.localRotation = Quaternion.Slerp(brust.localRotation, Quaternion.Euler(8, 0, 0), k); kopf.localRotation = Quaternion.Slerp(kopf.localRotation, Quaternion.Euler(kopfW.x), k); var oben = torso.localRotation * brust.localRotation;
+        if (sturzT == 0) SturzBeginn(l);
+        Verstecke(false);
+        zeit += dt;
+        sturzT += dt;
+        puppe.Laufe(l, dt);
+        puppe.Rumpf(out var ort, out var B, out var T, out var brustDreh, out var kopfDreh);
+        transform.SetPositionAndRotation(ort, B);
+        becken.localPosition = default; // in der Ego-Sicht saß es weiter hinten, dort war der Rumpf unsichtbar
+        becken.localRotation = Quaternion.identity;
+        torso.localPosition = LENDE;
+        torso.localRotation = T;
+        brust.localRotation = brustDreh;
+        kopf.localRotation = kopfDreh;
+        var zurueck = Quaternion.Inverse(B);
+        var oben = T * brustDreh;
+        float k = 1 - Mathf.Exp(-14 * dt);
         foreach (var g in arme)
         {
-            int s = g.s; var c = Vector3.Lerp(g.ziel, SturzHand(s, t, wild), an); var z = g.ziel; var A = torso.localPosition + torso.localRotation * BRUST + oben * new Vector3(s * SCHULTER.x, SCHULTER.y, SCHULTER.z);
-            Loese(g, A, c, Pol(g, A, c, new(s, -.4f, -.4f), k), oben * new Vector3(s, .10f, .12f)); var dreh = Quaternion.Slerp(g.ende.localRotation, g.unten.localRotation * Quaternion.Euler(-90, 0, 0) * Quaternion.Euler(0, 180, 0), k); Halte(g, c - dreh * HANDGELENK, dreh); g.ziel = z;
+            int s = g.s, i = s < 0 ? 0 : 1;
+            var A = LENDE + T * BRUST + oben * new Vector3(s * SCHULTER.x, SCHULTER.y, SCHULTER.z);
+            var C = zurueck * (puppe.Hand(i) - ort);
+            Loese(g, A, C, zurueck * (puppe.Elle(i) - ort) - (A + C) * .5f, oben * new Vector3(s, .10f, .12f));
+            // locker hängende Hand, Handfläche zum Körper
+            var dreh = Quaternion.Slerp(g.ende.localRotation, g.unten.localRotation * Quaternion.Euler(-90, 0, 0) * Quaternion.Euler(0, 180, 0) * Quaternion.Euler(12, 0, 0), k);
+            var griff = g.ziel;
+            Halte(g, C - dreh * HANDGELENK, dreh);
+            g.ziel = griff;
         }
         foreach (var g in beine)
         {
-            int s = g.s; var c = Vector3.Lerp(g.ziel, SturzFuss(s, t, wild), an); var A = becken.localRotation * new Vector3(s * HUEFTE.x, HUEFTE.y, HUEFTE.z);
-            Loese(g, A, c, Pol(g, A, c, new(s * .25f, 0, 1), k), becken.localRotation * new Vector3(s * .12f, -1, .1f)); g.ende.localPosition = c; g.ende.localRotation = Quaternion.Slerp(g.ende.localRotation, g.unten.localRotation * Quaternion.Euler(0, 0, 180), k);
+            int s = g.s, i = s < 0 ? 0 : 1;
+            var A = new Vector3(s * HUEFTE.x, HUEFTE.y, HUEFTE.z);
+            var C = zurueck * (puppe.Ferse(i) - ort);
+            Loese(g, A, C, zurueck * (puppe.Knie(i) - ort) - (A + C) * .5f, new Vector3(s * .12f, -1, .1f));
+            g.ende.localPosition = C;
+            g.ende.localRotation = zurueck * puppe.Fuss(i);
         }
     }
     void SturzBeginn(Lage l)
     {
-        sturzOrt = transform.position - l.fahrer - Vector3.up * .15f; sturzDreh = transform.rotation; transform.SetParent(bike.parent.parent ? bike.root : null, true);
-        art = l.sturzArt; fallSeite = l.kipp > 0 ? -1 : 1; fahrerAlt = l.fahrer; rollAlt = l.fahrerRoll; fall.Ist(default); liege.Ist(default); hangAchse = Vector3.right; fallVy = fluss = schlag = ruhe = ruheZiel = hang = 0; getroffen = ruht = false;
-        foreach (var g in arme) g.ziel = g.huelse.localPosition; // beim Fahren steht hier der Griff, im Sturz wird das Handgelenk geführt
-    }
-    /// Rechnet Drehung und Aufschlag mit: Tempo des Überschlags aus dem Fahrwerk, nach dem Aufschlag weich in die nächste flache Lage
-    void SturzLauf(Lage l, float dt)
-    {
-        var v = (l.fahrer - fahrerAlt) / dt; fahrerAlt = l.fahrer; float dreh = (l.fahrerRoll - rollAlt) * Mathf.Rad2Deg / dt, flach = new Vector2(v.x, v.z).magnitude; rollAlt = l.fahrerRoll; fluss += (flach - fluss) * (1 - Mathf.Exp(-10 * dt));
-        // Der Boden verrät sich dadurch, dass der Fall plötzlich langsamer wird
-        if (!getroffen && (sturzT > .12f && fallVy < -1 && v.y > fallVy + 1.2f || sturzT > 1.3f)) getroffen = true; fallVy = v.y;
-        schlag += ((getroffen ? 1 : 0) - schlag) * (1 - Mathf.Exp(-7 * dt)); ruhe += ((ruht ? 1 : 0) - ruhe) * (1 - Mathf.Exp(-5 * dt)); liege.Zu(new(1, 0, 0), art == 0 ? 11 : 8, 1, dt);
-        if (!ruht && getroffen && (art != 1 || dreh < 190)) { ruht = true; ruheZiel = 90 + 180 * Mathf.Max(0, Mathf.Ceil((fall.x.x - 140) / 180)); } // 90 = Bauch, 270 = Rücken, 450 = wieder Bauch
-        if (ruht) fall.Zu(new(ruheZiel, 0, 0), 10, 1, dt); else { fall.v.x += (dreh - fall.v.x) * (1 - Mathf.Exp(-12 * dt)); fall.x.x += fall.v.x * dt; }
-        // Am Hang liegt er mit dem Hang, nicht waagerecht darin
-        if (schlag > .5f && flach > 1 && Mathf.Abs(v.y) < flach) { hangAchse = new Vector3(v.z, 0, -v.x).normalized; hang += (Mathf.Clamp(Mathf.Atan2(v.y, flach) * Mathf.Rad2Deg, -38, 38) - hang) * (1 - Mathf.Exp(-6 * dt)); }
-    }
-    static Vector3 Zappel(float t, float n) => new(Mathf.Sin(t * 9 + n) * .12f, Mathf.Cos(t * 8 + n) * .20f, Mathf.Sin(t * 7 + n * 2) * .14f);
-    /// Knie und Ellbogen drehen von dort, wo sie gerade stehen, weich in die neue Richtung
-    static Vector3 Pol(Glied g, Vector3 A, Vector3 C, Vector3 ziel, float k) => Vector3.Lerp((g.knick - (A + C) * .5f).normalized, ziel.normalized, k);
-    /// Handgelenk im Sturz, bezogen auf die Hüfte (y zum Kopf, z nach vorn). Links ist gespiegelt
-    Vector3 SturzHand(int s, float t, float wild)
-    {
-        bool unten = s == (int)fallSeite; Vector3 h = art switch
-        {
-            0 => unten ? new Vector3(s * .34f, .82f, .14f) : new Vector3(s * .26f, .30f, .32f), // der untere Arm liegt ausgestreckt, der obere schützt die Brust
-            1 => Vector3.Lerp(Vector3.Lerp(new(s * .58f, .66f, .10f), new(s * .17f, .40f, .30f), schlag), new(s * .56f, .34f, .05f), ruhe), // fliegt mit weiten Armen, rollt mit Armen am Körper
-            _ => Vector3.Lerp(Vector3.Lerp(new(s * .27f, .72f, .40f), new(s * .24f, .55f, .34f), schlag), unten ? new Vector3(s * .44f, .70f, .06f) : new Vector3(s * .50f, .22f, .06f), ruhe), // Hände voraus, um sich abzufangen
-        };
-        return h + Zappel(t, s) * wild;
-    }
-    /// Knöchel im Sturz, bezogen auf die Hüfte
-    Vector3 SturzFuss(int s, float t, float wild)
-    {
-        bool unten = s == (int)fallSeite; Vector3 f = art switch
-        {
-            0 => unten ? new Vector3(s * .10f, -.76f, .12f) : new Vector3(s * .20f, -.60f, .34f),
-            1 => Vector3.Lerp(Vector3.Lerp(new(s * .34f, -.66f, -.12f), new(s * .12f, -.74f, .10f), schlag), unten ? new Vector3(s * .16f, -.80f, .04f) : new Vector3(s * .32f, -.70f, .10f), ruhe),
-            _ => Vector3.Lerp(Vector3.Lerp(new(s * .16f, -.54f, -.34f), new(s * .18f, -.48f, .36f), schlag), unten ? new Vector3(s * .24f, -.77f, .04f) : new Vector3(s * .14f, -.72f, .10f), ruhe), // erst hängen die Beine nach, dann zieht er sie an
-        };
-        return f + Zappel(t * .8f, s * 2 + 1) * wild;
+        if (ego)
+        {   // Aus dem Helm sitzen Rumpf und Arme anders: erst die Haltung, die man von außen sähe
+            var k = l;
+            k.sturz = false;
+            ego = false;
+            neu = true;
+            Zeige(k, 1 / 60f);
+            ego = true;
+        }
+        transform.SetParent(bike.parent.parent ? bike.root : null, true);
+        puppe ??= new Sturzpuppe();
+        puppe.Beginne(this, l, l.kipp > 0 ? -1 : 1, Boden, Griffig);
     }
     Vector3 Griff(int s, out Vector3 achse) { var o = bike.InverseTransformPoint(lenkung.TransformPoint(new Vector3(s * GRIFF.x, GRIFF.y, GRIFF.z) - Motorrad.STEUER)); achse = bike.InverseTransformDirection(lenkung.TransformDirection(new Vector3(1, s * .06f, -s * .16f).normalized)); return o; }
 }

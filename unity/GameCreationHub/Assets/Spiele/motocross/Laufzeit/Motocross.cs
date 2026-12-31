@@ -221,6 +221,8 @@ public partial class Motocross : MonoBehaviour
         bike = Bikes.Finde(Arg("-bike") ?? (probe ? "" : PlayerPrefs.GetString("mx2-bike", ""))) ?? Bikes.Standard;
         b = new Fahrwerk(T, BikeWerte()) { bestzeit = test ? 0 : PlayerPrefs.GetFloat(BestSchluessel, 0) };
         b.relief = relief;
+        Fahrer.Boden = (x, z) => T.Sicht(x, z) + relief.Hoehe(x, z);
+        Fahrer.Griffig = (x, z) => .5f + .3f * relief.Locker(x, z) - .22f * relief.Nass(x, z); // lose Erde bremst einen Gestürzten, Schlamm lässt ihn rutschen
         if (natur) natur.Pflanze(T, b.baeume); else b.baeume.AddRange(new Bewuchs(T).Hindernisse());
         Marke("Pflanzen");
         Geparkt();
