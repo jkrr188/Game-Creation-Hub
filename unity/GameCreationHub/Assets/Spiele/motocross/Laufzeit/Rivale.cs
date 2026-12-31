@@ -130,7 +130,7 @@ public partial class Rivale
             float rel = b.tempo - o.tempo, weit = 6 + art.draengt * 5 + Mathf.Max(0, rel) * 1.6f; if (o.liegt) weit = 34;
             if (ds < weit && ds < naechster && Mathf.Abs(spur - o.quer) < BREIT - .3f && (rel > .2f || ds < 6 || o.liegt)) { naechster = ds; ziel = o; gefunden = true; }
             // gleiche Spur und zu schnell: bremsen, statt hineinzufahren
-            if (a < 1.0f && rel > 0 && !o.liegt) { float platz = ds - 2.4f; if (rel * rel / 24 + rel * .12f > platz) bremse = Mathf.Min(bremse, o.tempo + Mathf.Max(0, platz) * 1.5f - .2f); }
+            if (a < 1.0f && rel > 0 && !o.liegt) { float platz = ds - 2.4f; if (rel * rel / 19 + rel * .12f > platz) bremse = Mathf.Min(bremse, o.tempo + Mathf.Max(0, platz) * 1.5f - .2f); }
         }
         gefundenVorn = gefunden || bremse < 1.5f; if (gefunden) { ausweichen = Luecke(ziel, kurve); ausweichZeit = .7f; } if (ausweichZeit > 0) wunsch = ausweichen; return wunsch + neben;
     }
