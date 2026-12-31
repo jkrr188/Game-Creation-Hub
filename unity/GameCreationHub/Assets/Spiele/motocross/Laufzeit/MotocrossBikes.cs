@@ -127,6 +127,8 @@ public partial class Motocross
         l.yaw = s.yaw;
         l.neig = s.neig;
         l.kipp = s.kipp;
+        var g = Terrain.activeTerrain;
+        Debug.Log($"WERKSTATT {l.ort} gerechnet {T.Sicht(l.ort.x, l.ort.z):F2}, Gelände {(g ? g.SampleHeight(l.ort) + g.transform.position.y : 0):F2}, Abstand zur Bahn {T.lat[T.Zelle(l.ort.x, l.ort.z)] - T.W:F1}, luft {l.luft}, gabel {l.gabel:F2}, daempfer {l.daempfer:F2}, neig {l.neig * Mathf.Rad2Deg:F1}");
         return l;
     }
 

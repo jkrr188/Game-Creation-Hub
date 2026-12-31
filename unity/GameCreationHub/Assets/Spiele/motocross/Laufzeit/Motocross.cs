@@ -619,6 +619,7 @@ public partial class Motocross : MonoBehaviour
             vorfuehren = false;
             bot = null;
             Neustart();
+            AnLinie();
         }
     }
 
