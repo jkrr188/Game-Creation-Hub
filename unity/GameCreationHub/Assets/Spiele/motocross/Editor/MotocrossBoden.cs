@@ -34,12 +34,12 @@ public static class MotocrossBoden
         "grube" => new() { fest = "#9C6C52", lose = "#875A45", nass = "#643C2C", schutt = "#A08470", glattFest = .30f, glattLose = .28f, nassAb = .04f, nassBis = .42f },
         // Waldkessel: dunkler, satt brauner Waldboden. Er liegt fast nur im Schatten, dort färbt ihn der Himmel blau: deshalb wärmer und matter, als er in der Sonne sein müsste
         "wald" => new() { fest = "#624A36", lose = "#503A29", nass = "#372719", schutt = "#62523F", glattFest = .24f, glattLose = .17f, nassAb = .04f, nassBis = .36f },
-        "freeride" => new() { fest = "#755C44", lose = "#644C37", nass = "#4B3828", schutt = "#7E7262", glattFest = .32f, glattLose = .28f, nassAb = .06f, nassBis = .52f },
+        "freeride" => new() { fest = "#755C44", lose = "#644C37", nass = "#544030", schutt = "#85745F", glattFest = .32f, glattLose = .28f, nassAb = .06f, nassBis = .52f },
         // Waldheide: warmer brauner Lehm, frisch gewässert
         _ => new() { fest = "#7C634B", lose = "#67503B", nass = "#46352A", schutt = "#7C7264", glattFest = .34f, glattLose = .28f, nassAb = .06f, nassBis = .54f },
     };
     /// Nadeln auf der Bahn im Wald des Parks, dieselbe Farbe wie auf dem Gelände daneben
-    const string NADELN = "#75583B";
+    const string NADELN = "#6E5439";
     // Mittlere Farbe der Bilder, linear gemessen. Zielfarbe geteilt durch Mittel = Faktor für den Shader
     static readonly Vector3 M_FEST = new(.097f, .051f, .021f), M_LOSE = new(.175f, .105f, .049f), M_NASS = new(.090f, .070f, .046f), M_SCHUTT = new(.173f, .149f, .107f), M_NADEL = new(.347f, .226f, .140f);
     static Color Faktor(string ziel, Vector3 mittel) { var z = Stoffe.Hex(ziel).linear; return new(z.r / mittel.x, z.g / mittel.y, z.b / mittel.z); }
@@ -66,12 +66,12 @@ public static class MotocrossBoden
     /// nadeln = Fahrbahn unter Bäumen im Park: Die vierte Lage ist dort Nadelstreu statt Schutt
     static Material Stoff(string id, bool nadeln = false)
     {
-        bool park = id == "freeride", wald = id == "wald"; // im Wald ist auch die lose Erde Schlamm. Der Lehm mit den vielen Steinchen sah dort aus wie Schotter
+        bool wald = id == "wald"; // im Wald ist auch die lose Erde Schlamm. Der Lehm mit den vielen Steinchen sah dort aus wie Schotter
         var f = Farben(id); var fest = MotocrossNatur.Boden("lehm_fest"); var lose = MotocrossNatur.Boden("lehm_locker"); var nass = MotocrossOrt.Satz("rep:schlamm_nass"); var schutt = MotocrossNatur.Boden(nadeln ? "waldboden_nadeln" : "schotter");
         // Der feste Lehm hat eine sehr körnige Normale: In tiefer Sonne sah er aus wie Sandpapier, deshalb nur .35
         // Eckenfarbe mal Flecken entscheidet, welche Lage liegt (R lose, G nass, B Schutt, A fest). Die Höhe der Bilder schärft den Übergang:
         // Krümel stehen aus dem Schlamm heraus, statt durchzuscheinen
-        var x = Stoffe.Schichten(nadeln ? "fahrbahn_nadeln" : "fahrbahn", Flecken(), (fest, park ? 3.4f : 2.6f, Faktor(f.fest, M_FEST).gamma, 0, f.glattFest, .35f), wald ? (nass, 2.3f, Faktor(f.lose, M_NASS).gamma, 0, f.glattLose, 1.2f) : (lose, 1.7f, Faktor(f.lose, M_LOSE).gamma, 0, f.glattLose, 1.25f), (nass, 1.7f, Faktor(f.nass, M_NASS).gamma, f.nassAb, f.nassBis, 1.1f), nadeln ? (schutt, 2.4f, Faktor(NADELN, M_NADEL).gamma, 0, .25f, 1.2f) : (schutt, 1.5f, Faktor(f.schutt, M_SCHUTT).gamma, 0, .42f, 1.2f));
+        var x = Stoffe.Schichten(nadeln ? "fahrbahn_nadeln" : "fahrbahn", Flecken(), (fest, 2.6f, Faktor(f.fest, M_FEST).gamma, 0, f.glattFest, .35f), wald ? (nass, 2.3f, Faktor(f.lose, M_NASS).gamma, 0, f.glattLose, 1.2f) : (lose, 1.7f, Faktor(f.lose, M_LOSE).gamma, 0, f.glattLose, 1.25f), (nass, 1.7f, Faktor(f.nass, M_NASS).gamma, f.nassAb, f.nassBis, 1.1f), nadeln ? (schutt, 2.4f, Faktor(NADELN, M_NADEL).gamma, 0, .25f, 1.2f) : (schutt, 1.5f, Faktor(f.schutt, M_SCHUTT).gamma, 0, .42f, 1.2f));
         x.SetFloat("_UVBlendMask", 0); x.SetColor("_UVMappingMaskBlendMask", new Color(1, 0, 0, 0)); x.SetColor("_UVMappingMaskEmissive", new Color(1, 0, 0, 0)); x.SetTextureScale("_LayerMaskMap", Vector2.one / FLECKEN);
         x.SetFloat("_UseHeightBasedBlend", 1); x.SetFloat("_HeightTransition", UEBERGANG * .01f);
         var hoch = new[] { Hoehe("lehm_fest"), wald ? RepHoehe("rep:schlamm_nass") : Hoehe("lehm_locker"), RepHoehe("rep:schlamm_nass"), Hoehe(nadeln ? "waldboden_nadeln" : "schotter") }; float[] cm = { 1.4f, 3, 1.8f, nadeln ? 2.4f : 3.6f };
