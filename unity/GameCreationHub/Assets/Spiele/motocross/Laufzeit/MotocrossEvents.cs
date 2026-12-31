@@ -41,7 +41,7 @@ public partial class Motocross
     }
     partial void EventSchritt()
     {
-        if (park != null && bot == null && rennen.phase == Phase.Fahrt) park.Schritt();
+        if (park != null && (bot == null || vorLinien != null) && rennen.phase == Phase.Fahrt) park.Schritt();
     }
     partial void EventBild()
     {
@@ -84,8 +84,8 @@ public partial class Motocross
     void ParkFertig(ParkLauf l)
     {
         int stufe = l.Medaille;
-        bool gewertet = l.Wert > 0, rekord = gewertet && menue.stand.MeldePark(l.e.id, stufe, l.Wert, l.e.art == ParkArt.Enduro);
-        if (gewertet) SichereStand();
+        bool gewertet = l.Wert > 0, rekord = gewertet && bot == null && menue.stand.MeldePark(l.e.id, stufe, l.Wert, l.e.art == ParkArt.Enduro);
+        if (gewertet && bot == null) SichereStand(); // die Vorführung sammelt keine Medaillen
         toene.Ziel(stufe > 0);
         if (stufe > 0) umgebung.Jubel(.5f + .15f * stufe);
         string klein = !gewertet ? (l.e.art == ParkArt.Whip ? "Kein sauberer Whip" : "Kein sauberer Sprung") : ParkEvents.Text(l.e.art, l.Wert);

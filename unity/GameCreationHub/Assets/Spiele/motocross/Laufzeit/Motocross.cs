@@ -131,6 +131,8 @@ public partial class Motocross : MonoBehaviour
     partial void SetzeEin();
     // Umgesetzt in MotocrossEvents.cs: Events im Freeride-Park und Schläge vom Boden
     partial void EventsAn();
+    partial void FahreLinie();
+    partial void LinieWeiter(ref Steuer e);
     partial void EventsNeu();
     partial void EventSchritt();
     partial void EventBild();
@@ -260,7 +262,7 @@ public partial class Motocross : MonoBehaviour
         if (faehrtSelbst) bot = new Bot(b);
         Starte(auftrag);
         SetzeEin();
-        if (vorfuehren) AnLinie(); // „-vorfuehren -linie Kammflug“: gleich an den Anfang einer Linie im Park
+        if (vorfuehren) FahreLinie(); // „-vorfuehren -linie Kammflug“: gleich an den Anfang einer Linie im Park
     }
     static Lauf Freifahrt(string id) => new() { id = "frei", name = Strecken.Info(id).name, strecke = id, modus = Modus.Frei };
 
@@ -637,7 +639,11 @@ public partial class Motocross : MonoBehaviour
             b.drehzahl = Mathf.Lerp(b.drehzahl, b.B.motor == MotorArt.Elektro ? .19f : .2f + .6f * Mathf.Max(0, ein.gas), .1f); // ohne Kupplung steht ein Elektromotor mit dem Rad
             return;
         }
-        if (bot != null) ein = bot.Denk();
+        if (bot != null)
+        {
+            ein = bot.Denk();
+            LinieWeiter(ref ein);
+        }
         else if (rennen.phase == Phase.Ziel) ein = zielBot?.Denk() ?? default;
         if (eingriff != null) ein = eingriff(ein);
         // In den ersten zwei Sekunden wäre Zurücksetzen (mit Schwung) schneller als Anfahren
