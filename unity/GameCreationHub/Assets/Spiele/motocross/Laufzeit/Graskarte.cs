@@ -55,14 +55,20 @@ public class Graskarte
             float trupp = gross * .50f + mittel * .38f + fein * .12f, schatten = Mathf.Max(Weich(.12f, .5f, baeume), .75f * Weich(.10f, .40f, nahWald)), farn = grube ? 0 : schatten * (.04f + 1.05f * Weich(.45f, .57f, trupp + .05f * Weich(.2f, .6f, steil))) * Weich(.7f, 1.8f, frei);
             float bluete = grube || wald ? 0 : wiese * .75f * Weich(.54f, .70f, N(.06f, 65)) * (1 - trocken) * Weich(1.5f, 4, frei);
             if (park != null && plan.Alm(x, z) is > 0 and var alm) { hoch = Mathf.Lerp(hoch, .22f + .5f * Weich(.46f, .62f, gross * .4f + fein * .6f), .75f * alm); trocken = Mathf.Max(trocken, alm * (.10f + .75f * Weich(.48f, .64f, mittel * .6f + fein * .4f))); bluete = Mathf.Max(bluete, .35f * alm * Weich(.52f, .62f, gross)); } // Alpengras: Horste statt Wiese
-            if (lager > 0) { hoch *= .15f; trocken *= .2f; kraut = farn = 0; bluete *= .3f; }
+            // Fahrerlager und Startgerade: getrampelte Pfade, dazwischen steht das Gras noch. Vorher gab es dort nur kurzes, überall gleich platt gedrücktes Gras: dunkle Fladen mit hartem Rand
+            float tritt = lager * Weich(.40f, .60f, mittel * .35f + fein * .35f + N(.21f, 76) * .30f), steht = lager - tritt;
+            if (lager > 0)
+            {
+                hoch = Mathf.Max(hoch * (.12f + .40f * steht), grube ? 0 : steht * (.10f + .34f * fein)); trocken = Mathf.Max(trocken * (.30f + .45f * steht), steht * (grube ? .26f : .20f) * Weich(.42f, .62f, mittel)); kurz *= (1 - .50f * tritt) * (.62f + .55f * fein) * (grube ? .55f : 1);
+                kraut *= .30f * steht; farn = 0; bluete *= .3f + .4f * steht;
+            }
             // Heidelbeeren in Teppichen dort, wo auch das Moos liegt, am liebsten unter lichten Bäumen und am Rand. Wo Farn oder hohes Gras steht, weichen sie
             bool wild = !grube && !holz && lager <= 0; float trail = wild && plan.AmTrail(x, z) ? 1 : 0, abstand = Weich(trail > 0 ? .9f : 1.4f, trail > 0 ? 1.8f : 3, frei + (fein - .5f) * 1.4f), teppich = N(.06f, 68) * .45f + N(.21f, 69) * .30f + mittel * .15f + fein * .10f;
             float beere = !wild ? 0 : abstand * schatten * Weich(.47f, .58f, teppich + .06f * waldrand + .05f * Weich(.2f, .6f, steil)) * (1 - Weich(.15f, .5f, blank)) * (1 - Weich(1.2f, 1.6f, steil)) * (1 - .75f * Mathf.Clamp01(farn)); hoch *= 1 - .75f * beere; kurz *= 1 - .5f * beere;
             // Kleines liegt in Nestern: überall im Wald ein wenig, viel an Böschungen und in Mulden zwischen den Teppichen
             float nest = Weich(.50f, .64f, N(.10f, 74) * .6f + N(.31f, 75) * .4f), kleines = !wild ? 0 : abstand * (1 - Weich(.2f, .6f, blank)) * Mathf.Max(schatten * (.16f + .84f * nest), .70f * nest * Weich(.22f, .5f, steil));
 
-            float staub = Mathf.Exp(-Mathf.Max(0, frei) / STAUB_WEIT) * (.65f + .7f * mittel), platt = Mathf.Max(.62f * (1 - Weich(.2f, PLATT_BIS, frei + (mittel - .5f) * 1.8f)), .75f * Weich(.60f, .72f, N(.22f, 66)) * (1 - Weich(3, 8, frei))); platt = Mathf.Max(platt, .8f * lager); if (grube) staub = Mathf.Max(staub, .55f);
+            float staub = Mathf.Exp(-Mathf.Max(0, frei) / STAUB_WEIT) * (.65f + .7f * mittel), platt = Mathf.Max(.62f * (1 - Weich(.2f, PLATT_BIS, frei + (mittel - .5f) * 1.8f)), .75f * Weich(.60f, .72f, N(.22f, 66)) * (1 - Weich(3, 8, frei))); platt = Mathf.Max(platt, .12f * lager + .58f * tritt); if (grube) staub = Mathf.Max(staub, .55f);
             // Waldboden: Nadeln, Laub, Zapfen und Moospolster, wo Bäume stehen. Bis an den losen Rand der Bahn, nicht darauf
             if (!grube && baeume > .15f) { float moosig = holz ? 0 : Weich(1.2f, 3, frei + (fein - .5f) * 2), boden = Weich(.15f, .55f, baeume) * (1 - Weich(STEIL_AB, STEIL_BIS, steil)) * (1 - Weich(.15f, .6f, blank)) * (1 - .8f * lager); c[(j * n + i) * 4] = B(boden * (plan.AmTrail(x, z) && !holz ? Weich(.2f, 1.3f, frei + (fein - .5f) * 1.6f) : moosig) * (.60f + .8f * mittel)); c[(j * n + i) * 4 + 1] = B(boden * moosig * Weich(.40f, .60f, gross * .4f + fein * .35f + mittel * .25f)); }
             c[(j * n + i) * 4 + 2] = B(beere); c[(j * n + i) * 4 + 3] = B(kleines);

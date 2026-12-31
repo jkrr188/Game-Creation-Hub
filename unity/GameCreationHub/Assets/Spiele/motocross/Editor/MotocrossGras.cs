@@ -95,7 +95,7 @@ public static class MotocrossGras
         var v = (Vector3[])q.v.Clone(); var fertig = new bool[v.Length]; for (int i = 0; i + 2 < q.d.Length; i += 3)
         {
             var n = Vector3.Cross(q.v[q.d[i + 1]] - q.v[q.d[i]], q.v[q.d[i + 2]] - q.v[q.d[i]]); n.y = 0; if (n.sqrMagnitude < 1e-12f) continue; n.Normalize();
-            for (int k = 0; k < 3; k++) { int e = q.d[i + k]; if (fertig[e]) continue; fertig[e] = true; v[e] += n * (Mathf.Max(0, v[e].y) * .85f); }
+            for (int k = 0; k < 3; k++) { int e = q.d[i + k]; if (fertig[e]) continue; fertig[e] = true; v[e] += n * (Mathf.Max(0, v[e].y) * .65f); }
         }
         return new Teil { v = v, n = q.n, t = q.t, u = q.u, d = q.d, m = q.m };
     }
