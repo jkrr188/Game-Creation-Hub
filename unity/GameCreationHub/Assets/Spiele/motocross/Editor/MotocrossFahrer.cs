@@ -85,16 +85,16 @@ public static class MotocrossFahrer
     /// Alles, was Kleidung.cs zum Umziehen braucht
     static void Schrank(Fahrer f, Renderer beine)
     {
-        Texture2D[] Muster(string teil) => Enum.GetNames(typeof(Mx.Stoffmuster)).Select(n => Bild($"{teil}_{n.ToLowerInvariant()}.png", linear: true, strom: false)).ToArray();
-        // strom: false – die Muster hängen an keinem Netz, das Nachladen nach Entfernung wüsste nicht, wie scharf sie sein müssen
+        Texture2D[] Muster(string teil) => Enum.GetNames(typeof(Mx.Stoffmuster)).Select(n => Bild($"{teil}_{n.ToLowerInvariant()}.png", linear: true)).ToArray();
+        // Die Muster hängen an keinem Netz: Wie scharf sie im Speicher liegen, sagt Kleidung.cs, das nur die des getragenen Outfits voll lädt
         var k = f.gameObject.AddComponent<Kleidung>();
         k.mischer = AssetDatabase.LoadAssetAtPath<Shader>(MotocrossBau.Spiel + "/Shader/Kleid.shader");
         k.brille = f.rumpf[2];
         k.bilder = new[]
         {
             new Kleidung.Bild { an = new[] { f.rumpf[0], f.armeAussen, beine }, muster = Muster("fahrer"), teile = Bild("fahrer_teile.png", linear: true, strom: false) },
-            new Kleidung.Bild { an = new[] { f.armeEgo }, muster = Muster("fahrer_arme"), teile = Bild("fahrer_arme_teile.png", linear: true, strom: false) },
-            new Kleidung.Bild { an = new[] { f.rumpf[1] }, muster = new[] { Bild("helm_muster.png", linear: true, strom: false) }, teile = Bild("helm_teile.png", linear: true, strom: false), groesse = 1024 },
+            new Kleidung.Bild { nurEgo = true, an = new[] { f.armeEgo }, muster = Muster("fahrer_arme"), teile = Bild("fahrer_arme_teile.png", linear: true, strom: false) },
+            new Kleidung.Bild { an = new[] { f.rumpf[1] }, muster = new[] { Bild("helm_muster.png", linear: true) }, teile = Bild("helm_teile.png", linear: true, strom: false), groesse = 1024 },
         };
         k.zusaetze = Extras(f.brust);
         f.kleidung = k;
