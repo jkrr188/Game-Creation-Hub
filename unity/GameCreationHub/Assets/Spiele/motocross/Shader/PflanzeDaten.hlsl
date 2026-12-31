@@ -11,7 +11,7 @@ float4 _MxGrasTon;     // rgb = mittlere Farbe der gemalten Wiese: Dorthin läuf
 TEXTURE2D(_MxGrasHoehe);
 TEXTURE2D(_MxGrasMaskeA); // kurz, hoch, trocken, Kraut
 TEXTURE2D(_MxGrasMaskeB); // Farn, Blüten, Staub, niedergedrückt
-TEXTURE2D(_MxGrasMaskeC); // Nadelstreu, Moos
+TEXTURE2D(_MxGrasMaskeC); // Nadelstreu, Moos, Heidelbeere, Kleines (Laufzeit/Unterwuchs.cs: Art 8 und 9)
 
 // ---------- Farbstreuung ----------
 // Der Ton muss vor der Lichtrechnung in die Grundfarbe, danach wäre das Licht vom Himmel schon mit der alten Farbe verrechnet
@@ -105,8 +105,8 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float2 wurzel = GetAbsolutePositionWS(wurzelRel).xz, uv = (wurzel - _MxGrasFeld.xy) * _MxGrasFeld.z;
     float4 a = SAMPLE_TEXTURE2D_LOD(_MxGrasMaskeA, s_linear_clamp_sampler, uv, 0), b = SAMPLE_TEXTURE2D_LOD(_MxGrasMaskeB, s_linear_clamp_sampler, uv, 0);
     bool liegt = art > 5.5; // Nadeln, Laub, Zapfen und Moos: kein Wind, kein Staub, eigene Farben
-    float2 c = liegt ? SAMPLE_TEXTURE2D_LOD(_MxGrasMaskeC, s_linear_clamp_sampler, uv, 0).rg : 0;
-    float dichte = (liegt ? (art < 6.5 ? c.r : c.g) : art < .5 ? a.r : art < 1.5 ? a.g : art < 2.5 ? a.b : art < 3.5 ? a.a : art < 4.5 ? b.r : b.g) * _MxGrasHub.w;
+    float4 c = liegt ? SAMPLE_TEXTURE2D_LOD(_MxGrasMaskeC, s_linear_clamp_sampler, uv, 0) : 0;
+    float dichte = (liegt ? (art < 6.5 ? c.r : art < 7.5 ? c.g : art < 8.5 ? c.b : c.a) : art < .5 ? a.r : art < 1.5 ? a.g : art < 2.5 ? a.b : art < 3.5 ? a.a : art < 4.5 ? b.r : b.g) * _MxGrasHub.w;
     bool flor = art > .2 && art < .5; float wiese = art < .5 ? _MxGrasTon.w > 0 && input.uv3.x > 8 ? max(_MxGrasTon.w, .8) : _MxGrasTon.w : 0; /* kurze Karten ab 13 m haben die Farbe des Bodens */ if (flor) dichte = smoothstep(.02, .36, a.r + .5 * (a.g + a.b)) * _MxGrasHub.w; // reicht weiter als die Büschel, so läuft die Wiese in die Erde aus
     if (_MxGrasFrei.w > 0) dichte *= smoothstep(_MxGrasFrei.z, _MxGrasFrei.w, length(wurzel - _MxGrasFrei.xy) + .7 * (zufall2 - .5));
     float weg = length(wurzelRel.xz), ferne = weg / max(1, _MxGrasHub.z);
@@ -141,7 +141,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     input.positionOS = TransformWorldToObject(rel);
     // Weiches Licht: Halme schauen fast wie der Boden unter ihnen, sonst flimmert die Wiese, und ferne Hänge wären fleckig
     float3 boden = normalize(float3(MxHoehe(wurzel - float2(1, 0)) - MxHoehe(wurzel + float2(1, 0)), 2, MxHoehe(wurzel - float2(0, 1)) - MxHoehe(wurzel + float2(0, 1))));
-    float3 normal = normalize(lerp(TransformObjectToWorldNormal(input.normalOS), boden, lerp(.72, .97, saturate(ferne * 3))));
+    float3 normal = normalize(lerp(TransformObjectToWorldNormal(input.normalOS), boden, lerp(art > 7.5 ? .35 : .72, .97, saturate(ferne * 3))));
     input.normalOS = TransformWorldToObjectNormal(MxZugewandt(normal, rel));
 
     float fleck = .5 + .25 * sin(wurzel.x * .083 + 1.3 * sin(wurzel.y * .061)) + .25 * sin(wurzel.y * .117 + 1.7 * sin(wurzel.x * .047));
