@@ -68,6 +68,14 @@ public class Graskarte
             // Kleines liegt in Nestern: überall im Wald ein wenig, viel an Böschungen und in Mulden zwischen den Teppichen
             float nest = Weich(.50f, .64f, N(.10f, 74) * .6f + N(.31f, 75) * .4f), kleines = !wild ? 0 : abstand * (1 - Weich(.2f, .6f, blank)) * Mathf.Max(schatten * (.16f + .84f * nest), .70f * nest * Weich(.22f, .5f, steil));
 
+            // Rote Grube: Sträucher in Gruppen, wo sich Regen und Feines sammeln, also am Fuß der Wände und Böschungen, um die Mulden und auf der Ebene oben. Horste und dürre Äste stehen darum herum und laufen weiter hinaus
+            if (grube && !holz && lager <= 0 && frei > 2 && T.vorlage.kern is Grubenkern g && g.Offen(x, z))
+            {
+                float d = g.HinterFuss(x, z), hier = T.Sicht(x, z), kehle = Weich(.10f, .55f, (T.Sicht(x + 3.5f, z) + T.Sicht(x - 3.5f, z) + T.Sicht(x, z + 3.5f) + T.Sicht(x, z - 3.5f)) / 4 - hier + .25f * Mathf.Max(0, steil - .1f)), wand = Weich(-11, -4, d) * (1 - Weich(2, 5, d)), absatz = Weich(4, 7, d) * (1 - Weich(17, 21, d)), oben = Weich(19, 25, d);
+                float gunst = Mathf.Max(Mathf.Max(.95f * kehle, .80f * wand), Mathf.Max(Mathf.Max(.75f * absatz, .46f * oben), Mathf.Max(.85f * g.Mulde(x, z), .12f))), gruppe = N(.10f, 76) * .52f + N(.27f, 77) * .30f + gross * .18f, haelt = 1 - Weich(.75f, 1.15f, steil), stehe = 1 - Weich(.5f, .8f, steil);
+                beere = stehe * Weich(4.5f, 7, frei + (fein - .5f) * 2) * .95f * Weich(.615f - .16f * gunst, .745f - .16f * gunst, gruppe); kleines = haelt * Weich(2, 4.5f, frei + (mittel - .5f) * 2) * Mathf.Max(.60f * Weich(.55f - .15f * gunst, .70f - .15f * gunst, gruppe), .22f * gunst * Weich(.45f, .65f, mittel)); c[(j * n + i) * 4] = B(beere); // in der Grube heißt der erste Kanal: Hier steht ein Strauch (Auswahl der Felder)
+            }
+
             float staub = Mathf.Exp(-Mathf.Max(0, frei) / STAUB_WEIT) * (.65f + .7f * mittel), platt = Mathf.Max(.62f * (1 - Weich(.2f, PLATT_BIS, frei + (mittel - .5f) * 1.8f)), .75f * Weich(.60f, .72f, N(.22f, 66)) * (1 - Weich(3, 8, frei))); platt = Mathf.Max(platt, .12f * lager + .58f * tritt); if (grube) staub = Mathf.Max(staub, .55f);
             // Waldboden: Nadeln, Laub, Zapfen und Moospolster, wo Bäume stehen. Bis an den losen Rand der Bahn, nicht darauf
             if (!grube && baeume > .15f) { float moosig = holz ? 0 : Weich(1.2f, 3, frei + (fein - .5f) * 2), boden = Weich(.15f, .55f, baeume) * (1 - Weich(STEIL_AB, STEIL_BIS, steil)) * (1 - Weich(.15f, .6f, blank)) * (1 - .8f * lager); c[(j * n + i) * 4] = B(boden * (plan.AmTrail(x, z) && !holz ? Weich(.2f, 1.3f, frei + (fein - .5f) * 1.6f) : moosig) * (.60f + .8f * mittel)); c[(j * n + i) * 4 + 1] = B(boden * moosig * Weich(.40f, .60f, gross * .4f + fein * .35f + mittel * .25f)); }

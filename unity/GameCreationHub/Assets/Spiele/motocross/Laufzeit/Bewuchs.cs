@@ -454,10 +454,7 @@ public class Bewuchs
         {
             if (frei < FELS_FREI + 7 || ImLager(x, z) || !g.Offen(x, z)) return null; float d = g.HinterFuss(x, z), wand = Weich(-13, -3, d) * (1 - Weich(1, 4, d)), nest = Weich(.60f, .72f, Rausch(x * .03f, z * .03f, 5)); if (Zahl(i, j, 21) > .02f + .62f * wand + .22f * nest) return null; float k = Zahl(i, j, 23); return new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 22) * 4), groesse = .22f + (1.0f + .7f * wand) * k * k * k };
         });
-        Streue(6, 7, 60, (x, z, frei, i, j) =>
-        {
-            if (frei < 9 || ImLager(x, z) || !g.Offen(x, z)) return null; float d = g.HinterFuss(x, z), n = Weich(.52f, .68f, Rausch(x * .028f, z * .028f, 6)); return Zahl(i, j, 61) > (d > 18 ? .05f + .45f * n : .16f * n + .12f * g.Mulde(x, z)) ? null : new Pflanze { art = Art.Busch, form = (int)(Zahl(i, j, 62) * 3), groesse = .45f + .5f * Zahl(i, j, 63) };
-        });
+        // Sträucher sind keine Objekte mehr: Laufzeit/Trockenbusch.cs, Plätze in Graskarte.cs
         Streue(7, 1.9f, 0, (x, z, frei, i, j) =>
         {
             if (frei < 2.2f || ImLager(x, z) || !g.Offen(x, z)) return null; float d = g.HinterFuss(x, z), n = Weich(.50f, .72f, Rausch(x * .045f, z * .045f, 7)); return Zahl(i, j, 71) > (d > 18 ? .04f + .56f * n : .26f * n + .45f * g.Mulde(x, z)) + .006f ? null : new Pflanze { art = Art.Kraut, form = (int)(Zahl(i, j, 72) * 3), groesse = .6f + .7f * Zahl(i, j, 73) };

@@ -212,17 +212,19 @@ public static class MotocrossGras
     const float MATTEN = 4.0f, ZAPFEN = 2.2f, POLSTER = .6f; // je Quadratmeter, wo der Wald am dichtesten ist
 
     /// Heidelbeeren, Sämlinge, Klee, Steine, Pilze und Äste (Laufzeit/Unterwuchs.cs): alles in einem Netz mit einem Bild, damit es nur ein Zeichenaufruf ist
-    static IEnumerable<Gras.Schicht> Unterholz(Unterwuchs.Sorte[] sorten, string name)
+    static IEnumerable<Gras.Schicht> Unterholz(Unterwuchs.Sorte[] sorten, string name, string bild = "unterwuchs", bool schatten = false, Graskarte.Art art = Graskarte.Art.Moos)
     {
-        var stoff = Stoffe.Gibt("unterwuchs") ? Stoffe.Hol("unterwuchs") : Stoffe.Blatt("unterwuchs", Stoffe.Modell(MotocrossBau.Spiel + "/Material/Modelle/unterwuchs/textures/unterwuchs", "1k", blatt: true), Color.white, .25f); var o = new Sammler(); float von = sorten.Min(s => s.von), bis = sorten.Max(s => s.bis);
+        var stoff = Stoffe.Gibt(bild) ? Stoffe.Hol(bild) : Stoffe.Blatt(bild, Stoffe.Modell($"{MotocrossBau.Spiel}/Material/Modelle/{bild}/textures/{bild}", "1k", blatt: true), Color.white, bild == "unterwuchs" ? .25f : .12f); var o = new Sammler(); float von = sorten.Min(s => s.von), bis = sorten.Max(s => s.bis);
         foreach (var s in sorten)
         {
             var formen = s.formen.Select(f => { var m = new Mesh { vertices = f.v.ToArray(), normals = f.n.ToArray(), uv = f.u.ToArray(), triangles = f.d.ToArray() }; m.RecalculateTangents(); var q = new Teil { v = m.vertices, n = m.normals, t = m.tangents, u = m.uv, d = m.triangles, m = stoff }; Object.DestroyImmediate(m); return q; }).ToArray();
             foreach (var b in Streu(Gras.KLEIN, s.jeQm, formen.Length, 1800 + s.saat)) { var q = b; q.kippX = q.kippZ = 0; Setze(o, formen[b.form], q, 1, s.marke, s.von > 0 ? Grenze(s.von, b.z1) : 0, Grenze(s.bis, s.von > 0 ? b.z2 : b.z1)); }
         }
-        var z = new Mesh { name = $"Wald Unterwuchs {name}", indexFormat = o.v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; z.SetVertices(o.v); z.SetNormals(o.n); z.SetTangents(o.t); z.SetUVs(0, o.u); z.SetUVs(1, o.wurzel); z.SetUVs(2, o.wer); z.SetUVs(3, o.weit); z.SetTriangles(o.d, 0); z.bounds = new Bounds(Vector3.zero, new(Gras.KLEIN + 2, 40, Gras.KLEIN + 2)); z.RecalculateUVDistributionMetrics();
-        yield return new Gras.Schicht { stoff = Windig(stoff, "MX_GRAS"), netz = MotocrossBau.Lege(z), art = (int)Graskarte.Art.Moos, kante = Gras.KLEIN, von = von * .8f, bis = bis * STREUT };
+        var z = new Mesh { name = $"{(bild == "unterwuchs" ? "Wald Unterwuchs" : "Trockenbusch")} {name}", indexFormat = o.v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; z.SetVertices(o.v); z.SetNormals(o.n); z.SetTangents(o.t); z.SetUVs(0, o.u); z.SetUVs(1, o.wurzel); z.SetUVs(2, o.wer); z.SetUVs(3, o.weit); z.SetTriangles(o.d, 0); z.bounds = new Bounds(Vector3.zero, new(Gras.KLEIN + 2, 40, Gras.KLEIN + 2)); z.RecalculateUVDistributionMetrics();
+        yield return new Gras.Schicht { stoff = Windig(stoff, "MX_GRAS"), netz = MotocrossBau.Lege(z), art = (int)art, kante = Gras.KLEIN, von = von * .8f, bis = bis * STREUT, schatten = schatten };
     }
+    /// Rote Grube: struppige Sträucher, trockene Horste und dürre Äste (Laufzeit/Trockenbusch.cs) statt Nadeln, Moos und Heidelbeeren. Netze nur aus Sträuchern hängen am Kanal „Streu“, damit leere Felder nichts kosten
+    static IEnumerable<Gras.Schicht> Trocken() => Unterholz(Unterwuchs.TrockenNah(), "nah", "trockenbusch").Concat(Unterholz(Unterwuchs.TrockenMitte(), "Mitte", "trockenbusch")).Concat(Unterholz(Unterwuchs.TrockenFern(), "fern", "trockenbusch", false, Graskarte.Art.Streu)).Concat(Unterholz(Unterwuchs.TrockenSchatten(), "Schatten", "trockenbusch", true, Graskarte.Art.Streu));
 
     /// Nach den Vorlagen aufrufen, solange HubSzenenBau noch offen ist. offen wie in Graskarte
     public static void Baue(Natur natur, Strecke T, Bewuchs plan, System.Func<float, float, float> offen, TerrainLayer[] grund)
@@ -234,7 +236,7 @@ public static class MotocrossGras
         // Die Ferne läuft in die Farbe der ersten Bodenschicht (Wiese, Moos), der Staub hat die der zweiten (lose Erde)
         if (grund is { Length: > 1 }) { g.fern = Mittel(grund[0]); g.staub = Mittel(grund[1]); g.staub.a = T.vorlage.kern is Waldkern ? .75f : .65f; } else if (T.vorlage.kern is Grubenkern) { g.staub = new(.42f, .19f, .10f, .75f); g.fern = AssetDatabase.LoadAssetAtPath<TerrainLayer>(MotocrossBau.Aus + "/grund.terrainlayer") is { } roter ? FernTrocken(Mittel(roter)) : new(.12f, .07f, .05f); }
         g.fern.a = T.frei ? 1 : T.vorlage.kern is Grubenkern ? 0 : T.vorlage.kern is Waldkern ? .3f : .45f; // wie weit das kurze Gras auch nah zur Bodenfarbe hin läuft: ganz auf der Parkwiese, halb auf der Heide
-        int alle = 0; foreach (byte w in g.waechst) alle |= w; g.schichten = (T.frei ? PARKWIESE.Concat(SORTEN.Skip(1)) : SORTEN).Where(s => (alle >> (int)s.art & 1) != 0).SelectMany((s, i) => Schichten(s, 900 + i * 100)).Concat((alle >> (int)Graskarte.Art.Streu) != 0 ? Waldboden() : Enumerable.Empty<Gras.Schicht>()).ToArray();
+        int alle = 0; foreach (byte w in g.waechst) alle |= w; g.schichten = (T.frei ? PARKWIESE.Concat(SORTEN.Skip(1)) : SORTEN).Where(s => (alle >> (int)s.art & 1) != 0).SelectMany((s, i) => Schichten(s, 900 + i * 100)).Concat(T.vorlage.kern is Grubenkern ? Trocken() : (alle >> (int)Graskarte.Art.Streu) != 0 ? Waldboden() : Enumerable.Empty<Gras.Schicht>()).ToArray();
         Debug.Log($"NATUR Gras: {g.schichten.Length} Netze, {g.schichten.Sum(s => s.netz.vertexCount) / 1000} Tsd. Ecken, {string.Join(", ", g.schichten.Select(s => $"{s.netz.name} {s.netz.GetIndexCount(0) / 3}"))}, {uhr.Elapsed.TotalSeconds:0.0} s");
     }
 }
