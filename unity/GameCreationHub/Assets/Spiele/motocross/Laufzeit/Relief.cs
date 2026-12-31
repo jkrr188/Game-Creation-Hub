@@ -481,6 +481,19 @@ public sealed class Rillenplan
                 if (T.frei && !f.holz) { Trage(glatt0, f.rampe - 2.4f, f.rampe + .3f, 1); Trage(glatt0, f.rampe + f.luecke - .4f, f.rampe + f.luecke + 1.2f, .75f); }
                 Trage(land, f.rampe + f.luecke + .15f * f.hang, f.rampe + f.luecke + f.hang * .95f, 1);
             }
+            if (f.art == "stamm") for (int k = 0; k < f.n; k++)
+            {   // Rillen enden am Stamm, das Rad rollt über seine Oberkante (Editor/MotocrossEnduro.cs legt ihn genau dorthin)
+                float ort = T.frei ? (f.s + (k + .5f) * f.welle) / DS : (f.s + (k + .5f) * f.welle) / T.L * T.N, rest = ort - Mathf.Floor(ort);
+                int von = rest > .85f ? Mathf.CeilToInt(ort) : Mathf.FloorToInt(ort), bis = rest < .15f ? von : Mathf.CeilToInt(ort);
+                for (int i = von - 4; i <= bis + 4; i++)
+                {
+                    int c = b.rund ? b.ab + ((i - b.ab) % n + n) % n : i;
+                    if (c < b.ab || c >= b.bis) continue;
+                    if (i >= von && i <= bis) holz[c - b.ab] = 1;
+                    holzVon[c] = -halbe[c] - UEBER;
+                    holzBis[c] = halbe[c] + UEBER;
+                }
+            }
             if (f.holz || f.Bretter)
             {   // Eine Holzwand liegt nur außen in der Kurve, alles andere über die ganze Breite (Editor/MotocrossHolz.cs)
                 int lang = Mathf.CeilToInt((f.art == "sprung" ? f.rampe : f.ende - f.s) / DS) + 3;
@@ -728,7 +741,7 @@ public sealed class Rillenplan
                 if (brett[a] > 0 && holzBis[a] > holzVon[a])
                 {
                     float vorbei = Mathf.Max(holzVon[a] - quer, quer - holzBis[a]);
-                    eben = Mathf.Max(eben, brett[a] * (1 - Weich(.1f, .9f, vorbei)));
+                    eben = Mathf.Max(eben, Mathf.Lerp(brett[a], brett[e], t) * (1 - Weich(.1f, .9f, vorbei)));
                     brettAuf = Mathf.Max(brettAuf, Mathf.Lerp(holzDa[a], holzDa[e], t) * (1 - Weich(0, .15f, vorbei)));
                 }
                 sw += w; sh += w * h * (1 - rand * .85f); float blank = (quer - linie[a]) / (b.trail ? .55f : 1.35f); blank = blank * blank; blank = blank < 1 ? (1 - blank) * (1 - blank) : 0;

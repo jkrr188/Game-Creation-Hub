@@ -15,9 +15,9 @@ public static class MotocrossEnduro
 {
     /// Alles, was der Bau aus dem Repertoire braucht. Die Kennungen stehen ganz da, damit der Hub sie vor dem Bau lädt
     public static readonly string[] BRAUCHT = { "rep:fels_trocken", "rep:fels_moos_klein" };
-    const string RINDE = "stammrinde", WURZEL = "wurzelrinde", SCHNITT = "stammschnitt", SEIL = "torseil", TUCH = "tortuch", SOCKEL = "torsockel", STAHL = "traverse";
+    const string RINDE = "stammrinde", WURZEL = "wurzelrinde", SCHNITT = "stammschnitt", SEIL = "torseil", TUCH = "tortuch", SOCKEL = "torsockel", BLANK = "stammblank", STAHL = "traverse";
     /// So viel schaut in der Fahrspur höchstens aus dem Boden (Meter)
-    const float STAMM_HOCH = .045f, WURZEL_HOCH = .05f, STEIN_HOCH = .10f;
+    const float STAMM_HOCH = Relief.BRETTER, WURZEL_HOCH = .05f, STEIN_HOCH = .10f;
 
     public static void Bauen(Transform welt, Strecke T)
     {
@@ -56,6 +56,8 @@ public static class MotocrossEnduro
     static void Rindenstoffe()
     {
         Stoffe.Lit(RINDE, MotocrossNatur.Rinde(), 1, new(.74f, .67f, .60f), 0, .62f, 1.3f, OhneAufkleber); Stoffe.Lit(WURZEL, MotocrossNatur.Rinde(), 1, new(1.25f, 1.02f, .80f), 0, .72f, .8f, OhneAufkleber);
+        // In der Spur haben die Reifen die Rinde abgefahren: helles Holz mit Rissen der Länge nach. Als Rinde sah das Stück aus wie ein Loch im Weg
+        Stoffe.Lit(BLANK, MotocrossOrt.Satz("rep:bretter_verwittert"), 1, new(1.18f, .98f, .76f), 0, .55f, 1, OhneAufkleber);
         // Schnittfläche: Jahresringe, dunkler Kern, Trockenrisse
         const int G = 512; string z = MotocrossBau.Aus + "/Texturen/stammschnitt.png"; var o = new Color[G * G];
         Parallel.For(0, G, y => { for (int x = 0; x < G; x++)
@@ -72,7 +74,7 @@ public static class MotocrossEnduro
     /// Querrichtung zu d, auch für senkrechte Pfosten
     static Vector3 Seite(Vector3 d) => Vector3.Cross(Mathf.Abs(d.y) > .9f ? Vector3.right : Vector3.up, d).normalized;
     /// Krummes Rohr durch die Punkte p mit den Halbmessern r. rau = wie knorrig (Anteil des Halbmessers), an den Enden glatt, damit die Schnittflächen passen
-    static void Rohr(Netz N, string stoff, List<Vector3> p, List<float> r, int ecken, float keim, float rau, float dehnung)
+    static void Rohr(Netz N, string stoff, List<Vector3> p, List<float> r, int ecken, float keim, float rau, float dehnung, System.Func<int, int, string> wo = null)
     {
         int n = p.Count; var e = new int[n, ecken + 1]; float mal = Mathf.Max(1, Mathf.Round(2 * Mathf.PI * r[n / 2] * dehnung)), weg = 0;
         for (int i = 0; i < n; i++)
@@ -84,7 +86,7 @@ public static class MotocrossEnduro
                 e[i, k] = N.Ecke(p[i] + nn * (r[i] * (1 + knorrig * (Bewuchs.Rausch(k % ecken * .83f + keim, weg * 1.7f + keim * .31f, 601) - .5f))), nn, new Vector2(k / (float)ecken * mal, weg * dehnung));
             }
         }
-        for (int i = 0; i + 1 < n; i++) for (int k = 0; k < ecken; k++) { N.Dreieck(stoff, e[i, k], e[i, k + 1], e[i + 1, k]); N.Dreieck(stoff, e[i, k + 1], e[i + 1, k + 1], e[i + 1, k]); }
+        for (int i = 0; i + 1 < n; i++) for (int k = 0; k < ecken; k++) { string m = wo?.Invoke(i, k) ?? stoff; N.Dreieck(m, e[i, k], e[i, k + 1], e[i + 1, k]); N.Dreieck(m, e[i, k + 1], e[i + 1, k + 1], e[i + 1, k]); }
     }
     /// Schnittfläche, d zeigt vom Holz weg
     static void Scheibe(Netz N, Vector3 p, Vector3 d, float r, int ecken = 14)
@@ -107,11 +109,11 @@ public static class MotocrossEnduro
         float dick = Mathf.Clamp(f.h * .85f, .17f, .34f), r0 = dick * z.Z(1, 1.1f), r1 = dick * z.Z(.80f, .92f); if (z.Ja(.5f)) (r0, r1) = (r1, r0);
         float links = -R.breit - z.Z(.7f, 1.35f), rechts = R.breit + z.Z(.7f, 1.35f), schraeg = Mathf.Min(.08f, .15f / R.breit) * z.Z(.5f, 1) * (z.Ja(.5f) ? 1 : -1), rand = R.breit * .92f; const float RAU = .05f;
         float Dicke(float q) => Mathf.Lerp(r0, r1, (q - links) / (rechts - links));
-        // Oberkante in der Spur: folgt dem Boden, leicht geglättet. Daneben läuft der Stamm gerade weiter
-        float Oben(float q) => Mathf.Min((R.Boden(q - .3f, u + (q - .3f) * schraeg).y + R.Boden(q, u + q * schraeg).y + R.Boden(q + .3f, u + (q + .3f) * schraeg).y) / 3, R.Boden(q, u + q * schraeg).y) + STAMM_HOCH;
+        // Oberkante in der Spur: genau so hoch über dem Boden, wie das Rad rollt (Rillenplan, „stamm“). Daneben läuft der Stamm gerade weiter
+        float Oben(float q) => R.Boden(q, u + q * schraeg).y + STAMM_HOCH;
         float oL = Oben(-rand), oR = Oben(rand), steig = Mathf.Clamp((oR - oL) / (2 * rand), -.25f, .25f); float Hoch(float q) => q < -rand ? oL + (q + rand) * steig : q > rand ? oR + (q - rand) * steig : Oben(q);
         int n = Mathf.CeilToInt((rechts - links) / .4f); var p = new List<Vector3>(); var r = new List<float>(); for (int i = 0; i <= n; i++) { float q = Mathf.Lerp(links, rechts, i / (float)n), d = Dicke(q); var o = R.Boden(q, u + q * schraeg); o.y = Hoch(q) - d * (1 + RAU); p.Add(o); r.Add(d); }
-        Rohr(N, RINDE, p, r, 16, keim * 1.37f, RAU, 1); Scheibe(N, p[0], (p[0] - p[1]).normalized, r[0], 16); Scheibe(N, p[n], (p[n] - p[n - 1]).normalized, r[n], 16);
+        Rohr(N, RINDE, p, r, 16, keim * 1.37f, RAU, 1, (i, k) => Mathf.Abs(Mathf.Lerp(links, rechts, (i + .5f) / n)) + .5f * (Bewuchs.Rausch(k * .7f, keim * 1.9f, 602) - .5f) < R.breit * .85f ? BLANK : RINDE); Scheibe(N, p[0], (p[0] - p[1]).normalized, r[0], 16); Scheibe(N, p[n], (p[n] - p[n - 1]).normalized, r[n], 16);
         // Aststummel und je zwei Pflöcke neben der Spur, die den Stamm halten
         foreach (int s in new[] { -1, 1 })
         {
