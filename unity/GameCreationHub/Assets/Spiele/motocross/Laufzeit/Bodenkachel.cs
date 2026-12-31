@@ -83,8 +83,14 @@ public sealed class Bodenkachel
 
     /// Wie weit das Gelände hier unter die Bahn gesenkt wird. m = Meter neben dem Rand, enge = Breite des Saums (1 = normal)
     public static float Senkung(float m, float enge) => SENKUNG * (1 - Weich(SENKT_BIS * enge, SENKT_AB * enge, m));
-    /// Schmale Trails haben einen schmalen Saum, sonst läge neben dem Pfad überall Erde
-    public static float Enge(Strecke T, int punkt) => punkt < 0 || !T.frei ? 1 : T.LinieBei(punkt).stil switch { 'E' => .42f, 'N' => .75f, _ => 1 };
+    /// Schmale Trails haben einen schmalen Saum, sonst läge neben dem Pfad überall Erde. Im Park wird jeder Weg außerdem alle paar Meter schmaler und breiter:
+    /// Mal ist nur die Spur offen, mal ist der Rand ausgefahren. Betrifft nur das Bild, gefahren wird auf derselben Breite
+    public static float Enge(Strecke T, int punkt)
+    {
+        if (punkt < 0 || !T.frei) return 1;
+        float s = punkt * Strecke.DS, rausch = .65f * Bewuchs.Rausch(s * .045f, 3, 471) + .35f * Bewuchs.Rausch(s * .17f, 7, 472), offen = Weich(.30f, .70f, rausch);
+        return T.LinieBei(punkt).stil switch { 'E' => .36f + .12f * offen, 'N' => .40f + .30f * offen, 'F' => .45f + .40f * offen, _ => .55f + .45f * offen };
+    }
 
     /// Stück mit der Ecke (x0, z0) und dieser Kante rechnen. klumpen: 0 keine, 1 große, 2 alle
     public void Rechne(Relief r, float x0, float z0, float kante, int klumpen)

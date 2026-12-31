@@ -156,12 +156,18 @@ public class Parkkern : Gelaendekern
     (float h, float erde) Hoechster(float x, float z)
     {
         int i = Mathf.RoundToInt(x / ZELLE) + ZELLEN, j = Mathf.RoundToInt(z / ZELLE) + ZELLEN; float h = 0, e = 0, rand = .45f + 1.1f * Bewuchs.Rausch(x * .24f, z * .24f, 460); // ausgefranst, sonst liegt auf der Wiese ein braunes Rechteck
-        foreach (var k in FEST) { float f = Form(k, x, z); h = Mathf.Max(h, f); e = Mathf.Max(e, Weich(.12f, .45f, f / k.h * rand)); }
+        foreach (var k in FEST) { float f = Form(k, x, z); h = Mathf.Max(h, f); if (f > 0) e = Mathf.Max(e, Ausgefahren(k, x, z, f / k.h, rand)); }
         for (int b = Mathf.Max(0, j - 1); b <= Mathf.Min(2 * ZELLEN, j + 1); b++) for (int a = Mathf.Max(0, i - 1); a <= Mathf.Min(2 * ZELLEN, i + 1); a++)
         {
-            var k = buckel[b, a]; if (k.h <= 0) continue; float f = Form(k, x, z); h = Mathf.Max(h, f); e = Mathf.Max(e, k.rampe ? Weich(.12f, .45f, f / k.h * rand) : .8f * Weich(.72f, .95f, f / k.h));
+            var k = buckel[b, a]; if (k.h <= 0) continue; float f = Form(k, x, z); h = Mathf.Max(h, f); if (f > 0 && k.rampe) e = Mathf.Max(e, Ausgefahren(k, x, z, f / k.h, rand)); // runde Buckel sind bewachsen
         }
         return (h, e);
+    }
+    /// Auf einem Kicker ist nur die Spur nackt, die Flanken sind Wiese: Sonst liegt ein brauner Klecks im Gras
+    static float Ausgefahren(Buckel k, float x, float z, float hoch, float rand)
+    {
+        float quer = Mathf.Abs((x - k.x) * k.cz - (z - k.z) * k.sx) + 1.6f * (Bewuchs.Rausch(x * .55f, z * .55f, 461) - .5f);
+        return .85f * Weich(.10f, .40f, hoch * rand) * (1 - Weich(.5f, 1.5f, quer));
     }
     static float Wiese((float x, float z, float r, float yaw) w, float x, float z, out float anteil)
     {
@@ -201,7 +207,7 @@ public class Parkkern : Gelaendekern
     public float Blank(float x, float z)
     {
         float e = Hoechster(x, z).erde, q = 5 * (Bewuchs.Rausch(x * .16f, z * .16f, 414) - .5f); foreach (var p in PLAETZE) { float dx = x - p.x, dz = z - p.z; e = Mathf.Max(e, 1 - Weich(p.r - 5, p.r + 1, Mathf.Sqrt(dx * dx + dz * dz) + q)); }
-        foreach (var w in WIESEN) { Wiese(w, x, z, out float a); if (a > 0) e = Mathf.Max(e, a * Weich(.42f, .62f, Bewuchs.Rausch(x * .06f, z * .06f, 415))); }
+        foreach (var w in WIESEN) { Wiese(w, x, z, out float a); if (a > 0) e = Mathf.Max(e, .8f * a * Weich(.62f, .76f, .7f * Bewuchs.Rausch(x * .13f, z * .13f, 415) + .3f * Bewuchs.Rausch(x * .5f, z * .5f, 416))); }
         foreach (var (_, zug) in KANTEN) { float d = ZurKante(zug, x, z, out float ende); if (ende > .2f) e = Mathf.Max(e, .95f * (1 - Weich(1.4f, 4.5f, Mathf.Abs(d + .8f)))); } // nackte Bruchkante
         e = Mathf.Max(e, .9f * (1 - Weich(1.5f, 4, ZumBach(x, z) + q * .4f)));
         e = Mathf.Max(e, .9f * Weich(.62f, .95f, Rinne(x, z) + q * .06f) * Weich(.42f, .60f, Bewuchs.Rausch(x * .055f, z * .055f, 452))); // Grund der Rinnen

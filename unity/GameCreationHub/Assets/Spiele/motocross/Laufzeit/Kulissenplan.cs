@@ -283,7 +283,10 @@ public static class Kulissenplan
 
     // ---------- Waldkessel ----------
     /// Startplatz am Gipfel des Parks: Wegweiser und Feuerstelle (x, z)
-    public static readonly Vector2 WEGWEISER = new(-34.5f, 361), FEUER = new(-9, 377);
+    public static readonly Vector2 WEGWEISER = new(-17.2f, 354), FEUER = new(-9, 377);
+    /// Abfahrten auf dem Wegweiser. Ihr eigenes Schild entfällt, wenn es keine WEGWEISER_NAH Meter daneben stünde
+    public static readonly string[] ABFAHRTEN = { "Große Runde", "Falllinie", "Schlange", "Kammflug", "Hexenwald", "Wurzelgasse" };
+    public const float WEGWEISER_NAH = 45;
     /// Berghütte mit Blick auf die Startrampe, daneben Brennholz
     static void Gipfel(Strecke T, Suche o)
     {

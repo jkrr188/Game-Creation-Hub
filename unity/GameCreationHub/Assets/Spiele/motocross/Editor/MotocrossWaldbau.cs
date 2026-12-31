@@ -8,6 +8,24 @@ public static class MotocrossWaldbau
 {
     const string HOLZ = "waldbretter", DUNKEL = "waldbalken", DACH = "moosdach", RINDE = "fichte_rinde", SCHNITT = "hirnholz";
 
+    /// Eine Dachseite aus Reihen kurzer Schindeln, jede liegt auf der nächsten. s = Seite, First bei x = 0. Unten und stellenweise sitzt dunkles Moos
+    static void Schindeln(Netz N, int s, float schraeg, float lang)
+    {
+        const float REIHE = .34f;
+        var z = new Zufall(s > 0 ? 61 : 67);
+        int reihen = Mathf.CeilToInt(schraeg / REIHE);
+        for (int i = 0; i < reihen; i++)
+            for (float a = -lang / 2; a < lang / 2 - .01f;)
+            {
+                float b = Mathf.Min(lang / 2, a + z.Z(.45f, 1.3f)), breit = Mathf.Min(REIHE, schraeg - i * REIHE);
+                if (lang / 2 - b < .3f) b = lang / 2;
+                bool moos = z.Ja(.05f + .32f * i / reihen);
+                N.Push(Matrix4x4.TRS(new(s * (i * REIHE + breit / 2 + .03f), .075f + z.Z(0, .014f), (a + b) / 2), Quaternion.Euler(0, 0, s * 4.5f), Vector3.one));
+                N.Kasten(moos ? DACH : HOLZ, Vector3.zero, new(breit + .10f, moos ? .05f : .034f, b - a - .006f), moos ? .012f : 0);
+                N.Pop();
+                a = b;
+            }
+    }
     public static void Baue(Netz N, Ding was, int nr, float tief)
     {
         if (was == Ding.Huette) Huette(N, tief); else if (was == Ding.Holzstapel) Stapel(N, nr);
@@ -38,12 +56,12 @@ public static class MotocrossWaldbau
             int i = N.Ecke(a, nn), k = N.Ecke(b, nn), l = N.Ecke(o, nn); if (s > 0) N.Dreieck(HOLZ, i, k, l); else N.Dreieck(HOLZ, i, l, k);
             int i2 = N.Ecke(a - nn * .05f, nn * -1), k2 = N.Ecke(b - nn * .05f, nn * -1), l2 = N.Ecke(o - nn * .05f, nn * -1); if (s > 0) N.Dreieck(HOLZ, i2, l2, k2); else N.Dreieck(HOLZ, i2, k2, l2);
         }
-        // Dach über Wand und Veranda, dick bemoost
+        // Dach über Wand und Veranda
         float lang = T + .5f, front = T + vorn + .3f, w = Mathf.Atan2(F - H - .2f, B) * Mathf.Rad2Deg, schraeg = Mathf.Sqrt((F - H - .2f) * (F - H - .2f) + B * B) + .75f;
         foreach (int s in new[] { -1, 1 })
         {
             N.Push(Matrix4x4.TRS(new(0, F, (front - lang) / 2), Quaternion.Euler(0, 0, -s * w), Vector3.one));
-            N.Kasten(DACH, new(s * schraeg / 2, .10f, 0), new(schraeg, .14f, front + lang), .03f); N.Kasten(HOLZ, new(s * schraeg / 2, -.01f, 0), new(schraeg - .06f, .06f, front + lang - .1f));
+            Schindeln(N, s, schraeg, front + lang); N.Kasten(HOLZ, new(s * schraeg / 2, -.01f, 0), new(schraeg - .06f, .06f, front + lang - .1f));
             for (int i = 0; i < 6; i++) N.Kasten(DUNKEL, new(s * schraeg / 2, -.11f, -(front + lang) / 2 + .3f + i * (front + lang - .6f) / 5), new(schraeg - .1f, .14f, .10f));
             N.Pop();
         }
