@@ -14,10 +14,10 @@ public static class MotocrossFahrer
     static readonly Vector3 HELM = new(0, .166f, .030f);
     const float HELM_BREITE = .275f, HELM_KLEINER = .94f; // Helm und Brille passen in dieser Breite zusammen, am Kopf sitzen beide etwas kleiner
     /// So oft wiederholt sich das Gewebe über das ganze Kleidungsbild (rund 2,2 m), Stärke in den Normalen.
-    /// 32 = ein Faden alle 2 mm: So grob sieht man ihn auf der Hose noch aus dem Helm (bei 80 verschwimmt er zu einer glatten Fläche)
-    const float GEWEBE = 32, GEWEBE_STARK = 1.3f;
+    /// Eine Kachel hat 16 Fäden, 72 sind also einer alle 2 mm. In der Ferne läuft das Muster aus (mipMapFadeDistance in fahrer_gewebe.png.meta), sonst flimmert es
+    const float GEWEBE = 72, GEWEBE_STARK = .55f;
     /// Dasselbe für die Ego-Arme: Ihr Bild deckt rund 0,56 m, eine Masche ist dort etwa 2 mm groß
-    const float GEWEBE_EGO = 18, GEWEBE_EGO_STARK = .8f;
+    const float GEWEBE_EGO = 18, GEWEBE_EGO_STARK = .5f;
     /// Vereinfachte Stufen des Netzes für die Ferne (Mesh-LOD): Darum dürfen fünf Gegner denselben Fahrer tragen
     const int STUFEN = 4;
 
@@ -201,7 +201,7 @@ public static class MotocrossFahrer
         x.SetTexture("_DetailMap", Stoffe.Tex(BILDER + "fahrer_gewebe.png", linear: true));
         x.SetTextureScale("_DetailMap", Vector2.one * oft);
         x.SetFloat("_DetailNormalScale", stark);
-        x.SetFloat("_DetailAlbedoScale", .9f);
+        x.SetFloat("_DetailAlbedoScale", .6f);
         x.SetFloat("_DetailSmoothnessScale", .5f);
     }
     static Texture2D Bild(string n, bool normal = false, bool linear = false, bool strom = true) => Stoffe.Tex(BILDER + n, normal, linear, klemmen: true, strom: strom);
