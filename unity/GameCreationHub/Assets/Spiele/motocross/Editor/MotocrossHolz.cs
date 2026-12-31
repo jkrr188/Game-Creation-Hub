@@ -12,6 +12,12 @@ public static class MotocrossHolz
     const float LIEGT = .035f, BREIT = .19f, DICK = .045f, FUGE = .018f;
     /// So weit reicht das Holz an Rampen über die Fahrbahn hinaus (Meter)
     const float UEBER = .40f;
+    /// Ab so vielen Metern steht die einfache Fassung da, ab SICHT gar keine mehr (bei 60° Bildwinkel). Vereinfacht: GROB Bretter zu einem, Rundholz mit KANTEN Ecken
+    const float FERN = 45, SICHT = 450;
+    const int GROB = 3, KANTEN = 5;
+    /// Gerade entsteht die einfache Fassung
+    static bool grob;
+    static int Ecken(int n) => grob ? KANTEN : n;
 
     public static void Bauen(Transform welt, Strecke T, Bewuchs plan)
     {
@@ -23,13 +29,25 @@ public static class MotocrossHolz
         var e = MotocrossBau.Leer("Holz", welt); int nr = 0;
         foreach (var f in T.teile)
         {
-            var N = new Netz(); var z = new Zufall(900 + ++nr); var l = T.LinieBei(T.Index(f.s)); var mitte = T.Ort(f.s, 0, out _); N.Push(-mitte);
-            if (f.art == "deck") Startrampe(N, T, l, f, z);
-            else if (f.art == "sprung" && f.holz) Absprung(N, T, l, f, z);
-            else if (f.art == "knueppel") Knueppel(N, T, l, f, z);
-            else if (f.art == "wand") Wand(N, T, l, f, z);
-            else if (f.art == "schraeg") Randstamm(N, T, l, f, z);
-            N.Pop(); Stell(N, e, "Holz " + f.name, mitte, 0);
+            var l = T.LinieBei(T.Index(f.s));
+            var mitte = T.Ort(f.s, 0, out _);
+            nr++;
+            Netz Zimmere(bool einfach)
+            {
+                grob = einfach;
+                var N = new Netz();
+                var z = new Zufall(900 + nr);
+                N.Push(-mitte);
+                if (f.art == "deck") Startrampe(N, T, l, f, z);
+                else if (f.art == "sprung" && f.holz) Absprung(N, T, l, f, z);
+                else if (f.art == "knueppel") Knueppel(N, T, l, f, z);
+                else if (f.art == "wand") Wand(N, T, l, f, z);
+                else if (f.art == "schraeg") Randstamm(N, T, l, f, z);
+                N.Pop();
+                grob = false;
+                return N;
+            }
+            Stufen(Zimmere(false), Zimmere(true), e, "Holz " + f.name, mitte);
         }
         foreach (string name in new[] { "Wurzelgasse", "Fuchsbau", "Krähennest", "Holzweg" }) Torbaum(e, T, name, nr++);
         Gipfel(e, T, plan);
@@ -39,6 +57,27 @@ public static class MotocrossHolz
     {
         if (N.Ecken == 0) return; var m = N.AlsMesh(name, out var stoffe); m.RecalculateUVDistributionMetrics();
         MotocrossBau.Ding(name, e, MotocrossBau.Lege(m), stoffe, ort).transform.localRotation = Quaternion.Euler(0, yaw, 0);
+    }
+
+    /// Zwei Detailstufen, am Übergang blendet Unity weich um
+    static void Stufen(Netz fein, Netz einfach, Transform e, string name, Vector3 ort)
+    {
+        if (fein.Ecken == 0) return;
+        var o = MotocrossBau.Leer(name, e, ort).gameObject;
+        Renderer Teil(Netz N, string teil)
+        {
+            var m = N.AlsMesh(name + teil, out var stoffe);
+            m.RecalculateUVDistributionMetrics();
+            return MotocrossBau.Ding(name + teil, o.transform, MotocrossBau.Lege(m), stoffe).GetComponent<MeshRenderer>();
+        }
+        var nah = Teil(fein, "");
+        var fern = Teil(einfach, " fern");
+        var g = o.AddComponent<LODGroup>();
+        g.fadeMode = LODFadeMode.CrossFade;
+        g.SetLODs(new[] { new LOD(.5f, new[] { nah }), new LOD(.01f, new[] { fern }) });
+        g.RecalculateBounds();
+        float Hoehe(float meter) => g.size * 1.5f / (1.155f * meter); // 1,5 = LOD-Einstellung des Spiels, siehe MotocrossOrt.Hoehe
+        g.SetLODs(new[] { new LOD(Mathf.Min(.9f, Hoehe(FERN)), new[] { nah }) { fadeTransitionWidth = .12f }, new LOD(Hoehe(SICHT), new[] { fern }) { fadeTransitionWidth = .12f } });
     }
 
     // ---------- Bretter und Rundholz ----------
@@ -58,28 +97,31 @@ public static class MotocrossHolz
     }
     static void Stamm(Netz N, Vector3 a, Vector3 b, float r0, float r1, int ecken = 9)
     {
+        if (grob) { N.Rohr(RINDE, a, b, r0, r1, KANTEN, true); return; }
         var d = (b - a).normalized; N.Rohr(RINDE, a, b, r0, r1, ecken); N.Rohr(SCHNITT, a - d * .012f, a, r0 * .99f, -1, ecken, true); N.Rohr(SCHNITT, b, b + d * .012f, r1 * .99f, -1, ecken, true);
     }
     /// Bretterbelag quer zur Fahrt von s0 bis s1, je Seite halb Meter breit. In der Querrichtung biegt er sich mit dem Boden
     static void Belag(Netz N, Strecke T, float s0, float s1, float links, float rechts, int stuecke, Zufall z, float rand = 99)
     {
-        for (float s = s0 + BREIT / 2; s < s1; s += BREIT + FUGE) for (int k = 0; k < stuecke; k++)
+        float breit = grob ? GROB * BREIT + (GROB - 1) * FUGE : BREIT;
+        for (float s = s0 + breit / 2; s < s1; s += breit + FUGE) for (int k = 0; k < stuecke; k++)
         {
             float qa = Mathf.Lerp(links, rechts, k / (float)stuecke), qb = Mathf.Lerp(links, rechts, (k + 1f) / stuecke); if (k == 0) qa -= z.Z(0, .07f); if (k == stuecke - 1) qb += z.Z(0, .07f);
             Vector3 a = Eben(T, s, qa, rand), b = Eben(T, s, qb, rand), m = Boden(T, s, (qa + qb) / 2); float mehr = Mathf.Max(0, m.y - (a.y + b.y) / 2) + LIEGT + z.Z(0, .006f); a.y += mehr; b.y += mehr;
-            Brett(N, a, b, (Boden(T, s + .15f, (qa + qb) / 2) - Boden(T, s - .15f, (qa + qb) / 2)).normalized, BREIT, z);
+            Brett(N, a, b, (Boden(T, s + .15f, (qa + qb) / 2) - Boden(T, s - .15f, (qa + qb) / 2)).normalized, breit, z);
         }
     }
     /// Balken an einer Kante des Belags entlang, alle zwei Meter ein Pfosten in den Grund
     static void Kante(Netz N, Strecke T, float s0, float s1, float q, Zufall z, float rand = 99)
     {
-        const float r = .075f; for (float s = s0; s < s1 - .1f; s += 1) { Vector3 a = Eben(T, s, q, rand), b = Eben(T, Mathf.Min(s + 1.05f, s1), q, rand); a.y += .01f; b.y += .01f; N.Rohr(BALKEN, a, b, r, -1, 8, true); }
-        for (float s = s0 + .3f; s < s1; s += 2) { var p = Boden(T, s, q + Mathf.Sign(q) * .12f); N.Rohr(BALKEN, p + Vector3.down * .5f, new Vector3(p.x, Mathf.Max(p.y, Eben(T, s, q, rand).y) + z.Z(.10f, .18f), p.z), .055f, .05f, 7, true); }
+        const float r = .075f; for (float s = s0; s < s1 - .1f; s += 1) { Vector3 a = Eben(T, s, q, rand), b = Eben(T, Mathf.Min(s + 1.05f, s1), q, rand); a.y += .01f; b.y += .01f; N.Rohr(BALKEN, a, b, r, -1, Ecken(8), true); }
+        for (float s = s0 + .3f; s < s1; s += 2) { var p = Boden(T, s, q + Mathf.Sign(q) * .12f); N.Rohr(BALKEN, p + Vector3.down * .5f, new Vector3(p.x, Mathf.Max(p.y, Eben(T, s, q, rand).y) + z.Z(.10f, .18f), p.z), .055f, .05f, Ecken(7), true); }
         // Bretterschürze, wo das Holz frei über der Erde steht
-        for (float s = s0 + .1f; s < s1 && rand < 90; s += .21f)
+        float schritt = grob ? GROB * .21f : .21f;
+        for (float s = s0 + schritt / 2; s < s1 && rand < 90; s += schritt)
         {
             var u = Boden(T, s, q); float deck = Eben(T, s, q, rand).y; if (deck - u.y < .07f) continue; T.Ort(s, 0, out float yaw); N.Push(new Vector3(u.x, 0, u.z), yaw * Mathf.Rad2Deg);
-            N.versatz = new(z.Z(0, 3), z.Z(0, 3)); N.Kasten(BRETT, new(0, (deck + u.y) / 2 - .14f, 0), new(.035f, deck - u.y + .24f, .19f)); N.versatz = default; N.Pop();
+            N.versatz = new(z.Z(0, 3), z.Z(0, 3)); N.Kasten(BRETT, new(0, (deck + u.y) / 2 - .14f, 0), new(.035f, deck - u.y + .24f, schritt - .02f)); N.versatz = default; N.Pop();
         }
     }
 
@@ -106,8 +148,8 @@ public static class MotocrossHolz
     static void Wand(Netz N, Strecke T, Linie l, Hindernis f, Zufall z)
     {
         float aussen = -f.seite, innen = l.Breite * .30f, oben = l.Breite + 1.05f; Belag(N, T, f.s, f.ende, aussen > 0 ? innen : -oben, aussen > 0 ? oben : -innen, 4, z);
-        for (float s = f.s; s < f.ende - .2f; s += 1) { Vector3 a = Boden(T, s, aussen * oben), b = Boden(T, Mathf.Min(s + 1.05f, f.ende), aussen * oben); a.y += .03f; b.y += .03f; N.Rohr(BALKEN, a, b, .08f, -1, 8, true); }
-        for (float s = f.s + .5f; s < f.ende; s += 2.2f) { Vector3 a = Boden(T, s, aussen * oben), b = Boden(T, s, aussen * (oben + 1.6f)); N.Rohr(BALKEN, a + Vector3.down * .7f, a + Vector3.up * .22f, .07f, .06f, 8, true); N.Rohr(BALKEN, b + Vector3.down * .3f, a + Vector3.up * .05f, .055f, .05f, 7, true); }
+        for (float s = f.s; s < f.ende - .2f; s += 1) { Vector3 a = Boden(T, s, aussen * oben), b = Boden(T, Mathf.Min(s + 1.05f, f.ende), aussen * oben); a.y += .03f; b.y += .03f; N.Rohr(BALKEN, a, b, .08f, -1, Ecken(8), true); }
+        for (float s = f.s + .5f; s < f.ende; s += 2.2f) { Vector3 a = Boden(T, s, aussen * oben), b = Boden(T, s, aussen * (oben + 1.6f)); N.Rohr(BALKEN, a + Vector3.down * .7f, a + Vector3.up * .22f, .07f, .06f, Ecken(8), true); N.Rohr(BALKEN, b + Vector3.down * .3f, a + Vector3.up * .05f, .055f, .05f, Ecken(7), true); }
     }
     /// Am tiefen Rand der Schrägfahrt liegt ein Stamm, der die Erde hält
     static void Randstamm(Netz N, Strecke T, Linie l, Hindernis f, Zufall z)
@@ -115,7 +157,7 @@ public static class MotocrossHolz
         float q = -f.seite * (l.Breite + .28f), r = z.Z(.12f, .16f); for (float s = f.s + 1.2f; s + 1.5f < f.ende; s += 3.6f)
         {
             float bis = Mathf.Min(s + 3.5f, f.ende - .8f); Vector3 a = Boden(T, s, q), b = Boden(T, bis, q); a.y += r * .45f; b.y += r * .45f; Stamm(N, a, b, r, r * .9f, 12);
-            foreach (float t in new[] { .2f, .8f }) { var p = Boden(T, Mathf.Lerp(s, bis, t), q + Mathf.Sign(q) * (r + .06f)); N.Rohr(BALKEN, p + Vector3.down * .4f, p + Vector3.up * (r + .16f), .045f, .04f, 7, true); }
+            foreach (float t in new[] { .2f, .8f }) { var p = Boden(T, Mathf.Lerp(s, bis, t), q + Mathf.Sign(q) * (r + .06f)); N.Rohr(BALKEN, p + Vector3.down * .4f, p + Vector3.up * (r + .16f), .045f, .04f, Ecken(7), true); }
         }
     }
     /// Umgestürzter Baum schräg über dem Trail, in der Mitte 3,9 m hoch: Man fährt darunter durch
@@ -144,8 +186,8 @@ public static class MotocrossHolz
             const float SCHRITT = 1.9f; float von = f.s + 4.2f, bis = f.s + Strecke.DECK_AB + .6f; Vector3? alt = null;
             for (float s = von; s <= bis + .01f; s += SCHRITT)
             {
-                var fuss = Boden(T, s, x + q * .10f); float deck = Eben(T, s, x, rand).y; var kopf = new Vector3(fuss.x, deck + 1.02f, fuss.z); N.Rohr(BALKEN, fuss + Vector3.down * .6f, kopf + Vector3.up * .06f, .07f, .06f, 9, true);
-                if (alt is { } v) { N.Rohr(BALKEN, v, kopf, .05f, -1, 8, true); N.Rohr(BALKEN, v + Vector3.down * .48f, kopf + Vector3.down * .48f, .042f, -1, 8, true); } alt = kopf;
+                var fuss = Boden(T, s, x + q * .10f); float deck = Eben(T, s, x, rand).y; var kopf = new Vector3(fuss.x, deck + 1.02f, fuss.z); N.Rohr(BALKEN, fuss + Vector3.down * .6f, kopf + Vector3.up * .06f, .07f, .06f, Ecken(9), true);
+                if (alt is { } v) { N.Rohr(BALKEN, v, kopf, .05f, -1, Ecken(8), true); N.Rohr(BALKEN, v + Vector3.down * .48f, kopf + Vector3.down * .48f, .042f, -1, Ecken(8), true); } alt = kopf;
             }
         }
     }
