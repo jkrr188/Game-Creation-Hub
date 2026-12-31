@@ -301,11 +301,23 @@ public class Bewuchs
     /// Unter Gerät, Hütten, Stegen und Schuttkegeln wächst und liegt nichts
     void Freimachen()
     {
-        if (T.frei) { var bau = Gebautes(T); alle.RemoveAll(p => bau.Any(q => (q.x - p.x) * (q.x - p.x) + (q.y - p.z) * (q.y - p.z) < (q.z + Fuss(p)) * (q.z + Fuss(p))) || p.art != Art.Farn && Fahrspur(p.x, p.z) > .1f); }
-        var k = stuecke.SelectMany(Kulissenplan.Kreise).Select(v => (v.x, v.z, r: v.w + .5f)).ToList();
-        k.AddRange(Kulissenplan.Stege(T).SelectMany(l => l).Select(v => (v.x, v.z, r: 1.5f)));
-        k.AddRange(Kulissenplan.Schuttkegel(T).Select(v => (v.x, v.z, r: v.w * .85f)));
-        alle.RemoveAll(p => p.art != Art.Felswand && k.Any(q => (q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z) < (q.r + Halbmesser(p)) * (q.r + Halbmesser(p))));
+        if (T.frei) { var bau = Gebautes(T).ToArray(); Entferne(p => Trifft(bau, p.x, p.z, Fuss(p)) || p.art != Art.Farn && Fahrspur(p.x, p.z) > .1f); }
+        var k = stuecke.SelectMany(Kulissenplan.Kreise).Select(v => new Vector3(v.x, v.z, v.w + .5f)).ToList();
+        k.AddRange(Kulissenplan.Stege(T).SelectMany(l => l).Select(v => new Vector3(v.x, v.z, 1.5f)));
+        k.AddRange(Kulissenplan.Schuttkegel(T).Select(v => new Vector3(v.x, v.z, v.w * .85f)));
+        var kreise = k.ToArray(); Entferne(p => p.art != Art.Felswand && Trifft(kreise, p.x, p.z, Halbmesser(p)));
+    }
+    /// Berührt ein Kreis mit Halbmesser r um (x, z) einen der Kreise (x, z, Halbmesser)?
+    static bool Trifft(Vector3[] kreise, float x, float z, float r)
+    {
+        for (int i = 0; i < kreise.Length; i++) { ref var q = ref kreise[i]; if ((q.x - x) * (q.x - x) + (q.y - z) * (q.y - z) < (q.z + r) * (q.z + r)) return true; } return false;
+    }
+    /// Wie alle.RemoveAll, die Frage läuft auf allen Kernen: 50 000 Pflanzen gegen Tausende Kreise. weg() darf nur rechnen, die Reihenfolge bleibt
+    void Entferne(Func<Pflanze, bool> weg)
+    {
+        const int STUECK = 256; var raus = new bool[alle.Count];
+        Parallel.For(0, (raus.Length + STUECK - 1) / STUECK, s => { for (int i = s * STUECK; i < Mathf.Min(raus.Length, (s + 1) * STUECK); i++) raus[i] = weg(alle[i]); });
+        int nr = 0; alle.RemoveAll(_ => raus[nr++]);
     }
     void Heide()
     {

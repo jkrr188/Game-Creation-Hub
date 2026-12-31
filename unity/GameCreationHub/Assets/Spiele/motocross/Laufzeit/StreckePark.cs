@@ -100,7 +100,20 @@ public class Parkkern : Gelaendekern
     const float KANTE_OBEN = 4; // so weit rundet die Kante oben ab
     /// Zerklüfteter Abstand zur Felskante, damit sie nicht wie gebaggert aussieht
     static float ZurKante(float[] zug, float x, float z, out float ende) => ZumZug(zug, x, z, 34, out ende) + 4.5f * (Bewuchs.Rausch(x * .06f, z * .06f, 442) - .5f) + 1.6f * (Bewuchs.Rausch(x * .21f, z * .21f, 443) - .5f);
-    static float ZumBach(float x, float z) => Mathf.Abs(ZumZug(BACH, x, z, 1, out _) + 13 * (Bewuchs.Rausch(x * .03f, z * .03f, 444) - .5f));
+    /// Das Rauschen verschiebt die Kante um höchstens so viele Meter: Wer weiter weg ist, muss es nicht rechnen (das Gelände hat 4 Millionen Punkte)
+    const float KANTE_WANKT = 3.1f, BACH_WANKT = 6.6f;
+    /// Ab 17 m rechnet niemand mehr mit dem Bach, darüber genügt eine untere Schranke
+    static float ZumBach(float x, float z)
+    {
+        float d = ZumZug(BACH, x, z, 1, out _); if (Mathf.Abs(d) > 17.1f + BACH_WANKT) return Mathf.Abs(d) - BACH_WANKT;
+        return Mathf.Abs(d + 13 * (Bewuchs.Rausch(x * .03f, z * .03f, 444) - .5f));
+    }
+    /// Wie ZurKante, aber false, wenn die Kante sicher nicht zwischen von und bis Metern liegt oder hier schon ausgelaufen ist
+    static bool AnKante(float[] zug, float x, float z, float von, float bis, out float d, out float ende)
+    {
+        d = ZumZug(zug, x, z, 34, out ende); if (ende <= 0 || d < von - KANTE_WANKT || d > bis + KANTE_WANKT) return false;
+        d = ZurKante(zug, x, z, out ende); return true;
+    }
 
     static float Roh(float x, float z)
     {
@@ -110,7 +123,7 @@ public class Parkkern : Gelaendekern
         h += 13 * (Bewuchs.Rausch(x * .0125f, z * .0125f, 440) - .5f) + 4.2f * (Bewuchs.Rausch(x * .027f + z * .011f, z * .027f - x * .011f, 441) - .5f) + 1.3f * (Bewuchs.Rausch(x * .06f - z * .03f, z * .06f + x * .03f, 446) - .5f);
         foreach (var (hoch, zug) in KANTEN)
         {
-            float d = ZurKante(zug, x, z, out float ende); if (d < -10 || d > 46 || ende <= 0) continue;
+            if (!AnKante(zug, x, z, -10, 46, out float d, out float ende) || d < -10 || d > 46) continue;
             // Mal Rampe, mal steiler Hang, aber überall fahrbar: Der Abbruch zieht sich über 9 bis 15 m
             float unten = 5 + 5 * Bewuchs.Rausch(x * .02f, z * .02f, 447);
             h += hoch * ende * Weich(-unten, KANTE_OBEN, d) * (1 - Weich(12, 46, d));
@@ -121,7 +134,7 @@ public class Parkkern : Gelaendekern
     /// Mulde mit steilen, runden Wänden. Die Kante ist ein kleiner Wall
     static float Mulde(float x, float z, float h)
     {
-        var m = MULDE; float dx = x - m.x, dz = z - m.z, d = Mathf.Sqrt(dx * dx + dz * dz) + 5 * (Bewuchs.Rausch(x * .035f, z * .035f, 445) - .5f);
+        var m = MULDE; float dx = x - m.x, dz = z - m.z, d = Mathf.Sqrt(dx * dx + dz * dz); if (d > m.r + 12) return h; d += 5 * (Bewuchs.Rausch(x * .035f, z * .035f, 445) - .5f);
         if (d > m.r + 9) return h;
         float boden = Roh(m.x, m.z) - m.tief, kante = h + .9f;
         if (d >= m.r) return Mathf.Lerp(kante, h, Weich(m.r, m.r + 9, d));
@@ -176,6 +189,7 @@ public class Parkkern : Gelaendekern
     public override float Grund(float x, float z)
     {
         float h = Mulde(x, z, Roh(x, z)); foreach (var p in PLAETZE) { float dx = x - p.x, dz = z - p.z, d = Mathf.Sqrt(dx * dx + dz * dz); if (d < p.r + 30) h = Mathf.Lerp(Roh(p.x, p.z), h, Weich(p.r, p.r + 30, d)); }
+        if (Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) < 380) return h; // so weit innen ist e immer unter -12
         float e = Mathf.Pow(Mathf.Pow(x / 434, 8) + Mathf.Pow(z / 434, 8), .125f) * 434 - 434; if (e > -12) { e += 12 * (Bewuchs.Rausch(x * .02f, z * .02f, 411) - .5f); h += (25 + 6 * Mathf.Sin(x * .021f + z * .017f)) * Weich(0, 80, e); } return h;
     }
     const float RINNE_TIEF = 1.3f, RINNE_BREIT = .085f; // Meter · halbe Breite im Rauschmaß, rund 5 m
@@ -208,9 +222,9 @@ public class Parkkern : Gelaendekern
     {
         float e = Hoechster(x, z).erde, q = 5 * (Bewuchs.Rausch(x * .16f, z * .16f, 414) - .5f); foreach (var p in PLAETZE) { float dx = x - p.x, dz = z - p.z; e = Mathf.Max(e, 1 - Weich(p.r - 5, p.r + 1, Mathf.Sqrt(dx * dx + dz * dz) + q)); }
         foreach (var w in WIESEN) { Wiese(w, x, z, out float a); if (a > 0) e = Mathf.Max(e, .8f * a * Weich(.62f, .76f, .7f * Bewuchs.Rausch(x * .13f, z * .13f, 415) + .3f * Bewuchs.Rausch(x * .5f, z * .5f, 416))); }
-        foreach (var (_, zug) in KANTEN) { float d = ZurKante(zug, x, z, out float ende); if (ende > .2f) e = Mathf.Max(e, .95f * (1 - Weich(1.4f, 4.5f, Mathf.Abs(d + .8f)))); } // nackte Bruchkante
+        foreach (var (_, zug) in KANTEN) { if (AnKante(zug, x, z, -5.4f, 3.8f, out float d, out float ende) && ende > .2f) e = Mathf.Max(e, .95f * (1 - Weich(1.4f, 4.5f, Mathf.Abs(d + .8f)))); } // nackte Bruchkante
         e = Mathf.Max(e, .9f * (1 - Weich(1.5f, 4, ZumBach(x, z) + q * .4f)));
-        e = Mathf.Max(e, .9f * Weich(.62f, .95f, Rinne(x, z) + q * .06f) * Weich(.42f, .60f, Bewuchs.Rausch(x * .055f, z * .055f, 452))); // Grund der Rinnen
+        float rinne = Weich(.62f, .95f, Rinne(x, z) + q * .06f); if (rinne > 0) e = Mathf.Max(e, .9f * rinne * Weich(.42f, .60f, Bewuchs.Rausch(x * .055f, z * .055f, 452))); // Grund der Rinnen
         float mx = x - MULDE.x, mz = z - MULDE.z; e = Mathf.Max(e, 1 - Weich(MULDE.r, MULDE.r + 5, Mathf.Sqrt(mx * mx + mz * mz) + q));
         return e;
     }
@@ -219,7 +233,7 @@ public class Parkkern : Gelaendekern
     {
         foreach (var w in WIESEN) { float dx = x - w.x, dz = z - w.z; if (dx * dx + dz * dz < w.r * w.r) return true; } foreach (var p in PLAETZE) { float dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz < (p.r + 12) * (p.r + 12)) return true; }
         float ux = x - MULDE.x, uz = z - MULDE.z; if (ux * ux + uz * uz < (MULDE.r + 6) * (MULDE.r + 6)) return true;
-        foreach (var (_, zug) in KANTEN) { float d = ZurKante(zug, x, z, out float ende); if (ende > .3f && d > -13 && d < 4) return true; } // unter der Felskante landet man
+        foreach (var (_, zug) in KANTEN) if (AnKante(zug, x, z, -13, 4, out float d, out float ende) && ende > .3f && d > -13 && d < 4) return true; // unter der Felskante landet man
         if (ZumBach(x, z) < 3) return true;
         foreach (var b in Nahe(x, z, 2)) { float dx = x - b.x, dz = z - b.z; if (!b.rampe) { if (dx * dx + dz * dz < (b.r + 4) * (b.r + 4)) return true; continue; } float l = dx * b.sx + dz * b.cz; if (l > -34 && l < 58 && Mathf.Abs(dx * b.cz - dz * b.sx) < 9) return true; } return false;
     }

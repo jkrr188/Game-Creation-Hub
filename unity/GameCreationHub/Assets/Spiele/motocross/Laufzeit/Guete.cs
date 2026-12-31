@@ -163,12 +163,15 @@ public sealed class Guete : MonoBehaviour
         if (da) da.Hell();
     }
     /// Die Bäume stellt Motocross.Awake auf, Start läuft danach
-    void Start() => Szene();
+    void Start() { if (gesammelt != SceneManager.GetActiveScene()) Szene(); }
     void NeueSzene(Scene s, LoadSceneMode m) => Szene();
+    /// Wechselt die erste Szene sofort weiter, kommt NeueSzene vor Start: Ein zweites Sammeln fände nur noch, was gerade nah genug ist, und der Rest würfe nie mehr Schatten
+    Scene gesammelt;
     void Szene()
     {
         kamera = Camera.main;
         if (Application.isEditor || !kamera) return;
+        gesammelt = SceneManager.GetActiveScene();
         wurf.Sammle(Grundwert<HDShadowSettings>()?.maxShadowDistance.value ?? 0);
         takt.Neu();
         lichtGrund = Grundwert<Exposure>()?.compensation.value ?? 0;

@@ -23,15 +23,16 @@ public sealed class Schattenwurf
     /// Einmal je Szene, wenn alles steht
     public void Sammle(float schattenweite)
     {
+        var uhr = System.Diagnostics.Stopwatch.StartNew();
         var l = new List<Ding>();
         foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
             if (r.shadowCastingMode != ShadowCastingMode.On) continue;
-            if (r.GetComponentInParent<BodenNetz>(true) || r.GetComponentInParent<Motorrad>(true)) continue; // die Fahrbahn regelt BodenNetz, die Motorräder regelt Feld
             var g = r.GetComponentInParent<LODGroup>(true);
             var skala = g ? g.transform.lossyScale : Vector3.one;
             float gross = g ? g.size * Mathf.Max(skala.x, skala.y, skala.z) : r.bounds.size.magnitude;
             if (gross > KLEIN || gross <= 0) continue;
+            if (r.GetComponentInParent<BodenNetz>(true) || r.GetComponentInParent<Motorrad>(true)) continue; // die Fahrbahn regelt BodenNetz, die Motorräder regelt Feld
             float weit = Mathf.Max(NAH, gross * JE_METER);
             var ort = g ? g.transform.position : r.bounds.center;
             if (weit < schattenweite) l.Add(new Ding { r = r, ort = ort, weit = weit, wirft = true });
@@ -40,7 +41,7 @@ public sealed class Schattenwurf
         reihe = 0;
         galt = An;
         if (An) Pruefe(Camera.main ? Camera.main.transform.position : default, dinge.Length, int.MaxValue);
-        Debug.Log($"SCHATTENWURF {dinge.Length} Dinge werfen nur nah");
+        Debug.Log($"SCHATTENWURF {dinge.Length} Dinge werfen nur nah, gesammelt in {uhr.ElapsedMilliseconds} ms");
     }
     public void Bild(Vector3 auge)
     {

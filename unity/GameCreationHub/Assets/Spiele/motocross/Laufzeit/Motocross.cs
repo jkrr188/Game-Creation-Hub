@@ -129,6 +129,12 @@ public partial class Motocross : MonoBehaviour
     // Umgesetzt in MotocrossWeiter.cs: nach dem Neuladen mit F8 an derselben Stelle weiter
     partial void Weiterfahren(ref Lauf auftrag);
     partial void SetzeEin();
+    // Umgesetzt in Schnellstart.cs: im Hintergrund vorrechnen, gleich in die bestellte Szene, Ladezeiten im Log
+    partial void Vorrechnen(string id);
+    partial void Vorgerechnet(ref Strecke t, ref Relief r);
+    partial void Umleiten(ref bool weg);
+    partial void Marke(string name);
+    partial void Aufgebaut();
     // Umgesetzt in MotocrossEvents.cs: Events im Freeride-Park und Schläge vom Boden
     partial void EventsAn();
     partial void FahreLinie();
@@ -191,13 +197,19 @@ public partial class Motocross : MonoBehaviour
         var ausSzene = Array.Find(Strecken.Szenen, s => s.szene == gameObject.scene.path);
         if (ausSzene != null) strecke = ausSzene.id;
         if (!string.IsNullOrEmpty(strecke)) Strecken.Aktiv = strecke;
-        T = new Strecke();
 #if UNITY_5_3_OR_NEWER
         useGUILayout = false; // Anzeige und Menü rechnen ihre Orte selbst: spart den halben OnGUI-Weg
 #endif
         bool pruefung = HubPruefung.Aktiv, test = Hat("-fotos") || Hat("-messen");
         probe = test || pruefung || Hat("-probe") || Hat("-menue") || Hat("-stiltest");
         vorfuehren = Hat("-vorfuehren") && !uebernommen;
+        bool weg = false;
+        Umleiten(ref weg);
+        if (weg) return;
+        Vorgerechnet(ref T, ref relief);
+        T ??= new Strecke();
+        relief ??= new Relief(T);
+        Marke("darauf gewartet");
         Einstellungen.Beginne(probe);
         Eingabe.LadeTasten();
         foto = Hat("-fotos");
@@ -208,9 +220,9 @@ public partial class Motocross : MonoBehaviour
         stand = Spielstand.Lies(probe ? "" : PlayerPrefs.GetString("mx2-karriere", ""));
         bike = Bikes.Finde(Arg("-bike") ?? (probe ? "" : PlayerPrefs.GetString("mx2-bike", ""))) ?? Bikes.Standard;
         b = new Fahrwerk(T, BikeWerte()) { bestzeit = test ? 0 : PlayerPrefs.GetFloat(BestSchluessel, 0) };
-        relief = new Relief(T);
         b.relief = relief;
         if (natur) natur.Pflanze(T, b.baeume); else b.baeume.AddRange(new Bewuchs(T).Hindernisse());
+        Marke("Pflanzen");
         Geparkt();
         umgebung = Umgebungsklang.Baue(T, kamera.transform);
         toene = RennKlang.Baue(transform);
@@ -233,6 +245,8 @@ public partial class Motocross : MonoBehaviour
         menue.stand.spielbar = Spielbar;
         StreckenBild.Setze(T);
         Beginne();
+        Marke("übriger Aufbau");
+        Aufgebaut();
     }
 
     /// Wohin nach dem Laden der Szene: Auftrag aus dem Menü, Startschalter oder Startseite
@@ -341,6 +355,7 @@ public partial class Motocross : MonoBehaviour
     {
         laedt = Strecken.Info(l.strecke).name;
         nachSzene = l;
+        Vorrechnen(l.strecke);
         for (int i = 0; i < (probe ? 0 : 3); i++) yield return null; // „wird geladen“ erst ins Bild bringen
         SceneManager.LoadScene(Strecken.Info(l.strecke).szene);
     }
