@@ -132,7 +132,7 @@ public static class MotocrossBau
     static void Licht(Transform w, Motorrad rad, Fahrer fahrer)
     {
         Stimmung.Baue(w, Aus, MotocrossLicht.Werte()); // Zahlen je Strecke: Editor/MotocrossLicht.cs
-        var k = new GameObject("Kamera") { tag = "MainCamera" }; k.transform.SetParent(w); var c = k.AddComponent<Camera>(); c.nearClipPlane = .12f; c.farClipPlane = 4000; k.AddComponent<AudioListener>(); Stimmung.Kamera(k); Stile(w, c);
+        var k = new GameObject("Kamera") { tag = "MainCamera" }; k.transform.SetParent(w); var c = k.AddComponent<Camera>(); c.nearClipPlane = .12f; c.farClipPlane = 6500; /* die Bergringe reichen bis 4900 m um die Mitte (MotocrossFerne.RINGE), am Rand vom Park kommt seine halbe Breite dazu. Bei 4000 fehlten Stücke der Gipfel */ k.AddComponent<AudioListener>(); Stimmung.Kamera(k); Stile(w, c);
         var s = new GameObject("Spiel"); s.transform.SetParent(w); var m = s.AddComponent<Motocross>(); m.strecke = T.id; m.geistStoff = MotocrossGeist.Stoff(); m.rad = rad; m.fahrer = fahrer; m.kamera = c; m.natur = new GameObject("Natur").AddComponent<Natur>(); m.natur.transform.SetParent(w); if (Heide) MotocrossNatur.Vorlagen(m.natur); else MotocrossOrt.Vorlagen(m.natur); s.AddComponent<AudioSource>(); m.klang = s.AddComponent<Motorklang>(); m.dreck = MotocrossDreck.Baue(w, T); m.boden = w.GetComponentInChildren<BodenNetz>(); m.dreck.kamera = c; if (!Heide) MotocrossOrt.Nach(w, T, plan, m.dreck);
         MotocrossLicht.Nach(w, T, plan, k); MotocrossLand.Wald(w, T, plan, m.natur, Aus, Lege);
         var so = new SerializedObject(m); if (so.FindProperty("strecke") is { } feld) { feld.stringValue = T.id; so.ApplyModifiedPropertiesWithoutUndo(); } // die Szene weiß, welche Strecke sie zeigt

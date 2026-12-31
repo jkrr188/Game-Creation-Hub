@@ -35,6 +35,31 @@ public partial class Motocross
         return l;
     }
 
+    /// Linien, die der Vorführ-Bot nacheinander fährt: die genannte, und beginnt dort ein Event, auch die weiteren bis zu dessen Ziel
+    string[] vorLinien;
+    int vorNr;
+    partial void FahreLinie()
+    {
+        if (AnLinie() is not { } l) return;
+        var e = System.Array.Find(Mx.ParkEvents.Alle, x => x.linie == l.name);
+        vorLinien = e == null ? new[] { l.name } : e.dann.Prepend(l.name).ToArray();
+        vorNr = 0;
+        bot = new Bot(b) { linie = l, vollgas = .5f };
+    }
+    /// Wie die Fahrten in unity/werkzeuge/mxtest/Parktest.cs: vor der Abzweigung bremsen, in der Luft kein Gas. Am Ende rollt er aus
+    partial void LinieWeiter(ref Steuer e)
+    {
+        if (vorLinien == null) return;
+        if (bot.Rest < 8 && vorNr + 1 < vorLinien.Length)
+        {
+            string name = vorLinien[++vorNr];
+            bot = new Bot(b) { linie = System.Array.Find(T.linien, x => x.name == name), vollgas = .5f };
+            e = bot.Denk();
+        }
+        if (bot.Rest < 35 && b.tempo > 8 || bot.Rest < 8) e.gas = -1;
+        if (!b.boden) e.gas = 0;
+    }
+
     static string Z(string muster, params object[] w) => string.Format(CultureInfo.InvariantCulture, muster, w);
     static float Anteil(IEnumerable<float> w, float p) { var l = w.OrderBy(x => x).ToList(); return l.Count == 0 ? 0 : l[Mathf.Min(l.Count - 1, (int)(l.Count * p))]; }
 
