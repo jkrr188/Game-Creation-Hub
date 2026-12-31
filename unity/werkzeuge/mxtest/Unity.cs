@@ -59,20 +59,23 @@ namespace UnityEngine
         public static void Save() { }
     }
 
-    public enum EventType { Layout, Repaint, MouseDown, MouseUp, MouseDrag }
+    public enum EventType { Layout, Repaint, MouseDown, MouseUp, MouseDrag, Used }
     public class Event
     {
         public static Event current = new();
         public EventType type;
         public int button;
         public Vector2 mousePosition;
-        public void Use() { }
+        public void Use() => type = EventType.Used;
     }
 
     // Nur für die Programm-Probe: Bilder werden gezählt statt geschrieben
     public enum RenderTextureFormat { ARGB32 }
     public enum RenderTextureReadWrite { sRGB }
-    public enum TextureFormat { RGB24 }
+    public enum TextureFormat { RGB24, RGBA32 }
+    public enum TextureWrapMode { Clamp }
+    public enum FilterMode { Bilinear, Trilinear }
+    public enum HideFlags { HideAndDontSave }
     public class RenderTexture : Object
     {
         public static RenderTexture active;
@@ -82,7 +85,16 @@ namespace UnityEngine
     }
     public class Texture2D : Object
     {
-        public Texture2D(int b, int h, TextureFormat f, bool stufen) { }
+        public static readonly Texture2D whiteTexture = new();
+        public int width, height;
+        public TextureWrapMode wrapMode;
+        public FilterMode filterMode;
+        public HideFlags hideFlags;
+        public Color32[] farben;
+        public Texture2D() { }
+        public Texture2D(int b, int h, TextureFormat f, bool stufen) => (width, height) = (b, h);
+        public void SetPixels32(Color32[] p) => farben = p;
+        public void Apply(bool stufen, bool fest) { }
         public void ReadPixels(Rect r, int x, int y) { }
         public byte[] EncodeToPNG() => Array.Empty<byte>();
     }
@@ -101,6 +113,15 @@ namespace UnityEngine.SceneManagement
 
 namespace UnityEngine
 {
+    public static class Resources
+    {
+        public static T Load<T>(string name) where T : Object, new()
+        {
+            var o = new T { name = name };
+            if (o is Texture2D t) (t.width, t.height) = name.StartsWith("Vorschau") ? (1920, 1080) : (512, 256);
+            return o;
+        }
+    }
     public static class Screen { public static int width = 1920, height = 1080; }
 }
 namespace UnityEngine.InputSystem.Controls { }
@@ -126,7 +147,7 @@ namespace UnityEngine.InputSystem
         public void Bild() { foreach (var t in alle) t.Bild(); }
     }
     /// Ohne Maus: Bedienung nimmt dann den Ort aus dem Ereignis
-    public class Mouse { public static Mouse current; public readonly Ort position = new(); public class Ort { public Vector2 ReadValue() => default; } }
+    public class Mouse { public static Mouse current; public readonly Ort position = new(); public class Ort { public Vector2 wert; public Vector2 ReadValue() => wert; } }
     public class Keyboard : InputDevice
     {
         public static Keyboard current;

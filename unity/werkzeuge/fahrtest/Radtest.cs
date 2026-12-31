@@ -144,7 +144,7 @@ static partial class Radtest
                 }
                 zeit[art] = sum / Mathf.Max(1, n); stuerze[art] = st; text.Add($"{new[] { "Tastatur ohne Relief", "Tastatur", "grober Bot", "Controller", "grober Bot ohne Relief" }[art]} {zeit[art]:0.0} s, {st} Stürze{wo}, neben {neben * 100 / schritte:0.0} %, Rad > 2 cm neben dem Boden {ab * 100 / Mathf.Max(1, stoss):0.0} % ({n} Runden)"); stoss = 0;
             }
-            Pruef(Mathf.Abs(zeit[1] / zeit[0] - 1) < .05f && stuerze[1] <= stuerze[0] + 1, $"{id}: " + string.Join(" · ", text));
+            Pruef(Mathf.Abs(zeit[1] / zeit[0] - 1) < .05f && stuerze[1] <= stuerze[0] + 1 && stuerze[3] <= 4, $"{id}: " + string.Join(" · ", text));
         }
     }
 }

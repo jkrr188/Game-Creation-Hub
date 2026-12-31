@@ -61,33 +61,9 @@ public static class MotocrossFahrer
             }
             g.flatter = knochen["Flatter" + l] = Leer("Flatter" + l, o);
         }
-        Verlaengere(modell.netze[modell.Hol("Ego-Arme").netz], modell.knochen.Select(i => modell.knoten[i].name).ToArray());
         var r = Haengen(modell, "Ego-Arme", o, modell.knochen.Select(i => knochen[modell.knoten[i].name]).ToArray(), false);
         r.enabled = false;
         return r;
-    }
-
-    /// Der Ärmel hört an der Schulter auf. Im vollen Whip schaut die Kamera genau dorthin, deshalb läuft er gerade weiter, bis er sicher hinter ihr liegt
-    static void Verlaengere(Mesh m, string[] knochen)
-    {
-        const float AB = .10f, MAL = 5;
-        var v = m.vertices;
-        var g = m.boneWeights;
-        var binde = m.bindposes;
-        int n = 0;
-        for (int i = 0; i < v.Length; i++)
-        {
-            int k = g[i].boneIndex0;
-            if (!knochen[k].StartsWith("Oberarm")) continue;
-            var q = binde[k].MultiplyPoint3x4(v[i]); // im Raum des Oberarms: Schulter bei 0, Ellbogen bei +y
-            if (q.y > AB) continue;
-            q.y = AB + (q.y - AB) * MAL;
-            v[i] = binde[k].inverse.MultiplyPoint3x4(q);
-            n++;
-        }
-        m.vertices = v;
-        m.RecalculateBounds();
-        Debug.Log($"EGO Ärmel verlängert: {n} Ecken");
     }
 
     /// Panzer, Nackenschutz und Rucksack hängen starr an der Brust. Aus, bis ein Outfit sie trägt
@@ -109,16 +85,16 @@ public static class MotocrossFahrer
     /// Alles, was Kleidung.cs zum Umziehen braucht
     static void Schrank(Fahrer f, Renderer beine)
     {
-        Texture2D[] Muster(string teil) => Enum.GetNames(typeof(Mx.Stoffmuster)).Select(n => Bild($"{teil}_{n.ToLowerInvariant()}.png", linear: true, strom: false)).ToArray();
-        // strom: false – die Muster hängen an keinem Netz, das Nachladen nach Entfernung wüsste nicht, wie scharf sie sein müssen
+        Texture2D[] Muster(string teil) => Enum.GetNames(typeof(Mx.Stoffmuster)).Select(n => Bild($"{teil}_{n.ToLowerInvariant()}.png", linear: true)).ToArray();
+        // Die Muster hängen an keinem Netz: Wie scharf sie im Speicher liegen, sagt Kleidung.cs, das nur die des getragenen Outfits voll lädt
         var k = f.gameObject.AddComponent<Kleidung>();
         k.mischer = AssetDatabase.LoadAssetAtPath<Shader>(MotocrossBau.Spiel + "/Shader/Kleid.shader");
         k.brille = f.rumpf[2];
         k.bilder = new[]
         {
             new Kleidung.Bild { an = new[] { f.rumpf[0], f.armeAussen, beine }, muster = Muster("fahrer"), teile = Bild("fahrer_teile.png", linear: true, strom: false) },
-            new Kleidung.Bild { an = new[] { f.armeEgo }, muster = Muster("fahrer_arme"), teile = Bild("fahrer_arme_teile.png", linear: true, strom: false) },
-            new Kleidung.Bild { an = new[] { f.rumpf[1] }, muster = new[] { Bild("helm_muster.png", linear: true, strom: false) }, teile = Bild("helm_teile.png", linear: true, strom: false), groesse = 1024 },
+            new Kleidung.Bild { nurEgo = true, an = new[] { f.armeEgo }, muster = Muster("fahrer_arme"), teile = Bild("fahrer_arme_teile.png", linear: true, strom: false) },
+            new Kleidung.Bild { an = new[] { f.rumpf[1] }, muster = new[] { Bild("helm_muster.png", linear: true) }, teile = Bild("helm_teile.png", linear: true, strom: false), groesse = 1024 },
         };
         k.zusaetze = Extras(f.brust);
         f.kleidung = k;

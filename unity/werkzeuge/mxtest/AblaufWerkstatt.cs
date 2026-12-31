@@ -150,7 +150,42 @@ static partial class Ablaeufe
                 platz is { } q ? $"{info.name}: Werkstatt vor einem Zelt, {q.frei:0.0} m frei, Gefälle {q.neig * Mathf.Rad2Deg:0.0}° und {q.kipp * Mathf.Rad2Deg:0.0}°" : $"{info.name}: kein Platz");
         }
 
-        foreach (float breit in new[] { 1920f, 1440 }) { Enge(breit, 1040, Seiten); Enge(breit, 9999, Menueseiten); }
+        foreach (float breit in new[] { 1920f, 1440 }) Enge($"Werkstatt {breit:0} breit", schau => Seiten(breit, schau), 870);
+    }
+    /// Unity meldet den Ort im Ereignis falsch (Linux, Spiel kleiner als der Monitor): Es zählt nur, wo die Maus wirklich steht
+    static void Mausklick()
+    {
+        const float MASS = 2 / 3f; // 1080 Einheiten auf 720 Bildpunkten
+        var oben = new Rect(100, 100, 300, 60);
+        var drunter = new Rect(100, 180, 300, 60);
+        var bahn = new Rect(100, 300, 212, 20);
+        float wert = 0;
+        (bool oben, bool drunter) Tu(EventType art, float x, float y)
+        {
+            Event.current.type = art;
+            Event.current.mousePosition = new Vector2(x, y - 80);
+            Mouse.current.position.wert = new Vector2(x * MASS, Screen.height - y * MASS);
+            wert = Kampf.Klick.Schieber(bahn, wert, 0, 10);
+            return (Kampf.Klick.Auf(oben), Kampf.Klick.Auf(drunter));
+        }
+        Mouse.current = new Mouse();
+        GUI.matrix = new() { mal = MASS };
+        try
+        {
+            Tu(EventType.MouseDown, 200, 210);
+            Pruef(Tu(EventType.MouseUp, 200, 210) == (false, true), "Klick trifft das Feld unter der Maus, nicht das darüber");
+            Tu(EventType.MouseDown, 200, 130);
+            Pruef(Tu(EventType.MouseUp, 200, 210) == (false, false), "Gedrückt und woanders losgelassen löst nichts aus");
+            Tu(EventType.MouseDown, 206, 310);
+            float mitte = wert;
+            Tu(EventType.MouseDrag, 900, 700);
+            bool ende = wert == 10;
+            var losgelassen = Tu(EventType.MouseUp, 200, 210);
+            float danach = wert;
+            Tu(EventType.MouseDrag, 120, 310);
+            Pruef(Mathf.Abs(mitte - 5) < .01f && ende && losgelassen == (false, false) && wert == danach, "Schieber: Griff in der Mitte, folgt neben der Bahn, lässt los");
+        }
+        finally { Mouse.current = null; GUI.matrix = new() { mal = 1 }; Event.current.mousePosition = default; }
     }
     static void Zieh(Vector2 von, Vector2 nach)
     {
@@ -162,90 +197,11 @@ static partial class Ablaeufe
             Ruf("OnGUI");
         }
     }
-
-    /// Alle Zustände der drei Reiter: Schrift darf andere Schrift nicht berühren und muss auf der Tafel bleiben
-    static void Enge(float breit, float rechts, Action<float, Action<string>> seitenVon)
-    {
-        var funde = new List<string>();
-        int seiten = 0;
-        void Schau(string wo)
-        {
-            Jetzt();
-            seiten++;
-            var t = Malbuch.texte;
-            for (int i = 0; i < t.Count; i++)
-            {
-                var a = t[i].ort;
-                if (a.x < 0 || a.xMax > Mathf.Min(rechts, Kampf.Zeichner.B) || a.yMax > 1080) funde.Add($"{wo}: „{t[i].text}“ ragt hinaus");
-                for (int j = 0; j < i; j++)
-                {
-                    var b = t[j].ort;
-                    if (a.x < b.xMax && b.x < a.xMax && a.y < b.yMax && b.y < a.yMax) funde.Add($"{wo}: „{t[i].text}“ auf „{t[j].text}“");
-                }
-            }
-        }
-        seitenVon(breit, Schau);
-        Pruef(funde.Count == 0, $"{breit:0} breit: {seiten} Ansichten ohne Überlappung" + string.Concat(funde.Distinct().Take(12).Select(f => "\n          " + f)));
-    }
-    /// Karriere, Freies Fahren, Pause und Ergebnis, am Anfang und mit vollem Spielstand
-    static void Menueseiten(float breit, Action<string> schau)
-    {
-        Kampf.Zeichner.B = breit;
-        Malbuch.blatt = new();
-        try
-        {
-            foreach (bool voll in new[] { false, true })
-            {
-                PlayerPrefs.alle.Clear();
-                if (voll)
-                {
-                    var s = new Spielstand();
-                    foreach (var l in Kampagne.Alle) s.Melde(l, 2, new Ergebnis { geschafft = true, zeit = 134.56f }, new Wertung { sterne = 2, punkte = 12345 });
-                    PlayerPrefs.SetString("mx2-karriere", s.AlsText());
-                }
-                string art = voll ? "voll" : "neu";
-                Buehne.Starte();
-                Bilder(3);
-                foreach (var l in Kampagne.Alle) StreckenBild.Hol(l.strecke);
-                System.Threading.Thread.Sleep(1500);
-                Tipp(Key.Enter);
-                for (int i = 0; i < Kampagne.Alle.Length; i++) { Sekunden(.5f); schau($"karriere-{art}-{i}"); Tipp(Key.DownArrow); }
-                Sekunden(.3f);
-                schau($"karriere-{art}-zurueck");
-                Tipp(Key.Escape, Key.DownArrow, Key.DownArrow, Key.Enter);
-                for (int i = 0; i < Strecken.Alle.Length; i++) { Sekunden(.5f); schau($"frei-{art}-{i}"); Tipp(Key.DownArrow); }
-                foreach (string wo in new[] { "heide", Strecken.Park.id })
-                {
-                    Buehne.Starte("-strecke", wo);
-                    Bis(() => R?.phase == Phase.Fahrt, 8);
-                    Tipp(Key.Escape);
-                    Sekunden(.5f);
-                    schau($"pause-{art}-{wo}");
-                }
-                Buehne.Starte();
-                Bilder(3);
-                foreach (var l in voll ? Kampagne.Alle : new[] { Kampagne.Alle[0] })
-                {
-                    Waehle(l.id, 1);
-                    Bis(() => R?.phase == Phase.Fahrt, 8);
-                    Tipp(Key.Escape);
-                    Sekunden(.5f);
-                    schau($"pause-{art}-{l.id}");
-                    Tipp(Key.Escape);
-                    if (R.lauf.modus != Modus.Front) R.Ende(voll, "Test"); else R.Ende(true, "Test");
-                    Bis(() => Seite == Menue.Seite.Ergebnis, 20);
-                    Sekunden(2);
-                    schau($"ergebnis-{art}-{l.id}");
-                }
-            }
-        }
-        finally { Kampf.Zeichner.B = 1920; Malbuch.blatt = null; }
-    }
     /// Geht durch jeden Zustand der Werkstatt
     static void Seiten(float breit, Action<string> schau)
     {
-        Kampf.Zeichner.B = breit;
-        Malbuch.blatt = new();
+        Screen.width = (int)breit;
+        if (Zeichnet) Malbuch.blatt = new();
         try
         {
             PlayerPrefs.alle.Clear();
@@ -273,33 +229,6 @@ static partial class Ablaeufe
                 Tipp(Key.Escape);
             }
         }
-        finally { Kampf.Zeichner.B = 1920; Malbuch.blatt = null; }
-    }
-    /// Schreibt jede Ansicht als Liste für malen.py
-    public static void Zeichnungen(string ordner)
-    {
-        Directory.CreateDirectory(ordner);
-        Pruef = (_, _) => { };
-        Einer(Pruef, "Bilder", () =>
-        {
-            foreach (var info in Strecken.Szenen)
-        {
-            var T = new Strecke(info.id);
-            var platz = Stellplatz.Suche(T, new Bewuchs(T).Hindernisse().ToList());
-            if (T.frei) { Pruef(platz == null, $"{info.name}: kein Fahrerlager, die Werkstatt steht am Start"); continue; }
-            Pruef(platz is { } p && Mathf.Abs(p.neig) < .15f && Mathf.Abs(p.kipp) < .15f,
-                platz is { } q ? $"{info.name}: Werkstatt vor einem Zelt, {q.frei:0.0} m frei, Gefälle {q.neig * Mathf.Rad2Deg:0.0}° und {q.kipp * Mathf.Rad2Deg:0.0}°" : $"{info.name}: kein Platz");
-        }
-
-        foreach (float breit in new[] { 1920f, 1440 })
-            foreach (Action<float, Action<string>> alle in new Action<float, Action<string>>[] { Menueseiten, Seiten })
-                alle(breit, wo => { Jetzt(); File.WriteAllText(Path.Combine(ordner, $"{wo}-{breit:0}.txt"), Malbuch.blatt.ToString()); });
-            Malbuch.blatt = new();
-            Buehne.Starte();
-            Sekunden(1);
-            Jetzt();
-            File.WriteAllText(Path.Combine(ordner, "start-1920.txt"), Malbuch.blatt.ToString());
-            Malbuch.blatt = null;
-        });
+        finally { Screen.width = 1920; Malbuch.blatt = null; }
     }
 }

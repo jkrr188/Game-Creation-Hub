@@ -25,6 +25,7 @@ static class Los
         yield return ("Texte", .1f, Texte);
         foreach (var info in Strecken.Alle) yield return ("Bahn " + info.id, 1, () => { var T = Bahn(info.id); Zeiten(T); BahnFrei(T); Fotos(T); });
         yield return ("Bahn freeride", 7.5f, () => { var T = new Strecke("freeride"); BahnFrei(T); Fotos(T); });
+        yield return ("Park-Events", 9, () => Parktest.Alles(Pruef));
         yield return ("Rennmodus", 1, () => Rennmodus(Bahn("heide")));
         yield return ("Ko", .4f, () => Ko(Bahn("heide")));
         yield return ("Sturm", .4f, () => Sturm(Bahn("heide")));
@@ -44,10 +45,10 @@ static class Los
         return alle.Where((_, i) => wo[i] == nr - 1).ToList();
     }
 
-    /// Ohne Angabe alles · „liste“ = Namen der Stücke · „teil 2/4“ · Name eines Stücks, z. B. „Schalter“ · „spass …“ misst nur · „bilder <ordner>“ = Seiten der Werkstatt für malen.py
+    /// Ohne Angabe alles · „liste“ = Namen der Stücke · „teil 2/4“ · Name eines Stücks, z. B. „Schalter“ · „spass …“ misst nur · „bilder <ordner> [1280x720 | werkstatt]“ = alle Seiten für malen.py
     static int Main(string[] a)
     {
-        if (a.Length > 1 && a[0] == "bilder") { Ablaeufe.Zeichnungen(a[1]); return 0; }
+        if (a.Length > 1 && a[0] == "bilder") { Ablaeufe.Zeichnungen(a[1], a.Length > 2 ? a[2] : ""); return 0; }
         if (a.Length > 0 && a[0] == "spass") { Spass.Messen(a); return 0; }
         var alle = Stuecke().ToList();
         if (a.Length > 0 && a[0] == "liste") { foreach (var s in alle) Console.WriteLine(s.name); return 0; }
@@ -100,8 +101,8 @@ static class Los
         {
             zahl++;
             if (Sichtfeld.Steckt(T, plan.alle, von)) { schlecht.Add($"{titel} steckt im Bewuchs bei {von.x:0}/{von.z:0}"); return; }
-            if (titel is not ("Überblick" or "Hütte" or "Brecheranlage")) return;
             float zu = Sichtfeld.Verdeckt(T, plan.alle, von, auf);
+            if (titel is "Gipfel" or "Quarterpipe-Mulde") return; // sie schauen über eine Kuppe, das Ziel selbst liegt dahinter
             if (zu > Sichtfeld.ERLAUBT) schlecht.Add($"{titel} zu {zu * 100:0} % verdeckt");
         }
         if (T.frei) MotocrossFotos.Park(T, P, _ => { }); else MotocrossFotos.Rennen(T, plan, P);

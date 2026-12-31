@@ -11,18 +11,18 @@ using Basis.Hub.Editor;
 public static partial class MotocrossPark
 {
     /// Alles, was der Bau aus dem Repertoire braucht. Die Kennungen stehen ganz da, damit der Hub sie vor dem Bau lädt
-    public static readonly string[] BRAUCHT = { "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_mittel", "rep:fichte_jung", "rep:laubbaum_gross", "rep:busch_dunkel", "rep:bretter_verwittert", "rep:farn", "rep:brennnessel", "rep:aeste_boden", "rep:totholz", "rep:baumstumpf" };
+    public static readonly string[] BRAUCHT = { "rep:fichte_gross", "rep:kiefer_gross", "rep:fichte_mittel", "rep:fichte_jung", "rep:laubbaum_gross", "rep:busch_dunkel", "rep:bretter_verwittert", "rep:farn", "rep:brennnessel", "rep:aeste_boden", "rep:totholz", "rep:baumstumpf", "rep:moos" };
 
     public static readonly Color ERDE = new(.84f, .72f, .59f), BROCKEN = new(.68f, .57f, .47f), STAUB = new(.47f, .38f, .29f);
 
     public static MotocrossOrt.Lage[] Boden()
     {
         static MotocrossOrt.Lage L(string name, float kachel, Color ton, float glatt, float relief) => new() { name = name, satz = MotocrossNatur.Boden(name), kachel = kachel, ton = ton, glatt = glatt, relief = relief };
-        return new[] { L("wiese", 3.7f, new(.53f, .66f, .50f), .25f, 1.3f), L("lehm_locker", 1.7f, MotocrossBoden.Lose("freeride"), .30f, 1.6f), L("lehm_fest", 2.6f, new(.92f, .78f, .63f), .3f, 1.5f), L("waldboden_nadeln", 2.9f, new(.37f, .43f, .35f), .25f, 1.3f) };
+        return new[] { L("wiese", 3.7f, new(.42f, .65f, .38f), .25f, 1.3f), L("lehm_locker", 1.7f, MotocrossBoden.Lose("freeride"), .30f, 1.6f), L("lehm_fest", 2.6f, new(.92f, .78f, .63f), .3f, 1.5f), L("waldboden_nadeln", 2.9f, new(.37f, .43f, .35f), .25f, 1.3f) };
     }
 
     // Vom Gipfel sieht man über den ganzen Park: Bäume verschwinden nie, werden aber früh einfacher
-    static readonly float[] FICHTE = { 14, 40, 110, 1500 }, HOCH_WALD = { 20, 50, 110, 1500 };
+    static readonly float[] FICHTE = { 12, 34, 95, 1500 }, HOCH_WALD = { 17, 44, 95, 1500 };
     /// Reihenfolge der Formen wie in Bewuchs.Park(): 0–3 Fichten der Heide, 4–6 hohe Fichten, 7 Kiefer, 8–9 mittlere Fichten, 10–11 Laubbäume; acht Büsche. Laubbäume und Laubbüsche kommen aus MotocrossBaeume.cs: Die des Repertoires sahen aus der Nähe aus wie Riesenblätter
     public static void Vorlagen(Natur n)
     {
@@ -34,7 +34,7 @@ public static partial class MotocrossPark
         }
         MotocrossNatur.Vorlagen(n); var gross = Laub("rep:fichte_gross", HOCH_WALD, new(.96f, 1, .82f)); var schlank = Laub("rep:kiefer_gross", HOCH_WALD, new(1, 1, .84f));
         var mittel = Laub("rep:fichte_mittel", new float[] { 16, 40, 90, 1500 }, new(.96f, 1, .82f)); var laub = MotocrossBaeume.Laub("esche", HOCH_WALD); var krone = MotocrossBaeume.Laub("ahorn", HOCH_WALD); var hell = MotocrossBaeume.Laub("hasel", new float[] { 9, 22, 110 }).nah;
-        var jung = Laub("rep:fichte_jung", new float[] { 9, 22, 45, 130 }, new(.98f, 1, .80f)); var dunkel = Laub("rep:busch_dunkel", new float[] { 9, 22, 50, 110 }, new(.94f, 1, .86f));
+        var jung = Laub("rep:fichte_jung", new float[] { 8, 19, 45, 130 }, new(.98f, 1, .80f)); var dunkel = Laub("rep:busch_dunkel", new float[] { 8, 19, 46, 110 }, new(.94f, 1, .86f));
         static IEnumerable<GameObject> Reihe(GameObject[] g, int zahl) => Enumerable.Range(0, zahl).Select(i => g[i % g.Length]);
         for (int i = 0; i < n.vorlagen.Length; i++)
         {
@@ -79,10 +79,10 @@ public static partial class MotocrossPark
             }
             if (N.Ecken > 0) { var m = MotocrossBau.Lege(N.AlsMesh("Marken " + l.name, out var ms)); m.RecalculateUVDistributionMetrics(); MotocrossBau.Ding("Marken " + l.name, e, m, ms); }
             // Schild an der ersten freien Stelle nach dem Abzweig, die Schrift schaut dem Fahrer entgegen
-            bool steht = false; for (float s = ab + 3; s < Mathf.Min(bis, ab + 70) && !steht; s += 1.5f) foreach (int q in new[] { 1, -1 })
+            if (Bewuchs.Schildplatz(T, l) is { } platz)
             {
-                var p = T.Ort(s, q * (l.Breite + 2.5f), out float yaw); if (Belegt(p, 1.9f)) continue; p.y = T.Sicht(p.x, p.z); var S = new Netz(); S.Push(p, yaw * Mathf.Rad2Deg + 180 + q * 14); Schild(S, nr); S.Pop();
-                var m = MotocrossBau.Lege(S.AlsMesh("Schild " + l.name, out var ms)); m.RecalculateUVDistributionMetrics(); MotocrossBau.Ding("Schild " + l.name, e, m, ms); steht = true; break;
+                var p = T.Ort(platz.s, platz.q, out float yaw); p.y = T.Sicht(p.x, p.z); var S = new Netz(); S.Push(p, yaw * Mathf.Rad2Deg + 180 + Mathf.Sign(platz.q) * 14); Schild(S, nr); S.Pop();
+                var m = MotocrossBau.Lege(S.AlsMesh("Schild " + l.name, out var ms)); m.RecalculateUVDistributionMetrics(); MotocrossBau.Ding("Schild " + l.name, e, m, ms);
             }
             nr++;
         }
@@ -100,6 +100,15 @@ public static partial class MotocrossPark
         foreach (float x in new[] { -.95f, .95f }) N.Rohr("waldbalken", new(x, -.5f, -.09f), new(x, 2.22f, -.09f), .07f, .06f, 10, true);
         N.Kasten("waldbretter", new(0, 1.7f, 0), new(BREIT + .06f, HOCH + .06f, .055f), .012f); float x0 = BREIT / 2, y0 = 1.7f - HOCH / 2;
         N.Flaeche("schilder", new(x0, y0, .031f), new(x0, y0 + HOCH, .031f), new(-x0, y0 + HOCH, .031f), new(-x0, y0, .031f), Vector3.forward, new Rect(nr % 2 * .5f, nr / 2 / (float)REIHEN, .5f, 1f / REIHEN));
+    }
+    /// Brett am Wegweiser: hängt am Pfosten im Ursprung, zeigt nach +x und ist von beiden Seiten zu lesen. Dieselben Bilder wie auf den Schildern
+    public static void Pfeil(Netz N, int nr)
+    {
+        const float L = 1.5f, H = .345f, AB = -.18f, T = .10f; N.Kasten("waldbretter", new(AB + L / 2, 0, T), new(L, H, .04f), .006f); float x0 = AB + .02f, x1 = AB + L - .02f, h = H / 2 - .015f; var r = new Rect(nr % 2 * .5f, nr / 2 / (float)REIHEN, .5f, 1f / REIHEN);
+        N.Flaeche("schilder", new(x1, -h, T + .022f), new(x1, h, T + .022f), new(x0, h, T + .022f), new(x0, -h, T + .022f), Vector3.forward, r); N.Flaeche("schilder", new(x0, -h, T - .022f), new(x0, h, T - .022f), new(x1, h, T - .022f), new(x1, -h, T - .022f), Vector3.back, r);
+        // Spitze
+        float e = AB + L, s = H * .55f; foreach (int q in new[] { -1, 1 }) { var nn = new Vector3(0, 0, q); int a = N.Ecke(new(e, -H / 2, T + q * .02f), nn), b = N.Ecke(new(e, H / 2, T + q * .02f), nn), c = N.Ecke(new(e + s, 0, T + q * .02f), nn); if (q > 0) N.Dreieck("waldbretter", a, c, b); else N.Dreieck("waldbretter", a, b, c); }
+        N.Flaeche("waldbretter", new(e, H / 2, T - .02f), new(e, H / 2, T + .02f), new(e + s, 0, T + .02f), new(e + s, 0, T - .02f), new Vector3(H / 2, s, 0).normalized); N.Flaeche("waldbretter", new(e, -H / 2, T - .02f), new(e, -H / 2, T + .02f), new(e + s, 0, T + .02f), new(e + s, 0, T - .02f), new Vector3(H / 2, -s, 0).normalized);
     }
     /// Alle Schilder in einem Bild: verwittertes Holz, darauf der Lack der Schwierigkeit mit Zeichen und Name. Reihe 0 ist unten, die oberste bleibt leer
     static void Schildstoff(Linie[] linien)

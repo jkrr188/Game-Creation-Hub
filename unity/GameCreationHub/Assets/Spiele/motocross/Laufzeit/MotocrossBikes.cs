@@ -21,13 +21,20 @@ public partial class Motocross
         if (fuhrpark) fuhrpark.Setze(x.id, a);
         if (rad.TryGetComponent<Stil.Lichtbahn>(out var bahn)) bahn.Faerbe(Feld.Farbe(x.farbe), Feld.Farbe(x.akzent));
         klang.Setze(x.motor, x.hubraum);
-        auspuffLaut = a.Hol(Steck.Auspuff).id switch { "titan" => 1.2f, "leise" => .6f, _ => 1 };
+        (klang.auspuff, auspuffLaut) = a.Hol(Steck.Auspuff).id switch { "titan" => (1, 1.08f), "leise" => (-1, .72f), _ => (0f, 1f) };
         // Das Werksoutfit trägt die Farben des Bikes
         if (gezeigtesOutfit != null) fahrer.Kleide(gezeigtesOutfit, x.id);
         gezeigtesBike = x;
     }
     Outfit gezeigtesOutfit;
     Bike gezeigtesBike;
+    float stufenSicht = 1;
+    partial void Bikestufen()
+    {
+        if (stufenSicht == Einstellungen.Weite.Zahl) return;
+        stufenSicht = Einstellungen.Weite.Zahl;
+        Fuhrpark.Stufen(rad.GetComponent<LODGroup>(), false, stufenSicht);
+    }
     partial void ZeigeOutfit(Outfit o)
     {
         gezeigtesOutfit = o;
@@ -67,7 +74,7 @@ public partial class Motocross
         if (anderes || einbau)
         {
             einbau = false;
-            garageZeit = 0;
+            garageZeit = anderes ? .1f - klang.Anlassen() : 0; // neues Bike: erst anlassen, dann Gas
             garageDreh = .19f;
         }
         var o = menue.GezeigtesOutfit;
@@ -78,7 +85,7 @@ public partial class Motocross
         garageDreh += ((auf ? .95f : .19f) - garageDreh) * (1 - Mathf.Exp(-dt * (auf ? 7 : 4)));
         klang.drehzahl = garageDreh;
         klang.gas = auf ? 1 : 0;
-        klang.tempo = klang.schlupf = klang.whip = klang.innen = 0;
+        klang.tempo = klang.schlupf = klang.whip = klang.innen = klang.federn = klang.rau = klang.hagel = 0;
         klang.boden = true;
         klang.schaltet = false;
         klang.laut = .42f * auspuffLaut * Mathf.Clamp01(3.4f - garageZeit);
@@ -92,8 +99,10 @@ public partial class Motocross
         float ziehen = menue.gezogen - Eingabe.Drehen * 130 * dt;
         menue.gezogen = 0;
         kam.Garage(garageLage, menue.Blickt, ziehen, Menue.FreiMitte, Menue.FreiBreite, dt, neu);
-        Rauch(auf ? 1 : .15f, garageZeit < 3);
+        Rauch(auf ? 1 : .15f, garageDreh, garageZeit < 3);
     }
+    readonly Werkstattlicht buehne = new();
+    partial void ZeigeWerkstattlicht(bool an, float dt) => buehne.Zeige(an, inGarage ? garageLage.ort : bild.ort, kamera, dt);
     partial void VerlasseGarage()
     {
         garageOffen = false;
@@ -102,7 +111,7 @@ public partial class Motocross
         Guete.Schnitt();
         fahrer.gameObject.SetActive(true);
         if (fuhrpark) fuhrpark.Aufbocken(false);
-        Rauch(0, false);
+        Rauch(0, 0, false);
     }
 
     /// Im Freeride-Park gibt es kein Fahrerlager: Dort steht das Bike am Start neben den geparkten Bikes
@@ -117,15 +126,8 @@ public partial class Motocross
         return l;
     }
 
-    /// Zweitakter verbrennen Öl mit: beim Gasgeben unten herum am dichtesten
-    partial void ZeigeQualm(bool ego) => Rauch(b.gas * Mathf.Lerp(1, .45f, b.drehzahl), !ego && b.sturz <= 0);
-    void Rauch(float gas, bool an)
-    {
-        if (!fuhrpark || !fuhrpark.qualm) return;
-        var e = fuhrpark.qualm.emission;
-        e.enabled = an;
-        e.rateOverTime = 5 + 34 * gas;
-    }
+    partial void ZeigeQualm(bool ego) => Rauch(b.gas, b.drehzahl, !ego && b.sturz <= 0);
+    void Rauch(float gas, float drehzahl, bool an) { if (fuhrpark) fuhrpark.Rauche(gas, drehzahl, an, Time.deltaTime); }
 
     /// Im Park steht neben dem Start eine Reihe geparkter Bikes: nicht hindurchfahren
     partial void Geparkt()

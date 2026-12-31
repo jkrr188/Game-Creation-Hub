@@ -16,7 +16,7 @@ static partial class Ablaeufe
     public static readonly (string name, float sek, Action tu)[] Liste =
     {
         ("Erster Start", .6f, ErsterStart), ("Alle Events", 12.5f, AlleEvents), ("Pause und Fokus", 1.1f, Pausen), ("Neustart", 6, Neustarts), ("Zurücksetzen", 13, Reset), ("Niederlagen", 4.6f, Niederlagen),
-        ("Geist", 3.5f, GeistRunden), ("Spielstand", 1.8f, Spielstaende), ("Fehlende Strecke", 1.9f, Fehlt), ("Schalter", 15, Schalter), ("Regler", .7f, ReglerFenster), ("Programm-Probe", 8.3f, ProgrammProbe), ("Hub-Prüfung", .9f, HubLauf), ("Werkstatt", 18, Werkstatt),
+        ("Geist", 3.5f, GeistRunden), ("Spielstand", 1.8f, Spielstaende), ("Fehlende Strecke", 1.9f, Fehlt), ("Schalter", 15, Schalter), ("Regler", .7f, ReglerFenster), ("Programm-Probe", 8.3f, ProgrammProbe), ("Hub-Prüfung", .9f, HubLauf), ("Werkstatt", 18, Werkstatt), ("Mausklick", .1f, Mausklick), ("Rundgang", 45, Rundgang), ("Einstellungen", 5, JedeEinstellung),
     };
 
     public static void Einer(Action<bool, string> pruef, string name, Action tu)
@@ -30,7 +30,7 @@ static partial class Ablaeufe
         if (Directory.Exists(ordner)) Directory.Delete(ordner, true);
         Directory.CreateDirectory(ordner);
         try { tu(); }
-        catch (Exception e) { Pruef(false, $"{name}: {e} {e.StackTrace?.Split('\n').FirstOrDefault(z => z.Contains("Motocross") || z.Contains("Mx."))?.Trim()}"); }
+        catch (Exception e) { Pruef(false, $"{name}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault(z => z.Contains("Motocross") || z.Contains("Mx."))?.Trim()}"); }
         if (Directory.Exists(ordner)) Directory.Delete(ordner, true);
     }
 
@@ -359,7 +359,7 @@ static partial class Ablaeufe
             Bilder(10);
             if (R?.lauf.modus != Modus.Frei || B.T.id != id) Pruef(false, $"-strecke {id} startet nicht");
         }
-        // Freies Fahren von dort beenden
+        // Freies Fahren von dort beenden. Hier steht zwischen Neustart und Einstellungen noch die Werkstatt
         Tipp(Key.Escape, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.Enter);
         Pruef(ImMenue && Seite == Menue.Seite.Frei, "-strecke: alle drei, aus dem freien Fahren zurück ins Menü");
 
@@ -416,7 +416,7 @@ static partial class Ablaeufe
         Tipp(Key.DownArrow, Key.DownArrow, Key.Enter);
         float zeit = R.zeit;
         Tipp(Key.E); // offen war noch die Physik von F2
-        Pruef(Seite == Menue.Seite.Einstellungen && !ImMenue && Buehne.Steht("Bildgüte") && Buehne.Steht("Auf Standard"), "Pause: „Einstellungen“ öffnet die Seite, E blättert vom letzten Reiter zum ersten");
+        Pruef(Seite == Menue.Seite.Einstellungen && !ImMenue && Buehne.Steht("Bildgüte") && Buehne.Steht("Standard wiederherstellen"), "Pause: „Einstellungen“ öffnet die Seite, E blättert vom letzten Reiter zum ersten");
         Guete.Waehle(Guete.Wahl.Schoen);
         Tipp(Key.DownArrow, Key.RightArrow); // Zeile zwei: Bildgüte
         Pruef(Guete.Gewaehlt == Guete.Wahl.Ausgewogen, $"Pfeil rechts stellt die Bildgüte weiter: {Guete.Gewaehlt}");
@@ -433,8 +433,8 @@ static partial class Ablaeufe
         Buehne.Klick("Trick in der Luft");
         Tipp(Key.T);
         Pruef(Eingabe.Taste(Aktion.Trick) == Key.R && Buehne.Steht("fest vergeben"), "Feste Tasten bleiben fest");
-        Buehne.Klick("Auf Standard");
-        Pruef(Eingabe.Taste(Aktion.Trick) == Key.E && !PlayerPrefs.HasKey("mx2-taste-Trick"), "„Auf Standard“ stellt die Tasten zurück");
+        Buehne.Klick("Standard wiederherstellen");
+        Pruef(Eingabe.Taste(Aktion.Trick) == Key.E && !PlayerPrefs.HasKey("mx2-taste-Trick"), "„Standard wiederherstellen“ stellt die Tasten zurück");
         Mx.Einstellungen.Motor.Setze(.5f);
         Mx.Einstellungen.Umgebung.Setze(.25f);
         Mx.Einstellungen.Effekte.Setze(0);

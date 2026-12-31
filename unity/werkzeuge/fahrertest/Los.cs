@@ -8,6 +8,8 @@ using UnityEngine;
 
 /// Bewegt Fahrer.cs und Motorrad.cs ohne Unity. Aufruf: dotnet run -c Release --project unity/werkzeuge/fahrertest -- <was> [Datei]
 ///   posen <json>   schreibt die Knochen für feste Lagen (Stehen, Kurve, Whip …), Vorlage für das Netz und die Kontrollbilder
+///   folgen <json>  Bewegungsabläufe (Anfahren, Whoops, Sprung …), je acht Bilder für den Kontaktbogen (motocross-fahrer/folge_schau.py)
+///   sitz           prüft Hände, Gelenke und Dehnung in allen Abläufen (Knie gegen die Motorräder: motocross-fahrer/knie.py)
 ///   lauf [strecke] fährt mit einem Gegner eine Runde und prüft: Hände am Lenker, keine überstreckten Glieder, kein Zittern
 static class Los
 {
@@ -33,7 +35,7 @@ static class Los
         f.arme = new[] { G(-1, true), G(1, true) }; f.beine = new[] { G(-1, false), G(1, false) };
         return (r, f);
     }
-    static IEnumerable<Transform> Knochen(Motorrad r, Fahrer f) => new[] { r.koerper, r.schwinge, r.hinterrad, r.lenkung, r.gabel, r.vorderrad, f.transform, f.becken, f.torso, f.brust, f.kopf }
+    public static IEnumerable<Transform> Knochen(Motorrad r, Fahrer f) => new[] { r.koerper, r.schwinge, r.hinterrad, r.lenkung, r.gabel, r.vorderrad, f.transform, f.becken, f.torso, f.brust, f.kopf }
         .Concat(f.arme.SelectMany(g => new[] { g.wurzel, g.oben, g.unten, g.huelse, g.ende, g.finger, g.flatter }).Concat(f.arme.SelectMany(g => g.zeige))).Concat(f.beine.SelectMany(g => new[] { g.wurzel, g.oben, g.unten, g.ende }));
 
     /// Feste Lagen. Jede läuft zwei Sekunden, bis alle Federn ruhen
@@ -55,12 +57,12 @@ static class Los
         ("geduckt", new Lage { tempo = 24, gas = 1, ducken = 1 }),
     };
     static string Z(float v) => v.ToString("0.######", CultureInfo.InvariantCulture);
-    static string Lage3(Transform t) { var p = t.position; var q = t.rotation; var s = t.localScale; return $"[{Z(p.x)},{Z(p.y)},{Z(p.z)},{Z(q.x)},{Z(q.y)},{Z(q.z)},{Z(q.w)},{Z(s.y)}]"; }
-    static void Schreibe(StringBuilder o, string name, Motorrad r, Fahrer f) => o.Append($"\"{name}\":{{").Append(string.Join(",", Knochen(r, f).Select(k => $"\"{k.name}\":{Lage3(k)}"))).Append('}');
+    public static string Lage3(Transform t) { var p = t.position; var q = t.rotation; var s = t.localScale; return $"[{Z(p.x)},{Z(p.y)},{Z(p.z)},{Z(q.x)},{Z(q.y)},{Z(q.z)},{Z(q.w)},{Z(s.y)}]"; }
+    public static void Schreibe(StringBuilder o, string name, Motorrad r, Fahrer f) => o.Append($"\"{name}\":{{").Append(string.Join(",", Knochen(r, f).Select(k => $"\"{k.name}\":{Lage3(k)}"))).Append('}');
 
     static void Main(string[] a)
     {
-        if (a.Length > 1 && a[0] == "posen") Posen(a[1]); else Lauf(a.Length > 1 ? a[1] : "heide", a.Length > 2 ? a[2] : null);
+        if (a.Length > 1 && a[0] == "posen") Posen(a[1]); else if (a.Length > 1 && a[0] == "folgen") Ablauf.Schreibe(a[1]); else if (a.Length > 0 && a[0] == "sitz") Environment.ExitCode = Ablauf.Sitz() ? 0 : 1; else Lauf(a.Length > 1 ? a[1] : "heide", a.Length > 2 ? a[2] : null);
     }
     static void Posen(string datei)
     {

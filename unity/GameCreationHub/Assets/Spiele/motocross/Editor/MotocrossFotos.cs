@@ -69,13 +69,13 @@ public static class MotocrossFotos
             return T.teile.Where(f => f.art == "sprung" && f.s >= Von(l) && f.s < Bis(l)).OrderByDescending(f => f.h).FirstOrDefault() ?? T.teile.Find(f => f.art == "sprung");
         }
         // Auf einem Trail vor seinem typischen Hindernis, in Augenhöhe und mit Blick die Spur entlang
-        void Trail(string name, string art)
+        void Trail(string name, string art, string titel = null)
         {
             if (L(name) is not { } l) return;
             var da = T.teile.Where(f => f.s >= Von(l) + 40 && f.ende < Bis(l) - 30).ToArray();
             var h = da.FirstOrDefault(f => f.art == art) ?? da.FirstOrDefault(f => f.art is "stamm" or "steine" or "wurzeln");
             float s0 = h?.s ?? (Von(l) + Bis(l)) / 2;
-            P(name, O(s0 - 4.5f, .35f, 1.65f), O(s0 + 8, 0, .35f), 64);
+            P(titel ?? name, O(s0 - 4.5f, .35f, 1.65f), O(s0 + 8, 0, .35f), 64);
         }
 
         Trail("Wurzelgasse", "wurzeln");
@@ -89,11 +89,27 @@ public static class MotocrossFotos
         }
         var g = Sprung("Talschuss");
         P("Großer Sprung", O(g.s - 12, 1, AUGE), O(g.s + g.rampe + 10, 0, 1.5f), WEIT);
+        // Das Tor am Whip-Event und ein Kontrollpunkt der Zeitjagd
+        foreach (var e in Mx.ParkEvents.Alle)
+        {
+            if (Mx.ParkEvents.LinieVon(T, e) == null) continue;
+            float tor = Mx.ParkEvents.TorS(T, e);
+            if (e.art == Mx.ParkArt.Whip) P("Whip-Tor", O(tor - 12, -1, 1.9f), O(tor + 6, 0, 2.6f), WEIT);
+            var weg = Mx.ParkEvents.Weg(T, e, out var kontrollen);
+            if (kontrollen.Length > 0) P("Kontrollpunkt", O(T.pts[weg[kontrollen[0]]].s - 11, -.5f, 1.9f), O(T.pts[weg[kontrollen[0]]].s, 0, 2.4f), WEIT);
+        }
         P("Gipfel", O(T.Start - 4.6f, -1, 1.8f), Boden(8, 110, 2), 66);
         if (L("Steinbruch") is { } mulde) P("Quarterpipe-Mulde", O(Von(mulde) + 28, 0, 1.9f), Boden(-121, -310, 1), 68);
 
         Trail("Holzweg", "stamm");
-        Trail("Felsband", "steine");
+        Trail("Felsband", "stufen");
+        Trail("Fuchsbau", "schraeg");
+        Trail("Steinbach", "knueppel", "Knüppeldamm");
+        // Startplatz von schräg oben, der neue Nordhang mit Brettern und eine Holzwand in der Kurve
+        P("Startplatz", Sichtfeld.Ausweichen(T, Bewuchs.Von(T), Boden(-45, 396, 6), Boden(-22, 362, 1)), Boden(-22, 362, 1), 62);
+        var brett = Sprung("Nordhang");
+        P("Holzsprung", O(brett.s - 8, .8f, 1.8f), O(brett.s + brett.rampe + 6, 0, .9f), 62);
+        if (T.teile.Find(f => f.art == "wand" && f.name.StartsWith("Nordhang")) is { } wand) P("Holzwand", O(wand.s - 6, wand.seite * .8f, 1.8f), O(wand.s + 10, -wand.seite * 2, .9f), 66);
         bikes(P);
         var s = L("Schlange");
         int k = s.ab;

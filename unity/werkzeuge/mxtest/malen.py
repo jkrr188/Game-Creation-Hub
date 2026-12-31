@@ -1,79 +1,80 @@
 #!/usr/bin/env python3
-"""Malt die Listen aus „mxtest -- bilder <ordner>“ als PNG, gemischt in linearen Farben wie Unity (braucht pillow und numpy).
-   python malen.py <ordner> <ziel> [--grund bild.jpg] [--hoch 1080] name name …   ohne Namen alle"""
-import argparse, math, pathlib
+"""Malt die Listen aus „mxtest -- bilder <ordner>“ als PNG, gemischt in linearem Licht wie Unity (braucht pillow und numpy).
+   python malen.py <ordner> <ziel> [--grund bild.jpg] name name …   ohne Namen alle, „*“ geht. Der Dateiname endet auf die Größe, z. B. -1920x1080"""
+import argparse, fnmatch, math, pathlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-SCHRIFT = pathlib.Path(__file__).resolve().parents[2] / 'GameCreationHub/Assets/Basis/Kampf/Anzeige/Resources/Schrift'
-FOTOS = SCHRIFT.parents[4] / 'Spiele/motocross/Resources/Vorschau'
-NAMEN = ['Aileron-Regular.ttf', 'Aileron-SemiBold.ttf', 'Aileron-Heavy.ttf']
+ASSETS = pathlib.Path(__file__).resolve().parents[2] / 'GameCreationHub/Assets'
+SCHRIFT = ASSETS / 'Basis/Kampf/Anzeige/Resources'
+SPIEL = ASSETS / 'Spiele/motocross'
 p = argparse.ArgumentParser()
-p.add_argument('ordner'); p.add_argument('ziel'); p.add_argument('namen', nargs='*')
-p.add_argument('--grund'); p.add_argument('--hoch', type=int, default=1080)
+p.add_argument('ordner'); p.add_argument('ziel'); p.add_argument('namen', nargs='*'); p.add_argument('--grund')
 o = p.parse_args()
-S = o.hoch / 1080
-fonts = {}
+fonts, bilder = {}, {}
 
 def linear(a): return np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4)
 def srgb(a): a = np.clip(a, 0, 1); return np.where(a <= .0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - .055)
 
-def form(name, b, h):
-    u, v = np.meshgrid((np.arange(b) + .5) / b, 1 - (np.arange(h) + .5) / h)
-    x, y, r = u * 2 - 1, v * 2 - 1, np.hypot(u * 2 - 1, v * 2 - 1)
-    def strecke(ax, ay, bx, by):
-        dx, dy = bx - ax, by - ay
-        t = np.clip(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1)
-        return np.hypot(x - ax - dx * t, y - ay - dy * t)
-    if name == 'links': k = 1 - u; return k * k * (3 - 2 * k)
-    if name in ('rechts', 'oben'): k = u if name == 'rechts' else v; return k * k * (3 - 2 * k)
-    if name == 'schild': k = .16 * h / b; return ((u > k * v) & (u < 1 - k * (1 - v))) * 1.
-    if name == 'tafel': return (abs(x) < np.where(y > -.1, .96, .96 - .30 * (-.1 - y) / .9)) * 1.
-    if name == 'unten': k = 1 - v; return k * k * (3 - 2 * k)
-    if name == 'kreis': return (r < .96) * 1.
-    if name == 'haken': return (np.minimum(strecke(-.68, .02, -.2, -.5), strecke(-.2, -.5, .72, .52)) < .15) * 1.
-    if name == 'raute-voll': return (abs(x) + abs(y) < .96) * 1.
-    if name == 'stern':
-        w = np.mod(np.arctan2(x, y) + math.pi / 5, 2 * math.pi / 5) - math.pi / 5
-        ax, ay, i = r * np.cos(w), abs(r * np.sin(w)), .43
-        return ((i * math.cos(math.pi / 5) - .96) * ay - i * math.sin(math.pi / 5) * (ax - .96) > 0) * 1.
-    return np.ones((h, b))
+def hol(name):
+    """Bild von oben nach unten, RGBA"""
+    if name not in bilder:
+        if name.startswith('form-'):
+            d = next(pathlib.Path(o.ordner).glob(name + '-*.roh')); b = int(d.stem.split('-')[2]); q = np.fromfile(d, 'uint8')
+            im = Image.fromarray(q.reshape(len(q) // 4 // b, b, 4)[::-1].copy(), 'RGBA')
+        elif name.startswith('Vorschau/'): im = Image.open(SPIEL / f'Resources/{name}.jpg').convert('RGBA')
+        else: im = Image.open(SPIEL / f'Texturen/Resources/{name}.png').convert('RGBA')
+        bilder[name] = im
+    return bilder[name]
 
 def male(datei):
-    breit = int(datei.stem.rsplit('-', 1)[1])
-    B, H = round(breit * S), o.hoch
+    B, H = map(int, datei.stem.rsplit('-', 1)[1].split('x'))
     if o.grund:
         g = Image.open(o.grund).convert('RGB'); k = max(B / g.width, H / g.height)
-        g = g.resize((math.ceil(g.width * k), math.ceil(g.height * k))); l = (g.width - B) // 2
-        bild = linear(np.asarray(g.crop((l, 0, l + B, H))) / 255.)
+        g = g.resize((math.ceil(g.width * k), math.ceil(g.height * k))); l, t = (g.width - B) // 2, (g.height - H) // 2
+        bild = linear(np.asarray(g.crop((l, t, l + B, t + H))) / 255.)
     else: bild = np.full((H, B, 3), .16)
-    def lege(x, y, maske, c):
-        h, b = maske.shape; x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + b, B), min(y + h, H)
+    def lege(x, y, farbe, a):
+        """farbe linear (h, b, 3) oder ein Ton, a = Deckung (h, b)"""
+        h, b = a.shape; x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + b, B), min(y + h, H)
         if x1 <= x0 or y1 <= y0: return
-        a = (maske[y0 - y:y1 - y, x0 - x:x1 - x] * c[3])[..., None]
-        bild[y0:y1, x0:x1] = bild[y0:y1, x0:x1] * (1 - a) + np.array(c[:3]) * a
+        a = a[y0 - y:y1 - y, x0 - x:x1 - x, None]
+        if isinstance(farbe, np.ndarray): farbe = farbe[y0 - y:y1 - y, x0 - x:x1 - x]
+        else: farbe = np.array(farbe)
+        bild[y0:y1, x0:x1] = bild[y0:y1, x0:x1] * (1 - a) + farbe * a
+    def schief(im, m, x, y):
+        """im liegt mit der Ecke bei x, y und wird mit m verzerrt. Gibt Bild und Ort zurück"""
+        ecken = [(m[0] * u + m[1] * v + m[2], m[3] * u + m[4] * v + m[5]) for u in (x, x + im.width) for v in (y, y + im.height)]
+        ax, ay = math.floor(min(e[0] for e in ecken)), math.floor(min(e[1] for e in ecken))
+        b, h = math.ceil(max(e[0] for e in ecken)) - ax + 1, math.ceil(max(e[1] for e in ecken)) - ay + 1
+        d = m[0] * m[4] - m[1] * m[3]; i0, i1, i3, i4 = m[4] / d, -m[1] / d, -m[3] / d, m[0] / d
+        ux, uy = ax - m[2], ay - m[5]
+        return im.transform((b, h), Image.AFFINE, (i0, i1, i0 * ux + i1 * uy - x, i3, i4, i3 * ux + i4 * uy - y), Image.BICUBIC), ax, ay
     for zeile in datei.read_text().splitlines():
         f = zeile.split('\t')
         if f[0] == 'text':
-            x, y, g, s = float(f[1]), float(f[2]), float(f[3]), int(f[4])
-            c, rand, text = [float(q) for q in f[5:9]], int(f[9]), f[10]
-            q = fonts.setdefault((g, s), ImageFont.truetype(str(SCHRIFT / NAMEN[s]), max(6, round(g * S))))
-            m = Image.new('L', (int(q.getlength(text)) + 8, int(g * S * 2) + 2)); w = q.getlength(text)
-            ImageDraw.Draw(m).text((4, m.height / 2), text, 255, q, 'lm')
-            lege(round(x * S - (0, w / 2, w)[rand]) - 4, round(y * S - m.height / 2), np.asarray(m) / 255., c)
-            continue
-        x, y, b, h = [float(q) * S for q in f[1:5]]; c = [float(q) for q in f[5:9]]
-        x0, y0, x1, y1 = round(x), round(y), round(x + b), round(y + h)
-        if f[0].startswith('foto:'):
-            g = Image.open(FOTOS / f'mx-{f[0][5:]}.jpg').convert('RGB'); k = max((x1 - x0) / g.width, (y1 - y0) / g.height)
-            g = g.resize((math.ceil(g.width * k), math.ceil(g.height * k))); l, t = (g.width - x1 + x0) // 2, (g.height - y1 + y0) // 2
-            bild[y0:y1, x0:x1] = bild[y0:y1, x0:x1] * (1 - c[3]) + linear(np.asarray(g.crop((l, t, l + x1 - x0, t + y1 - y0))) / 255.) * c[3]
-            continue
-        if f[0] == 'flaeche' and (x1 <= x0 or y1 <= y0): continue
-        bb, hh = max(1, x1 - x0), max(1, y1 - y0)
-        lege(x0, y0, np.ones((hh, bb)) if f[0] == 'flaeche' else form(f[0], bb * 3, hh * 3).reshape(hh, 3, bb, 3).mean((1, 3)), c)
+            x, y, g = float(f[1]), float(f[2]), int(f[3]); c = [float(q) for q in f[5:9]]; rand, m, text = int(f[9]), [float(q) for q in f[10:16]], f[16]
+            q = fonts.setdefault((g, f[4]), ImageFont.truetype(str(SCHRIFT / (f[4] + '.ttf')), g)); w = q.getlength(text)
+            im = Image.new('L', (int(w) + 12, g * 2)); ImageDraw.Draw(im).text((6, g), text, 255, q, 'lm')
+            x, y = round(x - (0, w / 2, w)[rand]) - 6, round(y) - g
+            if m[1] or m[3]: im, x, y = schief(im, m, x, y)
+            # Schriftfarben nimmt Unity, wie sie sind, Flächenfarben als Licht
+            lege(x, y, [float(v) for v in linear(np.array(c[:3]))], np.asarray(im) / 255. * c[3]); continue
+        name = f[1]; x, y, b, h, u, v, uw, vh = [float(q) for q in f[2:10]]; c = [float(q) for q in f[10:14]]; m = [float(q) for q in f[14:20]]
+        x0, y0, x1, y1 = round(x), round(y), round(x + b), round(y + h); gerade = abs(m[1]) + abs(m[3]) < 1e-4
+        if name == 'weiss' and gerade: lege(x0, y0, c[:3], np.full((max(0, y1 - y0), max(0, x1 - x0)), c[3])); continue
+        if x1 <= x0 or y1 <= y0: x1, y1 = max(x1, x0 + 1), max(y1, y0 + 1)
+        if name == 'weiss': im = Image.new('RGBA', (x1 - x0, y1 - y0), (255,) * 4)
+        else:
+            im = hol(name); W, G = im.size
+            if uw < 0: im = im.transpose(Image.ROTATE_180); u, v, uw, vh = u + uw, v + vh, -uw, -vh
+            im = im.resize((x1 - x0, y1 - y0), Image.LANCZOS if min(W * uw / (x1 - x0), G * vh / (y1 - y0)) > 1 else Image.BILINEAR, (u * W, (1 - v - vh) * G, (u + uw) * W, (1 - v) * G))
+        if not gerade:
+            rahmen = Image.new('RGBA', (im.width + 4, im.height + 4), (255, 255, 255, 0)); rahmen.paste(im, (2, 2)); im, x0, y0 = schief(rahmen, m, x0 - 2, y0 - 2)
+        a = np.asarray(im) / 255.
+        lege(x0, y0, linear(a[..., :3]) * np.array(c[:3]), a[..., 3] * c[3])
     ziel = pathlib.Path(o.ziel); ziel.mkdir(parents=True, exist_ok=True)
     Image.fromarray((srgb(bild) * 255 + .5).astype('uint8')).save(ziel / (datei.stem + '.png'))
 
 for d in sorted(pathlib.Path(o.ordner).glob('*.txt')):
-    if not o.namen or d.stem in o.namen: male(d)
+    if not o.namen or any(fnmatch.fnmatch(d.stem, n) for n in o.namen): male(d)

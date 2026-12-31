@@ -23,7 +23,7 @@ public partial class Streckenplan
             K('L', 181, 11).Wall(1.3f),
             G(Staemme("Windwurf", 4, 3, 9)).Hoch(2),
             K('R', 95, 11).Flach(),
-            G(S("Farnhüpfer", 21, 8, 1.1f, 1.6f, true), S("Moosbuckel", 9, 7, 1f, 1.4f)).Hoch(-5),
+            G(S("Farnhüpfer", 21, 8, 1.1f, 1.6f, true), S("Moosbuckel", 9, 7, 1f, 1.4f)).Hoch(-5).Aus(20),
             K('R', 176, 13).Wall(1.2f),
             // Bachbett
             G(Steine("Steinfeld", 5, 30)).Hoch(-3),

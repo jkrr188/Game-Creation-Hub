@@ -32,6 +32,10 @@ public static class MotocrossLicht
         public bool film;                        // Filmkurve (ACES): tiefes Schwarz, helle Stellen laufen weich aus statt weiß auszureißen. Aus: neutrale Kurve
         public bool lichter;                     // Blick zur Sonne: holt alles über Weiß (bis zum Dreißigfachen) in einen sichtbaren Verlauf zurück, darunter bleibt das Bild gleich
         public float farbstich;                  // Minus = grüner, Plus = rosa
+        public float himmelsblick = 1;           // so hell ist der sichtbare Himmel (und mit ihm der Dunst), das Licht im Schatten bleibt gleich. Unter 1: Der Himmel behält neben dunklem Boden sein Blau
+        public Vector3 tiefen = new(.99f, 1, 1.02f); // Farbe der dunklen Stellen (1 = wie gerechnet)
+        public float aufhellung = 1.25f;         // Licht im Schatten: steht für das, was der besonnte Boden ringsum zurückwirft (rechnet sonst niemand, SSGI ist aus)
+        public float glanz = 1.15f;              // Spiegelung des Himmels auf Lack und Metall
         public bool spiegel;                     // Spiegelungen auf nassem Boden (SSR, rund 1 ms)
     }
     /// Goldener Abend: Sonne schräg von links vorn, blaue Schatten, Wolkenbänder
@@ -41,25 +45,29 @@ public static class MotocrossLicht
         sicht = 5200, dunst = new(1, .98f, .96f), strahlen = 380, hell = new(9.8f, 13.6f), korrektur = 1, waerme = 2, kontrast = 22, saettigung = -8, film = true, lichter = true, buendel = .6f,
         schatten = 210, stufen = new(11, 34, 90), wolken = .55f,
     };
-    /// Roter Lehm unter tiefblauem Himmel: hartes Licht quer zu den langen Geraden
+    /// Roter Lehm unter tiefblauem Himmel: hartes Licht quer zu den langen Geraden.
+    /// Der Himmel stand mit 84 % Helligkeit im Bild, weil die Belichtung sich nach dem dunklen Boden richtet; bei .7 bleiben rund 76 % und mehr Blau, bei .55 rund 70 %. tiefen: Blau in den Schatten auf 90 % (linear), dort lag es über Grün
     static readonly Ort GRUBE = new()
     {
         himmel = "rep:vormittag_klar", hoch = 26, richtung = 290, lux = 68000, blau = 12500, sonne = new(1, .90f, .76f), boden = new(.30f, .13f, .07f),
-        sicht = 7000, dunst = new(1, .98f, .95f), strahlen = 0, hell = new(10.6f, 14.5f), korrektur = .85f, waerme = 3, farbstich = -6, kontrast = 28, saettigung = -10, ausgleich = .25f, lichter = true,
+        himmelsblick = .7f, tiefen = new(1, 1, .955f), sicht = 9000, dunst = new(1, .98f, .95f), strahlen = 0, hell = new(10.6f, 14.5f), korrektur = .85f, waerme = 3, farbstich = -6, kontrast = 28, saettigung = -10, ausgleich = .25f, lichter = true,
         schatten = 200, stufen = new(11, 34, 90), wolken = .45f,
     };
     /// Klarer Morgen im Bergwald: Die Sonne kommt schräg durch die Stämme, der Frühdunst zeigt ihre Bahnen
     static readonly Ort WALD = new()
     {
-        himmel = "rep:abend_schleier", hoch = 27, richtung = 135, lux = 48000, blau = 6800, sonne = new(1, .87f, .68f), boden = new(.07f, .07f, .04f),
-        sicht = 460, dunsthoehe = 260, dunst = new(1, 1, 1), hell = new(8.6f, 13.4f), korrektur = 1.05f, waerme = 0, kontrast = 6, saettigung = -10, ausgleich = .25f, film = true, lichter = true, buendel = .6f, streuung = .75f,
+        himmel = "rep:abend_schleier", hoch = 27, richtung = 135, lux = 46000, blau = 6800, sonne = new(1, .87f, .68f), boden = new(.07f, .07f, .04f),
+        himmelsblick = .8f, glanz = 1, sicht = 490, dunsthoehe = 260, dunst = new(1, 1, 1), hell = new(8.6f, 13.5f), korrektur = 1, waerme = 0, kontrast = 6, saettigung = -10, ausgleich = .25f, film = true, lichter = true, buendel = .57f, streuung = .68f,
         schatten = 110, stufen = new(10, 28, 60), wolken = 0, spiegel = true,
     };
-    /// Mittag am Berg: hohe weiße Sonne, Quellwolken, deren Schatten über die Hänge ziehen
+    /// Früher Nachmittag am Berg: warme Sonne, Quellwolken, deren Schatten über die Hänge ziehen.
+    /// Vorher stand sie mit 48 Grad so hoch, dass Rillen und Hänge keine Schattenseite hatten, der Himmel hellte auf ein Viertel der Sonne auf,
+    /// und die neutrale Kurve hob die Tiefen (4 % Licht = 17 % im Bild): zusammen das flache, milchige Bild.
+    /// Bewusst nur ein halber Schritt: Auf die Bilder mx-neu5 gerechnet fallen die dunkelsten 5 % von .15 auf .10, die Mitte bleibt (.48 auf .46). Dunkler: kontrast 12, blau 13500
     static readonly Ort PARK = new()
     {
-        himmel = "rep:mittag_wolken", hoch = 48, richtung = 215, lux = 92000, blau = 20000, sonne = new(1, .95f, .88f), boden = new(.12f, .13f, .06f),
-        sicht = 6800, dunst = new(.98f, .99f, 1), strahlen = 190, hell = new(11.2f, 15.2f), korrektur = .85f, waerme = 0, kontrast = 26, saettigung = -9, ausgleich = .1f,
+        himmel = "rep:mittag_wolken", hoch = 44, richtung = 215, lux = 90000, blau = 17000, sonne = new(1, .925f, .81f), boden = new(.12f, .13f, .06f),
+        sicht = 8500, dunst = new(.98f, .99f, 1), strahlen = 300, hell = new(11, 15.1f), korrektur = 1.15f, waerme = 3, kontrast = 4, saettigung = -5, ausgleich = .1f, film = true, lichter = true, aufhellung = 1.35f, buendel = .67f, streuung = .95f,
         schatten = 220, stufen = new(11, 36, 95), wolken = .6f,
     };
     static Ort L => Strecken.Aktiv switch { "grube" => GRUBE, "wald" => WALD, "freeride" => PARK, _ => HEIDE };
@@ -68,7 +76,6 @@ public static class MotocrossLicht
     /// Vorgebackenes Licht (Adaptive Probe Volumes) lohnt hier nicht: Bäume und Pflanzen stellt erst Natur.cs beim Start auf, gebacken würde kahler Boden
     const bool SSGI = false;
     const float ECKSCHATTEN = 1.25f, ECKWEITE = 1.9f;  // Umgebungsschatten: Stärke, Reichweite in Metern
-    const float AUFHELLUNG = 1.25f;                    // Licht im Schatten: steht für das, was der besonnte Boden ringsum zurückwirft (rechnet sonst niemand, SSGI ist aus)
     const int SCHATTENKARTE = 2048;                    // je Stufe. Vier Stufen = 4096² × 4 Byte = 64 MB; 4096 wären 256 MB und kosteten allein 5 ms
     const float WOLKENMASS = 1100;                     // Meter, danach wiederholen sich die Wolkenschatten
     static readonly Keyframe[] LICHTER = { new(0, 0, 1, 1), new(.5f, .5f, 1, 1), new(.7f, .645f, .52f, .52f), new(.85f, .715f, .44f, .44f), new(1, .83f, 1, 1) };
@@ -90,8 +97,8 @@ public static class MotocrossLicht
     {
         var l = L; Color f = new(l.sonne.x, l.sonne.y, l.sonne.z); return new()
         {
-            bild = Himmelsbild(l).pfad, sonne = new(l.hoch, l.richtung - 180, 0), farbe = f.gamma, lux = l.lux, himmel = l.blau, sicht = l.sicht, nebelboden = 0, nebelhoehe = l.dunsthoehe, dunst = l.dunst, dunstlicht = new(1, .97f, .93f),
-            waerme = l.waerme, kontrast = l.kontrast, saettigung = l.saettigung, schatten = l.schatten, belichtung = l.korrektur, hell = l.hell, schattenlicht = AUFHELLUNG,
+            bild = Himmelsbild(l).pfad, sonne = new(l.hoch, l.richtung - 180, 0), farbe = f.gamma, lux = l.lux, himmel = l.blau * l.himmelsblick, sicht = l.sicht, nebelboden = 0, nebelhoehe = l.dunsthoehe, dunst = l.dunst, dunstlicht = new(1, .97f, .93f),
+            waerme = l.waerme, kontrast = l.kontrast, saettigung = l.saettigung, schatten = l.schatten, belichtung = l.korrektur, hell = l.hell, schattenlicht = l.aufhellung / l.himmelsblick,
         };
     }
 
@@ -180,7 +187,8 @@ public static class MotocrossLicht
         // Daher kamen die zugelaufenen Schatten. Die neutrale Kurve lässt sie stehen, den Biss holt der Kontrast (kontrast) zurück
         // Heide und Wald stehen im Gegenlicht: Dort riss die neutrale Kurve ab dem Zweifachen von Weiß aus, deshalb wieder ACES, jetzt mit heller Belichtung und genug Licht im Schatten
         Hol<Tonemapping>().mode.Override(l.film ? TonemappingMode.ACES : TonemappingMode.Neutral);
-        var smh = Hol<ShadowsMidtonesHighlights>(); smh.shadows.Override(new Vector4(.99f, 1, 1.02f, 0)); smh.highlights.Override(new Vector4(1, 1, 1, 0)); Hol<WhiteBalance>().tint.Override(l.farbstich);
+        var il = Hol<IndirectLightingController>(); il.reflectionLightingMultiplier.Override(l.glanz); // Spiegelungen sehen den abgedunkelten Himmel, deshalb getrennt vom Schattenlicht
+        var smh = Hol<ShadowsMidtonesHighlights>(); smh.shadows.Override(new Vector4(l.tiefen.x, l.tiefen.y, l.tiefen.z, 0)); smh.highlights.Override(new Vector4(1, 1, 1, 0)); Hol<WhiteBalance>().tint.Override(l.farbstich);
         // Lichterkurve: waagrecht und senkrecht x/(x+1), .5 = Weiß eines hellen Blatts Papier
         if (l.lichter) Hol<ColorCurves>().master.Override(new TextureCurve(LICHTER, 0, false, new Vector2(0, 1)));
         var bl = Hol<Bloom>(); bl.intensity.Override(.10f); bl.scatter.Override(.66f); Hol<Vignette>().intensity.Override(.10f); Hol<FilmGrain>().intensity.Override(.12f); Hol<ChromaticAberration>().intensity.Override(.025f);

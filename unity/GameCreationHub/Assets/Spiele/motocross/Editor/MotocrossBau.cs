@@ -97,6 +97,7 @@ public static class MotocrossBau
             // Unter dem Netz der Fahrbahn und an blanken Hängen Erde, daneben Zungen und Spritzer im Gras
             float er = Mathf.Max(MotocrossBoden.Spritzer(T, X, Z, c), T.lat[c] < T.W + 2.6f ? 0 : Mathf.Clamp01((e - .5f) * 2.6f + .5f + (q + fein - 1) * .9f)), spur = er * Mathf.Clamp01((T.W - .2f - T.lat[c]) * .7f + .5f + (q - .5f) * 1.6f);
             float weg = grube ? (1 - er) * .85f * Kulissenplan.Arbeitsflaeche(wege, X, Z) : 0, nadel = Heide || Park ? Mathf.Clamp01((plan.Waldboden(X, Z) - .5f) * 3 + (fein - .5f) * 1.2f) : MotocrossOrt.Zweiter(T, X, Z, fein);
+            if (Park) { er *= 1 - .8f * MotocrossBoden.Verweht(T, c, nadel, q, fein); spur = Mathf.Min(spur, er); }
             if (er < .02f) er = spur = 0; if (Park || Heide) nadel = Mathf.Max(nadel, MotocrossBoden.Platt(T, X, Z, c, fein));
             a[j, i, 2] = spur; a[j, i, 1] = er - spur + weg; wiese[j, i] = a[j, i, 0] = (1 - er - weg) * (1 - nadel); a[j, i, 3] = (1 - er - weg) * nadel; if (wald) wiese[j, i] = (1 - er) * (.30f + .70f * nadel); // Gras steht im Wald vor allem auf dem Moos
         } });
@@ -111,15 +112,15 @@ public static class MotocrossBau
     static void Rand(Transform w) => MotocrossLand.Bauen(w, T, plan, Aus, Lege);
     static void Markierung(Transform w)
     {
-        if (Park) { MotocrossPark.Marken(w, T); Startbogen(w, "banner_park"); return; }
+        if (Park) { MotocrossPark.Marken(w, T); MotocrossHolz.Bauen(w, T, plan); Startbogen(w, "banner_park"); return; }
         MotocrossStreckenrand.Bauen(w, T, plan);
         Startbogen(w);
     }
     static void Startbogen(Transform w, string tuch = "banner")
     {
-        var N = new Netz(); var sp = T.Ort(T.Start + 4, 0, out float sy); N.Push(new Vector3(sp.x, sp.y, sp.z), sy * Mathf.Rad2Deg); float br = (Park ? T.W : T.Halb(T.Start)) + 1.4f; foreach (int q in new[] { -1, 1 }) foreach (float dx in new[] { -.18f, .18f }) foreach (float dz in new[] { -.18f, .18f }) N.Rohr("traverse", new(q * br + dx, -.5f, dz), new(q * br + dx, 6.2f, dz), .03f);
+        var N = new Netz(); var sp = T.Ort(T.Start + 4, 0, out float sy); N.Push(new Vector3(sp.x, sp.y, sp.z), sy * Mathf.Rad2Deg); float br = Park ? 4.6f : T.Halb(T.Start) + 1.4f, tief = Park ? 2.2f : .5f, tuchhoch = Mathf.Min(1.4f, br * 2 / 14.8f * 1.5f); /* im Park steht er schmal über der Startrampe */ foreach (int q in new[] { -1, 1 }) foreach (float dx in new[] { -.18f, .18f }) foreach (float dz in new[] { -.18f, .18f }) N.Rohr("traverse", new(q * br + dx, -tief, dz), new(q * br + dx, 6.2f, dz), .03f);
         foreach (int q in new[] { -1, 1 }) for (float y = 0; y < 6; y += .5f) { N.Rohr("traverse", new(q * br - .18f, y, -.18f), new(q * br + .18f, y + .5f, -.18f), .014f); N.Rohr("traverse", new(q * br - .18f, y, .18f), new(q * br + .18f, y + .5f, .18f), .014f); N.Rohr("traverse", new(q * br - .18f, y, -.18f), new(q * br - .18f, y + .5f, .18f), .014f); }
-        foreach (float y in new[] { 4.6f, 6.1f }) foreach (float dz in new[] { -.18f, .18f }) N.Rohr("traverse", new(-br, y, dz), new(br, y, dz), .03f); foreach (int q in new[] { -1, 1 }) N.Flaeche(tuch, new(br * -q * -1, 4.65f, q * .22f), new(br * -q * -1, 6.05f, q * .22f), new(br * -q, 6.05f, q * .22f), new(br * -q, 4.65f, q * .22f), new(0, 0, q), new Rect(0, 0, 1, 1)); N.Pop();
+        foreach (float y in new[] { 6.05f - tuchhoch - .05f, 6.1f }) foreach (float dz in new[] { -.18f, .18f }) N.Rohr("traverse", new(-br, y, dz), new(br, y, dz), .03f); foreach (int q in new[] { -1, 1 }) N.Flaeche(tuch, new(br * -q * -1, 6.05f - tuchhoch, q * .22f), new(br * -q * -1, 6.05f, q * .22f), new(br * -q, 6.05f, q * .22f), new(br * -q, 6.05f - tuchhoch, q * .22f), new(0, 0, q), new Rect(0, 0, 1, 1)); N.Pop();
         var b = Lege(N.AlsMesh("Startbogen", out var bm)); Ding("Startbogen", w, b, bm);
     }
 

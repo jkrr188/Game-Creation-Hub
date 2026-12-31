@@ -44,6 +44,8 @@ public partial class Fahrwerk
     /// Kupplung geschlossen: 0 = gezogen … 1 = ganz zu
     public float griff = 1;
     float Fasst => Mathf.Min(1, 1.5f * Weich(GREIFT, HAELT, griff));
+    /// Vorderrad rutscht in Schräglage weg: 0 = hält … 1 = man liegt. Nur am Controller
+    public float vorderrad;
     float querV, knall; bool schleift;
     /// Das Fahrerfeld rechnet mit masselosen Rädern in einem Schritt
     bool Einfach => aufstehen;
@@ -163,7 +165,7 @@ public partial class Fahrwerk
     /// Gewicht vorn und zur Seite an der Kante: Das Motorrad legt sich flach und bleibt unten. 0…1
     float ScrubGewicht(Steuer e) => !e.sim ? 0 : K((Mathf.Abs(gewichtQuer * .75f + lenk * .5f) - .3f) / .6f, 0, 1) * K((-e.gewicht - .15f) / .5f, 0, 1);
     /// Ohne Boden gibt es nichts zum Abstützen: Gegen das Motorrad drehen nur die Hüfte, das eigene Gewicht und der Kreisel des Vorderrads. Steht das Rad (Bremse), fehlt der. rad/s² in diese Richtung (±1)
-    float LuftMoment(float richtung) => (LUFT_HUEFTE + LUFT_KREISEL * Mathf.Max(0, lenk * richtung) * K(umfV / 22, 0, 1.2f) + LUFT_GEWICHT * Mathf.Max(0, gewichtQuer * richtung)) * .65f / Mathf.Max(.02f, Frei);
+    float LuftMoment(float richtung) => (LUFT_HUEFTE + LUFT_KREISEL * Mathf.Max(0, lenk * richtung) * K(umfV / 22, 0, 1.2f) + LUFT_GEWICHT * Mathf.Max(0, gewichtQuer * richtung)) * Mathf.Lerp(1, B.luftDrehen / 8.5f, .6f) /* ein leichtes Motorrad lässt sich leichter werfen */ * .65f / Mathf.Max(.02f, Frei);
 
     /// Hinterrad beim Bremsen so weit in der Luft, dass es über den Lenker geht (Bogenmaß), nur am Controller
     /// Gewicht hinten schiebt die Grenze hinaus. Ein Schlag aus einer Bremswelle reicht nicht, es muss einen Moment so bleiben
@@ -177,6 +179,29 @@ public partial class Fahrwerk
         return blockiert > .20f + .12f * B.standfest;
     }
 
+    /// Vorderrad an der Grenze, nur am Controller: Wer in Schräglage bremst, nimmt ihm den Halt für die Kurve. Auf Matsch und losem Boden früher, mit Gas oder Gewicht vorn später. Es kündigt sich an (Rattern, das Motorrad kippt nach innen): Bremse los, Lenker auf, etwas Gas fängt es. true = weg
+    const float EIN_BREMSE = 5, EIN_HALT = 2.2f, EIN_GAS = 3, EIN_AB = 4, EIN_HOECHST = 1.5f;
+    bool Einklappen(Steuer e, float brauchtHalt)
+    {
+        float schraeg = K((Mathf.Abs(kipp) - .42f) / .3f, 0, 1), glatt = 1 + (1 - erde.Halt * stollen) * 4, rate = EIN_BREMSE * e.lt * Mathf.Max(.4f, glatt) * (1 - .25f * gewichtVorn) + K(brauchtHalt - 1.25f, 0, 1) - EIN_HALT - EIN_GAS * gas;
+        if (heben > .05f || tempo < 5) rate = -EIN_AB; rate = rate > 0 ? Mathf.Min(rate, EIN_HOECHST) * schraeg * Frei / .65f / B.standfest : rate - (Mathf.Abs(lenk) < .4f ? EIN_AB : 0); vorderrad = K(vorderrad + rate * DT, 0, 1);
+        if (vorderrad > .1f && Mathf.Repeat(ratter * 2, 1) < .5f) handTief = Mathf.Max(handTief, .25f + .5f * vorderrad); return vorderrad >= 1;
+    }
+    float gewichtVorn => K(-gewicht, -1, 1);
+    /// Auf losem und nassem Boden schiebt dasselbe durchdrehende Rad das Heck weiter hinaus als auf festem
+    float DriftBoden => .75f + .9f * K((erde.locker - .3f) / .6f, 0, 1) + .6f * K((erde.nass - .6f) / .35f, 0, 1);
+    /// Gas mitten im Drift schlagartig zu: Das Hinterrad greift und stellt das Motorrad auf. Je fester der Boden und je weiter das Heck draußen, desto heftiger. Weich zumachen vermeidet es
+    void Aufsteller()
+    {
+        if (gas > .15f || gasAlt - gas < .3f || schlupf < .3f) return; float greift = K((erde.Halt * stollen - .88f) / .15f, 0, 1); if (greift > 0) Wackeln(K((schlupf - .2f) * 1.5f * greift, 0, .7f), Dreh(yaw - hd));
+    }
+    /// Quer am Hang zieht die Schwerkraft nach unten: bergab lenkt es leichter, bergauf schwerer, und auf losem oder nassem Boden rutscht man Stück für Stück ab, mit durchdrehendem Rad schneller. Anlieger sind schon in bank gerechnet. Gibt die Querbeschleunigung zurück (m/s², + = nach rechts)
+    float Seitenhang(float bank)
+    {
+        if (Mathf.Abs(bank) > .5f) return 0; float n = T.Neigung(x, z, hd + Mathf.PI / 2, -.8f, .8f); if (Mathf.Abs(n) < .06f) return 0; float zieht = -B.schwerkraft * Mathf.Sin(n), glatt = .10f + .22f * K((erde.locker - .2f) / .7f, 0, 1) + .32f * K((erde.nass - .55f) / .4f, 0, 1) + .25f * K(radH.schlupf - .1f, 0, 1);
+        float ab = zieht * glatt / Mathf.Max(.7f, stollen) * Frei / .65f * DT; x += Mathf.Cos(hd) * ab; z -= Mathf.Sin(hd) * ab; return zieht * .6f * Frei / .65f;
+    }
+
     // ---------- Übergänge ----------
     /// An der Kante: Die Räder verlassen den Boden dort, wo sie gerade stehen. Am Controller gibt die Federung ihren Schwung mit
     void RaederAb(Steuer e)
@@ -187,7 +212,7 @@ public partial class Fahrwerk
         // Zu kurz gesprungen: Die Rückseite der Landung ist keine Rampe, dort geht jeder in die Knie. Am Controller ist es ein harter Schlag, der Tempo kostet, geduckt weniger
         if (!T.frei || AufBahn) { var f = Bei(s); if (f is { max: > 0 } && s > f.s + f.rampe + 3) { schluck = Mathf.Max(schluck, .65f); if (e.sim && vy > 1) { float hart = Frei * (1 - .7f * ducken) * K(vy / 9, 0, 1); vx *= 1 - .22f * hart; vz *= 1 - .22f * hart; Schlag?.Invoke("federung", K(.35f + hart, 0, 1)); if (hart > .3f) Wackeln(.15f + hart * .4f, lenk); } } }
         if (vy > 0) vy *= 1 - schluck;
-        if (!e.sim) return; vy += K(feder.Hub * .35f, -.35f, .6f);
+        if (!e.sim) return; vy += K(feder.Hub * .35f, -.15f, .6f);
         // Gas stehen lassen hält die Nase oben, zumachen lässt sie fallen. Zurücklehnen zieht das Vorderrad mit
         nickAb = K(feder.Nickt * .3f, -.5f, .5f) + gewicht * .45f + (gasAlt - .7f) * .5f;
     }
@@ -264,7 +289,7 @@ public partial class Fahrwerk
     {
         gabel = K(feder.wegV - Federung.RUHE_V, -.075f, .23f); daempfer = K(feder.wegH - Federung.RUHE_H, -.065f, .24f); beine = feder.Beine;
         radV = Rad(true, hoeheV, umfV, bodenV ? Schlupf(umfV, tempo) : 0); radH = Rad(false, hoeheH, umfH, bodenH ? Schlupf(umfH, tempo) : 0); radV.boden = bodenV; radH.boden = bodenH;
-        if (!bodenV) radV.last = 0; if (!bodenH) radH.last = 0; radH.schraeg = boden ? Dreh(yaw - hd) : 0; radV.schraeg = boden && Mathf.Abs(tempo) > 2 ? radH.schraeg * .25f : 0; if (!Einfach) Haende();
+        if (!bodenV) radV.last = 0; if (!bodenH) radH.last = 0; radH.schraeg = boden ? Dreh(yaw - hd) : 0; radV.schraeg = boden && Mathf.Abs(tempo) > 2 ? radH.schraeg * .25f - Mathf.Sign(quer) * vorderrad * .5f : 0; if (!Einfach) Haende();
     }
     RadLage Rad(bool vorn, float hoehe, float umfang, float schlupf) => new()
     {

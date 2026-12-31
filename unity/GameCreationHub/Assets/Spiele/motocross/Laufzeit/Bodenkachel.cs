@@ -60,7 +60,7 @@ public sealed class Bodenkachel
     float[] rohH = Array.Empty<float>(), rohL = Array.Empty<float>(), rohN = Array.Empty<float>();
     readonly float[] h, l, w, hang;
     readonly bool[] drin;
-    float[] grundX = Array.Empty<float>(), grundZ = Array.Empty<float>(), seite = Array.Empty<float>(), schmal = Array.Empty<float>();
+    float[] grundX = Array.Empty<float>(), grundZ = Array.Empty<float>(), seite = Array.Empty<float>(), schmal = Array.Empty<float>(), nadel = Array.Empty<float>(), fels = Array.Empty<float>(), klopf = Array.Empty<float>(), zugU = Array.Empty<float>(), zugV = Array.Empty<float>();
     static readonly float[] krume = Krume();
     static readonly (float x, float y, float z)[] kuppeln = Kuppeln();
     const int KRUMEN = 512, FORMEN = 24;
@@ -95,16 +95,26 @@ public sealed class Bodenkachel
 
         // Geländeraster 0,5 m: Steigung an den Knoten (sonst sähe man jede Zelle als flache Platte) und Abstand zum Fahrbahnrand
         const float G = Strecke.RASTER; int gx = Mathf.FloorToInt((x0 - s - T.x0) / G), gz = Mathf.FloorToInt((z0 - s - T.z0) / G), gn = Mathf.CeilToInt((kante + 2 * s) / G) + 2, F = T.feld;
-        if (grundX.Length < gn * gn) { grundX = new float[gn * gn]; grundZ = new float[gn * gn]; seite = new float[gn * gn]; schmal = new float[gn * gn]; }
+        if (grundX.Length < gn * gn) { grundX = new float[gn * gn]; grundZ = new float[gn * gn]; seite = new float[gn * gn]; schmal = new float[gn * gn]; nadel = new float[gn * gn]; fels = new float[gn * gn]; klopf = new float[gn * gn]; zugU = new float[gn * gn]; zugV = new float[gn * gn]; }
+        var plan = r.plan; bool park = plan.nadel != null; bool wald = park && Waldrand(plan, x0, z0, kante);
         bool nah = false; float enge = 1; int punktAlt = -2;
         for (int j = 0; j < gn; j++) for (int i = 0; i < gn; i++)
         {
             int a = Mathf.Clamp(gx + i, 1, F - 2), b = Mathf.Clamp(gz + j, 1, F - 2), k = j * gn + i, c = b * F + a;
             grundX[k] = (T.H[b, a + 1] - T.H[b, a - 1]) / (2 * G); grundZ[k] = (T.H[b + 1, a] - T.H[b - 1, a]) / (2 * G);
             seite[k] = T.lat[c] - T.W; if (T.nah[c] != punktAlt) { punktAlt = T.nah[c]; enge = Enge(T, punktAlt); } schmal[k] = enge;
+            if (park) { int p = T.nah[c]; nadel[k] = p < 0 ? 0 : plan.nadel[p]; fels[k] = p < 0 ? 0 : plan.fels[p]; klopf[k] = p < 0 ? 0 : plan.schaufel[p]; }
+            if (park)
+            {   // Das Bild wird unmerklich verzogen, damit sich nirgends dieselben Flecken im selben Abstand aneinanderreihen
+                float x = T.x0 + (gx + i) * G, z = T.z0 + (gz + j) * G;
+                zugU[k] = VERZUG * (Welle(x * .075f + 70, z * .075f) + .35f * Welle(x * .21f, z * .21f + 40) - .67f); zugV[k] = VERZUG * (Welle(x * .075f, z * .075f + 90) + .35f * Welle(x * .21f + 60, z * .21f) - .67f);
+            }
             nah |= seite[k] < SAUM + FRANSEN + TAUCHT;
         }
         if (!nah) return;
+
+        // An der Grenze zwischen Waldfeld und freiem Feld wechselt das Material: Bis dorthin läuft die vierte Lage aus
+        float saum0(float x, float z) => Mathf.Min(1, Mathf.Min(Mathf.Min(randW ? (x - feldX) * .4f : 1, randO ? (feldX + Rillenplan.WALDFELD - x) * .4f : 1), Mathf.Min(randS ? (z - feldZ) * .4f : 1, randN ? (feldZ + Rillenplan.WALDFELD - z) * .4f : 1)));
 
         // Höhen und Steigungen auf dem Raster des Netzes
         for (int j = 0; j < n + 1; j++) for (int i = 0; i < n + 1; i++)
@@ -128,9 +138,26 @@ public sealed class Bodenkachel
             float ty = -nx, tl = 1 / Mathf.Sqrt(1 + ty * ty);
             // Lagen: lose Krume, feuchter Grund, Schutt
             float locker = l[q], nass = w[q], stein = Weich(.62f, .88f, Welle(x * .9f + 50, z * .9f + 20) + r.plan.art.schutt * .42f) * r.plan.art.schutt * Weich(.25f, .7f, locker);
+            float ziehU = 0, ziehV = 0;
+            if (park)
+            {
+                float fe = fels[k] * A + fels[k + 1] * C + fels[k + gn] * D + fels[k + gn + 1] * E, na = nadel[k] * A + nadel[k + 1] * C + nadel[k + gn] * D + nadel[k + gn + 1] * E;
+                float kl = klopf[k] * A + klopf[k + 1] * C + klopf[k + gn] * D + klopf[k + gn + 1] * E;
+                float fleck = Welle(x * .55f + 9, z * .55f + 31), klein = Welle(x * 1.9f + 3, z * 1.9f + 17);
+                // Vierte Lage: im Wald Nadeln, die der Fahrtwind an den Rand fegt, sonst Schutt. Am Grat liegt er auch in der Spur
+                if (wald) stein = .9f * na * Weich(.34f, .72f, locker + .75f * (fleck - .5f) + .45f * (klein - .5f) + .22f * Weich(-.6f, .4f, m)) * (1 - .8f * Weich(.5f, 1.7f, m / eng));
+                else stein = Mathf.Max(stein, .9f * fe * Weich(.36f, .80f, .45f * fleck + .35f * klein + .55f * (locker - .1f)));
+                stein *= saum0(x, z);
+                // Wo alle fahren, ist die Erde verdichtet: dunkler und glatter als daneben
+                nass = Mathf.Max(nass, .30f + .56f * (1 - Weich(.06f, .36f, locker)) * (.45f + .9f * fleck) * (1 - .5f * fe) * (1 - .15f * kl)); // geklopfter Lehm ist glatt, zu viel vom Rillengrund wäre dort rissig
+                // Nasse Stellen fransen aus und trocknen fleckig ab, sonst lägen sie da wie der Schatten einer Wolke
+                nass = Mathf.Min(nass, .70f) + .26f * (klein - .5f) + .16f * (fleck - .5f);
+                nass *= 1 - .12f * kl;
+                ziehU = zugU[k] * A + zugU[k + 1] * C + zugU[k + gn] * D + zugU[k + gn + 1] * E; ziehV = zugV[k] * A + zugV[k + 1] * C + zugV[k + gn] * D + zugV[k + gn + 1] * E;
+            }
             float lose = Mathf.Clamp01(1.25f * (locker - .14f + (m > 0 ? .42f * Weich(0, 1.1f, m / eng) * (.7f + .6f * Welle(z * .8f, x * .8f)) : 0))), feucht = Weich(.30f, .88f, nass);
             ref var v = ref ecken[e];
-            v.x = x - x0; v.y = y; v.z = z - z0; v.u = x; v.v = z; Spur(T, x, z, ref v);
+            v.x = x - x0; v.y = y; v.z = z - z0; v.u = x + ziehU; v.v = z + ziehV; Spur(T, x, z, ref v);
             v.nx = (short)(nx * nl * 32767); v.ny = (short)(nl * 32767); v.nz = (short)(nz * nl * 32767); v.nw = 0;
             v.tx = (sbyte)(tl * 127); v.ty = (sbyte)(ty * tl * 127); v.tz = 0; v.tw = -127;
             v.r = (byte)(lose * 255); v.g = (byte)(feucht * 255); v.b = (byte)(stein * 255); v.a = (byte)((1 - .55f * Mathf.Max(lose, Mathf.Max(feucht, stein))) * 255);
@@ -159,6 +186,15 @@ public sealed class Bodenkachel
         unten -= schuerze; oben += .1f;
         if (wurf.Length > 0) Wirf(kante, klumpen); // die fernen Stücke rechnet der Bau ohne Schattennetz
         if (klumpen > 0 && n == ZELLEN) Streue(r, x0, z0, kante, s, klumpen);
+    }
+    /// So weit verzieht sich das Bild des Bodens im Park (Meter)
+    const float VERZUG = 1.7f;
+    // Ecke des Felds von 32 m, in dem dieses Stück liegt, und an welchen Seiten der Nachbar den anderen Boden hat
+    float feldX, feldZ; bool randW, randO, randS, randN, imWald;
+    bool Waldrand(Rillenplan plan, float x0, float z0, float kante)
+    {
+        const int F = Rillenplan.WALDFELD; int a = Mathf.FloorToInt((x0 + kante / 2) / F), b = Mathf.FloorToInt((z0 + kante / 2) / F); feldX = a * F; feldZ = b * F; imWald = plan.Waldfeld(a, b);
+        randW = plan.Waldfeld(a - 1, b) != imWald; randO = plan.Waldfeld(a + 1, b) != imWald; randS = plan.Waldfeld(a, b - 1) != imWald; randN = plan.Waldfeld(a, b + 1) != imWald; return imWald;
     }
     /// Schattennetz aus den schon gerechneten Ecken: jede zweite (weit weg jede vierte), das Relief dabei über die Nachbarn gemittelt
     void Wirf(float kante, int klumpen)
@@ -256,7 +292,7 @@ public sealed class Bodenkachel
     // ---------- Klumpen und Steinchen ----------
     void Streue(Relief r, float x0, float z0, float kante, float s, int klumpen)
     {
-        int zahl = 0; float schutt = r.plan.art.schutt, brocken = r.plan.art.brocken;
+        int zahl = 0; bool wald = r.plan.nadel != null && imWald; float schutt = wald ? 0 : r.plan.art.schutt, /* im Waldfeld wäre die Lage der Steine Nadeln */ brocken = r.plan.art.brocken;
         for (int klasse = 0; klasse < klumpen; klasse++)
         {
             // Große je 40 cm einer, kleine je 20 cm: Feste Plätze in der Welt, so ist in jeder Detailstufe derselbe Klumpen am selben Ort
@@ -279,13 +315,14 @@ public sealed class Bodenkachel
     void Kuppel(float x, float y, float z, float wx, float wz, float g, uint k, bool stein, Ecke boden, bool wirft)
     {
         int form = (int)(Zahl(k, 6) * FORMEN) * KUPPEL, erste = zahlE; float dreh = Zahl(k, 7) * 6.283f, co = Mathf.Cos(dreh) * g, si = Mathf.Sin(dreh) * g, hoch = g * (stein ? .75f : .95f) * (.75f + .5f * Zahl(k, 8));
-        ushort sq = boden.q, ss = boden.s; byte cr = stein ? (byte)30 : (byte)235, cb = stein ? (byte)255 : (byte)0, cg = (byte)(stein ? 0 : boden.g * .7f + 30 * Zahl(k, 9)), ca = (byte)(stein ? 40 : 110);
+        ushort sq = boden.q, ss = boden.s; byte cr = stein ? (byte)30 : (byte)110, cb = stein ? (byte)255 : (byte)0, cg = (byte)(stein ? 0 : boden.g * .7f + 30 * Zahl(k, 9)), ca = (byte)(stein ? 40 : 235); // Klumpen sind fester Lehm: Die Krümel der losen Lage machten sie struppig
         for (int i = 0; i < KUPPEL; i++)
         {
             var p = kuppeln[form + i]; float px = p.x * co - p.z * si, pz = p.x * si + p.z * co, py = p.y * hoch, nx = px / g, nz = pz / g, ny = p.y * .9f + .25f, nl = 1 / Mathf.Sqrt(nx * nx + ny * ny + nz * nz); nx *= nl; ny *= nl; nz *= nl;
+            float wickel = i == 0 ? 1 : i < 6 ? 1.15f : 1.95f; // das Bild wickelt sich um den Klumpen. Von oben aufgelegt zog es an den Seiten Streifen wie auf einem Tannenzapfen
             float tl = 1 / Mathf.Sqrt(ny * ny + nx * nx + 1e-6f); ref var v = ref ecken[zahlE++];
             v.x = x + px; v.y = y + py; v.z = z + pz; v.nx = (short)(nx * 32767); v.ny = (short)(ny * 32767); v.nz = (short)(nz * 32767); v.nw = 0;
-            v.tx = (sbyte)(ny * tl * 127); v.ty = (sbyte)(-nx * tl * 127); v.tz = 0; v.tw = -127; v.r = cr; v.g = cg; v.b = cb; v.a = ca; v.u = wx + px + py * .6f; v.v = wz + pz + py * .8f; v.q = sq; v.s = ss;
+            v.tx = (sbyte)(ny * tl * 127); v.ty = (sbyte)(-nx * tl * 127); v.tz = 0; v.tw = -127; v.r = cr; v.g = cg; v.b = cb; v.a = ca; v.u = wx + px * wickel; v.v = wz + pz * wickel; v.q = sq; v.s = ss;
         }
         int ab = zahlI;
         for (int i = 0; i < 5; i++) { int a = erste + 1 + i, b = erste + 1 + (i + 1) % 5; Drei(erste, b, a); Drei(a, b, b + 5); Drei(a, b + 5, a + 5); }

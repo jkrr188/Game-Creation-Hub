@@ -13,9 +13,6 @@ namespace Mx
     {
         /// plus und minus = je ein kurzer Satzteil für die Karte
         public string id, name, text, plus = "", minus = "";
-        /// Andere Beschreibung fürs E-Bike, leer = dieselbe
-        public string elektro = "";
-        public string Text(Bike b) => elektro != "" && b?.motor == MotorArt.Elektro ? elektro : text;
         public Steck steck;
         /// Antrieb. unten/oben = Kraft bei niedriger und hoher Drehzahl · gang = Faktor auf alle Gänge (kurz < 1 < lang, mit Zugkraft und Endtempo)
         public float leistung = 1, unten = 1, oben = 1, gang = 1, ansprechen = 1, schwung = 1, motorbremse = 1, wheelie = 1, heck = 1;
@@ -49,8 +46,8 @@ namespace Mx
         public static readonly Teil[] Alle =
         {
             Serie(Steck.Motor, "Ausgewogen, so wie das Bike gedacht ist."),
-            new() { steck = Steck.Motor, id = "drehmoment", name = "Drehmoment", text = "Mehr Hub, schwere Kurbelwelle. Zieht aus jeder Ecke, oben geht die Luft aus.", elektro = "Stärkere Wicklung, mehr Strom beim Anfahren. Zieht aus jeder Ecke, oben lässt er nach.", plus = "Druck von unten", minus = "oben zäh", unten = 1.24f, oben = .91f, schwung = 1.25f, ansprechen = .92f, motorbremse = 1.1f, heck = .92f },
-            new() { steck = Steck.Motor, id = "drehzahl", name = "Drehzahl", text = "Scharfe Nockenwelle, leichte Kurbel. Oben schreit er, unten passiert wenig.", elektro = "Leichter Rotor, der schneller drehen darf. Oben kommt viel, unten passiert wenig.", plus = "oben viel Kraft", minus = "unten schwach", unten = .79f, oben = 1.13f, schwung = .75f, ansprechen = 1.12f, motorbremse = .85f, heck = 1.12f },
+            new() { steck = Steck.Motor, id = "drehmoment", name = "Drehmoment", text = "Mehr Hub, schwere Kurbelwelle. Zieht aus jeder Ecke, oben geht die Luft aus.", plus = "Druck von unten", minus = "oben zäh", unten = 1.24f, oben = .91f, schwung = 1.25f, ansprechen = .92f, motorbremse = 1.1f, heck = .92f },
+            new() { steck = Steck.Motor, id = "drehzahl", name = "Drehzahl", text = "Scharfe Nockenwelle, leichte Kurbel. Oben schreit er, unten passiert wenig.", plus = "oben viel Kraft", minus = "unten schwach", unten = .79f, oben = 1.13f, schwung = .75f, ansprechen = 1.12f, motorbremse = .85f, heck = 1.12f },
             new() { steck = Steck.Motor, id = "werks", name = "Werksmotor", text = "Überall mehr Kraft. Dafür hängt er giftig am Gas und verzeiht wenig.", plus = "mehr Kraft überall", minus = "giftig, Heck kommt schnell", leistung = 1.09f, ansprechen = 1.35f, wheelie = 1.18f, heck = 1.28f, standfest = .95f },
 
             Serie(Steck.Auspuff, "Leise genug und überall brauchbar."),
@@ -62,14 +59,14 @@ namespace Mx
             new() { steck = Steck.Uebersetzung, id = "lang", name = "Lang", text = "Kleineres Kettenrad. Rennt auf langen Geraden, braucht aber Anlauf.", plus = "mehr Endtempo", minus = "träger Antritt", gang = 1.1f },
 
             Serie(Steck.Fahrwerk, "Mittelweg zwischen Komfort und großen Sprüngen."),
-            new() { steck = Steck.Fahrwerk, id = "weich", name = "Weich", text = "Schluckt Wurzeln, Steine und Stämme. Bei großen Sprüngen schlägt es durch.", plus = "ruhig über Wurzeln und Steine", minus = "schlägt bei großen Sprüngen durch", federweg = .76f, hart = .62f, ruhe = 1.25f, lenkung = .98f },
+            new() { steck = Steck.Fahrwerk, id = "weich", name = "Weich", text = "Schluckt Wurzeln, Steine und Stämme. Bei großen Sprüngen schlägt es durch.", plus = "ruhig über Wurzeln und Steine", minus = "schlägt bei großen Sprüngen durch", federweg = .76f, hart = .70f, ruhe = 1.25f, lenkung = .98f },
             new() { steck = Steck.Fahrwerk, id = "hart", name = "Hart", text = "Trägt die größten Sprünge. Auf Wurzeln und Steinen springt es herum.", plus = "steckt große Sprünge weg", minus = "bockt auf Wurzeln und Steinen", federweg = 1.28f, hart = 1.3f, ruhe = .85f, lenkung = 1.02f },
             new() { steck = Steck.Fahrwerk, id = "werks", name = "Werks", text = "Straff und genau, wie auf Schienen. Fehler gibt es ungefiltert zurück.", plus = "lenkt sehr genau", minus = "verzeiht wenig", federweg = 1.14f, hart = 1.34f, lenkung = 1.05f, standfest = .91f, ruhe = .9f },
 
             Serie(Steck.Reifen, "Mittlere Stollen für mittlere Erde."),
             new() { steck = Steck.Reifen, id = "sand", name = "Weichboden", text = "Hohe, weit gesetzte Stollen. Gräbt sich durch lose Erde und Matsch, schmiert auf hartem Boden.", plus = "Halt in loser Erde und Matsch", minus = "schmiert auf hartem Boden", sand = 1.14f, matsch = 1.18f, fest = .90f, fels = .9f, walk = .35f },
             new() { steck = Steck.Reifen, id = "hart", name = "Hartboden", text = "Viele niedrige Stollen. Beißt auf fester Erde, schwimmt in loser und im Matsch.", plus = "Halt auf fester Erde", minus = "schwimmt in loser Erde und Matsch", sand = .91f, matsch = .82f, fest = 1.10f, fels = .95f, walk = -.12f },
-            new() { steck = Steck.Reifen, id = "enduro", name = "Enduro", text = "Weicher Gummi, wenig Druck. Klebt auf Wurzeln und Steinen, ist auf schnellen Bahnen schwammig.", plus = "klebt auf Wurzeln und Steinen", minus = "schwammig bei Tempo", sand = .96f, matsch = 1.04f, fest = .92f, fels = 1.42f, walk = .4f },
+            new() { steck = Steck.Reifen, id = "enduro", name = "Enduro", text = "Weicher Gummi, wenig Druck. Klebt auf Wurzeln und Steinen, ist auf schnellen Bahnen schwammig.", plus = "klebt auf Wurzeln und Steinen", minus = "schwammig bei Tempo", sand = .96f, matsch = 1.04f, fest = .915f, fels = 1.33f, walk = .55f },
 
             Serie(Steck.Bremsen, "Gut dosierbar."),
             new() { steck = Steck.Bremsen, id = "gross", name = "Große Scheibe", text = "Größere Scheibe vorn. Man bremst später, das Vorderrad blockiert aber leichter.", plus = "kürzerer Bremsweg", minus = "blockiert vorn leichter, schwerer", gewicht = 1.5f, bremse = 1.17f, blockiert = .86f, standfest = .96f },
@@ -80,7 +77,7 @@ namespace Mx
 
             Serie(Steck.Schutz, "Nackt und leicht."),
             new() { steck = Steck.Schutz, id = "handschutz", name = "Handschutz", text = "Äste schlagen auf den Schutz statt auf die Finger.", plus = "Äste werfen einen seltener ab", minus = "etwas schwerer", gewicht = 1.5f, schutz = 4, standfest = 1.04f },
-            new() { steck = Steck.Schutz, id = "enduro", name = "Enduro-Schutz", text = "Handschutz, Motorschutz, Licht und Ständer. Steckt Steine, Stämme und Stürze weg.", plus = "steckt Steine und Stürze weg", minus = "spürbar schwerer", gewicht = 7, schutz = 6.5f, hart = .82f, standfest = 1.12f },
+            new() { steck = Steck.Schutz, id = "enduro", name = "Enduro-Schutz", text = "Handschutz, Motorschutz, Licht und Ständer. Steckt Steine, Stämme und Stürze weg.", plus = "steckt Steine und Stürze weg", minus = "spürbar schwerer", gewicht = 7, schutz = 6.5f, hart = .86f, standfest = 1.10f },
         };
 
         public static readonly Paket[] Pakete =

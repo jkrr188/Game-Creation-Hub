@@ -5,7 +5,11 @@ from skimage.measure import marching_cubes
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter
 from teile import weniger, normalen
-Z=np.load('fahrer.npz'); rig=[str(x) for x in Z['rig']]; I=np.linalg.inv(Z['bind'][rig.index('Brust')]); P=Z['Rumpf_p']@I[:3,:3].T+I[:3,3]; N=Z['Rumpf_n']@I[:3,:3].T; baum=cKDTree(P)
+# Maß nehmen am Trikot in Fahrhaltung („ruhe“), nicht am gestreckten Körper: sonst steht der Rucksack unten vom gekrümmten Rücken ab
+from pose import POSEN,qmat
+Z=np.load('fahrer.npz'); rig=[str(x) for x in Z['rig']]; L=json.load(open(POSEN))['ruhe']
+def lage(v): M=np.eye(4); M[:3,:3]=qmat(v[3:7])*[1,v[7],1]; M[:3,3]=v[:3]; return M
+I=np.linalg.inv(lage(L['Brust'])); T_=np.array([I@lage(L[k])@np.linalg.inv(b) for k,b in zip(rig,Z['bind'])]); h_=np.c_[Z['Rumpf_p'],np.ones(len(Z['Rumpf_p']))]; j_,w_=Z['Rumpf_j'],Z['Rumpf_w']; P=(np.einsum('nkij,nj->nki',T_[j_],h_)*w_[...,None]).sum(1)[:,:3]; N=(np.einsum('nkij,nj->nki',T_[j_][...,:3,:3],Z['Rumpf_n'])*w_[...,None]).sum(1); N/=np.linalg.norm(N,axis=1,keepdims=True); baum=cKDTree(P)
 S=.0045; ax=[np.arange(a,b,S) for a,b in((-.24,.24),(-.33,.40),(-.32,.30))]; G=np.stack(np.meshgrid(*ax,indexing='ij'),-1); X,Y,Zz=G[...,0],G[...,1],G[...,2]
 d,i=baum.query(G.reshape(-1,3),6,workers=2); q=G.reshape(-1,3)[:,None]-P[i]; w=1/(d+.002)**2; w/=w.sum(1,keepdims=True); D=gaussian_filter(((q*N[i]).sum(-1)*w).sum(1).reshape(X.shape),1.2) # Abstand zum Stoff, innen negativ
 def kasten(m,h,r): a=np.abs(G-np.array(m))-np.array(h)+r; return np.linalg.norm(np.maximum(a,0),axis=-1)+np.minimum(a.max(-1),0)-r
@@ -26,8 +30,9 @@ gurt=np.maximum(np.maximum(schale(.001,.007),np.abs(np.abs(X)-.115)-.017),np.abs
 schulter=np.minimum(*[np.maximum(schale(.002,.017),np.sqrt((X-s*.168)**2+(Y-.225)**2+(Zz-.03)**2)-.070) for s in(-1,1)])
 ring=lambda y,rx,rz,b,h,kip:(lambda e:np.sqrt((e/b)**2+((Y-y-kip*(Zz-.05))/h)**2)-1)((np.sqrt((X/rx)**2+((Zz-.045)/rz)**2)-1)*min(rx,rz))*min(b,h)
 hals=weich(ring(.262,.128,.128,.026,.0135,-.25),np.minimum(np.maximum(np.maximum(schale(.001,.013),np.abs(X)-.026),np.maximum(np.abs(Y-.17)-.10,hint)),np.maximum(np.maximum(schale(.001,.012),np.abs(X)-.045),np.maximum(np.abs(Y-.20)-.06,vorn))),.012)
-rz=P[(np.abs(P[:,0])<.05)&(np.abs(P[:,1]-.02)<.12)][:,2].min(); print('Rücken bei',rz)
-sack=weich(kasten((0,-.030,rz-.036),(.108,.150,.046),.036),kasten((0,-.075,rz-.078),(.085,.075,.026),.022),.006); sack=np.maximum(sack,.002-D)
+ym=np.linspace(-.30,.24,19); rl=np.array([P[(np.abs(P[:,0])<.05)&(np.abs(P[:,1]-y)<.03)&(P[:,2]<.05)][:,2].min() if ((np.abs(P[:,0])<.05)&(np.abs(P[:,1]-y)<.03)&(P[:,2]<.05)).any() else np.nan for y in ym]); rl=np.interp(ym,ym[~np.isnan(rl)],rl[~np.isnan(rl)]); rl=np.interp(Y,ym,gaussian_filter(rl,1.5)); print('Rücken',rl.min(),rl.max()); rz=rl
+G0=G; G=np.stack([X,Y,Zz-rl],-1) # Raum an der Rückenlinie entlang gebogen
+sack=weich(kasten((0,-.035,-.034),(.108,.150,.046),.036),kasten((0,-.080,-.076),(.085,.075,.026),.022),.006); G=G0; sack=np.maximum(sack,.002-D)
 nut=np.minimum(np.abs(Y-.070),np.abs(Y+.120)); sack=sack+.0035*np.exp(-(nut/.0045)**2)*(Zz<rz-.02)
 riemen=np.maximum(np.maximum(schale(.0005,.0075),np.abs(np.abs(X)-np.interp(Y,[-.15,.05,.22],[.125,.098,.085]))-.0175),np.where(Zz<.02,-.09-Y,-.16-Y)); riemen=np.maximum(riemen,np.where(Zz>.0,Y-.30,Y-.30)); quer=np.maximum(np.maximum(schale(.0005,.0055),np.abs(Y-.09)-.009),np.maximum(np.abs(X)-.09,vorn))
 teile_=[('Panzer',[('panzer',np.minimum(np.minimum(brust,rueck),schulter),6000),('gurt',gurt,1200)]),('Nackenschutz',[('panzer',hals,3000)]),('Rucksack',[('rucksack',sack,3200),('gurt',np.minimum(riemen,quer),2400)])]

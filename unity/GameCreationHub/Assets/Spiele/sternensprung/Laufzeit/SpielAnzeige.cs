@@ -66,9 +66,9 @@ namespace Sternensprung
         }
         bool Knopf(Rect r, string s, bool an)
         {
-            bool d = an || r.Contains(Event.current.mousePosition);
+            bool d = an || Kampf.Klick.Drauf(r);
             Tafel(r, d ? GOLD : KNOPF); Schrift(r, s, 27, d ? DUNKEL : HELL, mitte);
-            if (!GUI.Button(r, GUIContent.none, GUIStyle.none)) return false;
+            if (!Kampf.Klick.Auf(r)) return false;
             klang.Spiele("klick"); return true;
         }
 
@@ -173,7 +173,7 @@ namespace Sternensprung
                 Zeichen(stern, r.x + 44, r.y + 226, 40, st > 0 ? GOLD : new Color(1, 1, 1, .25f)); Schrift(new(r.x + 72, r.y + 204, 110, 44), $"{st} / {alle}", 25, HELL, links);
                 Schrift(new(r.x + w - 224, r.y + 204, 200, 44), bz > 0 ? Wertung.Uhr(bz) : "neu", 25, bz > 0 ? HELL : MATT, rechts);
                 if (bz > 0) Medaillen(r.x + w - 118, r.y + 182, 22, Medaille(l, bz));
-                if (!regler && GUI.Button(r, GUIContent.none, GUIStyle.none)) { if (an) Los(); else { Waehle(i); klang.Spiele("wahl", i); } }
+                if (!regler && Kampf.Klick.Auf(r)) { if (an) Los(); else { Waehle(i); klang.Spiele("wahl", i); } }
             }
             if (Knopf(new(90, 946, 300, 72), "Los!", true)) Los();
             if (Knopf(new(410, 946, 220, 72), "Regler (F2)", false)) regler = !regler;
@@ -254,13 +254,13 @@ namespace Sternensprung
         void ReglerZeigen()
         {
             float x = B - 640, h = 150 + REGLER.Length * 58; Tafel(new(x, 60, 600, h), Mit(DUNKEL, .95f)); Schrift(new(x + 30, 72, 400, 56), "Regler", 38, GOLD, links);
-            if (GUI.Button(new(x + 500, 80, 80, 44), GUIContent.none, GUIStyle.none)) regler = false; Schrift(new(x + 480, 76, 100, 48), "F2 zu", 21, MATT, mitte);
+            if (Kampf.Klick.Auf(new(x + 500, 80, 80, 44))) regler = false; Schrift(new(x + 480, 76, 100, 48), "F2 zu", 21, MATT, mitte);
             for (int i = 0; i < REGLER.Length; i++)
             {
                 var r = REGLER[i]; float y = 132 + i * 58, v = r.hol(werte), neu = v;
                 Schrift(new(x + 30, y, 250, 50), r.name, 22, HELL, links);
                 if (r.schalter) { if (Knopf(new(x + 290, y + 3, 120, 44), v > .5f ? "An" : "Aus", v > .5f)) neu = v > .5f ? 0 : 1; }
-                else { neu = GUI.HorizontalSlider(new(x + 290, y + 16, 180, 22), v, r.min, r.max); Schrift(new(x + 460, y, 118, 50), (v * r.faktor).ToString(r.max * r.faktor < 20 ? "0.0" : "0") + " " + r.einheit, 20, MATT, rechts, false); }
+                else { neu = Kampf.Klick.Schieber(new(x + 290, y + 16, 180, 22), v, r.min, r.max); Schrift(new(x + 460, y, 118, 50), (v * r.faktor).ToString(r.max * r.faktor < 20 ? "0.0" : "0") + " " + r.einheit, 20, MATT, rechts, false); }
                 if (Mathf.Abs(neu - v) < 1e-5f) continue;
                 r.setz(werte, neu); PlayerPrefs.SetFloat("stern-r-" + r.key, neu); if (!werte.Wertung()) wertbar = false;
             }

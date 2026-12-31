@@ -65,10 +65,11 @@ namespace Mx
             var vorn = new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw));
             var rauf = Vector3.up;
             // Im Sturz zählt nur der erste Schlag, danach bleibt das Bild ruhig
-            float stark = wackel * wackel * .16f * (1 - Mathf.SmoothStep(0, 1, sturzZeit / .4f));
+            float stark = Einstellungen.Wackeln.Zahl * wackel * wackel * .16f * (1 - Mathf.SmoothStep(0, 1, sturzZeit / .4f));
             var zittern = new Vector3(Mathf.PerlinNoise(Time.time * 19, 1) - .5f, Mathf.PerlinNoise(2, Time.time * 23) - .5f, 0) * stark;
 
             helm.effekte = werte.effekte;
+            helm.wackeln = Einstellungen.Wackeln.Zahl;
             helm.winkel = werte.sicht;
             linse.Fahrt(l.sturz ? 0 : v, werte.effekte, ego && !l.sturz);
             if (ego && !l.sturz)
@@ -86,7 +87,7 @@ namespace Mx
             kurvenblick = Mathf.Lerp(kurvenblick, l.luft ? 0 : l.lenk * Mathf.Lerp(4, 17, l.enge), F(5));
             rollen = Mathf.Lerp(rollen, l.luft || Einstellungen.Horizont.An ? 0 : l.kipp * LAGE, F(6));
             v *= 1 - liegt;
-            float schnell = Mathf.SmoothStep(0, 1, v / 34);
+            float schnell = Mathf.SmoothStep(0, 1, v / 34) * Mathf.Min(1, werte.effekte / .6f); // Tempo-Effekte aus: Das Sichtfeld bleibt stehen
 
             float ab = Mathf.Lerp(AB, AB_ENG, l.enge) + v * .012f - NACHRUECKEN * schnell + flug * FLUG_WEG + hochweg * HOCH_WEG + liegt * .8f;
             float ueber = Mathf.Lerp(HOCH, HOCH_ENG, l.enge) - l.ducken * .12f - flug * FLUG_TIEF + hochweg * .25f + liegt * .3f;
@@ -102,7 +103,7 @@ namespace Mx
             WeicheAus(fuss, ref vorn, ref ab, ueber, dt, sofort);
             var rechts = new Vector3(vorn.z, 0, -vorn.x);
             float schlingert = Mathf.Clamp01(l.wackeln) * (1 - liegt);
-            zittern += (rechts * (Mathf.Sin(l.wackelPhase) * .012f) + rauf * ((Mathf.PerlinNoise(Time.time * 17, 4) - .5f) * .03f)) * schlingert;
+            zittern += (rechts * (Mathf.Sin(l.wackelPhase) * .012f) + rauf * ((Mathf.PerlinNoise(Time.time * 17, 4) - .5f) * .03f)) * schlingert * Einstellungen.Wackeln.Zahl;
             var ort = fuss - vorn * ab + rauf * ueber;
             // Boden unter der Kamera oder ein Hang zwischen ihr und dem Motorrad: höher gehen, schnell hinauf und langsam zurück
             float noetig = Mathf.Max(0, T.Sicht(ort.x, ort.z) + BODEN - ort.y);
@@ -125,7 +126,7 @@ namespace Mx
             kamera.transform.position = ort + zittern;
             float seite = Mathf.Atan2(weg.x, weg.z) * Mathf.Rad2Deg;
             kamera.transform.rotation = Quaternion.Euler(-nick.wert - zittern.y * 14, seite + zittern.x * 14, rollen);
-            float feldZiel = FELD_RUHE + FELD_TEMPO * schnell + 3 * flug;
+            float feldZiel = FELD_RUHE + FELD_TEMPO * schnell + 3 * flug + Einstellungen.Sichtfeld.Zahl;
             feld = neu ? feldZiel : Mathf.Lerp(feld, feldZiel, F(3.5f));
             kamera.fieldOfView = feld;
         }

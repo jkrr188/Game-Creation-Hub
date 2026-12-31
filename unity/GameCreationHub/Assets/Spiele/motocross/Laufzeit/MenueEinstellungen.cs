@@ -61,6 +61,9 @@ namespace Mx
         static Posten Auswahl(string name, string hilfe, Einstellungen.Wert w, params string[] wahl) =>
             new() { name = name, hilfe = hilfe, wahl = wahl, max = wahl.Length - 1, std = w.std, hol = () => w.Zahl, setz = w.Setze };
 
+        /// Im Menü darf ein Regler anders heißen als im Hub: Dort hängt der gespeicherte Wert am Namen
+        static Posten Umbenannt(Posten p, string name) { if (p != null) p.name = name; return p; }
+
         void Baue()
         {
             posten = new List<Posten>[BLAETTER.Length];
@@ -77,7 +80,7 @@ namespace Mx
                 });
             }
             Neu(0, new() { name = "Bildgüte", hilfe = "Schön rechnet am meisten, Schnell am wenigsten. Wird es eng, nimmt das Spiel beim Fahren von selbst etwas zurück.", wahl = Guete.NAMEN, max = 2, std = 1, hol = () => (int)Guete.Gewaehlt, setz = v => Guete.Waehle((Guete.Wahl)Mathf.RoundToInt(v)) });
-            Neu(0, Auswahl("Render-Schärfe", "So fein wird gerechnet, danach auf den Bildschirm hochgesetzt. Automatisch richtet sich nach der Bildgüte.", Einstellungen.Schaerfe, Array.ConvertAll(Einstellungen.SCHAERFEN, s => s == 0 ? "Automatisch" : s + " %")));
+            Neu(0, Auswahl("Auflösung", "So fein rechnet das Spiel, danach wird auf den Monitor hochgesetzt. Automatisch richtet sich nach der Bildgüte.", Einstellungen.Schaerfe, Array.ConvertAll(Einstellungen.SCHAERFEN, s => s == 0 ? "Automatisch" : $"{Screen.width * s / 100} × {Screen.height * s / 100}  ({s} %)")));
             Neu(0, new() { name = "Anzeige", hilfe = "F11 wechselt jederzeit.", wahl = new[] { "Fenster", "Vollbild" }, max = 1, std = 1, hol = () => Guete.Voll ? 1 : 0, setz = v => Guete.Voll = v > .5f });
             Neu(0, Auswahl("Bildrate begrenzen", "Weniger Bilder halten den Laptop kühl und leise. Im Menü sind es nie mehr als 72.", Einstellungen.Rate, Array.ConvertAll(Einstellungen.RATEN, r => r == 0 ? "Wie der Monitor" : r < 0 ? "Aus" : r.ToString())));
             Neu(0, Auswahl("VSync", "Wartet auf den Monitor: keine zerrissenen Bilder, dafür reagiert die Lenkung etwas später.", Einstellungen.VSync, AUSAN));
@@ -85,7 +88,7 @@ namespace Mx
             Neu(0, Schieber("Gras-Dichte", "Weniger Halme sind schneller.", Einstellungen.Gras, .2f, 1, .1f));
             Neu(0, Schieber("Sichtweite", "Wie weit Gras, Büsche und feine Bäume reichen.", Einstellungen.Weite, .4f, 1, .1f));
             Neu(0, Schieber("Bewegungsunschärfe", "Der Boden verwischt bei Tempo, dein Motorrad bleibt scharf.", Einstellungen.Unschaerfe, 0, 1.5f, .1f));
-            Neu(0, Schieber("Helligkeit", "In Blendenstufen, 0 ist wie gedacht.", Einstellungen.Helligkeit, -1.5f, 1.5f, .1f, v => (v > .01f ? "+" : v < -.01f ? "−" : "") + Mathf.Abs(v).ToString("0.0").Replace('.', ',')));
+            Neu(0, Schieber("Helligkeit", "In Blendenstufen, 0 ist wie gedacht.", Einstellungen.Helligkeit, -1.5f, 1.5f, .1f, v => (v > .01f ? "+" : v < -.01f ? "–" : "") + Mathf.Abs(v).ToString("0.0").Replace('.', ',')));
             Neu(0, Auswahl("Bildrate anzeigen", "Bilder je Sekunde, oben in der Mitte.", Einstellungen.Zaehler, AUSAN));
 
             Neu(1, Schieber("Gesamt", "Alles zusammen.", Einstellungen.Gesamt, 0, 1, .05f));
@@ -95,17 +98,22 @@ namespace Mx
 
             Neu(2, Schieber("Lenkempfindlichkeit", "Über 100 % schlägt der Stick früher voll ein. Unter 100 % lenkt auch die Tastatur sanfter.", Einstellungen.Lenken, .5f, 1.5f, .05f));
             Neu(2, Schieber("Totzone der Sticks", "So weit darf der Stick wandern, bevor etwas passiert. Mehr hilft, wenn das Motorrad von selbst zieht.", Einstellungen.Totzone, .02f, .3f, .01f));
+            Neu(2, Schieber("Feinheit der Sticks", "Mehr heißt: Kleine Bewegungen wirken feiner, der volle Ausschlag bleibt gleich. Bei 0 % ist alles gerade.", Einstellungen.Kurve, 0, .9f, .05f));
             Neu(2, Schieber("Vibration", "Motor, Boden und Landungen im Controller.", Einstellungen.Vibration, 0, 1, .1f));
             Neu(2, Auswahl("Gewicht-Stick umdrehen", "Aus: Stick zu dir heißt zurücklehnen. An: genau andersherum.", Einstellungen.GewichtUm, AUSAN));
 
             Neu(4, sicht);
-            Neu(4, Regler("kamera.sicht"));
-            Neu(4, Regler("kamera.effekte"));
             Neu(4, Schieber("Kamera-Abstand", "Gilt für die Kamera hinter dem Motorrad.", Einstellungen.Abstand, .7f, 1.6f, .05f));
+            Neu(4, Schieber("Sichtfeld von hinten", "Mehr zeigt mehr Strecke und wirkt schneller, das Motorrad wird kleiner.", Einstellungen.Sichtfeld, -8, 14, 1, v => Mathf.RoundToInt(56 + v) + "°"));
+            Neu(4, Umbenannt(Regler("kamera.sicht"), "Sichtfeld aus dem Helm"));
+            Neu(4, Schieber("Wackeln", "Schläge nach Landung und Sturz, aus dem Helm auch das Rütteln. Bei 0 % bleibt die Kamera ruhig.", Einstellungen.Wackeln, 0, 1.5f, .1f));
+            Neu(4, Umbenannt(Regler("kamera.effekte"), "Tempo-Effekte"));
             Neu(4, Auswahl("Horizont ruhig halten", "Das Bild kippt in Kurven nicht mit. Gut, wenn dir beim Zusehen schlecht wird.", Einstellungen.Horizont, AUSAN));
+            Neu(4, Auswahl("Brillenrahmen", "Dunkler Rand der Brille, nur aus dem Helm gesehen. Ohne ihn ist das Bild ganz frei.", Einstellungen.Brille, AUSAN));
 
             Neu(5, Regler("luft.landehilfe"));
             Neu(5, Regler("fahrwerk.sturz"));
+            Neu(5, Auswahl("Anzeige beim Fahren", "Platz, Zeit, Karte und Tacho. Ohne sie siehst du nur die Strecke.", Einstellungen.Hud, AUSAN));
             Neu(5, Auswahl("Hilfstexte", "Tasten am Start und Tipps, wenn das Motorrad schlingert.", Einstellungen.Texte, AUSAN));
 
             foreach (string k in physik) Neu(PHYSIK, Regler(k));
@@ -131,6 +139,7 @@ namespace Mx
         {
             if (blatt == r) return;
             blatt = r;
+            wartet = -1; // sonst belegt der nächste Tastendruck still die Aktion um, auf die eben noch gewartet wurde
             meldung = "";
             zeileHell = -1;
             drehen = 0;
@@ -140,11 +149,11 @@ namespace Mx
         /// Solange NimmtTaste gilt: jedes Bild statt der Menütasten
         public void WarteAufTaste()
         {
+            if (Eingabe.Zurueck) { wartet = -1; meldung = "Nichts geändert."; return; } // auch B am Controller, sonst käme man ohne Tastatur nicht mehr heraus
             var t = Eingabe.Neue();
             if (t == Key.None) return;
             var a = (Aktion)wartet;
             wartet = -1;
-            if (t == Key.Escape) { meldung = "Nichts geändert."; return; }
             string name = Eingabe.Name(t);
             if (!Eingabe.Belege(a, t, out var war)) meldung = $"{name} ist fest vergeben. Nimm eine andere Taste.";
             else if (war is { } w) meldung = $"{name} lag schon auf „{Was(w)}“. Dort liegt jetzt {Eingabe.Name(w)}.";
@@ -158,24 +167,15 @@ namespace Mx
         {
             if (posten == null) Baue();
             // Rechts bleibt das Bild frei: Was man an der Grafik verstellt, sieht man dort sofort
-            Zeichen.Verlauf("links", new Rect(0, 0, 1500, Zeichner.H), .95f * auf);
-            Zeichen.Flaeche(new Rect(0, 0, X + 924, Zeichner.H), Zeichen.ERDE.Mit(.975f * auf), false);
+            Grund(X + 924);
             Zeichen.Schrift(X - 4, 86, "Einstellungen", 72, Zeichen.PAPIER.Mit(auf), Rand.Links, true);
 
             float x = X - 24;
             reiterHell = -1;
             for (int i = 0; i < BLAETTER.Length; i++)
             {
-                float b = Zeichner.Breite(BLAETTER[i], 25, Schnitt.Fett) + 42;
-                var r = new Rect(x, 142, b, 50);
-                bool los = Bedienung.Knopf(r, out bool hell), an = i == blatt;
-                float g = Glanz("Reiter " + BLAETTER[i], hell);
+                if (Reiterschild(ref x, BLAETTER[i], i == blatt, out bool hell)) WechsleReiter(i);
                 if (hell && !Bedienung.MitMaus) reiterHell = i;
-                Zeichen.Schild(r, (an ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.16f * g)).Mit(auf));
-                if (an && reiterHell == i) Zeichen.Schild(r, Zeichen.GELB.Mit(auf));
-                Zeichen.Schrift(r.center.x, r.center.y, BLAETTER[i], 25, (an ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Rand.Mitte);
-                if (los) WechsleReiter(i);
-                x += b + 2;
             }
 
             int neu = -1;
@@ -188,35 +188,35 @@ namespace Mx
             }
             if (Event.current.type == EventType.Repaint) { zeileHell = neu; drehen = 0; }
 
-            float y = 878;
+            float y = 866;
             if (blatt == TASTEN) hilfe = wartet >= 0 ? $"Drück die neue Taste für „{Was((Aktion)wartet)}“. Esc bricht ab." : meldung != "" ? meldung : "Zeile anklicken, dann die neue Taste drücken. Die Pfeiltasten fahren immer mit.";
             else if (blatt == PHYSIK && hilfe == "") hilfe = "Für Bastler: Das ändert auch die Gegner. Beim Fahren öffnet F2 diese Regler.";
             Zeichner.Absatz(X, y, 880, hilfe, 23, (blatt == TASTEN && (wartet >= 0 || meldung != "") ? Zeichen.GELB : Zeichen.PAPIER.Mit(.90f)).Mit(auf));
 
-            y = 956;
-            if (SchildKnopf(new Rect(X - 18, y, 300, 54), "Auf Standard", false)) Standard();
-            if (SchildKnopf(new Rect(X + 298, y, 220, 54), "Zurück", false)) { Oeffne(einstellungenVon); return; }
-            if (Schmal) return;
-            Tastenrand();
+            y = 938;
+            if (SchildKnopf(new Rect(X - 18, y, 420, 56), STANDARD, false)) Standard();
+            if (SchildKnopf(new Rect(X + 416, y, 220, 56), "Zurück", false)) { Oeffne(einstellungenVon); return; }
+            Tastenzeile(wartet >= 0 ? "[Esc] abbrechen" : blatt == TASTEN ? "[Enter|A] neue Taste [Q|LB][E|RB] Reiter [Esc|B] zurück" : "[Links][Rechts] ändern [Q|LB][E|RB] Reiter [Esc|B] zurück");
         }
-        /// Schmale Bildschirme haben rechts neben den Knöpfen keinen Platz mehr für die Tasten
-        static bool Schmal => Zeichner.B < 1500;
-        void Tastenrand()
+        /// Dunkle Tafel links, breit wie ihr Inhalt. Dahinter läuft das Dunkel weich aus, sonst steht das Motorrad neben einem Kasten
+        void Grund(float breit)
         {
-            float x = X + 560, y = 983;
-            void Kappe(string s, string was)
-            {
-                float b = Mathf.Max(32, Zeichner.Breite(s, 20, Schnitt.Halbfett) + 20);
-                Zeichen.Flaeche(new Rect(x, y - 16, b, 32), Zeichen.PAPIER.Mit(.90f * auf), false);
-                Zeichner.Text(x + b / 2, y, s, 20, Zeichen.TINTE.Mit(auf), Schnitt.Halbfett, Rand.Mitte);
-                x += b + 10;
-                if (was == "") return;
-                Zeichner.Text(x, y, was, 22, Zeichen.PAPIER.Mit(.90f * auf));
-                x += Zeichner.Breite(was, 22) + 26;
-            }
-            Kappe(Eingabe.MitPad ? "LB" : "Q", "");
-            Kappe(Eingabe.MitPad ? "RB" : "E", "Reiter");
-            Kappe(Eingabe.MitPad ? "B" : "Esc", "zurück");
+            Zeichen.Flaeche(new Rect(0, 0, breit, Zeichner.H), Zeichen.ERDE.Mit(.965f * auf), false);
+            Zeichen.Verlauf("links", new Rect(breit, 0, 320, Zeichner.H), .965f * auf);
+        }
+        const string STANDARD = "Standard wiederherstellen";
+        /// Reiter oben auf einer Seite: Papier = hier ist man, gelb = unter Maus oder Tasten. x rückt weiter. true = angeklickt
+        bool Reiterschild(ref float x, string s, bool an, out bool hell)
+        {
+            float b = Zeichner.Breite(s, 25, Schnitt.Fett) + 42;
+            var r = new Rect(x, 142, b, 50);
+            bool los = Bedienung.Knopf(r, out hell);
+            float g = Weich(Glanz("Reiter " + s, hell));
+            Zeichen.Schild(r, (an ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.10f)).Mit(auf));
+            Zeichen.Schild(new Rect(r.x, r.y, r.width * g, r.height), Zeichen.GELB.Mit(auf));
+            Zeichen.Schrift(r.center.x, r.center.y, s, 25, (an || g > .5f ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Rand.Mitte);
+            x += b + 6;
+            return los && !an;
         }
 
         /// true = diese Zeile ist gerade gewählt
@@ -272,6 +272,7 @@ namespace Mx
         }
         void Standard()
         {
+            wartet = -1;
             if (blatt == TASTEN) { Eingabe.TastenStandard(); meldung = "Alle Tasten wie ab Werk."; return; }
             foreach (var p in posten[blatt]) if (!Gleich(p, p.hol())) p.setz(p.std);
         }

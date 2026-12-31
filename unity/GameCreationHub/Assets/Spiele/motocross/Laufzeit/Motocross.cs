@@ -118,9 +118,12 @@ public partial class Motocross : MonoBehaviour
     partial void ZeigeBike(Bike x, Aufbau a);
     partial void ZeigeOutfit(Outfit o);
     partial void ZeigeGarage(float dt);
+    /// Produktlicht um das Bike in Menü und Werkstatt (Werkstattlicht.cs), beim Fahren aus
+    partial void ZeigeWerkstattlicht(bool an, float dt);
     partial void VerlasseGarage();
     partial void ZeigeQualm(bool ego);
     partial void Geparkt();
+    partial void Bikestufen();
     partial void Stiltest(string datei);
     partial void SetzeStil(int n, ref string name);
     // Umgesetzt in MotocrossWeiter.cs: nach dem Neuladen mit F8 an derselben Stelle weiter
@@ -220,7 +223,7 @@ public partial class Motocross : MonoBehaviour
             stand = stand, spielbar = Spielbar,
             Starten = Starte, FreiFahren = id => Starte(Freifahrt(id)), Weiter = () => menue.Oeffne(Menue.Seite.Keine), Neustart = Neustart,
             ZumMenue = ZumMenue, Beenden = Beende,
-            bike = bike, NimmBike = NimmBike, Eingebaut = NachEinbau, NimmOutfit = NimmOutfit, imPark = T.frei,
+            bike = bike, NimmBike = NimmBike, Eingebaut = NachEinbau, NimmOutfit = NimmOutfit, imPark = T.frei, Bestzeit = id => PlayerPrefs.GetFloat("mx3-bestzeit-" + id, 0),
         };
         EventsAn();
         EinstellungenAn();
@@ -399,7 +402,7 @@ public partial class Motocross : MonoBehaviour
 
     // ---------- Was gespeichert wird ----------
     // Fassung 3: Die Strecken sind neu gebaut, alte Zeiten und Geister passen nicht mehr
-    string BestSchluessel => "mx3-bestzeit-" + T.id;
+    string BestSchluessel => "mx3-bestzeit-" + T.id; // liest auch das Menü (Bestzeit)
     string GeistDatei => Path.Combine(probe ? Application.temporaryCachePath : Application.persistentDataPath, "motocross", $"geist3-{T.id}.bin");
     void Beende()
     {
@@ -559,8 +562,11 @@ public partial class Motocross : MonoBehaviour
         inGarage = garage;
         if (garage) ZeigeGarage(dt);
         else if (imMenue) ZeichneMenue(dt);
+        ZeigeWerkstattlicht(garage || imMenue, dt);
+        if ((garage || imMenue) && dreck) dreck.ego = false; // sonst liegen Brillenrahmen und Spritzer über Menü und Werkstatt
         if (garage || imMenue) return;
         if (halt) { UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0); ZeigeNeu(); return; }
+        neuZeigen = false; // beim Fahren baut sich das Bild ohnehin neu auf, die nächste Pause soll nicht springen
         ein = bot?.Denk() ?? (offen ? default : Eingabe.Lies());
         rest += dt;
         long uhr = Messuhr.Los();
@@ -590,6 +596,7 @@ public partial class Motocross : MonoBehaviour
         {
             if (menue.seite == Menue.Seite.Ergebnis && Eingabe.Neustart) { Neustart(); return; }
             menue.freieFahrt = rennen?.lauf.modus == Modus.Frei;
+            menue.laeuft = rennen;
             if (Eingabe.Garage && menue.BikeWaehlbar) { menue.OeffneGarage(); return; }
             if (menue.seite == Menue.Seite.Garage && Eingabe.Reiter is not 0 and int blatt) { menue.Blaettere(blatt); return; }
             var (x, y) = Eingabe.Schritt();
@@ -728,7 +735,7 @@ public partial class Motocross : MonoBehaviour
             if (!probe) gewechselt = true;
             return;
         }
-        if (!imMenue && menue.seite == Menue.Seite.Keine && !ohneAnzeige && Event.current.type == EventType.Repaint) anzeige.Zeichne();
+        if (!imMenue && menue.seite == Menue.Seite.Keine && !ohneAnzeige && Einstellungen.Hud.An && Event.current.type == EventType.Repaint) anzeige.Zeichne();
         menue.Zeichne(Event.current.type == EventType.Repaint ? Time.unscaledDeltaTime : 0);
         if (regler) ReglerFenster();
         Bildrate();

@@ -54,6 +54,33 @@ public class Bewuchs
         }
         if (T.lat[c] > 900) { float d = AUSLAUF * AUSLAUF; n = -1; for (int i = 0; i < T.N; i += 3) { float dx = x - T.pts[i].x, dz = z - T.pts[i].z, e = dx * dx + dz * dz; if (e < d) { d = e; n = i; } } if (n < 0) return false; } var p = T.pts[n]; float quer = (x - p.x) * Mathf.Cos(p.yaw) - (z - p.z) * Mathf.Sin(p.yaw); for (int i = -80; i <= 16; i += 4) { float k = T.pts[(n + i + T.N) % T.N].k; if (Mathf.Abs(k) > .01f && k * quer < 0) return true; } return false;
     }
+    /// Fliegt hier hinaus, wer eine Kurve zu schnell nimmt? Außen an ihrer zweiten Hälfte und bis HINTER Meter danach, höchstens weit Meter neben der Mitte
+    const float HINTER = 16;
+    static bool Hinaus(Strecke T, float x, float z, float weit)
+    {
+        float von = T.L / T.N; int danach = Mathf.RoundToInt(HINTER / von), best = -1; float d = weit * weit; // rennt nur für wenige Dutzend Orte
+        for (int i = 0; i < T.N; i++)
+        {
+            float dx = x - T.pts[i].x, dz = z - T.pts[i].z, e = dx * dx + dz * dz; if (e >= d) continue; float quer = dx * Mathf.Cos(T.pts[i].yaw) - dz * Mathf.Sin(T.pts[i].yaw);
+            for (int j = 0; j <= danach; j += 4) { float k = T.pts[(i - j + T.N) % T.N].k; if (Mathf.Abs(k) > .03f && k * quer < 0) { best = i; break; } } if (best == i) return true;
+        }
+        return false;
+    }
+    /// Park: Außen an engen Kurven der großen Linien steht nichts Hartes, dorthin rutscht man. Raster aus 4-m-Feldern, einmal gerechnet
+    const float FELD4 = 4, RUTSCHT = 14; bool[] rutsche; int rn;
+    bool Rutsche(float x, float z) { if (rutsche == null) return false; int i = (int)((x - T.x0) / FELD4), j = (int)((z - T.z0) / FELD4); return i >= 0 && j >= 0 && i < rn && j < rn && rutsche[j * rn + i]; }
+    void Rutschen()
+    {
+        if (!T.frei) return; rn = Mathf.CeilToInt(T.weit / FELD4); rutsche = new bool[rn * rn]; foreach (var l in T.linien) if (l.stil != 'E')
+        {
+            float k = 0; int hinter = 0; for (int i = l.ab; i < l.bis; i++)
+            {
+                var p = T.pts[i]; if (Mathf.Abs(p.k) > .035f) { k = p.k; hinter = 24; } else if (--hinter < 0) continue; float s = -Mathf.Sign(k); // 12 m hinter der Kurve trägt es einen noch hinaus
+                for (float q = l.Breite + 2; q <= l.Breite + RUTSCHT; q += 2) { int a = (int)((p.x + Mathf.Cos(p.yaw) * q * s - T.x0) / FELD4), b = (int)((p.z - Mathf.Sin(p.yaw) * q * s - T.z0) / FELD4); if (a >= 0 && b >= 0 && a < rn && b < rn) rutsche[b * rn + a] = true; }
+            }
+        }
+    }
+    static bool Hart(Art a) => a is Art.Fichte or Art.Fels or Art.Stamm or Art.Stumpf or Art.Felswand;
     // ---------- Fahrerlager innen neben der Startgeraden ----------
     public enum Bau { Tribuene, Zelt, Turm, Fahne, Zaun, Posten }
     public struct Platz { public Bau was; public int nr; public Vector3 ort; public float yaw, radius, neigung; } // neigung: Gefälle längs der Strecke (Bogenmaß), nur beim Zaun
@@ -69,13 +96,17 @@ public class Bewuchs
         // Absperrgitter, dahinter stehen Zuschauer: Landehang vom Zielsprung bis zur Tribüne, Startgerade, beide Seiten am Whip-Table. Am Zielsprung 14 m und rechts am Start 11,5 m neben der Bahn: Näher dran fuhren im Fahrtest die hinein, die spät oder zu lang lenken. Nur auf Geraden und nur, wo der Hang flach genug ist
         Hindernis F(string n) => T.teile.Find(f => f.name == n); int nr = 0; void Reihe(float von, float bis, float quer)
         {
-            for (float s = von; s < bis; s += GITTER) { var p = T.Ort(Mathf.Repeat(s, T.L), Breiter(s, quer), out _); int c = T.Zelle(p.x, p.z), k = T.Index(s); if (T.lat[c] < Mathf.Abs(quer) - .4f || Mathf.Abs(T.pts[k].k) > .001f || Kurve(T, k)) continue; float h(float d) { var q = T.Ort(Mathf.Repeat(s + d, T.L), Breiter(s + d, quer), out _); return T.Sicht(q.x, q.z); } float g = Mathf.Atan((h(GITTER / 2) - h(-GITTER / 2)) / GITTER); if (Mathf.Abs(g) > .30f) continue; int n = o.Count; Hin(Bau.Zaun, s, quer, .62f, nr++); if (o.Count > n) { var q = o[n]; q.neigung = quer < 0 ? g : -g; o[n] = q; } }
+            for (float s = von; s < bis; s += GITTER) { var p = T.Ort(Mathf.Repeat(s, T.L), Breiter(s, quer), out _); int c = T.Zelle(p.x, p.z), k = T.Index(s); if (T.lat[c] < Mathf.Abs(quer) - .4f || Mathf.Abs(T.pts[k].k) > .001f || Kurve(T, k) || Hinaus(T, p.x, p.z, 21)) continue; float h(float d) { var q = T.Ort(Mathf.Repeat(s + d, T.L), Breiter(s + d, quer), out _); return T.Sicht(q.x, q.z); } float g = Mathf.Atan((h(GITTER / 2) - h(-GITTER / 2)) / GITTER); if (Mathf.Abs(g) > .30f) continue; int n = o.Count; Hin(Bau.Zaun, s, quer, .62f, nr++); if (o.Count > n) { var q = o[n]; q.neigung = quer < 0 ? g : -g; o[n] = q; } }
         }
-        if (heide && F("Zielsprung") is { } ziel) Reihe(ziel.ende - 20, s0 - 1.5f + (s0 < ziel.s ? T.L : 0), -w - 14); if (!heide && T.Rolle("ziel") is { } z) foreach (int q in new[] { -1, 1 }) Reihe(z.ende - 26, z.ende + 14, q * (w + 11)); Reihe(s0 + 29.5f, s0 + 52, innen * (w + 8.6f)); Reihe(s0 + 14, s0 + 44, -innen * (w + 11.5f)); if (T.Rolle("tisch") is { } tisch) foreach (int q in new[] { -1, 1 }) Reihe(tisch.s + 4, tisch.ende + 4, q * (w + 8.6f));
+        if (heide && F("Zielsprung") is { } ziel) Reihe(ziel.ende - 20, s0 - 1.5f + (s0 < ziel.s ? T.L : 0), -w - 14); if (!heide && T.Rolle("ziel") is { } z) foreach (int q in new[] { -1, 1 }) Reihe(z.ende - 26, z.ende + 14, q * (w + 11)); Reihe(s0 + 29.5f, s0 + 52, innen * (w + 8.6f)); Reihe(s0 + 14, s0 + 44, -innen * (w + 11.5f)); if (T.Rolle("tisch") is { } tisch) foreach (int q in new[] { -1, 1 }) Reihe(tisch.s + 4, tisch.ende - 9, q * (w + 8.6f));
         // Kleinere Gruppen an den anderen spannenden Stellen, abwechselnd links und rechts
         int wo = 1; foreach (var n in new[] { "gross", "klippe", "weit" }) { wo = -wo; if (T.Rolle(n) is { } f && T.Rolle("tisch") is { } t && f != t) Reihe(f.s + f.rampe, f.ende + 2, wo * (w + 11.5f)); }
         // Streckenposten mit gelber Flagge neben dem Landehügel, wo man sie schon beim Absprung sieht
-        int m = 0; foreach (var (name, seite) in new[] { ("tisch", -1), ("klippe", 1), ("gross", 1), ("erster", 1), ("weit", -1), ("ziel", 1), ("wellen", -1) }) if (T.Rolle(name) is { } f) Hin(Bau.Posten, f.s + f.rampe + 9, seite * (w + 4.6f), .25f, m++);
+        int m = 0; float neben; foreach (var (name, seite) in new[] { ("tisch", -1), ("klippe", 1), ("gross", 1), ("erster", 1), ("weit", -1), ("ziel", 1), ("wellen", -1) }) if (T.Rolle(name) is { } f)
+        {
+            // Nie dort, wo es einen aus der Kurve davor hinausträgt: dann lieber auf der anderen Seite
+            neben = w + (name == "wellen" ? 7.5f : 4.6f); /* über Waschbretter tanzt das Heck, da braucht es mehr Platz */ float s = f.s + f.rampe + 9; bool Frei(int q) { var p = T.Ort(Mathf.Repeat(s, T.L), Breiter(s, q * neben), out _); return !Hinaus(T, p.x, p.z, 14); } int q = Frei(seite) ? seite : Frei(-seite) ? -seite : 0; if (q != 0) Hin(Bau.Posten, s, q * neben, .25f, m); m++;
+        }
         return o;
     }
     /// Liegt der Boden im Umkreis r auf höchstens stufe Metern Unterschied? Sonst stünde ein Zelt auf dem Abraumkegel
@@ -150,6 +181,10 @@ public class Bewuchs
     {
         if (!trails || !Drin(x, z)) return 0; int c = T.Zelle(x, z), n = T.nah[c]; float frei = T.lat[c] - T.W; return n < 0 || frei >= 14 || T.LinieBei(n).stil != 'E' ? 0 : 1 - Weich(10, 14, frei);
     }
+    /// Wie nah am Gipfel des Parks, 0…1. Den Platz selbst lässt es frei
+    public float Alm(float x, float z) { if (T.vorlage.kern is not Parkkern) return 0; var p = Parkkern.PLAETZE[0]; float d = Mathf.Sqrt((x - p.x) * (x - p.x) + (z - p.z) * (z - p.z)); return Weich(p.r, p.r + 4, d) * (1 - Weich(45, 85, d)); }
+    /// Am schmalen Trail liegt das Laub bis fast an die Spur
+    public bool AmTrail(float x, float z) => Trail(x, z) > .3f;
     /// Meter bis zur Fahrbahn der nächsten Linie, die kein Trail ist. Rechnet lange, deshalb immer zuletzt fragen
     float Andere(float x, float z)
     {
@@ -193,7 +228,7 @@ public class Bewuchs
     {
         T = t; trails = T.frei && T.linien.Any(l => l.stil == 'E'); ax = T.pts.Min(p => p.x); bx = T.pts.Max(p => p.x); az = T.pts.Min(p => p.z); bz = T.pts.Max(p => p.z);
         if (T.vorlage.kern is Parkkern) Landschaft(); stuecke = Kulissenplan.Alle(T, this); if (T.vorlage.kern is Grubenkern g) Grube(g); else if (T.vorlage.kern is Waldkern) Waldkessel(); else if (T.vorlage.kern is Parkkern p) Park(p); else Heide();
-        Raeumen(); Freimachen();
+        Raeumen(); Freimachen(); Verbauen(); if (T.frei) { Rutschen(); alle.RemoveAll(p => Hart(p.art) && Rutsche(p.x, p.z)); }
     }
     /// Darf hier etwas Großes stehen? frei = Meter neben der Fahrbahn. Nicht im Auslauf der Kurven, nicht im Fahrerlager, nicht in der Wand
     public bool Bauplatz(float x, float z, float frei)
@@ -201,9 +236,80 @@ public class Bewuchs
         if (!Drin(x, z, 6) || (T.vorlage.kern?.ZurStrecke(x, z) ?? T.lat[T.Zelle(x, z)]) < T.W + frei + 1 || Auslauf(x, z) || ImLager(x, z)) return false;
         return T.vorlage.kern is not Grubenkern g || g.HinterFuss(x, z) < -1.2f;
     }
+    // ---------- Was im Park gebaut ist ----------
+    /// Kreise um Tore, Kontrollpunkte, Schilder, Torbäume und alles aus Holz (x, z, Halbmesser). Dort steht und liegt nichts, sonst steckt eine Fichte im Tor oder ein Farn in den Brettern
+    public static List<Vector3> Gebautes(Strecke T)
+    {
+        var o = new List<Vector3>(); if (!T.frei) return o; void Um(float s, float q, float r) { var p = T.Ort(s, q, out _); o.Add(new(p.x, p.z, r)); }
+        void Tor(float s) { if (s < 0) return; float b = T.LinieBei(T.Index(s)).Breite; for (float q = -b - 2; q <= b + 2.1f; q += (b + 2) / 3) Um(s, q, 1.9f); }
+#if !OHNE_EVENTS // die kleinen Fahrtests kennen keine Events
+        foreach (var e in Mx.ParkEvents.Alle)
+        {
+            if (Mx.ParkEvents.LinieVon(T, e) == null) continue; Tor(Mx.ParkEvents.TorS(T, e)); Tor(Mx.ParkEvents.ZielS(T, e)); var weg = Mx.ParkEvents.Weg(T, e, out var tore); foreach (int k in tore) Tor(T.pts[weg[k]].s);
+        }
+#endif
+        foreach (var f in T.teile)
+        {
+            bool wand = f.art == "wand"; if (!wand && f.art is not ("deck" or "knueppel" or "schraeg") && !(f.art == "sprung" && f.holz)) continue; float b = T.LinieBei(T.Index(f.s)).Breite;
+            for (float s = f.s; s <= f.ende; s += 1) { if (wand) { Um(s, -f.seite * (b + Rillenplan.WAND_UEBER), .7f); Um(s, -f.seite * (b + Rillenplan.WAND_UEBER + 1.2f), .8f); } else { Um(s, b + .4f, .7f); Um(s, -b - .4f, .7f); } }
+        }
+        foreach (var l in T.linien) if (Schildplatz(T, l) is { } sch) { Um(sch.s, sch.q, 1.6f); Um(sch.s - 2.5f, sch.q, 1.2f); Um(sch.s - 5, sch.q, 1); } // davor frei, sonst liest man es nicht
+        Um(T.Start, -7.4f, 1.8f); Um(T.Start, 7.4f, 1.8f); for (int i = 0; i < 5; i++) Um(T.Start - 13.5f + i * 2.1f, -T.W - 4.2f, 1.6f); return o; // Startbogen und die geparkten Bikes davor
+    }
+    /// Schild am Einstieg jeder Linie: erste freie Stelle nach dem Abzweig (Meter auf der Linie, Meter neben der Mitte). Aufgestellt wird es in Editor/MotocrossPark.cs
+    public static (float s, float q)? Schildplatz(Strecke T, Linie l)
+    {
+        float ab = l.ab * Strecke.DS, bis = (l.bis - 1) * Strecke.DS;
+        for (float s = ab + 3; s < Mathf.Min(bis, ab + 70); s += 1.5f) foreach (int q in new[] { 1, -1 }) { var p = T.Ort(s, q * (l.Breite + 2.5f), out _); if (T.lat[T.Zelle(p.x, p.z)] >= T.W + 1.9f) return (s, q * (l.Breite + 2.5f)); }
+        return null;
+    }
+    /// Zellen der Strecke, die von Holz oder Bauten bedeckt sind: Dort wächst auch kein Gras durch
+    HashSet<int> verbaut;
+    public bool Verbaut(int zelle) => verbaut.Contains(zelle);
+    void Verbauen()
+    {
+        verbaut = new(); foreach (var k in stuecke.SelectMany(Kulissenplan.Kreise)) for (float a = -k.w; a <= k.w; a += .4f) for (float b = -k.w; b <= k.w; b += .4f) if (a * a + b * b <= k.w * k.w) verbaut.Add(T.Zelle(k.x + a, k.z + b));
+        if (T.frei) foreach (var f in T.teile)
+        {
+            bool wand = f.art == "wand"; if (!wand && f.art is not ("deck" or "knueppel") && !(f.art == "sprung" && f.holz)) continue; float b = T.LinieBei(T.Index(f.s)).Breite, von = wand ? 0 : -b - .7f, bis = wand ? b + Rillenplan.WAND_UEBER + .2f : b + .7f;
+            for (float s = f.s; s <= f.ende; s += .35f) for (float q = von; q <= bis; q += .35f) { var p = T.Ort(s, wand ? -f.seite * q : q, out _); verbaut.Add(T.Zelle(p.x, p.z)); }
+        }
+    }
+    /// Steht an dieser Grenze zwischen zwei Schlägen eine Hecke? Nicht an jeder, und mit Lücken
+    static bool Heckenrand(float x, float z) { var (art, rand, _) = Schlag(x, z); return rand < 3.4f && art is > .25f and < .85f && Rausch(x * .033f, z * .033f, 344) > .43f; }
+    /// So weit reicht eine Pflanze am Boden
+    static float Fuss(Pflanze p) => p.art switch { Art.Busch => .75f * p.groesse, Art.Farn => .40f * p.groesse, Art.Nessel => .3f, Art.Ast => .6f * p.groesse, Art.Fichte => .9f, _ => Halbmesser(p) };
+
+    // ---------- Weite Wiesen des Parks ----------
+    /// Alte Fahrspur des Försters, 0…1: zwei Rinnen im Abstand von 1,5 m, die sich in weiten Bögen über die Wiesen ziehen und an den Linien aufhören
+    public float Fahrspur(float x, float z)
+    {
+        if (!T.frei || !Drin(x, z, 6)) return 0; float N(float a, float b) => Rausch(a * .0078f, b * .0078f, 331); float n = N(x, z) - .5f; if (Mathf.Abs(n) > .03f) return 0;
+        float gx = (N(x + 2, z) - N(x - 2, z)) / 4, gz = (N(x, z + 2) - N(x, z - 2)) / 4, g = Mathf.Sqrt(gx * gx + gz * gz); if (g < .0007f) return 0; float d = Mathf.Abs(n) / g; if (d > 1.6f) return 0;
+        float frei = T.lat[T.Zelle(x, z)] - T.W; return Weich(.30f, .55f, d) * (1 - Weich(.95f, 1.3f, d)) * Weich(5, 9, frei) * (1 - Weich(.10f, .35f, Wald(x, z))) * Weich(.26f, .36f, Rausch(x * .013f, z * .013f, 332));
+    }
+    /// Schläge wie auf einer Bergweide: rund 110 × 75 m, leicht verzogen. art = 0…1 je Schlag, rand = Meter bis zu seiner Grenze, bahn = Meter quer zur Mährichtung
+    public static (float art, float rand, float bahn) Schlag(float x, float z)
+    {
+        float u = x * .87f + z * .5f + 22 * (Rausch(x * .011f, z * .011f, 321) - .5f), v = z * .87f - x * .5f + 22 * (Rausch(x * .011f, z * .011f, 322) - .5f); int i = Mathf.FloorToInt(v / 75); u += i * 41.3f; int k = Mathf.FloorToInt(u / 112); u -= k * 112; v -= i * 75;
+        return (Zahl(k, i, 323), Mathf.Min(Mathf.Min(u, 112 - u), Mathf.Min(v, 75 - v)), Zahl(k, i, 324) < .5f ? u : v);
+    }
+    /// Womit die Wiese auf dem Gelände gemischt wird: x = Streu (trockenes Halmgelb), y = fester Lehm (dunkles, sattes Grün), z = lose Erde, zusammen höchstens .9.
+    /// TerrainLit mischt nach der Höhe der Schichten: Unter .3 sieht man von einem Anteil fast nichts, ab .5 überwiegt er
+    public Vector3 Wiesenton(float x, float z)
+    {
+        float N(float w, int s) => Rausch(x * w, z * w, s); float fein = N(.42f, 61), mittel = N(.13f, 62), gross = N(.037f, 63), korn = .55f + .9f * fein;
+        // Flecken von 6 bis 20 m, dazu die trockenen Kuppen und feuchten Mulden, die auch das Gras kennt (Graskarte.cs)
+        float narbe = N(.055f, 72) * .55f + N(.17f, 73) * .30f + fein * .15f, trocken = Weich(.50f, .66f, N(.0125f, 64) * .6f + gross * .25f + mittel * .15f), feucht = Weich(.53f, .68f, N(.019f, 67) * .6f + mittel * .4f) * (1 - trocken);
+        float gelb = Mathf.Max(.60f * trocken, .48f * Weich(.53f, .61f, 1 - narbe)) * korn, satt = Mathf.Max(.50f * feucht, .34f * Weich(.50f, .57f, narbe) + .30f * Weich(.53f, .60f, narbe)) * korn;
+        // Mähkanten: Ein Schlag ist gemäht und trocknet in Bahnen, der nächste steht noch. Die Kante ist auf zwei Meter scharf
+        var (art, rand, bahn) = Schlag(x, z); float offen = 1 - Weich(.02f, .2f, Wald(x, z)); if (art > .68f) { float an = Weich(.3f, 1.8f, rand + (fein - .5f)) * offen, schwad = Weich(-.5f, .5f, Mathf.Sin(bahn * .86f + 1.8f * mittel) + 1.6f * (gross - .5f)); gelb = Mathf.Lerp(gelb, (.42f + .15f * schwad) * korn + .10f * trocken, .85f * an); satt *= 1 - .8f * an; } else if (art < .20f) satt = Mathf.Max(satt, .36f * korn * Weich(.3f, 2, rand) * offen);
+        float spur = .85f * Fahrspur(x, z) * Mathf.Clamp01(.45f + 1.1f * mittel); gelb = Mathf.Min(gelb, .66f); satt = Mathf.Min(satt, .62f) * (1 - gelb); float rest = 1 - spur; return new(gelb * rest, satt * rest, spur);
+    }
     /// Unter Gerät, Hütten, Stegen und Schuttkegeln wächst und liegt nichts
     void Freimachen()
     {
+        if (T.frei) { var bau = Gebautes(T); alle.RemoveAll(p => bau.Any(q => (q.x - p.x) * (q.x - p.x) + (q.y - p.z) * (q.y - p.z) < (q.z + Fuss(p)) * (q.z + Fuss(p))) || p.art != Art.Farn && Fahrspur(p.x, p.z) > .1f); }
         var k = stuecke.SelectMany(Kulissenplan.Kreise).Select(v => (v.x, v.z, r: v.w + .5f)).ToList();
         k.AddRange(Kulissenplan.Stege(T).SelectMany(l => l).Select(v => (v.x, v.z, r: 1.5f)));
         k.AddRange(Kulissenplan.Schuttkegel(T).Select(v => (v.x, v.z, r: v.w * .85f)));
@@ -238,7 +344,11 @@ public class Bewuchs
         float Frei(float x, float z, float frei) { int n = T.nah[T.Zelle(x, z)]; return frei > 900 || n < 0 || T.LinieBei(n).stil != 'N' ? frei : frei + 1.2f; }
         Streue(1, 6.4f, AUSSEN, (x, z, frei, i, j) =>
         {
-            float rand = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) - 512, w = Wald(x, z), q = Zahl(i, j, 11); bool drin = rand < -2; float gruppe = drin ? Zu(Szene.Gruppe, x, z) : 0; if (q > w * .70f * Mathf.Lerp(1, .32f, Weich(60, 220, rand)) + .010f + .20f * gruppe) return null; if (drin && (Frei(x, z, frei) < 9.5f || g.Gesperrt(x, z))) return null;
+            float rand = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) - 512, w = Wald(x, z), q = Zahl(i, j, 11); bool drin = rand < -2; float gruppe = drin ? Zu(Szene.Gruppe, x, z) : 0;
+            // Ausgefranster Waldrand: Die Kante der Dichte wird um bis zu 9 m verzogen. Auf der Wiese kleine Horste und Feldhecken an den Grenzen der Schläge; Bäume stehen auch in 500 m noch, Büsche nur bis 110 m
+            if (drin && frei > 24) { w = Mathf.Max(w * .5f, Wald(x + 18 * (Rausch(x * .06f, z * .06f, 341) - .5f), z + 18 * (Rausch(x * .06f, z * .06f, 342) - .5f))); if (w < .1f) gruppe = Mathf.Max(gruppe, 1.6f * Weich(.70f, .76f, Rausch(x * .028f, z * .028f, 343))); }
+            bool hecke = drin && frei > 22 && w < .1f && Heckenrand(x, z); if (hecke) q *= .25f; if (hecke && q < .19f && !g.Gesperrt(x, z)) return new Pflanze { art = Art.Fichte, form = Zahl(i, j, 12) < .6f ? 10 + (int)(Zahl(i, j, 14) * 2) : 2 + (int)(Zahl(i, j, 14) * 2), groesse = .26f + .30f * Zahl(i, j, 13) };
+            if (q > w * (drin ? .635f : .70f) * Mathf.Lerp(1, .32f, Weich(60, 220, rand)) + .010f + .20f * gruppe) return null; if (drin && (Frei(x, z, frei) < 9.5f || g.Gesperrt(x, z))) return null;
             float v = Zahl(i, j, 12); bool nadel = Rausch(x * .012f, z * .012f, 17) + .25f * (Zahl(i, j, 14) - .5f) > (rand > -90 ? .40f : .53f), saum = frei < 14 || w < .5f && w > .05f, solo = w <= .05f;
             int form = solo ? v < .8f ? 4 + (int)(v / .27f) : 1 : nadel ? saum ? v < .6f ? 2 : 3 : v < .5f ? 0 : 1 : v < (saum ? .6f : .35f) ? 7 : 4 + (int)((v - .34f) / .221f);
             float u = Zahl(i, j, 15); if (form is 1 or 3 or 5 && u < .55f) form = 8 + (int)(u * 3.6f); // mittlere Fichten lockern die Höhen auf
@@ -259,6 +369,20 @@ public class Bewuchs
         Streue(15, 5, 0, (x, z, frei, i, j) => { if (frei < 3 || Zahl(i, j, 261) > .32f * Wald(x, z) || Trail(x, z) > 0 || g.Blank(x, z) > .2f) return null; return new Pflanze { art = Art.Ast, form = (int)(Zahl(i, j, 262) * 3), groesse = .7f + .7f * Zahl(i, j, 263) }; });
         // Büsche am Waldrand und in Hecken: Sie geben nach, man darf hindurch
         Streue(5, 4.6f, 0, (x, z, frei, i, j) => { float w = Wald(x, z), saum = Weich(.04f, .25f, w) * (1 - Weich(.45f, .85f, w)); return frei < 5 || Zahl(i, j, 151) > .010f + .20f * Weich(.56f, .68f, Rausch(x * .02f, z * .02f, 15)) * Weich(.40f, .60f, Rausch(x * .11f, z * .11f, 16)) + .55f * saum || g.Blank(x, z) > .1f ? null : new Pflanze { art = Art.Busch, form = (int)(Zahl(i, j, 152) * (frei > 8 ? 8 : 6)), groesse = .55f + .6f * Zahl(i, j, 153) }; });
+        // Weite Wiesen waren aus der Ferne glatte Kuppen: Buschgruppen und junge Fichten in losen Haufen, dichter zum Wald hin
+        Streue(16, 3.9f, 0, (x, z, frei, i, j) =>
+        {
+            float w = Wald(x, z); if (frei < 11 || w > .3f || Zu(Szene.Wiese, x, z) > .5f) return null; float haufen = Weich(.50f, .64f, Rausch(x * .031f, z * .031f, 311) * .6f + Rausch(x * .10f, z * .10f, 312) * .4f); if (Zahl(i, j, 271) > (.10f + .26f * Weich(12, 24, frei)) * haufen + .008f || g.Gesperrt(x, z) || g.Blank(x, z) > .15f) return null;
+            float v = Zahl(i, j, 272), k = Zahl(i, j, 273); return new Pflanze { art = Art.Busch, form = v < .30f ? 4 + (int)(v * 20) % 2 : v < .75f ? 6 + (int)(v * 20) % 2 : (int)(v * 3.99f), groesse = (v < .30f ? .6f : .45f) + .85f * k * k };
+        });
+        // Rund um den Gipfel: Blockfeld, Latschen in Polstern und ausgeblichenes Totholz
+        Streue(17, 2.7f, 0, (x, z, frei, i, j) =>
+        {
+            float alm = Alm(x, z), v = Zahl(i, j, 282), k = Zahl(i, j, 283); if (alm <= 0 || frei < 6) return null; float bloecke = Weich(.47f, .60f, Rausch(x * .052f, z * .052f, 313)), latschen = Weich(.45f, .55f, Rausch(x * .062f + 40, z * .062f, 314)), q = Zahl(i, j, 281);
+            if (q < .24f * bloecke * alm) return frei < 8 ? null : new Pflanze { art = Art.Fels, form = (int)(v * 5), groesse = .20f + 1.05f * k * k * k }; q -= .24f * bloecke * alm;
+            if (q < .56f * latschen * alm) return g.Blank(x, z) > .5f ? null : new Pflanze { art = Art.Busch, form = v < .22f ? 4 : v < .62f ? 1 : 3, groesse = v < .22f ? .30f + .4f * k : .45f + .40f * k }; q -= .56f * latschen * alm;
+            return q < .012f * alm && frei > 9 ? new Pflanze { art = v < .6f ? Art.Stamm : Art.Stumpf, form = (int)(k * 3), groesse = .55f + .4f * k } : null;
+        });
         if (trails) Trailwald(g);
     }
     /// Dichter Wald links und rechts der Enduro-Trails. Direkt an der Spur nur hohe Bäume mit freiem Stamm, sonst hingen die Zweige ins Bild; das Jungholz steht dahinter

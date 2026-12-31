@@ -124,6 +124,7 @@ namespace UnityEngine
     public class Object { public string name; public static implicit operator bool(Object o) => o != null; }
     public class Transform : Object
     {
+        public T GetComponentInParent<T>(bool auchAus = false) where T : class => null; // das Bike ohne bewegliche Teile
         public Vector3 localPosition, localScale = Vector3.one;
         public Quaternion localRotation = Quaternion.identity;
         public Transform parent;
@@ -159,3 +160,4 @@ public static class Helmsicht
     public static UnityEngine.Vector3 Versatz(float ducken, float quer, float kipp) => new(quer * .07f + UnityEngine.Mathf.Clamp(kipp, -1, 1) * AUSSEN, -ducken * .09f, ducken * .05f);
 }
 public class Schlamm : UnityEngine.MonoBehaviour { public void Fahre(float tempo, bool luft, float dt) { } } // Ersatz: hier gibt es keine Stoffe
+public class Bikeleben : UnityEngine.MonoBehaviour { public float Zug(int s) => 0; public UnityEngine.Vector3 AmHebel(int s, UnityEngine.Vector3 p) => p; public void Zeige(Lage l, UnityEngine.Quaternion schwinge, float rollen, float dt) { } } // Ersatz: die Teile des Bikes gibt es hier nicht

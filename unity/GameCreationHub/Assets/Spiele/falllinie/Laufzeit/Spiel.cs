@@ -250,8 +250,8 @@ namespace Falllinie
         }
         bool Knopf(Rect r, string s, bool an = false)
         {
-            bool d = an || r.Contains(Event.current.mousePosition); Kasten(r, d ? new Color(1, .72f, .13f, .95f) : new Color(.12f, .14f, .14f, .92f)); Schrift(r.x, r.y, r.width, r.height, s, 25, d ? new Color(.08f, .08f, .1f) : Color.white, TextAnchor.MiddleCenter, true);
-            return GUI.Button(r, GUIContent.none, GUIStyle.none);
+            bool d = an || Kampf.Klick.Drauf(r); Kasten(r, d ? new Color(1, .72f, .13f, .95f) : new Color(.12f, .14f, .14f, .92f)); Schrift(r.x, r.y, r.width, r.height, s, 25, d ? new Color(.08f, .08f, .1f) : Color.white, TextAnchor.MiddleCenter, true);
+            return Kampf.Klick.Auf(r);
         }
         void OnGUI()
         {
@@ -287,7 +287,7 @@ namespace Falllinie
                 Schrift(r.x + 24, r.y + 18, w - 48, 48, Strecke.NAMEN[i], 34, HELL, fett: true); Schrift(r.x + 24, r.y + 62, w - 48, 32, Kampagne.ORT[i] + (t != null ? $" · {t.L:0} m, {t.Hoehenmeter:0} hm" : ""), 19, MATT); Schrift(r.x + 24, r.y + 100, w - 48, 110, Kampagne.TEXT[i], 21, HELL, TextAnchor.UpperLeft, false, true);
                 float best = Kampagne.Bestzeit(i); Schrift(r.x + 24, r.y + 214, w - 48, 30, $"Sollzeit {Zeit(Kampagne.Sollzeit(i, stufe))} · Punktziel {Kampagne.PUNKTE[i]}", 20, MATT); Schrift(r.x + 24, r.y + 244, w - 48, 30, best > 0 ? $"Bestzeit {Zeit(best)} · {Kampagne.BestePunkte(i)} Punkte" : "Noch nicht gefahren", 20, MATT); Sterne(r.x + 22, r.y + 278, Kampagne.BesteSterne(i, stufe));
                 // Die Regler-Tafel liegt über der dritten Karte: Solange sie offen ist, gehört der Klick ihr
-                if (!regler && GUI.Button(r, GUIContent.none, GUIStyle.none)) { if (an) Los(); else Waehle(i); }
+                if (!regler && Kampf.Klick.Auf(r)) { if (an) Los(); else Waehle(i); }
             }
             for (int i = 0; i < 3; i++) if (Knopf(new Rect(x0 + i * 160, 920, 150, 56), Kampagne.STUFEN[i], i == stufe)) Stufe(i);
             if (Knopf(new Rect(x0 + 2 * (w + 24) + w - 320, 920, 320, 56), "Abfahrt starten")) Los(); if (Knopf(new Rect(x0 + w + 24 + 100, 920, 190, 56), "Regler (F2)", regler)) regler = !regler; if (Knopf(new Rect(x0 + w + 24 + 304, 920, 150, 56), "Beenden")) Application.Quit();
@@ -334,7 +334,7 @@ namespace Falllinie
             for (int i = 0; i < REGLER.Length; i++)
             {
                 var r = REGLER[i]; float y = f.y + 60 + i * 62, w = r.hol(werte); Schrift(f.x + 24, y, 390, 28, $"{r.name}: {(r.faktor * w).ToString(r.max * r.faktor > 40 ? "0" : "0.0").Replace('.', ',')} {r.einheit}", 21, Mathf.Approximately(w, r.hol(std)) ? MATT : HELL);
-                float n = GUI.HorizontalSlider(new Rect(f.x + 24, y + 32, 390, 20), w, r.min, r.max); if (n != w) { r.setz(werte, n); PlayerPrefs.SetFloat(Merk(r), n); }
+                float n = Kampf.Klick.Schieber(new Rect(f.x + 24, y + 32, 390, 20), w, r.min, r.max); if (n != w) { r.setz(werte, n); PlayerPrefs.SetFloat(Merk(r), n); }
             }
             if (Knopf(new Rect(f.x + 24, f.yMax - 56, 390, 42), "Standard")) foreach (var r in REGLER) { r.setz(werte, r.hol(std)); PlayerPrefs.DeleteKey(Merk(r)); }
         }

@@ -24,14 +24,20 @@ public static class MotocrossBike
         public string wo, name;
         public string[] bikes, arten, stoffe;
         public Steck steck;
-        public bool nah;
+        /// 0 = nah, 1 = mittel (Gegner, ein paar Meter weg), 2 = fern
+        public int stufe;
         public Mesh netz;
+        /// Bewegt sich in der Laufzeit (Bikeleben.cs): Regung, Drehpunkt, Achse. Oder Takt der Kette (0…) und Zähne des Kettenblatts
+        public Bikeleben.Regung? regung;
+        public Vector3 ort, achse;
+        public int takt = -1, zaehne;
     }
 
     static JObject liste;
     static JObject Liste => liste ??= JObject.Parse(File.ReadAllText(ORDNER + "stoffe.json"));
 
-    /// Name im Modell: wo|bikes|Steckplatz|Teile|nah oder fern|Bezeichnung
+    static readonly string[] STUFEN = { "nah", "mittel", "fern" };
+    /// Name im Modell: wo|bikes|Steckplatz|Teile|nah, mittel oder fern|Bezeichnung, dazu bei Beweglichem |dreh:Regung:Drehpunkt:Achse oder |kette:Takt:Zähne
     public static List<Gruppe> Gruppen()
     {
         string[] L(string s) => s.Split(',', StringSplitOptions.RemoveEmptyEntries);
@@ -39,14 +45,24 @@ public static class MotocrossBike
         foreach (var t in Glb.Lies(ORDNER + "bike.glb"))
         {
             var n = t.name.Split('|');
-            t.mesh.name = $"Bike {n[0]} {n[5]} {n[1]} {n[3]}{(n[4] == "fern" ? " fern" : "")}".Trim();
-            o.Add(new Gruppe
+            t.mesh.name = $"Bike {n[0]} {n[5]} {n[1]} {n[3]}{(n[4] == "nah" ? "" : " " + n[4])}".Trim();
+            var g = new Gruppe
             {
-                wo = n[0], bikes = L(n[1]), steck = n[2] == "" ? default : Enum.Parse<Steck>(n[2]), arten = L(n[3]), nah = n[4] == "nah", name = n[5],
+                wo = n[0], bikes = L(n[1]), steck = n[2] == "" ? default : Enum.Parse<Steck>(n[2]), arten = L(n[3]), stufe = Array.IndexOf(STUFEN, n[4]), name = n[5],
                 netz = t.mesh, stoffe = t.mats,
-            });
+            };
+            if (n.Length > 6) Bewege(g, n[6].Split(':'));
+            o.Add(g);
         }
         return o;
+    }
+
+    static void Bewege(Gruppe g, string[] a)
+    {
+        Vector3 V(string s) { var x = s.Split(',').Select(w => float.Parse(w, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); return new(x[0], x[1], x[2]); }
+        if (a[0] == "kette") (g.takt, g.zaehne) = (int.Parse(a[1]), int.Parse(a[2]));
+        else (g.regung, g.ort, g.achse) = (Enum.Parse<Bikeleben.Regung>(a[1]), V(a[2]), V(a[3]));
+        g.netz.name += a[0] == "kette" ? " " + a[1] : "";
     }
 
     /// Steckplatz, Teil, Stoff im Modell, Stoff stattdessen
@@ -76,9 +92,10 @@ public static class MotocrossBike
             if (!Eigen(p.Name)) Lege(p, null);
             else foreach (var b in Bikes.Alle) Lege(p, b);
         }
+        var fugen = Bild("fugen_normal.jpg", true, true); // Fugen und Kanten des Dekors, für alle Bikes gleich
         foreach (var b in Bikes.Alle)
         {
-            var satz = new Stoffe.Satz { farbe = Bild($"{b.id}_farbe.jpg", klemmen: true), normal = Bild($"{b.id}_normal.jpg", true, true) };
+            var satz = new Stoffe.Satz { farbe = Bild($"{b.id}_farbe.jpg", klemmen: true), normal = fugen };
             Stoffe.Lit(Name(LACK, b.id), satz, 1, Color.white, 0, LACK_GLATT, FUGEN);
         }
     }
@@ -89,9 +106,10 @@ public static class MotocrossBike
         float glatt = (float)a[1], metall = (float)a[2], kacheln = (float)a[4], stark = (float)a[5];
         var satz = new Stoffe.Satz();
         var ton = Color.white;
-        if (farbe.StartsWith("bild:")) satz.farbe = Bild(farbe[5..] + ".png");
+        if (farbe.StartsWith("bild:")) satz.farbe = Bild(Path.HasExtension(farbe) ? farbe[5..] : farbe[5..] + ".png");
         else ton = Stoffe.Hex(farbe.StartsWith("@") ? Farbe(b, farbe[1..]) : farbe);
-        if (normal != "") satz.normal = Bild(normal + "_normal.png", true);
+        if (normal != "") satz.normal = Bild(Path.HasExtension(normal) ? normal : normal + "_normal.png", true);
+        if (((JArray)a).Count > 6) satz.maske = Stoffe.Tex(BILDER + (string)a[6], linear: true);
         Stoffe.Lit(Name(p.Name, b?.id), satz, 1 / kacheln, ton, 0, glatt, stark, x =>
         {
             x.SetFloat("_Metallic", metall);

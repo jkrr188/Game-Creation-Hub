@@ -50,12 +50,13 @@ namespace Basis.Ton
         float Rausch() { zufall ^= zufall << 13; zufall ^= zufall >> 17; zufall ^= zufall << 5; return (int)zufall * (1f / 2147483648f); }
         float Zufall() => .5f + .5f * Rausch();
         static float Anteil(float x) => x > 0f ? x < 1f ? x : 1f : 0f;
+        static float Pegel(float x) => x > 0f ? x < 2f ? x : 2f : 0f;       // der Regler geht über 100 %, der Deckel hält die Spitzen
         static float Sinus(float p) { p = p * 2f - 1f; float y = 4f * p * (1f - (p < 0f ? -p : p)); return y * (.775f + .225f * (y < 0 ? -y : y)); }
 
         /// <summary>Addiert den Klang auf den Puffer (verschränkte Kanäle).</summary>
         public void Fuelle(float[] daten, int kanaele)
         {
-            if (kanaele < 1) return; float ziel = Anteil(Laut); if (ziel <= 0f && leise < 1e-4f) return;
+            if (kanaele < 1) return; float ziel = Pegel(Laut); if (ziel <= 0f && leise < 1e-4f) return;
             for (int i = 0; i + kanaele <= daten.Length; i += kanaele) { Naechster(out float l, out float r); if (kanaele == 1) daten[i] += (l + r) * .5f; else for (int k = 0; k < kanaele; k++) daten[i + k] += (k & 1) == 0 ? l : r; }
         }
 
@@ -91,7 +92,7 @@ namespace Basis.Ton
         public void Naechster(out float l, out float r)
         {
             if (--bisRegel <= 0) Regle();
-            wald += (Anteil(Wald) - wald) * kWeich; nah += (Anteil(Publikum) - nah) * kWeich; innen += (Anteil(Innen) - innen) * kAuf; leise += (Anteil(Laut) - leise) * kAuf; boe += (boeZiel - boe) * kBoe;
+            wald += (Anteil(Wald) - wald) * kWeich; nah += (Anteil(Publikum) - nah) * kWeich; innen += (Anteil(Innen) - innen) * kAuf; leise += (Pegel(Laut) - leise) * kAuf; boe += (boeZiel - boe) * kBoe;
             float s0 = Seite; seite += ((s0 >= -1f ? s0 <= 1f ? s0 : 1f : -1f) - seite) * kWeich; float ra = Rausch(), rb = Rausch();
 
             // Blätter: helles Rascheln schwillt mit der Böe, darunter das Rauschen der Kronen

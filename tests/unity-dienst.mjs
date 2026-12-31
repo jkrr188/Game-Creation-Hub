@@ -1,5 +1,5 @@
 // Selbsttest Unity-Spiele im Hub-Dienst: anlegen, bauen, starten, Regler, Chat mit Prüf-Runde, Rückgängig – mit Ersatz-Unity und Ersatz-Claude.
-import { spawn, execFile } from 'node:child_process'
+import { spawn, execFile, execFileSync } from 'node:child_process'
 import { rmSync, existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, readdirSync, renameSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 import { liste, finde, unitySlug, alteSzenen, zuerstSzene, quellStand } from '../tools/unity/projekt.mjs'
@@ -42,6 +42,9 @@ if (!existsSync('dist/hub/index.html')) writeFileSync('dist/hub/index.html', '<h
 const credits = readFileSync('CREDITS.md', 'utf8')
 const UENV = { ...process.env, SPIELWERK_UNITY: join(process.cwd(), 'tests/fixtures/fake-unity.mjs'), SPIELWERK_REP_LADEN: '0' }
 const startDienst = () => spawn(process.execPath, ['tools/hub-server.mjs'], { env: { ...UENV, SPIELWERK_PORT: PORT, SPIELWERK_STATE: STATE, SPIELWERK_LAEUFE: STATE + '/laeufe', SPIELWERK_SKIP_BUILD: '1', CLAUDE_BIN: join(process.cwd(), 'tests/fixtures/fake-claude.mjs') }, stdio: ['ignore', 'ignore', 'inherit'] })
+// Der erste Schnappschuss liest alle Unity-Quellen (rund 900 MB): mit kaltem Plattenspeicher bis 40 s, länger als chat() wartet. Darum hier vorweg.
+mkdirSync(STATE, { recursive: true })
+execFileSync('git', ['add', '-A', '--', P + '/Assets', 'CREDITS.md'], { env: { ...process.env, GIT_INDEX_FILE: join(process.cwd(), STATE, 'snap-unity.idx') } })
 let srv = startDienst()
 const H = { 'content-type': 'application/json' }
 const verbinde = async () => {

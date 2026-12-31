@@ -16,7 +16,7 @@ namespace Rallye
         }
         bool Knopf(Rect r, string s, bool an = false)
         {
-            bool d = r.Contains(Event.current.mousePosition) || an; Kasten(r, d ? GOLD : new Color(.14f, .19f, .27f, .95f)); Schrift(r, s, 25, d ? new Color(.07f, .1f, .16f) : Color.white, mitte); return GUI.Button(r, GUIContent.none, GUIStyle.none);
+            bool d = Kampf.Klick.Drauf(r) || an; Kasten(r, d ? GOLD : new Color(.14f, .19f, .27f, .95f)); Schrift(r, s, 25, d ? new Color(.07f, .1f, .16f) : Color.white, mitte); return Kampf.Klick.Auf(r);
         }
 
         void OnGUI()
@@ -77,7 +77,7 @@ namespace Rallye
                 var r = new Rect(90 + i * (w + 30), y, w, 290); bool an = i == wahl; Kasten(r, new Color(TAFEL.r, TAFEL.g, TAFEL.b, an ? .94f : .74f)); Kasten(new(r.x, r.y, r.width, an ? 7 : 3), an ? GOLD : new Color(1, 1, 1, .3f)); Schrift(new(r.x + 24, r.y + 20, w - 48, 28), $"WP {i + 1}  ·  {Wertung.ORTE[i]}", 18, GOLD, links); Schrift(new(r.x + 24, r.y + 50, w - 48, 54), Wertung.PRUEFUNGEN[i], 40, HELL, links);
                 links.wordWrap = true; Schrift(new(r.x + 24, r.y + 106, w - 48, 80), Wertung.TEXTE[i], 20, MATT, links, false); links.wordWrap = false; float bz = PlayerPrefs.GetFloat("pass17-" + i + "-best", -1); Schrift(new(r.x + 24, r.y + 198, w - 48, 30), bz > 0 ? "Bestzeit " + Wertung.Uhr(bz) : "Noch nicht gefahren", 21, HELL, links, false); Sterne(r.x + 24, r.y + 236, 34, PlayerPrefs.GetInt("pass17-" + i + "-sterne", 0));
                 // Die Regler-Tafel liegt über der dritten Karte: Solange sie offen ist, gehört der Klick ihr
-                if (!regler && GUI.Button(r, GUIContent.none, GUIStyle.none)) { if (an) Wechsle(i, true); wahl = i; }
+                if (!regler && Kampf.Klick.Auf(r)) { if (an) Wechsle(i, true); wahl = i; }
             }
             for (int i = 0; i < 3; i++) if (Knopf(new(90 + i * 170, 930, 160, 58), Wertung.STUFEN[i], i == stufe)) Stufe(i); if (Knopf(new(630, 930, 340, 58), "Prüfung starten", true)) Wechsle(wahl, true); if (Knopf(new(990, 930, 170, 58), "Regler (F2)")) regler = !regler; if (Knopf(new(1180, 930, 170, 58), "Beenden")) Application.Quit();
             Schrift(new(90, 1004, 1400, 34), "Pfeile wählen · Enter startet · W/S oder Trigger Gas und Bremse · A/D oder Stick lenken · Leertaste oder A Handbremse · C Kamera · R zurücksetzen", 19, MATT, links, false);
@@ -127,7 +127,7 @@ namespace Rallye
             for (int i = 0; i < REGLER.Length; i++)
             {
                 var r = REGLER[i]; float y = r0.y + 60 + i * 66, w = r.hol(werte), n = w; string zahl = r.schalter ? w > .5f ? "an" : "aus" : (w * r.faktor).ToString(r.max * r.faktor > 40 ? "0" : "0.0") + " " + r.einheit; Schrift(new(r0.x + 24, y, 390, 30), r.name + ": " + zahl, 20, Mathf.Approximately(w, r.hol(std)) ? MATT : HELL, links, false);
-                if (r.schalter) { if (Knopf(new(r0.x + 24, y + 32, 150, 30), w > .5f ? "Ausschalten" : "Einschalten")) n = w > .5f ? 0 : 1; } else n = GUI.HorizontalSlider(new(r0.x + 24, y + 36, 390, 20), w, r.min, r.max); if (n == w) continue; r.setz(werte, n); PlayerPrefs.SetFloat("pass17-r-" + r.key, n); if (!werte.Wertung) wertbar = false;
+                if (r.schalter) { if (Knopf(new(r0.x + 24, y + 32, 150, 30), w > .5f ? "Ausschalten" : "Einschalten")) n = w > .5f ? 0 : 1; } else n = Kampf.Klick.Schieber(new(r0.x + 24, y + 36, 390, 20), w, r.min, r.max); if (n == w) continue; r.setz(werte, n); PlayerPrefs.SetFloat("pass17-r-" + r.key, n); if (!werte.Wertung) wertbar = false;
             }
             if (Knopf(new(r0.x + 24, r0.yMax - 58, 390, 44), "Standard")) foreach (var r in REGLER) { r.setz(werte, r.hol(std)); PlayerPrefs.DeleteKey("pass17-r-" + r.key); }
         }

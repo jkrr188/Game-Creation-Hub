@@ -18,37 +18,38 @@ public partial class Streckenplan
             linien = new[]
             {
                 runde,
-                Li("Falllinie", 'S', 26, -27, 365, -75, 215, 10, 60),
+                Li("Falllinie", 'S', 26, -24, 358, -75, 215, 10, 60),
                 Li("Schlange", 'F', 17, 3, 280, 30, 190, 85, 130, 10, 60),
-                Li("Hexenwald", 'N', 13, -31, 368, -140, 290, -115, 180, -170, 70, -70, 25, 10, 60),
+                Li("Hexenwald", 'N', 13, -24.5f, 359, -140, 290, -115, 180, -170, 70, -70, 25, 10, 60),
                 Li("Talschuss", 'G', 34, 10, 60, 46, -38, 22, -238, 34, -280, 21, -325),
                 Li("Ostkurve", 'F', 20, 10, 60, 110, 45, 150, -40, 272, -90),
                 Li("Westflug", 'S', 22, 10, 60, -85, -25, -110, -125, -244, -160),
-                Li("Kammflug", 'G', 34, -26, 366, 140, 330, 300, 330, 374, 242, 337, 146),
+                Li("Kammflug", 'G', 34, -20, 347, 140, 330, 300, 330, 374, 242, 337, 146),
                 Li("Sprungwiese", 'S', 24, 300, -138, 245, -215, 130, -190, 32, -216, -229, -244),
                 Li("Murmelbahn", 'F', 18, 200, 212, 245, 130, 205, 30, 140, -20),
                 Li("Heimweg", 'F', 19, 165, -328, 105, -255, 100, -110, 70, -10, 10, 60),
-                Li("Sattel", 'N', 13, -262, 145, -185, 186, -58, 184),
+                Mit(Li("Sattel", 'N', 13, -262, 145, -185, 186, -58, 184), "stufen,schraeg,knueppel,sprung"),
                 Li("Quertreiber", 'N', 13, -290, -130, -265, -30, -185, -10, -100, 38),
-                Li("Wildwest", 'N', 15, -110, -375, -245, -415, -370, -355, -400, -210, -364, -35),
+                Li("Wildwest", 'N', 16, -110, -375, -245, -415, -370, -355, -400, -210, -364, -35),
                 Li("Steinbruch", 'N', 17, -62, -228, -104, -262, -122, -300, -140, -332, -172, -364), // von der Sprungwiese hinunter in die Mulde mit den Quarterpipe-Wänden und wieder hinaus
                 // Enduro-Trails, immer hinter den anderen: Sie liegen in den leeren Feldern zwischen den Linien und kreuzen keine davon.
                 // Spitze Kehren kürzt der Radius um bis zu 17 m ab, die Wegpunkte dürfen deshalb weit außen liegen
-                Pfad("Wurzelgasse", 6.5f, "wurzeln,huegel,stamm,wurzeln", -36, 374, -86, 380, -118, 350, -166, 366, -128, 338, -205, 338, -160, 314, -222, 296, -164, 276, -214, 254, -160, 240, -188, 214, -146, 185.4f), // vom Gipfel durch den Wald hinab auf den Sattel
-                Pfad("Steinbach", 6.5f, "steine,sand,stamm,steine,huegel,wurzeln", 0, 44, -8, 8, -40, -8, 6, -32, -56, -46, -4, -68, -72, -84, -10, -106, -70, -126, -22, -148, -58, -170, -24, -196, -50, -224.8f), // aus der Mitte in die Senke zur Sprungwiese
-                Pfad("Holzweg", 6.5f, "stamm,wurzeln,stamm,huegel", 108, 228.5f, 138, 200, 84, 186, 146, 164, 96, 146, 178, 158, 190, 118, 142, 128, 118, 98, 170, 92, 112, 72, 70, 82, 27, 65.5f), // von der Großen Runde zurück zur Mitte
-                Pfad("Fuchsbau", 7, "wurzeln,stamm,huegel,wurzeln,steine", -238, 338, -290, 372, -345, 388, -322, 346, -396, 334, -338, 304, -402, 276, -334, 250, -392, 218, -328, 196, -386, 162, -346, 118, -346, 92), // draußen am Waldhang im Nordwesten
-                Pfad("Felsband", 6.5f, "steine,stamm,steine,huegel", -222, 162, -266, 122, -208, 112, -282, 84, -214, 68, -294, 44, -226, 30, -264, 4, -236, -20), // im Westen über die Felskante hinab
-                Pfad("Krähennest", 6.5f, "wurzeln,steine,huegel,stamm", -292, -128, -330, -150, -268, -176, -348, -204, -274, -228, -352, -254, -284, -278, -338, -314, -290, -350, -312, -384), // Zickzack im Südwesten
-                Pfad("Steilhang", 6.5f, "huegel,steine,wurzeln,stamm", 288, 197, 300, 164, 322, 146, 270, 130, 332, 104, 268, 82, 326, 58, 262, 44, 296, 16, 240, 6, 224, -30, 204, -62), // von der Großen Runde durch den Osthang zur Ostkurve
-                Pfad("Tannengrund", 6.5f, "sand,wurzeln,stamm,huegel", 202, -203, 216, -236, 162, -246, 226, -270, 164, -286, 216, -308, 190, -334), // feuchte Senke im Süden
+                Pfad("Wurzelgasse", 6.5f, "wurzeln,stufen,huegel,stamm,schraeg,wurzeln", -36, 374, -86, 380, -118, 350, -166, 366, -128, 338, -205, 338, -160, 314, -222, 296, -164, 276, -214, 254, -160, 240, -188, 214, -146, 185.4f), // vom Gipfel durch den Wald hinab auf den Sattel
+                Pfad("Steinbach", 6.5f, "steine,stufen,sand,stamm,steine,knueppel,wurzeln", 0, 44, -8, 8, -40, -8, 6, -32, -56, -46, -4, -68, -72, -84, -10, -106, -70, -126, -22, -148, -58, -170, -24, -196, -50, -224.8f), // aus der Mitte in die Senke zur Sprungwiese
+                Pfad("Holzweg", 6.5f, "stamm,wurzeln,knueppel,stamm,huegel,schraeg", 108, 228.5f, 138, 200, 84, 186, 146, 164, 96, 146, 178, 158, 190, 118, 142, 128, 118, 98, 170, 92, 112, 72, 70, 82, 27, 65.5f), // von der Großen Runde zurück zur Mitte
+                Pfad("Fuchsbau", 7, "wurzeln,stamm,schraeg,huegel,wurzeln,steine,stufen", -238, 338, -290, 372, -345, 388, -322, 346, -396, 334, -338, 304, -402, 276, -334, 250, -392, 218, -328, 196, -386, 162, -346, 118, -346, 92), // draußen am Waldhang im Nordwesten
+                Pfad("Felsband", 6.5f, "stufen,steine,schraeg,stufen,stamm,huegel", -222, 162, -266, 122, -208, 112, -282, 84, -214, 68, -294, 44, -226, 30, -264, 4, -236, -20), // im Westen über die Felskante hinab
+                Pfad("Krähennest", 6.5f, "wurzeln,stufen,steine,huegel,schraeg,stamm", -292, -128, -330, -150, -268, -176, -348, -204, -274, -228, -352, -254, -284, -278, -338, -314, -290, -350, -312, -384), // Zickzack im Südwesten
+                Pfad("Steilhang", 6.5f, "schraeg,steine,stufen,wurzeln,huegel,stamm", 288, 197, 300, 164, 322, 146, 270, 130, 332, 104, 268, 82, 326, 58, 262, 44, 296, 16, 240, 6, 224, -30, 204, -62), // von der Großen Runde durch den Osthang zur Ostkurve
+                Pfad("Tannengrund", 6.5f, "knueppel,wurzeln,sand,stamm,huegel", 202, -203, 216, -236, 162, -246, 226, -270, 164, -286, 216, -308, 190, -334), // feuchte Senke im Süden
                 // Stehen ganz hinten, damit sich die Trails davor nicht verschieben
-                Li("Wellental", 'N', 13, 158, -48, 146, -92, 200, -122, 172, -160, 206, -204),
-                Li("Buckelwiese", 'N', 13, -185, -10, -160, -48, -208, -78, -168, -112, -112, -122),
-                Li("Nordhang", 'N', 13, 290, 331, 232, 300, 240, 262, 196, 240, 200, 212),
+                Mit(Li("Wellental", 'N', 13, 158, -48, 146, -92, 200, -122, 172, -160, 206, -204), "knueppel,stufen,schraeg,sprung"),
+                Mit(Li("Buckelwiese", 'N', 13, -185, -10, -160, -48, -208, -78, -168, -112, -112, -122), "stufen,knueppel,schraeg,sprung"),
+                Mit(Li("Nordhang", 'N', 17, 290, 331, 320, 288, 254, 270, 228, 308, 122, 296, 116, 250, 176, 250, 200, 212), "knueppel,sprung,stufen,schraeg,sprung"), // Bretter, Felsstufen und Schrägfahrt durch den Wald unter dem Kamm
             },
         };
     }
+    static Linie Mit(Linie l, string thema) { l.thema = thema; return l; }
     /// Schmaler Enduro-Trail. thema = Reihenfolge der Hindernisse auf seinen Geraden
     static Linie Pfad(string name, float radius, string thema, params float[] wege) { var l = Li(name, 'E', radius, wege); l.thema = thema; return l; }
 }
@@ -58,7 +59,9 @@ public partial class Streckenplan
 public class Parkkern : Gelaendekern
 {
     /// Ebene Plätze aus Erde, auf denen mehrere Linien zusammenkommen: Mitte und Halbmesser
-    public static readonly (float x, float z, float r)[] PLAETZE = { (-28, 371, 17), (10, 60, 16) };
+    public static readonly (float x, float z, float r)[] PLAETZE = { (-28, 371, 9), (10, 60, 16) };
+    /// Linien mit einer Holzwand in ihrer weitesten Kurve
+    public static readonly string[] HOLZWAENDE = { "Schlange", "Murmelbahn", "Ostkurve", "Nordhang", "Buckelwiese", "Wellental" };
     static readonly (float x, float z, float h, float r)[] BERGE = { (-30, 365, 50, 215), (-365, 150, 17, 140), (315, 245, 22, 150), (30, 65, 9, 115), (25, -235, -5, 170), (-330, -300, 9, 110), (300, -330, 8, 110) };
     /// Buckelwiesen: Mitte, Halbmesser, Richtung der Wellen (Bogenmaß)
     static readonly (float x, float z, float r, float yaw)[] WIESEN = { (190, -130, 40, .5f), (-185, -78, 34, 1.1f), (-268, 212, 24, 2.6f), (190, 278, 34, 1.3f), (-10, -275, 26, .2f), (378, -335, 34, .1f) };
@@ -152,11 +155,11 @@ public class Parkkern : Gelaendekern
     /// Höchster Buckel an dieser Stelle und der Anteil nackter Erde darauf
     (float h, float erde) Hoechster(float x, float z)
     {
-        int i = Mathf.RoundToInt(x / ZELLE) + ZELLEN, j = Mathf.RoundToInt(z / ZELLE) + ZELLEN; float h = 0, e = 0;
-        foreach (var k in FEST) { float f = Form(k, x, z); h = Mathf.Max(h, f); e = Mathf.Max(e, Weich(.12f, .45f, f / k.h)); }
+        int i = Mathf.RoundToInt(x / ZELLE) + ZELLEN, j = Mathf.RoundToInt(z / ZELLE) + ZELLEN; float h = 0, e = 0, rand = .45f + 1.1f * Bewuchs.Rausch(x * .24f, z * .24f, 460); // ausgefranst, sonst liegt auf der Wiese ein braunes Rechteck
+        foreach (var k in FEST) { float f = Form(k, x, z); h = Mathf.Max(h, f); e = Mathf.Max(e, Weich(.12f, .45f, f / k.h * rand)); }
         for (int b = Mathf.Max(0, j - 1); b <= Mathf.Min(2 * ZELLEN, j + 1); b++) for (int a = Mathf.Max(0, i - 1); a <= Mathf.Min(2 * ZELLEN, i + 1); a++)
         {
-            var k = buckel[b, a]; if (k.h <= 0) continue; float f = Form(k, x, z); h = Mathf.Max(h, f); e = Mathf.Max(e, k.rampe ? Weich(.12f, .45f, f / k.h) : .8f * Weich(.72f, .95f, f / k.h));
+            var k = buckel[b, a]; if (k.h <= 0) continue; float f = Form(k, x, z); h = Mathf.Max(h, f); e = Mathf.Max(e, k.rampe ? Weich(.12f, .45f, f / k.h * rand) : .8f * Weich(.72f, .95f, f / k.h));
         }
         return (h, e);
     }
@@ -181,10 +184,23 @@ public class Parkkern : Gelaendekern
     {
         float h = .8f + 2.2f * (Bewuchs.Rausch(x * .028f, z * .028f, 412) - .5f) + .8f * (Bewuchs.Rausch(x * .085f, z * .085f, 413) - .5f) - RINNE_TIEF * Rinne(x, z) + Hoechster(x, z).h; foreach (var w in WIESEN) h += Wiese(w, x, z, out _); return h;
     }
+    /// Fels dicht unter der Erde, 0…1: an den Felskanten und in der Steinbruch-Mulde
+    public float Felsig(float x, float z)
+    {
+        float mx = x - MULDE.x, mz = z - MULDE.z, o = .75f * (1 - Weich(MULDE.r + 2, MULDE.r + 14, Mathf.Sqrt(mx * mx + mz * mz)));
+        foreach (var (_, zug) in KANTEN)
+        {
+            float d = ZurKante(zug, x, z, out float ende);
+            o = Mathf.Max(o, ende * (1 - Weich(5, 15, Mathf.Abs(d))));
+        }
+        return o;
+    }
+    /// Nasser Lehm rund um den Bach, 0…1
+    public float Feucht(float x, float z) => 1 - Weich(4, 17, ZumBach(x, z));
     /// Nackte Erde neben den Linien, 0…1: Plätze, Kicker und platt gefahrene Buckelwiesen
     public float Blank(float x, float z)
     {
-        float e = Hoechster(x, z).erde, q = 5 * (Bewuchs.Rausch(x * .16f, z * .16f, 414) - .5f); foreach (var p in PLAETZE) { float dx = x - p.x, dz = z - p.z; e = Mathf.Max(e, 1 - Weich(p.r - 3, p.r + 3, Mathf.Sqrt(dx * dx + dz * dz) + q)); }
+        float e = Hoechster(x, z).erde, q = 5 * (Bewuchs.Rausch(x * .16f, z * .16f, 414) - .5f); foreach (var p in PLAETZE) { float dx = x - p.x, dz = z - p.z; e = Mathf.Max(e, 1 - Weich(p.r - 5, p.r + 1, Mathf.Sqrt(dx * dx + dz * dz) + q)); }
         foreach (var w in WIESEN) { Wiese(w, x, z, out float a); if (a > 0) e = Mathf.Max(e, a * Weich(.42f, .62f, Bewuchs.Rausch(x * .06f, z * .06f, 415))); }
         foreach (var (_, zug) in KANTEN) { float d = ZurKante(zug, x, z, out float ende); if (ende > .2f) e = Mathf.Max(e, .95f * (1 - Weich(1.4f, 4.5f, Mathf.Abs(d + .8f)))); } // nackte Bruchkante
         e = Mathf.Max(e, .9f * (1 - Weich(1.5f, 4, ZumBach(x, z) + q * .4f)));

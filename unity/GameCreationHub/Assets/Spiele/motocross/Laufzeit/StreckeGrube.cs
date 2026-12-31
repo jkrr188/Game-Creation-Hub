@@ -17,15 +17,15 @@ public partial class Streckenplan
             G(Tor(), S("Erdrutsch", 42, 11, 1.3f, 1.8f, true)).Breit(5.6f),
             K('R', 127, 15).Wall(1.25f).Breit(5f),
             // Takt A: Double, Triple, Table
-            G(S("Takt 1", 17, 7, .9f, 1.3f), Triple("Takt 2", 8, 7, 1.1f, 1.5f), S("Takt 3", 8, 7, .9f, 1.4f, true)),
-            K('L', 166, 11).Wall(1.2f),
+            G(S("Takt 1", 17, 7, .9f, 1.3f), Triple("Takt 2", 8, 7, 1.1f, 1.5f), S("Takt 3", 8, 7, .9f, 1.4f, true)).Aus(24), // mit 110 km/h aus dem Takt: Am Controller braucht man den Platz zum Bremsen, sonst wirft einen der Wall hinaus
+            K('L', 166, 11.5f).Wall(.85f), // höher wird der Wall zur Schanze: Wer zu weit außen ankam, flog zehn Meter hoch
             G(Whoops("Baggerwellen", 9, 13)),
             K('R', 177, 10).Flach(),
             // Hinunter auf den Boden der Grube
             G(S("Roter Riese", 20, 14, 2.6f, 3f, true)).Hoch(-3).Breit(4.5f),
             K('R', 98, 14).Wall(1.3f).Breit(4.4f),
             // Mit Schwung über die Kante, danach der Drachenrücken: Rollen, die immer höher liegen
-            G(S("Kante", 13, 9, 1.5f, 2.3f, true), Wellen("Drachenrücken", 10, 4, 9, .8f)).Hoch(6),
+            G(S("Kante", 13, 9, 1.5f, 2.3f, true), Wellen("Drachenrücken", 10, 4, 9, .7f)).Hoch(6),
             K('R', 120, 13),
             G(S("Lehmflug", 18, 11, 1.6f, 2.1f, true)).Hoch(-3).Breit(4.4f),
             // Schikane

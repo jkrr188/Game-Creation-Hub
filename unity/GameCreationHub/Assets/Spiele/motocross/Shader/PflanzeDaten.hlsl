@@ -116,6 +116,9 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
 
     float druck = liegt ? 0 : b.a, hoch = lokal.y, biegt = liegt ? 0 : hoch * hoch / (.35 + hoch), w = zufall * 6.2832;
     lokal *= gross;
+    // Jedes Büschel etwas anders gebaut: hoch und schmal bis niedrig und breit. Sonst erkennt man dieselben fünf Formen wieder
+    float bau = frac(zufall * 91.3 + feld * 3.7); if (!liegt) { lokal.y *= lerp(.78, 1.24, bau); lokal.xz *= lerp(1.16, .88, bau); }
+    lokal.y *= 1 + .8 * wiese * smoothstep(35, 110, weg); // ferne Kuppen behalten einen zerzausten Umriss, sonst sind sie glatt wie gemalt
     // Niedergedrückt am Bahnrand: flach und wirr
     lokal.y *= 1 - .68 * druck * (.6 + .4 * zufall2);
     lokal.xz += float2(cos(w * 5), sin(w * 5)) * (biegt * druck * .75 * gross);
@@ -138,12 +141,12 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float fleck = .5 + .25 * sin(wurzel.x * .083 + 1.3 * sin(wurzel.y * .061)) + .25 * sin(wurzel.y * .117 + 1.7 * sin(wurzel.x * .047));
     float3 ton = lerp(float3(.80, .96, .72), float3(1.20, 1.08, .84), saturate(fleck * .7 + zufall2 * .3)) * (.86 + .28 * zufall);
     float staub = b.b * _MxGrasStaub.a * (1 - .45 * saturate(lokal.y * 1.6));
-    int nr = min(5, (int)(art + .5)); if (liegt) { ton = lerp(1, ton, .5); staub = 0; } else ton *= MX_TON[nr]; ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); if (!liegt) ton = lerp(ton, _MxGrasTon.rgb * lerp(float3(.90, .97, .90), float3(1.42, 1.14, .92), saturate(a.b * 1.2)) * (.88 + .24 * fleck) / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne));
+    int nr = min(5, (int)(art + .5)); if (liegt) { ton = lerp(1, ton, .5); staub = 0; } else ton *= MX_TON[nr] * (nr > 2 ? lerp(float3(1.30, 1.10, .80), float3(.70, .84, .90), bau) : 1); ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); if (!liegt) ton = lerp(ton, _MxGrasTon.rgb * lerp(float3(.90, .97, .90), float3(1.42, 1.14, .92), saturate(a.b * 1.2)) * (.52 + .34 * fleck + .62 * zufall2) * lerp(float3(1.14, 1.02, .80), float3(.84, .99, 1.02), saturate(fleck * .5 + .5 * bau)) / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne));
     if (!liegt) {
         // Das kurze Gras war nur .6-mal so hell wie der Boden daneben: So lag jedes Büschel als Fladen darauf. Der Fuß hat jetzt fast die Bodenfarbe, die Spitze behält ihr Grün
         ton = lerp(ton, _MxGrasTon.rgb * lerp(float3(.80, .87, .56), float3(1.06, 1.03, .70), saturate(fleck * .6 + zufall2 * .5)) / MX_MITTEL[nr], wiese * (flor ? .8 : lerp(.85, .62, saturate(hoch * gross * 4))) * lerp(.6, 1, saturate(weg / 18)) * (1 - staub));
         float oben = saturate(hoch * gross * 2.6), nahe = 1 - saturate(ferne * 2.5);
-        ton *= lerp(1, lerp(lerp(.30, .72, wiese), 1.12 + .16 * saturate(hoch * gross * 2.6 - 1), oben), nahe); // Fuß dunkel, Spitzen hell
+        ton *= lerp(lerp(.68, 1.12, oben), lerp(lerp(.30, .72, wiese), 1.12 + .16 * saturate(hoch * gross * 2.6 - 1), oben), nahe); // Fuß dunkel, Spitzen hell
     }
     input.color = float4(ton, !liegt && nr < 2 ? 1 - .5 * wiese : 0);
     return input;

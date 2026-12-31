@@ -60,7 +60,7 @@ public partial class Motocross
         "luft.whip" => "Wie schnell es in der Luft quer geht.",
         "luft.landehilfe" => "Teilt Sprünge ein und dreht das Motorrad vor der Landung in den Hang. Bei 0 machst du alles selbst.",
         "kamera.sicht" => "Wie viel du aus dem Helm siehst.",
-        "kamera.effekte" => "Wackeln, Fliehkraft und Unschärfe bei Tempo. Bei 0 bleibt alles ruhig.",
+        "kamera.effekte" => "Wackeln, Fliehkraft und Unschärfe bei Tempo, am stärksten aus dem Helm. Bei 0 bleibt alles ruhig.",
         _ => "",
     };
     static float Schritt(string key) => key switch { "motor.leistung" => .5f, "motor.spitze" => 1 / 3.6f, "motor.gewicht" => 5, "fahrwerk.bremse" or "kamera.sicht" => 1, "luft.nicken" or "luft.whip" or "fahrwerk.grip" => .5f, "fahrwerk.lenkung" or "luft.landehilfe" => .1f, _ => .05f };
@@ -80,14 +80,16 @@ public partial class Motocross
             name = "Start-Sicht", hilfe = "So startest du. Beim Fahren wechselst du mit der Taste für die Ego-Sicht.", wahl = new[] { "Verfolger", "Ego" }, max = 1,
             hol = () => kam.ego ? 1 : 0, setz = v => SetzeSicht(v > .5f),
         };
-        menue.Lage = () => (rennen.lauf.name, rennen.Endlos ? T.frei ? "Freies Fahren im Park" : $"Freies Fahren, Runde {rennen.Runde}" : (rennen.Runden > 1 ? $"Runde {rennen.Runde} von {rennen.Runden}" : Wertung.Uhr(rennen.zeit)) + (rennen.feld != null ? $", Platz {rennen.platz} von {rennen.Gesamt}" : ""));
         menue.Klang = gedrueckt => toene.Klick(gedrueckt);
+        menue.Eingebaut += () => toene.Einbau(menue.Blickt);
+        menue.NimmOutfit += _ => toene.Einbau(Mx.Blick.Fahrer);
         Einstellungen.Geaendert += Eingestellt;
         Eingestellt();
     }
     void Eingestellt()
     {
         neuZeigen = true;
+        Bikestufen();
         klang.regler = Einstellungen.Motor.Zahl;
         umgebung.regler = Einstellungen.Umgebung.Zahl;
         toene.regler = Einstellungen.Effekte.Zahl;

@@ -171,6 +171,7 @@ public class Dreck : MonoBehaviour
     void Bereit(Strecke T, Relief relief)
     {
         if (wurf != null) return;
+        useGUILayout = false; // die Spritzer auf der Brille rechnen ihre Orte selbst: spart je Bild einen OnGUI-Durchgang
         wurf = new Erdwurf(T.Sicht, relief == null ? null : (x, z) => T.Sicht(x, z) + relief.Hoehe(x, z));
         var spiel = FindAnyObjectByType<Motocross>();
         rad = spiel ? spiel.rad : null;
@@ -419,11 +420,46 @@ public class Dreck : MonoBehaviour
         folie = FOLIE_DAUER;
         Folien++;
     }
+    static Texture2D rahmen;
+    /// Innerhalb dieser Grenzen ist das Rahmenbild ganz durchsichtig (Anteile des Bildes: Rand links und rechts, oben, unten). Gezeichnet werden nur die vier Streifen außen herum, ein Fünftel der Fläche
+    const float RAND_SEITE = .054f, RAND_OBEN = .054f, RAND_UNTEN = .056f;
+    /// Dunkler, weicher Schaumstoff: runde Ecken, oben kaum zu sehen, unten nur eine Leiste von gut einem Hundertstel der Höhe mit der Kerbe für die Nase. Mehr verdeckt Arme und Lenker
+    static Texture2D Rahmen()
+    {
+        const int B = 384, H = 216;
+        var farben = new Color32[B * H];
+        for (int j = 0; j < H; j++)
+            for (int i = 0; i < B; i++)
+            {
+                float x = Mathf.Abs((i + .5f) / B * 2 - 1), y = (j + .5f) / H * 2 - 1; // y = −1 unten
+                float rund = Mathf.Pow(Mathf.Pow(x / 1.03f, 8) + Mathf.Pow(Mathf.Abs(y) / 1.03f, 8), .125f);
+                float ecke = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.945f, 1.07f, rund));
+                float unten = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.955f, -.995f, y - .025f * Mathf.Exp(-x * x / .02f)));
+                float korn = .97f + .03f * Mathf.PerlinNoise(i * .9f, j * .9f);
+                farben[j * B + i] = new Color32(9, 9, 10, (byte)(255 * .9f * korn * (1 - (1 - ecke) * (1 - unten))));
+            }
+        var t = new Texture2D(B, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        t.SetPixels32(farben);
+        t.Apply(false, true);
+        return t;
+    }
     void OnGUI()
     {
         if (!ego || visier <= 0 || !tropfen || Event.current.type != EventType.Repaint) return;
         GUI.depth = 10;
         var alt = GUI.color;
+        // Rahmen der Brille, hinter der Anzeige: gibt dem Blick Halt
+        if (Einstellungen.Brille.An)
+        {
+            if (!rahmen) rahmen = Rahmen();
+            GUI.color = new Color(1, 1, 1, Mathf.Clamp01(visier / .3f));
+            float b = Screen.width, h = Screen.height, seite = Mathf.Ceil(b * RAND_SEITE), oben = Mathf.Ceil(h * RAND_OBEN), unten = Mathf.Ceil(h * RAND_UNTEN);
+            void Streifen(float x, float y, float breit, float hoch) => GUI.DrawTextureWithTexCoords(new Rect(x, y, breit, hoch), rahmen, new Rect(x / b, 1 - (y + hoch) / h, breit / b, hoch / h));
+            Streifen(0, 0, b, oben);
+            Streifen(0, h - unten, b, unten);
+            Streifen(0, oben, seite, h - oben - unten);
+            Streifen(b - seite, oben, seite, h - oben - unten);
+        }
         foreach (var f in flecken)
         {
             if (f.zeit <= 0) continue;

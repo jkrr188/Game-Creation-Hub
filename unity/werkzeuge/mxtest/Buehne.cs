@@ -100,6 +100,7 @@ public static class Buehne
             Gui(EventType.MouseUp);
         }
         schrift.Clear();
+        Malbuch.Beginne();
         Gui(EventType.Repaint);
     }
     static void Gui(EventType art) { Event.current.type = art; Ruf("OnGUI"); }
@@ -183,6 +184,8 @@ public class RennKlang
     public float laut, sturm, regler;
     public int ampel, los, ziel, klicks;
     public void Klick(bool gedrueckt) => klicks++;
+    public int einbauten;
+    public void Einbau(Mx.Blick wo) => einbauten++;
     public static RennKlang Baue(Transform t) => new();
     public void Ampel() => ampel++;
     public void Los() => los++;
@@ -207,7 +210,8 @@ namespace Mx
         public bool ego;
         public float wackel;
         public Kameramann(Camera k, Motorrad r, Strecke T, MotorradWerte w, Transform t) { }
-        public void Springe(Lage l, float yaw) { }
+        public int spruenge;
+        public void Springe(Lage l, float yaw) => spruenge++;
         public void Zeige(Lage l, float dt, bool sofort) { }
         public void BlickZurueck(Lage l, float t) { }
         public void Menue(Lage l, float dt) { }
@@ -235,16 +239,6 @@ namespace Mx
         public GeistFahrer(Motorrad r, Material m) { }
         public void Zeige(Geist g, float t, float dt, Vector3 auge) { if (g.Da && !g.Vorbei(t)) g.Bei(t); }
         public void Weg() { }
-    }
-    public class StreckenBild
-    {
-        public bool Da => true;
-        public float Laenge => 2000;
-        public int Spruenge => 12;
-        public static StreckenBild Setze(Strecke T) => new();
-        public static StreckenBild Hol(string id) => new();
-        public void Zeichne(Rect r, Color c) { }
-        public void Fahrer(Rect r, float x, float z, float g, Color c) { }
     }
 }
 /// Schalter zum Messen (echt in MotocrossAbschalten.cs): ohne Bild gibt es nichts wegzulassen
