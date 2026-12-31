@@ -34,10 +34,16 @@ hand=ecken(hand,uv3)
 # ---------------- Netz Ärmel ----------------
 S=A['p']; nt,na=S.shape[:2]; tm=A['t']; LANG=float(A['lang']); elle=float(A['elle'])
 q=tm*LANG; eng=1-st(.035,.11,q)*(.13+.13*st(elle-.04,elle+.10,q)); S=A['mitte'][:,None]+(S-A['mitte'][:,None])*eng[:,None,None]; RAD=A['radius'].mean(1)*eng; print('Radius Unterarm, Ellbogen, Oberarm',np.interp([.12,elle,LANG-.05],q,RAD).round(3)) # schmal geschnitten wie ein Renntrikot
-NT,NA=66,36
+NT,NA=84,36
+STRECK=2.2 # Fahrer.cs zieht den Oberarm bis unter den Bildrand (AERMEL_LANG): Falten, Nähte und Aufdruck sind dort im Bild um so viel gestaucht
+def echt(s): return np.where(s>elle,elle+(s-elle)*STRECK,s) # Länge am Arm, wie sie im Spiel zu sehen ist
 S3=np.concatenate([S,S,S],1)
-def aermel(t,a): # t 0…1, a −π…π → Ort (kubisch aus dem Tuch)
-    y=np.clip(t,0,1)*(nt-1); x=(a+np.pi)/(2*np.pi)*na+na; return np.stack([map_coordinates(S3[...,k],[y,x],order=3,mode='nearest') for k in range(3)],-1)
+def wurf(s,a):
+    """Große Falten im Umriss (Meter): am Ellbogen gestaucht, innen stärker als außen, am Oberarm schräge Züge, am Unterarm flach"""
+    f=s.shape; s=s.ravel(); a=a.ravel(); v=echt(s); q=np.stack([np.cos(a)*.055,0*a,np.sin(a)*.055],1); innen=.5-.5*np.cos(a); be=np.exp(-((v-elle)/.085)**2)
+    d=.0085*be*(.45+.55*innen)*falten(v,q,.046,.16,.30,31)+.0062*st(elle+.02,elle+.10,v)*falten(v,q,.072,.20,.65,37)+.0028*st(.07,.13,s)*st(elle,elle-.06,s)*falten(s,q,.040,.14,-.40,41); return d.reshape(f)
+def aermel(t,a): # t 0…1, a −π…π → Ort (kubisch aus dem Tuch, dazu die Falten)
+    y=np.clip(t,0,1)*(nt-1); x=(a+np.pi)/(2*np.pi)*na+na; p=np.stack([map_coordinates(S3[...,k],[y,x],order=3,mode='nearest') for k in range(3)],-1); m=np.stack([np.interp(t,np.linspace(0,1,nt),A['mitte'][:,k]) for k in range(3)],-1); r=p-m; return p+r/np.linalg.norm(r,axis=-1,keepdims=True)*wurf(np.clip(t,0,1)*LANG,a)[...,None]
 tt=np.linspace(0,1,NT); aa=np.linspace(-np.pi,np.pi,NA+1); T,AA=np.meshgrid(tt,aa,indexing='ij'); sp=aermel(T,AA); du=np.gradient(sp,axis=0); dv=np.gradient(sp,axis=1); dv[:,0]=dv[:,-1]=(dv[:,0]+dv[:,-1])/2; sn=np.cross(du,dv); sn/=np.linalg.norm(sn,axis=-1,keepdims=True)
 if ((sp-sp.mean(1,keepdims=True))*sn).sum()<0: sn=-sn; vz=-1
 else: vz=1
@@ -79,43 +85,53 @@ def tief_(b,g): return map_coordinates(b,[np.clip(TQ[g]*(NT-1),0,NT-1),(AQ[g]+np
 g_=(halb,halb); n0=np.stack([tief_(sn[...,k],g_) for k in range(3)],-1); NH*=np.sign((NH*n0).sum(-1,keepdims=True)); n0/=np.linalg.norm(n0,axis=-1,keepdims=True); T0=gx-n0*(gx*n0).sum(-1,keepdims=True); T0/=np.maximum(1e-12,np.linalg.norm(T0,axis=-1,keepdims=True)); B0=gy-n0*(gy*n0).sum(-1,keepdims=True)-T0*(gy*T0).sum(-1,keepdims=True); B0/=np.maximum(1e-12,np.linalg.norm(B0,axis=-1,keepdims=True)); GROB=np.nan_to_num(np.stack([(NH*T0).sum(-1),(NH*B0).sum(-1),(NH*n0).sum(-1)],-1)); GROB[GROB[...,2]<.05]=[0,0,1]; GROB=gross(GROB); SO=gross(tief_(so,g_))
 kr=np.zeros_like(PH[...,0]); lp=gaussian_filter(PH,(10,10,0)); kr=((PH-lp)*NH).sum(-1); KR=gross(kr)
 qf=np.stack([np.cos(AQ)*.055,np.zeros_like(AQ),np.sin(AQ)*.055],-1)
+PFEIL=(.030,.150) # dunkler Pfeil am Oberarm: Beginn und Länge über dem Ellbogen in Metern
+FADEN=.42 # Deckung der hellen Nahtstiche
 def aermel_malen(schnitt):
-    f=tmm.shape; C=np.zeros(f+(3,)); Hh=np.zeros(f); G=np.full(f,.11); a_=lambda d,b=.0003:st(-b,b,d); HA,AK,HE,DU=[np.array(x,float) for x in([1,0,0],[0,1,0],[0,0,1],[0,0,0])]
+    f=tmm.shape; sv=echt(tmm); DK=np.ones(f); C=np.zeros(f+(3,)); Hh=np.zeros(f); G=np.full(f,.11); a_=lambda d,b=.0003:st(-b,b,d); HA,AK,HE,DU=[np.array(x,float) for x in([1,0,0],[0,1,0],[0,0,1],[0,0,0])]
     def leg(c,a): C[:]=C*(1-a[...,None])+c*a[...,None]
     leg(HA,np.ones(f)); bk=.034; oben=np.cos(AQ); s=tmm
     if schnitt==0:
-        # dasselbe Trikot wie außen (farbe.py): Unterarm dunkel mit Schriftzug, Streifen am Oberarm, darüber die Hauptfarbe. Dort zählt tl von der Schulter, hier s vom Bund
-        k=elle+.282-.232+.028*oben; leg(DU,a_(k-s)); leg(AK,a_(.009-np.abs(s-k-.010))); leg(HE,a_(.006-np.abs(s-k-.035))); leg(DU,a_((np.abs(AQ)-1.8)*.05))
-        t=druck(schrift('VOLLGAS',200),s,bogen,elle+.282-.405,.0,.080)*np.clip(.55+2.2*(rausch(np.stack([s,bogen,0*s],-1).reshape(-1,3)+3,.009,3).reshape(f)-.36),.25,1); leg(HE,t); Hh+=.00012*t
+        # dasselbe Trikot wie außen (farbe.py): Unterarm dunkel mit Schriftzug, der dunkle Stoff läuft als Pfeil den Oberarm hinauf, darüber die Hauptfarbe
+        k=elle+PFEIL[0]+PFEIL[1]*(1-np.abs(AQ)/1.9); zu=sv-k; leg(DU,a_(-zu)); quer_=zu*.62 # quer_ = Abstand senkrecht zur schrägen Kante
+        kx,ky=sv/.0105,bogen/.0105; kx=kx+.5*(np.floor(ky)%2); punkt=np.hypot(kx%1-.5,ky%1-.5)*.0105; leg(DU,a_(.0045*np.clip(1-(quer_-.026)/.075,0,1)-punkt,.0004)*(quer_>.026)) # Rasterpunkte lösen die Kante auf
+        leg(AK,a_(.0065-np.abs(quer_-.0085))); leg(HE,a_(.0022-np.abs(quer_-.0205))); leg(DU,a_((np.abs(AQ)-1.8)*.05))
+        t=druck(schrift('VOLLGAS',200),s,bogen,elle-.128,.0,.088)*np.clip(.70+2.2*(rausch(np.stack([s,bogen,0*s],-1).reshape(-1,3)+3,.009,3).reshape(f)-.36),.45,1); leg(HE,t); Hh+=.00012*t
+        t=druck(schrift('HOLESHOT',200),sv,bogen,elle+.385,.0,.200)*np.clip(.70+2.2*(rausch(np.stack([sv,bogen,0*s],-1).reshape(-1,3)+3,.011,3).reshape(f)-.36),.45,1); leg(HE,t); Hh+=.00012*t
     elif schnitt==1:
-        for o,b,c in((.215,.040,HE),(.215,.022,AK),(.350,.032,DU),(.500,.060,DU)): leg(c,a_(b/2-np.abs(s-(elle+.282-o))))
+        for b,c in((.028,HE),(.0155,AK),(.0022,HE)): leg(c,a_(b-np.abs(bogen))) # Streifen den Arm entlang wie in den Achtzigern
+        leg(DU,a_(bk+.028-s)); leg(DU,a_((np.abs(AQ)-2.1)*.05))
     else:
         z=lambda v,p_,b:a_(b/2-np.abs((v+p_/2)%p_-p_/2)); 
-        for v in(s,bogen): leg(DU,z(v,.052,.021)*.52)
-        for v in(s-.026,bogen-.026): leg(HE,z(v,.052,.0022)*.8)
-        for v in(s-.013,bogen-.013): leg(AK,z(v,.052,.0016)*.45)
+        for v in(sv,bogen): leg(DU,z(v,.052,.021)*.52)
+        for v in(sv-.026,bogen-.026): leg(HE,z(v,.052,.0022)*.8)
+        for v in(sv-.013,bogen-.013): leg(AK,z(v,.052,.0016)*.45)
     leg(DU if schnitt!=2 else HA,a_(bk-s)); 
     if schnitt==0: leg(AK,a_(.0016-np.abs(s-bk+.004)))
     # Bündchen gerippt, Doppelnähte, Kappnaht unten
     b=st(bk+.001,bk-.001,s); Hh+=b*(.0010*np.cos(AQ*58)+.0006); 
     def naht(d):
-        Hh[:]-=.0009*np.exp(-(d/.0011)**2); 
-        for o in(.0032,-.0032): Hh[:]+=.00035*np.exp(-((d-o)/.0005)**2)*(np.sin((s+bogen)*2*np.pi/.0030)>-.35)
+        Hh[:]-=.0011*np.exp(-(d/.0012)**2); DK[:]*=1-.55*np.exp(-(d/.0014)**2)
+        for o in(.0032,-.0032): x=np.exp(-((d-o)/.0005)**2)*(np.sin((sv+bogen)*2*np.pi/.0034)>-.35); Hh[:]+=.00035*x; leg(HE,x*FADEN*(1-b))
     naht(s-bk-.004); naht((np.abs(AQ)-2.35)*.055)
-    if schnitt==0: naht(s-k)
+    if schnitt==0: naht(quer_)
+    if schnitt==1: naht(np.abs(bogen)-.0305)
+    # Ellbogenbesatz: abgesteppte Fläche aus Ripstop, darüber und darunter wirft der Stoff Falten
+    mx_,my_=np.abs(sv-elle-.005)-.070,np.abs(bogen)-.047; r_=.022; pe=-(np.hypot(np.maximum(mx_+r_,0),np.maximum(my_+r_,0))+np.minimum(np.maximum(mx_,my_)+r_,0)-r_); innen_=st(-.0005,.0015,pe); naht(pe)
+    git=np.maximum(np.cos(sv*2*np.pi/.0062),np.cos(bogen*2*np.pi/.0062)); Hh+=innen_*(.0007+.00030*st(.90,1,git)); DK*=1-.16*innen_*st(.90,1,git); leg(HE,innen_*.045); G+=.05*innen_
     # Mikrofasernetz: versetzte Poren, dazu feine Maschenreihen. Auf dem Aufdruck geschlossen
-    pore=lambda d:np.maximum(np.cos(s*np.pi*2/d)*np.cos(bogen*np.pi*2/(d*1.05)),0)**2; netz_=pore(.0036)*(1-b); Hh-=.00022*netz_; PO=st(.30,.85,netz_)
+    pore=lambda d:np.maximum(np.cos(sv*np.pi*2/d)*np.cos(bogen*np.pi*2/(d*1.05)),0)**2; netz_=pore(.0036)*(1-b)*(1-(innen_)); Hh-=.00022*netz_; PO=st(.30,.85,netz_)
     Hh+=.00006*np.sin(bogen*2*np.pi/.0011)*(1-b)
     # feine Falten zwischen den großen: vor dem Bündchen, in der Armbeuge
-    be=np.exp(-((s-elle)/.085)**2)*(.35+.65*(oben<.2)); bu=st(.13,.05,s)*(1-b); q3=qf.reshape(-1,3); sr=s.ravel(); Hh+=(1-b)*((.0024*be+.0007)*falten(sr,q3,.020,.10,.35,2).reshape(f)+(.0026*bu)*falten(sr,q3,.014,.08,-.25,7).reshape(f)); 
+    be=np.exp(-((sv-elle)/.12)**2)*(.55+.45*st(.5,-.3,oben)); hoch_=st(elle+.03,elle+.12,sv); bu=st(.13,.05,s)*(1-b); q3=qf.reshape(-1,3); sr=sv.ravel(); Hh+=(1-b)*((.0026*be+.0007)*falten(sr,q3,.024,.10,.35,2).reshape(f)+.0024*hoch_*falten(sr,q3,.036,.15,.70,4).reshape(f)+(.0026*bu)*falten(s.ravel(),q3,.014,.08,-.25,7).reshape(f)); 
     P_=np.stack([s,bogen,0*s],-1).reshape(-1,3); fein=rausch(P_,.0045,2).reshape(f)-.5; Hh+=.00030*fein
-    schatten=np.clip(-KR/.0024,-.5,1)*.80+np.clip(-Hh/.0020,-.3,1)*.34+.75*np.clip(1-SO*1.2,0,1); w1=rausch(P_+5,.055,4).reshape(f); w2=rausch(P_+9,.0035,2).reshape(f)
+    schatten=np.clip(-KR/.0024,-.5,1)*.80+np.clip(-Hh/.0020,-.3,1)*.46+.75*np.clip(1-SO*1.2,0,1); w1=rausch(P_+5,.055,4).reshape(f); w2=rausch(P_+9,.0035,2).reshape(f)
     # Staub sitzt am Unterarm und auf den Faltenkämmen, darüber Erdspritzer von 2 bis 9 mm, zum Bund hin dichter
-    zone=st(.42,.06,s); staub=np.clip((w1-.40)*1.6,0,1)*(.20+.42*zone)*(1.15-.4*oben)*(.6+.8*w2)+.20*np.clip(KR/.0025,0,1)*(.5+w2)
+    zone=st(.42,.06,s); staub=np.clip((w1-.40)*1.6,0,1)*(.20+.42*zone)*(1.15-.4*oben)*(.6+.8*w2)+.09*np.clip(KR/.0025,0,1)*(.5+w2)
     for weit,saat,an in((.0085,3.,.08),(.0170,8.,.11),(.0300,5.,.06)):
         q=np.stack([s,bogen,0*s],-1)/weit+saat; z=np.floor(q).astype(int); zf=lambda k:_V[(z[...,0]*7+k)%48,(z[...,1]*3+k*5)%48,(k*11)%48]; d=np.hypot(q[...,0]-z[...,0]-.3-.4*zf(1),(q[...,1]-z[...,1]-.3-.4*zf(2)))+.35*(w2-.5)*.5; gr=.10+.20*zf(4)**2
         staub=np.maximum(staub,(zf(5)<an*(.5+1.6*zone))*st(gr,gr*.6,d)*(.6+.35*zf(6)))
-    S_=np.clip(1-schatten,.25,1.12)*(1-.30*PO)*.5; AA_=np.minimum(S_,.5); AA_=np.where(staub>.03,.5+.5*np.clip(staub,0,.9)*np.clip(S_*2,.45,1),AA_); G-=.06*np.clip(staub*2,0,1); return C,Hh,G,np.clip(AA_,0,1)
+    S_=np.clip(1-schatten,.25,1.12)*(1-.30*PO)*DK*.5; AA_=np.minimum(S_,.5); AA_=np.where(staub>.03,.5+.5*np.clip(staub,0,.9)*np.clip(S_*2,.45,1),AA_); G-=.06*np.clip(staub*2,0,1); return C,Hh,G,np.clip(AA_,0,1)
 def ablage(leer_=0,kan=4): return np.full((K,K,kan),leer_,np.float32)
 def sichern(a,n,g=K,**k):
     im=Image.fromarray((np.clip(a[::-1],0,1)*255+.5).astype(np.uint8)); im=im if g==K else im.resize((g,g),Image.LANCZOS); im.save(AUS+n,**k)

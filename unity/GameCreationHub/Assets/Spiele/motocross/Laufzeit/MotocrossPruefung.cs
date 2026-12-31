@@ -20,6 +20,7 @@ public partial class Motocross
     {
         if (T.frei && Arg("-linie") is { Length: > 0 }) // Meter ab dem Anfang der Linie
             return new() { new() { name = "ego", s = 95, fov = -1 }, new() { name = "verfolger", s = 95 }, new() { name = "boden", s = 95, fov = -2 }, new() { name = "seite", s = 95, fov = 45, ab = new(3.2f, 1.1f, 2.6f) } };
+        if (Hat("-stuerze")) return Sturzblicke();
         // Namen der Sprünge gelten nur für eine Strecke, Rollen für alle (siehe Streckenplan)
         float Bei(string rolle, float m) => T.Rolle(rolle).s + m;
         float kurve = T.pts.First(p => p.k != 0).s;
@@ -44,6 +45,25 @@ public partial class Motocross
         Neu("whip", Bei("tisch", 44), 46, new(5.5f, .4f, 6.5f));
         Neu("boden", Bei("gross", -22), -2);
         return o;
+    }
+
+    /// „-fotos ordner -stuerze“: jede Sturzart nach 24, 60, 110 und 200 Schritten, dazu aus der Ego-Sicht. Name: sturz-Grund-Schritte
+    List<Blick> Sturzblicke()
+    {
+        var o = new List<Blick>();
+        float s = T.Rolle("tisch").s - 30;
+        foreach (string grund in new[] { "wackeln", "front", "hart", "überschlag" })
+        {
+            foreach (int n in new[] { 24, 60, 110, 200 }) o.Add(new Blick { name = $"sturz-{grund}-{n}", s = s, fov = 50, ab = new(4.6f, 1.7f, 3.2f) });
+            foreach (int n in new[] { 40, 160 }) o.Add(new Blick { name = $"sturz-{grund}-{n}-ego", s = s, fov = -1 });
+        }
+        return o;
+    }
+    /// Der Grund und wie viele Schritte das Foto danach kommt
+    static (string grund, int schritte) Sturzfoto(string name)
+    {
+        var t = name.Split('-');
+        return t[0] != "sturz" ? (null, 0) : t.Length < 3 ? ("schief", 32) : (t[1], int.Parse(t[2]));
     }
 
     /// Abstand der Kamera so verschieben, dass kein Baum vor dem Motorrad steht
@@ -108,12 +128,14 @@ public partial class Motocross
             if (linie) v.s += b.s;
             while (bis < 7200 && (linie ? b.s : b.prog) < v.s) { b.Schritt(bot.Denk()); bis++; }
             NeuFuerBild();
+            var fall = Sturzfoto(v.name);
+            if (Hat("-stuerze")) bis += fall.schritte;
             for (int i = 0; i < bis; i++)
             {
                 eingriff = i > bis - 80 ? Kunststueck(v.name) : null;
                 Rechne();
-                if (v.name == "sturz" && i == bis - 32) b.Stuerzen("schief");
-                if (i <= bis - BILDER)
+                if (fall.grund != null && i == bis - fall.schritte) b.Stuerzen(fall.grund);
+                if (i <= bis - Mathf.Max(BILDER, fall.schritte + 10))
                 {
                     bild = nun;
                     if (i <= bis - 200) continue;

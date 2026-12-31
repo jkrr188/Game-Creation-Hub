@@ -60,6 +60,7 @@ def falten(t,q,w,lang,schraeg,saat):
 NAHT_STARK=.45 # Deckung des Fadens
 SOHLE=.105 # Höhe des Knöchels über der Sohle in Metern
 NUMMER_Y,NUMMER_HOCH=1.243,.190 # Rückennummer in Metern: Mitte und Höhe, frei unter dem Kragen
+def grau(c,anteile): c=np.array(c); return np.array([0,0,c.mean()*.30]) if anteile else c # im Muster sind die drei Zahlen Haupt/Akzent/hell, ein Lederbraun würde dort fleckig bunt
 def male(nummer='7',blau=None,ocker=None,schnitt=0,anteile=False):
     """schnitt 0 = Rennen, 1 = Retro, 2 = Karo. anteile: statt Farben die Anteile Hauptfarbe/Akzent/hell (Rest dunkel) für Laufzeit/Kleidung.cs"""
     HELL,DUNKEL,GRAU=[globals()[k] for k in('HELL','DUNKEL','GRAU')]
@@ -90,13 +91,14 @@ def male(nummer='7',blau=None,ocker=None,schnitt=0,anteile=False):
     a=druck(v7,x,y,0,NUMMER_Y,.150 if len(nummer)==1 else .215,NUMMER_HOCH); rand=druck(np.asarray(Image.fromarray((v7*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(21))).astype(np.float32)/255,x,y,0,NUMMER_Y,.150 if len(nummer)==1 else .215,NUMMER_HOCH); leg(hint,RAND,rand); leg(hint,ZAHL,a); H[hint]+=.00035*a[hint]
     a=druck(wort,x,y,0,1.418,.17); leg(hint,HELL,a); a=druck(wort,-x,y,0,1.225,.205); leg(vorn,ZAHL,a); H[vorn]+=.00025*a[vorn]; a=druck(wort2,-x,y,.0,1.187,.095); leg(vorn,OCKER,a)
     # Ärmel: außen Streifen, unten dunkles Netz, Unterarm abgesetzt
-    ow=np.where(arm,np.abs(w),9); leg(arm,DUNKEL,st(1.75,1.85,ow)); leg(arm,DUNKEL,st(-.003,.003,tl-.232+.028*np.cos(w))); leg(arm,OCKER,(np.abs(tl-.222+.028*np.cos(w))<.009)*1.); leg(arm,HELL,(np.abs(tl-.197+.028*np.cos(w))<.006)*1.)
+    ow=np.where(arm,np.abs(w),9); leg(arm,DUNKEL,st(1.75,1.85,ow)); pf=(.262-.095*(1-np.abs(w)/1.9)-tl)*.75; leg(arm,DUNKEL,st(.0015,-.0015,pf)); leg(arm,OCKER,(np.abs(pf-.0085)<.0065)*1.); leg(arm,HELL,(np.abs(pf-.0210)<.0026)*1.) # dunkler Pfeil den Oberarm hinauf, gleich in ego_bau.py
     a=druck(wort2,tl,quer[:,0],.400,0,.125)*(np.cos(w)>.1)*np.clip(.75+2.2*(rausch(mm+3,.009,3)-.36),.55,1); leg(arm,HELL,a); leg(arm,OCKER,(np.abs(tl-.512)<.0022)*1.); naht(arm,(ow-1.8)*.05); leg(arm,DUNKEL,st(.515,.520,tl)); H[arm&(tl>.518)]+=.0006*np.sin(w[arm&(tl>.518)]*60)
     if schnitt:
         C[m]=BLAU; rings=np.where(arm,quer[:,0]*0+tl,y); um=np.where(arm,w*.055,np.arctan2(x,z-.0)*.16)
         if schnitt==1:
             for mitte_,b,c in((1.300,.062,HELL),(1.300,.034,OCKER),(1.205,.014,HELL),(1.090,.030,DUNKEL)): leg(r,c,(np.abs(y-mitte_)<b)*1.)
-            for mitte_,b,c in((.215,.020,HELL),(.215,.011,OCKER),(.350,.016,DUNKEL),(.500,.030,DUNKEL)): leg(arm,c,(np.abs(tl-mitte_)<b)*1.)
+            for b,c in((.028,HELL),(.0155,OCKER),(.0026,HELL)): leg(arm,c,(np.abs(um)<b)*1.) # Streifen den Arm entlang
+            leg(arm,DUNKEL,st(.488,.491,tl))
             a=druck(v7,x,y,0,NUMMER_Y,.15,NUMMER_HOCH); rd=druck(np.asarray(Image.fromarray((v7*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(21))).astype(np.float32)/255,x,y,0,NUMMER_Y,.15,NUMMER_HOCH); leg(hint,HELL,rd); leg(hint,DUNKEL,a)
         else:
             band=lambda v,p_,b:(np.abs((v+p_/2)%p_-p_/2)<b/2)*1.
@@ -120,24 +122,26 @@ def male(nummer='7',blau=None,ocker=None,schnitt=0,anteile=False):
     knick=m&(y>.565)&(y<.635)&(np.abs(w)<1.15); C[knick]=DUNKEL*1.1; H[knick]+=.0011*(st(-.55,.2,np.cos((y-.600)*2*np.pi/.0235))*st(1.15,.95,np.abs(w)))[knick] # drei flache Stege über dem Knie
     zz=z-hz; feld=m&(aus>.0)&(y>.60)&(y<.985); kante=np.minimum(np.minimum(.056-zz,zz+.052),np.minimum(y-.625-.55*(.056-zz)*.5,.975-y)); leg(m,BLAU,feld*(kante>0)); leg(m,OCKER,feld*((kante>0)&(kante<.0065))); leg(m,HELL,feld*((kante>.0105)&(kante<.0135))); naht(feld,kante,False)
     a=druck(wort2,s*((.98-y)-.19)+.19,(w-1.35)*.085*-1.,.19,0,.215)*feld; leg(m,ZAHL,a); H[m]+=.0003*a[m] # auf beiden Beinen aufrecht: rechts läuft sie nach unten, links nach oben
-    # Vorderseite des Oberschenkels: Das sieht der Fahrer selbst. Lüftungsfeld mit Löchern, farbige Paspel, Abnäher über dem Knie
+    # Vorderseite des Oberschenkels: Das sieht der Fahrer selbst. Helleres Feld aus Stretch (kein gemaltes Lochmuster: es verzerrt sich hier zu Flecken, das Gewebe macht die Detailkarte), farbige Paspel, Abnäher über dem Knie
     vo=m&(y>.60)&(y<.95); sp=np.abs(w)-np.interp(y,[.60,.70,.95],[.62,.50,.42]); dq=sp*.085; pas=np.abs(dq)<.0032; leg(m,BLAU,vo*pas); H[vo&pas]+=.0011; naht(vo,dq-.0075,False); naht(vo,dq+.0075,False)
-    netz_=vo&(dq<-.014)&(y>.690)&(y<.880); lo=netz_&(np.sin(w*.085*2*np.pi/.0058)*np.sin(y*2*np.pi/.0058)>.30); TON[lo]*=.42; H[lo]-=.0007; leg(m,GRAU,netz_*(.0 if anteile else .35)); C[netz_&~lo]+=np.array([0,0,.035]) if anteile else 0
+    netz_=vo&(dq<-.014)&(y>.690)&(y<.880); leg(m,GRAU,netz_*(.0 if anteile else .35)); C[netz_]+=np.array([0,0,.035]) if anteile else 0
     for hoch_ in(.682,.888): naht(m&(dq<-.0075),y-hoch_,True)
     win=m&(dq<-.010); wy=y-.648-.30*np.abs(w*.085); leg(m,BLAU,win*(np.abs(wy)<.0075)); leg(m,HELL,win*(np.abs(wy-.0125)<.0021)) # Winkel über dem Knie
-    # Knieschutz: drei harte Platten mit tiefen Fugen, Kante hell abgegriffen
-    knie=m&(zz>.020)&(y>.36)&(y<.560); leg(knie,DUNKEL*1.6); kk=np.minimum(zz-.020,np.minimum(y-.36,.56-y)); leg(m,BLAU,knie*(kk>0)*(kk<.010)); innen_=st(.013,.016,kk)*knie; steg=np.minimum(np.abs(y-.430),np.abs(y-.492)); pl=innen_*st(.0022,.0050,steg)
-    H[m]+=(.0034*pl)[m]; G[m]+=.24*pl[m]; leg(m,np.array([0,0,.075]) if anteile else DUNKEL*2.1,pl); fu=knie*(kk>.010)*(1-pl); TON[m]*=(1-.68*fu)[m]; ka_=innen_*np.exp(-((steg-.0062)/.0013)**2)+knie*np.exp(-((kk-.0175)/.0013)**2)*(steg>.005); leg(m,HELL,np.clip(ka_,0,1)*.22*(.4+1.2*rausch(mm,.012,2)))
-    rip=pl*(steg>.011)*(np.abs(w)<.50)*(np.sin(y*2*np.pi/.0085)>.55); H[m]-=(.0010*rip)[m]; TON[m]*=(1-.35*rip)[m]
-    naht(knie,kk-.012,False)
-    inn=m&(w<-1.0)&(y<.60)&(y>.3); leg(inn,np.array([.115,.095,.080])); G[inn]=.42; H[inn]+=.0007*(rausch(mm,.004,2)[inn]-.5); naht(m&(np.abs(x)<.4),np.where(np.abs(np.abs(w)-np.pi/2)<.6,(np.abs(w)-np.pi/2)*.07,1)); naht(m&(z<0),np.abs(x)-.0); naht(m&(z<0),y-.905-.03*np.cos(x*14))
+    # Knieschutz: gerundeter Schild unter dem Stoff, abgesteppter Umriss, vier Wülste. Matt, sonst brennt er in der Sonne aus
+    kx,ky=np.abs(w)*.078-.062,np.abs(y-.468)-.092; r_=.036; kk=-(np.hypot(np.maximum(kx+r_,0),np.maximum(ky+r_,0))+np.minimum(np.maximum(kx,ky)+r_,0)-r_); kk=np.where(m&(zz>-.02),kk,-1.); knie=m&(kk>0); steg=np.abs((y-.468+.022)%.044-.022+.10*np.abs(w)**2*.078)
+    leg(m,BLAU,knie*(np.abs(kk-.0030)<.0022)); innen_=st(.0085,.0125,kk); wulst=innen_*st(.0012,.0085,steg); H[m]+=(.0016*st(.0,.004,kk)+.0030*wulst)[m]; G[m]+=.07*wulst[m]; leg(m,np.array([0,0,.022]) if anteile else DUNKEL*1.55,wulst); TON[m]*=(1-.55*innen_*(1-st(.0,.0040,steg)))[m]*(1-.55*np.exp(-((kk-.0085)/.0016)**2))[m]
+    naht(knie,kk-.0085,False)
+    # Falten der Hose: über dem Knie gestaucht, in der Kniekehle eng, am Oberschenkel lange schräge Züge
+    q_=np.stack([aus[m],0*aus[m],zz[m]],1); um_=.35+.65*st(.018,-.004,kk[m]); hf=(.0036*np.exp(-((y[m]-.600)/.040)**2)*falten(y[m],q_,.024,.12,.25,3)+.0040*np.exp(-((y[m]-.47)/.07)**2)*st(.0,-.03,zz[m])*falten(y[m],q_,.024,.10,.20,9)+.0034*st(.64,.72,y[m])*falten(y[m],q_,.048,.17,.60,6))*um_
+    H[m]+=hf; TON[m]*=1-.34*np.clip(-hf/.0014,-.25,1)
+    inn=m&(w<-1.0)&(y<.60)&(y>.3); leg(inn,grau([.060,.054,.050],anteile)); G[inn]=.30; H[inn]+=.0007*(rausch(mm,.004,2)[inn]-.5); naht(m&(np.abs(x)<.4),np.where(np.abs(np.abs(w)-np.pi/2)<.6,(np.abs(w)-np.pi/2)*.07,1)); naht(m&(z<0),np.abs(x)-.0); naht(m&(z<0),y-.905-.03*np.cos(x*14))
     S[m]=(.07+.36*st(.72,.38,y)+.20*st(0,-.08,z-hz))[m]
     # ---- Hals ----
     m=teil==NAMEN.index('hals'); C[m]=.035; G[m]=.2
     # ---- Handschuh ----
     m=teil==NAMEN.index('handschuh'); hf=np.linalg.inv(R['Hand rechts']); g=mm@hf[:3,:3].T+hf[:3,3]; ng=np.zeros((n,3)); hx,hy,hz_=g.T; C[m]=DUNKEL*1.15; G[m]=.16; ob=m&(hy>.012); 
     # Handinnenseite Leder: nach der Ruhelage der flachen Hand
-    mitte=np.interp(hz_,[-.09,-.03,.02,.06,.11],[.030,.020,.020,.012,.0]); pal=m&(hy<mitte-.004); leg(pal,np.array([.055,.055,.062])); G[pal]=.42; H[pal]+=.0006*(rausch(mm,.0035,2)[pal]-.5); naht(m,(hy-mitte+.004),False)
+    mitte=np.interp(hz_,[-.09,-.03,.02,.06,.11],[.030,.020,.020,.012,.0]); pal=m&(hy<mitte-.004); leg(pal,grau([.055,.055,.062],anteile)); G[pal]=.42; H[pal]+=.0006*(rausch(mm,.0035,2)[pal]-.5); naht(m,(hy-mitte+.004),False)
     fi=m&(hz_>.028)&(hy>mitte); leg(fi,DUNKEL); 
     for i,(mx_,f) in enumerate(((-.030,'2'),(-.002,'3'),(.019,'4'),(.040,'5'))):
         P1,P2,P3=[(hf@R[f'F{f}{k} rechts'])[:3,3] for k in'123']; 
@@ -154,15 +158,16 @@ def male(nummer='7',blau=None,ocker=None,schnitt=0,anteile=False):
     cu=m&(hz_<-.085); leg(cu,DUNKEL); G[cu]=.3; H[cu]+=.0007*np.sin(hz_[cu]*2*np.pi/.0052); la=m&(np.abs(hz_+.098)<.0105)&(hy>-.002); leg(la,DUNKEL*1.5); H[la]+=.0014; a=m&(np.abs(hz_+.098)<.007)&(hx>-.006)&(hx<.020)&(hy>.01); leg(a,OCKER); S[m]=.16+.18*pal[m]
     # ---- Stiefel ----
     m=teil==NAMEN.index('stiefel'); fx,fy,fz=mm.T; fs=fy+SOHLE # fy zählt ab dem Knöchel, fs ab der Sohle
-    F={'leder':(HELL*[.74,.72,.68],.30,0),'schale':(BLAU,.48,0),'wade':(DUNKEL,.5,0),'gummi':(np.array([.05,.05,.055]),.28,0),'kappe':(np.array([0,0,.07]) if anteile else DUNKEL*1.7,.40,0),'sohle':(np.array([.045,.045,.048]),.25,0),'riemen':(DUNKEL,.5,0),'schnalle':(np.array([.62,.63,.65]),.70,1),'bund':(np.array([.06,.06,.065]),.2,0)}
+    F={'leder':(HELL*[.74,.72,.68],.30,0),'schale':(BLAU,.48,0),'wade':(DUNKEL,.5,0),'gummi':(grau([.05,.05,.055],anteile),.28,0),'kappe':(np.array([0,0,.07]) if anteile else DUNKEL*1.7,.40,0),'sohle':(grau([.045,.045,.048],anteile),.22,0),'riemen':(DUNKEL,.5,0),'schnalle':(np.array([.62,.63,.65]),.70,1),'bund':(grau([.06,.06,.065],anteile),.2,0)}
     for k,(c,gl,me) in F.items(): q=m&(hid=='stiefel_'+k); C[q]=c; G[q]=gl; M[q]=me
     le=m&(hid=='stiefel_leder'); H[le]+=.0005*(rausch(mm,.003,2)[le]-.5); band=le&(np.abs(fy-.300)<.009); C[band]=OCKER; a=druck(schrift('MXM',200),fz*np.sign(fx+1e-6),fy,-.012,.262,.05); leg(le&(np.abs(fx)>.03),DUNKEL,a)
     a=druck(schrift('KICK',200),fy,fx,.215,0,.13); leg(m&(hid=='stiefel_schale')&(fz>.02),ZAHL,a); schramme=(rausch(mm*[1,1,.25],.006,3)>.66)&m&~le; C[schramme]=C[schramme]*.92+.022; G[schramme]-=.10
     # Schuh: Rippen auf der Zehenkappe, dunkler Rahmen über der Sohle, Knickfalten auf dem Spann, eingetrocknete Erde vom letzten Lauf
     ka=m&(hid=='stiefel_kappe'); H[ka]+=.0009*st(-.2,.5,np.sin(fz[ka]*2*np.pi/.011)); rahm=le&(fs<.046); leg(rahm,DUNKEL*1.4); spann=le&(fz>.0)&(fs<.20)&(fs>.05); kn=np.sin((fz-fy*.7)*2*np.pi/.017+2.5*rausch(mm,.03,2)); H[spann]-=.0011*st(.45,1,kn[spann]); C[spann]*=(1-.30*st(.45,1,kn[spann]))[:,None]; TON[spann]*=1-.30*st(.45,1,kn[spann])
     hinten=le&(fz<-.035)&(fy>.05); leg(hinten,DUNKEL*1.5,st(-.035,-.041,fz)) # Fersenteil: von hinten kein weißer Block
-    w_=rausch(mm+4,.035,4); alt_=np.clip(st(.095,.010,fs)*.42+(w_-.62)*.6,0,.32)*(m&(hid!='stiefel_schnalle'))*np.where(hid=='stiefel_schale',.45,1.); globals().__setitem__('ALT',alt_); C[:]=C if anteile else C*(1-alt_[:,None])+STAUB*(.72+.5*rausch(mm,.008,2)[:,None])*alt_[:,None]; G[:]=G*(1-alt_)+.08*alt_
-    S[m]=(.10+.58*st(.17,.015,fs))[m]; fuge_=m&(hao<.62); TON[fuge_]*=.72; ke=m&np.isin(hid,['stiefel_schale','stiefel_wade','stiefel_kappe']); G[ke]+=.08
+    unt=m&(nn[:,1]<-.45)&(fs<.045); so_=(m&(hid=='stiefel_sohle'))|unt; C[unt]=F['sohle'][0]; G[unt]=.22; M[unt]=0; quer_s=np.abs((fz+.30*np.abs(fx-fx[so_].mean()))%.0150-.0075); rille=np.maximum(st(.0020,.0010,quer_s),st(.0035,.0022,np.abs(fx-fx[so_].mean()))); H[unt]-=.0032*rille[unt]; hn[unt]=nn[unt]; TON[unt]*=(1-.62*rille)[unt]; kant=so_&~unt; ri=np.abs((fs-.004)%.0090-.0045); TON[kant]*=(1-.45*st(.0012,.0004,ri))[kant]; H[kant]-=.0012*st(.0012,.0004,ri)[kant]
+    w_=rausch(mm+4,.035,4); alt_=np.clip(st(.095,.010,fs)*.42+(w_-.62)*.6,0,.32)*(m&(hid!='stiefel_schnalle'))*np.where(hid=='stiefel_schale',.45,1.)*np.where(so_,.35+.65*np.where(unt,rille,0),1.); globals().__setitem__('ALT',alt_); C[:]=C if anteile else C*(1-alt_[:,None])+STAUB*(.72+.5*rausch(mm,.008,2)[:,None])*alt_[:,None]; G[:]=G*(1-alt_)+.08*alt_
+    S[m]=(.10+.58*st(.17,.015,fs))[m]; S[so_]=(.34+.40*np.where(unt,rille,0))[so_]; fuge_=m&(hao<.62); TON[fuge_]*=.72; ke=m&np.isin(hid,['stiefel_schale','stiefel_wade','stiefel_kappe']); G[ke]+=.08
     m=teil==NAMEN.index('stuetze'); C[m]=DUNKEL*1.2; G[m]=.42; r_k=np.sqrt((x/.128)**2+((z-.004)/.130)**2); re=(r_k-1)*.129; wk=np.arctan2(x,z); breit_=.026+.010*np.cos(2*wk)**2; tr=m&(np.abs(re-breit_+.0095)<.0020); leg(tr,OCKER); fu=m&(np.abs(np.abs(np.abs(wk)-1.57)-.80)<.030); TON[fu]*=.35; H[fu]-=.002; S[m]=.10 # flacher Kragen: farbige Linie am Außenrand, vier Fugen zwischen den Platten
     globals().__setitem__('TON',TON); C[:]=C if anteile else C*TON[:,None]
     global UNTERARM; UNTERARM=st(.24,.42,tl)*arm

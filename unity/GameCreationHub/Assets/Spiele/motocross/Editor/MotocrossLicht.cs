@@ -30,6 +30,7 @@ public static class MotocrossLicht
         public float ausgleich;                  // Himmel: Schein um die Sonne sanfter, dafür die dunkle Seite heller, 0 = wie im Foto
         public float gold;                       // Himmel: färbt Horizont und Wolken zur Sonne hin golden, 0 = wie im Foto
         public float dunstschatten = 1;          // so dunkel ist der Schatten im Dunst. Unter 1: Neben der Kamera steht keine harte Kante zwischen Licht und Schatten in der Luft
+        public float dunsthimmel = .6f, dunstweich = .5f;         // Himmelslicht in der nahen Luft, Unschärfe durch den Dunst
         public float buendel = .72f, streuung = 1.1f;             // Dunst: wie eng er das Sonnenlicht nach vorn wirft (größer = greller Hof um die Sonne), wie hell
         public bool film;                        // Filmkurve (ACES): tiefes Schwarz, helle Stellen laufen weich aus statt weiß auszureißen. Aus: neutrale Kurve
         public bool lichter;                     // Blick zur Sonne: holt alles über Weiß (bis zum Dreißigfachen) in einen sichtbaren Verlauf zurück, darunter bleibt das Bild gleich
@@ -49,18 +50,21 @@ public static class MotocrossLicht
         schatten = 210, stufen = new(11, 34, 90), wolken = .55f,
     };
     /// Goldene Stunde im Tagebau: tiefe Sonne quer zu den langen Geraden, Wolkenbänke, die zur Sonne hin golden werden, lange Schatten.
+    /// dunst: leicht blau, zur Sonne hin färbt ihn der goldene Himmel warm. streuung halb so hoch wie zuvor, sonst lag im Gegenlicht ein heller Schleier schon auf den ersten 100 m.
     /// Unter 18 Grad läge mehr als ein Zehntel der Bahn im Schatten der Wände. himmelsblick: Der Himmel behält neben dem dunklen Boden seine Farbe. tiefen: Blau in den Schatten auf 90 % (linear), dort lag es über Grün
     static readonly Ort GRUBE = new()
     {
         himmel = "rep:nachmittag_wolken", gold = 1, hoch = 19, richtung = 290, lux = 54000, blau = 9500, sonne = new(1, .79f, .52f), boden = new(.30f, .13f, .07f),
-        himmelsblick = .78f, tiefen = new(1, 1, .955f), sicht = 7500, dunst = new(1, .97f, .92f), strahlen = 0, hell = new(10.1f, 14.2f), korrektur = .95f, waerme = 3, farbstich = -5, kontrast = 26, saettigung = -10, ausgleich = .15f, lichter = true,
+        himmelsblick = .78f, tiefen = new(1, 1, .955f), sicht = 6200, dunst = new(.90f, .97f, 1.10f), strahlen = 0, hell = new(10.1f, 14.2f), korrektur = .9f, waerme = 3, farbstich = -5, kontrast = 26, saettigung = -10, ausgleich = .15f, lichter = true, aufhellung = 1.15f, buendel = .64f, streuung = .55f, dunsthimmel = .45f,
         schatten = 200, stufen = new(11, 34, 90), wolken = .45f,
     };
-    /// Klarer Morgen im Bergwald: Die Sonne kommt schräg durch die Stämme, der Frühdunst zeigt ihre Bahnen
+    /// Klarer Morgen im Bergwald: Die Sonne kommt schräg durch die Stämme, der Frühdunst zeigt ihre Bahnen.
+    /// Der Schleier vor nahen Bäumen war Sonnenlicht in der Luft, das auch im Schatten zu 40 % stehen blieb (dunstschatten .6). Jetzt bleiben 8 %: Die Luft im Schatten ist klar, die Bahnen
+    /// heben sich fast wie vorher ab (streuung × dunstschatten .29 statt .36), und die Staffelung in der Tiefe macht allein die Sichtweite
     static readonly Ort WALD = new()
     {
         himmel = "rep:abend_schleier", hoch = 27, richtung = 135, lux = 46000, blau = 6800, sonne = new(1, .87f, .68f), boden = new(.07f, .07f, .04f),
-        himmelsblick = .8f, glanz = 1, sicht = 490, dunsthoehe = 260, dunst = new(1, 1, 1), hell = new(8.6f, 13.5f), korrektur = 1, waerme = 0, kontrast = 6, saettigung = -10, ausgleich = .25f, sonnenglanz = false, film = true, lichter = true, buendel = .57f, streuung = .60f, dunstschatten = .6f,
+        himmelsblick = .68f, glanz = 1.1f, sicht = 490, dunsthoehe = 260, dunst = new(.95f, .99f, 1.04f), hell = new(8.6f, 13.5f), korrektur = .8f, waerme = 0, kontrast = 9, saettigung = -10, ausgleich = .25f, sonnenglanz = false, film = true, lichter = true, buendel = .57f, streuung = .32f, dunstschatten = .92f, dunsthimmel = .35f, dunstweich = .3f,
         schatten = 110, stufen = new(10, 28, 60), wolken = 0, spiegel = true,
     };
     /// Früher Nachmittag am Berg: warme Sonne, Quellwolken, deren Schatten über die Hänge ziehen.
@@ -199,7 +203,7 @@ public static class MotocrossLicht
         }
         var h = Hol<HDRISky>(); h.upperHemisphereLuxValue.Override(1);
         // Luft: Der Dunst nimmt fern die Farbe des Himmels genau dahinter an, so stehen die Bergketten gestaffelt davor
-        var f = Hol<Fog>(); f.maxFogDistance.Override(6500); f.mipFogMaxMip.Override(.75f); f.mipFogFar.Override(1600); f.anisotropy.Override(l.buendel); f.depthExtent.Override(l.sicht < 1000 ? 80 : 96); f.globalLightProbeDimmer.Override(.6f);
+        var f = Hol<Fog>(); f.maxFogDistance.Override(6500); f.mipFogMaxMip.Override(.75f); f.mipFogFar.Override(1600); f.anisotropy.Override(l.buendel); f.depthExtent.Override(l.sicht < 1000 ? 80 : 96); f.globalLightProbeDimmer.Override(l.dunsthimmel); f.multipleScatteringIntensity.Override(l.dunstweich);
         // Vier Stufen: die erste nur für die Rillen vor dem Rad (rund 1 cm je Bildpunkt), die letzte grob für die Baumschatten in der Ferne
         var s = Hol<HDShadowSettings>(); s.maxShadowDistance.Override(l.schatten); s.cascadeShadowSplitCount.Override(4); s.cascadeShadowSplit0.Override(l.stufen.x / l.schatten); s.cascadeShadowSplit1.Override(l.stufen.y / l.schatten); s.cascadeShadowSplit2.Override(l.stufen.z / l.schatten);
         s.cascadeShadowBorder0.Override(.12f); s.cascadeShadowBorder1.Override(.12f); s.cascadeShadowBorder2.Override(.15f); s.cascadeShadowBorder3.Override(.25f);

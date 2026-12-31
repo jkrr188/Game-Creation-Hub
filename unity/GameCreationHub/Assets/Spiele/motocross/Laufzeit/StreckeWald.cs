@@ -14,23 +14,23 @@ public partial class Streckenplan
         frei = true, breite = 3.6f, bank = .5f, auslauf = 13, richtung = 90, lagerSeite = 1, lagerBei = 20, kern = new Waldkern(),
         teile = new[]
         {
-            G(Tor(), S("Wurzelsprung", 42, 11, 1.4f, 2.2f, true)).Breit(5.4f),
-            K('L', 90, 18).Breit(4.8f).Wall(1.15f),
+            G(Tor(), S("Wurzelsprung", 32, 11, 1.3f, 1.8f, true)).Breit(5.4f).Aus(35),
+            K('L', 90, 21).Breit(4.8f).Wall(1.2f),
             // Himmelsleiter
-            G(S("Hochstand", 18, 10, 1.6f, 2.8f, true), S("Baumwipfel", 12, 12, 2.1f, 2.8f, true)).Hoch(9).Breit(4.2f),
+            G(S("Hochstand", 18, 10, 1.6f, 2.8f, true), S("Baumwipfel", 12, 12, 2.1f, 2.8f, true)).Hoch(9).Breit(4.2f).Aus(30),
             K('L', 88, 20).Haengt(),
             G(Wellen("Kesselwellen", 9, 4, 11, .7f)).Hoch(1),
             K('L', 181, 11).Wall(1.3f),
             G(Staemme("Windwurf", 4, 3, 9)).Hoch(2),
             K('R', 95, 11).Flach(),
-            G(S("Farnhüpfer", 21, 8, 1.1f, 1.6f, true), S("Moosbuckel", 9, 7, 1f, 1.4f)).Hoch(-5).Aus(20),
+            G(S("Farnhüpfer", 19, 8, 1.1f, 1.6f, true), S("Moosbuckel", 9, 7, 1f, 1.4f)).Hoch(-5).Aus(31),
             K('R', 176, 13).Wall(1.2f),
             // Bachbett
             G(Steine("Steinfeld", 5, 30)).Hoch(-3),
             K('L', 139, 9).Flach(),
             G(Sand("Moorgrund", 6, 24, .26f)),
             K('R', 103, 22),
-            G(S("Schneise", 16, 12, 2f, 2.6f, true)).Breit(4.4f),
+            G(S("Schneise", 14, 12, 2f, 2.6f, true)).Breit(4.4f).Aus(23),
             K('L', 93, 12).Wall(1.2f).Breit(4f),
             G(Wurzeln("Wurzelteppich", 6, 28)).Hoch(-2),
             K('L', 48, 19).Haengt(),

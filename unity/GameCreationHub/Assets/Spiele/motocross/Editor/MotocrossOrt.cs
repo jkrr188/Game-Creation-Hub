@@ -102,12 +102,12 @@ public static class MotocrossOrt
             ? new[]
             {
                 L("grund", Satz("rep:lehm_rot", true), 4.6f, new(1.14f, 1.00f, .90f), .35f, 1.3f), L("rand", locker, 1.7f, MotocrossBoden.Lose("grube"), .3f, 1.6f),
-                L("bahn", Satz("rep:piste_steinig", true), 3.1f, new(1.16f, .84f, .64f), .4f, 1.1f), L("schutt", Satz("rep:hangschutt", true), 3.8f, new(1.14f, .82f, .63f), .3f, 1.5f), // „bahn“ sieht man nur neben der Strecke, auf den Lkw-Pisten
+                L("bahn", Satz("rep:piste_steinig", true), 3.1f, new(1.16f, .84f, .64f), .4f, 1.1f), L("schutt", Satz("rep:hangschutt", true), 3.8f, new(1.10f, .70f, .52f), .3f, 1.5f), // „bahn“ sieht man nur neben der Strecke, auf den Lkw-Pisten
             }
             : new[]
             {
                 L("grund", Satz("rep:waldboden", true), 3.4f, new(.72f, .86f, 1.30f), .5f, 1.5f), L("rand", locker, 1.7f, MotocrossBoden.Lose("wald"), .38f, 1.6f, .08f),
-                L("bahn", Satz("rep:schlamm_nass", true, MotocrossBoden.SCHLAMM), 1.7f, MotocrossBoden.Nass("wald"), .46f, 1.4f, .08f), L("moos", Satz("rep:moos", true), 3.1f, new(.50f, .62f, 1.15f), .35f, 1.4f),
+                L("bahn", Satz("rep:schlamm_nass", true, MotocrossBoden.SCHLAMM), 1.7f, MotocrossBoden.Nass("wald"), .46f, 1.4f, .08f), L("moos", Satz("rep:moos", true), 3.1f, new(.54f, .70f, 1.20f), .35f, 1.4f),
             };
     }
     /// Anteil der vierten Lage neben der Bahn. fein = Rauschen 0…1 für ausgefranste Ränder
@@ -240,12 +240,15 @@ public static class MotocrossOrt
     static void Kulisse(Transform welt, Strecke T, Bewuchs plan)
     {
         Bauwerkstoffe(); var e = new GameObject("Kulisse").transform; e.SetParent(welt, false); int nr = 0; float Boden(float x, float z) => T.Sicht(x, z);
+        void Schutt(string name, List<Vector4> kegel) { var (mitte, m) = MotocrossSteinbruch.Schutthalde(name + nr, kegel, nr, Boden); Stell(e, name.Trim(), m, MotocrossSteinbruch.KEGEL, mitte, Quaternion.identity); }
         foreach (var s in plan.stuecke)
         {
-            nr++; if (s.was == Ding.Halde) { Stell(e, "Halde", MotocrossSteinbruch.Kegel("Halde " + nr, s.ort, s.hoch, s.lang, nr, Boden), MotocrossSteinbruch.KEGEL, s.ort, Quaternion.identity); continue; }
+            nr++; if (s.was == Ding.Halde && s.nr >= Kulissenplan.FREI) { Schutt("Halde ", Kulissenplan.Ladungen(s)); continue; }
+            if (s.was == Ding.Halde) { Stell(e, "Halde", MotocrossSteinbruch.Kegel("Halde " + nr, s.ort, s.hoch, s.lang, nr, Boden), MotocrossSteinbruch.KEGEL, s.ort, Quaternion.identity); continue; }
             var N = new Netz(); MotocrossSteinbruch.Baue(N, s.was, s.nr, s.sockel); MotocrossWaldbau.Baue(N, s.was, s.nr, s.sockel); var (ort, vorn, hoch) = Kulissenplan.Stand(T, s); var m = N.AlsMesh($"{s.was} {nr}", out var stoffe); Stell(e, s.was.ToString(), m, stoffe, ort, Quaternion.LookRotation(vorn, hoch));
         }
-        foreach (var k in Kulissenplan.Schuttkegel(T)) { nr++; var p = new Vector3(k.x, T.Sicht(k.x, k.z), k.z); Stell(e, "Schuttkegel", MotocrossSteinbruch.Kegel("Schuttkegel " + nr, p, k.y * .8f, k.w, nr, (x, z) => Mathf.Min(T.Sicht(x, z), p.y + .6f)), MotocrossSteinbruch.KEGEL, p, Quaternion.identity); }
+        foreach (var k in Kulissenplan.Schutthalden(T)) { nr++; Schutt("Schutthalde ", k); }
+        foreach (var (ort, m) in MotocrossSteinbruch.Geroell(T)) Stell(e, "Geröll", m, new[] { "haldenstein" }, ort, Quaternion.identity);
         foreach (var l in Kulissenplan.Stege(T)) { var N = new Netz(); MotocrossWaldbau.Steg(N, l, l[0], Boden, ++nr); var m = N.AlsMesh("Steg " + nr, out var stoffe); Stell(e, "Steg", m, stoffe, l[0], Quaternion.identity); }
         foreach (var l in Kulissenplan.Band(T)) { var N = new Netz(); MotocrossWaldbau.Band(N, l, l[0], ++nr); var m = N.AlsMesh("Absperrband " + nr, out var stoffe); Stell(e, "Absperrband", m, stoffe, l[0], Quaternion.identity); }
         Debug.Log($"ORT {Strecken.Aktiv}: {plan.stuecke.Count} große Stücke, {e.childCount} Netze in der Kulisse");
@@ -255,7 +258,7 @@ public static class MotocrossOrt
         Kulisse(welt, T, plan);
         if (T.vorlage.kern is Grubenkern g)
         {
-            var w = new GameObject("Lehmwände").transform; w.SetParent(welt, false); Wand(w, T, g); MotocrossSteinbruch.Boden(welt, T); var e = new GameObject("Gerät").transform; e.SetParent(welt, false);
+            var w = new GameObject("Lehmwände").transform; w.SetParent(welt, false); Wand(w, T, g); MotocrossSteinbruch.Boden(welt, T, plan); var e = new GameObject("Gerät").transform; e.SetParent(welt, false);
             foreach (var x in Bewuchs.Geraete(T))
             {
                 var o = HubSzenenBau.Modell(x.id, "rep:" + x.id, x.ort + Vector3.down * .03f, x.yaw, x.groesse, e, false, x.teil);
@@ -272,13 +275,14 @@ public static class MotocrossOrt
         if (alle.Count == 0) return;
         var l = MotocrossBau.Leer("Pfützen", welt);
         var saum = Stoffe.Decal("pfuetze_saum", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/pfuetze_saum.png", linear: true, klemmen: true, strom: false), null, new(.17f, .125f, .09f), .46f, .62f);
-        // Trübes Wasser: Ein glatter Spiegel zeigte überall denselben hellen Himmel und war eine weiße Scheibe. Kleine Wellen holen Wald und Schatten ins Bild,
-        // die schwache Glanzfarbe hält auch flach gesehen den Himmel im Zaum (HDRP kürzt den Rand mit, sobald sie unter .02 liegt)
+        // Trübes Wasser: Ein glatter Spiegel zeigte überall denselben hellen Himmel und war eine weiße Scheibe. Kleine Wellen holen Wald und Schatten ins Bild.
+        // Flach gesehen spiegelt HDRP den Himmel auch bei Glanzfarbe null fast voll. Nur die Verdeckung in der Maske (Grün, .4) bremst das
         Stoffe.Glatt("pfuetze", "#33281c", .90f, 0, x =>
         {
             x.SetFloat("_SupportDecals", 0);
-            x.SetFloat("_MaterialID", 4); x.SetColor("_SpecularColor", new Color(.006f, .006f, .006f).gamma);
+            x.SetFloat("_MaterialID", 4); x.SetColor("_SpecularColor", new Color(.0025f, .0025f, .0025f).gamma);
             x.SetTexture("_NormalMap", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/pfuetze_wellen.png", normal: true, strom: false)); x.SetFloat("_NormalScale", .7f);
+            x.SetTexture("_MaskMap", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/pfuetze_maske.png", linear: true, strom: false));
             x.SetTextureScale("_BaseColorMap", Vector2.one / .9f);
         });
         var ecken = new List<Vector3>();

@@ -80,7 +80,7 @@ float MxBoe(float2 ort)
 }
 
 // Zeigt eine Normale vom Betrachter weg, rechnet HDRP im Gegenlicht einen Glanz, der jeden Halm weiß macht. Deshalb schaut jede ein wenig herüber
-float3 MxZugewandt(float3 normal, float3 stelleRel) { float3 schau = -normalize(stelleRel + 1e-4); return normalize(normal + schau * max(0, .32 - dot(normal, schau))); }
+float3 MxZugewandt(float3 normal, float3 stelleRel, float mind = .32) { float3 schau = -normalize(stelleRel + 1e-4); return normalize(normal + schau * max(0, mind - dot(normal, schau))); }
 
 #ifdef MX_GRAS
 // ---------- Gras ----------
@@ -120,13 +120,15 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     if (art < .5) gross *= 1 - smoothstep(.60, .88, b.b) * (flor ? smoothstep(4, 8, weg) : input.uv3.x > 8 ? 1 - smoothstep(30, 55, weg) : smoothstep(10, 16, weg));
     if (gross < .08) { input.positionOS = float3(input.uv1.x, -500, input.uv1.y); input.color = 1; return input; }
 
-    float druck = liegt ? 0 : b.a, hoch = lokal.y, biegt = liegt ? 0 : hoch * hoch / (.35 + hoch), w = zufall * 6.2832;
+    // Karten (ab 13 m) lehnen schon nach außen. Ganz platt gedrückt lagen sie im Fahrerlager als dunkle Sterne auf dem Boden: Sie geben nur wenig nach
+    bool karte = art < 2.5 && input.uv3.x > 8; if (karte) lokal.xz *= 1 - .30 * b.a;
+    float druck = liegt ? 0 : b.a * (karte ? .4 : 1), hoch = lokal.y, biegt = liegt ? 0 : hoch * hoch / (.35 + hoch), w = zufall * 6.2832;
     lokal *= gross;
     // Jedes Büschel etwas anders gebaut: hoch und schmal bis niedrig und breit. Sonst erkennt man dieselben fünf Formen wieder
     float bau = frac(zufall * 91.3 + feld * 3.7); if (!liegt) { lokal.y *= lerp(.78, 1.24, bau); lokal.xz *= lerp(1.16, .88, bau); }
     lokal.y *= 1 + .8 * wiese * smoothstep(35, 110, weg); // ferne Kuppen behalten einen zerzausten Umriss, sonst sind sie glatt wie gemalt
     // Niedergedrückt am Bahnrand: flach und wirr
-    lokal.y *= 1 - .68 * druck * (.6 + .4 * zufall2);
+    lokal.y *= 1 - .68 * druck * (art < .5 ? .15 + .70 * zufall2 : .6 + .4 * zufall2); // kurzes Gras liegt nicht überall gleich tief, sonst sieht jedes Büschel aus wie ein flacher Stern
     lokal.xz += float2(cos(w * 5), sin(w * 5)) * (biegt * druck * .75 * gross);
     // Wind
     float t = _MxWind.w, kraft = _MxWind.z * MxBoe(wurzel) * (1 + .35 * sin(t * (2.1 + zufall) + w + dot(wurzel, _MxWind.xy) * .7));
@@ -142,7 +144,8 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     // Weiches Licht: Halme schauen fast wie der Boden unter ihnen, sonst flimmert die Wiese, und ferne Hänge wären fleckig
     float3 boden = normalize(float3(MxHoehe(wurzel - float2(1, 0)) - MxHoehe(wurzel + float2(1, 0)), 2, MxHoehe(wurzel - float2(0, 1)) - MxHoehe(wurzel + float2(0, 1))));
     float3 normal = normalize(lerp(TransformObjectToWorldNormal(input.normalOS), boden, lerp(art > 7.5 ? .35 : .72, .97, saturate(ferne * 3))));
-    input.normalOS = TransformWorldToObjectNormal(MxZugewandt(normal, rel));
+    // Kurzes Gras dreht sich nur wenig herüber: Mit .32 bekam es bei tiefer Sonne im Gegenlicht gar kein Licht mehr und lag dreimal so dunkel auf dem Boden
+    input.normalOS = TransformWorldToObjectNormal(MxZugewandt(normal, rel, art < .5 ? .18 : .32));
 
     float fleck = .5 + .25 * sin(wurzel.x * .083 + 1.3 * sin(wurzel.y * .061)) + .25 * sin(wurzel.y * .117 + 1.7 * sin(wurzel.x * .047));
     float3 ton = lerp(float3(.80, .96, .72), float3(1.20, 1.08, .84), saturate(fleck * .7 + zufall2 * .3)) * (.86 + .28 * zufall);
@@ -152,7 +155,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
         // Das kurze Gras war nur .6-mal so hell wie der Boden daneben: So lag jedes Büschel als Fladen darauf. Der Fuß hat jetzt fast die Bodenfarbe, die Spitze behält ihr Grün
         ton = lerp(ton, _MxGrasTon.rgb * lerp(float3(.80, .87, .56), float3(1.06, 1.03, .70), saturate(fleck * .6 + zufall2 * .5)) / MX_MITTEL[nr], wiese * (flor ? .8 : lerp(.85, .62, saturate(hoch * gross * 4))) * lerp(.6, 1, saturate(weg / 18)) * (1 - staub));
         float oben = saturate(hoch * gross * 2.6), nahe = 1 - saturate(ferne * 2.5);
-        ton *= lerp(lerp(.68, 1.12, oben), lerp(lerp(.30, .72, wiese), 1.12 + .16 * saturate(hoch * gross * 2.6 - 1), oben), nahe); // Fuß dunkel, Spitzen hell
+        ton *= lerp(lerp(.68, 1.12, oben), lerp(lerp(.30, .72, max(wiese, art < .5 ? 1.15 * b.a : 0)), 1.12 + .16 * saturate(hoch * gross * 2.6 - 1), oben), nahe); // Fuß dunkel, Spitzen hell
     }
     input.color = float4(ton, !liegt && nr < 2 ? 1 - .5 * wiese : 0);
     return input;
@@ -174,7 +177,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
 {
     float3 fussRel = TransformObjectToWorld(float3(0, 0, 0)), rel = TransformObjectToWorld(input.positionOS);
     float2 fuss = GetAbsolutePositionWS(fussRel).xz; float zufall = MxZufall(fuss), zufall2 = frac(zufall * 91.7), hoch = max(0, rel.y - fussRel.y), t = _MxWind.w;
-    float boe = MxBoe(fuss), w = zufall * 6.2832;
+    float boe = MxBoe(fuss), w = zufall * 6.2832, unten = TransformObjectToWorldNormal(input.normalOS).y;
     // Der Stamm neigt sich ab der Mitte ein wenig: 20 m Höhe etwa 25 cm in der Böe. Büsche geben im Verhältnis mehr nach
     float neigt = _MxWind.z * hoch * hoch / (9 + hoch) * .022 * (boe + .45 * sin(t * (.9 + .3 * zufall2) + w));
     rel.xz += _MxWind.xy * neigt;
@@ -206,17 +209,19 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
 #if defined(MX_FERN) || defined(MX_KARTE)
     // Die Karte bekommt das Licht eines runden Baums: links und rechts zur Seite, in der Mitte zum Betrachter, oben zum Himmel
     float2 schau = -normalize(fussRel.xz + 1e-4), seite = (rel.xz - fussRel.xz) / (1.2 + .12 * hoch);
-    float3 rund = normalize(float3(seite * .9 + schau * .75, .9).xzy);
+    float3 rund = normalize(float3(seite * .9 + schau * .75, .62).xzy);
     input.normalOS = TransformWorldToObjectNormal(rund);
 #elif defined(_ALPHATEST_ON)
     // Zweige schauen mehr nach oben als ihr Netz: Mit der Sonne im Rücken waren Kronen sonst mintweiß, im Schatten schwarz. So bekommen alle Seiten Licht vom Himmel
-    input.normalOS = TransformWorldToObjectNormal(MxZugewandt(normalize(TransformObjectToWorldNormal(input.normalOS) + float3(0, .55 * smoothstep(1.5, 5, input.positionOS.y), 0)), rel));
+    input.normalOS = TransformWorldToObjectNormal(MxZugewandt(normalize(TransformObjectToWorldNormal(input.normalOS) + float3(0, .28 * smoothstep(1.5, 5, input.positionOS.y), 0)), rel));
 #endif
     float3 ton = lerp(float3(.82, .93, 1.02), float3(1.17, 1.05, .86), zufall) * (.78 + .42 * zufall2);
 #if defined(_ALPHATEST_ON) && !defined(MX_FERN) && !defined(MX_KARTE)
     // Innen in der Krone ist es dunkel, und kein Zweig ist so hell wie der nächste: Sonst wird der Baum in der Mitte der Entfernung eine grüne Fläche. Büsche und Kraut sind dafür zu klein
     float3 k = ort * 1.9 + zufall * 17; float zweig = sin(k.x + 1.7 * sin(k.y * 1.3)) * sin(k.z * 1.1 + 1.3 * sin(k.x * .7)) + .6 * sin(k.y * 2.7 + 2 * sin(k.z)), gross = smoothstep(2.5, 6, ort.y);
-    ton *= lerp(1, lerp(.58, 1.05, smoothstep(0, 1.9, length(ort.xz))) * (1 + .26 * zweig), gross);
+    // Dunkler Kern: Was hinter dem Stamm hängt, sieht man nur durch die Lücken, dort und unter den Ästen ist Schatten. Im Gegenlicht war die Krone sonst durch und durch gleich hell
+    float2 weit = rel.xz - fussRel.xz; float hinten = smoothstep(-.6, 1.8, dot(weit, normalize(fussRel.xz + 1e-4)));
+    ton *= lerp(1, lerp(.44, 1.05, smoothstep(0, 2.1, length(ort.xz))) * (1 + .26 * zweig) * lerp(1, .48, hinten) * lerp(.72, 1, smoothstep(-.5, .4, unten)), gross);
 #endif
     input.color = float4(_MxGrasHub.w > 0 ? ton : 1, 1);
     return input;

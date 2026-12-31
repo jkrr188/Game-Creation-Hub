@@ -52,6 +52,76 @@ public static class Erdbild
         }
         return frei * hart;
     }
+    // ---------- Offener Boden der Grube und Waldboden ----------
+    /// Dunkle Stellen unter Kronen, 0…1, auf einem Raster von b × b Punkten ab (x0, z0) mit m Metern Weite. Kommt aus den gepflanzten Bäumen selbst.
+    /// zug = Richtung des Schattens (0 im Gelände, dort wirft Unity ihn)
+    public static float[] Kronen(Bewuchs plan, float x0, float z0, float m, int b, Vector2 zug = default)
+    {
+        var o = new float[b * b];
+        foreach (var p in plan.alle)
+        {
+            if (p.art is not (Art.Fichte or Art.Busch) || p.groesse < .3f) continue;
+            float r = Mathf.Clamp((p.art == Art.Busch ? 1.5f : 3.4f) * p.groesse, 1, 5.5f), stark = p.art == Art.Busch ? .6f : .85f;
+            for (int k = 0; k < (zug.x == 0 && zug.y == 0 ? 1 : 3); k++)
+            {
+                float px = p.x + zug.x * k * r, pz = p.z + zug.y * k * r, R = r * (1 - .18f * k), s = stark * (1 - .22f * k);
+                int i0 = Mathf.Max(0, Mathf.FloorToInt((px - R - x0) / m)), i1 = Mathf.Min(b - 1, Mathf.CeilToInt((px + R - x0) / m)), j0 = Mathf.Max(0, Mathf.FloorToInt((pz - R - z0) / m)), j1 = Mathf.Min(b - 1, Mathf.CeilToInt((pz + R - z0) / m));
+                for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++)
+                {
+                    float x = x0 + (i + .5f) * m, z = z0 + (j + .5f) * m, d = Mathf.Sqrt((x - px) * (x - px) + (z - pz) * (z - pz)) / R + .5f * (Rausch(x * .6f, z * .6f) - .5f);
+                    float a = s * (1 - Weich(.25f, 1, d)); ref float q = ref o[j * b + i]; q = 1 - (1 - q) * (1 - a);
+                }
+            }
+        }
+        return o;
+    }
+    /// Was unter Bäumen auf dem Boden liegt: gruen = Inseln aus Moos und Farn, streu = helle, lose Nadelstreu in den Lücken. Unter dichten Kronen wächst wenig
+    public static (float gruen, float streu) Waldfleck(float x, float z, float krone, float fein)
+    {
+        float a = .50f * Rausch(x * .055f + 7, z * .055f + 31) + .34f * Rausch(x * .16f + 3, z * .16f) + .16f * fein, b = .55f * Rausch(x * .075f + 51, z * .075f + 9) + .29f * Rausch(x * .27f, z * .27f + 77) + .16f * fein;
+        float gruen = Weich(.47f, .60f, a - .10f * krone); return (gruen, Weich(.50f, .64f, b - .16f * krone) * (1 - gruen));
+    }
+    /// Anteile der vier Lagen neben der Bahn, zusammen 1. zweiter = Nadeln, Moos oder Schutt, platt = trockenes, platt gefahrenes Gras (nur Heide)
+    public static Vector4 Offen(Strecke T, float x, float z, int zelle, float zweiter, float platt, float krone, float fein)
+    {
+        if (T.vorlage.kern is Grubenkern g) return Grube(T, g, x, z, zelle, krone, fein);
+        var (gruen, streu) = Waldfleck(x, z, krone, fein);
+        if (T.vorlage.kern is Waldkern)
+        {
+            float moos = Mathf.Clamp01(Mathf.Max(zweiter * (1 - .5f * krone), .78f * gruen)), hell = .40f * streu * (1 - moos);
+            return new(1 - moos - hell, hell, 0, moos);
+        }
+        float wald = zweiter, lose = .50f * streu * wald, nadel = wald * (1 - .78f * gruen) - lose, rest = 1 - nadel - lose;
+        platt = Mathf.Max(0, platt - wald); float ab = platt * rest; // das platte Gras behält seinen hellen Ton: Nadeln und etwas Staub
+        return new(rest - ab, lose + .34f * ab, 0, nadel + .66f * ab);
+    }
+    /// Roter Grubenboden Ton in Ton: feuchter, dunkler Lehm in den Mulden, heller, getrockneter auf Kuppen und Kanten, dazwischen wolkige Übergänge.
+    /// Schutt liegt am Wandfuß, an Steilhängen und als Kiesfeld mit weitem, lockerem Rand; darüber Rinnen und alte Fahrspuren
+    static Vector4 Grube(Strecke T, Grubenkern g, float x, float z, int zelle, float krone, float fein)
+    {
+        float h = T.Sicht(x, z), nah = 0, weit = 0;
+        for (int k = 0; k < 8; k++) { float c = RING[k * 2], s = RING[k * 2 + 1]; nah += T.Sicht(x + 4 * c, z + 4 * s); weit += T.Sicht(x + 12 * c, z + 12 * s); }
+        float lage = (h - nah / 8) * 1.5f + (h - weit / 8) * .75f; // Meter über der Umgebung: Kuppe positiv, Mulde negativ
+        float gross = Rausch(x * .024f + 9, z * .024f + 3), mittel = Rausch(x * .085f + 40, z * .085f), wolke = .5f * gross + .34f * mittel + .16f * fein;
+        float feucht = Weich(.05f, .75f, -lage + 2.0f * (.46f - wolke)), trocken = Weich(-.15f, 1.05f, lage + 2.4f * (wolke - .50f)) * (1 - feucht);
+        float hang = Mathf.Max(Mathf.Abs(T.Sicht(x + 1, z) - T.Sicht(x - 1, z)), Mathf.Abs(T.Sicht(x, z + 1) - T.Sicht(x, z - 1))) / 2, fuss = Mathf.Clamp01(1 - Mathf.Abs(g.HinterFuss(x, z) + 3) / 7);
+        float korn = fein - .5f, stein = Mathf.Clamp01(Mathf.Max(fuss * 1.3f, (hang - .5f) * 2.5f) + korn * .9f), feld = .44f * Weich(-.55f, 1.15f, g.Abraum(x, z) + .9f * (mittel - .5f) + korn * .5f);
+        float schutt = Mathf.Max(stein, feld * (1 - .7f * feucht)), rest = 1 - schutt;
+        float spur = Mathf.Max(.36f * Muster(T, x, z, zelle, fein), .58f * Reifen(x, z, fein)) * (1 - .6f * feucht);
+        float hell = Mathf.Clamp01(Mathf.Max(.46f * trocken * (.55f + .9f * mittel), spur)), lose = (1 - hell) * Mathf.Clamp01(.13f + .62f * trocken + .6f * (wolke - .5f) - .25f * feucht) * (1 - .6f * krone);
+        return new(rest * (1 - hell - lose), rest * lose, rest * hell, schutt);
+    }
+    static readonly float[] RING = { 1, 0, .707f, .707f, 0, 1, -.707f, .707f, -1, 0, -.707f, -.707f, 0, -1, .707f, -.707f };
+    /// Alte Spuren von Ladern quer über den offenen Boden: zwei Rillen in 2 m Abstand, sie setzen immer wieder aus
+    static float Reifen(float x, float z, float fein)
+    {
+        float o = 0; for (int k = 0; k < 3; k++)
+        {
+            float N(float a, float b) => Bewuchs.Rausch(a * .0135f + 90 * k, b * .0135f + 17, 71); float n = N(x, z), dx = N(x + 1, z) - n, dz = N(x, z + 1) - n, ab = Mathf.Abs(n - .5f) / Mathf.Max(.0035f, Mathf.Sqrt(dx * dx + dz * dz));
+            o = Mathf.Max(o, (1 - Weich(.22f, .72f, Mathf.Abs(ab - 1.05f))) * Weich(.36f, .56f, Rausch(x * .035f + 60 * k, z * .035f + 29)) * (.6f + .6f * fein));
+        }
+        return Mathf.Clamp01(o);
+    }
     static float Linie(float x, float z, int k) => Rausch(x * .045f + 40 + 70 * k, z * .045f + 23);
 
     static float Rausch(float x, float z) => Bewuchs.Rausch(x, z, 1);

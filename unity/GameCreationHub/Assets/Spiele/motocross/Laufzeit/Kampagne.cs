@@ -32,7 +32,7 @@ namespace Mx
         public static readonly Stufe[] Stufen =
         {
             new() { name = "Rookie", text = "Ruhige Gegner, viel Zeit", zeit = 1.15f, punkte = .8f, front = 15.8f },
-            new() { name = "Amateur", text = "So ist es gedacht", zeit = 1, punkte = 1, front = 20.6f },
+            new() { name = "Amateur", text = "So ist es gedacht", zeit = 1, punkte = 1, front = 21.05f },
             new() { name = "Profi", text = "Schnelle Gegner, knappe Zeiten", zeit = .975f, punkte = 1.3f, front = 21.3f },
         };
 
@@ -80,7 +80,7 @@ namespace Mx
         public static int Nummer(Lauf l) => Array.IndexOf(Alle, l);
 
         /// Gute Rundenzeit je Strecke in Sekunden (Amateur): Ein geübter Spieler schafft sie im Rennen etwa jedes zweite Mal (mxtest -- spass)
-        public static float Rundenzeit(string strecke) => strecke switch { "grube" => 68, "wald" => 64, _ => 69 };
+        public static float Rundenzeit(string strecke) => strecke switch { "grube" => 70, "wald" => 65, _ => 70 };
         /// Anteil einer Runde, den man vor der Sturmfront her fährt
         public const float FRONTWEG = .62f;
 

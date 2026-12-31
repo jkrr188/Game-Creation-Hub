@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// Was auf dem Waldboden steht und liegt: Heidelbeeren, Sämlinge, Sauerklee, Steine, Pilze und dürre Äste. Reine Rechnung, Editor/MotocrossGras.cs legt daraus Netze je Feld an, die wie das Gras gezeichnet werden:
 /// kein Objekt je Pflanze, dafür gerade drei Zeichenaufrufe. Wo etwas wächst, steht in Graskarte.cs. Bild „unterwuchs“ aus unity/werkzeuge/waldstreu/unterwuchs.py
-public static class Unterwuchs
+public static partial class Unterwuchs
 {
     /// Kennung im Shader (PflanzeDaten.hlsl): welche Karte die Dichte bestimmt. 7 = Moos
     public const int MOOS = 7, BEEREN = 8, KLEINES = 9;
@@ -86,13 +86,14 @@ public static class Unterwuchs
         return o;
     }
     /// Dürrer Ast am Boden, krumm und mit abgebrochenen Seitenzweigen
-    static Form Ast(int saat)
+    static Form Ast(int saat) => Ast(saat, RINDE);
+    static Form Ast(int saat, Vector4 rinde)
     {
         var o = new Form(); var z = new Wuerfel(saat + 40); float lang = .8f + .25f * saat, dick = .012f + .005f * saat; void Rohr(Vector3 von, float w, float l, float r, int teile, int seiten, float steigt)
         {
             int ab = o.v.Count; var p = von; for (int j = 0; j <= teile; j++)
             {
-                float t = j / (float)teile, q = r * (1 - .6f * t); Vector3 quer = new(-Mathf.Sin(w), 0, Mathf.Cos(w)); for (int k = 0; k <= seiten; k++) { float a = k * 6.2832f / seiten; var n = quer * Mathf.Cos(a) + Vector3.up * Mathf.Sin(a); Punkt(o, p + n * q + Vector3.up * (r * .7f), n + Vector3.up * .3f, Uv(RINDE, k / (float)seiten, t)); }
+                float t = j / (float)teile, q = r * (1 - .6f * t); Vector3 quer = new(-Mathf.Sin(w), 0, Mathf.Cos(w)); for (int k = 0; k <= seiten; k++) { float a = k * 6.2832f / seiten; var n = quer * Mathf.Cos(a) + Vector3.up * Mathf.Sin(a); Punkt(o, p + n * q + Vector3.up * (r * .7f), n + Vector3.up * .3f, Uv(rinde, k / (float)seiten, t)); }
                 w += z.Z(-.32f, .32f); p += new Vector3(Mathf.Cos(w), steigt, Mathf.Sin(w)) * (l / teile);
             }
             for (int j = 0; j < teile; j++) for (int k = 0; k < seiten; k++) { int a = ab + j * (seiten + 1) + k; Viereck(o, a + 1, a, a + seiten + 2, a + seiten + 1); }

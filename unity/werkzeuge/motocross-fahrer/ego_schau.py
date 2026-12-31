@@ -27,11 +27,11 @@ def schnitt(oid): t=open(SPIEL+'Laufzeit/Outfits.cs').read(); b=t[t.index(f'id =
 def arme(M,oid='werk'):
     Z=np.load('fahrer_arme.npz'); B=np.array([M[str(k)]@np.linalg.inv(b) for k,b in zip(Z['rig'],Z['bind'])]); p,j,w=Z['p'],Z['j'],Z['w']; h=np.c_[p,np.ones(len(p))]; q=(np.einsum('nkij,nj->nki',B[j],h)*w[...,None]).sum(1)[:,:3]
     f=outfit(oid,f'{TEX}/fahrer_arme_{schnitt(oid)}.png',TEX+'/fahrer_arme_teile.png',f'{TEX}/arme_{oid}.png'); m=bildstoff('arme_'+oid,f,TEX+'/fahrer_arme_normal.jpg',TEX+'/fahrer_arme_maske.png'); return netz('arme',q,Z['f'],Z['uv'],m)
-GEWEBE=32 # wie in Editor/MotocrossFahrer.cs
+GEWEBE=72 # wie in Editor/MotocrossFahrer.cs
 def gewebe(m,oft):
     """Fadenmuster wie _DetailMap im Spiel"""
     if m.get('gewebe'): return
-    m['gewebe']=1; t=m.node_tree; b=t.nodes['Principled BSDF']; uv=t.nodes.new('ShaderNodeTexCoord'); k=t.nodes.new('ShaderNodeMapping'); k.inputs['Scale'].default_value=(oft,)*3; i=t.nodes.new('ShaderNodeTexImage'); i.image=bpy.data.images.load(SPIEL+'Texturen/fahrer_gewebe.png',check_existing=True); i.image.colorspace_settings.name='Non-Color'; i.image.alpha_mode='CHANNEL_PACKED'; s=t.nodes.new('ShaderNodeSeparateColor'); u=t.nodes.new('ShaderNodeBump'); u.inputs['Strength'].default_value=.6; u.inputs['Distance'].default_value=.0008
+    m['gewebe']=1; t=m.node_tree; b=t.nodes['Principled BSDF']; uv=t.nodes.new('ShaderNodeTexCoord'); k=t.nodes.new('ShaderNodeMapping'); k.inputs['Scale'].default_value=(oft,)*3; i=t.nodes.new('ShaderNodeTexImage'); i.image=bpy.data.images.load(SPIEL+'Texturen/fahrer_gewebe.png',check_existing=True); i.image.colorspace_settings.name='Non-Color'; i.image.alpha_mode='CHANNEL_PACKED'; s=t.nodes.new('ShaderNodeSeparateColor'); u=t.nodes.new('ShaderNodeBump'); u.inputs['Strength'].default_value=.3; u.inputs['Distance'].default_value=.0008
     t.links.new(uv.outputs['UV'],k.inputs[0]); t.links.new(k.outputs[0],i.inputs[0]); t.links.new(i.outputs[0],s.inputs[0]); t.links.new(s.outputs[0],u.inputs['Height']); alt=b.inputs['Normal'].links[0].from_socket; t.links.new(alt,u.inputs['Normal']); t.links.new(u.outputs[0],b.inputs['Normal'])
 def beine(M,oid): # die Beine bleiben im Spiel auch aus dem Helm sichtbar
     f=outfit(oid,f'{TEX}/fahrer_{schnitt(oid)}.png',TEX+'/fahrer_teile.png',f'{TEX}/koerper_{oid}.png'); m=bildstoff('beine_'+oid,f,TEX+'/fahrer_normal.jpg',TEX+'/fahrer_maske.png'); gewebe(m,GEWEBE); B=np.array([M[k]@BI[i] for i,k in enumerate(RIG)]); p,j,w=D['Beine_p'],D['Beine_j'],D['Beine_w']; h=np.c_[p,np.ones(len(p))]; q=(np.einsum('nkij,nj->nki',B[j],h)*w[...,None]).sum(1)[:,:3]; return netz('beine',q,D['Beine_f'],D['Beine_uv'],m)

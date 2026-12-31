@@ -37,7 +37,7 @@ public partial class Fahrwerk
     public float ducken, gewichtQuer, enge;
     /// Schlingern nach einer schlechten Landung oder einem Stamm, 0…1. Gas weg und gegenlenken fängt es, bei 1 liegt man
     public float wackeln, wackelPhase;
-    /// 0 = wegrutschen · 1 = Abwurf zur Seite · 2 = über den Lenker
+    /// 0 = wegrutschen · 1 = Abwurf zur Seite · 2 = über den Lenker · 3 = nach hinten vom Rad gefallen
     public int sturzArt;
     /// Etwas Hartes trifft die Räder: Art des Hindernisses oder „federung“ (durchgeschlagen), Stärke 0…1
     public Action<string, float> Schlag;
@@ -180,9 +180,9 @@ public partial class Fahrwerk
     {
         if (sturz > 0) return; gnade = Mathf.Abs(prog - sturzProg) < 45 ? Mathf.Min(gnade + 1, 4) : 0; sturzProg = prog; stuerze++; sturzOrte.Add((warum, s)); neig += heben; heben = 0; sturz = sturzDauer; if (boden) { vx = Mathf.Sin(yaw) * tempo; vz = Mathf.Cos(yaw) * tempo; vy = 2; }
         cSeite = Mathf.Abs(kipp) > .06f ? Mathf.Sign(kipp) : wackelSeite != 0 ? -wackelSeite : 1; bool nase = Dreh(neig - T.Neigung(x, z, yaw, -.7f, .7f)) < -.35f;
-        sturzArt = warum switch { "wackeln" or "vorderrad" => 0, "hart" or "wand" or "stamm" or "baum" or "lenker" => 2, "schief" => nase ? 2 : Mathf.Abs(Whip) > .4f ? 1 : 0, _ => 1 };
-        float weit = sturzArt == 0 ? .7f : sturzArt == 1 ? .6f : .85f, auf = sturzArt == 0 ? 1.2f : sturzArt == 1 ? 3.4f : 4.6f, seit = sturzArt == 1 ? -cSeite * 3.2f : 0; // kipp − = rechts, also fliegt er zur Gegenseite des Vorzeichens
-        fahrerOrt = new(x, y + 1.0f, z); fahrerV = new(vx * weit + Mathf.Cos(yaw) * seit, Mathf.Abs(vy) * .3f + auf, vz * weit - Mathf.Sin(yaw) * seit); fahrerRoll = 0; vx *= .55f; vz *= .55f; vy = sturzArt == 0 ? .8f : 3; sturzRoll = kipp; cpv = sturzArt == 0 ? 0 : sturzArt == 1 ? 1.5f : -4.5f; boden = false; wackeln = ducken = 0; Sturz?.Invoke(warum);
+        sturzArt = warum switch { "wackeln" or "vorderrad" => 0, "hart" or "wand" or "stamm" or "baum" or "lenker" => 2, "schief" => nase ? 2 : Mathf.Abs(Whip) > .4f ? 1 : 0, "überschlag" => 3, _ => 1 };
+        float weit = sturzArt == 0 ? .7f : sturzArt == 1 ? .6f : sturzArt == 3 ? .5f : .85f, auf = sturzArt == 0 ? 1.2f : sturzArt == 1 ? 3.4f : sturzArt == 3 ? 1.6f : 4.6f, seit = sturzArt == 1 ? -cSeite * 3.2f : 0; // kipp − = rechts, also fliegt er zur Gegenseite des Vorzeichens
+        fahrerOrt = new(x, y + 1.0f, z); fahrerV = new(vx * weit + Mathf.Cos(yaw) * seit, Mathf.Abs(vy) * .3f + auf, vz * weit - Mathf.Sin(yaw) * seit); fahrerRoll = 0; vx *= .55f; vz *= .55f; vy = sturzArt == 0 ? .8f : 3; sturzRoll = kipp; cpv = sturzArt == 0 ? 0 : sturzArt == 1 ? 1.5f : sturzArt == 3 ? 2 : -4.5f; boden = false; wackeln = ducken = 0; Sturz?.Invoke(warum);
     }
     float Bogen() { float h = Mathf.Sqrt(vx * vx + vz * vz), v2 = h * h + vy * vy; return v2 > 9 ? -B.schwerkraft * h / v2 : 0; }
     void Abheben(Steuer e)
@@ -208,13 +208,6 @@ public partial class Fahrwerk
         foreach (var f in T.teile) if (f.max > 0 && s > f.s - 22 && s < f.s + f.rampe) { float soll = Mathf.Lerp(f.v0, f.vKante, (s - f.s) / f.rampe); if (B.sprungrand > 0) soll = K(tempo, soll * (1 - B.sprungrand), soll * (1 + B.sprungrand * .5f)) / 1.01f; return K((soll * 1.01f - tempo) * 2.2f, B.sprunghilfe ? -13 : -9, 14) * Anlaufhilfe; }
         return 0;
     }
-    /// Nach einigen Sprüngen kommt die Kurve so früh, dass 1 g Bremse nicht reicht (Haarnadel nach „Rhythmus 3“: 111 auf 40 km/h in 20 m). Wer dort bremst, bekommt so viel dazu, wie fehlt: bis 7 m/s², ob Taste oder Hebel.
-    /// Auf der Geraden und in freier Wiese bleibt der echte Bremsweg
-    const float ANBREMSEN = 7;
-    float Anbremsen(int idx)
-    {
-        if (Mathf.Abs(Dreh(hd - T.pts[idx].yaw)) > .8f) return 0; float fehlt = tempo * tempo - T.ecken[idx] * T.ecken[idx]; return fehlt <= 0 ? 0 : K(fehlt * .035f, 0, ANBREMSEN) * K(brems * 1.6f, 0, 1) * Mathf.Min(1, last * 1.2f);
-    }
     bool AufRampe() { foreach (var f in T.teile) if (f.max > 0 && s > f.s - 10 && s < f.s + f.rampe) return true; return false; }
     void Landen()
     {
@@ -229,7 +222,7 @@ public partial class Fahrwerk
             float schlag = Mathf.Max(0, auf - 10.5f * B.federweg), fehler = Mathf.Max(0, kopf - .38f) * 1.1f + Mathf.Max(0, yd - .5f) * .75f + schlag * .075f; if (schlag > 0) Schlag?.Invoke("federung", K(.3f + schlag * .09f, 0, 1));
             if (fehler > .05f) fehler += AufBahn ? enge * .10f : .12f; fehler /= nachsicht * Gnade; if (fehler > 1.05f) { Stuerzen(schlag * .075f > fehler * .5f ? "hart" : "schief"); return; } if (fehler > .16f) Wackeln(.22f + fehler * .62f, Mathf.Abs(yd) > .1f ? Dreh(yaw - d) : lenk);
         }
-        aufprall = auf; boden = true; float unten = Hoch(x, z); RaederAuf(y - unten, auf, gs); y = unten; gp = gs; pv *= .4f; yv *= .5f; rutsch = Mathf.Max(.6f, yd); nachWhip = lWhip > .25f && Mathf.Abs(lenk) > .3f ? Mathf.Sign(lenk) * .3f : 0; last = 1.6f; tempo = sp; hd = h > 2 ? d : yaw; hv = sp * Mathf.Cos(gs); vy = sp * Mathf.Sin(gs); if (lT < .35f) return;
+        aufprall = auf; boden = true; float unten = Hoch(x, z); RaederAuf(y - unten, auf, gs); y = unten; gp = gs; pv *= .4f; yv *= .5f; rutsch = Mathf.Max(.6f, yd); nachWhip = lWhip > .25f && Mathf.Abs(lenk) > .3f ? Mathf.Sign(lenk) * .3f : 0; last = 1.6f; tempo = sp; hd = h > 2 ? d : yaw; hv = sp * Mathf.Cos(gs); vy = sp * Mathf.Sin(gs); if (lT < .35f) return; wumm = K(auf / 8, 0, 1);
         int daneben = 0; if (!T.frei && lT > .6f && lF is { max: > 0 } f) daneben = s < f.s + f.rampe + f.luecke - 1 ? -1 : s > f.ende - 1 && s < f.ende + 40 ? 1 : 0;
         int note = schief < .24f && auf < 7.5f && daneben == 0 ? 2 : schief < .55f && auf < 13 ? 1 : 0; tempo *= (note == 2 ? 1 : note == 1 ? .98f : kopf > .55f || auf >= 13 || daneben != 0 ? .86f : .96f) * (1 - .18f * K((yd - .35f) / .9f, 0, 1)) * (1 - Strecke.Landeverlust(auf / B.landen));
         if (leise) return; int salto = (int)((Mathf.Abs(lNick) + .9f) / (2 * Mathf.PI)); string n = lName + (salto > 0 ? lNick > 0 ? " · Backflip" : " · Frontflip" : lWhip > .45f ? $" · Whip {lWhip * Mathf.Rad2Deg:0}°" : "") + (lTrick > .3f ? " · Superman" : "");
@@ -282,7 +275,6 @@ public partial class Fahrwerk
             float schub = B.Zug(tempo, gas, gn, top, auf ? .3f : T.frei ? 1.1f : 4.5f, kraft) - motor + Traktion(e, top, kraft, nurVorn ? stopp : stopp * .68f, stoppH) - (erde.Zaeh * (.15f + .85f * Frei) + walkt) * K(tempo, -1, 1);
             if ((thr < 0 || e.lt > .04f) && tempo <= .5f && thr <= 0 && tempo > -4) { schub -= 5; umfH = umfV = tempo; } // rückwärts mit den Füßen
             if ((T.frei || B.sprunghilfe || e.sim) && auf && gas > .6f && idx >= 0) schub += Mitnehmen(idx);
-            if (stopp > 0 && auf && idx >= 0 && brems > .3f && tempo > 9) schub -= Anbremsen(idx);
             // Im Stand hält der Fuß das Motorrad: Ohne Gas rollte es am Start still rückwärts den Hang hinunter. Bis -4,3: Auch wer mit S zurückschiebt und loslässt, bleibt stehen, sonst rollte es ab 9 Grad mit 3 m/s weiter
             if (Mathf.Abs(thr) < .05f && e.lt <= .04f && !e.zurueck && tempo < .6f && tempo > -4.3f && Mathf.Abs(gn) < .45f) { tempo = Mathf.MoveTowards(tempo, 0, 3 * DT); schub = 0; }
             tempo += schub * DT; wh += (K(schub * .009f, -.07f, .09f) - wh) * Mathf.Min(1, DT * 7); if (Wheelie(e, e.zurueck && e.gewicht == 0, hinten, gn)) { Stuerzen("überschlag"); return; }

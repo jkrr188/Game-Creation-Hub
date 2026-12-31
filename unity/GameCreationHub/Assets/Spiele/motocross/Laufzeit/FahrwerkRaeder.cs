@@ -56,7 +56,7 @@ public partial class Fahrwerk
 
     void RaederNeu(float v)
     {
-        feder.Neu(); umfV = umfH = v; ladV = ladH = 1; kuppelSchwung = wuchtRuhe = blockiert = schubJetzt = beine = 0; griff = 1; querV = knall = stempel = stempelt = ueber = vornBremst = 0; schleift = false; erde = Erdreich.Neutral;
+        feder.Neu(); umfV = umfH = v; ladV = ladH = 1; kuppelSchwung = wuchtRuhe = blockiert = schubJetzt = beine = 0; griff = 1; querV = knall = wumm = stempel = stempelt = ueber = vornBremst = 0; schleift = false; erde = Erdreich.Neutral;
         zeigY = zeigNeig = float.NaN; radV = Rad(true, y, v, 0); radH = Rad(false, y, v, 0);
     }
     /// y und neig zeigen am Boden, wo die Räder wirklich stehen. Gerechnet wird auf der glatten Bahnlinie: vor dem Schritt zurückholen
@@ -294,9 +294,11 @@ public partial class Fahrwerk
         stempel = Mathf.Repeat(stempel + DT * (6.5f + tempo * .1f), 1); return STEMPELT * stempelt * Mathf.Max(0, Mathf.Sin(stempel * 2 * Mathf.PI));
     }
     /// Vibration aus dem, was die Räder wirklich tun: Jede Bremswelle ist ein eigener Stoß, das rutschende Vorderrad rattert, bevor es weg ist. In der Luft ist es still
+    /// Eine echte Landung liegt schwerer und länger in den Händen als jede Bremswelle
+    float wumm;
     void Haende()
     {
-        float feder1 = Mathf.Max(0, radV.federV) * .75f + Mathf.Max(0, radH.federV) * .25f, stoss = boden && sturz <= 0 ? Mathf.Max(K((feder1 - .35f) / 3.2f, 0, 1), stempelt * .45f * Mathf.Max(0, Mathf.Sin(stempel * 2 * Mathf.PI))) : 0; handTief = Mathf.Max(stoss, handTief * Mathf.Exp(-DT * 16));
+        float feder1 = Mathf.Max(0, radV.federV) * .75f + Mathf.Max(0, radH.federV) * .25f, stoss = boden && sturz <= 0 ? Mathf.Max(K((feder1 - .35f) / 3.8f, 0, 1), stempelt * .45f * Mathf.Max(0, Mathf.Sin(stempel * 2 * Mathf.PI))) : 0; handTief = Mathf.Max(Mathf.Min(1, stoss + .5f * wumm), handTief * Mathf.Exp(-DT * 16)); wumm *= Mathf.Exp(-DT * 7);
         float motor = (.02f + .07f * gas) * (.4f + .6f * drehzahl); if (!boden || sturz > 0) { handFein = sturz > 0 ? 0 : motor * .5f; return; }
         float v = K(Mathf.Abs(tempo) / 20, 0, 1), rutscht = K((-radV.schlupf - .12f) / .35f, 0, 1) * v; ratter = Mathf.Repeat(ratter + DT * 13, 1); if (rutscht > 0 && ratter < .5f) handTief = Mathf.Max(handTief, .2f + .35f * rutscht);
         handFein = K(motor + .32f * K((radH.schlupf - .08f) / .6f, 0, 1) + .18f * K(-radH.schlupf - .2f, 0, 1) * v + (.30f * Mathf.Abs(querV) + .07f * erde.locker) * v, 0, 1);
