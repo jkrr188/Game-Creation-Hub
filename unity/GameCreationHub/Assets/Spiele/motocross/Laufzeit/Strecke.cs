@@ -186,7 +186,7 @@ public class Strecke
 
     /// u = Meter ab dem Anfang, q = Meter neben der Mitte (nur Wurzeln und Steine sind quer ungleich)
     /// So viele Meter braucht eine Felsstufe nach oben · Startrampe: hinten hinauf bis hier, vorn hinunter ab hier (Meter ab ihrem Anfang)
-    const float STUFE = 1.0f, DECK_AUF = 6; public const float DECK_AB = 13;
+    const float STUFE = 1.0f, DECK_AUF = 6, DAMM_AUF = 2, DAMM_AUS = 7; /* Knüppeldamm: Meter bis nach oben, Meter bis zur Querneigung davor und dahinter */ public const float DECK_AB = 13;
     static float Hoehe(Hindernis f, float u, float q = 0)
     {
         if (f.art is "wellen" or "whoops") return f.h * .5f * (1 - Mathf.Cos(2 * Mathf.PI * u / f.welle));
@@ -196,7 +196,7 @@ public class Strecke
         // Felsstufe: auf einem Meter hoch, dann flach auslaufend. Bergab dasselbe rückwärts
         if (f.art == "stufen") { float x = Mathf.Repeat(u, f.welle); if (f.hinab) x = f.welle - x; return f.h * Weich(0, STUFE, x) * (1 - Weich(1.9f, f.welle, x)); }
         if (f.art == "schraeg") return f.seite * f.h * Mathf.Clamp(q / 1.5f, -1.4f, 1.4f) * Weich(0, 3, Mathf.Min(u, f.Laenge - u));
-        if (f.art == "knueppel") return f.h * Weich(0, 1, Mathf.Min(u, f.Laenge - u));
+        if (f.art == "knueppel") return f.h * Weich(0, DAMM_AUF, Mathf.Min(u, f.Laenge - u));
         if (f.art == "deck") return f.h * Weich(0, DECK_AUF, u) * (1 - Weich(DECK_AB, f.Laenge, u));
         if (f.art != "sprung") return 0;
         if (u <= f.rampe) return f.h * Mathf.Pow(Mathf.Max(0, u) / f.rampe, KRUMM); float v = u - f.rampe, zurueck = f.landeH * 1.8f;
@@ -458,7 +458,7 @@ public class Strecke
             "huegel" => Streckenplan.Wellen(name, 4, Stueck(7, 3), 7, .6f),
             "stufen" => new Hindernis { art = "stufen", name = name, n = Stueck(trail ? 4.5f : 6, 3), welle = trail ? 4.5f : 6, h = trail ? .38f : .42f, schluck = .15f },
             "schraeg" => new Hindernis { art = "schraeg", name = name, n = Stueck(1, 14), welle = 1, h = trail ? .36f : .30f, schluck = 0, seite = nr % 2 == 0 ? 1 : -1 },
-            "knueppel" => new Hindernis { art = "knueppel", name = name, n = Stueck(1, 14), welle = 1, h = .10f, schluck = 0 },
+            "knueppel" => new Hindernis { art = "knueppel", name = name, n = Stueck(1, 14), welle = 1, h = .20f, schluck = 0 },
             _ => Streckenplan.Wurzeln(name, 4, Mathf.Min(platz, 10)),
         };
         if (f == null) return null; f.s = s; f.ende = s + f.Laenge; int a = Index(s), b = Mathf.Min(Index(f.ende), l.bis - 1); f.hinab = grund[b] < grund[a]; return f;
@@ -544,6 +544,12 @@ public class Strecke
     void ParkGelaende(Parkkern kern)
     {
         int Z = linien.Length, M = pts.Length; var neig = new float[M]; for (int i = 0; i < M; i++) neig[i] = -Mathf.Clamp(pts[i].k * 20, -bank, bank); foreach (var l in linien) { Glaette(neig, l, 22); Glaette(neig, l, 16); }
+        // Ein Knüppeldamm liegt quer waagerecht: Sonst liefe die Neigung der letzten Kurve hinein, und auf einer Seite versänken die Stämme
+        foreach (var f in teile) if (f.art == "knueppel")
+        {
+            var l = LinieBei(Index(f.s)); int von = Mathf.Max(l.ab, Index(f.s - DAMM_AUS)), bis = Mathf.Min(l.bis - 1, Index(f.ende + DAMM_AUS));
+            for (int i = von; i <= bis; i++) neig[i] *= Weich(0, DAMM_AUS, Mathf.Max(f.s - i * DS, i * DS - f.ende));
+        }
         var si = pts.Select(p => Mathf.Sin(p.yaw)).ToArray(); var co = pts.Select(p => Mathf.Cos(p.yaw)).ToArray(); var hind = new Hindernis[M]; foreach (var f in teile) if (f.Laenge > 0) for (float s = f.s; s < f.ende; s += DS) hind[Index(s)] = f;
         // Die Fahrbahn ist mal breiter, mal schmaler. Nicht an Sprüngen und nicht auf den Trails
         var mehr = new float[M]; foreach (var l in linien)

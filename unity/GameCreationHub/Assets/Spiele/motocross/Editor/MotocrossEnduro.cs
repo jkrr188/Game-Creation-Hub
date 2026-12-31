@@ -15,7 +15,7 @@ public static class MotocrossEnduro
 {
     /// Alles, was der Bau aus dem Repertoire braucht. Die Kennungen stehen ganz da, damit der Hub sie vor dem Bau lädt
     public static readonly string[] BRAUCHT = { "rep:fels_trocken", "rep:fels_moos_klein" };
-    const string RINDE = "stammrinde", WURZEL = "wurzelrinde", SCHNITT = "stammschnitt", SEIL = "torseil", TUCH = "tortuch", SOCKEL = "torsockel", BLANK = "stammblank", STAHL = "traverse";
+    const string RINDE = "stammrinde", WURZEL = "wurzelrinde", SCHNITT = "stammschnitt", SEIL = "torseil", TUCH = "tortuch", SOCKEL = "torsockel", BLANK = "stammblank", TORHOLZ = "torholz", STAHL = "traverse";
     /// So viel schaut in der Fahrspur höchstens aus dem Boden (Meter)
     const float STAMM_HOCH = Relief.BRETTER, WURZEL_HOCH = .05f, STEIN_HOCH = .10f;
 
@@ -55,7 +55,7 @@ public static class MotocrossEnduro
     static void OhneAufkleber(Material m) => m.SetFloat("_SupportDecals", 0);
     static void Rindenstoffe()
     {
-        Stoffe.Lit(RINDE, MotocrossNatur.Rinde(), 1, new(.74f, .67f, .60f), 0, .62f, 1.3f, OhneAufkleber); Stoffe.Lit(WURZEL, MotocrossNatur.Rinde(), 1, new(1.25f, 1.02f, .80f), 0, .72f, .8f, OhneAufkleber);
+        Stoffe.Lit(RINDE, MotocrossNatur.Rinde(), 1, new(1.30f, 1.12f, .94f), 0, .55f, 1.3f, OhneAufkleber); Stoffe.Lit(TORHOLZ, MotocrossOrt.Satz("rep:bretter_verwittert"), 2.2f, MotocrossOrt.BALKEN, 0, .5f, 1.2f, OhneAufkleber); Stoffe.Lit(WURZEL, MotocrossNatur.Rinde(), 1, new(1.25f, 1.02f, .80f), 0, .72f, .8f, OhneAufkleber);
         // In der Spur haben die Reifen die Rinde abgefahren: helles Holz mit Rissen der Länge nach. Als Rinde sah das Stück aus wie ein Loch im Weg
         Stoffe.Lit(BLANK, MotocrossOrt.Satz("rep:bretter_verwittert"), 1, new(1.18f, .98f, .76f), 0, .55f, 1, OhneAufkleber);
         // Schnittfläche: Jahresringe, dunkler Kern, Trockenrisse
@@ -99,7 +99,7 @@ public static class MotocrossEnduro
     static void Rundholz(Netz N, Vector3 a, Vector3 b, float r0, float r1, float keim)
     {
         var p = new List<Vector3>(); var r = new List<float>(); int n = Mathf.Max(2, Mathf.CeilToInt(Vector3.Distance(a, b) / .5f)); for (int i = 0; i <= n; i++) { p.Add(Vector3.Lerp(a, b, i / (float)n)); r.Add(Mathf.Lerp(r0, r1, i / (float)n)); }
-        Rohr(N, RINDE, p, r, 14, keim, .05f, 1); var d = (b - a).normalized; Scheibe(N, a, -d, r0); Scheibe(N, b, d, r1);
+        Rohr(N, TORHOLZ, p, r, 14, keim, .05f, 1); var d = (b - a).normalized; Scheibe(N, a, -d, r0); Scheibe(N, b, d, r1);
     }
 
     // ---------- Stämme ----------

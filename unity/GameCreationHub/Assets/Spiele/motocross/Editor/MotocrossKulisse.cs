@@ -26,10 +26,42 @@ public static class MotocrossKulisse
     static void Zelt(Netz N, string stoff, Zufall z)
     {
         const float b = 2.2f, t = 2.6f, s = 3.5f; foreach (int x in new[] { -1, 1 }) foreach (int q in new[] { -1, 1 }) N.Rohr("traverse", new(x * b, -.5f, q * b), new(x * b, t, q * b), .022f);
-        for (int i = 0; i < 4; i++) { N.Push(Vector3.zero, i * 90); var nn = new Vector3(0, b, s - t).normalized; Vector3 l = new(-b - .06f, t, b + .06f), r = new(b + .06f, t, b + .06f), o = new(0, s, 0);
-            foreach (int k in new[] { 1, -1 }) { var ab = nn * (.004f * k); N.Dreieck(stoff, N.Ecke(l + ab, nn * k), N.Ecke((k > 0 ? r : o) + ab, nn * k), N.Ecke((k > 0 ? o : r) + ab, nn * k)); N.Flaeche(stoff, l + ab, l + ab + Vector3.down * .32f, r + ab + Vector3.down * .32f, r + ab, new(0, 0, k)); }
-            if (i == 2) foreach (int k in new[] { 1, -1 }) N.Flaeche(stoff, new(-b, .05f, b + .01f * k), new(-b, t, b + .01f * k), new(b, t, b + .01f * k), new(b, .05f, b + .01f * k), new(0, 0, k)); N.Pop(); } // Rückwand
+        const float R = b + .06f; float wind = N.Ecken * .013f; // jedes Zelt ein wenig anders
+        for (int i = 0; i < 4; i++)
+        {
+            N.Push(Vector3.zero, i * 90); float eigen = wind + i * 2.1f; N.Rohr("traverse", new(-b, t - .03f, b), new(b, t - .03f, b), .018f, -1, 6);
+            // Dachseite: Zwischen den Graten hängt die Plane durch, von den Ecken laufen Zugfalten zur Mitte
+            Tuch(N, stoff, 10, 6, (p, q) =>
+            {
+                float a = p * 2 - 1, breit = 1 - q, haengt = (1 - a * a) * Mathf.Sin(q * Mathf.PI) * .11f + .018f * Mathf.Sin(Mathf.Abs(a) * 11 + q * 5 + eigen) * (1 - a * a) * breit;
+                return new(a * R * breit, Mathf.Lerp(t, s, q) - haengt, R * breit - haengt * .4f);
+            });
+            // Blende: hängt lose in Wellen, unten flattert sie weiter aus
+            Tuch(N, stoff, 18, 2, (p, q) => { float a = p * 2 - 1, welle = Mathf.Sin(a * 9 + eigen) + .5f * Mathf.Sin(a * 21 + eigen * 1.7f); return new(a * R, t - q * (.30f + .025f * Mathf.Cos(a * 21 + eigen)), R + q * (.030f * welle + .02f)); });
+            // Rückwand: an den Pfosten straff, dazwischen senkrechte Falten, unten bläht sie der Wind
+            if (i == 2) Tuch(N, stoff, 26, 4, (p, q) => { float a = p * 2 - 1, los = 1 - a * a * a * a; return new(a * b, Mathf.Lerp(t, .05f, q), b + los * (.10f * Mathf.Sin(q * 2.2f) + (.012f + .035f * q) * (Mathf.Sin(a * 13 + eigen) + .5f * Mathf.Sin(a * 31 + eigen * 2)))); });
+            N.Pop();
+        }
         N.Kasten("holzbank", new(z.Z(-.6f, .6f), .74f, -1.1f), new(1.8f, .04f, .7f)); foreach (float x in new[] { -.7f, .7f }) N.Kasten("alu", new(x, .36f, -1.1f), new(.04f, .72f, .6f)); for (int i = 0; i < 3; i++) if (z.Ja(.7f)) N.Kasten(z.Aus("zelt_rot", "schwarzmetall", "zelt_weiss"), new(z.Z(-1.7f, 1.7f), .2f, z.Z(-.4f, 1.5f)), new(z.Z(.3f, .6f), .4f, z.Z(.25f, .4f)));
+    }
+    /// Stoffbahn über p, q = 0…1, von beiden Seiten zu sehen. Die Normalen folgen den Falten; ort liefert von außen gesehen links oder rechts herum dasselbe Bild
+    static void Tuch(Netz N, string stoff, int nx, int ny, System.Func<float, float, Vector3> ort)
+    {
+        const float D = .01f;
+        for (int seite = 1; seite >= -1; seite -= 2)
+        {
+            var e = new int[nx + 1, ny + 1];
+            for (int j = 0; j <= ny; j++) for (int i = 0; i <= nx; i++)
+            {
+                float p = i / (float)nx, q = Mathf.Min(j / (float)ny, .995f); var n = Vector3.Cross(ort(p + D, q) - ort(p - D, q), ort(p, q + D) - ort(p, q - D)).normalized * seite;
+                e[i, j] = N.Ecke(ort(p, q) + n * .003f, n);
+            }
+            for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++)
+            {
+                int a = e[i, j], b = e[i + 1, j], c = e[i + 1, j + 1], d = e[i, j + 1];
+                if (seite > 0) { N.Dreieck(stoff, a, b, c); N.Dreieck(stoff, a, c, d); } else { N.Dreieck(stoff, a, c, b); N.Dreieck(stoff, a, d, c); }
+            }
+        }
     }
     static void Turm(Netz N)
     {
