@@ -18,17 +18,22 @@ public static class MotocrossFuhrpark
     const float WEG = .0008f;
     /// Zusätzliche Stufen in den Netzen der nahen Fassung. Das Cockpit bleibt immer fein
     const int STUFEN = 4;
+    const string SCHATTENSTOFF = "bikeschatten";
+    /// Geparkte Bikes wechseln schon hier auf die mittlere Stufe (Meter): Am Start des Parks stehen fünf nebeneinander
+    const float GEPARKT_MITTEL = 5;
 
     /// fahrer: Helm und Kleidung färbt jetzt Laufzeit/Kleidung.cs
     public static void Baue(Motorrad r)
     {
         MotocrossBike.Material();
+        Stoffe.Glatt(SCHATTENSTOFF, "#202020", 0);
         var park = r.gameObject.AddComponent<Fuhrpark>();
         park.ids = Bikes.Alle.Select(b => b.id).ToArray();
         var stuecke = new List<Fuhrpark.Stueck>();
         var faerben = new List<Fuhrpark.Faerbe>();
         var tausche = new List<Fuhrpark.Tausch>();
         var stufen = new[] { new List<Renderer>(), new List<Renderer>(), new List<Renderer>() };
+        var schatten = new[] { new List<Renderer>(), new List<Renderer>() };
         var regeln = MotocrossBike.Tausche().ToArray();
         foreach (var g in MotocrossBike.Gruppen())
         {
@@ -38,6 +43,8 @@ public static class MotocrossFuhrpark
             var o = MotocrossBau.Ding($"{g.wo} {g.name}", eltern, MotocrossBau.Lege(g.netz), g.stoffe.Select(s => MotocrossBike.Name(s, erstes)).ToArray(), -null_);
             var x = o.GetComponent<MeshRenderer>();
             stufen[g.stufe].Add(x);
+            x.shadowCastingMode = ShadowCastingMode.Off;
+            if (g.stufe > 0) schatten[g.stufe - 1].Add(Schattennetz(o.transform, g.netz));
             if (g.bikes.Length > 0 || g.arten.Length > 0) stuecke.Add(new Fuhrpark.Stueck { o = o, bikes = g.bikes, steck = g.steck, arten = g.arten });
             bool eigen = g.stoffe.Any(MotocrossBike.Eigen);
             var andere = regeln.Where(t => g.stoffe.Contains(t.von)).ToArray();
@@ -59,12 +66,47 @@ public static class MotocrossFuhrpark
         if (r.TryGetComponent<Rivalenstoffe>(out var gegner)) MotocrossBike.Gegner(gegner);
         MotocrossSchlamm.Baue(r, park);
         var gruppe = r.gameObject.AddComponent<LODGroup>();
-        gruppe.SetLODs(new[] { new LOD(.6f, stufen[0].ToArray()), new LOD(.1f, stufen[1].ToArray()), new LOD(WEG, stufen[2].ToArray()) });
+        // Nah wirft die mittlere Fassung den Schatten, ab der mittleren Stufe die ferne
+        gruppe.SetLODs(new[]
+        {
+            new LOD(.6f, stufen[0].Concat(schatten[0]).ToArray()),
+            new LOD(.1f, stufen[1].Concat(schatten[1]).ToArray()),
+            new LOD(WEG, stufen[2].Concat(schatten[1]).ToArray()),
+        });
         gruppe.RecalculateBounds();
         Fuhrpark.Stufen(gruppe, false);
         park.Setze(Bikes.Standard.id);
         Debug.Log($"BIKES {stufen[0].Count} nahe, {stufen[1].Count} mittlere und {stufen[2].Count} ferne Baugruppen, " + string.Join(", ", Bikes.Alle.Select(b => { park.Setze(b.id); return $"{b.name} {string.Join("/", stufen.Select(Dreiecke))} Dreiecke"; })));
         park.Setze(Bikes.Standard.id);
+    }
+    /// Wirft nur Schatten: dieselbe Form ohne Bildkoordinaten und mit einem einzigen Stoff, also ein Aufruf statt bis zu vierzehn. Hängt am Bauteil und geht mit ihm an und aus.
+    /// Die mittlere Fassung liegt zu 90 % unter 5 mm neben der nahen, ein Bildpunkt der feinsten Schattenkarte ist gut 1 cm groß
+    static Renderer Schattennetz(Transform teil, Mesh form)
+    {
+        var ort = new List<Vector3>();
+        var platz = new Dictionary<Vector3, int>();
+        int Ecke(Vector3 p)
+        {
+            if (!platz.TryGetValue(p, out int i)) { platz[p] = i = ort.Count; ort.Add(p); }
+            return i;
+        }
+        var neu = form.vertices.Select(Ecke).ToArray();
+        var alt = form.triangles; // alle Stoffe hintereinander
+        var d = new List<int>(alt.Length);
+        for (int i = 0; i < alt.Length; i += 3)
+        {
+            int a = neu[alt[i]], b = neu[alt[i + 1]], c = neu[alt[i + 2]];
+            if (a != b && b != c && c != a) d.AddRange(new[] { a, b, c });
+        }
+        var m = new Mesh { name = form.name + " Schatten" };
+        if (ort.Count > 65000) m.indexFormat = IndexFormat.UInt32;
+        m.SetVertices(ort);
+        m.SetTriangles(d, 0);
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        var x = MotocrossBau.Ding(Fuhrpark.SCHATTEN, teil, MotocrossBau.Lege(m), new[] { SCHATTENSTOFF }).GetComponent<MeshRenderer>();
+        x.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+        return x;
     }
     static long Dreiecke(List<Renderer> l) => l.Where(x => x.gameObject.activeSelf).Sum(x => { var m = x.GetComponent<MeshFilter>().sharedMesh; return Enumerable.Range(0, m.subMeshCount).Sum(i => (long)m.GetIndexCount(i)) / 3; });
 
@@ -107,7 +149,7 @@ public static class MotocrossFuhrpark
         {
             var b = Bikes.Alle[i]; var p = T.Ort(T.Start - 13.5f + i * 2.1f, -T.W - 4.2f, out float yaw); float gier = yaw * Mathf.Rad2Deg + 32; /* links vor dem Startbogen, Motor und Auspuff zur Strecke */ var vorn = Quaternion.Euler(0, gier, 0) * Vector3.forward; var quer = Quaternion.Euler(0, gier, 0) * Vector3.right; float H(Vector3 q) => T.Sicht(q.x, q.z);
             float nick = Mathf.Atan2(H(p + vorn * .74f) - H(p - vorn * .74f), 1.48f) * Mathf.Rad2Deg; p.y = Mathf.Max(H(p), (H(p + vorn * .74f) + H(p - vorn * .74f)) / 2);
-            var o = Object.Instantiate(vorlage.gameObject, e); o.name = b.name; o.transform.SetPositionAndRotation(p, Quaternion.Euler(-nick, gier, 0)); var f = o.GetComponent<Fuhrpark>(); f.Setze(b.id); f.Aufbocken(true); Object.DestroyImmediate(o.GetComponentInChildren<Fahrer>(true).gameObject); if (f.qualm) Object.DestroyImmediate(f.qualm.gameObject); var weg = f.stuecke.Where(t => t.o && !t.o.activeSelf).Select(t => t.o).ToArray(); Object.DestroyImmediate(f); foreach (var x in weg) Object.DestroyImmediate(x); Aufraeumen(o.GetComponent<LODGroup>());
+            var o = Object.Instantiate(vorlage.gameObject, e); o.name = b.name; o.transform.SetPositionAndRotation(p, Quaternion.Euler(-nick, gier, 0)); var f = o.GetComponent<Fuhrpark>(); f.Setze(b.id); f.Aufbocken(true); Object.DestroyImmediate(o.GetComponentInChildren<Fahrer>(true).gameObject); if (f.qualm) Object.DestroyImmediate(f.qualm.gameObject); var weg = f.stuecke.Where(t => t.o && !t.o.activeSelf).Select(t => t.o).ToArray(); Object.DestroyImmediate(f); foreach (var x in weg) Object.DestroyImmediate(x); Aufraeumen(o.GetComponent<LODGroup>()); Fuhrpark.Stufen(o.GetComponent<LODGroup>(), false, 1, GEPARKT_MITTEL);
             Object.DestroyImmediate(o.GetComponent<Rivalenstoffe>()); Object.DestroyImmediate(o.GetComponent<Schlamm>()); Object.DestroyImmediate(o.GetComponent<Motorrad>()); o.AddComponent<Geparkt>(); reihe.Add((b.name, p, Quaternion.Euler(0, gier, 0)));
         }
     }

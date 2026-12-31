@@ -28,6 +28,7 @@ namespace Mx
                 var alle = r.sharedMaterials;
                 for (int i = 0; i < alle.Length; i++) alle[i] = stoff;
                 r.sharedMaterials = alle;
+                r.forceRenderingOff = Fuhrpark.NurSchatten(r); // ohne Schatten stünden diese Netze sichtbar im Bild
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 r.receiveShadows = false;
                 r.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;

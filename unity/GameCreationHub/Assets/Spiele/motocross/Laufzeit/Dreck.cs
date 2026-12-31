@@ -420,6 +420,8 @@ public class Dreck : MonoBehaviour
         Folien++;
     }
     static Texture2D rahmen;
+    /// Innerhalb dieser Grenzen ist das Rahmenbild ganz durchsichtig (Anteile des Bildes: Rand links und rechts, oben, unten). Gezeichnet werden nur die vier Streifen außen herum, ein Viertel der Fläche
+    const float RAND_SEITE = .054f, RAND_OBEN = .054f, RAND_UNTEN = .112f;
     /// Dunkler, weicher Schaumstoff: runde Ecken, oben kaum zu sehen, unten nur eine Leiste von gut einem Hundertstel der Höhe mit der Kerbe für die Nase. Mehr verdeckt Arme und Lenker
     static Texture2D Rahmen()
     {
@@ -450,7 +452,12 @@ public class Dreck : MonoBehaviour
         {
             if (!rahmen) rahmen = Rahmen();
             GUI.color = new Color(1, 1, 1, Mathf.Clamp01(visier / .3f));
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), rahmen);
+            float b = Screen.width, h = Screen.height, seite = Mathf.Ceil(b * RAND_SEITE), oben = Mathf.Ceil(h * RAND_OBEN), unten = Mathf.Ceil(h * RAND_UNTEN);
+            void Streifen(float x, float y, float breit, float hoch) => GUI.DrawTextureWithTexCoords(new Rect(x, y, breit, hoch), rahmen, new Rect(x / b, 1 - (y + hoch) / h, breit / b, hoch / h));
+            Streifen(0, 0, b, oben);
+            Streifen(0, h - unten, b, unten);
+            Streifen(0, oben, seite, h - oben - unten);
+            Streifen(b - seite, oben, seite, h - oben - unten);
         }
         foreach (var f in flecken)
         {

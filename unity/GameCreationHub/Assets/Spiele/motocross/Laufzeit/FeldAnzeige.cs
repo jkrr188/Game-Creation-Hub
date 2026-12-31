@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 public partial class Rivale
 {
-    internal Motorrad rad; internal Fahrer fahrer; internal Lage vor, nun, bild; internal Renderer[] teile, schilder; internal float wartet, abstand; internal bool sichtbar = true, schatten = true, schild = true; internal readonly Dreck.Spur dreckspur = new();
+    internal Motorrad rad; internal Fahrer fahrer; internal Lage vor, nun, bild; internal Renderer[] wirft, schilder; internal float wartet, abstand; internal bool sichtbar = true, schatten = true, schild = true; internal readonly Dreck.Spur dreckspur = new();
 }
 
 namespace Mx
@@ -30,7 +30,7 @@ public partial class Feld
         {
             var r = alle[i]; if (!r.rad) continue; r.bild = Lage.Zwischen(r.vor, r.nun, t); var weg = r.bild.ort - auge; r.abstand = weg.magnitude;
             bool da = !r.weg && r.abstand < WEIT; if (da != r.sichtbar) { r.sichtbar = da; r.rad.gameObject.SetActive(da); r.fahrer.gameObject.SetActive(da); } if (!da) continue;
-            bool schatten = r.abstand < (r.schatten ? SCHATTEN + 5 : SCHATTEN); if (schatten != r.schatten) { r.schatten = schatten; foreach (var x in r.teile) x.shadowCastingMode = schatten ? ShadowCastingMode.On : ShadowCastingMode.Off; }
+            bool schatten = r.abstand < (r.schatten ? SCHATTEN + 5 : SCHATTEN); if (schatten != r.schatten) { r.schatten = schatten; foreach (var x in r.wirft) Fuhrpark.Wirf(x, schatten); }
             bool schild = r.abstand < (r.schild ? SCHILD + 5 : SCHILD); if (schild != r.schild) { r.schild = schild; foreach (var x in r.schilder) x.enabled = schild; }
             r.rad.Zeige(r.bild, dt); r.wartet += dt;
             // Der Fahrer ist der teure Teil: im Bild nah jedes Mal, weiter weg jedes zweite oder vierte, hinter der Kamera kaum
@@ -62,14 +62,16 @@ public partial class Feld
         if (o.TryGetComponent<Fuhrpark>(out var park)) { park.Setze(Bikes.Standard.id, false); park.Aufbocken(false); Object.Destroy(park); }
         Fuhrpark.Stufen(o.GetComponent<LODGroup>(), true);
         if (o.TryGetComponent<Stil.Lichtbahn>(out var bahn)) bahn.Faerbe(r.farbe); // Band im Stil Neon
-        r.teile = o.GetComponentsInChildren<Renderer>(true); var satz = stoffe ? stoffe.Fuer(r.nummer) : null;
-        foreach (var x in r.teile)
+        var teile = o.GetComponentsInChildren<Renderer>(true); var wirft = new List<Renderer>(); var satz = stoffe ? stoffe.Fuer(r.nummer) : null;
+        foreach (var x in teile)
         {
-            x.shadowCastingMode = ShadowCastingMode.On; x.enabled = true; if (satz == null) continue; var m = x.sharedMaterials;
+            // Am Bike werfen nur die groben Netze (Fuhrpark.SCHATTEN), was dort ohne Schatten gebaut ist, bleibt so. Der Fahrer kann mitten in der Ego-Sicht kopiert sein, darum neu
+            bool fahrer = x.GetComponentInParent<Fahrer>(true); x.enabled = true; if (fahrer) x.shadowCastingMode = ShadowCastingMode.On; if (x.shadowCastingMode != ShadowCastingMode.Off) wirft.Add(x);
+            if (satz == null || Fuhrpark.NurSchatten(x)) continue; var m = x.sharedMaterials;
             for (int i = 0; i < m.Length; i++) { int n = System.Array.IndexOf(stoffe.alt, Stil.Schalter.Original(m[i])); if (n >= 0 && satz.neu[n]) m[i] = satz.neu[n]; } x.sharedMaterials = m;
         }
         var s = new List<Renderer>(); if (satz != null) { var eigene = o.GetComponent<Rivalenstoffe>(); Schild(s, stoffe.schildVorn, eigene.ortVorn, satz.schild); Schild(s, stoffe.schildSeite, eigene.ortSeite, satz.schild); Object.Destroy(eigene); }
-        r.schilder = s.ToArray(); Stil.Schalter.Melde(o); if (r.fahrer) Stil.Schalter.Melde(r.fahrer.gameObject); r.sichtbar = r.schatten = r.schild = true;
+        r.wirft = wirft.ToArray(); r.schilder = s.ToArray(); Stil.Schalter.Melde(o); if (r.fahrer) Stil.Schalter.Melde(r.fahrer.gameObject); r.sichtbar = r.schatten = r.schild = true;
     }
     static void Schild(List<Renderer> liste, Mesh netz, Transform ort, Material stoff)
     {
