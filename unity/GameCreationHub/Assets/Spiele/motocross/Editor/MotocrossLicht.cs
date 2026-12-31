@@ -36,6 +36,7 @@ public static class MotocrossLicht
         public Vector3 tiefen = new(.99f, 1, 1.02f); // Farbe der dunklen Stellen (1 = wie gerechnet)
         public float aufhellung = 1.25f;         // Licht im Schatten: steht für das, was der besonnte Boden ringsum zurückwirft (rechnet sonst niemand, SSGI ist aus)
         public float glanz = 1.15f;              // Spiegelung des Himmels auf Lack und Metall
+        public bool sonnenglanz = true;          // Glanz der Sonne auf Oberflächen. Aus: Nasser Boden im Gegenlicht wird nicht weiß wie Schnee (der Himmel spiegelt sich weiter)
         public bool spiegel;                     // Spiegelungen auf nassem Boden (SSR, rund 1 ms)
     }
     /// Goldener Abend: Sonne schräg von links vorn, blaue Schatten, Wolkenbänder
@@ -57,7 +58,7 @@ public static class MotocrossLicht
     static readonly Ort WALD = new()
     {
         himmel = "rep:abend_schleier", hoch = 27, richtung = 135, lux = 46000, blau = 6800, sonne = new(1, .87f, .68f), boden = new(.07f, .07f, .04f),
-        himmelsblick = .8f, glanz = 1, sicht = 490, dunsthoehe = 260, dunst = new(1, 1, 1), hell = new(8.6f, 13.5f), korrektur = 1, waerme = 0, kontrast = 6, saettigung = -10, ausgleich = .25f, film = true, lichter = true, buendel = .57f, streuung = .68f,
+        himmelsblick = .8f, glanz = 1, sicht = 490, dunsthoehe = 260, dunst = new(1, 1, 1), hell = new(8.6f, 13.5f), korrektur = 1, waerme = 0, kontrast = 6, saettigung = -10, ausgleich = .25f, sonnenglanz = false, film = true, lichter = true, buendel = .57f, streuung = .68f,
         schatten = 110, stufen = new(10, 28, 60), wolken = 0, spiegel = true,
     };
     /// Früher Nachmittag am Berg: warme Sonne, Quellwolken, deren Schatten über die Hänge ziehen.
@@ -198,7 +199,7 @@ public static class MotocrossLicht
 
         foreach (var x in welt.GetComponentsInChildren<HDAdditionalLightData>()) if (x.name == "Sonne")
         {
-            x.SetShadowResolution(SCHATTENKARTE); x.angularDiameter = .6f; x.volumetricDimmer = l.streuung; var licht = x.GetComponent<Light>(); if (l.wolken <= 0) continue;
+            x.SetShadowResolution(SCHATTENKARTE); x.angularDiameter = .6f; x.volumetricDimmer = l.streuung; x.affectSpecular = l.sonnenglanz; var licht = x.GetComponent<Light>(); if (l.wolken <= 0) continue;
             licht.cookie = Wolken(l.wolken); licht.cookieSize2D = Vector2.one * WOLKENMASS; x.gameObject.AddComponent<Wolkenzug>().groesse = WOLKENMASS;
             // Am Start scheint die Sonne: Die hellste Stelle der Schablone (Mitte) liegt dort
             var o = T.Ort(T.Start, 0, out _); x.transform.position = new(o.x, T.Sicht(o.x, o.z), o.z);

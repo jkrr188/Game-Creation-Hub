@@ -71,6 +71,7 @@ public partial class Motocross
             switch (w)
             {
                 case "schatten": Fuer<Light>(l => { var art = l.shadows; l.shadows = LightShadows.None; zurueck.Add(() => { if (l) l.shadows = art; }); }); break;
+                case "sonnenglanz": Fuer<HDAdditionalLightData>(l => { if (l.GetComponent<Light>().type == LightType.Directional) { l.affectSpecular = false; zurueck.Add(() => { if (l) l.affectSpecular = true; }); } }); break;
                 case "kontakt": Bild(FrameSettingsField.ContactShadows); break;
                 case "gi" or "ssgi": Bild(FrameSettingsField.SSGI); break;
                 case "spiegel" or "ssr": Bild(FrameSettingsField.SSR); break;
