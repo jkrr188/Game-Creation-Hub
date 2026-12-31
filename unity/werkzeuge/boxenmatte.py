@@ -63,17 +63,25 @@ for _ in range(520):
 kruemel = np.asarray(bild.filter(ImageFilter.GaussianBlur(.7))) / 255.
 erde = np.clip(np.maximum(staub * .55, np.maximum(spur * .88, kruemel)), 0, 1)
 
+# ---------- Kontaktschatten ----------
+# Das Bike steht immer gleich auf der Matte (Boxenplatz.cs), sein weicher Schatten liegt deshalb fest im Bild. Ohne ihn schien es zu schweben: Reifen .74 m vor und hinter der Mitte
+laengs, seit = X - B / METER / 2, Y - H / METER / 2
+schatten = .42 * np.exp(-(laengs / .95) ** 4 - (seit / .27) ** 2)
+for m in (-.74, .74):
+    schatten = 1 - (1 - schatten) * (1 - .55 * np.exp(-((laengs - m) / .30) ** 2 - (seit / .13) ** 2)) * (1 - .80 * np.exp(-((laengs - m) / .13) ** 2 - (seit / .065) ** 2))
+frei = 1 - schatten
+
 # ---------- Bilder ----------
 gummi = np.array([31, 32, 34.]) * (1 + .22 * (fein - .5) + .16 * (mittel - .5) + .42 * np.clip(hoch / 1.6, 0, 1) - .16)[..., None]
 abrieb = np.clip(druck * (.84 - .22 * stufe(.52, .85, mittel) - .22 * stufe(.60, .72, fein)), 0, 1)
 f = gummi * (1 - abrieb[..., None]) + np.array([176, 172, 162.]) * abrieb[..., None]
 lehm = np.array([112, 88, 66.]) * (.78 + .44 * fein)[..., None]
-f = f * (1 - erde[..., None]) + lehm * erde[..., None]
+f = (f * (1 - erde[..., None]) + lehm * erde[..., None]) * frei[..., None]
 Image.fromarray(f.clip(0, 255).astype('uint8')).save(ZIEL / 'boxenmatte_farbe.jpg', quality=93, subsampling=0)
 h = (hoch + 1.4 * kruemel + .9 * spur + .18 * fein + .25 * staub) / 1000 * METER  # in Bildpunkten
 gx, gy = (np.roll(h, 1, 1) - np.roll(h, -1, 1)) / 2, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2  # Grün zeigt nach oben (OpenGL)
 n = np.dstack([gx, gy, np.ones_like(h)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
 Image.fromarray(((n * .5 + .5) * 255).round().astype('uint8')).save(ZIEL / 'boxenmatte_normal.png', optimize=True)
-glatt = np.clip((.40 + .10 * np.clip(hoch / 1.6, 0, 1) - .12 * mittel) * (1 - erde) + .12 * erde, 0, 1)
-ao = np.clip(1 - .35 * tief * innen * (1 - feld), 0, 1)
+glatt = np.clip((.40 + .10 * np.clip(hoch / 1.6, 0, 1) - .12 * mittel) * (1 - erde) + .12 * erde, 0, 1) * (.35 + .65 * frei)
+ao = np.clip(1 - .35 * tief * innen * (1 - feld), 0, 1) * frei
 Image.fromarray((np.dstack([np.zeros_like(h), ao, np.ones_like(h) * .5, glatt]) * 255).astype('uint8')).save(ZIEL / 'boxenmatte_maske.png', optimize=True)
