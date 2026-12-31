@@ -127,7 +127,7 @@ public static class MotocrossNatur
         var z = new Zufall(saat); var c = new List<CombineInstance>(); foreach (var (teil, zahl, g) in was) { if (!t.TryGetValue(teil, out var f)) { Debug.LogError("NATUR Gras fehlt: " + teil); continue; } var m = Back(f, teil, Fuss.Ursprung, still: true); for (int i = 0; i < zahl; i++) { float w = z.Z(0, 6.28f), r = weite * Mathf.Sqrt(z.Z()); c.Add(new CombineInstance { mesh = m, transform = Matrix4x4.TRS(new(Mathf.Cos(w) * r, 0, Mathf.Sin(w) * r), Quaternion.Euler(z.Z(-9, 9), z.Z(0, 360), z.Z(-9, 9)), Vector3.one * g * z.Z(.8f, 1.2f)) }); } }
         var b = new Mesh { name = name, indexFormat = IndexFormat.UInt32 }; b.CombineMeshes(c.ToArray(), true, true); b.RecalculateBounds(); Debug.Log($"NATUR {name}: {b.triangles.Length / 3} Dreiecke, {b.bounds.size.y:0.00} m hoch"); return MotocrossBau.Lege(b);
     }
-    /// Von oben war die Wiese des Parks ein glatter grüner Teppich. Trockene und feuchte Flecken, gemähte Schläge und alte Fahrspuren (Bewuchs.Wiesenton) entstehen aus den Schichten, die schon da sind.
+    /// Von oben waren die Wiesen in Park und Heide ein glatter grüner Teppich. Trockene und feuchte Flecken, gemähte Schläge und alte Fahrspuren (Bewuchs.Wiesenton) entstehen aus den Schichten, die schon da sind.
     /// Nur gemalt, kostet im Spiel nichts
     static void Flecken(TerrainData d, Strecke T, Bewuchs plan)
     {
@@ -154,7 +154,7 @@ public static class MotocrossNatur
     /// Gras, hohes Gras am Waldrand und Löwenzahn. offen(x, z) = Anteil Wiese 0…1 (0 = Erde)
     public static void Gras(TerrainData d, Strecke T, Bewuchs plan, System.Func<float, float, float> offen)
     {
-        wiese = offen; grund = d.terrainLayers; if (T.frei) Flecken(d, T, plan); else if (T.vorlage.kern is Waldkern) Moosdecke(d, T, plan); if (MotocrossGras.Geht) return;
+        wiese = offen; grund = d.terrainLayers; if (T.frei || T.vorlage.kern is not (Waldkern or Grubenkern)) Flecken(d, T, plan); else if (T.vorlage.kern is Waldkern) Moosdecke(d, T, plan); if (MotocrossGras.Geht) return;
         MotocrossBau.Ordner(Aus); var w = Lies("gras_wiese"); var h = Lies("gras_hoch"); var l = Lies("loewenzahn", "loewenzahn_a"); foreach (var (k, v) in Lies("loewenzahn", "loewenzahn_c")) l[k] = v; const string g1 = "grass_medium_01_", g2 = "grass_medium_02_";
         DetailPrototype D(string n, Mesh m, string stoff, float min, float max) => new() { prototype = Einfach(n, m, Stoffe.Hol(stoff)), usePrototypeMesh = true, useInstancing = true, renderMode = DetailRenderMode.VertexLit, minWidth = min, maxWidth = max, minHeight = min * .85f, maxHeight = max * 1.1f, noiseSpread = .12f, healthyColor = Color.white, dryColor = Color.white, alignToGround = .8f, positionJitter = 1 };
         int A = T.frei ? 2048 : 1024; d.SetDetailScatterMode(DetailScatterMode.InstanceCountMode); d.SetDetailResolution(A, 16); d.detailPrototypes = new[]
