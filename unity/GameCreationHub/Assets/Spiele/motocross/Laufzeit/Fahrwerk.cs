@@ -181,8 +181,8 @@ public partial class Fahrwerk
         if (sturz > 0) return; gnade = Mathf.Abs(prog - sturzProg) < 45 ? Mathf.Min(gnade + 1, 4) : 0; sturzProg = prog; stuerze++; sturzOrte.Add((warum, s)); neig += heben; heben = 0; sturz = sturzDauer; if (boden) { vx = Mathf.Sin(yaw) * tempo; vz = Mathf.Cos(yaw) * tempo; vy = 2; }
         cSeite = Mathf.Abs(kipp) > .06f ? Mathf.Sign(kipp) : wackelSeite != 0 ? -wackelSeite : 1; bool nase = Dreh(neig - T.Neigung(x, z, yaw, -.7f, .7f)) < -.35f;
         sturzArt = warum switch { "wackeln" or "vorderrad" => 0, "hart" or "wand" or "stamm" or "baum" or "lenker" => 2, "schief" => nase ? 2 : Mathf.Abs(Whip) > .4f ? 1 : 0, "überschlag" => 3, _ => 1 };
-        float weit = sturzArt == 0 ? .7f : sturzArt == 1 ? .6f : sturzArt == 3 ? .5f : .85f, auf = sturzArt == 0 ? 1.2f : sturzArt == 1 ? 3.4f : sturzArt == 3 ? 1.6f : 4.6f, seit = sturzArt == 1 ? -cSeite * 3.2f : 0; // kipp − = rechts, also fliegt er zur Gegenseite des Vorzeichens
-        fahrerOrt = new(x, y + 1.0f, z); fahrerV = new(vx * weit + Mathf.Cos(yaw) * seit, Mathf.Abs(vy) * .3f + auf, vz * weit - Mathf.Sin(yaw) * seit); fahrerRoll = 0; vx *= .55f; vz *= .55f; vy = sturzArt == 0 ? .8f : 3; sturzRoll = kipp; cpv = sturzArt == 0 ? 0 : sturzArt == 1 ? 1.5f : sturzArt == 3 ? 2 : -4.5f; boden = false; wackeln = ducken = 0; Sturz?.Invoke(warum);
+        float weit = sturzArt == 0 ? .7f : sturzArt == 1 ? .6f : sturzArt == 3 ? .35f : .85f, auf = sturzArt == 0 ? 1.2f : sturzArt == 1 ? 3.4f : sturzArt == 3 ? 1.6f : 4.6f, seit = sturzArt == 1 ? -cSeite * 3.2f : sturzArt == 3 ? -cSeite * .9f : 0; // kipp − = rechts, also fliegt er zur Gegenseite des Vorzeichens
+        fahrerOrt = new(x, y + 1.0f, z); fahrerV = new(vx * weit + Mathf.Cos(yaw) * seit, Mathf.Abs(vy) * .3f + auf, vz * weit - Mathf.Sin(yaw) * seit); fahrerRoll = 0; float roll = sturzArt == 3 ? .72f : .55f; /* Überschlag: Das Motorrad schießt unter ihm weg, er rutscht hinten herunter */ vx *= roll; vz *= roll; vy = sturzArt == 0 ? .8f : 3; sturzRoll = kipp; cpv = sturzArt == 0 ? 0 : sturzArt == 1 ? 1.5f : sturzArt == 3 ? 2 : -4.5f; boden = false; wackeln = ducken = 0; Sturz?.Invoke(warum);
     }
     float Bogen() { float h = Mathf.Sqrt(vx * vx + vz * vz), v2 = h * h + vy * vy; return v2 > 9 ? -B.schwerkraft * h / v2 : 0; }
     void Abheben(Steuer e)
@@ -344,8 +344,10 @@ public partial class Fahrwerk
         sturz -= DT; var o = new Vector3(x, y, z); var v = new Vector3(vx, vy, vz);
         void Koerper(ref Vector3 p, ref Vector3 w, float hoehe, ref float kv) { w.y -= 14 * DT; p += w * DT; float h = Hoch(p.x, p.z) + hoehe; if (p.y < h) { bool hart = w.y < -2.5f; p.y = h; w.y = hart ? -w.y * .35f : 0; if (hart) { w.x *= .8f; w.z *= .8f; kv *= .45f; } } if (p.y <= h + .05f) { float r = Mathf.Exp(-DT * 2.6f); w.x *= r; w.z *= r; } }
         float leer = 0; Koerper(ref o, ref v, .18f * Mathf.Abs(Mathf.Sin(sturzRoll)), ref cpv); Koerper(ref fahrerOrt, ref fahrerV, .22f, ref leer); x = o.x; y = o.y; z = o.z; vx = v.x; vy = v.y; vz = v.z;
-        fahrerRoll += DT * 8 * K(new Vector2(fahrerV.x, fahrerV.z).magnitude / 8, 0, 1); cpv *= Mathf.Exp(-DT * 1.5f); neig = Dreh(neig + cpv * DT); if (y <= Hoch(x, z) + .35f) neig += Dreh(T.Neigung(x, z, yaw, -.7f, .7f) - neig) * Mathf.Min(1, DT * 4);
-        sturzRoll += (cSeite * 1.42f - sturzRoll) * Mathf.Min(1, DT * 4); kipp = sturzRoll; gas = 0; Getriebe(); if (sturz <= 0 || e.zuruecksetzen) { sturz = 0; if (aufstehen) Aufstehen(); else Zuruecksetzen(); }
+        fahrerRoll += DT * 8 * K(new Vector2(fahrerV.x, fahrerV.z).magnitude / 8, 0, 1); bool unten = y <= Hoch(x, z) + .35f; cpv *= Mathf.Exp(-DT * (unten ? 6 : 1.5f)); neig = Dreh(neig + cpv * DT); if (unten) neig += Dreh(T.Neigung(x, z, yaw, -.7f, .7f) - neig) * Mathf.Min(1, DT * 6);
+        // Es liegt flach auf dem Boden, auch quer am Hang oder im Anlieger. Sonst schwebte dort eine Seite
+        float hang = unten ? K(T.Neigung(x, z, yaw + Mathf.PI / 2, -.5f, .5f), -.8f, .8f) : 0;
+        sturzRoll += (cSeite * 1.42f + hang - sturzRoll) * Mathf.Min(1, DT * 4); kipp = sturzRoll; gas = 0; Getriebe(); if (sturz <= 0 || e.zuruecksetzen) { sturz = 0; if (aufstehen) Aufstehen(); else Zuruecksetzen(); }
     }
 }
 

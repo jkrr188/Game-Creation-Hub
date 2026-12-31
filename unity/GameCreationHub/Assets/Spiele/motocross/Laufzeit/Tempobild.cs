@@ -42,6 +42,7 @@ namespace Mx
         readonly Vignette rand;
         readonly ChromaticAberration saum;
         readonly DepthOfField schaerfe;
+        readonly ColorAdjustments farbe;
 
         public Tempobild(Transform wurzel)
         {
@@ -69,7 +70,16 @@ namespace Mx
             schaerfe.nearFocusEnd.Override(.6f);
             schaerfe.farFocusStart.Override(9);
             schaerfe.farFocusEnd.Override(60);
+            farbe = p.Add<ColorAdjustments>();
+            farbe.colorFilter.Override(Color.white);
             Still();
+        }
+
+        /// Kurz zu und wieder auf, 0 = ganz offen, 1 = schwarz: nach einem Sturz, wenn es ein Stück weiter vorn oder hinten weitergeht
+        public void Blende(float zu)
+        {
+            farbe.active = zu > .001f;
+            if (farbe.active) farbe.colorFilter.value = Color.Lerp(Color.white, Color.black, zu);
         }
 
         /// Fahren: effekte 0 = aus … 1. Das Motorrad bleibt scharf, weil es sich mit der Kamera bewegt
@@ -85,7 +95,7 @@ namespace Mx
         /// Menü und Garage: Das Motorrad steht nah vor der Kamera scharf, dahinter läuft alles weich aus
         public void Schau(float abstand, float tief = 34)
         {
-            rand.active = saum.active = false;
+            rand.active = saum.active = farbe.active = false;
             wisch.intensity.value = 0;
             schaerfe.active = true;
             schaerfe.farFocusStart.value = abstand + 2.2f;
@@ -93,7 +103,7 @@ namespace Mx
         }
         public void Still()
         {
-            rand.active = saum.active = schaerfe.active = false;
+            rand.active = saum.active = schaerfe.active = farbe.active = false;
             wisch.intensity.value = 0;
         }
     }

@@ -3,10 +3,10 @@ using UnityEngine;
 /// Lage des Motorrads zwischen zwei Physik-Schritten
 public struct Lage
 {
-    public Vector3 ort, fahrer; public float yaw, neig, kipp, heben, gabel, daempfer, lenk, schlupf, tempo, gas, brems, gewicht, trick, seite, whip, rueck, fahrerRoll, last; public bool luft, sturz;
+    public Vector3 ort, fahrer; public float yaw, neig, kipp, heben, gabel, daempfer, lenk, schlupf, tempo, gas, brems, gewicht, trick, seite, whip, rueck, fahrerRoll, last, sturzRest; public bool luft, sturz;
     /// Haltung des Fahrers und Schlingern, Bedeutung wie in Fahrwerk. Alles 0 = ruhige Fahrt ohne eigene Gewichtsverlagerung
     public float ducken, gewichtQuer, wackeln, wackelPhase, enge; public int sturzArt;
-    public static Lage Von(Fahrwerk b) => new() { ort = new(b.x, b.y, b.z), fahrer = b.fahrerOrt, yaw = b.yaw, neig = b.neig, kipp = b.kipp, heben = b.heben, gabel = b.gabel, daempfer = b.daempfer, lenk = b.lenk, schlupf = b.schlupf, tempo = b.tempo, gas = b.gas, brems = b.brems, gewicht = b.gewicht, trick = b.trick, seite = b.seite, whip = b.Whip, rueck = b.rueck, fahrerRoll = b.fahrerRoll, last = b.last, luft = !b.boden, sturz = b.sturz > 0, ducken = b.ducken, gewichtQuer = b.gewichtQuer, wackeln = b.wackeln, wackelPhase = b.wackelPhase, enge = b.enge, sturzArt = b.sturzArt, drehV = b.radV.drehzahl, drehH = b.radH.drehzahl, raeder = true, kupplung = 1 - b.griff, gang = b.gang };
+    public static Lage Von(Fahrwerk b) => new() { sturzRest = b.sturz, ort = new(b.x, b.y, b.z), fahrer = b.fahrerOrt, yaw = b.yaw, neig = b.neig, kipp = b.kipp, heben = b.heben, gabel = b.gabel, daempfer = b.daempfer, lenk = b.lenk, schlupf = b.schlupf, tempo = b.tempo, gas = b.gas, brems = b.brems, gewicht = b.gewicht, trick = b.trick, seite = b.seite, whip = b.Whip, rueck = b.rueck, fahrerRoll = b.fahrerRoll, last = b.last, luft = !b.boden, sturz = b.sturz > 0, ducken = b.ducken, gewichtQuer = b.gewichtQuer, wackeln = b.wackeln, wackelPhase = b.wackelPhase, enge = b.enge, sturzArt = b.sturzArt, drehV = b.radV.drehzahl, drehH = b.radH.drehzahl, raeder = true, kupplung = 1 - b.griff, gang = b.gang };
     /// Eigene Drehzahl je Rad in rad/s (+ = vorwärts). raeder = false: Die Physik kennt keine eigenen Räder, dann folgt das Rad dem Tempo
     public float drehV, drehH; public bool raeder;
     /// Kupplung 0…1 gezogen und eingelegter Gang (0 = unbekannt, etwa beim Geist)
