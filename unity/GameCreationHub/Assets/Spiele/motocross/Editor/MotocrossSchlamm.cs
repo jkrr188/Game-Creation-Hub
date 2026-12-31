@@ -101,9 +101,10 @@ public static class MotocrossSchlamm
     }
 
     /// Rot der Eckfarbe = wie dicht der Schlamm hier höchstens wird
-    static void Faerbe(Transform rad, Renderer x)
+    /// anderes = weiteres Netz für denselben Platz (Takte der Kette)
+    public static void Faerbe(Transform rad, Renderer x, Mesh anderes = null)
     {
-        var netz = x.GetComponent<MeshFilter>().sharedMesh;
+        var netz = anderes ? anderes : x.GetComponent<MeshFilter>().sharedMesh;
         var M = rad.worldToLocalMatrix * x.transform.localToWorldMatrix;
         var p = netz.vertices;
         var n = netz.normals;
@@ -118,8 +119,10 @@ public static class MotocrossSchlamm
     }
     /// Höchste Deckung: Cockpit, Helm, Staubschleier oben, dicht unten. Dazwischen läuft sie von OBEN bis UNTEN (Meter über dem Boden) aus
     /// Sauber gewaschen am Start: Felgen, Speichen und Metall bleiben lesbar, nur die Reifen tragen Erde. Motorrad = Anteil der Menge am ganzen Rad
-    const float REIFEN = .92f, FELGE = .50f, MOTORRAD = .80f;
-    const float COCKPIT = .14f, HELM = .16f, STAUB = .13f, DICHT = .92f, OBEN = 1.05f, UNTEN = .42f;
+    const float REIFEN = .92f, FELGE = .50f, MOTORRAD = 1.10f;
+    const float COCKPIT = .14f, HELM = .16f, STAUB = .10f, DICHT = .92f, OBEN = 1.05f, UNTEN = .42f;
+    /// Zuschlag für Unterseiten, Rückseiten und alles, was tief im Fahrtwind steht (Gabelschützer, Motor vorn, Kühler)
+    const float UNTERSEITE = .60f, HINTEN = .10f, FAHRTWIND = .60f;
     /// p im Raum des Motorrads (y ab Boden), n = Flächenrichtung. Unten, hinten und unter den Schutzblechen klebt am meisten
     static float Menge(string teil, Vector3 p, Vector3 n)
     {
@@ -129,6 +132,6 @@ public static class MotocrossSchlamm
         float unterseite = Mathf.Clamp01(-n.y);
         if (p.y > 1.02f && teil.StartsWith("lenkung")) return COCKPIT + unterseite * .5f; // bleibt lesbar
         float tief = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(OBEN, UNTEN, p.y));
-        return MOTORRAD * Mathf.Min(DICHT, Mathf.Lerp(STAUB, DICHT, tief) + unterseite * .45f + Mathf.Clamp01(-n.z) * .10f);
+        return MOTORRAD * Mathf.Min(DICHT, Mathf.Lerp(STAUB, DICHT, tief) + unterseite * UNTERSEITE + Mathf.Clamp01(-n.z) * HINTEN + Mathf.Clamp01(n.z) * tief * FAHRTWIND);
     }
 }

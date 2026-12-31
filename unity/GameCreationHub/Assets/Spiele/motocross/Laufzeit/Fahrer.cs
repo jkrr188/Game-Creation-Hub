@@ -334,12 +334,17 @@ public class Fahrer : MonoBehaviour
         Flattern(g, h);
     }
 
+    /// Zeigt das Bike Hebel, die sich bewegen, richten sich die Finger danach
+    Bikeleben Leben => leben ? leben : leben = lenkung ? lenkung.GetComponentInParent<Bikeleben>(true) : null;
+    Bikeleben leben;
+
     /// Ein Finger liegt immer auf dem Hebel: rechts die Vorderbremse, links die Kupplung (Anfahren, Kurvenausgang, Gasstoß im Flug)
     void Finger(Glied g, Lage l, Haltung h, float dt)
     {
         if (!g.finger) return;
-        float zug = g.s > 0 ? h.brems : Mathf.Clamp01(Weich(h.tempo, 5, 1.5f) * .8f + h.dab * h.gas * Weich(h.tempo, 14, 9) * .7f);
-        g.zug = neu ? zug : Mathf.Lerp(g.zug, zug, 1 - Mathf.Exp(-16 * dt));
+        var leben = Leben;
+        float zug = leben ? leben.Zug(g.s) : g.s > 0 ? h.brems : Mathf.Clamp01(Weich(h.tempo, 5, 1.5f) * .8f + h.dab * h.gas * Weich(h.tempo, 14, 9) * .7f);
+        g.zug = neu || leben ? zug : Mathf.Lerp(g.zug, zug, 1 - Mathf.Exp(-16 * dt));
         g.finger.localRotation = Quaternion.Euler(g.zug * FINGER_ZUG, 0, 0);
     }
 
@@ -351,6 +356,7 @@ public class Fahrer : MonoBehaviour
         float a = g.zeige[1].localPosition.z, b = g.zeige[2].localPosition.z;
         var hebel = Vector3.Lerp(HEBEL_INNEN, HEBEL_AUSSEN, .42f) + HEBEL_AUF + HEBEL_LOCKER * (1 - g.zug); // locker schwebt er knapp darüber, beim Ziehen greift die Kuppe vorn um den Hebel
         hebel.x *= g.s;
+        if (Leben) hebel = Leben.AmHebel(g.s, hebel); // der Finger zieht den Hebel mit
         var ort = Lokal(h, Motorrad.STEUER + lenkung.localRotation * (hebel - Motorrad.STEUER));
         var d = Quaternion.Inverse(g.ende.localRotation) * (ort - g.ende.localPosition) - knoechel;
         float l = Mathf.Clamp(Mathf.Sqrt(d.y * d.y + d.z * d.z), Mathf.Abs(a - b) + .004f, a + b - .0005f), zu = Mathf.Atan2(d.y, d.z);

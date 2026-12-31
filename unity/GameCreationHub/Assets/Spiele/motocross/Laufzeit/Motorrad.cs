@@ -6,9 +6,11 @@ public struct Lage
     public Vector3 ort, fahrer; public float yaw, neig, kipp, heben, gabel, daempfer, lenk, schlupf, tempo, gas, brems, gewicht, trick, seite, whip, rueck, fahrerRoll, last; public bool luft, sturz;
     /// Haltung des Fahrers und Schlingern, Bedeutung wie in Fahrwerk. Alles 0 = ruhige Fahrt ohne eigene Gewichtsverlagerung
     public float ducken, gewichtQuer, wackeln, wackelPhase, enge; public int sturzArt;
-    public static Lage Von(Fahrwerk b) => new() { ort = new(b.x, b.y, b.z), fahrer = b.fahrerOrt, yaw = b.yaw, neig = b.neig, kipp = b.kipp, heben = b.heben, gabel = b.gabel, daempfer = b.daempfer, lenk = b.lenk, schlupf = b.schlupf, tempo = b.tempo, gas = b.gas, brems = b.brems, gewicht = b.gewicht, trick = b.trick, seite = b.seite, whip = b.Whip, rueck = b.rueck, fahrerRoll = b.fahrerRoll, last = b.last, luft = !b.boden, sturz = b.sturz > 0, ducken = b.ducken, gewichtQuer = b.gewichtQuer, wackeln = b.wackeln, wackelPhase = b.wackelPhase, enge = b.enge, sturzArt = b.sturzArt, drehV = b.radV.drehzahl, drehH = b.radH.drehzahl, raeder = true };
+    public static Lage Von(Fahrwerk b) => new() { ort = new(b.x, b.y, b.z), fahrer = b.fahrerOrt, yaw = b.yaw, neig = b.neig, kipp = b.kipp, heben = b.heben, gabel = b.gabel, daempfer = b.daempfer, lenk = b.lenk, schlupf = b.schlupf, tempo = b.tempo, gas = b.gas, brems = b.brems, gewicht = b.gewicht, trick = b.trick, seite = b.seite, whip = b.Whip, rueck = b.rueck, fahrerRoll = b.fahrerRoll, last = b.last, luft = !b.boden, sturz = b.sturz > 0, ducken = b.ducken, gewichtQuer = b.gewichtQuer, wackeln = b.wackeln, wackelPhase = b.wackelPhase, enge = b.enge, sturzArt = b.sturzArt, drehV = b.radV.drehzahl, drehH = b.radH.drehzahl, raeder = true, kupplung = 1 - b.griff, gang = b.gang };
     /// Eigene Drehzahl je Rad in rad/s (+ = vorwärts). raeder = false: Die Physik kennt keine eigenen Räder, dann folgt das Rad dem Tempo
     public float drehV, drehH; public bool raeder;
+    /// Kupplung 0…1 gezogen und eingelegter Gang (0 = unbekannt, etwa beim Geist)
+    public float kupplung; public int gang;
     static float W(float a, float b, float t) => a + Mathf.DeltaAngle(a * Mathf.Rad2Deg, b * Mathf.Rad2Deg) * Mathf.Deg2Rad * t;
     public static Lage Zwischen(Lage a, Lage b, float t)
     {
@@ -23,7 +25,7 @@ public struct Lage
 public class Motorrad : MonoBehaviour
 {
     public const float RAD = .335f; public static readonly Vector3 VORN = new(0, .339f, .74f), HINTEN = new(0, .33f, -.74f), SCHWINGE = new(0, .486f, -.16f), STEUER = new(0, .979f, .30f), GABEL = new(0, .899f, -.438f);
-    public Transform kippe, koerper, schwinge, hinterrad, lenkung, gabel, vorderrad; public float lenkwinkel; public Schlamm schlamm; float rollV, rollH, schwebe; const float SCHWERPUNKT = .65f;
+    public Transform kippe, koerper, schwinge, hinterrad, lenkung, gabel, vorderrad; public float lenkwinkel; public Schlamm schlamm; public Bikeleben leben; float rollV, rollH, schwebe; const float SCHWERPUNKT = .65f;
     public void Zeige(Lage l, float dt)
     {
         transform.SetPositionAndRotation(l.ort, Quaternion.Euler(-l.neig * Mathf.Rad2Deg, l.yaw * Mathf.Rad2Deg, l.kipp * Mathf.Rad2Deg));
@@ -38,6 +40,7 @@ public class Motorrad : MonoBehaviour
         rollH = (rollH + (l.raeder ? l.drehH : hinten / RAD) * dt * Mathf.Rad2Deg) % 360;
         vorderrad.localRotation = Quaternion.Euler(rollV, 0, 0);
         hinterrad.localRotation = Quaternion.Euler(rollH, 0, 0);
+        if (leben) leben.Zeige(l, schwinge.localRotation, rollH, dt);
         if (schlamm) schlamm.Fahre(l.tempo, l.luft, dt);
     }
 }

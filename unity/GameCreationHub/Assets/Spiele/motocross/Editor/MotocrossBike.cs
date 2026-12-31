@@ -27,13 +27,17 @@ public static class MotocrossBike
         /// 0 = nah, 1 = mittel (Gegner, ein paar Meter weg), 2 = fern
         public int stufe;
         public Mesh netz;
+        /// Bewegt sich in der Laufzeit (Bikeleben.cs): Regung, Drehpunkt, Achse. Oder Takt der Kette (0…) und Zähne des Kettenblatts
+        public Bikeleben.Regung? regung;
+        public Vector3 ort, achse;
+        public int takt = -1, zaehne;
     }
 
     static JObject liste;
     static JObject Liste => liste ??= JObject.Parse(File.ReadAllText(ORDNER + "stoffe.json"));
 
     static readonly string[] STUFEN = { "nah", "mittel", "fern" };
-    /// Name im Modell: wo|bikes|Steckplatz|Teile|nah, mittel oder fern|Bezeichnung
+    /// Name im Modell: wo|bikes|Steckplatz|Teile|nah, mittel oder fern|Bezeichnung, dazu bei Beweglichem |dreh:Regung:Drehpunkt:Achse oder |kette:Takt:Zähne
     public static List<Gruppe> Gruppen()
     {
         string[] L(string s) => s.Split(',', StringSplitOptions.RemoveEmptyEntries);
@@ -42,13 +46,23 @@ public static class MotocrossBike
         {
             var n = t.name.Split('|');
             t.mesh.name = $"Bike {n[0]} {n[5]} {n[1]} {n[3]}{(n[4] == "nah" ? "" : " " + n[4])}".Trim();
-            o.Add(new Gruppe
+            var g = new Gruppe
             {
                 wo = n[0], bikes = L(n[1]), steck = n[2] == "" ? default : Enum.Parse<Steck>(n[2]), arten = L(n[3]), stufe = Array.IndexOf(STUFEN, n[4]), name = n[5],
                 netz = t.mesh, stoffe = t.mats,
-            });
+            };
+            if (n.Length > 6) Bewege(g, n[6].Split(':'));
+            o.Add(g);
         }
         return o;
+    }
+
+    static void Bewege(Gruppe g, string[] a)
+    {
+        Vector3 V(string s) { var x = s.Split(',').Select(w => float.Parse(w, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); return new(x[0], x[1], x[2]); }
+        if (a[0] == "kette") (g.takt, g.zaehne) = (int.Parse(a[1]), int.Parse(a[2]));
+        else (g.regung, g.ort, g.achse) = (Enum.Parse<Bikeleben.Regung>(a[1]), V(a[2]), V(a[3]));
+        g.netz.name += a[0] == "kette" ? " " + a[1] : "";
     }
 
     /// Steckplatz, Teil, Stoff im Modell, Stoff stattdessen
