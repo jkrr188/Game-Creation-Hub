@@ -29,7 +29,7 @@ public partial class Rivale
     /// stärkster Aufprall seit dem letzten Bild (m/s), für den Staub
     public float landung;
 
-    public const float BREIT = 2.1f, RAND = 1.6f; // seitlicher Abstand beim Überholen · so weit bleibt er vom Bahnrand weg
+    public const float BREIT = 1.9f, RAND = 1.25f; // seitlicher Abstand beim Überholen · so weit bleibt er vom Bahnrand weg
     readonly Feld feld; readonly Charakter art; readonly int platz; System.Random zufall;
     float mut, reaktion, spur, grund, phase, patzer, patzerDauer, patzerArt, bandGlatt = 1;
     float ausweichen, ausweichZeit, luft, whipSeite, whipStaerke, whipDauer, rausZeit; bool warLuft, gestuerzt;

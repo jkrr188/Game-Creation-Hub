@@ -4,6 +4,9 @@ using UnityEngine;
 
 namespace Mx
 {
+    /// Laufendes Park-Event, fertig als Text: Name, Zeit oder Punkte oder Weite, die Medaille, um die es gerade geht (stufe 1…3, 0 = keine)
+    public class ParkStand { public string name, wert, ziel; public int stufe; }
+
     /// Anzeige beim Fahren: Platz auf der Startnummerntafel, Runde, Zeit, Nachbarn, Karte, Tacho mit Gang und Drehzahl, Flow und kurze Meldungen.
     /// Bekommt nur Rennen und Fahrwerk, keine Szene
     public class Anzeige
@@ -15,6 +18,15 @@ namespace Mx
         readonly List<(string text, float zeit)> boni = new();
         float flow, tempo, drehzahl, platzHub, hilfe;
         int platz;
+        /// null = kein Event im Park
+        public ParkStand park;
+        /// Der Spieler fährt mit dem Controller: Gewichtspunkt neben dem Tacho und passende Hilfe
+        public bool sim;
+        float simDa;
+        const float MEDAILLE = 3;
+        float medailleZeit;
+        int medaille;
+        string medailleName, medailleKlein;
 
         public Anzeige(Rennen r, StreckenBild karte, bool mitHilfe)
         {
@@ -30,6 +42,12 @@ namespace Mx
             meldung = new Meldung { gross = gross, klein = klein, zeit = dauer, dauer = dauer, farbe = farbe ?? Zeichen.PAPIER };
         public void Bonus(string text) => boni.Add((text, 1.5f));
         public void Leere() { meldung = null; boni.Clear(); }
+        /// Ende eines Park-Events: drei Sekunden groß im Bild, andere Meldungen warten so lange
+        public void Medaille(int stufe, string name, string klein)
+        {
+            Leere();
+            (medaille, medailleName, medailleKlein, medailleZeit) = (stufe, name, klein, MEDAILLE);
+        }
 
         /// Einmal je Bild, hält in der Pause an
         public void Schritt(float dt)
@@ -42,6 +60,8 @@ namespace Mx
             platzHub = Mathf.Max(0, platzHub - dt * 2.5f);
             if (platz != r.platz) { platz = r.platz; platzHub = 1; }
             if (r.T.frei) SucheLinie(dt);
+            simDa = Mathf.MoveTowards(simDa, sim ? 1 : 0, dt * 4);
+            medailleZeit = Mathf.Max(0, medailleZeit - dt);
             if (b.tempo > 3) hilfe -= dt;
             if (meldung != null && (meldung.zeit -= dt) <= 0) meldung = null;
             for (int i = boni.Count - 1; i >= 0; i--)
@@ -63,7 +83,57 @@ namespace Mx
             if (!r.T.frei) Uhr(B); // Freeride: keine Zeiten
             Karte(H);
             Tacho(B, H);
+            if (simDa > 0) Gewicht(B - 374, H - 160);
+            if (park != null && medailleZeit <= 0) Park(B / 2);
             Mitte(B, H);
+        }
+
+        // ---------- Oben in der Mitte: Event im Park ----------
+        /// 1 Bronze, 2 Silber, 3 Gold
+        public static Color Metall(int stufe) => stufe switch { 3 => Zeichen.GELB, 2 => new Color(.80f, .84f, .88f), 1 => new Color(.80f, .47f, .24f), _ => Zeichen.PAPIER };
+        /// Medaille mit Stern. Ohne Stufe nur die dunkle Fassung
+        public static void Muenze(float x, float y, float r, int stufe, float a = 1)
+        {
+            Zeichen.Kreis(x, y, r * 1.12f, Zeichen.TINTE.Mit(.85f * a));
+            if (stufe <= 0) { Zeichen.Kreis(x, y, r, Zeichen.PAPIER.Mit(.16f * a)); return; }
+            var c = Metall(stufe);
+            Zeichen.Kreis(x, y, r, c.Mit(a));
+            Zeichen.Kreis(x, y, r * .82f, Zeichen.TINTE.Mit(.22f * a));
+            Zeichner.Form("stern", new Rect(x - r * .58f, y - r * .60f, r * 1.16f, r * 1.16f), Zeichen.TINTE.Mit(.88f * a));
+        }
+        void Park(float x)
+        {
+            float breit = Mathf.Max(Zeichner.Breite(park.wert, 60, Schnitt.Fett), Zeichner.Breite(park.ziel, 24) + 40);
+            Zeichen.Form("schein", new Rect(x - breit / 2 - 150, -50, breit + 300, 270), Zeichen.ERDE.Mit(.62f));
+            Zeichner.Text(x, 38, park.name, 26, Zeichen.PAPIER, Schnitt.Halbfett, Rand.Mitte, true);
+            Zeichner.Text(x, 84, park.wert, 60, Zeichen.PAPIER, Schnitt.Fett, Rand.Mitte, true);
+            float links = x - (Zeichner.Breite(park.ziel, 24) + 36) / 2;
+            Muenze(links + 12, 134, 12, park.stufe);
+            Zeichner.Text(links + 36, 134, park.ziel, 24, Zeichen.Matt, Schnitt.Normal, Rand.Links, true);
+        }
+        void Medaille(float x)
+        {
+            float alter = MEDAILLE - medailleZeit, a = Mathf.Clamp01(medailleZeit * 3) * Mathf.Clamp01(alter * 8), auf = 1 - Mathf.Clamp01(alter * 4), g = 1 + .35f * auf * auf;
+            float breit = Mathf.Max(Zeichner.Breite(medailleKlein, 30, Schnitt.Halbfett), 420) + 300;
+            Zeichen.Form("schein", new Rect(x - breit / 2, 10, breit, 460), Zeichen.ERDE.Mit(.78f * a));
+            if (medaille > 0) Muenze(x, 140, 62 * g, medaille, a);
+            Zeichner.Text(x, medaille > 0 ? 250 : 190, Spielstand.MEDAILLEN[medaille], 76, Metall(medaille).Mit(a), Schnitt.Fett, Rand.Mitte, true);
+            float y = medaille > 0 ? 312 : 252;
+            Zeichner.Text(x, y, medailleName, 28, Zeichen.Matt.Mit(a), Schnitt.Normal, Rand.Mitte, true);
+            Zeichner.Text(x, y + 42, medailleKlein, 30, Zeichen.PAPIER.Mit(a), Schnitt.Halbfett, Rand.Mitte, true);
+        }
+
+        /// Wohin sich der Fahrer lehnt: oben = nach vorn, rechts = nach rechts. Sitzt in der Lücke links vom Tempo
+        void Gewicht(float x, float y)
+        {
+            const float R = 34;
+            Zeichen.Kreis(x, y, R, Zeichen.PAPIER.Mit(.22f * simDa));
+            Zeichen.Kreis(x, y, R - 3, Zeichen.ERDE.Mit(.72f * simDa));
+            Zeichner.Flaeche(new Rect(x - 1, y - R + 8, 2, 2 * R - 16), Zeichen.PAPIER.Mit(.20f * simDa), false);
+            Zeichner.Flaeche(new Rect(x - R + 8, y - 1, 2 * R - 16, 2), Zeichen.PAPIER.Mit(.20f * simDa), false);
+            // Diagonal voll gedrückt bliebe der Punkt sonst nicht im Kreis
+            float q = Mathf.Clamp(r.b.gewichtQuer, -1, 1), l = Mathf.Clamp(r.b.gewicht, -1, 1), weit = Mathf.Max(1, Mathf.Sqrt(q * q + l * l));
+            Zeichen.Kreis(x + q / weit * (R - 11), y + l / weit * (R - 11), 8, Zeichen.GELB.Mit(simDa));
         }
 
         // ---------- Oben links: Platz, Runde, Nachbarn ----------
@@ -121,7 +191,7 @@ namespace Mx
         Linie linie;
         Linie neueLinie;
         float linieZeit;
-        static string Stil(char s) => s switch { 'N' => "Naturpfad", 'F' => "Flow", 'S' => "Sprünge", _ => "Große Sprünge" };
+        static string Stil(char s) => s switch { 'N' => "Naturpfad", 'F' => "Flow", 'S' => "Sprünge", 'E' => "Enduro", _ => "Große Sprünge" };
         /// Erst nach einer halben Sekunde umschalten, sonst flackert der Name an jeder Kreuzung. In der Luft bleibt er stehen
         void SucheLinie(float dt)
         {
@@ -208,7 +278,8 @@ namespace Mx
         void Mitte(float B, float H)
         {
             if (r.phase == Phase.Start) Ampel(B / 2);
-            if (meldung is { } m)
+            if (medailleZeit > 0) Medaille(B / 2);
+            else if (meldung is { } m)
             {
                 float an = Mathf.Clamp01(m.zeit * 4) * Mathf.Clamp01((m.dauer - m.zeit) * 14), y = 236 - 10 * (1 - Mathf.Clamp01((m.dauer - m.zeit) * 9));
                 float breit = Mathf.Max(Zeichner.Breite(m.gross, 62, Schnitt.Fett), Zeichner.Breite(m.klein, 28, Schnitt.Halbfett)) + 260;
@@ -216,12 +287,12 @@ namespace Mx
                 Zeichner.Text(B / 2, y, m.gross, 62, m.farbe.Mit(an), Schnitt.Fett, Rand.Mitte, true);
                 Zeichner.Text(B / 2, y + 52, m.klein, 28, Zeichen.GELB.Mit(an), Schnitt.Halbfett, Rand.Mitte, true);
             }
-            for (int i = 0; i < boni.Count; i++)
+            for (int i = 0; i < boni.Count && medailleZeit <= 0; i++)
                 Zeichner.Text(B / 2, 334 + i * 36, boni[i].text, 28, Zeichen.PAPIER.Mit(Mathf.Clamp01(boni[i].zeit * 3)), Schnitt.Halbfett, Rand.Mitte, true);
             if (hilfe <= 0) return;
             float a = Mathf.Clamp01(hilfe), hy = H - 128;
-            Zeichner.Text(B / 2, hy, "W Gas   S Bremse   A D lenken, in der Luft Whip   Shift zurücklehnen", 24, Zeichen.PAPIER.Mit(a), Schnitt.Normal, Rand.Mitte, true);
-            Zeichner.Text(B / 2, hy + 36, r.T.frei ? "R ein Stück zurück   N wieder auf den Gipfel   C Ego-Sicht   Esc Pause" : "R zurücksetzen   N Neustart   C Ego-Sicht   Esc Pause", 24, Zeichen.PAPIER.Mit(.74f * a), Schnitt.Normal, Rand.Mitte, true);
+            Zeichner.Text(B / 2, hy, sim ? "RT Gas   LT Vorderbremse   RB Hinterbremse   LB Kupplung" : "W Gas   S Bremse   A D lenken   Shift zurücklehnen   Strg ducken", 24, Zeichen.PAPIER.Mit(a), Schnitt.Normal, Rand.Mitte, true);
+            Zeichner.Text(B / 2, hy + 36, sim ? "Linker Stick lenken   Rechter Stick Gewicht   B zurücksetzen   Start Pause" : r.T.frei ? "R ein Stück zurück   N wieder auf den Gipfel   C Ego-Sicht   Esc Pause" : "R zurücksetzen   N Neustart   C Ego-Sicht   Esc Pause", 24, Zeichen.PAPIER.Mit(.74f * a), Schnitt.Normal, Rand.Mitte, true);
         }
         void Ampel(float x)
         {

@@ -10,12 +10,12 @@ public static class Strecken
     const string ORDNER = "Assets/Spiele/motocross/";
     public static readonly StreckenInfo[] Alle =
     {
-        new() { id = "heide", name = "Waldheide", ort = "Abend", text = "Zwölf Sprünge über Hügel und durch den Wald.", szene = ORDNER + "Motocross.unity" },
-        new() { id = "grube", name = "Rote Grube", ort = "Goldene Stunde", text = "Enge Anlieger und Sprünge im Takt zwischen roten Lehmwänden.", szene = ORDNER + "RoteGrube.unity" },
-        new() { id = "wald", name = "Waldkessel", ort = "Nebelmorgen", text = "Step-ups, Wellen und Pfützen unter hohen Fichten im Dunst.", szene = ORDNER + "Waldkessel.unity" },
+        new() { id = "heide", name = "Waldheide", ort = "Abend", text = "Schneller Hang, enge Kehren mit Whoops, Doppelsprünge im Wald.", szene = ORDNER + "Motocross.unity" },
+        new() { id = "grube", name = "Rote Grube", ort = "Goldene Stunde", text = "Supercross: Sprünge im Takt, Whoops und enge Anlieger zwischen roten Lehmwänden.", szene = ORDNER + "RoteGrube.unity" },
+        new() { id = "wald", name = "Waldkessel", ort = "Nebelmorgen", text = "Enduro-Cross: Stämme, Wurzeln und Steine unter hohen Fichten im Dunst.", szene = ORDNER + "Waldkessel.unity" },
     };
     /// Der Freeride-Park steht nicht in Alle: Dort gibt es keine Runden und keine Gegner, also auch keine Events
-    public static readonly StreckenInfo Park = new() { id = "freeride", name = "Freeride", ort = "Bikepark", text = "Ein Berg, ein Tal und ein Netz aus Lines. Ohne Uhr, ohne Punkte.", szene = ORDNER + "Freeride.unity" };
+    public static readonly StreckenInfo Park = new() { id = "freeride", name = "Freeride", ort = "Bikepark", text = "Ein Berg, 17 Lines, drei Enduro-Trails und drei Event-Tore.", szene = ORDNER + "Freeride.unity" };
     /// Alles, was eine eigene Szene hat
     public static readonly StreckenInfo[] Szenen = Alle.Append(Park).ToArray();
     /// Kennung der Strecke, die gerade geladen ist
@@ -28,8 +28,10 @@ public static class Strecken
 public class Linie
 {
     public string name;
-    /// F = Flow (blau) · S = Sprünge (rot) · G = große Sprünge (schwarz) · N = Naturpfad (grün)
+    /// F = Flow (blau) · S = Sprünge (rot) · G = große Sprünge (schwarz) · N = Naturpfad (grün) · E = Enduro-Trail (orange)
     public char stil;
+    /// Nur Enduro: Reihenfolge der Hindernisse auf den Geraden, z. B. „wurzeln,stamm,steine“
+    public string thema;
     /// Geschlossene Runde. Nur die erste Linie ist eine
     public bool rund;
     /// x, z, x, z … in Metern
@@ -39,9 +41,9 @@ public class Linie
     public int ab, bis;
 
     /// Schwierigkeit wie im Bikepark: Grün, Blau, Rot. Schwarz ist auf der dunklen Karte und in der Anzeige weiß
-    public Color Farbe => stil switch { 'N' => new Color(.36f, .80f, .38f), 'F' => new Color(.30f, .62f, 1), 'S' => new Color(1, .30f, .22f), _ => new Color(.97f, .96f, .93f) };
+    public Color Farbe => stil switch { 'N' => new Color(.36f, .80f, .38f), 'F' => new Color(.30f, .62f, 1), 'S' => new Color(1, .30f, .22f), 'E' => new Color(1, .58f, .12f), _ => new Color(.97f, .96f, .93f) };
     /// Halbe Breite der Fahrbahn
-    public float Breite => stil switch { 'G' => 6.5f, 'S' => 6, 'F' => 5.6f, _ => 3.6f };
+    public float Breite => stil switch { 'G' => 6.5f, 'S' => 6, 'F' => 5.6f, 'E' => 1.8f, _ => 3.6f };
     public float Anlauf => stil switch { 'G' => 20, 'S' => 18, _ => 15 };
     /// Sprünge von groß nach klein: Länge der Rampe, Höhe der Kante, Höhe der Landung. Gebaut wird der größte, der auf die Gerade passt
     public (float rampe, float h, float landeH)[] Masse => stil switch
@@ -104,6 +106,12 @@ public partial class Streckenplan
     static Hindernis S(string name, float anlauf, float rampe, float h, float landeH = -1, bool voll = false) => new() { name = name, anlauf = anlauf, rampe = rampe, h = h, landeH = landeH, voll = voll };
     /// Lange runde Wellen zum Drüberrollen. Anders als beim Waschbrett geht hier das ganze Motorrad mit
     static Hindernis Wellen(string name, float anlauf, int n, float lang, float h) => new() { art = "wellen", name = name, anlauf = anlauf, n = n, welle = lang, h = h, schluck = .12f };
+    /// Kurze steile Wellen in Reihe: mit Tempo und Gewicht hinten fliegt man über die Spitzen
+    static Hindernis Whoops(string name, float anlauf, int n, float lang = 4.4f, float h = .7f) => new() { art = "whoops", name = name, anlauf = anlauf, n = n, welle = lang, h = h, schluck = .55f };
+    /// n Baumstämme quer über die Bahn
+    public static Hindernis Staemme(string name, float anlauf, int n, float abstand, float h = .34f) => new() { art = "stamm", name = name, anlauf = anlauf, n = n, welle = abstand, h = h, schluck = .45f };
+    public static Hindernis Wurzeln(string name, float anlauf, float laenge, float h = .16f) => new() { art = "wurzeln", name = name, anlauf = anlauf, n = Mathf.Max(1, Mathf.RoundToInt(laenge)), welle = 1, h = h, schluck = .6f };
+    public static Hindernis Steine(string name, float anlauf, float laenge, float h = .26f) => new() { art = "steine", name = name, anlauf = anlauf, n = Mathf.Max(1, Mathf.RoundToInt(laenge)), welle = 1, h = h, schluck = .55f };
 }
 
 /// Gelände unter und neben einer Strecke. Neu() bekommt in jedem Planungsdurchgang den Verlauf, danach fragen alle nur noch Höhen ab

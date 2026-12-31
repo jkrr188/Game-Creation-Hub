@@ -7,7 +7,7 @@ using UnityEngine;
 /// Motorrad-Werte, bewährt aus dem Browser-Spiel (games/dreckflug-mx, bike: {…}). Tempo in m/s.
 [Serializable] public class MotorradWerte
 {
-    public float spitze = 40, leistung = 23, gas = .9f, bremse = 22, lenkung = 1.6f, grip = 16, schwerkraft = 9.81f, luftNicken = 15, luftDrehen = 8.5f, landehilfe = 3.2f, gewicht = 175, sicht = 72, effekte = .6f; // die letzten zwei nur für die Ego-Sicht
+    public float spitze = 40, leistung = 23, gas = .9f, bremse = 22, lenkung = 1.6f, grip = 16, schwerkraft = 9.81f, luftNicken = 15, luftDrehen = 8.5f, landehilfe = 3.2f, gewicht = 175, sturzhaerte = 1, sicht = 72, effekte = .6f; // die letzten zwei nur für die Ego-Sicht
     // ---- Charakter des Motors (setzt das gewählte Bike, siehe Mx.Bikes in Bikes.cs). Grundstellung = 450er Viertakter, für den die Strecken geplant sind ----
     public MotorArt motor = MotorArt.Viertakt;
     /// Höchsttempo je Gang in m/s, Platz 0 bleibt leer
@@ -16,6 +16,8 @@ using UnityEngine;
     public float ansprechen = 1, motorbremse = 1, wheelie = 1, heck = 1;
     /// Vor Sprüngen sanft auf das geplante Tempo ziehen: Die Sprünge passen sonst nur zum 450er
     public bool sprunghilfe;
+    /// Wie viel Aufprall die Federung schluckt · wie gutmütig das Bike Fehler verzeiht. sturzhaerte (oben) ist der Regler: 0 = kaum Stürze, 2 = jeder Fehler zählt
+    public float federweg = 1, standfest = 1;
     public MotorradWerte Kopie() => (MotorradWerte)MemberwiseClone();
     static float Weich(float a, float b, float q) { float t = Mathf.Clamp01((q - a) / (b - a)); return t * t * (3 - 2 * t); }
     /// Kraft je nach Drehzahl und Tempo. Viertakt gleichmäßig · Zweitakt unten zäh, dann schlägt die Resonanz zu · Elektro sofort alles, oben weniger
@@ -34,7 +36,13 @@ public class Hindernis
 {
     public string art = "sprung", name; public float ab, anlauf, rampe, h, landeH = -1, welle, schluck = .9f; public int n; public bool voll; // schluck = Anteil der Wellen, den die Federung schluckt
     [NonSerialized] public float bei, v0, theta, vKante, luecke, hang, min, max, s, ende;
-    public float Laenge => art == "sprung" ? rampe + luecke + hang : art == "wellen" ? n * welle : 0;
+    /// sprung · wellen · whoops · stamm · wurzeln · steine (alle außer dem Sprung: n Stück im Abstand welle) · start
+    public float Laenge => art == "sprung" ? rampe + luecke + hang : art == "start" ? 0 : n * welle;
+    /// Liegt etwas Hartes auf der Bahn, das die Räder einzeln trifft?
+    public bool Hart => art is "stamm" or "wurzeln" or "steine";
+    /// So schnell fährt ein guter Fahrer hier (m/s), und so schnell geht es mit Mut gerade noch
+    public float Ruhig => art switch { "whoops" => 18, "stamm" => 10, "wurzeln" => 13, "steine" => 10, _ => 22 };
+    public float Mutig => art switch { "whoops" => 23, "stamm" => 13, "wurzeln" => 17, "steine" => 13, _ => 99 };
 }
 /// paar = Geraden mit demselben Namen werden gleich lang (sie liegen sich gegenüber, so schließt sich die Runde von selbst); seite = 0 oder 1
 public class Abschnitt { public char art; public float a, r, von, lang; public Hindernis[] teile; public string paar; public int seite; }
@@ -80,13 +88,13 @@ public class Strecke
             foreach (var f in seg.teile)
             {
                 if (f.art == "start") { f.bei = f.ab; continue; }
-                Fahr(f.anlauf, _ => 0); u += f.anlauf; f.bei = u; f.v0 = v;
+                Fahr(f.anlauf, _ => 0); u += f.anlauf; f.bei = u; if (f.art != "sprung") v = Mathf.Min(v, f.Mutig); f.v0 = v;
                 if (f.art == "sprung")
                 {
                     float Neig(float x) => KRUMM * f.h / f.rampe * Mathf.Pow(x / f.rampe, KRUMM - 1);
                     Fahr(f.rampe, Neig); float kante = seg.von + u + f.rampe; f.theta = Mathf.Atan(Neig(f.rampe - 1.2f) + Steig(u + f.rampe)); f.vKante = v; if (f.landeH < 0) f.landeH = f.h; v = Einpassen(f, x => hoch(kante + x) - hoch(kante)); u += f.rampe + f.luecke + TREFFER * f.hang; float rest = f.hang * (1 - TREFFER); Fahr(rest, _ => -.8f / HANG); u += rest;
                 }
-                else { Fahr(f.Laenge, _ => 0); u += f.Laenge; }
+                else { Fahr(f.Laenge, _ => 0); v = Mathf.Min(v, f.Mutig); u += f.Laenge; }
             }
             seg.a = seg.teile.Length > 0 ? u + auslauf : seg.lang;
         }
@@ -108,9 +116,13 @@ public class Strecke
         float s0 = 0; foreach (var g in plan) { g.von = s0; s0 += g.art == 'G' ? g.a : g.a * Mathf.Deg2Rad * g.r; }
     }
 
-    static float Hoehe(Hindernis f, float u)
+    /// u = Meter ab dem Anfang, q = Meter neben der Mitte (nur Wurzeln und Steine sind quer ungleich)
+    static float Hoehe(Hindernis f, float u, float q = 0)
     {
-        if (f.art == "wellen") return f.h * .5f * (1 - Mathf.Cos(2 * Mathf.PI * u / f.welle)); if (f.art != "sprung") return 0;
+        if (f.art is "wellen" or "whoops") return f.h * .5f * (1 - Mathf.Cos(2 * Mathf.PI * u / f.welle));
+        if (f.art == "stamm") { float d = Mathf.Abs(Mathf.Repeat(u, f.welle) - f.welle / 2); return d >= 1 ? 0 : f.h * .5f * (1 + Mathf.Cos(Mathf.PI * d)); }
+        if (f.Hart) { float rand = Weich(0, 2, Mathf.Min(u, f.Laenge - u)), a = f.s + u; return f.h * rand * (f.art == "wurzeln" ? Weich(.38f, .72f, Bewuchs.Rausch(a * .75f + q * .3f, q * .16f, 71)) : Weich(.35f, .75f, Bewuchs.Rausch(a * .5f, q * .5f, 73))); }
+        if (f.art != "sprung") return 0;
         if (u <= f.rampe) return f.h * Mathf.Pow(Mathf.Max(0, u) / f.rampe, KRUMM); float v = u - f.rampe, zurueck = f.landeH * 1.8f;
         if (v < f.luecke) return f.voll ? f.h + (f.landeH - f.h) * v / f.luecke : Mathf.Max(.55f * Mathf.Min(f.h, f.landeH) * Weich(0, 5, v), v > f.luecke - zurueck ? f.landeH * (v - f.luecke + zurueck) / zurueck : 0); // halb gefüllt: zu kurz tut weh, wirft aber nicht ab
         return f.landeH * Mathf.Pow(Mathf.Max(0, 1 - (v - f.luecke) / f.hang), 1.3f);
@@ -185,9 +197,9 @@ public class Strecke
             F[iz, ix] = H[iz, ix] = amb + huegel; lat[k] = 999; if (i < 0) continue;
             var p = pts[i]; float dx = X - p.x, dz = Z - p.z, q = dx * Mathf.Cos(p.yaw) - dz * Mathf.Sin(p.yaw), dc = Mathf.Clamp(q, -W, W), laengs = dx * Mathf.Sin(p.yaw) + dz * Mathf.Cos(p.yaw), ad = Mathf.Sqrt(best[k]);
             int i2 = (i + (laengs >= 0 ? 1 : N - 1)) % N; var p2 = pts[i2]; float l2 = (X - p2.x) * Mathf.Sin(p2.yaw) + (Z - p2.z) * Mathf.Cos(p2.yaw), u = Mathf.Abs(laengs - l2) < .05f ? 0 : Mathf.Clamp01(laengs / (laengs - l2)), s = p.s + Mathf.Sign(laengs) * u * DS, ne = Mathf.Lerp(neig[i], neig[i2], u); // zwischen zwei Streckenpunkten stufenlos
-            var f = teile.Find(t => s >= t.s && s < t.ende); float fh = f == null ? 0 : Hoehe(f, s - f.s), h = Mathf.Lerp(grund[i], grund[i2], u) + ne * dc, hp = huegel * Weich(W + 5, W + SEITE, ad);
+            var f = teile.Find(t => s >= t.s && s < t.ende); float fh = f == null ? 0 : Hoehe(f, s - f.s, q), h = Mathf.Lerp(grund[i], grund[i2], u) + ne * dc, hp = huegel * Weich(W + 5, W + SEITE, ad);
             float aussen = Mathf.Clamp01(Mathf.Sign(ne) * q / W), lippe = Mathf.Abs(ne) * steilrand * Weich(.35f, 1.05f, aussen); // Anlieger: außen steiler werdende Wand
-            float fs = fh * (1 - Weich(W - .2f, W + 1.4f + fh * .85f, ad)), w = Weich(W, W + SEITE, ad); H[iz, ix] = h + (amb - h) * w + lippe * (1 - Weich(W + 1.2f, W + 8, ad)) + fs + hp; F[iz, ix] = H[iz, ix] - (f?.art == "wellen" ? fs * f.schluck : 0); lat[k] = ad;
+            float fs = fh * (1 - Weich(W - .2f, W + 1.4f + fh * .85f, ad)), w = Weich(W, W + SEITE, ad); H[iz, ix] = h + (amb - h) * w + lippe * (1 - Weich(W + 1.2f, W + 8, ad)) + fs + hp; F[iz, ix] = H[iz, ix] - (f != null && f.art != "sprung" ? fs * f.schluck : 0); lat[k] = ad;
             erde[k] = Mathf.Max(1 - Weich(W, W + 2.5f, ad), Mathf.Max(Mathf.Clamp01(fs / .4f), Mathf.Clamp01((H[iz, ix] - fs - hp - amb - .6f) / 1.5f)));
         } });
     }
@@ -227,8 +239,20 @@ public class Strecke
         });
         return zu;
     }
+    /// Enduro-Trail: auf jede freie Gerade das nächste Hindernis aus dem Thema der Linie. Keine Sprünge, dafür Technik
+    void Trail(Linie l, bool[] zu)
+    {
+        var thema = (l.thema ?? "wurzeln,stamm,steine").Split(','); int n = l.bis - l.ab, nr = 0; float weg = 0; bool Frei(int k) => !zu[l.ab + k] && Mathf.Abs(pts[l.ab + k].k) < 1e-4f;
+        for (int i = 0; i < n; i++)
+        {
+            if (!Frei(i)) { weg = 0; continue; } weg += DS; if (weg < 4) continue; int bis = i; while (bis + 1 < n && Frei(bis + 1)) bis++; float platz = (bis - i) * DS - 2, s = (l.ab + i) * DS; if (platz < 7) continue;
+            string art = thema[nr % thema.Length].Trim(), name = $"{l.name} {nr + 1}"; var f = art switch { "stamm" => Streckenplan.Staemme(name, 4, Mathf.Clamp((int)(platz / 7), 1, 3), 7), "steine" => Streckenplan.Steine(name, 4, Mathf.Min(platz, 16)), _ => Streckenplan.Wurzeln(name, 4, Mathf.Min(platz, 13)) };
+            f.s = s; f.ende = s + f.Laenge; teile.Add(f); nr++; i += Mathf.RoundToInt(f.Laenge / DS); weg = -3;
+        }
+    }
     void Bestuecke(Linie l, bool[] zu)
     {
+        if (l.stil == 'E') { Trail(l, zu); return; }
         int n = l.bis - l.ab, nr = 0; var cap = new float[n]; for (int i = 0; i < n; i++) { float k = Mathf.Abs(pts[l.ab + i].k); cap[i] = k > 1e-4f ? KurvenTempo(1 / k) * AUSFAHRT : B.spitze * .9f; }
         for (int r = 0; r < 2; r++) for (int i = n - 1; i >= 0; i--) if (i + 1 < n || l.rund) { float c = cap[(i + 1) % n]; cap[i] = Mathf.Min(cap[i], Mathf.Sqrt(c * c + 20 * DS)); }
         float Hoch(float s) { float q = s / DS - l.ab; q = l.rund ? Mathf.Repeat(q, n) : Mathf.Clamp(q, 0, n - 1); int i = Mathf.Min((int)q, n - 1), j = l.rund ? (i + 1) % n : Mathf.Min(i + 1, n - 1); return Mathf.Lerp(grund[l.ab + i], grund[l.ab + j], q - i); }
@@ -268,7 +292,9 @@ public class Strecke
     void ParkTempo()
     {
         int M = pts.Length; tempo = new float[M]; ecken = new float[M]; float top = B.spitze * .9f; for (int i = 0; i < M; i++) { float k = Mathf.Abs(pts[i].k); tempo[i] = k > 1e-4f ? Mathf.Min(top, KurvenTempo(1 / k)) : top; ecken[i] = k > 1e-4f ? KurvenTempo(1 / k) : B.spitze * 1.5f; }
-        foreach (var f in teile) if (f.art == "sprung") for (float s = f.s - 6; s < f.s + f.rampe; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], f.v0 * 1.02f); } else if (f.art == "wellen") for (float s = f.s; s < f.ende; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], 22); }
+        foreach (var f in teile) if (f.art == "sprung") for (float s = f.s - 6; s < f.s + f.rampe; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], f.v0 * 1.02f); } else for (float s = f.s; s < f.ende; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], f.Ruhig); ecken[i] = Mathf.Min(ecken[i], f.Mutig); }
+        // Auf dem Trail begrenzt der Lenker das Tempo, nicht der Seitenhalt
+        foreach (var l in linien) if (l.stil == 'E') for (int i = l.ab; i < l.bis; i++) { float k = Mathf.Abs(pts[i].k), eng = k > 1e-4f ? .9f / k : 99; tempo[i] = Mathf.Min(tempo[i], Mathf.Min(13, eng)); ecken[i] = Mathf.Min(ecken[i], Mathf.Min(15, eng * 1.1f)); }
         void Bremsen(float[] t, float b) { foreach (var l in linien) for (int r = 0; r < 2; r++) for (int i = l.bis - 1; i >= l.ab; i--) if (i + 1 < l.bis || l.rund) { float c = t[i + 1 < l.bis ? i + 1 : l.ab]; t[i] = Mathf.Min(t[i], Mathf.Sqrt(c * c + 2 * b * DS)); } }
         Bremsen(tempo, 11); Bremsen(ecken, 14);
     }
@@ -304,9 +330,9 @@ public class Strecke
                     int a = ix - kx[z], b = iz - kz[z]; if (a < 0 || b < 0 || a >= kb[z] || b >= kh[z]) continue; var l = linien[z]; float ad = Mathf.Sqrt(weite[z][b * kb[z] + a]) * RASTER, m = ad - l.Breite; if (m >= SEITE) continue;
                     int i = punkt[z][b * kb[z] + a]; var p = pts[i]; float dx = X - p.x, dz = Y - p.z, q = dx * co[i] - dz * si[i], laengs = dx * si[i] + dz * co[i]; int i2 = i + (laengs >= 0 ? 1 : -1); if (i2 >= l.bis) i2 = l.rund ? l.ab : i; else if (i2 < l.ab) i2 = l.rund ? l.bis - 1 : i;
                     float l2 = (X - pts[i2].x) * si[i2] + (Y - pts[i2].z) * co[i2], u = i2 == i || Mathf.Abs(laengs - l2) < .05f ? 0 : Mathf.Clamp01(laengs / (laengs - l2)), s = p.s + Mathf.Sign(laengs) * u * DS, ne = Mathf.Lerp(neig[i], neig[i2], u);
-                    var f = hind[i] ?? hind[i2]; float fh = f == null || s < f.s || s >= f.ende ? 0 : Hoehe(f, s - f.s), h = Mathf.Lerp(grund[i], grund[i2], u) + ne * Mathf.Clamp(q, -l.Breite, l.Breite), fs = fh * (1 - Weich(-.2f, 1.4f + fh * .85f, m)), w = 1 - Weich(0, SEITE, m);
+                    var f = hind[i] ?? hind[i2]; float fh = f == null || s < f.s || s >= f.ende ? 0 : Hoehe(f, s - f.s, q), h = Mathf.Lerp(grund[i], grund[i2], u) + ne * Mathf.Clamp(q, -l.Breite, l.Breite), fs = fh * (1 - Weich(-.2f, 1.4f + fh * .85f, m)), w = 1 - Weich(0, SEITE, m);
                     float lippe = Mathf.Abs(ne) * steilrand * Weich(.35f, 1.05f, Mathf.Clamp01(Mathf.Sign(ne) * q / l.Breite)) * (1 - Weich(1.2f, 8, m));
-                    rand[zahl] = m; dazu[zahl] = lippe + fs; wellen[zahl] = f?.art == "wellen" ? fs * f.schluck : 0; zahl++; rest *= 1 - w; sw += w * w; sh += w * w * h; if (m < lo) { lo = m; ni = i; } e = Mathf.Max(e, Mathf.Max(1 - Weich(0, l.stil == 'N' ? 1.6f : 2.5f, m), Mathf.Clamp01(fs / .4f)));
+                    rand[zahl] = m; dazu[zahl] = lippe + fs; wellen[zahl] = f != null && f.art != "sprung" ? fs * f.schluck : 0; zahl++; rest *= 1 - w; sw += w * w; sh += w * w * h; if (m < lo) { lo = m; ni = i; } e = Mathf.Max(e, Mathf.Max(1 - Weich(0, l.stil == 'E' ? .9f : l.stil == 'N' ? 1.6f : 2.5f, m), Mathf.Clamp01(fs / .4f)));
                 }
                 float y = sw > 0 ? amb * rest + (1 - rest) * sh / sw : amb, schluck = 0; if (zahl > 0) e = Mathf.Max(e, Mathf.Clamp01((y - amb - .6f) / 1.5f) * (1 - Weich(5, 11, lo)));
                 for (int j = 0; j < zahl; j++) { float platz = 1; for (int o = 0; o < zahl; o++) if (o != j) platz *= Weich(.5f, 6, rand[o]); spr += dazu[j] * platz; schluck += wellen[j] * platz; } // Anlieger und Sprünge hören dort auf, wo eine andere Linie kreuzt
@@ -342,7 +368,7 @@ public class Strecke
     void Tempo()
     {
         tempo = new float[N]; ecken = new float[N]; float top = B.spitze * .9f; for (int i = 0; i < N; i++) { float k = Mathf.Abs(pts[i].k); tempo[i] = k > 1e-4f ? Mathf.Min(top, KurvenTempo(1 / k)) : top; ecken[i] = k > 1e-4f ? KurvenTempo(1 / k) : B.spitze * 1.5f; }
-        foreach (var f in teile) { if (f.art == "sprung") for (float s = f.s - 6; s < f.s + f.rampe; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], f.v0 * 1.02f); } else if (f.art == "wellen") for (float s = f.s; s < f.ende; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], 22); } }
+        foreach (var f in teile) { if (f.art == "sprung") for (float s = f.s - 6; s < f.s + f.rampe; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], f.v0 * 1.02f); } else for (float s = f.s; s < f.ende; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], f.Ruhig); ecken[i] = Mathf.Min(ecken[i], f.Mutig); } }
         void Bremsen(float[] t, float b) { for (int r = 0; r < 2; r++) for (int i = N - 1; i >= 0; i--) { float n = t[(i + 1) % N]; t[i] = Mathf.Min(t[i], Mathf.Sqrt(n * n + 2 * b * (L / N))); } }
         Bremsen(tempo, 11); Bremsen(ecken, 14);
     }

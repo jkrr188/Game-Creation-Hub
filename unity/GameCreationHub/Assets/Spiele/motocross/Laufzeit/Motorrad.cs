@@ -4,11 +4,16 @@ using UnityEngine;
 public struct Lage
 {
     public Vector3 ort, fahrer; public float yaw, neig, kipp, heben, gabel, daempfer, lenk, schlupf, tempo, gas, brems, gewicht, trick, seite, whip, rueck, fahrerRoll, last; public bool luft, sturz;
-    public static Lage Von(Fahrwerk b) => new() { ort = new(b.x, b.y, b.z), fahrer = b.fahrerOrt, yaw = b.yaw, neig = b.neig, kipp = b.kipp, heben = b.heben, gabel = b.gabel, daempfer = b.daempfer, lenk = b.lenk, schlupf = b.schlupf, tempo = b.tempo, gas = b.gas, brems = b.brems, gewicht = b.gewicht, trick = b.trick, seite = b.seite, whip = b.Whip, rueck = b.rueck, fahrerRoll = b.fahrerRoll, last = b.last, luft = !b.boden, sturz = b.sturz > 0 };
+    /// Haltung des Fahrers und Schlingern, Bedeutung wie in Fahrwerk. Alles 0 = ruhige Fahrt ohne eigene Gewichtsverlagerung
+    public float ducken, gewichtQuer, wackeln, wackelPhase, enge; public int sturzArt;
+    public static Lage Von(Fahrwerk b) => new() { ort = new(b.x, b.y, b.z), fahrer = b.fahrerOrt, yaw = b.yaw, neig = b.neig, kipp = b.kipp, heben = b.heben, gabel = b.gabel, daempfer = b.daempfer, lenk = b.lenk, schlupf = b.schlupf, tempo = b.tempo, gas = b.gas, brems = b.brems, gewicht = b.gewicht, trick = b.trick, seite = b.seite, whip = b.Whip, rueck = b.rueck, fahrerRoll = b.fahrerRoll, last = b.last, luft = !b.boden, sturz = b.sturz > 0, ducken = b.ducken, gewichtQuer = b.gewichtQuer, wackeln = b.wackeln, wackelPhase = b.wackelPhase, enge = b.enge, sturzArt = b.sturzArt };
     static float W(float a, float b, float t) => a + Mathf.DeltaAngle(a * Mathf.Rad2Deg, b * Mathf.Rad2Deg) * Mathf.Deg2Rad * t;
     public static Lage Zwischen(Lage a, Lage b, float t)
     {
-        if ((a.ort - b.ort).sqrMagnitude > 9) return b; var r = b; r.ort = Vector3.Lerp(a.ort, b.ort, t); r.fahrer = Vector3.Lerp(a.fahrer, b.fahrer, t); r.yaw = W(a.yaw, b.yaw, t); r.neig = W(a.neig, b.neig, t); r.kipp = W(a.kipp, b.kipp, t); r.heben = Mathf.Lerp(a.heben, b.heben, t); r.gabel = Mathf.Lerp(a.gabel, b.gabel, t); r.daempfer = Mathf.Lerp(a.daempfer, b.daempfer, t); r.lenk = Mathf.Lerp(a.lenk, b.lenk, t); r.whip = Mathf.Lerp(a.whip, b.whip, t); return r;
+        if ((a.ort - b.ort).sqrMagnitude > 9) return b; var r = b; r.ort = Vector3.Lerp(a.ort, b.ort, t); r.fahrer = Vector3.Lerp(a.fahrer, b.fahrer, t); r.yaw = W(a.yaw, b.yaw, t); r.neig = W(a.neig, b.neig, t); r.kipp = W(a.kipp, b.kipp, t); r.heben = Mathf.Lerp(a.heben, b.heben, t); r.gabel = Mathf.Lerp(a.gabel, b.gabel, t); r.daempfer = Mathf.Lerp(a.daempfer, b.daempfer, t); r.lenk = Mathf.Lerp(a.lenk, b.lenk, t); r.whip = Mathf.Lerp(a.whip, b.whip, t);
+        r.gewicht = Mathf.Lerp(a.gewicht, b.gewicht, t); r.ducken = Mathf.Lerp(a.ducken, b.ducken, t); r.gewichtQuer = Mathf.Lerp(a.gewichtQuer, b.gewichtQuer, t); r.wackeln = Mathf.Lerp(a.wackeln, b.wackeln, t); r.wackelPhase = W(a.wackelPhase, b.wackelPhase, t); r.enge = Mathf.Lerp(a.enge, b.enge, t);
+        if (a.sturz && b.sturz) r.fahrerRoll = Mathf.Lerp(a.fahrerRoll, b.fahrerRoll, t); else r.fahrer = b.fahrer; // vor dem Sturz steht in fahrer noch der Ort vom letzten Mal
+        return r;
     }
 }
 
@@ -25,7 +30,7 @@ public class Motorrad : MonoBehaviour
         kippe.localPosition = new(0, 0, HINTEN.z); kippe.localRotation = Quaternion.Euler(-l.heben * Mathf.Rad2Deg, 0, 0); float f = l.gabel, r = l.daempfer;
         koerper.localPosition = new(0, -(f + r) / 2, -HINTEN.z); koerper.localRotation = Quaternion.Euler(-Mathf.Atan((r - f) / 1.48f) * Mathf.Rad2Deg, 0, 0);
         gabel.localPosition = GABEL * (f / GABEL.y); schwinge.localRotation = Quaternion.Euler(Mathf.Asin(Mathf.Clamp(r / .58f, -.6f, .6f)) * Mathf.Rad2Deg, 0, 0);
-        float ziel = l.lenk * Mathf.Lerp(26, 9, Mathf.Abs(l.tempo) / 20) + (l.luft ? l.whip * 22 : -Mathf.Sign(l.lenk) * Mathf.Max(0, l.schlupf - .1f) * 40); lenkwinkel += (ziel - lenkwinkel) * (1 - Mathf.Exp(-14 * dt)); lenkung.localRotation = Quaternion.AngleAxis(lenkwinkel, GABEL);
+        float ziel = l.lenk * Mathf.Lerp(26, 9, Mathf.Abs(l.tempo) / 20) + (l.luft ? l.whip * 22 : -Mathf.Sign(l.lenk) * Mathf.Max(0, l.schlupf - .1f) * 40); lenkwinkel += (ziel - lenkwinkel) * (1 - Mathf.Exp(-14 * dt)); lenkung.localRotation = Quaternion.AngleAxis(lenkwinkel + (l.sturz ? 0 : Mathf.Sin(l.wackelPhase) * 13 * Mathf.Clamp01(l.wackeln)), GABEL); // Schlingern kommt ungedämpft dazu, sonst schluckt es die Glättung
         rollV += l.tempo / RAD * dt * Mathf.Rad2Deg; rollH += (l.luft ? Mathf.Lerp(l.tempo, 38, l.gas) : l.tempo * (1 + l.schlupf * l.gas)) / RAD * dt * Mathf.Rad2Deg; vorderrad.localRotation = Quaternion.Euler(rollV % 360, 0, 0); hinterrad.localRotation = Quaternion.Euler(rollH % 360, 0, 0);
     }
 }

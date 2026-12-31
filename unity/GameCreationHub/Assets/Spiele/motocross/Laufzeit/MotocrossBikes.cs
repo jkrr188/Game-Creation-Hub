@@ -4,7 +4,7 @@ using UnityEngine;
 /// Was man vom gewählten Bike sieht und hört: Modell, Klang, Rauch und die Garage. Die Auswahl selbst steht in Motocross.cs und Menue.cs
 public partial class Motocross
 {
-    Fuhrpark park;
+    Fuhrpark fuhrpark;
     Bike garageBike;
     Lage garageLage;
     bool garageOffen;
@@ -12,8 +12,8 @@ public partial class Motocross
 
     partial void ZeigeBike(Bike x)
     {
-        if (!park) park = rad.GetComponent<Fuhrpark>();
-        if (park) park.Setze(x.id);
+        if (!fuhrpark) fuhrpark = rad.GetComponent<Fuhrpark>();
+        if (fuhrpark) fuhrpark.Setze(x.id);
         if (rad.TryGetComponent<Stil.Lichtbahn>(out var bahn)) bahn.Faerbe(Feld.Farbe(x.farbe), Feld.Farbe(x.akzent));
         klang.Setze(x.motor, x.hubraum);
     }
@@ -27,7 +27,7 @@ public partial class Motocross
             garageBike = null;
             garageLage = Lage.Von(new Fahrwerk(T, werte));
             fahrer.gameObject.SetActive(false);
-            if (park) park.Aufbocken(true);
+            if (fuhrpark) fuhrpark.Aufbocken(true);
         }
         if (garageBike != x)
         {
@@ -54,7 +54,7 @@ public partial class Motocross
         garageOffen = false;
         klang.laut = 0;
         fahrer.gameObject.SetActive(true);
-        if (park) park.Aufbocken(false);
+        if (fuhrpark) fuhrpark.Aufbocken(false);
         Rauch(0, false);
     }
 
@@ -62,8 +62,8 @@ public partial class Motocross
     partial void ZeigeQualm(bool ego) => Rauch(b.gas * Mathf.Lerp(1, .45f, b.drehzahl), !ego && b.sturz <= 0);
     void Rauch(float gas, bool an)
     {
-        if (!park || !park.qualm) return;
-        var e = park.qualm.emission;
+        if (!fuhrpark || !fuhrpark.qualm) return;
+        var e = fuhrpark.qualm.emission;
         e.enabled = an;
         e.rateOverTime = 5 + 34 * gas;
     }

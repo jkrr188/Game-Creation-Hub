@@ -5,7 +5,7 @@ using UnityEngine;
 /// Linien und Gelände des Freeride-Parks. Steht für sich, damit eine Änderung hier nur diese Szene neu baut (spiel.json, „szenen“)
 public partial class Streckenplan
 {
-    /// Freeride: Oben am Gipfel gehen vier Linien los, in der Mitte (10, 60) treffen sich vier und gehen drei weiter, dazu Abzweige und Querverbindungen.
+    /// Freeride: Oben am Gipfel gehen vier Linien los, in der Mitte (10, 60) treffen sich vier und gehen drei weiter, dazu Abzweige, Querverbindungen und drei schmale Enduro-Trails.
     /// Norden ist oben. Die Runde kommt am Ende wieder auf den Gipfel, so hört das Fahren nie auf
     static Streckenplan Park()
     {
@@ -29,9 +29,16 @@ public partial class Streckenplan
                 Li("Sattel", 'N', 24, -262, 145, -185, 186, -58, 184),
                 Li("Quertreiber", 'N', 22, -290, -130, -265, -30, -185, -10, -100, 38),
                 Li("Wildwest", 'N', 26, -110, -375, -245, -415, -370, -355, -400, -210, -364, -35),
+                // Enduro-Trails, immer hinter den anderen: Sie liegen in den leeren Feldern zwischen den Linien und kreuzen keine davon. Nachgerechnet: Mitte zu Mitte mindestens 23 m, außer an Anfang und Ende.
+                // Spitze Kehren kürzt der Radius um bis zu 17 m ab, die Wegpunkte dürfen deshalb weit außen liegen. Zwischen zwei Kehren bleiben 20 bis 45 m gerade
+                Pfad("Wurzelgasse", 9, "wurzeln,wurzeln,stamm", -36, 374, -86, 380, -118, 350, -160, 364, -205, 338, -158, 308, -222, 292, -160, 262, -172, 214, -146, 185.4f), // vom Gipfel durch den Wald hinab auf den Sattel
+                Pfad("Steinbach", 10, "steine,stamm,steine,wurzeln", 0, 44, -8, 8, -36, -14, 6, -48, -66, -66, -8, -104, -74, -122, -30, -168, -26, -198, -50, -224.8f), // aus der Mitte in die Senke zur Sprungwiese
+                Pfad("Holzweg", 10, "stamm,stamm,wurzeln", 108, 228.5f, 138, 196, 78, 178, 140, 140, 178, 158, 196, 118, 128, 104, 106, 76, 70, 80, 27, 65.5f), // von der Großen Runde zurück zur Mitte
             },
         };
     }
+    /// Schmaler Enduro-Trail. thema = Reihenfolge der Hindernisse auf seinen Geraden
+    static Linie Pfad(string name, float radius, string thema, params float[] wege) { var l = Li(name, 'E', radius, wege); l.thema = thema; return l; }
 }
 
 /// Freeride-Park: ein Berg im Norden, Schultern im Westen und Osten, davor ein weites Tal. Neben den Linien liegen Erdkicker, Kuppen und

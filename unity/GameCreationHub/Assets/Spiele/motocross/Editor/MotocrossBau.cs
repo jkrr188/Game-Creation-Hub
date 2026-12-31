@@ -42,7 +42,7 @@ public static class MotocrossBau
         {
             Strecken.Aktiv = s.id; var fehlt = MotocrossOrt.Fehlt(s.id);
             if (fehlt.Length > 0) { Debug.LogError($"STRASSE {s.name} nicht gebaut, aus dem Repertoire fehlt {string.Join(", ", fehlt)}. Laden: node tools/unity/repertoire.mjs laden --spiel motocross"); continue; }
-            try { BaueStrecke(s); } catch (System.Exception e) { Debug.LogException(e); fehler.Add($"{s.name}: {e.Message}"); }
+            try { BaueStrecke(s); } catch (System.Exception e) { Debug.LogException(e); fehler.Add($"{s.name}: {e.Message}"); } finally { WarteAufMessung(); }
         }
         Strecken.Aktiv = "heide"; HubSzenenBau.Beende(); if (File.Exists(Strecken.Alle[0].szene) && Arg("-strecke") == null) EditorSceneManager.OpenScene(Strecken.Alle[0].szene);
         if (fehler.Count > 0) throw new System.InvalidOperationException("Motocross: " + string.Join(" · ", fehler));
@@ -52,11 +52,23 @@ public static class MotocrossBau
         var uhr = System.Diagnostics.Stopwatch.StartNew(); Directory.CreateDirectory(Aus); Stimmung.Pipeline(); Stoffe.Neustart(Aus, Spiel + "/CC0"); HubSzenenBau.Beginne("motocross"); Material(); var szene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         string np = Aus + "/Netze.asset"; AssetDatabase.DeleteAsset(np); lager = ScriptableObject.CreateInstance<NetzLager>(); AssetDatabase.CreateAsset(lager, np); T = new Strecke(); plan = Bewuchs.Von(T); var welt = new GameObject("Motocross").transform;
         Gelaende(welt); Spur(welt); Rand(welt); Markierung(welt); foreach (var (lm, ls, name) in MotocrossKulisse.Baue(T)) { var m = Lege(lm); m.RecalculateUVDistributionMetrics(); Ding(name, welt, m, ls); }
-        var (rad, fahrer) = Fahrzeug(welt); if (info.id != "wald") MotocrossFerne.Bauen(welt, T, Aus, Lege); // Im Waldkessel ist nach 200 m nur noch Dunst
-        MotocrossFuhrpark.Probe(T, plan); if (Park) MotocrossPark.Probe(T, plan); else { MotocrossZuschauer.Bauen(welt, T, plan, Aus, rad.transform, Lege); if (!Heide) MotocrossOrt.Bauen(welt, T, plan); } Licht(welt, rad, fahrer); FotoPunkte(welt);
+        MotocrossEnduro.Bauen(welt, T); if (!Park) Nachmessen(); var (rad, fahrer) = Fahrzeug(welt); if (info.id != "wald") MotocrossFerne.Bauen(welt, T, Aus, Lege); // Im Waldkessel ist nach 200 m nur noch Dunst
+        MotocrossFuhrpark.Probe(T, plan); if (Park) MotocrossPark.Probe(T, plan); else { MotocrossZuschauer.Bauen(welt, T, plan, Aus, rad.transform, Lege); if (!Heide) MotocrossOrt.Bauen(welt, T, plan); } Licht(welt, rad, fahrer); FotoPunkte(welt); MotocrossKosten.Schreibe(welt, T, plan);
         HubSzenenBau.Beende(); // räumt die Muster der Pflanzen aus der Szene, die Vorlagen sind da schon gespeichert
         AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(szene, info.szene); Debug.Log($"STRASSE Motocross {info.name} fertig in {uhr.Elapsed.TotalSeconds:0.0} s, Strecke {T.L:0} m, Netze {new FileInfo(np).Length / 1000000} MB");
     }
+
+    /// Eine Runde schließt sich immer, sie kann sich aber selbst zu nahe kommen. Das Ergebnis samt Fahrtest steht in Library/Hub/strecke-<id>.txt
+    static void Nachmessen()
+    {
+        float eng = 999; int a = 0, b = 0; for (int i = 0; i < T.N; i += 6) for (int j = i + 6; j < T.N; j += 6) { float ds = (j - i) * T.L / T.N; ds = Mathf.Min(ds, T.L - ds); if (ds < 60) continue; float dx = T.pts[i].x - T.pts[j].x, dz = T.pts[i].z - T.pts[j].z, d = Mathf.Sqrt(dx * dx + dz * dz); if (d < eng) { eng = d; a = i; b = j; } }
+        string o = $"{T.id}: {T.L:0} m, {T.pts.Max(p => p.x) - T.pts.Min(p => p.x):0} × {T.pts.Max(p => p.z) - T.pts.Min(p => p.z):0} m, engste Stelle {eng:0.0} m bei {T.pts[a].s:0} und {T.pts[b].s:0}\n"; if (eng < T.W * 2 + 6) Debug.LogError("STRASSE Strecke kommt sich zu nahe: " + o);
+        foreach (var g in T.plan) o += $"{g.art} ab {g.von:0} m: {(g.art == 'G' ? $"{g.a:0} m" : $"{g.a:0}° Radius {g.r:0}")} von ({T.pts[T.Index(g.von)].x:0}, {T.pts[T.Index(g.von)].z:0}) {string.Join(", ", g.teile.Select(f => $"{f.name} {f.s:0}–{f.ende:0} ({f.v0 * 3.6f:0} km/h)"))}\n";
+        Directory.CreateDirectory("Library/Hub"); string datei = $"Library/Hub/strecke-{T.id}.txt"; messung = System.Threading.Tasks.Task.Run(() => File.WriteAllText(datei, o + Fahrtest.Lauf(new MotorradWerte(), 4)));
+    }
+    /// Der Fahrtest rechnet neben dem Bauen her. Vor der nächsten Szene muss er fertig sein: Er liest Strecken.Aktiv
+    static System.Threading.Tasks.Task messung;
+    static void WarteAufMessung() { var m = messung; messung = null; try { m?.Wait(); } catch (System.AggregateException e) { Debug.LogWarning("STRASSE Fahrtest: " + e.InnerException); } }
 
     static void Material()
     {

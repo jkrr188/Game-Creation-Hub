@@ -32,6 +32,10 @@ namespace Mx
         public Action<Lauf> Starten;
         public Action<string> FreiFahren;
         public Action Weiter, Neustart, ZumMenue, Regler, Beenden;
+        /// Events im Freeride-Park, leer = keine bekannt
+        public ParkZeile[] park = Array.Empty<ParkZeile>();
+        /// Ist der Park die geladene Strecke? · Das Reglerfenster liegt rechts im Bild
+        public bool imPark, reglerOffen;
 
         Lauf wahl = Kampagne.Alle[0];
         string freieStrecke = "heide";
@@ -142,7 +146,7 @@ namespace Mx
             Zeichner.Form("links", new Rect(0, 0, 1250, Zeichner.H), Zeichen.ERDE.Mit(.90f * auf));
             Zeichner.Text(X - 6, 236, "Motocross", 124, Zeichen.PAPIER.Mit(auf), Schnitt.Fett);
             int n = stand.Sterne;
-            string bisher = n == 0 ? "Sechs Events, drei Strecken" : $"{n} von {Kampagne.Alle.Length * 3} Sternen, {Wertung.Tausender(stand.Punkte)} Punkte";
+            string bisher = n == 0 ? "Sechs Events, drei Strecken" : $"{n} von {Spielstand.Hoechstens} Sternen, {Wertung.Tausender(stand.Punkte)} Punkte";
             Zeichner.Text(X, 330, bisher, 28, Zeichen.PAPIER.Mit(.78f * auf));
             if (Punkt(X, 452, "Karriere")) Oeffne(Seite.Karriere);
             if (Punkt(X, 526, "Freies Fahren")) Oeffne(Seite.Frei);
@@ -237,7 +241,8 @@ namespace Mx
             karte.Zeichne(new Rect(r.xMax - gross - 18, r.y + 18, gross, gross), Zeichen.PAPIER.Mit(auf));
             float x = r.x + 32;
             Zeichner.Text(x, r.y + 62, info.name, 54, (hell ? Zeichen.GELB : Zeichen.PAPIER).Mit(auf), Schnitt.Fett);
-            Zeichner.Absatz(x, r.y + 104, r.width - gross - 74, info.text, 24, Zeichen.PAPIER.Mit(.80f * auf));
+            Zeichner.Absatz(x, r.y + 104, r.width - gross - 74, info.text, 22, Zeichen.PAPIER.Mit(.80f * auf));
+            for (int i = 0; i < park.Length; i++) Anzeige.Muenze(x + 14 + i * 40, r.yMax - 74, 13, stand.Park(park[i].id).stufe, auf);
             Zeichner.Text(x, r.yMax - 40, da ? Meter(karte) : "Fehlt in diesem Programm", 22, Zeichen.Matt.Mit(auf));
             if (los && da) FreiFahren(info.id);
         }
@@ -248,7 +253,7 @@ namespace Mx
             float B = Zeichner.B;
             Abdunkeln(.80f);
             Zeichner.Text(X, 104, "Karriere", 60, Zeichen.PAPIER, Schnitt.Fett);
-            Zeichner.Text(X + 640, 104, $"{stand.Sterne}/{Kampagne.Alle.Length * 3} Sterne", 26, Zeichen.Matt, Schnitt.Halbfett, Rand.Rechts);
+            Zeichner.Text(X + 640, 104, $"{stand.Sterne}/{Spielstand.Hoechstens} Sterne mit Park", 26, Zeichen.Matt, Schnitt.Halbfett, Rand.Rechts);
             float y = 178;
             for (int i = 0; i < Kampagne.Alle.Length; i++, y += 112) Zeile(Kampagne.Alle[i], i + 1, new Rect(X - 24, y, 688, 104));
             if (Punkt(X, y + 42, "Zurück", 340)) { Oeffne(Seite.Start); return; } // so breit, dass „runter“ vom letzten Event hier landet
@@ -376,6 +381,66 @@ namespace Mx
             if (Punkt(X, 696, "Beenden")) Beenden();
             if (freieFahrt && Punkt(X, 796, "Bike wechseln")) { OeffneGarage(); return; }
             Hinweis("Pfeiltasten wählen, Enter bestätigt, Esc fährt weiter");
+            if (reglerOffen) return; // das Fenster liegt genau hier
+            float x = X + 590, breit = Mathf.Min(Zeichner.B - x - 70, 860), y = 120;
+            if (imPark && park.Length > 0) y += Medaillen(x, y, breit) + 24;
+            Steuerung(x, y, breit);
+        }
+        /// Park-Events mit Medaille, Bestwert und der nächsten Grenze. Gibt die Höhe zurück
+        float Medaillen(float x, float y, float breit)
+        {
+            float hoch = 78 + park.Length * 68;
+            Zeichner.Flaeche(new Rect(x, y, breit, hoch), Zeichen.ERDE.Mit(.82f * auf));
+            Zeichner.Text(x + 28, y + 36, "Events im Park", 28, Zeichen.PAPIER.Mit(auf), Schnitt.Fett);
+            Zeichner.Text(x + breit - 28, y + 36, "Fahr durch ein Tor", 22, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);
+            for (int i = 0; i < park.Length; i++)
+            {
+                var p = park[i];
+                var m = stand.Park(p.id);
+                float m0 = y + 98 + i * 68;
+                string ziel = m.stufe < 3 ? p.Ziel(m.stufe + 1) : "Gold geholt";
+                Anzeige.Muenze(x + 50, m0, 21, m.stufe, auf);
+                Zeichner.Text(x + 90, m0 - 13, p.name, 26, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett);
+                Zeichner.Text(x + 90, m0 + 16, p.was, 20, Zeichen.PAPIER.Mit(.70f * auf));
+                Zeichner.Text(x + breit - 28, m0 - 13, m.best > 0 ? p.Wert(m.best) : "Noch offen", 26, (m.best > 0 ? Zeichen.GELB : Zeichen.Matt).Mit(auf), Schnitt.Halbfett, Rand.Rechts);
+                // Auf 4:3-Bildschirmen reicht die Zeile nur für die Beschreibung
+                if (breit > 800) Zeichner.Text(x + breit - 28, m0 + 16, ziel, 20, Zeichen.PAPIER.Mit(.70f * auf), Schnitt.Normal, Rand.Rechts);
+            }
+            return hoch;
+        }
+        static readonly (string was, string tasten, string pad)[] STEUERUNG =
+        {
+            ("Gas", "W", "RT"),
+            ("Bremse", "S", "LT vorn, RB hinten"),
+            ("Lenken, in der Luft Whip", "A D", "Linker Stick"),
+            ("Zurücklehnen", "Shift", "R-Stick zurück"),
+            ("Ducken, nach vorn", "Strg", "R-Stick vor"),
+            ("Kupplung", "", "LB"),
+            ("Handbremse", "Leertaste", ""),
+            ("Trick in der Luft", "E", "A"),
+            ("Scrub an der Kante", "G", "X"),
+            ("Zurücksetzen", "R", "B"),
+            ("Neustart", "N", "Select"),
+            ("Ego-Sicht", "C", "Y"),
+        };
+        void Steuerung(float x, float y, float breit)
+        {
+            const float ZEILE = 36;
+            float hoch = 130 + STEUERUNG.Length * ZEILE, tx = x + breit * .50f, px = x + breit * .68f;
+            Zeichner.Flaeche(new Rect(x, y, breit, hoch), Zeichen.ERDE.Mit(.82f * auf));
+            Zeichner.Text(x + 28, y + 36, "Steuerung", 28, Zeichen.PAPIER.Mit(auf), Schnitt.Fett);
+            Zeichner.Text(tx, y + 36, "Tastatur", 22, Zeichen.Matt.Mit(auf), Schnitt.Halbfett);
+            Zeichner.Text(px, y + 36, "Controller", 22, Zeichen.Matt.Mit(auf), Schnitt.Halbfett);
+            float z = y + 80;
+            foreach (var (was, tasten, pad) in STEUERUNG)
+            {
+                Zeichner.Flaeche(new Rect(x + 28, z - ZEILE / 2, breit - 56, 1), Zeichen.PAPIER.Mit(.14f * auf), false);
+                Zeichner.Text(x + 28, z, was, 22, Zeichen.PAPIER.Mit(.84f * auf));
+                Zeichner.Text(tx, z, tasten, 22, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett);
+                Zeichner.Text(px, z, pad, 22, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett);
+                z += ZEILE;
+            }
+            Zeichner.Text(x + 28, z + 8, "Ducken und vor der Kante loslassen: mehr Absprung", 22, Zeichen.GELB.Mit(auf));
         }
 
         // ---------- Ergebnis ----------

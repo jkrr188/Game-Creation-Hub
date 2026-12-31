@@ -10,9 +10,14 @@ namespace Mx
         {
             var e = new Steuer();
             if (Keyboard.current is { } k) Tastatur(k, ref e);
+            bool tasten = e.gas != 0 || e.lenken != 0 || e.zurueck || e.vorn;
             if (Gamepad.current is { } p) Pad(p, ref e);
+            // Wer zuletzt gefahren ist, bestimmt die Fahrhilfe: Tastatur mit Hilfe, Controller wie ein Simulator
+            if (e.pad) simulator = true; else if (tasten) simulator = false;
+            e.sim = simulator;
             return e;
         }
+        static bool simulator;
 
         static void Tastatur(Keyboard k, ref Steuer e)
         {
@@ -21,6 +26,7 @@ namespace Mx
             if (k.dKey.isPressed || k.rightArrowKey.isPressed) e.lenken += 1;
             if (k.aKey.isPressed || k.leftArrowKey.isPressed) e.lenken -= 1;
             e.zurueck = k.shiftKey.isPressed;
+            e.vorn = k.ctrlKey.isPressed;
             e.handbremse = k.spaceKey.isPressed;
             e.hinten = k.xKey.isPressed;
             e.scrub = k.gKey.isPressed;
@@ -29,22 +35,22 @@ namespace Mx
             if (k.fKey.isPressed) e.gewicht -= 1;
         }
 
-        /// Totzone 13 %, danach erst fein, dann kräftiger
-        static float Achse(float v)
+        /// Totzone 9 %, danach erst sehr fein, dann kräftiger. fein = Anteil der geraden Kennlinie
+        static float Achse(float v, float fein = .45f)
         {
-            float x = Mathf.Clamp01((Mathf.Abs(v) - .13f) / .87f);
-            return Mathf.Sign(v) * x * (.58f + .42f * x);
+            float x = Mathf.Clamp01((Mathf.Abs(v) - .09f) / .88f);
+            return Mathf.Sign(v) * x * (fein + (1 - fein) * x);
         }
         static void Pad(Gamepad p, ref Steuer e)
         {
             var links = p.leftStick.ReadUnprocessedValue();
             var rechts = p.rightStick.ReadUnprocessedValue();
             float rt = p.rightTrigger.ReadValue(), lt = p.leftTrigger.ReadValue();
-            float lenken = Achse(links.x), quer = Achse(rechts.x), laengs = Achse(rechts.y);
+            float lenken = Achse(links.x), quer = Achse(rechts.x, .7f), laengs = Achse(rechts.y, .7f);
             if (rt > .04f || lt > .04f)
             {
-                e.gas = lt > .04f ? -lt : rt;
-                e.lt = lt;
+                e.gas = rt; // Gas und Vorderbremse gehen gleichzeitig
+                e.lt = lt > .04f ? lt : 0;
                 e.pad = true;
             }
             if (lenken != 0) { e.lenken = lenken; e.pad = true; }

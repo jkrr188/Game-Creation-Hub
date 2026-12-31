@@ -103,6 +103,12 @@ public partial class Motocross : MonoBehaviour
     // Umgesetzt in MotocrossWeiter.cs: nach dem Neuladen mit F8 an derselben Stelle weiter
     partial void Weiterfahren(ref Lauf auftrag);
     partial void SetzeEin();
+    // Umgesetzt in MotocrossEvents.cs: Events im Freeride-Park und Schläge vom Boden
+    partial void EventsAn();
+    partial void EventsNeu();
+    partial void EventSchritt();
+    partial void EventBild();
+    partial void SturzKlein(ref string klein);
 
     // ---------- Regler (F2 und Hub) ----------
     struct Regler
@@ -120,7 +126,7 @@ public partial class Motocross : MonoBehaviour
         new() { name = "Bremse", key = "fahrwerk.bremse", min = 6, max = 45, faktor = 1, hol = w => w.bremse, setz = (w, v) => w.bremse = v },
         new() { name = "Grip", key = "fahrwerk.grip", min = 4, max = 30, faktor = 1, hol = w => w.grip, setz = (w, v) => w.grip = v },
         new() { name = "Lenkung", key = "fahrwerk.lenkung", min = .6f, max = 3.5f, faktor = 1, hol = w => w.lenkung, setz = (w, v) => w.lenkung = v },
-        new() { name = "Schwerkraft", key = "luft.schwerkraft", einheit = "m/s²", min = 1.6f, max = 20, faktor = 1, hol = w => w.schwerkraft, setz = (w, v) => w.schwerkraft = v },
+        new() { name = "Sturz-Härte", key = "fahrwerk.sturz", einheit = "%", min = 0, max = 2, faktor = 100, hol = w => w.sturzhaerte, setz = (w, v) => w.sturzhaerte = v },
         new() { name = "Rotation in der Luft", key = "luft.nicken", min = 2, max = 20, faktor = 1, hol = w => w.luftNicken, setz = (w, v) => w.luftNicken = v },
         new() { name = "Whip", key = "luft.whip", min = 1, max = 12, faktor = 1, hol = w => w.luftDrehen, setz = (w, v) => w.luftDrehen = v },
         new() { name = "Landehilfe", key = "luft.landehilfe", min = 0, max = 6, faktor = 1, hol = w => w.landehilfe, setz = (w, v) => w.landehilfe = v },
@@ -176,8 +182,9 @@ public partial class Motocross : MonoBehaviour
             stand = Spielstand.Lies(probe ? "" : PlayerPrefs.GetString("mx2-karriere", "")), spielbar = Spielbar,
             Starten = Starte, FreiFahren = id => Starte(Freifahrt(id)), Weiter = () => menue.Oeffne(Menue.Seite.Keine), Neustart = Neustart,
             ZumMenue = ZumMenue, Regler = () => regler = true, Beenden = Beende,
-            bike = bike, NimmBike = NimmBike,
+            bike = bike, NimmBike = NimmBike, imPark = T.frei,
         };
+        EventsAn();
         ZeigeBike(bike);
         menue.stand.spielbar = Spielbar;
         StreckenBild.Setze(T);
@@ -307,6 +314,7 @@ public partial class Motocross : MonoBehaviour
         rest = 0;
         vor = nun = bild = Lage.Von(b);
         anzeige = new Anzeige(rennen, StreckenBild.Hol(T.id), !foto && bot == null);
+        EventsNeu();
         menue.Oeffne(Menue.Seite.Keine);
         kam.Springe(bild, b.yaw);
     }
@@ -330,6 +338,7 @@ public partial class Motocross : MonoBehaviour
     {
         var war = rennen?.lauf;
         Raeume();
+        EventsNeu();
         rennen = null;
         imMenue = true;
         SichereStand();
@@ -344,8 +353,9 @@ public partial class Motocross : MonoBehaviour
     }
 
     // ---------- Was gespeichert wird ----------
-    string BestSchluessel => T.id == "heide" ? "mx2-bestzeit" : "mx2-bestzeit-" + T.id;
-    string GeistDatei => Path.Combine(probe ? Application.temporaryCachePath : Application.persistentDataPath, "motocross", $"geist-{T.id}.bin");
+    // Fassung 3: Die Strecken sind neu gebaut, alte Zeiten und Geister passen nicht mehr
+    string BestSchluessel => "mx3-bestzeit-" + T.id;
+    string GeistDatei => Path.Combine(probe ? Application.temporaryCachePath : Application.persistentDataPath, "motocross", $"geist3-{T.id}.bin");
     void Beende()
     {
         SichereStand();
@@ -364,6 +374,8 @@ public partial class Motocross : MonoBehaviour
         klang.Sturz();
         kam.wackel = ruettel = 1;
         if (dreck) dreck.Sturz();
+        string klein = "";
+        SturzKlein(ref klein);
         anzeige?.Sag(warum switch
         {
             "wand" => "Zu kurz gesprungen",
@@ -371,8 +383,21 @@ public partial class Motocross : MonoBehaviour
             "trick" => "Trick zu spät beendet",
             "überschlag" => "Nach hinten übergeschlagen",
             "front" => "Eingeholt",
+            "schief" => "Schief gelandet",
+            "hart" => "Zu hart gelandet",
+            "wackeln" => "Nicht mehr gefangen",
+            "stamm" => "Am Stamm hängen geblieben",
+            "lenker" => "Über den Lenker",
             _ => "Sturz",
-        }, "", 1.6f, Zeichen.ROT);
+        }, klein, 1.6f, Zeichen.ROT);
+    }
+    /// Einmal je Sitzung reicht: Danach weiß man, was das Schlingern bedeutet
+    static bool wackelnErklaert;
+    void ErklaereWackeln()
+    {
+        if (wackelnErklaert || bot != null || rennen.phase != Phase.Fahrt || b.sturz > 0 || b.wackeln < .35f) return;
+        wackelnErklaert = true;
+        anzeige.Sag("Gas weg und gegenlenken!", "", 1.8f, Zeichen.GELB);
     }
     void BeiLandung(Sprung s)
     {
@@ -553,6 +578,7 @@ public partial class Motocross : MonoBehaviour
         b.Schritt(ein);
         feld?.Schritt();
         rennen.Schritt();
+        EventSchritt();
         nun = Lage.Von(b);
     }
 
@@ -586,6 +612,9 @@ public partial class Motocross : MonoBehaviour
         ZeigeQualm(ego);
         Ruetteln(dt);
         kam.Beruhige(dt);
+        ErklaereWackeln();
+        EventBild();
+        anzeige.sim = bot == null && ein.sim;
         anzeige.Schritt(dt);
 
         klang.drehzahl = b.drehzahl;
@@ -630,6 +659,7 @@ public partial class Motocross : MonoBehaviour
             return;
         }
         if (!imMenue && menue.seite == Menue.Seite.Keine) anzeige.Zeichne();
+        menue.reglerOffen = regler;
         menue.Zeichne(Event.current.type == EventType.Repaint ? Time.unscaledDeltaTime : 0);
         if (regler) ReglerFenster();
         Bedienung.Beende();
