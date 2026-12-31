@@ -58,9 +58,9 @@ public static class MotocrossOrt
 
     // ---------- Boden ----------
     /// Bodensatz aus dem Repertoire als eigene Kopie mit halber Kante. Die Höhe kommt in den blauen Kanal, danach mischt das Gelände
-    public static Stoffe.Satz Satz(string rep)
+    public static Stoffe.Satz Satz(string rep, bool boden = false, float einfarbig = 0)
     {
-        string id = RepertoireKatalog.Kennung(rep), q = $"{RepertoireKatalog.Ordner(rep)}/{id}_", z = $"{MotocrossBau.Aus}/Texturen/rep_{id}_";
+        if (boden) return Flaeche(rep, einfarbig); string id = RepertoireKatalog.Kennung(rep), q = $"{RepertoireKatalog.Ordner(rep)}/{id}_", z = $"{MotocrossBau.Aus}/Texturen/rep_{id}_";
         foreach (var b in new[] { "color.jpg", "normal.jpg" }) if (!File.Exists(z + b)) { File.Copy(q + b, z + b); AssetDatabase.ImportAsset(z + b); }
         return new()
         {
@@ -70,6 +70,24 @@ public static class MotocrossOrt
                 var a = Stoffe.Pixel(q + "arm.jpg", out int w, out int h); var d = Stoffe.Pixel(q + "disp.jpg", out int dw, out int dh); int W = w / 2, H = h / 2; var o = new Color32[W * H];
                 for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { var c = a[y * 2 * w + x * 2]; o[y * W + x] = new Color32(0, c.r, d[y * dh / H * dw + x * dw / W].r, (byte)(255 - c.g)); }
                 return (o, W, H);
+            }),
+        };
+    }
+    /// Dasselbe für große Flächen: ohne die groben Wellen und Flecken des Bilds, die sich aus der Ferne als Kacheln wiederholen.
+    /// einfarbig 0…1 = so weit nähert sich jeder Bildpunkt dem mittleren Farbton (graue Stellen im Schlamm spiegeln sonst violett)
+    static Stoffe.Satz Flaeche(string rep, float einfarbig)
+    {
+        string id = RepertoireKatalog.Kennung(rep), q = $"{RepertoireKatalog.Ordner(rep)}/{id}_", z = $"{MotocrossBau.Aus}/Texturen/rep_{id}_", farbe = z + "eben_color.jpg";
+        if (!File.Exists(z + "normal.jpg")) { File.Copy(q + "normal.jpg", z + "normal.jpg"); AssetDatabase.ImportAsset(z + "normal.jpg"); }
+        if (!File.Exists(farbe)) { var p = Stoffe.Pixel(q + "color.jpg", out int w, out int h); BodenBild.Kleiner(ref p, ref w, ref h, 2048); BodenBild.Farbe(p, w, h, einfarbig); BodenBild.Schreibe(farbe, p, w, h); }
+        return new()
+        {
+            farbe = Stoffe.Tex(farbe), normal = Stoffe.Tex(z + "normal.jpg", normal: true),
+            maske = Stoffe.Maske(id, z + "eben_maske.png", () =>
+            {
+                var a = Stoffe.Pixel(q + "arm.jpg", out int w, out int h); BodenBild.Kleiner(ref a, ref w, ref h, 2048); var d = Stoffe.Pixel(q + "disp.jpg", out int dw, out int dh); BodenBild.Kleiner(ref d, ref dw, ref dh, 2048); BodenBild.Hoehe(d, dw, dh);
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { var c = a[y * w + x]; a[y * w + x] = new Color32(0, c.r, d[y * dh / h * dw + x * dw / w].r, (byte)(255 - c.g)); }
+                return (a, w, h);
             }),
         };
     }
@@ -83,13 +101,13 @@ public static class MotocrossOrt
         return Grube
             ? new[]
             {
-                L("grund", Satz("rep:lehm_rot"), 4.6f, new(1.14f, 1.00f, .90f), .35f, 1.3f), L("rand", locker, 1.7f, MotocrossBoden.Lose("grube"), .3f, 1.6f),
-                L("bahn", fest, 2.6f, new(1.50f, 1.08f, .92f), .4f, 1.5f), L("schutt", Satz("rep:hangschutt"), 3.8f, new(1.08f, .80f, .66f), .3f, 1.5f),
+                L("grund", Satz("rep:lehm_rot", true), 4.6f, new(1.14f, 1.00f, .90f), .35f, 1.3f), L("rand", locker, 1.7f, MotocrossBoden.Lose("grube"), .3f, 1.6f),
+                L("bahn", fest, 2.6f, new(1.50f, 1.08f, .92f), .4f, 1.5f), L("schutt", Satz("rep:hangschutt", true), 3.8f, new(1.08f, .80f, .66f), .3f, 1.5f),
             }
             : new[]
             {
-                L("grund", Satz("rep:waldboden"), 3.4f, new(.92f, .90f, .84f), .6f, 1.3f), L("rand", locker, 1.7f, MotocrossBoden.Lose("wald"), .38f, 1.6f, .08f),
-                L("bahn", Satz("rep:schlamm_nass"), 1.7f, MotocrossBoden.Nass("wald"), .46f, 1.4f, .08f), L("moos", Satz("rep:moos"), 3.1f, new(.72f, .82f, .62f), .5f, 1.2f),
+                L("grund", Satz("rep:waldboden", true), 3.4f, new(.92f, .90f, .84f), .6f, 1.3f), L("rand", locker, 1.7f, MotocrossBoden.Lose("wald"), .38f, 1.6f, .08f),
+                L("bahn", Satz("rep:schlamm_nass", true, MotocrossBoden.SCHLAMM), 1.7f, MotocrossBoden.Nass("wald"), .46f, 1.4f, .08f), L("moos", Satz("rep:moos", true), 3.1f, new(.72f, .82f, .62f), .5f, 1.2f),
             };
     }
     /// Anteil der vierten Lage neben der Bahn. fein = Rauschen 0…1 für ausgefranste Ränder

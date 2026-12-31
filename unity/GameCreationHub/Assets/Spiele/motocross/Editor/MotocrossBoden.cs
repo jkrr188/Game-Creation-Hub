@@ -34,10 +34,12 @@ public static class MotocrossBoden
         "grube" => new() { fest = "#9C6C52", lose = "#875A45", nass = "#643C2C", schutt = "#A08470", glattFest = .30f, glattLose = .28f, nassAb = .04f, nassBis = .42f },
         // Waldkessel: dunkler, satt brauner Waldboden. Er liegt fast nur im Schatten, dort färbt ihn der Himmel blau: deshalb wärmer und matter, als er in der Sonne sein müsste
         "wald" => new() { fest = "#624A36", lose = "#503A29", nass = "#372719", schutt = "#62523F", glattFest = .27f, glattLose = .19f, nassAb = .04f, nassBis = .40f },
-        "freeride" => new() { fest = "#755C44", lose = "#644C37", nass = "#544030", schutt = "#85745F", glattFest = .32f, glattLose = .28f, nassAb = .06f, nassBis = .52f },
+        "freeride" => new() { fest = "#77624B", lose = "#614D3A", nass = "#523E2B", schutt = "#867864", glattFest = .26f, glattLose = .24f, nassAb = .03f, nassBis = .36f },
         // Waldheide: warmer brauner Lehm, frisch gewässert
         _ => new() { fest = "#7C634B", lose = "#67503B", nass = "#46352A", schutt = "#7C7264", glattFest = .34f, glattLose = .28f, nassAb = .06f, nassBis = .54f },
     };
+    /// So weit nähert sich jeder Bildpunkt des Schlamms seinem mittleren Braun: Die grauen Stellen spiegelten den Himmel und wirkten violett
+    public const float SCHLAMM = .75f;
     /// Nadeln auf der Bahn im Wald des Parks, dieselbe Farbe wie auf dem Gelände daneben
     const string NADELN = "#6E5439";
     // Mittlere Farbe der Bilder, linear gemessen. Zielfarbe geteilt durch Mittel = Faktor für den Shader
@@ -52,8 +54,8 @@ public static class MotocrossBoden
     static Texture2D Hoehe(string id) => Stoffe.Tex($"{MotocrossBau.Spiel}/Material/Boden/{id}/{id}_displacement.jpg", linear: true);
     static Texture2D RepHoehe(string rep)
     {
-        string id = RepertoireKatalog.Kennung(rep), q = $"{RepertoireKatalog.Ordner(rep)}/{id}_disp.jpg", z = $"{MotocrossBau.Aus}/Texturen/rep_{id}_hoehe.jpg";
-        if (!File.Exists(z)) { File.Copy(q, z); AssetDatabase.ImportAsset(z); }
+        string id = RepertoireKatalog.Kennung(rep), q = $"{RepertoireKatalog.Ordner(rep)}/{id}_disp.jpg", z = $"{MotocrossBau.Aus}/Texturen/rep_{id}_eben_hoehe.jpg";
+        if (!File.Exists(z)) { var p = Stoffe.Pixel(q, out int w, out int h); BodenBild.Kleiner(ref p, ref w, ref h, 1024); BodenBild.Hoehe(p, w, h); BodenBild.Schreibe(z, p, w, h, true); }
         return Stoffe.Tex(z, linear: true, max: 1024);
     }
     /// Verschiebung der Höhe einer Geländelage (Blau der Maske), damit alle im Mittel gleich hoch liegen. Aus der Ferne zeigt jedes Bild nur noch sein Mittel:
@@ -67,7 +69,7 @@ public static class MotocrossBoden
     static Material Stoff(string id, bool nadeln = false)
     {
         bool wald = id == "wald"; // im Wald ist auch die lose Erde Schlamm. Der Lehm mit den vielen Steinchen sah dort aus wie Schotter
-        var f = Farben(id); var fest = MotocrossNatur.Boden("lehm_fest"); var lose = MotocrossNatur.Boden("lehm_locker"); var nass = MotocrossOrt.Satz("rep:schlamm_nass"); var schutt = MotocrossNatur.Boden(nadeln ? "waldboden_nadeln" : "schotter");
+        var f = Farben(id); var fest = MotocrossNatur.Boden("lehm_fest"); var lose = MotocrossNatur.Boden("lehm_locker"); var nass = MotocrossOrt.Satz("rep:schlamm_nass", true, SCHLAMM); var schutt = MotocrossNatur.Boden(nadeln ? "waldboden_nadeln" : "schotter");
         // Der feste Lehm hat eine sehr körnige Normale: In tiefer Sonne sah er aus wie Sandpapier, deshalb nur .35
         // Eckenfarbe mal Flecken entscheidet, welche Lage liegt (R lose, G nass, B Schutt, A fest). Die Höhe der Bilder schärft den Übergang:
         // Krümel stehen aus dem Schlamm heraus, statt durchzuscheinen
