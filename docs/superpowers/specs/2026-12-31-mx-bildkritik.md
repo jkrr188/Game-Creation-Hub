@@ -9,14 +9,14 @@ Wer: **L** = Laptop (Thread am Rechner), **S** = Schwarm, nächste Runde.
 | # | Was | Wo zu sehen | Ursache, Vorschlag | Wer |
 |---|---|---|---|---|
 | 1 ✔ | Gipfel im Park abgeschnitten, Felsstücke schweben | ego-kurve 1510–1660, 230–310 | `farClipPlane` 4000 bei Bergen bis 4900 m; jetzt 6500 | behoben (cb996bfc) |
-| 2 ✔ | Baumfüße wie Trichter, Moosplatten schweben am Hang | punkt-felsband, punkt-holzweg, punkt-steinbach | `Schattennetz.Wurzeln`; neu gerechnet, noch in Unity anzusehen | L |
-| 3 ✔ | Linke Hand hält den Lenker nicht, äußere Griffhälfte leer | hinten in Heide, Wald, Grube | Vermutung: Griffpunkt in `Fahrer.cs` | L |
-| 4 ✔ | „VOLLGAS“ auf dem linken Oberschenkel steht kopf | hinten in allen Strecken, outfit-3, outfit-4 | `unity/werkzeuge/motocross-fahrer/farbe.py`, Zeile `druck(wort2, …)`: links beide Achsen drehen | L |
-| 5 ✔ | Blasse Sonnenscheibe mit harter Kante | Wald punkt-überblick 1220,200 | `MotocrossLicht.cs`: Himmel nur unter 6 Grad gekappt; weich auslaufen lassen, `STAND` erhöhen | L |
-| 6 ✔ | Fahnen mit Klötzchenmuster | start in Heide und Grube | `MotocrossKulisse.cs`: jede Fläche eigene Normale; mitteln | L |
-| 7 | Felsen liegen auf statt im Hang, schwarze Schnittflächen | punkt-fuchsbau 650,740; punkt-felsband 1800,740 | `Natur.cs`: Höhe nur am Mittelpunkt, nur 0,22 m versenkt; tiefsten Punkt nehmen, 30–40 % versenken | L |
-| 8 | Pflanzen wachsen waagrecht aus der Wand | Grube punkt-baggerwellen 195,560 | `Natur.cs`: 80 % Hangneigung für alles; Pflanzen höchstens 30 % | L |
-| 9 | Strohballen wie gelber Fels | Heide landung 640,800 | `MotocrossBau.cs`: Sandtextur; echtes Stroh | L |
+| 2 ✔ | Baumfüße wie Trichter, Moosplatten schweben am Hang | punkt-felsband, punkt-holzweg, punkt-steinbach | `Schattennetz.Wurzeln`; neu gerechnet, in Unity angesehen | behoben |
+| 3 ✔ | Linke Hand hält den Lenker nicht, äußere Griffhälfte leer | hinten in Heide, Wald, Grube | Faust war ohne Griff geballt; `griff.py` legt sie um den Gummi | behoben |
+| 4 ✔ | „VOLLGAS“ auf dem linken Oberschenkel steht kopf | hinten in allen Strecken, outfit-3, outfit-4 | `unity/werkzeuge/motocross-fahrer/farbe.py`, Zeile `druck(wort2, …)`: links beide Achsen drehen | S (mit Optik-Punkt 9) |
+| 5 ✔ | Blasse Sonnenscheibe mit harter Kante | Wald punkt-überblick 1220,200 | `MotocrossLicht.cs`: Himmel nur unter 6 Grad gekappt; weich auslaufen lassen, `STAND` erhöhen | behoben |
+| 6 ✔ | Fahnen mit Klötzchenmuster | start in Heide und Grube | `MotocrossKulisse.cs`: jede Fläche eigene Normale; gemittelt | behoben |
+| 7 | Felsen liegen auf statt im Hang, schwarze Schnittflächen | punkt-fuchsbau 650,740; punkt-felsband 1800,740 | `Natur.cs`: Höhe nur am Mittelpunkt, nur 0,22 m versenkt; tiefsten Punkt nehmen, 30–40 % versenkt, dunkle Seite zeigt bergwärts | behoben |
+| 8 | Pflanzen wachsen waagrecht aus der Wand | Grube punkt-baggerwellen 195,560 | `Natur.cs`: 80 % Hangneigung für alles; Pflanzen höchstens 30 % | behoben, Rest siehe unten |
+| 9 | Strohballen wie gelber Fels | Heide landung 640,800 | `MotocrossBau.cs`: Sandtextur; echtes Stroh | behoben |
 | 10 | Schuttkegel mit gezogenen Streifen und harter Kante | Grube ego-ebene 2290,620 | `MotocrossSteinbruch.cs`: Textur nur von oben; triplanar, Fuß mit Steinen | S |
 | 11 | Bannerdreck als harte braune Schablone über der Schrift | Heide ego-sprung 540,850; Wald nah 600,790 | `MotocrossStreckenrand.cs`: Schlammflächen; weiche Maske im Tuch | S |
 | 12 | Auspuffqualm als weiße Wattebälle | Wald anlieger 1495,310; nah 725,710 | `Fuhrpark.cs`: Deckung .75 bei 2 Teilchen; unter .2, größer, mehr | S |
@@ -26,6 +26,8 @@ Wer: **L** = Laptop (Thread am Rechner), **S** = Schwarm, nächste Runde.
 | 16 | Gezackte Kante außen am Anlieger | Grube wellen 1550–1950, 740 | Bahnnetz taucht ins grobe Gelände, `Bodenkachel.cs`; Farbe überblenden | S |
 | 17 | Rote unscharfe Punkte im Himmel | Grube whip 925,206; ego-wheelie 902,208 | Vermutung Schwebstaub, `Dreck.cs`; gegen Himmel ausblenden | S |
 | 18 | Senkrechte harte Nebelkante | Wald strecke 290, 0–400 | offen, Dunstfelder in `MotocrossLicht.cs` einzeln abschalten | S |
+
+Rest zu Nr. 8: In der Grube (punkt-baggerwellen 195,560) steht noch ein grüner Streifen schräg in der Wand, vermutlich die flache Fernstufe eines Buschs. **S**
 
 ## Größter Gewinn für die Optik
 
