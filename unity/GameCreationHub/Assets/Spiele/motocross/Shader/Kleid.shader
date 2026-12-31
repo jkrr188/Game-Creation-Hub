@@ -23,6 +23,7 @@ Shader "Motocross/Kleid"
                 float summe = max(1, w.r + w.g + w.b);
                 w.rgb /= summe;
                 float3 c = _Farben[t].rgb * w.r + _Farben[t + 1].rgb * w.g + _Farben[t + 2].rgb * w.b + _Farben[t + 3].rgb * (1 - w.r - w.g - w.b);
+                if (t < 12) c = lerp(c, dot(c, float3(.2126, .7152, .0722)), .18) * .86; // Stoff ist matter und gebrochener als Lack
                 c *= saturate(.25 + w.a * 1.5);
                 float staub = saturate(w.a * 2 - 1);
                 return float4(lerp(c, float3(.216, .133, .069), staub), 1);

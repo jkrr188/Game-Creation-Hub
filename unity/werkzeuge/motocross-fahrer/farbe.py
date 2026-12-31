@@ -87,7 +87,7 @@ def male(nummer='7',blau=None,ocker=None,schnitt=0,anteile=False):
     a=druck(wort,x,y,0,1.418,.17); leg(hint,HELL,a); a=druck(wort,-x,y,0,1.225,.205); leg(vorn,ZAHL,a); H[vorn]+=.00025*a[vorn]; a=druck(wort2,-x,y,.0,1.187,.095); leg(vorn,OCKER,a)
     # Ärmel: außen Streifen, unten dunkles Netz, Unterarm abgesetzt
     ow=np.where(arm,np.abs(w),9); leg(arm,DUNKEL,st(1.75,1.85,ow)); leg(arm,DUNKEL,st(-.003,.003,tl-.232+.028*np.cos(w))); leg(arm,OCKER,(np.abs(tl-.222+.028*np.cos(w))<.009)*1.); leg(arm,HELL,(np.abs(tl-.197+.028*np.cos(w))<.006)*1.)
-    a=druck(wort2,tl,quer[:,0],.415,0,.115)*(np.cos(w)>.2); leg(arm,HELL,a); naht(arm,(ow-1.8)*.05); leg(arm,DUNKEL,st(.515,.520,tl)); H[arm&(tl>.518)]+=.0006*np.sin(w[arm&(tl>.518)]*60)
+    a=druck(wort2,tl,quer[:,0],.405,0,.088)*(np.cos(w)>.2)*np.clip(.55+2.2*(rausch(mm+3,.009,3)-.36),.25,1); leg(arm,HELL,a); leg(arm,OCKER,(np.abs(tl-.512)<.0022)*1.); naht(arm,(ow-1.8)*.05); leg(arm,DUNKEL,st(.515,.520,tl)); H[arm&(tl>.518)]+=.0006*np.sin(w[arm&(tl>.518)]*60)
     if schnitt:
         C[m]=BLAU; rings=np.where(arm,quer[:,0]*0+tl,y); um=np.where(arm,w*.055,np.arctan2(x,z-.0)*.16)
         if schnitt==1:
@@ -133,7 +133,7 @@ def male(nummer='7',blau=None,ocker=None,schnitt=0,anteile=False):
             d=b_-a_; L=np.linalg.norm(d); t=((g-a_)@d)/L/L; e=g-a_-t[:,None]*d; q=np.abs(e[:,0]); po=fi&(t>k0)&(t<k1)&(q<.0062); H[po]+=.0016*np.minimum(1,np.minimum((.0062-q[po])/.0018,np.minimum(t[po]-k0,k1-t[po])*L/.0018)); C[po]=OCKER if k0>.27 else HELL; G[po]=.5
     kn=m&(hy>mitte+.006)&(np.abs(hz_-.018)<.011); H[kn]+=.0018*st(.011,.007,np.abs(hz_-.018))[kn]; leg(kn,DUNKEL*1.4); G[kn]=.5; bl=kn&(np.sin(hx*2*np.pi/.0105)>.75); H[bl]-=.0013
         # Handrücken: farbiges Feld mit heller Kante auf dunklem Netz, Silikonstreifen, Beugefalten am Handgelenk und zwischen den Knöcheln
-    fd=np.minimum(np.minimum(hz_+.062,.004-hz_)*1.,.030-.10*np.abs(hz_+.03)-np.abs(hx-.004)); feld=m&(hy>mitte+.004); leg(feld,BLAU,(fd[:]>0)*1.*(feld)); leg(feld,HELL*.8,((fd>.0012)&(fd<.0040))*1.); naht(feld,fd,False); H[feld]+=.0010*st(0,.003,fd)[feld]
+    fd=np.minimum(np.minimum(hz_+.070,.022-hz_)*1.,.040-.10*np.abs(hz_+.03)-np.abs(hx-.004)); feld=m&(hy>mitte+.004); leg(feld,BLAU,(fd[:]>0)*1.*(feld)); leg(feld,HELL*.8,((fd>.0012)&(fd<.0040))*1.); naht(feld,fd,False); H[feld]+=.0010*st(0,.003,fd)[feld]
     lo=feld&(fd<-.002)&(hz_<.006)&(np.sin(hx*1650)*np.sin(hz_*1650)>.35); C[lo]*=.45; H[lo]-=.0005
     for k in(-.017,-.0105): d=np.abs(hx-k-.004-.25*(hz_+.03)); q=feld&(fd>.005)&(d<.0017)&(np.sin(hz_*1400)>-.3); H[q]+=.0012; C[q]=ZAHL*.9; G[q]=.40
     gk=m&(hz_<-.050); gf=np.zeros(n); gf[m]=.0019*(st(-.045,-.075,hz_)+.22)[m]*falten(hz_[m],g[m],.011,.05,.18,3)+.0009*falten(hx[m],g[m][:,[2,1,0]],.013,.05,.2,8); H+=gf; C[m]*=(1-.30*np.clip(-gf[m]/.0011,-.4,1))[:,None]
