@@ -41,6 +41,8 @@ public static class MotocrossDreck
         x.SetFloat("_Nah", nah);
         x.SetFloat("_Glut", glut);
         x.SetFloat("_Punkt", punkt ? 1 : 0);
+        x.SetFloat("_Ton", 1);
+        x.SetFloat("_Fern", 1);
         x.enableInstancing = false;
         EditorUtility.SetDirty(x);
         return x; // kein ValidateMaterial: Das kennt nur HDRPs eigene Shader
