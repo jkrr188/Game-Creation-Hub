@@ -103,3 +103,37 @@ public static class Schattennetz
         return (v, vn, vu, drei.ToArray());
     }
 }
+
+/// Wie ein Modell im Boden steht: rand = je Himmelsrichtung die Stelle, an der unten seine Schnittkante liegt (Meter, Größe 1), schau = Richtung in Grad, die talwärts gehört (unter 0 = gleich, wie herum).
+/// Gemessen beim Bau an den Ecken der feinsten Stufe (Editor/MotocrossNatur.cs), gebraucht beim Aufstellen (Natur.cs)
+[Serializable] public struct Standfuss { public Vector3[] rand; public float schau; }
+
+public static class Standfest
+{
+    const int RUNDUM = 12; const float TAU = 2 * Mathf.PI;
+    /// Schnittkante eines Stamms: in jeder Richtung die äußerste Stelle seines Fußes. Die gescannten Fichten stehen auf einem Stück Waldboden, das selbst schräg liegt: schau = wohin es abfällt
+    public static Standfuss Baum(IReadOnlyList<Vector3> holz)
+    {
+        float tiefste = 0; foreach (var q in holz) tiefste = Mathf.Min(tiefste, q.y); float bis = tiefste < -.3f ? -.3f : .35f; // Wurzeln enden rundum tief im Boden, da zählt nur ihr unterster Ring
+        var fuss = new List<Vector3>(); foreach (var q in holz) if (q.y < bis && q.x * q.x + q.z * q.z < 6) fuss.Add(q); var rand = Rand(fuss, (q, weit) => q.x * q.x + q.z * q.z > .8f * weit * weit);
+        float x = 0, z = 0, unten = 9, oben = -9, weiteste = 0; foreach (var q in rand) { float r = Mathf.Max(.01f, Mathf.Sqrt(q.x * q.x + q.z * q.z)); weiteste = Mathf.Max(weiteste, r); x -= q.x / r * q.y; z -= q.z / r * q.y; unten = Mathf.Min(unten, q.y); oben = Mathf.Max(oben, q.y); }
+        return new Standfuss { rand = rand, schau = weiteste > .3f && oben - unten > .15f ? Mathf.Repeat(Mathf.Atan2(x, z) * Mathf.Rad2Deg, 360) : -1 };
+    }
+    /// Je Richtung eine Ecke: die unterste von denen, die weit genug außen liegen
+    static Vector3[] Rand(IReadOnlyList<Vector3> p, Func<Vector3, float, bool> gilt)
+    {
+        int Feld(Vector3 q) => (int)Mathf.Repeat(Mathf.Round(Mathf.Atan2(q.x, q.z) / TAU * RUNDUM), RUNDUM); var weit = new float[RUNDUM]; foreach (var q in p) { int f = Feld(q); weit[f] = Mathf.Max(weit[f], Mathf.Sqrt(q.x * q.x + q.z * q.z)); }
+        var o = new List<Vector3>(); for (int f = 0; f < RUNDUM; f++) { float best = 1e9f; Vector3 e = default; foreach (var q in p) { if (q.y < best && Feld(q) == f && gilt(q, weit[f])) { best = q.y; e = q; } } if (best < 1e9f) o.Add(e); }
+        return o.ToArray();
+    }
+
+    /// Wie herum ein Modell steht (Grad): schau zeigt talwärts, bei Felsen im Flachen zur Strecke. eigen = sein zufälliger Winkel, davon bleibt ein Teil, sonst lägen alle gleich da
+    public static float Drehung(Strecke T, float x, float z, float schau, float eigen, bool fels)
+    {
+        const float WEIT = 1.5f, FLACH = .06f; if (schau < 0) return eigen; float L(float a, float b) => T.lat[T.Zelle(a, b)]; var hin = new Vector3(T.Sicht(x - WEIT, z) - T.Sicht(x + WEIT, z), 0, T.Sicht(x, z - WEIT) - T.Sicht(x, z + WEIT)) * (1 / (2 * WEIT));
+        if (fels) { var bahn = new Vector3(L(x - 2, z) - L(x + 2, z), 0, L(x, z - 2) - L(x, z + 2)); if (bahn.magnitude > .5f) hin += bahn * (.18f / bahn.magnitude); } if (hin.magnitude < FLACH) return eigen;
+        return Mathf.Atan2(hin.x, hin.z) * Mathf.Rad2Deg - schau + (Mathf.Repeat(eigen, 360) / 180 - 1) * (fels ? 32 : 20);
+    }
+    /// Luft unter der Schnittkante in Metern, größte Stelle rundum (negativ = steckt überall im Boden). rechts, hoch, vor = Achsen des Modells in der Welt samt Größe
+    public static float Luft(Strecke T, Vector3[] rand, Vector3 ort, Vector3 rechts, Vector3 hoch, Vector3 vor) { float luft = -9; foreach (var e in rand) { var q = ort + rechts * e.x + hoch * e.y + vor * e.z; luft = Mathf.Max(luft, q.y - T.Sicht(q.x, q.z)); } return luft; }
+}

@@ -125,8 +125,25 @@ public static class MotocrossNatur
         }
         PrefabUtility.UnloadPrefabContents(o);
     }
+    /// Misst an jedem Baum, wo unten seine Schnittkante liegt (Standfest in Schattennetz.cs). Natur.cs stellt sie danach so, dass am Hang nichts davon herausschaut
+    static void Miss(Natur n)
+    {
+        for (int i = 0; i < n.vorlagen.Length; i++) if (n.vorlagen[i].art == Art.Fichte) { ref var v = ref n.vorlagen[i]; v.fuss = v.formen.Select(Fussmass).ToArray(); }
+    }
+    public static Standfuss Fussmass(GameObject vorlage)
+    {
+        var alle = vorlage.GetComponentsInChildren<MeshRenderer>(true); var fein = vorlage.TryGetComponent<LODGroup>(out var g) && g.GetLODs() is { Length: > 0 } st && st[0].renderers.FirstOrDefault() is MeshRenderer erste ? erste : alle.FirstOrDefault(); if (!fein) return default;
+        Vector3[] Ecken(MeshRenderer r) { var m = vorlage.transform.worldToLocalMatrix * r.transform.localToWorldMatrix; return r.GetComponent<MeshFilter>().sharedMesh.vertices.Select(x => m.MultiplyPoint3x4(x)).ToArray(); }
+        var netz = fein.GetComponent<MeshFilter>().sharedMesh; var p = Ecken(fein); Standfuss f;
+        {
+            var stoffe = fein.sharedMaterials; bool Heisst(int k, string s) => k < stoffe.Length && stoffe[k] && stoffe[k].name.Contains(s); var teile = Enumerable.Range(0, netz.subMeshCount); var holz = teile.Where(k => Heisst(k, "_stamm")).ToArray(); if (holz.Length == 0) holz = teile.Where(k => Heisst(k, "rinde")).ToArray();
+            var wurzeln = alle.FirstOrDefault(r => r.name == "Wurzeln"); f = Standfest.Baum(wurzeln ? Ecken(wurzeln) : holz.SelectMany(k => netz.GetIndices(k)).Distinct().Select(k => p[k]).ToArray()); // mit Wurzeln zählen nur sie, sonst gälte ein hängender Ast als Fuß
+        }
+        if (f.rand is not { Length: > 0 }) { Debug.LogWarning($"NATUR {vorlage.name}: Fuß nicht gefunden, steht am Hang wie früher"); return f; }
+        Debug.Log($"NATUR Fuß {vorlage.name}: Kante bei {f.rand.Min(q => q.y):0.00} m, {f.rand.Max(q => Mathf.Sqrt(q.x * q.x + q.z * q.z)):0.00} m weit"); return f;
+    }
     /// Letzter Schritt für alle Strecken: Wind in die Materialien, dann Gras und Kräuter
-    public static void Fertig(Natur n) { MotocrossBaeume.Tausche(n); MotocrossGras.Bewege(n); var plan = Bewuchs.Letzter; MotocrossGras.Baue(n, plan.Strecke, plan, wiese, grund); wiese = null; }
+    public static void Fertig(Natur n) { MotocrossBaeume.Tausche(n); Miss(n); MotocrossGras.Bewege(n); var plan = Bewuchs.Letzter; MotocrossGras.Baue(n, plan.Strecke, plan, wiese, grund); wiese = null; }
     /// Anteil Wiese am Boden, wie ihn das Gelände gemalt hat (aus Gras). Die Grube hat keinen
     static System.Func<float, float, float> wiese; static TerrainLayer[] grund;
     public static Mesh Reifen() => Back(Lies("altreifen").Values.First(), "altreifen", Fuss.Unterkante, lod: true);
