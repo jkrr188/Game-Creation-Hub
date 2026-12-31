@@ -150,7 +150,7 @@ static partial class Ablaeufe
                 platz is { } q ? $"{info.name}: Werkstatt vor einem Zelt, {q.frei:0.0} m frei, Gefälle {q.neig * Mathf.Rad2Deg:0.0}° und {q.kipp * Mathf.Rad2Deg:0.0}°" : $"{info.name}: kein Platz");
         }
 
-        foreach (float breit in new[] { 1920f, 1440 }) Enge(breit);
+        foreach (float breit in new[] { 1920f, 1440 }) { Enge(breit, 1040, Seiten); Enge(breit, 9999, Menueseiten); }
     }
     static void Zieh(Vector2 von, Vector2 nach)
     {
@@ -164,7 +164,7 @@ static partial class Ablaeufe
     }
 
     /// Alle Zustände der drei Reiter: Schrift darf andere Schrift nicht berühren und muss auf der Tafel bleiben
-    static void Enge(float breit)
+    static void Enge(float breit, float rechts, Action<float, Action<string>> seitenVon)
     {
         var funde = new List<string>();
         int seiten = 0;
@@ -176,7 +176,7 @@ static partial class Ablaeufe
             for (int i = 0; i < t.Count; i++)
             {
                 var a = t[i].ort;
-                if (a.x < 0 || a.xMax > Mathf.Min(1040, Kampf.Zeichner.B) || a.yMax > 1080) funde.Add($"{wo}: „{t[i].text}“ ragt hinaus");
+                if (a.x < 0 || a.xMax > Mathf.Min(rechts, Kampf.Zeichner.B) || a.yMax > 1080) funde.Add($"{wo}: „{t[i].text}“ ragt hinaus");
                 for (int j = 0; j < i; j++)
                 {
                     var b = t[j].ort;
@@ -184,8 +184,62 @@ static partial class Ablaeufe
                 }
             }
         }
-        Seiten(breit, Schau);
+        seitenVon(breit, Schau);
         Pruef(funde.Count == 0, $"{breit:0} breit: {seiten} Ansichten ohne Überlappung" + string.Concat(funde.Distinct().Take(12).Select(f => "\n          " + f)));
+    }
+    /// Karriere, Freies Fahren, Pause und Ergebnis, am Anfang und mit vollem Spielstand
+    static void Menueseiten(float breit, Action<string> schau)
+    {
+        Kampf.Zeichner.B = breit;
+        Malbuch.blatt = new();
+        try
+        {
+            foreach (bool voll in new[] { false, true })
+            {
+                PlayerPrefs.alle.Clear();
+                if (voll)
+                {
+                    var s = new Spielstand();
+                    foreach (var l in Kampagne.Alle) s.Melde(l, 2, new Ergebnis { geschafft = true, zeit = 134.56f }, new Wertung { sterne = 2, punkte = 12345 });
+                    PlayerPrefs.SetString("mx2-karriere", s.AlsText());
+                }
+                string art = voll ? "voll" : "neu";
+                Buehne.Starte();
+                Bilder(3);
+                foreach (var l in Kampagne.Alle) StreckenBild.Hol(l.strecke);
+                System.Threading.Thread.Sleep(1500);
+                Tipp(Key.Enter);
+                for (int i = 0; i < Kampagne.Alle.Length; i++) { Sekunden(.5f); schau($"karriere-{art}-{i}"); Tipp(Key.DownArrow); }
+                Sekunden(.3f);
+                schau($"karriere-{art}-zurueck");
+                Tipp(Key.Escape, Key.DownArrow, Key.DownArrow, Key.Enter);
+                for (int i = 0; i < Strecken.Alle.Length; i++) { Sekunden(.5f); schau($"frei-{art}-{i}"); Tipp(Key.DownArrow); }
+                foreach (string wo in new[] { "heide", Strecken.Park.id })
+                {
+                    Buehne.Starte("-strecke", wo);
+                    Bis(() => R?.phase == Phase.Fahrt, 8);
+                    Tipp(Key.Escape);
+                    Sekunden(.5f);
+                    schau($"pause-{art}-{wo}");
+                }
+                Buehne.Starte();
+                Bilder(3);
+                foreach (var l in voll ? Kampagne.Alle : new[] { Kampagne.Alle[0] })
+                {
+                    Waehle(l.id, 1);
+                    Bis(() => R?.phase == Phase.Fahrt, 8);
+                    Tipp(Key.Escape);
+                    Sekunden(.5f);
+                    schau($"pause-{art}-{l.id}");
+                    Tipp(Key.Escape);
+                    if (R.lauf.modus != Modus.Front) R.Ende(voll, "Test"); else R.Ende(true, "Test");
+                    Bis(() => Seite == Menue.Seite.Ergebnis, 20);
+                    Sekunden(2);
+                    schau($"ergebnis-{art}-{l.id}");
+                }
+            }
+        }
+        finally { Kampf.Zeichner.B = 1920; Malbuch.blatt = null; }
     }
     /// Geht durch jeden Zustand der Werkstatt
     static void Seiten(float breit, Action<string> schau)
@@ -238,7 +292,8 @@ static partial class Ablaeufe
         }
 
         foreach (float breit in new[] { 1920f, 1440 })
-                Seiten(breit, wo => File.WriteAllText(Path.Combine(ordner, $"{wo}-{breit:0}.txt"), Malbuch.blatt.ToString()));
+            foreach (Action<float, Action<string>> alle in new Action<float, Action<string>>[] { Menueseiten, Seiten })
+                alle(breit, wo => { Jetzt(); File.WriteAllText(Path.Combine(ordner, $"{wo}-{breit:0}.txt"), Malbuch.blatt.ToString()); });
             Malbuch.blatt = new();
             Buehne.Starte();
             Sekunden(1);

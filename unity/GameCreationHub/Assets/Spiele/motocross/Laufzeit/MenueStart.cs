@@ -27,7 +27,7 @@ namespace Mx
             return glanz[name] = Mathf.MoveTowards(g, an ? 1 : 0, takt * (an ? 9 : 7));
         }
         /// Neue Seite: Nichts leuchtet nach
-        void GlanzNeu() { glanz.Clear(); zuletzt = null; }
+        void GlanzNeu() { glanz.Clear(); zuletzt = knopfJetzt = knopfVorher = null; }
         static float Weich(float t) => 1 - (1 - t) * (1 - t);
 
         /// Zeile einer Auswahl: Unter Maus oder Tasten liegt das gelbe Schild, sonst nur Schrift. neben = klein am rechten Ende
@@ -43,22 +43,36 @@ namespace Mx
             if (los) Klang(true);
             return los;
         }
-        /// Schräger Knopf. wichtig = gelb, davon gibt es auf einer Seite höchstens einen
+        /// Gewählter Knopf in diesem und im letzten Bild
+        string knopfJetzt, knopfVorher;
+        /// Schräger Knopf, gewählt ist er gelb. wichtig = auch sonst gelb, solange kein anderer gewählt ist: So gibt es immer nur einen
         bool SchildKnopf(Rect r, string s, bool wichtig)
         {
             bool los = Bedienung.Knopf(r, out bool hell);
             float g = Weich(Glanz("Knopf " + s, hell));
+            if (hell) knopfJetzt = s;
+            wichtig &= knopfVorher == null || knopfVorher == s;
             Zeichen.Schild(r, (wichtig ? Zeichen.GELB : Zeichen.PAPIER.Mit(.16f)).Mit(auf));
-            Zeichen.Schild(new Rect(r.x, r.y, r.width * g, r.height), Zeichen.PAPIER.Mit(auf));
+            // Der wichtige ist schon gelb: Unter der Maus wird er hell
+            if (!wichtig || Bedienung.MitMaus) Zeichen.Schild(new Rect(r.x, r.y, r.width * g, r.height), (wichtig ? Zeichen.PAPIER : Zeichen.GELB).Mit(auf));
             Zeichen.Schrift(r.center.x, r.center.y, s, 28, (wichtig || g > .5f ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Rand.Mitte, false, r.width - 24);
             if (los) Klang(true);
             return los;
         }
+        /// Feld einer Reihe, von der genau eins gewählt ist: Papier = gewählt, gelb = gewählt und mit den Tasten darauf
+        bool Blattfeld(Rect r, string s, bool an, float groesse, out bool hell)
+        {
+            bool los = Bedienung.Knopf(r, out hell);
+            float g = Glanz("Feld " + s, hell);
+            Zeichen.Schild(r, (an ? hell && !Bedienung.MitMaus ? Zeichen.GELB : Zeichen.PAPIER : Zeichen.PAPIER.Mit(.14f + .16f * g)).Mit(auf));
+            Zeichen.Schrift(r.center.x, r.center.y, s, groesse, (an ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Rand.Mitte, false, r.width - 20);
+            if (los && !an) Klang(true);
+            return los;
+        }
         /// Tasten ganz unten, jede mit einer Kappe: „[Enter|A] starten“, nach dem Strich der Knopf am Controller.
         /// Unten rechts steht der Hinweis auf den Stil (Basis/Stil), bis dorthin darf die Zeile nicht reichen
-        void Tastenzeile(string s)
+        void Tastenzeile(string s, float x = X, float y = 1030)
         {
-            float x = X, y = Zeichner.H - 50;
             foreach (string teil in s.Split('['))
             {
                 int zu = teil.IndexOf(']');
@@ -69,6 +83,7 @@ namespace Mx
                 Zeichen.Flaeche(new Rect(x, y - 16, b, 32), Zeichen.PAPIER.Mit(.90f * auf), false);
                 Zeichner.Text(x + b / 2, y, kappe, 20, Zeichen.TINTE.Mit(auf), Schnitt.Halbfett, Rand.Mitte);
                 x += b + 12;
+                if (was == "") { x -= 4; continue; }
                 Zeichner.Text(x, y, was, 22, Zeichen.PAPIER.Mit(.90f * auf), Schnitt.Normal, Rand.Links, true);
                 x += Zeichner.Breite(was, 22) + 34;
             }

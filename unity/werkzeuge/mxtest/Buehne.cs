@@ -48,7 +48,7 @@ public static class Buehne
         // Awake kommt in Unity in keiner festen Reihenfolge: hier der ungünstige Fall, der Fahrer wacht erst nach dem Spiel auf
         spiel = new Motocross { rad = new Motorrad(), fahrer = new Fahrer(), kamera = new Camera(), klang = new Motorklang(), dreck = new Dreck(), natur = new Natur() };
         spiel.gameObject.scene = new() { path = pfad };
-        spiel.strecke = Array.Find(Strecken.Alle, s => s.szene == pfad).id;
+        spiel.strecke = Array.Find(Strecken.Szenen, s => s.szene == pfad).id;
         Ruf("Awake");
         Ruf("Start");
     }

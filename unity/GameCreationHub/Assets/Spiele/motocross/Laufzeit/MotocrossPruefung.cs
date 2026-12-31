@@ -367,7 +367,7 @@ public partial class Motocross
         float s = b.gesamt;
         yield return new WaitForSeconds(.4f);
         Pruef("Pause hält das Spiel an", b.gesamt == s, b.gesamt - s);
-        for (int i = 0; i < 3; i++) yield return Tipp(Key.DownArrow);
+        for (int i = 0; i < (menue.freieFahrt ? 4 : 3); i++) yield return Tipp(Key.DownArrow); // beim freien Fahren steht die Werkstatt davor
         yield return Tipp(Key.Enter);
         Pruef("Zum Menü", imMenue && menue.seite == Menue.Seite.Frei, (int)menue.seite);
         yield return Tipp(Key.Escape);

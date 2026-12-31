@@ -89,15 +89,20 @@ namespace Mx
         public static void Kreis(float x, float y, float r, Color c) => Form("kreis", new Rect(x - r, y - r, 2 * r, 2 * r), c);
         public static void Tafel(Rect r, string zahl, Color a, Color b)
         {
-            Form("tafel", r, a);
-            Malbuch.Text(r.center.x, r.y + r.height * .47f, zahl, r.height * .7f, b, 2, 1);
+            Form("tafel", r, Satt(a));
+            Malbuch.Text(r.center.x, r.y + r.height * .47f, zahl, r.height * (zahl.Length > 2 ? .44f : zahl.Length > 1 ? .56f : .70f), b, 2, 1);
         }
-        public static void Stern(Rect r, Color c) => Form("stern", r, c);
-        public static void Flaeche(Rect r, Color c, bool rand = true) => Malbuch.Flaeche(r, c);
-        public static void Schild(Rect r, Color c) => Malbuch.Flaeche(r, c);
-        public static void Verlauf(string seite, Rect r, float a) => Malbuch.Flaeche(r, Kampf.Zeichner.Mit(ERDE, .6f * a));
-        public static bool Foto(string id, Rect r, float a = 1) => true;
-        public static void Schrift(float x, float y, string s, float g, Color c, Kampf.Rand rand = Kampf.Rand.Links, bool schatten = false, float platz = 0) => Kampf.Zeichner.Text(x, y, s, g, c, Kampf.Schnitt.Fett, rand);
+        /// Wie Color.linear: Zeichen.cs malt Flächen so, dass sie satt wirken
+        static Color Satt(Color c) => new(Mathf.Pow(c.r, 2.2f), Mathf.Pow(c.g, 2.2f), Mathf.Pow(c.b, 2.2f), c.a);
+        public static void Stern(Rect r, Color c) => Form("stern", r, Satt(c));
+        public static void Flaeche(Rect r, Color c, bool rand = true) => Malbuch.Flaeche(r, Satt(c));
+        public static void Schild(Rect r, Color c) => Form("schild", r, Satt(c));
+        public static void Verlauf(string seite, Rect r, float a) => Form(seite, r, Kampf.Zeichner.Mit(Satt(ERDE), a));
+        public static bool Foto(string id, Rect r, float a = 1) { Form("foto:" + id, r, new Color(1, 1, 1, a)); return true; }
+        public static void Schrift(float x, float y, string s, float g, Color c, Kampf.Rand rand = Kampf.Rand.Links, bool schatten = false, float platz = 0) {
+            float b = Malbuch.Breite(s, g, 2);
+            Kampf.Zeichner.Text(x, y, s, platz > 0 && b > platz ? g * platz / b : g, c, Kampf.Schnitt.Fett, rand);
+        }
         public static void Sterne(float x, float y, float g, int n, float dunkel = .16f) { for (int i = 0; i < 3; i++) Form("stern", new Rect(x + i * g * 1.18f, y, g, g), i < n ? GELB : Kampf.Zeichner.Mit(PAPIER, dunkel)); }
     }
 }
@@ -121,7 +126,9 @@ namespace Kampf
         {
             if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(s)) return;
             Merke(x, y, s);
-            Malbuch.Text(x, y, s, g, c, (int)w, (int)rand);
+            // platz: zu lange Schrift wird kleiner, wie im Spiel
+            float b = platz > 0 ? Breite(s, g, w) : 0;
+            Malbuch.Text(x, y, s, b > platz ? g * platz / b : g, c, (int)w, (int)rand);
         }
         static void Merke(float x, float y, string s)
         {

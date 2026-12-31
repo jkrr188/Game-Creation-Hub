@@ -30,7 +30,7 @@ static partial class Ablaeufe
         if (Directory.Exists(ordner)) Directory.Delete(ordner, true);
         Directory.CreateDirectory(ordner);
         try { tu(); }
-        catch (Exception e) { Pruef(false, $"{name}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault(z => z.Contains("Motocross") || z.Contains("Mx."))?.Trim()}"); }
+        catch (Exception e) { Pruef(false, $"{name}: {e} {e.StackTrace?.Split('\n').FirstOrDefault(z => z.Contains("Motocross") || z.Contains("Mx."))?.Trim()}"); }
         if (Directory.Exists(ordner)) Directory.Delete(ordner, true);
     }
 
@@ -360,7 +360,7 @@ static partial class Ablaeufe
             if (R?.lauf.modus != Modus.Frei || B.T.id != id) Pruef(false, $"-strecke {id} startet nicht");
         }
         // Freies Fahren von dort beenden
-        Tipp(Key.Escape, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.Enter);
+        Tipp(Key.Escape, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.Enter);
         Pruef(ImMenue && Seite == Menue.Seite.Frei, "-strecke: alle drei, aus dem freien Fahren zurück ins Menü");
 
         // Vorführung läuft allein, eine Taste übernimmt, danach zählt es für den Spieler

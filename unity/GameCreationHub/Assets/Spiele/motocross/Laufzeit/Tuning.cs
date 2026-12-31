@@ -13,6 +13,9 @@ namespace Mx
     {
         /// plus und minus = je ein kurzer Satzteil für die Karte
         public string id, name, text, plus = "", minus = "";
+        /// Andere Beschreibung fürs E-Bike, leer = dieselbe
+        public string elektro = "";
+        public string Text(Bike b) => elektro != "" && b?.motor == MotorArt.Elektro ? elektro : text;
         public Steck steck;
         /// Antrieb. unten/oben = Kraft bei niedriger und hoher Drehzahl · gang = Faktor auf alle Gänge (kurz < 1 < lang, mit Zugkraft und Endtempo)
         public float leistung = 1, unten = 1, oben = 1, gang = 1, ansprechen = 1, schwung = 1, motorbremse = 1, wheelie = 1, heck = 1;
@@ -46,8 +49,8 @@ namespace Mx
         public static readonly Teil[] Alle =
         {
             Serie(Steck.Motor, "Ausgewogen, so wie das Bike gedacht ist."),
-            new() { steck = Steck.Motor, id = "drehmoment", name = "Drehmoment", text = "Mehr Hub, schwere Kurbelwelle. Zieht aus jeder Ecke, oben geht die Luft aus.", plus = "Druck von unten", minus = "oben zäh", unten = 1.24f, oben = .91f, schwung = 1.25f, ansprechen = .92f, motorbremse = 1.1f, heck = .92f },
-            new() { steck = Steck.Motor, id = "drehzahl", name = "Drehzahl", text = "Scharfe Nockenwelle, leichte Kurbel. Oben schreit er, unten passiert wenig.", plus = "oben viel Kraft", minus = "unten schwach", unten = .79f, oben = 1.13f, schwung = .75f, ansprechen = 1.12f, motorbremse = .85f, heck = 1.12f },
+            new() { steck = Steck.Motor, id = "drehmoment", name = "Drehmoment", text = "Mehr Hub, schwere Kurbelwelle. Zieht aus jeder Ecke, oben geht die Luft aus.", elektro = "Stärkere Wicklung, mehr Strom beim Anfahren. Zieht aus jeder Ecke, oben lässt er nach.", plus = "Druck von unten", minus = "oben zäh", unten = 1.24f, oben = .91f, schwung = 1.25f, ansprechen = .92f, motorbremse = 1.1f, heck = .92f },
+            new() { steck = Steck.Motor, id = "drehzahl", name = "Drehzahl", text = "Scharfe Nockenwelle, leichte Kurbel. Oben schreit er, unten passiert wenig.", elektro = "Leichter Rotor, der schneller drehen darf. Oben kommt viel, unten passiert wenig.", plus = "oben viel Kraft", minus = "unten schwach", unten = .79f, oben = 1.13f, schwung = .75f, ansprechen = 1.12f, motorbremse = .85f, heck = 1.12f },
             new() { steck = Steck.Motor, id = "werks", name = "Werksmotor", text = "Überall mehr Kraft. Dafür hängt er giftig am Gas und verzeiht wenig.", plus = "mehr Kraft überall", minus = "giftig, Heck kommt schnell", leistung = 1.09f, ansprechen = 1.35f, wheelie = 1.18f, heck = 1.28f, standfest = .95f },
 
             Serie(Steck.Auspuff, "Leise genug und überall brauchbar."),

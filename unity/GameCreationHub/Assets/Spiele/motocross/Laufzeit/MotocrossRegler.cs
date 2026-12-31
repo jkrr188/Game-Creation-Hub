@@ -80,6 +80,7 @@ public partial class Motocross
             name = "Start-Sicht", hilfe = "So startest du. Beim Fahren wechselst du mit der Taste für die Ego-Sicht.", wahl = new[] { "Verfolger", "Ego" }, max = 1,
             hol = () => kam.ego ? 1 : 0, setz = v => SetzeSicht(v > .5f),
         };
+        menue.Lage = () => (rennen.lauf.name, rennen.Endlos ? T.frei ? "Freies Fahren im Park" : $"Freies Fahren, Runde {rennen.Runde}" : (rennen.Runden > 1 ? $"Runde {rennen.Runde} von {rennen.Runden}" : Wertung.Uhr(rennen.zeit)) + (rennen.feld != null ? $", Platz {rennen.platz} von {rennen.Gesamt}" : ""));
         menue.Klang = gedrueckt => toene.Klick(gedrueckt);
         Einstellungen.Geaendert += Eingestellt;
         Eingestellt();
