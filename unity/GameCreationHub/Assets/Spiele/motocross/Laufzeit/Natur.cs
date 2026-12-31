@@ -7,7 +7,7 @@ using UnityEngine;
 /// Weiter draußen steht jeder Baum nur als flaches Bild, dasselbe, das seine letzte Detailstufe ohnehin zeigt
 public class Natur : MonoBehaviour
 {
-    [Serializable] public struct Vorlagen { public Art art; public GameObject[] formen, weit; }
+    [Serializable] public struct Vorlagen { public Art art; public GameObject[] formen, weit; public Standfuss[] fuss; }
     public Vorlagen[] vorlagen;
 
     // ---------- Felder im Park ----------
@@ -35,34 +35,53 @@ public class Natur : MonoBehaviour
         {
             if (grasDa && p.art is (Art.Farn or Art.Nessel or Art.Kraut)) continue;
             var q = Array.Find(vorlagen, q => q.art == p.art); bool weit = p.weit && q.weit is { Length: > 0 }; var v = weit ? q.weit : q.formen; if (v == null || v.Length == 0) continue;
-            if (!T.frei || weit) { Stelle(T, p, v[p.form % v.Length], transform); continue; }
-            var f = Hole(p.x, p.z); bool baum = p.art == Art.Fichte; Stelle(T, p, v[p.form % v.Length], baum || p.art == Art.Fels ? f.gross : f.klein); if (baum && q.weit is { Length: > 0 }) Stelle(T, p, q.weit[p.form % q.weit.Length], f.fern);
+            var fuss = q.fuss is { Length: > 0 } ? q.fuss[p.form % q.fuss.Length] : default; // auch die Fernform nimmt den Fuß der nahen, sonst spränge der Baum beim Wechsel
+            if (!T.frei || weit) { Stelle(T, p, v[p.form % v.Length], transform, fuss); continue; }
+            var f = Hole(p.x, p.z); bool baum = p.art == Art.Fichte; Stelle(T, p, v[p.form % v.Length], baum || p.art == Art.Fels ? f.gross : f.klein, fuss); if (baum && q.weit is { Length: > 0 }) Stelle(T, p, q.weit[p.form % q.weit.Length], f.fern, fuss);
         }
         if (gras) { gras.T = T; var spiel = FindAnyObjectByType<Motocross>(); if (spiel && spiel.rad) gras.rad = spiel.rad.transform; } // das Gras duckt sich im Fahrtwind
         hindernisse.Clear(); hindernisse.AddRange(plan.Hindernisse()); if (!T.frei) return;
         // Die Steine der Enduro-Trails stehen schon in der Szene und kommen mit in die Felder
         var enduro = GameObject.Find("Enduro"); if (enduro) foreach (var g in enduro.GetComponentsInChildren<LODGroup>()) g.transform.SetParent(Hole(g.transform.position.x, g.transform.position.z).klein, true);
     }
-    void Stelle(Strecke T, Pflanze p, GameObject vorlage, Transform eltern)
+    void Stelle(Strecke T, Pflanze p, GameObject vorlage, Transform eltern, Standfuss fuss)
     {
         var o = Instantiate(vorlage, eltern);
         // Bäume wachsen gerade, Steine und Totholz liegen im Hang. Was lebt, wächst zum Licht: Mit 80 % der Neigung standen Büsche waagrecht aus der Wand der Grube
         float neigt = p.art switch { Art.Fichte or Art.Felswand => 0, Art.Busch or Art.Farn or Art.Kraut or Art.Nessel => .3f, _ => .8f };
-        var dreh = Quaternion.FromToRotation(Vector3.up, Vector3.Slerp(Vector3.up, Boden(T, p.x, p.z), neigt)) * Quaternion.Euler(0, p.yaw, 0);
-        if (p.art == Art.Fels) { var (tief, streckt) = Versenke(T, p, Umriss(vorlage), dreh); o.transform.SetPositionAndRotation(new(p.x, p.y - tief, p.z), dreh); o.transform.localScale = new Vector3(1, streckt, 1) * p.groesse; return; }
-        o.transform.SetPositionAndRotation(new(p.x, p.y - (p.art == Art.Fichte ? .12f : .04f) * p.groesse, p.z), dreh); // Kein Baum wie der andere: schlanker oder breiter, höher oder gedrungener
-        float a = 0, b = 0; if (p.art is Art.Fichte or Art.Busch) { int i = Mathf.RoundToInt(p.x * 7), j = Mathf.RoundToInt(p.z * 7); a = Bewuchs.Zahl(i, j, 401) - .5f; b = Bewuchs.Zahl(i, j, 402) - .5f; } o.transform.localScale = new Vector3(1 + .22f * a, 1 + .26f * b, 1 + .22f * a) * p.groesse;
+        bool fels = p.art == Art.Fels; float yaw = fuss.rand is { Length: > 0 } ? Standfest.Drehung(T, p.x, p.z, fuss.schau, p.yaw, fels) : p.yaw;
+        var dreh = Quaternion.FromToRotation(Vector3.up, Vector3.Slerp(Vector3.up, Boden(T, p.x, p.z), neigt)) * Quaternion.Euler(0, yaw, 0);
+        if (fels) { var (tief, breit, streckt) = Versenke(T, p, Umriss(vorlage), dreh, fuss.rand); o.transform.SetPositionAndRotation(new(p.x, p.y - tief, p.z), dreh); o.transform.localScale = new Vector3(breit, streckt, breit) * p.groesse; return; }
+        // Kein Baum wie der andere: schlanker oder breiter, höher oder gedrungener
+        float a = 0, b = 0; if (p.art is Art.Fichte or Art.Busch) { int i = Mathf.RoundToInt(p.x * 7), j = Mathf.RoundToInt(p.z * 7); a = Bewuchs.Zahl(i, j, 401) - .5f; b = Bewuchs.Zahl(i, j, 402) - .5f; } var g = new Vector3(1 + .22f * a, 1 + .26f * b, 1 + .22f * a) * p.groesse;
+        var ort = new Vector3(p.x, p.y - (p.art == Art.Fichte ? .12f : .04f) * p.groesse, p.z);
+        // Der Fuß ist unten gerade abgeschnitten. Am Hang schwebte seine Talseite: so tief, dass auch dort die Schnittkante im Boden steckt. Außerhalb des Geländes gibt es keinen genauen Boden
+        if (p.art == Art.Fichte && fuss.rand is { Length: > 0 } && p.x > T.x0 + 2 && p.z > T.z0 + 2 && p.x < T.x0 + T.weit - 2 && p.z < T.z0 + T.weit - 2)
+            ort.y -= Mathf.Clamp(Standfest.Luft(T, fuss.rand, ort, dreh * Vector3.right * g.x, Vector3.up * g.y, dreh * Vector3.forward * g.z) + STECKT, 0, SINKT);
+        o.transform.SetPositionAndRotation(ort, dreh); o.transform.localScale = g;
     }
-    /// So tief steckt ein Fels im Boden (Teil seiner Höhe), gemessen an der Stelle, wo der Boden unter ihm am tiefsten liegt, und so tief höchstens
-    const float VERSENKT = .32f, HOECHSTENS = .65f;
-    /// Wie tief der Fels rutscht (Meter) und wie viel höher er dafür wird. Seine Oberkante bleibt genau, wo sie war: Danach richten sich die Hindernisse in Bewuchs.cs, über die man springt.
-    /// Früher zählte nur der Boden unter der Mitte, am Hang hing die untere Hälfte in der Luft und zeigte ihre Schnittfläche
-    static (float tief, float streckt) Versenke(Strecke T, Pflanze p, Bounds b, Quaternion dreh)
+    /// So tief steckt die Schnittkante eines Stamms mindestens im Boden, und so viel tiefer als in der Ebene sinkt ein Baum dafür höchstens (Meter)
+    const float STECKT = .04f, SINKT = .7f;
+    /// So tief steckt ein Fels im Boden (Teil seiner Höhe), gemessen an der Stelle, wo der Boden unter ihm am tiefsten liegt, und so tief höchstens. BREITER = so viel breiter wird er höchstens
+    const float VERSENKT = .32f, HOECHSTENS = .65f, BREITER = 1.18f;
+    /// Wie tief der Fels rutscht (Meter), wie viel breiter und wie viel höher er dafür wird. Seine Oberkante bleibt genau, wo sie war: Danach richten sich die Hindernisse in Bewuchs.cs, über die man springt.
+    /// Früher zählte nur der Boden unter der Mitte, am Hang hing die untere Hälfte in der Luft und zeigte ihre Schnittfläche. Nur in die Höhe gestreckt sah ein Fels aus wie ein Baumstumpf, deshalb wächst er mit in die Breite
+    static (float tief, float breit, float streckt) Versenke(Strecke T, Pflanze p, Bounds b, Quaternion dreh, Vector3[] rand)
     {
-        const float FRUEHER = .22f; float h = b.max.y * p.groesse, luft = 0; if (h < .01f) return (FRUEHER * p.groesse, 1);
-        for (int i = 0; i < 12; i++) { float w = i * Mathf.PI / 6; var q = dreh * (new Vector3(b.center.x + b.extents.x * .85f * Mathf.Cos(w), b.min.y, b.center.z + b.extents.z * .85f * Mathf.Sin(w)) * p.groesse); luft = Mathf.Max(luft, p.y + q.y - T.Sicht(p.x + q.x, p.z + q.z)); }
-        float tief = Mathf.Max(FRUEHER * p.groesse, Mathf.Min(luft + VERSENKT * h, HOECHSTENS * h)); return (tief, 1 + (tief - FRUEHER * p.groesse) / h);
+        const float FRUEHER = .22f; float h = b.max.y * p.groesse, luft = 0; if (h < .01f) return (FRUEHER * p.groesse, 1, 1); float tief = 0, breit = 1, streckt = 1;
+        if (rand is { Length: > 0 }) for (int i = 0; i < 3; i++) // zweimal nachrechnen, denn größer reicht er weiter ins Tal
+        {
+            luft = Mathf.Max(0, Standfest.Luft(T, rand, new(p.x, p.y, p.z), dreh * Vector3.right * (breit * p.groesse), dreh * Vector3.up * (streckt * p.groesse), dreh * Vector3.forward * (breit * p.groesse)));
+            tief = Mathf.Max(FRUEHER * p.groesse, Mathf.Min(luft + RAND * h, HOECHSTENS * h)); streckt = 1 + (tief - FRUEHER * p.groesse) / h; breit = Mathf.Clamp(Mathf.Sqrt(streckt), 1, BREITER);
+        }
+        else
+        {
+            for (int i = 0; i < 12; i++) { float w = i * Mathf.PI / 6; var q = dreh * (new Vector3(b.center.x + b.extents.x * .85f * Mathf.Cos(w), b.min.y, b.center.z + b.extents.z * .85f * Mathf.Sin(w)) * p.groesse); luft = Mathf.Max(luft, p.y + q.y - T.Sicht(p.x + q.x, p.z + q.z)); }
+            tief = Mathf.Max(FRUEHER * p.groesse, Mathf.Min(luft + VERSENKT * h, HOECHSTENS * h)); streckt = 1 + (tief - FRUEHER * p.groesse) / h;
+        }
+        return (tief, breit, streckt);
     }
+    const float RAND = .12f; // am wirklichen Rand gemessen reicht weniger Reserve
     readonly Dictionary<GameObject, Bounds> umrisse = new();
     /// Maße der feinsten Stufe, vom Ursprung der Vorlage aus
     Bounds Umriss(GameObject vorlage)

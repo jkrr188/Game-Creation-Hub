@@ -26,7 +26,7 @@ public static class MotocrossEnduro
         foreach (var f in liste)
         {
             nr++; var z = new Zufall(700 + nr); var r = new Rahmen(T, f);
-            if (f.art is "steine" or "stufen") { blank ??= Lade("rep:fels_trocken", 170, new(1.16f, 1.13f, 1.08f)); moos ??= Lade("rep:fels_moos_klein", 110, new(.86f, .85f, .80f)); var g = MotocrossBau.Leer("Steine " + f.name, e); if (f.art == "steine") Steine(g, T, f, r, z, blank, moos); else Stufen(g, T, f, r, z, blank); Flanke(g, T, r, z, moos); continue; }
+            if (f.art is "steine" or "stufen") { blank ??= Lade("rep:fels_trocken", 170, new(1.16f, 1.13f, 1.08f)); moos ??= Lade("rep:fels_moos_klein", 110, new(.86f, .85f, .80f)).Where((_, i) => i != MotocrossNatur.KLOTZ).ToArray(); var g = MotocrossBau.Leer("Steine " + f.name, e); if (f.art == "steine") Steine(g, T, f, r, z, blank, moos); else Stufen(g, T, f, r, z, blank); Flanke(g, T, r, z, moos); continue; }
             var N = new Netz(); N.Push(Matrix4x4.Translate(-r.mitte)); if (f.art == "stamm") for (int k = 0; k < f.n; k++) Stamm(N, T, f, r, (k + .5f) * f.welle, z, nr * 10 + k); else Wurzeln(N, T, f, r, z, nr * 50); N.Pop();
             Stell(N, f.name, e, r.mitte);
         }
@@ -184,14 +184,14 @@ public static class MotocrossEnduro
 
     // ---------- Steine ----------
     /// Fertiger Stein aus dem Repertoire mit den Ecken seines feinsten Netzes, Mitte der Unterseite im Ursprung
-    struct Brocken { public GameObject vorlage; public Vector3[] punkte; public float breit; }
+    struct Brocken { public GameObject vorlage; public Vector3[] punkte; public float breit; public Standfuss fuss; }
     static Brocken[] Lade(string rep, float weite, Color ton)
     {
         var o = new List<Brocken>(); foreach (var v in HubSzenenBau.Sorten(rep, weite, -1, false, ton, .75f))
         {
             foreach (var m in v.GetComponentsInChildren<MeshRenderer>(true).SelectMany(x => x.sharedMaterials).Where(x => x && x.HasProperty("_SupportDecals")).Distinct()) if (m.GetFloat("_SupportDecals") > 0) { OhneAufkleber(m); HDMaterial.ValidateMaterial(m); EditorUtility.SetDirty(m); }
             var fein = v.GetComponent<LODGroup>().GetLODs()[0].renderers[0].GetComponent<MeshFilter>(); var lage = v.transform.worldToLocalMatrix * fein.transform.localToWorldMatrix; var e = fein.sharedMesh.vertices; int schritt = Mathf.Max(1, e.Length / 2500);
-            var p = e.Where((_, i) => i % schritt == 0).Select(q => lage.MultiplyPoint3x4(q)).ToArray(); if (p.Length == 0) continue; o.Add(new Brocken { vorlage = v, punkte = p, breit = Mathf.Max(.05f, Mathf.Max(p.Max(q => q.x) - p.Min(q => q.x), p.Max(q => q.z) - p.Min(q => q.z))) });
+            var p = e.Where((_, i) => i % schritt == 0).Select(q => lage.MultiplyPoint3x4(q)).ToArray(); if (p.Length == 0) continue; o.Add(new Brocken { vorlage = v, punkte = p, breit = Mathf.Max(.05f, Mathf.Max(p.Max(q => q.x) - p.Min(q => q.x), p.Max(q => q.z) - p.Min(q => q.z))), fuss = MotocrossNatur.Fussmass(v, true) });
         }
         if (o.Count == 0) throw new System.InvalidOperationException("Keine Steine aus " + rep); return o.ToArray();
     }
@@ -206,7 +206,7 @@ public static class MotocrossEnduro
                 float q = z.Z(-weit, weit), u = z.Z(.2f, R.lang - .2f), breit = Mathf.Lerp(von, bis, Mathf.Pow(z.Z(), 1.6f)); bool neben = Mathf.Abs(q) - breit * .55f > R.breit + .15f;
                 // Große Steine sitzen auf den Buckeln, dasselbe Rauschen wie in Strecke.Hoehe
                 if (schatten && !neben && Bewuchs.Rausch((f.s + u) * .5f, q * .5f, 73) < .45f) continue; if (liegt.Any(k => (k.x - q) * (k.x - q) + (k.y - u) * (k.y - u) < enge * (k.z + breit / 2) * (k.z + breit / 2))) continue;
-                var b = z.Aus(neben ? moos : blank); float g = breit / b.breit, flach = neben ? z.Z(.8f, 1) : z.Z(.85f, 1.1f), yaw = z.Z(0, 360); var ort = R.Boden(q, u); var lage = Matrix4x4.TRS(new Vector3(ort.x, 0, ort.z), Quaternion.Euler(0, yaw, 0), new Vector3(g, g * flach, g)); float hoch = -1e9f; foreach (var p in b.punkte) { var w = lage.MultiplyPoint3x4(p); hoch = Mathf.Max(hoch, w.y - T.Sicht(w.x, w.z)); }
+                var b = z.Aus(neben ? moos : blank); float g = breit / b.breit, flach = neben ? z.Z(.8f, 1) : z.Z(.85f, 1.1f), yaw = z.Z(0, 360); var ort = R.Boden(q, u); if (neben) yaw = Schau(T, b, ort, yaw); var lage = Matrix4x4.TRS(new Vector3(ort.x, 0, ort.z), Quaternion.Euler(0, yaw, 0), new Vector3(g, g * flach, g)); float hoch = -1e9f; foreach (var p in b.punkte) { var w = lage.MultiplyPoint3x4(p); hoch = Mathf.Max(hoch, w.y - T.Sicht(w.x, w.z)); }
                 float schaut = neben ? breit * z.Z(.22f, .42f) : Mathf.Min(STEIN_HOCH, breit * .32f) * z.Z(.75f, 1); ort.y = schaut - hoch; // der höchste Punkt schaut genau so weit heraus
                 var o = HubSzenenBau.Setze("Stein", b.vorlage, ort, yaw, g, e); o.transform.localScale = new Vector3(g, g * flach, g); if (!schatten) foreach (var m in o.GetComponentsInChildren<MeshRenderer>(true)) m.shadowCastingMode = ShadowCastingMode.Off;
                 liegt.Add(new(q, u, breit / 2)); da++;
@@ -215,6 +215,8 @@ public static class MotocrossEnduro
         Lege(Mathf.Min(100, Mathf.RoundToInt(flaeche * .42f)), .30f, .85f, .72f, true); Lege(Mathf.Min(170, Mathf.RoundToInt(flaeche * 1.1f)), .16f, .42f, .8f, false);
     }
 
+    /// Bemooste Steine zeigen ihre ebene, dunkle Seite dem Hang und nicht dem Fahrer
+    static float Schau(Strecke T, Brocken b, Vector3 ort, float yaw) => b.fuss.rand is { Length: > 0 } ? Standfest.Drehung(T, ort.x, ort.z, b.fuss.schau, yaw, true) : yaw;
     /// Stein der Breite breit bei (q, u): Sein höchster Punkt schaut genau so weit aus dem Boden
     static void Stein(Transform e, Strecke T, Rahmen R, Brocken b, float q, float u, float breit, float flach, float yaw, float schaut)
     {
@@ -236,7 +238,7 @@ public static class MotocrossEnduro
     /// Bemooste Brocken dicht neben der Spur: Sie machen die Stelle schmal, ohne im Weg zu liegen
     static void Flanke(Transform e, Strecke T, Rahmen R, Zufall z, Brocken[] moos)
     {
-        foreach (int s in new[] { -1, 1 }) for (float u = z.Z(.3f, 2); u < R.lang; u += z.Z(1.7f, 4.2f)) { float breit = z.Z(.6f, 1.25f), q = s * (R.breit + .45f + breit / 2 + z.Z(0, .5f)); var p = R.Boden(q, u); if (T.lat[T.Zelle(p.x, p.z)] < T.W + .45f + breit * .4f) continue; Stein(e, T, R, z.Aus(moos), q, u, breit, z.Z(.8f, 1.1f), z.Z(0, 360), breit * z.Z(.32f, .5f)); }
+        foreach (int s in new[] { -1, 1 }) for (float u = z.Z(.3f, 2); u < R.lang; u += z.Z(1.7f, 4.2f)) { float breit = z.Z(.6f, 1.25f), q = s * (R.breit + .45f + breit / 2 + z.Z(0, .5f)); var p = R.Boden(q, u); if (T.lat[T.Zelle(p.x, p.z)] < T.W + .45f + breit * .4f) continue; var b = z.Aus(moos); Stein(e, T, R, b, q, u, breit, z.Z(.8f, 1.1f), Schau(T, b, p, z.Z(0, 360)), breit * z.Z(.32f, .5f)); }
     }
 
     // ---------- Tore der Events ----------
