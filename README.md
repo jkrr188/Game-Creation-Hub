@@ -32,17 +32,17 @@ Game Creation Hub is an app for your own computer. You chat about the game you w
 Click one to jump to it.
 
 <p align="center">
-<a href="#motocross"><img src="docs/bilder/readme/kachel-motocross.jpg" width="19%" alt="Motocross"></a>
-<a href="#häuserkampf"><img src="docs/bilder/readme/kachel-haeuserkampf.jpg" width="19%" alt="Häuserkampf"></a>
-<a href="#pass-17"><img src="docs/bilder/readme/kachel-rallye.jpg" width="19%" alt="Pass 17"></a>
-<a href="#meridian"><img src="docs/bilder/readme/kachel-meridian.jpg" width="19%" alt="Meridian"></a>
-<a href="#inselreiche"><img src="docs/bilder/readme/kachel-inselreiche.jpg" width="19%" alt="Inselreiche"></a>
+<a href="#motocross"><img src="docs/bilder/readme/kachel-motocross.jpg" width="18.4%" alt="Motocross"></a>
+<a href="#häuserkampf"><img src="docs/bilder/readme/kachel-haeuserkampf.jpg" width="18.4%" alt="Häuserkampf"></a>
+<a href="#pass-17"><img src="docs/bilder/readme/kachel-rallye.jpg" width="18.4%" alt="Pass 17"></a>
+<a href="#meridian"><img src="docs/bilder/readme/kachel-meridian.jpg" width="18.4%" alt="Meridian"></a>
+<a href="#inselreiche"><img src="docs/bilder/readme/kachel-inselreiche.jpg" width="18.4%" alt="Inselreiche"></a>
 <br>
-<a href="#schrott-derby"><img src="docs/bilder/readme/kachel-derby.jpg" width="19%" alt="Schrott-Derby"></a>
-<a href="#falllinie"><img src="docs/bilder/readme/kachel-falllinie.jpg" width="19%" alt="Falllinie"></a>
-<a href="#sternensprung"><img src="docs/bilder/readme/kachel-sternensprung.jpg" width="19%" alt="Sternensprung"></a>
-<a href="#nachtflut"><img src="docs/bilder/readme/kachel-nachtflut.jpg" width="19%" alt="Nachtflut"></a>
-<a href="#straßenrausch"><img src="docs/bilder/readme/kachel-strassenrausch.jpg" width="19%" alt="Straßenrausch"></a>
+<a href="#schrott-derby"><img src="docs/bilder/readme/kachel-derby.jpg" width="18.4%" alt="Schrott-Derby"></a>
+<a href="#falllinie"><img src="docs/bilder/readme/kachel-falllinie.jpg" width="18.4%" alt="Falllinie"></a>
+<a href="#sternensprung"><img src="docs/bilder/readme/kachel-sternensprung.jpg" width="18.4%" alt="Sternensprung"></a>
+<a href="#nachtflut"><img src="docs/bilder/readme/kachel-nachtflut.jpg" width="18.4%" alt="Nachtflut"></a>
+<a href="#straßenrausch"><img src="docs/bilder/readme/kachel-strassenrausch.jpg" width="18.4%" alt="Straßenrausch"></a>
 </p>
 
 Every picture of a game on this page was captured in the running game.
@@ -60,9 +60,9 @@ Press <kbd>T</kbd> in any game to switch between Realistic, Retro, Neon and Comi
 <img src="docs/bilder/readme/motocross.jpg" width="100%" alt="Rider on a blue motocross bike in the freeride park">
 
 <p>
-<img src="docs/bilder/readme/motocross-2.jpg" width="32.8%" alt="Helmet camera in the middle of a whip">
-<img src="docs/bilder/readme/motocross-3.jpg" width="32.8%" alt="Start ramp of the freeride park">
-<img src="docs/bilder/readme/motocross-4.jpg" width="32.8%" alt="Choosing a bike in the workshop">
+<img src="docs/bilder/readme/motocross-2.jpg" width="32%" alt="Helmet camera in the middle of a whip">
+<img src="docs/bilder/readme/motocross-3.jpg" width="32%" alt="Start ramp of the freeride park">
+<img src="docs/bilder/readme/motocross-4.jpg" width="32%" alt="Choosing a bike in the workshop">
 </p>
 
 <kbd>W</kbd> <kbd>S</kbd> throttle, brake · <kbd>A</kbd> <kbd>D</kbd> steer, whip in the air · <kbd>Shift</kbd> lean back · <kbd>E</kbd> trick · <kbd>C</kbd> helmet camera
@@ -74,9 +74,9 @@ Press <kbd>T</kbd> in any game to switch between Realistic, Retro, Neon and Comi
 <img src="docs/bilder/readme/haeuserkampf.jpg" width="100%" alt="Burning bus with banners across a street at night">
 
 <p>
-<img src="docs/bilder/readme/haeuserkampf-2.jpg" width="32.8%" alt="Aiming down the street during a firefight">
-<img src="docs/bilder/readme/haeuserkampf-3.jpg" width="32.8%" alt="Five kinds of enemies side by side">
-<img src="docs/bilder/readme/haeuserkampf-4.jpg" width="32.8%" alt="Burning barricade at dusk">
+<img src="docs/bilder/readme/haeuserkampf-2.jpg" width="32%" alt="Aiming down the street during a firefight">
+<img src="docs/bilder/readme/haeuserkampf-3.jpg" width="32%" alt="Five kinds of enemies side by side">
+<img src="docs/bilder/readme/haeuserkampf-4.jpg" width="32%" alt="Burning barricade at dusk">
 </p>
 
 <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move · <kbd>Q</kbd> <kbd>E</kbd> lean · <kbd>C</kbd> crouch, slide · <kbd>G</kbd> grenade · <kbd>R</kbd> reload
@@ -88,9 +88,9 @@ Press <kbd>T</kbd> in any game to switch between Realistic, Retro, Neon and Comi
 <img src="docs/bilder/readme/rallye.jpg" width="100%" alt="Rally car drifting through snow">
 
 <p>
-<img src="docs/bilder/readme/rallye-2.jpg" width="32.8%" alt="View from the rally cockpit">
-<img src="docs/bilder/readme/rallye-3.jpg" width="32.8%" alt="Rally car jumping on gravel">
-<img src="docs/bilder/readme/rallye-4.jpg" width="32.8%" alt="Rally car in a tarmac corner">
+<img src="docs/bilder/readme/rallye-2.jpg" width="32%" alt="View from the rally cockpit">
+<img src="docs/bilder/readme/rallye-3.jpg" width="32%" alt="Rally car jumping on gravel">
+<img src="docs/bilder/readme/rallye-4.jpg" width="32%" alt="Rally car in a tarmac corner">
 </p>
 
 <kbd>W</kbd> <kbd>S</kbd> throttle, brake · <kbd>A</kbd> <kbd>D</kbd> steer · <kbd>Space</kbd> handbrake · <kbd>C</kbd> cockpit, chase, bonnet, wide
@@ -102,9 +102,9 @@ Press <kbd>T</kbd> in any game to switch between Realistic, Retro, Neon and Comi
 <img src="docs/bilder/readme/meridian.jpg" width="100%" alt="Globe in a brass frame with coloured territories">
 
 <p>
-<img src="docs/bilder/readme/meridian-2.jpg" width="32.8%" alt="Dice battle with an explosion">
-<img src="docs/bilder/readme/meridian-3.jpg" width="32.8%" alt="Storms over the Atlantic">
-<img src="docs/bilder/readme/meridian-4.jpg" width="32.8%" alt="The globe rolled out into a map">
+<img src="docs/bilder/readme/meridian-2.jpg" width="32%" alt="Dice battle with an explosion">
+<img src="docs/bilder/readme/meridian-3.jpg" width="32%" alt="Storms over the Atlantic">
+<img src="docs/bilder/readme/meridian-4.jpg" width="32%" alt="The globe rolled out into a map">
 </p>
 
 <kbd>Drag</kbd> spin the globe · <kbd>M</kbd> unroll it into a map · <kbd>Space</kbd> next · <kbd>Z</kbd> take back
@@ -116,9 +116,9 @@ Press <kbd>T</kbd> in any game to switch between Realistic, Retro, Neon and Comi
 <img src="docs/bilder/readme/inselreiche.jpg" width="100%" alt="Castles and wheat fields on the board">
 
 <p>
-<img src="docs/bilder/readme/inselreiche-2.jpg" width="32.8%" alt="The whole board in play">
-<img src="docs/bilder/readme/inselreiche-3.jpg" width="32.8%" alt="Hologram battle with dice">
-<img src="docs/bilder/readme/inselreiche-4.jpg" width="32.8%" alt="Close-up of a homeland">
+<img src="docs/bilder/readme/inselreiche-2.jpg" width="32%" alt="The whole board in play">
+<img src="docs/bilder/readme/inselreiche-3.jpg" width="32%" alt="Hologram battle with dice">
+<img src="docs/bilder/readme/inselreiche-4.jpg" width="32%" alt="Close-up of a homeland">
 </p>
 
 <kbd>Mouse</kbd> everything · <kbd>Right-drag</kbd> turn the board · <kbd>K</kbd> sea chart · <kbd>Space</kbd> roll, next
@@ -130,9 +130,9 @@ Press <kbd>T</kbd> in any game to switch between Realistic, Retro, Neon and Comi
 <img src="docs/bilder/readme/derby.jpg" width="100%" alt="Red car ramming an enemy into the air">
 
 <p>
-<img src="docs/bilder/readme/derby-2.jpg" width="32.8%" alt="The armoured boss truck">
-<img src="docs/bilder/readme/derby-3.jpg" width="32.8%" alt="The arena from above">
-<img src="docs/bilder/readme/derby-4.jpg" width="32.8%" alt="The number 13 muscle car">
+<img src="docs/bilder/readme/derby-2.jpg" width="32%" alt="The armoured boss truck">
+<img src="docs/bilder/readme/derby-3.jpg" width="32%" alt="The arena from above">
+<img src="docs/bilder/readme/derby-4.jpg" width="32%" alt="The number 13 muscle car">
 </p>
 
 <kbd>W</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>D</kbd> drive · <kbd>Mouse</kbd> aim, fire · <kbd>E</kbd> rocket · <kbd>Q</kbd> boost · <kbd>Space</kbd> handbrake
@@ -144,9 +144,9 @@ Press <kbd>T</kbd> in any game to switch between Realistic, Retro, Neon and Comi
 <img src="docs/bilder/readme/falllinie.jpg" width="100%" alt="Downhill rider in the forest">
 
 <p>
-<img src="docs/bilder/readme/falllinie-2.jpg" width="32.8%" alt="Rider view during a whip into the sun">
-<img src="docs/bilder/readme/falllinie-3.jpg" width="32.8%" alt="Rider view in a banked corner">
-<img src="docs/bilder/readme/falllinie-4.jpg" width="32.8%" alt="Mountain biker in the air">
+<img src="docs/bilder/readme/falllinie-2.jpg" width="32%" alt="Rider view during a whip into the sun">
+<img src="docs/bilder/readme/falllinie-3.jpg" width="32%" alt="Rider view in a banked corner">
+<img src="docs/bilder/readme/falllinie-4.jpg" width="32%" alt="Mountain biker in the air">
 </p>
 
 <kbd>A</kbd> <kbd>D</kbd> steer, whip in the air · <kbd>Space</kbd> hold and release to jump · <kbd>Shift</kbd> pump · <kbd>C</kbd> rider view
@@ -158,9 +158,9 @@ Press <kbd>T</kbd> in any game to switch between Realistic, Retro, Neon and Comi
 <img src="docs/bilder/readme/sternensprung.jpg" width="100%" alt="Pip, a round blue hero with a red scarf">
 
 <p>
-<img src="docs/bilder/readme/sternensprung-2.jpg" width="32.8%" alt="Floating islands at sunset">
-<img src="docs/bilder/readme/sternensprung-3.jpg" width="32.8%" alt="Night level full of stars">
-<img src="docs/bilder/readme/sternensprung-4.jpg" width="32.8%" alt="Rope bridge to the next island">
+<img src="docs/bilder/readme/sternensprung-2.jpg" width="32%" alt="Floating islands at sunset">
+<img src="docs/bilder/readme/sternensprung-3.jpg" width="32%" alt="Night level full of stars">
+<img src="docs/bilder/readme/sternensprung-4.jpg" width="32%" alt="Rope bridge to the next island">
 </p>
 
 <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> run · <kbd>Space</kbd> jump, again in the air · <kbd>Shift</kbd> dash · <kbd>C</kbd> stomp
@@ -172,9 +172,9 @@ Press <kbd>T</kbd> in any game to switch between Realistic, Retro, Neon and Comi
 <img src="docs/bilder/readme/nachtflut.jpg" width="100%" alt="Moonlit camp in the fog">
 
 <p>
-<img src="docs/bilder/readme/nachtflut-2.jpg" width="32.8%" alt="A horde coming out of the fog">
-<img src="docs/bilder/readme/nachtflut-3.jpg" width="32.8%" alt="The jetty before nightfall">
-<img src="docs/bilder/readme/nachtflut-4.jpg" width="32.8%" alt="Muzzle flash in the dark">
+<img src="docs/bilder/readme/nachtflut-2.jpg" width="32%" alt="A horde coming out of the fog">
+<img src="docs/bilder/readme/nachtflut-3.jpg" width="32%" alt="The jetty before nightfall">
+<img src="docs/bilder/readme/nachtflut-4.jpg" width="32%" alt="Muzzle flash in the dark">
 </p>
 
 <kbd>F</kbd> flashlight (attracts them) · <kbd>E</kbd> use · <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move · <kbd>G</kbd> grenade
@@ -186,9 +186,9 @@ Press <kbd>T</kbd> in any game to switch between Realistic, Retro, Neon and Comi
 <img src="docs/bilder/readme/strassenrausch.jpg" width="100%" alt="Firefight between parked cars">
 
 <p>
-<img src="docs/bilder/readme/strassenrausch-2.jpg" width="32.8%" alt="Seven-hit combo at sunset">
-<img src="docs/bilder/readme/strassenrausch-3.jpg" width="32.8%" alt="The same street in Neon">
-<img src="docs/bilder/readme/strassenrausch-4.jpg" width="32.8%" alt="The same street in Comic">
+<img src="docs/bilder/readme/strassenrausch-2.jpg" width="32%" alt="Seven-hit combo at sunset">
+<img src="docs/bilder/readme/strassenrausch-3.jpg" width="32%" alt="The same street in Neon">
+<img src="docs/bilder/readme/strassenrausch-4.jpg" width="32%" alt="The same street in Comic">
 </p>
 
 <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move · <kbd>C</kbd> crouch, slide · <kbd>G</kbd> grenade · <kbd>1</kbd> – <kbd>4</kbd> weapons
@@ -258,8 +258,8 @@ Press <kbd>F8</kbd> in a running game, type your wish and keep playing. The hub 
 Type an idea on the start page, for example *a stealth game in a forest at night*, and press **Entwerfen**. You get a small playable start, and Claude takes it from there. It can draw on 418 shared 4K materials, models, plants, skies and decals:
 
 <p>
-<img src="docs/bilder/readme/spiel-tor.jpg" width="49.6%" alt="Stone gate and ruins in a forest, built from the shared library">
-<img src="docs/bilder/readme/spiel-gegen-die-sonne.jpg" width="49.6%" alt="Ruins against the sun, built from the shared library">
+<img src="docs/bilder/readme/spiel-tor.jpg" width="49%" alt="Stone gate and ruins in a forest, built from the shared library">
+<img src="docs/bilder/readme/spiel-gegen-die-sonne.jpg" width="49%" alt="Ruins against the sun, built from the shared library">
 </p>
 
 ### Finish and save
