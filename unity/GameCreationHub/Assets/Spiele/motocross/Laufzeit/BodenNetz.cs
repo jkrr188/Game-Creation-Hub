@@ -31,6 +31,8 @@ public class BodenNetz : MonoBehaviour
     /// Ferne Stücke und ihre Ecke in 32-m-Schritten
     public MeshRenderer[] fern;
     public Vector2Int[] fernOrt;
+    /// Material der Fahrbahn und das der Waldfelder im Park (Rillenplan.Waldfeld), dort liegen Nadeln statt Schutt. null = überall dasselbe
+    public Material stoff, waldstoff;
     /// Bilder des Bodenmaterials: Die nahen Netze entstehen im Lauf, Unity kennt ihren Bildbedarf nicht und lüde sie sonst unscharf
     public Texture2D[] scharf;
 
@@ -173,7 +175,14 @@ public class BodenNetz : MonoBehaviour
                 w.SetIndexBufferParams(Bodenkachel.RASTER.Length + Bodenkachel.WURF_INDEX, IndexFormat.UInt16); w.SetIndexBufferData(Bodenkachel.RASTER, 0, 0, Bodenkachel.RASTER.Length, STILL); w.subMeshCount = 1;
             }
         }
-        float k = Kante(s.stufe); s.bild.transform.position = new(s.x * k, 0, s.z * k); return true;
+        float k = Kante(s.stufe); s.bild.transform.position = new(s.x * k, 0, s.z * k); Kleide(s); return true;
+    }
+    /// Ein Netz aus dem Vorrat kommt mal in den Wald und mal auf die Wiese
+    void Kleide(Stueck s)
+    {
+        if (!waldstoff || !stoff) return;
+        var will = relief.plan.Waldfeld(s.x >> s.stufe, s.z >> s.stufe) ? waldstoff : stoff;
+        if (Stil.Schalter.Original(s.bild.sharedMaterial) != will) s.bild.sharedMaterial = Stil.Schalter.Stoff(will);
     }
     static MeshRenderer Kind(MeshRenderer v) => v.transform.childCount > 0 ? v.transform.GetChild(0).GetComponent<MeshRenderer>() : null;
 

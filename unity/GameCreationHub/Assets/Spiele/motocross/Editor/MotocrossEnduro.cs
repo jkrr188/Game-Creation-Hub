@@ -30,7 +30,7 @@ public static class MotocrossEnduro
             var N = new Netz(); N.Push(Matrix4x4.Translate(-r.mitte)); if (f.art == "stamm") for (int k = 0; k < f.n; k++) Stamm(N, T, f, r, (k + .5f) * f.welle, z, nr * 10 + k); else Wurzeln(N, T, f, r, z, nr * 50); N.Pop();
             Stell(N, f.name, e, r.mitte);
         }
-        if (tore) Tore(e, T); Debug.Log($"ENDURO {T.id}: {liste.Count(f => f.art == "stamm")} × Stämme, {liste.Count(f => f.art == "wurzeln")} × Wurzeln, {liste.Count(f => f.art == "steine")} × Steine, {liste.Count(f => f.art == "stufen")} × Felsstufen");
+        if (tore) { Waldwurzeln(e, T); Tore(e, T); } Debug.Log($"ENDURO {T.id}: {liste.Count(f => f.art == "stamm")} × Stämme, {liste.Count(f => f.art == "wurzeln")} × Wurzeln, {liste.Count(f => f.art == "steine")} × Steine, {liste.Count(f => f.art == "stufen")} × Felsstufen");
     }
     static void Stell(Netz N, string name, Transform e, Vector3 ort) { if (N.Ecken == 0) return; var m = N.AlsMesh(name, out var stoffe); m.RecalculateUVDistributionMetrics(); MotocrossBau.Ding(name, e, MotocrossBau.Lege(m), stoffe, ort); }
 
@@ -125,6 +125,37 @@ public static class MotocrossEnduro
     }
 
     // ---------- Wurzeln ----------
+    /// Einzelne dünne Wurzeln auf den Waldpfaden des Parks. Wo sie liegen, steht in Rillenplan.wurzeln: Dort hebt sich auch der Boden unter ihnen. Ein Netz je Feld von 48 m, ohne Schatten
+    const float WURZELFELD = 48, WURZEL_FREI = .016f; // so viel schaut sie aus dem Buckel heraus
+    static void Waldwurzeln(Transform e, Strecke T)
+    {
+        var relief = new Relief(T);
+        var alle = relief.plan.wurzeln;
+        var eltern = MotocrossBau.Leer("Waldwurzeln", e);
+        foreach (var feld in Enumerable.Range(0, alle.Count).GroupBy(i => (Mathf.FloorToInt(alle[i].weg[0].x / WURZELFELD), Mathf.FloorToInt(alle[i].weg[0].y / WURZELFELD))))
+        {
+            var ort = new Vector3((feld.Key.Item1 + .5f) * WURZELFELD, 0, (feld.Key.Item2 + .5f) * WURZELFELD);
+            var N = new Netz();
+            foreach (int nr in feld)
+            {
+                var w = alle[nr];
+                var p = new List<Vector3>();
+                var r = new List<float>();
+                for (int i = 0; i < w.weg.Length; i++)
+                {
+                    float x = w.weg[i].x, z = w.weg[i].y, st = Rillenplan.Staerke(w, i), d = Mathf.Max(.008f, w.dick * (.35f + .65f * st));
+                    p.Add(new Vector3(x, T.Sicht(x, z) + relief.Hoehe(x, z) - d + Mathf.Lerp(-.03f, WURZEL_FREI, Mathf.Clamp01(st * 3)), z) - ort);
+                    r.Add(d);
+                }
+                Rohr(N, WURZEL, p, r, 6, nr * .61f, .11f, 2);
+            }
+            if (N.Ecken == 0) continue;
+            var m = N.AlsMesh($"Waldwurzeln {feld.Key.Item1} {feld.Key.Item2}", out var stoffe);
+            m.RecalculateUVDistributionMetrics();
+            MotocrossBau.Ding(m.name, eltern, MotocrossBau.Lege(m), stoffe, ort).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        Debug.Log($"ENDURO {T.id}: {alle.Count} Waldwurzeln in {eltern.childCount} Netzen");
+    }
     /// Flach liegende Wurzeln quer über die Bahn, je Meter eine starke mit Seitentrieben, dazwischen dünne. Sie tauchen auf und wieder ab
     static void Wurzeln(Netz N, Strecke T, Hindernis f, Rahmen R, Zufall z, int keim)
     {

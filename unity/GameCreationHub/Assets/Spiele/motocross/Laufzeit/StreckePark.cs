@@ -184,6 +184,19 @@ public class Parkkern : Gelaendekern
     {
         float h = .8f + 2.2f * (Bewuchs.Rausch(x * .028f, z * .028f, 412) - .5f) + .8f * (Bewuchs.Rausch(x * .085f, z * .085f, 413) - .5f) - RINNE_TIEF * Rinne(x, z) + Hoechster(x, z).h; foreach (var w in WIESEN) h += Wiese(w, x, z, out _); return h;
     }
+    /// Fels dicht unter der Erde, 0…1: an den Felskanten und in der Steinbruch-Mulde
+    public float Felsig(float x, float z)
+    {
+        float mx = x - MULDE.x, mz = z - MULDE.z, o = .75f * (1 - Weich(MULDE.r + 2, MULDE.r + 14, Mathf.Sqrt(mx * mx + mz * mz)));
+        foreach (var (_, zug) in KANTEN)
+        {
+            float d = ZurKante(zug, x, z, out float ende);
+            o = Mathf.Max(o, ende * (1 - Weich(5, 15, Mathf.Abs(d))));
+        }
+        return o;
+    }
+    /// Nasser Lehm rund um den Bach, 0…1
+    public float Feucht(float x, float z) => 1 - Weich(4, 17, ZumBach(x, z));
     /// Nackte Erde neben den Linien, 0…1: Plätze, Kicker und platt gefahrene Buckelwiesen
     public float Blank(float x, float z)
     {
