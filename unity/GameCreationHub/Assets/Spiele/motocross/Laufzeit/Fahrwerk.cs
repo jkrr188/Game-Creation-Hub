@@ -208,6 +208,13 @@ public partial class Fahrwerk
         foreach (var f in T.teile) if (f.max > 0 && s > f.s - 22 && s < f.s + f.rampe) { float soll = Mathf.Lerp(f.v0, f.vKante, (s - f.s) / f.rampe); if (B.sprungrand > 0) soll = K(tempo, soll * (1 - B.sprungrand), soll * (1 + B.sprungrand * .5f)) / 1.01f; return K((soll * 1.01f - tempo) * 2.2f, B.sprunghilfe ? -13 : -9, 14) * Anlaufhilfe; }
         return 0;
     }
+    /// Nach einigen Sprüngen kommt die Kurve so früh, dass 1 g Bremse nicht reicht (Haarnadel nach „Rhythmus 3“: 111 auf 40 km/h in 20 m). Wer dort bremst, bekommt so viel dazu, wie fehlt: bis 7 m/s², ob Taste oder Hebel.
+    /// Auf der Geraden und in freier Wiese bleibt der echte Bremsweg
+    const float ANBREMSEN = 7;
+    float Anbremsen(int idx)
+    {
+        if (Mathf.Abs(Dreh(hd - T.pts[idx].yaw)) > .8f) return 0; float fehlt = tempo * tempo - T.ecken[idx] * T.ecken[idx]; return fehlt <= 0 ? 0 : K(fehlt * .035f, 0, ANBREMSEN) * K(brems * 1.6f, 0, 1) * Mathf.Min(1, last * 1.2f);
+    }
     bool AufRampe() { foreach (var f in T.teile) if (f.max > 0 && s > f.s - 10 && s < f.s + f.rampe) return true; return false; }
     void Landen()
     {
@@ -271,10 +278,11 @@ public partial class Fahrwerk
         {
             float vorn = T.Neigung(x, z, hd, 0, 1); if (vorn > 1.1f) { if (tempo > 8) { Stuerzen("wand"); return; } tempo = Mathf.Min(tempo, -1.5f); }
             float gn = T.Neigung(x, z, hd, -.35f, .35f), top = B.spitze * (auf ? 1 : T.frei ? .74f : .45f), kraft = B.Kraft(drehzahl, tempo), motor = Mathf.Max(-3 * B.motorbremse, B.leistung * kraft * 175 / B.gewicht * (gas - tempo / top));
-            LiesErde(auf); bool nurVorn = thr >= 0 && e.lt > .04f; float stopp = tempo > .5f && (thr < 0 || e.lt > .04f) ? brems * B.bremse : 0, stoppH = (nurVorn ? 0 : stopp * .32f) + (hinten ? Mathf.Min(hand ? 8 : 11, Mathf.Max(0, tempo) * 4) : 0);
+            LiesErde(auf); bool nurVorn = thr >= 0 && e.lt > .04f; float stopp = tempo > .5f && (thr < 0 || e.lt > .04f) ? B.bremse * (nurVorn && e.sim ? ZUG_FINGER * Mathf.Pow(brems / .8f, 1.25f) : brems * BISS) : 0, stoppH = (nurVorn ? 0 : stopp * .32f) + (hinten ? Mathf.Min(hand ? 8 : 11, Mathf.Max(0, tempo) * 4) : 0);
             float schub = B.Zug(tempo, gas, gn, top, auf ? .3f : T.frei ? 1.1f : 4.5f, kraft) - motor + Traktion(e, top, kraft, nurVorn ? stopp : stopp * .68f, stoppH) - (erde.Zaeh * (.15f + .85f * Frei) + walkt) * K(tempo, -1, 1);
             if ((thr < 0 || e.lt > .04f) && tempo <= .5f && thr <= 0 && tempo > -4) { schub -= 5; umfH = umfV = tempo; } // rückwärts mit den Füßen
             if ((T.frei || B.sprunghilfe || e.sim) && auf && gas > .6f && idx >= 0) schub += Mitnehmen(idx);
+            if (stopp > 0 && auf && idx >= 0 && brems > .3f && tempo > 9) schub -= Anbremsen(idx);
             // Im Stand hält der Fuß das Motorrad: Ohne Gas rollte es am Start still rückwärts den Hang hinunter. Bis -4,3: Auch wer mit S zurückschiebt und loslässt, bleibt stehen, sonst rollte es ab 9 Grad mit 3 m/s weiter
             if (Mathf.Abs(thr) < .05f && e.lt <= .04f && !e.zurueck && tempo < .6f && tempo > -4.3f && Mathf.Abs(gn) < .45f) { tempo = Mathf.MoveTowards(tempo, 0, 3 * DT); schub = 0; }
             tempo += schub * DT; wh += (K(schub * .009f, -.07f, .09f) - wh) * Mathf.Min(1, DT * 7); if (Wheelie(e, e.zurueck && e.gewicht == 0, hinten, gn)) { Stuerzen("überschlag"); return; }
@@ -287,7 +295,7 @@ public partial class Fahrwerk
                 // Gewicht vorn: Vorderrad beißt, Heck wird leicht. Gewicht hinten: Hinterrad zieht, das Vorderrad schiebt. Auf Wurzeln, Steinen und beim Schlingern hält alles weniger
                 float vorn2 = K(-gewicht, 0, 1), hinten2 = K(gewicht, 0, 1), belag = (hartBei != null ? .8f : 1 - .12f * enge) * Mathf.Lerp(1, erde.Halt, 1 - .55f * hilfe) * RillenHalt * stollen; if (wackeln > 0) belag *= 1 - .25f * wackeln;
                 float max = (auf ? B.grip + bank : B.grip * (T.frei ? .92f : .75f)) * belag * (1 + .10f * vorn2 - .08f * hinten2) * (1 - .15f * e.lt) * (1 - .3f * K(gas - .5f, 0, .5f)) * (hand ? .6f : 1) * (1 + .12f * innen) * K(last, .3f, 1.25f) / v + (e.sim ? RillenWand(will) / v : 0), hang = 0, slip = K(Dreh(yaw - hd), -rutsch, rutsch);
-                if (e.sim) { hang = Seitenhang(bank) / v; if (Einklappen(e, Mathf.Abs(will) / max)) { Stuerzen("vorderrad"); return; } max *= 1 - .35f * vorderrad; Aufsteller(); }
+                if (e.sim) { hang = Seitenhang(bank) / v; if (Einklappen(Mathf.Abs(will) / max)) { Stuerzen("vorderrad"); return; } max *= 1 - .35f * vorderrad; Aufsteller(); }
                 float drift = K(Mathf.Abs(will) / max - 1, 0, 1) * (hand ? .75f : (.08f + .32f * gas * gas * B.heck * (1 + .5f * vorn2 - .45f * hinten2) + .12f * brems + (e.sim && e.hinten ? .22f : 0)) * K(1.45f - v * .025f, .5f, 1)), soll;
                 // Durchdrehendes Hinterrad schiebt das Heck nach außen: Am Controller stellt man den Winkel mit dem Gas ein
                 drift += GAS_DRIFT * Frei * K(radH.schlupf - .06f, 0, .7f) * Mathf.Min(1, Mathf.Abs(will) / max) * B.heck * DriftBoden; soll = K(will, -max, max) / STEIF + Mathf.Sign(will) * Mathf.Min(drift, rutsch - .05f);

@@ -68,11 +68,14 @@ static partial class Radtest
 
     static void Bremsen()
     {
+        var weg = new Dictionary<string, float>();
         foreach (var (name, e) in new[] { ("Tastatur S", new Steuer { gas = -1 }), ("Controller LT halb", Sim(0, .5f)), ("Controller LT voll", Sim(0, 1)), ("Controller LT voll, Gewicht hinten", Sim(0, 1, 0, 1)), ("Controller LT voll, Gewicht vorn", Sim(0, 1, 0, -1)), ("Controller RB", new Steuer { hinten = true, pad = true, sim = true }), ("Controller LT halb + RB", new Steuer { lt = .5f, hinten = true, pad = true, sim = true }) })
         {
             var b = Ebene(25); for (int i = 0; i < 30; i++) b.Schritt(Sim(.65f)); float z = b.z, t = 0, gab = 0, lv = 0, lh = 9e9f, sv = 0, sh = 0, v0 = b.tempo; for (; t < 8 && b.tempo > 1 && b.sturz <= 0; t += DT) { b.Schritt(e); if (b.tempo < 3) continue; gab = Mathf.Max(gab, b.radV.federweg); lv = Mathf.Max(lv, b.radV.last); lh = Mathf.Min(lh, b.radH.last); sv = Mathf.Min(sv, b.radV.schlupf); sh = Mathf.Min(sh, b.radH.schlupf); }
-            Pruef((b.sturz <= 0 || name.Contains("vorn")) && t < 7.9f, $"{name}: {(b.sturz > 0 ? "STURZ " + b.sturzOrte[0].warum + ", " : "")}{v0 * 3.6f:0}–0 km/h in {t:0.00} s auf {b.z - z:0} m, Gabel taucht bis {gab * 100:0} cm, Last vorn bis {lv:0} N, hinten bis {lh:0} N, Schlupf vorn {sv * 100:0} %, hinten {sh * 100:0} %");
+            Pruef((b.sturz <= 0 || name.Contains("vorn")) && t < 7.9f, $"{name}: {(b.sturz > 0 ? "STURZ " + b.sturzOrte[0].warum + ", " : "")}{v0 * 3.6f:0}–0 km/h in {t:0.00} s auf {b.z - z:0} m, Gabel taucht bis {gab * 100:0} cm, Last vorn bis {lv:0} N, hinten bis {lh:0} N, Schlupf vorn {sv * 100:0} %, hinten {sh * 100:0} %"); weg[name] = b.z - z;
         }
+        // Echte Erde trägt rund 1 g: Mit der ganzen Bremse steht man aus 83 km/h nach 25 bis 30 m, nur mit dem Hinterrad deutlich später
+        Pruef(weg["Tastatur S"] is > 23.5f and < 30 && weg["Controller LT voll"] is > 23.5f and < 30 && weg["Controller LT halb + RB"] is > 22 and < 28 && weg["Controller RB"] > 38, "Bremsweg aus 83 km/h wie auf echter Erde (25 bis 30 m)");
     }
 
     static void Rille()
@@ -153,13 +156,16 @@ static partial class Radtest
 class PadFahrer
 {
     readonly Fahrwerk b; readonly Queue<Steuer> spaet = new(); readonly System.Random r; float gas;
+    /// Anteil des Kurventempos · Gas im Bogen (1 = voll) · zieht so weit an der Vorderbremse · lässt sie los, sobald das Vorderrad rattert (nach seiner Reaktionszeit von 0,13 s)
+    public float mut = .88f, bogen = 1, bremst = .7f; public bool fuehlt;
     public PadFahrer(Fahrwerk f, int saat) { b = f; r = new System.Random(saat); }
     static float Dreh(float a) => Mathf.Atan2(Mathf.Sin(a), Mathf.Cos(a));
     public Steuer Denk()
     {
         var T = b.T; var p = T.Ort(b.s + 6 + b.tempo * .32f, 0, out _); float d = Dreh(Mathf.Atan2(p.x - b.x, p.z - b.z) - b.hd); int i = Mathf.Max(0, T.nah[T.Zelle(b.x, b.z)]); bool rampe = false, wellen = false; foreach (var f in T.teile) { if (f.max > 0 && b.s > f.s - 25 && b.s < f.s + f.rampe) rampe = true; if (f.art is "whoops" or "wellen" && b.s > f.s - 3 && b.s < f.ende) wellen = true; }
-        float zu = b.tempo - T.ecken[i] * .88f; var e = new Steuer { pad = true, sim = true, lenken = Mathf.Clamp(d * 2.4f, -1, 1) }; float will = rampe || zu < 0 ? 1 : 0; gas = Mathf.MoveTowards(gas, will * (b.radH.schlupf > .35f && !rampe ? .6f : 1), .1f); e.gas = gas;
-        if (zu > 1 && !rampe) { e.lt = Mathf.Clamp(zu * .16f, .1f, .7f); e.hinten = zu > 2.5f && Mathf.Abs(d) < .15f; e.gewicht = .4f; } if (wellen) e.gewicht = .5f; if (b.heben > .15f) e.gewicht = -.5f; if (!b.boden) { e.lenken = 0; e.hinten = false; e.lt = 0; e.gas = .4f; float weich = T.Neigung(b.x + b.vx * .4f, b.z + b.vz * .4f, b.hd, -.7f, .7f); e.gewicht = Mathf.Clamp((weich - b.neig) * 1.5f, -.7f, .7f); }
+        float zu = b.tempo - T.ecken[i] * mut; var e = new Steuer { pad = true, sim = true, lenken = Mathf.Clamp(d * 2.4f, -1, 1) }; float will = rampe ? 1 : zu < 0 ? Mathf.Lerp(1, bogen, Mathf.Abs(e.lenken) * 1.5f) : 0; gas = Mathf.MoveTowards(gas, will * (b.radH.schlupf > .35f && !rampe ? .6f : 1), .1f); e.gas = gas;
+        if (zu > 1 && !rampe) { e.lt = Mathf.Clamp(zu * .16f, .1f, bremst); e.hinten = zu > 2.5f && Mathf.Abs(d) < .15f; e.gewicht = .4f; } if (wellen) e.gewicht = .5f; if (b.heben > .15f) e.gewicht = -.5f; if (!b.boden) { e.lenken = 0; e.hinten = false; e.lt = 0; e.gas = .4f; float weich = T.Neigung(b.x + b.vx * .4f, b.z + b.vz * .4f, b.hd, -.7f, .7f); e.gewicht = Mathf.Clamp((weich - b.neig) * 1.5f, -.7f, .7f); }
+        if (fuehlt && b.vorderrad > .25f) { e.lt = 0; e.lenken *= .6f; }
         e.gewichtQuer = Mathf.Clamp(e.lenken * .6f, -1, 1); spaet.Enqueue(e); return spaet.Count > 8 ? spaet.Dequeue() : Sicher();
     }
     static Steuer Sicher() => new() { gas = 1, pad = true, sim = true };

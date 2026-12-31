@@ -76,7 +76,7 @@ namespace Mx
             new() { steck = Steck.Lenker, id = "flach", name = "Flach", text = "Mehr Gewicht aufs Vorderrad. Lenkt schnell, wird auf Wellen nervös.", plus = "lenkt schneller", minus = "nervös auf Wellen", lenkung = 1.06f, drehen = 1.08f, ruhe = .7f, hart = 1.05f, standfest = .95f },
 
             Serie(Steck.Schutz, "Nackt und leicht."),
-            new() { steck = Steck.Schutz, id = "handschutz", name = "Handschutz", text = "Äste schlagen auf den Schutz statt auf die Finger.", plus = "Äste werfen einen seltener ab", minus = "etwas schwerer", gewicht = 1.5f, schutz = 4, standfest = 1.04f },
+            new() { steck = Steck.Schutz, id = "handschutz", name = "Handschutz", text = "Äste schlagen auf den Schutz statt auf die Finger.", plus = "Äste werfen einen seltener ab", minus = "etwas schwerer", gewicht = 2, schutz = 4, standfest = 1.04f },
             new() { steck = Steck.Schutz, id = "enduro", name = "Enduro-Schutz", text = "Handschutz, Motorschutz, Licht und Ständer. Steckt Steine, Stämme und Stürze weg.", plus = "steckt Steine und Stürze weg", minus = "spürbar schwerer", gewicht = 7, schutz = 6.5f, hart = .86f, standfest = 1.10f },
         };
 
