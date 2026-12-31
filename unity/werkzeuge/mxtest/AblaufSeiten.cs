@@ -52,7 +52,10 @@ static partial class Ablaeufe
         Fertig("lawine", 2, 1720, 44.8f);
         Fertig("ko", 1, 1310, 280);
         s.MerkeBest("grube", s.AufbauVon(Bikes.Standard));
-        s.MeldePark("steinbach", 2, 74.2f, true);
+        s.MeldePark("steinbach", 2, 142.2f, true);
+        s.MeldePark("sprungwiese", 1, 950, false);
+        s.MeldePark("kammwhips", 3, 2150, false);
+        s.MeldePark("zeitjagd", 1, 181.37f, true);
         PlayerPrefs.SetString("mx2-karriere", s.AlsText());
         PlayerPrefs.SetFloat("mx3-bestzeit-grube", 68.32f);
     }
@@ -64,6 +67,8 @@ static partial class Ablaeufe
         try
         {
             void Zeig(string wo) { Sekunden(.5f); schau(wo); }
+            // MotocrossEvents.cs übersetzt der Test nicht mit: die Zeilen des Parks von hier
+            void Park() => M.park = Array.ConvertAll(ParkEvents.Alle, e => new ParkZeile { id = e.id, name = e.name, was = e.text, Wert = w => ParkEvents.Text(e.art, w), Ziel = n => ParkEvents.Ziel(e.art, e.art == ParkArt.Enduro ? new[] { 187f, 148, 125 } : e.art == ParkArt.Weite ? new[] { 24f, 31, 38 } : new[] { 700f, 1400, 1900 }, n) });
             PlayerPrefs.alle.Clear();
             Buehne.Starte();
             Zeig("start-neu");
@@ -71,6 +76,7 @@ static partial class Ablaeufe
             Buehne.Starte();
             // Die Karten der anderen Strecken rechnet ein zweiter Faden: warten, bis alle da sind
             foreach (var i in Strecken.Szenen) for (int n = 0; n < 200 && !StreckenBild.Hol(i.id).Da; n++) System.Threading.Thread.Sleep(20);
+            Park();
             Zeig("start");
             Tipp(Key.Enter);
             for (int i = 0; i < 6; i++) Tipp(Key.UpArrow);
@@ -82,6 +88,9 @@ static partial class Ablaeufe
             Tipp(Key.Escape);
             M.OeffneEinstellungen(0);
             for (int i = 0; i < Menue.BLAETTER.Length; i++) { Tipp(Key.DownArrow); Zeig("einstellungen-" + Menue.BLAETTER[i].ToLowerInvariant()); Tipp(Key.E); }
+            M.OeffneEinstellungen(4);
+            for (int i = 0; i < 8; i++) Tipp(Key.DownArrow);
+            Zeig("einstellungen-brille");
             M.OeffneEinstellungen(3);
             Bilder(3);
             Tipp(Key.Enter);
@@ -104,7 +113,7 @@ static partial class Ablaeufe
                 Mittendrin();
                 Buehne.Starte(schalter);
                 Bilder(12); // der Park lädt erst seine eigene Szene
-                if (name == "park") M.park = Array.ConvertAll(ParkEvents.Alle, e => new ParkZeile { id = e.id, name = e.name, was = e.text, Wert = w => ParkEvents.Text(e.art, w), Ziel = n => ParkEvents.Ziel(e.art, e.art == ParkArt.Enduro ? new[] { 187f, 148, 125 } : new[] { 700f, 1400, 1900 }, n) });
+                if (name == "park") Park();
                 Bilder(3);
                 for (int i = 0; i < 12; i++) Jetzt(); // der Vorhang nach einem Szenenwechsel
                 Zeig(name + "-start");
@@ -130,6 +139,21 @@ static partial class Ablaeufe
             Fahr("geist", 8, "-event", "geist");
             Fahr("frei", 12, "-strecke", "grube");
             Fahr("park", 6, "-strecke", "freeride");
+            Tipp(Key.Escape);
+            var anzeige = Feld<Anzeige>("anzeige");
+            // Die längsten Zeilen, die im Park vorkommen (MotocrossEvents.EventBild und ParkFertig)
+            anzeige.park = new ParkStand { name = "Enduro-Zeitjagd", wert = "1:42,7", stufe = 2, ziel = "Silber bis 2:28   15 s Strafe", weg = "Tor 3 von 5 in 120 m, umdrehen" };
+            anzeige.Bonus("Zurückgesetzt   +5 s");
+            Sekunden(.4f);
+            schau("fahrt-zeitjagd");
+            anzeige.park = new ParkStand { name = "Kammflug-Whips", wert = "1.450 Punkte", stufe = 3, ziel = "Gold ab 1.900 Punkte" };
+            anzeige.Leere();
+            anzeige.Bonus("+600 Punkte   Seitenwechsel");
+            Sekunden(.4f);
+            schau("fahrt-whips");
+            anzeige.Medaille(2, "Enduro-Zeitjagd", "2:21,37   Neuer Rekord");
+            Sekunden(1);
+            schau("fahrt-medaille");
             foreach (var i in Strecken.Szenen)
             {
                 Event.current.type = EventType.Repaint;

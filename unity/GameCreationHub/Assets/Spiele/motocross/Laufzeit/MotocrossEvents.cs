@@ -49,14 +49,15 @@ public partial class Motocross
         if (anzeige.park != null && Time.frameCount % 5 != 0) return; // Texte ändern sich höchstens alle Zehntelsekunde
         int naechste = l.Naechste;
         string dazu = l.e.art == ParkArt.Punkte && l.folge > 1 ? $"   Folge {l.folge}" : l.e.art == ParkArt.Enduro && l.strafe > 0 ? $"   {l.strafe:0} s Strafe" : "";
+        string weg = "";
         if (park.Weiter(out float meter, out float grad))
-        {   // Wo der Weg die Line wechselt, sagt die Zeile, wohin es geht
+        {   // Wo der Weg die Line wechselt, sagt eine eigene Zeile, wohin es geht
             string wohin = Mathf.Abs(grad) < 25 ? "" : Mathf.Abs(grad) > 140 ? ", umdrehen" : grad < 0 ? ", links" : ", rechts";
-            dazu = $"   {(l.tor < l.tore ? $"Tor {l.tor + 1}/{l.tore}" : "Ziel")} in {Mathf.Round(meter / 10) * 10:0} m{wohin}{dazu}";
+            weg = $"{(l.tor < l.tore ? $"Tor {l.tor + 1} von {l.tore}" : "Ziel")} in {Mathf.Round(meter / 10) * 10:0} m{wohin}";
         }
         anzeige.park = new ParkStand
         {
-            name = l.e.name, wert = ParkEvents.Text(l.e.art, l.Wert, 1), stufe = naechste,
+            name = l.e.name, wert = ParkEvents.Text(l.e.art, l.Wert, 1), stufe = naechste, weg = weg,
             ziel = (l.e.art != ParkArt.Enduro && l.Medaille == 3 ? "Gold erreicht" : naechste == 0 ? "Keine Medaille mehr" : ParkEvents.Ziel(l.e.art, l.grenzen, naechste)) + dazu,
         };
     }

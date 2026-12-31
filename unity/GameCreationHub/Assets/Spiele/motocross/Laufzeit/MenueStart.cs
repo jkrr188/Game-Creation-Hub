@@ -107,7 +107,7 @@ namespace Mx
 
             float y = 578;
             bool da = spielbar(Strecken.Park.id), parken = Punkt(X, y, "Freeride-Park", SPALTE, 44, da ? "" : "fehlt im Programm");
-            if (da) for (int i = 0; i < park.Length; i++) Anzeige.Muenze(X + SPALTE - 72 - (park.Length - 1 - i) * 36, y, 12, stand.Park(park[i].id).stufe, auf);
+            if (da) for (int i = 0; i < park.Length; i++) Anzeige.Muenze(X + Zeichner.Breite("Freeride-Park", 44, Schnitt.Fett) + 48 + i * 40, y, 14, stand.Park(park[i].id).stufe, auf);
             if (parken && da) { FreiFahren(Strecken.Park.id); return; }
             if (Punkt(X, y += 74, "Freies Fahren", SPALTE, 44, "")) { Oeffne(Seite.Frei); return; }
             if (Punkt(X, y += 74, "Werkstatt", SPALTE, 44, "")) { OeffneGarage(); return; }

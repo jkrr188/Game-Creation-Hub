@@ -5,7 +5,8 @@ using UnityEngine;
 namespace Mx
 {
     /// Laufendes Park-Event, fertig als Text: Name, Zeit oder Punkte oder Weite, die Medaille, um die es gerade geht (stufe 1…3, 0 = keine)
-    public class ParkStand { public string name, wert, ziel; public int stufe; }
+    /// weg = wohin es als Nächstes geht, leer = immer geradeaus auf der Line
+    public class ParkStand { public string name, wert, ziel, weg = ""; public int stufe; }
 
     /// Anzeige beim Fahren: Platz auf der Startnummerntafel, Runde, Zeit, Nachbarn, Karte, Tacho mit Gang und Drehzahl, Flow und kurze Meldungen.
     /// Bekommt nur Rennen und Fahrwerk, keine Szene
@@ -126,13 +127,18 @@ namespace Mx
         }
         void Park(float x)
         {
-            float breit = Mathf.Max(Zeichner.Breite(park.wert, 60, Schnitt.Fett), Zeichner.Breite(park.ziel, 24) + 40);
-            Zeichen.Form("schein", new Rect(x - breit / 2 - 150, -50, breit + 300, 270), Zeichen.ERDE.Mit(.62f));
+            float breit = Mathf.Max(Zeichner.Breite(park.wert, 60, Schnitt.Fett), Mathf.Max(Zeichner.Breite(park.ziel, 24, Schnitt.Halbfett) + 40, Zeichner.Breite(park.weg, 30, Schnitt.Fett)));
+            Zeichen.Form("schein", new Rect(x - breit / 2 - 190, -90, breit + 380, park.weg == "" ? 360 : 410), Zeichen.ERDE.Mit(.78f));
             Zeichner.Text(x, 38, park.name, 26, Zeichen.PAPIER, Schnitt.Halbfett, Rand.Mitte, true);
             Zeichen.Schrift(x, 84, park.wert, 60, Zeichen.PAPIER, Rand.Mitte, true);
-            float links = x - (Zeichner.Breite(park.ziel, 24) + 36) / 2;
+            float links = x - (Zeichner.Breite(park.ziel, 24, Schnitt.Halbfett) + 36) / 2;
             Muenze(links + 12, 134, 12, park.stufe);
-            Zeichner.Text(links + 36, 134, park.ziel, 24, Zeichen.Matt, Schnitt.Normal, Rand.Links, true);
+            Zeichner.Text(links + 36, 134, park.ziel, 24, KLEIN, Schnitt.Halbfett, Rand.Links, true);
+            if (park.weg == "") return;
+            // Der Wegweiser steht auf einem eigenen Schild: Man liest ihn im Fahren
+            float w = Zeichner.Breite(park.weg, 30, Schnitt.Fett) + 56;
+            Zeichen.Schild(new Rect(x - w / 2, 160, w, 48), Zeichen.ERDE.Mit(.86f));
+            Zeichen.Schrift(x, 184, park.weg, 30, Zeichen.GELB, Rand.Mitte);
         }
         void Medaille(float x)
         {
@@ -319,7 +325,7 @@ namespace Mx
                 Zeichen.Schrift(B / 2, y, m.gross, 62, m.farbe.Mit(an), Rand.Mitte, true);
                 Zeichner.Text(B / 2, y + 52, m.klein, 28, Zeichen.GELB.Mit(an), Schnitt.Halbfett, Rand.Mitte, true);
             }
-            if (boni.Count > 0 && medailleZeit <= 0) Zeichen.Form("schein", new Rect(B / 2 - 260, 270, 520, 90 + boni.Count * 36), Zeichen.ERDE.Mit(.55f * Mathf.Clamp01(boni[boni.Count - 1].zeit * 3)));
+            if (boni.Count > 0 && medailleZeit <= 0) Zeichen.Form("schein", new Rect(B / 2 - 330, 230, 660, 170 + boni.Count * 36), Zeichen.ERDE.Mit(.74f * Mathf.Clamp01(boni[boni.Count - 1].zeit * 3)));
             for (int i = 0; i < boni.Count && medailleZeit <= 0; i++)
                 Zeichner.Text(B / 2, 334 + i * 36, boni[i].text, 28, Zeichen.PAPIER.Mit(Mathf.Clamp01(boni[i].zeit * 3)), Schnitt.Halbfett, Rand.Mitte, true);
             if (hilfe <= 0) return;
