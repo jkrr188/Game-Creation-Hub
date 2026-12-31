@@ -26,7 +26,7 @@ public static class MotocrossZuschauer
             letzter = k % 8;
             return k;
         }
-        void Hin(Vector3 p, float yaw, int k, Zuschauer.Haltung h) => o.Add(new() { ort = p, yaw = yaw + z.Z(-.22f, .22f), groesse = z.Z(.95f, 1.05f), koerper = k, haltung = h });
+        void Hin(Vector3 p, float yaw, int k, Zuschauer.Haltung h) => o.Add(new() { ort = p, yaw = yaw + z.Z(-.22f, .22f), groesse = z.Z(.91f, 1.07f), koerper = k, haltung = h });
 
         foreach (var p in Bewuchs.Lager(T))
         {

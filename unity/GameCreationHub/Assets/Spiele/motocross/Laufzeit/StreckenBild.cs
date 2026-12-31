@@ -63,6 +63,19 @@ namespace Mx
 
         /// Die geladene Strecke: sofort da
         public static StreckenBild Setze(Strecke T) => alle[T.id] = new StreckenBild(T);
+        /// Rechnet alle Karten nacheinander im Hintergrund vor, sobald das Hauptmenü offen ist. Vorher begann das erst beim Anklicken: Eine Sekunde lang fehlten Plan und Länge
+        public static void Vorrat()
+        {
+            foreach (var s in Strecken.Szenen)
+            {
+                if (alle.ContainsKey(s.id)) continue;
+                string id = s.id;
+                Task<StreckenBild> t = kette.ContinueWith(_ => new StreckenBild(new Strecke(id, id == Strecken.Park.id)));
+                kette = t;
+                alle[id] = new StreckenBild { rechnet = t };
+            }
+        }
+        static Task kette = Task.CompletedTask;
         /// Beliebige Strecke: beim ersten Mal erst nach etwa einer Sekunde fertig (siehe Da)
         public static StreckenBild Hol(string id)
         {
@@ -79,7 +92,12 @@ namespace Mx
 
         public void Zeichne(Rect r, Color farbe)
         {
-            if (!Da || Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint) return;
+            if (!Da)
+            {
+                Zeichner.Text(r.center.x, r.center.y, "Karte lädt", 22, farbe.Mit(farbe.a * .6f), Schnitt.Normal, Rand.Mitte);
+                return;
+            }
             if (!linie)
             {
                 linie = Male(farben == null ? 8 : 7, farben);

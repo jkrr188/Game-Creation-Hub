@@ -1,13 +1,14 @@
 """python3 zivil.py [name …] : acht Leute in Alltagskleidung für das Publikum (Basis/Figuren/Publikum.cs).
 Schreibt <name>.glb (Nahstufe, Haare als eigenes Teilnetz), <name>_{farbe,farbe1,farbe2,normal,orm}.jpg (1K) und <name>_haar.png nach
 Basis/Figuren/Modelle/Zivil. Danach stufen.mjs für die Fernstufen. Körper, Kleidung und Haare: MakeHuman (CC0) über ara3d-data.
-Firmenzeichen der Vorlagen werden nicht übernommen: Oberteile und Schuhe malen wir selbst."""
+Firmenzeichen der Vorlagen werden nicht übernommen: Oberteile und Schuhe malen wir selbst.
+--bilder malt nur die Bilder neu, Netze und Fernstufen bleiben, wie sie sind."""
 import math
 import os
 import sys
 import time
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 from grund import BASIS, Glb, form, gelenk, kleide, normalen
 from baukasten import Bild, Blatt, Mantel, Teil, hexf, kissen, rausch, schale, stufe
 from figuren import ELTERN, GRAD, GW, NAMEN, NR, TAUSCH, ZIEL, Figur, altern, dreiecke, flaechenpunkte, hart, norm, schliesse_hand, stoff
@@ -52,6 +53,36 @@ LEUTE = {
 }
 
 
+# Je Fassung ein eigener Hautton (Faktor auf die Vorlage) und ein eigenes Muster auf dem Oberteil
+HAUTTON = {'african': ((1, 1, 1), (1.34, 1.30, 1.26), (.78, .76, .76)), 'asian': ((.94, .92, .90), (1.03, 1.01, 1), (.80, .73, .66))}
+HAUTTON[None] = ((.95, .91, .88), (.82, .72, .63), (1.02, .97, .95))
+MUSTER = {'jacke': ('', 'stepp', 'block'), 'hoodie': ('druck', 'streifen', 'block'), 'regen': ('reflex', 'block', 'reflex'), 'shirt': ('', 'raglan', 'druck'), 'strick': ('', 'streifen', 'raglan'), 'bluse': ('', 'punkte', 'gitter')}
+KAPPEN = ('#22304a', '#a5301f', '#4b5138')
+MUETZEN = ('#b8862f', '#32363c', '#7c2f33')
+SCHRIFT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../GameCreationHub/Assets/Basis/Kampf/Anzeige/Resources/Schrift/Aileron-Heavy.ttf')
+
+
+def druckbild(x, y, zeilen, breite=.27):
+    """Deckung eines Aufdrucks an den Orten x, y (Meter um die Mitte): Zeilen aus (Text, Größe)"""
+    b = Image.new('L', (540, 400))
+    z, o = ImageDraw.Draw(b), 20
+    for text, g in zeilen:
+        z.text((270, o), text, font=ImageFont.truetype(SCHRIFT, g), fill=255, anchor='mt')
+        o += int(g * .95)
+    a = np.asarray(b, np.float32) / 255
+    i, j = ((.5 * 400 / 540 - y / breite) * 540).astype(int), ((x / breite + .5) * 540).astype(int)
+    drin = (i >= 0) & (i < 400) & (j >= 0) & (j < 540)
+    return np.where(drin, a[np.clip(i, 0, 399), np.clip(j, 0, 539)], 0)
+
+
+def gewebe(q, weite=.0045, staerke=1.0):
+    """Stoff statt Plastik: grobe Fäden, verwaschene Stellen, kein Glanz"""
+    n, w = rausch(q.p, weite, 2) - .5, rausch(q.p + 7.7, .11, 2) - .5
+    q.hoehe += n * .0009 * staerke
+    q.farbe = q.farbe * (1 + .24 * n * staerke + .16 * w)[:, None]
+    q.rau = np.maximum(q.rau, .90)
+
+
 def falten(q, staerke=1.0):
     """Weiche Zugfalten: schräge, gestreckte Wellen. Gibt die Helligkeit zurück, die Höhe geht in die Normale"""
     x, y, z = q.p.T
@@ -59,14 +90,15 @@ def falten(q, staerke=1.0):
     a = rausch(np.stack([s * .9 + y * .55, y * .30 - s * .2, z * .9], 1), .060, 1) - .5
     b = rausch(np.stack([x * .35, y * 1.3 + s * .5, z * .35], 1) + 5.3, .070, 1) - .5
     f = a * .8 + b * .6
-    q.hoehe += f * .011 * staerke
-    return 1 + .09 * f * staerke
+    q.hoehe += f * .016 * staerke
+    return 1 + .34 * f * staerke
 
 
 class Zivil(Figur):
     def __init__(self, name, k):
         self.typ, self.k, self.teile, self.fest = name, k, [], {}
         self.gross = 1.0
+        self.nr = 0
         p = form(k['muskel'], k['gewicht'], k.get('herkunft', 'caucasian'), k['alter'], {'mouth/mouth-angles-up': .8, 'mouth/mouth-dimples-in': .4, **k.get('mehr', {})}, k.get('art', 'male'))
         self.anzug, self.schuh, self.auge = (kleide(p, f'proxies/{n}.pack') for n in (k['kleid'], k['schuh'], 'eyes_low-poly'))
         self.haare = kleide(p, f'proxies/{k["frisur"]}.pack')
@@ -216,9 +248,10 @@ class Zivil(Figur):
                          form_=lambda w, t, q: .008 + .004 * np.sin(q * 11 + w * GRAD * 2) + .018 * (1 - q) + .016 * (1 - q) * np.exp(-(w / 28) ** 2))
         M, H = self.kopfmitte, self.kopfhalb
         if k.get('muetze'):
-            self.kuppel('strickmuetze', M + [0, .006, -.006], H + [.016, .022, .018], lambda w: 14 - 22 * stufe(35, 110, abs(w)), stoff(k['muetze'], 0, staub=.1, rau=.96, mehr=_strick), dicke=.010, nx=32, ny=9,
+            wolle = self.je(MUETZEN, .1, rau=.96, mehr=_strick)
+            self.kuppel('strickmuetze', M + [0, .006, -.006], H + [.016, .022, .018], lambda w: 14 - 22 * stufe(35, 110, abs(w)), wolle, dicke=.010, nx=32, ny=9,
                         beule=lambda w, e: .06 * max(0, -math.cos(w * GRAD)) * math.sin(max(0, e) * GRAD))
-            self.bogen('bund', M + [0, .006, -.006], H + [.020, .024, .022], -180, 180, -6, 12, .004, stoff(k['muetze'], 0, staub=.1, rau=.96, mehr=_strick), nx=34, ny=3)
+            self.bogen('bund', M + [0, .006, -.006], H + [.020, .024, .022], -180, 180, -6, 12, .004, wolle, nx=34, ny=3)
             b = self.teile[-1]
             unten = lambda x, z: -20 * stufe(35, 110, np.abs(np.arctan2(x, z)) / GRAD) * GRAD * H[1]
             b.v[:, 1] += unten(b.v[:, 0], b.v[:, 2] - M[2])
@@ -235,6 +268,15 @@ class Zivil(Figur):
                 self.rohr('buegel' if s < 0 else 'buegel_r', a, np.array([s * (H[0] + .001), self.augenhoehe + .012, g['kopf'][2] - .012]), .0026, hart('#121317', .4, 0, staub=0), 'kopf', seg=6, karte='buegel')
             self.bogen('steg', M + [0, y, .004], H + [-.002, 0, .012], -8, 8, 3, 7, .003, hart('#121317', .4, 0, staub=0), nx=5, ny=2)
 
+    def je(self, farben, staub, vorn=False, **mehr):
+        """Maler mit eigener Farbe je Fassung; vorn = in der mittleren Fassung helles Feld über dem Schirm"""
+        def mal(q):
+            stoff(farben[self.nr], 0, staub=staub, **mehr)(q)
+            if vorn and self.nr == 1:
+                d = q.p - self.kopfmitte
+                q.farbe[(d[:, 2] > .02) & (np.abs(np.arctan2(d[:, 0], d[:, 2])) < .62) & (d[:, 1] > .034)] = [.80, .78, .72]
+        return mal
+
     def nur(self, was):
         """Maler, der erst beim Malen nachsieht, welche Farbe die Fassung hat"""
         def mal(q):
@@ -244,7 +286,10 @@ class Zivil(Figur):
                 q.rau[:] = .08
                 return
             q.farbe = np.repeat(hexf(f[2] if was == 'stoff_tuch' else f[0])[None], len(q.u), 0)
-            q.rau[:] = .42 if self.k['art_oben'] == 'regen' and was == 'stoff_oben' else .9
+            if not (self.k['art_oben'] == 'regen' and was == 'stoff_oben'):
+                gewebe(q)
+            else:
+                q.rau[:] = .58
             q.farbe *= falten(q, .6)[:, None]
             if was == 'stoff_tuch':
                 q.hoehe += np.sin((q.u + q.v) * 2 * np.pi / .008) * .0005
@@ -326,7 +371,7 @@ class Zivil(Figur):
 
         def naehte(q):
             q.hoehe += np.abs(np.sin(np.arctan2(q.p[:, 0], q.p[:, 2] - M[2]) * 3)) ** .15 * .0015
-        m = stoff(k['kappe'], 0, staub=.15, mehr=naehte)
+        m = self.je(KAPPEN, .15, vorn=True, rau=.9, mehr=naehte)
         self.kuppel('kappe', M + [0, .002, 0], E, lambda w: 9 - 6 * stufe(60, 140, abs(w)), m, dicke=.006, nx=30, ny=8, beule=lambda w, e: .03 * max(0, math.cos(w * GRAD)) * math.sin(max(0, e) / 90 * math.pi))
         w = np.linspace(-74, 74, 15) * GRAD
         P = np.zeros((5, 15, 3))
@@ -345,6 +390,13 @@ class Zivil(Figur):
         self.k = dict(self.k, bart=0)
         super().mal_kopf(q)
         self.k = dict(self.k, bart=bart)
+        self.haut_leben(q)
+        # Wangen, Nase und Ohren sind besser durchblutet, Stirn und Nase glänzen etwas mehr
+        x, y, z = np.abs(q.p[:, 0]), q.p[:, 1] - self.augenhoehe, q.p[:, 2] - self.gelenke['kopf'][2]
+        rot = np.maximum(np.exp(-((x - .042) / .020) ** 2 - ((y + .042) / .020) ** 2) * stufe(.02, .05, z), np.exp(-(x / .016) ** 2 - ((y + .040) / .016) ** 2) * stufe(.06, .08, z))
+        rot = np.maximum(rot, stufe(.066, .078, x) * stufe(-.075, -.055, y) * stufe(.03, .01, y) * .7)
+        q.farbe = q.farbe * (1 + rot[:, None] * np.array([.02, -.17, -.15]))
+        q.rau -= .09 * np.exp(-(x / .035) ** 2) * stufe(-.05, -.03, y) * stufe(.04, .07, z) * stufe(.05, .03, y)
         if bart <= 0:
             return
         # Bart: Kinn, Kiefer und Oberlippe mit weichem Rand aus einzelnen Haaren, Lippen frei
@@ -358,17 +410,26 @@ class Zivil(Figur):
         q.farbe = q.farbe * (1 - a) + hexf(self.k['haar']) * .9 * a
         q.rau += a[:, 0] * .2
 
+    def haut_leben(self, q):
+        """Hautton der Fassung, Flecken und Poren. Matt: Mit Rauheit .55 glänzten die Gesichter in der Abendsonne wie Plastik"""
+        n, w = rausch(q.p, .0032, 2) - .5, rausch(q.p + 2.9, .028, 3) - .5
+        q.farbe = q.farbe * np.array(HAUTTON[self.k.get('herkunft') if self.k.get('herkunft') in HAUTTON else None][self.nr])
+        q.farbe = q.farbe * (1 + w[:, None] * np.array([.10, .22, .24]) + (n * .12)[:, None])
+        q.farbe = np.clip(q.farbe * .90 + (q.farbe @ np.array([.3, .59, .11]))[:, None] * .10, 0, 1)
+        q.hoehe += n * .0006
+        q.rau = np.maximum(q.rau, .70) + n * .10
+
     def mal_haut(self, q):
         q.farbe = Bild(self.k['haut']).hol(q.u, q.v)
-        q.rau[:] = .55
         q.hoehe += (rausch(q.p, .004, 2) - .5) * .0003
+        self.haut_leben(q)
         altern(q, .05, fett=.15)
 
     def mal_haar(self, q):
         b = Bild(self.k['frisur'] + '.png').hol(q.u, q.v) @ np.array([.3, .59, .11])
         rel = np.clip(b / max(np.median(b), .02), .3, 2.2) ** .8
         q.farbe = np.clip(hexf(self.k['haar']) * rel[:, None], 0, 1)
-        q.rau[:] = .55
+        q.rau[:] = .84
         q.hoehe += (rel - 1) * .0012
 
     def mal_auge(self, q):
@@ -404,7 +465,11 @@ class Zivil(Figur):
         n = Bild(name + '_normal.jpg').hol(q.u, q.v) * 2 - 1
         q.nq = n[:, :2] / np.maximum(n[:, 2:3], .3)
         q.farbe = np.clip(hexf(self.farben[1]) * (np.clip(b / np.median(b), .35, 1.7) ** .55)[:, None], 0, 1)
-        q.rau[:] = .9
+        # Oberschenkel und Knie sind ausgewaschen, dazu die schräge Bindung von Köper
+        y = q.p[:, 1] / self.gelenke['hals'][1]
+        q.farbe *= (1 + .26 * np.exp(-((y - .42) / .11) ** 2) * stufe(.1, .8, q.n[:, 2]) - .10 * stufe(.10, .04, y))[:, None]
+        q.farbe *= (1 + .07 * np.sin((q.p[:, 1] + (q.p[:, 0] + q.p[:, 2]) * .7) * 2 * np.pi / .007))[:, None]
+        gewebe(q, .005)
         altern(q, .25, fett=.3)
 
     def mal_hemd(self, q):
@@ -412,7 +477,7 @@ class Zivil(Figur):
         b = Bild(self.k['kleid'] + '.jpg').hol(q.u, q.v) @ np.array([.3, .59, .11])
         t = stufe(.10, .30, b)[:, None]
         q.farbe = hexf(self.farben[2]) * (.45 + .55 * t)
-        q.rau[:] = .88
+        gewebe(q)
         altern(q, .1, fett=.3)
 
     def mal_oben(self, q):
@@ -431,7 +496,9 @@ class Zivil(Figur):
         else:
             n = Bild(name + '_normal.jpg').hol(q.u, q.v) * 2 - 1
             q.nq = n[:, :2] / np.maximum(n[:, 2:3], .3)
-        if art == 'shirt':
+        if art == 'shirt' and self.nr:
+            q.farbe *= (1 - .25 * stufe(.972, .980, taille) * (arm < .05))[:, None]
+        elif art == 'shirt':
             k = stufe(.972, .980, taille) * (arm < .05)
             ringe = ((taille > .80) & (taille < .86)) if self.k.get('tasche') is None else (np.sin(y * 2 * np.pi / .045) > .55)
             q.farbe = np.where((ringe & (arm < .02))[:, None], f[2] * falten(q, 0)[:, None], q.farbe)
@@ -463,7 +530,7 @@ class Zivil(Figur):
             m = (np.abs(taille - .86) < .022) & (np.sin(np.arctan2(x, z - g['brust'][2]) * 26 + (y - .86 * g['hals'][1]) * 180) > 0) & (arm < .5)
             q.farbe[m] = f[2] * .9
         if art == 'regen':
-            q.rau[:] = .42
+            q.rau[:] = .58
             oben_ = stufe(.846, .850, taille)[:, None]
             q.farbe = q.farbe * (1 - oben_) + (q.farbe * .82) * oben_
             naht_ = stufe(.0035, .0012, np.abs(y - .848 * g['hals'][1])) * (arm < .35)
@@ -476,7 +543,40 @@ class Zivil(Figur):
             if art != 'regen':
                 q.hoehe += b * np.sin(np.where(arm > .5, np.arctan2(z, y), np.arctan2(x, z)) * 90) * .0008
             q.farbe *= (1 - .18 * b)[:, None]
+        self.muster(q, MUSTER.get(art, ('',) * 3)[self.nr], arm, vorn, taille)
+        if art != 'regen':
+            gewebe(q, .007 if art in ('hoodie', 'strick') else .0045, 1.3 if art in ('hoodie', 'strick') else 1)
         altern(q, .12, fett=.35)
+
+    def muster(self, q, was, arm, vorn, taille):
+        """Aufdruck, Streifen und Farbfelder. Nur Farbe: Alle Fassungen teilen sich eine Normale"""
+        x, y, z = q.p.T
+        f = [hexf(c) for c in self.farben]
+        zweite = f[2] if np.abs(f[2] - f[0]).sum() > .35 else np.array([.80, .78, .72]) if f[0].mean() < .45 else np.array([.12, .13, .16])
+        licht = (q.farbe.mean(1) / max(f[0].mean(), .02))[:, None]
+        def farb(a, c): q.farbe = q.farbe * (1 - a[:, None]) + np.clip(c * licht, 0, 1) * a[:, None]
+        if was == 'stepp':
+            r = np.abs(np.sin(np.pi * (y + .010 * np.sin(x * 23)) / .070))
+            q.farbe *= (.62 + .48 * r ** .45)[:, None]
+        if was == 'block':
+            farb(np.where(arm > .02, stufe(.30, .29, arm), stufe(.838, .842, taille)), zweite)
+        if was == 'raglan':
+            farb(stufe(.0, .02, arm), zweite)
+        if was == 'streifen':
+            farb(np.maximum(((taille > .800) & (taille < .822) | (taille > .834) & (taille < .845)) * (arm < .02), ((arm > .30) & (arm < .35) | (arm > .38) & (arm < .405))) * 1., zweite)
+        if was == 'reflex':
+            farb(np.maximum(((taille > .775) & (taille < .800)) * (arm < .02), (arm > .48) & (arm < .56)) * 1., np.array([.70, .72, .70]))
+        if was == 'punkte':
+            r = .024
+            farb(stufe(.0052, .0040, np.hypot((y + x * .5) % r - r / 2, (np.arctan2(x, z) * .14 - y * .5) % r - r / 2)), zweite)
+        if was == 'gitter':
+            w = np.arctan2(x, z) * .14
+            farb(np.maximum(stufe(.0030, .0020, np.abs(y % .036 - .018)), stufe(.0030, .0020, np.abs(w % .036 - .018))) * .8, zweite)
+        if was == 'druck':
+            h = y - .845 * self.gelenke['hals'][1]
+            nah = arm < .02
+            a = np.where(vorn, druckbild(x, h, (('VOLLGAS', 104), ('MOTOCROSS', 54))), druckbild(-x, h - .02, (('450', 250),))) * nah
+            farb(a * (.72 + .28 * stufe(.35, .55, rausch(q.p, .02, 2))), zweite)
 
 
 def rahmen(g):
@@ -489,7 +589,7 @@ def sammle(teile):
     return s(teile, 'koerper')
 
 
-def baue(name):
+def baue(name, nur_bilder=False):
     t0 = time.time()
     k = LEUTE[name]
     F = Zivil(name, k)
@@ -507,7 +607,7 @@ def baue(name):
             t.f, t.fuv = t.f[s], t.fuv[s]
     os.makedirs(AUS, exist_ok=True)
     for i in (1, 2, 0):
-        F.farben = k['farben'][i]
+        F.farben, F.nr = k['farben'][i], i
         B.male()
         B.karten(AUS, name, .55)
         if i:
@@ -523,6 +623,9 @@ def baue(name):
     c[a[..., 3] < .05] = hexf(k['haar']) * .8
     b = Image.fromarray((np.dstack([c, np.clip(a[..., 3] * 1.25, 0, 1)]) * 255).astype(np.uint8))
     b.quantize(200, method=Image.Quantize.FASTOCTREE).save(f'{AUS}/{name}_haar.png', optimize=True)
+    if nur_bilder:
+        print(f'{name}: Bilder {time.time() - t0:.1f} s', flush=True)
+        return
 
     haare = [t for t in F.teile if t.name == 'haare']
     rest = [t for t in F.teile if t.name != 'haare']
@@ -577,4 +680,4 @@ def baue(name):
 
 if __name__ == '__main__':
     for n in [a for a in sys.argv[1:] if not a.startswith('-')] or list(LEUTE):
-        baue(n)
+        baue(n, '--bilder' in sys.argv)
