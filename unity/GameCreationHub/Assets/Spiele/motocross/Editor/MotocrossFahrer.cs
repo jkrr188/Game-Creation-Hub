@@ -11,8 +11,8 @@ public static class MotocrossFahrer
 {
     const string NETZ = MotocrossBau.Spiel + "/CCBY/fahrer.glb", ARME = MotocrossBau.Spiel + "/CCBY/fahrer_arme.glb", EXTRAS = MotocrossBau.Spiel + "/CCBY/fahrer_zusatz.glb", BILDER = MotocrossBau.Spiel + "/Texturen/";
     /// Mitte des Helms über dem Kopfgelenk und seine Breite in Metern. Steht genauso in brille.py
-    static readonly Vector3 HELM = new(0, .170f, .030f);
-    const float HELM_BREITE = .275f;
+    static readonly Vector3 HELM = new(0, .166f, .030f);
+    const float HELM_BREITE = .275f, HELM_KLEINER = .94f; // Helm und Brille passen in dieser Breite zusammen, am Kopf sitzen beide etwas kleiner
     /// So oft wiederholt sich das Gewebe über das ganze Kleidungsbild (rund 2,2 m), Stärke in den Normalen
     const float GEWEBE = 80, GEWEBE_STARK = 1.3f;
     /// Dasselbe für die Ego-Arme: Ihr Bild deckt rund 0,56 m, eine Masche ist dort etwa 2 mm groß
@@ -158,6 +158,7 @@ public static class MotocrossFahrer
     static Renderer Starr(string name, Transform kopf, Mesh m, IEnumerable<string> mats)
     {
         var o = Leer(name, kopf, HELM).gameObject;
+        o.transform.localScale = Vector3.one * HELM_KLEINER;
         o.AddComponent<MeshFilter>().sharedMesh = MotocrossBau.Lege(m);
         var r = o.AddComponent<MeshRenderer>();
         r.sharedMaterials = mats.Select(Stoffe.Hol).ToArray();
