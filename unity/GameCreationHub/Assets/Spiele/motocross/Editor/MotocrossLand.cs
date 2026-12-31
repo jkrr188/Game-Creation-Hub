@@ -11,7 +11,7 @@ public static class MotocrossLand
 {
     // ---------- Zahlen zum Nachstellen ----------
     /// Nach Änderungen an der Farbe erhöhen, sonst bleibt das alte Bild liegen
-    const int STAND = 14;
+    const int STAND = 15;
     public const int BILD = 4096;
     /// Kantenlänge des Farbbilds in Metern
     public const float WEIT = 3720;
@@ -25,30 +25,31 @@ public static class MotocrossLand
         public float laub;                      // Anteil Laubbäume an Rändern und Hecken
         public bool steppe;
         public Vector3 wiese, trocken, korn, acker, saat, pfad, boden, nadel, blatt;
+        public Vector3 streu, moos;             // Waldboden zwischen den nahen Bäumen (bis AB): Nadelstreu, Inseln aus Moos und Farn. In der Steppe trockenes Gras
     }
     static readonly Art3 HEIDE = new()
     {
         felder = .75f, wald = .47f, hecke = .45f, weg = .6f, laub = .14f,
         wiese = new(.115f, .150f, .042f), trocken = new(.205f, .185f, .080f), korn = new(.340f, .260f, .110f), acker = new(.120f, .080f, .052f), saat = new(.070f, .115f, .032f),
-        pfad = new(.300f, .240f, .170f), boden = new(.030f, .032f, .016f), nadel = new(.034f, .054f, .020f), blatt = new(.050f, .072f, .020f),
+        pfad = new(.300f, .240f, .170f), boden = new(.030f, .032f, .016f), nadel = new(.034f, .054f, .020f), blatt = new(.050f, .072f, .020f), streu = new(.098f, .076f, .036f), moos = new(.080f, .100f, .030f),
     };
     static readonly Art3 PARK = new()
     {
         felder = .55f, wald = .52f, hecke = .3f, weg = .55f, laub = .10f,
         wiese = new(.092f, .150f, .036f), trocken = new(.150f, .175f, .060f), korn = new(.190f, .200f, .075f), acker = new(.115f, .140f, .045f), saat = new(.075f, .135f, .030f),
-        pfad = new(.300f, .260f, .205f), boden = new(.026f, .034f, .016f), nadel = new(.030f, .054f, .020f), blatt = new(.046f, .074f, .019f),
+        pfad = new(.300f, .260f, .205f), boden = new(.026f, .034f, .016f), nadel = new(.030f, .054f, .020f), blatt = new(.046f, .074f, .019f), streu = new(.080f, .066f, .034f), moos = new(.062f, .090f, .026f),
     };
     static readonly Art3 GRUBE = new()
     {
         felder = 0, wald = 0, hecke = 0, weg = .5f, laub = .7f, steppe = true,
-        wiese = new(.290f, .130f, .066f), trocken = new(.330f, .165f, .085f), korn = new(.330f, .190f, .100f), acker = new(.250f, .105f, .055f), saat = new(.200f, .115f, .055f),
-        pfad = new(.400f, .230f, .140f), boden = new(.160f, .080f, .042f), nadel = new(.060f, .070f, .030f), blatt = new(.085f, .090f, .040f),
+        wiese = new(.240f, .102f, .050f), trocken = new(.280f, .136f, .069f), korn = new(.330f, .190f, .100f), acker = new(.250f, .105f, .055f), saat = new(.200f, .115f, .055f),
+        pfad = new(.400f, .230f, .140f), boden = new(.160f, .080f, .042f), nadel = new(.060f, .070f, .030f), blatt = new(.085f, .090f, .040f), streu = new(.215f, .128f, .060f), moos = new(.140f, .104f, .044f),
     };
     static readonly Art3 WALD = new()
     {
         felder = 0, wald = 1.2f, hecke = 0, weg = 0, laub = .05f,
         wiese = new(.060f, .080f, .030f), trocken = new(.075f, .080f, .036f), korn = new(.075f, .080f, .036f), acker = new(.060f, .060f, .030f), saat = new(.050f, .070f, .025f),
-        pfad = new(.10f, .08f, .06f), boden = new(.026f, .030f, .016f), nadel = new(.026f, .042f, .020f), blatt = new(.045f, .070f, .022f),
+        pfad = new(.10f, .08f, .06f), boden = new(.026f, .030f, .016f), nadel = new(.026f, .042f, .020f), blatt = new(.045f, .070f, .022f), streu = new(.062f, .042f, .024f), moos = new(.050f, .068f, .018f),
     };
     static Art3 S => Strecken.Aktiv switch { "grube" => GRUBE, "freeride" => PARK, "wald" => WALD, _ => HEIDE };
 
@@ -91,10 +92,10 @@ public static class MotocrossLand
         float nah = r < 420 ? plan == null ? fern : plan.Wald(x, z) : 0; o.wald = Mathf.Lerp(nah, fern, Weich(230, 400, r));
         if (o.weg < 5) o.wald = 0; return o;
     }
-    /// Farbe des Bodens (linear). saum = Farbe, die das Gelände der Strecke an seinem nächsten Rand hat; sonne = Richtung zur Sonne für den Schatten der Waldränder
-    static Vector3 Farbe(Strecke T, Bewuchs plan, float x, float z, Vector3 saum, Vector3 sonne)
+    /// Farbe des Bodens (linear). krone = Schatten unter den gepflanzten Bäumen 0…1. saum = Farbe, die das Gelände der Strecke an seinem nächsten Rand hat; sonne = Richtung zur Sonne für den Schatten der Waldränder
+    static Vector3 Farbe(Strecke T, Bewuchs plan, float x, float z, Vector3 saum, Vector3 sonne, float krone)
     {
-        var s = S; var o = Lies(T, plan, x, z); float r = Weg(T, x, z), q = Bewuchs.Zahl(o.feld, 7, 330), art = Bewuchs.Zahl(o.feld, 8, 331), gross = Bewuchs.Rausch(x * .012f, z * .012f, 332), mittel = Bewuchs.Rausch(x * .06f, z * .06f, 333), fein = Bewuchs.Rausch(x * .31f, z * .31f, 334);
+        var s = S; var o = Lies(T, plan, x, z); float r = Weg(T, x, z), nah = T.id == "wald" ? 95 : AB, q = Bewuchs.Zahl(o.feld, 7, 330), art = Bewuchs.Zahl(o.feld, 8, 331), gross = Bewuchs.Rausch(x * .012f, z * .012f, 332), mittel = Bewuchs.Rausch(x * .06f, z * .06f, 333), fein = Bewuchs.Rausch(x * .31f, z * .31f, 334);
         var c = Misch(s.wiese, s.trocken, Weich(.45f, .75f, gross * .7f + mittel * .3f)) * (.86f + .28f * q);
         if (q < s.felder)
         {
@@ -104,25 +105,35 @@ public static class MotocrossLand
         if (s.steppe)
         {   // Rinnsale, blanke Stellen und dunkle Büsche
             float bett = Mathf.Abs(Bewuchs.Rausch(x * .0065f, z * .0065f, 340) - .5f); c = Misch(c, s.pfad, Weich(.022f, .004f, bett) * .7f); c = Misch(c, s.acker, Weich(.62f, .78f, mittel) * .8f);
-            c = Misch(c, s.nadel, Weich(.70f, .80f, fein * .75f + gross * .28f) * .85f);
+            // Trockenes Gras in Inseln, dazwischen dunkle, feine Rinnen den Hang hinunter: sonst stehen die Bäume auf glattem Sand
+            float insel = Weich(.44f, .62f, .55f * mittel + .45f * gross), ader = Mathf.Abs(Bewuchs.Rausch(x * .021f + 3, z * .021f, 341) - .5f); c = Misch(c, Misch(s.streu, s.moos, fein * 1.3f - .25f), insel * Weich(.30f, .62f, fein + .25f * insel) * .68f); c = Misch(c, s.acker * .72f, Weich(.030f, .008f, ader) * (.35f + .5f * mittel));
+            c = Misch(c, s.nadel, Weich(.66f, .76f, fein * .75f + gross * .28f) * .85f);
         }
         c = c * (.84f + .32f * fein);
         if (o.feldrand < 3 && q < s.felder) c = Misch(c, o.hecke ? s.blatt * .7f : s.trocken * .9f, Weich(3, 1.2f, o.feldrand));
         if (o.weg < 7) { float spur = Mathf.Abs(o.weg - .9f); c = Misch(c, s.pfad * (.85f + .3f * fein), Weich(2.6f, 1.5f, o.weg) * (spur < .35f ? 1 : .75f)); }
-        c = Misch(c, s.boden * (.8f + .5f * fein), o.wald * .94f);
+        var unten = s.boden * (.8f + .5f * fein); // weit draußen sieht man nur Wipfel, der Boden dazwischen ist dunkel
+        if (!s.steppe && r < nah) { var (gruen, streu) = Erdbild.Waldfleck(x, z, krone, fein); unten = Misch(Misch(s.streu * (.72f + .45f * fein + .45f * streu), s.moos * (.75f + .5f * fein), gruen), unten, Weich(nah * .45f, nah, r)); }
+        c = Misch(c, unten, o.wald * .94f);
         // Schatten der Waldränder: weiter weg wirft Unity keine mehr
         if (!s.steppe && o.wald < .9f && r > 60) { float dunkel = 0, l = Mathf.Sqrt(sonne.x * sonne.x + sonne.z * sonne.z), weit = Mathf.Min(48, 16 * l / Mathf.Max(.1f, sonne.y)); for (int k = 1; k <= 3; k++) { if (dunkel > .85f) break; dunkel = Mathf.Max(dunkel, Lies(T, plan, x + sonne.x / l * weit * k / 3, z + sonne.z / l * weit * k / 3).wald * (1.1f - .2f * k)); } c = c * (1 - .62f * dunkel * (1 - o.wald) * Weich(60, 200, r)); }
         float bx = x - T.x0 - T.weit / 2, bz = z - T.z0 - T.weit / 2, berg = MotocrossFerne.Hoehe(bx, bz);
         if (berg > 1) c = Misch(c, MotocrossFerne.Farbe(bx, bz, 0, 0, out _, out _), Weich(6, 40, berg));
-        return Misch(saum * (.90f + .20f * fein), c, Weich(4, 130, r + 50 * (mittel - .5f)));
+        // Im Wald und in der Steppe läuft die Farbe des Geländes nur kurz weiter, sonst bleibt ein glatter, einfarbiger Streifen stehen
+        return Misch(saum * (.80f + .40f * fein), c, Weich(4, s.steppe ? 75 : 130 - 85 * o.wald, r + 50 * (mittel - .5f))) * (1 - .45f * krone * (1 - Weich(nah * .6f, nah, r))); // dahinter stehen die fernen Bäume mit ihrem dunklen Boden
+    }
+    /// Farbe vom Rand des Geländes, die nach außen immer weiter verläuft. Nur die nächste Stelle zu nehmen zog jeden Fleck am Rand als Streifen in die Länge
+    static Vector3 Auslauf(Func<float, float, Vector3> saum, float x, float z, float r)
+    {
+        if (r < 2 || r > 190) return saum(x, z); var c = Vector3.zero; for (int k = -3; k <= 3; k++) { float o = r * .45f * (k + Bewuchs.Rausch(x * .09f + k * 7, z * .09f, 342) - .5f); c += saum(x + o, z + o); } return c * (1 / 7f);
     }
     public static Color32[] Bild(Strecke T, Bewuchs plan, Func<float, float, Vector3> saum, Vector3 sonne, int B = BILD)
     {
-        var o = new Color32[B * B]; float x0 = T.x0 + T.weit / 2 - WEIT / 2, z0 = T.z0 + T.weit / 2 - WEIT / 2, m = WEIT / B;
+        var o = new Color32[B * B]; float x0 = T.x0 + T.weit / 2 - WEIT / 2, z0 = T.z0 + T.weit / 2 - WEIT / 2, m = WEIT / B; float flach = Mathf.Sqrt(sonne.x * sonne.x + sonne.z * sonne.z) + .001f; var kronen = Erdbild.Kronen(plan, x0, z0, m, B, new Vector2(-sonne.x / flach, -sonne.z / flach));
         Parallel.For(0, B, j => { for (int i = 0; i < B; i++)
         {
             float x = x0 + (i + .5f) * m, z = z0 + (j + .5f) * m, dx = x - x0 - WEIT / 2, dz = z - z0 - WEIT / 2; if (Weg(T, x, z) < -60 || dx * dx + dz * dz > 1900 * 1900) { o[j * B + i] = new Color32(90, 90, 60, 255); continue; }
-            var c = Farbe(T, plan, x, z, saum(x, z), sonne); byte P(float v) => (byte)Mathf.Clamp(255 * Mathf.Pow(Mathf.Clamp01(v), 1 / 2.2f) + .5f, 0, 255); o[j * B + i] = new Color32(P(c.x), P(c.y), P(c.z), 255);
+            var c = Farbe(T, plan, x, z, Auslauf(saum, x, z, Weg(T, x, z)), sonne, kronen[j * B + i]); byte P(float v) => (byte)Mathf.Clamp(255 * Mathf.Pow(Mathf.Clamp01(v), 1 / 2.2f) + .5f, 0, 255); o[j * B + i] = new Color32(P(c.x), P(c.y), P(c.z), 255);
         } }); return o;
     }
 

@@ -492,24 +492,32 @@ public static class MotocrossStreckenrand
     /// Orangefarbener Fangzaun an Holzpflöcken: weiter außen, dort wo Zuschauer stehen und hinter den großen Sprüngen
     static void Fangzaun(Transform e)
     {
-        var feld = Sorten("Fangzaun", 3, Feld);
+        var feld = Sorten("Fangzaun", 3, Feld); var pflock = Sorten("Pflock", 3, Pflock);
         foreach (int q in new[] { -1, 1 })
             for (float s = 12 + q * 5; s < T.L - 12;)
             {
                 float lang = ZAUN_LANG * z.I(6, 14), ab = ZAUN_AB + z.Z(0, 1.6f);
                 if (Bewuchs.Rausch(s * .011f, q * 5 + 60, 613) < ZAUN_SCHWELLE || Ausritt(s, q) || Ausritt(s + lang, q)) { s += 12; continue; }
-                Reihe(s, s + lang, ZAUN_LANG, q, ab, (p, dreh, k) => Stell(feld[z.I(0, 3)], e, p, dreh * Quaternion.Euler(0, 90, z.Z(-2, 2)), WEG_GROSS));
+                Reihe(s, s + lang, ZAUN_LANG, q, ab, (p, dreh, k) =>
+                {
+                    // Nur die Pflöcke werfen Schatten: Der Schatten des Netzes verschwamm bei tiefer Sonne zu dunklen, senkrechten Schlieren auf dem ganzen Hang
+                    int nr = z.I(0, 3); var d = dreh * Quaternion.Euler(0, 90, z.Z(-2, 2)); Stell(pflock[nr], e, p, d, WEG_KLEIN);
+                    Stell(feld[nr], e, p, d, WEG_GROSS).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                });
                 s += lang + z.Z(6, 25);
             }
+    }
+    static void Pflock(Netz n, int nr)
+    {
+        var zu = new Zufall(90 + nr);
+        n.Push(Matrix4x4.TRS(new(ZAUN_LANG / 2, 0, 0), Quaternion.Euler(zu.Z(-7, 7), 20, zu.Z(-5, 5)), Vector3.one));
+        n.Kasten("zaunholz", new(0, .40f, 0), new(.05f, 1.64f, .045f), .005f);
+        n.Pop();
     }
     static void Feld(Netz n, int nr)
     {
         const float L = ZAUN_LANG / 2, H = 1.06f;
         const int A = 14, B = 6;
-        var zu = new Zufall(90 + nr);
-        n.Push(Matrix4x4.TRS(new(L, 0, 0), Quaternion.Euler(zu.Z(-7, 7), 20, zu.Z(-5, 5)), Vector3.one));
-        n.Kasten("zaunholz", new(0, .40f, 0), new(.05f, 1.64f, .045f), .005f);
-        n.Pop();
         Vector3 P(float i, float j)
         {
             float x = i / A, y = j / B, durch = (.05f + .05f * nr) * Mathf.Sin(x * Mathf.PI) * (.3f + .7f * y);

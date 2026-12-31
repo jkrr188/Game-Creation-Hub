@@ -102,12 +102,12 @@ public static class MotocrossOrt
             ? new[]
             {
                 L("grund", Satz("rep:lehm_rot", true), 4.6f, new(1.14f, 1.00f, .90f), .35f, 1.3f), L("rand", locker, 1.7f, MotocrossBoden.Lose("grube"), .3f, 1.6f),
-                L("bahn", Satz("rep:piste_steinig", true), 3.1f, new(1.16f, .84f, .64f), .4f, 1.1f), L("schutt", Satz("rep:hangschutt", true), 3.8f, new(1.14f, .82f, .63f), .3f, 1.5f), // „bahn“ sieht man nur neben der Strecke, auf den Lkw-Pisten
+                L("bahn", Satz("rep:piste_steinig", true), 3.1f, new(1.16f, .84f, .64f), .4f, 1.1f), L("schutt", Satz("rep:hangschutt", true), 3.8f, new(1.10f, .70f, .52f), .3f, 1.5f), // „bahn“ sieht man nur neben der Strecke, auf den Lkw-Pisten
             }
             : new[]
             {
                 L("grund", Satz("rep:waldboden", true), 3.4f, new(.72f, .86f, 1.30f), .5f, 1.5f), L("rand", locker, 1.7f, MotocrossBoden.Lose("wald"), .38f, 1.6f, .08f),
-                L("bahn", Satz("rep:schlamm_nass", true, MotocrossBoden.SCHLAMM), 1.7f, MotocrossBoden.Nass("wald"), .46f, 1.4f, .08f), L("moos", Satz("rep:moos", true), 3.1f, new(.50f, .62f, 1.15f), .35f, 1.4f),
+                L("bahn", Satz("rep:schlamm_nass", true, MotocrossBoden.SCHLAMM), 1.7f, MotocrossBoden.Nass("wald"), .46f, 1.4f, .08f), L("moos", Satz("rep:moos", true), 3.1f, new(.54f, .70f, 1.20f), .35f, 1.4f),
             };
     }
     /// Anteil der vierten Lage neben der Bahn. fein = Rauschen 0…1 für ausgefranste Ränder
