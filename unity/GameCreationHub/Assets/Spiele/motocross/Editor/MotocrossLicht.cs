@@ -81,7 +81,7 @@ public static class MotocrossLicht
     const float WOLKENMASS = 1100;                     // Meter, danach wiederholen sich die Wolkenschatten
     static readonly Keyframe[] LICHTER = { new(0, 0, 1, 1), new(.5f, .5f, 1, 1), new(.7f, .645f, .52f, .52f), new(.85f, .715f, .44f, .44f), new(1, .83f, 1, 1) };
     /// Himmel in Erzeugt neu rechnen, wenn sich hier etwas an ihm ändert
-    const int STAND = 3;
+    const int STAND = 4;
 
     /// Himmel je Strecke, steht hier ganz, damit der Hub ihn vor dem Bau lädt
     public static string Himmel(string id) => id switch { "grube" => GRUBE.himmel, "wald" => WALD.himmel, "freeride" => PARK.himmel, _ => HEIDE.himmel };
@@ -144,6 +144,13 @@ public static class MotocrossLicht
         using var d = File.Create(pfad); var kopf = System.Text.Encoding.ASCII.GetBytes($"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {h} +X {w}\n"); d.Write(kopf, 0, kopf.Length); d.Write(daten, 0, daten.Length);
     }
     static float Hell(Vector3 c) => c.x * .2126f + c.y * .7152f + c.z * .0722f;
+    /// So viele Grad um die Sonne wird gedämpft. SCHEIN_AB = bis dahin ganz, danach immer weniger
+    const float SCHEIN_AB = 2.5f, SCHEIN = 16, SCHEIN_COS = .96126f;
+    /// Ein heller Schein bleibt, die Glut geht. Die Grenze ist nirgends hart, weder in der Helligkeit (helle Wolken behalten ihre Zeichnung) noch im Abstand: Mit einer festen Grenze bei 6 Grad stand eine blasse Scheibe im Himmel
+    static float Daempfe(float v, float grad, float ring)
+    {
+        float g = v / (ring * (1 + 6 * Mathf.Exp(-grad * grad / 1.2f))), t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(SCHEIN_AB, SCHEIN, grad)); return Mathf.Pow(1 + g * g * g * g, -.25f * (1 - t));
+    }
     static Vector3 Bereite(Vector3[] p, int w, int h, Ort l)
     {
         int best = 0; float max = -1; for (int i = 0; i < p.Length; i++) { float v = Hell(p[i]); if (v > max) { max = v; best = i; } }
@@ -155,7 +162,7 @@ public static class MotocrossLicht
             float t = (y + .5f) / h * Mathf.PI, gewicht = Mathf.Max(0, Mathf.Cos(t)) * Mathf.Sin(t) * (Mathf.PI / h) * (2 * Mathf.PI / w); var s = Vector3.zero;
             for (int x = 0; x < w; x++)
             {
-                int i = y * w + x; float v = Hell(p[i]); if (v > ring) { float d = Vector3.Angle(sonne, Richtung(x, y)); if (d < 6) p[i] *= Mathf.Min(1, ring * (1 + 6 * Mathf.Exp(-d * d / 1.2f)) / v); } // ein heller Schein bleibt, die Glut geht
+                int i = y * w + x; float v = Hell(p[i]); var r = Richtung(x, y); if (Vector3.Dot(sonne, r) > SCHEIN_COS) p[i] *= Daempfe(v, Vector3.Angle(sonne, r), ring);
                 if (l.ausgleich > 0) p[i] *= Mathf.Pow(Mathf.Max(.02f, Hell(p[i]) / normal), -l.ausgleich);
                 s += p[i] * gewicht;
             }
