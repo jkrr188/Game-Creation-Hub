@@ -18,7 +18,7 @@ public static partial class MotocrossPark
     public static MotocrossOrt.Lage[] Boden()
     {
         static MotocrossOrt.Lage L(string name, float kachel, Color ton, float glatt, float relief) => new() { name = name, satz = MotocrossNatur.Boden(name), kachel = kachel, ton = ton, glatt = glatt, relief = relief };
-        return new[] { L("wiese", 3.7f, new(.53f, .66f, .50f), .25f, 1.3f), L("lehm_locker", 1.7f, MotocrossBoden.Lose("freeride"), .30f, 1.6f), L("lehm_fest", 2.6f, new(.92f, .78f, .63f), .3f, 1.5f), L("waldboden_nadeln", 2.9f, new(.37f, .43f, .35f), .25f, 1.3f) };
+        return new[] { L("wiese", 3.7f, new(.42f, .65f, .38f), .25f, 1.3f), L("lehm_locker", 1.7f, MotocrossBoden.Lose("freeride"), .30f, 1.6f), L("lehm_fest", 2.6f, new(.92f, .78f, .63f), .3f, 1.5f), L("waldboden_nadeln", 2.9f, new(.37f, .43f, .35f), .25f, 1.3f) };
     }
 
     // Vom Gipfel sieht man über den ganzen Park: Bäume verschwinden nie, werden aber früh einfacher
@@ -79,10 +79,10 @@ public static partial class MotocrossPark
             }
             if (N.Ecken > 0) { var m = MotocrossBau.Lege(N.AlsMesh("Marken " + l.name, out var ms)); m.RecalculateUVDistributionMetrics(); MotocrossBau.Ding("Marken " + l.name, e, m, ms); }
             // Schild an der ersten freien Stelle nach dem Abzweig, die Schrift schaut dem Fahrer entgegen
-            bool steht = false; for (float s = ab + 3; s < Mathf.Min(bis, ab + 70) && !steht; s += 1.5f) foreach (int q in new[] { 1, -1 })
+            if (Bewuchs.Schildplatz(T, l) is { } platz)
             {
-                var p = T.Ort(s, q * (l.Breite + 2.5f), out float yaw); if (Belegt(p, 1.9f)) continue; p.y = T.Sicht(p.x, p.z); var S = new Netz(); S.Push(p, yaw * Mathf.Rad2Deg + 180 + q * 14); Schild(S, nr); S.Pop();
-                var m = MotocrossBau.Lege(S.AlsMesh("Schild " + l.name, out var ms)); m.RecalculateUVDistributionMetrics(); MotocrossBau.Ding("Schild " + l.name, e, m, ms); steht = true; break;
+                var p = T.Ort(platz.s, platz.q, out float yaw); p.y = T.Sicht(p.x, p.z); var S = new Netz(); S.Push(p, yaw * Mathf.Rad2Deg + 180 + Mathf.Sign(platz.q) * 14); Schild(S, nr); S.Pop();
+                var m = MotocrossBau.Lege(S.AlsMesh("Schild " + l.name, out var ms)); m.RecalculateUVDistributionMetrics(); MotocrossBau.Ding("Schild " + l.name, e, m, ms);
             }
             nr++;
         }

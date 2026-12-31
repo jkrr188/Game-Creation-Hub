@@ -6,6 +6,7 @@
     <RollForward>LatestMajor</RollForward>
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
+    <DefineConstants>$(DefineConstants);OHNE_EVENTS</DefineConstants>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <NoWarn>CS0649;CS0169;CS0660;CS0661;CS0108</NoWarn>
     <L>../../GameCreationHub/Assets/Spiele/motocross/Laufzeit/</L>
