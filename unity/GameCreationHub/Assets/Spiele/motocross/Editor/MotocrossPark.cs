@@ -63,7 +63,7 @@ public static partial class MotocrossPark
     public static void Marken(Transform w, Strecke T)
     {
         foreach (var l in T.linien) if (!Stoffe.Gibt(Marke(l))) { var c = Lack(l); Stoffe.Glatt(Marke(l), "#" + ColorUtility.ToHtmlStringRGB(new Color(c.r * 1.25f, c.g * 1.25f, c.b * 1.25f)), .45f); }
-        Stoffe.Lit("waldbretter", MotocrossOrt.Satz("rep:bretter_verwittert"), 1, new(.86f, .80f, .72f), 0, .7f, 1.2f); Stoffe.Lit("waldbalken", MotocrossNatur.Rinde(), 1.2f, new(.80f, .74f, .68f), 0, .6f); Schildstoff(T.linien); Bannerstoff();
+        Stoffe.Lit("waldbretter", MotocrossOrt.Satz("rep:bretter_verwittert"), 1, new(.86f, .80f, .72f), 0, .7f, 1.2f); Stoffe.Lit("waldbalken", MotocrossOrt.Satz("rep:bretter_verwittert"), 2.2f, MotocrossOrt.BALKEN, 0, .5f, 1.1f); Schildstoff(T.linien); Bannerstoff();
         var e = MotocrossBau.Leer("Markierung", w); var zu = new Zufall(5); int nr = 0; bool Belegt(Vector3 p, float frei) => T.lat[T.Zelle(p.x, p.z)] < T.W + frei;
         foreach (var l in T.linien)
         {

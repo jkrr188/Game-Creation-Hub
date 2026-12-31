@@ -30,8 +30,8 @@ public static class MotocrossHolz
         Stoffe.Lit(DIELE, Dielen(), 1, Color.white, 0, 1, 1.1f, Ohne);
         Stoffe.Lit(STANGE, MotocrossOrt.Satz("rep:bretter_verwittert"), 1, new(1, .88f, .73f), 0, .4f, 1.4f, Ohne); // entrindet und vergraut
         Stoffe.Glatt(SEIL, "#a08c66", .15f);
-        Stoffe.Lit(BALKEN, MotocrossNatur.Rinde(), .8f, new(1, .90f, .78f), 0, .35f, 1.5f, Ohne);
-        Stoffe.Lit(RINDE, MotocrossNatur.Rinde(), 1, new(.78f, .72f, .66f), 0, .6f, 1.3f, Ohne);
+        Stoffe.Lit(BALKEN, MotocrossOrt.Satz("rep:bretter_verwittert"), 2.2f, MotocrossOrt.BALKEN, 0, .35f, 1.4f, Ohne);
+        Stoffe.Lit(RINDE, MotocrossNatur.Rinde(), 1, new(1.45f, 1.24f, 1.03f), 0, .5f, 1.3f, Ohne);
         var e = MotocrossBau.Leer("Holz", welt); int nr = 0;
         foreach (var f in T.teile)
         {
