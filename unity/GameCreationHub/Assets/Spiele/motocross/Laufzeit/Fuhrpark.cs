@@ -75,6 +75,8 @@ public class Fuhrpark : MonoBehaviour
         naechster = UnityEngine.Random.Range(.5f, 1.6f) / PUFFER;
         qualm.Emit(new ParticleSystem.EmitParams { startColor = PUFF, startLifetime = .32f, startSize = .20f }, 2);
     }
+    /// Kopien (Gegner, Geist) ruft niemand mit Rauche: Beim Neustart mitten in der Fahrt übernähmen sie den laufenden Rauch und qualmten das ganze Rennen
+    public void OhneRauch() { if (qualm) qualm.gameObject.SetActive(false); }
     /// mitDekor bleibt für alte Aufrufe: Nummern sind jetzt Teil des Dekorbilds, die Gegner bekommen ein eigenes
     public void Setze(string bike, bool mitDekor = true) => Setze(bike, null);
     public void Aufbocken(bool an) { if (staender && staender.activeSelf != an) staender.SetActive(an); }

@@ -421,8 +421,8 @@ public class Dreck : MonoBehaviour
         Folien++;
     }
     static Texture2D rahmen;
-    /// Innerhalb dieser Grenzen ist das Rahmenbild ganz durchsichtig (Anteile des Bildes: Rand links und rechts, oben, unten). Gezeichnet werden nur die vier Streifen außen herum, ein Viertel der Fläche
-    const float RAND_SEITE = .054f, RAND_OBEN = .054f, RAND_UNTEN = .112f;
+    /// Innerhalb dieser Grenzen ist das Rahmenbild ganz durchsichtig (Anteile des Bildes: Rand links und rechts, oben, unten). Gezeichnet werden nur die vier Streifen außen herum, ein Fünftel der Fläche
+    const float RAND_SEITE = .054f, RAND_OBEN = .054f, RAND_UNTEN = .056f;
     /// Dunkler, weicher Schaumstoff: runde Ecken, oben kaum zu sehen, unten nur eine Leiste von gut einem Hundertstel der Höhe mit der Kerbe für die Nase. Mehr verdeckt Arme und Lenker
     static Texture2D Rahmen()
     {
