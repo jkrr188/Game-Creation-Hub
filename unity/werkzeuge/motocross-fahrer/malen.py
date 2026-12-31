@@ -17,7 +17,7 @@ def richte(t):
     n=normalen(t['p'],t['f']); c=t['p'].mean(0)
     return t
 # ---- Abwickeln: glatte Fassung, damit Falten keine Inseln bilden. Sichtbares bekommt mehr Bildpunkte ----
-DICHTE=dict(trikot=.98,hose=.84,hals=.25,handschuh=1.95,stiefel=1.36,stuetze=.50)
+DICHTE=dict(trikot=.96,hose=.94,hals=.22,handschuh=1.90,stiefel=1.34,stuetze=.42)
 from uv import abwickeln
 for t in tief: # Reihenfolge so, dass die Normale nach außen zeigt
     a,b,c=[t['p'][t['f'][:,j]] for j in range(3)]

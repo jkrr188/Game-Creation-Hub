@@ -2,7 +2,7 @@
 Ein Teil = dict(p, f, m = Malort (Ruhelage), w = Gewichte, id). Farben und Nähte malt malen.py"""
 from orte import *
 import bpy, numpy as np, pickle, sys
-from pose import *; from scipy.spatial import cKDTree
+from pose import *; from scipy.spatial import cKDTree; from scipy.ndimage import gaussian_filter
 from stiefel import *
 U=lambda a:np.asarray(a)[:,[0,2,1]]
 RIG=['Becken','Torso','Brust','Kopf']+[k+l for l in(' links',' rechts') for k in('Oberarm','Unterarm','Stulpe','Hand','Finger')]+[k+l for l in(' links',' rechts') for k in('Oberschenkel','Unterschenkel','Fuß')]
@@ -111,17 +111,15 @@ def bau():
     # niedrig: gemeinsame Hülle aus dem Abstandsfeld
     d=stiefel(vor,.0034,huelle=True); q,g=d; q2,g2=weniger(q,g,5200); tief.append(dict(id='stiefel',p=zu(q2),m=q2,w=gw(q2),f=g2,glatt=q2))
     # ---- Nackenstütze ----
-    B=Z['Brust']; ob=np.linalg.inv(R['Brust']); q,g=stuetze(.0022); q3,g3=stuetze(.0034); wb=lambda q:np.eye(len(RIG))[np.full(len(q),RI['Brust'])]
+    B=Z['Brust']; ob=np.linalg.inv(R['Brust']); T=hoch[0]; q=(T['p']-B[:3,3])@B[:3,:3]; q=(q-ob[:3,3])@np.linalg.inv(ob[:3,:3]).T; n=normalen(q,T['f']); n*=np.sign(((q-q.mean(0))*n).sum(1).mean()); k=q[:,1]>1.25; st_=(q[k],n[k]); q,g=stuetze(.0024,st_); q3,g3=stuetze(.0034,st_); wb=lambda q:np.eye(len(RIG))[np.full(len(q),RI['Brust'])]
     zb=lambda q:(q@ob[:3,:3].T+ob[:3,3])@B[:3,:3].T+B[:3,3]
     hoch.append(dict(id='stuetze',p=zb(q),m=q,w=wb(q),f=g)); q2,g2=weniger(q3,g3,1500); tief.append(dict(id='stuetze',p=zb(q2),m=q2,w=wb(q2),f=g2,glatt=q2))
     return hoch,tief,Z,R
-def stuetze(h):
-    """Ring um den Hals, in Ruhelage (Unity-Achsen, Füße auf 0)"""
-    lo,hi=np.array([-.16,1.36,-.19]),np.array([.16,1.56,.19]); p=gitter(lo,hi,h); x,y,z=p[...,0],p[...,1],p[...,2]
-    a=np.arctan2(z-.0,x); r=np.sqrt((x/.118)**2+((z-.004)/.128)**2); ho=1.492-.020*np.cos(2*a)-.012*np.sin(a); d1=(r-1)*.121; dy=y-ho; k=2.6
-    e=(np.abs(d1/.0165)**k+np.abs(dy/.0145)**k)**(1/k); d=(e-1)*.0145
-    # Platten: hinten den Rücken hinunter, vorn auf die Brust
-    hi_=kasten(p,[0,1.440,-.135],[.030,.065,.0085],.006,dreh_x(9).T); vo=np.minimum(kasten(p,[.050,1.430,.118],[.018,.050,.007],.005,dreh_x(-22).T),kasten(p,[-.050,1.430,.118],[.018,.050,.007],.005,dreh_x(-22).T))
-    d=sum_(d,np.minimum(hi_,vo),.012); q,g=netz(d,lo,h); return q,g
+def stuetze(h,stoff_):
+    """Nackenschutz als flacher Kragen: liegt auf den Schultern, folgt dem Trikot (stoff_ = Punkte und Normalen in Ruhelage) und hat eine Kante statt eines Rohrs"""
+    lo,hi=np.array([-.19,1.30,-.20]),np.array([.19,1.57,.20]); p=gitter(lo,hi,h); x,y,z=p[...,0],p[...,1],p[...,2]
+    d,i=cKDTree(stoff_[0]).query(p.reshape(-1,3),8,workers=2); w=1/(d+.004)**2; w/=w.sum(1,keepdims=True); D=((p.reshape(-1,3)[:,None]-stoff_[0][i])*stoff_[1][i]).sum(-1); D=gaussian_filter((D*w).sum(1).reshape(x.shape),2.5)
+    a=np.arctan2(x,z); r=np.sqrt((x/.128)**2+((z-.004)/.130)**2); breit=.026+.010*np.cos(2*a)**2; e=np.abs((r-1)*.129)-breit; dick=np.abs(D-.0125)-.0065
+    d=np.maximum(e,dick); d=np.where((e>-.006)&(dick>-.006),np.sqrt(np.maximum(e+.006,0)**2+np.maximum(dick+.006,0)**2)-.006,d); d=np.maximum(d,1.33-y); q,g=netz(d,lo,h); return q,g
 if __name__=='__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True); hoch,tief,Z,R=bau(); pickle.dump((hoch,tief,Z,R,RIG),open('teile.pkl','wb')); print({t['id']:len(t['f']) for t in hoch}); print({t['id']:len(t['f']) for t in tief})
