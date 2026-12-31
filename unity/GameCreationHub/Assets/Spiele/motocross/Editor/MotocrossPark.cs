@@ -81,7 +81,9 @@ public static partial class MotocrossPark
             // Schild an der ersten freien Stelle nach dem Abzweig, die Schrift schaut dem Fahrer entgegen
             if (Bewuchs.Schildplatz(T, l) is { } platz)
             {
-                var p = T.Ort(platz.s, platz.q, out float yaw); p.y = T.Sicht(p.x, p.z); var S = new Netz(); S.Push(p, yaw * Mathf.Rad2Deg + 180 + Mathf.Sign(platz.q) * 14); Schild(S, nr); S.Pop();
+                var p = T.Ort(platz.s, platz.q, out float yaw); p.y = T.Sicht(p.x, p.z);
+                if (System.Array.IndexOf(Kulissenplan.ABFAHRTEN, l.name) >= 0 && (new Vector2(p.x, p.z) - Kulissenplan.WEGWEISER).magnitude < Kulissenplan.WEGWEISER_NAH) { nr++; continue; } // steht schon auf dem Wegweiser
+                var S = new Netz(); S.Push(p, yaw * Mathf.Rad2Deg + 180 + Mathf.Sign(platz.q) * 14); Schild(S, nr); S.Pop();
                 var m = MotocrossBau.Lege(S.AlsMesh("Schild " + l.name, out var ms)); m.RecalculateUVDistributionMetrics(); MotocrossBau.Ding("Schild " + l.name, e, m, ms);
             }
             nr++;

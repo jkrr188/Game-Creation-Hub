@@ -160,7 +160,7 @@ public static class MotocrossGras
     {
         int f = T.feld; var o = new float[f * f]; var relief = new Relief(T); System.Threading.Tasks.Parallel.For(0, f, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 6 }, j => { for (int i = 0; i < f; i++)
         {
-            int c = j * f + i; float m = T.lat[c] - T.W, h = T.H[j, i]; if (m > -1.5f && m < Relief.RAND + .5f) { float x = T.x0 + i * Strecke.RASTER, z = T.z0 + j * Strecke.RASTER; h += (2 * relief.Hoehe(x, z) + relief.Hoehe(x - .2f, z) + relief.Hoehe(x + .2f, z) + relief.Hoehe(x, z - .2f) + relief.Hoehe(x, z + .2f)) / 6; } o[c] = h;
+            int c = j * f + i; float m = T.lat[c] - T.W, h = T.H[j, i]; if ((m > -1.5f || T.frei) && m < Relief.RAND + .5f) { float x = T.x0 + i * Strecke.RASTER, z = T.z0 + j * Strecke.RASTER; h += (2 * relief.Hoehe(x, z) + relief.Hoehe(x - .2f, z) + relief.Hoehe(x + .2f, z) + relief.Hoehe(x, z - .2f) + relief.Hoehe(x, z + .2f)) / 6; } o[c] = h;
         } }); return o;
     }
 

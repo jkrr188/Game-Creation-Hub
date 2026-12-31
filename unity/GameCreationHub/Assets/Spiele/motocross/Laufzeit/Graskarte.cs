@@ -25,13 +25,13 @@ public class Graskarte
         n = Mathf.RoundToInt(T.weit / RASTER); a = new Color32[n * n]; b = new Color32[n * n]; c = new byte[n * n * 2]; bool grube = T.vorlage.kern is Grubenkern, wald = T.vorlage.kern is Waldkern; var park = T.vorlage.kern as Parkkern;
         Parallel.For(0, n, j => { for (int i = 0; i < n; i++)
         {
-            float x = T.x0 + (i + .5f) * RASTER, z = T.z0 + (j + .5f) * RASTER; int zelle = T.Zelle(x, z); float frei = T.lat[zelle] - T.W, erde = T.erde[zelle]; if (frei < -HINEIN) continue;
+            float x = T.x0 + (i + .5f) * RASTER, z = T.z0 + (j + .5f) * RASTER; int zelle = T.Zelle(x, z); float frei = T.lat[zelle] - T.W, erde = T.erde[zelle]; float mitte = Mittelgras(T, plan, x, z, zelle); if (frei < -HINEIN && mitte <= 0) continue;
             float N(float w, int s) => Bewuchs.Rausch(x * w, z * w, s);
             float fein = N(.42f, 61), mittel = N(.13f, 62), gross = N(.037f, 63), weitweg = N(.0125f, 64);
             float steil = Mathf.Max(Mathf.Abs(T.Sicht(x + 1, z) - T.Sicht(x - 1, z)), Mathf.Abs(T.Sicht(x, z + 1) - T.Sicht(x, z - 1))) / 2;
             float deckt = (1 - Weich(.30f, .85f, erde + (fein - .5f) * .7f)) * (1 - Weich(STEIL_AB, STEIL_BIS, steil + (fein - .5f) * .3f));
             // Zungen: Das Gras greift ungleich weit in die lose Erde und stellenweise bis auf die Bahn. Sonst läge zwischen Erde und Wiese eine Kante wie mit dem Lineal gezogen
-            float schmal = T.frei && T.nah[zelle] >= 0 && T.LinieBei(T.nah[zelle]).stil is 'E' or 'N' ? 1.7f : 1, zunge = frei * schmal + (mittel - .5f) * 2.0f + (fein - .5f) * 1.5f, rand = Weich(-.30f, .85f, zunge) * (1 - Weich(3, 5, frei)) * (1 - Weich(STEIL_BIS, STEIL_BIS + .4f, steil));
+            float schmal = T.frei && T.nah[zelle] >= 0 ? .85f / Bodenkachel.Enge(T, T.nah[zelle]) : 1, zunge = frei * schmal + (mittel - .5f) * 2.0f + (fein - .5f) * 1.5f, rand = Weich(-.30f, .85f, zunge) * (1 - Weich(3, 5, frei)) * (1 - Weich(STEIL_BIS, STEIL_BIS + .4f, steil));
             if (!grube) deckt = Mathf.Max(deckt, (.62f + .6f * (fein - .5f)) * rand);
             float baeume = plan.Wald(x, z), saum = Mathf.Max(rand, Weich(SAUM_AB, SAUM_VOLL, frei + (fein - .5f) * 1.2f)) * (1 - Weich(SAUM_BIS, SAUM_ENDE, frei + (mittel - .5f) * 5)), waldrand = Weich(.03f, .22f, baeume) * (1 - Weich(.45f, .85f, baeume));
             float blank = park != null ? park.Blank(x, z) : 0, wiese = offen == null ? 0 : Mathf.Clamp01(offen(x, z) * 1.15f), lager = plan.Betreten(x, z) ? 1 : 0; deckt *= 1 - Weich(.15f, .6f, blank); bool holz = plan.Verbaut(zelle); if (holz) deckt = 0; else if (park != null) deckt *= 1 - .9f * plan.Fahrspur(x, z);
@@ -55,10 +55,23 @@ public class Graskarte
             float staub = Mathf.Exp(-Mathf.Max(0, frei) / STAUB_WEIT) * (.65f + .7f * mittel), platt = Mathf.Max(.62f * (1 - Weich(.2f, PLATT_BIS, frei + (mittel - .5f) * 1.8f)), .75f * Weich(.60f, .72f, N(.22f, 66)) * (1 - Weich(3, 8, frei))); platt = Mathf.Max(platt, .8f * lager); if (grube) staub = Mathf.Max(staub, .55f);
             // Waldboden: Nadeln, Laub, Zapfen und Moospolster, wo Bäume stehen. Bis an den losen Rand der Bahn, nicht darauf
             if (!grube && baeume > .15f) { float moosig = holz ? 0 : Weich(1.2f, 3, frei + (fein - .5f) * 2), boden = Weich(.15f, .55f, baeume) * (1 - Weich(STEIL_AB, STEIL_BIS, steil)) * (1 - Weich(.15f, .6f, blank)) * (1 - .8f * lager); c[(j * n + i) * 2] = B(boden * (plan.AmTrail(x, z) && !holz ? Weich(.2f, 1.3f, frei + (fein - .5f) * 1.6f) : moosig) * (.60f + .8f * mittel)); c[(j * n + i) * 2 + 1] = B(boden * moosig * Weich(.40f, .60f, gross * .4f + fein * .35f + mittel * .25f)); }
+            // Mitten auf selten befahrenen Wegen: kurze, staubige, platt gefahrene Büschel
+            if (mitte > 0) { deckt = Mathf.Max(deckt, mitte * (.35f + .75f * fein)); kurz = Mathf.Max(kurz, .75f * mitte); platt = Mathf.Max(platt, .55f * mitte); if (frei < -.5f) { hoch *= .25f; kraut = farn = bluete = 0; } }
             if (deckt < .02f) continue;
             static byte B(float v) => (byte)(Mathf.Clamp01(v) * 255 + .5f);
             a[j * n + i] = new Color32(B(kurz * deckt), B(hoch * deckt), B(trocken * deckt), B(kraut * deckt)); b[j * n + i] = new Color32(B(farn * deckt), B(bluete * deckt), B(staub), B(platt));
         } });
+    }
+    /// Gras auf dem Weg selbst, 0…1: ein Streifen in der Mitte und ein breiterer Rand, streckenweise und nur auf Lines, die seltener gefahren werden. Nie auf Sprüngen, Holz und in engen Kurven
+    static float Mittelgras(Strecke T, Bewuchs plan, float x, float z, int zelle)
+    {
+        int n = T.nah[zelle]; if (!T.frei || n < 0 || T.lat[zelle] > T.W) return 0;
+        var linie = T.LinieBei(n); if (linie.stil is not ('N' or 'F') || plan.Verbaut(zelle)) return 0;
+        float s = n * Strecke.DS, selten = Weich(.44f, .60f, Bewuchs.Rausch(s * .022f, 11, 473) + (linie.stil == 'N' ? .08f : 0)) * (1 - Weich(.02f, .05f, Mathf.Abs(T.pts[n].k)));
+        if (selten <= 0) return 0;
+        foreach (var f in T.teile) if (s > f.s - 12 && s < f.ende + 14) return 0;
+        float quer = T.lat[zelle] - T.W + linie.Breite + (Bewuchs.Rausch(x * .5f, z * .5f, 474) - .5f) * .7f, buesche = Weich(.30f, .55f, Bewuchs.Rausch(x * .75f, z * .75f, 475));
+        return selten * buesche * Mathf.Max(1 - Weich(.25f, .60f, quer), .8f * Weich(linie.Breite - 1.1f, linie.Breite - .4f, quer));
     }
     /// Dichte einer Art an einem Punkt der Karte, 0…1
     public float Dichte(Art art, int k) => (art switch { Art.Streu => c[k * 2], Art.Moos => c[k * 2 + 1], Art.Kurz => a[k].r, Art.Hoch => a[k].g, Art.Trocken => a[k].b, Art.Kraut => a[k].a, Art.Farn => b[k].r, _ => b[k].g }) / 255f;
