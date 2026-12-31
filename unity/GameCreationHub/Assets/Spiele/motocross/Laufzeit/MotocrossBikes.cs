@@ -6,6 +6,8 @@ public partial class Motocross
 {
     /// Die Werkstatt steht im Fahrerlager vor einem Zelt (Stellplatz.cs). false = am Start wie früher
     const bool IM_LAGER = true;
+    /// Die Belichtung misst in der Bildmitte das dunkle Zelt und dreht auf: Boden, Himmel und Alu brannten aus. Blendenstufen dagegen
+    const float WERKSTATT_DUNKLER = .9f;
 
     Fuhrpark fuhrpark;
     Bike garageBike;
@@ -54,6 +56,7 @@ public partial class Motocross
             garageBike = null;
             garageOutfit = null;
             garageLage = GarageLage();
+            Guete.Dunkler(WERKSTATT_DUNKLER);
             einbau = false;
             Guete.Schnitt(); // die Kamera springt ins Fahrerlager, da fällt eine andere Bildgüte nicht auf
         }
@@ -108,13 +111,14 @@ public partial class Motocross
         garageOffen = false;
         garageOutfit = null;
         klang.laut = 0;
+        Guete.Dunkler(0);
         Guete.Schnitt();
         fahrer.gameObject.SetActive(true);
         if (fuhrpark) fuhrpark.Aufbocken(false);
         Rauch(0, 0, false);
     }
 
-    /// Im Freeride-Park gibt es kein Fahrerlager: Dort steht das Bike am Start neben den geparkten Bikes
+    /// Im Fahrerlager, im Freeride-Park hinter dem Gipfel (Stellplatz.cs)
     Lage GarageLage()
     {
         var l = Lage.Von(new Fahrwerk(T, werte));

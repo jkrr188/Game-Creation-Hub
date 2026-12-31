@@ -93,5 +93,6 @@ public class Helmsicht
         k.transform.SetPositionAndRotation(ort, lage);
         weite = sofort ? winkel : Mathf.Lerp(weite, winkel + SICHTFELD * schnell * effekte / .6f, F(3));
         k.fieldOfView = weite;
+        k.nearClipPlane = .05f; // sonst schneidet die Kamera die eigenen Ärmel auf
     }
 }

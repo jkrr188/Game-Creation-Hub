@@ -129,6 +129,7 @@ namespace Mx
             float feldZiel = FELD_RUHE + FELD_TEMPO * schnell + 3 * flug + Einstellungen.Sichtfeld.Zahl;
             feld = neu ? feldZiel : Mathf.Lerp(feld, feldZiel, F(3.5f));
             kamera.fieldOfView = feld;
+            kamera.nearClipPlane = .12f;
         }
 
         // ---- Freie Sicht: Steht ein Stamm zwischen Kamera und Motorrad, schwenkt sie seitlich vorbei oder rückt davor ----
@@ -238,6 +239,7 @@ namespace Mx
             ort.y = Mathf.Max(ort.y, T.Sicht(ort.x, ort.z) + .3f);
             kamera.transform.SetPositionAndRotation(ort, Quaternion.LookRotation(ziel - ort));
             kamera.fieldOfView = winkel;
+            kamera.nearClipPlane = .12f;
         }
 
         /// Menü: pendelt langsam vor dem stehenden Motorrad, das rechts im Bild steht, weil links das Menü liegt

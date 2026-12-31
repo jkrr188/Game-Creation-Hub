@@ -251,6 +251,7 @@ public static class Guete
     public static Wahl Gewaehlt;
     public static void Waehle(Wahl w) => Gewaehlt = w;
     public static bool faehrt, Voll = true;
+    public static void Dunkler(float stufen) { }
     public static void Schnitt() { }
 }
 namespace Mx { public partial class Feld { public void Verstecke(bool weg) { } } }

@@ -151,7 +151,16 @@ public sealed class Guete : MonoBehaviour
     void Hell()
     {
         float h = passiv ? 0 : Einstellungen.Helligkeit.Zahl;
+        h -= dunkler;
         Setze(licht.compensation, lichtGrund + h, h != 0);
+    }
+    static float dunkler;
+    /// Das ganze Bild um so viele Blendenstufen dunkler, 0 = wie die Szene
+    public static void Dunkler(float stufen)
+    {
+        if (dunkler == stufen) return;
+        dunkler = stufen;
+        if (da) da.Hell();
     }
     /// Die Bäume stellt Motocross.Awake auf, Start läuft danach
     void Start() => Szene();

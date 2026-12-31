@@ -34,7 +34,7 @@ public class Fahrer : MonoBehaviour
     const float KNIE_BANK = .168f, KNIE_TANK = .232f, UEBER_RASTE = .40f;
     /// Ego-Hand: Bremshebel (innen, außen) am Lenker, von dort zum vorderen Fingergelenk bei gezogenem Hebel, so weit hebt der Finger locker ab, Krümmung der Fingerspitze in Grad
     static readonly Vector3 HEBEL_INNEN = new(.238f, 1.150f, .292f), HEBEL_AUSSEN = new(.379f, 1.146f, .284f), HEBEL_AUF = new(0, .0115f, .012f), HEBEL_LOCKER = new(0, .007f, .001f);
-    const float AERMEL_LANG = 1.7f, KUPPE = 14, KUPPE_ZUG = 34;
+    const float AERMEL_LANG = 2.6f, KUPPE = 14, KUPPE_ZUG = 34;
     /// Ärmel im Fahrtwind: Ausschlag in Metern bei hohem Tempo, Schläge je Sekunde
     const float FLATTERN = .0055f, FLATTERTAKT = 9;
     /// Knie als Feder: wie viel vom Schlag des Motorrads der Körper verschläft, wie schnell und wie stark gedämpft er zurückkommt
@@ -258,6 +258,7 @@ public class Fahrer : MonoBehaviour
         h.R = Quaternion.Euler(0, 0, tz * .55f);
         // Das Becken macht den kleineren Teil der Beugung, der Rücken wird rund
         becken.localRotation = Quaternion.Euler(tx * .55f, 0, 0);
+        becken.localPosition = ego ? new(0, -.06f, -.26f) : default; // aus dem Helm gesehen liegt der offene Hosenbund sonst quer über den Schenkeln
         torso.localPosition = becken.localRotation * LENDE;
         torso.localRotation = Quaternion.Euler(tx * .92f, ty * .4f, tz * .2f);
         brust.localRotation = Quaternion.Euler(BUCKEL + geduckt * 22 + h.duck * 9, ty * .6f, tz * .25f);

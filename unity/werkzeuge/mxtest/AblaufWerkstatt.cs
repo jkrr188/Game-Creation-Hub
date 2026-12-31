@@ -145,9 +145,8 @@ static partial class Ablaeufe
         {
             var T = new Strecke(info.id);
             var platz = Stellplatz.Suche(T, new Bewuchs(T).Hindernisse().ToList());
-            if (T.frei) { Pruef(platz == null, $"{info.name}: kein Fahrerlager, die Werkstatt steht am Start"); continue; }
             Pruef(platz is { } p && Mathf.Abs(p.neig) < .15f && Mathf.Abs(p.kipp) < .15f,
-                platz is { } q ? $"{info.name}: Werkstatt vor einem Zelt, {q.frei:0.0} m frei, Gefälle {q.neig * Mathf.Rad2Deg:0.0}° und {q.kipp * Mathf.Rad2Deg:0.0}°" : $"{info.name}: kein Platz");
+                platz is { } q ? $"{info.name}: Werkstatt {(T.frei ? $"{(q.ort - T.Ort(T.Start, 0, out _)).magnitude:0} m hinter dem Gipfel" : "vor einem Zelt")}, {q.frei:0.0} m frei, Gefälle {q.neig * Mathf.Rad2Deg:0.0}° und {q.kipp * Mathf.Rad2Deg:0.0}°" : $"{info.name}: kein Platz");
         }
 
         foreach (float breit in new[] { 1920f, 1440 }) Enge($"Werkstatt {breit:0} breit", schau => Seiten(breit, schau), 870);

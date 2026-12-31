@@ -14,12 +14,14 @@ namespace Mx
         static readonly float[] FREI = { 5.4f, 3.6f };
         /// Größter Höhenunterschied im Umkreis von 2 m
         const float GEFAELLE = .5f;
+        /// Im Freeride-Park: so viele Meter hinter dem Start wird gesucht (von, bis)
+        static readonly Vector2 HINTER_START = new(22, 90);
 
         public Vector3 ort;
         /// Alles in Bogenmaß, Bedeutung wie in Lage
         public float yaw, neig, kipp, frei;
 
-        /// null = kein Platz oder kein Fahrerlager (Freeride-Park): Dann steht das Bike am Start
+        /// null = kein Platz: Dann steht das Bike am Start
         public static Stellplatz? Suche(Strecke T, List<Vector4> hindernisse)
         {
             var lager = Bewuchs.Lager(T);
@@ -30,6 +32,18 @@ namespace Mx
                     var p = z.ort + new Vector3(Mathf.Sin(z.yaw), 0, Mathf.Cos(z.yaw)) * VOR_ZELT;
                     if (!Eben(T, p) || !Leer(p, frei, hindernisse)) continue;
                     var s = Richte(T, p, z.yaw + DREHUNG * Mathf.Deg2Rad);
+                    s.frei = frei;
+                    return s;
+                }
+            // Der Park hat kein Fahrerlager, und auf dem Startdeck stünde die Kamera hinter dem Geländer: ein ebenes, freies Stück der Runde kurz hinter dem Gipfel.
+            // Die Kamera blickt zurück, das Startdeck steht dann im Hintergrund
+            if (!T.frei) return null;
+            foreach (float frei in FREI)
+                for (float weit = HINTER_START.x; weit <= HINTER_START.y; weit += 2)
+                {
+                    var p = T.Ort(T.Start + weit, 0, out float yaw);
+                    if (!Eben(T, p) || !Leer(p, frei, hindernisse)) continue;
+                    var s = Richte(T, p, yaw + DREHUNG * Mathf.Deg2Rad);
                     s.frei = frei;
                     return s;
                 }
