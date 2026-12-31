@@ -11,7 +11,7 @@ public static class MotocrossLand
 {
     // ---------- Zahlen zum Nachstellen ----------
     /// Nach Änderungen an der Farbe erhöhen, sonst bleibt das alte Bild liegen
-    const int STAND = 14;
+    const int STAND = 15;
     public const int BILD = 4096;
     /// Kantenlänge des Farbbilds in Metern
     public const float WEIT = 3720;
@@ -91,6 +91,7 @@ public static class MotocrossLand
         float nah = r < 420 ? plan == null ? fern : plan.Wald(x, z) : 0; o.wald = Mathf.Lerp(nah, fern, Weich(230, 400, r));
         if (o.weg < 5) o.wald = 0; return o;
     }
+    static float Neigung(Strecke T, float x, float z) { const float D = 12; float a = Grund(T, x + D, z) - Grund(T, x - D, z), b = Grund(T, x, z + D) - Grund(T, x, z - D); return Mathf.Sqrt(a * a + b * b) / (2 * D); }
     /// Farbe des Bodens (linear). saum = Farbe, die das Gelände der Strecke an seinem nächsten Rand hat; sonne = Richtung zur Sonne für den Schatten der Waldränder
     static Vector3 Farbe(Strecke T, Bewuchs plan, float x, float z, Vector3 saum, Vector3 sonne)
     {
@@ -104,6 +105,9 @@ public static class MotocrossLand
         if (s.steppe)
         {   // Rinnsale, blanke Stellen und dunkle Büsche
             float bett = Mathf.Abs(Bewuchs.Rausch(x * .0065f, z * .0065f, 340) - .5f); c = Misch(c, s.pfad, Weich(.022f, .004f, bett) * .7f); c = Misch(c, s.acker, Weich(.62f, .78f, mittel) * .8f);
+            // Aus der Ferne: große Flecken aus rotem Lehm, hellem Sand und Gestrüpp, die Hänge heben sich von den Mulden ab. Ohne sie stand hier ein einziger beiger Ton
+            float weit = Bewuchs.Rausch(x * .0034f + 9, z * .0034f, 341) * .7f + mittel * .3f, busch = Weich(.46f, .60f, Bewuchs.Rausch(x * .0052f, z * .0052f + 4, 342) * .75f + fein * .25f), hang = Weich(.06f, .26f, Neigung(T, x, z)) * Weich(60, 200, r);
+            c = Misch(c, new(.235f, .078f, .036f), Weich(.47f, .60f, weit) * .9f); c = Misch(c, new(.400f, .245f, .145f), Weich(.45f, .33f, weit) * .7f); c = Misch(c, new(.215f, .070f, .034f), hang * .8f * (.5f + mittel)); c = Misch(c, s.nadel * 1.15f, busch * Weich(.42f, .62f, fein * .6f + mittel * .4f) * .9f * (1 - .6f * hang));
             c = Misch(c, s.nadel, Weich(.70f, .80f, fein * .75f + gross * .28f) * .85f);
         }
         c = c * (.84f + .32f * fein);
