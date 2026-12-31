@@ -64,6 +64,8 @@ namespace Mx
             T = b.T;
             if (lauf.modus == Modus.Front) front = new Front(Kampagne.Stufen[stufe].front);
             startProg = T.Start + (lauf.modus == Modus.Front ? T.L * (1 - Kampagne.FRONTWEG) : 0);
+            // Der Start der Sturmfront darf nicht auf oder kurz vor einem Hindernis liegen
+            if (lauf.modus == Modus.Front) for (int i = 0; i < 80 && (T.Bei(Mathf.Repeat(startProg, T.L), 25, 5) != null || Mathf.Abs(T.pts[T.Index(startProg)].k) > .001f); i++) startProg += 2;
             Neustart();
         }
 

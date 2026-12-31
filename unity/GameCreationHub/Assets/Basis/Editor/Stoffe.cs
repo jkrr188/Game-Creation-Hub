@@ -52,7 +52,9 @@ public static class Stoffe
     public static Satz Boden(string ordner, string id)
     {
         if (saetze.TryGetValue(id, out var s)) return s; string o = $"{ordner}/{id}/{id}_"; s.farbe = Tex(o + "color.jpg"); s.normal = Tex(o + "normal_gl.jpg", normal: true);
-        s.maske = Maske(id, $"{Aus}/Texturen/{id}_maske.png", () => { var r = Pixel(o + "rough.jpg", out int w, out int h); var a = Pixel(o + "ao.jpg", out _, out _); var d = Pixel(o + "displacement.jpg", out _, out _); if (a.Length != r.Length || d.Length != r.Length) Debug.LogError("STOFF Bilder verschieden groß: " + id); for (int i = 0; i < r.Length; i++) r[i] = new Color32(0, a[i % a.Length].r, d[i % d.Length].r, (byte)(255 - r[i].r)); return (r, w, h); });
+        // Die Maske liegt fertig im erzeugten Ordner. Ist das Höhenbild seitdem neu dazugekommen, muss sie neu gerechnet werden
+        string fertig = $"{Aus}/Texturen/{id}_maske.png"; if (File.Exists(fertig) && File.GetLastWriteTimeUtc(o + "displacement.jpg") > File.GetLastWriteTimeUtc(fertig)) File.Delete(fertig);
+        s.maske = Maske(id, fertig, () => { var r = Pixel(o + "rough.jpg", out int w, out int h); var a = Pixel(o + "ao.jpg", out _, out _); var d = Pixel(o + "displacement.jpg", out _, out _); if (a.Length != r.Length || d.Length != r.Length) Debug.LogError("STOFF Bilder verschieden groß: " + id); for (int i = 0; i < r.Length; i++) r[i] = new Color32(0, a[i % a.Length].r, d[i % d.Length].r, (byte)(255 - r[i].r)); return (r, w, h); });
         return saetze[id] = s;
     }
     /// Satz eines Modells: <pfad>_farbe_<g>.jpg|png, _nor_gl_<g>.jpg, _arm_<g>.jpg (Schatten, Rauheit, Metall). blatt = Farbe mit ausgeschnittenem Rand

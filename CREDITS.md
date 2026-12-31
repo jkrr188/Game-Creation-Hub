@@ -90,6 +90,9 @@ Fotos/Scans von Poly Haven (https://polyhaven.com), CC0, auf 1024 px verkleinert
 - Old Tyre von MP (CC0, https://polyhaven.com/a/old_tyre) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/altreifen/
 - Fir Tree 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_tree_01) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
 - Fir Sapling Medium von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_sapling_medium) → unity/GameCreationHub/Assets/Spiele/motocross/Material/Modelle/fichten/ (bearbeitet: Zweig-Karten, vereinfachte Stufen)
+- `Material/Modelle/waldstreu/` in Motocross (Nadeln, Laub, Zapfen, Moos): selbst gerechnet mit `unity/werkzeuge/waldstreu/bild.py` – CC0; die Rinde darin stammt aus Fir Tree 01 von Rob Tuytel, Rico Cilliers (CC0, https://polyhaven.com/a/fir_tree_01).
+- `Material/Modelle/laubzweig/` in Motocross (Zweige der Laubbäume): selbst gemalt mit `unity/werkzeuge/baumkarten/laubzweig.py` – CC0.
+- `Material/Modelle/baumkarten/` in Motocross (Bilder ferner Bäume aus acht Richtungen): mit `unity/werkzeuge/baumkarten/` fotografiert von den Fichten und Kiefern aus `Material/Modelle/fichten/` und dem Repertoire (Fir Tree 01, Pine Tree 01 und weitere von Poly Haven, CC0, Einträge dort) und von den eigenen Laubbäumen – CC0.
 
 
 ## Unity-Fassung Häuserkampf (`unity/GameCreationHub/Assets/Spiele/haeuserkampf/`)
@@ -127,10 +130,20 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 
 ## Unity-Fassung Motocross (`unity/GameCreationHub/Assets/Spiele/motocross/`)
 
+- `Bike/bike.glb`, `Texturen/bike_*` und die daraus gerenderten Kartenbilder `Texturen/Resources/werkstatt_*` (`unity/werkzeuge/werkstatt-bilder.py`): Cockpit, Räder, Gabel, Endtöpfe, Tuning-Teile und alle Dekore sind eigene Arbeit (Namen und Zeichen erfunden), gebaut mit `unity/werkzeuge/motocross-bike/`, gesetzt in der Schrift Inter (Rasmus Andersson, SIL Open Font License 1.1). Rahmen, Motor, Schwinge, Federbein, Sitz, Tank und Kunststoffteile beruhen auf drei Modellen (geändert: alle Marken, Aufkleber und Schriftzüge entfernt, vereinfacht, verformt, neu gefärbt, gemischt):
+  - „KTM 450 SX-F 2026 (fan model)“ – Dorik153 – CC-BY 4.0 – https://sketchfab.com/3d-models/none-eed38ea57cef4f96835ca13397823417
+  - „Yamaha YZ125 2024 (fan model)“ – Dorik153 – CC-BY 4.0 – https://sketchfab.com/3d-models/none-b20fbe158e134f059f28be8f3af93fb6
+  - „Stark Varg Mx1“ – hariroosi30 – CC-BY 4.0 – https://sketchfab.com/3d-models/none-50bddf268cc74f198e36068cc2e3d71c
+- Das frühere Motorrad steckt nicht mehr im Spiel, nur noch in den Vorschauwerkzeugen:
 - `CCBY/motorrad.glb` „2 stroke dirt-bike“ – moto man 135 – CC-BY 4.0 – https://sketchfab.com/3d-models/2-stroke-dirt-bike-703c2391f70c47bea4f86412c8b4738b (geändert: in Rahmen, Lenkung, Gabel, Schwinge und Räder zerlegt, vereinfacht, neue Materialien; für die fünf Bikes Motor und Auspuff herausgetrennt und durch eigene Teile ersetzt, umgefärbt, eigene Aufkleber)
-- `CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 – https://sketchfab.com/3d-models/motocross-helmet-final-b8487c414e6641eda2bb4c952d3772f7 (geändert: Markenaufkleber entfernt, umgefärbt)
+- `CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 – https://sketchfab.com/3d-models/motocross-helmet-final-b8487c414e6641eda2bb4c952d3772f7 (geändert: Markenaufkleber entfernt, umgefärbt; daraus auch `Texturen/helm_*` und der Helm auf den Kartenbildern `Texturen/Resources/outfit_*`, gerendert mit `unity/werkzeuge/outfit-bilder.py`)
 - Himmel `belfast_sunset_puresky` (siehe oben) und Böden aus der Textur-Bibliothek `assets/library/` (CC0, Quellen oben)
-- Fahrer, Strecke, Startbogen, Motorklang: eigener Code, MIT. Trikot, Hose, Banner, Banden in `Texturen/`: erzeugt mit `unity/werkzeuge/motocross-texturen.py` – CC0
+- Strecke, Startbogen, Motorklang: eigener Code, MIT. Banner, Banden und Schmutz in `Texturen/`: erzeugt mit `unity/werkzeuge/motocross-texturen.py` – CC0. Gummimatte der Werkstatt `Texturen/boxenmatte_*`: gerechnet von `unity/werkzeuge/boxenmatte.py` (Schrift Aileron, CC0) – CC0
+- `CCBY/fahrer.glb`, `CCBY/fahrer_arme.glb`, `CCBY/fahrer_zusatz.glb`, `Texturen/fahrer*`, `Texturen/gegner/*_fahrer.jpg`: erzeugt mit `unity/werkzeuge/motocross-fahrer/` – CC0. Körperform, Skelett und Gewichte aus MakeHuman (© Data Collection AB, Joel Palmius, Jonas Hauquier) – CC0 – https://github.com/makehumancommunity/makehuman (geändert: umgeformt, in Fahrhaltung gebracht); Kleidung, Stiefel, Handschuhe, Brille und Bilder eigene Arbeit
+- Handschuhe der Ego-Sicht in `CCBY/fahrer_arme.glb` und `Texturen/fahrer_arme_*`: „Motorcycle Glove“ – yanix (https://sketchfab.com/yanix) – CC-BY 4.0 – https://sketchfab.com/3d-models/none-f986cc313fb04e5ca60b180d3ac44859 (geändert: verkleinert, in Griffhaltung gebracht, Schriftzüge entfernt, umgefärbt)
+- `Texturen/krume.png`: selbst gerechnet mit `unity/werkzeuge/staub/textur.py` – CC0.
+- `Texturen/plastik_kratzer.png`, `Texturen/schlamm_flecken.jpg`, `Texturen/schlamm_hoehe.jpg`: gerechnet mit `unity/werkzeuge/motocross-fahrer/kacheln.py` – CC0
+- `Texturen/stroh_*` (Strohballen): selbst gerechnet mit `unity/werkzeuge/motocross-stroh.py`, ohne Vorlage – CC0
 - `Texturen/spur_*`, `Texturen/wipfel_*`: gerechnet mit `unity/werkzeuge/motocross-boden.py` aus den Poly-Haven-Böden `brown_mud_dry`, `farm_soil`, `aerial_mud_1` (alle CC0) – CC0
 
 ## Unity-Figuren (`unity/GameCreationHub/Assets/Basis/Figuren/`)

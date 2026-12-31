@@ -27,6 +27,15 @@ public static class MotocrossWand
         return (LAGEN[0].farbe, 0);
     }
 
+    /// Wie weit die Lagen an dieser Stelle gegen die Waagrechte verschoben sind (Meter): Sie fallen, wölben sich und brechen an Klüften um einen halben bis zwei Meter ab.
+    /// Ohne das liefen dieselben Streifen schnurgerade um die ganze Grube. u = Meter die Wand entlang
+    static float Verwurf(float u, int stufe)
+    {
+        float v = 5.2f * (Bewuchs.Rausch(u * .013f, stufe * 7.3f, 251) - .5f) + 1.3f * (Bewuchs.Rausch(u * .06f, stufe * 7.3f, 252) - .5f) + stufe * 3.7f;
+        const float SCHOLLE = 46; int k = Mathf.FloorToInt(u / SCHOLLE + stufe * .37f); float t = u / SCHOLLE + stufe * .37f - k; // Kluft: auf 1,5 m Länge versetzt
+        return v + 2.6f * (Mathf.Lerp(Bewuchs.Zahl(k, stufe, 253), Bewuchs.Zahl(k + 1, stufe, 253), Mathf.Clamp01((t - 1) * SCHOLLE / 1.5f + 1)) - .5f);
+    }
+
     public static List<Stueck> Rechne(Strecke T, Grubenkern g)
     {
         var o = new List<Stueck>(); float x0 = T.x0 + 1, z0 = T.z0 + 1, x1 = T.x0 + 511, z1 = T.z0 + 511; bool Drin(float x, float z) => x > x0 && z > z0 && x < x1 && z < z1;
@@ -50,11 +59,11 @@ public static class MotocrossWand
                 var r = strahl[i % strahl.Count]; var (von, bis) = grenzen[i % strahl.Count]; float px = r.x + r.nx * von, pz = r.z + r.nz * von; bool gut = bis < 89 && Drin(px, pz) && Drin(r.x + r.nx * bis, r.z + r.nz * bis);
                 if (i > 0) u += Mathf.Min(4, Mathf.Sqrt((px - vorher.x) * (px - vorher.x) + (pz - vorher.y) * (pz - vorher.y))); vorher = new(px, pz); if (!gut) { alt = false; continue; }
                 if (s == null || u - s.uv[0].x * KACHEL > LANG) { var neu = new Stueck(); if (alt) for (int k = 0; k < REIHEN; k++) { neu.v.Add(s.v[s.v.Count - REIHEN + k]); neu.uv.Add(s.uv[s.uv.Count - REIHEN + k]); } o.Add(s = neu); }
-                int c = s.v.Count; for (int k = 0; k < REIHEN; k++)
+                int c = s.v.Count; float versatz = Verwurf(u, st); for (int k = 0; k < REIHEN; k++)
                 {
                     float q = k / (REIHEN - 1f), t = von + (bis - von) * q, x = r.x + r.nx * t, z = r.z + r.nz * t, y = T.Sicht(x, z), rand = Mathf.Clamp01(Mathf.Min(q, 1 - q) * 6);
-                    float weg = -.06f + rand * (.42f + .24f * Lage(y).vor + .7f * (Bewuchs.Rausch(u * .33f, y * .4f, 241 + st) - .5f) + .3f * (Bewuchs.Rausch(u * .9f, y * 1.3f, 244) - .5f));
-                    s.v.Add(new(x - r.nx * weg, y + (rand < 1 ? -.05f * (1 - rand) : 0), z - r.nz * weg)); s.uv.Add(new(u / KACHEL, y / KACHEL));
+                    float weg = -.06f + rand * (.42f + .24f * Lage(y + versatz).vor + .7f * (Bewuchs.Rausch(u * .33f, y * .4f, 241 + st) - .5f) + .3f * (Bewuchs.Rausch(u * .9f, y * 1.3f, 244) - .5f));
+                    s.v.Add(new(x - r.nx * weg, y + (rand < 1 ? -.05f * (1 - rand) : 0), z - r.nz * weg)); s.uv.Add(new(u / KACHEL, (y + versatz) / KACHEL));
                 }
                 if (alt) for (int k = 0; k < REIHEN - 1; k++) { int a = c - REIHEN + k, b = c + k; s.t.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 }); } alt = true;
             }

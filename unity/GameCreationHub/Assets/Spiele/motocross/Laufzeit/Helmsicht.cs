@@ -1,38 +1,98 @@
+using Mx;
 using UnityEngine;
-using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
 
-/// Sicht aus dem Helm. Die Augen sitzen fest über dem Sitz am Motorrad, deshalb sind Lenker, Hände und Kotflügel immer im Bild.
-/// Der Kopf gleicht einen Teil von Nicken und Rollen aus. Alles, was wackelt oder verwischt, hängt an „effekte“ (0 = aus … 1).
+/// Sicht aus dem Helm. Die Augen sitzen über dem Sitz am Motorrad, deshalb sind Lenker, Hände und Kotflügel immer im Bild.
+/// Der Kopf hat eigene Masse auf einem federnden Hals: Er schluckt das Rütteln des Bodens und hält den Horizont ruhig, harte Schläge kommen durch.
+/// Alles, was wackelt oder verwischt, hängt an „effekte“ (0 = aus … 1).
 public class Helmsicht
 {
     /// Augen und Schultern bezogen auf das Motorrad in Ruhe (Meter, z nach vorn). Mit dem echten Modell gerechnet: Ebene, Rampe, Flug, Landung, Kurve, Wheelie, Whip
-    public static readonly Vector3 AUGE = new(0, 1.62f, -.42f), SCHULTER = new(.23f, 1.32f, -.51f);
+    /// Die Schultern sitzen tiefer als am echten Menschen: So bleibt der äußere Ärmel in der Kurve klein. Weiter hinten als −0,55 müsste sich der Arm dehnen
+    public static readonly Vector3 AUGE = new(0, 1.60f, -.50f), SCHULTER = new(.19f, 1.16f, -.51f);
     public float effekte = .6f, winkel = 72;
-    const float BLICK = 13, NICK = .8f, WHEELIE = .6f, ROLL_BODEN = .55f, ROLL_LUFT = .4f, WHIP = .6f;
-    float nick, roll, yaw, weite, tempoAlt, schub; Vector3 kopf, kopfV; readonly Volume linse; readonly MotionBlur wisch; readonly Vignette rand; readonly ChromaticAberration saum;
+    /// Motordrehzahl 0 … 1 und wie rau der Boden gerade ist 0 … 1 (setzt MotocrossSinne)
+    public float drehzahl = .2f, rau;
+    /// „Wackeln“ aus den Einstellungen: Zittern und Schläge, 0 = keine, 1 = normal
+    public float wackeln = 1;
 
-    public Helmsicht(Transform wurzel)
-    {
-        var o = new GameObject("Helmsicht"); o.transform.SetParent(wurzel, false); linse = o.AddComponent<Volume>(); linse.isGlobal = true; linse.priority = 10; linse.weight = 0; var p = linse.profile = ScriptableObject.CreateInstance<VolumeProfile>();
-        wisch = p.Add<MotionBlur>(); wisch.intensity.Override(0); wisch.maximumVelocity.Override(110); wisch.cameraMotionBlur.Override(true); wisch.specialCameraClampMode.Override(CameraClampMode.Rotation); wisch.cameraRotationVelocityClamp.Override(.03f); // nur wenig Unschärfe beim Drehen, sonst wird einem schlecht
-        rand = p.Add<Vignette>(); rand.intensity.Override(.2f); rand.smoothness.Override(.55f); saum = p.Add<ChromaticAberration>(); saum.intensity.Override(.03f);
-    }
+    // ---- Zum Nachstellen in Unity ----
+    const float BLICK = 9, NICK = .8f, WHEELIE = .6f, WHIP = .6f;
+    /// So viel der Schräglage macht der Horizont mit. Den Rest gleicht der Kopf aus, wie bei echten Helmkameras. Fahrer.cs dreht die Schultern genauso. „Horizont ruhig halten“ (Einstellungen): gar nichts
+    public static float ROLL => Mx.Einstellungen.Horizont.An ? 0 : .40f;
+    /// In der Kurve: Kopf und Schultern bleiben außen über dem Lenker (Meter je Bogenmaß Schräglage), sonst rutscht er an den Bildrand · Blick voraus in die Kurve (Grad bei vollem Einschlag) · Blick etwas tiefer (Grad je Bogenmaß)
+    const float AUSSEN = .16f, VORAUS = 8, TIEFER = 2;
+    /// Tiefer als so viele Grad unter den Horizont schaut der Kopf kaum noch (16° = Horizont ein Viertel von oben) · So weit unter der Achse des Motorrads bleibt der Blick mindestens, sonst verschwinden bergab die Griffe (dazu je Bogenmaß Schräglage). Der Lenker geht vor
+    const float TIEFST = 16, UNTEN = 4, UNTEN_KURVE = 3;
+    /// Langsames Nicken (Hang, Rampe) macht der Kopf fast ganz mit, schnelles (Wellen, Rillen) nur zu diesem Teil. Weiter als KNICK Grad weicht er nie ab, sonst rutscht der Lenker aus dem Bild
+    const float SCHNELL = .35f, KNICK = 8;
+    /// Hals: so weich folgt der Kopf dem Rütteln (1/s) und so weit darf er dabei vom Motorrad weg (Meter)
+    const float HALS = 15, HALS_WEG = .06f;
+    const float SICHTFELD = 8; // Grad mehr bei Vollgas
+
+    /// So weit wandern Kopf und Schultern mit, wenn der Fahrer sich duckt oder zur Seite lehnt (Meter). Fahrer.cs schiebt die Schultern genauso
+    public static Vector3 Versatz(float ducken, float quer, float kipp) => new(quer * .07f + Mathf.Clamp(kipp, -1, 1) * AUSSEN, -ducken * .09f, ducken * .05f);
+
+    float nick, nickLangsam, roll, yaw, weite, tempoAlt, schub;
+    Vector3 kopf, kopfV, versatz;
+    Traeger hoehe;
+
     /// Harte Landung: Der Kopf sackt kurz nach unten
-    public void Stoss(float aufprall) => kopfV.y -= Mathf.Min(aufprall, 14) * .055f * effekte;
-    public void Aus() => linse.weight = 0;
+    public void Stoss(float aufprall) => kopfV.y -= Mathf.Min(aufprall, 14) * .055f * effekte * wackeln;
 
     public void Zeige(Transform koerper, Lage l, Camera k, float dt, bool sofort)
     {
-        float F(float t) => sofort ? 1 : 1 - Mathf.Exp(-dt * t); float v = Mathf.Abs(l.tempo), schnell = Mathf.Clamp01((v - 12) / 24);
-        float zNick = l.neig * Mathf.Rad2Deg * NICK + l.heben * Mathf.Rad2Deg * WHEELIE - BLICK, zRoll = l.kipp * Mathf.Rad2Deg * (l.luft ? ROLL_LUFT : ROLL_BODEN), zYaw = (l.yaw - l.whip * (1 - WHIP)) * Mathf.Rad2Deg + (l.luft ? 0 : l.lenk * 6); // in die Kurve schauen, im Whip bleibt der Blick eher auf der Landung
-        nick = Mathf.LerpAngle(nick, zNick, F(16)); roll = Mathf.LerpAngle(roll, zRoll, F(10)); yaw = Mathf.LerpAngle(yaw, zYaw, F(20));
+        float F(float t) => sofort ? 1 : 1 - Mathf.Exp(-dt * t);
+        float v = Mathf.Abs(l.tempo), schnell = Mathf.Clamp01((v - 12) / 24);
 
-        // Kopf auf einer Feder: Gas drückt ihn zurück, Bremse nach vorn, Landungen nach unten. Dazu das Zittern von Motor und Boden
-        if (sofort || dt <= 0) { kopf = kopfV = default; schub = 0; } else { schub += (Mathf.Clamp((l.tempo - tempoAlt) / dt, -20, 20) - schub) * F(8); Vector3 ziel = new(0, -(l.gabel + l.daempfer) * .22f, -schub * .0024f); ziel *= effekte; int n = Mathf.Clamp(Mathf.CeilToInt(dt * 120), 1, 8); float h = dt / n; for (int i = 0; i < n; i++) { kopfV += ((ziel - kopf) * 190 - kopfV * 17) * h; kopf += kopfV * h; } kopf.y = Mathf.Clamp(kopf.y, -.09f, .05f); kopf.z = Mathf.Clamp(kopf.z, -.06f, .06f); }
-        tempoAlt = l.tempo; float t = Time.time, z = effekte * (l.luft ? .15f : 1) * (.0010f * l.gas + .0030f * schnell); Vector3 zittern = new((Mathf.PerlinNoise(t * 21, 3) - .5f) * z, (Mathf.PerlinNoise(5, t * 27) - .5f) * z * 1.6f, 0);
-        var lage = Quaternion.Euler(-nick, yaw, roll) * Quaternion.Euler((Mathf.PerlinNoise(t * 17, 9) - .5f) * z * 130, (Mathf.PerlinNoise(11, t * 13) - .5f) * z * 90, 0);
-        k.transform.SetPositionAndRotation(koerper.TransformPoint(AUGE + kopf + zittern), lage); weite = sofort ? winkel : Mathf.Lerp(weite, winkel + 7 * schnell * effekte, F(3)); k.fieldOfView = weite;
-        linse.weight = effekte > 0 ? 1 : 0; wisch.intensity.value = .55f * effekte * schnell; rand.intensity.value = .2f + .14f * effekte * schnell; saum.intensity.value = .03f + .10f * effekte * schnell * schnell;
+        float neig = l.neig * Mathf.Rad2Deg * NICK + l.heben * Mathf.Rad2Deg * WHEELIE;
+        nickLangsam = Mathf.LerpAngle(nickLangsam, neig, F(l.luft ? 9 : 4.5f));
+        float ruhig = nickLangsam + Mathf.Clamp(Mathf.DeltaAngle(nickLangsam, neig) * Mathf.Lerp(1, SCHNELL, effekte / .6f), -30, 30);
+        ruhig = neig + Mathf.Clamp(Mathf.DeltaAngle(neig, ruhig), -KNICK, KNICK);
+        float blick = ruhig - BLICK - Mathf.Abs(l.kipp) * TIEFER;
+        if (blick < -TIEFST) blick = -TIEFST + (blick + TIEFST) * .25f;
+        float rahmen = Mathf.Asin(Mathf.Clamp((koerper.rotation * Vector3.forward).y, -1, 1)) * Mathf.Rad2Deg; // samt eintauchender Gabel
+        nick = Mathf.LerpAngle(nick, Mathf.Min(blick, rahmen - UNTEN - Mathf.Abs(l.kipp) * UNTEN_KURVE), F(16));
+        roll = Mathf.LerpAngle(roll, l.kipp * Mathf.Rad2Deg * ROLL - l.gewichtQuer * 2, F(8));
+        // In die Kurve schauen, im Whip bleibt der Blick eher auf der Landung
+        yaw = Mathf.LerpAngle(yaw, (l.yaw - l.whip * (1 - WHIP)) * Mathf.Rad2Deg + (l.luft ? 0 : l.lenk * VORAUS), F(7)); // ruhig hinschauen, nicht mit jedem Tastendruck zucken
+
+        // Gas drückt den Kopf zurück, Bremse nach vorn, Landungen nach unten
+        if (sofort || dt <= 0) { kopf = kopfV = default; schub = 0; }
+        else
+        {
+            schub += (Mathf.Clamp((l.tempo - tempoAlt) / dt, -20, 20) - schub) * F(8);
+            var ziel = new Vector3(0, 0, -schub * .0024f) * effekte;
+            int n = Mathf.Clamp(Mathf.CeilToInt(dt * 120), 1, 12);
+            float h = dt / n;
+            for (int i = 0; i < n; i++)
+            {
+                kopfV += ((ziel - kopf) * 190 - kopfV * 17) * h;
+                kopf += kopfV * h;
+            }
+            kopf.y = Mathf.Clamp(kopf.y, -.09f, .05f);
+            kopf.z = Mathf.Clamp(kopf.z, -.06f, .06f);
+        }
+        tempoAlt = l.tempo;
+
+        // Zittern: Der Motor kribbelt fein und schnell, der Boden rüttelt gröber
+        float t = Time.time, ruettelt = effekte * wackeln, motor = ruettelt * (.0004f + .0010f * l.gas) * (.4f + .6f * drehzahl), boden = ruettelt * (l.luft ? 0 : .0016f * schnell + .0060f * rau), takt = 16 + 22 * drehzahl;
+        float a = (Mathf.PerlinNoise(t * takt, 3) - .5f) * motor + (Mathf.PerlinNoise(t * 14, 13) - .5f) * boden * .6f;
+        float b = (Mathf.PerlinNoise(5, t * takt * 1.3f) - .5f) * motor + (Mathf.PerlinNoise(15, t * 17) - .5f) * boden;
+        var zittern = new Vector3(a, b, 0);
+        var lage = Quaternion.Euler(-nick, yaw, roll) * Quaternion.Euler(b * 95, a * 75, 0);
+        versatz = Vector3.Lerp(versatz, Versatz(l.ducken, l.gewichtQuer, l.kipp), F(10));
+        float schl = ruettelt * Mathf.Clamp01(l.wackeln), hin = Mathf.Sin(l.wackelPhase) * schl; // das Motorrad schlingert: Der Kopf wird gegen den Lenker geworfen
+        zittern += new Vector3(-hin * .010f, (Mathf.PerlinNoise(t * 15, 21) - .5f) * schl * .014f, 0);
+        lage *= Quaternion.Euler((Mathf.PerlinNoise(23, t * 14) - .5f) * schl * 2, -hin * .7f, hin * 1.5f);
+
+        // Hals: Die Augen schweben über das Rütteln hinweg, statt jede Rille mitzumachen
+        var ort = koerper.TransformPoint(AUGE + kopf + versatz + zittern);
+        if (sofort || dt <= 0) hoehe.Setze(ort.y); else hoehe.Folge(ort.y, HALS, .8f, dt);
+        float weg = Mathf.Clamp(hoehe.wert - ort.y, -HALS_WEG, HALS_WEG);
+        ort.y += weg * Mathf.Clamp01(effekte / .3f);
+        k.transform.SetPositionAndRotation(ort, lage);
+        weite = sofort ? winkel : Mathf.Lerp(weite, winkel + SICHTFELD * schnell * effekte / .6f, F(3));
+        k.fieldOfView = weite;
+        k.nearClipPlane = .05f; // sonst schneidet die Kamera die eigenen Ärmel auf
     }
 }

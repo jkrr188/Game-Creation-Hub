@@ -10,6 +10,8 @@ public class Fernklang : MonoBehaviour
     const float SCHALL = 343; const int BLOCK = 64;
     AudioSource quelle; AudioClip einsen; volatile MotorKlang klang; volatile float laut, dumpf = 1; float zuletzt = -9; bool schaltete;
     readonly float[] teil = new float[BLOCK]; int stelle = BLOCK; float a, b, tief, pegel; bool mitte;
+    /// Lautstärke aus den Einstellungen (setzt Motorklang)
+    public static volatile float Regler = 1;
     /// Wen man hier hört. Beim Wechsel erst ausblenden, dann umsetzen
     [System.NonSerialized] public Rivale wer;
 
@@ -35,7 +37,7 @@ public class Fernklang : MonoBehaviour
         float doppler = Mathf.Clamp((SCHALL + Vector3.Dot(ohrTempo, r)) / (SCHALL + Vector3.Dot(v, r)), .8f, 1.25f);
         k.Setze(k.AusAnteil(f.drehzahl) * doppler, f.boden ? f.gas : f.gas * .4f, f.boden ? f.gas : 0);
         if (f.Schaltet && !schaltete) k.Schalten(); schaltete = f.Schaltet;
-        laut = staerke; dumpf = Mathf.Lerp(.75f, .10f, Mathf.Sqrt(Mathf.Clamp01(ab / 180)));
+        laut = staerke * Regler; dumpf = Mathf.Lerp(.75f, .10f, Mathf.Sqrt(Mathf.Clamp01(ab / 180)));
     }
     /// Pause, Menü oder niemand mehr zugeteilt: von selbst leise werden
     void Update() { if (Time.unscaledTime - zuletzt > .12f) laut = 0; }

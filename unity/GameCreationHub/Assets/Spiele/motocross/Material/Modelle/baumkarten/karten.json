@@ -1,0 +1,60 @@
+{
+ "karten": [
+  {
+   "id": "ahorn",
+   "breit": 0.8358
+  },
+  {
+   "id": "esche",
+   "breit": 0.5461
+  },
+  {
+   "id": "fichte_a",
+   "breit": 0.3786
+  },
+  {
+   "id": "fichte_b",
+   "breit": 0.4673
+  },
+  {
+   "id": "fichte_gross_a",
+   "breit": 0.4395
+  },
+  {
+   "id": "fichte_gross_b",
+   "breit": 0.3907
+  },
+  {
+   "id": "fichte_gross_c",
+   "breit": 0.5261
+  },
+  {
+   "id": "fichte_jung_a",
+   "breit": 0.6873
+  },
+  {
+   "id": "fichte_jung_c",
+   "breit": 0.8578
+  },
+  {
+   "id": "fichte_mittel_a",
+   "breit": 0.7172
+  },
+  {
+   "id": "fichte_mittel_b",
+   "breit": 0.692
+  },
+  {
+   "id": "kiefer_gross_a",
+   "breit": 0.5896
+  },
+  {
+   "id": "kiefer_gross_b",
+   "breit": 0.8095
+  },
+  {
+   "id": "rep_fichte_jung_a",
+   "breit": 0.758
+  }
+ ]
+}

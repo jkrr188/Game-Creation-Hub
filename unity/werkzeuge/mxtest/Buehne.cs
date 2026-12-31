@@ -48,7 +48,7 @@ public static class Buehne
         // Awake kommt in Unity in keiner festen Reihenfolge: hier der ungünstige Fall, der Fahrer wacht erst nach dem Spiel auf
         spiel = new Motocross { rad = new Motorrad(), fahrer = new Fahrer(), kamera = new Camera(), klang = new Motorklang(), dreck = new Dreck(), natur = new Natur() };
         spiel.gameObject.scene = new() { path = pfad };
-        spiel.strecke = Array.Find(Strecken.Alle, s => s.szene == pfad).id;
+        spiel.strecke = Array.Find(Strecken.Szenen, s => s.szene == pfad).id;
         Ruf("Awake");
         Ruf("Start");
     }
@@ -100,6 +100,7 @@ public static class Buehne
             Gui(EventType.MouseUp);
         }
         schrift.Clear();
+        Malbuch.Beginne();
         Gui(EventType.Repaint);
     }
     static void Gui(EventType art) { Event.current.type = art; Ruf("OnGUI"); }
@@ -153,7 +154,7 @@ public class Fahrer : MonoBehaviour
 }
 public class Motorklang : MonoBehaviour
 {
-    public float drehzahl, gas, tempo, schlupf, laut, pegel = 1, spitze, innen, whip;
+    public float regler, drehzahl, gas, tempo, schlupf, laut, pegel = 1, spitze, innen, whip;
     public bool boden, schaltet;
     public void Sturz() { }
     public void Aufprall(float a) { }
@@ -174,14 +175,17 @@ public class Natur : MonoBehaviour
 public static class Zuschauer { public static void Jubel(Vector3 ort, float staerke) { } }
 public class Umgebungsklang
 {
-    public float laut, innen;
+    public float laut, innen, regler;
     public static Umgebungsklang Baue(Strecke T, Transform ohr) => new();
     public void Jubel(float s) { }
 }
 public class RennKlang
 {
-    public float laut, sturm;
-    public int ampel, los, ziel;
+    public float laut, sturm, regler;
+    public int ampel, los, ziel, klicks;
+    public void Klick(bool gedrueckt) => klicks++;
+    public int einbauten;
+    public void Einbau(Mx.Blick wo) => einbauten++;
     public static RennKlang Baue(Transform t) => new();
     public void Ampel() => ampel++;
     public void Los() => los++;
@@ -206,12 +210,13 @@ namespace Mx
         public bool ego;
         public float wackel;
         public Kameramann(Camera k, Motorrad r, Strecke T, MotorradWerte w, Transform t) { }
-        public void Springe(Lage l, float yaw) { }
+        public int spruenge;
+        public void Springe(Lage l, float yaw) => spruenge++;
         public void Zeige(Lage l, float dt, bool sofort) { }
         public void BlickZurueck(Lage l, float t) { }
         public void Menue(Lage l, float dt) { }
         public void Beruhige(float dt) { }
-        public void Fest(Lage l, Vector3 ab, float winkel) { }
+        public void Fest(Lage l, Vector3 ab, float winkel) { } public void Boden(Lage l) { }
     }
     public class Startgatter
     {
@@ -235,52 +240,23 @@ namespace Mx
         public void Zeige(Geist g, float t, float dt, Vector3 auge) { if (g.Da && !g.Vorbei(t)) g.Bei(t); }
         public void Weg() { }
     }
-    public class StreckenBild
-    {
-        public bool Da => true;
-        public float Laenge => 2000;
-        public int Spruenge => 12;
-        public static StreckenBild Setze(Strecke T) => new();
-        public static StreckenBild Hol(string id) => new();
-        public void Zeichne(Rect r, Color c) { }
-        public void Fahrer(Rect r, float x, float z, float g, Color c) { }
-    }
-    public static class Zeichen
-    {
-        public static readonly Color ERDE = default, PAPIER = default, GELB = default, ROT = default, TINTE = default;
-        public static Color Matt => PAPIER;
-        public static void Form(string n, Rect r, Color c) { }
-        public static void Kreis(float x, float y, float r, Color c) { }
-        public static void Tafel(Rect r, string zahl, Color a, Color b) { }
-        public static void Sterne(float x, float y, float g, int n, float dunkel = .16f) { }
-    }
-}
-namespace Kampf
-{
-    public enum Schnitt { Normal, Halbfett, Fett }
-    public enum Rand { Links, Mitte, Rechts }
-    /// Merkt sich, welche Schrift gerade im Bild steht
-    public static class Zeichner
-    {
-        public static float S => 1;
-        public static float B => 1920;
-        public static float H => 1080;
-        public static Color Mit(this Color c, float a) => c;
-        public static void Beginne() { }
-        public static void Flaeche(Rect r, Color c, bool rand = true) { }
-        public static void Echt(Rect r, Color c) { }
-        public static void Form(string n, Rect r, Color c, float grad = 0) { }
-        public static float Breite(string s, float g, Schnitt w = Schnitt.Normal) => (s?.Length ?? 0) * g * .5f;
-        public static void Text(float x, float y, string s, float g, Color c, Schnitt w = Schnitt.Normal, Rand rand = Rand.Links, bool schatten = false, float platz = 0)
-        {
-            if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(s)) return;
-            Buehne.schrift.Add(s);
-            Buehne.orte[s] = new Vector2(x, y);
-        }
-        public static float Absatz(float x, float y, float b, string s, float g, Color c, Schnitt w = Schnitt.Normal) { Text(x, y, s, g, c); return g * 3; }
-    }
 }
 /// Schalter zum Messen (echt in MotocrossAbschalten.cs): ohne Bild gibt es nichts wegzulassen
-public partial class Motocross { static void Abschalten(string was) { } }
+public partial class Motocross { System.Action Weglassen(string was) => () => { }; }
+/// Bildgüte (echt in Guete.cs): hier wird nichts gezeichnet
+public static class Guete
+{
+    public enum Wahl { Schoen, Ausgewogen, Schnell }
+    public static readonly string[] NAMEN = { "Schön", "Ausgewogen", "Schnell" };
+    public static Wahl Gewaehlt;
+    public static void Waehle(Wahl w) => Gewaehlt = w;
+    public static bool faehrt, Voll = true;
+    public static void Dunkler(float stufen) { }
+    public static void Schnitt() { }
+}
+namespace Mx { public partial class Feld { public void Verstecke(bool weg) { } } }
+public partial class Motocross { Linie AnLinie() => null; System.Collections.IEnumerator MessenAmSchirm(string datei) { yield break; } System.Collections.IEnumerator Fotopunkte(RenderTexture rt, string ordner, bool hand) { yield break; } }
 /// Die Stile (Basis/Stil) ändern nur das Bild
-namespace Stil { public static class Schalter { public static Material Original(Material m) => m; public static Material Stoff(Material m) => m; public static void Melde(GameObject o) { } } }
+namespace Stil { public class Schalter { public struct Eintrag { public string id, name; } public Eintrag[] stile = { new() { id = "realistisch", name = "Realistisch" }, new() { id = "retro", name = "Retro" } };
+    public static Schalter Da = new(); public static string Aktuell = "realistisch"; public static void Setze(string id) => Aktuell = id; public static Material Original(Material m) => m; public static Material Stoff(Material m) => m; public static void Melde(GameObject o) { } } }
+public class Handbild : MonoBehaviour { }

@@ -28,6 +28,7 @@ namespace UnityEngine
     {
         public SceneManagement.Scene scene;
         public static GameObject Find(string name) => name == "Hub Foto" && Basis.Hub.HubPruefung.FotoLaeuft ? new GameObject() : null;
+        public T AddComponent<T>() where T : new() => new T();
     }
     public class Transform { public Vector3 position; }
     public class Material : Object { }
@@ -58,20 +59,23 @@ namespace UnityEngine
         public static void Save() { }
     }
 
-    public enum EventType { Layout, Repaint, MouseDown, MouseUp, MouseDrag }
+    public enum EventType { Layout, Repaint, MouseDown, MouseUp, MouseDrag, Used }
     public class Event
     {
         public static Event current = new();
         public EventType type;
         public int button;
         public Vector2 mousePosition;
-        public void Use() { }
+        public void Use() => type = EventType.Used;
     }
 
     // Nur für die Programm-Probe: Bilder werden gezählt statt geschrieben
     public enum RenderTextureFormat { ARGB32 }
     public enum RenderTextureReadWrite { sRGB }
-    public enum TextureFormat { RGB24 }
+    public enum TextureFormat { RGB24, RGBA32 }
+    public enum TextureWrapMode { Clamp }
+    public enum FilterMode { Bilinear, Trilinear }
+    public enum HideFlags { HideAndDontSave }
     public class RenderTexture : Object
     {
         public static RenderTexture active;
@@ -81,7 +85,16 @@ namespace UnityEngine
     }
     public class Texture2D : Object
     {
-        public Texture2D(int b, int h, TextureFormat f, bool stufen) { }
+        public static readonly Texture2D whiteTexture = new();
+        public int width, height;
+        public TextureWrapMode wrapMode;
+        public FilterMode filterMode;
+        public HideFlags hideFlags;
+        public Color32[] farben;
+        public Texture2D() { }
+        public Texture2D(int b, int h, TextureFormat f, bool stufen) => (width, height) = (b, h);
+        public void SetPixels32(Color32[] p) => farben = p;
+        public void Apply(bool stufen, bool fest) { }
         public void ReadPixels(Rect r, int x, int y) { }
         public byte[] EncodeToPNG() => Array.Empty<byte>();
     }
@@ -98,9 +111,23 @@ namespace UnityEngine.SceneManagement
     public static class SceneUtility { public static int GetBuildIndexByScenePath(string pfad) => Buehne.fehlt.Contains(pfad) ? -1 : 1; }
 }
 
+namespace UnityEngine
+{
+    public static class Resources
+    {
+        public static T Load<T>(string name) where T : Object, new()
+        {
+            var o = new T { name = name };
+            if (o is Texture2D t) (t.width, t.height) = name.StartsWith("Vorschau") ? (1920, 1080) : (512, 256);
+            return o;
+        }
+    }
+    public static class Screen { public static int width = 1920, height = 1080; }
+}
+namespace UnityEngine.InputSystem.Controls { }
 namespace UnityEngine.InputSystem
 {
-    public enum Key { None, W, A, S, D, E, F, G, Q, R, N, C, P, X, F2, Escape, Enter, NumpadEnter, Space, LeftShift, Backspace, UpArrow, DownArrow, LeftArrow, RightArrow }
+    public enum Key { None, W, A, S, D, E, F, G, Q, R, N, C, P, X, T, B, F1, F2, F12, Escape, Enter, NumpadEnter, Space, Tab, CapsLock, LeftShift, RightShift, LeftCtrl, RightCtrl, LeftAlt, RightAlt, Backspace, UpArrow, DownArrow, LeftArrow, RightArrow }
     public class ButtonControl
     {
         readonly Func<bool> da;
@@ -110,6 +137,8 @@ namespace UnityEngine.InputSystem
         public bool isPressed => ist;
         public bool wasPressedThisFrame => ist && !war;
         public float ReadValue() => ist ? 1 : 0;
+        public string displayName;
+        public Key keyCode;
     }
     public class InputDevice
     {
@@ -117,18 +146,29 @@ namespace UnityEngine.InputSystem
         protected ButtonControl Taste(Func<bool> da) { var t = new ButtonControl(da); alle.Add(t); return t; }
         public void Bild() { foreach (var t in alle) t.Bild(); }
     }
+    /// Ohne Maus: Bedienung nimmt dann den Ort aus dem Ereignis
+    public class Mouse { public static Mouse current; public readonly Ort position = new(); public class Ort { public Vector2 wert; public Vector2 ReadValue() => wert; } }
     public class Keyboard : InputDevice
     {
         public static Keyboard current;
         public HashSet<Key> unten = new();
-        ButtonControl K(Key k) => Taste(() => unten.Contains(k));
-        public readonly ButtonControl wKey, aKey, sKey, dKey, eKey, fKey, gKey, qKey, rKey, nKey, cKey, pKey, xKey, f2Key, escapeKey, enterKey, numpadEnterKey, spaceKey, shiftKey, backspaceKey,
+        public readonly List<ButtonControl> allKeys = new();
+        ButtonControl K(Key k)
+        {
+            var t = Taste(() => unten.Contains(k));
+            (t.keyCode, t.displayName) = (k, k.ToString().ToLowerInvariant());
+            allKeys.Add(t);
+            return t;
+        }
+        public ButtonControl this[Key k] => allKeys.Find(t => t.keyCode == k) ?? throw new ArgumentOutOfRangeException(nameof(k), k.ToString());
+        public readonly ButtonControl wKey, aKey, sKey, dKey, eKey, fKey, gKey, qKey, rKey, nKey, cKey, pKey, xKey, f2Key, escapeKey, enterKey, numpadEnterKey, spaceKey, shiftKey, ctrlKey, backspaceKey,
             upArrowKey, downArrowKey, leftArrowKey, rightArrowKey, anyKey;
         public Keyboard()
         {
             wKey = K(Key.W); aKey = K(Key.A); sKey = K(Key.S); dKey = K(Key.D); eKey = K(Key.E); fKey = K(Key.F); gKey = K(Key.G); qKey = K(Key.Q); rKey = K(Key.R); nKey = K(Key.N); cKey = K(Key.C); pKey = K(Key.P); xKey = K(Key.X);
-            f2Key = K(Key.F2); escapeKey = K(Key.Escape); enterKey = K(Key.Enter); numpadEnterKey = K(Key.NumpadEnter); spaceKey = K(Key.Space); shiftKey = K(Key.LeftShift); backspaceKey = K(Key.Backspace);
+            f2Key = K(Key.F2); escapeKey = K(Key.Escape); enterKey = K(Key.Enter); numpadEnterKey = K(Key.NumpadEnter); spaceKey = K(Key.Space); shiftKey = K(Key.LeftShift); ctrlKey = K(Key.LeftCtrl); backspaceKey = K(Key.Backspace);
             upArrowKey = K(Key.UpArrow); downArrowKey = K(Key.DownArrow); leftArrowKey = K(Key.LeftArrow); rightArrowKey = K(Key.RightArrow);
+            K(Key.T); K(Key.B);
             anyKey = Taste(() => unten.Count > 0);
         }
     }
@@ -143,11 +183,13 @@ namespace UnityEngine.InputSystem
         public readonly ButtonControl buttonSouth, buttonNorth, buttonEast, buttonWest, startButton, selectButton, rightShoulder, leftShoulder;
         public readonly DpadControl dpad;
         public float motor;
+        /// Gedrückte Knöpfe beim Namen, z. B. „south“, „rb“, „dpad.down“
+        public HashSet<string> unten = new();
         public Gamepad()
         {
-            ButtonControl Nie() => Taste(() => false);
-            buttonSouth = Nie(); buttonNorth = Nie(); buttonEast = Nie(); buttonWest = Nie(); startButton = Nie(); selectButton = Nie(); rightShoulder = Nie(); leftShoulder = Nie();
-            dpad = new() { up = Nie(), down = Nie(), left = Nie(), right = Nie() };
+            ButtonControl K(string name) => Taste(() => unten.Contains(name));
+            buttonSouth = K("south"); buttonNorth = K("north"); buttonEast = K("east"); buttonWest = K("west"); startButton = K("start"); selectButton = K("select"); rightShoulder = K("rb"); leftShoulder = K("lb");
+            dpad = new() { up = K("dpad.up"), down = K("dpad.down"), left = K("dpad.left"), right = K("dpad.right") };
         }
         public void SetMotorSpeeds(float tief, float hoch) => motor = Math.Max(tief, hoch);
     }

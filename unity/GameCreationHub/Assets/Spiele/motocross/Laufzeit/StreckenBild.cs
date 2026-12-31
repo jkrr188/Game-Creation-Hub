@@ -17,6 +17,8 @@ namespace Mx
         Vector2[] punkte;
         /// Nur im Freeride-Park: jede Linie in der Farbe ihrer Schilder
         Color[] farben;
+        /// Nur im Freeride-Park: die Starttore der Events
+        readonly List<Vector2> tore = new();
         float x0, z0, weite;
         int start;
         Texture2D linie, saum;
@@ -50,6 +52,13 @@ namespace Mx
             start = T.Index(T.Start);
             Laenge = T.frei ? zahl * Strecke.DS : T.L;
             foreach (var f in T.teile) if (f.art == "sprung") Spruenge++;
+            if (!T.frei) return;
+            foreach (var e in ParkEvents.Alle)
+            {
+                if (ParkEvents.LinieVon(T, e) == null) continue;
+                var p = T.pts[T.Index(ParkEvents.TorS(T, e))];
+                tore.Add(new Vector2(p.x, p.z));
+            }
         }
 
         /// Die geladene Strecke: sofort da
@@ -83,7 +92,15 @@ namespace Mx
             var b = punkte[(start + 4) % punkte.Length];
             var m = Punkt(r, a.x, a.y);
             float grad = Mathf.Atan2(a.y - b.y, b.x - a.x) * Mathf.Rad2Deg;
-            Zeichner.Strich(m, r.width * .075f, 4, grad + 90, Zeichen.GELB.Mit(farbe.a));
+            Zeichner.Strich(m, r.width * .075f, 4, grad + 90, Zeichen.Licht(Zeichen.GELB).Mit(farbe.a));
+            // Tore als Rauten: Fahrer sind rund, so verwechselt man sie nicht
+            float g = Mathf.Clamp(r.width * .05f, 13, 24);
+            foreach (var t in tore)
+            {
+                var o = Punkt(r, t.x, t.y);
+                Zeichner.Form("raute-voll", new Rect(o.x - g / 2 - 3, o.y - g / 2 - 3, g + 6, g + 6), Zeichen.TINTE.Mit(farbe.a));
+                Zeichner.Form("raute-voll", new Rect(o.x - g / 2, o.y - g / 2, g, g), Zeichen.Licht(Zeichen.GELB).Mit(farbe.a));
+            }
         }
         public void Fahrer(Rect r, float x, float z, float gross, Color c)
         {

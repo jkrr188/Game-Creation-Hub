@@ -42,7 +42,7 @@ public partial class Motocross
         return new Verlauf
         {
             id = rennen.lauf.id, strecke = T.id, faehrt = (rennen.phase == Phase.Fahrt || rennen.zeit > 0) && rennen.lauf.modus is Modus.Frei or Modus.Rennen,
-            pause = menue.seite == Menue.Seite.Pause, seite = b.Seite, rundenzeit = b.rundenzeit, flow = rennen.flow.wert, flowHoechst = rennen.flow.hoechst, perfekt = rennen.flow.perfekt, whips = rennen.flow.whips,
+            pause = menue.seite is Menue.Seite.Pause or Menue.Seite.Einstellungen or Menue.Seite.Garage, seite = b.Seite, rundenzeit = b.rundenzeit, flow = rennen.flow.wert, flowHoechst = rennen.flow.hoechst, perfekt = rennen.flow.perfekt, whips = rennen.flow.whips,
             prog = b.prog, x = x, z = z, yaw = yaw, zeit = rennen.zeit, gesamt = b.gesamt, runde = b.runde, stuerze = b.stuerze,
             gegner = feld == null ? null : feld.alle.ConvertAll(r => new Gegenueber { prog = r.b.prog, seite = r.b.Seite, gesamt = r.b.gesamt, runde = r.b.runde, imZiel = r.imZiel, zielzeit = r.zielzeit }).ToArray(),
         };

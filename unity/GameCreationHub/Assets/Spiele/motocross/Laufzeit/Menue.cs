@@ -7,9 +7,9 @@ namespace Mx
 {
     /// Alle Seiten außerhalb der Fahrt. Maus, Tastatur und Gamepad benutzen dieselben Felder (Kampf.Bedienung).
     /// Kennt keine Szene: Was ein Knopf bewirkt, steckt in den Aktionen
-    public class Menue
+    public partial class Menue
     {
-        public enum Seite { Keine, Start, Karriere, Frei, Pause, Ergebnis, Garage }
+        public enum Seite { Keine, Start, Karriere, Frei, Pause, Ergebnis, Garage, Einstellungen }
 
         /// Gewähltes Bike und das, was in der Garage gerade gezeigt wird
         public Bike bike = Bikes.Standard, vorschau = Bikes.Standard;
@@ -21,7 +21,6 @@ namespace Mx
         public void OeffneGarage()
         {
             garageVon = seite;
-            vorschau = bike;
             Oeffne(Seite.Garage);
         }
 
@@ -31,12 +30,17 @@ namespace Mx
         public Func<string, bool> spielbar = _ => true;
         public Action<Lauf> Starten;
         public Action<string> FreiFahren;
-        public Action Weiter, Neustart, ZumMenue, Regler, Beenden;
+        public Action Weiter, Neustart, ZumMenue, Beenden;
+        /// Events im Freeride-Park, leer = keine bekannt
+        public ParkZeile[] park = Array.Empty<ParkZeile>();
+        /// Ist der Park die geladene Strecke?
+        public bool imPark;
 
         Lauf wahl = Kampagne.Alle[0];
         string freieStrecke = "heide";
         float auf;
-        int vorwahl = -1;
+        /// So viele Schritte nach unten und nach rechts bis zum Feld, das auf der neuen Seite gewählt ist
+        int vorwahl = -1, vorwahlX;
         /// Seite gewechselt, aber noch nicht gezeichnet: Die Felder in Bedienung gehören noch zur alten
         bool frisch;
         const float X = 110;
@@ -52,17 +56,25 @@ namespace Mx
 
         public void Oeffne(Seite s)
         {
+            // Zurück aus Einstellungen oder Werkstatt steht die Auswahl wieder dort, wo man herkam
+            bool zurueck = seite == Seite.Einstellungen && s == einstellungenVon, ausWerkstatt = seite == Seite.Garage && s == garageVon;
             seite = s;
+            GlanzNeu();
             auf = 0;
             frisch = true;
-            vorwahl = s == Seite.Karriere ? Kampagne.Nummer(wahl) : s == Seite.Frei ? Array.FindIndex(Strecken.Alle, x => x.id == freieStrecke) : s == Seite.Garage ? Array.IndexOf(Bikes.Alle, bike) : 0;
+            vorwahl = s == Seite.Karriere ? Kampagne.Nummer(wahl) : s == Seite.Frei ? Array.FindIndex(Strecken.Alle, x => x.id == freieStrecke) : zurueck ? s == Seite.Start ? 4 : freieFahrt ? 3 : 2 : ausWerkstatt ? s == Seite.Start ? 3 : 2 : 0;
+            vorwahlX = 0;
             Bedienung.Leere();
+            OeffneReiter(Reiter.Bike, s == Seite.Garage);
         }
         /// Nach Bedienung.Beende: Auf einer neuen Seite ist gleich ein Feld gewählt, Enter wirkt also sofort. Die Maus übernimmt, sobald sie sich bewegt
         public void Vorwaehlen()
         {
             if (vorwahl < 0 || frisch || seite == Seite.Keine || Event.current.type != EventType.Repaint) return;
-            for (int i = 0; i <= vorwahl; i++) Bedienung.Bewege(0, 1);
+            if (Bedienung.MitMaus) { vorwahl = -1; return; } // sonst leuchtet nach einem Klick eine andere Zeile als die unter der Maus
+            if (seite == Seite.Einstellungen) Bedienung.Fokus = BLAETTER.Length; // die erste Zeile unter den Reitern
+            else for (int i = 0; i <= vorwahl; i++) Bedienung.Bewege(0, 1);
+            for (int i = 0; i < vorwahlX; i++) Bedienung.Bewege(1, 0);
             vorwahl = -1;
         }
         /// Karriere mit diesem Event vorgewählt
@@ -77,14 +89,17 @@ namespace Mx
             this.rekord = rekord;
             this.naechstes = naechstes;
             this.neuOffen = neuOffen;
+            seitErgebnis = 0;
             Oeffne(Seite.Ergebnis);
         }
 
         // ---------- Tasten ----------
         public void Tasten(int dx, int dy, bool ja, bool zurueck)
         {
+            if (seite == Seite.Einstellungen) { EinstellungenTasten(dx, dy, ja, zurueck); return; }
             // Auf der Karriere-Seite wählt links/rechts die Stufe, die Liste bleibt stehen
             if (seite == Seite.Karriere && dx != 0) stand.stufe = Mathf.Clamp(stand.stufe + dx, 0, 2);
+            else if (seite == Seite.Garage && (dx < 0 && zeileLinks || dx > 0 && zeileRechts)) { }
             else if (dx != 0 || dy != 0) Bedienung.Bewege(dx, dy);
             if (ja) Bedienung.Druecke();
             if (!zurueck) return;
@@ -96,6 +111,7 @@ namespace Mx
 
         public void Zeichne(float dt)
         {
+            takt = dt;
             auf = Mathf.Min(1, auf + dt * 5);
             frisch = false;
             if (seite == Seite.Ergebnis && rangliste != null && (listeAlt += dt) > .5f)
@@ -105,177 +121,119 @@ namespace Mx
             }
             switch (seite)
             {
-                case Seite.Start: Titel(); break;
+                case Seite.Start: Startseite(); break;
                 case Seite.Karriere: Karriere(); break;
                 case Seite.Frei: Freies(); break;
-                case Seite.Garage: Garage(); break;
+                case Seite.Garage: Garage(dt); break;
                 case Seite.Pause: Pause(); break;
                 case Seite.Ergebnis: Ergebnis(); break;
+                case Seite.Einstellungen: EinstellungenSeite(); break;
             }
         }
 
         // ---------- Bausteine ----------
-        /// Zeile einer Auswahl: gewählt mit gelbem Balken, sonst nur Schrift
-        bool Punkt(float x, float y, string s, float breite = 430)
-        {
-            var r = new Rect(x - 24, y - 32, breite, 64);
-            bool los = Bedienung.Knopf(r, out bool hell);
-            if (hell) Zeichner.Flaeche(r, Zeichen.GELB.Mit(auf));
-            Zeichner.Text(x, y, s, 36, (hell ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Schnitt.Fett, Rand.Links, !hell, breite - 48);
-            return los;
-        }
-        bool Knopf(Rect r, string s, bool wichtig)
-        {
-            bool los = Bedienung.Knopf(r, out bool hell);
-            var grund = wichtig ? Zeichen.GELB : Zeichen.PAPIER.Mit(.14f);
-            Zeichner.Flaeche(r, hell ? Zeichen.PAPIER : grund);
-            Zeichner.Text(r.center.x, r.center.y, s, 28, hell || wichtig ? Zeichen.TINTE : Zeichen.PAPIER, Schnitt.Fett, Rand.Mitte, false, r.width - 24);
-            return los;
-        }
-        void Abdunkeln(float a) => Zeichner.Flaeche(new Rect(0, 0, Zeichner.B, Zeichner.H), Zeichen.ERDE.Mit(a * auf));
-        void Hinweis(string s) => Zeichner.Text(X, Zeichner.H - 56, s, 22, Zeichen.PAPIER.Mit(.62f * auf), Schnitt.Normal, Rand.Links, true);
         static string Meter(StreckenBild k) => k.Da ? $"{k.Laenge / 1000:0.0} km, {k.Spruenge} Sprünge".Replace('.', ',') : "";
-
-        // ---------- Startseite ----------
-        void Titel()
-        {
-            Zeichner.Form("links", new Rect(0, 0, 1250, Zeichner.H), Zeichen.ERDE.Mit(.90f * auf));
-            Zeichner.Text(X - 6, 236, "Motocross", 124, Zeichen.PAPIER.Mit(auf), Schnitt.Fett);
-            int n = stand.Sterne;
-            string bisher = n == 0 ? "Sechs Events, drei Strecken" : $"{n} von {Kampagne.Alle.Length * 3} Sternen, {Wertung.Tausender(stand.Punkte)} Punkte";
-            Zeichner.Text(X, 330, bisher, 28, Zeichen.PAPIER.Mit(.78f * auf));
-            if (Punkt(X, 452, "Karriere")) Oeffne(Seite.Karriere);
-            if (Punkt(X, 526, "Freies Fahren")) Oeffne(Seite.Frei);
-            if (Punkt(X, 600, "Regler")) Regler();
-            if (Punkt(X, 674, "Beenden")) Beenden();
-            Freeride(new Rect(570, 330, 590, 318)); // nach der Liste: Enter auf der frischen Seite wählt weiter „Karriere“
-            BikeKarte(new Rect(570, 664, 590, 120));
-            Hinweis("Pfeiltasten wählen, rechts geht es zum Freeride, Enter bestätigt, G öffnet die Garage");
-        }
-
-        // ---------- Garage ----------
         /// „#rrggbb“. Gezeichnet wird in linearen Farben, sonst wirkt alles blass
         static Color Farbe(string hex)
         {
             float K(int i) => Mathf.Pow(Convert.ToInt32(hex.Substring(i, 2), 16) / 255f, 2.2f);
             return new Color(K(1), K(3), K(5), 1);
         }
-        /// Zwei schräge Balken in den Farben des Bikes
-        void Farbfeld(Rect r, Bike x)
-        {
-            Zeichner.Echt(r, Farbe(x.farbe).Mit(auf));
-            Zeichner.Echt(new Rect(r.xMax - r.width * .3f, r.y, r.width * .3f, r.height), Farbe(x.akzent).Mit(auf));
-        }
-        void BikeKarte(Rect r)
-        {
-            bool los = Bedienung.Knopf(r, out bool hell);
-            Zeichner.Flaeche(r, (hell ? Zeichen.GELB : Zeichen.PAPIER.Mit(.30f)).Mit(auf));
-            Zeichner.Flaeche(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), Zeichen.ERDE.Mit(auf), false);
-            Farbfeld(new Rect(r.x + 4, r.y + 4, 22, r.height - 8), bike);
-            Zeichner.Text(r.x + 50, r.y + 44, bike.name, 40, (hell ? Zeichen.GELB : Zeichen.PAPIER).Mit(auf), Schnitt.Fett);
-            Zeichner.Text(r.x + 50, r.y + 86, bike.art, 24, Zeichen.PAPIER.Mit(.80f * auf));
-            Zeichner.Text(r.xMax - 28, r.center.y, "Bike wechseln", 24, Zeichen.Matt.Mit(auf), Schnitt.Halbfett, Rand.Rechts);
-            if (los) OeffneGarage();
-        }
-        /// Kleine Fassung neben „Zurück“
+        /// Womit man gerade fährt, führt in die Werkstatt
         void BikeKnopf(Rect r)
         {
             bool los = Bedienung.Knopf(r, out bool hell);
-            Zeichner.Flaeche(r, hell ? Zeichen.GELB : Zeichen.PAPIER.Mit(.14f));
-            Farbfeld(new Rect(r.x, r.y, 14, r.height), bike);
-            Zeichner.Text(r.x + 34, r.center.y, "Bike: " + bike.name, 26, hell ? Zeichen.TINTE : Zeichen.PAPIER, Schnitt.Halbfett);
-            if (los) OeffneGarage();
+            float g = Weich(Glanz("Bike", hell));
+            Zeichen.Schild(r, Zeichen.PAPIER.Mit(.12f * auf));
+            Zeichen.Schild(new Rect(r.x, r.y, r.width * g, r.height), Zeichen.GELB.Mit(auf));
+            var c = (g > .4f ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf);
+            Zeichner.Echt(new Rect(r.x + 24, r.y + 14, 12, r.height - 28), Farbe(bike.farbe).Mit(auf));
+            Zeichner.Echt(new Rect(r.x + 36, r.y + 14, 6, r.height - 28), Farbe(bike.akzent).Mit(auf));
+            Zeichen.Schrift(r.x + 60, r.center.y, bike.name, 28, c);
+            if (los) { Klang(true); OeffneGarage(); }
         }
-        static readonly string[] BALKEN = { "Durchzug", "Spitze", "Wendigkeit", "Beherrschbar" };
-        void Garage()
+        string fotoJetzt = "", fotoWar = "";
+        float fotoZeit = 1;
+        const float FOTO = 700, FOTOHOCH = 560;
+        /// Karriere und Freies Fahren: oben rechts das Bild der gewählten Strecke, das nach links und unten im Dunkel ausläuft. Ein Wechsel blendet über
+        void Kopfbild(string id)
         {
-            Zeichner.Form("links", new Rect(0, 0, 1180, Zeichner.H), Zeichen.ERDE.Mit(.92f * auf));
-            Zeichner.Text(X, 100, "Garage", 60, Zeichen.PAPIER.Mit(auf), Schnitt.Fett);
-            float y = 158;
-            Bike nimm = null;
-            foreach (var x in Bikes.Alle)
-            {
-                var r = new Rect(X - 24, y, 640, 98);
-                bool los = Bedienung.Knopf(r, out bool hell);
-                if (hell) vorschau = x;
-                bool an = vorschau == x;
-                var schrift = an ? Zeichen.TINTE : Zeichen.PAPIER;
-                Zeichner.Flaeche(r, (an ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.07f)).Mit(an ? auf : .07f * auf));
-                Farbfeld(new Rect(r.x, r.y, 26, r.height), x);
-                Zeichner.Text(r.x + 52, r.center.y - 17, x.name, 34, schrift.Mit(auf), Schnitt.Fett);
-                Zeichner.Text(r.x + 52, r.center.y + 22, x.art, 23, schrift.Mit(.74f * auf));
-                if (x == bike) Zeichner.Text(r.xMax - 24, r.center.y, "Dein Bike", 23, schrift.Mit(.85f * auf), Schnitt.Halbfett, Rand.Rechts);
-                if (los) nimm = x;
-                y += 106;
-            }
-            y += 18;
-            Zeichner.Absatz(X, y, 600, vorschau.text, 25, Zeichen.PAPIER.Mit(.88f * auf));
-            y += 118;
-            for (int i = 0; i < BALKEN.Length; i++)
-            {
-                float bx = X + i % 2 * 316, by = y + i / 2 * 54;
-                Zeichner.Text(bx, by, BALKEN[i], 22, Zeichen.PAPIER.Mit(.78f * auf));
-                Zeichner.Flaeche(new Rect(bx, by + 17, 284, 8), Zeichen.PAPIER.Mit(.20f * auf));
-                Zeichner.Flaeche(new Rect(bx, by + 17, 284 * vorschau.balken[i] * auf, 8), Zeichen.GELB.Mit(auf));
-            }
-            y += 128;
-            if (Punkt(X, y, "Zurück", 220)) { Oeffne(garageVon); return; }
-            Hinweis("Hoch und runter zeigt ein Bike, Enter nimmt es, Esc zurück");
-            if (nimm == null) return;
-            NimmBike(nimm);
-            Oeffne(garageVon);
+            if (id != fotoJetzt) (fotoWar, fotoJetzt, fotoZeit) = (fotoJetzt, id, 0);
+            fotoZeit = Mathf.Min(1, fotoZeit + takt * 4);
+            Zeichen.Flaeche(new Rect(0, 0, Zeichner.B, Zeichner.H), Zeichen.ERDE.Mit(auf), false);
+            var r = new Rect(FOTO, 0, Zeichner.B - FOTO, FOTOHOCH);
+            if (fotoZeit < 1 && fotoWar != "") Zeichen.Foto(fotoWar, r, auf);
+            if (!Zeichen.Foto(id, r, auf * (fotoWar == "" ? 1 : fotoZeit))) return;
+            Zeichen.Verlauf("links", new Rect(FOTO - 1, 0, 420, FOTOHOCH + 1), auf);
+            Zeichen.Verlauf("unten", new Rect(FOTO - 1, FOTOHOCH - 420, r.width + 2, 421), auf);
         }
-        /// Große Karte neben der Liste. Ihre Mitte liegt zwischen den ersten zwei Zeilen, so führt Pfeil rechts von beiden hierher
-        void Freeride(Rect r)
+        /// Kopf der rechten Hälfte: Name, Unterzeile und Text über dem Fuß des Bildes. Gibt zurück, wo es darunter weitergeht
+        float Kopf(float x, float breit, string name, string klein, string text)
         {
-            var info = Strecken.Park;
-            bool da = spielbar(info.id), los = Bedienung.Knopf(r, out bool hell);
-            var karte = StreckenBild.Hol(info.id);
-            Zeichner.Flaeche(r, (hell ? Zeichen.GELB : Zeichen.PAPIER.Mit(.30f)).Mit(auf));
-            Zeichner.Flaeche(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), Zeichen.ERDE.Mit(auf), false);
-            float gross = r.height - 36;
-            karte.Zeichne(new Rect(r.xMax - gross - 18, r.y + 18, gross, gross), Zeichen.PAPIER.Mit(auf));
-            float x = r.x + 32;
-            Zeichner.Text(x, r.y + 62, info.name, 54, (hell ? Zeichen.GELB : Zeichen.PAPIER).Mit(auf), Schnitt.Fett);
-            Zeichner.Absatz(x, r.y + 104, r.width - gross - 74, info.text, 24, Zeichen.PAPIER.Mit(.80f * auf));
-            Zeichner.Text(x, r.yMax - 40, da ? Meter(karte) : "Fehlt in diesem Programm", 22, Zeichen.Matt.Mit(auf));
-            if (los && da) FreiFahren(info.id);
+            Zeichen.Schrift(x - 3, 432, name, breit > 700 ? 68 : 54, Zeichen.PAPIER.Mit(auf), Rand.Links, true);
+            Zeichner.Text(x, 488, klein, 26, Zeichen.GELB.Mit(auf), Schnitt.Halbfett, Rand.Links, true);
+            return 516 + Zeichner.Absatz(x, 516, Mathf.Min(breit, 760), text, 25, Zeichen.PAPIER.Mit(.92f * auf));
+        }
+        /// Rechte Hälfte: linke Kante und Breite des Inhalts
+        static float RechtsX => X + SPALTE + 60;
+        static float RechtsB => Zeichner.B - RechtsX - 90;
+        const float UNTEN = 850;
+        /// Unter jeder Liste steht dasselbe an derselben Stelle. true = zurück gedrückt
+        bool Fusszeile()
+        {
+            if (Punkt(X, UNTEN, "Zurück", 300, 36, "")) { Oeffne(Seite.Start); return true; }
+            BikeKnopf(new Rect(X + 330, UNTEN - 32, SPALTE - 354, 64));
+            return seite is not (Seite.Karriere or Seite.Frei);
+        }
+        /// Grund einer Zeile in einer Liste: gelb unter Maus oder Tasten, Papier = gewählt. Gibt die Schriftfarbe zurück
+        Color Zeilengrund(Rect r, string name, bool hell, bool gewaehlt, out bool gelb)
+        {
+            float g = Weich(Glanz(name, hell));
+            Zeichen.Schild(r, (gewaehlt ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.08f)).Mit(auf));
+            Zeichen.Schild(new Rect(r.x, r.y, r.width * g, r.height), Zeichen.GELB.Mit(auf));
+            gelb = g > .4f;
+            return (gelb || gewaehlt ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf);
         }
 
         // ---------- Karriere ----------
         void Karriere()
         {
-            float B = Zeichner.B;
-            Abdunkeln(.80f);
-            Zeichner.Text(X, 104, "Karriere", 60, Zeichen.PAPIER, Schnitt.Fett);
-            Zeichner.Text(X + 640, 104, $"{stand.Sterne}/{Kampagne.Alle.Length * 3} Sterne", 26, Zeichen.Matt, Schnitt.Halbfett, Rand.Rechts);
-            float y = 178;
-            for (int i = 0; i < Kampagne.Alle.Length; i++, y += 112) Zeile(Kampagne.Alle[i], i + 1, new Rect(X - 24, y, 688, 104));
-            if (Punkt(X, y + 42, "Zurück", 340)) { Oeffne(Seite.Start); return; } // so breit, dass „runter“ vom letzten Event hier landet
-            BikeKnopf(new Rect(X + 330, y + 10, 334, 64));
-            Einzelheiten(new Rect(X + 740, 74, Mathf.Min(B - X - 740 - 90, 900), 860));
-            Hinweis("Hoch und runter wählt das Event, links und rechts die Stufe, G das Bike, Enter startet, Esc zurück");
+            Kopfbild(wahl.strecke);
+            Zeichen.Schrift(X - 4, 86, "Karriere", 72, Zeichen.PAPIER.Mit(auf));
+            Zeichner.Text(X + SPALTE - 48, 94, $"{stand.Sterne} von {Spielstand.Hoechstens} Sternen", 24, Zeichen.PAPIER.Mit(.92f * auf), Schnitt.Halbfett, Rand.Rechts);
+            for (int i = 0; i < Kampagne.Alle.Length; i++) if (Zeile(Kampagne.Alle[i], i + 1, new Rect(X - 24, 150 + i * 108, SPALTE, 100))) return;
+            if (Fusszeile()) return;
+            Einzelheiten(RechtsX, RechtsB);
+            Tastenzeile("[Enter|A] starten [Links][Rechts] Stufe [G|Y] Werkstatt [Esc|B] zurück");
         }
         string Warum(Lauf l, bool da) => !da ? "Strecke fehlt in diesem Programm" : $"Erst {stand.Vorgaenger(l)?.name} schaffen";
-        void Zeile(Lauf l, int nr, Rect r)
+        /// true = gestartet
+        bool Zeile(Lauf l, int nr, Rect r)
         {
             bool da = spielbar(l.strecke), offen = da && stand.Offen(l);
             bool los = Bedienung.Knopf(r, out bool hell);
-            if (hell) wahl = l;
+            // Mit der Maus wählt erst der Klick: Auf dem Weg zu „Starten“ fährt sie über andere Zeilen. Der zweite Klick auf die gewählte Zeile startet
+            bool schon = wahl == l;
+            if (hell && !Bedienung.MitMaus || los) wahl = l;
+            if (Bedienung.MitMaus && !schon) los = false;
             bool gewaehlt = wahl == l;
-            Zeichner.Flaeche(r, gewaehlt ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.07f));
-            var schrift = gewaehlt ? Zeichen.TINTE : Zeichen.PAPIER;
-            float a = offen ? 1 : .55f, m = r.center.y;
-            Zeichen.Tafel(new Rect(r.x + 22, m - 34, 62, 70), nr.ToString(), (offen ? Zeichen.GELB : gewaehlt ? Zeichen.TINTE.Mit(.35f) : Zeichen.PAPIER.Mit(.4f)), offen ? Zeichen.TINTE : gewaehlt ? Zeichen.PAPIER : Zeichen.ERDE);
-            Zeichner.Text(r.x + 108, m - 17, l.name, 32, schrift.Mit(a), Schnitt.Fett);
-            Zeichner.Text(r.x + 108, m + 21, offen ? Art(l) + ", " + Strecken.Info(l.strecke).ort : Warum(l, da), 22, schrift.Mit(offen ? .74f : .66f));
+            var schrift = Zeilengrund(r, l.id, hell, gewaehlt, out bool gelb);
+            bool aufHell = gelb || gewaehlt;
+            float m = r.center.y;
+            var (grund, zahl) = !offen ? (schrift.Mit(.13f), schrift.Mit(.85f)) : gelb ? (Zeichen.TINTE.Mit(auf), Zeichen.PAPIER.Mit(auf)) : (Zeichen.GELB.Mit(auf), Zeichen.TINTE.Mit(auf));
+            Zeichen.Tafel(new Rect(r.x + 24, m - 34, 60, 68), nr.ToString(), grund, zahl);
+            Zeichen.Schrift(r.x + 108, m - 17, l.name, 34, schrift.Mit(offen || aufHell ? 1 : .8f));
+            Zeichner.Text(r.x + 108, m + 21, offen ? Art(l) : Warum(l, da), 22, schrift.Mit(aufHell ? 1 : .86f), aufHell ? Schnitt.Halbfett : Schnitt.Normal);
             if (offen)
             {
                 int n = stand.Von(l).sterne;
-                for (int i = 0; i < 3; i++) Zeichner.Form("stern", new Rect(r.xMax - 142 + i * 40, m - 17, 34, 34), i < n ? (gewaehlt ? new Color(.80f, .50f, 0) : Zeichen.GELB) : schrift.Mit(.18f));
+                for (int i = 0; i < 3; i++) Zeichen.Stern(new Rect(r.xMax - 146 + i * 38, m - 17, 34, 34), i < n ? aufHell ? schrift : Zeichen.GELB.Mit(auf) : schrift.Mit(aufHell ? .28f : .18f));
             }
-            else Zeichner.Form("schloss", new Rect(r.xMax - 64, m - 20, 34, 40), schrift.Mit(.6f));
-            if (los && offen) Starten(l);
+            else Zeichner.Form("schloss", new Rect(r.xMax - 66, m - 20, 34, 40), schrift.Mit(.75f));
+            if (!los) return false;
+            Klang(true);
+            if (offen) Starten(l);
+            return offen;
         }
         static string Art(Lauf l) => l.modus switch
         {
@@ -285,97 +243,198 @@ namespace Mx
             Modus.Geist => "Eine Runde allein",
             _ => "Freies Fahren",
         };
+        static List<string> Ziele(Lauf l, int stufe)
+        {
+            var z = new List<string> { l.ziel };
+            if (l.modus is Modus.Rennen or Modus.Geist) z.Add("Unter " + Wertung.Uhr(Kampagne.Sollzeit(l, stufe), 0) + " bleiben");
+            if (l.perfekt > 0) z.Add($"{l.perfekt} perfekte Landungen");
+            return z;
+        }
 
-        void Einzelheiten(Rect r)
+        void Einzelheiten(float x, float breit)
         {
             var l = wahl;
             bool da = spielbar(l.strecke), offen = da && stand.Offen(l);
             var karte = StreckenBild.Hol(l.strecke);
-            const float KARTE = 330;
-            // Auf 4:3-Bildschirmen reicht der Platz nicht für Karte und Text
-            bool platz = r.width > 700;
-            if (platz) karte.Zeichne(new Rect(r.xMax - KARTE, r.y, KARTE, KARTE), Zeichen.PAPIER);
-            if (platz) Zeichner.Text(r.xMax, r.y + KARTE + 14, Meter(karte), 22, Zeichen.Matt, Schnitt.Normal, Rand.Rechts);
-            float breit = platz ? r.width - KARTE - 40 : r.width, y = r.y + 30;
-            Zeichner.Text(r.x, y, l.name, breit > 440 ? 44 : 36, Zeichen.PAPIER, Schnitt.Fett);
-            y += 48;
-            y += Zeichner.Absatz(r.x, y, breit, l.text, 26, Zeichen.PAPIER.Mit(.86f)) + 14;
-
-            y = r.y + KARTE + 56;
-            Zeichner.Text(r.x, y, "Ziele", 28, Zeichen.PAPIER, Schnitt.Fett);
-            y += 42;
-            void Ziel(string s) { Zeichner.Form("raute-voll", new Rect(r.x + 2, y - 7, 14, 14), Zeichen.GELB); Zeichner.Text(r.x + 32, y, s, 26, Zeichen.PAPIER.Mit(.9f)); y += 38; }
-            Ziel(l.ziel);
-            if (l.modus is Modus.Rennen or Modus.Geist) Ziel("Unter " + Wertung.Uhr(Kampagne.Sollzeit(l, stand.stufe), 0) + " bleiben");
-            Ziel($"{l.perfekt} perfekte Landungen");
-
-            y += 26;
-            Zeichner.Text(r.x, y, "Stufe", 28, Zeichen.PAPIER, Schnitt.Fett);
-            Zeichner.Text(r.x + 100, y, Kampagne.Stufen[stand.stufe].text, 24, Zeichen.Matt);
-            y += 32;
-            float w = (r.width - 24) / 3;
+            // Auf 4:3-Bildschirmen reicht der Platz nicht für Karte und Ziele nebeneinander
+            bool platz = breit > 700;
+            float y = Kopf(x, breit, l.name, Art(l), l.text);
+            const float KARTE = 200;
+            if (platz)
+            {
+                karte.Zeichne(new Rect(x + breit - KARTE, 594, KARTE, KARTE), Zeichen.PAPIER.Mit(auf));
+                Zeichner.Text(x + breit - KARTE - 24, 742, Strecken.Info(l.strecke).ort, 22, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);
+                Zeichner.Text(x + breit - KARTE - 24, 772, Meter(karte), 22, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);
+            }
+            y = Mathf.Max(y + 32, 618);
+            foreach (string z in Ziele(l, stand.stufe))
+            {
+                Zeichner.Form("raute-voll", new Rect(x + 1, y - 8, 16, 16), Zeichen.Licht(Zeichen.GELB).Mit(auf));
+                Zeichner.Text(x + 32, y, z, 25, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett);
+                y += 38;
+            }
+            y = 822;
+            const float LUECKE = 10;
+            float w = (breit - 2 * LUECKE) / 3;
             for (int i = 0; i < 3; i++)
             {
-                var q = new Rect(r.x + i * (w + 12), y, w, 62);
+                var q = new Rect(x + i * (w + LUECKE), y - 25, w, 50);
                 bool los = Bedienung.Knopf(q, out bool hell), an = i == stand.stufe;
-                Zeichner.Flaeche(q, an ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(hell ? .24f : .10f));
-                Zeichner.Text(q.center.x, q.center.y, Kampagne.Stufen[i].name, 26, an ? Zeichen.TINTE : Zeichen.PAPIER, Schnitt.Halbfett, Rand.Mitte);
-                if (los) stand.stufe = i;
+                float g = Weich(Glanz("Stufe " + i, hell && Bedienung.MitMaus));
+                Zeichen.Schild(q, (an ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.12f)).Mit(auf));
+                Zeichen.Schild(new Rect(q.x, q.y, q.width * g, q.height), Zeichen.GELB.Mit(auf));
+                Zeichen.Schrift(q.center.x, q.center.y, Kampagne.Stufen[i].name, 26, (an || g > .5f ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Rand.Mitte);
+                if (los) { Klang(true); stand.stufe = i; }
             }
-            y += 98;
+            y += 50;
             var e = stand.Von(l);
-            string best = e.sterne == 0 ? "Noch nicht geschafft" : $"Dein Rekord: {Wertung.Tausender(e.punkte)} Punkte" + (e.zeit > 0 ? ", " + Wertung.Uhr(e.zeit, 2) : "");
-            Zeichner.Text(r.x, y, best, 24, Zeichen.Matt);
-            y += 36;
-            if (!offen) Zeichner.Text(r.x, y + 37, Warum(l, da), 28, Zeichen.GELB, Schnitt.Halbfett);
-            else if (Knopf(new Rect(r.x, y, r.width, 74), "Starten", true)) Starten(l);
+            string best = e.sterne == 0 ? "Noch nicht geschafft" : $"Rekord: {Wertung.Tausender(e.punkte)} Punkte" + (e.zeit > 0 ? ", " + Wertung.Uhr(e.zeit, 2) : "");
+            // Womit er gefahren wurde. Auf 4:3-Bildschirmen reicht der Platz nicht
+            if (breit > 900 && e.sterne > 0 && stand.BestMit(l.id) is { } mit) best += $" ({Bikes.Finde(mit.bike)?.name}, {mit.Paket()?.name ?? "eigener Aufbau"})";
+            Zeichner.Text(x, y, Kampagne.Stufen[stand.stufe].text, 22, Zeichen.Matt.Mit(auf));
+            Zeichner.Text(x + breit, y, best, 22, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett, Rand.Rechts);
+            if (!offen)
+            {
+                Zeichen.Schild(new Rect(x, STARTEN, breit, 74), Zeichen.PAPIER.Mit(.08f * auf));
+                Zeichner.Form("schloss", new Rect(x + 32, STARTEN + 18, 32, 38), Zeichen.PAPIER.Mit(.8f * auf));
+                Zeichen.Schrift(x + 86, STARTEN + 37, Warum(l, da), 28, Zeichen.PAPIER.Mit(auf));
+            }
+            else if (SchildKnopf(new Rect(x, STARTEN, breit, 74), "Starten", true, 36)) Starten(l);
         }
+        const float STARTEN = 904;
 
         // ---------- Freies Fahren ----------
+        /// Beste Runde auf dieser Strecke in Sekunden, 0 = noch keine
+        public Func<string, float> Bestzeit = _ => 0;
         void Freies()
         {
-            Abdunkeln(.80f);
-            Zeichner.Text(X, 104, "Freies Fahren", 60, Zeichen.PAPIER, Schnitt.Fett);
-            Zeichner.Text(X, 164, "Runden ohne Gegner und ohne Ende. Gut zum Üben.", 26, Zeichen.Matt);
-            float y = 230;
+            var info = Strecken.Info(freieStrecke);
+            Kopfbild(info.id);
+            Zeichen.Schrift(X - 4, 86, "Freies Fahren", 72, Zeichen.PAPIER.Mit(auf));
+            const float HOCH = 204;
+            float y = 150;
             foreach (var s in Strecken.Alle)
             {
-                var r = new Rect(X - 24, y, 688, 116);
-                bool da = spielbar(s.id), los = Bedienung.Knopf(r, out bool hell);
-                if (hell) freieStrecke = s.id;
+                var r = new Rect(X - 24, y, SPALTE, HOCH);
+                bool da = spielbar(s.id), los = Bedienung.Knopf(r, out bool hell), schon = freieStrecke == s.id;
+                if (hell && !Bedienung.MitMaus || los) freieStrecke = s.id;
+                if (Bedienung.MitMaus && !schon) los = false;
                 bool an = freieStrecke == s.id;
-                var schrift = an ? Zeichen.TINTE : Zeichen.PAPIER;
-                Zeichner.Flaeche(r, an ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.07f));
-                Zeichner.Text(X + 6, r.center.y - 18, s.name, 34, schrift.Mit(da ? 1 : .55f), Schnitt.Fett);
-                Zeichner.Text(X + 6, r.center.y + 24, da ? s.ort : "Strecke fehlt in diesem Programm", 24, schrift.Mit(.72f));
-                if (!da) Zeichner.Form("schloss", new Rect(r.xMax - 64, r.center.y - 20, 34, 40), schrift.Mit(.6f));
-                if (los && da) FreiFahren(s.id);
-                y += 128;
+                var schrift = Zeilengrund(r, s.id, hell, an, out bool gelb);
+                bool aufHell = an || gelb;
+                float x = r.x + 40;
+                if (Zeichen.Foto(s.id, new Rect(r.x + 28, r.y + 14, 260, HOCH - 28), auf * (da ? 1 : .4f))) x = r.x + 314;
+                Zeichen.Schrift(x, r.center.y - 34, s.name, 38, schrift);
+                Zeichner.Text(x, r.center.y + 8, da ? s.ort : "Fehlt in diesem Programm", 24, schrift.Mit(aufHell ? 1 : .86f), aufHell ? Schnitt.Halbfett : Schnitt.Normal);
+                float t = Bestzeit(s.id);
+                if (da) Zeichner.Text(x, r.center.y + 42, t > 0 ? "Beste Runde " + Wertung.Uhr(t, 2) : "Noch keine Zeit", 22, schrift.Mit(aufHell ? 1 : .86f));
+                else Zeichner.Form("schloss", new Rect(r.xMax - 66, r.center.y + 34, 34, 40), schrift.Mit(.75f));
+                if (los && da) { Klang(true); FreiFahren(s.id); return; }
+                y += HOCH + 12;
             }
-            if (Punkt(X, y + 46, "Zurück", 340)) { Oeffne(Seite.Start); return; }
-            BikeKnopf(new Rect(X + 330, y + 14, 334, 64));
-            var info = Strecken.Info(freieStrecke);
+            if (Fusszeile()) return;
+            float rx = RechtsX, breit = RechtsB;
             var karte = StreckenBild.Hol(info.id);
-            float kx = X + 780, breit = Mathf.Min(Zeichner.B - kx - 90, 620);
-            karte.Zeichne(new Rect(kx, 130, breit, breit), Zeichen.PAPIER);
-            Zeichner.Text(kx, 130 + breit + 34, Meter(karte), 26, Zeichen.PAPIER, Schnitt.Halbfett);
-            Zeichner.Absatz(kx, 130 + breit + 62, breit, info.text, 26, Zeichen.Matt);
-            Hinweis("Hoch und runter wählt die Strecke, G das Bike, Enter startet, Esc zurück");
+            float unten = Kopf(rx, breit, info.name, info.ort, info.text), g = Mathf.Min(STARTEN - 30 - unten - 20, 300);
+            karte.Zeichne(new Rect(rx + breit - g, STARTEN - 30 - g, g, g), Zeichen.PAPIER.Mit(auf));
+            float best = Bestzeit(info.id), z = unten + 40;
+            void Wert(string was, string wert)
+            {
+                Zeichner.Text(rx, z, was, 25, Zeichen.Matt.Mit(auf));
+                Zeichner.Text(rx + 190, z, wert, 25, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett);
+                z += 40;
+            }
+            Wert("Strecke", Meter(karte));
+            Wert("Beste Runde", best > 0 ? Wertung.Uhr(best, 2) : "noch keine");
+            if (best > 0 && stand.BestMit(info.id) is { } mit) Wert("Gefahren mit", Bikes.Finde(mit.bike)?.name ?? bike.name);
+            Zeichner.Text(rx, STARTEN - 28, "Ohne Gegner, ohne Ende. Gut zum Üben.", 22, Zeichen.Matt.Mit(auf));
+            if (spielbar(info.id) && SchildKnopf(new Rect(rx, STARTEN, breit, 74), "Losfahren", true, 36)) { FreiFahren(info.id); return; }
+            Tastenzeile("[Enter|A] losfahren [G|Y] Werkstatt [Esc|B] zurück");
         }
 
         // ---------- Pause ----------
+        /// Die Fahrt, die gerade steht. Setzt Motocross
+        public Rennen laeuft;
         void Pause()
         {
-            Abdunkeln(.45f);
-            Zeichner.Form("links", new Rect(0, 0, 980, Zeichner.H), Zeichen.ERDE.Mit(.80f * auf));
-            Zeichner.Text(X - 4, 250, "Pause", 92, Zeichen.PAPIER, Schnitt.Fett);
-            if (Punkt(X, 400, "Weiter")) Weiter();
-            if (Punkt(X, 474, "Neu starten")) Neustart();
-            if (Punkt(X, 548, "Regler")) Regler();
-            if (Punkt(X, 622, "Zum Menü")) ZumMenue();
-            if (Punkt(X, 696, "Beenden")) Beenden();
-            if (freieFahrt && Punkt(X, 796, "Bike wechseln")) { OeffneGarage(); return; }
-            Hinweis("Pfeiltasten wählen, Enter bestätigt, Esc fährt weiter");
+            Zeichen.Flaeche(new Rect(0, 0, Zeichner.B, Zeichner.H), Zeichen.ERDE.Mit(.45f * auf), false);
+            Zeichen.Verlauf("links", new Rect(0, 0, 1080, Zeichner.H), .97f * auf);
+            Zeichen.Schrift(X - 5, 190, "Pause", 112, Zeichen.PAPIER.Mit(auf), Rand.Links, true);
+            if (laeuft is { } r) Zeichner.Text(X, 264, r.lauf.modus == Modus.Frei ? imPark ? "Freeride-Park" : "Freies Fahren, " + r.lauf.name : $"{r.lauf.name}, {Kampagne.Stufen[r.stufe].name}", 28, Zeichen.PAPIER.Mit(.92f * auf), Schnitt.Halbfett, Rand.Links, true);
+            float y = 370;
+            if (Punkt(X, y, "Weiter", SPALTE, 44, "")) { Weiter(); return; }
+            if (Punkt(X, y += 74, imPark ? "Wieder auf den Gipfel" : "Neu starten", SPALTE, 44, "")) { Neustart(); return; }
+            if (freieFahrt && Punkt(X, y += 74, "Werkstatt", SPALTE, 44, "")) { OeffneGarage(); return; }
+            if (Punkt(X, y += 74, "Einstellungen", SPALTE, 44, "")) { OeffneEinstellungen(); return; }
+            if (Punkt(X, y += 74, "Zum Menü", SPALTE, 44, "")) { ZumMenue(); return; }
+            if (Punkt(X, y += 74, "Beenden", SPALTE, 44, "")) Beenden();
+            Tastenzeile(freieFahrt ? "[Enter|A] wählen [G|Y] Werkstatt [Esc|B] weiterfahren" : "[Enter|A] wählen [Esc|B] weiterfahren");
+            float breit = Mathf.Min(Zeichner.B - X - SPALTE - 90, imPark ? 860 : 620), x = Zeichner.B - 90 - breit;
+            if (imPark && park.Length > 0)
+            {
+                float hoch = Medaillen(x, 120, breit), g = Mathf.Min(breit, 900 - hoch);
+                StreckenBild.Hol(Strecken.Park.id).Zeichne(new Rect(x + breit - g, 144 + hoch, g, g), Zeichen.PAPIER.Mit(auf));
+            }
+            else if (laeuft != null) Zwischenstand(laeuft, x, 120, breit);
+        }
+        /// Wie es gerade steht: die Ziele des Events mit dem Stand von jetzt, darunter die Karte mit allen Fahrern
+        void Zwischenstand(Rennen r, float x, float y, float breit)
+        {
+            const float ZEILE = 50;
+            var werte = new List<(string was, string wert, bool gut)>();
+            var l = r.lauf;
+            if (r.feld != null) werte.Add(("Platz", $"{r.platz} von {(l.modus == Modus.KO ? r.Gesamt - r.koRunde + 1 : r.Gesamt)}", r.platz == 1));
+            if (r.front != null) werte.Add(("Vorsprung vor der Front", $"{Mathf.Max(0, r.front.abstand):0} m", false));
+            else if (l.modus != Modus.Geist) werte.Add(("Runde", r.Endlos ? r.Runde.ToString() : $"{r.Runde} von {r.Runden}", false));
+            werte.Add((r.Endlos ? "Diese Runde" : "Zeit", Wertung.Uhr(r.Endlos ? r.b.rundenzeit : r.zeit, 1), false));
+            if (l.modus is Modus.Rennen or Modus.Geist) werte.Add(("Sollzeit", Wertung.Uhr(r.Sollzeit, 0), false));
+            if (r.b.bestzeit > 0) werte.Add(("Beste Runde", Wertung.Uhr(r.b.bestzeit, 2), false));
+            if (l.perfekt > 0) werte.Add(("Perfekte Landungen", $"{r.flow.perfekt} von {l.perfekt}", r.flow.perfekt >= l.perfekt));
+            float oben = 84 + werte.Count * ZEILE, g = Mathf.Min(breit - 56, 850 - oben - 28);
+            Zeichen.Flaeche(new Rect(x, y, breit, oben + g + 28), Zeichen.ERDE.Mit(.95f * auf));
+            Zeichen.Flaeche(new Rect(x, y, breit, 5), Zeichen.GELB.Mit(auf), false);
+            Zeichen.Schrift(x + 28, y + 46, "Zwischenstand", 32, Zeichen.PAPIER.Mit(auf));
+            float z = y + 84 + ZEILE / 2;
+            foreach (var (was, wert, gut) in werte)
+            {
+                Zeichner.Text(x + 28, z, was, 25, Zeichen.Matt.Mit(auf));
+                Zeichner.Text(x + breit - 28, z, wert, 28, (gut ? Zeichen.GELB : Zeichen.PAPIER).Mit(auf), Schnitt.Fett, Rand.Rechts);
+                Zeichen.Flaeche(new Rect(x + 28, z + ZEILE / 2 - 1, breit - 56, 1), Zeichen.PAPIER.Mit(.14f * auf), false);
+                z += ZEILE;
+            }
+            var karte = StreckenBild.Hol(l.strecke);
+            var q = new Rect(x + (breit - g) / 2, y + oben + 14, g, g);
+            karte.Zeichne(q, Zeichen.PAPIER.Mit(auf));
+            if (r.feld != null) foreach (var v in r.feld.alle) if (!v.raus) karte.Fahrer(q, v.b.x, v.b.z, 7, v.farbe);
+            if (r.front != null)
+            {
+                var p = r.T.Ort(Mathf.Repeat(r.front.s, r.T.L), 0, out _);
+                karte.Fahrer(q, p.x, p.z, 10, Zeichen.ROT);
+            }
+            karte.Fahrer(q, r.b.x, r.b.z, 10, Zeichen.GELB);
+        }
+        /// Park-Events mit Medaille, Bestwert und der nächsten Grenze. Gibt die Höhe zurück
+        float Medaillen(float x, float y, float breit)
+        {
+            float hoch = 84 + park.Length * 68;
+            Zeichen.Flaeche(new Rect(x, y, breit, hoch), Zeichen.ERDE.Mit(.95f * auf));
+            Zeichen.Flaeche(new Rect(x, y, breit, 5), Zeichen.GELB.Mit(auf), false);
+            Zeichen.Schrift(x + 28, y + 44, "Events im Park", 32, Zeichen.PAPIER.Mit(auf));
+            Zeichner.Text(x + breit - 28, y + 44, "Fahr durch ein Tor", 22, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);
+            for (int i = 0; i < park.Length; i++)
+            {
+                var p = park[i];
+                var m = stand.Park(p.id);
+                float m0 = y + 106 + i * 68;
+                string ziel = m.stufe < 3 ? p.Ziel(m.stufe + 1) : "Gold geholt";
+                Anzeige.Muenze(x + 50, m0, 21, m.stufe, auf);
+                Zeichner.Text(x + 90, m0 - 13, p.name, 26, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett);
+                Zeichner.Text(x + 90, m0 + 16, p.was, 20, Zeichen.PAPIER.Mit(.80f * auf));
+                Zeichner.Text(x + breit - 28, m0 - 13, m.best > 0 ? p.Wert(m.best) : "Noch offen", 26, (m.best > 0 ? Zeichen.GELB : Zeichen.Matt).Mit(auf), Schnitt.Halbfett, Rand.Rechts);
+                // Auf 4:3-Bildschirmen reicht die Zeile nur für die Beschreibung
+                if (breit > 800) Zeichner.Text(x + breit - 28, m0 + 16, ziel, 20, Zeichen.PAPIER.Mit(.80f * auf), Schnitt.Normal, Rand.Rechts);
+            }
+            return hoch;
         }
 
         // ---------- Ergebnis ----------
@@ -399,56 +458,73 @@ namespace Mx
             if (rennen.lauf.modus == Modus.Geist && e.geist == null) return "Beim nächsten Versuch fährt diese Runde als Geist mit";
             return wo;
         }
+        /// Sekunden seit dem Öffnen: Punkte zählen hoch, die Sterne springen nacheinander auf
+        float seitErgebnis;
         void Ergebnis()
         {
-            float B = Zeichner.B, y = 128;
-            Abdunkeln(.78f);
-            Zeichner.Text(X - 4, y, Ueberschrift(), 84, rennen.ergebnis.geschafft ? Zeichen.PAPIER : Zeichen.ROT, Schnitt.Fett);
-            Zeichner.Text(X, y + 72, Unterzeile(), 28, Zeichen.Matt);
-            Zeichen.Sterne(B - X - 3 * 84 * 1.18f + 14, y - 40, 84, wertung.sterne);
+            float B = Zeichner.B, zaehlt = Weich(Mathf.Clamp01(seitErgebnis / 1.2f));
+            seitErgebnis += takt;
+            bool gut = rennen.ergebnis.geschafft;
+            Zeichen.Flaeche(new Rect(0, 0, B, Zeichner.H), Zeichen.ERDE.Mit(.72f * auf), false);
+            Zeichen.Verlauf("links", new Rect(0, 0, B * .9f, Zeichner.H), .95f * auf);
+            Zeichen.Schrift(X - 5, 116, Ueberschrift(), 104, (gut ? Zeichen.PAPIER : Zeichen.ROT).Mit(auf), Rand.Links, true);
+            Zeichner.Text(X, 188, Unterzeile(), 28, Zeichen.PAPIER.Mit(.92f * auf), Schnitt.Halbfett, Rand.Links, true);
+            const float STERN = 92;
+            for (int i = 0; i < 3; i++)
+            {
+                float mx = B - 90 - STERN * (.5f + (2 - i) * 1.16f), an = i < wertung.sterne ? Mathf.Clamp01((seitErgebnis - .45f - i * .28f) * 6) : 0, g = STERN * (1 + .45f * an * (1 - an) * 4 * .5f);
+                Zeichen.Stern(new Rect(mx - STERN / 2, 130 - STERN / 2, STERN, STERN), Zeichen.PAPIER.Mit(.16f * auf));
+                if (an > 0) Zeichen.Stern(new Rect(mx - g / 2, 130 - g / 2, g, g), Zeichen.GELB.Mit(an * auf));
+            }
 
             // Punkte-Tabelle links
-            float breit = rangliste != null ? Mathf.Min(760, (B - 2 * X) * .54f) : 860;
-            y = 282;
+            float breit = rangliste != null ? Mathf.Min(760, (B - 2 * X) * .54f) : 860, y = 276;
             foreach (var z in wertung.zeilen)
             {
-                Zeichner.Text(X, y, z.name, 28, Zeichen.PAPIER);
-                Zeichner.Text(X + breit - 170, y, z.wert, 28, Zeichen.Matt, Schnitt.Normal, Rand.Rechts);
-                Zeichner.Text(X + breit, y, Wertung.Tausender(z.punkte), 28, Zeichen.PAPIER, Schnitt.Halbfett, Rand.Rechts);
-                Zeichner.Flaeche(new Rect(X, y + 25, breit, 1), Zeichen.PAPIER.Mit(.16f));
+                Zeichner.Text(X, y, z.name, 28, Zeichen.PAPIER.Mit(auf));
+                Zeichner.Text(X + breit - 150, y, z.wert, 26, Zeichen.Matt.Mit(auf), Schnitt.Normal, Rand.Rechts);
+                Zeichner.Text(X + breit - 24, y, Wertung.Tausender(z.punkte), 28, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett, Rand.Rechts);
+                Zeichen.Flaeche(new Rect(X, y + 25, breit - 24, 1), Zeichen.PAPIER.Mit(.18f * auf), false);
                 y += 52;
             }
-            y += 14;
-            Zeichner.Text(X, y, "Punkte", 34, Zeichen.PAPIER, Schnitt.Fett);
-            Zeichner.Text(X + breit, y, Wertung.Tausender(wertung.punkte), 44, Zeichen.GELB, Schnitt.Fett, Rand.Rechts);
-            y += 54;
-            if (rekord) { Zeichner.Text(X, y, "Neuer Rekord", 28, Zeichen.GELB, Schnitt.Fett); y += 42; }
-            if (neuOffen != null) Zeichner.Text(X, y, "Neues Event offen: " + neuOffen.name, 28, Zeichen.GELB, Schnitt.Halbfett);
+            y += 34;
+            Zeichen.Schild(new Rect(X - 24, y - 42, breit + 24, 84), Zeichen.PAPIER.Mit(.12f * auf));
+            Zeichen.Schrift(X + 6, y, "Punkte", 38, Zeichen.PAPIER.Mit(auf));
+            Zeichen.Schrift(X + breit - 24, y, Wertung.Tausender(Mathf.RoundToInt(wertung.punkte * zaehlt)), 58, Zeichen.GELB.Mit(auf), Rand.Rechts);
+            y += 82;
+            if (rekord)
+            {
+                float w = Zeichner.Breite("Neuer Rekord", 28, Schnitt.Fett) + 56;
+                Zeichen.Schild(new Rect(X - 24, y - 24, w, 48), Zeichen.GELB.Mit(auf));
+                Zeichen.Schrift(X + 4, y, "Neuer Rekord", 28, Zeichen.TINTE.Mit(auf));
+                if (neuOffen != null) Zeichner.Text(X + w + 6, y, "Neu offen: " + neuOffen.name, 26, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett);
+            }
+            else if (neuOffen != null) Zeichner.Text(X, y, "Neu offen: " + neuOffen.name, 26, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett);
 
-            if (rangliste != null) Rangliste(X + breit + 80, 262, B - X);
+            if (rangliste != null) Rangliste(X + breit + 70, 250, B - 90);
 
             // Knöpfe unten
-            float kx = X, ky = Zeichner.H - 172;
+            float kx = X - 18, ky = STARTEN;
             const float W = 330;
-            bool weiter = naechstes != null && rennen.ergebnis.geschafft;
-            if (weiter) { if (Knopf(new Rect(kx, ky, W, 74), "Nächstes Event", true)) { Starten(naechstes); return; } kx += W + 16; }
-            if (Knopf(new Rect(kx, ky, W, 74), "Noch einmal", !weiter)) { Neustart(); return; }
-            kx += W + 16;
-            if (Knopf(new Rect(kx, ky, W, 74), "Zum Menü", false)) { ZumMenue(); return; }
-            Hinweis(weiter ? "Als Nächstes: " + naechstes.name : "N startet sofort neu");
+            bool weiter = naechstes != null && gut;
+            if (weiter) { if (SchildKnopf(new Rect(kx, ky, W, 74), "Nächstes Event", true, 32, naechstes.name)) { Starten(naechstes); return; } kx += W + 14; }
+            if (SchildKnopf(new Rect(kx, ky, W, 74), "Noch einmal", !weiter, 32)) { Neustart(); return; }
+            kx += W + 14;
+            if (SchildKnopf(new Rect(kx, ky, W, 74), "Zum Menü", false, 32)) { ZumMenue(); return; }
+            Tastenzeile($"[Enter|A] wählen [{Eingabe.Name(Aktion.Neustart)}|Select] sofort neu [Esc|B] zum Menü");
         }
         void Rangliste(float x, float y, float rechts)
         {
-            for (int i = 0; i < rangliste.Count; i++, y += 72)
+            for (int i = 0; i < rangliste.Count; i++, y += 76)
             {
                 var g = rangliste[i];
                 bool ich = g.rivale == null;
-                Zeichner.Flaeche(new Rect(x, y, rechts - x, 64), ich ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.08f));
-                var c = ich ? Zeichen.TINTE : Zeichen.PAPIER;
-                Zeichner.Flaeche(new Rect(x, y, 8, 64), g.farbe);
-                Zeichner.Text(x + 50, y + 32, (i + 1).ToString(), 34, c, Schnitt.Fett, Rand.Mitte);
-                Zeichner.Text(x + 88, y + 32, g.name, 28, c, ich ? Schnitt.Fett : Schnitt.Halbfett);
-                Zeichner.Text(rechts - 20, y + 32, g.zeit, 24, c.Mit(.8f), Schnitt.Normal, Rand.Rechts);
+                Zeichen.Schild(new Rect(x, y, rechts - x, 68), (ich ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.10f)).Mit(auf));
+                var c = (ich ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf);
+                Zeichen.Schrift(x + 44, y + 34, (i + 1).ToString(), 38, c, Rand.Mitte);
+                Zeichen.Echt(new Rect(x + 76, y + 18, 8, 32), g.farbe.Mit(auf));
+                Zeichner.Text(x + 100, y + 34, g.name, 28, c, ich ? Schnitt.Fett : Schnitt.Halbfett);
+                Zeichner.Text(rechts - 26, y + 34, g.zeit, 25, c, Schnitt.Halbfett, Rand.Rechts);
             }
         }
     }

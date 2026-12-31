@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Mx
@@ -5,7 +6,22 @@ namespace Mx
     /// Verfolgerkamera, Ego-Sicht (Helmsicht) und die ruhige Fahrt um das Motorrad im Menü
     public class Kameramann
     {
+        // ---- Zum Nachstellen in Unity ----
+        /// Abstand hinter und Höhe über dem Motorrad (Meter), auf der Strecke und auf engen Trails
+        const float AB = 3.75f, AB_ENG = 3.05f, HOCH = 1.62f, HOCH_ENG = 1.42f;
+        /// In der Luft geht sie so viel weiter weg und tiefer, bei hohen Sprüngen noch einmal weiter: Von unten sieht man, wie hoch man fliegt
+        const float FLUG_WEG = .9f, FLUG_TIEF = .55f, HOCH_WEG = 1.7f;
+        /// Sichtfeld im Stand, Zuwachs bei Vollgas (34 m/s). Beim Aufziehen rückt sie etwas nach, damit das Motorrad nicht schrumpft
+        const float FELD_RUHE = 56, FELD_TEMPO = 18, NACHRUECKEN = .45f;
+        /// Masse der Kamera: so schnell folgt sie der Höhe (1/s) und so wenig schwingt sie nach. Nach einer Landung taucht sie damit kurz ein
+        const float MASSE = 8, NACHSCHWINGEN = .72f;
+        /// Kurvenlage in Grad je Bogenmaß Schräglage · mehr Nicken als so (Grad) macht der Horizont nie mit
+        const float LAGE = 5.5f, NICK_AUF = 11, NICK_AB = -17;
+        /// Mindestabstand zum Boden
+        const float BODEN = .55f;
+
         public readonly Helmsicht helm;
+        public readonly Tempobild linse;
         public bool ego;
         /// Wackeln nach Landung und Sturz, 0…1 und mehr
         public float wackel;
@@ -13,8 +29,13 @@ namespace Mx
         readonly Motorrad rad;
         readonly Strecke T;
         readonly MotorradWerte werte;
+        /// Bäume und Felsen (x, y, z, w = Halbmesser), dieselbe Liste wie Fahrwerk.baeume. Darf fehlen
+        public List<Vector4> baeume;
         bool warEgo;
-        float yaw, hoehe, menueZeit;
+        float yaw, menueZeit;
+        Traeger hoehe, nick;
+        /// flug = in der Luft, hochweg = hoch über dem Boden, liegt = Blick auf den gestürzten Fahrer (alle 0…1, weich) · gehoben = Meter höher wegen Hang oder Boden
+        float flug, hochweg, liegt, sturzZeit, rollen, kurvenblick, gehoben, feld;
 
         public Kameramann(Camera kamera, Motorrad rad, Strecke T, MotorradWerte werte, Transform wurzel)
         {
@@ -22,7 +43,8 @@ namespace Mx
             this.rad = rad;
             this.T = T;
             this.werte = werte;
-            helm = new Helmsicht(wurzel);
+            helm = new Helmsicht();
+            linse = new Tempobild(wurzel);
         }
 
         /// Hart hinter das Motorrad setzen
@@ -34,65 +56,197 @@ namespace Mx
             float F(float k) => sofort ? 1 : 1 - Mathf.Exp(-dt * k);
             float v = Mathf.Abs(l.tempo);
             float ziel = l.sturz ? yaw * Mathf.Rad2Deg : (l.yaw - l.whip) * Mathf.Rad2Deg;
-            yaw = Mathf.LerpAngle(yaw * Mathf.Rad2Deg, ziel, F(6.5f)) * Mathf.Deg2Rad;
-            hoehe = sofort ? l.ort.y : Mathf.Lerp(hoehe, l.ort.y, F(l.luft ? 7 : 11));
+            yaw = Mathf.LerpAngle(yaw * Mathf.Rad2Deg, ziel, F(6.5f + 2 * l.enge)) * Mathf.Deg2Rad;
+            sturzZeit = l.sturz ? sturzZeit + dt : 0;
+            liegt = l.sturz ? Mathf.Lerp(liegt, 1, F(4)) : 0;
+            float hoch = l.sturz ? Mathf.Lerp(l.ort.y, l.fahrer.y - .3f, liegt) : l.ort.y;
+            bool ruck = sofort || Mathf.Abs(hoch - hoehe.wert) > 6; // zurückgesetzt
+            if (ruck) hoehe.Setze(hoch); else hoehe.Folge(hoch, l.sturz ? 5 : MASSE, l.sturz ? 1 : NACHSCHWINGEN, dt);
             var vorn = new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw));
             var rauf = Vector3.up;
-            float stark = wackel * wackel * .22f;
-            var zittern = new Vector3(Mathf.PerlinNoise(Time.time * 23, 1) - .5f, Mathf.PerlinNoise(2, Time.time * 27) - .5f, 0) * stark;
+            // Im Sturz zählt nur der erste Schlag, danach bleibt das Bild ruhig
+            float stark = Einstellungen.Wackeln.Zahl * wackel * wackel * .16f * (1 - Mathf.SmoothStep(0, 1, sturzZeit / .4f));
+            var zittern = new Vector3(Mathf.PerlinNoise(Time.time * 19, 1) - .5f, Mathf.PerlinNoise(2, Time.time * 23) - .5f, 0) * stark;
 
             helm.effekte = werte.effekte;
+            helm.wackeln = Einstellungen.Wackeln.Zahl;
             helm.winkel = werte.sicht;
+            linse.Fahrt(l.sturz ? 0 : v, werte.effekte, ego && !l.sturz);
             if (ego && !l.sturz)
             {
                 helm.Zeige(rad.koerper, l, kamera, dt, sofort || !warEgo);
                 warEgo = true;
                 return;
             }
-            if (warEgo)
-            {
-                warEgo = false;
-                helm.Aus();
-                kamera.fieldOfView = 58 + v * .5f;
-            }
+            bool neu = sofort || warEgo;
+            warEgo = false;
 
-            float ab = 4.1f + v * .035f + (l.luft ? .5f : 0);
-            var fuss = new Vector3(l.ort.x, hoehe, l.ort.z);
-            if (l.sturz) fuss = Vector3.Lerp(fuss, l.fahrer, .5f);
-            var ort = fuss - vorn * ab + rauf * 1.75f;
-            float boden = T.Sicht(ort.x, ort.z) + .7f;
-            if (ort.y < boden) ort.y = boden;
-            // Steht ein Hang zwischen Kamera und Motorrad, geht sie höher
+            bool fliegt = l.luft && !l.sturz;
+            flug = Mathf.Lerp(flug, fliegt ? 1 : 0, F(fliegt ? 5 : 3.5f));
+            hochweg = Mathf.Lerp(hochweg, fliegt ? Mathf.InverseLerp(2, 9, l.ort.y - T.Sicht(l.ort.x, l.ort.z)) : 0, F(2.4f));
+            kurvenblick = Mathf.Lerp(kurvenblick, l.luft ? 0 : l.lenk * Mathf.Lerp(4, 17, l.enge), F(5));
+            rollen = Mathf.Lerp(rollen, l.luft || Einstellungen.Horizont.An ? 0 : l.kipp * LAGE, F(6));
+            v *= 1 - liegt;
+            float schnell = Mathf.SmoothStep(0, 1, v / 34) * Mathf.Min(1, werte.effekte / .6f); // Tempo-Effekte aus: Das Sichtfeld bleibt stehen
+
+            float ab = Mathf.Lerp(AB, AB_ENG, l.enge) + v * .012f - NACHRUECKEN * schnell + flug * FLUG_WEG + hochweg * HOCH_WEG + liegt * .8f;
+            float ueber = Mathf.Lerp(HOCH, HOCH_ENG, l.enge) - l.ducken * .12f - flug * FLUG_TIEF + hochweg * .25f + liegt * .3f;
+            float fern = Einstellungen.Abstand.Zahl; // Wahl des Spielers
+            ab *= fern;
+            ueber *= Mathf.Lerp(1, fern, .55f);
+            var fuss = new Vector3(l.ort.x, hoehe.wert, l.ort.z);
+            if (l.sturz)
+            {
+                fuss.x = Mathf.Lerp(fuss.x, l.fahrer.x, liegt);
+                fuss.z = Mathf.Lerp(fuss.z, l.fahrer.z, liegt);
+            }
+            WeicheAus(fuss, ref vorn, ref ab, ueber, dt, sofort);
+            var rechts = new Vector3(vorn.z, 0, -vorn.x);
+            float schlingert = Mathf.Clamp01(l.wackeln) * (1 - liegt);
+            zittern += (rechts * (Mathf.Sin(l.wackelPhase) * .012f) + rauf * ((Mathf.PerlinNoise(Time.time * 17, 4) - .5f) * .03f)) * schlingert * Einstellungen.Wackeln.Zahl;
+            var ort = fuss - vorn * ab + rauf * ueber;
+            // Boden unter der Kamera oder ein Hang zwischen ihr und dem Motorrad: höher gehen, schnell hinauf und langsam zurück
+            float noetig = Mathf.Max(0, T.Sicht(ort.x, ort.z) + BODEN - ort.y);
             for (int i = 1; i < 6; i++)
             {
                 var q = Vector3.Lerp(fuss + rauf * 1.2f, ort, i / 6f);
                 float h = T.Sicht(q.x, q.z) + .35f - q.y;
-                if (h > 0) ort.y += h * 6f / i;
+                if (h > 0) noetig = Mathf.Max(noetig, h * 6f / i);
             }
-            var blick = fuss + vorn * (2.5f + v * .12f) + rauf * 1.05f;
+            gehoben = Mathf.Lerp(gehoben, noetig, neu ? 1 : F(noetig > gehoben ? 16 : 3));
+            ort.y = Mathf.Max(ort.y + gehoben, T.Sicht(ort.x, ort.z) + .35f);
+            var voraus = Quaternion.AngleAxis(kurvenblick, rauf) * vorn; // schaut in die Kurve hinein
+            var blick = fuss + voraus * Mathf.Lerp(2.5f + v * .12f, .2f, liegt) + rauf * (Mathf.Lerp(1.12f, .5f, liegt) - l.ducken * .06f);
+            // In der Luft schaut sie dem Motorrad nach, aber der Horizont kippt nur langsam und nie weit
+            blick.y = Mathf.Lerp(blick.y, l.ort.y + 1.0f, flug * .6f);
+            var weg = blick - ort;
+            float flach = Mathf.Sqrt(weg.x * weg.x + weg.z * weg.z), neigt = Mathf.Atan2(weg.y, Mathf.Max(.1f, flach)) * Mathf.Rad2Deg;
+            if (liegt <= 0) neigt = Mathf.Clamp(neigt, NICK_AB, NICK_AUF);
+            if (neu || ruck) nick.Setze(neigt); else nick.Folge(neigt, 7, 1, dt);
             kamera.transform.position = ort + zittern;
-            var oben = Quaternion.Euler(0, 0, l.luft ? 0 : l.kipp * 10) * Vector3.up;
-            kamera.transform.rotation = Quaternion.LookRotation(blick + zittern * .5f - kamera.transform.position, oben);
-            kamera.fieldOfView = Mathf.Lerp(kamera.fieldOfView, 58 + v * .5f, F(4));
+            float seite = Mathf.Atan2(weg.x, weg.z) * Mathf.Rad2Deg;
+            kamera.transform.rotation = Quaternion.Euler(-nick.wert - zittern.y * 14, seite + zittern.x * 14, rollen);
+            float feldZiel = FELD_RUHE + FELD_TEMPO * schnell + 3 * flug + Einstellungen.Sichtfeld.Zahl;
+            feld = neu ? feldZiel : Mathf.Lerp(feld, feldZiel, F(3.5f));
+            kamera.fieldOfView = feld;
+            kamera.nearClipPlane = .12f;
+        }
+
+        // ---- Freie Sicht: Steht ein Stamm zwischen Kamera und Motorrad, schwenkt sie seitlich vorbei oder rückt davor ----
+        const float FELD = 8, DICK = 3.5f; // Kantenlänge eines Rasterfelds, dickstes Hindernis
+        static readonly float[] SCHWENK = { 0, 9, 18, 28 };
+        List<Vector4> rasterVon;
+        int rasterZahl, breit;
+        int[] erster, naechster;
+        float schwenk, schwenkZiel, naeher = 1, naeherZiel = 1, bleibt;
+
+        /// Tausende Bäume: einmal nach Feldern sortiert, neu nur, wenn die Liste sich ändert
+        void Raster()
+        {
+            if (rasterVon == baeume && rasterZahl == baeume.Count) return;
+            rasterVon = baeume;
+            rasterZahl = baeume.Count;
+            breit = Mathf.CeilToInt(T.weit / FELD) + 1;
+            erster = new int[breit * breit];
+            naechster = new int[rasterZahl];
+            System.Array.Fill(erster, -1);
+            for (int i = 0; i < rasterZahl; i++)
+            {
+                int f = Spalte(baeume[i].z - T.z0) * breit + Spalte(baeume[i].x - T.x0);
+                naechster[i] = erster[f];
+                erster[f] = i;
+            }
+        }
+        int Spalte(float a) => Mathf.Clamp(Mathf.FloorToInt(a / FELD), 0, breit - 1);
+
+        /// Wie weit man von a (Motorrad) nach c (Kamera) kommt, bevor ein Stamm im Weg steht: 1 = ganz frei
+        float Frei(Vector3 a, Vector3 c, float rand)
+        {
+            float dx = c.x - a.x, dz = c.z - a.z, lang = Mathf.Sqrt(dx * dx + dz * dz), frei = 1;
+            if (lang < .1f) return 1;
+            dx /= lang;
+            dz /= lang;
+            int x0 = Spalte(Mathf.Min(a.x, c.x) - DICK - T.x0), x1 = Spalte(Mathf.Max(a.x, c.x) + DICK - T.x0);
+            int z0 = Spalte(Mathf.Min(a.z, c.z) - DICK - T.z0), z1 = Spalte(Mathf.Max(a.z, c.z) + DICK - T.z0);
+            for (int j = z0; j <= z1; j++)
+                for (int i = x0; i <= x1; i++)
+                    for (int n = erster[j * breit + i]; n >= 0; n = naechster[n])
+                    {
+                        var b = baeume[n];
+                        float rx = b.x - a.x, rz = b.z - a.z, r = Mathf.Max(.15f, b.w - .3f) + rand; // in w steckt die Lenkerbreite
+                        float quer = rx * dz - rz * dx;
+                        if (Mathf.Abs(quer) >= r) continue;
+                        float vor = rx * dx + rz * dz - Mathf.Sqrt(r * r - quer * quer);
+                        if (vor < .4f || vor > lang + .25f) continue; // direkt neben dem Motorrad oder erst hinter der Kamera
+                        if (Mathf.Lerp(a.y, c.y, vor / lang) > b.y + 4) continue; // darüber hinweg
+                        frei = Mathf.Min(frei, (vor - .2f) / lang);
+                    }
+            return frei;
+        }
+
+        void WeicheAus(Vector3 fuss, ref Vector3 vorn, ref float ab, float ueber, float dt, bool sofort)
+        {
+            float bestes = 1, winkel = 0;
+            if (baeume != null && baeume.Count > 0)
+            {
+                Raster();
+                var a = fuss + Vector3.up * .9f;
+                bestes = -1;
+                float seite = schwenkZiel < 0 ? -1 : 1;
+                // Kleinster Schwenk mit freier Sicht, zuerst auf der Seite, auf der die Kamera schon ist
+                for (int k = 0; k < SCHWENK.Length * 2 - 1 && bestes < 1; k++)
+                {
+                    float w = SCHWENK[(k + 1) / 2] * (k % 2 == 1 ? seite : -seite);
+                    var c = fuss - Quaternion.AngleAxis(w, Vector3.up) * vorn * ab + Vector3.up * ueber;
+                    float frei = Frei(a, c, w == 0 ? .3f : .2f);
+                    if (frei > bestes + .02f) { bestes = frei; winkel = w; }
+                }
+            }
+            // Einen Moment dort bleiben, sonst pendelt sie zwischen zwei Stämmen
+            if (winkel != 0 || bestes < 1)
+            {
+                schwenkZiel = winkel;
+                naeherZiel = bestes;
+                bleibt = .35f;
+            }
+            else if ((bleibt -= dt) <= 0)
+            {
+                schwenkZiel = 0;
+                naeherZiel = 1;
+            }
+            float F(float k) => sofort ? 1 : 1 - Mathf.Exp(-dt * k);
+            schwenk = Mathf.Lerp(schwenk, schwenkZiel, F(schwenkZiel == 0 ? 2.5f : 6));
+            naeher = Mathf.Lerp(naeher, naeherZiel, F(naeherZiel < naeher ? 11 : 2.5f));
+            vorn = Quaternion.AngleAxis(schwenk, Vector3.up) * vorn;
+            ab = Mathf.Max(Mathf.Min(ab, 1.7f), ab * naeher);
         }
 
         /// Feste Ansicht neben dem Motorrad: ab = rechts, hoch, vorn (für Bilder)
         public void Fest(Lage l, Vector3 ab, float winkel)
         {
+            linse.Still();
             var q = Quaternion.Euler(0, (l.yaw - l.whip) * Mathf.Rad2Deg, 0);
             Stelle(l.ort + q * ab, l.ort + Vector3.up * .85f, winkel);
+        }
+        /// Steil auf den Boden 2 m vor dem Vorderrad, um seine Schärfe zu beurteilen
+        public void Boden(Lage l)
+        {
+            var vorn = Quaternion.Euler(0, l.yaw * Mathf.Rad2Deg, 0) * Vector3.forward; var p = l.ort + vorn * 2.75f; p.y = T.Sicht(p.x, p.z);
+            Stelle(p - vorn * 1.3f + Vector3.up * .8f, p, 60);
         }
         void Stelle(Vector3 ort, Vector3 ziel, float winkel)
         {
             ort.y = Mathf.Max(ort.y, T.Sicht(ort.x, ort.z) + .3f);
             kamera.transform.SetPositionAndRotation(ort, Quaternion.LookRotation(ziel - ort));
             kamera.fieldOfView = winkel;
+            kamera.nearClipPlane = .12f;
         }
 
         /// Menü: pendelt langsam vor dem stehenden Motorrad, das rechts im Bild steht, weil links das Menü liegt
         public void Menue(Lage l, float dt)
         {
-            if (warEgo) { warEgo = false; helm.Aus(); }
+            warEgo = false;
+            linse.Schau(4.3f);
             menueZeit += dt;
             float winkel = l.yaw * Mathf.Rad2Deg + 38 + 16 * Mathf.Sin(menueZeit * .11f);
             var weg = Quaternion.Euler(0, winkel, 0) * Vector3.forward;
@@ -100,19 +254,67 @@ namespace Mx
             var rechts = Vector3.Cross(Vector3.up, -weg).normalized;
             Stelle(ort, l.ort + Vector3.up * 1.0f - rechts * 1.15f, 44);
         }
-        /// Garage: näher und tiefer, von der Seite mit Motor und Auspuff
-        public void Garage(Lage l, float dt)
+        // ---- Werkstatt, zum Nachstellen in Unity ----
+        /// Je Ansicht: Ziel am Bike (rechts, hoch, vorn in Metern) · Winkel um das Bike (0 = von vorn, 90 = von rechts, −90 = von links) · Abstand · Höhe über dem Ziel · Sichtfeld · pendelt so weit hin und her (Grad)
+        static (Vector3 ziel, float winkel, float ab, float hoch, float feld, float pendel) Ansicht(Blick b) => b switch
         {
-            if (warEgo) { warEgo = false; helm.Aus(); }
+            Blick.Motor => (new(.05f, .56f, .05f), 80, 1.9f, .22f, 34, 7),
+            Blick.Auspuff => (new(.09f, .76f, -.60f), 116, 1.9f, .22f, 34, 7),
+            Blick.Kette => (new(-.06f, .40f, -.62f), -108, 1.8f, .22f, 34, 7),
+            Blick.Fahrwerk => (new(0, .66f, .50f), 46, 2.4f, .12f, 34, 8),
+            Blick.Reifen => (new(0, .36f, .58f), 48, 2.3f, .16f, 34, 8),
+            Blick.Bremse => (new(-.06f, .36f, .72f), -80, 1.5f, .14f, 34, 6),
+            Blick.Lenker => (new(0, 1.10f, .24f), 158, 1.5f, .42f, 36, 8),
+            Blick.Schutz => (new(0, .78f, .34f), 34, 3.1f, .15f, 36, 8),
+            Blick.Fahrer => (new(0, .92f, .02f), 48, 5.0f, .20f, 38, 0),
+            _ => (new(0, .62f, .08f), 66, 4.6f, .38f, 38, 20),
+        };
+        /// So schnell fährt sie zur nächsten Stelle (1/s) · beim Outfit dreht sie so schnell um den Fahrer (Grad/s), nach dem Drehen von Hand wartet sie kurz
+        const float ZUR_STELLE = 3.6f, UMLAUF = 13, WARTET = 2.5f;
+        /// Hintergrund wird ab so viel Metern hinter dem Bike weich und ist nach so vielen ganz unscharf
+        const float SCHARF = 1.1f, WEICH = 11;
+        Blick garageBlick;
+        Vector3 gZiel;
+        float gWinkel, gAb, gHoch, gFeld, gDreh, gRuhe;
+
+        /// mitte und breite = wo neben der Tafel Platz ist (Anteil der Bildbreite) · ziehen = von Hand gedreht in Grad
+        public void Garage(Lage l, Blick blick, float ziehen, float mitte, float breite, float dt, bool neu)
+        {
+            warEgo = false;
             menueZeit += dt;
-            float winkel = l.yaw * Mathf.Rad2Deg + 66 + 24 * Mathf.Sin(menueZeit * .22f);
-            var weg = Quaternion.Euler(0, winkel, 0) * Vector3.forward;
+            if (neu || blick != garageBlick)
+            {
+                // Was von Hand gedreht war, geht in den Weg zur neuen Stelle über. Nie mehr als eine halbe Drehung
+                gWinkel = Mathf.DeltaAngle(0, gWinkel + gDreh);
+                gDreh = 0;
+                gRuhe = 0;
+                garageBlick = blick;
+            }
+            var (ziel, winkel, ab, hoch, feld, pendel) = Ansicht(blick);
+            gRuhe -= dt;
+            if (Mathf.Abs(ziehen) > .001f) { gDreh += ziehen; gRuhe = WARTET; }
+            else if (blick == Blick.Fahrer && gRuhe <= 0) gDreh += UMLAUF * dt;
+            // Schmaler Platz: weiter weg, sonst ragt das Bike hinter die Tafel
+            ab *= Mathf.Clamp(.45f / Mathf.Max(.1f, breite), 1, 1.6f);
+            float k = neu ? 1 : 1 - Mathf.Exp(-dt * ZUR_STELLE);
+            gZiel = Vector3.Lerp(gZiel, ziel, k);
+            gWinkel = Mathf.Lerp(gWinkel, winkel, k);
+            gAb = Mathf.Lerp(gAb, ab, k);
+            gHoch = Mathf.Lerp(gHoch, hoch, k);
+            gFeld = Mathf.Lerp(gFeld, feld, k);
+            float rund = l.yaw * Mathf.Rad2Deg + gWinkel + gDreh + pendel * Mathf.Sin(menueZeit * .3f);
+            var weg = Quaternion.Euler(0, rund, 0) * Vector3.forward;
+            var mittig = l.ort + Quaternion.Euler(-l.neig * Mathf.Rad2Deg, l.yaw * Mathf.Rad2Deg, l.kipp * Mathf.Rad2Deg) * gZiel;
             var rechts = Vector3.Cross(Vector3.up, -weg).normalized;
-            Stelle(l.ort + weg * 3.5f + Vector3.up * .95f, l.ort + Vector3.up * .62f - rechts * .88f, 42);
+            // Neben die Tafel rücken: Kamera und Ziel gemeinsam, so bleibt das Bike unverzerrt
+            var schieb = rechts * ((2 * mitte - 1) * Mathf.Tan(gFeld * .5f * Mathf.Deg2Rad) * kamera.aspect * gAb);
+            linse.Schau(gAb - 2.2f + SCHARF, WEICH);
+            Stelle(mittig + weg * gAb + Vector3.up * gHoch - schieb, mittig - schieb, gFeld);
         }
         /// Sturmfront am Start: erst der Blick zurück auf die Wand, dann hinter das Motorrad. t = 0 … 1
         public void BlickZurueck(Lage l, float t)
         {
+            linse.Still();
             float weich = Mathf.SmoothStep(0, 1, t);
             var vorn = new Vector3(Mathf.Sin(l.yaw), 0, Mathf.Cos(l.yaw));
             var seite = new Vector3(vorn.z, 0, -vorn.x);

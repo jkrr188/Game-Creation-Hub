@@ -5,26 +5,44 @@ using UnityEngine;
 /// Verlauf der Waldheide. Steht für sich, damit eine Änderung hier nur diese Szene neu baut (spiel.json, „szenen“)
 public partial class Streckenplan
 {
-    /// Rampen sind lang und flach, weil man sie mit 90 bis 125 km/h trifft: steiler hieße nur höher und länger in der Luft
+    /// Schmale Naturstrecke am Hang: Jede Kurve ist anders, zwischen zwei gleichen Aufgaben liegt immer etwas Neues.
+    /// Zum Merken: der Step-up auf die Kuppe mit der hängenden Kurve danach, der Vollgas-Sprung ins Tal, die flache Haarnadel vor dem Waschbrett, das Sandloch, die Klippe.
+    /// 'R' dreht gegen den Uhrzeiger, 'L' mit (von oben). Die Winkel sind so gesucht, dass sich die Runde fast von selbst schließt; den Rest verteilt Strecke.Schliessen auf die Geraden.
+    /// Bewuchs.Lager und die Fotos brauchen „Zielsprung“, „Whip-Table“, „Waldsprung“, „Holeshot“, „Rhythmus 2“
     static Streckenplan Heide() => new()
     {
-        achsen = true,
+        frei = true, breite = 3.9f, auslauf = 15,
         teile = new[]
         {
-            G(Tor(), S("Holeshot", 54, 15, 2, voll: true)),
-            K('R', 90, 27),
-            G(S("Bergsprung", 40, 13, 1.9f, 3.2f, true), S("Klippe", 38, 13, 2, 2.6f, true)),
-            K('R', 172, 23),
-            G(new Hindernis { art = "wellen", name = "Waschbrett", anlauf = 22, n = 9, welle = 3.2f, h = .5f }, S("Whip-Table", 30, 12, 2.4f, voll: true)),
-            K('L', 164, 25),
-            G(S("Rhythmus 1", 30, 10, 1.4f, 2, true), S("Rhythmus 2", 24, 10, 1.2f, 2, true), S("Rhythmus 3", 24, 10, 1.2f, 2, true)),
-            K('R', 82, 34),
-            G(S("Waldsprung", 30, 11, 1.7f, 2.2f, true), S("Talsprung", 26, 11, 1.4f, 2.2f)),
-            K('R', 90, 27),
-            G(S("Vollgas-Sprung", 66, 16, 2.8f, 3, true)),
-            K('R', 30, 56), Frei(10), K('L', 60, 56), Frei(10), K('R', 30, 56),
-            Frei(52), K('R', 90, 28),
-            G(S("Weitsprung", 28, 14, 2f, 2.7f), S("Zielsprung", 25, 13, 1.8f, 2.4f, true)),
+            // 1. Aus dem Gatter in den Trichter, breite erste Kurve
+            G(Tor(), S("Holeshot", 42, 11, 1.3f, 1.8f, true)).Breit(5.6f),
+            K('R', 113, 19).Breit(5f).Wall(1.15f),
+            // 2. Den Hang hinauf, oben hängt die Kurve nach außen, dann mit Vollgas wieder hinunter
+            G(S("Bergsprung", 14, 11, 1.7f, 2.9f, true)).Hoch(6).Breit(4.4f),
+            K('L', 40, 21).Haengt(),
+            G(S("Vollgas-Sprung", 18, 14, 2.4f, 2.9f, true)).Hoch(-6).Breit(4.5f).Aus(20),
+            K('R', 183, 12.5f).Wall(1.2f).Breit(4.6f),
+            // 3. Rhythmus: Double, Triple, Table. Danach die flache Haarnadel in der Rille
+            G(S("Rhythmus 1", 22, 7, 1f, 1.3f), Triple("Rhythmus 2", 8, 7, 1.1f, 1.5f), S("Rhythmus 3", 8, 7, .9f, 1.3f, true)),
+            K('L', 123, 9).Flach(),
+            G(Whoops("Waschbrett", 9, 10)),
+            K('L', 77, 26),
+            // 4. Table für die Whips, breit genug zum Überholen
+            G(S("Whip-Table", 16, 12, 2.4f, voll: true)).Hoch(2).Breit(4.6f).Aus(24),
+            K('R', 145, 14).Wall(1.1f).Breit(4.3f),
+            // 5. Durch den Wald: hängende Kurve, tiefer Sand, Kante nach unten
+            G(S("Waldsprung", 12, 9, 1.3f, 1.8f)).Hoch(3),
+            K('R', 82, 24).Haengt(),
+            G(Sand("Sandloch", 6, 34)).Hoch(-2),
+            K('L', 150, 12).Wall(),
+            G(S("Klippe", 24, 9, 1.3f, 2.2f, true)).Hoch(-4),
+            K('R', 120, 14),
+            G(Wellen("Waldrollen", 8, 5, 8.5f, .75f)),
+            K('R', 38, 18).Flach(),
+            G(S("Weitsprung", 14, 11, 1.6f, 2.1f, true)).Hoch(1),
+            K('R', 69, 16).Wall(1.2f).Breit(4.5f),
+            G(S("Zielsprung", 16, 12, 1.6f, 2.2f, true)).Breit(4.6f),
+            Frei(30).Breit(5.6f),
         },
         rollen = new() { ["erster"] = "Holeshot", ["tisch"] = "Whip-Table", ["klippe"] = "Klippe", ["gross"] = "Vollgas-Sprung", ["wald"] = "Waldsprung", ["weit"] = "Weitsprung", ["ziel"] = "Zielsprung", ["wellen"] = "Waschbrett" },
     };

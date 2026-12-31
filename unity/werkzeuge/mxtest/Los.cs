@@ -6,32 +6,113 @@ using Mx;
 using UnityEngine;
 
 /// Prüft die Karriere von Motocross: Wertung, Sterne, Freischaltung, Spielstand und alle Modi mit fahrenden Bots
-static class Los
+static partial class Los
 {
-    static int fehler;
+    static int fehler, pruefungen;
     static void Pruef(bool ok, string text)
     {
         Console.WriteLine((ok ? "ok      " : "FEHLER  ") + text);
+        pruefungen++;
         if (!ok) fehler++;
     }
 
+    /// Alle Prüfungen am Stück, in dieser Reihenfolge. sek = etwa so lange dauert es, danach verteilt „teil“. Jedes Stück muss für sich allein laufen
+    static IEnumerable<(string name, float sek, Action tu)> Stuecke()
+    {
+        yield return ("Tabelle", .1f, Tabelle);
+        yield return ("Freischaltung", .1f, Freischaltung);
+        yield return ("Tuning", .1f, Werkstatt);
+        yield return ("Texte", .1f, Texte);
+        foreach (var info in Strecken.Alle) yield return ("Bahn " + info.id, 1, () => { var T = Bahn(info.id); Zeiten(T); BahnFrei(T); Fotos(T); });
+        foreach (string id in Strecken.Alle.Select(i => i.id).Append("freeride").Distinct()) yield return ("Boden " + id, 8, () => BodenDicht(new Strecke(id)));
+        yield return ("Bahn freeride", 7.5f, () => { var T = new Strecke("freeride"); BahnFrei(T); Fotos(T); });
+        yield return ("Park-Events", 9, () => Parktest.Alles(Pruef));
+        yield return ("Rennmodus", 1, () => Rennmodus(Bahn("heide")));
+        yield return ("Ko", .4f, () => Ko(Bahn("heide")));
+        yield return ("Sturm", .4f, () => Sturm(Bahn("heide")));
+        yield return ("Geistfahrt", .4f, () => GeistFahrt(Bahn("heide")));
+        foreach (var l in Spass.Laeufe) yield return ("Spass " + l.id, 1.3f, () => Spass.Pruefe(Pruef, l));
+        foreach (var a in Ablaeufe.Liste) yield return (a.name, a.sek, () => Ablaeufe.Einer(Pruef, a.name, a.tu));
+    }
+    static readonly Dictionary<string, Strecke> bahnen = new();
+    static Strecke Bahn(string id) => bahnen.TryGetValue(id, out var T) ? T : bahnen[id] = new Strecke(id);
+
+    /// Das längste Stück zuerst, jedes in den bisher kürzesten Teil: So liegt jedes in genau einem Teil. nr von 1 bis von
+    static List<(string name, float sek, Action tu)> Teil(List<(string name, float sek, Action tu)> alle, int nr, int von)
+    {
+        var last = new float[von];
+        var wo = new int[alle.Count];
+        foreach (int i in Enumerable.Range(0, alle.Count).OrderByDescending(i => alle[i].sek).ThenBy(i => i)) { wo[i] = Array.IndexOf(last, last.Min()); last[wo[i]] += alle[i].sek; }
+        return alle.Where((_, i) => wo[i] == nr - 1).ToList();
+    }
+
+    /// Ohne Angabe alles · „liste“ = Namen der Stücke · „teil 2/4“ · Name eines Stücks, z. B. „Schalter“ · „spass …“ misst nur · „bilder <ordner> [1280x720 | werkstatt]“ = alle Seiten für malen.py
     static int Main(string[] a)
     {
+        if (a.Length > 1 && a[0] == "bilder") { Ablaeufe.Zeichnungen(a[1], a.Length > 2 ? a[2] : ""); return 0; }
         if (a.Length > 0 && a[0] == "spass") { Spass.Messen(a); return 0; }
-        Tabelle();
-        Freischaltung();
-        Texte();
-        var heide = new Strecke("heide");
-        foreach (var info in Strecken.Alle) Zeiten(info.id == "heide" ? heide : new Strecke(info.id));
-        Rennmodus(heide);
-        Ko(heide);
-        Sturm(heide);
-        GeistFahrt(heide);
-        Spass.Pruefe(Pruef);
-        Strecken.Aktiv = "heide";
-        Ablaeufe.Alle(Pruef);
+        var alle = Stuecke().ToList();
+        if (a.Length > 0 && a[0] == "liste") { foreach (var s in alle) Console.WriteLine(s.name); return 0; }
+        if (a.Length > 0 && a[0] == "teil")
+        {
+            var t = a.Length > 1 ? a[1].Split('/') : new string[0];
+            if (t.Length != 2 || !int.TryParse(t[0], out int nr) || !int.TryParse(t[1], out int von) || nr < 1 || nr > von) { Console.WriteLine("FEHLER  So geht es: teil 1/4"); return 1; }
+            alle = Teil(alle, nr, von);
+        }
+        else if (a.Length > 0)
+        {
+            alle = alle.Where(s => s.name == a[0]).ToList();
+            if (alle.Count == 0) { Console.WriteLine($"FEHLER  Kein Stück heißt „{a[0]}“, alle Namen: -- liste"); return 1; }
+        }
+        foreach (var (name, _, tu) in alle)
+        {
+            Strecken.Aktiv = "heide";
+            var uhr = System.Diagnostics.Stopwatch.StartNew();
+            try { tu(); }
+            catch (Exception e) { Pruef(false, $"{name}: {e}"); }
+            Console.WriteLine($"        [{name}: {uhr.Elapsed.TotalSeconds:0.0} s]");
+        }
+        Console.WriteLine($"{pruefungen} Prüfungen in {alle.Count} Stücken");
         Console.WriteLine(fehler == 0 ? "ALLES GRÜN" : $"{fehler} FEHLER");
         return fehler == 0 ? 0 : 1;
+    }
+
+    // ---------- Kulisse ----------
+    /// Kein Bagger, keine Halde, kein Zelt und kein Baum darf in die Fahrbahn ragen
+    static void BahnFrei(Strecke T)
+    {
+        const float KULISSE = 3, SONST = .3f; // so viele Meter müssen zwischen Ding und Fahrbahnrand bleiben
+        Strecken.Aktiv = T.id;
+        var plan = new Bewuchs(T);
+        var eng = plan.stuecke.Select(s => (was: $"{s.was} {s.nr}", frei: Kulissenplan.NebenDerBahn(T, s), s.ort.x, s.ort.z)).Where(s => s.frei < KULISSE)
+            .Concat(plan.Hindernisse().Select(h => (was: "Hindernis", frei: Kulissenplan.Freiraum(T, h.x, h.z, h.w), h.x, h.z)).Where(h => h.frei < SONST)).ToList();
+        string wo = string.Join(", ", eng.Take(5).Select(e => $"{e.was} {e.frei:0.0} m bei {e.x:0}/{e.z:0}, Meter {T.pts[Mathf.Max(0, T.nah[T.Zelle(e.x, e.z)])].s:0}"));
+        Pruef(eng.Count == 0, $"{T.id}: Fahrbahn frei von Kulisse und Bäumen ({plan.stuecke.Count} Stücke){(eng.Count > 0 ? ": " + wo : "")}");
+        if (T.id == "grube") Pruef(plan.stuecke.Any(s => s.was == Kulissenplan.Ding.Brecher), "grube: Die Brecheranlage findet einen Platz");
+        if (T.vorlage.kern is Grubenkern g)
+        {
+            float senke = g.mulden.Min(m => Kulissenplan.Freiraum(T, m.x, m.y, m.w));
+            Pruef(g.mulden.Length >= 5 && senke > 8, $"grube: {g.mulden.Length} Schlammsenken, die nächste {senke:0.0} m neben der Bahn");
+        }
+    }
+
+    /// Keine Kamera der Prüfbilder steckt im Baum, und wer etwas aus der Ferne zeigt (Überblick, Hütte, Brecher), sieht es auch
+    static void Fotos(Strecke T)
+    {
+        Strecken.Aktiv = T.id;
+        var plan = Bewuchs.Von(T);
+        var schlecht = new List<string>();
+        int zahl = 0;
+        void P(string titel, Vector3 von, Vector3 auf, float winkel)
+        {
+            zahl++;
+            if (Sichtfeld.Steckt(T, plan.alle, von)) { schlecht.Add($"{titel} steckt im Bewuchs bei {von.x:0}/{von.z:0}"); return; }
+            float zu = Sichtfeld.Verdeckt(T, plan.alle, von, auf);
+            if (titel is "Gipfel" or "Quarterpipe-Mulde") return; // sie schauen über eine Kuppe, das Ziel selbst liegt dahinter
+            if (zu > Sichtfeld.ERLAUBT) schlecht.Add($"{titel} zu {zu * 100:0} % verdeckt");
+        }
+        if (T.frei) MotocrossFotos.Park(T, P, _ => { }); else MotocrossFotos.Rennen(T, plan, P);
+        Pruef(schlecht.Count == 0 && zahl > 7, $"{T.id}: {zahl} Fotopunkte mit freier Sicht{(schlecht.Count > 0 ? ": " + string.Join(", ", schlecht) : "")}");
     }
 
     // ---------- Reine Regeln ----------
@@ -82,6 +163,44 @@ static class Los
         s.stufe = 2;
         var t = Spielstand.Lies(s.AlsText());
         Pruef(t.AlsText() == s.AlsText() && t.Punkte == s.Punkte && t.stufe == 2, "Spielstand überlebt Speichern und Laden: " + s.AlsText());
+
+        // Werkstatt: je Bike ein Aufbau, das Outfit und womit eine Bestzeit gefahren wurde
+        string vorDerWerkstatt = s.AlsText();
+        Pruef(!vorDerWerkstatt.Contains("aufbau:") && s.AufbauVon(Bikes.Finde("furie")).Serie, "Ohne Umbau steht nichts vom Aufbau im Spielstand, jedes Bike ist Serie");
+        s.AufbauVon(Bikes.Finde("furie")).Nimm(Tuning.FindePaket("tempo"));
+        s.AufbauVon(Bikes.Standard).Setze(Tuning.Finde(Steck.Reifen, "sand"));
+        s.AufbauVon(Bikes.Finde("volt")).Setze(Tuning.Finde(Steck.Auspuff, "titan"));
+        s.outfit = "wueste";
+        s.MerkeBest("heide", s.AufbauVon(Bikes.Finde("furie")));
+        s.AufbauVon(Bikes.Finde("furie")).Setze(Tuning.Finde(Steck.Lenker, "hoch"));
+        t = Spielstand.Lies(s.AlsText());
+        Pruef(t.AlsText() == s.AlsText() && t.outfit == "wueste" && t.AufbauVon(Bikes.Finde("furie")).Hol(Steck.Lenker).id == "hoch" && t.AufbauVon(Bikes.Standard).Hol(Steck.Reifen).id == "sand" && t.Punkte == s.Punkte, "Aufbau je Bike und Outfit überleben Speichern und Laden");
+        Pruef(t.BestMit("heide")?.Paket()?.id == "tempo" && t.BestMit("wald") == null, "Zur Bestzeit gehört der Aufbau von damals, nicht der von jetzt");
+        Pruef(t.AufbauVon(Bikes.Finde("volt")).Serie && Tuning.Fuer(Steck.Auspuff, Bikes.Finde("volt")).Length == 1, "Volt E nimmt keinen Auspuff");
+        Pruef(Spielstand.Lies(vorDerWerkstatt).AufbauVon(Bikes.Finde("furie")).Serie && Spielstand.Lies(vorDerWerkstatt).Punkte == s.Punkte, "Alter Spielstand ohne Werkstatt lädt weiter, alles Serie");
+        // So liest eine ältere Fassung: Sie kennt nur Felder mit vier und fünf Teilen
+        Pruef(s.AlsText().Split(';').Skip(2).Where(f => f.StartsWith("aufbau") || f.StartsWith("mit:") || f.StartsWith("outfit")).All(f => f.Split(':').Length < 4), "Ältere Fassungen überlesen die neuen Felder");
+        foreach (string kaputt in new[] { "aufbau:", "aufbau:quatsch,serie", "aufbau:furie", "aufbau:furie,gibtsnicht,,,,,,,,,,", "mit:heide:", "outfit:a,b", "mit::furie,serie" })
+        {
+            var k = Spielstand.Lies(vorDerWerkstatt + ";" + kaputt);
+            Pruef(k.Punkte == s.Punkte && k.AufbauVon(Bikes.Finde("furie")).Serie && k.outfit == "", $"Kaputtes Werkstatt-Feld „{kaputt}“ stört nicht");
+        }
+    }
+
+    static void Werkstatt()
+    {
+        foreach (var p in Enum.GetValues(typeof(Steck)).Cast<Steck>()) Pruef(Tuning.Fuer(p, Bikes.Standard) is { Length: >= 2 } f && f[0].Serie && f.Select(x => x.id).Distinct().Count() == f.Length, $"{Tuning.STECK[(int)p]}: Serie vorn, {Tuning.Fuer(p, Bikes.Standard).Length} Teile");
+        foreach (var x in Tuning.Alle.Where(x => !x.Serie)) if (x.plus == "" || x.minus == "" || x.text == "") Pruef(false, $"{x.steck} {x.id}: Vorteil oder Preis fehlt");
+        Pruef(string.Join(",", Tuning.Pakete.Select(p => p.id)) == "serie,tempo,wendig,enduro,strecke,freeride" && Tuning.Pakete.All(p => p.teile.Select((id, i) => Tuning.Finde((Steck)i, id).id == id).All(x => x)), "Pakete: jedes Teil gibt es");
+        // Serie muss Zahl für Zahl das alte Bike sein
+        foreach (var bike in Bikes.Alle)
+        {
+            MotorradWerte von = new(), alt = new(), neu = new(); bike.Fuelle(von, alt); new Aufbau(bike.id).Fuelle(von, neu);
+            string Zahlen(MotorradWerte w) => string.Join("|", typeof(MotorradWerte).GetFields().Where(f => !f.IsStatic).Select(f => f.GetValue(w) is float[] a ? string.Join(",", a) : $"{f.GetValue(w)}"));
+            bool gleich = Zahlen(alt) == Zahlen(neu); var um = new Aufbau(bike.id); um.Nimm(Tuning.FindePaket("tempo")); um.Fuelle(von, neu); um.Nimm(null); um.Fuelle(von, neu);
+            Pruef(gleich && Zahlen(alt) == Zahlen(neu) && um.Paket()?.id == "serie", $"{bike.name}: Aufbau Serie = Bike ab Werk, auch nach einem Umbau zurück");
+            foreach (var p in Tuning.Pakete) { um.Nimm(p); if (um.Paket()?.id != p.id || um.Balken().Length != 5 || um.Balken().Any(v => !(v is >= 0 and <= 1))) Pruef(false, $"{bike.name} {p.id}: Paket oder Balken stimmt nicht"); }
+        }
     }
 
     static void Texte()
@@ -154,11 +273,11 @@ static class Los
             var liste = p.r.Rangliste();
             Pruef(liste.Count == 5 && liste.FindIndex(x => x.rivale == null) == e.platz - 1, "  Rangliste: " + string.Join(" · ", liste.Select(x => $"{x.name} {x.zeit}")));
         }
-        var langsam = new Probe(T, Kampagne.Finde("gipfel"), 1) { steht = t => t > 10 && t < 40 };
+        var langsam = new Probe(T, Kampagne.Finde("gipfel"), 1) { steht = t => t > 10 && t < 55 }; // Der Ausgleich bremst ein Feld, das weit vorn liegt, um bis zu 11 %: Nach 30 s Stehen holt der saubere Bot noch einen ein
         float grösster = 0;
-        langsam.extra = (_, t) => { if (t > 60 && langsam.r.Nachbar(true) is { } v) grösster = Mathf.Max(grösster, v.sek); };
+        langsam.extra = (_, t) => { if (t > 75 && langsam.r.Nachbar(true) is { } v) grösster = Mathf.Max(grösster, v.sek); };
         langsam.Fahre(420);
-        Pruef(langsam.r.ergebnis is { geschafft: true, platz: 5 } && grösster > 5 && grösster < 60, $"30 s gestanden: Letzter, Rückstand bis {grösster:0.0} s");
+        Pruef(langsam.r.ergebnis is { geschafft: true, platz: 5 } && grösster > 5 && grösster < 60, $"45 s gestanden: Platz {langsam.r.ergebnis?.platz} von 5, Rückstand bis {grösster:0.0} s");
         langsam.b.Neustart();
         langsam.feld.Neustart();
         langsam.r.Neustart();
@@ -210,13 +329,18 @@ static class Los
     static void GeistFahrt(Strecke T)
     {
         var l = Kampagne.Finde("geist");
-        string datei = Path.Combine(Path.GetTempPath(), "mxtest-geist", "g.bin");
+        string datei = Path.Combine(Path.GetTempPath(), $"mxtest-geist-{System.Environment.ProcessId}", "g.bin");
         if (File.Exists(datei)) File.Delete(datei);
         var a = new Probe(T, l, 1, Geist.Lade(datei, T.L), true);
         a.Fahre(200);
         Pruef(a.r.ergebnis is { geschafft: true, geist: null } && a.r.GeistNeu, $"Geist: erste Fahrt {a.r.ergebnis?.zeit:0.00} s, {a.r.neuerGeist.Zahl} Lagen");
+        a.r.neuerGeist.aufbau = "furie,drehzahl";
         a.r.neuerGeist.Speichere(datei, T.L);
         var g = Geist.Lade(datei, T.L);
+        Pruef(g.aufbau == "furie,drehzahl", "Der Geist weiß noch, womit er gefahren ist");
+        byte[] ganz = File.ReadAllBytes(datei); File.WriteAllBytes(datei, ganz.Take(ganz.Length - 1 - g.aufbau.Length).ToArray());
+        Pruef(Geist.Lade(datei, T.L) is { Da: true, aufbau: "" } alt && alt.Zahl == g.Zahl, "Alte Geist-Datei ohne Aufbau lädt weiter");
+        File.WriteAllBytes(datei, ganz);
         Pruef(g.Da && g.zeit == a.r.neuerGeist.zeit && g.Zahl == a.r.neuerGeist.Zahl, $"Geist gespeichert und geladen ({new FileInfo(datei).Length / 1024} KB)");
         Pruef(!Geist.Lade(datei, T.L + 5).Da, "Geist einer umgebauten Strecke wird verworfen");
         float weitest = 0, letzter = 0;
@@ -235,5 +359,6 @@ static class Los
         Pruef(c.r.GeistNeu == e.geist < 0, "Nur die schnellere Fahrt wird der neue Geist");
         File.WriteAllBytes(datei, new byte[] { 1, 0, 0, 0, 27 });
         Pruef(!Geist.Lade(datei, T.L).Da, "Abgeschnittene Geist-Datei stört nicht");
+        Directory.Delete(Path.GetDirectoryName(datei), true);
     }
 }

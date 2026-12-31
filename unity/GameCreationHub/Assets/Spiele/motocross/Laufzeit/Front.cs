@@ -20,7 +20,7 @@ namespace Mx
         public void Schritt(float prog, bool sturz)
         {
             float zug = Mathf.Clamp((prog - s - VORSPRUNG) * .25f, -4, 10);
-            s += (tempo + zug) * (sturz ? .7f : 1) * Fahrwerk.DT;
+            s += (tempo + zug) * (sturz ? .8f : 1) * Fahrwerk.DT;
             abstand = prog - s;
             knapp = Mathf.Min(knapp, abstand);
         }

@@ -41,20 +41,19 @@ static class Spass
         return (T, new Bewuchs(T).Hindernisse().ToList());
     }
 
+    public static IEnumerable<Lauf> Laeufe => Kampagne.Alle.Where(l => l.modus != Modus.Geist);
     /// Grobe Grenzen für mxtest: Rookie darf nicht unschaffbar werden, Profi nicht geschenkt
-    public static void Pruefe(Action<bool, string> pruef)
+    public static void Pruefe(Action<bool, string> pruef, Lauf l)
     {
-        foreach (var l in Kampagne.Alle.Where(l => l.modus != Modus.Geist))
-        {
-            var (T, baeume) = Ort(l);
-            var rookie = Enumerable.Range(1, 4).Select(s => Fahre(l, 0, ANFAENGER, s, T, baeume)).ToList();
-            string wie = string.Join(" ", rookie.Select(e => e == null ? "–" : (e.geschafft ? "ja" : "nein") + (l.modus == Modus.Rennen ? "/P" + e.platz : "")));
-            bool gut = rookie.All(e => e != null) && rookie.Any(e => e.geschafft && (l.modus != Modus.Rennen || e.platz == 1));
-            pruef(gut, $"{l.name}: Ein Anfänger mit Tastatur kann auf Rookie gewinnen ({wie})");
-            if (l.modus != Modus.Rennen) continue;
-            var profi = Enumerable.Range(1, 3).Select(s => Fahre(l, 2, GEUEBT, s, T, baeume)).ToList();
-            pruef(profi.All(e => e != null) && profi.Any(e => e.platz > 1), $"{l.name}: Profi ist für Geübte nicht geschenkt ({string.Join(" ", profi.Select(e => "P" + e?.platz))})");
-        }
+        var (T, baeume) = Ort(l);
+        var rookie = Enumerable.Range(1, 4).Select(s => Fahre(l, 0, ANFAENGER, s, T, baeume)).ToList();
+        string wie = string.Join(" ", rookie.Select(e => e == null ? "–" : (e.geschafft ? "ja" : "nein") + (l.modus == Modus.Rennen ? "/P" + e.platz : "")));
+        bool gut = rookie.All(e => e != null) && rookie.Any(e => e.geschafft && (l.modus != Modus.Rennen || e.platz == 1));
+        if (l.modus == Modus.KO) gut = gut && rookie.Count(e => e.geschafft) >= 3; // ausgeschieden ist ausgeschieden: Das darf auf Rookie nicht die Regel sein
+        pruef(gut, $"{l.name}: Ein Anfänger mit Tastatur kann auf Rookie gewinnen ({wie})");
+        if (l.modus != Modus.Rennen) return;
+        var profi = Enumerable.Range(1, 3).Select(s => Fahre(l, 2, GEUEBT, s, T, baeume)).ToList();
+        pruef(profi.All(e => e != null) && profi.Any(e => e.platz > 1), $"{l.name}: Profi ist für Geübte nicht geschenkt ({string.Join(" ", profi.Select(e => "P" + e?.platz))})");
     }
 
     public static void Messen(string[] a)

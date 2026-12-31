@@ -8,31 +8,30 @@ using UnityEngine.InputSystem;
 using static Buehne;
 
 /// Ganze Abläufe mit dem echten Motocross.cs, bedient über Tasten und Maus wie von einem Spieler. Unity stellt Buehne.cs nach
-static class Ablaeufe
+static partial class Ablaeufe
 {
     static Action<bool, string> Pruef;
 
-    public static void Alle(Action<bool, string> pruef)
+    /// Jeder Ablauf fängt bei null an und braucht keinen anderen vorher. sek = etwa so lange dauert er
+    public static readonly (string name, float sek, Action tu)[] Liste =
+    {
+        ("Erster Start", .6f, ErsterStart), ("Alle Events", 12.5f, AlleEvents), ("Pause und Fokus", 1.1f, Pausen), ("Neustart", 6, Neustarts), ("Zurücksetzen", 13, Reset), ("Niederlagen", 4.6f, Niederlagen),
+        ("Geist", 3.5f, GeistRunden), ("Spielstand", 1.8f, Spielstaende), ("Fehlende Strecke", 1.9f, Fehlt), ("Schalter", 15, Schalter), ("Regler", .7f, ReglerFenster), ("Programm-Probe", 8.3f, ProgrammProbe), ("Hub-Prüfung", .9f, HubLauf), ("Werkstatt", 18, Werkstatt), ("Mausklick", .1f, Mausklick), ("Rundgang", 45, Rundgang), ("Einstellungen", 5, JedeEinstellung),
+    };
+
+    public static void Einer(Action<bool, string> pruef, string name, Action tu)
     {
         Pruef = pruef;
-        string ordner = Path.Combine(Path.GetTempPath(), "mxtest-spieler");
+        string ordner = Path.Combine(Path.GetTempPath(), $"mxtest-spieler-{System.Environment.ProcessId}");
         Application.persistentDataPath = ordner;
         Application.temporaryCachePath = Path.Combine(ordner, "probe");
-        foreach (var (name, tu) in new (string, Action)[]
-        {
-            ("Erster Start", ErsterStart), ("Alle Events", AlleEvents), ("Pause und Fokus", Pausen), ("Neustart", Neustarts), ("Zurücksetzen", Reset), ("Niederlagen", Niederlagen),
-            ("Geist", GeistRunden), ("Spielstand", Spielstaende), ("Fehlende Strecke", Fehlt), ("Schalter", Schalter), ("Regler", ReglerFenster), ("Programm-Probe", ProgrammProbe), ("Hub-Prüfung", HubLauf),
-        })
-        {
-            PlayerPrefs.alle.Clear();
-            fehlt.Clear();
-            if (Directory.Exists(ordner)) Directory.Delete(ordner, true);
-            Directory.CreateDirectory(ordner);
-            var uhr = System.Diagnostics.Stopwatch.StartNew();
-            try { tu(); }
-            catch (Exception e) { Pruef(false, $"{name}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault(z => z.Contains("Motocross") || z.Contains("Mx."))?.Trim()}"); }
-            if (uhr.Elapsed.TotalSeconds > 20) Console.WriteLine($"        ({name}: {uhr.Elapsed.TotalSeconds:0} s)");
-        }
+        PlayerPrefs.alle.Clear();
+        fehlt.Clear();
+        if (Directory.Exists(ordner)) Directory.Delete(ordner, true);
+        Directory.CreateDirectory(ordner);
+        try { tu(); }
+        catch (Exception e) { Pruef(false, $"{name}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault(z => z.Contains("Motocross") || z.Contains("Mx."))?.Trim()}"); }
+        if (Directory.Exists(ordner)) Directory.Delete(ordner, true);
     }
 
     // ---------- Handgriffe ----------
@@ -51,6 +50,7 @@ static class Ablaeufe
     static void Waehle(string id, int stufe)
     {
         while (Seite != Menue.Seite.Start) Tipp(Key.Escape);
+        if (Kampf.Bedienung.MitMaus) Tipp(Key.UpArrow); // nach Klicks zeigt die erste Taste nur die Auswahl
         Tipp(Key.Enter);
         for (int i = 0; i < 6; i++) Tipp(Key.UpArrow);
         for (int i = 0; i < 3; i++) Tipp(Key.LeftArrow);
@@ -309,7 +309,7 @@ static class Ablaeufe
         PlayerPrefs.alle.Clear();
         Buehne.Starte();
         Bilder(3);
-        Tipp(Key.Enter, Key.RightArrow, Key.Escape, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.Enter);
+        Tipp(Key.Enter, Key.RightArrow, Key.Escape, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.Enter);
         Pruef(beendet, "„Beenden“ auf der Startseite beendet das Spiel");
         Buehne.Starte();
         Pruef(M.stand.stufe == 2, "Die gewählte Stufe übersteht das Beenden");
@@ -359,8 +359,8 @@ static class Ablaeufe
             Bilder(10);
             if (R?.lauf.modus != Modus.Frei || B.T.id != id) Pruef(false, $"-strecke {id} startet nicht");
         }
-        // Freies Fahren von dort beenden
-        Tipp(Key.Escape, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.Enter);
+        // Freies Fahren von dort beenden. Hier steht zwischen Neustart und Einstellungen noch die Werkstatt
+        Tipp(Key.Escape, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.DownArrow, Key.Enter);
         Pruef(ImMenue && Seite == Menue.Seite.Frei, "-strecke: alle drei, aus dem freien Fahren zurück ins Menü");
 
         // Vorführung läuft allein, eine Taste übernimmt, danach zählt es für den Spieler
@@ -385,7 +385,7 @@ static class Ablaeufe
         Pruef(PlayerPrefs.GetString("mx2-karriere") == "" || Gespeichert.Punkte == 0, "-messen: alle sechs Events gemessen, beim Spieler nichts eingetragen");
         Buehne.Starte("-fotos", Path.Combine(Application.persistentDataPath, "bilder"), "-strecke", "wald");
         Bis(() => beendet, 60);
-        Pruef(beendet && Directory.GetFiles(Path.Combine(Application.persistentDataPath, "bilder")).Length == 17, "-fotos auf dem Waldkessel: alle 17 Bilder");
+        Pruef(beendet && Directory.GetFiles(Path.Combine(Application.persistentDataPath, "bilder")).Length == 18, "-fotos auf dem Waldkessel: alle 18 Bilder");
     }
 
     static void ReglerFenster()
@@ -411,6 +411,37 @@ static class Ablaeufe
         Pruef(Feld<Kameramann>("kam").ego && PlayerPrefs.GetInt("mx2-ego") == 1, "C wechselt in die Ego-Sicht und merkt sie sich");
         Tipp(Key.F2, Key.Escape);
         Pruef(Seite == Menue.Seite.Pause && !Feld<bool>("regler"), "Esc schließt die Regler und hält an");
+
+        // Pause → Einstellungen: ändern, umbelegen, zurück. Alles bleibt gespeichert
+        Tipp(Key.DownArrow, Key.DownArrow, Key.Enter);
+        float zeit = R.zeit;
+        Tipp(Key.E); // offen war noch die Physik von F2
+        Pruef(Seite == Menue.Seite.Einstellungen && !ImMenue && Buehne.Steht("Bildgüte") && Buehne.Steht("Standard wiederherstellen"), "Pause: „Einstellungen“ öffnet die Seite, E blättert vom letzten Reiter zum ersten");
+        Guete.Waehle(Guete.Wahl.Schoen);
+        Tipp(Key.DownArrow, Key.RightArrow); // Zeile zwei: Bildgüte
+        Pruef(Guete.Gewaehlt == Guete.Wahl.Ausgewogen, $"Pfeil rechts stellt die Bildgüte weiter: {Guete.Gewaehlt}");
+        Tipp(Key.E, Key.RightArrow);
+        Tipp(Key.LeftArrow, Key.LeftArrow);
+        Pruef(Buehne.Steht("Umgebung und Publikum"), "E blättert zum Ton");
+        foreach (var r in Enumerable.Range(0, 5)) Tipp(Key.E);
+        Pruef(Buehne.Steht("Leistung") && !Buehne.Steht("Landehilfe"), "Physik zeigt die Regler");
+        for (int i = 0; i < 3; i++) Tipp(Key.Q);
+        Buehne.Klick("Trick in der Luft");
+        Pruef(M.NimmtTaste, "Klick auf eine Zeile wartet auf die neue Taste");
+        Tipp(Key.R);
+        Pruef(Eingabe.Taste(Aktion.Trick) == Key.R && Eingabe.Taste(Aktion.Zuruecksetzen) == Key.E && Buehne.Steht("lag schon auf"), "Doppelte Belegung wird gemeldet und getauscht");
+        Buehne.Klick("Trick in der Luft");
+        Tipp(Key.T);
+        Pruef(Eingabe.Taste(Aktion.Trick) == Key.R && Buehne.Steht("fest vergeben"), "Feste Tasten bleiben fest");
+        Buehne.Klick("Standard wiederherstellen");
+        Pruef(Eingabe.Taste(Aktion.Trick) == Key.E && !PlayerPrefs.HasKey("mx2-taste-Trick"), "„Standard wiederherstellen“ stellt die Tasten zurück");
+        Mx.Einstellungen.Motor.Setze(.5f);
+        Mx.Einstellungen.Umgebung.Setze(.25f);
+        Mx.Einstellungen.Effekte.Setze(0);
+        Pruef(Feld<Motorklang>("klang").regler == .5f && Feld<Umgebungsklang>("umgebung").regler == .25f && Feld<RennKlang>("toene").regler == 0, "Die Lautstärken kommen sofort bei den Klängen an");
+        Tipp(Key.Escape);
+        Pruef(Seite == Menue.Seite.Pause && R.zeit == zeit, "Esc führt zurück in die Pause, das Rennen stand still");
+        Tipp(Key.DownArrow); // die nächste Prüfung beginnt wieder mit Tasten
     }
 
     static void ProgrammProbe()
@@ -424,7 +455,7 @@ static class Ablaeufe
         Pruef(!PlayerPrefs.HasKey("mx2-karriere"), "-probe rührt den Spielstand nicht an");
         Buehne.Starte("-menue", bild);
         Bis(() => beendet, 60);
-        Pruef(beendet && bilder.Count == 6, $"-menue macht {bilder.Count} Bilder");
+        Pruef(beendet && bilder.Count == 9, $"-menue macht {bilder.Count} Bilder");
     }
 
     static void HubLauf()

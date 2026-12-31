@@ -239,6 +239,16 @@ public static class Los
         bool g1 = false;
         M("sprung", 4, (w, t) => { w.Drehzahl = .75f; w.Gas = 1; w.Tempo = 20; w.Boden = t < .8f || t > 2.4f; w.Whip = t > 1 && t < 2 ? .8f : 0; if (t > 2.4f && !g1) { g1 = true; w.Aufprall(9); } });
 
+        M("matsch_wald", 4, (w, t) => { w.Drehzahl = .55f + .2f * MathF.Sin(t * 2); w.Gas = t % 1.4f < .9f ? .8f : 0; w.Tempo = 11; w.Schlupf = .4f; w.Nass = 1; w.Wald = 1; w.Rau = .5f; w.Federn = .5f; });
+        M("wellen", 4, (w, t) => { w.Drehzahl = .7f; w.Gas = 1; w.Tempo = 18; w.Rau = .9f; w.Federn = MathF.Abs(MathF.Sin(t * 18)); });
+        M("hinter_gegner", 3, (w, t) => { w.Drehzahl = .6f; w.Gas = .7f; w.Tempo = 16; w.Hagel = t < 2 ? 1 : 0; });
+        bool g2 = false;
+        M("alles_zugleich", 4, (w, t) => { w.Drehzahl = .95f; w.Gas = 1; w.Tempo = 30; w.Schlupf = 1; w.Rau = w.Federn = w.Hagel = w.Nass = w.Wald = 1; if (t > 1 && !g2) { g2 = true; w.Aufprall(14); w.Ritsch(); } });
+        M("gas_weg", 4, (w, t) => { bool auf = t % 2 < 1.1f; w.Drehzahl = auf ? .85f : .6f; w.Gas = auf ? 1 : 0; w.Tempo = 16; });
+
+        Bikes();
+        foreach (WerkstattKlang.Art a in Enum.GetValues(typeof(WerkstattKlang.Art))) Clip("griff", a.ToString().ToLower(), 1, .9f, () => WerkstattKlang.Baue(a, R));
+
         void N(string n, float sek, Action<NaturKlang, float> s)
         {
             var w = new NaturKlang(R);
@@ -248,6 +258,60 @@ public static class Los
         N("publikum", 5, (w, t) => { w.Wald = .2f; w.Publikum = 1; });
         bool j = false;
         N("jubel", 5, (w, t) => { w.Wald = .2f; w.Publikum = 1; if (t > .5f && !j) { j = true; w.Jubel(1); } });
+    }
+
+    /// Die fünf Bikes aus Bikes.cs, jedes in denselben Lagen. `vergleich.py Ordner` prüft danach, ob man sie auseinanderhält
+    static readonly (string name, float cm3, bool zwei, bool strom)[] BIKES = { ("wespe", 125, true, false), ("luchs", 250, false, false), ("donner", 450, false, false), ("furie", 500, true, false), ("volt", 0, false, true) };
+    static void Bikes()
+    {
+        foreach (var (name, cm3, zwei, strom) in BIKES)
+        {
+            void B(string n, float sek, Action<MotorradMischung, float> s, float auspuff = 0, float vor = .5f)
+            {
+                var w = new MotorradMischung(R, cm3, 7, zwei, strom) { Auspuff = auspuff };
+                Lauf("bike", name + "_" + n, sek, t => s(w, t), w.Naechster, 0, vor);
+            }
+            B("leer", 3, (w, t) => { w.Drehzahl = .19f; });
+            B("mitte", 3, (w, t) => { w.Drehzahl = .5f; w.Gas = .5f; w.Tempo = 10; });
+            B("voll", 3, (w, t) => { w.Drehzahl = .85f; w.Gas = 1; w.Tempo = 20; });
+            B("schub", 3, (w, t) => { w.Drehzahl = .75f - .1f * t; w.Gas = 0; w.Tempo = 18 - 2 * t; }); // Gas zu, Motorbremse
+            B("begrenzer", 3, (w, t) => { w.Drehzahl = 1; w.Gas = 1; w.Tempo = 32; });
+            B("luft", 3, (w, t) => { w.Drehzahl = .75f; w.Gas = t < 1.2f ? 0 : t < 1.7f ? 1 : 0; w.Tempo = 18; w.Boden = false; }); // ohne Gas, Gasstoß, ohne Gas
+            // Durch drei Gänge, Gas zu, Sprung mit Gasstoß
+            B("fahrt", 10, (w, t) =>
+            {
+                float g = t < 1 ? 0 : t < 2.4f ? (t - 1) / 1.4f : t < 4.2f ? (t - 2.4f) / 1.8f : t < 6 ? (t - 4.2f) / 1.8f : 1 - (t - 6) / 2.4f;
+                w.Schaltet = !strom && (t > 2.4f && t < 2.5f || t > 4.2f && t < 4.3f);
+                w.Drehzahl = t < 1 ? .19f : strom ? Math.Clamp((t < 6 ? (t - 1) / 5 : 1 - (t - 6) / 3), .19f, 1) : t < 2.4f ? .25f + .7f * g : t < 6 ? .62f + .33f * g : .3f + .65f * Math.Max(0, g);
+                w.Gas = t > 1 && t < 6 || t > 8.5f && t < 9 ? 1 : 0;
+                w.Tempo = Math.Clamp((t - 1) * 5, 0, 24);
+                w.Boden = t < 8 || t > 9.6f;
+            });
+            // Werkstatt: anlassen, dann zwei Gasstöße (wie MotocrossBikes.ZeigeGarage)
+            bool an = false; float dreh = .19f;
+            B("werkstatt", 3, (w, t) =>
+            {
+                if (!an) { an = true; w.Anlassen(); }
+                float z = t + .1f - w.AnlassZeit; bool auf = z is > .35f and < .62f or > 1.05f and < 1.5f;
+                dreh += ((auf ? .95f : .19f) - dreh) * (1 - MathF.Exp(-(auf ? 7 : 4) / 60f)); w.Drehzahl = dreh; w.Gas = auf ? 1 : 0; w.Laut = .42f * Math.Clamp(3.4f - z, 0, 1);
+            }, 0, 0);
+            // Im Helm: rollen, langer Sprung, Landung. Ohne Atem und mit
+            foreach (float puste in new[] { 0, .7f })
+            {
+                bool da = false;
+                B("helm_" + (puste > 0 ? "atem" : "ohne"), 9, (w, t) =>
+                {
+                    w.Innen = 1; w.Atem = puste; w.Tempo = 14; w.Drehzahl = .45f; w.Gas = t < 2 ? .5f : 0; w.Boden = t < 5 || t > 6.8f;
+                    if (t > 6.8f && !da) { da = true; w.Aufprall(8); }
+                });
+            }
+            if (strom) continue;
+            foreach (var (art, wie) in new[] { ("titan", 1f), ("leise", -1f) })
+            {
+                B("voll_" + art, 3, (w, t) => { w.Drehzahl = .85f; w.Gas = 1; w.Tempo = 20; }, wie);
+                B("schub_" + art, 3, (w, t) => { w.Drehzahl = .75f - .1f * t; w.Gas = 0; w.Tempo = 18 - 2 * t; }, wie);
+            }
+        }
     }
 
     static void Stern()

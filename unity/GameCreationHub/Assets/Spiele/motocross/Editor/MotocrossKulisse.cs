@@ -12,7 +12,7 @@ public static class MotocrossKulisse
         var z = new Zufall(21); foreach (var p in Bewuchs.Lager(T))
         {
             var N = new Netz(); N.Push(p.ort, p.yaw * Mathf.Rad2Deg); // z zeigt zur Strecke
-            switch (p.was) { case Bewuchs.Bau.Tribuene: Tribuene(N); break; case Bewuchs.Bau.Zelt: Zelt(N, ZELTE[p.nr % ZELTE.Length], z); break; case Bewuchs.Bau.Turm: Turm(N); break; case Bewuchs.Bau.Zaun: N.Push(Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(0, 0, p.neigung * Mathf.Rad2Deg), Vector3.one)); Gitter(N, p.nr); N.Pop(); break; case Bewuchs.Bau.Posten: Ballen(N, z); break; default: Fahne(N, p.nr, z); break; } N.Pop();
+            switch (p.was) { case Bewuchs.Bau.Tribuene: Tribuene(N); break; case Bewuchs.Bau.Zelt: Zelt(N, ZELTE[p.nr % ZELTE.Length], z); break; case Bewuchs.Bau.Turm: Turm(N); break; case Bewuchs.Bau.Zaun: N.Push(Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(0, 0, p.neigung * Mathf.Rad2Deg), Vector3.one)); Gitter(N, p.nr); N.Pop(); break; case Bewuchs.Bau.Posten: MotocrossStreckenrand.Podest(N, z); break; default: Fahne(N, p.nr, z); break; } N.Pop();
             var m = N.AlsMesh(p.was.ToString(), out var ms); yield return (m, ms, p.was.ToString());
         }
     }
@@ -41,16 +41,31 @@ public static class MotocrossKulisse
     static void Gitter(Netz N, int nr)
     {
         const float b = Bewuchs.GITTER / 2 - .03f, u = .20f, h = 1.10f; foreach (int s in new[] { -1, 1 }) { N.Rohr("traverse", new(s * b, 0, 0), new(s * b, h - .06f, 0), .019f); N.Rohr("traverse", new(s * b, h - .06f, 0), new(s * (b - .06f), h, 0), .019f); N.Rohr("traverse", new(s * (b - .22f), .02f, -.30f), new(s * (b - .22f), .02f, .30f), .016f); N.Rohr("traverse", new(s * (b - .22f), .02f, 0), new(s * (b - .22f), u, 0), .016f); }
-        N.Rohr("traverse", new(-b + .06f, h, 0), new(b - .06f, h, 0), .019f); N.Rohr("traverse", new(-b, u, 0), new(b, u, 0), .016f); if (Bewuchs.Zahl(nr / 3, 4, 61) < .45f) { foreach (int s in new[] { 1, -1 }) N.Flaeche("banden", new(b * .97f, u + .05f, .024f * s), new(b * .97f, h - .06f, .024f * s), new(-b * .97f, h - .06f, .024f * s), new(-b * .97f, u + .05f, .024f * s), new(0, 0, s), s > 0 ? new Rect(0, .25f * (nr / 3 % 4), 1, .25f) : new Rect(1, .25f * (nr / 3 % 4), -1, .25f)); return; }
+        N.Rohr("traverse", new(-b + .06f, h, 0), new(b - .06f, h, 0), .019f); N.Rohr("traverse", new(-b, u, 0), new(b, u, 0), .016f); 
+        if (Bewuchs.Zahl(nr, 4, 61) < .16f) // einzelne Tücher, jedes anders und schief festgebunden
+        {
+            int motiv = (int)(Bewuchs.Zahl(nr, 5, 61) * 4);
+            float l = .09f * Bewuchs.Zahl(nr, 6, 61), r = .09f * Bewuchs.Zahl(nr, 7, 61), o = h - .06f, d = u + .05f;
+            foreach (int s in new[] { 1, -1 }) N.Flaeche("banden", new(b * .97f, d - r, .024f * s), new(b * .95f, o - r, .024f * s), new(-b * .95f, o - l, .024f * s), new(-b * .97f, d - l, .024f * s), new(0, 0, s), s > 0 ? new Rect(0, .25f * motiv, 1, .25f) : new Rect(1, .25f * motiv, -1, .25f));
+            return;
+        }
         for (int i = 1; i < 17; i++) { float x = -b + 2 * b * i / 17; N.Rohr("traverse", new(x, u, 0), new(x, h, 0), .0065f, -1, 5); }
     }
-    /// Strohballen als Schutz vor dem Streckenposten
-    static void Ballen(Netz N, Zufall z) { foreach (float x in new[] { -.62f, .62f }) { N.Push(new Vector3(x, .22f, 1.05f), z.Z(-9, 9)); N.Kasten("stroh", Vector3.zero, new(1.15f, .52f, .52f), .05f); N.Pop(); } }
     static void Fahne(Netz N, int nr, Zufall z)
     {
         N.Rohr("traverse", new(0, -.3f, 0), new(0, 3.6f, 0), .022f); string m = ZELTE[(nr % 3 + 3) % 3]; const int n = 6; float a = z.Z(-.5f, .5f); // Segelfahne, leicht gewölbt
         // Beachflag: unten schmal, oben in einem Bogen zum Mast, vom Wind gewölbt
         const int hoch = 14; Vector3 P(int k, int j) { float h = j / (float)hoch, breit = .74f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(Mathf.PI * Mathf.Lerp(.16f, 1, h))), .55f), x = k / (float)n * breit, w = a + 1.57f; return new(Mathf.Sin(w) * x + Mathf.Cos(w) * .10f * x * Mathf.Sin(h * 5 + a * 9), .75f + h * 2.8f - x * .12f, Mathf.Cos(w) * x - Mathf.Sin(w) * .16f * x * Mathf.Sin(k * 1.1f + h * 4 + a * 7)); }
-        for (int i = 0; i < n; i++) for (int j = 0; j < hoch; j++) { var q = Vector3.Cross(P(i, j + 1) - P(i, j) + Vector3.up * .01f, P(i + 1, j) - P(i, j)).normalized; string st = j is 3 or 4 ? ZELTE[(nr % 3 + 4) % 3] : m; foreach (int k in new[] { 1, -1 }) N.Flaeche(st, P(i, j) + q * (.003f * k), P(i, j + 1) + q * (.003f * k), P(i + 1, j + 1) + q * (.003f * k), P(i + 1, j) + q * (.003f * k), q * k); }
+        // Eine Normale je Ecke, gemittelt über die Nachbarn: Mit einer je Fläche sah das Tuch aus wie aus Klötzchen. Die Spitze (j = hoch) hat keine Breite, dort gilt die Reihe darunter
+        Vector3 Normale(int i, int j) { j = Mathf.Min(j, hoch - 1); return Vector3.Cross(P(i, j + 1) - P(i, Mathf.Max(0, j - 1)) + Vector3.up * .01f, P(Mathf.Min(n, i + 1), j) - P(Mathf.Max(0, i - 1), j)).normalized; }
+        foreach (int k in new[] { 1, -1 })
+        {
+            var e = new int[n + 1, hoch + 1]; for (int i = 0; i <= n; i++) for (int j = 0; j <= hoch; j++) { var q = Normale(i, j) * k; e[i, j] = N.Ecke(P(i, j) + q * .003f, q); }
+            for (int i = 0; i < n; i++) for (int j = 0; j < hoch; j++)
+            {
+                string st = j is 3 or 4 ? ZELTE[(nr % 3 + 4) % 3] : m; int a1 = e[i, j], b1 = e[i, j + 1], c1 = e[i + 1, j + 1], d1 = e[i + 1, j];
+                if (k > 0) { N.Dreieck(st, a1, b1, c1); N.Dreieck(st, a1, c1, d1); } else { N.Dreieck(st, a1, c1, b1); N.Dreieck(st, a1, d1, c1); }
+            }
+        }
     }
 }

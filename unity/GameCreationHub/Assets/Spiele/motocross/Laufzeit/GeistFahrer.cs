@@ -18,6 +18,7 @@ namespace Mx
             fahrer = rad.GetComponentInChildren<Fahrer>(true);
             fahrer.ego = false;
             if (rad.TryGetComponent<Stil.Lichtbahn>(out var bahn)) Object.Destroy(bahn); // ein Geist zieht kein Band
+            if (rad.TryGetComponent<Fuhrpark>(out var park)) park.OhneRauch();
             if (!stoff)
             {
                 stoff = new Material(vorlage.GetComponentInChildren<MeshRenderer>().sharedMaterial);
@@ -28,6 +29,7 @@ namespace Mx
                 var alle = r.sharedMaterials;
                 for (int i = 0; i < alle.Length; i++) alle[i] = stoff;
                 r.sharedMaterials = alle;
+                r.forceRenderingOff = Fuhrpark.NurSchatten(r); // ohne Schatten stünden diese Netze sichtbar im Bild
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 r.receiveShadows = false;
                 r.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;

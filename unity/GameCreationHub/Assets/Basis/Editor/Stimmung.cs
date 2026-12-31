@@ -22,12 +22,13 @@ public static class Stimmung
         var p = AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>(Einrichten.PipelinePfad); var s = new SerializedObject(p); const string R = "m_RenderPipelineSettings.";
         void B(string n, bool w) { var x = s.FindProperty(R + n); if (x == null) Debug.LogError("STIMMUNG HDRP-Feld fehlt: " + n); else x.boolValue = w; }
         void I(string n, int w) { var x = s.FindProperty(R + n); if (x == null) Debug.LogError("STIMMUNG HDRP-Feld fehlt: " + n); else x.intValue = w; }
+        void F(string n, float w) { var x = s.FindProperty(R + n); if (x == null) Debug.LogError("STIMMUNG HDRP-Feld fehlt: " + n); else x.floatValue = w; }
         B("supportSSR", true); B("supportSSGI", true); B("supportSSAO", true); B("supportVolumetrics", true); B("supportDitheringCrossFade", true); B("supportWater", false); B("supportSubsurfaceScattering", false); B("supportedLitShaderMode", false);
-        I("supportedLitShaderMode", 2); I("hdShadowInitParams.maxDirectionalShadowMapResolution", 4096); I("gpuResidentDrawerSettings.mode", 1); B("gpuResidentDrawerSettings.enableOcclusionCullingInCameras", true); I("decalSettings.atlasWidth", 4096); I("decalSettings.atlasHeight", 4096); I("decalSettings.drawDistance", 120);
+        I("supportedLitShaderMode", 2); I("hdShadowInitParams.maxDirectionalShadowMapResolution", 4096); I("gpuResidentDrawerSettings.mode", 1); B("gpuResidentDrawerSettings.enableOcclusionCullingInCameras", true); F("gpuResidentDrawerSettings.smallMeshScreenPercentage", .08f); /* rund ein Bildpunkt hoch */ I("decalSettings.atlasWidth", 4096); I("decalSettings.atlasHeight", 4096); I("decalSettings.drawDistance", 120);
         s.ApplyModifiedPropertiesWithoutUndo(); EditorUtility.SetDirty(p);
         var g = new SerializedObject(GraphicsSettings.GetGraphicsSettings()); var brg = g.FindProperty("m_BrgStripping"); if (brg != null) { brg.intValue = 2; g.ApplyModifiedPropertiesWithoutUndo(); } // Varianten für den GPU-Zeichner behalten
         for (int i = 0; i < QualitySettings.count; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = p; QualitySettings.vSyncCount = 1; QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable; QualitySettings.streamingMipmapsActive = true; QualitySettings.streamingMipmapsMemoryBudget = 2048; QualitySettings.lodBias = 1.5f; QualitySettings.meshLodThreshold = 1.5f; }
-        PlayerSettings.enableFrameTimingStats = true;
+        PlayerSettings.enableFrameTimingStats = true; PlayerSettings.gcIncremental = true; PlayerSettings.meshDeformation = MeshDeformation.GPUBatched; // Haut rechnet die Grafikkarte, vorher tat es der Prozessor
         Himmel(HIMMEL); AssetDatabase.SaveAssets();
     }
     static void Himmel(string pfad)
