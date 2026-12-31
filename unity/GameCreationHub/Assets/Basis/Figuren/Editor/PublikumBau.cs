@@ -12,7 +12,7 @@ namespace Figuren
     public static class PublikumBau
     {
         /// Hochzählen, wenn sich hier oder in Posen.cs etwas ändert, das in den Netzen steckt
-        const int FASSUNG = 1;
+        const int FASSUNG = 2;
         const string QUELLE = "Assets/Basis/Figuren/Modelle/Zivil/", AUS = "Assets/Erzeugt/Publikum", DATEN = AUS + "/Publikum.asset";
         static readonly string[] LEUTE = { "jacke", "rucksack", "karo", "regen", "hoodie", "grau", "shirt", "muetze" };
         /// Platz der Haare im Blatt (HAAR in unity/werkzeuge/figuren/zivil.py): x, y von oben, Kante, Blattgröße
@@ -160,7 +160,9 @@ namespace Figuren
             string q = QUELLE + name + "_";
             var s = new Stoffe.Satz { farbe = Stoffe.Tex(q + "farbe" + (fassung == 0 ? "" : fassung.ToString()) + ".jpg", klemmen: true, max: 1024, strom: false), normal = Stoffe.Tex(q + "normal.jpg", normal: true, klemmen: true, max: 1024, strom: false) };
             // Quelle: R Schatten, G Rauheit, B Metall. HDRP: R Metall, G Schatten, A Glätte
-            s.maske = Stoffe.Maske(name, $"{AUS}/Texturen/{name}_maske.png", () =>
+            string maske = $"{AUS}/Texturen/{name}_maske.png";
+            if (File.Exists(maske) && File.GetLastWriteTimeUtc(q + "orm.jpg") > File.GetLastWriteTimeUtc(maske)) File.Delete(maske);
+            s.maske = Stoffe.Maske(name, maske, () =>
             {
                 var p = Stoffe.Pixel(q + "orm.jpg", out int w, out int h);
                 for (int i = 0; i < p.Length; i++) p[i] = new Color32(p[i].b, p[i].r, 0, (byte)(255 - p[i].g));
@@ -173,7 +175,7 @@ namespace Figuren
         static Material Haar(string name)
         {
             var s = new Stoffe.Satz { farbe = Stoffe.TexBlatt(QUELLE + name + "_haar.png") };
-            var m = Stoffe.Blatt("publikum_haar_" + name, s, Color.white, .42f);
+            var m = Stoffe.Blatt("publikum_haar_" + name, s, Color.white, .16f);
             float k = BLATT / HG;
             m.SetTextureScale("_BaseColorMap", new Vector2(k, k));
             // v zählt in Unity von unten
