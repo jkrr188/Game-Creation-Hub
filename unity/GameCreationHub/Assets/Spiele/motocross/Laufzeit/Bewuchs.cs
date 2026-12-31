@@ -171,6 +171,8 @@ public class Bewuchs
         }
         return o;
     }
+    /// Baumhorste im Wald des Parks: hoch = Mitte einer Gruppe, um .47 ihr Rand
+    static float Horst(float x, float z) => Rausch(x * .052f, z * .052f, 345) * .72f + Rausch(x * .14f, z * .14f, 346) * .28f;
     /// Dichte der Waldinseln; licht = hier bleibt es offen, damit man über die hohe Wiese sieht
     float Insel(float x, float z, out float licht) { licht = Zu(Szene.Wiese, x, z); return .90f * Zu(Szene.Insel, x, z); }
     /// Hier steht das Gras hoch: Wiesen neben den Linien des Parks
@@ -275,8 +277,6 @@ public class Bewuchs
             for (float s = f.s; s <= f.ende; s += .35f) for (float q = von; q <= bis; q += .35f) { var p = T.Ort(s, wand ? -f.seite * q : q, out _); verbaut.Add(T.Zelle(p.x, p.z)); }
         }
     }
-    /// Steht an dieser Grenze zwischen zwei Schlägen eine Hecke? Nicht an jeder, und mit Lücken
-    static bool Heckenrand(float x, float z) { var (art, rand, _) = Schlag(x, z); return rand < 3.4f && art is > .25f and < .85f && Rausch(x * .033f, z * .033f, 344) > .43f; }
     /// So weit reicht eine Pflanze am Boden
     static float Fuss(Pflanze p) => p.art switch { Art.Busch => .75f * p.groesse, Art.Farn => .40f * p.groesse, Art.Nessel => .3f, Art.Ast => .6f * p.groesse, Art.Fichte => .9f, _ => Halbmesser(p) };
 
@@ -288,23 +288,15 @@ public class Bewuchs
         float gx = (N(x + 2, z) - N(x - 2, z)) / 4, gz = (N(x, z + 2) - N(x, z - 2)) / 4, g = Mathf.Sqrt(gx * gx + gz * gz); if (g < .0007f) return 0; float d = Mathf.Abs(n) / g; if (d > 1.6f) return 0;
         float frei = T.lat[T.Zelle(x, z)] - T.W; return Weich(.30f, .55f, d) * (1 - Weich(.95f, 1.3f, d)) * Weich(5, 9, frei) * (1 - Weich(.10f, .35f, Wald(x, z))) * Weich(.26f, .36f, Rausch(x * .013f, z * .013f, 332));
     }
-    /// Schläge wie auf einer Bergweide: rund 110 × 75 m, leicht verzogen. art = 0…1 je Schlag, rand = Meter bis zu seiner Grenze, bahn = Meter quer zur Mährichtung
-    public static (float art, float rand, float bahn) Schlag(float x, float z)
-    {
-        float u = x * .87f + z * .5f + 22 * (Rausch(x * .011f, z * .011f, 321) - .5f), v = z * .87f - x * .5f + 22 * (Rausch(x * .011f, z * .011f, 322) - .5f); int i = Mathf.FloorToInt(v / 75); u += i * 41.3f; int k = Mathf.FloorToInt(u / 112); u -= k * 112; v -= i * 75;
-        return (Zahl(k, i, 323), Mathf.Min(Mathf.Min(u, 112 - u), Mathf.Min(v, 75 - v)), Zahl(k, i, 324) < .5f ? u : v);
-    }
-    /// Womit die Wiese auf dem Gelände gemischt wird: x = Streu (trockenes Halmgelb), y = fester Lehm (dunkles, sattes Grün), z = lose Erde, zusammen höchstens .9.
-    /// TerrainLit mischt nach der Höhe der Schichten: Unter .3 sieht man von einem Anteil fast nichts, ab .5 überwiegt er
+    /// Womit die Wiese auf dem Gelände gemischt wird: x = Streu (trockene Halme), y = fester Lehm (dunkel, feucht), z = lose Erde, zusammen höchstens .9.
+    /// Die Flecken haben keine Kante: Was wechselt, ist nur, wie dicht ein bis zwei Meter kleine Büschel der anderen Farbe stehen. Nah liest man sie als Struktur, fern als weichen Farbwechsel
     public Vector3 Wiesenton(float x, float z)
     {
-        float N(float w, int s) => Rausch(x * w, z * w, s); float fein = N(.42f, 61), mittel = N(.13f, 62), gross = N(.037f, 63), korn = .55f + .9f * fein;
-        // Flecken von 6 bis 20 m, dazu die trockenen Kuppen und feuchten Mulden, die auch das Gras kennt (Graskarte.cs)
-        float narbe = N(.055f, 72) * .55f + N(.17f, 73) * .30f + fein * .15f, trocken = Weich(.50f, .66f, N(.0125f, 64) * .6f + gross * .25f + mittel * .15f), feucht = Weich(.53f, .68f, N(.019f, 67) * .6f + mittel * .4f) * (1 - trocken);
-        float gelb = Mathf.Max(.60f * trocken, .48f * Weich(.53f, .61f, 1 - narbe)) * korn, satt = Mathf.Max(.50f * feucht, .34f * Weich(.50f, .57f, narbe) + .30f * Weich(.53f, .60f, narbe)) * korn;
-        // Mähkanten: Ein Schlag ist gemäht und trocknet in Bahnen, der nächste steht noch. Die Kante ist auf zwei Meter scharf
-        var (art, rand, bahn) = Schlag(x, z); float offen = 1 - Weich(.02f, .2f, Wald(x, z)); if (art > .68f) { float an = Weich(.3f, 1.8f, rand + (fein - .5f)) * offen, schwad = Weich(-.5f, .5f, Mathf.Sin(bahn * .86f + 1.8f * mittel) + 1.6f * (gross - .5f)); gelb = Mathf.Lerp(gelb, (.42f + .15f * schwad) * korn + .10f * trocken, .85f * an); satt *= 1 - .8f * an; } else if (art < .20f) satt = Mathf.Max(satt, .36f * korn * Weich(.3f, 2, rand) * offen);
-        float spur = .85f * Fahrspur(x, z) * Mathf.Clamp01(.45f + 1.1f * mittel); gelb = Mathf.Min(gelb, .66f); satt = Mathf.Min(satt, .62f) * (1 - gelb); float rest = 1 - spur; return new(gelb * rest, satt * rest, spur);
+        float N(float w, int s) => Rausch(x * w, z * w, s); float mittel = N(.13f, 62), gross = N(.037f, 63), narbe = N(.055f, 72) * .6f + N(.17f, 73) * .4f;
+        float trocken = Weich(.42f, .70f, N(.0125f, 64) * .6f + gross * .25f + mittel * .15f), feucht = Weich(.46f, .74f, N(.019f, 67) * .6f + mittel * .4f) * (1 - trocken); // dieselben Kuppen und Mulden wie in Graskarte.cs
+        float Horst(float da, float korn) => Mathf.Clamp01((da - korn) * 2.2f + .5f); float k1 = Mathf.Clamp01((N(.95f, 81) * .6f + N(.43f, 82) * .4f - .5f) * 2.1f + .5f), k2 = Mathf.Clamp01((N(.80f, 83) * .6f + N(.37f, 84) * .4f - .5f) * 2.1f + .5f);
+        float gelb = .62f * Horst(.10f + .46f * trocken + .34f * Weich(.36f, .66f, 1 - narbe), k1), satt = .46f * Horst(.02f + .42f * feucht + .36f * Weich(.40f, .68f, narbe), k2) * (1 - gelb);
+        float spur = .85f * Fahrspur(x, z) * Mathf.Clamp01(.45f + 1.1f * mittel), rest = 1 - spur; return new(gelb * rest, satt * rest, spur);
     }
     /// Unter Gerät, Hütten, Stegen und Schuttkegeln wächst und liegt nichts
     void Freimachen()
@@ -345,10 +337,10 @@ public class Bewuchs
         Streue(1, 6.4f, AUSSEN, (x, z, frei, i, j) =>
         {
             float rand = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) - 512, w = Wald(x, z), q = Zahl(i, j, 11); bool drin = rand < -2; float gruppe = drin ? Zu(Szene.Gruppe, x, z) : 0;
-            // Ausgefranster Waldrand: Die Kante der Dichte wird um bis zu 9 m verzogen. Auf der Wiese kleine Horste und Feldhecken an den Grenzen der Schläge; Bäume stehen auch in 500 m noch, Büsche nur bis 110 m
-            if (drin && frei > 24) { w = Mathf.Max(w * .5f, Wald(x + 18 * (Rausch(x * .06f, z * .06f, 341) - .5f), z + 18 * (Rausch(x * .06f, z * .06f, 342) - .5f))); if (w < .1f) gruppe = Mathf.Max(gruppe, 1.6f * Weich(.70f, .76f, Rausch(x * .028f, z * .028f, 343))); }
-            bool hecke = drin && frei > 22 && w < .1f && Heckenrand(x, z); if (hecke) q *= .25f; if (hecke && q < .19f && !g.Gesperrt(x, z)) return new Pflanze { art = Art.Fichte, form = Zahl(i, j, 12) < .6f ? 10 + (int)(Zahl(i, j, 14) * 2) : 2 + (int)(Zahl(i, j, 14) * 2), groesse = .26f + .30f * Zahl(i, j, 13) };
-            if (q > w * (drin ? .635f : .70f) * Mathf.Lerp(1, .32f, Weich(60, 220, rand)) + .010f + .20f * gruppe) return null; if (drin && (Frei(x, z, frei) < 9.5f || g.Gesperrt(x, z))) return null;
+            // Ausgefranster Waldrand: Die Kante der Dichte wird um bis zu 9 m verzogen. Bäume stehen in Horsten von 10 bis 25 m mit Lücken dazwischen, nicht gleichmäßig verstreut; auf der Wiese wenige dichte Gruppen
+            float horst = Horst(x, z), dicht = drin ? Mathf.Lerp(.12f, 1.62f, Weich(.43f, .57f, horst)) : 1;
+            if (drin && frei > 24) { w = Mathf.Max(w * .5f, Wald(x + 18 * (Rausch(x * .06f, z * .06f, 341) - .5f), z + 18 * (Rausch(x * .06f, z * .06f, 342) - .5f))); if (w < .1f) gruppe = Mathf.Max(gruppe, 3 * Weich(.66f, .72f, Rausch(x * .028f, z * .028f, 343))); }
+            if (q > w * (drin ? .635f : .70f) * dicht * Mathf.Lerp(1, .32f, Weich(60, 220, rand)) + (drin ? .003f : .010f) + .20f * gruppe) return null; if (drin && (Frei(x, z, frei) < 9.5f || g.Gesperrt(x, z))) return null;
             float v = Zahl(i, j, 12); bool nadel = Rausch(x * .012f, z * .012f, 17) + .25f * (Zahl(i, j, 14) - .5f) > (rand > -90 ? .40f : .53f), saum = frei < 14 || w < .5f && w > .05f, solo = w <= .05f;
             int form = solo ? v < .8f ? 4 + (int)(v / .27f) : 1 : nadel ? saum ? v < .6f ? 2 : 3 : v < .5f ? 0 : 1 : v < (saum ? .6f : .35f) ? 7 : 4 + (int)((v - .34f) / .221f);
             float u = Zahl(i, j, 15); if (form is 1 or 3 or 5 && u < .55f) form = 8 + (int)(u * 3.6f); // mittlere Fichten lockern die Höhen auf
@@ -362,6 +354,13 @@ public class Bewuchs
         });
         Streue(3, 3.4f, 0, (x, z, frei, i, j) => frei < .8f || Zahl(i, j, 31) > .42f * Wald(x, z) + .36f * Trail(x, z) || frei < 1.6f && Trail(x, z) <= 0 || g.Blank(x, z) > .2f ? null : new Pflanze { art = Art.Farn, form = (int)(Zahl(i, j, 32) * 4), groesse = .9f + .8f * Zahl(i, j, 33) });
         Streue(4, 22, 0, (x, z, frei, i, j) => { if (frei < 9 || Zahl(i, j, 41) > .035f + .6f * Wald(x, z) || g.Gesperrt(x, z)) return null; bool st = Zahl(i, j, 42) < .5f; return new Pflanze { art = st ? Art.Stamm : Art.Stumpf, groesse = (st ? .9f : .45f) + .4f * Zahl(i, j, 43) }; });
+        // Jungwuchs am Rand der Horste, dazwischen Totholz: junge Fichten und Laubbäume von 1,5 bis 5 m. Klein, deshalb schalten sie früh auf ihr Bild um
+        Streue(18, 3.7f, 0, (x, z, frei, i, j) =>
+        {
+            if (frei < 14) return null; float w = Wald(x, z), wiese = Weich(.62f, .67f, Rausch(x * .028f, z * .028f, 343)) * (1 - Weich(.70f, .74f, Rausch(x * .028f, z * .028f, 343))), h = Horst(x, z), saum = Mathf.Max(w * Weich(.37f, .45f, h) * (1 - Weich(.50f, .58f, h)), w < .1f ? .9f * wiese : 0), q = Zahl(i, j, 291);
+            if (q > .30f * saum || g.Gesperrt(x, z)) return null; float v = Zahl(i, j, 292), k = Zahl(i, j, 293); if (q < .018f * saum) return new Pflanze { art = v < .6f ? Art.Stamm : Art.Stumpf, form = (int)(k * 3), groesse = .5f + .4f * k };
+            return new Pflanze { art = Art.Fichte, form = v < .36f ? 2 : v < .72f ? 3 : v < .86f ? 10 : 11, groesse = .16f + .30f * k * k };
+        });
         // Felsnester: ein paar große Brocken, dazwischen kleine
         Streue(13, 3.2f, 0, (x, z, frei, i, j) => { if (frei < 8.5f || Zahl(i, j, 241) > .42f * Zu(Szene.Felsnest, x, z) || g.Gesperrt(x, z)) return null; float k = Zahl(i, j, 243); return new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 242) * 13), groesse = .26f + 1.25f * k * k * k }; });
         // Hecken: dicht, unten Laub, darüber einzelne Jungfichten. Dazu Äste und Wurzelteller am Boden der Waldstücke
@@ -519,8 +518,8 @@ public class Bewuchs
             float lat = drin ? T.lat[T.Zelle(x, z)] : 999; if (saat != 3 && drin && Auslauf(x, z)) continue; if (was(x, z, lat - T.W, i + saat * 7919, j) is not { } p) continue; p.x = x; p.z = z; p.y = drin ? T.Sicht(x, z) : RandHoch(T, x, z); p.yaw = Zahl(i, j, saat * 100 + 3) * 360; o.Add(p);
         } }); foreach (var o in reihen) alle.AddRange(o);
     }
-    /// Für Fahrwerk.baeume: Ort und Halbmesser samt Lenkerbreite. Niedrige Steine bekommen ihre echte Höhe, darüber springt man
-    public IEnumerable<Vector4> Hindernisse() => alle.Where(p => p.art is not (Art.Farn or Art.Busch or Art.Kraut or Art.Nessel or Art.Ast) && Drin(p.x, p.z)).Select(p => new Vector4(p.x, p.art is Art.Fichte or Art.Felswand ? p.y + (p.art == Art.Felswand ? 3 : 0) : p.y - 4 + 1.1f * p.groesse, p.z, Halbmesser(p) + .3f))
+    /// Für Fahrwerk.baeume: Ort und Halbmesser samt Lenkerbreite. Niedrige Steine bekommen ihre echte Höhe, darüber springt man; Jungbäume geben nach
+    public IEnumerable<Vector4> Hindernisse() => alle.Where(p => p.art is not (Art.Farn or Art.Busch or Art.Kraut or Art.Nessel or Art.Ast) && !(p.art == Art.Fichte && p.groesse < .32f) && Drin(p.x, p.z)).Select(p => new Vector4(p.x, p.art is Art.Fichte or Art.Felswand ? p.y + (p.art == Art.Felswand ? 3 : 0) : p.y - 4 + 1.1f * p.groesse, p.z, Halbmesser(p) + .3f))
         .Concat(stuecke.SelectMany(Kulissenplan.Kreise).Select(k => new Vector4(k.x, k.y - 4, k.z, k.w + .3f)))
         .Concat(Kulissenplan.Schuttkegel(T).Select(k => new Vector4(k.x, T.Sicht(k.x, k.z) - 4 + k.y * .5f, k.z, k.w * .6f)))
         .Concat(alle.Where(p => p.art == Art.Felswand && p.form == 0).SelectMany(p => { float w = p.yaw * Mathf.Deg2Rad, b = 6 * p.groesse; return new[] { -b, b }.Select(q => new Vector4(p.x + Mathf.Cos(w) * q, p.y + 3, p.z - Mathf.Sin(w) * q, 3 * p.groesse)); }))
