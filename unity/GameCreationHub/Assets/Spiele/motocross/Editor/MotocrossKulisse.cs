@@ -56,6 +56,16 @@ public static class MotocrossKulisse
         N.Rohr("traverse", new(0, -.3f, 0), new(0, 3.6f, 0), .022f); string m = ZELTE[(nr % 3 + 3) % 3]; const int n = 6; float a = z.Z(-.5f, .5f); // Segelfahne, leicht gewölbt
         // Beachflag: unten schmal, oben in einem Bogen zum Mast, vom Wind gewölbt
         const int hoch = 14; Vector3 P(int k, int j) { float h = j / (float)hoch, breit = .74f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(Mathf.PI * Mathf.Lerp(.16f, 1, h))), .55f), x = k / (float)n * breit, w = a + 1.57f; return new(Mathf.Sin(w) * x + Mathf.Cos(w) * .10f * x * Mathf.Sin(h * 5 + a * 9), .75f + h * 2.8f - x * .12f, Mathf.Cos(w) * x - Mathf.Sin(w) * .16f * x * Mathf.Sin(k * 1.1f + h * 4 + a * 7)); }
-        for (int i = 0; i < n; i++) for (int j = 0; j < hoch; j++) { var q = Vector3.Cross(P(i, j + 1) - P(i, j) + Vector3.up * .01f, P(i + 1, j) - P(i, j)).normalized; string st = j is 3 or 4 ? ZELTE[(nr % 3 + 4) % 3] : m; foreach (int k in new[] { 1, -1 }) N.Flaeche(st, P(i, j) + q * (.003f * k), P(i, j + 1) + q * (.003f * k), P(i + 1, j + 1) + q * (.003f * k), P(i + 1, j) + q * (.003f * k), q * k); }
+        // Eine Normale je Ecke, gemittelt über die Nachbarn: Mit einer je Fläche sah das Tuch aus wie aus Klötzchen. Die Spitze (j = hoch) hat keine Breite, dort gilt die Reihe darunter
+        Vector3 Normale(int i, int j) { j = Mathf.Min(j, hoch - 1); return Vector3.Cross(P(i, j + 1) - P(i, Mathf.Max(0, j - 1)) + Vector3.up * .01f, P(Mathf.Min(n, i + 1), j) - P(Mathf.Max(0, i - 1), j)).normalized; }
+        foreach (int k in new[] { 1, -1 })
+        {
+            var e = new int[n + 1, hoch + 1]; for (int i = 0; i <= n; i++) for (int j = 0; j <= hoch; j++) { var q = Normale(i, j) * k; e[i, j] = N.Ecke(P(i, j) + q * .003f, q); }
+            for (int i = 0; i < n; i++) for (int j = 0; j < hoch; j++)
+            {
+                string st = j is 3 or 4 ? ZELTE[(nr % 3 + 4) % 3] : m; int a1 = e[i, j], b1 = e[i, j + 1], c1 = e[i + 1, j + 1], d1 = e[i + 1, j];
+                if (k > 0) { N.Dreieck(st, a1, b1, c1); N.Dreieck(st, a1, c1, d1); } else { N.Dreieck(st, a1, c1, b1); N.Dreieck(st, a1, d1, c1); }
+            }
+        }
     }
 }
