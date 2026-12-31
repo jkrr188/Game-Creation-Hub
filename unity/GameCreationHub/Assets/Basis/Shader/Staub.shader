@@ -8,6 +8,7 @@ Shader "Basis/Staub"
         _Bild("Bild", 2D) = "black" {} _Farbe("Farbe", Color) = (.63,.54,.44,1) _Dichte("Dichte", Range(0, 1)) = .5
         _Weich("Weicher Rand (Anteil der Größe)", Range(.01, 1)) = .3 _Nah("Ausblenden vor der Kamera (m)", Range(.05, 4)) = 1.4
         _Glut("Gegenlicht", Range(0, 2)) = 1 _Punkt("1 = runder Punkt statt Bild", Float) = 0
+        _Ton("1 = Farbe des Teilchens zählt mit", Float) = 0 _Fern("1 = Punkte vor Himmel und Ferne ausblenden", Float) = 0
     }
     HLSLINCLUDE
     #pragma target 4.5
@@ -20,13 +21,13 @@ Shader "Basis/Staub"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/AtmosphericScattering/AtmosphericScattering.hlsl"
     #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/AmbientProbe.hlsl"
     TEXTURE2D(_Bild); SAMPLER(sampler_Bild);
-    CBUFFER_START(UnityPerMaterial) float4 _Bild_ST, _Farbe; float _Dichte, _Weich, _Nah, _Glut, _Punkt; CBUFFER_END
+    CBUFFER_START(UnityPerMaterial) float4 _Bild_ST, _Farbe; float _Dichte, _Weich, _Nah, _Glut, _Punkt, _Ton, _Fern; CBUFFER_END
     struct A { float3 p : POSITION; float4 farbe : COLOR; float4 uv : TEXCOORD0; float2 mehr : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
-    struct V { float4 cs : SV_Position; float3 ws : TEXCOORD0; float4 uv : TEXCOORD1; float4 l : TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO }; // l: Bildwechsel, Deckung, weicher Rand in Metern, Sonne (0 = Schatten)
+    struct V { float4 cs : SV_Position; float3 ws : TEXCOORD0; float4 uv : TEXCOORD1; float4 l : TEXCOORD2; float3 ton : TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO }; // l: Bildwechsel, Deckung, weicher Rand in Metern, Sonne (0 = Schatten)
     V vert(A i)
     {
         V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-        o.ws = TransformObjectToWorld(i.p); o.cs = TransformWorldToHClip(o.ws); o.uv = i.uv; float sonne = 1;
+        o.ws = TransformObjectToWorld(i.p); o.cs = TransformWorldToHClip(o.ws); o.uv = i.uv; o.ton = lerp(1, i.farbe.rgb, _Ton); float sonne = 1;
         if (_DirectionalShadowIndex >= 0)
         {
             DirectionalLightData d = _DirectionalLightDatas[_DirectionalShadowIndex];
@@ -37,7 +38,7 @@ Shader "Basis/Staub"
     float4 frag(V i) : SV_Target
     {
         UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); float3 v = GetWorldSpaceNormalizeViewDir(i.ws), n = v; float dick = 0, a;
-        if (_Punkt > .5) { float2 e = i.uv.xy * 2 - 1; a = saturate(1 - dot(e, e)); a *= a; }
+        if (_Punkt > .5) { float2 e = i.uv.xy * 2 - 1; a = saturate(1 - dot(e, e)); a *= a * (1 - _Fern * smoothstep(30, 90, LinearEyeDepth(LoadCameraDepth(i.cs.xy), _ZBufferParams))); } // vor Himmel und Ferne sähe jeder Punkt wie ein Fleck auf der Linse aus
         else
         {
             float4 b = lerp(SAMPLE_TEXTURE2D(_Bild, sampler_Bild, i.uv.xy), SAMPLE_TEXTURE2D(_Bild, sampler_Bild, i.uv.zw), i.l.x); a = b.a; dick = b.b;
@@ -52,7 +53,7 @@ Shader "Basis/Staub"
             float c = dot(-v, zur), p = min(.64 / pow(max(1.36 - 1.2 * c, .01), 1.5), 5); // Henyey-Greenstein, g = 0,6: Blick zur Sonne = hell, gedeckelt
             licht += d.color * i.l.w * (saturate(dot(n, zur) * .6 + .4) * .16 + p * _Glut * .0796 * exp(-1.6 * dick));
         }
-        float3 f = _Farbe.rgb * licht * GetCurrentExposureMultiplier(), nf, no; PositionInputs o = GetPositionInput(i.cs.xy, _ScreenSize.zw, i.cs.z, i.cs.w, i.ws);
+        float3 f = _Farbe.rgb * i.ton * licht * GetCurrentExposureMultiplier(), nf, no; PositionInputs o = GetPositionInput(i.cs.xy, _ScreenSize.zw, i.cs.z, i.cs.w, i.ws);
         EvaluateAtmosphericScattering(o, v, nf, no); f = f * (1 - no) + nf; return float4(f * a, a);
     }
     ENDHLSL

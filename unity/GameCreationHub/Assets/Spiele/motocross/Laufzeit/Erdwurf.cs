@@ -100,7 +100,7 @@ namespace Mx
         public float Klumpengroesse(float grob)
         {
             float g = Zufall();
-            return .022f + (.030f + .055f * grob) * g * g * g;
+            return .018f + (.024f + .040f * grob) * g * g * g * g; // große Brocken sind selten, sonst wirkt der Wurf wie ein Haufen Kugeln
         }
         public float Kruemelgroesse() => Zufall(.007f, .021f);
 
@@ -143,7 +143,7 @@ namespace Mx
                         }
                     }
                     float x = a.ort.x - auge.x, y = a.ort.y - auge.y, z = a.ort.z - auge.z, d = x * x + y * y + z * z;
-                    if (d > weit * weit || d < 2) continue; // unter 1,4 m vor der Linse wäre ein Klumpen ein schwarzer Fleck
+                    if (d > weit * weit || d < 3.2f) continue; // unter 1,8 m vor der Linse wäre ein Klumpen ein schwarzer Fleck
                     ziel[n].objectToWorld = alt[i];
                     ziel[n++].prevObjectToWorld = vorher;
                 }
