@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -68,6 +69,18 @@ namespace Mx
                 if (dx * dx + dz * dz < r * r) return false;
             }
             return true;
+        }
+        /// So viele Meter ragt der Boden irgendwo über die schräge Ebene durch beide Räder (mindestens 0), auf ±breit × ±lang um das Bike
+        public static float Hub(Vector3 ort, float yaw, float neig, float kipp, float breit, float lang, Func<float, float, float> boden)
+        {
+            float sin = Mathf.Sin(yaw), cos = Mathf.Cos(yaw), tx = Mathf.Tan(kipp), tz = Mathf.Tan(neig), hub = 0;
+            for (int j = -8; j <= 8; j++)
+                for (int i = -3; i <= 3; i++)
+                {
+                    float x = breit * i / 3, z = lang * j / 8;
+                    hub = Mathf.Max(hub, boden(ort.x + cos * x + sin * z, ort.z - sin * x + cos * z) - ort.y - x * tx - z * tz);
+                }
+            return hub;
         }
         /// Beide Räder auf dem Boden
         static Stellplatz Richte(Strecke T, Vector3 p, float yaw)

@@ -127,7 +127,7 @@ public static class MotocrossBau
     static (Motorrad, Fahrer) Fahrzeug(Transform w)
     {
         var o = new GameObject("Motorrad"); o.transform.SetParent(w); var r = o.AddComponent<Motorrad>(); r.kippe = Leer("Kippe", o.transform); r.koerper = Leer("Körper", r.kippe); r.schwinge = Leer("Schwinge", r.koerper, Motorrad.SCHWINGE); r.hinterrad = Leer("Hinterrad", r.schwinge, Motorrad.HINTEN - Motorrad.SCHWINGE); r.lenkung = Leer("Lenkung", r.koerper, Motorrad.STEUER); r.gabel = Leer("Gabel", r.lenkung); r.vorderrad = Leer("Vorderrad", r.gabel, Motorrad.VORN - Motorrad.STEUER);
-        var fahrer = MotocrossFahrer.Baue(r); MotocrossFuhrpark.Baue(r); if (Park) MotocrossFuhrpark.Reihe(w, T, r); return (r, fahrer);
+        var fahrer = MotocrossFahrer.Baue(r); MotocrossFuhrpark.Baue(r); MotocrossBoxenplatz.Baue(w, T, r.GetComponent<Fuhrpark>()); if (Park) MotocrossFuhrpark.Reihe(w, T, r); return (r, fahrer);
     }
     static void Licht(Transform w, Motorrad rad, Fahrer fahrer)
     {

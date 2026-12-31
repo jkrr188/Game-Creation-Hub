@@ -5,6 +5,7 @@ float4 _MxWind;        // xy = Richtung, z = Stärke (0…1), w = Zeit in Sekund
 float4 _MxGrasFeld;    // xy = Ecke des Geländes, z = 1 / Kantenlänge, w = Punkte der Höhenkarte je Kante
 float4 _MxGrasHub;     // x = tiefster Punkt, y = Höhenspanne, z = Weite der Sicht in Metern, w = Dichte
 float4 _MxGrasDruck;   // xyz = Motorrad, w = Reichweite des Fahrtwinds in Metern (0 = in der Luft)
+float4 _MxGrasFrei;    // xy = Mitte der Werkstatt, z = bis hier kein Gras, w = ab hier wieder alles; 0 = keine offen (Laufzeit/Boxenplatz.cs)
 float4 _MxGrasStaub;   // rgb = mittlere Farbe der losen Erde, a = wie stark sie auf den Halmen liegt
 float4 _MxGrasTon;     // rgb = mittlere Farbe der gemalten Wiese: Dorthin läuft das Gras in der Ferne, sonst sähe man, wo es aufhört
 TEXTURE2D(_MxGrasHoehe);
@@ -107,6 +108,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float2 c = liegt ? SAMPLE_TEXTURE2D_LOD(_MxGrasMaskeC, s_linear_clamp_sampler, uv, 0).rg : 0;
     float dichte = (liegt ? (art < 6.5 ? c.r : c.g) : art < .5 ? a.r : art < 1.5 ? a.g : art < 2.5 ? a.b : art < 3.5 ? a.a : art < 4.5 ? b.r : b.g) * _MxGrasHub.w;
     bool flor = art > .2 && art < .5; float wiese = art < .5 ? _MxGrasTon.w : 0; if (flor) dichte = smoothstep(.02, .36, a.r + .5 * (a.g + a.b)) * _MxGrasHub.w; // reicht weiter als die Büschel, so läuft die Wiese in die Erde aus
+    if (_MxGrasFrei.w > 0) dichte *= smoothstep(_MxGrasFrei.z, _MxGrasFrei.w, length(wurzel - _MxGrasFrei.xy) + .7 * (zufall2 - .5));
     float weg = length(wurzelRel.xz), ferne = weg / max(1, _MxGrasHub.z);
 
     // Größe: am Rand eines Flecks klein, zur Kamera hin weg, in der Ferne dünnt es aus. Weiter weg stehen weniger, dafür etwas größere Büschel

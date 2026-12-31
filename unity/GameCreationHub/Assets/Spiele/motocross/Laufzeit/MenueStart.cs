@@ -43,14 +43,17 @@ namespace Mx
             if (los) Klang(true);
             return los;
         }
-        /// Schräger Knopf: gelb unter Maus oder Tasten. wichtig = hell auch ohne Auswahl, davon gibt es auf einer Seite höchstens einen
-        bool SchildKnopf(Rect r, string s, bool wichtig, float gross = 28)
+        /// Schräger Knopf: gelb unter Maus oder Tasten. wichtig = hell auch ohne Auswahl, davon gibt es auf einer Seite höchstens einen.
+        /// dazu = kleine zweite Zeile
+        bool SchildKnopf(Rect r, string s, bool wichtig, float gross = 28, string dazu = null)
         {
             bool los = Bedienung.Knopf(r, out bool hell);
             float g = Weich(Glanz("Knopf " + s, hell));
             Zeichen.Schild(r, (wichtig ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.14f)).Mit(auf));
             Zeichen.Schild(new Rect(r.x, r.y, r.width * g, r.height), Zeichen.GELB.Mit(auf));
-            Zeichen.Schrift(r.center.x, r.center.y, s, gross, (wichtig || g > .5f ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf), Rand.Mitte, false, r.width - 24);
+            var c = wichtig || g > .5f ? Zeichen.TINTE : Zeichen.PAPIER;
+            Zeichen.Schrift(r.center.x, r.center.y - (dazu == null ? 0 : 12), s, gross, c.Mit(auf), Rand.Mitte, false, r.width - 24);
+            if (dazu != null) Zeichner.Text(r.center.x, r.center.y + 18, dazu, 21, c.Mit(auf), Schnitt.Halbfett, Rand.Mitte, false, r.width - 44);
             if (los) Klang(true);
             return los;
         }

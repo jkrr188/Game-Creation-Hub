@@ -149,6 +149,17 @@ static partial class Ablaeufe
                 platz is { } q ? $"{info.name}: Werkstatt {(T.frei ? $"{(q.ort - T.Ort(T.Start, 0, out _)).magnitude:0} m hinter dem Gipfel" : "vor einem Zelt")}, {q.frei:0.0} m frei, Gefälle {q.neig * Mathf.Rad2Deg:0.0}° und {q.kipp * Mathf.Rad2Deg:0.0}°" : $"{info.name}: kein Platz");
         }
 
+        // Die Boxenmatte: Bike und Matte steigen gemeinsam, bis kein Boden durchkommt. Mehr als ein paar Zentimeter wäre ein Podest
+        foreach (var info in Strecken.Szenen)
+        {
+            var T = new Strecke(info.id);
+            if (Stellplatz.Suche(T, new Bewuchs(T).Hindernisse().ToList()) is not { } p) continue;
+            var relief = new Relief(T);
+            float Boden(float x, float z) => T.Sicht(x, z) + relief.Hoehe(x, z);
+            float hub = Stellplatz.Hub(p.ort, p.yaw, p.neig, p.kipp, .32f, 1.10f, Boden), rest = Stellplatz.Hub(p.ort + Vector3.up * (hub + .001f), p.yaw, p.neig, p.kipp, .32f, 1.10f, Boden);
+            Pruef(hub < .12f && rest == 0, $"{info.name}: Boxenmatte liegt {hub * 100:0.0} cm über den Rädern von vorher, kein Boden kommt durch");
+        }
+
         foreach (float breit in new[] { 1920f, 1440 }) Enge($"Werkstatt {breit:0} breit", schau => Seiten(breit, schau), 870);
     }
     /// Unity meldet den Ort im Ereignis falsch (Linux, Spiel kleiner als der Monitor): Es zählt nur, wo die Maus wirklich steht
