@@ -261,7 +261,42 @@ public static class MotocrossOrt
                 foreach (var c in o.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c); // Anstoßen rechnet Fahrwerk.cs
             }
         }
-        var l = new GameObject("Pfützen").transform; l.SetParent(welt, false); int nr = 0;
-        foreach (var p in Pfuetzen.InSenken(T, new Relief(T), Bewuchs.Pfuetzen(T))) { nr++; Rep.Aufkleber(nr % 3 == 0 ? "pfuetze_02" : "pfuetze_01", new Vector3(p.x, p.y, p.z), Vector3.down, breite: p.w, drehung: nr * 137 % 360, tiefe: .6f, sicht: 90, reihenfolge: 5, eltern: l); }
+        Pfuetzen(welt, T);
+    }
+    /// Wasser steht waagrecht in den Senken und spiegelt, darum herum ein dunkler, nasser Saum als Aufkleber
+    static void Pfuetzen(Transform welt, Strecke T)
+    {
+        var relief = new Relief(T);
+        var alle = global::Pfuetzen.InSenken(T, relief, Bewuchs.Pfuetzen(T));
+        if (alle.Count == 0) return;
+        var l = MotocrossBau.Leer("Pfützen", welt);
+        var saum = Stoffe.Decal("pfuetze_saum", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/pfuetze_saum.png", linear: true, klemmen: true, strom: false), null, new(.17f, .125f, .09f), .46f, .62f);
+        Stoffe.Glatt("pfuetze", "#372c20", .92f, 0, x => x.SetFloat("_SupportDecals", 0));
+        var ecken = new List<Vector3>();
+        var dreiecke = new List<int>();
+        int nr = 0;
+        foreach (var p in alle)
+        {
+            if (!global::Pfuetzen.Wasser(T, relief, p, ecken, dreiecke)) continue;
+            var d = MotocrossBau.Leer("Saum", l, new(p.x, p.y, p.z)).gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.DecalProjector>();
+            d.transform.localRotation = Quaternion.LookRotation(Vector3.down, Vector3.forward) * Quaternion.Euler(0, 0, nr++ * 137 % 360);
+            d.material = saum;
+            d.scaleMode = UnityEngine.Rendering.HighDefinition.DecalScaleMode.ScaleInvariant;
+            d.pivot = Vector3.zero;
+            d.size = new(p.w * 1.45f, p.w * 1.45f, .6f);
+            d.drawDistance = 80;
+            d.fadeScale = .75f;
+        }
+        if (nr == 0) return;
+        var netz = new Mesh { name = "Pfützen", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+        netz.SetVertices(ecken);
+        netz.SetNormals(ecken.ConvertAll(_ => Vector3.up));
+        netz.SetUVs(0, ecken.ConvertAll(e => new Vector2(e.x, e.z)));
+        netz.SetTriangles(dreiecke, 0);
+        netz.RecalculateTangents();
+        netz.RecalculateBounds();
+        netz.RecalculateUVDistributionMetrics();
+        MotocrossBau.Ding("Wasser", l, MotocrossBau.Lege(netz), new[] { "pfuetze" }).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        Debug.Log($"PFÜTZEN {nr}, {dreiecke.Count / 3} Dreiecke");
     }
 }

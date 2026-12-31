@@ -78,6 +78,7 @@ public static class MotocrossBau
         Dreck("schwarzmetall", .55f, .3f); Stoffe.Glatt("chrom", "#b9bbbd", .72f, 1); Stoffe.Glatt("gold", "#c08a2c", .74f, 1); Stoffe.Glatt("kruemmer", "#b98a52", .66f, 1); Stoffe.Glatt("kette", "#2a2a2c", .5f, .8f); Dreck("weiss", .68f); Dreck("gummi", .2f); Stoffe.Glatt("dunkelgrau", "#26282b", .4f); Dreck("plastik", .60f); Dreck("alu", .6f, 1);
         Stoffe.Glatt("pfosten", "#d8d4c8", .35f); Stoffe.Glatt("traverse", "#9a9ea2", .6f, 1); Stoffe.Lit("banner", new Stoffe.Satz { farbe = Tex("banner.jpg") }, 1, w, 0, .3f); MotocrossNatur.Material(); MotocrossKulisse.Material();
         Stoffe.Lit("banden", new Stoffe.Satz { farbe = Stoffe.Tex(Spiel + "/Texturen/banden.jpg") }, 1, w, 0, .35f);
+        foreach (var n in new[] { "banden_staub", "banden_matsch" }) Stoffe.Lit(n, new Stoffe.Satz { farbe = Stoffe.Tex($"{Spiel}/Texturen/{n}.jpg") }, 1, w, 0, n == "banden_matsch" ? .16f : .28f);
         Stoffe.Lit("stroh", Stoffe.Bib("gelaende", "sand"), .9f, new Color(1f, .84f, .5f), 0, .2f, 1.6f);
         Teilchen("staub", new Color(.50f, .43f, .36f, .24f), Punkt("wolke", 128, r => Mathf.Pow(Mathf.Clamp01(1 - r), 1.6f))); Stoffe.Lit("brocken", MotocrossNatur.Boden("lehm_locker"), .25f, Heide ? new Color(.75f, .68f, .62f) : MotocrossOrt.Brocken, 0, .25f);
     }

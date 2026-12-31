@@ -10,14 +10,17 @@ public static class MotocrossDreck
     const string Bilder = MotocrossBau.Spiel + "/Texturen/";
     static readonly Color STAUBFARBE = new(.56f, .45f, .34f);
 
+    /// Nasse Spritzer sind so viel heller als die Krümel (Dreck.ERDE nimmt es bei trockener Erde wieder heraus)
+    const float NASS_HELL = 1.25f;
+
     /// Je Strecke: wie viel Staub, wie grobe Klumpen, Farbe und Glätte der frisch aufgerissenen Erde (feuchter und dunkler als die Bahn)
-    struct Boden { public float trocken, grob, glatt; public Color erde, schwarm; }
+    struct Boden { public float trocken, grob, glatt, fahne; public Color erde, schwarm; }
     static Boden Von(string strecke) => strecke switch
     {
-        "grube" => new() { trocken = 1.25f, grob = .35f, glatt = .18f, erde = new(.80f, .47f, .34f), schwarm = new(.40f, .21f, .13f) },
-        "wald" => new() { trocken = .16f, grob = .80f, glatt = .52f, erde = new(.36f, .30f, .25f), schwarm = new(.115f, .088f, .066f) },
-        "freeride" => new() { trocken = .75f, grob = .50f, glatt = .24f, erde = new(.58f, .47f, .38f), schwarm = new(.25f, .185f, .13f) },
-        _ => new() { trocken = .70f, grob = .65f, glatt = .32f, erde = new(.62f, .53f, .46f), schwarm = new(.23f, .16f, .11f) },
+        "grube" => new() { trocken = 1.25f, grob = .35f, glatt = .18f, erde = new(.80f, .47f, .34f), schwarm = new(.40f, .21f, .13f), fahne = 1.55f },
+        "wald" => new() { trocken = .16f, grob = .80f, glatt = .52f, erde = new(.47f, .37f, .285f), schwarm = new(.17f, .122f, .086f), fahne = 1.5f },
+        "freeride" => new() { trocken = .75f, grob = .50f, glatt = .24f, erde = new(.58f, .47f, .38f), schwarm = new(.25f, .185f, .13f), fahne = 1.5f },
+        _ => new() { trocken = .70f, grob = .65f, glatt = .32f, erde = new(.62f, .53f, .46f), schwarm = new(.23f, .16f, .11f), fahne = 1.5f },
     };
 
     /// Übersetzt den Shader wirklich einmal. Klappt das nicht, bleibt der alte, schlichte Staub im Spiel statt rosa Vierecke
@@ -67,6 +70,26 @@ public static class MotocrossDreck
         return (p, r);
     }
     /// Genau die Reihenfolge, die Staub.shader liest: TEXCOORD0 = UV + UV2, TEXCOORD1 = Bildwechsel, Größe
+    /// Gibt einem fremden Rauch (Auspuff) denselben weichen, beleuchteten Stoff. Übersetzt der Shader nicht, bleibt der alte
+    public static void Weich(ParticleSystem p)
+    {
+        var m = Stoff("auspuffqualm", Stoffe.Tex(Bilder + "staub.png", linear: true, klemmen: true, strom: false), new(.62f, .64f, .67f), 1, .5f, 1.2f, .55f, false);
+        if (!ShaderGeht(m)) return;
+        var r = p.GetComponent<ParticleSystemRenderer>();
+        r.sharedMaterial = m;
+        r.maxParticleSize = .35f;
+        // Der Fahrtwind reißt ihn auseinander: ein Teil des Tempos geht mit, dann bleibt er stehen
+        var i = p.inheritVelocity;
+        i.enabled = true;
+        i.mode = ParticleSystemInheritVelocityMode.Initial;
+        i.curve = new ParticleSystem.MinMaxCurve(.25f, .6f);
+        var l = p.limitVelocityOverLifetime;
+        l.enabled = true;
+        l.limit = .6f;
+        l.dampen = .12f;
+        Stroeme(r);
+        Bilderfolge(p);
+    }
     static void Stroeme(ParticleSystemRenderer r) => r.SetActiveVertexStreams(new List<ParticleSystemVertexStream>
     {
         ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.UV2, ParticleSystemVertexStream.AnimBlend, ParticleSystemVertexStream.SizeX,
@@ -129,7 +152,7 @@ public static class MotocrossDreck
         if (geht)
         {
             var krume = Stoffe.Tex(Bilder + "krume.png", linear: true, klemmen: true, strom: false);
-            var (k, kr) = Anlage(o.transform, "Erdschwarm", Dreck.SCHWARM, 1, Stoff("erdschwarm", krume, w.schwarm, 1, .12f, 1.3f, .18f, false));
+            var (k, kr) = Anlage(o.transform, "Erdschwarm", Dreck.SCHWARM, 1, Stoff("erdschwarm", krume, w.schwarm * NASS_HELL, 1, .12f, 1.3f, .18f, false));
             d.schwarm = k;
             h = k.main;
             h.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
@@ -146,19 +169,41 @@ public static class MotocrossDreck
             l.multiplyDragByParticleSize = l.multiplyDragByParticleVelocity = false;
             Stroeme(kr);
             Bilderfolge(k);
+
+            // Weiche Erdfahne: der feinste Teil des Wurfs, dicht am Reifen und nach einer halben Sekunde verweht. Verbindet die einzelnen Krümel
+            var (e, er) = Anlage(o.transform, "Erdfahne", Dreck.FAHNE, .55f, Stoff("erdfahne", bild, w.schwarm * (w.fahne * NASS_HELL), .62f, .28f, 1.6f, .30f, false));
+            d.fahne = e;
+            h = e.main;
+            h.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
+            er.maxParticleSize = .45f;
+            g = e.sizeOverLifetime;
+            g.enabled = true;
+            g.size = new ParticleSystem.MinMaxCurve(2.4f, new AnimationCurve(new Keyframe(0, .28f, 0, 2.2f), new Keyframe(1, 1, .4f, 0)));
+            Deckung(e, (0, 0), (1, .08f), (.45f, .45f), (0, 1));
+            l = e.limitVelocityOverLifetime;
+            l.enabled = true;
+            l.limit = 1000;
+            l.dampen = 0;
+            l.drag = 2.4f;
+            l.multiplyDragByParticleSize = l.multiplyDragByParticleVelocity = false;
+            dreht = e.rotationOverLifetime;
+            dreht.enabled = true;
+            dreht.z = new ParticleSystem.MinMaxCurve(-1.2f, 1.2f);
+            Stroeme(er);
+            Bilderfolge(e);
         }
 
         // Klumpen: echte Netze mit Licht und Schatten, gezeichnet von Dreck.cs in fünf Aufrufen
-        d.klumpen = new[] { Klumpen(0, 2, .30f), Klumpen(1, 1, .34f), Klumpen(2, 1, .26f), Klumpen(3, 1, .22f), Klumpen(4, 0, .16f) };
+        d.klumpen = new[] { Klumpen(0, 2, .46f), Klumpen(1, 1, .50f), Klumpen(2, 1, .42f), Klumpen(3, 1, .34f), Klumpen(4, 0, .30f) };
         d.erde = Stoffe.Lit("erdklumpen", MotocrossNatur.Boden("lehm_locker"), 1.6f, w.erde, 0, w.glatt, 1.4f);
 
         // Schwebstaub: Dreck.cs setzt die Punkte selbst
         if (geht)
         {
-            var (p, pr) = Anlage(o.transform, "Schwebstaub", Dreck.SCHWEB, 0, Stoff("schwebstaub", null, STAUBFARBE, .55f, .3f, .7f, 1.6f, true));
+            var (p, pr) = Anlage(o.transform, "Schwebstaub", Dreck.SCHWEB, 0, Stoff("schwebstaub", null, STAUBFARBE, .42f, .3f, 1.8f, 1.3f, true));
             d.schweb = p;
             Stroeme(pr);
-            pr.maxParticleSize = .02f;
+            pr.maxParticleSize = .004f; // höchstens sechs Bildpunkte bei 1440 Zeilen
         }
         return d;
     }
@@ -190,7 +235,7 @@ public static class MotocrossDreck
         }
         float Beule(Vector3 p, float f, int saat)
             => (Mathf.PerlinNoise(p.x * f + saat * 7.3f + 20, p.y * f + 31) + Mathf.PerlinNoise(p.y * f + saat * 3.7f + 40, p.z * f + 17) + Mathf.PerlinNoise(p.z * f + 60, p.x * f + saat * 5.1f + 23)) / 3 - .5f;
-        var flach = new Vector3(1, .74f + .05f * nr, .84f);
+        var flach = new Vector3(1, .50f + .06f * nr, .74f); // Schollen und Splitter, keine Kugeln
         var uv = new List<Vector2>();
         float gross = 0;
         for (int i = 0; i < v.Count; i++)

@@ -62,6 +62,7 @@ public static class MotocrossFuhrpark
         var q = MotocrossBau.Leer("Qualm", r.koerper, new(.145f, .850f, -.79f));
         q.localRotation = Quaternion.LookRotation(new Vector3(.04f, .48f, -1));
         park.qualm = Qualm(q.gameObject);
+        MotocrossDreck.Weich(park.qualm);
         stuecke.Add(new Fuhrpark.Stueck { o = q.gameObject, bikes = Bikes.Alle.Where(b => b.motor != MotorArt.Elektro).Select(b => b.id).ToArray(), arten = new string[0] });
 
         park.stuecke = stuecke.ToArray();
@@ -158,7 +159,7 @@ public static class MotocrossFuhrpark
     }
     static ParticleSystem Qualm(GameObject o)
     {
-        var p = o.AddComponent<ParticleSystem>(); var h = p.main; h.maxParticles = 60; h.simulationSpace = ParticleSystemSimulationSpace.World; h.startSpeed = new ParticleSystem.MinMaxCurve(.8f, 1.8f); h.startLifetime = new ParticleSystem.MinMaxCurve(.5f, 1.1f); h.startSize = new ParticleSystem.MinMaxCurve(.14f, .26f); h.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2); h.gravityModifier = -.03f; h.loop = true; h.playOnAwake = true;
+        var p = o.AddComponent<ParticleSystem>(); var h = p.main; h.maxParticles = 48; h.simulationSpace = ParticleSystemSimulationSpace.World; h.startSpeed = new ParticleSystem.MinMaxCurve(.8f, 1.8f); h.startLifetime = new ParticleSystem.MinMaxCurve(.5f, 1.1f); h.startSize = new ParticleSystem.MinMaxCurve(.14f, .26f); h.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2); h.gravityModifier = -.03f; h.loop = true; h.playOnAwake = true;
         var e = p.emission; e.rateOverTime = 5; e.enabled = false; var f = p.shape; f.enabled = true; f.shapeType = ParticleSystemShapeType.Cone; f.angle = 9; f.radius = .01f; var g = p.sizeOverLifetime; g.enabled = true; g.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .3f), new Keyframe(.3f, 1), new Keyframe(1, 2.4f)));
         var c = p.colorOverLifetime; c.enabled = true; var v = new Gradient(); v.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(.0f, 0), new GradientAlphaKey(1, .12f), new GradientAlphaKey(0, 1) }); c.color = v; var r = o.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = Stoffe.Hol("qualm"); r.shadowCastingMode = ShadowCastingMode.Off; return p;
     }

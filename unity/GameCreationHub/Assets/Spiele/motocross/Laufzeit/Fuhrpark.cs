@@ -55,7 +55,10 @@ public class Fuhrpark : MonoBehaviour
     /// Zweitakter verbrennen Öl mit: blaue Fahne, beim Gasgeben unten herum am dichtesten. Der Viertakter flimmert unter Last nur ganz leicht,
     /// nimmt man bei hoher Drehzahl das Gas weg, pufft es ein paar Mal (zu hören ist das schon in Basis/Ton/MotorKlang.cs)
     const float LEERLAUF = 5, UNTER_GAS = 34, VIERTAKT = 7, PUFFT = .55f, PUFFER = 9;
-    static readonly Color HEISS = new(1, .96f, .90f, .30f), PUFF = new(.62f, .60f, .58f, .75f);
+    /// Deckung am dichtesten Punkt. Über .2 sieht man einzelne Wattebälle statt einer Fahne
+    static readonly Color OEL = new(.80f, .88f, 1, .19f), HEISS = new(1, .96f, .90f, .06f), PUFF = new(.62f, .60f, .58f, .13f);
+    /// Ein Knall schiebt so viele Teilchen hintereinander heraus
+    const int WOLKE = 4;
     bool zweitakt;
     float gasVorher, schub, naechster;
     public void Rauche(float gas, float drehzahl, bool an, float dt)
@@ -64,7 +67,7 @@ public class Fuhrpark : MonoBehaviour
         var e = qualm.emission;
         var h = qualm.main;
         e.enabled = an;
-        if (zweitakt) { h.startColor = Color.white; e.rateOverTime = LEERLAUF + UNTER_GAS * gas * Mathf.Lerp(1, .45f, drehzahl); return; }
+        if (zweitakt) { h.startColor = OEL; e.rateOverTime = LEERLAUF + UNTER_GAS * gas * Mathf.Lerp(1, .45f, drehzahl); return; }
         h.startColor = HEISS;
         e.rateOverTime = VIERTAKT * gas;
         gasVorher = Mathf.Max(gas, gasVorher - dt * 3); // so viel Gas lag eben noch an
@@ -75,7 +78,8 @@ public class Fuhrpark : MonoBehaviour
         naechster -= dt;
         if (naechster > 0) return;
         naechster = UnityEngine.Random.Range(.5f, 1.6f) / PUFFER;
-        qualm.Emit(new ParticleSystem.EmitParams { startColor = PUFF, startLifetime = .32f, startSize = .20f }, 2);
+        for (int i = 0; i < WOLKE; i++)
+            qualm.Emit(new ParticleSystem.EmitParams { startColor = PUFF, startLifetime = UnityEngine.Random.Range(.3f, .6f), startSize = UnityEngine.Random.Range(.16f, .34f) }, 1);
     }
     /// Kopien (Gegner, Geist) ruft niemand mit Rauche: Beim Neustart mitten in der Fahrt übernähmen sie den laufenden Rauch und qualmten das ganze Rennen
     public void OhneRauch() { if (qualm) qualm.gameObject.SetActive(false); }

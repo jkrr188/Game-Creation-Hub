@@ -450,6 +450,7 @@ public static class MotocrossStreckenrand
     static void Tuch(Netz n, int motiv, int art)
     {
         const int A = 26, B = 7;
+        string stoff = art == TUCH_ARTEN - 1 ? "banden_matsch" : "banden_staub"; // der Dreck steckt weich im Bild (werkzeuge/staub/banden.py), nicht als Flächen davor
         const float U = .13f, O = .98f, L = BANNER_LANG / 2 - .04f;
         float Tiefe(float x, float y)
         {
@@ -479,24 +480,8 @@ public static class MotocrossStreckenrand
             int x = E(i, j), y = E(i, j + 1), w = E(i + 1, j + 1), v = E(i + 1, j);
             // x läuft nach links: Unity zeigt Flächen, deren Ecken von vorn gesehen im Uhrzeigersinn stehen
             bool richtig = Vector3.Dot(Vector3.Cross(P(i, j + 1) - P(i, j), P(i + 1, j) - P(i, j)), N(i, j) * k) >= 0;
-            if (richtig) { n.Dreieck("banden", x, y, w); n.Dreieck("banden", x, w, v); }
-            else { n.Dreieck("banden", x, w, y); n.Dreieck("banden", x, v, w); }
-        }
-        // Getrockneter Schlamm: unten eine unregelmäßige Kruste, darüber Spritzer. Liegt knapp vor dem Tuch
-        float dreck = art == TUCH_ARTEN - 1 ? .46f : .15f;
-        Vector3 Vorn(float x, float y) { float i = x * A, j = y * B; int a = Mathf.Min((int)i, A - 1), b = Mathf.Min((int)j, B - 1); return Vector3.Lerp(Vector3.Lerp(P(a, b), P(a + 1, b), i - a), Vector3.Lerp(P(a, b + 1), P(a + 1, b + 1), i - a), j - b) + new Vector3(0, 0, .009f); }
-        float Kruste(float x) => dreck * (.25f + 1.1f * Bewuchs.Rausch(x * 9 + art * 13, motiv * 3.7f, 631) + .5f * (Bewuchs.Rausch(x * 34, motiv + art * 7, 632) - .5f));
-        for (int i = 0; i < 2 * A; i++)
-        {
-            float x0 = i / (2f * A), x1 = (i + 1) / (2f * A);
-            n.Flaeche("brocken", Vorn(x0, 0), Vorn(x0, Mathf.Clamp(Kruste(x0), .01f, .8f)), Vorn(x1, Mathf.Clamp(Kruste(x1), .01f, .8f)), Vorn(x1, 0), new(0, .15f, 1));
-        }
-        var zu = new Zufall(70 + motiv + 4 * art);
-        for (int i = 0; i < (art == TUCH_ARTEN - 1 ? 60 : 16); i++)
-        {
-            float x = zu.Z(.03f, .97f), y = zu.Z(.05f, .25f + dreck * 1.3f), g = zu.Z(.008f, .03f) * (1.2f - y);
-            Vector3 m = Vorn(x, y), o = new(zu.Z(-.3f, .3f) * g, g * zu.Z(.8f, 1.7f), 0), w = new(g * zu.Z(.6f, 1.1f), 0, 0);
-            n.Flaeche("brocken", m - w, m + o, m + w, m - o * .7f, new(0, .15f, 1));
+            if (richtig) { n.Dreieck(stoff, x, y, w); n.Dreieck(stoff, x, w, v); }
+            else { n.Dreieck(stoff, x, w, y); n.Dreieck(stoff, x, v, w); }
         }
         n.Rohr("traverse", new(L + .02f, -.4f, -.01f), new(L + .02f, 1.08f, -.01f), .02f, -1, 6, true);
         n.Rohr("traverse", new(0, -.4f, -.03f), new(0, 1.02f, -.03f), .017f, -1, 6, true);
