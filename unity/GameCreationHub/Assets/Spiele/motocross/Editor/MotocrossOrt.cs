@@ -275,13 +275,14 @@ public static class MotocrossOrt
         if (alle.Count == 0) return;
         var l = MotocrossBau.Leer("Pfützen", welt);
         var saum = Stoffe.Decal("pfuetze_saum", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/pfuetze_saum.png", linear: true, klemmen: true, strom: false), null, new(.17f, .125f, .09f), .46f, .62f);
-        // Trübes Wasser: Ein glatter Spiegel zeigte überall denselben hellen Himmel und war eine weiße Scheibe. Kleine Wellen holen Wald und Schatten ins Bild,
-        // die schwache Glanzfarbe hält auch flach gesehen den Himmel im Zaum (HDRP kürzt den Rand mit, sobald sie unter .02 liegt)
+        // Trübes Wasser: Ein glatter Spiegel zeigte überall denselben hellen Himmel und war eine weiße Scheibe. Kleine Wellen holen Wald und Schatten ins Bild.
+        // Flach gesehen spiegelt HDRP den Himmel auch bei Glanzfarbe null fast voll. Nur die Verdeckung in der Maske (Grün, .4) bremst das
         Stoffe.Glatt("pfuetze", "#33281c", .90f, 0, x =>
         {
             x.SetFloat("_SupportDecals", 0);
-            x.SetFloat("_MaterialID", 4); x.SetColor("_SpecularColor", new Color(.006f, .006f, .006f).gamma);
+            x.SetFloat("_MaterialID", 4); x.SetColor("_SpecularColor", new Color(.0025f, .0025f, .0025f).gamma);
             x.SetTexture("_NormalMap", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/pfuetze_wellen.png", normal: true, strom: false)); x.SetFloat("_NormalScale", .7f);
+            x.SetTexture("_MaskMap", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/pfuetze_maske.png", linear: true, strom: false));
             x.SetTextureScale("_BaseColorMap", Vector2.one / .9f);
         });
         var ecken = new List<Vector3>();
