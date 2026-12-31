@@ -28,6 +28,8 @@ public static class MotocrossLicht
         public float schatten; public Vector3 stufen; // Reichweite und Grenzen der Schattenstufen in Metern
         public float wolken;                     // wie dunkel ein Wolkenschatten ist, 0 = keine
         public float ausgleich;                  // Himmel: Schein um die Sonne sanfter, dafür die dunkle Seite heller, 0 = wie im Foto
+        public float gold;                       // Himmel: färbt Horizont und Wolken zur Sonne hin golden, 0 = wie im Foto
+        public float dunstschatten = 1;          // so dunkel ist der Schatten im Dunst. Unter 1: Neben der Kamera steht keine harte Kante zwischen Licht und Schatten in der Luft
         public float buendel = .72f, streuung = 1.1f;             // Dunst: wie eng er das Sonnenlicht nach vorn wirft (größer = greller Hof um die Sonne), wie hell
         public bool film;                        // Filmkurve (ACES): tiefes Schwarz, helle Stellen laufen weich aus statt weiß auszureißen. Aus: neutrale Kurve
         public bool lichter;                     // Blick zur Sonne: holt alles über Weiß (bis zum Dreißigfachen) in einen sichtbaren Verlauf zurück, darunter bleibt das Bild gleich
@@ -46,19 +48,19 @@ public static class MotocrossLicht
         sicht = 5200, dunst = new(1, .98f, .96f), strahlen = 380, hell = new(9.8f, 13.6f), korrektur = 1, waerme = 2, kontrast = 22, saettigung = -8, film = true, lichter = true, buendel = .6f,
         schatten = 210, stufen = new(11, 34, 90), wolken = .55f,
     };
-    /// Roter Lehm unter tiefblauem Himmel: hartes Licht quer zu den langen Geraden.
-    /// Der Himmel stand mit 84 % Helligkeit im Bild, weil die Belichtung sich nach dem dunklen Boden richtet; bei .7 bleiben rund 76 % und mehr Blau, bei .55 rund 70 %. tiefen: Blau in den Schatten auf 90 % (linear), dort lag es über Grün
+    /// Goldene Stunde im Tagebau: tiefe Sonne quer zu den langen Geraden, Wolkenbänke, die zur Sonne hin golden werden, lange Schatten.
+    /// Unter 18 Grad läge mehr als ein Zehntel der Bahn im Schatten der Wände. himmelsblick: Der Himmel behält neben dem dunklen Boden seine Farbe. tiefen: Blau in den Schatten auf 90 % (linear), dort lag es über Grün
     static readonly Ort GRUBE = new()
     {
-        himmel = "rep:vormittag_klar", hoch = 26, richtung = 290, lux = 68000, blau = 12500, sonne = new(1, .90f, .76f), boden = new(.30f, .13f, .07f),
-        himmelsblick = .7f, tiefen = new(1, 1, .955f), sicht = 9000, dunst = new(1, .98f, .95f), strahlen = 0, hell = new(10.6f, 14.5f), korrektur = .85f, waerme = 3, farbstich = -6, kontrast = 28, saettigung = -10, ausgleich = .25f, lichter = true,
+        himmel = "rep:nachmittag_wolken", gold = 1, hoch = 19, richtung = 290, lux = 54000, blau = 9500, sonne = new(1, .79f, .52f), boden = new(.30f, .13f, .07f),
+        himmelsblick = .78f, tiefen = new(1, 1, .955f), sicht = 7500, dunst = new(1, .97f, .92f), strahlen = 0, hell = new(10.1f, 14.2f), korrektur = .95f, waerme = 3, farbstich = -5, kontrast = 26, saettigung = -10, ausgleich = .15f, lichter = true,
         schatten = 200, stufen = new(11, 34, 90), wolken = .45f,
     };
     /// Klarer Morgen im Bergwald: Die Sonne kommt schräg durch die Stämme, der Frühdunst zeigt ihre Bahnen
     static readonly Ort WALD = new()
     {
         himmel = "rep:abend_schleier", hoch = 27, richtung = 135, lux = 46000, blau = 6800, sonne = new(1, .87f, .68f), boden = new(.07f, .07f, .04f),
-        himmelsblick = .8f, glanz = 1, sicht = 490, dunsthoehe = 260, dunst = new(1, 1, 1), hell = new(8.6f, 13.5f), korrektur = 1, waerme = 0, kontrast = 6, saettigung = -10, ausgleich = .25f, sonnenglanz = false, film = true, lichter = true, buendel = .57f, streuung = .68f,
+        himmelsblick = .8f, glanz = 1, sicht = 490, dunsthoehe = 260, dunst = new(1, 1, 1), hell = new(8.6f, 13.5f), korrektur = 1, waerme = 0, kontrast = 6, saettigung = -10, ausgleich = .25f, sonnenglanz = false, film = true, lichter = true, buendel = .57f, streuung = .60f, dunstschatten = .6f,
         schatten = 110, stufen = new(10, 28, 60), wolken = 0, spiegel = true,
     };
     /// Früher Nachmittag am Berg: warme Sonne, Quellwolken, deren Schatten über die Hänge ziehen.
@@ -109,10 +111,10 @@ public static class MotocrossLicht
     /// farbe = Farbe des Himmelslichts (linear, Helligkeit 1)
     static (string pfad, Vector3 farbe) Himmelsbild(Ort l)
     {
-        string id = Strecken.Aktiv, marke = $"{l.himmel[4..]}_{STAND}_{l.lux / l.blau:0.0}_{l.hoch:0}_{l.ausgleich:0.00}".Replace(',', '.'), z = $"{MotocrossBau.Aus}/Texturen/himmel_{marke}.hdr", merk = Path.ChangeExtension(z, ".txt"); if (fertig == id + marke && File.Exists(z)) return bild;
+        string id = Strecken.Aktiv, marke = $"{l.himmel[4..]}_{STAND}_{l.lux / l.blau:0.0}_{l.hoch:0}_{l.ausgleich:0.00}{(l.gold > 0 ? $"_g{l.gold:0.00}" : "")}".Replace(',', '.'), z = $"{MotocrossBau.Aus}/Texturen/himmel_{marke}.hdr", merk = Path.ChangeExtension(z, ".txt"); if (fertig == id + marke && File.Exists(z)) return bild;
         if (!File.Exists(z) || !File.Exists(merk))
         {
-            var p = Lies(MotocrossOrt.Himmel(l.himmel), out int w, out int h); var farbe = Bereite(p, w, h, l); Schreibe(z, p, w, h);
+            var p = Lies(MotocrossOrt.Himmel(l.himmel), out int w, out int h); if (l.gold > 0) Golden(p, w, h, l.gold); var farbe = Bereite(p, w, h, l); Schreibe(z, p, w, h);
             File.WriteAllText(merk, string.Join(" ", new[] { farbe.x, farbe.y, farbe.z }.Select(v => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)))); AssetDatabase.ImportAsset(z);
         }
         var f = File.ReadAllText(merk).Split(' '); float Z(int i) => float.Parse(f[i], System.Globalization.CultureInfo.InvariantCulture); fertig = id + marke; return bild = (z, new Vector3(Z(0), Z(1), Z(2)));
@@ -144,6 +146,20 @@ public static class MotocrossLicht
         using var d = File.Create(pfad); var kopf = System.Text.Encoding.ASCII.GetBytes($"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {h} +X {w}\n"); d.Write(kopf, 0, kopf.Length); d.Write(daten, 0, daten.Length);
     }
     static float Hell(Vector3 c) => c.x * .2126f + c.y * .7152f + c.z * .0722f;
+    /// Goldene Stunde: Der Horizont und alles Graue (Wolken) werden warm, am stärksten zur Sonne hin. Das Blau oben bleibt
+    static void Golden(Vector3[] p, int w, int h, float gold)
+    {
+        int best = 0; float max = -1; for (int i = 0; i < p.Length; i++) { float v = Hell(p[i]); if (v > max) { max = v; best = i; } } int mitte = best % w;
+        Parallel.For(0, h, y =>
+        {
+            float hoch = Mathf.Max(0, 90 - (y + .5f) / h * 180), unten = Mathf.Exp(-hoch / 16), oben = .75f * Mathf.Exp(-hoch / 45);
+            for (int x = 0; x < w; x++)
+            {
+                var c = p[y * w + x]; float nah = .5f + .5f * Mathf.Cos((x - mitte) * 2 * Mathf.PI / w), satt = Mathf.Clamp01((c.z - c.x) / Mathf.Max(1e-6f, Mathf.Max(c.x, Mathf.Max(c.y, c.z)))), wolke = 1 - Mathf.Clamp01((satt - .10f) / .45f);
+                float k = Mathf.Clamp01(gold * (unten * (.45f + .55f * nah) + oben * wolke * (.5f + .5f * nah)) * (1 - .35f * satt)); p[y * w + x] = Mal(c, new(1 + .34f * k, 1 - .15f * k, 1 - .52f * k));
+            }
+        });
+    }
     static Vector3 Bereite(Vector3[] p, int w, int h, Ort l)
     {
         int best = 0; float max = -1; for (int i = 0; i < p.Length; i++) { float v = Hell(p[i]); if (v > max) { max = v; best = i; } }
@@ -199,7 +215,7 @@ public static class MotocrossLicht
 
         foreach (var x in welt.GetComponentsInChildren<HDAdditionalLightData>()) if (x.name == "Sonne")
         {
-            x.SetShadowResolution(SCHATTENKARTE); x.angularDiameter = .6f; x.volumetricDimmer = l.streuung; x.affectSpecular = l.sonnenglanz; var licht = x.GetComponent<Light>(); if (l.wolken <= 0) continue;
+            x.SetShadowResolution(SCHATTENKARTE); x.angularDiameter = .6f; x.volumetricDimmer = l.streuung; x.volumetricShadowDimmer = l.dunstschatten; x.affectSpecular = l.sonnenglanz; var licht = x.GetComponent<Light>(); if (l.wolken <= 0) continue;
             licht.cookie = Wolken(l.wolken); licht.cookieSize2D = Vector2.one * WOLKENMASS; x.gameObject.AddComponent<Wolkenzug>().groesse = WOLKENMASS;
             // Am Start scheint die Sonne: Die hellste Stelle der Schablone (Mitte) liegt dort
             var o = T.Ort(T.Start, 0, out _); x.transform.position = new(o.x, T.Sicht(o.x, o.z), o.z);
