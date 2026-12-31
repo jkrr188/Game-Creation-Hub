@@ -10,21 +10,23 @@ public class Dreck : MonoBehaviour
 {
     // ---- Zum Nachstellen in Unity ----
     /// Obergrenzen: mehr lebt nie gleichzeitig. Weniger STAUB = sofort billiger, jede Wolke füllt bis zu ein Fünftel des Bildes
-    public const int STAUB = 170, SCHWARM = 420, SCHWEB = 70;
+    public const int STAUB = 160, SCHWARM = 330, FAHNE = 70, SCHWEB = 60;
     /// Klumpen weiter weg als so (Meter) werden nicht gezeichnet · ab hier werfen sie keinen Schatten mehr: nur die der großen Netze
     const float SICHT = 75;
-    /// Mengen: Klumpen aus Erdwurf.Klumpen mal diese Zahl · Schwärme je Klumpen · Staubwolken je Sekunde bei vollem Aufruhr
-    const float VIEL = 2, SCHWARM_JE = 3, STAUB_VOLL = 34;
+    /// Mengen: Klumpen aus Erdwurf.Klumpen mal diese Zahl · Schwärme und weiche Fahnen je Klumpen · Staubwolken je Sekunde bei vollem Aufruhr
+    const float VIEL = 1.7f, SCHWARM_JE = 2.4f, FAHNE_JE = .42f, STAUB_VOLL = 38;
+    /// Ab dieser Nässe spritzt es statt zu stauben · Spritzer je Sekunde bei 1 m/s auf ganz nassem Boden
+    const float NASS_AB = .55f, SPRITZT = 4;
     /// Gegner werfen so viel weniger und nur bis zu dieser Entfernung
     const float GEGNER = .35f, GEGNER_WEIT = 45, GEGNER_STAUB_WEIT = 90;
     /// Stollen graben: So viel zählt der Schlupf (höchstens so viel m/s dazu) und so viel je m/s² Schub am Boden. Schub bestimmt den Start, Schlupf die Kurve und den Gasstoß
     const float GRABEN = 2.6f, GRABEN_BIS = 3, GRABEN_SCHUB = .35f;
     /// Größe einer Staubwolke beim Entstehen und Lebensdauer (Sekunden). Sie wächst danach auf etwa das Dreifache
-    const float WOLKE_AB = 1.1f, WOLKE_BIS = 1.9f, STEHT_AB = 3.2f, STEHT_BIS = 5.5f;
+    const float WOLKE_AB = 1.1f, WOLKE_BIS = 1.9f, STEHT_AB = 2.6f, STEHT_BIS = 4.6f;
     const float HINTEN = .74f, WEIT = 11, HOCH = 3.2f; // Achse vor und hinter der Mitte, halbe Kantenlänge des Kastens mit Schwebstaub
 
     // ---- Vom Bau gesetzt ----
-    public ParticleSystem staub, schwarm, schweb;
+    public ParticleSystem staub, schwarm, fahne, schweb;
     /// Fünf Netze in der Reihenfolge von Erdwurf.PLATZ, alle mit Durchmesser 1
     public Mesh[] klumpen;
     public Material erde;
@@ -46,7 +48,7 @@ public class Dreck : MonoBehaviour
     public sealed class Spur
     {
         public Vector3 hinten, vorn;
-        public float staub, klumpen, schwarm, vorderrad;
+        public float staub, klumpen, schwarm, fahne, vorderrad, wasser;
         public bool da;
     }
 
@@ -107,6 +109,11 @@ public class Dreck : MonoBehaviour
                 var u = Erdwurf.Schleuder(fahrt, vorn, auf, felge, Erdwurf.Winkel(felge, hoch), wurf.Zufall(.45f, .85f)) + rechts * wurf.Zufall(-.5f, .5f);
                 Schwarm(o + Vector3.up * .1f + u * wurf.Zufall(0, dt + .02f), u, wurf.Zufall(.6f, 1.1f), Mathf.Clamp(.35f + u.y * .16f, .4f, 1.1f), Mathf.Lerp(1, .6f, hoch));
             }
+            for (s.fahne += FAHNE_JE; s.fahne >= 1; s.fahne--)
+            {
+                var u = Erdwurf.Schleuder(fahrt, vorn, auf, felge, Erdwurf.Winkel(felge, wurf.Zufall() * .8f), wurf.Zufall(.35f, .7f)) + rechts * wurf.Zufall(-.4f, .4f);
+                Fein(o + Vector3.up * .12f + u * wurf.Zufall(.01f, dt + .03f), u, wurf.Zufall(.26f, .44f), wurf.Zufall(.45f, .85f), wurf.Zufall(.6f, 1));
+            }
         }
         return stueck;
 
@@ -135,12 +142,31 @@ public class Dreck : MonoBehaviour
         }
     }
 
+    /// Auf nassem Boden drückt jeder Reifen das Wasser als flaches V zur Seite. Heller als die Erde, weil es glänzt
+    void Spritzwasser(Spur s, Fahrwerk f, Vector3 vorn, Vector3 hinten, float yaw, float viel, float dt)
+    {
+        float nass = f.relief != null ? f.relief.Nass(vorn.x, vorn.z) : 0, v = Mathf.Abs(f.tempo);
+        if (nass <= NASS_AB || v < 3) { s.wasser = 0; return; }
+        float k = Mathf.Clamp01((nass - NASS_AB) / (1 - NASS_AB));
+        for (s.wasser += k * Mathf.Min(v, 22) * SPRITZT * viel * menge * dt; s.wasser >= 1; s.wasser--)
+        {
+            float seite = wurf.Zufall() < .5f ? -1 : 1, w = wurf.Zufall();
+            bool vorderrad = wurf.Zufall() < .6f;
+            var u = new Vector3(f.vx, 0, f.vz) * wurf.Zufall(.25f, .6f) + Rechts(yaw) * (seite * (.8f + (.4f + .11f * v) * w)) + Vector3.up * (.5f + .075f * v * wurf.Zufall());
+            var o = (vorderrad ? Vector3.Lerp(s.vorn, vorn, wurf.Zufall()) : Vector3.Lerp(s.hinten, hinten, wurf.Zufall())) + Rechts(yaw) * (seite * .08f) + Vector3.up * .05f;
+            Schwarm(o, u, wurf.Zufall(.35f, .75f), wurf.Zufall(.3f, .55f), .8f, NASS);
+            if (w < .3f) Fein(o, u * .7f, wurf.Zufall(.14f, .24f), wurf.Zufall(.25f, .4f), .5f * k, NASS);
+        }
+    }
+    /// Unity rechnet Teilchenfarben noch in linear um: .86 sind rund 70 %. Der Stoff ist dafür heller angelegt (NASS_HELL in MotocrossDreck.cs)
+    static readonly Color NASS = Color.white, ERDE = new(.86f, .86f, .86f);
+
     // ---------- Staub ----------
     /// Aufruhr 0 … 1: Fahrtwind wirbelt ein wenig auf, ein grabendes, rutschendes oder bremsendes Rad viel mehr
     static float Aufruhr(Fahrwerk f)
     {
         float v = Mathf.Abs(f.tempo);
-        return Mathf.Clamp01((v - 1.5f) / 5) * Mathf.Clamp01(Mathf.Min(v, 30) * .012f + (Ueberdreht(f) + Quer(f)) * .09f + f.brems * .25f);
+        return Mathf.Clamp01((v - 1.5f) / 5) * Mathf.Clamp01(Mathf.Min(v, 30) * .014f + (Ueberdreht(f) + Quer(f)) * .09f + f.brems * .25f);
     }
     /// Wie sehr es hier staubt: feuchter Boden bindet den Staub
     float Staubig(Fahrwerk f, float x, float z)
@@ -155,16 +181,22 @@ public class Dreck : MonoBehaviour
         {
             // Der Sog nimmt den Staub ein Stück mit, dann bleibt er in der Luft stehen und treibt mit dem Wind
             var v = fahrt * R.Range(.18f, .42f) + Rechts(yaw) * R.Range(-1.1f, 1.1f) + Vector3.up * R.Range(.5f, 1.5f);
-            Wolke(Vector3.Lerp(s.hinten, ort, R.value) + Vector3.up * .15f, v, R.Range(WOLKE_AB, WOLKE_BIS) * groesser, R.Range(STEHT_AB, STEHT_BIS), Mathf.Lerp(.35f, .95f, aufruhr) * R.Range(.7f, 1));
+            Wolke(Vector3.Lerp(s.hinten, ort, R.value) + Vector3.up * .15f, v, R.Range(WOLKE_AB, WOLKE_BIS) * groesser, R.Range(STEHT_AB, STEHT_BIS), Mathf.Lerp(.5f, 1, aufruhr) * R.Range(.75f, 1));
         }
     }
     void Wolke(Vector3 ort, Vector3 v, float groesse, float dauer, float dichte) => staub.Emit(new ParticleSystem.EmitParams
     {
         position = ort, velocity = v + wind, startSize = groesse, startLifetime = dauer, startColor = new Color(1, 1, 1, dichte),
     }, 1);
-    void Schwarm(Vector3 ort, Vector3 v, float groesse, float dauer, float dichte = 1)
+    void Schwarm(Vector3 ort, Vector3 v, float groesse, float dauer, float dichte = 1, Color? ton = null) => Los(schwarm, ort, v, groesse, dauer, dichte, ton);
+    /// Weiche Erdfahne
+    void Fein(Vector3 ort, Vector3 v, float groesse, float dauer, float dichte, Color? ton = null) => Los(fahne, ort, v, groesse, dauer, dichte, ton);
+    static void Los(ParticleSystem p, Vector3 ort, Vector3 v, float groesse, float dauer, float dichte, Color? ton)
     {
-        if (schwarm) schwarm.Emit(new ParticleSystem.EmitParams { position = ort, velocity = v, startSize = groesse, startLifetime = dauer, startColor = new Color(1, 1, 1, dichte) }, 1);
+        if (!p) return;
+        var c = ton ?? ERDE;
+        c.a = dichte;
+        p.Emit(new ParticleSystem.EmitParams { position = ort, velocity = v, startSize = groesse, startLifetime = dauer, startColor = c }, 1);
     }
 
     // ---------- Jedes Bild ----------
@@ -201,6 +233,7 @@ public class Dreck : MonoBehaviour
             Fahne(meine, b, hinten, b.yaw, Aufruhr(b), staubig, 1, dt);
             Hinterrad(meine, b, hinten, b.yaw, b.kipp, 1, dt);
             Vorderrad(meine, b, vorn, b.yaw, dt);
+            Spritzwasser(meine, b, vorn, hinten, b.yaw, 1, dt);
         }
         (meine.hinten, meine.vorn) = (hinten, vorn);
         Dunst(dt);
@@ -231,7 +264,7 @@ public class Dreck : MonoBehaviour
     {
         if (steht == an) return;
         steht = an;
-        foreach (var p in new[] { staub, schwarm })
+        foreach (var p in new[] { staub, schwarm, fahne })
         {
             if (!p) continue;
             if (an) p.Pause(); else p.Play();
@@ -245,7 +278,7 @@ public class Dreck : MonoBehaviour
         var T = f.T;
         Bereit(T, b.relief);
         Stelle(T, l.ort, l.yaw, out var hinten, out var vorn);
-        if (!s.da || (hinten - s.hinten).sqrMagnitude > 16) s.hinten = hinten;
+        if (!s.da || (hinten - s.hinten).sqrMagnitude > 16) (s.hinten, s.vorn) = (hinten, vorn);
         s.da = true;
         bool unten = f.boden || f.sturz > 0 && l.ort.y < hinten.y + .5f;
         if (unten && abstand < GEGNER_STAUB_WEIT)
@@ -257,6 +290,7 @@ public class Dreck : MonoBehaviour
         if (f.boden && f.sturz <= 0 && abstand < GEGNER_WEIT)
         {
             float wirft = Hinterrad(s, f, hinten, l.yaw, l.kipp, GEGNER, dt) / GEGNER;
+            if (abstand < GEGNER_WEIT * .6f) Spritzwasser(s, f, vorn, hinten, l.yaw, GEGNER, dt);
             if (abstand < 11)
             {
                 // Im Kegel hinter seinem Hinterrad?
@@ -266,7 +300,7 @@ public class Dreck : MonoBehaviour
                 if (laengs > 0) hagelZiel = Mathf.Max(hagelZiel, Mathf.Clamp01(wirft / 60) * Mathf.Clamp01(1.4f - quer / (.8f + laengs * .22f)) * Mathf.Clamp01(1.3f - laengs / 10));
             }
         }
-        s.hinten = hinten;
+        (s.hinten, s.vorn) = (hinten, vorn);
     }
 
     void Zeichne(float dt)
@@ -332,6 +366,7 @@ public class Dreck : MonoBehaviour
             wurf.Wirf(o, v, wurf.Klumpengroesse(grob));
             for (int j = 0; j < 3; j++) wurf.Wirf(o, v * wurf.Zufall(.5f, 1.3f) + Vector3.up * wurf.Zufall(0, 1), wurf.Kruemelgroesse());
             if (i % 2 == 0) Schwarm(o + Vector3.up * .06f, v * .8f, wurf.Zufall(.5f, .9f), wurf.Zufall(.4f, .8f));
+            if (i % 3 == 0) Fein(o + Vector3.up * .06f, v * .75f, wurf.Zufall(.24f, .42f), wurf.Zufall(.4f, .75f), .4f + .5f * k); // auch auf nassem Boden, wo kein Staub steht
         }
     }
 
@@ -362,7 +397,7 @@ public class Dreck : MonoBehaviour
                 punkte[i] = new ParticleSystem.Particle
                 {
                     position = m + new Vector3(R.Range(-WEIT, WEIT), R.Range(-HOCH, HOCH), R.Range(-WEIT, WEIT)),
-                    startSize = R.Range(.012f, .034f), startLifetime = 1e4f, remainingLifetime = 1e4f, randomSeed = (uint)i + 1,
+                    startSize = R.Range(.008f, .020f), startLifetime = 1e4f, remainingLifetime = 1e4f, randomSeed = (uint)i + 1,
                 };
             punktZahl = SCHWEB;
         }

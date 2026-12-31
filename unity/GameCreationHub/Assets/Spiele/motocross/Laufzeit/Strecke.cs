@@ -186,7 +186,7 @@ public class Strecke
 
     /// u = Meter ab dem Anfang, q = Meter neben der Mitte (nur Wurzeln und Steine sind quer ungleich)
     /// So viele Meter braucht eine Felsstufe nach oben · Startrampe: hinten hinauf bis hier, vorn hinunter ab hier (Meter ab ihrem Anfang)
-    const float STUFE = 1.0f, DECK_AUF = 6; public const float DECK_AB = 13;
+    const float STUFE = 1.0f, DECK_AUF = 6, DAMM_AUF = 2, DAMM_AUS = 7; /* Knüppeldamm: Meter bis nach oben, Meter bis zur Querneigung davor und dahinter */ public const float DECK_AB = 13;
     static float Hoehe(Hindernis f, float u, float q = 0)
     {
         if (f.art is "wellen" or "whoops") return f.h * .5f * (1 - Mathf.Cos(2 * Mathf.PI * u / f.welle));
@@ -196,7 +196,7 @@ public class Strecke
         // Felsstufe: auf einem Meter hoch, dann flach auslaufend. Bergab dasselbe rückwärts
         if (f.art == "stufen") { float x = Mathf.Repeat(u, f.welle); if (f.hinab) x = f.welle - x; return f.h * Weich(0, STUFE, x) * (1 - Weich(1.9f, f.welle, x)); }
         if (f.art == "schraeg") return f.seite * f.h * Mathf.Clamp(q / 1.5f, -1.4f, 1.4f) * Weich(0, 3, Mathf.Min(u, f.Laenge - u));
-        if (f.art == "knueppel") return f.h * Weich(0, 1, Mathf.Min(u, f.Laenge - u));
+        if (f.art == "knueppel") return f.h * Weich(0, DAMM_AUF, Mathf.Min(u, f.Laenge - u));
         if (f.art == "deck") return f.h * Weich(0, DECK_AUF, u) * (1 - Weich(DECK_AB, f.Laenge, u));
         if (f.art != "sprung") return 0;
         if (u <= f.rampe) return f.h * Mathf.Pow(Mathf.Max(0, u) / f.rampe, KRUMM); float v = u - f.rampe, zurueck = f.landeH * 1.8f;
@@ -458,7 +458,7 @@ public class Strecke
             "huegel" => Streckenplan.Wellen(name, 4, Stueck(7, 3), 7, .6f),
             "stufen" => new Hindernis { art = "stufen", name = name, n = Stueck(trail ? 4.5f : 6, 3), welle = trail ? 4.5f : 6, h = trail ? .38f : .42f, schluck = .15f },
             "schraeg" => new Hindernis { art = "schraeg", name = name, n = Stueck(1, 14), welle = 1, h = trail ? .36f : .30f, schluck = 0, seite = nr % 2 == 0 ? 1 : -1 },
-            "knueppel" => new Hindernis { art = "knueppel", name = name, n = Stueck(1, 14), welle = 1, h = .10f, schluck = 0 },
+            "knueppel" => new Hindernis { art = "knueppel", name = name, n = Stueck(1, 14), welle = 1, h = .20f, schluck = 0 },
             _ => Streckenplan.Wurzeln(name, 4, Mathf.Min(platz, 10)),
         };
         if (f == null) return null; f.s = s; f.ende = s + f.Laenge; int a = Index(s), b = Mathf.Min(Index(f.ende), l.bis - 1); f.hinab = grund[b] < grund[a]; return f;
@@ -527,8 +527,8 @@ public class Strecke
         foreach (var f in teile) if (f.art == "sprung") for (float s = f.s - 6; s < f.s + f.rampe; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], f.v0 * 1.02f); } else for (float s = f.s; s < f.ende; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], f.Ruhig); ecken[i] = Mathf.Min(ecken[i], f.Mutig); }
         // Auf dem Trail begrenzt der Lenker das Tempo, nicht der Seitenhalt
         foreach (var l in linien) if (l.stil == 'E') for (int i = l.ab; i < l.bis; i++) { float k = Mathf.Abs(pts[i].k), eng = k > 1e-4f ? .9f / k : 99; tempo[i] = Mathf.Min(tempo[i], Mathf.Min(13, eng)); ecken[i] = Mathf.Min(ecken[i], Mathf.Min(15, eng * 1.1f)); }
-        void Bremsen(float[] t, float b) { foreach (var l in linien) for (int r = 0; r < 2; r++) for (int i = l.bis - 1; i >= l.ab; i--) if (i + 1 < l.bis || l.rund) { float c = t[i + 1 < l.bis ? i + 1 : l.ab]; t[i] = Mathf.Min(t[i], Mathf.Sqrt(c * c + 2 * b * DS)); } }
-        Bremsen(tempo, 11); Bremsen(ecken, 14);
+        void Bremsen(float[] t, float b, bool[] auf = null) { foreach (var l in linien) for (int r = 0; r < 2; r++) for (int i = l.bis - 1; i >= l.ab; i--) if ((i + 1 < l.bis || l.rund) && (auf == null || !auf[i])) { float c = t[i + 1 < l.bis ? i + 1 : l.ab]; t[i] = Mathf.Min(t[i], Mathf.Sqrt(c * c + 2 * b * DS)); } }
+        Bremsen(tempo, 7.5f); Bremsen(ecken, 8, Aufsetzer());
     }
     /// Wo zwei Linien zusammenkommen, füllt sich der Winkel zwischen ihnen: Statt eines Straßenkreuzes entsteht ein ausgefahrener Platz, in den jede Linie wie ein Trichter mündet.
     /// a, b = Meter neben den beiden nächsten Linien. Ergebnis = so viel näher liegt der Boden an der Fahrbahn
@@ -544,6 +544,12 @@ public class Strecke
     void ParkGelaende(Parkkern kern)
     {
         int Z = linien.Length, M = pts.Length; var neig = new float[M]; for (int i = 0; i < M; i++) neig[i] = -Mathf.Clamp(pts[i].k * 20, -bank, bank); foreach (var l in linien) { Glaette(neig, l, 22); Glaette(neig, l, 16); }
+        // Ein Knüppeldamm liegt quer waagerecht: Sonst liefe die Neigung der letzten Kurve hinein, und auf einer Seite versänken die Stämme
+        foreach (var f in teile) if (f.art == "knueppel")
+        {
+            var l = LinieBei(Index(f.s)); int von = Mathf.Max(l.ab, Index(f.s - DAMM_AUS)), bis = Mathf.Min(l.bis - 1, Index(f.ende + DAMM_AUS));
+            for (int i = von; i <= bis; i++) neig[i] *= Weich(0, DAMM_AUS, Mathf.Max(f.s - i * DS, i * DS - f.ende));
+        }
         var si = pts.Select(p => Mathf.Sin(p.yaw)).ToArray(); var co = pts.Select(p => Mathf.Cos(p.yaw)).ToArray(); var hind = new Hindernis[M]; foreach (var f in teile) if (f.Laenge > 0) for (float s = f.s; s < f.ende; s += DS) hind[Index(s)] = f;
         // Die Fahrbahn ist mal breiter, mal schmaler. Nicht an Sprüngen und nicht auf den Trails
         var mehr = new float[M]; foreach (var l in linien)
@@ -595,6 +601,9 @@ public class Strecke
         Weichzeichnen();
     }
 
+    /// Bremsen für die Kurve hinter einem Sprung geht erst nach der Landung: Vor keinem Sprung wird gebremst, und in der Luft greift kein Reifen. true = hier setzt man gerade auf, weiter zurück reicht der Bremsweg nicht
+    bool[] Aufsetzer() { var a = new bool[pts.Length]; foreach (var f in teile) if (f.max > 0) a[Index(f.s + f.rampe + f.luecke + f.hang * .5f)] = true; return a; }
+
     /// Kleine Löcher und Rillen, die nur Federung und Kamera spüren (± 5 cm), feiner als das Höhenraster
     public static float Rau(float x, float z) => (Bewuchs.Rausch(x * .85f, z * .85f, 9) - .5f) * .16f + (Bewuchs.Rausch(x * 2.3f, z * 2.3f, 10) - .5f) * .05f;
     public float Hoch(float x, float z) => Lies(F, x, z);
@@ -623,7 +632,7 @@ public class Strecke
     {
         tempo = new float[N]; ecken = new float[N]; float top = B.spitze * .9f; for (int i = 0; i < N; i++) { float k = Mathf.Abs(pts[i].k); tempo[i] = k > 1e-4f ? Mathf.Min(top, KurvenTempo(1 / k, neigAnteil[i])) : top; ecken[i] = k > 1e-4f ? KurvenTempo(1 / k, neigAnteil[i]) : B.spitze * 1.5f; }
         foreach (var f in teile) { if (f.art == "sprung") for (float s = f.s - 6; s < f.s + f.rampe; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], f.v0 * 1.02f); } else for (float s = f.s; s < f.ende; s += .5f) { int i = Index(s); tempo[i] = Mathf.Min(tempo[i], f.Ruhig); ecken[i] = Mathf.Min(ecken[i], f.Mutig); } }
-        void Bremsen(float[] t, float b) { for (int r = 0; r < 2; r++) for (int i = N - 1; i >= 0; i--) { float n = t[(i + 1) % N]; t[i] = Mathf.Min(t[i], Mathf.Sqrt(n * n + 2 * b * (L / N))); } }
-        Bremsen(tempo, 11); Bremsen(ecken, 14);
+        void Bremsen(float[] t, float b, bool[] auf = null) { for (int r = 0; r < 2; r++) for (int i = N - 1; i >= 0; i--) if (auf == null || !auf[i]) { float n = t[(i + 1) % N]; t[i] = Mathf.Min(t[i], Mathf.Sqrt(n * n + 2 * b * (L / N))); } }
+        Bremsen(tempo, 7.5f); Bremsen(ecken, 8, Aufsetzer());
     }
 }

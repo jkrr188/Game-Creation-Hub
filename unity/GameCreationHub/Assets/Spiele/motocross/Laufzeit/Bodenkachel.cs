@@ -190,6 +190,14 @@ public sealed class Bodenkachel
                 ziehU = zugU[k] * A + zugU[k + 1] * C + zugU[k + gn] * D + zugU[k + gn + 1] * E; ziehV = zugV[k] * A + zugV[k + 1] * C + zugV[k + gn] * D + zugV[k + gn + 1] * E;
             }
             float lose = Mathf.Clamp01(1.25f * (locker - .14f + (m > 0 ? .42f * Weich(0, 1.1f, m / eng) * (.7f + .6f * Welle(z * .8f, x * .8f)) : 0))), feucht = Weich(.30f, .88f, nass);
+            // Am Saum gleicht sich die Erde dem Gelände daneben an (lose Krume), und an steilen Außenseiten liegt das Netz etwas höher:
+            // Das Gelände ist dort gröber und stach sonst in Zacken hindurch
+            if (m > .5f * eng)
+            {
+                float aussen = Weich(1.1f, 1.95f, m / eng), steil = Weich(.25f, .7f, Mathf.Sqrt(gradX * gradX + gradZ * gradZ));
+                lose += (1 - lose) * aussen; feucht *= 1 - aussen; stein *= 1 - aussen;
+                y += .06f * steil * Weich(.5f, 1.2f, m / eng) * (1 - taucht);
+            }
             ref var v = ref ecken[e];
             v.x = x - x0; v.y = y; v.z = z - z0; v.u = x + ziehU; v.v = z + ziehV; Spur(T, x, z, ref v);
             v.nx = (short)(nx * nl * 32767); v.ny = (short)(nl * 32767); v.nz = (short)(nz * nl * 32767); v.nw = 0;

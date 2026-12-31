@@ -68,13 +68,13 @@ namespace Mx
                 if (zu < 0) continue;
                 var tasten = teil.Substring(0, zu).Split('|');
                 string kappe = tasten[tasten.Length > 1 && Eingabe.MitPad ? 1 : 0], was = teil.Substring(zu + 1).Trim();
-                float b = Mathf.Max(32, Zeichner.Breite(kappe, 20, Schnitt.Halbfett) + 20);
+                float b = Mathf.Max(32, Zeichner.Breite(kappe, 21, Schnitt.Halbfett) + 20);
                 Zeichen.Flaeche(new Rect(x, y - 16, b, 32), Zeichen.PAPIER.Mit(.90f * auf), false);
-                Zeichner.Text(x + b / 2, y, kappe, 20, Zeichen.TINTE.Mit(auf), Schnitt.Halbfett, Rand.Mitte);
+                Zeichner.Text(x + b / 2, y, kappe, 21, Zeichen.TINTE.Mit(auf), Schnitt.Halbfett, Rand.Mitte);
                 x += b + (was == "" ? 6 : 12);
                 if (was == "") continue;
-                Zeichner.Text(x, y, was, 22, Zeichen.PAPIER.Mit(.90f * auf), Schnitt.Normal, Rand.Links, true);
-                x += Zeichner.Breite(was, 22) + 34;
+                Zeichner.Text(x, y, was, 24, Zeichen.PAPIER.Mit(auf), Schnitt.Normal, Rand.Links, true);
+                x += Zeichner.Breite(was, 24) + 32;
             }
         }
 
@@ -105,7 +105,7 @@ namespace Mx
                 Zeichen.Tafel(new Rect(X + i * 68, Y + 62, 54, 60), (i + 1).ToString(), (fertig ? Zeichen.GELB : offen ? Zeichen.PAPIER : Zeichen.PAPIER.Mit(.06f)).Mit(auf), (offen || fertig ? Zeichen.TINTE : Zeichen.PAPIER.Mit(.86f)).Mit(auf));
             }
             string zeile = n == 0 ? "Sechs Events auf drei Strecken" : naechst != null ? $"Als Nächstes: {naechst.name}" : "Alle Events geschafft";
-            Zeichner.Text(X, Y + 154, zeile, 26, Zeichen.PAPIER.Mit(.92f * auf), Schnitt.Normal, Rand.Links, true);
+            Zeichner.Text(X, Y + 154, zeile, 28, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett, Rand.Links, true);
             if (los) { Klang(true); Oeffne(Seite.Karriere); return; }
 
             float y = 578;

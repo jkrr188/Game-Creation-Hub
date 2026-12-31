@@ -102,12 +102,12 @@ public static class MotocrossOrt
             ? new[]
             {
                 L("grund", Satz("rep:lehm_rot", true), 4.6f, new(1.14f, 1.00f, .90f), .35f, 1.3f), L("rand", locker, 1.7f, MotocrossBoden.Lose("grube"), .3f, 1.6f),
-                L("bahn", Satz("rep:piste_steinig", true), 3.1f, new(1.14f, .86f, .68f), .4f, 1.1f), L("schutt", Satz("rep:hangschutt", true), 3.8f, new(1.10f, .88f, .73f), .3f, 1.5f), // „bahn“ sieht man nur neben der Strecke, auf den Lkw-Pisten
+                L("bahn", Satz("rep:piste_steinig", true), 3.1f, new(1.16f, .84f, .64f), .4f, 1.1f), L("schutt", Satz("rep:hangschutt", true), 3.8f, new(1.14f, .82f, .63f), .3f, 1.5f), // „bahn“ sieht man nur neben der Strecke, auf den Lkw-Pisten
             }
             : new[]
             {
-                L("grund", Satz("rep:waldboden", true), 3.4f, new(.92f, .90f, .84f), .6f, 1.3f), L("rand", locker, 1.7f, MotocrossBoden.Lose("wald"), .38f, 1.6f, .08f),
-                L("bahn", Satz("rep:schlamm_nass", true, MotocrossBoden.SCHLAMM), 1.7f, MotocrossBoden.Nass("wald"), .46f, 1.4f, .08f), L("moos", Satz("rep:moos", true), 3.1f, new(.72f, .82f, .62f), .5f, 1.2f),
+                L("grund", Satz("rep:waldboden", true), 3.4f, new(.72f, .86f, 1.30f), .5f, 1.5f), L("rand", locker, 1.7f, MotocrossBoden.Lose("wald"), .38f, 1.6f, .08f),
+                L("bahn", Satz("rep:schlamm_nass", true, MotocrossBoden.SCHLAMM), 1.7f, MotocrossBoden.Nass("wald"), .46f, 1.4f, .08f), L("moos", Satz("rep:moos", true), 3.1f, new(.50f, .62f, 1.15f), .35f, 1.4f),
             };
     }
     /// Anteil der vierten Lage neben der Bahn. fein = Rauschen 0…1 für ausgefranste Ränder
@@ -164,8 +164,8 @@ public static class MotocrossOrt
         MotocrossBau.Ordner(Ordner); if (Park) { MotocrossPark.Vorlagen(n); return; }
         if (Grube)
         {
-            var kiefer = Sorten("rep:kiefer_gross", KIEFER, true); var fels = Sorten("rep:fels_trocken", new float[] { 20, 45, 90, 200 }, true, new Color(1.08f, .70f, .52f)); var rot = new Color(1.14f, .70f, .50f);
-            var breit = Sorten("rep:felswand_breit", FELSWAND, true, rot); var hoch = Sorten("rep:felswand_hoch", FELSWAND, true, rot);
+            var kiefer = Sorten("rep:kiefer_gross", KIEFER, true); var fels = Sorten("rep:fels_trocken", new float[] { 20, 45, 90, 200 }, true, new Color(1.24f, .86f, .67f)); // Die Platten bekommen die mittlere Farbe der Wand (.58 .32 .21): Ton = Wandfarbe durch mittlere Farbe des Modellbilds
+            var breit = Sorten("rep:felswand_breit", FELSWAND, true, new Color(1.42f, .94f, .73f)); var hoch = Sorten("rep:felswand_hoch", FELSWAND, true, new Color(1.42f, .92f, .78f));
             var busch = new[] { "strauch", "hasel" }.Select(b => MotocrossBaeume.Laub(b, new float[] { 9, 24, 110 }, true).nah).ToArray(); busch = new[] { busch[0], busch[1], busch[0] }; var kraut = Sorten("rep:grasbueschel_trocken", new float[] { 12, 30, 65 }, false, new Color(1.05f, .92f, .70f));
             n.vorlagen = new Natur.Vorlagen[] { new() { art = Art.Fichte, formen = kiefer.nah, weit = kiefer.weit }, new() { art = Art.Fels, formen = fels.nah }, new() { art = Art.Felswand, formen = breit.nah.Take(1).Concat(hoch.nah.Take(1)).ToArray() }, new() { art = Art.Busch, formen = busch }, new() { art = Art.Kraut, formen = kraut.nah } }; foreach (var f in kiefer.nah.Concat(busch).Distinct()) Schattenstufe(f); return;
         }
@@ -187,27 +187,27 @@ public static class MotocrossOrt
     }
 
     // ---------- Lehmwände ----------
-    /// Gebrochener Fels mit Rissen, darüber die Farblagen der Wand: 9 × 9 m, in beide Richtungen nahtlos. Die Lagen folgen den Kanten im Fels, sonst sähen sie aus wie aufgemalt
+    /// Gebrochener Fels mit Rissen, darüber die Farblagen der Wand: 9 m breit, 18 m hoch, in beide Richtungen nahtlos. Die Lagen folgen den Kanten im Fels, sonst sähen sie aus wie aufgemalt
     static Material Wandstoff()
     {
-        const int G = 2048; string z = MotocrossBau.Aus + "/Texturen/wandfels2_", id = "felswand_rot", q = $"{RepertoireKatalog.Ordner("rep:felswand_rot")}/{id}_";
-        void Bild(string datei, bool linear, System.Func<Color32[]> machen) { if (File.Exists(z + datei)) return; var t = new Texture2D(G, G, TextureFormat.RGBA32, false, linear); t.SetPixels32(machen()); File.WriteAllBytes(z + datei, t.EncodeToPNG()); Object.DestroyImmediate(t); AssetDatabase.ImportAsset(z + datei); }
-        static Color32[] Klein(Color32[] p, int w, int h) { var o = new Color32[G * G]; for (int y = 0; y < G; y++) for (int x = 0; x < G; x++) o[y * G + x] = p[(int)((long)y * h / G) * w + (int)((long)x * w / G)]; return o; }
+        const int G = 2048, H = 2 * G; string z = MotocrossBau.Aus + "/Texturen/wandfels3_", id = "felswand_rot", q = $"{RepertoireKatalog.Ordner("rep:felswand_rot")}/{id}_";
+        void Bild(string datei, bool linear, System.Func<Color32[]> machen) { if (File.Exists(z + datei)) return; var t = new Texture2D(G, H, TextureFormat.RGBA32, false, linear); t.SetPixels32(machen()); File.WriteAllBytes(z + datei, t.EncodeToPNG()); Object.DestroyImmediate(t); AssetDatabase.ImportAsset(z + datei); }
+        static Color32[] Klein(Color32[] p, int w, int h) { var o = new Color32[G * H]; for (int y = 0; y < H; y++) for (int x = 0; x < G; x++) o[y * G + x] = p[(int)((long)(y % G) * h / G) * w + (int)((long)x * w / G)]; return o; }
         Color32[] Lies(string art) { var p = Stoffe.Pixel(q + art, out int w, out int h); return Klein(p, w, h); }
         Bild("farbe.png", false, () =>
         {
             var c = Lies("color.jpg"); var d = Lies("disp.jpg"); double hell = 0, tief = 0, quadrat = 0; for (int i = 0; i < c.Length; i++) { hell += (c[i].r + c[i].g + c[i].b) / 765.0; double t = d[i].r / 255.0; tief += t; quadrat += t * t; }
             float mittel = (float)(hell / c.Length), dm = (float)(tief / c.Length), streu = Mathf.Max(.01f, Mathf.Sqrt((float)(quadrat / c.Length) - dm * dm));
-            for (int y = 0; y < G; y++) for (int x = 0; x < G; x++)
+            System.Threading.Tasks.Parallel.For(0, H, y => { for (int x = 0; x < G; x++)
             {
-                var p = c[y * G + x]; float u = x / (float)G * Mathf.PI * 2, L = Mathf.Max(.02f, (p.r + p.g + p.b) / 765f), hoch = y / (float)G * MotocrossWand.KACHEL + .26f * Mathf.Sin(u + 2) + .14f * Mathf.Sin(u * 2 + 1) + .07f * Mathf.Sin(u * 5) + (d[y * G + x].r / 255f - dm) / streu * .16f;
-                var ton = MotocrossWand.Lage(hoch).farbe; float grau = (ton.r + ton.g + ton.b) / 3, k = Mathf.Pow(Mathf.Clamp(L / mittel, .25f, 1.9f), 1.15f); float v = y / (float)G * Mathf.PI * 2, deck = .38f + .22f * Mathf.Sin(u + v * 2) + .18f * Mathf.Sin(u * 3 - v + 2); // Lagen verlaufen und verschwinden stellenweise unter Staub, sonst Zebrastreifen
-                ton = Color.Lerp(ton, new Color(.55f, .29f, .19f), Mathf.Clamp01(deck)); ton = Color.Lerp(ton, new Color(grau, grau, grau), .22f) * (k * .72f); float e = mittel / L * k * .30f / 255; ton += new Color(p.r * e * 1.35f, p.g * e * 1.02f, p.b * e * .84f); ton.a = 1; c[y * G + x] = ton;
-            }
+                var p = c[y * G + x]; float u = x / (float)G * Mathf.PI * 2, L = Mathf.Max(.02f, (p.r + p.g + p.b) / 765f), hoch = y / (float)H * MotocrossWand.HOCH + .26f * Mathf.Sin(u + 2) + .14f * Mathf.Sin(u * 2 + 1) + .07f * Mathf.Sin(u * 5) + (d[y * G + x].r / 255f - dm) / streu * .16f;
+                var ton = MotocrossWand.Lage(hoch).farbe; float grau = (ton.r + ton.g + ton.b) / 3, k = Mathf.Pow(Mathf.Clamp(L / mittel, .25f, 1.9f), 1.15f); float v = y / (float)G * Mathf.PI * 2, deck = .20f + .20f * Mathf.Sin(u + v * 2) + .14f * Mathf.Sin(u * 3 - v + 2); // Lagen verlaufen und verschwinden stellenweise unter Staub, sonst Zebrastreifen
+                ton = Color.Lerp(ton, new Color(.58f, .32f, .21f), Mathf.Clamp01(deck)); ton = Color.Lerp(ton, new Color(grau, grau, grau), .22f) * (k * .72f); float e = mittel / L * k * .30f / 255; ton += new Color(p.r * e * 1.35f, p.g * e * 1.02f, p.b * e * .84f); ton.a = 1; c[y * G + x] = ton;
+            } });
             return c;
         });
         Bild("normal.png", true, () => Lies("normal.jpg")); Bild("maske.png", true, () => Lies("arm.jpg").Select(c => new Color32(0, c.r, 0, (byte)(255 - c.g))).ToArray());
-        return Stoffe.Lit("lehmwand", new Stoffe.Satz { farbe = Stoffe.Tex(z + "farbe.png"), normal = Stoffe.Tex(z + "normal.png", normal: true), maske = Stoffe.Tex(z + "maske.png", linear: true) }, 1, Color.white, 0, .35f, 1.8f);
+        return Stoffe.Lit("lehmwand", new Stoffe.Satz { farbe = Stoffe.Tex(z + "farbe.png", max: H), normal = Stoffe.Tex(z + "normal.png", normal: true, max: H), maske = Stoffe.Tex(z + "maske.png", linear: true, max: H) }, 1, Color.white, 0, .35f, 1.8f);
     }
     static void Wand(Transform e, Strecke T, Grubenkern g)
     {
@@ -219,16 +219,17 @@ public static class MotocrossOrt
     }
 
     // ---------- Was sonst noch steht und liegt ----------
+    /// Entrindetes, verwittertes Rundholz. Mit dem Rindenbild (fast schwarz) sahen Hütten, Stege und Pfosten aus wie verkohlt
+    public static readonly Color BALKEN = new(.88f, .70f, .52f);
     public static void Bauwerkstoffe()
     {
         if (Grube)
         {
-            var gelb = Satz("rep:rost_lack_gelb"); var weiss = Satz("rep:rost_lack_weiss");
-            Stoffe.Lit("maschinenlack", gelb, 1.35f, new(1, .92f, .80f), 0, .8f); Stoffe.Glatt("maschinendunkel", "#26282a", .35f); Stoffe.Glatt("fensterglas", "#0c1114", .94f);
-            foreach (var (n, f) in new[] { ("blau", new Color(.17f, .33f, .52f)), ("rot", new Color(.56f, .19f, .14f)), ("grau", new Color(.74f, .75f, .73f)) }) Stoffe.Lit("container_" + n, weiss, 1.6f, f, 0, .75f);
-            Stoffe.Lit("halde", Satz("rep:hangschutt"), 3, new(1.16f, .90f, .75f), 0, .3f, 1.5f); MotocrossSteinbruch.Material(); return;
+            Stoffe.Lit("maschinenlack", MotocrossSteinbruch.Lack("rep:rost_lack_gelb", new(.80f, .52f, .10f), true), 2.7f, Color.white, 0, .48f); var weiss = MotocrossSteinbruch.Lack("rep:rost_lack_weiss", new(.86f, .87f, .86f), false); Stoffe.Glatt("maschinendunkel", "#26282a", .35f); Stoffe.Glatt("fensterglas", "#0c1114", .94f);
+            foreach (var (n, f) in new[] { ("blau", new Color(.17f, .33f, .52f)), ("rot", new Color(.56f, .19f, .14f)), ("grau", new Color(.74f, .75f, .73f)) }) Stoffe.Lit("container_" + n, weiss, 3.1f, f, 0, .42f);
+            Stoffe.Lit("halde", Satz("rep:hangschutt"), 3, new(1.14f, .80f, .61f), 0, .3f, 1.5f); MotocrossSteinbruch.Material(); return;
         }
-        var bretter = Satz("rep:bretter_verwittert"); Stoffe.Lit("waldbretter", bretter, 1, new(.86f, .80f, .72f), 0, .7f, 1.2f); Stoffe.Lit("waldbalken", MotocrossNatur.Rinde(), 1.2f, new(.80f, .74f, .68f), 0, .6f); Stoffe.Lit("moosdach", Satz("rep:moos"), 1.5f, new(.44f, .47f, .32f), 0, .3f, 1.6f);
+        var bretter = Satz("rep:bretter_verwittert"); Stoffe.Lit("waldbretter", bretter, 1, new(.86f, .80f, .72f), 0, .7f, 1.2f); Stoffe.Lit("waldbalken", bretter, 2.2f, BALKEN, 0, .5f, 1.1f); Stoffe.Lit("moosdach", Satz("rep:moos"), 1.5f, new(.44f, .47f, .32f), 0, .3f, 1.6f);
         Stoffe.Glatt("hirnholz", "#a5794c", .2f); Stoffe.Lit("sockelstein", MotocrossNatur.Boden("fels_grau"), 1.6f, new(.80f, .80f, .78f), 0, .4f, 1.3f); Stoffe.Glatt("huettenlicht", "#2a1c0c", .5f, 0, x => Stoffe.Leuchtet(x, new Color(1, .58f, .24f), 2600));
         Stoffe.Glatt("band_rot", "#b5121b", .45f); Stoffe.Glatt("band_weiss", "#e4e4e0", .45f);
     }
@@ -241,10 +242,10 @@ public static class MotocrossOrt
         Bauwerkstoffe(); var e = new GameObject("Kulisse").transform; e.SetParent(welt, false); int nr = 0; float Boden(float x, float z) => T.Sicht(x, z);
         foreach (var s in plan.stuecke)
         {
-            nr++; if (s.was == Ding.Halde) { Stell(e, "Halde", MotocrossSteinbruch.Kegel("Halde " + nr, s.ort, s.hoch, s.lang, nr, Boden), new[] { "halde" }, s.ort, Quaternion.identity); continue; }
+            nr++; if (s.was == Ding.Halde) { Stell(e, "Halde", MotocrossSteinbruch.Kegel("Halde " + nr, s.ort, s.hoch, s.lang, nr, Boden), MotocrossSteinbruch.KEGEL, s.ort, Quaternion.identity); continue; }
             var N = new Netz(); MotocrossSteinbruch.Baue(N, s.was, s.nr, s.sockel); MotocrossWaldbau.Baue(N, s.was, s.nr, s.sockel); var (ort, vorn, hoch) = Kulissenplan.Stand(T, s); var m = N.AlsMesh($"{s.was} {nr}", out var stoffe); Stell(e, s.was.ToString(), m, stoffe, ort, Quaternion.LookRotation(vorn, hoch));
         }
-        foreach (var k in Kulissenplan.Schuttkegel(T)) { nr++; var p = new Vector3(k.x, T.Sicht(k.x, k.z), k.z); Stell(e, "Schuttkegel", MotocrossSteinbruch.Kegel("Schuttkegel " + nr, p, k.y, k.w, nr, (x, z) => Mathf.Min(T.Sicht(x, z), p.y + .6f)), new[] { "halde" }, p, Quaternion.identity); }
+        foreach (var k in Kulissenplan.Schuttkegel(T)) { nr++; var p = new Vector3(k.x, T.Sicht(k.x, k.z), k.z); Stell(e, "Schuttkegel", MotocrossSteinbruch.Kegel("Schuttkegel " + nr, p, k.y * .8f, k.w, nr, (x, z) => Mathf.Min(T.Sicht(x, z), p.y + .6f)), MotocrossSteinbruch.KEGEL, p, Quaternion.identity); }
         foreach (var l in Kulissenplan.Stege(T)) { var N = new Netz(); MotocrossWaldbau.Steg(N, l, l[0], Boden, ++nr); var m = N.AlsMesh("Steg " + nr, out var stoffe); Stell(e, "Steg", m, stoffe, l[0], Quaternion.identity); }
         foreach (var l in Kulissenplan.Band(T)) { var N = new Netz(); MotocrossWaldbau.Band(N, l, l[0], ++nr); var m = N.AlsMesh("Absperrband " + nr, out var stoffe); Stell(e, "Absperrband", m, stoffe, l[0], Quaternion.identity); }
         Debug.Log($"ORT {Strecken.Aktiv}: {plan.stuecke.Count} große Stücke, {e.childCount} Netze in der Kulisse");
@@ -261,7 +262,50 @@ public static class MotocrossOrt
                 foreach (var c in o.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c); // Anstoßen rechnet Fahrwerk.cs
             }
         }
-        var l = new GameObject("Pfützen").transform; l.SetParent(welt, false); int nr = 0;
-        foreach (var p in Pfuetzen.InSenken(T, new Relief(T), Bewuchs.Pfuetzen(T))) { nr++; Rep.Aufkleber(nr % 3 == 0 ? "pfuetze_02" : "pfuetze_01", new Vector3(p.x, p.y, p.z), Vector3.down, breite: p.w, drehung: nr * 137 % 360, tiefe: .6f, sicht: 90, reihenfolge: 5, eltern: l); }
+        Pfuetzen(welt, T);
+    }
+    /// Wasser steht waagrecht in den Senken und spiegelt, darum herum ein dunkler, nasser Saum als Aufkleber
+    static void Pfuetzen(Transform welt, Strecke T)
+    {
+        var relief = new Relief(T);
+        var alle = global::Pfuetzen.InSenken(T, relief, Bewuchs.Pfuetzen(T));
+        if (alle.Count == 0) return;
+        var l = MotocrossBau.Leer("Pfützen", welt);
+        var saum = Stoffe.Decal("pfuetze_saum", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/pfuetze_saum.png", linear: true, klemmen: true, strom: false), null, new(.17f, .125f, .09f), .46f, .62f);
+        // Trübes Wasser: Ein glatter Spiegel zeigte überall denselben hellen Himmel und war eine weiße Scheibe. Kleine Wellen holen Wald und Schatten ins Bild,
+        // die schwache Glanzfarbe hält auch flach gesehen den Himmel im Zaum (HDRP kürzt den Rand mit, sobald sie unter .02 liegt)
+        Stoffe.Glatt("pfuetze", "#33281c", .90f, 0, x =>
+        {
+            x.SetFloat("_SupportDecals", 0);
+            x.SetFloat("_MaterialID", 4); x.SetColor("_SpecularColor", new Color(.006f, .006f, .006f).gamma);
+            x.SetTexture("_NormalMap", Stoffe.Tex(MotocrossBau.Spiel + "/Texturen/pfuetze_wellen.png", normal: true, strom: false)); x.SetFloat("_NormalScale", .7f);
+            x.SetTextureScale("_BaseColorMap", Vector2.one / .9f);
+        });
+        var ecken = new List<Vector3>();
+        var dreiecke = new List<int>();
+        int nr = 0;
+        foreach (var p in alle)
+        {
+            if (!global::Pfuetzen.Wasser(T, relief, p, ecken, dreiecke)) continue;
+            var d = MotocrossBau.Leer("Saum", l, new(p.x, p.y, p.z)).gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.DecalProjector>();
+            d.transform.localRotation = Quaternion.LookRotation(Vector3.down, Vector3.forward) * Quaternion.Euler(0, 0, nr++ * 137 % 360);
+            d.material = saum;
+            d.scaleMode = UnityEngine.Rendering.HighDefinition.DecalScaleMode.ScaleInvariant;
+            d.pivot = Vector3.zero;
+            d.size = new(p.w * 1.45f, p.w * 1.45f, .6f);
+            d.drawDistance = 80;
+            d.fadeScale = .75f;
+        }
+        if (nr == 0) return;
+        var netz = new Mesh { name = "Pfützen", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+        netz.SetVertices(ecken);
+        netz.SetNormals(ecken.ConvertAll(_ => Vector3.up));
+        netz.SetUVs(0, ecken.ConvertAll(e => new Vector2(e.x, e.z)));
+        netz.SetTriangles(dreiecke, 0);
+        netz.RecalculateTangents();
+        netz.RecalculateBounds();
+        netz.RecalculateUVDistributionMetrics();
+        MotocrossBau.Ding("Wasser", l, MotocrossBau.Lege(netz), new[] { "pfuetze" }).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        Debug.Log($"PFÜTZEN {nr}, {dreiecke.Count / 3} Dreiecke");
     }
 }

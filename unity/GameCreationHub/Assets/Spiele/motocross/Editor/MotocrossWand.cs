@@ -7,19 +7,23 @@ using UnityEngine;
 public static class MotocrossWand
 {
     public class Stueck { public readonly List<Vector3> v = new(); public readonly List<Vector2> uv = new(); public readonly List<int> t = new(); }
-    public const float KACHEL = 9; // Meter je Bild, in der Höhe wie in der Länge
+    public const float KACHEL = 9, HOCH = 18; // Meter je Bild in der Länge und in der Höhe: So wiederholt sich die Schichtung vom Boden bis zur Kante nicht
     const float SCHRITT = .8f, LANG = 72; const int REIHEN = 15;
 
-    /// Farblagen von unten nach oben: Dicke in Metern (zusammen KACHEL), Farbe, wie weit sie vorsteht (−1…1)
+    /// Farblagen von unten nach oben: Dicke in Metern (zusammen HOCH), Farbe, wie weit sie vorsteht (−1…1). Unten grauer Ton, dann Ziegelrot, Ocker, Tiefrot, Orange und heller Sand
     public static readonly (float dick, Color farbe, float vor)[] LAGEN =
     {
-        (1.05f, new(.46f, .23f, .16f), .3f), (.30f, new(.75f, .54f, .35f), 1), (.85f, new(.55f, .28f, .18f), -.3f), (.50f, new(.39f, .21f, .17f), -.9f), (.95f, new(.65f, .36f, .22f), .4f), (.22f, new(.85f, .71f, .52f), 1), (.70f, new(.53f, .26f, .17f), -.2f),
-        (1.10f, new(.61f, .32f, .20f), .2f), (.34f, new(.36f, .22f, .19f), -1), (.60f, new(.73f, .47f, .29f), .7f), (.95f, new(.50f, .24f, .16f), 0), (.24f, new(.83f, .67f, .49f), .9f), (1.20f, new(.58f, .30f, .19f), -.1f),
+        (1.40f, new(.46f, .35f, .31f), -.4f), (.20f, new(.33f, .24f, .22f), -1), (1.00f, new(.50f, .37f, .31f), -.2f), (.25f, new(.82f, .69f, .51f), 1), // grauer Ton mit Sandband
+        (1.70f, new(.53f, .26f, .18f), .3f), (.35f, new(.34f, .20f, .17f), -.9f), (1.20f, new(.59f, .30f, .20f), .1f), // Ziegelrot
+        (1.90f, new(.73f, .49f, .30f), .5f), (.35f, new(.87f, .74f, .56f), 1), (.90f, new(.66f, .39f, .24f), -.1f), // Ocker
+        (2.40f, new(.48f, .22f, .15f), .2f), (.30f, new(.33f, .20f, .18f), -1), // Tiefrot
+        (1.50f, new(.67f, .37f, .22f), .4f), (1.30f, new(.80f, .63f, .45f), .8f), (.80f, new(.54f, .43f, .37f), -.5f), // Orange, heller Sand, graue Linse
+        (1.55f, new(.57f, .29f, .19f), .2f), (.90f, new(.36f, .24f, .19f), -.4f), // Rot, oben dunkler Boden
     };
     /// Lage in der Höhe y (Meter), an den Grenzen weich
     public static (Color farbe, float vor) Lage(float y)
     {
-        y = Mathf.Repeat(y, KACHEL); float s = 0; for (int i = 0; i < LAGEN.Length; i++)
+        y = Mathf.Repeat(y, HOCH); float s = 0; for (int i = 0; i < LAGEN.Length; i++)
         {
             float e = s + LAGEN[i].dick; if (y > e && i < LAGEN.Length - 1) { s = e; continue; }
             var n = LAGEN[(i + 1) % LAGEN.Length]; float w = Mathf.Clamp01((y - e + .07f) / .07f) * .5f; return (Color.Lerp(LAGEN[i].farbe, n.farbe, w), Mathf.Lerp(LAGEN[i].vor, n.vor, w));
@@ -28,10 +32,10 @@ public static class MotocrossWand
     }
 
     /// Wie weit die Lagen an dieser Stelle gegen die Waagrechte verschoben sind (Meter): Sie fallen, wölben sich und brechen an Klüften um einen halben bis zwei Meter ab.
-    /// Ohne das liefen dieselben Streifen schnurgerade um die ganze Grube. u = Meter die Wand entlang
-    static float Verwurf(float u, int stufe)
+    /// Ohne das liefen dieselben Streifen schnurgerade um die ganze Grube. u = Meter die Wand entlang. Das große Gefälle hängt am Ort (x, z), damit eine Schicht auf der nächsten Stufe weiterläuft
+    static float Verwurf(float u, int stufe, float x, float z)
     {
-        float v = 5.2f * (Bewuchs.Rausch(u * .013f, stufe * 7.3f, 251) - .5f) + 1.3f * (Bewuchs.Rausch(u * .06f, stufe * 7.3f, 252) - .5f) + stufe * 3.7f;
+        float v = 9 * (Bewuchs.Rausch(x * .0085f, z * .0085f, 251) - .5f) + 1.3f * (Bewuchs.Rausch(u * .06f, stufe * 7.3f, 252) - .5f);
         const float SCHOLLE = 46; int k = Mathf.FloorToInt(u / SCHOLLE + stufe * .37f); float t = u / SCHOLLE + stufe * .37f - k; // Kluft: auf 1,5 m Länge versetzt
         return v + 2.6f * (Mathf.Lerp(Bewuchs.Zahl(k, stufe, 253), Bewuchs.Zahl(k + 1, stufe, 253), Mathf.Clamp01((t - 1) * SCHOLLE / 1.5f + 1)) - .5f);
     }
@@ -59,11 +63,11 @@ public static class MotocrossWand
                 var r = strahl[i % strahl.Count]; var (von, bis) = grenzen[i % strahl.Count]; float px = r.x + r.nx * von, pz = r.z + r.nz * von; bool gut = bis < 89 && Drin(px, pz) && Drin(r.x + r.nx * bis, r.z + r.nz * bis);
                 if (i > 0) u += Mathf.Min(4, Mathf.Sqrt((px - vorher.x) * (px - vorher.x) + (pz - vorher.y) * (pz - vorher.y))); vorher = new(px, pz); if (!gut) { alt = false; continue; }
                 if (s == null || u - s.uv[0].x * KACHEL > LANG) { var neu = new Stueck(); if (alt) for (int k = 0; k < REIHEN; k++) { neu.v.Add(s.v[s.v.Count - REIHEN + k]); neu.uv.Add(s.uv[s.uv.Count - REIHEN + k]); } o.Add(s = neu); }
-                int c = s.v.Count; float versatz = Verwurf(u, st); for (int k = 0; k < REIHEN; k++)
+                int c = s.v.Count; float versatz = Verwurf(u, st, px, pz); for (int k = 0; k < REIHEN; k++)
                 {
                     float q = k / (REIHEN - 1f), t = von + (bis - von) * q, x = r.x + r.nx * t, z = r.z + r.nz * t, y = T.Sicht(x, z), rand = Mathf.Clamp01(Mathf.Min(q, 1 - q) * 6);
                     float weg = -.06f + rand * (.42f + .24f * Lage(y + versatz).vor + .7f * (Bewuchs.Rausch(u * .33f, y * .4f, 241 + st) - .5f) + .3f * (Bewuchs.Rausch(u * .9f, y * 1.3f, 244) - .5f));
-                    s.v.Add(new(x - r.nx * weg, y + (rand < 1 ? -.05f * (1 - rand) : 0), z - r.nz * weg)); s.uv.Add(new(u / KACHEL, (y + versatz) / KACHEL));
+                    s.v.Add(new(x - r.nx * weg, y + (rand < 1 ? -.05f * (1 - rand) : 0), z - r.nz * weg)); s.uv.Add(new(u / KACHEL, (y + versatz) / HOCH));
                 }
                 if (alt) for (int k = 0; k < REIHEN - 1; k++) { int a = c - REIHEN + k, b = c + k; s.t.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 }); } alt = true;
             }

@@ -16,9 +16,9 @@ public partial class Feld
     public static readonly string[] STUFEN = { "Rookie", "Amateur", "Profi" };
     static readonly Koennen[] KOENNEN =
     {
-        new() { mut = .745f, gas = .97f, zoegern = .15f, fehler = 1.5f, sturz = .008f, whip = .5f, bandVorn = .11f, bandHinten = .12f, nachsicht = .55f },
-        new() { mut = .83f, gas = .98f, zoegern = .06f, fehler = 1, sturz = .007f, whip = .8f, bandVorn = .11f, bandHinten = .09f },
-        new() { mut = .875f, gas = 1, zoegern = 0, fehler = .6f, sturz = .004f, whip = 1, bandVorn = .11f, bandHinten = .08f },
+        new() { mut = .815f, gas = .97f, zoegern = .15f, fehler = 1.5f, sturz = .008f, whip = .5f, bandVorn = .11f, bandHinten = .12f, nachsicht = .55f },
+        new() { mut = .90f, gas = .98f, zoegern = .06f, fehler = 1, sturz = .007f, whip = .8f, bandVorn = .11f, bandHinten = .09f },
+        new() { mut = .945f, gas = 1, zoegern = 0, fehler = .6f, sturz = .004f, whip = 1, bandVorn = .11f, bandHinten = .08f },
     };
     public static readonly Charakter[] FAHRER =
     {
@@ -29,7 +29,7 @@ public partial class Feld
         new() { name = "Brandt", nummer = 23, farbe = "#d9dcdf", akzent = "#c4161c", tempo = -.028f, whip = .3f, fehler = .9f, draengt = .2f, linie = 0 },
     };
     /// Je flüssiger die Strecke, desto weniger Zeit verliert ein Mensch, und desto flotter fahren dort die Gegner (mit mxtest abgestimmt)
-    static float Zuschlag(string strecke) => strecke switch { "heide" => .000f, "grube" => .010f, _ => .030f };
+    static float Zuschlag(string strecke) => strecke switch { "heide" => .008f, "grube" => .010f, _ => .030f };
     internal readonly float zuschlag;
     /// Startplätze neben dem Spieler, der in der Mitte steht
     static readonly float[] PLAETZE = { -1.6f, 1.6f, -3.2f, 3.2f, 4.1f };

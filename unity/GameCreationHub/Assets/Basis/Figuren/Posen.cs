@@ -59,8 +59,25 @@ namespace Figuren
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
         static float Sin(float p, float mal = 1, float ab = 0) => Mathf.Sin((p * mal + ab) * 2 * Mathf.PI);
 
+        /// Eigenart eines Typs 0…1 aus seiner Körpergröße. Jeder Typ hat eigene Netze: So steht jeder anders da, ohne dass ein Netz oder ein Aufruf dazukommt
+        static float Eigen(Masse m, float mal) => Mathf.Repeat(m.ort[(int)K.Kopf].y * 97.31f * mal + m.ort[(int)K.HandR].x * 53.7f, 1);
+
         /// p = Anteil 0…1 der Schleife oder der Variante
         public static Vorgabe Hole(Masse m, Umfang f, Satz s, float p)
+        {
+            var v = Grund(m, f, s, p);
+            // Heben mischt zwei fertige Haltungen
+            if (s is Satz.Heben or Satz.SitzHeben) return v;
+            float a = Eigen(m, 1) - .5f, b = Eigen(m, 3) - .5f, c = Eigen(m, 7) - .5f;
+            v.neig += 3.5f * a;
+            v.nick += 3 * b;
+            v.dreh += 9 * c;
+            v.kopfDreh += 16 * a - 6 * c;
+            v.kopfNeig += 9 * b;
+            v.kopfNick += 4 * c;
+            return v;
+        }
+        static Vorgabe Grund(Masse m, Umfang f, Satz s, float p)
         {
             if (s == Satz.Heben) return Misch(Hole(m, f, Satz.Stehen, 0), Hole(m, f, Satz.Jubel, 0), Weich(p));
             if (s == Satz.SitzHeben) return Misch(Hole(m, f, Satz.Sitzen, 0), Hole(m, f, Satz.SitzJubel, 0), Weich(p));
@@ -70,10 +87,32 @@ namespace Figuren
             switch (s)
             {
                 case Satz.Stehen:
-                    if (p > .25f) { v.stand = -.8f; v.kopfDreh = 9; v.uR = V(.02f, -1, .34f); }
+                    if (p <= .25f) break;
+                    v.stand = -.8f;
+                    v.kopfDreh = 9;
+                    v.uR = V(.02f, -1, .34f);
+                    switch ((int)(Eigen(m, 5) * 4))
+                    {
+                        case 0: // eine Hand in der Tasche
+                            Arm(m, V(-f.huefte + .018f, hueft + .050f, .005f), V(-.9f, 0, -.9f), true, ref v);
+                            break;
+                        case 1: // Hand über den Augen gegen die Sonne
+                            Arm(m, V(.165f, m.augen.y + m.ort[(int)K.Kopf].y + .005f, f.brust - .005f), V(1, .25f, .15f), false, ref v);
+                            v.handR = 85;
+                            break;
+                        case 2: // Hände auf dem Rücken
+                            Arm(m, V(.075f, hueft + .060f, -.165f), V(1, 0, -.5f), false, ref v);
+                            Arm(m, V(-.055f, hueft + .085f, -.180f), V(-1, 0, -.5f), true, ref v);
+                            break;
+                        default: // Hand am Kinn
+                            Arm(m, V(.050f, sch + .015f, f.brust + .115f), V(.7f, -1, .1f), false, ref v);
+                            v.handR = 60;
+                            v.kopfNick = 4;
+                            break;
+                    }
                     break;
                 case Satz.Verschraenkt:
-                    v.stand = -.7f;
+                    v.stand = Eigen(m, 2) < .5f ? -.9f : .7f;
                     v.nick = -2;
                     Gekreuzt(m, f, sch, ref v);
                     break;
@@ -88,16 +127,16 @@ namespace Figuren
                     v.handR = -40;
                     break;
                 case Satz.Gelaender:
-                    v.nick = 9;
+                    v.nick = 7 + 6 * Eigen(m, 2);
                     v.kopfNick = -4;
-                    v.stand = .5f;
+                    v.stand = Eigen(m, 5) < .5f ? .9f : -.7f;
                     Arm(m, V(.24f, 1.17f, .42f), V(.6f, -.8f, -.1f), false, ref v);
                     Arm(m, V(-.27f, 1.17f, .40f), V(-.6f, -.8f, -.1f), true, ref v);
                     break;
                 case Satz.Klatschen:
                 case Satz.SitzKlatschen:
                 {
-                    float auf = .5f - .5f * Mathf.Cos(p * 2 * Mathf.PI), x = .035f + .13f * auf, h = sch - (v.sitzt ? .20f : .16f);
+                    float auf = .5f - .5f * Mathf.Cos(p * 2 * Mathf.PI), x = .035f + .13f * auf, h = sch - (v.sitzt ? .20f : .16f) + .13f * (Eigen(m, 5) - .6f);
                     Arm(m, V(x, h - .02f * auf, f.brust + .17f), V(.8f, -1, 0), false, ref v);
                     Arm(m, V(-x, h - .02f * auf, f.brust + .17f), V(-.8f, -1, 0), true, ref v);
                     v.handR = v.handL = 62;
@@ -123,10 +162,11 @@ namespace Figuren
                 case Satz.Jubel:
                 case Satz.SitzJubel:
                 {
-                    float w = Sin(p), w2 = Sin(p, 1, .12f);
-                    v.oR = V(.50f + .12f * w, 1, .16f);
-                    v.uR = V(.06f + .34f * w, 1, .10f);
-                    v.oL = V(-.46f + .12f * w2, 1, .20f);
+                    // Einer streckt beide Arme steil, der andere winkelt sie an oder wirft sie weit auseinander
+                    float w = Sin(p), w2 = Sin(p, 1, .12f + .3f * Eigen(m, 2)), weit = .5f * Eigen(m, 5), knick = .5f * Eigen(m, 7);
+                    v.oR = V(.40f + weit + .12f * w, 1 - .7f * knick, .16f + knick * .4f);
+                    v.uR = V(.06f - .3f * knick + .34f * w, 1, .10f);
+                    v.oL = V(-.38f - weit + .12f * w2, 1 - .4f * knick, .20f);
                     v.uL = V(-.10f + .34f * w2, 1, .14f);
                     v.nick = -4;
                     v.neig = 2.5f * w;

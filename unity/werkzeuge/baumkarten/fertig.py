@@ -5,8 +5,8 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter as G, distance_transform_edt as D
 Z = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../GameCreationHub/Assets/Spiele/motocross/Material/Modelle/baumkarten/'); liste = []
 SCHNITT = .4  # wie Stoffe.SCHNITT
-# Mittlere Helligkeit der dichten Fichten (linear). In den ersten Unity-Bildern waren ihre Karten viermal so dunkel wie die der eigenen Fichten und Kiefern, nahe Bäume unterscheiden sich nur um ein Drittel
-ZIEL = {'fichte_gross': .044, 'fichte_mittel': .042, 'fichte_jung': .044}
+# Mittlere Helligkeit der Nadelbäume (linear). In den ersten Unity-Bildern waren ihre Karten viermal so dunkel wie die der eigenen Fichten und Kiefern, nahe Bäume unterscheiden sich nur um ein Drittel
+ZIEL = {'fichte_gross': .046, 'fichte_mittel': .044, 'fichte_jung': .046, 'fichte_a': .045, 'fichte_b': .045, 'kiefer': .045}
 def genau(al):
     # Gleiche Fläche wie der echte Baum: Die Schwelle, über der genau so viel stehen bleibt, wie die Zweige im Mittel verdecken, landet auf SCHNITT. Früher blieb fast die Hälfte zu viel stehen, die Lücken liefen zu
     ziel = al.mean(); s = np.sort(al.ravel())[::-1]; t = float(np.clip(s[int(ziel * s.size)], .2, .8)); return np.where(al < t, al / t * SCHNITT, SCHNITT + (al - t) / (1 - t) * (1 - SCHNITT))

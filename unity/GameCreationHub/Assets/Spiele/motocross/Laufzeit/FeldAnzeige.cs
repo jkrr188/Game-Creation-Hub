@@ -14,7 +14,7 @@ namespace Mx
 /// Was weit weg oder hinter der Kamera ist, wird seltener bewegt und wirft keinen Schatten
 public partial class Feld
 {
-    public const int TOENE = 3; const float SCHATTEN = 65, SCHILD = 55, WEIT = 380;
+    public const int TOENE = 3; const float SCHATTEN = 65, MITTE = 18, SCHILD = 55, WEIT = 380; // MITTE: ab hier kann sein langer Schatten in die dritte Schattenstufe reichen
     /// Lautstärke der Gegner, 0 … 1
     public float laut = .7f;
     Transform eltern; Dreck dreck; Camera kamera; Fernklang[] toene; bool gebaut, geht = true; Vector3 ohrAlt, ohrTempo; bool ohrDa;
@@ -31,6 +31,7 @@ public partial class Feld
             var r = alle[i]; if (!r.rad) continue; r.bild = Lage.Zwischen(r.vor, r.nun, t); var weg = r.bild.ort - auge; r.abstand = weg.magnitude;
             bool da = !r.weg && r.abstand < WEIT; if (da != r.sichtbar) { r.sichtbar = da; r.rad.gameObject.SetActive(da); r.fahrer.gameObject.SetActive(da); } if (!da) continue;
             bool schatten = r.abstand < (r.schatten ? SCHATTEN + 5 : SCHATTEN); if (schatten != r.schatten) { r.schatten = schatten; foreach (var x in r.wirft) Fuhrpark.Wirf(x, schatten); }
+            if (schatten && r.abstand > MITTE) Schattentakt.Bewegt = true;
             bool schild = r.abstand < (r.schild ? SCHILD + 5 : SCHILD); if (schild != r.schild) { r.schild = schild; foreach (var x in r.schilder) x.enabled = schild; }
             r.rad.Zeige(r.bild, dt); r.wartet += dt;
             // Der Fahrer ist der teure Teil: im Bild nah jedes Mal, weiter weg jedes zweite oder vierte, hinter der Kamera kaum
