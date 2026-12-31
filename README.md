@@ -55,12 +55,12 @@ Press <kbd>T</kbd> in any game to switch between Realistic, Retro, Neon and Comi
 
 ### Motocross
 
-**Freeride park, tight tracks, big air.** Six events on three tracks plus a huge freeride park. Five bikes, from a snappy 125 two-stroke to a silent electric one, and each rides differently. Weight, throttle and angle decide whether you land it.
+**Freeride park, tight tracks, big air.** Six events on three tracks plus a huge freeride park. Five bikes, from a snappy 125 two-stroke to a silent electric one, and each rides differently. Tune them in the workshop, pick one of seven outfits. Weight, throttle and angle decide whether you land it.
 
-<img src="docs/bilder/readme/motocross.jpg" width="100%" alt="Rider on a blue motocross bike in the freeride park">
+<img src="docs/bilder/readme/motocross.jpg" width="100%" alt="Rider on a blue motocross bike in front of a full grandstand">
 
 <p>
-<img src="docs/bilder/readme/motocross-2.jpg" width="32%" alt="Helmet camera in the middle of a whip">
+<img src="docs/bilder/readme/motocross-2.jpg" width="32%" alt="Helmet camera before a banked corner">
 <img src="docs/bilder/readme/motocross-3.jpg" width="32%" alt="Start ramp of the freeride park">
 <img src="docs/bilder/readme/motocross-4.jpg" width="32%" alt="Choosing a bike in the workshop">
 </p>
