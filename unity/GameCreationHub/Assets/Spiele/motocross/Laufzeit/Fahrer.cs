@@ -448,7 +448,7 @@ public class Fahrer : MonoBehaviour
         Vector3 zRumpf = art switch { 0 => new(20, 0, si * 8), 1 => Vector3.Lerp(new(-10, 0, 0), new(14, 0, 0), schlag), _ => Vector3.Lerp(new(42, 0, 0), new(12, 0, 0), schlag) }; zRumpf = Vector3.Lerp(zRumpf, new(3, 0, zRumpf.z), ruhe); zRumpf += new Vector3(Mathf.Sin(t * 7) * 11, 0, Mathf.Sin(t * 5) * 9) * wild;
         Vector3 zKopf = Vector3.Lerp(new(art == 2 ? 24 : 8, 0, art == 0 ? si * 12 : 0), new(2, si * 14, 0), ruhe) + new Vector3(Mathf.Sin(t * 6) * 12, Mathf.Sin(t * 4) * 15, 0) * wild;
         rumpfW.Zu(zRumpf, 9, .8f, dt); kopfW.Zu(zKopf, 9, .8f, dt);
-        becken.localRotation = Quaternion.Slerp(becken.localRotation, Quaternion.Euler(rumpfW.x.x * .5f, 0, 0), k); torso.localPosition = becken.localRotation * LENDE; torso.localRotation = Quaternion.Slerp(torso.localRotation, Quaternion.Euler(rumpfW.x), k);
+        becken.localPosition = default; /* in der Ego-Sicht saß es weiter hinten, dort war der Rumpf unsichtbar */ becken.localRotation = Quaternion.Slerp(becken.localRotation, Quaternion.Euler(rumpfW.x.x * .5f, 0, 0), k); torso.localPosition = becken.localRotation * LENDE; torso.localRotation = Quaternion.Slerp(torso.localRotation, Quaternion.Euler(rumpfW.x), k);
         brust.localRotation = Quaternion.Slerp(brust.localRotation, Quaternion.Euler(8, 0, 0), k); kopf.localRotation = Quaternion.Slerp(kopf.localRotation, Quaternion.Euler(kopfW.x), k); var oben = torso.localRotation * brust.localRotation;
         foreach (var g in arme)
         {

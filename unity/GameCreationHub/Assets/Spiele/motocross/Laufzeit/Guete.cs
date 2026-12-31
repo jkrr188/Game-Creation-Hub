@@ -164,7 +164,11 @@ public sealed class Guete : MonoBehaviour
     }
     /// Die Bäume stellt Motocross.Awake auf, Start läuft danach
     void Start() { if (gesammelt != SceneManager.GetActiveScene()) Szene(); }
-    void NeueSzene(Scene s, LoadSceneMode m) => Szene();
+    void NeueSzene(Scene s, LoadSceneMode m)
+    {
+        dunkler = 0; // eine frische Szene beginnt nie in der Werkstatt
+        Szene();
+    }
     /// Wechselt die erste Szene sofort weiter, kommt NeueSzene vor Start: Ein zweites Sammeln fände nur noch, was gerade nah genug ist, und der Rest würfe nie mehr Schatten
     Scene gesammelt;
     void Szene()

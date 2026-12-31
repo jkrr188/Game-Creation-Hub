@@ -24,6 +24,10 @@ public static class MotocrossSteinbruch
             case Ding.Buero: Buero(N, tief); break;
             case Ding.Transporter: Transporter(N, nr); break;
             case Ding.Bannerwand: Bannerwand(N, nr, tief); break;
+            case Ding.Rohrstapel: Rohrstapel(N, nr); break;
+            case Ding.Altreifen: Muldenreifen(N, nr); break;
+            case Ding.Schachtringe: Schachtringe(N, nr); break;
+            case Ding.Kabeltrommel: Kabeltrommeln(N, nr); break;
         }
     }
     static readonly string[] CONTAINER = { "container_blau", "container_rot", "container_grau" };
@@ -339,6 +343,164 @@ public static class MotocrossSteinbruch
         foreach (int s in new[] { 1, -1 }) N.Flaeche(s > 0 ? "banden" : DUNKEL, new(B * s, u, .03f * s), new(B * s, o, .03f * s), new(-B * s, o, .03f * s), new(-B * s, u, .03f * s), new(0, 0, s), new Rect(0, .25f * (nr % 4), 1, .25f));
         for (int i = 0; i < 4; i++) { float x = -B + 2 * B * i / 3; N.Rohr(STAHL, new(x, -tief - .5f, 0), new(x, o + .1f, 0), .035f); N.Rohr(STAHL, new(x, -tief - .5f, -1.5f), new(x, 2.2f, -.03f), .028f); }
         foreach (float y in new[] { u, o }) N.Rohr(STAHL, new(-B, y, 0), new(B, y, 0), .03f);
+    }
+
+    // ---------- Altes Material an den Pisten ----------
+    const string BETON = "altbeton", ROST = "rostrohr", BRETT = "trommelholz";
+    /// Stoffe, die nur diese Stücke und die Schlammsenken brauchen. BRAUCHT = Kennungen im Repertoire
+    public static readonly string[] BRAUCHT = { "rep:beton_abgeplatzt", "rep:rost", "rep:bretter_verwittert", "rep:lehm_rissig", "rep:piste_steinig", "rep:reifen_erde" };
+    public static void Material()
+    {
+        Stoffe.Lit(BETON, MotocrossOrt.Satz("rep:beton_abgeplatzt"), 1.5f, new(.88f, .80f, .72f), 0, .4f);
+        Stoffe.Lit(ROST, MotocrossOrt.Satz("rep:rost"), 2.2f, new(.90f, .80f, .74f), 0, .5f);
+        Stoffe.Lit(BRETT, MotocrossOrt.Satz("rep:bretter_verwittert"), 1, new(.90f, .80f, .70f), 0, .5f);
+        Stoffe.Lit("rissrand", MotocrossOrt.Satz("rep:lehm_rissig"), 2.4f, new(.70f, .45f, .33f), 0, .5f, 1.2f);
+        Stoffe.Glatt("grubenwasser", "#3b2517", .95f);
+    }
+    static float Zufall(int nr, int i, int saat) => Bewuchs.Zahl(nr, i, saat);
+    /// Offenes Rohr entlang a–b mit Wandstärke, innen dunkel
+    static void Hohlrohr(Netz N, string stoff, Vector3 a, Vector3 b, float r, float wand, int ecken = 16)
+    {
+        N.Rohr(stoff, a, b, r, -1, ecken);
+        var v = (b - a).normalized; var q = Mathf.Abs(v.y) > .9f ? Vector3.right : Vector3.Cross(Vector3.up, v).normalized; var h = Vector3.Cross(v, q);
+        for (int i = 0; i < ecken; i++)
+        {
+            float w0 = i * 2 * Mathf.PI / ecken, w1 = (i + 1) * 2 * Mathf.PI / ecken; Vector3 p = q * Mathf.Cos(w0) + h * Mathf.Sin(w0), s = q * Mathf.Cos(w1) + h * Mathf.Sin(w1), innen = (p + s).normalized * -1;
+            foreach (var (e, n) in new[] { (a, v * -1), (b, v) }) N.Flaeche(stoff, e + p * r, e + s * r, e + s * (r - wand), e + p * (r - wand), n);
+            N.Flaeche(DUNKEL, a + p * (r - wand), a + s * (r - wand), b + s * (r - wand), b + p * (r - wand), innen);
+        }
+    }
+    /// Pyramide aus rostigen Rohren auf Kanthölzern, zwei sind heruntergerollt
+    static void Rohrstapel(Netz N, int nr)
+    {
+        const float R = .27f;
+        foreach (float z in new[] { -1.8f, 1.7f }) N.Kasten(BRETT, new(0, .05f, z), new(2.3f, .16f, .16f));
+        foreach (int s in new[] { -1, 1 }) foreach (float z in new[] { -1.8f, 1.7f }) N.Kasten(BRETT, new(s * 1.12f, .16f, z), new(.14f, .22f, .16f));
+        for (int j = 0; j < 3; j++) for (int i = 0; i < 4 - j; i++)
+        {
+            if (j == 2 && nr % 3 == 1) continue;
+            float x = (i - (3 - j) / 2f) * R * 2.02f, y = .13f + R + j * R * 1.75f, z = .35f * (Zufall(nr, j * 7 + i, 351) - .5f), l = 2.7f;
+            Hohlrohr(N, ROST, new(x, y, z - l), new(x, y, z + l), R, .035f);
+            foreach (int s in new[] { -1, 1 }) N.Rohr(ROST, new(x, y, z + s * l), new(x, y, z + s * (l - .06f)), R * 1.05f, -1, 16);
+        }
+        Hohlrohr(N, ROST, new(1.35f, R - .08f, -2.4f), new(1.75f, R - .04f, 2.3f), R, .035f);
+    }
+    /// Reifen eines Muldenkippers, Achse nach oben (Lage 0) oder angelehnt
+    static void Grossreifen(Netz N, float r, float breit)
+    {
+        Vector2[] p = { new(r * .56f, -.34f), new(r * .60f, -.48f), new(r * .86f, -.50f), new(r * .98f, -.38f), new(r, 0), new(r * .98f, .38f), new(r * .86f, .50f), new(r * .60f, .48f), new(r * .56f, .34f) };
+        const int E = 28; float W(int i) => i % E * 2 * Mathf.PI / E;
+        for (int k = 0; k < p.Length; k++)
+        {
+            Vector2 a = p[k], b = p[(k + 1) % p.Length]; float ay = a.y * breit, by = b.y * breit; var n2 = new Vector2(by - ay, a.x - b.x).normalized; // zeigt aus dem Gummi heraus
+            string stoff = k == p.Length - 1 ? DUNKEL : GUMMI;
+            for (int i = 0; i < E; i++)
+            {
+                Vector3 u = new(Mathf.Cos(W(i)), 0, Mathf.Sin(W(i))), v = new(Mathf.Cos(W(i + 1)), 0, Mathf.Sin(W(i + 1))), n = (u + v).normalized * n2.x + Vector3.up * n2.y;
+                N.Flaeche(stoff, u * a.x + Vector3.up * ay, v * a.x + Vector3.up * ay, v * b.x + Vector3.up * by, u * b.x + Vector3.up * by, n);
+            }
+        }
+        for (int i = 0; i < E; i++) foreach (int s in new[] { -1, 1 }) // Stollen, oben und unten versetzt
+        {
+            float w = (i + (s > 0 ? .5f : 0)) * 360f / E; N.Push(Matrix4x4.TRS(Quaternion.Euler(0, w, 0) * new Vector3(0, s * breit * .24f, r * .985f), Quaternion.Euler(0, w, 0) * Quaternion.Euler(0, 0, s * 24), Vector3.one));
+            N.Kasten(GUMMI, Vector3.zero, new(r * .115f, breit * .46f, .09f)); N.Pop();
+        }
+    }
+    static void Muldenreifen(Netz N, int nr)
+    {
+        const float R = .92f, B = .56f;
+        int n = 2 + nr / 4 % 2;
+        for (int i = 0; i < n; i++) { N.Push(Matrix4x4.TRS(new(-.75f + .16f * (Zufall(nr, i, 352) - .5f), B * (i + .47f), -.9f + .16f * (Zufall(nr, i, 353) - .5f)), Quaternion.Euler(0, Zufall(nr, i, 354) * 90, 0), Vector3.one)); Grossreifen(N, R, B); N.Pop(); }
+        // Einer lehnt am Stapel, einer liegt halb im Dreck
+        N.Push(Matrix4x4.TRS(new(.52f, .80f, -.75f), Quaternion.Euler(0, 0, -68), Vector3.one)); Grossreifen(N, R, B); N.Pop();
+        N.Push(Matrix4x4.TRS(new(.05f, .16f, 1.25f), Quaternion.Euler(9, 40, 0), Vector3.one)); Grossreifen(N, R, B); N.Pop();
+    }
+    /// Schachtringe aus Beton, gestapelt und umgekippt, dazu gebrochene Platten
+    static void Schachtringe(Netz N, int nr)
+    {
+        const float R = .78f, H = .72f;
+        for (int i = 0; i < 2; i++) { float x = -.75f + .10f * (Zufall(nr, i, 355) - .5f); Hohlrohr(N, BETON, new(x, -.1f + i * (H + .02f), -1.6f), new(x, H * (i + 1), -1.6f), R, .13f, 22); }
+        Hohlrohr(N, BETON, new(.95f, .30f, -1.9f), new(.95f, H + .02f, -1.7f), R * .95f, .13f, 22);
+        Hohlrohr(N, BETON, new(-.35f, R - .08f, .55f), new(.35f, R - .10f, .90f), R, .13f, 22);
+        for (int i = 0; i < 4; i++)
+        {
+            N.Push(Matrix4x4.TRS(new(-.5f + .28f * i, .10f + i * .13f, 2.15f + .15f * (i % 2)), Quaternion.Euler(-3 + 5 * Zufall(nr, i, 356), 18 * i + 30 * Zufall(nr, i, 357), i == 3 ? 14 : 2), Vector3.one));
+            N.Kasten(BETON, Vector3.zero, new(1.7f - .2f * i, .13f, 1.05f), .02f); N.Pop();
+        }
+    }
+    /// Kabeltrommeln aus Holz: eine steht, eine liegt auf der Seite als Tisch, eine ist noch bewickelt
+    static void Kabeltrommeln(Netz N, int nr)
+    {
+        void Trommel(float r, float breit, bool voll)
+        {
+            foreach (int s in new[] { -1, 1 })
+            {
+                N.Rohr(BRETT, new(0, s * breit / 2, 0), new(0, s * (breit / 2 + .07f), 0), r, -1, 24, true); N.Rohr(BRETT, new(0, s * (breit / 2 + .07f), 0), new(0, s * breit / 2, 0), r, -1, 24, true);
+                for (int i = -1; i <= 1; i += 2) N.Kasten(BRETT, new(i * r * .42f, s * (breit / 2 + .09f), 0), new(.16f, .05f, r * 1.75f));
+                N.Rohr(ROST, new(0, s * (breit / 2 + .07f), 0), new(0, s * (breit / 2 + .10f), 0), r * .16f, -1, 12, true);
+            }
+            if (!voll) { N.Rohr(BRETT, new(0, -breit / 2, 0), new(0, breit / 2, 0), r * .46f, -1, 16); return; }
+            int n = Mathf.RoundToInt(breit / .11f); for (int i = 0; i < n; i++) { float y = -breit / 2 + (i + .5f) * breit / n; N.Rohr(GUMMI, new(0, y - .05f, 0), new(0, y, 0), r * .74f, r * .79f, 18); N.Rohr(GUMMI, new(0, y, 0), new(0, y + .05f, 0), r * .79f, r * .74f, 18); }
+        }
+        void Stell(Vector3 p, Quaternion q, float r, float breit, bool voll) { N.Push(Matrix4x4.TRS(p, q, Vector3.one)); Trommel(r, breit, voll); N.Pop(); }
+        Stell(new(-.25f, .88f, -1.15f), Quaternion.Euler(0, 12, 90), .92f, .85f, nr / 4 % 2 == 0);
+        Stell(new(.10f, .44f, .85f), Quaternion.Euler(0, 30, 2), .85f, .68f, false);
+        Stell(new(-.75f, .52f, 2.05f), Quaternion.Euler(0, 64, 90), .58f, .5f, true);
+    }
+
+    // ---------- Schlammsenken und Reifenspuren ----------
+    /// Trüber Tümpel mit aufgerissenem Rand. Gibt zwei Netze je Senke: Wasser und Risse, beide relativ zur Mitte
+    public static (Vector3 ort, Mesh wasser, Mesh rand) Tuempel(Strecke T, Vector4 m, int nr)
+    {
+        const int RUND = 64, RING = 9;
+        float unten = 1e9f; for (int i = -4; i <= 4; i++) for (int j = -4; j <= 4; j++) unten = Mathf.Min(unten, T.Sicht(m.x + i * .1f * m.w, m.y + j * .1f * m.w));
+        var ort = new Vector3(m.x, unten + .34f * m.z, m.y);
+        var w = new Netz(); for (int i = 0; i < RUND; i++) { float a = i * 2 * Mathf.PI / RUND, b = (i + 1) * 2 * Mathf.PI / RUND, r = m.w * .72f; Vector3 p = new(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), q = new(Mathf.Cos(b) * r, 0, Mathf.Sin(b) * r); w.Dreieck("grubenwasser", w.Ecke(Vector3.zero, Vector3.up), w.Ecke(q, Vector3.up), w.Ecke(p, Vector3.up)); }
+        var v = new List<Vector3>(); var u = new List<Vector2>(); var t = new List<int>();
+        for (int j = 0; j <= RING; j++) for (int i = 0; i <= RUND; i++)
+        {
+            float a = i % RUND * 2 * Mathf.PI / RUND, q = j / (float)RING, aussen = m.w * (.88f + .36f * (Bewuchs.Rausch(Mathf.Cos(a) * 2.3f + nr * 5.1f, Mathf.Sin(a) * 2.3f, 361) - .5f) + .22f * (Bewuchs.Rausch(Mathf.Cos(a) * 7 + nr * 3.3f, Mathf.Sin(a) * 7, 362) - .5f)), r = Mathf.Lerp(m.w * .1f, aussen, q);
+            float x = Mathf.Cos(a) * r, z = Mathf.Sin(a) * r, tief = j == RING ? -.12f : j == RING - 1 ? .01f : .045f;
+            v.Add(new(x, T.Sicht(m.x + x, m.y + z) - ort.y + tief, z)); u.Add(new(m.x + x, m.y + z));
+        }
+        for (int j = 0; j < RING; j++) for (int i = 0; i < RUND; i++) { int a = j * (RUND + 1) + i, b = a + RUND + 1; t.AddRange(new[] { a, a + 1, b, a + 1, b + 1, b }); }
+        var rand = new Mesh { name = "Rissrand " + nr }; rand.SetVertices(v); rand.SetUVs(0, u); rand.subMeshCount = 1; rand.SetTriangles(t, 0); rand.RecalculateNormals(); rand.RecalculateTangents(); rand.RecalculateBounds();
+        return (ort, w.AlsMesh("Tümpel " + nr, out _), rand);
+    }
+    /// Reifenprofil auf den Pisten: je Stück Mitte, Richtung in Grad, Länge. Zwei Räder eines Lasters nebeneinander, mehrere Stücke hintereinander
+    public static List<(Vector3 ort, float yaw, float lang)> Reifenspuren(Strecke T)
+    {
+        var o = new List<(Vector3, float, float)>(); if (T.vorlage.kern is not Grubenkern g) return o;
+        const float SCHRITT = 5.5f; int zuege = 0;
+        for (int j = 1; j < 19 && zuege < 22; j++) for (int i = 1; i < 19 && zuege < 22; i++)
+        {
+            float x = T.x0 + (i + Bewuchs.Zahl(i, j, 371)) * T.weit / 20, z = T.z0 + (j + Bewuchs.Zahl(i, j, 372)) * T.weit / 20; if (Bewuchs.Zahl(i, j, 374) > .75f || g.HinterFuss(x, z) > -4 || Mathf.Abs(g.Piste(x, z)) > 4) continue;
+            float ziel = Bewuchs.Zahl(i, j, 373) < .5f ? -1.6f : 1.6f; int n = 0;
+            for (int k = 0; k < 6; k++)
+            {
+                float p = g.Piste(x, z), gx = g.Piste(x + .5f, z) - p, gz = g.Piste(x, z + .5f) - p, l = Mathf.Sqrt(gx * gx + gz * gz); if (l < .1f || l > 1.6f) break;
+                gx /= l; gz /= l; x -= gx * (p - ziel) * .8f; z -= gz * (p - ziel) * .8f; int c = T.Zelle(x, z);
+                if (T.lat[c] > T.W + 5) foreach (int s in new[] { -1, 1 }) { float X = x + gx * s * 1.05f, Z = z + gz * s * 1.05f; o.Add((new(X, T.Sicht(X, Z), Z), Mathf.Atan2(-gz, gx) * Mathf.Rad2Deg, SCHRITT + .3f)); n++; }
+                x += -gz * SCHRITT; z += gx * SCHRITT;
+            }
+            if (n > 0) zuege++;
+        }
+        return o;
+    }
+    /// Stellt Tümpel und Spuren auf. Ab SICHT Metern bleibt nur die Farbe im Gelände
+    public static void Boden(Transform welt, Strecke T)
+    {
+        if (T.vorlage.kern is not Grubenkern g) return;
+        const float SICHT = 170; var e = new GameObject("Grubenboden").transform; e.SetParent(welt, false); int nr = 0;
+        foreach (var m in g.mulden)
+        {
+            var (ort, wasser, rand) = Tuempel(T, m, ++nr); var o = new GameObject("Schlammsenke"); o.transform.SetParent(e, false); o.transform.position = ort;
+            GameObject Teil(string name, Mesh netz, string stoff) { netz.RecalculateUVDistributionMetrics(); var q = new GameObject(name); q.transform.SetParent(o.transform, false); q.AddComponent<MeshFilter>().sharedMesh = MotocrossBau.Lege(netz); var r = q.AddComponent<MeshRenderer>(); r.sharedMaterial = Stoffe.Hol(stoff); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return q; }
+            var a = Teil("Tümpel", wasser, "grubenwasser"); var b = Teil("Rissrand", rand, "rissrand");
+            var gruppe = o.AddComponent<LODGroup>(); gruppe.SetLODs(new[] { new LOD(.05f, new Renderer[] { a.GetComponent<MeshRenderer>(), b.GetComponent<MeshRenderer>() }) }); gruppe.RecalculateBounds();
+            var st = gruppe.GetLODs(); st[0].screenRelativeTransitionHeight = Mathf.Clamp(gruppe.size * 1.5f / (1.155f * SICHT), .001f, .9f); gruppe.SetLODs(st);
+        }
+        foreach (var (ort, yaw, lang) in Reifenspuren(T)) Basis.Repertoire.Repertoire.Aufkleber("reifen_erde", ort, Vector3.down, breite: .62f, drehung: -yaw, deckung: .8f, hoehe: lang, tiefe: 1.0f, sicht: 60, reihenfolge: 3, eltern: e);
     }
 
     // ---------- Halden ----------

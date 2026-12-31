@@ -450,22 +450,22 @@ public class Bewuchs
         }
         Streue(2, 5.5f, 0, (x, z, frei, i, j) =>
         {
-            if (frei < FELS_FREI + 7 || ImLager(x, z)) return null; float d = g.HinterFuss(x, z), wand = Weich(-13, -3, d) * (1 - Weich(1, 4, d)), nest = Weich(.60f, .72f, Rausch(x * .03f, z * .03f, 5)); if (Zahl(i, j, 21) > .012f + .42f * wand + .16f * nest) return null; float k = Zahl(i, j, 23); return new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 22) * 4), groesse = .22f + 1.0f * k * k * k };
+            if (frei < FELS_FREI + 7 || ImLager(x, z) || !g.Offen(x, z)) return null; float d = g.HinterFuss(x, z), wand = Weich(-13, -3, d) * (1 - Weich(1, 4, d)), nest = Weich(.60f, .72f, Rausch(x * .03f, z * .03f, 5)); if (Zahl(i, j, 21) > .02f + .62f * wand + .22f * nest) return null; float k = Zahl(i, j, 23); return new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 22) * 4), groesse = .22f + (1.0f + .7f * wand) * k * k * k };
         });
         Streue(6, 7, 60, (x, z, frei, i, j) =>
         {
-            if (frei < 9 || ImLager(x, z)) return null; float d = g.HinterFuss(x, z), n = Weich(.52f, .68f, Rausch(x * .028f, z * .028f, 6)); return Zahl(i, j, 61) > (d > 18 ? .30f : .13f) * n ? null : new Pflanze { art = Art.Busch, form = (int)(Zahl(i, j, 62) * 3), groesse = .45f + .5f * Zahl(i, j, 63) };
+            if (frei < 9 || ImLager(x, z) || !g.Offen(x, z)) return null; float d = g.HinterFuss(x, z), n = Weich(.52f, .68f, Rausch(x * .028f, z * .028f, 6)); return Zahl(i, j, 61) > (d > 18 ? .05f + .45f * n : .16f * n + .12f * g.Mulde(x, z)) ? null : new Pflanze { art = Art.Busch, form = (int)(Zahl(i, j, 62) * 3), groesse = .45f + .5f * Zahl(i, j, 63) };
         });
         Streue(7, 1.9f, 0, (x, z, frei, i, j) =>
         {
-            if (frei < 2.2f || ImLager(x, z)) return null; float d = g.HinterFuss(x, z), n = Weich(.50f, .72f, Rausch(x * .045f, z * .045f, 7)); return Zahl(i, j, 71) > (d > 18 ? .5f : .26f) * n + .006f ? null : new Pflanze { art = Art.Kraut, form = (int)(Zahl(i, j, 72) * 3), groesse = .6f + .7f * Zahl(i, j, 73) };
+            if (frei < 2.2f || ImLager(x, z) || !g.Offen(x, z)) return null; float d = g.HinterFuss(x, z), n = Weich(.50f, .72f, Rausch(x * .045f, z * .045f, 7)); return Zahl(i, j, 71) > (d > 18 ? .04f + .56f * n : .26f * n + .45f * g.Mulde(x, z)) + .006f ? null : new Pflanze { art = Art.Kraut, form = (int)(Zahl(i, j, 72) * 3), groesse = .6f + .7f * Zahl(i, j, 73) };
         });
         Streue(1, 9, 200, (x, z, frei, i, j) =>
         {
-            float d = g.HinterFuss(x, z), n = Rausch(x * .013f, z * .013f, 3); if (d < 23 || Zahl(i, j, 11) > .03f + .40f * Weich(.52f, .66f, n)) return null; return new Pflanze { art = Art.Fichte, form = (int)(Zahl(i, j, 12) * 2), groesse = .55f + .4f * Zahl(i, j, 13), weit = d > 150 };
+            float d = g.HinterFuss(x, z), n = Rausch(x * .013f, z * .013f, 3); if (d < 23 || !g.Offen(x, z) || Zahl(i, j, 11) > .035f + .42f * Weich(.48f, .64f, n)) return null; return new Pflanze { art = Art.Fichte, form = (int)(Zahl(i, j, 12) * 2), groesse = .55f + .4f * Zahl(i, j, 13), weit = d > 150 };
         });
         Streue(10, 17, 640, (x, z, frei, i, j) => Fern(x, z) < 225 || Zahl(i, j, 191) > .55f * Weich(.50f, .64f, Rausch(x * .008f, z * .008f, 19)) ? null : new Pflanze { art = Art.Fichte, form = (int)(Zahl(i, j, 192) * 2), groesse = .55f + .4f * Zahl(i, j, 193), weit = true });
-        Streue(11, 4.2f, 0, (x, z, frei, i, j) => frei < FELS_FREI + 7 || ImLager(x, z) || Zahl(i, j, 201) > .16f * Weich(.50f, .66f, Rausch(x * .035f, z * .035f, 20)) ? null : new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 202) * 2), groesse = .16f + .30f * Zahl(i, j, 203) }); // Lesesteine
+        Streue(11, 4.2f, 0, (x, z, frei, i, j) => frei < FELS_FREI + 7 || ImLager(x, z) || !g.Offen(x, z) || Zahl(i, j, 201) > .03f + .20f * Weich(.46f, .64f, Rausch(x * .035f, z * .035f, 20)) ? null : new Pflanze { art = Art.Fels, form = (int)(Zahl(i, j, 202) * 2), groesse = .16f + .30f * Zahl(i, j, 203) }); // Lesesteine
     }
 
     // ---------- Waldkessel ----------
