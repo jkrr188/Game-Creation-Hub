@@ -52,7 +52,8 @@ public partial class Motocross
         if (vorLinien == null) return;
         if (bot.Rest < 8 && vorNr + 1 < vorLinien.Length)
         {
-            bot = new Bot(b) { linie = System.Array.Find(T.linien, x => x.name == vorLinien[++vorNr]), vollgas = .5f };
+            string name = vorLinien[++vorNr];
+            bot = new Bot(b) { linie = System.Array.Find(T.linien, x => x.name == name), vollgas = .5f };
             e = bot.Denk();
         }
         if (bot.Rest < 35 && b.tempo > 8 || bot.Rest < 8) e.gas = -1;
