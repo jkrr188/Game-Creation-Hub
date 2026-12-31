@@ -6,7 +6,7 @@ namespace Mx
 {
     /// Licht für Hauptmenü und Werkstatt wie bei einer Produktaufnahme: eine große warme Fläche schräg von vorn führt, eine schwache hellt Motor und Rahmen auf, zwei schmale Leisten
     /// zeichnen von hinten eine helle Kante um Lack, Metall und Fahrer. Die Flächen spiegeln sich im Lack als lange Streifen.
-    /// Es dreht mit der Kamera mit, deshalb stimmt es in jeder Ansicht. Beim Fahren ist es ganz aus und kostet nichts, im Menü vier Lichter ohne Schatten
+    /// Es dreht mit der Kamera mit, deshalb stimmt es in jeder Ansicht. Beim Fahren ist es ganz aus und kostet nichts, im Menü vier Lichter, eines davon mit Schatten
     public class Werkstattlicht
     {
         // ---- Zum Nachstellen in Unity ----
@@ -67,7 +67,9 @@ namespace Mx
                 l.color = q.farbe.gamma;
                 l.areaSize = new Vector2(q.breit, q.lang);
                 l.range = REICHT;
-                l.shadows = LightShadows.None;
+                // Nur das Führungslicht wirft Schatten: Ohne scheint das Bike über dem Boden zu schweben
+                l.shadows = q.name == "Führung" ? LightShadows.Soft : LightShadows.None;
+                if (l.shadows != LightShadows.None) { hd.SetShadowResolutionOverride(true); hd.SetShadowResolution(1024); }
             }
         }
 

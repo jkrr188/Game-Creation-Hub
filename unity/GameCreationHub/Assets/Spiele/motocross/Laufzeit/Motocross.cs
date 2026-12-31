@@ -260,6 +260,7 @@ public partial class Motocross : MonoBehaviour
         if (faehrtSelbst) bot = new Bot(b);
         Starte(auftrag);
         SetzeEin();
+        if (vorfuehren) AnLinie(); // „-vorfuehren -linie Kammflug“: gleich an den Anfang einer Linie im Park
     }
     static Lauf Freifahrt(string id) => new() { id = "frei", name = Strecken.Info(id).name, strecke = id, modus = Modus.Frei };
 
