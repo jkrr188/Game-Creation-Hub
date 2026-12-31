@@ -23,8 +23,8 @@ namespace Mx
         /// Kennungen der Park-Events in der Reihenfolge von ParkEvents.Alle
         public static readonly string[] PARK = { "steinbach", "sprungwiese", "talschuss", "kammwhips", "zeitjagd" };
         public static readonly string[] MEDAILLEN = { "Im Ziel", "Bronze", "Silber", "Gold" };
-        /// So viele Sterne gibt es zusammen. Eine Medaille im Park zählt ein bis drei
-        public static int Hoechstens => (Kampagne.Alle.Length + PARK.Length) * 3;
+        /// So viele Sterne gibt es in der Karriere. Die Medaillen im Park stehen im Menü daneben für sich
+        public static int Hoechstens => Kampagne.Alle.Length * 3;
 
         readonly Dictionary<string, Eintrag> alle = new();
         readonly Dictionary<string, Medaille> medaillen = new();
@@ -45,8 +45,8 @@ namespace Mx
             while (i >= 0 && !spielbar(Kampagne.Alle[i].strecke)) i--;
             return i < 0 ? null : Kampagne.Alle[i];
         }
-        /// Sterne der Karriere und Medaillen im Park. Die Medaillen sperren nichts und öffnen nichts
-        public int Sterne { get { int n = 0; foreach (var l in Kampagne.Alle) n += Von(l).sterne; foreach (var m in medaillen.Values) n += m.stufe; return n; } }
+        /// Nur Karriere. Die Medaillen im Park sperren nichts und öffnen nichts
+        public int Sterne { get { int n = 0; foreach (var l in Kampagne.Alle) n += Von(l).sterne; return n; } }
         public int Punkte { get { int n = 0; foreach (var l in Kampagne.Alle) n += Von(l).punkte; return n; } }
 
         /// Trägt eine geschaffte Fahrt ein. neu = Event zum ersten Mal geschafft, rekord = mehr Punkte als je zuvor

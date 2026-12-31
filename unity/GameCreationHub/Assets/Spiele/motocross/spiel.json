@@ -4,7 +4,7 @@
   "genre": "Rennspiel",
   "szene": "Assets/Spiele/motocross/Motocross.unity",
   "bild": "vorschau.jpg",
-  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken, in der Luft Whip (länger halten = größer)"], ["Shift", "zurücklehnen, das Vorderrad wird leicht"], ["Strg", "ducken, vor der Kante loslassen für mehr Absprung"], ["E", "Trick in der Luft"], ["R", "zurücksetzen"], ["N", "Neustart, im Freeride zurück auf den Gipfel"], ["C", "Ego-Sicht an / aus"], ["G (im Menü)", "Garage: Bike wechseln"], ["T", "Stil: Realistisch, Retro, Neon, Comic"], ["F2", "Regler und Bildgüte"], ["F11", "Vollbild oder Fenster"], ["Esc", "Pause und Menü"], ["Pfeile, Enter", "Menü bedienen, geht auch mit Maus und Gamepad"], ["Controller", "linker Stick lenken, rechter Stick Gewicht, RT Gas, LT Vorderbremse, RB Hinterbremse, LB Kupplung"]],
+  "tasten": [["W / S", "Gas, Bremse"], ["A / D", "lenken, in der Luft Whip (länger halten = größer)"], ["Shift", "zurücklehnen, das Vorderrad wird leicht"], ["Strg", "ducken, vor der Kante loslassen für mehr Absprung"], ["E", "Trick in der Luft"], ["R", "zurücksetzen"], ["N", "Neustart, im Freeride zurück auf den Gipfel"], ["C", "Ego-Sicht an / aus"], ["G (im Menü)", "Werkstatt: Bike, Tuning, Outfit"], ["T", "Stil: Realistisch, Retro, Neon, Comic"], ["F2", "Regler und Bildgüte"], ["F11", "Vollbild oder Fenster"], ["Esc", "Pause und Menü"], ["Pfeile, Enter", "Menü bedienen, geht auch mit Maus und Gamepad"], ["Controller", "linker Stick lenken, rechter Stick Gewicht, RT Gas, LT Vorderbremse, RB Hinterbremse, LB Kupplung"]],
   "bauen": "MotocrossBau.Bauen",
   "programm": "MotocrossBau.Programm",
   "fotos": "MotocrossBau.Bilder",

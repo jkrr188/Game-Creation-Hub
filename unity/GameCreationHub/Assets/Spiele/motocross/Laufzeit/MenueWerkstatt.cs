@@ -124,11 +124,11 @@ namespace Mx
         static void Haken(float x, float y, float g, Color c) => Zeichner.Form("haken", new Rect(x - g / 2, y - g / 2, g, g), c);
 
         // ---------- Reiter Bike ----------
-        /// Texturen/Resources/werkstatt_<bike>.png, gebaut von unity/werkzeuge/werkstatt-bilder.py
-        static readonly Dictionary<string, Texture2D> bikebilder = new();
-        static Texture2D Bikebild(string id)
+        /// Texturen/Resources/werkstatt_<bike>.png und outfit_<id>.png, gebaut von unity/werkzeuge/werkstatt-bilder.py und outfit-bilder.py
+        static readonly Dictionary<string, Texture2D> kartenbilder = new();
+        static Texture2D Kartenbild(string name)
         {
-            if (!bikebilder.TryGetValue(id, out var t) || !t) bikebilder[id] = t = Resources.Load<Texture2D>("werkstatt_" + id);
+            if (!kartenbilder.TryGetValue(name, out var t) || !t) kartenbilder[name] = t = Resources.Load<Texture2D>(name);
             return t;
         }
         void BikeSeite(float dt)
@@ -143,9 +143,9 @@ namespace Mx
                 if (hell) vorschau = x;
                 Feldgrund(r, hell, dein);
                 var schrift = (hell ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf);
-                // Das Bild steht immer auf dunklem Grund: Auf Gelb ginge die Wespe unter
-                Zeichen.Schild(new Rect(r.x + 10, r.y + 4, BILD - 8, HOCH - 8), Zeichen.ERDE.Mit(auf));
-                Zeichen.Bild(new Rect(r.x + 8, r.y + 4, BILD - 8, HOCH - 8), Bikebild(x.id), Color.white.Mit(auf));
+                // Das Bild steht immer auf demselben Grund: Auf Gelb ginge die Wespe unter, auf Schwarz der Volt
+                Zeichen.Schild(new Rect(r.x + 10, r.y + 4, BILD - 8, HOCH - 8), GRUND.Mit(auf));
+                Zeichen.Aufnahme(new Rect(r.x + 8, r.y + 4, BILD - 8, HOCH - 8), Kartenbild("werkstatt_" + x.id), auf);
                 float tx = r.x + BILD + 28;
                 Zeichen.Schrift(tx, r.center.y - 17, x.name, 36, schrift);
                 Zeichner.Text(tx, r.center.y + 22, x.art, 22, Zart(schrift, hell));
@@ -340,6 +340,8 @@ namespace Mx
         }
 
         // ---------- Reiter Outfit ----------
+        /// Das Werksoutfit trägt die Farben des Bikes, davon gibt es für jedes ein Bild
+        string Bildname(Outfit o) => o.trikot.haupt == null ? $"outfit_{o.id}_{bike.id}" : "outfit_" + o.id;
         void OutfitSeite()
         {
             const float LUECKE = 10, HOCH = 150;
@@ -354,12 +356,14 @@ namespace Mx
                 if (hell) hellt = o;
                 Feldgrund(r, hell, an);
                 var schrift = (hell ? Zeichen.TINTE : Zeichen.PAPIER).Mit(auf);
-                // Trikot, Akzent, Hose, Helm als Streifen: So erkennt man es schon in der Liste
-                var farben = new[] { o.trikot.haupt ?? bike.farbe, o.trikot.akzent ?? bike.akzent, o.hose.haupt ?? bike.farbe, o.helm.haupt ?? bike.farbe };
-                for (int k = 0; k < farben.Length; k++) Zeichner.Echt(new Rect(r.x + 22 + k * 9, r.y + 18, 9, r.height - 36), Farbe(farben[k]).Mit(auf));
-                Zeichen.Schrift(r.x + 76, r.y + 34, o.name, 28, schrift, Rand.Links, false, w - 120);
-                Zeichner.Absatz(r.x + 76, r.y + 58, w - 100, o.text, 21, Zart(schrift, hell));
-                if (an) Haken(r.xMax - 30, r.y + 32, 24, schrift);
+                // Schultern und Helm. Das Bild ist so schräg beschnitten wie sein Schild
+                var bild = new Rect(r.x - 6, r.y + 5, HOCH - 10, HOCH - 10);
+                Zeichen.Schild(new Rect(bild.x + bild.width * .08f, bild.y, bild.width * .84f, bild.height), GRUND.Mit(auf));
+                Zeichen.Aufnahme(bild, Kartenbild(Bildname(o)), auf);
+                float tx = bild.xMax + 4, breit = r.xMax - 22 - tx;
+                Zeichen.Schrift(tx + 4, r.y + 32, o.name, 27, schrift, Rand.Links, false, breit - (an ? 30 : 0));
+                Zeichner.Absatz(tx, r.y + 52, breit, o.text, 20, Zart(schrift, hell));
+                if (an) Haken(r.xMax - 26, r.y + 30, 22, schrift);
                 if (los) nimm = o;
             }
             string id = hellt?.id ?? "";

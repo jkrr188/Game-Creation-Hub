@@ -93,10 +93,20 @@ namespace Mx
             if (!fotos.TryGetValue(id, out var t) || !t) fotos[id] = t = Resources.Load<Texture2D>("Vorschau/mx-" + id);
             if (!t) return false;
             if (Event.current.type != EventType.Repaint || a <= .002f) return true;
-            float s = Zeichner.S, soll = r.width / r.height, ist = (float)t.width / t.height, u = Mathf.Min(1, soll / ist), v = Mathf.Min(1, ist / soll);
-            // GUI.DrawTexture hellt ein Foto hier noch einmal auf (linearer Farbraum), Graphics nicht. Dort heißt halbes Grau: unverändert
-            Graphics.DrawTexture(new Rect(r.x * s, r.y * s, r.width * s, r.height * s), t, new Rect((1 - u) / 2, (1 - v) / 2, u, v), 0, 0, 0, 0, new Color(.5f, .5f, .5f, .5f * a));
+            float soll = r.width / r.height, ist = (float)t.width / t.height, u = Mathf.Min(1, soll / ist), v = Mathf.Min(1, ist / soll);
+            Aufnahme(r, t, new Rect((1 - u) / 2, (1 - v) / 2, u, v), a);
             return true;
+        }
+        /// Bild von Bike oder Fahrer auf einer Karte, mit durchsichtigem Grund, in jedem Stil in seinen echten Farben
+        public static void Aufnahme(Rect r, Texture2D t, float a = 1)
+        {
+            if (Event.current.type == EventType.Repaint && t && a > .002f) Aufnahme(r, t, new Rect(0, 0, 1, 1), a);
+        }
+        static void Aufnahme(Rect r, Texture2D t, Rect aus, float a)
+        {
+            float s = Zeichner.S;
+            // GUI.DrawTexture hellt ein Foto hier noch einmal auf (linearer Farbraum), Graphics nicht. Dort heißt halbes Grau: unverändert
+            Graphics.DrawTexture(new Rect(r.x * s, r.y * s, r.width * s, r.height * s), t, aus, 0, 0, 0, 0, new Color(.5f, .5f, .5f, .5f * a));
         }
         static Texture2D Hol(string name)
         {
