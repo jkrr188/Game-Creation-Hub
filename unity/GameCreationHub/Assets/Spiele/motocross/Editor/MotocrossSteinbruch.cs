@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Basis.Hub.Editor;
 using UnityEngine;
 using Ding = Kulissenplan.Ding;
@@ -29,6 +30,9 @@ public static class MotocrossSteinbruch
             case Ding.Altreifen: Muldenreifen(N, nr); break;
             case Ding.Schachtringe: Schachtringe(N, nr); break;
             case Ding.Kabeltrommel: Kabeltrommeln(N, nr); break;
+            case Ding.Paletten: Paletten(N, nr); break;
+            case Ding.Schranke: Schranken(N, nr); break;
+            case Ding.Felsgruppe: Felsgruppe(N, nr); break;
         }
     }
     static readonly string[] CONTAINER = { "container_blau", "container_rot", "container_grau" };
@@ -358,6 +362,8 @@ public static class MotocrossSteinbruch
         Stoffe.Lit("rissrand", MotocrossOrt.Satz("rep:lehm_rissig"), 2.4f, new(.70f, .45f, .33f), 0, .5f, 1.2f);
         Stoffe.Lit("haldenstein", MotocrossNatur.Boden("fels_grau"), 1.6f, new(1.05f, .70f, .54f), 0, .35f, 1.1f);
         Stoffe.Glatt("grubenwasser", "#3b2517", .95f);
+        Stoffe.Glatt("schranke_rot", "#a32318", .4f);
+        Stoffe.Glatt("schranke_weiss", "#cfcabf", .4f);
     }
     static float Zufall(int nr, int i, int saat) => Bewuchs.Zahl(nr, i, saat);
     /// Offenes Rohr entlang a–b mit Wandstärke, innen dunkel
@@ -450,6 +456,48 @@ public static class MotocrossSteinbruch
         Stell(new(-.75f, .52f, 2.05f), Quaternion.Euler(0, 64, 90), .58f, .5f, true);
     }
 
+    /// Palettenstapel, eine Ladung Betonsteine und eine Palette, die am Stapel lehnt
+    static void Paletten(Netz N, int nr)
+    {
+        void Palette()
+        {
+            for (int i = 0; i < 6; i++) N.Kasten(BRETT, new(-.5f + i * .2f, .125f, 0), new(.14f, .022f, .8f));
+            foreach (float z in new[] { -.35f, 0, .35f }) { N.Kasten(BRETT, new(0, .065f, z), new(1.14f, .09f, .10f)); N.Kasten(BRETT, new(0, .011f, z), new(1.14f, .022f, .12f)); }
+        }
+        void Stell(Vector3 p, Quaternion q) { N.versatz = new(p.x * 1.7f + p.y * 5.3f, p.z * 2.3f + p.y * 3.1f); N.Push(Matrix4x4.TRS(p, q, Vector3.one)); Palette(); N.Pop(); N.versatz = default; }
+        int hoch = 5 + (int)(4 * Zufall(nr, 1, 381));
+        for (int i = 0; i < hoch; i++) Stell(new(-.55f + .09f * (Zufall(nr, i, 382) - .5f), i * .138f, -1.35f + .09f * (Zufall(nr, i, 383) - .5f)), Quaternion.Euler(0, 7 * (Zufall(nr, i, 384) - .5f), 0));
+        Stell(new(.55f, .50f, -1.25f), Quaternion.Euler(4, 6, -64)); // lehnt am Stapel
+        for (int i = 0; i < 2; i++) Stell(new(.35f, i * .138f, .65f + i * .05f), Quaternion.Euler(0, 22 + i * 9, 0));
+        // Betonsteine auf der niedrigen Palette, die oberste Lage angebrochen
+        N.Push(new Vector3(.35f, .28f, .70f), 31);
+        for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++)
+            if (j < 3 || Zufall(nr, i * 2 + k, 385) < .45f) N.Kasten(BETON, new(-.42f + i * .28f, .10f + j * .195f, -.19f + k * .38f + .02f * (j % 2)), new(.27f, .19f, .365f));
+        N.Pop();
+        for (int i = 0; i < 4; i++) { N.Push(Matrix4x4.TRS(new(-.9f + 1.0f * Zufall(nr, i, 386), .07f, 1.45f + .7f * Zufall(nr, i, 387)), Quaternion.Euler(10 * i, 77 * i, 5), Vector3.one)); N.Kasten(BETON, Vector3.zero, new(.27f, .19f, .365f)); N.Pop(); }
+    }
+    /// Rot-weiße Absperrschranken in einer lockeren Reihe, eine ist umgefallen
+    static void Schranken(Netz N, int nr)
+    {
+        const float LANG = 2.0f; const int FELDER = 8;
+        for (int i = 0; i < 3; i++)
+        {
+            bool liegt = i == (int)(3 * Zufall(nr, 1, 388)) && nr % 2 == 0;
+            N.Push(Matrix4x4.TRS(new(.35f * (Zufall(nr, i, 389) - .5f), liegt ? .10f : 0, (i - 1) * 2.25f), Quaternion.Euler(0, 90 + 26 * (Zufall(nr, i, 390) - .5f), 0) * Quaternion.Euler(liegt ? 84 : 3 * (Zufall(nr, i, 391) - .5f), 0, 0), Vector3.one));
+            foreach (float y in new[] { .92f, .42f }) for (int k = 0; k < FELDER; k++) N.Kasten((k + (y > .5f ? 0 : 1)) % 2 == 0 ? "schranke_rot" : "schranke_weiss", new(-LANG / 2 + (k + .5f) * LANG / FELDER, y, 0), new(LANG / FELDER, y > .5f ? .20f : .12f, .035f));
+            foreach (int s in new[] { -1, 1 }) { N.Rohr(STAHL, new(s * .82f, .06f, -.03f), new(s * .82f, 1.04f, -.03f), .02f, -1, 6); N.Kasten(GUMMI, new(s * .82f, .05f, 0), new(.26f, .10f, .72f)); }
+            N.Pop();
+        }
+    }
+    /// Drei große Blöcke dicht beieinander und Bruch darum herum, wie aus der Wand geholt und zur Seite geschoben
+    static void Felsgruppe(Netz N, int nr)
+    {
+        var v = new List<Vector3>(); var u = new List<Vector2>(); var t = new List<int>();
+        for (int i = 0; i < 3; i++) { float r = new[] { 1.15f, .82f, .62f }[i] * (.8f + .35f * Zufall(nr, i, 392)); Stein(v, u, t, new(new[] { -.35f, .75f, -.45f }[i] + .4f * (Zufall(nr, i, 393) - .5f), r * .30f, new[] { -.9f, .55f, 1.55f }[i] + .4f * (Zufall(nr, i, 394) - .5f)), r, nr * 31 + i); }
+        for (int i = 0; i < 12; i++) { float w = Zufall(nr, i, 395) * 6.2832f, z = Zufall(nr, i, 396), r = .08f + .22f * z * z; Stein(v, u, t, new(Mathf.Cos(w) * 1.7f * (.7f + .5f * z), r * .2f, Mathf.Sin(w) * 2.5f * (.7f + .5f * z)), r, nr * 31 + 5 + i); }
+        for (int i = 0; i < t.Count; i += 3) { Vector3 a = v[t[i]], b = v[t[i + 1]], c = v[t[i + 2]], n = Vector3.Cross(b - a, c - a).normalized; N.Dreieck("haldenstein", N.Ecke(a, n, u[t[i]]), N.Ecke(b, n, u[t[i + 1]]), N.Ecke(c, n, u[t[i + 2]])); }
+    }
+
     // ---------- Schlammsenken und Reifenspuren ----------
     /// Trüber Tümpel mit aufgerissenem Rand. Gibt zwei Netze je Senke: Wasser und Risse, beide relativ zur Mitte
     public static (Vector3 ort, Mesh wasser, Mesh rand) Tuempel(Strecke T, Vector4 m, int nr)
@@ -470,10 +518,21 @@ public static class MotocrossSteinbruch
         return (ort, w.AlsMesh("Tümpel " + nr, out _), rand);
     }
     /// Reifenprofil auf den Pisten: je Stück Mitte, Richtung in Grad, Länge. Zwei Räder eines Lasters nebeneinander, mehrere Stücke hintereinander
-    public static List<(Vector3 ort, float yaw, float lang)> Reifenspuren(Strecke T)
+    public static List<(Vector3 ort, float yaw, float lang)> Reifenspuren(Strecke T, List<Kulissenplan.Stueck> stuecke)
     {
         var o = new List<(Vector3, float, float)>(); if (T.vorlage.kern is not Grubenkern g) return o;
         const float SCHRITT = 5.5f; int zuege = 0;
+        // Zuerst zwischen Bagger, Kipper, Radlader und Brecher: Da fahren sie den ganzen Tag, die Züge überlagern sich
+        foreach (var w in Kulissenplan.Wege(stuecke))
+        {
+            if (w.l < 14 * 14 || zuege >= 12) continue; float lang = Mathf.Sqrt(w.l), rx = w.ex / lang, rz = w.ez / lang; int n = 0;
+            for (float a = 5; a < lang - 5; a += SCHRITT)
+            {
+                float bogen = 2.2f * Mathf.Sin(a / lang * Mathf.PI) * (zuege % 2 == 0 ? 1 : -1), x = w.x + rx * a - rz * bogen, z = w.z + rz * a + rx * bogen; if (T.lat[T.Zelle(x, z)] < T.W + 6 || g.HinterFuss(x, z) > -3) continue;
+                foreach (int s in new[] { -1, 1 }) { float X = x - rz * s * 1.05f, Z = z + rx * s * 1.05f; o.Add((new(X, T.Sicht(X, Z), Z), Mathf.Atan2(rx, rz) * Mathf.Rad2Deg, SCHRITT + .3f)); n++; }
+            }
+            if (n > 0) zuege++;
+        }
         for (int j = 1; j < 19 && zuege < 22; j++) for (int i = 1; i < 19 && zuege < 22; i++)
         {
             float x = T.x0 + (i + Bewuchs.Zahl(i, j, 371)) * T.weit / 20, z = T.z0 + (j + Bewuchs.Zahl(i, j, 372)) * T.weit / 20; if (Bewuchs.Zahl(i, j, 374) > .75f || g.HinterFuss(x, z) > -4 || Mathf.Abs(g.Piste(x, z)) > 4) continue;
@@ -490,7 +549,7 @@ public static class MotocrossSteinbruch
         return o;
     }
     /// Stellt Tümpel und Spuren auf. Ab SICHT Metern bleibt nur die Farbe im Gelände
-    public static void Boden(Transform welt, Strecke T)
+    public static void Boden(Transform welt, Strecke T, Bewuchs plan)
     {
         if (T.vorlage.kern is not Grubenkern g) return;
         const float SICHT = 170; var e = new GameObject("Grubenboden").transform; e.SetParent(welt, false); int nr = 0;
@@ -502,7 +561,7 @@ public static class MotocrossSteinbruch
             var gruppe = o.AddComponent<LODGroup>(); gruppe.SetLODs(new[] { new LOD(.05f, new Renderer[] { a.GetComponent<MeshRenderer>(), b.GetComponent<MeshRenderer>() }) }); gruppe.RecalculateBounds();
             var st = gruppe.GetLODs(); st[0].screenRelativeTransitionHeight = Mathf.Clamp(gruppe.size * 1.5f / (1.155f * SICHT), .001f, .9f); gruppe.SetLODs(st);
         }
-        foreach (var (ort, yaw, lang) in Reifenspuren(T)) Basis.Repertoire.Repertoire.Aufkleber("reifen_erde", ort, Vector3.down, breite: .62f, drehung: -yaw, deckung: .8f, hoehe: lang, tiefe: 1.0f, sicht: 60, reihenfolge: 3, eltern: e);
+        foreach (var (ort, yaw, lang) in Reifenspuren(T, plan.stuecke)) Basis.Repertoire.Repertoire.Aufkleber("reifen_erde", ort, Vector3.down, breite: .62f, drehung: -yaw, deckung: .8f, hoehe: lang, tiefe: 1.0f, sicht: 60, reihenfolge: 3, eltern: e);
     }
 
     // ---------- Lack ----------
@@ -579,6 +638,75 @@ public static class MotocrossSteinbruch
         var nor = m.normals; var oben = Vector3.zero; for (int i = 0; i <= RUND; i++) oben += nor[i] + nor[RUND + 1 + i]; for (int i = 0; i <= RUND; i++) nor[i] = oben.normalized;
         for (int j = 1; j <= RING; j++) { int a = j * (RUND + 1), b = a + RUND; nor[a] = nor[b] = (nor[a] + nor[b]).normalized; }
         m.normals = nor; m.RecalculateTangents(); m.RecalculateBounds(); return m;
+    }
+    /// Mehrere Schüttungen, die zu einer Halde zusammenwachsen: ein Höhenfeld im halben Meter Raster statt einzelner Kegel. kegel = Mitte x, y = Höhe, z, w = Halbmesser.
+    /// Was unter dem Gelände läge, bleibt weg; an der Wand taucht die Halde einfach in den Fels. Gibt die Mitte und das Netz relativ dazu, Stoffe wie KEGEL
+    public static (Vector3 mitte, Mesh netz) Schutthalde(string name, List<Vector4> kegel, int keim, Func<float, float, float> boden)
+    {
+        const float RASTER = .5f, UEBER = 1.25f; const int RICHTUNGEN = 24;
+        static float Rund(float q) => (Mathf.Sqrt(q * q + .05f) - .2236f) / (1.0247f - .2236f);
+        Vector4 k0 = kegel[0], kn = kegel[^1]; var laengs = kegel.Count > 1 ? new Vector2(kn.x - k0.x, kn.z - k0.z).normalized : new Vector2(1, 0); var quer = new Vector2(-laengs.y, laengs.x);
+        float u0 = 1e9f, u1 = -1e9f, v0 = 1e9f, v1 = -1e9f; foreach (var k in kegel) { float a = k.x * laengs.x + k.z * laengs.y, b = k.x * quer.x + k.z * quer.y, r = k.w * UEBER; u0 = Mathf.Min(u0, a - r); u1 = Mathf.Max(u1, a + r); v0 = Mathf.Min(v0, b - r); v1 = Mathf.Max(v1, b + r); }
+        // Spitze und Fußpunkte jedes Kegels: Dazwischen fällt der Hang gerade, statt den Knick der Wand darunter nachzuzeichnen
+        var spitze = new float[kegel.Count]; var fuss = new float[kegel.Count, RICHTUNGEN];
+        for (int i = 0; i < kegel.Count; i++) { var k = kegel[i]; float tief = 1e9f; for (int j = 0; j < RICHTUNGEN; j++) { float w = j * 2 * Mathf.PI / RICHTUNGEN; tief = Mathf.Min(tief, fuss[i, j] = boden(k.x + Mathf.Cos(w) * k.w, k.z + Mathf.Sin(w) * k.w)); }
+            // Die Höhe zählt ab dem Grubenboden davor, nicht ab der Stelle in der Wand: sonst stünde dort ein steiler Zapfen
+            spitze[i] = Mathf.Min(boden(k.x, k.z), tief + .5f); for (int j = 0; j < RICHTUNGEN; j++) fuss[i, j] = Mathf.Min(fuss[i, j], spitze[i] + .6f); }
+        float Feld(float x, float z)
+        {
+            float h = -1e9f, grob = 1.0f * (Bewuchs.Rausch(x * .30f, z * .30f, 405) - .5f) + .34f * (Bewuchs.Rausch(x * 1.05f, z * 1.05f, 403) - .5f);
+            for (int i = 0; i < kegel.Count; i++)
+            {
+                var k = kegel[i]; float dx = x - k.x, dz = z - k.z, d = Mathf.Sqrt(dx * dx + dz * dz); if (d > k.w * UEBER) continue;
+                float c = d > .01f ? dx / d : 1, s = d > .01f ? dz / d : 0, q = d / k.w * (1 + .45f * (Bewuchs.Rausch(c * 1.5f + (keim + i) * 3.1f, s * 1.5f, 401) - .5f)), rund = Rund(q), a = Mathf.Max(0, 1 - rund);
+                float w = Mathf.Repeat(Mathf.Atan2(dz, dx) / (2 * Mathf.PI), 1) * RICHTUNGEN; int e = (int)w % RICHTUNGEN; w -= (int)w; float unten = Mathf.Lerp(fuss[i, e], fuss[i, (e + 1) % RICHTUNGEN], w);
+                // Rinnen laufen vom oberen Drittel bis über den Fuß, einzelne sind tief ausgewaschen
+                float grat = 1 - Mathf.Abs(2 * Bewuchs.Rausch(c * 4.2f + keim + i * 1.7f, s * 4.2f + q * .5f, 402) - 1), rinne = grat * grat * grat * grat * Mathf.Clamp01(q * 2.2f - .5f) * Mathf.Clamp01((1.15f - q) * 3) * Mathf.Min(.85f, .20f * k.y);
+                h = Mathf.Max(h, Mathf.Lerp(spitze[i], unten, Mathf.Min(1, rund)) + k.y * (a - .07f * Mathf.Sin(a * Mathf.PI)) - rinne + grob * Mathf.Min(1, .25f + k.y * .28f) - (q > 1 ? (q - 1) * k.y : 0));
+            }
+            return h;
+        }
+        int nu = Mathf.CeilToInt((u1 - u0) / RASTER) + 1, nv = Mathf.CeilToInt((v1 - v0) / RASTER) + 1; float um = (u0 + u1) / 2, vm = (v0 + v1) / 2; Vector3 mitte = new(laengs.x * um + quer.x * vm, 0, laengs.y * um + quer.y * vm); mitte.y = boden(k0.x, k0.z);
+        var hoch = new float[nu * nv]; var frei = new bool[nu * nv]; var nummer = new int[nu * nv]; (float x, float z) Ort(int i, int j) => (laengs.x * (u0 + i * RASTER) + quer.x * (v0 + j * RASTER), laengs.y * (u0 + i * RASTER) + quer.y * (v0 + j * RASTER));
+        for (int j = 0; j < nv; j++) for (int i = 0; i < nu; i++) { var (x, z) = Ort(i, j); float f = Feld(x, z), b = boden(x, z); int n = j * nu + i; frei[n] = f > b; hoch[n] = Mathf.Max(f, b - .35f); nummer[n] = -1; }
+        var v = new List<Vector3>(); var u = new List<Vector2>(); var t = new List<int>();
+        int Ecke(int i, int j) { int n = j * nu + i; if (nummer[n] < 0) { var (x, z) = Ort(i, j); nummer[n] = v.Count; v.Add(new(x - mitte.x, hoch[n] - mitte.y, z - mitte.z)); u.Add(new(u0 + i * RASTER, (v0 + j * RASTER) * 1.2f)); } return nummer[n]; }
+        for (int j = 0; j < nv - 1; j++) for (int i = 0; i < nu - 1; i++)
+        {
+            int n = j * nu + i; if (!frei[n] && !frei[n + 1] && !frei[n + nu] && !frei[n + nu + 1]) continue; int a = Ecke(i, j), b = Ecke(i + 1, j), c = Ecke(i, j + 1), d = Ecke(i + 1, j + 1);
+            // Diagonale entlang des flacheren Knicks, sonst zackt der Grat
+            if (Mathf.Abs(hoch[n] - hoch[n + nu + 1]) < Mathf.Abs(hoch[n + 1] - hoch[n + nu])) t.AddRange(new[] { a, c, d, a, d, b }); else t.AddRange(new[] { a, c, b, b, c, d });
+        }
+        if (t.Count > 0 && Vector3.Cross(v[t[1]] - v[t[0]], v[t[2]] - v[t[0]]).y < 0) for (int i = 0; i < t.Count; i += 3) (t[i + 1], t[i + 2]) = (t[i + 2], t[i + 1]);
+        // Grobes rollt am weitesten: Blöcke in Nestern vor dem Fuß der großen Kegel, feiner Bruch darum herum
+        var steine = new List<int>();
+        for (int i = 0; i < kegel.Count; i++)
+        {
+            var k = kegel[i]; if (k.y < 1.1f) continue; float nest = Zufall(keim, i, 416) * 6.2832f; int zahl = 3 + Mathf.RoundToInt(k.y * 1.7f), gross = k.y > 2.6f ? 1 + (int)(3 * Zufall(keim, i, 417)) : 0;
+            for (int j = 0; j < zahl + gross; j++)
+            {
+                bool block = j >= zahl; int nr = i * 37 + j; float z0 = Zufall(keim, nr, 413), w = block ? nest + .5f * (Zufall(keim, nr, 411) - .5f) : Zufall(keim, nr, 411) * 6.2832f, q = (block ? 1.02f : .80f) + .38f * Zufall(keim, nr, 412), g = block ? .38f + .55f * z0 : .08f + .16f * z0 * z0;
+                float x = k.x + Mathf.Cos(w) * k.w * q, z = k.z + Mathf.Sin(w) * k.w * q, b = boden(x, z); if (b > spitze[i] + .7f) continue; // steckt in der Wand
+                Stein(v, u, steine, new(x - mitte.x, Mathf.Max(Feld(x, z), b) - mitte.y + g * .12f, z - mitte.z), g, keim * 97 + nr);
+            }
+        }
+        var m = new Mesh { name = name }; m.SetVertices(v); m.SetUVs(0, u); m.subMeshCount = 2; m.SetTriangles(t, 0); m.SetTriangles(steine, 1); m.RecalculateNormals(); m.RecalculateTangents(); m.RecalculateBounds(); return (mitte, m);
+    }
+    /// Geröll am Fuß der Abraumhaufen, die im Gelände stecken: ein Netz je KACHEL Meter
+    public static List<(Vector3 ort, Mesh netz)> Geroell(Strecke T)
+    {
+        const float KACHEL = 64; var o = new List<(Vector3, Mesh)>(); if (T.vorlage.kern is not Grubenkern g) return o;
+        foreach (var feld in g.Abraumhaufen().Select((k, i) => (k, i)).GroupBy(q => ((int)Mathf.Floor(q.k.x / KACHEL), (int)Mathf.Floor(q.k.y / KACHEL))).OrderBy(f => f.Key))
+        {
+            var erster = feld.First().k; var ort = new Vector3(erster.x, T.Sicht(erster.x, erster.y), erster.y); var v = new List<Vector3>(); var u = new List<Vector2>(); var t = new List<int>();
+            foreach (var (k, i) in feld)
+            {
+                int zahl = 2 + Mathf.RoundToInt(k.z * 2.4f);
+                for (int j = 0; j < zahl; j++) { float w = Zufall(i, j, 418) * 6.2832f, z0 = Zufall(i, j, 419), q = .55f + .65f * Zufall(i, j, 420), r = j == 0 && k.z > 1.4f ? .24f + .30f * z0 : .06f + .13f * z0 * z0, x = k.x + Mathf.Cos(w) * k.w * q, z = k.y + Mathf.Sin(w) * k.w * q; if (T.lat[T.Zelle(x, z)] < T.W + 6) continue; Stein(v, u, t, new(x - ort.x, T.Sicht(x, z) - ort.y + r * .15f, z - ort.z), r, 5000 + i * 23 + j); }
+            }
+            if (t.Count == 0) continue; var m = new Mesh { name = "Geröll " + (o.Count + 1) }; m.SetVertices(v); m.SetUVs(0, u); m.subMeshCount = 1; m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateTangents(); m.RecalculateBounds(); o.Add((ort, m));
+        }
+        return o;
     }
     static readonly Vector3[] ZWANZIG = Zwanzigflach();
     /// Ecken der 20 Dreiecke eines Ikosaeders, je drei hintereinander, von außen gesehen im Uhrzeigersinn
