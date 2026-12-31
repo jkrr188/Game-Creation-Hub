@@ -18,6 +18,7 @@ cd "$hier"
 "$py" farbe.py tex muster gegner; "$py" kacheln.py tex
 "$py" schau.py 640 # legt helm.npz ab, die Brille richtet sich danach
 "$py" brille.py; "$py" export.py "$spiel/CCBY/fahrer.glb"
+"$py" griff.py "$spiel/CCBY/fahrer.glb" # Hände der Außensicht um den 18-mm-Griff legen. Prüfen: griff.py --pruefen fahrer.glb folgen.json
 "$py" ego_hand.py; "$py" ego_handschuh.py "${HANDSCHUH:?Pfad zu „Motorcycle Glove“ von yanix, CC-BY 4.0, model.glb, Link in CREDITS.md}"; "$py" ego_aermel.py 40; "$py" ego_bau.py tex # Arme der Ego-Sicht
 "$py" zusatz.py # Panzer, Nackenschutz, Rucksack
 cp "$FAHRER_ARBEIT/fahrer_arme.glb" "$FAHRER_ARBEIT/fahrer_zusatz.glb" "$spiel/CCBY/"
