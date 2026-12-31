@@ -107,14 +107,18 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     bool liegt = art > 5.5; // Nadeln, Laub, Zapfen und Moos: kein Wind, kein Staub, eigene Farben
     float2 c = liegt ? SAMPLE_TEXTURE2D_LOD(_MxGrasMaskeC, s_linear_clamp_sampler, uv, 0).rg : 0;
     float dichte = (liegt ? (art < 6.5 ? c.r : c.g) : art < .5 ? a.r : art < 1.5 ? a.g : art < 2.5 ? a.b : art < 3.5 ? a.a : art < 4.5 ? b.r : b.g) * _MxGrasHub.w;
-    bool flor = art > .2 && art < .5; float wiese = art < .5 ? _MxGrasTon.w : 0; if (flor) dichte = smoothstep(.02, .36, a.r + .5 * (a.g + a.b)) * _MxGrasHub.w; // reicht weiter als die Büschel, so läuft die Wiese in die Erde aus
+    bool flor = art > .2 && art < .5; float wiese = art < .5 ? _MxGrasTon.w > 0 && input.uv3.x > 8 ? max(_MxGrasTon.w, .8) : _MxGrasTon.w : 0; /* kurze Karten ab 13 m haben die Farbe des Bodens */ if (flor) dichte = smoothstep(.02, .36, a.r + .5 * (a.g + a.b)) * _MxGrasHub.w; // reicht weiter als die Büschel, so läuft die Wiese in die Erde aus
     if (_MxGrasFrei.w > 0) dichte *= smoothstep(_MxGrasFrei.z, _MxGrasFrei.w, length(wurzel - _MxGrasFrei.xy) + .7 * (zufall2 - .5));
     float weg = length(wurzelRel.xz), ferne = weg / max(1, _MxGrasHub.z);
 
     // Größe: am Rand eines Flecks klein, zur Kamera hin weg, in der Ferne dünnt es aus. Weiter weg stehen weniger, dafür etwas größere Büschel
-    float gross = smoothstep(0, wiese > .5 ? .45 : .22, dichte - zufall) * (.72 + .56 * zufall2) * smoothstep(.35, 1.1, weg) * saturate(4 * (1 - ferne) - 1.6 * zufall2);
+    float gross = smoothstep(0, art < .5 && _MxGrasTon.w > .5 ? .45 : .22, dichte - zufall) * (.72 + .56 * zufall2) * smoothstep(.35, 1.1, weg) * saturate(4 * (1 - ferne) - 1.6 * zufall2);
     gross *= (1 + .45 * saturate(weg / 70)) * step(input.uv3.x, weg) * step(weg, input.uv3.y);
     if (gross < .08) { input.positionOS = float3(input.uv1.x, -500, input.uv1.y); input.color = 1; return input; } // alle Ecken in einem Punkt: kostet kein Bild
+
+    // Auf der Erde neben der Bahn stehen nur echte Büschel. Karten sah man dort von schräg oben als grüne Balken und Kreuze: Der Flor schrumpft bis 8 m weg, kurze Büschel aus Karten bleiben ganz fort
+    if (art < .5) gross *= 1 - smoothstep(.60, .88, b.b) * (flor ? smoothstep(4, 8, weg) : input.uv3.x > 8 ? 1 - smoothstep(30, 55, weg) : smoothstep(10, 16, weg));
+    if (gross < .08) { input.positionOS = float3(input.uv1.x, -500, input.uv1.y); input.color = 1; return input; }
 
     float druck = liegt ? 0 : b.a, hoch = lokal.y, biegt = liegt ? 0 : hoch * hoch / (.35 + hoch), w = zufall * 6.2832;
     lokal *= gross;
@@ -143,7 +147,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float fleck = .5 + .25 * sin(wurzel.x * .083 + 1.3 * sin(wurzel.y * .061)) + .25 * sin(wurzel.y * .117 + 1.7 * sin(wurzel.x * .047));
     float3 ton = lerp(float3(.80, .96, .72), float3(1.20, 1.08, .84), saturate(fleck * .7 + zufall2 * .3)) * (.86 + .28 * zufall);
     float staub = b.b * _MxGrasStaub.a * (1 - .45 * saturate(lokal.y * 1.6));
-    int nr = min(5, (int)(art + .5)); if (liegt) { ton = lerp(1, ton, .5); staub = 0; } else ton *= MX_TON[nr] * (nr > 2 ? lerp(float3(1.30, 1.10, .80), float3(.70, .84, .90), bau) : 1); ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); if (!liegt) ton = lerp(ton, _MxGrasTon.rgb * lerp(float3(.90, .97, .90), float3(1.42, 1.14, .92), saturate(a.b * 1.2)) * (.52 + .34 * fleck + .62 * zufall2) * lerp(float3(1.14, 1.02, .80), float3(.84, .99, 1.02), saturate(fleck * .5 + .5 * bau)) / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne));
+    int nr = min(5, (int)(art + .5)); if (liegt) { ton = lerp(1, ton, .5); staub = 0; } else ton *= MX_TON[nr] * (nr > 2 ? lerp(float3(1.30, 1.10, .80), float3(.70, .84, .90), bau) : 1); ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); if (!liegt) ton = lerp(ton, _MxGrasTon.rgb * lerp(float3(.90, .97, .90), float3(1.42, 1.14, .92), saturate(a.b * 1.2)) * (.66 + .30 * fleck + .36 * zufall2) * lerp(float3(1.14, 1.02, .80), float3(.84, .99, 1.02), saturate(fleck * .5 + .5 * bau)) / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne));
     if (!liegt) {
         // Das kurze Gras war nur .6-mal so hell wie der Boden daneben: So lag jedes Büschel als Fladen darauf. Der Fuß hat jetzt fast die Bodenfarbe, die Spitze behält ihr Grün
         ton = lerp(ton, _MxGrasTon.rgb * lerp(float3(.80, .87, .56), float3(1.06, 1.03, .70), saturate(fleck * .6 + zufall2 * .5)) / MX_MITTEL[nr], wiese * (flor ? .8 : lerp(.85, .62, saturate(hoch * gross * 4))) * lerp(.6, 1, saturate(weg / 18)) * (1 - staub));
@@ -202,10 +206,11 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
 #if defined(MX_FERN) || defined(MX_KARTE)
     // Die Karte bekommt das Licht eines runden Baums: links und rechts zur Seite, in der Mitte zum Betrachter, oben zum Himmel
     float2 schau = -normalize(fussRel.xz + 1e-4), seite = (rel.xz - fussRel.xz) / (1.2 + .12 * hoch);
-    float3 rund = normalize(float3(seite * .9 + schau * .75, .45).xzy);
+    float3 rund = normalize(float3(seite * .9 + schau * .75, .9).xzy);
     input.normalOS = TransformWorldToObjectNormal(rund);
 #elif defined(_ALPHATEST_ON)
-    input.normalOS = TransformWorldToObjectNormal(MxZugewandt(TransformObjectToWorldNormal(input.normalOS), rel));
+    // Zweige schauen mehr nach oben als ihr Netz: Mit der Sonne im Rücken waren Kronen sonst mintweiß, im Schatten schwarz. So bekommen alle Seiten Licht vom Himmel
+    input.normalOS = TransformWorldToObjectNormal(MxZugewandt(normalize(TransformObjectToWorldNormal(input.normalOS) + float3(0, .55 * smoothstep(1.5, 5, input.positionOS.y), 0)), rel));
 #endif
     float3 ton = lerp(float3(.82, .93, 1.02), float3(1.17, 1.05, .86), zufall) * (.78 + .42 * zufall2);
 #if defined(_ALPHATEST_ON) && !defined(MX_FERN) && !defined(MX_KARTE)

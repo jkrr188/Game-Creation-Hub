@@ -21,11 +21,13 @@ public static class MotocrossGras
     const float WEIT = 1000; // letzte Stufe: Das Ende macht der Shader (Gras.SICHT)
 
     // ---------- Stellschrauben: Dichte und Entfernung je Art. Dreiecke je Bild stehen nach dem Bau im Protokoll (NATUR Gras) ----------
+    // Kurz, hoch und trocken haben ab 16 bis 22 m eine Stufe aus Karten (6 Dreiecke je Büschel): Dort hörte die Wiese auf, und einzelne breite Fladen lagen auf glattem Boden.
+    // Bezahlt hat das die zweite Stufe (26 Dreiecke), die dafür 7 m früher endet
     static readonly Sorte[] SORTEN =
     {
-        new() { rep = "rep:grasbueschel_kurz", art = Graskarte.Art.Kurz, groesse = 1.3f, ton = Color.white, stufen = new[] { S(0, 4.5f, 3.6f), S(1, 23, 3.6f), S(2, WEIT, .45f, 2.1f, true) } },
-        new() { rep = "rep:grasbueschel_hoch", art = Graskarte.Art.Hoch, groesse = 1.35f, schatten = 4.5f, ton = Color.white, stufen = new[] { S(0, 6.5f, 2.2f), S(1, 29, 2.2f), S(2, WEIT, .45f, 1.9f, true) } },
-        new() { rep = "rep:grasbueschel_trocken", art = Graskarte.Art.Trocken, groesse = 1.2f, schatten = 4.5f, ton = Color.white, stufen = new[] { S(0, 6, 1.6f), S(1, 29, 1.6f), S(2, WEIT, .36f, 1.9f, true) } },
+        new() { rep = "rep:grasbueschel_kurz", art = Graskarte.Art.Kurz, groesse = 1.3f, einzeln = .6f, ton = Color.white, stufen = new[] { S(0, 4.5f, 3.6f), S(1, 16, 3.6f), S(2, 58, 2.2f, 1.25f), S(2, WEIT, .40f, 2.2f, true) } },
+        new() { rep = "rep:grasbueschel_hoch", art = Graskarte.Art.Hoch, groesse = 1.35f, schatten = 4.5f, ton = Color.white, stufen = new[] { S(0, 6.5f, 2.2f), S(1, 22, 2.2f), S(2, 50, 1.1f, 1.25f), S(2, WEIT, .45f, 1.9f, true) } },
+        new() { rep = "rep:grasbueschel_trocken", art = Graskarte.Art.Trocken, groesse = 1.2f, schatten = 4.5f, ton = Color.white, stufen = new[] { S(0, 6, 1.6f), S(1, 22, 1.6f), S(2, 48, .9f, 1.25f), S(2, WEIT, .36f, 1.9f, true) } },
         new() { rep = "rep:brennnessel", art = Graskarte.Art.Kraut, groesse = 1, schatten = 4, ton = Color.white, stufen = new[] { S(2, 9, .30f), S(3, 60, .30f, 1.1f) } },
         new() { rep = "rep:wildkraut", art = Graskarte.Art.Kraut, groesse = .95f, schatten = 4, ton = Color.white, stufen = new[] { S(2, 9, .22f), S(3, 60, .22f, 1.1f) } },
         new() { rep = "rep:farn", art = Graskarte.Art.Farn, groesse = 1.35f, schatten = 4, ton = Color.white, stufen = new[] { S(2, 8.5f, .9f), S(3, 70, .7f, 1.15f) } },
@@ -35,7 +37,7 @@ public static class MotocrossGras
     /// (6 Dreiecke je Büschel), und bis 17 m wächst ein Flor aus halb so großen Büscheln auch dort, wo die Wiese in die Erde ausläuft
     static readonly Sorte[] PARKWIESE =
     {
-        new() { rep = "rep:grasbueschel_kurz", art = Graskarte.Art.Kurz, groesse = 1.3f, einzeln = .9f, ton = Color.white, stufen = new[] { S(0, 4.5f, 3.6f), S(1, 23, 3.6f), S(2, 48, 3, 1.15f), S(2, WEIT, .33f, 2.6f, true) } },
+        new() { rep = "rep:grasbueschel_kurz", art = Graskarte.Art.Kurz, groesse = 1.3f, einzeln = .9f, ton = Color.white, stufen = new[] { S(0, 4.5f, 3.6f), S(1, 20, 3.6f), S(2, 56, 2.6f, 1.2f), S(2, WEIT, .33f, 2.6f, true) } },
         new() { rep = "rep:grasbueschel_kurz", art = Graskarte.Art.Kurz, groesse = .72f, einzeln = .9f, flor = true, ton = Color.white, stufen = new[] { S(1, 5, 5), S(2, 17, 5, 1.1f) } },
     };
     const float GLANZ = .38f, DURCHLICHT = .4f;
@@ -53,12 +55,12 @@ public static class MotocrossGras
         }
     }
     /// Nadeln sind dunkel und fast grau: Fichte linear etwa .040/.060/.025, Kiefer .062/.076/.037. Die Bilder sind doppelt so hell und haben nur ein Fünftel Blau (gemessen: Fichte .055/.086/.017, Kiefer .082/.095/.035,
-    /// eigene Fichten der Heide .079/.104/.030). Der Ton gleicht genau das aus und ersetzt den der Vorlage. Durchlicht haben Nadeln keins: Es malte den ganzen Baum gelbgrün, und mit Durchlicht rechnet HDRP grauen Glanz dazu
+    /// eigene Fichten der Heide .079/.104/.030). Der Ton gleicht das aus und ersetzt den der Vorlage; nahe Fichten waren damit im Park noch blauschwarz (R/G .62, B/G .55), deshalb etwas mehr Rot und weniger Blau. Durchlicht haben Nadeln keins: Es malte den ganzen Baum gelbgrün, und mit Durchlicht rechnet HDRP grauen Glanz dazu
     static Color? Nadelton(Material m)
     {
         string bild = m.HasProperty("_BaseColorMap") && m.GetTexture("_BaseColorMap") is { } t ? t.name : ""; bool karte = bild.EndsWith("_karte"); if (!bild.Contains("kiefer") && !bild.Contains("fichte") || !karte && !bild.Contains("zweige")) return null;
         if (karte) return Color.white; // schon beim Fotografieren gefärbt, dort bleibt der Stamm braun (unity/werkzeuge/baumkarten/backe.cjs)
-        return (bild.Contains("kiefer") ? new Color(.76f, .80f, 1.05f) : bild.Contains("_farbe") ? new Color(.70f, .70f, 1.08f) : new Color(.74f, .70f, 1.45f)).gamma; // linear gerechnet, Unity rechnet Materialfarben selbst um: ohne .gamma wurden nahe Fichten blauschwarz
+        return (bild.Contains("kiefer") ? new Color(.76f, .80f, 1.05f) : bild.Contains("_farbe") ? new Color(.74f, .71f, .98f) : new Color(.86f, .76f, 1.22f)).gamma; // linear gerechnet, Unity rechnet Materialfarben selbst um: ohne .gamma wurden nahe Fichten blauschwarz
     }
     /// Kopie eines fertigen Lit-Materials für Motocross/Pflanze. HDRP prüft nur seine eigenen Shader, deshalb erst als Lit fertig machen, dann wechseln
     public static Material Windig(Material alt, string art = null)
@@ -86,6 +88,16 @@ public static class MotocrossGras
         var q = r.GetComponent<MeshFilter>().sharedMesh; var m = fuss.worldToLocalMatrix * r.transform.localToWorldMatrix; var nm = m.inverse.transpose; var o = new Teil { v = q.vertices, n = q.normals, t = q.tangents, u = q.uv, d = q.triangles, m = r.sharedMaterials[0] };
         if (o.t.Length != o.v.Length) o.t = Enumerable.Repeat(new Vector4(1, 0, 0, 1), o.v.Length).ToArray();
         for (int i = 0; i < o.v.Length; i++) { o.v[i] = m.MultiplyPoint3x4(o.v[i]); o.n[i] = nm.MultiplyVector(o.n[i]).normalized; var t = m.MultiplyVector(o.t[i]).normalized; o.t[i] = new(t.x, t.y, t.z, o.t[i].w); } return o;
+    }
+    /// Karten neigen sich nach außen wie ein echtes Büschel. Senkrecht sah man sie von oben und an Hängen nur auf der Kante: grüne Balken und Kreuze auf dem Boden
+    static Teil Gespreizt(Teil q)
+    {
+        var v = (Vector3[])q.v.Clone(); var fertig = new bool[v.Length]; for (int i = 0; i + 2 < q.d.Length; i += 3)
+        {
+            var n = Vector3.Cross(q.v[q.d[i + 1]] - q.v[q.d[i]], q.v[q.d[i + 2]] - q.v[q.d[i]]); n.y = 0; if (n.sqrMagnitude < 1e-12f) continue; n.Normalize();
+            for (int k = 0; k < 3; k++) { int e = q.d[i + k]; if (fertig[e]) continue; fertig[e] = true; v[e] += n * (Mathf.Max(0, v[e].y) * .85f); }
+        }
+        return new Teil { v = v, n = q.n, t = q.t, u = q.u, d = q.d, m = q.m };
     }
     class Sammler { public readonly List<Vector3> v = new(), n = new(); public readonly List<Vector4> t = new(); public readonly List<Vector2> u = new(), wurzel = new(), wer = new(), weit = new(); public readonly List<int> d = new(); }
     struct Bueschel { public Vector2 ort; public float zufall, z1, z2, z3, yaw, kippX, kippZ, g; public int form; }
@@ -117,6 +129,7 @@ public static class MotocrossGras
     static IEnumerable<Gras.Schicht> Schichten(Sorte s, int saat)
     {
         var formen = HubSzenenBau.Sorten(s.rep, 60, -1, false, s.ton, GLANZ).Select(o => o.GetComponent<LODGroup>().GetLODs().Select(l => Lies((MeshRenderer)l.renderers[0], o.transform)).ToArray()).ToArray(); int art = (int)s.art; float marke = s.flor ? .3f : art;
+        if (s.art is Graskarte.Art.Kurz or Graskarte.Art.Hoch or Graskarte.Art.Trocken) foreach (var f in formen) if (f.Length > 2) f[2] = Gespreizt(f[2]);
         Teil Von(int form, int stufe) => formen[form][Mathf.Min(stufe, formen[form].Length - 1)];
         IEnumerable<Gras.Schicht> Fertig(Dictionary<Material, Sammler> je, string name, float kante, float von, float bis, bool schatten)
         {
@@ -207,7 +220,7 @@ public static class MotocrossGras
         g.hoehe = Merke(th, datei, ref da); g.maskeA = Merke(ta, datei, ref da); g.maskeB = Merke(tb, datei, ref da); g.maskeC = Merke(tc, datei, ref da); foreach (var t in new[] { th, ta, tb, tc }) Sperre(t); g.feld = new(T.x0, T.z0, T.weit, f); g.hub = new(lo, hi - lo); (g.zahl, g.waechst, g.unten, g.oben) = karte.Felder(T, Gras.KLEIN);
         // Die Ferne läuft in die Farbe der ersten Bodenschicht (Wiese, Moos), der Staub hat die der zweiten (lose Erde)
         if (grund is { Length: > 1 }) { g.fern = Mittel(grund[0]); g.staub = Mittel(grund[1]); g.staub.a = T.vorlage.kern is Waldkern ? .75f : .65f; } else if (T.vorlage.kern is Grubenkern) { g.staub = new(.42f, .19f, .10f, .75f); g.fern = AssetDatabase.LoadAssetAtPath<TerrainLayer>(MotocrossBau.Aus + "/grund.terrainlayer") is { } roter ? FernTrocken(Mittel(roter)) : new(.12f, .07f, .05f); }
-        g.fern.a = T.frei ? 1 : 0; // wie weit das kurze Gras auch nah zur Bodenfarbe hin läuft: nur auf der Parkwiese
+        g.fern.a = T.frei ? 1 : T.vorlage.kern is Grubenkern ? 0 : T.vorlage.kern is Waldkern ? .3f : .45f; // wie weit das kurze Gras auch nah zur Bodenfarbe hin läuft: ganz auf der Parkwiese, halb auf der Heide
         int alle = 0; foreach (byte w in g.waechst) alle |= w; g.schichten = (T.frei ? PARKWIESE.Concat(SORTEN.Skip(1)) : SORTEN).Where(s => (alle >> (int)s.art & 1) != 0).SelectMany((s, i) => Schichten(s, 900 + i * 100)).Concat((alle >> (int)Graskarte.Art.Streu) != 0 ? Waldboden() : Enumerable.Empty<Gras.Schicht>()).ToArray();
         Debug.Log($"NATUR Gras: {g.schichten.Length} Netze, {g.schichten.Sum(s => s.netz.vertexCount) / 1000} Tsd. Ecken, {string.Join(", ", g.schichten.Select(s => $"{s.netz.name} {s.netz.GetIndexCount(0) / 3}"))}, {uhr.Elapsed.TotalSeconds:0.0} s");
     }
