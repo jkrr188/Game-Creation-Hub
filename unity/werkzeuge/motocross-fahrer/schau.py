@@ -33,7 +33,7 @@ def fahrer(pose,ego=False,tex='fahrer.jpg'):
         p,j,w=D[g+'_p'],D[g+'_j'],D[g+'_w']; h=np.concatenate([p,np.ones((len(p),1))],1); q=(np.einsum('nkij,nj->nki',B[j],h)*w[...,None]).sum(1)[:,:3]; obs.append(netz(g,q,D[g+'_f'],D[g+'_uv'],m))
     if not ego: obs+=kopf(M['Kopf'])
     return M,obs
-HELM=np.array([0,.170,.030]); C=SPIEL
+HELM=np.array([0,.166,.030]); KLEINER=.94; C=SPIEL
 def kopf(M):
     import trimesh; h=trimesh.load(C+'CCBY/helm.glb',process=False); V,Q,U,o=[],[],[],0
     for n in h.graph.nodes_geometry:
@@ -41,11 +41,11 @@ def kopf(M):
         if 'Object_4' in n or g=='Object_4': continue
         m=h.geometry[g]; V.append(m.vertices@T[:3,:3].T+T[:3,3]); Q.append(m.faces[:,::-1]+o); U.append(m.visual.uv); o+=len(m.vertices)
     V=np.concatenate(V)*[-1,1,1]; Q=np.concatenate(Q); U=np.concatenate(U); c=(V.min(0)+V.max(0))/2; V=(V-c)*.275/np.ptp(V[:,0]); np.savez('helm.npz',v=V,f=Q)
-    m=bildstoff('helm',C+'Texturen/helm_farbe.jpg',C+'Texturen/helm_normal.jpg',C+'Texturen/helm_maske.png'); r=[netz('helm',(V+HELM)@M[:3,:3].T+M[:3,3],Q,U,m)]
+    m=bildstoff('helm',C+'Texturen/helm_farbe.jpg',C+'Texturen/helm_normal.jpg',C+'Texturen/helm_maske.png'); r=[netz('helm',(V*KLEINER+HELM)@M[:3,:3].T+M[:3,3],Q,U,m)]
     if os.path.exists('brille.npz'):
         z=np.load('brille.npz',allow_pickle=True)
         for k,c,ra,me in(('rahmen','#17181c',.45,0),('polster','#101012',.95,0),('glas','#2a1206',.06,.6),('band','#f0a814',.7,0),('gummi1','#17181c',.6,0),('gummi3','#17181c',.6,0),('gesicht','#9a6a50',.6,0)):
-            if k+'_v' in z: r.append(netz('b_'+k,(z[k+'_v']+HELM)@M[:3,:3].T+M[:3,3],z[k+'_f'],None,stoff('b_'+k,c,ra,me)))
+            if k+'_v' in z: r.append(netz('b_'+k,(z[k+'_v']*KLEINER+HELM)@M[:3,:3].T+M[:3,3],z[k+'_f'],None,stoff('b_'+k,c,ra,me)))
     return r
 TEILE={'rahmen':('Körper',(0,0,0)),'schwinge':('Schwinge',(0,.486,-.16)),'hinterrad':('Hinterrad',(0,.33,-.74)),'lenkung':('Lenkung',(0,.979,.30)),'gabel':('Gabel',(0,.979,.30)),'vorderrad':('Vorderrad',(0,.339,.74))}
 def motorrad(M):

@@ -35,7 +35,7 @@ public static class MotocrossGras
     /// (6 Dreiecke je Büschel), und bis 17 m wächst ein Flor aus halb so großen Büscheln auch dort, wo die Wiese in die Erde ausläuft
     static readonly Sorte[] PARKWIESE =
     {
-        new() { rep = "rep:grasbueschel_kurz", art = Graskarte.Art.Kurz, groesse = 1.3f, einzeln = .9f, ton = Color.white, stufen = new[] { S(0, 4.5f, 3.6f), S(1, 23, 3.6f), S(2, 50, 3, 1.15f), S(2, WEIT, .45f, 2.1f, true) } },
+        new() { rep = "rep:grasbueschel_kurz", art = Graskarte.Art.Kurz, groesse = 1.3f, einzeln = .9f, ton = Color.white, stufen = new[] { S(0, 4.5f, 3.6f), S(1, 23, 3.6f), S(2, 48, 3, 1.15f), S(2, WEIT, .33f, 2.6f, true) } },
         new() { rep = "rep:grasbueschel_kurz", art = Graskarte.Art.Kurz, groesse = .72f, einzeln = .9f, flor = true, ton = Color.white, stufen = new[] { S(1, 5, 5), S(2, 17, 5, 1.1f) } },
     };
     const float GLANZ = .38f, DURCHLICHT = .4f;
@@ -160,7 +160,7 @@ public static class MotocrossGras
     {
         int f = T.feld; var o = new float[f * f]; var relief = new Relief(T); System.Threading.Tasks.Parallel.For(0, f, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 6 }, j => { for (int i = 0; i < f; i++)
         {
-            int c = j * f + i; float m = T.lat[c] - T.W, h = T.H[j, i]; if (m > -1.5f && m < Relief.RAND + .5f) { float x = T.x0 + i * Strecke.RASTER, z = T.z0 + j * Strecke.RASTER; h += (2 * relief.Hoehe(x, z) + relief.Hoehe(x - .2f, z) + relief.Hoehe(x + .2f, z) + relief.Hoehe(x, z - .2f) + relief.Hoehe(x, z + .2f)) / 6; } o[c] = h;
+            int c = j * f + i; float m = T.lat[c] - T.W, h = T.H[j, i]; if ((m > -1.5f || T.frei) && m < Relief.RAND + .5f) { float x = T.x0 + i * Strecke.RASTER, z = T.z0 + j * Strecke.RASTER; h += (2 * relief.Hoehe(x, z) + relief.Hoehe(x - .2f, z) + relief.Hoehe(x + .2f, z) + relief.Hoehe(x, z - .2f) + relief.Hoehe(x, z + .2f)) / 6; } o[c] = h;
         } }); return o;
     }
 

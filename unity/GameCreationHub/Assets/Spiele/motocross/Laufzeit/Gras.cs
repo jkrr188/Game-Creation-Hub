@@ -15,7 +15,8 @@ public class Gras : MonoBehaviour
     /// 1 = wie geplant. Weite verkürzt die Sicht (nah bleibt alles, wie es ist), Dichte unter 1 lässt Büschel weg (Laufzeit/Guete.cs darf beides senken). Schatten = Meter, 0 = aus
     public static float Weite = 1, Dichte = 1, Schatten = 1;
     public static bool An = true;
-    const float SICHT = 150;                       // Meter, dahinter ist nur noch Bodenfarbe
+    /// Meter, dahinter ist nur noch Bodenfarbe. Im Park sieht man von den Kuppen weit über die Wiesen, dort stehen weiter draußen wenige große Büschel
+    float SICHT => fern.a > .5f ? 215 : 150;
     const float WIND = .55f, WIND_RICHTUNG = 235;  // Stärke 0…1; Grad, woher er weht (wie auf der Wetterkarte)
     const float FAHRTWIND = 2.1f, HOEHE_AB = 1.4f; // Meter neben dem Motorrad; ab so viel Luft unter den Rädern wirkt er nicht mehr
 

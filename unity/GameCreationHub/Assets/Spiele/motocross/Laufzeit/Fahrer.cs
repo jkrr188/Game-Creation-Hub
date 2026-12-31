@@ -29,11 +29,12 @@ public class Fahrer : MonoBehaviour
     static readonly Vector3 SITZ = new(0, 1.075f, -.32f), STAND = new(0, 1.215f, -.445f), RASTE = new(.185f, .45f, -.10f), GRIFF = new(.325f, 1.165f, .225f);
     /// Oberkörper nach vorn gebeugt (sitzend, stehend) und Ellbogen über der Linie Schulter–Hand: Angriffshaltung, von hinten breit
     const float BEUGT_SITZ = 30, BEUGT_STAND = 58, ELLE_SITZ = .40f, ELLE_STAND = .34f, ELLE_HINTEN = -.25f;
-    const float BUCKEL = 13, KOPF_FREI = 68, ARM_STRECKT = .955f, KNIE_AUF = .11f, FINGER_ZUG = 24;
+    const float BUCKEL = 5, KOPF_FREI = 68, ARM_STRECKT = .955f, KNIE_AUF = .11f, FINGER_ZUG = 24;
     // Knie liegen außen an: halbe Breite von Bank und Kühlerverkleidung (breitestes der fünf Motorräder) plus halbes Knie
     const float KNIE_BANK = .168f, KNIE_TANK = .232f, UEBER_RASTE = .40f;
     /// Ego-Hand: Bremshebel (innen, außen) am Lenker, von dort zum vorderen Fingergelenk bei gezogenem Hebel, so weit hebt der Finger locker ab, Krümmung der Fingerspitze in Grad
     static readonly Vector3 HEBEL_INNEN = new(.238f, 1.150f, .292f), HEBEL_AUSSEN = new(.379f, 1.146f, .284f), HEBEL_AUF = new(0, .0115f, .012f), HEBEL_LOCKER = new(0, .007f, .001f);
+    public const float UNTERARM_EGO = 1.24f; // mit der Weite der Helmkamera reicht der Unterarm sonst nicht bis zum Bildrand
     const float AERMEL_LANG = 2.6f, KUPPE = 14, KUPPE_ZUG = 34;
     /// Ärmel im Fahrtwind: Ausschlag in Metern bei hohem Tempo, Schläge je Sekunde
     const float FLATTERN = .0055f, FLATTERTAKT = 9;
@@ -93,9 +94,9 @@ public class Fahrer : MonoBehaviour
         var y = (nach - von).normalized; var z = (vorn - y * Vector3.Dot(vorn, y)).normalized; g.localPosition = von; g.localRotation = Quaternion.LookRotation(z, y);
     }
     /// Streckt das Glied von A nach C, pol = wohin Ellbogen oder Knie zeigen. ansatz = Richtung, in der der Stoff aus dem Rumpf kommt
-    void Loese(Glied g, Vector3 A, Vector3 C, Vector3 pol, Vector3 ansatz)
+    void Loese(Glied g, Vector3 A, Vector3 C, Vector3 pol, Vector3 ansatz, float lang = 1)
     {
-        var d = C - A; float l = d.magnitude, dehn = Mathf.Clamp(l / ((g.a + g.b) * .985f), 1, 1.2f), la = g.a * dehn, lb = g.b * dehn; g.oben.localScale = g.unten.localScale = new(1, dehn, 1); l = Mathf.Clamp(l, Mathf.Abs(la - lb) + .02f, la + lb - .002f);
+        var d = C - A; float l = d.magnitude, dehn = Mathf.Clamp(l / ((g.a + g.b * lang) * .985f), 1, 1.2f), la = g.a * dehn, lb = g.b * lang * dehn; g.oben.localScale = new(1, dehn, 1); g.unten.localScale = new(1, dehn * lang, 1); l = Mathf.Clamp(l, Mathf.Abs(la - lb) + .02f, la + lb - .002f);
         var u = d.normalized; float c = (la * la + l * l - lb * lb) / (2 * la * l), s = Mathf.Sqrt(Mathf.Max(0, 1 - c * c)); var v = (pol - u * Vector3.Dot(pol, u)).normalized; g.knick = A + u * la * c + v * la * s; Lege(g.oben, A, g.knick, v); Lege(g.unten, g.knick, A + u * l, v);
         g.wurzel.localPosition = A; g.wurzel.localRotation = Quaternion.FromToRotation(g.oben.localRotation * Vector3.up, ansatz) * g.oben.localRotation;
     }
@@ -300,11 +301,11 @@ public class Fahrer : MonoBehaviour
             var ruhe = new Vector3(s * Helmsicht.SCHULTER.x, Helmsicht.SCHULTER.y + h.tief * .3f, Helmsicht.SCHULTER.z);
             sh = Helmsicht.AUGE + Quaternion.Euler(egoW.x) * (ruhe - Helmsicht.AUGE) + Helmsicht.Versatz(koennen.x.x, koennen.x.y, -egoW.x.z * Mathf.Deg2Rad / (1 - Helmsicht.ROLL));
             var weg = gr - sh;
-            float zuWeit = weg.magnitude - (g.a + g.b) * .955f;
+            float zuWeit = weg.magnitude - (g.a + g.b * UNTERARM_EGO) * .955f;
             if (zuWeit > 0) sh += weg.normalized * Mathf.Min(zuWeit - Grenze(zuWeit, .02f), .36f); // näher ran, damit die Ellbogen gebeugt im Bild stehen
         }
         // Ellbogen hoch und außen, beim Einfedern noch weiter raus; in der Kurve steht der äußere höher
-        float geduckt = -h.tief, hoch = ego ? Mathf.Lerp(.33f, .58f, h.stand) : Mathf.Lerp(ELLE_SITZ, ELLE_STAND, h.stand);
+        float geduckt = -h.tief, hoch = ego ? Mathf.Lerp(.02f, .16f, h.stand) : Mathf.Lerp(ELLE_SITZ, ELLE_STAND, h.stand);
         float hebt = (s > 0 ? h.dabL : h.dabR) * .36f + h.duck * .22f + geduckt * 1.3f + h.kampf * .45f + h.w * s * .25f;
         hoch += Rausch(zeit * 1.1f, 8 + s) * .14f + hebt * (ego ? .35f : 1); // aus dem Helm gesehen bliebe sonst der halbe Ellbogen im Bild
         var pol = new Vector3(s, hoch, (ego ? -.32f : Mathf.Lerp(-.32f, ELLE_HINTEN, h.stand)) - geduckt);
@@ -320,7 +321,7 @@ public class Fahrer : MonoBehaviour
             if (s > 0) hinten = Quaternion.AngleAxis(-22 * h.gas, achse) * hinten;
             rauf = Vector3.Cross(achse, hinten);
             var gelenk = Lok(gr + hinten * -HANDGELENK.z + rauf * HANDGELENK.y);
-            Loese(g, Lok(sh), gelenk, inv * pol, ego ? inv * new Vector3(s, .1f, -.3f) : ansatz);
+            Loese(g, Lok(sh), gelenk, inv * pol, ego ? inv * new Vector3(s, .1f, -.3f) : ansatz, ego ? UNTERARM_EGO : 1);
             zurElle = (h.ort + h.R * g.knick - gr).normalized;
         }
         if (ego)

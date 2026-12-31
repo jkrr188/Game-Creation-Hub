@@ -63,7 +63,7 @@ static class Ablauf
                 foreach (var g in f.arme)
                 {
                     var griff = r.lenkung.TransformPoint(new Vector3(g.s * .325f, 1.165f, .225f) - Motorrad.STEUER); hand = Mathf.Max(hand, (g.ende.position - griff).magnitude);
-                    naht = Mathf.Max(naht, (g.unten.TransformPoint(new(0, g.b, 0)) - g.ende.TransformPoint(Fahrer.HANDGELENK)).magnitude); dehn = Mathf.Max(dehn, g.unten.localScale.y);
+                    naht = Mathf.Max(naht, (g.unten.TransformPoint(new(0, g.b, 0)) - g.ende.TransformPoint(Fahrer.HANDGELENK)).magnitude); dehn = Mathf.Max(dehn, g.unten.localScale.y / (ego ? Fahrer.UNTERARM_EGO : 1));
                 }
                 for (int i = 0; i < 2; i++)
                 {
