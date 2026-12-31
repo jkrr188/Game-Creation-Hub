@@ -122,6 +122,8 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
 
     // Karten (ab 13 m) lehnen schon nach außen. Ganz platt gedrückt lagen sie im Fahrerlager als dunkle Sterne auf dem Boden: Sie geben nur wenig nach
     bool karte = art < 2.5 && input.uv3.x > 8; if (karte) lokal.xz *= 1 - .30 * b.a;
+    // Rote Grube (nur dort ist _MxGrasTon.w 0): Karten stehen steiler, wie die Horste daneben. Breit nach außen gelehnt lagen sie von oben als Fladen auf dem Lehm
+    bool duerr = !liegt && art < 2.5 && _MxGrasTon.w <= 0; if (duerr && karte) lokal *= float3(.74, 1.12, .74);
     float druck = liegt ? 0 : b.a * (karte ? .4 : 1), hoch = lokal.y, biegt = liegt ? 0 : hoch * hoch / (.35 + hoch), w = zufall * 6.2832;
     lokal *= gross;
     // Jedes Büschel etwas anders gebaut: hoch und schmal bis niedrig und breit. Sonst erkennt man dieselben fünf Formen wieder
@@ -150,14 +152,16 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float fleck = .5 + .25 * sin(wurzel.x * .083 + 1.3 * sin(wurzel.y * .061)) + .25 * sin(wurzel.y * .117 + 1.7 * sin(wurzel.x * .047));
     float3 ton = lerp(float3(.80, .96, .72), float3(1.20, 1.08, .84), saturate(fleck * .7 + zufall2 * .3)) * (.86 + .28 * zufall);
     float staub = b.b * _MxGrasStaub.a * (1 - .45 * saturate(lokal.y * 1.6));
-    int nr = min(5, (int)(art + .5)); if (liegt) { ton = lerp(1, ton, .5); staub = 0; } else ton *= MX_TON[nr] * (nr > 2 ? lerp(float3(1.30, 1.10, .80), float3(.70, .84, .90), bau) : 1); ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); if (!liegt) ton = lerp(ton, _MxGrasTon.rgb * lerp(float3(.90, .97, .90), float3(1.42, 1.14, .92), saturate(a.b * 1.2)) * (.66 + .30 * fleck + .36 * zufall2) * lerp(float3(1.14, 1.02, .80), float3(.84, .99, 1.02), saturate(fleck * .5 + .5 * bau)) / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne));
+    int nr = min(5, (int)(art + .5)); if (liegt) { ton = lerp(1, ton, .5); staub = 0; } else ton *= MX_TON[nr] * (nr > 2 ? lerp(float3(1.30, 1.10, .80), float3(.70, .84, .90), bau) : 1); ton = lerp(ton, _MxGrasStaub.rgb / MX_MITTEL[nr], staub); if (!liegt) ton = lerp(ton, _MxGrasTon.rgb * lerp(float3(.90, .97, .90), float3(1.42, 1.14, .92), saturate(a.b * 1.2)) * (.66 + .30 * fleck + .36 * zufall2) * lerp(float3(1.14, 1.02, .80), float3(.84, .99, 1.02), saturate(fleck * .5 + .5 * bau)) / MX_MITTEL[nr], .94 * smoothstep(.07, .42, ferne) * (nr > 2 ? saturate(4 * _MxGrasTon.w - 1) : 1)); // Im Waldkessel (w = .3) ist die erste Bodenschicht braune Nadelstreu: Farn und Kraut wurden fern grau statt grün
+    // In der Grube wächst nichts Grünes: Kurz und Hoch haben grüne Bilder und leuchteten neben den dürren Sträuchern. Alle drei bekommen Stroh bis Graugrün, so hell wie Laufzeit/Trockenbusch.cs, nah wie fern
+    if (duerr) ton = lerp(ton, lerp(float3(.122, .102, .056), float3(.190, .140, .068), saturate(.55 * fleck + .60 * zufall2)) * (.84 + .32 * zufall) / MX_MITTEL[nr], lerp(.70, .92, saturate(weg / 28)));
     if (!liegt) {
         // Das kurze Gras war nur .6-mal so hell wie der Boden daneben: So lag jedes Büschel als Fladen darauf. Der Fuß hat jetzt fast die Bodenfarbe, die Spitze behält ihr Grün
         ton = lerp(ton, _MxGrasTon.rgb * lerp(float3(.80, .87, .56), float3(1.06, 1.03, .70), saturate(fleck * .6 + zufall2 * .5)) / MX_MITTEL[nr], wiese * (flor ? .8 : lerp(.85, .62, saturate(hoch * gross * 4))) * lerp(.6, 1, saturate(weg / 18)) * (1 - staub));
         float oben = saturate(hoch * gross * 2.6), nahe = 1 - saturate(ferne * 2.5);
         ton *= lerp(lerp(.68, 1.12, oben), lerp(lerp(.30, .72, max(wiese, art < .5 ? 1.15 * b.a : 0)), 1.12 + .16 * saturate(hoch * gross * 2.6 - 1), oben), nahe); // Fuß dunkel, Spitzen hell
     }
-    input.color = float4(ton, !liegt && nr < 2 ? 1 - .5 * wiese : 0);
+    input.color = float4(ton, !liegt && !duerr && nr < 2 ? 1 - .5 * wiese : 0);
     return input;
 }
 
