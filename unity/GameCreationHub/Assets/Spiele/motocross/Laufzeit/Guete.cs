@@ -164,7 +164,11 @@ public sealed class Guete : MonoBehaviour
     }
     /// Die Bäume stellt Motocross.Awake auf, Start läuft danach
     void Start() => Szene();
-    void NeueSzene(Scene s, LoadSceneMode m) => Szene();
+    void NeueSzene(Scene s, LoadSceneMode m)
+    {
+        dunkler = 0; // eine frische Szene beginnt nie in der Werkstatt
+        Szene();
+    }
     void Szene()
     {
         kamera = Camera.main;
