@@ -143,6 +143,7 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Handschuhe der Ego-Sicht in `CCBY/fahrer_arme.glb` und `Texturen/fahrer_arme_*`: „Motorcycle Glove“ – yanix (https://sketchfab.com/yanix) – CC-BY 4.0 – https://sketchfab.com/3d-models/none-f986cc313fb04e5ca60b180d3ac44859 (geändert: verkleinert, in Griffhaltung gebracht, Schriftzüge entfernt, umgefärbt)
 - `Texturen/krume.png`: selbst gerechnet mit `unity/werkzeuge/staub/textur.py` – CC0.
 - `Texturen/plastik_kratzer.png`, `Texturen/schlamm_flecken.jpg`, `Texturen/schlamm_hoehe.jpg`: gerechnet mit `unity/werkzeuge/motocross-fahrer/kacheln.py` – CC0
+- `Texturen/stroh_*` (Strohballen): selbst gerechnet mit `unity/werkzeuge/motocross-stroh.py`, ohne Vorlage – CC0
 - `Texturen/spur_*`, `Texturen/wipfel_*`: gerechnet mit `unity/werkzeuge/motocross-boden.py` aus den Poly-Haven-Böden `brown_mud_dry`, `farm_soil`, `aerial_mud_1` (alle CC0) – CC0
 
 ## Unity-Figuren (`unity/GameCreationHub/Assets/Basis/Figuren/`)
