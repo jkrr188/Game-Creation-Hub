@@ -176,7 +176,7 @@ public partial class Grubenkern
         float frei = Zahm(x, z); if (frei <= 0) return 0;
         float u = Huelle(x, z); if (u > ABSTAND + 45) return 0;
         float t = Bewuchs.Rausch(x * .017f, z * .017f, 251) * 4.4f, stufe = Mathf.Floor(t); t -= stufe;
-        float rand = .72f + .16f * (Bewuchs.Rausch(x * .16f, z * .16f, 252) - .5f), h = ABSATZ * (stufe - 2 + Weich(rand, rand + .16f, t)) * (1 - Weich(ABSTAND - 14, ABSTAND - 4, u));
+        float rand = .72f + .16f * (Bewuchs.Rausch(x * .16f, z * .16f, 252) - .5f), schraeg = .44f * Weich(.38f, .60f, Bewuchs.Rausch(x * .03f, z * .03f, 258)), /* stellenweise ist die Kante abgerutscht und läuft als flache Rampe aus */ h = ABSATZ * (stufe - 2 + Weich(rand - schraeg, rand + .16f, t)) * (1 - Weich(ABSTAND - 14, ABSTAND - 4, u));
         foreach (var m in mulden)
         {
             float dx = x - m.x, dz = z - m.y, r = dx * dx + dz * dz; if (r > m.w * m.w * 1.7f) continue;

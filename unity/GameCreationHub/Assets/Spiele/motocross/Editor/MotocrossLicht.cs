@@ -71,10 +71,11 @@ public static class MotocrossLicht
     /// Vorher stand sie mit 48 Grad so hoch, dass Rillen und Hänge keine Schattenseite hatten, der Himmel hellte auf ein Viertel der Sonne auf,
     /// und die neutrale Kurve hob die Tiefen (4 % Licht = 17 % im Bild): zusammen das flache, milchige Bild.
     /// Bewusst nur ein halber Schritt: Auf die Bilder mx-neu5 gerechnet fallen die dunkelsten 5 % von .15 auf .10, die Mitte bleibt (.48 auf .46). Dunkler: kontrast 12, blau 13500
+    /// aufhellung 1.7 statt 1.35 und wärmere Tiefen: Auf freeride-sprung.jpg war dieselbe helle Erde im Baumschatten acht- bis zehnmal dunkler als in der Sonne und wirkte schwarz (echt: vier- bis sechsmal)
     static readonly Ort PARK = new()
     {
         himmel = "rep:mittag_wolken", hoch = 44, richtung = 215, lux = 90000, blau = 17000, sonne = new(1, .925f, .81f), boden = new(.12f, .13f, .06f),
-        sicht = 8500, dunst = new(.98f, .99f, 1), strahlen = 300, hell = new(11, 15.1f), korrektur = 1.15f, waerme = 3, kontrast = 4, saettigung = -5, ausgleich = .1f, film = true, lichter = true, aufhellung = 1.35f, buendel = .67f, streuung = .95f,
+        sicht = 8500, dunst = new(.98f, .99f, 1), strahlen = 300, hell = new(11, 15.1f), korrektur = 1.15f, waerme = 3, kontrast = 4, saettigung = -5, ausgleich = .1f, film = true, lichter = true, aufhellung = 1.7f, tiefen = new(1.02f, 1, .97f), buendel = .67f, streuung = .95f,
         schatten = 220, stufen = new(11, 36, 95), wolken = .6f,
     };
     static Ort L => Strecken.Aktiv switch { "grube" => GRUBE, "wald" => WALD, "freeride" => PARK, _ => HEIDE };

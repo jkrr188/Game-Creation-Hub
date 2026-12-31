@@ -117,6 +117,9 @@ public partial class Motocross
         bool hand = Application.isBatchMode;
         if (hand) kamera.gameObject.AddComponent<Handbild>();
         Time.captureDeltaTime = Fahrwerk.DT;
+        IEnumerator film = null;
+        Film(ordner, rt, ref film);
+        if (film != null) { yield return film; Ende(); yield break; }
         foreach (var blick in Blicke().Where(v => nur == null || nur.Contains(v.name)).OrderBy(v => v.s))
         {
             var v = blick;
@@ -167,6 +170,8 @@ public partial class Motocross
         if (Hat("-punkte")) yield return Fotopunkte(rt, ordner, hand);
         Ende();
     }
+    // Stürze in Bewegung, umgesetzt in MotocrossFilm.cs. Fehlt im Rechentest
+    partial void Film(string ordner, RenderTexture rt, ref IEnumerator ablauf);
     /// „-fotos ordner -stile“: dasselbe stehende Bild noch einmal in jedem anderen Stil
     IEnumerator InAllenStilen(RenderTexture rt, string datei, Blick v)
     {

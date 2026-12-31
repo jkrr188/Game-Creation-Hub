@@ -19,6 +19,8 @@ namespace Mx
         const float LAGE = 5.5f, NICK_AUF = 11, NICK_AB = -17;
         /// Mindestabstand zum Boden
         const float BODEN = .55f;
+        /// Sturz in der Ego-Sicht: So schnell fährt die Kamera aus dem Helm nach hinten (1/s) · Blende vor und nach dem Zurücksetzen (Sekunden)
+        const float HERAUS = 8, ZU = .12f, AUF = .28f;
 
         public readonly Helmsicht helm;
         public readonly Tempobild linse;
@@ -33,6 +35,11 @@ namespace Mx
         public List<Vector4> baeume;
         bool warEgo;
         float yaw, menueZeit;
+        /// heraus = so viel Helmsicht steckt noch im Bild (1 … 0), dazu der Abstand zu ihr
+        float heraus, blende;
+        bool lagImBild;
+        Vector3 helmWeg;
+        Quaternion helmDreh = Quaternion.identity;
         Traeger hoehe, nick;
         /// flug = in der Luft, hochweg = hoch über dem Boden, liegt = Blick auf den gestürzten Fahrer (alle 0…1, weich) · gehoben = Meter höher wegen Hang oder Boden
         float flug, hochweg, liegt, sturzZeit, rollen, kurvenblick, gehoben, feld;
@@ -56,6 +63,7 @@ namespace Mx
             float F(float k) => sofort ? 1 : 1 - Mathf.Exp(-dt * k);
             float v = Mathf.Abs(l.tempo);
             float ziel = l.sturz ? yaw * Mathf.Rad2Deg : (l.yaw - l.whip) * Mathf.Rad2Deg;
+            if (lagImBild && !l.sturz) yaw = ziel * Mathf.Deg2Rad; // wieder aufgestanden: gleich richtig dahinter, solange das Bild noch dunkel ist
             yaw = Mathf.LerpAngle(yaw * Mathf.Rad2Deg, ziel, F(6.5f + 2 * l.enge)) * Mathf.Deg2Rad;
             sturzZeit = l.sturz ? sturzZeit + dt : 0;
             liegt = l.sturz ? Mathf.Lerp(liegt, 1, F(4)) : 0;
@@ -72,13 +80,21 @@ namespace Mx
             helm.wackeln = Einstellungen.Wackeln.Zahl;
             helm.winkel = werte.sicht;
             linse.Fahrt(l.sturz ? 0 : v, werte.effekte, ego && !l.sturz);
+            // Zurückgesetzt wird mit einem Lidschlag statt mit einem harten Schnitt
+            if (sofort) blende = 0;
+            else if (l.sturz) blende = Mathf.Clamp01(1 - l.sturzRest / ZU);
+            else blende = lagImBild ? Mathf.Max(blende, .7f) : Mathf.Max(0, blende - dt / AUF);
+            lagImBild = l.sturz;
+            linse.Blende(blende);
             if (ego && !l.sturz)
             {
+                heraus = 0;
                 helm.Zeige(rad.koerper, l, kamera, dt, sofort || !warEgo);
                 warEgo = true;
                 return;
             }
-            bool neu = sofort || warEgo;
+            bool neu = sofort || warEgo, geworfen = warEgo && l.sturz && !sofort;
+            var (helmOrt, helmBlick) = (kamera.transform.position, kamera.transform.rotation);
             warEgo = false;
 
             bool fliegt = l.luft && !l.sturz;
@@ -126,6 +142,18 @@ namespace Mx
             kamera.transform.position = ort + zittern;
             float seite = Mathf.Atan2(weg.x, weg.z) * Mathf.Rad2Deg;
             kamera.transform.rotation = Quaternion.Euler(-nick.wert - zittern.y * 14, seite + zittern.x * 14, rollen);
+            if (geworfen)
+            {   // .8: gleich hinter den Helm, sonst sähe man ihn von innen
+                heraus = .8f;
+                helmWeg = helmOrt - kamera.transform.position;
+                helmDreh = helmBlick * Quaternion.Inverse(kamera.transform.rotation);
+            }
+            if (heraus > .002f)
+            {
+                kamera.transform.position += helmWeg * heraus;
+                kamera.transform.rotation = Quaternion.Slerp(Quaternion.identity, helmDreh, heraus) * kamera.transform.rotation;
+                heraus = sofort ? 0 : heraus * Mathf.Exp(-dt * HERAUS);
+            }
             float feldZiel = FELD_RUHE + FELD_TEMPO * schnell + 3 * flug + Einstellungen.Sichtfeld.Zahl;
             feld = neu ? feldZiel : Mathf.Lerp(feld, feldZiel, F(3.5f));
             kamera.fieldOfView = feld;
