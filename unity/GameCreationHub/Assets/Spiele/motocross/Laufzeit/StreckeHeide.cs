@@ -15,15 +15,15 @@ public partial class Streckenplan
         teile = new[]
         {
             // 1. Aus dem Gatter in den Trichter, breite erste Kurve
-            G(Tor(), S("Holeshot", 42, 11, 1.3f, 1.8f, true)).Breit(5.6f),
-            K('R', 113, 19).Breit(5f).Wall(1.15f),
+            G(Tor(), S("Holeshot", 32, 11, 1.2f, 1.9f, true)).Breit(5.6f).Aus(36),
+            K('R', 113, 22).Breit(5f).Wall(1.2f),
             // 2. Den Hang hinauf, oben hängt die Kurve nach außen, dann mit Vollgas wieder hinunter
             G(S("Bergsprung", 14, 11, 1.7f, 2.9f, true)).Hoch(6).Breit(4.4f),
             K('L', 40, 21).Haengt(),
-            G(S("Vollgas-Sprung", 18, 14, 2.4f, 2.9f, true)).Hoch(-6).Breit(4.5f).Aus(20),
+            G(S("Vollgas-Sprung", 18, 14, 2.4f, 2.9f, true)).Hoch(-6).Breit(4.5f).Aus(23),
             K('R', 183, 12.5f).Wall(1.2f).Breit(4.6f),
             // 3. Rhythmus: Double, Triple, Table. Danach die flache Haarnadel in der Rille
-            G(S("Rhythmus 1", 22, 7, 1f, 1.3f), Triple("Rhythmus 2", 8, 7, 1.1f, 1.5f), S("Rhythmus 3", 8, 7, .9f, 1.3f, true)),
+            G(S("Rhythmus 1", 14, 7, 1f, 1.3f), Triple("Rhythmus 2", 8, 7, 1.1f, 1.5f), S("Rhythmus 3", 8, 7, .9f, 1.7f, true)).Aus(37),
             K('L', 123, 9).Flach(),
             G(Whoops("Waschbrett", 9, 10)),
             K('L', 77, 26),
@@ -35,11 +35,11 @@ public partial class Streckenplan
             K('R', 82, 24).Haengt(),
             G(Sand("Sandloch", 6, 34)).Hoch(-2),
             K('L', 150, 12).Wall(),
-            G(S("Klippe", 24, 9, 1.3f, 2.2f, true)).Hoch(-4),
+            G(S("Klippe", 18, 9, 1.3f, 2.2f, true)).Hoch(-4).Aus(19),
             K('R', 120, 14),
             G(Wellen("Waldrollen", 8, 5, 8.5f, .75f)),
             K('R', 38, 18).Flach(),
-            G(S("Weitsprung", 14, 11, 1.6f, 2.1f, true)).Hoch(1),
+            G(S("Weitsprung", 13, 11, 1.6f, 2.1f, true)).Hoch(1).Aus(17),
             K('R', 69, 16).Wall(1.2f).Breit(4.5f),
             G(S("Zielsprung", 16, 12, 1.6f, 2.2f, true)).Breit(4.6f),
             Frei(30).Breit(5.6f),
