@@ -29,6 +29,8 @@ public class Fuhrpark : MonoBehaviour
     public Stueck[] stuecke;
     public Tausch[] tausche;
     public GameObject staender;
+    /// Matte und Erde unter dem Bike, nur in der Werkstatt
+    public Mx.Boxenplatz platz;
     /// Rauch am Ende des Auspuffs (Rauche)
     public ParticleSystem qualm;
 

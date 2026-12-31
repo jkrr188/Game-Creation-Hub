@@ -507,11 +507,10 @@ namespace Mx
             float kx = X - 18, ky = STARTEN;
             const float W = 330;
             bool weiter = naechstes != null && gut;
-            if (weiter) { if (SchildKnopf(new Rect(kx, ky, W, 74), "Nächstes Event", true, 32)) { Starten(naechstes); return; } kx += W + 14; }
+            if (weiter) { if (SchildKnopf(new Rect(kx, ky, W, 74), "Nächstes Event", true, 32, naechstes.name)) { Starten(naechstes); return; } kx += W + 14; }
             if (SchildKnopf(new Rect(kx, ky, W, 74), "Noch einmal", !weiter, 32)) { Neustart(); return; }
             kx += W + 14;
             if (SchildKnopf(new Rect(kx, ky, W, 74), "Zum Menü", false, 32)) { ZumMenue(); return; }
-            if (weiter && kx + W + 40 + Zeichner.Breite("Weiter mit " + naechstes.name, 26, Schnitt.Halbfett) < B - 90) Zeichner.Text(kx + W + 40, ky + 37, "Weiter mit " + naechstes.name, 26, Zeichen.PAPIER.Mit(auf), Schnitt.Halbfett);
             Tastenzeile($"[Enter|A] wählen [{Eingabe.Name(Aktion.Neustart)}|Select] sofort neu [Esc|B] zum Menü");
         }
         void Rangliste(float x, float y, float rechts)
