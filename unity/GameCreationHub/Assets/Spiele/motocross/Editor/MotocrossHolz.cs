@@ -9,9 +9,9 @@ public static class MotocrossHolz
 {
     const string BRETT = "rampenbretter", BALKEN = "rampenbalken", RINDE = "rampenstamm", SCHNITT = "hirnholz";
     /// Oberkante der Bretter über dem Boden · Breite und Dicke eines Bretts · Fuge (Meter)
-    const float LIEGT = .035f, BREIT = .19f, DICK = .045f, FUGE = .018f;
+    const float LIEGT = Relief.BRETTER, BREIT = .19f, DICK = .045f, FUGE = .018f;
     /// So weit reicht das Holz an Rampen über die Fahrbahn hinaus (Meter)
-    const float UEBER = .40f;
+    const float UEBER = Rillenplan.UEBER;
 
     public static void Bauen(Transform welt, Strecke T, Bewuchs plan)
     {
@@ -105,7 +105,7 @@ public static class MotocrossHolz
     /// Holzwand außen in der Kurve: Bretter vom Rand der Spur bis auf den Kamm des Anliegers, dahinter Streben
     static void Wand(Netz N, Strecke T, Linie l, Hindernis f, Zufall z)
     {
-        float aussen = -f.seite, innen = l.Breite * .30f, oben = l.Breite + 1.05f; Belag(N, T, f.s, f.ende, aussen > 0 ? innen : -oben, aussen > 0 ? oben : -innen, 4, z);
+        float aussen = -f.seite, innen = l.Breite * Rillenplan.WAND_AB, oben = l.Breite + Rillenplan.WAND_UEBER; Belag(N, T, f.s, f.ende, aussen > 0 ? innen : -oben, aussen > 0 ? oben : -innen, 4, z);
         for (float s = f.s; s < f.ende - .2f; s += 1) { Vector3 a = Boden(T, s, aussen * oben), b = Boden(T, Mathf.Min(s + 1.05f, f.ende), aussen * oben); a.y += .03f; b.y += .03f; N.Rohr(BALKEN, a, b, .08f, -1, 8, true); }
         for (float s = f.s + .5f; s < f.ende; s += 2.2f) { Vector3 a = Boden(T, s, aussen * oben), b = Boden(T, s, aussen * (oben + 1.6f)); N.Rohr(BALKEN, a + Vector3.down * .7f, a + Vector3.up * .22f, .07f, .06f, 8, true); N.Rohr(BALKEN, b + Vector3.down * .3f, a + Vector3.up * .05f, .055f, .05f, 7, true); }
     }

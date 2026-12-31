@@ -207,15 +207,20 @@ public static class MotocrossEnduro
     }
 
     // ---------- Tore der Events ----------
-    static Color Eventfarbe(ParkArt a) => a switch { ParkArt.Enduro => new(1, .52f, .08f), ParkArt.Punkte => new(.18f, .58f, .96f), _ => new(.93f, .20f, .13f) };
+    static Color Eventfarbe(ParkArt a) => a switch { ParkArt.Enduro => new(1, .52f, .08f), ParkArt.Punkte => new(.18f, .58f, .96f), ParkArt.Whip => new(.32f, .74f, .26f), _ => new(.93f, .20f, .13f) };
     static void Tore(Transform e, Strecke T)
     {
         var alle = ParkEvents.Alle.Where(x => ParkEvents.LinieVon(T, x) != null).ToArray(); if (alle.Length == 0) return; int reihen = Mathf.NextPowerOfTwo(alle.Length + 2); Tuchstoff(alle, reihen);
         Stoffe.Glatt(SEIL, "#b9a77f", .2f); Stoffe.Lit(SOCKEL, MotocrossNatur.Boden("fels_grau"), 1.4f, new(.78f, .78f, .76f), 0, .35f, 1.2f);
+        // Wo schon ein Tor steht, kommt kein zweites hin: Die Zeitjagd fährt durch das Tor und das Ziel vom Steinbach
+        var belegt = new HashSet<int>();
         for (int i = 0; i < alle.Length; i++)
         {
-            var x = alle[i]; var l = ParkEvents.LinieVon(T, x); bool holz = x.art == ParkArt.Enduro;
-            Tor(e, T, l, "Event-Tor " + x.name, ParkEvents.TorS(T, x), i, reihen, holz, false); Tor(e, T, l, "Zieltor " + x.name, ParkEvents.ZielS(T, x), alle.Length, reihen, holz, true);
+            var x = alle[i]; bool holz = x.art == ParkArt.Enduro;
+            void Stelle(string name, float s, int bild, bool klein) { int p = T.Index(s); if (belegt.Add(p)) Tor(e, T, T.LinieBei(p), name + x.name, s, bild, reihen, holz, klein); }
+            Stelle("Event-Tor ", ParkEvents.TorS(T, x), i, false); Stelle("Zieltor ", ParkEvents.ZielS(T, x), alle.Length, true);
+            var weg = ParkEvents.Weg(T, x, out var kontrollen);
+            foreach (int k in kontrollen) Stelle("Kontrollpunkt ", T.pts[weg[k]].s, alle.Length + 1, true);
         }
     }
     /// Zwei Pfosten, Querträger und Tuch, Durchfahrt 4 m hoch und frei. Enduro aus Rundholz, sonst Traversen. Das Zieltor ist dasselbe in schlank
@@ -265,11 +270,11 @@ public static class MotocrossEnduro
             var nn = new Vector3(-(zb - za) / (xb - xa), 0, 1).normalized * q; N.Flaeche(TUCH, new(xa, y0, za), new(xa, y1, za), new(xb, y1, zb), new(xb, y0, zb), nn, new Rect(t0, bild / (float)reihen, 1f / n, 1f / reihen));
         }
     }
-    /// Alle Tücher in einem Bild, 2048 × 256 Punkte je Reihe: dunkler Stoff, außen Streifen in der Farbe des Events, in der Mitte der Name. Danach die Reihe „ZIEL“ mit Karos
+    /// Alle Tücher in einem Bild, 2048 × 256 Punkte je Reihe: dunkler Stoff, außen Streifen in der Farbe des Events, in der Mitte der Name. Danach die Reihen „ZIEL“ mit Karos und „KONTROLLPUNKT“
     static void Tuchstoff(ParkEvent[] alle, int reihen)
     {
-        const int B = 2048, Z = 256; int H = reihen * Z, zeilen = alle.Length + 1; string z = MotocrossBau.Aus + "/Texturen/event_tuecher.png"; var schrift = MotocrossPark.Schrift(alle.Select(x => x.name.ToUpperInvariant()).Append("ZIEL").ToArray(), 1, reihen, B, 400, 1248, .99f); var o = new Color[B * H]; var hell = new Color(.95f, .94f, .90f);
-        Parallel.For(0, H, y => { int nr = y / Z, v = y % Z; if (nr >= zeilen) return; bool ziel = nr == alle.Length; var farbe = ziel ? hell : Eventfarbe(alle[nr].art); for (int x = 0; x < B; x++)
+        const int B = 2048, Z = 256; int H = reihen * Z, zeilen = alle.Length + 2; string z = MotocrossBau.Aus + "/Texturen/event_tuecher.png"; var schrift = MotocrossPark.Schrift(alle.Select(x => x.name.ToUpperInvariant()).Append("ZIEL").Append("KONTROLLPUNKT").ToArray(), 1, reihen, B, 400, 1248, .99f); var o = new Color[B * H]; var hell = new Color(.95f, .94f, .90f);
+        Parallel.For(0, H, y => { int nr = y / Z, v = y % Z; if (nr >= zeilen) return; bool ziel = nr == alle.Length; var farbe = ziel ? hell : Eventfarbe(nr < alle.Length ? alle[nr].art : ParkArt.Enduro); for (int x = 0; x < B; x++)
         {
             int rand = Mathf.Min(x, B - 1 - x); var c = new Color(.045f, .05f, .06f); if (ziel) { if (rand < 384) c = (rand / 64 + v / 64) % 2 == 0 ? hell : c; } else { float quer = rand - v * .5f + 40; int k = Mathf.FloorToInt(quer / 96); if (quer < 0 || k < 3 && quer - k * 96 < 68) c = farbe; }
             c = Color.Lerp(c, hell, schrift == null ? 0 : schrift[y * B + x] / 255f); if (v < 9 || v >= Z - 9 || rand < 9) c = farbe; // Saum

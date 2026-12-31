@@ -89,6 +89,15 @@ public static class MotocrossFotos
         }
         var g = Sprung("Talschuss");
         P("Großer Sprung", O(g.s - 12, 1, AUGE), O(g.s + g.rampe + 10, 0, 1.5f), WEIT);
+        // Das Tor am Whip-Event und ein Kontrollpunkt der Zeitjagd
+        foreach (var e in Mx.ParkEvents.Alle)
+        {
+            if (Mx.ParkEvents.LinieVon(T, e) == null) continue;
+            float tor = Mx.ParkEvents.TorS(T, e);
+            if (e.art == Mx.ParkArt.Whip) P("Whip-Tor", O(tor - 12, -1, 1.9f), O(tor + 6, 0, 2.6f), WEIT);
+            var weg = Mx.ParkEvents.Weg(T, e, out var kontrollen);
+            if (kontrollen.Length > 0) P("Kontrollpunkt", O(T.pts[weg[kontrollen[0]]].s - 11, -.5f, 1.9f), O(T.pts[weg[kontrollen[0]]].s, 0, 2.4f), WEIT);
+        }
         P("Gipfel", O(T.Start - 4.6f, -1, 1.8f), Boden(8, 110, 2), 66);
         if (L("Steinbruch") is { } mulde) P("Quarterpipe-Mulde", O(Von(mulde) + 28, 0, 1.9f), Boden(-121, -310, 1), 68);
 

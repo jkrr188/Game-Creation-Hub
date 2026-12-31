@@ -104,7 +104,7 @@ static partial class Ablaeufe
                 Mittendrin();
                 Buehne.Starte(schalter);
                 Bilder(12); // der Park lädt erst seine eigene Szene
-                if (name == "park") M.park = Array.ConvertAll(ParkEvents.Alle, e => new ParkZeile { id = e.id, name = e.name, was = "Vom Gipfel bis ins Tal", Wert = w => Wertung.Uhr(w, 1), Ziel = n => Spielstand.MEDAILLEN[n] + " unter 1:12,0" });
+                if (name == "park") M.park = Array.ConvertAll(ParkEvents.Alle, e => new ParkZeile { id = e.id, name = e.name, was = e.text, Wert = w => ParkEvents.Text(e.art, w), Ziel = n => ParkEvents.Ziel(e.art, e.art == ParkArt.Enduro ? new[] { 187f, 148, 125 } : new[] { 700f, 1400, 1900 }, n) });
                 Bilder(3);
                 for (int i = 0; i < 12; i++) Jetzt(); // der Vorhang nach einem Szenenwechsel
                 Zeig(name + "-start");

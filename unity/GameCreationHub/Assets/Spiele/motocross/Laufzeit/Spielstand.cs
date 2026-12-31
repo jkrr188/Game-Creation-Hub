@@ -21,7 +21,7 @@ namespace Mx
         public class Medaille { public int stufe; public float best; }
 
         /// Kennungen der Park-Events in der Reihenfolge von ParkEvents.Alle
-        public static readonly string[] PARK = { "steinbach", "sprungwiese", "talschuss" };
+        public static readonly string[] PARK = { "steinbach", "sprungwiese", "talschuss", "kammwhips", "zeitjagd" };
         public static readonly string[] MEDAILLEN = { "Im Ziel", "Bronze", "Silber", "Gold" };
         /// So viele Sterne gibt es zusammen. Eine Medaille im Park zählt ein bis drei
         public static int Hoechstens => (Kampagne.Alle.Length + PARK.Length) * 3;
