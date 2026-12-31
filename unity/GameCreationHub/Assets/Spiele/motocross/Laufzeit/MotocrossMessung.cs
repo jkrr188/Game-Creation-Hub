@@ -208,7 +208,7 @@ public partial class Motocross
             ("Nebel mit Tiefe", () => Aus("nebel")), ("Umgebungslicht (SSGI)", () => Aus("gi")), ("Spiegelungen (SSR)", () => Aus("spiegel")), ("Kontaktschatten", () => Aus("kontakt")),
             ("Kontaktlicht (SSAO)", () => Aus("ao")), ("Nachbearbeitung (Bloom, Körnung, Rand)", () => Aus("nach")),
             ("alle Pflanzen und Felsen", () => natur ? Weg(new[] { natur.gameObject }) : null),
-            ("Fichten und Kiefern", () => Weg(Alle(o => Heisst(o, "fichte", "kiefer")))), ("Farne", () => Weg(Alle(o => Heisst(o, "fern_", "farn")))),
+            ("Fichten und Kiefern", () => Weg(Alle(o => Heisst(o, "fichte", "kiefer")))), ("Farne", () => Weg(Alle(o => Heisst(o, "fern_", "farn")))), ("Baumfüße", () => Weg(Alle(o => Heisst(o, "wurzeln")))),
             ("liegende Stämme und Stümpfe", () => Weg(Alle(o => Heisst(o, "baumst", "totholz", "wurzelst")))), ("Felsen", () => Weg(Alle(o => Heisst(o, "rock_", "fels")))), ("Büsche", () => Weg(Alle(o => Heisst(o, "busch")))),
             ("Reifenstapel", () => Weg(Alle(o => o.name == "Reifenstapel"))), ("Zuschauer", () => Weg(Alle(o => o.name is "Zuschauer" || o.GetComponent("Publikum")))),
             ("Gegner", () => feld == null ? null : Weg(Alle(o => o.GetComponent<Motorrad>() && o != rad.gameObject))), ("eigenes Bike und Fahrer", () => Weg(new[] { rad.gameObject })),
