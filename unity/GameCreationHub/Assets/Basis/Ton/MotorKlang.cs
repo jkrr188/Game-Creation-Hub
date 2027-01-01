@@ -304,13 +304,13 @@ namespace Basis.Ton
             // Die Spülung schwankt mit jedem zweiten Spiel, bei hoher Drehzahl und offener Klappe am stärksten
             zweiter = !zweiter;
             wechsel = Klemme(wechsel + Rauschen() * 0.012f, 0.03f, 0.13f);
-            fuellung *= 1f + (zweiter ? wechsel : -wechsel) * ruhe * (0.4f + 0.6f * gas);
+            fuellung *= 1f + (zweiter ? wechsel : -wechsel) * ruhe * (0.4f + 1.5f * gas);   // unter Vollgas knurrt er eine Oktave tiefer mit
             fuellung *= 1f + 0.30f * biss;                          // Beschleunigerpumpe: fettes Gemisch beim Aufreißen
 
             // Zweitakter: Mit wenig Gas zündet nur jedes zweite Spiel richtig (Reng-deng-deng), im Resonanzbereich füllt der Auspuff den Zylinder nach
             if (zwei) fuellung *= (1f + (zweiter ? 0.35f : -0.60f) * Klemme(1f - gas * 2.6f, 0f, 1f)) * (0.86f + 0.42f * gas * Klemme((anteil - 0.58f) * 6f, 0f, 1f));
-            bool schieben = !zwei && gas < 0.10f && anteil > 0.32f;
-            if (schieben && Zufall01() < 0.22f) fuellung *= 0.35f;  // Aussetzer: Gemisch zu mager
+            bool schieben = gas < 0.10f && anteil > 0.32f;
+            if (schieben && !zwei && Zufall01() < 0.22f) fuellung *= 0.35f;  // Aussetzer: Gemisch zu mager
 
             // ---- Begrenzer: taktet nach Zeit, damit er bei gehaltener Drehzahl weiterstottert ----
             if (drehzahl >= Begrenzer * 0.998f)
@@ -349,11 +349,11 @@ namespace Basis.Ton
             // ---- Knallen beim Gaswegnehmen: Restgemisch verbrennt im heißen Auspuff ----
             if (schieben && an)
             {
-                float chance = (0.05f + 0.55f * nachbrand) * knallMal;
+                float chance = (0.05f + 0.60f * nachbrand) * knallMal * (zwei ? 0.30f : 1f);   // der Zweitakter spotzt nur ab und zu
                 if (knallIn < 0f && Zufall01() < chance)
                 {
                     float w = Zufall01();
-                    PlaneKnall((0.20f + 1.25f * w * w * w) * (0.45f + 0.55f * nachbrand) * (0.6f + 0.4f * knallMal), dauer * (0.15f + 0.8f * Zufall01()));
+                    PlaneKnall((0.24f + 1.55f * w * w * w) * (0.45f + 0.55f * nachbrand) * (0.6f + 0.4f * knallMal), dauer * (0.15f + 0.8f * Zufall01()));
                 }
             }
         }
