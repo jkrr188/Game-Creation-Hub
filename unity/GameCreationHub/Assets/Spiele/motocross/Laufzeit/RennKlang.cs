@@ -75,6 +75,15 @@ public class RennKlang : MonoBehaviour
         var ton = fertig[(int)art] ??= WerkstattKlang.Baue(art, (int)rate);
         lock (sperre) stimmen[naechsteStimme++ % stimmen.Length] = new Stimme { ton = ton, staerke = staerke };
     }
+    /// Perfekte Landung: zwei kurze Töne, mit jeder weiteren in Folge eine Stufe höher (Dur-Pentatonik, ab der achten bleibt es oben)
+    public void Perfekt(int serie)
+    {
+        int n = Mathf.Clamp(serie, 1, STUFEN.Length) - 1;
+        float hz = 523.25f * Mathf.Pow(2, STUFEN[n] / 12f), stark = .07f + .008f * n;
+        Spiele(hz, .12f, stark);
+        Spiele(hz * 1.5f, .26f, stark, .06f);
+    }
+    static readonly int[] STUFEN = { 0, 2, 4, 7, 9, 12, 14, 16 };
     public void Ampel() => Spiele(523, .16f, .16f);
     public void Los() => Spiele(1046, .5f, .2f);
     public void Ziel(bool gut)

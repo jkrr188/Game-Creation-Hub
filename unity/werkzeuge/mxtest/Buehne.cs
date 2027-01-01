@@ -185,7 +185,8 @@ public class RennKlang
     public float laut, sturm, regler;
     public int ampel, los, ziel, klicks;
     public void Klick(bool gedrueckt) => klicks++;
-    public int einbauten;
+    public int einbauten, serie;
+    public void Perfekt(int s) => serie = s;
     public void Einbau(Mx.Blick wo) => einbauten++;
     public static RennKlang Baue(Transform t) => new();
     public void Ampel() => ampel++;
@@ -204,7 +205,7 @@ namespace Mx { public partial class Feld { public void Zeige(float t, float dt) 
 
 namespace Mx
 {
-    public class Helmsicht { public void Stoss(float a) { } }
+    public class Helmsicht { public void Stoss(float a, bool perfekt = false) { } }
     public class Kameramann
     {
         public readonly Helmsicht helm = new();

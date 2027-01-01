@@ -149,13 +149,14 @@ namespace Mx
                 float tx = r.x + BILD + 28;
                 Zeichen.Schrift(tx, r.center.y - 17, x.name, 36, schrift);
                 Zeichner.Text(tx, r.center.y + 22, x.art, 22, Zart(schrift, hell));
-                Zeichner.Text(r.xMax - 24, r.center.y + (dein ? 22 : 0), AufbauName(x), 22, Zart(schrift, hell), Schnitt.Normal, Rand.Rechts);
+                Zeichner.Text(r.xMax - 24, r.center.y + (dein || x.Standard ? 22 : 0), AufbauName(x), 22, Zart(schrift, hell), Schnitt.Normal, Rand.Rechts);
                 if (dein)
                 {
                     float w = Zeichner.Breite("Dein Bike", 24, Schnitt.Halbfett);
                     Zeichner.Text(r.xMax - 24, r.center.y - 16, "Dein Bike", 24, schrift, Schnitt.Halbfett, Rand.Rechts);
                     Haken(r.xMax - 24 - w - 22, r.center.y - 16, 22, schrift);
                 }
+                else if (x.Standard) Zeichner.Text(r.xMax - 24, r.center.y - 22, "Empfohlen", 24, hell ? schrift : Zeichen.GELB.Mit(auf), Schnitt.Halbfett, Rand.Rechts);
                 if (los) nimm = x;
                 y += HOCH + 6;
             }

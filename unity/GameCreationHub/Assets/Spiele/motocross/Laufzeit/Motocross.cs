@@ -219,7 +219,7 @@ public partial class Motocross : MonoBehaviour
 
         stand = Spielstand.Lies(probe ? "" : PlayerPrefs.GetString("mx2-karriere", ""));
         bike = Bikes.Finde(Arg("-bike") ?? (probe ? "" : PlayerPrefs.GetString("mx2-bike", ""))) ?? Bikes.Standard;
-        b = new Fahrwerk(T, BikeWerte()) { bestzeit = test ? 0 : PlayerPrefs.GetFloat(BestSchluessel, 0) };
+        b = new Fahrwerk(T, BikeWerte()) { bestzeit = LiesBestzeit() };
         b.relief = relief;
         Fahrer.Boden = (x, z) => T.Sicht(x, z) + relief.Hoehe(x, z);
         Fahrer.Griffig = (x, z) => .5f + .3f * relief.Locker(x, z) - .22f * relief.Nass(x, z); // lose Erde bremst einen Gestürzten, Schlamm lässt ihn rutschen
@@ -239,7 +239,7 @@ public partial class Motocross : MonoBehaviour
             stand = stand, spielbar = Spielbar,
             Starten = Starte, FreiFahren = id => Starte(Freifahrt(id)), Weiter = () => menue.Oeffne(Menue.Seite.Keine), Neustart = Neustart,
             ZumMenue = ZumMenue, Beenden = Beende,
-            bike = bike, NimmBike = NimmBike, Eingebaut = NachEinbau, NimmOutfit = NimmOutfit, imPark = T.frei, Bestzeit = id => PlayerPrefs.GetFloat("mx3-bestzeit-" + id, 0),
+            bike = bike, NimmBike = NimmBike, Eingebaut = NachEinbau, NimmOutfit = NimmOutfit, imPark = T.frei, Bestzeit = id => PlayerPrefs.GetFloat(BESTZEIT + id, 0),
         };
         EventsAn();
         EinstellungenAn();
@@ -308,6 +308,7 @@ public partial class Motocross : MonoBehaviour
     // ---------- Event starten, neu starten, verlassen ----------
     void Starte(Lauf l)
     {
+        serie = 0;
         SichereStand();
         if (l.strecke != T.id)
         {
@@ -366,6 +367,7 @@ public partial class Motocross : MonoBehaviour
     }
     void Neustart()
     {
+        serie = 0;
         if (rennen.geist != null && gemeldet && rennen.GeistNeu) { Starte(rennen.lauf); return; } // der neue Geist fährt ab jetzt mit
         float bz = b.bestzeit;
         b.sturzDauer = 1.5f;
@@ -424,8 +426,27 @@ public partial class Motocross : MonoBehaviour
     }
 
     // ---------- Was gespeichert wird ----------
-    // Fassung 3: Die Strecken sind neu gebaut, alte Zeiten und Geister passen nicht mehr
-    string BestSchluessel => "mx3-bestzeit-" + T.id; // liest auch das Menü (Bestzeit)
+    // Fassung 4: Jede Bestzeit gehört zu einem Stand der Strecke. Ist sie umgebaut, fängt die Bestzeit neu an, sonst wäre sie nie zu schlagen
+    const string BESTZEIT = "mx4-bestzeit-", BAHN = "mx4-bahn-"; // die Bestzeit liest auch das Menü
+    string BestSchluessel => BESTZEIT + T.id;
+    /// Kennzahl aus Länge und Hindernissen: ändert sich mit jedem Umbau, der die Rundenzeit verschiebt
+    int Abdruck
+    {
+        get
+        {
+            int n = Mathf.RoundToInt(T.L * 10);
+            foreach (var f in T.teile) n = unchecked(n * 31 + Mathf.RoundToInt(f.s * 2) * 7 + Mathf.RoundToInt(f.h * 20) + f.n);
+            return n == 0 ? 1 : n;
+        }
+    }
+    float LiesBestzeit()
+    {
+        if (probe) return 0;
+        if (PlayerPrefs.GetInt(BAHN + T.id, 0) == Abdruck) return PlayerPrefs.GetFloat(BestSchluessel, 0);
+        PlayerPrefs.DeleteKey(BestSchluessel);
+        PlayerPrefs.SetInt(BAHN + T.id, Abdruck);
+        return 0;
+    }
     string GeistDatei => Path.Combine(probe ? Application.temporaryCachePath : Application.persistentDataPath, "motocross", $"geist3-{T.id}.bin");
     void Beende()
     {
@@ -443,6 +464,7 @@ public partial class Motocross : MonoBehaviour
     void BeiSturz(string warum)
     {
         klang.Sturz();
+        serie = 0;
         kam.wackel = ruettel = 1;
         if (dreck) dreck.Sturz();
         string klein = "";
@@ -471,22 +493,25 @@ public partial class Motocross : MonoBehaviour
         wackelnErklaert = true;
         anzeige.Sag("Gas weg und gegenlenken!", "", 1.8f, Zeichen.GELB);
     }
+    int serie;
     void BeiLandung(Sprung s)
     {
         rennen?.flow.Landung(s);
         fahrer.Aufprall(s.aufprall);
-        kam.helm.Stoss(s.aufprall);
+        kam.helm.Stoss(s.aufprall, s.note == 2);
         klang.Aufprall(s.aufprall);
         if (dreck) dreck.Aufprall(s.aufprall);
         ruettel = Mathf.Max(ruettel, Mathf.Clamp01(s.aufprall / 9));
         kam.wackel = Mathf.Max(kam.wackel, s.aufprall / 26);
         bool perfekt = s.note == 2;
+        // Perfekte Landungen hintereinander: Der Ton klettert mit der Serie, eine schlechte Landung fängt von vorn an
+        if (s.zeit > .6f) { serie = perfekt ? serie + 1 : 0; if (perfekt && menue.seite == Menue.Seite.Keine) toene.Perfekt(serie); }
         if (s.zeit > .9f) Zuschauer.Jubel(new(b.x, b.y, b.z), .35f + s.zeit * .2f + (perfekt ? .2f : 0));
         if (!T.frei && (perfekt || s.weite > 40)) umgebung.Jubel(perfekt ? .9f : .5f);
         if (s.zeit <= .6f) return;
         // „Weitsprung · Whip 42°“ → nur die Kunststücke
         int punkt = s.name.IndexOf(" · ", StringComparison.Ordinal);
-        string wie = perfekt ? "Perfekt" : s.daneben < 0 ? "Zu kurz" : s.daneben > 0 ? "Zu weit" : s.note == 0 ? "Hart" : "";
+        string wie = perfekt ? serie > 1 ? "Perfekt ×" + serie : "Perfekt" : s.daneben < 0 ? "Zu kurz" : s.daneben > 0 ? "Zu weit" : s.note == 0 ? "Hart" : "";
         string trick = punkt < 0 ? "" : s.name[(punkt + 3)..].Replace(" · ", "   ");
         anzeige?.Sag($"{s.weite:0} m", trick + (trick != "" && wie != "" ? "   " : "") + wie, 1.6f, perfekt ? Zeichen.GELB : null);
     }

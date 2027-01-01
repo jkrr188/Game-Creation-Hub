@@ -11,7 +11,7 @@ namespace Basis.Ton
         public const float Hoechst = 14000f;
         readonly float rate, k1, kKette;
         volatile float zielDreh, zielGas;
-        float dreh, gas, last, p1, p2, p3, p4, pKette, pTakt, pSeite, tief, kette, schweb, wander;
+        float dreh, gas, last, p1, p2, p3, p4, pStrang, pZahn, pKette, pTakt, pSeite, tief, kette, schweb, wander;
         uint zufall;
 
         public ElektroKlang(int abtastrate, int saat = 1)
@@ -39,9 +39,13 @@ namespace Basis.Ton
                 wander += (r * 9f - wander) * 40f / rate; schweb = wander * .5f;
                 hz *= 1f + wander * .006f;
                 float ton = Sin(ref p1, hz / rate) * (.30f + .35f * last) + Sin(ref p2, hz * 2.013f / rate) * (.10f + .26f * last) + Sin(ref p3, hz * 3.52f / rate) * (.05f + .13f * last) * (1f - .5f * dreh);
+                // Antriebsstrang: Viertel- und Achtelton knurren unter Strom mit, übersteuert wie ein Verstärker am Anschlag
+                float strang = Sin(ref pStrang, hz * .1247f / rate), zahn = Sin(ref pZahn, hz * .251f / rate);
+                float zorn = (strang * .9f + zahn * .8f + ton * .7f) * (1f + 2.2f * last); zorn /= 1f + (zorn < 0f ? -zorn : zorn);
+                ton = ton * (1f - .42f * last) * (1f + .35f * last * strang) + zorn * (.06f + .62f * last);
                 // Kette: raues Rasseln im Takt der Glieder
                 float glied = Sin(ref pKette, (25f + 420f * dreh) / rate); kette += (r - kette) * kKette;
-                float rau = kette * (.35f + .65f * (glied > 0 ? glied : 0f)) * (.25f + .55f * dreh);
+                float rau = kette * (.35f + .65f * (glied > 0 ? glied : 0f)) * (.40f + .95f * dreh) * (.8f + .4f * last);
                 // Umrichter: dünnes Pfeifen, das mit der Drehzahl steigt und beim Stromgeben hervortritt, dazu ein zweiter Ton knapp daneben
                 float pfeif = (Sin(ref p4, (2350f + 2900f * dreh) / rate) + .6f * Sin(ref pSeite, (2350f + 2900f * dreh + 2f * hz) / rate)) * (.020f + .085f * last) * (.4f + .6f * dreh);
                 float x = (ton * (1f + schweb) * (.35f + .65f * last) + rau + pfeif) * da + Sin(ref pTakt, 100f / rate) * .012f * (1f - da);
