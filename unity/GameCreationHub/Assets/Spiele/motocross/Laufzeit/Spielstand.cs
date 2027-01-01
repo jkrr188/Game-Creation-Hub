@@ -77,6 +77,20 @@ namespace Mx
             return rekord;
         }
 
+        // ---------- Freeride: Ketten und das Abdrücken ----------
+        readonly Dictionary<string, int> ketten = new();
+        /// Beste Kette auf einer Line (ihr Name) oder im ganzen Park (Kette.PARK). 0 = noch keine
+        public int BesteKette(string wo) => ketten.TryGetValue(wo, out int w) ? w : 0;
+        public bool MeldeKette(string wo, int wert)
+        {
+            if (Sauber(wo) == "" || wert <= BesteKette(wo)) return false;
+            ketten[wo] = Math.Min(wert, 9999999);
+            return true;
+        }
+        /// So oft hat das Abdrücken schon genau gesessen. Ab GELERNT kommt der Hinweis nie wieder
+        public int abgedrueckt;
+        public const int GELERNT = 3;
+
         /// Das Event nach diesem, das gerade offen ist; null = keins mehr
         public Lauf Naechstes(Lauf l, Func<Lauf, bool> spielbar)
         {
@@ -101,7 +115,7 @@ namespace Mx
         public Aufbau BestMit(string wo) => mitGefahren.TryGetValue(wo, out var a) ? a : null;
 
         // Medaillen stehen als „park:kennung:stufe:best“ dabei. Vier Felder statt fünf: Ältere Fassungen überlesen sie einfach
-        const string FASSUNG = "mx1", PARKFELD = "park", AUFBAUFELD = "aufbau", BESTFELD = "mit", OUTFITFELD = "outfit";
+        const string FASSUNG = "mx1", PARKFELD = "park", AUFBAUFELD = "aufbau", BESTFELD = "mit", OUTFITFELD = "outfit", KETTENFELD = "kette", ABDRUCKFELD = "abdruck";
         public string AlsText()
         {
             var o = new List<string> { FASSUNG, stufe.ToString() };
@@ -111,6 +125,8 @@ namespace Mx
             foreach (var a in aufbauten.Values) if (!a.Serie) o.Add(AUFBAUFELD + ":" + a.AlsText());
             foreach (var (wo, a) in mitGefahren) o.Add(string.Join(":", BESTFELD, wo, a.AlsText()));
             if (Sauber(outfit) != "") o.Add(OUTFITFELD + ":" + outfit);
+            foreach (var (wo, w) in ketten) o.Add(string.Join(":", KETTENFELD, wo, w));
+            if (abgedrueckt > 0) o.Add(ABDRUCKFELD + ":" + abgedrueckt);
             return string.Join(";", o);
         }
         /// Kaputte oder fremde Texte ergeben einen leeren Stand
@@ -126,6 +142,8 @@ namespace Mx
                 if (f.Length == 2 && f[0] == AUFBAUFELD) { if (Aufbau.Lies(f[1]) is { } a) s.aufbauten[a.bike] = a; continue; }
                 if (f.Length == 3 && f[0] == BESTFELD) { if (Aufbau.Lies(f[2]) is { } a) s.mitGefahren[f[1]] = a; continue; }
                 if (f.Length == 2 && f[0] == OUTFITFELD) { s.outfit = Sauber(f[1]); continue; }
+                if (f.Length == 3 && f[0] == KETTENFELD) { if (int.TryParse(f[2], out int w)) s.MeldeKette(f[1], w); continue; }
+                if (f.Length == 2 && f[0] == ABDRUCKFELD) { if (int.TryParse(f[1], out int n)) s.abgedrueckt = Math.Clamp(n, 0, GELERNT); continue; }
                 if (f.Length == 4 && f[0] == PARKFELD) { s.LiesPark(f); continue; }
                 if (f.Length != 5 || Kampagne.Finde(f[0]) == null) continue;
                 if (!int.TryParse(f[1], out int sterne) || !int.TryParse(f[2], out int punkte) || !int.TryParse(f[3], out int st)) continue;

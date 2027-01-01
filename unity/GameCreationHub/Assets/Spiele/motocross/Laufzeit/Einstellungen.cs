@@ -55,6 +55,7 @@ namespace Mx
         // ---------- Kamera (Kameramann.cs, Helmsicht.cs, Brillenrahmen in Dreck.cs, Zeitlupe in MotocrossAuge.cs) ----------
         public static readonly Wert Abstand = new("abstand", 1), Sichtfeld = new("sichtfeld", 0), Wackeln = new("wackeln", 1), Horizont = new("horizont", 0), Brille = new("brillenrahmen", 1), Zeitlupe = new("zeitlupe", 1);
         // ---------- Fahrhilfe (Motocross.cs) ----------
+        /// Anzeige beim Fahren: 0 = aus, 1 = voll, 2 = wenig. So gilt ein altes „An“ weiter als voll
         public static readonly Wert Texte = new("texte", 1), Hud = new("anzeige", 1);
     }
 }
