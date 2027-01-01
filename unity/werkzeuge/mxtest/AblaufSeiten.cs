@@ -57,7 +57,7 @@ static partial class Ablaeufe
         s.MeldePark("kammwhips", 3, 2150, false);
         s.MeldePark("zeitjagd", 1, 181.37f, true);
         PlayerPrefs.SetString("mx2-karriere", s.AlsText());
-        PlayerPrefs.SetFloat("mx3-bestzeit-grube", 68.32f);
+        PlayerPrefs.SetFloat("mx4-bestzeit-grube", 68.32f);
     }
 
     static void Alles(int breit, int hoch, Action<string> schau)

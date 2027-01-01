@@ -34,7 +34,7 @@ public partial class Motocross
         if (dreck) dreck.Aufprall(s.aufprall, gut);
         (schlagZeit, schlagGut, schlagKraft) = (0, gut, Mathf.Clamp01(.5f + s.aufprall / 11) * Mathf.Clamp01(s.aufprall / 2)); // gemessen: Die meisten setzen mit 3 bis 6 m/s auf
     }
-    void BeiMoment(string art, float guete)
+    void HoerMoment(string art, float guete)
     {
         if (art == "abdruck")
         {
@@ -61,7 +61,7 @@ public partial class Motocross
         {
             hoert = b;
             b.Landung += BeiAufsetzen;
-            b.Moment += BeiMoment;
+            b.Moment += HoerMoment;
         }
         schnippZeit += dt;
         schlagZeit += dt;
