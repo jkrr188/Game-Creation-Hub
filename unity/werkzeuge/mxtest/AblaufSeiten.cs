@@ -57,7 +57,7 @@ static partial class Ablaeufe
         s.MeldePark("kammwhips", 3, 2150, false);
         s.MeldePark("zeitjagd", 1, 181.37f, true);
         PlayerPrefs.SetString("mx2-karriere", s.AlsText());
-        PlayerPrefs.SetFloat("mx3-bestzeit-grube", 68.32f);
+        PlayerPrefs.SetFloat("mx4-bestzeit-grube", 68.32f);
     }
 
     static void Alles(int breit, int hoch, Action<string> schau)
@@ -129,6 +129,14 @@ static partial class Ablaeufe
             Bis(() => Seite == Menue.Seite.Ergebnis, 420);
             Sekunden(2);
             Zeig("ergebnis-rennen");
+            Mittendrin();
+            Buehne.Starte("-event", "gipfel");
+            Sauber();
+            Bis(() => R.zeit > 31, 40);
+            Feld<Anzeige>("anzeige").Zwischen(-.34f);
+            R.flow.Setze(.4f, .4f, 3, 0);
+            Sekunden(.5f);
+            schau("fahrt-zwischenzeit");
             Fahr("front", 9, "-event", "lawine");
             Tipp(Key.Escape);
             Steht();
@@ -154,6 +162,33 @@ static partial class Ablaeufe
             anzeige.Medaille(2, "Enduro-Zeitjagd", "2:21,37   Neuer Rekord");
             Sekunden(1);
             schau("fahrt-medaille");
+            // Der leise Teil: Flow, Kette, Abdrücken, Ende der Line (AnzeigeGefuehl.cs)
+            Sekunden(4);
+            anzeige.park = null;
+            var kette = new Kette(R.T, R.b) { Bestwert = _ => 2140 };
+            anzeige.kette = kette;
+            R.flow.Setze(.66f, .66f, 2, 1);
+            foreach (string art in new[] { "anlieger", "scrub", "abdruck" }) kette.Gelungen(art, .9f);
+            kette.Landung(new Sprung { name = "Sprungwiese 3", weite = 27, zeit = 1.4f, note = 2 }, 48);
+            kette.Gelungen("scrub", 1);
+            anzeige.OhneHilfe();
+            anzeige.Hinweis(true, true);
+            Sekunden(.5f);
+            schau("fahrt-kette");
+            anzeige.Abgedrueckt(-.55f, false);
+            Sekunden(.3f);
+            schau("fahrt-abdruck-frueh");
+            anzeige.Abgedrueckt(0, true);
+            R.flow.Setze(.93f, .93f, 2, 1);
+            Sekunden(.3f);
+            schau("fahrt-abdruck-genau");
+            anzeige.Fazit(new LinienFahrt { linie = R.T.linien.OrderByDescending(l => Kampf.Zeichner.Breite(l.name, 42)).First(), kette = 1840, vorher = 2140, weite = 27.4f, whip = 48 });
+            Sekunden(1);
+            schau("fahrt-fazit");
+            Mx.Einstellungen.Hud.Setze(2);
+            Sekunden(7);
+            schau("fahrt-wenig");
+            Mx.Einstellungen.Hud.Setze(1);
             foreach (var i in Strecken.Szenen)
             {
                 Event.current.type = EventType.Repaint;

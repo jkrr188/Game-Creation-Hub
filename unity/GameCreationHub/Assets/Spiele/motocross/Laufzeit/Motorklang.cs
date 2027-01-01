@@ -13,6 +13,8 @@ public class Motorklang : MonoBehaviour
     public volatile float nass, federn, rau, hagel, wald;
     /// auspuff: −1 = leiser Dämpfer, 0 = Serie, 1 = offener Rennauspuff · atem: Anstrengung des Fahrers, 0 = nicht zu hören
     public volatile float auspuff, atem;
+    /// kick: Schwung nach einem gelungenen Moment · walken: Druck im Anlieger, beides 0 … 1
+    public volatile float kick, walken;
     /// Lautstärke aus den Einstellungen, gilt auch für die Motoren der Gegner
     public float regler { set { mal = value; Fernklang.Regler = value; } }
     volatile float mal = 1;
@@ -28,7 +30,11 @@ public class Motorklang : MonoBehaviour
         klang = new MotorradMischung(AudioSettings.outputSampleRate, hubraum, 7, art == MotorArt.Zweitakt, art == MotorArt.Elektro);
         var a = GetComponent<AudioSource>(); a.spatialBlend = 0; a.loop = true; a.playOnAwake = true; if (!a.isPlaying) a.Play();
     }
-    public void Aufprall(float a) => klang?.Aufprall(a); public void Sturz() => klang?.Sturz(); public void Ritsch() => klang?.Ritsch();
+    /// Landung: Aufprall in m/s, Güte 1 = satt und trocken … 0 = hart und metallisch
+    public void Aufprall(float a, float guete = .5f) => klang?.Aufprall(a, guete);
+    /// Federung atmet an der Kante aus · Luftzug dicht vorbei, −1 = links, 1 = rechts
+    public void Abdruck(float guete) => klang?.Abdruck(guete); public void Vorbei(float seite, float guete) => klang?.Vorbei(seite, guete);
+    public void Sturz() => klang?.Sturz(); public void Ritsch() => klang?.Ritsch();
     /// Werkstatt: Motor neu anlassen. Gibt zurück, wie lange der Anlasser dreht (Sekunden)
     public float Anlassen() { var m = klang; if (m == null) return 0; m.Anlassen(); return m.AnlassZeit; }
     // Audio-Faden: keine Unity-Aufrufe, kein neuer Speicher
@@ -36,7 +42,7 @@ public class Motorklang : MonoBehaviour
     {
         var m = klang; if (m == null || kan < 1) return;
         m.Drehzahl = drehzahl; m.Gas = gas; m.Tempo = tempo; m.Schlupf = schlupf; m.Boden = boden; m.Schaltet = schaltet; m.Laut = laut * mal; m.Innen = innen; m.Whip = whip;
-        m.Nass = nass; m.Federn = federn; m.Rau = rau; m.Hagel = hagel; m.Wald = wald; m.Auspuff = auspuff; m.Atem = atem;
+        m.Nass = nass; m.Federn = federn; m.Rau = rau; m.Hagel = hagel; m.Wald = wald; m.Auspuff = auspuff; m.Atem = atem; m.Kick = kick; m.Walken = walken;
         float p = pegel, s = spitze;
         for (int i = 0; i + kan <= o.Length; i += kan)
         {

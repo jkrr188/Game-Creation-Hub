@@ -12,7 +12,7 @@ using Einstellungen = Mx.Einstellungen;
 using Menue = Mx.Menue;
 
 /// Spielablauf von Motocross: Menü → Event → Ergebnis. Eingabe → feste 1/60-s-Physik → Bild dazwischen gerechnet.
-///   Regeln      Kampagne, Rennen, Wertung, Spielstand, Flow, Front, Geist (ohne Szene, geprüft von unity/werkzeuge/mxtest)
+///   Regeln      Kampagne, Rennen, Wertung, Spielstand, Flow, Kette, Absprunggefuehl, Zwischenzeiten, Zweikampf, Front, Geist (ohne Szene, geprüft von unity/werkzeuge/mxtest)
 ///   Bild        Kameramann, Anzeige, Menue, GeistFahrer, FrontBild, Startgatter
 ///   Prüfung     MotocrossPruefung.cs (-fotos, -messen, -probe, -menue), Regler-Fenster in MotocrossRegler.cs
 /// Startschalter, alle springen ohne Menü ins Fahren:
@@ -20,6 +20,7 @@ using Menue = Mx.Menue;
 ///   -fotos <ordner> [-nur a,b]   Bot fährt, Bilder an festen Stellen (1920 × 1080)
 ///   -messen <datei>              Bot fährt eine Runde in Echtzeit, Bildzeiten. -reihe = was kostet wie viel (MotocrossMessen.cs)
 ///   -probe <bild.png>            Programm-Probe: Anzeigen, Tastatur, Gamepad, Menü, ein ganzes Event, K.o. und Geist
+///   -anzeigefilm <ordner>        fährt wie ein Spieler und fotografiert alle 0,6 s den ganzen Bildschirm (MotocrossGefuehlfilm.cs)
 ///   -vorfuehren                  Bot fährt, bis jemand eine Taste drückt
 ///   -event <id>  -stufe <0..2>   dieses Event sofort starten, auch zusammen mit -messen oder -vorfuehren
 ///   -bike <id>                   wespe, luchs, donner, furie oder volt statt des gewählten
@@ -137,6 +138,8 @@ public partial class Motocross : MonoBehaviour
     partial void Aufgebaut();
     // Umgesetzt in MotocrossEvents.cs: Events im Freeride-Park und Schläge vom Boden
     partial void EventsAn();
+    /// Die Anzeige beim Fahren prüfen (MotocrossGefuehlfilm.cs)
+    partial void Anzeigefilm(string ordner);
     partial void FahreLinie();
     partial void LinieWeiter(ref Steuer e);
     partial void EventsNeu();
@@ -145,6 +148,9 @@ public partial class Motocross : MonoBehaviour
     partial void SturzKlein(ref string klein);
     // Umgesetzt in MotocrossSinne.cs: Boden und Federung hören, sehen (Ego) und im Controller spüren
     partial void SinneBild(float dt);
+    /// Kamera hört auf Landung, Abdruck und Schwung, seltene Zeitdehnung (MotocrossAuge.cs)
+    partial void AugeAn();
+    partial void Auge(ref float dt);
     partial void Fuehle(ref float tief, ref float hoch);
 
     // ---------- Regler (F2 und Hub) ----------
@@ -232,6 +238,7 @@ public partial class Motocross : MonoBehaviour
         b.Sturz += BeiSturz;
         b.Landung += BeiLandung;
         b.Runde += BeiRunde;
+        AugeAn();
         if (test || Hat("-probe") || Hat("-menue") || Hat("-stiltest")) AudioListener.volume = 0;
 
         menue = new Menue
@@ -291,6 +298,7 @@ public partial class Motocross : MonoBehaviour
         else if (Arg("-messen") is { Length: > 0 } m) StartCoroutine(Messen(m));
         else if (Arg("-menue") is { Length: > 0 } n) StartCoroutine(MenueBilder(n));
         else if (Arg("-stiltest") is { Length: > 0 } t) Stiltest(t);
+        else if (Arg("-anzeigefilm") is { Length: > 0 } z) Anzeigefilm(z);
     }
     void OnDestroy()
     {
@@ -301,7 +309,7 @@ public partial class Motocross : MonoBehaviour
     /// Fenster gewechselt: anhalten, sonst fährt das Motorrad allein weiter. Prüfläufe und der Bot fahren durch
     void OnApplicationFocus(bool da)
     {
-        if (da || probe || bot != null || rennen == null || laedt != null || menue.seite != Menue.Seite.Keine) return;
+        if (da || probe || bot != null || Hat("-anzeigefilm") || rennen == null || laedt != null || menue.seite != Menue.Seite.Keine) return;
         menue.Oeffne(Menue.Seite.Pause);
     }
 
@@ -429,6 +437,7 @@ public partial class Motocross : MonoBehaviour
     // Fassung 4: Jede Bestzeit gehört zu einem Stand der Strecke. Ist sie umgebaut, fängt die Bestzeit neu an, sonst wäre sie nie zu schlagen
     const string BESTZEIT = "mx4-bestzeit-", BAHN = "mx4-bahn-"; // die Bestzeit liest auch das Menü
     string BestSchluessel => BESTZEIT + T.id;
+    string ZwischenSchluessel => "mx4-zwischen-" + T.id; // gehört zur Bestzeit und verfällt mit ihr
     /// Kennzahl aus Länge und Hindernissen: ändert sich mit jedem Umbau, der die Rundenzeit verschiebt
     int Abdruck
     {
@@ -444,6 +453,7 @@ public partial class Motocross : MonoBehaviour
         if (probe) return 0;
         if (PlayerPrefs.GetInt(BAHN + T.id, 0) == Abdruck) return PlayerPrefs.GetFloat(BestSchluessel, 0);
         PlayerPrefs.DeleteKey(BestSchluessel);
+        PlayerPrefs.DeleteKey(ZwischenSchluessel);
         PlayerPrefs.SetInt(BAHN + T.id, Abdruck);
         return 0;
     }
@@ -498,9 +508,8 @@ public partial class Motocross : MonoBehaviour
     {
         rennen?.flow.Landung(s);
         fahrer.Aufprall(s.aufprall);
-        kam.helm.Stoss(s.aufprall, s.note == 2);
-        klang.Aufprall(s.aufprall);
-        if (dreck) dreck.Aufprall(s.aufprall);
+        kam.helm.Stoss(s.aufprall);
+        // Klang, Dreck und Controller hören in MotocrossSinne.BeiAufsetzen selbst zu
         ruettel = Mathf.Max(ruettel, Mathf.Clamp01(s.aufprall / 9));
         kam.wackel = Mathf.Max(kam.wackel, s.aufprall / 26);
         bool perfekt = s.note == 2;
@@ -521,13 +530,22 @@ public partial class Motocross : MonoBehaviour
         umgebung.Jubel(neu ? 1 : .6f);
         if (rennen != null && (rennen.Endlos || b.runde <= rennen.Runden))
         {
-            string dazu = !rennen.Endlos && b.runde == rennen.Runden ? "Letzte Runde" : neu ? "Neue Bestzeit" : "";
-            anzeige?.Sag("Runde " + Wertung.Uhr(t, 2), dazu, 3, neu ? Zeichen.GELB : null);
+            string zeit = "Runde " + Wertung.Uhr(t, 2) + (neu ? "   Neue Bestzeit" : "");
+            if (!rennen.Endlos && rennen.Runden > 1 && b.runde == rennen.Runden) LetzteRunde(zeit);
+            else anzeige?.Sag("Runde " + Wertung.Uhr(t, 2), neu ? "Neue Bestzeit" : "", 3, neu ? Zeichen.GELB : null);
         }
         if (!neu || probe || bot != null) return;
         PlayerPrefs.SetFloat(BestSchluessel, t);
         stand.MerkeBest(T.id, stand.AufbauVon(bike));
         SichereStand();
+    }
+    /// Laut und groß, damit man weiß: Jetzt gilt es
+    void LetzteRunde(string zeit)
+    {
+        toene.Los();
+        umgebung.Jubel(1);
+        Zuschauer.Jubel(new(b.x, b.y, b.z), 1);
+        anzeige?.Sag("Letzte Runde", zeit, 3.4f, Zeichen.GELB);
     }
     void BeiBeruehrung(Rivale r, float staerke)
     {
@@ -616,6 +634,7 @@ public partial class Motocross : MonoBehaviour
         if (halt) { UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0); ZeigeNeu(); return; }
         neuZeigen = false; // beim Fahren baut sich das Bild ohnehin neu auf, die nächste Pause soll nicht springen
         ein = bot?.Denk() ?? (offen ? default : Eingabe.Lies());
+        Auge(ref dt);
         rest += dt;
         long uhr = Messuhr.Los();
         while (rest >= Fahrwerk.DT)

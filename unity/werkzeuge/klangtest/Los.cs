@@ -71,7 +71,7 @@ public static partial class Los
         Stern();
         Combo();
         Alles();
-        return Bericht(ziel);
+        return Bericht(ziel) + (zuLaut ? 1 : 0);
     }
 
     static void Waffen()
@@ -249,6 +249,8 @@ public static partial class Los
         M("gas_weg", 4, (w, t) => { bool auf = t % 2 < 1.1f; w.Drehzahl = auf ? .85f : .6f; w.Gas = auf ? 1 : 0; w.Tempo = 16; });
 
         Bikes();
+        Sprungboegen();
+        Momente();
         foreach (WerkstattKlang.Art a in Enum.GetValues(typeof(WerkstattKlang.Art))) Clip("griff", a.ToString().ToLower(), 1, .9f, () => WerkstattKlang.Baue(a, R));
 
         void N(string n, float sek, Action<NaturKlang, float> s)
@@ -314,6 +316,66 @@ public static partial class Los
                 B("schub_" + art, 3, (w, t) => { w.Drehzahl = .75f - .1f * t; w.Gas = 0; w.Tempo = 18 - 2 * t; }, wie);
             }
         }
+    }
+
+    /// Was rund um die Schläge zu hören ist: Anlieger, knapp vorbei, Fahrtwind innen und außen
+    static void Momente()
+    {
+        foreach (var (name, cm3, zwei, strom) in BIKES)
+        {
+            void S(string n, float sek, Action<MotorradMischung, float> s, float innen = 1) { var w = new MotorradMischung(R, cm3, 7, zwei, strom) { Innen = innen }; Lauf("moment", name + "_" + n, sek, t => s(w, t), w.Naechster); }
+            S("anlieger", 4, (w, t) => { bool drin = t is > 1 and < 2.6f; w.Tempo = 13; w.Drehzahl = .6f + .05f * t; w.Gas = drin ? 1 : .6f; w.Walken = drin ? 1 : 0; w.Kick = t > 2.6f ? MathF.Exp(-(t - 2.6f) / .7f) : 0; });
+            bool auf2 = false;
+            S("gas_im_flug", 4, (w, t) => // wie ein Könner: in der Luft zu, kurz vor dem Aufsetzen wieder auf, dann schiebt es
+            {
+                w.Boden = t is < .8f or > 2.4f; w.Tempo = 19; w.Drehzahl = .75f; w.Gas = t is > .8f and < 2.28f ? 0 : 1;
+                if (t > 2.4f && !auf2) { auf2 = true; w.Aufprall(4.5f, 1); }
+                w.Kick = t > 2.4f ? MathF.Max(0, 1 - (t - 2.4f) / 1.35f) : 0;
+            });
+            bool da = false;
+            S("knapp", 2, (w, t) => { w.Tempo = 17; w.Drehzahl = .6f; w.Gas = .5f; if (t > .8f && !da) { da = true; w.Vorbei(1, 1); } });
+            foreach (var (wo, innen) in new[] { ("helm", 1f), ("aussen", 0f) })
+                S("wind_" + wo, 8, (w, t) => { w.Boden = false; w.Drehzahl = .19f; w.Tempo = t * 5; }, innen); // ausgerollt in der Luft: nur der Wind, 0 bis 40 m/s
+            S("gaszu", 4, (w, t) => { bool auf = t % 2 < 1.1f; w.Tempo = 16; w.Gas = auf ? 1 : 0; w.Drehzahl = auf ? .5f + .4f * (t % 2) : .9f - .45f * (t % 2 - 1.1f); }, 0);
+        }
+    }
+
+    /// Ein ganzer Sprung, Gas bleibt stehen (so fährt man mit der Tastatur): Anfahrt, Schwebe, Schlag. Oben muss es still werden, sonst wirkt die Landung nicht
+    const float AB = 1.8f, SCHWEBE_MINDESTENS = 12; static bool zuLaut;
+    static void Sprungboegen()
+    {
+        if (filter == "" || "bike bogen".Contains(filter) || filter.Contains("bogen")) Console.WriteLine($"{"Sprung",-26}{"Anfahrt",9}{"Abdruck",9}{"Schwebe",9}{"Schlag",9}{"Abstand",9}   ab 200 Hz:{"Schwebe",9}{"Schlag",9}{"Abstand",9}");
+        foreach (var (name, cm3, zwei, strom) in BIKES)
+            foreach (var (wie, innen, luft, hart, guete) in new[] { ("aussen", 0f, 1.6f, 4.5f, 1f), ("helm", 1, 1.6f, 4.5f, 1), ("kurz", 1, .8f, 5, .8f), ("weich", 1, .8f, 3, 1), ("hart", 1, 1.6f, 12, 0) })
+            {
+                var w = new MotorradMischung(R, cm3, 7, zwei, strom) { Innen = innen, Atem = .5f * innen };
+                bool ab = false, auf = false; float kick = 0;
+                string n = $"{name}_{wie}";
+                int vorher = alle.Count;
+                Lauf("bogen", n, 5, t =>
+                {
+                    float g = t < .7f ? t / .7f : t < .8f ? .1f : Math.Min(1, (t - .8f) / 1.1f);
+                    w.Boden = t < AB || t >= AB + luft; w.Gas = 1; w.Schaltet = !strom && t > .7f && t < .8f; w.Drehzahl = t < .7f ? .62f + .33f * g : t > AB + luft ? Math.Min(.95f, .72f + .1f * (t - AB - luft)) : .66f + .22f * g;
+                    w.Tempo = 14 + Math.Min(t, AB) * 3; w.Rau = w.Boden ? .25f : 0; w.Federn = w.Boden ? .2f : 0;
+                    if (t >= AB && !ab) { ab = true; w.Abdruck(guete); }
+                    if (t >= AB + luft && !auf) { auf = true; w.Aufprall(hart, guete); kick = guete; }
+                    kick *= MathF.Exp(-1 / 60f / .7f); w.Kick = kick;
+                }, w.Naechster);
+                if (alle.Count > vorher) Bogen(n, alle[^1].x, luft);
+            }
+    }
+    static void Bogen(string n, float[] x, float luft)
+    {
+        double Pegel(double von, double bis, bool hoch)
+        {
+            double e = 0, tief = 0, t2 = 0; int a = (int)(von * R), b = (int)(bis * R);
+            for (int i = Math.Max(0, a - R / 20); i < b; i++) { double m = (x[i * 2] + x[i * 2 + 1]) * .5; tief += (m - tief) * .0258; double h = m - tief; t2 += (h - t2) * .0258; h -= t2; if (i >= a) e += hoch ? h * h : m * m; }
+            return Messung.Db(Math.Sqrt(e / (b - a)));
+        }
+        double Schlag(bool hoch) { double s = -99; for (double t = AB + luft; t < AB + luft + .2; t += .02) s = Math.Max(s, Pegel(t, t + .08, hoch)); return s; }
+        double ruhig = Pegel(AB + luft * .5, AB + luft - .02, false), ruhigH = Pegel(AB + luft * .5, AB + luft - .02, true), schlag = Schlag(false), schlagH = Schlag(true);
+        zuLaut |= schlag - ruhig < SCHWEBE_MINDESTENS;
+        Console.WriteLine($"{n,-26}{Pegel(AB - .8, AB, false),9:0.0}{Pegel(AB, AB + .15, false),9:0.0}{ruhig,9:0.0}{schlag,9:0.0}{schlag - ruhig,9:0.0}             {ruhigH,9:0.0}{schlagH,9:0.0}{schlagH - ruhigH,9:0.0}{(schlag - ruhig < SCHWEBE_MINDESTENS ? "   ZU WENIG ABSTAND" : "")}");
     }
 
     static void Stern()
