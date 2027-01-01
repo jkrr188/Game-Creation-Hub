@@ -476,8 +476,7 @@ public partial class Motocross : MonoBehaviour
         rennen?.flow.Landung(s);
         fahrer.Aufprall(s.aufprall);
         kam.helm.Stoss(s.aufprall);
-        klang.Aufprall(s.aufprall);
-        if (dreck) dreck.Aufprall(s.aufprall);
+        // Klang, Dreck und Controller hören in MotocrossSinne.BeiAufsetzen selbst zu
         ruettel = Mathf.Max(ruettel, Mathf.Clamp01(s.aufprall / 9));
         kam.wackel = Mathf.Max(kam.wackel, s.aufprall / 26);
         bool perfekt = s.note == 2;
