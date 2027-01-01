@@ -14,6 +14,7 @@ import numpy as np
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER))
 TEX = HIER.parents[1] / 'GameCreationHub/Assets/Spiele/rallye/Texturen'
+EINSEITIG = True  # Rückseiten sind in Unity unsichtbar, also auch hier
 MODULE = ('karosse', 'rad', 'cockpit', 'fahrer')
 
 # Feld: u0, v0 (Ecke links oben), Maßstab s, Name. v läuft nach unten
@@ -105,6 +106,13 @@ def rendern(netze, blick, aus, probe=48, breite=1280):
                 q = t.nodes.new('ShaderNodeNormalMap')
                 t.links.new(k.outputs[0], q.inputs['Color'])
                 t.links.new(q.outputs[0], b.inputs['Normal'])
+        if EINSEITIG:  # wie Unity: Rückseiten unsichtbar
+            aus = next(k for k in t.nodes if k.type == 'OUTPUT_MATERIAL')
+            g, d, x = (t.nodes.new(k) for k in ('ShaderNodeNewGeometry', 'ShaderNodeBsdfTransparent', 'ShaderNodeMixShader'))
+            t.links.new(g.outputs['Backfacing'], x.inputs[0])
+            t.links.new(b.outputs[0], x.inputs[1])
+            t.links.new(d.outputs[0], x.inputs[2])
+            t.links.new(x.outputs[0], aus.inputs['Surface'])
         return m
 
     def dazu(n, M):

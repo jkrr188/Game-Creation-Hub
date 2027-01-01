@@ -185,7 +185,31 @@ def flaechen(v, h, t):
     return o
 
 
+def hoehenkarte():
+    """(a, |x|) → Höhe des Blechs unter der Dachkante, aus dem Delta gemessen"""
+    from scipy.interpolate import RegularGridInterpolator
+    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    from formen import glb_lesen
+    from schau import quelle
+    karte = np.full((212, 50), -1.0)  # 2 cm
+    for name, _, P, N, I in glb_lesen(quelle()):
+        if name.startswith('Body'):
+            P = P * [1.13, 1.0366, 1.0366] + [0, .022, .013366]
+            f = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])
+            r = np.random.default_rng(1).dirichlet((1, 1, 1), 60)
+            q = np.einsum('sk,nkj->nsj', r, P[I[np.abs(f[:, 1]) > 1e-9]]).reshape(-1, 3)
+            q = q[q[:, 1] < 1.0]
+            i, j = np.round((2.10 - q[:, 2]) / .02).astype(int), np.round(np.abs(q[:, 0]) / .02).astype(int)
+            g = (i >= 0) & (i < 212) & (j < 50)
+            np.maximum.at(karte, (i[g], j[g]), q[g, 1])
+    leer = karte < 0
+    karte = gaussian_filter(karte[tuple(distance_transform_edt(leer, return_indices=True)[1])], 1.0)
+    k = RegularGridInterpolator((np.arange(212) * .02, np.arange(50) * .02), karte, bounds_error=False, fill_value=None)
+    return lambda u, x: k(np.stack([np.clip(u, 0, 4.22), np.clip(x, 0, .98)], -1))
+
+
 def lack():
+    hoehe = hoehenkarte()
     b = Image.new('RGB', (G * F, G * F), PETROL)
     n = G * F
 
@@ -213,7 +237,14 @@ def lack():
 
     def oben(u, v):
         x = np.abs(v - 1)
-        o = flaechen(*linien(u, x, 'oben'), np.where(u < 1.6, (x + .1) / .5, (x + .25) / .5))
+        # Zur Schulter hin gehen die Linien in die der Seite über: Dort wechselt das Blech zwischen beiden Feldern, die Streifen sollen trotzdem durchlaufen
+        y = hoehe(u, x)
+        w = np.clip((x - .52) / .18, 0, 1)
+        w = np.where(np.isfinite(y), w * w * (3 - 2 * w), 0)
+        y = np.where(np.isfinite(y), y, .8)
+        (v0, h0), (v1, h1) = linien(u, x, 'oben'), linien(u, y, 'seite')
+        t0, t1 = np.where(u < 1.6, (x + .1) / .5, (x + .25) / .5), (y - .22) / .55
+        o = flaechen(v0 + (v1 - v0) * w, h0 + (h1 - h0) * w, np.clip(t0, 0, 1) * (1 - w) + np.clip(t1, 0, 1) * w)
         m = (u > 3.262) & (u < 3.50) & (x < .66)  # Serienflügel: spiegelgleich, denn Ober- und Unterseite teilen sich das Feld
         d = (x + (u - 3.262) * .55)[m]
         f = np.empty(d.shape + (3,), np.uint8)

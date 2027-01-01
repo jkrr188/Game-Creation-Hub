@@ -22,4 +22,6 @@ Der Bogen steht als Code in `schau.py`: `LACK_FELDER`, `lack_uv(punkte, feld)`. 
 Bilder in `Assets/Spiele/rallye/Texturen/`: lack.png (Farbe), lack_normal.png (Blechfugen, Nieten, Tangentenraum, +Y), lack_ao.png (grau, Fugen und Kanten dunkel), schmutz.png (grau, 1 = hier zuerst dreckig).
 
 ## Regeln
+Rückseiten sind in Unity unsichtbar. `schau.py` zeigt sie deshalb auch nicht (`EINSEITIG`).
+Nach Änderungen: Modul anpassen, ggf. Bilder (`rallye-lack.py`, braucht scipy; `rad.py bilder` …), dann `python3 rallye-auto.py` (schreibt das GLB).
 Jeder ändert nur seine eigenen Dateien. Kein git-Commit. Vorschau: `python3 schau.py --modul rad --blick vorn,hinten --aus /tmp/<name>`. Eigene Bilder kritisch ansehen und nachbessern, bis es wie ein Foto wirkt.

@@ -160,7 +160,11 @@ def flaeche(n, mat, R, rund=True, N=None, U=None, maske=None, um=False):
     # Normalen müssen zur Umlaufrichtung passen
     F = np.cross(P[I[:, 0, 1]] - P[I[:, 0, 0]], P[I[:, 0, 2]] - P[I[:, 0, 0]])
     if (F * N[I[:, 0, 0]]).sum() < 0:
-        I = I[:, :, ::-1]
+        I, F = I[:, :, ::-1], -F
+    if rund:  # Schläuche zeigen nach außen, sonst sieht man in Unity hindurch
+        mitte = R.mean(1)[J]
+        if (F * (P[I[:, 0]].mean(1) - mitte)).sum() < 0:
+            I, N = I[:, :, ::-1], -N
     if U is None:
         du = np.r_[0, np.cumsum(np.linalg.norm(np.diff(R, axis=1).mean(0), axis=1))]
         dv = np.r_[0, np.cumsum(np.linalg.norm(np.diff(R, axis=0), axis=2).mean(1))]
