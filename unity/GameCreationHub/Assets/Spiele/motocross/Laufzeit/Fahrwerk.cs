@@ -41,6 +41,10 @@ public partial class Fahrwerk
     public int sturzArt;
     /// Etwas Hartes trifft die Räder: Art des Hindernisses oder „federung“ (durchgeschlagen), Stärke 0…1
     public Action<string, float> Schlag;
+    /// Etwas ist gelungen: abdruck · landung · anlieger · drift · scrub · knapp, Güte 0…1. Klang, Bild, Anzeige und Publikum hören darauf
+    public Action<string, float> Moment;
+    /// Schwung nach einem gelungenen Moment, 0…1, klingt von selbst ab: schiebt das Motorrad spürbar an
+    public float kick;
     float hilfe = 1, wackelSeite, geduckt, abdruck, abdruckZeit; int hart = -1; Hindernis hartMild, hartBei;
     /// Wer an derselben Stelle zum zweiten Mal liegt, bekommt dort mehr Nachsicht (Zahl der Wiederholungen): Sonst hängt ein starkes Motorrad in einer Sturzschleife fest
     int gnade; float sturzProg = -999;
