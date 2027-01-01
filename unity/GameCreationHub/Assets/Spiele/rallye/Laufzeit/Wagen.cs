@@ -24,6 +24,9 @@ namespace Rallye
         public Mesh[] tempoBilder = new Mesh[0], gangBilder = new Mesh[0];
         /// Lack je Schmutzstufe (0 = frisch gewaschen), Rücklicht aus und an, Schaltblitze: aus, grün, gelb, rot
         public Material[] lack = new Material[0], ruecklicht = new Material[2], blitz = new Material[4];
+        /// Auspuffflamme (vier Lagen) und Rauch für Wageneffekte.cs, angelegt von Editor/WageneffekteBau.cs. Leer = ohne Flammen
+        public Material[] flammenStoff = new Material[0];
+        public Material rauchStoff;
         public int lackNr, ruecklichtNr;
         /// Schmutz 0 … 1. Er wächst mit den gefahrenen Metern, weg = Meter bis ganz dreckig
         public float schmutz, weg = 5200;
@@ -34,6 +37,7 @@ namespace Rallye
         int altStufe = -1, altBrems = -1, altLed = -1, altTempo = -1, altGang = -9;
         bool echt;
         Material[] satz;
+        Wageneffekte effekte;
 
         void Awake()
         {
@@ -41,6 +45,7 @@ namespace Rallye
             if (!karosse) return;
             satz = karosse.sharedMaterials;
             echt = lack.Length > 0 && lackNr < satz.Length && satz[lackNr] == lack[0];
+            if (echt) (effekte = gameObject.AddComponent<Wageneffekte>()).Richte(this);
         }
 
         public void Zeige(Stand s, bool innen, float dt)
@@ -64,6 +69,7 @@ namespace Rallye
             Anzeigen(s, dt);
             schmutz = Mathf.Clamp01(schmutz + Mathf.Abs(s.tempo) * dt / Mathf.Max(100, weg));
             Stoffe(s);
+            if (effekte) effekte.Schritt(s, innen, dt);
         }
 
         // ---------- Fahrer ----------

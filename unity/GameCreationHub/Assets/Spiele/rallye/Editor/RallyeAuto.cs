@@ -1,22 +1,31 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace Rallye
 {
     /// Setzt das Rallye-Auto zusammen: Teile aus Modelle/rallyeauto.glb (unity/werkzeuge/rallye/rallye-auto.py), Bilder aus Texturen/
-    /// (rallye-lack.py). Ein anderes Modell braucht nur die gleichen Knoten- und Materialnamen.
+    /// (rallye-lack.py). Ein anderes Modell braucht nur die gleichen Knoten- und Materialnamen, siehe unity/werkzeuge/rallye/VERTRAG.md.
     public static class RallyeAuto
     {
         const string ORDNER = "Assets/Spiele/rallye", MODELL = ORDNER + "/Modelle/rallyeauto.glb";
-        const int STUFEN = 6, STAND = 5;
+        const int STUFEN = 6, STAND = 6;
         // STAND erhöhen, wenn sich Lack oder Schmutz ändern
         static NetzLager lager;
         static Mesh Lege(Mesh m) { AssetDatabase.AddObjectToAsset(m, lager); return m; }
-        static Texture2D Bild(string n, bool linear = false) => Stoffe.Tex($"{ORDNER}/Texturen/{n}.png", linear: linear, klemmen: true);
+        /// Bild aus Texturen/. Fehlt es, gibt es eine Warnung und das Material kommt ohne aus
+        static Texture2D Bild(string n, bool linear = false, bool normal = false, bool klemmen = true, int max = 2048)
+        {
+            string p = $"{ORDNER}/Texturen/{n}.png";
+            if (File.Exists(p)) return Stoffe.Tex(p, normal: normal, linear: linear, klemmen: klemmen, max: max);
+            Debug.LogWarning("RALLYE Bild fehlt: " + p);
+            return null;
+        }
         static Transform Leer(string n, Transform e, Vector3 ort = default, Quaternion? dreh = null)
         {
             var o = new GameObject(n).transform;
@@ -62,17 +71,17 @@ namespace Rallye
                 return Ding(n, e, t.mesh, t.mats);
             }
 
+            // Kleinkram wirft keinen Schatten: kaum zu sehen, kostet aber in jeder Schattenstufe
+            void Schattenlos(Component c) { foreach (var r in c.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off; }
+
             // Karosserie; Glas und Scheibenschmutz werfen keinen Schatten
             w.karosse = Teil("karosse", a).GetComponent<MeshRenderer>();
             var km = teile["karosse"].mats;
             w.lackNr = System.Array.IndexOf(km, "lack");
             w.ruecklichtNr = System.Array.IndexOf(km, "ruecklicht");
+            Scheinwerfer(a, teile["karosse"].mesh, System.Array.IndexOf(km, "birne"), variante == 1 ? 45000 : 90000);
             Teil("innenblech", a);
-            foreach (var n in new[] { "scheiben", "frontschmutz" })
-            {
-                var r = Teil(n, a).GetComponent<MeshRenderer>();
-                if (r) r.shadowCastingMode = ShadowCastingMode.Off;
-            }
+            foreach (var n in new[] { "scheiben", "frontschmutz" }) Schattenlos(Teil(n, a).transform);
             Teil("cockpit", a);
             var glas = Ding("Rückspiegel", a, Lege(Rueckspiegel.Flaeche(teile["cockpit"].mesh, System.Array.IndexOf(teile["cockpit"].mats, "spiegel"))), new[] { "spiegelbild" });
             glas.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
@@ -86,7 +95,9 @@ namespace Rallye
                 w.raeder[i] = Teil("rad", nabe).transform;
                 var seite = Quaternion.Euler(0, (i & 1) == 0 ? 0 : 180, 0);
                 w.raeder[i].localRotation = seite;
-                Teil("sattel", nabe).transform.localRotation = seite;
+                var sattel = Teil("sattel", nabe).transform;
+                sattel.localRotation = seite;
+                Schattenlos(sattel);
             }
 
             // Lenkrad, Hände, Arme
@@ -121,11 +132,15 @@ namespace Rallye
             w.gangBilder = Ziffern(w.gang.sharedMesh, 13);
             w.gang.sharedMesh = w.gangBilder[1];
 
+            Schattenlos(tafel);
+            foreach (var c in w.leds.Cast<Component>().Concat(w.tempo).Append(w.gang)) Schattenlos(c);
+
             w.auge = Leer("Auge", a, Wagen.AUGE);
             w.haube = Leer("Haube", a, Wagen.HAUBE);
             w.lack = Enumerable.Range(0, STUFEN).Select(i => Stoffe.Hol(i == 0 ? "lack" : "lack" + i)).ToArray();
             w.ruecklicht = new[] { Stoffe.Hol("ruecklicht"), Stoffe.Hol("ruecklicht_an") };
             w.blitz = new[] { "led", "led_gruen", "led_gelb", "led_rot" }.Select(Stoffe.Hol).ToArray();
+            WageneffekteBau.Baue(w);
             w.weg = variante == 1 ? 14000 : 4600;
             var s = Stand.Neu();
             w.Zeige(s, false, 0);
@@ -138,71 +153,134 @@ namespace Rallye
             return w;
         }
 
+        /// Zwei echte Lichtkegel vor den Birnen, ohne Schatten: In Sonne kaum zu sehen, in Wald und Schatten hellen sie die Straße auf
+        static void Scheinwerfer(Transform a, Mesh m, int birne, float candela)
+        {
+            if (birne < 0) { Debug.LogWarning("RALLYE keine Birnen im Modell, der Wagen fährt ohne Lichtkegel"); return; }
+            var v = m.vertices;
+            var ecken = m.GetTriangles(birne).Distinct().Select(i => v[i]).ToArray();
+            foreach (int seite in new[] { -1, 1 })
+            {
+                var q = ecken.Where(p => p.x * seite > 0).ToArray();
+                if (q.Length == 0) continue;
+                var ort = new Vector3(q.Average(p => p.x), q.Average(p => p.y), q.Max(p => p.z) + .05f);
+                var o = Leer("Scheinwerfer " + (seite < 0 ? "links" : "rechts"), a, ort, Quaternion.Euler(3.5f, seite * 2.5f, 0)).gameObject;
+                var hd = o.AddHDLight(LightType.Spot);
+                var l = o.GetComponent<Light>();
+                l.lightUnit = LightUnit.Candela;
+                l.intensity = candela;
+                l.useColorTemperature = false;
+                l.color = new Color(1, .90f, .74f);
+                l.range = 60;
+                l.spotAngle = 48;
+                l.innerSpotAngle = 20;
+                l.shadows = LightShadows.None;
+                hd.affectsVolumetric = false;
+                hd.fadeDistance = 120;
+                hd.shapeRadius = .08f;
+            }
+        }
+
         // ---------- Materialien ----------
+        /// Nur HDRP/Lit: Die Stile (Taste T) tauschen genau diesen Shader aus. kachel = Breite eines Bildes in Metern, weil das UV in Metern liegt.
+        /// Eigene Bilder (reifen, anzug, handschuh, aufkleber) liegen dagegen 0..1, so wie schau.py sie zeigt
         static void Material(int variante)
         {
             void G(string n, string farbe, float glatt, float metall = 0, System.Action<Material> mehr = null) => Stoffe.Glatt(n, farbe, glatt, metall, mehr);
+            // Glatte Farbe mit Oberfläche: Narbung, Bürstung, Rippen
+            void N(string n, string farbe, float glatt, Texture2D normal, float kachel, float nst, float metall = 0, System.Action<Material> mehr = null) =>
+                Stoffe.Lit(n, new Stoffe.Satz { normal = normal }, kachel, Stoffe.Hex(farbe), 0, glatt, nst, x => { x.SetFloat("_Metallic", metall); mehr?.Invoke(x); });
             void Leuchte(string n, string bild, float nits) => Stoffe.Lit(n, new Stoffe.Satz { farbe = Bild(bild) }, 1, new Color(.12f, .12f, .12f), 0, .45f, 1, x =>
                 Stoffe.Leuchtet(x, Color.white, nits, Bild(bild)));
+            void Klar(Material x, float a) => x.SetFloat("_CoatMask", a);
+            Texture2D narbe = Stoffe.Bib("innen", "leder").normal, stoff = Stoffe.Bib("innen", "polsterstoff").normal;
+            var buerste = Stoffe.Bib("innen", "metall_gebuerstet");
+            Texture2D korn = Normale("korn", 256, 1.6f, Korn(256, 48, 5)), rippen = Normale("rippen", 64, 2.2f, (x, y) => Mathf.Abs(Mathf.Sin(x / 64f * Mathf.PI * 4)));
             Lack(variante);
-            G("kunststoff", "#17181a", .42f);
-            G("schwarz", "#0f1012", .35f);
-            G("chrom", "#d6d8da", .90f, 1);
-            G("chromdunkel", "#5a5d61", .68f, 1);
-            G("alu", "#b2b5b8", .58f, 1);
-            G("auspuff", "#8b8177", .60f, 1);
-            G("bremse", "#7a766f", .60f, 1);
-            G("lappen", "#b3281a", .25f);
-            G("haken", "#d02c1a", .55f);
-            G("sattel", "#d9a322", .6f);
-            G("feder", "#e2b426", .6f);
-            G("felge", "#e6e3da", .70f, 0, x => x.SetFloat("_CoatMask", .5f));
-            Stoffe.Lit("carbon", Stoffe.Bib("innen", "polsterstoff"), .05f, new Color(.09f, .095f, .10f), 0, .55f, .35f, x => { x.SetFloat("_Metallic", 0);
-                x.SetFloat("_CoatMask", .7f); });
-            string dreck = variante == 1 ? "#1b1b1c" : variante == 0 ? "#2b251e" : "#2a2c2f";
-            G("reifen", dreck, .14f);
+
+            // Außen
+            N("kunststoff", "#17181a", .42f, narbe, .12f, .35f);
+            N("gummi", "#0c0c0d", .26f, korn, .10f, .25f);
+            N("schwarz", "#0f1012", .35f, korn, .10f, .15f);
+            G("chrom", "#d6d8da", .93f, 1);
+            G("chromdunkel", "#5a5d61", .70f, 1);
+            void Metall(string n, string farbe, float g0, float g1, float nst) => Stoffe.Lit(n, new Stoffe.Satz { normal = buerste.normal, maske = buerste.maske }, .25f,
+                Stoffe.Hex(farbe), g0, g1, nst, x => { x.SetFloat("_MetallicRemapMin", 1); x.SetFloat("_MetallicRemapMax", 1); });
+            Metall("alu", "#b6b9bc", .30f, .78f, .4f);
+            Metall("auspuff", "#8b7a68", .35f, .75f, .4f);
+            Metall("bremse", "#7d7973", .40f, .85f, .5f);
+            Stoffe.Lit("unterboden", new Stoffe.Satz { normal = korn }, .2f, Stoffe.Hex(variante == 2 ? "#4a4c4f" : variante == 1 ? "#2c2c2d" : "#40382f"), 0, .24f, .7f, x =>
+                x.SetFloat("_Metallic", 0));
+            N("lappen", "#101214", .2f, stoff, .08f, .9f);
+            G("haken", "#d02c1a", .62f);
+            N("sattel", "#d9a322", .58f, korn, .08f, .25f);
+            G("feder", "#e2b426", .62f);
+            G("felge", "#e6e3da", .70f, 0, x => Klar(x, .6f));
+            // Carbon: Köper 2×2 mit 4 mm breiten Bündeln unter Klarlack. Jedes Bündel ist gewölbt, so wandert der Glanz beim Drehen
+            bool Kette(int x, int y) => (x / 32 + y / 32) % 4 < 2;
+            float Bund(int x, int y) => Mathf.Sin(((Kette(x, y) ? x : y) % 32 + .5f) / 32 * Mathf.PI);
+            Stoffe.Lit("carbon", new Stoffe.Satz { farbe = Erzeugt("carbon", 128, false, false, (x, y) => { float h = (Kette(x, y) ? .16f : .27f) * (.7f + .3f * Bund(x, y));
+                return new Color(h, h * 1.01f, h * 1.04f); }), normal = Normale("carbon_normal", 128, 3, Bund) }, .016f, Color.white, 0, .62f, .5f, x => { x.SetFloat("_Metallic", 0);
+                Klar(x, 1); });
+            // Luftgitter: dunkle Löcher und Stege im Bild, ohne Ausschneiden
+            float Steg(int x, int y) { float a = Mathf.Abs((x % 32 + .5f) / 16 - 1), b = Mathf.Abs((y % 32 + .5f) / 16 - 1); return Mathf.Clamp01((Mathf.Max(a, b) - .72f) * 8); }
+            Stoffe.Lit("netz", new Stoffe.Satz { farbe = Erzeugt("netz", 64, false, false, (x, y) => Color.Lerp(new Color(.02f, .02f, .02f), new Color(.24f, .24f, .25f), Steg(x, y))),
+                normal = Normale("netz_normal", 64, 3, Steg) }, .016f, Color.white, 0, .38f, 1, x => x.SetFloat("_Metallic", 0));
+            // Reifen: Bilder aus rad.py (Maske schon im HDRP-Format). Sie zeigen Schotterstaub, auf Asphalt und Schnee nimmt der Farbton das Braun heraus
+            Texture2D gummibild = Bild("reifen", klemmen: false), gummimaske = Bild("reifen_maske", linear: true, klemmen: false);
+            string dreck = variante == 1 ? "#1b1b1c" : variante == 0 ? "#2b251e" : "#2a2c2f", ton = variante == 1 ? "#949fb0" : variante == 0 ? "#ffffff" : "#c8dcff";
+            Stoffe.Lit("reifen", new Stoffe.Satz { farbe = gummibild, normal = Bild("reifen_normal", normal: true, klemmen: false), maske = gummimaske }, 1,
+                Stoffe.Hex(gummibild ? ton : dreck), 0, gummimaske ? 1 : .17f, 1, x => { x.SetFloat("_Metallic", 0); x.SetFloat("_MetallicRemapMax", 0); });
             // Licht: Birnen hell genug, um am Morgen und im Schatten zu blenden
             G("birne", "#fff4dc", .8f, 0, x => Stoffe.Leuchtet(x, new Color(1, .90f, .70f), variante == 1 ? 9000 : 42000));
-            G("blinker", "#ff8a12", .85f);
-            G("ruecklicht", "#8e0d08", .88f, 0, x => Stoffe.Leuchtet(x, new Color(1, .06f, .03f), 500));
-            G("ruecklicht_an", "#c01208", .88f, 0, x => Stoffe.Leuchtet(x, new Color(1, .07f, .035f), 26000));
+            N("blinker", "#ff8a12", .90f, rippen, .012f, .35f);
+            N("ruecklicht", "#8e0d08", .92f, rippen, .012f, .3f, 0, x => Stoffe.Leuchtet(x, new Color(1, .06f, .03f), 500));
+            N("ruecklicht_an", "#c01208", .92f, rippen, .012f, .3f, 0, x => Stoffe.Leuchtet(x, new Color(1, .07f, .035f), 26000));
             // Scheiben: Spiegelung bleibt voll erhalten, der Rest ist fast klar
-            void Glas(string n, string farbe, float a, float glatt) => Stoffe.Lit(n, default, 1, Stoffe.Hex(farbe), 0, glatt, 1, x => { x.SetFloat("_Metallic", 0);
-                Stoffe.Durchsichtig(x, a); x.SetFloat("_TransparentSortPriority", 1); });
-            Glas("glas", "#141a1c", .38f, .97f);
-            Glas("frontscheibe", "#1c2426", .055f, .97f);
-            Glas("streuglas", "#dfe6ea", .16f, .95f);
+            void Glas(string n, string farbe, float a, float glatt, Texture2D normal = null, float nst = 1) => Stoffe.Lit(n, new Stoffe.Satz { normal = normal }, normal ? .02f : 1,
+                Stoffe.Hex(farbe), 0, glatt, nst, x => { x.SetFloat("_Metallic", 0); Stoffe.Durchsichtig(x, a); x.SetFloat("_TransparentSortPriority", 1); });
+            Glas("glas", "#141c1b", .30f, .97f);
+            Glas("frontscheibe", "#1c2426", .05f, .98f);
+            Glas("streuglas", "#dfe6ea", .16f, .95f, rippen, .45f);
             string schmier = variante == 2 ? "#dfe5ec" : variante == 1 ? "#6b645a" : "#8b7455";
             Stoffe.Lit("scheibenschmutz", new Stoffe.Satz { farbe = Bild("scheibenschmutz") }, 1, Stoffe.Hex(schmier), 0, .1f, 1, x => { x.SetFloat("_Metallic", 0);
                 Stoffe.Durchsichtig(x, variante == 1 ? .40f : .62f); x.SetFloat("_EnableBlendModePreserveSpecularLighting", 0); x.SetFloat("_TransparentSortPriority", 2); });
+
             // Cockpit
-            G("spiegel", "#6d747b", .97f, 1);
+            G("spiegel", "#8d949b", .97f, 1);
             var sb = Stoffe.Neu("spiegelbild", "HDRP/Unlit");
             Stoffe.Fertig(sb);
-            G("innenblech", "#8f959b", .55f);
-            G("kaefig", "#c6cacd", .62f, 0, x => x.SetFloat("_CoatMask", .3f));
-            G("nabe", "#1b49b4", .6f);
-            G("mittelmarke", "#f2be1e", .3f);
-            G("griff", "#121315", .2f);
+            N("innenblech", "#8f959b", .55f, korn, .12f, .12f);
+            N("kaefig", "#c6cacd", .66f, korn, .12f, .08f, 0, x => Klar(x, .4f));
+            G("nabe", "#e4570f", .68f, .6f);
+            N("mittelmarke", "#f2be1e", .3f, stoff, .05f, .4f);
+            N("griff", "#121315", .2f, narbe, .08f, .8f);
+            N("kabel", "#26282b", .45f, korn, .05f, .2f);
             G("schalter_rot", "#c62a1a", .6f);
             G("schalter_gelb", "#efb01f", .6f);
             G("schalter_gruen", "#2f9f4e", .6f);
-            void Stoff(string n, string farbe, float kachel, float nst, float glatt = .18f) => Stoffe.Lit(n, new Stoffe.Satz { normal = Stoffe.Bib("innen",
-                "polsterstoff").normal }, kachel, Stoffe.Hex(farbe), 0, glatt, nst, x => x.SetFloat("_Metallic", 0));
+            Stoffe.Lit("aufkleber", new Stoffe.Satz { farbe = Bild("aufkleber") }, 1, Color.white, 0, .55f, 1, x => x.SetFloat("_Metallic", 0));
+            void Stoff(string n, string farbe, float kachel, float nst, float glatt = .18f) => N(n, farbe, glatt, stoff, kachel, nst);
             Stoff("flock", "#161719", .12f, .5f, .06f);
             Stoff("polster", "#141517", .12f, .4f);
             Stoff("boden", "#2b2d31", .3f, .5f, .3f);
             Stoff("gurt", "#b4221a", .06f, .9f, .3f);
             Stoff("sitzstoff", "#24272c", .10f, 1);
             Stoff("wildleder", "#18181a", .07f, .7f, .1f);
-            Stoff("handschuh", "#26292e", .05f, .8f);
-            Stoff("handschuh_grau", "#cfcdc6", .05f, .5f, .3f);
-            Stoff("handschuh_rot", "#b82819", .05f, .8f);
-            Stoff("anzug", "#1b3c94", .07f, .9f);
-            Stoff("anzug_rot", "#b92a1a", .07f, .9f);
-            Stoff("anzug_weiss", "#e2e0d8", .07f, .9f);
-            G("helm", "#efede6", .85f, 0, x => x.SetFloat("_CoatMask", 1));
+
+            // Fahrer: Falten und Nähte aus eigenen Bildern, sonst Stoffgewebe
+            Texture2D falten = Bild("anzug_normal", normal: true, klemmen: false), naht = Bild("handschuh_normal", normal: true, klemmen: false);
+            void Kleid(string n, string farbe, Texture2D eigen, float kachel, float nst, float glatt) => N(n, farbe, glatt, eigen ? eigen : stoff, eigen ? 1 : kachel, eigen ? 1 : nst);
+            Kleid("handschuh", "#1d1f22", naht, .08f, .8f, .22f);
+            Kleid("handschuh_grau", "#cfcdc6", naht, .08f, .5f, .3f);
+            Kleid("handschuh_rot", "#dd5210", naht, .08f, .8f, .22f);
+            Kleid("anzug", "#1b1f26", falten, .12f, .9f, .2f);
+            Kleid("anzug_rot", "#e4570f", falten, .12f, .9f, .2f);
+            Kleid("anzug_weiss", "#e2e0d8", falten, .12f, .9f, .2f);
+            G("helm", "#efede6", .80f, 0, x => Klar(x, 1));
             G("visier", "#101216", .96f, .5f);
+
+            // Anzeigen
             Leuchte("zifferblatt", "zifferblatt", 1500);
             Leuchte("display", "display", 1500);
             Leuchte("trip", "trip", 1500);
@@ -214,48 +292,145 @@ namespace Rallye
             G("led_rot", "#6a1410", .7f, 0, x => Stoffe.Leuchtet(x, new Color(1, .06f, .03f), 22000));
         }
 
-        /// Sechs Lackbilder von sauber bis dreckig: Der Schmutz (Texturen/schmutz.png) kriecht von den Rädern und vom Schweller hoch. Farbe je nach Belag
+        // ---------- Lack ----------
+        /// Graubild, weich abgetastet (u, v in 0..1). Fehlt die Datei, gilt überall der Ersatzwert
+        class Grau
+        {
+            readonly byte[] p;
+            readonly int w = 1, h = 1;
+            public Grau(string n, byte sonst)
+            {
+                string datei = $"{ORDNER}/Texturen/{n}.png";
+                if (File.Exists(datei)) p = System.Array.ConvertAll(Stoffe.Pixel(datei, out w, out h), c => c.r);
+                else { Debug.LogWarning("RALLYE Bild fehlt: " + datei); p = new[] { sonst }; }
+            }
+            public float Bei(float u, float v)
+            {
+                float x = Mathf.Clamp(u * w - .5f, 0, w - 1), y = Mathf.Clamp(v * h - .5f, 0, h - 1);
+                int a = (int)x, b = (int)y, a1 = Mathf.Min(a + 1, w - 1), b1 = Mathf.Min(b + 1, h - 1);
+                x -= a;
+                y -= b;
+                return Mathf.Lerp(Mathf.Lerp(p[b * w + a], p[b * w + a1], x), Mathf.Lerp(p[b1 * w + a], p[b1 * w + a1], x), y) / 255f;
+            }
+        }
+
+        /// Sechs Lackstufen von sauber bis dreckig: Der Schmutz (schmutz.png) kriecht von den Rädern und vom Schweller hoch, Farbe je nach Belag.
+        /// Stufe 0 nimmt lack.png selbst in 4096, damit Schriften scharf sind. Die anderen rechnet der Bau in 2048 (zusammen mit den Masken rund 110 MB).
+        /// Maske: R Klarlack (liest _CoatMaskMap, als Metall ist R abgeschaltet), G Schatten in Fugen, B Feinstruktur, A Glätte
         static void Lack(int variante)
         {
+            const int G = 2048;
             var ton = variante switch { 0 => new Color(.46f, .37f, .27f), 1 => new Color(.23f, .21f, .19f), _ => new Color(.86f, .89f, .93f) };
-            Color32[] rein = null, dreck = null;
-            int w = 0, h = 0, dw = 0, dh = 0;
-            bool faerbt = variante != 2;
+            float rau = variante == 2 ? .30f : .10f;
+            string T(string n) => $"{ORDNER}/Texturen/{n}.png";
+            var quellen = new[] { T("lack"), T("schmutz"), T("lack_ao") }.Where(File.Exists).ToArray();
+            // Auch ohne neuen STAND: Ein Bild, das jünger ist als das Ergebnis, zählt als geändert
+            bool Alt(string ziel) => !File.Exists(ziel) || quellen.Any(q => File.GetLastWriteTimeUtc(q) > File.GetLastWriteTimeUtc(ziel));
+            Color[] rein = null;
+            Grau dreck = null, fugen = null;
+            void Laden()
+            {
+                if (rein != null) return;
+                dreck = new Grau("schmutz", 128);
+                fugen = new Grau("lack_ao", 255);
+                rein = new Color[G * G];
+                if (!File.Exists(T("lack"))) { System.Array.Fill(rein, Color.white); return; }
+                var p = Stoffe.Pixel(T("lack"), out int w, out int h);
+                Parallel.For(0, G, y =>
+                {   // auf 2048 verkleinern: Mittel aller Bildpunkte darunter
+                    for (int x = 0; x < G; x++)
+                    {
+                        int x0 = x * w / G, x1 = Mathf.Max(x0 + 1, (x + 1) * w / G), y0 = y * h / G, y1 = Mathf.Max(y0 + 1, (y + 1) * h / G);
+                        float r = 0, g = 0, b = 0, n = (x1 - x0) * (y1 - y0) * 255f;
+                        for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) { var c = p[j * w + i]; r += c.r; g += c.g; b += c.b; }
+                        rein[y * G + x] = new Color(r / n, g / n, b / n);
+                    }
+                });
+            }
+            Texture2D blech = Bild("lack_normal", normal: true, max: 4096), haut = Fein("orangenhaut", Korn(256, 26, 1), 0), staub = Fein("staub", Korn(256, 40, 3), 1);
             for (int i = 0; i < STUFEN; i++)
             {
                 float voll = i / (STUFEN - 1f) * (variante == 1 ? .55f : .92f);
-                string z = $"{Stoffe.Aus}/Texturen/lack{i}_{STAND}";
-                if (!File.Exists(z + ".png") || !File.Exists(z + "_maske.png"))
+                string z = $"{Stoffe.Aus}/Texturen/lack{i}_{STAND}", zf = z + ".png", zm = z + "_maske.png";
+                if (Alt(zm) || i > 0 && Alt(zf))
                 {
-                    rein ??= Stoffe.Pixel($"{ORDNER}/Texturen/lack.png", out w, out h);
-                    dreck ??= Stoffe.Pixel($"{ORDNER}/Texturen/schmutz.png", out dw, out dh);
-                    var c = new Color32[w * h];
-                    var m = new Color32[dw * dh];
-                    var decke = new float[dw * dh];
-                    for (int k = 0; k < decke.Length; k++)
+                    Laden();
+                    var c = new Color32[G * G];
+                    var m = new Color32[G * G];
+                    bool sauber = i == 0;
+                    Parallel.For(0, G, y =>
                     {
-                        float d = dreck[k].r / 255f;
-                        decke[k] = Mathf.Clamp01((d + voll * 1.15f - 1) * 2.4f) * .94f;
-                        m[k] = new Color32(0, 255, 0, (byte)(255 * Mathf.Lerp(.92f, faerbt ? .12f : .30f, decke[k])));
-                    }
-                    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
-                    {   // Schmutz weich aus dem halb so großen Bild
-                        float fx = Mathf.Clamp((x + .5f) * dw / w - .5f, 0, dw - 1.001f), fy = Mathf.Clamp((y + .5f) * dh / h - .5f, 0, dh - 1.001f);
-                        int a = (int)fx, b = (int)fy;
-                        fx -= a;
-                        fy -= b;
-                        int q = b * dw + a;
-                        float d = Mathf.Lerp(Mathf.Lerp(decke[q], decke[q + 1], fx), Mathf.Lerp(decke[q + dw], decke[q + dw + 1], fx), fy);
-                        var s = (Color)rein[y * w + x];
-                        c[y * w + x] = Color.Lerp(s, ton * (.82f + .3f * dreck[q].r / 255f), d);
-                    }
-                    Schreibe(z + ".png", c, w, h, false);
-                    Schreibe(z + "_maske.png", m, dw, dh, true);
+                        for (int x = 0; x < G; x++)
+                        {
+                            int k = y * G + x;
+                            float u = (x + .5f) / G, v = (y + .5f) / G, q = dreck.Bei(u, v), ao = fugen.Bei(u, v);
+                            float d = sauber ? 0 : Mathf.Clamp01((q + voll * 1.15f - 1) * 2.4f) * .94f;
+                            // In Fugen und um Nieten bleibt Staub zuerst hängen, dazu ein dünner Film überall
+                            if (!sauber) d = Mathf.Max(d, Mathf.Clamp01((1 - ao) * 1.3f) * voll * .7f);
+                            float film = Mathf.Max(d, voll * .10f);
+                            c[k] = Color.Lerp(rein[k], ton * (.82f + .3f * q), film);
+                            m[k] = new Color32((byte)(255 * Mathf.Clamp01(1 - d * 1.3f) * (1 - .35f * voll)), (byte)(255 * ao), (byte)(sauber ? 255 : 255 * d),
+                                (byte)(255 * Mathf.Lerp(.80f - .15f * voll, rau, Mathf.Clamp01(d * 1.15f))));
+                        }
+                    });
+                    if (!sauber) Schreibe(zf, c, G, G, false);
+                    Schreibe(zm, m, G, G, true);
                 }
-                float klar = 1 - .55f * voll;
-                Stoffe.Lit(i == 0 ? "lack" : "lack" + i, new Stoffe.Satz { farbe = Stoffe.Tex(z + ".png", klemmen: true), maske = Stoffe.Tex(z + "_maske.png",
-                    linear: true, klemmen: true) }, 1, Color.white, 0, 1, 1, x => { x.SetFloat("_MetallicRemapMax", 0); x.SetFloat("_CoatMask", klar); });
+                var maske = Stoffe.Tex(zm, linear: true, klemmen: true);
+                var satz = new Stoffe.Satz { farbe = i == 0 ? Bild("lack", max: 4096) : Stoffe.Tex(zf, klemmen: true), normal = blech, maske = maske };
+                Stoffe.Lit(i == 0 ? "lack" : "lack" + i, satz, 1, Color.white, 0, 1, 1, x =>
+                {
+                    x.SetFloat("_MetallicRemapMin", 0);
+                    x.SetFloat("_MetallicRemapMax", 0);
+                    x.SetFloat("_CoatMask", 1);
+                    x.SetTexture("_CoatMaskMap", maske);
+                    // Feinstruktur, im Lackbogen rund 20 cm je Kachel: sauber Orangenhaut, sonst Staubkorn (nur wo Schmutz liegt)
+                    x.SetTexture("_DetailMap", i == 0 ? haut : staub);
+                    x.SetTextureScale("_DetailMap", Vector2.one * 21);
+                    x.SetFloat("_DetailNormalScale", i == 0 ? .05f : .7f);
+                    x.SetFloat("_DetailAlbedoScale", i == 0 ? 0 : .6f);
+                    x.SetFloat("_DetailSmoothnessScale", i == 0 ? 0 : .3f);
+                });
             }
+        }
+
+        // ---------- Gerechnete Bilder ----------
+        /// Kachelbares Rauschen 0..1: n Zellen je Kachel, jede Lage doppelt so fein und halb so stark
+        static System.Func<int, int, float> Korn(int g, int n, int lagen)
+        {
+            float Wert(int x, int y, int k) { uint h = (uint)(x * 374761393 + y * 668265263 + k * 974711); h = (h ^ h >> 13) * 1274126177; return ((h ^ h >> 16) & 0xffff) / 65535f; }
+            return (px, py) =>
+            {
+                float s = 0, summe = 0, a = 1;
+                for (int k = 0, z = n; k < lagen && z <= g / 2; k++, z *= 2, a *= .5f)
+                {
+                    float x = (float)px / g * z, y = (float)py / g * z;
+                    int i = (int)x, j = (int)y, i1 = (i + 1) % z, j1 = (j + 1) % z;
+                    x = Mathf.SmoothStep(0, 1, x - i);
+                    y = Mathf.SmoothStep(0, 1, y - j);
+                    s += a * Mathf.Lerp(Mathf.Lerp(Wert(i, j, k), Wert(i1, j, k), x), Mathf.Lerp(Wert(i, j1, k), Wert(i1, j1, k), x), y);
+                    summe += a;
+                }
+                return s / summe;
+            };
+        }
+        static Vector3 Neigung(System.Func<int, int, float> h, int g, int x, int y, float stark) => new Vector3((h((x + g - 1) % g, y) - h((x + 1) % g, y)) * stark,
+            (h(x, (y + g - 1) % g) - h(x, (y + 1) % g)) * stark, 1).normalized;
+        static Texture2D Normale(string n, int g, float stark, System.Func<int, int, float> h) => Erzeugt(n, g, true, true, (x, y) => { var v = Neigung(h, g, x, y, stark);
+            return new Color(v.x * .5f + .5f, v.y * .5f + .5f, v.z * .5f + .5f); });
+        /// HDRP-Feinbild: R Helligkeit, G Normale y, B Glätte, A Normale x; .5 = ändert nichts
+        static Texture2D Fein(string n, System.Func<int, int, float> h, float farbe) => Erzeugt(n, 256, false, true, (x, y) => { var v = Neigung(h, 256, x, y, 2.5f); float f = .5f
+            + (h(x, y) - .5f) * farbe; return new Color(f, v.y * .5f + .5f, f, v.x * .5f + .5f); });
+        static Texture2D Erzeugt(string n, int g, bool normal, bool linear, System.Func<int, int, Color> bild)
+        {
+            string z = $"{Stoffe.Aus}/Texturen/auto_{n}_{STAND}.png";
+            if (!File.Exists(z))
+            {
+                var c = new Color32[g * g];
+                for (int y = 0; y < g; y++) for (int x = 0; x < g; x++) c[y * g + x] = bild(x, y);
+                Schreibe(z, c, g, g, linear);
+            }
+            return Stoffe.Tex(z, normal: normal, linear: linear);
         }
         static void Schreibe(string p, Color32[] c, int w, int h, bool linear)
         {

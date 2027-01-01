@@ -177,7 +177,10 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - Strecken, Fahrwerk, Motorklang, Kurvenzeichen: eigener Code, MIT
 ## Unity-Fassung Rallye (`unity/GameCreationHub/Assets/Spiele/rallye/`)
 
-- `Modelle/rallyeauto.glb`: Karosserie aus „Peugeot 205 GTi 1.6 (1984)“ – Nozich – CC0 – https://sketchfab.com/3d-models/54788c2293df4f6ba5f51c17336c893d (Markenzeichen, Grill, Räder und Innenraum entfernt, verbreitert, umgebaut); Cockpit, Käfig, Räder, Flügel, Fahrer: eigener Code `unity/werkzeuge/rallye/rallye-auto.py`, CC0
+- `Modelle/rallyeauto.glb`:
+  - Karosserie: „FREE Lancia Delta HF Integrale evo 2“ – TARANTULA – CC-BY 4.0 – https://sketchfab.com/3d-models/free-lancia-delta-hf-integrale-evo-2-85614131e0dc4613a948472aaa935fc7 (geändert: Marken, Innenausbau und Räder entfernt, verbreitert, Rallye-Anbauten, neue UV und Lackierung)
+  - Handschuhe: „Motorcycle Glove“ – yanix (https://sketchfab.com/yanix) – CC-BY 4.0 – https://sketchfab.com/3d-models/none-f986cc313fb04e5ca60b180d3ac44859 (geändert: um den Lenkradkranz gebogen, neue Polster, Nähte und Stulpe, umgefärbt)
+  - Anbauteile, Räder, Cockpit, Käfig, Fahrer: eigener Code `unity/werkzeuge/rallye/`, CC0
 - `CC0/himmel/morgen.hdr` – Poly Haven `qwantani_morning_puresky` von Jarod Guest – CC0 – https://polyhaven.com/a/qwantani_morning_puresky (Sonne gekappt)
 - `CC0/himmel/mittag.hdr` – Poly Haven `kloofendal_48d_partly_cloudy_puresky` von Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky (Sonne gekappt)
 - `CC0/himmel/klar.hdr` – Poly Haven `syferfontein_18d_clear_puresky` von Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/syferfontein_18d_clear_puresky (Sonne gekappt)
