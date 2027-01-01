@@ -11,6 +11,8 @@ namespace Kampf
         public static void Zeichne(HudDaten d)
         {
             float mx = B / 2, my = H / 2;
+            // Nach einem Tod wird der Rand dunkel. Unter dem Rot, denn das warnt vor dem eigenen Tod
+            if (d.schatten > 0) Form("rand", new Rect(0, 0, B, H), Color.black.Mit(.92f * Mathf.Clamp01(d.schatten)));
             float not = Mathf.Clamp01((.38f - d.leben01) / .38f);
             if (not > 0) Form("rand", new Rect(0, 0, B, H), new Color(.55f, .03f, .02f, .85f * not));
             // Dunkler Verlauf oben, sonst gehen Kompass und Ziele im hellen Himmel unter
@@ -43,7 +45,7 @@ namespace Kampf
                 }
                 Flaeche(new Rect(mx - 1.5f, my - 1.5f, 3, 3), Papier.Mit(.8f * a));
             }
-            if (d.trefferDa <= 0) return;
+            if (d.trefferDa <= 0 || d.stumm) return;
             var c = d.trefferArt switch { 2 => Rot, 1 => Signal, _ => Papier };
             float t = Mathf.Clamp01(d.trefferDa * 2), weg = 13 + (d.trefferArt > 0 ? 3 : 0) + (1 - t) * 3;
             foreach (int g in ECKEN)
@@ -171,9 +173,25 @@ namespace Kampf
                 Balken(new Rect(mx - 130, H * .62f + 22, 260, 6), d.balken, Signal);
             }
             else if (!string.IsNullOrEmpty(d.benutzen)) Taste(mx, H * .62f, "E", d.benutzen);
-            else if (d.hinweisDa > 0) Tipp(mx, H * .70f, d.hinweis, d.hinweisDa);
+            else if (d.hinweisDa > 0 && !Ruht(d)) Tipp(mx, H * .70f, d.hinweis, d.hinweisDa);
+            if (Ruht(d)) Nachruf(mx, d);
             Untertitel(mx, H - 178, d.funkWer, d.funkText, d.funkDa);
-            if (d.rufDa > 0) Text(mx, H - 104, d.ruf, 20, Papier.Mit(.85f * d.rufDa), Schnitt.Normal, Rand.Mitte, true);
+            if (d.rufDa > 0 && !string.IsNullOrEmpty(d.ruf))
+            {
+                if (d.stumm) { float b = Breite(d.ruf, 20, Schnitt.Normal); Flaeche(new Rect(mx - b / 2 - 14, H - 121, b + 28, 34), Nacht.Mit(.5f * d.rufDa)); }
+                Text(mx, H - 104, d.ruf, 20, Papier.Mit(.85f * d.rufDa), Schnitt.Normal, Rand.Mitte, true);
+            }
+        }
+        static bool Ruht(HudDaten d) => d.nachrufDa > 0 && !string.IsNullOrEmpty(d.nachrufName);
+        /// Wer hier liegt: zwei ruhige Zeilen zwischen Taste/Balken und Untertitel. Ein dreizeiliger Funkspruch schiebt sie nach oben
+        static void Nachruf(float mx, HudDaten d)
+        {
+            float a = Mathf.Clamp01(d.nachrufDa), y = H * .73f + 16;
+            if (d.funkDa > 0 && !string.IsNullOrEmpty(d.funkText)) y = Mathf.Min(y, H - 178 - Funkhoehe(d.funkText, out _) - 10 - 36);
+            float b = Mathf.Max(Breite(d.nachrufName, 24, Schnitt.Halbfett), Breite(d.nachrufText, 20, Schnitt.Normal));
+            Flaeche(new Rect(mx - b / 2 - 22, y - 54, b + 44, 76), Nacht.Mit(.45f * a)); // über Ärmel und hellem Boden sonst nicht zu lesen
+            Text(mx, y - 31, d.nachrufName, 24, Papier.Mit(a), Schnitt.Halbfett, Rand.Mitte, true);
+            Text(mx, y, d.nachrufText, 20, Papier.Mit(.85f * a), Schnitt.Normal, Rand.Mitte, true);
         }
         static void Taste(float mx, float y, string taste, string text)
         {
@@ -188,13 +206,21 @@ namespace Kampf
             Flaeche(new Rect(mx - b / 2 - 18, y - 21, b + 36, 42), Nacht.Mit(.72f * a));
             Text(mx, y, text, 21, Papier.Mit(a), Schnitt.Halbfett, Rand.Mitte);
         }
+        const float FUNK = 25;
+        /// Höhe des Textes im Untertitel, b = seine Breite
+        static float Funkhoehe(string text, out float b)
+        {
+            const float MAX = 860;
+            float ganz = Breite(text, FUNK);
+            b = Mathf.Min(MAX, ganz + 6);
+            return b < MAX ? 34 : 34 * Mathf.Ceil(ganz / (MAX * .94f));
+        }
         /// Funkspruch als Untertitel: Name in der Akzentfarbe, Text auf dunklem Grund, höchstens drei Zeilen
         static void Untertitel(float mx, float unten, string wer, string text, float a)
         {
             if (a <= 0 || string.IsNullOrEmpty(text)) return;
-            const float G = 25, MAX = 860;
-            float name = Breite(wer, G, Schnitt.Halbfett) + 18, b = Mathf.Min(MAX, Breite(text, G) + 6);
-            float h = b < MAX ? 34 : 34 * Mathf.Ceil(Breite(text, G) / (MAX * .94f));
+            const float G = FUNK;
+            float name = Breite(wer, G, Schnitt.Halbfett) + 18, h = Funkhoehe(text, out float b);
             float x = mx - (name + b) / 2;
             Flaeche(new Rect(x - 20, unten - h - 10, name + b + 40, h + 20), Nacht.Mit(.66f * a));
             Text(x, unten - h + 17, wer, G, Signal.Mit(a), Schnitt.Halbfett);

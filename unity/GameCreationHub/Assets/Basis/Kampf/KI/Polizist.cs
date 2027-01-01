@@ -12,6 +12,18 @@ namespace Kampf
         CapsuleCollider kapsel;
         public override bool Lebt => hirn != null && hirn.lebt;
         public float TotSeit { get; private set; } = -1;
+        public bool Ergeben => hirn != null && hirn.Ergeben;
+        public override bool Kaempft => Lebt && !Ergeben;
+        /// Hat aufgegeben, bleibt auch nach dem Tod wahr (in Lage.Getoetet ist Ergeben schon false)
+        public bool HatteAufgegeben => hirn != null && hirn.hatAufgegeben;
+        /// Spielzeit, zu der er die Waffe fallen ließ, −1 = nie
+        public float ErgebenSeit { get; private set; } = -1;
+        /// Nur mit Menschen: tödlich getroffen, lebt aber noch ein paar Sekunden. Wer es beendet, setzt RingtBis = 0 und ruft koerper.Still()
+        [System.NonSerialized] public float RingtBis;
+        public bool Ringt => RingtBis > Time.time;
+        const float RINGT_ANTEIL = .45f;
+        /// Nur mit Menschen (KampfDaten.Menschen), sonst null. Vergibt Gewissen
+        [System.NonSerialized] public Person person;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Anmelden() => Stelle = Aufstellen;
@@ -83,6 +95,12 @@ namespace Kampf
             TotSeit = Time.time;
             kapsel.enabled = false;
             koerper.Stirb(wirklich);
+            if (KampfDaten.Menschen != null && !t.explosion && t.zone != Zone.Kopf && !HatteAufgegeben && Random.value < RINGT_ANTEIL)
+            {
+                float sekunden = Random.Range(14f, 32f);
+                RingtBis = Time.time + sekunden;
+                koerper.Ringe(sekunden);
+            }
             Lage.Toetet(this, wirklich);
             return n;
         }
@@ -90,6 +108,9 @@ namespace Kampf
         public override void Alarm(Vector3 ort) => hirn?.Alarmiere(ort, -1);
         /// Zieht sich dorthin zurück und feuert nur noch blind (Kommandanten); null = kämpft wieder
         public void Flieh(Vector3? ort) { if (hirn != null) hirn.flieht = ort; }
+
+        /// Von Regie, sobald der Kopf aufgibt
+        public void Ergib() { ErgebenSeit = Time.time; koerper.Ergib(); }
 
         /// Je Bild von Regie: anteil = wie weit zwischen den letzten beiden Schritten
         public void Zeige(float anteil)

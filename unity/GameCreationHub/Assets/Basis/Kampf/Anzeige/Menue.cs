@@ -30,13 +30,14 @@ namespace Kampf
         public Action WaffenGeaendert;
 
         Seite zurueck;
+        float vorher;
         string waffe;
         const float LINKS = 640, X = 64;
         Kampagne K => stand.kampagne;
 
         public void Oeffne(Seite s)
         {
-            if (s is Seite.Schrank or Seite.Einstellungen) zurueck = seite;
+            if (s is Seite.Schrank or Seite.Einstellungen) { zurueck = seite; vorher = seit; }
             seite = s;
             seit = 0;
             if (s == Seite.Schrank) waffe = ausruestung.dabei.FirstOrDefault(w => !Ausruestung.Wurf(w)) ?? ausruestung.schrank[0];
@@ -48,7 +49,8 @@ namespace Kampf
             if (seite is Seite.Schrank or Seite.Einstellungen) { Einstellungen.Sichere(); Oeffne2(zurueck); }
             else if (seite == Seite.Pause) Weiter?.Invoke();
         }
-        void Oeffne2(Seite s) { seite = s; seit = 1; Bedienung.Leere(); }
+        // Die Namen der Toten laufen nach dem Waffenschrank dort weiter, wo sie waren
+        void Oeffne2(Seite s) { seite = s; seit = s == Seite.Ergebnis && ergebnis?.tote != null ? vorher : 1; Bedienung.Leere(); }
 
         public void Zeichne()
         {
@@ -105,7 +107,10 @@ namespace Kampf
         {
             Feld(LINKS);
             Text(X - 3, 104, K.titel, 68, Papier, Schnitt.Fett);
-            Text(X, 160, $"{stand.Sterne} von {K.missionen.Length * 3} Sternen", 21, Papier.Mit(.7f));
+            var tote = KampfDaten.Menschen != null ? stand.stand.tote : null;
+            string dazu = tote is { Count: > 0 } ? tote.Count == 1 ? " · 1 Toter" : $" · {Ergebnis.Tausend(tote.Count)} Tote" : "";
+            Text(X, 160, $"{stand.Sterne} von {K.missionen.Length * 3} Sternen{dazu}", 21, Papier.Mit(.7f));
+            if (tote is { Count: > 0 }) Erinnerung(tote);
             float y = 214;
             for (int i = 0; i < K.missionen.Length; i++, y += 88) Missionszeile(i, y);
             y = H - 236;
@@ -114,6 +119,16 @@ namespace Kampf
             if (Zeile(y + 116, LINKS, "Beenden")) Beenden?.Invoke();
             Besprechung(K.missionen[mission]);
         }
+        /// Oben rechts über dem Bild taucht alle paar Sekunden ein Name auf und verschwindet wieder
+        void Erinnerung(List<Toter> tote)
+        {
+            const float TAKT = 5;
+            float t = seit % TAKT, da = Mathf.Clamp01(Mathf.Min((t - .3f) / 1.3f, (TAKT - .3f - t) / 1.3f));
+            var wer = tote[(anfang + (int)(seit / TAKT)) % tote.Count];
+            Text(B - X, 76, wer.name + ", " + wer.alter, 24, Papier.Mit(.6f * da * da * (3 - 2 * da)), Schnitt.Normal, Rand.Rechts, true);
+        }
+        /// Jedes Mal beginnt die Reihe bei jemand anderem
+        readonly int anfang = new System.Random().Next(10000);
         void Missionszeile(int i, float y)
         {
             var m = K.missionen[i];
@@ -325,6 +340,7 @@ namespace Kampf
         void Abschluss()
         {
             var e = ergebnis;
+            if (e.tote != null) { Nachruf(e); return; }
             const float BREIT = 800;
             Flaeche(new Rect(0, 0, B, H), Color.black.Mit(.3f * Mathf.Clamp01(seit * 2)));
             Feld(BREIT);
@@ -362,14 +378,100 @@ namespace Kampf
                 Text(X, y, "Neu im Waffenschrank", 22, Papier, Schnitt.Halbfett);
                 Text(BREIT - X, y, string.Join(", ", e.neu.Select(Nenne)), 22, Signal, Schnitt.Halbfett, Rand.Rechts);
             }
+            Abschlussknoepfe(e, BREIT);
+        }
+        void Abschlussknoepfe(Ergebnis e, float breit)
+        {
             int naechste = mission + 1;
             bool vor = e.geschafft && naechste < K.missionen.Length && stand.Spielbar(naechste);
-            y = H - 292;
-            if (e.hatCheckpoint) { if (Zeile(y, BREIT, "Ab Zwischenstand weiter", true)) { Starten?.Invoke(mission, true); return; } }
-            else if (vor && Zeile(y, BREIT, "Nächste Mission: " + K.missionen[naechste].name, true)) { mission = naechste; ZurWahl?.Invoke(); return; }
-            if (Zeile(y + 58, BREIT, e.geschafft ? "Noch einmal" : "Neu beginnen")) { Starten?.Invoke(mission, false); return; }
-            if (Zeile(y + 116, BREIT, "Waffenschrank")) { Oeffne(Seite.Schrank); return; }
-            if (Zeile(y + 174, BREIT, "Zur Missionswahl")) ZurWahl?.Invoke();
+            float y = H - 292;
+            if (e.hatCheckpoint) { if (Zeile(y, breit, "Ab Zwischenstand weiter", true)) { Starten?.Invoke(mission, true); return; } }
+            else if (vor && Zeile(y, breit, "Nächste Mission: " + K.missionen[naechste].name, true)) { mission = naechste; ZurWahl?.Invoke(); return; }
+            if (Zeile(y + 58, breit, e.geschafft ? "Noch einmal" : "Neu beginnen")) { Starten?.Invoke(mission, false); return; }
+            if (Zeile(y + 116, breit, "Waffenschrank")) { Oeffne(Seite.Schrank); return; }
+            if (Zeile(y + 174, breit, "Zur Missionswahl")) ZurWahl?.Invoke();
+        }
+
+        // ---------- Ergebnis mit Menschen: Namen statt Punkte ----------
+        void Nachruf(Ergebnis e)
+        {
+            // Nach dem letzten Einsatz stehen hier alle, die in der Kampagne gestorben sind
+            bool alle = e.geschafft && e.mission == K.missionen[^1].id;
+            int verschont = alle ? stand.stand.verschont : e.verschont, gerettet = alle ? stand.stand.gerettet : e.gerettet;
+            Flaeche(new Rect(0, 0, B, H), Color.black.Mit(.985f * Mathf.Clamp01(seit * 1.2f)));
+            Flaeche(new Rect(0, 0, LINKS, H), new Color(.017f, .017f, .016f, .96f));
+            const float BREIT = LINKS - 2 * X;
+            float y = 104;
+            Text(X - 3, y, !e.geschafft && e.grund == "tod" ? "Gefallen" : "Vorbei", 58, Papier, Schnitt.Fett);
+            y += 48;
+            if (!string.IsNullOrEmpty(e.text)) y += Absatz(X, y, BREIT, e.text, 23, Papier.Mit(.85f));
+            y += 44;
+            string quote = e.zeilen.Find(z => z.name == "Trefferquote").wert;
+            Text(X, y, $"Zeit {Uhrzeit(e.zeit)}" + (quote == null ? "" : $"   Trefferquote {quote}"), 19, Papier.Mit(.6f));
+            y += 34;
+            if (verschont > 0 || gerettet > 0) y += 14;
+            if (verschont > 0) { Text(X, y, Anzahl(verschont) + " hast du laufen lassen.", 22, Papier.Mit(.9f)); y += 34; }
+            if (gerettet > 0) { Text(X, y, Anzahl(gerettet) + " hast du verbunden.", 22, Papier.Mit(.9f)); y += 34; }
+            if (e.neu.Count > 0)
+            {
+                Text(X, y + 24, "Neu im Waffenschrank", 19, Papier.Mit(.6f));
+                Absatz(X, y + 40, BREIT, string.Join(", ", e.neu.Select(Nenne)), 21, Papier.Mit(.85f));
+            }
+            Namen(alle ? stand.stand.tote : e.tote, alle);
+            // Zuletzt: Ein Knopf kann die Seite wechseln
+            Abschlussknoepfe(e, LINKS);
+        }
+        static readonly string[] ZAHLEN = { "", "Einen Menschen", "Zwei", "Drei", "Vier", "Fünf", "Sechs", "Sieben", "Acht", "Neun", "Zehn", "Elf", "Zwölf" };
+        static string Anzahl(int n) => n < ZAHLEN.Length ? ZAHLEN[n] : n.ToString();
+
+        // Oberkante jedes Namens in der Liste (am Ende die Gesamthöhe), nur neu gemessen, wenn sich Liste, Breite oder Stil ändern
+        float[] kanten;
+        (List<Toter> liste, int anzahl, float breit, float mass, string stil) gemessen;
+        void Miss(List<Toter> tote, float breit)
+        {
+            var jetzt = (tote, tote.Count, breit, S, global::Stil.Schalter.Aktuell);
+            if (kanten != null && gemessen.Equals(jetzt)) return;
+            gemessen = jetzt;
+            kanten = new float[tote.Count + 1];
+            for (int i = 0; i < tote.Count; i++) kanten[i + 1] = kanten[i] + 36 + Hoehe(tote[i].satz, breit, 20) + 24;
+        }
+        /// Die Namen erscheinen einer nach dem anderen. Was nicht auf die Seite passt, kommt langsam von unten nach
+        void Namen(List<Toter> tote, bool alle)
+        {
+            const float ANFANG = .9f, TAKT = .55f, OBEN = 146, SAUM = 70, TEMPO = 70, LAENGSTENS = 100;
+            float x = LINKS + 84, breit = Mathf.Min(760, B - x - X), unten = H - 30;
+            float kopf = Mathf.Clamp01((seit - .3f) * 1.5f);
+            Text(x, 104, "Getötet", 27, Papier.Mit(kopf), Schnitt.Halbfett);
+            if (tote.Count == 0) { Text(x, OBEN + 34, "Niemand.", 24, Papier.Mit(.85f * Mathf.Clamp01((seit - ANFANG) * 1.5f))); return; }
+            Text(x + Breite("Getötet", 27, Schnitt.Halbfett) + 14, 106, Ergebnis.Tausend(tote.Count) + (alle ? " in allen Einsätzen" : ""), 20, Papier.Mit(.6f * kopf));
+            Miss(tote, breit);
+            float platz = unten - SAUM - OBEN - 14, weg = Mathf.Max(0, kanten[^1] - 24 - platz);
+            int zuerst = Array.FindLastIndex(kanten, k => k < platz) + 1;
+            float rollt = weg > 0 ? Fahrt(seit - ANFANG - zuerst * TAKT - 1.2f, weg, Mathf.Max(TEMPO, weg / LAENGSTENS)) : 0;
+            for (int i = 0; i < tote.Count; i++)
+            {
+                float y = OBEN + 14 + kanten[i] - rollt, da = i < zuerst ? Mathf.Clamp01((seit - ANFANG - i * TAKT) * 1.4f) : 1;
+                if (da <= 0 || y > unten || y + kanten[i + 1] - kanten[i] < OBEN) continue;
+                // Jede Zeile wird zu den Rändern hin für sich dunkler: weich in jedem Stil, und nichts ragt in die Überschrift
+                float Rande(float m) => da * Mathf.Clamp01((m - OBEN) / (rollt > 0 ? Mathf.Min(SAUM, 1 + rollt) : 1)) * Mathf.Clamp01((unten - m) / SAUM);
+                var t = tote[i];
+                string name = t.name + ", " + t.alter;
+                float a = Rande(y + 14), h = kanten[i + 1] - kanten[i] - 60;
+                Text(x, y + 14, name, 24, Papier.Mit(a), Schnitt.Halbfett);
+                string zusatz = t.ergeben ? "hatte die Hände oben" : t.wehrlos ? "lag schon am Boden" : null;
+                if (zusatz != null) Text(x + Breite(name, 24, Schnitt.Halbfett) + 18, y + 15, zusatz, 18, BLUT.Mit(a));
+                Absatz(x, y + 32, breit, t.satz, 20, Papier.Mit(.62f * Rande(y + 32 + h / 2)));
+            }
+        }
+        static readonly Color BLUT = new(.74f, .33f, .28f);
+        /// Strecke nach t Sekunden: sanft anfahren, gleichmäßig weiter, am Ende sanft anhalten
+        static float Fahrt(float t, float weg, float tempo)
+        {
+            float r = Mathf.Min(1.5f, Mathf.Sqrt(1.5f * weg / tempo)), spitze = tempo * r / 1.5f, dauer = weg / spitze + r;
+            if (t <= 0) return 0;
+            if (t >= dauer) return weg;
+            if (t < r) return spitze * t * t / (2 * r);
+            return t > dauer - r ? weg - spitze * (dauer - t) * (dauer - t) / (2 * r) : spitze * (t - r / 2);
         }
         string Nenne(string schluessel)
         {

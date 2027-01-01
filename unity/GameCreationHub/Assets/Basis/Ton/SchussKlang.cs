@@ -186,6 +186,201 @@ namespace Basis.Ton
             }
         }
 
+        // ---------- Harter Schuss (WaffenKlang.hart): Knall, Straße und Raum getrennt, damit drinnen und draußen verschieden klingen ----------
+        /// Trockener Kern: Kopfwelle, Druckwelle, Gas, kurzer Körper. Der tiefe Stoß kommt erst nach der Verzerrung dazu, sonst frisst er den Knall
+        float[] Kern(in Art a, float v)
+        {
+            var q = new float[(int)((.05f + a.koerper * 4) * RATE)];
+            float lp1 = 0, lp2 = 0, b1 = 0, b2 = 0, d1 = 0, d2 = 0, hp = 0, ph = 0, m1 = 0, m2 = 0, brodel = 1, brodelZiel = 1, T = a.druck * v;
+            float f1 = 2 * S(3.1416 * a.mitte * v / RATE), f2 = 2 * S(3.1416 * a.mitte * 2.7f * v / RATE), mc = 2 * .9955f * (float)Math.Cos(6.2832f * a.blechHz * v / RATE);
+            for (int i = 0; i < q.Length; i++)
+            {
+                float t = i / (float)RATE, w = W();
+                if (i % 96 == 0) brodelZiel = U(.45f, 1.5f);
+                brodel += (brodelZiel - brodel) * .03f;
+                float grenze = Tief(a.knall * 1.3f * E(-t / .007f) + 1000 * E(-t / (a.koerper * 1.4f)) + 140);
+                lp1 += (w - lp1) * grenze;
+                lp2 += (lp1 - lp2) * grenze;
+                float h1 = w - b1 - b2 * .9f;
+                b2 += f1 * h1;
+                b1 += f1 * b2;
+                float h2 = w - d1 - d2 * 1.1f;
+                d2 += f2 * h2;
+                d1 += f2 * d2;
+                hp += (w - hp) * .35f;
+                float x = (1 - t / T) * E(-1.1f * t / T) * Math.Min(1, t * 32000) * 2.4f;
+                x += (w - hp) * (2.3f * E(-t / .0013f) + .13f * brodel * E(-t / (a.koerper * .25f))) + lp2 * 2.9f * brodel * E(-t / (.005f + a.koerper * .20f));
+                x += (b2 * 1.25f + d2 * .8f * E(-t / (a.koerper * .4f))) * brodel * E(-t / (a.koerper * .62f));
+                if (a.peitsche > 0) x += a.peitsche * (t < .0002f ? 1.6f : t < .0004f ? -1.6f : 0);
+                x = (float)Math.Tanh(x * 1.8f);
+                ph += 6.2832f * a.bass * v * (.72f + 1.2f * E(-t / .014f)) / RATE;
+                x = x * .86f + S(ph) * a.bassStark * .52f * E(-t / (.018f + a.koerper * .5f)) * Math.Min(1, t * 900);
+                if (a.blech > 0)
+                {
+                    float e = 0;
+                    if (t >= a.blech1 && t < a.blech1 + .0035f) e += w * (1 - (t - a.blech1) / .0035f);
+                    if (t >= a.blech2 && t < a.blech2 + .0035f) e += w * .75f * (1 - (t - a.blech2) / .0035f);
+                    float y = e * .16f + mc * m1 - .9955f * .9955f * m2;
+                    m2 = m1;
+                    m1 = y;
+                    x += (y * .12f + e * .32f) * a.blech * .28f;
+                }
+                q[i] = x * Math.Min(1, (q.Length - i) / (.03f * RATE));
+            }
+            return q;
+        }
+
+        /// Eigener Schuss ohne Umgebung: kurz, hart, mit Druck. Draußen kommt Nachhall dazu, drinnen spielt Innen
+        public float[] Hart(string art)
+        {
+            var q = Kern(A(art), U(.95f, 1.05f));
+            Neu(q.Length / (float)RATE + .02f);
+            float bl = 0, br = 0, c = Tief(1900);
+            int boden = (int)(U(.0078f, .0090f) * RATE); // der Boden wirft den Knall dumpfer zurück
+            for (int i = 0; i < n; i++)
+            {
+                float x = i < q.Length ? q[i] : 0;
+                bl += ((i >= boden && i - boden < q.Length ? q[i - boden] : 0) - bl) * c;
+                br += ((i >= boden + 14 && i - boden - 14 < q.Length ? q[i - boden - 14] : 0) - br) * c;
+                l[i] = x + bl * .26f;
+                r[i] = x + br * .26f;
+            }
+            Ohne(l, 32);
+            Ohne(r, 32);
+            return Fertig(Lautheit.SCHUSS + 1, .012f, .94f);
+        }
+
+        /// Langer Nachhall zwischen den Häusern, ohne den Knall selbst: dichter Hall, dann einzelne Rückwürfe aus Querstraßen
+        public float[] Nachhall(string art)
+        {
+            var a = A(art);
+            var q = Kern(a, U(.95f, 1.05f));
+            float sek = 2.3f + a.fahne * .8f;
+            Neu(sek);
+            Hall(q, sek, .8f, .8f);
+            // Querstraßen und Hausecken weiter weg: weich, dumpf, immer seltener
+            int m = Math.Min(q.Length, (int)(.09f * RATE));
+            var f = new float[m];
+            float lp = 0, lp2 = 0, c = Tief(900);
+            for (int i = 0; i < m; i++)
+            {
+                lp += (q[i] * Math.Min(1, (m - i) / 900f) - lp) * c;
+                lp2 += (lp - lp2) * c;
+                f[i] = lp2;
+            }
+            Ohne(f, 140);
+            Ohne(f, 140);
+            for (float t = U(.24f, .32f); t < sek * .7f; t += U(.15f, .30f))
+            {
+                float g = 1.15f * E(-3.6f * t / sek), seite = U(.25f, .8f);
+                for (int k = 0; k < 9; k++)
+                {
+                    int o = (int)((t + k * U(.002f, .006f)) * RATE);
+                    float p = g * U(.35f, 1) * (z.Next(2) == 0 ? 1 : -1) * (1 - k * .09f);
+                    for (int i = 0; i < m && o + i + 20 < n; i++)
+                    {
+                        l[o + i] += f[i] * p * seite;
+                        r[o + i + 20] += f[i] * p * (1 - seite);
+                    }
+                }
+            }
+            return Fertig(-16, .8f, .8f);
+        }
+
+        /// Eigener Schuss in einem kleinen Raum mit harten Wänden: Rückwürfe ab 3 ms, nach einer halben Sekunde ist alles weg.
+        /// Der Druck steht kurz im Zimmer. Fertig gemischt, sonst übersteuern Knall und Wände zusammen
+        public float[] Innen(string art)
+        {
+            var a = A(art);
+            var q = Kern(a, U(.95f, 1.05f));
+            const float sek = .46f;
+            Neu(sek + .12f);
+            int m = Math.Min(q.Length, (int)(.06f * RATE));
+            float[] grenzen = { 7000, 3600, 1700 };
+            var farbe = new float[3][];
+            for (int k = 0; k < 3; k++)
+            {
+                var f = farbe[k] = new float[m];
+                float lp = 0, c = Tief(grenzen[k]);
+                for (int i = 0; i < m; i++) f[i] = lp += (q[i] * Math.Min(1, (m - i) / 700f) - lp) * c;
+                Ohne(f, 120);
+                Ohne(f, 90);
+            }
+            void Wand(float[] ziel, float t, float g)
+            {
+                var f = farbe[t < .04f ? 0 : t < .14f ? 1 : 2];
+                for (int i = 0, o = (int)(t * RATE); i < m && o + i < n; i++) ziel[o + i] += f[i] * g;
+            }
+            for (int i = 0; i < q.Length && i < n; i++) l[i] = r[i] = q[i];
+            for (int k = 0; k < 6; k++) // sechs Flächen: Wände, Decke, Boden
+            {
+                float t = .0032f + k * .0026f + U(0, .0012f), g = .62f * E(-k * .22f);
+                Wand(l, t, g * (k % 2 == 0 ? 1 : .55f));
+                Wand(r, t + .0004f, g * (k % 2 == 0 ? .55f : 1));
+            }
+            for (float t = .014f; t < sek; t += U(.0004f, .0016f) * (1 + t * 2))
+            {
+                float g = .30f * E(-6.9f * t / sek) * U(.5f, 1.2f);
+                Wand(l, t, z.Next(2) == 0 ? g : -g);
+                Wand(r, t + U(0, .0012f), z.Next(2) == 0 ? g : -g);
+            }
+            // Druck im Raum: zwei tiefe Eigentöne des Zimmers, schnell gedämpft
+            float p1 = 0, p2 = 0, h1 = U(52, 60), h2 = U(83, 96);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)RATE, an = Math.Min(1, t * 120) * a.bassStark * .34f;
+                p1 += 6.2832f * h1 / RATE;
+                p2 += 6.2832f * h2 / RATE;
+                l[i] += (S(p1) * E(-t / .085f) + S(p2) * .6f * E(-t / .06f)) * an;
+                r[i] += (S(p1) * E(-t / .085f) + S(p2 + .7f) * .6f * E(-t / .06f) - .6f * S(.7) * E(-t / .004f)) * an;
+            }
+            Ohne(l, 32);
+            Ohne(r, 32);
+            return Fertig(Lautheit.SCHUSS + 1.5f, .08f, .94f);
+        }
+
+        /// Eine Kugel trifft einen Menschen, gehört aus der Nähe. Kein Trefferton aus einem Spiel: dumpf, kurz, schwer
+        public float[] Trifft(bool kopf)
+        {
+            Neu(.34f);
+            float p = U(.9f, 1.1f);
+            if (kopf)
+            {
+                Rausch(0, .009f, 2300 * p, 1.1f, 1.1f, .7f, .0003f);
+                Rausch(.001f, .045f, 780 * p, 1.5f, 1.1f, .6f, .0008f);
+                Ton(0, 205 * p, 92, .07f, .75f);
+                Rausch(.02f, .11f, 1500, .7f, .16f, .5f, .012f);
+            }
+            else
+            {
+                Rausch(0, .012f, 1300 * p, .9f, .7f, .7f, .0006f);
+                Rausch(0, .06f, 430 * p, 1, 1.2f, .6f, .001f);
+                Ton(0, 128 * p, 58, .10f, .95f);
+                Rausch(.018f, .13f, 950, .7f, .16f, .6f, .02f); // Stoff
+            }
+            Raum(.05f, .2f);
+            Ohne(l, 45);
+            Ohne(r, 45);
+            return Fertig(-17, .05f, .9f);
+        }
+
+        /// Leichtes Ohrenpfeifen, Schleife von 2 s: ganze Schwingungen, darum ohne Naht
+        public float[] Ohr()
+        {
+            Neu(2);
+            for (int i = 0; i < n; i++)
+            {
+                double t = i * 6.283185307179586 / RATE;
+                float a = .5f + .12f * (float)Math.Sin(t * 1.5);
+                l[i] = a * (float)(Math.Sin(t * 5230) + .35 * Math.Sin(t * 5233.5) + .22 * Math.Sin(t * 7411));
+                r[i] = a * (float)(Math.Sin(t * 5231.5 + 1) + .35 * Math.Sin(t * 5228) + .18 * Math.Sin(t * 7408.5));
+            }
+            var x = new float[n * 2];
+            for (int i = 0; i < n; i++) (x[i * 2], x[i * 2 + 1]) = (l[i], r[i]);
+            l = r = null;
+            return Lautheit.Bringe(x, 2, RATE, -22);
+        }
+
         /// Schuss aus der Ferne: Luft und Häuser haben die Höhen geschluckt, es bleibt ein trockener Schlag und viel Nachhall
         public float[] Fern(string art)
         {

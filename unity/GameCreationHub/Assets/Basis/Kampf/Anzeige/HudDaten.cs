@@ -41,5 +41,13 @@ namespace Kampf
         public string funkWer, funkText, ruf, bannerTitel, bannerText, hinweis, meldung, benutzen, balkenText;
         public float funkDa, rufDa, bannerDa, hinweisDa, meldungDa;
         public float balken = -1;
+        // ---------- Mit Menschen (Häuserkampf) ----------
+        /// Keine Trefferkreuze, kein Zähler der Abschüsse
+        public bool stumm;
+        /// 0…1 Bildrand wird dunkel, kurz nachdem der Spieler getötet hat
+        public float schatten;
+        /// Wer hier liegt: Name mit Alter, darunter ein Satz. Ruhig, ohne Kasten, nahe der unteren Mitte
+        public string nachrufName, nachrufText;
+        public float nachrufDa;
     }
 }

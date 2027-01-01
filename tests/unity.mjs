@@ -30,6 +30,23 @@ for (const datei of ['m2', 'm3', 'm4', 'm5', 'm6', 's1', 's2', 's3']) {
   check(innen.length > 0 && innen.every((q) => q.raeume.length >= 10 && q.treppe && q.moebel.length > 40 && q.waende.some((w) => w.oeffnungen.some((o) => o.art === 'haustuer'))), `${datei}: ${innen.length} Häuser von innen, ${innen.reduce((n, q) => n + q.moebel.length, 0)} Möbel`)
 }
 check(D['waffen.json'].length === 9 && D['waffen.json'].every((w) => w.Name && w.dmg > 0) && D['missionen.json'].length === 6, 'neun Waffen, sechs Missionen')
+// Menschen hinter den Uniformen: genug für eine Kampagne ohne Wiederholung, jeder Satz kurz und passend zu jedem Namen
+{
+  const m = D['menschen.json'], SOLL = { vornamen: 70, nachnamen: 90, saetze: 130, anrufe: 14, plausch: 24, trauer: 12, aufgeben: 12, flehen: 14, sterben: 20, danke: 6, vorwurf: 4 }, MAX = { saetze: 75, plausch: 60, trauer: 60, aufgeben: 60, flehen: 60, sterben: 30, danke: 40 }
+  const cs = readFileSync(new URL('../Basis/Kampf/Menschen.cs', DATEN), 'utf8'), fehler = []
+  for (const k of [...Object.keys(m), ...Object.values(m.feste).flatMap(Object.keys)]) if (!new RegExp(`\\b${k} = `).test(cs) && k !== 'alter') fehler.push(`Feld ${k} fehlt in Menschen.cs`)
+  for (const [k, n] of Object.entries(SOLL)) {
+    const l = m[k] ?? [], texte = l.map((x) => x.text ?? x)
+    if (l.length < n) fehler.push(`${k}: nur ${l.length} statt ${n}`)
+    if (new Set(texte.map((x) => x.toLowerCase())).size < l.length) fehler.push(`${k}: doppelt`)
+    fehler.push(...texte.filter((x) => !x.trim() || x !== x.trim() || x.length > (MAX[k] ?? 100)).map((x) => `${k}: leer oder zu lang „${x}“`))
+  }
+  fehler.push(...m.saetze.filter((x) => /(?<!\p{L})(er|sie|ihn|ihm|ihre?[mnrs]?|seine?[mnrs]?)(?!\p{L})/iu.test(x)).map((x) => `nicht geschlechtsneutral „${x}“`))
+  if (!m.trauer.every((x) => x.includes('{name}'))) fehler.push('trauer ohne {name}')
+  for (const t of ['offizier1', 'offizier2', 'offizier3']) if (!(m.feste[t]?.vorname && m.feste[t].satz && m.feste[t].alter > 18) || !D['missionen.json'][4].ziele.some((z) => z.tag === t && z.text.includes(m.feste[t].nachname))) fehler.push(`${t} passt nicht zu Mission 5`)
+  if (!m.vorwurf.every((v) => ['Mara', 'Tilo'].includes(v.wer)) || m.vorwurf.at(-1).text !== '…') fehler.push('vorwurf: Mara und Tilo, am Ende Schweigen')
+  check(!fehler.length, `Menschen: ${m.vornamen.length} × ${m.nachnamen.length} Namen, ${m.saetze.length} Sätze${fehler.length ? ' – ' + fehler.join(' · ') : ''}`)
+}
 
 for (const d of ['nachtflut', 'sternensprung', 'strassenrausch']) {
   const leer = readdirSync(new URL(d + '/', DATEN)).filter((f) => f.endsWith('.json')).filter((f) => { try { const j = JSON.parse(readFileSync(new URL(`${d}/${f}`, DATEN), 'utf8')); return !j || !Object.keys(j).length } catch { return true } })

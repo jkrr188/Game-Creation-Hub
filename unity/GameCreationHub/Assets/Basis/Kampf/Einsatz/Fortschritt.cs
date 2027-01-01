@@ -18,6 +18,9 @@ namespace Kampf
             public List<string> waffen;
             public Dictionary<string, List<string>> aufsaetze = new();
             public Merkpunkt merkpunkt;
+            /// Nur mit Menschen: alle Toten der Kampagne. Wer hier steht, taucht nie wieder auf
+            public List<Toter> tote = new();
+            public int verschont, gerettet;
         }
 
         public readonly Kampagne kampagne;
@@ -41,6 +44,7 @@ namespace Kampf
             }
             stand.missionen ??= new();
             stand.aufsaetze ??= new();
+            stand.tote ??= new();
         }
 
         public void Sichere()
@@ -98,6 +102,13 @@ namespace Kampf
                 punkte = Mathf.Max(alt?.punkte ?? 0, e.punkte),
                 zeit = alt == null ? e.zeit : Mathf.Min(alt.zeit, e.zeit),
             };
+            if (e.tote != null)
+            {   // mit Menschen: Auch wer einen Einsatz wiederholt, hat diese Leute getötet
+                foreach (var t in e.tote) t.mission = e.mission;
+                stand.tote.AddRange(e.tote);
+                stand.verschont += e.verschont;
+                stand.gerettet += e.gerettet;
+            }
             foreach (string k in AlleFreien()) if (!vorher.Contains(k)) e.neu.Add(k);
             Sichere();
         }

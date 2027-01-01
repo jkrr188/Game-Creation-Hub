@@ -4,7 +4,7 @@ using Basis.Ton;
 namespace Kampf
 {
     /// Rechnet Klänge aus Rauschen und Sinus, ohne Dateien und ohne Unity-Aufrufe. Gleiche Saat, gleicher Klang.
-    public static class KlangBau
+    public static partial class KlangBau // Stimmen, Atem und Handy: KlangBauMenschen.cs
     {
         public enum Boden { Asphalt, Stein, Holz, Metall, Schutt }
         const float TAU = 6.2831853f;

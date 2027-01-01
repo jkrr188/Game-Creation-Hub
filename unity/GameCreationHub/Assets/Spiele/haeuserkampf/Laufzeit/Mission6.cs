@@ -67,7 +67,7 @@ public class Mission6 : Mission
         switch (ziel)
         {
             case "ecke":
-                M.Nach(1, () => M.Funk("Mara", "Lauf! Sobald der Sender steht, spreche ich zur ganzen Stadt."));
+                M.Nach(1, () => M.Funk("Mara", "Lauf! Sobald der Sender steht, hört uns die ganze Stadt. Ich weiß nur nicht mehr, was ich sage."));
                 M.Nach(7, () => M.Tipp($"Lauf, in {JAEGER_ALLE - 7:0} s setzen Verfolger nach!", 2.6f));
                 break;
             case "funk":
@@ -76,7 +76,7 @@ public class Mission6 : Mission
                 break;
             case "abholung":
                 Versorge(M, 30);
-                M.Funk("Tilo", "Hab dich! Der Sendewagen steht am Nordrand. Komm schnell, ich werfe den Generator an.");
+                M.Funk("Tilo", "Du lebst. Gut. Der Sendewagen steht am Nordrand. Komm schnell, ich werfe den Generator an.");
                 sender.laeuft = .02f;
                 Sperrtrupp(M, "sperre2", riegel, tuer);
                 int zahl = Mathf.Min(M.Staerke(3), 3, MAX - Plaetze.Gegnerzahl());
@@ -85,7 +85,7 @@ public class Mission6 : Mission
             case "stellung":
                 finale = true;
                 Versorge(M, 40);
-                M.Funk("Tilo", "45 Sekunden, dann sind wir auf Sendung. Halt sie mir vom Leib!");
+                M.Funk("Tilo", "45 Sekunden, dann sind wir auf Sendung. Halt sie auf. Danach muss keiner mehr.");
                 Welle(M, 0);
                 M.Nach(14, () => Welle(M, 1));
                 M.Nach(28, () => Welle(M, 2));

@@ -38,7 +38,7 @@ namespace UnityEngine
     public struct Quaternion { public static Quaternion Euler(float x, float y, float z) => default; }
     public struct RaycastHit { }
     public class Object { public static T Instantiate<T>(T o, Vector3 p, Quaternion q, Transform e) => o; public static bool operator !(Object o) => o == null; }
-    public class Component : Object { public T GetComponent<T>() => default; }
+    public class Component : Object { public Transform transform => null; public T GetComponent<T>() => default; }
     public class Transform : Component { }
     public class MonoBehaviour : Component { }
     public class GameObject : Component { }

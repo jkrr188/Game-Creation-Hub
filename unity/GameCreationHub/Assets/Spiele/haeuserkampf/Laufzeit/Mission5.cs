@@ -31,7 +31,7 @@ public class Mission5 : Mission
         start = M.Karte.Ziel("start") ?? M.Karte.Ziel("zurueck") ?? M.Karte.start;
         for (int i = 0; i < 3; i++) plaetze[i] = Finde(M.Karte, i);
         M.Merkort("start", start, 4);
-        if (!M.Fortgesetzt) M.Nach(1.5f, () => M.Funk("Mara", "Drei Häuser, drei Kommandanten. Ohne sie weiß da draußen keiner, was er tun soll."));
+        if (!M.Fortgesetzt) M.Nach(1.5f, () => M.Funk("Mara", "Drei Häuser, drei Kommandanten. Ohne sie hört das auf. Es muss doch irgendwann aufhören."));
     }
     /// Platz des Offiziers aus der Straßendatei. Fehlt er, steht er an einer Kreuzung mit Abstand zu den anderen und zum Start
     Platz Finde(Karte k, int nr)
@@ -113,7 +113,7 @@ public class Mission5 : Mission
     /// Auf dem Rückweg kommen sie von den nächsten Kreuzungen und wissen, wo der Spieler ist
     void Verfolger(Einsatz M)
     {
-        M.Funk("Mara", "Alle drei erledigt! Raus da, der Rest vom KORDON ist dir auf den Fersen.");
+        M.Funk("Mara", "Das waren alle drei. Ich dachte, ich freue mich. Raus da, der Rest ist dir auf den Fersen!");
         int zahl = Mathf.Min(M.Staerke(4), MAX - Plaetze.Gegnerzahl());
         var spieler = Brett.spieler?.Koerper.position ?? start;
         var orte = new List<Vector3>();
@@ -131,7 +131,7 @@ public class Mission5 : Mission
         foreach (var z in M.Kette.ziele)
             if (z.stand == Zielkette.Stand.Geschafft && System.Array.IndexOf(IDS, z.werte.id) >= 0) erledigt++;
         if (erledigt != 2) return;
-        var letzter = System.Array.Find(offiziere, g => g && g.Lebt);
+        var letzter = System.Array.Find(offiziere, g => g && g.Kaempft);
         if (!letzter) return;
         geflohen = true;
         var hier = letzter.transform.position;
@@ -141,6 +141,6 @@ public class Mission5 : Mission
         weg = Plaetze.NachAbstand(weg, spieler);
         if (letzter is Polizist p) p.Flieh(weg[^1]);
         M.Tipp("Der letzte Kommandant flieht!", 2.8f);
-        M.Funk("Tilo", "Der Letzte türmt! Lass ihn nicht aus dem Viertel.");
+        M.Funk("Tilo", "Der Letzte rennt weg! Lass ihn nicht aus dem Viertel. Tut mir leid. Er darf nicht.");
     }
 }

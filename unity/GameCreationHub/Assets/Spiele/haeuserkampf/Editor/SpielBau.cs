@@ -48,6 +48,7 @@ public static class SpielBau
         d.spieler = Text("spieler");
         d.missionen = Text("missionen");
         d.strasse = Text("strasse-" + id);
+        d.menschen = Text("menschen");
         var a = o.AddComponent<Haeuserkampf>();
         a.kamera = spieler.kamera;
         a.kaempfer = spieler;

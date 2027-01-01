@@ -698,6 +698,16 @@ public static class WaffenBau
         var leer = D("asphalt", .1f);
         w.loch = new[] { D("putz", .08f), D("ziegel", .08f), leer, D("metall", .55f), D("holz", .15f), D("glas", .3f), leer, D("blut", .62f, .92f) };
         w.brand = Stoffe.Decal("loch_brand", Bild("brand.png", klemmen: true), null, Color.white, .05f, .95f);
+        // Blutlache unter einem Liegenden: nass, aber kein Spiegel, sonst ist sie unter hellem Himmel rosa
+        w.lache = D("lache", .76f, .97f);
+        // Deckkraft aus dem Farbbild: Sonst glänzt das ganze Quadrat statt nur der Pfütze. Ebenso beim Blutspritzer
+        foreach (var x in new[] { w.lache, w.loch[7] })
+        {
+            x.SetFloat("_NormalBlendSrc", 0);
+            x.SetFloat("_MaskBlendSrc", 0);
+            x.SetFloat("_DrawOrder", 40); // über Fahrbahnlinien und Schmutz
+            Stoffe.Fertig(x);
+        }
         Material S(string n, Color f, float dichte, float glut) =>
             Eigen(
                 "wolke_" + n,
@@ -713,6 +723,9 @@ public static class WaffenBau
                 }
             );
         w.staub = Wolke(o.transform, "Staub", 500, -.004f, S("staub", Color.white, .85f, .8f), 3.6f, .16f, new[] { (0f, .9f), (.08f, 1f), (.4f, .55f), (1f, 0f) });
+        var rot = S("nebel", Color.white, 1, .8f);
+        rot.SetFloat("_Ton", 1);
+        w.nebel = Wolke(o.transform, "Blutnebel", 120, .05f, rot, 3.2f, .16f, new[] { (0f, .9f), (.08f, 1f), (.4f, .55f), (1f, 0f) });
         w.qualm = Wolke(o.transform, "Qualm", 160, -.05f, S("qualm", Color.white, 1, .5f), 2.6f, .10f, new[] { (0f, .4f), (.08f, 1f), (.5f, .7f), (1f, 0f) });
         var heiss = new Gradient();
         heiss.SetKeys(

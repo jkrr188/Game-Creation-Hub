@@ -12,13 +12,13 @@ using UnityEngine.InputSystem.LowLevel;
 
 /// Häuserkampf: Kampagne, Regler aus dem Hub, Bilder und Programm-Probe. Alles andere steckt in Basis/Kampf.
 ///   -probe <bild.png>             Testspieler spielt Mission 1 im Zeitraffer, Prüfzeilen „PROBE …“, Bilder daneben
-///   -fotos <ordner> [-nur a,b]    Ego-Bilder (hüfte, visier, gegner, gefecht, ergebnis, menue) und danach die Straße
+///   -fotos <ordner> [-nur a,b]    Ego-Bilder (hüfte, visier, gegner, gefecht, ergebnis, menue, menschen) und danach die Straße
 ///   -messen / -vergleich <datei>  Bildzeiten (Fotograf)
 ///   -probe <bild.png> -mission 2  dasselbe mit einem anderen Einsatz: Ziele der Reihe nach, Zwischenstand, Tod
 ///   -mission <nr> [-stufe 0…2]    gleich in einen Einsatz springen
 public class Haeuserkampf : Spielablauf
 {
-    static readonly string[] EGO = { "menue", "huefte", "visier", "gegner", "gefecht", "figuren", "ergebnis", "waffen", "fern", "nah" };
+    static readonly string[] EGO = { "menue", "huefte", "visier", "gegner", "gefecht", "figuren", "ergebnis", "waffen", "fern", "nah", "menschen" };
     /// Zweiter Teil der Probe nach dem Neuladen der Szene
     static List<string> probeZeilen;
     /// Läuft die Probe nach dem Neuladen am Zwischenstand weiter? Sonst wurde nur die Szene der Mission geladen
@@ -81,7 +81,14 @@ public class Haeuserkampf : Spielablauf
     protected override void Start()
     {
         if (Arg("-stufe") is { Length: > 0 } st && int.TryParse(st, out int stufe)) Brett.stufe = stufe;
+        WaffenwuchtSpiel.Baue(gameObject, kaempfer, kamera); // vor base.Start: Dort werden die Klänge der Waffen gerechnet
         base.Start();
+        if (Application.isBatchMode && Pruefung)
+        {   // Von Hand gerechnete Bilder kennen nur die Bewegung seit der letzten Aufnahme: ohne Unschärfe, sonst verwischt alles
+            var v = new GameObject("Ohne Unschärfe").AddComponent<UnityEngine.Rendering.Volume>();
+            (v.isGlobal, v.priority) = (true, 200);
+            v.profile.Add<UnityEngine.Rendering.HighDefinition.MotionBlur>().intensity.Override(0);
+        }
         if (Arg("-probe") is { Length: > 0 } bild) StartCoroutine(Probe(Path.GetFullPath(bild)));
         else if (Bilder) StartCoroutine(Fotos());
         else if (HubPruefung.Aktiv) HubLauf();
@@ -223,6 +230,12 @@ public class Haeuserkampf : Spielablauf
             ein.waffe.zielen = false;
         }
         if (namen.Contains("figuren")) yield return FigurenBilder(Warte, Knips);
+        if (namen.Contains("menschen"))
+        {
+            kaempfer.ersatz = _ => ein;
+            ein.waffe.zielen = false;
+            yield return MenschenBilder(Warte, Knips, () => { ein.waffe.feuer = true; }, () => { ein.waffe.feuer = false; });
+        }
         if (namen.Contains("ergebnis"))
         {
             einsatz.Zaehler.schuesse = 140;
@@ -235,6 +248,60 @@ public class Haeuserkampf : Spielablauf
         }
         if (einer) Destroy(einer.gameObject);
         if (hand) { kamera.targetTexture = null; kamera.enabled = true; } // der Fotograf sucht die eingeschaltete Hauptkamera
+    }
+    /// Aufgeben, Kopfschuss aus der Nähe, Blutlache, Verwundeter mit „Verbinden“, Name am Toten
+    IEnumerator MenschenBilder(Func<int, IEnumerator> warte, Func<string, IEnumerator> knips, Action feuer, Action halt)
+    {
+        void Raeume() { foreach (var g in Brett.gegner.ToArray()) if (g) Destroy(g.gameObject); }
+        var steh = Einsatz.Boden(new Vector3(24.2f, 0, -72));
+        Polizist Vor(float weit, float seite = 0) =>
+            Gegner.Stelle?.Invoke(new Aufstellung { typ = "soldat", ort = Einsatz.Boden(steh + Quaternion.Euler(0, 4, 0) * new Vector3(seite, 0, weit)), yaw = 184, halten = true, trupp = "bild" }) as Polizist;
+        void Blick(Vector3 ziel)
+        {
+            var d = ziel - kaempfer.Auge;
+            kaempfer.Schaue(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Asin(d.normalized.y) * Mathf.Rad2Deg);
+        }
+        Treffer Schuss(Polizist p, Zone zone) => new() { schaden = 400, ort = p.koerper.Kopf.position, richtung = (p.koerper.Kopf.position - kaempfer.Auge).normalized, zone = zone, von = Seite.Spieler, waffe = "gewehr", wucht = 20 };
+        Raeume();
+        kaempfer.Stelle(steh, 4);
+        var p = Vor(3);
+        yield return warte(30);
+        p.hirn.GibSofortAuf();
+        yield return warte(150);
+        Blick(p.koerper.Kopf.position);
+        yield return warte(20);
+        Pruef("Aufgeben: kniet, kämpft nicht mehr, hat einen Namen", p.Ergeben && !p.Kaempft && p.person != null, p.person?.Name ?? "niemand");
+        yield return knips("menschen-ergeben");
+        feuer();
+        yield return warte(3);
+        halt();
+        if (p.Lebt) p.Treffe(Schuss(p, Zone.Kopf));
+        yield return warte(5);
+        yield return knips("menschen-kopfschuss");
+        yield return warte(100);
+        yield return knips("menschen-danach");
+        yield return warte(400);
+        if (p) Blick(p.koerper.Brust.position);
+        yield return warte(60);
+        yield return knips("menschen-lache");
+        Raeume();
+        kaempfer.Stelle(steh, 4);
+        p = Vor(2.2f, .3f);
+        yield return warte(30);
+        p.Treffe(Schuss(p, Zone.Rumpf));
+        p.RingtBis = Time.time + 30;
+        p.koerper.Ringe(30);
+        yield return warte(200);
+        var b = p.koerper.Brust.position;
+        kaempfer.Stelle(Einsatz.Boden(b + new Vector3(.3f, 0, -1.2f)), 0);
+        Blick(b);
+        yield return warte(60);
+        yield return knips("menschen-verwundet");
+        p.RingtBis = 0;
+        p.koerper.Still();
+        yield return warte(130);
+        yield return knips("menschen-nachruf");
+        Pruef("Tote stehen mit Namen in der Liste", einsatz.Zaehler.tote.Count >= 2 && einsatz.Zaehler.tote.All(t => t.name.Trim() != "" && t.satz != ""), string.Join(", ", einsatz.Zaehler.tote.Select(t => t.name)));
     }
     /// Alle Gegnertypen nebeneinander (zielen, laufen, hocken), danach fallen sie als Ragdoll. Ins Protokoll kommt, ob sie zur Ruhe kommen
     IEnumerator FigurenBilder(Func<int, IEnumerator> warte, Func<string, IEnumerator> knips)
@@ -287,18 +354,44 @@ public class Haeuserkampf : Spielablauf
         kaempfer.Bildkamera = false;
         kamera.cullingMask = maske;
     }
-    static void Speichere(RenderTexture rt, string datei)
+    [DefaultExecutionOrder(30000)]
+    class Ausloeser : MonoBehaviour
     {
-        Texture2D t;
-        if (rt)
+        public Action tu;
+        public int bilder;
+        void LateUpdate() { if (bilder++ < 2) tu(); }
+    }
+    /// Ein Bild der Probe. Ohne Fenster (-batchmode) rechnet die Kamera es von Hand, dann fehlt die Anzeige darin
+    IEnumerator Aufnahme(Action<Texture2D> fertig)
+    {
+        if (!Application.isBatchMode)
         {
-            t = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
-            var alt = RenderTexture.active;
-            RenderTexture.active = rt;
-            t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-            RenderTexture.active = alt;
+            yield return new WaitForEndOfFrame();
+            fertig(ScreenCapture.CaptureScreenshotAsTexture());
+            yield break;
         }
-        else t = ScreenCapture.CaptureScreenshotAsTexture();
+        var rt = RenderTexture.GetTemporary(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        // Erst nach allen LateUpdate: Vorher stehen Arme und Waffe noch in verschiedenen Haltungen
+        var ausloeser = new GameObject("Auslöser").AddComponent<Ausloeser>();
+        ausloeser.tu = () => { kamera.targetTexture = rt; kamera.Render(); kamera.targetTexture = null; };
+        while (ausloeser.bilder < 2) yield return null;
+        Destroy(ausloeser.gameObject);
+        fertig(Lies(rt));
+        RenderTexture.ReleaseTemporary(rt);
+    }
+    static void Speichere(RenderTexture rt, string datei) => Sichere(rt ? Lies(rt) : ScreenCapture.CaptureScreenshotAsTexture(), datei);
+    static Texture2D Lies(RenderTexture rt)
+    {
+        var t = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+        var alt = RenderTexture.active;
+        RenderTexture.active = rt;
+        t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+        t.Apply();
+        RenderTexture.active = alt;
+        return t;
+    }
+    static void Sichere(Texture2D t, string datei)
+    {
         File.WriteAllBytes(datei, t.EncodeToPNG());
         Destroy(t);
     }
@@ -307,7 +400,7 @@ public class Haeuserkampf : Spielablauf
     void Pruef(string name, bool ok, object wert)
     {
         string z = FormattableString.Invariant($"PROBE {(ok ? "ok" : "FEHLER")} {name}: {wert}");
-        probeZeilen.Add(z);
+        probeZeilen?.Add(z); // Bilder prüfen ohne Datei, nur im Protokoll
         Debug.Log(z);
     }
     IEnumerator Probe(string bild)
@@ -321,8 +414,7 @@ public class Haeuserkampf : Spielablauf
         probeZeilen = new List<string>();
         IEnumerator Foto(string name)
         {
-            yield return new WaitForEndOfFrame();
-            Speichere(null, bild.Replace(".png", "-" + name + ".png"));
+            yield return Aufnahme(t => Sichere(t, bild.Replace(".png", "-" + name + ".png")));
         }
 
         InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
@@ -434,8 +526,7 @@ public class Haeuserkampf : Spielablauf
     {
         IEnumerator Foto(string name)
         {
-            yield return new WaitForEndOfFrame();
-            Speichere(null, bild.Replace(".png", "-" + name + ".png"));
+            yield return Aufnahme(t => Sichere(t, bild.Replace(".png", "-" + name + ".png")));
         }
         if (nr >= Kampagne.missionen.Length || !Kampagne.klassen.ContainsKey(Kampagne.missionen[nr].id))
         {
@@ -517,8 +608,8 @@ public class Haeuserkampf : Spielablauf
             int m = waffen.Magazin;
             ein.waffe.feuer = ein.waffe.feuerNeu = true;
             for (int i = 0; i < 30 && waffen.Magazin >= m; i++) yield return null;
-            yield return new WaitForEndOfFrame();
-            var t = ScreenCapture.CaptureScreenshotAsTexture();
+            Texture2D t = null;
+            yield return Aufnahme(x => t = x);
             var pixel = t.GetPixels32();
             Destroy(t);
             int weiss = 0;
@@ -565,11 +656,24 @@ public class Haeuserkampf : Spielablauf
         yield return new WaitForSeconds(3);
         var zeiten = new List<float>();
         int meist = 0;
-        for (float t = 0; t < 45 && ImEinsatz; t += Time.unscaledDeltaTime) { yield return null; zeiten.Add(Time.unscaledDeltaTime * 1000); meist = Mathf.Max(meist, Brett.gegner.Count); }
+        // Was lief in den längsten Bildern? Ohne das rät man nur
+        var haenger = new List<(float ms, string was)>();
+        int gc = GC.CollectionCount(0), tote = einsatz.Zaehler.tote.Count;
+        float tod = -1;
+        void Merke(float t)
+        {
+            float ms = Time.unscaledDeltaTime * 1000;
+            int g = GC.CollectionCount(0), n = einsatz.Zaehler.tote.Count;
+            if (n != tote) { tote = n; tod = t; }
+            string seit = tod < 0 ? "noch kein Toter" : FormattableString.Invariant($"{t - tod:0.00} s nach Tod {tote}");
+            if (ms > 35) haenger.Add((ms, FormattableString.Invariant($"{ms:0} ms bei {t:0.0} s, {seit}{(g != gc ? ", Speicher aufgeräumt" : "")}, {Brett.gegner.Count} Gegner, KI {Regie.Hol().Millisekunden:0.0} ms")));
+            gc = g;
+        }
+        for (float t = 0; t < 45 && ImEinsatz; t += Time.unscaledDeltaTime) { yield return null; zeiten.Add(Time.unscaledDeltaTime * 1000); meist = Mathf.Max(meist, Brett.gegner.Count); Merke(t); }
         zeiten.Sort();
         string z = FormattableString.Invariant($"TEMPO {id}: {1000 / zeiten.Average():0.0} Bilder/s, langsamstes 1 % {1000 / zeiten[(int)(zeiten.Count * .99f)]:0.0}, längstes Bild {zeiten[^1]:0} ms, bis {meist} Gegner, {Screen.width}×{Screen.height}");
         Debug.Log(z);
-        File.WriteAllText(datei, z + "\n");
+        File.WriteAllText(datei, z + "\n" + string.Join("\n", haenger.OrderByDescending(h => h.ms).Take(15).Select(h => h.was)) + "\n");
     }
 
     IEnumerator Uebersteigen(Action<Key[]> druck)
@@ -618,6 +722,9 @@ public class Haeuserkampf : Spielablauf
         Time.timeScale = 1;
         if (weit > 0) Pruef("Begleiter hält mit (größter Abstand, m)", weit < 25, weit.ToString("0.0"));
         Pruef("Schüsse, Treffer, Abschüsse", einsatz.Zaehler.abschuesse >= (nr == 0 ? 10 : 5), $"{einsatz.Zaehler.schuesse}, {einsatz.Zaehler.treffer}, {einsatz.Zaehler.abschuesse}");
+        var tote = einsatz.Zaehler.tote;
+        Pruef("Jeder Tote hat einen eigenen Namen", tote.Count == einsatz.Zaehler.abschuesse - einsatz.Zaehler.gerettet && tote.All(t => t.name.Trim() != "") && tote.Select(t => t.name).Distinct().Count() == tote.Count,
+            $"{tote.Count} Namen, {tote.Count(t => t.ergeben || t.wehrlos)} wehrlos, {einsatz.Zaehler.verschont} verschont");
         Pruef("Gegner treffen den Spieler (Schaden)", einsatz.Zaehler.erlitten > erlitten, einsatz.Zaehler.erlitten.ToString("0"));
     }
 
@@ -626,14 +733,16 @@ public class Haeuserkampf : Spielablauf
         yield return new WaitForSeconds(1.5f);
         Pruef("Ab Zwischenstand: Einsatz läuft weiter", ImEinsatz && einsatz.Fortgesetzt, einsatz.Kette?.Aktuell?.werte.id ?? "nichts");
         Pruef("Ab Zwischenstand: Gegenangriff steht", einsatz.Lebend("konter") >= 4, einsatz.Lebend("konter"));
-        Pruef("Ab Zwischenstand: Spieler am alten Ort", Mathf.Abs(kaempfer.transform.position.x - 25.8f) < 12 && kaempfer.transform.position.z > -40, kaempfer.transform.position.ToString("0"));
+        // Genau dort, wo der Zwischenstand liegt. Wo der Testspieler ihn auslöst, ist jedes Mal anders
+        var merk = new Vector2(einsatz.Merkpunkt?.x ?? 999, einsatz.Merkpunkt?.z ?? 999);
+        float versatz = Vector2.Distance(merk, new Vector2(kaempfer.transform.position.x, kaempfer.transform.position.z));
+        Pruef("Ab Zwischenstand: Spieler am alten Ort", versatz < 1, FormattableString.Invariant($"{versatz:0.0} m daneben, {kaempfer.transform.position:0}"));
         // Tod: Ergebnis mit „Ab Zwischenstand weiter“
         kaempfer.schadenFaktor = 1;
         kaempfer.Treffe(new Treffer { schaden = 999, richtung = Vector3.back, von = Seite.Gegner });
         yield return new WaitForSecondsRealtime(4);
         Pruef("Tod beendet den Einsatz", Ergebnis is { geschafft: false, grund: "tod" }, Ergebnis?.text ?? "nichts");
-        yield return new WaitForEndOfFrame();
-        Speichere(null, bild.Replace(".png", "-tod.png"));
+        yield return Aufnahme(t => Sichere(t, bild.Replace(".png", "-tod.png")));
         Schreibe(bild);
         Ende();
     }

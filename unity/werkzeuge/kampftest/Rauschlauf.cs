@@ -141,7 +141,7 @@ static class Rauschlauf
                 bool gut = e.ergebnis is { geschafft: true };
                 string zeiten = string.Join(", ", e.zeiten.Select(z => $"{z.Key} {z.Value:0} s"));
                 string wie = gut ? "geschafft" : e.ergebnis?.text ?? "hängt bei " + e.M.Kette.Aktuell?.werte.id + ", Bot " + e.SpielerOrt;
-                P(gut, $"{id} {w.stufen[stufe].id}: {wie} · {zeiten} · {e.gestellt} Gegner, höchstens {e.meiste} zugleich");
+                P(gut, $"{id} {w.stufen[stufe].id}: {wie} · {zeiten} · {e.gestellt} Gegner, höchstens {e.meiste} zugleich, {e.ergeben} geben auf");
                 P(e.inWand == 0, $"{id} {w.stufen[stufe].id}: niemand steckt in einer Wand ({e.inWand} Schritte)");
             }
     }

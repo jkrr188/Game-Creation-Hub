@@ -58,7 +58,9 @@ Neue Mission: Klasse wie `Laufzeit/Mission1.cs` (`Aufbau`, `Phase`, `Schritt`) u
 
 Jede Mission ist eine Szene (auch in `Strasse.Missionen` eintragen). `szenen` steht hier bewusst nicht in `spiel.json`: Nur M2 zu bauen dauerte gemessen 124 s statt 144 s für alle sechs, das Programm wuchs dabei von 1,99 auf 2,36 GB. Von Hand geht es mit `-hubSzenen m2`. Ein voller Bau legt gleiche Häuser und Autos einmal in `Erzeugt/Netze.asset` ab. Werden nur einzelne Missionen gebaut, bekommt jede alles in ihre eigene Datei, damit die übrigen heil bleiben; `Netze_Bauart.json` sorgt dafür, dass die Häuser dabei gleich aussehen. Straßenrausch macht es genauso (`Netze_Rausch`), auch ohne `szenen`: S2 allein 83 s statt 99 s für alle drei, dafür 274 MB mehr.
 
-Startschalter: `-mission 1`, `-stufe 0` bis `2`. Ego-Bilder: `-fotos <ordner> -nur menue,huefte,visier,gegner,gefecht,ergebnis`.
+Startschalter: `-mission 1`, `-stufe 0` bis `2`. Ego-Bilder: `-fotos <ordner> -nur menue,huefte,visier,gegner,gefecht,menschen,ergebnis` (im Fenster, nur dann ist die Anzeige mit drauf).
+
+**Menschen:** Liegt `Assets/Daten/haeuserkampf/menschen.json` am Spiel (`KampfDaten.menschen`), hat jeder Gegner Name, Alter und einen Satz, gibt auf, liegt verwundet da und lässt sich verbinden. Statt Punkten stehen am Ende Namen. Die Fäden laufen in `Basis/Kampf/Einsatz/Gewissen.cs` zusammen (Nachhall, Zittern, Farbe, Handy, Nachruf). Ohne die Datei (Straßenrausch, Nachtflut) bleibt alles wie vorher. Waffenwucht: `Laufzeit/Wucht/`, `WaffenKlang.hart`.
 
 ## Inselreiche
 Regeln, Aufbau und Look: `docs/superpowers/specs/2026-12-24-inselreiche-design.md`. Alle Zahlen stehen in `Skripte/Regeln/Typen.cs` (Klasse `Zahlen`).

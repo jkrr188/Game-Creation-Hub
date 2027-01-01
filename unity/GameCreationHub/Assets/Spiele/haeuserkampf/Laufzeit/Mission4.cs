@@ -47,7 +47,7 @@ public class Mission4 : Mission
             int nr = i;
             M.Nach(WELLEN[i].ab, () => Starte(M, nr));
         }
-        M.Nach(1.5f, () => M.Funk("Mara", "Noch 20 Sekunden. Drei Minuten, dann stehen hinter dir die Barrikaden."));
+        M.Nach(1.5f, () => M.Funk("Mara", "Noch 20 Sekunden. Halt drei Minuten, dann stehen die Barrikaden. Dann ist Ruhe. Hoffe ich."));
         M.Nach(9, () => M.Tipp("Munition liegt an den grünen Kisten"));
     }
 
@@ -71,7 +71,7 @@ public class Mission4 : Mission
         }
         M.Tipp(text, 2.8f);
         M.Melde($"Welle {nr + 1} von {WELLEN.Length}");
-        if (nr == WELLEN.Length - 1) M.Funk("Mara", "Sie kommen von überall! Nur noch diese eine Welle – halt durch!");
+        if (nr == WELLEN.Length - 1) M.Funk("Mara", "Sie kommen von überall! Die letzte Welle. Warum schicken die immer noch Leute? Halt durch!");
     }
     /// Ersatz: 40 m die Straße hinunter
     List<Vector3> Strasse(Einsatz M, string seite)

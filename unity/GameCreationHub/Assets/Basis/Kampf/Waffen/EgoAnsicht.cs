@@ -14,6 +14,13 @@ namespace Kampf
         public readonly EgoRechnung r = new();
         public Camera kamera;
         public bool ImFernrohr { get; private set; }
+
+        /// Eigener Schuss ist gerade gefallen: Waffe und Ort der Mündung
+        public static event System.Action<WaffenStand, Vector3> Gefeuert;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Leeren() => Gefeuert = null;
+
         readonly Dictionary<string, WaffenModell> modelle = new();
         readonly Dictionary<string, Rigidbody[]> leere = new();
         readonly Dictionary<string, int> leereNr = new();
@@ -146,6 +153,7 @@ namespace Kampf
             m.gameObject.SetActive(true);
             m.Setze(s.an);
             r.Waffe(m, s);
+            r.hart = WaffenKlang.hart;
             feuerZeit = 0;
         }
 
@@ -170,7 +178,8 @@ namespace Kampf
 
         public void Feuer(Vector3 wandern)
         {
-            r.Stoss(s.stoss);
+            // Hart gestoßen wird so stark, wie der Regler „Rückstoß“ es will; ganz ohne Regung wirkt die Waffe tot
+            r.Stoss(r.hart ? s.stoss * Mathf.Lerp(.35f, 1, s.w.recoil) * Mathf.Max(1, Mathf.Sqrt(s.w.recoil)) : s.stoss);
             heiss = Mathf.Min(8, heiss + (s.Gross ? 4 : 1));
             faden = .16f;
             tempo = wandern;
@@ -178,6 +187,7 @@ namespace Kampf
                 return;
             var p = Muendung;
             var d = kamera.transform.forward;
+            Gefeuert?.Invoke(s, p);
             Wirkung.Eins.Rauch(p, d, s.Gross, s.feuer);
             if (s.feuer <= .3f)
                 return;

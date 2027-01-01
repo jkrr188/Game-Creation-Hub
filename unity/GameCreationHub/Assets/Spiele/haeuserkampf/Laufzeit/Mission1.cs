@@ -25,7 +25,7 @@ public class Mission1 : Mission
         if (M.Fortgesetzt) return;
         Besetze(M, a1, "a1");
         Besetze(M, a2, "a2");
-        M.Nach(1.5f, () => M.Funk("Mara", "Hier Mara. Die Streifen rechnen nicht mit uns. Hol uns die Straße zurück."));
+        M.Nach(1.5f, () => M.Funk("Mara", "Hier Mara. Drei Jahre haben wir gewartet. Die Streifen ahnen nichts. Hol uns die Straße zurück!"));
         M.Nach(9.5f, () => M.Tipp("Umschalt, dann C: rutschen"));
         M.Nach(19, () => M.Tipp("Beim Zielen Q und E: lehnen"));
     }
@@ -43,18 +43,18 @@ public class Mission1 : Mission
                 if (M.Lebend("a2") == 0) { M.Erfuelle("abschnitt2"); break; } // schon aus der Ferne erledigt
                 M.Heile(40);
                 M.Munition();
-                M.Funk("Mara", "Vorn steht ein Schildträger. Triff ihn von der Seite – oder wenn er schießt.");
+                M.Funk("Mara", "Vorn steht ein Schildträger. Triff ihn von der Seite oder wenn er schießt. Und pass auf dich auf.");
                 M.Nach(8, () => M.Tipp("E: Waffenschrank"));
                 break;
             case "konter":
                 Gegenangriff(M);
                 if (M.Lebend("konter") == 0) { M.Erfuelle("konter"); break; }
-                M.Funk("Mara", "Sie kommen aus den Seitenstraßen! Ein Glas blitzt – das ist ihr Scharfschütze. Runter!");
+                M.Funk("Mara", "Sie kommen aus den Seitenstraßen! Ein Glas blitzt, das ist ihr Scharfschütze. Runter, bitte!");
                 M.Heile(40);
                 M.Munition();
                 break;
             case "sammeln":
-                M.Funk("Mara", "Der KORDON steht vor meiner Tür. Macht ohne mich wei—");
+                M.Funk("Mara", "Der KORDON steht vor meiner Tür. Die klopfen sogar. Macht ohne mich wei—");
                 break;
         }
     }

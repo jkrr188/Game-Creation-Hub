@@ -11,6 +11,10 @@ namespace Kampf
         // Reihenfolge der Löcher wie in Grund: Putz, Ziegel, Asphalt, Metall, Holz, Glas, Erde (keins), Mensch (Blut)
         public Material[] loch;
         public Material brand;
+        /// Blutlache am Boden; fehlt sie in einer alten Vorlage, tut es der Spritzer aus „loch“
+        public Material lache;
+        /// Blutnebel: wie „staub“, nimmt aber die Farbe an. Der helle Staub zeichnet jede Farbe weiß
+        public ParticleSystem nebel;
         public ParticleSystem staub,
             qualm,
             glut,
@@ -25,12 +29,26 @@ namespace Kampf
             HUELSEN = 36,
             BLITZE = 8,
             LICHTER = 5,
-            BRAENDE = 6;
+            BRAENDE = 6,
+            LACHEN = 16;
 
         struct Loch
         {
             public DecalProjector d;
             public Transform t;
+        }
+
+        struct Lache1
+        {
+            public DecalProjector d;
+            public Transform unter;
+            public Vector3 vorher;
+            public float gross,
+                zeit,
+                lang;
+            /// sucht = wartet, bis der Körper liegt; an = wächst noch
+            public bool sucht,
+                an;
         }
 
         struct Spur1
@@ -75,6 +93,7 @@ namespace Kampf
 
         readonly Loch[] loecher = new Loch[LOECHER],
             braende = new Loch[BRAENDE];
+        readonly Lache1[] lachen = new Lache1[LACHEN];
         readonly Spur1[] spuren = new Spur1[SPUREN];
         readonly Huelse1[] huelsen = new Huelse1[HUELSEN];
         readonly Blitz1[] blitze = new Blitz1[BLITZE];
@@ -84,7 +103,8 @@ namespace Kampf
             huelseNr,
             blitzNr,
             lichtNr,
-            brandNr;
+            brandNr,
+            lacheNr;
         Transform auge;
         static readonly string[] KLANG = { "ein:putz", "ein:ziegel", "ein:asphalt", "ein:metall", "ein:holz", "ein:glas", "ein:erde", "ein:mensch" };
 
@@ -118,6 +138,8 @@ namespace Kampf
                 loecher[i] = NeuesLoch(loch[0]);
             for (int i = 0; i < BRAENDE; i++)
                 braende[i] = NeuesLoch(brand);
+            for (int i = 0; i < LACHEN; i++)
+                lachen[i].d = NeuesLoch(lache ? lache : loch[(int)Grund.Mensch]).d;
             for (int i = 0; i < SPUREN; i++)
                 spuren[i].t = Kopie(spur);
             for (int i = 0; i < HUELSEN; i++)
@@ -254,9 +276,17 @@ namespace Kampf
             }
             if (g == Grund.Mensch)
             {
+                bool schwer = KampfDaten.Menschen != null && nebel; // dort zählt jeder Treffer: dunkler Nebel, der kurz stehen bleibt
                 for (int i = 0; i < (gross ? 5 : 3); i++)
-                    Stoss(staub, o, richtung * Z(.4f, 1.6f) + Random.insideUnitSphere * .6f, .09f * fern * k, Z(.3f, .5f), a.staub, .75f);
-                Stoss(staub, o, n * .8f, .12f * fern, .55f, new Color(.5f, .47f, .42f), .3f); // Staub aus der Uniform
+                    Stoss(schwer ? nebel : staub, o, richtung * Z(.4f, 1.6f) + Random.insideUnitSphere * .6f, .09f * fern * k, Z(.3f, .5f), a.staub, .75f);
+                if (schwer)
+                    for (int i = 0; i < 3; i++) // auch zum Schützen hin, sonst verdeckt ihn der Körper
+                        Stoss(nebel, o + n * Z(.04f, .1f), n * Z(.3f, .9f) + Random.insideUnitSphere * .4f, Z(.10f, .16f) * fern, Z(.45f, .8f), new Color(.26f, .012f, .01f), .8f);
+                if (schwer)
+                    for (int i = 0; i < 4; i++)
+                        Stoss(nebel, o + richtung * Z(.05f, .25f), richtung * Z(.5f, 1.5f) + Random.insideUnitSphere * .35f, Z(.13f, .2f) * fern, Z(.5f, .9f), new Color(.22f, .012f, .01f), .85f);
+                else
+                    Stoss(staub, o, n * .8f, .12f * fern, .55f, new Color(.5f, .47f, .42f), .3f); // Staub aus der Uniform
                 for (int i = 0; i < a.splitter * k; i++)
                     Stoss(splitter, o, richtung * Z(.5f, 2.6f) + Random.insideUnitSphere * 1.2f, Z(.006f, .013f) * fern, .55f, a.brocken, 1);
                 if (Physics.Raycast(p + richtung * .15f, richtung + Vector3.down * .12f, out var h, 2.6f, Ebene.WELT, QueryTriggerInteraction.Ignore))
@@ -523,11 +553,72 @@ namespace Kampf
                 SetzeLoch(ref braende[brandNr = (brandNr + 1) % BRAENDE], brand, h.point, h.normal, r * .62f, .5f, null);
         }
 
+        /// Blutlache, die unter einem Liegenden langsam wächst (Meter Durchmesser)
+        public void Lache(Transform unter, float gross)
+        {
+            if (!spur || !unter || gross <= 0)
+                return;
+            ref var l = ref lachen[lacheNr = (lacheNr + 1) % LACHEN]; // die älteste verschwindet
+            l.d.enabled = false;
+            l.unter = unter;
+            l.vorher = unter.position;
+            l.gross = gross;
+            l.zeit = 0;
+            l.lang = Z(.78f, .95f);
+            l.sucht = true;
+            l.an = false;
+        }
+
+        const float LACHE_DAUER = 12;
+
+        void Lachen(float dt)
+        {
+            for (int i = 0; i < LACHEN; i++)
+            {
+                ref var l = ref lachen[i];
+                if (!l.sucht && !l.an)
+                    continue;
+                l.zeit += dt;
+                if (l.sucht)
+                {
+                    if (!l.unter || l.zeit > 8)
+                    {
+                        l.sucht = false;
+                        continue;
+                    }
+                    // erst fallen lassen: frühestens nach einer Sekunde, sobald die Brust fast steht, spätestens nach vier
+                    var p = l.unter.position;
+                    bool ruhig = (p - l.vorher).sqrMagnitude < .12f * .12f * dt * dt;
+                    l.vorher = p;
+                    if (l.zeit < 1 || !ruhig && l.zeit < 4)
+                        continue;
+                    if (!Physics.Raycast(p + Vector3.up * .25f, Vector3.down, out var b, 1.6f, Ebene.WELT, QueryTriggerInteraction.Ignore))
+                        continue; // liegt noch auf etwas oder fällt: weiter suchen
+                    var t = l.d.transform;
+                    // flache Kiste: trifft den Boden und höchstens den Stoff, der darin liegt, nicht den ganzen Körper
+                    t.SetPositionAndRotation(b.point + b.normal * .05f, Quaternion.LookRotation(-b.normal, Random.onUnitSphere));
+                    l.d.pivot = new Vector3(0, 0, .09f);
+                    l.sucht = false;
+                    l.an = true;
+                    l.zeit = 0;
+                }
+                float x = Mathf.Clamp01(l.zeit / LACHE_DAUER);
+                // erst quillt es, dann kriecht es nur noch; eine Seite läuft später nach, darum sieht es nicht wie Aufblasen aus
+                float breit = 1 - Mathf.Pow(1 - x, 2.8f),
+                    lang = 1 - Mathf.Pow(1 - x, 1.9f);
+                l.d.size = new Vector3(l.gross * Mathf.Lerp(.10f, 1, breit), l.gross * l.lang * Mathf.Lerp(.08f, 1, lang), .18f);
+                l.d.fadeFactor = Mathf.Clamp01(l.zeit / 1.2f);
+                l.d.enabled = true;
+                l.an = x < 1;
+            }
+        }
+
         void LateUpdate()
         {
             float dt = Time.deltaTime;
             if (dt <= 0)
                 return;
+            Lachen(dt);
             for (int i = 0; i < SPUREN; i++)
             {
                 ref var s = ref spuren[i];

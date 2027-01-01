@@ -67,10 +67,10 @@ namespace UnityEngine
         public static T Instantiate<T>(T o, Vector3 p, Quaternion q, Transform e) => o;
         public static implicit operator bool(Object o) => o != null;
     }
-    public class Component : Object { public T GetComponent<T>() => default; }
+    public class Component : Object { public Transform transform => null; public T GetComponent<T>() => default; }
     public class Transform : Component { }
     public class MonoBehaviour : Component { }
-    public class GameObject : Object { public T GetComponent<T>() => default; public void SetActive(bool an) { } }
+    public class GameObject : Object { public bool activeSelf { get; private set; } = true; public T GetComponent<T>() => default; public void SetActive(bool an) => activeSelf = an; }
     public static class Resources { public static T Load<T>(string p) => default; }
     public static class Debug { public static void LogError(object o) => Console.WriteLine(o); public static void LogWarning(object o) => Console.WriteLine(o); }
     public static class JsonUtility

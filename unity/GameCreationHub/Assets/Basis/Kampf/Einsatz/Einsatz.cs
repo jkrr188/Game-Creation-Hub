@@ -41,6 +41,8 @@ namespace Kampf
         public event Action<string, float> Hinweis;
         public event Action<string> Meldung;
         public event Action<Ergebnis> Vorbei;
+        /// Kurz vor der Wertung: letzte Gelegenheit, den Zaehler zu ergänzen
+        public event Action VorSchluss;
         /// Ein neuer Zwischenstand liegt vor (wer etwas dazulegt, muss sich vor dem Sichern anmelden)
         public event Action<Merkpunkt> Gemerkt;
 
@@ -151,6 +153,7 @@ namespace Kampf
             Laeuft = false;
             marken.Clear();
             termine.Clear();
+            VorSchluss?.Invoke();
             var e = Ergebnis.Rechne(Werte, Zaehler, Kette.Zeit, geschafft, grund, Lage.stufe, KampfDaten.Stufe.punkte);
             e.hatCheckpoint = !geschafft && Merkpunkt != null;
             Vorbei?.Invoke(e);
@@ -175,7 +178,7 @@ namespace Kampf
             if (Lebend(z.tag) > 3 || !trupps.TryGetValue(z.tag, out var l)) return;
             int n = 0;
             foreach (var g in l)
-                if (g && g.Lebt) marken.Add(new Marke { id = z.id + ":g" + n++, folgt = g.transform, hoehe = 2.05f, text = "", gegner = true });
+                if (g && g.Kaempft) marken.Add(new Marke { id = z.id + ":g" + n++, folgt = g.transform, hoehe = 2.05f, text = "", gegner = true });
         }
         static string Standardmarke(string typ) => typ switch
         {
@@ -220,7 +223,7 @@ namespace Kampf
         public int Lebend(string tag)
         {
             int n = 0;
-            if (trupps.TryGetValue(tag, out var l)) foreach (var g in l) if (g && g.Lebt) n++;
+            if (trupps.TryGetValue(tag, out var l)) foreach (var g in l) if (g && g.Kaempft) n++;
             return n;
         }
         public void Funk(string wer, string text) => FunkSpruch?.Invoke(wer, text);

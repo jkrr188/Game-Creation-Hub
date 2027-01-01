@@ -1,4 +1,4 @@
-<!-- Kampftest ohne Unity, in diesem Ordner: dotnet run -c Release [alles | taktik | duell | m1 | faelle | einsaetze | rausch], KAMPF_LOG=1 nennt Hänger und Rucke einzeln -->
+<!-- Kampftest ohne Unity, in diesem Ordner: dotnet run -c Release [alles | taktik | duell | m1 | faelle | aufgeben | einsaetze | rausch], KAMPF_LOG=1 nennt Hänger und Rucke einzeln -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -14,7 +14,7 @@
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3"/>
     <Compile Include="*.cs"/>
-    <Compile Include="$(Kampf)/Vertrag.cs;$(Kampf)/Gegner.cs;$(Kampf)/Koerper.cs"/>
+    <Compile Include="$(Kampf)/Vertrag.cs;$(Kampf)/Menschen.cs;$(Kampf)/Gegner.cs;$(Kampf)/Koerper.cs"/>
     <Compile Include="$(Kampf)/KI/Taktik.cs;$(Kampf)/KI/Deckungspunkt.cs;$(Kampf)/KI/IUmwelt.cs;$(Kampf)/KI/Fuehrung.cs;$(Kampf)/KI/Hirn.cs"/>
     <Compile Include="$(Kampf)/KampfDaten.cs;$(Kampf)/Trefferzone.cs;$(Kampf)/KI/Begleitkopf.cs;$(Kampf)/KI/Begleiter.cs"/>
     <Compile Include="$(Kampf)/Einsatz/Einsatz.cs"/>

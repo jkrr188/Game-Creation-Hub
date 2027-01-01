@@ -33,11 +33,20 @@ class Gefecht : IAusfuehrung
     public int gezielt, treffer, blind, maxZielende, haenger, inWand, ersteSalve, gefallen, granaten, ruckT, wenden;
     readonly int[] quoteN = new int[6], quoteT = new int[6];
     readonly Dictionary<string, float[]> typZeit = new(); // Schüsse, Treffer, Schaden, Lebenszeit im Kampf
-    readonly float[] rollenZeit = new float[5], zustandZeit = new float[6];
+    readonly float[] rollenZeit = new float[5], zustandZeit = new float[7];
     readonly Dictionary<string, int> rufe = new();
     readonly Dictionary<Hirn, Vector3> bildAlt = new();
     readonly Dictionary<Hirn, Vector3> richtung = new();
     readonly HashSet<(Hirn, int)> gemeldet = new();
+    // Aufgeben
+    public int ergeben, entkommen, maxErgeben, ruckErgeben, schussNachher, falscheErgeben;
+    public float ersteAufgabe = 999, kuerzesterAbstand = 999;
+    float letzteAufgabe = -999;
+    /// Lässt Kniende in Ruhe (sonst schießt der Bot auf alles, was lebt)
+    public bool schont = true;
+    /// Prüfsumme über alle Bewegungen und Schüsse: gleich = bitgleicher Lauf
+    public ulong summe = 14695981039346656037;
+    void Rechne(float v) => summe = (summe ^ (uint)BitConverter.SingleToInt32Bits(v)) * 1099511628211;
     static readonly bool LOG = Environment.GetEnvironmentVariable("KAMPF_LOG") == "1";
 
     public Gefecht(Strasse s, GegnerWerte w, Dictionary<string, WaffenWerte> waffen, int stufe, uint saat)
@@ -72,6 +81,8 @@ class Gefecht : IAusfuehrung
     }
     public void Bild() => F.spieler = new SpielerBild { ort = ort, auge = ort + new Vector3(0, geduckt ? 1.02f : 1.62f, 0), tempo = tempo, geduckt = geduckt, lebt = hp > 0 };
 
+    bool Feind(Hirn h) => h.lebt && !(schont && h.Ergeben);
+
     public void Laufe(float sekunden)
     {
         for (int i = 0; i < sekunden * 60 && hp > 0 && !sieg; i++) Schritt();
@@ -85,7 +96,8 @@ class Gefecht : IAusfuehrung
         schonzeit += DT;
         if (schonzeit > 4) hp = Mathf.Min(100, hp + 9 * W.stufen[stufe].regen * DT);
         Miss();
-        if (still || F.alle.Any(h => h.lebt)) return;
+        for (int i = F.alle.Count - 1; i >= 0; i--) if (F.alle[i].entkommen) { entkommen++; F.Entferne(F.alle[i]); } // wie Regie
+        if (still || F.alle.Any(Feind)) return;
         if (!konter) { konter = true; StelleGruppen(g => g == "konter"); }
         else sieg = true;
     }
@@ -93,14 +105,14 @@ class Gefecht : IAusfuehrung
     // ---------- Bot ----------
     void Bot()
     {
-        if (schritt % 6 == 0 || feind != null && !feind.lebt)
+        if (schritt % 6 == 0 || feind != null && !Feind(feind))
         {
             var alt = feind;
             feind = null;
             float nah = SICHT;
             foreach (var h in F.alle)
             {
-                if (!h.lebt) continue;
+                if (!Feind(h)) continue;
                 float d = Taktik.Flach(h.ort, ort);
                 if (d < nah && str.Sicht(F.spieler.auge, h.ort + new Vector3(0, h.geduckt ? .9f : 1.5f, 0))) { nah = d; feind = h; }
             }
@@ -116,7 +128,7 @@ class Gefecht : IAusfuehrung
         if (planT <= 0 || wegI >= wegN)
         {
             planT = 2.5f;
-            var n = F.alle.Where(h => h.lebt).OrderBy(h => Taktik.Flach(h.ort, ort)).FirstOrDefault();
+            var n = F.alle.Where(Feind).OrderBy(h => Taktik.Flach(h.ort, ort)).FirstOrDefault();
             wegI = 0;
             if (n == null || !str.Weg(ort, n.ort, weg, out wegN)) { wegN = 0; return; }
         }
@@ -160,6 +172,8 @@ class Gefecht : IAusfuehrung
     void IAusfuehrung.Schiesse(Hirn h, Vector3 von, Vector3 ziel, bool scharf)
     {
         beimSchuss?.Invoke(h, scharf);
+        if (h.hatAufgegeben) schussNachher++;
+        Rechne(ziel.x); Rechne(ziel.y); Rechne(ziel.z);
         if (ersterSchuss > 98) ersterSchuss = F.zeit;
         var t = Typ(h);
         t[0]++;
@@ -184,6 +198,16 @@ class Gefecht : IAusfuehrung
     void IAusfuehrung.Wirf(Hirn h, Vector3 von, Vector3 tempo) { if (granaten++ == 0) ersteGranate = F.zeit; }
     void IAusfuehrung.Lade(Hirn h, float s) { }
     void IAusfuehrung.Rufe(Hirn h, string art, string text) { rufe.TryGetValue(art, out int n); rufe[art] = n + 1; }
+    void IAusfuehrung.Ergib(Hirn h)
+    {
+        ergeben++;
+        if (h.art.id == "schwer" || h.HatSchild || h.flieht.HasValue) falscheErgeben++;
+        ersteAufgabe = Mathf.Min(ersteAufgabe, F.zeit);
+        kuerzesterAbstand = Mathf.Min(kuerzesterAbstand, F.zeit - letzteAufgabe);
+        letzteAufgabe = F.zeit;
+        if (LOG) Console.WriteLine($"    Gibt auf {F.zeit:F1} s {h.typ} bei {h.ort.x:F1}/{h.ort.z:F1}, Leben {h.hp:F0}, Spieler {Taktik.Flach(h.ort, ort):F0} m weit, Trupp {h.trupp.name} {h.trupp.alle.Count(q => q.lebt)} von {h.trupp.groesse}");
+    }
+    public int Rufe(string art) => rufe.TryGetValue(art, out int n) ? n : 0;
     float[] Typ(Hirn h) => typZeit.TryGetValue(h.typ, out var t) ? t : typZeit[h.typ] = new float[4];
 
     // ---------- Messen ----------
@@ -191,15 +215,18 @@ class Gefecht : IAusfuehrung
     {
         int zielende = 0;
         bool kampf = false;
+        int kniende = 0;
         foreach (var h in F.alle)
         {
             if (!h.lebt) continue;
+            if (h.Ergeben) { kniende++; if (h.ImGefecht || h.zieltBis > F.zeit || h.deckung != null) falscheErgeben++; }
+            Rechne(h.ort.x); Rechne(h.ort.z); Rechne(h.yaw); Rechne(h.hocke); Rechne(h.hp);
             if (h.zieltBis > F.zeit) zielende++;
             zustandZeit[(int)h.zustand] += DT;
             if (h.ImGefecht) { kampf = true; rollenZeit[(int)h.rolle] += DT; Typ(h)[3] += DT; }
             if (str.Drin(h.ort.x, h.ort.z, .2f)) inWand++;
             var bild = h.ort + h.versatz;
-            if (bildAlt.TryGetValue(h, out var b) && Taktik.Flach(bild, b) > .15f) { ruckT++; if (LOG) Console.WriteLine($"    Ruck {F.zeit:F1} s {h.typ} {h.zustand} {h.rolle} bei {h.ort.x:F2}/{h.ort.z:F2} um {Taktik.Flach(bild, b):F2} m, {h.Spur}"); }
+            if (bildAlt.TryGetValue(h, out var b) && Taktik.Flach(bild, b) > .15f) { ruckT++; if (h.Ergeben) ruckErgeben++; if (LOG) Console.WriteLine($"    Ruck {F.zeit:F1} s {h.typ} {h.zustand} {h.rolle} bei {h.ort.x:F2}/{h.ort.z:F2} um {Taktik.Flach(bild, b):F2} m, {h.Spur}"); }
             bildAlt[h] = bild;
             if (Taktik.Laenge(h.tempo.x, h.tempo.z) > .4f)
             {
@@ -211,6 +238,7 @@ class Gefecht : IAusfuehrung
         }
         haenger = F.alle.Sum(h => h.haenger);
         maxZielende = Math.Max(maxZielende, zielende);
+        maxErgeben = Math.Max(maxErgeben, kniende);
         if (kampf) kampfzeit += DT;
     }
     public void Addiere(Gefecht g)
@@ -218,8 +246,13 @@ class Gefecht : IAusfuehrung
         schaden += g.schaden; laufzeit += g.laufzeit; wenden += g.wenden; kampfzeit += g.kampfzeit; gezielt += g.gezielt; treffer += g.treffer; blind += g.blind; granaten += g.granaten;
         haenger += g.haenger; inWand += g.inWand; ersteSalve += g.ersteSalve; ruckT += g.ruckT; botSchuesse += g.botSchuesse; botTreffer += g.botTreffer;
         maxZielende = Math.Max(maxZielende, g.maxZielende);
-        for (int i = 0; i < 6; i++) { quoteN[i] += g.quoteN[i]; quoteT[i] += g.quoteT[i]; zustandZeit[i] += g.zustandZeit[i]; }
+        for (int i = 0; i < 6; i++) { quoteN[i] += g.quoteN[i]; quoteT[i] += g.quoteT[i]; }
+        for (int i = 0; i < 7; i++) zustandZeit[i] += g.zustandZeit[i];
         for (int i = 0; i < 5; i++) rollenZeit[i] += g.rollenZeit[i];
+        ergeben += g.ergeben; entkommen += g.entkommen; schussNachher += g.schussNachher; falscheErgeben += g.falscheErgeben; ruckErgeben += g.ruckErgeben; gefallen += g.gefallen;
+        maxErgeben = Math.Max(maxErgeben, g.maxErgeben);
+        ersteAufgabe = Mathf.Min(ersteAufgabe, g.ersteAufgabe);
+        kuerzesterAbstand = Mathf.Min(kuerzesterAbstand, g.kuerzesterAbstand);
         foreach (var (k, v) in g.typZeit) { if (!typZeit.TryGetValue(k, out var t)) typZeit[k] = t = new float[4]; for (int i = 0; i < 4; i++) t[i] += v[i]; }
         foreach (var (k, v) in g.rufe) { rufe.TryGetValue(k, out int n); rufe[k] = n + v; }
     }

@@ -16,7 +16,7 @@ namespace Kampf
         public static int Gegnerzahl()
         {
             int n = 0;
-            foreach (var g in Lage.gegner) if (g && g.Lebt) n++;
+            foreach (var g in Lage.gegner) if (g && g.Kaempft) n++;
             return n;
         }
         /// Nachrücker für Wellen: zählt alle lebenden Gegner, stellt über den Einsatz auf und nimmt nur verdeckte Plätze

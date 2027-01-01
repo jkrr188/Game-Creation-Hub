@@ -17,5 +17,14 @@ namespace Kampf
         public abstract void SchildWeg();
         /// Ragdoll mit Wucht; Trefferzonen werden abgeschaltet
         public abstract void Stirb(in Treffer t);
+        // ---------- Nur mit Menschen (menschen.json), sonst nie gerufen ----------
+        /// Waffe (und Schild) fallen, er kniet mit erhobenen Händen und zittert. Danach läuft Bewege weiter
+        public virtual void Ergib() { }
+        /// Nach Stirb: Er liegt noch sekunden lang, atmet schwer, bewegt Arm und Kopf. Danach still
+        public virtual void Ringe(float sekunden) { }
+        /// Beendet das Ringen sofort (Gnadenschuss, verblutet, verbunden)
+        public virtual void Still() { }
+        /// Brust der liegenden Figur: Hier hängen Blutlache, Handy und der Kasten, den Kugeln treffen
+        public virtual Transform Brust => transform;
     }
 }

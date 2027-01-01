@@ -23,6 +23,8 @@ namespace Kampf
         public Func<float, SpielerEingabe> ersatz;
         /// Nimmt weniger Schaden (nur für Prüfungen)
         public float schadenFaktor = 1;
+        /// 0…1 zitternde Hände (Gewissen): Der Blick wandert langsam um bis zu ein halbes Grad
+        [NonSerialized] public float zittern;
 
         public event Action<Treffer> Getroffen;
         public event Action Gefallen;
@@ -488,6 +490,12 @@ namespace Kampf
             float runter = Mathf.Abs(Mathf.Sin(g)) * .02f * auf + einsacken - nick - stufenVersatz;
             float w = wackeln * wackeln, z = Time.time;
             var beben = new Vector3(Mathf.PerlinNoise(z * 21, 3) - .5f, Mathf.PerlinNoise(7, z * 23) - .5f, Mathf.PerlinNoise(z * 19, 11) - .5f) * (w * 9);
+            if (zittern > 0 && Lebt)
+            {   // langsames Schwanken und darüber ein feines, schnelles Zittern
+                float s = zittern * zittern * (3 - 2 * zittern);
+                beben.x += ((Mathf.PerlinNoise(z * 1.7f, 31) - .5f) * .9f + (Mathf.PerlinNoise(z * 9.5f, 37) - .5f) * .28f) * s;
+                beben.y += ((Mathf.PerlinNoise(41, z * 1.5f) - .5f) * .9f + (Mathf.PerlinNoise(43, z * 10.5f) - .5f) * .28f) * s;
+            }
             float schraeg = -Vector3.Dot(tempo, dreh * Vector3.right) * .12f * k * (1 - ziel01);
             float rollen = -lehnen * LEHN_KIPPEN + schraeg + Mathf.Sin(g) * .25f * auf + rutsch01 * 2.5f + (Steigt ? Mathf.Sin(steigZeit / steigDauer * Mathf.PI) * 3 : 0);
             if (!Lebt)

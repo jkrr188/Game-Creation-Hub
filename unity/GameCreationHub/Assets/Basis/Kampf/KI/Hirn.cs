@@ -3,7 +3,7 @@ using static Kampf.Taktik;
 
 namespace Kampf
 {
-    public enum Zustand { Posten, Alarm, Kampf, Deckung, Suche, Tot }
+    public enum Zustand { Posten, Alarm, Kampf, Deckung, Suche, Tot, Ergeben }
 
     /// Der Kopf eines Gegners: sehen, entscheiden, laufen, schießen. Verhalten und Zahlen aus src/kit/foot/ki.js.
     /// Kennt nur Fuehrung, IUmwelt und IAusfuehrung, läuft deshalb auch ohne Unity (unity/werkzeuge/kampftest)
@@ -36,6 +36,11 @@ namespace Kampf
         public Vector3? flieht;
         public Deckungspunkt deckung;
         public bool ImGefecht => lebt && (zustand == Zustand.Kampf || zustand == Zustand.Deckung);
+        public bool Ergeben => lebt && zustand == Zustand.Ergeben;
+        /// Hat die Waffe weggeworfen. Bleibt auch nach seinem Tod stehen (Ergeben gilt nur, solange er lebt)
+        public bool hatAufgegeben;
+        /// Aufgegeben und wieder aufgestanden: läuft vom Spieler weg · ist außer Sicht angekommen, die Regie nimmt ihn aus der Szene
+        public bool entkommt, entkommen;
         public bool HatSchild => schildHp > 0;
         /// zäh = Treffer bringen ihn nicht aus dem Tritt (Schildträger nur, solange der Schild hält)
         bool Zaeh => art.zaeh && !(art.schild > 0 && !HatSchild);
@@ -67,6 +72,11 @@ namespace Kampf
         int suchN;
         bool flankeWeg, sucht, aufWeg, drangAlt;
         float weiterT, stehT;
+        // Aufgeben
+        Vector3 rausZiel, fernZiel;
+        float gibtAufT, wuerfelAb, ergebenT, ungesehen, fernAb, fernT;
+        bool beobachtet, kniet;
+        int fernK;
 
         public Hirn(Fuehrung f, GegnerTyp typ, Vector3 ort, float yawGrad, in Aufstellung a, int nummer)
         {
@@ -96,7 +106,7 @@ namespace Kampf
         /// Weiß jetzt vom Spieler; verzug < 0 = übliche Reaktionszeit
         public void Alarmiere(Vector3 p, float verzug)
         {
-            if (!lebt) return;
+            if (!lebt || zustand == Zustand.Ergeben) return;
             Merke(p);
             trupp.gesehen = F.zeit; // ab hier weiß der Trupp, wo er suchen muss
             trupp.letzterOrt = p;
@@ -147,6 +157,7 @@ namespace Kampf
             // Getroffen im Freien: gleich neu entscheiden, nicht stehen bleiben
             if (zustand == Zustand.Kampf && !Zaeh) entscheidT = Mathf.Min(entscheidT, .12f + F.Z() * .2f);
             if (hp <= 0) Stirb();
+            else Erwaege(true);
             return Mathf.Min(vor, schaden);
         }
         public static float ZonenFaktor(Zone z) => z switch { Zone.Kopf => 2, Zone.Bein => .8f, _ => 1 };
@@ -194,6 +205,8 @@ namespace Kampf
             blindT -= dt;
             magT -= dt;
             unterFeuer = Mathf.Max(0, unterFeuer - dt);
+            if (gibtAufT > 0 && (gibtAufT -= dt) <= 0) GibAuf();
+            if (zustand == Zustand.Ergeben) { Aufgegeben(dt, S); return; }
             float dx = S.ort.x - ort.x, dz = S.ort.z - ort.z, dist = Laenge(dx, dz), zumSpieler = Mathf.Atan2(dx, dz);
             bool blickSchritt = Sehen(dt, S, dist, zumSpieler);
             // unterwegs zum Einsatzort
@@ -495,6 +508,144 @@ namespace Kampf
             F.Rufe(this, "frei");
         }
 
+        // ---------- Aufgeben (nur wenn Fuehrung.aufgebenErlaubt) ----------
+        /// Schwere nie, Schildträger erst ohne Schild, wer flieht, flieht
+        bool KannAufgeben => ImGefecht && !Zaeh && !HatSchild && !flieht.HasValue;
+
+        /// Ein Kamerad ist gefallen oder er selbst wurde getroffen: Reicht es ihm jetzt?
+        public void Erwaege(bool getroffen)
+        {
+            if (!F.aufgebenErlaubt || gibtAufT > 0 || F.zeit < wuerfelAb || !KannAufgeben || !F.DarfAufgeben(this)) return;
+            wuerfelAb = F.zeit + .4f; // eine Schrotladung ist ein Schreck, nicht acht
+            if (F.Z() >= Aufgebechance(getroffen)) return;
+            // Erst begreifen, dann loslassen: Wer in derselben Salve fällt, hatte noch nicht aufgegeben
+            gibtAufT = .3f + F.Z() * .4f;
+            F.PlantAufgeben(this);
+        }
+        float Aufgebechance(bool getroffen)
+        {
+            int andere = 0;
+            foreach (var h in trupp.alle) if (h != this && h.lebt && !h.Ergeben) andere++;
+            float p = getroffen ? .05f : .035f;
+            if (trupp.groesse >= 2 && andere <= 1 && andere < trupp.groesse - 1) p += .26f; // der Trupp ist weg
+            if (hp < maxHp * .4f) p += .28f;
+            if (F.spieler.lebt && Flach(F.spieler.ort, ort) < 12) p += .16f;
+            if (magT > 0) p += .16f;
+            return p;
+        }
+        void GibAuf()
+        {
+            gibtAufT = 0;
+            if (!KannAufgeben || !F.DarfAufgeben(this)) { F.PlantAufgeben(null); return; }
+            LassFallen();
+        }
+        /// Nur für Bilder und Prüfungen: sofort, ohne Würfel
+        public void GibSofortAuf() { if (lebt && zustand != Zustand.Ergeben) LassFallen(); }
+        void LassFallen()
+        {
+            rausZiel = deckung != null && Flach(deckung.ort, ort) < 2 ? deckung.heraus : ort;
+            Loslassen();
+            zustand = Zustand.Ergeben;
+            hatAufgegeben = true;
+            rolle = Rolle.Keine;
+            sieht = false;
+            wurfT = ladeT = blindT = offenT = 0;
+            wegN = wegI = 0;
+            fluchtBis = 0;
+            fluchtAb = -1;
+            ergebenT = ungesehen = blickT = 0;
+            F.HatAufgegeben(this);
+        }
+        /// Tritt aus der Deckung, kniet sich hin und bleibt dort. Ist der Spieler fort, steht er auf und läuft davon
+        void Aufgegeben(float dt, SpielerBild S)
+        {
+            ergebenT += dt;
+            if ((blickT -= dt) <= 0)
+            {
+                blickT = .2f;
+                beobachtet = S.lebt && Sichtbar(S, ort, kniet);
+            }
+            ungesehen = beobachtet ? 0 : ungesehen + dt;
+            Vector3? ziel = null;
+            float speed = 0;
+            aufWeg = false;
+            if (entkommt)
+            {
+                fernT -= dt;
+                bool da = Flach(fernZiel, ort) < 1.2f;
+                if (da && !beobachtet) entkommen = true;
+                else if (da || fernT <= 0) SucheFerne(S);
+                else { ziel = Geh(fernZiel, dt); speed = F.basis.speed * 1.2f; }
+            }
+            else if (ergebenT < 3.5f)
+            {
+                if (Flach(rausZiel, ort) > .15f) { ziel = rausZiel; speed = 1.7f; }
+                else if (ergebenT < 2 && !kniet && !Sichtbar(S, ort, true) && InsFreie(S, out var p)) { ziel = rausZiel = p; speed = 1.7f; }
+            }
+            else if (ergebenT > 6 && S.lebt && (ungesehen > 25 || Flach(S.ort, ort) > 30)) SucheFerne(S);
+
+            if (ziel.HasValue || entkommt)
+            {
+                kniet = false;
+                Bewegen(dt, ziel, speed, false, entkommt, S);
+            }
+            else
+            {   // kniet: Niemand schiebt ihn mehr weg
+                if (!kniet) { kniet = true; Versetze(new Vector3(ort.x, F.welt.Hoehe(ort), ort.z)); }
+                versatz *= Mathf.Exp(-4 * dt);
+                tempo = default;
+                geduckt = true;
+                rennt = false;
+            }
+            if (entkommt) Drehen(dt, null, false, S);
+            else if (S.lebt) yaw = Wickle(yaw + Mathf.Clamp(Wickle(Mathf.Atan2(S.ort.x - ort.x, S.ort.z - ort.z) - yaw) * 3 * dt, -1.3f * dt, 1.3f * dt));
+            hocke = Sanft(hocke, kniet ? 1 : 0, 5, dt);
+            lehnen = Sanft(lehnen, 0, 7, dt);
+            blind = Sanft(blind, 0, 9, dt);
+            blitz = offen = 0;
+            blickZiel = entkommt || !S.lebt ? null : S.auge;
+        }
+        bool Sichtbar(SpielerBild S, Vector3 p, bool kniend) => F.welt.Sicht(S.auge, p + new Vector3(0, kniend ? .7f : .9f, 0)) || F.welt.Sicht(S.auge, p + new Vector3(0, kniend ? 1.05f : 1.6f, 0));
+        /// Hinter einer niedrigen Mauer sähe ihn kniend niemand: ein paar Schritte daneben, wo der Spieler ihn sieht
+        bool InsFreie(SpielerBild S, out Vector3 p)
+        {
+            p = ort;
+            if (!S.lebt) return false;
+            for (float r = 1.4f; r < 4; r += 1.1f) for (int k = 0; k < 8; k++)
+            {
+                float w = k * Mathf.PI / 4;
+                if (F.welt.Rand(ort, ort + new Vector3(Mathf.Sin(w) * r, 0, Mathf.Cos(w) * r), out p, out _) || Flach(p, S.ort) < 2.5f) continue;
+                if (Sichtbar(S, p, true)) return true;
+            }
+            p = ort;
+            return false;
+        }
+        /// Ein ferner Platz weg vom Spieler, nicht an ihm vorbei und möglichst außer Sicht. Ein Versuch je Schritt
+        void SucheFerne(SpielerBild S)
+        {
+            if (F.zeit < fernAb || !F.DarfPlanen()) return;
+            int k = fernK++ % 9, runde = (fernK - 1) / 9;
+            if (fernK >= 27) { fernK = 0; fernAb = F.zeit + 4; }
+            float w = Mathf.Atan2(ort.x - S.ort.x, ort.z - S.ort.z) + (k + 1) / 2 * .4f * (k % 2 == 0 ? 1 : -1), r = runde == 0 ? 55 : runde == 1 ? 38 : 22, dist = Flach(S.ort, ort);
+            if (!F.welt.Boden(ort + new Vector3(Mathf.Sin(w) * r, 0, Mathf.Cos(w) * r), 6, out var p) || Flach(p, S.ort) < dist + 6) return;
+            if (runde < 2 && Sichtbar(S, p, false)) return;
+            if (!F.welt.Weg(ort, p, probe, out int n) || n == 0 || Flach(probe[n - 1], p) > 3) return;
+            var a = ort;
+            for (int i = 0; i < n; a = probe[i++])
+            {
+                float rx = probe[i].x - a.x, rz = probe[i].z - a.z, t = Mathf.Clamp01(((S.ort.x - a.x) * rx + (S.ort.z - a.z) * rz) / Mathf.Max(.01f, rx * rx + rz * rz));
+                if (Laenge(a.x + rx * t - S.ort.x, a.z + rz * t - S.ort.z) < Mathf.Min(8, dist * .7f)) return;
+            }
+            (weg, probe) = (probe, weg);
+            wegN = n;
+            wegI = 0;
+            wegZiel = fernZiel = p;
+            planT = .6f;
+            fernK = 0;
+            fernT = 45;
+            entkommt = true;
+        }
+
         // ---------- Granaten ----------
         bool Ausweichen(ref Vector3? ziel, ref float speed, ref Vector3? schau)
         {
@@ -545,6 +696,7 @@ namespace Kampf
         void Schiessen(float dt, SpielerBild S, float dist, float zumSpieler, bool ducken, bool festgenagelt, bool eilt, ref float speed)
         {
             feuerT -= dt;
+            if (gibtAufT > 0) return; // die Waffe ist schon halb unten
             // Nach Sichtverlust ein paar ungezielte Feuerstöße auf die letzte Stelle (treffen nie). Wer niederhält, bleibt länger dran.
             // Festgenagelt in der Deckung: blind über die Kante. Auf der Flucht nur blind
             bool ueber = festgenagelt && weiss;

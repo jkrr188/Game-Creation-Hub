@@ -22,6 +22,7 @@ namespace Kampf
 
         void Awake()
         {
+            if (KampfDaten.Menschen != null) menschen = gameObject.AddComponent<Menschenklang>();
             float rate = AudioSettings.outputSampleRate;
             wind = Quelle("Wind", 0);
             wind.clip = Schrittklang.Clip("Wind", KlangBau.Wind(14, rate), 2);
@@ -89,6 +90,7 @@ namespace Kampf
         public void Zuruf(string text, Vector3 ort)
         {
             if (rufe == null || string.IsNullOrEmpty(text)) return;
+            if (menschen) { menschen.Sprich(Stimme.Ruf, text, ort); return; } // dort nebenher gerechnet
             if (!zurufe.TryGetValue(text, out var c))
                 zurufe[text] = c = Schrittklang.Clip("Zuruf", KlangBau.Zuruf(Mathf.Clamp(text.Length / 4, 2, 7), text.Length * 17 + text[0], AudioSettings.outputSampleRate), 1);
             var q = rufe[rufNr = (rufNr + 1) % rufe.Length];
@@ -98,9 +100,26 @@ namespace Kampf
             q.Play();
         }
 
+        // ---------- Menschen (Häuserkampf) ----------
+        public enum Stimme { Ruf, Gemurmel, Flehen, Fluestern }
+        /// Nur da, wenn das Spiel Menschen hat. In allen anderen Spielen entstehen diese Quellen und Klänge nie
+        Menschenklang menschen;
+        public void Sprich(Stimme art, string text, Vector3 ort)
+        {
+            if (menschen) menschen.Sprich(art, text, ort);
+            else Zuruf(text, ort);
+        }
+        /// Wer an diesem Ort gerade spricht, bricht mitten im Wort ab (getroffen oder tot)
+        public void Verstumme(Vector3 ort) { if (menschen) menschen.Verstumme(ort); }
+        /// Der Spieler hat getötet: Die Welt wird dumpf, Ton im Ohr, eigener Atem. staerke 0…1, unter .4 nur kurz und leicht
+        public void Nachhall(float staerke) { if (menschen) menschen.Nachhall(staerke); }
+        /// Handy klingelt an diesem Ort und folgt ihm, null = verstummt
+        public void Handy(Transform wo) { if (menschen) menschen.Handy(wo); }
+
         void Update()
         {
             float dt = Time.unscaledDeltaTime, welt = 1 - gedaempft * .65f;
+            if (menschen) menschen.gedaempft = gedaempft;
             wind.volume = Mathf.MoveTowards(wind.volume, .22f * welt, dt * .3f);
             var s = Lage.spieler;
             var ohr = Camera.main ? Camera.main.transform.position : transform.position;
