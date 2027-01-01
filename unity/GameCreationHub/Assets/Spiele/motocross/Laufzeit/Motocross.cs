@@ -12,7 +12,7 @@ using Einstellungen = Mx.Einstellungen;
 using Menue = Mx.Menue;
 
 /// Spielablauf von Motocross: Menü → Event → Ergebnis. Eingabe → feste 1/60-s-Physik → Bild dazwischen gerechnet.
-///   Regeln      Kampagne, Rennen, Wertung, Spielstand, Flow, Front, Geist (ohne Szene, geprüft von unity/werkzeuge/mxtest)
+///   Regeln      Kampagne, Rennen, Wertung, Spielstand, Flow, Kette, Absprunggefuehl, Zwischenzeiten, Zweikampf, Front, Geist (ohne Szene, geprüft von unity/werkzeuge/mxtest)
 ///   Bild        Kameramann, Anzeige, Menue, GeistFahrer, FrontBild, Startgatter
 ///   Prüfung     MotocrossPruefung.cs (-fotos, -messen, -probe, -menue), Regler-Fenster in MotocrossRegler.cs
 /// Startschalter, alle springen ohne Menü ins Fahren:
@@ -496,13 +496,22 @@ public partial class Motocross : MonoBehaviour
         umgebung.Jubel(neu ? 1 : .6f);
         if (rennen != null && (rennen.Endlos || b.runde <= rennen.Runden))
         {
-            string dazu = !rennen.Endlos && b.runde == rennen.Runden ? "Letzte Runde" : neu ? "Neue Bestzeit" : "";
-            anzeige?.Sag("Runde " + Wertung.Uhr(t, 2), dazu, 3, neu ? Zeichen.GELB : null);
+            string zeit = "Runde " + Wertung.Uhr(t, 2) + (neu ? "   Neue Bestzeit" : "");
+            if (!rennen.Endlos && rennen.Runden > 1 && b.runde == rennen.Runden) LetzteRunde(zeit);
+            else anzeige?.Sag("Runde " + Wertung.Uhr(t, 2), neu ? "Neue Bestzeit" : "", 3, neu ? Zeichen.GELB : null);
         }
         if (!neu || probe || bot != null) return;
         PlayerPrefs.SetFloat(BestSchluessel, t);
         stand.MerkeBest(T.id, stand.AufbauVon(bike));
         SichereStand();
+    }
+    /// Laut und groß, damit man weiß: Jetzt gilt es
+    void LetzteRunde(string zeit)
+    {
+        toene.Los();
+        umgebung.Jubel(1);
+        Zuschauer.Jubel(new(b.x, b.y, b.z), 1);
+        anzeige?.Sag("Letzte Runde", zeit, 3.4f, Zeichen.GELB);
     }
     void BeiBeruehrung(Rivale r, float staerke)
     {
