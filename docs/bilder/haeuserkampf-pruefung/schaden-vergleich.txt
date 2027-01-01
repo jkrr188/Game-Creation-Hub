@@ -1,0 +1,12 @@
+Schaden am Testspieler (schadenFaktor .12) und Sekunde der geschafften Ziele
+w = 6e903962, d und m1/m5 = d80ab230, alles ohne Fenster
+m1.txt | 4 | abschnitt1: 81 abschnitt2: 92 konter: 108 
+m5.txt | 0 | offizier1: 41 offizier3: 59 
+nochmal/d2-m1.txt | 4 | abschnitt1: 71 abschnitt2: 79 konter: 103 
+nochmal/d2-m5.txt | 2 | offizier1: 39 offizier2: 44 offizier3: 64 
+nochmal/d3-m1.txt | 3 | abschnitt1: 68 abschnitt2: 83 konter: 103 
+nochmal/d3-m5.txt | 3 | offizier1: 41 offizier2: 42 offizier3: 61 
+nochmal/w1-m1.txt | 6 | abschnitt1: 71 abschnitt2: 91 konter: 104 
+nochmal/w1-m5.txt | 2 | offizier1: 41 offizier2: 45 offizier3: 60 
+nochmal/w2-m1.txt | 1 | abschnitt1: 69 abschnitt2: 87 konter: 106 
+nochmal/w2-m5.txt | 0 | offizier1: 44 offizier3: 65 

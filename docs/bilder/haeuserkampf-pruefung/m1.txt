@@ -11,23 +11,23 @@ PROBE ok C im Sprint rutscht: True
 PROBE ok Leertaste springt: 2,2
 PROBE ok Über Deckung steigen (z): -47,1
 PROBE ok Rechte Maus zielt: 1,00
-PROBE ok Linke Maus schießt (Patronen): 2
+PROBE ok Linke Maus schießt (Patronen): 6
 PROBE ok R lädt nach: 30
 PROBE ok Esc hält an: True
 PROBE ok Esc geht weiter: True
 PROBE ok Begrenzer: laute Summe bleibt sauber, Leises unverändert: Spitze 4,11 → 0,89, leise 0,50 → 0,50
-PROBE ok Kartenrand hält (Stellen, weitester Schritt hinaus in m): 16, 3,1 bei (-20, 0, 90), geklettert True
+PROBE ok Kartenrand hält (Stellen, weitester Schritt hinaus in m): 16, 3,1 bei (20, 0, 90), geklettert True
 PROBE ok Granate ist nach dem Zurücksetzen wieder da: leer True, dann 1
 PROBE ok Leere Waffe lädt nach dem Zurücksetzen von selbst: leer True, dann 30
-PROBE ok Ziel abschnitt1 geschafft (Sekunde): 83
-PROBE ok Ziel abschnitt2 geschafft (Sekunde): 90
-PROBE ok Ziel konter geschafft (Sekunde): 107
-PROBE ok Schüsse, Treffer, Abschüsse: 134, 92, 12
-PROBE ok Jeder Tote hat einen eigenen Namen: 12 Namen, 2 wehrlos, 4 verschont
-PROBE FEHLER Gegner treffen den Spieler (Schaden): 0
-PROBE ok Einsatz geschafft: 3245 Punkte, 3 Sterne
+PROBE ok Ziel abschnitt1 geschafft (Sekunde): 81
+PROBE ok Ziel abschnitt2 geschafft (Sekunde): 92
+PROBE ok Ziel konter geschafft (Sekunde): 108
+PROBE ok Schüsse, Treffer, Abschüsse: 137, 97, 14
+PROBE ok Jeder Tote hat einen eigenen Namen: 14 Namen, 0 wehrlos, 2 verschont
+PROBE ok Gegner treffen den Spieler (Schaden): 4
+PROBE ok Einsatz geschafft: 3249 Punkte, 3 Sterne
 PROBE ok Freischaltung (mp, rotpunkt): waffe:mp aufsatz:rotpunkt
 PROBE ok Ab Zwischenstand: Einsatz läuft weiter: konter
 PROBE ok Ab Zwischenstand: Gegenangriff steht: 6
-PROBE ok Ab Zwischenstand: Spieler am alten Ort: 0.0 m daneben, (6, 0, -16)
+PROBE ok Ab Zwischenstand: Spieler am alten Ort: 0.0 m daneben, (21, 0, 8)
 PROBE ok Tod beendet den Einsatz: Du bist auch nur ein Name.

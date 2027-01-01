@@ -1,1 +1,1 @@
-6e903962, ohne Fenster (Anzeige fehlt): menschen-*, nah-kopfschuss, m1, m2, m5, m6. Noch a5a8a343: m3, m4. Mit Fenster, 8409db17: ergebnis.jpg, tempo-vergleich.txt.
+d80ab230, ohne Fenster (Anzeige fehlt): menschen-*, nah-kopfschuss, m1, m5, uebersicht-gefecht, schaden-vergleich. 6e903962: m2, m6. a5a8a343: m3, m4. Mit Fenster, 8409db17: ergebnis.jpg, tempo-vergleich.txt.
