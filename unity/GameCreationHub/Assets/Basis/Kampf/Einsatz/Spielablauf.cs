@@ -83,6 +83,7 @@ namespace Kampf
                 gewissen.ruf = (text, sek) => { hud.ruf = text; rufZeit = sek; };
                 gewissen.verstummt = () => rufZeit = Mathf.Min(rufZeit, .15f);
                 gewissen.hinweisWeg = () => hinweisZeit = Mathf.Min(hinweisZeit, .1f);
+                gewissen.Beginne();
             }
             waffen.Starte(kamera, kaempfer, Ausruestung.dabei, Ausruestung.an);
             Lage.stufe = Stand.stand.stufe;

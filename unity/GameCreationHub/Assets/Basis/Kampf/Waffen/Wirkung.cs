@@ -278,6 +278,9 @@ namespace Kampf
                 for (int i = 0; i < (gross ? 5 : 3); i++)
                     Stoss(staub, o, richtung * Z(.4f, 1.6f) + Random.insideUnitSphere * .6f, .09f * fern * k, Z(.3f, .5f), a.staub, .75f);
                 if (schwer)
+                    for (int i = 0; i < 3; i++) // auch zum Schützen hin, sonst verdeckt ihn der Körper
+                        Stoss(staub, o + n * Z(.04f, .1f), n * Z(.3f, .9f) + Random.insideUnitSphere * .4f, Z(.10f, .16f) * fern, Z(.45f, .8f), new Color(.26f, .012f, .01f), .8f);
+                if (schwer)
                     for (int i = 0; i < 4; i++)
                         Stoss(staub, o + richtung * Z(.05f, .25f), richtung * Z(.5f, 1.5f) + Random.insideUnitSphere * .35f, Z(.13f, .2f) * fern, Z(.5f, .9f), new Color(.22f, .012f, .01f), .85f);
                 else

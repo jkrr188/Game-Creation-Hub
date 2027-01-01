@@ -41,7 +41,8 @@ namespace Kampf
         /// Kniet der Spieler gerade bei jemandem, gehört die Benutzen-Taste ihm
         public bool Hilft => naechster != null;
 
-        void Start()
+        /// Vom Ablauf, sobald alle Verweise stehen. Nicht Start: Der erste Schritt kommt schon im selben Bild
+        public void Beginne()
         {
             bild = gameObject.AddComponent<Gewissensbild>();
             foreach (var t in stand.stand.tote)
