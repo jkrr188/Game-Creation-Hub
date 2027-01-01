@@ -1,1 +1,0 @@
-TEMPO m5: 56.9 Bilder/s, langsamstes 1 % 18.4, längstes Bild 343 ms, bis 12 Gegner, 1920×1080

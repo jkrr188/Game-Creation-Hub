@@ -4,14 +4,13 @@ PROBE ok Spieler steht am Boden: (-91.5, 0.1, -80.6)
 PROBE ok Weg zum Ort start: (-91.5, 0.1, -80.6)
 PROBE ok Mündungsfeuer an der Wand, 20 Grad (weiße Fläche in %): 0,0
 PROBE ok Mündungsfeuer an der Wand, 55 Grad (weiße Fläche in %): 0,0
-PROBE ok Ziel offizier1 geschafft (Sekunde): 41
-PROBE ok Ziel offizier2 geschafft (Sekunde): 46
-PROBE ok Ziel offizier3 geschafft (Sekunde): 58
-PROBE ok Schüsse, Treffer, Abschüsse: 107, 100, 14
-PROBE ok Jeder Tote hat einen eigenen Namen: 14 Namen, 0 wehrlos, 1 verschont
-PROBE ok Gegner treffen den Spieler (Schaden): 7
-PROBE ok Einsatz geschafft: 3453 Punkte, 3 Sterne
+PROBE ok Ziel offizier1 geschafft (Sekunde): 46
+PROBE ok Ziel offizier2 geschafft (Sekunde): 83
+PROBE ok Schüsse, Treffer, Abschüsse: 175, 80, 12
+PROBE ok Jeder Tote hat einen eigenen Namen: 12 Namen, 0 wehrlos, 2 verschont
+PROBE ok Gegner treffen den Spieler (Schaden): 6
+PROBE ok Einsatz geschafft: 3217 Punkte, 3 Sterne
 PROBE ok Zwischenstand gemerkt: True
 PROBE ok Ab Zwischenstand: Einsatz läuft weiter: zurueck
-PROBE ok Ab Zwischenstand: Spieler steht am Boden: (-83.4, 0.2, -34.3)
+PROBE ok Ab Zwischenstand: Spieler steht am Boden: (-70.0, 0.1, -27.1)
 PROBE ok Tod beendet den Einsatz: Du bist auch nur ein Name.

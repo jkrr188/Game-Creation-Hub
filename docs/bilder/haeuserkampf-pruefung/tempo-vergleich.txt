@@ -1,0 +1,39 @@
+Messreihe 8409db17 (neu) gegen js Hub-Fassung (alt), abgebrochen vor v-alt-m1b
+== v-neu-m5a Versuch 1, gestört: 0, Last 4.56
+TEMPO m5: 86.3 Bilder/s, langsamstes 1 % 57.2, längstes Bild 32 ms, bis 12 Gegner, 1920×1080
+
+v-alt-m5a: Sperre unity belegt
+== v-alt-m5a Versuch 2, gestört: 0, Last 3.93
+TEMPO m5: 80.4 Bilder/s, langsamstes 1 % 46.5, längstes Bild 34 ms, bis 12 Gegner, 1920×1080
+== v-neu-m1a Versuch 1, gestört: 12, Last 5.03
+TEMPO m1: 66.8 Bilder/s, langsamstes 1 % 22.3, längstes Bild 58 ms, bis 8 Gegner, 1920×1080
+58 ms bei 4.1 s, 2.76 s nach Tod 3, 7 Gegner, KI 0.5 ms
+51 ms bei 10.5 s, 3.67 s nach Tod 5, 5 Gegner, KI 0.1 ms
+50 ms bei 1.7 s, 0.39 s nach Tod 3, 7 Gegner, KI 0.1 ms
+49 ms bei 2.5 s, 1.17 s nach Tod 3, 7 Gegner, KI 0.1 ms
+49 ms bei 10.6 s, 3.81 s nach Tod 5, 5 Gegner, KI 0.4 ms
+49 ms bei 10.4 s, 3.57 s nach Tod 5, 5 Gegner, KI 0.1 ms
+49 ms bei 10.5 s, 3.72 s nach Tod 5, 5 Gegner, KI 0.1 ms
+49 ms bei 2.4 s, 1.12 s nach Tod 3, 7 Gegner, KI 0.1 ms
+49 ms bei 9.4 s, 2.63 s nach Tod 5, 5 Gegner, KI 0.4 ms
+48 ms bei 2.4 s, 1.07 s nach Tod 3, 7 Gegner, KI 0.1 ms
+48 ms bei 1.8 s, 0.53 s nach Tod 3, 7 Gegner, KI 0.1 ms
+48 ms bei 2.0 s, 0.71 s nach Tod 3, 7 Gegner, KI 0.1 ms
+48 ms bei 9.5 s, 2.73 s nach Tod 5, 5 Gegner, KI 0.1 ms
+48 ms bei 10.6 s, 3.76 s nach Tod 5, 5 Gegner, KI 0.0 ms
+48 ms bei 10.4 s, 3.62 s nach Tod 5, 5 Gegner, KI 0.1 ms
+== v-neu-m1a Versuch 2, gestört: 0, Last 5.07
+TEMPO m1: 63.7 Bilder/s, langsamstes 1 % 49.5, längstes Bild 48 ms, bis 8 Gegner, 1920×1080
+48 ms bei 6.7 s, 0.02 s nach Tod 6, 4 Gegner, KI 0.0 ms
+== v-alt-m1a Versuch 1, gestört: 0, Last 4.48
+TEMPO m1: 60.3 Bilder/s, langsamstes 1 % 51.4, längstes Bild 20 ms, bis 9 Gegner, 1920×1080
+== v-neu-m5b Versuch 1, gestört: 0, Last 6.48
+TEMPO m5: 76.2 Bilder/s, langsamstes 1 % 50.2, längstes Bild 34 ms, bis 11 Gegner, 1920×1080
+
+== v-alt-m5b Versuch 1, gestört: 0, Last 9.12
+TEMPO m5: 75.6 Bilder/s, langsamstes 1 % 47.9, längstes Bild 38 ms, bis 12 Gegner, 1920×1080
+== v-neu-m1b Versuch 1, gestört: 0, Last 9.70
+TEMPO m1: 72.1 Bilder/s, langsamstes 1 % 55.4, längstes Bild 48 ms, bis 9 Gegner, 1920×1080
+48 ms bei 9.9 s, 0.01 s nach Tod 7, 3 Gegner, KI 0.2 ms
+43 ms bei 18.9 s, 0.01 s nach Tod 10, 6 Gegner, KI 0.0 ms
+
