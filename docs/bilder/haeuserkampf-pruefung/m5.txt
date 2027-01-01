@@ -2,15 +2,16 @@ PROBE ok Einsatz m5 läuft: m5
 PROBE ok Szene: M5
 PROBE ok Spieler steht am Boden: (-91.5, 0.1, -80.6)
 PROBE ok Weg zum Ort start: (-91.5, 0.1, -80.6)
-PROBE ok Mündungsfeuer an der Wand, 20 Grad (weiße Fläche in %): 8,9
-PROBE ok Mündungsfeuer an der Wand, 55 Grad (weiße Fläche in %): 0,8
-PROBE ok Ziel offizier1 geschafft (Sekunde): 44
+PROBE ok Mündungsfeuer an der Wand, 20 Grad (weiße Fläche in %): 9,1
+PROBE ok Mündungsfeuer an der Wand, 55 Grad (weiße Fläche in %): 0,6
+PROBE ok Ziel offizier1 geschafft (Sekunde): 42
+PROBE ok Ziel offizier2 geschafft (Sekunde): 44
 PROBE ok Ziel offizier3 geschafft (Sekunde): 56
-PROBE ok Schüsse, Treffer, Abschüsse: 107, 91, 12
-PROBE ok Jeder Tote hat einen eigenen Namen: 12 Namen, 0 wehrlos, 2 verschont
-PROBE ok Gegner treffen den Spieler (Schaden): 2
-PROBE ok Einsatz geschafft: 3421 Punkte, 3 Sterne
+PROBE ok Schüsse, Treffer, Abschüsse: 108, 98, 11
+PROBE ok Jeder Tote hat einen eigenen Namen: 11 Namen, 0 wehrlos, 1 verschont
+PROBE FEHLER Gegner treffen den Spieler (Schaden): 0
+PROBE ok Einsatz geschafft: 3454 Punkte, 3 Sterne
 PROBE ok Zwischenstand gemerkt: True
 PROBE ok Ab Zwischenstand: Einsatz läuft weiter: zurueck
-PROBE ok Ab Zwischenstand: Spieler steht am Boden: (-85.2, 0.2, -33.3)
+PROBE ok Ab Zwischenstand: Spieler steht am Boden: (-78.6, 0.2, -72.3)
 PROBE ok Tod beendet den Einsatz: Du bist auch nur ein Name.

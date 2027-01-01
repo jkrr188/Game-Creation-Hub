@@ -1,1 +1,1 @@
-Alles = a5a8a343, ohne Fenster aufgenommen (Anzeige fehlt). Ausnahmen mit Fenster: ergebnis.jpg und tempo-vergleich.txt = 8409db17. Ältere Bilder mit Anzeige stehen in den vorigen Commits.
+6e903962, ohne Fenster (Anzeige fehlt): menschen-*, nah-kopfschuss, m1, m2, m5, m6. Noch a5a8a343: m3, m4. Mit Fenster, 8409db17: ergebnis.jpg, tempo-vergleich.txt.

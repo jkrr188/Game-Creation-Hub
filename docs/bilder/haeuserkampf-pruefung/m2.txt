@@ -5,13 +5,13 @@ PROBE ok Weg zum Ort tuer: (-31.8, 0.2, 7.0)
 PROBE ok Weg zum Ort geisel: (-40.9, 3.2, 2.1)
 PROBE ok Weg zum Ort abholung: (-24.5, 0.1, 35.0)
 PROBE ok Mündungsfeuer an der Wand, 20 Grad (weiße Fläche in %): 0,1
-PROBE ok Mündungsfeuer an der Wand, 55 Grad (weiße Fläche in %): 7,3
-PROBE ok Ziel tuer geschafft (Sekunde): 41
+PROBE ok Mündungsfeuer an der Wand, 55 Grad (weiße Fläche in %): 7,8
+PROBE ok Ziel tuer geschafft (Sekunde): 40
 PROBE ok Ziel befreien geschafft (Sekunde): 47
-PROBE ok Begleiter hält mit (größter Abstand, m): 10,3
-PROBE ok Schüsse, Treffer, Abschüsse: 80, 74, 15
-PROBE ok Jeder Tote hat einen eigenen Namen: 15 Namen, 0 wehrlos, 0 verschont
-PROBE ok Gegner treffen den Spieler (Schaden): 12
+PROBE ok Begleiter hält mit (größter Abstand, m): 7,7
+PROBE ok Schüsse, Treffer, Abschüsse: 87, 78, 13
+PROBE ok Jeder Tote hat einen eigenen Namen: 13 Namen, 0 wehrlos, 2 verschont
+PROBE ok Gegner treffen den Spieler (Schaden): 5
 PROBE ok Einsatz geschafft: 3438 Punkte, 3 Sterne
 PROBE ok Zwischenstand gemerkt: True
 PROBE ok Ab Zwischenstand: Einsatz läuft weiter: begleiten
