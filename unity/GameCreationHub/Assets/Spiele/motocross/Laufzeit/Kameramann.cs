@@ -61,6 +61,8 @@ namespace Mx
         Vector3 ortAlt, fahrt;
         float tempoAlt, schub, steigt, rampe, stoss, abdruck, springtZiel, bildNick, neben, quer, flugSeite = 1;
         bool warLuft;
+        /// Auf dieser Seite steht sie im Sprung neben dem Motorrad (−1, 1)
+        public float FlugSeite => flugSeite;
         /// Wo das Motorrad aufkommt, wenn nichts mehr passiert, und wie sehr das zählt (0…1, erst bei Sprüngen ab einer halben Sekunde)
         public Vector3 Landepunkt { get; private set; }
         public float Springt { get; private set; }
@@ -202,7 +204,7 @@ namespace Mx
                 fuss.x = Mathf.Lerp(fuss.x, l.fahrer.x, liegt);
                 fuss.z = Mathf.Lerp(fuss.z, l.fahrer.z, liegt);
             }
-            if (Springt < .05f && Mathf.Abs(kurvenblick) > 1) flugSeite = Mathf.Sign(kurvenblick); // je Sprung eine Seite, kein Pendeln
+            if (Springt < .05f && Mathf.Abs(kurvenblick) > 2) flugSeite = Mathf.Sign(kurvenblick); // je Sprung eine Seite, kein Pendeln
             quer = Mathf.Lerp(quer, Springt * Mathf.Clamp01(Mathf.Abs(l.whip) / 1.1f), F(4));
             neben = sofort ? 0 : Mathf.Lerp(neben, Springt * flugSeite * (NEBEN + NEBEN_WHIP * quer) * kraft * (1 - liegt), F(4));
             ueber += quer * UEBER_WHIP * kraft;

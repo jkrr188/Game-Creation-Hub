@@ -18,7 +18,6 @@ public partial class Motocross
     Rennen verbunden;
     float publikum, medailleEben;
     bool Spieler => bot == null && !probe;
-    string ZwischenSchluessel => "mx4-zwischen-" + T.id;
     /// Duckt sich der Fahrer so tief, dass er sich abdrücken kann? Dieselbe Grenze wie im Fahrwerk
     bool Tief => ein.vorn || ein.sim && ein.gewicht < -.6f;
 

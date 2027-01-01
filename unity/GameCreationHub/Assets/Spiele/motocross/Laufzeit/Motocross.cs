@@ -433,6 +433,7 @@ public partial class Motocross : MonoBehaviour
     // Fassung 4: Jede Bestzeit gehört zu einem Stand der Strecke. Ist sie umgebaut, fängt die Bestzeit neu an, sonst wäre sie nie zu schlagen
     const string BESTZEIT = "mx4-bestzeit-", BAHN = "mx4-bahn-"; // die Bestzeit liest auch das Menü
     string BestSchluessel => BESTZEIT + T.id;
+    string ZwischenSchluessel => "mx4-zwischen-" + T.id; // gehört zur Bestzeit und verfällt mit ihr
     /// Kennzahl aus Länge und Hindernissen: ändert sich mit jedem Umbau, der die Rundenzeit verschiebt
     int Abdruck
     {

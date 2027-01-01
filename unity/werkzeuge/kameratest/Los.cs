@@ -48,7 +48,7 @@ static class Los
         return f;
     }
 
-    struct Bild { public float t, yaw, nick, roll, feld, gross, radX, radY, hoehe, ab, griffY, griffX, landX, landY, landZ, tempo; public Vector3 rel; public bool luft, sturz, verdeckt; public int i; }
+    struct Bild { public float t, yaw, nick, roll, feld, gross, radX, radY, hoehe, ab, griffY, griffX, landX, landY, landZ, tempo, seite; public Vector3 rel; public bool luft, sturz, verdeckt; public int i; }
 
     static Transform Teil(Transform p, Vector3 o = default) => new(null, p, o);
     static (float x, float y, float z) Im(Camera k, Vector3 p)
@@ -100,7 +100,7 @@ static class Los
                 t = (float)t, i = i, verdeckt = land < f.auf.Count && Verdeckt(r.koerper, q.position, f.bilder[f.auf[land]].ort, ego), luft = l.luft, sturz = l.sturz || hart, tempo = l.tempo, feld = kam.fieldOfView,
                 yaw = Mathf.Atan2(vorn.x, vorn.z) * Mathf.Rad2Deg, nick = Mathf.Asin(vorn.y) * Mathf.Rad2Deg, roll = Mathf.Asin(rechts.y) * Mathf.Rad2Deg,
                 gross = (kopf.y - fuss.y) / 2, radX = mitte.x, radY = mitte.y, griffX = griff.x, griffY = griff.y, landX = ziel.Item1, landY = ziel.Item2, landZ = ziel.Item3,
-                hoehe = q.position.y - l.ort.y, rel = q.position - l.ort, ab = Mathf.Sqrt((q.position.x - l.ort.x) * (q.position.x - l.ort.x) + (q.position.z - l.ort.z) * (q.position.z - l.ort.z)),
+                seite = k.FlugSeite, hoehe = q.position.y - l.ort.y, rel = q.position - l.ort, ab = Mathf.Sqrt((q.position.x - l.ort.x) * (q.position.x - l.ort.x) + (q.position.z - l.ort.z) * (q.position.z - l.ort.z)),
             });
         }
         return aus;
@@ -203,15 +203,21 @@ static class Los
         // Im Helm geht der Lenker im Bild vor: Kippt das Motorrad plötzlich nach vorn, darf der Blick kurz schneller folgen (vor Runde 17: 159°/s)
         Pruef(yaw < (ego ? 145 : 165) && nick < (ego ? 140 : 65) && roll < (ego ? 100 : 50), $"{wo}: Drehraten im Rahmen");
         // gleiche Zeitpunkte: jedes 5. Bild bei 60, jedes 12. bei 144
+        // Im Sprung steht die Kamera links oder rechts neben dem Motorrad. Ganz ohne Kurve davor ist das ein Münzwurf: solche Sprünge zählen hier nicht, es dürfen nur wenige sein
         float dOrt = 0, dGrad = 0, dFeld = 0;
+        int anders = 0, alle = 0, ruht = 0;
         for (int i = 20; i * 5 < b.Count && i * 12 < c.Count; i++)
         {
             var (x, y) = (b[i * 5], c[i * 12]);
             if (!Gut(x) || !Gut(y)) continue;
+            alle++;
+            if (x.seite != y.seite) { anders++; ruht = 18; }
+            if (ruht-- > 0) continue; // danach eineinhalb Sekunden, bis beide wieder gleich stehen
             if (Environment.GetEnvironmentVariable("WO") != null && ((x.rel - y.rel).magnitude > .1f || Math.Abs(x.nick - y.nick) > 1)) Console.WriteLine($"   {x.t:0.00} s {(x.luft ? "Luft" : "Boden")} ab {x.ab:0.00}/{y.ab:0.00} hoch {x.hoehe:0.00}/{y.hoehe:0.00} nick {x.nick:0.0}/{y.nick:0.0} yaw {x.yaw:0.0}/{y.yaw:0.0} feld {x.feld:0.0}/{y.feld:0.0}");
             dOrt = Math.Max(dOrt, (x.rel - y.rel).magnitude); dFeld = Math.Max(dFeld, Math.Abs(x.feld - y.feld));
             dGrad = Math.Max(dGrad, Math.Max(Math.Abs(Mathf.DeltaAngle(x.yaw, y.yaw)), Math.Max(Math.Abs(x.nick - y.nick), Math.Abs(x.roll - y.roll))));
         }
+        Pruef(anders < alle * .1f, $"{wo}: Seite im Sprung bei 60 und 144 Bildern fast immer gleich ({anders} von {alle} Zeitpunkten anders)");
         Pruef(dOrt < .16f && dGrad < 2.5f && dFeld < .7f, $"{wo}: 60 und 144 Bilder je Sekunde gleich (höchstens {dOrt * 100:0.0} cm, {dGrad:0.00}°, Sichtfeld {dFeld:0.00}°)");
     }
     /// länger als eine halbe Sekunde in der Luft
