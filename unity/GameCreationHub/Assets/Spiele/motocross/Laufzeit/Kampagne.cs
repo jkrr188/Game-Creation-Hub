@@ -32,7 +32,7 @@ namespace Mx
         public static readonly Stufe[] Stufen =
         {
             new() { name = "Rookie", text = "Ruhige Gegner, viel Zeit", zeit = 1.15f, punkte = .8f, front = 15.8f },
-            new() { name = "Amateur", text = "So ist es gedacht", zeit = 1, punkte = 1, front = 21.05f },
+            new() { name = "Amateur", text = "So ist es gedacht", zeit = 1, punkte = 1, front = 21.2f },
             new() { name = "Profi", text = "Schnelle Gegner, knappe Zeiten", zeit = .975f, punkte = 1.3f, front = 21.3f },
         };
 
