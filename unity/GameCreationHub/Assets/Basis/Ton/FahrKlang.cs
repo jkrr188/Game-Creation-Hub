@@ -28,9 +28,11 @@ namespace Basis.Ton
         /// <summary>Unterschied zwischen links und rechts zum letzten Abtastwert (links = Wert + Seite, rechts = Wert − Seite): Wind strömt an beiden Ohren anders.</summary>
         public float Seite { get; private set; }
 
+        /// <summary>Tiefer Federweg bei der Landung, 0 = ohne (Autos), 1 = Motorrad.</summary>
+        public volatile float Wucht;
         volatile float stossWunsch, sturzWunsch, ritschWunsch;
-        readonly float rate, kZiel, kBoden, kStoss, kStossSchnell, kSturz, kStein, kFlug, kBoe, kAnschlag, kWind;
-        float v, s, b, stoss, stossAlt, stossPhase, sturz, scharren, bisStein, stein, flug, boe, boeZiel, anschlag, nachIn, nachStaerke, streu, windTief, windTiefS, nass, federn, kette, hagel, bisGlied, glied, ritsch; bool steinHell;
+        readonly float rate, kZiel, kBoden, kStoss, kStossSchnell, kSturz, kStein, kFlug, kBoe, kAnschlag, kWind, kWeg;
+        float v, s, b, stoss, stossAlt, stossPhase, weg, wegPhase, sturz, scharren, bisStein, stein, flug, boe, boeZiel, anschlag, nachIn, nachStaerke, streu, windTief, windTiefS, nass, federn, kette, hagel, bisGlied, glied, ritsch; bool steinHell;
         int bisBoe; Filter rollen, grollen, schleifen, wind, windSeite, steine, plastik, dumpf, blech, rahmen, feder, matsch, oel, gelenk, metall, folie;
         double stollen;
         uint zufall;
@@ -40,7 +42,7 @@ namespace Basis.Ton
             if (abtastrate < 8000) throw new ArgumentOutOfRangeException(nameof(abtastrate));
             rate = abtastrate; zufall = unchecked((uint)saat * 2654435761u) | 1u;
             float K(float sek) => 1f - (float)Math.Exp(-1.0 / (sek * rate));
-            kZiel = K(.03f); kBoden = K(.008f); kStoss = K(.075f); kStossSchnell = K(.012f); kSturz = K(.38f); kStein = K(.0016f); kFlug = K(.28f); kBoe = K(.35f); kWind = K(1 / (6.2832f * 1100)); kAnschlag = K(.028f);
+            kZiel = K(.03f); kBoden = K(.008f); kStoss = K(.075f); kStossSchnell = K(.012f); kSturz = K(.38f); kStein = K(.0016f); kFlug = K(.28f); kBoe = K(.35f); kWind = K(1 / (6.2832f * 1100)); kAnschlag = K(.028f); kWeg = K(.13f);
             grollen.Stelle(85, 1.4f, rate); dumpf.Stelle(260, .8f, rate); blech.Stelle(1900, 5, rate); steine.Stelle(2300, 2.2f, rate); plastik.Stelle(780, 3, rate); rahmen.Stelle(205, 5, rate); feder.Stelle(610, 9, rate);
             matsch.Stelle(340, 1.1f, rate); oel.Stelle(1500, .8f, rate); gelenk.Stelle(290, 4, rate); metall.Stelle(2700, 4, rate); folie.Stelle(3200, .9f, rate);
         }
@@ -59,7 +61,7 @@ namespace Basis.Ton
         /// <summary>Nächster Abtastwert, ungefähr −1…1.</summary>
         public float Naechster()
         {
-            if (stossWunsch > 0) { float w = stossWunsch; stossWunsch = 0; stoss = Math.Max(stoss, w); stossAlt = stoss; stossPhase = 0; anschlag = Anteil((w - .55f) / .35f); nachIn = .10f * rate; nachStaerke = w; streu = Math.Max(streu, w); }
+            if (stossWunsch > 0) { float w = stossWunsch; stossWunsch = 0; stoss = Math.Max(stoss, w); stossAlt = stoss; stossPhase = 0; weg = Math.Max(weg, Anteil((w - .25f) / .5f) * Anteil(Wucht)); wegPhase = 0; anschlag = Anteil((w - .55f) / .35f); nachIn = .10f * rate; nachStaerke = w; streu = Math.Max(streu, w); }
             if (sturzWunsch > 0) { sturz = 1; scharren = 0; sturzWunsch = 0; }
             v += (90f * Anteil(Math.Abs(Tempo) / 90f) - v) * kZiel; s += (Anteil(Schlupf) - s) * kZiel; flug += ((Boden ? 0f : 1f) - flug) * kFlug; b += ((Boden ? 1f : 0f) - b) * kBoden;
             nass += (Anteil(Nass) - nass) * kZiel; federn += (Anteil(Federn) - federn) * kZiel; kette += (Anteil(Kette) - kette) * kZiel; hagel += (Anteil(Hagel) - hagel) * kZiel;
@@ -97,6 +99,8 @@ namespace Basis.Ton
                 stoss -= stoss * kStoss; stossAlt -= stossAlt * kStossSchnell; stossPhase += (48f + 75f * stossAlt) / rate; if (stossPhase >= 1) stossPhase -= 1;
                 schlag = (float)Math.Sin(stossPhase * 6.2831853) * stoss * .95f + dumpf.Band(r) * stoss * .8f + blech.Band(r) * stossAlt * stossAlt * .35f;
             }
+            // Federweg: Ganz tief sackt das Gewicht in die Federung, der Ton fällt mit, das Öl presst sich durch die Ventile
+            if (weg > 1e-4f) { weg -= weg * kWeg; wegPhase += (34f + 34f * weg) / rate; if (wegPhase >= 1) wegPhase -= 1; schlag += (float)Math.Sin(wegPhase * 6.2831853) * weg * .46f + gelenk.Band(r) * weg * (1f - weg) * 1.1f; }
             // Fahrwerk: Gabel und Dämpfer am Anschlag (Rahmen dröhnt, Metall klackt), 0,1 s später federt alles einmal nach
             if (nachIn > 0 && --nachIn <= 0) { anschlag = Math.Max(anschlag, nachStaerke * nachStaerke * .32f); stossAlt = Math.Max(stossAlt, nachStaerke * .3f); }
             if (anschlag > 1e-4f) { anschlag -= anschlag * kAnschlag; schlag += (rahmen.Band(r) * 2.4f + feder.Band(r) * 1.3f) * anschlag; }

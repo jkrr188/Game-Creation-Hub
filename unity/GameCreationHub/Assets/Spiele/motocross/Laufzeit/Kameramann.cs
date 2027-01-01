@@ -12,11 +12,11 @@ namespace Mx
         /// In der Luft geht sie so viel weiter weg und tiefer, bei hohen Sprüngen noch einmal weiter: Von unten sieht man, wie hoch man fliegt
         const float FLUG_WEG = .9f, FLUG_TIEF = .55f, HOCH_WEG = 1.7f;
         /// Sichtfeld im Stand, Zuwachs bei Vollgas (34 m/s). Beim Aufziehen rückt sie etwas nach, damit das Motorrad nicht schrumpft
-        const float FELD_RUHE = 56, FELD_TEMPO = 18, NACHRUECKEN = .45f;
+        const float FELD_RUHE = 56, FELD_TEMPO = 21, NACHRUECKEN = .55f;
         /// Masse der Kamera: so schnell folgt sie der Höhe (1/s) und so wenig schwingt sie nach. Nach einer Landung taucht sie damit kurz ein
-        const float MASSE = 8, NACHSCHWINGEN = .72f;
+        const float MASSE = 8, NACHSCHWINGEN = .66f;
         /// Kurvenlage in Grad je Bogenmaß Schräglage · mehr Nicken als so (Grad) macht der Horizont nie mit
-        const float LAGE = 5.5f, NICK_AUF = 11, NICK_AB = -17;
+        const float LAGE = 7, NICK_AUF = 11, NICK_AB = -17;
         /// Mindestabstand zum Boden
         const float BODEN = .55f;
         /// Sturz in der Ego-Sicht: So schnell fährt die Kamera aus dem Helm nach hinten (1/s) · Blende vor und nach dem Zurücksetzen (Sekunden)

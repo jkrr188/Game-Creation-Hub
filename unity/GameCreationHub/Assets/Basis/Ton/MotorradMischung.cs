@@ -34,7 +34,7 @@ namespace Basis.Ton
 
         readonly ElektroKlang strom; // statt des Verbrenners, sonst null
         readonly MotorKlang motor; readonly FahrKlang fahrt; readonly float rate, dt, kLaut, kInnen, kHelm, kEcho, kDuck; readonly float[] teil = new float[Takt], echo; readonly int maske, e1, e2, e3, e4;
-        int stelle, i0 = Takt; float n = Leer, gasTraeg, gasVorher, uebermut, whipUhr, halten = 1, gelandet = 1, leise, innen, helmL, helmR, bauch1, bauch2, echoTief, duck, ruhe, wumms; bool schaltete, whipDa; uint wuerfel = 90001; float flatter, ketteZuck, wald, oben0, schub; readonly Nachhall hall;
+        int stelle, i0 = Takt; float n = Leer, gasTraeg, gasVorher, uebermut, whipUhr, halten = 1, gelandet = 1, leise, innen, helmL, helmR, bauch1, bauch2, echoTief, duck, ruhe, wumms; bool schaltete, whipDa; uint wuerfel = 90001; float flatter, ketteZuck, wald, oben0, schub, druck, brap, rumpf1, rumpf2; readonly float kRumpf; readonly Nachhall hall;
         readonly AtemKlang atem; readonly bool zwei; volatile bool startet; float startZeit = -1, startPhase, startTief;
 
         /// <summary>Drehzahl der Kurbelwelle, die gerade zu hören ist (1/min).</summary>
@@ -45,9 +45,9 @@ namespace Basis.Ton
         public MotorradMischung(int abtastrate, float hubraum = 450f, int saat = 7, bool zweitakt = false, bool elektro = false)
         {
             if (elektro) strom = new ElektroKlang(abtastrate, saat);
-            motor = new MotorKlang(abtastrate, hubraum, saat, zweitakt); fahrt = new FahrKlang(abtastrate, saat + 1); rate = abtastrate; dt = Takt / rate;
+            motor = new MotorKlang(abtastrate, hubraum, saat, zweitakt); fahrt = new FahrKlang(abtastrate, saat + 1) { Wucht = 1 }; rate = abtastrate; dt = Takt / rate;
             float K(float sek) => 1f - (float)Math.Exp(-1.0 / (sek * rate));
-            kLaut = K(.025f); kInnen = K(.06f); kHelm = K(1 / (6.2832f * 1500)); kEcho = K(1 / (6.2832f * 1300)); kDuck = K(.12f);
+            kLaut = K(.025f); kInnen = K(.06f); kHelm = K(1 / (6.2832f * 1200)); kEcho = K(1 / (6.2832f * 1300)); kDuck = K(.12f); kRumpf = K(1 / (6.2832f * 170));
             int g = 1024; while (g < rate * .5f) g *= 2; echo = new float[g]; maske = g - 1; e1 = (int)(.127f * rate); e2 = (int)(.171f * rate); e3 = (int)(.293f * rate); e4 = (int)(.367f * rate); hall = new Nachhall(rate); atem = new AtemKlang(rate, saat + 2); zwei = zweitakt;
         }
 
@@ -76,8 +76,8 @@ namespace Basis.Ton
             {
                 gelandet = 0; float whip = Anteil(Math.Abs(Whip));
                 if (whip > .28f && !whipDa) { whipDa = true; whipUhr = .46f; } else if (whip < .1f) whipDa = false;
-                if (hand > .5f && gasVorher <= .5f) uebermut = 1.1f;                                               // frischer Gasstoß darf bis in den Begrenzer
-                if (whipUhr > 0) { whipUhr -= dt; hand = whipUhr > .36f ? 0 : 1; if (whipUhr < .36f) uebermut = .3f; } // zu, dann BRAP
+                if (hand > .5f && gasVorher <= .5f) { uebermut = 1.1f; brap = 1; }                                               // frischer Gasstoß darf bis in den Begrenzer
+                if (whipUhr > 0) { whipUhr -= dt; hand = whipUhr > .36f ? 0 : 1; if (whipUhr < .36f) { if (uebermut < .3f && gasVorher < .5f) brap = 1; uebermut = .3f; } } // zu, dann BRAP
                 uebermut -= dt;
             }
             // Lastwechsel: Beim Aufreißen und Zudrehen strafft sich die Kette mit einem Schlag
@@ -108,6 +108,8 @@ namespace Basis.Ton
             // Motorbremse: Gas zu bei hoher Drehzahl, der Motor grollt und knallt gegen das Rad. In der Luft halb so stark
             schub += (Anteil((n - .30f) * 2.4f) * (1f - hand) * (boden ? 1f : .5f) - schub) * dt / .10f;
             wumms += ((!boden && uebermut > 0 ? hand : 0f) - wumms) * dt / .02f;             // der Gasstoß in der Luft soll knallen
+            brap -= brap * dt / .16f;                                                        // der erste Schlag ist der dickste
+            druck += ((boden ? hand * Anteil((n - Leer) * 3f) : 0f) - druck) * dt / .05f;    // Last am Boden: Der Motor stemmt sich gegen das Rad
             fahrt.Tempo = Tempo; fahrt.Schlupf = Schlupf; fahrt.Boden = boden; fahrt.Nass = Nass; fahrt.Federn = Federn; fahrt.Hagel = Hagel;
             fahrt.Kette = boden && Math.Abs(Tempo) > 1f ? Math.Min(1f, ketteZuck * .8f + rau * (1f - .6f * hand)) : 0f;
         }
@@ -126,11 +128,15 @@ namespace Basis.Ton
         public void Naechster(out float l, out float r)
         {
             if (i0 >= Takt) { i0 = 0; Regle(); if (strom != null) strom.Fuelle(teil); else motor.Fuelle(teil); }
-            leise += (Math.Min(2f, Math.Max(0f, Laut)) - leise) * kLaut; innen += (Anteil(Innen) - innen) * kInnen;
+            leise += (2f * Anteil(Laut * .5f) - leise) * kLaut; innen += (Anteil(Innen) - innen) * kInnen;
             float m = teil[i0++], f = fahrt.Naechster(), seite = fahrt.Seite;
 
+            // Körper: Der tiefe Teil des Motors, weich gesättigt. Trägt Vollgas, den Gasstoß in der Luft und die Motorbremse
+            rumpf1 += (m - rumpf1) * kRumpf; rumpf2 += (rumpf1 - rumpf2) * kRumpf; float rumpf = 2.6f * rumpf2; rumpf /= 1f + Math.Abs(rumpf);
+            m = m * (1f - .02f * druck + .34f * brap) + rumpf * ((zwei ? .50f : .30f) * druck + .30f * wumms + .30f * brap + .38f * schub);
+
             // Eine harte Landung drückt den Motor kurz weg, dadurch wirkt sie schwerer, ohne lauter zu sein
-            float schlag = Math.Abs(f); duck += (schlag - duck) * (schlag > duck ? kDuck * 40f : kDuck); m *= (.92f + .45f * ruhe + .32f * wumms + 1.05f * schub) * (1f - .45f * Anteil((duck - .25f) * 1.6f));
+            float schlag = Math.Abs(f); duck += (schlag - duck) * (schlag > duck ? kDuck * 40f : kDuck); m *= (.92f + .45f * ruhe + .32f * wumms + 1.05f * schub) * (1f - .62f * Anteil((duck - .25f) * 1.6f));
 
             if (startZeit >= 0)
             {
@@ -141,13 +147,13 @@ namespace Basis.Ton
             // Echo vom Waldrand: ein paar dunkle Rückwürfe, links und rechts verschieden. Im Helm kaum
             echoTief += (m - echoTief) * kEcho; stelle = (stelle + 1) & maske; echo[stelle] = echoTief + 1e-18f;
             float rueck = .15f * (1f - .7f * innen), a = echo[(stelle - e1) & maske], b = echo[(stelle - e2) & maske], c = echo[(stelle - e3) & maske], d = echo[(stelle - e4) & maske];
-            if (strom != null) { m *= .78f; f *= 1.7f - .6f * innen; seite *= 1.4f - .4f * innen; }                    // ohne Auspuff hört man Reifen, Kette und Wind
+            if (strom != null) { m *= .76f - .12f * innen; f *= 1.85f - .80f * innen; seite *= 1.4f - .4f * innen; }                    // ohne Auspuff hört man Reifen, Kette und Wind
             float mitte = m + f * (1f + .25f * innen); l = mitte + seite + (a + c * .7f) * rueck; r = mitte - seite + (b + d * .7f) * rueck;
             wald += (Anteil(Wald) - wald) * kLaut * .2f; if (wald > .01f) { hall.Naechster(echoTief, out float hl, out float hr); float w = wald * .30f * (1f - .6f * innen); l += hl * w; r += hr * w; }
 
             // Helm: Höhen gedämpft, dafür kommt der Motor über Rahmen und Körper tief und direkt an
             helmL += (l - helmL) * kHelm; helmR += (r - helmR) * kHelm; bauch1 += (mitte - bauch1) * .024f * 48000f / rate; bauch2 += (bauch1 - bauch2) * .008f * 48000f / rate;
-            float dumpf = .68f * innen, tief = (bauch1 - bauch2) * .55f * innen;
+            float dumpf = .80f * innen, tief = (bauch1 - bauch2) * (strom != null ? .30f : .72f) * innen;
             float zug = 0, muehe = Anteil(Atem); if (innen > .01f && muehe > 0) zug = atem.Naechster(muehe, Boden) * ATEM * innen * Math.Min(1f, muehe * 5f);
             l = Deckel(l + (helmL - l) * dumpf + tief + zug) * leise; r = Deckel(r + (helmR - r) * dumpf + tief + zug) * leise;
             if (leise > 1f) { l = Deckel(l); r = Deckel(r); }                              // Regler über 100 %: lauter, aber nie übersteuert

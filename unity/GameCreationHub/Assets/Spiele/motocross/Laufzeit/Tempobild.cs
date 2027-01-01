@@ -32,10 +32,10 @@ namespace Mx
     {
         // ---- Zum Nachstellen in Unity ----
         /// Unschärfe bei Vollgas (1 = Verschluss das ganze Bild offen), Verfolger und Ego. Längste Spur in Bildpunkten bei 1080 Zeilen
-        const float WISCH = .42f, WISCH_EGO = .40f, SPUR = 60;
+        const float WISCH = .42f, WISCH_EGO = .46f, SPUR = 60;
         /// Darunter ist alles scharf, darüber voll (m/s)
         const float AB = 9, VOLL = 32;
-        const float RAND = .08f, SAUM = .04f;
+        const float RAND = .12f, SAUM = .05f;
 
         readonly Volume linse;
         readonly MotionBlur wisch;
