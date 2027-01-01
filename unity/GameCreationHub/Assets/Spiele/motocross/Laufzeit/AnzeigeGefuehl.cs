@@ -117,6 +117,7 @@ namespace Mx
         // ---------- Abdrücken: zu früh, genau, zu spät ----------
         const float TREFFER = 1.5f;
         float trefferZeit, trefferWo;
+        float TrefferDa => trefferZeit <= 0 || Wenig ? 0 : Mathf.Clamp01(trefferZeit * 3) * Mathf.Clamp01((TREFFER - trefferZeit) * 12);
         bool trefferSass;
         string trefferText = "";
         /// wo = −1 viel zu früh … 1 viel zu spät. kurz = nicht lange genug geduckt
@@ -135,7 +136,7 @@ namespace Mx
             if (trefferZeit > 0)
             {
                 const float HALB = 92;
-                float a = Mathf.Clamp01(trefferZeit * 3) * Mathf.Clamp01((TREFFER - trefferZeit) * 12);
+                float a = TrefferDa;
                 bool sass = trefferSass;
                 Zeichen.Form("schein", new Rect(x - 220, y - 62, 440, 124), Zeichen.ERDE.Mit(.62f * a));
                 // Die Kante ist der Strich in der Mitte, der Punkt zeigt, wo losgelassen wurde

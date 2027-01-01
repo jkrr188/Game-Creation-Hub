@@ -10,7 +10,7 @@ public partial class Fahrwerk
     /// Abdrücken: So lange spannt sich die Federung (s), dann zählt der Zeitpunkt. Zwischen FRUEH und SPAET vor der Kante losgelassen ist es voll getroffen, bis RAND davor lässt es nach
     const float SPANNEN = .22f, DRUCK_SPAET = .065f, DRUCK_FRUEH = .165f, DRUCK_RAND = .36f;
     /// So viel mehr Steigen bringt ein voller Abdruck · so viel nimmt ein voller Scrub an der Tastatur weg (Controller .17: dort macht das Gewicht den Rest)
-    const float DRUCK_HOCH = .22f, SCRUB_FLACH = .32f;
+    const float DRUCK_HOCH = .17f, SCRUB_FLACH = .32f;
     /// Fenster im Landehang (0 = oben, 1 = unten), in das der Fahrer mit Gas von selbst noch findet: Was darin liegt, macht allein das Tempo
     const float HANG_AB = .20f, HANG_BIS = .70f, HANG_DRUCK = .78f, HANG_SCRUB = .30f;
     /// Mehr Tempo als geplant darf man an die Kante mitbringen (Anteil): Der Sprung geht dann weiter, und was zu weit ginge, schluckt der Fahrer mit den Beinen und bleibt flacher
@@ -26,9 +26,9 @@ public partial class Fahrwerk
     public float spannung;
     /// Druck im Anlieger, 0…1: So viel mehr trägt der Wall, und so viel Schub gibt er am Ausgang her
     public float anDruck;
-    float losSeit = 9, gespannt, gasSeit = 9, landeGuete, landeZeit, anWeg, driftZeit, driftWeit, ruheDrift, ruheKnapp, scrubGuete, druckGuete; bool gasDrin, nahGas;
+    float losSeit = 9, gespannt, gasSeit = 9, landeGuete, landeZeit, anWeg, driftZeit, driftWeit, ruheDrift, ruheKnapp, scrubGuete, druckGuete; bool gasDrin, nahGas, warTief;
 
-    void TrefferNeu() { kick = spannung = gespannt = landeGuete = landeZeit = anDruck = anWeg = driftZeit = driftWeit = scrubGuete = druckGuete = 0; losSeit = gasSeit = 9; gasDrin = nahGas = false; }
+    void TrefferNeu() { kick = spannung = gespannt = landeGuete = landeZeit = anDruck = anWeg = driftZeit = driftWeit = scrubGuete = druckGuete = 0; losSeit = gasSeit = 9; gasDrin = nahGas = warTief = false; }
     void Getroffen(string art, float guete, float schwung) { kick = Mathf.Max(kick, Mathf.Clamp01(schwung)); if (!aufstehen && guete > .2f) Moment?.Invoke(art, Mathf.Clamp01(guete)); }
     /// Etwas Hartes oder ein anderer Fahrer knapp verfehlt. Höchstens alle vier Sekunden
     public void Knapp(float guete) { if (ruheKnapp > 0 || aufstehen || sturz > 0) return; ruheKnapp = 4; Getroffen("knapp", guete, 0); }
@@ -37,7 +37,7 @@ public partial class Fahrwerk
     void Spannen(bool tief, float thr)
     {
         losSeit += DT; ruheKnapp -= DT; ruheDrift -= DT;
-        if (boden) { if (tief) { spannung = Mathf.Min(1, spannung + DT / SPANNEN); } else { if (spannung > .3f) { gespannt = spannung; losSeit = 0; } spannung = Mathf.MoveTowards(spannung, 0, DT * 12); if (spannung <= .3f) spannung = 0; } }
+        if (boden) { if (tief) { spannung = Mathf.Min(1, spannung + DT / SPANNEN); warTief = true; } else { if (warTief && spannung > .3f) { gespannt = spannung; losSeit = 0; } /* nur im Augenblick des Loslassens, danach fällt die Spannung ab */ warTief = false; spannung = Mathf.MoveTowards(spannung, 0, DT * 12); if (spannung <= .3f) spannung = 0; } }
         bool auf = thr > .6f; gasSeit += DT; if (auf && !gasDrin) gasSeit = 0; if (auf) gasDrin = true; else if (thr < .35f) gasDrin = false;
         kick = Mathf.Max(0, kick - DT / (!boden || gas < .4f ? KICK_LUFT : KICK_DAUER * (1 + .6f * druckGuete))); /* hoch abgedrückt und dann sauber gelandet trägt am längsten */
         if (landeZeit > 0 && boden) { landeZeit -= DT; if (gasSeit <= 0) { float g = landeGuete * (1 - .5f * (1 - landeZeit / GAS_SPAET)); landeZeit = 0; Getroffen("landung", g, g); } }

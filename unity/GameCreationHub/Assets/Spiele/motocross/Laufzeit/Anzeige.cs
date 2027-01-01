@@ -336,7 +336,7 @@ namespace Mx
             for (int i = 0; i < boni.Count && medailleZeit <= 0; i++)
                 Zeichner.Text(B / 2, 334 + i * 36, boni[i].text, 28, Zeichen.PAPIER.Mit(Mathf.Clamp01(boni[i].zeit * 3)), Schnitt.Halbfett, Rand.Mitte, true);
             if (hilfe <= 0) return;
-            float a = Mathf.Clamp01(hilfe), hy = H - 128;
+            float a = Mathf.Clamp01(hilfe) * (1 - TrefferDa), hy = H - 128; // die Rückmeldung zum Abdrücken steht an derselben Stelle
             long tasten = 7; // in der Pause lassen sich die Tasten umlegen
             for (var t = Aktion.Gas; t <= Aktion.Sicht; t++) tasten = tasten * 131 + (int)Eingabe.Taste(t);
             Zeichen.Form("schein", new Rect(B / 2 - 560, hy - 90, 1120, 216), Zeichen.ERDE.Mit(.66f * a));

@@ -63,6 +63,11 @@ static partial class Radtest
             Strecken.Aktiv = "heide"; var S = new Strecke("heide"); var f = S.Rolle("tisch"); var h = new List<float>(); string zeile = ""; foreach (float los in new[] { -.1f, .03f, .06f, .09f, .12f, .15f, .2f, .25f, .3f, .4f, .5f }) { var q = Einer(S, f, "donner", null, los); h.Add(q.hoch); zeile += $" · {los:0.00} s {q.hoch:0.0} m"; } float ohne = Einer(S, f, "donner", null).hoch;
             Pruef(h[3] > ohne * 1.2f && h[4] > ohne * 1.2f && h[7] < h[4] && h[9] < h[7] + .01f && h[9] < ohne * 1.1f && h[10] < ohne * 1.03f, $"Whip-Table, Strg so lange vor der Kante los (ohne {ohne:0.0} m){zeile}");
         }
+        {   // Guete des Moments: genau = voll, zu früh und im letzten Augenblick deutlich weniger
+            Strecken.Aktiv = "heide"; var S = new Strecke("heide"); var f = S.Rolle("tisch"); var g = new List<float>();
+            foreach (float los in new[] { .02f, .11f, .15f, .28f }) { var b = new Fahrwerk(S, Werte("donner")); b.Aufsetzen(f.s - 40, f.v0 * .97f); var nur = new Mensch(b, .15f, 1); float guete = 0; b.Moment += (art, w) => { if (art == "abdruck") guete = w; }; for (int i = 0; i < 200 && (b.boden || b.s < f.s); i++) { var e = nur.Denk(); float bis = (f.s + f.rampe - b.s) / Mathf.Max(5, b.tempo); e.vorn = b.s > f.s - 12 && bis > los; b.Schritt(e); } g.Add(guete); }
+            Pruef(g[1] > .9f && g[2] > .9f && g[0] is > .3f and < .8f && g[3] is > .05f and < .6f, $"Güte beim Loslassen 0,02 s · 0,11 s · 0,15 s · 0,28 s vor der Kante: {string.Join(" · ", g.Select(x => x.ToString("0.00")))}");
+        }
         foreach (string id in new[] { "heide", "grube", "wald" })
         {
             Strecken.Aktiv = id; var S = new Strecke(id); var bm = new Bewuchs(S).Hindernisse().ToList(); var was = new (string name, Func<Fahrwerk, int, Func<Steuer>> wer)[]
