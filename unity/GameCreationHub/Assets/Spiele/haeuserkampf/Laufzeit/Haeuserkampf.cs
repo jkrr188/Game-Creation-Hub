@@ -626,11 +626,24 @@ public class Haeuserkampf : Spielablauf
         yield return new WaitForSeconds(3);
         var zeiten = new List<float>();
         int meist = 0;
-        for (float t = 0; t < 45 && ImEinsatz; t += Time.unscaledDeltaTime) { yield return null; zeiten.Add(Time.unscaledDeltaTime * 1000); meist = Mathf.Max(meist, Brett.gegner.Count); }
+        // Was lief in den längsten Bildern? Ohne das rät man nur
+        var haenger = new List<(float ms, string was)>();
+        int gc = GC.CollectionCount(0), tote = einsatz.Zaehler.tote.Count;
+        float tod = -1;
+        void Merke(float t)
+        {
+            float ms = Time.unscaledDeltaTime * 1000;
+            int g = GC.CollectionCount(0), n = einsatz.Zaehler.tote.Count;
+            if (n != tote) { tote = n; tod = t; }
+            string seit = tod < 0 ? "noch kein Toter" : FormattableString.Invariant($"{t - tod:0.00} s nach Tod {tote}");
+            if (ms > 35) haenger.Add((ms, FormattableString.Invariant($"{ms:0} ms bei {t:0.0} s, {seit}{(g != gc ? ", Speicher aufgeräumt" : "")}, {Brett.gegner.Count} Gegner, KI {Regie.Hol().Millisekunden:0.0} ms")));
+            gc = g;
+        }
+        for (float t = 0; t < 45 && ImEinsatz; t += Time.unscaledDeltaTime) { yield return null; zeiten.Add(Time.unscaledDeltaTime * 1000); meist = Mathf.Max(meist, Brett.gegner.Count); Merke(t); }
         zeiten.Sort();
         string z = FormattableString.Invariant($"TEMPO {id}: {1000 / zeiten.Average():0.0} Bilder/s, langsamstes 1 % {1000 / zeiten[(int)(zeiten.Count * .99f)]:0.0}, längstes Bild {zeiten[^1]:0} ms, bis {meist} Gegner, {Screen.width}×{Screen.height}");
         Debug.Log(z);
-        File.WriteAllText(datei, z + "\n");
+        File.WriteAllText(datei, z + "\n" + string.Join("\n", haenger.OrderByDescending(h => h.ms).Take(15).Select(h => h.was)) + "\n");
     }
 
     IEnumerator Uebersteigen(Action<Key[]> druck)

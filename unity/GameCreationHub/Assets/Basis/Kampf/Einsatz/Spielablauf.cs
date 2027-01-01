@@ -81,6 +81,8 @@ namespace Kampf
                 gewissen = gameObject.AddComponent<Gewissen>();
                 (gewissen.einsatz, gewissen.kaempfer, gewissen.welt, gewissen.stand, gewissen.hud) = (einsatz, kaempfer, welt, Stand, hud);
                 gewissen.ruf = (text, sek) => { hud.ruf = text; rufZeit = sek; };
+                gewissen.verstummt = () => rufZeit = Mathf.Min(rufZeit, .15f);
+                gewissen.hinweisWeg = () => hinweisZeit = Mathf.Min(hinweisZeit, .1f);
             }
             waffen.Starte(kamera, kaempfer, Ausruestung.dabei, Ausruestung.an);
             Lage.stufe = Stand.stand.stufe;
@@ -156,6 +158,7 @@ namespace Kampf
             hud.ruf = text;
             bool ergibt = art == "ergibt";
             rufZeit = ergibt ? 3.6f : 2.4f;
+            if (gewissen) gewissen.sprecher = wer;
             if (!welt) return;
             if (ergibt) welt.Sprich(Weltklang.Stimme.Flehen, text, ort);
             else welt.Zuruf(text, ort);

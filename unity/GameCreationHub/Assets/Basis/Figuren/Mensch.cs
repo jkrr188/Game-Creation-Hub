@@ -325,7 +325,23 @@ namespace Figur
             if (Ringt) zaeh = Mathf.Max(zaeh, 3);
             foreach (var k in teile) if (k && !k.IsSleeping()) k.AddTorque(-k.angularVelocity * zaeh, ForceMode.Acceleration);
             if (Ringt) Regung();
+            if (menschlich && todZeit > .9f && todZeit < 7) Umkippen();
         }
+        /// Wer auf den Knien hängen bleibt, das Becken oben, kippt langsam zur Seite, statt so zu erstarren
+        void Umkippen()
+        {
+            var becken = Teil(K.Becken);
+            if (!becken) return;
+            float tief = float.MaxValue;
+            foreach (var k in teile) if (k) tief = Mathf.Min(tief, k.worldCenterOfMass.y);
+            float hoch = becken.worldCenterOfMass.y - tief;
+            if (hoch < .26f) return;
+            if (kippSeite == 0) kippSeite = Random.value < .5f ? -1 : 1;
+            becken.WakeUp();
+            becken.AddForce(transform.right * (kippSeite * Mathf.Lerp(3, 7, (hoch - .26f) / .3f)), ForceMode.Acceleration);
+            foreach (var o in new[] { K.OberschenkelL, K.OberschenkelR }) { var b = Teil(o); if (b) b.AddForce(transform.right * (kippSeite * 2), ForceMode.Acceleration); }
+        }
+        int kippSeite;
 
         // ---------- Verwundet am Boden (nur mit Menschen) ----------
         bool menschlich, schlaff;

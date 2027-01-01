@@ -700,6 +700,13 @@ public static class WaffenBau
         w.brand = Stoffe.Decal("loch_brand", Bild("brand.png", klemmen: true), null, Color.white, .05f, .95f);
         // Blutlache unter einem Liegenden: dunkel und nass, spiegelt das Licht der Straße
         w.lache = D("lache", .93f, .97f);
+        // Deckkraft aus dem Farbbild: Sonst glänzt das ganze Quadrat statt nur der Pfütze. Ebenso beim Blutspritzer
+        foreach (var x in new[] { w.lache, w.loch[7] })
+        {
+            x.SetFloat("_NormalBlendSrc", 0);
+            x.SetFloat("_MaskBlendSrc", 0);
+            Stoffe.Fertig(x);
+        }
         Material S(string n, Color f, float dichte, float glut) =>
             Eigen(
                 "wolke_" + n,

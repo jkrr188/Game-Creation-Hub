@@ -176,7 +176,11 @@ namespace Kampf
             else if (d.hinweisDa > 0 && !Ruht(d)) Tipp(mx, H * .70f, d.hinweis, d.hinweisDa);
             if (Ruht(d)) Nachruf(mx, d);
             Untertitel(mx, H - 178, d.funkWer, d.funkText, d.funkDa);
-            if (d.rufDa > 0) Text(mx, H - 104, d.ruf, 20, Papier.Mit(.85f * d.rufDa), Schnitt.Normal, Rand.Mitte, true);
+            if (d.rufDa > 0 && !string.IsNullOrEmpty(d.ruf))
+            {
+                if (d.stumm) { float b = Breite(d.ruf, 20, Schnitt.Normal); Flaeche(new Rect(mx - b / 2 - 14, H - 121, b + 28, 34), Nacht.Mit(.5f * d.rufDa)); }
+                Text(mx, H - 104, d.ruf, 20, Papier.Mit(.85f * d.rufDa), Schnitt.Normal, Rand.Mitte, true);
+            }
         }
         static bool Ruht(HudDaten d) => d.nachrufDa > 0 && !string.IsNullOrEmpty(d.nachrufName);
         /// Wer hier liegt: zwei ruhige Zeilen zwischen Taste/Balken und Untertitel. Ein dreizeiliger Funkspruch schiebt sie nach oben
@@ -184,6 +188,8 @@ namespace Kampf
         {
             float a = Mathf.Clamp01(d.nachrufDa), y = H * .73f + 16;
             if (d.funkDa > 0 && !string.IsNullOrEmpty(d.funkText)) y = Mathf.Min(y, H - 178 - Funkhoehe(d.funkText, out _) - 10 - 24);
+            float b = Mathf.Max(Breite(d.nachrufName, 24, Schnitt.Halbfett), Breite(d.nachrufText, 20, Schnitt.Normal));
+            Flaeche(new Rect(mx - b / 2 - 22, y - 54, b + 44, 76), Nacht.Mit(.45f * a)); // über Ärmel und hellem Boden sonst nicht zu lesen
             Text(mx, y - 31, d.nachrufName, 24, Papier.Mit(a), Schnitt.Halbfett, Rand.Mitte, true);
             Text(mx, y, d.nachrufText, 20, Papier.Mit(.85f * a), Schnitt.Normal, Rand.Mitte, true);
         }

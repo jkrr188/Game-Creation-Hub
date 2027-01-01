@@ -132,18 +132,22 @@ public class WaffenwuchtSpiel : MonoBehaviour
                 return true;
         return false;
     }
+    Weltklang[] welten;
+    Sendewagen[] wagen;
     void Beruhige()
     {
+        welten ??= FindObjectsByType<Weltklang>(FindObjectsSortMode.None); // einmal suchen, in einer großen Szene dauert das
+        wagen ??= FindObjectsByType<Sendewagen>(FindObjectsSortMode.None);
         if (stille < 0)
         {
             welt.Clear(); voll.Clear(); gesetzt.Clear();
-            foreach (var w in FindObjectsByType<Weltklang>(FindObjectsSortMode.None)) 
+            foreach (var w in welten) if (w) 
             {
                 w.GetComponentsInChildren(fund);
                 if (w.TryGetComponent(out Menschenklang m)) fund.RemoveAll(m.Gehoert); // der Ton im Ohr und die Stimmen bleiben
                 welt.AddRange(fund);
             }
-            foreach (var w in FindObjectsByType<Sendewagen>(FindObjectsSortMode.None)) { w.GetComponentsInChildren(fund); welt.AddRange(fund); }
+            foreach (var w in wagen) if (w) { w.GetComponentsInChildren(fund); welt.AddRange(fund); }
             foreach (var q in welt) { voll.Add(q.volume); gesetzt.Add(q.volume); }
         }
         stille = 0;

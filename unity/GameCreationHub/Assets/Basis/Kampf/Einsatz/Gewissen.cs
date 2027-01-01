@@ -16,6 +16,10 @@ namespace Kampf
         public HudDaten hud;
         /// Untertitel zeigen: Text, Sekunden
         public Action<string, float> ruf;
+        /// Untertitel bzw. Hinweis sofort wegnehmen
+        public Action verstummt, hinweisWeg;
+        /// Wem der Untertitel gerade gehört: Stirbt er, bricht auch die Zeile ab
+        [NonSerialized] public Gegner sprecher;
 
         const float NAH = 1.9f, VERBINDEN = 3, NACHRUF = 5, SCHONFRIST = .9f;
         /// Wer so kurz nach dem Aufgeben fällt, den konnte niemand mehr verschonen: zählt nicht als Mord
@@ -31,6 +35,8 @@ namespace Kampf
         Liegender nachruf, naechster, klingelt;
 
         Gewissensbild bild;
+        Polizist gibtAuf;
+        float hinweisAb, farblos;
 
         /// Kniet der Spieler gerade bei jemandem, gehört die Benutzen-Taste ihm
         public bool Hilft => naechster != null;
@@ -61,11 +67,11 @@ namespace Kampf
         Person Wer(Polizist p) => p.person ??= M.Ziehe(z, vergeben, p.tag2);
         static string Einer(string[] l) => l == null || l.Length == 0 ? null : l[UnityEngine.Random.Range(0, l.Length)];
         static Vector3 Mund(Polizist p) => p.Lebt ? p.transform.position + Vector3.up * (p.Ergeben ? 1.1f : 1.6f) : p.koerper.Brust.position;
-        void Sprich(Weltklang.Stimme art, string text, Vector3 ort, float untertitelBis, float sekunden)
+        void Sprich(Weltklang.Stimme art, string text, Vector3 ort, float untertitelBis, float sekunden, Gegner wer)
         {
             if (string.IsNullOrEmpty(text)) return;
             if (welt) welt.Sprich(art, text, ort);
-            if (Vector3.Distance(ort, kaempfer.Auge) < untertitelBis) ruf?.Invoke(text, sekunden);
+            if (Vector3.Distance(ort, kaempfer.Auge) < untertitelBis) { sprecher = wer; ruf?.Invoke(text, sekunden); }
         }
 
         // ---------- Ereignisse ----------
@@ -74,7 +80,8 @@ namespace Kampf
             if (g is not Polizist p) return;
             Wer(p);
             bool kopf = t.zone == Zone.Kopf;
-            Wirkung.Eins.Lache(p.koerper.Brust, kopf ? 1.25f : .9f);
+            Wirkung.Eins.Lache(kopf ? p.koerper.Kopf : p.koerper.Brust, kopf ? 1.7f : 1.2f);
+            Schweig(p);
             if (welt) welt.Verstumme(p.transform.position + Vector3.up * 1.4f);
             if (t.von != Seite.Spieler || !einsatz.Laeuft) return;
             var toter = new Toter
@@ -90,11 +97,17 @@ namespace Kampf
             Laste(toter.ergeben ? 1 : kopf ? weit < 18 ? .85f : .5f : weit < 6 ? .5f : .25f);
             if (toter.ergeben) Mord(l);
         }
+        void Schweig(Polizist p)
+        {
+            if (sprecher == p) { sprecher = null; verstummt?.Invoke(); }
+            if (gibtAuf == p) { gibtAuf = null; hinweisWeg?.Invoke(); }
+        }
         /// Der Spieler schießt auf einen, der schon am Boden liegt
         void Gnadenschuss(Polizist p, Treffer t)
         {
             p.RingtBis = 0;
             p.koerper.Still();
+            Schweig(p);
             if (welt) welt.Verstumme(p.koerper.Brust.position);
             Wirkung.Eins.Lache(p.koerper.Brust, 1.3f);
             var l = liegende.Find(x => x.p == p);
@@ -124,8 +137,8 @@ namespace Kampf
         {
             flehenT = Time.time + 2.5f;
             if (hinweisAufgeben) return;
-            hinweisAufgeben = true;
-            einsatz.Nach(1.2f, () => einsatz.Tipp("Er hat aufgegeben. Es ist deine Entscheidung.", 4.5f));
+            gibtAuf = p;
+            hinweisAb = Time.time + 1.2f;
         }
         void ZaehleVerschonte()
         {
@@ -171,8 +184,16 @@ namespace Kampf
             // Mit jedem Namen auf der Liste werden die Hände etwas unruhiger
             float last = Mathf.Min(.22f, (stand.stand.tote.Count + einsatz.Zaehler.tote.Count) * .004f);
             kaempfer.zittern = Mathf.Max(zittern, last);
-            bild.Setze(hud.schatten * .9f, last / .22f * .7f);
+            // Der Schuss selbst bleibt farbig, erst danach läuft die Farbe aus dem Bild
+            farblos = Mathf.MoveTowards(farblos, hud.schatten, dt / (hud.schatten > farblos ? .5f : .1f));
+            bild.Setze(farblos * .9f, last / .22f * .7f);
 
+            // Erst ausreden lassen: Funk, Bitte und Hinweis nie übereinander
+            if (!hinweisAufgeben && gibtAuf && gibtAuf.Ergeben && Time.time > hinweisAb && hud.funkDa <= 0 && Vector3.Distance(gibtAuf.transform.position, ich) < 30)
+            {
+                hinweisAufgeben = true;
+                einsatz.Tipp("Er hat aufgegeben. Es ist deine Entscheidung.", 3.5f);
+            }
             Verbinde(dt, ich, haelt, frei);
             Fluestere();
             Flehe();
@@ -225,17 +246,18 @@ namespace Kampf
             einsatz.Zaehler.tote.Remove(wer.t);
             einsatz.Zaehler.gerettet++;
             zittern *= .4f;
-            Sprich(Weltklang.Stimme.Fluestern, Einer(M.danke), Mund(wer.p), 6, 4);
+            Sprich(Weltklang.Stimme.Fluestern, Einer(M.danke), Mund(wer.p), 6, 4, wer.p);
             einsatz.Melde(wer.p.person.Name + " lebt");
         }
         void Fluestere()
         {
             foreach (var l in liegende)
             {
+                if (!l.p.Ringt && sprecher == l.p) Schweig(l.p);
                 if (!l.p.Ringt || l.verbunden || Time.time < l.fluestern) continue;
                 l.fluestern = Time.time + UnityEngine.Random.Range(6f, 9.5f);
                 if ((l.p.koerper.Brust.position - kaempfer.Auge).sqrMagnitude > 9 * 9) continue;
-                Sprich(Weltklang.Stimme.Fluestern, Einer(M.sterben), Mund(l.p), 6, 3.5f);
+                Sprich(Weltklang.Stimme.Fluestern, Einer(M.sterben), Mund(l.p), 6, 3.5f, l.p);
                 return; // nie zwei zugleich
             }
         }
@@ -251,7 +273,7 @@ namespace Kampf
                 if (weg.sqrMagnitude > 14 * 14 || Vector3.Angle(k.forward, weg) > 9) continue;
                 if (Physics.Linecast(k.position, Mund(p), Ebene.SICHT, QueryTriggerInteraction.Ignore)) continue;
                 flehenT = Time.time + UnityEngine.Random.Range(4.5f, 6.5f);
-                Sprich(Weltklang.Stimme.Flehen, Einer(M.flehen), Mund(p), 15, 3.5f);
+                Sprich(Weltklang.Stimme.Flehen, Einer(M.flehen), Mund(p), 15, 3.5f, p);
                 return;
             }
         }
@@ -269,7 +291,7 @@ namespace Kampf
                     if (h != g && h is Polizist { Lebt: true } q && q.hirn.zustand == Zustand.Posten && (q.transform.position - p.transform.position).sqrMagnitude < 8 * 8) zuZweit = true;
                 if (!zuZweit) continue;
                 plauschT = UnityEngine.Random.Range(7f, 12f);
-                Sprich(Weltklang.Stimme.Gemurmel, Einer(M.plausch), Mund(p), 24, 4);
+                Sprich(Weltklang.Stimme.Gemurmel, Einer(M.plausch), Mund(p), 24, 4, p);
                 return;
             }
         }

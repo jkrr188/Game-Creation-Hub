@@ -79,7 +79,7 @@ def lache():
     tief = distance_transform_edt(innen) / g * 2  # Abstand zum Rand
     dick = 1 - np.exp(-tief / .045)
     al = gaussian_filter(innen.astype(float), 1.1) * (.80 + .20 * dick) * (1 - stufe(.96, .99, q))
-    c = np.array([.150, .010, .008]) * (1 - dick[..., None]) + np.array([.080, .006, .005]) * dick[..., None]
+    c = np.array([.380, .020, .016]) * (1 - dick[..., None]) + np.array([.235, .012, .010]) * dick[..., None]
     c *= (1 + wolke(6, 3) * .10)[..., None]
     speichere('loch_lache.png', np.dstack([c, al]), optimize=True)
     # Oberflächenspannung: Rand gewölbt, innen glatt wie ein Spiegel
