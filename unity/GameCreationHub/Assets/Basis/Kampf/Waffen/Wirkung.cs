@@ -523,6 +523,9 @@ namespace Kampf
                 SetzeLoch(ref braende[brandNr = (brandNr + 1) % BRAENDE], brand, h.point, h.normal, r * .62f, .5f, null);
         }
 
+        /// Blutlache, die unter einem Liegenden langsam wächst (Meter Durchmesser)
+        public void Lache(Transform unter, float gross) { }
+
         void LateUpdate()
         {
             float dt = Time.deltaTime;

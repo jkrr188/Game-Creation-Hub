@@ -3,7 +3,7 @@ using static Kampf.Taktik;
 
 namespace Kampf
 {
-    public enum Zustand { Posten, Alarm, Kampf, Deckung, Suche, Tot }
+    public enum Zustand { Posten, Alarm, Kampf, Deckung, Suche, Tot, Ergeben }
 
     /// Der Kopf eines Gegners: sehen, entscheiden, laufen, schießen. Verhalten und Zahlen aus src/kit/foot/ki.js.
     /// Kennt nur Fuehrung, IUmwelt und IAusfuehrung, läuft deshalb auch ohne Unity (unity/werkzeuge/kampftest)
@@ -36,6 +36,7 @@ namespace Kampf
         public Vector3? flieht;
         public Deckungspunkt deckung;
         public bool ImGefecht => lebt && (zustand == Zustand.Kampf || zustand == Zustand.Deckung);
+        public bool Ergeben => lebt && zustand == Zustand.Ergeben;
         public bool HatSchild => schildHp > 0;
         /// zäh = Treffer bringen ihn nicht aus dem Tritt (Schildträger nur, solange der Schild hält)
         bool Zaeh => art.zaeh && !(art.schild > 0 && !HatSchild);

@@ -98,6 +98,14 @@ namespace Kampf
             q.Play();
         }
 
+        // ---------- Menschen (Häuserkampf) ----------
+        public enum Stimme { Ruf, Gemurmel, Flehen, Fluestern }
+        public void Sprich(Stimme art, string text, Vector3 ort) => Zuruf(text, ort);
+        /// Der Spieler hat getötet: Die Welt wird dumpf, Ton im Ohr, eigener Atem. staerke 0…1
+        public void Nachhall(float staerke) { }
+        /// Handy klingelt an diesem Ort, null = verstummt
+        public void Handy(Transform wo) { }
+
         void Update()
         {
             float dt = Time.unscaledDeltaTime, welt = 1 - gedaempft * .65f;

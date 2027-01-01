@@ -175,7 +175,7 @@ namespace Kampf
             if (Lebend(z.tag) > 3 || !trupps.TryGetValue(z.tag, out var l)) return;
             int n = 0;
             foreach (var g in l)
-                if (g && g.Lebt) marken.Add(new Marke { id = z.id + ":g" + n++, folgt = g.transform, hoehe = 2.05f, text = "", gegner = true });
+                if (g && g.Kaempft) marken.Add(new Marke { id = z.id + ":g" + n++, folgt = g.transform, hoehe = 2.05f, text = "", gegner = true });
         }
         static string Standardmarke(string typ) => typ switch
         {
@@ -220,7 +220,7 @@ namespace Kampf
         public int Lebend(string tag)
         {
             int n = 0;
-            if (trupps.TryGetValue(tag, out var l)) foreach (var g in l) if (g && g.Lebt) n++;
+            if (trupps.TryGetValue(tag, out var l)) foreach (var g in l) if (g && g.Kaempft) n++;
             return n;
         }
         public void Funk(string wer, string text) => FunkSpruch?.Invoke(wer, text);

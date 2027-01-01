@@ -12,6 +12,10 @@ namespace Kampf
         CapsuleCollider kapsel;
         public override bool Lebt => hirn != null && hirn.lebt;
         public float TotSeit { get; private set; } = -1;
+        public bool Ergeben => hirn != null && hirn.Ergeben;
+        public override bool Kaempft => Lebt && !Ergeben;
+        /// Nur mit Menschen (KampfDaten.Menschen), sonst null. Vergibt Gewissen
+        [System.NonSerialized] public Person person;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Anmelden() => Stelle = Aufstellen;

@@ -11,7 +11,10 @@ namespace Kampf
     {
         public int schuesse, treffer, kopf, abschuesse, neben;
         public float schaden, erlitten;
-        public Zaehler Kopie() => (Zaehler)MemberwiseClone();
+        /// Nur mit Menschen: wen der Spieler getötet hat, der Reihe nach, und wen nicht
+        public List<Toter> tote = new();
+        public int verschont, gerettet;
+        public Zaehler Kopie() { var z = (Zaehler)MemberwiseClone(); z.tote = new List<Toter>(tote); return z; }
     }
 
     /// Ergebnis eines Einsatzes. Punkte und Sterne wie werte() in src/kit/mission.js
@@ -26,6 +29,9 @@ namespace Kampf
         /// neu freigeschaltet: „waffe:mp“, „aufsatz:rotpunkt“ …
         public List<string> neu = new();
         public bool hatCheckpoint;
+        /// Nur mit Menschen (sonst null): Dann zeigt die Ergebnisseite Namen statt Punkte
+        public List<Toter> tote;
+        public int verschont, gerettet;
 
         public static string Uhr(float sek)
         {

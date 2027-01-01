@@ -33,6 +33,10 @@ namespace Kampf
         public Stufe stufe = new();
         /// Auf „leicht“ wirft niemand
         public bool granatenErlaubt = true;
+        /// Mit Menschen: Wer allein, verwundet oder in die Enge getrieben ist, kann aufgeben (Hirn.Ergeben)
+        public bool aufgebenErlaubt;
+        /// Wer zuletzt gefallen ist: Der nächste „mann“-Ruf gilt ihm
+        public Hirn gefallener;
         public SpielerBild spieler;
         public float zeit;
         public int gezielte, kaempfende;

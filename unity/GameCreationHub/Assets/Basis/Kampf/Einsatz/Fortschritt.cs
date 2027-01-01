@@ -18,6 +18,9 @@ namespace Kampf
             public List<string> waffen;
             public Dictionary<string, List<string>> aufsaetze = new();
             public Merkpunkt merkpunkt;
+            /// Nur mit Menschen: alle Toten der Kampagne. Wer hier steht, taucht nie wieder auf
+            public List<Toter> tote = new();
+            public int verschont, gerettet;
         }
 
         public readonly Kampagne kampagne;
@@ -41,6 +44,7 @@ namespace Kampf
             }
             stand.missionen ??= new();
             stand.aufsaetze ??= new();
+            stand.tote ??= new();
         }
 
         public void Sichere()

@@ -131,7 +131,7 @@ public class Mission5 : Mission
         foreach (var z in M.Kette.ziele)
             if (z.stand == Zielkette.Stand.Geschafft && System.Array.IndexOf(IDS, z.werte.id) >= 0) erledigt++;
         if (erledigt != 2) return;
-        var letzter = System.Array.Find(offiziere, g => g && g.Lebt);
+        var letzter = System.Array.Find(offiziere, g => g && g.Kaempft);
         if (!letzter) return;
         geflohen = true;
         var hier = letzter.transform.position;
