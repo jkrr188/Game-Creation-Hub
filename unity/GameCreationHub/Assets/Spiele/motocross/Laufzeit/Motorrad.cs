@@ -6,7 +6,9 @@ public struct Lage
     public Vector3 ort, fahrer; public float yaw, neig, kipp, heben, gabel, daempfer, lenk, schlupf, tempo, gas, brems, gewicht, trick, seite, whip, rueck, fahrerRoll, last, sturzRest; public bool luft, sturz;
     /// Haltung des Fahrers und Schlingern, Bedeutung wie in Fahrwerk. Alles 0 = ruhige Fahrt ohne eigene Gewichtsverlagerung
     public float ducken, gewichtQuer, wackeln, wackelPhase, enge; public int sturzArt;
-    public static Lage Von(Fahrwerk b) => new() { sturzRest = b.sturz, ort = new(b.x, b.y, b.z), fahrer = b.fahrerOrt, yaw = b.yaw, neig = b.neig, kipp = b.kipp, heben = b.heben, gabel = b.gabel, daempfer = b.daempfer, lenk = b.lenk, schlupf = b.schlupf, tempo = b.tempo, gas = b.gas, brems = b.brems, gewicht = b.gewicht, trick = b.trick, seite = b.seite, whip = b.Whip, rueck = b.rueck, fahrerRoll = b.fahrerRoll, last = b.last, luft = !b.boden, sturz = b.sturz > 0, ducken = b.ducken, gewichtQuer = b.gewichtQuer, wackeln = b.wackeln, wackelPhase = b.wackelPhase, enge = b.enge, sturzArt = b.sturzArt, drehV = b.radV.drehzahl, drehH = b.radH.drehzahl, raeder = true, kupplung = 1 - b.griff, gang = b.gang };
+    /// Schwung nach einem gelungenen Moment 0…1 (Fahrwerk.kick): reißt den Fahrer nach hinten
+    public float kick;
+    public static Lage Von(Fahrwerk b) => new() { sturzRest = b.sturz, ort = new(b.x, b.y, b.z), fahrer = b.fahrerOrt, yaw = b.yaw, neig = b.neig, kipp = b.kipp, heben = b.heben, gabel = b.gabel, daempfer = b.daempfer, lenk = b.lenk, schlupf = b.schlupf, tempo = b.tempo, gas = b.gas, brems = b.brems, gewicht = b.gewicht, trick = b.trick, seite = b.seite, whip = b.Whip, rueck = b.rueck, fahrerRoll = b.fahrerRoll, last = b.last, luft = !b.boden, sturz = b.sturz > 0, ducken = b.ducken, gewichtQuer = b.gewichtQuer, wackeln = b.wackeln, wackelPhase = b.wackelPhase, enge = b.enge, sturzArt = b.sturzArt, drehV = b.radV.drehzahl, drehH = b.radH.drehzahl, raeder = true, kupplung = 1 - b.griff, gang = b.gang, kick = b.kick };
     /// Eigene Drehzahl je Rad in rad/s (+ = vorwärts). raeder = false: Die Physik kennt keine eigenen Räder, dann folgt das Rad dem Tempo
     public float drehV, drehH; public bool raeder;
     /// Kupplung 0…1 gezogen und eingelegter Gang (0 = unbekannt, etwa beim Geist)
@@ -15,7 +17,7 @@ public struct Lage
     public static Lage Zwischen(Lage a, Lage b, float t)
     {
         if ((a.ort - b.ort).sqrMagnitude > 9) return b; var r = b; r.ort = Vector3.Lerp(a.ort, b.ort, t); r.fahrer = Vector3.Lerp(a.fahrer, b.fahrer, t); r.yaw = W(a.yaw, b.yaw, t); r.neig = W(a.neig, b.neig, t); r.kipp = W(a.kipp, b.kipp, t); r.heben = Mathf.Lerp(a.heben, b.heben, t); r.gabel = Mathf.Lerp(a.gabel, b.gabel, t); r.daempfer = Mathf.Lerp(a.daempfer, b.daempfer, t); r.lenk = Mathf.Lerp(a.lenk, b.lenk, t); r.whip = Mathf.Lerp(a.whip, b.whip, t);
-        r.gewicht = Mathf.Lerp(a.gewicht, b.gewicht, t); r.ducken = Mathf.Lerp(a.ducken, b.ducken, t); r.gewichtQuer = Mathf.Lerp(a.gewichtQuer, b.gewichtQuer, t); r.wackeln = Mathf.Lerp(a.wackeln, b.wackeln, t); r.wackelPhase = W(a.wackelPhase, b.wackelPhase, t); r.enge = Mathf.Lerp(a.enge, b.enge, t); r.drehV = Mathf.Lerp(a.drehV, b.drehV, t); r.drehH = Mathf.Lerp(a.drehH, b.drehH, t);
+        r.gewicht = Mathf.Lerp(a.gewicht, b.gewicht, t); r.ducken = Mathf.Lerp(a.ducken, b.ducken, t); r.gewichtQuer = Mathf.Lerp(a.gewichtQuer, b.gewichtQuer, t); r.wackeln = Mathf.Lerp(a.wackeln, b.wackeln, t); r.wackelPhase = W(a.wackelPhase, b.wackelPhase, t); r.enge = Mathf.Lerp(a.enge, b.enge, t); r.drehV = Mathf.Lerp(a.drehV, b.drehV, t); r.drehH = Mathf.Lerp(a.drehH, b.drehH, t); r.kick = Mathf.Lerp(a.kick, b.kick, t);
         if (a.sturz && b.sturz) r.fahrerRoll = Mathf.Lerp(a.fahrerRoll, b.fahrerRoll, t); else r.fahrer = b.fahrer; // vor dem Sturz steht in fahrer noch der Ort vom letzten Mal
         return r;
     }

@@ -27,10 +27,12 @@ public class Fahrer : MonoBehaviour
     // ---- Stellwerte der Haltung (Meter, Grad) ----
     const float KNOECHEL = .098f, FUSS = -.055f; // Sohle bis Knöchel, Raste bis Knöchel nach hinten
     const float FUSS_BLEIBT = .25f; // erst ab hier (0…1) geht das innere Bein in der Kurve von der Raste
-    static readonly Vector3 SITZ = new(0, 1.075f, -.32f), STAND = new(0, 1.215f, -.445f), RASTE = new(.185f, .45f, -.10f), GRIFF = new(.325f, 1.165f, .225f);
+    static readonly Vector3 SITZ = new(0, 1.075f, -.32f), STAND = new(0, 1.285f, -.455f), RASTE = new(.185f, .45f, -.10f), GRIFF = new(.325f, 1.165f, .225f);
     /// Oberkörper nach vorn gebeugt (sitzend, stehend) und Ellbogen über der Linie Schulter–Hand: Angriffshaltung, von hinten breit
-    const float BEUGT_SITZ = 30, BEUGT_STAND = 58, ELLE_SITZ = .40f, ELLE_STAND = .34f, ELLE_HINTEN = -.25f;
-    const float BUCKEL = 5, KOPF_FREI = 68, ARM_STRECKT = .955f, KNIE_AUF = .11f, FINGER_ZUG = 24;
+    const float BEUGT_SITZ = 33, BEUGT_STAND = 71, ELLE_SITZ = .58f, ELLE_STAND = 1.0f, ELLE_HINTEN = -.12f;
+    const float BUCKEL = 5, KOPF_FREI = 68, ARM_STRECKT = .955f, ARM_WEICH = .84f, ARM_NAH = .57f, KNIE_AUF = .11f, FINGER_ZUG = 24;
+    const float SCRUB_KOPF = .9f, ELLE_WHIP = 1f, HELM_FREI = .215f; // im Scrub bleibt der Kopf über dem Lenker; Ellbogen im Whip tiefer je rad; so weit bleibt der Arm von der Mitte des Helms weg
+    static readonly Vector3 HELM = new(0, .166f, .03f); // Mitte des Helms im Kopfgelenk
     // Knie liegen außen an: halbe Breite von Bank und Kühlerverkleidung (breitestes der fünf Motorräder) plus halbes Knie
     const float KNIE_BANK = .168f, KNIE_TANK = .232f, UEBER_RASTE = .40f;
     /// Ego-Hand: Bremshebel (innen, außen) am Lenker, von dort zum vorderen Fingergelenk bei gezogenem Hebel, so weit hebt der Finger locker ab, Krümmung der Fingerspitze in Grad
@@ -40,7 +42,16 @@ public class Fahrer : MonoBehaviour
     /// Ärmel im Fahrtwind: Ausschlag in Metern bei hohem Tempo, Schläge je Sekunde
     const float FLATTERN = .0055f, FLATTERTAKT = 9;
     /// Knie als Feder: wie viel vom Schlag des Motorrads der Körper verschläft, wie schnell und wie stark gedämpft er zurückkommt
-    const float TRAEGE_HOCH = .53f, TRAEGE_VOR = .10f, KNIE_FEDER = 10.5f, KNIE_DAEMPFUNG = .60f;
+    const float TRAEGE_HOCH = .68f, TRAEGE_LANDUNG = 1.05f, AUFNAHME = .045f, TRAEGE_VOR = .10f, KNIE_FEDER = 10.5f, KNIE_DAEMPFUNG = .60f;
+
+    // ---- Arbeit am Sprung (Meter Hüfte gegen Motorrad, − = in die Knie) ----
+    /// Auf der Rampe tief, beim Abdruck gestreckt, oben das Motorrad herangezogen, vor der Landung die Beine entgegen
+    const float SPANNUNG = -.21f, ABSTOSS = .08f, HERAN = -.18f, ENTGEGEN = .10f;
+    /// Wucht des Abdrucks (m/s) · so viele Sekunden vor der Landung strecken sich die Beine · nach harter Landung gibt das Knie weicher nach und kommt langsamer hoch
+    const float ABDRUCK = 1.9f, VORHER = .30f, KNIE_LANDUNG = 7.2f;
+    const float BEIN_STRECKT = .945f, BEIN_WEICH = .86f;
+    /// Ruck nach einem gelungenen Moment: Hüfte nach hinten (m/s), Oberkörper und Kopf nach hinten (Grad/s)
+    const float KICK_HUEFTE = 3.2f, KICK_RUMPF = 420, KICK_KOPF = 290;
 
     public Transform becken, torso, brust, kopf, lenkung;
     public Glied[] arme, beine;
@@ -50,12 +61,15 @@ public class Fahrer : MonoBehaviour
     public Kleidung kleidung;
     /// Ego-Sicht: Von einem selbst bleiben Arme, Hände und Beine. Rumpf und Kopf werfen nur noch Schatten, die Schultern sitzen neben der Kamera
     public bool ego;
+    Vector3 helm; // Mitte des Helms im Raum des Fahrers
 
     /// Gedämpfte Feder in festen kleinen Schritten: gleich bei jeder Bildrate. w = wie schnell, d = Dämpfung (1 = schwingt nicht)
     struct Feder { public Vector3 x, v; public void Zu(Vector3 ziel, float w, float d, float dt) { int n = Mathf.Clamp(Mathf.CeilToInt(dt * 240), 1, 24); float h = dt / n; for (int i = 0; i < n; i++) { v += ((ziel - x) * (w * w) - v * (2 * d * w)) * h; x += v * h; } } public void Ist(Vector3 z) { x = z; v = default; } }
     Feder haltung, huefte, stoss, rumpfW, kopfW, egoW, hand, spreiz; // haltung: Stehen, Bein links raus, Bein rechts raus. hand: Whip, Gas, Trick
     Feder koennen, fuss; // Ducken, Gewicht zur Seite, Schlingern · fuss.x = Bremse
-    float wellen, hubAlt;
+    Feder arbeit; // x = Hüfte hoch/tief, y = Motorrad herangezogen, z = Beine entgegen
+    Vector3 schlag; float schlagNick; // noch nicht verarbeiteter Stoß
+    float wellen, hubAlt, neigLangsam, luftZeit, steigt, landung, kickAlt; bool luftAlt;
     Sturzpuppe puppe; // erst ab dem ersten Sturz
     Vector3 ortAlt, vAlt; float zeit, sturzT; bool versteckt, neu = true; Transform bike;
 
@@ -79,7 +93,7 @@ public class Fahrer : MonoBehaviour
         foreach (var r in rumpf) r.shadowCastingMode = v ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
     }
     /// Harte Landung: zusätzlicher Schlag nach unten, über 9 m/s rutschen die Füße kurz von den Rasten
-    public void Aufprall(float a) { a = Mathf.Min(a, 14); stoss.v.y -= a * .09f; rumpfW.v.x += a * 9; if (a > 9) spreiz.v.x += 22; }
+    public void Aufprall(float a) { a = Mathf.Min(a, 14); schlag.y -= a * .09f; rumpfW.v.x += a * 6; if (a > 9) spreiz.v.x += 22; }
 
     /// Zieht das Outfit an, auch die Arme der Ego-Sicht. bikeId färbt das Werksoutfit (leer = Standard-Bike)
     public void Kleide(Mx.Outfit o, string bikeId = null) { if (kleidung) kleidung.Zeige(o, bikeId); }
@@ -112,12 +126,14 @@ public class Fahrer : MonoBehaviour
         Verstecke(ego);
         var w = Wille(l, dt);
         Traegheit(l, w, dt);
+        Springe(l, ref w, dt);
         Huefte(l, ref w, dt);
         Oberkoerper(l, ref w, dt);
         if (ego) w.ort = new(w.ort.x * .5f, 1.07f + w.tief * .6f, -.50f); else HaendeErreichen(ref w);
         transform.localPosition = w.ort;
         transform.localRotation = w.R;
         Kopf(w);
+        helm = transform.InverseTransformPoint(kopf.TransformPoint(HELM));
         foreach (var g in arme) Arm(g, l, w, dt);
         foreach (var g in beine) Bein(g, l, w);
         neu = false;
@@ -126,7 +142,7 @@ public class Fahrer : MonoBehaviour
     /// Zwischenwerte eines Bilds. stand 0 = sitzt … 1 = steht · dab = Bein draußen · w = Whip, wVor = kurz vorausgedacht
     struct Haltung
     {
-        public float stand, dabL, dabR, dab, w, wVor, trick, gas, brems, duck, quer, kampf, schleudern, start, hinten, vorn, tief, vor, tempo;
+        public float stand, dabL, dabR, dab, w, wVor, trick, gas, brems, kick, spannt, heran, entgegen, duck, quer, kampf, schleudern, start, hinten, vorn, tief, vor, tempo;
         public Vector3 ort;
         public Quaternion R;
     }
@@ -138,11 +154,11 @@ public class Fahrer : MonoBehaviour
         // In engen Kurven sitzt er vorn auf der Bank und streckt das innere Bein aus
         float kurve = l.luft ? 0 : Weich(Mathf.Abs(l.lenk), .1f, .3f) * Weich(Mathf.Abs(l.kipp), .3f, .6f) * Weich(tempo, 27, 21);
         float hebt = l.luft ? 0 : Mathf.Max(Weich(l.heben, .08f, .3f), Weich(l.rueck, .2f, .5f));
-        float stehen = l.luft ? 1 : Weich(tempo, 3, 8) * (1 - .92f * kurve) * (1 - hebt);
+        float stehen = l.luft ? 1 : Weich(tempo, 2, 6) * (1 - .92f * kurve) * (1 - hebt);
         Vector3 zHaltung = new(stehen, l.lenk < 0 ? kurve : 0, l.lenk > 0 ? kurve : 0);
         Vector3 zHand = new(Mathf.Clamp(l.whip / .8f, -1.25f, 1.25f), l.gas, l.trick);
         Vector3 zKoennen = new(Mathf.Clamp01(l.ducken), Mathf.Clamp(l.gewichtQuer, -1, 1), Mathf.Clamp01(l.wackeln));
-        Fuehre(ref haltung, zHaltung, 7.5f, 1, dt);
+        Fuehre(ref haltung, zHaltung, 7.5f, .80f, dt); // kommt am Kurvenausgang mit Schwung hoch
         Fuehre(ref hand, zHand, 17, .9f, dt);
         Fuehre(ref koennen, zKoennen, 13, 1, dt);
         Fuehre(ref fuss, new(l.brems, 0, 0), 14, 1, dt);
@@ -157,6 +173,7 @@ public class Fahrer : MonoBehaviour
         h.trick = Mathf.Clamp01(hand.x.z);
         h.gas = Mathf.Clamp01(hand.x.y);
         h.brems = Mathf.Clamp01(fuss.x.x);
+        h.kick = Mathf.Clamp01(l.kick);
         h.start = l.luft ? 0 : h.gas * Weich(tempo, 11, 5) * (1 - h.dab) * (1 - hebt);
         float ohneTrick = 1 - h.trick;
         h.duck = koennen.x.x * ohneTrick;
@@ -182,7 +199,8 @@ public class Fahrer : MonoBehaviour
         {
             stoss.Ist(default);
             spreiz.Ist(default);
-            wellen = 0;
+            wellen = schlagNick = 0;
+            schlag = default;
             vAlt = dt > 0 ? vorn * l.tempo : default;
         }
         else if (dt > 0)
@@ -191,37 +209,90 @@ public class Fahrer : MonoBehaviour
             v.y -= Mathf.Clamp((hub - hubAlt) / dt, -4, 4); // eingefedert sinkt das Motorrad unter ihm weg
             var dv = Vector3.ClampMagnitude(v - vAlt, 12);
             vAlt = v;
-            stoss.v += new Vector3(0, -dv.y * TRAEGE_HOCH, -(dv.x * vorn.x + dv.z * vorn.z) * TRAEGE_VOR);
-            stoss.v.y = Mathf.Clamp(stoss.v.y, -4.5f, 2.2f);
-            stoss.Zu(default, KNIE_FEDER, KNIE_DAEMPFUNG, dt);
+            bool gelandet = luftAlt && !l.luft; // beim Aufsetzen fällt der ganze Körper weiter, auf Wellen nur ein Teil
+            if (gelandet) schlag.y -= dv.y * TRAEGE_LANDUNG; else { stoss.v.y -= dv.y * TRAEGE_HOCH * .65f; schlag.y -= dv.y * TRAEGE_HOCH * .35f; }
+            stoss.v.z -= (dv.x * vorn.x + dv.z * vorn.z) * TRAEGE_VOR;
+            landung = l.luft ? landung : landung * Mathf.Exp(-2.2f * dt);
+            if (gelandet) landung = Mathf.Clamp01(dv.y / 6);
+            float ruck = Mathf.Max(0, l.kick - kickAlt); // der Schub reißt ihn nach hinten, die Arme werden lang, der Kopf holt sich nach vorn zurück
+            if (ruck > .02f) { schlag.z -= ruck * KICK_HUEFTE; schlagNick += ruck; }
+            // Muskeln und Stoff nehmen den Schlag in rund 50 ms auf, nicht in einem Bild
+            float teil = 1 - Mathf.Exp(-dt / AUFNAHME);
+            stoss.v += schlag * teil;
+            schlag *= 1 - teil;
+            rumpfW.v.x -= schlagNick * teil * KICK_RUMPF;
+            kopfW.v.x -= schlagNick * teil * KICK_KOPF;
+            schlagNick *= 1 - teil;
+            stoss.v.y = Mathf.Clamp(stoss.v.y, -5, 2.2f);
+            stoss.Zu(default, Mathf.Lerp(KNIE_FEDER, KNIE_LANDUNG, landung), KNIE_DAEMPFUNG, dt);
             spreiz.Zu(default, 9, 1, dt);
             float unruhe = l.luft ? 0 : Mathf.Clamp01(Mathf.Abs(dv.y) / dt / 45);
             wellen += (unruhe - wellen) * (1 - Mathf.Exp(-(unruhe > wellen ? 5 : 1.4f) * dt));
         }
         ortAlt = l.ort;
         hubAlt = hub;
+        kickAlt = l.kick;
+    }
+
+    /// Der Sprung ist Arbeit: Spannung auf der Rampe, Abstoß an der Kante, oben das Motorrad heranziehen, vor der Landung die Beine ausfahren.
+    /// Alles aus der Lage gelesen, damit Gegner und Geist genauso springen
+    void Springe(Lage l, ref Haltung h, float dt)
+    {
+        if (neu) { arbeit.Ist(default); neigLangsam = l.neig; luftZeit = steigt = landung = 0; luftAlt = l.luft; }
+        float rampe = 0;
+        if (!l.luft)
+        {
+            // Rampe heißt: steiler als der Hang, auf dem er seit einer Sekunde fährt
+            neigLangsam += (l.neig - neigLangsam) * (1 - Mathf.Exp(-1.1f * dt));
+            rampe = Weich(l.neig - neigLangsam, .07f, .24f) * Weich(h.tempo, 6, 11);
+            luftZeit = 0;
+        }
+        else
+        {
+            if (!luftAlt) { steigt = Mathf.Clamp01(vAlt.y / 5.5f); arbeit.v.x += ABDRUCK * steigt * (.45f + .55f * Mathf.Clamp01(arbeit.x.x / SPANNUNG)); }
+            luftZeit += dt;
+        }
+        luftAlt = l.luft;
+        float nah = l.luft ? Nah(l) : 0, oben = l.luft ? Weich(luftZeit, .14f, .42f) * (1 - nah) * (.25f + .75f * steigt) : 0, los = l.luft ? steigt * (1 - Weich(luftZeit, .10f, .30f)) : 0;
+        nah *= Weich(luftZeit, .12f, .30f);
+        float hoch = rampe * SPANNUNG * (1 - .6f * h.duck) + los * ABSTOSS + oben * HERAN + nah * ENTGEGEN;
+        Fuehre(ref arbeit, new(hoch * (1 - h.trick), oben, nah), l.luft && luftZeit < .25f ? 15 : 11, .74f, dt);
+        h.spannt = l.luft ? 0 : Mathf.Clamp01(arbeit.x.x / SPANNUNG);
+        h.heran = Mathf.Clamp01(arbeit.x.y);
+        h.entgegen = Mathf.Clamp01(arbeit.x.z);
+    }
+    /// Wie nah ist die Landung? 0 = noch weit, 1 = gleich. Ein Blick auf den Boden dort, wo er in VORHER Sekunden ist
+    float Nah(Lage l)
+    {
+        if (Boden == null || vAlt.y > 1) return 0;
+        float fall = vAlt.y * VORHER - 4.9f * VORHER * VORHER;
+        return Weich(l.ort.y + fall - Boden(l.ort.x + vAlt.x * VORHER, l.ort.z + vAlt.z * VORHER), 1.1f, .1f);
     }
 
     /// Hüfte im Raum des Motorrads
     void Huefte(Lage l, ref Haltung h, float dt)
     {
-        float runter = Mathf.Lerp(.05f, .30f, h.stand) * (1 - .6f * h.duck);
-        h.tief = stoss.x.y < 0 ? -Grenze(-stoss.x.y, runter) : Grenze(stoss.x.y, Mathf.Lerp(.02f, .10f, h.stand));
-        h.vor = stoss.x.z < 0 ? -Grenze(-stoss.x.z, .12f) : Grenze(stoss.x.z, .09f);
+        float runter = Mathf.Lerp(.05f, .38f, h.stand) * (1 - .6f * h.duck);
+        float weg = stoss.x.y + arbeit.x.x * h.stand;
+        h.tief = weg < 0 ? -Grenze(-weg, runter) : Grenze(weg, Mathf.Lerp(.02f, .13f, h.stand));
+        h.vor = stoss.x.z < 0 ? -Grenze(-stoss.x.z, .16f) : Grenze(stoss.x.z, .09f);
         float zurueck = Mathf.Max(l.gewicht, l.rueck * 1.3f), whoops = wellen * h.stand * Weich(h.tempo, 6, 14), hang = Mathf.Clamp(l.neig + l.heben, -.5f, .5f);
         var p = Vector3.Lerp(SITZ, STAND, h.stand);
         // In die Kurve gesetzt rutscht er nach vorn an den Tank und auf die Außenkante der Bank, das Motorrad liegt flacher als er
         p.z += h.dab * .15f;
-        p.x = l.kipp * (l.luft ? .02f : .080f) - h.wVor * .085f + l.seite * h.trick * .3f;
+        p.x = l.kipp * (l.luft ? .03f : .105f) - h.wVor * .135f + l.seite * h.trick * .3f;
         // Whoops, Gas und Bremsen: Hüfte zurück. Am Start vor zum Tank, damit das Vorderrad unten bleibt. Bergauf und am Absprung bleibt er über den Rasten, also vor
-        p.z += -zurueck * .15f - whoops * .11f + hang * UEBER_RASTE * h.stand - (l.luft ? 0 : h.gas * .045f * h.stand) - h.brems * .085f * h.stand + h.start * .07f;
+        p.z += -zurueck * .15f - whoops * .11f + hang * UEBER_RASTE * h.stand - (l.luft ? 0 : h.gas * .045f * h.stand) - h.brems * .19f * h.stand + h.start * .07f - h.kick * .07f;
         p.y += whoops * .03f - Mathf.Abs(h.w) * .07f + h.trick * .30f;
-        p.z -= h.trick * .25f;
+        p.y -= h.brems * .035f * h.stand;
+        p.z -= h.trick * .25f + h.heran * .05f + h.entgegen * .03f;
+        // Auf rauem Boden arbeitet jede Seite für sich
+        p.x += Rausch(zeit * 4.1f, 21) * .05f * wellen;
         // Eigene Gewichtsverlagerung: hinten hängt der Hintern über dem Schutzblech, vorn steht er über dem Tank, seitlich hängt er sich in die Kurve
         p.x += h.quer * .115f;
-        p.y += h.vorn * .04f - h.hinten * .005f - h.duck * Mathf.Lerp(.015f, .13f, h.stand) - Mathf.Abs(h.quer) * .02f;
+        p.y += h.vorn * .04f - h.hinten * .005f - h.duck * Mathf.Lerp(.015f, .13f, h.stand) * (1 - SCRUB_KOPF * Mathf.Abs(h.w)) - Mathf.Abs(h.quer) * .02f;
         p.z += h.vorn * .10f - h.hinten * .11f - h.duck * .08f;
-        Fuehre(ref huefte, p, 12, .82f, dt);
+        Fuehre(ref huefte, p, 10.5f, .70f, dt);
         // Tiefer als die Bank kommt er nicht (hinten ist sie höher)
         p = huefte.x + new Vector3(-h.schleudern * .03f, h.tief, h.vor + h.tief * .22f);
         float bank = SITZ.y - .035f + Mathf.Max(0, SITZ.z - p.z) * .14f;
@@ -234,31 +305,33 @@ public class Fahrer : MonoBehaviour
     {
         const float G = Mathf.Rad2Deg;
         float neig = (l.neig + l.heben) * G, kipp = l.kipp * G, geduckt = -h.tief;
-        float nick = Mathf.Lerp(BEUGT_SITZ, BEUGT_STAND, h.stand) + (l.luft ? -3 : h.gas * 7 + h.brems * 3 + h.start * 22) + h.trick * 30 + Mathf.Abs(h.w) * 6;
+        float nick = Mathf.Lerp(BEUGT_SITZ, BEUGT_STAND, h.stand) + (l.luft ? -3 : h.gas * 5 + h.brems * 7 + h.start * 16 + h.dab * 13) + h.trick * 22 + Mathf.Abs(h.w) * 6;
+        nick += h.spannt * 6 + h.heran * 6 - h.entgegen * 10 - h.kick * 11;
         nick -= Mathf.Max(l.gewicht, l.rueck * 1.3f) * 9;
         nick += Mathf.Clamp(neig, -28, 28) * .38f; // bleibt zum Boden gleich geneigt, statt mit der Rampe zu kippen
         // In der Kurve bleibt der Oberkörper aufrechter als das Motorrad, beim Whip hält er dagegen
-        Vector3 zRumpf = new(nick, -h.w * 17 - (h.dabR - h.dabL) * 9 + (l.luft ? 0 : l.lenk * 7), -kipp * (l.luft ? .14f : .50f) + h.w * 24 + l.seite * h.trick * 14);
-        float beugt = h.duck * Mathf.Lerp(42, 26, h.stand), streckt = h.hinten * 13;
+        Vector3 zRumpf = new(nick, -h.w * 17 - (h.dabR - h.dabL) * 9 + (l.luft ? 0 : l.lenk * 7), -kipp * (l.luft ? .30f : .55f) + h.w * 22 + l.seite * h.trick * 14);
+        float beugt = h.duck * Mathf.Lerp(42, 26, h.stand) * (1 - SCRUB_KOPF * Mathf.Abs(h.w)), streckt = h.hinten * 13;
         zRumpf += new Vector3(Mathf.Max(beugt, streckt) + Mathf.Min(beugt, streckt) * .2f, h.quer * 9, -h.quer * 17);
         // Der Kopf schaut dorthin, wo er gleich ist: in die Kurve, in der Luft auf die Landung
         float insTal = l.luft ? 7 + Mathf.Clamp(-vAlt.y, 0, 12) * 1.6f : 5;
-        float blickQuer = l.luft ? -Mathf.Clamp(l.whip * G * .8f, -52, 52) : l.lenk * 24 - kipp * .22f;
-        Vector3 zKopf = new(insTal + neig * .85f - h.duck * 4, blickQuer + h.quer * 7, -kipp * .72f + h.quer * 5);
-        Fuehre(ref rumpfW, zRumpf, 8.5f, .72f, dt);
-        Fuehre(ref kopfW, zKopf, 10, 1, dt);
+        float blickQuer = l.luft ? -Mathf.Clamp(l.whip * G * .95f, -62, 62) : l.lenk * 24 - kipp * .22f;
+        Vector3 zKopf = new(insTal + neig * .85f - h.duck * 4 + h.kick * 5, blickQuer + h.quer * 7, -kipp * .72f + h.quer * 5);
+        Fuehre(ref rumpfW, zRumpf, 8.5f, .64f, dt);
+        Fuehre(ref kopfW, zKopf, 10, .82f, dt);
         // In der Ego-Sicht drehen die Schultern mit dem Blick (Anteile wie in Helmsicht), sonst käme beim Whip und Aufziehen der offene Ärmel ins Bild
         Vector3 zEgo = new((l.neig * .2f + l.heben * .4f) * G, -l.whip * .4f * G, -kipp * (1 - Helmsicht.ROLL));
         Fuehre(ref egoW, zEgo, 18, 1, dt);
 
         // Einfedern klappt die Hüfte zusammen: Die Brust geht runter zum Lenker, das Gesäß nach hinten
         float leben = 1 + h.kampf * 2.5f;
-        float tx = rumpfW.x.x + geduckt * 46 * (1 - .6f * h.duck) + Rausch(zeit * 1.3f, 2) * 2.5f * leben;
+        float tx = rumpfW.x.x + geduckt * 46 * (1 - .6f * h.duck) + Rausch(zeit * 1.3f, 2) * 2.5f * leben + Rausch(zeit * 4.6f, 22) * 7 * wellen;
         float ty = rumpfW.x.y + Rausch(zeit * .9f, 4) * 2.5f * leben - h.schleudern * 8;
-        float tz = rumpfW.x.z + h.schleudern * 10;
+        float tz = rumpfW.x.z + h.schleudern * 10 + Rausch(zeit * 3.7f, 23) * 9 * wellen;
         h.R = Quaternion.Euler(0, 0, tz * .55f);
         // Das Becken macht den kleineren Teil der Beugung, der Rücken wird rund
-        becken.localRotation = Quaternion.Euler(tx * .55f, 0, 0);
+        // Beim Whip führt die Hüfte: Sie dreht voraus, die Schultern halten dagegen
+        becken.localRotation = Quaternion.Euler(tx * .55f, h.wVor * 15, -h.wVor * 7);
         becken.localPosition = ego ? new(0, -.06f, -.26f) : default; // aus dem Helm gesehen liegt der offene Hosenbund sonst quer über den Schenkeln
         torso.localPosition = becken.localRotation * LENDE;
         torso.localRotation = Quaternion.Euler(tx * .92f, ty * .4f, tz * .2f);
@@ -271,13 +344,46 @@ public class Fahrer : MonoBehaviour
     /// Sind die Arme zu kurz, geht der ganze Körper hinterher: Die Hände bleiben immer am Lenker
     void HaendeErreichen(ref Haltung h)
     {
+        // Erst weich: Gegen Ende der Reichweite werden die Arme schwerer, statt hart anzuschlagen
+        Vector3 zieht = default;
+        foreach (var g in arme)
+        {
+            var weg = Griff(g.s, out _) - h.ort - h.R * Schulter(g.s);
+            float frei = (g.a + g.b) * ARM_WEICH, drueber = weg.magnitude - frei;
+            if (drueber > 0) zieht += weg.normalized * ((drueber - Grenze(drueber, (g.a + g.b) * ARM_STRECKT - frei)) * .5f);
+            float nah = (g.a + g.b) * ARM_NAH - weg.magnitude; // und mit der Brust nie auf dem Lenker
+            if (nah > 0) zieht += new Vector3(0, .5f, -1) * (nah * nah / (nah + .03f) * .5f);
+        }
+        h.ort += Vector3.Scale(zieht, new(1, .4f, 1));
+        float aufRasten = 1 - Weich(Mathf.Max(h.dab, spreiz.x.x, h.trick), .01f, .30f); // läuft aus, wenn ein Fuß hinausgeht
+        if (aufRasten > 0)
+        {
+            zieht = default;
+            foreach (var b in beine)
+            {
+                var weg = ZurRaste(b, h);
+                float frei = (b.a + b.b) * BEIN_WEICH, drueber = weg.magnitude - frei;
+                if (drueber > 0) zieht += weg.normalized * ((drueber - Grenze(drueber, (b.a + b.b) * BEIN_STRECKT - frei)) * .5f);
+            }
+            h.ort += zieht * aufRasten;
+        }
         for (int i = 0; i < 4; i++) foreach (var g in arme)
         {
             var weg = Griff(g.s, out _) - h.ort - h.R * Schulter(g.s);
             float zuWeit = weg.magnitude - (g.a + g.b) * ARM_STRECKT;
             if (zuWeit > 0) h.ort += Vector3.Scale(weg.normalized, new(1, .4f, 1)) * (zuWeit * .6f);
+            if (g.s > 0 || aufRasten <= 0) continue;
+            // gestreckt, aber nie durchgedrückt: Die Füße bleiben auf den Rasten
+            foreach (var b in beine)
+            {
+                var zurRaste = ZurRaste(b, h);
+                float fehlt = zurRaste.magnitude - (b.a + b.b) * BEIN_STRECKT;
+                if (fehlt > 0) h.ort += zurRaste.normalized * (fehlt * .6f * aufRasten);
+            }
         }
     }
+    /// Vom Hüftgelenk zum Knöchel auf der Raste
+    Vector3 ZurRaste(Glied b, Haltung h) => new Vector3(b.s * RASTE.x, RASTE.y + KNOECHEL, RASTE.z + FUSS) - h.ort - h.R * (becken.localRotation * new Vector3(b.s * HUEFTE.x, HUEFTE.y, HUEFTE.z));
 
     /// Der Kopf gleicht aus, was der Rumpf darunter macht: ruhiger Blick, auch wenn das Motorrad schüttelt
     void Kopf(Haltung h)
@@ -289,6 +395,17 @@ public class Fahrer : MonoBehaviour
         kopf.localRotation = dreh > KOPF_FREI ? Quaternion.Slerp(Quaternion.identity, blick, (KOPF_FREI + Grenze(dreh - KOPF_FREI, 12)) / dreh) : blick;
     }
 
+    /// Wohin und wie weit der Ellbogen vom Helm weg muss, null bei genug Platz
+    Vector3 AmHelm(Vector3 schulter, Vector3 elle, Vector3 hand)
+    {
+        Vector3 weg = elle - helm, oben = Vector3.Lerp(elle, schulter, .4f) - helm, unten = Vector3.Lerp(elle, hand, .4f) - helm;
+        if (oben.sqrMagnitude < weg.sqrMagnitude) weg = oben;
+        if (unten.sqrMagnitude < weg.sqrMagnitude) weg = unten;
+        float d = weg.magnitude;
+        return d < HELM_FREI ? weg * ((HELM_FREI - d) * 1.3f / Mathf.Max(d, .02f)) : default;
+    }
+    static Vector3 Quer(Vector3 v, Vector3 achse) => v - achse * (Vector3.Dot(v, achse) / Mathf.Max(achse.sqrMagnitude, 1e-5f));
+
     void Arm(Glied g, Lage l, Haltung h, float dt)
     {
         int s = g.s;
@@ -298,22 +415,26 @@ public class Fahrer : MonoBehaviour
         var sh = h.ort + h.R * Schulter(s);
         if (ego)
         {
-            var ruhe = new Vector3(s * Helmsicht.SCHULTER.x, Helmsicht.SCHULTER.y + h.tief * .3f, Helmsicht.SCHULTER.z);
+            var ruhe = new Vector3(s * Helmsicht.SCHULTER.x, Helmsicht.SCHULTER.y + h.tief * .45f - h.kick * .05f, Helmsicht.SCHULTER.z + Mathf.Clamp(h.vor, -.10f, .06f) * .7f - h.kick * .05f); // der Schub zieht die Schultern weg, die Arme werden lang
             sh = Helmsicht.AUGE + Quaternion.Euler(egoW.x) * (ruhe - Helmsicht.AUGE) + Helmsicht.Versatz(koennen.x.x, koennen.x.y, -egoW.x.z * Mathf.Deg2Rad / (1 - Helmsicht.ROLL));
             var weg = gr - sh;
-            float zuWeit = weg.magnitude - (g.a + g.b * UNTERARM_EGO) * .955f;
+            // in der Hocke beugen sich die Arme sichtbar, beim Schub und vor der Landung werden sie lang
+            float zuWeit = weg.magnitude - (g.a + g.b * UNTERARM_EGO) * Mathf.Clamp(.945f + h.kick * .04f + h.entgegen * .03f + h.tief * .28f, .84f, .985f);
             if (zuWeit > 0) sh += weg.normalized * Mathf.Min(zuWeit - Grenze(zuWeit, .02f), .36f); // näher ran, damit die Ellbogen gebeugt im Bild stehen
         }
         // Ellbogen hoch und außen, beim Einfedern noch weiter raus; in der Kurve steht der äußere höher
         float geduckt = -h.tief, hoch = ego ? Mathf.Lerp(.02f, .16f, h.stand) : Mathf.Lerp(ELLE_SITZ, ELLE_STAND, h.stand);
-        float hebt = (s > 0 ? h.dabL : h.dabR) * .36f + h.duck * .22f + geduckt * 1.3f + h.kampf * .45f + h.w * s * .25f;
-        hoch += Rausch(zeit * 1.1f, 8 + s) * .14f + hebt * (ego ? .35f : 1); // aus dem Helm gesehen bliebe sonst der halbe Ellbogen im Bild
+        float hebt = (s > 0 ? h.dabL : h.dabR) * .50f + h.duck * .22f + geduckt * 1.3f + h.kampf * .45f + h.w * s * .32f + h.spannt * .22f + h.brems * .18f - h.kick * .20f - h.entgegen * .15f;
+        hoch += Rausch(zeit * 1.1f, 8 + s) * .14f + Rausch(zeit * 4.3f, 24 + s) * .5f * wellen + hebt * (ego ? .5f : 1) + (ego ? h.spannt * .25f - h.kick * .40f - h.entgegen * .20f : 0); // aus dem Helm gesehen bliebe sonst der halbe Ellbogen im Bild
+        float quer = l.luft && !ego ? l.kipp * Weich(luftZeit, 0, .15f) : 0;
+        hoch -= Mathf.Max(0, quer * s) * ELLE_WHIP; // liegt das Motorrad quer, kommt dieser Griff unter die Brust: Ellbogen nach außen unten statt über den Helm
         var pol = new Vector3(s, hoch, (ego ? -.32f : Mathf.Lerp(-.32f, ELLE_HINTEN, h.stand)) - geduckt);
-        if (l.luft && !ego) pol = Quaternion.AngleAxis(-l.kipp * Mathf.Rad2Deg * .4f, Vector3.forward) * pol; // quer in der Luft steht der obere Ellbogen nicht senkrecht
+        if (quer != 0) pol = Quaternion.AngleAxis(-quer * Mathf.Rad2Deg * .4f, Vector3.forward) * pol; // quer in der Luft steht der obere Ellbogen nicht senkrecht
         // Die Hand liegt auf dem Griff, ihr Rücken folgt dem Unterarm. Rechts dreht das Gas das Handgelenk nach unten
         Vector3 zurElle = (sh + new Vector3(s * .16f, .02f, 0) - gr).normalized, hinten = default, rauf = default;
         var ansatz = torso.localRotation * brust.localRotation * new Vector3(s, .10f, .12f);
-        for (int i = 0; i < 2; i++)
+        bool eng = false; // beim Whip liegt der Kopf am Oberarm: Der Ellbogen weicht dem Helm aus
+        for (int i = 0; i < 2 || eng && i < 7; i++)
         {
             hinten = (zurElle - achse * Vector3.Dot(zurElle, achse)).normalized;
             hinten = (hinten + new Vector3(0, -.12f, -.80f)).normalized; // flach genug, dass der Zeigefinger auf dem Hebel liegt
@@ -323,6 +444,7 @@ public class Fahrer : MonoBehaviour
             var gelenk = Lok(gr + hinten * -HANDGELENK.z + rauf * HANDGELENK.y);
             Loese(g, Lok(sh), gelenk, inv * pol, ego ? inv * new Vector3(s, .1f, -.3f) : ansatz, ego ? UNTERARM_EGO : 1);
             zurElle = (h.ort + h.R * g.knick - gr).normalized;
+            if (!ego) { var aus = AmHelm(Lok(sh), g.knick, gelenk); eng = aus.sqrMagnitude > 1e-6f; if (eng) pol = h.R * (Quer(g.knick - Lok(sh), gelenk - Lok(sh)) + aus); }
         }
         if (ego)
         {   // der Ärmel läuft über die Schulter hinaus unter dem Bildrand weiter, nie ist sein Ende zu sehen. Der Ellbogen bleibt, wo er ist
@@ -391,17 +513,17 @@ public class Fahrer : MonoBehaviour
         d = Weich(d, FUSS_BLEIBT, .85f); // eine Andeutung von Kurve hebt ihn nicht ab, sonst schwebt er knapp neben der Raste
         // Fuß auf der Raste, in der Kurve innen nach vorn neben das Vorderrad gestreckt
         var f = new Vector3(s * RASTE.x, RASTE.y, RASTE.z);
-        f += new Vector3(s * (d * .26f + ab * .22f), d * .13f + ab * .10f, d * .50f + ab * .06f);
+        f += new Vector3(s * (d * .26f + ab * .22f), d * .17f + ab * .10f, d * .60f + ab * .06f);
         if (h.trick > 0)
         {
             var ziel = l.seite == s ? new Vector3(-s * .42f, 1.05f, -.35f) : new Vector3(s * .16f, 1.2f, -1.1f);
             f = Vector3.Lerp(f, ziel, h.trick * (l.seite == 0 || l.seite == s ? 1 : .25f));
         }
         // Die Ferse sinkt beim Einfedern, gestreckt hebt sie sich leicht. Außen drückt das Knie gegen den Tank, beim Whip geht das obere Knie auf
-        float knoechel = 5 - geduckt * 70 - d * 22 + h.trick * 50 + (s > 0 ? h.brems * 5 : 0);
+        float knoechel = 5 - Mathf.Max(geduckt, -.06f) * 70 - d * 22 + h.trick * 50 + (s > 0 ? h.brems * 5 : 0);
         var schuh = Quaternion.Euler(knoechel, s * (8 + d * 12), 0);
         var ferse = f + schuh * new Vector3(0, KNOECHEL, FUSS);
-        float auf = KNIE_AUF + d * .30f + geduckt * .55f + Mathf.Max(0, -h.w * s) * .35f + Rausch(zeit * 1.1f, 11 + s) * .06f;
+        float auf = KNIE_AUF + d * .30f + geduckt * .55f + Mathf.Max(0, -h.w * s) * .50f + Rausch(zeit * 1.1f, 11 + s) * .06f;
         auf += h.duck * .20f + h.kampf * .22f + Mathf.Max(0, h.quer * s) * .35f;
         auf *= 1 - .35f * (s > 0 ? h.dabL : h.dabR);
         var gelenk = becken.localRotation * new Vector3(s * HUEFTE.x, HUEFTE.y, HUEFTE.z);
