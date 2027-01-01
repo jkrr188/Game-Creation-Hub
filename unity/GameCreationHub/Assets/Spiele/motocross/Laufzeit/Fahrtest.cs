@@ -104,15 +104,15 @@ public static class Fahrtest
 /// Mensch an der Tastatur: sieht die Lage erst nach seiner Reaktionszeit, kennt nur gedrückt oder nicht und trifft nicht genau.
 public class Mensch
 {
-    public float blick = 1, zuLang, whip; public bool gasWeg, hand = true; // blick > 1 = lenkt zu früh ein, zuLang = so viele Sekunden zu spät losgelassen, whip = Anteil der Sprünge mit gehaltener Taste
+    public float blick = 1, zuLang, whip, seite, mut = .93f, vorsicht; public bool gasWeg, hand = true; // blick > 1 = lenkt zu früh ein, zuLang = so viele Sekunden zu spät losgelassen, whip = Anteil der Sprünge mit gehaltener Taste, seite = so viele Meter neben der Mitte fährt er, mut = Anteil des Kurventempos, vorsicht = um so viel m/s früher vom Gas
     readonly Fahrwerk b; readonly System.Random r; readonly Queue<(float weg, float gas, bool luft, float dreh)> auge = new(); readonly int spaet; float taste, gas = 1, seit, halt, yawAlt; int whipSeite; bool warLuft;
     public Mensch(Fahrwerk f, float reaktion, int saat) { b = f; spaet = Mathf.RoundToInt(reaktion / Fahrwerk.DT); r = new System.Random(saat); yawAlt = f.yaw; }
     static float Dreh(float a) => Mathf.Atan2(Mathf.Sin(a), Mathf.Cos(a));
     public Steuer Denk()
     {
         // Blickpunkt voraus auf der Bahn, dazu das eigene Drehen, das man spürt und im Kopf weiterführt
-        var T = b.T; float weit = (5 + Mathf.Abs(b.tempo) * .42f) * blick; var p = T.Ort(b.s + weit, 0, out _); float dreh = Dreh(b.yaw - yawAlt) / Fahrwerk.DT; yawAlt = b.yaw; int i = Mathf.Max(0, T.nah[T.Zelle(b.x, b.z)]), j = T.Index(b.s + b.tempo * .2f);
-        float zu = b.tempo - T.ecken[j] * .93f; bool rampe = T.teile.Exists(f => f.art == "sprung" && b.s >= f.s - 25 && b.s < f.s + f.rampe); auge.Enqueue((Dreh(Mathf.Atan2(p.x - b.x, p.z - b.z) - b.hd), rampe && gasWeg && b.tempo > 12 ? 0 : zu > 1.5f && !rampe ? -1 : zu > 0 && !rampe ? 0 : 1, !b.boden, dreh)); if (auge.Count <= spaet) return new Steuer { gas = 1 };
+        var T = b.T; float weit = (5 + Mathf.Abs(b.tempo) * .42f) * blick; var p = T.Ort(b.s + weit, seite, out _); float dreh = Dreh(b.yaw - yawAlt) / Fahrwerk.DT; yawAlt = b.yaw; int i = Mathf.Max(0, T.nah[T.Zelle(b.x, b.z)]), j = T.Index(b.s + b.tempo * .2f);
+        float zu = b.tempo + vorsicht - T.ecken[j] * mut; bool rampe = T.teile.Exists(f => f.art == "sprung" && b.s >= f.s - 25 && b.s < f.s + f.rampe); auge.Enqueue((Dreh(Mathf.Atan2(p.x - b.x, p.z - b.z) - b.hd), rampe && gasWeg && b.tempo > 12 ? 0 : zu > 1.5f && !rampe ? -1 : zu > 0 && !rampe ? 0 : 1, !b.boden, dreh)); if (auge.Count <= spaet) return new Steuer { gas = 1 };
         var a = auge.Dequeue(); seit += Fahrwerk.DT; halt -= Fahrwerk.DT; if (a.luft && !warLuft) whipSeite = r.NextDouble() < whip ? r.Next(2) * 2 - 1 : 0; warLuft = a.luft;
         if (a.luft) { taste = whipSeite; gas = gasWeg ? 0 : 1; }
         else if (!hand) taste = 0; else if (seit > .07f)

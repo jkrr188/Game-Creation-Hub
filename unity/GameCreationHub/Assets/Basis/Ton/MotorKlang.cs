@@ -34,6 +34,9 @@ namespace Basis.Ton
         volatile bool an = true;
         volatile float auspuffArt;           // −1 langer Dämpfer … 1 offen
 
+        /// <summary>Mehr Kontrast, 0…1 (0 = wie bisher): unter Last rauer, kräftiger Einsatz nach dem Schalten, Sprotzen beim Gaswegnehmen, der Zweitakter reißt mit einem Kreischen ins Band.</summary>
+        public volatile float Schaerfe;
+
         // ---- geglättete Werte ----
         float drehzahl, gas, last, pegel;
         float zielDrehzahl, zielGas, zielLast;
@@ -304,13 +307,14 @@ namespace Basis.Ton
             // Die Spülung schwankt mit jedem zweiten Spiel, bei hoher Drehzahl und offener Klappe am stärksten
             zweiter = !zweiter;
             wechsel = Klemme(wechsel + Rauschen() * 0.012f, 0.03f, 0.13f);
-            fuellung *= 1f + (zweiter ? wechsel : -wechsel) * ruhe * (0.4f + 1.5f * gas);   // unter Vollgas knurrt er eine Oktave tiefer mit
+            fuellung *= 1f + (zweiter ? wechsel : -wechsel) * ruhe * (0.4f + 0.6f * gas);
+            fuellung *= 1f + Schaerfe * 0.16f * Rauschen() * gas * last * ruhe;   // Einzylinder unter Last: keine zwei Schläge gleich, das hört man als Biss
             fuellung *= 1f + 0.30f * biss;                          // Beschleunigerpumpe: fettes Gemisch beim Aufreißen
 
             // Zweitakter: Mit wenig Gas zündet nur jedes zweite Spiel richtig (Reng-deng-deng), im Resonanzbereich füllt der Auspuff den Zylinder nach
-            if (zwei) fuellung *= (1f + (zweiter ? 0.35f : -0.60f) * Klemme(1f - gas * 2.6f, 0f, 1f)) * (0.86f + 0.42f * gas * Klemme((anteil - 0.58f) * 6f, 0f, 1f));
-            bool schieben = gas < 0.10f && anteil > 0.32f;
-            if (schieben && !zwei && Zufall01() < 0.22f) fuellung *= 0.35f;  // Aussetzer: Gemisch zu mager
+            if (zwei) fuellung *= (1f + (zweiter ? 0.35f : -0.60f) * Klemme(1f - gas * 2.6f, 0f, 1f)) * (0.86f - 0.16f * Schaerfe * gas + (0.42f + 0.20f * Schaerfe) * gas * Klemme((anteil - 0.58f) * (6f + 5f * Schaerfe), 0f, 1f));
+            bool schieben = !zwei && gas < 0.10f && anteil > 0.32f;
+            if (schieben && Zufall01() < 0.22f + 0.14f * Schaerfe) fuellung *= 0.35f;  // Aussetzer: Gemisch zu mager
 
             // ---- Begrenzer: taktet nach Zeit, damit er bei gehaltener Drehzahl weiterstottert ----
             if (drehzahl >= Begrenzer * 0.998f)
@@ -333,8 +337,8 @@ namespace Basis.Ton
             if (aus) fuellung = 0.13f;                              // Zylinder pumpt nur noch Luft
             else if (warAus && gas > 0.3f)
             {
-                fuellung *= 1.22f;                                  // unverbrannter Rest zündet mit
-                if (Zufall01() < 0.75f) PlaneKnall(begrenzerFaktor < 0.99f ? 0.30f + 0.45f * Zufall01() : 0.12f + 0.28f * Zufall01(), dauer * 0.3f);
+                fuellung *= 1.22f + 0.16f * Schaerfe;                                  // unverbrannter Rest zündet mit
+                if (Zufall01() < 0.75f) PlaneKnall(begrenzerFaktor < 0.99f ? 0.30f + 0.45f * Zufall01() : 0.12f + 0.28f * Zufall01() + 0.35f * Schaerfe, dauer * 0.3f);
             }
             warAus = aus;
 
@@ -346,14 +350,16 @@ namespace Basis.Ton
             rissZiel = Math.Min(1.1f, rissZiel + f * f * (0.16f + 0.62f * gas + 0.40f * biss) * (1f + 0.30f * Rauschen()));
             kRiss = 1f - (float)Math.Exp(-dt / Math.Min(0.0024f, dauer * 0.13f));
 
+            if (zwei && an && Schaerfe > 0f && gas < 0.10f && anteil > 0.32f && knallIn < 0f && Zufall01() < 0.16f * Schaerfe * nachbrand) PlaneKnall(0.16f + 0.5f * Zufall01() * nachbrand, dauer * Zufall01()); // der Zweitakter spuckt nur ab und zu
             // ---- Knallen beim Gaswegnehmen: Restgemisch verbrennt im heißen Auspuff ----
             if (schieben && an)
             {
-                float chance = (0.05f + 0.60f * nachbrand) * knallMal * (zwei ? 0.30f : 1f);   // der Zweitakter spotzt nur ab und zu
+                float sprotz = Schaerfe * Klemme(gasSpitze * 1.6f, 0f, 1f);                     // in der ersten halben Sekunde nach Gas zu patscht es dicht
+                float chance = (0.05f + (0.55f + 0.5f * sprotz) * nachbrand) * knallMal;
                 if (knallIn < 0f && Zufall01() < chance)
                 {
                     float w = Zufall01();
-                    PlaneKnall((0.24f + 1.55f * w * w * w) * (0.45f + 0.55f * nachbrand) * (0.6f + 0.4f * knallMal), dauer * (0.15f + 0.8f * Zufall01()));
+                    PlaneKnall((0.20f + 0.22f * sprotz + 1.25f * w * w * w) * (0.45f + 0.55f * nachbrand) * (0.6f + 0.4f * knallMal), dauer * (0.15f + 0.8f * Zufall01()));
                 }
             }
         }
@@ -435,13 +441,14 @@ namespace Basis.Ton
 
             zMechanik = 0.38f + 0.34f * anteil;
             zPfeif = 0.010f * anteil * anteil * (0.4f + 0.6f * last);
+            zTreib *= 1f + 0.10f * Schaerfe * gas * last; zSchub *= 1f + 0.35f * Schaerfe * gas * last; mPrassel *= 1f + 0.35f * Schaerfe * gas * last;
             if (!zwei) return;
             // Birne statt Rohr: starker, heller Nachhall, der den Ton im Resonanzbereich zum Kreischen bringt. Keine Ventile, kaum Mechanik
             float reso = gas * Klemme((anteil - 0.55f) * 5f, 0f, 1f);
             kruemmer.Stelle(2f * 0.72f * rohr / schall, 0.60f + 0.08f * reso, 0.34f + 0.22f * reso);
             daempfer.Stelle(2f * 0.21f * rohr * (1f - 0.22f * offen + 0.35f * zu) / schall, 0.34f, 0.45f + 0.15f * reso);
             kTief = 1f - (float)Math.Exp(-6.2832f * Math.Min(hell + (1400f + 2600f * reso) * (1f - 0.7f * zu), Math.Min(10500f, rate * 0.4f)) * dt);
-            zTreib *= 0.92f + 0.40f * reso;
+            zTreib *= 0.92f + 0.40f * reso + Schaerfe * (0.22f * reso - 0.14f * gas * (1f - reso));
             zMechanik *= 0.35f; zPfeif *= 1.6f;
         }
 

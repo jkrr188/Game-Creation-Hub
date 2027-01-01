@@ -49,7 +49,7 @@ public partial class Rivale
         zufall = new System.Random(saat); var s = feld.Stufe;
         mut = s.mut + feld.zuschlag + art.tempo + Z(-.008f, .008f); reaktion = Z(.01f, .16f) + s.zoegern; grund = Mathf.Clamp(startplatz * .72f, -3.4f, 3.4f); phase = Z(0, 6.3f);
         raus = imZiel = weg = warLuft = gestuerzt = false; zielzeit = luft = rausZeit = patzerDauer = ausweichen = ausweichZeit = beruehrt = schutz = landung = klemmt = 0; bandGlatt = 1; patzer = Z(9, 26);
-        b.Aufstellen(startplatz); spur = quer = startplatz;
+        b.treffer = s.treffer; b.Aufstellen(startplatz); spur = quer = startplatz;
     }
 
     /// Seitlicher Abstand zur Streckenmitte

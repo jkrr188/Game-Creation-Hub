@@ -10,6 +10,7 @@ using UnityEngine;
 ///   posen <json>   schreibt die Knochen für feste Lagen (Stehen, Kurve, Whip …), Vorlage für das Netz und die Kontrollbilder
 ///   folgen <json>  Bewegungsabläufe (Anfahren, Whoops, Sprung …), je acht Bilder für den Kontaktbogen (motocross-fahrer/folge_schau.py)
 ///   sitz           prüft Hände, Gelenke und Dehnung in allen Abläufen (Knie gegen die Motorräder: motocross-fahrer/knie.py)
+///   koerper        misst die Arbeit am Sprung, beim Bremsen und beim Schub (Hüfte, Kopf, Ellbogen gegen das Motorrad) und prüft sie gegen Grenzen
 ///   sturz [laut]   200 Stürze auf allen Strecken: Gelenkgrenzen, Tiefe im Boden, Haltung im Liegen
 ///   sturzfilm <json> [m/s]  vier Stürze zum Ansehen (motocross-fahrer/sturz_schau.py)
 ///   lauf [strecke] fährt mit einem Gegner eine Runde und prüft: Hände am Lenker, keine überstreckten Glieder, kein Zittern
@@ -64,7 +65,7 @@ static class Los
 
     static void Main(string[] a)
     {
-        if (a.Length > 1 && a[0] == "posen") Posen(a[1]); else if (a.Length > 1 && a[0] == "folgen") Ablauf.Schreibe(a[1]); else if (a.Length > 1 && a[0] == "sturzfilm") Sturztest.Film(a[1], a.Length > 2 ? float.Parse(a[2]) : 13); else if (a.Length > 0 && a[0] == "sturz") Environment.ExitCode = Sturztest.Lauf(a.Length > 1) ? 0 : 1; else if (a.Length > 0 && a[0] == "sitz") Environment.ExitCode = Ablauf.Sitz() ? 0 : 1; else Lauf(a.Length > 1 ? a[1] : "heide", a.Length > 2 ? a[2] : null);
+        if (a.Length > 1 && a[0] == "posen") Posen(a[1]); else if (a.Length > 1 && a[0] == "folgen") Ablauf.Schreibe(a[1]); else if (a.Length > 1 && a[0] == "sturzfilm") Sturztest.Film(a[1], a.Length > 2 ? float.Parse(a[2]) : 13); else if (a.Length > 0 && a[0] == "sturz") Environment.ExitCode = Sturztest.Lauf(a.Length > 1) ? 0 : 1; else if (a.Length > 0 && a[0] == "sitz") Environment.ExitCode = Ablauf.Sitz() ? 0 : 1; else if (a.Length > 0 && a[0] == "koerper") Environment.ExitCode = Ablauf.Koerper() ? 0 : 1; else Lauf(a.Length > 1 ? a[1] : "heide", a.Length > 2 ? a[2] : null);
     }
     static void Posen(string datei)
     {
@@ -86,7 +87,7 @@ static class Los
     static void Lauf(string strecke, string film)
     {
         Strecken.Aktiv = strecke; var T0 = new Strecke(); var w = new MotorradWerte(); var spieler = new Fahrwerk(T0, w); var feld = new Mx.Feld(T0, w, spieler, 1, 2);
-        var (r, f) = Baue(); var b = feld.alle[0].b; const float DT = 1 / 60f; int n = 0, hand = 0, lang = 0, fuss = 0; float maxGriff = 0, kopfB = 0, bikeB = 0; double zitter = 0;
+        Fahrer.Boden = T0.Sicht; var (r, f) = Baue(); var b = feld.alle[0].b; const float DT = 1 / 60f; int n = 0, hand = 0, lang = 0, fuss = 0; float maxGriff = 0, kopfB = 0, bikeB = 0; double zitter = 0;
         var alt = new Dictionary<string, (Vector3 p, Vector3 v)>(); var ruck = new Dictionary<string, float>(); var filmText = new StringBuilder("["); Vector3 kv = default, bv = default, kp = default, bp = default;
         float knieMin = 180, knieMax = 0, ellMin = 180, ellMax = 0;
         for (int i = 0; i < 60 * 70; i++)

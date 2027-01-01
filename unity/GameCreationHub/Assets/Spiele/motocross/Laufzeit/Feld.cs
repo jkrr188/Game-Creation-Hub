@@ -11,14 +11,15 @@ public partial class Feld
 {
     /// Können einer Stufe. mut = Anteil des Kurventempos, gas = Vollgas auf Geraden, zoegern = Reaktion am Start (s),
     /// fehler, sturz (je Landung), whip = Häufigkeit, bandVorn/bandHinten = größter Ausgleich für den Abstand zum Spieler
+    /// treffer = Anteil eines vollen Treffers, den er in Landungen und Anliegern holt (FahrwerkTreffer.cs)
     /// nachsicht = so viel Tempo nimmt das ganze Feld nach und nach heraus, wenn der Spieler nicht hinterherkommt
-    public class Koennen { public float mut, gas, zoegern, fehler, sturz, whip, bandVorn, bandHinten, nachsicht; }
+    public class Koennen { public float mut, gas, zoegern, fehler, sturz, whip, bandVorn, bandHinten, nachsicht, treffer; }
     public static readonly string[] STUFEN = { "Rookie", "Amateur", "Profi" };
     static readonly Koennen[] KOENNEN =
     {
         new() { mut = .815f, gas = .97f, zoegern = .15f, fehler = 1.5f, sturz = .008f, whip = .5f, bandVorn = .11f, bandHinten = .12f, nachsicht = .55f },
-        new() { mut = .90f, gas = .98f, zoegern = .06f, fehler = 1, sturz = .007f, whip = .8f, bandVorn = .11f, bandHinten = .09f },
-        new() { mut = .945f, gas = 1, zoegern = 0, fehler = .6f, sturz = .004f, whip = 1, bandVorn = .11f, bandHinten = .08f },
+        new() { mut = .90f, gas = .98f, zoegern = .06f, fehler = 1, sturz = .007f, whip = .8f, bandVorn = .11f, bandHinten = .09f, treffer = .25f },
+        new() { mut = .945f, gas = 1, zoegern = 0, fehler = .6f, sturz = .004f, whip = 1, bandVorn = .11f, bandHinten = .08f, treffer = .45f },
     };
     public static readonly Charakter[] FAHRER =
     {
@@ -110,7 +111,9 @@ public partial class Feld
     void Beruehre(int i, int j)
     {
         Fahrwerk a = mit[i].b, c = mit[j].b; float dx = c.x - a.x, dz = c.z - a.z; if (dx * dx + dz * dz > 9 || Mathf.Abs(c.y - a.y) > HOCH || mit[i].liegt || mit[j].liegt || a.sturz > 0 || c.sturz > 0 || mit[i].weg || mit[j].weg) return;
-        float yaw = a.hd, si = Mathf.Sin(yaw), co = Mathf.Cos(yaw), laengs = dx * si + dz * co, seit = dx * co - dz * si, uL = LANG - Mathf.Abs(laengs), uS = SCHMAL - Mathf.Abs(seit); if (uL <= 0 || uS <= 0) return;
+        float yaw = a.hd, si = Mathf.Sin(yaw), co = Mathf.Cos(yaw), laengs = dx * si + dz * co, seit = dx * co - dz * si, uL = LANG - Mathf.Abs(laengs), uS = SCHMAL - Mathf.Abs(seit);
+        if (i == 0 && uS <= 0 && Mathf.Abs(laengs) < 1.2f && uS > -.9f && a.tempo > 10 && Mathf.Abs(Fahrt(a) - Fahrt(c)) > 3.5f) a.Knapp(1 + uS * .7f); /* Lenker an Lenker vorbei */
+        if (uL <= 0 || uS <= 0) return;
         float s = seit >= 0 ? 1 : -1, stoss; bool spielerSchuld = false, neu = (mit[i].r?.beruehrt ?? 0) <= 0 && mit[j].r.beruehrt <= 0;
         if (uL < uS * 1.3f)
         {   // Auffahren: Der Hintere wird langsamer, der Vordere bekommt einen Schubs

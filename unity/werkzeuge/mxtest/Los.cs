@@ -27,6 +27,7 @@ static partial class Los
         foreach (string id in Strecken.Alle.Select(i => i.id).Append("freeride").Distinct()) yield return ("Boden " + id, 8, () => BodenDicht(new Strecke(id)));
         yield return ("Bahn freeride", 7.5f, () => { var T = new Strecke("freeride"); BahnFrei(T); Fotos(T); });
         yield return ("Park-Events", 9, () => Parktest.Alles(Pruef));
+        yield return ("Belohnung", 9, () => Belohnung.Alles(Pruef));
         yield return ("Rennmodus", 1, () => Rennmodus(Bahn("heide")));
         yield return ("Ko", .4f, () => Ko(Bahn("heide")));
         yield return ("Sturm", .4f, () => Sturm(Bahn("heide")));

@@ -166,7 +166,7 @@ public partial class Fahrwerk
     /// Drehschwung von der Rampe: Wer einlenkt und das Gewicht zur Seite wirft, bevor die Räder abheben, nimmt ihn mit (rad/s)
     float Schwung() => K(lenk * 1.5f + gewichtQuer * 1.5f, -2.8f, 2.8f);
     /// Gewicht vorn und zur Seite an der Kante: Das Motorrad legt sich flach und bleibt unten. 0…1
-    float ScrubGewicht(Steuer e) => !e.sim ? 0 : K((Mathf.Abs(gewichtQuer * .75f + lenk * .5f) - .3f) / .6f, 0, 1) * K((-e.gewicht - .15f) / .5f, 0, 1);
+    float ScrubGewicht(Steuer e) => !e.sim ? e.vorn ? ducken * K((Mathf.Abs(lenk) - .25f) / .45f, 0, 1) : 0 : K((Mathf.Abs(gewichtQuer * .75f + lenk * .5f) - .3f) / .6f, 0, 1) * K((-e.gewicht - .15f) / .5f, 0, 1);
     /// Ohne Boden gibt es nichts zum Abstützen: Gegen das Motorrad drehen nur die Hüfte, das eigene Gewicht und der Kreisel des Vorderrads. Steht das Rad (Bremse), fehlt der. rad/s² in diese Richtung (±1)
     float LuftMoment(float richtung) => (LUFT_HUEFTE + LUFT_KREISEL * Mathf.Max(0, lenk * richtung) * K(umfV / 22, 0, 1.2f) + LUFT_GEWICHT * Mathf.Max(0, gewichtQuer * richtung)) * Mathf.Lerp(1, B.luftDrehen / 8.5f, .6f) /* ein leichtes Motorrad lässt sich leichter werfen */ * .65f / Mathf.Max(.02f, Frei);
 
@@ -246,6 +246,8 @@ public partial class Fahrwerk
     }
 
     // ---------- Jeder Schritt ----------
+    /// So viel schwerer drückt der Fahrer das Motorrad in die Federn, wenn er sich vor der Kante spannt
+    const float SPANNT = .75f;
     void Raeder(Steuer e)
     {
         float fx = Mathf.Sin(yaw), fz = Mathf.Cos(yaw), hart = B.federweg, lehn = gewicht * .24f, hocke = ducken * .26f; int teile = Einfach ? 1 : 4;
@@ -254,7 +256,7 @@ public partial class Fahrwerk
             for (int i = 0; i < teile; i++) feder.Schritt(DT / teile, float.NaN, float.NaN, 0, 0, 0, hocke, hart, !Einfach);
             float dh = A * Mathf.Sin(neig); zeigY = zeigNeig = float.NaN; ladV = ladH = 0; gasAlt = gas; Melde(y + dh, y - dh, false, false); return;
         }
-        bool auf = T.lat[T.Zelle(x, z)] < T.W + 1.5f, vornLuft = heben > .03f; float hang = Mathf.Tan(gp), weg = tempo * DT, schwer = K(last, 0, 1.8f), bV = 0, bH = 0;
+        bool auf = T.lat[T.Zelle(x, z)] < T.W + 1.5f, vornLuft = heben > .03f; float hang = Mathf.Tan(gp), weg = tempo * DT, schwer = K(last * (1 + SPANNT * spannung), 0, 1.8f), bV = 0, bH = 0;
         // Bremsen drückt die Gabel, Gas das Heck. Einen Teil davon fangen Schwinge und Kette ab, der geht direkt auf die Räder
         const float DURCH_GAS = .5f; float durchBremse = .7f + .17f * Frei / .65f; float ax = K(schubJetzt, -24, 24), durch = ax > 0 ? DURCH_GAS : durchBremse, moment = (Federung.FAHRGESTELL + Federung.FAHRER) * ax * Federung.SCHWERPUNKT * durch;
         // Mit der Tastatur bleibt das Hinterrad unten. Am Controller hebt es beim harten Bremsen ab, bis man über den Lenker geht

@@ -1,4 +1,4 @@
-/// dotnet run -c Release --project unity/werkzeuge/fahrtest [alles|rad|gefuehl|feld|werkstatt|spuerbar|bikes|echt] [heide|grube|wald]   Ohne Angabe: Fahrtest der Waldheide, danach Räder und Federung (rad), Controller (gefuehl) und das Fahrerfeld auf allen Strecken
+/// dotnet run -c Release --project unity/werkzeuge/fahrtest [alles|rad|gefuehl|feld|werkstatt|spuerbar|bikes|echt|momente] [heide|grube|wald]   Ohne Angabe: Fahrtest der Waldheide, danach Räder und Federung (rad), Controller (gefuehl) und das Fahrerfeld auf allen Strecken
 static class Los
 {
     static void Main(string[] a)
@@ -10,6 +10,7 @@ static class Los
         if (was == "werkstatt") { System.Environment.ExitCode = Werkstatttest.Lauf(a) + (a.Length < 3 ? Radtest.Spuerbar() : 0); return; }
         if (was == "spuerbar") { System.Environment.ExitCode = Radtest.Spuerbar(); return; }
         if (was == "echt") { System.Environment.ExitCode = Radtest.Echt(); return; }
+        if (was == "momente") { System.Environment.ExitCode = Radtest.Momente(a); return; }
         if (was == "bikes") { System.Environment.ExitCode = Radtest.BikeVergleich(a); return; }
         if (was != "feld") System.Console.WriteLine(Fahrtest.Lauf(new MotorradWerte()));
         if (was != "feld") { Radtest.Lauf(a); Radtest.Gefuehl(); }
