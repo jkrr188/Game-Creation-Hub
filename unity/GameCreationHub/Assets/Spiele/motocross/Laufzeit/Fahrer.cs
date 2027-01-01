@@ -37,8 +37,12 @@ public class Fahrer : MonoBehaviour
     const float KNIE_BANK = .168f, KNIE_TANK = .232f, UEBER_RASTE = .40f;
     /// Ego-Hand: Bremshebel (innen, außen) am Lenker, von dort zum vorderen Fingergelenk bei gezogenem Hebel, so weit hebt der Finger locker ab, Krümmung der Fingerspitze in Grad
     static readonly Vector3 HEBEL_INNEN = new(.238f, 1.150f, .292f), HEBEL_AUSSEN = new(.379f, 1.146f, .284f), HEBEL_AUF = new(0, .0115f, .012f), HEBEL_LOCKER = new(0, .007f, .001f);
+    static readonly Vector3 EGO_BLICK = new(0, -.342f, .940f); // im Mittel 20° unter dem Horizont
+    /// Kleinster Winkel zwischen Blick und Ärmelende, zum Prüfen
+    [NonSerialized] public float aermelFrei = 180;
     public const float UNTERARM_EGO = 1.24f; // mit der Weite der Helmkamera reicht der Unterarm sonst nicht bis zum Bildrand
-    const float AERMEL_LANG = 2.6f, AERMEL_ENDE = -.32f, KUPPE = 14, KUPPE_ZUG = 34;
+    const float AERMEL_LANG = 2.6f, AERMEL_FREI = 76, // bis zu so viel Grad neben der Blickrichtung wäre das offene Ärmelende noch zu sehen
+         KUPPE = 14, KUPPE_ZUG = 34;
     /// Ärmel im Fahrtwind: Ausschlag in Metern bei hohem Tempo, Schläge je Sekunde
     const float FLATTERN = .0055f, FLATTERTAKT = 9;
     /// Knie als Feder: wie viel vom Schlag des Motorrads der Körper verschläft, wie schnell und wie stark gedämpft er zurückkommt
@@ -61,6 +65,7 @@ public class Fahrer : MonoBehaviour
     public Kleidung kleidung;
     /// Ego-Sicht: Von einem selbst bleiben Arme, Hände und Beine. Rumpf und Kopf werfen nur noch Schatten, die Schultern sitzen neben der Kamera
     public bool ego;
+    Vector3 beuge; float beckenQuer; // Rumpf in diesem Bild (Grad)
     Vector3 helm; // Mitte des Helms im Raum des Fahrers
 
     /// Gedämpfte Feder in festen kleinen Schritten: gleich bei jeder Bildrate. w = wie schnell, d = Dämpfung (1 = schwingt nicht)
@@ -129,7 +134,7 @@ public class Fahrer : MonoBehaviour
         Springe(l, ref w, dt);
         Huefte(l, ref w, dt);
         Oberkoerper(l, ref w, dt);
-        if (ego) w.ort = new(w.ort.x * .5f, 1.07f + w.tief * .6f, -.50f); else HaendeErreichen(ref w);
+        if (ego) w.ort = new(w.ort.x * .5f, 1.07f + w.tief * .6f, -.50f); else { HelmUeberTank(ref w); HaendeErreichen(ref w); }
         transform.localPosition = w.ort;
         transform.localRotation = w.R;
         Kopf(w);
@@ -329,13 +334,40 @@ public class Fahrer : MonoBehaviour
         float ty = rumpfW.x.y + Rausch(zeit * .9f, 4) * 2.5f * leben - h.schleudern * 8;
         float tz = rumpfW.x.z + h.schleudern * 10 + Rausch(zeit * 3.7f, 23) * 9 * wellen;
         h.R = Quaternion.Euler(0, 0, tz * .55f);
+        beuge = new(tx, ty, tz);
+        beckenQuer = h.wVor;
+        Beuge(beuge, h.duck, geduckt);
+    }
+
+    void Beuge(Vector3 t, float duck, float geduckt)
+    {
         // Das Becken macht den kleineren Teil der Beugung, der Rücken wird rund
         // Beim Whip führt die Hüfte: Sie dreht voraus, die Schultern halten dagegen
-        becken.localRotation = Quaternion.Euler(tx * .55f, h.wVor * 15, -h.wVor * 7);
+        becken.localRotation = Quaternion.Euler(t.x * .55f, beckenQuer * 15, -beckenQuer * 7);
         becken.localPosition = ego ? new(0, -.06f, -.26f) : default; // aus dem Helm gesehen liegt der offene Hosenbund sonst quer über den Schenkeln
         torso.localPosition = becken.localRotation * LENDE;
-        torso.localRotation = Quaternion.Euler(tx * .92f, ty * .4f, tz * .2f);
-        brust.localRotation = Quaternion.Euler(BUCKEL + geduckt * 22 + h.duck * 9, ty * .6f, tz * .25f);
+        torso.localRotation = Quaternion.Euler(t.x * .92f, t.y * .4f, t.z * .2f);
+        brust.localRotation = Quaternion.Euler(BUCKEL + geduckt * 22 + duck * 9, t.y * .6f, t.z * .25f);
+    }
+    /// So hoch liegt die Mitte des Helms mindestens über dem Motorrad (Meter), je nachdem, wie weit vorn sie ist: hinten der Tank, vorn Lenker und Polster. Neben dem Tank ist Platz
+    public static float HelmTief(Vector3 m) => Mathf.Lerp(1.20f, 1.43f, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.20f, .16f, m.z))) - .40f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.10f, .30f, Mathf.Abs(m.x)));
+    /// Duckt er sich so tief, dass der Helm in Tank oder Lenker steckte, richtet sich der Rücken gerade so weit auf
+    void HelmUeberTank(ref Haltung h)
+    {
+        if (h.trick > .3f) return;
+        float Ueber(float auf, ref Haltung w)
+        {
+            Beuge(beuge - new Vector3(auf, 0, 0), w.duck, -w.tief);
+            Kopf(w);
+            var m = w.ort + w.R * (torso.localPosition + torso.localRotation * (BRUST + brust.localRotation * (HALS + kopf.localRotation * HELM)));
+            return m.y - HelmTief(m);
+        }
+        const float WEICH = .03f;
+        float ist = Ueber(0, ref h);
+        if (ist > WEICH * 2) return;
+        float soll = ist < WEICH ? WEICH * Mathf.Exp((ist - WEICH) / WEICH) : ist, von = 0, bis = 60;
+        for (int i = 0; i < 9; i++) { float m = (von + bis) / 2; if (Ueber(m, ref h) < soll) von = m; else bis = m; }
+        Ueber(bis, ref h);
     }
 
     /// Schulter im Raum des Fahrers
@@ -450,8 +482,16 @@ public class Fahrer : MonoBehaviour
         {   // der Ärmel läuft über die Schulter hinaus unter dem Bildrand weiter, nie ist sein Ende zu sehen. Der Ellbogen bleibt, wo er ist
             // Hängt der Ellbogen tief (Whip), zeigt der Oberarm nach oben: Dann endet er unter den Augen, sonst ragt er groß ins Bild
             var kopf = Quaternion.Inverse(Quaternion.Euler(egoW.x)); var auge = Helmsicht.AUGE + Helmsicht.Versatz(koennen.x.x, koennen.x.y, -egoW.x.z * Mathf.Deg2Rad / (1 - Helmsicht.ROLL));
-            float Hoch(Vector3 q) => (kopf * (h.ort + h.R * q - auge)).y;
-            float elle = Hoch(g.knick), steigt = Hoch(g.oben.localPosition) - elle, lang = steigt > .01f ? Mathf.Clamp((AERMEL_ENDE - elle) / steigt, 1, AERMEL_LANG) : AERMEL_LANG;
+            // Er hört auf, sobald das Ende aus dem Blick ist. Läuft er immer gleich weit, kommt es beim Scrub auf der anderen Seite wieder herein
+            float Daneben(float v) => Vector3.Angle(kopf * (h.ort + h.R * (g.knick + (g.oben.localPosition - g.knick) * v) - auge), EGO_BLICK);
+            float lang = 1, best = Daneben(1);
+            for (float v = 1.1f; v <= AERMEL_LANG && best < AERMEL_FREI; v += .1f)
+            {
+                float w = Daneben(v), bis = v;
+                if (w >= AERMEL_FREI) { float zu = v - .1f; for (int i = 0; i < 5; i++) { float m = (zu + bis) / 2; if (Daneben(m) < AERMEL_FREI) zu = m; else bis = m; } w = AERMEL_FREI; }
+                if (w > best) { best = w; lang = bis; }
+            }
+            aermelFrei = Mathf.Min(aermelFrei, Daneben(lang));
             g.oben.localPosition = g.knick + (g.oben.localPosition - g.knick) * lang;
             g.oben.localScale = new(1, g.oben.localScale.y * lang, 1);
         }

@@ -33,6 +33,8 @@ static class Ablauf
         new() { name = "sprung", von = .45f, bis = 2.35f, landet = 1.9f, wucht = 7, lage = t => Sprung(t) },
         new() { name = "whip", von = .55f, bis = 2.05f, landet = 1.9f, wucht = 5, lage = t => { var l = Sprung(t); float w = Berg(t, .65f, 1.15f, 1.35f, 1.85f); l.whip = .9f * w; l.yaw = .8f * w; l.kipp = -.8f * w; return l; } },
         new() { name = "scrub", von = .45f, bis = 1.9f, landet = 1.9f, wucht = 4, lage = t => { var l = Sprung(t, 20); float w = Berg(t, .5f, .9f, 1.15f, 1.7f); l.whip = -.95f * w; l.yaw = -.6f * w; l.kipp = 1.05f * w; l.ducken = Berg(t, .3f, .55f, 1.1f, 1.5f); l.neig *= 1 - .6f * w; return l; } },
+        // tief auf der Rampe (Strg), dann Abdruck
+        new() { name = "ducken", von = .3f, bis = 1.3f, lage = t => { var l = Sprung(t, 25); float d = Berg(t, .1f, .3f, .55f, .68f); l.ducken = d; l.gas = .9f; l.daempfer += .05f * d; l.gabel += .04f * d; if (t > .6f) l.kick = .28f * Mathf.Exp(-(t - .6f) * 1.2f); return l; } },
         new() { name = "anlieger", von = .6f, bis = 3.1f, lage = t => { float w = Berg(t, .8f, 1.5f, 2.2f, 2.9f); float v = 17 - 6 * W(t, .3f, 1.4f) + 5 * W(t, 2, 3); return new Lage { tempo = v, gas = t < 1.4f ? .1f : W(t, 1.6f, 2.2f), brems = Berg(t, .2f, .4f, .9f, 1.3f) * .8f, lenk = .75f * w, kipp = -.72f * w, yaw = 1.5f * W(t, .8f, 2.9f), ort = new(6 * (1 - Mathf.Cos(1.5f * W(t, .8f, 2.9f))), 0, 10 * t * .7f), gabel = .05f + .05f * w, daempfer = .05f + .04f * w }; } },
         new() { name = "leichte_kurve", von = .3f, bis = 3, lage = t => { float w = Berg(t, .4f, .9f, 1.5f, 2); return new Lage { tempo = 16, gas = .6f, lenk = -.17f * w, kipp = .42f * w, neig = .2f * W(t, 2, 2.4f), ort = new(0, .3f * W(t, 2, 2.4f), 16 * t), gabel = .05f - .04f * W(t, 2, 2.4f), daempfer = .05f - .04f * W(t, 2, 2.4f) }; } }, // danach gleich auf die Rampe, die Beine strecken sich
         new() { name = "bremsen", von = .3f, bis = 2.0f, lage = t => { float b = Berg(t, .5f, .75f, 1.6f, 1.9f), v = 24 - 9 * Mathf.Clamp(t - .6f, 0, 1.2f); return new Lage { tempo = v, gas = t < .5f ? .8f : 0, brems = b, ort = new(0, 0, 20 * t), gabel = .04f + .10f * b, daempfer = .04f - .035f * b, neig = -.01f * b }; } },
@@ -63,16 +65,17 @@ static class Ablauf
         bool alles = true;
         foreach (bool ego in new[] { false, true }) foreach (var a in ALLE)
         {
-            float hand = 0, fuss = 0, kurve = -1, naht = 0, dehn = 1, sprung = 0; var knieAlt = new Vector3[2]; var vAlt = new Vector3[2]; int n = 0; float helm = 1, elle = 0; var elleAlt = new Vector3[2]; var eAlt = new Vector3[2];
+            float hand = 0, fuss = 0, kurve = -1, naht = 0, dehn = 1, sprung = 0; var knieAlt = new Vector3[2]; var vAlt = new Vector3[2]; int n = 0; float helm = 1, elle = 0, tief = 9, frei = 180; Vector3 wo = default; var elleAlt = new Vector3[2]; var eAlt = new Vector3[2];
             Spiele(a, ego, (t, l, r, f) =>
             {
                 if (l.sturz) { naht = Mathf.Max(naht, f.becken.localPosition.magnitude); return; } // im Sturz sieht man den ganzen Fahrer, das Becken sitzt am Rumpf
-                n++; if (Mathf.Abs(l.lenk) >= .1f && Mathf.Abs(l.kipp) >= .3f) kurve = t;
+                n++; if (ego) frei = f.aermelFrei; if (Mathf.Abs(l.lenk) >= .1f && Mathf.Abs(l.kipp) >= .3f) kurve = t;
                 foreach (var g in f.arme)
                 {
                     var griff = r.lenkung.TransformPoint(new Vector3(g.s * .325f, 1.165f, .225f) - Motorrad.STEUER); hand = Mathf.Max(hand, (g.ende.position - griff).magnitude);
                     naht = Mathf.Max(naht, (g.unten.TransformPoint(new(0, g.b, 0)) - g.ende.TransformPoint(Fahrer.HANDGELENK)).magnitude); dehn = Mathf.Max(dehn, g.unten.localScale.y / (ego ? Fahrer.UNTERARM_EGO : 1));
                 }
+                if (!ego) { var m = r.koerper.InverseTransformPoint(f.kopf.TransformPoint(HELM)); float u = m.y - Fahrer.HelmTief(m); if (u < tief) { tief = u; wo = m; } }
                 if (!ego) foreach (var g in f.arme) // der Arm läuft am Helm vorbei, nicht hindurch
                 {
                     Vector3 m = f.kopf.TransformPoint(HELM), e = g.unten.position, h = g.ende.position, o = g.oben.position;
@@ -87,8 +90,8 @@ static class Ablauf
                     var knie = r.koerper.InverseTransformPoint(g.unten.position); var v = (knie - knieAlt[i]) / DT; if (n > 2) sprung = Mathf.Max(sprung, (v - vAlt[i]).magnitude); knieAlt[i] = knie; vAlt[i] = v;
                 }
             });
-            bool gut = hand < .003f && fuss < .006f && naht < .012f && dehn < 1.03f && sprung < 1.2f && helm > .16f && elle < 3; alles &= gut;
-            Console.WriteLine($"{(gut ? "gut " : "ROT ")}{(ego ? "ego_" : "") + a.name,-14} Hand–Griff {hand * 1000,4:0.0} mm · Fuß–Raste {fuss * 1000,4:0.0} mm · Gelenke {naht * 1000,4:0.0} mm · Dehnung {dehn:0.000} · Knie ruckt {sprung:0.00} m/s je Bild{(ego ? "" : $" · Arm am Helm {helm * 100:0} cm · Ellbogen ruckt {elle:0.00}")}");
+            bool gut = hand < .003f && fuss < .006f && naht < .012f && dehn < 1.03f && sprung < 1.2f && helm > .16f && elle < 3 && (ego || tief > -.005f) && frei > 70; alles &= gut;
+            Console.WriteLine($"{(gut ? "gut " : "ROT ")}{(ego ? "ego_" : "") + a.name,-14} Hand–Griff {hand * 1000,4:0.0} mm · Fuß–Raste {fuss * 1000,4:0.0} mm · Gelenke {naht * 1000,4:0.0} mm · Dehnung {dehn:0.000} · Knie ruckt {sprung:0.00} m/s je Bild{(ego ? "" : $" · Arm am Helm {helm * 100:0} cm · Ellbogen ruckt {elle:0.00} · Helm über Tank und Lenker {tief * 100:0} cm (Höhe {wo.y:0.00}, vorn {wo.z:0.00}, seitlich {wo.x:0.00})")}{(ego ? $" · Ärmelende {frei:0}° neben dem Blick" : "")}");
         }
         Console.WriteLine(alles ? "SITZ GRÜN" : "SITZ ROT"); return alles;
     }

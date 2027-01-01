@@ -20,6 +20,7 @@ using Menue = Mx.Menue;
 ///   -fotos <ordner> [-nur a,b]   Bot fährt, Bilder an festen Stellen (1920 × 1080)
 ///   -messen <datei>              Bot fährt eine Runde in Echtzeit, Bildzeiten. -reihe = was kostet wie viel (MotocrossMessen.cs)
 ///   -probe <bild.png>            Programm-Probe: Anzeigen, Tastatur, Gamepad, Menü, ein ganzes Event, K.o. und Geist
+///   -anzeigefilm <ordner>        fährt wie ein Spieler und fotografiert alle 0,6 s den ganzen Bildschirm (MotocrossGefuehlfilm.cs)
 ///   -vorfuehren                  Bot fährt, bis jemand eine Taste drückt
 ///   -event <id>  -stufe <0..2>   dieses Event sofort starten, auch zusammen mit -messen oder -vorfuehren
 ///   -bike <id>                   wespe, luchs, donner, furie oder volt statt des gewählten
@@ -137,6 +138,8 @@ public partial class Motocross : MonoBehaviour
     partial void Aufgebaut();
     // Umgesetzt in MotocrossEvents.cs: Events im Freeride-Park und Schläge vom Boden
     partial void EventsAn();
+    /// Die Anzeige beim Fahren prüfen (MotocrossGefuehlfilm.cs)
+    partial void Anzeigefilm(string ordner);
     partial void FahreLinie();
     partial void LinieWeiter(ref Steuer e);
     partial void EventsNeu();
@@ -295,6 +298,7 @@ public partial class Motocross : MonoBehaviour
         else if (Arg("-messen") is { Length: > 0 } m) StartCoroutine(Messen(m));
         else if (Arg("-menue") is { Length: > 0 } n) StartCoroutine(MenueBilder(n));
         else if (Arg("-stiltest") is { Length: > 0 } t) Stiltest(t);
+        else if (Arg("-anzeigefilm") is { Length: > 0 } z) Anzeigefilm(z);
     }
     void OnDestroy()
     {
