@@ -1,0 +1,12 @@
+PROBE ok Einsatz m3 läuft: m3
+PROBE ok Szene: M3
+PROBE ok Spieler steht am Boden: (27.2, 0.1, -76.8)
+PROBE ok Weg zum Ort auto: (27.4, 0.1, 0.2)
+PROBE ok Weg zum Ort sperre: (-26.6, 0.1, -6.1)
+PROBE ok Mündungsfeuer an der Wand, 20 Grad (weiße Fläche in %): 0,0
+PROBE ok Mündungsfeuer an der Wand, 55 Grad (weiße Fläche in %): 0,0
+PROBE ok Ziel auto geschafft (Sekunde): 39
+PROBE ok Schüsse, Treffer, Abschüsse: 113, 73, 13
+PROBE ok Jeder Tote hat einen eigenen Namen: 13 Namen, 0 wehrlos, 3 verschont
+PROBE ok Gegner treffen den Spieler (Schaden): 1
+PROBE ok Einsatz geschafft: 3321 Punkte, 3 Sterne

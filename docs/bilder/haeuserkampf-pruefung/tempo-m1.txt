@@ -1,0 +1,1 @@
+TEMPO m1: 71.0 Bilder/s, langsamstes 1 % 25.3, längstes Bild 68 ms, bis 9 Gegner, 1920×1080
