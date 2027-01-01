@@ -110,6 +110,7 @@ namespace Mx
             Neu(4, Umbenannt(Regler("kamera.effekte"), "Tempo-Effekte"));
             Neu(4, Auswahl("Horizont ruhig halten", "Das Bild kippt in Kurven nicht mit. Gut, wenn dir beim Zusehen schlecht wird.", Einstellungen.Horizont, AUSAN));
             Neu(4, Auswahl("Brillenrahmen", "Dunkler Rand der Brille, nur aus dem Helm gesehen. Ohne ihn ist das Bild ganz frei.", Einstellungen.Brille, AUSAN));
+            Neu(4, Auswahl("Zeitlupe bei großen Tricks", "Nur im freien Fahren: Bei einem riesigen Whip oder einem sehr weiten, perfekten Sprung dehnt sich die Zeit für einen Wimpernschlag.", Einstellungen.Zeitlupe, AUSAN));
 
             Neu(5, Regler("luft.landehilfe"));
             Neu(5, Regler("fahrwerk.sturz"));

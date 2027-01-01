@@ -56,7 +56,7 @@ namespace UnityEngine
     }
     public struct Vector2 { public float x, y; public Vector2(float a, float b) { x = a; y = b; } public float magnitude => Mathf.Sqrt(x * x + y * y); }
     public struct Vector4 { public float x, y, z, w; public Vector4(float a, float b, float c, float d) { x = a; y = b; z = c; w = d; } }
-    public struct Color { public float r, g, b, a; public Color(float r, float g, float b, float a = 1) { this.r = r; this.g = g; this.b = b; this.a = a; } }
+    public partial struct Color { public float r, g, b, a; public Color(float r, float g, float b, float a = 1) { this.r = r; this.g = g; this.b = b; this.a = a; } }
     public struct Vector3
     {
         public float x, y, z;
@@ -152,6 +152,7 @@ namespace UnityEngine
     public enum RuntimeInitializeLoadType { BeforeSceneLoad }
     public class RuntimeInitializeOnLoadMethodAttribute : Attribute { public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType t) { } }
 }
+#if !KAMERA // kameratest übersetzt die echte Helmsicht
 /// Nur die Maße aus Laufzeit/Helmsicht.cs, die der Fahrer in der Ego-Sicht braucht
 public static class Helmsicht
 {
@@ -159,5 +160,6 @@ public static class Helmsicht
     public const float ROLL = .40f, AUSSEN = .16f;
     public static UnityEngine.Vector3 Versatz(float ducken, float quer, float kipp) => new(quer * .07f + UnityEngine.Mathf.Clamp(kipp, -1, 1) * AUSSEN, -ducken * .09f, ducken * .05f);
 }
+#endif
 public class Schlamm : UnityEngine.MonoBehaviour { public void Fahre(float tempo, bool luft, float dt) { } } // Ersatz: hier gibt es keine Stoffe
 public class Bikeleben : UnityEngine.MonoBehaviour { public float Zug(int s) => 0; public UnityEngine.Vector3 AmHebel(int s, UnityEngine.Vector3 p) => p; public void Zeige(Lage l, UnityEngine.Quaternion schwinge, float rollen, float dt) { } } // Ersatz: die Teile des Bikes gibt es hier nicht
