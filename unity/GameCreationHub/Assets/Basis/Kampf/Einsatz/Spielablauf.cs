@@ -317,7 +317,7 @@ namespace Kampf
         protected virtual void Update()
         {
             float dt = Time.unscaledDeltaTime;
-            if (!HubPruefung.Aktiv) AudioListener.volume = Einstellungen.laut * Mathf.Clamp01(1.2f - schwarz);
+            AudioListener.volume = Pruefung ? 0 : Einstellungen.laut * Mathf.Clamp01(1.2f - schwarz); // Prüfungen und Bilder laufen lautlos
             schwarz = Mathf.MoveTowards(schwarz, 0, dt * 1.6f);
             if (welt) welt.gedaempft = Mathf.MoveTowards(welt.gedaempft, lauf == Lauf.Einsatz ? 0 : 1, dt * 2);
             Menue.seit += dt;

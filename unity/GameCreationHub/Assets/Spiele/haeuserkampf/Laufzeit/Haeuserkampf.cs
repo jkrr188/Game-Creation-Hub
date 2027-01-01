@@ -348,18 +348,37 @@ public class Haeuserkampf : Spielablauf
         kaempfer.Bildkamera = false;
         kamera.cullingMask = maske;
     }
-    static void Speichere(RenderTexture rt, string datei)
+    /// Ein Bild der Probe. Ohne Fenster (-batchmode) rechnet die Kamera es von Hand, dann fehlt die Anzeige darin
+    IEnumerator Aufnahme(Action<Texture2D> fertig)
     {
-        Texture2D t;
-        if (rt)
+        if (!Application.isBatchMode)
         {
-            t = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
-            var alt = RenderTexture.active;
-            RenderTexture.active = rt;
-            t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-            RenderTexture.active = alt;
+            yield return new WaitForEndOfFrame();
+            fertig(ScreenCapture.CaptureScreenshotAsTexture());
+            yield break;
         }
-        else t = ScreenCapture.CaptureScreenshotAsTexture();
+        var rt = RenderTexture.GetTemporary(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        kamera.targetTexture = rt;
+        kamera.Render();
+        yield return null;
+        kamera.Render();
+        kamera.targetTexture = null;
+        fertig(Lies(rt));
+        RenderTexture.ReleaseTemporary(rt);
+    }
+    static void Speichere(RenderTexture rt, string datei) => Sichere(rt ? Lies(rt) : ScreenCapture.CaptureScreenshotAsTexture(), datei);
+    static Texture2D Lies(RenderTexture rt)
+    {
+        var t = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+        var alt = RenderTexture.active;
+        RenderTexture.active = rt;
+        t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+        t.Apply();
+        RenderTexture.active = alt;
+        return t;
+    }
+    static void Sichere(Texture2D t, string datei)
+    {
         File.WriteAllBytes(datei, t.EncodeToPNG());
         Destroy(t);
     }
@@ -382,8 +401,7 @@ public class Haeuserkampf : Spielablauf
         probeZeilen = new List<string>();
         IEnumerator Foto(string name)
         {
-            yield return new WaitForEndOfFrame();
-            Speichere(null, bild.Replace(".png", "-" + name + ".png"));
+            yield return Aufnahme(t => Sichere(t, bild.Replace(".png", "-" + name + ".png")));
         }
 
         InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
@@ -495,8 +513,7 @@ public class Haeuserkampf : Spielablauf
     {
         IEnumerator Foto(string name)
         {
-            yield return new WaitForEndOfFrame();
-            Speichere(null, bild.Replace(".png", "-" + name + ".png"));
+            yield return Aufnahme(t => Sichere(t, bild.Replace(".png", "-" + name + ".png")));
         }
         if (nr >= Kampagne.missionen.Length || !Kampagne.klassen.ContainsKey(Kampagne.missionen[nr].id))
         {
@@ -578,8 +595,8 @@ public class Haeuserkampf : Spielablauf
             int m = waffen.Magazin;
             ein.waffe.feuer = ein.waffe.feuerNeu = true;
             for (int i = 0; i < 30 && waffen.Magazin >= m; i++) yield return null;
-            yield return new WaitForEndOfFrame();
-            var t = ScreenCapture.CaptureScreenshotAsTexture();
+            Texture2D t = null;
+            yield return Aufnahme(x => t = x);
             var pixel = t.GetPixels32();
             Destroy(t);
             int weiss = 0;
@@ -709,8 +726,7 @@ public class Haeuserkampf : Spielablauf
         kaempfer.Treffe(new Treffer { schaden = 999, richtung = Vector3.back, von = Seite.Gegner });
         yield return new WaitForSecondsRealtime(4);
         Pruef("Tod beendet den Einsatz", Ergebnis is { geschafft: false, grund: "tod" }, Ergebnis?.text ?? "nichts");
-        yield return new WaitForEndOfFrame();
-        Speichere(null, bild.Replace(".png", "-tod.png"));
+        yield return Aufnahme(t => Sichere(t, bild.Replace(".png", "-tod.png")));
         Schreibe(bild);
         Ende();
     }
