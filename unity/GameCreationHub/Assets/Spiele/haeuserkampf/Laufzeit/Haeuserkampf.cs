@@ -354,6 +354,13 @@ public class Haeuserkampf : Spielablauf
         kaempfer.Bildkamera = false;
         kamera.cullingMask = maske;
     }
+    [DefaultExecutionOrder(30000)]
+    class Ausloeser : MonoBehaviour
+    {
+        public Action tu;
+        public int bilder;
+        void LateUpdate() { if (bilder++ < 2) tu(); }
+    }
     /// Ein Bild der Probe. Ohne Fenster (-batchmode) rechnet die Kamera es von Hand, dann fehlt die Anzeige darin
     IEnumerator Aufnahme(Action<Texture2D> fertig)
     {
@@ -364,11 +371,11 @@ public class Haeuserkampf : Spielablauf
             yield break;
         }
         var rt = RenderTexture.GetTemporary(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        kamera.targetTexture = rt;
-        kamera.Render();
-        yield return null;
-        kamera.Render();
-        kamera.targetTexture = null;
+        // Erst nach allen LateUpdate: Vorher stehen Arme und Waffe noch in verschiedenen Haltungen
+        var ausloeser = new GameObject("Auslöser").AddComponent<Ausloeser>();
+        ausloeser.tu = () => { kamera.targetTexture = rt; kamera.Render(); kamera.targetTexture = null; };
+        while (ausloeser.bilder < 2) yield return null;
+        Destroy(ausloeser.gameObject);
         fertig(Lies(rt));
         RenderTexture.ReleaseTemporary(rt);
     }

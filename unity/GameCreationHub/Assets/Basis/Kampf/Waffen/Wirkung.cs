@@ -13,6 +13,8 @@ namespace Kampf
         public Material brand;
         /// Blutlache am Boden; fehlt sie in einer alten Vorlage, tut es der Spritzer aus „loch“
         public Material lache;
+        /// Blutnebel: wie „staub“, nimmt aber die Farbe an. Der helle Staub zeichnet jede Farbe weiß
+        public ParticleSystem nebel;
         public ParticleSystem staub,
             qualm,
             glut,
@@ -274,15 +276,15 @@ namespace Kampf
             }
             if (g == Grund.Mensch)
             {
-                bool schwer = KampfDaten.Menschen != null; // dort zählt jeder Treffer: dunkler Nebel, der kurz stehen bleibt
+                bool schwer = KampfDaten.Menschen != null && nebel; // dort zählt jeder Treffer: dunkler Nebel, der kurz stehen bleibt
                 for (int i = 0; i < (gross ? 5 : 3); i++)
-                    Stoss(staub, o, richtung * Z(.4f, 1.6f) + Random.insideUnitSphere * .6f, .09f * fern * k, Z(.3f, .5f), a.staub, .75f);
+                    Stoss(schwer ? nebel : staub, o, richtung * Z(.4f, 1.6f) + Random.insideUnitSphere * .6f, .09f * fern * k, Z(.3f, .5f), a.staub, .75f);
                 if (schwer)
                     for (int i = 0; i < 3; i++) // auch zum Schützen hin, sonst verdeckt ihn der Körper
-                        Stoss(staub, o + n * Z(.04f, .1f), n * Z(.3f, .9f) + Random.insideUnitSphere * .4f, Z(.10f, .16f) * fern, Z(.45f, .8f), new Color(.26f, .012f, .01f), .8f);
+                        Stoss(nebel, o + n * Z(.04f, .1f), n * Z(.3f, .9f) + Random.insideUnitSphere * .4f, Z(.10f, .16f) * fern, Z(.45f, .8f), new Color(.26f, .012f, .01f), .8f);
                 if (schwer)
                     for (int i = 0; i < 4; i++)
-                        Stoss(staub, o + richtung * Z(.05f, .25f), richtung * Z(.5f, 1.5f) + Random.insideUnitSphere * .35f, Z(.13f, .2f) * fern, Z(.5f, .9f), new Color(.22f, .012f, .01f), .85f);
+                        Stoss(nebel, o + richtung * Z(.05f, .25f), richtung * Z(.5f, 1.5f) + Random.insideUnitSphere * .35f, Z(.13f, .2f) * fern, Z(.5f, .9f), new Color(.22f, .012f, .01f), .85f);
                 else
                     Stoss(staub, o, n * .8f, .12f * fern, .55f, new Color(.5f, .47f, .42f), .3f); // Staub aus der Uniform
                 for (int i = 0; i < a.splitter * k; i++)
