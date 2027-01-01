@@ -26,16 +26,38 @@ namespace Mx
         }
     }
 
+    /// Seltene, kurze Zeitdehnung: weich hinein und hinaus, danach lange Ruhe. Faktor für den Takt der Rechenschritte
+    public sealed class Zeitdehnung
+    {
+        /// Dauer in echten Sekunden, langsamste Stelle, Pause bis zur nächsten
+        public const float DAUER = .35f, LANGSAM = .6f, PAUSE = 15;
+        float laeuft = -1, ruhe;
+        public bool Los() { if (laeuft >= 0 || ruhe > 0) return false; laeuft = 0; ruhe = PAUSE; return true; }
+        public float Faktor(float dt)
+        {
+            ruhe = Mathf.Max(0, ruhe - dt);
+            if (laeuft < 0) return 1;
+            float mitte = laeuft + dt / 2; // Mitte des Bildes: gleich viel Zeit bei jeder Bildrate
+            laeuft += dt;
+            if (laeuft >= DAUER) laeuft = -1;
+            if (mitte >= DAUER) return 1;
+            float s = Mathf.Sin(mitte / DAUER * Mathf.PI);
+            return 1 - (1 - LANGSAM) * s * s;
+        }
+    }
+
     /// Bildeffekte, die vom Tempo abhängen: Bewegungsunschärfe an Umgebung und Rädern, Rand und Farbsaum in der Ego-Sicht, Tiefenschärfe nur im Menü.
     /// Tonwerte, Bloom und Belichtung macht der Bau (Licht), hier wird nichts davon angefasst
     public sealed class Tempobild
     {
         // ---- Zum Nachstellen in Unity ----
         /// Unschärfe bei Vollgas (1 = Verschluss das ganze Bild offen), Verfolger und Ego. Längste Spur in Bildpunkten bei 1080 Zeilen
-        const float WISCH = .42f, WISCH_EGO = .40f, SPUR = 60;
+        const float WISCH = .50f, WISCH_EGO = .50f, SPUR = 64;
         /// Darunter ist alles scharf, darüber voll (m/s)
-        const float AB = 9, VOLL = 32;
+        const float AB = 7, VOLL = 28;
         const float RAND = .08f, SAUM = .04f;
+        /// Im Sprung steht die Welt fast still: so viel weniger Unschärfe als am Boden
+        const float STILL = .45f;
 
         readonly Volume linse;
         readonly MotionBlur wisch;
@@ -83,9 +105,10 @@ namespace Mx
         }
 
         /// Fahren: effekte 0 = aus … 1. Das Motorrad bleibt scharf, weil es sich mit der Kamera bewegt
-        public void Fahrt(float tempo, float effekte, bool ego)
+        /// flug 0…1 = im Sprung
+        public void Fahrt(float tempo, float effekte, bool ego, float flug = 0)
         {
-            float t = Mathf.Clamp01((Mathf.Abs(tempo) - AB) / (VOLL - AB)), schnell = t * t * (3 - 2 * t) * effekte / .6f;
+            float t = Mathf.Clamp01((Mathf.Abs(tempo) - AB) / (VOLL - AB)), schnell = t * t * (3 - 2 * t) * effekte / .6f * (1 - STILL * flug);
             wisch.intensity.value = Mathf.Min(1, (ego ? WISCH_EGO : WISCH) * schnell * Einstellungen.Unschaerfe.Zahl);
             rand.active = saum.active = ego && effekte > 0; // in der Verfolgersicht gilt der Rand, den das Licht eingestellt hat
             rand.intensity.value = .12f + RAND * schnell;

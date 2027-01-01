@@ -145,6 +145,9 @@ public partial class Motocross : MonoBehaviour
     partial void SturzKlein(ref string klein);
     // Umgesetzt in MotocrossSinne.cs: Boden und Federung hören, sehen (Ego) und im Controller spüren
     partial void SinneBild(float dt);
+    /// Kamera hört auf Landung, Abdruck und Schwung, seltene Zeitdehnung (MotocrossAuge.cs)
+    partial void AugeAn();
+    partial void Auge(ref float dt);
     partial void Fuehle(ref float tief, ref float hoch);
 
     // ---------- Regler (F2 und Hub) ----------
@@ -232,6 +235,7 @@ public partial class Motocross : MonoBehaviour
         b.Sturz += BeiSturz;
         b.Landung += BeiLandung;
         b.Runde += BeiRunde;
+        AugeAn();
         if (test || Hat("-probe") || Hat("-menue") || Hat("-stiltest")) AudioListener.volume = 0;
 
         menue = new Menue
@@ -590,6 +594,7 @@ public partial class Motocross : MonoBehaviour
         if (halt) { UnityEngine.InputSystem.Gamepad.current?.SetMotorSpeeds(0, 0); ZeigeNeu(); return; }
         neuZeigen = false; // beim Fahren baut sich das Bild ohnehin neu auf, die nächste Pause soll nicht springen
         ein = bot?.Denk() ?? (offen ? default : Eingabe.Lies());
+        Auge(ref dt);
         rest += dt;
         long uhr = Messuhr.Los();
         while (rest >= Fahrwerk.DT)
