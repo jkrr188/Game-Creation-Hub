@@ -83,6 +83,12 @@ public class Haeuserkampf : Spielablauf
         if (Arg("-stufe") is { Length: > 0 } st && int.TryParse(st, out int stufe)) Brett.stufe = stufe;
         WaffenwuchtSpiel.Baue(gameObject, kaempfer, kamera); // vor base.Start: Dort werden die Klänge der Waffen gerechnet
         base.Start();
+        if (Application.isBatchMode && Pruefung)
+        {   // Von Hand gerechnete Bilder kennen nur die Bewegung seit der letzten Aufnahme: ohne Unschärfe, sonst verwischt alles
+            var v = new GameObject("Ohne Unschärfe").AddComponent<UnityEngine.Rendering.Volume>();
+            (v.isGlobal, v.priority) = (true, 200);
+            v.profile.Add<UnityEngine.Rendering.HighDefinition.MotionBlur>().intensity.Override(0);
+        }
         if (Arg("-probe") is { Length: > 0 } bild) StartCoroutine(Probe(Path.GetFullPath(bild)));
         else if (Bilder) StartCoroutine(Fotos());
         else if (HubPruefung.Aktiv) HubLauf();
