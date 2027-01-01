@@ -1,1 +1,1 @@
-Stand der Dateien: m1-*, m5-*, menschen-*, ergebnis, nah-*, tempo-vergleich = 8409db17. gefecht, m2-*, m3-*, m4-*, m6-* = noch 07fe8985.
+Alles = a5a8a343, ohne Fenster aufgenommen (Anzeige fehlt). Ausnahmen mit Fenster: ergebnis.jpg und tempo-vergleich.txt = 8409db17. Ältere Bilder mit Anzeige stehen in den vorigen Commits.

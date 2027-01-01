@@ -2,9 +2,9 @@ PROBE ok Einsatz m4 läuft: m4
 PROBE ok Szene: M4
 PROBE ok Spieler steht am Boden: (-24.5, 0.1, -29.5)
 PROBE ok Weg zum Ort kreuzung: (-24.5, 0.1, -21.5)
-PROBE ok Mündungsfeuer an der Wand, 20 Grad (weiße Fläche in %): 1,3
-PROBE ok Mündungsfeuer an der Wand, 55 Grad (weiße Fläche in %): 0,0
-PROBE ok Schüsse, Treffer, Abschüsse: 230, 149, 27
-PROBE ok Jeder Tote hat einen eigenen Namen: 27 Namen, 0 wehrlos, 5 verschont
-PROBE ok Gegner treffen den Spieler (Schaden): 15
-PROBE ok Einsatz geschafft: 2794 Punkte, 3 Sterne
+PROBE ok Mündungsfeuer an der Wand, 20 Grad (weiße Fläche in %): 11,8
+PROBE ok Mündungsfeuer an der Wand, 55 Grad (weiße Fläche in %): 0,2
+PROBE ok Schüsse, Treffer, Abschüsse: 236, 187, 29
+PROBE ok Jeder Tote hat einen eigenen Namen: 29 Namen, 0 wehrlos, 4 verschont
+PROBE ok Gegner treffen den Spieler (Schaden): 19
+PROBE ok Einsatz geschafft: 2858 Punkte, 3 Sterne
