@@ -15,6 +15,7 @@ public partial class Motocross
     partial void Film(string ordner, RenderTexture rt, ref IEnumerator ablauf)
     {
         if (Hat("-sturzfilm")) ablauf = Sturzfilm(ordner, rt);
+        if (Hat("-gefuehlsfilm")) ablauf = Gefuehlsfilm(ordner, rt); // MotocrossGefuehlfilm.cs
     }
 
     IEnumerator Sturzfilm(string ordner, RenderTexture rt)

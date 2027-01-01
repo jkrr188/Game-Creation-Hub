@@ -9,8 +9,8 @@ namespace Mx
     public class ParkStand { public string name, wert, ziel, weg = ""; public int stufe; }
 
     /// Anzeige beim Fahren: Platz auf der Startnummerntafel, Runde, Zeit, Nachbarn, Karte, Tacho mit Gang und Drehzahl, Flow und kurze Meldungen.
-    /// Bekommt nur Rennen und Fahrwerk, keine Szene
-    public class Anzeige
+    /// Bekommt nur Rennen und Fahrwerk, keine Szene. Flow, Kette, Gegner und Abdrücken stehen in AnzeigeGefuehl.cs
+    public partial class Anzeige
     {
         /// Hebt einen Text auf, bis sich eine der Zahlen darin ändert: Sonst entstehen je Bild ein Dutzend neue Texte, und das Aufräumen kostet irgendwann ein Bild
         class Zettel
@@ -83,6 +83,7 @@ namespace Mx
             platzHub = Mathf.Max(0, platzHub - dt * 2.5f);
             if (platz != r.platz) { platz = r.platz; platzHub = 1; }
             if (r.T.frei) SucheLinie(dt);
+            GefuehlSchritt(dt);
             simDa = Mathf.MoveTowards(simDa, sim ? 1 : 0, dt * 4);
             medailleZeit = Mathf.Max(0, medailleZeit - dt);
             if (b.tempo > 3) hilfe -= dt;
@@ -104,10 +105,10 @@ namespace Mx
             if (!r.T.frei) Zeichen.Form("schein", new Rect(B - 680, -190, 940, 540), Zeichen.ERDE.Mit(.74f));
             Zeichen.Form("schein", new Rect(B - 660, H - 330, 900, 460), Zeichen.ERDE.Mit(.60f)); // heller Lehm unter Tempo und Flow
             Links();
-            if (!r.T.frei) Uhr(B); // Freeride: keine Zeiten
-            Karte(H);
+            if (!r.T.frei) Uhr(B); else Kettenfeld(B - 44); // Freeride: keine Zeiten
+            if (!Wenig) Karte(H);
             Tacho(B, H);
-            if (simDa > 0) Gewicht(B - 374, H - 160);
+            if (simDa > 0 && !Wenig) Gewicht(B - 374, H - 160);
             if (park != null && medailleZeit <= 0) Park(B / 2);
             Mitte(B, H);
         }
@@ -195,7 +196,7 @@ namespace Mx
                 case Modus.Frei when r.T.frei:
                     Zeichen.Echt(new Rect(X, Y + 6, 8, 76), linie == null ? Zeichen.Matt : linie.Farbe);
                     Zeichen.Schrift(X + 26, Y + 26, linie == null ? "Offenes Gelände" : linie.name, 42, Zeichen.PAPIER, Rand.Links, true);
-                    Zeichner.Text(X + 26, Y + 68, linie == null ? "Fahr, wo du willst" : Stil(linie.stil), 24, KLEIN, Schnitt.Halbfett, Rand.Links, true);
+                    Zeichner.Text(X + 26, Y + 68, LinienText(), 24, KLEIN, Schnitt.Halbfett, Rand.Links, true);
                     return;
                 case Modus.Frei:
                     zeile1 = "Freies Fahren";
@@ -212,15 +213,17 @@ namespace Mx
             int von = r.lauf.modus == Modus.KO ? r.Gesamt - r.koRunde + 1 : r.Gesamt;
             if (rundeT.Neu(r.Runde, r.Runden)) rundeT.text = $"Runde {r.Runde}/{r.Runden}";
             if (vonT.Neu(r.platz, von)) vonT.text = $"Platz {r.platz} von {von}";
-            zeile1 = rundeT.text;
+            bool letzte = r.lauf.modus == Modus.Rennen && r.Runden > 1 && r.Runde == r.Runden;
+            zeile1 = letzte ? "Letzte Runde" : rundeT.text;
             zeile2 = vonT.text;
-            Zeichen.Schrift(tx, Y + 26, zeile1, 36, Zeichen.PAPIER, Rand.Links, true);
+            Zeichen.Schrift(tx, Y + 26, zeile1, 36, letzte ? Zeichen.GELB : Zeichen.PAPIER, Rand.Links, true);
             Zeichner.Text(tx, Y + 64, zeile2, 24, KLEIN, Schnitt.Halbfett, Rand.Links, true);
             if (r.Gefahr) Zeichen.Schrift(tx, Y + 98, "Letzter fliegt raus", 24, Zeichen.ROT, Rand.Links, true);
             if (r.phase != Phase.Fahrt || r.zeit < 4) return;
             float y = Y + TH + 28;
-            if (r.Nachbar(true) is { } vorn) { Nachbar(X, y, vorn.r, vornT.Zehntel(vorn.sek, "–")); y += 36; }
-            if (r.Nachbar(false) is { } hinten) Nachbar(X, y, hinten.r, hintenT.Zehntel(hinten.sek, "+"));
+            if (Wenig) return;
+            if (vorn.wer != null) { Nachbar(X, y, vorn, vornT.Zehntel(vorn.sek, "–"), Zeichen.GELB); y += 42; }
+            if (hinten.wer != null) Nachbar(X, y, hinten, hintenT.Zehntel(hinten.sek, "+"), Zeichen.ROT);
         }
         // ---------- Freeride: auf welcher Line fährt man gerade ----------
         /// null = daneben im Gelände
@@ -238,11 +241,16 @@ namespace Mx
             linieZeit += dt;
             if (linieZeit > .45f) linie = neueLinie;
         }
-        static void Nachbar(float x, float y, Rivale v, string sek)
+        Linie textLinie;
+        int textBest = -1;
+        string linienText = "";
+        /// Stil der Line und was man dort schon geschafft hat
+        string LinienText()
         {
-            Zeichen.Echt(new Rect(x, y - 12, 6, 24), v.farbe);
-            Zeichner.Text(x + 18, y, v.name, 24, Zeichen.PAPIER, Schnitt.Halbfett, Rand.Links, true);
-            Zeichner.Text(x + 262, y, sek, 24, Zeichen.PAPIER, Schnitt.Normal, Rand.Rechts, true);
+            if (linie == null) return "Fahr, wo du willst";
+            int best = kette?.Bestwert(linie.name) ?? 0;
+            if (linie != textLinie || best != textBest) { (textLinie, textBest) = (linie, best); linienText = Stil(linie.stil) + (best > 0 ? "   Bestwert " + Wertung.Tausender(best) : ""); }
+            return linienText;
         }
         void Abstandsmesser(float x, float y)
         {
@@ -268,6 +276,7 @@ namespace Mx
                 : r.lauf.modus == Modus.Geist ? "Sollzeit " + Wertung.Uhr(r.Sollzeit, 0) : "";
             float y = 112;
             if (klein != "") { Zeichner.Text(x, y, klein, 24, KLEIN, Schnitt.Halbfett, Rand.Rechts, true); y += 34; }
+            if (zwischenZeit > 0) { Zwischenzeit(x, y + 12); return; }
             if (r.lauf.modus == Modus.Frei || r.lauf.perfekt <= 0) return;
             if (landungT.Neu(r.flow.perfekt, r.lauf.perfekt)) landungT.text = $"Perfekte Landungen {r.flow.perfekt}/{r.lauf.perfekt}";
             Zeichner.Text(x, y, landungT.text, 24, r.flow.perfekt >= r.lauf.perfekt ? Zeichen.GELB : KLEIN, Schnitt.Halbfett, Rand.Rechts, true);
@@ -306,10 +315,7 @@ namespace Mx
             Zeichner.Text(B - 44, y + 24, "km/h", 24, KLEIN, Schnitt.Halbfett, Rand.Rechts, true);
             Zeichen.Tafel(new Rect(B - 90, y - 46, 46, 52), r.b.B.motor == MotorArt.Elektro ? "E" : gangT.Zahl(r.b.gang), Zeichen.GELB, Zeichen.TINTE);
 
-            var balken = new Rect(x0 + 62, H - 50, STUFEN * WEIT - 5 - 62, 8);
-            Zeichner.Text(x0, balken.center.y, "Flow", 24, flow > .75f ? Zeichen.GELB : KLEIN, Schnitt.Halbfett, Rand.Links, true);
-            Zeichen.Flaeche(balken, Zeichen.PAPIER.Mit(.20f));
-            Zeichen.Flaeche(new Rect(balken.x, balken.y, balken.width * flow, balken.height), Zeichen.GELB);
+            FlowLinie(x0, H - 46, STUFEN * WEIT - 5);
         }
 
         // ---------- Mitte: Ampel, Meldungen, Hilfe ----------
@@ -325,11 +331,12 @@ namespace Mx
                 Zeichen.Schrift(B / 2, y, m.gross, 62, m.farbe.Mit(an), Rand.Mitte, true);
                 Zeichner.Text(B / 2, y + 52, m.klein, 28, Zeichen.GELB.Mit(an), Schnitt.Halbfett, Rand.Mitte, true);
             }
+            if (r.phase == Phase.Fahrt && !Wenig) Abdruck(B / 2, H - 96);
             if (boni.Count > 0 && medailleZeit <= 0) Zeichen.Form("schein", new Rect(B / 2 - 330, 230, 660, 170 + boni.Count * 36), Zeichen.ERDE.Mit(.74f * Mathf.Clamp01(boni[boni.Count - 1].zeit * 3)));
             for (int i = 0; i < boni.Count && medailleZeit <= 0; i++)
                 Zeichner.Text(B / 2, 334 + i * 36, boni[i].text, 28, Zeichen.PAPIER.Mit(Mathf.Clamp01(boni[i].zeit * 3)), Schnitt.Halbfett, Rand.Mitte, true);
             if (hilfe <= 0) return;
-            float a = Mathf.Clamp01(hilfe), hy = H - 128;
+            float a = Mathf.Clamp01(hilfe) * (1 - TrefferDa), hy = H - 128; // die Rückmeldung zum Abdrücken steht an derselben Stelle
             long tasten = 7; // in der Pause lassen sich die Tasten umlegen
             for (var t = Aktion.Gas; t <= Aktion.Sicht; t++) tasten = tasten * 131 + (int)Eingabe.Taste(t);
             Zeichen.Form("schein", new Rect(B / 2 - 560, hy - 90, 1120, 216), Zeichen.ERDE.Mit(.66f * a));

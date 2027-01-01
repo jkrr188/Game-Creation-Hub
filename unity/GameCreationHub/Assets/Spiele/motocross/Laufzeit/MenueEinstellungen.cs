@@ -110,11 +110,16 @@ namespace Mx
             Neu(4, Umbenannt(Regler("kamera.effekte"), "Tempo-Effekte"));
             Neu(4, Auswahl("Horizont ruhig halten", "Das Bild kippt in Kurven nicht mit. Gut, wenn dir beim Zusehen schlecht wird.", Einstellungen.Horizont, AUSAN));
             Neu(4, Auswahl("Brillenrahmen", "Dunkler Rand der Brille, nur aus dem Helm gesehen. Ohne ihn ist das Bild ganz frei.", Einstellungen.Brille, AUSAN));
+            Neu(4, Auswahl("Zeitlupe bei großen Tricks", "Nur im freien Fahren: Bei einem riesigen Whip oder einem sehr weiten, perfekten Sprung dehnt sich die Zeit für einen Wimpernschlag.", Einstellungen.Zeitlupe, AUSAN));
 
             Neu(5, Regler("luft.landehilfe"));
             Neu(5, Regler("fahrwerk.sturz"));
-            Neu(5, Auswahl("Anzeige beim Fahren", "Platz, Zeit, Karte und Tacho. Ohne sie siehst du nur die Strecke.", Einstellungen.Hud, AUSAN));
-            Neu(5, Auswahl("Hilfstexte", "Tasten am Start und Tipps, wenn das Motorrad schlingert.", Einstellungen.Texte, AUSAN));
+            Neu(5, new()
+            {
+                name = "Anzeige beim Fahren", hilfe = "Wenig zeigt nur Platz, Zeit, Tempo und Flow. Bei Aus siehst du nur die Strecke.", wahl = new[] { "Voll", "Wenig", "Aus" }, max = 2,
+                hol = () => Einstellungen.Hud.Stufe switch { 0 => 2, 2 => 1, _ => 0 }, setz = v => Einstellungen.Hud.Setze(Mathf.RoundToInt(v) switch { 2 => 0, 1 => 2, _ => 1 }),
+            });
+            Neu(5, Auswahl("Hilfstexte", "Tasten am Start, Tipps zum Abdrücken und wenn das Motorrad schlingert.", Einstellungen.Texte, AUSAN));
 
             foreach (string k in physik) Neu(PHYSIK, Regler(k));
         }

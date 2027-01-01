@@ -435,7 +435,7 @@ public class Sturzpuppe
             Stab(SCHULTER + i, HELM, HELM_SCHULTER * .88f, HELM_SCHULTER * 1.10f);
             Stab(SCHULTER + i, ELLE + i, Fahrer.ARM_A, Fahrer.ARM_A);
             Stab(ELLE + i, HAND + i, Fahrer.ARM_B, Fahrer.ARM_B);
-            Stab(SCHULTER + i, HAND + i, .185f, .535f); // Ellbogen 25 bis 140 Grad gebeugt
+            Stab(SCHULTER + i, HAND + i, .200f, .535f); // Ellbogen 25 bis 136 Grad gebeugt
             Stab(HUEFTE + i, KNIE + i, Fahrer.BEIN_A, Fahrer.BEIN_A);
             Stab(KNIE + i, FERSE + i, Fahrer.BEIN_B, Fahrer.BEIN_B);
             Stab(HUEFTE + i, FERSE + i, .335f, .850f); // Knie 21 bis 134 Grad

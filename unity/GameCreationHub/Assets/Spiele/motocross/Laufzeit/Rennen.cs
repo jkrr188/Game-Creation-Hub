@@ -23,6 +23,8 @@ namespace Mx
         /// null in den Modi ohne Gegner
         public readonly Feld feld;
         public readonly Flow flow = new();
+        /// Meldet, wen man gerade überholt hat
+        public readonly Zweikampf zweikampf = new();
         /// Nur im Modus Front
         public readonly Front front;
         /// Bisherige Bestfahrt und die laufende Aufzeichnung (nur im Modus Geist)
@@ -88,6 +90,7 @@ namespace Mx
             marken.Clear();
             meine.Leere();
             flow.Neustart();
+            zweikampf.Neustart();
             if (feld != null) foreach (var r in feld.alle) marken[r] = new Marken();
             if (front != null)
             {
@@ -136,7 +139,12 @@ namespace Mx
             meine.Merke(b.prog - startProg, zeit);
             if (feld != null)
             {
-                foreach (var r in feld.alle) if (!r.raus) marken[r].Merke(r.b.prog - startProg, zeit);
+                foreach (var r in feld.alle)
+                {
+                    if (r.raus) continue;
+                    marken[r].Merke(r.b.prog - startProg, zeit);
+                    if (!r.imZiel) zweikampf.Schritt(b, r, zeit);
+                }
                 platz = Platz();
             }
             if (front != null)

@@ -14,12 +14,76 @@ public partial class Motocross
     /// Atem: so schnell kommt der Fahrer außer Puste und wieder zu sich (Sekunden)
     const float PUSTE_REIN = 14, PUSTE_RAUS = 22;
 
+    // ---- Momente (Fahrwerk.Moment, kick): So fühlen sie sich im Griff an ----
+    /// Schub nach einem Treffer: schwillt in so vielen Sekunden an, so stark links und rechts
+    const float SCHUB_AUF = .14f, SCHUB_TIEF = .42f, SCHUB_FEIN = .30f;
+    /// Abdruck: ein kurzes Schnippen (s, Stärke) · Landung: so lange steht der Schlag voll (s) · schlechte Landung: so scheppert es nach (Schläge je Sekunde)
+    const float SCHNIPP = .055f, SCHNIPP_STARK = .85f, SCHLAG_VOLL = .07f, SCHEPPERN = 21;
+    /// Anlieger: ab und bis zu dieser Querbeschleunigung (m/s²) walken die Reifen die Erde. Ohne Wall zählt es nur zum Teil
+    const float WALKT_AB = 8, WALKT_BIS = 19, OHNE_WALL = .3f;
+
+    Fahrwerk hoert;
+    float walken, schubHand, schnippZeit = 9, schnipp, schlagZeit = 9, schlagKraft, schlagGut, flugZeit;
+
+    /// 1 = genau in den Hang, 0 = zu kurz, zu weit, schief oder hart
+    static float Satt(Sprung s) => s.note == 2 ? 1 - .03f * s.aufprall : s.note == 1 ? .62f - .025f * s.aufprall : .05f;
+    void BeiAufsetzen(Sprung s)
+    {
+        float gut = Mathf.Clamp01(Satt(s));
+        klang.Aufprall(s.aufprall, gut);
+        if (dreck) dreck.Aufprall(s.aufprall, gut);
+        (schlagZeit, schlagGut, schlagKraft) = (0, gut, Mathf.Clamp01(.5f + s.aufprall / 11) * Mathf.Clamp01(s.aufprall / 2)); // gemessen: Die meisten setzen mit 3 bis 6 m/s auf
+    }
+    void HoerMoment(string art, float guete)
+    {
+        if (art == "abdruck")
+        {
+            klang.Abdruck(guete);
+            (schnippZeit, schnipp) = (0, SCHNIPP_STARK * (.5f + .5f * guete));
+        }
+        else if (art == "knapp") klang.Vorbei(Seite(), guete);
+    }
+    /// Wo ist es vorbeigezogen? Der nächste Gegner zählt, sonst die Seite, von der man sich gerade weglehnt
+    float Seite()
+    {
+        float nah = 25, seite = b.kipp < 0 ? -1 : 1; // kipp − = rechts
+        if (rennen?.feld != null)
+            foreach (var r in rennen.feld.alle)
+            {
+                float dx = r.b.x - b.x, dz = r.b.z - b.z, d = dx * dx + dz * dz;
+                if (d < nah) (nah, seite) = (d, Mathf.Sign(dx * Mathf.Cos(b.yaw) - dz * Mathf.Sin(b.yaw)));
+            }
+        return seite;
+    }
+    void Momente(float dt)
+    {
+        if (hoert != b) // neue Strecke, neues Fahrwerk
+        {
+            hoert = b;
+            b.Landung += BeiAufsetzen;
+            b.Moment += HoerMoment;
+        }
+        schnippZeit += dt;
+        schlagZeit += dt;
+        flugZeit = b.boden || b.sturz > 0 ? 0 : flugZeit + dt;
+        int i = b.T.nah[b.T.Zelle(b.x, b.z)];
+        bool wall = i >= 0 && Mathf.Abs(b.T.pts[i].k) > .022f;
+        float druck = b.boden && b.sturz <= 0 ? Mathf.InverseLerp(WALKT_AB, WALKT_BIS, Mathf.Abs(b.quer)) * (wall ? 1 : OHNE_WALL) * Mathf.Clamp01(Mathf.Abs(b.tempo) / 8) : 0;
+        walken = Mathf.Lerp(walken, druck, 1 - Mathf.Exp(-dt * 9));
+        float schub = b.boden && b.sturz <= 0 ? b.kick : 0;
+        schubHand = schub > schubHand ? Mathf.MoveTowards(schubHand, schub, dt / SCHUB_AUF) : schub;
+        klang.kick = schub;
+        klang.walken = walken;
+        if (dreck) dreck.walken = walken;
+    }
+
     float gabelAlt, daempferAlt, federt, rau, puste = .3f;
     int folien;
 
     partial void SinneBild(float dt)
     {
         if (dt <= 0) return;
+        Momente(dt);
         // Weg der Federung aufsummiert und abklingend: ergibt eine Geschwindigkeit, die nicht davon abhängt, wie viele Rechenschritte in ein Bild fallen
         float weg = Mathf.Abs(b.gabel - gabelAlt) + Mathf.Abs(b.daempfer - daempferAlt);
         (gabelAlt, daempferAlt) = (b.gabel, b.daempfer);
@@ -46,10 +110,25 @@ public partial class Motocross
     /// tief = der schwere Motor im linken Griff (Schläge), hoch = der feine im rechten (Kribbeln). In der Luft ist es fast still: So spürt man den Flug
     partial void Fuehle(ref float tief, ref float hoch)
     {
-        tief = Mathf.Clamp01(Mathf.Max(ruettel * VIB_LANDUNG, (tief - ruettel) * VIB_BODEN)); // gemessen: Boden bis .47, Landung im Mittel .77
+        float grund = Mathf.Max(0, tief - ruettel) * VIB_BODEN; // gemessen: Boden bis .47
+        if (schlagZeit < .5f && b.sturz <= 0)
+        {
+            // Satt: ein voller, kurzer Schlag und Ruhe. Schlecht: Er klingt länger nach, und der feine Motor scheppert
+            tief = schlagKraft * (schlagZeit < SCHLAG_VOLL ? 1 : Mathf.Exp(-(schlagZeit - SCHLAG_VOLL) / Mathf.Lerp(.13f, .045f, schlagGut)));
+            tief = Mathf.Max(tief, grund * Mathf.Clamp01(schlagZeit / .25f));
+            float nach = (1 - schlagGut) * schlagKraft * Mathf.Exp(-schlagZeit / .16f);
+            hoch = Mathf.Max(hoch * .3f, Mathf.Repeat(schlagZeit * SCHEPPERN, 1) < .5f ? nach : 0);
+        }
+        else tief = Mathf.Max(ruettel * VIB_LANDUNG, grund); // Sturz und Berührung
+        tief = Mathf.Max(tief, Mathf.Max(SCHUB_TIEF * schubHand, .22f * walken));
+        hoch = Mathf.Max(hoch, SCHUB_FEIN * schubHand * (.7f + .3f * b.gas));
         hoch = Mathf.Clamp01(hoch + VIB_HAGEL * (dreck ? dreck.Hagel : 0));
         if (bike.motor != MotorArt.Elektro && b.boden && b.drehzahl > .985f && b.gas > .7f)
             hoch = Mathf.Repeat(Time.time * BEGRENZER_TAKT, 1) < .5f ? Mathf.Max(hoch, BEGRENZER_STARK) : hoch * .2f;
-        hoch *= 1 - .8f * Mathf.InverseLerp(.35f, .8f, ruettel);
+        if (schlagZeit > .5f) hoch *= 1 - .8f * Mathf.InverseLerp(.35f, .8f, ruettel);
+        if (flugZeit > .12f) tief = hoch = 0; // ganz still: Erst dadurch wirkt der Schlag
+        if (schnippZeit < SCHNIPP) (tief, hoch) = (Mathf.Max(tief, schnipp * .35f), schnipp);
+        tief = Mathf.Clamp01(tief);
+        hoch = Mathf.Clamp01(hoch);
     }
 }

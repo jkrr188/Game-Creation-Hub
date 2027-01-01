@@ -11,6 +11,7 @@ public partial class Motocross
 
     partial void EventsAn()
     {
+        GefuehlAn();
         kam.baeume = b.baeume;
         b.Schlag += BeiSchlag;
         if (T.frei)
@@ -38,13 +39,16 @@ public partial class Motocross
     {
         park?.Leere();
         if (anzeige != null) anzeige.park = null;
+        GefuehlNeu();
     }
     partial void EventSchritt()
     {
+        GefuehlSchritt();
         if (park != null && (bot == null || vorLinien != null) && rennen.phase == Phase.Fahrt) park.Schritt();
     }
     partial void EventBild()
     {
+        GefuehlBild();
         if (park?.lauf is not { } l) { anzeige.park = null; return; }
         if (anzeige.park != null && Time.frameCount % 5 != 0) return; // Texte ändern sich höchstens alle Zehntelsekunde
         int naechste = l.Naechste;

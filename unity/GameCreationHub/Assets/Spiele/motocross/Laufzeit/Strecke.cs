@@ -37,9 +37,9 @@ using UnityEngine;
     public float Kraft(float drehzahl, float v) => unten == 1 && oben == 1 ? Grundkraft(drehzahl, v) : Grundkraft(drehzahl, v) * Mathf.Lerp(unten, oben, motor == MotorArt.Elektro ? Weich(6, 26, Mathf.Abs(v)) : Weich(.70f, 1f, drehzahl));
     float Grundkraft(float drehzahl, float v) => motor switch
     {
-        MotorArt.Zweitakt => Mathf.Lerp(.60f, 1.32f, Weich(.70f, .85f, drehzahl)) * (1 - .22f * Weich(.95f, 1, drehzahl)),
+        MotorArt.Zweitakt => Mathf.Lerp(.66f, 1.36f, Weich(.68f, .79f, drehzahl)) * (1 - .26f * Weich(.94f, 1, drehzahl)),
         MotorArt.Elektro => Mathf.Lerp(1.6f, .86f, Weich(5, 27, Mathf.Abs(v))),
-        _ => Mathf.Lerp(.90f, 1.05f, Weich(.28f, .60f, drehzahl)) * (1 - .08f * Weich(.90f, 1, drehzahl)),
+        _ => Mathf.Lerp(.98f, 1.12f, Weich(.24f, .42f, drehzahl)) * (1 - .07f * Weich(.60f, .80f, drehzahl)) * (1 - .08f * Weich(.90f, 1, drehzahl)),
     };
     /// Längsbeschleunigung: Gasstellung bestimmt Kraft und Endtempo, dazu Hangabtrieb, Luft- und Rollwiderstand (auch für die Streckenplanung)
     public float Zug(float v, float g, float neigung, float top, float rollen, float kraft = 1) => Mathf.Max(-3 * motorbremse, leistung * kraft * 175 / gewicht * (g - v / top)) - schwerkraft * Mathf.Sin(neigung) - v * Mathf.Abs(v) * .001f - Mathf.Clamp(v, -1, 1) * rollen;
