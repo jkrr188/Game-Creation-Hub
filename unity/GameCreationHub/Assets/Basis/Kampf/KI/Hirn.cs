@@ -7,7 +7,8 @@ namespace Kampf
 
     /// Der Kopf eines Gegners: sehen, entscheiden, laufen, schießen. Verhalten und Zahlen aus src/kit/foot/ki.js.
     /// Kennt nur Fuehrung, IUmwelt und IAusfuehrung, läuft deshalb auch ohne Unity (unity/werkzeuge/kampftest)
-    public class Hirn
+    /// Verwundung, Aufgeben und Hilfe stehen in LeidHirn.cs und laufen nur mit Leid.an
+    public partial class Hirn
     {
         // ---------- Wer ----------
         public readonly string typ;
@@ -16,6 +17,9 @@ namespace Kampf
         public Trupp trupp;
         public float hp, maxHp, schildHp;
         public bool lebt = true;
+        public Leidstand leid;
+        /// Zählt noch als Gegner; wer am Boden liegt oder sich ergeben hat, lebt zwar, kämpft aber nie wieder
+        public bool Kampffaehig => lebt && leid <= Leidstand.Verwundet;
 
         // ---------- Was der Körper zeigt ----------
         public Vector3 ort, vorher, tempo;
@@ -35,7 +39,7 @@ namespace Kampf
         public float ohneSicht = 99, zieltBis, zieltAb;
         public Vector3? flieht;
         public Deckungspunkt deckung;
-        public bool ImGefecht => lebt && (zustand == Zustand.Kampf || zustand == Zustand.Deckung);
+        public bool ImGefecht => Kampffaehig && (zustand == Zustand.Kampf || zustand == Zustand.Deckung);
         public bool HatSchild => schildHp > 0;
         /// zäh = Treffer bringen ihn nicht aus dem Tritt (Schildträger nur, solange der Schild hält)
         bool Zaeh => art.zaeh && !(art.schild > 0 && !HatSchild);
@@ -67,6 +71,15 @@ namespace Kampf
         int suchN;
         bool flankeWeg, sucht, aufWeg, drangAlt;
         float weiterT, stehT;
+        // Folgen einer Wunde auf Tempo und Zielen, Wut nach dem Tod eines Kameraden (setzt LeidHirn.cs)
+        float leidTempo = 1, leidZiel = 1, zornBis = -1;
+        bool Zornig => F.zeit < zornBis;
+        /// Am Boden oder ergeben: ersetzt den ganzen Schritt
+        partial void LeidLage(float dt);
+        /// Zögert, hilft oder rennt davon: gebunden = der übliche Kampf ruht so lange
+        partial void Betroffen(float dt, ref bool gebunden, ref Vector3? ziel, ref float speed, ref Vector3? schau, ref bool ducken, ref bool eilt);
+        partial void Verletzt(float schaden, Zone zone);
+        partial void Gestorben(Zone zone, bool vomSpieler, ref bool gemeldet);
 
         public Hirn(Fuehrung f, GegnerTyp typ, Vector3 ort, float yawGrad, in Aufstellung a, int nummer)
         {
@@ -96,7 +109,7 @@ namespace Kampf
         /// Weiß jetzt vom Spieler; verzug < 0 = übliche Reaktionszeit
         public void Alarmiere(Vector3 p, float verzug)
         {
-            if (!lebt) return;
+            if (!Kampffaehig) return;
             Merke(p);
             trupp.gesehen = F.zeit; // ab hier weiß der Trupp, wo er suchen muss
             trupp.letzterOrt = p;
@@ -146,18 +159,22 @@ namespace Kampf
             }
             // Getroffen im Freien: gleich neu entscheiden, nicht stehen bleiben
             if (zustand == Zustand.Kampf && !Zaeh) entscheidT = Mathf.Min(entscheidT, .12f + F.Z() * .2f);
-            if (hp <= 0) Stirb();
+            if (hp <= 0) Stirb(zone, vomSpieler);
+            else if (Leid.an) Verletzt(schaden, zone);
             return Mathf.Min(vor, schaden);
         }
         public static float ZonenFaktor(Zone z) => z switch { Zone.Kopf => 2, Zone.Bein => .8f, _ => 1 };
 
-        void Stirb()
+        void Stirb(Zone zone, bool vomSpieler)
         {
+            bool gemeldet = false;
             lebt = false;
             zustand = Zustand.Tot;
             blitz = blind = 0;
             Loslassen();
-            F.Gefallen(this);
+            if (Leid.an) Gestorben(zone, vomSpieler, ref gemeldet);
+            leid = Leidstand.Tot;
+            if (!gemeldet) F.Gefallen(this);
         }
 
         public void Loslassen() { if (deckung != null && deckung.besetzt == this) deckung.besetzt = null; deckung = null; }
@@ -188,6 +205,7 @@ namespace Kampf
             vorher = ort;
             yawVorher = yaw;
             if (!lebt) return;
+            if (leid > Leidstand.Verwundet) { LeidLage(dt); return; }
             var S = F.spieler;
             var B = F.basis;
             trefferT -= dt;
@@ -203,10 +221,12 @@ namespace Kampf
             Vector3? ziel = null, schau = null;
             float speed = 0;
             aufWeg = false;
-            bool ducken = false, eilt = false, festgenagelt = false, spaeht = false, frei = true;
+            bool ducken = false, eilt = false, festgenagelt = false, spaeht = false, frei = true, gebunden = false;
             // Weicht einer Granate aus: geht allem anderen vor
             bool weicht = Ausweichen(ref ziel, ref speed, ref schau);
             if (weicht) { eilt = ziel.HasValue; if (zustand == Zustand.Deckung) { Loslassen(); zustand = Zustand.Kampf; entscheidT = 1; } }
+            else if (Leid.an) { Betroffen(dt, ref gebunden, ref ziel, ref speed, ref schau, ref ducken, ref eilt); if (!Kampffaehig) return; }
+            if (weicht || gebunden) { }
             else if (zustand == Zustand.Posten) PostenHalten(dt, ref ziel, ref speed);
             else if (zustand == Zustand.Alarm)
             {
@@ -254,7 +274,7 @@ namespace Kampf
             offenT -= dt;
             druck = Mathf.Max(0, druck - dt * 70);
             offen = art.schild > 0 ? Mathf.Clamp01(offen + (offenT > 0 ? dt * 4 : -dt * 3)) : 0;
-            blickZiel = zustand == Zustand.Posten || zustand == Zustand.Suche && !sieht || rennt ? null : new Vector3(schau?.x ?? S.ort.x, (schau?.y ?? S.ort.y) + (S.geduckt ? .8f : 1.25f), schau?.z ?? S.ort.z);
+            blickZiel = zustand == Zustand.Posten || zustand == Zustand.Suche && !sieht || rennt ? null : new Vector3(schau?.x ?? S.ort.x, (schau?.y ?? S.ort.y) + (gebunden && schau.HasValue ? .35f : S.geduckt ? .8f : 1.25f), schau?.z ?? S.ort.z);
         }
 
         // Alle 0,15 s; true in dem Schritt, in dem neu geschaut wurde
@@ -585,10 +605,11 @@ namespace Kampf
             feuerstoss++;
             magazin--;
             if (art.fern) { feuerstoss = 0; salve++; feuerT = 2.3f + F.Z() * 1.4f; return; }
-            if (feuerstoss < (ueber ? 3 : F.basis.burst * art.salve) + Mathf.Floor(F.Z() * 3)) { feuerT = .11f + F.Z() * .05f; return; }
+            if (feuerstoss < (ueber ? 3 : F.basis.burst * art.salve + (Zornig ? 4 : 0)) + Mathf.Floor(F.Z() * 3)) { feuerT = .11f + F.Z() * .05f; return; }
             feuerstoss = 0;
             if (!ungezielt) salve++;
             feuerT = (ungezielt ? 1.1f : HatSchild ? 1.4f : .7f) + F.Z() * .9f;
+            if (Zornig) feuerT *= .55f; else if (leid == Leidstand.Verwundet) feuerT *= 1.4f;
             if (magazin > 0) return;
             magazin = Magazin;
             magT = 1.7f;
@@ -622,7 +643,7 @@ namespace Kampf
             if (!ungezielt && F.DarfZielen(this))
             {
                 float quer = dist > .5f ? Mathf.Abs(S.tempo.x * (S.ort.z - ort.z) - S.tempo.z * (S.ort.x - ort.x)) / dist : 0;
-                trifft = F.Z() < Trefferchance(dist, quer, verdeckt, unterFeuer > 0, F.basis.accuracy * F.stufe.genau * art.ziel, salve);
+                trifft = F.Z() < Trefferchance(dist, quer, verdeckt, unterFeuer > 0, F.basis.accuracy * F.stufe.genau * art.ziel * leidZiel, salve);
             }
             var ziel = ungezielt ? zuletzt + new Vector3(0, 1.25f, 0) : brust;
             if (!trifft)
@@ -713,6 +734,7 @@ namespace Kampf
         {
             speed *= art.schild > 0 && !HatSchild ? 1 : art.tempo;
             if (offenT > 0) speed *= .5f;
+            speed *= leidTempo;
             if (trefferT > .15f && !Zaeh) speed *= .2f; // Treffer: kurz ins Stocken
             geduckt = ducken;
             float vx = 0, vz = 0;
@@ -734,7 +756,7 @@ namespace Kampf
                 for (int i = 0; i < F.alle.Count; i++)
                 {
                     var o = F.alle[i];
-                    if (o != this && o.lebt) Schiebe(o.ort, .95f, ref vx, ref vz, o.nummer < nummer);
+                    if (o != this && o.lebt && o.leid != Leidstand.AmBoden) Schiebe(o.ort, .95f, ref vx, ref vz, o.nummer < nummer);
                 }
             if (S.lebt) Schiebe(S.ort, 1, ref vx, ref vz, true);
             float v2 = Laenge(vx, vz);

@@ -3,10 +3,10 @@
   "id": "m1",
   "name": "Erste Barrikade",
   "ort": "Kesselviertel, Abend",
-  "text": "Seit drei Jahren hält der KORDON, die Sonderpolizei des Direktorats, das Kesselviertel besetzt. Heute holt ihr es zurück. Räum zwei Straßenabschnitte, wehr den Gegenangriff ab und schlag dich zum Sammelpunkt im Norden durch.",
-  "epilog": "Die erste Barrikade steht. Aber Mara, eure Stimme am Funk, antwortet nicht mehr.",
+  "text": "Seit drei Jahren hält der KORDON, die Sonderpolizei des Direktorats, das Kesselviertel besetzt. Sie haben Türen eingetreten und Leute mitgenommen, jeder hier kennt einen Namen. Heute holt ihr es zurück: zwei Straßenabschnitte, dann der Gegenangriff, dann zum Sammelpunkt im Norden. Wer Uniform trägt, hat es sich ausgesucht, sagt Mara.",
+  "epilog": "Die erste Barrikade steht. Mara antwortet nicht mehr. Das abgenommene Funkgerät redet weiter: Eine Ida fragt die halbe Nacht nach einem Lenz.",
   "par": {
-   "zeit": 210,
+   "zeit": 235,
    "punkte": 2600
   },
   "schaltetFrei": [
@@ -42,6 +42,15 @@
     "text": "Gegenangriff des KORDON abwehren"
    },
    {
+    "id": "funkgeraet",
+    "typ": "benutzen",
+    "dauer": 4,
+    "ort": "funkgeraet",
+    "r": 2.4,
+    "marke": "Funkgerät abnehmen",
+    "text": "Einem Gefallenen das Funkgerät abnehmen"
+   },
+   {
     "id": "sammeln",
     "typ": "erreichen",
     "ort": "sammelpunkt",
@@ -54,8 +63,8 @@
   "id": "m2",
   "name": "Maras Stimme",
   "ort": "Kesselviertel, Nacht",
-  "text": "Der KORDON hat Mara, eure Funkerin, und verhört sie in einem besetzten Haus. Räum das Haus, befrei Mara im Obergeschoss und bring sie sicher zur Kreuzung – dort wartet Tilo mit dem Wagen.",
-  "epilog": "Mara ist frei. Sie hat im Verhör zugehört: Das Direktorat will Straßen sprengen lassen.",
+  "text": "Der KORDON hat Mara, eure Funkerin. Sie sitzt im Obergeschoss eines besetzten Hauses. Räum das Haus, hol sie heraus und bring sie zur Kreuzung, dort wartet Tilo mit dem Wagen. Die Wachen schlafen auch dort, sagt er. Umso besser.",
+  "epilog": "Mara ist frei. Im Wagen fragt sie, wie viele im Haus waren. Genug, sagt Tilo. Im Verhör hat sie etwas aufgeschnappt: Das Direktorat will Straßen sprengen lassen.",
   "par": {
    "zeit": 300,
    "punkte": 2600
@@ -92,7 +101,7 @@
    {
     "id": "befreien",
     "typ": "benutzen",
-    "dauer": 2,
+    "dauer": 5,
     "ort": "geisel",
     "r": 2.2,
     "marke": "Mara befreien",
@@ -114,10 +123,10 @@
   "id": "m3",
   "name": "Zwei Zünder",
   "ort": "Altstadt, Regentag",
-  "text": "Lieber legt der KORDON das Viertel in Trümmer, als es herzugeben. Zwei Sprengsätze ticken in den Straßen. Entschärf beide in vier Minuten. Die Reihenfolge ist frei, ein Treffer bricht das Entschärfen ab.",
-  "epilog": "Beide Zünder sind stumm, die Häuser stehen noch. Jetzt traut sich das ganze Viertel auf die Straße.",
+  "text": "Lieber legt der KORDON das Viertel in Trümmer, als es herzugeben. Zwei Sprengsätze ticken in den Straßen, in den Häusern sind noch Leute. Entschärf beide in vier Minuten. Die Reihenfolge ist frei, ein Treffer bricht das Entschärfen ab. Warum neben den Bomben noch Posten stehen, weiß keiner.",
+  "epilog": "Beide Zünder sind stumm, die Häuser stehen noch. Den Posten hatte niemand gesagt, worauf sie aufpassen. Im Viertel wird gefeiert. Mara ist nicht hingegangen.",
   "par": {
-   "zeit": 210,
+   "zeit": 235,
    "punkte": 2600
   },
   "schaltetFrei": [
@@ -168,6 +177,14 @@
     "parallel": true,
     "marke": "Zünder 2",
     "text": "Zünder an der Sperre entschärfen"
+   },
+   {
+    "id": "zurueck",
+    "typ": "erreichen",
+    "ort": "start",
+    "r": 4,
+    "marke": "Ausgangspunkt",
+    "text": "Durch die Straße zurückgehen"
    }
   ]
  },
@@ -175,10 +192,10 @@
   "id": "m4",
   "name": "Der Kessel hält",
   "ort": "Große Kreuzung, Abend",
-  "text": "Der KORDON schickt alles, was er hat. Halt die große Kreuzung drei Minuten, bis die Barrikaden dahinter stehen. Vier Wellen greifen an, die letzte von allen Seiten. Nach zehn Sekunden außerhalb ist die Stellung verloren.",
-  "epilog": "Die Kreuzung hat gehalten. Zum ersten Mal zieht sich der KORDON zurück.",
+  "text": "Der KORDON schickt, wen er noch hat. Halt die große Kreuzung drei Minuten, bis die Barrikaden dahinter stehen. Vier Wellen, die letzte von allen Seiten. Nach zehn Sekunden außerhalb ist die Stellung verloren. Tilo sagt, das ist es wert. Er sagt es zweimal.",
+  "epilog": "Die Kreuzung hat gehalten, der KORDON zieht ab. Ihr räumt die Straße frei, damit der Wagen durchkommt. Beim Tragen redet keiner, auch Tilo nicht.",
   "par": {
-   "zeit": 180,
+   "zeit": 212,
    "punkte": 2400
   },
   "schaltetFrei": [
@@ -201,6 +218,12 @@
     "maxDraussen": 10,
     "marke": "Stellung",
     "text": "Große Kreuzung halten"
+   },
+   {
+    "id": "stille",
+    "typ": "zeit",
+    "sek": 32,
+    "text": "Auf die Ablösung warten"
    }
   ]
  },
@@ -208,8 +231,8 @@
   "id": "m5",
   "name": "Drei Kommandanten",
   "ort": "Oberstadt, Tag",
-  "text": "Varga, Orlo und Thane führen den KORDON im Viertel, jeder aus einem beschlagnahmten Haus. Schalt alle drei aus, die Reihenfolge ist frei – der letzte versucht zu fliehen. Danach zurück zum Ausgangspunkt.",
-  "epilog": "Der KORDON hat keine Führung mehr. Jetzt soll es die ganze Stadt erfahren.",
+  "text": "Varga, Orlo und Thane führen den KORDON im Viertel, jeder aus einem beschlagnahmten Haus. Mara glaubt, ohne die drei ist es vorbei. Schalt alle drei aus, die Reihenfolge ist frei – der letzte versucht zu fliehen. Danach zurück zum Ausgangspunkt.",
+  "epilog": "Der KORDON hat keine Führung mehr. Eine Nacht lang war es still. Dann kam ein neuer Befehl, und sie kamen zurück. Mara will jetzt zur ganzen Stadt sprechen.",
   "par": {
    "zeit": 300,
    "punkte": 2600
@@ -266,8 +289,8 @@
   "id": "m6",
   "name": "Auf Sendung",
   "ort": "Kesselviertel, Regennacht",
-  "text": "Am Nordrand steht euer Sendewagen. Läuft er, hört die ganze Stadt: Das Kesselviertel ist frei. Schlag dich zur Kreuzung durch, ruf im besetzten Haus Tilo über Funk und halt am Wagen die Stellung. Jede Etappe hat ihre Uhr, der KORDON sitzt dir im Nacken.",
-  "epilog": "Maras Stimme geht über alle Dächer: „Hier spricht das Kesselviertel. Wir gehören wieder uns.“",
+  "text": "Am Nordrand steht euer Sendewagen. Läuft er, hört die ganze Stadt: Das Kesselviertel ist frei. Schlag dich zur Kreuzung durch, ruf im besetzten Haus Tilo über Funk und halt am Wagen die Stellung. Jede Etappe hat ihre Uhr. Was vom KORDON übrig ist, kommt dir nach.",
+  "epilog": "Mara hat das Mikrofon. Die ganze Stadt hört zu, und eine Weile sagt sie nichts. Dann: „Hier spricht das Kesselviertel. Es ist vorbei.“ Auf dem anderen Kanal ruft die Zentrale noch immer nach Ida.",
   "par": {
    "zeit": 270,
    "punkte": 2600

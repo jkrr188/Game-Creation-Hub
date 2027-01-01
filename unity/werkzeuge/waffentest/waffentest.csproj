@@ -15,6 +15,6 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3"/>
     <Compile Include="*.cs"/>
     <Compile Include="$(Kampf)/Waffen/EgoRechnung.cs;$(Kampf)/Waffen/WaffenLogik.cs;$(Kampf)/Waffen/WaffenEingabe.cs"/>
-    <Compile Include="$(Kampf)/Waffen/WaffenStand.cs;$(Kampf)/Waffen/WaffenModell.cs;$(Kampf)/Vertrag.cs;$(Kampf)/Gegner.cs;$(Kampf)/Koerper.cs"/>
+    <Compile Include="$(Kampf)/Waffen/WaffenStand.cs;$(Kampf)/Waffen/WaffenModell.cs;$(Kampf)/Vertrag.cs;$(Kampf)/Leid.cs;$(Kampf)/Gegner.cs;$(Kampf)/Koerper.cs"/>
   </ItemGroup>
 </Project>

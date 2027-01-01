@@ -4,19 +4,23 @@ using Brett = Kampf.Lage; // Motocross hat eine eigene Klasse „Lage“
 using UnityEngine;
 
 /// Mission 1 „Erste Barrikade“: zwei Straßenabschnitte räumen, den Gegenangriff an der Kreuzung abwehren, zum
-/// Sammelpunkt am Nordende. Ablauf, Plätze und Texte aus games/haeuserkampf/missionen/m1.js.
+/// Sammelpunkt am Nordende. Ablauf und Plätze aus games/haeuserkampf/missionen/m1.js.
+/// Ruhe nach dem Gefecht: zurück zu den Gefallenen, einem das Funkgerät abnehmen. Ab da hört man den KORDON mit
 public class Mission1 : Mission
 {
     Karte.Abschnitt a1, a2;
     readonly HashSet<string> gesetzt = new();
+    Funkverkehr funk;
 
     public override void Aufbau(Einsatz M)
     {
+        funk = new Funkverkehr(M);
         var teile = M.Karte.Abschnitte(M.Karte.start.x);
         a1 = teile[0];
         a2 = teile[Mathf.Min(1, teile.Count - 1)];
         M.Merkort("abschnitt1", a1.Mitte);
         M.Merkort("abschnitt2", a2.Mitte);
+        M.Merkort("funkgeraet", a2.Mitte); // bis feststeht, wer dort liegt
         M.Merkort("kreuzung", new Vector3(a2.x, 0, a2.z1 + M.Karte.halb));
         M.Merkort("sammelpunkt", M.Karte.Ziel("sammeln") ?? new Vector3(a2.x, 0, teile[^1].z1 + M.Karte.halb), 4);
         M.Ring("sammelpunkt");
@@ -25,7 +29,7 @@ public class Mission1 : Mission
         if (M.Fortgesetzt) return;
         Besetze(M, a1, "a1");
         Besetze(M, a2, "a2");
-        M.Nach(1.5f, () => M.Funk("Mara", "Hier Mara. Die Streifen rechnen nicht mit uns. Hol uns die Straße zurück."));
+        funk.Sag("Mara", "Hier Mara. Drei Jahre treten die uns die Türen ein. Hol uns die Straße zurück.", 1.5f);
         M.Nach(9.5f, () => M.Tipp("Umschalt, dann C: rutschen"));
         M.Nach(19, () => M.Tipp("Beim Zielen Q und E: lehnen"));
     }
@@ -43,20 +47,44 @@ public class Mission1 : Mission
                 if (M.Lebend("a2") == 0) { M.Erfuelle("abschnitt2"); break; } // schon aus der Ferne erledigt
                 M.Heile(40);
                 M.Munition();
-                M.Funk("Mara", "Vorn steht ein Schildträger. Triff ihn von der Seite – oder wenn er schießt.");
+                funk.Neu().Sag("Mara", "Vorn steht ein Schildträger. Triff ihn von der Seite – oder wenn er schießt.")
+                    .Sag("Mara", "Und schau nicht hin. Das sind Uniformen, mehr nicht.", 1);
                 M.Nach(8, () => M.Tipp("E: Waffenschrank"));
                 break;
             case "konter":
                 Gegenangriff(M);
                 if (M.Lebend("konter") == 0) { M.Erfuelle("konter"); break; }
-                M.Funk("Mara", "Sie kommen aus den Seitenstraßen! Ein Glas blitzt – das ist ihr Scharfschütze. Runter!");
+                funk.Neu(true).Sag("Mara", "Sie kommen aus den Seitenstraßen! Ein Glas blitzt – das ist ihr Scharfschütze. Runter!");
                 M.Heile(40);
                 M.Munition();
                 break;
+            case "funkgeraet":
+                M.Merkort("funkgeraet", Gefallener(M));
+                funk.Neu().Sag("Mara", "Das war’s. Nimm einem von denen das Funkgerät ab, dann hören wir mit.", .3f)
+                    .Sag(Funkverkehr.ZENTRALE, "Streife Vier, Meldung. … Streife Vier?")
+                    .Sag(Funkverkehr.ZENTRALE, "Streife Vier, hört ihr mich?", 4);
+                break;
             case "sammeln":
-                M.Funk("Mara", "Der KORDON steht vor meiner Tür. Macht ohne mich wei—");
+                funk.Neu().Sag(Funkverkehr.IDA, "Hier Ida. Lenz geht nicht ran. Das ist heute sein erster Abend.", .3f)
+                    .Sag("Mara", "Hör da nicht hin. Warte, bei mir ist wer an der Tür. Macht ohne mich wei—");
                 break;
         }
+    }
+    /// Wer noch in Abschnitt 2 liegt, am nächsten an dessen Mitte; sonst einer vom Gegenangriff
+    Vector3 Gefallener(Einsatz M)
+    {
+        foreach (string tag in new[] { "a2", "konter" })
+        {
+            Vector3? best = null;
+            foreach (var g in M.Trupp(tag))
+            {
+                if (!g || g.Lebt) continue;
+                var p = g.koerper && g.koerper.Kopf ? g.koerper.Kopf.position : g.transform.position;
+                if (best == null || Plaetze.Flach(p, a2.Mitte) < Plaetze.Flach(best.Value, a2.Mitte)) best = p;
+            }
+            if (best is { } hier) return hier;
+        }
+        return a2.Mitte;
     }
 
     /// Der erste Abschnitt schaut meist weg (der Spieler hat den ersten Schuss), der zweite erwartet ihn

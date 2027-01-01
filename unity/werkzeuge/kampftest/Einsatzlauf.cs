@@ -34,9 +34,10 @@ class Einsatzlauf : IAusfuehrung
     {
         public Hirn hirn;
         public override bool Lebt => hirn.lebt;
+        public override Leidstand Leidstand => hirn.leid;
         public override float Treffe(in Treffer t) { float n = hirn.Treffer(t.schaden, t.zone, true, out _); if (!Lebt) Brett.gegner.Remove(this); return n; }
         public override void Alarm(Vector3 o) => hirn.Alarmiere(o, -1);
-        public void Update() => transform.position = hirn.ort;
+        public void Update() { transform.position = hirn.ort; if (!Lebt) Brett.gegner.Remove(this); }
     }
     class Puppe : Koerper
     {
@@ -69,6 +70,7 @@ class Einsatzlauf : IAusfuehrung
     public readonly List<string> funk = new(), hinweise = new(), meldungen = new();
     public readonly Dictionary<string, float> zeiten = new();
     public readonly List<Merkpunkt> gemerkt = new();
+    public readonly Leidzaehler leid = new();
     public int meiste, gestellt, explosionen, inWand;
     public float maraWeit, maraHoch;
     /// steht = schaut nur zu; friedlich = schießt nicht; ohneGriff = drückt nie E
@@ -137,7 +139,7 @@ class Einsatzlauf : IAusfuehrung
         g.hirn = F.Stelle(KampfDaten.Typen[a.typ], p, a.yaw, a);
         g.transform.position = p;
         Brett.gegner.Add(g);
-        meiste = Math.Max(meiste, Brett.gegner.Count(q => q.Lebt));
+        meiste = Math.Max(meiste, Brett.gegner.Count(q => q.Kampffaehig));
         return g;
     }
     void Bild() => F.spieler = new SpielerBild { ort = bot.transform.position, auge = bot.Auge, tempo = bot.tempo, lebt = bot.Lebt };
@@ -153,6 +155,7 @@ class Einsatzlauf : IAusfuehrung
         if (!steht) Denk();
         Bild();
         F.Schritt(DT);
+        if (Leid.an) leid.Miss(F);
         M.Schritt(DT);
         Szene.Bild(DT);
         foreach (var z in M.Kette.ziele) if (z.stand == Zielkette.Stand.Geschafft) zeiten.TryAdd(z.werte.id, M.Kette.Zeit);
@@ -175,7 +178,7 @@ class Einsatzlauf : IAusfuehrung
             {
                 var m = (Mann)g;
                 float d = Vector3.Distance(m.hirn.ort, bot.transform.position);
-                if (m.Lebt && d < nah && str.Sicht(bot.Auge, m.hirn.ort + new Vector3(0, 1.2f, 0))) { nah = d; feind = m; }
+                if (m.Kampffaehig && d < nah && str.Sicht(bot.Auge, m.hirn.ort + new Vector3(0, 1.2f, 0))) { nah = d; feind = m; }
             }
         if (feind)
         {
@@ -183,7 +186,7 @@ class Einsatzlauf : IAusfuehrung
             feuerT = .15f;
             F.Hoere(bot.transform.position, 60, Seite.Spieler);
             Brett.Flug(bot.Auge, feind.hirn.ort + Vector3.up, Seite.Spieler);
-            if (Z() < .3f) feind.Treffe(new Treffer { schaden = 26, zone = Zone.Rumpf, richtung = Vector3.forward, von = Seite.Spieler });
+            if (Z() < .3f) feind.Treffe(new Treffer { schaden = 26, zone = Leid.an ? Leidzaehler.Zufallszone(Z()) : Zone.Rumpf, richtung = Vector3.forward, von = Seite.Spieler });
             return;
         }
         foreach (var z in M.Kette.ziele)
@@ -216,7 +219,7 @@ class Einsatzlauf : IAusfuehrung
         if (z.werte.typ == "begleiten" && Mara && Vector3.Distance(Mara.transform.position, bot.transform.position) > 9) return Mara.transform.position;
         // In der Stellung: in ruhigen Momenten Munition holen
         if (z.werte.typ == "halten" && M.Nah(z.werte)) return Szene.alle.OfType<Munitionskiste>().FirstOrDefault()?.transform.position;
-        if (z.werte.typ == "ausschalten" && M.Trupp(z.werte.tag).Where(g => g.Lebt).OrderBy(g => Vector3.Distance(g.transform.position, bot.transform.position)).FirstOrDefault() is { } n)
+        if (z.werte.typ == "ausschalten" && M.Trupp(z.werte.tag).Where(g => g.Kampffaehig).OrderBy(g => Vector3.Distance(g.transform.position, bot.transform.position)).FirstOrDefault() is { } n)
             return n.transform.position;
         return M.OrtVon(z.werte.ort);
     }
@@ -224,13 +227,15 @@ class Einsatzlauf : IAusfuehrung
     // ---------- Was die Köpfe verlangen ----------
     void IAusfuehrung.Schiesse(Hirn h, Vector3 von, Vector3 ziel, bool scharf)
     {
+        if (!h.Kampffaehig) leid.schuesseWehrloser++;
         Brett.Flug(von, ziel, Seite.Gegner);
         if (scharf && str.Sicht(von, ziel)) bot.Treffe(new Treffer { schaden = F.basis.damage * F.stufe.schaden * h.art.schaden, von = Seite.Gegner });
     }
     void IAusfuehrung.HoltAus(Hirn h, float s) { }
     void IAusfuehrung.Wirf(Hirn h, Vector3 von, Vector3 t) { }
     void IAusfuehrung.Lade(Hirn h, float s) { }
-    void IAusfuehrung.Rufe(Hirn h, string art, string text) { }
+    void IAusfuehrung.Rufe(Hirn h, string art, string text) { if (Leid.an) leid.Wort(art, text); }
+    void IAusfuehrung.Laut(Hirn h, string art, float staerke) => leid.Laut(art);
 
     // ---------- Die Prüfungen ----------
     public static void Alle(string daten, GegnerWerte w, Action<bool, string> pruefe, Func<double, int, string> F)

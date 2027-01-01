@@ -146,7 +146,8 @@ namespace Kampf
             if (Vector3.Distance(ort, kamera.transform.position) > 55) return;
             hud.ruf = text;
             rufZeit = 2.4f;
-            if (welt) welt.Zuruf(text, ort);
+            // Wer leidet oder aufgibt, hat eine eigene Stimme (Leid.Laut): hier nur der Text
+            if (welt && !(Leid.an && art is "flehen" or "aufgeben" or "liegt" or "mann" or "panik")) welt.Zuruf(text, ort);
         }
 
         // ---------- Zustände ----------

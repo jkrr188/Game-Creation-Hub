@@ -91,7 +91,7 @@ namespace Kampf
             float nah = 70;
             foreach (var g in Lage.gegner)
             {
-                if (!g || !g.Lebt) continue;
+                if (!g || !g.Kampffaehig) continue;
                 var p = Zielpunkt(g);
                 float d = Vector3.Distance(k.Auge, p);
                 if (g == Ziel) d *= .7f; // beim Ziel bleiben
@@ -119,7 +119,7 @@ namespace Kampf
                 float nah = float.MaxValue;
                 foreach (var g in e.Trupp(z.werte.tag))
                 {
-                    if (!g || !g.Lebt) continue;
+                    if (!g || !g.Kampffaehig) continue;
                     float d = (g.transform.position - k.transform.position).sqrMagnitude;
                     if (d < nah) { nah = d; best = g.transform.position; }
                 }

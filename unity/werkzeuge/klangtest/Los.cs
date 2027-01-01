@@ -68,6 +68,7 @@ public static class Los
         Raeder();
         Stern();
         Combo();
+        LeidProbe.Alle(Clip);
         Alles();
         return Bericht(ziel);
     }

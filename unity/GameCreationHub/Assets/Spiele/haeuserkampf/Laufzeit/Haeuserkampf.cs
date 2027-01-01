@@ -81,6 +81,10 @@ public class Haeuserkampf : Spielablauf
     protected override void Start()
     {
         if (Arg("-stufe") is { Length: > 0 } st && int.TryParse(st, out int stufe)) Brett.stufe = stufe;
+        Leid.an = Arg("-ohnewucht") == null;
+        Leid.Leeren();
+        // Vor base.Start: Dort beginnt womöglich schon der Einsatz und stellt die ersten Gegner
+        if (Leid.an) Wucht.Baue(gameObject, kaempfer, kamera, einsatz, waffen, Pruefung);
         base.Start();
         if (Arg("-probe") is { Length: > 0 } bild) StartCoroutine(Probe(Path.GetFullPath(bild)));
         else if (Bilder) StartCoroutine(Fotos());

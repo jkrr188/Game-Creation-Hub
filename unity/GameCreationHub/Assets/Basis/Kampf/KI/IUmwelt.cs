@@ -26,6 +26,8 @@ namespace Kampf
         void Wirf(Hirn wer, Vector3 von, Vector3 tempo);
         void Lade(Hirn wer, float sekunden);
         void Rufe(Hirn wer, string art, string text);
+        /// Schmerz, Röcheln, Flehen … (Arten in Leid.Laut), nur mit Leid.an
+        void Laut(Hirn wer, string art, float staerke);
     }
 
     /// So sehen Gegner den Spieler (ort = Füße)

@@ -15,6 +15,8 @@ namespace Kampf
         public abstract void Setze(float blind, float blitz, float offen);
         /// Schild bricht (Teil fällt ab)
         public abstract void SchildWeg();
+        /// Körperlage nach einer Verwundung (nur wenn Leid.an): hinkt, liegt und hält sich die Wunde, kniet mit erhobenen Händen. wo = getroffene Zone
+        public virtual void Zustand(Leidstand s, Zone wo) { }
         /// Ragdoll mit Wucht; Trefferzonen werden abgeschaltet
         public abstract void Stirb(in Treffer t);
     }

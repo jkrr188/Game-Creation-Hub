@@ -16,10 +16,10 @@ namespace Kampf
         public static int Gegnerzahl()
         {
             int n = 0;
-            foreach (var g in Lage.gegner) if (g && g.Lebt) n++;
+            foreach (var g in Lage.gegner) if (g && g.Kampffaehig) n++;
             return n;
         }
-        /// Nachrücker für Wellen: zählt alle lebenden Gegner, stellt über den Einsatz auf und nimmt nur verdeckte Plätze
+        /// Nachrücker für Wellen: zählt alle kampffähigen Gegner, stellt über den Einsatz auf und nimmt nur verdeckte Plätze
         public static Nachrueck Nachrueck(Einsatz m, int max = 12) => new(Gegnerzahl, a => m.Stelle(a), m.Zufall, max) { geeignet = Verdeckt };
 
         /// Ist der Platz weit genug weg und vom Spieler nicht zu sehen?

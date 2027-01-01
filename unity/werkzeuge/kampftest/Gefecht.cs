@@ -17,6 +17,7 @@ class Gefecht : IAusfuehrung
     readonly int stufe;
     public bool gott, still, sieg;
     public Action<Hirn, bool> beimSchuss;
+    public readonly Leidzaehler leid = new();
 
     // Spieler
     Vector3 ort, tempo, zielP, streu;
@@ -82,10 +83,11 @@ class Gefecht : IAusfuehrung
         if (!still) Bot();
         Bild();
         F.Schritt(DT);
+        if (Leid.an) leid.Miss(F);
         schonzeit += DT;
         if (schonzeit > 4) hp = Mathf.Min(100, hp + 9 * W.stufen[stufe].regen * DT);
         Miss();
-        if (still || F.alle.Any(h => h.lebt)) return;
+        if (still || F.alle.Any(h => h.Kampffaehig)) return;
         if (!konter) { konter = true; StelleGruppen(g => g == "konter"); }
         else sieg = true;
     }
@@ -93,14 +95,14 @@ class Gefecht : IAusfuehrung
     // ---------- Bot ----------
     void Bot()
     {
-        if (schritt % 6 == 0 || feind != null && !feind.lebt)
+        if (schritt % 6 == 0 || feind != null && !feind.Kampffaehig)
         {
             var alt = feind;
             feind = null;
             float nah = SICHT;
             foreach (var h in F.alle)
             {
-                if (!h.lebt) continue;
+                if (!h.Kampffaehig) continue;
                 float d = Taktik.Flach(h.ort, ort);
                 if (d < nah && str.Sicht(F.spieler.auge, h.ort + new Vector3(0, h.geduckt ? .9f : 1.5f, 0))) { nah = d; feind = h; }
             }
@@ -116,7 +118,7 @@ class Gefecht : IAusfuehrung
         if (planT <= 0 || wegI >= wegN)
         {
             planT = 2.5f;
-            var n = F.alle.Where(h => h.lebt).OrderBy(h => Taktik.Flach(h.ort, ort)).FirstOrDefault();
+            var n = F.alle.Where(h => h.Kampffaehig).OrderBy(h => Taktik.Flach(h.ort, ort)).FirstOrDefault();
             wegI = 0;
             if (n == null || !str.Weg(ort, n.ort, weg, out wegN)) { wegN = 0; return; }
         }
@@ -153,13 +155,14 @@ class Gefecht : IAusfuehrung
         float winkel = Mathf.Abs(Taktik.Wickle(Mathf.Atan2(ort.x - h.ort.x, ort.z - h.ort.z) - h.yaw));
         var zone = h.HatSchild && h.offen < .5f && winkel < .9f && hoehe > .48f ? Zone.Schild : hoehe > (h.geduckt ? 1 : 1.55f) ? Zone.Kopf : hoehe < .6f ? Zone.Bein : Zone.Rumpf;
         h.Treffer(gewehr.dmg, zone, true, out _);
-        if (!h.lebt) gefallen++;
+        if (!h.Kampffaehig) gefallen++;
     }
 
     // ---------- Was die Köpfe verlangen ----------
     void IAusfuehrung.Schiesse(Hirn h, Vector3 von, Vector3 ziel, bool scharf)
     {
         beimSchuss?.Invoke(h, scharf);
+        if (!h.Kampffaehig) leid.schuesseWehrloser++;
         if (ersterSchuss > 98) ersterSchuss = F.zeit;
         var t = Typ(h);
         t[0]++;
@@ -183,7 +186,8 @@ class Gefecht : IAusfuehrung
     void IAusfuehrung.HoltAus(Hirn h, float s) { }
     void IAusfuehrung.Wirf(Hirn h, Vector3 von, Vector3 tempo) { if (granaten++ == 0) ersteGranate = F.zeit; }
     void IAusfuehrung.Lade(Hirn h, float s) { }
-    void IAusfuehrung.Rufe(Hirn h, string art, string text) { rufe.TryGetValue(art, out int n); rufe[art] = n + 1; }
+    void IAusfuehrung.Laut(Hirn h, string art, float staerke) => leid.Laut(art);
+    void IAusfuehrung.Rufe(Hirn h, string art, string text) { rufe.TryGetValue(art, out int n); rufe[art] = n + 1; if (Leid.an) leid.Wort(art, text); }
     float[] Typ(Hirn h) => typZeit.TryGetValue(h.typ, out var t) ? t : typZeit[h.typ] = new float[4];
 
     // ---------- Messen ----------
@@ -193,7 +197,7 @@ class Gefecht : IAusfuehrung
         bool kampf = false;
         foreach (var h in F.alle)
         {
-            if (!h.lebt) continue;
+            if (!h.Kampffaehig) continue;
             if (h.zieltBis > F.zeit) zielende++;
             zustandZeit[(int)h.zustand] += DT;
             if (h.ImGefecht) { kampf = true; rollenZeit[(int)h.rolle] += DT; Typ(h)[3] += DT; }

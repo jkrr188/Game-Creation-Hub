@@ -10,8 +10,18 @@ namespace Kampf
         /// Werte der Gegnerwaffe; der Schaden folgt dem Regler in gegner.json
         [System.NonSerialized] public WaffenWerte waffe;
         CapsuleCollider kapsel;
+        bool hatSchild;
         public override bool Lebt => hirn != null && hirn.lebt;
+        public override Leidstand Leidstand => hirn == null ? Leidstand.Tot : hirn.leid;
         public float TotSeit { get; private set; } = -1;
+        /// Seit wann er liegt oder kniet (−1 = kämpft oder tot)
+        public float WehrlosSeit { get; private set; } = -1;
+        /// So rufen ihn seine Kameraden
+        public string Rufname { get => hirn?.rufname; set { if (hirn != null) hirn.rufname = value; } }
+        /// Treffer.waffe, wenn er seinen Wunden erliegt: kein Schuss, kein Kopftreffer, aber von = wer ihn angeschossen hat
+        public const string VERBLUTET = "verbluten";
+        Leidstand gemeldet;
+        Treffer letzter;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Anmelden() => Stelle = Aufstellen;
@@ -67,7 +77,7 @@ namespace Kampf
         public override float Treffe(in Treffer t)
         {
             if (!Lebt) return 0;
-            bool vomSpieler = t.von != Seite.Gegner, brach = false;
+            bool vomSpieler = t.von != Seite.Gegner, brach = false, hatte = hirn.HatSchild;
             float n;
             if (t.explosion && hirn.HatSchild && Vector3.Dot(-t.richtung, transform.forward) > .3f)
             {   // von vorn fängt der Schild die Hälfte ab
@@ -78,13 +88,51 @@ namespace Kampf
             var wirklich = t;
             wirklich.schaden = n;
             if (brach) koerper.SchildWeg();
+            letzter = wirklich;
             Lage.Trifft(this, wirklich);
-            if (Lebt) { koerper.Zuck(wirklich); return n; }
-            TotSeit = Time.time;
-            kapsel.enabled = false;
-            koerper.Stirb(wirklich);
-            Lage.Toetet(this, wirklich);
+            if (Lebt)
+            {
+                koerper.Zuck(wirklich);
+                Wechsle(hatte && !brach);
+                return n;
+            }
+            Falle(wirklich);
             return n;
+        }
+        void Falle(in Treffer t)
+        {
+            TotSeit = Time.time;
+            WehrlosSeit = -1;
+            kapsel.enabled = false;
+            koerper.Stirb(t);
+            if (Leid.an && gemeldet != Leidstand.Tot) { gemeldet = Leidstand.Tot; Leid.Wechselt(this, Leidstand.Tot, t); }
+            Lage.Toetet(this, t);
+        }
+        /// Neuen Zustand an Körper und Zuhörer weitergeben. Verblutet er, kommt der Tod ohne Treffer und wird hier gemeldet
+        void Wechsle(bool hatteSchild)
+        {
+            if (!Leid.an || TotSeit >= 0 || hirn.leid == gemeldet) return;
+            if (!hirn.lebt)
+            {
+                var t = letzter;
+                t.schaden = t.wucht = 0;
+                t.zone = Zone.Rumpf;
+                t.explosion = false;
+                t.waffe = VERBLUTET;
+                t.ort = transform.position + Vector3.up * .25f;
+                t.richtung = t.normale = Vector3.zero;
+                Falle(t);
+                return;
+            }
+            gemeldet = hirn.leid;
+            if (!Kampffaehig)
+            {
+                WehrlosSeit = Time.time;
+                kapsel.enabled = false; // wer liegt oder kniet, darf keine Tür versperren
+                if (hatteSchild && !hirn.HatSchild) koerper.SchildWeg();
+            }
+            koerper.Zustand(gemeldet, hirn.wunde);
+            Leid.Wechselt(this, gemeldet, letzter);
         }
 
         public override void Alarm(Vector3 ort) => hirn?.Alarmiere(ort, -1);
@@ -94,12 +142,14 @@ namespace Kampf
         /// Je Bild von Regie: anteil = wie weit zwischen den letzten beiden Schritten
         public void Zeige(float anteil)
         {
+            Wechsle(hatSchild);
             if (!Lebt) return;
             var h = hirn;
+            hatSchild = h.HatSchild;
             var p = Vector3.Lerp(h.vorher, h.ort, anteil) + h.versatz;
             float yaw = h.yawVorher + Taktik.Wickle(h.yaw - h.yawVorher) * anteil;
             transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0));
-            Hoch(h.geduckt ? 1.2f : 1.75f);
+            if (Kampffaehig) Hoch(h.geduckt ? 1.2f : 1.75f);
             koerper.Setze(h.blind, h.blitz, h.offen);
             koerper.Bewege(h.tempo, h.blickZiel, h.hocke, h.lehnen);
         }

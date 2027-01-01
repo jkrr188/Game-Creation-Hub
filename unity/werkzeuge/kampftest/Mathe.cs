@@ -91,6 +91,8 @@ namespace UnityEngine
     // ---------- Szene ----------
     [AttributeUsage(AttributeTargets.All)] public class DefaultExecutionOrder : Attribute { public DefaultExecutionOrder(int n) { } }
     [AttributeUsage(AttributeTargets.All)] public class RequireComponent : Attribute { public RequireComponent(Type a, Type b = null) { } }
+    public enum RuntimeInitializeLoadType { SubsystemRegistration, BeforeSceneLoad }
+    [AttributeUsage(AttributeTargets.Method)] public class RuntimeInitializeOnLoadMethod : Attribute { public RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType t) { } }
     public enum FindObjectsSortMode { None }
     public enum PrimitiveType { Cube, Sphere, Cylinder }
     public class Object

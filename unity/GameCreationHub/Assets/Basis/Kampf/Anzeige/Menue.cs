@@ -29,6 +29,10 @@ namespace Kampf
         public Action<string, string, bool> AufsatzGeaendert;
         public Action WaffenGeaendert;
 
+        /// Zeigt ein Spiel vor dem Ergebnis noch etwas? Zeichnet selbst und gibt true zurück, solange es dauert
+        public static Func<bool> Vorspann;
+        bool imVorspann;
+
         Seite zurueck;
         string waffe;
         const float LINKS = 640, X = 64;
@@ -59,7 +63,11 @@ namespace Kampf
                 case Seite.Pause: Pause(); break;
                 case Seite.Schrank: Schrank(); break;
                 case Seite.Einstellungen: Einstellen(); break;
-                case Seite.Ergebnis: Abschluss(); break;
+                case Seite.Ergebnis:
+                    if (Vorspann != null && Vorspann()) { imVorspann = true; break; }
+                    if (imVorspann) { imVorspann = false; seit = 0; } // Sterne und Punkte fangen erst jetzt an
+                    Abschluss();
+                    break;
             }
             Bedienung.Beende();
         }

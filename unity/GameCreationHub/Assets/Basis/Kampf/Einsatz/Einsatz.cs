@@ -175,7 +175,7 @@ namespace Kampf
             if (Lebend(z.tag) > 3 || !trupps.TryGetValue(z.tag, out var l)) return;
             int n = 0;
             foreach (var g in l)
-                if (g && g.Lebt) marken.Add(new Marke { id = z.id + ":g" + n++, folgt = g.transform, hoehe = 2.05f, text = "", gegner = true });
+                if (g && g.Kampffaehig) marken.Add(new Marke { id = z.id + ":g" + n++, folgt = g.transform, hoehe = 2.05f, text = "", gegner = true });
         }
         static string Standardmarke(string typ) => typ switch
         {
@@ -217,10 +217,11 @@ namespace Kampf
         public IReadOnlyList<Gegner> Trupp(string tag) => trupps.TryGetValue(tag, out var l) ? l : Array.Empty<Gegner>();
         /// n Gegner wie gedacht → Zahl nach Regler und Schwierigkeit
         public int Staerke(float n) => Mathf.Max(1, Mathf.RoundToInt(n * truppgroesse / 5 * Stufe.anzahl));
+        /// Wer von ihnen noch kämpfen kann; Verblutende und Ergebene halten kein Ziel auf
         public int Lebend(string tag)
         {
             int n = 0;
-            if (trupps.TryGetValue(tag, out var l)) foreach (var g in l) if (g && g.Lebt) n++;
+            if (trupps.TryGetValue(tag, out var l)) foreach (var g in l) if (g && g.Kampffaehig) n++;
             return n;
         }
         public void Funk(string wer, string text) => FunkSpruch?.Invoke(wer, text);

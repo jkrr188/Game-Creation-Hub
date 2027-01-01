@@ -5,12 +5,13 @@ using Brett = Kampf.Lage; // Motocross hat eine eigene Klasse „Lage“
 
 /// Mission 5 „Drei Kommandanten“: drei Offiziere in drei besetzten Häusern, Reihenfolge frei, je zwei Leibwachen. Sind zwei
 /// gefallen, flieht der dritte quer durchs Viertel. Danach zurück zum Ausgangspunkt, Verfolger im Nacken.
-/// Ablauf und Texte aus games/haeuserkampf/missionen/m5.js
+/// Ablauf aus games/haeuserkampf/missionen/m5.js. Ruhe: Auf dem Heimweg lassen die Verfolger ab, sein letzter Befehl kommt doch an
 public class Mission5 : Mission
 {
     public override string Szene => Schauplaetze.Hol("M5");
     const int MAX = 12; // so viele Gegner höchstens gleichzeitig
-    static readonly string[] IDS = { "offizier1", "offizier2", "offizier3" };
+    const float VERFOLGUNG = 16; // Sekunden, danach geben die Verfolger auf
+    static readonly string[] IDS = { "offizier1", "offizier2", "offizier3" }, NAMEN = { "Varga", "Orlo", "Thane" };
 
     class Platz
     {
@@ -22,16 +23,20 @@ public class Mission5 : Mission
     readonly Gegner[] offiziere = new Gegner[3];
     List<Vector3> kreuzungen;
     Vector3 start;
-    bool geflohen;
-    float takt;
+    Funkverkehr funk;
+    bool geflohen, gemeldet, rueckweg, still;
+    float takt, ruhig, unterwegs;
 
     public override void Aufbau(Einsatz M)
     {
+        funk = new Funkverkehr(M);
         kreuzungen = Plaetze.Kreuzungen(M.Karte);
         start = M.Karte.Ziel("start") ?? M.Karte.Ziel("zurueck") ?? M.Karte.start;
         for (int i = 0; i < 3; i++) plaetze[i] = Finde(M.Karte, i);
         M.Merkort("start", start, 4);
-        if (!M.Fortgesetzt) M.Nach(1.5f, () => M.Funk("Mara", "Drei Häuser, drei Kommandanten. Ohne sie weiß da draußen keiner, was er tun soll."));
+        if (M.Fortgesetzt) return;
+        funk.Sag("Mara", "Drei Häuser, drei Kommandanten. Fallen die, geht der Rest nach Hause.", 1.5f)
+            .Sag("Tilo", "Das hast du an der Kreuzung auch gesagt.");
     }
     /// Platz des Offiziers aus der Straßendatei. Fehlt er, steht er an einer Kreuzung mit Abstand zu den anderen und zum Start
     Platz Finde(Karte k, int nr)
@@ -67,6 +72,7 @@ public class Mission5 : Mission
             return;
         }
         if (ziel != "zurueck") return;
+        rueckweg = true;
         M.Ring("start");
         M.Heile(40);
         M.Munition();
@@ -113,7 +119,8 @@ public class Mission5 : Mission
     /// Auf dem Rückweg kommen sie von den nächsten Kreuzungen und wissen, wo der Spieler ist
     void Verfolger(Einsatz M)
     {
-        M.Funk("Mara", "Alle drei erledigt! Raus da, der Rest vom KORDON ist dir auf den Fersen.");
+        funk.Neu().Sag("Mara", "Das war der dritte. Raus da, der Rest vom KORDON ist dir auf den Fersen.")
+            .Sag("Tilo", "Nach Hause gehen die jedenfalls nicht.", 1);
         int zahl = Mathf.Min(M.Staerke(4), MAX - Plaetze.Gegnerzahl());
         var spieler = Brett.spieler?.Koerper.position ?? start;
         var orte = new List<Vector3>();
@@ -125,13 +132,21 @@ public class Mission5 : Mission
     /// Sind zwei Offiziere erledigt, flieht der dritte zu einer fernen Kreuzung, weg vom Spieler
     public override void Schritt(Einsatz M, float dt)
     {
-        if (geflohen || (takt -= dt) > 0) return;
+        if ((takt -= dt) > 0) return;
         takt = .25f;
+        if (rueckweg) { Heimweg(M); return; }
+        if (geflohen) return;
         int erledigt = 0;
         foreach (var z in M.Kette.ziele)
             if (z.stand == Zielkette.Stand.Geschafft && System.Array.IndexOf(IDS, z.werte.id) >= 0) erledigt++;
+        if (erledigt == 1 && !gemeldet)
+        {
+            gemeldet = true;
+            string wer = NAMEN[Mathf.Max(0, System.Array.FindIndex(IDS, i => M.Kette.ziele.Exists(z => z.werte.id == i && z.stand == Zielkette.Stand.Geschafft)))];
+            funk.Neu().Sag(Funkverkehr.IDA, wer + " antwortet nicht. Wer hat jetzt das Sagen? … Hallo?", 2);
+        }
         if (erledigt != 2) return;
-        var letzter = System.Array.Find(offiziere, g => g && g.Lebt);
+        var letzter = System.Array.Find(offiziere, g => g && g.Kampffaehig); // wer sich ergeben hat, flieht nicht mehr
         if (!letzter) return;
         geflohen = true;
         var hier = letzter.transform.position;
@@ -140,7 +155,23 @@ public class Mission5 : Mission
         if (weg.Count == 0) weg = kreuzungen;
         weg = Plaetze.NachAbstand(weg, spieler);
         if (letzter is Polizist p) p.Flieh(weg[^1]);
-        M.Tipp("Der letzte Kommandant flieht!", 2.8f);
-        M.Funk("Tilo", "Der Letzte türmt! Lass ihn nicht aus dem Viertel.");
+        M.Tipp("Der letzte Kommandant flieht", 2.8f);
+        string name = NAMEN[System.Array.IndexOf(offiziere, letzter)];
+        funk.Neu(true).Sag(name + ", KORDON", $"Hier {name}. An alle: Waffen runter, geht nach Hause. Das ist ein Befehl.")
+            .Sag("Tilo", "Ein Trick. Lass ihn nicht aus dem Viertel.")
+            .Sag("Mara", "Und wenn nicht? Er schickt sie doch gerade heim.", .5f);
+    }
+
+    /// Nach einer Weile (oder wenn niemand mehr nah ist) gibt der KORDON auf, dann redet nur noch der Funk
+    void Heimweg(Einsatz M)
+    {
+        ruhig = Funkverkehr.Ruhig(40) ? ruhig + .25f : 0;
+        unterwegs += .25f;
+        if (still || ruhig < 2 && unterwegs < VERFOLGUNG) return;
+        still = true;
+        Funkverkehr.Rueckzug(M);
+        funk.Neu().Sag(Funkverkehr.IDA, "Hier Ida. Ihr habt ihn gehört. Waffen runter, wir gehen nach Hause.", .3f)
+            .Sag("Tilo", "Die laufen. Von hier treffe ich zwei.", 1)
+            .Sag("Mara", "Lass sie.", .5f);
     }
 }

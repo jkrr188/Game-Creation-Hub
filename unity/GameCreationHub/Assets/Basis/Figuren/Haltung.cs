@@ -32,8 +32,18 @@ namespace Figur
 
     /// Rechnet die Haltung einer Figur aus Tempo, Ziel und Ereignissen. Kein Zugriff auf Szene oder Transform: läuft auch ohne Unity
     /// (unity/werkzeuge/figurentest). Alles im Raum der Figur; nur die Füße merken sich ihren Platz in der Welt, darum rutschen sie nicht.
-    public class Haltung
+    public partial class Haltung
     {
+        // Verwundung und Bodenlagen stehen in LeidHaltung.cs. Ohne die Datei (oder ohne Leide()) bleibt hier alles, wie es ist
+        protected bool leidVoll;
+        partial void LeidVor(float dt);
+        partial void LeidNach(float dt);
+        partial void WundStand(int i, ref float stand);
+        partial void WundRumpf(ref Vector3 b, ref Quaternion C);
+        partial void WundKopf(ref Quaternion k);
+        partial void WundWaffe();
+        partial void WundHand(ref Vector3 ort, ref Quaternion dreh, ref Vector3 pol);
+
         public readonly Masse m;
         public readonly Vector3[] ort = new Vector3[Masse.N];
         public readonly Quaternion[] dreh = new Quaternion[Masse.N];
@@ -155,6 +165,8 @@ namespace Figur
             if (ladeT >= 0 && (ladeT += dt / ladeDauer) >= 1) ladeT = -1;
             if (wurfT >= 0 && (wurfT += dt / wurfDauer) >= 1) wurfT = -1;
             if (hiebT >= 0 && (hiebT += dt / .55f) >= 1) hiebT = -1;
+            LeidVor(dt);
+            if (leidVoll) { LeidNach(dt); return; }
 
             // Blick zum Ziel
             float gy = 0, gn = 0;
@@ -176,6 +188,7 @@ namespace Figur
             Rumpf(v, sprint, dt);
             Arme(sprint);
             erst = false;
+            LeidNach(dt);
         }
 
         // Ruheplatz eines Fußes im Raum der Figur: Waffe im Anschlag heißt linker Fuß vorn; hockend kniet das rechte Bein
@@ -196,13 +209,14 @@ namespace Figur
             bool geht = v > .22f;
             // seitwärts und rückwärts kleinere, schnellere Schritte
             float quer = v > .1f ? 1 - Mathf.Max(0, Vector3.Dot(lokalWeich / Mathf.Max(lokalWeich.magnitude, .1f), Vector3.forward)) : 0;
-            float takt = Takt(v) * (1 + .22f * quer + .12f * ducken), stand = Standanteil(v) + .06f * ducken;
-            stand = Mathf.Min(stand, .66f);
+            float takt = Takt(v) * (1 + .22f * quer + .12f * ducken), standBeide = Standanteil(v) + .06f * ducken;
+            standBeide = Mathf.Min(standBeide, .66f);
             if (geht) phase = Mathf.Repeat(phase + takt * dt, 1);
             for (int i = 0; i < 2; i++)
             {
                 var f = fuss[i];
-                float seite = i == 0 ? -1 : 1;
+                float seite = i == 0 ? -1 : 1, stand = standBeide;
+                WundStand(i, ref stand);
                 var h = m.ort[(int)(i == 0 ? K.ZehenL : K.ZehenR)];
                 if (erst) { f.platz = weltOrt + W * Ruhe(i); f.platz.y = Hoehe(f.platz); f.yaw = weltYaw + RuheYaw(i); }
                 float p = Mathf.Repeat(phase + i * .5f, 1);
@@ -296,6 +310,8 @@ namespace Figur
                 C = Quaternion.Euler(n * 12 - a * 8, -a * 34 + n * 22, 0) * C;
             }
 
+            WundRumpf(ref b, ref C);
+
             // Beine müssen den Boden erreichen: sonst Becken senken, weich
             float brauch = 0;
             for (int i = 0; i < 2; i++)
@@ -323,6 +339,7 @@ namespace Figur
                 Mathf.Lerp(Mathf.Sin(zeit * .31f + eigen) * 16 * (1 - g), blickYaw, zielen), 0)
                 * Quaternion.Euler(0, 0, -10 * anlegen + neigen * 9 + (infiziert ? 15 + Mathf.Sin(w) * 5 : 0));
             kopfZiel = kopf.Dreh * kopfZiel;
+            WundKopf(ref kopfZiel);
             Haenge(K.Hals, Quaternion.Slerp(C, kopfZiel, .5f));
             Haenge(K.Kopf, kopfZiel);
             for (int i = 0; i < 2; i++) Bein(i);
@@ -457,6 +474,8 @@ namespace Figur
             waffeDreh = armR.Dreh * waffeDreh;
             waffeOrt += new Vector3(armR.w.z, -Mathf.Abs(armR.w.x), -armR.w.x) * -.0035f + new Vector3(0, -(armR.w.magnitude + armL.w.magnitude) * .0022f, 0);
 
+            WundWaffe();
+
             // Rechte Hand am Pistolengriff
             var griffDreh = waffeDreh * GRIFF;
             Hand(1, waffeOrt + waffeDreh * new Vector3(0, -.045f, -.012f), griffDreh, C * new Vector3(.75f, -.75f, -.45f) + Vector3.right * .2f);
@@ -476,6 +495,7 @@ namespace Figur
             else if (m.schild && zielen < .5f && ladeT < 0) { linksOrt = Vector3.Lerp(ort[0] + dreh[0] * new Vector3(-.27f, .02f, .12f), linksOrt, zielen * 2); }
             if (wurfT >= 0) WurfArm(C, ref linksOrt, ref linksDreh, ref linksPol);
             if (armL.w.sqrMagnitude > 1) linksOrt += new Vector3(-armL.w.z, -Mathf.Abs(armL.w.x), armL.w.x) * .006f;
+            WundHand(ref linksOrt, ref linksDreh, ref linksPol);
             Hand(0, linksOrt, linksDreh, linksPol);
         }
 

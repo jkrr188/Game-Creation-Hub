@@ -11,7 +11,7 @@ namespace Kampf
         public const float NIE = float.NegativeInfinity;
 
         /// Verteilt die Rollen im Trupp: einer hält nieder, ab drei Mann flankiert einer (ab fünf zwei), der Rest rückt vor.
-        /// Wer unter 30 % Leben hat, hält sich zurück. Ergebnis steht in neu[i]
+        /// Wer unter 30 % Leben hat oder verwundet ist, hält sich zurück. Ergebnis steht in neu[i]
         public static void Rollen(System.Collections.Generic.List<Hirn> trupp, Vector3 spieler, Rolle[] neu)
         {
             int n = 0;
@@ -19,7 +19,7 @@ namespace Kampf
             for (int i = 0; i < trupp.Count; i++)
             {
                 neu[i] = Rolle.Keine;
-                if (trupp[i].hp < trupp[i].maxHp * .3f) { neu[i] = Rolle.Halten; continue; }
+                if (trupp[i].hp < trupp[i].maxHp * .3f || trupp[i].leid == Leidstand.Verwundet) { neu[i] = Rolle.Halten; continue; }
                 n++;
                 mx += trupp[i].ort.x;
                 mz += trupp[i].ort.z;

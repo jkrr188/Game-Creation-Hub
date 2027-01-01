@@ -19,7 +19,7 @@ namespace Kampf
     }
 
     /// Führt alle Gegner einer Szene: Rollen, Zielrechte, Granaten, Rufe und das Rechenbudget. Reine Rechnung ohne Unity-Szene
-    public class Fuehrung
+    public partial class Fuehrung
     {
         public const int MAX_ZIELENDE = 2;
         const int MAX_WEGE = 2, MAX_SUCHEN = 1;
@@ -86,7 +86,7 @@ namespace Kampf
             for (int i = 0; i < alle.Count; i++)
             {
                 var h = alle[i];
-                if (!h.lebt) continue;
+                if (!h.Kampffaehig) continue;
                 if (h.zieltBis > zeit) gezielte++;
                 if (h.ImGefecht) kaempfende++;
             }
@@ -110,7 +110,7 @@ namespace Kampf
             for (int i = t.alle.Count - 1; i >= 0; i--)
             {
                 var h = t.alle[i];
-                if (!h.lebt) { t.alle.RemoveAt(i); continue; }
+                if (!h.Kampffaehig) { t.alle.RemoveAt(i); continue; }
                 if (h.ImGefecht && !h.flieht.HasValue && t.kaempfer.Count < rollenNeu.Length) t.kaempfer.Add(h);
                 else h.rolle = Rolle.Keine;
                 if (h.sieht) sieht = h;
@@ -170,7 +170,7 @@ namespace Kampf
             float alarm = weite >= 80 ? 30 : weite * 2 / 3;
             foreach (var h in alle)
             {
-                if (!h.lebt) continue;
+                if (!h.Kampffaehig) continue;
                 float d = Vector3.Distance(h.ort, ort);
                 if (d < alarm) h.Alarmiere(von == Seite.Spieler ? spieler.ort : ort, -1);
                 else if (d < weite) h.Horche(ort);
@@ -186,7 +186,7 @@ namespace Kampf
             r *= 1 / lang;
             foreach (var h in alle)
             {
-                if (!h.lebt) continue;
+                if (!h.Kampffaehig) continue;
                 var v = new Vector3(h.ort.x - a.x, h.ort.y + 1.2f - a.y, h.ort.z - a.z);
                 float t = Vector3.Dot(v, r);
                 // etwas über den Einschlag hinaus: Treffer in die Deckung zählen auch
@@ -203,7 +203,7 @@ namespace Kampf
             float rx = r.x / lang, rz = r.z / lang;
             foreach (var h in alle)
             {
-                if (h == ich || !h.lebt) continue;
+                if (h == ich || !h.lebt || h.leid == Leidstand.AmBoden) continue;
                 float vx = h.ort.x - von.x, vz = h.ort.z - von.z, t = vx * rx + vz * rz;
                 if (t < .3f || t > lang - .5f || Mathf.Abs(vx * rz - vz * rx) > .45f) continue;
                 float hoch = von.y + r.y * t / lang;
@@ -211,20 +211,24 @@ namespace Kampf
             }
             return false;
         }
-        /// Einer ist gefallen: Alle in Hörweite wissen Bescheid
+        /// Einer ist gefallen (tot oder kampfunfähig): Alle in Hörweite wissen Bescheid
         public void Gefallen(Hirn tot)
         {
             GibZielrecht(tot);
             Hirn zeuge = null;
             foreach (var h in alle)
             {
-                if (h == tot || !h.lebt) continue;
+                if (h == tot || !h.Kampffaehig) continue;
                 float d = Vector3.Distance(h.ort, tot.ort);
                 if (d < 20) h.Alarmiere(spieler.ort, -1);
                 if (d < 25) zeuge ??= h;
             }
-            if (zeuge != null) Rufe(zeuge, "mann");
+            bool gerufen = false;
+            if (Leid.an) Erschuettere(tot, ref gerufen); // dann rufen sie seinen Namen
+            if (zeuge != null && !gerufen) Rufe(zeuge, "mann");
         }
+        /// Was der Fall mit denen macht, die es sehen (LeidFuehrung.cs)
+        partial void Erschuettere(Hirn opfer, ref bool gerufen);
 
         // ---------- Rufe ----------
         static readonly Dictionary<string, string[]> TEXTE = new()

@@ -7,6 +7,8 @@ namespace Kampf
     public static class Hud
     {
         const float RAND = 52;
+        /// Was ein Spiel dazuzeichnet (Häuserkampf: Ausweise der Toten). Läuft nach allem anderen, nur beim Zeichnen
+        public static System.Action Dazu;
 
         public static void Zeichne(HudDaten d)
         {
@@ -24,6 +26,7 @@ namespace Kampf
             Waffe(d);
             Koerper(d);
             Texte(d, mx);
+            Dazu?.Invoke();
         }
 
         static readonly (int, int)[] SEITEN = { (1, 0), (-1, 0), (0, 1), (0, -1) };
@@ -44,6 +47,12 @@ namespace Kampf
                 Flaeche(new Rect(mx - 1.5f, my - 1.5f, 3, 3), Papier.Mit(.8f * a));
             }
             if (d.trefferDa <= 0) return;
+            if (Leid.an)
+            {   // kein Jubel: ein kurzer matter Strich unter der Mitte, für jeden Treffer derselbe
+                float matt = Mathf.Clamp01(d.trefferDa * 2 - 1);
+                Flaeche(new Rect(mx - 5, my + 20, 10, 2), new Color(.62f, .61f, .58f, .5f * matt));
+                return;
+            }
             var c = d.trefferArt switch { 2 => Rot, 1 => Signal, _ => Papier };
             float t = Mathf.Clamp01(d.trefferDa * 2), weg = 13 + (d.trefferArt > 0 ? 3 : 0) + (1 - t) * 3;
             foreach (int g in ECKEN)
@@ -189,16 +198,16 @@ namespace Kampf
             Text(mx, y, text, 21, Papier.Mit(a), Schnitt.Halbfett, Rand.Mitte);
         }
         /// Funkspruch als Untertitel: Name in der Akzentfarbe, Text auf dunklem Grund, höchstens drei Zeilen
-        static void Untertitel(float mx, float unten, string wer, string text, float a)
+        public static void Untertitel(float mx, float unten, string wer, string text, float a, Color? name = null)
         {
             if (a <= 0 || string.IsNullOrEmpty(text)) return;
             const float G = 25, MAX = 860;
-            float name = Breite(wer, G, Schnitt.Halbfett) + 18, b = Mathf.Min(MAX, Breite(text, G) + 6);
+            float vorn = Breite(wer, G, Schnitt.Halbfett) + 18, b = Mathf.Min(MAX, Breite(text, G) + 6);
             float h = b < MAX ? 34 : 34 * Mathf.Ceil(Breite(text, G) / (MAX * .94f));
-            float x = mx - (name + b) / 2;
-            Flaeche(new Rect(x - 20, unten - h - 10, name + b + 40, h + 20), Nacht.Mit(.66f * a));
-            Text(x, unten - h + 17, wer, G, Signal.Mit(a), Schnitt.Halbfett);
-            Absatz(x + name, unten - h + 2, b, text, G, Papier.Mit(a));
+            float x = mx - (vorn + b) / 2;
+            Flaeche(new Rect(x - 20, unten - h - 10, vorn + b + 40, h + 20), Nacht.Mit(.66f * a));
+            Text(x, unten - h + 17, wer, G, (name ?? Signal).Mit(a), Schnitt.Halbfett);
+            Absatz(x + vorn, unten - h + 2, b, text, G, Papier.Mit(a));
         }
     }
 }

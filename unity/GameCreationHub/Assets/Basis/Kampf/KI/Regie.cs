@@ -11,6 +11,8 @@ namespace Kampf
         const float DT = 1 / 60f;
         /// So lange liegen Gefallene, danach verschwinden sie außer Sicht des Spielers
         const float LIEGEN = 30;
+        /// Versorgte und Ergebene bleiben länger und verschwinden nur weit weg (niemand soll sehen, wie sie sich auflösen)
+        const float WEHRLOS = 90;
 
         public Fuehrung Fuehrung { get; private set; }
         /// Rechenzeit der Gegner im letzten Bild (ms), für die Anzeige der Bildrate
@@ -92,12 +94,16 @@ namespace Kampf
             for (int i = alle.Count - 1; i >= 0; i--)
             {
                 var p = alle[i];
-                if (p.Lebt) continue;
-                Lage.gegner.Remove(p); // erst jetzt: Während des Treffers darf noch jemand über die Liste laufen
-                if (Time.time - p.TotSeit < LIEGEN) continue;
+                bool lebt = p.Lebt;
+                if (lebt && (p.Kampffaehig || p.WehrlosSeit < 0 || Time.time - p.WehrlosSeit < WEHRLOS)) continue;
+                if (!lebt)
+                {
+                    Lage.gegner.Remove(p); // erst jetzt: Während des Treffers darf noch jemand über die Liste laufen
+                    if (Time.time - p.TotSeit < LIEGEN) continue;
+                }
                 var v = p.transform.position - spieler;
                 var k = Camera.main;
-                if (v.magnitude > 12 && (!k || Vector3.Dot(k.transform.forward, v) < 0)) Destroy(p.gameObject);
+                if (v.magnitude > (lebt ? 35 : 12) && (!k || Vector3.Dot(k.transform.forward, v) < 0)) Destroy(p.gameObject);
             }
         }
 
@@ -143,6 +149,7 @@ namespace Kampf
         void IAusfuehrung.HoltAus(Hirn h, float sekunden) => wer[h].koerper.Wirf(sekunden);
         void IAusfuehrung.Wirf(Hirn h, Vector3 von, Vector3 tempo) => Schuss.Granate?.Invoke(von, tempo, 2.4f, Seite.Gegner);
         void IAusfuehrung.Lade(Hirn h, float sekunden) => wer[h].koerper.Lade(sekunden);
+        void IAusfuehrung.Laut(Hirn h, string art, float staerke) { if (wer.TryGetValue(h, out var p)) Leid.Gib(p, art, staerke); }
         void IAusfuehrung.Rufe(Hirn h, string art, string text) { if (wer.TryGetValue(h, out var p)) Kommandos.Rufe(p, art, text, h.ort + Vector3.up * 1.6f); }
     }
 }

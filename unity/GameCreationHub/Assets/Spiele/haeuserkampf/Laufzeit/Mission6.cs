@@ -5,13 +5,15 @@ using UnityEngine;
 using Brett = Kampf.Lage; // Motocross hat eine eigene Klasse „Lage“
 
 /// Mission 6 „Auf Sendung“: bei Nacht und Regen quer durchs Viertel zum Sendewagen, drei Etappen mit eigener Uhr, Verfolger im
-/// Nacken. Am Wagen 45 s halten, bis der Sender läuft; drei Trupps rücken nach. Fällt der letzte, läuft die Zeit kurz langsamer.
-/// Ablauf und Texte aus games/haeuserkampf/missionen/m6.js
+/// Nacken. Am Wagen 45 s halten, bis der Sender läuft; drei Trupps rücken nach. Fällt der letzte, ist es still: Nur die Zentrale
+/// ruft noch. Ablauf aus games/haeuserkampf/missionen/m6.js
 public class Mission6 : Mission
 {
     public override string Szene => Schauplaetze.Hol("M6");
     const int MAX = 12; // so viele Gegner höchstens gleichzeitig
     const float JAEGER_ALLE = 20; // Sekunden zwischen zwei Verfolger-Trupps
+    const float WELLE_ALLE = 10; // Sekunden zwischen den Trupps am Wagen, danach bleibt Zeit für die Stille
+    const float ABBRUCH = 34; // spätestens dann zieht ab, wer noch steht
 
     List<Vector3> kreuzungen;
     Vector3 ecke, funk, wagen, riegel, tuer;
@@ -19,10 +21,12 @@ public class Mission6 : Mission
     Nachrueck nach;
     float jagd = JAEGER_ALLE, takt;
     int wellen, lebten;
-    bool finale, verfolgt, gefeiert;
+    bool finale, verfolgt, vorbei;
+    Funkverkehr verkehr;
 
     public override void Aufbau(Einsatz M)
     {
+        verkehr = new Funkverkehr(M);
         var k = M.Karte;
         kreuzungen = Plaetze.Kreuzungen(k);
         nach = Plaetze.Nachrueck(M, MAX);
@@ -67,16 +71,21 @@ public class Mission6 : Mission
         switch (ziel)
         {
             case "ecke":
-                M.Nach(1, () => M.Funk("Mara", "Lauf! Sobald der Sender steht, spreche ich zur ganzen Stadt."));
+                verkehr.Sag("Mara", "Lauf. Sobald der Sender steht, spreche ich zur ganzen Stadt.", 1)
+                    .Sag("Mara", "Ich weiß nur noch nicht, was ich sage.", 1);
                 M.Nach(7, () => M.Tipp($"Lauf, in {JAEGER_ALLE - 7:0} s setzen Verfolger nach!", 2.6f));
                 break;
             case "funk":
                 Versorge(M, 30);
                 Hausbesatzung(M);
+                verkehr.Neu().Sag(Funkverkehr.IDA, "Zentrale, hier Ida. Wie viele sind wir noch?", 2)
+                    .Sag(Funkverkehr.ZENTRALE, "Genug. Zurück auf Position.");
                 break;
             case "abholung":
                 Versorge(M, 30);
-                M.Funk("Tilo", "Hab dich! Der Sendewagen steht am Nordrand. Komm schnell, ich werfe den Generator an.");
+                verkehr.Neu(true).Sag("Tilo", "Hab dich. Der Sendewagen steht am Nordrand. Komm schnell, ich werfe den Generator an.")
+                    .Sag("Tilo", "Sag ihnen, wir haben gewonnen, Mara. Das wollen die Leute hören.", 2)
+                    .Sag("Mara", "Dann sag du es ihnen.");
                 sender.laeuft = .02f;
                 Sperrtrupp(M, "sperre2", riegel, tuer);
                 int zahl = Mathf.Min(M.Staerke(3), 3, MAX - Plaetze.Gegnerzahl());
@@ -85,10 +94,20 @@ public class Mission6 : Mission
             case "stellung":
                 finale = true;
                 Versorge(M, 40);
-                M.Funk("Tilo", "45 Sekunden, dann sind wir auf Sendung. Halt sie mir vom Leib!");
+                verkehr.Neu(true).Sag("Tilo", "45 Sekunden, dann sind wir auf Sendung. Halt sie mir vom Leib!")
+                    .Sag(Funkverkehr.IDA, "Ich seh den Wagen. Da steht nur einer. War das die ganze Zeit nur einer?", 2);
                 Welle(M, 0);
-                M.Nach(14, () => Welle(M, 1));
-                M.Nach(28, () => Welle(M, 2));
+                M.Nach(WELLE_ALLE, () => Welle(M, 1));
+                M.Nach(2 * WELLE_ALLE, () => Welle(M, 2));
+                M.Nach(ABBRUCH, () =>
+                {
+                    if (vorbei) return;
+                    vorbei = true;
+                    nach.Leere();
+                    Funkverkehr.Rueckzug(M);
+                    verkehr.Neu(true).Sag(Funkverkehr.ZENTRALE, "Alle zurück. Es ist vorbei. Ida, Meldung.")
+                        .Sag(Funkverkehr.ZENTRALE, "Ida? Drück nur kurz die Taste.", .5f);
+                });
                 break;
         }
     }
@@ -124,7 +143,7 @@ public class Mission6 : Mission
         M.Tipp("Verfolger hinter dir!", 2.4f);
     }
 
-    /// Finale: drei Trupps im Abstand von 14 s aus den Straßen, die zum Wagen führen
+    /// Finale: drei Trupps kurz hintereinander aus den Straßen, die zum Wagen führen
     void Welle(Einsatz M, int nr)
     {
         wellen = nr + 1;
@@ -132,7 +151,7 @@ public class Mission6 : Mission
         foreach (var k in kreuzungen) orte.AddRange(Plaetze.Um(M, k, 9, 9, 6, p => Plaetze.Flach(p, wagen) is >= 28 and <= 70));
         nach.Reihe(orte, M.Staerke(nr == 2 ? 3 : 4), i => nr == 2 && i == 0 ? "schwer" : nr == 1 && i == 0 ? "schild"
             : nr == 0 && i == 3 ? "schuetze" : i % 3 == 2 ? "sturm" : "soldat", "finale", "finale");
-        if (nr > 0) M.Tipp(nr == 1 ? "Zweiter Trupp, mit Schild!" : "Letzter Trupp, ein Schwerer vorneweg!", 2.4f);
+        if (nr > 0) M.Tipp(nr == 1 ? "Zweiter Trupp, mit Schild" : "Letzter Trupp, ein Schwerer vorneweg", 2.4f);
     }
 
     public override void Schritt(Einsatz M, float dt)
@@ -149,11 +168,13 @@ public class Mission6 : Mission
         if ((takt -= dt) > 0) return;
         takt = .2f;
         int lebend = Plaetze.Gegnerzahl();
-        if (!gefeiert && lebten > 0 && lebend == 0 && wellen >= 3 && nach.Wartend == 0)
+        if (!vorbei && lebten > 0 && lebend == 0 && wellen >= 3 && nach.Wartend == 0)
         {
-            gefeiert = true;
-            Zeitlupe.Los(.7f, .3f);
-            M.Tipp("Die Straße gehört uns!", 2);
+            vorbei = true;
+            M.Tipp("Die Straße gehört uns.", 2);
+            verkehr.Neu().Sag(Funkverkehr.ZENTRALE, "Ida, Meldung.", 1)
+                .Sag(Funkverkehr.ZENTRALE, "Ida? Du musst nichts sagen. Drück nur kurz die Taste.")
+                .Sag("Mara", "Der Sender läuft. Gib mir noch einen Moment.");
         }
         lebten = lebend;
     }

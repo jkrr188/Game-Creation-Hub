@@ -4,16 +4,19 @@ using UnityEngine;
 
 /// Mission 3 „Zwei Zünder“: zwei Sprengsätze in Parallelstraßen binnen vier Minuten entschärfen (je E 4 s halten, Reihenfolge
 /// frei, ein Treffer bricht ab). Nach dem ersten rücken zwei Trupps aus den Querstraßen an. Läuft die Uhr ab, geht hoch,
-/// was noch scharf ist. Ablauf und Texte aus games/haeuserkampf/missionen/m3.js.
+/// was noch scharf ist. Ablauf aus games/haeuserkampf/missionen/m3.js.
+/// Ruhe: Sind beide stumm, zieht der KORDON ab, und der Weg zurück führt an den Gefallenen vorbei
 public class Mission3 : Mission
 {
     const int MAX = 12; // so viele Gegner höchstens gleichzeitig
     static readonly string[] IDS = { "auto", "sperre" };
     readonly Vector3[] orte = new Vector3[2];
     readonly Sprengsatz[] zuender = new Sprengsatz[2];
+    Funkverkehr funk;
 
     public override void Aufbau(Einsatz M)
     {
+        funk = new Funkverkehr(M);
         var k = M.Karte;
         var kreuzungen = Plaetze.Kreuzungen(k);
         var dinge = Plaetze.Dinge("zuender");
@@ -24,9 +27,12 @@ public class Mission3 : Mission
             orte[i] = Plaetze.Merke(M, IDS[i], 2.4f, ersatz);
             Lege(M, i, dinge);
         }
+        M.Merkort("start", k.start, 4);
         Plaetze.Posten(M, "wache0", orte[0], Mathf.Min(M.Staerke(5), 6), 8, i => i == 2 ? "schuetze" : i == 3 ? "sturm" : "soldat");
         Plaetze.Posten(M, "wache1", orte[1], Mathf.Min(M.Staerke(5), 6), 8, i => i == 0 ? "schwer" : i == 2 ? "schild" : i == 3 ? "sturm" : "soldat");
-        M.Nach(1.5f, () => M.Funk("Mara", "Vier Minuten, zwei Zünder. Schalt erst die Wachen aus, dann ruhige Hände."));
+        funk.Sag("Mara", "Vier Minuten, zwei Zünder. Schalt erst die Wachen aus, dann ruhige Hände.", 1.5f)
+            .Sag(Funkverkehr.KORDON, "Posten Zwei an Zentrale. Was steht hier eigentlich in der Kiste?", 6)
+            .Sag(Funkverkehr.ZENTRALE, "Nicht anfassen. Stehen bleiben.");
         M.Nach(9, () => M.Tipp("Treffer bricht das Entschärfen ab"));
     }
 
@@ -87,6 +93,19 @@ public class Mission3 : Mission
             if (n < 1 || plaetze.Count == 0) continue;
             if (Plaetze.Trupp(M, "flanke" + trupps, plaetze, n, i => i == 2 ? "sturm" : "soldat") > 0) trupps++;
         }
-        if (trupps > 0) M.Funk("Mara", "Einer weniger! Zwei Trupps kommen aus den Querstraßen – lauf zum anderen.");
+        if (trupps == 0) return;
+        funk.Neu(true).Sag("Mara", "Einer ist stumm. Da kommen welche aus den Querstraßen – lauf zum anderen.")
+            .Sag(Funkverkehr.IDA, "Da stehen noch Leute von uns an der Ladung! Wer holt die raus?", 3);
+    }
+
+    public override void Phase(string ziel, Einsatz M)
+    {
+        if (ziel != "zurueck") return;
+        M.Ring("start");
+        Funkverkehr.Rueckzug(M);
+        funk.Neu().Sag(Funkverkehr.IDA, "Alle zurück. Das waren Sprengladungen, und die Posten wussten nichts davon.", .8f)
+            .Sag("Mara", "Die standen daneben und wussten es nicht.", 1)
+            .Sag("Tilo", "Hätten sie auf uns geschossen? Ja. Also hör auf damit.")
+            .Sag("Mara", "Ich hab nur gesagt, dass sie es nicht wussten.", 1);
     }
 }
