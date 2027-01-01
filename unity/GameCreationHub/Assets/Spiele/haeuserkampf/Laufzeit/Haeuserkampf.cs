@@ -720,7 +720,10 @@ public class Haeuserkampf : Spielablauf
         yield return new WaitForSeconds(1.5f);
         Pruef("Ab Zwischenstand: Einsatz läuft weiter", ImEinsatz && einsatz.Fortgesetzt, einsatz.Kette?.Aktuell?.werte.id ?? "nichts");
         Pruef("Ab Zwischenstand: Gegenangriff steht", einsatz.Lebend("konter") >= 4, einsatz.Lebend("konter"));
-        Pruef("Ab Zwischenstand: Spieler am alten Ort", Mathf.Abs(kaempfer.transform.position.x - 25.8f) < 12 && kaempfer.transform.position.z > -40, kaempfer.transform.position.ToString("0"));
+        // Genau dort, wo der Zwischenstand liegt. Wo der Testspieler ihn auslöst, ist jedes Mal anders
+        var merk = new Vector2(einsatz.Merkpunkt?.x ?? 999, einsatz.Merkpunkt?.z ?? 999);
+        float versatz = Vector2.Distance(merk, new Vector2(kaempfer.transform.position.x, kaempfer.transform.position.z));
+        Pruef("Ab Zwischenstand: Spieler am alten Ort", versatz < 1, FormattableString.Invariant($"{versatz:0.0} m daneben, {kaempfer.transform.position:0}"));
         // Tod: Ergebnis mit „Ab Zwischenstand weiter“
         kaempfer.schadenFaktor = 1;
         kaempfer.Treffe(new Treffer { schaden = 999, richtung = Vector3.back, von = Seite.Gegner });

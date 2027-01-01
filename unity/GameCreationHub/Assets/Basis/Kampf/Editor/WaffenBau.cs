@@ -705,6 +705,7 @@ public static class WaffenBau
         {
             x.SetFloat("_NormalBlendSrc", 0);
             x.SetFloat("_MaskBlendSrc", 0);
+            x.SetFloat("_DrawOrder", 40); // über Fahrbahnlinien und Schmutz
             Stoffe.Fertig(x);
         }
         Material S(string n, Color f, float dichte, float glut) =>

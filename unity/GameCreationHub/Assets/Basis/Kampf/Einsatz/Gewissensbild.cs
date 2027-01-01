@@ -15,6 +15,7 @@ namespace Kampf
         {
             last = Schicht(0, "Gewissen Last", 95, -34, 4, new Color(.90f, .95f, 1), .28f);
             schock = Schicht(1, "Gewissen Schock", 96, -85, -6, new Color(.92f, .96f, 1), .40f);
+            Setze(0, 0); // ein Hauch ist von Anfang an da: Sonst übersetzt die Grafikkarte das Bildkorn erst beim ersten Toten, und es hakt
         }
         Volume Schicht(int nr, string name, float rang, float saettigung, float kontrast, Color filter, float korn)
         {
@@ -31,7 +32,7 @@ namespace Kampf
             return v;
         }
         /// beide 0…1
-        public void Setze(float schock01, float last01) { Gewicht(schock, schock01); Gewicht(last, last01); }
+        public void Setze(float schock01, float last01) { Gewicht(schock, schock01); Gewicht(last, Mathf.Max(.006f, last01)); }
         static void Gewicht(Volume v, float g)
         {
             bool an = g > .004f;

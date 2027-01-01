@@ -187,7 +187,7 @@ namespace Kampf
         static void Nachruf(float mx, HudDaten d)
         {
             float a = Mathf.Clamp01(d.nachrufDa), y = H * .73f + 16;
-            if (d.funkDa > 0 && !string.IsNullOrEmpty(d.funkText)) y = Mathf.Min(y, H - 178 - Funkhoehe(d.funkText, out _) - 10 - 24);
+            if (d.funkDa > 0 && !string.IsNullOrEmpty(d.funkText)) y = Mathf.Min(y, H - 178 - Funkhoehe(d.funkText, out _) - 10 - 36);
             float b = Mathf.Max(Breite(d.nachrufName, 24, Schnitt.Halbfett), Breite(d.nachrufText, 20, Schnitt.Normal));
             Flaeche(new Rect(mx - b / 2 - 22, y - 54, b + 44, 76), Nacht.Mit(.45f * a)); // über Ärmel und hellem Boden sonst nicht zu lesen
             Text(mx, y - 31, d.nachrufName, 24, Papier.Mit(a), Schnitt.Halbfett, Rand.Mitte, true);

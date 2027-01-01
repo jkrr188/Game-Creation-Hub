@@ -71,6 +71,7 @@ namespace Figur
         {
             if (glanz) glanz.gameObject.SetActive(false);
             still = Random.value * SCHRITT;
+            if (Application.isPlaying && KampfDaten.Menschen != null) Brustkorb(); // beim Aufstellen, nicht erst im Augenblick des Todes: das hakt
         }
 
         /// Gelenke merken sich beim Einschalten die Haltung: darum vorher zurück in die Ruhelage
@@ -325,7 +326,7 @@ namespace Figur
             if (Ringt) zaeh = Mathf.Max(zaeh, 3);
             foreach (var k in teile) if (k && !k.IsSleeping()) k.AddTorque(-k.angularVelocity * zaeh, ForceMode.Acceleration);
             if (Ringt) Regung();
-            if (menschlich && todZeit > .9f && todZeit < 7) Umkippen();
+            if (menschlich && todZeit > .7f && todZeit < 9) Umkippen();
         }
         /// Wer auf den Knien hängen bleibt, das Becken oben, kippt langsam zur Seite, statt so zu erstarren
         void Umkippen()
@@ -338,8 +339,8 @@ namespace Figur
             if (hoch < .26f) return;
             if (kippSeite == 0) kippSeite = Random.value < .5f ? -1 : 1;
             becken.WakeUp();
-            becken.AddForce(transform.right * (kippSeite * Mathf.Lerp(3, 7, (hoch - .26f) / .3f)), ForceMode.Acceleration);
-            foreach (var o in new[] { K.OberschenkelL, K.OberschenkelR }) { var b = Teil(o); if (b) b.AddForce(transform.right * (kippSeite * 2), ForceMode.Acceleration); }
+            becken.AddForce(transform.right * (kippSeite * Mathf.Lerp(6, 13, (hoch - .26f) / .3f)), ForceMode.Acceleration);
+            foreach (var o in new[] { K.OberschenkelL, K.OberschenkelR }) { var b = Teil(o); if (b) b.AddForce(transform.right * (kippSeite * 4), ForceMode.Acceleration); }
         }
         int kippSeite;
 

@@ -274,9 +274,14 @@ namespace Kampf
             }
             if (g == Grund.Mensch)
             {
+                bool schwer = KampfDaten.Menschen != null; // dort zählt jeder Treffer: dunkler Nebel, der kurz stehen bleibt
                 for (int i = 0; i < (gross ? 5 : 3); i++)
                     Stoss(staub, o, richtung * Z(.4f, 1.6f) + Random.insideUnitSphere * .6f, .09f * fern * k, Z(.3f, .5f), a.staub, .75f);
-                Stoss(staub, o, n * .8f, .12f * fern, .55f, new Color(.5f, .47f, .42f), .3f); // Staub aus der Uniform
+                if (schwer)
+                    for (int i = 0; i < 4; i++)
+                        Stoss(staub, o + richtung * Z(.05f, .25f), richtung * Z(.5f, 1.5f) + Random.insideUnitSphere * .35f, Z(.13f, .2f) * fern, Z(.5f, .9f), new Color(.22f, .012f, .01f), .85f);
+                else
+                    Stoss(staub, o, n * .8f, .12f * fern, .55f, new Color(.5f, .47f, .42f), .3f); // Staub aus der Uniform
                 for (int i = 0; i < a.splitter * k; i++)
                     Stoss(splitter, o, richtung * Z(.5f, 2.6f) + Random.insideUnitSphere * 1.2f, Z(.006f, .013f) * fern, .55f, a.brocken, 1);
                 if (Physics.Raycast(p + richtung * .15f, richtung + Vector3.down * .12f, out var h, 2.6f, Ebene.WELT, QueryTriggerInteraction.Ignore))

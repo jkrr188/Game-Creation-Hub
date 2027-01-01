@@ -192,7 +192,7 @@ namespace Kampf
             if (!hinweisAufgeben && gibtAuf && gibtAuf.Ergeben && Time.time > hinweisAb && hud.funkDa <= 0 && Vector3.Distance(gibtAuf.transform.position, ich) < 30)
             {
                 hinweisAufgeben = true;
-                einsatz.Tipp("Er hat aufgegeben. Es ist deine Entscheidung.", 3.5f);
+                einsatz.Tipp(gibtAuf.person.vorname + " hat aufgegeben. Es ist deine Entscheidung.", 3.5f);
             }
             Verbinde(dt, ich, haelt, frei);
             Fluestere();
@@ -231,7 +231,7 @@ namespace Kampf
             if (!hinweisVerwundet)
             {
                 hinweisVerwundet = true;
-                einsatz.Tipp("Er lebt noch. Du kannst ihm helfen.", 4);
+                einsatz.Tipp(naechster.p.person.vorname + " lebt noch. Du kannst helfen.", 4);
             }
             if (!haelt || hielt) return;
             verbindeT += dt;

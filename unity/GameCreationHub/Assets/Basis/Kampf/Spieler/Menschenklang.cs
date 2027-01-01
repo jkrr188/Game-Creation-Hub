@@ -217,7 +217,6 @@ namespace Kampf
             if (!ohr) return false;
             filter = ohr.gameObject.AddComponent<AudioLowPassFilter>();
             filter.cutoffFrequency = 22000;
-            filter.enabled = false;
             return true;
         }
 
@@ -254,12 +253,8 @@ namespace Kampf
         {
             verlauf.Schritt(dt);
             float grenze = verlauf.Dumpf ? 22000 * Mathf.Pow(verlauf.Grenze / 22000, da) : 22000; // im Menü geht die Welt weich auf
-            bool an = grenze < 20000;
-            if (Ohr())
-            {
-                if (an) filter.cutoffFrequency = grenze;
-                if (filter.enabled != an) filter.enabled = an;
-            }
+            // Der Filter bleibt immer an: Ein- und Ausschalten baut die Tonkette um und kostet im Augenblick des Schusses ein Bild
+            if (Ohr() && filter.cutoffFrequency != grenze) filter.cutoffFrequency = grenze;
             if (Lage.spieler is { Lebt: false }) da = 0; // Tote atmen nicht
             Laufe(ton, verlauf.Ton * Nachhallverlauf.TON_LAUT * da);
             Laufe(atem, verlauf.Atem * Nachhallverlauf.ATEM_LAUT * da);
