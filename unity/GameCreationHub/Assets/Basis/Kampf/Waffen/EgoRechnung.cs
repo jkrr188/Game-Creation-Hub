@@ -29,7 +29,7 @@ namespace Kampf
     /// x rechts, y oben, z vorn. Der Drehpunkt der Waffe ist der Griff der Schusshand.
     public class EgoRechnung
     {
-        struct Feder
+        public struct Feder
         {
             public float x,
                 v;
@@ -39,6 +39,19 @@ namespace Kampf
             {
                 v += (-w * w * x - 2 * d * w * v) * dt;
                 x += v * dt;
+            }
+
+            /// Dasselbe genau gelöst (d unter 1): gleiches Ergebnis bei 30 und 144 Bildern je Sekunde, auch bei harten Federn
+            public void Genau(float w, float d, float dt)
+            {
+                float wd = w * Mathf.Sqrt(1 - d * d),
+                    e = Mathf.Exp(-d * w * dt),
+                    c = Mathf.Cos(wd * dt),
+                    s = Mathf.Sin(wd * dt),
+                    b = (v + d * w * x) / wd,
+                    neu = e * (x * c + b * s);
+                v = e * wd * (b * c - x * s) - d * w * neu;
+                x = neu;
             }
         }
 
@@ -112,6 +125,9 @@ namespace Kampf
         public WaffenModell m;
         public WaffenStand s;
 
+        /// Harter, kurzer Stoß in die Schulter statt weichem Nachfedern (setzt EgoAnsicht nach WaffenKlang.hart)
+        public bool hart;
+
         // Ergebnis
         public Vector3 ort;
         public Quaternion dreh = Quaternion.identity;
@@ -182,11 +198,21 @@ namespace Kampf
         /// Federn anstoßen (ein Schuss)
         public void Stoss(float k)
         {
+            float r = (float)z.NextDouble() - .5f;
+            if (hart)
+            {
+                stoss.v += k * 5.8f; // nur Tempo, kein Versatz: Der Lauf fährt in zwei Hundertstel zurück, statt zu springen
+                kipp.v += k * 5;
+                drehF.v += k * r * 4.6f;
+                roll.v += k * (r > 0 ? .30f + r * .2f : r * .2f - .30f);
+                lauf = 1;
+                zug = 1;
+                return;
+            }
             stoss.x += k * .019f;
             stoss.v += k * 1.15f;
             kipp.x += k * .018f;
             kipp.v += k * 1.2f;
-            float r = (float)z.NextDouble() - .5f;
             drehF.v += k * r * 2;
             roll.v += k * (r > 0 ? .13f + r * .1f : r * .1f - .13f);
             lauf = 1;
@@ -291,11 +317,21 @@ namespace Kampf
             for (float rest = Mathf.Min(dt, .1f); rest > 1e-5f; rest -= 1 / 120f)
             {
                 float d = Mathf.Min(rest, 1 / 120f);
+                fall.Schritt(13, .5f, d);
+                if (hart)
+                    continue;
                 stoss.Schritt(25, .58f, d);
                 kipp.Schritt(17, .4f, d);
                 drehF.Schritt(21, .42f, d);
                 roll.Schritt(26, .45f, d);
-                fall.Schritt(13, .5f, d);
+            }
+            if (hart)
+            {
+                float d = Mathf.Min(dt, .1f);
+                stoss.Genau(48, .78f, d);
+                kipp.Genau(36, .7f, d);
+                drehF.Genau(34, .62f, d);
+                roll.Genau(40, .6f, d);
             }
             stoss.x = Klemm(stoss.x, -.03f, .07f);
             kipp.x = Klemm(kipp.x, -.05f, .13f);

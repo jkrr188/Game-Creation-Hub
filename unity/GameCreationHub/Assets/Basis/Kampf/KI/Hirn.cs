@@ -537,6 +537,12 @@ namespace Kampf
         {
             gibtAufT = 0;
             if (!KannAufgeben || !F.DarfAufgeben(this)) { F.PlantAufgeben(null); return; }
+            LassFallen();
+        }
+        /// Nur für Bilder und Prüfungen: sofort, ohne Würfel
+        public void GibSofortAuf() { if (lebt && zustand != Zustand.Ergeben) LassFallen(); }
+        void LassFallen()
+        {
             rausZiel = deckung != null && Flach(deckung.ort, ort) < 2 ? deckung.heraus : ort;
             Loslassen();
             zustand = Zustand.Ergeben;

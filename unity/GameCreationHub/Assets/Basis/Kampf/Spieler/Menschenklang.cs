@@ -75,6 +75,9 @@ namespace Kampf
                 m[i] = new Mund { q = q };
             }
         }
+        readonly System.Collections.Generic.HashSet<AudioSource> eigene = new();
+        /// Stimmen, Handy und das eigene Ohr: bleiben, wenn die übrige Welt verstummt
+        public bool Gehoert(AudioSource q) => eigene.Contains(q);
         AudioSource Quelle(string name, int rang)
         {
             var o = new GameObject(name);
@@ -84,6 +87,7 @@ namespace Kampf
             q.spatialBlend = 0;
             q.dopplerLevel = 0;
             q.priority = rang;
+            eigene.Add(q);
             return q;
         }
         AudioSource Schleife(string name, int rang)

@@ -30,11 +30,14 @@ namespace Kampf
         bool gelesen, hinweisAufgeben, hinweisVerwundet, hielt;
         Liegender nachruf, naechster, klingelt;
 
+        Gewissensbild bild;
+
         /// Kniet der Spieler gerade bei jemandem, gehört die Benutzen-Taste ihm
         public bool Hilft => naechster != null;
 
         void Start()
         {
+            bild = gameObject.AddComponent<Gewissensbild>();
             foreach (var t in stand.stand.tote)
             {
                 vergeben.Add(t.name);
@@ -168,6 +171,7 @@ namespace Kampf
             // Mit jedem Namen auf der Liste werden die Hände etwas unruhiger
             float last = Mathf.Min(.22f, (stand.stand.tote.Count + einsatz.Zaehler.tote.Count) * .004f);
             kaempfer.zittern = Mathf.Max(zittern, last);
+            bild.Setze(hud.schatten * .9f, last / .22f * .7f);
 
             Verbinde(dt, ich, haelt, frei);
             Fluestere();
@@ -326,6 +330,6 @@ namespace Kampf
             hud.nachrufText = anruf ? $"{p.Name}, {p.alter}. {p.satz}" : p.satz;
         }
         /// Der Einsatz ist vorbei
-        public void Ende() { kaempfer.zittern = 0; if (welt) welt.Handy(null); hud.nachrufDa = hud.schatten = 0; }
+        public void Ende() { if (bild) bild.Setze(0, .7f); kaempfer.zittern = 0; if (welt) welt.Handy(null); hud.nachrufDa = hud.schatten = 0; }
     }
 }

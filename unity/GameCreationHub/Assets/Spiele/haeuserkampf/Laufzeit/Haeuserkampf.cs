@@ -12,13 +12,13 @@ using UnityEngine.InputSystem.LowLevel;
 
 /// Häuserkampf: Kampagne, Regler aus dem Hub, Bilder und Programm-Probe. Alles andere steckt in Basis/Kampf.
 ///   -probe <bild.png>             Testspieler spielt Mission 1 im Zeitraffer, Prüfzeilen „PROBE …“, Bilder daneben
-///   -fotos <ordner> [-nur a,b]    Ego-Bilder (hüfte, visier, gegner, gefecht, ergebnis, menue) und danach die Straße
+///   -fotos <ordner> [-nur a,b]    Ego-Bilder (hüfte, visier, gegner, gefecht, ergebnis, menue, menschen) und danach die Straße
 ///   -messen / -vergleich <datei>  Bildzeiten (Fotograf)
 ///   -probe <bild.png> -mission 2  dasselbe mit einem anderen Einsatz: Ziele der Reihe nach, Zwischenstand, Tod
 ///   -mission <nr> [-stufe 0…2]    gleich in einen Einsatz springen
 public class Haeuserkampf : Spielablauf
 {
-    static readonly string[] EGO = { "menue", "huefte", "visier", "gegner", "gefecht", "figuren", "ergebnis", "waffen", "fern", "nah" };
+    static readonly string[] EGO = { "menue", "huefte", "visier", "gegner", "gefecht", "figuren", "ergebnis", "waffen", "fern", "nah", "menschen" };
     /// Zweiter Teil der Probe nach dem Neuladen der Szene
     static List<string> probeZeilen;
     /// Läuft die Probe nach dem Neuladen am Zwischenstand weiter? Sonst wurde nur die Szene der Mission geladen
@@ -81,6 +81,7 @@ public class Haeuserkampf : Spielablauf
     protected override void Start()
     {
         if (Arg("-stufe") is { Length: > 0 } st && int.TryParse(st, out int stufe)) Brett.stufe = stufe;
+        WaffenwuchtSpiel.Baue(gameObject, kaempfer, kamera); // vor base.Start: Dort werden die Klänge der Waffen gerechnet
         base.Start();
         if (Arg("-probe") is { Length: > 0 } bild) StartCoroutine(Probe(Path.GetFullPath(bild)));
         else if (Bilder) StartCoroutine(Fotos());
@@ -223,6 +224,12 @@ public class Haeuserkampf : Spielablauf
             ein.waffe.zielen = false;
         }
         if (namen.Contains("figuren")) yield return FigurenBilder(Warte, Knips);
+        if (namen.Contains("menschen"))
+        {
+            kaempfer.ersatz = _ => ein;
+            ein.waffe.zielen = false;
+            yield return MenschenBilder(Warte, Knips, () => { ein.waffe.feuer = true; }, () => { ein.waffe.feuer = false; });
+        }
         if (namen.Contains("ergebnis"))
         {
             einsatz.Zaehler.schuesse = 140;
@@ -235,6 +242,60 @@ public class Haeuserkampf : Spielablauf
         }
         if (einer) Destroy(einer.gameObject);
         if (hand) { kamera.targetTexture = null; kamera.enabled = true; } // der Fotograf sucht die eingeschaltete Hauptkamera
+    }
+    /// Aufgeben, Kopfschuss aus der Nähe, Blutlache, Verwundeter mit „Verbinden“, Name am Toten
+    IEnumerator MenschenBilder(Func<int, IEnumerator> warte, Func<string, IEnumerator> knips, Action feuer, Action halt)
+    {
+        void Raeume() { foreach (var g in Brett.gegner.ToArray()) if (g) Destroy(g.gameObject); }
+        var steh = Einsatz.Boden(new Vector3(24.2f, 0, -72));
+        Polizist Vor(float weit, float seite = 0) =>
+            Gegner.Stelle?.Invoke(new Aufstellung { typ = "soldat", ort = Einsatz.Boden(steh + Quaternion.Euler(0, 4, 0) * new Vector3(seite, 0, weit)), yaw = 184, halten = true, trupp = "bild" }) as Polizist;
+        void Blick(Vector3 ziel)
+        {
+            var d = ziel - kaempfer.Auge;
+            kaempfer.Schaue(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Asin(d.normalized.y) * Mathf.Rad2Deg);
+        }
+        Treffer Schuss(Polizist p, Zone zone) => new() { schaden = 400, ort = p.koerper.Kopf.position, richtung = (p.koerper.Kopf.position - kaempfer.Auge).normalized, zone = zone, von = Seite.Spieler, waffe = "gewehr", wucht = 20 };
+        Raeume();
+        kaempfer.Stelle(steh, 4);
+        var p = Vor(3);
+        yield return warte(30);
+        p.hirn.GibSofortAuf();
+        yield return warte(150);
+        Blick(p.koerper.Kopf.position);
+        yield return warte(20);
+        Pruef("Aufgeben: kniet, kämpft nicht mehr, hat einen Namen", p.Ergeben && !p.Kaempft && p.person != null, p.person?.Name ?? "niemand");
+        yield return knips("menschen-ergeben");
+        feuer();
+        yield return warte(3);
+        halt();
+        if (p.Lebt) p.Treffe(Schuss(p, Zone.Kopf));
+        yield return warte(5);
+        yield return knips("menschen-kopfschuss");
+        yield return warte(100);
+        yield return knips("menschen-danach");
+        yield return warte(400);
+        if (p) Blick(p.koerper.Brust.position);
+        yield return warte(60);
+        yield return knips("menschen-lache");
+        Raeume();
+        kaempfer.Stelle(steh, 4);
+        p = Vor(2.2f, .3f);
+        yield return warte(30);
+        p.Treffe(Schuss(p, Zone.Rumpf));
+        p.RingtBis = Time.time + 30;
+        p.koerper.Ringe(30);
+        yield return warte(200);
+        var b = p.koerper.Brust.position;
+        kaempfer.Stelle(Einsatz.Boden(b + new Vector3(.3f, 0, -1.2f)), 0);
+        Blick(b);
+        yield return warte(60);
+        yield return knips("menschen-verwundet");
+        p.RingtBis = 0;
+        p.koerper.Still();
+        yield return warte(130);
+        yield return knips("menschen-nachruf");
+        Pruef("Tote stehen mit Namen in der Liste", einsatz.Zaehler.tote.Count >= 2 && einsatz.Zaehler.tote.All(t => t.name.Trim() != "" && t.satz != ""), string.Join(", ", einsatz.Zaehler.tote.Select(t => t.name)));
     }
     /// Alle Gegnertypen nebeneinander (zielen, laufen, hocken), danach fallen sie als Ragdoll. Ins Protokoll kommt, ob sie zur Ruhe kommen
     IEnumerator FigurenBilder(Func<int, IEnumerator> warte, Func<string, IEnumerator> knips)
@@ -307,7 +368,7 @@ public class Haeuserkampf : Spielablauf
     void Pruef(string name, bool ok, object wert)
     {
         string z = FormattableString.Invariant($"PROBE {(ok ? "ok" : "FEHLER")} {name}: {wert}");
-        probeZeilen.Add(z);
+        probeZeilen?.Add(z); // Bilder prüfen ohne Datei, nur im Protokoll
         Debug.Log(z);
     }
     IEnumerator Probe(string bild)
@@ -618,6 +679,9 @@ public class Haeuserkampf : Spielablauf
         Time.timeScale = 1;
         if (weit > 0) Pruef("Begleiter hält mit (größter Abstand, m)", weit < 25, weit.ToString("0.0"));
         Pruef("Schüsse, Treffer, Abschüsse", einsatz.Zaehler.abschuesse >= (nr == 0 ? 10 : 5), $"{einsatz.Zaehler.schuesse}, {einsatz.Zaehler.treffer}, {einsatz.Zaehler.abschuesse}");
+        var tote = einsatz.Zaehler.tote;
+        Pruef("Jeder Tote hat einen eigenen Namen", tote.Count == einsatz.Zaehler.abschuesse - einsatz.Zaehler.gerettet && tote.All(t => t.name.Trim() != "") && tote.Select(t => t.name).Distinct().Count() == tote.Count,
+            $"{tote.Count} Namen, {tote.Count(t => t.ergeben || t.wehrlos)} wehrlos, {einsatz.Zaehler.verschont} verschont");
         Pruef("Gegner treffen den Spieler (Schaden)", einsatz.Zaehler.erlitten > erlitten, einsatz.Zaehler.erlitten.ToString("0"));
     }
 
