@@ -21,6 +21,10 @@ public class Dreck : MonoBehaviour
     const float GEGNER = .35f, GEGNER_WEIT = 45, GEGNER_STAUB_WEIT = 90;
     /// Stollen graben: So viel zählt der Schlupf (höchstens so viel m/s dazu) und so viel je m/s² Schub am Boden. Schub bestimmt den Start, Schlupf die Kurve und den Gasstoß
     const float GRABEN = 2.6f, GRABEN_BIS = 3, GRABEN_SCHUB = .35f;
+    /// Nach einem Treffer (Fahrwerk.kick) greift das Hinterrad voll zu: so viel m/s mehr gräbt es · dasselbe am Kurvenausgang, wenn das Motorrad sich unter Gas aufrichtet
+    const float GRABEN_KICK = 3.2f, GRABEN_AUSGANG = 2.6f;
+    /// Die Räder schieben im Anlieger Erde über die Kante: Brocken je Sekunde bei vollem Druck
+    const float KANTE = 26;
     /// Größe einer Staubwolke beim Entstehen und Lebensdauer (Sekunden). Sie wächst danach auf etwa das Dreifache
     const float WOLKE_AB = 1.1f, WOLKE_BIS = 1.9f, STEHT_AB = 2.6f, STEHT_BIS = 4.6f;
     const float HINTEN = .74f, WEIT = 11, HOCH = 3.2f; // Achse vor und hinter der Mitte, halbe Kantenlänge des Kastens mit Schwebstaub
@@ -39,6 +43,8 @@ public class Dreck : MonoBehaviour
     /// ego = Sicht aus dem Helm. visier 0 … 1 = wie stark Dreck auf der Brille zu sehen ist, 0 = aus
     [System.NonSerialized] public bool ego;
     public float visier = .6f, menge = 1;
+    /// 0 … 1: So fest drückt sich das Motorrad gerade in den Anlieger
+    [System.NonSerialized] public float walken;
     /// 0 … 1: So viel Dreck eines Gegners trifft den Spieler gerade (für Klang und Vibration)
     public float Hagel { get; private set; }
     /// Zählt jede abgerissene Folie, damit man sie hören kann
@@ -57,7 +63,7 @@ public class Dreck : MonoBehaviour
     Motorrad rad;
     readonly Spur meine = new();
     readonly Vector3 wind = new(.35f, 0, .22f);
-    float restDunst, hagelZiel;
+    float restDunst, hagelZiel, inKurve, restKante;
     int gezeigt = -1;
     bool steht;
 
@@ -74,16 +80,16 @@ public class Dreck : MonoBehaviour
     {
         if (!b.radH.boden) return 0;
         float s = Mathf.Max(0, Schlupf(b));
-        return Mathf.Min(s * GRABEN, s + GRABEN_BIS) + GRABEN_SCHUB * Mathf.Max(0, b.schubJetzt) * Mathf.Clamp01(b.gas * 2);
+        return Mathf.Min(s * GRABEN, s + GRABEN_BIS) + (GRABEN_SCHUB * Mathf.Max(0, b.schubJetzt) + GRABEN_KICK * b.kick) * Mathf.Clamp01(b.gas * 2);
     }
     /// Seitlich schrubbt das Heck so schnell über den Boden (m/s): vom Rutschen und schon vorher von der Seitenkraft in der Kurve
     static float Quer(Fahrwerk b) => Mathf.Abs(b.tempo * Mathf.Sin(b.schlupf)) + .11f * Mathf.Min(20, Mathf.Abs(b.quer));
 
     /// Erde vom Hinterrad: am eigenen Motorrad voll, bei Gegnern weniger. Gibt zurück, wie stark es gerade wirft (m/s Reibung mal lose Erde)
-    float Hinterrad(Spur s, Fahrwerk f, Vector3 ort, float yaw, float kipp, float viel, float dt)
+    float Hinterrad(Spur s, Fahrwerk f, Vector3 ort, float yaw, float kipp, float viel, float dt, float dazu = 0)
     {
         var T = f.T;
-        float v = Mathf.Abs(f.tempo), ueber = Ueberdreht(f), quer = Quer(f), blockiert = Mathf.Max(0, -Schlupf(f));
+        float v = Mathf.Abs(f.tempo), ueber = Ueberdreht(f) + dazu, quer = Quer(f), blockiert = Mathf.Max(0, -Schlupf(f));
         float felge = Mathf.Max(0, v + ueber - blockiert), reibt = Mathf.Sqrt((ueber - blockiert) * (ueber - blockiert) + quer * quer);
         float lose = Untergrund(T, ort.x, ort.z), locker = f.relief != null ? Mathf.Max(.35f, f.relief.Locker(ort.x, ort.z)) : .6f;
         float stueck = Erdwurf.Klumpen(reibt, locker) * (.75f + v * .035f) * lose * viel * VIEL * menge; // schnell unterwegs reißt jeder Stollen auf mehr Weg Erde los
@@ -231,7 +237,8 @@ public class Dreck : MonoBehaviour
         else if (b.boden)
         {
             Fahne(meine, b, hinten, b.yaw, Aufruhr(b), staubig, 1, dt);
-            Hinterrad(meine, b, hinten, b.yaw, b.kipp, 1, dt);
+            Hinterrad(meine, b, hinten, b.yaw, b.kipp, 1, dt, GRABEN_AUSGANG * Ausgang(dt));
+            Kante(vorn, hinten, dt);
             Vorderrad(meine, b, vorn, b.yaw, dt);
             Spritzwasser(meine, b, vorn, hinten, b.yaw, 1, dt);
         }
@@ -243,6 +250,30 @@ public class Dreck : MonoBehaviour
         hagelZiel = 0;
         Brille(dt);
         Zeichne(dt);
+    }
+    /// 0 … 1: Das Motorrad lag gerade noch in der Kurve und richtet sich unter Gas wieder auf
+    float Ausgang(float dt)
+    {
+        float q = Mathf.Min(1, Mathf.Abs(b.quer) / 14);
+        inKurve = Mathf.Max(q, inKurve - dt * 1.3f);
+        return Mathf.Clamp01((inKurve - q) * 2) * Mathf.Clamp01((b.gas - .4f) * 2.5f);
+    }
+    /// Im Anlieger spritzt die Kante: Beide Räder drücken Erde nach außen und oben über den Wall
+    void Kante(Vector3 vorn, Vector3 hinten, float dt)
+    {
+        if (walken < .25f) { restKante = 0; return; }
+        float v = Mathf.Abs(b.tempo), lose = Untergrund(b.T, hinten.x, hinten.z) * menge, seite = b.kipp < 0 ? -1 : 1; // kipp − = rechts, also fliegt es nach links
+        var rechts = Rechts(b.yaw);
+        for (restKante += KANTE * walken * lose * Mathf.Min(1.5f, v / 10) * dt; restKante >= 1; restKante--)
+        {
+            bool hinterrad = wurf.Zufall() < .65f;
+            var o = (hinterrad ? Vector3.Lerp(meine.hinten, hinten, wurf.Zufall()) : Vector3.Lerp(meine.vorn, vorn, wurf.Zufall())) + rechts * (seite * .08f) + Vector3.up * .05f;
+            var u = new Vector3(b.vx, 0, b.vz) * wurf.Zufall(.3f, .75f) + rechts * (seite * wurf.Zufall(1.2f, 2.2f + .16f * v)) + Vector3.up * wurf.Zufall(1.1f, 2 + .12f * v);
+            wurf.Wirf(o, u, wurf.Klumpengroesse(grob * .7f));
+            for (int i = 0; i < 2; i++) wurf.Wirf(o, u * wurf.Zufall(.6f, 1.2f), wurf.Kruemelgroesse());
+            Schwarm(o, u * .85f, wurf.Zufall(.45f, .85f), wurf.Zufall(.4f, .75f));
+            if (wurf.Zufall() < .4f) Fein(o, u * .7f, wurf.Zufall(.22f, .38f), wurf.Zufall(.4f, .7f), .55f + .35f * walken);
+        }
     }
     static void Stelle(Strecke T, Vector3 mitte, float yaw, out Vector3 hinten, out Vector3 vorn)
     {
@@ -326,13 +357,14 @@ public class Dreck : MonoBehaviour
 
     // ---------- Landung und Sturz ----------
     /// Landung: Ring aus Staub nach außen, dazu drücken beide Räder die Erde in einem V zur Seite. Aufprall in m/s, ab 1,5 sichtbar, ab 13 voll
-    public void Aufprall(float staerke)
+    /// Güte 1 = genau in den Hang: Die Reifen drücken die Erde kräftig und sauber nach links und rechts weg · 0 = es staubt wild rundherum
+    public void Aufprall(float staerke, float guete = .5f)
     {
         if (b == null || !staub || wurf == null) return;
         float k = Mathf.Clamp01((staerke - 1.5f) / 11.5f), lose = Untergrund(b.T, b.x, b.z) * menge;
         if (k <= 0) return;
-        Stoss((int)((3 + 11 * k) * Staubig(b, b.x, b.z)), 1.8f + 4.4f * k, .4f + .55f * k);
-        Spritzen((int)((5 + 34 * k) * lose), k);
+        Stoss((int)((3 + 11 * k) * (1.25f - .5f * guete) * Staubig(b, b.x, b.z)), 1.8f + 4.4f * k, .4f + .55f * k);
+        Spritzen((int)((16 + 40 * k) * (.8f + .5f * guete) * lose), Mathf.Clamp01(.12f + k + .25f * guete));
         if (ego && k > .45f) Fleckig(1 + (int)(k * 2));
     }
     public void Sturz()
@@ -365,8 +397,8 @@ public class Dreck : MonoBehaviour
             var v = new Vector3(b.vx, 0, b.vz) * wurf.Zufall(.35f, .85f) + rechts * (seite * wurf.Zufall(.6f, 1.6f + 3.2f * k)) + Vector3.up * wurf.Zufall(.6f, 1.4f + 3.4f * k);
             wurf.Wirf(o, v, wurf.Klumpengroesse(grob));
             for (int j = 0; j < 3; j++) wurf.Wirf(o, v * wurf.Zufall(.5f, 1.3f) + Vector3.up * wurf.Zufall(0, 1), wurf.Kruemelgroesse());
-            if (i % 2 == 0) Schwarm(o + Vector3.up * .06f, v * .8f, wurf.Zufall(.5f, .9f), wurf.Zufall(.4f, .8f));
-            if (i % 3 == 0) Fein(o + Vector3.up * .06f, v * .75f, wurf.Zufall(.24f, .42f), wurf.Zufall(.4f, .75f), .4f + .5f * k); // auch auf nassem Boden, wo kein Staub steht
+            Schwarm(o + Vector3.up * .06f, v * wurf.Zufall(.6f, 1), wurf.Zufall(.5f, 1), wurf.Zufall(.4f, .8f));
+            if (i % 2 == 0) Fein(o + Vector3.up * .06f, v * .75f, wurf.Zufall(.26f, .46f), wurf.Zufall(.4f, .75f), .55f + .4f * k); // auch auf nassem Boden, wo kein Staub steht
         }
     }
 

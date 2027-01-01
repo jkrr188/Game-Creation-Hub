@@ -29,12 +29,14 @@ namespace Basis.Ton
         // ---- Boden und Umgebung, alles 0 = klingt wie ohne ----
         /// <summary>Nässe des Bodens, wie schnell die Federung arbeitet, wie rau der Boden ist, Dreck vom Vordermann: alles 0…1.</summary>
         public volatile float Nass, Federn, Rau, Hagel;
+        /// <summary>Schwung nach einem gelungenen Moment, 0…1: Der Motor schiebt hörbar. Walken: Der Anlieger drückt dagegen, 0…1.</summary>
+        public volatile float Kick, Walken;
         /// <summary>0 = freies Feld, 1 = mitten im Wald: Die Stämme werfen den Klang dicht und dunkel zurück.</summary>
         public volatile float Wald;
 
         readonly ElektroKlang strom; // statt des Verbrenners, sonst null
         readonly MotorKlang motor; readonly FahrKlang fahrt; readonly float rate, dt, kLaut, kInnen, kHelm, kEcho, kDuck; readonly float[] teil = new float[Takt], echo; readonly int maske, e1, e2, e3, e4;
-        int stelle, i0 = Takt; float n = Leer, gasTraeg, gasVorher, uebermut, whipUhr, halten = 1, gelandet = 1, leise, innen, helmL, helmR, bauch1, bauch2, echoTief, duck, ruhe, wumms; bool schaltete, whipDa; uint wuerfel = 90001; float flatter, ketteZuck, wald, oben0, schub; readonly Nachhall hall;
+        int stelle, i0 = Takt; float n = Leer, gasTraeg, gasVorher, uebermut, whipUhr, halten = 1, gelandet = 1, leise, innen, helmL, helmR, bauch1, bauch2, echoTief, duck, ruhe, wumms; bool schaltete, whipDa; uint wuerfel = 90001; float flatter, ketteZuck, wald, oben0, schub, kick, walken, stille, satz, lueckeZeit = 1; bool warBoden = true; volatile float lueckeWunsch; readonly Nachhall hall;
         readonly AtemKlang atem; readonly bool zwei; volatile bool startet; float startZeit = -1, startPhase, startTief;
 
         /// <summary>Drehzahl der Kurbelwelle, die gerade zu hören ist (1/min).</summary>
@@ -47,12 +49,18 @@ namespace Basis.Ton
             if (elektro) strom = new ElektroKlang(abtastrate, saat);
             motor = new MotorKlang(abtastrate, hubraum, saat, zweitakt); fahrt = new FahrKlang(abtastrate, saat + 1); rate = abtastrate; dt = Takt / rate;
             float K(float sek) => 1f - (float)Math.Exp(-1.0 / (sek * rate));
-            kLaut = K(.025f); kInnen = K(.06f); kHelm = K(1 / (6.2832f * 1500)); kEcho = K(1 / (6.2832f * 1300)); kDuck = K(.12f);
+            kLaut = K(.025f); kInnen = K(.06f); kHelm = K(1 / (6.2832f * 1500)); kEcho = K(1 / (6.2832f * 1300)); kDuck = K(.12f); motor.Schaerfe = 1f; fahrt.Fahrtwind = elektro ? .6f : 1f;
             int g = 1024; while (g < rate * .5f) g *= 2; echo = new float[g]; maske = g - 1; e1 = (int)(.127f * rate); e2 = (int)(.171f * rate); e3 = (int)(.293f * rate); e4 = (int)(.367f * rate); hall = new Nachhall(rate); atem = new AtemKlang(rate, saat + 2); zwei = zweitakt;
         }
 
         /// <param name="staerke">Aufprall-Geschwindigkeit in m/s; 4 = weich, 14 = hart</param>
         public void Aufprall(float staerke) { fahrt.Aufprall(staerke); atem.Aufprall(staerke); }
+        /// <param name="guete">1 = genau in den Hang, satt und trocken · 0 = hart und metallisch</param>
+        public void Aufprall(float staerke, float guete) { fahrt.Aufprall(staerke, guete); atem.Aufprall(staerke * (1.1f - .4f * Anteil(guete))); }
+        /// <summary>Genau an der Kante los, Güte 0…1: Federung atmet aus.</summary>
+        public void Abdruck(float guete) { fahrt.Abdruck(guete); lueckeWunsch = .5f + .5f * Anteil(guete); }
+        /// <summary>Luftzug, −1 = links, 1 = rechts.</summary>
+        public void Vorbei(float seite, float guete) => fahrt.Vorbei(seite, guete);
         /// <summary>Motor aus und neu anlassen: Viertakter mit Anlasser, Zweitakter mit einem Tritt, Elektro schaltet nur ein. Dauert <see cref="AnlassZeit"/>.</summary>
         public void Anlassen() => startet = true;
         public float AnlassZeit => strom != null ? .30f : zwei ? .40f : .55f;
@@ -71,45 +79,50 @@ namespace Basis.Ton
             gasTraeg += (gas - gasTraeg) * dt / .06f; float hand = Anteil(gas + (gas - gasTraeg) * (boden ? 1.5f : 3f));
             if (boden && Math.Abs(Tempo) < 1f && soll > .3f) hand = Math.Max(hand, Anteil((soll - .2f) / .6f));     // am Startgatter: Drehzahl ohne Gang
 
+            kick += (Anteil(Kick) - kick) * dt / .03f; walken += (Anteil(Walken) - walken) * dt / .05f;
             if (boden) { whipDa = false; whipUhr = 0; uebermut = 0; gelandet += dt; }
             else
             {
+                // Der Reifen löst sich: Das freie Rad jault kurz hoch, dann macht der Fahrer zu, und oben hört man nur noch Wind und Kette
+                if (warBoden) uebermut = hand > .4f ? FREI : 0f;
                 gelandet = 0; float whip = Anteil(Math.Abs(Whip));
                 if (whip > .28f && !whipDa) { whipDa = true; whipUhr = .46f; } else if (whip < .1f) whipDa = false;
-                if (hand > .5f && gasVorher <= .5f) uebermut = 1.1f;                                               // frischer Gasstoß darf bis in den Begrenzer
+                if (hand > .5f && gasVorher <= .5f) uebermut = .8f;                                               // frischer Gasstoß darf bis in den Begrenzer
                 if (whipUhr > 0) { whipUhr -= dt; hand = whipUhr > .36f ? 0 : 1; if (whipUhr < .36f) uebermut = .3f; } // zu, dann BRAP
                 uebermut -= dt;
             }
+            warBoden = boden;
             // Lastwechsel: Beim Aufreißen und Zudrehen strafft sich die Kette mit einem Schlag
             ketteZuck = Math.Max(ketteZuck - ketteZuck * dt / .09f, boden ? Math.Min(1f, Math.Abs(hand - gasVorher) * 2.5f) : 0f);
             gasVorher = hand;
             // Auf rauem Boden hüpft das Hinterrad: Für Augenblicke fehlt der Widerstand, und die Drehzahl zuckt nach oben
             float rau = Anteil(Rau); wuerfel ^= wuerfel << 13; wuerfel ^= wuerfel >> 17; wuerfel ^= wuerfel << 5;
             flatter += ((wuerfel / 4294967296f) * rau * hand - flatter) * dt / .03f; if (boden) soll = Math.Min(1f, soll + .22f * flatter);
-            // Bleibt das Gas in einem langen Sprung einfach stehen, nimmt der Fahrer etwas zurück: Der Motor tritt zurück und man hört den Fahrtwind
-            halten += ((!boden && uebermut <= 0 ? .42f : 1f) - halten) * dt / (boden ? .03f : .16f); hand *= halten;
+            // Bleibt das Gas in der Luft einfach stehen (Tastatur), macht der Fahrer trotzdem zu. Erst die Stille gibt der Landung ihre Wucht
+            // Gelandet: erst der Schlag allein, einen Wimpernschlag später reißt der Fahrer das Gas wieder auf
+            if (!boden) griff = stille > .5f ? GRIFF : 0f; else if (griff > 0) griff -= dt;
+            bool still = boden ? griff > 0 : uebermut <= 0; halten += ((still ? 0f : 1f) - halten) * dt / (boden && !still ? .03f : .07f); stille += ((still ? 1f : 0f) - stille) * dt / (still ? .13f : .03f); hand *= halten;
 
             // Am Anschlag (Kupplung gezogen, Hinterrad dreht durch, letzter Gang ausgedreht): Der Begrenzer hackt
             oben0 = boden && soll > .985f && hand > .7f ? oben0 + dt : 0;
-            if (boden) { float z = oben0 > .12f && strom == null ? 1.03f : Math.Min(1f, soll + .10f * Anteil(Schlupf) * hand); n += (z - n) * Math.Min(1f, dt / (gelandet < .25f ? .055f : .018f)); }
+            if (boden) { float z = oben0 > .12f && strom == null ? 1.03f : Math.Min(1f, soll + .10f * Anteil(Schlupf) * hand); n += (z * (1f - .05f * walken) - n) * Math.Min(1f, dt / (gelandet < .25f ? .045f : .018f)); }
             else
             {
-                // Gehaltenes Gas pendelt sich unter dem Begrenzer ein, sonst würde jeder lange Sprung durchstottern
-                float oben = uebermut > 0 ? 1.04f : .90f;
-                if (n < oben) n = Math.Min(oben, n + hand / halten * hand / halten * (1.25f - n) * dt / .13f); else n += (oben - n) * dt / .30f;
-                n -= (1f - hand / halten) * (n - Leer) * dt / .42f;
+                float oben = gelandet <= 0 && uebermut > FREI ? 1.04f : 1f;                      // nur ein frischer Gasstoß darf in den Begrenzer hacken
+                if (n < oben) n = Math.Min(oben, n + hand * hand * (1.25f - n) * dt / .13f); else n += (oben - n) * dt / .30f;
+                n -= (1f - hand) * (n - Leer) * dt / .30f;
             }
             ruhe += (Anteil(1f - (n - Leer) * 5f) * (1f - hand) - ruhe) * dt / .08f;        // Standgas etwas anheben, sonst geht das Blubbern unter
-            bool wechsel = Schaltet; if (wechsel && !schaltete && boden) motor.Schalten(); schaltete = wechsel;
+            bool wechsel = Schaltet; if (wechsel && !schaltete && boden) motor.Schalten(); if (!wechsel && schaltete && boden && strom == null) { satz = 1; fahrt.Ruck(.35f + .65f * hand); } satz -= satz * dt / .10f; schaltete = wechsel;
             Kurbel = motor.Leerlauf + (n - Leer) / (1f - Leer) * (motor.Begrenzer * .985f - motor.Leerlauf);
             if (strom != null) { Kurbel = (n - Leer) / (1f - Leer) * ElektroKlang.Hoechst; strom.Setze(Kurbel, hand); ruhe = 0; }
             else motor.Auspuff = Auspuff;
-            if (strom == null) motor.Setze(Kurbel, hand, boden ? hand : hand * (uebermut > 0 ? .95f : .35f));
+            if (strom == null) motor.Setze(Kurbel, hand, boden ? hand : hand * .95f);
             // Motorbremse: Gas zu bei hoher Drehzahl, der Motor grollt und knallt gegen das Rad. In der Luft halb so stark
-            schub += (Anteil((n - .30f) * 2.4f) * (1f - hand) * (boden ? 1f : .5f) - schub) * dt / .10f;
+            schub += (Anteil((n - .30f) * 2.4f) * (1f - hand) * (boden ? 1f : .25f) - schub) * dt / .10f;
             wumms += ((!boden && uebermut > 0 ? hand : 0f) - wumms) * dt / .02f;             // der Gasstoß in der Luft soll knallen
-            fahrt.Tempo = Tempo; fahrt.Schlupf = Schlupf; fahrt.Boden = boden; fahrt.Nass = Nass; fahrt.Federn = Federn; fahrt.Hagel = Hagel;
-            fahrt.Kette = boden && Math.Abs(Tempo) > 1f ? Math.Min(1f, ketteZuck * .8f + rau * (1f - .6f * hand)) : 0f;
+            fahrt.Tempo = Tempo; fahrt.Schlupf = Schlupf; fahrt.Boden = boden; fahrt.Nass = Nass; fahrt.Federn = Federn; fahrt.Hagel = Hagel; fahrt.Innen = Innen; fahrt.Walken = boden ? walken : 0f;
+            fahrt.Kette = boden && Math.Abs(Tempo) > 1f ? Math.Min(1f, ketteZuck * .8f + rau * (1f - .6f * hand)) : boden ? 0f : .16f * stille;  // in der Luft läuft die Kette lose mit
         }
 
         /// <summary>Addiert den Klang auf den Puffer (verschränkte Kanäle). Mehr als zwei Kanäle bekommen links/rechts im Wechsel.</summary>
@@ -130,7 +143,9 @@ namespace Basis.Ton
             float m = teil[i0++], f = fahrt.Naechster(), seite = fahrt.Seite;
 
             // Eine harte Landung drückt den Motor kurz weg, dadurch wirkt sie schwerer, ohne lauter zu sein
-            float schlag = Math.Abs(f); duck += (schlag - duck) * (schlag > duck ? kDuck * 40f : kDuck); m *= (.92f + .45f * ruhe + .32f * wumms + 1.05f * schub) * (1f - .45f * Anteil((duck - .25f) * 1.6f));
+            float schlag = Math.Abs(f); duck += (schlag - duck) * (schlag > duck ? kDuck * 40f : kDuck); if (lueckeWunsch > 0) { lueckeZeit = 0; luecke = lueckeWunsch; lueckeWunsch = 0; }
+            lueckeZeit += 1f / rate; if (lueckeZeit < .2f) m *= 1f - .6f * luecke * (float)Math.Sin(3.1416f * lueckeZeit / .2f); // für das Ausatmen der Federung tritt der Motor kurz zurück
+            m *= (.86f + .45f * ruhe * (1f - stille) + .32f * wumms + 1.05f * schub + .24f * satz + .22f * kick + .16f * walken) * (1f - LUFT_LEISE * stille) * (1f - .45f * Anteil((duck - .25f) * 1.6f));
 
             if (startZeit >= 0)
             {
@@ -153,6 +168,11 @@ namespace Basis.Ton
             if (leise > 1f) { l = Deckel(l); r = Deckel(r); }                              // Regler über 100 %: lauter, aber nie übersteuert
         }
 
+        /// So lange (s) jault das freie Rad nach dem Absprung · so weit tritt der Motor danach in der Luft zurück
+        const float FREI = .20f, LUFT_LEISE = .62f;
+        /// Nach einer Landung bleibt das Gas noch so lange zu (s)
+        const float GRIFF = .09f;
+        float luecke, griff;
         const float ATEM = .45f;            // so laut ist der Atem gegen den Motor
         float Anlasser(float t)
         {
