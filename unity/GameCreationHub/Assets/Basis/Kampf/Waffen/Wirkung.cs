@@ -11,6 +11,8 @@ namespace Kampf
         // Reihenfolge der Löcher wie in Grund: Putz, Ziegel, Asphalt, Metall, Holz, Glas, Erde (keins), Mensch (Blut)
         public Material[] loch;
         public Material brand;
+        /// Blutlache am Boden; fehlt sie in einer alten Vorlage, tut es der Spritzer aus „loch“
+        public Material lache;
         public ParticleSystem staub,
             qualm,
             glut,
@@ -25,12 +27,26 @@ namespace Kampf
             HUELSEN = 36,
             BLITZE = 8,
             LICHTER = 5,
-            BRAENDE = 6;
+            BRAENDE = 6,
+            LACHEN = 16;
 
         struct Loch
         {
             public DecalProjector d;
             public Transform t;
+        }
+
+        struct Lache1
+        {
+            public DecalProjector d;
+            public Transform unter;
+            public Vector3 vorher;
+            public float gross,
+                zeit,
+                lang;
+            /// sucht = wartet, bis der Körper liegt; an = wächst noch
+            public bool sucht,
+                an;
         }
 
         struct Spur1
@@ -75,6 +91,7 @@ namespace Kampf
 
         readonly Loch[] loecher = new Loch[LOECHER],
             braende = new Loch[BRAENDE];
+        readonly Lache1[] lachen = new Lache1[LACHEN];
         readonly Spur1[] spuren = new Spur1[SPUREN];
         readonly Huelse1[] huelsen = new Huelse1[HUELSEN];
         readonly Blitz1[] blitze = new Blitz1[BLITZE];
@@ -84,7 +101,8 @@ namespace Kampf
             huelseNr,
             blitzNr,
             lichtNr,
-            brandNr;
+            brandNr,
+            lacheNr;
         Transform auge;
         static readonly string[] KLANG = { "ein:putz", "ein:ziegel", "ein:asphalt", "ein:metall", "ein:holz", "ein:glas", "ein:erde", "ein:mensch" };
 
@@ -118,6 +136,8 @@ namespace Kampf
                 loecher[i] = NeuesLoch(loch[0]);
             for (int i = 0; i < BRAENDE; i++)
                 braende[i] = NeuesLoch(brand);
+            for (int i = 0; i < LACHEN; i++)
+                lachen[i].d = NeuesLoch(lache ? lache : loch[(int)Grund.Mensch]).d;
             for (int i = 0; i < SPUREN; i++)
                 spuren[i].t = Kopie(spur);
             for (int i = 0; i < HUELSEN; i++)
@@ -524,13 +544,71 @@ namespace Kampf
         }
 
         /// Blutlache, die unter einem Liegenden langsam wächst (Meter Durchmesser)
-        public void Lache(Transform unter, float gross) { }
+        public void Lache(Transform unter, float gross)
+        {
+            if (!spur || !unter || gross <= 0)
+                return;
+            ref var l = ref lachen[lacheNr = (lacheNr + 1) % LACHEN]; // die älteste verschwindet
+            l.d.enabled = false;
+            l.unter = unter;
+            l.vorher = unter.position;
+            l.gross = gross;
+            l.zeit = 0;
+            l.lang = Z(.78f, .95f);
+            l.sucht = true;
+            l.an = false;
+        }
+
+        const float LACHE_DAUER = 12;
+
+        void Lachen(float dt)
+        {
+            for (int i = 0; i < LACHEN; i++)
+            {
+                ref var l = ref lachen[i];
+                if (!l.sucht && !l.an)
+                    continue;
+                l.zeit += dt;
+                if (l.sucht)
+                {
+                    if (!l.unter || l.zeit > 8)
+                    {
+                        l.sucht = false;
+                        continue;
+                    }
+                    // erst fallen lassen: frühestens nach einer Sekunde, sobald die Brust fast steht, spätestens nach vier
+                    var p = l.unter.position;
+                    bool ruhig = (p - l.vorher).sqrMagnitude < .12f * .12f * dt * dt;
+                    l.vorher = p;
+                    if (l.zeit < 1 || !ruhig && l.zeit < 4)
+                        continue;
+                    if (!Physics.Raycast(p + Vector3.up * .25f, Vector3.down, out var b, 1.6f, Ebene.WELT, QueryTriggerInteraction.Ignore))
+                        continue; // liegt noch auf etwas oder fällt: weiter suchen
+                    var t = l.d.transform;
+                    // flache Kiste: trifft den Boden und höchstens den Stoff, der darin liegt, nicht den ganzen Körper
+                    t.SetPositionAndRotation(b.point + b.normal * .05f, Quaternion.LookRotation(-b.normal, Random.onUnitSphere));
+                    l.d.pivot = new Vector3(0, 0, .09f);
+                    l.sucht = false;
+                    l.an = true;
+                    l.zeit = 0;
+                }
+                float x = Mathf.Clamp01(l.zeit / LACHE_DAUER);
+                // erst quillt es, dann kriecht es nur noch; eine Seite läuft später nach, darum sieht es nicht wie Aufblasen aus
+                float breit = 1 - Mathf.Pow(1 - x, 2.8f),
+                    lang = 1 - Mathf.Pow(1 - x, 1.9f);
+                l.d.size = new Vector3(l.gross * Mathf.Lerp(.10f, 1, breit), l.gross * l.lang * Mathf.Lerp(.08f, 1, lang), .18f);
+                l.d.fadeFactor = Mathf.Clamp01(l.zeit / 1.2f);
+                l.d.enabled = true;
+                l.an = x < 1;
+            }
+        }
 
         void LateUpdate()
         {
             float dt = Time.deltaTime;
             if (dt <= 0)
                 return;
+            Lachen(dt);
             for (int i = 0; i < SPUREN; i++)
             {
                 ref var s = ref spuren[i];

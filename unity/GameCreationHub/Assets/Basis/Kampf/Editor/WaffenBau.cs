@@ -698,6 +698,8 @@ public static class WaffenBau
         var leer = D("asphalt", .1f);
         w.loch = new[] { D("putz", .08f), D("ziegel", .08f), leer, D("metall", .55f), D("holz", .15f), D("glas", .3f), leer, D("blut", .62f, .92f) };
         w.brand = Stoffe.Decal("loch_brand", Bild("brand.png", klemmen: true), null, Color.white, .05f, .95f);
+        // Blutlache unter einem Liegenden: dunkel und nass, spiegelt das Licht der Straße
+        w.lache = D("lache", .93f, .97f);
         Material S(string n, Color f, float dichte, float glut) =>
             Eigen(
                 "wolke_" + n,

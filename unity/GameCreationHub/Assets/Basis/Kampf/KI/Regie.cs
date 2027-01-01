@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -11,6 +12,9 @@ namespace Kampf
         const float DT = 1 / 60f;
         /// So lange liegen Gefallene, danach verschwinden sie außer Sicht des Spielers
         const float LIEGEN = 30;
+        /// Mit Menschen bleiben sie lange liegen, höchstens 24; dann gehen die ältesten zuerst
+        const float LIEGEN_MENSCHEN = 180;
+        const int MAX_LIEGENDE = 24;
 
         public Fuehrung Fuehrung { get; private set; }
         /// Rechenzeit der Gegner im letzten Bild (ms), für die Anzeige der Bildrate
@@ -21,6 +25,10 @@ namespace Kampf
         readonly System.Diagnostics.Stopwatch uhr = new();
         float rest;
         Schuss.Wurf echterWurf, huelle;
+
+        /// Nur mit Menschen: Einer hat die Waffe weggeworfen · einer, der aufgegeben hatte, ist davongekommen (wird gleich danach entfernt).
+        /// Am Ende der Szene sind beide leer
+        public static event Action<Polizist> HatAufgegeben, Entkommen;
 
         public static Regie Hol() => eins ? eins : new GameObject("Regie").AddComponent<Regie>();
 
@@ -50,6 +58,7 @@ namespace Kampf
             Lage.Laerm -= Fuehrung.Hoere;
             Lage.Kugel -= Fuehrung.KugelFlog;
             Kommandos.Leeren();
+            HatAufgegeben = Entkommen = null;
             if (Schuss.Granate == huelle) Schuss.Granate = echterWurf;
         }
 
@@ -78,6 +87,7 @@ namespace Kampf
                 Fuehrung.stufe = KampfDaten.Stufe;
                 Fuehrung.granatenErlaubt = Lage.stufe > 0;
             }
+            Fuehrung.aufgebenErlaubt = KampfDaten.Menschen != null;
             rest += Mathf.Min(Time.deltaTime, .1f);
             while (rest >= DT) { rest -= DT; Fuehrung.Schritt(DT); }
             float anteil = rest / DT;
@@ -89,16 +99,36 @@ namespace Kampf
 
         void Aufraeumen(Vector3 spieler)
         {
+            bool menschen = KampfDaten.Menschen != null;
+            int liegende = 0;
+            Polizist aeltester = null;
             for (int i = alle.Count - 1; i >= 0; i--)
             {
                 var p = alle[i];
-                if (p.Lebt) continue;
+                if (p.Lebt)
+                {
+                    if (!p.hirn.entkommen) continue;
+                    Lage.gegner.Remove(p);
+                    Entkommen?.Invoke(p);
+                    Destroy(p.gameObject);
+                    continue;
+                }
                 Lage.gegner.Remove(p); // erst jetzt: Während des Treffers darf noch jemand über die Liste laufen
-                if (Time.time - p.TotSeit < LIEGEN) continue;
-                var v = p.transform.position - spieler;
-                var k = Camera.main;
-                if (v.magnitude > 12 && (!k || Vector3.Dot(k.transform.forward, v) < 0)) Destroy(p.gameObject);
+                liegende++;
+                if (p.Ringt) continue;
+                bool alt = Time.time - p.TotSeit >= (menschen ? LIEGEN_MENSCHEN : LIEGEN);
+                if (!alt && !menschen) continue;
+                if (!AusserSicht(p, spieler)) continue;
+                if (alt) Destroy(p.gameObject);
+                else if (!aeltester || p.TotSeit < aeltester.TotSeit) aeltester = p;
             }
+            if (menschen && liegende > MAX_LIEGENDE && aeltester) Destroy(aeltester.gameObject); // einer je Bild
+        }
+        static bool AusserSicht(Polizist p, Vector3 spieler)
+        {
+            var v = p.transform.position - spieler;
+            var k = Camera.main;
+            return v.magnitude > 12 && (!k || Vector3.Dot(k.transform.forward, v) < 0);
         }
 
         // ---------- Granaten hören: Wer nah am Landeplatz steht, rennt weg ----------
@@ -143,6 +173,27 @@ namespace Kampf
         void IAusfuehrung.HoltAus(Hirn h, float sekunden) => wer[h].koerper.Wirf(sekunden);
         void IAusfuehrung.Wirf(Hirn h, Vector3 von, Vector3 tempo) => Schuss.Granate?.Invoke(von, tempo, 2.4f, Seite.Gegner);
         void IAusfuehrung.Lade(Hirn h, float sekunden) => wer[h].koerper.Lade(sekunden);
-        void IAusfuehrung.Rufe(Hirn h, string art, string text) { if (wer.TryGetValue(h, out var p)) Kommandos.Rufe(p, art, text, h.ort + Vector3.up * 1.6f); }
+        void IAusfuehrung.Rufe(Hirn h, string art, string text)
+        {
+            if (!wer.TryGetValue(h, out var p)) return;
+            if (art == "mann") text = Trauer() ?? text;
+            Kommandos.Rufe(p, art, text, h.ort + Vector3.up * 1.6f);
+        }
+        void IAusfuehrung.Ergib(Hirn h)
+        {
+            if (!wer.TryGetValue(h, out var p)) return;
+            p.Ergib();
+            // Nicht über Fuehrung.Rufe: Dort könnte der Rufabstand es verschlucken
+            Kommandos.Rufe(p, "ergibt", Einer(KampfDaten.Menschen?.aufgeben) ?? "Nicht schießen! Ich geb auf!", h.ort + Vector3.up * 1.6f);
+            HatAufgegeben?.Invoke(p);
+        }
+        /// Mit Menschen ruft man den Gefallenen beim Vornamen; null = üblicher Text
+        string Trauer()
+        {
+            var g = Fuehrung.gefallener;
+            if (KampfDaten.Menschen == null || g == null || !wer.TryGetValue(g, out var tot) || tot.person == null) return null;
+            return Einer(KampfDaten.Menschen.trauer)?.Replace("{name}", tot.person.vorname);
+        }
+        string Einer(string[] l) => l == null || l.Length == 0 ? null : l[Mathf.Min(l.Length - 1, (int)(Fuehrung.Z() * l.Length))];
     }
 }

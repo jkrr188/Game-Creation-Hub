@@ -41,6 +41,8 @@ namespace Kampf
         public event Action<string, float> Hinweis;
         public event Action<string> Meldung;
         public event Action<Ergebnis> Vorbei;
+        /// Kurz vor der Wertung: letzte Gelegenheit, den Zaehler zu ergänzen
+        public event Action VorSchluss;
         /// Ein neuer Zwischenstand liegt vor (wer etwas dazulegt, muss sich vor dem Sichern anmelden)
         public event Action<Merkpunkt> Gemerkt;
 
@@ -151,6 +153,7 @@ namespace Kampf
             Laeuft = false;
             marken.Clear();
             termine.Clear();
+            VorSchluss?.Invoke();
             var e = Ergebnis.Rechne(Werte, Zaehler, Kette.Zeit, geschafft, grund, Lage.stufe, KampfDaten.Stufe.punkte);
             e.hatCheckpoint = !geschafft && Merkpunkt != null;
             Vorbei?.Invoke(e);

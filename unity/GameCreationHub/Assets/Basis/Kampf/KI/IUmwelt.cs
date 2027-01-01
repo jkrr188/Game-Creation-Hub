@@ -26,6 +26,8 @@ namespace Kampf
         void Wirf(Hirn wer, Vector3 von, Vector3 tempo);
         void Lade(Hirn wer, float sekunden);
         void Rufe(Hirn wer, string art, string text);
+        /// Er gibt auf: Waffe fallen lassen, Hände hoch. Ob er schon kniet, sagt Hirn.hocke
+        void Ergib(Hirn wer);
     }
 
     /// So sehen Gegner den Spieler (ort = Füße)

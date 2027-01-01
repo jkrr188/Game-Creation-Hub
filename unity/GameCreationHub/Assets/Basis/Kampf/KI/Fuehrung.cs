@@ -10,6 +10,8 @@ namespace Kampf
         public readonly List<Hirn> alle = new();
         /// im Gefecht
         public readonly List<Hirn> kaempfer = new();
+        /// So viele gehörten je dazu, auch Gefallene
+        public int groesse;
         public float gerechnet = -9, gegruendet, granateAb, gesehen = -99;
         /// Wo der Spieler zuletzt war und wohin er lief
         public Vector3 letzterOrt, letztesTempo;
@@ -49,7 +51,8 @@ namespace Kampf
         readonly Rolle[] rollenNeu = new Rolle[64];
         bool sitzDa;
         int wege, suchen, truppZeiger, autoNr, nummer, gefahrNr;
-        float granateAb, rufAb;
+        float granateAb, rufAb, gefechtAb, kampfZuletzt = -99, aufgebenAb;
+        Hirn geplant;
         readonly Dictionary<string, float> rufArtAb = new();
         Trupp auto;
         uint saat;
@@ -74,13 +77,14 @@ namespace Kampf
                 t = auto;
             }
             t.alle.Add(h);
+            t.groesse++;
             h.trupp = t;
             alle.Add(h);
             if (a.alarm || a.jagt) h.Alarmiere(spieler.ort, .2f + Z() * .5f);
             return h;
         }
 
-        public void Entferne(Hirn h) { h.Loslassen(); alle.Remove(h); h.trupp.alle.Remove(h); h.trupp.kaempfer.Remove(h); }
+        public void Entferne(Hirn h) { h.Loslassen(); alle.Remove(h); h.trupp.alle.Remove(h); h.trupp.kaempfer.Remove(h); if (geplant == h) geplant = null; }
 
         /// Genau einmal je 1/60 s
         public void Schritt(float dt)
@@ -94,6 +98,8 @@ namespace Kampf
                 if (h.zieltBis > zeit) gezielte++;
                 if (h.ImGefecht) kaempfende++;
             }
+            // Ein Gefecht beginnt mit dem Kontakt und endet nach 20 s Ruhe
+            if (kaempfende > 0) { if (zeit - kampfZuletzt > RUHE) gefechtAb = zeit; kampfZuletzt = zeit; }
             // Wo der Spieler sich festgesetzt hat: Der Anker wandert erst nach 2,5 m mit
             if (!sitzDa || Taktik.Flach(spieler.ort, sitz) > 2.5f) { sitzDa = true; sitz = spieler.ort; sekInDeckung = 0; }
             else if (kaempfende > 0 && spieler.lebt) sekInDeckung += dt;
@@ -148,6 +154,30 @@ namespace Kampf
         public void GibZielrecht(Hirn h) { if (h.zieltBis > zeit) { h.zieltBis = zeit; h.zieltAb = zeit + 1.2f; gezielte--; } }
         public bool DarfPlanen() { if (wege >= MAX_WEGE) return false; wege++; return true; }
         public bool DarfSuchen() { if (suchen >= MAX_SUCHEN) return false; suchen++; return true; }
+
+        // ---------- Aufgeben ----------
+        /// So lange kämpft jeder erst einmal · nie zwei kurz hintereinander · nie mehr Kniende zugleich
+        const float ERST_KAEMPFEN = 15, ABSTAND = 6, RUHE = 20;
+        const int MAX_ERGEBENE = 3;
+        public bool DarfAufgeben(Hirn h)
+        {
+            if (geplant != null && geplant != h && geplant.lebt) return false;
+            if (zeit < aufgebenAb || zeit - kampfZuletzt > RUHE || zeit - gefechtAb < ERST_KAEMPFEN) return false;
+            int n = 0;
+            foreach (var q in alle) if (q.Ergeben) n++;
+            return n < MAX_ERGEBENE;
+        }
+        /// Einer ist kurz davor; solange lässt kein anderer die Waffe fallen. null = doch nicht
+        public void PlantAufgeben(Hirn h) => geplant = h;
+        public void HatAufgegeben(Hirn h)
+        {
+            geplant = null;
+            GibZielrecht(h);
+            h.trupp.kaempfer.Remove(h);
+            aufgebenAb = zeit + ABSTAND;
+            rufAb = zeit + 1.7f; // ihn soll man hören
+            hand.Ergib(h);
+        }
 
         // ---------- Granaten ----------
         public bool GranateGesperrt(Hirn h) => !granatenErlaubt || zeit < h.trupp.granateAb || zeit < granateAb;
@@ -215,19 +245,23 @@ namespace Kampf
             }
             return false;
         }
-        /// Einer ist gefallen: Alle in Hörweite wissen Bescheid
+        /// Einer ist gefallen: Alle in Hörweite wissen Bescheid, und manchem reicht es. Wer schon aufgegeben hatte, stirbt still
         public void Gefallen(Hirn tot)
         {
             GibZielrecht(tot);
+            if (tot.hatAufgegeben) return;
+            gefallener = tot;
             Hirn zeuge = null;
             foreach (var h in alle)
             {
-                if (h == tot || !h.lebt) continue;
+                if (h == tot || !h.lebt || h.Ergeben) continue;
                 float d = Vector3.Distance(h.ort, tot.ort);
                 if (d < 20) h.Alarmiere(spieler.ort, -1);
                 if (d < 25) zeuge ??= h;
             }
             if (zeuge != null) Rufe(zeuge, "mann");
+            if (!aufgebenErlaubt) return;
+            foreach (var h in alle) if (h != tot && h.lebt && Vector3.Distance(h.ort, tot.ort) < 25) h.Erwaege(false);
         }
 
         // ---------- Rufe ----------

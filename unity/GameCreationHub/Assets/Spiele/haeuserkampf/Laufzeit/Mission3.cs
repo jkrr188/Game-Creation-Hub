@@ -26,7 +26,7 @@ public class Mission3 : Mission
         }
         Plaetze.Posten(M, "wache0", orte[0], Mathf.Min(M.Staerke(5), 6), 8, i => i == 2 ? "schuetze" : i == 3 ? "sturm" : "soldat");
         Plaetze.Posten(M, "wache1", orte[1], Mathf.Min(M.Staerke(5), 6), 8, i => i == 0 ? "schwer" : i == 2 ? "schild" : i == 3 ? "sturm" : "soldat");
-        M.Nach(1.5f, () => M.Funk("Mara", "Vier Minuten, zwei Zünder. Schalt erst die Wachen aus, dann ruhige Hände."));
+        M.Nach(1.5f, () => M.Funk("Mara", "Vier Minuten, zwei Zünder. Erst die Wachen, dann ruhige Hände. Ob die wissen, was da tickt?"));
         M.Nach(9, () => M.Tipp("Treffer bricht das Entschärfen ab"));
     }
 
@@ -87,6 +87,6 @@ public class Mission3 : Mission
             if (n < 1 || plaetze.Count == 0) continue;
             if (Plaetze.Trupp(M, "flanke" + trupps, plaetze, n, i => i == 2 ? "sturm" : "soldat") > 0) trupps++;
         }
-        if (trupps > 0) M.Funk("Mara", "Einer weniger! Zwei Trupps kommen aus den Querstraßen – lauf zum anderen.");
+        if (trupps > 0) M.Funk("Mara", "Einer ist stumm. Zwei Trupps kommen aus den Querstraßen! Lauf zum anderen, schieß nur, wenn du musst.");
     }
 }

@@ -7,7 +7,7 @@ using Basis.Ton;
 using Kampf;
 
 /// Hörprobe ohne Unity. `dotnet run -c Release [Filter] [-o Ordner]` schreibt WAV und werte.tsv, danach malt `bilder.py Ordner` Wellenform und Spektrogramm
-public static class Los
+public static partial class Los
 {
     const int R = Messung.RATE;
     sealed class Probe
@@ -19,6 +19,7 @@ public static class Los
         public float pegel = 1; // Lautstärke, mit der das Spiel ihn abspielt (nah am Ohr)
         public double zuend, rechen; // erwartete Zündfrequenz, Millisekunden je Sekunde Klang
         public long speicher;
+        public double von = -99, bis = 99; // erlaubte Lautheit im Spiel (LUFS am Ohr)
     }
     static readonly List<Probe> alle = new();
     static string filter = "";
@@ -62,6 +63,7 @@ public static class Los
         Directory.CreateDirectory(ziel);
         Waffen();
         Koerper();
+        Menschen();
         Insel();
         Rallye();
         DerbyKlang();
@@ -381,7 +383,7 @@ public static class Los
     static int Bericht(string ziel)
     {
         var zeilen = new List<string> { "gruppe\tname\tkan\tdauer\tspitze_db\tlufs\tlufs_spiel\tgleich\tnaht\tknacks\tknacks_s\tvoll\tstill\tschwerpunkt\tterzen\tstaerkster\tanstieg_ms\tzuend_db\tms_je_s\tspeicher" };
-        int fehler = 0;
+        int fehler = extra;
         Console.WriteLine($"{"Klang",-32}{"s",5}{"Spitze",8}{"LUFS",7}{"Spiel",7}{"Gleich",8}{"Naht",6}{"Knack",7}{"Hz",7}{"Terz",5}{"Zünd",6}{"ms/s",7}");
         foreach (var p in alle)
         {
@@ -393,6 +395,7 @@ public static class Los
             if (Math.Abs(m.gleich) > .01) arg.Add("Gleichanteil");
             if (p.schleife && m.naht > 4) arg.Add("Naht knackt");
             if (!p.schleife && !p.dauernd && p.gruppe != "summe" && m.naht > .5) arg.Add("bricht ab");
+            if (spiel < p.von || spiel > p.bis) arg.Add($"soll {p.von} bis {p.bis} LUFS");
             if (p.speicher > 0) arg.Add("Speicher " + p.speicher);
             fehler += arg.Count;
             Console.WriteLine($"{p.gruppe + " " + p.name,-32}{m.dauer,5:0.0}{Messung.Db(m.spitze),8:0.0}{m.laut,7:0.0}{spiel,7:0.0}{m.gleich,8:0.000}{m.naht,6:0.0}{m.knacks,7:0.0}{m.schwerpunkt,7:0}{m.breite,5:0}{zuend,6:0}{p.rechen,7:0.00}  {string.Join(", ", arg)}");

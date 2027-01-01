@@ -299,6 +299,8 @@ namespace Kampf
             if (t.von != Seite.Spieler)
                 return;
             HatGetroffen?.Invoke(t, tot);
+            if (KampfDaten.Menschen != null)
+                return; // kein Belohnungston für einen Menschen
             Klang(
                 tot ? "tot"
                     : t.zone == Zone.Kopf ? "kopf"

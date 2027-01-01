@@ -4,7 +4,7 @@ using Basis.Ton;
 namespace Kampf
 {
     /// Rechnet Klänge aus Rauschen und Sinus, ohne Dateien und ohne Unity-Aufrufe. Gleiche Saat, gleicher Klang.
-    public static class KlangBau
+    public static partial class KlangBau // Stimmen, Atem und Handy: KlangBauMenschen.cs
     {
         public enum Boden { Asphalt, Stein, Holz, Metall, Schutt }
         const float TAU = 6.2831853f;
@@ -174,20 +174,6 @@ namespace Kampf
             for (int i = d.Length - 1; i >= echo; i--) d[i] += d[i - echo] * .22f; // Hauswand gegenüber
             return Lautheit.Bringe(d, 1, rate, -12);
         }
-        // ---------- Menschen (Häuserkampf). Mono, Lautheit wie bei den Nachbarn ----------
-        /// Geflüsterte Worte eines Sterbenden: behauchte Silben mit Pausen und nassem Atem dazwischen
-        public static float[] Fluestern(int silben, int saat, float rate) => Zuruf(silben, saat, rate);
-        /// Ruhiges Gespräch zweier Streifen, leise und ungehetzt
-        public static float[] Gemurmel(int silben, int saat, float rate) => Zuruf(silben, saat, rate);
-        /// Flehen: höher, brüchig, atemlos
-        public static float[] Flehen(int silben, int saat, float rate) => Zuruf(silben, saat, rate);
-        /// Eigener Atem nach dem Töten: zittrig ein und aus, als Schleife
-        public static float[] Zitteratem(float sekunden, float rate) => Wind(sekunden, rate);
-        /// Ton im Ohr, als Schleife
-        public static float[] Tinnitus(float sekunden, float rate) => Wind(sekunden, rate);
-        /// Handy in einer Jackentasche: einmal Klingeln mit Vibration, am Ende Pause, als Schleife
-        public static float[] Handy(float rate) => Herz(rate);
-
         static void Silbe(float[] d, float rate, Random z, float t0, float dauer)
         {
             float hz = 185 + 60 * (float)z.NextDouble(), zieht = .88f + .2f * (float)z.NextDouble(), ph = 0;

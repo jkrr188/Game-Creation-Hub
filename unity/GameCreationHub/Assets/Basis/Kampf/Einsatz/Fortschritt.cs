@@ -102,6 +102,13 @@ namespace Kampf
                 punkte = Mathf.Max(alt?.punkte ?? 0, e.punkte),
                 zeit = alt == null ? e.zeit : Mathf.Min(alt.zeit, e.zeit),
             };
+            if (e.tote != null)
+            {   // mit Menschen: Auch wer einen Einsatz wiederholt, hat diese Leute getötet
+                foreach (var t in e.tote) t.mission = e.mission;
+                stand.tote.AddRange(e.tote);
+                stand.verschont += e.verschont;
+                stand.gerettet += e.gerettet;
+            }
             foreach (string k in AlleFreien()) if (!vorher.Contains(k)) e.neu.Add(k);
             Sichere();
         }

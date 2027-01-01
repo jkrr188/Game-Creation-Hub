@@ -41,6 +41,8 @@ namespace Kampf
         protected virtual bool Pruefung => HubPruefung.Aktiv;
 
         readonly HudDaten hud = new();
+        /// Nur wenn das Spiel Menschen hat (menschen.json), sonst null
+        protected Gewissen gewissen;
         Lauf lauf = Lauf.Menue;
         bool schrankImSpiel;
         float schwarz = 1, funkZeit, rufZeit, bannerZeit, hinweisZeit, meldungZeit, lebenZeit, endeZeit, blickZeit, altesLeben;
@@ -73,6 +75,13 @@ namespace Kampf
             Menue.AufsatzGeaendert = (w, a, an) => waffen.Aufsatz(w, a, an);
             Menue.mission = letzteMission >= 0 ? letzteMission : Vorschlag();
             Verbinde();
+            if (KampfDaten.Menschen != null)
+            {
+                hud.stumm = true;
+                gewissen = gameObject.AddComponent<Gewissen>();
+                (gewissen.einsatz, gewissen.kaempfer, gewissen.welt, gewissen.stand, gewissen.hud) = (einsatz, kaempfer, welt, Stand, hud);
+                gewissen.ruf = (text, sek) => { hud.ruf = text; rufZeit = sek; };
+            }
             waffen.Starte(kamera, kaempfer, Ausruestung.dabei, Ausruestung.an);
             Lage.stufe = Stand.stand.stufe;
             if (naechster != null)
@@ -145,8 +154,11 @@ namespace Kampf
             if (!ImEinsatz || string.IsNullOrEmpty(text)) return;
             if (Vector3.Distance(ort, kamera.transform.position) > 55) return;
             hud.ruf = text;
-            rufZeit = 2.4f;
-            if (welt) welt.Zuruf(text, ort);
+            bool ergibt = art == "ergibt";
+            rufZeit = ergibt ? 3.6f : 2.4f;
+            if (!welt) return;
+            if (ergibt) welt.Sprich(Weltklang.Stimme.Flehen, text, ort);
+            else welt.Zuruf(text, ort);
         }
 
         // ---------- Zustände ----------
@@ -281,6 +293,7 @@ namespace Kampf
             endeZeit = e.grund == "tod" ? 2.2f : 1.3f;
             if (e.geschafft) kaempfer.aktiv = false;
             hud.marken.Clear();
+            if (gewissen) gewissen.Ende();
         }
         void Beende()
         {
@@ -324,10 +337,11 @@ namespace Kampf
             einsatz.benutzt = kaempfer.Eingabe.benutzen;
             einsatz.Schritt(Time.deltaTime);
             if (lauf != Lauf.Einsatz) return;
+            if (gewissen) gewissen.Schritt(Time.deltaTime, kaempfer.Eingabe.benutzen, Benutzbar() == null);
             // Nur das neue Bild der Eingabe zählt, und ein Ziel zum Benutzen geht vor dem Waffenschrank
             bool pause = k != null && (k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame) || p != null && p.startButton.wasPressedThisFrame;
             if (pause || !Application.isFocused && !Pruefung && kaempfer.ersatz == null) { Halte(true); return; }
-            bool schrank = p != null && p.dpad.up.wasPressedThisFrame || kaempfer.Eingabe.benutzenNeu && Benutzbar() == null;
+            bool schrank = p != null && p.dpad.up.wasPressedThisFrame || kaempfer.Eingabe.benutzenNeu && Benutzbar() == null && !(gewissen && gewissen.Hilft);
             if (schrank && kaempfer.Lebt) OeffneSchrank();
         }
         ZielWerte Benutzbar()
@@ -432,7 +446,7 @@ namespace Kampf
                 if (z.stand == Zielkette.Stand.Offen) continue;
                 bool aktiv = z.stand == Zielkette.Stand.Aktiv;
                 var zeile = new HudDaten.Zielzeile { text = z.werte.text, neben = z.werte.optional, fertig = z.stand == Zielkette.Stand.Geschafft, verpasst = !aktiv && z.stand != Zielkette.Stand.Geschafft };
-                if (aktiv && z.werte.typ == "ausschalten" && z.max > 0) zeile.zahl = $"{z.max - z.lebend} von {z.max}";
+                if (aktiv && z.werte.typ == "ausschalten" && z.max > 0) zeile.zahl = gewissen ? z.lebend <= 3 ? $"noch {z.lebend}" : null : $"{z.max - z.lebend} von {z.max}"; // Menschen zählt man nicht herunter
                 hud.ziele.Add(zeile);
                 if (!aktiv) continue;
                 if (z.Uhr >= 0 && (hud.uhr < 0 || z.Uhr < hud.uhr)) { hud.uhr = z.Uhr; hud.uhrRuhig = z.werte.frist <= 0 && z.werte.dann != "erreichen"; }
@@ -443,6 +457,7 @@ namespace Kampf
             while (hud.ziele.Count > 4 && hud.ziele[0].fertig) hud.ziele.RemoveAt(0);
             var b = Benutzbar();
             hud.benutzen = b == null ? null : (b.marke ?? b.text) + " (halten)";
+            if (gewissen) gewissen.Anzeige();
             hud.kompass.Clear();
             hud.marken.Clear();
             foreach (var m in einsatz.marken) hud.marken.Add(Marke(m));

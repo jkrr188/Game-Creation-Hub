@@ -1,9 +1,11 @@
 """Texturen für Waffen, Handschuhe, Ärmel, Einschläge und Mündungsfeuer – alles gerechnet, fester Startwert.
-Aufruf: python3 unity/werkzeuge/waffen-texturen.py  →  Assets/Basis/Kampf/Texturen"""
+Aufruf: python3 unity/werkzeuge/waffen-texturen.py [lache]  →  Assets/Basis/Kampf/Texturen
+Mit „lache“ entsteht nur die Blutlache, alle anderen Bilder bleiben unberührt"""
 import os
+import sys
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter
 from scipy.spatial import cKDTree
 
 ZIEL = os.path.join(os.path.dirname(__file__), '../GameCreationHub/Assets/Basis/Kampf/Texturen')
@@ -49,6 +51,44 @@ def normal(name, h, staerke, rand=True):
     l = np.sqrt(dx * dx + dy * dy + 1)
     speichere(name, np.dstack([.5 - dx / l / 2, .5 + dy / l / 2, .5 + .5 / l]), optimize=True)
 
+
+# ---------- Blutlache unter einem Liegenden ----------
+def lache():
+    """Zusammengelaufene Pfütze: Zungen und Buchten, am Rand hochgewölbt, dort dünner und röter. Eigener Startwert, darum bleibt alles andere gleich"""
+    w, g = np.random.default_rng(41), 512
+    v, u = (np.mgrid[0:g, 0:g] + .5) / g * 2 - 1
+
+    def wolke(f, oktaven):  # weiches Rauschen −1…1, nicht kachelbar
+        s = np.zeros((g, g))
+        for o in range(oktaven):
+            k = gaussian_filter(w.standard_normal((g, g)), g / (f * 2 ** o) / 2.2, mode='reflect')
+            s += (k - k.mean()) / k.std() * .5 ** o
+        return s / s.std() / 2.2
+
+    x, y = u, v
+    u, v = u + wolke(3, 4) * .11, v + wolke(3, 4) * .11
+    # mehrere Tropfen, die ineinanderlaufen
+    feld = np.exp(-(u ** 2 + (v * 1.05) ** 2) / .30) * 1.5
+    for k in range(15):
+        a, l, b = (k + w.uniform(0, .9)) / 15 * 2 * np.pi, w.uniform(.45, .74), w.uniform(.09, .20)
+        feld += np.exp(-((u - np.cos(a) * l) ** 2 + (v - np.sin(a) * l) ** 2) / b ** 2) * w.uniform(.45, 1)
+    feld += wolke(8, 4) * .10
+    q = np.hypot(x, y)
+    feld *= 1 - stufe(.70, 1.02, q)
+    innen = feld > .42
+    tief = distance_transform_edt(innen) / g * 2  # Abstand zum Rand
+    dick = 1 - np.exp(-tief / .045)
+    al = gaussian_filter(innen.astype(float), 1.1) * (.80 + .20 * dick) * (1 - stufe(.96, .99, q))
+    c = np.array([.150, .010, .008]) * (1 - dick[..., None]) + np.array([.080, .006, .005]) * dick[..., None]
+    c *= (1 + wolke(6, 3) * .10)[..., None]
+    speichere('loch_lache.png', np.dstack([c, al]), optimize=True)
+    # Oberflächenspannung: Rand gewölbt, innen glatt wie ein Spiegel
+    normal('loch_lache_normal.png', gaussian_filter(1 - np.exp(-tief / .022), 1.4), 2.2, rand=False)
+
+
+if sys.argv[1:] == ['lache']:
+    lache()
+    sys.exit()
 
 # ---------- Stoffe der Waffe ----------
 n = 512
@@ -185,6 +225,7 @@ def loch(art):
 
 for art in ('putz', 'ziegel', 'asphalt', 'metall', 'holz', 'glas', 'blut'):
     loch(art)
+lache()
 
 # ---------- Mündungsfeuer (nur Helligkeit, die Farbe macht der Shader) ----------
 v, u = (np.mgrid[0:M, 0:M] + .5) / M * 2 - 1

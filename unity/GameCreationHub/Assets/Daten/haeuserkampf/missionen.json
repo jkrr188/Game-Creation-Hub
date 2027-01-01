@@ -3,11 +3,11 @@
   "id": "m1",
   "name": "Erste Barrikade",
   "ort": "Kesselviertel, Abend",
-  "text": "Seit drei Jahren hält der KORDON, die Sonderpolizei des Direktorats, das Kesselviertel besetzt. Heute holt ihr es zurück. Räum zwei Straßenabschnitte, wehr den Gegenangriff ab und schlag dich zum Sammelpunkt im Norden durch.",
-  "epilog": "Die erste Barrikade steht. Aber Mara, eure Stimme am Funk, antwortet nicht mehr.",
+  "text": "Drei Jahre Ausgangssperre, drei Jahre KORDON, die Sonderpolizei des Direktorats. Heute holt ihr euch das Kesselviertel zurück. Räum zwei Straßenabschnitte, wehr den Gegenangriff ab und schlag dich zum Sammelpunkt im Norden durch.",
+  "epilog": "Die erste Barrikade steht, das ganze Viertel jubelt. Nur Mara antwortet nicht mehr am Funk.",
   "par": {
    "zeit": 210,
-   "punkte": 2600
+   "punkte": 2350
   },
   "schaltetFrei": [
    "waffe:mp",
@@ -54,11 +54,11 @@
   "id": "m2",
   "name": "Maras Stimme",
   "ort": "Kesselviertel, Nacht",
-  "text": "Der KORDON hat Mara, eure Funkerin, und verhört sie in einem besetzten Haus. Räum das Haus, befrei Mara im Obergeschoss und bring sie sicher zur Kreuzung – dort wartet Tilo mit dem Wagen.",
-  "epilog": "Mara ist frei. Sie hat im Verhör zugehört: Das Direktorat will Straßen sprengen lassen.",
+  "text": "Der KORDON verhört Mara, eure Funkerin. Räum das besetzte Haus, befrei sie im Obergeschoss und bring sie zur Kreuzung, zu Tilos Wagen. Viele der Wachen sind Eingezogene, sagt Tilo. Es ändert nichts.",
+  "epilog": "Mara ist frei. Sie weiß jetzt: Das Direktorat will Straßen sprengen. Eine der Wachen gab ihr Wasser.",
   "par": {
    "zeit": 300,
-   "punkte": 2600
+   "punkte": 2350
   },
   "schaltetFrei": [
    "waffe:schrotflinte",
@@ -114,11 +114,11 @@
   "id": "m3",
   "name": "Zwei Zünder",
   "ort": "Altstadt, Regentag",
-  "text": "Lieber legt der KORDON das Viertel in Trümmer, als es herzugeben. Zwei Sprengsätze ticken in den Straßen. Entschärf beide in vier Minuten. Die Reihenfolge ist frei, ein Treffer bricht das Entschärfen ab.",
-  "epilog": "Beide Zünder sind stumm, die Häuser stehen noch. Jetzt traut sich das ganze Viertel auf die Straße.",
+  "text": "Das Direktorat sprengt lieber, als etwas herzugeben. Zwei Zünder ticken, entschärf beide in vier Minuten. Die Reihenfolge ist frei, ein Treffer bricht das Entschärfen ab. Den Wachen hat niemand gesagt, was da tickt.",
+  "epilog": "Die Häuser stehen noch, das Viertel geht auf die Straße. Manche steigen dabei über Tote.",
   "par": {
    "zeit": 210,
-   "punkte": 2600
+   "punkte": 2350
   },
   "schaltetFrei": [
    "waffe:dmr",
@@ -175,11 +175,11 @@
   "id": "m4",
   "name": "Der Kessel hält",
   "ort": "Große Kreuzung, Abend",
-  "text": "Der KORDON schickt alles, was er hat. Halt die große Kreuzung drei Minuten, bis die Barrikaden dahinter stehen. Vier Wellen greifen an, die letzte von allen Seiten. Nach zehn Sekunden außerhalb ist die Stellung verloren.",
-  "epilog": "Die Kreuzung hat gehalten. Zum ersten Mal zieht sich der KORDON zurück.",
+  "text": "Der KORDON schickt jetzt auch die, die erst seit Wochen Uniform tragen. Halt die große Kreuzung drei Minuten, bis die Barrikaden stehen. Vier Wellen, die letzte von allen Seiten. Zehn Sekunden außerhalb, und die Stellung ist verloren.",
+  "epilog": "Die Kreuzung hat gehalten. Der KORDON zieht ab und lässt seine Toten liegen.",
   "par": {
    "zeit": 180,
-   "punkte": 2400
+   "punkte": 2150
   },
   "schaltetFrei": [
    "waffe:mg",
@@ -208,11 +208,11 @@
   "id": "m5",
   "name": "Drei Kommandanten",
   "ort": "Oberstadt, Tag",
-  "text": "Varga, Orlo und Thane führen den KORDON im Viertel, jeder aus einem beschlagnahmten Haus. Schalt alle drei aus, die Reihenfolge ist frei – der letzte versucht zu fliehen. Danach zurück zum Ausgangspunkt.",
-  "epilog": "Der KORDON hat keine Führung mehr. Jetzt soll es die ganze Stadt erfahren.",
+  "text": "Varga, Orlo und Thane führen den KORDON, jeder aus einem beschlagnahmten Haus. Schalt alle drei aus, die Reihenfolge ist frei, der letzte flieht. Danach zurück zum Ausgangspunkt. Nötig, sagt Mara. Gerecht sagt sie nicht mehr.",
+  "epilog": "Der KORDON hat keine Führung mehr. Du hast drei Namen mehr. Am Funk feiert niemand.",
   "par": {
    "zeit": 300,
-   "punkte": 2600
+   "punkte": 2350
   },
   "schaltetFrei": [
    "waffe:scharfschuetze",
@@ -266,11 +266,11 @@
   "id": "m6",
   "name": "Auf Sendung",
   "ort": "Kesselviertel, Regennacht",
-  "text": "Am Nordrand steht euer Sendewagen. Läuft er, hört die ganze Stadt: Das Kesselviertel ist frei. Schlag dich zur Kreuzung durch, ruf im besetzten Haus Tilo über Funk und halt am Wagen die Stellung. Jede Etappe hat ihre Uhr, der KORDON sitzt dir im Nacken.",
-  "epilog": "Maras Stimme geht über alle Dächer: „Hier spricht das Kesselviertel. Wir gehören wieder uns.“",
+  "text": "Am Nordrand steht euer Sendewagen. Läuft er, ist das Viertel frei, sagt Mara. Es klingt müde. Schlag dich zur Kreuzung durch, ruf im besetzten Haus Tilo über Funk und halt am Wagen die Stellung. Jede Etappe hat ihre Uhr, der KORDON sitzt dir im Nacken.",
+  "epilog": "Maras Stimme geht über alle Dächer: „Wir sind frei.“ Dann liest sie Namen vor, von beiden Seiten.",
   "par": {
    "zeit": 270,
-   "punkte": 2600
+   "punkte": 2350
   },
   "schaltetFrei": [
    "waffe:raketenwerfer",

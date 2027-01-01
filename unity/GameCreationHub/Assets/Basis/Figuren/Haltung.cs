@@ -55,6 +55,8 @@ namespace Figur
         public bool infiziert;
         /// Zivilisten und Begleiter ohne Waffe: Arme schwingen mit, in Deckung schützen die Hände den Kopf
         public bool zivil;
+        /// 0…1: gibt auf. Sinkt auf beide Knie, Hände offen neben dem Kopf, zittert. Die Waffe ist dann schon gefallen; 0 ändert keine Zahl
+        public float ergeben;
 
         // ---------- Innerer Zustand ----------
         class Fuss
@@ -67,6 +69,9 @@ namespace Figur
         }
         readonly Fuss[] fuss = { new Fuss(), new Fuss() };
         float phase, laufen, zielen, ducken, neigen, blindW, offenW, hueftYaw, senke, senkeTempo, zeit, brustYaw, blickYaw, blickNick;
+        /// Aufgeben: 0…1 gleichmäßig in der Zeit, daraus die einzelnen Bewegungen; eigener Atem, damit er beim Umschalten nicht springt
+        float ergT, ergAtem;
+        const float ERG_DAUER = 1.35f, ERG_HEBEN = 66, ERG_KNIE = .075f;
         float ladeT = -1, ladeDauer, wurfT = -1, wurfDauer, hiebT = -1;
         Vector3 rueck, rueckTempo, neigTempo;
         Vector3 lokalWeich;
@@ -126,7 +131,7 @@ namespace Figur
         }
 
         static float Naehe(float a, float b, float tempo, float dt) => Mathf.Lerp(a, b, 1 - Mathf.Exp(-tempo * dt));
-        static float Weich(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); }
+        internal static float Weich(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); }
         static float Winkel(float a) { a = Mathf.Repeat(a + 180, 360); return a - 180; }
 
         /// Schritte je Sekunde (voller Zyklus) und Anteil am Boden, aus dem Tempo
@@ -145,10 +150,18 @@ namespace Figur
             laufen = Naehe(laufen, Weich(.12f, 1.1f, v), 9, dt);
             float sprint = Weich(4.6f, 6.2f, v) * (ziel == null ? 1 : .35f);
             zielen = Naehe(zielen, ziel != null ? 1 : 0, 7, dt);
-            ducken = Naehe(ducken, hocke, 7, dt);
+            if (!(ergeben > 0)) ducken = Naehe(ducken, hocke, 7, dt); // aus der Hocke geht es ohne Aufstehen auf die Knie
             neigen = Naehe(neigen, lehnen, 8, dt);
             blindW = Naehe(blindW, blind, 9, dt);
             offenW = Naehe(offenW, offen, 9, dt);
+            if (ergeben > 0 || ergT > 0)
+            {
+                // Ein Fuß, der gerade schwingt, bekommt von seinem jetzigen Ort aus ein neues Ziel
+                if (ergT == 0) foreach (var f in fuss) if (f.luft) { f.platz.y += f.hoch; f.hoch = 0; Hebe(f, .42f); }
+                // wer schon kniend eingeschaltet wird, sinkt nicht noch einmal
+                ergT = erst ? Mathf.Clamp01(ergeben) : ergT + Mathf.Clamp(Mathf.Clamp01(ergeben) - ergT, -dt / ERG_DAUER, dt / ERG_DAUER);
+                ergAtem += dt * (4.3f + .7f * Mathf.Sin(zeit * .43f + eigen)); // rund 42 Züge je Minute, mal hastiger, mal flacher
+            }
             foreach (var f in new[] { brust, becken, kopf, armL, armR, knie }) f.Schritt(dt);
             rueckTempo += (-rueck * 420 - rueckTempo * 30) * dt;
             rueck += rueckTempo * dt;
@@ -160,7 +173,9 @@ namespace Figur
             float gy = 0, gn = 0;
             if (ziel is { } z)
             {
-                var d = zurueck * (z - weltOrt) - new Vector3(0, m.ort[(int)K.OberarmR].y - ducken * .42f, 0);
+                float tief = ducken * .42f;
+                if (ergT > 0) tief = Mathf.Lerp(tief, .45f, ergT);
+                var d = zurueck * (z - weltOrt) - new Vector3(0, m.ort[(int)K.OberarmR].y - tief, 0);
                 gy = Mathf.Clamp(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -80, 80);
                 gn = Mathf.Clamp(-Mathf.Atan2(d.y, Mathf.Sqrt(d.x * d.x + d.z * d.z)) * Mathf.Rad2Deg, -55, 55);
             }
@@ -179,7 +194,17 @@ namespace Figur
         }
 
         // Ruheplatz eines Fußes im Raum der Figur: Waffe im Anschlag heißt linker Fuß vorn; hockend kniet das rechte Bein
-        Vector3 Ruhe(int i)
+        Vector3 Ruhe(int i) => ergeben > 0 ? Vector3.Lerp(RuheStand(i), RuheKnie(i), ergeben) : RuheStand(i);
+        /// Beide Knie am Boden, Füße dahinter auf den Ballen
+        Vector3 RuheKnie(int i)
+        {
+            var ballen = Quaternion.Euler(ERG_HEBEN, 0, 0) * m.ab[(int)K.ZehenL];
+            float lang = Lang(K.FussL), steigt = m.ort[(int)K.ZehenL].y - ballen.y - ERG_KNIE;
+            return new Vector3((i == 0 ? 1 : -1) * m.ort[(int)K.FussL].x * .92f, 0, ERG_KNIE_VOR - Mathf.Sqrt(lang * lang - steigt * steigt) + ballen.z);
+        }
+        /// Knie etwas vor dem Ursprung, Hüfte dahinter: Das Gewicht sinkt Richtung Fersen
+        const float ERG_KNIE_VOR = .10f, ERG_HUEFTE = -.07f;
+        Vector3 RuheStand(int i)
         {
             float w = m.ort[(int)K.FussL].x * .78f;
             float k = ducken;
@@ -187,7 +212,11 @@ namespace Figur
             return i == 0 ? new Vector3(w - .01f - .03f * k, 0, .13f * a + .16f * k + m.ab[(int)K.ZehenL].z * .5f)
                           : new Vector3(-w + .02f * k, 0, -.12f * a - .30f * k + m.ab[(int)K.ZehenR].z * .5f);
         }
-        float RuheYaw(int i) => i == 0 ? -7 : 24 - 20 * ducken;
+        float RuheYaw(int i)
+        {
+            float y = i == 0 ? -7 : 24 - 20 * ducken;
+            return ergeben > 0 ? Mathf.Lerp(y, i == 0 ? 4 : -4, ergeben) : y;
+        }
 
         void Schritte(float v, float dt)
         {
@@ -227,13 +256,15 @@ namespace Figur
                     float schief = Mathf.Abs(Winkel(weltYaw + RuheYaw(i) - f.yaw)), weg = new Vector3(r.x - f.platz.x, 0, r.z - f.platz.z).magnitude;
                     var g = fuss[1 - i];
                     float gw = Abweichung(1 - i, W);
-                    if (!f.luft && !g.luft && (weg > .13f || schief > 32) && weg + schief * .006f >= gw - .001f) Hebe(f, .30f);
+                    // Beim Hinknien zieht er beide Füße genau nach hinten, danach rutscht er nur nach, wenn es sein muss
+                    float darf = ergeben > 0 && ergT < ergeben ? .03f : .13f;
+                    if (!f.luft && !g.luft && (weg > darf || schief > 32) && weg + schief * .006f >= gw - .001f) Hebe(f, ergeben > 0 ? .42f : .30f);
                     if (f.luft) { f.nach = r; f.nachYaw = weltYaw + RuheYaw(i); }
                     if (v < .05f) phase = Weite(fuss[0]) > Weite(fuss[1]) ? .62f : .12f; // nächster Schritt beginnt mit dem hinteren Fuß
                 }
                 if (!f.luft) { AbrollenAmBoden(f, geht ? p / stand : .4f, v, i); continue; }
                 f.t += dt / Mathf.Max(f.dauer, .08f);
-                if (f.t >= 1) { f.luft = false; f.platz = f.nach; f.platz.y = Hoehe(f.nach); f.yaw = f.nachYaw; f.hoch = 0; f.heben = geht ? -14 * Weich(.4f, 1.6f, v) : 0; continue; }
+                if (f.t >= 1) { f.luft = false; f.platz = f.nach; f.platz.y = Hoehe(f.nach); f.yaw = f.nachYaw; f.hoch = 0; f.heben = geht ? -14 * Weich(.4f, 1.6f, v) : ergeben > 0 ? ERG_HEBEN * ergeben : 0; continue; }
                 float s = f.t * f.t * (3 - 2 * f.t), lauf = Weich(1.6f, 4.6f, v);
                 float yb = f.nach.y;
                 f.platz = Vector3.Lerp(f.von, f.nach, s);
@@ -242,6 +273,11 @@ namespace Figur
                 // Bogen: gehend knapp über dem Boden, laufend schwingt die Ferse zum Gesäß
                 f.hoch = Mathf.Sin(Mathf.PI * Mathf.Pow(f.t, .72f)) * (geht ? Mathf.Lerp(.045f, .24f, lauf) * (1 - .5f * quer) : .05f + Mathf.Min(.05f, (f.nach - f.von).magnitude * .15f));
                 float bis = -14 * Weich(.4f, 1.6f, v) * (geht ? 1 : 0);
+                if (ergeben > 0 && !geht)
+                {   // flach über den Boden, landet auf dem Ballen
+                    bis = ERG_HEBEN * ergeben;
+                    f.hoch *= 1 - .6f * ergeben;
+                }
                 f.heben = Mathf.Lerp(f.vonHeben + Mathf.Sin(Mathf.PI * f.t) * 26 * lauf, bis, Weich(.15f, .95f, f.t));
             }
         }
@@ -262,6 +298,7 @@ namespace Figur
             f.hoch = 0;
             float g = Weich(.4f, 1.6f, v), aufsetzen = -14 * g * (1 - Weich(0, .16f, q)), ab = Mathf.Lerp(24, 46, Weich(1, 4, v)) * g * Weich(.52f, 1, q);
             float kniet = i == 1 ? 62 * ducken * (1 - laufen) : 0;
+            if (ergT > 0) kniet = Mathf.Lerp(kniet, ERG_HEBEN, Weich(.1f, .6f, ergT) * (1 - laufen));
             f.heben = laufen > .05f || v > .22f ? Mathf.Lerp(f.heben, aufsetzen + ab + kniet, .6f) : Mathf.Lerp(f.heben, kniet, .15f);
         }
 
@@ -278,16 +315,30 @@ namespace Figur
             float schwung = Mathf.Cos(w) * Mathf.Lerp(4, 9, lauf) * g;
             var vor = lokalWeich * Mathf.Lerp(2.0f, 2.3f, lauf); // Neigung in Laufrichtung, Grad
             var B = Quaternion.Euler(0, hueftYaw - schwung, 0) * Quaternion.Euler(vor.z * .55f + 6 * kniet + 16 * geduckt, 0, -vor.x * .35f + Mathf.Sin(w) * 2.2f * g);
+            float erg = Weich(.05f, .95f, ergT);
+            if (erg > 0)
+            {   // Hüfte so hoch, dass die Knie gerade aufliegen
+                B = Quaternion.Slerp(B, Quaternion.Euler(9, hueftYaw, 0), erg);
+                float l = Lang(K.UnterschenkelL), vorn = ERG_KNIE_VOR - ERG_HUEFTE, seit = .07f;
+                var hueft = new Vector3(neigen * .05f, ERG_KNIE + Mathf.Sqrt(l * l - vorn * vorn - seit * seit), ERG_HUEFTE);
+                var mitte = m.ab[(int)K.OberschenkelL];
+                b = Vector3.Lerp(b, hueft - B * new Vector3(0, mitte.y, mitte.z), erg);
+            }
             B = becken.Dreh * B;
 
             // Brust: zum Ziel, Gewehr heißt linke Schulter voran
             float anschlag = m.art == Waffenart.Gewehr ? 36 : m.schild ? -6 : 10;
             float zy = Mathf.Lerp(infiziert ? 0 : 12 * (1 - sprint), blickYaw * .92f + anschlag * (1 - .75f * blindW), zielen);
+            if (erg > 0) zy = Mathf.Lerp(zy, blickYaw * .3f, erg);
             brustYaw = erst ? zy : Naehe(brustYaw, zy, 12, dt);
             float atem = Mathf.Sin(zeit * 1.7f + eigen) * 1.1f * (1 - .5f * zielen);
             float nick = Mathf.Lerp(3, 7, zielen) + vor.z + 12 * sprint + 15 * geduckt + 9 * kniet + blickNick * .62f * zielen + blindW * 14 + atem + (infiziert ? 17 : 0);
+            // Zusammengesunken, der Atem geht schnell und tief
+            float zug = Mathf.Sin(ergAtem), bebt = Beben(0);
+            if (erg > 0) nick = Mathf.Lerp(nick, 15 - 2.6f * zug + bebt * .5f, erg);
             var C = Quaternion.Euler(0, brustYaw + schwung * .8f * (1 - .7f * zielen), 0) * Quaternion.Euler(0, -brustYaw, 0)
                 * Quaternion.Euler(0, 0, -neigen * 21 - vor.x * .4f) * Quaternion.Euler(0, brustYaw, 0) * Quaternion.Euler(nick, 0, 0);
+            if (erg > 0) C = Quaternion.Euler(0, Beben(1) * .5f * erg, Beben(2) * .6f * erg) * C;
             C = brust.Dreh * C;
             if (wurfT >= 0)
             {
@@ -322,10 +373,23 @@ namespace Figur
             var kopfZiel = Quaternion.Euler(Mathf.Lerp(infiziert ? 4 : 2 + 6 * sprint, blickNick, zielen) + blindW * 26 + 5 * anlegen,
                 Mathf.Lerp(Mathf.Sin(zeit * .31f + eigen) * 16 * (1 - g), blickYaw, zielen), 0)
                 * Quaternion.Euler(0, 0, -10 * anlegen + neigen * 9 + (infiziert ? 15 + Mathf.Sin(w) * 5 : 0));
+            if (erg > 0)
+            {   // Er sieht den Spieler an, hält es nicht aus, schaut zu Boden, sieht wieder hin. Ohne Ziel bleibt der Blick unten
+                float schaut = zielen * Weich(-.55f, .15f, Mathf.Sin(zeit * .62f + eigen));
+                kopfZiel = Quaternion.Slerp(kopfZiel, Quaternion.Euler(Mathf.Lerp(34 - 2 * zug, Mathf.Clamp(blickNick, -35, 20), schaut) + bebt * .7f,
+                    Mathf.Clamp(blickYaw, -65, 65) * Mathf.Lerp(.25f, 1, schaut) + Beben(3) * .8f, Mathf.Sin(zeit * .37f + eigen) * 4), erg);
+            }
             kopfZiel = kopf.Dreh * kopfZiel;
             Haenge(K.Hals, Quaternion.Slerp(C, kopfZiel, .5f));
             Haenge(K.Kopf, kopfZiel);
             for (int i = 0; i < 2; i++) Bein(i);
+        }
+
+        /// Zittern um 8 Hz, das an- und abschwillt (etwa −1…1); n = eigene Bewegung je Körperteil
+        float Beben(int n)
+        {
+            float t = zeit + n * 1.37f;
+            return (Mathf.Sin(t * 51 + eigen) * .6f + Mathf.Sin(t * 37.3f + n * 2.1f) * .4f) * (.6f + .4f * Mathf.Sin(t * 1.9f + eigen + n));
         }
 
         /// Wie viel tiefer müsste die Hüfte h sein, damit das Bein (Länge L) den Knöchel k erreicht
@@ -393,6 +457,40 @@ namespace Figur
 
         // ---------- Waffe, Schild, Arme ----------
         void Arme(float sprint)
+        {
+            Griffe(sprint);
+            if (ergT > 0) HaendeHoch();
+        }
+
+        /// Hände vom letzten Griff nach oben: offen, Handflächen nach vorn, Ellbogen außen. Blendet über die fertige Armhaltung, darum springt nichts
+        void HaendeHoch()
+        {
+            var C = dreh[(int)K.Brust];
+            var aufrecht = Quaternion.Slerp(Quaternion.Euler(0, brustYaw, 0), C, .45f);
+            float g = m.ort[(int)K.OberarmR].y / 1.37f, atmet = Mathf.Sin(ergAtem - .4f);
+            for (int i = 0; i < 2; i++)
+            {
+                float s = i == 0 ? -1 : 1, w = Weich(i == 0 ? 0 : .05f, i == 0 ? .68f : .75f, ergT);
+                if (w <= 0) continue;
+                K sch = i == 0 ? K.SchulterL : K.SchulterR, oa = sch + 1, ua = sch + 2, h = sch + 3;
+                // Ausgang: wo die Hand gerade ist und wohin der Ellbogen zeigt
+                var vonOrt = ort[(int)h] + dreh[(int)h] * (i == 0 ? m.griffL : m.griffR);
+                var vonDreh = dreh[(int)h] * (i == 0 ? m.griffDrehL : m.griffDrehR);
+                var vonPol = (ort[(int)ua] - (ort[(int)oa] + ort[(int)h]) * .5f).normalized;
+                var vonSch = dreh[(int)sch];
+                // Schlüsselbeine heben sich mit den Armen und mit dem Atem
+                Haenge(sch, Quaternion.Slerp(vonSch, C * Quaternion.Euler(0, 0, s * (11 + 2 * atmet)), w));
+                var a = ort[(int)sch] + dreh[(int)sch] * m.ab[(int)oa];
+                // Die Arme werden müde: Die Hände sinken langsam und gehen wieder hoch
+                float muede = (.5f + .5f * Mathf.Sin(zeit * .5f + eigen + i * .8f)) * .03f;
+                var p = a + aufrecht * new Vector3(s * .17f, .27f - muede, .11f) * g + new Vector3(Beben(4 + i), Beben(6 + i), Beben(8 + i)) * .0045f;
+                var q = aufrecht * Quaternion.LookRotation(new Vector3(s * .16f, 1, -.10f), new Vector3(-s, .12f, .12f)) * Quaternion.Euler(Beben(5 + i) * 1.8f, 0, Beben(7 + i) * 1.4f);
+                p = Vector3.Lerp(vonOrt, p, w) + aufrecht * new Vector3(s * .07f, 0, .05f) * Mathf.Sin(Mathf.PI * w); // außen herum, nicht durch Gesicht oder Weste
+                Hand(i, p, Quaternion.Slerp(vonDreh, q, w), Vector3.Lerp(vonPol, aufrecht * new Vector3(s, -.75f, -.25f).normalized, w));
+            }
+        }
+
+        void Griffe(float sprint)
         {
             var C = dreh[(int)K.Brust];
             // Schlüsselbeine gehen ein Stück mit

@@ -26,7 +26,7 @@ public class Mission2 : Mission
         mara = M.Geisel("geisel", "geisel", "mara", "Mara", "Mara ist gefallen.", Plaetze.Blick(zelle, tuer));
         if (M.Fortgesetzt) return; // das Haus ist dann schon leer, der Spieler steht neben ihr
         Besetze(M);
-        M.Nach(1.5f, () => M.Funk("Tilo", "Tilo hier. Mara ist oben im Haus. Geh leise rein, ich halte den Wagen bereit."));
+        M.Nach(1.5f, () => M.Funk("Tilo", "Tilo hier, ich warte am Wagen. Mara ist oben im Haus. Geh leise rein, dann sterben weniger."));
     }
 
     public override void Phase(string ziel, Einsatz M)
@@ -45,7 +45,7 @@ public class Mission2 : Mission
                 M.Heile(40);
                 M.Munition();
                 Jaeger(M);
-                M.Funk("Mara", "Ich wusste, dass ihr kommt. Geh vor, ich bleibe dicht hinter dir!");
+                M.Funk("Mara", "Du bist da. Ich hab sie schreien hören. Geh vor, ich bleibe dicht hinter dir.");
                 break;
         }
     }
@@ -57,7 +57,7 @@ public class Mission2 : Mission
         mahnung -= dt;
         if (mahnung > 0 || Vector3.Distance(mara.transform.position, Brett.spieler.Koerper.position) < 24) return;
         mahnung = 25;
-        M.Funk("Mara", "Nicht so schnell! Warte auf mich.");
+        M.Funk("Mara", "Nicht so schnell! Meine Beine wollen noch nicht.");
     }
 
     /// Besatzung im Haus (Pflichtziel „og“) und Wachen vor der Tür. Im Haus gibt es nur die Plätze in den Zimmern

@@ -41,7 +41,8 @@ namespace Kampf
         public string[] sterben = Array.Empty<string>(), danke = Array.Empty<string>();
         /// Funk, nachdem der Spieler einen Wehrlosen getötet hat (der Reihe nach, danach Schweigen)
         public Spruch[] vorwurf = Array.Empty<Spruch>();
-        public struct Spruch { public string wer, text; }
+        /// ohne = Missionen, in denen der Sprecher nicht am Funk ist
+        public struct Spruch { public string wer, text; public string[] ohne; }
 
         /// Zieht jemanden, den es noch nicht gab. vergeben = schon benutzte Namen und Sätze, wird ergänzt
         public Person Ziehe(Random z, HashSet<string> vergeben, string tag = null)

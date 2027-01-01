@@ -34,6 +34,7 @@ class Einsatzlauf : IAusfuehrung
     {
         public Hirn hirn;
         public override bool Lebt => hirn.lebt;
+        public override bool Kaempft => Lebt && !hirn.Ergeben;
         public override float Treffe(in Treffer t) { float n = hirn.Treffer(t.schaden, t.zone, true, out _); if (!Lebt) Brett.gegner.Remove(this); return n; }
         public override void Alarm(Vector3 o) => hirn.Alarmiere(o, -1);
         public void Update() => transform.position = hirn.ort;
@@ -69,7 +70,7 @@ class Einsatzlauf : IAusfuehrung
     public readonly List<string> funk = new(), hinweise = new(), meldungen = new();
     public readonly Dictionary<string, float> zeiten = new();
     public readonly List<Merkpunkt> gemerkt = new();
-    public int meiste, gestellt, explosionen, inWand;
+    public int meiste, gestellt, explosionen, inWand, ergeben, entkommen, figuren;
     public float maraWeit, maraHoch;
     /// steht = schaut nur zu; friedlich = schießt nicht; ohneGriff = drückt nie E
     public bool steht, friedlich, ohneGriff;
@@ -94,7 +95,7 @@ class Einsatzlauf : IAusfuehrung
         Szene.Rufe(kd, 0);
         Brett.stufe = stufe;
         zufall = new System.Random(saat);
-        F = new Fuehrung(str, this, (uint)saat) { basis = w.basis, stufe = w.stufen[stufe], granatenErlaubt = false };
+        F = new Fuehrung(str, this, (uint)saat) { basis = w.basis, stufe = w.stufen[stufe], granatenErlaubt = false, aufgebenErlaubt = id[0] == 'm' }; // Menschen gibt es nur im Häuserkampf
         F.deckung.Fuelle(str.deckung);
         Regie.eins = new Regie { Fuehrung = F };
         bot = new GameObject("Bot").AddComponent<Bot>();
@@ -137,7 +138,8 @@ class Einsatzlauf : IAusfuehrung
         g.hirn = F.Stelle(KampfDaten.Typen[a.typ], p, a.yaw, a);
         g.transform.position = p;
         Brett.gegner.Add(g);
-        meiste = Math.Max(meiste, Brett.gegner.Count(q => q.Lebt));
+        meiste = Math.Max(meiste, Brett.gegner.Count(q => q.Kaempft));
+        figuren = Math.Max(figuren, Brett.gegner.Count(q => q.Lebt));
         return g;
     }
     void Bild() => F.spieler = new SpielerBild { ort = bot.transform.position, auge = bot.Auge, tempo = bot.tempo, lebt = bot.Lebt };
@@ -155,6 +157,7 @@ class Einsatzlauf : IAusfuehrung
         F.Schritt(DT);
         M.Schritt(DT);
         Szene.Bild(DT);
+        for (int i = F.alle.Count - 1; i >= 0; i--) if (F.alle[i].entkommen) Raeume(F.alle[i]);
         foreach (var z in M.Kette.ziele) if (z.stand == Zielkette.Stand.Geschafft) zeiten.TryAdd(z.werte.id, M.Kette.Zeit);
         foreach (var h in F.alle) if (h.lebt && str.Drin(h.ort.x, h.ort.z, .1f, h.ort.y)) inWand++;
         var mara = Mara;
@@ -162,6 +165,16 @@ class Einsatzlauf : IAusfuehrung
         maraWeit = Mathf.Max(maraWeit, Vector3.Distance(mara.transform.position, bot.transform.position));
         maraHoch = Mathf.Max(maraHoch, mara.transform.position.y);
         if (str.Drin(mara.kopf.ort.x, mara.kopf.ort.z, .1f, mara.kopf.ort.y)) inWand++;
+    }
+
+    /// Wie Regie: Wer außer Sicht angekommen ist, verschwindet aus der Szene
+    void Raeume(Hirn h)
+    {
+        entkommen++;
+        F.Entferne(h);
+        var m = Brett.gegner.OfType<Mann>().First(g => g.hirn == h);
+        Brett.gegner.Remove(m);
+        UnityEngine.Object.Destroy(m.gameObject);
     }
 
     // ---------- Bot ----------
@@ -175,7 +188,7 @@ class Einsatzlauf : IAusfuehrung
             {
                 var m = (Mann)g;
                 float d = Vector3.Distance(m.hirn.ort, bot.transform.position);
-                if (m.Lebt && d < nah && str.Sicht(bot.Auge, m.hirn.ort + new Vector3(0, 1.2f, 0))) { nah = d; feind = m; }
+                if (m.Kaempft && d < nah && str.Sicht(bot.Auge, m.hirn.ort + new Vector3(0, 1.2f, 0))) { nah = d; feind = m; }
             }
         if (feind)
         {
@@ -216,7 +229,7 @@ class Einsatzlauf : IAusfuehrung
         if (z.werte.typ == "begleiten" && Mara && Vector3.Distance(Mara.transform.position, bot.transform.position) > 9) return Mara.transform.position;
         // In der Stellung: in ruhigen Momenten Munition holen
         if (z.werte.typ == "halten" && M.Nah(z.werte)) return Szene.alle.OfType<Munitionskiste>().FirstOrDefault()?.transform.position;
-        if (z.werte.typ == "ausschalten" && M.Trupp(z.werte.tag).Where(g => g.Lebt).OrderBy(g => Vector3.Distance(g.transform.position, bot.transform.position)).FirstOrDefault() is { } n)
+        if (z.werte.typ == "ausschalten" && M.Trupp(z.werte.tag).Where(g => g.Kaempft).OrderBy(g => Vector3.Distance(g.transform.position, bot.transform.position)).FirstOrDefault() is { } n)
             return n.transform.position;
         return M.OrtVon(z.werte.ort);
     }
@@ -231,6 +244,7 @@ class Einsatzlauf : IAusfuehrung
     void IAusfuehrung.Wirf(Hirn h, Vector3 von, Vector3 t) { }
     void IAusfuehrung.Lade(Hirn h, float s) { }
     void IAusfuehrung.Rufe(Hirn h, string art, string text) { }
+    void IAusfuehrung.Ergib(Hirn h) => ergeben++;
 
     // ---------- Die Prüfungen ----------
     public static void Alle(string daten, GegnerWerte w, Action<bool, string> pruefe, Func<double, int, string> F)
@@ -243,8 +257,8 @@ class Einsatzlauf : IAusfuehrung
                 var e = new Einsatzlauf(daten, id, w, stufe, 11 + stufe);
                 e.Laufe(id == "m2" ? 420 : 300);
                 bool gut = e.ergebnis is { geschafft: true };
-                pruefe(gut, $"{id} {w.stufen[stufe].id}: {(gut ? "geschafft" : e.ergebnis?.text ?? "hängt bei " + e.M.Kette.Aktuell?.werte.id + ", Bot " + e.SpielerOrt)} · {Zeiten(e)} · {e.gestellt} Gegner, höchstens {e.meiste} zugleich");
-                pruefe(e.meiste <= 13, $"{id} {w.stufen[stufe].id}: nie mehr als 13 Gegner zugleich ({e.meiste})");
+                pruefe(gut, $"{id} {w.stufen[stufe].id}: {(gut ? "geschafft" : e.ergebnis?.text ?? "hängt bei " + e.M.Kette.Aktuell?.werte.id + ", Bot " + e.SpielerOrt)} · {Zeiten(e)} · {e.gestellt} Gegner, höchstens {e.meiste} zugleich, {e.ergeben} geben auf");
+                pruefe(e.meiste <= 13 && e.figuren <= 16, $"{id} {w.stufen[stufe].id}: nie mehr als 13 Gegner zugleich ({e.meiste}), mit Aufgebenden höchstens 16 Figuren ({e.figuren})");
                 pruefe(e.inWand == 0, $"{id} {w.stufen[stufe].id}: niemand steckt in einer Wand ({e.inWand} Schritte)");
                 var fehlt = Debug.meldungen.Where(m => m.Contains("fehlt") || m.StartsWith("FEHLER")).ToList();
                 pruefe(fehlt.Count == 0, $"{id}: alle Orte da {string.Join(" | ", fehlt)}");
