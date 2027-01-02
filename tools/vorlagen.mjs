@@ -9,7 +9,7 @@ import { TYPEN } from './auftrag.mjs'
 import { unitySlug, SPIELE } from './unity/projekt.mjs'
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'unity/vorlagen')
-export const VORLAGEN = ['system', 'plan', 'arbeit', 'fertig', 'fix-runde', 'blick-runde', 'live', 'helfer', 'schwarm']
+export const VORLAGEN = ['system', 'plan', 'arbeit', 'fertig', 'fix-runde', 'fort-runde', 'blick-runde', 'live', 'helfer', 'schwarm']
 
 // Grenzen für Daten-Abschnitte (Zeichen)
 export const GRENZEN = { kontext: 1800, plan: 4000, offen: 6, punkt: 300, verlauf: 4, verlaufEintrag: 400, bericht: 3000, karte: 21000, modelle: 2500 }
@@ -182,7 +182,7 @@ const berichtText = b => b ? daten(typeof b === 'string' ? b : JSON.stringify(b)
 // Fix-Runde nach der Prüfung (gleiche Sitzung, erstes Bild inline)
 export function fixPrompt({ runde, max, ziel, plan, offen, bericht, bilder, spiel } = {}) {
   return [
-    abschnitt('Prüf-Runde', vorlage('fix-runde', rundeVars({ runde, max, spiel, bilder }))),
+    abschnitt('Prüf-Runde', vorlage('fix-runde', 'fort-runde', rundeVars({ runde, max, spiel, bilder }))),
     abschnitt('Ziel (Daten)', daten(ziel, 2000)),
     abschnitt('Plan (Daten)', planText(plan)),
     abschnitt('Offene Punkte (Daten)', offenText(offen) || 'keine'),
