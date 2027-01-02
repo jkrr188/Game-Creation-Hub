@@ -166,29 +166,6 @@ def lackteil(k, f, fest=None):
         lack(k, p, n, i, fest)
 
 
-def zerschneide(P, N, I, hoehen):
-    """Dreiecke an waagrechten Ebenen teilen"""
-    for h in hoehen:
-        P, N, aus = list(P), list(N), []
-        for t in I:
-            d = [P[j][1] - h for j in t]
-            if max(d) <= 1e-6 or min(d) >= -1e-6:
-                aus.append(t)
-                continue
-            oben, unten = [], []
-            for q in range(3):
-                a, b = t[q], t[(q + 1) % 3]
-                (oben if d[q] >= 0 else unten).append(a)
-                if d[q] * d[(q + 1) % 3] < 0:
-                    s = d[q] / (d[q] - d[(q + 1) % 3])
-                    P.append(P[a] + (P[b] - P[a]) * s), N.append(einheit(N[a] + (N[b] - N[a]) * s))
-                    oben.append(len(P) - 1), unten.append(len(P) - 1)
-            for v in (oben, unten):
-                aus += [(v[0], v[q], v[q + 1]) for q in range(1, len(v) - 1)]
-        P, N, I = np.array(P), np.array(N), np.array(aus)
-    return P, N, I
-
-
 class Tast:
     """Tastet die Blechfläche ab: Strahl → vorderster Treffer und Normale"""
 
@@ -211,6 +188,128 @@ class Tast:
         j = np.flatnonzero(m)[t[m].argmin()]
         n = einheit(np.cross(e1[j], e2[j]))
         return o + d * t[j], n if n @ d < 0 else -n
+
+
+class Glas:
+    """Leuchtenglas neu vernetzt: geordnetes Gitter auf der alten Fläche, quer zur Blickrichtung `aus` abgetastet, mit Prismenrillen"""
+
+    def __init__(self, P, I, aus):
+        from shapely.geometry import MultiPoint
+        self.aus = einheit(V(*aus))
+        self.quer = np.cross(V(0, 1, 0), self.aus)
+        self.tast = Tast.__new__(Tast)
+        self.tast.T = P[I]
+        self.h = np.array(MultiPoint(np.c_[P @ self.quer, P[:, 1]]).convex_hull.simplify(0.0006).exterior.coords)
+        self.m = self.h.mean(0)
+        self.y0, self.y1 = self.h[:, 1].min(), self.h[:, 1].max()
+
+    def punkt(self, s, y):
+        for zu in (0.002, 0.01, 0.03, 0.08):  # am Rand etwas nach innen rücken, bis der Strahl trifft
+            a, b = s + (self.m[0] - s) * zu, y + (self.m[1] - y) * zu
+            p, n = self.tast(self.quer * a + V(0, b, 0) + self.aus * 5, -self.aus)
+            if p is not None:
+                return p + self.quer * (s - a) + V(0, y - b, 0), n
+        return None, None
+
+    def breite(self, y):
+        y = np.clip(y, self.y0 + 2e-4, self.y1 - 2e-4)
+        a, b = self.h[:-1], self.h[1:]
+        m = (a[:, 1] - y) * (b[:, 1] - y) <= 0
+        a, b = a[m], b[m]
+        d = b[:, 1] - a[:, 1]
+        s = np.where(np.abs(d) < 1e-9, a[:, 0], a[:, 0] + (y - a[:, 1]) / np.where(np.abs(d) < 1e-9, 1, d) * (b[:, 0] - a[:, 0]))
+        return s.min(), s.max()
+
+    def zeile(self, y, n=9):
+        return [p for p in (self.punkt(s, y)[0] for s in np.linspace(*self.breite(y), n)) if p is not None]
+
+    def rand(self):
+        r = [p for p in (self.punkt(*q)[0] for q in self.h[:-1]) if p is not None]
+        return [*r, r[0], r[1]]
+
+    def netz(self, k, mat, lo=-9, hi=9, wy=0, wx=0, tief=0.0013):
+        lo, hi = max(lo, self.y0), min(hi, self.y1)
+        ys = np.linspace(lo, hi, 2 * round((hi - lo) / wy) + 1 if wy else 6)
+        m = 2 * round(np.ptp(self.h[:, 0]) / wx) + 1 if wx else 10
+        R = []
+        for j, y in enumerate(ys):
+            z = []
+            for i, s in enumerate(np.linspace(*self.breite(y), m)):
+                p, n = self.punkt(s, y)
+                if p is None:
+                    p, n = z[-1] if z else (self.quer * s + V(0, y, 0) + self.aus * (self.tast.T.reshape(-1, 3) @ self.aus).max(), self.aus)
+                z.append((p, n))
+            R.append([p - n * tief * bool((wy and j % 2) or (wx and i % 2)) for i, (p, n) in enumerate(z)])
+        k.gitter(mat, R, kante=7)
+
+
+def fugen(k, P, I):
+    """Spaltmaße: Wo zwei Blechteile aneinanderstoßen, bekommt die Kante eine dunkle Fuge und innen eine schmale Fase, die Licht fängt"""
+    from scipy.spatial import cKDTree
+    K = stuecke(P, I)
+    _, nr = np.unique(np.round(P * 5000).astype(np.int64), axis=0, return_inverse=True)
+    J = nr.reshape(-1)[I]
+    F = flaeche(P, I)
+    gross = np.linalg.norm(F, axis=1)
+    F /= gross[:, None] + 1e-12
+    a = np.sort(np.stack([J, np.roll(J, -1, 1)], 2), 2).reshape(-1, 2)
+    sch = a[:, 0].astype(np.int64) * (J.max() + 1) + a[:, 1]
+    o = np.argsort(sch, kind='stable')
+    g = np.flatnonzero(sch[o][1:] == sch[o][:-1])
+    e, f = o[g], o[g + 1]
+    m = (np.einsum('ij,ij->i', F[e // 3], F[f // 3]) < 0.88) & (gross[e // 3] > 1e-8) & (gross[f // 3] > 1e-8)
+    e, f = e[m], f[m]
+    A, B = P[I[e // 3, e % 3]], P[I[e // 3, (e % 3 + 1) % 3]]
+    c = (A + B) / 2
+    weg = c - np.c_[np.zeros(len(c)), np.full(len(c), 0.55), c[:, 2] * 0.6]
+    weg /= np.linalg.norm(weg, axis=1, keepdims=True)
+    wa, wb = np.einsum('ij,ij->i', F[e // 3], weg), np.einsum('ij,ij->i', F[f // 3], weg)
+    t = np.where(wa >= wb, e // 3, f // 3)
+    n, lang = F[t], np.linalg.norm(B - A, axis=1)
+    d = (B - A) / (lang[:, None] + 1e-12)
+    q = np.cross(n, d)
+    q *= -np.sign(np.einsum('ij,ij->i', P[I[t]].mean(1) - c, q))[:, None]  # zeigt vom Blech weg in die Fuge
+    teil = K[t]
+    X = np.concatenate([A + (B - A) * s for s in (0, .25, .5, .75, 1)])
+    Kx = np.tile(teil, 5)
+    weit = np.full(len(c), 9.0)
+    for s in np.unique(teil):
+        if (Kx != s).any():
+            m = teil == s
+            weit[m] = cKDTree(X[Kx != s]).query(c[m] + q[m] * 0.002)[0]
+    nah = (weit < 0.013) & (np.maximum(wa, wb) > 0.25) & (lang > 0.0015)    # Nur durchgehende Fugen: zusammenhängende Kanten, zusammen mindestens 30 cm und überwiegend dicht am Nachbarblech
+    w = np.flatnonzero(nah)
+    _, ecke = np.unique(np.round(np.concatenate([A[w], B[w]]) * 1000).astype(np.int64), axis=0, return_inverse=True)
+    ecke = ecke.reshape(2, -1)
+    l = np.arange(ecke.max() + 1)
+    while True:
+        alt = l.copy()
+        u = np.minimum(l[ecke[0]], l[ecke[1]])
+        np.minimum.at(l, ecke[0], u), np.minimum.at(l, ecke[1], u)
+        if (l == alt).all():
+            break
+    zug = l[ecke[0]]
+    ganz, dicht = np.bincount(zug, lang[w], len(l)), np.bincount(zug, lang[w] * (weit[w] < 0.0075), len(l))
+    m = np.zeros(len(c), bool)
+    m[w] = (ganz[zug] > 0.30) & (dicht[zug] > 0.5 * ganz[zug])
+    A, B, n, q, d = A[m], B[m], n[m], q[m], d[m]
+    anz = len(A)
+    print('Fugenkanten', anz, 'nah', nah.sum(), 'Kanten', len(nah), 'Länge', (lang[m].sum()).round(1))
+    dreht = np.einsum('ij,ij->i', np.cross(B - A, q), n) < 0
+    i = np.arange(anz)
+
+    def streifen(innen, aussen, hoch):
+        v = np.concatenate([A - d * 0.0004 + q * innen, B + d * 0.0004 + q * innen, B + d * 0.0004 + q * aussen, A - d * 0.0004 + q * aussen]) + np.tile(n, (4, 1)) * hoch
+        j = np.concatenate([np.c_[i, i + anz, i + 2 * anz], np.c_[i, i + 2 * anz, i + 3 * anz]])
+        w = np.tile(dreht, 2)
+        j[w] = j[w][:, ::-1]
+        return v, j
+
+    v, j = streifen(-0.0002, 0.0036, 0.0003)
+    k.tri('schwarz', v, j, np.tile(n, (4, 1)))
+    v, j = streifen(-0.0030, -0.0002, 0.00025)
+    kipp = n * 0.78 + q * 0.62
+    lack(k, v, np.concatenate([n, n, kipp, kipp]), j)
 
 
 # ---------- Delta ----------
@@ -245,6 +344,7 @@ def delta(k, innen, scheiben, schmutz):
                 u, v = .681 - (p[:, 1] - y0) / (y1 - y0) * .038, .8345 + p[:, 0] * .215
                 k.tri('lack', p, i, n, np.c_[u, 1 - v])
             lack(k, P, N, I[~heck])
+            fugen(k, P, I)
             continue
         if name.startswith('Glass'):
             for s in np.unique(K):
@@ -285,6 +385,9 @@ def delta(k, innen, scheiben, schmutz):
             p, n, i = nur(P, N, I[K == s])
             g, c = np.ptp(p, axis=0), p.mean(0)
             klein = g.max() < 0.017
+            zusatz = c[2] > 2.03 and 0.655 < p[:, 1].min() and p[:, 1].max() < 0.815 and np.abs(p[:, 0]).max() < 0.385
+            if zusatz or (name.startswith('Light') and c[2] > 1.85 and c[1] > 0.6):
+                continue  # Zusatz- und Hauptscheinwerfer baut scheinwerfer() neu
             if name.startswith('Detail'):
                 if s in (51, 52, 186):
                     continue
@@ -298,7 +401,7 @@ def delta(k, innen, scheiben, schmutz):
                         continue
                     m = 'chromdunkel'
                 elif 71 <= s <= 94:
-                    m = 'alu'
+                    continue  # Kühler: kuehler()
                 elif s in (131, 135, 136, 28):
                     m = 'schwarz'
             elif name.startswith('Exhaust'):
@@ -308,15 +411,27 @@ def delta(k, innen, scheiben, schmutz):
             elif name.startswith('Light_Rear'):
                 m = 'chromdunkel' if klein else 'chrom'
             elif name.startswith('Light_glass.001'):
-                p, n, i = zerschneide(p, n, i, LEUCHTE)
-                y = p[i][:, :, 1].mean(1)
-                b = (y > LEUCHTE[0]) & (y < LEUCHTE[1])
-                for w, t in (('blinker', b), ('ruecklicht', ~b)):
-                    k.tri(w, *(lambda a: (a[0], a[2], a[1]))(nur(p, n, i[t])))
+                # Kammern: unten Rückstrahler mit Pyramiden, darüber Riffelglas; dazwischen dunkle Stege
+                a = Glas(p, i, (np.sign(c[0]) * 0.8, 0, -1))
+                a.netz(k, 'ruecklicht', hi=0.664, wy=0.009, wx=0.010)
+                a.netz(k, 'ruecklicht', 0.664, LEUCHTE[0], 0.0073)
+                a.netz(k, 'blinker', *LEUCHTE, 0.0093)
+                a.netz(k, 'ruecklicht', lo=LEUCHTE[1], wy=0.0073)
+                for h in (0.664, *LEUCHTE):
+                    k.rohr('schwarz', a.zeile(h), 0.0022, 5)
+                k.rohr('gummi', a.rand(), 0.0034, 6, False)
                 continue
             elif name.startswith('Light_glass.002'):
+                if c[2] > 1.9:
+                    a = Glas(p, i, (np.sign(c[0]) * 0.6, 0, 1))
+                    a.netz(k, 'blinker', wx=0.0075)
+                    k.rohr('gummi', a.rand(), 0.0022, 6, False)
+                    continue
                 m = 'blinker'
             else:
+                if c[2] > 1.9 and np.ptp(p[:, 0]) > 0.09:  # Nebelscheinwerfer
+                    Glas(p, i, (0, 0, 1)).netz(k, 'streuglas', wx=0.0085, tief=0.0014)
+                    continue
                 m = 'streuglas'
             k.tri(m, p, i, n)
 
@@ -362,9 +477,151 @@ def gewebe(k, mat, x0, x1, y0, y1, z, weit=0.011, r=0.0011):
         k.rohr(mat, [(x, y, z(x, y) + r) for x in np.linspace(x0, x1, 5)], r, 4, False)
 
 
+def scheinwerfer(k, ort, r, tief, zusatz, riffel):
+    """Runder H1-Scheinwerfer, Achse +z: Parabolreflektor, Birne mit Blendkappe, Streuglas, Zierring; als Zusatzlampe mit Topf, Klammern und Bügel"""
+    o, z = V(*ort), (0, 0, 1)
+    innen = r - 0.005
+    bahn = [(-tief + (tief - 0.005) * (q / innen) ** 2, q) for q in np.linspace(innen, 0.013, 7)]
+    k.drehteil('chrom', bahn, o, z, 30)
+    k.drehteil('schwarz', [(bahn[-1][0], 0.013), (-tief - 0.004, 0.012), (-tief - 0.004, 0.0)], o, z, 16)
+    # Birne: Sockel, Glaskolben, Blendkappe auf drei Stegen
+    kopf = -tief + 0.034
+    k.drehteil('chromdunkel', [(-tief - 0.004, 0.0095), (-tief + 0.005, 0.0095), (-tief + 0.005, 0.006)], o, z, 12)
+    k.drehteil('birne', [(-tief + 0.005, 0.0062), (kopf - 0.006, 0.0062), (kopf, 0.003), (kopf + 0.001, 0)], o, z, 12)
+    k.drehteil('chrom', [(kopf - 0.011, 0.0100), (kopf + 0.003, 0.0100), (kopf + 0.007, 0.0070), (kopf + 0.0085, 0)], o, z, 12, 50)
+    k.drehteil('schwarz', [(kopf + 0.003, 0.0096), (kopf - 0.011, 0.0096)], o, z, 12)
+    for w in (90, 210, 330):
+        e = V(np.cos(np.radians(w)), np.sin(np.radians(w)), 0)
+        k.rohr('chromdunkel', [o + e * 0.0098 + V(0, 0, kopf - 0.006), o + e * 0.026 + V(0, 0, np.interp(0.026, [q for _, q in bahn[::-1]], [l for l, _ in bahn[::-1]]))], 0.0011, 4, False)
+    # Dichtung, Zierring, Fassung
+    k.drehteil('gummi', [(0.0012, r), (0.0016, r - 0.0035), (-0.005, r - 0.0052)], o, z, 36)
+    k.drehteil('chromdunkel' if zusatz else 'chrom', [(-0.010, r + 0.0055), (0.000, r + 0.0060), (0.0028, r + 0.0045), (0.0034, r + 0.0022), (0.0018, r - 0.0004)], o, z, 32, 50)
+    # Streuglas: gewölbt; geriffelt (Breitstrahler) oder klar mit Ringprisma (Fernlicht)
+    g, wolb = r - 0.0008, 0.011 if zusatz else 0.008
+    if riffel:
+        xs, R = np.linspace(-g, g, 31), []
+        for t in np.linspace(-1, 1, 6):
+            y = t * np.sqrt(np.maximum(g * g - xs * xs, 0))
+            rand = np.clip((1 - np.hypot(xs, y) / g) * 9, 0, 1)
+            R.append(np.c_[xs, y, 0.001 + wolb * (1 - (xs ** 2 + y ** 2) / g ** 2) - 0.0013 * (np.arange(31) % 2) * rand] + o)
+        k.gitter('streuglas', R, kante=9)
+    else:
+        prof = [(0.001 + wolb * (1 - (q / g) ** 2) + dz, q) for q, dz in ((g, 0), (g * .85, 0), (g * .70, 0), (g * .56, 0), (g * .54, -.0016), (g * .46, 0), (g * .44, -.0016), (g * .36, 0), (g * .34, -.0016), (g * .26, 0), (g * .13, 0), (0, 0))]
+        k.drehteil('streuglas', prof, o, z, 28, 14)
+    if not zusatz:
+        k.drehteil('kunststoff', [(-0.014, r + 0.013), (0.000, r + 0.0125), (0.0015, r + 0.0100), (-0.004, r + 0.0062), (-0.010, r + 0.0062)], o, z, 32, 40)
+        return
+    k.drehteil('kunststoff', [(-tief - 0.009, 0), (-tief - 0.009, 0.026), (-tief - 0.004, 0.034), (-tief * 0.55, r - 0.006), (-0.018, r + 0.003), (-0.013, r + 0.0075), (-0.006, r + 0.0075), (-0.005, r + 0.005)], o, z, 28, 32)
+    for w in (90, 210, 330):
+        e = V(np.cos(np.radians(w)), np.sin(np.radians(w)), 0)
+        D = dreh(0, 0, w - 90)
+        k.kasten('chromdunkel', o + e * (r + 0.0078) + V(0, 0, -0.004), (0.014, 0.004, 0.016), 0.001, D, 1)
+        k.drehteil('chromdunkel', [(0, 0.0034), (0.0022, 0.0030), (0.0022, 0)], o + e * (r + 0.0095) + V(0, 0, -0.005), e, 6, 30)
+    # Bügel und Fuß
+    w = np.radians(np.linspace(180, 360, 15))
+    k.rohr('schwarz', [o + V(np.cos(t) * (r + 0.0125), np.sin(t) * (r + 0.0125), -0.022) for t in w], 0.0042, 6)
+    k.kasten('schwarz', o + V(0, -r - 0.018, -0.026), (0.046, 0.012, 0.030), 0.002, None, 1)
+    for s in (1, -1):
+        schraube(k, o + V(s * (r + 0.0140), 0.002, -0.022), (s, 0, 0), 0.0055, h=0.006)
+
+
+def kuehler(k):
+    """Ladeluft- und Wasserkühler hinter dem Gitter: senkrechte Rohre, davor schräge Lamellen mit Tiefe"""
+    for x in np.arange(-0.345, 0.346, 0.0115):
+        k.gitter('alu', [[(x + a, y, zz) for a, zz in ((-0.0035, 1.893), (0, 1.899), (0.0035, 1.893))] for y in (0.390, 0.757)], kante=20)
+    for y in np.arange(0.398, 0.757, 0.0153):
+        k.loft('alu', [[(x, y + 0.0060, 1.906), (x, y - 0.0060, 1.930), (x, y - 0.0008, 1.9325), (x, y + 0.0085, 1.907)] for x in (-0.352, 0.352)][::-1], True, 20)
+
+
+def luefter(k):
+    """Haubenschlitze: aufgestellte Lamellen mit dunkler Öffnung nach hinten, seitlich gefasst"""
+    oben = Tast(k)
+    oben.T = np.concatenate([p[i] for m in ('lack', 'kunststoff', 'schwarz') for p, _, _, i in k.teile[m]])
+    for x0, x1, z0, z1, anz in ((-0.455, 0.455, 1.095, 1.222, 6), (-0.410, 0.410, 1.660, 1.762, 5), (0.580, 0.670, 1.655, 1.745, 5), (-0.670, -0.580, 1.655, 1.745, 5)):
+        xs = np.linspace(x0, x1, 9 if x1 - x0 > 0.5 else 3)
+        # glatte Fläche durch die Oberseite des Einsatzes, damit die Lamellen gerade stehen
+        q = [oben((x, 1.3, z), (0, -1, 0))[0] for x in np.linspace(x0, x1, 9) for z in np.linspace(z0, z1, 9)]
+        q = np.array([p for p in q if p is not None and p[1] > 0.7])
+        form = lambda x, z: np.stack([np.ones_like(x), x - (x0 + x1) / 2, z - (z0 + z1) / 2, (x - (x0 + x1) / 2) ** 2], -1)
+        for _ in range(3):
+            b = np.linalg.lstsq(form(q[:, 0], q[:, 2]), q[:, 1], rcond=None)[0]
+            e = q[:, 1] - form(q[:, 0], q[:, 2]) @ b
+            q = q[e > -0.001] if (e > -0.001).sum() > 12 else q
+        hoehe = lambda x, z: float(form(np.array(x), np.array(z)) @ b)
+        for z in np.linspace(z0 + 0.016, z1, anz):
+            ringe = []
+            for x in xs:
+                u, v = hoehe(x, z), hoehe(x, z - 0.012)
+                ringe.append([(x, u - 0.001, z), (x, u + 0.0010, z), (x, v + 0.0090, z - 0.013), (x, v + 0.0074, z - 0.013)])
+            f = np.asarray(ringe)
+            n = np.cross(f[0, 1] - f[0, 0], f[0, 2] - f[0, 1])
+            k.loft('kunststoff', f if n[0] > 0 else f[:, ::-1], True, 25)
+        for x in (x0, x1):
+            k.rohr('gummi', [(x, hoehe(x, z) + 0.002, z) for z in np.linspace(z0 - 0.002, z1 + 0.002, 3)], 0.0032, 5)
+
+
+def kleinteile(k, tast):
+    """Schrauben, Gummilippe, Wagenheberaufnahmen, Streben, Einsatz in den Radhäusern"""
+    # Gummilippe an der Unterkante der Frontschürze
+    lippe = []
+    for x in np.linspace(-0.80, 0.80, 41):
+        for y in np.arange(0.236, 0.34, 0.004):
+            p, n = tast((x, y, 3), (0, 0, -1))
+            if p is not None and p[2] > 1.7:
+                lippe.append((x, y - 0.002, p[2] - 0.003))
+                break
+    if len(lippe) > 20:
+        k.rohr('gummi', lippe, 0.0065, 6)
+    # Schnellverschlüsse an der Stoßstange
+    for x in (-0.62, -0.25, 0.25, 0.62):
+        p, n = tast((x, 0.583, 3), (0, 0, -1))
+        if p is not None and p[2] > 1.9 and n[2] > 0.7:
+            k.drehteil('alu', [(0, 0.0115), (0.0015, 0.0110), (0.0022, 0.0085), (0.0010, 0.0070), (0.0010, 0)], p, n, 16, 30)
+            k.kasten('chromdunkel', p + n * 0.0014, (0.0105, 0.0022, 0.002), 0.0005, None, 1)
+    # Wagenheberaufnahmen im Schweller
+    for s in (1, -1):
+        for z in (0.62, -0.66):
+            p, n = tast((s * 2, 0.262, z), (-s, 0, 0))
+            if p is not None and abs(p[0]) > 0.7:
+                k.drehteil('alu', [(0, 0.026), (0.003, 0.025), (0.004, 0.022), (0.004, 0.016), (-0.001, 0.015)], p, n, 20, 30)
+                k.drehteil('schwarz', [(0.0012, 0.0155), (0.0011, 0)], p, n, 14)
+    # Unterfahrschutz: gerollte Vorderkante und Streben zur Schürze
+    k.rohr('alu', [(x, 0.282, 2.023) for x in (-0.512, -0.508, 0.508, 0.512)], [0.005, 0.0085, 0.0085, 0.005], 10)
+    for s in (1, -1):
+        k.rohr('alu', [(s * 0.47, 0.262, 1.985), (s * 0.47, 0.335, 1.955)], 0.0070, 8)
+    # Radhäuser: Sicken und Klipse auf der Schale
+    schale = Tast(k)
+    schale.T = np.concatenate([p[i] for p, _, _, i in k.teile['unterboden']])
+    for zr in ACHSEN:
+        for s in (1, -1):
+            for x in (0.645, 0.700, 0.755):
+                bahn = []
+                for w in np.radians(np.arange(40, 141, 7)):
+                    d = V(0, np.sin(w), np.cos(w))
+                    p, _ = schale((s * x, NABE, zr), d)
+                    if p is None or not 0.38 < np.hypot(p[1] - NABE, p[2] - zr) < 0.56:
+                        if len(bahn) > 2:
+                            k.rohr('unterboden', bahn, 0.0042, 4, False)
+                        bahn = []
+                        continue
+                    bahn.append(p - d * 0.0005)
+                    if x == 0.755 and len(bahn) % 4 == 2:
+                        k.drehteil('kunststoff', [(0, 0.011), (0.002, 0.0105), (0.0035, 0.006), (0.0035, 0)], p + V(s * 0.022, 0, 0), -d, 10, 30)
+                if len(bahn) > 2:
+                    k.rohr('unterboden', bahn, 0.0042, 4, False)
+
+
 def anbau(k):
     tast = Tast(k)
     dach = lambda x, z: tast((x, 3, z), (0, -1, 0))
+    for s in (1, -1):
+        scheinwerfer(k, (s * 0.1025, 0.737, 2.103), 0.0705, 0.058, True, False)
+        scheinwerfer(k, (s * 0.2970, 0.737, 2.103), 0.0705, 0.058, True, True)
+        scheinwerfer(k, (s * 0.5075, 0.6945, 1.953), 0.0600, 0.060, False, False)
+        scheinwerfer(k, (s * 0.6600, 0.6945, 1.954), 0.0600, 0.060, False, True)
+    kuehler(k)
+    luefter(k)
+    kleinteile(k, tast)
 
     # Radläufe: Gummilippe, Schrauben, Schmutzfänger
     for zr in ACHSEN:
@@ -650,6 +907,17 @@ def backen():
 if __name__ == '__main__':
     if 'backen' in sys.argv:
         backen()
+    elif 'teile' in sys.argv:  # Übersicht der Einzelteile des Delta: Nummer, Dreiecke, kleinste und größte Ecke
+        for name, mat, P, N, I in glb_lesen(quelle()):
+            if name.startswith(('rad_', 'rim_')):
+                continue
+            P = P * [1.13, 1.0366, 1.0366] + [0, 0.022, 0.013366]
+            K = stuecke(P, I)
+            print('==', name, mat, len(I), K.max() + 1)
+            for s in np.unique(K):
+                p = P[np.unique(I[K == s])]
+                if np.ptp(p, axis=0).max() > 0.06 and p[:, 0].mean() > -0.02:
+                    print(s, (K == s).sum(), *p.min(0).round(3), '|', *p.max(0).round(3))
     else:
         t = baue()
         print({n.name: n.zahl() for n in t}, sum(n.zahl() for n in t))
