@@ -14,7 +14,7 @@ namespace Rallye
     public static class RallyeAuto
     {
         const string ORDNER = "Assets/Spiele/rallye", MODELL = ORDNER + "/Modelle/rallyeauto.glb";
-        const int STUFEN = 6, STAND = 8, EBENE = 20; // EBENE: nur der Wagen, damit ihn seine eigene Spiegelsonde nicht sieht
+        const int STUFEN = 6, STAND = 9, EBENE = 20; // EBENE: nur der Wagen, damit ihn seine eigene Spiegelsonde nicht sieht
         // STAND erhöhen, wenn sich Lack oder Schmutz ändern
         static NetzLager lager;
         static Mesh Lege(Mesh m) { AssetDatabase.AddObjectToAsset(m, lager); return m; }
@@ -168,6 +168,7 @@ namespace Rallye
             h.influenceVolume.boxSize = new Vector3(2.3f, 1.6f, 5);
             h.influenceVolume.boxBlendDistancePositive = h.influenceVolume.boxBlendDistanceNegative = Vector3.one * .08f;
             h.settingsRaw.cameraSettings.culling.cullingMask = ~(1 << EBENE);
+            h.weight = .5f; // voll färbt der besonnte Schotter Weiß gelb und die Felge bronze
         }
 
         /// Zwei echte Lichtkegel vor den Birnen, ohne Schatten: In Sonne kaum zu sehen, in Wald und Schatten hellen sie die Straße auf

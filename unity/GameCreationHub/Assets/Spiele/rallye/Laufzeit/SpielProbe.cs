@@ -41,8 +41,8 @@ namespace Rallye
             {
                 // Erst zählen, wie viele Schritte es bis dorthin sind, dann dieselbe Fahrt noch einmal und das Ende zeigen
                 sicht.blick = v.blick; bot = new Bot(f); Los(0); int bis = 0; while (bis < 60 * 300 && f.s < v.s) { f.Schritt(bot.Denk()); bis++; } bot = new Bot(f); Los(0);
-                for (int i = 0; i < bis; i++) { Rechne(); if (i < bis - 200) continue; Zeichne(1, Fahrwerk.DT); if (i < bis - ZEIGEN) continue; Fest(v.ab, v.fov); yield return null; if (hand) kamera.Render(); }
-                for (int i = 0; i < 10; i++) { Fest(v.ab, v.fov); yield return null; if (hand) kamera.Render(); } if (!hand) yield return new WaitForEndOfFrame(); // Belichtung und Glättung beruhigen
+                for (int i = 0; i < bis; i++) { Rechne(); if (i < bis - 200) continue; Zeichne(1, Fahrwerk.DT); if (i < bis - ZEIGEN) continue; Fest(v.ab, v.fov); yield return null; if (hand) { ReflectionProbe.UpdateCachedState(); kamera.Render(); } }
+                for (int i = 0; i < 10; i++) { Fest(v.ab, v.fov); yield return null; if (hand) { ReflectionProbe.UpdateCachedState(); kamera.Render(); } } if (!hand) yield return new WaitForEndOfFrame(); // Belichtung und Glättung beruhigen
                 var t = new Texture2D(1920, 1080, TextureFormat.RGB24, false); var alt = RenderTexture.active; RenderTexture.active = rt; t.ReadPixels(new(0, 0, 1920, 1080), 0, 0); RenderTexture.active = alt; File.WriteAllBytes(Path.Combine(ordner, $"{variante}-{v.name}.png"), t.EncodeToPNG()); Destroy(t); Debug.Log($"BILD {variante}-{v.name} bei {f.s:0} m, {f.Tempo * 3.6f:0} km/h, {(f.luft ? "Luft" : "Boden")}");
             }
             Ende();

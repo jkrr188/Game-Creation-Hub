@@ -25,7 +25,8 @@ Bilder in `Assets/Spiele/rallye/Texturen/`: lack.png (Farbe), lack_normal.png (B
 Rückseiten sind in Unity unsichtbar. `schau.py` zeigt sie deshalb auch nicht (`EINSEITIG`).
 Skripte starten: `node tools/unity/hub.mjs modell rallye <skript.py> …` (Sekunden, ohne Unity, mehrere gleichzeitig).
 1. Modul ändern, Vorschau ansehen: `schau.py --modul rad --blick radnah,vorn`. Nachbessern, bis es wie ein Foto wirkt. Ganzes Auto: ohne `--modul`.
-2. Bilder neu, falls geändert: `rallye-lack.py` (Lack und Schmutz), `rad.py bilder`, `cockpit.py bilder`, `fahrer.py bilder`.
+2. Form der Karosserie geändert: `karosse.py backen` (Schatten in den Fugen, 90 s), danach immer `rallye-lack.py lack schmutz`. Sonst liegen dunkle Linien neben den Kanten.
+   Bilder neu, falls geändert: `rallye-lack.py` (Lack und Schmutz), `rad.py bilder`, `cockpit.py bilder`, `fahrer.py bilder`.
 3. Zum Schluss einer für alle: `rallye-auto.py` prüft Teile, Namen und Dreiecke und schreibt `Modelle/rallyeauto.glb`. Danach erst Unity (`fotos rallye kozji`, Bilder „Auto vorn“ und „Auto hinten“).
 Jeder ändert nur seine eigenen Dateien. Aufteilung für Helfer: Karosserie (`karosse.py`), Räder und Fahrwerk (`rad.py`), Innenraum (`cockpit.py`), Fahrer und Hände (`fahrer.py`), Lack und Schmutz (`rallye-lack.py`), Stoffe, Licht und Spiegelung in Unity (`Editor/RallyeAuto.cs`, `Editor/RallyeBau.cs`).
 Neue Materialnamen: in `Editor/RallyeAuto.cs` (`Material`) und in `schau.py` (`STOFF`) eintragen.
