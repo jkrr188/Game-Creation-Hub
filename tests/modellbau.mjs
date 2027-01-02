@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync, readdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
-import { modell, skripte, modellText, fertigDa } from '../tools/unity/modellbau.mjs'
+import { modell, skripte, modellText, fertigDa, plaetze } from '../tools/unity/modellbau.mjs'
 import { createChatbilder, BILDNAME } from '../tools/chatbilder.mjs'
 import { finde, quellStand } from '../tools/unity/projekt.mjs'
 import { bauPrompt, helfer } from '../tools/vorlagen.mjs'
@@ -40,6 +40,7 @@ check((await Promise.all([1, 2, 3].map(() => los('langsam.py')))).every(r => r.o
 const ac = new AbortController(); setTimeout(() => ac.abort(), 300); skript('ewig.py', '"""x"""\nimport time\ntime.sleep(60)\n')
 const t2 = Date.now(); check((await modell(ROOT, spiel, 'ewig.py', [], { env, signal: ac.signal })).ok === false && Date.now() - t2 < 5000, 'Stopp bricht ab')
 check(!readdirSync(join(ROOT, '.spielwerk/unity/modell')).some(n => n.startsWith('platz')), 'Plätze danach wieder frei')
+check(plaetze(false, 28, 20e9).length === 5 && plaetze(true, 28, 20e9).length === 3 && plaetze(false, 4, 20e9).length === 3 && plaetze(false, 28, 5e9).length === 3, 'Plätze: 5 auf starken Rechnern, 3 neben einem laufenden Spiel')
 const vor = quellStand(ROOT, { ordner: spiel.ordner }, false); await new Promise(r => setTimeout(r, 30)); skript('teil.py', 'WERT = 8\n')
 check(quellStand(ROOT, { ordner: spiel.ordner }, false) === vor, 'Ein geändertes Skript allein löst keinen Unity-Bau aus')
 // ---------- Gemeinsame Ordner: „modelle“ in spiel.json ----------
