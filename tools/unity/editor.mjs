@@ -170,9 +170,11 @@ async function skripteNachUpdate(root, o) {
 }
 
 // nurSzene = Kennung aus spiel.json „szenen“: nur diese Szene neu bauen, andere veraltete bleiben bis zum nächsten vollen Bau liegen
-// art: 'kompilieren' | 'szene' | 'bauen' → { ok, meldung, fehler:[{datei,zeile,text}], sekunden, zeit, abgebrochen?, ausgelassen? }. Wirft nicht.
+// art: 'kompilieren' | 'szene' | 'bauen' | 'bilder' → { ok, meldung, fehler:[{datei,zeile,text}], sekunden, zeit, abgebrochen?, ausgelassen? }. Wirft nicht.
+//   bilder = ohne Programm und Fenster: veraltete Szenen bauen und im selben Unity-Start fotografieren (HubBilder.cs), nach „ordner“; an = Name eines Dings, das von nah gezeigt wird → dazu bilder:[Datei], meldungen:[]
+//     Spiele ohne eigene Bau-Methode brauchen vorher einen Auftrag „szene“
 //   zeit = Beginn des Baus (für „veraltet“): Was danach geändert wurde, steckt nicht sicher drin · ausgelassen = Satz, welche Szenen der Bau übersprungen hat
-export async function auftrag(root, { art, spiel = null, nurSzene = null }, { signal, timeout = 60 * MIN, env = process.env } = {}) {
+export async function auftrag(root, { art, spiel = null, nurSzene = null, ordner = null, an = null }, { signal, timeout = 60 * MIN, env = process.env } = {}) {
   let hinweise = [], platz = null, gut = false, ausgelassen = null, zeit = 0
   const start = Date.now(), erg = o => { gut = o.ok === true; return { ok: false, fehler: [], sekunden: Math.round((Date.now() - start) / 1000), zeit, ...(ausgelassen && { ausgelassen }), ...o, meldung: [o.meldung, ausgelassen, ...hinweise].filter(Boolean).join('\n') } }
   const b = bereit(root, env); if (!b.bereit) return erg({ meldung: b.grund })
@@ -186,17 +188,28 @@ export async function auftrag(root, { art, spiel = null, nurSzene = null }, { si
     rmSync(join(hubDir(root), 'laden.txt'), { force: true })
     const offen = editorOffen(root)
     if (art === 'bauen' && spiel) platz = machPlatz(spiel)
+    const lauf = async (...m) => {
+      const r = await batch(root, ['-quit', '-executeMethod', ...m], { signal, timeout, env }), fehler = logFehler(r.log)
+      return { log: r.log, wie: fehler.length ? 'nichts' : r.grund || r.code !== 1 ? 'abbruch' : 'fehler', err: r.grund ? { meldung: r.grund === 'zeit' ? 'Der Bau hat zu lange gedauert.' : r.grund === 'haengt' ? HAENGT : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' } : r.code !== 0 ? { meldung: logGrund(r.log), fehler } : null }
+    }
     // Eigene Bau-Methode eines Spiels: läuft nur ohne offenen Editor
-    if (art !== 'kompilieren' && spiel?.bauMethode) {
-      if (offen) return erg({ meldung: 'Dieses Spiel lässt sich nur bei geschlossenem Unity-Editor bauen.' })
-      const lauf = async (...m) => {
-        const r = await batch(root, ['-quit', '-executeMethod', ...m], { signal, timeout, env }), fehler = logFehler(r.log)
-        return { log: r.log, wie: fehler.length ? 'nichts' : r.grund || r.code !== 1 ? 'abbruch' : 'fehler', err: r.grund ? { meldung: r.grund === 'zeit' ? 'Der Bau hat zu lange gedauert.' : r.grund === 'haengt' ? HAENGT : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' } : r.code !== 0 ? { meldung: logGrund(r.log), fehler } : null }
-      }
+    if (art === 'bilder' || (art !== 'kompilieren' && spiel?.bauMethode)) {
+      if (offen) return erg({ meldung: art === 'bilder' ? 'Diese Bilder gehen nur bei geschlossenem Unity-Editor.' : 'Dieses Spiel lässt sich nur bei geschlossenem Unity-Editor bauen.' })
       await skripteNachUpdate(root, { signal, timeout, env })
       if (signal?.aborted) return erg({ meldung: 'abgebrochen', abgebrochen: true })
       // Mehrere Szenen: nur die bauen, die sich geändert haben (szene ohne Angabe = alle). Ist alles Material da, bekommen auch zuletzt übersprungene eine neue Chance
       const alt = art === 'szene' ? spiel.szenen.length ? spiel.szenen.map(s => s.id) : ['szene'] : alteSzenen(root, spiel, !hinweise.length), dran = nurSzene ? alt.filter(s => s === nurSzene) : alt
+      if (art === 'bilder') {
+        const alle = spiel.szenen.length ? spiel.szenen : [{ id: 'szene', szene: spiel.szene }], bauen = spiel.szeneMethode ? dran : []
+        const zeigen = (nurSzene ? [nurSzene] : bauen.length ? bauen.slice(0, an ? 1 : 3) : [alle[0].id]).map(id => alle.find(s => s.id === id).szene)
+        rmSync(ordner, { recursive: true, force: true }); mkdirSync(ordner, { recursive: true })
+        const fertig = bauen.length ? beginneSzenen(root, spiel, bauen, zeit) : () => []
+        const r = await lauf('Basis.Hub.Editor.HubBilder.Lauf', '-hubSzenenPfade', zeigen.join(), '-hubFotos', ordner, ...(bauen.length ? ['-hubBau', spiel.szeneMethode, ...(spiel.szenen.length ? ['-hubSzenen', bauen.join()] : [])] : []), ...(an ? ['-hubAn', an] : []))
+        const weg = fertig(r.err ? r.wie : 'ok'); if (r.err) return erg(r.err)
+        if (weg.length) ausgelassen = ausgelassenText(r.log, weg)
+        const b = json(join(ordner, 'bilder.json')), da = (b?.bilder || []).map(x => x.datei).filter(x => /^[a-z0-9_-]+\.jpg$/.test(x) && existsSync(join(ordner, x)))
+        return erg({ ok: da.length > 0, bilder: da, meldung: [bauen.length || !spiel.szeneMethode ? '' : 'Die Szene war schon aktuell.', ...(b?.meldungen || []), da.length ? '' : 'Unity hat keine Bilder geschrieben.'].filter(Boolean).join('\n') })
+      }
       if (dran.length && spiel.szeneMethode) {
         const fertig = beginneSzenen(root, spiel, dran, zeit), r = await lauf(spiel.szeneMethode, ...(spiel.szenen.length ? ['-hubSzenen', dran.join()] : []))
         const weg = fertig(r.err ? r.wie : 'ok')

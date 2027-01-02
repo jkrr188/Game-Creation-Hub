@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync, rmSync, statSync, statfsSync } from 'node:fs'
-import { homedir, setPriority } from 'node:os'
+import { availableParallelism, freemem, homedir, setPriority } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PROJEKT } from './projekt.mjs'
@@ -19,6 +19,8 @@ const INTER = { url: 'https://github.com/rsms/inter/releases/download/v4.1/Inter
 const PYTHON = '3.13', PAKETE = ['bpy==5.3.1', 'numpy==2.6.0', 'scipy==1.18.1', 'pillow==13.1.0', 'trimesh==5.2.6', 'shapely==2.2.0', 'mapbox_earcut==2.1.0']
 const ROH = 'https://raw.githubusercontent.com/jkrr188/Game-Creation-Hub/'
 const MERKMAL = createHash('sha256').update([UV.sha256, INTER.sha256, PYTHON, ...PAKETE].join()).digest('hex').slice(0, 12)
+// So viele Skripte rechnen gleichzeitig: auf starken Rechnern 5 (ab 20 Kernen und 10 GB frei), sonst und neben einem laufenden Spiel 3
+export const plaetze = (spielt, kerne = availableParallelism(), frei = freemem()) => Array.from({ length: !spielt && kerne >= 20 && frei > 10e9 ? 5 : 3 }, (_, i) => `platz-${i + 1}`)
 const schlaf = ms => new Promise(r => setTimeout(r, ms))
 const lebt = pid => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
 
@@ -124,7 +126,8 @@ export async function modell(root, spiel, skript, args, { signal, melde, env = p
   const py = await einrichten({ signal, melde, env })
   const nr = Date.now().toString(36) + process.pid.toString(36), aus = join(resolve(root), BILDER, spiel.slug, nr), tmp = join(aus, 'tmp')
   mkdirSync(tmp, { recursive: true })
-  const spielt = wirdGespielt(root), frei = await platz(join(resolve(root), BILDER), ['platz-1', 'platz-2', 'platz-3'], signal)
+  const spielt = wirdGespielt(root), voll = setTimeout(() => melde?.('Alle Plätze sind belegt, das Skript startet, sobald einer frei ist.'), 15000)
+  const frei = await platz(join(resolve(root), BILDER), plaetze(spielt), signal).finally(() => clearTimeout(voll))
   try {
     const r = await starte(py, [join(HIER, 'modellbau/los.py'), s.pfad, ...args], { cwd: s.heim.ordner, signal, ms: 15 * 60000, leise: true, env: {
       PATH: env.PATH, HOME: env.HOME || homedir(), LANG: 'C.UTF-8', TMPDIR: tmp, PYTHONDONTWRITEBYTECODE: '1', PYTHONWARNINGS: 'ignore', PYTHONUNBUFFERED: '1',

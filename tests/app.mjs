@@ -133,6 +133,16 @@ try {
   o = openOnly('#!/bin/sh\nexit 0\n', { SPIELWERK_APP_WAIT_MS: '1500' })
   check(!o.chrome, 'App beendet sich mit 0 (schon offen) → kein zweites Fenster')
   stub('nvidia-smi', 1)
+  // Läuft gerade ein Auftrag, startet nichts neu und holt nichts: nur das Fenster geht auf
+  {
+    const dienst = spawn(process.execPath, ['-e', "require('http').createServer((q,r)=>r.end('{\"app\":\"spielwerk\",\"arbeitet\":true}')).listen(0,'127.0.0.1',function(){console.log(this.address().port)})"], { stdio: ['ignore', 'pipe', 'inherit'] })
+    const port = await new Promise(f => dienst.stdout.once('data', d => f(String(d).trim())))
+    stub('flock'); stub('google-chrome-stable')
+    writeFileSync(join(repo, 'tools/stand-holen.sh'), `touch '${join(tmp, 'geholt')}'\n`); writeFileSync(join(bin, 'pkill'), `#!/bin/sh\ntouch '${join(tmp, 'beendet')}'\n`); chmodSync(join(bin, 'pkill'), 0o755)
+    const r = spawnSync('bash', [join(repo, 'start-spielwerk.sh')], { encoding: 'utf8', timeout: 60000, env: { PATH: bin, HOME: home, SPIELWERK_PORT: port, SPIELWERK_BROWSER: 'chrome' } })
+    dienst.kill()
+    check(r.status === 0 && /Claude arbeitet gerade/.test(r.stdout) && !existsSync(join(tmp, 'geholt')) && !existsSync(join(tmp, 'beendet')), `Start, während Claude arbeitet: kein Neustart, kein Update mittendrin (${r.stdout.trim().split('\n').pop()})`)
+  }
 
   // Desktop-Eintrag
   const desk = spawnSync('bash', ['tools/desktop-entry.sh', '/home/joni/Spielwerk'], { encoding: 'utf8' }).stdout

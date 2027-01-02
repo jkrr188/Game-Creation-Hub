@@ -9,7 +9,7 @@ import { TYPEN } from './auftrag.mjs'
 import { unitySlug, SPIELE } from './unity/projekt.mjs'
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'unity/vorlagen')
-export const VORLAGEN = ['system', 'plan', 'arbeit', 'fertig', 'fix-runde', 'blick-runde', 'live', 'helfer', 'schwarm']
+export const VORLAGEN = ['system', 'plan', 'arbeit', 'fertig', 'fix-runde', 'fort-runde', 'blick-runde', 'live', 'helfer', 'schwarm']
 
 // Grenzen für Daten-Abschnitte (Zeichen)
 export const GRENZEN = { kontext: 1800, plan: 4000, offen: 6, punkt: 300, verlauf: 4, verlaufEintrag: 400, bericht: 3000, karte: 21000, modelle: 2500 }
@@ -189,6 +189,9 @@ export function fixPrompt({ runde, max, ziel, plan, offen, bericht, bilder, spie
     abschnitt('Bericht (Daten)', berichtText(bericht)),
   ].filter(Boolean).join('\n\n')
 }
+
+// Nach einem Neustart des Dienstes mitten im Auftrag: im selben Gespräch zu Ende bringen
+export const fortPrompt = ({ ziel, spiel } = {}) => [abschnitt('Weiter nach Neustart', vorlage('fort-runde', grundVars({ spiel }))), abschnitt('Ziel (Daten)', daten(ziel, 2000))].filter(Boolean).join('\n\n')
 
 // Blick-Runde: einmal nach der ersten grünen Prüfung – Claude sieht sein Ergebnis an und bessert die schwächsten Stellen nach
 export function blickPrompt({ runde, max, ziel, plan, bericht, bilder, spiel } = {}) {

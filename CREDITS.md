@@ -659,6 +659,7 @@ Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. P
 - `Modelle/wracks.glb` wrack4, `Texturen/wrack4_*`: „Abandoned Generic Sedan 1 - Game Ready“ – Rashad Ibrahimli – CC-BY 4.0 – https://sketchfab.com/3d-models/abandoned-generic-sedan-1-game-ready-6a2169dafc254f399387a679305bb1bf (Netz vereinfacht, Texturen verkleinert, umgefärbt)
 - `Modelle/wracks.glb` wrack5, `Texturen/wrack5_*`: „Destroyed Car 03 / Backrooms Car (Gameready ver)“ – Renafox – CC-BY 4.0 – https://sketchfab.com/3d-models/destroyed-car-03-backrooms-car-gameready-ver-efc4dfe2c7284a64bc9281eb4f61d402 (Netz vereinfacht, Texturen verkleinert, umgefärbt)
 - Lizenztext CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Räder von Muscle und Pickup, `Texturen/raeder_*`: eigener Code (`Modellbau~/raeder.py`), erfundene Reifenmarken, MIT
 - Panzerung, Waffen, Cockpit, Arena, Tribünen, Kran, Presse: eigener Code, MIT. `Texturen/` (blech, spuren, arena_maske, banner, warn, fass, anzeigen): erzeugt mit `Modellbau~/arena.py`, erfundene Marken – CC0
 - Böden, Rost, Beton, Stoffe, Himmel, Rauch, Feuer, Staub: Textur-Bibliothek und Unity-Fassungen Häuserkampf und Motocross (Quellen oben), nicht kopiert
 

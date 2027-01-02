@@ -1,6 +1,7 @@
 // Werkzeug für den Hub-Claude (einziger erlaubter Befehl bei Unity-Spielen) und von Hand:
 //   node tools/unity/hub.mjs kompilieren            C#-Fehler aller Spiele zeigen (schnell)
 //   node tools/unity/hub.mjs szene <spiel> [szene]  Szene aus dem [HubSzene]-Code neu bauen
+//   node tools/unity/hub.mjs bilder <spiel> [szene] [--an <Name eines Dings>]   Szene bauen und im selben Lauf fotografieren: ohne Programm und Fenster, geht auch, während gespielt wird
 //   node tools/unity/hub.mjs fotos <spiel> [szene]  bauen, starten, Bilder + Bildrate + Fehler (szene: nur diese neu bauen und zeigen, siehe „szenen“ in spiel.json)
 //   node tools/unity/hub.mjs welt <spiel>           welt.json prüfen: Hat das laufende Spiel Licht und Dinge übernommen, und was hat es nicht gefunden?
 //   node tools/unity/hub.mjs modell <spiel> [skript.py …]   Modelle ohne Unity bauen und ansehen (Sekunden, mehrere gleichzeitig); ohne Skript: was es gibt
@@ -30,6 +31,13 @@ const lauf = async a => { const r = await auftrag(ROOT, a, { signal: ac.signal }
 try {
   if (befehl === 'kompilieren') { const r = await lauf({ art: 'kompilieren' }); aus(`Kompiliert ohne Fehler (${r.sekunden} s).`) }
   if (befehl === 'szene') { const s = spielVon(rest[0]), r = await lauf({ art: 'szene', spiel: s, nurSzene: szeneVon(s, rest[1]) }); aus(`Szene gebaut (${r.sekunden} s). ${r.meldung}`) }
+  if (befehl === 'bilder') {
+    const i = rest.indexOf('--an'), an = i < 0 ? null : rest.slice(i + 1).join(' ').trim().slice(0, 80) || aus('Nach --an fehlt der Name des Dings in der Szene', 2)
+    const s = spielVon(rest[0]), nurSzene = i === 1 ? null : szeneVon(s, rest[1]), ordner = join(ROOT, '.spielwerk/unity/bilder', s.slug)
+    if (!s.szeneMethode) await lauf({ art: 'szene', spiel: s })
+    const r = await lauf({ art: 'bilder', spiel: s, nurSzene, ordner, an })
+    aus([`Gebaut und fotografiert (${r.sekunden} s). ${r.meldung}`, 'Was erst im Spiel entsteht (Gras, Publikum, Rauch, Anzeigen), fehlt auf diesen Bildern.', 'Bilder (mit Read ansehen):', ...r.bilder.map(x => relative(ROOT, join(ordner, x)))].join('\n'))
+  }
   if (befehl === 'fotos') {
     const s = spielVon(rest[0]), nurSzene = szeneVon(s, rest[1]), r = await lauf({ art: 'bauen', spiel: s, nurSzene }), out = join(ROOT, '.spielwerk/unity/fotos', s.slug)
     // Bau-Zeitpunkt für den Dienst: ohne weitere Änderung baut er danach nicht noch einmal

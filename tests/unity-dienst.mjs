@@ -139,18 +139,35 @@ try {
   await api('/api/chat', { text: 'Denk lange nach LANGSAM', project: ID }); await sleep(300); wunsch('Der Sprung UWERT nach dem Neustart', 7); await bis(() => { try { return JSON.parse(readFileSync(`${STATE}/schlange.json`)).length === 1 } catch { return false } })
   const pidVor = JSON.parse(readFileSync(`${P}/Builds/.laeuft/${kopien()[0]}/lauf.json`)).pid
   srv.kill('SIGTERM'); await bis(async () => { try { await fetch(BASE + '/api/ping'); return false } catch { return true } }); vorF8 = JSON.parse(readFileSync(`${STATE}/chat.json`)).length
+  const unterbrochen = JSON.parse(readFileSync(`${STATE}/lauf.json`)); process.kill(unterbrochen.pid, 'SIGKILL') // wie beim Ausschalten: auch Claude ist weg
   srv = startDienst(); await verbinde()
-  const wieder = await spiel(); f8 = await fertig(1)
+  const wieder = await spiel(); f8 = await fertig(2)
   check(wieder.laeuft && wieder.f8 && kopien().length === 1 && JSON.parse(readFileSync(`${P}/Builds/.laeuft/${kopien()[0]}/lauf.json`)).pid === pidVor, 'Neustart des Dienstes: das laufende Spiel gehört wieder dazu, kein zweites Fenster')
   check(f8.some(m => m.role === 'user' && /nach dem Neustart/.test(m.text)), 'Neustart des Dienstes: der wartende Wunsch kommt dran')
+  check(f8.some(m => /Claude macht dort weiter, wo er war/.test(m.text || '')) && f8.findIndex(m => m.role === 'done') < f8.findIndex(m => m.role === 'user') && f8.find(m => m.role === 'claude')?.text.includes('resume=sess-1') && !existsSync(`${STATE}/lauf.json`), 'Neustart mitten im Auftrag, Claude weg: erst wird er im selben Gespräch zu Ende gebracht')
+  // Neustart des Dienstes, während Claude noch arbeitet: Claude macht allein weiter, danach wird trotzdem gebaut und neu geladen
+  await bis(async () => { const s = await spiel(); return s.laeuft && !s.veraltet && !(await api('/api/unity')).job }); await sleep(1500)
+  { const vor = log().match(/START/g).length, ping = async () => (await (await fetch(BASE + '/api/ping')).json()).arbeitet
+    const ruhig = await ping(); wunsch('Gib mir ein neues Auto UMACHT HALBLANG', 9); await bis(() => { try { return JSON.parse(readFileSync(`${STATE}/lauf.json`)).bei === 'claude' } catch { return false } }); await sleep(600)
+    const dabei = await ping()
+    srv.kill('SIGTERM'); await bis(async () => { try { await fetch(BASE + '/api/ping'); return false } catch { return true } }); vorF8 = JSON.parse(readFileSync(`${STATE}/chat.json`)).length
+    srv = startDienst(); await verbinde(); const danach = await ping(); f8 = await fertig(1)
+    check(!ruhig && dabei && danach, 'Ping sagt, ob gerade gearbeitet wird (dann startet das Startskript nicht neu)')
+    const d = f8.find(m => m.role === 'done')
+    check(f8.some(m => /Claude arbeitet weiter, danach wird gebaut/.test(m.text || '')) && d?.ok && d.phasen.some(p => p.name === 'build' && p.ok) && d.files.includes(ORDNER + '/Skripte/Test.cs') && !!(await bis(() => log().match(/START/g).length === vor + 1)), 'Neustart mitten im F8-Wunsch: Die Änderung wird gebaut und kommt im Spiel an')
+  }
   // Stopp: wartende Wünsche verschwinden nicht spurlos
   await api('/api/chat', { text: 'Denk lange nach LANGSAM', project: ID }); await sleep(300); wunsch('Mehr Blumen bitte', 8); await bis(() => { try { return JSON.parse(readFileSync(`${STATE}/schlange.json`)).length === 1 } catch { return false } })
   await api('/api/stop', {}); check(!!(await bis(async () => (await verlauf()).some(m => /Gestoppt.*Mehr Blumen bitte/.test(m.text || '')))) && !!(await bis(() => /fehler Gestoppt · dein Wunsch steht im Hub-Chat/.test(log()))), 'Stopp: wartende Wünsche stehen im Chat, und im Spiel steht es auch')
   await bis(async () => (await verlauf()).at(-1)?.role === 'done')
+  // Fertig ohne Änderung: das Spiel sagt es
+  vorF8 = (await verlauf()).length; wunsch('Was kann ich hier machen', 5); await fertig(1)
+  check(!!(await bis(() => /fertig Nichts am Spiel geändert · Echo/.test(log()))), 'F8: Hat Claude nichts geändert, steht das im Spiel')
+  const starts2 = log().match(/START/g).length
   // Baufehler: das Spiel läuft auf dem alten Stand weiter, Claude behebt ihn, der alte Bau bleibt solange erhalten
   vorF8 = (await verlauf()).length
   wunsch('Noch ein Hügel UKAPUTT', 4); f8 = await fertig(1)
-  check(f8.find(m => m.role === 'done')?.phasen.filter(p => p.name === 'build').map(p => p.ok).join() === 'false,true' && !!(await bis(() => log().match(/START/g).length === starts + 1)), 'F8: Baufehler wird behoben, dann erst neu geladen')
+  check(f8.find(m => m.role === 'done')?.phasen.filter(p => p.name === 'build').map(p => p.ok).join() === 'false,true' && !!(await bis(() => log().match(/START/g).length === starts2 + 1)), 'F8: Baufehler wird behoben, dann erst neu geladen')
   await bis(async () => (await spiel()).laeuft)
   await api('/api/unity/stop', { game: ID })
   check(!!(await bis(() => !kopien().length)) && !(await spiel()).laeuft && !existsSync(`${P}/Builds/${SLUG}.vorher`), 'F8: Beenden räumt die Kopie weg')
@@ -182,6 +199,17 @@ try {
   await api('/api/unity/bauen', { game: 'unity-hub-selbsttest-eigen' }); const zu = await bis(async () => !(await eigen()).veraltet && !(await api('/api/unity')).job)
   check(erst === 'a' && offen === true && zu && !alteSzenen('.', finde('.', 'unity-hub-selbsttest-eigen')).length, 'Mehrere Szenen: Ausprobieren baut nur eine, der Dienst baut danach den Rest')
   check((await eh('fotos', 'hub-selbsttest-eigen', 'c')).code === 2, 'Mehrere Szenen: unbekannter Name abgelehnt')
+  { // Bilder ohne Programm und Fenster: baut nur, was veraltet ist, im selben Unity-Start
+    const starts = () => { let t = ''; try { t = readFileSync(ulog, 'utf8').trim() } catch { } rmSync(ulog, { force: true }); return t ? t.split('\n') : [] }
+    starts(); await spaeter('NurB'); const neu = await eh('bilder', 'hub-selbsttest-eigen'), l1 = starts(), rest = alteSzenen('.', finde('.', eid)).join()
+    const nah = await eh('bilder', 'hub-selbsttest-eigen', 'a', '--an', 'Altes', 'Tor'), l2 = starts(), leer = await eh('bilder', 'hub-selbsttest-eigen', '--an', 'fehlt')
+    check(neu.code === 0 && l1.length === 1 && /-hubBau Eigen\.Bauen -hubSzenen b/.test(l1[0]) && !rest && /^\.spielwerk\/unity\/bilder\/hub-selbsttest-eigen\/bild-b\.jpg$/m.test(neu.out), 'Bilder ohne Fenster: nur die veraltete Szene gebaut und gezeigt, ein Unity-Start')
+    check(nah.code === 0 && /schon aktuell/.test(nah.out) && l2.length === 1 && !l2[0].includes('-hubBau') && /-hubSzenenPfade \S*A\.unity .*-hubAn Altes Tor/.test(l2[0]), 'Bilder ohne Fenster: aktuelle Szene nicht neu gebaut, ein Ding von nah')
+    check(leer.code === 1 && /„fehlt“ gibt es in der Szene nicht/.test(leer.out), 'Bilder ohne Fenster: unbekanntes Ding wird gemeldet')
+    await spaeter('Bau'); writeFileSync(FAKE, JSON.stringify({ wirft: 'a' })); const schief = await eh('bilder', 'hub-selbsttest-eigen'); rmSync(FAKE, { force: true })
+    check(schief.code === 1 && alteSzenen('.', finde('.', eid)).includes('a'), 'Bilder ohne Fenster: scheitert der Bau, bleibt die Szene veraltet')
+    await api('/api/unity/bauen', { game: eid }); await bis(async () => !(await eigen()).veraltet && !(await api('/api/unity')).job)
+  }
 
   // Daten des Spiels (Assets/Daten/<spiel>) sind Quelle für Programm und Szenen
   await sleep(30); mkdirSync(DATEN, { recursive: true }); writeFileSync(DATEN + '/insel.json', '{}')
@@ -281,7 +309,7 @@ try {
   const kaputt = await hub('fotos', SLUG)
   check(kaputt.code === 1 && /Skripte\/Test\.cs:3: CS1002/.test(kaputt.out), 'Werkzeug nennt Datei und Zeile des C#-Fehlers')
 } finally {
-  srv.kill('SIGTERM'); weg(); rmSync('.spielwerk/unity/fotos/' + SLUG, { recursive: true, force: true })
+  srv.kill('SIGTERM'); weg(); for (const d of ['fotos/' + SLUG, 'bilder/hub-selbsttest-eigen']) rmSync('.spielwerk/unity/' + d, { recursive: true, force: true })
   if (readFileSync('CREDITS.md', 'utf8') !== credits) writeFileSync('CREDITS.md', credits)
 }
 console.log(fail ? `${fail} FEHLER` : 'ALLES GRÜN'); process.exit(fail ? 1 : 0)

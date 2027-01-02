@@ -80,8 +80,12 @@ namespace Derby
             brennbar.Clear();
             var w = Color.white;
             Modell("muscle_lack", "muscle_lack", w, .92f);
-            foreach (var n in new[] { "muscle_chrom", "muscle_innen", "muscle_reifen", "muscle_unten", "boss_chrom", "boss_raeder", "boss_lack" }) Modell(n, n);
+            foreach (var n in new[] { "muscle_chrom", "muscle_innen", "muscle_reifen", "muscle_unten", "muscle_teile", "boss_chrom", "boss_raeder", "boss_teile", "boss_lack", "raeder" }) Modell(n, n);
             Modell("pickup_lack", "pickup", w, .9f);
+            Modell("pickup_innen", "pickup_innen", w, .8f);
+            Stoffe.Lit("glas_alt", new Stoffe.Satz { farbe = Stoffe.Tex(BILDER + "pickup_glas.png", klemmen: true) }, 1, w, 0, .85f, 1, x => { x.SetFloat("_Metallic", 0); Stoffe.Durchsichtig(x, 1); Seiten(x); });  // Staub und Risse, Deckung im Bild
+            Stoffe.Glatt("glaskante", "#8fb5a4", .9f, 0, x => { Stoffe.Durchsichtig(x, .8f); Seiten(x); });
+            Stoffe.Glatt("blinker", "#b8560c", .85f);
             Modell("buggy_lack", "buggy", w, .9f);
             for (int i = 1; i <= 5; i++)
             {
@@ -117,6 +121,8 @@ namespace Derby
             Stoffe.Glatt("helm", "#c8bfa8", .55f);
             Stoffe.Glatt("visier", "#0a0b0e", .92f);
             var glas = Stoffe.Glatt("glas", "#0b1014", .93f, 0, x => { Stoffe.Durchsichtig(x, .62f); Seiten(x); });
+            foreach (var (n, f, deck) in new[] { ("klarglas", "#dfe6e6", .20f), ("rotglas", "#5a0604", .88f) }) Stoffe.Glatt(n, f, .93f, 0, x => { Stoffe.Durchsichtig(x, deck); Seiten(x); });  // Scheinwerfer, Rückleuchten
+            Stoffe.Glatt("glas_hell", "#10161a", .93f, 0, x => { Stoffe.Durchsichtig(x, .34f); Seiten(x); });
             Stoffe.Glatt("lampen", "#e6d2a6", .9f, 0, x => { x.SetFloat("_Metallic", 0); Stoffe.Leuchtet(x, new Color(1, .72f, .38f), 1500); });
             Stoffe.Glatt("nadel", "#ff4a1c", .4f, 0, x => Stoffe.Leuchtet(x, new Color(1, .22f, .06f), 1800));
             Stoffe.Glatt("licht_weiss", "#fff2dc", .5f, 0, x => Stoffe.Leuchtet(x, new Color(1, .82f, .58f), 90000));

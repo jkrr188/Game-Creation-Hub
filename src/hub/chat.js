@@ -244,7 +244,7 @@ export function startChat(project, { game, rows }) {
       for (const n of m.bilder || []) { const b = h('button', 'bild'), img = h('img'); b.type = 'button'; b.title = 'Groß ansehen'; img.alt = m.text; img.loading = 'lazy'; img.src = `/api/bild?n=${encodeURIComponent(n)}&t=${encodeURIComponent(TOKEN)}`; img.onload = scroll; img.onerror = () => b.remove(); b.onclick = () => b.classList.toggle('gross'); b.append(img); reihe.append(b) }
       li.append(reihe)
     } else if (m.role === 'done') {
-      li.classList.add(m.stopped ? 'stopped' : m.ok ? 'ok' : 'failed')
+      li.classList.add(m.stopped ? 'stopped' : m.ok && !m.nichtGebaut ? 'ok' : 'failed')
       const stats = [`${mmss(m.secs)} min`]
       if (m.usage?.tokens) stats.push(ktok(m.usage.tokens))
       if (m.mode in MODES) stats.push(MODES[m.mode])
@@ -257,6 +257,7 @@ export function startChat(project, { game, rows }) {
       const parts = [m.stopped ? `Gestoppt nach ${mmss(m.secs)}` : m.ok ? `Fertig nach ${mmss(m.secs)}` : `Abgebrochen nach ${mmss(m.secs)}`]
       if (m.agents) parts.push(m.agents === 1 ? '1 Agent' : `${m.agents} Agenten`)
       if (m.files?.length) parts.push(m.files.length === 1 ? '1 Datei geändert' : `${m.files.length} Dateien geändert`)
+      if (m.nichtGebaut) parts[0] = `Claude ist fertig nach ${mmss(m.secs)}, aber der neue Stand ist nicht gebaut. Im Spiel ist noch der alte`
       li.append(h('div', 'done-line', parts.join(' – ')))
       const sl = h('div', 'job-stats', 'Dieser Auftrag: ' + stats.join(' · '))
       if (m.usage?.cost != null) sl.title = `Entspricht etwa ${m.usage.cost.toLocaleString('de-DE', { minimumFractionDigits: 2 })} $ API-Preis (bei deinem Abo nur zur Orientierung)`
