@@ -182,7 +182,7 @@ const berichtText = b => b ? daten(typeof b === 'string' ? b : JSON.stringify(b)
 // Fix-Runde nach der Prüfung (gleiche Sitzung, erstes Bild inline)
 export function fixPrompt({ runde, max, ziel, plan, offen, bericht, bilder, spiel } = {}) {
   return [
-    abschnitt('Prüf-Runde', vorlage('fix-runde', 'fort-runde', rundeVars({ runde, max, spiel, bilder }))),
+    abschnitt('Prüf-Runde', vorlage('fix-runde', rundeVars({ runde, max, spiel, bilder }))),
     abschnitt('Ziel (Daten)', daten(ziel, 2000)),
     abschnitt('Plan (Daten)', planText(plan)),
     abschnitt('Offene Punkte (Daten)', offenText(offen) || 'keine'),
