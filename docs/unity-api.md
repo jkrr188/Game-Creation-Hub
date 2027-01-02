@@ -17,6 +17,7 @@ Alle Spiele landen in einem gemeinsamen Programm-Teil: Ein C#-Fehler in einem Sp
 
 ## Werkzeug: `node tools/unity/hub.mjs …`
 - `kompilieren` zeigt C#-Fehler mit Datei und Zeile (schnellster Test, immer zuerst).
+- `bilder <slug> [szene] [--an "<Name>"]` baut die veraltete Szene und fotografiert sie im selben Unity-Start, ohne Programm und ohne Fenster, auch während gespielt wird. Gezeigt werden die `FotoPunkt`e der Szene, mit `--an` ein Ding von vier Seiten (Name des GameObjects, Teil reicht). Ist nichts veraltet, entstehen nur die Bilder. Es fehlt, was erst das laufende Spiel erzeugt: Gras, Publikum, Partikel, Anzeigen, `welt.json`.
 - `szene <slug>` baut nur die Szene. `fotos <slug> [szene]` baut alles, startet das Spiel, macht Bilder (`start`, `spiel`, `mitte`, `foto-…`), misst die Bildrate und zeigt Fehler. Hat ein Spiel mehrere Szenen (`szenen` in `spiel.json`), baut und zeigt `[szene]` nur diese; den Rest baut am Ende der Dienst.
 - `modell <slug> [skript.py …]` baut und zeigt Modelle ohne Unity, siehe „Modelle ohne Unity“. Darf mehrfach gleichzeitig laufen.
 - `welt <slug>` prüft `welt.json` und sagt, ob das laufende Spiel alles gefunden hat.

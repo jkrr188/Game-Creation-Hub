@@ -10,7 +10,15 @@ if (process.env.FAKE_UNITY_LOG) appendFileSync(process.env.FAKE_UNITY_LOG, proce
 let wie = {}; try { wie = JSON.parse(readFileSync(join(projekt, 'Library/Hub/fake-unity.json'), 'utf8')) } catch { }
 const warte = ms => new Promise(r => setTimeout(r, ms || 0))
 // Eigene Bau-Methode eines Spiels: „bauen“ schreibt die Szene, „programm“ das Programm aus „start“ (nur wenn die Szene da ist)
-const methode = arg('-executeMethod')
+// HubBilder baut mit der Methode hinter -hubBau und fotografiert dann; Ding „fehlt“ (-hubAn) gibt es nicht
+const fotos = arg('-executeMethod') === 'Basis.Hub.Editor.HubBilder.Lauf', methode = fotos ? arg('-hubBau') : arg('-executeMethod')
+function knipse() {
+  const l = arg('-hubAn') === 'fehlt' ? [] : arg('-hubSzenenPfade').split(',').map(p => { readFileSync(join(projekt, p)); return `bild-${p.split('/').pop().replace('.unity', '').toLowerCase()}${arg('-hubAn') ? '-ding-vorn' : ''}.jpg` })
+  for (const n of l) writeFileSync(join(arg('-hubFotos'), n), 'bild')
+  writeFileSync(join(arg('-hubFotos'), 'bilder.json'), JSON.stringify({ bilder: l.map(datei => ({ datei })), meldungen: l.length ? [] : ['„fehlt“ gibt es in der Szene nicht.'] }))
+  process.exit(0)
+}
+if (fotos && !methode) knipse()
 if (!methode.startsWith('Basis.Hub')) {
   const d = join(projekt, 'Assets/Spiele'), j = readdirSync(d).map(n => { try { return JSON.parse(readFileSync(join(d, n, 'spiel.json'), 'utf8')) } catch { return {} } }).find(x => x.bauen === methode || x.programm === methode)
   if (!j) process.exit(1)
@@ -21,6 +29,7 @@ if (!methode.startsWith('Basis.Hub')) {
     await warte(wie.szeneMs); writeFileSync(join(projekt, s.szene), 'szene')
   }
   else { readFileSync(join(projekt, j.szene)); await warte(wie.programmMs); programm(join(projekt, j.start)) }
+  if (fotos) knipse()
   process.exit(0)
 }
 const a = JSON.parse(readFileSync(arg('-hubAuftrag'), 'utf8'))

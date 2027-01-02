@@ -6,6 +6,6 @@ Vorgehen:
 2. Vergleich das Bild mit einem großen aktuellen Spiel: Licht und Schatten, Materialien (Kachelung, Schmutz, Kanten; `Rep.Verwittern`, `Rep.BodenSchmutz` und Aufkleber brechen saubere Flächen), Tiefe durch Vorder-, Mittel- und Hintergrund, Details am Boden, glaubwürdige Größen, nichts schwebt oder steckt ineinander.
 3. Nenn die drei schwächsten Stellen und behebe zuerst nicht erfüllte Kriterien, dann diese Stellen – richtig, nicht kosmetisch.
    Sind es mehrere unabhängige Stellen, gib sie gleichzeitig an `helfer`.
-4. Prüf es mit einem Lauf `node tools/unity/hub.mjs fotos {{slug}}` und sieh dir die Bilder an.
+4. Prüf es mit einem Lauf `node tools/unity/hub.mjs bilder {{slug}}` (ohne Programm und Fenster; `--an "<Name>"` zeigt ein Ding von nah) und sieh dir die Bilder an. Nur wenn es um Bewegung, Gras, Publikum oder Anzeigen geht: `fotos` statt `bilder`.
 Grenzen: im Auftrag bleiben, kein Umbau, nichts verschlechtern, was schon gut ist, Bildrate ab 50 fps halten. Dateien anderer Spiele nie ändern. Ist alles erfüllt und nichts schwach, ändere nichts.
 Antwort: 1–4 Zeilen, was du verbessert hast. Letzte Zeile genau in dieser Form, mit Zahlen: Auftrag erfüllt: x von y

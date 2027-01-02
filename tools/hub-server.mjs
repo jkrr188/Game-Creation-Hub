@@ -39,7 +39,7 @@ const EDITABLE = [`${ASSETS}/Spiele/**`, `${ASSETS}/Basis/**`, `${ASSETS}/Daten/
 // Internet nur zum Suchen und zum Lesen von Quellcode auf Code-Seiten (fremde Domains werden abgelehnt).
 const WEB_HOSTS = ['github.com', 'raw.githubusercontent.com', 'gist.githubusercontent.com', 'gitlab.com', 'codeberg.org', 'www.npmjs.com', 'unpkg.com', 'cdn.jsdelivr.net', 'opensource.org', 'spdx.org']
 const ALLOWED_TOOLS = ['WebSearch', ...WEB_HOSTS.map(d => `WebFetch(domain:${d})`), 'Read(./**)', 'Glob', 'Grep', 'Agent', 'Workflow', 'Skill', 'TodoWrite', ...EDITABLE.flatMap(p => [`Edit(${p})`, `Write(${p})`]), 'Bash(git status)', 'Bash(git diff)', 'Bash(git diff --stat)', 'Bash(git log --oneline -20)',
-  ...['kompilieren', 'szene', 'fotos', 'modell', 'welt', 'suchen', 'holen', 'material'].map(b => `Bash(node tools/unity/hub.mjs ${b}:*)`)]
+  ...['kompilieren', 'szene', 'bilder', 'fotos', 'modell', 'welt', 'suchen', 'holen', 'material'].map(b => `Bash(node tools/unity/hub.mjs ${b}:*)`)]
 const DENIED_TOOLS = ['./package.json', './package-lock.json', './tools/**', './tests/**', './src/**', './app/**', './.git/**', `${ASSETS}/Basis/Hub/**`, `${ASSETS}/**/*.meta`, `${ASSETS}/Spiele/*/Erzeugt/**`].flatMap(p => [`Edit(${p})`, `Write(${p})`])
 const SYSTEM = systemPrompt() // tools/unity/vorlagen/system.md
 // Bauen dauert Minuten: der Bash-Aufruf darf so lange warten. Auf Helfer im Hintergrund wartet Claude Code sonst nur 10 Minuten
@@ -288,9 +288,9 @@ const CHATBILDER = join(STATE, 'chatbilder')
 // Jüngste Bilder aus dem Spiel (Prüfung oder Foto-Lauf), damit Claude sofort sieht, wovon die Rede ist → Pfade ab Projekt
 function standBilder(slug) {
   const dirs = [], s = unity.finde(slug)
-  if (s) dirs.push(join(ROOT, '.spielwerk/unity/fotos', s.slug))
+  if (s) dirs.push(join(ROOT, '.spielwerk/unity/fotos', s.slug), join(ROOT, '.spielwerk/unity/bilder', s.slug))
   try { for (const id of readdirSync(LAEUFE).sort().reverse()) { const d = join(LAEUFE, id); try { if (JSON.parse(readFileSync(join(d, 'auftrag.json'), 'utf8')).slug === slug) for (const r of readdirSync(d)) if (r.startsWith('runde-')) dirs.push(join(d, r)) } catch { } } } catch { }
-  const zeit = d => { try { return statSync(join(d, 'spiel.jpg')).mtimeMs } catch { return 0 } }
+  const zeit = d => { for (const n of ['spiel.jpg', 'bilder.json']) try { return statSync(join(d, n)).mtimeMs } catch { } return 0 }
   const d = dirs.map(d => [d, zeit(d)]).filter(x => x[1]).sort((a, b) => b[1] - a[1])[0]?.[0]
   return d && d.startsWith(ROOT + sep) ? readdirSync(d).filter(n => n.endsWith('.jpg') && n !== 'start.jpg').sort().map(n => relative(ROOT, join(d, n)).split(sep).join('/')) : []
 }

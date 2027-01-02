@@ -382,7 +382,7 @@ namespace Basis.Hub
             };
         }
 
-        static string DateiName(string titel)
+        public static string DateiName(string titel)
         {
             var b = new StringBuilder();
             foreach (char c in (titel ?? "").ToLowerInvariant())

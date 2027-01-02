@@ -182,6 +182,17 @@ try {
   await api('/api/unity/bauen', { game: 'unity-hub-selbsttest-eigen' }); const zu = await bis(async () => !(await eigen()).veraltet && !(await api('/api/unity')).job)
   check(erst === 'a' && offen === true && zu && !alteSzenen('.', finde('.', 'unity-hub-selbsttest-eigen')).length, 'Mehrere Szenen: Ausprobieren baut nur eine, der Dienst baut danach den Rest')
   check((await eh('fotos', 'hub-selbsttest-eigen', 'c')).code === 2, 'Mehrere Szenen: unbekannter Name abgelehnt')
+  { // Bilder ohne Programm und Fenster: baut nur, was veraltet ist, im selben Unity-Start
+    const starts = () => { let t = ''; try { t = readFileSync(ulog, 'utf8').trim() } catch { } rmSync(ulog, { force: true }); return t ? t.split('\n') : [] }
+    starts(); await spaeter('NurB'); const neu = await eh('bilder', 'hub-selbsttest-eigen'), l1 = starts(), rest = alteSzenen('.', finde('.', eid)).join()
+    const nah = await eh('bilder', 'hub-selbsttest-eigen', 'a', '--an', 'Altes', 'Tor'), l2 = starts(), leer = await eh('bilder', 'hub-selbsttest-eigen', '--an', 'fehlt')
+    check(neu.code === 0 && l1.length === 1 && /-hubBau Eigen\.Bauen -hubSzenen b/.test(l1[0]) && !rest && /^\.spielwerk\/unity\/bilder\/hub-selbsttest-eigen\/bild-b\.jpg$/m.test(neu.out), 'Bilder ohne Fenster: nur die veraltete Szene gebaut und gezeigt, ein Unity-Start')
+    check(nah.code === 0 && /schon aktuell/.test(nah.out) && l2.length === 1 && !l2[0].includes('-hubBau') && /-hubSzenenPfade \S*A\.unity .*-hubAn Altes Tor/.test(l2[0]), 'Bilder ohne Fenster: aktuelle Szene nicht neu gebaut, ein Ding von nah')
+    check(leer.code === 1 && /„fehlt“ gibt es in der Szene nicht/.test(leer.out), 'Bilder ohne Fenster: unbekanntes Ding wird gemeldet')
+    await spaeter('Bau'); writeFileSync(FAKE, JSON.stringify({ wirft: 'a' })); const schief = await eh('bilder', 'hub-selbsttest-eigen'); rmSync(FAKE, { force: true })
+    check(schief.code === 1 && alteSzenen('.', finde('.', eid)).includes('a'), 'Bilder ohne Fenster: scheitert der Bau, bleibt die Szene veraltet')
+    await api('/api/unity/bauen', { game: eid }); await bis(async () => !(await eigen()).veraltet && !(await api('/api/unity')).job)
+  }
 
   // Daten des Spiels (Assets/Daten/<spiel>) sind Quelle für Programm und Szenen
   await sleep(30); mkdirSync(DATEN, { recursive: true }); writeFileSync(DATEN + '/insel.json', '{}')
@@ -281,7 +292,7 @@ try {
   const kaputt = await hub('fotos', SLUG)
   check(kaputt.code === 1 && /Skripte\/Test\.cs:3: CS1002/.test(kaputt.out), 'Werkzeug nennt Datei und Zeile des C#-Fehlers')
 } finally {
-  srv.kill('SIGTERM'); weg(); rmSync('.spielwerk/unity/fotos/' + SLUG, { recursive: true, force: true })
+  srv.kill('SIGTERM'); weg(); for (const d of ['fotos/' + SLUG, 'bilder/hub-selbsttest-eigen']) rmSync('.spielwerk/unity/' + d, { recursive: true, force: true })
   if (readFileSync('CREDITS.md', 'utf8') !== credits) writeFileSync('CREDITS.md', credits)
 }
 console.log(fail ? `${fail} FEHLER` : 'ALLES GRÜN'); process.exit(fail ? 1 : 0)
