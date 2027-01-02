@@ -27,7 +27,7 @@ namespace Rallye
             var szene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); var T = new Strecke(v); var welt = new GameObject("Pass 17 · " + T.name).transform;
             RallyeBild.Baue(welt, T, v); var wagen = RallyeAuto.Baue(welt); wagen.name = "Wagen"; var fuss = T.Ort(T.Start, 0, out float yaw); wagen.transform.SetPositionAndRotation(fuss, Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0));
             if (!Object.FindAnyObjectByType<Volume>()) Licht(welt, v, aus); // bringt die Landschaft ihr eigenes Licht mit, bleibt es dabei
-            Ablauf(welt, T, v, wagen, Geist(welt, wagen)); FotoPunkte(welt, T); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(szene, SZENEN[v]); Debug.Log($"RALLYE {T.name} fertig in {uhr.Elapsed.TotalSeconds:0.0} s, {T.Ziel - T.Start:0} m");
+            Ablauf(welt, T, v, wagen, Geist(welt, wagen)); FotoPunkte(welt, T, wagen.transform); AssetDatabase.SaveAssets(); EditorSceneManager.SaveScene(szene, SZENEN[v]); Debug.Log($"RALLYE {T.name} fertig in {uhr.Elapsed.TotalSeconds:0.0} s, {T.Ziel - T.Start:0} m");
         }
 
         /// Rückfall-Licht aus der gemeinsamen Stimmung: Morgen, Nachmittag, klarer Wintertag
@@ -61,13 +61,15 @@ namespace Rallye
             var s = new GameObject("Spiel"); s.transform.SetParent(w); s.AddComponent<AudioSource>(); var klang = s.AddComponent<Wagenklang>(); var m = s.AddComponent<Spiel>(); m.variante = v; m.kamera = c; m.wagen = wagen; m.geistWagen = geist; m.klang = klang; m.szenen = SZENEN.ToArray();
         }
 
-        /// Bilder für die Prüfung im Hub (höchstens sechs)
-        static void FotoPunkte(Transform w, Strecke T)
+        /// Bilder für die Prüfung im Hub (höchstens acht), zwei davon fahren nah am Auto mit
+        static void FotoPunkte(Transform w, Strecke T, Transform auto)
         {
             var g = new GameObject("Foto-Punkte").transform; g.SetParent(w); var eng = T.Kurven.OrderBy(k => k.radius).First(); var sprung = T.Kuppen.OrderByDescending(k => k.h).First(); var weit = T.Kurven.First(k => k.grad >= 3 && k.s > 300);
             Vector3 Ort(float s, float quer, float hoch) { var p = T.Ort(Mathf.Clamp(s, 0, T.L - 1), quer, out _); return p + Vector3.up * hoch; }
             void P(string titel, Vector3 von, Vector3 auf, float winkel) { var o = new GameObject(titel).transform; o.SetParent(g); o.SetPositionAndRotation(von, Quaternion.LookRotation(auf - von)); var f = o.gameObject.AddComponent<Basis.Hub.FotoPunkt>(); f.titel = titel; f.blickwinkel = winkel; }
             P("Start", Ort(T.Start - 9, 3, 1.7f), Ort(T.Start + 16, -.5f, 1.2f), 56); P("Fahrersicht", Ort(weit.s - 30, 0, 1.2f), Ort(weit.s + 8, 0, .8f), 62); P("Engste Kurve", Ort(eng.s - 14, eng.richtung * 2, 2.2f), Ort(eng.s + eng.laenge * .6f, 0, .5f), 64); P("Sprungkuppe", Ort(sprung.s + 34, 4.5f, 1.3f), Ort(sprung.s, 0, 1), 46); P("Panorama", Ort(eng.s - 50, 0, 22), Ort(eng.s + 60, 0, 0), 62); P("Ziel", Ort(T.Ziel - 34, -2.5f, 1.8f), Ort(T.Ziel + 6, 0, 1.6f), 54);
+            void Nah(string titel, Vector3 von, Vector3 auf, float winkel) { P(titel, auto.TransformPoint(von), auto.TransformPoint(auf), winkel); g.GetChild(g.childCount - 1).SetParent(auto, true); }
+            Nah("Auto vorn", new(-2.9f, 1.25f, 4.1f), new(0, .55f, .2f), 40); Nah("Auto hinten", new(2.7f, 1.4f, -4.3f), new(0, .6f, -.2f), 40);
         }
 
         /// Bilder im Editor ohne Programm: Szene wählen mit -strecke 0|1|2

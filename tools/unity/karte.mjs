@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
-const ZEILE = 170, GESAMT = 13000
+const ZEILE = 170, GESAMT = 20000
 const einzeilig = t => t.replace(/<see cref="([^"]+)"\s*\/>/g, '$1').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim()
 
 // Zweck einer Datei: Kommentar direkt über der ersten Klasse, sonst die Kommentare ganz oben → { name, zweck }

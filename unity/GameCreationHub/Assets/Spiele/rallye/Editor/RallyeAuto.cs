@@ -9,8 +9,8 @@ using UnityEngine.Rendering.HighDefinition;
 
 namespace Rallye
 {
-    /// Setzt das Rallye-Auto zusammen: Teile aus Modelle/rallyeauto.glb (unity/werkzeuge/rallye/rallye-auto.py), Bilder aus Texturen/
-    /// (rallye-lack.py). Ein anderes Modell braucht nur die gleichen Knoten- und Materialnamen, siehe unity/werkzeuge/rallye/VERTRAG.md.
+    /// Setzt das Rallye-Auto zusammen: Teile aus Modelle/rallyeauto.glb (Modellbau~/rallye-auto.py), Bilder aus Texturen/
+    /// (rallye-lack.py). Ein anderes Modell braucht nur die gleichen Knoten- und Materialnamen, siehe Modellbau~/VERTRAG.md.
     public static class RallyeAuto
     {
         const string ORDNER = "Assets/Spiele/rallye", MODELL = ORDNER + "/Modelle/rallyeauto.glb";

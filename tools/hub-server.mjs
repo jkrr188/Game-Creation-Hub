@@ -4,11 +4,11 @@
 import { createServer } from 'node:http'
 import { spawn, execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, watch, statSync, rmSync } from 'node:fs'
+import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, watch, statSync, rmSync, readdirSync } from 'node:fs'
 import { createTracker } from './claude-activity.mjs'
 import { createSchrittzeiten } from './schrittzeiten.mjs'
 import { mitNode } from './claude-env.mjs'
-import { join, extname, resolve, sep, dirname, basename } from 'node:path'
+import { join, extname, resolve, sep, dirname, basename, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRueckfragen, STUFEN, cleanAntworten, antwortBlock } from './rueckfragen.mjs'
 import { TYPEN, TYP_NAMEN, WEG_NAMEN, einordnen, pfadOptionen } from './auftrag.mjs'
@@ -18,6 +18,8 @@ import { PUNKTE, bewerte, offenePunkte, fixAuftrag } from './checkliste.mjs'
 import { createUnity } from './unity/dienst.mjs'
 import { istUnity, SPIELE } from './unity/projekt.mjs'
 import { karte } from './unity/karte.mjs'
+import { modellText, einrichten, fertigDa } from './unity/modellbau.mjs'
+import { createChatbilder, BILDNAME } from './chatbilder.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.SPIELWERK_PORT || 5178)
 const CLAUDE = process.env.CLAUDE_BIN || 'claude'
@@ -37,7 +39,7 @@ const EDITABLE = [`${ASSETS}/Spiele/**`, `${ASSETS}/Basis/**`, `${ASSETS}/Daten/
 // Internet nur zum Suchen und zum Lesen von Quellcode auf Code-Seiten (fremde Domains werden abgelehnt).
 const WEB_HOSTS = ['github.com', 'raw.githubusercontent.com', 'gist.githubusercontent.com', 'gitlab.com', 'codeberg.org', 'www.npmjs.com', 'unpkg.com', 'cdn.jsdelivr.net', 'opensource.org', 'spdx.org']
 const ALLOWED_TOOLS = ['WebSearch', ...WEB_HOSTS.map(d => `WebFetch(domain:${d})`), 'Read(./**)', 'Glob', 'Grep', 'Agent', 'Workflow', 'Skill', 'TodoWrite', ...EDITABLE.flatMap(p => [`Edit(${p})`, `Write(${p})`]), 'Bash(git status)', 'Bash(git diff)', 'Bash(git diff --stat)', 'Bash(git log --oneline -20)',
-  ...['kompilieren', 'szene', 'fotos', 'welt', 'suchen', 'holen', 'material'].map(b => `Bash(node tools/unity/hub.mjs ${b}:*)`)]
+  ...['kompilieren', 'szene', 'fotos', 'modell', 'welt', 'suchen', 'holen', 'material'].map(b => `Bash(node tools/unity/hub.mjs ${b}:*)`)]
 const DENIED_TOOLS = ['./package.json', './package-lock.json', './tools/**', './tests/**', './src/**', './app/**', './.git/**', `${ASSETS}/Basis/Hub/**`, `${ASSETS}/**/*.meta`, `${ASSETS}/Spiele/*/Erzeugt/**`].flatMap(p => [`Edit(${p})`, `Write(${p})`])
 const SYSTEM = systemPrompt() // tools/unity/vorlagen/system.md
 // Bauen dauert Minuten: der Bash-Aufruf darf so lange warten. Auf Helfer im Hintergrund wartet Claude Code sonst nur 10 Minuten
@@ -259,7 +261,7 @@ function handleEvent(ev) {
     else push({ role: 'error', text: isLoginErr(t) ? LOGIN_MSG : isLimitErr(t) ? 'Dein Claude-Limit ist gerade erreicht. Später nochmal versuchen.' : t, ...projektFeld(run.project) })
     return
   }
-  run.zeiten.feed(ev)
+  run.zeiten.feed(ev); run.bilder.feed(ev)
   const { msgs, live } = run.tracker.feed(ev)
   if (imPlan) {
     // Plan: Schritte (gelesene Dateien) zeigen, den Plan-Text selbst nicht (kommt als kurze Zeile „Plan · …“)
@@ -281,6 +283,16 @@ function plusUsage(...l) {
   if (l.length === 1) return l[0]
   const sum = k => l.some(u => Number.isFinite(u[k])) ? Math.round(l.reduce((a, u) => a + (Number(u[k]) || 0), 0) * 100) / 100 : null
   return { tokens: sum('tokens'), cost: sum('cost'), models: [...new Set(l.flatMap(u => u.models || []))].slice(0, 4) }
+}
+const CHATBILDER = join(STATE, 'chatbilder')
+// Jüngste Bilder aus dem Spiel (Prüfung oder Foto-Lauf), damit Claude sofort sieht, wovon die Rede ist → Pfade ab Projekt
+function standBilder(slug) {
+  const dirs = [], s = unity.finde(slug)
+  if (s) dirs.push(join(ROOT, '.spielwerk/unity/fotos', s.slug))
+  try { for (const id of readdirSync(LAEUFE).sort().reverse()) { const d = join(LAEUFE, id); try { if (JSON.parse(readFileSync(join(d, 'auftrag.json'), 'utf8')).slug === slug) for (const r of readdirSync(d)) if (r.startsWith('runde-')) dirs.push(join(d, r)) } catch { } } } catch { }
+  const zeit = d => { try { return statSync(join(d, 'spiel.jpg')).mtimeMs } catch { return 0 } }
+  const d = dirs.map(d => [d, zeit(d)]).filter(x => x[1]).sort((a, b) => b[1] - a[1])[0]?.[0]
+  return d && d.startsWith(ROOT + sep) ? readdirSync(d).filter(n => n.endsWith('.jpg') && n !== 'start.jpg').sort().map(n => relative(ROOT, join(d, n)).split(sep).join('/')) : []
 }
 // Letzte Chat-Einträge eines Spiels für ein neues Gespräch (PLAN §2.4)
 const verlaufVon = project => history.filter(m => (m.role === 'user' || m.role === 'claude') && typeof m.text === 'string' && m.project === project)
@@ -311,12 +323,15 @@ async function startRun(text, spiel, context, antworten = [], annahmen = false, 
   // Im Verlauf steht Jonis Auftrag mit den gewählten Antworten; Claude bekommt beides als einen Text.
   push({ role: 'user', text, ...(antworten.length ? { antworten } : {}), ...opts, project: spiel })
   const original = text + antwortBlock(antworten)
+  // Modell-Skripte brauchen Python und Blender: beim ersten Mal nebenher holen, während Claude noch liest
+  const modelle = spielDa(spiel) ? modellText(ROOT, unity.finde(spiel)) : ''
+  if (modelle && a.typ !== 'fehler' && a.typ !== 'gefuehl' && !fertigDa() && PRUEFUNG !== 'attrappe' && !process.env.SPIELWERK_UNITY) einrichten().catch(e => console.error('Modellbau', e.message))
   let lauf = null
   try {
     lauf = neuerLauf(LAEUFE, { slug: spiel, typ: a.typ, pfad: a.pfad, grund: a.grund, mode, model: popt.model, effort: popt.effort, text: original.slice(0, 4000), ...(fixPunkt ? { fix: fixPunkt } : {}) }, ROOT)
   } catch (e) { console.error('Lauf', e.message) }
   lauf ??= { id: null, dir: null, rel: null, phasen: [] }
-  run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), zeiten: createSchrittzeiten(), snap: null, opts, usage: null, usageSumme: null,
+  run = { child: null, stopped: false, errShown: false, tracker: createTracker(ROOT), zeiten: createSchrittzeiten(), bilder: createChatbilder({ root: ROOT, dir: CHATBILDER, zeige: m => push({ role: 'bilder', ...m, ...projektFeld(spiel) }) }), snap: null, opts, usage: null, usageSumme: null,
     project: spiel, original, round: 1, annahmen, startMs: Date.now(), previousSteps: 0, previousAgents: 0,
     lauf, typ: a.typ, pfad: a.pfad, popt, plan: null, phasen: lauf.phasen, fix: fixPunkt, phase: 'auftrag',
     live, clStart: ladeCl(spiel), pruefAc: null, pruefSlug: null, buildOk: null, endCode: null }
@@ -336,7 +351,7 @@ async function startRun(text, spiel, context, antworten = [], annahmen = false, 
   }
   // Offene Punkte der gespeicherten Checkliste gehen als Daten mit (nur gründlich, höchstens 6)
   let prompt = bauPrompt({ text, antworten, typ: a.typ, pfad: a.pfad, spiel, plan: run.plan, verlauf, vorarbeit, offen: run.clStart ? offenMitPflicht(run.clStart, 6) : null,
-    kontext: typeof context === 'string' ? context : '', annahmen: run.annahmen, live: live?.stelle, karte: sitzungen[spiel] ? '' : uebersicht })
+    kontext: typeof context === 'string' ? context : '', annahmen: run.annahmen, live: live?.stelle, karte: sitzungen[spiel] ? '' : uebersicht, modelle: a.typ === 'fehler' ? '' : modelle, stand: a.typ === 'look' ? standBilder(spiel) : null })
   // „ultracode“ am Anfang schaltet bei Claude Code die Mehr-Agenten-Arbeit (Workflows) frei – nur in Runde 1.
   if (popt.ultracode) prompt = 'ultracode\n\n' + prompt
   return finishRun(await claudeRunde(prompt, live?.bild))
@@ -658,6 +673,7 @@ function starteHandpruefung(slug, tiefe) {
 
 async function finishRun(code) {
   const r = run
+  r.bilder.ende()
   let cl = null
   const fertigGebaut = code === 0 && !r.stopped && !r.errShown && !!r.popt?.pruefTiefe
   const geaendert = fertigGebaut && await geaendertSeitRunde(r)
@@ -851,6 +867,12 @@ async function handle(req, res) {
       const f = unity.bild(url.searchParams.get('game'))
       if (!f) return json(res, 404, { error: 'Kein Bild' })
       res.writeHead(200, { 'content-type': TYPES[extname(f)] || 'image/jpeg', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' })
+      return res.end(readFileSync(f))
+    }
+    if (p === '/api/bild' && req.method === 'GET') { // Zwischenbild aus dem Chat
+      const n = url.searchParams.get('n') || '', f = join(CHATBILDER, n)
+      if (!BILDNAME.test(n) || !existsSync(f)) return json(res, 404, { error: 'Kein Bild' })
+      res.writeHead(200, { 'content-type': TYPES[extname(f)], 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' })
       return res.end(readFileSync(f))
     }
     if (p.startsWith('/api/unity/') && req.method === 'POST') {

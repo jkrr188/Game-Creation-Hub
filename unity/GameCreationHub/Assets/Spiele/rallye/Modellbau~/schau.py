@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
-"""Vorschau des Rallye-Autos ohne Unity (Blender als Python-Paket: pip install bpy). Dazu der Lackbogen, den karosse.py und rallye-lack.py teilen.
-python3 schau.py [--modul karosse,rad,...] [--blick vorn,hinten,seite,front,heck,oben,ego,radnah] [--aus /tmp/auto] [--probe 48] [--breite 1280]
-Ohne --modul: alle Module, die es gibt. Räder werden viermal eingesetzt."""
+"""Vorschau des Rallye-Autos ohne Unity. Dazu der Lackbogen, den karosse.py und rallye-lack.py teilen.
+Aufruf im Hub: node tools/unity/hub.mjs modell rallye schau.py [--modul karosse,rad,cockpit,fahrer] [--blick vorn,hinten,…] [--probe 16] [--breite 960]
+Blicke: vorn hinten seite rechts front heck oben verfolger nahvorn nahheck radnah tuer ego egolinks egorechts
+Ohne --modul: das ganze Auto. Für das Urteil am Ende --probe 64 --breite 1600. Räder werden viermal eingesetzt."""
 import argparse
 import importlib
 import math
-import subprocess
+import urllib.request
 import sys
 from pathlib import Path
 
 import numpy as np
 
 HIER = Path(__file__).resolve().parent
-sys.path.insert(0, str(HIER))
-TEX = HIER.parents[1] / 'GameCreationHub/Assets/Spiele/rallye/Texturen'
+sys.path[:0] = [str(HIER), str(HIER.parents[2] / 'Basis/Modellbau~')]
+import studio  # noqa: E402
+
+RALLYE = HIER.parent
+TEX = RALLYE / 'Texturen'
 EINSEITIG = True  # Rückseiten sind in Unity unsichtbar, also auch hier
 MODULE = ('karosse', 'rad', 'cockpit', 'fahrer')
 
@@ -33,12 +37,16 @@ def lack_uv(P, feld):
     return np.c_[u0 + u * s, v0 + v * s]
 
 
+DELTA = 'https://raw.githubusercontent.com/jkrr188/Game-Creation-Hub/c1b27cbd4107ef9a597c831ea3025794d832a366/unity/GameCreationHub/Assets/Basis/Modelle/fahrzeuge/rallye_delta/rallye_delta.glb'
+
+
 def quelle():
-    """Delta-Modell holen (liegt auf dem Modellzweig, nicht im Arbeitsstand)"""
+    """Delta-Modell, Grundform der Karosserie (CC-BY, liegt auf dem Modellzweig). Im Hub holt es tools/unity/modellbau.mjs über quellen.json"""
     p = Path.home() / '.cache/game-creation-hub/rallye/rallye_delta.glb'
     if not p.exists():
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(subprocess.check_output(['git', '-C', str(HIER), 'show', 'c1b27cb:unity/GameCreationHub/Assets/Basis/Modelle/fahrzeuge/rallye_delta/rallye_delta.glb']))
+        with urllib.request.urlopen(DELTA) as r:
+            p.write_bytes(r.read())
     return p
 
 
@@ -64,9 +72,8 @@ BLICK = {  # Kamera, Ziel, Brennweite; glTF-Achsen
     'ego': ((.35, 1.18, -.25), (.33, 1.08, 1.0), 20), 'egolinks': ((.35, 1.18, -.25), (1.2, 1.0, .5), 22), 'egorechts': ((.35, 1.18, -.25), (-.6, .85, .5), 20)}
 
 
-def rendern(netze, blick, aus, probe=48, breite=1280):
+def rendern(netze, blick, aus, probe=16, breite=960):
     import bpy
-    from mathutils import Vector
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s, mats = bpy.context.scene, {}
 
@@ -153,46 +160,18 @@ def rendern(netze, blick, aus, probe=48, breite=1280):
             pass
         else:
             dazu(n, E)
-    s.render.engine, s.cycles.samples, s.cycles.use_denoising = 'CYCLES', probe, True
-    s.render.threads_mode, s.render.threads = 'FIXED', 2
-    s.view_settings.view_transform = 'AgX'
-    s.render.resolution_x, s.render.resolution_y = breite, int(breite * 9 / 16)
-    w = s.world = bpy.data.worlds.new('w')
-    w.use_nodes = True
-    bg = next(k for k in w.node_tree.nodes if k.type == 'BACKGROUND')
-    hdr = HIER.parents[1] / 'GameCreationHub/Assets/Spiele/rallye/CC0/himmel/mittag.hdr'
-    env = w.node_tree.nodes.new('ShaderNodeTexEnvironment')
-    env.image = bpy.data.images.load(str(hdr))
-    w.node_tree.links.new(env.outputs[0], bg.inputs[0])
-    bg.inputs[1].default_value = 1
-    so = bpy.data.objects.new('sonne', bpy.data.lights.new('sonne', 'SUN'))
-    so.data.energy, so.data.angle, so.rotation_euler = 3.5, .01, (.85, .1, .7)
-    s.collection.objects.link(so)
-    bpy.ops.mesh.primitive_plane_add(size=80)
-    b = bpy.data.materials.new('grund')
-    b.use_nodes = True
-    k = next(k for k in b.node_tree.nodes if k.type == 'BSDF_PRINCIPLED')
-    k.inputs['Base Color'].default_value, k.inputs['Roughness'].default_value = (.16, .145, .125, 1), .9
-    bpy.context.object.data.materials.append(b)
-    c = bpy.data.objects.new('kamera', bpy.data.cameras.new('kamera'))
-    s.collection.objects.link(c)
-    s.camera, c.data.clip_start = c, .02
+    s = studio.aufbau(probe, breite, RALLYE / 'CC0/himmel/mittag.hdr')
     for name in blick:
-        v, z, f = BLICK[name]
-        v, z = Vector((v[0], -v[2], v[1])), Vector((z[0], -z[2], z[1]))
-        c.location, c.rotation_euler, c.data.lens = v, (z - v).to_track_quat('-Z', 'Y').to_euler(), f
-        s.render.filepath = f'{aus}_{name}.png'
-        bpy.ops.render.render(write_still=True)
-        print('Bild', s.render.filepath)
+        studio.foto(s, *BLICK[name], f'{aus}_{name}.jpg')
 
 
 if __name__ == '__main__':
     a = argparse.ArgumentParser()
     a.add_argument('--modul', default='')
     a.add_argument('--blick', default='vorn,hinten')
-    a.add_argument('--aus', default='/tmp/auto')
-    a.add_argument('--probe', type=int, default=48)
-    a.add_argument('--breite', type=int, default=1280)
+    a.add_argument('--aus', default=studio.aus('auto'))
+    a.add_argument('--probe', type=int, default=16)
+    a.add_argument('--breite', type=int, default=960)
     a = a.parse_args()
     netze = []
     for m in (a.modul.split(',') if a.modul else [m for m in MODULE if (HIER / f'{m}.py').exists()]):

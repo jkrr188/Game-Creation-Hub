@@ -213,7 +213,7 @@ export function benutzt(root, spielOrdner) {
     let l; try { l = readdirSync(o, { withFileTypes: true }) } catch { return }
     for (const e of l) {
       const p = join(o, e.name)
-      if (e.isDirectory()) { if (e.name !== 'Erzeugt') lauf(p); continue }
+      if (e.isDirectory()) { if (e.name !== 'Erzeugt' && !e.name.endsWith('~')) lauf(p); continue }
       if (!/\.(cs|json)$/.test(e.name)) continue
       const t = readFileSync(p, 'utf8')
       for (const m of t.matchAll(/rep:([a-z0-9_]+)/g)) ids.add(m[1])

@@ -125,7 +125,7 @@ def main(ordner, n):
     for w, l in S.items():
         for V, T in l: T, haut = richten(V, T, A); S2.setdefault((w[0], 'haut') if haut and w[1] == 'lack' else w, []).append((V, T))
     S = S2
-    motor, meter = backen.backe(n, {w[1]: S[w] for w in list(S) if w[0] == 'koerper' and w[1] in MOTOR}, lambda V, T, st: sicht(V, T, B, 4)); sj = HIER.parents[1] / 'GameCreationHub/Assets/Spiele/motocross/Bike/stoffe.json'; sj.write_text(re.sub(rf'("motor_{n}_normal.jpg", )[\d.]+', lambda a: f'{a[1]}{1 / meter:.5f}', sj.read_text()))  # UV in Metern, das Bild deckt meter ab
+    motor, meter = backen.backe(n, {w[1]: S[w] for w in list(S) if w[0] == 'koerper' and w[1] in MOTOR}, lambda V, T, st: sicht(V, T, B, 4)); sj = HIER.parent / 'Bike/stoffe.json'; sj.write_text(re.sub(rf'("motor_{n}_normal.jpg", )[\d.]+', lambda a: f'{a[1]}{1 / meter:.5f}', sj.read_text()))  # UV in Metern, das Bild deckt meter ab
     S = {w: l for w, l in S.items() if w[0] != 'koerper' or w[1] not in MOTOR}
     for w, l in S.items():
         V, T = eins(l); G[w] = (V, T[sicht(V, T, B)] if w[0] == 'koerper' else T)

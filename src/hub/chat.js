@@ -239,7 +239,11 @@ export function startChat(project, { game, rows }) {
     const li = h('li', 'm ' + m.role)
     if (m.role === 'user' && (powerText(m) || m.antworten?.length)) { li.textContent = m.text; if (m.antworten?.length) li.append(zusammenfassung(m.antworten)); if (powerText(m)) li.append(h('span', 'badge', powerText(m))); log.append(li); return scroll() }
     if (m.role === 'claude') li.append(markdown(m.text))
-    else if (m.role === 'done') {
+    else if (m.role === 'bilder') { // Zwischenstand während der Arbeit, Klick macht groß
+      li.append(h('div', 'bilder-text', m.text)); const reihe = h('div', 'bilder-reihe')
+      for (const n of m.bilder || []) { const b = h('button', 'bild'), img = h('img'); b.type = 'button'; b.title = 'Groß ansehen'; img.alt = m.text; img.loading = 'lazy'; img.src = `/api/bild?n=${encodeURIComponent(n)}&t=${encodeURIComponent(TOKEN)}`; img.onload = scroll; img.onerror = () => b.remove(); b.onclick = () => b.classList.toggle('gross'); b.append(img); reihe.append(b) }
+      li.append(reihe)
+    } else if (m.role === 'done') {
       li.classList.add(m.stopped ? 'stopped' : m.ok ? 'ok' : 'failed')
       const stats = [`${mmss(m.secs)} min`]
       if (m.usage?.tokens) stats.push(ktok(m.usage.tokens))

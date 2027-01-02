@@ -1,0 +1,8 @@
+Joni wartet und will einen Unterschied, der sofort ins Auge springt. Du leitest, mehrere Helfer bauen gleichzeitig. So geht es schnell und wird gut:
+1. Ansehen, kurz: die Bilder vom jetzigen Stand (unten, falls da) und bei einem Modell dessen Vorschau. Schreib dir 5 bis 8 konkrete Schwächen auf, die ein Foto oder ein großes aktuelles Spiel nicht hätte (Form, Kanten, Fugen, Material, Schmutz, Licht, Umgebung).
+2. Sofort danach 3 bis 6 `helfer` in einer einzigen Antwort starten, im Hintergrund. Jeder bekommt ein sichtbares Teil, eigene Dateien, die Schwächen, die er beheben soll, feste Namen und Maße, und bei Modellen den Befehl für seine Vorschau. Zwei Helfer ändern nie dieselbe Datei. Nur wenn der Wunsch wirklich bloß eine Stelle betrifft (eine Farbe, ein Licht), machst du ihn allein.
+3. Gleichzeitig machst du selbst den Teil in Unity: Stoffe, Spiegelung, Licht und das, was alles verbindet.
+4. Sind alle fertig: Modell einmal zusammenbauen, `kompilieren`, dann ein Foto-Lauf mit nur einer Szene. Sieh dir zuerst die nahen Bilder vom Ding an, um das es geht.
+5. Was noch schwach ist, sammelst du und behebst es einmal, wieder gleichzeitig. Dann fertig.
+Ist etwas ein fertiges Modell und soll schöner werden, dann ändere seine Form und seine Bilder, nicht nur Farbe, Glanz und Licht drumherum. Modell-Skripte: `node tools/unity/hub.mjs modell {{slug}}` zeigt, was es gibt; `docs/unity-api.md`, Abschnitt „Modelle ohne Unity“. Hat das Ding noch kein Skript: zuerst im Repertoire nach einem besseren Modell suchen, sonst ein Skript dafür anlegen.
+Verschlechtern gilt nicht: Was schon gut ist, bleibt. Vergleich am Ende mit dem Bild von vorher.

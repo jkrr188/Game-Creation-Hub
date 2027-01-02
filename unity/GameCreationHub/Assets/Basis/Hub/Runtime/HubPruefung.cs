@@ -23,7 +23,7 @@ namespace Basis.Hub
     public sealed class HubPruefung : MonoBehaviour
     {
         const int MaxFehler = 20;
-        const int MaxFotos = 6;
+        const int MaxFotos = 8;
         const int MaxBreite = 1600;
         const int JpgGuete = 88;
         const int KleinBreite = 96, KleinHoehe = 54;
@@ -291,7 +291,9 @@ namespace Basis.Hub
             kamera.rect = new Rect(0f, 0f, 1f, 1f);
             kamera.depth = vorlage.depth + 50f;
             if (punkt.blickwinkel > 1f) kamera.fieldOfView = punkt.blickwinkel;
+            // Hängt der Punkt an etwas, das fährt, fährt die Kamera mit
             go.transform.SetPositionAndRotation(punkt.transform.position, punkt.transform.rotation);
+            go.transform.SetParent(punkt.transform, true);
             return kamera;
         }
 

@@ -3,10 +3,12 @@
 Ursprung = Radmitte, x = Außenseite. `python3 rad.py bilder` malt reifen.png, reifen_normal.png, reifen_maske.png.
 Reifenbogen: Flanke als Scheibe von außen gesehen, in der leeren Mitte Kacheln für die Stollen, in der Ecke der Rillengrund."""
 import sys
+from pathlib import Path
 
 import numpy as np
 
-from formen import Netz, V, dreh, einheit, glaette, lage
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[3] / 'Basis/Modellbau~')]
+from formen import Netz, V, dreh, einheit, glaette, lage  # noqa: E402
 
 G = 2048
 S = 0.485 / 0.305  # Flanke: Bildbreiten je Meter
@@ -296,7 +298,7 @@ def weich(a, r):
 
 def bilder():
     from PIL import Image, ImageDraw, ImageFont
-    from schau import TEX
+    from schau import TEX, studio
     r = np.random.default_rng(1992)
     # 1. Flanke als Streifen: Spalte = Winkel im Uhrzeigersinn ab oben, Zeile = Radius (außen oben)
     B, R0, R1 = 8192, .185, .309
@@ -306,7 +308,7 @@ def bilder():
 
     def schrift(bild, text, grad, h0, h1, breit=1., datei='InterDisplay-BlackItalic', luft=0.):
         """Schrift zwischen den Radien h0..h1, mittig bei grad"""
-        d = ImageFont.truetype(f'/usr/share/fonts/opentype/inter/{datei}.otf', 300)
+        d = ImageFont.truetype(studio.schrift(datei), 300)
         teile = [d.getlength(c) + 300 * luft for c in text]
         t = Image.new('L', (int(sum(teile)) + 80, 420))
         x, m = 40, ImageDraw.Draw(t)

@@ -8,10 +8,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from schau import H, LACK_FELDER
+from schau import H, LACK_FELDER, studio
 
-ZIEL = Path(__file__).resolve().parents[2] / 'GameCreationHub/Assets/Spiele/rallye/Texturen'
-SCHRIFT = '/usr/share/fonts/opentype/inter/Inter-%s.otf'
+ZIEL = Path(__file__).resolve().parents[1] / 'Texturen'
 WEISS, BLAU, GOLD, ROT, SCHWARZ = (238, 236, 228), (20, 58, 158), (240, 168, 32), (206, 40, 24), (18, 20, 25)  # Schilder an der Strecke
 PETROL, ORANGE, BEIN, TINTE = (7, 45, 48), (250, 70, 5), (240, 234, 218), (12, 17, 19)  # Lack
 G, F = 4096, 2  # Größe, Überabtastung
@@ -20,7 +19,7 @@ FLUEGEL = (.643, .681, .695, .974)
 
 
 def schrift(groesse, art='ExtraBoldItalic'):
-    return ImageFont.truetype(SCHRIFT % art, int(groesse))
+    return ImageFont.truetype(studio.schrift(art), int(groesse))
 
 
 # ---------- Aufkleber: jeder ist ein RGBA-Bild, Maße in Metern ----------
@@ -420,7 +419,7 @@ def instrumente():
     b.save(ZIEL / 'ziffern.png', optimize=True)
     b = Image.new('RGB', (512, 136), (8, 18, 10))
     d = ImageDraw.Draw(b)
-    f = ImageFont.truetype('/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Bold.ttf', 76)
+    f = ImageFont.truetype(studio.schrift('Bold'), 76)
     d.text((26, 76), '02.45', font=f, fill=(130, 255, 160), anchor='lm')
     d.text((300, 76), '17.08', font=f, fill=(130, 255, 160), anchor='lm')
     d.text((26, 20), 'TRIP', font=schrift(20, 'Bold'), fill=(70, 150, 90), anchor='lm')

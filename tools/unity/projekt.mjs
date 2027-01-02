@@ -138,7 +138,7 @@ export function zuerstSzene(root, spiel, name) {
 export function quellStand(root, spiel, mitBasis = true, ohneWerte = false, ohne = null) {
   // Eigenes Bau-Skript legt seine Szenen in den Spielordner (nie im Repo): Ergebnis, nicht Quelle – sonst gilt jeder frische Bau sofort als veraltet
   // Dateien/ und die Masken im Repertoire entstehen erst beim Bau
-  const egal = (n, p) => n === 'Erzeugt' || n === 'AssetStore' || n === 'Dateien' || /_(maske\w*|ausgestanzt)\.png$/.test(n) || n.startsWith('.') || n.endsWith('.meta') || (!!spiel.szeneMethode && n.endsWith('.unity')) ||
+  const egal = (n, p) => n === 'Erzeugt' || n === 'AssetStore' || n === 'Dateien' || /_(maske\w*|ausgestanzt)\.png$/.test(n) || n.startsWith('.') || n.endsWith('~') || n.endsWith('.meta') || (!!spiel.szeneMethode && n.endsWith('.unity')) ||
     ohne?.has(p) || (!!spiel.ordner && p === resolve(spiel.ordner, 'welt.json')) || (ohneWerte && p === resolve(spiel.ordner, 'werte.json'))
   const extra = [...(spiel.quellen || []), ...(spiel.daten || [])].filter(f => !ohne || !deckt([...ohne], f))
   return Math.max(spiel.ordner ? neuste(resolve(spiel.ordner), egal) : 0, mitBasis ? neuste(resolve(root, PROJEKT, 'Assets/Basis'), egal) : 0, ...extra.map(f => neuste(f, egal)))

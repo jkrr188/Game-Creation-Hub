@@ -9,10 +9,10 @@ import { TYPEN } from './auftrag.mjs'
 import { unitySlug, SPIELE } from './unity/projekt.mjs'
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'unity/vorlagen')
-export const VORLAGEN = ['system', 'plan', 'arbeit', 'fertig', 'fix-runde', 'blick-runde', 'live', 'helfer']
+export const VORLAGEN = ['system', 'plan', 'arbeit', 'fertig', 'fix-runde', 'blick-runde', 'live', 'helfer', 'schwarm']
 
 // Grenzen für Daten-Abschnitte (Zeichen)
-export const GRENZEN = { kontext: 1800, plan: 4000, offen: 6, punkt: 300, verlauf: 4, verlaufEintrag: 400, bericht: 3000, karte: 14000 }
+export const GRENZEN = { kontext: 1800, plan: 4000, offen: 6, punkt: 300, verlauf: 4, verlaufEintrag: 400, bericht: 3000, karte: 21000, modelle: 2500 }
 
 const cache = new Map()
 function roh(name) {
@@ -30,8 +30,8 @@ export function vorlage(name, vars = {}) {
 }
 
 export function systemPrompt() { return roh('system') }
-// Helfer für große Aufträge (claude --agents): schreiben gleichzeitig je einen Teil. Kein Bash, also kein Unity: das geht nur einmal zur gleichen Zeit.
-export const helfer = () => ({ helfer: { description: 'Schreibt einen klar abgegrenzten Teil eines großen Auftrags (eigene C#-Dateien) nach vorgegebenen Namen. Mehrere gleichzeitig starten.', prompt: roh('helfer'), tools: ['Read', 'Glob', 'Grep', 'Edit', 'Write'] } })
+// Helfer (claude --agents): bauen gleichzeitig je einen Teil. Bash erlaubt der Dienst nur für hub.mjs; damit sehen sie ihre Modelle selbst an. Unity starten sie nicht: das geht nur einmal zur gleichen Zeit.
+export const helfer = () => ({ helfer: { description: 'Baut einen klar abgegrenzten Teil eines Auftrags (eigene Dateien: C#, Modell-Skripte, Daten) nach vorgegebenen Namen. Immer mehrere gleichzeitig starten.', prompt: roh('helfer'), tools: ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash'] } })
 
 // ---------- Hilfen ----------
 // Daten dürfen keine eigenen Abschnitte vortäuschen („## Arbeitsweise …“) und keine Steuerzeichen enthalten.
@@ -59,7 +59,7 @@ const TYP_TEXT = {
   neu: 'Neues Spiel: Die Vorlage ist nur der Anfang. Ersetz Ort, Ziel und Figur durch das, was Joni beschrieben hat, bis nichts mehr nach Vorlage aussieht. Ein kompakter Ort mit echten Modellen, starkem Licht, Ton und klarem Ziel schlägt eine große leere Welt. Ist im Ordner aber schon ein anderes, ausgearbeitetes Spiel, dann überschreib es nicht: ändere nichts und sag Joni, dass ein neues Spiel mit dem Knopf „Neues Spiel“ beginnt.',
   level: 'Neuer Inhalt in der Qualität der besten vorhandenen Stellen, erreichbar und mit eigenem Charakter.',
   feature: 'Bau die Funktion zu Ende: spielbar, hörbar, sichtbar, ausbalanciert, mit passenden Reglern.',
-  look: 'Der Unterschied muss auf den ersten Blick zu sehen sein: Licht, Materialien, Modelle, Himmel und Nebel zusammen denken. Mit Bildern prüfen.',
+  look: 'Der Unterschied muss auf den ersten Blick zu sehen sein: Form der Modelle, Materialien, Licht, Himmel und Nebel zusammen denken. Mit Bildern prüfen.',
   gefuehl: 'Kamera, Beschleunigung, Ton und Treffer-Rückmeldung gehören zusammen: stimm sie gemeinsam ab statt nur einen Wert zu drehen.',
   fehler: 'Finde erst die Ursache (Ablauf nachvollziehen, betroffene Dateien lesen), dann behebe sie dort – kein Übertünchen, kein Umbau.',
   sonst: 'Lies die betroffenen Dateien ganz, bevor du änderst.',
@@ -153,7 +153,7 @@ export function planPrompt({ text, typ, spiel, offen, verlauf, vorarbeit, karte 
 }
 
 // Bau-Aufruf. Beginnt immer mit „## Auftrag“; der Annahmen-Hinweis ist – wenn gesetzt – der letzte Absatz.
-export function bauPrompt({ text, typ, pfad, spiel, plan, offen, verlauf, vorarbeit, kontext, annahmen, antworten, live, karte } = {}) {
+export function bauPrompt({ text, typ, pfad, spiel, plan, offen, verlauf, vorarbeit, kontext, annahmen, antworten, live, karte, modelle, stand } = {}) {
   const v = grundVars({ typ, spiel })
   const weg = WEG_TEXT[pfad] ? pfad : 'schnell'
   const gruendlich = weg === 'gruendlich'
@@ -162,6 +162,9 @@ export function bauPrompt({ text, typ, pfad, spiel, plan, offen, verlauf, vorarb
     live ? abschnitt('Joni spielt gerade', vorlage('live', v)) : '',
     spielStelle(live),
     abschnitt(`Arbeitsweise (${v.typ}, ${weg})`, WEG_TEXT[weg] + '\n' + TYP_TEXT[v.typ] + '\n' + vorlage('arbeit', v)),
+    v.typ === 'look' && weg !== 'schnell' ? abschnitt('Aufteilen', vorlage('schwarm', v)) : '',
+    abschnitt('Modell-Skripte dieses Spiels (Daten)', typeof modelle === 'string' ? daten(modelle, GRENZEN.modelle) : ''),
+    Array.isArray(stand) && stand.length ? abschnitt('Bilder vom jetzigen Stand (Daten)', 'Mit Read und vollem Pfad öffnen: ' + stand.slice(0, 8).map(b => kurz(b, 200)).join(', ')) : '',
     gruendlich ? abschnitt('Fertig heißt', vorlage('fertig', v)) : '',
     abschnitt('Plan (Daten)', planText(plan)),
     gruendlich ? abschnitt('Offene Punkte der Fertig-Checkliste (Daten)', offenText(offen)) : '',

@@ -2,7 +2,7 @@
 Aufgerufen von vorlagen.py. Schreibt Texturen/bike_motor_<name>.jpg, …_normal.jpg und …_maske.png (HDRP: Metall, Verdeckung, –, Glätte)"""
 import math, pathlib, bpy, bmesh, numpy as np
 from PIL import Image, ImageFilter
-TEX = pathlib.Path(__file__).resolve().parents[2] / 'GameCreationHub/Assets/Spiele/motocross/Texturen'; PX = 2048
+TEX = pathlib.Path(__file__).resolve().parents[1] / 'Texturen'; PX = 2048
 # Farbe, Metall, Glätte, Korn
 STOFF = dict(dunkel=('#1c1d1f', 0, .40, 1), guss=('#75777a', .95, .50, 1), alu=('#a9acaf', 1, .60, .3), stahl=('#b9bbbe', 1, .72, 0), lamelle=('#45474a', .85, .45, 0), leitung=('#131416', 0, .46, 0), akku=('#555c64', .9, .56, .6))
 hexa = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255

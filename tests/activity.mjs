@@ -49,7 +49,7 @@ tr.feed({ type: 'garbage' }); tr.feed({ type: 'stream_event' }); tr.feed({ type:
   start('h1', 'Agent', { description: 'Teil A' }); start('h2', 'Agent', { description: 'Teil B' }); start('x', 'Write', { file_path: 'a.cs' }, 'h1')
   t = 60000; ende('h1'); ende('h2'); start('u1', 'Bash', { command: 'node tools/unity/hub.mjs kompilieren' }); t = 75000; ende('u1')
   start('u2', 'Bash', { command: 'node tools/unity/hub.mjs fotos motocross grube' }); t = 175000; ende('u2')
-  check(JSON.stringify(z.summe()) === '{"unity":115,"kompilieren":1,"fotos":1,"schritte":4,"helfer":2}', 'Schrittzeiten: Unity-Wartezeit und Helfer gezählt')
+  check(JSON.stringify(z.summe()) === '{"unity":115,"kompilieren":1,"fotos":1,"schritte":4,"helfer":2,"modelle":0}', 'Schrittzeiten: Unity-Wartezeit und Helfer gezählt')
   check(z.schritte().at(-1).was === 'motocross grube' && z.schritte().at(-1).secs === 100 && !z.selbstGesehen(), 'Schrittzeiten: Szene und Dauer, Bilder noch nicht angesehen')
   for (const n of ['spiel', 'mitte']) { start(n, 'Read', { file_path: `/x/fotos/motocross/${n}.jpg` }); ende(n) }
   check(z.selbstGesehen(), 'Schrittzeiten: Claude hat seine Bilder angesehen')

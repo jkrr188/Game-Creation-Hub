@@ -16,6 +16,7 @@ export const TESTS = [
   { file: 'tests/pipeline.mjs', art: 'node' },
   { file: 'tests/docs.mjs', art: 'node' },
   { file: 'tests/activity.mjs', art: 'node' },
+  { file: 'tests/modellbau.mjs', art: 'node' },
   { file: 'tests/checkliste.mjs', art: 'node' },
   // Nacheinander: Browser-Tests, dazu server und unity-dienst (messen Zeiten und schreiben beide in CREDITS.md)
   { file: 'tests/server.mjs', art: 'browser', allein: true },
@@ -48,6 +49,7 @@ export const MAP = [
   [/^tools\/(auftrag|vorlagen)\.mjs$/, ['auftrag', 'server'], 'Auftragsarten und Prompt-Vorlagen'],
   [/^tools\/(pipeline|quality|claude-env)\.mjs$/, ['pipeline', 'server'], 'Pipeline (Lauf, Phasen, Plan)'],
   [/^tools\/(claude-activity|schrittzeiten)\.mjs$/, ['activity', 'server'], 'Claude-Aktivität'],
+  [/^tools\/(chatbilder\.mjs|unity\/modellbau)|\/Modellbau~\//, ['modellbau'], 'Modelle ohne Unity, Zwischenbilder'],
   [/^tools\/unity\/karte\.mjs$/, ['auftrag', 'unity-dienst'], 'Karte eines Spiels'],
   [/^assets\/library\//, ['docs', 'unity-dienst'], 'Textur-Bibliothek'],
 ]

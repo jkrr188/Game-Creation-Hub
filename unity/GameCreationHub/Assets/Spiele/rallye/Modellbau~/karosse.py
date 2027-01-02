@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[3] / 'Basis/Modellbau~')]
 from formen import Netz, V, dreh, einheit, glb_lesen, lage  # noqa: E402
 from schau import LACK_FELDER, TEX, lack_uv, quelle  # noqa: E402
 

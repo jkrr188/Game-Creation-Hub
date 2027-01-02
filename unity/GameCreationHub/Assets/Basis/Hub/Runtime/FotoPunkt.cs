@@ -4,7 +4,7 @@ namespace Basis.Hub
 {
     /// <summary>
     /// Ein Blickpunkt für die Hub-Prüfung: Von hier wird ein Bild gemacht (Blick entlang der blauen Z-Achse).
-    /// Höchstens sechs Punkte werden fotografiert.
+    /// Höchstens acht Punkte werden fotografiert. Als Kind eines Fahrzeugs fährt der Punkt mit: So ist es immer nah und scharf im Bild.
     /// </summary>
     [AddComponentMenu("Hub/Foto-Punkt")]
     public class FotoPunkt : MonoBehaviour

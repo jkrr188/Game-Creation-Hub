@@ -1,6 +1,6 @@
 """Halbe Breite der fünf Motorräder (Rahmen, Tank, Verkleidung, Sitz) als Karte über Höhe und Länge: breite.py <ziel.npz>. Eigener Lauf wie bikeblend.py"""
 import sys, pathlib
-hier=pathlib.Path(__file__).resolve(); q=hier.parents[1]/'motocross-bike'; sys.path.insert(0,str(q)); sys.path[:]=[p for p in sys.path if pathlib.Path(p or '.').resolve()!=hier.parent]
+hier=pathlib.Path(__file__).resolve(); q=hier.parents[2]/'GameCreationHub/Assets/Spiele/motocross/Modellbau~'; sys.path.insert(0,str(q)); sys.path[:]=[p for p in sys.path if pathlib.Path(p or '.').resolve()!=hier.parent]
 from teile import *
 import numpy as np
 S=.01; Y0,Z0=.35,-1.0; NY,NZ=90,180; l=motorrad(1); o={}

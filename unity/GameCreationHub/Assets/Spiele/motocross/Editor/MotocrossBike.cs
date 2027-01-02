@@ -7,7 +7,7 @@ using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEngine;
 
-/// Liest die Baugruppen aus Bike/bike.glb und die Stoffe aus Bike/stoffe.json. Beides gehört zu unity/werkzeuge/motocross-bike (dort werden Formen und Dekor gebaut).
+/// Liest die Baugruppen aus Bike/bike.glb und die Stoffe aus Bike/stoffe.json. Beides gehört zu Assets/Spiele/motocross/Modellbau~ (dort werden Formen und Dekor gebaut).
 /// Zusammengesetzt wird in MotocrossFuhrpark.cs
 public static class MotocrossBike
 {
