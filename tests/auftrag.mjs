@@ -41,7 +41,7 @@ const BEISPIELE = [
   ['der himmel soll mehr nach sonnenuntergang aussehen', 'look', M],
   ['das auto soll mehr realitisch und viel schöner ausschauen', 'look', M], // Jonis Satz vom 2.1.2027, samt Tippfehler
   ['das motorrad soll realisitscher sein', 'look', M],
-  ['Make the car more beautiful and realistic. Work fast swarm that bitch', 'look', M], // Jonis F8-Wunsch vom 1.1.2027
+  ['Make the car more beautiful and realistic. Work fast', 'look', M], // kam am 1.1.2027 mit F8
   ['Die Grafik ist mir zu grau, mach die Texturen hübscher', 'look', M],
   ['mach den sprung höher', 'gefuehl', S],
   ['Mach die Sprünge weicher', 'gefuehl', S],
