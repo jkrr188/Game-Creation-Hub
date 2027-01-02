@@ -142,23 +142,23 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - `CCBY/helm.glb` „Motocross Helmet (Final)“ – Sharpsterman – CC-BY 4.0 – https://sketchfab.com/3d-models/motocross-helmet-final-b8487c414e6641eda2bb4c952d3772f7 (geändert: Markenaufkleber entfernt, umgefärbt; daraus auch `Texturen/helm_*` und der Helm auf den Kartenbildern `Texturen/Resources/outfit_*`, gerendert mit `unity/werkzeuge/outfit-bilder.py`)
 - Himmel `belfast_sunset_puresky` (siehe oben) und Böden aus der Textur-Bibliothek `assets/library/` (CC0, Quellen oben)
 - Strecke, Startbogen, Motorklang: eigener Code, MIT. Banner, Banden und Schmutz in `Texturen/`: erzeugt mit `unity/werkzeuge/motocross-texturen.py` – CC0. Gummimatte der Werkstatt `Texturen/boxenmatte_*`: gerechnet von `unity/werkzeuge/boxenmatte.py` (Schrift Aileron, CC0) – CC0
-- `CCBY/fahrer.glb`, `CCBY/fahrer_arme.glb`, `CCBY/fahrer_zusatz.glb`, `Texturen/fahrer*`, `Texturen/gegner/*_fahrer.jpg`: erzeugt mit `unity/werkzeuge/motocross-fahrer/` – CC0. Körperform, Skelett und Gewichte aus MakeHuman (© Data Collection AB, Joel Palmius, Jonas Hauquier) – CC0 – https://github.com/makehumancommunity/makehuman (geändert: umgeformt, in Fahrhaltung gebracht); Kleidung, Stiefel, Handschuhe, Brille und Bilder eigene Arbeit
+- `CCBY/fahrer.glb`, `CCBY/fahrer_arme.glb`, `CCBY/fahrer_zusatz.glb`, `Texturen/fahrer*`, `Texturen/gegner/*_fahrer.jpg`: erzeugt mit `Modellbau~/fahrer.py` – CC0. Körperform, Skelett und Gewichte aus MakeHuman (© Data Collection AB, Joel Palmius, Jonas Hauquier) – CC0 – https://github.com/makehumancommunity/makehuman (geändert: umgeformt, in Fahrhaltung gebracht); Kleidung, Stiefel, Handschuhe, Brille und Bilder eigene Arbeit
 - Handschuhe der Ego-Sicht in `CCBY/fahrer_arme.glb` und `Texturen/fahrer_arme_*`: „Motorcycle Glove“ – yanix (https://sketchfab.com/yanix) – CC-BY 4.0 – https://sketchfab.com/3d-models/none-f986cc313fb04e5ca60b180d3ac44859 (geändert: verkleinert, in Griffhaltung gebracht, Schriftzüge entfernt, umgefärbt)
 - `Texturen/krume.png`: selbst gerechnet mit `unity/werkzeuge/staub/textur.py` – CC0.
-- `Texturen/plastik_kratzer.png`, `Texturen/schlamm_flecken.jpg`, `Texturen/schlamm_hoehe.jpg`: gerechnet mit `unity/werkzeuge/motocross-fahrer/kacheln.py` – CC0
+- `Texturen/plastik_kratzer.png`, `Texturen/schlamm_flecken.jpg`, `Texturen/schlamm_hoehe.jpg`: gerechnet mit `Modellbau~/fahrer/kacheln.py` – CC0
 - `Texturen/stroh_*` (Strohballen): selbst gerechnet mit `unity/werkzeuge/motocross-stroh.py`, ohne Vorlage – CC0
 - `Texturen/spur_*`, `Texturen/wipfel_*`: gerechnet mit `unity/werkzeuge/motocross-boden.py` aus den Poly-Haven-Böden `brown_mud_dry`, `farm_soil`, `aerial_mud_1` (alle CC0) – CC0
 
 ## Unity-Figuren (`unity/GameCreationHub/Assets/Basis/Figuren/`)
-- Grundkörper, Gewichte und Grundkleidung der Gegner in `Modelle/*.glb`: MakeHuman-Daten (© Data Collection AB, Joel Palmius, Jonas Hauquier) – CC0 – http://www.makehumancommunity.org, bezogen über das npm-Paket `ara3d-data` 1.4.0 (geändert: umgeformt, vereinfacht, neu gepackt)
-- Ausrüstung, Waffen, Schild, Texturen, Bewegung: eigene Arbeit, erzeugt mit `unity/werkzeuge/figuren/` – MIT
-- Fernstufen gerechnet mit meshoptimizer 1.3.0 (© Arseny Kapoulkine) – MIT – https://github.com/zeux/meshoptimizer (nur Werkzeug, nicht im Spiel)
+- Grundkörper, Gewichte und Grundkleidung der Gegner in `Modelle/*.glb`: MakeHuman-Daten (© Data Collection AB, Joel Palmius, Jonas Hauquier) – CC0 – http://www.makehumancommunity.org, bezogen über das npm-Paket `ara3d-data` 1.4.0 (geändert: umgeformt, vereinfacht, neu gepackt). Die Vorlagen dazu liegen gekürzt in `Modellbau~/daten.zip` (gepackt von `Modellbau~/daten.py`, Bilder als WebP)
+- Ausrüstung, Waffen, Schild, Texturen, Bewegung: eigene Arbeit, erzeugt mit `Modellbau~/` im selben Ordner – MIT
+- Fernstufen gerechnet mit meshoptimizer 1.3.0 (© Arseny Kapoulkine) – MIT – https://github.com/zeux/meshoptimizer (nur Werkzeug, nicht im Spiel; neue Stufen rechnet `Modellbau~/stufen.py` mit Blender)
 ## Unity-Fassung Ego-Shooter (`unity/GameCreationHub/Assets/Basis/Kampf/`)
 
 - WebXR Input Profiles (`@webxr-input-profiles/assets` 1.0.20, Handmodell „generic-hand“, © 2019 Amazon) – MIT – https://github.com/immersive-web/webxr-input-profiles – Grundform und Gelenke der Ego-Hände in `unity/GameCreationHub/Assets/Basis/Kampf/Modelle/waffen.*` (umgerechnet; Handschuh, Ärmel und Haltungen eigene Arbeit), Lizenztext in `unity/werkzeuge/hand-LICENSE.txt`
 - `Anzeige/Resources/Schrift/Aileron-*.ttf`: Schrift „Aileron“ (Regular, SemiBold, Heavy) – Sora Sagano / dotcolon – CC0 1.0 – über das npm-Paket `@fontsource/aileron` 5.3.1 (geändert: woff2 → ttf)
 - Schritte, Funk, Zurufe, Wind, Feuer, ferne Schüsse (`Spieler/KlangBau.cs`): gerechnet, eigener Code, MIT
-- Waffen in der Ego-Ansicht: `Basis/Kampf/Modelle/netze/`, umgerechnet mit `unity/werkzeuge/waffen-modelle.py`. An allen geändert: Maßstab und Lage, in Teile zerlegt, Texturen verkleinert, Schriftzüge und Marken entfernt, teils nachgedunkelt.
+- Waffen in der Ego-Ansicht: `Basis/Kampf/Modelle/netze/`, umgerechnet mit `Basis/Kampf/Modellbau~/waffen-modelle.py`, das die Vorlagen über `quellen.json` aus einem älteren Stand dieses Repos holt. An allen geändert: Maßstab und Lage, in Teile zerlegt, Texturen verkleinert, Schriftzüge und Marken entfernt, teils nachgedunkelt.
   - Sturmgewehr mit Rotpunkt, Griff und Schalldämpfer (Dämpfer an allen Waffen): „AR-15“ – IVA – CC-BY 4.0 – https://sketchfab.com/3d-models/ar-15-8f566f036a87474b804c493397d0e3f3 → `gewehr.glb`
   - Pistole: „G19 Pistol, Game Ready, Free version“ – Rotuma – CC-BY 4.0 – https://sketchfab.com/3d-models/g19-pistol-game-ready-free-version-e3412d9803f04bdaa97ad9b68ed665d7 → `pistole.glb`
   - Maschinenpistole: „MP5 Submachine Gun“ – Rotuma – CC-BY 4.0 – https://sketchfab.com/3d-models/mp5-submachine-gun-a73b61932a0e4eecb5db5c63c158aa24 → `mp.glb`
@@ -214,7 +214,7 @@ Ordner `unity/GameCreationHub/Assets/Spiele/meridian/`.
 - Schriften – OFL: Jost (The Jost Project Authors) und Libre Caslon Text (The Libre Caslon Text Project Authors), gekürzt und umbenannt in „Meridian Text/Fett/Kursiv“. Lizenztexte in `Resources/MeridianUI/`
 - Soldat: aus `Assets/Basis/Figuren/Modelle/soldat.glb` und `waffen.glb` (gehören zum Projekt, Quellen dort). Ziffern der Gradskala: DejaVu Serif (freie Schrift, nur als Bild)
 - Parkett, Marmor, Schrankholz und Büste aus dem Repertoire (Quellen dort)
-- Alle anderen Figuren, Ring, Sonnenarm, Sternwarte, Sternenkuppel, Icons, Münzen und Rahmen: eigene Arbeit (`figuren.py`, `oberflaeche.py`)
+- Alle anderen Figuren, Ring, Sonnenarm, Sternwarte, Sternenkuppel, Icons, Münzen und Rahmen: eigene Arbeit (`Modellbau~/figuren.py`, `oberflaeche.py`)
 <!-- repertoire:anfang -->
 ## Unity-Repertoire (`unity/GameCreationHub/Assets/Basis/Repertoire/`)
 Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. Poly Haven (CC0) wird beim Bau geladen, „Eigen“ liegt im Repo.
@@ -642,11 +642,11 @@ Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. P
 
 - Insel, Mast, Schuppen, Steg, Laternen, Zäune, Kisten, Meer, Küstenklang (`Basis/Ton/KuestenKlang.cs`): eigener Code, MIT. `Texturen/` (Mondhimmel, Wellen, Schaum): erzeugt mit `unity/werkzeuge/nachtflut-texturen.py` – CC0
 - Boot: `Modelle/boot_kajuete.glb` „«Progress» motorboat“ – isiosiusin – CC-BY 4.0 – https://sketchfab.com/3d-models/progress-motorboat-4d0e69bb45a34f669709c416eec37b15 (Größe angepasst, Texturen verkleinert)
-- Infizierte (`Assets/Basis/Figuren/Modelle/Infizierte/`): Körper aus MakeHuman-Grundnetz (CC0, über das Paket `ara3d-data`), Kleidung, Wunden und Bilder erzeugt mit `unity/werkzeuge/figuren/infizierte.py`; vereinfacht mit meshoptimizer (MIT)
+- Infizierte (`Assets/Basis/Figuren/Modelle/Infizierte/`): Körper aus MakeHuman-Grundnetz (CC0, über das Paket `ara3d-data`), Kleidung, Wunden und Bilder erzeugt mit `Basis/Figuren/Modellbau~/infizierte.py`; vereinfacht mit meshoptimizer (MIT)
 - Bäume, Felsen, Farn, Gras, Totholz, Böden, Fass, Flammen, Abendhimmel: aus den Unity-Fassungen Motocross und Häuserkampf und der Textur-Bibliothek (CC0, Quellen oben), nicht kopiert
 ## Publikum aller Unity-Spiele (`unity/GameCreationHub/Assets/Basis/Figuren/Modelle/Zivil/`)
-- Acht Menschen in Alltagskleidung: Körper, Gewichte, Haut, Frisuren und Grundkleidung aus MakeHuman-Daten (© Data Collection AB, Joel Palmius, Jonas Hauquier; Zusatzpakete von Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, wdg) – CC0 – http://www.makehumancommunity.org, bezogen über das npm-Paket `ara3d-data` 1.4.0 (geändert: umgeformt, Stoffe und Farben neu gemalt, ohne Logos, neu gepackt)
-- Rucksack, Mützen, Kapuzen, Taschen, Handy, Fahnen: eigener Code (`unity/werkzeuge/figuren/zivil.py`, `Basis/Figuren/Editor/PublikumBau.cs`), MIT; vereinfacht mit meshoptimizer (MIT)
+- Acht Menschen in Alltagskleidung: Körper, Gewichte, Haut, Frisuren und Grundkleidung aus MakeHuman-Daten (© Data Collection AB, Joel Palmius, Jonas Hauquier; Zusatzpakete von Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, wdg) – CC0 – http://www.makehumancommunity.org, bezogen über das npm-Paket `ara3d-data` 1.4.0 (geändert: umgeformt, Stoffe und Farben neu gemalt, ohne Logos, neu gepackt). Die Vorlagen dazu liegen gekürzt in `Basis/Figuren/Modellbau~/zivil.zip` (CC0, Bilder als WebP)
+- Rucksack, Mützen, Kapuzen, Taschen, Handy, Fahnen: eigener Code (`Basis/Figuren/Modellbau~/zivil.py`, `Basis/Figuren/Editor/PublikumBau.cs`), MIT; vereinfacht mit meshoptimizer (MIT)
 
 ## Unity-Fassung Schrott-Derby (`unity/GameCreationHub/Assets/Spiele/schrott-derby/`)
 
@@ -659,7 +659,7 @@ Erzeugt von `node tools/unity/repertoire.mjs katalog`, nicht von Hand ändern. P
 - `Modelle/wracks.glb` wrack4, `Texturen/wrack4_*`: „Abandoned Generic Sedan 1 - Game Ready“ – Rashad Ibrahimli – CC-BY 4.0 – https://sketchfab.com/3d-models/abandoned-generic-sedan-1-game-ready-6a2169dafc254f399387a679305bb1bf (Netz vereinfacht, Texturen verkleinert, umgefärbt)
 - `Modelle/wracks.glb` wrack5, `Texturen/wrack5_*`: „Destroyed Car 03 / Backrooms Car (Gameready ver)“ – Renafox – CC-BY 4.0 – https://sketchfab.com/3d-models/destroyed-car-03-backrooms-car-gameready-ver-efc4dfe2c7284a64bc9281eb4f61d402 (Netz vereinfacht, Texturen verkleinert, umgefärbt)
 - Lizenztext CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Panzerung, Waffen, Cockpit, Arena, Tribünen, Kran, Presse: eigener Code, MIT. `Texturen/` (blech, spuren, arena_maske, banner, warn, fass, anzeigen): erzeugt mit `unity/werkzeuge/derby/arena.py`, erfundene Marken – CC0
+- Panzerung, Waffen, Cockpit, Arena, Tribünen, Kran, Presse: eigener Code, MIT. `Texturen/` (blech, spuren, arena_maske, banner, warn, fass, anzeigen): erzeugt mit `Modellbau~/arena.py`, erfundene Marken – CC0
 - Böden, Rost, Beton, Stoffe, Himmel, Rauch, Feuer, Staub: Textur-Bibliothek und Unity-Fassungen Häuserkampf und Motocross (Quellen oben), nicht kopiert
 
 ## Unity-Fassung Sternensprung (`unity/GameCreationHub/Assets/Spiele/sternensprung/`)

@@ -112,7 +112,7 @@ static class Sturztest
         bool gut = tief99 < 3 && tiefst < 8 && gestreckt == 0 && ruheKnie.Bei(.5f) > 40 && knie.Min > 15 && knie.Max < 140 && ell.Max < 152 && hvor.Bei(.99f) < 122 && hvor.Bei(.01f) > -30 && schief.Bei(.99f) < 110 && fuss.Min > -24 && fuss.Max < 50 && dehn.Max < 1.05f && rumpf.Max < 70 && helm.Max < 47 && ruck.Bei(.99f) < 5 && ruheRuck.Bei(.99f) < 1 && schwebt.Max < 5;
         Console.WriteLine(gut ? "STURZ GRÜN" : "STURZ ROT"); return gut;
     }
-    /// Vier Stürze zum Ansehen: je acht Bilder von Absturz bis Liegen, dazu der Boden ringsum (motocross-fahrer/sturz_schau.py)
+    /// Vier Stürze zum Ansehen: je acht Bilder von Absturz bis Liegen, dazu der Boden ringsum (Modellbau~/fahrer/sturz_schau.py)
     public static void Film(string datei, float v)
     {
         Strecken.Aktiv = "heide"; var T = new Strecke(); Boden(T);

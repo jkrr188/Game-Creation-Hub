@@ -15,7 +15,7 @@ namespace Figuren
         const int FASSUNG = 2;
         const string QUELLE = "Assets/Basis/Figuren/Modelle/Zivil/", AUS = "Assets/Erzeugt/Publikum", DATEN = AUS + "/Publikum.asset";
         static readonly string[] LEUTE = { "jacke", "rucksack", "karo", "regen", "hoodie", "grau", "shirt", "muetze" };
-        /// Platz der Haare im Blatt (HAAR in unity/werkzeuge/figuren/zivil.py): x, y von oben, Kante, Blattgröße
+        /// Platz der Haare im Blatt (HAAR in Basis/Figuren/Modellbau~/zivil.py): x, y von oben, Kante, Blattgröße
         const float HX = 0, HY = 804, HG = 220, BLATT = 1024;
 
         [MenuItem("Hub/Publikum neu bauen")]

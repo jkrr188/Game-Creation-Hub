@@ -1,15 +1,16 @@
 """Bilder der Outfits für die Karten in der Werkstatt (Texturen/Resources/outfit_<id>.png, 256 × 256, durchsichtig), „werk“ einmal je Bike (outfit_werk_<bike>.png):
 Helm und Oberkörper, dreiviertel von vorn. Farben und Muster kommen aus Laufzeit/Outfits.cs und den Bildern in Texturen/, gemischt wie in Shader/Kleid.shader.
-Nach Änderungen an Fahrer oder Outfits neu: FAHRER_ARBEIT=<Ordner von motocross-fahrer/bauen.sh> python3 unity/werkzeuge/outfit-bilder.py [outfit …]"""
+Nach Änderungen an Fahrer oder Outfits neu: python3 unity/werkzeuge/outfit-bilder.py [outfit …] (Python wie im Hub, mit bpy)"""
 import os, sys, re, math, tempfile, pathlib
 HIER = pathlib.Path(__file__).resolve().parent
-QUELLE = pathlib.Path(os.environ.get('FAHRER_ARBEIT', '/tmp/motocross-fahrer')).resolve()
-# In einem eigenen Ordner arbeiten: Die Stände des Fahrers bleiben, wie sie sind
+SPIELORDNER = HIER.parent / 'GameCreationHub/Assets/Spiele/motocross'
+# In einem eigenen Ordner arbeiten, Modelle und Bilder kommen aus dem Spiel
 EIGEN = pathlib.Path(tempfile.mkdtemp(prefix='outfit-'))
-for n in ('fahrer.npz', 'helm.npz', 'brille.npz', 'posen.json', 'zusatz.npz', 'mh'): (EIGEN / n).symlink_to((QUELLE / n).resolve())
 (EIGEN / 'tex').mkdir()
-for d in (HIER.parent / 'GameCreationHub/Assets/Spiele/motocross/Texturen').glob('fahrer*.*g'): (EIGEN / 'tex' / d.name).symlink_to(d)
-os.environ['FAHRER_ARBEIT'] = str(EIGEN); sys.path.insert(0, str(HIER / 'motocross-fahrer'))
+for d in (SPIELORDNER / 'Texturen').glob('fahrer*.*g'): (EIGEN / 'tex' / d.name).symlink_to(d)
+os.environ['FAHRER_ARBEIT'] = str(EIGEN); sys.path.insert(0, str(SPIELORDNER / 'Modellbau~/fahrer'))
+import orte, aus_glb
+aus_glb.ablegen(*(SPIELORDNER / 'CCBY' / n for n in ('fahrer.glb', 'fahrer_arme.glb', 'fahrer_zusatz.glb')))
 from zschau import *
 import numpy as np
 from PIL import Image

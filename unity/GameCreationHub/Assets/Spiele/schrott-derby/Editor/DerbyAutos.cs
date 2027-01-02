@@ -6,7 +6,7 @@ using static Derby.DerbyTeile;
 
 namespace Derby
 {
-    /// Baut die vier Wagen: Modelle/<typ>.glb (unity/werkzeuge/derby/autos.py) plus angeschweißte Panzerung, Waffen, Fahrer, Cockpit.
+    /// Baut die vier Wagen: Modelle/<typ>.glb (Modellbau~/autos.py) plus angeschweißte Panzerung, Waffen, Fahrer, Cockpit.
     /// Achsen im Wagen: +Z vorn, +X rechts, y 0 = Reifenunterkante
     public static class DerbyAutos
     {

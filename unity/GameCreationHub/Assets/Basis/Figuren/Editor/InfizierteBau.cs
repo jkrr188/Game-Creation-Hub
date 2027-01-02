@@ -9,7 +9,7 @@ using UnityEngine;
 /// Baut die drei Infizierten als Vorlagen „Resources/Figuren/{infiziert,infiziert_laeufer,infiziert_brocken}“: Netz mit drei Fernstufen,
 /// Knochen, Trefferzonen, Ragdoll-Gelenke, je drei Kleidungsvarianten. Vor dem Szenenbau aufrufen: InfizierteBau.Baue()
 /// Läuft FigurenBau.Baue() im selben Bau, dann davor: Es legt sonst seinen eigenen „infiziert“ an dieselbe Stelle.
-/// Körper und Texturen macht unity/werkzeuge/figuren/infizierte.py (MakeHuman, CC0).
+/// Körper und Texturen macht Basis/Figuren/Modellbau~/infizierte.py (MakeHuman, CC0).
 public static class InfizierteBau
 {
     const string QUELLE = "Assets/Basis/Figuren/Modelle/Infizierte/", AUS = "Assets/Erzeugt/Infizierte", VORLAGEN = "Assets/Erzeugt/Figuren/Resources/Figuren";

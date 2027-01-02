@@ -5,7 +5,7 @@ using Mx;
 using UnityEditor;
 using UnityEngine;
 
-/// Setzt den Fahrer zusammen: Netz mit Knochen aus CCBY/fahrer.glb (gebaut von unity/werkzeuge/motocross-fahrer), dazu Helm und Brille.
+/// Setzt den Fahrer zusammen: Netz mit Knochen aus CCBY/fahrer.glb (gebaut von Modellbau~/fahrer.py), dazu Helm und Brille.
 /// Das Netz ist in der Fahrhaltung gebunden, die Fahrer.cs in Ruhe zeigt: Dort sitzen die Falten genau richtig. Bewegt wird er in Laufzeit/Fahrer.cs
 public static class MotocrossFahrer
 {
@@ -46,7 +46,7 @@ public static class MotocrossFahrer
         return f;
     }
 
-    /// Eigenes, feineres Paar Arme für den Blick aus dem Helm: Die Hand umschließt den Griff, der Zeigefinger liegt auf dem Hebel (gebaut von unity/werkzeuge/motocross-fahrer/ego_*.py)
+    /// Eigenes, feineres Paar Arme für den Blick aus dem Helm: Die Hand umschließt den Griff, der Zeigefinger liegt auf dem Hebel (gebaut von Modellbau~/fahrer/ego_*.py)
     static Renderer EgoArme(Fahrer f, Transform o, Dictionary<string, Transform> knochen)
     {
         var modell = Glb.Haut(ARME);
@@ -208,7 +208,7 @@ public static class MotocrossFahrer
 
     // ---------- Fahrerfeld ----------
     /// Umgefärbte Stoffe für das Fahrerfeld (Laufzeit/Feld.cs): Kopien der Stoffe des Spielers mit eigenem Bild.
-    /// Kleidung kommt aus unity/werkzeuge/motocross-fahrer/farbe.py, Helm, Plastik und Nummer aus unity/werkzeuge/motocross-gegner.py
+    /// Kleidung kommt aus Modellbau~/fahrer/farbe.py, Helm, Plastik und Nummer aus unity/werkzeuge/motocross-gegner.py
     static void Gegnerstoffe(Motorrad r)
     {
         var s = r.gameObject.AddComponent<Rivalenstoffe>();

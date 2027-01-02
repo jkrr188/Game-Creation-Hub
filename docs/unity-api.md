@@ -96,7 +96,20 @@ Unity liest Ordner mit `~` am Ende nicht. In `Assets/Spiele/<slug>/Modellbau~/` 
 - Ohne Skript zeigt der Befehl, was es gibt. Ein VERTRAG im Ordner nennt Maße, Teile und Regeln, zuerst lesen.
 - `modell <slug> zeig.py Modelle/auto.glb --blick vorn,nah --liste` zeigt jedes `.glb`: Form, Teile, Dreiecke, Größe. Stoffe ohne Bilder bekommen dort nur eine Merkfarbe.
 - Rallye: `modell rallye schau.py --modul rad --blick radnah` zeigt das Auto mit Lack und Stoffen.
+- Schrott-Derby: `modell schrott-derby schau.py muscle --blick vorn,hinten` zeigt ein Auto mit Bildern und Stoffen, `autos.py muscle` baut es neu (`--form`: nur die Form, Sekunden).
+- Motocross: `modell motocross fahrer_schau.py --lage ruhe,sitzt --blick vorn,helm,ego` zeigt den Fahrer auf dem Bike, `fahrer.py <stufe>` baut ihn, erst `fahrer.py einbauen` schreibt ins Spiel. Die Arme der Ego-Sicht bleiben, wie sie sind (Vorgabe von Joni).
+- Meridian: `modell meridian schau.py --nur panzer --blick vorn,nah` zeigt die Figuren im Licht der Sternwarte, mit `--neu` frisch gebaut, ohne etwas zu schreiben. `figuren.py panzer` schreibt ins Spiel.
+- Gemeinsame Figuren und Ego-Waffen: Feld `modelle` in `spiel.json` (erlaubt nur `Basis/Figuren`, `Basis/Kampf`) gibt dem Spiel deren Skripte, immer mit Ordner genannt: `modell haeuserkampf figuren/schau.py soldat --blick vorn,gesicht,haende`, `modell haeuserkampf kampf/schau.py gewehr --blick ego,seite,nah`. Jedes Skript schreibt nur in seinen eigenen Basis-Ordner. Eine Änderung trifft alle Spiele damit: vorher die VERTRAG.md dort lesen.
 - Neues Modell: eigenes Skript in `Modellbau~/` mit `formen.py` (`Netz`: `rohr`, `loft`, `gitter`, `drehteil` …, `glb_schreiben`) und Vorschau mit `studio.py` (`aufbau`, `foto`, Bilder nach `studio.aus(name)`). Da sind numpy, scipy, Pillow, trimesh, shapely und Blender (`bpy`). In Unity liest `Basis/Editor/Glb.cs` die Teile.
+- **Veredeln statt selbst malen:** `modell <slug> veredeln.py Modelle/x.glb --zeigen vorn,nah` fast harte Kanten, backt den Umgebungsschatten und rechnet `x_farbe/_normal/_maske.png` für HDRP (Normal +Y; Maske R Metall, G Schatten, B Detail, A Glätte) mit Abrieb, Kratzern, Rost, Staub und Ablaufspuren. Fasen, Schmutz und Abnutzung nicht neu erfinden.
+  - Ohne `--nach` liegt alles nur im Bilder-Ordner unter `fertig/`. Übernehmen: `--nach Modelle --bilder-nach Texturen`. Immer vom unveredelten Modell ausgehen, sonst wird doppelt gefast. Ein geschriebenes `.glb` verliert Knotenbaum und Drehungen, Figuren mit Knochen nur mit `bilder`.
+  - `--zustand neu|gebraucht|alt|schrott` (Vorgabe gebraucht), einzeln 0..1: `--kanten --kratzer --rost --staub --laeufer --fugen --abwechslung`.
+  - Stoffe: `--stoff "lack=#7a1f1a,lack,.6;griff=gummi"` (Farbe, Art, Glätte). Arten: lack, metall, kunststoff, gummi, holz, stein, stoff, glas; ohne Angabe nach dem Namen geraten, sonst lack.
+  - Vorhandene Bilder als Grund: `--bilder Texturen/pickup` (findet _farbe, _normal/_nor_gl, _maske/_arm). Eingebettete nimmt es von selbst.
+  - `fasen` oder `bilder` einzeln; `--fase 0.008` (Meter), `--budget 1.6` (höchstens 1,6-mal so viele Dreiecke), `--groesse 2048`, `--atlas auto|neu|behalten`, `--allein rad` (drehende Teile ohne Schatten der Nachbarn).
+  - Im Skript: `from veredeln import fasen, atlas, bilder`.
+- **Prüfen:** `modell <slug> messen.py Modelle/x.glb` meldet in Sekunden umgestülpte und entartete Flächen, fehlende oder verzerrte Bildkoordinaten, harte Kanten ohne Fase, schwebende Teile, Dreiecke je Teil und Stoff.
+- **Ansehen:** `zeig.py x.glb --blatt` zeigt alle Blicke in einem Bild, `--vergleich alt.glb` oder `--vergleich git:HEAD` Vorher | Nachher mit gleicher Kamera, `--bilder Texturen/x` legt die Bilder auf. Rückseiten sind unsichtbar wie in Unity (`--rueckseiten` zeigt sie).
 - Runden, Fasen und Fugen machen ein Modell echt: keine scharfen 90-Grad-Kanten, Spaltmaße sichtbar, Schrauben, Dichtungen, Gebrauchsspuren.
 
 ## Im Spiel: `using Basis.Hub;`

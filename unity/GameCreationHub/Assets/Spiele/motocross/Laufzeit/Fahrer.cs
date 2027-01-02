@@ -21,7 +21,7 @@ public class Fahrer : MonoBehaviour
         [NonSerialized] public float zug;
     }
     /// Gelenke in Ruhe, bezogen auf die Hüftmitte (Lende, Brust, Kopf jeweils auf das Gelenk darunter).
-    /// Das Netz (CCBY/fahrer.glb, unity/werkzeuge/motocross-fahrer) ist mit denselben Werten gebaut: Wer hier etwas ändert, baut es dort neu
+    /// Das Netz (CCBY/fahrer.glb, Modellbau~/fahrer.py) ist mit denselben Werten gebaut: Wer hier etwas ändert, baut es dort neu
     public static readonly Vector3 LENDE = new(0, .085f, -.015f), BRUST = new(0, .165f, -.005f), HALS = new(0, .285f, .055f), SCHULTER = new(.186f, .205f, .050f), HUEFTE = new(.104f, -.012f, 0), HANDGELENK = new(0, .030f, -.085f);
     public const float ARM_A = .282f, ARM_B = .268f, BEIN_A = .435f, BEIN_B = .430f;
     // ---- Stellwerte der Haltung (Meter, Grad) ----
