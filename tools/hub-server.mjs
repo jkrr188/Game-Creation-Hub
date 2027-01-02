@@ -405,7 +405,7 @@ function sageImSpiel(r, ok) {
 // allein weiter, aber niemand baut das Ergebnis. bei: start (Claude lief noch nicht) · claude · bau (Claude ist fertig)
 const LAUF_DATEI = join(STATE, 'lauf.json')
 // Startzeit des Prozesses (Linux): dieselbe Nummer kann später ein anderes Programm haben
-const prozessStart = pid => { try { return readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ').pop().split(' ')[19] } catch { return null } }
+const prozessStart = pid => { try { const t = readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ').pop().split(' '); return t[0] === 'Z' ? null : t[19] } catch { return null } } // Z = beendet, nur noch nicht abgeholt
 const lebtNoch = x => !!x.pid && !!x.pidStart && prozessStart(x.pid) === x.pidStart
 function merkeLauf(bei) {
   const r = run; if (!r) return
