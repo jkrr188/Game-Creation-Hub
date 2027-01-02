@@ -170,6 +170,11 @@ try {
   const eh = (...a) => new Promise(r => execFile(process.execPath, ['tools/unity/hub.mjs', ...a], { env: { ...UENV, FAKE_UNITY_LOG: ulog, SPIELWERK_STATE: join(process.cwd(), STATE) } }, (e, out) => r({ code: e?.code || 0, out }))), spaeter = async f => { await sleep(30); writeFileSync(`${EIGEN}/Editor/${f}.cs`, '// ' + Date.now()); await sleep(30) }
   await eh('szene', 'hub-selbsttest-eigen')
   check(szenen() === 'a,b' && alteSzenen('.', finde('.', 'unity-hub-selbsttest-eigen')).length === 0, 'Mehrere Szenen: „szene“ ohne Namen baut alle')
+  { // Nach einem Update liest Unity die Hub-Skripte einmal neu ein, sonst stürzt das gebaute Spiel beim Start ab
+    const laeufe = async () => { rmSync(ulog, { force: true }); await eh('szene', 'hub-selbsttest-eigen'); const l = readFileSync(ulog, 'utf8').trim().split('\n').map(z => z.includes('HubWerkzeug.Batch') ? 'skripte' : 'bau').join(); rmSync(ulog); return l }
+    rmSync(`${P}/Library/Hub/skripte.txt`, { force: true }); const nach = await laeufe(), dann = await laeufe()
+    check(nach === 'skripte,bau' && dann === 'bau', `Eigenes Bau-Skript: nach einem Update erst die Skripte neu einlesen, danach nicht mehr (${nach} · ${dann})`)
+  }
   await spaeter('NurB'); const altB = alteSzenen('.', finde('.', 'unity-hub-selbsttest-eigen')).join()
   await spaeter('Bau'); const altAlle = alteSzenen('.', finde('.', 'unity-hub-selbsttest-eigen')).join()
   check(altB === 'b' && altAlle === 'a,b', `Mehrere Szenen: Datei nur einer Szene betrifft nur diese (${altB} · ${altAlle})`)

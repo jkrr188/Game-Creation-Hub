@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Cockpit des Vuk 17 Evo: Armaturenbrett, Käfig, Sitze, Schalter, Beifahrer. Achsen und feste Punkte: VERTRAG.md
 python3 cockpit.py bilder → zifferblatt.png, display.png, trip.png, aufkleber.png
-python3 cockpit.py probe  → sticht etwas durch Blech oder Scheiben?"""
+python3 cockpit.py probe  → sticht etwas durch Blech oder Scheiben?
+python3 cockpit.py zahl   → Dreiecke je Baugruppe"""
 import sys
 from pathlib import Path
 
@@ -31,8 +32,10 @@ def packe():
         if x + b + 8 > BOGEN:
             x, y, zeile = 4, y + zeile + 8, 0
         o[n], x, zeile = (x, y, b, h), x + b + 8, max(zeile, h)
-    assert y + zeile < BOGEN
-    return o
+    assert y + zeile < 1440
+    # Große Flächen mit Gebrauchsspuren, fest im freien unteren Teil: So bleiben alle Felder darüber, wo sie sind
+    return {**o, 'platte': (4, 1440, 960, 407), 'mitte': (972, 1440, 560, 514), 'tritt': (1540, 1440, 500, 514),
+            'etikett': (4, 1855, 300, 90), 'band': (312, 1855, 330, 90), 'abnahme': (650, 1855, 200, 150)}
 
 
 PLATZ = packe()
@@ -73,6 +76,20 @@ def blech(n, mat, poly, dicke, M=None):
         n.tri(mat, np.asarray(t.vertices) - [0, 0, dicke / 2], t.faces, kante=30)
 
 
+def blechbild(n, name, poly, dicke, M):
+    """Blech wie oben, aber mit einem Feld des Aufkleberbogens über die ganze Fläche (zeigt nach -z)"""
+    import trimesh
+    t = trimesh.creation.extrude_polygon(poly, dicke, engine='earcut')
+    P = (np.asarray(t.vertices) - [0, 0, dicke / 2])[np.asarray(t.faces)]
+    N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    gut = np.linalg.norm(N, axis=1) > 1e-12
+    P, N = P[gut].reshape(-1, 3), np.repeat(N[gut] / np.linalg.norm(N[gut], axis=1, keepdims=True), 3, 0)
+    x0, y0, x1, y1 = poly.bounds
+    u0, v0, u1, v1 = feld_uv(name)
+    with n.mit(M):
+        n.tri('aufkleber', P, np.arange(len(P)), N, np.c_[u0 + (x1 - P[:, 0]) / (x1 - x0) * (u1 - u0), v0 + (P[:, 1] - y0) / (y1 - y0) * (v1 - v0)])
+
+
 def rahmen(a, b, c):
     """Lage, deren x von a nach b zeigt und deren xy-Ebene c enthält"""
     a, b, c = V(*a), V(*b), V(*c)
@@ -102,6 +119,48 @@ def binder(n, p, d, r, mat='schwarz'):
     n.drehteil(mat, [(-0.002, r), (-0.002, r + 0.0015), (0.002, r + 0.0015), (0.002, r)], p, d, 9)
 
 
+def schelle(n, p, d, oben, r):
+    """Alu-Rohrschelle mit Lasche und Schraube; oben = Flächennormale, auf der die Lasche liegt"""
+    p, d, oben = V(*p), einheit(V(*d)), V(*oben)
+    q = einheit(np.cross(d, oben))
+    oben = np.cross(q, d)
+    n.drehteil('alu', [(-0.005, r), (-0.005, r + 0.0013), (0.005, r + 0.0013), (0.005, r)], p, d, 10)
+    f = p + q * (r + 0.006) - oben * (r - 0.0008)
+    n.kasten('alu', f, (0.014, 0.0016, 0.010), 0, np.c_[q, oben, -np.cross(oben, q)], 0)
+    n.drehteil('chromdunkel', [(0.0008, 0.0033), (0.0028, 0.0030), (0.0028, 0)], f + q * 0.001, oben, 6)
+
+
+def gerundet(p, rund):
+    """Mittellinie, wie Netz.rohr sie mit `rund` legt"""
+    p, o = [V(*q) for q in p], [V(*p[0])]
+    for i in range(1, len(p) - 1):
+        a, b = p[i - 1] - p[i], p[i + 1] - p[i]
+        k = min(rund, np.linalg.norm(a) * 0.45, np.linalg.norm(b) * 0.45)
+        a, b = p[i] + einheit(a) * k, p[i] + einheit(b) * k
+        o += [(1 - t) ** 2 * a + 2 * t * (1 - t) * p[i] + t * t * b for t in np.linspace(0, 1, 6)]
+    return np.array(o + [p[-1]])
+
+
+def wulst(n, bahn, ra, p, d, r, teile=32):
+    """Geschuppte Schweißnaht dort, wo ein Rohr (ab p entlang d, Radius r) auf das Rohr um `bahn` (Radius ra) trifft"""
+    d = einheit(V(*d))
+    s = einheit(np.cross(d, V(0, 1, 0.01)))
+    t = np.cross(d, s)
+    A, B = bahn[:-1], np.diff(bahn, axis=0)
+    l, w = np.linspace(-0.03, 0.07, 101), np.arange(teile) * 2 * np.pi / teile
+    R = []
+    for i, a in enumerate(w):
+        e = np.cos(a) * s + np.sin(a) * t
+        Q = V(*p) + e * r + d * l[:, None]
+        f = np.clip(((Q[:, None] - A) * B).sum(2) / (B ** 2).sum(1), 0, 1)
+        ab = np.linalg.norm(Q[:, None] - A - f[..., None] * B, axis=2).min(1)
+        drin = np.flatnonzero(ab < ra + 0.0006)
+        k = Q[drin[-1] if len(drin) else ab.argmin()]
+        b = 0.0040 if i % 2 else 0.0028
+        R.append([k + b * (np.cos(g) * e - np.sin(g) * d) for g in np.arange(6) * np.pi / 3])
+    n.gitter('kaefig', R, zu_u=True, zu_v=True, kante=35)
+
+
 def strang(n, punkte, r=0.006, mat='kabel', abstand=0.11, rund=0.05):
     n.rohr(mat, punkte, r, 8, rund=rund)
     for a, b in zip(punkte[:-1], punkte[1:]):
@@ -114,13 +173,13 @@ def strang(n, punkte, r=0.006, mat='kabel', abstand=0.11, rund=0.05):
 def wendel(n, mat, a, b, r, dick, gaenge, haengt=0.0):
     """Spiralkabel, das zwischen a und b durchhängt"""
     a, b = V(*a), V(*b)
-    t = np.linspace(0, 1, gaenge * 7 + 1)
+    t = np.linspace(0, 1, gaenge * 6 + 1)
     m = a + (b - a) * t[:, None] - V(0, 1, 0) * (4 * haengt * t * (1 - t))[:, None]
     d = einheit(b - a)
     q = einheit(np.cross(d, V(0, 1, 0.01)))
     h = np.cross(d, q)
     w = t * gaenge * 2 * np.pi
-    n.rohr(mat, m + r * (np.cos(w)[:, None] * q + np.sin(w)[:, None] * h), dick, 5)
+    n.rohr(mat, m + r * (np.cos(w)[:, None] * q + np.sin(w)[:, None] * h), dick, 4)
 
 
 def kipper(c, x, y, hoch, farbe):
@@ -175,6 +234,24 @@ def brett(c):
         t = 1 / (1 + np.exp((x + 0.17) / 0.028))
         y = 0.9605 + 0.012 * (1 - (x / 0.72) ** 2) - 0.012
         c.kasten('handschuh_grau', (x, y, 0.5465 + 0.045 * t), (0.0068, 0.0016, 0.0016), 0, None, 0)
+    # Kohlefaserleiste auf der Nase, oben und unten mit Alukante, darauf Aufkleber
+    vorn = lambda x: 0.4905 + 0.045 / (1 + np.exp((x + 0.17) / 0.028))
+    hoch = lambda x: 0.012 * (1 - (x / 0.72) ** 2)
+    for x0, x1, n in ((-0.700, 0.150, 23), (0.550, 0.690, 5)):
+        xs = np.linspace(x0, x1, n)
+        c.gitter('carbon', [[(x, y + hoch(x), vorn(x) + t) for y, t in ((0.901, 0.012), (0.901, 0), (0.935, 0), (0.935, 0.012))] for x in xs])
+        for y in (0.901, 0.935):
+            c.rohr('alu', [(x, y + hoch(x), vorn(x) + 0.0004) for x in xs], 0.0017, 6)
+    for name, x, b in (('band', 0.070, 0.095), ('schild', -0.285, 0.053), ('pass17', -0.385, 0.076), ('karst', -0.492, 0.090), ('abnahme', -0.590, 0.040)):
+        kleber(c, name, x, 0.918 + hoch(x), b, vorn(x) - 0.0012)
+    for x in (0.132, 0.008, -0.235, -0.440, -0.640):
+        schraube(c, x, 0.918 + hoch(x), vorn(x), 0.0036)
+    # Kabel vom Wegstreckenzähler zur Hutze, mit Schellen auf dem Brett
+    bahn = [V(-0.245, 0.967, 0.655), V(-0.130, 0.9635, 0.600), V(0.060, 0.9635, 0.588), V(0.165, 0.963, 0.600)]
+    c.rohr('kabel', bahn, 0.0050, 8, rund=0.05)
+    c.rohr('nabe', [p + V(0, -0.002, -0.0070) for p in bahn], 0.0022, 5, rund=0.05)
+    for a, b, t in ((0, 1, 0.55), (1, 2, 0.35), (1, 2, 0.80)):
+        schelle(c, bahn[a] + (bahn[b] - bahn[a]) * t, bahn[a] - bahn[b], (0, 1, 0), 0.0050)
 
 
 def hutze(c):
@@ -189,15 +266,25 @@ def hutze(c):
         return o
     lagen = [bogen(0.745, 0.196, 0.938), bogen(0.66, 0.196, 0.985), bogen(0.56, 0.195, 1.018), bogen(0.47, 0.1935, 1.034), bogen(0.408, 0.192, 1.040), bogen(0.399, 0.1905, 1.0385),
              bogen(0.3955, 0.187, 1.035), bogen(0.398, 0.1835, 1.0315), bogen(0.406, 0.182, 1.030), bogen(0.50, 0.180, 1.029)]
-    c.gitter('flock', np.asarray(lagen)[:, ::-1], kante=60)
-    # Blendentafel: gefräste Kohlefaser mit Fase, Schrauben und Kontrollleuchten
+    lagen = np.asarray(lagen)[:, ::-1]
+    c.gitter('flock', lagen[:4], kante=60), c.gitter('carbon', lagen[3:8], kante=60), c.gitter('flock', lagen[7:], kante=60)
+    for i in range(3, 30):  # Kappnaht, wo der Flock auf die Kohlefaserlippe trifft
+        p, d = (lagen[3][i] + lagen[3][i + 1]) / 2, einheit(lagen[3][i + 1] - lagen[3][i])
+        m = einheit(V(-d[1], d[0], 0))
+        c.kasten('handschuh_grau', p + m * np.sign(m @ (p - V(x, 0.95, p[2]))) * 0.0008 + V(0, 0, 0.004), (0.0070, 0.0016, 0.0016), 0, np.c_[d, np.cross(V(0, 0, 1), d), V(0, 0, 1)], 0)
+    # Blendentafel: Kohlefaser mit Gebrauchsspuren auf einer Aluplatte, deren Kante rundum vorsteht
     with c.mit(lage(TAFEL, dreh(16))):
-        blech(c, 'carbon', rundeck(0.354, 0.150, 0.02, 0, -0.008), 0.006, lage((0, 0, 0.006)))
+        blech(c, 'alu', rundeck(0.354, 0.150, 0.02, 0, -0.008), 0.003, lage((0, 0, 0.0070)))
+        blechbild(c, 'platte', rundeck(0.347, 0.143, 0.0165, 0, -0.008), 0.003, lage((0, 0, 0.0045)))
         for s in (-1, 1):
             for y in (-0.068, 0.047):
-                schraube(c, s * 0.167, y, 0.003, 0.0036)
+                c.drehteil('chromdunkel', [(0, 0.0062), (0.0008, 0.0060), (0.0008, 0.0030)], (s * 0.1635, y, 0.003), (0, 0, -1), 12)
+                schraube(c, s * 0.1635, y, 0.0024, 0.0042)
         tafel(c, 'zifferblatt', 0.088, -0.004, 0.118, 0.118, -0.0015)
-        c.drehteil('chromdunkel', [(-0.004, 0.0665), (0.006, 0.0655), (0.010, 0.063), (0.0105, 0.0605), (0.002, 0.0585)], (0.088, -0.004, 0.002), (0, 0, -1), 56)
+        # Blende: breiter dunkler Ring, darin der helle Rand des Glases
+        c.drehteil('chromdunkel', [(-0.002, 0.0680), (0.006, 0.0670), (0.0102, 0.0640), (0.0105, 0.0618)], (0.088, -0.004, 0.002), (0, 0, -1), 56)
+        c.drehteil('chrom', [(0.0104, 0.0620), (0.0112, 0.0612), (0.0104, 0.0602)], (0.088, -0.004, 0.002), (0, 0, -1), 56, 80)
+        c.drehteil('schwarz', [(0.0104, 0.0603), (0.0020, 0.0580)], (0.088, -0.004, 0.002), (0, 0, -1), 40)
         blech(c, 'schwarz', rundeck(0.164, 0.106, 0.008, -0.072, -0.006), 0.010, lage((0, 0, 0.0005)))
         tafel(c, 'display', -0.072, -0.006, 0.150, 0.0885, -0.0052)
         for s in (-1, 1):  # Rahmen ums Digitalfeld
@@ -221,7 +308,8 @@ def mitte(c):
     with c.mit(lage((0.0, 0.797, 0.474), dreh(22))):
         p = rundeck(0.318, 0.292, 0.022)
         blech(c, 'kunststoff', p.buffer(0.004), 0.05, lage((0, 0, 0.030)))
-        blech(c, 'carbon', p, 0.005, lage((0, 0, 0.0025)))
+        blech(c, 'alu', p, 0.002, lage((0, 0, 0.0040)))
+        blechbild(c, 'mitte', rundeck(0.312, 0.286, 0.019), 0.003, lage((0, 0, 0.0015)))
         for s in (-1, 1):
             for y in (-0.132, 0.0, 0.132):
                 schraube(c, s * 0.147, y, 0)
@@ -238,7 +326,13 @@ def mitte(c):
                 k += 1
             for i in range(7):  # Bügel zwischen den Schaltern
                 x = 0.141 - i * 0.047
-                c.rohr('chromdunkel', [(x, y - 0.012, -0.002), (x, y - 0.010, -0.019), (x, y + 0.022, -0.019), (x, y + 0.024, -0.002)], 0.0017, 6, rund=0.007)
+                c.rohr('chrom', [(x, y - 0.012, -0.002), (x, y - 0.010, -0.021), (x, y + 0.022, -0.021), (x, y + 0.024, -0.002)], 0.0020, 5, rund=0.007)
+        for x, y in ((0.1175, 0.014), (-0.1175, -0.044)):  # rote Klappen über Zündung und Funk, offen
+            with c.mit(lage((x, y + 0.0235, -0.004), dreh(-62))):
+                c.kasten('schalter_rot', (0, -0.016, -0.0125), (0.0200, 0.033, 0.0020), 0.0008, None, 1)
+                for s in (-1, 1):
+                    c.kasten('schalter_rot', (s * 0.0092, -0.015, -0.0065), (0.0018, 0.031, 0.013), 0, None, 0)
+                c.drehteil('chromdunkel', [(-0.0125, 0), (-0.0125, 0.0022), (0.0125, 0.0022), (0.0125, 0)], (0, 0, 0), (1, 0, 0), 6)
         for i in range(5):  # Automaten mit weißem Ring
             x = 0.126 - i * 0.022
             c.drehteil('schwarz', [(0, 0.0085), (0.004, 0.008), (0.004, 0.005), (0.012, 0.005), (0.013, 0.0038), (0.013, 0)], (x, -0.094, 0), (0, 0, -1), 14)
@@ -316,6 +410,12 @@ def beifahrerseite(c):
     # Kabelbaum unter dem Brett
     strang(c, [(0.10, 0.655, 0.60), (-0.18, 0.690, 0.572), (-0.42, 0.700, 0.572), (-0.66, 0.690, 0.61)], 0.009)
     strang(c, [(0.10, 0.640, 0.61), (-0.20, 0.672, 0.577), (-0.44, 0.683, 0.577), (-0.66, 0.672, 0.62)], 0.0055, 'schalter_rot', 0.13)
+    # Strang zwischen Sicherungskasten und Sprechanlage, mit Schellen
+    steil = [V(-0.476, 0.868, 0.580), V(-0.478, 0.790, 0.578), V(-0.468, 0.702, 0.570)]
+    for dx, r, m in ((0, 0.0058, 'kabel'), (0.0092, 0.0026, 'schalter_gelb'), (-0.0092, 0.0026, 'nabe')):
+        c.rohr(m, [p + V(dx, 0, 0) for p in steil], r, 7)
+    for t in (0.2, 0.75):
+        schelle(c, steil[0] + (steil[1] - steil[0]) * t, steil[1] - steil[0], (0, 0, -1), 0.0058)
     for i in range(4):
         c.rohr(['schalter_gelb', 'kabel', 'nabe', 'kabel'][i], [(-0.24 - i * 0.036, 0.735, 0.565), (-0.24 - i * 0.03, 0.708, 0.552), (-0.25 - i * 0.03, 0.695, 0.566)], 0.0026, 6, rund=0.01)
 
@@ -398,13 +498,10 @@ def fussraum(c):
     # gelochte Fußbleche mit Trittmuster
     for mx, mz, b, h, neig in ((0.36, 0.60, 0.42, 0.30, -38), (-0.36, 0.60, 0.42, 0.32, -42)):
         with c.mit(lage((mx, 0.375, mz), dreh(neig + 90))):
-            loecher = unary_union([kreis(x, y, 0.012, 3) for x in np.arange(-b / 2 + 0.042, b / 2 - 0.02, 0.0672) for y in np.arange(-h / 2 + 0.042, h / 2 - 0.02, 0.0672)])
-            blech(c, 'alu', rundeck(b, h, 0.015).difference(loecher), 0.003)
-    with c.mit(lage((0.36, 0.275, 0.22), dreh(90))):
-        blech(c, 'alu', rundeck(0.42, 0.46, 0.015), 0.003)
-        for i in range(8):
-            for j in range(9):
-                c.kasten('alu', (-0.18 + i * 0.051, -0.20 + j * 0.05, -0.002), (0.024, 0.005, 0.003), 0, dreh(0, 0, 45 if (i + j) % 2 else -45), 0)
+            loecher = unary_union([kreis(x, y, 0.012, 3 if mx < 0 else 2) for x in np.arange(-b / 2 + 0.042, b / 2 - 0.02, 0.0672) for y in np.arange(-h / 2 + 0.042, h / 2 - 0.02, 0.0672)])
+            blechbild(c, 'tritt', rundeck(b, h, 0.015).difference(loecher), 0.003, np.eye(4))
+    for mx in (0.36, -0.36):  # Riffelblech, zertreten und staubig: alles im Bild
+        blechbild(c, 'tritt', rundeck(0.42, 0.46, 0.015), 0.003, lage((mx, 0.275, 0.22), dreh(90)))
     # Pedale: Arm, gelochte Platte mit Griffrippen, Waagebalken
     c.rohr('chromdunkel', [(0.14, 0.655, 0.735), (0.56, 0.655, 0.735)], 0.011, 12)
     for px, b, h, y in ((0.215, 0.052, 0.135, 0.405), (0.335, 0.072, 0.072, 0.425), (0.455, 0.066, 0.072, 0.425)):
@@ -466,12 +563,15 @@ def kaefig(c):
         a = asaeule(s)
         k(*a, rund=0.10, n=14)
         fuss(s * 0.672, 0.271, 0.735), fuss(s * 0.672, 0.271, -0.60)
-        naht(a[4] + V(-s * 0.030, 0.003, 0.003), (1, 0, 0)), naht(a[6] + V(0, 0, 0.022), (0, 0, 1))
+        wulst(c, gerundet(a, 0.10), RK, a[4], (oben[1] if s > 0 else oben[3]) - a[4], RK), naht(a[6] + V(0, 0, 0.022), (0, 0, 1))
         # Knotenbleche: A-Säule/Querrohr und Dachrohr/Hauptbügel, mit Loch
         p, q1, q2 = a[4] + V(0, -0.004, 0), oben[1], a[5]
         M = rahmen(p, q1, q2)
         g = Polygon([(0.012, 0.012), (0.105, 0.012), (0.012, 0.105)]).buffer(-0.004).buffer(0.004).difference(kreis(0.040, 0.040, 0.011, 4))
         blech(c, 'kaefig', g, 0.003, M)
+        with c.mit(M):  # gezogener Lochrand
+            for t in (-1, 1):
+                c.drehteil('kaefig', [(0.0012, 0.0155), (0.0042, 0.0135), (0.0042, 0.0112), (0, 0.0108)], (0.040, 0.040, 0), (0, 0, t), 14)
         p = a[6]
         blech(c, 'kaefig', g, 0.003, rahmen(p, p + V(-s, 0, 0), p + V(0, 0, 1)))
         blech(c, 'kaefig', g, 0.003, rahmen(h[1] * V(s, 1, 1) + V(0, -0.10, 0), h[1] * V(s, 1, 1) + V(0, 0.2, 0), h[1] * V(s, 1, 1) + V(0, -0.1, 1)))
@@ -489,16 +589,41 @@ def kaefig(c):
         # Polster mit Bindern
         u = V(-s * 0.004, -0.007, 0)
         pol = [a[4], a[4] + (a[5] - a[4]) * 0.30, a[5], a[5] + (a[6] - a[5]) * 0.90]
-        c.rohr('polster', [q + u for q in pol[1:]], 0.0265, 14, rund=0.05)
-        for z in (0.12, 0.02, -0.14, -0.32, -0.48):
+        pol = [q + u for q in pol[1:]]
+        pol.insert(1, pol[0] + einheit(pol[1] - pol[0]) * 0.007)
+        c.rohr('polster', pol, [0.0205, 0.0265, 0.0265, 0.0265], 20, rund=0.05)
+        for z in (0.135, 0.02, -0.14, -0.32, -0.48):  # helle Kabelbinder mit Kopf und abgeschnittenem Ende
             t = (0.235 - z) / 0.255
-            p = a[4] + (a[5] - a[4]) * t if t < 1 else a[5] + (a[6] - a[5]) * ((-0.02 - z) / 0.58)
-            binder(c, p + u, a[6] - a[5], 0.0265, 'kabel')
+            p, d = (a[4] + (a[5] - a[4]) * t, a[5] - a[4]) if t < 1 else (a[5] + (a[6] - a[5]) * ((-0.02 - z) / 0.58), a[6] - a[5])
+            d = einheit(d)
+            c.drehteil('handschuh_grau', [(-0.0022, 0.0262), (-0.0022, 0.0277), (0.0022, 0.0277), (0.0022, 0.0262)], p + u, d, 20)
+            e = einheit(V(-s * 0.9, -0.5, 0))
+            q = einheit(np.cross(d, e))
+            c.kasten('handschuh_grau', p + u + e * 0.0285, (0.0070, 0.0050, 0.0060), 0, np.c_[q, e, np.cross(q, e)], 0)
+            c.kasten('handschuh_grau', p + u + e * 0.0300 + q * 0.0055, (0.0060, 0.0012, 0.0036), 0, np.c_[q, e, np.cross(q, e)], 0)
+        # Etikett auf dem Polster, zur Fahrzeugmitte gerichtet
+        m, d = (pol[1] + pol[2]) / 2, einheit(pol[2] - pol[1])
+        e0 = einheit(np.cross(d, V(1, 0, 0)))
+        u0, v0, u1, v1 = feld_uv('etikett')
+        P, N, U = [], [], []
+        for j, w in enumerate(np.radians(np.linspace(-18, 18, 7))):
+            e = V(-s, 0, 0) * np.cos(w + 0.5) - V(0, 1, 0) * np.sin(w + 0.5)
+            e = einheit(e - d * (e @ d))
+            for i, l in enumerate((-0.028, 0.028)):
+                P.append(m + d * l + e * 0.0269), N.append(e), U.append((u0 + (u1 - u0) * (i if s < 0 else 1 - i), v1 + (v0 - v1) * j / 6))
+        f = [q for j in range(6) for q in ((2 * j, 2 * j + 1, 2 * j + 2), (2 * j + 1, 2 * j + 3, 2 * j + 2))]
+        k0 = np.cross(P[1] - P[0], P[2] - P[0]) @ N[0]
+        c.tri('aufkleber', P, f if k0 > 0 else [q[::-1] for q in f], N, U)
         for y0, y1 in ((0.55, 0.86),):
             c.rohr('polster', [(s * 0.700, y0, -0.60), (s * 0.700, y1, -0.60)], 0.028, 12)
         # Kabelstrang hinter der A-Säule
         v = V(-s * 0.010, -0.016, -0.018)
         strang(c, [a[1] + v, a[2] + v, a[3] + v, a[4] + v + V(0, -0.002, 0.01)], 0.0048, 'kabel', 0.07, 0.03)
+        if s > 0:  # Schellen nur dort, wo der Fahrer sie sieht
+            for i, t in ((1, 0.45), (2, 0.50)):  # Band um das Rohr, Öse um den Strang
+                p, d = a[i] + (a[i + 1] - a[i]) * t, a[i + 1] - a[i]
+                for q, r, b, n in ((p, RK, 0.0045, 18), (p + v, 0.0048, 0.0052, 10)):
+                    c.drehteil('alu', [(-b, r), (-b, r + 0.0014), (b, r + 0.0014), (b, r)], q, d, n)
     # Kreuze im Dach und im Hauptbügel, Gurtrohr, Querrohr unterm Brett
     k(V(-0.520, 1.308, -0.58), V(0, 1.327, -0.187), V(0.520, 1.285, 0.205), r=0.0165), k(V(0.520, 1.308, -0.58), V(0.03, 1.326, -0.207), r=0.0165), k(V(-0.03, 1.325, -0.165), V(-0.520, 1.285, 0.205), r=0.0165)
     k(V(0.525, 1.300, -0.61), V(-0.69, 0.33, -0.61)), k(V(-0.655, 1.02, -0.60), V(0.655, 1.02, -0.60))
@@ -548,7 +673,12 @@ def tueren(c):
                 P = [(seite(y0, e), y0, z - w), (seite(y0, e), y0, z + w), (seite(y1, e), y1, z + w), (seite(y1, e), y1, z - w)]
                 c.tri(stoff, P, [(0, 1, 2), (0, 2, 3)], kante=10), c.tri(stoff, P, [(0, 2, 1), (0, 3, 2)], kante=10)
     # Notizbuchtasche an der Beifahrertür
-    with c.mit(lage((-0.7175, 0.655, 0.36), dreh(0, 90) @ dreh(-7))):
+    for s in (-1, 1):
+        for name, y, z, b in (('karst', 0.795, 0.535, 0.130), ('bura', 0.690, 0.10, 0.160)):
+            with c.mit(lage((s * 0.7246, y, z), dreh(0, s * 90))):
+                kleber(c, name, 0, 0, b, 0)
+    with c.mit(lage((-0.7135, 0.655, 0.36), dreh(0, -90) @ dreh(7))):
+        kleber(c, 'pass17', 0.01, 0.083, 0.150, -0.0054)
         c.kasten('sitzstoff', (0, -0.02, 0), (0.24, 0.15, 0.014), 0.006)
         c.kasten('handschuh_grau', (0.01, 0.045, 0.002), (0.19, 0.13, 0.010), 0.002, None, 1)
         c.kasten('nabe', (0.01, 0.045, -0.004), (0.192, 0.132, 0.002), 0.0008, None, 1)
@@ -602,7 +732,7 @@ def sitz(c, x):
         aussen.append([(x + a * 1.055 + np.sign(a) * 0.003, y + N[i, 1] * (q - 0.016), z + N[i, 0] * (q - 0.016)) for a, q in zip(u, h)])
     innen, aussen = np.array(innen), np.array(aussen)
     c.gitter('sitzstoff', innen[:, ::-1], kante=50)
-    c.gitter('carbon', aussen, kante=60)
+    c.gitter('carbon', aussen[np.r_[0:51:2, 51]][:, ::2], kante=60)
     rand = lambda A, B: (A + B) / 2
     for j in (0, -1):
         c.rohr('polster', rand(innen[:, j], aussen[:, j])[::2], 0.0095, 8)
@@ -737,9 +867,9 @@ def heck(c):
         c.drehteil('gummi', [(0.030, 0.205), (0.006, 0.225), (0.0, 0.265), (0.012, 0.300), (0.030, 0.315), (0.160, 0.315), (0.178, 0.300), (0.190, 0.265), (0.184, 0.225), (0.160, 0.205)], (0, 0, 0), (0, 1, 0), 48, 50)
         for i in range(48):
             w = i * 2 * np.pi / 48
-            for y, d in ((0.055, 14), (0.095, -14), (0.135, 14)):
+            for y, d in ((0.095, -14), (0.135, 14)):  # die untere Reihe liegt verdeckt
                 c.kasten('gummi', (np.cos(w) * 0.317, y, np.sin(w) * 0.317), (0.012, 0.030, 0.024), 0, dreh(0, -np.degrees(w)) @ dreh(d), 0)
-        c.drehteil('felge', [(0.165, 0.208), (0.178, 0.206), (0.176, 0.196), (0.130, 0.186), (0.110, 0.176), (0.125, 0.06), (0.120, 0.0)], (0, 0, 0), (0, 1, 0), 40, 35)
+        c.drehteil('alu', [(0.165, 0.208), (0.178, 0.206), (0.176, 0.196), (0.130, 0.186), (0.110, 0.176), (0.125, 0.06), (0.120, 0.0)], (0, 0, 0), (0, 1, 0), 40, 35)
         for i in range(8):
             w = i * np.pi / 4
             c.drehteil('schwarz', [(0.1185, 0.022), (0.1195, 0.0)], (np.cos(w) * 0.122, 0, np.sin(w) * 0.122), (0, 1, 0), 14)
@@ -790,7 +920,7 @@ def baue():
 
 # ---------- Bilder ----------
 def bilder():
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
     from schau import TEX, studio
 
     def schrift(g, art='Bold'):
@@ -808,21 +938,26 @@ def bilder():
         d.line([(m[0] + c * r0, m[1] - s * r0), (m[0] + c * r1, m[1] - s * r1)], fill=f, width=int(b))
 
     # Drehzahlmesser: 0 … 8000 über 270°, Nadel nach Wagen.cs
-    k, d = gross(1024, 1024, (7, 8, 9))
-    m, weiss, rot = (1024, 1024), (236, 236, 226), (236, 52, 34)
-    d.arc((60, 60, 1988, 1988), 315 + 0, 315 + 1, fill=weiss)
+    k, d = gross(1024, 1024, (9, 10, 11))
+    m, weiss, rot = (1024, 1024), (240, 238, 224), (240, 52, 32)
+    for i in range(60):  # mattes Blatt, zur Mitte heller, mit abgesetztem Innenfeld
+        r, g = 1010 - i * 16.5, 10 + i * 0.30
+        d.ellipse((1024 - r, 1024 - r, 1024 + r, 1024 + r), fill=(int(g), int(g + 1), int(g + 3)))
+    d.ellipse((1024 - 470, 1024 - 470, 1024 + 470, 1024 + 470), fill=(20, 21, 24), outline=(74, 76, 78), width=7)
+    d.arc((62, 62, 1986, 1986), 135, 45, fill=(150, 150, 142), width=7)
     d.arc((72, 72, 1976, 1976), -(225 - 68 / 80 * 270), 45, fill=rot, width=46)
+    d.arc((150, 150, 1898, 1898), -(225 - 68 / 80 * 270), 45, fill=(92, 18, 12), width=70)
     for u in range(81):
         w = 225 - u / 80 * 270
         f = rot if u >= 68 else weiss
         strahl(d, m, w, 800 if u % 10 == 0 else 856 if u % 5 == 0 else 892, 952, f, 30 if u % 10 == 0 else 16 if u % 5 == 0 else 9)
         if u % 10 == 0:
             a = np.radians(w)
-            d.text((1024 + np.cos(a) * 655, 1024 - np.sin(a) * 655), str(u // 10), font=schrift(216, 'Bold'), fill=f, anchor='mm')
+            d.text((1024 + np.cos(a) * 655, 1024 - np.sin(a) * 645), str(u // 10), font=schrift(250, 'ExtraBold'), fill=f, anchor='mm')
     d.text((1024, 700), 'VUK', font=schrift(130, 'ExtraBoldItalic'), fill=(226, 226, 216), anchor='mm')
     d.line((900, 780, 1148, 780), fill=rot, width=12)
-    d.text((1024, 1340), '1/min', font=schrift(84, 'Medium'), fill=(170, 172, 168), anchor='mm')
-    d.text((1024, 1440), '× 1000', font=schrift(84, 'Medium'), fill=(170, 172, 168), anchor='mm')
+    d.text((1024, 1280), '1/min', font=schrift(84, 'Medium'), fill=(170, 172, 168), anchor='mm')
+    d.text((1024, 1375), '× 1000', font=schrift(84, 'Medium'), fill=(170, 172, 168), anchor='mm')
     fertig(k, 'zifferblatt.png')
 
     # Digitalfeld: 0,150 × 0,0885 m; Ziffern liegen darüber
@@ -862,11 +997,131 @@ def bilder():
     # Aufkleberbogen
     G = Image.new('RGB', (BOGEN, BOGEN), (20, 21, 23))
 
-    def feld(n, grund, fn, schraeg=False):
+    def rauschen(b, h, zelle, keim, lagen=4):
+        """weiches Rauschen 0..1, jede Lage doppelt so fein und halb so stark"""
+        r, o, s = np.random.default_rng(keim), np.zeros((h, b)), 0
+        for i in range(lagen):
+            g = max(2, zelle >> i)
+            q = Image.fromarray((r.random((h // g + 2, b // g + 2)) * 255).astype(np.uint8)).resize((b, h), Image.BICUBIC)
+            o, s = o + np.asarray(q) / 255 * 0.5 ** i, s + 0.5 ** i
+        return o / s
+
+    def kratzer(b, h, zahl, lang, keim, richtung=None):
+        r, q = np.random.default_rng(keim), Image.new('L', (b * 2, h * 2), 0)
+        d = ImageDraw.Draw(q)
+        for _ in range(zahl):
+            x, y, w, l = r.random() * b * 2, r.random() * h * 2, r.random() * np.pi if richtung is None else r.normal(richtung, 0.25), r.random() ** 2 * lang * 2
+            d.line((x, y, x + np.cos(w) * l, y + np.sin(w) * l), fill=int(r.integers(60, 230)), width=int(r.integers(1, 3)))
+        return np.asarray(q.resize((b, h), Image.LANCZOS)) / 255
+
+    def rand(b, h):
+        """Abstand zur Bildkante in Bildpunkten"""
+        y, x = np.mgrid[:h, :b]
+        return np.minimum(np.minimum(x, b - 1 - x), np.minimum(y, h - 1 - y)).astype(float)
+
+    def misch(a, farbe, m):
+        return a + (np.array(farbe, float) - a) * np.clip(m, 0, 1)[..., None]
+
+    STAUB = (141, 120, 90)
+
+    def gebraucht(k, staerke, keim):
+        """Aufkleber altern: Ecken und Kanten angestoßen, Kratzer, Staub von unten"""
+        b, h = k.size
+        a, n, e = np.asarray(k, float), rauschen(b, h, 18, keim), rand(b, h)
+        a = misch(a, a.mean((0, 1)) * 0.45 + 62, np.clip(n * 9 - 4.9 - e / (1.3 * staerke + 0.2), 0, 1) * 0.8)
+        a = misch(a, (150, 148, 142), kratzer(b, h, int(b * staerke / 12), b * 0.16, keim + 1) * 0.55 * staerke)
+        a = misch(a, STAUB, staerke * (np.clip(rauschen(b, h, 60, keim + 2) - 0.42, 0, 1) * 0.55 + 0.22 * np.linspace(0, 1, h)[:, None] ** 3))
+        return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+    def feld(n, grund, fn, alt=None):
         x, y, b, h = PLATZ[n]
         k, d = gross(b, h, grund)
         fn(k, d, b * 2, h * 2)
+        k = k.resize((b, h), Image.LANCZOS)
+        alt = (0 if n in ('oeldruck', 'oeltemp', 'wasser', 'uhr1', 'uhr2') else 0.35 if n.startswith('notiz') else 0.55 if h < 70 else 1) if alt is None else alt
+        G.paste(gebraucht(k, alt, sum(map(ord, n))) if alt else k, (x, y))
+
+    def tafelbild(n, keim, mm, koerper, schrift_):
+        """Kohlefaserplatte mit Schatten um die Einbauten, blanken Kanten, Kratzern, Staub. mm = Bildpunkte je Meter"""
+        x, y, b, h = PLATZ[n]
+        yy, xx = np.mgrid[:h, :b]
+        g = 0.004 * mm  # Bündel 4 mm wie das Material carbon
+        i, j = (xx // g).astype(int), (yy // g).astype(int)
+        kette = (i + j) % 4 < 2
+        w = np.sin(((np.where(kette, xx, yy) % g) + 0.5) / g * np.pi).clip(0, 1)
+        a = np.repeat((np.where(kette, 66, 98) * (0.74 + 0.26 * w))[..., None], 3, 2) * [1, 1.01, 1.04]
+        n1, e = rauschen(b, h, 90, keim), rand(b, h)
+        a *= (0.88 + 0.30 * n1)[..., None]
+        q = Image.new('L', (b, h), 0)
+        koerper(ImageDraw.Draw(q))
+        a *= 1 - 0.45 * np.asarray(q.filter(ImageFilter.GaussianBlur(0.0035 * mm)), float)[..., None] / 255
+        a = misch(a, (128, 128, 126), kratzer(b, h, 150, b * 0.07, keim + 1) * 0.42)
+        a = misch(a, STAUB, np.clip(n1 - 0.46, 0, 1) * 0.75 + 0.30 * np.exp(-e / (0.005 * mm)) * n1 + 0.16 * (yy / h) ** 3)
+        a = misch(a, (176, 176, 172), np.clip((0.0005 + 0.0045 * np.clip(rauschen(b, h, 26, keim + 2) - 0.45, 0, 1)) * mm - e, 0, 1) * 0.75)
+        k = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((b * 2, h * 2), Image.BICUBIC)
+        schrift_(ImageDraw.Draw(k))
         G.paste(k.resize((b, h), Image.LANCZOS), (x, y))
+
+    def praege(d, x, y, t, g, f):
+        """Prägeband aus der Beschriftungszange"""
+        s = schrift(g, 'Bold')
+        l = d.textlength(t, font=s) / 2 + g * 0.5
+        d.rectangle((x - l, y - g * 0.72, x + l, y + g * 0.72), fill=f)
+        d.line((x - l, y - g * 0.72, x + l, y - g * 0.72), fill=tuple(min(255, c + 60) for c in f), width=3)
+        d.text((x, y), t, font=s, fill=(232, 228, 216), anchor='mm')
+
+    # Blendentafel: 0,347 × 0,143 m, Mitte y = -0,008
+    mm = 960 / 0.347
+    X, Y = lambda x: (0.1735 - x) * mm, lambda y: (0.0635 - y) * mm
+
+    def einbau(d):
+        d.ellipse((X(0.088 + 0.069), Y(-0.004 + 0.069), X(0.088 - 0.069), Y(-0.004 - 0.069)), fill=255)
+        d.rectangle((X(0.0105), Y(0.0485), X(-0.1545), Y(-0.0605)), fill=255)
+        for i in range(10):
+            d.ellipse((X(0.142 - i * 0.0315 + 0.008), Y(0.068), X(0.142 - i * 0.0315 - 0.008), Y(0.052)), fill=200)
+
+    def worte(d):
+        for y, t in ((0.0145, 'ÖL'), (-0.0155, 'LADEN'), (-0.0455, 'LICHT')):
+            d.text((X(0.0135) * 2, Y(y) * 2), t, font=schrift(0.0042 * mm * 2, 'Bold'), fill=(214, 212, 202), anchor='mm')
+        praege(d, X(-0.072) * 2, Y(-0.0700) * 2, 'SCHALTEN BEI 7200', 0.0062 * mm * 2, (164, 30, 22))
+    tafelbild('platte', 31, mm, einbau, worte)
+
+    # Schalttafel: 0,312 × 0,286 m
+    m2 = 560 / 0.312
+    X2, Y2 = lambda x: (0.156 - x) * m2, lambda y: (0.143 - y) * m2
+
+    def einbau2(d):
+        for i in range(3):
+            d.ellipse((X2(0.138 - i * 0.094), Y2(0.135), X2(0.050 - i * 0.094), Y2(0.047)), fill=255)
+        for y in (0.016, -0.042):
+            d.rectangle((X2(0.143), Y2(y + 0.026), X2(-0.143), Y2(y - 0.026)), fill=255)
+        for x, r in ((-0.012, 0.018), (-0.085, 0.022), *((0.126 - i * 0.022, 0.009) for i in range(5))):
+            d.ellipse((X2(x + r), Y2(-0.094 + r), X2(x - r), Y2(-0.094 - r)), fill=230)
+
+    def worte2(d):
+        for x, t in ((0.046, 'ÖL'), (-0.046, 'H₂O')):
+            d.line((X2(x) * 2, Y2(0.128) * 2, X2(x) * 2, Y2(0.056) * 2), fill=(150, 148, 140), width=3)
+        d.line((X2(0.022) * 2, Y2(-0.078) * 2, X2(0.022) * 2, Y2(-0.130) * 2), fill=(150, 148, 140), width=3)
+    tafelbild('mitte', 47, m2, einbau2, worte2)
+
+    # Trittblech: Aluminium mit Riffeln, in der Mitte blank getreten, am Rand Staub
+    x, y, b, h = PLATZ['tritt']
+    yy, xx = np.mgrid[:h, :b]
+    n1, n2, e = rauschen(b, h, 120, 61, 5), rauschen(b, h, 14, 62, 3), rand(b, h)
+    a = np.repeat((118 + 26 * (n2 - 0.5) + 16 * (n1 - 0.5))[..., None], 3, 2) * [1, 1.01, 1.02]
+    q = Image.new('L', (b, h), 0)
+    d = ImageDraw.Draw(q)
+    for i in range(-1, b // 30 + 1):
+        for j in range(-1, h // 30 + 1):
+            v = 8 if (i + j) % 2 else -8
+            d.line((i * 30 + 15 - 8, j * 30 + 15 - v, i * 30 + 15 + 8, j * 30 + 15 + v), fill=255, width=5)
+    q = np.asarray(q.filter(ImageFilter.GaussianBlur(1)), float) / 255
+    a += (q - np.roll(q, (2, 2), (0, 1)))[..., None] * 62 + q[..., None] * 14
+    tritt = np.exp(-(((xx - b * 0.34) / 70) ** 2 + ((yy - h * 0.48) / 120) ** 2)) + np.exp(-(((xx - b * 0.67) / 70) ** 2 + ((yy - h * 0.55) / 120) ** 2))
+    a = misch(a, (186, 186, 182), kratzer(b, h, 420, 44, 63, np.pi / 2) * 0.55)
+    a = misch(a, STAUB, (np.clip(n1 * 1.9 - 0.62, 0, 1) * 0.85 + 0.55 * np.exp(-e / 26)) * (1 - 0.62 * tritt.clip(0, 1)) * (1 - 0.45 * q))
+    a = misch(a, (58, 48, 38), np.clip(rauschen(b, h, 34, 64) - 0.66, 0, 1) * 4)
+    G.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), (x, y))
 
     def text(d, xy, t, g, f, art='Bold', anker='mm', breit=None):
         s = schrift(g, art)
@@ -971,6 +1226,11 @@ def bilder():
         feld(n, (14, 15, 17), lambda k, d, b, h, t=t: text(d, (b / 2, h / 2), t, 72, weiss, breit=b - 20))
     for i, t in enumerate(SCHALTER):
         feld(f's{i}', (14, 15, 17), lambda k, d, b, h, t=t: text(d, (b / 2, h / 2), t, 78, weiss, breit=b - 24))
+    feld('etikett', (214, 211, 200), lambda k, d, b, h: (d.rectangle((0, 0, 110, h), fill=(196, 40, 28)), text(d, (55, h / 2), '17', 84, (240, 238, 230), 'ExtraBoldItalic'),
+                                                         text(d, (135, h * 0.33), 'VUK KÄFIGPOLSTER', 60, (28, 30, 32), 'Bold', 'lm', b - 160), text(d, (135, h * 0.72), 'nach Unfall tauschen', 46, (60, 62, 64), 'Medium', 'lm', b - 160)))
+    feld('band', (206, 192, 152), lambda k, d, b, h: text(d, (b / 2, h * 0.52), 'vorn 1,9  hinten 1,8', 92, (30, 40, 92), 'MediumItalic', breit=b - 50))
+    feld('abnahme', (236, 196, 40), lambda k, d, b, h: (text(d, (b / 2, 50), 'ABNAHME', 72, (24, 24, 24), 'Bold', breit=b - 40), text(d, (b / 2, 150), 'A 17', 130, (24, 24, 24), 'ExtraBold'),
+                                                        text(d, (b / 2, 258), 'PASS 17 · 1992', 46, (24, 24, 24), 'SemiBold', breit=b - 40)))
     G.save(TEX / 'aufkleber.png', optimize=True)
 
 
@@ -1012,5 +1272,14 @@ def probe():
     print('Probe fertig' if aus else 'Nichts ragt heraus')
 
 
+def zahl():
+    c = Netz('cockpit')
+    for f in (brett, hutze, mitte, beifahrerseite, duesen, tunnel, fussraum, loescher, kaefig, tueren, spiegel, heck, dach, beifahrer, lambda c: sitz(c, 0.35)):
+        vor = c.zahl()
+        f(c)
+        print(f.__name__, c.zahl() - vor)
+    print('Summe aller Knoten (höchstens 90000):', sum(n.zahl() for n in baue()))
+
+
 if __name__ == '__main__':
-    {'bilder': bilder, 'probe': probe}[sys.argv[1] if len(sys.argv) > 1 else 'bilder']()
+    {'bilder': bilder, 'probe': probe, 'zahl': zahl}[sys.argv[1] if len(sys.argv) > 1 else 'bilder']()

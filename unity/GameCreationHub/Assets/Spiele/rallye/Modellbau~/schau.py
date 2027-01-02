@@ -61,8 +61,8 @@ STOFF = dict(lack=('#ffffff', .35, 0, 1), kunststoff=('#17181a', .55, 0, 0), gum
              mittelmarke=('#f2be1e', .7, 0, 0), nabe=('#e4570f', .4, 0, 0), handschuh=('#1d1f22', .8, 0, 0), handschuh_grau=('#cfcdc6', .7, 0, 0),
              handschuh_rot=('#dd5210', .8, 0, 0), anzug=('#1b1f26', .8, 0, 0), anzug_rot=('#e4570f', .8, 0, 0), anzug_weiss=('#e2e0d8', .8, 0, 0),
              helm=('#efede6', .15, 0, 1), visier=('#101216', .05, .5, 0), zeiger=('#ff3a1a', .7, 0, 0), led=('#1c2022', .3, 0, 0), birne=('#fff4dc', .2, 0, 0))
-GLAS = dict(glas=('#202629', .45), frontscheibe=('#e8eeee', .07), streuglas=('#eef3f6', .22), scheibenschmutz=('#8b7455', 0.0))
-BILD = dict(lack=('lack', 'lack_normal'), zifferblatt=('zifferblatt',), display=('display',), trip=('trip',), ziffern=('ziffern',), reifen=('reifen', 'reifen_normal'),
+GLAS = dict(glas=('#202629', .45), frontscheibe=('#0f1715', .12), streuglas=('#161b1e', .08), scheibenschmutz=('#8b7455', 0.0))
+BILD = dict(lack=('lack', 'lack_normal'), zifferblatt=('zifferblatt',), display=('display',), trip=('trip',), ziffern=('ziffern',), reifen=('reifen', 'reifen_normal'), felge=('reifen', 'reifen_normal'),
             aufkleber=('aufkleber',), anzug=(None, 'anzug_normal'), handschuh=(None, 'handschuh_normal'))
 
 BLICK = {  # Kamera, Ziel, Brennweite; glTF-Achsen

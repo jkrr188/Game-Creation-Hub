@@ -200,9 +200,9 @@ namespace Basis.Hub.Editor
 
         static void PruefeAuftrag(Auftrag a)
         {
-            if (a.art != "kompilieren" && a.art != "szene" && a.art != "bauen")
+            if (a.art != "kompilieren" && a.art != "skripte" && a.art != "szene" && a.art != "bauen")
                 throw new HubFehler("Unbekannter Auftrag: \"" + a.art + "\".");
-            if (a.art == "kompilieren") return;
+            if (a.art == "kompilieren" || a.art == "skripte") return;
             if (!Regex.IsMatch(a.slug ?? "", "^[a-z0-9][a-z0-9_-]*$"))
                 throw new HubFehler("Ungültiger Spielname: \"" + a.slug + "\".");
             if (!Directory.Exists(Path.Combine(Projekt, SpielOrdner(a.slug))))
@@ -267,7 +267,7 @@ namespace Basis.Hub.Editor
         static bool LiesLoseSkripteNeu()
         {
             if (lauf.eingelesen || lauf.auftrag.art == "kompilieren" || EditorUtility.scriptCompilationFailed) return false;
-            var orte = new[] { "Assets/Basis/Hub/Runtime", SpielOrdner(lauf.auftrag.slug) }.Where(AssetDatabase.IsValidFolder).ToArray();
+            var orte = (lauf.auftrag.art == "skripte" ? new[] { "Assets/Basis", "Assets/Spiele" } : new[] { "Assets/Basis/Hub/Runtime", SpielOrdner(lauf.auftrag.slug) }).Where(AssetDatabase.IsValidFolder).ToArray();
             string[] lose = AssetDatabase.FindAssets("t:MonoScript", orte).Select(AssetDatabase.GUIDToAssetPath).Distinct()
                 .Where(p => IstLose(AssetDatabase.LoadAssetAtPath<MonoScript>(p))).ToArray();
             if (lose.Length == 0) return false;
@@ -298,6 +298,9 @@ namespace Basis.Hub.Editor
                     if (EditorUtility.scriptCompilationFailed) throw UebersetzungsFehler(a, m);
                     if (a.art == "kompilieren")
                         return new Ergebnis { ok = true, meldung = "Der Code ist ohne Fehler übersetzt.", warnungen = m.warnungen };
+
+                    // Vor eigenen Bau-Methoden nach einem Update (editor.mjs): LiesLoseSkripteNeu war schon dran
+                    if (a.art == "skripte") return new Ergebnis { ok = true, meldung = "Unity kennt alle Skripte.", warnungen = m.warnungen };
 
                     string offen = SichereOffene();
                     if (offen != null) throw new HubFehler(offen);

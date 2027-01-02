@@ -153,6 +153,22 @@ function ausgelassenText(log, ids) {
   return `Nicht neu gebaut: ${l.join(', ') || ids.join(', ')}. Dort bleibt der alte Stand. Der Hub versucht es in 30 Minuten wieder, oder sobald sich daran etwas ändert.`
 }
 
+// Nach einem Update des Hubs merkt sich Unity manchmal Skripte ohne ihre Klasse, dann stürzt das gebaute Spiel beim Start ab („level0 is corrupted“, 2.1.2027).
+// Der normale Bau repariert das selbst (LiesLoseSkripteNeu), eigene Bau-Methoden nicht: darum davor ein kurzer Lauf, nur wenn sich die Hub-Skripte geändert haben.
+async function skripteNachUpdate(root, o) {
+  const d = join(root, PROJEKT, 'Assets/Basis/Hub/Runtime'), dir = hubDir(root), merk = join(dir, 'skripte.txt')
+  let stand = ''
+  try { stand = readdirSync(d).filter(n => n.endsWith('.cs')).sort().map(n => { const s = statSync(join(d, n)); return `${n} ${s.size} ${Math.round(s.mtimeMs)}` }).join('\n') } catch { }
+  let alt = null; try { alt = readFileSync(merk, 'utf8') } catch { }
+  if (!stand || stand === alt) return
+  const id = 'skripte-' + randomBytes(3).toString('hex'), datei = join(dir, 'batch-auftrag.json'), antwort = join(dir, `ergebnis-${id}.json`)
+  atomar(datei, { id, art: 'skripte', slug: '', szene: '', ausgabe: '' })
+  await batch(root, ['-executeMethod', 'Basis.Hub.Editor.HubWerkzeug.Batch', '-hubAuftrag', datei], o)
+  // Ging es schief (C#-Fehler), meldet das gleich der Bau selbst, und der nächste versucht es wieder
+  if (json(antwort)?.ok === true) atomar(merk, stand)
+  rmSync(antwort, { force: true })
+}
+
 // nurSzene = Kennung aus spiel.json „szenen“: nur diese Szene neu bauen, andere veraltete bleiben bis zum nächsten vollen Bau liegen
 // art: 'kompilieren' | 'szene' | 'bauen' → { ok, meldung, fehler:[{datei,zeile,text}], sekunden, zeit, abgebrochen?, ausgelassen? }. Wirft nicht.
 //   zeit = Beginn des Baus (für „veraltet“): Was danach geändert wurde, steckt nicht sicher drin · ausgelassen = Satz, welche Szenen der Bau übersprungen hat
@@ -177,6 +193,8 @@ export async function auftrag(root, { art, spiel = null, nurSzene = null }, { si
         const r = await batch(root, ['-quit', '-executeMethod', ...m], { signal, timeout, env }), fehler = logFehler(r.log)
         return { log: r.log, wie: fehler.length ? 'nichts' : r.grund || r.code !== 1 ? 'abbruch' : 'fehler', err: r.grund ? { meldung: r.grund === 'zeit' ? 'Der Bau hat zu lange gedauert.' : r.grund === 'haengt' ? HAENGT : 'abgebrochen', abgebrochen: r.grund === 'abgebrochen' } : r.code !== 0 ? { meldung: logGrund(r.log), fehler } : null }
       }
+      await skripteNachUpdate(root, { signal, timeout, env })
+      if (signal?.aborted) return erg({ meldung: 'abgebrochen', abgebrochen: true })
       // Mehrere Szenen: nur die bauen, die sich geändert haben (szene ohne Angabe = alle). Ist alles Material da, bekommen auch zuletzt übersprungene eine neue Chance
       const alt = art === 'szene' ? spiel.szenen.length ? spiel.szenen.map(s => s.id) : ['szene'] : alteSzenen(root, spiel, !hinweise.length), dran = nurSzene ? alt.filter(s => s === nurSzene) : alt
       if (dran.length && spiel.szeneMethode) {

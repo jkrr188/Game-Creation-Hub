@@ -60,7 +60,7 @@ namespace Rallye
                 if (!naben[i]) continue;
                 var p = Masse.Radmitte(i);
                 p.x += (i & 1) == 0 ? -AUSSEN : AUSSEN;
-                p.y += s.federweg != null ? Mathf.Clamp(s.federweg[i], -.16f, .13f) : 0;
+                p.y += s.federweg != null ? Mathf.Clamp(s.federweg[i], -.16f, .11f) : 0;
                 naben[i].localPosition = p;
                 naben[i].localRotation = Quaternion.Euler(0, i < 2 ? s.lenk : 0, 0);
                 if (raeder[i]) raeder[i].localRotation = Quaternion.Euler(s.raddreh != null ? s.raddreh[i] : 0, 0, 0) * Quaternion.Euler(0, (i & 1) == 0 ? 0 : 180, 0);

@@ -20,7 +20,7 @@ KNOTEN = {
     'cockpit': ['cockpit', 'zeiger', 'tempo0', 'tempo1', 'tempo2', 'gang'] + [f'led{i}' for i in range(10)],
     'fahrer': ['lenkrad', 'hand_l', 'hand_r', 'oberarm', 'unterarm', 'fahrer']}
 # Höchstens so viele Dreiecke: Name eines Moduls = alles darin, sonst ein Knoten
-BUDGET = {('karosse', None): 130_000, ('rad', 'rad'): 16_000, ('rad', 'sattel'): 2_000, ('cockpit', None): 90_000, ('fahrer', None): 60_000}
+BUDGET = {('karosse', None): 130_000, ('rad', 'rad'): 16_000, ('rad', 'sattel'): 3_000, ('cockpit', None): 90_000, ('fahrer', None): 60_000}
 # Diese Materialien sucht RallyeAuto.cs im Knoten
 PFLICHT = {'karosse': ['lack', 'ruecklicht', 'birne'], 'cockpit': ['spiegel'], 'scheiben': ['frontscheibe', 'glas'], 'frontschmutz': ['scheibenschmutz']}
 

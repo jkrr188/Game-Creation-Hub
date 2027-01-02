@@ -3,16 +3,18 @@
 Schmutzmaske dazu, Instrumente, Ziffern, Scheibenschmutz, Streckenschilder. Alle Namen sind erfunden.
 python3 rallye-lack.py [lack schmutz instrumente scheibe schilder]   (ohne Angabe: lack und schmutz; zifferblatt, display, trip kommen inzwischen aus cockpit.py)"""
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from schau import H, LACK_FELDER, studio
+from schau import H, LACK_FELDER, lack_uv, studio
 
 ZIEL = Path(__file__).resolve().parents[1] / 'Texturen'
 WEISS, BLAU, GOLD, ROT, SCHWARZ = (238, 236, 228), (20, 58, 158), (240, 168, 32), (206, 40, 24), (18, 20, 25)  # Schilder an der Strecke
 PETROL, ORANGE, BEIN, TINTE = (7, 45, 48), (250, 70, 5), (240, 234, 218), (12, 17, 19)  # Lack
+GRUND, STAUB = (15, 16, 17), (158, 134, 104)  # Tiefe der Fugen, heller Schotterstaub
 G, F = 4096, 2  # Größe, Überabtastung
 # Rückseite des Serienflügels: freier Streifen u0, u1, v0, v1 im Bogen. Abbilden: u = .681 - (t · .038), t = 0 Unterkante … 1 Oberkante; v = .8345 + x · .215
 FLUEGEL = (.643, .681, .695, .974)
@@ -162,55 +164,146 @@ def startnummer(b=.66, h=.47, haube=False):
 
 
 # ---------- Lack ----------
-def linien(a, q, feld):
-    """Abstand (m, längs) vor der vorderen und hinter der hinteren Kante des dunklen V. a = Meter ab Nase, q = Höhe (Seite) bzw. |x| (oben)"""
-    if feld == 'seite':
-        return 1.00 + (.95 - q) * .93 - a, a - (1.75 + (q - .2) * 1.07)
-    vorn = np.where(q < .72, .20 + q * 1.11, 1.00 + (q - .72) * 1.1)
-    hinten = np.where(q < .57, 2.42 + q * .96, 2.967 - (q - .57) * 1.75)
-    return vorn - a, a - hinten
+RICHTUNG = dict(zip(LACK_FELDER, ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, 0, 1), (0, 0, -1))))
+BREIT = dict(links=(4.22, 1.44), rechts=(4.22, 1.44), oben=(4.30, 2.0), vorn=(2.1, 1.08), hinten=(2.1, 1.06))  # genutzter Teil der Felder in Metern
 
 
-def flaechen(v, h, t):
-    """Farbe aus den zwei Abständen; t läuft entlang der Kante und lässt die Krallenspuren spitz zulaufen"""
-    o = np.empty(v.shape + (3,), np.uint8)
+FALTEN = ((.28, .52, .80, .855), (.05, .36, .42, .47), (3.55, 3.90, .59, .70))  # a0, a1, y0, y1: Knicke im Blech, die wie Fugen aussehen, aber keine sind
+
+
+@lru_cache(None)
+def blech():
+    """Liest die fertige Karosserie in den Bogen ein. Je Feld: Ausschnitt (i0, j0), tiefe = Meter entlang der Blickrichtung (auch in Lücken gefüllt),
+    fuge = Spalt oder schmaler Falz, weit = Abstand zur nächsten Fuge in Metern, innen = liegt in einem Spalt (Türkanten)"""
+    from scipy.ndimage import distance_transform_edt, find_objects, grey_closing, label, maximum
+    from karosse import baue
+    teile = baue()[0].teile['lack']
+    P = np.concatenate([p[i] for p, _, _, i in teile])
+    U = np.concatenate([u[i] for _, _, u, i in teile])
+    U = np.stack([U[..., 0], 1 - U[..., 1]], -1)
+    c = U.mean(1)
+    nr = np.where(c[:, 1] < .344, 0, np.where(c[:, 1] < .684, 1, np.where(c[:, 0] < .685, 2, np.where(c[:, 1] < .843, 3, 4))))
+    nr[(nr == 2) & (c[:, 0] > FLUEGEL[0] - .0005)] = 9
+    aus, haut = {}, {}
+    for f, (name, (u0, v0, s)) in enumerate(LACK_FELDER.items()):
+        i0, j0 = int(u0 * G), int(v0 * G)
+        b, h = (int(m * s * G) for m in BREIT[name])
+        p = P[nr == f]
+        uv, t = U[nr == f] * G - (i0, j0), p @ np.array(RICHTUNG[name], float)
+        drin = np.zeros(len(p), bool)
+        if f > 2:  # Flächen in den Türspalten: liegen von der Seite gesehen unter der Außenhaut
+            m = p.mean(1)
+            for sf in ('links', 'rechts'):
+                (su, sv, ss), C = LACK_FELDER[sf], haut[sf]
+                w = m[:, 0] * RICHTUNG[sf][0]
+                a = 2.10 - m[:, 2]
+                i, j = (((a if sf == 'links' else 4.20 - a) * ss) * G).astype(int), ((H - m[:, 1]) * ss * G).astype(int)
+                g = (w > .6) & (i >= 0) & (i < C.shape[1]) & (j >= 0) & (j < C.shape[0]) & (m[:, 1] < .97) & (a > .5) & (a < 3.9)
+                drin[g] = C[j[g], i[g]] - w[g] > .002
+        D, innen = np.full((h, b), -9, np.float32), np.zeros((h, b), bool)
+        lo, hi = np.floor(uv.min(1)).astype(int), np.ceil(uv.max(1)).astype(int)
+        for q, tt, (x0, y0), (x1, y1), d in zip(uv, t, np.maximum(lo, 0), np.minimum(hi, (b, h)), drin):
+            (ax, ay), (bx, by), (cx, cy) = q
+            n = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+            if abs(n) < 1e-6 or x1 <= x0 or y1 <= y0:
+                continue
+            x, y = np.arange(x0, x1) + .5 - ax, (np.arange(y0, y1) + .5 - ay)[:, None]
+            k, l = (x * (cy - ay) - y * (cx - ax)) / n, (y * (bx - ax) - x * (by - ay)) / n
+            z = tt[0] + k * (tt[1] - tt[0]) + l * (tt[2] - tt[0])
+            T = D[y0:y1, x0:x1]
+            m = (k >= -1e-3) & (l >= -1e-3) & (k + l <= 1.001) & (z > T)
+            T[m] = z[m]
+            innen[y0:y1, x0:x1][m] = d
+        g = int(.0095 * s * G) | 1
+        C = grey_closing(D, size=(g, g))
+        haut[name] = C
+        fuge = (C - D > .0035) & (C > -1.9) & (D < C)
+        l, _ = label(fuge, np.ones((3, 3)))
+        lang = np.array([True] + [max(q.stop - q.start for q in o) > .07 * s * G for o in find_objects(l)])  # kurze Stücke sind Kanten von Kleinteilen, keine Fugen
+        tief = np.r_[1, maximum(C - D, l, np.arange(1, len(lang)))] > .009  # flache Falten im Blech (Kotflügelkante) bleiben Lack
+        fuge &= (lang & tief)[l]
+        if name == 'vorn':
+            fuge[:] = False  # Lampenhalter und Knick der Stoßstange, keine Fugen
+        elif name == 'oben':  # Knicke auf den Kotflügelschultern
+            fuge[:int(.24 * s * G)] = fuge[int(1.76 * s * G):] = False
+        elif name == 'hinten':
+            fuge[int((1.05 - .50) * s * G):] = False
+        for a0, a1, y0, y1 in FALTEN if f < 2 else ():
+            a0, a1 = (4.20 - a1, 4.20 - a0) if name == 'rechts' else (a0, a1)
+            fuge[int((H - y1) * s * G):int((H - y0) * s * G), int(max(a0, 0) * s * G):int(a1 * s * G)] = False
+        weit = distance_transform_edt(~fuge).astype(np.float32) / (s * G)
+        leer = D < -2.5
+        voll = C.copy()
+        voll[leer & (C < -2.5)] = -9
+        o = distance_transform_edt(voll < -2.5, return_distances=False, return_indices=True)
+        aus[name] = dict(i0=i0, j0=j0, tiefe=voll[tuple(o)], fuge=fuge, weit=weit, innen=innen, leer=leer)
+        print(name, len(p), 'Dreiecke, Fugen', round(fuge.mean() * 100, 2), '%, Spaltflächen', int(drin.sum()))
+    return aus
+
+
+def werksfarben(a, y, x):
+    """Lackierung als Schnitt durch das Auto: a = Meter ab Nase, y = Höhe, x = |x|. Hängt nur vom Ort ab, läuft also über jede Fuge und jedes Feld durch.
+    Dunkles V in der Mitte, daran Bein breit, Orange, ein Petrolstreifen. Die Haubenkante (|x| = 0,70) ist der Knick der Linie"""
+    vorn = 1.02 + (.95 - y) * .93 - 1.25 * (.70 - np.minimum(x, .70)) - a
+    hinten = a - (1.75 + (y - .2) * 1.07)
+    o = np.empty(a.shape + (3,), np.uint8)
     o[:] = PETROL
-    for d in (v, h):
+    for d in (vorn, hinten):
         o[d > 0] = BEIN
-        o[d > .075] = PETROL
-        o[d > .092] = ORANGE
-        for mitte, dick in ((.20, .050), (.315, .034), (.41, .020)):  # Krallenspuren
-            o[np.abs(d - mitte) < dick * .5 * np.clip(t, 0, 1)] = PETROL
+        o[d > .11] = ORANGE
+        o[(d > .17) & (d < .235)] = PETROL
+    # Heckblende zwischen den Leuchten, Stoßstange und Schweller
+    o[(a > 3.72) & (x < .74) & (y > .607) & (y < .915)] = BEIN
+    o[(a > 3.72) & (x < .74) & (y > .607) & (y < .903)] = PETROL
+    unten = np.where(a > 3.5, .405, .303)
+    o[y < unten + .013] = BEIN
+    o[y < unten] = PETROL
     return o
 
 
-def hoehenkarte():
-    """(a, |x|) → Höhe des Blechs unter der Dachkante, aus dem Delta gemessen"""
-    from scipy.interpolate import RegularGridInterpolator
-    from scipy.ndimage import distance_transform_edt, gaussian_filter
-    from formen import glb_lesen
-    from schau import quelle
-    karte = np.full((212, 50), -1.0)  # 2 cm
-    for name, _, P, N, I in glb_lesen(quelle()):
-        if name.startswith('Body'):
-            P = P * [1.13, 1.0366, 1.0366] + [0, .022, .013366]
-            f = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])
-            r = np.random.default_rng(1).dirichlet((1, 1, 1), 60)
-            q = np.einsum('sk,nkj->nsj', r, P[I[np.abs(f[:, 1]) > 1e-9]]).reshape(-1, 3)
-            q = q[q[:, 1] < 1.0]
-            i, j = np.round((2.10 - q[:, 2]) / .02).astype(int), np.round(np.abs(q[:, 0]) / .02).astype(int)
-            g = (i >= 0) & (i < 212) & (j < 50)
-            np.maximum.at(karte, (i[g], j[g]), q[g, 1])
-    leer = karte < 0
-    karte = gaussian_filter(karte[tuple(distance_transform_edt(leer, return_indices=True)[1])], 1.0)
-    k = RegularGridInterpolator((np.arange(212) * .02, np.arange(50) * .02), karte, bounds_error=False, fill_value=None)
-    return lambda u, x: k(np.stack([np.clip(u, 0, 4.22), np.clip(x, 0, .98)], -1))
+def steinschlag(b, r, gr):
+    """Kleine Abplatzer bis zur Grundierung, nur wo Steine hinkommen. Ränder unregelmäßig, selten ein Punkt blankes Blech"""
+    d, n = ImageDraw.Draw(b), b.width
+
+    def punkt(name, x, y, mm):
+        u0, v0, s = LACK_FELDER[name]
+        u, v, q = (u0 + x * s) * n, (v0 + y * s) * n, mm / 2000 * s * n
+        w = np.linspace(0, 2 * np.pi, 8)[:-1] + r.uniform(0, 1)
+        l = q * r.uniform(.55, 1.25, 7)
+        e = [(u + np.cos(t) * k, v + np.sin(t) * k * .8) for t, k in zip(w, l)]
+        d.polygon([(u + (x - u) * 1.35, v + (y - v) * 1.35) for x, y in e], fill=(96, 92, 84))
+        d.polygon(e, fill=(150, 149, 142) if r.random() < .88 else (186, 188, 186))
+
+    mm = lambda: float(np.clip(1.3 * r.lognormal(0, .5), .9, 4.6)) * gr
+    for name in ('links', 'rechts'):
+        s = lambda a, y: punkt(name, 4.20 - a if name == 'rechts' else a, H - y, mm())
+        for _ in range(130):  # Schweller, dicht hinter dem Vorderrad
+            s(1.27 + r.exponential(.45), r.uniform(.235, .345))
+        for _ in range(95):  # vordere Kante des hinteren Radlaufs
+            w = np.radians(r.uniform(100, 200))
+            q = .425 + r.exponential(.022)
+            s(3.372 + np.cos(w) * q, .325 + np.sin(w) * q * 1.08)
+        for _ in range(60):  # Radlaufkante vorn
+            w = np.radians(r.uniform(20, 175))
+            q = .425 + r.exponential(.014)
+            s(.822 - np.cos(w) * q, .325 + np.sin(w) * q * 1.06)
+        for _ in range(35):  # Ecke der Stoßstange
+            s(.10 + r.exponential(.12), r.uniform(.32, .62))
+    for _ in range(170):  # Haubenkante
+        punkt('oben', .135 + r.exponential(.07), r.uniform(.30, 1.70), mm())
+    for _ in range(60):  # Rest der Haube, vordere Dachkante
+        punkt('oben', .2 + r.random() * .6, r.uniform(.35, 1.65), mm() * .8)
+        punkt('oben', 1.90 + r.exponential(.04), r.uniform(.5, 1.5), mm() * .8)
+    for _ in range(230):
+        punkt('vorn', r.uniform(.15, 1.85), 1.05 - r.triangular(.30, .48, .84), mm())
 
 
 def lack():
-    hoehe = hoehenkarte()
+    from scipy.ndimage import map_coordinates
+    karte = blech()
     b = Image.new('RGB', (G * F, G * F), PETROL)
     n = G * F
+    folie = Image.new('L', (n, n))  # wo Folie klebt: gibt im Normalbild eine feine Kante
 
     def feld(name, x0, x1, y0, y1, malen):  # Ausschnitt in Metern des Feldes
         u0, v0, s = LACK_FELDER[name]
@@ -219,58 +312,33 @@ def lack():
             J, I = np.mgrid[j:min(j + 512, j1, n), max(i0, 0):min(i1, n)].astype(np.float32)
             b.paste(Image.fromarray(malen((I / n - u0) / s, (J / n - v0) / s)), (max(i0, 0), j))
 
-    def seite(u, v, rechts):
-        a, y = (4.20 - u if rechts else u), H - v
-        o = flaechen(*linien(a, y, 'seite'), (y - .22) / .55)
-        o[y < .315] = BEIN
-        o[y < .303] = PETROL
-        m = a > 3.5
-        o[m] = stossstange(o[m], y[m])
-        return o
-
-    def stossstange(o, y):  # läuft vom Heck um die Ecke bis zum Radlauf
-        o[y < .605] = PETROL
-        o[(y < .600) & (y > .588)] = BEIN
-        o[(y < .405) & (y > .393)] = ORANGE
-        return o
+    def tiefe(name, u, v, was='tiefe'):  # dritte Koordinate des Blechs an dieser Stelle
+        k, (u0, v0, s) = karte[name], LACK_FELDER[name]
+        return map_coordinates(k[was].astype(np.float32), [((v0 + v * s) * G - k['j0'] - .5).ravel(), ((u0 + u * s) * G - k['i0'] - .5).ravel()], order=1, mode='nearest').reshape(u.shape)
 
     def oben(u, v):
         x = np.abs(v - 1)
-        # Zur Schulter hin gehen die Linien in die der Seite über: Dort wechselt das Blech zwischen beiden Feldern, die Streifen sollen trotzdem durchlaufen
-        y = hoehe(u, x)
-        w = np.clip((x - .52) / .18, 0, 1)
-        w = np.where(np.isfinite(y), w * w * (3 - 2 * w), 0)
-        y = np.where(np.isfinite(y), y, .8)
-        (v0, h0), (v1, h1) = linien(u, x, 'oben'), linien(u, y, 'seite')
-        t0, t1 = np.where(u < 1.6, (x + .1) / .5, (x + .25) / .5), (y - .22) / .55
-        o = flaechen(v0 + (v1 - v0) * w, h0 + (h1 - h0) * w, np.clip(t0, 0, 1) * (1 - w) + np.clip(t1, 0, 1) * w)
+        o = werksfarben(u, tiefe('oben', u, v), x)
         m = (u > 3.262) & (u < 3.50) & (x < .66)  # Serienflügel: spiegelgleich, denn Ober- und Unterseite teilen sich das Feld
         d = (x + (u - 3.262) * .55)[m]
         f = np.empty(d.shape + (3,), np.uint8)
         f[:] = PETROL
-        for i0, i1, c in ((.44, .47, BEIN), (.49, 1, ORANGE), (.54, .56, PETROL), (.585, .597, PETROL)):
-            f[(d > i0) & (d < i1)] = c
+        f[d > .46] = BEIN
+        f[d > .51] = ORANGE
         o[m] = f
         return o
 
-    def front(u, v):
-        y = 1.05 - v
-        o = np.empty(y.shape + (3,), np.uint8)
-        o[:] = ORANGE
-        o[y < .315] = BEIN
-        o[y < .303] = PETROL
+    def stirn(name, u, v):  # vorn und hinten
+        t = tiefe(name, u, v)
+        o = werksfarben(2.10 - t if name == 'vorn' else 2.10 + t, 1.05 - v, np.abs(u - 1))
+        o[tiefe(name, u, v, 'innen') > .5] = GRUND
         return o
 
-    def heck(u, v):
-        o = np.empty(v.shape + (3,), np.uint8)
-        o[:] = ORANGE
-        return stossstange(o, 1.05 - v)
-
-    feld('links', -.02, 4.25, -.02, 1.435, lambda u, v: seite(u, v, False))
-    feld('rechts', -.02, 4.25, -.005, 1.43, lambda u, v: seite(u, v, True))
+    feld('links', -.02, 4.25, -.02, 1.435, lambda u, v: werksfarben(u, H - v, np.ones_like(u)))
+    feld('rechts', -.02, 4.25, -.005, 1.43, lambda u, v: werksfarben(4.20 - u, H - v, np.ones_like(u)))
     feld('oben', -.03, 4.3, 0, 2.03, oben)
-    feld('vorn', -.1, 2.1, 0, 1.08, front)
-    feld('hinten', -.1, 2.1, -.02, 1.06, heck)
+    feld('vorn', -.1, 2.1, 0, 1.08, lambda u, v: stirn('vorn', u, v))
+    feld('hinten', -.1, 2.1, -.02, 1.06, lambda u, v: stirn('hinten', u, v))
 
     def kleb(t, name, x, y, dreh=0):
         """Mitte in Feldmetern; dreh gegen den Uhrzeiger"""
@@ -278,7 +346,9 @@ def lack():
         k = s * n / M
         t = t.resize((max(1, round(t.width * k)), max(1, round(t.height * k))), Image.LANCZOS) if abs(k - 1) > 1e-6 else t
         t = t.rotate(dreh, expand=True, resample=Image.BICUBIC) if dreh else t
-        b.paste(t, (round((u0 + x * s) * n - t.width / 2), round((v0 + y * s) * n - t.height / 2)), t)
+        ort = (round((u0 + x * s) * n - t.width / 2), round((v0 + y * s) * n - t.height / 2))
+        b.paste(t, ort, t)
+        folie.paste(255, ort, t.getchannel('A'))
 
     tuer = startnummer()
     for name in ('links', 'rechts'):
@@ -288,38 +358,31 @@ def lack():
             kleb(t, name, 4.20 - a if re else a, H - y, dreh)
 
         s(tuer, 1.76, .605)
-        s(vuk(.145, BEIN), 2.745, .485)
+        s(vuk(.150, BEIN), 2.700, .487)
         s(stapel(*[reihe(wort(t, .022, BEIN), wort(k, .013, BEIN, 'Bold'), luft=.010, unten=True) for t, k in (('J. VUK', 'PSK'), ('T. BREZAR', 'KLN'))], luft=.010, mitte=False), 2.975, .848)
         s(stapel(klein('OŠTRO', 'bremsen', TINTE, .030), klein('LEDEN', 'kühler', TINTE, .030), luft=.012, mitte=False), 2.838, .655)
         s(bura(.054, TINTE, False), 3.69, .975)
         s(karst(.033, TINTE, BEIN), .325, .700)
         s(bura(.034, TINTE), .27, .50)
-        s(reihe(klein('KOZJAK', 'licht', BEIN), klein('SMREKA', 'zeit', ORANGE), klein('ZVUK', 'funk', BEIN), klein('KAMEN', 'filter', ORANGE), klein('TRESKA', 'werkzeug', BEIN), luft=.055), 2.10, .258)
+        s(reihe(*[klein(t, w, f, .0255) for t, w, f in (('KOZJAK', 'licht', BEIN), ('SMREKA', 'zeit', ORANGE), ('ZVUK', 'funk', BEIN), ('KAMEN', 'filter', ORANGE), ('TRESKA', 'werkzeug', BEIN))], luft=.038), 2.12, .258)  # zwischen den Wagenheberpunkten
         s(warn('blitz', .060), 1.245, .868)
         s(warn('E', .050), 1.245, .790)
-        s(abnahme(), 2.235, .40)
+        s(abnahme(), 2.480, .360)
         s(pfeil(.035, BEIN, re), .20, .40)
         s(wort('ABSCHLEPPEN', .010, BEIN, 'Bold'), .20, .368)
     # Haube liest man von vorn (-90), Dach und Flügel von hinten (+90)
-    kleb(startnummer(.52, .33), 'oben', .675, 1, -90)
-    kleb(wort('17', .34, BEIN, 'Black', 1.15), 'oben', 2.93, 1, 90)  # hinter der Dachhutze
-    kleb(wort('PASS 17', .075, TINTE, 'Black', 1.1, ), 'hinten', 1, 1.05 - .782)  # Kennzeichenmulde
+    kleb(startnummer(.49, .31), 'oben', .680, 1, -90)
+    kleb(wort('17', .30, BEIN, 'Black', 1.15), 'oben', 2.80, 1, 90)  # auf dem dunklen Dach hinter der Hutze
     kleb(warn('blitz', .07), 'oben', 1.10, 1.50, -90)
-    kleb(vuk(.085, BEIN), 'hinten', 1, 1.05 - .497)
-    kleb(karst(.045, BEIN), 'hinten', .46, 1.05 - .497)
-    kleb(bura(.045, BEIN, False), 'hinten', 1.54, 1.05 - .497)
-    kleb(reihe(plakette(.05, TINTE, BEIN), wort('PASS 17 RALLYE', .038, TINTE), luft=.02), 'hinten', 1, 1.05 - .955)
-    kleb(wort('17', .11, TINTE, 'Black', 1.1), 'hinten', .50, 1.05 - .80)
-    kleb(stapel(wort('VUK 17', .034, TINTE), wort('EVO', .034, BEIN), luft=.012), 'hinten', 1.50, 1.05 - .80)
+    # Heck: Rallyeschild in der Mulde, links die Nummer, rechts der Name, Werkszeichen auf der Stoßstange
+    schild = stapel(wort('PASS 17', .062, TINTE, 'Black', 1.1), wort('RALLYE · 1992', .014, ORANGE, 'Black', sperr=.25), luft=.010)
+    kleb(tafel(schild, .50, .118, BEIN, TINTE, .006, .003), 'hinten', 1, 1.05 - .803)
+    kleb(wort('17', .125, BEIN, 'Black', 1.1), 'hinten', .492, 1.05 - .765)
+    kleb(stapel(vuk(.048, BEIN), wort('17 EVO', .030, ORANGE, 'Black'), luft=.016), 'hinten', 1.512, 1.05 - .765)
+    kleb(vuk(.100, BEIN), 'hinten', 1, 1.05 - .508)
+    kleb(karst(.046, TINTE, BEIN), 'hinten', .44, 1.05 - .508)
+    kleb(bura(.046, TINTE, False), 'hinten', 1.56, 1.05 - .508)
     kleb(pfeil(.035, ORANGE, False), 'hinten', .55, 1.05 - .35)
-    # Die schmale Türsicke (y = .60, |x| = .86 bis .90) schaut nach oben und liegt im Feld 'oben': dort die Farben der Tür fortsetzen
-    for name, x0 in (('links', .857), ('rechts', -.900)):
-        (u0, v0, s), (uo, vo, so) = LACK_FELDER[name], LACK_FELDER['oben']
-        a0, a1, y = 1.25, 2.98, int((v0 + (H - .602) * s) * n)
-        q = (a0, a1) if name == 'links' else (4.20 - a1, 4.20 - a0)
-        z = b.crop((int((u0 + q[0] * s) * n), y, int((u0 + q[1] * s) * n), y + 1))
-        z = z.transpose(Image.FLIP_LEFT_RIGHT) if name == 'rechts' else z
-        b.paste(z.resize((int((a1 - a0) * so * n), int(.043 * so * n)), Image.BILINEAR), (int((uo + a0 * so) * n), int((vo + (1 + x0) * so) * n)))
     # Flügelrückseite (FLUEGEL): eigener Streifen, damit der Schriftzug von hinten richtig herum steht
     u0, u1, v0, v1 = (int(c * n) for c in FLUEGEL)
     b.paste(PETROL, (u0, v0, u1, v1))
@@ -327,8 +390,88 @@ def lack():
     b.paste(t, ((u0 + u1 - t.width) // 2, (v0 + v1 - t.height) // 2), t)
     for v in (v0, v1 - int(.02 * n)):
         b.paste(ORANGE, (u0, v, u1, v + int(.02 * n)))
-    b = b.resize((G, G), Image.LANCZOS)
-    b.save(ZIEL / 'lack.png', optimize=True)
+    steinschlag(b, np.random.default_rng(92), 1.6)
+    o = np.asarray(b.resize((G, G), Image.LANCZOS), np.float32)
+    altern(o, karte)
+    o = Image.fromarray(np.clip(o + .5, 0, 255).astype(np.uint8))
+    speichern(o, 'lack')  # volle Farben: Eine Farbtafel macht die Kanten kleiner Aufkleber hart
+    normal(karte, np.asarray(folie.resize((G, G), Image.BOX), np.float32) / 255)
+
+
+def speichern(b, name):
+    p = ZIEL / f'{name}.png'
+    alt = p.stat().st_size if p.exists() else 0
+    b.save(p, optimize=True)
+    print(f'{name}.png {alt / 1e3:.0f} kB → {p.stat().st_size / 1e3:.0f} kB')
+
+
+def altern(o, karte):
+    """Spuren eines gepflegten Werksautos: dunkler Grund in den Fugen, Staub daneben und hinter den Rädern, Lack nicht überall gleich satt. o wird geändert"""
+    r = np.random.default_rng(5)
+    for name, k in karte.items():
+        u0, v0, s = LACK_FELDER[name]
+        h, b = k['weit'].shape
+        t = o[k['j0']:k['j0'] + h, k['i0']:k['i0'] + b]
+        J, I = np.mgrid[0:h, 0:b].astype(np.float32) / (s * G)
+        wolke = rausch(r, max(h, b), 14)[:h, :b] * .6 + rausch(r, max(h, b), 46)[:h, :b] * .4
+        seite = name in ('links', 'rechts')
+        a = (4.20 - I if name == 'rechts' else I) if seite else I
+        y = H - J if seite else k['tiefe'] if name == 'oben' else 1.05 - J
+        t *= (1 + .12 * (wolke - .5))[..., None]
+        staub = .42 * np.exp(-k['weit'] / .009) * np.clip(1.5 - y, .35, 1) * (.4 + 1.2 * wolke)
+        if seite:
+            for ra in (.822, 3.372):
+                d, q = a - ra, np.hypot(a - ra, y - .325)
+                staub += .22 * np.clip((d - .05) / .3, 0, 1) * np.exp(-np.maximum(q - .40, 0) / .22) * np.clip((.85 - y) / .5, 0, 1) * (.3 + 1.4 * wolke)
+            staub += .16 * np.clip((.36 - y) / .14, 0, 1) * (.3 + 1.4 * wolke)
+        elif name == 'hinten':
+            staub += .16 * np.clip((.62 - y) / .4, 0, 1) * (.3 + 1.4 * wolke)
+        staub = np.round(np.clip(staub, 0, .34) * 60)[..., None] / 60  # feine Stufen, unsichtbar, sparen Dateigröße
+        t *= 1 - staub
+        t += np.array(STAUB, np.float32) * staub
+        dunkel = np.clip(1.15 - k['weit'] * s * G / 1.6, 0, 1)[..., None] * .88
+        t *= 1 - dunkel
+        t += np.array(GRUND, np.float32) * dunkel
+
+
+def normal(karte, folie):
+    """lack_normal.png (+Y): gerollte Blechkanten an den Fugen, Folienkanten, Nieten.
+    Alle Formen haben weiche Flanken. Keine flachen Dellen: Sie liegen unter einer Stufe von 8 Bit und gäben Treppen in der Spiegelung"""
+    from scipy.ndimage import gaussian_filter
+    gx, gy = np.zeros((G, G), np.float32), np.zeros((G, G), np.float32)
+    for name, k in karte.items():
+        s = LACK_FELDER[name][2] * G  # Bildpunkte je Meter
+        h, b = k['weit'].shape
+        o = (slice(k['j0'], k['j0'] + h), slice(k['i0'], k['i0'] + b))
+        z = gaussian_filter(-.0011 * np.exp(-(k['weit'] / .0028) ** 1.5), .8)
+        z += gaussian_filter(folie[o], .8) * .00011
+        y, x = np.gradient(z, 1 / s)
+        y[k['leer'] & (k['weit'] > .01)] = x[k['leer'] & (k['weit'] > .01)] = 0
+        gy[o], gx[o] = y, x
+
+    def kopf(feld, P, rad, hoch):
+        """Niete: runde Kuppe, feine Rille außen; Neigung als Formel, nicht aus Bildpunkten"""
+        s = LACK_FELDER[feld][2] * G
+        u, v = lack_uv(np.array([P], float), feld)[0] * G - .5
+        k, a, b = int(rad * s * 1.6) + 2, int(round(u)), int(round(v))
+        Y, X = np.mgrid[b - k:b + k + 1, a - k:a + k + 1].astype(np.float32)
+        X, Y = (X - u) / s / rad, (Y - v) / s / rad
+        d = np.hypot(X, Y) + 1e-6
+        m = np.where(d < 1, -4 * d ** 3 * hoch, 0) + .30 * hoch * 2 * (d - 1.12) / .025 * np.exp(-((d - 1.12) / .16) ** 2)
+        gx[b - k:b + k + 1, a - k:a + k + 1] += m * X / d / rad
+        gy[b - k:b + k + 1, a - k:a + k + 1] += m * Y / d / rad
+
+    for feld, s in (('links', 1), ('rechts', -1)):
+        for z in np.arange(-.84, .86, .085):
+            kopf(feld, (s * .8, .292, z), .0052, .0011)
+    for s in (1, -1):
+        for z in np.arange(-1.05, .06, .09):
+            kopf('oben', (s * .545, 1.45, z), .0048, .0010)
+    for x in np.arange(-.48, .49, .08):
+        kopf('oben', (x, 1.45, -1.12), .0048, .0010)
+    N = np.stack([-gx, gy, np.ones_like(gx)], 2)
+    N /= np.linalg.norm(N, axis=2, keepdims=True)
+    speichern(Image.fromarray(np.round(N * 127.5 + 127.5).astype(np.uint8)), 'lack_normal')
 
 
 def rausch(r, g, n, m=None):
@@ -383,7 +526,11 @@ def schmutz():
             d.ellipse((px - dx / 2, py - q / 2, px + dx / 2, py + q / 2), fill=int(r.integers(90, 255)))
     sp = np.asarray(sp.resize((g, g), Image.LANCZOS), np.float32) / 255
     o = np.clip(o + sp * (.30 + .45 * dichte) * (dichte > 0), 0, 1)
-    Image.fromarray((o * 255).astype(np.uint8)).save(ZIEL / 'schmutz.png', optimize=True)
+    for name, k in blech().items():  # In den Fugen bleibt der Staub zuerst hängen
+        h, b = (x // 2 for x in k['weit'].shape)
+        t = (slice(k['j0'] // 2, k['j0'] // 2 + h), slice(k['i0'] // 2, k['i0'] // 2 + b))
+        o[t] = np.maximum(o[t], .62 * np.exp(-k['weit'][:h * 2:2, :b * 2:2] / .006) * (.45 + 1.1 * wolke[t]))
+    speichern(Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)), 'schmutz')
 
 
 def instrumente():
