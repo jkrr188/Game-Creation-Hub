@@ -10,5 +10,6 @@
   "fotos": "StrassenrauschBau.Bilder",
   "quellen": ["Assets/Daten/haeuserkampf/strasse-s1.json", "Assets/Daten/haeuserkampf/strasse-s2.json", "Assets/Daten/haeuserkampf/strasse-s3.json"],
   "start": "Build/strassenrausch/strassenrausch",
+  "modelle": ["Basis/Figuren", "Basis/Kampf"],
   "daten": ["haeuserkampf"]
 }

@@ -9,5 +9,6 @@
   "programm": "NachtflutBau.Programm",
   "fotos": "NachtflutBau.Bilder",
   "quellen": ["Assets/Daten/nachtflut/insel.json", "Laufzeit/InselForm.cs", "Modelle/boot_kajuete.glb"],
-  "start": "Build/nachtflut/nachtflut"
+  "start": "Build/nachtflut/nachtflut",
+  "modelle": ["Basis/Figuren", "Basis/Kampf"]
 }

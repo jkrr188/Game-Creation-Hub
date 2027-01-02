@@ -11,7 +11,7 @@ Wer: **L** = Laptop (Thread am Rechner), **S** = Schwarm, nächste Runde.
 | 1 ✔ | Gipfel im Park abgeschnitten, Felsstücke schweben | ego-kurve 1510–1660, 230–310 | `farClipPlane` 4000 bei Bergen bis 4900 m; jetzt 6500 | behoben (cb996bfc) |
 | 2 ✔ | Baumfüße wie Trichter, Moosplatten schweben am Hang | punkt-felsband, punkt-holzweg, punkt-steinbach | `Schattennetz.Wurzeln`; neu gerechnet, in Unity angesehen | behoben |
 | 3 ✔ | Linke Hand hält den Lenker nicht, äußere Griffhälfte leer | hinten in Heide, Wald, Grube | Faust war ohne Griff geballt; `griff.py` legt sie um den Gummi | behoben |
-| 4 ✔ | „VOLLGAS“ auf dem linken Oberschenkel steht kopf | hinten in allen Strecken, outfit-3, outfit-4 | `unity/werkzeuge/motocross-fahrer/farbe.py`, Zeile `druck(wort2, …)`: links beide Achsen drehen | S (mit Optik-Punkt 9) |
+| 4 ✔ | „VOLLGAS“ auf dem linken Oberschenkel steht kopf | hinten in allen Strecken, outfit-3, outfit-4 | `Spiele/motocross/Modellbau~/fahrer/farbe.py`, Zeile `druck(wort2, …)`: links beide Achsen drehen | S (mit Optik-Punkt 9) |
 | 5 ✔ | Blasse Sonnenscheibe mit harter Kante | Wald punkt-überblick 1220,200 | `MotocrossLicht.cs`: Himmel nur unter 6 Grad gekappt; weich auslaufen lassen, `STAND` erhöhen | behoben |
 | 6 ✔ | Fahnen mit Klötzchenmuster | start in Heide und Grube | `MotocrossKulisse.cs`: jede Fläche eigene Normale; gemittelt | behoben |
 | 7 | Felsen liegen auf statt im Hang, schwarze Schnittflächen | punkt-fuchsbau 650,740; punkt-felsband 1800,740 | `Natur.cs`: Höhe nur am Mittelpunkt, nur 0,22 m versenkt; tiefsten Punkt nehmen, 30–40 % versenkt, dunkle Seite zeigt bergwärts | behoben |

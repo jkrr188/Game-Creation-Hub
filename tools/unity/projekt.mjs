@@ -7,6 +7,7 @@
 //   quellen? = Dateien oder Ordner außerhalb von Editor/, aus denen beim Bau Szenen entstehen (Streckenverlauf …): Sind sie neuer, wird neu gebaut.
 //     Pfade ab Spielordner („Laufzeit/Strecke.cs“) oder ab Projektordner unter Assets/Daten („Assets/Daten/haeuserkampf/m1.json“), bei „nur“ genauso.
 //     Nennen die quellen Daten, bauen nur diese die Szenen neu, sonst jede Datei aus den Daten-Ordnern. Das Programm wird bei beidem neu gebaut.
+//   modelle? = gemeinsame Ordner aus MODELL_ORDNER, deren „Modellbau~“ auch zu diesem Spiel gehört (tools/unity/modellbau.mjs)
 //   start = fertiges Programm (ab Projektordner), bauen / programm = eigene Methoden „Klasse.Methode“ für Szene und Programm; ohne sie baut HubWerkzeug.cs.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSync, copyFileSync, rmSync, renameSync, utimesSync } from 'node:fs'
 import { join, resolve, sep, dirname } from 'node:path'
@@ -16,6 +17,9 @@ export const PROJEKT = 'unity/GameCreationHub'
 export const SPIELE = PROJEKT + '/Assets/Spiele'
 const VORLAGE = join(dirname(fileURLToPath(import.meta.url)), 'vorlage')
 export const GENRES = { shooter: 'Shooter', rennen: 'Rennen und Motorrad', abenteuer: 'Abenteuer', huepf: 'Hüpfspiel', frei: 'Eigene Idee' }
+
+// Ordner unter Assets/Basis mit Modell-Skripten, die mehrere Spiele benutzen. Nur diese darf „modelle“ nennen
+export const MODELL_ORDNER = ['Basis/Figuren', 'Basis/Kampf']
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,56}$/
 export const unitySlug = id => (typeof id === 'string' && id.startsWith('unity-') && SLUG.test(id.slice(6)) ? id.slice(6) : null)
@@ -65,6 +69,7 @@ function ausOrdner(root, name) {
     // Daten, die nur bei „nur“ stehen, sind auch Quellen: Sonst liefe eine Änderung daran ins Leere
     quellen: [...new Set([...eigene, ...mehrere.flatMap(s => s.nur).filter(istDaten), ...(eigene.some(istDaten) ? [] : ordnerDaten)])],
     daten: ordnerDaten,
+    modelle: MODELL_ORDNER.filter(m => Array.isArray(j.modelle) && j.modelle.includes(m)).map(m => ({ name: m.split('/').pop().toLowerCase(), ordner: join(projekt, 'Assets', m), rel: `${PROJEKT}/Assets/${m}` })),
     bildDatei: drin(ordner, j.bild), regler: regler(ordner),
   }
 }

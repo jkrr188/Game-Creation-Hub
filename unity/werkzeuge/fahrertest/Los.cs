@@ -7,12 +7,12 @@ using System.Text;
 using UnityEngine;
 
 /// Bewegt Fahrer.cs und Motorrad.cs ohne Unity. Aufruf: dotnet run -c Release --project unity/werkzeuge/fahrertest -- <was> [Datei]
-///   posen <json>   schreibt die Knochen für feste Lagen (Stehen, Kurve, Whip …), Vorlage für das Netz und die Kontrollbilder
-///   folgen <json>  Bewegungsabläufe (Anfahren, Whoops, Sprung …), je acht Bilder für den Kontaktbogen (motocross-fahrer/folge_schau.py)
-///   sitz           prüft Hände, Gelenke und Dehnung in allen Abläufen (Knie gegen die Motorräder: motocross-fahrer/knie.py)
+///   posen <json>   schreibt die Knochen für feste Lagen (Stehen, Kurve, Whip …), Vorlage für die Vorschau (Spiele/motocross/Modellbau~/fahrer/posen.json)
+///   folgen <json>  Bewegungsabläufe (Anfahren, Whoops, Sprung …), je acht Bilder für den Kontaktbogen (Modellbau~/fahrer/folge_schau.py)
+///   sitz           prüft Hände, Gelenke und Dehnung in allen Abläufen (Knie gegen die Motorräder: Modellbau~/fahrer/knie.py)
 ///   koerper        misst die Arbeit am Sprung, beim Bremsen und beim Schub (Hüfte, Kopf, Ellbogen gegen das Motorrad) und prüft sie gegen Grenzen
 ///   sturz [laut]   200 Stürze auf allen Strecken: Gelenkgrenzen, Tiefe im Boden, Haltung im Liegen
-///   sturzfilm <json> [m/s]  vier Stürze zum Ansehen (motocross-fahrer/sturz_schau.py)
+///   sturzfilm <json> [m/s]  vier Stürze zum Ansehen (Modellbau~/fahrer/sturz_schau.py)
 ///   lauf [strecke] fährt mit einem Gegner eine Runde und prüft: Hände am Lenker, keine überstreckten Glieder, kein Zittern
 static class Los
 {

@@ -10,7 +10,7 @@ using Bau = Basis.Hub.Editor.HubSzenenBau;
 namespace Spiele.Meridian
 {
     /// <summary>
-    /// Materialien und Vorlagen für den Katalog. Modelle und Bilder erzeugt unity/werkzeuge/meridian/figuren.py.
+    /// Materialien und Vorlagen für den Katalog. Modelle und Bilder erzeugt Modellbau~/figuren.py.
     /// Alle Figuren teilen sich das Bild Texturen/figuren (Schatten in den Ritzen, helle Kanten), die Farbe kommt aus der Tönung.
     /// </summary>
     public static partial class Bauplan

@@ -42,6 +42,27 @@ const t2 = Date.now(); check((await modell(ROOT, spiel, 'ewig.py', [], { env, si
 check(!readdirSync(join(ROOT, '.spielwerk/unity/modell')).some(n => n.startsWith('platz')), 'Plätze danach wieder frei')
 const vor = quellStand(ROOT, { ordner: spiel.ordner }, false); await new Promise(r => setTimeout(r, 30)); skript('teil.py', 'WERT = 8\n')
 check(quellStand(ROOT, { ordner: spiel.ordner }, false) === vor, 'Ein geändertes Skript allein löst keinen Unity-Bau aus')
+// ---------- Gemeinsame Ordner: „modelle“ in spiel.json ----------
+{
+  const B = join(ROOT, 'unity/GameCreationHub/Assets/Basis'), F = join(B, 'Figuren/Modellbau~'), K = join(B, 'Kampf/Modellbau~')
+  for (const d of [F, K, join(B, 'Hub/Modellbau~'), join(S, 'shooter/Modellbau~')]) mkdirSync(d, { recursive: true })
+  writeFileSync(join(S, 'shooter/spiel.json'), '{"title":"Shooter","modelle":["Basis/Figuren","Basis/Kampf","Basis/Hub","../../..","Basis/Figuren/../Hub"]}')
+  writeFileSync(join(F, 'VERTRAG.md'), 'Maße'); writeFileSync(join(B, 'Hub/Modellbau~/hub.py'), '"""x"""\n'); writeFileSync(join(S, 'shooter/Modellbau~/eigen.py'), '"""Eigenes"""\nopen("../../Basis/Figuren/x.txt", "w")\n')
+  for (const [d, n] of [[F, 'Figur'], [K, 'Waffe']]) writeFileSync(join(d, 'schau.py'), `"""Zeigt ${n}"""\nimport os\nfrom pathlib import Path\nPath("gebaut.txt").write_text("${n}")\nprint("${n}", Path(os.environ["MODELL_LAGER"]).name)\n`)
+  writeFileSync(join(K, 'baue.py'), '"""Baut Waffen"""\nimport sys\nopen(sys.argv[1], "w").write("x")\n')
+  const sh = finde(ROOT, 'unity-shooter'), t = (n, ...x) => modell(ROOT, sh, n, x, { env }), namen = skripte(ROOT, sh).map(s => s.name).join()
+  check(namen === 'eigen.py,figuren/schau.py,kampf/baue.py,kampf/schau.py' && skripte(ROOT, sh).filter(s => s.gemein).length === 3 && skripte(ROOT, spiel).every(s => !s.gemein), `Gemeinsame Skripte nur aus der festen Liste, Namen eindeutig (${namen})`)
+  const mt = modellText(ROOT, sh); check(/Basis\/Figuren\/Modellbau~\/ \(gemeinsam/.test(mt) && mt.includes('Basis/Figuren/Modellbau~/VERTRAG.md') && !mt.includes('Basis/Kampf/Modellbau~/VERTRAG.md') && mt.includes('kampf/baue.py: Baut Waffen'), 'Auftrag nennt gemeinsame Ordner samt VERTRAG')
+  const r = await t('figuren/schau.py'), r2 = await t('kampf/schau.py'), r3 = await t('schau.py')
+  check(r.ok && /Figur basis-figuren/.test(r.text) && r2.ok && /Waffe basis-kampf/.test(r2.text) && existsSync(join(B, 'Figuren/gebaut.txt')) && existsSync(join(B, 'Kampf/gebaut.txt')) && !r3.ok && /figuren\/schau\.py/.test(r3.text), `Läuft und schreibt im eigenen Ordner, doppelter Name ohne Ordner geht nicht (${r.text} · ${r2.text})`)
+  check((await t('baue.py', 'neu.txt')).ok && existsSync(join(B, 'Kampf/neu.txt')), 'Eindeutiger Name geht auch ohne Ordner')
+  for (const [n, ...x] of [['kampf/baue.py', '../Hub/x.cs'], ['kampf/baue.py', '../Figuren/x.cs'], ['kampf/baue.py', '../../Spiele/shooter/x.cs'], ['eigen.py']]) { const q = await t(n, ...x); check(!q.ok && /Nicht erlaubt/.test(q.text), `Gesperrt: ${n} → ${x[0] || '../../Basis/Figuren/x.txt'}`) }
+  check(!existsSync(join(B, 'Hub/x.cs')) && !existsSync(join(B, 'Figuren/x.cs')), 'Nichts außerhalb angelegt')
+  writeFileSync(join(K, 'quellen.json'), '[{"datei":"q.glb","sha256":"0","url":"https://example.com/q.glb"}]')
+  const fremd = await t('kampf/schau.py').catch(e => e.message); check(/fremde Adresse/.test(fremd) && (await t('figuren/schau.py')).ok, 'quellen.json zählt je Ordner, fremde Adresse gesperrt')
+  mkdirSync(join(ROOT, 'heim/.cache/game-creation-hub/basis-kampf'), { recursive: true }); writeFileSync(join(ROOT, 'heim/.cache/game-creation-hub/basis-kampf/q.glb'), 'x')
+  check((await t('kampf/schau.py')).ok, 'Schon geladene Quelle wird nicht neu geholt')
+}
 check(!fertigDa({ HOME: join(ROOT, 'heim') }), 'Ohne Einrichtung: wird beim ersten Lauf geholt')
 
 // ---------- Rallye: das echte Spiel ----------
@@ -50,6 +71,9 @@ check(['karosse.py', 'rad.py', 'rallye-auto.py', 'schau.py', 'VERTRAG.md'].every
 const p = bauPrompt({ text: 'auto schöner', typ: 'look', pfad: 'mittel', spiel: 'unity-rallye', modelle: text, stand: ['.spielwerk/unity/fotos/rallye/foto-auto-vorn.jpg'] })
 check(p.includes('## Aufteilen') && p.includes('## Modell-Skripte dieses Spiels (Daten)') && p.includes('foto-auto-vorn.jpg') && p.includes('hub.mjs modell rallye') && !p.includes('{{'), 'Optik-Wunsch: aufteilen, Modell-Skripte und Bilder vom jetzigen Stand stehen im Auftrag')
 check(!bauPrompt({ text: 'x', typ: 'look', pfad: 'schnell', spiel: 'unity-rallye' }).includes('## Aufteilen') && helfer().helfer.tools.includes('Bash') && /nie, das macht am Ende der Haupt-Claude/.test(helfer().helfer.prompt), 'Modus Schnell bleibt allein, Helfer dürfen Modelle ansehen, aber Unity nicht starten')
+for (const [n, ...soll] of [['haeuserkampf', 'figuren/schau.py', 'figuren/baue.py', 'kampf/schau.py', 'kampf/waffen-modelle.py'], ['strassenrausch', 'figuren/schau.py', 'kampf/schau.py'], ['nachtflut', 'figuren/infizierte.py', 'kampf/schau.py']]) {
+  const t = modellText(resolve('.'), finde('.', 'unity-' + n)); check(soll.every(x => t.includes(x)) && t.includes('VERTRAG.md') && t.length < 2500, `${n}: Claude kennt Figuren und Waffen (${t.length} Zeichen)`)
+}
 
 // ---------- Zwischenbilder ----------
 {

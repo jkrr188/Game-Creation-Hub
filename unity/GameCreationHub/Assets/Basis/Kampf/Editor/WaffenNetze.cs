@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// Setzt die geladenen Netze (Basis/Kampf/Modelle/netze) in die fertigen Waffen-Vorlagen von WaffenBau ein.
-/// Läuft am Ende von WaffenBau.Baue(). Was wo sitzt, steht in Modelle/netze.json (geschrieben von unity/werkzeuge/waffen-modelle.py):
+/// Läuft am Ende von WaffenBau.Baue(). Was wo sitzt, steht in Modelle/netze.json (geschrieben von Basis/Kampf/Modellbau~/waffen-modelle.py):
 /// Teile, Anker und Griffe in Waffenlage, dazu „alt“ = gerechnete Teile, die bleiben (Laser, Bremse, Klappvisier …) samt Versatz.
 public static class WaffenNetze
 {

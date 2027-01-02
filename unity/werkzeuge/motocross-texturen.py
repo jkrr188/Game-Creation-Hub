@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Texturen für Motocross: Helm (CC-BY-Modell „Motocross Helmet (Final)“ von Sharpsterman, Markenaufkleber entfernt, umgefärbt), Schmutz am Motorrad, Banner. Die Kleidung des Fahrers malt motocross-fahrer/farbe.py.
+"""Texturen für Motocross: Helm (CC-BY-Modell „Motocross Helmet (Final)“ von Sharpsterman, Markenaufkleber entfernt, umgefärbt), Schmutz am Motorrad, Banner. Die Kleidung des Fahrers malt Spiele/motocross/Modellbau~/fahrer/farbe.py.
 Aufruf: python3 unity/werkzeuge/motocross-texturen.py [helm-original.glb]  (Original von Sketchfab nur nötig, um den Helm neu zu erzeugen)"""
 import io, json, struct, sys, pathlib
 import numpy as np

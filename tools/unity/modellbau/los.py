@@ -1,4 +1,4 @@
-"""Startet ein Modell-Skript eines Spiels mit Grenzen: schreiben nur ins eigene Spiel und in den Bilder-Ordner, kein Netz, keine anderen Programme.
+"""Startet ein Modell-Skript mit Grenzen: schreiben nur in den Ordner, zu dem es gehört (sein Spiel oder ein gemeinsamer Modell-Ordner), und in den Bilder-Ordner, kein Netz, keine anderen Programme.
 los.py <skript> [args]   MODELL_DARF = erlaubte Ordner zum Schreiben, mit : getrennt. Aufruf nur aus tools/unity/modellbau.mjs."""
 import os
 import runpy
@@ -21,7 +21,7 @@ def darf(p):
         return
     q = pfad(p)
     if not any(drin(q, o) for o in ERLAUBT) or any(drin(q, o) for o in GESPERRT):
-        raise PermissionError(f'Nicht erlaubt: Modell-Skripte schreiben nur ins eigene Spiel, nicht nach {q}')
+        raise PermissionError(f'Nicht erlaubt: Modell-Skripte schreiben nur in den Ordner, zu dem sie gehören, nicht nach {q}')
 
 
 def wache(ereignis, a):

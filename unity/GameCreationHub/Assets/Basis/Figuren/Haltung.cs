@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Figur
 {
-    /// Reihenfolge wie in unity/werkzeuge/figuren/figuren.py (NAMEN)
+    /// Reihenfolge wie in Basis/Figuren/Modellbau~/figuren.py (NAMEN)
     public enum K
     {
         Becken, Bauch, Brust, Hals, Kopf, SchulterL, OberarmL, UnterarmL, HandL, SchulterR, OberarmR, UnterarmR, HandR,

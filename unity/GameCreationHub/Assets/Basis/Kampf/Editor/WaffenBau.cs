@@ -11,7 +11,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
 /// Baut Waffen, Hände, Stoffe und Wirkungen für die Ego-Shooter. Aufruf im Szenenbau: WaffenBau.Baue()
-/// Netze: Basis/Kampf/Modelle/waffen.{json,bytes} (node tools/unity/export-waffen.mjs), Bilder: unity/werkzeuge/waffen-texturen.py.
+/// Netze: Basis/Kampf/Modelle/waffen.{json,bytes} (node tools/unity/export-waffen.mjs), Bilder: Basis/Kampf/Modellbau~/waffen-texturen.py.
 /// Ergebnis: Assets/Erzeugt/Waffen/Resources/Waffen/*.prefab, geladen mit Resources.Load("Waffen/…")
 public static class WaffenBau
 {

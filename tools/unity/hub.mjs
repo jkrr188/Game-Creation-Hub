@@ -15,7 +15,7 @@ import { auftrag, atomar, ergebnisText, pruefe } from './editor.mjs'
 import { suchen, holen } from './cc0.mjs'
 import { wirdGespielt, laufende, pruefeWelt, weltAntwort } from './wunsch.mjs'
 import { katalog, laden, suchText } from './repertoire.mjs'
-import { modell, skripte } from './modellbau.mjs'
+import { modell, modellText, skripte } from './modellbau.mjs'
 
 const ROOT = resolve(process.env.SPIELWERK_ROOT || join(dirname(fileURLToPath(import.meta.url)), '../..'))
 const [befehl, ...rest] = process.argv.slice(2)
@@ -56,7 +56,7 @@ try {
   }
   if (befehl === 'modell') {
     const s = spielVon(rest[0])
-    if (!rest[1]) { const l = skripte(ROOT, s), z = b => l.filter(x => x.basis === b).map(x => `- ${x.name}: ${x.zweck}`).join('\n'); aus(`${z(false) ? `Skripte von „${s.slug}“ (${s.rel}/Modellbau~/):\n${z(false)}` : `„${s.slug}“ hat noch keine eigenen Modell-Skripte. Neue kommen nach ${s.rel}/Modellbau~/`}\nFür alle Spiele:\n${z(true)}`) }
+    if (!rest[1]) { aus(`${modellText(ROOT, s) || `„${s.slug}“ hat noch keine eigenen Modell-Skripte. Neue kommen nach ${s.rel}/Modellbau~/`}\nFür alle Spiele:\n${skripte(ROOT, s).filter(x => x.basis).map(x => `- ${x.name}: ${x.zweck}`).join('\n')}`) }
     const r = await modell(ROOT, s, rest[1], rest.slice(2), { signal: ac.signal, melde: t => console.log(t) })
     aus([r.ok ? '' : 'FEHLER', r.text, r.bilder.length ? 'Bilder (mit Read ansehen):\n' + r.bilder.join('\n') : ''].filter(Boolean).join('\n'), r.ok ? 0 : 1)
   }

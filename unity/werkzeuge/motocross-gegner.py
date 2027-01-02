@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Helm, Plastik und Nummernschild der fünf Gegner in ihrer Farbe (je 256–512 Pixel). Die Kleidung malt motocross-fahrer/farbe.py.
+"""Helm, Plastik und Nummernschild der fünf Gegner in ihrer Farbe (je 256–512 Pixel). Die Kleidung malt Spiele/motocross/Modellbau~/fahrer/farbe.py.
 Nimmt die Muster aus motocross-texturen.py und die Fahrerfarben aus Laufzeit/Feld.cs. Aufruf: python3 unity/werkzeuge/motocross-gegner.py"""
 import pathlib, re
 import numpy as np
