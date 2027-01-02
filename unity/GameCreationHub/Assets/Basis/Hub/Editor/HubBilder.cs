@@ -115,7 +115,7 @@ namespace Basis.Hub.Editor
 
             if (!string.IsNullOrEmpty(an))
             {
-                if (!Finde(an, out Transform ding, out Bounds box)) bericht.meldungen.Add(szene + ": „" + an + "“ gibt es in der Szene nicht.");
+                if (!Finde(an, false, out Transform ding, out Bounds box) && !Zeige(an, out ding, out box)) bericht.meldungen.Add(szene + ": „" + an + "“ gibt es in der Szene nicht.");
                 else
                 {
                     Vector3 vorn = Vector3.ProjectOnPlane(ding.forward, Vector3.up).normalized;
@@ -139,18 +139,18 @@ namespace Basis.Hub.Editor
         }
 
         /// <summary>Genauer Name vor „beginnt mit“ vor „enthält“; unter gleichen das größte Ding, das man sieht.</summary>
-        static bool Finde(string name, out Transform ding, out Bounds box)
+        static bool Finde(string name, bool ausgeschaltet, out Transform ding, out Bounds box)
         {
             ding = null;
             box = default;
             int beste = 0;
-            foreach (Transform t in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            foreach (Transform t in UnityEngine.Object.FindObjectsByType<Transform>(ausgeschaltet ? FindObjectsInactive.Include : FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             {
                 int guete = string.Equals(t.name, name, StringComparison.OrdinalIgnoreCase) ? 3
                     : t.name.StartsWith(name, StringComparison.OrdinalIgnoreCase) ? 2
                     : t.name.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : 0;
                 if (guete == 0 || guete < beste) continue;
-                Renderer[] r = t.GetComponentsInChildren<Renderer>().Where(x => x is MeshRenderer || x is SkinnedMeshRenderer).ToArray();
+                Renderer[] r = t.GetComponentsInChildren<Renderer>(ausgeschaltet).Where(x => x is MeshRenderer || x is SkinnedMeshRenderer).ToArray();
                 if (r.Length == 0) continue;
                 Bounds b = r[0].bounds;
                 foreach (Renderer x in r) b.Encapsulate(x.bounds);
@@ -160,6 +160,18 @@ namespace Basis.Hub.Editor
                 box = b;
             }
             return ding != null;
+        }
+
+        /// <summary>Vorlagen liegen oft ausgeschaltet in der Szene, erst das Spiel stellt sie auf (Wagen im Schrott-Derby): für die Bilder einschalten. Gesichert wird das nicht.</summary>
+        static bool Zeige(string name, out Transform ding, out Bounds box)
+        {
+            if (!Finde(name, true, out ding, out box)) return false;
+            for (Transform t = ding; t != null; t = t.parent) t.gameObject.SetActive(true);
+            Renderer[] r = ding.GetComponentsInChildren<Renderer>().Where(x => x is MeshRenderer || x is SkinnedMeshRenderer).ToArray();
+            if (r.Length == 0) return false;
+            box = r[0].bounds;
+            foreach (Renderer x in r) box.Encapsulate(x.bounds);
+            return true;
         }
 
         static byte[] Zeichne(Camera kamera, int runden)

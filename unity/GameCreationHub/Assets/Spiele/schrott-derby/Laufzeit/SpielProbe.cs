@@ -67,8 +67,7 @@ namespace Derby
             Directory.CreateDirectory(ordner);
             var nur = Arg("-nur")?.Split(',');
             var rt = Ziel1080(kamera);
-            bool hand = Application.isBatchMode; // ohne Fenster zeichnet Unity nicht von selbst
-            if (hand) kamera.enabled = false;
+            bool hand = Application.isBatchMode; // ohne Fenster zeichnet Unity nicht von selbst. Die Kamera bleibt an: Ohne Camera.main zeigt sich das Publikum nicht
             Time.captureDeltaTime = Gefecht.DT;
             regeln.stufe = 0;
             foreach (var f in FOTOS.Where(f => nur == null || nur.Contains(f.name)))
@@ -127,7 +126,8 @@ namespace Derby
         IEnumerator Messen(string datei)
         {
             foto = true;
-            QualitySettings.vSyncCount = 0;
+            bool hand = Application.isBatchMode; // ohne Fenster von Hand zeichnen, sonst misst man nur die Rechenzeit
+            if (!hand) QualitySettings.vSyncCount = 0; // ohne Fenster gibt es nichts zu takten, das Umschalten stürzt dort ab
             Application.targetFrameRate = -1;
             Ziel1080(kamera);
             regeln.stufe = 2; // viele Gegner auf einmal
@@ -155,6 +155,7 @@ namespace Derby
                     kamera.fieldOfView = 62;
                 }
                 hoechstens = Mathf.Max(hoechstens, G.wagen.Count);
+                if (hand) kamera.Render();
                 FrameTimingManager.CaptureFrameTimings();
                 yield return null;
                 dt.Add(Time.unscaledDeltaTime * 1000);
