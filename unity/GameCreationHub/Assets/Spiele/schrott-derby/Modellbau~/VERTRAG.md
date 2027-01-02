@@ -24,7 +24,7 @@ Name des Knotens, dahinter der Drehpunkt (Ursprung `ort`). Fehlt einer, fehlt da
 | bosstruck | karosse, stoss_v (0, .6, 3.2), rad_v, rad_h (sitzt zweimal hinten) | lack, chrom, raeder → `boss_*` |
 | wracks | wrack1 … wrack5, dazu wrackN_fern für weit weg | wrackN → `wrackN_*` |
 
-`rad*`: Ursprung = Radmitte, gezeichnet ist das **rechte** Rad (Außenseite x < 0), links dreht Unity es um 180°. Haube, Türen, Stoßstangen und Klappe fallen im Spiel ab: sauber trennen, darunter darf kein Loch ins Leere zeigen.
+`rad*`: Ursprung = Radmitte, gezeichnet ist das **rechte** Rad (Außenseite x < 0), links dreht Unity es um 180°. Muscle und Pickup haben eigene Räder aus `raeder.py`, Stoff `raeder` → `raeder_*` (beim Truck heißt der Stoff auch `raeder`, zeigt aber auf `boss_raeder_*`). Haube, Türen, Stoßstangen und Klappe fallen im Spiel ab: sauber trennen, darunter darf kein Loch ins Leere zeigen.
 Cockpit-Kamera (Augpunkt, glTF): muscle (.44, 1.165, −.18), pickup (.45, 1.62, .28), buggy (0, 1.30, −.12); der Truck ist innen hohl. Der Spieler fährt nur den Muscle. Dessen Lenkradkranz bleibt bei (.4475, .93, .154), 15° geneigt, sonst greifen die Hände daneben.
 Bilder je Satz: `<name>_farbe_2k.jpg`, `_arm_2k.jpg` (Schatten, Rauheit, Metall), `_nor_gl_2k.jpg` (+Y). Neuer Materialname: in `DerbyAutos.cs` (`b.stoffe`), `DerbyTeile.cs` (`Material()`) und `schau.py` (`BILD` oder `GLATT`) eintragen. Der Name in Unity muss „lack“ enthalten, damit der Wagen umgefärbt wird.
 
@@ -33,6 +33,7 @@ Bilder je Satz: `<name>_farbe_2k.jpg`, `_arm_2k.jpg` (Schatten, Rauheit, Metall)
 |---|---|---|---|
 | muscle | 36 374 | 51 350 | 120 000 (der Spieler, nur einmal da) |
 | pickup | 8 868 | 9 728 | 40 000 |
+| davon ein Rad aus `raeder.py` | muscle 9 000, pickup 3 872 | 36 000 und 15 488 | je Rad 9 000 und 4 000 |
 | buggy | 23 126 | 29 282 | 40 000 |
 | bosstruck | 30 295 | 40 023 | 80 000 |
 | wrack nah / fern | 1 494 – 9 212 | | 12 000 / 4 000 |
@@ -44,6 +45,7 @@ Bilder je Satz: `<name>_farbe_2k.jpg`, `_arm_2k.jpg` (Schatten, Rauheit, Metall)
 |---|---|
 | `auto_muscle.py`, `auto_pickup.py`, `auto_buggy.py`, `auto_bosstruck.py` | je ein Auto: `baue()` = Form, dann Lack. Vier Helfer können gleichzeitig arbeiten |
 | `auto_wracks.py` | die fünf Wracks |
+| `raeder.py` | Räder für Muscle und Pickup. `rad_teil()` baut die Form bei jedem `autos.py` mit, die Bilder nur `raeder.py` allein (1 min, `--kante 1024` schneller). Form geändert → Bilder neu, der Bogen verschiebt sich |
 | `gemeinsam.py` (Alterung, Bilder, Teile trennen), `malen.py` (Ort je Bildpunkt, Rauschen, Schrift), `glb.py` (lesen, schreiben), `schau.py` | trifft alle: nur einer, und vor den anderen |
 | `arena.py` | Boden, Spuren, Banner, Blech, Anzeigen |
 | `Editor/DerbyAutos.cs`, `Editor/DerbyTeile.cs` | Panzerung und Stoffe in Unity: nur einer |

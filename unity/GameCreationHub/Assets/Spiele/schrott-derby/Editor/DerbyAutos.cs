@@ -84,9 +84,10 @@ namespace Derby
             b.modell = Glb.Lies(MODELLE + typ + ".glb").ToDictionary(t => t.name);
             b.stoffe = typ switch
             {
-                "muscle" => new() { ["lack"] = "muscle_lack", ["chrom"] = "muscle_chrom", ["innen"] = "muscle_innen", ["reifen"] = "muscle_reifen", ["unten"] = "muscle_unten", ["glas"] = "glas", ["lampen"] = "lampen" },
-                "bosstruck" => new() { ["lack"] = "boss_lack", ["chrom"] = "boss_chrom", ["raeder"] = "boss_raeder" },
-                _ => new() { [typ] = typ + "_lack" },
+                "muscle" => new() { ["lack"] = "muscle_lack", ["chrom"] = "muscle_chrom", ["innen"] = "muscle_innen", ["reifen"] = "muscle_reifen", ["unten"] = "muscle_unten", ["raeder"] = "raeder", ["glas"] = "glas", ["lampen"] = "lampen", ["teile"] = "muscle_teile", ["klarglas"] = "klarglas", ["rotglas"] = "rotglas" },
+                "bosstruck" => new() { ["lack"] = "boss_lack", ["chrom"] = "boss_chrom", ["raeder"] = "boss_raeder", ["teile"] = "boss_teile", ["glas_hell"] = "glas_hell" },
+                "pickup" => new() { ["pickup"] = "pickup_lack", ["pickup_innen"] = "pickup_innen", ["raeder"] = "raeder", ["glas_alt"] = "glas_alt", ["glaskante"] = "glaskante", ["klarglas"] = "klarglas", ["blinker"] = "blinker", ["lampen"] = "lampen", ["ruecklicht"] = "ruecklicht" },
+                _ => new() { [typ] = typ + "_lack", ["raeder"] = "raeder" },
             };
             switch (typ)
             {
@@ -301,6 +302,7 @@ namespace Derby
         static void Pickup(Bau b)
         {
             b.Modell("karosse", b.wurzel);
+            b.Modell("glas", b.wurzel, default, false);
             b.Modell("motor", b.wurzel, default, false);
             b.Raeder("rad_v", "rad_h", new[] { b.mass.achse, -b.mass.achse }, new[] { 0, 1 });
             Lenkrad(b, new(-.47f, 1.32f, .57f), 30);
@@ -402,6 +404,7 @@ namespace Derby
         static void Boss(Bau b)
         {
             b.Modell("karosse", b.wurzel);
+            b.aussen.Add(b.Modell("glas", b.wurzel, default, false));
             b.Raeder("rad_v", "rad_h", new[] { b.mass.achse, -1.63f, -2.97f }, new[] { 0, 1, 1 });
             // Räumschild so breit wie der Wagen
             var n = new Netz();

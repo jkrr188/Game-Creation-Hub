@@ -23,12 +23,13 @@ MASS = {  # Länge, Breite, Höhe, Radhalbmesser, halbe Spur, Achsen [(z, Teil)]
 WRACK = (4.7, 2.0, 1.5, 0, 0, [], None)
 
 # Material im .glb → (Bilder in Texturen/, Glätte), maßgeblich ist Editor/DerbyTeile.cs, Material(). Diese Stoffe sind in Unity beidseitig
-BILD = dict(lack=('muscle_lack', .92), chrom=('muscle_chrom', 1), innen=('muscle_innen', 1), reifen=('muscle_reifen', 1), unten=('muscle_unten', 1), pickup=('pickup', .9), buggy=('buggy', .9), raeder=('boss_raeder', 1))
-BOSS = dict(lack=('boss_lack', 1), chrom=('boss_chrom', 1))
+BILD = dict(lack=('muscle_lack', .92), chrom=('muscle_chrom', 1), innen=('muscle_innen', 1), reifen=('muscle_reifen', 1), unten=('muscle_unten', 1), teile=('muscle_teile', 1), pickup=('pickup', .9), pickup_innen=('pickup_innen', .8), buggy=('buggy', .9), raeder=('raeder', 1))
+BOSS = dict(lack=('boss_lack', 1), chrom=('boss_chrom', 1), teile=('boss_teile', 1), raeder=('boss_raeder', 1))
 TON = {f'wrack{i}': (.92, .88, .84) for i in range(1, 6)}
 # ohne Bilder: Farbe, Rauheit, Leuchten, Deckung. lampen und ruecklicht sind in Unity einseitig: Rückseiten unsichtbar
-GLATT = dict(glas=('#0b1014', .07, None, .62), lampen=('#e6d2a6', .1, (1, .72, .38, 1.5), 1), ruecklicht=('#6a0c08', .15, (1, .06, .03, 1), 1))
-EINSEITIG = ('lampen', 'ruecklicht')
+GLATT = dict(glas_hell=('#10161a', .07, None, .34), klarglas=('#dfe6e6', .07, None, .20), rotglas=('#5a0604', .07, None, .88), glas=('#0b1014', .07, None, .62), lampen=('#e6d2a6', .1, (1, .72, .38, 1.5), 1), ruecklicht=('#6a0c08', .15, (1, .06, .03, 1), 1))
+GLATT |= dict(glas_alt=('pickup_glas.png', .15, None, 1), glaskante=('#8fb5a4', .1, None, .8), blinker=('#b8560c', .15, None, 1))  # Pickup; .png = Bild mit Deckung
+EINSEITIG = ('lampen', 'ruecklicht', 'blinker')
 
 
 def blicke(name):
@@ -99,6 +100,9 @@ def stoff(bpy, auto, n):
 
     if n in GLATT:
         f, rauh, licht, deck = GLATT[n]
+        if f.endswith('.png'):
+            k, f = knoten('ShaderNodeTexImage', image=bpy.data.images.load(str(SPIEL / 'Texturen' / f))), '#808080'
+            v(k.outputs[0], e['Base Color']), v(k.outputs[1], e['Alpha'])
         e['Base Color'].default_value, e['Roughness'].default_value, e['Alpha'].default_value = (*lin([int(f[i:i + 2], 16) / 255 for i in (1, 3, 5)]), 1), rauh, deck
         if licht:
             e['Emission Color'].default_value, e['Emission Strength'].default_value = (*lin(licht[:3]), 1), licht[3]
