@@ -10,10 +10,10 @@ from pathlib import Path
 import numpy as np
 
 HIER = Path(__file__).resolve().parent
-sys.path.insert(0, str(HIER))
+sys.path[:0] = [str(HIER), str(HIER.parents[2] / 'Basis/Modellbau~')]
 from formen import V, Netz, dreh, einheit, glb_lesen, lage  # noqa: E402
 
-SPIELE = HIER.parents[1] / 'GameCreationHub/Assets/Spiele'
+SPIELE = HIER.parents[1]
 TEX = SPIELE / 'rallye/Texturen'
 R_KRANZ, R_DICK = 0.175, 0.0165
 HANDGELENK = V(0.050, -0.023, -0.160)  # Wagen.HANDGELENK, vom Kranz aus gemessen

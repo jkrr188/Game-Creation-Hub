@@ -3,7 +3,7 @@ using Mx;
 using UnityEngine;
 
 /// Hängt am Motorrad und macht daraus eines der Bikes aus Mx.Bikes samt Tuning-Teilen: blendet Baugruppen ein und aus und tauscht Stoffe.
-/// Gefüllt von Editor/MotocrossFuhrpark.cs, die Baugruppen baut unity/werkzeuge/motocross-bike. Kopien (Gegner, Geist) nehmen ihren Fuhrpark mit
+/// Gefüllt von Editor/MotocrossFuhrpark.cs, die Baugruppen baut Assets/Spiele/motocross/Modellbau~. Kopien (Gegner, Geist) nehmen ihren Fuhrpark mit
 public class Fuhrpark : MonoBehaviour
 {
     [Serializable] public class Stoffsatz { public Material[] m; }

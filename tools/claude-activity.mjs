@@ -75,6 +75,7 @@ export function createTracker(root, now = Date.now) {
           if (c.type === 'text' && c.text?.trim()) { if (!sub) { out.msgs.push({ role: 'claude', text: c.text.trim() }); live = ''; out.live = '' } }
           else if (c.type === 'tool_use') {
             a.steps++
+            if (!sub && /^(Agent|Task)$/.test(c.name)) a.agents = agentNames.add('helfer ' + (c.id || a.steps)).size
             const target = toolTarget(c.name, c.input)
             if (/^(Write|Edit|MultiEdit|NotebookEdit)$/.test(c.name) && c.input?.file_path) pending.set(c.id, rel(c.input.file_path))
             out.msgs.push({ role: 'tool', text: `${sub ? '  ↳ ' : ''}${ICON[c.name] || '•'} ${VERB[c.name] || c.name} ${target}`.trim() })

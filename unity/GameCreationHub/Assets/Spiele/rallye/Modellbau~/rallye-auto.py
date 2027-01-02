@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Setzt das Rallye-Auto „Vuk 17 Evo“ zusammen: karosse.py, rad.py, cockpit.py, fahrer.py → Assets/Spiele/rallye/Modelle/rallyeauto.glb.
 Prüft vorher Knoten, Dreiecke und Materialnamen nach VERTRAG.md; bei einem Fehler bleibt die alte Datei stehen.
-python3 unity/werkzeuge/rallye/rallye-auto.py [--trocken]   (numpy, trimesh, shapely, mapbox_earcut)"""
+Aufruf im Hub: node tools/unity/hub.mjs modell rallye rallye-auto.py [--trocken]"""
 import importlib
 import re
 import sys
@@ -10,10 +10,10 @@ from pathlib import Path
 import numpy as np
 
 HIER = Path(__file__).resolve().parent
-sys.path.insert(0, str(HIER))
+sys.path[:0] = [str(HIER), str(HIER.parents[2] / 'Basis/Modellbau~')]
 from formen import glb_schreiben  # noqa: E402
 
-RALLYE = HIER.parents[1] / 'GameCreationHub/Assets/Spiele/rallye'
+RALLYE = HIER.parent
 KNOTEN = {
     'karosse': ['karosse', 'innenblech', 'scheiben', 'frontschmutz'],
     'rad': ['rad', 'sattel'],

@@ -3,7 +3,7 @@ Braucht Python mit bpy (Blender), numpy, scipy, pillow, dazu für das Dekor node
 Aufruf: python3 bauen.py; danach zählt es Dreiecke und Zeichenaufrufe je Bike"""
 import sys, pathlib, json; sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from teile import *
-BIKE = pathlib.Path(__file__).resolve().parents[2] / 'GameCreationHub/Assets/Spiele/motocross/Bike'; GLEICH = json.loads((BIKE / 'stoffe.json').read_text())['gleich']
+BIKE = pathlib.Path(__file__).resolve().parents[1] / 'Bike'; GLEICH = json.loads((BIKE / 'stoffe.json').read_text())['gleich']
 
 # In der Ferne genügen wenige Stoffe
 FERN = {m: 'dunkel' for m in 'leitung russ griff sitz deckel kappe schwarz glas knopf_rot knopf_gruen akku felge lamelle'.split()} | {m: 'alu' for m in 'stahl chrom guss topf anlauf birne kette glied feder titan'.split()}

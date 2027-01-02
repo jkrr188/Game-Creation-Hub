@@ -3,6 +3,7 @@
 //   node tools/unity/hub.mjs szene <spiel> [szene]  Szene aus dem [HubSzene]-Code neu bauen
 //   node tools/unity/hub.mjs fotos <spiel> [szene]  bauen, starten, Bilder + Bildrate + Fehler (szene: nur diese neu bauen und zeigen, siehe „szenen“ in spiel.json)
 //   node tools/unity/hub.mjs welt <spiel>           welt.json prüfen: Hat das laufende Spiel Licht und Dinge übernommen, und was hat es nicht gefunden?
+//   node tools/unity/hub.mjs modell <spiel> [skript.py …]   Modelle ohne Unity bauen und ansehen (Sekunden, mehrere gleichzeitig); ohne Skript: was es gibt
 //   node tools/unity/hub.mjs suchen [modell|material|himmel|decal] <Wort …>   zuerst das Repertoire (deutsch/englisch), danach ganz Poly Haven (englisch)
 //   node tools/unity/hub.mjs holen <id> [spiel] [1k|2k|4k]     Repertoire sofort laden; anderes CC0 von Poly Haven → Assets/Spiele/<spiel>/CC0/<id>/
 //   node tools/unity/hub.mjs material [suchwort]               Materialien im Repertoire
@@ -14,6 +15,7 @@ import { auftrag, atomar, ergebnisText, pruefe } from './editor.mjs'
 import { suchen, holen } from './cc0.mjs'
 import { wirdGespielt, laufende, pruefeWelt, weltAntwort } from './wunsch.mjs'
 import { katalog, laden, suchText } from './repertoire.mjs'
+import { modell, skripte } from './modellbau.mjs'
 
 const ROOT = resolve(process.env.SPIELWERK_ROOT || join(dirname(fileURLToPath(import.meta.url)), '../..'))
 const [befehl, ...rest] = process.argv.slice(2)
@@ -51,6 +53,12 @@ try {
     let a = null
     for (const t = Date.now(); !(a = weltAntwort(s, l.dir)) && Date.now() - t < 6000 && !ac.signal.aborted;) await new Promise(r => setTimeout(r, 150))
     aus(a ? [`Angewendet: ${a.gefunden} Dinge`, ...a.meldungen.map(m => '- ' + m)].join('\n') : 'Die Datei ist in Ordnung, das laufende Spiel hat aber nicht geantwortet. Sie gilt spätestens ab dem nächsten Start.')
+  }
+  if (befehl === 'modell') {
+    const s = spielVon(rest[0])
+    if (!rest[1]) { const l = skripte(ROOT, s), z = b => l.filter(x => x.basis === b).map(x => `- ${x.name}: ${x.zweck}`).join('\n'); aus(`${z(false) ? `Skripte von „${s.slug}“ (${s.rel}/Modellbau~/):\n${z(false)}` : `„${s.slug}“ hat noch keine eigenen Modell-Skripte. Neue kommen nach ${s.rel}/Modellbau~/`}\nFür alle Spiele:\n${z(true)}`) }
+    const r = await modell(ROOT, s, rest[1], rest.slice(2), { signal: ac.signal, melde: t => console.log(t) })
+    aus([r.ok ? '' : 'FEHLER', r.text, r.bilder.length ? 'Bilder (mit Read ansehen):\n' + r.bilder.join('\n') : ''].filter(Boolean).join('\n'), r.ok ? 0 : 1)
   }
   if (befehl === 'suchen') {
     const art = ['modell', 'material', 'himmel', 'decal'].includes(rest[0]) ? rest[0] : null, w = art ? rest.slice(1) : rest

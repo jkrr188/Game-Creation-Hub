@@ -18,6 +18,7 @@ Alle Spiele landen in einem gemeinsamen Programm-Teil: Ein C#-Fehler in einem Sp
 ## Werkzeug: `node tools/unity/hub.mjs …`
 - `kompilieren` zeigt C#-Fehler mit Datei und Zeile (schnellster Test, immer zuerst).
 - `szene <slug>` baut nur die Szene. `fotos <slug> [szene]` baut alles, startet das Spiel, macht Bilder (`start`, `spiel`, `mitte`, `foto-…`), misst die Bildrate und zeigt Fehler. Hat ein Spiel mehrere Szenen (`szenen` in `spiel.json`), baut und zeigt `[szene]` nur diese; den Rest baut am Ende der Dienst.
+- `modell <slug> [skript.py …]` baut und zeigt Modelle ohne Unity, siehe „Modelle ohne Unity“. Darf mehrfach gleichzeitig laufen.
 - `welt <slug>` prüft `welt.json` und sagt, ob das laufende Spiel alles gefunden hat.
 - `suchen [modell|material|himmel|decal] <wörter>` zeigt zuerst das Repertoire (deutsch oder englisch) und nur bei wenig Treffern ganz Poly Haven (englische Wörter).
 - `holen <id>` lädt einen Repertoire-Eintrag sofort; `holen <id> <slug> [1k|2k|4k]` holt etwas anderes von Poly Haven nach `CC0/<id>/`, die Zeile in `CREDITS.md` schreibt das Werkzeug.
@@ -89,6 +90,14 @@ foreach (RepertoireEintrag e in Rep.Suche("modell", "baum"))
 - Bei `Rep.Stimmung` ist `sonnenRichtung` der Kompasswinkel, aus dem die Sonne scheint. Der Himmel dreht sich mit, Sonne im Bild und Schatten passen zusammen. `sonnenHoehe` nur setzen, wenn der Himmel die Sonne nicht zeigt.
 - Alles auf einmal ansehen: `Unity -batchmode -force-vulkan -projectPath unity/GameCreationHub -executeMethod Basis.Repertoire.Schaukasten.Bilder -fotos <ordner> [-nur <ids|gruppe|art>]` (ohne `-nographics`). Bilder und `bericht.json` mit Fehlern und Grafikspeicher liegen im Ordner. `-nur fern` stellt bei Bäumen die letzten beiden Detailstufen aus 150 m nebeneinander.
 - Modelle schauen mit ihrer Vorderseite nach +Z (Norden).
+
+## Modelle ohne Unity: `node tools/unity/hub.mjs modell <slug> …`
+Unity liest Ordner mit `~` am Ende nicht. In `Assets/Spiele/<slug>/Modellbau~/` liegen Python-Skripte, die ein Modell bauen (`.glb` nach `Modelle/`, Bilder nach `Texturen/`), gemeinsame in `Assets/Basis/Modellbau~/`.
+- Ohne Skript zeigt der Befehl, was es gibt. Ein VERTRAG im Ordner nennt Maße, Teile und Regeln, zuerst lesen.
+- `modell <slug> zeig.py Modelle/auto.glb --blick vorn,nah --liste` zeigt jedes `.glb`: Form, Teile, Dreiecke, Größe. Stoffe ohne Bilder bekommen dort nur eine Merkfarbe.
+- Rallye: `modell rallye schau.py --modul rad --blick radnah` zeigt das Auto mit Lack und Stoffen.
+- Neues Modell: eigenes Skript in `Modellbau~/` mit `formen.py` (`Netz`: `rohr`, `loft`, `gitter`, `drehteil` …, `glb_schreiben`) und Vorschau mit `studio.py` (`aufbau`, `foto`, Bilder nach `studio.aus(name)`). Da sind numpy, scipy, Pillow, trimesh, shapely und Blender (`bpy`). In Unity liest `Basis/Editor/Glb.cs` die Teile.
+- Runden, Fasen und Fugen machen ein Modell echt: keine scharfen 90-Grad-Kanten, Spaltmaße sichtbar, Schrauben, Dichtungen, Gebrauchsspuren.
 
 ## Im Spiel: `using Basis.Hub;`
 - `HubWerte.Zahl("tempo", 4.6f)`, `.An(…)`, `.Ganz(…)`, `.Text(…)`: Regler lesen, jedes Mal neu (sie ändern sich live), oder auf `HubWerte.Geaendert` hören.

@@ -15,6 +15,8 @@ export const LANG = 400
 export function norm(text) {
   return String(text || '').toLowerCase()
     .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    // Jonis häufige Vertipper: „realitisch“, „realisitsch“, „reallistisch“
+    .replace(/\breal{1,2}[a-z]{1,6}(?:sch|ch)(e[rsnm]?)?\b/g, 'realistisch$1')
     .replace(/\s+/g, ' ')
 }
 
@@ -31,7 +33,7 @@ const REGELN = [
   ['feature', new RegExp(String.raw`\b(?:neue?[rsnm]?|weitere?[rsnm]?|zusaetzliche?[rsnm]?|zweite?[rsnm]?|noch eine?n?) (?:[\w-]+ ){0,2}${DING}\b`), 'Neue Funktion erkannt'],
   ['feature', new RegExp(String.raw`\b(?:fueg\w*|bau\w*|ergaenz\w*|erstell\w*|integrier\w*|pack\w*)\b[^.!?]*\b(?:ein|eine|einen|n|ne|nen) (?:[\w-]+ ){0,2}${DING}\b[^.!?]*\b(?:hinzu|ein|dazu|rein)\b`), 'Neue Funktion erkannt'],
   ['feature', /^(?!.*(\blook|grafik|aussehen|aussieht|textur|steuer|lenk))(?=.*\b(spiel|game|alles)\b).*(\b(viel|deutlich|wesentlich|richtig viel) besser\b|hochwertiger|abwechslungsreicher|umfangreicher|mehr (abwechslung|tiefe|umfang))/, 'Größerer Ausbau erkannt'],
-  ['look', /\blook|\bstil\b|\bstile\b|\bstils\b|aussehen|aussieht|grafik|\blicht|beleuchtung|\bsonne|himmel|nebel|\bfarbe|\bfarben|farbig|textur|realistisch|\bretro\b|schoener|huebscher|atmosphaere|stimmung|schatten|\bhdri\b|sonnenuntergang|abendsonne/, 'Look-Wunsch erkannt'],
+  ['look', /\blook|\bstil\b|\bstile\b|\bstils\b|aussehe?n|aussieht|ausschau|schaut aus|optisch|optik|haesslich|detail(?:s|liert|reich)|grafik|\blicht|beleuchtung|\bsonne|himmel|nebel|\bfarbe|\bfarben|farbig|textur|realistisch|\bretro\b|schoen(?:er|e)?\b|huebsch|atmosphaere|stimmung|schatten|\bhdri\b|sonnenuntergang|abendsonne/, 'Look-Wunsch erkannt'],
   ['gefuehl', /gefuehl|\blenk|sprung|sprueng|spring|steuer|schneller|langsamer|staerker|schwaecher|rueckstoss|\btempo|physik|regler|\bwerte\b|traeger|traege|schwammig|direkter|griffig|\bgrip\b|beschleunig|bremse|bremsen|federung|schwerer|leichter|einfacher|schwieriger|zu schwer\b|zu leicht\b|zu stark|zu schwach|zu schnell|zu langsam|empfindlich|sensibel|maus/, 'Spielgefühl erkannt'],
 ]
 const GRUENDLICH = /komplett|ganz neu|umbauen|umbau\b|ueberarbeite|richtig gut|richtig schoen|fertig mach|fertig stellen|fertigstellen|grundlegend|von grund auf|vollstaendig/

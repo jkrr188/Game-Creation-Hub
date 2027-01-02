@@ -3,7 +3,7 @@ Alles hier ist erfunden: Namen, Zeichen und Muster gehören keiner echten Marke.
 import sys, pathlib, subprocess, os, re; sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from teile import *
 from PIL import Image, ImageFilter
-HIER = pathlib.Path(__file__).resolve().parent; SPIEL = HIER.parents[1] / 'GameCreationHub/Assets/Spiele/motocross'; ZIEL = SPIEL / 'Texturen'; TMP = pathlib.Path(os.environ.get('BIKE_ARBEIT', '/tmp/motocross-bike')); TMP.mkdir(exist_ok=True, parents=True); PX = 2048
+HIER = pathlib.Path(__file__).resolve().parent; SPIEL = HIER.parent; ZIEL = SPIEL / 'Texturen'; TMP = pathlib.Path(os.environ.get('BIKE_ARBEIT') or os.environ.get('MODELL_AUS', '/tmp/motocross-bike')); TMP.mkdir(exist_ok=True, parents=True); PX = 2048
 NAMEN = dict(wespe=('WESPE', '125'), luchs=('LUCHS', '250F'), donner=('DONNER', '450'), furie=('FURIE', '500'), volt=('VOLT', 'E'))
 NUMMER = dict(wespe='125', luchs='250', donner='450', furie='500', volt='E')
 WORTE = ['TALWERK', 'KIESGRUBE 9', 'RILLE', 'STAUBKORN', 'SPORN', 'HUB RACING']

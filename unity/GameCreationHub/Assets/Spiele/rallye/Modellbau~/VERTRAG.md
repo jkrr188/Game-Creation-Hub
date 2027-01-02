@@ -1,5 +1,5 @@
 # Rallye-Auto „Vuk 17 Evo“: wer baut was
-Basis der Form: `rallye_delta.glb` (TARANTULA, CC-BY 4.0), außerhalb des Repos: `git show c1b27cb:unity/GameCreationHub/Assets/Basis/Modelle/fahrzeuge/rallye_delta/rallye_delta.glb` → `~/.cache/game-creation-hub/rallye/rallye_delta.glb` (`quelle()` in `schau.py`).
+Basis der Form: `rallye_delta.glb` (TARANTULA, CC-BY 4.0), liegt außerhalb des Repos, der Hub holt sie selbst (`quellen.json`, im Code `quelle()` aus `schau.py`).
 Ziel: glaubwürdiges Werks-Rallyeauto der Gruppe A (um 1992), nah an AAA. Alle echten Marken müssen weg (Martini, Toyo/Proxes, Lancia/HF, delta, integrale, Kennzeichen, Elefant, Shield), nur erfundene Namen: VUK (Hersteller), BURA reifen, KARST ÖL, PASS 17 RALLYE, Startnummer 17. Fahrzeugname „Vuk 17 Evo“.
 
 ## Achsen und Maße
@@ -23,5 +23,9 @@ Bilder in `Assets/Spiele/rallye/Texturen/`: lack.png (Farbe), lack_normal.png (B
 
 ## Regeln
 Rückseiten sind in Unity unsichtbar. `schau.py` zeigt sie deshalb auch nicht (`EINSEITIG`).
-Nach Änderungen: Modul anpassen, ggf. Bilder (`rallye-lack.py`, braucht scipy; `rad.py bilder` …), dann `python3 rallye-auto.py` (schreibt das GLB).
-Jeder ändert nur seine eigenen Dateien. Kein git-Commit. Vorschau: `python3 schau.py --modul rad --blick vorn,hinten --aus /tmp/<name>`. Eigene Bilder kritisch ansehen und nachbessern, bis es wie ein Foto wirkt.
+Skripte starten: `node tools/unity/hub.mjs modell rallye <skript.py> …` (Sekunden, ohne Unity, mehrere gleichzeitig).
+1. Modul ändern, Vorschau ansehen: `schau.py --modul rad --blick radnah,vorn`. Nachbessern, bis es wie ein Foto wirkt. Ganzes Auto: ohne `--modul`.
+2. Bilder neu, falls geändert: `rallye-lack.py` (Lack und Schmutz), `rad.py bilder`, `cockpit.py bilder`, `fahrer.py bilder`.
+3. Zum Schluss einer für alle: `rallye-auto.py` prüft Teile, Namen und Dreiecke und schreibt `Modelle/rallyeauto.glb`. Danach erst Unity (`fotos rallye kozji`, Bilder „Auto vorn“ und „Auto hinten“).
+Jeder ändert nur seine eigenen Dateien. Aufteilung für Helfer: Karosserie (`karosse.py`), Räder und Fahrwerk (`rad.py`), Innenraum (`cockpit.py`), Fahrer und Hände (`fahrer.py`), Lack und Schmutz (`rallye-lack.py`), Stoffe, Licht und Spiegelung in Unity (`Editor/RallyeAuto.cs`, `Editor/RallyeBau.cs`).
+Neue Materialnamen: in `Editor/RallyeAuto.cs` (`Material`) und in `schau.py` (`STOFF`) eintragen.

@@ -1,5 +1,5 @@
 {
- "hinweis": "stoffe: Farbe, Glätte (0…1), Metall (0…1), Normalbild (Texturen/bike_<name>_normal.png), Kacheln je Meter, Stärke. Fehlt die Endung, ist es ein .png. Siebtes Feld: Maske (Metall, Verdeckung, –, Glätte), dann zählt Glätte als Obergrenze. @… = Farbe je Bike aus Laufzeit/Bikes.cs, bild:… = Farbbild. gleich: im Modell getrennt benannt, im Spiel derselbe Stoff. tausch: Steckplatz, Teil, Stoff, Ersatz. Gelesen von Editor/MotocrossBike.cs und unity/werkzeuge/motocross-bike",
+ "hinweis": "stoffe: Farbe, Glätte (0…1), Metall (0…1), Normalbild (Texturen/bike_<name>_normal.png), Kacheln je Meter, Stärke. Fehlt die Endung, ist es ein .png. Siebtes Feld: Maske (Metall, Verdeckung, –, Glätte), dann zählt Glätte als Obergrenze. @… = Farbe je Bike aus Laufzeit/Bikes.cs, bild:… = Farbbild. gleich: im Modell getrennt benannt, im Spiel derselbe Stoff. tausch: Steckplatz, Teil, Stoff, Ersatz. Gelesen von Editor/MotocrossBike.cs und Assets/Spiele/motocross/Modellbau~",
  "stoffe": {
   "schwarz": ["#1b1c1f", 0.62, 0.75, "guss", 40, 0.08],
   "bruecke": ["#6d7177", 0.66, 1, "gebuerstet", 16, 0.08],

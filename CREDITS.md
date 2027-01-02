@@ -133,7 +133,7 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 
 ## Unity-Fassung Motocross (`unity/GameCreationHub/Assets/Spiele/motocross/`)
 
-- `Bike/bike.glb`, `Texturen/bike_*` und die daraus gerenderten Kartenbilder `Texturen/Resources/werkstatt_*` (`unity/werkzeuge/werkstatt-bilder.py`): Cockpit, Räder, Gabel, Endtöpfe, Tuning-Teile und alle Dekore sind eigene Arbeit (Namen und Zeichen erfunden), gebaut mit `unity/werkzeuge/motocross-bike/`, gesetzt in der Schrift Inter (Rasmus Andersson, SIL Open Font License 1.1). Rahmen, Motor, Schwinge, Federbein, Sitz, Tank und Kunststoffteile beruhen auf drei Modellen (geändert: alle Marken, Aufkleber und Schriftzüge entfernt, vereinfacht, verformt, neu gefärbt, gemischt):
+- `Bike/bike.glb`, `Texturen/bike_*` und die daraus gerenderten Kartenbilder `Texturen/Resources/werkstatt_*` (`unity/werkzeuge/werkstatt-bilder.py`): Cockpit, Räder, Gabel, Endtöpfe, Tuning-Teile und alle Dekore sind eigene Arbeit (Namen und Zeichen erfunden), gebaut mit `Assets/Spiele/motocross/Modellbau~/`, gesetzt in der Schrift Inter (Rasmus Andersson, SIL Open Font License 1.1). Rahmen, Motor, Schwinge, Federbein, Sitz, Tank und Kunststoffteile beruhen auf drei Modellen (geändert: alle Marken, Aufkleber und Schriftzüge entfernt, vereinfacht, verformt, neu gefärbt, gemischt):
   - „KTM 450 SX-F 2026 (fan model)“ – Dorik153 – CC-BY 4.0 – https://sketchfab.com/3d-models/none-eed38ea57cef4f96835ca13397823417
   - „Yamaha YZ125 2024 (fan model)“ – Dorik153 – CC-BY 4.0 – https://sketchfab.com/3d-models/none-b20fbe158e134f059f28be8f3af93fb6
   - „Stark Varg Mx1“ – hariroosi30 – CC-BY 4.0 – https://sketchfab.com/3d-models/none-50bddf268cc74f198e36068cc2e3d71c
@@ -180,12 +180,12 @@ Eigene Texturen (Fenster, Plakate, Schilder, Masken, Einschüsse, Ruß, Rauch, F
 - `Modelle/rallyeauto.glb`:
   - Karosserie: „FREE Lancia Delta HF Integrale evo 2“ – TARANTULA – CC-BY 4.0 – https://sketchfab.com/3d-models/free-lancia-delta-hf-integrale-evo-2-85614131e0dc4613a948472aaa935fc7 (geändert: Marken, Innenausbau und Räder entfernt, verbreitert, Rallye-Anbauten, neue UV und Lackierung)
   - Handschuhe: „Motorcycle Glove“ – yanix (https://sketchfab.com/yanix) – CC-BY 4.0 – https://sketchfab.com/3d-models/none-f986cc313fb04e5ca60b180d3ac44859 (geändert: um den Lenkradkranz gebogen, neue Polster, Nähte und Stulpe, umgefärbt)
-  - Anbauteile, Räder, Cockpit, Käfig, Fahrer: eigener Code `unity/werkzeuge/rallye/`, CC0
+  - Anbauteile, Räder, Cockpit, Käfig, Fahrer: eigener Code `Assets/Spiele/rallye/Modellbau~/`, CC0
 - `CC0/himmel/morgen.hdr` – Poly Haven `qwantani_morning_puresky` von Jarod Guest – CC0 – https://polyhaven.com/a/qwantani_morning_puresky (Sonne gekappt)
 - `CC0/himmel/mittag.hdr` – Poly Haven `kloofendal_48d_partly_cloudy_puresky` von Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky (Sonne gekappt)
 - `CC0/himmel/klar.hdr` – Poly Haven `syferfontein_18d_clear_puresky` von Greg Zaal, Jarod Guest – CC0 – https://polyhaven.com/a/syferfontein_18d_clear_puresky (Sonne gekappt)
 - `CC0/snow_02/` – Poly Haven `snow_02` von Rob Tuytel – CC0 – https://polyhaven.com/a/snow_02 (Kontrast verringert)
-- `Texturen/`: Lack, Schmutz, Anzeigen, Schilder, erzeugt mit `unity/werkzeuge/rallye/rallye-lack.py`, erfundene Marken – CC0
+- `Texturen/`: Lack, Schmutz, Anzeigen, Schilder, erzeugt mit `Assets/Spiele/rallye/Modellbau~/rallye-lack.py`, erfundene Marken – CC0
 - Fichten, Felsen, Gras, Böden und Staub aus `Assets/Spiele/motocross/` und `assets/library/` (Quellen oben)
 ## Unity-Fassung Falllinie (`unity/GameCreationHub/Assets/Spiele/falllinie/`)
 

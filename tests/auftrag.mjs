@@ -39,6 +39,8 @@ const BEISPIELE = [
   ['im retro look sind die farben zu blass', 'look', M],
   ['Falllinie im realistischen Look richtig schön: Herbstwald, Bodennebel, tiefe Abendsonne', 'look', G],
   ['der himmel soll mehr nach sonnenuntergang aussehen', 'look', M],
+  ['das auto soll mehr realitisch und viel schöner ausschauen', 'look', M], // Jonis Satz vom 2.1.2027, samt Tippfehler
+  ['das motorrad soll realisitscher sein', 'look', M],
   ['Die Grafik ist mir zu grau, mach die Texturen hübscher', 'look', M],
   ['mach den sprung höher', 'gefuehl', S],
   ['Mach die Sprünge weicher', 'gefuehl', S],
@@ -183,7 +185,7 @@ check(bauPrompt({ text: 'x', typ: 'sonst', pfad: S, spiel: ID, vorarbeit: { plan
   check(m.includes('## Karte des Spiels (Daten)\n') && !bauPrompt({ text: 'x', typ: 'sonst', pfad: S, spiel: ID, karte: '' }).includes('## Karte') && planPrompt({ text: 'x', typ: 'neu', spiel: ID, karte: k }).includes('## Karte des Spiels (Daten)'), 'Karte geht in Bau und Plan mit, leer kein Abschnitt')
   check(zweck('using X;\n/// <summary>Fährt <see cref="Rad"/> an</summary>\n[A]\npublic sealed class Auto : B {').zweck === 'Fährt Rad an' && zweck('// Oben\nusing X;\nclass A {}').zweck === 'Oben' && zweck('').name === '', 'Karte: Zweck aus dem Kommentar der Klasse, sonst vom Dateianfang')
   const h = helfer().helfer
-  check(h.tools.join() === 'Read,Glob,Grep,Edit,Write' && h.prompt.length > 300 && h.description, 'Helfer: schreiben ja, Unity und Internet nein')
+  check(h.tools.join() === 'Read,Glob,Grep,Edit,Write,Bash' && h.prompt.length > 300 && h.description, 'Helfer: schreiben und Modelle ansehen ja, Internet nein')
 }
 
 // ---------- planPrompt ----------

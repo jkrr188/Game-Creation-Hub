@@ -386,6 +386,11 @@ kbd{font:600 12px var(--font);background:var(--chip);border:1px solid var(--line
 .files{margin:0;padding:0;list-style:none;font:12px var(--mono);color:var(--mute)}
 .m.info{font-size:13px;color:var(--mute);border-left:3px solid var(--line);padding-left:10px}
 .m.error{font-size:13px;white-space:pre-wrap;border-left:3px solid var(--red);background:color-mix(in srgb,var(--red) 9%,transparent);border-radius:0 8px 8px 0;padding:8px 10px;max-height:220px;overflow:auto}
+.bilder-text{font-size:12.5px;color:var(--mute);margin-bottom:5px}
+.bilder-reihe{display:flex;flex-wrap:wrap;gap:6px}
+.bild{padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:none;flex:1 1 46%;max-width:100%;cursor:zoom-in;line-height:0}
+.bild img{width:100%;height:auto;display:block}
+.bild.gross{flex-basis:100%;cursor:zoom-out}
 .m.error button{margin-top:6px}
 .m.error .more{font-size:12px;color:var(--mute)}
 .m.welcome p{margin:0 0 10px;color:var(--mute)}

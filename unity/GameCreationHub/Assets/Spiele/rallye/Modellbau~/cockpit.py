@@ -3,10 +3,12 @@
 python3 cockpit.py bilder → zifferblatt.png, display.png, trip.png, aufkleber.png
 python3 cockpit.py probe  → sticht etwas durch Blech oder Scheiben?"""
 import sys
+from pathlib import Path
 
 import numpy as np
 
-from formen import Netz, V, dreh, einheit, lage
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[3] / 'Basis/Modellbau~')]
+from formen import Netz, V, dreh, einheit, lage  # noqa: E402
 
 LENKRAD, NEIG = V(0.35, 0.945, 0.29), 20
 TAFEL = V(0.35, 0.957, 0.438)
@@ -789,10 +791,10 @@ def baue():
 # ---------- Bilder ----------
 def bilder():
     from PIL import Image, ImageDraw, ImageFont
-    from schau import TEX
+    from schau import TEX, studio
 
     def schrift(g, art='Bold'):
-        return ImageFont.truetype(f'/usr/share/fonts/opentype/inter/Inter-{art}.otf', int(g))
+        return ImageFont.truetype(studio.schrift(art), int(g))
 
     def gross(b, h, f):  # doppelt gezeichnet, dann verkleinert
         k = Image.new('RGB', (b * 2, h * 2), f)
@@ -906,7 +908,7 @@ def bilder():
             for y in range(150, h, 84):
                 d.line((0, y, b, y), fill=(178, 196, 214), width=3)
             d.line((90, 0, 90, h), fill=(222, 150, 150), width=4)
-            s = '/usr/share/fonts/opentype/inter/Inter-MediumItalic.otf'
+            s = studio.schrift('MediumItalic')
             r = np.random.default_rng(seite)
             for i, t in enumerate(zeilen):
                 d.text((120 + r.integers(-10, 14), 134 + i * 84 + r.integers(-6, 6)), t, font=ImageFont.truetype(s, 74), fill=(28, 40, 96) if '!' not in t else (176, 30, 24), anchor='ls')

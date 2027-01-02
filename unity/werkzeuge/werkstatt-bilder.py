@@ -3,7 +3,7 @@ Nach jeder Änderung am Bike neu: python3 unity/werkzeuge/werkstatt-bilder.py [b
 import os, sys, pathlib, uuid, math
 HIER = pathlib.Path(__file__).resolve().parent
 os.environ.setdefault('BIKE_ARBEIT', '/tmp/werkstatt-bilder')
-sys.path.insert(0, str(HIER / 'motocross-bike'))
+sys.path.insert(0, str(HIER.parent / 'GameCreationHub/Assets/Spiele/motocross/Modellbau~'))
 from schau import *
 import schau
 import numpy as np

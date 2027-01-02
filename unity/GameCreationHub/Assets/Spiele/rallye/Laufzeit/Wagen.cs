@@ -6,7 +6,7 @@ namespace Rallye
     /// Bremslicht und Schmutz. Gebaut von Editor/RallyeAuto.cs. Staub, Schnee und Reifenspuren macht Umgebung.cs aus „stand“.
     public class Wagen : MonoBehaviour
     {
-        /// Lagen im Aufbau (Unity-Achsen: x rechts, y hoch, z vorn), Gegenstück zu unity/werkzeuge/rallye/rallye-auto.py
+        /// Lagen im Aufbau (Unity-Achsen: x rechts, y hoch, z vorn), Gegenstück zu Modellbau~/rallye-auto.py
         public const float VERSATZ = -.068f, NEIG = 20, TAFEL = 16, AUSSEN = .045f;
         // Aufbau gegen Schwerpunkt; Lenkrad und Tafel gekippt; Räder stehen etwas weiter außen als die Physik
         public static readonly Vector3 LENKRAD = new(-.35f, .945f, .29f), BLENDE = new(-.35f, .957f, .438f), ZEIGER = new(-.088f, -.004f, -.006f), AUGE = new(-.35f,
