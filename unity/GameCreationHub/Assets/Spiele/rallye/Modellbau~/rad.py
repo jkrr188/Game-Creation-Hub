@@ -290,10 +290,10 @@ def sattel(s):
     s.drehteil('schwarz', [(.338, .020), (.338, .050), (.347, .051), (.356, .030), (.362, .0)], u, e, 12, 30)
     q = einheit(np.cross(e, V(1, 0, 0)))
     p = np.cross(e, q)
-    n, um = 40, 5.2
+    n, um = 64, 5.2
     w = np.linspace(0, um * 2 * np.pi, n)
     l = .130 + .204 * np.clip((np.linspace(0, 1, n) - .05) / .9, 0, 1)
-    s.rohr('feder', [u + e * k + .0415 * (np.cos(t) * q + np.sin(t) * p) for k, t in zip(l, w)], .0060, 4)
+    s.rohr('feder', [u + e * k + .0415 * (np.cos(t) * q + np.sin(t) * p) for k, t in zip(l, w)], .0062, 7)
     # Querlenker als Dreieck, Traggelenk, Spurstange
     g = V(-.092, -.112, 0)
     for z in (.135, -.115):

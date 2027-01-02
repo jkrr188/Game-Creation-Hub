@@ -394,10 +394,7 @@ def lack():
     o = np.asarray(b.resize((G, G), Image.LANCZOS), np.float32)
     altern(o, karte)
     o = Image.fromarray(np.clip(o + .5, 0, 255).astype(np.uint8))
-    p = o.quantize(256, Image.Quantize.MEDIANCUT, kmeans=1, dither=Image.Dither.NONE)  # 256 Farben reichen und halbieren die Datei
-    f = np.abs(np.asarray(p.convert('RGB'), np.int16) - np.asarray(o, np.int16)).max(-1)
-    print('Farbtafel: Abweichung im Mittel', round(float(f.mean()), 2), ', 99,9 % unter', int(np.percentile(f, 99.9)))
-    speichern(p, 'lack')
+    speichern(o, 'lack')  # volle Farben: Eine Farbtafel macht die Kanten kleiner Aufkleber hart
     normal(karte, np.asarray(folie.resize((G, G), Image.BOX), np.float32) / 255)
 
 

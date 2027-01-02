@@ -14,7 +14,7 @@ namespace Rallye
     public static class RallyeAuto
     {
         const string ORDNER = "Assets/Spiele/rallye", MODELL = ORDNER + "/Modelle/rallyeauto.glb";
-        const int STUFEN = 6, STAND = 7;
+        const int STUFEN = 6, STAND = 8, EBENE = 20; // EBENE: nur der Wagen, damit ihn seine eigene Spiegelsonde nicht sieht
         // STAND erhöhen, wenn sich Lack oder Schmutz ändern
         static NetzLager lager;
         static Mesh Lege(Mesh m) { AssetDatabase.AddObjectToAsset(m, lager); return m; }
@@ -141,6 +141,8 @@ namespace Rallye
             w.ruecklicht = new[] { Stoffe.Hol("ruecklicht"), Stoffe.Hol("ruecklicht_an") };
             w.blitz = new[] { "led", "led_gruen", "led_gelb", "led_rot" }.Select(Stoffe.Hol).ToArray();
             WageneffekteBau.Baue(w);
+            foreach (var t in o.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = EBENE;
+            Spiegelsonde(a);
             w.weg = variante == 1 ? 14000 : 4600;
             var s = Stand.Neu();
             w.Zeige(s, false, 0);
@@ -151,6 +153,21 @@ namespace Rallye
             foreach (var z in eltern.GetComponentsInChildren<Zuschauer>(true)) z.rad = o.transform;
             Debug.Log($"RALLYE Wagen: {summe} Dreiecke, {o.GetComponentsInChildren<MeshRenderer>().Length} Teile");
             return w;
+        }
+
+        /// Was sich im Lack spiegelt: Straße, Bäume und Himmel rund um den Start, beim Laden einmal aufgenommen, ohne den Wagen selbst. Ohne sie spiegelt
+        /// alles nur den Himmel, die Seiten wirken flach und blass. Die Box fährt mit und endet über der Straße, sonst wanderte dort ein Fleck mit
+        static void Spiegelsonde(Transform a)
+        {
+            var o = Leer("Spiegelsonde", a, new Vector3(0, .95f, 0)).gameObject;
+            o.AddComponent<ReflectionProbe>();
+            var h = o.AddComponent<HDAdditionalReflectionData>();
+            h.mode = ProbeSettings.Mode.Realtime;
+            h.realtimeMode = ProbeSettings.RealtimeMode.OnEnable;
+            h.influenceVolume.shape = InfluenceShape.Box;
+            h.influenceVolume.boxSize = new Vector3(2.3f, 1.6f, 5);
+            h.influenceVolume.boxBlendDistancePositive = h.influenceVolume.boxBlendDistanceNegative = Vector3.one * .08f;
+            h.settingsRaw.cameraSettings.culling.cullingMask = ~(1 << EBENE);
         }
 
         /// Zwei echte Lichtkegel vor den Birnen, ohne Schatten: In Sonne kaum zu sehen, in Wald und Schatten hellen sie die Straße auf
@@ -244,9 +261,9 @@ namespace Rallye
             Glas("glas", "#141c1b", .30f, .97f);
             Glas("frontscheibe", "#0f1715", .12f, .98f);
             Glas("streuglas", "#161b1e", .08f, .97f, rippen, .25f);
-            string schmier = variante == 2 ? "#dfe5ec" : variante == 1 ? "#6b645a" : "#8b7455";
+            string schmier = variante == 2 ? "#dfe5ec" : variante == 1 ? "#4e4943" : "#66563f";
             Stoffe.Lit("scheibenschmutz", new Stoffe.Satz { farbe = Bild("scheibenschmutz") }, 1, Stoffe.Hex(schmier), 0, .1f, 1, x => { x.SetFloat("_Metallic", 0);
-                Stoffe.Durchsichtig(x, variante == 1 ? .28f : .45f); x.SetFloat("_EnableBlendModePreserveSpecularLighting", 0); x.SetFloat("_TransparentSortPriority", 2); });
+                Stoffe.Durchsichtig(x, variante == 1 ? .18f : .28f); x.SetFloat("_EnableBlendModePreserveSpecularLighting", 0); x.SetFloat("_TransparentSortPriority", 2); });
 
             // Cockpit
             G("spiegel", "#8d949b", .97f, 1);

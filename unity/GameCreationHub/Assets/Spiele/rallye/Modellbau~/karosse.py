@@ -77,7 +77,7 @@ def radlauf(P):
     P = P.copy()
     x, y, z = P.T
     dx, dy = np.zeros(len(P)), np.zeros(len(P))
-    for zr, hoch, weit in ((ACHSEN[0], 0.042, 0.046), (ACHSEN[1], 0.066, 0.050)):
+    for zr, hoch, weit in ((ACHSEN[0], 0.014, 0.046), (ACHSEN[1], 0.034, 0.050)):
         r = np.hypot(z - zr, y - NABE)
         dy += hoch * weich((0.60 - r) / 0.20) * weich((y - 0.36) / 0.26)
         dx += weit * weich((0.58 - r) / 0.17) * weich((0.90 - y) / 0.16) * weich((y - 0.10) / 0.2)
@@ -94,12 +94,12 @@ def biege(P, N):
 
 
 def radhaus(P):
-    """Radhausschale auf Abstand zum Rad: nirgends näher als 0,385 (Seite) bis 0,465 (oben) an der Nabe"""
+    """Radhausschale auf Abstand zum Rad: nirgends näher als 0,385 (Seite) bis 0,445 (oben) an der Nabe"""
     P = P.copy()
     for zr in ACHSEN:
         z, y = P[:, 2] - zr, P[:, 1] - NABE
         r, s = np.hypot(z, y) + 1e-9, np.clip(y / (np.hypot(z, y) + 1e-9), 0, 1)
-        soll = 0.385 + 0.080 * s * s
+        soll = 0.385 + 0.060 * s * s
         m = (np.abs(P[:, 0]) > 0.58) & (r < soll) & (r > 0.25) & (y > -0.1)
         P[m, 2], P[m, 1] = zr + (z * soll / r)[m], NABE + (y * soll / r)[m]
     return P

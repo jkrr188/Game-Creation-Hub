@@ -45,7 +45,7 @@ namespace Rallye
         static Wagen Geist(Transform w, Wagen wagen)
         {
             var m = Stoffe.Neu("geist", "HDRP/Lit"); m.SetColor("_BaseColor", new Color(.55f, .85f, 1, .20f)); m.SetFloat("_Smoothness", .55f); m.SetFloat("_Metallic", 0); Stoffe.Durchsichtig(m, .20f); Stoffe.Fertig(m);
-            var g = Object.Instantiate(wagen, w); g.name = "Geist"; foreach (var p in g.GetComponentsInChildren<ParticleSystem>(true)) p.gameObject.SetActive(false); foreach (var l in g.GetComponentsInChildren<Light>(true)) l.gameObject.SetActive(false); foreach (var a in g.GetComponentsInChildren<AudioSource>(true)) a.enabled = false;
+            var g = Object.Instantiate(wagen, w); g.name = "Geist"; foreach (var p in g.GetComponentsInChildren<ParticleSystem>(true)) p.gameObject.SetActive(false); foreach (var l in g.GetComponentsInChildren<Light>(true)) l.gameObject.SetActive(false); foreach (var a in g.GetComponentsInChildren<AudioSource>(true)) a.enabled = false; foreach (var s in g.GetComponentsInChildren<ReflectionProbe>(true)) s.gameObject.SetActive(false);
             foreach (var r in g.GetComponentsInChildren<Renderer>(true)) { r.sharedMaterials = r.sharedMaterials.Select(_ => m).ToArray(); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; }
             g.gameObject.SetActive(false); return g;
         }
