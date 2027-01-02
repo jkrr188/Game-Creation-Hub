@@ -169,7 +169,7 @@ namespace Derby
             Rohre(n, "stahl", .022f, new(-.62f, 1.44f, .02f), new(.62f, 1.44f, .02f));
             Rohre(n, "stahl", .022f, new(-.62f, 1.44f, -.72f), new(.62f, 1.44f, -.72f));
             // Ersatzrad und Kanister auf dem Kofferraum
-            n.Push(Matrix4x4.TRS(new(-.48f, 1.04f, -1.72f), Dreh(-6, 0, 0), Vector3.one));
+            n.Push(Matrix4x4.TRS(new(-.48f, 1.135f, -1.72f), Dreh(-2, 0, 0), Vector3.one));
             Reifen(n, "reifen_alt", default, .33f, .2f, 18);
             n.Rohr("rostig", new(0, -.05f, 0), new(0, .05f, 0), .19f, .17f, 14, true);
             n.Pop();
@@ -326,22 +326,23 @@ namespace Derby
             foreach (float s in new[] { -1f, 1f })
             {
                 n = new Netz();
-                Platte(n, "derby_platte", new(s * .085f, -.42f, -.48f), new(.98f, .34f, .02f), Dreh(0, s * 90, 0), 5);
-                for (int i = 0; i < 5; i++) n.Rohr("stahl", new(s * .02f, .08f, -.12f - i * .17f), new(s * -.09f, .52f, -.18f - i * .155f), .013f);
+                Platte(n, "derby_platte", new(s * .015f, -.42f, -.48f), new(.98f, .34f, .02f), Dreh(0, s * 90, 0), 5);
+                // Stäbe vor dem Fenster, unten und oben am Blech, hinter dem Spiegel
+                for (int i = 0; i < 5; i++) n.Rohr("stahl", new(s * -.01f, .07f, -.28f - i * .165f), new(s * -.19f, .70f, -.30f - i * .155f), .013f);
                 b.Lose(s < 0 ? "Tür links" : "Tür rechts", s < 0 ? "tuer_l" : "tuer_r", new(s * .98f, 1.2f, .74f), new(s, 1.1f, .2f), 1.1f, 1.1f, new(0, s * -34, 0), n);
             }
             n = new Netz();
             // Gitter vor der Scheibe, Hörner aus Rohr, Schrottladung
-            for (int i = 0; i < 7; i++) { float x = -.66f + i * .22f; n.Rohr("stahl", new(x, 1.44f, 1.08f), new(x * .9f, 1.96f, .60f), .014f); }
-            for (int i = 0; i < 3; i++) { float t = i / 2f; n.Rohr("stahl", new(-.70f, Mathf.Lerp(1.50f, 1.9f, t), Mathf.Lerp(1.03f, .66f, t)), new(.70f, Mathf.Lerp(1.50f, 1.9f, t), Mathf.Lerp(1.03f, .66f, t)), .014f); }
+            for (int i = 0; i < 7; i++) { float x = -.66f + i * .22f; Rohre(n, "stahl", .014f, new(x, 1.40f, 1.118f), new(x * .92f, 1.93f, .715f), new(x * .9f, 1.955f, .52f)); }
+            for (int i = 0; i < 3; i++) { float t = i / 2f; n.Rohr("stahl", new(-.70f, Mathf.Lerp(1.50f, 1.9f, t), Mathf.Lerp(1.042f, .738f, t)), new(.70f, Mathf.Lerp(1.50f, 1.9f, t), Mathf.Lerp(1.042f, .738f, t)), .014f); }
             Beide(s =>
             {
                 Rohre(n, "stahl", .04f, new(s * .84f, 1.38f, -.42f), new(s * .84f, 2.10f, -.46f), new(0, 2.14f, -.46f));
                 Rohre(n, "stahl", .034f, new(s * .84f, 2.05f, -.46f), new(s * .88f, 1.40f, -1.75f));
                 n.Rohr("auspuff", new(s * .92f, 1.3f, -.52f), new(s * .92f, 2.25f, -.58f), .06f, -1, 12);
                 n.Rohr("dunkel", new(s * .92f, 2.25f, -.58f), new(s * .92f, 2.36f, -.66f), .058f, .07f, 12, true);
-                Platte(n, "derby_platte", new(s * 1.07f, .93f, -1.6f), new(.55f, .22f, .02f), Dreh(0, s * 90, s * 3), 3);
-                Platte(n, "blech_ocker", new(s * 1.065f, .72f, -.62f), new(.72f, .26f, .02f), Dreh(0, s * 90, -s * 2), 4);
+                Platte(n, "derby_platte", new(s * 1.035f, 1.03f, -1.6f), new(.55f, .22f, .02f), Dreh(0, s * 90, s * 3), 3);
+                Platte(n, "blech_ocker", new(s * 1.0f, .72f, -.62f), new(.72f, .26f, .02f), Dreh(0, s * 90, -s * 2), 4);
             });
             Beide(s => { n.Rohr("schwarz", new(s * .42f, 2.20f, -.44f), new(s * .42f, 2.20f, -.36f), .095f, .105f, 14, true); n.Rohr("lampen", new(s * .42f, 2.20f, -.36f), new(s * .42f, 2.20f, -.352f), .09f, -1, 14, true); });
             Reifen(n, "reifen_alt", new(-.35f, 1.0f, -1.35f), .40f, .24f, 18);
@@ -416,7 +417,7 @@ namespace Derby
                 for (int i = 0; i < 6; i++) Stachel(n, new(s * (.14f + i * .255f), -.12f, .84f - i * .075f), new(s * .3f, .05f, 1), .42f, .055f);
                 Rohre(n, "stahl", .06f, new(s * .85f, .1f, .5f), new(s * .85f, .05f, -.4f));
                 Rohre(n, "stahl", .05f, new(s * .62f, .48f, .48f), new(s * .62f, 1.35f, .34f), new(0, 1.42f, .34f));
-                Rohre(n, "stahl", .045f, new(s * .62f, 1.12f, .36f), new(s * 1.36f, 1.02f, .10f), new(s * 1.40f, .3f, .10f));
+                Rohre(n, "stahl", .045f, new(s * .62f, 1.12f, .36f), new(s * 1.36f, 1.02f, .10f), new(s * 1.38f, .10f, .10f));
                 n.Rohr("schwarz", new(s * .34f, 1.02f, .36f), new(s * .34f, 1.02f, .48f), .15f, .165f, 16, true);
                 n.Rohr("licht_weiss", new(s * .34f, 1.02f, .48f), new(s * .34f, 1.02f, .49f), .145f, -1, 16, true);
             });
@@ -453,8 +454,8 @@ namespace Derby
             Platte(n, "blech_rot", new(0, 1.92f, -3.4f), new(2.5f, .66f, .04f), Dreh(0, 180, 0), 8);
             Tafel(n, "banner", 7, new(0, 1.92f, -3.43f), 2.1f, .52f, Dreh(0, 180, 0));
             for (int i = 0; i < 3; i++) n.Rohr("fass", new(-.8f + i * .62f, 1.6f, -3.0f), new(-.8f + i * .62f, 2.5f, -3.0f), .29f, -1, 16, true);
-            Reifen(n, "reifen_alt", new(.75f, 1.76f, -2.2f), .55f, .32f, 20);
-            Reifen(n, "reifen_alt", new(.75f, 2.07f, -2.2f), .55f, .32f, 20);
+            Reifen(n, "reifen_alt", new(.68f, 1.76f, -2.15f), .55f, .32f, 20);
+            Reifen(n, "reifen_alt", new(.68f, 2.07f, -2.15f), .55f, .32f, 20);
             // Fahnenmast
             n.Rohr("stahl", new(-1.15f, 1.6f, -.65f), new(-1.15f, 4.9f, -.75f), .03f, .02f);
             for (int s = 0; s < 6; s++)

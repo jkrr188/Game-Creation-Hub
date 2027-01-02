@@ -232,7 +232,7 @@ qualm.Emit(new ParticleSystem.EmitParams
             o.netz.RecalculateBounds();
         }
 
-        void OnDestroy() { foreach (var o in offen.Values) if (o.netz) Destroy(o.netz); }
+        void OnDestroy() { foreach (var o in offen.Values) if (o.netz) Destroy(o.netz); foreach (var n in kopien) if (n) Destroy(n); }
 
         void Ab(Teil t, Vector3 hinaus, float staerke)
         {
@@ -243,6 +243,25 @@ qualm.Emit(new ParticleSystem.EmitParams
             var welt = transform.TransformDirection(hinaus);
             Abfallteil.Los(o, tempo * .8f + welt * (2.5f + 5 * staerke) + Vector3.up * (2 + 3.5f * staerke));
         }
+
+        /// Scheiben (glas, glas_alt, glas_hell, glaskante) und Birnen gibt es am Wrack nicht mehr
+        static bool Weg(Material m)
+        {
+            if (!m) return false;
+            string n = Stil.Schalter.Original(m).name;
+            return n.StartsWith("glas") || n == "lampen";
+        }
+
+        /// Scheiben, die mit anderem in einem Netz stecken (Tür, Scheinwerfer): nur ihre Dreiecke weglassen
+        void OhneScheiben(MeshRenderer r, Material[] m)
+        {
+            if (!System.Array.Exists(m, Weg) || !r.TryGetComponent(out MeshFilter f) || !f.sharedMesh || !f.sharedMesh.isReadable) return;
+            bool eigenes = offen.TryGetValue(f, out var o) && o.netz; // verbeultes Netz gehört schon diesem Wagen
+            var netz = eigenes ? o.netz : Instantiate(f.sharedMesh);
+            for (int i = 0; i < m.Length && i < netz.subMeshCount; i++) if (Weg(m[i])) netz.SetTriangles(System.Array.Empty<int>(), i);
+            if (!eigenes) { f.sharedMesh = netz; kopien.Add(netz); }
+        }
+        readonly List<Mesh> kopien = new();
 
         public override void Wrack()
         {
@@ -256,7 +275,8 @@ qualm.Emit(new ParticleSystem.EmitParams
             {
                 var m = r.sharedMaterials;
                 // Fahrer und Scheiben sind weg
-                if (r.name == "Fahrer" || (m.Length > 0 && m[0] && m[0].name == "glas")) { r.enabled = false; continue; }
+                if (r.name == "Fahrer" || System.Array.TrueForAll(m, Weg)) { r.enabled = false; continue; }
+                OhneScheiben(r, m);
                 bool neu = false;
                 for (int i = 0; i < m.Length; i++) if (m[i] && tausch.TryGetValue(Stil.Schalter.Original(m[i]), out var v)) { m[i] = v; neu = true; }
                 if (!neu) continue;
